@@ -344,7 +344,7 @@ Analyse 10, « Ce que le changement touche ». Dépend de P1 (V4). Agent : `impl
 - [x] (da45d9aa) **V1** Kit 0.13.31, CLI 0.1.128, adaptateur 0.1.121 : K1 à K9, hors P1. V2 et V3 n'ont plus d'objet ; V4 suit P1.
 - [x] (720e22d9) **V2** Kit 0.13.32, CLI 0.1.129, adaptateur 0.1.122 : export de `cleDuTheme` (B2), `faits.lignes` de C81 (U6).
 - [x] **V3** ~~Vague 3~~, comprise dans V1.
-- [ ] **V4** Vague 4.
+- [x] (9a2cd473) **V4** Kit 0.13.33, CLI 0.1.130, adaptateur 0.1.123 : P1, et les correctifs du rapport Button du 29/10 : wrappers de dimensions (a4798dce), variables du thème quelle que soit l'écriture (17f6978f), première analyse qui ouvre le panneau (86bee94f).
 
 #### O1 · Documents
 
@@ -358,7 +358,7 @@ Analyse 10, « Ce que le changement touche ». Dépend de P1 (V4). Agent : `impl
 
 - [x] **J1** ~~Après V1~~ : compris dans J3.
 - [x] (0931ecc5) **J3** Après V2 : npm test (seul échec : vue du hub périmée, régénérée en 0931ecc5), typecheck, build, build:plugin architect verts.
-- [ ] **J5** Même vérification après O1, puis `npm run build:plugin -- architect` et `npm run build:plugin -- palettes`.
+- [x] **J5** Après V4 : npm test, typecheck, build verts ; build:plugin palettes et architect le 29/10 à 10:28.
 
 #### Z · Clôture
 
