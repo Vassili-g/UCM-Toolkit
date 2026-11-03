@@ -354,7 +354,7 @@ La version allégée (section 7 de l'inventaire) remplace les lots 2 à 7 par le
 | Lot allégé | Contenu | État |
 |---|---|---|
 | A1 | Opérateurs R, K, M, `mesurer.ts` | fait, `9e1c52d2` |
-| A2 | Opérateurs L, S, Y, E, Q, X, faux positifs, relations M-1 et M-3 | à faire |
+| A2 | Opérateurs L, S, Y, E, Q, X, faux positifs, relations M-1 et M-3 | fait, `a3467a92` |
 | B | Interactions déclarées, chaîne D1 à D4, script `stress:structure` | à faire |
 
 ## 9. Questions au mainteneur
