@@ -79,16 +79,16 @@ Les signes d'objet ont une seule définition dans `packages/kit/src/referentiel/
 |---|---|---|---|
 | [A1](lots/A1.md) Signes du mode Tokens et de la revue | `implementeur` | rien | [x] 1cb806b9 |
 | [A2](lots/A2.md) Un tracé, une définition | `implementeur-exigeant` | A1 | [x] 6fd56204 |
-| [A3a](lots/A3a.md) Interface | `implementeur` | A2 | [ ] |
-| [A3b](lots/A3b.md) Types de terme et sorties texte | `implementeur` | A3a | [ ] |
+| [A3a](lots/A3a.md) Interface | `implementeur` | A2 | [x] 88c8a65e |
+| [A3b](lots/A3b.md) Types de terme et sorties texte | `implementeur` | A3a | [x] 6b657bcb |
 | [A3c](lots/A3c.md) Signes de Palettes | `implementeur` | A3b, arbre réservé commité et relevé autorisé | [ ] |
-| [A4](lots/A4.md) Documentation d'emploi et vue illustrée | `implementeur` | A3b | [ ] |
-| [A5](lots/A5.md) Le socle lit le kit | `implementeur-exigeant` | A3b | [ ] |
+| [A4](lots/A4.md) Documentation d'emploi et vue illustrée | `implementeur` | A3b | [x] 92192b92 |
+| [A5](lots/A5.md) Le socle lit le kit | `implementeur-exigeant` | A3b | [x] 54919f4e |
 | [A6](lots/A6.md) Architect lit le kit | `implementeur` | A5 | [ ] |
-| [A7](lots/A7.md) L'exporteur lit le kit | `implementeur` | A5 | [ ] |
+| [A7](lots/A7.md) L'exporteur lit le kit | `implementeur` | A5 | [x] e3bb5e0c |
 | [A8](lots/A8.md) Palettes lit le kit | `implementeur` | A3c, A5, arbre de Palettes commité | [ ] |
 | [A9](lots/A9.md) Le hub lit le kit | `implementeur` | A3b, A5 | [ ] |
-| [A10](lots/A10.md) Glyphes des sorties texte | `executant` | A3b | [ ] |
+| [A10](lots/A10.md) Glyphes des sorties texte | `executant` | A3b | [x] 882dc50c, A10.2 reste |
 | [A11](lots/A11.md) Test de la loi des icônes | `implementeur` | A6 à A10 | [ ] |
 
 ## Phase B. Mode Composant
@@ -97,8 +97,8 @@ Les signes d'objet ont une seule définition dans `packages/kit/src/referentiel/
 |---|---|---|---|---|
 | [B1](lots/B1.md) Corrections décochées | `implementeur` | rien | 2 | [x] 13242831, B1.4 en partie |
 | [B2](lots/B2.md) Ignorer sur les cartes de règles | `implementeur` | B1 | 2 | [x] c769fbca, « Ne plus proposer » après une nouvelle analyse reste |
-| [B3](lots/B3.md) Ignorer une question | `implementeur-exigeant` | B2 | 3 | [ ] |
-| [B4](lots/B4.md) Analyse périmée | `implementeur` | B3 | 4 | [ ] |
+| [B3](lots/B3.md) Ignorer une question | `implementeur-exigeant` | B2 | 3 | [x] 19d074a4 |
+| [B4](lots/B4.md) Analyse périmée | `implementeur` | B3 | 4 | [x] 8b09c9b6 |
 | [B5](lots/B5.md) Tous les constats ignorés | `implementeur` | B4 | 5 | [ ] |
 | [B6](lots/B6.md) Analyse partielle | `implementeur` | B5 | 6 | [ ] |
 | [B7](lots/B7.md) Demande refusée pendant une écriture | `implementeur` | B6 | 7 | [ ] |
@@ -111,9 +111,9 @@ Variables manquantes, Crans, Alias, Modes, Valeurs, Couches, Types, Rangement, S
 | Lot | Agent | Dépend de | État |
 |---|---|---|---|
 | [C1](lots/C1.md) Modèle des catégories | `implementeur` | A1 | [x] c769fbca |
-| [C2](lots/C2.md) Coquille à deux onglets, sommaire et sections | `implementeur-exigeant` | C1 | [ ] |
-| [C3](lots/C3.md) Section Noms | `implementeur` | C2 | [ ] |
-| [C4](lots/C4.md) Sections de structure | `implementeur` | C3 | [ ] |
+| [C2](lots/C2.md) Coquille à deux onglets, sommaire et sections | `implementeur-exigeant` | C1 | [x] f5d4a7ef, 1a1fafb6 |
+| [C3](lots/C3.md) Section Noms | `implementeur` | C2 | [x] 33f2c484 |
+| [C4](lots/C4.md) Sections de structure | `implementeur` | C3 | [x] 33f2c484 |
 | [C5](lots/C5.md) Cochage et Appliquer commun | `implementeur-exigeant` | C3, C4 | [ ] |
 | [C6](lots/C6.md) Galerie et SPEC | `implementeur` | C5 | [ ] |
 
@@ -136,7 +136,7 @@ Une capture absente se compte absente. Une comparaison locale ne prouve pas la f
 | [D1](lots/D1.md) Acquisition commune dans la demande | `implementeur-exigeant` | D0 | [x] 1ce4ba3d, D1.4 en partie |
 | [D2](lots/D2.md) Lectures groupées | `implementeur` | D1 | [x] cdf747dc |
 | [D3](lots/D3.md) Coûts algorithmiques du kit | `implementeur` | D0 | [x] 1cb806b9, D3.3 en partie |
-| [D4a](lots/D4a.md) Ignorer sans acquisition | `implementeur` | D3 | [ ] |
+| [D4a](lots/D4a.md) Ignorer sans acquisition | `implementeur` | D3 | [x] 5d13d424 |
 | [D4b](lots/D4b.md) Relecture après Appliquer | `implementeur-exigeant` | D4a | [ ] |
 | [D5a](lots/D5a.md) Candidat de prélecture | `implementeur` | D4b | [ ] |
 | [D5b](lots/D5b.md) Mesure de prélecture | mainteneur | D5a, build disponible | [ ] |
@@ -168,8 +168,8 @@ Règles propres à la phase E :
 |---|---|---|---|
 | [E0](lots/E0.md) Décisions et oracles | `implementeur` | C6 | [x] c769fbca et suivi, Codex |
 | [E0b](lots/E0b.md) Mesure des opérateurs F3-F4 | `implementeur` | E0 | [x] 14caec24 |
-| [E1a](lots/E1a.md) Valeurs de variant et axes | `implementeur-exigeant` | E0 | [ ] |
-| [E1b](lots/E1b.md) Icône, anneau et rôle de layer | `implementeur-exigeant` | E1a | [ ] |
+| [E1a](lots/E1a.md) Valeurs de variant et axes | `implementeur-exigeant` | E0 | [x] f57b1bcd |
+| [E1b](lots/E1b.md) Icône, anneau et rôle de layer | `implementeur-exigeant` | E1a | [x] 76448fc9, E1.7 en F2 |
 | [E2a](lots/E2a.md) Dictionnaire et vocabulaire du fichier | `implementeur-exigeant` | E1b | [ ] |
 | [E2b](lots/E2b.md) Fautes et seuils | `implementeur` | E2a | [ ] |
 | [E2c](lots/E2c.md) Formes tolérées, synonymes et collections | `implementeur` | E2b | [ ] |
