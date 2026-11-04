@@ -509,7 +509,7 @@ La version allégée (section 7 de l'inventaire) remplace les lots 1 à 10 par l
 |---|---|---|
 | 1 | Bases, injecteur, opérateurs F8, faux positifs et interactions de F8, deux relations, `mesurer.ts` | fait, `07b4893b` |
 | 2 | Opérateurs F9 (lectures, budget, cycle, états), faux positifs et interactions de F9 | fait, `fccbfe47` |
-| 3 | Chaîne jusqu'à l'écran (section D, 129 cas), script `stress:analyse` | à faire |
+| 3 | Chaîne jusqu'à l'écran (section D, 129 cas), script `stress:analyse` | fait, `6db54615`, mesuré `326c49b3` |
 
 ## 9. Questions au mainteneur
 
