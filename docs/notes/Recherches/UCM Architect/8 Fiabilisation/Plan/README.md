@@ -195,7 +195,7 @@ Règles propres à la phase E :
 | [E3d](lots/E3d.md) Cible des alias du thème | `implementeur` | E3c | [x] 3451c391, recette de Palettes non lue |
 | [E3e](lots/E3e.md) Variables indisponibles, voisins et scopes | `implementeur` | E3c | [x] a101ce68, N-08 en E10b |
 | [E3f](lots/E3f.md) Cartes de couches et thème absent | `implementeur` | E3e | [x] a101ce68 |
-| [E4a](lots/E4a.md) Questions et cartes de structure | `implementeur` | E3f, C6 | [ ] |
+| [E4a](lots/E4a.md) Questions et cartes de structure | `implementeur` | E3f, C6 | [x] ef4b9bc5, parent des homonymes à écrire dans le kit |
 | [E4b](lots/E4b.md) Échecs, ignorés et alias à écrire | `implementeur` | E4a, E3d | [ ] |
 | [E4c](lots/E4c.md) Fusion de variables | `implementeur-exigeant` | E4b, E3c | [ ] |
 | [E5a](lots/E5a.md) Layers masqués et rôles | `implementeur` | E1b | [x] 9b2e6037, interface E5.1 et E5.3 en E4a |
