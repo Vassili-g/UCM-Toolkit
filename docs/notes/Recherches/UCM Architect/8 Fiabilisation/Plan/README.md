@@ -206,7 +206,7 @@ Règles propres à la phase E :
 | [E6](lots/E6.md) Tailles du composant | `implementeur` | E5d | [x] e16f4f99, carte de E6.3 reste |
 | [E7a](lots/E7a.md) Axes et valeurs | `implementeur-exigeant` | E6, E1a | [x] e16f4f99, textes de E7.3 et E7.4 restent |
 | [E7b](lots/E7b.md) Matrice et tokens sans emploi | `implementeur` | E7a | [x] 8915e3a7 |
-| [E8a](lots/E8a.md) Icônes du composant | `implementeur-exigeant` | E7b, E1b | [x] 8915e3a7, Size des instances non lue par Architect |
+| [E8a](lots/E8a.md) Icônes du composant | `implementeur-exigeant` | E7b, E1b | [x] 8915e3a7, reliquat des valeurs d'instance fait dans af90d572 |
 | [E8b](lots/E8b.md) Styles de texte | `implementeur` | E8a | [x] d867c5ac |
 | [E9a](lots/E9a.md) Composition et valeurs de couleur | `implementeur` | E8b | [x] d867c5ac, phrase de couleur-hors-gamut reste |
 | [E9b](lots/E9b.md) Visibilité et fond du texte | `implementeur` | E9a | [ ] |
