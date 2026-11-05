@@ -197,7 +197,7 @@ Règles propres à la phase E :
 | [E3e](lots/E3e.md) Variables indisponibles, voisins et scopes | `implementeur` | E3c | [x] a101ce68, N-08 en E10b |
 | [E3f](lots/E3f.md) Cartes de couches et thème absent | `implementeur` | E3e | [x] a101ce68 |
 | [E4a](lots/E4a.md) Questions et cartes de structure | `implementeur` | E3f, C6 | [x] ef4b9bc5, reliquat du parent des homonymes fait dans 243863e7 |
-| [E4b](lots/E4b.md) Échecs, ignorés et alias à écrire | `implementeur` | E4a, E3d | [x] 57b68594, cinq motifs sans texte (E4.2) |
+| [E4b](lots/E4b.md) Échecs, ignorés et alias à écrire | `implementeur` | E4a, E3d | [x] 57b68594, cinq motifs sans texte (E4.2), harnais F2 réparé par S2 33749397 (P13, 3 cas sur 4) |
 | [E4c](lots/E4c.md) Fusion de variables | `implementeur-exigeant` | E4b, E3c | [x] 57b68594, second constat de retrait reste |
 | [E5a](lots/E5a.md) Layers masqués et rôles | `implementeur` | E1b | [x] 9b2e6037, interface E5.1 et E5.3 en E4a |
 | [E5b](lots/E5b.md) Propagation et héritage | `implementeur` | E5a | [x] 9b2e6037, texte des homonymes reste |
