@@ -111,7 +111,7 @@ Les signes d'objet ont une seule définition dans `packages/kit/src/referentiel/
 
 | Lot | Agent | Dépend de | Section | État |
 |---|---|---|---|---|
-| [B1](lots/B1.md) Corrections décochées | `implementeur` | rien | 2 | [x] 13242831, B1.4 en partie |
+| [B1](lots/B1.md) Corrections décochées | `implementeur` | rien | 2 | [x] 13242831, B1.4 complétée par S1 b4f411b3 (D1-16 reste à reprendre en E12) |
 | [B2](lots/B2.md) Ignorer sur les cartes de règles | `implementeur` | B1 | 2 | [x] c769fbca, persistance après analyse vérifiée sur le faux DOM dans 272731c0 |
 | [B3](lots/B3.md) Ignorer une question | `implementeur-exigeant` | B2 | 3 | [x] 19d074a4 |
 | [B4](lots/B4.md) Analyse périmée | `implementeur` | B3 | 4 | [x] 8b09c9b6 |
