@@ -236,7 +236,7 @@ G1a et G2 peuvent tourner ensemble, sans fichier commun.
 |---|---|---|---|
 | [G0](lots/G0.md) Mesure par phase | `implementeur`, puis le mainteneur | rien | [x] 4929b63a, 9445197a |
 | [G1a](lots/G1a.md) Calcul des noms sans le sandbox | `implementeur-exigeant` | G0 | [x] d63f3c23 |
-| [G1b](lots/G1b.md) Calcul des noms dans un Worker de l’interface | `implementeur-exigeant` | G1a | [ ] |
+| [G1b](lots/G1b.md) Calcul des noms dans un Worker de l’interface | `implementeur-exigeant` | G1a | [x] cb5fca40, gain limité au premier bilan avant G1c |
 | [G1c](lots/G1c.md) Recalculs, simulations et projections dans le Worker | `implementeur-exigeant` | G1b | [ ] |
 | [G2](lots/G2.md) Structure affichée avant les noms | `implementeur-exigeant` | G0 | [x] 86cb31ed |
 | [G3](lots/G3.md) Messages fidèles aux étapes | `implementeur` | G2 | [ ] |
