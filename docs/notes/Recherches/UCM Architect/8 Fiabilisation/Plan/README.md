@@ -239,7 +239,7 @@ G1a et G2 peuvent tourner ensemble, sans fichier commun.
 | [G1b](lots/G1b.md) Calcul des noms dans un Worker de l’interface | `implementeur-exigeant` | G1a | [x] cb5fca40, gain limité au premier bilan avant G1c |
 | [G1c](lots/G1c.md) Recalculs, simulations et projections dans le Worker | `implementeur-exigeant` | G1b | [x] cb3bb4ea |
 | [G2](lots/G2.md) Structure affichée avant les noms | `implementeur-exigeant` | G0 | [x] 86cb31ed |
-| [G3](lots/G3.md) Messages fidèles aux étapes | `implementeur` | G2 | [ ] |
+| [G3](lots/G3.md) Messages fidèles aux étapes | `implementeur` | G2 | [x] 59059562 |
 | [G4](lots/G4.md) Pas synchrones bornés | `implementeur` | G1b | [ ] 3a6fb92f, edd45433, G4.1 et G4.2 faits, G4.3 reste ouvert |
 | [G5](lots/G5.md) Mesure de l’attente | `verificateur`, puis le mainteneur | G1c, G2, G3, G4 | [ ] |
 
