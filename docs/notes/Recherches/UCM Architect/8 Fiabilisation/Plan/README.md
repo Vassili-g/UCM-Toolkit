@@ -147,10 +147,10 @@ Une capture absente se compte absente. Une comparaison locale ne prouve pas la f
 
 | Lot | Agent | Dépend de | État |
 |---|---|---|---|
-| [D0](lots/D0.md) Mesure de référence | `implementeur` | rien | [x] 1afcae57, dec3d0c6, D0.3 et D0.4 en partie |
-| [D1](lots/D1.md) Acquisition commune dans la demande | `implementeur-exigeant` | D0 | [x] 1ce4ba3d, D1.4 en partie |
+| [D0](lots/D0.md) Mesure de référence | `implementeur` | rien | [x] 1afcae57, dec3d0c6, a0f03b5c, durée Figma en D7.2 |
+| [D1](lots/D1.md) Acquisition commune dans la demande | `implementeur-exigeant` | D0 | [x] 1ce4ba3d, a0f03b5c |
 | [D2](lots/D2.md) Lectures groupées | `implementeur` | D1 | [x] cdf747dc |
-| [D3](lots/D3.md) Coûts algorithmiques du kit | `implementeur` | D0 | [x] 1cb806b9, D3.3 en partie |
+| [D3](lots/D3.md) Coûts algorithmiques du kit | `implementeur` | D0 | [x] 1cb806b9, a0f03b5c |
 | [D4a](lots/D4a.md) Ignorer sans acquisition | `implementeur` | D3 | [x] 5d13d424 |
 | [D4b](lots/D4b.md) Relecture après Appliquer | `implementeur-exigeant` | D4a | [x] 1aa861ae, voie complète |
 | [D5a](lots/D5a.md) Candidat de prélecture | `implementeur` | D4b | [x] e27aeddb |
