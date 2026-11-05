@@ -188,7 +188,7 @@ Règles propres à la phase E :
 | [E1b](lots/E1b.md) Icône, anneau et rôle de layer | `implementeur-exigeant` | E1a | [x] 76448fc9, E1.7 en F2 |
 | [E2a](lots/E2a.md) Dictionnaire et vocabulaire du fichier | `implementeur-exigeant` | E1b | [x] a441ebc4 |
 | [E2b](lots/E2b.md) Fautes et seuils | `implementeur` | E2a | [x] d4715d50 |
-| [E2c](lots/E2c.md) Formes tolérées, synonymes et collections | `implementeur` | E2b | [x] d4715d50, `gray`/`grey` reste |
+| [E2c](lots/E2c.md) Formes tolérées, synonymes et collections | `implementeur` | E2b | [x] d4715d50, `gray`/`grey` traité par E2d et régression complétée dans b358ff89 |
 | [E2d](lots/E2d.md) Idempotence et branches parallèles | `implementeur` | E2c | [x] 98132bbc, E2.10 en F2 |
 | [E3a](lots/E3a.md) Rôles proches et palette voisine | `implementeur` | E2d | [x] 874445f5 |
 | [E3b](lots/E3b.md) Sens et modes | `implementeur-exigeant` | E3a | [x] 874445f5 |
