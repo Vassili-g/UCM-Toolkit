@@ -223,6 +223,7 @@ Règles propres à la phase E :
 | [E14](lots/E14.md) Écarts de F1 au rejeu final | `implementeur-exigeant` | E12.1 | [x] 360ad541, 482f7509, Q-E14-1 à Q-E14-6 au mainteneur |
 | [E15](lots/E15.md) Fautes des mots courts | `implementeur-exigeant` | E14 | [x] bef7d147, mesure Figma au mainteneur |
 | [E16](lots/E16.md) Fautes de 3 lettres, noms de composant et synonymes UCM | `implementeur-exigeant` | E15 | [ ] |
+| [E17](lots/E17.md) Faute proche de plusieurs termes | `implementeur-exigeant` | E16 | [ ] |
 
 ## Phase G. Attente avant les constats du mode Tokens
 
