@@ -15,4 +15,4 @@ Ce plan met en œuvre [PROPOSITION-REFERENCE-COMPLETE.md](./PROPOSITION-REFERENC
 - [x] 2 (6d2eefd6). C82 dans `brands` et `utility` (`implementeur-exigeant`). Après le lot 1.
 - [x] 3 (3ef39e5c). Architect crée les alias (`implementeur-exigeant`). Après le lot 2.
 - [x] 4 (d1a459c6). Générateur et vue illustrée (`implementeur`). Après le lot 1.
-- [x] 5. Comparaison au nouvel export, rapport local (`verificateur` qui lit `_local/exports-figma/`, puis la conversation principale). Après les lots 1 et 4.
+- [x] 5 (5d4c8a39). Comparaison au nouvel export, rapport local (`verificateur` qui lit `_local/exports-figma/`, puis la conversation principale). Après les lots 1 et 4.
