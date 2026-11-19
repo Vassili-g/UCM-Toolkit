@@ -14,5 +14,5 @@ Ce plan met en œuvre [PROPOSITION-REFERENCE-COMPLETE.md](./PROPOSITION-REFERENC
 - [x] 1 (56534e08). La référence dans le kit (`implementeur`).
 - [x] 2 (6d2eefd6). C82 dans `brands` et `utility` (`implementeur-exigeant`). Après le lot 1.
 - [ ] 3. Architect crée les alias (`implementeur-exigeant`). Après le lot 2.
-- [ ] 4. Générateur et vue illustrée (`implementeur`). Après le lot 1.
+- [x] 4 (d1a459c6). Générateur et vue illustrée (`implementeur`). Après le lot 1.
 - [ ] 5. Comparaison au nouvel export (`verificateur` qui lit `_local/exports-figma/`, puis la conversation principale). Après les lots 1 et 4.
