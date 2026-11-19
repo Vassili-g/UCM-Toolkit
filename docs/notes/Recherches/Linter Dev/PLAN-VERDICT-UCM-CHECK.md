@@ -12,7 +12,7 @@ Ce plan met en œuvre [DECISION-VERDICT-UCM-CHECK.md](./DECISION-VERDICT-UCM-CHE
 ## Lots
 
 - [x] 1 (b4556fd8). Écarts identifiés (`implementeur`).
-- [ ] 2. Dérogations (`implementeur`).
+- [x] 2 (ea8f104a). Dérogations (`implementeur`). La lecture du fichier sur disque se fait au lot 4, dans `controle-repository.mjs`.
 - [ ] 3. Règle du verdict, avec les 20 cas V-01 à V-20 et deux mutations vérifiées (`implementeur-exigeant`). Après les lots 1 et 2.
 - [ ] 4. Branchement et rapport (`implementeur-exigeant`). Les phrases destinées au designer s'écrivent d'abord dans la conversation principale (skill `rediger-diagnostics-ucm`).
 - [ ] 5. Mesures de la CLI (`implementeur-exigeant`). Ajoute le critère de la piste P19 : le workflow qu'écrit `ucm init` lance la CLI installée, sans recopier son numéro dans `ucm.yml`.
