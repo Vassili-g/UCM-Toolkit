@@ -728,9 +728,9 @@ Chaque lot remplace la souche de son domaine et garde les types de N1.
 ### Piste O · orchestrateur
 
 - [x] (86f73b28) **O0 · Vague 0** : notes du §7, fiches exécutables, sondes envoyées.
-- [x] (ROADMAP 3ae35fa3 ; anciens noms 632d9668 ; SPEC 64e6599d, ae71eadc, 82962558 ; Q-54 et Q-55 1084e577) **O1 · Documents de jalon** : cohérence générale de `agents:diff`,
+- [x] (VALIDATIONS-MVP 3ae35fa3 ; anciens noms 632d9668 ; SPEC 64e6599d, ae71eadc, 82962558 ; Q-54 et Q-55 1084e577) **O1 · Documents de jalon** : cohérence générale de `agents:diff`,
   `SPEC.md` de l'explorateur devenu celui d'Architect, README de ce dossier,
-  ROADMAP.
+  VALIDATIONS-MVP.
 - [ ] **O2 · Fin** (skill `publier-paquets`) : recette locale, commit final,
   push unique, CI distante verte, puis publication du kit, puis de la CLI et
   de l'adaptateur, depuis le commit poussé ; versions servies contrôlées.
