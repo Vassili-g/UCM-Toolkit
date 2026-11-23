@@ -157,9 +157,9 @@ dépôt Git temporaire.
 
 ## Vague 2
 
-- [ ] 2.1 `implementeur`. Gardes des plans. Commit : `…`
-- [ ] 2.2 Conversation principale. Skill d'archivage et règles. Commit : `…`
-- [ ] 2.3 `implementeur`. `npm run inventaire` à jour. Commit : `…`
+- [x] 2.1 `implementeur`. Gardes des plans. Commit : `bdb209af`
+- [x] 2.2 Conversation principale. Skill d'archivage et règles. Commit : `99ade78c`
+- [x] 2.3 `implementeur`. `npm run inventaire` à jour. Commit : `57606e0b`
 
 ### Lot 2.1. Gardes des plans
 

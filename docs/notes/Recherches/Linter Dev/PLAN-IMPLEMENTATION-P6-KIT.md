@@ -293,9 +293,9 @@ Fin : `npm run test:paquet -- cli` passe. `ucm --help` liste la commande.
 
 ## Vague 2
 
-- [ ] 2.1 `implementeur-exigeant`. Constats du code dans le verdict d’`ucm check`. Commit : `…`
-- [ ] 2.2 `implementeur`. `ucm deroger`, rangs du composant et procédure. Commit : `…`
-- [ ] 2.3 `implementeur`. Parité des aides et du juge. Commit : `…`
+- [x] 2.1 `implementeur-exigeant`. Constats du code dans le verdict d’`ucm check`. Commit : `ef6776ba`
+- [x] 2.2 `implementeur`. `ucm deroger`, rangs du composant et procédure. Commit : `162c5da7`
+- [x] 2.3 `implementeur`. Parité des aides et du juge. Commit : `eecce8ed`
 
 ### Lot 2.1. Constats du code dans le verdict
 
