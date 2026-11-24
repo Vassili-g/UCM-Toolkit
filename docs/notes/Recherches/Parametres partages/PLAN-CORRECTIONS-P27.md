@@ -686,9 +686,9 @@ Nature : règle écrite et appliquée à deux plugins. Interface changée.
 
 ## Vague 7
 
-- [ ] 7.1 `implementeur`. Commandes documentées (PP-17, PP-209).
-- [ ] 7.2 `implementeur`. Workspace, hub, Node et React (PP-18, PP-21, PP-23).
-- [ ] 7.3 `implementeur`. Chroma des gris, destinations et textes recopiés (PP-13, PP-14, PP-15).
+- [x] 7.1 `implementeur`. Commandes documentées (PP-17, PP-209). Commit : `4e6c78ba`.
+- [x] 7.2 `implementeur`. Workspace, hub, Node et React (PP-18, PP-21, PP-23). Commit : `0d71c1a1`.
+- [x] 7.3 `implementeur`. Chroma des gris, destinations et textes recopiés (PP-13, PP-14, PP-15). Commit : `5799eda2`.
 
 ### Lot 7.1. Commandes documentées
 
