@@ -343,6 +343,7 @@ export const EXCLUSIONS_DE_PISTES: Readonly<Record<string, string>> = {
   P29: 'Construit la chaîne elle-même dans l\'inventaire, donc ne figure pas parmi ses briques.',
   P30: 'Recrée les composants de la bibliothèque d\'un client, un chantier sur la carte Composants ; devient une pièce de cette carte si son outillage devient un produit.',
   P31: 'à montrer : la construction d\'un composant (variants, collection et liaisons) étend le mode Composant de la carte UCM Architect.',
+  P36: 'Fiabilise les constats d\'UCM Architect sur un composant réel, sans brique nouvelle : la carte UCM Architect reste la même.',
   P32: 'à montrer : la synchronisation des icônes FontAwesome alimente la carte Composants.',
   P33: 'à montrer : le retrait des contrôles du composant allège la carte UCM Exporter, qui laisse le jugement à la carte UCM Architect.',
   P35: 'Banc de test du moteur sur des kits publics, un outil du dépôt qui n\'est pas une brique de la chaîne.',

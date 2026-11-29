@@ -1581,6 +1581,47 @@
         "prio": 5,
         "raison": "Laissé de côté pour le moment : un banc tiré d'un kit complexifie trop le travail en cours."
       }
+    },
+    {
+      "id": "P36",
+      "titre": "UCM Architect ne rend que des constats justes sur un composant réel, chacun avec sa cause et son geste",
+      "titreCourt": "Fiabilisation d'Architect",
+      "sujet": "Plugin Architect",
+      "recherche": "docs/notes/Recherches/Fiabilisation d'Architect/RECHERCHE-FIABILISATION-D'ARCHITECT.md",
+      "resume": "Ce qu'il fait : sur un composant réel comme `StressTest`, chaque constat d'Architect est juste, nomme sa cause et dit le geste à faire. Un layer d'une dépendance posée dans le composant garde les tokens de cette dépendance sans constat. Une alerte qui découle d'une autre cause renvoie à elle au lieu de se répéter. Où : `packages/kit/src/controles/` et `packages/plugin-architect/`. Pourquoi : sur `StressTest`, Architect rend des centaines de constats, dont une partie fausse ou répétée, et le designer ne sait plus lesquels traiter.",
+      "importance": "haute",
+      "raisonImportance": "Un constat faux fait douter des constats justes, et le designer corrige à la main ce qui est déjà juste.",
+      "prio": 1,
+      "dependances": [],
+      "complexite": "m",
+      "raisonComplexite": "Chaque famille de constats se rejoue sur une capture réelle ; une correction de règle change les attentes des bancs de stress d'Architect.",
+      "coutHumain": "Fournir les captures des composants réels et valider les textes des constats.",
+      "porteur": "mainteneur",
+      "promesse": "R",
+      "points": [
+        {
+          "chemin": "packages/kit/src/controles/",
+          "action": "modifier",
+          "quoi": "Corriger les règles qui jugent les layers d'une dépendance, les vecteurs comme des textes, ou une liaison par layer au lieu d'un token."
+        },
+        {
+          "chemin": "packages/plugin-architect/",
+          "action": "modifier",
+          "quoi": "Dire la cause et le geste de chaque constat, et regrouper ceux qui découlent d'une même cause."
+        }
+      ],
+      "criteresDeFin": [
+        "Sur la capture de `StressTest`, aucun constat n'est faux.",
+        "Un layer d'une dépendance posée dans le composant ne reçoit pas C19 pour un token de cette dépendance.",
+        "Chaque constat gardé nomme sa cause et son geste, et un constat qui découle d'un autre renvoie à lui."
+      ],
+      "risques": [
+        "Une règle relâchée pour les dépendances peut laisser passer une vraie erreur de liaison dans un composant composé."
+      ],
+      "prioDuMainteneur": {
+        "prio": 1,
+        "raison": "Demandé par le mainteneur après des constats faux sur `StressTest`."
+      }
     }
   ]
 }
