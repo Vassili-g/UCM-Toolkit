@@ -27,7 +27,6 @@ produit, partir des références de [docs/README.md](../../README.md) et du code
 | [Évolutions globales][evolutions] | Choisir les prochains usages des contrats et des tokens à partir des besoins des équipes. | Catalogue de propositions, dont certaines fonctions sont déjà livrées. Les autres essais ne sont pas des lots approuvés. |
 | [Module linter][module-linter] | Donner au développeur du module linter tout ce qu'UCM fournit, impose et laisse libre (P26). | Recherche en cours. |
 | [Palettes DS existant][palettes-ds-existant] | Fiabiliser les palettes d'un design system existant sans changer son architecture | Recherche en cours. |
-| [Chaîne UCM][chaine-ucm] | La visualisation de la chaîne dans l'inventaire et en plein écran, calculée depuis le dépôt. | Recherche en cours. |
 | [Recreation des composants][recreation-des-composants] | Relever les composants de la bibliothèque React existante et les recréer en UCM dans Figma sans rien perdre | Recherche en cours. |
 | [Construction des composants][construction-des-composants] | Faire construire par UCM Architect les variants, la collection et les liaisons d'un composant | Recherche en cours. |
 | [Synchronisation des icones][synchronisation-des-icones] | Tenir à jour dans Figma les icônes FontAwesome que le code emploie. | Recherche en cours. |
@@ -77,6 +76,7 @@ Leurs recettes Figma reportées restent dans leurs plans.
 
 | Sujet | Utilité | Statut |
 |---|---|---|
+| [Chaîne UCM][chaine-ucm] | La visualisation de la chaîne dans l'inventaire et en plein écran, calculée depuis le dépôt (P29). | Implémenté et archivé ; le code vit dans `docs/inventaire/chaine/`, et la recherche et le plan se lisent au commit 344245d8. |
 | [Parametres partages][parametres-partages] | Suivre chaque paramètre d'UCM de son producteur à son dernier lecteur, et garder chaque copie par un test (P27). | Implémenté et archivé ; `parametres.json` et son test restent dans le dossier, et [la recherche et le plan][parametres-partages-archive] se lisent au commit 05258ab0. Les recettes Figma restantes sont dans `VALIDATIONS-MVP.md`. |
 | [Roadmap de l'inventaire][roadmap] | Calculer l'état de chaque piste depuis son plan, afficher la Roadmap de l'inventaire et archiver les sujets terminés (P25). | Implémenté et archivé ; la recherche garde la procédure d'archivage et la convention de l'état calculé. |
 | [Kits UCM et partage des données][kits] | Faire appliquer les mêmes conventions et protocoles par le kit et les plugins. | Implémenté. Le plan d'exécution termine les lots que l'ancien plan de conception laisse encore décochés. |
@@ -139,7 +139,7 @@ Leurs recettes Figma reportées restent dans leurs plans.
 [parametres-partages]: ./Parametres%20partages/parametres.json
 [parametres-partages-archive]: https://github.com/Vassili-g/UCM-Toolkit/blob/05258ab0/docs/notes/Recherches/Parametres%20partages/RECHERCHE-PARAMETRES-PARTAGES.md
 [palettes-ds-existant]: ./Palettes%20DS%20existant/RECHERCHE-PALETTES-DS-EXISTANT.md
-[chaine-ucm]: ./Cha%C3%AEne%20UCM/RECHERCHE-CHAINE-UCM.md
+[chaine-ucm]: https://github.com/Vassili-g/UCM-Toolkit/blob/344245d8/docs/notes/Recherches/Cha%C3%AEne%20UCM/RECHERCHE-CHAINE-UCM.md
 [recreation-des-composants]: ./Recreation%20des%20composants/RECHERCHE-RECREATION-DES-COMPOSANTS.md
 [construction-des-composants]: ./Construction%20des%20composants/RECHERCHE-CONSTRUCTION-DES-COMPOSANTS.md
 [synchronisation-des-icones]: ./Synchronisation%20des%20icones/RECHERCHE-SYNCHRONISATION-DES-ICONES.md
