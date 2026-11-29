@@ -17,6 +17,7 @@ Ligne de commande : @ucm-kit/cli, publiée.
 - icons.mjs : icônes que les contrats du repo réclament
 - rapport-github.mjs : commentaire du rapport sur une pull request GitHub ; la règle du commentaire à remplacer vient de `rapportPrecedent` du kit
 - rapport-gitlab.mjs : note du rapport sur une merge request GitLab
+- arguments-rapport.mjs : lecture commune des options des rapports GitHub et GitLab
 - tokens-css.mjs : feuille CSS des tokens et de leurs modes, depuis `tokens.json`
 - tokens-references.mjs : `ucm tokens references`, remplace chaque `"{chemin}"` par `"var(--nom)"` ; `--verifier` sert de preuve
 - deroger.mjs : `ucm deroger`, écrit une dérogation du code dans `.ucm/derogations.json`, avec l'export du contrat et l'auteur

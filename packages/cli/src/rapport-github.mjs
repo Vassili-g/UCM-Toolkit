@@ -26,6 +26,7 @@ import { sansBom } from "@ucm-kit/core/format";
 import { API_GITHUB } from "@ucm-kit/core/protocoles";
 
 import { VARIABLE_DU_JETON_GITHUB } from "./fichiers-du-consommateur.mjs";
+import { lireArgumentsRapport } from "./arguments-rapport.mjs";
 
 const USAGE = "ucm rapport-github --depot <propriétaire/nom> --demande <numéro> --fichier <chemin> [--api <url>]";
 
@@ -38,20 +39,8 @@ const PAR_PAGE = 100;
 
 /** Lit les arguments ; rend `erreur` pour une invocation fautive. */
 export function lireArgumentsRapportGithub(arguments_) {
-  const valeurs = { api: API_GITHUB };
-  for (let i = 0; i < arguments_.length; i += 1) {
-    const cle = OPTIONS[arguments_[i]];
-    if (!cle) return { erreur: `Argument inconnu : ${arguments_[i]}` };
-    const valeur = arguments_[i + 1];
-    if (valeur === undefined || valeur.startsWith("--") || valeur === "") {
-      return { erreur: `${arguments_[i]} attend une valeur.` };
-    }
-    valeurs[cle] = valeur;
-    i += 1;
-  }
-  for (const [option, cle] of Object.entries(OPTIONS)) {
-    if (valeurs[cle] === undefined) return { erreur: `${option} est obligatoire.` };
-  }
+  const { valeurs, erreur } = lireArgumentsRapport(arguments_, OPTIONS, API_GITHUB);
+  if (erreur) return { erreur };
   if (!/^[^/\s]+\/[^/\s]+$/.test(valeurs.depot)) {
     return { erreur: `--depot attend <propriétaire>/<nom> : ${valeurs.depot} n'a pas cette forme.` };
   }

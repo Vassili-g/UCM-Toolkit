@@ -503,16 +503,7 @@ test("verdict — un écart du code sur son contrat bloque la fusion", () => {
   };
   widget.structure = { view: "st1", variantAxes: ["variant"] };
   surLeRepo({ composants: { Widget: widget }, implementation: "{dir}/{id}.tsx" }, (racine) => {
-    const adaptateur = join(racine, "node_modules", "@ucm-kit", "adapter-typescript");
-    mkdirSync(adaptateur, { recursive: true });
-    writeFileSync(join(adaptateur, "package.json"), JSON.stringify({ main: "index.mjs", type: "module" }), "utf8");
-    const source = new URL("../../adapter-typescript/src/index.mjs", import.meta.url).href;
-    writeFileSync(join(adaptateur, "index.mjs"), `export { adaptateurTypeScript } from ${JSON.stringify(source)};\n`, "utf8");
-    writeFileSync(
-      join(racine, "tsconfig.json"),
-      JSON.stringify({ compilerOptions: { strict: true, jsx: "preserve" }, include: ["components/**/*"] }),
-      "utf8",
-    );
+    installerLAdaptateurTypeScript(racine);
     writeFileSync(
       join(racine, "components", "Widget", "Widget.tsx"),
       'export interface WidgetProps { variant: "normal" }\nexport function Widget({ variant }: WidgetProps) { return variant; }\n',
