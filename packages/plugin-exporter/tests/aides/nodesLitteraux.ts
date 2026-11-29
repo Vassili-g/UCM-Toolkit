@@ -43,3 +43,35 @@ export const alerteAvec = (...slots: unknown[]) =>
     children: slots,
     findAll: findAllOn(slots),
   }) as unknown as ComponentNode;
+
+/** La racine Root des tests de rendu, sans chaîne de parents implicite. */
+export const racineAvec = (enfants: unknown[], extra: Record<string, unknown> = {}) =>
+  ({
+    type: 'COMPONENT',
+    id: 'root',
+    name: 'Root',
+    layoutMode: 'HORIZONTAL',
+    primaryAxisAlignItems: 'MIN',
+    counterAxisAlignItems: 'MIN',
+    boundVariables: {},
+    children: enfants,
+    findAll: findAllOn(enfants),
+    ...extra,
+  }) as unknown as ComponentNode;
+
+/** Le cadre Action garde sa liste de recherche explicite quand elle inclut des petits-enfants. */
+export const cadreDeDependance = (
+  enfants: unknown[],
+  extra: Record<string, unknown> = {},
+  descendants: unknown[] = enfants,
+) => ({
+  type: 'FRAME',
+  id: 'act',
+  name: 'Action',
+  layoutSizingHorizontal: 'HUG',
+  layoutSizingVertical: 'FILL',
+  boundVariables: {},
+  children: enfants,
+  findAll: findAllOn(descendants),
+  ...extra,
+});

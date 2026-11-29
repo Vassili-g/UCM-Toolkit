@@ -1,4 +1,4 @@
-/** Les faux nodes des tests qui cherchent un `.componentRules` : une descendance qui se parcourt comme dans Figma. */
+/** Les doubles de Figma et le parcours de leurs descendants dans les tests. */
 
 /** Un faux node dont la descendance se parcourt comme dans Figma. */
 export function noeud(
@@ -23,4 +23,20 @@ export function porteurDeNom(type: string, nomEcrit: string, nomDuNode = '.compo
   return noeud(type, nomDuNode, [
     noeud('TEXT', 'component-name', [], { characters: nomEcrit }),
   ]);
+}
+
+/** Parcourt les enfants dans l'ordre, avec le prédicat avant la descente. */
+export function trouverDansLesDescendants(
+  enfants: any[],
+  predicat: (candidat: any) => boolean,
+): any[] {
+  const trouves: any[] = [];
+  const visiter = (noeuds: any[]) => {
+    for (const noeud of noeuds) {
+      if (predicat(noeud)) trouves.push(noeud);
+      visiter(noeud.children ?? []);
+    }
+  };
+  visiter(enfants);
+  return trouves;
 }

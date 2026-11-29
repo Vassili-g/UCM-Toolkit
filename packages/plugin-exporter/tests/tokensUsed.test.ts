@@ -9,6 +9,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { trouverDansLesDescendants } from './aides/noeudsDeParcours';
 import { alias, resolverFor } from './aides/nodesLitteraux';
 import { extractStructure } from 'ucm-plugin-socle/src/composant/contract/extractStructure';
 import { extractVariantTokens } from 'ucm-plugin-socle/src/composant/contract/extractVariantTokens';
@@ -19,17 +20,8 @@ function node(type: string, name: string, children: any[] = [], extra: any = {})
   const self: any = {
     type, id: `${name}-${Math.random()}`, name, visible: true, boundVariables: {}, children, ...extra,
   };
-  self.findAll = (predicate: (candidate: any) => boolean) => {
-    const found: any[] = [];
-    const walk = (nodes: any[]) => {
-      for (const child of nodes) {
-        if (predicate(child)) found.push(child);
-        walk(child.children ?? []);
-      }
-    };
-    walk(children);
-    return found;
-  };
+  self.findAll = (predicate: (candidate: any) => boolean) =>
+    trouverDansLesDescendants(children, predicate);
   return self;
 }
 

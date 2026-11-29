@@ -34,6 +34,7 @@ import { TEXTES } from '../textes/nomenclature';
 import { TEXTES_TOKENS } from '../textes/tokens';
 import { creerHoteDeCartes, type CarteDeSection } from '../virtualisation';
 import { glypheDe } from 'ucm-plugin-socle/src/ui/Signe';
+import { creerBoutonTexte as fabriquerBoutonTexte } from '../tokens/cochage';
 
 /** Une entrée de la liste : son élément, et ce que l'écran peut en faire. */
 interface Entree {
@@ -125,15 +126,6 @@ export function ligneDeLaVueVide(questions: number, plusTard: number): string | 
 /** Le bouton bordé : une carte n'en porte qu'un. */
 function fabriquerBouton(libelle: string, auClic: () => void): HTMLButtonElement {
   return createButton({ label: libelle, variant: 'secondary', compact: true, onClick: auClic });
-}
-
-function fabriquerBoutonTexte(libelle: string, auClic: () => void): HTMLButtonElement {
-  const bouton = document.createElement('button');
-  bouton.type = 'button';
-  bouton.className = 'btn-texte';
-  bouton.textContent = libelle;
-  bouton.addEventListener('click', auClic);
-  return bouton;
 }
 
 function fabriquerEntete(titre: string, indice: string | null): HTMLElement {

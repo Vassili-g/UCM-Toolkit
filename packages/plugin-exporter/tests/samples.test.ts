@@ -8,6 +8,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { trouverDansLesDescendants } from './aides/noeudsDeParcours';
 import {
   extractVariantSample,
 } from 'ucm-plugin-socle/src/composant/contract/extractSamples';
@@ -20,17 +21,8 @@ import type { ComposedDependency, ExtractedContractVariant } from '@ucm-kit/core
 function node(type: string, id: string, name: string, children: any[] = [], extra: object = {}) {
   const result: any = { type, id, name, children, boundVariables: {}, visible: true, ...extra };
   for (const child of children) child.parent = result;
-  result.findAll = (predicate: (candidate: any) => boolean) => {
-    const found: any[] = [];
-    const visit = (items: any[]) => {
-      for (const item of items) {
-        if (predicate(item)) found.push(item);
-        visit(item.children ?? []);
-      }
-    };
-    visit(result.children ?? []);
-    return found;
-  };
+  result.findAll = (predicate: (candidate: any) => boolean) =>
+    trouverDansLesDescendants(result.children ?? [], predicate);
   return result;
 }
 

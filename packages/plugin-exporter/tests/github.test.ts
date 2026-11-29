@@ -70,6 +70,19 @@ const config = {
 const forge = forgeGithub(config);
 const pullRequestBody = (path: string, artifact: RepositoryArtifact) => corpsDeLaDemande(path, artifact, forge);
 
+/** Refuse tout appel qui dépasse la séquence de réponses du scénario. */
+function fetchEnSequence(
+  responses: Response[],
+  calls: Array<{ url: string; method: string }>,
+): typeof fetch {
+  return async (input, init) => {
+    calls.push({ url: String(input), method: init?.method ?? 'GET' });
+    const response = responses.shift();
+    if (!response) throw new Error('Unexpected fetch');
+    return response;
+  };
+}
+
 const LAYOUT_DECRIT = {
   components: 'src/components',
   tokens: 'src/tokens/tokens.json',
@@ -356,12 +369,7 @@ test('publishArtifact supprime la branche quand l’ouverture de la PR échoue',
     new Response(JSON.stringify({ message: 'Validation Failed' }), { status: 422 }),
     new Response(null, { status: 204 }),
   ];
-  globalThis.fetch = async (input, init) => {
-    calls.push({ url: String(input), method: init?.method ?? 'GET' });
-    const response = responses.shift();
-    if (!response) throw new Error('Unexpected fetch');
-    return response;
-  };
+  globalThis.fetch = fetchEnSequence(responses, calls);
 
   try {
     await assert.rejects(
@@ -397,12 +405,7 @@ test('publishArtifact crée branche, commit et PR pour un nouveau fichier', asyn
     new Response(JSON.stringify({ content: { sha: 'file-sha' } }), { status: 201 }),
     new Response(JSON.stringify({ html_url: 'https://github.com/acme/design-system/pull/12' }), { status: 201 }),
   ];
-  globalThis.fetch = async (input, init) => {
-    calls.push({ url: String(input), method: init?.method ?? 'GET' });
-    const response = responses.shift();
-    if (!response) throw new Error('Unexpected fetch');
-    return response;
-  };
+  globalThis.fetch = fetchEnSequence(responses, calls);
 
   try {
     const result = await publishArtifact(

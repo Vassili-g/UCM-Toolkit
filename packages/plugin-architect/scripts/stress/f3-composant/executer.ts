@@ -30,7 +30,7 @@ import { casDeLaChaine, type CasDeChaine, type ResultatDeChaine } from './casDeL
 import { agreger, detailTexte, GRAINE_PAR_DEFAUT, mesurerLesOperateurs, rapportJson, rapportTexte, tableau } from './operateurs';
 import { lancerLeGenerateur, veutLeGenerateur } from '../generateur/executer';
 import { rattacher, vueDeComparer, vueDeLEcran } from './signatures';
-import { corpsDuRapport, detailDeLException } from '../rapportDeChaine';
+import { corpsDuRapport, detailDeLException, executerLeCas } from '../rapportDeChaine';
 import type { EcartRapporte, LigneDeCas } from '../rapportDeChaine';
 import type { VueDEcart } from '../signaturesCommunes';
 
@@ -61,17 +61,12 @@ function ecartsDuResultat(definition: CasDeChaine, resultat: ResultatDeChaine): 
 }
 
 async function executerUnCas(definition: CasDeChaine): Promise<LigneDeCas> {
-  const debut = performance.now();
-  let resultat: ResultatDeChaine | undefined;
-  let exception: EcartRapporte | undefined;
-  try {
-    resultat = await definition.executer();
-  } catch (erreur) {
+  const { debut, resultat, exception } = await executerLeCas(() => definition.executer(), (erreur) => {
     const detail = detailDeLException(erreur);
     const vue: VueDEcart = { cas: definition.id, propriete: definition.propriete, sorte: 'exception', detail };
     const { ids, resume } = rattacher(vue);
-    exception = { cas: definition.id, propriete: definition.propriete, sorte: 'exception', detail, nombre: 1, connu: ids, resume, verdict: definition.verdict, commande: `npm run stress:composant -- --cas ${definition.id}` };
-  }
+    return { cas: definition.id, propriete: definition.propriete, sorte: 'exception', detail, nombre: 1, connu: ids, resume, verdict: definition.verdict, commande: `npm run stress:composant -- --cas ${definition.id}` };
+  });
   const ecarts = resultat ? ecartsDuResultat(definition, resultat) : [exception!];
   const echouees = ecarts.reduce((somme, ecart) => somme + ecart.nombre, 0);
   return {

@@ -8,7 +8,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { alias, alerteAvec, boutonDependant, dependanceDe, findAllOn, resolverFor } from './aides/nodesLitteraux';
+import { cadreDeDependance, alias, alerteAvec, boutonDependant, dependanceDe, findAllOn, resolverFor } from './aides/nodesLitteraux';
 import { extractLayout } from 'ucm-plugin-socle/src/composant/contract/extractLayout';
 import { flexItemProperties, gridTrackSizes } from 'ucm-plugin-socle/src/composant/contract/flexLayout';
 import { findLayoutNode } from 'ucm-plugin-socle/src/composant/contract/layoutNodes';
@@ -417,19 +417,12 @@ test('un calque voisin d’une dépendance dans son cadre est décrit comme un s
     layoutSizingHorizontal: 'HUG',
     layoutSizingVertical: 'HUG',
   };
-  const cadre = {
-    type: 'FRAME',
-    id: 'act',
-    name: 'Action',
+  const cadre = cadreDeDependance([bouton, mention], {
     layoutMode: 'HORIZONTAL',
     primaryAxisAlignItems: 'CENTER',
     counterAxisAlignItems: 'CENTER',
-    layoutSizingHorizontal: 'HUG',
     layoutSizingVertical: 'HUG',
-    boundVariables: {},
-    children: [bouton, mention],
-    findAll: findAllOn([bouton, mention]),
-  };
+  });
   lie(bouton, cadre);
   lie(mention, cadre);
 

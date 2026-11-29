@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { resolverFor } from './aides/nodesLitteraux';
 import {
   extractVariantTokens,
   getSlotTokens,
@@ -21,13 +22,10 @@ test('getSlotTokens sépare les peintures de la géométrie des strokes', async 
     strokeAlign: 'OUTSIDE',
     findAll: () => [],
   } as unknown as ComponentNode;
-  const resolver = {
-    resolve: async (alias: VariableAlias | null | undefined) => {
-      if (alias?.id === 'color') return 'components.button.colors.primary.focus.ring';
-      if (alias?.id === 'width') return 'layouts.stroke.ring';
-      return null;
-    },
-  };
+  const resolver = resolverFor({
+    color: 'components.button.colors.primary.focus.ring',
+    width: 'layouts.stroke.ring',
+  });
   const warnings: string[] = [];
 
   const tokens = await getSlotTokens(node, resolver, warnings);
@@ -282,13 +280,10 @@ test('extractVariantTokens ajoute la largeur du stroke à tokensUsed', async () 
     strokeAlign: 'OUTSIDE',
     findAll: () => [],
   } as unknown as ComponentNode;
-  const resolver = {
-    resolve: async (alias: VariableAlias | null | undefined) => {
-      if (alias?.id === 'color') return 'components.button.colors.primary.focus.ring';
-      if (alias?.id === 'width') return 'layouts.stroke.ring';
-      return null;
-    },
-  };
+  const resolver = resolverFor({
+    color: 'components.button.colors.primary.focus.ring',
+    width: 'layouts.stroke.ring',
+  });
   const warnings: string[] = [];
 
   const trees = await extractVariantTokens(
