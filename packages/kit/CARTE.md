@@ -150,6 +150,9 @@ Ce qui juge un contrat écrit ; `ajv` et `node:fs`.
 - generer-mots-connus.ts : écrit `src/referentiel/mots-connus-donnees.ts` depuis Scowl et les `noms.json` ; `--verifier` refuse un fichier périmé
 - generer-refus.mjs : refus de version, rendus pour la relecture
 
+## tests/aides/
+- promesseDeLaPorte.mjs : mécanisme commun des tests d'une porte publiée (`apiPublique.test.mjs` du kit, `usagesPromis.test.mjs` de l'adaptateur) : lecture du journal, version précédente dans Git, compilation d'extraits contre la déclaration, dépôt Git fabriqué
+
 ## tests/stress/
 Harnais de stress test d'Architect, hors de `npm test` : `run-tests.cjs` ne lit que le premier niveau de `tests/`.
 
