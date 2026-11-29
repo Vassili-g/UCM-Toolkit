@@ -128,6 +128,53 @@ declare module "@ucm-kit/core/lecteurs" {
    */
   export function vueExacteDuVariant(contrat: unknown, variant: unknown): unknown;
 
+  /** Les demandes sont indexées par le nodeId de l'instance, jamais par une coordonnée. */
+  export interface OptionsDeResolution {
+    valeurs?: Record<string, string | boolean>;
+    coordonnees?: Record<string, string>;
+    etat?: string;
+    nodeId?: string;
+    slot?: unknown;
+    occurrences?: Record<string, OptionsDeResolution>;
+    dependances?: Record<string, unknown>;
+  }
+  export interface ResolutionDeSource {
+    contrat?: unknown;
+    prop?: string;
+    parcours: { contrat: unknown; prop: string }[];
+    nonResolu?: "source-absente" | "dependance-indisponible" | "cycle-de-sources";
+  }
+  export interface ResolutionDeVue {
+    contrat: unknown;
+    donnee?: unknown;
+    variante?: unknown;
+    vue?: unknown;
+    values?: Record<string, string | boolean>;
+    pieces: { slotPath: string[]; nodeId: string; resolution: ResolutionDeVue }[];
+    sources?: Record<string, ResolutionDeSource>;
+    bindings?: unknown[];
+    visibilites?: { slotPath: string[]; valeur: boolean }[];
+    peintures?: {
+      cle: string;
+      role: string;
+      reference: string;
+      chemins: string[][];
+      fond: { nature: "page" | "indetermine" } | { nature: "cle"; cle: string };
+    }[];
+    nonResolu?: "selection-non-unique" | "appariement-ambigu";
+  }
+  export function contratDeLaPiece(contrat: unknown, cle: string): unknown;
+  export function joindreNodeIds(parent: string, enfant: string): string;
+  /** Le fond d'une peinture : le plus long préfixe de son chemin parmi les fonds, strict pour un `ring`. */
+  export function fondDesPeintures(
+    chemins: string[][],
+    role: string,
+    fonds: { cle: string; chemins: string[][] }[],
+  ): { nature: "page" | "indetermine" } | { nature: "cle"; cle: string };
+  export function resoudreSource(contrat: unknown, prop: string, dependances?: Record<string, unknown>): ResolutionDeSource;
+  export function resoudreOccurrence(contrat: unknown, cle: string, renvoi: unknown, options?: OptionsDeResolution): ResolutionDeVue;
+  export function resoudreVueDuVariant(contrat: unknown, variant: unknown, options?: OptionsDeResolution): ResolutionDeVue;
+
   /** Les dépendances composées d'un variant, dans l'ordre de son arbre. */
   export function compositionsExactesDuVariant(contrat: unknown, variant: unknown): unknown[];
 

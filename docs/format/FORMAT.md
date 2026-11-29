@@ -74,6 +74,78 @@ stroke) répondent au même silence, cité plus bas sous ce nom :
 - une valeur neutre effectivement fournie par Figma (un gap, un padding ou un
   rayon à zéro) reste absente sans un mot, la publier n'apprenant rien.
 
+### Pièces internes (15.0 préparée)
+
+Le moteur publie encore la 14.0. Cette section décrit la forme 15.0 préparée dans le kit et son lecteur. La publication de la 15.0 basculera avec le moteur.
+
+Une pièce interne est un composant dont le nom Figma commence par `.` ou `_`. L'hôte décrit ses variantes dans `pieces`, sans contrat autonome pour cette pièce. Une dépendance conserve son propre contrat.
+
+#### Entrée et catalogues
+
+Chaque entrée de `pieces` porte `name`, `nodeId`, `variants` et `structure`. Elle peut porter ses propres `props`, `figmaVariantLabels`, `stateModel`, `rendering.keyRoles`, `icons`, `composes` et `intent`. Un champ absent décrit une absence dans cette pièce. L'entrée ne reprend pas les propriétés ni le modèle d'états de l'hôte.
+
+Les catalogues de vues, de structures, de typographies, de compositions, d'icônes, de placements de peintures, d'effets, de liaisons et d'échantillons appartiennent à la racine. `textStyles` et `effectStyles` sont aussi communs. `rendering.roles` décrit les rôles de toutes les pièces. Chaque `rendering.keyRoles` reste propre à son propriétaire.
+
+`contratDeLaPiece` rend une façade de lecture avec les champs de l'entrée et ces catalogues. Elle reçoit seulement `meta.contractVersion` depuis les métadonnées de l'hôte. Son `rendering` assemble les rôles de la racine et les clés de l'entrée, après la lecture des champs de l'entrée. Une entrée sans `stateModel` reste une pièce sans axe d'états.
+
+#### Slot de pièce
+
+Un slot `piece` nomme une clé de `pieces`. Il ne porte ni `composes` ni `children`. Son `slot` vient du nom normalisé du calque, sans préfixe. Les frères répétés reçoivent les suffixes `-2`, `-3` et suivants.
+
+Le slot porte l'identité du calque et sa place dans le parent. Le flux intérieur appartient à la racine de la vue du renvoi.
+
+| Famille | À l'occurrence |
+|---|---|
+| largeur et hauteur | `size`, `flexGrow`, `alignSelf`, `structuralSize` du slot, dont l'absence vaut Hug |
+| bornes | `bounds` du slot |
+| rotation et opacité | `rotation` et `opacity` effectives du slot |
+| place hors du flux et en grille | `position`, `constraints`, `inset`, `columnStart`, `rowStart`, `columnSpan`, `rowSpan` du slot |
+| flux intérieur | `layout`, alignements, gaps, padding, rayons et pistes de la racine de la vue |
+
+Le slot fait autorité sur sa boîte, y compris par ses champs absents. La racine de la pièce ne réintroduit aucune borne, rotation ou opacité absente du slot.
+
+#### Renvoi complet
+
+Chaque variante porte un renvoi par slot `piece`, sous `pieces`. Cette règle vaut aussi pour un slot masqué par une propriété du propriétaire. Un calque statiquement masqué sort de la vue avec son renvoi.
+
+| Champ du renvoi | Sens |
+|---|---|
+| `slotPath` | adresse relative au propriétaire qui pose la pièce |
+| `nodeId` | identifiant exact de l'instance posée |
+| `variant` | `nodeId` de la variante citée dans l'entrée ciblée |
+| `view` | vue exacte de l'occurrence, relative à la racine de la pièce |
+| `values` | valeurs posées des propriétés BOOLEAN et INSTANCE_SWAP, aux clés publiques de la pièce |
+| `tokens` et `strokes` | feuilles effectives complètes, aux clés placées par cette vue |
+| `pieces` | renvois intérieurs complets de cette occurrence |
+
+Un renvoi absent de `tokens` ne peint aucune couleur. Le lecteur ne lui prête jamais la feuille de la variante citée. Il lit ses renvois intérieurs dans `renvoi.pieces`. Les axes viennent des coordonnées de `renvoi.variant`. Le contenu TEXT reste indicatif dans les échantillons.
+
+Chaque valeur BOOLEAN ou INSTANCE_SWAP posée s'écrit aussi lorsqu'elle égale le défaut. Sans réglage par le code, le lecteur prend cette valeur posée. Le défaut de la propriété de l'hôte ne décrit pas la pose.
+
+Une liaison déplacée se joint par `"I" + parent.replace(/^I/, "") + ";" + enfant.replace(/^I/, "")`. L'enfant comprend le suffixe de sa définition. Cette jointure conserve un seul `I` initial dans les chaînes d'instances intérieures.
+
+#### Résolution
+
+`variant-views.mjs` porte la résolution des occurrences. `resoudreVueDuVariant` ouvre les pièces d'un variant. `resoudreOccurrence` ouvre un renvoi dans son entrée. Les demandes intérieures sont indexées par l'identifiant d'instance. Une demande explicite par `nodeId` désigne une variante par identité.
+
+Le lecteur cherche le renvoi au `slotPath` du slot et la variante V par `renvoi.variant`. Sans changement d'axes ni d'état, il lit ce renvoi complet. Un réglage d'axe exposé remplace la coordonnée de V. Les autres axes gardent cette coordonnée. L'état choisi par le code remplace seulement l'axe de `stateModel`. Le contrat ne commande aucun événement.
+
+Une propriété exposée porte `source`, avec un `slotPath` relatif au propriétaire et la clé publique `prop` de la cible. Une source vers `composes` porte aussi `component`. Le lecteur reprend le chemin depuis chaque propriétaire successif. Il garde les couples propriétaire et propriété visités pour refuser une boucle. Une dépendance se lit avec son contrat autonome disponible. Une source absente ou une dépendance indisponible reste non résolue.
+
+Le lecteur cherche toutes les variantes aux coordonnées demandées. Une sélection vide ou multiple reste non résolue. Deux variantes au même rendu ne justifient aucun choix arbitraire.
+
+Pour une variante d'arrivée V′ différente de V, le lecteur prend la vue et les feuilles de V′. Il relève les écarts entre le renvoi et V, par identité de calque et par champ. Une peinture se compare par son placement et son rôle, indépendamment du nom de sa clé. Une suppression de peinture constitue un écart. Un calque absent de V′ ne reçoit rien.
+
+Une valeur que l’hôte impose à une occurrence de pièce (couleur, texte, visibilité, échange d’icône) vaut dans toutes les variantes que l’occurrence peut prendre ; les dimensions que l’auto layout calcule ne sont pas des valeurs imposées ; le contrat ne lit pas la règle de conservation de Figma.
+
+Les écarts s'appliquent à V′ quelle que soit sa valeur initiale. Une occurrence sans écart prend les couleurs de V′. Les valeurs de propriétés de composant ne constituent pas des écarts. Un booléen ou un échange exposé prend le réglage du code transmis par les sources, puis la valeur posée si le code ne le règle pas.
+
+Une pièce intérieure garde la pose de V′, sauf pour un axe que l'hôte a réglé différemment de la pose de V. Ses écarts se relèvent contre sa propre variante citée. Une valeur d'axe égale à la pose suit cette convention, dans l'attente de la décision sur les valeurs imposées égales.
+
+Deux pertes d'état sont admises, la sélection non unique et l'appariement ambigu. Un écart qui traverse deux frères de même nom ne se départage pas par leur rang. La pose de départ garde alors le renvoi complet, car sans changement d'axes ni d'état rien ne se transfère. Seules les coordonnées atteintes par un changement d'axe exposé ou d'état restent non résolues. Le texte reste indicatif.
+
+La boîte du slot s'applique après la résolution du contenu. Le fond d'une peinture à la racine de la pièce se cherche dans l'hôte au plus long préfixe du chemin déplié, selon la section 2. Le lecteur garde une pile des entrées ouvertes et refuse un cycle avant de descendre. La profondeur du chemin déplié comprend l'hôte et les cadres, avec une borne de 12 niveaux.
+
 ### 1. Props
 
 Traduire chaque propriété : `VARIANT` → enum, `BOOLEAN` → boolean, `TEXT` →

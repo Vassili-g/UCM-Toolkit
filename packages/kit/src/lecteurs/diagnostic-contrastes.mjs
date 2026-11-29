@@ -24,7 +24,7 @@ import { SEUILS_PAR_ROLE, SEUILS_PAR_USAGE, SEUIL_GRAND_TEXTE_AA } from "@ucm-ki
 import { libelleNombre, rendreDiagnostic } from "./diagnostic-markdown.mjs";
 import { axesDeTokens, conesDesAxes, valeurDansLeContexte } from "./modes-tokens.mjs";
 import { cheminDeReference } from "./tokens-dtcg.mjs";
-import { vueExacteDuVariant } from "./variant-views.mjs";
+import { fondDesPeintures as fondDe, vueExacteDuVariant } from "./variant-views.mjs";
 import { TYPES_D_ALERTE } from "@ucm-kit/core/referentiel";
 
 const GLYPHES = Object.fromEntries(TYPES_D_ALERTE.map(({ id, texte }) => [id, texte]));
@@ -144,29 +144,6 @@ function mesurer(document, couleur, fond) {
 /** Le rôle d'une clé de couleur : celui de `rendering.keyRoles`, sinon la clé elle-même. */
 function roleDeLaCle(contrat, cote, cle) {
   return contrat?.rendering?.keyRoles?.[cote]?.[cle] ?? cle;
-}
-
-/**
- * Le fond sur lequel une couleur est posée (FORMAT.md, section 2) : la clé
- * `background` dont un chemin est le plus long préfixe de celui de la
- * couleur, strictement plus court pour un `ring`. `page` sans préfixe,
- * `indetermine` quand deux fonds partagent le chemin retenu.
- */
-function fondDe(chemins, role, fonds) {
-  let retenu = null;
-  for (const chemin of chemins) {
-    for (const fond of fonds) {
-      for (const candidat of fond.chemins) {
-        const prefixe = candidat.length <= chemin.length && candidat.every((segment, rang) => segment === chemin[rang]);
-        if (!prefixe || (role === "ring" && candidat.length === chemin.length)) continue;
-        if (!retenu || candidat.length > retenu.longueur) retenu = { longueur: candidat.length, cles: new Set([fond.cle]) };
-        else if (candidat.length === retenu.longueur) retenu.cles.add(fond.cle);
-      }
-    }
-  }
-  if (!retenu) return { nature: "page" };
-  if (retenu.cles.size > 1) return { nature: "indetermine" };
-  return { nature: "cle", cle: [...retenu.cles][0] };
 }
 
 /** Les coordonnées d'un variant, telles que le rapport les cite : « color=primary, state=hover ». */

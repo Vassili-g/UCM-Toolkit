@@ -7,10 +7,10 @@
  * et son rang parmi les frères de même nom de la vue. Une couleur se lit par les placements de la vue et la feuille du variant, un texte
  * dans l'échantillon, un style typographique par `textStyles`, une icône par `icons`, un effet par `effectStyles`.
  *
- * Les renvois complets se lisent à leur pose. Les changements d'axes et d'état attendent le résolveur du kit (lot 3.2).
+ * Les occurrences et leur boîte viennent de la résolution du kit, y compris après un changement d'axes ou d'état.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any -- le contrat se lit ici sans type : c'est le comparateur qui le juge */
-import { vueExacteDuVariant } from '@ucm-kit/core/lecteurs';
+import { resoudreVueDuVariant } from '@ucm-kit/core/lecteurs';
 
 import { cheminDe, elaguer, identiteDe, nomAvecRang, surChaqueCote, type Boite, type Contour, type Coin, type Cote, type Flux, type RenduDeCalque, type RenduNormalise, type Typographie } from './rendu';
 import type { Occurrence } from './verite';
@@ -30,12 +30,11 @@ const memeChemin = (a: readonly string[], b: readonly string[]) => cleDeChemin(a
 export function renduLu(contrat: any, variant: string, occurrence?: Occurrence): RenduNormalise {
   const donnee = (contrat.variants ?? []).find((v: any) => v.nodeId === variant);
   if (!donnee) throw new Error(`variant absent du contrat : ${variant}`);
-  if (occurrence?.etat !== undefined || Object.keys(occurrence?.coordonnees ?? {}).length) throw new Error('le changement de coordonnées attend le résolveur du kit (3.2)');
-  const occurrences = new Map<string, RenduNormalise>();
-  const lire = (proprietaire: any, donnee: any, echantillon: any, cheminDuContrat: string, adresse: string[], boiteDuSlot?: any): RenduNormalise => {
-    const vue: any = vueExacteDuVariant(contrat, donnee);
+  const occurrences = new Map<string, { rendu: RenduNormalise; nodeId: string }>();
+  const lire = (resolution: any, echantillon: any, cheminDuContrat: string, adresse: string[]): RenduNormalise => {
+    if (resolution.nonResolu) return { variant, calques: {}, cheminDuContrat, nonResolu: resolution.nonResolu };
+    const { contrat: proprietaire, donnee, vue } = resolution;
     if (!vue?.structure) throw new Error(`le kit ne résout aucune vue pour ${variant}`);
-    const proprietes = proprietaire.props ?? {};
 
     const parChemin = <T extends { slotPath: string[] }>(liste: T[] | undefined, chemin: string[]) => (liste ?? []).filter((x) => memeChemin(x.slotPath, chemin));
     const placees = (champ: 'fills' | 'strokes', chemin: string[]): string[] =>
@@ -50,10 +49,10 @@ export function renduLu(contrat: any, variant: string, occurrence?: Occurrence):
       }));
     const typographieDe = (chemin: string[]): Typographie | undefined => {
       const emploi = parChemin<any>(vue.typography, chemin)[0];
-      const style = emploi && contrat.textStyles?.[emploi.style];
+      const style = emploi && proprietaire.textStyles?.[emploi.style];
       return style ? { style: style.figmaName, jetons: style.tokens } : undefined;
     };
-    const effetsDe = (chemin: string[]): string[] => parChemin<any>(vue.effects, chemin).map((e) => contrat.effectStyles?.[e.style]?.figmaName).filter((x): x is string => typeof x === 'string');
+    const effetsDe = (chemin: string[]): string[] => parChemin<any>(vue.effects, chemin).map((e) => proprietaire.effectStyles?.[e.style]?.figmaName).filter((x): x is string => typeof x === 'string');
     const iconeDe = (chemin: string[]): string | undefined => Object.values<any>(vue.icons ?? {}).find((i) => memeChemin(i.slotPath, chemin))?.figmaName;
     const texteDe = (chemin: string[]): string | undefined => parChemin<any>(echantillon?.text, chemin)[0]?.value;
 
@@ -83,23 +82,24 @@ export function renduLu(contrat: any, variant: string, occurrence?: Occurrence):
 
     const calques: Record<string, RenduDeCalque> = {};
     const adresses: Record<string, string[]> = {};
-    const visiter = (slot: any, slotPath: string[], chemin: string[], estRacine: boolean) => {
+    const visiter = (slot: any, slotPath: string[], chemin: string[], estRacine: boolean, collecteSeule = false) => {
       adresses[identiteDe(chemin)] = slotPath;
-      const pilote = typeof slot.visibilityProp === 'string';
-      const valeur = donnee.values?.[slot.visibilityProp] ?? proprietes[slot.visibilityProp]?.default;
-      if (!estRacine && pilote && valeur === false) {
+      const liee = resolution.visibilites?.find((x: any) => memeChemin(x.slotPath, slotPath));
+      const pilote = liee !== undefined || typeof slot.visibilityProp === 'string';
+      const valeur = liee?.valeur ?? resolution.values?.[slot.visibilityProp];
+      const masque = !estRacine && pilote && valeur === false;
+      if (masque && !collecteSeule) {
         calques[identiteDe(chemin)] = { visible: false };
-        return;
       }
       if (typeof slot.piece === 'string') {
         const rang = (donnee.pieces ?? []).findIndex((r: any) => memeChemin(r.slotPath, slotPath));
         if (rang < 0) throw new Error(`renvoi absent pour ${JSON.stringify(slotPath)}`);
-        const entree = contrat.pieces?.[slot.piece];
-        if (!entree) throw new Error(`pièce absente : ${slot.piece}`);
-        const renvoi = donnee.pieces[rang];
+        const ouverteParLeKit = resolution.pieces.find((r: any) => memeChemin(r.slotPath, slotPath));
+        if (!ouverteParLeKit) throw new Error(`occurrence non résolue par le kit : ${JSON.stringify(slotPath)}`);
         const sample = (echantillon?.pieces ?? []).find((s: any) => memeChemin(s.slotPath, slotPath));
-        const ouverte = lire(entree, renvoi, sample, `${cheminDuContrat}.pieces[${rang}]`, [...adresse, ...chemin], slot);
-        occurrences.set(identiteDe([...adresse, ...chemin]), ouverte);
+        const ouverte = lire(ouverteParLeKit.resolution, sample, `${cheminDuContrat}.pieces[${rang}]`, [...adresse, ...chemin]);
+        occurrences.set(identiteDe([...adresse, ...chemin]), { rendu: ouverte, nodeId: ouverteParLeKit.nodeId });
+        if (masque || collecteSeule) return;
         for (const [id, rendu] of Object.entries(ouverte.calques)) {
           const relatif = cheminDe(id);
           const identite = identiteDe([...chemin, ...relatif]);
@@ -109,28 +109,32 @@ export function renduLu(contrat: any, variant: string, occurrence?: Occurrence):
         return;
       }
       const compose = typeof slot.composes === 'string' ? slot.composes : undefined;
-      calques[identiteDe(chemin)] = elaguer<RenduDeCalque>({
+      if (!masque && !collecteSeule) calques[identiteDe(chemin)] = elaguer<RenduDeCalque>({
         visible: true,
         couleurs: couleursDe(slotPath),
         contours: contoursDe(slotPath),
         texte: texteDe(slotPath),
         compose,
         icone: iconeDe(slotPath),
-        boite: boiteDe(estRacine && boiteDuSlot ? boiteDuSlot : slot, estRacine && !boiteDuSlot),
+        boite: boiteDe(slot, estRacine && slot.sizing !== undefined),
         flux: compose ? undefined : fluxDe(slot),
         typographie: typographieDe(slotPath),
         effets: effetsDe(slotPath),
       }) as RenduDeCalque;
       const vus = new Map<string, number>();
-      for (const enfant of slot.children ?? []) visiter(enfant, [...slotPath, enfant.slot], [...chemin, nomAvecRang(enfant.figmaLayer ?? enfant.slot, vus)], false);
+      for (const enfant of slot.children ?? []) visiter(enfant, [...slotPath, enfant.slot], [...chemin, nomAvecRang(enfant.figmaLayer ?? enfant.slot, vus)], false, collecteSeule || masque);
     };
     visiter(vue.structure, [], [], true);
     return { variant, calques, cheminDuContrat, adresses };
   };
   const echantillon = typeof donnee.sample === 'string' ? contrat.samples?.[donnee.sample] : donnee.sample;
-  const rendu = lire(contrat, donnee, echantillon, `variants[${contrat.variants.indexOf(donnee)}]`, []);
+  const racine = `variants[${contrat.variants.indexOf(donnee)}]`;
+  const rendu = lire(resoudreVueDuVariant(contrat, donnee), echantillon, racine, []);
   if (!occurrence) return rendu;
   const trouve = occurrences.get(identiteDe(occurrence.adresse));
   if (!trouve) throw new Error(`occurrence absente du contrat : ${identiteDe(occurrence.adresse)}`);
-  return trouve;
+  if (occurrence.etat === undefined && !Object.keys(occurrence.coordonnees ?? {}).length) return trouve.rendu;
+  occurrences.clear();
+  lire(resoudreVueDuVariant(contrat, donnee, { occurrences: { [trouve.nodeId]: { coordonnees: occurrence.coordonnees, etat: occurrence.etat } } }), echantillon, racine, []);
+  return occurrences.get(identiteDe(occurrence.adresse))!.rendu;
 }

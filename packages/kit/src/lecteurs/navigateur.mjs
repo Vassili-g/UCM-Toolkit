@@ -12,7 +12,7 @@ export { VERSION_CONTRAT_MINIMALE, VERSION_CONTRAT_MAXIMALE, verdictDeVersion } 
 export { champsInvalidesDuContrat } from "./validation-contrat.mjs";
 export { validerGrapheDesContrats } from "./validation-graphe-contrats.mjs";
 export { validerAdressesDEchantillons } from "./validation-echantillons.mjs";
-export { vueExacteDuVariant, compositionsExactesDuVariant, projectionDeReference, nomFigmaDuVariant, nodeIdDeLiaison, messagesDExport } from "./variant-views.mjs";
+export { contratDeLaPiece, resoudreSource, joindreNodeIds, fondDesPeintures, resoudreOccurrence, resoudreVueDuVariant, vueExacteDuVariant, compositionsExactesDuVariant, projectionDeReference, nomFigmaDuVariant, nodeIdDeLiaison, messagesDExport } from "./variant-views.mjs";
 export { sansEchantillon, collecterReferences } from "./references-token.mjs";
 export { erreursTypesTypographiques } from "./typography-token-types.mjs";
 export { indexerTokensDtcg, nomsCssDesTokens, refusDesNomsCss, cheminDeReference, referencesAbsentes } from "./tokens-dtcg.mjs";
