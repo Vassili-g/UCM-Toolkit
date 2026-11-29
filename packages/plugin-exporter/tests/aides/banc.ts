@@ -7,7 +7,8 @@
  */
 import { graineDe } from '../../../kit/tests/stress/commun/prng';
 import { comparer, type Ecart } from '../../../plugin-socle/tests/generateur/comparateur';
-import { generer, tirerSpec } from '../../../plugin-socle/tests/generateur/generateur';
+import { tirerSpec } from '../../../plugin-socle/tests/generateur/generateur';
+import { genererComposantAPieces } from '../../../plugin-socle/tests/generateur/pieces';
 import { renduLu, variantsDuContrat } from '../../../plugin-socle/tests/generateur/lecture';
 import { reduireLeDocumentDuBanc, signatureDEcart } from '../../../plugin-socle/tests/generateur/reductionDuBanc';
 import type { DocumentGenere } from '../../../plugin-socle/tests/generateur/types';
@@ -33,7 +34,7 @@ export async function ecartsDuDocument(doc: DocumentGenere): Promise<Ecart[]> {
 export const aUnePieceInterne = (doc: DocumentGenere): boolean => doc.spec.anatomie.includes('piece-interne');
 
 export interface CasEnEcart {
-  /** Rang du tirage dans la série, et sa graine : `generer(graine, tirerSpec(graine, rang))` le refait. */
+  /** Rang du tirage dans la série, et sa graine : `genererComposantAPieces(graine, tirerSpec(graine, rang))` le refait. */
   rang: number;
   graine: number;
   ecarts: Ecart[];
@@ -79,7 +80,7 @@ export async function lancerLeBanc(options: OptionsDuBanc): Promise<ResultatDuBa
   const temoins = new Map<string, { doc: DocumentGenere; ecart: Ecart; graine: number; rangs: number[] }>();
   for (let rang = 0; rang < nombre; rang++) {
     const sousGraine = graineDuTirage(graine, rang);
-    const doc = generer(sousGraine, tirerSpec(sousGraine, rang));
+    const doc = genererComposantAPieces(sousGraine, tirerSpec(sousGraine, rang));
     if (aUnePieceInterne(doc)) {
       resultat.attenduEn15.push({ rang, graine: sousGraine });
       continue;

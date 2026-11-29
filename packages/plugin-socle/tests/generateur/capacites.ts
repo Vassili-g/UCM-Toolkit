@@ -1,7 +1,7 @@
 /**
  * Ce que le modèle sait écrire, au-delà de ce que le générateur tire : des instances qui copient leur maître, des propriétés de
  * composant avec leurs champs effectifs, des surcharges, des slots, des modes forcés, des maîtres multiples. Le double (`double.ts`)
- * rend ces écritures lisibles par le moteur ; le générateur ne les emploie pas encore, et ses tirages n'en changent pas.
+ * rend ces écritures lisibles par le moteur ; `pieces.ts` les emploie pour les familles à pièces du banc, les tirages d'Architect restent inchangés.
  *
  * Règle commune : les champs effectifs d'un calque (`visible`, `opacity`, `fills`, `characters`, maître) sont la vérité du dessin.
  * `overrides` ne dit que ce que Figma rapporte, et n'ajoute aucun dessin : l'échange d'un maître n'y figure pas, et une surcharge
