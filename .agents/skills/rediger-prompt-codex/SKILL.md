@@ -28,7 +28,7 @@ Codex ne voit ni la conversation ni les comptes rendus des agents. Le prompt con
 
 ## 3 bis. Agents
 
-La session que lance le mainteneur orchestre en Sol, effort high : elle découpe, écrit le prompt de chaque sous-agent, relit son diff, tranche, tient le journal principal, commite et pousse. Elle délègue le reste au niveau le plus bas qui suffit, selon la règle de coût ci-dessous. Équivalences avec Claude : Opus High = Sol high (orchestrateur, tâche complexe), Sonnet = Sol medium (intégration ordinaire), Haiku = Luna low (tâche triviale). Modèles : `gpt-6.1-sol`, celui de `~/.codex/config.toml`, et `gpt-6-luna`.
+La session que lance le mainteneur orchestre en Sol, effort high : elle découpe, écrit le prompt de chaque sous-agent, relit son diff, tranche, tient le journal principal, commite et pousse. Elle délègue le reste au niveau le plus bas qui suffit, selon la règle de coût ci-dessous. Équivalences avec Claude : Opus High = Sol high (orchestrateur, tâche complexe), Sonnet = Sol medium (intégration ordinaire), Haiku = Luna low (tâche triviale). Astra, équivalent de Fable, ne sert jamais : son coût est trop élevé. Modèles : `gpt-6.1-sol`, celui de `~/.codex/config.toml`, et `gpt-6-luna`.
 
 | Travail | Qui | Niveau |
 |---|---|---|
