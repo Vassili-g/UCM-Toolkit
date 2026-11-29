@@ -12,22 +12,10 @@
  * qu'un `.md` qu'une autre session modifie peut figurer dans la liste. Une
  * erreur interne sort 0 et le dit sur stderr.
  */
+import { lireDemandeDuHook as demande } from './demande-du-hook.mjs';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-
-/** Le JSON que le hook reçoit sur son entrée standard, ou rien. */
-async function demande() {
-  const morceaux = [];
-  for await (const bloc of process.stdin) morceaux.push(bloc);
-  const brut = morceaux.join('').trim();
-  if (brut === '') return null;
-  try {
-    return JSON.parse(brut);
-  } catch {
-    return null;
-  }
-}
 
 /** Les chemins `.md` nouveaux ou modifiés d'après `git status --porcelain`. */
 function markdownsModifies(racine) {

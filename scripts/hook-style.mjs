@@ -20,23 +20,11 @@
  * Node lit l'entrée standard lui-même : ce dépôt tourne sous Windows, où `jq`
  * n'est pas installé.
  */
+import { lireDemandeDuHook as demande } from './demande-du-hook.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 
 import { estJugeable, fautesDuFichier, horsPerimetre, racine, rapport } from './controle-style.mjs';
-
-/** Le JSON que le hook reçoit sur son entrée standard, ou rien. */
-async function demande() {
-  const morceaux = [];
-  for await (const bloc of process.stdin) morceaux.push(bloc);
-  const brut = morceaux.join('').trim();
-  if (brut === '') return null;
-  try {
-    return JSON.parse(brut);
-  } catch {
-    return null;
-  }
-}
 
 try {
   const entree = await demande();
