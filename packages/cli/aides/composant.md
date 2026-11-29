@@ -38,6 +38,25 @@ arrive par `meta.diagnostics`, dont chaque message se lit sans filtrer sur
 `severity` et se rapporte au développeur. Le nom Figma d'un variant, utile au
 rapport, vient de `figmaVariantLabels` quand `variants[].figmaName` est absent.
 
+En 15.0, lire l'hôte, puis chaque entrée de `pieces`, avec
+`contratDeLaPiece` de `@ucm-kit/core/lecteurs`. L'entrée porte son `name`, ses
+`props`, ses `variants` et sa `structure`. Les catalogues viennent de la
+racine. Une `source` expose la propriété `prop` au `slotPath` relatif à son
+propriétaire. Résoudre chaque source depuis le propriétaire suivant, jamais
+depuis l'hôte une seconde fois. Une source absente désigne une prop propre.
+Une source vers une dépendance demande son contrat public. Une dépendance
+indisponible laisse la source non vérifiée.
+
+Le renvoi porte ses `values` posées. Sans réglage applicatif d'un BOOLEAN ou
+d'un INSTANCE_SWAP exposé, employer cette valeur, jamais le `default` de
+l'hôte. Un axe non réglé garde la coordonnée de `renvoi.variant`. Le contenu
+TEXT reste indicatif dans l'échantillon. Le renvoi est complet,
+même quand une feuille manque. Ne pas compléter son rendu avec la variante
+citée. Employer `resoudreOccurrence` pour changer d'axes ou d'état. Une valeur
+imposée par l'hôte vaut dans chaque variante atteignable, sur le même calque
+quand il existe. Une sélection non unique et un appariement ambigu restent
+non résolus et se rapportent au développeur.
+
 ## Écriture par défaut
 
 Un fichier par composant, au chemin que le motif `implementation` de

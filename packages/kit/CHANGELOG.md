@@ -4,6 +4,18 @@ Ce journal note chaque changement de `@ucm-kit/core/modules`, la seule porte du 
 
 Une entrée a un genre (`ajout`, `déprécié` ou `rupture`), nomme les noms touchés entre accents graves, dit le geste à faire dans un module, et se termine par « Décidé par ... ». Les règles sont dans `invariants/versionnage.md`.
 
+## 0.18.18
+
+### ajout
+
+- La prise `@ucm-kit/core/modules` ne change pas.
+- `variantesDeLaPerteRegroupee` rend les variantes dont la vue contient le `slotPath` d'une perte regroupée. La validation et le guide partagent ce parcours. Le guide cite l'adresse et la liste des variantes du propriétaire concerné.
+- `avertissementsCorrigeables` remonte aussi les pertes `UCM_PIECE_SELECTION_NON_UNIQUE` et `UCM_PIECE_APPARIEMENT_AMBIGU`.
+- `controlerRepository` indique les sources vers une dépendance que le graphe n'a pas pu vérifier. Cette information ne bloque pas la fusion à elle seule. La fenêtre de versions reste inchangée.
+- La CLI lit les icônes des pièces et ses aides décrivent les occurrences 15.0. Geste dans un module : aucun.
+
+Décidé par le mainteneur (P22, lot 3.4).
+
 ## 0.18.17
 
 ### ajout

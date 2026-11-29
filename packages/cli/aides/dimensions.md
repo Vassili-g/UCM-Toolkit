@@ -18,6 +18,14 @@ s'appliquent tels quels ; une `size` tokenisée l'emporte sur eux.
 Un slot qui compose une dépendance garde ses propres dimensions : la taille
 propre de la dépendance ne remplace jamais celle de son cadre.
 
+En 15.0, le slot `piece` fixe la boîte extérieure par `size`, `flexGrow`,
+`alignSelf` et `structuralSize`. Sans dimension sur le slot, la boîte épouse
+son contenu. Le `sizing` de la racine de pièce ne s'applique pas à l'occurrence.
+Le slot fixe aussi `bounds`, `position`, `constraints`, `inset`, `columnStart`,
+`columnSpan`, `rowStart`, `rowSpan`, `gridColumn` et `gridRow`.
+Un champ absent du slot ne se reprend pas dans la racine du renvoi.
+Les dimensions intérieures restent celles de la vue du renvoi.
+
 ## Écriture par défaut
 
 `fit-content` donne `width: fit-content`. `stretch` donne un remplissage adapté

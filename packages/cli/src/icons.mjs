@@ -28,10 +28,8 @@ export function iconesDuRepository(racine, dossierComponents) {
       // dans une commande qui n'a pas mandat pour le rendre.
       continue;
     }
-    const icons = contrat?.icons;
-    if (icons === null || typeof icons !== "object") continue;
-
-    for (const definition of Object.values(icons)) {
+    const catalogues = [contrat?.icons, ...Object.values(contrat?.pieces ?? {}).map((piece) => piece?.icons)];
+    for (const definition of catalogues.flatMap((icons) => icons && typeof icons === "object" ? Object.values(icons) : [])) {
       const nom = definition?.figmaName;
       if (typeof nom !== "string" || nom === "") continue;
       const cites = parNom.get(nom) ?? new Set();

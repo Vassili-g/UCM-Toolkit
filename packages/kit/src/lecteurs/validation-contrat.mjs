@@ -2291,14 +2291,21 @@ function validerLesPieces(contrat, contexte) {
       refuser(15, `${cheminDeLaPerte}.slotPath`);
       continue;
     }
-    const variantes = regroupee[1] === undefined ? contrat.variants : entrees[regroupee[1]]?.variants;
-    const contenantes = (Array.isArray(variantes) ? variantes : []).filter((variant) => (
-      estObjet(variant) && slotAuChemin(vueExacteDuVariant(contrat, variant)?.structure, diagnostic.slotPath)
-    ));
+    const contenantes = variantesDeLaPerteRegroupee(contrat, diagnostic);
     const annonce = /Dans (\d+) variantes\.$/.exec(typeof diagnostic.message === "string" ? diagnostic.message : "");
     if (!annonce || Number(annonce[1]) !== contenantes.length) refuser(15, `${cheminDeLaPerte}.message`);
   }
   return invalides;
+}
+
+/** Les variantes du propriétaire dont la vue contient l'adresse de la perte, dans leur ordre publié. */
+export function variantesDeLaPerteRegroupee(contrat, diagnostic) {
+  const regroupee = /^(?:pieces\.([^.[\]]+)\.)?variants$/.exec(diagnostic?.contractPath ?? "");
+  if (!regroupee || !Array.isArray(diagnostic?.slotPath) || !diagnostic.slotPath.every(estTexte)) return [];
+  const proprietaire = regroupee[1] === undefined ? contrat : contratDeLaPiece(contrat, regroupee[1]);
+  return (Array.isArray(proprietaire?.variants) ? proprietaire.variants : []).filter((variant) => (
+    estObjet(variant) && slotAuChemin(vueExacteDuVariant(proprietaire, variant)?.structure, diagnostic.slotPath)
+  ));
 }
 
 /**

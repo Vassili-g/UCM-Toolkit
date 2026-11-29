@@ -66,6 +66,9 @@ declare module "@ucm-kit/core/lecteurs" {
    */
   export function refusDesPieces(contrat: unknown): RefusDePiece[];
 
+  /** Variantes du propriétaire dont la vue contient le slotPath d'une perte regroupée, dans leur ordre publié. */
+  export function variantesDeLaPerteRegroupee(contrat: unknown, diagnostic: unknown): Array<Record<string, unknown>>;
+
   /**
    * Les clés répétées d'un texte JSON (point 13), lues avant `JSON.parse` qui ne
    * garde que le dernier membre. Un texte invalide rend les doublons déjà lus.

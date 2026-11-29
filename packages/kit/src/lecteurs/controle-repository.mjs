@@ -33,7 +33,7 @@ import { indexerTokensDtcg, nomsCssDesTokens, referencesAbsentes } from "./token
 import { erreursTypesTypographiques } from "./typography-token-types.mjs";
 import { trouverContrats } from "./trouver-contrats.mjs";
 import { champsInvalidesDuContrat } from "./validation-contrat.mjs";
-import { validerGrapheDesContrats } from "./validation-graphe-contrats.mjs";
+import { refusDuGrapheDesContrats, validerGrapheDesContrats } from "./validation-graphe-contrats.mjs";
 import { TEXTES_DES_ETATS, bilanEstBloquant, enteteDuVerdict, verdictDeLaDemande } from "./verdict-bilan.mjs";
 import { VERSION_CONTRAT_MAXIMALE, VERSION_CONTRAT_MINIMALE, verdictDeVersion } from "./version-contrat.mjs";
 import { TYPES_D_ALERTE } from "@ucm-kit/core/referentiel";
@@ -586,6 +586,26 @@ function sectionsDuCode(entrees, { verdict, bilansDuRapport, maintenant }) {
   return lignes;
 }
 
+const DETAIL_SOURCE_NON_VERIFIEE = "La source de cette propriété n'a pas été vérifiée, car le contrat de sa dépendance est indisponible.";
+const ACTION_SOURCE_NON_VERIFIEE = "Demandez au développeur d'ajouter le contrat de la dépendance ou de lever l'ambiguïté entre ses contrats. Relancez ucm check.";
+
+/** Une source indisponible reste une information, même quand un autre contrôle bloque le contrat. */
+function sectionSourcesNonVerifiees(bilans) {
+  const details = bilans.flatMap((bilan) => (bilan.sourcesNonVerifiees ?? []).map((chemin) => (
+    `\`${bilan.fichier}\`, \`${chemin}\` : ${DETAIL_SOURCE_NON_VERIFIEE}`
+  )));
+  if (details.length === 0) return [];
+  return ["", ...rendreDiagnostic({
+    severity: "info",
+    title: "Source de dépendance non vérifiée",
+    count: details.length,
+    itemSingular: "source",
+    details,
+    action: ACTION_SOURCE_NON_VERIFIEE,
+    status: "Cette information ne bloque pas la fusion à elle seule.",
+  })];
+}
+
 /** Rapport markdown destiné au designer : ce qui bloque, et quoi faire. */
 function rapportMarkdown(bilans, fautifs, bilansDuRapport, contexte) {
   const { echecsDeTests, tokensModifies, sourceTokens, concerne, architecture, verdict, entrees, bloquant, maintenant } = contexte;
@@ -620,6 +640,7 @@ function rapportMarkdown(bilans, fautifs, bilansDuRapport, contexte) {
     // propriété que l'export n'a pas pu décrire n'est citée par personne et ne
     // produit donc aucun écart : sans ce rappel, elle passerait sous un `✅`.
     lignes.push(...sectionAvertissementsExport(bilansDuRapport));
+    lignes.push(...sectionSourcesNonVerifiees(bilansDuRapport));
     lignes.push(...diagnosticEchecsDeTests(echecsDeTests, bilansDuRapport.flatMap((bilan) => bilan.avertissements)));
     lignes.push(...sectionsDuCode(entrees, optionsDuCode));
     ajouterImplementationsEnAttente(lignes, bilansDuRapport);
@@ -729,6 +750,7 @@ function rapportMarkdown(bilans, fautifs, bilansDuRapport, contexte) {
   // ni l'un ni l'autre ne conclut à sa place, mais aucun ne peut plus disculper
   // Figma sans l'avoir consulté.
   lignes.push(...diagnosticEchecsDeTests(echecsDeTests, avertissements));
+  lignes.push(...sectionSourcesNonVerifiees(bilansDuRapport));
 
   lignes.push(...sectionsDuCode(entrees, optionsDuCode));
   ajouterImplementationsEnAttente(lignes, bilansDuRapport);
@@ -1391,6 +1413,7 @@ export function controlerRepository(racine, {
     }
   });
   const erreursGraphe = validerGrapheDesContrats(documents);
+  const { incomplets } = refusDuGrapheDesContrats(documents);
 
   // L'API publique de tous les composants est relevée d'un coup, avant
   // l'analyse : l'adaptateur peut ainsi ne construire qu'un seul programme.
@@ -1413,9 +1436,10 @@ export function controlerRepository(racine, {
     tokensExistants: indexerTokensDtcg(tokensDtcg),
     tokensDtcg,
   };
-  const bilans = contrats.map((chemin) =>
-    analyser(chemin, contexte, erreursGraphe.get(chemin) ?? []),
-  );
+  const bilans = contrats.map((chemin) => ({
+    ...analyser(chemin, contexte, erreursGraphe.get(chemin) ?? []),
+    sourcesNonVerifiees: incomplets.filter((source) => source.document === chemin).map((source) => source.chemin),
+  }));
 
   // Le code se juge avec ce qui est déjà lu : contrats, tokens, dérogations. Les
   // dérogations passent sans leurs erreurs, que le verdict dit à part : le juge
@@ -1504,6 +1528,11 @@ export function controlerRepository(racine, {
   });
 
   const terminal = [...terminalDesBilans(bilans, entrees), ...terminalDesFautifs(fautifs)];
+  for (const bilan of bilansDuRapport) {
+    for (const chemin of bilan.sourcesNonVerifiees) {
+      terminal.push({ flux: "log", texte: `Source de dépendance non vérifiée : ${bilan.fichier}, ${chemin}. ${DETAIL_SOURCE_NON_VERIFIEE} ${ACTION_SOURCE_NON_VERIFIEE}` });
+    }
+  }
 
   // Le code se rappelle à part, sous le verdict de la demande : un écart refuse
   // une demande de code et laisse passer celle du designer.

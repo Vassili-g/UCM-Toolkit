@@ -14,6 +14,10 @@ largeur `null` ne se rend pas. Plusieurs contours sur une même cible se
 composent, les tracés intérieurs d'abord, sans que l'un efface l'autre. Le
 contour reste perceptible quand la plateforme force ses couleurs.
 
+En 15.0, les `strokes` du renvoi décrivent les contours de l'occurrence.
+Leurs placements viennent de sa vue exacte. Lire le rôle de leur clé dans
+`rendering.keyRoles` de l'entrée de pièce.
+
 ## Écriture par défaut
 
 `box-shadow: inset 0 0 0 <width> <color>` pour `inside`,

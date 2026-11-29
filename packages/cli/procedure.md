@@ -19,12 +19,29 @@ Un composant qui existe déjà se modifie à partir de son code : ne changer que
 
 1. Lire le contrat cible une fois, puis le texte de tête des conventions : stack, architecture, gabarit ou
    composant de référence.
-2. Construire la surface publique depuis `props`.
+2. Lire l'hôte, puis chaque entrée de `pieces`. Construire la surface publique depuis `props`.
 3. Transcrire la matrice des `variants` en table littérale.
 4. Rendre la vue exacte de chaque variant : arbre, dimensions, peintures,
    contours, typographie, icônes.
 5. Brancher les états, puis les dépendances, puis les échantillons.
 6. Appliquer chaque aide imprimée, dans l'ordre où elle apparaît.
+
+Pour un contrat 15.0, lire chaque pièce avec `contratDeLaPiece` de
+`@ucm-kit/core/lecteurs`. Cette façade prête les catalogues de l'hôte à
+l'entrée. Une `source` se résout depuis son propriétaire courant, puis depuis
+le propriétaire suivant. Une source vers une dépendance demande son contrat
+autonome. Un contrat indisponible laisse cette source non vérifiée.
+
+Le renvoi d'une occurrence donne son rendu complet et ses valeurs posées.
+Sans réglage du code, un BOOLEAN ou un INSTANCE_SWAP exposé prend
+`renvoi.values`, jamais son `default`. Un axe non réglé garde la coordonnée
+de `renvoi.variant`. Le contenu TEXT reste indicatif dans l'échantillon.
+Un axe exposé réglé par le code ou l'état applicatif choisit une
+variante unique de la pièce. Une valeur imposée par l'hôte reste appliquée
+dans chaque état et chaque variante atteignable, sur le même calque quand il
+existe. Pour un autre résultat, dessiner une variante de la pièce que l'hôte
+pose. Une sélection non unique ou un appariement ambigu se rapporte au
+développeur avec le chemin de la perte.
 
 ## Ce qui ne se décide pas seul
 

@@ -297,3 +297,18 @@ export const BASES_15 = {
   imbrique: contratImbrique15,
   riche: contratRiche15,
 };
+
+/** Une perte regroupée de pièce dont seules deux variantes portent le slot texte. */
+export function contratAvecPerteRegroupee15(slotPath = ["texte"]) {
+  const contrat = contratDeBase15();
+  contrat.viewStructures.sansTexte = boite();
+  contrat.variantViews.sansTexte = { structure: "sansTexte" };
+  contrat.pieces.Volet.props.aspect = { type: "enum", values: ["premier", "deuxieme", "troisieme"] };
+  contrat.pieces.Volet.structure.variantAxes = ["aspect"];
+  contrat.pieces.Volet.variants = [
+    variante("2:1", { aspect: "premier" }, "p", { figmaName: "Aspect=Premier" }),
+    variante("2:2", { aspect: "deuxieme" }, "sansTexte", { figmaName: "Aspect=Deuxieme" }),
+    variante("2:3", { aspect: "troisieme" }, "p", { figmaName: "Aspect=Troisieme" }),
+  ];
+  return avecPertes(contrat, [perteRegroupee("pieces.Volet.variants", slotPath, "rotation", "Reliez la rotation dans Figma.", slotPath.length === 0 ? 3 : 2)]);
+}

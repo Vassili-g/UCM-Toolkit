@@ -1022,3 +1022,19 @@ test("I8 : l'exemple de tête des conventions cite un composant de référence, 
   assert.ok(!CONVENTIONS.includes(".ucm/gabarits/"));
   assert.ok(CONVENTIONS.includes("Composant de référence : `src/components/Button/Button.tsx`."));
 });
+
+test("icons lit les pièces sans catalogue hôte et garde le tri et le dédoublonnage", async () => {
+  const { contratDeBase15 } = await import("../../kit/tests/banc/contrats-15.mjs");
+  const racine = repoVierge();
+  try {
+    const document = contratDeBase15();
+    document.pieces.Volet.icons = { z: { figmaName: "Zulu" }, a: { figmaName: "Alpha" }, a2: { figmaName: "Alpha" } };
+    const dossier = join(racine, "components", "Hublot");
+    mkdirSync(dossier, { recursive: true });
+    writeFileSync(join(dossier, "Hublot.contract.json"), JSON.stringify(document));
+    assert.deepEqual(iconesDuRepository(racine, "components"), [
+      { figmaName: "Alpha", contrats: ["components/Hublot/Hublot.contract.json"] },
+      { figmaName: "Zulu", contrats: ["components/Hublot/Hublot.contract.json"] },
+    ]);
+  } finally { rmSync(racine, { recursive: true, force: true }); }
+});
