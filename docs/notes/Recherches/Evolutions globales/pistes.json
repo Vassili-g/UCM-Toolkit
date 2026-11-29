@@ -80,7 +80,7 @@
         {
           "chemin": "../intencial-library/.github/workflows/ucm.yml",
           "action": "modifier",
-          "quoi": "Les deux appels `npx --yes @ucm-kit/cli@0.1.48 check` passent à 0.1.150 ; `ucm init` ne réécrit jamais ce fichier."
+          "quoi": "Les deux appels `npx --yes @ucm-kit/cli@0.2.0 check` passent à la version publiée de la CLI ; `ucm init` ne réécrit jamais ce fichier."
         },
         {
           "chemin": "../intencial-library/src/components/<Id>/<Id>.contract.json",

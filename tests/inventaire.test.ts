@@ -15,7 +15,7 @@ import { motifVersRegex } from '../scripts/agents-contexte.mjs';
 import { EXCLUSIONS } from '../docs/inventaire/couverture';
 import { sectionDe } from '../docs/inventaire/extraire';
 import { CHEMIN_DE_LA_CHAINE, CHEMIN_DE_L_INVENTAIRE, genererChaine, genererInventaireEtCouverture } from '../docs/inventaire/generer-inventaire';
-import { lireLePlan } from '../docs/inventaire/plans';
+import { lireLePlan, lotEstPret } from '../docs/inventaire/plans';
 import { CHEMIN_DES_DECISIONS, CHEMIN_DES_PISTES, DEPOT_SUR_GITHUB, pistes, roadmap, type PisteEcrite, type Regle } from '../docs/inventaire/releves';
 
 const racine = path.resolve(__dirname, '..');
@@ -215,7 +215,7 @@ test('une piste de pistes.json sort avec ses champs du contrat, et P17 sort à l
     if (posee !== undefined) assert.equal(piste.prio, posee.prio, `${piste.id} : la prio posée prime`);
   }
   assert.deepEqual(Object.keys(p17).sort(), [
-    'attentes', 'avancement', 'complexite', 'coutHumain', 'criteresDeFin', 'debloque', 'dependances', 'dernierLot', 'etat', 'id', 'importance', 'lots',
+    'attentes', 'avancement', 'complexite', 'coutHumain', 'criteresDeFin', 'debloque', 'dependances', 'dernierLot', 'enCours', 'etat', 'id', 'importance', 'lots',
     'plan', 'prio', 'prioDeLAgent', 'prioPosee', 'questions', 'raisonImportance', 'recherche', 'resume', 'risques', 'sujet', 'titre', 'titreCourt', 'transverses',
   ]);
 });
@@ -249,7 +249,7 @@ test("l'avancement et l'état de chaque piste suivent son plan et sa recherche",
     assert.equal(piste.lots!.length, lots.length, piste.id);
     assert.equal(piste.etat, 'en-cours', piste.id);
     assert.ok(piste.avancement!.faits < piste.avancement!.total, `${piste.id} est livrée : elle sort dans TERMINEES`);
-    assert.equal(piste.lots!.filter((lot) => lot.suivant).length, lots.some((lot) => !lot.fait && lot.marque === null) ? 1 : 0, piste.id);
+    assert.equal(piste.lots!.filter((lot) => lot.suivant).length, lots.some((lot) => lotEstPret(lot, lots)) ? 1 : 0, piste.id);
   }
 });
 

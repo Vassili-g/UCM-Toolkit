@@ -388,6 +388,8 @@ a.sujet:hover, a.sujet:focus-visible { text-decoration: underline; }
 .lots i.m { background: #f5c451; border-color: var(--ambre); border-radius: 50%; }
 .lots i.b { background: repeating-linear-gradient(45deg, #c9ced8 0 2px, var(--surface) 2px 4px); border-color: #868e9c; }
 .lots i.s { border: 2px solid var(--texte); }
+.en-cours { font-size: .82rem; color: var(--doux); margin: 4px 0; }
+.en-cours b { color: var(--texte); }
 .legende-fiche { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: .74rem; color: var(--doux); margin: 4px 0 6px; }
 .legende-fiche span { display: inline-flex; align-items: center; gap: 4px; }
 ol.lots-detail { list-style: none; padding: 0; margin: 4px 0; font-size: .86rem; }
