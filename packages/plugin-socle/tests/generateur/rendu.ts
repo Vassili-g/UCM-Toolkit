@@ -17,6 +17,9 @@ const SEPARATEUR = ' › ';
 /** `['Header#0', 'Label#1']` donne `Header#0 › Label#1`. */
 export const identiteDe = (chemin: readonly string[]): string => (chemin.length ? chemin.join(SEPARATEUR) : RACINE);
 
+/** Le chemin relatif d'une identité, pour préfixer le rendu d'une pièce imbriquée. */
+export const cheminDe = (identite: string): string[] => identite === RACINE ? [] : identite.split(SEPARATEUR);
+
 /** Le nom d'un calque suivi de son rang parmi les frères de même nom déjà comptés dans `vus`. */
 export function nomAvecRang(nom: string, vus: Map<string, number>): string {
   const rang = vus.get(nom) ?? 0;

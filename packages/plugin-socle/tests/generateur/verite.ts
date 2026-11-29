@@ -16,19 +16,18 @@
  * dessin). La boîte du slot (largeur, hauteur, bornes, rotation, opacité de l'instance) fait autorité à la racine (§2.3). Aucune variante
  * V′ unique, ou un écart dont le chemin traverse deux frères de même nom dans V ou V′ : l'occurrence est « non résolue », sans rendu.
  *
- * Bornes : un écart sur une instance imbriquée porte le maître entier (l'axe imbriqué relève de l'imbrication, sous-lot 1.10) ; un frère
- * masqué en dur ne compte pas pour l'homonymie quand un frère visible du même nom existe.
+ * Un frère masqué en dur ne compte pas pour l'homonymie quand un frère visible du même nom existe.
  *
  * Un calque entre dans le rendu s'il est visible, ou si une propriété de composant peut le montrer, et s'il porte une information
  * (couleur, texte, composant posé, jeton de dimension, effet) ou contient un calque qui en porte. Une instance est une feuille :
  * ni les calques de son maître ni leurs couleurs n'appartiennent au variant, hormis le tracé d'une icône, dont la couleur est celle
  * du calque qui la pose. La disposition et l'alignement d'un conteneur ne comptent pas comme information : le contrat ne les écrit
- * que pour un conteneur qui a des enfants.
+ * que pour un conteneur qui a des enfants. Dans une occurrence, les pièces préfixées s'ouvrent aussi ; les dépendances restent des feuilles.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any -- le dessin du document est un enregistrement libre */
 import { calqueDe, idDeCopie } from './capacites';
 import { PROJECTION, type Projection } from './equivalences';
-import { egaux, elaguer, identiteDe, jetonDeVariable, nomAvecRang, type Boite, type Contour, type Coin, type Cote, type Flux, type RenduDeCalque, type RenduNormalise, type Typographie } from './rendu';
+import { RACINE, cheminDe, egaux, elaguer, identiteDe, jetonDeVariable, nomAvecRang, type Boite, type CauseDeNonResolution, type Contour, type Coin, type Cote, type Flux, type RenduDeCalque, type RenduNormalise, type Typographie } from './rendu';
 import type { DocumentGenere, Noeud } from './types';
 
 /** Une occurrence de pièce, vue de l'hôte : son adresse, les coordonnées d'axes demandées et l'état que le code applicatif choisit. */
@@ -69,15 +68,17 @@ interface Arbre {
   nom: string;
   noeud: Noeud;
   enfants: Arbre[];
+  piece?: Vue;
 }
 
 /** Les corrections d'un dessin : ce que l'occurrence change dans la variante d'arrivée, par calque. */
-type Corrections = Map<string, { props?: Record<string, any>; main?: string }>;
+type Corrections = Map<string, { props?: Record<string, any>; main?: string; occurrence?: { source: string; pose: string } }>;
 
 interface OptionsDeVue {
   corrections?: Corrections;
   /** L'instance dont la boîte (§2.3) remplace celle de la racine : à une occurrence, le slot de l'hôte fait autorité. */
-  boiteDuSlot?: string;
+  boiteDuSlot?: Noeud;
+  ouvrirLesPieces?: boolean;
   projection?: Projection;
 }
 
@@ -85,6 +86,12 @@ interface Vue {
   calques: Record<string, RenduDeCalque>;
   noeuds: Record<string, Noeud>;
 }
+
+class NonResolution extends Error {
+  constructor(readonly cause: CauseDeNonResolution) { super(cause); }
+}
+
+const estUnePiece = (doc: DocumentGenere, n: Noeud, projection: Projection) => n.type === 'INSTANCE' && !!n.main && /^[._]/.test(projection.nomDuJeuPourUneVariante(doc, n.main));
 
 /** Le rendu normalisé du dessin sous `racineId`, avec le calque qui porte chaque identité. */
 function dessinerLaVue(doc: DocumentGenere, racineId: string, options: OptionsDeVue = {}): Vue {
@@ -159,6 +166,13 @@ function dessinerLaVue(doc: DocumentGenere, racineId: string, options: OptionsDe
       const pilote = typeof n.props.componentPropertyReferences?.visible === 'string';
       return estRacine || !pilote ? null : { nom: n.name, noeud: n, rendu: { visible: false }, enfants: [] };
     }
+    if (!estRacine && options.ouvrirLesPieces && estUnePiece(doc, n, projection)) {
+      const origine = options.corrections?.get(n.id)?.occurrence;
+      const source = origine ? calqueDe(doc, origine.source) : n;
+      const pose = origine ? calqueDe(doc, origine.pose) : n;
+      const piece = resoudreLaPieceImbriquee(doc, source, pose, n, projection);
+      return { nom: n.name, noeud: n, rendu: piece.calques[RACINE], enfants: [], piece };
+    }
     const feuille = estCompose(n) || estIcone(n) || n.type === 'TEXT';
     const enfants = feuille ? [] : n.children.map((id) => construire(parId.get(id)!, false)).filter((x): x is Arbre => x !== null);
     const propre: Omit<RenduDeCalque, 'visible'> = {
@@ -167,7 +181,7 @@ function dessinerLaVue(doc: DocumentGenere, racineId: string, options: OptionsDe
       texte: n.type === 'TEXT' ? String(n.props.characters ?? '') : undefined,
       compose: estCompose(n) ? projection.nomDuJeuPourUneVariante(doc, n.main!) : undefined,
       icone: estIcone(n) ? n.name : undefined,
-      boite: boiteDe(estRacine && options.boiteDuSlot ? parId.get(options.boiteDuSlot)! : n),
+      boite: boiteDe(estRacine && options.boiteDuSlot ? options.boiteDuSlot : n),
       flux: feuille ? undefined : fluxDe(n, enfants.length, estRacine),
       typographie: n.type === 'TEXT' ? typographieDe(n) : undefined,
       effets: [doc.styles.find((s) => s.id === n.props.effectStyleId)?.name].filter((x): x is string => x !== undefined),
@@ -180,6 +194,14 @@ function dessinerLaVue(doc: DocumentGenere, racineId: string, options: OptionsDe
   const calques: Record<string, RenduDeCalque> = {};
   const noeuds: Record<string, Noeud> = {};
   const ranger = (a: Arbre, chemin: string[]) => {
+    if (a.piece) {
+      for (const [identite, rendu] of Object.entries(a.piece.calques)) {
+        const cle = identiteDe([...chemin, ...cheminDe(identite)]);
+        calques[cle] = rendu;
+        noeuds[cle] = a.piece.noeuds[identite];
+      }
+      return;
+    }
     calques[identiteDe(chemin)] = a.rendu;
     noeuds[identiteDe(chemin)] = a.noeud;
     const vus = new Map<string, number>();
@@ -199,6 +221,7 @@ interface Impose {
   valeur: unknown;
   /** Un frère de même nom rend l'appariement impossible dans la variante citée. */
   ambigu: boolean;
+  occurrence?: { source: string; pose: string };
 }
 
 /** Ce que l'auto layout calcule, ce que l'identité ne porte pas et ce que la copie d'une instance renomme : jamais imposé. */
@@ -223,6 +246,14 @@ function freresDeMemeNom(doc: DocumentGenere, parent: Noeud, nom: string): Noeud
 function valeursImposees(doc: DocumentGenere, instance: Noeud, citee: Noeud): Impose[] {
   const imposes: Impose[] = [];
   const visiter = (d: Noeud, copie: Noeud, chemin: string[], ambigu: boolean, estRacine: boolean) => {
+    if (!estRacine && estUnePiece(doc, d, PROJECTION) && estUnePiece(doc, copie, PROJECTION)) {
+      const boiteChangee = !egaux(boiteImposee(copie, d, d).props, d.props);
+      const contenuChange = valeursImposees(doc, copie, calqueDe(doc, copie.main!)).length > 0;
+      if (copie.main !== d.main || boiteChangee || contenuChange) {
+        imposes.push({ chemin, champ: 'occurrence', valeur: undefined, ambigu, occurrence: { source: copie.id, pose: d.id } });
+      }
+      return;
+    }
     const poser = (champ: string, valeur: unknown, cle?: string) => imposes.push({ chemin, champ, ...(cle === undefined ? {} : { cle }), valeur, ambigu });
     const lies = (n: Noeud): Record<string, unknown> => n.props.boundVariables ?? {};
     for (const champ of new Set([...Object.keys(copie.props), ...Object.keys(d.props)])) {
@@ -236,7 +267,7 @@ function valeursImposees(doc: DocumentGenere, instance: Noeud, citee: Noeud): Im
         }
       } else if (!egaux(copie.props[champ], d.props[champ])) poser(champ, copie.props[champ]);
     }
-    if (copie.main !== d.main) poser('main', copie.main);
+    if (!estRacine && copie.main !== d.main) poser('main', copie.main);
     if (d.type === 'INSTANCE' && !estRacine) return;
     for (const id of d.children) {
       const enfant = calqueDe(doc, id);
@@ -274,9 +305,19 @@ function coordonneesDemandees(citee: Noeud, occurrence: Occurrence): Record<stri
 }
 
 function instanceDeLOccurrence(doc: DocumentGenere, variant: string, adresse: string[], projection: Projection): Noeud {
-  const instance = dessinerLaVue(doc, variant, { projection }).noeuds[identiteDe(adresse)];
-  if (!instance || instance.type !== 'INSTANCE' || !instance.main) throw new Error(`occurrence introuvable : ${identiteDe(adresse)} n’est pas une instance du variant ${variant}`);
-  return instance;
+  const chercher = (racine: string, chemin: string[]): Noeud | undefined => {
+    const vue = dessinerLaVue(doc, racine, { projection, ouvrirLesPieces: true });
+    const trouve = vue.noeuds[identiteDe(chemin)];
+    if (trouve) return trouve;
+    for (let longueur = 1; longueur < chemin.length; longueur++) {
+      const parent = vue.noeuds[identiteDe(chemin.slice(0, longueur))];
+      if (parent?.type === 'INSTANCE') return chercher(parent.id, chemin.slice(longueur));
+    }
+    return undefined;
+  };
+  const instance = chercher(variant, adresse);
+  if (instance?.type === 'INSTANCE' && instance.main) return instance;
+  throw new Error(`occurrence introuvable : ${identiteDe(adresse)} n’est pas une instance du variant ${variant}`);
 }
 
 /** Les variantes du jeu de la variante citée, ou elle seule pour un composant sans jeu. */
@@ -304,31 +345,55 @@ export function occurrencesAtteignables(doc: DocumentGenere, variant: string, ad
   return combinaisons.map((coordonnees) => ({ adresse, coordonnees }));
 }
 
-function renduDeLOccurrence(doc: DocumentGenere, cible: Cible, occurrence: Occurrence, projection: Projection): RenduNormalise {
-  const instance = instanceDeLOccurrence(doc, cible.variant, occurrence.adresse, projection);
+/** La boîte de la pose d'arrivée reçoit seulement les champs que l'hôte a changés sur la pose de départ. */
+function boiteImposee(source: Noeud, pose: Noeud, cible: Noeud): Noeud {
+  const props: Record<string, any> = { ...cible.props, boundVariables: { ...cible.props.boundVariables } };
+  for (const champ of ['rotation', 'opacity']) if (!egaux(source.props[champ], pose.props[champ])) props[champ] = source.props[champ];
+  for (const champ of BOITE_DU_SLOT) {
+    if (egaux(source.props.boundVariables?.[champ], pose.props.boundVariables?.[champ])) continue;
+    if (source.props.boundVariables?.[champ] === undefined) delete props.boundVariables[champ];
+    else props.boundVariables[champ] = source.props.boundVariables[champ];
+  }
+  return { ...cible, props };
+}
+
+function resoudreLaPieceImbriquee(doc: DocumentGenere, source: Noeud, pose: Noeud, cible: Noeud, projection: Projection): Vue {
+  const citee = calqueDe(doc, source.main!);
+  const avant = calqueDe(doc, pose.main!);
+  const arrivee = calqueDe(doc, cible.main!);
+  const imposeUnAutreJeu = (citee.parent ?? citee.id) !== (avant.parent ?? avant.id);
+  const base = imposeUnAutreJeu ? citee : arrivee;
+  const demandees = { ...base.props.variantProperties };
+  for (const [axe, valeur] of Object.entries(citee.props.variantProperties ?? {})) {
+    if (!egaux(valeur, avant.props.variantProperties?.[axe])) demandees[axe] = valeur;
+  }
+  return resoudreLaVueDeLOccurrence(doc, source, demandees, projection, boiteImposee(source, pose, cible), base);
+}
+
+/** Le dessin effectif, avec les mêmes règles pour chaque pièce imbriquée. */
+function resoudreLaVueDeLOccurrence(doc: DocumentGenere, instance: Noeud, demandees: Record<string, string>, projection: Projection, boiteDuSlot: Noeud = instance, base?: Noeud): Vue {
   const citee = calqueDe(doc, instance.main!);
-  const nonResolu = (cause: NonNullable<RenduNormalise['nonResolu']>): RenduNormalise => ({ variant: cible.variant, calques: {}, nonResolu: cause });
   // La racine d'une occurrence se rend toujours : sa visibilité se lit sur le slot de l'hôte.
   const visible = (id: string, corrections: Corrections): Corrections => corrections.set(id, { ...corrections.get(id), props: { ...corrections.get(id)?.props, visible: true } });
 
-  const demandees = coordonneesDemandees(citee, occurrence);
-  if (egaux(demandees, citee.props.variantProperties ?? {})) {
-    return { variant: cible.variant, calques: dessinerLaVue(doc, instance.id, { corrections: visible(instance.id, new Map()), projection }).calques };
+  if ((!base || base.id === citee.id) && egaux(demandees, citee.props.variantProperties ?? {})) {
+    return dessinerLaVue(doc, instance.id, { corrections: visible(instance.id, new Map()), boiteDuSlot, ouvrirLesPieces: true, projection });
   }
-  const candidates = variantesDuJeu(doc, citee).filter((v) => egaux(v.props.variantProperties ?? {}, demandees));
-  if (candidates.length !== 1) return nonResolu('selection-non-unique');
+  const candidates = variantesDuJeu(doc, base ?? citee).filter((v) => egaux(v.props.variantProperties ?? {}, demandees));
+  if (candidates.length !== 1) throw new NonResolution('selection-non-unique');
   const arrivee = candidates[0];
 
   const imposes = valeursImposees(doc, instance, citee);
-  if (imposes.some((i) => i.ambigu)) return nonResolu('appariement-ambigu');
+  if (imposes.some((i) => i.ambigu)) throw new NonResolution('appariement-ambigu');
   const corrections: Corrections = new Map();
   for (const impose of imposes) {
     const calque = calqueDuChemin(doc, arrivee, impose.chemin);
-    if (calque === 'ambigu') return nonResolu('appariement-ambigu');
+    if (calque === 'ambigu') throw new NonResolution('appariement-ambigu');
     // Un calque qui n'existe pas dans la variante d'arrivée ne reçoit rien.
     if (calque === 'absent') continue;
     const courante = corrections.get(calque.id) ?? {};
-    if (impose.champ === 'main') courante.main = impose.valeur as string;
+    if (impose.occurrence) courante.occurrence = impose.occurrence;
+    else if (impose.champ === 'main') courante.main = impose.valeur as string;
     else if (impose.champ === 'boundVariables') {
       const lies = { ...(courante.props?.boundVariables ?? calque.props.boundVariables) };
       if (impose.valeur === undefined) delete lies[impose.cle!];
@@ -337,7 +402,18 @@ function renduDeLOccurrence(doc: DocumentGenere, cible: Cible, occurrence: Occur
     } else courante.props = { ...courante.props, [impose.champ]: structuredClone(impose.valeur) };
     corrections.set(calque.id, courante);
   }
-  return { variant: cible.variant, calques: dessinerLaVue(doc, arrivee.id, { corrections: visible(arrivee.id, corrections), boiteDuSlot: instance.id, projection }).calques };
+  return dessinerLaVue(doc, arrivee.id, { corrections: visible(arrivee.id, corrections), boiteDuSlot, ouvrirLesPieces: true, projection });
+}
+
+function renduDeLOccurrence(doc: DocumentGenere, cible: Cible, occurrence: Occurrence, projection: Projection): RenduNormalise {
+  try {
+    const instance = instanceDeLOccurrence(doc, cible.variant, occurrence.adresse, projection);
+    const demandees = coordonneesDemandees(calqueDe(doc, instance.main!), occurrence);
+    return { variant: cible.variant, calques: resoudreLaVueDeLOccurrence(doc, instance, demandees, projection).calques };
+  } catch (erreur) {
+    if (erreur instanceof NonResolution) return { variant: cible.variant, calques: {}, nonResolu: erreur.cause };
+    throw erreur;
+  }
 }
 
 /** Le modèle de vérité d'un variant ou d'une occurrence. `projection` ne change que dans les tests des équivalences. */

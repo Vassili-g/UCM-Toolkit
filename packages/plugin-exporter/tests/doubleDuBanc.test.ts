@@ -19,6 +19,31 @@ import { verifierLeLecteur, verifierLeSchema, verifierLesLois } from './lois';
 const composant = composantDuBanc;
 const exporter = exporterLeDocument;
 
+test('instancier copie le rendu de la racine sans partager les objets ni les métadonnées du maître', () => {
+  const doc = composant(['texte']);
+  const maitre = calqueDe(doc, 'v');
+  poserUnCalque(doc, 'v', { id: 'expose-racine', type: 'RECTANGLE', name: 'Exposé' });
+  Object.assign(maitre.props, {
+    rotation: 27, opacity: 0.6, layoutMode: 'VERTICAL', itemSpacing: 9,
+    effects: [{ type: 'LAYER_BLUR', radius: 5 }],
+    key: 'cle-du-maitre', remote: false,
+    exposedInstances: [ref('expose-racine')],
+  });
+  const instance = instancier(doc, { id: 'copie-racine', parent: 'bibliotheque', maitre: 'v', props: { rotation: 0 } });
+  assert.equal(instance.props.rotation, 0);
+  for (const champ of ['opacity', 'layoutMode', 'itemSpacing', 'fills', 'boundVariables', 'effects']) {
+    assert.deepEqual(instance.props[champ], maitre.props[champ], champ);
+    if (typeof maitre.props[champ] === 'object') assert.notEqual(instance.props[champ], maitre.props[champ], champ);
+  }
+  for (const champ of ['key', 'remote', 'componentPropertyDefinitions', 'defaultVariant']) assert.equal(instance.props[champ], undefined, champ);
+  instance.props.effects[0].radius = 11;
+  assert.equal(maitre.props.effects[0].radius, 5);
+  assert.equal(instance.id, 'copie-racine');
+  assert.equal(instance.type, 'INSTANCE');
+  assert.deepEqual(instance.props.exposedInstances, [ref('Icopie-racine;expose-racine')]);
+  assert.deepEqual(maitre.props.exposedInstances, [ref('expose-racine')]);
+});
+
 /** Le dessin de l'icône du composant généré : le maître, son tracé, l'instance et son tracé copié. */
 function icone(doc: DocumentGenere) {
   const instance = doc.noeuds.find((n) => n.type === 'INSTANCE' && n.main && n.props.isExposedInstance)!;
