@@ -11,6 +11,7 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 - tests/generateur/ (suite) : le banc des pièces, que `plugin-exporter/tests/bancDesPieces.test.ts` fait tourner pour un variant et que `tests/comparateurDuBanc.test.ts` éprouve sans moteur : `verite.ts` (rendu attendu d'un variant ou d'une occurrence selon la convention d'UCM, sans le format du contrat), `equivalences.ts` (les quatre équivalences de projection, chacune avec la section de FORMAT.md qui la fonde), `lecture.ts` (rendu des variantes et des renvois complets à leur pose, vues résolues par le kit), `rendu.ts` (la langue commune : identité de calque, jetons, champs), `pertes.ts` (les pertes du §2.11 et du §2.14, ce que chacune couvre), `comparateur.ts` (écarts non couverts par les pertes) et `reductionDuBanc.ts` (réduction d'un document qui échoue, sur `reduireSelon` de `reduction.ts`)
 - tests/generateur/pieces.ts : neuf familles à pièces pour le banc, comptées « attendu en 15.0 »
 - tests/generateur/regles.ts : blocs d'usage communs au générateur d'Architect et aux familles à pièces
+- tests/generateur/casStressTest.ts : les 25 constructions de la confrontation, avec le refus F29 isolé et l'attente de la construction 13 ouverte jusqu'à 1.6
 
 ## build/
 - inline-ui.cjs : du bundle et des feuilles de style à un HTML autonome

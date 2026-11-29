@@ -11,17 +11,20 @@
  * objets que `calque(id)` : `exposedInstances` s'écrit ainsi. La conversion est paresseuse, une référence peut viser un calque
  * qui n'est pas encore construit. `figma.skipInvisibleInstanceChildren` gouverne les recherches de l'atelier. Chaque `loadAsync` et
  * chaque `on` ou `off` se range dans `chargements` et `ecouteurs`, dans l'ordre des appels.
+ * Le marqueur `mixte()` du modèle devient le même symbole `figma.mixed` dans les champs et les segments de texte.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any -- les doubles de Figma dépassent les types du plugin */
 import { CLE_ARCHITECTURE_DU_FICHIER, ESPACE_ARCHITECT, texteDeLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
 
 import { atelierDeCalques, collectionFigma, enLectureSeule, portDeTest, variableFigma } from './atelierDeCalques';
+import { estMixte } from './modele';
 import type { DocumentGenere } from './types';
 
 const estUneReference = (v: any): v is { ref: string } => !!v && typeof v === 'object' && !Array.isArray(v) && typeof v.ref === 'string' && Object.keys(v).length === 1;
-const contientUneReference = (v: any): boolean => estUneReference(v) || (Array.isArray(v) ? v.some(contientUneReference) : !!v && typeof v === 'object' && Object.values(v).some(contientUneReference));
+const contientUneValeurFigma = (v: any): boolean => estUneReference(v) || estMixte(v) || (Array.isArray(v) ? v.some(contientUneValeurFigma) : !!v && typeof v === 'object' && Object.values(v).some(contientUneValeurFigma));
 
 export function doubleDuDocument(doc: DocumentGenere) {
+  const mixed = Symbol('mixed');
   const atelier = atelierDeCalques({ recherches: true, permises: ['getSharedPluginData', 'getSharedPluginDataKeys', 'loadAsync', 'on', 'off'], ignorerLesInvisibles: () => figma.skipInvisibleInstanceChildren === true });
   const chargements: string[] = [];
   const ecouteurs: { noeud: string; evenement: string; action: 'on' | 'off' }[] = [];
@@ -29,6 +32,7 @@ export function doubleDuDocument(doc: DocumentGenere) {
   const donnees = new Map(doc.noeuds.map((n) => [n.id, n]));
   const construits = new Map<string, any>();
   const refusee = (id: string, champ: string) => doc.refus?.lectures?.some((x) => x.noeud === id && x.champ === champ) ?? false;
+  const resoudre = (v: any): any => estMixte(v) ? mixed : estUneReference(v) ? calque(v.ref) : Array.isArray(v) ? v.map(resoudre) : !!v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, resoudre(x)])) : v;
   const calque = (id: string): any => {
     const connu = construits.get(id);
     if (connu) return connu;
@@ -37,8 +41,8 @@ export function doubleDuDocument(doc: DocumentGenere) {
     const enfants = n.children.map(calque);
     const champs: Record<string, any> = { ...n.props, name: n.name };
     delete champs.segments;
-    if (n.type === 'TEXT') {
-      champs.getStyledTextSegments = (demandes: string[]) => (n.props.segments ?? []).map((p: any) => Object.fromEntries(['start', 'end', ...demandes].map((k) => [k, structuredClone(p[k])])));
+    if (n.type === 'TEXT' || n.type === 'TEXT_PATH') {
+      champs.getStyledTextSegments = (demandes: string[]) => (n.props.segments ?? []).map((p: any) => Object.fromEntries(['start', 'end', ...demandes].map((k) => [k, resoudre(p[k])])));
     }
     if (n.main) champs.getMainComponentAsync = async () => (donnees.has(n.main!) ? calque(n.main!) : null);
     if (n.type === 'DOCUMENT') Object.assign(champs, { documentColorProfile: 'SRGB', fileKey: 'prototype' });
@@ -54,8 +58,7 @@ export function doubleDuDocument(doc: DocumentGenere) {
       },
     });
     for (const [cle, valeur] of Object.entries(n.props)) {
-      if (!contientUneReference(valeur)) continue;
-      const resoudre = (v: any): any => (estUneReference(v) ? calque(v.ref) : Array.isArray(v) ? v.map(resoudre) : !!v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, resoudre(x)])) : v);
+      if (!contientUneValeurFigma(valeur)) continue;
       let rendu: any;
       Object.defineProperty(champs, cle, { enumerable: true, configurable: true, get: () => (rendu ??= resoudre(valeur)) });
     }
@@ -92,7 +95,7 @@ export function doubleDuDocument(doc: DocumentGenere) {
   const figma: any = {
     root: calque(doc.noeuds.find((n) => n.type === 'DOCUMENT')!.id),
     currentPage: calque(doc.page),
-    mixed: Symbol('mixed'),
+    mixed,
     skipInvisibleInstanceChildren: false,
     variables: lecteurs,
     fileKey: 'prototype',
