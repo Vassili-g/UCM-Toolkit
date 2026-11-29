@@ -13,6 +13,7 @@
  * La clé d'un constat dit son genre, sa variable et son mode (`genre|variable|mode`), plus la raison d'une variable absente sans
  * correction. Un constat sans genre (C60, C63 `scopes`) porte `-`.
  */
+import { DegradationReversible } from '../commun/degradationReversible.js';
 import {
   SUPPORT_DES_VARIABLES, cranDeLaVariable,
   type ModeDuTheme, type SensDuTheme, type VariableDuTheme,
@@ -207,16 +208,16 @@ export function verifierLesDetails(cas: CasDeStructure, emis: readonly Constat[]
 // Dégradation réversible
 
 /** Une copie profonde du thème de base et le journal de ce qu'on y écrit. */
-export class Degradation {
+export class Degradation extends DegradationReversible {
   readonly theme: ThemeDeBase;
   readonly zones: ZoneTouchee[] = [];
   readonly touchees = new Set<string>();
   ecriture: EcritureChoisie | null;
   rolesIgnores: VariableDuTheme[] = [];
-  private readonly journal: (() => void)[] = [];
 
   /** Seul le catalogue est copié : aucun cas n'écrit la carte, et la copier coûtait plus d'un tiers du temps d'un cas. */
   constructor(readonly base: ThemeDeBase) {
+    super();
     this.theme = { ...base, catalogue: structuredClone(base.catalogue) };
     this.ecriture = this.theme.ecriture;
   }
@@ -225,37 +226,10 @@ export class Degradation {
   /** La carte de la base. Elle dit ce qui est juste, jamais ce que la dégradation écrit. */
   get carte() { return this.base.carte; }
 
-  fixer<T extends object, K extends keyof T>(objet: T, cle: K, valeur: T[K]): void {
-    const existait = Object.prototype.hasOwnProperty.call(objet, cle);
-    const ancien = objet[cle];
-    objet[cle] = valeur;
-    this.journal.push(() => {
-      if (existait) objet[cle] = ancien;
-      else delete (objet as Record<PropertyKey, unknown>)[cle as PropertyKey];
-    });
-  }
-
   supprimer<T extends object>(objet: T, cle: keyof T): void {
     const ancien = objet[cle];
     delete objet[cle];
     this.journal.push(() => { objet[cle] = ancien; });
-  }
-
-  inserer<T>(liste: T[], element: T): void {
-    liste.push(element);
-    this.journal.push(() => { liste.splice(liste.lastIndexOf(element), 1); });
-  }
-
-  retirer<T>(liste: T[], element: T): void {
-    const rang = liste.indexOf(element);
-    if (rang < 0) throw new Error('retirer : élément absent');
-    liste.splice(rang, 1);
-    this.journal.push(() => { liste.splice(rang, 0, element); });
-  }
-
-  annuler(): void {
-    for (let i = this.journal.length - 1; i >= 0; i--) this.journal[i]();
-    this.journal.length = 0;
   }
 
   variable(cle: string): VariableDuCatalogue {

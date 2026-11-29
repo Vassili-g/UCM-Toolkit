@@ -8,6 +8,7 @@
  * chaque écriture : `annuler()` redonne le relevé et le catalogue de la base. C21 reste hors des codes jugés (`CODES_JUGES`) : il
  * relève de M1 et de Q-F3-16, et chaque liaison dégradée ici sort aussi de la majorité de sa fratrie.
  */
+import { DegradationReversible } from '../commun/degradationReversible.js';
 import type { Constat, LayerLu, LiaisonLue, PeintureLue, VariableDuCatalogue } from '../../../src/controles/index.js';
 import { etatReconnu } from '../../../src/controles/nommage.js';
 import { choisir, graineDe, mulberry32 } from '../commun/prng.js';
@@ -35,13 +36,13 @@ export interface EntreeDeCas {
 export type CasDeComposant = CasDeStress<EntreeDeCas>;
 
 /** Une copie profonde de la base et le journal de ce qu'on y écrit. */
-export class Degradation {
+export class Degradation extends DegradationReversible {
   readonly composant: ComposantDeBase;
   readonly zones: ZoneTouchee[] = [];
-  private readonly journal: (() => void)[] = [];
   private creees = 0;
 
   constructor(readonly base: ComposantDeBase) {
+    super();
     this.composant = copierLeComposant(base);
   }
 
@@ -49,33 +50,6 @@ export class Degradation {
   get catalogue() { return this.composant.catalogue; }
   /** La carte de la base : elle dit ce qui est juste, jamais ce que la dégradation écrit. */
   get carte(): CarteDuComposant { return this.base.carte; }
-
-  fixer<T extends object, K extends keyof T>(objet: T, cle: K, valeur: T[K]): void {
-    const existait = Object.prototype.hasOwnProperty.call(objet, cle);
-    const ancien = objet[cle];
-    objet[cle] = valeur;
-    this.journal.push(() => {
-      if (existait) objet[cle] = ancien;
-      else delete (objet as Record<PropertyKey, unknown>)[cle as PropertyKey];
-    });
-  }
-
-  inserer<T>(liste: T[], element: T): void {
-    liste.push(element);
-    this.journal.push(() => { liste.splice(liste.lastIndexOf(element), 1); });
-  }
-
-  retirer<T>(liste: T[], element: T): void {
-    const rang = liste.indexOf(element);
-    if (rang < 0) throw new Error('retirer : élément absent');
-    liste.splice(rang, 1);
-    this.journal.push(() => { liste.splice(rang, 0, element); });
-  }
-
-  annuler(): void {
-    for (let i = this.journal.length - 1; i >= 0; i--) this.journal[i]();
-    this.journal.length = 0;
-  }
 
   variable(cle: string): VariableDuCatalogue {
     const variable = this.catalogue.variables.find((entree) => entree.cle === cle);

@@ -12,6 +12,7 @@
  * Un cas ne garde que des fermetures : `materialiser()` copie la base, applique la dégradation et rend la copie avec son
  * `annuler()`. Tenir 270 copies de P0 en mémoire coûterait plus que la mesure.
  */
+import { DegradationReversible } from '../commun/degradationReversible.js';
 import type { AxeDuComposant } from '../../../src/controles/nommage.js';
 import type { Constat, LayerLu, LiaisonLue, ReleveDeComposant, VariableDuCatalogue, VariantLu } from '../../../src/controles/index.js';
 import { REGISTRE_PALETTES_COMPOSANT } from '../../../src/referentiel/architecture.js';
@@ -86,12 +87,12 @@ export function rolesDeLaBase(base: ComposantDeBase): Record<string, AxeDuCompos
   return Object.fromEntries(base.carte.axes.map((axe) => [axe.propriete, axe.segment]));
 }
 
-export class Degradation {
+export class Degradation extends DegradationReversible {
   readonly composant: ComposantDeBase;
-  private readonly journal: (() => void)[] = [];
   private creees = 0;
 
   constructor(readonly base: ComposantDeBase) {
+    super();
     this.composant = { ...base, releve: structuredClone(base.releve), catalogue: structuredClone(base.catalogue) };
   }
 
@@ -99,33 +100,6 @@ export class Degradation {
   get catalogue() { return this.composant.catalogue; }
   /** La carte de la base : elle dit ce qui est juste, jamais ce que la dégradation écrit. */
   get carte() { return this.base.carte; }
-
-  fixer<T extends object, K extends keyof T>(objet: T, cle: K, valeur: T[K]): void {
-    const existait = Object.prototype.hasOwnProperty.call(objet, cle);
-    const ancien = objet[cle];
-    objet[cle] = valeur;
-    this.journal.push(() => {
-      if (existait) objet[cle] = ancien;
-      else delete (objet as Record<PropertyKey, unknown>)[cle as PropertyKey];
-    });
-  }
-
-  inserer<T>(liste: T[], element: T): void {
-    liste.push(element);
-    this.journal.push(() => { liste.splice(liste.lastIndexOf(element), 1); });
-  }
-
-  retirer<T>(liste: T[], element: T): void {
-    const rang = liste.indexOf(element);
-    if (rang < 0) throw new Error('retirer : élément absent');
-    liste.splice(rang, 1);
-    this.journal.push(() => { liste.splice(rang, 0, element); });
-  }
-
-  annuler(): void {
-    for (let i = this.journal.length - 1; i >= 0; i--) this.journal[i]();
-    this.journal.length = 0;
-  }
 
   materialiser(): Materialise {
     return { composant: this.composant, base: this.base, annuler: () => this.annuler() };

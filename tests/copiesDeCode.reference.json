@@ -520,46 +520,6 @@
     "lignes": 7
   },
   {
-    "empreinte": "269394b25154",
-    "fichiers": [
-      "packages/kit/tests/stress/f2-structure/cas.ts",
-      "packages/kit/tests/stress/f3-composant/operateursAxes.ts"
-    ],
-    "lignes": 7
-  },
-  {
-    "empreinte": "ef6f79267c9e",
-    "fichiers": [
-      "packages/kit/tests/stress/f2-structure/cas.ts",
-      "packages/kit/tests/stress/f3-composant/operateursAxes.ts"
-    ],
-    "lignes": 15
-  },
-  {
-    "empreinte": "60e9c7350a54",
-    "fichiers": [
-      "packages/kit/tests/stress/f2-structure/cas.ts",
-      "packages/kit/tests/stress/f5-variants/cas.ts"
-    ],
-    "lignes": 8
-  },
-  {
-    "empreinte": "979be07a79aa",
-    "fichiers": [
-      "packages/kit/tests/stress/f2-structure/cas.ts",
-      "packages/kit/tests/stress/f5-variants/cas.ts"
-    ],
-    "lignes": 11
-  },
-  {
-    "empreinte": "979be07a79aa",
-    "fichiers": [
-      "packages/kit/tests/stress/f2-structure/cas.ts",
-      "packages/kit/tests/stress/f7-accessibilite/degradation.ts"
-    ],
-    "lignes": 11
-  },
-  {
     "empreinte": "1733eb5a7ad1",
     "fichiers": [
       "packages/kit/tests/stress/f2-structure/mesurer.ts",
@@ -614,30 +574,6 @@
       "packages/plugin-architect/scripts/stress/f8-analyse/mesurer.ts"
     ],
     "lignes": 6
-  },
-  {
-    "empreinte": "7627e11469bf",
-    "fichiers": [
-      "packages/kit/tests/stress/f3-composant/operateursAxes.ts",
-      "packages/kit/tests/stress/f5-variants/cas.ts"
-    ],
-    "lignes": 18
-  },
-  {
-    "empreinte": "979be07a79aa",
-    "fichiers": [
-      "packages/kit/tests/stress/f3-composant/operateursAxes.ts",
-      "packages/kit/tests/stress/f7-accessibilite/degradation.ts"
-    ],
-    "lignes": 11
-  },
-  {
-    "empreinte": "4e82d5622833",
-    "fichiers": [
-      "packages/kit/tests/stress/f5-variants/cas.ts",
-      "packages/kit/tests/stress/f7-accessibilite/degradation.ts"
-    ],
-    "lignes": 13
   },
   {
     "empreinte": "0862d1a8872d",
