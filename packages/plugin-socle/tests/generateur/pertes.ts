@@ -6,8 +6,8 @@
  * - son objet est celui d'une entrée de la liste : la propriété de l'API Figma qu'elle nomme (`figma.property`, ou le message), ou, pour
  *   un cas sans propriété, le motif de son message ;
  * - cette entrée couvre le champ de rendu de l'écart (`champs`) ;
- * - son chemin couvre le lieu de l'écart : `contractPath` égale le chemin du variant ou du renvoi lu, ou désigne le tableau d'une perte
- *   regroupée (`variants`, `pieces.<P>.variants`) dont `slotPath` égale l'adresse du calque. Une perte de catalogue (`effectStyles.`,
+ * - son chemin couvre le lieu de l'écart : `contractPath` égale le chemin du variant ou du renvoi lu, et l'adresse nommée dans le message
+ *   vise le calque, ou il désigne le tableau d'une perte regroupée (`variants`, `pieces.<P>.variants`) dont `slotPath` égale son adresse. Une perte de catalogue (`effectStyles.`,
  *   `textStyles.`) ne dépend pas du variant.
  *
  * Les propriétés de l'API par ligne du §2.14 viennent de la table de couverture (`couvertureFigma.table.ts`), qui les classe une fois.
@@ -132,6 +132,15 @@ export function reconnaitLaPerte(perte: PertePrevue, d: Diagnostic): boolean {
 
 const estUnTableauDeVariantes = (chemin: string) => /^(variants|pieces\.[^.]+\.variants)$/.test(chemin);
 
+/** Les pertes individuelles nomment leur adresse dans le message ; les classes la portent dans slotPath. */
+function adresseDeLaPerte(d: Diagnostic): string[] | undefined {
+  if (Array.isArray(d.slotPath)) return d.slotPath as string[];
+  const texte = typeof d.message === 'string' ? d.message : '';
+  const adresse = texte.match(/adresse\s*(\[(?:\s*"(?:\\.|[^"\\])*"\s*(?:,\s*"(?:\\.|[^"\\])*"\s*)*)?\])/u)?.[1];
+  if (!adresse) return undefined;
+  return JSON.parse(adresse) as string[];
+}
+
 /** Le chemin du diagnostic couvre-t-il le lieu et le calque de l'écart ? */
 export function couvreLeLieu(perte: PertePrevue, d: Diagnostic, identite: string, lieu: Lieu): boolean {
   const chemin = typeof d.contractPath === 'string' ? d.contractPath : '';
@@ -141,7 +150,8 @@ export function couvreLeLieu(perte: PertePrevue, d: Diagnostic, identite: string
   const regroupee = Array.isArray(d.slotPath) && estUnTableauDeVariantes(chemin) && unite.startsWith(`${chemin}[`) && /^\[\d+\]$/.test(unite.slice(chemin.length));
   const dansLUnite = perte.porte === 'slot' ? chemin === unite || chemin.startsWith(`${unite}.`) || chemin.startsWith(`${unite}[`) : chemin === unite;
   if (!dansLUnite && !regroupee) return false;
-  return !Array.isArray(d.slotPath) || JSON.stringify(d.slotPath) === JSON.stringify(lieu.adresses?.[identite]);
+  const adresse = adresseDeLaPerte(d);
+  return !adresse || JSON.stringify(adresse) === JSON.stringify(lieu.adresses?.[identite]);
 }
 
 /**

@@ -240,6 +240,12 @@ const perte = (property: string, contractPath = 'variants[0].pieces[0]', plus: R
   code: CODE_DE_PERTE, severity: 'warning', message: `${property} manque à l’adresse ["ring"].`, contractPath, figma: { property }, ...plus,
 });
 
+test('la perte individuelle de Ring ne couvre pas le contour d’un autre calque du même renvoi', () => {
+  const attendu: RenduNormalise = { variant: 'v', calques: { 'Autre#0': { visible: true, contours: [{ largeur: '{largeur}', couleur: '{couleur}' }] } } };
+  const lu: RenduNormalise = { variant: 'v', calques: { 'Autre#0': { visible: true, contours: [{ couleur: '{couleur}' }] } }, cheminDuContrat: 'variants[0].pieces[0]', adresses: { 'Autre#0': ['autre'] } };
+  assert.equal(comparer(attendu, lu, [perte('strokeWeight')]).length, 1);
+});
+
 test('l’occurrence vers Default : la valeur imposée suit le calque, le calque absent ne reçoit rien, le slot règle la boîte', () => {
   const doc = documentAvecPiece();
   const { calques } = renduAttendu(doc, VERS_DEFAULT);
