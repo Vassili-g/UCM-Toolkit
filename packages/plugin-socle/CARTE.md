@@ -13,6 +13,9 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 - tests/generateur/pieces.ts : neuf familles à pièces pour le banc, comptées « attendu en 15.0 »
 - tests/generateur/regles.ts : blocs d'usage communs au générateur d'Architect et aux familles à pièces
 - tests/generateur/casStressTest.ts : les 25 constructions de la confrontation, avec le refus F29 isolé et l'attente de la construction 13 ouverte jusqu'à 1.6
+- tests/generateur/dessinsLaboratoires.ts : dessins inventés des 45 cas, 30 assemblages et 22 attentes manuscrites, sans contrat en entrée
+- tests/generateur/casLaboratoires.ts : registre réutilisable des scénarios, preuves du dessin et attentes de la forme, comptées « attendu en 15.0 » ou refusées ; A05 garde l'impossibilité de dessin d'une boucle dans Figma
+- tests/casDesLaboratoires.test.ts : assertions propres aux 97 scénarios, identifiants des 45 cas comparés au kit, régression de la racine remplacée par `echanger`
 
 ## build/
 - inline-ui.cjs : du bundle et des feuilles de style à un HTML autonome

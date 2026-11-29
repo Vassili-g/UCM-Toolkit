@@ -101,6 +101,13 @@ function copierLeDessin(doc: DocumentGenere, instance: Noeud, maitre: Noeud): vo
   instance.children = maitre.children.map((enfant) => cloner(enfant, instance.id));
 }
 
+/** La racine d'une instance hérite du dessin du maître, sans ses métadonnées de composant. */
+function racineDuMaitre(maitre: Noeud): Record<string, any> {
+  const racine = copie(maitre.props);
+  for (const champ of ['key', 'remote', 'componentPropertyDefinitions', 'defaultVariant']) delete racine[champ];
+  return racine;
+}
+
 /**
  * Pose une instance de `maitre` : son dessin copie celui du maître, ses propriétés prennent les valeurs par défaut de ses
  * définitions (celles du jeu pour une variante), `isExposedInstance` vaut faux.
@@ -108,12 +115,10 @@ function copierLeDessin(doc: DocumentGenere, instance: Noeud, maitre: Noeud): vo
 export function instancier(doc: DocumentGenere, instance: { id: string; parent: string; maitre: string; name?: string; props?: Record<string, any> }): Noeud {
   const maitre = calqueDe(doc, instance.maitre);
   const definitions = definitionsDuMaitre(doc, maitre);
-  const racine = copie(maitre.props);
-  for (const champ of ['key', 'remote', 'componentPropertyDefinitions', 'defaultVariant']) delete racine[champ];
   const x = poserUnCalque(doc, instance.parent, {
     id: instance.id, type: 'INSTANCE', name: instance.name ?? maitre.name, main: maitre.id,
     props: {
-      ...racine,
+      ...racineDuMaitre(maitre),
       componentPropertyReferences: {}, overrides: [], isExposedInstance: false,
       variantProperties: copie(maitre.props.variantProperties ?? {}),
       componentProperties: Object.fromEntries(Object.entries(definitions).map(([nom, d]: [string, any]) => [nom, { type: d.type, value: d.type === 'VARIANT' ? (maitre.props.variantProperties?.[nom] ?? d.defaultValue) : d.defaultValue }])),
@@ -134,8 +139,13 @@ export function echanger(doc: DocumentGenere, instance: string, nouveauMaitre: s
   const maitre = calqueDe(doc, nouveauMaitre);
   viderUnCalque(doc, instance);
   x.main = maitre.id;
-  x.props.overrides = [];
-  x.props.variantProperties = copie(maitre.props.variantProperties ?? {});
+  const { componentPropertyReferences, isExposedInstance, componentProperties } = x.props;
+  // La propriété du propriétaire commande encore ces champs après l'échange du maître de son instance.
+  const pilotes = Object.fromEntries(['visible', 'characters'].filter((champ) => typeof componentPropertyReferences?.[champ] === 'string').map((champ) => [champ, x.props[champ]]));
+  x.props = {
+    ...racineDuMaitre(maitre), ...pilotes, componentPropertyReferences, isExposedInstance, componentProperties,
+    overrides: [], variantProperties: copie(maitre.props.variantProperties ?? {}),
+  };
   for (const [nom, propriete] of Object.entries<any>(x.props.componentProperties ?? {})) {
     if (propriete.type === 'VARIANT' && maitre.props.variantProperties?.[nom]) propriete.value = maitre.props.variantProperties[nom];
   }
