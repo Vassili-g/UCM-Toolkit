@@ -85,7 +85,7 @@ interface LigneSignificative {
  * les imports et les lignes de pure ponctuation ; les espaces sont réduits.
  */
 function normaliser(source: string): LigneSignificative[] {
-  const sansBlocs = source.replace(/\/\*[\s\S]*?\*\//g, (bloc) => bloc.replace(/[^\n]/g, ''));
+  const sansBlocs = source.replace(/\r\n?/g, '\n').replace(/\/\*[\s\S]*?\*\//g, (bloc) => bloc.replace(/[^\n]/g, ''));
   const retenues: LigneSignificative[] = [];
   let dansImport = false;
   sansBlocs.split('\n').forEach((brute, index) => {
@@ -109,6 +109,7 @@ interface EntreeDeReference {
   empreinte: string;
   fichiers: [string, string];
   lignes: number;
+  raison?: string;
 }
 
 interface Copie extends EntreeDeReference {
@@ -206,7 +207,17 @@ function lireLesFichiers(restreintA?: Set<string>): Map<string, LigneSignificati
 
 const identifiantDe = (copie: EntreeDeReference) => `${copie.empreinte}|${copie.fichiers.join('|')}`;
 const lireReference = (): EntreeDeReference[] => JSON.parse(readFileSync(CHEMIN_REFERENCE, 'utf8'));
-const enEntree = ({ empreinte, fichiers, lignes }: Copie): EntreeDeReference => ({ empreinte, fichiers, lignes });
+
+/** Des blocs distincts d'une même paire peuvent avoir des raisons différentes. */
+function enEntree(copie: Copie, reference: EntreeDeReference[]): EntreeDeReference {
+  const { empreinte, fichiers, lignes } = copie;
+  let precedente = reference.find((entree) => identifiantDe(entree) === identifiantDe(copie));
+  if (precedente === undefined) {
+    const reductions = reference.filter((entree) => entree.fichiers.join('|') === fichiers.join('|') && entree.lignes >= lignes);
+    if (reductions.length === 1) precedente = reductions[0];
+  }
+  return { empreinte, fichiers, lignes, ...(precedente?.raison === undefined ? {} : { raison: precedente.raison }) };
+}
 
 /** Une copie nouvelle qui rétrécit une copie disparue des mêmes fichiers n'ajoute rien à la liste. */
 function estReduction(copie: Copie, disparues: EntreeDeReference[]): boolean {
@@ -228,7 +239,8 @@ const REGLE = 'Importer la fonction de son propriétaire au lieu de la recopier 
 if (process.env.UCM_COPIES_REGENERER === '1') {
   test('régénère la liste de référence des copies de code', () => {
     const copies = trouverLesCopies(lireLesFichiers(suivisParGit()));
-    const { nouvelles, disparues } = comparer(copies, lireReference());
+    const reference = lireReference();
+    const { nouvelles, disparues } = comparer(copies, reference);
     const ajouts = nouvelles.filter((copie) => !estReduction(copie, disparues));
     if (ajouts.length > 0 && process.env.UCM_COPIES_AJOUTER !== '1') {
       assert.fail(
@@ -236,7 +248,7 @@ if (process.env.UCM_COPIES_REGENERER === '1') {
           'UCM_COPIES_AJOUTER=1 est réservé au mainteneur.',
       );
     }
-    writeFileSync(CHEMIN_REFERENCE, `${JSON.stringify(copies.map(enEntree), null, 2)}\n`);
+    writeFileSync(CHEMIN_REFERENCE, `${JSON.stringify(copies.map((copie) => enEntree(copie, reference)), null, 2)}\n`);
   });
 } else {
   test('aucune copie de code nouvelle, et la liste de référence ne garde que des copies présentes', () => {
@@ -275,4 +287,35 @@ test('trouverLesCopies fusionne les fenêtres qui se chevauchent en un bloc par 
   assert.equal(copies.length, 1);
   assert.equal(copies[0].lignes, 9);
   assert.deepEqual(copies[0].emplacements, ['a.ts lignes 1 à 9', 'b.ts lignes 2 à 10']);
+});
+
+test('normaliser donne les mêmes lignes en LF et en CRLF', () => {
+  const source = ['// commentaire', 'const x = 1; // note', '/** bloc', ' * suite */', 'return x;'].join('\n');
+  assert.deepEqual(normaliser(source.replace(/\n/g, '\r\n')), normaliser(source));
+});
+
+const copieDeTest: Copie = {
+  empreinte: 'bloc-connu',
+  fichiers: ['a.ts', 'b.ts'],
+  lignes: 6,
+  emplacements: ['a.ts lignes 1 à 6', 'b.ts lignes 2 à 7'],
+};
+
+test('enEntree conserve la raison d’une copie connue sans publier ses emplacements', () => {
+  const { emplacements, ...entree } = copieDeTest;
+  const raison = 'Les attentes du test restent indépendantes du code jugé.';
+  assert.deepEqual(enEntree(copieDeTest, [{ ...entree, raison }]), { ...entree, raison });
+});
+
+test('enEntree accepte une copie sans raison', () => {
+  const { emplacements, ...entree } = copieDeTest;
+  assert.deepEqual(enEntree(copieDeTest, []), entree);
+});
+
+test('enEntree conserve la raison d’une réduction non ambiguë', () => {
+  const { emplacements, ...entree } = copieDeTest;
+  const raison = 'Le chemin de référence reste indépendant du contrôle jugé.';
+  const avant = { ...entree, empreinte: 'ancien-bloc', lignes: 9, raison };
+  assert.deepEqual(enEntree(copieDeTest, [avant]), { ...entree, raison });
+  assert.deepEqual(enEntree(copieDeTest, [avant, { ...avant, empreinte: 'autre-bloc', raison: 'Autre rôle.' }]), entree);
 });

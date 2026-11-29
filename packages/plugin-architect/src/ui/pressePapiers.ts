@@ -9,8 +9,8 @@
 
 export type IssueDeCopie = 'copie' | 'refusee';
 
-/** Copie le texte ; rend `refusee` quand aucune des deux voies n'a abouti. */
-export async function copierTexte(texte: string): Promise<IssueDeCopie> {
+/** Le repli reste synchrone quand l'API du navigateur est absente. */
+export async function copierAvecRepli(texte: string, repli: () => IssueDeCopie): Promise<IssueDeCopie> {
   try {
     if (navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(texte);
@@ -19,18 +19,25 @@ export async function copierTexte(texte: string): Promise<IssueDeCopie> {
   } catch {
     // Le second essai suit.
   }
-  const zone = document.createElement('textarea');
-  zone.value = texte;
-  zone.setAttribute('readonly', '');
-  zone.className = 'zone-hors-champ';
-  document.body.append(zone);
-  zone.select();
-  let reussie = false;
-  try {
-    reussie = document.execCommand('copy');
-  } catch {
-    reussie = false;
-  }
-  zone.remove();
-  return reussie ? 'copie' : 'refusee';
+  return repli();
+}
+
+/** Copie le texte ; rend `refusee` quand aucune des deux voies n'a abouti. */
+export function copierTexte(texte: string): Promise<IssueDeCopie> {
+  return copierAvecRepli(texte, () => {
+    const zone = document.createElement('textarea');
+    zone.value = texte;
+    zone.setAttribute('readonly', '');
+    zone.className = 'zone-hors-champ';
+    document.body.append(zone);
+    zone.select();
+    let reussie = false;
+    try {
+      reussie = document.execCommand('copy');
+    } catch {
+      reussie = false;
+    }
+    zone.remove();
+    return reussie ? 'copie' : 'refusee';
+  });
 }
