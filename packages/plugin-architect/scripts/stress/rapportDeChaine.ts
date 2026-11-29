@@ -31,6 +31,19 @@ export interface LigneDeCas {
   readonly millisecondes: number;
 }
 
+/** Une exception devient un écart du cas ; elle n'arrête pas les cas suivants. */
+export async function executerLeCas<Resultat>(
+  executer: () => Promise<Resultat>,
+  enException: (erreur: unknown) => EcartRapporte,
+): Promise<{ debut: number; resultat?: Resultat; exception?: EcartRapporte }> {
+  const debut = performance.now();
+  try {
+    return { debut, resultat: await executer() };
+  } catch (erreur) {
+    return { debut, exception: enException(erreur) };
+  }
+}
+
 /** Le message d'une exception de cas, suivi de trois lignes de sa pile. */
 export const detailDeLException = (erreur: unknown): string =>
   erreur instanceof Error ? `${erreur.message}\n${(erreur.stack ?? '').split('\n').slice(1, 4).join('\n')}` : String(erreur);

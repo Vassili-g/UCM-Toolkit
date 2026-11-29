@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { alias, resolverFor, findAllOn } from './aides/nodesLitteraux';
+import { racineAvec, alias, resolverFor, findAllOn } from './aides/nodesLitteraux';
 import { extractLayout } from 'ucm-plugin-socle/src/composant/contract/extractLayout';
 import { extractEffectStyles } from 'ucm-plugin-socle/src/composant/contract/effectStyles';
 import type { EffectCarrier } from 'ucm-plugin-socle/src/composant/contract/effectStyles';
@@ -79,19 +79,10 @@ test('une racine et un enfant au même style donnent une entrée et deux usages'
     children: [],
     findAll: findAllOn([]),
   };
-  const racine = {
-    type: 'COMPONENT',
-    id: 'root',
-    name: 'Root',
-    layoutMode: 'HORIZONTAL',
-    primaryAxisAlignItems: 'MIN',
-    counterAxisAlignItems: 'MIN',
+  const racine = racineAvec([carte], {
     effects: [ombre()],
     effectStyleId: 'S:focus',
-    boundVariables: {},
-    children: [carte],
-    findAll: findAllOn([carte]),
-  } as unknown as ComponentNode;
+  });
   const porteurs: EffectCarrier[] = [];
   const warnings: string[] = [];
 
@@ -323,17 +314,7 @@ test('un effet posé sur une dépendance n’est ni collecté ni averti', async 
     children: [],
     findAll: findAllOn([]),
   };
-  const racine = {
-    type: 'COMPONENT',
-    id: 'root',
-    name: 'Root',
-    layoutMode: 'HORIZONTAL',
-    primaryAxisAlignItems: 'MIN',
-    counterAxisAlignItems: 'MIN',
-    boundVariables: {},
-    children: [bouton],
-    findAll: findAllOn([bouton]),
-  } as unknown as ComponentNode;
+  const racine = racineAvec([bouton]);
   const porteurs: EffectCarrier[] = [];
   const warnings: string[] = [];
 

@@ -11,7 +11,7 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 - tests/ : tests du paquet
 - tests/aides/cacheDesForges.ts : relevé des options de cache des demandes ouvertes
 - tests/aides/nodesLitteraux.ts : liaisons, résolveur et composants littéraux des tests d'extraction
-- tests/aides/noeudsDeParcours.ts : doubles de Figma des tests de parcours des règles d'usage
+- tests/aides/noeudsDeParcours.ts : doubles de Figma et parcours des descendants dans les tests
 - tests/aides/segmentInvente.ts : composant inventé de 90 variantes, 4 axes et 3 booléens, de la forme de `.Segment`
 
 ## src/

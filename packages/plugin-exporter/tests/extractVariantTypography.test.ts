@@ -1,6 +1,7 @@
 /** Non-régression du lien TextStyle Figma → tokens → usages par variant. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { trouverDansLesDescendants } from './aides/noeudsDeParcours';
 import { alias, resolverFor } from './aides/nodesLitteraux';
 import { extractVariantTypography, textSlots } from 'ucm-plugin-socle/src/composant/contract/extractVariantTypography';
 import { extractLayout } from 'ucm-plugin-socle/src/composant/contract/extractLayout';
@@ -20,17 +21,8 @@ function node(type: string, id: string, name: string, children: any[] = [], extr
     ...extra,
   };
   for (const child of children) child.parent = result;
-  result.findAll = (predicate: (candidate: any) => boolean) => {
-    const found: any[] = [];
-    const visit = (items: any[]) => {
-      for (const item of items) {
-        if (predicate(item)) found.push(item);
-        visit(item.children ?? []);
-      }
-    };
-    visit(children);
-    return found;
-  };
+  result.findAll = (predicate: (candidate: any) => boolean) =>
+    trouverDansLesDescendants(children, predicate);
   return result;
 }
 

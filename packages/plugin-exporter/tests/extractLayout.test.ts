@@ -8,7 +8,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { alias, alerteAvec, boutonDependant, dependanceDe, findAllOn, resolverFor } from './aides/nodesLitteraux';
+import { cadreDeDependance, racineAvec, alias, alerteAvec, boutonDependant, dependanceDe, findAllOn, resolverFor } from './aides/nodesLitteraux';
 import { extractLayout } from 'ucm-plugin-socle/src/composant/contract/extractLayout';
 import { collecterReferences } from '@ucm-kit/core/lecteurs';
 import { nestedSlotVisibility } from 'ucm-plugin-socle/src/composant/contract/slotRelations';
@@ -1366,20 +1366,11 @@ test('un slot masquable conserve les visibilités portées plus bas', () => {
  */
 test('un cadre qui enveloppe une dépendance publie son flux et la range dans children', async () => {
   const bouton = boutonDependant();
-  const cadre = {
-    type: 'FRAME',
-    id: 'act',
-    name: 'Action',
+  const cadre = cadreDeDependance([bouton], {
     layoutMode: 'HORIZONTAL',
     primaryAxisAlignItems: 'CENTER',
     counterAxisAlignItems: 'CENTER',
-    // H:fill W:hug, le réglage réel du calque « Action ».
-    layoutSizingHorizontal: 'HUG',
-    layoutSizingVertical: 'FILL',
-    boundVariables: {},
-    children: [bouton],
-    findAll: findAllOn([bouton]),
-  };
+  });
   (bouton as { parent?: unknown }).parent = cadre;
 
   const warnings: string[] = [];
@@ -1430,16 +1421,7 @@ test('un slot qui EST la dépendance garde sa forme : composes, sans conteneur',
 
 test('un cadre de dépendance sans auto-layout avertit au lieu de deviner sa disposition', async () => {
   const bouton = boutonDependant();
-  const cadre = {
-    type: 'FRAME',
-    id: 'act',
-    name: 'Action',
-    layoutSizingHorizontal: 'HUG',
-    layoutSizingVertical: 'FILL',
-    boundVariables: {},
-    children: [bouton],
-    findAll: findAllOn([bouton]),
-  };
+  const cadre = cadreDeDependance([bouton]);
   (bouton as { parent?: unknown }).parent = cadre;
 
   const warnings: string[] = [];
@@ -1464,19 +1446,13 @@ test('un cadre de dépendance sans auto-layout avertit au lieu de deviner sa dis
 
 test('un cadre de dépendance à dimension figée cite sa variable', async () => {
   const bouton = boutonDependant();
-  const cadre = {
-    type: 'FRAME',
-    id: 'act',
-    name: 'Action',
+  const cadre = cadreDeDependance([bouton], {
     layoutMode: 'HORIZONTAL',
     primaryAxisAlignItems: 'CENTER',
     counterAxisAlignItems: 'CENTER',
     layoutSizingHorizontal: 'FIXED',
-    layoutSizingVertical: 'FILL',
     boundVariables: { width: alias('largeur') },
-    children: [bouton],
-    findAll: findAllOn([bouton]),
-  };
+  });
   (bouton as { parent?: unknown }).parent = cadre;
 
   const layout = await extractLayout(
@@ -1506,19 +1482,11 @@ test('un cadre imbriqué dans un cadre descend jusqu’à la dépendance', async
     children: [bouton],
     findAll: findAllOn([bouton]),
   };
-  const cadre = {
-    type: 'FRAME',
-    id: 'act',
-    name: 'Action',
+  const cadre = cadreDeDependance([interne], {
     layoutMode: 'HORIZONTAL',
     primaryAxisAlignItems: 'CENTER',
     counterAxisAlignItems: 'CENTER',
-    layoutSizingHorizontal: 'HUG',
-    layoutSizingVertical: 'FILL',
-    boundVariables: {},
-    children: [interne],
-    findAll: findAllOn([interne, bouton]),
-  };
+  }, [interne, bouton]);
   (bouton as { parent?: unknown }).parent = interne;
   (interne as { parent?: unknown }).parent = cadre;
 
@@ -1652,18 +1620,10 @@ function composantAttenue(slot: Record<string, unknown>): ComponentNode {
     findAll: findAllOn([]),
     ...slot,
   };
-  return {
-    type: 'COMPONENT',
-    id: 'root',
-    name: 'Root',
-    layoutMode: 'HORIZONTAL',
-    primaryAxisAlignItems: 'MIN',
-    counterAxisAlignItems: 'MIN',
+  return racineAvec([enfant], {
     opacity: 0.5,
     boundVariables: { opacity: alias('attenue') },
-    children: [enfant],
-    findAll: findAllOn([enfant]),
-  } as unknown as ComponentNode;
+  });
 }
 
 const OPACITES = { attenue: 'opacity.muted', voile: 'opacity.overlay' };
@@ -1783,17 +1743,7 @@ function composantAvecCadre(type: string, enfants: unknown[]): ComponentNode {
     findAll: findAllOn(enfants),
   };
   for (const enfant of enfants) (enfant as { parent?: unknown }).parent = cadre;
-  return {
-    type: 'COMPONENT',
-    id: 'root',
-    name: 'Root',
-    layoutMode: 'HORIZONTAL',
-    primaryAxisAlignItems: 'MIN',
-    counterAxisAlignItems: 'MIN',
-    boundVariables: {},
-    children: [cadre],
-    findAll: findAllOn([cadre]),
-  } as unknown as ComponentNode;
+  return racineAvec([cadre]);
 }
 
 const TOKENS_DU_CADRE = { fond: 'c.fond', large: 'size.w', haut: 'size.h' };

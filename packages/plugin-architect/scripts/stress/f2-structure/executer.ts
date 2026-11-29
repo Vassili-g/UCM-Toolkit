@@ -13,7 +13,7 @@ import path from 'node:path';
 
 import { casDeLaChaine, type CasDeChaine, type ResultatDeChaine } from './casDeLaChaine';
 import { rattacher, vueDeLEcran } from './signatures';
-import { corpsDuRapport, detailDeLException } from '../rapportDeChaine';
+import { corpsDuRapport, detailDeLException, executerLeCas } from '../rapportDeChaine';
 import type { EcartRapporte, LigneDeCas } from '../rapportDeChaine';
 import type { VueDEcart } from '../signaturesCommunes';
 
@@ -35,17 +35,12 @@ function ecartsDuResultat(definition: CasDeChaine, resultat: ResultatDeChaine): 
 }
 
 async function executerUnCas(definition: CasDeChaine): Promise<LigneDeCas> {
-  const debut = performance.now();
-  let resultat: ResultatDeChaine | undefined;
-  let exception: EcartRapporte | undefined;
-  try {
-    resultat = await definition.executer();
-  } catch (erreur) {
+  const { debut, resultat, exception } = await executerLeCas(() => definition.executer(), (erreur) => {
     const detail = detailDeLException(erreur);
     const vue: VueDEcart = { cas: definition.id, propriete: definition.propriete, sorte: 'exception', detail };
     const { ids, resume } = rattacher(vue);
-    exception = { cas: definition.id, propriete: definition.propriete, sorte: 'exception', detail, nombre: 1, connu: ids, resume, verdict: definition.verdict, commande: commandeDe(definition.id) };
-  }
+    return { cas: definition.id, propriete: definition.propriete, sorte: 'exception', detail, nombre: 1, connu: ids, resume, verdict: definition.verdict, commande: commandeDe(definition.id) };
+  });
   const ecarts = resultat ? ecartsDuResultat(definition, resultat) : [exception!];
   const echouees = ecarts.reduce((somme, ecart) => somme + ecart.nombre, 0);
   return {
