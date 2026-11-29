@@ -70,7 +70,7 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 - slotNames.ts : nommage des slots et calques d'icônes
 - slotRelations.ts : composition et visibilité dans un slot
 - composedComponents.ts : dépendances entre composants
-- nodeBindings.ts : groupes complets de liaisons Figma
+- nodeBindings.ts : groupes complets de liaisons Figma et publication des espacements et du rayon résolus
 - propertyBindings.ts : component properties situées dans chaque variant
 - propertySurface.ts : surface publique élue : owner direct et wrapper
 

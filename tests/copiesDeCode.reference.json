@@ -776,68 +776,12 @@
     "lignes": 6
   },
   {
-    "empreinte": "be495ce550d2",
-    "fichiers": [
-      "packages/plugin-architect/scripts/stress/f2-structure/chaine.ts",
-      "packages/plugin-architect/scripts/stress/f3-composant/chaine.ts"
-    ],
-    "lignes": 19
-  },
-  {
-    "empreinte": "46e5f5799e5d",
-    "fichiers": [
-      "packages/plugin-architect/scripts/stress/f2-structure/executer.ts",
-      "packages/plugin-architect/scripts/stress/f3-composant/executer.ts"
-    ],
-    "lignes": 12
-  },
-  {
-    "empreinte": "49795ebe1d92",
-    "fichiers": [
-      "packages/plugin-architect/scripts/stress/f2-structure/executer.ts",
-      "packages/plugin-architect/scripts/stress/f3-composant/executer.ts"
-    ],
-    "lignes": 16
-  },
-  {
-    "empreinte": "a4d5a8e3814b",
+    "empreinte": "37ccc1192c62",
     "fichiers": [
       "packages/plugin-architect/scripts/stress/f2-structure/executer.ts",
       "packages/plugin-architect/scripts/stress/f3-composant/executer.ts"
     ],
     "lignes": 10
-  },
-  {
-    "empreinte": "ba3405c94026",
-    "fichiers": [
-      "packages/plugin-architect/scripts/stress/f2-structure/executer.ts",
-      "packages/plugin-architect/scripts/stress/f3-composant/executer.ts"
-    ],
-    "lignes": 13
-  },
-  {
-    "empreinte": "c2bf96c89046",
-    "fichiers": [
-      "packages/plugin-architect/scripts/stress/f2-structure/executer.ts",
-      "packages/plugin-architect/scripts/stress/f3-composant/executer.ts"
-    ],
-    "lignes": 15
-  },
-  {
-    "empreinte": "32b0f0bffa94",
-    "fichiers": [
-      "packages/plugin-architect/scripts/stress/f2-structure/signatures.ts",
-      "packages/plugin-architect/scripts/stress/f3-composant/signatures.ts"
-    ],
-    "lignes": 12
-  },
-  {
-    "empreinte": "de1f3a643a86",
-    "fichiers": [
-      "packages/plugin-architect/scripts/stress/f2-structure/signatures.ts",
-      "packages/plugin-architect/scripts/stress/f8-analyse/signatures.ts"
-    ],
-    "lignes": 11
   },
   {
     "empreinte": "4dc0edf7bab2",
@@ -854,14 +798,6 @@
       "packages/plugin-architect/scripts/stress/f8-analyse/mesurer.ts"
     ],
     "lignes": 6
-  },
-  {
-    "empreinte": "de1f3a643a86",
-    "fichiers": [
-      "packages/plugin-architect/scripts/stress/f3-composant/signatures.ts",
-      "packages/plugin-architect/scripts/stress/f8-analyse/signatures.ts"
-    ],
-    "lignes": 11
   },
   {
     "empreinte": "8652e195fd9e",
@@ -944,38 +880,6 @@
     "lignes": 6
   },
   {
-    "empreinte": "46d7f5fc545c",
-    "fichiers": [
-      "packages/plugin-architect/src/ui/nomenclature/aAppliquer.ts",
-      "packages/plugin-architect/src/ui/nomenclature/aTrancher.ts"
-    ],
-    "lignes": 7
-  },
-  {
-    "empreinte": "a5b23dca2009",
-    "fichiers": [
-      "packages/plugin-architect/src/ui/nomenclature/aAppliquer.ts",
-      "packages/plugin-architect/src/ui/nomenclature/aTrancher.ts"
-    ],
-    "lignes": 9
-  },
-  {
-    "empreinte": "46d7f5fc545c",
-    "fichiers": [
-      "packages/plugin-architect/src/ui/nomenclature/aAppliquer.ts",
-      "packages/plugin-architect/src/ui/nomenclature/feuilles.ts"
-    ],
-    "lignes": 7
-  },
-  {
-    "empreinte": "46d7f5fc545c",
-    "fichiers": [
-      "packages/plugin-architect/src/ui/nomenclature/aTrancher.ts",
-      "packages/plugin-architect/src/ui/nomenclature/feuilles.ts"
-    ],
-    "lignes": 7
-  },
-  {
     "empreinte": "f9b33c6fd42c",
     "fichiers": [
       "packages/plugin-architect/src/ui/nomenclature/aTrancher.ts",
@@ -998,22 +902,6 @@
       "packages/plugin-architect/src/ui/pressePapiers.ts"
     ],
     "lignes": 7
-  },
-  {
-    "empreinte": "889a522323f1",
-    "fichiers": [
-      "packages/plugin-architect/src/ui/nomenclature/telechargement.ts",
-      "packages/plugin-architect/src/ui/telechargement.ts"
-    ],
-    "lignes": 7
-  },
-  {
-    "empreinte": "69fe7947a373",
-    "fichiers": [
-      "packages/plugin-architect/src/ui/structure/aFaire.ts",
-      "packages/plugin-architect/src/ui/structure/aFaire.ts"
-    ],
-    "lignes": 9
   },
   {
     "empreinte": "064f0878811d",
@@ -1512,14 +1400,6 @@
     "lignes": 11
   },
   {
-    "empreinte": "327f8986b587",
-    "fichiers": [
-      "packages/plugin-exporter/tests/effectStyles.test.ts",
-      "packages/plugin-exporter/tests/extractLayout.test.ts"
-    ],
-    "lignes": 6
-  },
-  {
     "empreinte": "ddce5363b26e",
     "fichiers": [
       "packages/plugin-exporter/tests/effectStyles.test.ts",
@@ -1534,62 +1414,6 @@
       "packages/plugin-exporter/tests/extractLayout.test.ts"
     ],
     "lignes": 7
-  },
-  {
-    "empreinte": "327f8986b587",
-    "fichiers": [
-      "packages/plugin-exporter/tests/effectStyles.test.ts",
-      "packages/plugin-exporter/tests/extractSizes.test.ts"
-    ],
-    "lignes": 6
-  },
-  {
-    "empreinte": "327f8986b587",
-    "fichiers": [
-      "packages/plugin-exporter/tests/effectStyles.test.ts",
-      "packages/plugin-exporter/tests/extractStructure.test.ts"
-    ],
-    "lignes": 6
-  },
-  {
-    "empreinte": "327f8986b587",
-    "fichiers": [
-      "packages/plugin-exporter/tests/effectStyles.test.ts",
-      "packages/plugin-exporter/tests/layoutNodes.test.ts"
-    ],
-    "lignes": 6
-  },
-  {
-    "empreinte": "327f8986b587",
-    "fichiers": [
-      "packages/plugin-exporter/tests/effectStyles.test.ts",
-      "packages/plugin-exporter/tests/layoutSilences.test.ts"
-    ],
-    "lignes": 6
-  },
-  {
-    "empreinte": "327f8986b587",
-    "fichiers": [
-      "packages/plugin-exporter/tests/effectStyles.test.ts",
-      "packages/plugin-exporter/tests/messagesDeRacine.test.ts"
-    ],
-    "lignes": 6
-  },
-  {
-    "empreinte": "327f8986b587",
-    "fichiers": [
-      "packages/plugin-exporter/tests/effectStyles.test.ts",
-      "packages/plugin-exporter/tests/structureTree.test.ts"
-    ],
-    "lignes": 6
-  },
-  {
-    "empreinte": "3407d641bbd1",
-    "fichiers": [
-      "packages/plugin-exporter/tests/exportComponent.test.ts",
-      "packages/plugin-exporter/tests/exportComponent.test.ts"
-    ],
-    "lignes": 19
   },
   {
     "empreinte": "475d1a870be4",
@@ -1704,22 +1528,6 @@
     "lignes": 7
   },
   {
-    "empreinte": "714188c2a8e7",
-    "fichiers": [
-      "packages/plugin-exporter/tests/extractLayout.test.ts",
-      "packages/plugin-exporter/tests/extractLayout.test.ts"
-    ],
-    "lignes": 10
-  },
-  {
-    "empreinte": "7380486ac380",
-    "fichiers": [
-      "packages/plugin-exporter/tests/extractLayout.test.ts",
-      "packages/plugin-exporter/tests/extractLayout.test.ts"
-    ],
-    "lignes": 8
-  },
-  {
     "empreinte": "7ead8da128ab",
     "fichiers": [
       "packages/plugin-exporter/tests/extractLayout.test.ts",
@@ -1736,28 +1544,12 @@
     "lignes": 8
   },
   {
-    "empreinte": "a76254d2c37b",
-    "fichiers": [
-      "packages/plugin-exporter/tests/extractLayout.test.ts",
-      "packages/plugin-exporter/tests/extractLayout.test.ts"
-    ],
-    "lignes": 12
-  },
-  {
     "empreinte": "b2a75fbf02d5",
     "fichiers": [
       "packages/plugin-exporter/tests/extractLayout.test.ts",
       "packages/plugin-exporter/tests/extractLayout.test.ts"
     ],
     "lignes": 6
-  },
-  {
-    "empreinte": "b8e55a8739f0",
-    "fichiers": [
-      "packages/plugin-exporter/tests/extractLayout.test.ts",
-      "packages/plugin-exporter/tests/extractLayout.test.ts"
-    ],
-    "lignes": 13
   },
   {
     "empreinte": "c78f3b13d4ee",
@@ -1774,22 +1566,6 @@
       "packages/plugin-exporter/tests/extractLayout.test.ts"
     ],
     "lignes": 8
-  },
-  {
-    "empreinte": "cb7759f63125",
-    "fichiers": [
-      "packages/plugin-exporter/tests/extractLayout.test.ts",
-      "packages/plugin-exporter/tests/extractLayout.test.ts"
-    ],
-    "lignes": 6
-  },
-  {
-    "empreinte": "d48b440f5df7",
-    "fichiers": [
-      "packages/plugin-exporter/tests/extractLayout.test.ts",
-      "packages/plugin-exporter/tests/extractLayout.test.ts"
-    ],
-    "lignes": 9
   },
   {
     "empreinte": "df1b0efe530a",
@@ -1848,68 +1624,12 @@
     "lignes": 7
   },
   {
-    "empreinte": "327f8986b587",
-    "fichiers": [
-      "packages/plugin-exporter/tests/extractLayout.test.ts",
-      "packages/plugin-exporter/tests/extractSizes.test.ts"
-    ],
-    "lignes": 6
-  },
-  {
-    "empreinte": "017f6db88feb",
-    "fichiers": [
-      "packages/plugin-exporter/tests/extractLayout.test.ts",
-      "packages/plugin-exporter/tests/extractStructure.test.ts"
-    ],
-    "lignes": 7
-  },
-  {
-    "empreinte": "327f8986b587",
-    "fichiers": [
-      "packages/plugin-exporter/tests/extractLayout.test.ts",
-      "packages/plugin-exporter/tests/extractStructure.test.ts"
-    ],
-    "lignes": 6
-  },
-  {
-    "empreinte": "327f8986b587",
-    "fichiers": [
-      "packages/plugin-exporter/tests/extractLayout.test.ts",
-      "packages/plugin-exporter/tests/layoutNodes.test.ts"
-    ],
-    "lignes": 6
-  },
-  {
-    "empreinte": "15b258bb36eb",
-    "fichiers": [
-      "packages/plugin-exporter/tests/extractLayout.test.ts",
-      "packages/plugin-exporter/tests/layoutSilences.test.ts"
-    ],
-    "lignes": 10
-  },
-  {
     "empreinte": "2800b0ecf21f",
     "fichiers": [
       "packages/plugin-exporter/tests/extractLayout.test.ts",
       "packages/plugin-exporter/tests/layoutSilences.test.ts"
     ],
     "lignes": 7
-  },
-  {
-    "empreinte": "327f8986b587",
-    "fichiers": [
-      "packages/plugin-exporter/tests/extractLayout.test.ts",
-      "packages/plugin-exporter/tests/layoutSilences.test.ts"
-    ],
-    "lignes": 6
-  },
-  {
-    "empreinte": "841a6f97179b",
-    "fichiers": [
-      "packages/plugin-exporter/tests/extractLayout.test.ts",
-      "packages/plugin-exporter/tests/layoutSilences.test.ts"
-    ],
-    "lignes": 10
   },
   {
     "empreinte": "a52e696465df",
@@ -1920,34 +1640,10 @@
     "lignes": 8
   },
   {
-    "empreinte": "cb7759f63125",
-    "fichiers": [
-      "packages/plugin-exporter/tests/extractLayout.test.ts",
-      "packages/plugin-exporter/tests/layoutSilences.test.ts"
-    ],
-    "lignes": 6
-  },
-  {
     "empreinte": "e1bcdd028f47",
     "fichiers": [
       "packages/plugin-exporter/tests/extractLayout.test.ts",
       "packages/plugin-exporter/tests/layoutSilences.test.ts"
-    ],
-    "lignes": 6
-  },
-  {
-    "empreinte": "327f8986b587",
-    "fichiers": [
-      "packages/plugin-exporter/tests/extractLayout.test.ts",
-      "packages/plugin-exporter/tests/messagesDeRacine.test.ts"
-    ],
-    "lignes": 6
-  },
-  {
-    "empreinte": "327f8986b587",
-    "fichiers": [
-      "packages/plugin-exporter/tests/extractLayout.test.ts",
-      "packages/plugin-exporter/tests/structureTree.test.ts"
     ],
     "lignes": 6
   },
@@ -1958,46 +1654,6 @@
       "packages/plugin-exporter/tests/extractSizes.test.ts"
     ],
     "lignes": 9
-  },
-  {
-    "empreinte": "327f8986b587",
-    "fichiers": [
-      "packages/plugin-exporter/tests/extractSizes.test.ts",
-      "packages/plugin-exporter/tests/extractStructure.test.ts"
-    ],
-    "lignes": 6
-  },
-  {
-    "empreinte": "327f8986b587",
-    "fichiers": [
-      "packages/plugin-exporter/tests/extractSizes.test.ts",
-      "packages/plugin-exporter/tests/layoutNodes.test.ts"
-    ],
-    "lignes": 6
-  },
-  {
-    "empreinte": "327f8986b587",
-    "fichiers": [
-      "packages/plugin-exporter/tests/extractSizes.test.ts",
-      "packages/plugin-exporter/tests/layoutSilences.test.ts"
-    ],
-    "lignes": 6
-  },
-  {
-    "empreinte": "327f8986b587",
-    "fichiers": [
-      "packages/plugin-exporter/tests/extractSizes.test.ts",
-      "packages/plugin-exporter/tests/messagesDeRacine.test.ts"
-    ],
-    "lignes": 6
-  },
-  {
-    "empreinte": "327f8986b587",
-    "fichiers": [
-      "packages/plugin-exporter/tests/extractSizes.test.ts",
-      "packages/plugin-exporter/tests/structureTree.test.ts"
-    ],
-    "lignes": 6
   },
   {
     "empreinte": "5894f4f8a73c",
@@ -2040,30 +1696,6 @@
     "lignes": 6
   },
   {
-    "empreinte": "327f8986b587",
-    "fichiers": [
-      "packages/plugin-exporter/tests/extractStructure.test.ts",
-      "packages/plugin-exporter/tests/layoutNodes.test.ts"
-    ],
-    "lignes": 6
-  },
-  {
-    "empreinte": "327f8986b587",
-    "fichiers": [
-      "packages/plugin-exporter/tests/extractStructure.test.ts",
-      "packages/plugin-exporter/tests/layoutSilences.test.ts"
-    ],
-    "lignes": 6
-  },
-  {
-    "empreinte": "327f8986b587",
-    "fichiers": [
-      "packages/plugin-exporter/tests/extractStructure.test.ts",
-      "packages/plugin-exporter/tests/messagesDeRacine.test.ts"
-    ],
-    "lignes": 6
-  },
-  {
     "empreinte": "ae7959c2cec4",
     "fichiers": [
       "packages/plugin-exporter/tests/extractStructure.test.ts",
@@ -2076,14 +1708,6 @@
     "fichiers": [
       "packages/plugin-exporter/tests/extractStructure.test.ts",
       "packages/plugin-exporter/tests/messagesDeRacine.test.ts"
-    ],
-    "lignes": 6
-  },
-  {
-    "empreinte": "327f8986b587",
-    "fichiers": [
-      "packages/plugin-exporter/tests/extractStructure.test.ts",
-      "packages/plugin-exporter/tests/structureTree.test.ts"
     ],
     "lignes": 6
   },
@@ -2168,14 +1792,6 @@
     "lignes": 9
   },
   {
-    "empreinte": "476b5e622ed0",
-    "fichiers": [
-      "packages/plugin-exporter/tests/github.test.ts",
-      "packages/plugin-exporter/tests/gitlab.test.ts"
-    ],
-    "lignes": 11
-  },
-  {
     "empreinte": "e4d374f7acdd",
     "fichiers": [
       "packages/plugin-exporter/tests/iconRules.test.ts",
@@ -2208,36 +1824,12 @@
     "lignes": 7
   },
   {
-    "empreinte": "327f8986b587",
-    "fichiers": [
-      "packages/plugin-exporter/tests/layoutNodes.test.ts",
-      "packages/plugin-exporter/tests/layoutSilences.test.ts"
-    ],
-    "lignes": 6
-  },
-  {
-    "empreinte": "327f8986b587",
-    "fichiers": [
-      "packages/plugin-exporter/tests/layoutNodes.test.ts",
-      "packages/plugin-exporter/tests/messagesDeRacine.test.ts"
-    ],
-    "lignes": 6
-  },
-  {
     "empreinte": "74be3dec68cb",
     "fichiers": [
       "packages/plugin-exporter/tests/layoutNodes.test.ts",
       "packages/plugin-exporter/tests/slotNames.test.ts"
     ],
     "lignes": 8
-  },
-  {
-    "empreinte": "327f8986b587",
-    "fichiers": [
-      "packages/plugin-exporter/tests/layoutNodes.test.ts",
-      "packages/plugin-exporter/tests/structureTree.test.ts"
-    ],
-    "lignes": 6
   },
   {
     "empreinte": "105a743eeca7",
@@ -2280,30 +1872,6 @@
     "lignes": 10
   },
   {
-    "empreinte": "327f8986b587",
-    "fichiers": [
-      "packages/plugin-exporter/tests/layoutSilences.test.ts",
-      "packages/plugin-exporter/tests/messagesDeRacine.test.ts"
-    ],
-    "lignes": 6
-  },
-  {
-    "empreinte": "327f8986b587",
-    "fichiers": [
-      "packages/plugin-exporter/tests/layoutSilences.test.ts",
-      "packages/plugin-exporter/tests/structureTree.test.ts"
-    ],
-    "lignes": 6
-  },
-  {
-    "empreinte": "327f8986b587",
-    "fichiers": [
-      "packages/plugin-exporter/tests/messagesDeRacine.test.ts",
-      "packages/plugin-exporter/tests/structureTree.test.ts"
-    ],
-    "lignes": 6
-  },
-  {
     "empreinte": "c8fe2ab183a0",
     "fichiers": [
       "packages/plugin-exporter/tests/mesure.test.ts",
@@ -2344,52 +1912,12 @@
     "lignes": 7
   },
   {
-    "empreinte": "52092cc050f1",
-    "fichiers": [
-      "packages/plugin-exporter/tests/parcoursDesSources.test.ts",
-      "packages/plugin-exporter/tests/rules.test.ts"
-    ],
-    "lignes": 6
-  },
-  {
-    "empreinte": "c7ac9e8fa7b6",
-    "fichiers": [
-      "packages/plugin-exporter/tests/parcoursDesSources.test.ts",
-      "packages/plugin-exporter/tests/rules.test.ts"
-    ],
-    "lignes": 7
-  },
-  {
-    "empreinte": "10782f4808a3",
-    "fichiers": [
-      "packages/plugin-exporter/tests/parcoursDesSources.test.ts",
-      "packages/plugin-exporter/tests/template.test.ts"
-    ],
-    "lignes": 16
-  },
-  {
     "empreinte": "35a9e4d7d575",
     "fichiers": [
       "packages/plugin-exporter/tests/parsers.test.ts",
       "packages/plugin-exporter/tests/parsers.test.ts"
     ],
     "lignes": 6
-  },
-  {
-    "empreinte": "52092cc050f1",
-    "fichiers": [
-      "packages/plugin-exporter/tests/rules.test.ts",
-      "packages/plugin-exporter/tests/template.test.ts"
-    ],
-    "lignes": 6
-  },
-  {
-    "empreinte": "c7ac9e8fa7b6",
-    "fichiers": [
-      "packages/plugin-exporter/tests/rules.test.ts",
-      "packages/plugin-exporter/tests/template.test.ts"
-    ],
-    "lignes": 7
   },
   {
     "empreinte": "57ca99f8e1c6",
@@ -2416,14 +1944,6 @@
     "lignes": 8
   },
   {
-    "empreinte": "5187439969b8",
-    "fichiers": [
-      "packages/plugin-exporter/tests/samples.test.ts",
-      "packages/plugin-exporter/tests/samples.test.ts"
-    ],
-    "lignes": 11
-  },
-  {
     "empreinte": "6425866635ae",
     "fichiers": [
       "packages/plugin-exporter/tests/samples.test.ts",
@@ -2432,52 +1952,12 @@
     "lignes": 7
   },
   {
-    "empreinte": "6720f0f23a47",
-    "fichiers": [
-      "packages/plugin-exporter/tests/samples.test.ts",
-      "packages/plugin-exporter/tests/samples.test.ts"
-    ],
-    "lignes": 9
-  },
-  {
-    "empreinte": "6f3e1438a184",
-    "fichiers": [
-      "packages/plugin-exporter/tests/samples.test.ts",
-      "packages/plugin-exporter/tests/samples.test.ts"
-    ],
-    "lignes": 9
-  },
-  {
-    "empreinte": "8354b596349f",
-    "fichiers": [
-      "packages/plugin-exporter/tests/samples.test.ts",
-      "packages/plugin-exporter/tests/samples.test.ts"
-    ],
-    "lignes": 14
-  },
-  {
-    "empreinte": "8b7b77def1e1",
-    "fichiers": [
-      "packages/plugin-exporter/tests/samples.test.ts",
-      "packages/plugin-exporter/tests/samples.test.ts"
-    ],
-    "lignes": 14
-  },
-  {
     "empreinte": "ac5086c5fe98",
     "fichiers": [
       "packages/plugin-exporter/tests/samples.test.ts",
       "packages/plugin-exporter/tests/samples.test.ts"
     ],
     "lignes": 8
-  },
-  {
-    "empreinte": "c04ebaae3a2d",
-    "fichiers": [
-      "packages/plugin-exporter/tests/samples.test.ts",
-      "packages/plugin-exporter/tests/samples.test.ts"
-    ],
-    "lignes": 9
   },
   {
     "empreinte": "e0f81430770b",
@@ -2624,14 +2104,6 @@
     "lignes": 8
   },
   {
-    "empreinte": "32f647dbf5fb",
-    "fichiers": [
-      "packages/plugin-palettes/src/ui/destination.ts",
-      "packages/plugin-palettes/src/ui/pageDesPlanches.ts"
-    ],
-    "lignes": 11
-  },
-  {
     "empreinte": "51b8e1c36550",
     "fichiers": [
       "packages/plugin-palettes/src/ui/frontiere.ts",
@@ -2710,22 +2182,6 @@
       "packages/plugin-palettes/src/ui/ongletGestion.ts"
     ],
     "lignes": 8
-  },
-  {
-    "empreinte": "a8c65e1ab49c",
-    "fichiers": [
-      "packages/plugin-palettes/src/ui/ongletGestion.ts",
-      "packages/plugin-palettes/src/ui/ongletGestion.ts"
-    ],
-    "lignes": 12
-  },
-  {
-    "empreinte": "d0c20c566585",
-    "fichiers": [
-      "packages/plugin-palettes/tests/bilanDesPalettes.test.ts",
-      "packages/plugin-palettes/tests/paletteOuverte.test.ts"
-    ],
-    "lignes": 17
   },
   {
     "empreinte": "a2429d874221",
@@ -2880,20 +2336,20 @@
     "lignes": 13
   },
   {
-    "empreinte": "3763774dbcc6",
+    "empreinte": "13991eb46282",
     "fichiers": [
       "packages/plugin-socle/src/composant/analyse/proprietesEtEtats.ts",
       "packages/plugin-socle/tests/aides/cheminAvantLesRequetes.ts"
     ],
-    "lignes": 26
+    "lignes": 23
   },
   {
-    "empreinte": "8707a7863009",
+    "empreinte": "56c40389aebb",
     "fichiers": [
       "packages/plugin-socle/src/composant/analyse/proprietesEtEtats.ts",
       "packages/plugin-socle/tests/aides/cheminAvantLesRequetes.ts"
     ],
-    "lignes": 32
+    "lignes": 20
   },
   {
     "empreinte": "88252c213ec2",
@@ -2904,12 +2360,12 @@
     "lignes": 21
   },
   {
-    "empreinte": "a907cf24efae",
+    "empreinte": "948da817c8bd",
     "fichiers": [
       "packages/plugin-socle/src/composant/analyse/proprietesEtEtats.ts",
       "packages/plugin-socle/tests/aides/cheminAvantLesRequetes.ts"
     ],
-    "lignes": 16
+    "lignes": 8
   },
   {
     "empreinte": "b02493247faf",
@@ -2928,12 +2384,12 @@
     "lignes": 8
   },
   {
-    "empreinte": "f3b1c4506e48",
+    "empreinte": "d1307ada9f64",
     "fichiers": [
       "packages/plugin-socle/src/composant/analyse/proprietesEtEtats.ts",
       "packages/plugin-socle/tests/aides/cheminAvantLesRequetes.ts"
     ],
-    "lignes": 27
+    "lignes": 21
   },
   {
     "empreinte": "042543c958e3",
@@ -2968,14 +2424,6 @@
     "lignes": 7
   },
   {
-    "empreinte": "2f58e3497358",
-    "fichiers": [
-      "packages/plugin-socle/src/composant/contract/extractLayout.ts",
-      "packages/plugin-socle/src/composant/contract/extractSizes.ts"
-    ],
-    "lignes": 6
-  },
-  {
     "empreinte": "5d3b1eccd856",
     "fichiers": [
       "packages/plugin-socle/src/composant/contract/extractSamples.ts",
@@ -3008,36 +2456,20 @@
     "lignes": 8
   },
   {
-    "empreinte": "aa58f66b4a91",
+    "empreinte": "25fade788824",
     "fichiers": [
       "packages/plugin-socle/src/composant/contract/publication.ts",
       "packages/plugin-socle/tests/aides/cheminAvantLaPublication.ts"
     ],
-    "lignes": 133
+    "lignes": 109
   },
   {
-    "empreinte": "ac78926c8dd4",
+    "empreinte": "b5dd22e97ead",
     "fichiers": [
       "packages/plugin-socle/src/composant/contract/publication.ts",
       "packages/plugin-socle/tests/aides/cheminAvantLaPublication.ts"
     ],
-    "lignes": 18
-  },
-  {
-    "empreinte": "e780c0beb6a5",
-    "fichiers": [
-      "packages/plugin-socle/src/composant/template/ecriture.ts",
-      "packages/plugin-socle/src/composant/template/ecriture.ts"
-    ],
-    "lignes": 6
-  },
-  {
-    "empreinte": "2da66b72b374",
-    "fichiers": [
-      "packages/plugin-socle/tests/feuille.test.ts",
-      "packages/plugin-socle/tests/feuille.test.ts"
-    ],
-    "lignes": 6
+    "lignes": 17
   },
   {
     "empreinte": "eda7aa0b1349",

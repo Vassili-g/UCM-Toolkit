@@ -16,7 +16,16 @@ import {
   gridHugAxes,
   sizeBoundFields,
 } from './flexLayout';
-import type { ContainerSizing, GridStructuralSize, SizeBounds, SlotSize } from '@ucm-kit/core/format';
+import type {
+  ContainerSizing,
+  GridStructuralSize,
+  PaddingX,
+  PaddingY,
+  Radius,
+  SizeBounds,
+  SizeDimensions,
+  SlotSize,
+} from '@ucm-kit/core/format';
 import { estUneRacineDeVariant, pousserLocalise, pousserPourLesVariants } from './localisation';
 import type { Constat, PointACorriger } from './localisation';
 
@@ -1056,4 +1065,25 @@ export async function resolveContainerSizing(
     fixed.height ? resolveBoundAxis(node, 'height', resolver, warnings) : null,
   ]);
   return { width: width ?? menu.width, height: height ?? menu.height };
+}
+
+/** Les espacements et le rayon résolus d'un conteneur, sous la forme publiée : une valeur absente ne laisse aucune clé. */
+export function dimensionsPubliees(resolues: {
+  gap: string | null;
+  rowGap: string | null;
+  columnGap: string | null;
+  paddingX: PaddingX | null;
+  paddingY: PaddingY | null;
+  radius: Radius | null;
+}): SizeDimensions {
+  const { gap, rowGap, columnGap, paddingX, paddingY, radius } = resolues;
+  return {
+    ...(gap ? { gap } : {}),
+    ...(rowGap ? { rowGap } : {}),
+    ...(columnGap ? { columnGap } : {}),
+    ...(paddingX || paddingY
+      ? { padding: { ...(paddingX ? { x: paddingX } : {}), ...(paddingY ? { y: paddingY } : {}) } }
+      : {}),
+    ...(radius ? { radius } : {}),
+  };
 }

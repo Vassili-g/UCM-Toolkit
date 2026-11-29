@@ -9,17 +9,11 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { alias, resolverFor } from './aides/nodesLitteraux';
 import { extractStructure } from 'ucm-plugin-socle/src/composant/contract/extractStructure';
 import { extractVariantTokens } from 'ucm-plugin-socle/src/composant/contract/extractVariantTokens';
 import { mergeIconRules } from 'ucm-plugin-socle/src/composant/contract/mergeIconRules';
 import { collecterReferences } from '@ucm-kit/core/lecteurs';
-
-const alias = (id: string) => ({ type: 'VARIABLE_ALIAS', id }) as VariableAlias;
-
-const resolverFor = (tokens: Record<string, string>) => ({
-  resolve: async (candidate: VariableAlias | null | undefined) =>
-    (candidate ? tokens[candidate.id] ?? null : null),
-});
 
 function node(type: string, name: string, children: any[] = [], extra: any = {}): any {
   const self: any = {

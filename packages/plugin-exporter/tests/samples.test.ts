@@ -479,22 +479,7 @@ test('une icône remplacée dans une dépendance est relevée, au chemin du maî
     componentProperties: {}, exposedInstances: [], overrides: [],
   });
   const tuile = instance('t1', 'TileLink', {}, [icone]);
-  const component = node('COMPONENT', 'c1', 'StressTest', [tuile], {
-    layoutMode: 'HORIZONTAL',
-  }) as ComponentNode;
-
-  const sample = extractVariantSample(
-    { component, paths: new Map([['t1', ['tilelink']]]) },
-    undefined,
-    new Set(),
-    new Map([['t1', { component: 'TileLink', figmaLayer: 'TileLink' }]]),
-    new Map<string, ComponentNode>([
-      ['t1', maitre('TileLink', {})],
-      ['i1', maitreIcone('star')],
-    ]),
-    new Map([['TileLink-maitre', defauts([['0', ['chess'], 'chess']])]]),
-    surfaces(['TileLink', DEFINITIONS_TILELINK_SWAP]),
-  );
+  const sample = echantillonDeLaTuile(tuile, {});
 
   assert.deepEqual(sample.composes?.[0].swaps, [{ masterPath: ['chess'], component: 'star' }]);
 });
@@ -593,6 +578,25 @@ function tuileALiaisonNative(nomDuCalque: string) {
   return { icone, tuile };
 }
 
+/** L'échantillon d'un composant de test réduit à une tuile TileLink dont le maître porte `definitionsDuMaitre`, et un maître d'icône « star ». */
+function echantillonDeLaTuile(tuile: unknown, definitionsDuMaitre: Record<string, any>) {
+  const component = node('COMPONENT', 'c1', 'StressTest', [tuile], {
+    layoutMode: 'HORIZONTAL',
+  }) as ComponentNode;
+  return extractVariantSample(
+    { component, paths: new Map([['t1', ['tilelink']]]) },
+    undefined,
+    new Set(),
+    new Map([['t1', { component: 'TileLink', figmaLayer: 'TileLink' }]]),
+    new Map<string, ComponentNode>([
+      ['t1', maitre('TileLink', definitionsDuMaitre)],
+      ['i1', maitreIcone('star')],
+    ]),
+    new Map([['TileLink-maitre', defauts([['0', ['chess'], 'chess']])]]),
+    surfaces(['TileLink', DEFINITIONS_TILELINK_SWAP]),
+  );
+}
+
 test('une INSTANCE_SWAP de dépendance publie le NOM du composant, jamais son identifiant', () => {
   // `componentProperties` rend « 9:9 », l'identifiant du node placé. Publié tel
   // quel, `args.chessIcon` valait un identifiant Figma sous une clé publique :
@@ -600,22 +604,7 @@ test('une INSTANCE_SWAP de dépendance publie le NOM du composant, jamais son id
   // `propertyBindings.appliedValue` résolvait déjà le nom pour le composant
   // exporté ; la dépendance n'en héritait pas.
   const { tuile } = tuileALiaisonNative('star');
-  const component = node('COMPONENT', 'c1', 'StressTest', [tuile], {
-    layoutMode: 'HORIZONTAL',
-  }) as ComponentNode;
-
-  const sample = extractVariantSample(
-    { component, paths: new Map([['t1', ['tilelink']]]) },
-    undefined,
-    new Set(),
-    new Map([['t1', { component: 'TileLink', figmaLayer: 'TileLink' }]]),
-    new Map<string, ComponentNode>([
-      ['t1', maitre('TileLink', DEFINITIONS_TILELINK_SWAP)],
-      ['i1', maitreIcone('star')],
-    ]),
-    new Map([['TileLink-maitre', defauts([['0', ['chess'], 'chess']])]]),
-    surfaces(['TileLink', DEFINITIONS_TILELINK_SWAP]),
-  );
+  const sample = echantillonDeLaTuile(tuile, DEFINITIONS_TILELINK_SWAP);
 
   assert.equal(sample.composes?.[0].args?.chessIcon, 'star');
 });
@@ -625,22 +614,7 @@ test('un remplacement que sa prop publie n’est pas republié dans swaps', () =
   // une prop de synthèse, « pour ne pas obliger le consommateur à choisir entre
   // deux sources de vérité ». Un `swaps` en plus rouvrirait ce choix.
   const { tuile } = tuileALiaisonNative('star');
-  const component = node('COMPONENT', 'c1', 'StressTest', [tuile], {
-    layoutMode: 'HORIZONTAL',
-  }) as ComponentNode;
-
-  const sample = extractVariantSample(
-    { component, paths: new Map([['t1', ['tilelink']]]) },
-    undefined,
-    new Set(),
-    new Map([['t1', { component: 'TileLink', figmaLayer: 'TileLink' }]]),
-    new Map<string, ComponentNode>([
-      ['t1', maitre('TileLink', DEFINITIONS_TILELINK_SWAP)],
-      ['i1', maitreIcone('star')],
-    ]),
-    new Map([['TileLink-maitre', defauts([['0', ['chess'], 'chess']])]]),
-    surfaces(['TileLink', DEFINITIONS_TILELINK_SWAP]),
-  );
+  const sample = echantillonDeLaTuile(tuile, DEFINITIONS_TILELINK_SWAP);
 
   assert.equal(sample.composes?.[0].swaps, undefined);
 });
@@ -716,22 +690,7 @@ test('un calque masqué d’une dépendance ne montre rien, donc ne remplace rie
     componentProperties: {}, exposedInstances: [], overrides: [], visible: false,
   });
   const tuile = instance('t1', 'TileLink', {}, [icone]);
-  const component = node('COMPONENT', 'c1', 'StressTest', [tuile], {
-    layoutMode: 'HORIZONTAL',
-  }) as ComponentNode;
-
-  const sample = extractVariantSample(
-    { component, paths: new Map([['t1', ['tilelink']]]) },
-    undefined,
-    new Set(),
-    new Map([['t1', { component: 'TileLink', figmaLayer: 'TileLink' }]]),
-    new Map<string, ComponentNode>([
-      ['t1', maitre('TileLink', {})],
-      ['i1', maitreIcone('star')],
-    ]),
-    new Map([['TileLink-maitre', defauts([['0', ['chess'], 'chess']])]]),
-    surfaces(['TileLink', DEFINITIONS_TILELINK_SWAP]),
-  );
+  const sample = echantillonDeLaTuile(tuile, {});
 
   assert.equal(sample.composes?.[0].swaps, undefined);
 });

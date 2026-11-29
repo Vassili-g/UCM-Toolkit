@@ -2,35 +2,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { recetteAvecTexteDesBoutons, type Palette, type Recette } from 'ucm-couleur';
+import { type Palette, type Recette } from 'ucm-couleur';
 
 import { analyserPalette } from '../src/analyse';
 import { changerReference, passerEnLibre, remplacerPalette } from '../src/edition';
 import { verdictDeLaPalette } from '../src/presentation';
 import { creerPaletteOuverte, type PaletteOuverte } from '../src/ui/paletteOuverte';
-import { recetteAuxPartsDe045 } from './recetteAuxPartsDe045';
-
-const DEFAUT = recetteAuxPartsDe045();
-const nouvelle = (id: string, reference: string): Palette => changerReference(DEFAUT, {
-  id,
-  reference: '#000000',
-  derive: { lien: true, soft: { clair: 0, sombre: 0, origine: 'tailwind' }, vivid: { clair: 0, sombre: 0, origine: 'tailwind' } },
-}, reference)!;
-/** Cyan, Ardoise et Jaune tiennent leurs garanties sans alerte ; Voisin est à moins du seuil de Cyan. */
-const CYAN = nouvelle('p-0000000a', '#0891B2');
-const VOISIN = nouvelle('p-0000000b', '#0992B3');
-const ARDOISE = nouvelle('p-0000000c', '#6B7280');
-const JAUNE = nouvelle('p-0000000d', '#FACC15');
-/** Bleu confond ses deux profils sur trois nuances au moins, Bleu roi manque G1 en Thème Light quand le texte des boutons y est noir. */
-const BLEU: Palette = { ...nouvelle('p-0000000e', '#1E6FD9'), parts: { soft: 0.1, vivid: 0.105, origine: 'designer' } };
-/** Jaune confond ses deux profils comme Bleu, mais tient ses garanties avec le texte noir en Light. */
-const JAUNE_CONFONDU: Palette = { ...nouvelle('p-00000010', '#FACC15'), parts: { soft: 0.1, vivid: 0.105, origine: 'designer' } };
-const BLEU_ROI = nouvelle('p-0000000f', '#1E6FD9');
-const NOIR_EN_LIGHT = recetteAvecTexteDesBoutons(DEFAUT, 'light', 'noir');
-if (!('recette' in NOIR_EN_LIGHT)) throw new Error('le texte noir se pose en Light');
-const avec = (...palettes: Palette[]): Recette => ({ ...DEFAUT, palettes });
-/** La recette dont le texte des boutons est noir en Light, avec ces palettes. */
-const avecLeNoir = (...palettes: Palette[]): Recette => ({ ...NOIR_EN_LIGHT.recette, palettes });
+import { ARDOISE, BLEU, BLEU_ROI, CYAN, DEFAUT, JAUNE, JAUNE_CONFONDU, VOISIN, avec, avecLeNoir } from './aides/palettesDeTest';
 
 /** La courbe claire place le cran 800 à 0,60 : le texte des boutons manque 4,5 sur `solid/hover` en Light. */
 function recetteRatee(...palettes: Palette[]): Recette {

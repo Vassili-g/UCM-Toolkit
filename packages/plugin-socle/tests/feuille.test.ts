@@ -73,11 +73,17 @@ const documentDeTest = {
 Object.defineProperty(globalThis, 'HTMLElement', { configurable: true, value: ElementDeTest });
 Object.defineProperty(globalThis, 'document', { configurable: true, value: documentDeTest as unknown as Document });
 
-test('[UI-45] la feuille ouvre le focus, remplace son étape et revient à son déclencheur', () => {
+/** Vide le corps du document et y pose un bouton qui prend le focus : le déclencheur de la feuille. */
+function poserLeDeclencheur(): ElementDeTest {
   documentDeTest.body.children = [];
   const declencheur = new ElementDeTest('button');
   documentDeTest.body.appendChild(declencheur);
   declencheur.focus();
+  return declencheur;
+}
+
+test('[UI-45] la feuille ouvre le focus, remplace son étape et revient à son déclencheur', () => {
+  const declencheur = poserLeDeclencheur();
   let fermetures = 0;
   const feuille = createFeuille({ titre: 'Terme', corps: corps(), pied: pied(), onFermer: () => fermetures++ });
   assert.equal(documentDeTest.body.children[1], feuille.element);
@@ -120,10 +126,7 @@ test('[UI-45] la feuille ouvre le focus, remplace son étape et revient à son d
 });
 
 test('[UI-45] un clic sur le voile ferme la feuille', () => {
-  documentDeTest.body.children = [];
-  const declencheur = new ElementDeTest('button');
-  documentDeTest.body.appendChild(declencheur);
-  declencheur.focus();
+  const declencheur = poserLeDeclencheur();
   let fermetures = 0;
   const feuille = createFeuille({ titre: 'Terme', corps: corps(), pied: pied(), onFermer: () => fermetures++ });
   feuille.element.dispatchEvent(new Event('click'));
@@ -134,10 +137,7 @@ test('[UI-45] un clic sur le voile ferme la feuille', () => {
 });
 
 test('[UI-45] Maj+Tab depuis le premier contrôle reste dans la feuille', () => {
-  documentDeTest.body.children = [];
-  const declencheur = new ElementDeTest('button');
-  documentDeTest.body.appendChild(declencheur);
-  declencheur.focus();
+  const declencheur = poserLeDeclencheur();
   const action = new ElementDeTest('button');
   const contenu = corps() as unknown as ElementDeTest;
   contenu.appendChild(action);
@@ -153,10 +153,7 @@ test('[UI-45] Maj+Tab depuis le premier contrôle reste dans la feuille', () => 
 });
 
 test('[UI-45] le focus programmatique extérieur revient dans la feuille et ignore les ancêtres masqués ou inertes', () => {
-  documentDeTest.body.children = [];
-  const declencheur = new ElementDeTest('button');
-  documentDeTest.body.appendChild(declencheur);
-  declencheur.focus();
+  const declencheur = poserLeDeclencheur();
   const contenu = corps() as unknown as ElementDeTest;
   const cache = new ElementDeTest('div');
   cache.hidden = true;
@@ -185,10 +182,7 @@ test('[UI-45] le focus programmatique extérieur revient dans la feuille et igno
 });
 
 test('[UI-45] la fermeture ne rend pas le focus à un déclencheur détaché', () => {
-  documentDeTest.body.children = [];
-  const declencheur = new ElementDeTest('button');
-  documentDeTest.body.appendChild(declencheur);
-  declencheur.focus();
+  const declencheur = poserLeDeclencheur();
   const feuille = createFeuille({ titre: 'Terme', corps: corps(), pied: pied(), onFermer: () => {} });
   declencheur.remove();
   feuille.fermer();
@@ -196,10 +190,7 @@ test('[UI-45] la fermeture ne rend pas le focus à un déclencheur détaché', (
 });
 
 test('[UI-45] Tab boucle au premier contrôle ; seul le voile ou la croix ferment', () => {
-  documentDeTest.body.children = [];
-  const declencheur = new ElementDeTest('button');
-  documentDeTest.body.appendChild(declencheur);
-  declencheur.focus();
+  const declencheur = poserLeDeclencheur();
   const contenu = new ElementDeTest('div');
   const dernier = new ElementDeTest('button');
   const horsTabulation = new ElementDeTest('button');
@@ -249,10 +240,7 @@ test('[UI-45] la feuille n’a plus de poignée et son retour porte un chevron n
 });
 
 test('[UI-45] fermer() appelle onFermer et rend le focus tout de suite ; le DOM attend le minuteur de repli', () => {
-  documentDeTest.body.children = [];
-  const declencheur = new ElementDeTest('button');
-  documentDeTest.body.appendChild(declencheur);
-  declencheur.focus();
+  const declencheur = poserLeDeclencheur();
   let fermetures = 0;
   const feuille = createFeuille({ titre: 'Terme', corps: corps(), pied: pied(), onFermer: () => fermetures++ });
   const voile = feuille.element as unknown as ElementDeTest;
@@ -283,10 +271,7 @@ test('[UI-45] la fin de l’animation de la feuille retire le voile avant le min
 });
 
 test('[UI-45] une feuille ouverte pendant la sortie d’une autre reste seule à garder le focus', () => {
-  documentDeTest.body.children = [];
-  const declencheur = new ElementDeTest('button');
-  documentDeTest.body.appendChild(declencheur);
-  declencheur.focus();
+  const declencheur = poserLeDeclencheur();
   const premiere = createFeuille({ titre: 'Avant', corps: corps(), pied: pied(), onFermer: () => {} });
   let fermetures = 0;
   premiere.fermer();

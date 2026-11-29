@@ -20,6 +20,7 @@ import { createCarte } from './carte';
 import { creerVuesConstats } from './constats';
 import { memoriserVues, type Localisation, type Texte } from './localisation';
 import { creerSocleLocalise } from './socleLocalise';
+import { creerChoixRadio } from './choixRadio';
 
 export interface DestinationUi {
   readonly element: HTMLElement;
@@ -204,22 +205,14 @@ function construireVues(i18n: Localisation) {
     }
 
     function choix(id: string, contenu: readonly (Node | string)[], detail: Texte, coche: boolean): HTMLLabelElement {
-      const ligne = document.createElement('label');
-      ligne.className = 'choix';
-      const radio = document.createElement('input');
-      radio.type = 'radio';
-      radio.name = 'collection-des-tokens';
-      radio.value = id;
-      radio.checked = coche;
-      radio.addEventListener('change', rendre);
-      const nom = document.createElement('span');
-      nom.className = 'choix-nom';
-      nom.append(...contenu);
-      const compte = document.createElement('span');
-      compte.className = 'ligne-secondaire';
-      i18n.lier(compte, 'textContent', detail);
-      ligne.append(radio, nom, compte);
-      return ligne;
+      return creerChoixRadio({
+        groupe: 'collection-des-tokens',
+        valeur: id,
+        contenu,
+        selectionne: coche,
+        auChangement: rendre,
+        lierLeDetail: (compte) => i18n.lier(compte, 'textContent', detail),
+      });
     }
 
     nomDeLaNouvelle.addEventListener('input', () => {

@@ -48,7 +48,7 @@ import { glypheDe } from 'ucm-plugin-socle/src/ui/Signe';
 type Pastille = 'nouveau' | 'bloque' | 'protege' | 'non-verifie';
 
 /** Un texte entre accents graves met ces mots en code (voir `textes.ts`). */
-function poserLeTexte(element: HTMLElement, texte: string): void {
+export function poserLeTexte(element: HTMLElement, texte: string): void {
   element.replaceChildren(
     ...texte.split('`').map((morceau, rang) => {
       if (rang % 2 === 0) return document.createTextNode(morceau);

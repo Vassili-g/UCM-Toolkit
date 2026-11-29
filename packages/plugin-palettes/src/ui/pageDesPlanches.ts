@@ -11,6 +11,7 @@ import { createCarte } from './carte';
 import { creerVuesConstats } from './constats';
 import { memoriserVues, type Localisation, type Texte } from './localisation';
 import { creerSocleLocalise } from './socleLocalise';
+import { creerChoixRadio } from './choixRadio';
 
 export interface PageDesPlanchesUi {
   readonly element: HTMLElement;
@@ -105,22 +106,14 @@ function construireVues(i18n: Localisation) {
     }
 
     function choix(valeur: string, contenu: readonly (Node | string)[], detail: Texte): HTMLLabelElement {
-      const ligne = document.createElement('label');
-      ligne.className = 'choix';
-      const radio = document.createElement('input');
-      radio.type = 'radio';
-      radio.name = 'page-des-planches';
-      radio.value = valeur;
-      radio.checked = valeur !== '' && valeur === pageRangee;
-      radio.addEventListener('change', rendreLesGestes);
-      const nom = document.createElement('span');
-      nom.className = 'choix-nom';
-      nom.append(...contenu);
-      const compte = document.createElement('span');
-      compte.className = 'ligne-secondaire';
-      i18n.lier(compte, 'textContent', detail);
-      ligne.append(radio, nom, compte);
-      return ligne;
+      return creerChoixRadio({
+        groupe: 'page-des-planches',
+        valeur,
+        contenu,
+        selectionne: valeur !== '' && valeur === pageRangee,
+        auChangement: rendreLesGestes,
+        lierLeDetail: (compte) => i18n.lier(compte, 'textContent', detail),
+      });
     }
 
     nomDeLaNouvelle.addEventListener('input', () => {

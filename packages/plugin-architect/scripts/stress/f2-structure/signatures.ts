@@ -4,26 +4,9 @@
  * signature lit la propriété violée, la sorte d'écart, le texte du détail et le cas qui l'a produit. Elle ne juge rien : la mesure
  * décrit, le rattachement dit si l'écart était déjà au registre.
  */
+import { dit, NOUVEAU } from '../signaturesCommunes';
+import type { Rattachement, Signature, VueDEcart } from '../signaturesCommunes';
 import type { EcartDEcran } from './chaine';
-
-export const NOUVEAU = 'nouveau';
-
-/** Ce qu'une signature voit d'un écart. */
-export interface VueDEcart {
-  readonly cas: string;
-  readonly propriete: string;
-  readonly sorte: string;
-  readonly detail: string;
-}
-
-export interface Signature {
-  readonly ids: readonly string[];
-  /** Ce que le rattachement dit en une phrase. */
-  readonly resume: string;
-  reconnait(vue: VueDEcart): boolean;
-}
-
-const dit = (motif: RegExp) => (vue: VueDEcart): boolean => motif.test(vue.detail);
 
 /** Dans l'ordre : la première signature qui reconnaît l'écart le rattache. */
 export const SIGNATURES: readonly Signature[] = [
@@ -58,7 +41,7 @@ export const SIGNATURES: readonly Signature[] = [
 ];
 
 /** L'écart connu que cet écart rattache, ou « nouveau ». Une signature par écart : la première qui reconnaît gagne. */
-export function rattacher(vue: VueDEcart): { readonly ids: readonly string[]; readonly resume: string } {
+export function rattacher(vue: VueDEcart): Rattachement {
   const signature = vue.sorte === 'exception' ? undefined : SIGNATURES.find((candidate) => candidate.reconnait(vue));
   return signature ? { ids: signature.ids, resume: signature.resume } : { ids: [NOUVEAU], resume: 'aucune signature ne le reconnaît' };
 }

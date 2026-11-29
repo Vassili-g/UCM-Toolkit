@@ -19,6 +19,7 @@ import { champDuNoeud, maitreDe } from './porteeDAnalyse';
 import type { ComposedInstances } from './exportableNodes';
 import {
   BINDING_PATTERNS,
+  dimensionsPubliees,
   fieldLabel,
   exposesAnyField,
   gapLabel,
@@ -840,13 +841,7 @@ export async function extractLayout(
     ...flexContainerProperties(layoutNode, warnings),
     ...applyRotation(layoutNode),
     ...(opacity ? { opacity } : {}),
-    ...(gap ? { gap } : {}),
-    ...(rowGap ? { rowGap } : {}),
-    ...(columnGap ? { columnGap } : {}),
-    ...(paddingX || paddingY
-      ? { padding: { ...(paddingX ? { x: paddingX } : {}), ...(paddingY ? { y: paddingY } : {}) } }
-      : {}),
-    ...(radius ? { radius } : {}),
+    ...dimensionsPubliees({ gap, rowGap, columnGap, paddingX, paddingY, radius }),
     children,
   };
 }

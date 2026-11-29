@@ -243,7 +243,7 @@ export function monterAFaire(
     for (const bouton of Array.from(racine.querySelectorAll<HTMLButtonElement>(`[${GESTE}]`))) bouton.disabled = figees;
   }
 
-  function creerLaCarte(constat: ConstatAFaire, question: boolean): HTMLElement {
+  function creerEnteteEtLieu(constat: ConstatAFaire): { readonly entete: HTMLElement; readonly lieu: HTMLElement } {
     const entete = document.createElement('span');
     entete.className = 'constat-entete';
     const phrase = document.createElement('span');
@@ -253,6 +253,11 @@ export function monterAFaire(
     const lieu = document.createElement('span');
     lieu.className = 'constat-lieu';
     poserLesMorceaux(lieu, constat.lieu);
+    return { entete, lieu };
+  }
+
+  function creerLaCarte(constat: ConstatAFaire, question: boolean): HTMLElement {
+    const { entete, lieu } = creerEnteteEtLieu(constat);
     const meta: Node[] = [lieu];
     if (constat.statut !== null) {
       const statut = document.createElement('span');
@@ -287,15 +292,7 @@ export function monterAFaire(
   /** Un constat ignoré pour sa palette : la carte muette dit le constat et rend « Ne plus ignorer ». */
   function creerLaCarteIgnoree(constat: ConstatAFaire): HTMLElement {
     const T = TEXTES.aFaireDuComposant;
-    const entete = document.createElement('span');
-    entete.className = 'constat-entete';
-    const phrase = document.createElement('span');
-    phrase.className = 'bloc-phrase';
-    poserLesMorceaux(phrase, constat.phrase);
-    entete.append(creerGravite(constat.type), phrase);
-    const lieu = document.createElement('span');
-    lieu.className = 'constat-lieu';
-    poserLesMorceaux(lieu, constat.lieu);
+    const { entete, lieu } = creerEnteteEtLieu(constat);
     const dite = constat.phrase.map((morceau) => (typeof morceau === 'string' ? morceau : morceau.chemin)).join('');
     const { element } = creerCarte({
       tete: [entete],

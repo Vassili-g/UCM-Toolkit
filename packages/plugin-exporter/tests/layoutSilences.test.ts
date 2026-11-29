@@ -8,50 +8,14 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { alias, alerteAvec, boutonDependant, dependanceDe, findAllOn, resolverFor } from './aides/nodesLitteraux';
 import { extractLayout } from 'ucm-plugin-socle/src/composant/contract/extractLayout';
 import { flexItemProperties, gridTrackSizes } from 'ucm-plugin-socle/src/composant/contract/flexLayout';
 import { findLayoutNode } from 'ucm-plugin-socle/src/composant/contract/layoutNodes';
 
-const alias = (id: string) => ({ type: 'VARIABLE_ALIAS', id }) as VariableAlias;
-
-const resolverFor = (tokens: Record<string, string>) => ({
-  resolve: async (candidate: VariableAlias | null | undefined) =>
-    candidate ? tokens[candidate.id] ?? null : null,
-});
-
-const findAllOn = (enfants: unknown[]) => (predicat: (node: never) => boolean) =>
-  enfants.filter(predicat as (node: unknown) => boolean);
-
 const lie = (enfant: unknown, parent: unknown) => {
   (enfant as { parent?: unknown }).parent = parent;
 };
-
-/** Une instance de Button déclarée comme dépendance du contrat courant. */
-const boutonDependant = (extra: Record<string, unknown> = {}) => ({
-  type: 'INSTANCE',
-  id: 'btn',
-  name: 'Button',
-  layoutSizingHorizontal: 'HUG',
-  layoutSizingVertical: 'HUG',
-  boundVariables: {},
-  children: [],
-  findAll: findAllOn([]),
-  ...extra,
-});
-
-const dependanceDe = () =>
-  new Map([['btn', { component: 'Button', figmaLayer: 'Button' }]]);
-
-const alerteAvec = (slotAction: unknown) => ({
-  type: 'COMPONENT',
-  name: 'Alert',
-  layoutMode: 'HORIZONTAL',
-  primaryAxisAlignItems: 'MIN',
-  counterAxisAlignItems: 'CENTER',
-  boundVariables: {},
-  children: [slotAction],
-  findAll: findAllOn([slotAction]),
-} as unknown as ComponentNode);
 
 test('un slot qui EST une dépendance ne réexporte pas ses visibilités internes', async () => {
   // `arrow-left-long` appartient au contrat du Button : `iconLeft` est sa prop,

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { noeud as noeudDeParcours } from './aides/noeudsDeParcours';
 import { nomCompacte } from '@ucm-kit/core/referentiel';
 import {
   buildRules,
@@ -11,6 +12,11 @@ import {
 } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import { nomsDeLaPage } from 'ucm-plugin-socle/src/composant/contract/composedComponents';
 import { localisationsDe } from 'ucm-plugin-socle/src/composant/contract/localisation';
+
+/** Les faux nœuds de ce test remontent aussi la chaîne des parents. */
+function noeud(type: string, name: string, enfants: any[] = [], extra: Record<string, unknown> = {}): any {
+  return noeudDeParcours(type, name, enfants, extra, true);
+}
 
 test('ruleTagFromValue reconnaît @boolean comme les autres variantes de règle', () => {
   assert.equal(ruleTagFromValue('@boolean'), 'boolean');
@@ -142,25 +148,6 @@ test('iconPolicyFromVisibility exige une visibilité exclusive', () => {
   assert.equal(iconPolicyFromVisibility(false, false), undefined);
   assert.equal(iconPolicyFromVisibility(null, false), undefined);
 });
-
-/** Un faux node dont la descendance se parcourt comme dans Figma. */
-function noeud(
-  type: string,
-  name: string,
-  enfants: any[] = [],
-  extra: Record<string, unknown> = {},
-): any {
-  const self: any = { type, name, id: `${type}:${name}`, children: enfants, ...extra };
-  // Chaque node Figma connaît son parent, et l'index des dépendances remonte
-  // cette chaîne depuis le calque « component-name ».
-  for (const enfant of enfants) enfant.parent = self;
-  const descendants = (n: any): any[] =>
-    (n.children ?? []).flatMap((enfant: any) => [enfant, ...descendants(enfant)]);
-  self.findAll = (predicat?: (n: any) => boolean) =>
-    descendants(self).filter((n) => !predicat || predicat(n));
-  self.findOne = (predicat: (n: any) => boolean) => descendants(self).find(predicat) ?? null;
-  return self;
-}
 
 /** Un conteneur de règles : une instance dont un calque écrit le nom documenté. */
 function conteneur(nomEcrit: string, regles: any[] = [], nomDeLInstance = '.componentRules') {

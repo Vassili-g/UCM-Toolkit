@@ -16,7 +16,7 @@ import { creerChevron } from 'ucm-plugin-socle/src/ui/Chevron';
 import type { Bilan, ConflitVue, GesteSurLesRegles, LigneVue, QuestionVue, Reponse } from '../../messages/nomenclature';
 import type { Coquille } from './coquille';
 import { comptesDuBilan } from './etat';
-import { segmentsDeNom } from './lignes';
+import { poserLeTexte, poserLesSegments } from './aAppliquer';
 import {
   carteDeConflit,
   carteDeQuestion,
@@ -51,51 +51,20 @@ type Attente =
 
 type QuestionDePaire = Extract<QuestionVue, { type: 'paire' }>;
 
-/** Un texte entre accents graves met ces mots en code (voir `textes.ts`). */
-function poserLeTexte(element: HTMLElement, texte: string): void {
-  element.replaceChildren(
-    ...texte.split('`').map((morceau, rang) => {
-      if (rang % 2 === 0) return document.createTextNode(morceau);
-      const code = document.createElement('code');
-      code.textContent = morceau;
-      return code;
-    }),
-  );
-}
-
-/** Un nom découpé aux `/` : seuls les segments de `marques` prennent la couleur de leur ligne. Le texte entre deux segments marqués reste un seul morceau. */
-function poserLesSegments(parent: HTMLElement, nom: string, marques: readonly number[], classe: 'seg-ancien' | 'seg-nouveau'): void {
-  let texte = '';
-  segmentsDeNom(nom, marques).forEach((segment, rang) => {
-    if (!segment.marque) {
-      texte += `${rang > 0 ? '/' : ''}${segment.texte}`;
-      return;
-    }
-    const devant = `${texte}${rang > 0 ? '/' : ''}`;
-    if (devant !== '') parent.append(document.createTextNode(devant));
-    texte = '';
-    const marque = document.createElement('span');
-    marque.className = classe;
-    marque.textContent = segment.texte;
-    parent.append(marque);
-  });
-  if (texte !== '') parent.append(document.createTextNode(texte));
-}
-
 /** L'effet d'une proposition : le nom actuel, puis `→` et le nom après, au même bord. */
 function fabriquerRenommage(ligne: LigneVue): HTMLElement {
   const element = document.createElement('div');
   element.className = 'renommage';
   const ancien = document.createElement('span');
   ancien.className = 'ancien';
-  poserLesSegments(ancien, ligne.ancien, ligne.marques, 'seg-ancien');
+  poserLesSegments(ancien, ligne.ancien, ligne.marques, 'ancien');
   const fleche = document.createElement('span');
   fleche.className = 'fleche';
   fleche.setAttribute('aria-hidden', 'true');
   fleche.textContent = glypheDe('avant-apres');
   const nouveau = document.createElement('span');
   nouveau.className = 'nouveau';
-  poserLesSegments(nouveau, ligne.nouveau, ligne.marques, 'seg-nouveau');
+  poserLesSegments(nouveau, ligne.nouveau, ligne.marques, 'nouveau');
   element.append(document.createElement('span'), ancien, fleche, nouveau);
   return element;
 }

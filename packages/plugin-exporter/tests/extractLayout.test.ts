@@ -8,21 +8,10 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { alias, alerteAvec, boutonDependant, dependanceDe, findAllOn, resolverFor } from './aides/nodesLitteraux';
 import { extractLayout } from 'ucm-plugin-socle/src/composant/contract/extractLayout';
 import { collecterReferences } from '@ucm-kit/core/lecteurs';
 import { nestedSlotVisibility } from 'ucm-plugin-socle/src/composant/contract/slotRelations';
-
-const alias = (id: string) => ({ type: 'VARIABLE_ALIAS', id }) as VariableAlias;
-
-/** Résolveur littéral : la seule chose dont l'extraction a besoin. */
-const resolverFor = (tokens: Record<string, string>) => ({
-  resolve: async (candidate: VariableAlias | null | undefined) =>
-    candidate ? tokens[candidate.id] ?? null : null,
-});
-
-/** `findAll` fidèle : il applique réellement le prédicat, comme l'API Figma. */
-const findAllOn = (enfants: unknown[]) => (predicat: (node: never) => boolean) =>
-  enfants.filter(predicat as (node: unknown) => boolean);
 
 test('extractLayout relève les dimensions d’un composant plat (sans wrapper)', async () => {
   const bouton = {
@@ -92,16 +81,7 @@ test('extractLayout publie l’alignement Flex et le remplissage des slots direc
     layoutGrow: 0,
     boundVariables: {},
   };
-  const alert = {
-    type: 'COMPONENT',
-    name: 'Alert',
-    layoutMode: 'HORIZONTAL',
-    primaryAxisAlignItems: 'MIN',
-    counterAxisAlignItems: 'CENTER',
-    boundVariables: {},
-    children: [icon, label, action],
-    findAll: findAllOn([icon, label, action]),
-  } as unknown as ComponentNode;
+  const alert = alerteAvec(icon, label, action);
 
   const layout = await extractLayout(alert, resolverFor({}), []);
 
@@ -124,16 +104,7 @@ test('un dimensionnement HUG sur l’axe secondaire prime sur un layoutAlign STR
     layoutSizingVertical: 'HUG',
     boundVariables: {},
   };
-  const alert = {
-    type: 'COMPONENT',
-    name: 'Alert',
-    layoutMode: 'HORIZONTAL',
-    primaryAxisAlignItems: 'MIN',
-    counterAxisAlignItems: 'CENTER',
-    boundVariables: {},
-    children: [action],
-    findAll: findAllOn([action]),
-  } as unknown as ComponentNode;
+  const alert = alerteAvec(action);
 
   const layout = await extractLayout(alert, resolverFor({}), []);
 
@@ -154,16 +125,7 @@ test('une hauteur en hug ne fait pas disparaître une largeur en fill', async ()
     layoutSizingVertical: 'HUG',
     boundVariables: {},
   };
-  const alert = {
-    type: 'COMPONENT',
-    name: 'Alert',
-    layoutMode: 'HORIZONTAL',
-    primaryAxisAlignItems: 'MIN',
-    counterAxisAlignItems: 'CENTER',
-    boundVariables: {},
-    children: [label],
-    findAll: findAllOn([label]),
-  } as unknown as ComponentNode;
+  const alert = alerteAvec(label);
 
   const layout = await extractLayout(alert, resolverFor({}), []);
 
@@ -182,16 +144,7 @@ test('un hug sur l’axe principal retire le remplissage, même avec un layoutGr
     layoutSizingVertical: 'HUG',
     boundVariables: {},
   };
-  const alert = {
-    type: 'COMPONENT',
-    name: 'Alert',
-    layoutMode: 'HORIZONTAL',
-    primaryAxisAlignItems: 'MIN',
-    counterAxisAlignItems: 'CENTER',
-    boundVariables: {},
-    children: [action],
-    findAll: findAllOn([action]),
-  } as unknown as ComponentNode;
+  const alert = alerteAvec(action);
 
   const layout = await extractLayout(alert, resolverFor({}), []);
 
@@ -210,16 +163,7 @@ test('un hug sur l’axe secondaire garde l’alignement propre du calque', asyn
     layoutSizingVertical: 'HUG',
     boundVariables: {},
   };
-  const alert = {
-    type: 'COMPONENT',
-    name: 'Alert',
-    layoutMode: 'HORIZONTAL',
-    primaryAxisAlignItems: 'MIN',
-    counterAxisAlignItems: 'CENTER',
-    boundVariables: {},
-    children: [icon],
-    findAll: findAllOn([icon]),
-  } as unknown as ComponentNode;
+  const alert = alerteAvec(icon);
 
   const layout = await extractLayout(alert, resolverFor({}), []);
 
@@ -236,16 +180,7 @@ test('un fill sur l’axe secondaire étire, même sans layoutAlign à jour', as
     layoutSizingVertical: 'FILL',
     boundVariables: {},
   };
-  const alert = {
-    type: 'COMPONENT',
-    name: 'Alert',
-    layoutMode: 'HORIZONTAL',
-    primaryAxisAlignItems: 'MIN',
-    counterAxisAlignItems: 'CENTER',
-    boundVariables: {},
-    children: [action],
-    findAll: findAllOn([action]),
-  } as unknown as ComponentNode;
+  const alert = alerteAvec(action);
 
   const layout = await extractLayout(alert, resolverFor({}), []);
 
@@ -1429,32 +1364,6 @@ test('un slot masquable conserve les visibilités portées plus bas', () => {
  * l'Alert, pas au Button. Sans son flux, `alignSelf` atterrit sur le composant,
  * dont le `structure.sizing` neutralise l'étirement : le cadre disparaît.
  */
-const boutonDependant = (extra: Record<string, unknown> = {}) => ({
-  type: 'INSTANCE',
-  id: 'btn',
-  name: 'Button',
-  layoutSizingHorizontal: 'HUG',
-  layoutSizingVertical: 'HUG',
-  boundVariables: {},
-  children: [],
-  findAll: findAllOn([]),
-  ...extra,
-});
-
-const dependanceDe = (composant = 'Button') =>
-  new Map([['btn', { component: composant, figmaLayer: 'Button' }]]);
-
-const alerteAvec = (slotAction: unknown) => ({
-  type: 'COMPONENT',
-  name: 'Alert',
-  layoutMode: 'HORIZONTAL',
-  primaryAxisAlignItems: 'MIN',
-  counterAxisAlignItems: 'CENTER',
-  boundVariables: {},
-  children: [slotAction],
-  findAll: findAllOn([slotAction]),
-} as unknown as ComponentNode);
-
 test('un cadre qui enveloppe une dépendance publie son flux et la range dans children', async () => {
   const bouton = boutonDependant();
   const cadre = {
