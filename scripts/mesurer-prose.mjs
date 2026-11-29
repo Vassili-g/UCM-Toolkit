@@ -22,6 +22,7 @@
  *
  * Usage : `node scripts/mesurer-prose.mjs > docs/notes/baseline-prose.json`
  */
+import { blocsDeCommentaire } from './controle-style.mjs';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -67,79 +68,6 @@ function genresDeLigne(contenu) {
   return total;
 }
 
-/**
- * Repère les blocs de commentaire d'une source et rend leur taille.
- *
- * Le scanner avance caractère par caractère pour ne pas prendre un `//` écrit
- * dans une chaîne pour un commentaire, faute qui gonflait le relevé de
- * plusieurs milliers de caractères sur les fichiers de messages.
- */
-function blocsDeCommentaire(contenu) {
-  const blocs = [];
-  let i = 0;
-  let ligneCourante = null;
-
-  const fermerLigneCourante = () => {
-    if (ligneCourante !== null) {
-      blocs.push(ligneCourante);
-      ligneCourante = null;
-    }
-  };
-
-  while (i < contenu.length) {
-    const c = contenu[i];
-    const suivant = contenu[i + 1];
-
-    if (c === '"' || c === "'" || c === '`') {
-      fermerLigneCourante();
-      const ouvrant = c;
-      i += 1;
-      while (i < contenu.length) {
-        if (contenu[i] === '\\') i += 2;
-        else if (contenu[i] === ouvrant) { i += 1; break; }
-        else i += 1;
-      }
-      continue;
-    }
-
-    if (c === '/' && suivant === '*') {
-      fermerLigneCourante();
-      const fin = contenu.indexOf('*/', i + 2);
-      const arret = fin === -1 ? contenu.length : fin + 2;
-      blocs.push(arret - i);
-      i = arret;
-      continue;
-    }
-
-    if (c === '/' && suivant === '/') {
-      let fin = contenu.indexOf('\n', i);
-      if (fin === -1) fin = contenu.length;
-      const taille = fin - i;
-      // Une ligne `//` prolonge le bloc précédent si rien d'autre qu'un
-      // commentaire ne les sépare. Le drapeau `ligneCourante` tombe dès qu'un
-      // caractère de code ou une ligne vide passe.
-      ligneCourante = ligneCourante === null ? taille : ligneCourante + taille;
-      i = fin;
-      continue;
-    }
-
-    if (c === '\n') {
-      let j = i + 1;
-      while (j < contenu.length && (contenu[j] === ' ' || contenu[j] === '\t')) j += 1;
-      const prolonge = contenu[j] === '/' && contenu[j + 1] === '/';
-      if (!prolonge) fermerLigneCourante();
-      i = j;
-      continue;
-    }
-
-    if (c !== ' ' && c !== '\t' && c !== '\r') fermerLigneCourante();
-    i += 1;
-  }
-
-  fermerLigneCourante();
-  return blocs;
-}
-
 function distribution(blocs) {
   const paliers = PALIERS.map((borne) => ({ borne, blocs: 0, caracteres: 0 }));
   for (const taille of blocs) {
@@ -166,7 +94,7 @@ const parFichier = [];
 let toutesLesTailles = [];
 for (const chemin of suivis.filter((c) => /\.(ts|tsx|mjs|cjs)$/.test(c))) {
   const contenu = lire(chemin);
-  const tailles = blocsDeCommentaire(contenu);
+  const tailles = blocsDeCommentaire(contenu).map((bloc) => bloc.taille);
   const commentaires = tailles.reduce((somme, taille) => somme + taille, 0);
   sources.fichiers += 1;
   sources.caracteres += contenu.length;

@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { chargerManifeste, verdictDuRegistre } from '../scripts/agents-contexte.mjs';
 
 const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SCRIPTS = ['agents-contexte.mjs', 'controle-style.mjs', 'hook-documents.mjs', 'hook-commandes.mjs', 'hook-etat.mjs'];
+const SCRIPTS = ['agents-contexte.mjs', 'controle-style.mjs', 'demande-du-hook.mjs', 'hook-documents.mjs', 'hook-commandes.mjs', 'hook-etat.mjs'];
 
 /** Lance un hook avec `entree` sur son entrée standard, depuis `racine`. */
 function lancer(racine, hook, entree) {

@@ -16,22 +16,10 @@
  * un sous-agent, sinon `transcript_path`). `stop_hook_active` à `true` coupe la
  * boucle : la réponse réécrite ne se contrôle pas une seconde fois.
  */
+import { lireDemandeDuHook as demande } from './demande-du-hook.mjs';
 import fs from 'node:fs';
 
 import { fautesDeReponse } from './controle-style.mjs';
-
-/** Le JSON que le hook reçoit sur son entrée standard, ou rien. */
-async function demande() {
-  const morceaux = [];
-  for await (const bloc of process.stdin) morceaux.push(bloc);
-  const brut = morceaux.join('').trim();
-  if (brut === '') return null;
-  try {
-    return JSON.parse(brut);
-  } catch {
-    return null;
-  }
-}
 
 /** Le texte du dernier message de l'assistant dans un transcript JSONL, ou rien. */
 function dernierMessage(transcript) {

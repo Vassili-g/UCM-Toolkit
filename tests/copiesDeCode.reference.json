@@ -2376,99 +2376,11 @@
     "lignes": 17
   },
   {
-    "empreinte": "eda7aa0b1349",
-    "fichiers": [
-      "scripts/controle-style.mjs",
-      "scripts/mesurer-prose.mjs"
-    ],
-    "lignes": 8
-  },
-  {
-    "empreinte": "1229f6729f52",
-    "fichiers": [
-      "scripts/hook-commandes.mjs",
-      "scripts/hook-documents.mjs"
-    ],
-    "lignes": 9
-  },
-  {
     "empreinte": "9e198aab13dd",
     "fichiers": [
       "scripts/hook-commandes.mjs",
       "scripts/hook-documents.mjs"
     ],
     "lignes": 6
-  },
-  {
-    "empreinte": "1229f6729f52",
-    "fichiers": [
-      "scripts/hook-commandes.mjs",
-      "scripts/hook-etat.mjs"
-    ],
-    "lignes": 9
-  },
-  {
-    "empreinte": "1229f6729f52",
-    "fichiers": [
-      "scripts/hook-commandes.mjs",
-      "scripts/hook-reponse.mjs"
-    ],
-    "lignes": 9
-  },
-  {
-    "empreinte": "1229f6729f52",
-    "fichiers": [
-      "scripts/hook-commandes.mjs",
-      "scripts/hook-style.mjs"
-    ],
-    "lignes": 9
-  },
-  {
-    "empreinte": "1229f6729f52",
-    "fichiers": [
-      "scripts/hook-documents.mjs",
-      "scripts/hook-etat.mjs"
-    ],
-    "lignes": 9
-  },
-  {
-    "empreinte": "1229f6729f52",
-    "fichiers": [
-      "scripts/hook-documents.mjs",
-      "scripts/hook-reponse.mjs"
-    ],
-    "lignes": 9
-  },
-  {
-    "empreinte": "567c350237f5",
-    "fichiers": [
-      "scripts/hook-documents.mjs",
-      "scripts/hook-style.mjs"
-    ],
-    "lignes": 10
-  },
-  {
-    "empreinte": "1229f6729f52",
-    "fichiers": [
-      "scripts/hook-etat.mjs",
-      "scripts/hook-reponse.mjs"
-    ],
-    "lignes": 9
-  },
-  {
-    "empreinte": "1229f6729f52",
-    "fichiers": [
-      "scripts/hook-etat.mjs",
-      "scripts/hook-style.mjs"
-    ],
-    "lignes": 9
-  },
-  {
-    "empreinte": "1229f6729f52",
-    "fichiers": [
-      "scripts/hook-reponse.mjs",
-      "scripts/hook-style.mjs"
-    ],
-    "lignes": 9
   }
 ]
