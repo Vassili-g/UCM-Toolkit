@@ -94,6 +94,8 @@ function controler(depot: Depot): string[] {
     for (const champ of ['recherche', 'plan'] as const) {
       const chemin = piste[champ];
       if (!chemin) continue;
+      // Un sujet archivé peut avoir supprimé son dossier entier : le lien figé sur `archive` retrouve ses fichiers.
+      if (piste.archive !== undefined && !fs.existsSync(path.join(depot.racine, path.dirname(chemin)))) continue;
       const nom = dossierDe(chemin);
       if (nom === null || !dossiers.includes(nom)) {
         echecs.push(`La piste ${piste.id} range son ${champ} hors de ${RECHERCHES}/<dossier>/ : ${chemin}. ${geste('<Nom>', piste.id)}`);
@@ -155,6 +157,15 @@ test('un dossier sans motif au registre échoue en nommant le dossier', () => {
   assert.equal(echecs.length, 1);
   assert.match(echecs[0], /« Hub UCM » n'a pas de motif/);
   assert.match(echecs[0], /npm run sujet/);
+});
+
+test('une piste archivée dont le dossier est supprimé passe, une piste vivante au même chemin échoue', () => {
+  const base = copie();
+  const archivee = { id: 'P900', recherche: `${RECHERCHES}/Disparu/RECHERCHE.md`, plan: `${RECHERCHES}/Disparu/PLAN.md`, archive: 'abcdef12' };
+  const depot = lireDepot(base);
+  assert.deepEqual(controler({ ...depot, pistes: [...depot.pistes, archivee] }), controler(depot));
+  const vivante = { ...archivee, id: 'P901', archive: undefined };
+  assert.equal(controler({ ...depot, pistes: [...depot.pistes, vivante] }).filter((e) => e.includes('P901')).length, 2);
 });
 
 test('un dossier sans lien dans le sommaire échoue', () => {
