@@ -152,7 +152,7 @@ La boîte du slot s'applique après la résolution du contenu. Le fond d'une pei
 
 - Point 1 : un slot `piece` nomme une clé de `pieces`. Il ne porte ni `composes`, ni `children`, ni champ de flux intérieur.
 - Point 2 : un renvoi atteint chaque entrée de `pieces`.
-- Point 3 : les renvois d'une variante, ou d'un renvoi, couvrent exactement les slots `piece` de sa vue, sans `slotPath` répété.
+- Point 3 : les renvois d'une variante, ou d'un renvoi, couvrent exactement les slots `piece` de sa vue, sans `slotPath` répété. Chaque écart de `samples[].pieces` porte le `slotPath` d'un renvoi du variant qui cite l'échantillon, une fois, et change au moins une valeur ; ses textes de propriété sont des chaînes que le propriétaire n'expose pas à ce slot, et ses `text` et `composes` s'adressent dans la vue du renvoi (§2.10).
 - Point 4 : `renvoi.variant` désigne une variante de l'entrée, `renvoi.view` une vue de `variantViews`, et deux variantes d'une entrée n'ont pas le même `nodeId`.
 - Point 5 : les clés de `renvoi.tokens` et de `renvoi.strokes` sont celles que la vue du renvoi place à une adresse qui existe.
 - Point 6 : `renvoi.values` porte une clé, du bon type, pour chaque propriété `boolean` et `instance-swap` de la pièce, et aucune autre. Un échange que l'export ne sait pas nommer reste absent quand le renvoi porte une perte de code `UCM_PORTABLE_PROJECTION_WARNING` et que la couverture est `partial`.
@@ -164,7 +164,7 @@ La boîte du slot s'applique après la résolution du contenu. Le fond d'une pei
 - Point 15 : une perte dont `contractPath` est `variants` ou `pieces.<P>.variants` porte `slotPath` et finit par « Dans N variantes. », N étant le nombre de variantes du propriétaire dont la vue contient ce `slotPath`.
 - Point 16 : deux props d'un même propriétaire n'ont pas la même `source`.
 
-Chaque pièce se valide aussi comme un contrat 14.0, contre ses propres icônes, avec les catalogues de la racine. `clesRepeteesDuTexte` lit une clé répétée dans le texte, avant `JSON.parse` (point 13). Le graphe, les identifiants imbriqués (points 9 et 12) et les échantillons de pièces relèvent des lots suivants.
+Chaque pièce se valide aussi comme un contrat 14.0, contre ses propres icônes, avec les catalogues de la racine. `clesRepeteesDuTexte` lit une clé répétée dans le texte, avant `JSON.parse` (point 13). Le graphe et les identifiants imbriqués (points 9 et 12) relèvent des lots suivants.
 
 ### 1. Props
 

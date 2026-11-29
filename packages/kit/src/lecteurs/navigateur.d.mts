@@ -15,6 +15,7 @@ declare module "@ucm-kit/core/lecteurs/navigateur" {
     refusDesPieces,
     clesRepeteesDuTexte,
     validerGrapheDesContrats,
+    cheminsRefusesDesEchantillonsDePieces,
     validerAdressesDEchantillons,
     vueExacteDuVariant,
     contratDeLaPiece,

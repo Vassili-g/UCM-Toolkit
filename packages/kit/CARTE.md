@@ -59,9 +59,9 @@ La prise : seule porte que le kit promet au code des autres ; republie depuis `l
 ## src/lecteurs/
 Ce qui juge un contrat écrit ; `ajv` et `node:fs`.
 
-- validation-contrat.mjs : forme d'un contrat, champ par champ ; pour une 15.0, `refusDesPieces` (points 1 à 8, 10, 11, 14 à 16 du §2.13) et `clesRepeteesDuTexte` (point 13)
+- validation-contrat.mjs : forme d'un contrat, champ par champ ; pour une 15.0, `refusDesPieces` (points 1 à 8, 10, 11, 14 à 16 du §2.13, et le point 3 des échantillons de pièces) et `clesRepeteesDuTexte` (point 13)
 - validation-graphe-contrats.mjs : composition, doublons et collisions d'identifiant
-- validation-echantillons.mjs : adresses que les échantillons visent
+- validation-echantillons.mjs : adresses que les échantillons visent ; `cheminsRefusesDesEchantillonsDePieces` juge `samples[].pieces` d'une 15.0 pour `validation-contrat.mjs`
 - variant-views.mjs : vue exacte d'un variant, façade des pièces et résolution unique des occurrences (sources, écarts, boîte, fond, pile et profondeur)
 - version-contrat.mjs : plage lue, et sens d'un écart de version
 - references-token.mjs : forme d'une référence, et son relevé

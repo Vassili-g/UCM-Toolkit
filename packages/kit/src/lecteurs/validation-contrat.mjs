@@ -12,6 +12,7 @@ import {
   codeIdentifier,
   isTokenReference,
 } from "@ucm-kit/core/format";
+import { cheminsRefusesDesEchantillonsDePieces } from "./validation-echantillons.mjs";
 import {
   contratDeLaPiece,
   messagesDExport,
@@ -2028,7 +2029,8 @@ const cheminDeLEntree = (base, chemin) => (CHEMIN_DE_CATALOGUE.test(chemin) ? ch
 
 /**
  * Les refus de la forme 15.0 (FORME-CONTRAT-15, §2.13) que le contrat seul tranche
- * en forme : points 1 à 8, 11 et 14 à 16. Le point 10 passe par les contrôles de
+ * en forme : points 1 à 8, 11 et 14 à 16, et le point 3 pour les échantillons de
+ * pièces (§2.10). Le point 10 passe par les contrôles de
  * catalogue, les points 9 et 12 par le graphe (lot 3.3c), le point 13 par le texte.
  *
  * Chaque pièce se juge aussi comme un contrat de la 14.0, avec les catalogues de la
@@ -2118,6 +2120,8 @@ function validerLesPieces(contrat, contexte) {
     }
     if ([...attendus].some((attendu) => !vus.has(attendu))) refuser(3, `${chemin}.pieces`);
   }
+  // Point 3 encore : les écarts d'occurrence d'un échantillon visent des renvois du variant qui le cite (§2.10).
+  for (const chemin of cheminsRefusesDesEchantillonsDePieces(contrat, contexte.usages.index)) refuser(3, chemin);
 
   // Points 2, 4, 5 et 6 : chaque renvoi, jugé contre l'entrée que son slot nomme.
   const atteintes = new Set();

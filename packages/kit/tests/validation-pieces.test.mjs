@@ -1,12 +1,12 @@
 /**
- * La validation d'un contrat 15.0 : forme et analyse du texte (FORME-CONTRAT-15,
- * §2.13, points 1 à 8, 10, 11 et 13 à 16).
+ * La validation d'un contrat 15.0 : forme, analyse du texte et échantillons de
+ * pièces (FORME-CONTRAT-15, §2.13, points 1 à 8, 10, 11 et 13 à 16, et §2.10, que
+ * la table de 1.11 rattache au point 3).
  *
  * Les contrats viennent du banc, sans fixture commitée.
  *
- * Restent aux lots suivants : l'adressage des échantillons (3.3b, point 3 des
- * échantillons), le graphe et les identifiants imbriqués (3.3c, points 9 et 12) et
- * la validation d'une source contre le contrat public de sa dépendance (3.3c).
+ * Restent au lot suivant : le graphe et les identifiants imbriqués (3.3c, points 9
+ * et 12) et la validation d'une source contre le contrat public de sa dépendance.
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -21,25 +21,23 @@ const { champsInvalidesDuContrat } = validation;
 const refusDuContrat = (contrat) => validation.refusDesPieces?.(contrat) ?? [];
 const refusDuTexte = (texte) => validation.clesRepeteesDuTexte?.(texte) ?? [];
 
-/** Les mutations que les lots 3.3b et 3.3c jugent : échantillons de pièces, sources vers une dépendance. */
+/** Les mutations que le lot 3.3c juge : sources vers une dépendance. */
 const MUTATIONS_DES_AUTRES_LOTS = new Set([
   "source-prop-publique-absente",
   "source-dependance-type-faux",
 ]);
-const estUnEchantillon = (mutation) => /§2\.10/.test(mutation.note ?? "");
 
 const POINTS_DU_LOT = new Set([1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 13, 14, 15, 16]);
 
 const refusees = MUTATIONS.filter((m) => (
   m.autorite === "kit"
   && POINTS_DU_LOT.has(m.verdict.refus)
-  && !estUnEchantillon(m)
   && !MUTATIONS_DES_AUTRES_LOTS.has(m.id)
 ));
 const admises = MUTATIONS.filter((m) => m.verdict.admis);
 
-test("le lot joue 48 mutations refusées et 2 admises", () => {
-  assert.equal(refusees.length, 48);
+test("le lot joue 57 mutations refusées et 2 admises", () => {
+  assert.equal(refusees.length, 57);
   assert.equal(admises.length, 2);
   for (const point of POINTS_DU_LOT) {
     const comptees = refusees.filter((m) => m.verdict.refus === point).length;
@@ -186,5 +184,60 @@ test("le corpus 14.0 reste accepté, et ses champs de la forme 15.0 ne changent 
   arbre.children = [...arbre.children, { slot: "zz", piece: "Autre", layout: "flex-row", children: [{ slot: "a" }] }];
   contrat.variants[0].pieces = [{ slotPath: ["zz"] }];
   assert.deepEqual(champsInvalidesDuContrat(contrat), []);
+  assert.deepEqual(refusDuContrat(contrat), []);
+});
+
+const refus3 = (contrat) => refusDuContrat(contrat).filter((refus) => refus.point === 3);
+
+test("un refus d'échantillon de pièce porte le chemin du JSON de l'écart refusé", () => {
+  const contrat = BASES_15.echantillon();
+  contrat.samples.s.pieces[0].slotPath = ["inconnu"];
+  assert.deepEqual(refus3(contrat).map((refus) => refus.chemin), ["samples.s.pieces[0].slotPath"]);
+  const imbrique = BASES_15.echantillon();
+  imbrique.samples.s.pieces[0].pieces = [{ slotPath: ["perle"], text: [{ slotPath: [], value: "x" }] }];
+  assert.deepEqual(refus3(imbrique).map((refus) => refus.chemin), ["samples.s.pieces[0].pieces[0].slotPath"]);
+});
+
+test("un échantillon cité par une variante de pièce s'adresse aux renvois de cette variante", () => {
+  const contrat = BASES_15.imbrique();
+  contrat.samples = { t: { pieces: [{ slotPath: ["perle"], text: [{ slotPath: [], value: "x" }] }] } };
+  contrat.pieces.Volet.variants[0].sample = "t";
+  assert.deepEqual(refus3(contrat), []);
+  contrat.samples.t.pieces[0].slotPath = ["inconnu"];
+  assert.ok(refus3(contrat).some((refus) => refus.chemin === "samples.t.pieces[0].slotPath"));
+});
+
+test("un échantillon partagé est refusé si une variante qui le cite n'a pas le renvoi", () => {
+  const contrat = BASES_15.echantillon();
+  contrat.viewStructures.h0 = { layout: "flex-row", sizing: { width: "fit-content", height: "fit-content" } };
+  contrat.variantViews.h0 = { structure: "h0" };
+  contrat.variants.push({ nodeId: "1:9", view: "h0", sample: "s", figmaName: "Hublot" });
+  assert.ok(refus3(contrat).some((refus) => refus.chemin === "samples.s.pieces[0].slotPath"));
+});
+
+test("un texte de propriété exposé à un autre slot que celui de l'occurrence est admis", () => {
+  const contrat = BASES_15.echantillon();
+  contrat.viewStructures.h.children.push({ slot: "volet-2", piece: "Volet" });
+  contrat.variants[0].pieces.push({ slotPath: ["volet-2"], nodeId: "1:3", variant: "2:1", view: "p", values: { visible: true } });
+  contrat.props.contenu = { type: "string", source: { slotPath: ["volet"], prop: "contenu" } };
+  delete contrat.samples.s.pieces[0].args;
+  contrat.samples.s.pieces.push({ slotPath: ["volet-2"], args: { contenu: "Autre" } });
+  assert.deepEqual(refusDuContrat(contrat), []);
+  contrat.samples.s.pieces = [{ slotPath: ["volet"], args: { contenu: "Autre" } }];
+  assert.ok(refus3(contrat).some((refus) => refus.chemin === "samples.s.pieces[0].args.contenu"));
+});
+
+test("un texte de propriété qui ne désigne aucune propriété de la pièce est refusé au point 3", () => {
+  const contrat = BASES_15.echantillon();
+  contrat.samples.s.pieces[0].args = { absente: "x" };
+  assert.ok(refus3(contrat).some((refus) => refus.chemin === "samples.s.pieces[0].args.absente"));
+});
+
+test("un échantillon de pièce n'est jamais jugé sur un contrat 14.0", () => {
+  const contrat = JSON.parse(readFileSync(new URL("../fixtures/contrats/14.0/Button.contract.json", import.meta.url), "utf8"));
+  const avant = champsInvalidesDuContrat(contrat);
+  const cle = contrat.variants[0].sample;
+  contrat.samples[cle].pieces = [{ slotPath: ["inconnu"], args: { x: true } }, { slotPath: ["inconnu"] }];
+  assert.deepEqual(champsInvalidesDuContrat(contrat), avant);
   assert.deepEqual(refusDuContrat(contrat), []);
 });
