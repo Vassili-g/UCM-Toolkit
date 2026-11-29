@@ -367,8 +367,9 @@
   function aBouge(p) { return !!avant && !!p.dernierLot && p.dernierLot > avant; }
 
   // Les lots d'un plan : un carré par case, rangés par groupe.
-  function classeDuLot(l) { return l.fait ? 'f' : l.marque === 'mainteneur' ? 'm' : l.marque ? 'b' : l.suivant ? 's' : ''; }
-  function motDuLot(l) { return l.fait ? 'fait' : l.marque === 'mainteneur' ? 'décision en attente' : l.marque ? l.marque : l.suivant ? 'suivant, prêt pour un agent' : 'à faire'; }
+  function classeDuLot(l) { return l.fait ? 'f' : l.enCours ? 'c' : l.marque === 'mainteneur' ? 'm' : l.marque ? 'b' : l.pret ? 'p' : ''; }
+  function motDuLot(l) { return l.fait ? 'fait' : l.enCours ? 'en cours, ' + sousLotsDuLot(l) : l.marque === 'mainteneur' ? 'décision en attente' : l.marque ? l.marque : l.pret ? 'prêt' : 'à faire'; }
+  function sousLotsDuLot(l) { return l.sousLots.faits + (l.sousLots.faits > 1 ? ' sous-lots' : ' sous-lot') + ' sur ' + l.sousLots.total; }
   function rangee(p) {
     var groupes = [], courant = null;
     p.lots.forEach(function (l) {
@@ -376,27 +377,16 @@
       courant.lots.push(l);
     });
     return '<span class="lots">' + groupes.map(function (g) {
-      return '<span class="g">' + g.lots.map(function (l) { return '<i class="' + classeDuLot(l) + '" title="' + esc(l.numero + ' · ' + motDuLot(l) + ' · ' + l.texte) + '"></i>'; }).join('') + '</span>';
+      return '<span class="g' + (p.etapesEnCours && p.etapesEnCours.indexOf(g.nom) >= 0 ? ' etape' : '') + '">' + g.lots.map(function (l) { return '<i class="' + classeDuLot(l) + '" title="' + esc(l.numero + ' · ' + motDuLot(l) + ' · ' + l.texte) + '"></i>'; }).join('') + '</span>';
     }).join('') + '</span>';
   }
   function ligneDeLot(l, groupe) {
     return (groupe ? '<li class="gr">' + esc(groupe) + '</li>' : '') + '<li class="' + (l.fait ? 'fait' : classeDuLot(l)) + '"><span class="lots"><i class="' + classeDuLot(l) + '"></i></span><span class="num">' + esc(l.numero) + '</span>' +
-      '<span class="txt">' + txt(l.texte) + (l.fait ? '' : l.marque === 'mainteneur' ? ' <span class="attend toi">décision en attente</span>' : l.marque ? ' <span class="attend piste">' + esc(l.marque) + '</span>' : '') + '</span><span class="h">' + esc(l.hash || '') + '</span></li>';
+      '<span class="txt">' + txt(l.texte) + (l.fait ? '' : l.enCours ? ' <span class="attend cours">' + sousLotsDuLot(l) + '</span>' : l.marque === 'mainteneur' ? ' <span class="attend toi">décision en attente</span>' : l.marque ? ' <span class="attend piste">' + esc(l.marque) + '</span>' : '') + '</span><span class="h">' + esc(l.hash || '') + '</span></li>';
   }
   function blocDeLots(lots) {
     var g = null;
     return lots.map(function (l) { var titre = l.groupe !== g ? l.groupe : ''; g = l.groupe; return ligneDeLot(l, titre); }).join('');
-  }
-  // Les étapes et les lots en cours, en une ligne sous le titre des lots.
-  function enCours(p) {
-    var e = p.enCours;
-    if (!e || (!e.etapes.length && !e.lots.length)) return '';
-    var plusieurs = p.lots.some(function (l) { return l.groupe !== p.lots[0].groupe; });
-    var parties = (plusieurs ? e.etapes : []).map(function (x) {
-      return esc(x.groupe.replace(/^(Étape \d+)\.\s*/, '$1, ')) + ' : ' + x.faits + (x.faits > 1 ? ' lots' : ' lot') + ' sur ' + x.total + (x.prets.length ? ', ' + (x.prets.length > 1 ? 'prêts : ' : 'prêt : ') + x.prets.map(esc).join(', ') : '');
-    }).concat(e.lots.map(function (x) { return esc(x.numero) + ' : ' + x.faits + (x.faits > 1 ? ' sous-lots' : ' sous-lot') + ' sur ' + x.total; }));
-    if (!parties.length) return '';
-    return '<p class="en-cours"><b>En cours</b> · ' + parties.join(' · ') + '</p>';
   }
   function listeDeLots(p) {
     var faits = p.lots.filter(function (l) { return l.fait; }), reste = p.lots.filter(function (l) { return !l.fait; });
@@ -411,8 +401,8 @@
       if (i === 0 || attendu) return '<ol class="lots-detail">' + blocDeLots(g.lots) + '</ol>';
       return '<details class="lots-plus"><summary>' + esc(g.nom || 'Suite') + ' · ' + g.lots.length + (g.lots.length > 1 ? ' cases à faire' : ' case à faire') + '</summary><ol class="lots-detail">' + blocDeLots(g.lots) + '</ol></details>';
     });
-    return '<h4>Lots du plan · ' + faits.length + '/' + p.lots.length + '</h4>' + enCours(p) + rangee(p) +
-      '<div class="legende-fiche"><span><span class="lots"><i class="f"></i></span>fait</span><span><span class="lots"><i class="m"></i></span>décision en attente</span><span><span class="lots"><i class="b"></i></span>attend une piste</span><span><span class="lots"><i class="s"></i></span>suivant</span><span><span class="lots"><i></i></span>à faire</span></div>' +
+    return '<h4>Lots du plan · ' + faits.length + '/' + p.lots.length + '</h4>' + rangee(p) +
+      '<div class="legende-fiche"><span><span class="lots"><i class="f"></i></span>fait</span><span><span class="lots"><i class="c"></i></span>en cours</span><span><span class="lots"><i class="m"></i></span>décision en attente</span><span><span class="lots"><i class="b"></i></span>attend une piste</span><span><span class="lots"><i class="p"></i></span>prêt</span><span><span class="lots"><i></i></span>à faire</span><span><span class="lots"><span class="g etape"><i></i><i></i></span></span>étape en cours</span></div>' +
       (faits.length ? '<details class="lots-faits"><summary>' + faits.length + (faits.length > 1 ? ' cases faites' : ' case faite') + '</summary><ol class="lots-detail">' + blocDeLots(faits) + '</ol></details>' : '') +
       suite.join('');
   }
