@@ -3,6 +3,12 @@
  * du kit. L'état d'une carte, son activité dans « Aujourd'hui », ses dépendances, les paquets qu'elle affiche, les traits de la lecture
  * « Les paquets », les versions et les nombres des textes se calculent dans `calculs.ts`, qui contrôle le registre et le convertit vers
  * la forme que lit `rendu.js`, qui le dessine ; ce fichier ne calcule rien.
+ *
+ * Ajouter une carte : une seule entrée suffit. Un module à venir nomme sa `piste`, un produit son `produit` (`PRODUITS` reste
+ * l'autorité de ce qu'il lit et écrit). Un trait se déclare dans `recoit` de la carte cible, avec la donnée qu'il porte, et sa teinte
+ * se calcule depuis cette donnée. `tests/chaine.test.ts` refuse une piste inconnue, une carte hors de sa zone, un trait dont la source
+ * n'écrit pas la donnée ou dont la cible ne la lit pas, et un nombre écrit à la main hors de `NOMBRES_ECRITS`. Une carte ou une pièce
+ * dont la piste est terminée devient disponible sans autre geste.
  */
 import { CIBLES_DES_COLLECTIONS } from '@ucm-kit/core/referentiel';
 import type { DonneeDeProduit, Produit } from '@ucm-kit/core/referentiel';
