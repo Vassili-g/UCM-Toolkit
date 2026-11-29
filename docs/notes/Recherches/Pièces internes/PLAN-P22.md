@@ -169,7 +169,7 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
   - Documents : FORMAT.md, section « Pièces internes » (§2.2 à §2.4 et §2.12), avec la phrase de la convention du §6.2.
   - Commandes : `npm run test --workspace @ucm-kit/core`, `node scripts/run-tests.cjs`.
   - Dépend de : 1.10, 1.11, 3.1. Agent : `implementeur-exigeant` (le moteur, la validation, les contrastes et la parité lisent la même résolution).
-- [ ] 3.3 Validation et lecteurs du kit (§2.13, §6.1), en cinq sous-lots, un par appel.
+- [x] 3.3 Validation et lecteurs du kit (§2.13, §6.1), en cinq sous-lots, un par appel. (189a4f33)
   - Tests d'abord : chaque mutation de la table de 1.11 dont l'autorité est le kit est refusée ou admise comme la forme le dit ; les entrées orphelines se comptent sur tout le contrat. Les mutations dont l'autorité est le dessin restent aux lots 1.10 et 5.8.
   - Commandes : `npm run test --workspace @ucm-kit/core`, `node scripts/run-tests.cjs`.
   - Dépend de : 3.2. Agent : `implementeur-exigeant`.
@@ -177,7 +177,7 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
   - [x] 3.3b Échantillons : `samples[].pieces` adressé par le `slotPath` d'un renvoi, dans `validation-echantillons.mjs`, avec les invariants du §2.10, que le §2.13 ne numérote pas (la table de 1.11 les rattache au point 3). (e1118872)
   - [x] 3.3c Graphe et sources : union des `composes` de l'hôte et de ses entrées, cycle de `pieces` et profondeur (point 9), identifiants imbriqués (point 12), source vers une dépendance validée contre son contrat public, avec un résultat incomplet si ce contrat manque, dans `validation-graphe-contrats.mjs`. (fe771cbb)
   - [x] 3.3d Modes : les axes de modes transitifs des dépendances de pièces, dans `modes-tokens.mjs`. (e6c03c68)
-  - [ ] 3.3e Contrastes, caractéristiques et listes : le fond au chemin déplié et `keyRoles` de l'entrée (`diagnostic-contrastes.mjs`), la table des champs vers les aides (`caracteristiques.mjs`), les champs nouveaux dans la table L3 (`controle-du-code-listes.mjs`), et `schema-contrat.mjs`.
+  - [x] 3.3e Contrastes, caractéristiques et listes : le fond au chemin déplié et `keyRoles` de l'entrée (`diagnostic-contrastes.mjs`), la table des champs vers les aides (`caracteristiques.mjs`), les champs nouveaux dans la table L3 (`controle-du-code-listes.mjs`), et `schema-contrat.mjs`. (189a4f33)
 - [ ] 3.4 Lecteurs de la CLI et aides (§6.1).
   - Objectif : `ligneDeDiagnostic` lit une perte regroupée avec son `slotPath` et la liste de ses variantes (§2.11) ; `avertissements-export.mjs` remonte aussi les pertes de code `UCM_PIECE_SELECTION_NON_UNIQUE` et `UCM_PIECE_APPARIEMENT_AMBIGU`, qu'il omet aujourd'hui ; `ucm check` dit qu'une source vers une dépendance reste non vérifiée quand `refusDuGrapheDesContrats` la rend dans `incomplets` (lot 3.3c) ; `ucm icons` lit `figmaName` dans `pieces.*.icons` ; le guide et `procedure.md` donnent l'ordre de lecture d'un hôte, puis de ses pièces, et la règle de l'occurrence ; les aides de la ligne « Aides de la CLI » du §6.1 suivent la forme.
   - Fichiers : `packages/cli/src/guide.mjs`, `packages/cli/src/icons.mjs`, `packages/cli/procedure.md`, `packages/cli/aides/`, `packages/kit/src/lecteurs/avertissements-export.mjs`.
