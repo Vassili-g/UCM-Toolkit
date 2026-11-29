@@ -5,12 +5,10 @@
  * pour deux lecteurs : chaque contrat que le moteur fabrique pendant
  * `npm test`, et les exports réels du corpus.
  *
- * **Le second n'existe pas.** Le seul importateur de ce fichier est
- * `exportComponent.test.ts` ; aucun jeu de `packages/kit/fixtures/contrats/`
- * n'est lu par une loi. Le filet est donc simple : il ne porte que des montages
- * synthétiques, et rien ici ne constate que de vraies données Figma les
- * satisfont, ce qu'aucun montage synthétique ne peut prouver, et qui reste
- * donc à prouver.
+ * Les tests d'export, du double et le banc des pièces appellent ces lois sur
+ * des montages synthétiques. Le banc leur confie aussi les constats du dessin
+ * contre la sortie exportée. Aucun jeu de `packages/kit/fixtures/contrats/`
+ * n'est lu par une loi. Ces appels ne prouvent pas la lecture runtime de Figma.
  *
  * La limite est écrite plutôt que corrigée parce que la corriger est une
  * décision, pas un oubli : brancher le corpus figé sur ces lois demande de
@@ -28,6 +26,16 @@ import Ajv from 'ajv';
 import { champsInvalidesDuContrat, verdictDeVersion } from '@ucm-kit/core/lecteurs';
 import { estProtege } from 'ucm-plugin-socle/src/composant/contract/elideNeutrals';
 import { serializeJson } from 'ucm-plugin-socle/src/composant/contract/serializeJson';
+import { constatsNonCouverts } from './aides/constatsDuDessin';
+import type { DocumentGenere } from '../../plugin-socle/tests/generateur/types';
+import type { Ecart } from '../../plugin-socle/tests/generateur/comparateur';
+
+/** Les lois qui réclament le dessin, sous la forme que le banc peut réduire. Le kit garde la validation du JSON seul. */
+export function ecartsDesConstatsDuDessin(doc: DocumentGenere, contrat: Contrat): Ecart[] {
+  return constatsNonCouverts(doc, contrat).map((c) => ({
+    variant: c.chemin, identite: `${c.objet} ${c.calque}`, champ: 'calque', attendu: c.attendu, lu: c.lu, normatif: true,
+  }));
+}
 
 /**
  * Le schéma publié par le kit, atteint par sa carte `exports`.
