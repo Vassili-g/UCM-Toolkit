@@ -25,6 +25,7 @@ import {
 
 import { collecterReferences, sansEchantillon } from "./references-token.mjs";
 import { cheminDeReference, indexerTokensDtcg } from "./tokens-dtcg.mjs";
+import { composesDesPieces } from "./validation-graphe-contrats.mjs";
 
 /** Le nombre de cycles énumérés au-delà duquel `cyclesActifs` s'arrête sur un refus. */
 export const BORNE_DES_CYCLES = 10_000;
@@ -373,7 +374,8 @@ export function conesDesAxes(document, axes) {
  *
  * `contratsParNom` associe un nom de composant à son contrat, ou à un tableau
  * quand plusieurs contrats portent ce nom. Les références de `samples` et de
- * `meta` ne comptent pas. Rend `axes` triés, `croisements`, les couples d'axes
+ * `meta` ne comptent pas. Un contrat 15.0 compte aussi les dépendances posées dans
+ * ses pièces. Rend `axes` triés, `croisements`, les couples d'axes
  * qui touchent ensemble une même feuille citée, et `manquantes`, les
  * dépendances absentes ou ambiguës : tant qu'elle n'est pas vide, la réponse ne
  * conclut pas.
@@ -398,7 +400,9 @@ export function axesDuContrat(contrat, contratsParNom, cones) {
       }
     }
 
-    for (const dependance of Array.isArray(courant.composes) ? courant.composes : []) {
+    // Pour un contrat 15.0, les dépendances sont l'union de celles de l'hôte et de ses pièces.
+    const dependances = [...(Array.isArray(courant.composes) ? courant.composes : []), ...composesDesPieces(courant)];
+    for (const dependance of dependances) {
       const nom = dependance?.component;
       const cible = typeof nom === "string" ? contratsParNom.get(nom) : undefined;
       if (!estObjet(cible)) {

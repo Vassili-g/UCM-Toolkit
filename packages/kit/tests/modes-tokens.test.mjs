@@ -4,6 +4,7 @@
  * vérifier et les cycles actifs. Chaque document est synthétique.
  */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { axeDesExtensions } from "@ucm-kit/core/format";
@@ -17,6 +18,7 @@ import {
   cyclesActifs,
   valeurDansLeContexte,
 } from "@ucm-kit/core/lecteurs";
+import { contrat15, entree } from "./banc/contrats-15.mjs";
 
 function feuille(axe, modes, surcharges) {
   const extensions = { "com.ucm.modes": modes };
@@ -394,4 +396,44 @@ test("au-delà de la borne, l'énumération des cycles s'arrête et le dit", () 
   const auDela = grapheComplet(8);
   assert.equal(BORNE_DES_CYCLES, 10_000);
   assert.equal(cyclesActifs(auDela, axesDeTokens(auDela).axes).interrompue, true);
+});
+
+test("axesDuContrat compte les dépendances posées dans les pièces d'un contrat 15.0, à toute profondeur", () => {
+  const document = documentAvec({ theme: THEME, marque: MARQUE }, {
+    marque: { primaire: feuille("marque", { m1: 1, m2: 2 }) },
+    theme: { texte: feuille("theme", { light: 1, dark: 2 }) },
+  });
+  const cones = conesDesAxes(document, axesDeTokens(document).axes);
+  const dependance = (nom, composes, tokens) => contrat15({ name: nom, composes, tokens });
+  const hote = (pieces, composes) => contrat15({ name: "Hote", composes, pieces });
+  const pieceQuiPose = (...noms) =>
+    entree(".Volet", "2:0", { view: "p" }, [], { composes: noms.map((component) => ({ component, figmaLayer: component })) });
+
+  const badge = dependance("Badge", undefined, { fill: "{theme.texte}" });
+  const direct = hote({ Volet: pieceQuiPose("Badge") });
+  assert.deepEqual(axesDuContrat(direct, new Map([["Badge", badge]]), cones).axes, ["theme"]);
+
+  const relais = dependance("Relais", undefined, undefined);
+  relais.pieces = { Fond: pieceQuiPose("Icone") };
+  const icone = dependance("Icone", undefined, { fill: "{marque.primaire}" });
+  const profond = hote({ Volet: pieceQuiPose("Relais") });
+  const resultat = axesDuContrat(profond, new Map([["Relais", relais], ["Icone", icone]]), cones);
+  assert.deepEqual(resultat.axes, ["marque"]);
+
+  const absente = axesDuContrat(direct, new Map(), cones);
+  assert.deepEqual(absente.manquantes, ["Badge"]);
+
+  const double = hote({ Volet: pieceQuiPose("Badge") }, [{ component: "Badge", figmaLayer: "Badge" }]);
+  const unique = axesDuContrat(double, new Map([["Badge", badge]]), cones);
+  assert.deepEqual(unique, { axes: ["theme"], croisements: [], manquantes: [] });
+
+  const quatorze = { ...direct, meta: { ...direct.meta, contractVersion: "14.0" } };
+  assert.deepEqual(axesDuContrat(quatorze, new Map([["Badge", badge]]), cones).axes, []);
+});
+
+test("axesDuContrat garde sa sortie sur un contrat 14.0 du corpus", () => {
+  const document = documentAvec({ theme: THEME }, { theme: { fond: feuille("theme", { light: 1, dark: 2 }) } });
+  const cones = conesDesAxes(document, axesDeTokens(document).axes);
+  const bouton = JSON.parse(readFileSync(new URL("../fixtures/contrats/14.0/Button.contract.json", import.meta.url), "utf8"));
+  assert.deepEqual(axesDuContrat(bouton, new Map(), cones), { axes: [], croisements: [], manquantes: [] });
 });

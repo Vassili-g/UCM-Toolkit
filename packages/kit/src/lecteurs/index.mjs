@@ -40,7 +40,7 @@ export {
 
 /** La forme d'un contrat, et son graphe de composition. */
 export { champsInvalidesDuContrat, clesRepeteesDuTexte, memeForme, refusDesPieces, versionAuMoins } from "./validation-contrat.mjs";
-export { refusDuGrapheDesContrats, validerGrapheDesContrats } from "./validation-graphe-contrats.mjs";
+export { composesDesPieces, refusDuGrapheDesContrats, validerGrapheDesContrats } from "./validation-graphe-contrats.mjs";
 export { cheminsRefusesDesEchantillonsDePieces, validerAdressesDEchantillons } from "./validation-echantillons.mjs";
 
 /** La vue exacte d'un variant, telle que le contrat la décrit. */

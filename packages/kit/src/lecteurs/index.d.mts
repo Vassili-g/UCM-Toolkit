@@ -83,6 +83,9 @@ declare module "@ucm-kit/core/lecteurs" {
     documents: ReadonlyArray<{ chemin: string; contrat: unknown }>,
   ): Map<string, string[]>;
 
+  /** Les dépendances que posent les pièces d'un contrat 15.0 (`composes` de chaque entrée) ; vide pour un contrat 14.0. */
+  export function composesDesPieces(contrat: unknown): Array<{ component?: unknown; figmaLayer?: unknown }>;
+
   /**
    * Les refus numérotés de la 15.0 que le graphe tranche (points 7 d'une source
    * vers une dépendance, 9 et 12 du §2.13), avec le document et le chemin du

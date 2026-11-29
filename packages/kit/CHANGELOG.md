@@ -4,6 +4,14 @@ Ce journal note chaque changement de `@ucm-kit/core/modules`, la seule porte du 
 
 Une entrée a un genre (`ajout`, `déprécié` ou `rupture`), nomme les noms touchés entre accents graves, dit le geste à faire dans un module, et se termine par « Décidé par ... ». Les règles sont dans `invariants/versionnage.md`.
 
+## 0.18.14
+
+### ajout
+
+- La prise `@ucm-kit/core/modules` ne change pas. `axesDuContrat` compte aussi, pour un contrat 15.0, les axes de modes des dépendances posées dans ses pièces, à toute profondeur, chacune une seule fois. `composesDesPieces`, qui rend les `composes` des entrées de `pieces`, est publié : le graphe des contrats et `axesDuContrat` le partagent. Un contrat antérieur à la 15.0 garde sa sortie. Geste dans un module : aucun, le moteur et le schéma servi restent en 14.0.
+
+Décidé par le mainteneur (P22, lot 3.3d).
+
 ## 0.18.13
 
 ### ajout
