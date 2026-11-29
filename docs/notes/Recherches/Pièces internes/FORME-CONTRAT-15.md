@@ -783,7 +783,17 @@ Un poste se mesure par la somme des renvois sérialisés, ou par suppression d'u
 | dont les feuilles recopiées par D4, par suppression | 2 523 |
 | dont les valeurs posées des booléens, par suppression | 591 |
 
-Les 90 renvois de `.sizeWrapperButton` donnent 180 bascules de taille, toutes décrites. Les 9 renvois de Groupe donnent 36 bascules d'état, toutes décrites, sans divergence avec la règle documentée de Figma. Un témoin qui change la couleur initiale de la variante `large` du maître laisse le contrat inchangé, sans perte, et fait diverger 90 bascules de la règle documentée, que le laboratoire compte à titre d’information. Les 270 liaisons de Button deviennent 9 liaisons dans la pièce. Groupe décrit les 81 variantes de `.Segment` qu'il ne pose pas. Le temps d'analyse reste à mesurer dans le moteur, selon la case 1.5.
+Les 90 renvois de `.sizeWrapperButton` donnent 180 bascules de taille, toutes décrites. Les 9 renvois de Groupe donnent 36 bascules d'état, toutes décrites, sans divergence avec la règle documentée de Figma. Un témoin qui change la couleur initiale de la variante `large` du maître laisse le contrat inchangé, sans perte, et fait diverger 90 bascules de la règle documentée, que le laboratoire compte à titre d’information. Les 270 liaisons de Button deviennent 9 liaisons dans la pièce. Groupe décrit les 81 variantes de `.Segment` qu'il ne pose pas.
+
+La case 1.5 mesure le temps du moteur 14.0 sur les captures de Button et de Groupe, et sur `.Pastille`, un composant inventé de 90 variantes, 4 axes et 3 booléens, de la forme de `.Segment` (`packages/plugin-exporter/tests/aides/segmentInvente.ts`). Le script `_local/p22/scripts/mesure-1.5.ts` rejoue chaque capture par `doubleDepuisCapture`. Il fait une passe de chauffe puis 5 passes, vide l'index des maîtres à chaque passe et garde la médiane. Le temps d'analyse est le total de la trace moins les étapes `echantillons`, `compaction` et `serialisation`. Les appels aux maîtres et les pages chargées sont les compteurs `appelsGetMainComponentAsync` et `pagesChargees`. La machine est un Intel Core i7-7820X sous Windows, avec Node 22.
+
+| Contrat 14.0 | Octets | Analyse (ms) | Compaction (ms) | Appels aux maîtres | Pages chargées |
+|---|---|---|---|---|---|
+| Button | 49 663 | 129 | 26 | 318 | 1 |
+| Groupe | 13 736 | 40 | 3 | 27 | 2 |
+| `.Pastille` | 65 025 | 91 | 18 | 14 | 0 |
+
+Groupe pèse ici 13 736 octets, contre 13 205 dans la première table. L'écart n'est pas expliqué. Ce rejeu ne déclare pas les règles des pages que la capture n'a pas balayées, ce qui peut le causer. Le temps de la 15.0 se mesure sur son moteur, à la case 10.2.
 
 La simulation précédente de Button pèse 49 305 octets UTF-8. Le retrait de `sizes` la ramène à 48 180. Avant le recalcul des pertes, le constructeur indépendant ajoutait 95 octets à décision identique, soit 0,2 %. Les vues dépliées des 90 variantes sont identiques. Pour Groupe, l'écart entre les simulations vaut −434 octets, dont −477 dans les structures après correction de F22, +36 dans les variants et +7 dans l'entrée de la pièce.
 
