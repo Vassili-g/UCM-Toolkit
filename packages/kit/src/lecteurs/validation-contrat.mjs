@@ -14,13 +14,17 @@ import {
 } from "@ucm-kit/core/format";
 import { cheminsRefusesDesEchantillonsDePieces } from "./validation-echantillons.mjs";
 import {
+  PROFONDEUR_MAXIMALE_DES_PIECES,
   contratDeLaPiece,
+  joindreNodeIds,
   messagesDExport,
   nomFigmaDuVariant,
   projectionDeReference,
+  refusDeLaPileDesPieces,
   resoudreOccurrence,
   resoudreSource,
   slotAuChemin,
+  slotDuProprietaire,
   vueExacteDuVariant,
 } from "./variant-views.mjs";
 
@@ -104,7 +108,7 @@ function versionMajeure(contrat) {
 }
 
 /** Vrai si le schéma déclaré atteint une version majeure/mineure donnée. */
-function versionAuMoins(contrat, majeureAttendue, mineureAttendue) {
+export function versionAuMoins(contrat, majeureAttendue, mineureAttendue) {
   const resultat = /^(\d+)\.(\d+)$/.exec(String(contrat?.meta?.contractVersion));
   if (!resultat) return false;
   const majeure = Number(resultat[1]);
@@ -1822,9 +1826,6 @@ const CHAMPS_DE_FLUX_INTERIEUR = [
   "padding", "radius", "columns", "rows", "columnSizes", "rowSizes",
 ];
 
-/** Profondeur dépliée au-delà de laquelle le point 9 refuse (lot 3.3c) : le relevé s'y arrête. */
-const PROFONDEUR_DES_PIECES = 12;
-
 /** Plafond des combinaisons d'axes qu'un renvoi explore pour le point 14. */
 const COMBINAISONS_MAXIMALES = 4096;
 
@@ -1885,7 +1886,7 @@ function indexerLesPieces(contrat) {
       const cle = estTexte(slot?.piece) && estObjet(entrees[slot.piece]) ? slot.piece : undefined;
       const vueDuRenvoi = estTexte(renvoi.view) ? vueExacteDuVariant(contrat, renvoi) : undefined;
       renvois.push({ renvoi, chemin: cheminDuRenvoi, proprietaire, cleProprietaire, slot, cle, vue: vueDuRenvoi });
-      if (cle && !pile.includes(cle) && pile.length < PROFONDEUR_DES_PIECES) {
+      if (cle && !pile.includes(cle) && pile.length < PROFONDEUR_MAXIMALE_DES_PIECES) {
         parcourir(facade(cle), cle, renvoi, cheminDuRenvoi, vueDuRenvoi, [...pile, cle]);
       }
     }
@@ -1950,20 +1951,6 @@ function cheminsDesSlotsDePiece(children, prefixe = [], resultat = new Set()) {
   return resultat;
 }
 
-/** Le slot d'une adresse, cherché dans la structure de référence puis dans la vue de chaque variante. */
-function slotDuProprietaire(proprietaire, chemin) {
-  const arbres = [
-    projectionDeReference(proprietaire),
-    ...(Array.isArray(proprietaire?.variants) ? proprietaire.variants : [])
-      .map((variant) => vueExacteDuVariant(proprietaire, variant)?.structure),
-  ];
-  for (const arbre of arbres) {
-    const slot = slotAuChemin(arbre, chemin);
-    if (slot) return slot;
-  }
-  return undefined;
-}
-
 /** Les clés de peinture qu'une vue place à une adresse qui existe, d'un côté (`fills` ou `strokes`). */
 function clesPlaceesParLaVue(vue, cote) {
   const slots = cheminsDeSlots(vue?.structure?.children);
@@ -2019,8 +2006,43 @@ function* combinaisonsDAxes(axes, depart) {
   yield* descendre(0, depart);
 }
 
+/**
+ * Chaque renvoi imbriqué prolonge l'identifiant de son renvoi parent (§2.4, point
+ * 12) : un seul `I` initial, puis la chaîne du parent, puis l'identifiant de
+ * l'enfant. Un renvoi direct, d'une variante de l'hôte ou d'une pièce, n'encode
+ * pas son parent Figma : seul son texte se contrôle.
+ */
+function refuserLesIdentifiantsImbriques(contrat, entrees, refuser) {
+  const parcourir = (renvois, chemin, parent) => {
+    for (const [index, renvoi] of (Array.isArray(renvois) ? renvois : []).entries()) {
+      if (!estObjet(renvoi)) continue;
+      const cheminDuRenvoi = `${chemin}[${index}]`;
+      const identifiant = renvoi.nodeId;
+      if (!estTexte(identifiant)) {
+        refuser(12, `${cheminDuRenvoi}.nodeId`);
+      } else if (parent !== undefined) {
+        const debut = joindreNodeIds(parent, "");
+        const prolonge = identifiant.length > debut.length
+          && identifiant.startsWith(debut)
+          && identifiant === joindreNodeIds(parent, identifiant.slice(debut.length));
+        if (!prolonge) refuser(12, `${cheminDuRenvoi}.nodeId`);
+      }
+      parcourir(renvoi.pieces, `${cheminDuRenvoi}.pieces`, estTexte(identifiant) ? identifiant : undefined);
+    }
+  };
+  const porteurs = [
+    ["", contrat?.variants],
+    ...Object.entries(entrees).filter(([, entree]) => estObjet(entree)).map(([cle, entree]) => [`pieces.${cle}.`, entree.variants]),
+  ];
+  for (const [prefixe, variants] of porteurs) {
+    for (const [index, variant] of (Array.isArray(variants) ? variants : []).entries()) {
+      if (estObjet(variant)) parcourir(variant.pieces, `${prefixe}variants[${index}].pieces`, undefined);
+    }
+  }
+}
+
 /** Deux props de même type et de mêmes valeurs. */
-const memeForme = (gauche, droite) => (
+export const memeForme = (gauche, droite) => (
   gauche?.type === droite?.type && JSON.stringify(gauche?.values) === JSON.stringify(droite?.values)
 );
 
@@ -2030,8 +2052,10 @@ const cheminDeLEntree = (base, chemin) => (CHEMIN_DE_CATALOGUE.test(chemin) ? ch
 /**
  * Les refus de la forme 15.0 (FORME-CONTRAT-15, §2.13) que le contrat seul tranche
  * en forme : points 1 à 8, 11 et 14 à 16, et le point 3 pour les échantillons de
- * pièces (§2.10). Le point 10 passe par les contrôles de
- * catalogue, les points 9 et 12 par le graphe (lot 3.3c), le point 13 par le texte.
+ * pièces (§2.10), plus les points 9 et 12. Le point 10 passe par les contrôles de
+ * catalogue, le point 7 d'une source vers une dépendance par le graphe
+ * (`validation-graphe-contrats.mjs`), qui voit plusieurs contrats, le point 13
+ * par le texte.
  *
  * Chaque pièce se juge aussi comme un contrat de la 14.0, avec les catalogues de la
  * racine : la façade de lecture lui prête ses catalogues, pas ses métadonnées.
@@ -2123,6 +2147,15 @@ function validerLesPieces(contrat, contexte) {
   // Point 3 encore : les écarts d'occurrence d'un échantillon visent des renvois du variant qui le cite (§2.10).
   for (const chemin of cheminsRefusesDesEchantillonsDePieces(contrat, contexte.usages.index)) refuser(3, chemin);
 
+  // Point 9 : aucun cycle de pièces, et au plus 12 niveaux sur le chemin déplié de chaque variante de l'hôte.
+  if (Object.keys(entrees).length > 0) {
+    for (const [index, variant] of (Array.isArray(contrat.variants) ? contrat.variants : []).entries()) {
+      if (estObjet(variant) && refusDeLaPileDesPieces(contrat, variant)) refuser(9, `variants[${index}]`);
+    }
+  }
+  // Point 12 : l'identifiant de chaque renvoi imbriqué prolonge celui de son parent.
+  refuserLesIdentifiantsImbriques(contrat, entrees, refuser);
+
   // Points 2, 4, 5 et 6 : chaque renvoi, jugé contre l'entrée que son slot nomme.
   const atteintes = new Set();
   for (const { renvoi, chemin, cle, vue } of renvois) {
@@ -2202,7 +2235,7 @@ function validerLesPieces(contrat, contexte) {
         if (!estObjet(cible)) refuser(7, `${chemin}.source.prop`);
         else if (!memeForme(prop, cible)) refuser(7, `${chemin}.type`);
       } else if (estTexte(slot?.composes)) {
-        // La clé publique et le type se lisent dans le contrat de la dépendance (lot 3.3c).
+        // La clé publique et le type se lisent dans le contrat de la dépendance, au graphe.
         if (source.component !== slot.composes) refuser(7, `${chemin}.source.component`);
       } else {
         refuser(7, `${chemin}.source.slotPath`);

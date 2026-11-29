@@ -148,7 +148,7 @@ La boîte du slot s'applique après la résolution du contenu. Le fond d'une pei
 
 #### Refus de la validation
 
-`champsInvalidesDuContrat` refuse un contrat 15.0 qui viole l'un de ces points, et `refusDesPieces` rend chaque refus avec son numéro du §2.13 de la forme. Une version antérieure garde sa validation.
+`champsInvalidesDuContrat` refuse un contrat 15.0 qui viole l'un de ces points, et `refusDesPieces` rend chaque refus avec son numéro du §2.13 de la forme. Seul le point 7 d'une source vers une dépendance vient du graphe des contrats. Une version antérieure garde sa validation.
 
 - Point 1 : un slot `piece` nomme une clé de `pieces`. Il ne porte ni `composes`, ni `children`, ni champ de flux intérieur.
 - Point 2 : un renvoi atteint chaque entrée de `pieces`.
@@ -156,15 +156,17 @@ La boîte du slot s'applique après la résolution du contenu. Le fond d'une pei
 - Point 4 : `renvoi.variant` désigne une variante de l'entrée, `renvoi.view` une vue de `variantViews`, et deux variantes d'une entrée n'ont pas le même `nodeId`.
 - Point 5 : les clés de `renvoi.tokens` et de `renvoi.strokes` sont celles que la vue du renvoi place à une adresse qui existe.
 - Point 6 : `renvoi.values` porte une clé, du bon type, pour chaque propriété `boolean` et `instance-swap` de la pièce, et aucune autre. Un échange que l'export ne sait pas nommer reste absent quand le renvoi porte une perte de code `UCM_PORTABLE_PROJECTION_WARNING` et que la couverture est `partial`.
-- Point 7 : une `source` relative à son propriétaire vise un slot `piece` ou `composes`. La propriété visée d'une pièce existe, avec le même type et les mêmes valeurs. `component` est interdit pour une pièce, et il égale le contrat que le slot `composes` cite. Une boucle de sources est refusée. La clé publique d'une dépendance se juge contre son contrat, avec le graphe.
+- Point 7 : une `source` relative à son propriétaire vise un slot `piece` ou `composes`. La propriété visée d'une pièce existe, avec le même type et les mêmes valeurs. `component` est interdit pour une pièce, et il égale le contrat que le slot `composes` cite. Une boucle de sources est refusée. La clé publique, le type et les valeurs d'une source vers une dépendance se jugent contre le contrat de cette dépendance, avec le graphe des contrats. Sans ce contrat, ou avec deux contrats du même nom, le résultat est incomplet : rien n'est refusé et la source n'est pas validée.
 - Point 8 : la clé d'une entrée égale `codeIdentifier(name)` et diffère de celle de l'hôte.
+- Point 9 : le graphe des pièces n'a aucun cycle, et le chemin déplié compte au plus 12 niveaux, hôte et cadres compris. Dans le graphe des contrats, les dépendances sont l'union des `composes` de l'hôte et de ses entrées, et un cycle qui traverse une dépendance est refusé.
 - Point 10 : un catalogue de la racine ne garde aucune entrée orpheline, comptée sur l'hôte, les pièces et leurs renvois ensemble.
 - Point 11 : `structure.sizes` n'existe ni à la racine ni dans une pièce.
+- Point 12 : le `nodeId` d'un renvoi est un texte. Celui d'un renvoi imbriqué prolonge celui de son renvoi parent : un seul `I` initial, puis la chaîne du parent, puis l'identifiant de l'enfant. Un `nodeId` direct n'encode pas son parent Figma, et seul son texte se contrôle.
 - Point 14 : un renvoi dont une coordonnée atteignable n'a pas de variante unique porte une perte de code `UCM_PIECE_SELECTION_NON_UNIQUE` à son chemin. Un renvoi dont un écart traverse deux calques frères de même nom porte une perte de code `UCM_PIECE_APPARIEMENT_AMBIGU`. Les coordonnées atteignables combinent les axes que le propriétaire expose à ce slot et l'axe de `stateModel` de la pièce. La validation lit le code et `contractPath`, jamais le message.
 - Point 15 : une perte dont `contractPath` est `variants` ou `pieces.<P>.variants` porte `slotPath` et finit par « Dans N variantes. », N étant le nombre de variantes du propriétaire dont la vue contient ce `slotPath`.
 - Point 16 : deux props d'un même propriétaire n'ont pas la même `source`.
 
-Chaque pièce se valide aussi comme un contrat 14.0, contre ses propres icônes, avec les catalogues de la racine. `clesRepeteesDuTexte` lit une clé répétée dans le texte, avant `JSON.parse` (point 13). Le graphe et les identifiants imbriqués (points 9 et 12) relèvent des lots suivants.
+Chaque pièce se valide aussi comme un contrat 14.0, contre ses propres icônes, avec les catalogues de la racine. `clesRepeteesDuTexte` lit une clé répétée dans le texte, avant `JSON.parse` (point 13). Le graphe des contrats rend le point 7 d'une source vers une dépendance par `refusDuGrapheDesContrats`, et le dit aussi dans `validerGrapheDesContrats`.
 
 ### 1. Props
 

@@ -4,6 +4,14 @@ Ce journal note chaque changement de `@ucm-kit/core/modules`, la seule porte du 
 
 Une entrée a un genre (`ajout`, `déprécié` ou `rupture`), nomme les noms touchés entre accents graves, dit le geste à faire dans un module, et se termine par « Décidé par ... ». Les règles sont dans `invariants/versionnage.md`.
 
+## 0.18.13
+
+### ajout
+
+- La prise `@ucm-kit/core/modules` ne change pas. `refusDesPieces` et `champsInvalidesDuContrat` refusent aussi, pour un contrat 15.0, un cycle de pièces ou un chemin déplié de plus de 12 niveaux (point 9) et un identifiant de renvoi imbriqué qui ne prolonge pas celui de son parent (point 12). `validerGrapheDesContrats` prend l'union des `composes` de l'hôte et de ses entrées de `pieces`, et refuse une source vers une dépendance dont la clé, le type ou les valeurs diffèrent du contrat de cette dépendance (point 7). `refusDuGrapheDesContrats` rend ces refus avec leur point, et liste à part les sources dont le contrat de la dépendance manque au graphe : le résultat est alors incomplet, sans refus. `refusDeLaPileDesPieces` et `PROFONDEUR_MAXIMALE_DES_PIECES` (12) rendent le refus de la pile de résolution et sa borne. `resoudreSource` cherche désormais le slot visé dans la vue de chaque variante, plus dans la seule structure de référence, et rend `propriete-absente` quand le propriétaire suivant ne publie pas la prop visée. `slotDuProprietaire`, `memeForme` et `versionAuMoins` sont publiés. Un contrat antérieur à la 15.0 et le graphe des contrats 14.0 gardent leur sortie. Geste dans un module : aucun, le moteur et le schéma servi restent en 14.0.
+
+Décidé par le mainteneur (P22, lot 3.3c).
+
 ## 0.18.12
 
 ### ajout

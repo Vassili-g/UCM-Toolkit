@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as lecteur from "../src/lecteurs/variant-views.mjs";
-import { contratDeBase15, contratImbrique15, contratRiche15 } from "./banc/contrats-15.mjs";
+import { boite, contratDeBase15, contratImbrique15, contratRiche15, contratSigne15, variante } from "./banc/contrats-15.mjs";
 import { CAS_CONFORMES } from "./banc/cas-conformes.mjs";
 
 const ouvrir = (c, options = {}) => lecteur.resoudreVueDuVariant(c, c.variants[0], options).pieces[0].resolution;
@@ -326,4 +326,28 @@ test("le défaut d'un échange propre de l'hôte ne remplace pas l'icône que le
   const signe = (r) => r.vue.structure.children.find((s) => s.slot === "signe");
   assert.equal(signe(lecteur.resoudreVueDuVariant(c, c.variants[0])).composes, "Avant");
   assert.equal(signe(lecteur.resoudreVueDuVariant(c, c.variants[0], { valeurs: { motif: "Regle" } })).composes, "Regle");
+});
+
+test("une source dont le slot n'existe que dans une partie des variantes se résout (exposition partielle, perte L6)", () => {
+  const c = contratDeBase15();
+  // La structure de référence est celle du variant qui ne pose pas la pièce : le slot ne vit que dans la vue de 1:1.
+  c.viewStructures.h0 = boite();
+  c.variantViews.h0 = { structure: "h0" };
+  c.structure = { view: "h0" };
+  c.variants.push(variante("1:9", undefined, "h0"));
+  assert.equal(lecteur.slotAuChemin(lecteur.projectionDeReference(c), ["volet"]), undefined);
+  assert.equal(lecteur.resoudreSource(c, "visible").contrat.name, ".Volet");
+  assert.equal(ouvrir(c, { valeurs: { visible: false } }).values.visible, false, "la valeur du code atteint la pièce");
+});
+
+test("une source vers une dépendance posée dans une partie des variantes de la pièce se résout", () => {
+  const c = CAS_CONFORMES.find((x) => x.id === "codex-Q-dependance-exposee").contrat();
+  c.viewStructures.p0 = boite();
+  c.variantViews.p0 = { structure: "p0" };
+  c.pieces.Coque.structure.view = "p0";
+  c.pieces.Coque.variants.push(variante("2:9", undefined, "p0"));
+  const signe = contratSigne15();
+  assert.equal(lecteur.resoudreSource(c, "motif").nonResolu, "dependance-indisponible");
+  assert.equal(lecteur.resoudreSource(c, "motif", { Signe: signe }).contrat, signe);
+  assert.equal(lecteur.resoudreSource(c, "motif", { Signe: signe }).prop, "motif");
 });
