@@ -137,6 +137,17 @@ export function contratDeLaPiece(contrat, cle) {
   };
 }
 
+/** Niveaux du chemin déplié, hôte et cadres compris, au-delà desquels une occurrence est refusée (§2.12, étape 9). */
+export const PROFONDEUR_MAXIMALE_DES_PIECES = 12;
+
+/** Codes que portent les refus de la pile : un lecteur lit le code, jamais le message. */
+const CODE_CYCLE_DE_PIECES = "cycle-de-pieces";
+const CODE_PROFONDEUR_DEPLIEE = "profondeur-depliee";
+
+function refusDeLaPile(code, message, champs = {}) {
+  return Object.assign(new Error(message), { code, ...champs });
+}
+
 /** Joint les identifiants d'instances et de liaisons avec un seul I initial. */
 export function joindreNodeIds(parent, enfant) {
   return `I${parent.replace(/^I/, "")};${enfant.replace(/^I/, "")}`;
@@ -209,7 +220,33 @@ export function slotAuChemin(arbre, chemin) {
   return slot;
 }
 
-/** Suit chaque source depuis son propriétaire, y compris dans un contrat autonome. */
+/**
+ * Le slot d'une adresse, cherché dans la structure de référence puis dans la vue
+ * de chaque variante : un slot posé dans une partie des variantes seulement
+ * (exposition partielle) n'existe pas toujours dans la structure de référence.
+ */
+export function slotDuProprietaire(proprietaire, chemin) {
+  const arbres = [
+    projectionDeReference(proprietaire),
+    ...(Array.isArray(proprietaire?.variants) ? proprietaire.variants : [])
+      .map((variant) => vueExacteDuVariant(proprietaire, variant)?.structure),
+  ];
+  for (const arbre of arbres) {
+    const slot = slotAuChemin(arbre, chemin);
+    if (slot) return slot;
+  }
+  return undefined;
+}
+
+/**
+ * Suit chaque source depuis son propriétaire, y compris dans un contrat autonome.
+ *
+ * `nonResolu` dit pourquoi la chaîne s'arrête : `cycle-de-sources`, `source-absente`
+ * (la prop de départ ou le slot que la source vise n'existe pas),
+ * `propriete-absente` (le slot est joint, mais le propriétaire suivant ne publie pas
+ * la prop visée) ou `dependance-indisponible` (le contrat de la dépendance manque à
+ * `dependances`). `parcours` garde chaque couple propriétaire et prop atteint.
+ */
 export function resoudreSource(contrat, prop, dependances = {}) {
   const visites = new Map();
   const facades = new Map();
@@ -222,12 +259,11 @@ export function resoudreSource(contrat, prop, dependances = {}) {
     deja.add(cle);
     visites.set(proprietaire, deja);
     const definition = proprietaire?.props?.[cle];
-    if (!definition) return { nonResolu: "source-absente", parcours };
+    if (!definition) return { nonResolu: parcours.length > 0 ? "propriete-absente" : "source-absente", parcours };
     parcours.push({ contrat: proprietaire, prop: cle });
     if (!definition.source) return { contrat: proprietaire, prop: cle, parcours };
     const source = definition.source;
-    const arbre = projectionDeReference(proprietaire);
-    const slot = slotAuChemin(arbre, source.slotPath);
+    const slot = slotDuProprietaire(proprietaire, source.slotPath);
     if (slot?.piece) {
       const entree = proprietaire.pieces?.[slot.piece];
       // Une entrée garde la même façade sur toute la chaîne, pour détecter une boucle.
@@ -468,7 +504,7 @@ function joindreLesRenvois(renvois, parent) {
 function ouvrirOccurrence(racine, cle, renvoi, options, contexte) {
   const entree = racine.pieces?.[cle];
   if (!entree) throw new Error(`pièce absente : ${cle}`);
-  if (contexte.pile.includes(entree)) throw new Error(`cycle de pièces : ${cle}`);
+  if (contexte.pile.includes(entree)) throw refusDeLaPile(CODE_CYCLE_DE_PIECES, `cycle de pièces : ${cle}`, { piece: cle });
   const contrat = contratDeLaPiece(racine, cle);
   const citee = contrat.variants.find((v) => v.nodeId === renvoi.variant);
   if (!citee) return { nonResolu: "selection-non-unique", contrat, pieces: [] };
@@ -517,7 +553,9 @@ function deplierLaResolution(racine, resolution, options, contexte) {
     if (source.nonResolu === "cycle-de-sources") throw new Error("cycle de sources");
   }
   const visiter = (slot, chemin, profondeur) => {
-    if (profondeur > 12) throw new Error("profondeur dépliée supérieure à 12");
+    if (profondeur > PROFONDEUR_MAXIMALE_DES_PIECES) {
+      throw refusDeLaPile(CODE_PROFONDEUR_DEPLIEE, `profondeur dépliée supérieure à ${PROFONDEUR_MAXIMALE_DES_PIECES}`);
+    }
     if (slot.piece) {
       const reference = (donnee.pieces ?? []).find((r) => meme(r.slotPath, chemin));
       if (!reference) throw new Error(`renvoi absent : ${cleDuChemin(chemin)}`);
@@ -550,4 +588,21 @@ function deplierLaResolution(racine, resolution, options, contexte) {
   delete resolution.liaisonsInterieures;
   delete resolution.imposesInterieurs;
   return resolution;
+}
+
+/**
+ * Ce que la pile des occurrences refuse pour un variant : un cycle de pièces, ou
+ * un chemin déplié de plus de `PROFONDEUR_MAXIMALE_DES_PIECES` niveaux (§2.12,
+ * étape 9). Rend `undefined` quand la pile n'a rien à refuser, y compris quand la
+ * résolution échoue pour une autre cause (renvoi ou vue absents), qui relève
+ * d'un autre point de la validation.
+ */
+export function refusDeLaPileDesPieces(contrat, variant) {
+  try {
+    resoudreVueDuVariant(contrat, variant);
+  } catch (erreur) {
+    if (erreur?.code === CODE_CYCLE_DE_PIECES) return { refus: "cycle", piece: erreur.piece };
+    if (erreur?.code === CODE_PROFONDEUR_DEPLIEE) return { refus: "profondeur", maximum: PROFONDEUR_MAXIMALE_DES_PIECES };
+  }
+  return undefined;
 }

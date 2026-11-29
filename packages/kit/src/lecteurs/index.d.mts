@@ -83,6 +83,19 @@ declare module "@ucm-kit/core/lecteurs" {
     documents: ReadonlyArray<{ chemin: string; contrat: unknown }>,
   ): Map<string, string[]>;
 
+  /**
+   * Les refus numérotés de la 15.0 que le graphe tranche (points 7 d'une source
+   * vers une dépendance, 9 et 12 du §2.13), avec le document et le chemin du
+   * champ. `incomplets` liste les sources dont le contrat de la dépendance manque
+   * au graphe : ce ne sont ni des refus ni des validations réussies.
+   */
+  export function refusDuGrapheDesContrats(
+    documents: ReadonlyArray<{ chemin: string; contrat: unknown }>,
+  ): {
+    refus: Array<{ point: number; document: string; chemin: string }>;
+    incomplets: Array<{ point: number; document: string; chemin: string }>;
+  };
+
   /** Les adresses que les échantillons visent, vérifiées contre l'arbre publié. */
   export function validerAdressesDEchantillons(
     documents: ReadonlyArray<{ chemin: string; contrat: unknown }>,
@@ -170,7 +183,7 @@ declare module "@ucm-kit/core/lecteurs" {
     contrat?: unknown;
     prop?: string;
     parcours: { contrat: unknown; prop: string }[];
-    nonResolu?: "source-absente" | "dependance-indisponible" | "cycle-de-sources";
+    nonResolu?: "source-absente" | "propriete-absente" | "dependance-indisponible" | "cycle-de-sources";
   }
   export interface ResolutionDeVue {
     contrat: unknown;
@@ -200,8 +213,27 @@ declare module "@ucm-kit/core/lecteurs" {
     fonds: { cle: string; chemins: string[][] }[],
   ): { nature: "page" | "indetermine" } | { nature: "cle"; cle: string };
   export function resoudreSource(contrat: unknown, prop: string, dependances?: Record<string, unknown>): ResolutionDeSource;
+  /** Le slot d'une adresse, cherché dans la structure de référence puis dans la vue de chaque variante. */
+  export function slotDuProprietaire(proprietaire: unknown, chemin: string[]): unknown;
+  /** Deux props de même type et de mêmes valeurs. */
+  export function memeForme(gauche: unknown, droite: unknown): boolean;
+  /** Vrai si la version déclarée par le contrat atteint la majeure et la mineure données. */
+  export function versionAuMoins(contrat: unknown, majeureAttendue: number, mineureAttendue: number): boolean;
   export function resoudreOccurrence(contrat: unknown, cle: string, renvoi: unknown, options?: OptionsDeResolution): ResolutionDeVue;
   export function resoudreVueDuVariant(contrat: unknown, variant: unknown, options?: OptionsDeResolution): ResolutionDeVue;
+
+  /** Niveaux du chemin déplié, hôte et cadres compris, au-delà desquels une occurrence est refusée (§2.12, étape 9). */
+  export const PROFONDEUR_MAXIMALE_DES_PIECES: 12;
+
+  /**
+   * Ce que la pile des occurrences refuse pour un variant : un cycle de pièces, ou
+   * un chemin déplié au-delà de la borne. `undefined` quand rien n'est refusé, y
+   * compris quand la résolution échoue pour une autre cause.
+   */
+  export function refusDeLaPileDesPieces(
+    contrat: unknown,
+    variant: unknown,
+  ): { refus: "cycle"; piece: string } | { refus: "profondeur"; maximum: number } | undefined;
 
   /** Les dépendances composées d'un variant, dans l'ordre de son arbre. */
   export function compositionsExactesDuVariant(contrat: unknown, variant: unknown): unknown[];

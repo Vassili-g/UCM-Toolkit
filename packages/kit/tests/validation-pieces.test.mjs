@@ -1,43 +1,47 @@
 /**
- * La validation d'un contrat 15.0 : forme, analyse du texte et échantillons de
- * pièces (FORME-CONTRAT-15, §2.13, points 1 à 8, 10, 11 et 13 à 16, et §2.10, que
+ * La validation d'un contrat 15.0 : forme, analyse du texte, échantillons de
+ * pièces, graphe et sources (FORME-CONTRAT-15, §2.13, points 1 à 16, et §2.10, que
  * la table de 1.11 rattache au point 3).
  *
- * Les contrats viennent du banc, sans fixture commitée.
- *
- * Restent au lot suivant : le graphe et les identifiants imbriqués (3.3c, points 9
- * et 12) et la validation d'une source contre le contrat public de sa dépendance.
+ * Les contrats viennent du banc, sans fixture commitée. Le point 7 d'une source vers
+ * une dépendance se juge au graphe des contrats, qui seul voit plusieurs contrats :
+ * les mutations de `MUTATIONS_DU_GRAPHE` passent par `refusDuGrapheDesContrats`, les
+ * autres, points 9 et 12 compris, par `refusDesPieces`.
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import * as validation from "../src/lecteurs/validation-contrat.mjs";
+import * as graphe from "../src/lecteurs/validation-graphe-contrats.mjs";
 import { CAS_CONFORMES } from "./banc/cas-conformes.mjs";
-import { BASES_15, contrat15 } from "./banc/contrats-15.mjs";
+import { BASES_15, boite, contrat15, contratSigne15, slotPiece } from "./banc/contrats-15.mjs";
 import { MUTATIONS } from "./banc/mutations.mjs";
 
 const { champsInvalidesDuContrat } = validation;
 const refusDuContrat = (contrat) => validation.refusDesPieces?.(contrat) ?? [];
 const refusDuTexte = (texte) => validation.clesRepeteesDuTexte?.(texte) ?? [];
 
-/** Les mutations que le lot 3.3c juge : sources vers une dépendance. */
-const MUTATIONS_DES_AUTRES_LOTS = new Set([
+/** Le graphe des contrats : l'hôte, avec ses dépendances autonomes quand la mutation en donne. */
+const refusDuGraphe = (contrat, dependances = []) => graphe.refusDuGrapheDesContrats?.([
+  { chemin: "hote.json", contrat },
+  ...dependances.map((dependance) => ({ chemin: `${dependance.name}.json`, contrat: dependance })),
+]) ?? { refus: [], incomplets: [] };
+
+/** Les mutations que le graphe juge : les sources vers une dépendance. */
+const MUTATIONS_DU_GRAPHE = new Set([
   "source-prop-publique-absente",
   "source-dependance-type-faux",
 ]);
 
-const POINTS_DU_LOT = new Set([1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 13, 14, 15, 16]);
+const POINTS_DU_LOT = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
 
-const refusees = MUTATIONS.filter((m) => (
-  m.autorite === "kit"
-  && POINTS_DU_LOT.has(m.verdict.refus)
-  && !MUTATIONS_DES_AUTRES_LOTS.has(m.id)
-));
+const refusees = MUTATIONS.filter((m) => m.autorite === "kit" && POINTS_DU_LOT.has(m.verdict.refus));
 const admises = MUTATIONS.filter((m) => m.verdict.admis);
 
-test("le lot joue 57 mutations refusées et 2 admises", () => {
-  assert.equal(refusees.length, 57);
+test("le lot joue 63 mutations refusées et 2 admises", () => {
+  assert.equal(refusees.length, 63);
+  assert.equal(refusees.filter((m) => MUTATIONS_DU_GRAPHE.has(m.id)).length, MUTATIONS_DU_GRAPHE.size);
   assert.equal(admises.length, 2);
   for (const point of POINTS_DU_LOT) {
     const comptees = refusees.filter((m) => m.verdict.refus === point).length;
@@ -51,12 +55,25 @@ function contratMute(mutation) {
   return contrat;
 }
 
-for (const mutation of refusees.filter((m) => !m.muterTexte)) {
+for (const mutation of refusees.filter((m) => !m.muterTexte && !MUTATIONS_DU_GRAPHE.has(m.id))) {
   test(`mutation ${mutation.id} : refusée au point ${mutation.verdict.refus}`, () => {
     const contrat = contratMute(mutation);
     const points = refusDuContrat(contrat).map((refus) => refus.point);
     assert.ok(points.includes(mutation.verdict.refus), `points rendus : ${JSON.stringify(points)}`);
     assert.ok(champsInvalidesDuContrat(contrat).length > 0, "le contrat n'est pas refusé");
+  });
+}
+
+for (const mutation of refusees.filter((m) => MUTATIONS_DU_GRAPHE.has(m.id))) {
+  test(`mutation ${mutation.id} : refusée au point ${mutation.verdict.refus}, au graphe`, () => {
+    const contrat = contratMute(mutation);
+    const points = refusDuGraphe(contrat, mutation.dependances?.()).refus.map((refus) => refus.point);
+    assert.ok(points.includes(mutation.verdict.refus), `points rendus : ${JSON.stringify(points)}`);
+    const erreurs = graphe.validerGrapheDesContrats([
+      { chemin: "hote.json", contrat },
+      ...(mutation.dependances?.() ?? []).map((dependance) => ({ chemin: `${dependance.name}.json`, contrat: dependance })),
+    ]);
+    assert.ok(erreurs.get("hote.json").length > 0, "le graphe ne dit rien du refus");
   });
 }
 
@@ -91,6 +108,7 @@ for (const [nom, fabrique] of BASES) {
     const contrat = fabrique();
     assert.deepEqual(refusDuContrat(contrat), []);
     assert.deepEqual(champsInvalidesDuContrat(contrat), []);
+    assert.deepEqual(refusDuGraphe(contrat).refus, []);
   });
 }
 
@@ -240,4 +258,151 @@ test("un échantillon de pièce n'est jamais jugé sur un contrat 14.0", () => {
   contrat.samples[cle].pieces = [{ slotPath: ["inconnu"], args: { x: true } }, { slotPath: ["inconnu"] }];
   assert.deepEqual(champsInvalidesDuContrat(contrat), avant);
   assert.deepEqual(refusDuContrat(contrat), []);
+});
+
+const pointsDuContrat = (contrat) => refusDuContrat(contrat).map((refus) => refus.point);
+const documentsDe = (...contrats) => contrats.map((contrat) => ({ chemin: `${contrat.name}.json`, contrat }));
+
+test("un cas refusé aux points 9 et 12 l'est sur le contrat seul", () => {
+  const refuses = CAS_CONFORMES.filter((cas) => cas.attendu === "refus" && [9, 12].includes(cas.point));
+  assert.deepEqual(refuses.map((cas) => cas.id), ["A05-boucle-indirecte"]);
+  for (const cas of refuses) assert.ok(pointsDuContrat(cas.contrat()).includes(cas.point), cas.id);
+});
+
+test("un cycle de pièces se refuse sur A dans B dans A, et une pièce répétée n'en est pas un", () => {
+  const cycle = CAS_CONFORMES.find((cas) => cas.id === "A05-boucle-indirecte").contrat();
+  const refus = refusDuContrat(cycle);
+  assert.ok(refus.some((r) => r.point === 9 && r.chemin === "variants[0]"), JSON.stringify(refus));
+  assert.ok(champsInvalidesDuContrat(cycle).includes("variants[0]"), "la validation du contrat seul le refuse");
+  assert.ok(!pointsDuContrat(BASES_15.imbrique()).includes(9), "une pièce dans une pièce n'est pas un cycle");
+  assert.ok(!pointsDuContrat(BASES_15.riche()).includes(9), "deux occurrences de la même pièce ne sont pas un cycle");
+});
+
+/**
+ * Une chaîne de `niveaux` slots au-dessus du slot de la pièce, dont la vue n'a plus de
+ * slot : le slot de la pièce est au niveau `niveaux + 2` du chemin déplié, l'hôte
+ * comptant pour 1 (FORME-CONTRAT-15, §2.12, étape 9).
+ */
+function contratEnChaine(niveaux) {
+  const contrat = BASES_15.base();
+  let slot = contrat.viewStructures.h.children[0];
+  for (let i = 0; i < niveaux; i++) slot = { slot: `cadre${i}`, children: [slot] };
+  contrat.viewStructures.h.children = [slot];
+  const chemin = [...Array.from({ length: niveaux }, (_, i) => `cadre${niveaux - 1 - i}`), "volet"];
+  contrat.variants[0].pieces[0].slotPath = chemin;
+  contrat.props.visible.source.slotPath = structuredClone(chemin);
+  delete contrat.viewStructures.p.children;
+  return contrat;
+}
+
+test("une chaîne dépliée de 12 niveaux est admise, de 13 niveaux elle est refusée au point 9", () => {
+  assert.deepEqual(refusDuContrat(contratEnChaine(10)), []);
+  const refus = refusDuContrat(contratEnChaine(11));
+  assert.deepEqual(refus.map((r) => r.point), [9]);
+  assert.equal(refus[0].chemin, "variants[0]");
+});
+
+test("un identifiant imbriqué à deux I est refusé au point 12, avec son chemin", () => {
+  const contrat = BASES_15.imbrique();
+  contrat.variants[0].pieces[0].pieces[0].nodeId = "I1:2;I2:2";
+  assert.deepEqual(refusDuContrat(contrat), [
+    { point: 12, chemin: "variants[0].pieces[0].pieces[0].nodeId" },
+  ]);
+  contrat.variants[0].pieces[0].pieces[0].nodeId = "I1:2;2:2";
+  assert.deepEqual(refusDuContrat(contrat), []);
+});
+
+test("la chaîne d'un renvoi à deux niveaux d'imbrication prolonge celle de son parent immédiat", () => {
+  const contrat = CAS_CONFORMES.find((cas) => cas.id === "A05-boucle-indirecte").contrat();
+  const profond = contrat.variants[0].pieces[0].pieces[0].pieces[0];
+  assert.equal(profond.nodeId, "I1:2;3:2;2:2");
+  assert.ok(!refusDuContrat(contrat).some((r) => r.point === 12));
+  profond.nodeId = "I1:2;2:2";
+  assert.ok(refusDuContrat(contrat).some((r) => r.point === 12 && r.chemin === "variants[0].pieces[0].pieces[0].pieces[0].nodeId"));
+});
+
+test("un renvoi direct d'une variante de pièce garde un identifiant sans chaîne", () => {
+  const contrat = BASES_15.riche();
+  assert.equal(contrat.pieces.Segment.variants[0].pieces[0].nodeId, "2:3");
+  assert.deepEqual(refusDuContrat(contrat), []);
+  delete contrat.pieces.Segment.variants[0].pieces[0].nodeId;
+  assert.deepEqual(pointsDuContrat(contrat), [12]);
+});
+
+test("une source vers une dépendance se juge contre son contrat public", () => {
+  const cas = CAS_CONFORMES.find((c) => c.id === "codex-Q-dependance-exposee");
+  assert.deepEqual(refusDuGraphe(cas.contrat(), [contratSigne15()]), { refus: [], incomplets: [] });
+  const sansMotif = contratSigne15();
+  delete sansMotif.props.motif;
+  assert.deepEqual(refusDuGraphe(cas.contrat(), [sansMotif]).refus.map((r) => [r.point, r.chemin]), [[7, "pieces.Coque.props.motif.source.prop"]]);
+  const autresValeurs = contratSigne15();
+  autresValeurs.props.motif.values = ["etoile"];
+  assert.deepEqual(refusDuGraphe(cas.contrat(), [autresValeurs]).refus.map((r) => [r.point, r.chemin]), [[7, "pieces.Coque.props.motif.type"]]);
+});
+
+test("une source vers une dépendance absente du graphe rend un résultat incomplet, sans refus", () => {
+  for (const id of ["source-prop-publique-absente", "source-dependance-type-faux"]) {
+    const mutation = MUTATIONS.find((m) => m.id === id);
+    const resultat = refusDuGraphe(contratMute(mutation));
+    assert.deepEqual(resultat.refus, [], id);
+    assert.deepEqual(resultat.incomplets.map((i) => [i.point, i.document, i.chemin]), [[7, "hote.json", "pieces.Coque.props.motif.source"]], id);
+  }
+  const ambigu = [contratSigne15(), { ...contratSigne15(), props: {} }];
+  const cas = CAS_CONFORMES.find((c) => c.id === "codex-Q-dependance-exposee").contrat();
+  const resultat = refusDuGraphe(cas, ambigu);
+  assert.deepEqual(resultat.refus, [], "deux contrats du même nom ne forment pas un graphe sans ambiguïté");
+  assert.equal(resultat.incomplets.length, 1);
+});
+
+test("le graphe prend l'union des composes de l'hôte et de ses pièces", () => {
+  const aurore = CAS_CONFORMES.find((c) => c.id === "codex-Q-dependance-exposee").contrat();
+  assert.deepEqual(aurore.composes ?? [], [], "l'hôte ne pose aucune dépendance lui-même");
+  const absent = graphe.validerGrapheDesContrats(documentsDe(aurore));
+  assert.ok(absent.get("Aurore.json").some((message) => message.includes("« Signe »") && /aucun contrat local/.test(message)));
+  assert.deepEqual(graphe.validerGrapheDesContrats(documentsDe(aurore, contratSigne15())).get("Aurore.json"), []);
+
+  const signe = contratSigne15();
+  signe.composes = [{ component: "Aurore", figmaLayer: "Aurore" }];
+  signe.viewStructures.h = boite([{ slot: "aurore", figmaLayer: "Aurore", composes: "Aurore" }]);
+  signe.viewComposes = { c: [{ component: "Aurore", figmaLayer: "Aurore" }] };
+  signe.variantViews.h = { structure: "h", composes: "c" };
+  const erreurs = graphe.validerGrapheDesContrats(documentsDe(aurore, signe));
+  for (const document of ["Aurore.json", "Signe.json"]) {
+    assert.ok(erreurs.get(document).some((message) => /Cycle de composition/.test(message) && message.includes("Aurore → Signe")), document);
+  }
+});
+
+test("un contrat 14.0 et le graphe des contrats 14.0 gardent leur sortie", () => {
+  const lire = (nom) => JSON.parse(readFileSync(new URL(`../fixtures/contrats/14.0/${nom}.contract.json`, import.meta.url), "utf8"));
+  const documents = documentsDe(lire("Alert"), lire("Button"));
+  const erreurs = graphe.validerGrapheDesContrats(documents);
+  assert.deepEqual([...erreurs.values()].flat(), []);
+  assert.deepEqual(refusDuGraphe(documents[1].contrat, [documents[0].contrat]), { refus: [], incomplets: [] });
+
+  // Les champs de la 15.0 ne se lisent pas sur une 14.0 : ni cycle, ni identifiant, ni source.
+  const button = lire("Button");
+  button.pieces = {
+    Autre: { name: ".Autre", nodeId: "1:1", variants: [], composes: [{ component: "Absent", figmaLayer: "x" }], props: { p: { type: "boolean", source: { slotPath: ["x"], component: "Absent", prop: "p" } } } },
+  };
+  button.variants[0].pieces = [{ slotPath: ["zz"], nodeId: "", pieces: [{ slotPath: ["zz"], nodeId: "I9;I9" }] }];
+  const apres = graphe.validerGrapheDesContrats(documentsDe(button, lire("Alert")));
+  assert.deepEqual([...apres.values()].flat(), []);
+  assert.deepEqual(refusDuGraphe(button, [lire("Alert")]), { refus: [], incomplets: [] });
+  assert.deepEqual(refusDuContrat(button), []);
+});
+
+test("une source vers une dépendance se juge aussi quand son slot n'est posé que dans une partie des variantes", () => {
+  const partiel = () => {
+    const contrat = CAS_CONFORMES.find((c) => c.id === "codex-Q-dependance-exposee").contrat();
+    contrat.viewStructures.p0 = boite();
+    contrat.variantViews.p0 = { structure: "p0" };
+    contrat.pieces.Coque.structure.view = "p0";
+    contrat.pieces.Coque.variants.push({ nodeId: "2:9", view: "p0", figmaName: "Coque sans signe" });
+    return contrat;
+  };
+  assert.deepEqual(refusDuGraphe(partiel(), [contratSigne15()]), { refus: [], incomplets: [] });
+  const sansMotif = contratSigne15();
+  delete sansMotif.props.motif;
+  assert.deepEqual(refusDuGraphe(partiel(), [sansMotif]).refus.map((r) => [r.point, r.chemin]), [[7, "pieces.Coque.props.motif.source.prop"]]);
+  assert.equal(refusDuGraphe(partiel()).incomplets.length, 1);
 });

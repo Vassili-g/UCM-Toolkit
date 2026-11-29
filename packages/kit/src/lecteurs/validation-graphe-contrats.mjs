@@ -7,11 +7,38 @@
  */
 import { codeIdentifier } from "@ucm-kit/core/format";
 import { validerAdressesDEchantillons } from "./validation-echantillons.mjs";
-import { compositionsExactesDuVariant, vueExacteDuVariant } from "./variant-views.mjs";
+import { memeForme, versionAuMoins } from "./validation-contrat.mjs";
+import {
+  compositionsExactesDuVariant,
+  contratDeLaPiece,
+  resoudreSource,
+  vueExacteDuVariant,
+} from "./variant-views.mjs";
 
 /** Vrai pour un objet JSON, mais pas pour un tableau ni `null`. */
 function estObjet(valeur) {
   return Boolean(valeur) && typeof valeur === "object" && !Array.isArray(valeur);
+}
+
+/** Vrai pour une chaîne renseignée. */
+function estTexte(valeur) {
+  return typeof valeur === "string" && valeur.trim() !== "";
+}
+
+/** Vrai pour un contrat qui déclare la 15.0 ou plus : lui seul porte des pièces. */
+function porteDesPieces(contrat) {
+  return versionAuMoins(contrat, 15, 0);
+}
+
+/** Les entrées de `pieces` d'un contrat 15.0, sous leur clé. */
+function entreesDePieces(contrat) {
+  if (!porteDesPieces(contrat) || !estObjet(contrat?.pieces)) return [];
+  return Object.entries(contrat.pieces).filter(([, entree]) => estObjet(entree));
+}
+
+/** Les dépendances que posent les pièces d'un contrat : `composes` de chaque entrée (§2.8). */
+function composesDesPieces(contrat) {
+  return entreesDePieces(contrat).flatMap(([, entree]) => (Array.isArray(entree.composes) ? entree.composes : []));
 }
 
 /** Relève les composants nommés par les slots, dans l'ordre des calques. */
@@ -109,10 +136,13 @@ function indexerParNom(documents, erreurs) {
 /** Vérifie les entrées `composes`, leurs cibles et leur miroir dans les slots. */
 function validerDependances(documents, parNom, erreurs) {
   for (const { chemin, contrat } of documents) {
-    const dependances = Array.isArray(contrat?.composes) ? contrat.composes : [];
+    const propres = Array.isArray(contrat?.composes) ? contrat.composes : [];
+    // Le graphe voit aussi les dépendances des pièces : `Icon` n'est jamais une
+    // dépendance de l'hôte seul. Le miroir des slots ne compare que `composes` de l'hôte.
+    const dependances = [...propres, ...composesDesPieces(contrat)];
     const composantsDeclares = [];
 
-    for (const dependance of dependances) {
+    for (const [rang, dependance] of dependances.entries()) {
       const malFormee = (
         !estObjet(dependance)
         || typeof dependance.component !== "string"
@@ -136,7 +166,7 @@ function validerDependances(documents, parNom, erreurs) {
         continue;
       }
 
-      composantsDeclares.push(dependance.component);
+      if (rang < propres.length) composantsDeclares.push(dependance.component);
       if (!parNom.has(dependance.component)) {
         ajouter(
           erreurs,
@@ -215,7 +245,10 @@ function validerCycles(parNom, erreurs) {
     if (!document) return;
     positions.set(nom, actives.length);
     actives.push(nom);
-    const composes = Array.isArray(document.contrat?.composes) ? document.contrat.composes : [];
+    const composes = [
+      ...(Array.isArray(document.contrat?.composes) ? document.contrat.composes : []),
+      ...composesDesPieces(document.contrat),
+    ];
     pile.push({ nom, composes, suivante: 0 });
   };
 
@@ -241,18 +274,72 @@ function validerCycles(parNom, erreurs) {
 }
 
 /**
- * Vérifie les dépendances entre tous les contrats co-localisés.
+ * Les sources d'un propriétaire vers une dépendance, jugées contre le contrat
+ * public de cette dépendance (§2.13, point 7).
  *
- * Invariants : un nom possède un seul contrat, chaque cible existe, les slots
- * et `composes` annoncent la même séquence, et le graphe reste acyclique.
- *
- * L'adressabilité des échantillons est une question distincte : « ce que la
- * maquette montre est-il atteignable ? » plutôt que « le graphe est-il sain ? » :
- * et vit dans `validation-echantillons.mjs`. Elle a besoin du même index par nom,
- * et le reçoit d'ici plutôt que de le reconstruire.
+ * Le propriétaire est l'hôte ou une entrée de `pieces`, chaque source relative à
+ * lui (§2.5). `resoudreSource` suit la source jusqu'au contrat autonome de la
+ * dépendance, que le graphe lui donne : la clé publique, le type et les valeurs
+ * se comparent à lui, l'hôte ne recopie rien d'elle. Une dépendance que le graphe
+ * n'a pas, ou qu'il a deux fois, laisse le résultat incomplet : rien n'est refusé,
+ * et rien n'est validé non plus. Un saut qui échoue avant la dépendance (slot
+ * absent) relève du contrat seul.
  */
-export function validerGrapheDesContrats(documents) {
+function validerLesSourcesVersDesDependances(document, dependances, refuser, incompleter) {
+  const { contrat } = document;
+  const proprietaires = [
+    ["", contrat],
+    ...entreesDePieces(contrat).map(([cle]) => [`pieces.${cle}.`, contratDeLaPiece(contrat, cle)]),
+  ];
+  for (const [prefixe, proprietaire] of proprietaires) {
+    for (const [nom, prop] of Object.entries(estObjet(proprietaire?.props) ? proprietaire.props : {})) {
+      const source = estObjet(prop) ? prop.source : undefined;
+      if (!estObjet(source) || !estTexte(source.component)) continue;
+      const chemin = `${prefixe}props.${nom}`;
+      const resolution = resoudreSource(proprietaire, nom, dependances);
+      const saut = resolution.parcours[1];
+      if (saut) {
+        if (!memeForme(prop, saut.contrat?.props?.[saut.prop])) {
+          refuser(
+            7,
+            `${chemin}.type`,
+            `« ${chemin} » n’a pas le type et les valeurs de la propriété « ${source.prop} » de « ${source.component} ».`,
+          );
+        }
+      } else if (resolution.nonResolu === "dependance-indisponible") {
+        incompleter(7, `${chemin}.source`);
+      } else if (resolution.nonResolu === "propriete-absente") {
+        refuser(
+          7,
+          `${chemin}.source.prop`,
+          `La source de « ${chemin} » vise « ${source.prop} », que le contrat de « ${source.component} » ne publie pas.`,
+        );
+      }
+    }
+  }
+}
+
+/** Les règles du graphe que la 15.0 ajoute, sur chaque contrat qui la déclare. */
+function validerLesPiecesDuGraphe(documents, parNom, noter) {
+  // Une dépendance dont le nom a deux contrats n'est pas désignée : elle reste indisponible.
+  const dependances = Object.fromEntries(
+    [...parNom].filter(([, liste]) => liste.length === 1).map(([nom, [seul]]) => [nom, seul.contrat]),
+  );
+  for (const document of documents) {
+    if (!porteDesPieces(document.contrat)) continue;
+    validerLesSourcesVersDesDependances(
+      document,
+      dependances,
+      (point, chemin, message) => noter.refuser(document, point, chemin, message),
+      (point, chemin) => noter.incompleter(document, point, chemin),
+    );
+  }
+}
+
+function analyserLeGraphe(documents) {
   const erreurs = new Map(documents.map(({ chemin }) => [chemin, []]));
+  const refus = [];
+  const incomplets = [];
   const parNom = indexerParNom(documents, erreurs);
   validerDependances(documents, parNom, erreurs);
   validerAdressesDEchantillons(
@@ -260,6 +347,53 @@ export function validerGrapheDesContrats(documents) {
     parNom,
     (chemin, message) => ajouter(erreurs, chemin, message),
   );
+  validerLesPiecesDuGraphe(documents, parNom, {
+    refuser(document, point, chemin, message) {
+      if (!refus.some((r) => r.point === point && r.document === document.chemin && r.chemin === chemin)) {
+        refus.push({ point, document: document.chemin, chemin });
+      }
+      ajouter(erreurs, document.chemin, message);
+    },
+    incompleter(document, point, chemin) {
+      incomplets.push({ point, document: document.chemin, chemin });
+    },
+  });
   validerCycles(parNom, erreurs);
-  return erreurs;
+  return { erreurs, refus, incomplets };
+}
+
+/**
+ * Vérifie les dépendances entre tous les contrats co-localisés.
+ *
+ * Invariants : un nom possède un seul contrat, chaque cible existe, les slots
+ * et `composes` annoncent la même séquence, et le graphe reste acyclique. Pour
+ * un contrat 15.0, les dépendances sont l'union de `composes` de l'hôte et de
+ * celles de ses pièces.
+ *
+ * L'adressabilité des échantillons est une question distincte : « ce que la
+ * maquette montre est-il atteignable ? » plutôt que « le graphe est-il sain ? » :
+ * et vit dans `validation-echantillons.mjs`. Elle a besoin du même index par nom,
+ * et le reçoit d'ici plutôt que de le reconstruire.
+ *
+ * Le point 7 de la 15.0 pour une source vers une dépendance se dit ici aussi, en
+ * messages : lui seul exige plusieurs contrats. `refusDuGrapheDesContrats` rend les
+ * mêmes refus avec leur point. Les points 9 et 12 se jugent sur le contrat seul, dans
+ * `refusDesPieces`.
+ */
+export function validerGrapheDesContrats(documents) {
+  return analyserLeGraphe(documents).erreurs;
+}
+
+/**
+ * Les refus numérotés de la 15.0 que le graphe tranche (point 7, source vers une
+ * dépendance), et ce qu'il n'a pas pu juger.
+ *
+ * `refus` liste `{ point, document, chemin }` : le chemin du document, puis celui
+ * du champ dans son JSON. `incomplets` liste les sources vers une dépendance dont
+ * le contrat manque au graphe, avec la même forme : ce n'est pas un refus, et ce
+ * n'est pas une validation réussie de cette source (§2.5).
+ */
+export function refusDuGrapheDesContrats(documents) {
+  const { refus, incomplets } = analyserLeGraphe(documents);
+  return { refus, incomplets };
 }

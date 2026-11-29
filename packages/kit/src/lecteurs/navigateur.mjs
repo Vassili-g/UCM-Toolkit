@@ -9,10 +9,10 @@
  * de pur n'en manque, rien de ce qui lit le disque n'y entre.
  */
 export { VERSION_CONTRAT_MINIMALE, VERSION_CONTRAT_MAXIMALE, verdictDeVersion } from "./version-contrat.mjs";
-export { champsInvalidesDuContrat, clesRepeteesDuTexte, refusDesPieces } from "./validation-contrat.mjs";
-export { validerGrapheDesContrats } from "./validation-graphe-contrats.mjs";
+export { champsInvalidesDuContrat, clesRepeteesDuTexte, memeForme, refusDesPieces, versionAuMoins } from "./validation-contrat.mjs";
+export { refusDuGrapheDesContrats, validerGrapheDesContrats } from "./validation-graphe-contrats.mjs";
 export { cheminsRefusesDesEchantillonsDePieces, validerAdressesDEchantillons } from "./validation-echantillons.mjs";
-export { contratDeLaPiece, resoudreSource, joindreNodeIds, fondDesPeintures, resoudreOccurrence, resoudreVueDuVariant, vueExacteDuVariant, compositionsExactesDuVariant, projectionDeReference, slotAuChemin, nomFigmaDuVariant, nodeIdDeLiaison, messagesDExport } from "./variant-views.mjs";
+export { contratDeLaPiece, resoudreSource, joindreNodeIds, fondDesPeintures, resoudreOccurrence, resoudreVueDuVariant, refusDeLaPileDesPieces, slotDuProprietaire, PROFONDEUR_MAXIMALE_DES_PIECES, vueExacteDuVariant, compositionsExactesDuVariant, projectionDeReference, slotAuChemin, nomFigmaDuVariant, nodeIdDeLiaison, messagesDExport } from "./variant-views.mjs";
 export { sansEchantillon, collecterReferences } from "./references-token.mjs";
 export { erreursTypesTypographiques } from "./typography-token-types.mjs";
 export { indexerTokensDtcg, nomsCssDesTokens, refusDesNomsCss, cheminDeReference, referencesAbsentes } from "./tokens-dtcg.mjs";

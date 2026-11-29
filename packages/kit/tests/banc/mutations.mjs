@@ -3,6 +3,7 @@ import {
   contratAvecEchantillon15,
   contratDeBase15,
   contratImbrique15,
+  contratSigne15,
   perte,
   renvoi,
   slotPiece,
@@ -23,6 +24,8 @@ import {
  *   (§2.13, dernier paragraphe).
  * - `note` dit pourquoi le point est un rattachement : le §2.13 ne numérote pas
  *   ce refus.
+ * - `dependances`, quand il existe, rend les contrats autonomes que le graphe
+ *   reçoit avec l'hôte : une source vers une dépendance se juge contre eux (point 7).
  *
  * 58 entrées viennent du stress test et de la contre-expertise (`source:
  * "stress-test"`), 15 de la confrontation (`source: "confrontation"`). Les
@@ -154,8 +157,8 @@ export const MUTATIONS = [
   entree("source-component-sur-piece", cas("codex-Q-source-deux-niveaux"), (c) => { c.props.format.source.component = "Coque"; }, refus(7), "kit"),
   entree("source-component-absent", cas("codex-Q-dependance-exposee"), (c) => { delete c.pieces.Coque.props.motif.source.component; }, refus(7), "kit"),
   entree("source-component-faux", cas("codex-Q-dependance-exposee"), (c) => { c.pieces.Coque.props.motif.source.component = "Autre"; }, refus(7), "kit"),
-  entree("source-prop-publique-absente", cas("codex-Q-dependance-exposee"), (c) => { c.pieces.Coque.props.motif.source.prop = "absente"; }, refus(7), "kit"),
-  entree("source-dependance-type-faux", cas("codex-Q-dependance-exposee"), (c) => { c.pieces.Coque.props.motif.type = "boolean"; }, refus(7), "kit"),
+  entree("source-prop-publique-absente", cas("codex-Q-dependance-exposee"), (c) => { c.pieces.Coque.props.motif.source.prop = "absente"; }, refus(7), "kit", { dependances: () => [contratSigne15()] }),
+  entree("source-dependance-type-faux", cas("codex-Q-dependance-exposee"), (c) => { c.pieces.Coque.props.motif.type = "boolean"; }, refus(7), "kit", { dependances: () => [contratSigne15()] }),
   ...["double", "absente"].map((suite) =>
     entree(`variante-${suite}-perte-retiree`, cas(`codex-Q-variante-${suite}`), (c) => {
       delete c.meta.diagnostics;

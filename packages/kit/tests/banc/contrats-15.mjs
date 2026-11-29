@@ -275,6 +275,21 @@ export function contratRiche15() {
   });
 }
 
+/**
+ * Contrat autonome de la dépendance `Signe`, que `Aurore` (cas
+ * `codex-Q-dependance-exposee`) pose dans sa pièce `.Coque`. Sa prop publique
+ * `motif` est celle que la source de `.Coque` doit retrouver (§2.5).
+ */
+export function contratSigne15() {
+  return contrat15({
+    name: "Signe",
+    props: { motif: { type: "enum", values: ["etoile", "lune"], default: "etoile" } },
+    viewStructures: { h: boite() },
+    variantViews: { h: { structure: "h" } },
+    variants: [variante("1:1", {}, "h")],
+  });
+}
+
 /** Les contrats de base des mutations, par nom. */
 export const BASES_15 = {
   base: contratDeBase15,
