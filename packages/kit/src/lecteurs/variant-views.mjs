@@ -200,7 +200,7 @@ function appliquerLaBoite(racine, slot) {
   return resultat;
 }
 
-function slotAuChemin(arbre, chemin) {
+export function slotAuChemin(arbre, chemin) {
   let slot = arbre;
   for (const cle of chemin) {
     slot = slot?.children?.find((enfant) => enfant.slot === cle);

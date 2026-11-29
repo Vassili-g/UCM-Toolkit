@@ -1,4 +1,8 @@
 import {
+  CODE_APPARIEMENT_AMBIGU,
+  CODE_SELECTION_NON_UNIQUE,
+} from "@ucm-kit/core/format";
+import {
   boite,
   contrat15,
   entree,
@@ -213,6 +217,7 @@ export const CAS_CONFORMES = [
         perte(
           "variants[0].pieces[0]",
           "fills du second calque Texte : deux calques frères portent ce nom, l'appariement de Figma n'est pas certain.",
+          { code: CODE_APPARIEMENT_AMBIGU },
         ),
       ],
     }),
@@ -1110,10 +1115,12 @@ export const CAS_CONFORMES = [
         perte(
           "variants[0].pieces[0]",
           "Sélection non unique pour une coordonnée atteignable (sélection).",
+          { code: CODE_SELECTION_NON_UNIQUE },
         ),
         perte(
           "variants[1].pieces[0]",
           "Sélection non unique pour une coordonnée atteignable (sélection).",
+          { code: CODE_SELECTION_NON_UNIQUE },
         ),
       ],
     }),
@@ -1228,10 +1235,12 @@ export const CAS_CONFORMES = [
         perte(
           "variants[0].pieces[0]",
           "Sélection non unique pour une coordonnée atteignable (sélection).",
+          { code: CODE_SELECTION_NON_UNIQUE },
         ),
         perte(
           "variants[1].pieces[0]",
           "Sélection non unique pour une coordonnée atteignable (sélection).",
+          { code: CODE_SELECTION_NON_UNIQUE },
         ),
       ],
     }),
@@ -3159,6 +3168,7 @@ export const CAS_CONFORMES = [
         perte(
           "variants[0].pieces[0]",
           "La sélection size=medium ne désigne aucune variante. Aucune variante ne peut être choisie.",
+          { code: CODE_SELECTION_NON_UNIQUE },
         ),
       ],
     }),
@@ -3213,10 +3223,12 @@ export const CAS_CONFORMES = [
         perte(
           "variants[0].pieces[0]",
           "La sélection size=large atteint deux variantes de rendus différents. Aucune variante ne peut être choisie.",
+          { code: CODE_SELECTION_NON_UNIQUE },
         ),
         perte(
           "variants[1].pieces[0]",
           "La sélection size=large atteint deux variantes de rendus différents. Aucune variante ne peut être choisie.",
+          { code: CODE_SELECTION_NON_UNIQUE },
         ),
       ],
     }),
@@ -3271,10 +3283,12 @@ export const CAS_CONFORMES = [
         perte(
           "variants[0].pieces[0]",
           "La sélection size=large atteint deux identités de variante. Aucune variante ne peut être choisie.",
+          { code: CODE_SELECTION_NON_UNIQUE },
         ),
         perte(
           "variants[1].pieces[0]",
           "La sélection size=large atteint deux identités de variante. Aucune variante ne peut être choisie.",
+          { code: CODE_SELECTION_NON_UNIQUE },
         ),
       ],
     }),

@@ -168,10 +168,14 @@ export const MUTATIONS = [
     }, refus(14), "kit", { note: SANS_POINT_PERTE }),
   ),
   entree("perte-width-ne-couvre-pas-selection", cas("codex-Q-variante-absente"), (c) => {
-    for (const d of c.meta.diagnostics) d.message = "width manque dans ce renvoi.";
+    for (const d of c.meta.diagnostics) {
+      d.code = "UCM_PORTABLE_PROJECTION_WARNING";
+      d.message = "width manque dans ce renvoi.";
+    }
   }, refus(14), "kit", { note: SANS_POINT_PERTE }),
-  entree("perte-width-ne-couvre-pas-swap", cas("codex-Q-swap-illisible"), (c) => {
-    for (const d of c.meta.diagnostics) d.message = "width manque dans ce renvoi.";
+  // §2.13 point 6 : seule une perte qui vise le renvoi excuse l'échange non nommé. Une perte ailleurs ne le couvre pas.
+  entree("perte-hors-renvoi-ne-couvre-pas-swap", cas("codex-Q-swap-illisible"), (c) => {
+    for (const d of c.meta.diagnostics) d.contractPath = "variants[0]";
   }, refus(6), "kit"),
 
   // Limites : ce que le JSON décodé ne montre plus, ou ce qu'une chaîne d'identifiants prouve.

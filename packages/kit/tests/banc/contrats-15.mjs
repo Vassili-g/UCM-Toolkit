@@ -19,6 +19,19 @@ function copie(valeur) {
 }
 
 /**
+ * Pose `figmaName` sur les variantes qui n'en ont pas, comme le moteur le publie :
+ * les étiquettes des axes (`Axe=valeur`), ou le nom du composant sans axe.
+ */
+function nommerLesVariantes(variantes, nomDuComposant) {
+  for (const variante of Array.isArray(variantes) ? variantes : []) {
+    if (typeof variante?.figmaName === "string") continue;
+    const axes = Object.entries(variante?.values ?? {}).map(([axe, valeur]) => `${axe}=${valeur}`);
+    variante.figmaName = axes.join(", ") || nomDuComposant;
+  }
+  return variantes;
+}
+
+/**
  * Vue d'un composant : flux en ligne, dimensions au contenu, enfants et champs
  * en plus. `champs` remplace `layout` et `sizing` quand il les donne.
  */
@@ -45,7 +58,7 @@ export function variante(nodeId, valeurs, vue, champs = {}) {
 
 /** Entrée de `pieces` (§2.2). `structure` : `{ view, variantAxes? }`. */
 export function entree(name, nodeId, structure, variants, champs = {}) {
-  return { name, nodeId, ...copie(champs), variants, structure };
+  return { name, nodeId, ...copie(champs), variants: nommerLesVariantes(variants, name), structure };
 }
 
 /** Perte de projection (§2.11) à son chemin du JSON publié. */
@@ -95,6 +108,7 @@ export function contrat15(champs = {}) {
     rendering: { roles: {} },
     ...reste,
   };
+  nommerLesVariantes(contrat.variants, contrat.name);
   return pertes ? avecPertes(contrat, pertes) : contrat;
 }
 

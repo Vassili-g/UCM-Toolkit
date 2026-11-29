@@ -6,11 +6,20 @@
  * pour interpréter sans ambiguïté la version déclarée.
  */
 
-import { isTokenReference } from "@ucm-kit/core/format";
 import {
+  CODE_APPARIEMENT_AMBIGU,
+  CODE_SELECTION_NON_UNIQUE,
+  codeIdentifier,
+  isTokenReference,
+} from "@ucm-kit/core/format";
+import {
+  contratDeLaPiece,
   messagesDExport,
   nomFigmaDuVariant,
   projectionDeReference,
+  resoudreOccurrence,
+  resoudreSource,
+  slotAuChemin,
   vueExacteDuVariant,
 } from "./variant-views.mjs";
 
@@ -1045,17 +1054,20 @@ function validerEchantillons(contrat, invalides, capacites) {
     return;
   }
   const utilisees = new Set();
-  for (const [index, variant] of (Array.isArray(contrat.variants) ? contrat.variants : []).entries()) {
-    const cle = variant?.sample;
-    if (cle === undefined) continue;
-    if (!estTexte(cle) || !Object.hasOwn(contrat.samples, cle)) {
-      invalides.push(`variants[${index}].sample`);
-      continue;
+  // Un échantillon se cite depuis une variante de l'hôte ou d'une pièce.
+  for (const [prefixe, variants] of variantsDesProprietaires(contrat, capacites)) {
+    for (const [index, variant] of variants.entries()) {
+      const cle = variant?.sample;
+      if (cle === undefined) continue;
+      if (!estTexte(cle) || !Object.hasOwn(contrat.samples, cle)) {
+        invalides.push(`${prefixe}variants[${index}].sample`);
+        continue;
+      }
+      utilisees.add(cle);
     }
-    utilisees.add(cle);
   }
   for (const cle of Object.keys(contrat.samples)) {
-    if (!utilisees.has(cle)) invalides.push(`samples.${cle}`);
+    if (!utilisees.has(cle)) signalerUnOrphelin(invalides, `samples.${cle}`, capacites);
   }
   if (!capacites?.remplacements103) return;
   for (const [cle, echantillon] of Object.entries(contrat.samples)) {
@@ -1098,7 +1110,8 @@ function validerRemplacements(composes, prefixe, invalides) {
 
 function validerVersion8(contrat, invalides, capacites, formeDuSizing) {
   validerPropsV8(contrat?.props, invalides);
-  if (capacites.echantillons102) validerEchantillons(contrat, invalides, capacites);
+  // Les catalogues appartiennent à la racine : l'hôte les juge seul, une entrée de pièce non.
+  if (capacites.echantillons102 && !capacites.entree) validerEchantillons(contrat, invalides, capacites);
   const version9 = versionMajeure(contrat) >= 9;
   // Sans axe, la 11.0 n'écrit pas `variantAxes` : un `COMPONENT` seul n'a rien
   // à nommer, et l'absence dit exactement cela.
@@ -1110,7 +1123,7 @@ function validerVersion8(contrat, invalides, capacites, formeDuSizing) {
   const signatures = new Set();
   const vuesUtilisees = new Set();
 
-  if (version9 && estObjet(contrat?.variantViews)) {
+  if (version9 && estObjet(contrat?.variantViews) && !capacites.entree) {
     for (const viewId of Object.keys(contrat.variantViews)) {
       // La vue est résolue avant d'être validée : depuis la 11.0 elle n'est
       // qu'un jeu de renvois, et c'est l'arbre au bout du renvoi qui se contrôle.
@@ -1119,7 +1132,10 @@ function validerVersion8(contrat, invalides, capacites, formeDuSizing) {
         invalides.push(`variantViews.${viewId}`);
         continue;
       }
-      validerVueExacte(contrat, vue, `variantViews.${viewId}`, invalides, capacites, formeDuSizing);
+      // Une vue de pièce se juge contre les icônes de sa pièce, non contre celles de l'hôte.
+      for (const juge of jugesDeLaVue(contrat, viewId, capacites)) {
+        validerVueExacte(juge, vue, `variantViews.${viewId}`, invalides, capacites, formeDuSizing);
+      }
     }
   }
 
@@ -1193,9 +1209,11 @@ function validerVersion8(contrat, invalides, capacites, formeDuSizing) {
     }
   }
 
-  if (version9 && estObjet(contrat?.variantViews)) {
+  if (version9 && estObjet(contrat?.variantViews) && !capacites.entree) {
+    // Avec des pièces, une vue se cite aussi depuis une variante de pièce ou un renvoi.
+    const citees = capacites.pieces150 ? capacites.usages.vues : vuesUtilisees;
     for (const viewId of Object.keys(contrat.variantViews)) {
-      if (!vuesUtilisees.has(viewId)) invalides.push(`variantViews.${viewId}`);
+      if (!citees.has(viewId)) signalerUnOrphelin(invalides, `variantViews.${viewId}`, capacites);
     }
   }
 
@@ -1249,11 +1267,15 @@ function validerVersion8(contrat, invalides, capacites, formeDuSizing) {
       ? contrat.propertyBindingDefinitions
       : {};
     const definitionsUtilisees = new Set();
-    for (const [definitionId, definition] of Object.entries(definitions)) {
+    for (const [definitionId, definition] of capacites.entree ? [] : Object.entries(definitions)) {
+      // Une définition vise la prop du propriétaire dont une variante la lie.
+      const proprietaires = capacites.pieces150
+        ? capacites.usages.definitions.get(definitionId) ?? [contrat]
+        : [contrat];
       if (
         !estObjet(definition)
         || !estTexte(definition.prop)
-        || !Object.hasOwn(contrat.props ?? {}, definition.prop)
+        || proprietaires.some((proprietaire) => !Object.hasOwn(proprietaire.props ?? {}, definition.prop))
         || !estTexte(definition.figmaPropName)
         || !new Set(["visible", "characters", "mainComponent"]).has(definition.target)
         || !Array.isArray(definition.figmaPath)
@@ -1277,9 +1299,10 @@ function validerVersion8(contrat, invalides, capacites, formeDuSizing) {
         else definitionsUtilisees.add(binding.definition);
       }
     }
-    for (const definitionId of Object.keys(definitions)) {
-      if (!definitionsUtilisees.has(definitionId)) {
-        invalides.push(`propertyBindingDefinitions.${definitionId}`);
+    const citees = capacites.pieces150 ? capacites.usages.definitions : definitionsUtilisees;
+    for (const definitionId of capacites.entree ? [] : Object.keys(definitions)) {
+      if (!citees.has(definitionId)) {
+        signalerUnOrphelin(invalides, `propertyBindingDefinitions.${definitionId}`, capacites);
       }
     }
   } else {
@@ -1301,6 +1324,8 @@ function validerVersion8(contrat, invalides, capacites, formeDuSizing) {
     }
   }
 
+  // Les pertes d'une pièce vivent dans les métadonnées de l'hôte : l'entrée n'a pas de `meta`.
+  if (capacites.entree) return;
   const diagnostics = Array.isArray(contrat?.meta?.diagnostics)
     ? contrat.meta.diagnostics
     : [];
@@ -1602,7 +1627,7 @@ function validerEffet(effet, prefixe, invalides) {
  * text style. L'existence du renvoi et les entrées orphelines de `viewEffects`
  * relèvent de `CATALOGUES_DE_VUES_11`.
  */
-function validerEffets140(contrat, invalides) {
+function validerEffets140(contrat, invalides, contexte) {
   const effets140 = versionAuMoins(contrat, 14, 0);
   const styles = contrat?.effectStyles;
   const catalogue = contrat?.viewEffects;
@@ -1652,7 +1677,7 @@ function validerEffets140(contrat, invalides) {
     }
   }
   for (const cle of Object.keys(estObjet(styles) ? styles : {})) {
-    if (!stylesCites.has(cle)) invalides.push(`effectStyles.${cle}`);
+    if (!stylesCites.has(cle)) signalerUnOrphelin(invalides, `effectStyles.${cle}`, contexte);
   }
 }
 
@@ -1686,7 +1711,7 @@ function validerOpacite140(contrat, invalides) {
   }
 }
 
-function champsInvalidesDeLaFormeCanonique(contrat) {
+function champsInvalidesDeLaFormeCanonique(contrat, contexte) {
   const invalides = [];
   const requis = [
     ["name", estTexte],
@@ -1716,6 +1741,12 @@ function champsInvalidesDeLaFormeCanonique(contrat) {
   );
   const referenceStructure = contrat?.structure?.view;
   if (estTexte(referenceStructure)) utilises.viewStructures.add(referenceStructure);
+  // La structure de référence d'une pièce est aussi une entrée du catalogue.
+  if (contexte.pieces) {
+    for (const entree of Object.values(estObjet(contrat?.pieces) ? contrat.pieces : {})) {
+      if (estTexte(entree?.structure?.view)) utilises.viewStructures.add(entree.structure.view);
+    }
+  }
 
   for (const [viewId, renvois] of Object.entries(
     estObjet(contrat?.variantViews) ? contrat.variantViews : {},
@@ -1746,7 +1777,9 @@ function champsInvalidesDeLaFormeCanonique(contrat) {
   for (const [catalogue, references] of Object.entries(utilises)) {
     const entrees = estObjet(contrat?.[catalogue]) ? Object.keys(contrat[catalogue]) : [];
     for (const reference of entrees) {
-      if (!references.has(reference)) invalides.push(`${catalogue}.${reference}`);
+      if (!references.has(reference)) {
+        signalerUnOrphelin(invalides, `${catalogue}.${reference}`, { refus: contexte.refus });
+      }
     }
   }
   if (
@@ -1771,9 +1804,563 @@ function champsInvalidesDeLaFormeCanonique(contrat) {
   validerPlacement120(contrat, invalides);
   validerKeyRoles120(contrat, invalides);
   validerTypographie130(contrat, invalides);
-  validerEffets140(contrat, invalides);
+  validerEffets140(contrat, invalides, contexte);
   validerOpacite140(contrat, invalides);
   return invalides;
+}
+
+/** Métadonnées d'export que seule la racine porte : une entrée de pièce n'a pas de `meta`. */
+const METADONNEES_DE_LA_RACINE = new Set(["meta.exportedAt", "meta.figma", "meta.coverage"]);
+
+/** Un chemin qui désigne un catalogue de la racine garde son adresse, même rendu par une entrée. */
+const CHEMIN_DE_CATALOGUE = /^(variantViews|view[A-Z]\w*|propertyBindingDefinitions|textStyles|effectStyles|samples)(\.|\[|$)/;
+
+/** Champs de flux intérieur, que la racine de la vue d'une pièce porte et que son slot ne porte jamais (§2.3). */
+const CHAMPS_DE_FLUX_INTERIEUR = [
+  "layout", "justifyContent", "alignItems", "wrap", "gap", "rowGap", "columnGap",
+  "padding", "radius", "columns", "rows", "columnSizes", "rowSizes",
+];
+
+/** Profondeur dépliée au-delà de laquelle le point 9 refuse (lot 3.3c) : le relevé s'y arrête. */
+const PROFONDEUR_DES_PIECES = 12;
+
+/** Plafond des combinaisons d'axes qu'un renvoi explore pour le point 14. */
+const COMBINAISONS_MAXIMALES = 4096;
+
+/** Code d'une perte de projection, que l'export publie avec `coverage.portable` à `partial`. */
+const CODE_DE_PERTE = "UCM_PORTABLE_PROJECTION_WARNING";
+
+/**
+ * Une entrée de catalogue que rien ne cite (point 10).
+ *
+ * Elle reste un chemin invalide pour tous les lecteurs ; `refus` reçoit en plus
+ * le point, quand l'appelant le collecte.
+ */
+function signalerUnOrphelin(invalides, chemin, contexte) {
+  invalides.push(chemin);
+  contexte?.refus?.push({ point: 10, chemin });
+}
+
+/** Les variantes de l'hôte, puis celles de chaque pièce quand le contrat en pose. */
+function variantsDesProprietaires(contrat, capacites) {
+  const groupes = [["", Array.isArray(contrat?.variants) ? contrat.variants : []]];
+  if (!capacites?.pieces150) return groupes;
+  for (const [cle, entree] of Object.entries(estObjet(contrat?.pieces) ? contrat.pieces : {})) {
+    if (estObjet(entree)) groupes.push([`pieces.${cle}.`, Array.isArray(entree.variants) ? entree.variants : []]);
+  }
+  return groupes;
+}
+
+/** Les contrats contre lesquels une vue se juge : l'hôte, ou la pièce dont une variante ou un renvoi la cite. */
+function jugesDeLaVue(contrat, viewId, capacites) {
+  const proprietaires = capacites.pieces150 ? capacites.usages.vues.get(viewId) : undefined;
+  if (!proprietaires?.size) return [contrat];
+  return [...proprietaires].map((cle) => (cle === null ? contrat : contratDeLaPiece(contrat, cle)));
+}
+
+/**
+ * Chaque variante de l'hôte et des pièces, puis chaque renvoi à toute profondeur.
+ *
+ * Un renvoi se lit dans la vue de son porteur (variante ou renvoi parent) : le
+ * slot de ce chemin nomme la pièce, donc l'entrée dont il décrit l'occurrence.
+ * Un cycle de pièces arrête le parcours sans refus, que le point 9 prononcera.
+ */
+function indexerLesPieces(contrat) {
+  const entrees = estObjet(contrat?.pieces) ? contrat.pieces : {};
+  const facades = new Map();
+  const facade = (cle) => {
+    if (!facades.has(cle)) facades.set(cle, contratDeLaPiece(contrat, cle));
+    return facades.get(cle);
+  };
+  const renvois = [];
+  const porteurs = [];
+  const parcourir = (proprietaire, cleProprietaire, porteur, chemin, vue, pile) => {
+    const arbre = vue?.structure;
+    porteurs.push({ porteur, chemin, arbre, proprietaire, cleProprietaire });
+    for (const [index, renvoi] of (Array.isArray(porteur.pieces) ? porteur.pieces : []).entries()) {
+      if (!estObjet(renvoi)) continue;
+      const cheminDuRenvoi = `${chemin}.pieces[${index}]`;
+      const slot = Array.isArray(renvoi.slotPath) ? slotAuChemin(arbre, renvoi.slotPath) : undefined;
+      const cle = estTexte(slot?.piece) && estObjet(entrees[slot.piece]) ? slot.piece : undefined;
+      const vueDuRenvoi = estTexte(renvoi.view) ? vueExacteDuVariant(contrat, renvoi) : undefined;
+      renvois.push({ renvoi, chemin: cheminDuRenvoi, proprietaire, cleProprietaire, slot, cle, vue: vueDuRenvoi });
+      if (cle && !pile.includes(cle) && pile.length < PROFONDEUR_DES_PIECES) {
+        parcourir(facade(cle), cle, renvoi, cheminDuRenvoi, vueDuRenvoi, [...pile, cle]);
+      }
+    }
+  };
+  for (const [index, variant] of (Array.isArray(contrat?.variants) ? contrat.variants : []).entries()) {
+    if (estObjet(variant)) parcourir(contrat, null, variant, `variants[${index}]`, vueExacteDuVariant(contrat, variant), []);
+  }
+  for (const [cle, entree] of Object.entries(entrees)) {
+    if (!estObjet(entree)) continue;
+    for (const [index, variant] of (Array.isArray(entree.variants) ? entree.variants : []).entries()) {
+      if (!estObjet(variant)) continue;
+      parcourir(facade(cle), cle, variant, `pieces.${cle}.variants[${index}]`, vueExacteDuVariant(contrat, variant), [cle]);
+    }
+  }
+  return { renvois, porteurs, facade };
+}
+
+/**
+ * Ce que les variantes de l'hôte, des pièces et leurs renvois citent : les vues
+ * (avec la pièce qui les cite) et les définitions de liaison (avec le contrat dont
+ * elles visent les props).
+ */
+function usagesDuContrat(contrat) {
+  const index = indexerLesPieces(contrat);
+  const vues = new Map();
+  const definitions = new Map();
+  const citerUneVue = (vue, cle) => {
+    if (!estTexte(vue)) return;
+    if (!vues.has(vue)) vues.set(vue, new Set());
+    vues.get(vue).add(cle);
+  };
+  const citerLesLiaisons = (variant, proprietaire) => {
+    for (const liaison of Array.isArray(variant?.bindings) ? variant.bindings : []) {
+      if (!estTexte(liaison?.definition)) continue;
+      const deja = definitions.get(liaison.definition) ?? [];
+      if (!deja.includes(proprietaire)) definitions.set(liaison.definition, [...deja, proprietaire]);
+    }
+  };
+  for (const variant of Array.isArray(contrat?.variants) ? contrat.variants : []) {
+    citerUneVue(variant?.view, null);
+    citerLesLiaisons(variant, contrat);
+  }
+  for (const [cle, entree] of Object.entries(estObjet(contrat?.pieces) ? contrat.pieces : {})) {
+    if (!estObjet(entree)) continue;
+    for (const variant of Array.isArray(entree.variants) ? entree.variants : []) {
+      citerUneVue(variant?.view, cle);
+      citerLesLiaisons(variant, index.facade(cle));
+    }
+  }
+  for (const { renvoi, cle } of index.renvois) citerUneVue(renvoi.view, cle ?? null);
+  return { vues, definitions, index };
+}
+
+/** Les adresses des slots `piece` d'un arbre, à toute profondeur. */
+function cheminsDesSlotsDePiece(children, prefixe = [], resultat = new Set()) {
+  for (const child of Array.isArray(children) ? children : []) {
+    if (!estObjet(child) || !estTexte(child.slot)) continue;
+    const chemin = [...prefixe, child.slot];
+    if (child.piece !== undefined) resultat.add(JSON.stringify(chemin));
+    cheminsDesSlotsDePiece(child.children, chemin, resultat);
+  }
+  return resultat;
+}
+
+/** Le slot d'une adresse, cherché dans la structure de référence puis dans la vue de chaque variante. */
+function slotDuProprietaire(proprietaire, chemin) {
+  const arbres = [
+    projectionDeReference(proprietaire),
+    ...(Array.isArray(proprietaire?.variants) ? proprietaire.variants : [])
+      .map((variant) => vueExacteDuVariant(proprietaire, variant)?.structure),
+  ];
+  for (const arbre of arbres) {
+    const slot = slotAuChemin(arbre, chemin);
+    if (slot) return slot;
+  }
+  return undefined;
+}
+
+/** Les clés de peinture qu'une vue place à une adresse qui existe, d'un côté (`fills` ou `strokes`). */
+function clesPlaceesParLaVue(vue, cote) {
+  const slots = cheminsDeSlots(vue?.structure?.children);
+  const groupe = estObjet(vue?.paintPlacements?.[cote]) ? vue.paintPlacements[cote] : {};
+  return Object.entries(groupe)
+    .filter(([, chemins]) => Array.isArray(chemins) && chemins.some((chemin) => (
+      Array.isArray(chemin) && (chemin.length === 0 || slots.has(JSON.stringify(chemin)))
+    )))
+    .map(([cle]) => cle)
+    .sort();
+}
+
+/** Axes qu'un renvoi peut faire changer : ceux que le propriétaire expose à ce slot, et l'axe d'états de la pièce. */
+function axesAtteignables(proprietaire, facade, slotPath) {
+  const axes = new Map();
+  const variantAxes = Array.isArray(facade?.structure?.variantAxes) ? facade.structure.variantAxes : [];
+  for (const prop of Object.values(estObjet(proprietaire?.props) ? proprietaire.props : {})) {
+    const source = prop?.source;
+    if (!estObjet(source) || source.component !== undefined) continue;
+    if (JSON.stringify(source.slotPath) !== JSON.stringify(slotPath)) continue;
+    const cible = facade?.props?.[source.prop];
+    if (
+      estObjet(cible)
+      && cible.type === "enum"
+      && cible.source === undefined
+      && variantAxes.includes(source.prop)
+      && Array.isArray(cible.values)
+    ) axes.set(source.prop, cible.values);
+  }
+  const etats = facade?.stateModel;
+  if (estTexte(etats?.axis) && variantAxes.includes(etats.axis) && estObjet(etats.states)) {
+    axes.set(etats.axis, Object.keys(etats.states));
+  }
+  return axes;
+}
+
+/** Les coordonnées que prend la pièce quand chaque axe atteignable prend chacune de ses valeurs. */
+function* combinaisonsDAxes(axes, depart) {
+  const entrees = [...axes.entries()];
+  let produites = 0;
+  const descendre = function* (rang, courante) {
+    if (rang === entrees.length) {
+      produites += 1;
+      yield courante;
+      return;
+    }
+    const [axe, valeurs] = entrees[rang];
+    for (const valeur of valeurs) {
+      if (produites >= COMBINAISONS_MAXIMALES) return;
+      yield* descendre(rang + 1, { ...courante, [axe]: valeur });
+    }
+  };
+  yield* descendre(0, depart);
+}
+
+/** Deux props de même type et de mêmes valeurs. */
+const memeForme = (gauche, droite) => (
+  gauche?.type === droite?.type && JSON.stringify(gauche?.values) === JSON.stringify(droite?.values)
+);
+
+/** Préfixe le chemin d'une entrée de pièce, sauf s'il désigne un catalogue de la racine. */
+const cheminDeLEntree = (base, chemin) => (CHEMIN_DE_CATALOGUE.test(chemin) ? chemin : `${base}.${chemin}`);
+
+/**
+ * Les refus de la forme 15.0 (FORME-CONTRAT-15, §2.13) que le contrat seul tranche
+ * en forme : points 1 à 8, 11 et 14 à 16. Le point 10 passe par les contrôles de
+ * catalogue, les points 9 et 12 par le graphe (lot 3.3c), le point 13 par le texte.
+ *
+ * Chaque pièce se juge aussi comme un contrat de la 14.0, avec les catalogues de la
+ * racine : la façade de lecture lui prête ses catalogues, pas ses métadonnées.
+ * Rend les chemins refusés, et note chaque refus dans `contexte.refus`.
+ */
+function validerLesPieces(contrat, contexte) {
+  const invalides = [];
+  const refuser = (point, chemin) => {
+    invalides.push(chemin);
+    if (!contexte.refus.some((refus) => refus.point === point && refus.chemin === chemin)) {
+      contexte.refus.push({ point, chemin });
+    }
+  };
+  const { renvois, porteurs, facade } = contexte.usages.index;
+  if (contrat.pieces !== undefined && !estObjet(contrat.pieces)) invalides.push("pieces");
+  const entrees = estObjet(contrat.pieces) ? contrat.pieces : {};
+  const structures = estObjet(contrat.viewStructures) ? contrat.viewStructures : {};
+  const vues = estObjet(contrat.variantViews) ? contrat.variantViews : {};
+  const diagnostics = Array.isArray(contrat.meta?.diagnostics) ? contrat.meta.diagnostics : [];
+  // Une perte se reconnaît à son code et à son chemin, jamais à son message.
+  const perteDuRenvoi = (chemin, code) => diagnostics.some((diagnostic) => (
+    estObjet(diagnostic) && diagnostic.contractPath === chemin && diagnostic.code === code
+  ));
+
+  // Points 4, 8 et 11, puis chaque pièce lue comme un contrat de la 14.0.
+  const cleDeLHote = codeIdentifier(typeof contrat.name === "string" ? contrat.name : "");
+  if (contrat.structure?.sizes !== undefined) refuser(11, "structure.sizes");
+  for (const [cle, entree] of Object.entries(entrees)) {
+    const base = `pieces.${cle}`;
+    if (!estObjet(entree)) {
+      invalides.push(base);
+      continue;
+    }
+    if (!estTexte(entree.name) || cle !== codeIdentifier(entree.name) || cle === cleDeLHote) refuser(8, base);
+    if (entree.structure?.sizes !== undefined) refuser(11, `${base}.structure.sizes`);
+    if (!estTexte(entree.nodeId)) invalides.push(`${base}.nodeId`);
+    if (!estTexte(entree.structure?.view) || !Object.hasOwn(structures, entree.structure.view)) {
+      invalides.push(`${base}.structure.view`);
+    }
+    const nodeIds = new Set();
+    for (const [index, variant] of (Array.isArray(entree.variants) ? entree.variants : []).entries()) {
+      if (estTexte(variant?.nodeId) && nodeIds.has(variant.nodeId)) refuser(4, `${base}.variants[${index}].nodeId`);
+      nodeIds.add(variant?.nodeId);
+    }
+    const piece = facade(cle);
+    const locaux = lireLeContrat(formeCanonique(piece), GRAMMAIRE_PIVOT, {
+      refus: contexte.refus, pieces: true, entree: cle,
+    });
+    validerKeyRoles120(piece, locaux);
+    for (const chemin of locaux) invalides.push(cheminDeLEntree(base, chemin));
+  }
+
+  // Point 1 : le slot d'une pièce.
+  const verifierLesSlots = (slots, chemin) => {
+    for (const [index, slot] of (Array.isArray(slots) ? slots : []).entries()) {
+      if (!estObjet(slot)) continue;
+      const cheminDuSlot = `${chemin}[${index}]`;
+      if (slot.piece !== undefined) {
+        if (!estTexte(slot.piece) || !Object.hasOwn(entrees, slot.piece)) refuser(1, `${cheminDuSlot}.piece`);
+        if (slot.composes !== undefined) refuser(1, `${cheminDuSlot}.composes`);
+        if (slot.children !== undefined) refuser(1, `${cheminDuSlot}.children`);
+        for (const champ of CHAMPS_DE_FLUX_INTERIEUR) {
+          if (slot[champ] !== undefined && slot[champ] !== null) refuser(1, `${cheminDuSlot}.${champ}`);
+        }
+      }
+      verifierLesSlots(slot.children, `${cheminDuSlot}.children`);
+    }
+  };
+  for (const [vue, structure] of Object.entries(structures)) {
+    verifierLesSlots(structure?.children, `viewStructures.${vue}.children`);
+  }
+
+  // Point 3 : les renvois d'un porteur couvrent exactement les slots `piece` de sa vue.
+  for (const { porteur, chemin, arbre } of porteurs) {
+    if (porteur.pieces !== undefined && !Array.isArray(porteur.pieces)) {
+      refuser(3, `${chemin}.pieces`);
+      continue;
+    }
+    if (!arbre) continue;
+    const attendus = cheminsDesSlotsDePiece(arbre.children);
+    const vus = new Set();
+    for (const [index, renvoi] of (porteur.pieces ?? []).entries()) {
+      const signature = JSON.stringify(renvoi?.slotPath);
+      if (vus.has(signature) || !attendus.has(signature)) refuser(3, `${chemin}.pieces[${index}].slotPath`);
+      vus.add(signature);
+    }
+    if ([...attendus].some((attendu) => !vus.has(attendu))) refuser(3, `${chemin}.pieces`);
+  }
+
+  // Points 2, 4, 5 et 6 : chaque renvoi, jugé contre l'entrée que son slot nomme.
+  const atteintes = new Set();
+  for (const { renvoi, chemin, cle, vue } of renvois) {
+    if (cle) {
+      atteintes.add(cle);
+      const variantes = Array.isArray(facade(cle).variants) ? facade(cle).variants : [];
+      if (!estTexte(renvoi.variant) || !variantes.some((variant) => variant?.nodeId === renvoi.variant)) {
+        refuser(4, `${chemin}.variant`);
+      }
+    }
+    if (!estTexte(renvoi.view) || !Object.hasOwn(vues, renvoi.view)) refuser(4, `${chemin}.view`);
+    for (const [cote, champ] of [["fills", "tokens"], ["strokes", "strokes"]]) {
+      if (renvoi[champ] !== undefined && !estObjet(renvoi[champ])) {
+        refuser(5, `${chemin}.${champ}`);
+        continue;
+      }
+      const placees = vue ? clesPlaceesParLaVue(vue, cote) : undefined;
+      if (placees && JSON.stringify(placees) !== JSON.stringify(Object.keys(renvoi[champ] ?? {}).sort())) {
+        refuser(5, `${chemin}.${champ}`);
+      }
+    }
+    if (!cle) continue;
+    const api = Object.entries(estObjet(facade(cle).props) ? facade(cle).props : {})
+      .filter(([, prop]) => estObjet(prop) && (prop.type === "boolean" || prop.type === "instance-swap"));
+    if (renvoi.values !== undefined && !estObjet(renvoi.values)) {
+      refuser(6, `${chemin}.values`);
+      continue;
+    }
+    const posees = renvoi.values ?? {};
+    for (const [nom, valeur] of Object.entries(posees)) {
+      const prop = api.find(([cleDeLaProp]) => cleDeLaProp === nom)?.[1];
+      if (!prop || typeof valeur !== (prop.type === "boolean" ? "boolean" : "string")) {
+        refuser(6, `${chemin}.values.${nom}`);
+      }
+    }
+    for (const [nom, prop] of api) {
+      if (Object.hasOwn(posees, nom)) continue;
+      // Un échange que l'export ne sait pas nommer reste absent quand le renvoi porte une perte.
+      // Aucun code ni champ ne dit que la perte vise cet échange : toute perte du renvoi l'excuse.
+      const excuse = prop.type === "instance-swap"
+        && contrat.meta?.coverage?.portable === "partial"
+        && perteDuRenvoi(chemin, CODE_DE_PERTE);
+      if (!excuse) refuser(6, `${chemin}.values.${nom}`);
+    }
+  }
+  for (const cle of Object.keys(entrees)) {
+    if (!atteintes.has(cle)) refuser(2, `pieces.${cle}`);
+  }
+
+  // Points 7 et 16 : les sources de chaque propriétaire, relatives à lui.
+  const proprietaires = [
+    ["", contrat],
+    ...Object.entries(entrees).filter(([, entree]) => estObjet(entree)).map(([cle]) => [`pieces.${cle}.`, facade(cle)]),
+  ];
+  for (const [prefixe, proprietaire] of proprietaires) {
+    const signatures = new Set();
+    for (const [nom, prop] of Object.entries(estObjet(proprietaire.props) ? proprietaire.props : {})) {
+      if (!estObjet(prop) || prop.source === undefined) continue;
+      const chemin = `${prefixe}props.${nom}`;
+      const source = prop.source;
+      if (
+        !estObjet(source)
+        || !Array.isArray(source.slotPath)
+        || !source.slotPath.every(estTexte)
+        || !estTexte(source.prop)
+      ) {
+        refuser(7, `${chemin}.source`);
+        continue;
+      }
+      const signature = JSON.stringify([source.slotPath, source.prop, source.component ?? null]);
+      if (signatures.has(signature)) refuser(16, chemin);
+      signatures.add(signature);
+      const slot = slotDuProprietaire(proprietaire, source.slotPath);
+      if (estTexte(slot?.piece) && estObjet(entrees[slot.piece])) {
+        if (source.component !== undefined) refuser(7, `${chemin}.source.component`);
+        const cible = facade(slot.piece).props?.[source.prop];
+        if (!estObjet(cible)) refuser(7, `${chemin}.source.prop`);
+        else if (!memeForme(prop, cible)) refuser(7, `${chemin}.type`);
+      } else if (estTexte(slot?.composes)) {
+        // La clé publique et le type se lisent dans le contrat de la dépendance (lot 3.3c).
+        if (source.component !== slot.composes) refuser(7, `${chemin}.source.component`);
+      } else {
+        refuser(7, `${chemin}.source.slotPath`);
+      }
+      let resolution;
+      try {
+        resolution = resoudreSource(proprietaire, nom);
+      } catch {
+        resolution = undefined;
+      }
+      if (resolution?.nonResolu === "cycle-de-sources") refuser(7, `${chemin}.source`);
+    }
+  }
+
+  // Point 14 : une sélection sans variante unique, ou un appariement ambigu, porte une perte au renvoi.
+  for (const { renvoi, chemin, proprietaire, cle, slot } of renvois) {
+    if (!cle || !Array.isArray(renvoi.slotPath)) continue;
+    const piece = facade(cle);
+    const variantes = Array.isArray(piece.variants) ? piece.variants : [];
+    const citee = variantes.find((variant) => variant?.nodeId === renvoi.variant);
+    if (!citee) continue;
+    const depart = estObjet(citee.values) ? citee.values : {};
+    let selection = false;
+    let appariement = false;
+    for (const demandees of combinaisonsDAxes(axesAtteignables(proprietaire, piece, renvoi.slotPath), depart)) {
+      if (signatureDeValeurs(demandees) === signatureDeValeurs(depart)) continue;
+      const trouvees = variantes.filter((variant) => (
+        signatureDeValeurs(variant?.values) === signatureDeValeurs(demandees)
+      ));
+      if (trouvees.length !== 1) {
+        selection = true;
+      } else if (!appariement) {
+        try {
+          const ouverte = resoudreOccurrence(contrat, cle, renvoi, { slot, nodeId: trouvees[0].nodeId });
+          appariement = ouverte.nonResolu === "appariement-ambigu";
+        } catch {
+          // Une vue ou une pile que la résolution refuse relève des autres points.
+        }
+      }
+      if (selection && appariement) break;
+    }
+    if (selection && !perteDuRenvoi(chemin, CODE_SELECTION_NON_UNIQUE)) refuser(14, chemin);
+    if (appariement && !perteDuRenvoi(chemin, CODE_APPARIEMENT_AMBIGU)) refuser(14, chemin);
+  }
+
+  // Point 15 : une perte regroupée porte l'adresse du calque et le nombre de variantes qui la contiennent.
+  for (const [index, diagnostic] of diagnostics.entries()) {
+    const chemin = estObjet(diagnostic) && typeof diagnostic.contractPath === "string" ? diagnostic.contractPath : "";
+    const regroupee = /^(?:pieces\.([^.[\]]+)\.)?variants$/.exec(chemin);
+    if (!regroupee) continue;
+    const cheminDeLaPerte = `meta.diagnostics[${index}]`;
+    if (!Array.isArray(diagnostic.slotPath) || !diagnostic.slotPath.every(estTexte)) {
+      refuser(15, `${cheminDeLaPerte}.slotPath`);
+      continue;
+    }
+    const variantes = regroupee[1] === undefined ? contrat.variants : entrees[regroupee[1]]?.variants;
+    const contenantes = (Array.isArray(variantes) ? variantes : []).filter((variant) => (
+      estObjet(variant) && slotAuChemin(vueExacteDuVariant(contrat, variant)?.structure, diagnostic.slotPath)
+    ));
+    const annonce = /Dans (\d+) variantes\.$/.exec(typeof diagnostic.message === "string" ? diagnostic.message : "");
+    if (!annonce || Number(annonce[1]) !== contenantes.length) refuser(15, `${cheminDeLaPerte}.message`);
+  }
+  return invalides;
+}
+
+/**
+ * Les clés répétées d'un texte JSON, lues avant son décodage (point 13).
+ *
+ * `JSON.parse` garde le dernier membre d'une clé répétée : après lui, plus aucune
+ * validation de l'objet ne voit le doublon. Le parcours lit une clé par son écriture
+ * décodée (`"a"` et `"a"` sont la même) et s'arrête au premier défaut de
+ * syntaxe, que `JSON.parse` signalera.
+ */
+export function clesRepeteesDuTexte(texte) {
+  const repetees = [];
+  const signalees = new Set();
+  let position = 0;
+  const finDeTexte = new Error("fin du texte");
+  const sauterLesEspaces = () => {
+    while (position < texte.length && " \t\n\r".includes(texte[position])) position += 1;
+  };
+  const lireUneChaine = () => {
+    const debut = position;
+    position += 1;
+    while (position < texte.length && texte[position] !== '"') position += texte[position] === "\\" ? 2 : 1;
+    if (position >= texte.length) throw finDeTexte;
+    position += 1;
+    return JSON.parse(texte.slice(debut, position));
+  };
+  const lireUneValeur = (chemin) => {
+    sauterLesEspaces();
+    const signe = texte[position];
+    if (signe === "{") lireUnObjet(chemin);
+    else if (signe === "[") lireUnTableau(chemin);
+    else if (signe === '"') lireUneChaine();
+    else {
+      const debut = position;
+      while (position < texte.length && !",}] \t\n\r".includes(texte[position])) position += 1;
+      if (position === debut) throw finDeTexte;
+    }
+  };
+  const lireUnObjet = (chemin) => {
+    const cles = new Set();
+    position += 1;
+    sauterLesEspaces();
+    if (texte[position] === "}") {
+      position += 1;
+      return;
+    }
+    for (;;) {
+      sauterLesEspaces();
+      if (texte[position] !== '"') throw finDeTexte;
+      const cle = lireUneChaine();
+      const cheminDeLaCle = chemin === "" ? cle : `${chemin}.${cle}`;
+      if (cles.has(cle) && !signalees.has(cheminDeLaCle)) {
+        signalees.add(cheminDeLaCle);
+        repetees.push({ point: 13, chemin: cheminDeLaCle });
+      }
+      cles.add(cle);
+      sauterLesEspaces();
+      if (texte[position] !== ":") throw finDeTexte;
+      position += 1;
+      lireUneValeur(cheminDeLaCle);
+      sauterLesEspaces();
+      if (texte[position] === ",") {
+        position += 1;
+        continue;
+      }
+      if (texte[position] === "}") {
+        position += 1;
+        return;
+      }
+      throw finDeTexte;
+    }
+  };
+  const lireUnTableau = (chemin) => {
+    position += 1;
+    sauterLesEspaces();
+    if (texte[position] === "]") {
+      position += 1;
+      return;
+    }
+    for (let rang = 0; ; rang += 1) {
+      lireUneValeur(`${chemin}[${rang}]`);
+      sauterLesEspaces();
+      if (texte[position] === ",") {
+        position += 1;
+        continue;
+      }
+      if (texte[position] === "]") {
+        position += 1;
+        return;
+      }
+      throw finDeTexte;
+    }
+  };
+  try {
+    lireUneValeur("");
+  } catch {
+    // Texte tronqué ou invalide : les doublons déjà lus restent rendus.
+  }
+  return repetees;
 }
 
 /**
@@ -1801,15 +2388,49 @@ const GRAMMAIRE_PIVOT = "10.3";
  * réelle, celle qu'un message d'erreur doit pouvoir citer.
  */
 export function champsInvalidesDuContrat(contrat, grammaire = null) {
+  return lireLeContrat(contrat, grammaire, { refus: [] });
+}
+
+/**
+ * Les refus numérotés d'un contrat 15.0, dans l'ordre où la validation les
+ * rencontre : le point du §2.13 de la forme, et le chemin que
+ * `champsInvalidesDuContrat` rend aussi.
+ *
+ * Une version antérieure à la 15.0 n'a aucun refus de pièce. Les entrées
+ * orphelines d'un catalogue (point 10) en font partie, comptées sur l'hôte et
+ * les pièces ensemble.
+ */
+export function refusDesPieces(contrat) {
+  if (!versionAuMoins(contrat, 15, 0)) return [];
+  const contexte = { refus: [] };
+  lireLeContrat(contrat, null, contexte);
+  return contexte.refus;
+}
+
+/**
+ * `contexte.refus` reçoit les refus numérotés. `contexte.pieces` dit que le
+ * contrat déclare la 15.0 : la grammaire pivot, qui lit une forme canonique
+ * déclarée en 10.3, ne le sait plus. `contexte.entree` dit que le contrat lu est
+ * la façade d'une pièce, jugée avec les contrôles de la 14.0 sans les
+ * catalogues ni les métadonnées de la racine.
+ */
+function lireLeContrat(contrat, grammaire, contexte) {
   // La substitution est ici, une fois, nommée. Elle ne quitte pas cette portée.
   const lu = grammaire === null
     ? contrat
     : { ...contrat, meta: { ...contrat?.meta, contractVersion: grammaire } };
   const major = versionMajeure(lu);
   if (grammaire === null && major >= 11) {
+    const avecPieces = versionAuMoins(contrat, 15, 0);
+    const lecture = {
+      ...contexte,
+      pieces: avecPieces,
+      usages: avecPieces ? usagesDuContrat(contrat) : undefined,
+    };
     const invalides = [
-      ...champsInvalidesDeLaFormeCanonique(contrat),
-      ...champsInvalidesDuContrat(formeCanonique(contrat), GRAMMAIRE_PIVOT),
+      ...champsInvalidesDeLaFormeCanonique(contrat, lecture),
+      ...lireLeContrat(formeCanonique(contrat), GRAMMAIRE_PIVOT, lecture),
+      ...(avecPieces ? validerLesPieces(contrat, lecture) : []),
     ];
     return [...new Set(invalides)];
   }
@@ -1825,6 +2446,7 @@ export function champsInvalidesDuContrat(contrat, grammaire = null) {
     ...(major >= 9 && major < 11 ? CHAMPS_VERSION_9_JUSQUA_10_3 : []),
   ];
   const invalides = champs
+    .filter(([chemin]) => !(contexte.entree && METADONNEES_DE_LA_RACINE.has(chemin)))
     .filter(([chemin, valide]) => !valide(lire(lu, chemin)))
     .map(([chemin]) => chemin);
 
@@ -1840,7 +2462,13 @@ export function champsInvalidesDuContrat(contrat, grammaire = null) {
   }
 
   validerProps(lu?.props, invalides);
-  const capacites = capacitesDuContrat(lu);
+  const capacites = {
+    ...capacitesDuContrat(lu),
+    pieces150: Boolean(contexte.pieces) && !contexte.entree,
+    entree: Boolean(contexte.entree),
+    usages: contexte.usages,
+    refus: contexte.refus,
+  };
   const formeDuSizing = () => {
     if (versionAuMoins(lu, 5, 2)) return SIZING_PAR_VERSION[52];
     return SIZING_PAR_VERSION[versionAuMoins(lu, 4, 8) ? 48 : 47];
@@ -1899,7 +2527,10 @@ export function champsInvalidesDuContrat(contrat, grammaire = null) {
       }
     }
 
-    if (major >= 9 && estObjet(lu?.textStyles) && estObjet(lu?.variantViews)) {
+    // Les styles de texte appartiennent à la racine : l'hôte les juge, avec les vues de ses pièces.
+    if (capacites.entree) {
+      // Rien à juger ici pour une entrée.
+    } else if (major >= 9 && estObjet(lu?.textStyles) && estObjet(lu?.variantViews)) {
       const styles = validerTextStyles(lu.textStyles, invalides);
       const stylesUtilises = new Set();
       for (const viewId of Object.keys(lu.variantViews)) {
@@ -1909,7 +2540,7 @@ export function champsInvalidesDuContrat(contrat, grammaire = null) {
         }
       }
       for (const style of styles) {
-        if (!stylesUtilises.has(style)) invalides.push(`textStyles.${style}`);
+        if (!stylesUtilises.has(style)) signalerUnOrphelin(invalides, `textStyles.${style}`, capacites);
       }
     } else if (estObjet(lu?.textStyles) && estObjet(projection?.variantTypography)) {
       const styles = validerTextStyles(lu.textStyles, invalides);
@@ -1927,7 +2558,7 @@ export function champsInvalidesDuContrat(contrat, grammaire = null) {
         invalides,
       );
       for (const style of styles) {
-        if (!stylesUtilises.has(style)) invalides.push(`textStyles.${style}`);
+        if (!stylesUtilises.has(style)) signalerUnOrphelin(invalides, `textStyles.${style}`, capacites);
       }
     }
   }
