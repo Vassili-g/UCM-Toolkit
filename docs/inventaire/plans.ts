@@ -2,12 +2,15 @@
  * Lecture d'un plan Markdown : ses lots (les cases de premier niveau), leurs marques, l'état du plan et le lot suivant.
  * Module pur, sans lecture de fichier ni appel à Git : l'appelant fournit le texte et la date d'un commit.
  *
- * Une case indentée est une sous-étape de son lot, une case dans un bloc de code est un exemple : aucune ne compte.
+ * Une case indentée est un sous-lot de son lot : elle ne compte ni dans les lots ni dans `etatDuPlan`, mais `lotsEnCours` la lit.
+ * Une case dans un bloc de code est un exemple : aucune ne compte.
  */
 
 export interface HashDuLot { depot: string | null; hash: string }
 
 export type MarqueDuLot = 'mainteneur' | { attend: string } | null;
+
+export interface SousLot { numero: string; fait: boolean }
 
 export interface Lot {
   /** Texte du dernier titre `##` avant la case, sans son numéro de tête. */
@@ -18,11 +21,17 @@ export interface Lot {
   marque: MarqueDuLot;
   /** Première phrase du lot, sans nom d'agent ni lien, coupée à 90 caractères. */
   texte: string;
+  /** Les cases indentées sous le lot, dans l'ordre. */
+  sousLots: SousLot[];
+  /** Les numéros des lots du plan dont celui-ci dépend : ligne « Dépend de : … » du lot, ou parenthèse « (attend 1.3) ». */
+  dependances: string[];
 }
 
 const HASH = /^[0-9a-f]{7,40}$/i;
 const HASH_DE_DEPOT = /^([\w.-]+)@([0-9a-f]{7,40})$/i;
 const ATTEND = /^attend (P\d+)$/;
+const ATTEND_UN_LOT = /^attend (\d+\.\d+[a-z]?)$/;
+const NUMERO_DE_LOT = /\b\d+\.\d+[a-z]?\b/g;
 const NOMS_D_AGENT = ['implementeur-exigeant', 'implementeur', 'executant', 'verificateur', 'Conversation principale', 'Décision du mainteneur'];
 const AGENT_DE_TETE = new RegExp(`^\`?(?:${NOMS_D_AGENT.join('|')})\`?(?![\\w-])`);
 const LONGUEUR_MAX = 90;
@@ -42,7 +51,14 @@ function texteDuLot(reste: string): string {
   return propre.length > LONGUEUR_MAX ? `${propre.slice(0, LONGUEUR_MAX - 1).trimEnd()}…` : propre;
 }
 
-function marquesDeLaParenthese(contenu: string): { hashes: HashDuLot[]; marque: MarqueDuLot } {
+/** Les numéros cités par « Dépend de : … », jusqu'à la fin de la phrase. « rien » n'en cite aucun. */
+function numerosDeDependance(ligne: string): string[] {
+  const phrase = /Dépend de\s*:\s*(.*?)(?:\.(?:\s|$)|$)/.exec(ligne)?.[1] ?? '';
+  return phrase.match(NUMERO_DE_LOT) ?? [];
+}
+
+function marquesDeLaParenthese(contenu: string): { hashes: HashDuLot[]; marque: MarqueDuLot; attendLots: string[] } {
+  const attendLots: string[] = [];
   const hashes: HashDuLot[] = [];
   let marque: MarqueDuLot = null;
   for (const morceau of contenu.split(',').map((m) => m.trim())) {
@@ -52,8 +68,9 @@ function marquesDeLaParenthese(contenu: string): { hashes: HashDuLot[]; marque: 
     else if (deDepot) hashes.push({ depot: deDepot[1], hash: deDepot[2] });
     else if (morceau === 'mainteneur') marque ??= 'mainteneur';
     else if (attend) marque ??= { attend: attend[1] };
+    else if (ATTEND_UN_LOT.test(morceau)) attendLots.push(ATTEND_UN_LOT.exec(morceau)![1]);
   }
-  return { hashes, marque };
+  return { hashes, marque, attendLots };
 }
 
 /** `Commit : \`hash\`` en fin de case : un ou plusieurs hash entre accents graves. `…` ou un autre texte n'en donne aucun. */
@@ -73,29 +90,44 @@ export function lireLePlan(texte: string): Lot[] {
   const lots: Lot[] = [];
   let groupe = '';
   let dansUnBloc = false;
+  let courant: Lot | null = null;
   for (const ligne of texte.split(/\r?\n/)) {
     if (/^\s*(```|~~~)/.test(ligne)) { dansUnBloc = !dansUnBloc; continue; }
     if (dansUnBloc) continue;
     const titre = /^## (.*)$/.exec(ligne);
-    if (titre) { groupe = groupeDuTitre(titre[1]); continue; }
+    if (titre) { groupe = groupeDuTitre(titre[1]); courant = null; continue; }
+    const sousCase = /^\s+[-*+] \[([ xX])\]\s*(\S*)/.exec(ligne);
+    if (sousCase) {
+      lots.at(-1)?.sousLots.push({ numero: sousCase[2].replace(/\.$/, ''), fait: sousCase[1] !== ' ' });
+      courant?.dependances.push(...numerosDeDependance(ligne));
+      continue;
+    }
     const caseCochee = /^[-*+] \[([ xX])\]\s*(.*)$/.exec(ligne);
-    if (!caseCochee) continue;
+    if (!caseCochee) {
+      courant?.dependances.push(...numerosDeDependance(ligne));
+      continue;
+    }
     const mot = /^(\S+)\s*(.*)$/.exec(caseCochee[2]);
     const numero = (mot?.[1] ?? '').replace(/\.$/, '');
     const parenthese = /^\(([^)]*)\)(.*)$/.exec(mot?.[2] ?? '');
-    const { hashes, marque } = marquesDeLaParenthese(parenthese?.[1] ?? '');
+    const { hashes, marque, attendLots } = marquesDeLaParenthese(parenthese?.[1] ?? '');
     const reste = parenthese ? parenthese[2] : (mot?.[2] ?? '');
     const commit = /Commit :\s*(.*)$/.exec(reste);
     if (commit) hashes.push(...hashesDeLaFin(commit[1]));
-    lots.push({
+    courant = {
       groupe,
       numero,
       fait: caseCochee[1] !== ' ',
       hashes,
       marque,
       texte: texteDuLot(commit ? reste.slice(0, commit.index) : reste),
-    });
+      sousLots: [],
+      dependances: [...attendLots, ...numerosDeDependance(reste)],
+    };
+    lots.push(courant);
   }
+  const numeros = new Set(lots.map((lot) => lot.numero));
+  for (const lot of lots) lot.dependances = [...new Set(lot.dependances)].filter((numero) => numero !== lot.numero && numeros.has(numero));
   return lots;
 }
 
@@ -104,9 +136,40 @@ export function etatDuPlan(lots: Lot[]): { faits: number; total: number; livre: 
   return { faits, total: lots.length, livre: lots.length > 0 && faits === lots.length };
 }
 
-/** Le premier lot à faire que ni le mainteneur ni un autre plan ne retient. */
+/** Un lot est prêt quand il est à faire, sans marque, et que chaque lot dont il dépend est fait. */
+export function lotEstPret(lot: Lot, lots: Lot[]): boolean {
+  return !lot.fait && lot.marque === null && lot.dependances.every((numero) => lots.find((autre) => autre.numero === numero)?.fait !== false);
+}
+
+/** Le premier lot prêt, dans l'ordre du plan. */
 export function lotSuivant(lots: Lot[]): Lot | null {
-  return lots.find((lot) => !lot.fait && lot.marque === null) ?? null;
+  return lots.find((lot) => lotEstPret(lot, lots)) ?? null;
+}
+
+export interface EtapeEnCours { groupe: string; faits: number; total: number; prets: string[] }
+
+/**
+ * Les étapes (titres `##`) en cours, dans l'ordre du plan : une étape qui a au moins un lot fait et au moins un lot prêt (`lotEstPret`),
+ * ou qui contient un lot en cours (`lotsEnCours`). Les lots d'avant le premier titre n'ont pas d'étape.
+ */
+export function etapesEnCours(lots: Lot[]): EtapeEnCours[] {
+  const enCours = new Set(lotsEnCours(lots).map((lot) => lot.numero));
+  const etapes: EtapeEnCours[] = [];
+  const noms = [...new Set(lots.map((lot) => lot.groupe).filter((nom) => nom !== ''))];
+  for (const nom of noms) {
+    const deLEtape = lots.filter((lot) => lot.groupe === nom);
+    const faits = deLEtape.filter((lot) => lot.fait).length;
+    const prets = deLEtape.filter((lot) => lotEstPret(lot, lots)).map((lot) => lot.numero);
+    if ((faits > 0 && prets.length > 0) || deLEtape.some((lot) => enCours.has(lot.numero))) etapes.push({ groupe: nom, faits, total: deLEtape.length, prets });
+  }
+  return etapes;
+}
+
+/** Les lots dont une partie seulement des sous-lots est cochée, avec leur compte. */
+export function lotsEnCours(lots: Lot[]): { numero: string; faits: number; total: number }[] {
+  return lots
+    .map((lot) => ({ numero: lot.numero, faits: lot.sousLots.filter((s) => s.fait).length, total: lot.sousLots.length }))
+    .filter(({ faits, total }) => faits > 0 && faits < total);
 }
 
 /** La date la plus récente (ISO, comparée comme du texte) des commits locaux des lots faits. */

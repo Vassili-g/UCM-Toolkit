@@ -8,7 +8,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { dateDuDernierLot, etatDuPlan, lireLePlan, lotSuivant } from '../docs/inventaire/plans';
+import { dateDuDernierLot, etapesEnCours, etatDuPlan, lireLePlan, lotEstPret, lotSuivant, lotsEnCours } from '../docs/inventaire/plans';
 
 const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PLAN_INVENTAIRE = path.join(RACINE, 'docs/notes/Recherches/Evolutions globales/PLAN-INVENTAIRE.md');
@@ -118,4 +118,68 @@ test('PLAN P6 : les lots 0.20, 0.21, 1.1 à 1.3 ont chacun un hash', () => {
   for (const numero of ['0.20', '0.21', '1.1', '1.2', '1.3']) {
     assert.equal(plan.find((l) => l.numero === numero)?.hashes.length, 1, numero);
   }
+});
+
+const PLAN_EN_COURS = [
+  '- [x] 0.1 (mainteneur). Avant.',
+  '## Étape 1. Banc',
+  '- [x] 1.1 (aaaaaaa). Fait.',
+  '  - Dépend de : rien. Agent : `implementeur`.',
+  '- [ ] 1.2 (mainteneur). Relire.',
+  '- [ ] 1.3 (attend 1.2). Attend un lot du plan.',
+  '- [ ] 1.4 (attend P7). Attend une piste.',
+  '- [ ] 1.5 Dépend du 1.2.',
+  '  - Dépend de : 1.2, 9.9. Agent : `implementeur`.',
+  '## Étape 2. Moteur',
+  '- [x] 2.1 (bbbbbbb). Fait.',
+  '- [ ] 2.2 À faire.',
+  '  - Dépend de : 2.1. Agent : `implementeur`.',
+  '  - [x] 2.2a Un.',
+  '  - [ ] 2.2b. Deux.',
+  '  - [ ] 2.2c Trois. Dépend de : 1.2.',
+  '## Étape 3. Suite',
+  '- [x] 3.1 (ccccccc). Fait.',
+  '- [ ] 3.2 Prêt. Dépend de : 3.1, 2.1.',
+  '- [ ] 3.3 Retenu par 3.2.',
+  '  - Dépend de : 3.2. Et 1.1 ne compte pas : après le point.',
+  '## Étape 4. Sans fait',
+  '- [ ] 4.1 Prêt, mais seul.',
+  '## Étape 5. Fin',
+  '- [ ] 5.1 Dépend de : 3.3, 4.1.',
+].join('\n');
+
+const lotsDuPlan = lireLePlan(PLAN_EN_COURS);
+const lot = (numero: string) => lotsDuPlan.find((l) => l.numero === numero)!;
+
+test('lireLePlan relève les sous-lots et les dépendances, sans changer le compte des lots', () => {
+  assert.equal(lotsDuPlan.length, 13);
+  assert.deepEqual(lot('2.2').sousLots, [{ numero: '2.2a', fait: true }, { numero: '2.2b', fait: false }, { numero: '2.2c', fait: false }]);
+  assert.deepEqual(lot('1.1').sousLots, []);
+  assert.deepEqual(etatDuPlan(lotsDuPlan), { faits: 4, total: 13, livre: false });
+  assert.deepEqual(lot('1.1').dependances, []);
+  assert.deepEqual(lot('1.3').dependances, ['1.2']);
+  assert.deepEqual(lot('1.4').dependances, []);
+  assert.deepEqual(lot('1.4').marque, { attend: 'P7' });
+  assert.deepEqual(lot('1.5').dependances, ['1.2'], 'un numéro hors du plan (9.9) est ignoré');
+  assert.deepEqual(lot('2.2').dependances, ['2.1', '1.2'], 'la ligne indentée et un sous-lot comptent');
+  assert.deepEqual(lot('3.2').dependances, ['3.1', '2.1']);
+  assert.deepEqual(lot('3.3').dependances, ['3.2'], 'un numéro après le point de la phrase ne compte pas');
+});
+
+test('un lot est prêt quand il est à faire, sans marque, et que ses dépendances sont faites', () => {
+  const prets = lotsDuPlan.filter((l) => lotEstPret(l, lotsDuPlan)).map((l) => l.numero);
+  assert.deepEqual(prets, ['3.2', '4.1']);
+  assert.equal(lotSuivant(lotsDuPlan)?.numero, '3.2');
+});
+
+test('etapesEnCours : un lot fait et un lot prêt, ou un lot en cours ; elle nomme les lots prêts', () => {
+  assert.deepEqual(etapesEnCours(lotsDuPlan), [
+    { groupe: 'Étape 2. Moteur', faits: 1, total: 2, prets: [] },
+    { groupe: 'Étape 3. Suite', faits: 1, total: 3, prets: ['3.2'] },
+  ]);
+});
+
+test('lotsEnCours ne rend que les lots dont une partie des sous-lots est cochée', () => {
+  assert.deepEqual(lotsEnCours(lotsDuPlan), [{ numero: '2.2', faits: 1, total: 3 }]);
+  assert.deepEqual(lotsEnCours(lireLePlan(['- [ ] 1 A.', '  - [x] 1a Un.', '  - [x] 1b Deux.', '- [ ] 2 B.', '  - [ ] 2a Un.'].join('\n'))), []);
 });

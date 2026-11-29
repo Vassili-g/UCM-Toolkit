@@ -19,7 +19,7 @@ import * as referentielBrut from '@ucm-kit/core/referentiel';
 import * as emploisBrut from '@ucm-kit/core/emplois';
 import type { FondDeGarantie } from '@ucm-kit/core/emplois';
 import { aUnTitreContenant, questionsDe, sectionContenant, sectionDe, tableauDe } from './extraire';
-import { dateDuDernierLot, etatDuPlan, lireLePlan, lotSuivant, type Lot } from './plans';
+import { dateDuDernierLot, etapesEnCours, etatDuPlan, lireLePlan, lotSuivant, lotsEnCours, type Lot } from './plans';
 import { ETATS_DE_COMPOSANT, TEXTES_DES_ETATS, verdictDeLaDemande } from '../../packages/kit/src/lecteurs/verdict-bilan.mjs';
 import {
   ATTRIBUTS_SANS_VALEUR_VISUELLE,
@@ -1026,6 +1026,8 @@ export interface Piste {
   etat: 'idee' | 'recherche' | 'en-cours';
   avancement: { faits: number; total: number } | null;
   lots: LotAffiche[] | null;
+  /** Les étapes du plan en cours et les lots dont une partie des sous-lots est cochée ; `null` sans plan. */
+  enCours: { etapes: { groupe: string; faits: number; total: number; prets: string[] }[]; lots: { numero: string; faits: number; total: number }[] } | null;
   attentes: Attente[];
   questions: string[];
   transverses: Transverse[];
@@ -1287,6 +1289,7 @@ export function roadmap(transverses: Regle[], racine: string = RACINE): { pistes
       etat,
       avancement: lots === null ? null : { faits: etatDuPlan(lots).faits, total: lots.length },
       lots: lots === null ? null : lots.map((lot) => lotAffiche(lot, suivant)),
+      enCours: lots === null ? null : { etapes: etapesEnCours(lots), lots: lotsEnCours(lots) },
       attentes: [],
       questions: questionsDeLaPiste(ecrite, racine),
       transverses: transverses

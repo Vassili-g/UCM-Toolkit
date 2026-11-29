@@ -387,6 +387,17 @@
     var g = null;
     return lots.map(function (l) { var titre = l.groupe !== g ? l.groupe : ''; g = l.groupe; return ligneDeLot(l, titre); }).join('');
   }
+  // Les étapes et les lots en cours, en une ligne sous le titre des lots.
+  function enCours(p) {
+    var e = p.enCours;
+    if (!e || (!e.etapes.length && !e.lots.length)) return '';
+    var plusieurs = p.lots.some(function (l) { return l.groupe !== p.lots[0].groupe; });
+    var parties = (plusieurs ? e.etapes : []).map(function (x) {
+      return esc(x.groupe.replace(/^(Étape \d+)\.\s*/, '$1, ')) + ' : ' + x.faits + (x.faits > 1 ? ' lots' : ' lot') + ' sur ' + x.total + (x.prets.length ? ', ' + (x.prets.length > 1 ? 'prêts : ' : 'prêt : ') + x.prets.map(esc).join(', ') : '');
+    }).concat(e.lots.map(function (x) { return esc(x.numero) + ' : ' + x.faits + (x.faits > 1 ? ' sous-lots' : ' sous-lot') + ' sur ' + x.total; }));
+    if (!parties.length) return '';
+    return '<p class="en-cours"><b>En cours</b> · ' + parties.join(' · ') + '</p>';
+  }
   function listeDeLots(p) {
     var faits = p.lots.filter(function (l) { return l.fait; }), reste = p.lots.filter(function (l) { return !l.fait; });
     var groupes = [], index = {};
@@ -400,7 +411,7 @@
       if (i === 0 || attendu) return '<ol class="lots-detail">' + blocDeLots(g.lots) + '</ol>';
       return '<details class="lots-plus"><summary>' + esc(g.nom || 'Suite') + ' · ' + g.lots.length + (g.lots.length > 1 ? ' cases à faire' : ' case à faire') + '</summary><ol class="lots-detail">' + blocDeLots(g.lots) + '</ol></details>';
     });
-    return '<h4>Lots du plan · ' + faits.length + '/' + p.lots.length + '</h4>' + rangee(p) +
+    return '<h4>Lots du plan · ' + faits.length + '/' + p.lots.length + '</h4>' + enCours(p) + rangee(p) +
       '<div class="legende-fiche"><span><span class="lots"><i class="f"></i></span>fait</span><span><span class="lots"><i class="m"></i></span>décision en attente</span><span><span class="lots"><i class="b"></i></span>attend une piste</span><span><span class="lots"><i class="s"></i></span>suivant</span><span><span class="lots"><i></i></span>à faire</span></div>' +
       (faits.length ? '<details class="lots-faits"><summary>' + faits.length + (faits.length > 1 ? ' cases faites' : ' case faite') + '</summary><ol class="lots-detail">' + blocDeLots(faits) + '</ol></details>' : '') +
       suite.join('');
