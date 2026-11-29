@@ -162,7 +162,7 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
   - Fin : le schéma régénéré est commité ; `npm run typecheck` passe.
   - Commandes : `npm run schema`, `npm run test --workspace @ucm-kit/core`, `node scripts/run-tests.cjs`.
   - Dépend de : 1.11. Agent : `implementeur-exigeant` (le moteur 14.0 et les fabriques 15.0 lisent les mêmes types).
-- [ ] 3.2 Une seule résolution d'occurrence dans le kit (§2.12, F9, F10, F25, F28).
+- [x] 3.2 Une seule résolution d'occurrence dans le kit (§2.12, F9, F10, F25, F28). (b41eba99)
   - Objectif : `variant-views.mjs` porte les neuf étapes du §2.12. `contratDeLaPiece` prête les catalogues, `rendering` et la version de lecture. Les sources se résolvent de propriétaire en propriétaire (§2.5). La sélection est unique ou non résolue, jamais choisie. Les écarts se lisent par identité de calque et s'appliquent à la variante atteinte selon la convention d'UCM. La pile refuse un cycle, et la borne de 12 niveaux vaut sur le chemin déplié. Les identifiants imbriqués se joignent avec un seul `I` (§2.4). La table de la boîte du slot (§2.3) y vit.
   - Fichiers : `packages/kit/src/lecteurs/variant-views.mjs`, son `index.d.mts`, tests du kit.
   - Tests d'abord : les cas et les assemblages du banc ; les tirages à graine du banc rendent 0 faux contre le modèle de vérité de la convention ; un renvoi sans `tokens` ne prend pas la couleur de la variante ; un axe exposé non réglé garde la variante citée ; deux frères de même nom laissent le renvoi non résolu.
