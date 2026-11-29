@@ -1,0 +1,301 @@
+/** Dessins inventés des laboratoires. Aucun constructeur ne lit un contrat ni une sortie du moteur. */
+import { generer, tirerSpec } from './generateur';
+import { ajouterUnJeu, calqueDe, echanger, forcerUnMode, idDeCopie, instancier, poserUnCalque, poserUnePropriete, surcharger, viderUnCalque } from './capacites';
+import { actualiserInventaires, actualiserLesCouleurs, alias, copie, dresserCarte, ref, resoudreLesModes } from './modele';
+import { ecrireReglesDuBanc } from './regles';
+import type { DocumentGenere, Noeud, Spec } from './types';
+
+const RACINE = { layoutMode: 'HORIZONTAL', primaryAxisSizingMode: 'AUTO', counterAxisSizingMode: 'AUTO', layoutSizingHorizontal: 'HUG', layoutSizingVertical: 'HUG' };
+const VOIR = 'Voir#1:0';
+const CHOIX = 'Motif#1:1';
+export const jetonLaboratoire = (nom: string) => `{components.laboratoire.${nom}}`;
+export const peintureLaboratoire = (nom: string) => ({ type: 'SOLID', visible: true, opacity: 1, blendMode: 'NORMAL', boundVariables: { color: alias(`labo-${nom}`) } });
+
+/** Les primitives communes ajoutent seulement des nœuds et des règles au document du générateur. */
+function atelier() {
+  const graine = 22104;
+  const doc = generer(graine, { ...tirerSpec(graine, 1), nom: 'Lanternon', anatomie: ['texte'], construction: ['direct'], variantes: 2, profondeur: 1, wrapperTaille: undefined, axes: [] });
+  const texteModele = copie(doc.noeuds.find((n) => n.type === 'TEXT' && n.props.textStyleId)!.props);
+  for (const id of ['v', 'v-bis']) {
+    viderUnCalque(doc, id);
+    Object.assign(calqueDe(doc, id).props, { ...RACINE, fills: [], strokes: [], boundVariables: {}, exposedInstances: [] });
+  }
+  doc.spec.anatomie.push('piece-interne');
+  let compteur = 10000;
+  const n = (id: string) => calqueDe(doc, id);
+  const creer = (id: string, type: string, name: string, parent: string, props: Record<string, any> = {}) => poserUnCalque(doc, parent, { id, type, name, props });
+  const regles = (nom: string, axes: Spec['axes'] = [], booleens: string[] = [], icones: { nom: string; strict: boolean }[] = []) => ecrireReglesDuBanc(creer, () => compteur++, nom, 'bibliotheque', axes, booleens, icones);
+  for (const [rang, nom] of ['depart', 'arrivee', 'impose', 'troisieme', 'contour', 'etranger'].entries()) {
+    doc.variables.push({ id: `labo-${nom}`, key: `cle-labo-${nom}`, name: `Laboratoire/${nom}`, variableCollectionId: 'c', resolvedType: 'COLOR', scopes: ['ALL_FILLS'], valuesByMode: { 'c:Valeur': { r: rang / 10, g: 0.3, b: 0.6, a: 1 } } });
+  }
+  for (const [nom, valeur] of [['largeur', 80], ['maitre', 20], ['opacite', 0.5], ['borne', 120], ['fin', 1], ['epais', 3]] as const) {
+    doc.variables.push({ id: `labo-${nom}`, key: `cle-labo-${nom}`, name: `Laboratoire/${nom}`, variableCollectionId: 'c', resolvedType: 'FLOAT', scopes: ['ALL_SCOPES'], valuesByMode: { 'c:Valeur': valeur } });
+  }
+  const forme = (id: string, parent: string, nom: string, couleur = 'depart', props: Record<string, any> = {}) => creer(id, 'RECTANGLE', nom, parent, { fills: [peintureLaboratoire(couleur)], ...props });
+  const texte = (id: string, parent: string, nom: string, couleur = 'depart') => {
+    const props: Noeud['props'] = { ...copie(texteModele), characters: nom, fills: [peintureLaboratoire(couleur)], componentPropertyReferences: {} };
+    for (const segment of props.segments ?? []) { segment.end = nom.length; segment.fills = copie(props.fills); }
+    return creer(id, 'TEXT', nom, parent, props);
+  };
+  const simple = (id: string, nom: string, booleen = false) => {
+    const x = creer(id, 'COMPONENT', nom, 'bibliotheque', { ...RACINE, key: `cle-${id}`, remote: false, componentPropertyDefinitions: booleen ? { [VOIR]: { type: 'BOOLEAN', defaultValue: true } } : {} });
+    return x;
+  };
+  const jeu = (id: string, nom: string, axe = 'État', valeurs = ['Default', 'Hover'], booleen = false, avecRegles = true) => {
+    const set = ajouterUnJeu(doc, { id, nom, variantes: valeurs.map((valeur, rang) => ({ id: `${id}-${rang}`, valeurs: { [axe]: valeur }, props: { ...RACINE, fills: [peintureLaboratoire(rang === 0 ? 'depart' : rang === 1 ? 'arrivee' : 'troisieme')] } })) });
+    if (booleen) set.props.componentPropertyDefinitions[VOIR] = { type: 'BOOLEAN', defaultValue: true };
+    if (avecRegles) regles(nom, [{ nom: axe, role: axe === 'État' ? 'etat' : axe === 'Size' ? 'taille' : 'libre', valeurs }], booleen ? [VOIR] : []);
+    return set;
+  };
+  const poser = (id: string, parent: string, maitre: string, nom: string, expose = false) => {
+    const x = instancier(doc, { id, parent, maitre, name: nom, props: { isExposedInstance: expose } });
+    if (expose) (n(parent).props.exposedInstances ??= []).push(ref(id));
+    return x;
+  };
+  const pose = (maitre = 'cellule-0', expose = false, secondMaitre = maitre) => {
+    poser('pose', 'v', maitre, '.Cellule', expose);
+    poser('pose-bis', 'v-bis', secondMaitre, '.Cellule', expose);
+  };
+  const finir = () => {
+    resoudreLesModes(doc);
+    actualiserLesCouleurs(doc);
+    actualiserInventaires(doc);
+    doc.oracle = dresserCarte(doc, [], []);
+    return doc;
+  };
+  return { doc, n, creer, regles, forme, texte, simple, jeu, poser, pose, finir };
+}
+
+export type DessinLaboratoire =
+  | 'deux-tailles' | 'non-expose' | 'axes-propres' | 'prefixe' | 'detail' | 'exposition-partielle'
+  | 'partage' | 'effacement' | 'imbrique' | 'liaison' | 'boite' | 'valeurs' | 'slot-hote' | 'slot-piece'
+  | 'icones' | 'sans-choix' | 'contours' | 'source-deux-niveaux' | 'dependance-exposee' | 'echange-illisible'
+  | 'selection-absente' | 'selection-double' | 'selection-double-identique' | 'matrice-clairsemee' | 'trois-niveaux' | 'axe-trois-niveaux'
+  | 'echange-piece' | 'echange-expose' | 'structure-differente' | 'structure-imposee' | 'etat-impose' | 'etat-commun' | 'collision-piece'
+  | 'collision-axe' | 'deux-expositions' | 'textes-differents' | 'textes-meme-valeur' | 'appariement'
+  | 'bascule' | 'bascule-imposee' | 'bascule-commune' | 'intermediaire' | 'valeur-par-variant'
+  | 'mode-inerte' | 'mode-efficace' | 'apercu' | 'glyphe' | 'piece-absente' | 'pose-arrivee' | 'axe-impose'
+  | 'axe-egal' | 'perte-regroupee' | 'exposition-interieure';
+
+/** Un dessin neuf par appel. Les variantes non posées restent dans le document, avec leurs propres calques. */
+export function dessinerLaboratoire(dessin: DessinLaboratoire): DocumentGenere {
+  const a = atelier();
+  const { doc, n, creer, regles, forme, texte, simple, jeu, poser, pose } = a;
+  const peinture = peintureLaboratoire;
+  const change = (instance: string, original: string, champ: 'fills' | 'visible' | 'characters', valeur: unknown) => surcharger(doc, instance, original === '' ? instance : idDeCopie(instance, original), champ, valeur);
+  const cadrer = (booleen = false) => {
+    jeu('cellule', '.Cellule', 'État', ['Default', 'Hover'], booleen);
+    for (const rang of [0, 1]) {
+      forme(`cadre-${rang}`, `cellule-${rang}`, 'Cadre', rang ? 'arrivee' : 'depart');
+      texte(`texte-${rang}`, `cellule-${rang}`, 'Texte');
+      if (booleen) n(`texte-${rang}`).props.componentPropertyReferences.visible = VOIR;
+    }
+  };
+  const imbriquer = (profondeur: number, axe = false) => {
+    if (axe) jeu('perle', '.Perle', 'Format', ['Court', 'Long']);
+    else { simple('perle-0', '.Perle', true); forme('perle-fond', 'perle-0', 'Pastille', 'depart', { componentPropertyReferences: { visible: VOIR } }); regles('.Perle', [], [VOIR]); }
+    simple('pastille-0', '.Pastille');
+    poser('bas', 'pastille-0', 'perle-0', '.Perle', true);
+    regles('.Pastille');
+    if (profondeur === 3) {
+      simple('cellule-0', '.Cellule');
+      poser('milieu', 'cellule-0', 'pastille-0', '.Pastille', true);
+      regles('.Cellule');
+    }
+    pose(profondeur === 3 ? 'cellule-0' : 'pastille-0', dessin !== 'intermediaire');
+  };
+
+  switch (dessin) {
+    case 'deux-tailles': case 'non-expose': case 'axes-propres': case 'prefixe': case 'detail': {
+      const nom = dessin === 'prefixe' ? '_Cellule' : dessin === 'detail' ? 'Cellule' : '.Cellule';
+      const axe = dessin === 'prefixe' ? 'Format' : 'Size';
+      const valeurs = dessin === 'prefixe' ? ['Zibule', 'Frimousse'] : ['Small', 'Large'];
+      jeu('cellule', nom, axe, valeurs, false, dessin !== 'detail');
+      for (const rang of [0, 1]) forme(`motif-${rang}`, `cellule-${rang}`, 'Motif', rang ? 'arrivee' : 'depart');
+      for (const [rang, variant] of ['v', 'v-bis'].entries()) poser(rang ? 'pose-bis' : 'pose', variant, `cellule-${dessin === 'axes-propres' ? rang : 0}`, nom);
+      if (dessin === 'axes-propres') {
+        doc.spec.axes = [{ nom: 'Size', role: 'taille', valeurs: ['Small', 'Large'] }];
+        n('jeu').props.componentPropertyDefinitions.Size = { type: 'VARIANT', defaultValue: 'Small', variantOptions: ['Small', 'Large'] };
+        for (const [rang, variant] of ['v', 'v-bis'].entries()) { n(variant).props.variantProperties = { Size: valeurs[rang] }; n(variant).name = `Size=${valeurs[rang]}`; }
+      }
+      if (dessin === 'deux-tailles') {
+        jeu('voile', '.Voile', 'Size', ['Small', 'Large']);
+        for (const variant of ['v', 'v-bis']) poser(`voile-${variant}`, variant, 'voile-0', '.Voile');
+      }
+      break;
+    }
+    case 'exposition-partielle':
+      jeu('cellule', '.Cellule', 'Format', ['Court', 'Long']); pose('cellule-0', true);
+      n('pose-bis').props.isExposedInstance = false; n('v-bis').props.exposedInstances = [];
+      break;
+    case 'partage':
+      simple('cellule-0', '.Cellule'); n('cellule-0').props.fills = [peinture('etranger')]; regles('.Cellule'); pose();
+      simple('autre-hote', 'Girouette'); poser('autre-pose', 'autre-hote', 'cellule-0', '.Cellule'); regles('Girouette');
+      break;
+    case 'effacement':
+      cadrer();
+      for (const rang of [0, 1]) Object.assign(n(`cellule-${rang}`).props, { fills: [peinture('depart')], strokes: [peinture('contour')], strokeWeight: 1, strokeAlign: 'INSIDE', boundVariables: { strokeWeight: alias('labo-fin') } });
+      pose(); change('pose', '', 'fills', []); n('pose').props.strokes = [];
+      n('pose').props.overrides.push({ id: 'pose', overriddenFields: ['strokes'] });
+      break;
+    case 'source-deux-niveaux': case 'trois-niveaux': case 'axe-trois-niveaux': case 'intermediaire':
+      imbriquer(dessin === 'source-deux-niveaux' || dessin === 'intermediaire' ? 2 : 3, dessin === 'source-deux-niveaux' || dessin === 'axe-trois-niveaux');
+      if (dessin === 'trois-niveaux') poserUnePropriete(doc, idDeCopie('pose', idDeCopie('milieu', 'bas')), VOIR, false);
+      if (dessin === 'intermediaire') poserUnePropriete(doc, idDeCopie('pose', 'bas'), VOIR, false);
+      break;
+    case 'imbrique': case 'pose-arrivee': case 'axe-impose': case 'axe-egal': case 'piece-absente': case 'exposition-interieure': {
+      const absence = dessin === 'piece-absente' || dessin === 'exposition-interieure';
+      cadrer();
+      if (absence) { simple('perle-0', '.Perle', true); forme('pastille-0', 'perle-0', 'Pastille', 'depart', { componentPropertyReferences: { visible: VOIR } }); regles('.Perle', [], [VOIR]); }
+      else jeu('perle', '.Perle', 'Format', ['T0', 'T1', 'T2']);
+      for (const rang of [0, 1]) if (!absence || rang === 0) poser(`interieur-${rang}`, `cellule-${rang}`, `perle-${rang}`, '.Perle', true);
+      pose();
+      const interieur = idDeCopie('pose', 'interieur-0');
+      if (dessin === 'imbrique') echanger(doc, interieur, 'perle-1');
+      if (dessin === 'axe-impose') echanger(doc, interieur, 'perle-2');
+      if (dessin === 'axe-egal') poserUnePropriete(doc, interieur, 'Format', 'T0');
+      if (dessin === 'piece-absente') poserUnePropriete(doc, interieur, VOIR, false);
+      break;
+    }
+    case 'liaison':
+      cadrer(); pose();
+      n('jeu').props.componentPropertyDefinitions[VOIR] = { type: 'BOOLEAN', defaultValue: true };
+      for (const instance of ['pose', 'pose-bis']) n(idDeCopie(instance, 'texte-0')).props.componentPropertyReferences = { visible: VOIR };
+      break;
+    case 'boite':
+      cadrer(); n('cellule-0').props.boundVariables = { width: alias('labo-maitre'), opacity: alias('labo-maitre'), maxWidth: alias('labo-maitre') }; n('cellule-0').props.rotation = -4;
+      pose(); Object.assign(n('pose').props, { width: 80, opacity: 0.5, rotation: -12, maxWidth: 120, boundVariables: { width: alias('labo-largeur'), opacity: alias('labo-opacite'), maxWidth: alias('labo-borne') } });
+      break;
+    case 'valeurs': case 'echange-illisible': case 'echange-piece': case 'echange-expose': {
+      cadrer(true); simple('signe-a', 'Signe'); forme('signe-fond', 'signe-a', 'Tracé'); simple('signe-b', 'Gemme'); forme('gemme-fond', 'signe-b', 'Tracé', 'arrivee'); regles('Signe'); regles('Gemme');
+      if (dessin === 'echange-piece' || dessin === 'echange-expose') { simple('puce', '.Puce'); forme('puce-fond', 'puce', 'Fond', 'troisieme'); regles('.Puce'); }
+      n('cellule').props.componentPropertyDefinitions[CHOIX] = { type: 'INSTANCE_SWAP', defaultValue: 'signe-a', ...(dessin === 'echange-expose' ? { preferredValues: [{ type: 'COMPONENT', key: 'cle-puce' }] } : {}) };
+      for (const rang of [0, 1]) poser(`glyphe-${rang}`, `cellule-${rang}`, 'signe-a', 'Glyphe').props.componentPropertyReferences = { mainComponent: CHOIX };
+      pose('cellule-0', dessin === 'echange-expose');
+      poserUnePropriete(doc, 'pose', VOIR, false);
+      poserUnePropriete(doc, 'pose', CHOIX, dessin.startsWith('echange-p') || dessin === 'echange-expose' ? 'puce' : 'signe-b');
+      if (dessin === 'echange-illisible') n(idDeCopie('pose', 'glyphe-0')).main = 'maitre-absent';
+      break;
+    }
+    case 'slot-hote':
+      simple('cellule-0', '.Cellule'); regles('.Cellule');
+      n('jeu').props.componentPropertyDefinitions[VOIR] = { type: 'BOOLEAN', defaultValue: false };
+      n('jeu').props.componentPropertyDefinitions['Contenu#2:0'] = { type: 'SLOT', defaultValue: '' };
+      creer('contenu', 'SLOT', 'Contenu', 'v', { ...RACINE, visible: false, componentPropertyReferences: { visible: VOIR } });
+      poser('pose', 'contenu', 'cellule-0', '.Cellule');
+      break;
+    case 'slot-piece':
+      simple('cellule-0', '.Cellule'); n('cellule-0').props.componentPropertyDefinitions['Ajout#2:0'] = { type: 'SLOT', defaultValue: '' };
+      creer('ajout', 'SLOT', 'Ajout', 'cellule-0'); regles('.Cellule'); pose(); forme('remplissage', idDeCopie('pose', 'ajout'), 'Contenu fourni', 'impose');
+      break;
+    case 'icones': case 'dependance-exposee': {
+      simple('cellule-0', '.Cellule'); jeu('signe', 'Signe', 'Motif', ['Etoile', 'Lune']);
+      for (const rang of [0, 1]) { n(`signe-${rang}`).props.fills = []; forme(`trace-${rang}`, `signe-${rang}`, 'Tracé', rang ? 'arrivee' : 'depart'); }
+      poser('glyphe', 'cellule-0', 'signe-0', 'Glyphe', dessin === 'dependance-exposee');
+      regles('.Cellule', [], [], [{ nom: 'Glyphe', strict: false }]);
+      pose('cellule-0', dessin === 'dependance-exposee');
+      poser('pose-seconde', 'v', 'cellule-0', '.Cellule');
+      for (const instance of ['pose', 'pose-seconde']) {
+        const glyphe = idDeCopie(instance, 'glyphe');
+        doc.spec.roles ??= {}; doc.spec.roles[glyphe] = 'icone';
+        change(instance, idDeCopie('glyphe', 'trace-0'), 'fills', [peinture('impose')]);
+      }
+      if (dessin === 'dependance-exposee') poser('dependance-hote', 'v', 'signe-1', 'Glyphe hôte');
+      break;
+    }
+    case 'sans-choix':
+      ajouterUnJeu(doc, { id: 'cellule', nom: '.Cellule', variantes: [{ id: 'cellule-0', valeurs: { 'Property 1': 'Default' }, props: RACINE }] }); pose();
+      break;
+    case 'contours':
+      jeu('cellule', '.Cellule', 'Position', ['Debut', 'Fin']);
+      for (const rang of [0, 1]) Object.assign(n(`cellule-${rang}`).props, { strokes: [peinture('contour')], strokeAlign: 'INSIDE', individualStrokeWeights: true, boundVariables: { strokeTopWeight: alias('labo-fin'), [rang ? 'strokeRightWeight' : 'strokeLeftWeight']: alias('labo-fin') } });
+      pose(); poser('pose-seconde', 'v', 'cellule-1', '.Cellule');
+      break;
+    case 'selection-absente': case 'selection-double': case 'selection-double-identique':
+      jeu('cellule', '.Cellule', 'Size', ['Small', 'Large']);
+      if (dessin === 'selection-absente') n('cellule').props.componentPropertyDefinitions.Size.variantOptions.push('Medium');
+      else {
+        const clone = creer('cellule-double', 'COMPONENT', 'Size=Large', 'cellule', copie(n('cellule-1').props));
+        clone.props.key = 'cle-double';
+        if (dessin === 'selection-double') clone.props.fills = [peinture('troisieme')];
+      }
+      pose('cellule-0', true);
+      break;
+    case 'matrice-clairsemee':
+      ajouterUnJeu(doc, { id: 'cellule', nom: '.Cellule', variantes: [
+        { id: 'cellule-0', valeurs: { Size: 'Small', Selected: 'False' }, props: RACINE },
+        { id: 'cellule-1', valeurs: { Size: 'Small', Selected: 'True' }, props: RACINE },
+        { id: 'cellule-2', valeurs: { Size: 'Large', Selected: 'False' }, props: RACINE },
+      ] });
+      regles('.Cellule', [{ nom: 'Size', role: 'taille', valeurs: ['Small', 'Large'] }, { nom: 'Selected', role: 'libre', valeurs: ['False', 'True'] }]);
+      pose('cellule-1', true);
+      break;
+    case 'collision-piece':
+      for (const cote of ['gauche', 'droite']) {
+        creer(cote, 'FRAME', cote, 'bibliotheque');
+        creer(`item-${cote}`, 'COMPONENT', '.Item', cote, { ...RACINE, key: `cle-item-${cote}`, componentPropertyDefinitions: {} });
+        poser(`pose-${cote}`, 'v', `item-${cote}`, '.Item');
+      }
+      break;
+    case 'collision-axe':
+      jeu('cellule', '.Cellule', 'Size', ['Small', 'Large']); pose('cellule-0', true);
+      n('jeu').props.componentPropertyDefinitions.Size = { type: 'VARIANT', defaultValue: 'Small', variantOptions: ['Small', 'Large'] };
+      for (const [rang, variant] of ['v', 'v-bis'].entries()) n(variant).props.variantProperties.Size = rang ? 'Large' : 'Small';
+      break;
+    case 'deux-expositions': case 'valeur-par-variant':
+      cadrer(true); pose('cellule-0', true); poserUnePropriete(doc, 'pose-bis', VOIR, false);
+      if (dessin === 'deux-expositions') { poser('pose-seconde', 'v', 'cellule-0', '.Cellule', true); poserUnePropriete(doc, 'pose-seconde', VOIR, false); }
+      break;
+    case 'structure-imposee':
+      cadrer();
+      for (const rang of [0, 1]) forme(`ajout-${rang}`, `cellule-${rang}`, 'Ajout', 'depart');
+      pose('cellule-0', true); change('pose', 'ajout-0', 'visible', false);
+      break;
+    case 'structure-differente': case 'textes-differents': case 'textes-meme-valeur': case 'appariement':
+      cadrer();
+      if (dessin === 'structure-differente') {
+        forme('bord', 'cellule-0', 'Bord'); forme('halo', 'cellule-1', 'Halo', 'arrivee'); pose('cellule-0', true); change('pose', 'bord', 'fills', [peinture('impose')]);
+      } else {
+        texte('titre', 'cellule-0', 'Titre'); texte('sous-titre', 'cellule-0', 'Sous-titre');
+        texte('arrivee-titre', 'cellule-1', dessin === 'appariement' ? 'Titre' : 'Sous-titre', dessin === 'textes-meme-valeur' ? 'depart' : 'arrivee');
+        if (dessin === 'appariement') { texte('titre-double', 'cellule-0', 'Titre', 'troisieme'); texte('arrivee-double', 'cellule-1', 'Titre', 'troisieme'); }
+        pose(); change('pose', dessin === 'appariement' ? 'titre-double' : 'titre', 'fills', [peinture('impose')]);
+      }
+      break;
+    case 'etat-impose': case 'etat-commun': case 'bascule': case 'bascule-imposee': case 'bascule-commune':
+      cadrer();
+      if (dessin === 'etat-commun') n('cadre-1').props.fills = copie(n('cadre-0').props.fills);
+      if (dessin === 'bascule-commune') n('cellule-1').props.fills = copie(n('cellule-0').props.fills);
+      if (dessin.startsWith('etat-')) forme('halo', 'cellule-1', 'Halo', 'arrivee');
+      pose('cellule-0', dessin.startsWith('bascule'));
+      if (dessin !== 'bascule') change('pose', dessin.startsWith('etat-') ? 'cadre-0' : '', 'fills', [peinture('impose')]);
+      break;
+    case 'mode-inerte': case 'mode-efficace':
+      cadrer(); pose();
+      if (dessin === 'mode-efficace') n('pose-bis').props.fills = [{ ...peinture('depart'), boundVariables: { color: alias('theme-fond') } }];
+      forcerUnMode(doc, 'pose-bis', 't', 't:Dark');
+      break;
+    case 'apercu':
+      cadrer();
+      doc.variables.push({ id: 'gris', key: 'cle-gris', name: 'grey/300', variableCollectionId: 'p', resolvedType: 'COLOR', scopes: [], valuesByMode: { 'p:Valeur': { r: 0.5, g: 0.5, b: 0.5, a: 1 } } });
+      forme('halo', 'cellule-1', 'Halo', 'depart', { fills: [{ ...peinture('depart'), boundVariables: { color: alias('gris') } }] });
+      pose('cellule-1', false, 'cellule-0'); change('pose', 'halo', 'fills', [peinture('impose')]);
+      break;
+    case 'glyphe':
+      cadrer(); jeu('signe', 'Signe', 'Motif', ['Etoile', 'Lune']);
+      for (const rang of [0, 1]) { n(`signe-${rang}`).props.fills = []; forme(`trace-${rang}`, `signe-${rang}`, 'Tracé', rang ? 'arrivee' : 'depart'); }
+      n('trace-1').type = 'ELLIPSE';
+      for (const rang of [0, 1]) poser(`glyphe-${rang}`, `cellule-${rang}`, `signe-${rang}`, 'Glyphe');
+      pose(); n(idDeCopie('pose', 'glyphe-0')).props.fills = [peinture('impose')];
+      regles('.Cellule', [], [], [{ nom: 'Glyphe', strict: false }]);
+      doc.spec.roles = Object.fromEntries(['glyphe-0', 'glyphe-1', idDeCopie('pose', 'glyphe-0'), idDeCopie('pose-bis', 'glyphe-0')].map((id) => [id, 'icone']));
+      break;
+    case 'perte-regroupee':
+      jeu('cellule', '.Cellule', 'Size', ['Small', 'Medium', 'Large', 'Huge']);
+      for (const rang of [0, 1, 2]) forme(`contour-${rang}`, `cellule-${rang}`, 'Cadre', 'depart', { fills: [], strokes: [peinture('contour')], strokeWeight: 3, strokeAlign: 'INSIDE' });
+      pose();
+      break;
+  }
+  doc.spec.dessinLaboratoire = dessin;
+  return a.finir();
+}
