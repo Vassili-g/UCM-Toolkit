@@ -21,9 +21,27 @@ Codex ne voit ni la conversation ni les comptes rendus des agents. Le prompt con
 4. **Ce qui est déjà fait.** Défauts corrigés ou lots livrés, avec leur hash, pour que Codex ne les refasse ni ne les défasse. État courant : `git log --oneline -5`, `git status`, publication en cours (`gh run list --workflow publish.yml --limit 3`).
 5. **Priorité.** Une liste numérotée, dans l'ordre où Codex travaille, avec pour chaque entrée les fichiers et l'hypothèse ou le critère.
 6. **Méthode du dépôt** (section 3 ci-dessous), recopiée telle quelle.
-7. **Journal** (section 4), recopié tel quel, avec le chemin du journal.
-8. **Interdits** (section 5), recopiés tels quels, plus ceux de la tâche.
-9. **Fin** (section 6).
+7. **Agents** (section 3 bis), recopiés tels quels, avec le nombre de sous-agents de la tâche.
+8. **Journal** (section 4), recopié tel quel, avec le chemin du journal.
+9. **Interdits** (section 5), recopiés tels quels, plus ceux de la tâche.
+10. **Fin** (section 6).
+
+## 3 bis. Agents
+
+La session que lance le mainteneur orchestre en Sol, effort high : elle découpe, écrit le prompt de chaque sous-agent, relit son diff, tranche, tient le journal principal, commite et pousse. Elle délègue tout le reste, au niveau le plus bas qui suffit. Équivalences avec Claude : Opus High = Sol high (orchestrateur, tâche complexe), Sonnet = Sol medium (intégration ordinaire), Haiku = Luna low (tâche triviale). Modèles : `gpt-6.1-sol`, celui de `~/.codex/config.toml`, et `gpt-6-luna`.
+
+| Travail | Qui | Niveau |
+|---|---|---|
+| découpage, relecture du diff, décision, journal principal, commit, push, case cochée | orchestrateur | Sol, effort high |
+| lot qui touche plusieurs lecteurs d'une règle (case `implementeur-exigeant`) | sous-agent | Sol, effort high |
+| lot ordinaire (case `implementeur`), examen d'un paquet | sous-agent | Sol, effort medium |
+| remplacement listé, montée de version et pins, `npm run vues` | sous-agent | Luna, effort low |
+| commande à sortie longue (tests, build, typecheck, banc), rendue en tableau | sous-agent | Luna, effort low |
+
+- L'orchestrateur n'écrit lui-même que les corrections de quelques lignes trouvées en relisant un diff.
+- Deux agents de Codex au plus en même temps, toutes sessions confondues ; jamais deux qui écrivent dans le même paquet.
+- Le prompt d'un sous-agent donne la case, les sections de la spec à lire, la liste de `npm run agents:lire`, les tests d'abord avec leurs attendus, les interdits et le chemin de son journal. Le sous-agent ne commite pas.
+- Chaque sous-agent tient `JOURNAL-AGENT-<n>.txt` à côté du journal principal : tâche, fichiers écrits en chemin complet, commandes et résultats, ce qui reste, ce qui bloque, après chaque étape. L'orchestrateur reporte l'état de chaque agent dans le journal principal.
 
 ## 3. Méthode du dépôt, pour chaque modification
 
