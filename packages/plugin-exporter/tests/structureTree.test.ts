@@ -13,22 +13,13 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { alias, resolverFor, findAllOn } from './aides/nodesLitteraux';
 import { extractLayout } from 'ucm-plugin-socle/src/composant/contract/extractLayout';
 import {
   MAX_STRUCTURE_DEPTH,
   publishesChildren,
 } from 'ucm-plugin-socle/src/composant/contract/structureTree';
 import { textSlots } from 'ucm-plugin-socle/src/composant/contract/extractVariantTypography';
-
-const alias = (id: string) => ({ type: 'VARIABLE_ALIAS', id }) as VariableAlias;
-
-const resolverFor = (tokens: Record<string, string>) => ({
-  resolve: async (candidate: VariableAlias | null | undefined) =>
-    candidate ? tokens[candidate.id] ?? null : null,
-});
-
-const findAllOn = (enfants: unknown[]) => (predicat: (node: never) => boolean) =>
-  enfants.filter(predicat as (node: unknown) => boolean);
 
 /** Tous les descendants d'un node littéral, pour un `findAll` fidèle. */
 const descendants = (node: Record<string, unknown>): unknown[] => {

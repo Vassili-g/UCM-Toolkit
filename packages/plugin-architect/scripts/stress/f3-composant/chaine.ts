@@ -31,6 +31,8 @@ import { carteDAFaire } from '../../../src/ui/ignores/modele';
 import { elementsDuPanneau, type PanneauParElements } from '../../../src/ui/panneau/elements';
 import { TEXTES } from '../../../src/ui/textes';
 import { comme, ElementDeTest, poserLeDom } from '../../../tests/domDeTest';
+import { verificationsDe } from '../verifications';
+import type { EcartDeVerification, VerificationComptee } from '../verifications';
 import { CODES_DE_LA_PORTEE } from '../../../../kit/tests/stress/f3-composant/composantDeBase';
 import type { AtelierDuComposant } from './atelierDuComposant';
 
@@ -313,38 +315,10 @@ export type SorteDEcartDEcran =
   /** Un geste de l'écran qui ne rend pas ce que sa propriété décrit. */
   | 'geste-sans-effet';
 
-export interface EcartDEcran {
-  readonly propriete: string;
-  readonly sorte: SorteDEcartDEcran;
-  readonly detail: string;
-  /** Les vérifications que cet écart réunit ; 1 par défaut. */
-  readonly nombre?: number;
-}
+export type EcartDEcran = EcartDeVerification<SorteDEcartDEcran>;
+export type Verification = VerificationComptee<SorteDEcartDEcran>;
 
-/** Un contrôle compté : ses écarts, et le nombre de vérifications qu'il a faites. */
-export interface Verification {
-  verifiees: number;
-  readonly ecarts: EcartDEcran[];
-}
-
-export const verification = (): Verification => ({ verifiees: 0, ecarts: [] });
-
-/** Les vérifications échouées : la somme des vérifications que les écarts réunissent. */
-export const echouees = (v: Verification): number => v.ecarts.reduce((somme, ecart) => somme + (ecart.nombre ?? 1), 0);
-
-/** Ajoute les vérifications et les écarts de `autre` à `v`. */
-export function ajouterLesVerifications(v: Verification, ...autres: readonly Verification[]): Verification {
-  for (const autre of autres) {
-    v.verifiees += autre.verifiees;
-    v.ecarts.push(...autre.ecarts);
-  }
-  return v;
-}
-
-export function verifier(v: Verification, tient: boolean, ecart: EcartDEcran): void {
-  v.verifiees++;
-  if (!tient) v.ecarts.push(ecart);
-}
+export const { verification, echouees, ajouterLesVerifications, verifier } = verificationsDe<SorteDEcartDEcran>();
 
 const TEXTES_DE_CORRECTIONS = TEXTES.correctionsDuComposant;
 

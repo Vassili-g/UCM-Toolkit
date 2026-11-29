@@ -1,6 +1,7 @@
 /** Non-régression du lien TextStyle Figma → tokens → usages par variant. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { alias, resolverFor } from './aides/nodesLitteraux';
 import { extractVariantTypography, textSlots } from 'ucm-plugin-socle/src/composant/contract/extractVariantTypography';
 import { extractLayout } from 'ucm-plugin-socle/src/composant/contract/extractLayout';
 import { abandonnerLaMesure, fermerLaMesure, ouvrirLaMesure } from 'ucm-plugin-socle/src/composant/contract/mesure';
@@ -8,13 +9,6 @@ import { dansUnePorteeDAnalyse } from 'ucm-plugin-socle/src/composant/contract/p
 import { findLayoutNode } from 'ucm-plugin-socle/src/composant/contract/layoutNodes';
 import type { ChildStructure } from '@ucm-kit/core/format';
 import { collecterReferences } from '@ucm-kit/core/lecteurs';
-
-const alias = (id: string) => ({ type: 'VARIABLE_ALIAS', id }) as VariableAlias;
-
-const resolverFor = (tokens: Record<string, string>) => ({
-  resolve: async (candidate: VariableAlias | null | undefined) =>
-    candidate ? tokens[candidate.id] ?? null : null,
-});
 
 function node(type: string, id: string, name: string, children: any[] = [], extra: object = {}) {
   const result: any = {

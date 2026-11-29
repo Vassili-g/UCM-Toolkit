@@ -8,23 +8,9 @@
  * l'épreuve) s'applique, puis « nouveau ». Les signatures ne citent aucun nom tiré d'une capture : elles lisent les formes des phrases
  * de l'oracle.
  */
-export const NOUVEAU = 'nouveau';
+import { dit, NOUVEAU } from '../signaturesCommunes';
+import type { Rattachement, Signature, VueDEcart } from '../signaturesCommunes';
 
-export interface VueDEcart {
-  readonly cas: string;
-  readonly propriete: string;
-  readonly sorte: string;
-  readonly detail: string;
-}
-
-export interface Signature {
-  readonly ids: readonly string[];
-  /** Ce que le rattachement dit en une phrase. */
-  readonly resume: string;
-  reconnait(vue: VueDEcart): boolean;
-}
-
-const dit = (motif: RegExp) => (vue: VueDEcart): boolean => motif.test(vue.detail);
 const serieDe = (vue: VueDEcart): string => vue.cas.replace(/-\d+$/, '');
 
 export const SIGNATURES: readonly Signature[] = [
@@ -74,8 +60,6 @@ export const SIGNATURES: readonly Signature[] = [
   },
 ];
 
-export interface Rattachement { readonly ids: readonly string[]; readonly resume: string }
-
 /** L'écart connu que ce cas rattache à cet écart ; à défaut, ce que le cas déclare ; sinon « nouveau ». */
 export function rattacher(vue: VueDEcart, declare?: string): Rattachement {
   const signature = SIGNATURES.find((candidate) => candidate.reconnait(vue));
@@ -83,5 +67,3 @@ export function rattacher(vue: VueDEcart, declare?: string): Rattachement {
   if (declare) return { ids: [declare.split(' ')[0]], resume: `rattachement déclaré par le cas (${serieDe(vue)}) : ${declare}` };
   return { ids: [NOUVEAU], resume: 'aucune signature ne le reconnaît' };
 }
-
-export { dit };

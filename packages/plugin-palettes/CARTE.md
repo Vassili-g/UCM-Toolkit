@@ -7,6 +7,7 @@ Plugin UCM Palettes : ucm-palettes-plugin, privé.
 - invariants/ : les invariants du paquet, un fichier par groupe
 - galerie/ : états de l'interface, à la taille par défaut et à la taille minimale
 - tests/ : dont la loi d'écriture, et `interface/` pour Chromium
+- tests/aides/palettesDeTest.ts : palettes d'entrée des tests du bilan et de la palette ouverte
 
 ## src/
 - code.ts : routage des demandes de l'interface, une porte par geste d'écriture
@@ -96,6 +97,7 @@ Plugin UCM Palettes : ucm-palettes-plugin, privé.
 - connexion.ts : section « Connexion à Figma » : destination des tokens et page des planches, chacune sur une ligne ; dépliée, leurs gestes « Changer », heure du dernier état lu et « Synchroniser »
 - destination.ts : carte « Destination des tokens » : collection en liste à choix unique, groupe, thèmes, simulation du panneau des variables, et refus du sandbox
 - pageDesPlanches.ts : carte « Page des planches » : une page du fichier ou une page neuve, en liste à choix unique, et refus du sandbox
+- choixRadio.ts : ligne à choix unique des collections et des pages, avec son détail traduit
 - sorties.ts : lignes de sortie d'une fiche : nom, pastille d'état, détail, gestes
 - dessin.ts : suivi d'un dessin : progression, résultat, confirmation des calques étrangers, écarts de peinture
 - configuration.ts : Réglages communs en cartes : aperçu de la palette ouverte, fonds, intensités et fonds du thème Dark, courbes ; seuils et contenu des planches repliés

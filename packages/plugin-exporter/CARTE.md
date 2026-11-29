@@ -9,6 +9,9 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 - invariants/ : les invariants du paquet, un fichier par groupe
 - galerie/ : états de l'UI, atteignables hors de Figma
 - tests/ : tests du paquet
+- tests/aides/cacheDesForges.ts : relevé des options de cache des demandes ouvertes
+- tests/aides/nodesLitteraux.ts : liaisons, résolveur et composants littéraux des tests d'extraction
+- tests/aides/noeudsDeParcours.ts : doubles de Figma des tests de parcours des règles d'usage
 
 ## src/
 - code.ts : routage de l'UI vers les commandes

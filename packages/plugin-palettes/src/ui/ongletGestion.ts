@@ -1210,6 +1210,31 @@ function construireVues(i18n: Localisation) {
       return apercu;
     }
 
+    function gesteDeReprise(palette: PaletteDuFichier | PaletteGroupee): HTMLButtonElement {
+      const reprendre = bouton(TEXTES_DE_LA_GESTION.modifierDansLePlugin, 'bouton-discret', () => {
+        if (repriseEnCours || !gestes.reprendre(palette)) return;
+        repriseEnCours = true;
+        zoneDesVariables.replaceChildren();
+        zoneDesVariables.hidden = true;
+        rendreLesGestes();
+      });
+      reprendre.dataset.geste = 'reprendre';
+      return reprendre;
+    }
+
+    function ficheDuFichier(collection: string, cheminPalette: string, palette: PaletteDuFichier): HTMLElement[] {
+      const information = document.createElement('div');
+      information.className = 'fiche-information';
+      const ligne = document.createElement('span');
+      ligne.className = 'ligne-secondaire chemin';
+      const chemin = document.createElement('code');
+      const bouts = `${palette.nuances[0]} … ${palette.nuances[palette.nuances.length - 1]}`;
+      chemin.textContent = [collection, ...cheminPalette.split('/').filter(Boolean), bouts].join(' / ');
+      ligne.append(chemin, i18n.noeud(couleursDeLaPaletteDuFichier(palette.nuances.length, palette.modes.map((modeLu) => modeLu.nom))));
+      information.append(ligne);
+      return [apercuHorsDuPlugin(pastillesDuFichier(palette)), information];
+    }
+
     /**
      * La ligne d'une palette du fichier ([UI-33]) : la teinte en tirets et
      * l'étiquette « Variables du fichier » ; dépliée, « Modifier dans le
@@ -1223,29 +1248,8 @@ function construireVues(i18n: Localisation) {
         teinte: null,
         rampe: pastillesDuFichier(palette),
         etats: [etiquetteHorsDuPlugin(TEXTES_DE_LA_GESTION.variablesDuFichier)],
-        gestes() {
-          const reprendre = bouton(TEXTES_DE_LA_GESTION.modifierDansLePlugin, 'bouton-discret', () => {
-            if (repriseEnCours || !gestes.reprendre(palette)) return;
-            repriseEnCours = true;
-            zoneDesVariables.replaceChildren();
-            zoneDesVariables.hidden = true;
-            rendreLesGestes();
-          });
-          reprendre.dataset.geste = 'reprendre';
-          return [reprendre];
-        },
-        fiche() {
-          const information = document.createElement('div');
-          information.className = 'fiche-information';
-          const ligne = document.createElement('span');
-          ligne.className = 'ligne-secondaire chemin';
-          const chemin = document.createElement('code');
-          const bouts = `${palette.nuances[0]} … ${palette.nuances[palette.nuances.length - 1]}`;
-          chemin.textContent = [palette.nomDeLaCollection, ...palette.chemin.split('/').filter(Boolean), bouts].join(' / ');
-          ligne.append(chemin, i18n.noeud(couleursDeLaPaletteDuFichier(palette.nuances.length, palette.modes.map((modeLu) => modeLu.nom))));
-          information.append(ligne);
-          return [apercuHorsDuPlugin(pastillesDuFichier(palette)), information];
-        },
+        gestes() { return [gesteDeReprise(palette)]; },
+        fiche() { return ficheDuFichier(palette.nomDeLaCollection, palette.chemin, palette); },
       });
       element.classList.add('fiche-du-fichier');
       element.dataset.duFichier = `${palette.collection}/${palette.chemin}`;
@@ -1267,29 +1271,8 @@ function construireVues(i18n: Localisation) {
         teinte: null,
         rampe: pastillesDuFichier(premiere),
         etats: [etiquetteHorsDuPlugin(TEXTES_DE_LA_GESTION.variablesDuFichier)],
-        gestes() {
-          const reprendre = bouton(TEXTES_DE_LA_GESTION.modifierDansLePlugin, 'bouton-discret', () => {
-            if (repriseEnCours || !gestes.reprendre(groupee)) return;
-            repriseEnCours = true;
-            zoneDesVariables.replaceChildren();
-            zoneDesVariables.hidden = true;
-            rendreLesGestes();
-          });
-          reprendre.dataset.geste = 'reprendre';
-          return [reprendre];
-        },
-        fiche() {
-          const information = document.createElement('div');
-          information.className = 'fiche-information';
-          const ligne = document.createElement('span');
-          ligne.className = 'ligne-secondaire chemin';
-          const chemin = document.createElement('code');
-          const bouts = `${premiere.nuances[0]} … ${premiere.nuances[premiere.nuances.length - 1]}`;
-          chemin.textContent = [groupee.nomDeLaCollection, ...groupee.racine.split('/').filter(Boolean), bouts].join(' / ');
-          ligne.append(chemin, i18n.noeud(couleursDeLaPaletteDuFichier(premiere.nuances.length, premiere.modes.map((modeLu) => modeLu.nom))));
-          information.append(ligne);
-          return [apercuHorsDuPlugin(pastillesDuFichier(premiere)), information];
-        },
+        gestes() { return [gesteDeReprise(groupee)]; },
+        fiche() { return ficheDuFichier(groupee.nomDeLaCollection, groupee.racine, premiere); },
       });
       element.classList.add('fiche-du-fichier');
       element.dataset.duFichier = `${groupee.collection}/${groupee.racine}`;

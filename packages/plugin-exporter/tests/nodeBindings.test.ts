@@ -7,6 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { alias, resolverFor } from './aides/nodesLitteraux';
 import {
   BINDING_PATTERNS,
   resolveContainerSizing,
@@ -17,13 +18,6 @@ import {
   resolveTokenName,
   SIDE_KEYS,
 } from 'ucm-plugin-socle/src/composant/contract/nodeBindings';
-
-const alias = (id: string) => ({ type: 'VARIABLE_ALIAS', id }) as VariableAlias;
-
-const resolverFor = (tokens: Record<string, string>) => ({
-  resolve: async (candidate: VariableAlias | null | undefined) =>
-    candidate ? tokens[candidate.id] ?? null : null,
-});
 
 test('un groupe conjonctif incomplet n’affirme pas une valeur symétrique', async () => {
   const node = {

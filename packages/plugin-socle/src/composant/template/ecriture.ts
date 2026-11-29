@@ -366,6 +366,12 @@ async function defaire(
       + 'puis recommencez.');
 }
 
+/** Charge les polices du maître et de chaque variante à copier : la même vérification avant toute écriture. */
+async function chargerLesPolicesDesSources(sources: SourcesDeCreation): Promise<void> {
+  await chargerLesPolices(sources.maitre);
+  for (const variante of sources.regles.values()) await chargerLesPolices(variante);
+}
+
 /**
  * Pose les règles d'un composant, et rend le conteneur qui les porte.
  *
@@ -382,8 +388,7 @@ export async function creerLesRegles(
   annoncer: Annonce,
 ): Promise<ResultatDeCreation> {
   annoncer('Vérification des polices…');
-  await chargerLesPolices(sources.maitre);
-  for (const variante of sources.regles.values()) await chargerLesPolices(variante);
+  await chargerLesPolicesDesSources(sources);
 
   const remplissait = sources.aRemplir !== null;
   annoncer(remplissait ? 'Remplissage du conteneur…' : 'Création du conteneur…');
@@ -550,8 +555,7 @@ export async function ajouterLesRegles(
   annoncer: Annonce,
 ): Promise<ResultatDeCreation> {
   annoncer('Vérification des polices…');
-  await chargerLesPolices(sources.maitre);
-  for (const variante of sources.regles.values()) await chargerLesPolices(variante);
+  await chargerLesPolicesDesSources(sources);
 
   const enAttente = new Set<SceneNode>();
   const rangees: string[] = [];

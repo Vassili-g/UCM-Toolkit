@@ -6,35 +6,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { alertesDeRecette, recetteAvecTexteDesBoutons, type Palette, type Recette } from 'ucm-couleur';
+import { alertesDeRecette, type Recette } from 'ucm-couleur';
 
 import { analyserPalette } from '../src/analyse';
-import { changerReference, passerEnLibre } from '../src/edition';
+import { passerEnLibre } from '../src/edition';
 import { verdictDeLaPalette } from '../src/presentation';
 import { bilanDesPalettes, ongletActifDuBilan, toutEstConforme, type EtatDuBilan } from '../src/ui/bilanDesPalettes';
-import { recetteAuxPartsDe045 } from './recetteAuxPartsDe045';
-
-const DEFAUT = recetteAuxPartsDe045();
-const nouvelle = (id: string, reference: string): Palette => changerReference(DEFAUT, {
-  id,
-  reference: '#000000',
-  derive: { lien: true, soft: { clair: 0, sombre: 0, origine: 'tailwind' }, vivid: { clair: 0, sombre: 0, origine: 'tailwind' } },
-}, reference)!;
-/** Cyan, Ardoise et Jaune tiennent leurs garanties sans alerte ; Voisin est à moins du seuil de Cyan. */
-const CYAN = nouvelle('p-0000000a', '#0891B2');
-const VOISIN = nouvelle('p-0000000b', '#0992B3');
-const ARDOISE = nouvelle('p-0000000c', '#6B7280');
-const JAUNE = nouvelle('p-0000000d', '#FACC15');
-/** Bleu confond ses deux profils sur trois nuances au moins ; Bleu roi, #1E6FD9, manque en Light le texte noir des boutons sur solid/default (texte des boutons noir en Light). */
-const BLEU: Palette = { ...nouvelle('p-0000000e', '#1E6FD9'), parts: { soft: 0.1, vivid: 0.105, origine: 'designer' } };
-/** Jaune confond ses deux profils comme Bleu, mais tient ses garanties avec le texte noir en Light. */
-const JAUNE_CONFONDU: Palette = { ...nouvelle('p-00000010', '#FACC15'), parts: { soft: 0.1, vivid: 0.105, origine: 'designer' } };
-const BLEU_ROI = nouvelle('p-0000000f', '#1E6FD9');
-const NOIR_EN_LIGHT = recetteAvecTexteDesBoutons(DEFAUT, 'light', 'noir');
-if (!('recette' in NOIR_EN_LIGHT)) throw new Error('le texte noir se pose en Light');
-const avec = (...palettes: Palette[]): Recette => ({ ...DEFAUT, palettes });
-/** La recette dont le texte des boutons est noir en Light, avec ces palettes : la palette du témoin y manque une garantie. */
-const avecLeNoir = (...palettes: Palette[]): Recette => ({ ...NOIR_EN_LIGHT.recette, palettes });
+import { ARDOISE, BLEU, BLEU_ROI, CYAN, DEFAUT, JAUNE, JAUNE_CONFONDU, VOISIN, avec, avecLeNoir, nouvelle } from './aides/palettesDeTest';
 const etats = (recette: Recette) => bilanDesPalettes(recette).lignes.map((ligne) => [ligne.palette.id, ligne.etat]);
 
 test('une garantie manquée range la palette à corriger, une alerte ou l’appartenance à une paire trop proche à vérifier, le reste conforme', () => {

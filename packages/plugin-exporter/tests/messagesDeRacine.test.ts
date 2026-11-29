@@ -7,6 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { alias, resolverFor, findAllOn } from './aides/nodesLitteraux';
 import { extractLayout } from 'ucm-plugin-socle/src/composant/contract/extractLayout';
 import { extractVariantTokens } from 'ucm-plugin-socle/src/composant/contract/extractVariantTokens';
 import { extractEffectStyles } from 'ucm-plugin-socle/src/composant/contract/effectStyles';
@@ -17,16 +18,6 @@ import {
   localisationsDe,
   partiesDe,
 } from 'ucm-plugin-socle/src/composant/contract/localisation';
-
-const alias = (id: string) => ({ type: 'VARIABLE_ALIAS', id }) as VariableAlias;
-
-const resolverFor = (tokens: Record<string, string>) => ({
-  resolve: async (candidate: VariableAlias | null | undefined) =>
-    candidate ? tokens[candidate.id] ?? null : null,
-});
-
-const findAllOn = (enfants: unknown[]) => (predicat: (node: never) => boolean) =>
-  enfants.filter(predicat as (node: unknown) => boolean);
 
 /** Une racine de variant : auto layout vertical en hug, dimensions neutres. */
 function racine(nom: string, extra: Record<string, unknown> = {}): ComponentNode {

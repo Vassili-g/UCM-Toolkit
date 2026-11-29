@@ -7,6 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { alias, resolverFor, findAllOn } from './aides/nodesLitteraux';
 import { extractStructure } from 'ucm-plugin-socle/src/composant/contract/extractStructure';
 import { collecterReferences } from '@ucm-kit/core/lecteurs';
 import { extractSizeDimensions, findSizeRepresentatives } from 'ucm-plugin-socle/src/composant/contract/extractSizes';
@@ -22,16 +23,6 @@ const nodesDeTailles = (componentSet: ComponentSetNode) =>
     new Map(),
     [],
   );
-
-const alias = (id: string) => ({ type: 'VARIABLE_ALIAS', id }) as VariableAlias;
-
-const resolverFor = (tokens: Record<string, string>) => ({
-  resolve: async (candidate: VariableAlias | null | undefined) =>
-    candidate ? tokens[candidate.id] ?? null : null,
-});
-
-const findAllOn = (enfants: unknown[]) => (predicat: (node: never) => boolean) =>
-  enfants.filter(predicat as (node: unknown) => boolean);
 
 /** Un variant de taille : son axe et ses dimensions géométriques liées. */
 function variantDeTaille(axe: string, valeur: string, suffixe: string) {

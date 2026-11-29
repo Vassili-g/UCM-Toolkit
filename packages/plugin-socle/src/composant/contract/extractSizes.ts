@@ -13,6 +13,7 @@ import type { ComposedInstances } from './exportableNodes';
 import type { VariantLayoutNodes } from './layoutNodes';
 import {
   BINDING_PATTERNS,
+  dimensionsPubliees,
   gapLabel,
   resolveField,
   resolveRowGap,
@@ -99,15 +100,7 @@ async function extractDimensions(
     ),
   ]);
 
-  return {
-    ...(gap ? { gap } : {}),
-    ...(rowGap ? { rowGap } : {}),
-    ...(columnGap ? { columnGap } : {}),
-    ...(paddingX || paddingY
-      ? { padding: { ...(paddingX ? { x: paddingX } : {}), ...(paddingY ? { y: paddingY } : {}) } }
-      : {}),
-    ...(radius ? { radius } : {}),
-  };
+  return dimensionsPubliees({ gap, rowGap, columnGap, paddingX, paddingY, radius });
 }
 
 /**

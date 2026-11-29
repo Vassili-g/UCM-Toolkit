@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { cachesDesDemandesOuvertes } from './aides/cacheDesForges';
 import { encodeBase64 } from '../src/base64';
 import { corpsDeLaDemande, diagnostiquerConnexion, publishArtifact, repositoryLayout } from '../src/depot';
 import type { RepositoryArtifact } from '../src/depot';
@@ -405,17 +406,7 @@ test('une ligne qui commencerait une action rapide part en code', () => {
 test('la liste des merge requests ouvertes ne passe jamais par le cache du navigateur', async () => {
   // Régression : une merge request fermée, rendue ouverte par le cache, faisait
   // dire à l'export que le contenu était déjà déposé.
-  const caches: (string | undefined)[] = [];
-  const precedent = globalThis.fetch;
-  globalThis.fetch = async (_input, init) => {
-    caches.push(init?.cache);
-    return new Response('[]', { status: 200 });
-  };
-  try {
-    await forge.demandesOuvertes();
-  } finally {
-    globalThis.fetch = precedent;
-  }
+  const caches = await cachesDesDemandesOuvertes(forge);
   assert.ok(caches.length > 0);
   assert.deepEqual(caches, caches.map(() => 'no-store'));
 });

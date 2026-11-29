@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { cachesDesDemandesOuvertes } from './aides/cacheDesForges';
 import { CONFIGURATION_PAR_DEFAUT, CONTRACT_VERSION } from '@ucm-kit/core/format';
 import { decodeBase64, encodeBase64, utf8ByteLength } from '../src/base64';
 import {
@@ -1105,17 +1106,7 @@ test('tokens.json n’est le portrait d’aucun composant', () => {
 test('la liste des pull requests ouvertes ne passe jamais par le cache du navigateur', async () => {
   // Régression : GitHub sert cette liste avec `max-age=60`. Une PR fermée sans
   // fusion restait listée une minute, et l'export la disait déjà déposée.
-  const caches: (string | undefined)[] = [];
-  const precedent = globalThis.fetch;
-  globalThis.fetch = async (_input, init) => {
-    caches.push(init?.cache);
-    return new Response('[]', { status: 200 });
-  };
-  try {
-    await forge.demandesOuvertes();
-  } finally {
-    globalThis.fetch = precedent;
-  }
+  const caches = await cachesDesDemandesOuvertes(forge);
   assert.ok(caches.length > 0);
   assert.deepEqual(caches, caches.map(() => 'no-store'));
 });

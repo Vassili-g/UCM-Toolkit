@@ -159,6 +159,32 @@ function ensembleSurLaPage(nom: string) {
   };
 }
 
+/** Un variant dont un cadre « Liens » porte deux instances de la dépendance contractée `Link`. */
+function monterFigmaDeDeuxLiens() {
+  const lien = (nom: string) =>
+    node('INSTANCE', nom, [], {
+      componentProperties: {},
+      layoutSizingHorizontal: 'HUG',
+      layoutSizingVertical: 'HUG',
+      getMainComponentAsync: async () => ({
+        name: 'Link',
+        parent: ensembleSurLaPage('Link'),
+      }),
+    });
+  return monterFigma({
+    dependancesContractees: ['Link'],
+    enfantsDuVariant: () => [
+      node('FRAME', 'Liens', [lien('Lien 1'), lien('Lien 2')], {
+        layoutMode: 'HORIZONTAL',
+        primaryAxisAlignItems: 'MIN',
+        counterAxisAlignItems: 'CENTER',
+        layoutSizingHorizontal: 'HUG',
+        layoutSizingVertical: 'HUG',
+      }),
+    ],
+  });
+}
+
 /** L'arbre de la projection de référence, derrière son renvoi au catalogue. */
 function structureDe(contrat: any): any {
   return contrat.viewStructures[contrat.structure.view];
@@ -353,28 +379,7 @@ test('un style de texte en capitales et un calque centré et coupé passent les 
 });
 
 test('composes se dérive de l’arbre : deux dépendances d’un même cadre y ont chacune leur place', async () => {
-  const lien = (nom: string) =>
-    node('INSTANCE', nom, [], {
-      componentProperties: {},
-      layoutSizingHorizontal: 'HUG',
-      layoutSizingVertical: 'HUG',
-      getMainComponentAsync: async () => ({
-        name: 'Link',
-        parent: ensembleSurLaPage('Link'),
-      }),
-    });
-  const figmaFaux = monterFigma({
-    dependancesContractees: ['Link'],
-    enfantsDuVariant: () => [
-      node('FRAME', 'Liens', [lien('Lien 1'), lien('Lien 2')], {
-        layoutMode: 'HORIZONTAL',
-        primaryAxisAlignItems: 'MIN',
-        counterAxisAlignItems: 'CENTER',
-        layoutSizingHorizontal: 'HUG',
-        layoutSizingVertical: 'HUG',
-      }),
-    ],
-  });
+  const figmaFaux = monterFigmaDeDeuxLiens();
   try {
     const contrat = JSON.parse((await handleExportComponent()).content);
 
@@ -1391,28 +1396,7 @@ test('la loi de l’union des dépendances refuse un agrégat muté', async () =
   // La loi ne comparait qu'une somme de cardinalités : elle acceptait le
   // remplacement d'une dépendance par une autre et la disparition de l'agrégat,
   // que le contrôle du graphe refuse chez le consommateur.
-  const lien = (nom: string) =>
-    node('INSTANCE', nom, [], {
-      componentProperties: {},
-      layoutSizingHorizontal: 'HUG',
-      layoutSizingVertical: 'HUG',
-      getMainComponentAsync: async () => ({
-        name: 'Link',
-        parent: ensembleSurLaPage('Link'),
-      }),
-    });
-  const figmaFaux = monterFigma({
-    dependancesContractees: ['Link'],
-    enfantsDuVariant: () => [
-      node('FRAME', 'Liens', [lien('Lien 1'), lien('Lien 2')], {
-        layoutMode: 'HORIZONTAL',
-        primaryAxisAlignItems: 'MIN',
-        counterAxisAlignItems: 'CENTER',
-        layoutSizingHorizontal: 'HUG',
-        layoutSizingVertical: 'HUG',
-      }),
-    ],
-  });
+  const figmaFaux = monterFigmaDeDeuxLiens();
   try {
     // `handleExportComponent` passe déjà toutes les lois : le contrat de départ
     // est accepté, et deux occurrences y portent le même composant.

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { noeud, porteurDeNom } from './aides/noeudsDeParcours';
 import type { Contract } from '@ucm-kit/core/format';
 import { extractRules } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import { creerLesRegles } from 'ucm-plugin-socle/src/composant/template/ecriture';
@@ -143,29 +144,6 @@ test('TEXT, INSTANCE_SWAP, SLOT et icône runtime ne donnent aucune règle', () 
     assert.equal(tags.includes(absent as never), false, absent);
   }
 });
-
-/** Un faux node dont la descendance se parcourt comme dans Figma. */
-function noeud(
-  type: string,
-  name: string,
-  enfants: any[] = [],
-  extra: Record<string, unknown> = {},
-): any {
-  const self: any = { type, name, id: `${type}:${name}`, children: enfants, ...extra };
-  const descendants = (n: any): any[] =>
-    (n.children ?? []).flatMap((enfant: any) => [enfant, ...descendants(enfant)]);
-  self.findAll = (predicat?: (n: any) => boolean) =>
-    descendants(self).filter((n) => !predicat || predicat(n));
-  self.findOne = (predicat: (n: any) => boolean) => descendants(self).find(predicat) ?? null;
-  return self;
-}
-
-/** Un node qui écrit un nom dans son calque « component-name ». */
-function porteurDeNom(type: string, nomEcrit: string, nomDuNode = '.componentRules') {
-  return noeud(type, nomDuNode, [
-    noeud('TEXT', 'component-name', [], { characters: nomEcrit }),
-  ]);
-}
 
 /**
  * Monte une page comme page courante, et la démonte à la sortie du test.

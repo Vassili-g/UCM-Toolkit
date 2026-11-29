@@ -12,7 +12,7 @@ import { REGISTRES, type Terme } from '@ucm-kit/core/referentiel';
 import { createButton, type BoutonUi } from 'ucm-plugin-socle/src/ui/Button';
 import { createFeuille } from 'ucm-plugin-socle/src/ui/Feuille';
 import type { ConflitVue, EffetVue, FicheVue, GesteSurLesRegles, LigneVue, MessageDeNomenclature, TermeDeListe } from '../../messages/nomenclature';
-import { poserLesSegments } from './aAppliquer';
+import { poserLeTexte, poserLesSegments } from './aAppliquer';
 import type { Coquille } from './coquille';
 import { creerCarteDEcriture } from './ecriture';
 import type { MessageAAfficher } from './frontiere';
@@ -201,18 +201,6 @@ function el<K extends keyof HTMLElementTagNameMap>(balise: K, classe = '', texte
   if (classe !== '') element.className = classe;
   if (texte !== '') element.textContent = texte;
   return element;
-}
-
-/** Un texte entre accents graves met ces mots en code (voir `textes.ts`). */
-function poserLeTexte(element: HTMLElement, texte: string): void {
-  element.replaceChildren(
-    ...texte.split('`').map((morceau, rang) => {
-      if (rang % 2 === 0) return document.createTextNode(morceau);
-      const code = document.createElement('code');
-      code.textContent = morceau;
-      return code;
-    }),
-  );
 }
 
 function creerChemin(ligne: LigneVue): HTMLElement {
