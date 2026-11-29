@@ -187,6 +187,17 @@ const CHAMPS_A_VALEUR_PUBLIEE = [
 
 /** Les champs du contrat qui admettent une valeur en clair et qu'aucune famille ne tokenise. */
 const CHAMPS_HORS_FAMILLE = [
+  { champ: "piece", raison: "La clé d'une pièce désigne son entrée, sans valeur visuelle." },
+  { champ: "source.slotPath", raison: "Le chemin d'une source désigne une instance exposée, sans valeur visuelle." },
+  { champ: "source.prop", raison: "La clé d'une source désigne une propriété publique, sans valeur visuelle." },
+  { champ: "source.component", raison: "Le nom d'une source désigne une dépendance, sans valeur visuelle." },
+  { champ: "slotPath", raison: "Le chemin d'un renvoi ou d'un échantillon désigne un slot, sans valeur visuelle." },
+  { champ: "nodeId", raison: "L'identifiant Figma trace l'instance ou le maître, sans valeur visuelle." },
+  { champ: "variant", raison: "Le renvoi désigne la variante de la pièce, sans valeur visuelle." },
+  { champ: "view", raison: "La clé de vue désigne un catalogue, sans valeur visuelle." },
+  { champ: "values", raison: "Les valeurs posées désignent des propriétés de la pièce, sans valeur CSS à recopier." },
+  { champ: "args", raison: "Les textes d'un échantillon sont indicatifs, sans valeur visuelle normative." },
+  { champ: "name", raison: "Le nom d'une pièce identifie son maître, sans valeur visuelle." },
   { champ: "rotation", raison: "Une rotation n'appartient à aucune famille de tokens." },
   { champ: "columnStart", raison: "Une place de grille n'est pas une valeur visuelle." },
   { champ: "rowStart", raison: "Une place de grille n'est pas une valeur visuelle." },

@@ -181,7 +181,7 @@ function releverLesPeintures(resolution) {
       for (const [cle, valeur] of Object.entries(r.donnee[feuille] ?? {})) {
         const chemins = (r.vue.paintPlacements?.[cote]?.[cle] ?? []).filter((chemin) => cheminVisible(r, chemin)).map((chemin) => [...prefixe, ...chemin]);
         if (!chemins.length) continue;
-        peintures.push({ cle: `${proprietaire}:${cle}`, role: r.contrat.rendering?.keyRoles?.[cote]?.[cle] ?? cle, reference: cote === "fills" ? valeur : valeur.color, chemins });
+        peintures.push({ cle: `${proprietaire}:${cle}`, clePubliee: cle, slotPath: prefixe, cote, role: r.contrat.rendering?.keyRoles?.[cote]?.[cle] ?? cle, reference: cote === "fills" ? valeur : valeur.color, chemins });
       }
     }
     for (const piece of r.pieces) if (cheminVisible(r, piece.slotPath)) visiter(piece.resolution, [...prefixe, ...piece.slotPath]);

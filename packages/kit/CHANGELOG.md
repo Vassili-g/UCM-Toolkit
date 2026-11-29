@@ -4,6 +4,18 @@ Ce journal note chaque changement de `@ucm-kit/core/modules`, la seule porte du 
 
 Une entrée a un genre (`ajout`, `déprécié` ou `rupture`), nomme les noms touchés entre accents graves, dit le geste à faire dans un module, et se termine par « Décidé par ... ». Les règles sont dans `invariants/versionnage.md`.
 
+## 0.18.17
+
+### ajout
+
+- La prise `@ucm-kit/core/modules` ne change pas.
+- `constatsDesContrastes` mesure les peintures au chemin déplié avec les `keyRoles` de leur entrée. Le rapport donne la clé publiée et l'adresse de la pièce. Une pièce désactivée ne se mesure pas.
+- `caracteristiquesDuContrat` relève les aides dans les entrées et les renvois. Les dimensions par taille se lisent dans les vues 15.0. La table L3 classe les nouveaux identifiants hors famille, sans modifier les constats du contrôle du code.
+- `lireLeSchema`, `versionDuSchema` et `valideurDeSchema` acceptent une version facultative. Sans argument, le schéma servi reste en 14.0. La version explicite 15.0 ouvre le schéma préparé.
+- Les peintures de `resoudreVueDuVariant` portent `cote`, `clePubliee` et `slotPath`. Geste dans un module : aucun.
+
+Décidé par le mainteneur (P22, lot 3.3e).
+
 ## 0.18.16
 
 ### ajout
