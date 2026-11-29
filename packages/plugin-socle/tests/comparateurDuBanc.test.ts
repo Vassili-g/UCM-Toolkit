@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ajouterUnJeu, calqueDe, idDeCopie, instancier, poserUnCalque, surcharger } from './generateur/capacites';
+import { ajouterUnJeu, calqueDe, echanger, idDeCopie, instancier, poserUnCalque, surcharger } from './generateur/capacites';
 import { comparer, ecartsDeRendu, type Diagnostic } from './generateur/comparateur';
 import { EQUIVALENCES, PROJECTION } from './generateur/equivalences';
 import { generer, tirerSpec } from './generateur/generateur';
@@ -16,6 +16,9 @@ import { reduireLeDocumentDuBanc, signatureDEcart } from './generateur/reduction
 import { occurrencesAtteignables, renduAttendu, type Cible } from './generateur/verite';
 import type { DocumentGenere } from './generateur/types';
 import { TABLE } from './couvertureFigma.table';
+import { renduLu } from './generateur/lecture';
+// @ts-expect-error Les fabriques du banc sont du JavaScript sans déclaration.
+import { contratImbrique15 } from '../../kit/tests/banc/contrats-15.mjs';
 
 const jet = (nom: string) => jetonDeVariable('components', nom);
 const RACINE_DE_LA_PIECE = RACINE;
@@ -83,10 +86,8 @@ function documentAvecPiece(options: Options = {}): DocumentGenere {
     if (etat === 'Hover') poserUnCalque(doc, id, { id: `${id}-accent`, type: 'RECTANGLE', name: 'Accent', props: { fills: [peinture(t.accent)] } });
   }
 
-  // `instancier` ne recopie pas les champs de la racine du maître : l'instance les reprend, sauf la boîte, que le slot règle.
   const maitre = calqueDe(doc, 'p-sh');
   const occurrence = instancier(doc, { id: 'occ', parent: 'v', maitre: 'p-sh', name: 'Piece' });
-  for (const champ of ['layoutMode', 'primaryAxisAlignItems', 'counterAxisAlignItems', 'itemSpacing', 'fills']) occurrence.props[champ] = copie(maitre.props[champ]);
   occurrence.props.boundVariables = { itemSpacing: maitre.props.boundVariables.itemSpacing, width: alias(t.largeurDuSlot), opacity: alias(t.opaciteDuSlot) };
   surcharger(doc, 'occ', idDeCopie('occ', options.homonymes ? 'p-sh-label2' : 'p-sh-label'), 'fills', [peinture(t.texteImpose)]);
   surcharger(doc, 'occ', idDeCopie('occ', 'p-sh-accent'), 'fills', [peinture(t.accentImpose)]);
@@ -101,6 +102,131 @@ function documentAvecPiece(options: Options = {}): DocumentGenere {
 const ADRESSE = ['Piece#0'];
 const occurrence = (o: { coordonnees?: Record<string, string>; etat?: string }): Cible => ({ variant: 'v', occurrence: { adresse: ADRESSE, ...o } });
 const VERS_DEFAULT = occurrence({ etat: 'Default' });
+
+test('la rotation de l’occurrence vient du slot dans chaque état, y compris sans rotation', () => {
+  for (const rotation of [0, 17]) {
+    const doc = documentAvecPiece();
+    calqueDe(doc, 'occ').props.rotation = rotation;
+    calqueDe(doc, 'p-sd').props.rotation = 42;
+    for (const cible of [occurrence({}), VERS_DEFAULT]) {
+      assert.equal(renduAttendu(doc, cible).calques[RACINE].boite?.rotation, rotation ? -rotation : undefined);
+    }
+  }
+});
+
+/** L'état de l'hôte change la pose de `.Puce`, de Left à Center. */
+function documentAvecPieceImbriquee(homonymes = false): DocumentGenere {
+  const doc = documentAvecPiece();
+  ajouterUnJeu(doc, {
+    id: 'puce', nom: '.Puce',
+    variantes: ['Left', 'Center', 'Right'].map((position) => ({ id: `puce-${position}`, valeurs: { Position: position } })),
+  });
+  for (const [position, couleur] of [['Left', 'fond-repos'], ['Center', 'fond-survol'], ['Right', 'texte-repos']]) {
+    poserUnCalque(doc, `puce-${position}`, {
+      id: `trait-${position}`, type: 'RECTANGLE', name: 'Trait',
+      props: { fills: [{ type: 'SOLID', boundVariables: { color: alias(couleur) } }] },
+    });
+  }
+  for (const [parent, position] of [['p-sh', 'Left'], ['p-sd', 'Center']]) {
+    instancier(doc, { id: `${parent}-puce`, parent, maitre: `puce-${position}`, name: '.Puce' });
+    if (homonymes) instancier(doc, { id: `${parent}-puce-bis`, parent, maitre: `puce-${position}`, name: '.Puce' });
+  }
+  instancier(doc, { id: 'nid', parent: 'v', maitre: 'p-sh', name: 'Nid' });
+  return doc;
+}
+
+test('une pièce imbriquée garde la pose de l’état atteint quand l’hôte ne règle pas son axe', () => {
+  const doc = documentAvecPieceImbriquee();
+  const rendu = renduAttendu(doc, { variant: 'v', occurrence: { adresse: ['Nid#0'], etat: 'Default' } });
+  assert.deepEqual(rendu.calques['.Puce#0 › Trait#0']?.couleurs, [jet('Piece/Color/Hover/background')]);
+  assert.equal(rendu.calques['.Puce#0'].compose, undefined);
+});
+
+test('un axe imbriqué imposé remplace celui de la pose dans l’état atteint', () => {
+  const doc = documentAvecPieceImbriquee();
+  echanger(doc, idDeCopie('nid', 'p-sh-puce'), 'puce-Right');
+  const rendu = renduAttendu(doc, { variant: 'v', occurrence: { adresse: ['Nid#0'], etat: 'Default' } });
+  assert.deepEqual(rendu.calques['.Puce#0 › Trait#0']?.couleurs, [jet('Piece/Color/Rest/foreground')]);
+});
+
+test('une peinture imposée dans une pièce imbriquée suit le calque dans la pose d’arrivée', () => {
+  const doc = documentAvecPieceImbriquee();
+  surcharger(doc, 'nid', idDeCopie('nid', idDeCopie('p-sh-puce', 'trait-Left')), 'fills', [
+    { type: 'SOLID', boundVariables: { color: alias('texte-impose') } },
+  ]);
+  const cible = { variant: 'v', occurrence: { adresse: ['Nid#0'], etat: 'Default' } };
+  const avant = structuredClone(doc);
+  assert.deepEqual(renduAttendu(doc, cible).calques['.Puce#0 › Trait#0']?.couleurs, [jet('Piece/Color/Override/foreground')]);
+  assert.deepEqual(doc, avant, 'le modèle de vérité ne modifie pas le document');
+});
+
+test('une occurrence imbriquée se désigne par son identité depuis l’hôte', () => {
+  const doc = documentAvecPieceImbriquee();
+  const rendu = renduAttendu(doc, { variant: 'v', occurrence: { adresse: ['Nid#0', '.Puce#0'], coordonnees: { Position: 'Right' } } });
+  assert.deepEqual(rendu.calques['Trait#0']?.couleurs, [jet('Piece/Color/Rest/foreground')]);
+});
+
+test('deux pièces imbriquées homonymes sans écart ne rendent pas la bascule ambiguë', () => {
+  const doc = documentAvecPieceImbriquee(true);
+  const rendu = renduAttendu(doc, { variant: 'v', occurrence: { adresse: ['Nid#0'], etat: 'Default' } });
+  assert.equal(rendu.nonResolu, undefined);
+  for (const rang of [0, 1]) assert.deepEqual(rendu.calques[`.Puce#${rang} › Trait#0`]?.couleurs, [jet('Piece/Color/Hover/background')]);
+});
+
+test('un écart dans une pièce imbriquée homonyme rend la bascule non résolue', () => {
+  const doc = documentAvecPieceImbriquee(true);
+  surcharger(doc, 'nid', idDeCopie('nid', idDeCopie('p-sh-puce-bis', 'trait-Left')), 'fills', []);
+  const rendu = renduAttendu(doc, { variant: 'v', occurrence: { adresse: ['Nid#0'], etat: 'Default' } });
+  assert.equal(rendu.nonResolu, 'appariement-ambigu');
+});
+
+/** Le renvoi de `.Volet` efface le fond du maître et repeint sa `.Perle`. */
+function contratAvecRenvois(): any {
+  const contrat = contratImbrique15();
+  Object.assign(contrat.viewStructures.h.children[0], { figmaLayer: '.Volet', rotation: '7deg', size: '{dimensions.pose}' });
+  Object.assign(contrat.viewStructures.p, { rotation: '40deg', opacity: '{opacite.maitre}' });
+  contrat.variantViews.p.paintPlacements = { fills: { fond: [[]] } };
+  contrat.variantViews.q.paintPlacements = { fills: { fond: [[]] } };
+  contrat.variantViews.poseVide = { ...contrat.variantViews.p, paintPlacements: {} };
+  contrat.variants[0].pieces[0].view = 'poseVide';
+  contrat.pieces.Volet.variants[0].tokens = { fond: '{couleurs.maitre}' };
+  contrat.pieces.Perle.variants[0].tokens = { fond: '{couleurs.maitre-de-perle}' };
+  contrat.pieces.Volet.variants[0].pieces[0].tokens = { fond: '{couleurs.pose-du-maitre}' };
+  contrat.variants[0].pieces[0].pieces[0].tokens = { fond: '{couleurs.hote}' };
+  contrat.samples = { exemple: { pieces: [{ slotPath: ['volet'], text: [{ slotPath: ['texte'], value: 'Texte de la pose' }] }] } };
+  contrat.variants[0].sample = 'exemple';
+  return contrat;
+}
+
+test('le lecteur rend un renvoi complet sans reprendre la feuille ni la boîte du maître', () => {
+  const contrat = contratAvecRenvois();
+  const rendu = renduLu(contrat, '1:1', { adresse: ['.Volet#0'] });
+  assert.equal(rendu.calques[RACINE].couleurs, undefined);
+  assert.deepEqual(rendu.calques[RACINE].boite, { largeur: '{dimensions.pose}', hauteur: '{dimensions.pose}', rotation: 7 });
+  assert.equal(rendu.calques['texte#0'].visible, true, 'values.visible remplace le défaut false de la pièce');
+  assert.equal(rendu.calques['texte#0'].texte, 'Texte de la pose');
+  assert.equal(rendu.cheminDuContrat, 'variants[0].pieces[0]');
+});
+
+test('le lecteur descend dans les renvois imbriqués de l’occurrence extérieure', () => {
+  const contrat = contratAvecRenvois();
+  const rendu = renduLu(contrat, '1:1', { adresse: ['.Volet#0', 'perle#0'] });
+  assert.deepEqual(rendu.calques[RACINE].couleurs, ['{couleurs.hote}']);
+  assert.equal(rendu.cheminDuContrat, 'variants[0].pieces[0].pieces[0]');
+  assert.deepEqual(rendu.adresses?.[RACINE], []);
+  const entier = renduLu(contrat, '1:1');
+  assert.deepEqual(entier.calques['.Volet#0 › perle#0'].couleurs, ['{couleurs.hote}']);
+});
+
+test('une feuille effacée du renvoi imbriqué reste absente dans le rendu lu', () => {
+  const contrat = contratAvecRenvois();
+  delete contrat.variants[0].pieces[0].pieces[0].tokens;
+  contrat.variantViews.perleVide = { ...contrat.variantViews.q, paintPlacements: {} };
+  contrat.variants[0].pieces[0].pieces[0].view = 'perleVide';
+  const rendu = renduLu(contrat, '1:1', { adresse: ['.Volet#0', 'perle#0'] });
+  assert.equal(rendu.calques[RACINE].couleurs, undefined);
+  assert.equal(rendu.cheminDuContrat, 'variants[0].pieces[0].pieces[0]');
+});
 
 /** Le contrat lu, tel que le modèle de vérité l'attend : une copie du rendu attendu, avec le lieu que le lecteur du kit y écrirait. */
 function luDepuisLeModele(attendu: RenduNormalise, cheminDuContrat = 'variants[0].pieces[0]'): RenduNormalise {

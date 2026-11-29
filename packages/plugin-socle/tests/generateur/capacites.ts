@@ -75,7 +75,7 @@ function definitionsDuMaitre(doc: DocumentGenere, maitre: Noeud): Record<string,
 
 /** Copie le dessin d'un maître sous une instance, avec les identifiants de copie ; les références et les lignes d'`overrides` suivent. */
 function copierLeDessin(doc: DocumentGenere, instance: Noeud, maitre: Noeud): void {
-  const renoms = new Map<string, string>();
+  const renoms = new Map<string, string>([[maitre.id, instance.id]]);
   const noter = (id: string) => {
     renoms.set(id, idDeCopie(instance.id, id));
     for (const enfant of calqueDe(doc, id).children) noter(enfant);
@@ -86,10 +86,14 @@ function copierLeDessin(doc: DocumentGenere, instance: Noeud, maitre: Noeud): vo
     if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, (k === 'ref' || k === 'id') && typeof x === 'string' ? (renoms.get(x) ?? x) : renommer(x)]));
     return v;
   };
+  const renommerLesReferences = (props: Record<string, any>) => {
+    for (const champ of ['exposedInstances', 'overrides']) if (props[champ]) props[champ] = renommer(props[champ]);
+  };
+  renommerLesReferences(instance.props);
   const cloner = (id: string, parent: string): string => {
     const source = calqueDe(doc, id);
     const x: Noeud = { id: renoms.get(id)!, type: source.type, name: source.name, parent, children: [], props: copie(source.props), ...(source.main ? { main: source.main } : {}) };
-    for (const champ of ['exposedInstances', 'overrides']) if (x.props[champ]) x.props[champ] = renommer(x.props[champ]);
+    renommerLesReferences(x.props);
     doc.noeuds.push(x);
     x.children = source.children.map((enfant) => cloner(enfant, x.id));
     return x.id;
@@ -104,9 +108,12 @@ function copierLeDessin(doc: DocumentGenere, instance: Noeud, maitre: Noeud): vo
 export function instancier(doc: DocumentGenere, instance: { id: string; parent: string; maitre: string; name?: string; props?: Record<string, any> }): Noeud {
   const maitre = calqueDe(doc, instance.maitre);
   const definitions = definitionsDuMaitre(doc, maitre);
+  const racine = copie(maitre.props);
+  for (const champ of ['key', 'remote', 'componentPropertyDefinitions', 'defaultVariant']) delete racine[champ];
   const x = poserUnCalque(doc, instance.parent, {
     id: instance.id, type: 'INSTANCE', name: instance.name ?? maitre.name, main: maitre.id,
     props: {
+      ...racine,
       componentPropertyReferences: {}, overrides: [], isExposedInstance: false,
       variantProperties: copie(maitre.props.variantProperties ?? {}),
       componentProperties: Object.fromEntries(Object.entries(definitions).map(([nom, d]: [string, any]) => [nom, { type: d.type, value: d.type === 'VARIANT' ? (maitre.props.variantProperties?.[nom] ?? d.defaultValue) : d.defaultValue }])),
