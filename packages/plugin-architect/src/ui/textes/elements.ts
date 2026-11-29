@@ -1,6 +1,6 @@
-/** Les sept éléments du panneau des constats du mode Composant, dans l'ordre où le panneau les range, leur libellé et les mots du sommaire. */
+/** Les huit éléments du panneau des constats du mode Composant, dans l'ordre où le panneau les range, leur libellé et les mots du sommaire. */
 
-export const ELEMENTS_DU_PANNEAU = ['couleurs', 'tailles', 'texte', 'tokens', 'variants', 'regles', 'a11y'] as const;
+export const ELEMENTS_DU_PANNEAU = ['couleurs', 'tailles', 'texte', 'tokens', 'libraries', 'variants', 'regles', 'a11y'] as const;
 
 export type IdDElement = (typeof ELEMENTS_DU_PANNEAU)[number];
 
@@ -13,6 +13,7 @@ export const TEXTES_ELEMENTS = {
       tailles: 'Tailles et forme',
       texte: 'Texte',
       tokens: 'Tokens du composant',
+      libraries: 'Variables d’une ancienne library',
       variants: 'Variants et layers',
       regles: 'Règles d’utilisation',
       a11y: 'Accessibilité',

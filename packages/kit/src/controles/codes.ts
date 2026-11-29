@@ -70,6 +70,7 @@ export const CODES_DES_CONSTATS = [
   { code: 'C83', familles: ['variants'], types: ['verifier'], sens: 'Un composant imbriqué porte un axe que l’hôte n’a pas, et son instance n’est exposée dans aucun variant de l’hôte.' },
   { code: 'C84', familles: ['variants'], types: ['verifier'], sens: 'Les tokens de couleur du composant et ses variants ne se correspondent pas.' },
   { code: 'C85', familles: ['tokens'], types: ['info'], sens: 'Le composant analysé est une pièce interne : ses tokens se jugent depuis le composant qui l’utilise.' },
+  { code: 'C86', familles: ['liaisons'], types: ['corriger'], sens: 'Un layer est lié à une variable distante dont la collection n’appartient à aucune library activée dans le fichier.' },
 ] as const satisfies readonly EntreeDuCatalogue[];
 
 export type CodeDeConstat = (typeof CODES_DES_CONSTATS)[number]['code'];

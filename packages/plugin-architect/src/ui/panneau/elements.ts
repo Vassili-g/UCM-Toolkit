@@ -39,7 +39,7 @@ export { ELEMENTS_DU_PANNEAU, type IdDElement };
  * (`types-figma`) n'a pas de teinte : `signeDeLElement` y pose la teinte des couleurs.
  */
 export const SIGNE_DE_L_ELEMENT: Readonly<Record<IdDElement, string>> = {
-  couleurs: 'type-color', tailles: 'radius', texte: 'text-style', tokens: 'variable', variants: 'component-set', regles: 'regles', a11y: 'contraste',
+  couleurs: 'type-color', tailles: 'radius', texte: 'text-style', tokens: 'variable', libraries: 'library', variants: 'component-set', regles: 'regles', a11y: 'contraste',
 };
 
 export interface ElementDuPanneau {
@@ -92,6 +92,7 @@ const ELEMENT_DE_LA_NATURE: Readonly<Record<Nature, IdDElement | null>> = {
 /** L'élément d'un constat : son champ, sinon sa famille. */
 export function elementDuConstat(constat: Constat): IdDElement {
   if (constat.famille === 'contraste') return 'a11y';
+  if (constat.code === 'C86') return 'libraries';
   const champ = constat.correction?.cible.champ ?? constat.faits.champ;
   const parChamp = typeof champ === 'string' && champ !== '' ? ELEMENT_DE_LA_NATURE[natureDe(champ, '').nature] : null;
   return parChamp ?? ELEMENT_DE_LA_FAMILLE[constat.famille];
@@ -139,7 +140,7 @@ export function elementsDuPanneau(tous: readonly Constat[], contexte: ContexteDe
       questions: elements.flatMap((element) => element.questions.filter((groupe) => !garde(groupe.cartes.map((carte) => carte.constat)))),
       aFaire: elements.flatMap((element) => element.aFaire.filter((carte) => !garde(carte.groupe))),
     },
-    tenus: elements.filter((element) => element.points === 0).map((element) => element.id),
+    tenus: elements.filter((element) => element.points === 0 && element.id !== 'libraries').map((element) => element.id),
     informations: tous.filter(estUneInformation),
   };
 }

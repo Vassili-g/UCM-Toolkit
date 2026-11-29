@@ -6,12 +6,13 @@ import { SUPPORT_DES_VARIABLES, cranDeLaVariable, type ModeDuTheme, type SensDuT
 import { cheminDansLaCollection, collectionParCle, variableParCle, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
 import type { CodeDeConstat } from './codes.js';
 import type { Constat, Correction, Question } from './constat.js';
+import { controlerLesLibrariesAnciennesParEtapes } from './ancienneLibrary.js';
 import { lesJumelles, lesPrefixes, lireLeSens, modesDuTheme, type SensLu } from './integrite.js';
 import { controlerLesModes } from './theme.js';
 import { estLaFamilleCouleur, segmentDAxe, tailleReconnue, tokensDuComposantParEtapes, type TokenDuComposant } from './nommage.js';
 import type { ReleveDeComposant } from './releve.js';
 
-/** Les règles de structure qui lisent un composant : valeurs vides et contournements du thème. */
+/** Les règles de structure qui lisent un composant : valeurs vides, contournements du thème et variables d'une library qui n'est plus activée. */
 export function controlerLaStructure(releve: ReleveDeComposant, catalogue: CatalogueDeReference): Constat[] {
   const calcul = controlerLaStructureParEtapes(releve, catalogue);
   let etape = calcul.next();
@@ -19,11 +20,12 @@ export function controlerLaStructure(releve: ReleveDeComposant, catalogue: Catal
   return etape.value;
 }
 
-/** Cède dans les valeurs vides et les contournements ; les contrôles du catalogue restent distincts. */
+/** Cède dans les valeurs vides, les contournements et les libraries anciennes ; les contrôles du catalogue restent distincts. */
 export function* controlerLaStructureParEtapes(releve: ReleveDeComposant, catalogue: CatalogueDeReference): Generator<void, Constat[]> {
   const vides = yield* controlerLesValeursVides(releve, catalogue);
   const contournements = yield* controlerLesContournements(releve, catalogue);
-  return [...vides, ...contournements];
+  const anciennes = yield* controlerLesLibrariesAnciennesParEtapes(releve, catalogue);
+  return [...vides, ...contournements, ...anciennes];
 }
 
 /** Les contrôles qui ne lisent que le catalogue : scopes, échelles et alias de mode. Le mode Tokens les lance sans composant. */

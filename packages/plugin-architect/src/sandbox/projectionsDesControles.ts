@@ -113,6 +113,11 @@ export const GABARITS: Readonly<Record<NomDeFamille, Gabarit>> = {
   ],
   'controle-structure': [
     'releve.jeu.nom', ...PROPRIETES,
+    // C86 : les liaisons que chaque layer pose, et les libraries activées.
+    ...sous('releve.variants.*', 'id', 'valeurs'),
+    ...sous(LAYERS, 'id', 'nom'),
+    ...sous(LIAISONS_DU_LAYER, 'champ', 'indice', 'plage', 'provenance', 'illisible', 'surcharge.id', 'surcharge.nom', 'variable.cle', 'variable.nom', 'variable.distante', 'variable.collectionCle'),
+    'catalogue.librariesActives',
     ...sous('catalogue.collections.*', 'cle', 'nom', 'role', 'etat', 'modes'),
     ...sous('catalogue.variables.*', 'cle', 'nom', 'collection', 'etat', 'distante', 'valeurs'),
   ],

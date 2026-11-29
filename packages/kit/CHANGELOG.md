@@ -4,6 +4,14 @@ Ce journal note chaque changement de `@ucm-kit/core/modules`, la seule porte du 
 
 Une entrée a un genre (`ajout`, `déprécié` ou `rupture`), nomme les noms touchés entre accents graves, dit le geste à faire dans un module, et se termine par « Décidé par ... ». Les règles sont dans `invariants/versionnage.md`.
 
+## 0.18.16
+
+### ajout
+
+- La prise `@ucm-kit/core/modules` ne change pas. Le constat C86 signale une liaison dont la variable vient d'une library qui n'est plus activée dans le fichier (`ancienneLibrary.ts`). Il propose de relier le layer à la seule variable active de même type et de même nom, casse ignorée et `colors` et `sizes` lus au singulier ; sinon il reste sans correction. Le catalogue porte `librariesActives` et le relevé `variable.collectionCle`. Geste dans un module : aucun.
+
+Décidé par le mainteneur (UCM Architect, variables d'une ancienne library).
+
 ## 0.18.15
 
 ### ajout

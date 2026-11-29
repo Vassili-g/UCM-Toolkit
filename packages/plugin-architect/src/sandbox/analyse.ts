@@ -43,7 +43,7 @@
  */
 import {
   controlerCouchesParEtapes, controlerLAccessibiliteParEtapes, controlerLaStructureParEtapes, controlerLaTypographieParEtapes, controlerLeThemeParEtapes, controlerMappingParEtapes, controlerNommageParEtapes, controlerOublisParEtapes, estUnePieceInterne, sansLaCascadeDesVariants, clesDesTokensDeCouleurAttendus, clesDesTokensDeTailleAttendus, proposerLesCorrectionsParEtapes, tokensDuComposant,
-  type CatalogueDeReference, type Constat, type Correction, type LayerLu, type LiaisonLue, type ReleveDeComposant, type VariantLu,
+  type CatalogueDeReference, type Constat, type Correction, type LayerLu, type LiaisonLue, type LibrariesActives, type ReleveDeComposant, type VariantLu,
 } from '@ucm-kit/core/controles';
 import { lireLesLibraries, type LectureDesLibraries, type PortDeBibliotheque } from 'ucm-plugin-socle/src/bibliotheque';
 import { acquis, doitEtreRelue, type Couverture, type FaitDeRessource, type MaitreLu } from 'ucm-plugin-socle/src/composant/analyse/faits';
@@ -1079,12 +1079,25 @@ function identifiantsParCle(releve: ReleveDeComposant): Map<string, string> {
  * demande les a faites, sont reprises.
  */
 export async function catalogueDeFigma(releve: ReleveDeComposant, jeton: JetonDAnnulation, contexte: Contexte, cooperation?: ContexteCooperatif, libraries?: LibrariesEnAvance, inventaires?: InventairesDeLaDemande, options: OptionsDeCatalogue = {}): Promise<CatalogueDeReference> {
-  const catalogue = avecLesFondsDElevation(await catalogueSansFonds(releve, jeton, contexte, cooperation, libraries, inventaires, options));
+  const retenues: { actives?: LibrariesActives } = {};
+  const catalogue = avecLesFondsDElevation(await catalogueSansFonds(releve, jeton, contexte, cooperation, libraries, inventaires, options, retenues));
   const page = fondDeLaPageFigma(contexte.figma.currentPage);
-  return page ? { ...catalogue, fondDeLaPageFigma: page } : catalogue;
+  const avecLesLibraries = retenues.actives ? { ...catalogue, librariesActives: retenues.actives } : catalogue;
+  return page ? { ...avecLesLibraries, fondDeLaPageFigma: page } : avecLesLibraries;
 }
 
-async function catalogueSansFonds(releve: ReleveDeComposant, jeton: JetonDAnnulation, contexte: Contexte, cooperation?: ContexteCooperatif, libraries?: LibrariesEnAvance, inventaires?: InventairesDeLaDemande, options: OptionsDeCatalogue = {}): Promise<CatalogueDeReference> {
+/** Les libraries activées que `teamLibrary` a rendues, pour dire qu'une variable distante vient d'une library qui ne l'est plus (C86). */
+function librariesActivesDe(lecture: Extract<LectureDesLibraries, { etat: 'lue' }>): LibrariesActives {
+  return {
+    collections: [
+      ...lecture.collections.map((collection) => ({ cle: collection.cle, nom: collection.nom, library: collection.library, lue: true })),
+      ...lecture.illisibles.map((collection) => ({ cle: collection.cle, nom: collection.nom, library: collection.library, lue: false })),
+    ],
+    variables: lecture.collections.flatMap((collection) => collection.variables.map((variable) => ({ cle: variable.cle, nom: variable.nom, type: variable.type, collection: collection.cle }))),
+  };
+}
+
+async function catalogueSansFonds(releve: ReleveDeComposant, jeton: JetonDAnnulation, contexte: Contexte, cooperation?: ContexteCooperatif, libraries?: LibrariesEnAvance, inventaires?: InventairesDeLaDemande, options: OptionsDeCatalogue = {}, retenues: { actives?: LibrariesActives } = {}): Promise<CatalogueDeReference> {
   const { figma } = contexte;
   const liaisons = liaisonsParCle(releve);
   try {
@@ -1102,6 +1115,7 @@ async function catalogueSansFonds(releve: ReleveDeComposant, jeton: JetonDAnnula
     }
     if (lecture.etat === 'illisible') options.repliSurLeFichier?.(lireLaLibraryRangee(figma));
     if (lecture.etat === 'lue') {
+      retenues.actives = librariesActivesDe(lecture);
       const choisie = libraryDeReference(lecture.collections, liaisons, lireLaLibraryRangee(figma));
       if (choisie !== null) {
         const catalogue = await lireLeCatalogueDeLibrary(figma as unknown as PortDeBibliotheque, choisie, lecture);
