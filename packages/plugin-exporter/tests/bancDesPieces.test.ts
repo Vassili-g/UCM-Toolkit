@@ -9,9 +9,53 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { comparer } from '../../plugin-socle/tests/generateur/comparateur';
 import { renduLu, variantsDuContrat } from '../../plugin-socle/tests/generateur/lecture';
-import { renduAttendu, variantsDeLHote } from '../../plugin-socle/tests/generateur/verite';
-import { lancerLeBanc, resumerLeBanc } from './aides/banc';
+import { occurrencesAtteignables, renduAttendu, variantsDeLHote } from '../../plugin-socle/tests/generateur/verite';
+import { aUnePieceInterne, lancerLeBanc, resumerLeBanc } from './aides/banc';
 import { composantDuBanc, exporterLeDocument } from './aides/documentDuBanc';
+import { FAMILLES_DE_PIECES, genererComposantAPieces } from '../../plugin-socle/tests/generateur/pieces';
+import { generer, tirerSpec } from '../../plugin-socle/tests/generateur/generateur';
+import { doubleDuDocument } from '../../plugin-socle/tests/generateur/double';
+
+for (const famille of ['exposition', 'etats', 'echanges', 'slot', 'modes-forces', 'homonymes', 'selection-absente', 'selection-double', 'imbrication'] as const) {
+  test(`famille à pièces ${famille} : un document déterministe lisible par le double`, async () => {
+    const spec = { ...tirerSpec(1717, 1), anatomie: ['texte', 'piece-interne'], construction: ['direct'], variantes: 1, wrapperTaille: undefined };
+    const doc = genererComposantAPieces(1717, spec, { famille, profondeur: 12 });
+    assert.deepEqual(genererComposantAPieces(1717, spec, { famille, profondeur: 12 }), doc);
+    assert.ok(FAMILLES_DE_PIECES.includes(famille));
+    assert.equal(aUnePieceInterne(doc), true);
+    const occurrence = doc.noeuds.find((n) => n.id === 'piece-pose-v')!;
+    assert.ok(occurrence?.main, 'la famille pose une occurrence dans le variant de l’hôte');
+    const double = doubleDuDocument(doc);
+    const calque = double.calque(occurrence.id);
+    assert.equal((await calque.getMainComponentAsync()).parent.name, '.Cellule');
+    if (famille === 'exposition') {
+      assert.equal(calque.isExposedInstance, true);
+      assert.equal(doc.noeuds.filter((n) => n.parent === 'v' && n.main === occurrence.main).length, 2);
+    }
+    if (famille === 'etats') {
+      assert.equal(calque.isExposedInstance, false);
+      const etats = occurrencesAtteignables(doc, 'v', ['.Cellule#0']);
+      assert.equal(etats.length, 2);
+    }
+    if (famille === 'echanges') assert.ok(Object.values(calque.componentProperties).some((p: any) => p.type === 'INSTANCE_SWAP' && p.value === 'signe-b'));
+    if (famille === 'slot') assert.ok(calque.findOne((n: any) => n.type === 'SLOT')?.children.length > 0);
+    if (famille === 'modes-forces') assert.equal(calque.explicitVariableModes.t, 't:Dark');
+    const cible = { variant: 'v', occurrence: { adresse: ['.Cellule#0'], coordonnees: { Size: 'Large' }, etat: 'Hover' } };
+    const rendu = renduAttendu(doc, cible);
+    if (famille.startsWith('selection-')) assert.equal(rendu.nonResolu, 'selection-non-unique');
+    else if (famille === 'homonymes') assert.equal(rendu.nonResolu, 'appariement-ambigu');
+    else assert.equal(rendu.nonResolu, undefined);
+    if (famille === 'imbrication') {
+      const profondeur = Math.max(...Object.keys(rendu.calques).map((id) => id === '(racine)' ? 2 : id.split(' › ').length + 2));
+      assert.equal(profondeur, 12, 'hôte et racine de la pièce compris');
+    }
+  });
+}
+
+test('les composants sans pièce gardent exactement le document du générateur commun', () => {
+  const spec = { ...tirerSpec(82, 1), anatomie: ['texte'] };
+  assert.deepEqual(genererComposantAPieces(82, spec), generer(82, spec));
+});
 
 /** Deux `Label` frères sous la racine : le rang départage leurs identités. L'icône est masquable et la couleur d'un anneau est un contour. */
 const document = () => composantDuBanc(['texte', 'icone', 'texte', 'anneau'], ['visibilite', 'homonymes'], 2);

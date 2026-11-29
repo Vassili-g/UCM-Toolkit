@@ -1,3 +1,4 @@
+import { ecrireReglesDuBanc } from './regles';
 import {mulberry32,choisir,entier,echantillon} from '../../../kit/tests/stress/commun/prng';
 import {ECHELLES_DE_REFERENCE,NOMS_D_AXES,NOMS_D_AXES_GENERIQUES,REGISTRE_ETATS,REGISTRE_PALETTES_COMPOSANT,REGISTRE_TAILLES} from '@ucm-kit/core/referentiel';
 import {lireLesDialectes} from './dialectes';
@@ -173,15 +174,8 @@ export function generer(graine:number,spec:Spec):DocumentGenere{
   doc.spec.origines[w.id]='composant-principal';
  }
  const regles=(nom:string,host:string,axes:Spec['axes'],icones:{nom:string;strict:boolean}[]=[])=>{
-  const master=n('rules-main-'+compteur++,'COMPONENT','.componentRules','bibliotheque',{key:'cle-rules-'+compteur,remote:false,componentPropertyDefinitions:{}});
-  const ruleMaster=n('rule-main-'+compteur++,'COMPONENT','.ruleItem','bibliotheque',{key:'cle-rule-'+compteur,remote:false,componentPropertyDefinitions:{}});
-  const container=n('rules-'+compteur++,'INSTANCE','.componentRules',host,{componentPropertyReferences:{},componentProperties:{},overrides:[]});container.main=master.id;
-  n('component-name-'+compteur++,'TEXT','component-name',container.id,{characters:nom});
-  const rule=(tag:string,cible='')=>{const r=n('rule-'+compteur++,'INSTANCE','.ruleItem',container.id);r.main=ruleMaster.id;n('tag-'+compteur++,'TEXT','@'+tag,r.id,{characters:'@'+tag});n('content-'+compteur++,'TEXT','content',r.id,{characters:'Comportement de '+nom});if(cible)n('prop-'+compteur++,'TEXT','prop',r.id,{characters:cible});};
-  rule('usage');for(const axe of axes)for(const v of axe.valeurs)rule('prop',axe.nom.toLowerCase()+'.'+v.toLowerCase());
-  for(const [name,d]of Object.entries(doc.noeuds.find(n=>n.id==='jeu')!.props.componentPropertyDefinitions))if((d as any).type==='BOOLEAN')rule('boolean',name.split('#')[0].toLowerCase());
-  // Une icône de bibliothèque que seuls des tracés dessinent s'écrit dans une règle @icons : sans elle, C42 dit que le contrat ne publie aucun tracé.
-  for(const icone of icones){const r=n('rule-'+compteur++,'INSTANCE','.ruleItem',container.id);r.main=ruleMaster.id;n('tag-'+compteur++,'TEXT','@icons',r.id,{characters:'@icons'});n('icon-'+compteur++,'TEXT','icon',r.id,{characters:icone.nom});n('strict-'+compteur++,'TEXT','strict',r.id,{characters:'strict',visible:icone.strict});n('modifiable-'+compteur++,'TEXT','modifiable',r.id,{characters:'modifiable',visible:!icone.strict});}
+  const booleens=Object.entries(doc.noeuds.find(n=>n.id==='jeu')!.props.componentPropertyDefinitions).filter(([,d])=>(d as any).type==='BOOLEAN').map(([name])=>name);
+  ecrireReglesDuBanc(n,()=>compteur++,nom,host,axes,booleens,icones);
  };
  const nomsDIcones=[...new Map(doc.noeuds.filter(x=>doc.spec.roles[x.id]==='icone').map(x=>[x.name,{nom:x.name,strict:!x.props.componentPropertyReferences?.mainComponent}])).values()];
  regles(spec.nom,'page',spec.axes,nomsDIcones);
