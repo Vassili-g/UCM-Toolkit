@@ -28,7 +28,7 @@ Codex ne voit ni la conversation ni les comptes rendus des agents. Le prompt con
 
 ## 3 bis. Agents
 
-La session que lance le mainteneur orchestre en Sol, effort high : elle découpe, écrit le prompt de chaque sous-agent, relit son diff, tranche, tient le journal principal, commite et pousse. Elle délègue tout le reste, au niveau le plus bas qui suffit. Équivalences avec Claude : Opus High = Sol high (orchestrateur, tâche complexe), Sonnet = Sol medium (intégration ordinaire), Haiku = Luna low (tâche triviale). Modèles : `gpt-6.1-sol`, celui de `~/.codex/config.toml`, et `gpt-6-luna`.
+La session que lance le mainteneur orchestre en Sol, effort high : elle découpe, écrit le prompt de chaque sous-agent, relit son diff, tranche, tient le journal principal, commite et pousse. Elle délègue le reste au niveau le plus bas qui suffit, selon la règle de coût ci-dessous. Équivalences avec Claude : Opus High = Sol high (orchestrateur, tâche complexe), Sonnet = Sol medium (intégration ordinaire), Haiku = Luna low (tâche triviale). Modèles : `gpt-6.1-sol`, celui de `~/.codex/config.toml`, et `gpt-6-luna`.
 
 | Travail | Qui | Niveau |
 |---|---|---|
@@ -38,7 +38,7 @@ La session que lance le mainteneur orchestre en Sol, effort high : elle découpe
 | remplacement listé, montée de version et pins, `npm run vues` | sous-agent | Luna, effort low |
 | commande à sortie longue (tests, build, typecheck, banc), rendue en tableau | sous-agent | Luna, effort low |
 
-- L'orchestrateur n'écrit lui-même que les corrections de quelques lignes trouvées en relisant un diff.
+- Déléguer seulement quand c'est moins coûteux. Un sous-agent part sans contexte et relit à chaque tour ce qu'on lui donne : l'orchestrateur fait lui-même une tâche de quelques lectures, de quelques lignes ou d'une commande courte, et celle qui demande le contexte qu'il a déjà lu. Il délègue un lot entier, l'examen d'un paquet et une commande à sortie longue.
 - Deux agents de Codex au plus en même temps, toutes sessions confondues ; jamais deux qui écrivent dans le même paquet.
 - Le prompt d'un sous-agent donne la case, les sections de la spec à lire, la liste de `npm run agents:lire`, les tests d'abord avec leurs attendus, les interdits et le chemin de son journal. Le sous-agent ne commite pas.
 - Chaque sous-agent tient `JOURNAL-AGENT-<n>.txt` à côté du journal principal : tâche, fichiers écrits en chemin complet, commandes et résultats, ce qui reste, ce qui bloque, après chaque étape. L'orchestrateur reporte l'état de chaque agent dans le journal principal.
