@@ -9,6 +9,7 @@
  * Les mémoires du kit (index des variables, fonds des variants) valent tant que les tableaux ne changent pas de longueur : toute
  * dégradation s'écrit avant le premier contrôle d'une copie, et une copie contrôlée ne sert plus.
  */
+import { DegradationReversible } from '../commun/degradationReversible.js';
 import type {
   CatalogueDeReference, CollectionDuCatalogue, LayerLu, LiaisonLue, PeintureLue, ReleveDeComposant, VariableDuCatalogue, VariantLu,
 } from '../../../src/controles/index.js';
@@ -77,12 +78,12 @@ export interface SpecDeLayer {
   readonly variant?: VariantLu;
 }
 
-export class Degradation {
+export class Degradation extends DegradationReversible {
   readonly composant: ComposantDeContraste;
-  private readonly journal: (() => void)[] = [];
   private creees = 0;
 
   constructor(readonly base: ComposantDeContraste) {
+    super();
     this.composant = structuredClone(base);
   }
 
@@ -109,23 +110,6 @@ export class Degradation {
         for (const [nom, v] of entrees) (objet as Record<string, unknown>)[nom] = v;
       }
     });
-  }
-
-  inserer<T>(liste: T[], element: T): void {
-    liste.push(element);
-    this.journal.push(() => { liste.splice(liste.lastIndexOf(element), 1); });
-  }
-
-  retirer<T>(liste: T[], element: T): void {
-    const rang = liste.indexOf(element);
-    if (rang < 0) throw new Error('retirer : élément absent');
-    liste.splice(rang, 1);
-    this.journal.push(() => { liste.splice(rang, 0, element); });
-  }
-
-  annuler(): void {
-    for (let i = this.journal.length - 1; i >= 0; i--) this.journal[i]();
-    this.journal.length = 0;
   }
 
   materialiser(): Materialise {
