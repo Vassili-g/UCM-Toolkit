@@ -1828,6 +1828,8 @@ Un lecteur juge les cycles d'alias par contexte : un cycle ne compte que si un
 même contexte réalise toutes ses arêtes. Au-delà de 10 000 cycles énumérés, la
 vérification s'arrête et refuse de conclure.
 
+Les axes qu'un composant touche comptent ceux de ses dépendances, de façon transitive. Pour un contrat 15.0, ces dépendances sont l'union des `composes` de l'hôte et de ses entrées de `pieces`, une dépendance posée à plusieurs endroits ne comptant qu'une fois ; `axesDuContrat` le lit par `composesDesPieces`, comme le graphe des contrats.
+
 `TOKENS_FORMAT_VERSION` ne monte pas pour ces deux extensions : aucune forme de
 valeur ne change, et un lecteur de valeurs ignore `$extensions`. Un fichier dont
 des feuilles portent des modes sans que la racine déclare d'axe vient d'un

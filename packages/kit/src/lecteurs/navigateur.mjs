@@ -10,7 +10,7 @@
  */
 export { VERSION_CONTRAT_MINIMALE, VERSION_CONTRAT_MAXIMALE, verdictDeVersion } from "./version-contrat.mjs";
 export { champsInvalidesDuContrat, clesRepeteesDuTexte, memeForme, refusDesPieces, versionAuMoins } from "./validation-contrat.mjs";
-export { refusDuGrapheDesContrats, validerGrapheDesContrats } from "./validation-graphe-contrats.mjs";
+export { composesDesPieces, refusDuGrapheDesContrats, validerGrapheDesContrats } from "./validation-graphe-contrats.mjs";
 export { cheminsRefusesDesEchantillonsDePieces, validerAdressesDEchantillons } from "./validation-echantillons.mjs";
 export { contratDeLaPiece, resoudreSource, joindreNodeIds, fondDesPeintures, resoudreOccurrence, resoudreVueDuVariant, refusDeLaPileDesPieces, slotDuProprietaire, PROFONDEUR_MAXIMALE_DES_PIECES, vueExacteDuVariant, compositionsExactesDuVariant, projectionDeReference, slotAuChemin, nomFigmaDuVariant, nodeIdDeLiaison, messagesDExport } from "./variant-views.mjs";
 export { sansEchantillon, collecterReferences } from "./references-token.mjs";

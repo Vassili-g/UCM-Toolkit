@@ -37,7 +37,7 @@ function entreesDePieces(contrat) {
 }
 
 /** Les dépendances que posent les pièces d'un contrat : `composes` de chaque entrée (§2.8). */
-function composesDesPieces(contrat) {
+export function composesDesPieces(contrat) {
   return entreesDePieces(contrat).flatMap(([, entree]) => (Array.isArray(entree.composes) ? entree.composes : []));
 }
 
