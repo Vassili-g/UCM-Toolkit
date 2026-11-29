@@ -105,7 +105,7 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
   - Commandes : `npm run test:paquet -- socle`, `npm run test:paquet -- exporter`.
   - Dépend de : 1.9. Agent : `implementeur-exigeant`, un sous-lot par appel.
   - [x] 1.10a Reprendre le double et les occurrences de 1.9b. `capacites.ts` copie la racine du maître ; `verite.ts` garde la rotation du slot et résout les pièces imbriquées ; `lecture.ts` lit les renvois complets depuis les vues du kit. Tests d'abord dans `comparateurDuBanc.test.ts` et `doubleDuBanc.test.ts`, avec les fabriques du kit pour le lecteur (§2.3, §2.4, §2.12). Dépend de : 1.9. (1c464bf8)
-  - [ ] 1.10b Ajouter les familles à pièces du générateur (exposition, états, échanges, `SLOT`, modes forcés, homonymes, sélections non uniques et profondeur). Les tirages restent marqués « attendu en 15.0 ». Dépend de : 1.10a.
+  - [x] 1.10b Ajouter les familles à pièces du générateur (exposition, états, échanges, `SLOT`, modes forcés, homonymes, sélections non uniques et profondeur). Les tirages restent marqués « attendu en 15.0 ». Dépend de : 1.10a. (8cc94811)
   - [ ] 1.10c Décrire les 25 constructions de `StressTest` dans le modèle. Isoler le refus de la 19 et laisser l'attente de la 13 ouverte jusqu'à 1.6. Les constructions 7, 9 et 15 suivent la convention des états. Dépend de : 1.10b.
   - [ ] 1.10d Reprendre les 45 cas, 30 assemblages et 22 attentes manuscrites dans des cas nommés aux noms inventés. Dépend de : 1.10c.
   - [ ] 1.10e Éprouver les mutations dont les constats du dessin sont l'autorité (mode forcé, `SLOT` rempli, clé exposée, perte d'échange, perte de maître, identifiant hors instance). Dépend de : 1.10d.
