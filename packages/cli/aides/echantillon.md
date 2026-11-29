@@ -35,6 +35,13 @@ visé. Pour un `swap`, le dernier segment de `masterPath` se joint à exactement
 Zéro ou plusieurs correspondances : l'atome s'omet et l'ambiguïté se rapporte au
 développeur.
 
+En 15.0, `samples[].pieces` décrit seulement les écarts indicatifs d'une
+occurrence. Son `slotPath` vise un renvoi du même variant. Ses `args`, `text`,
+`composes` et `pieces` imbriquées restent relatifs à cette occurrence. Appliquer
+d'abord l'échantillon de la variante de pièce, puis ces écarts. Une donnée
+absente ne crée aucun écart. Une couleur, une dimension ou une visibilité
+normative se lit dans le renvoi, jamais dans l'échantillon.
+
 ## Écriture par défaut
 
 Les valeurs d'échantillon deviennent les contenus par défaut, que l'appelant

@@ -25,9 +25,12 @@ import {
   conesDesAxes,
   contextesDeVerification,
   contextesDesAxes,
+  contratDeLaPiece,
   lireConfiguration,
   lireJsonDuDepot,
   messagesDExport,
+  nomFigmaDuVariant,
+  variantesDeLaPerteRegroupee,
   validerGrapheDesContrats,
   verdictDeVersion,
   vueExacteDuVariant,
@@ -50,11 +53,16 @@ const PROCEDURE = new URL("../procedure.md", import.meta.url);
 const versionDeLaCli = () => JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 
 /** Un diagnostic d'export en une ligne : le message, puis son variant, son champ et son chemin quand il les porte. */
-function ligneDeDiagnostic(diagnostic) {
+export function ligneDeDiagnostic(diagnostic, contrat) {
+  const proprietaire = diagnostic.contractPath?.startsWith("pieces.")
+    ? contratDeLaPiece(contrat, diagnostic.contractPath.split(".")[1])
+    : contrat;
   const precisions = [
     diagnostic.figma?.variantName ? `variant « ${diagnostic.figma.variantName} »` : null,
     diagnostic.figma?.property ? `champ \`${diagnostic.figma.property}\`` : null,
     diagnostic.contractPath ? `\`${diagnostic.contractPath}\`` : null,
+    Array.isArray(diagnostic.slotPath) ? `slotPath \`${JSON.stringify(diagnostic.slotPath)}\`` : null,
+    ...variantesDeLaPerteRegroupee(contrat, diagnostic).map((variant) => `variant « ${nomFigmaDuVariant(proprietaire, variant)} »`),
   ].filter(Boolean);
   return `- ${diagnostic.message}${precisions.length === 0 ? "" : ` (${precisions.join(", ")})`}`;
 }
@@ -63,7 +71,7 @@ function ligneDeDiagnostic(diagnostic) {
 function lignesDeDiagnostics(contrat) {
   const diagnostics = contrat.meta?.diagnostics;
   if (Array.isArray(diagnostics)) {
-    return diagnostics.filter((diagnostic) => typeof diagnostic?.message === "string").map(ligneDeDiagnostic);
+    return diagnostics.filter((diagnostic) => typeof diagnostic?.message === "string").map((diagnostic) => ligneDeDiagnostic(diagnostic, contrat));
   }
   return messagesDExport(contrat).map((message) => `- ${message}`);
 }

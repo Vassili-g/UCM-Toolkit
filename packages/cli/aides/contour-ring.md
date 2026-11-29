@@ -11,6 +11,11 @@ Un `ring` se dessine hors du flux et ne déplace aucun voisin. Sa nature vient d
 composent sans que l'un efface l'autre. Pour un état de
 focus, il remplace l'indicateur natif et n'apparaît qu'au focus clavier.
 
+En 15.0, lire les `strokes` posés dans le renvoi de pièce et leurs placements
+dans sa vue exacte. Le rôle de la clé vient de `rendering.keyRoles` de
+l'entrée. La géométrie extérieure de l'occurrence vient de la boîte de son
+slot.
+
 ## Écriture par défaut
 
 `outline: <width> solid <color>` ; `outline-offset: 0` pour `outside`,

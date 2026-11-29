@@ -1671,3 +1671,35 @@ test("S6 : le rapport dit bloquant exactement quand bloquantPar le dit, pour cha
     }
   }
 });
+
+test("une source de dépendance non vérifiée se dit sans changer le verdict de version", async () => {
+  const { CAS_CONFORMES } = await import("./banc/cas-conformes.mjs");
+  const { contratSigne15 } = await import("./banc/contrats-15.mjs");
+  const hote = CAS_CONFORMES.find((c) => c.id === "codex-Q-dependance-exposee").contrat();
+  const seul = verdict({ composants: { Aurore: { contrat: hote } } });
+  assert.equal(seul.bilans[0].version.verdict, "recent");
+  assert.deepEqual(seul.bilans[0].sourcesNonVerifiees, ["pieces.Coque.props.motif.source"]);
+  assert.match(seul.rapport, /Source de dépendance non vérifiée/);
+  assert.match(seul.rapport, /pieces\.Coque\.props\.motif\.source/);
+  assert.match(seul.rapport, /ajouter|Ajoutez/);
+  assert.match(seul.terminal.map((l) => l.texte).join("\n"), /Source de dépendance non vérifiée/);
+  const complet = verdict({ composants: { Aurore: { contrat: hote }, Signe: { contrat: contratSigne15() } } });
+  assert.deepEqual(complet.bilans.find((b) => b.fichier === "Aurore.contract.json").sourcesNonVerifiees, []);
+  assert.doesNotMatch(complet.rapport, /Source de dépendance non vérifiée/);
+  const mauvais = contratSigne15();
+  mauvais.props.motif = { type: "boolean" };
+  const refuse = verdict({ composants: { Aurore: { contrat: hote }, Signe: { contrat: mauvais } } });
+  assert.ok(refuse.bilans.find((b) => b.fichier === "Aurore.contract.json").graphe.length > 0);
+  assert.equal(refuse.bloquant, true);
+});
+
+test("une source indisponible hors du périmètre reste absente des informations du rapport et du terminal", async () => {
+  const { CAS_CONFORMES } = await import("./banc/cas-conformes.mjs");
+  const hote = CAS_CONFORMES.find((c) => c.id === "codex-Q-dependance-exposee").contrat();
+  const resultat = verdict({
+    composants: { Aurore: { contrat: hote }, Widget: { contrat: contrat() } },
+    cheminsModifies: "src/components/Widget/Widget.contract.json",
+  });
+  assert.doesNotMatch(resultat.rapport, /Source de dépendance non vérifiée/);
+  assert.doesNotMatch(resultat.terminal.map((l) => l.texte).join("\n"), /Source de dépendance non vérifiée/);
+});

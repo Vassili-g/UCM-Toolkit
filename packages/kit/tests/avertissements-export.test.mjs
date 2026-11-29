@@ -90,3 +90,12 @@ test("le total additionne les points de tous les contrats de la pull request", (
     { fichier: "Button.contract.json", avertissements: [GAP_NON_LIE, "Autre point"] },
   ]), /3 points signalés/);
 });
+
+for (const code of ["UCM_PIECE_SELECTION_NON_UNIQUE", "UCM_PIECE_APPARIEMENT_AMBIGU"]) {
+  test(`la perte ${code} reste corrigeable sans lire son message`, () => {
+    assert.deepEqual(avertissementsCorrigeables(contratV8([
+      { code, severity: "warning", message: "Perte ciblée." },
+      { code: "UCM_EXPORT_NOTICE", severity: "warning", message: "Note explicative." },
+    ])), ["Perte ciblée."]);
+  });
+}

@@ -12,6 +12,13 @@ sélectionne l'entrée de `variants` dont `values[stateModel.axis]` le porte. Le
 désactivé vient du booléen applicatif correspondant. Un état sans sélecteur,
 autre que le défaut, n'a pas de déclencheur portable et se signale.
 
+En 15.0, chaque pièce peut porter son propre `stateModel`. Le code applicatif
+choisit son état, même quand il n'est pas exposé par l'hôte. Les autres axes
+gardent la coordonnée de la variante citée, sauf réglage d'une prop exposée.
+Employer `resoudreOccurrence` pour obtenir la variante unique et lui appliquer
+les valeurs que l'hôte impose sur les mêmes calques. Un calque absent de
+l'état atteint ne reçoit rien. Le contrat ne commande aucun événement.
+
 ## Écriture par défaut
 
 Le `selector` publié s'emploie tel quel : `:hover`, `:active`,

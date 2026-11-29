@@ -499,3 +499,17 @@ test("un constat du code sort en 1 et le terminal donne le fichier, la ligne et 
     rmSync(racine, { recursive: true, force: true });
   }
 });
+
+test("check imprime la source de dépendance non vérifiée sans accepter la version 15", async () => {
+  const { CAS_CONFORMES } = await import("../../kit/tests/banc/cas-conformes.mjs");
+  const document = CAS_CONFORMES.find((c) => c.id === "codex-Q-dependance-exposee").contrat();
+  const racine = repoJouet({ composants: { Aurore: document } });
+  try {
+    const { code, tout } = lancer(racine, ["--report", "rapport.md"]);
+    assert.equal(code, 1);
+    assert.match(tout, /Source de dépendance non vérifiée/);
+    assert.match(tout, /pieces\.Coque\.props\.motif\.source/);
+    assert.match(tout, /contrat en 15\.0/);
+    assert.match(readFileSync(join(racine, "rapport.md"), "utf8"), /Source de dépendance non vérifiée/);
+  } finally { rmSync(racine, { recursive: true, force: true }); }
+});

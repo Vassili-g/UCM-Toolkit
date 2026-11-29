@@ -16,6 +16,11 @@ absente de `view.icons` ne se réintroduit pas. Les combinaisons de
 `icons.*.variants` se recopient littéralement quand une table est nécessaire,
 jamais en règle déduite.
 
+En 15.0, le catalogue `icons` appartient à l'entrée de pièce. Les icônes
+posées et leurs `slotPath` se lisent dans la vue exacte du renvoi. Leur couleur
+vient de ses `tokens`. Une icône absente de ce renvoi ne se reprend pas dans
+la variante citée.
+
 ## Écriture par défaut
 
 Rendre l'icône par le point d'intégration que les conventions nomment, avec son

@@ -14,6 +14,15 @@ taille propre et l'échantillon de la dépendance se lisent dans son propre
 contrat. Le cadre et la dépendance ne fusionnent jamais : leurs flux et leurs
 dimensions appartiennent à deux contrats.
 
+En 15.0, un slot `piece` désigne une entrée de `pieces` du même contrat.
+Chaque `variants[].pieces` porte ses occurrences. Leur `slotPath` est relatif
+au propriétaire courant. Leur `variant` cite une variante de la pièce, et leur
+`view` donne le rendu complet posé. Les renvois `pieces` imbriqués gardent la
+même règle. Lire l'hôte avant les entrées avec `contratDeLaPiece`, puis résoudre
+chaque occurrence avec `resoudreOccurrence`. Une pièce n'est pas une dépendance
+autonome. Une `source.component` désigne le contrat autonome de la dépendance
+visée, dont les calques privés restent dans ce contrat.
+
 ## Écriture par défaut
 
 Une occurrence écrite par position de la cardinalité maximale, conditionnée par

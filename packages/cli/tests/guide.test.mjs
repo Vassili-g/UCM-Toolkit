@@ -525,3 +525,17 @@ test("G9 : le guide emploie FICHIERS_EPINGLES de fichiers-du-consommateur", () =
   });
   assert.ok(sortie.includes(`  ${premier} : 0.1.1`) && sortie.includes(`  ${second} : 0.1.2`));
 });
+
+test("une perte regroupée cite son adresse et les variantes de la pièce dans leur ordre", async () => {
+  const { contratAvecPerteRegroupee15 } = await import("../../kit/tests/banc/contrats-15.mjs");
+  const { ligneDeDiagnostic } = await import("../src/guide.mjs");
+  for (const slotPath of [["texte"], []]) {
+    const document = contratAvecPerteRegroupee15(slotPath);
+    const ligne = ligneDeDiagnostic(document.meta.diagnostics[0], document);
+    assert.ok(ligne.includes("`pieces.Volet.variants`"));
+    assert.ok(ligne.includes(`slotPath \`${JSON.stringify(slotPath)}\``));
+    assert.ok(ligne.includes(slotPath.length ? "Dans 2 variantes." : "Dans 3 variantes."));
+    const noms = [...ligne.matchAll(/variant « ([^»]+) »/g)].map((m) => m[1]);
+    assert.deepEqual(noms, slotPath.length ? ["Aspect=Premier", "Aspect=Troisieme"] : ["Aspect=Premier", "Aspect=Deuxieme", "Aspect=Troisieme"]);
+  }
+});

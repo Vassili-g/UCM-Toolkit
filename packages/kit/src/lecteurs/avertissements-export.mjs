@@ -9,14 +9,15 @@
  * se lisait comme un feu vert sur le design, parce qu'une propriété absente du
  * contrat n'est citée par personne et n'a donc aucun écart à produire.
  *
- * `meta.diagnostics` distingue une perte portable
- * (`UCM_PORTABLE_PROJECTION_WARNING`) d'une explication
- * (`UCM_EXPORT_NOTICE`), et seule la première demande une correction Figma. Le
+ * `meta.diagnostics` distingue les pertes portables
+ * (`UCM_PORTABLE_PROJECTION_WARNING` ou code de perte d'état) des notes
+ * (`UCM_EXPORT_NOTICE`). Ce lecteur remonte ici seulement les pertes. Le
  * filtre textuel du lien Figma reste le repli des contrats historiques, qui
  * portaient `meta.warnings` ; un contrat courant sans rien à signaler n'écrit
  * aucun des deux champs.
  */
 const AVERTISSEMENTS_STRUCTURELS = [/^Lien vers Figma absent du contrat/];
+const CODES_DES_PERTES = new Set(["UCM_PORTABLE_PROJECTION_WARNING", CODE_SELECTION_NON_UNIQUE, CODE_APPARIEMENT_AMBIGU]);
 
 /** Vrai si l'avertissement décrit une limite que personne ne peut lever. */
 function estStructurel(avertissement) {
@@ -29,7 +30,7 @@ export function avertissementsCorrigeables(contrat) {
   if (Array.isArray(diagnostics)) {
     return diagnostics
       .filter((diagnostic) => (
-        diagnostic?.code === "UCM_PORTABLE_PROJECTION_WARNING"
+        CODES_DES_PERTES.has(diagnostic?.code)
         && typeof diagnostic.message === "string"
       ))
       .map((diagnostic) => diagnostic.message);
@@ -90,5 +91,6 @@ export function resumeTerminalAvertissements(bilans) {
 }
 import { libelleNombre, rendreDiagnostic } from "./diagnostic-markdown.mjs";
 import { TYPES_D_ALERTE } from "@ucm-kit/core/referentiel";
+import { CODE_SELECTION_NON_UNIQUE, CODE_APPARIEMENT_AMBIGU } from "@ucm-kit/core/format";
 
 const GLYPHES = Object.fromEntries(TYPES_D_ALERTE.map(({ id, texte }) => [id, texte]));
