@@ -17,9 +17,7 @@
  * écart trouvé.
  */
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -28,6 +26,10 @@ import * as format from "@ucm-kit/core/format";
 import * as lecteurs from "@ucm-kit/core/lecteurs";
 import * as prise from "@ucm-kit/core/modules";
 import * as referentiel from "@ucm-kit/core/referentiel";
+import {
+  analyser, comparer, contexteDeLaRegle, depotFabrique, enSlash, erreursDeCompilation as compiler, journalDuDepot, lecteurDEtat, lireLeJournal,
+  portesDe, referenceDeLaPorte,
+} from "./aides/promesseDeLaPorte.mjs";
 import { EXEMPLES, EXEMPLES_DE_TYPES } from "./prise-exemples.mjs";
 
 const dossierDesTests = dirname(fileURLToPath(import.meta.url));
@@ -47,10 +49,7 @@ const CHEMINS = {
 /** Les portes d'où la prise republie, et rien d'autre. */
 const PORTES_DE_LA_PRISE = ["@ucm-kit/core/lecteurs", "@ucm-kit/core/format"];
 
-const GENRES = ["ajout", "déprécié", "rupture"];
-
 const lireSource = (chemin) => readFileSync(join(racineDuDepot, chemin), "utf8");
-const enSlash = (chemin) => chemin.split("\\").join("/");
 
 // ─── La déclaration de la prise ───────────────────────────────────────────
 
@@ -86,9 +85,6 @@ function declarationsDe(source) {
   return declarations;
 }
 
-/** Les portes qu'un module de source importe ou republie. */
-const portesDe = (source) => ts.preProcessFile(source, true, true).importedFiles.map(({ fileName }) => fileName);
-
 /** Le nom republié, avec la porte d'où `index.mjs` le tire. */
 function republications(source) {
   const lues = new Map();
@@ -96,52 +92,6 @@ function republications(source) {
     for (const nom of trouve[1].split(",").map((brut) => brut.trim()).filter(Boolean)) lues.set(nom, trouve[2]);
   }
   return lues;
-}
-
-// ─── Le journal ───────────────────────────────────────────────────────────
-
-/**
- * Les entrées du journal : un titre `## 0.17.0` par version, puis un titre
- * `### <genre>` par entrée. Une entrée nomme ses noms entre accents graves et
- * dit qui a décidé sur une ligne « Décidé par ... ».
- */
-function lireLeJournal(texte) {
-  const entrees = [];
-  const anomalies = [];
-  let version = null;
-  let courante = null;
-  for (const ligne of texte.split(/\r?\n/)) {
-    const titreDeVersion = /^## (.*\S)\s*$/.exec(ligne);
-    const titreDEntree = /^### (.*\S)\s*$/.exec(ligne);
-    if (titreDeVersion) {
-      courante = null;
-      if (/^\d+\.\d+\.\d+$/.test(titreDeVersion[1])) version = titreDeVersion[1];
-      else {
-        version = null;
-        anomalies.push(`le titre « ${titreDeVersion[1]} » n'est pas un numéro de version (« ## 0.17.0 »)`);
-      }
-    } else if (titreDEntree) {
-      if (version === null) anomalies.push(`l'entrée « ${titreDEntree[1]} » n'est sous aucun numéro de version`);
-      courante = { version, genre: titreDEntree[1], texte: "" };
-      entrees.push(courante);
-    } else if (courante) courante.texte += `${ligne}\n`;
-  }
-  for (const entree of entrees) {
-    entree.noms = new Set([...entree.texte.matchAll(/`([^`\n]+)`/g)].map((trouve) => trouve[1]));
-    entree.decidePar = /^Décidé par (\S.*)$/m.exec(entree.texte)?.[1] ?? null;
-    if (!GENRES.includes(entree.genre)) anomalies.push(`${entree.version} : le genre « ${entree.genre} » n'est pas l'un de ${GENRES.join(", ")}`);
-    if (entree.decidePar === null) anomalies.push(`${entree.version} ${entree.genre} : la ligne « Décidé par ... » manque`);
-  }
-  return { entrees: entrees.filter((entree) => entree.version !== null), anomalies };
-}
-
-// ─── Les numéros ──────────────────────────────────────────────────────────
-
-const analyser = (version) => String(version).split(".").map(Number);
-function comparer(a, b) {
-  const [x, y] = [analyser(a), analyser(b)];
-  for (let rang = 0; rang < 3; rang += 1) if (x[rang] !== y[rang]) return x[rang] - y[rang];
-  return 0;
 }
 
 // ─── La règle, sans Git ───────────────────────────────────────────────────
@@ -160,19 +110,9 @@ const decritLeNumero = (version) => `${analyser(version)[0]}.${analyser(version)
  * changement a son entrée, dans une version postérieure à `ref.version`.
  */
 function fautesDeLaPrise({ ref, courant, entrees }) {
-  const fautes = [];
-  const monte = courant.version !== ref.version;
-  const dansLeChangement = entrees.filter((entree) => comparer(entree.version, ref.version) > 0 && (!monte || comparer(entree.version, courant.version) <= 0));
-  const entreesDe = (genre, nom) => dansLeChangement.filter((entree) => entree.genre === genre && entree.noms.has(nom));
-  const milieuDeLaRef = analyser(ref.version)[1];
+  const { fautes, monte, dansLeChangement, milieuDeLaRef, exigerEntree } = contexteDeLaRegle({ ref, courant, entrees, cheminDuJournal: CHEMINS.journal });
   const lesRuptures = [];
   let changement = false;
-
-  const exigerEntree = (genre, nom, pourquoi) => {
-    const trouvees = entreesDe(genre, nom);
-    if (trouvees.length === 0) fautes.push(`${pourquoi} : le journal (packages/kit/CHANGELOG.md) n'a aucune entrée « ${genre} » qui nomme \`${nom}\`, dans une version postérieure à ${ref.version}.`);
-    return trouvees;
-  };
 
   for (const [nom, declaration] of courant.declarations) {
     const avant = ref.declarations.get(nom);
@@ -224,64 +164,13 @@ function fautesDeLaPrise({ ref, courant, entrees }) {
 
 // ─── La version précédente, lue dans Git ──────────────────────────────────
 
-const MESSAGE_SANS_HISTORIQUE = "L'historique Git ne remonte pas assez loin pour lire la version précédente de la prise (clone superficiel ?). "
-  + "Lancer `git fetch --unshallow`, ou `fetch-depth: 0` dans la CI.";
-
-/** Même réglage que `versionSuitLeContenu` : le mode des fichiers ne compte pas. */
-function git(racine, ...arguments_) {
-  return execFileSync("git", ["-c", "core.fileMode=false", ...arguments_], { cwd: racine, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
-}
-
-function versionAuCommit(racine, commit) {
-  try {
-    return JSON.parse(git(racine, "show", `${commit}:${CHEMINS.manifeste}`)).version;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Le commit de la version précédente. Une version posée dans la copie de
- * travail, ou une prise modifiée sans nouveau numéro, se compare à `HEAD`. Une
- * version déjà commitée se compare au parent du commit qui a posé son numéro :
- * c'est lui qui rend à la prise tout ce que cette version a changé.
- */
-function referenceDeLaPrise(racine, versionCourante) {
-  let commits;
-  try {
-    commits = git(racine, "log", "--format=%H", "--", CHEMINS.manifeste).split("\n").filter(Boolean);
-  } catch {
-    throw new Error(MESSAGE_SANS_HISTORIQUE);
-  }
-  if (commits.length === 0) throw new Error(`${CHEMINS.manifeste} n'est dans aucun commit : l'historique ne peut rien dire.`);
-  const anterieur = commits.findIndex((commit) => versionAuCommit(racine, commit) !== versionCourante);
-  const commitDuNumero = anterieur === 0 ? null : anterieur === -1 ? commits.at(-1) : commits[anterieur - 1];
-  const propre = git(racine, "status", "--porcelain", "--", ...Object.values(CHEMINS)).trim() === "";
-  const reference = commitDuNumero === null || !propre ? "HEAD" : `${commitDuNumero}^`;
-  try {
-    git(racine, "rev-parse", "--verify", "--quiet", `${reference}^{commit}`);
-  } catch {
-    throw new Error(MESSAGE_SANS_HISTORIQUE);
-  }
-  return reference;
-}
+const referenceDeLaPrise = (racine, versionCourante) => referenceDeLaPorte({
+  racine, versionCourante, manifeste: CHEMINS.manifeste, chemins: Object.values(CHEMINS), nomDeLaPorte: "la prise",
+});
 
 /** Un état de la prise : sur le disque si `ref` est `null`, sinon dans Git. */
 function etatDeLaPrise(racine, ref) {
-  const lire = (chemin) => {
-    if (ref === null) {
-      try {
-        return readFileSync(join(racine, chemin), "utf8");
-      } catch {
-        return null;
-      }
-    }
-    try {
-      return git(racine, "show", `${ref}:${chemin}`);
-    } catch {
-      return null;
-    }
-  };
+  const lire = lecteurDEtat(racine, ref);
   const manifeste = lire(CHEMINS.manifeste);
   const contrat = /CONTRACT_VERSION\s*=\s*'(\d+)/.exec(lire(CHEMINS.versionDuContrat) ?? "")?.[1];
   const tokens = /TOKENS_FORMAT_VERSION\s*=\s*(\d+)/.exec(lire(CHEMINS.versionDesTokens) ?? "")?.[1];
@@ -299,13 +188,7 @@ function etatDeLaPrise(racine, ref) {
 function fautesDuDepot(racine) {
   const courant = etatDeLaPrise(racine, null);
   const ref = etatDeLaPrise(racine, referenceDeLaPrise(racine, courant.version));
-  let texte = "";
-  try {
-    texte = readFileSync(join(racine, CHEMINS.journal), "utf8");
-  } catch {
-    // Un journal absent se dit par ses fautes : aucune entrée n'existe.
-  }
-  const { entrees, anomalies } = lireLeJournal(texte);
+  const { entrees, anomalies } = journalDuDepot(racine, CHEMINS.journal);
   return [...anomalies, ...fautesDeLaPrise({ ref, courant, entrees })];
 }
 
@@ -365,29 +248,7 @@ for (const [id, exemple] of Object.entries(EXEMPLES)) {
 // ─── Les types ────────────────────────────────────────────────────────────
 
 /** Compile des extraits TypeScript contre le kit tel qu'un module le voit, et rend les erreurs. */
-function erreursDeCompilation(extraits) {
-  const options = {
-    target: ts.ScriptTarget.ES2022,
-    module: ts.ModuleKind.ESNext,
-    moduleResolution: ts.ModuleResolutionKind.Bundler,
-    strict: true,
-    noEmit: true,
-    types: [],
-    lib: ["lib.es2022.d.ts", "lib.dom.d.ts"],
-  };
-  const virtuels = new Map(extraits.map((texte, rang) => [enSlash(join(dossierDesTests, `__prise-types-${rang}.ts`)), texte]));
-  const hote = ts.createCompilerHost(options);
-  const { fileExists, readFile, getSourceFile } = hote;
-  hote.fileExists = (nom) => virtuels.has(enSlash(nom)) || fileExists.call(hote, nom);
-  hote.readFile = (nom) => virtuels.get(enSlash(nom)) ?? readFile.call(hote, nom);
-  hote.getSourceFile = (nom, ...reste) => (virtuels.has(enSlash(nom))
-    ? ts.createSourceFile(nom, virtuels.get(enSlash(nom)), ts.ScriptTarget.ES2022, true)
-    : getSourceFile.call(hote, nom, ...reste));
-  const programme = ts.createProgram([...virtuels.keys()], options, hote);
-  const concernes = programme.getSourceFiles().filter((fichier) => virtuels.has(enSlash(fichier.fileName)) || enSlash(fichier.fileName).endsWith("/src/modules/index.d.mts"));
-  return concernes.flatMap((fichier) => [...programme.getSyntacticDiagnostics(fichier), ...programme.getSemanticDiagnostics(fichier)])
-    .map((erreur) => `${erreur.file ? enSlash(erreur.file.fileName).split("/").at(-1) : ""} : ${ts.flattenDiagnosticMessageText(erreur.messageText, "\n")}`);
-}
+const erreursDeCompilation = (extraits) => compiler({ extraits, dossierDesTests, prefixe: "prise", finDeLaDeclaration: "/src/modules/index.d.mts" });
 
 test("la déclaration de la prise se compile et dit la même chose que les portes d'origine", () => {
   // Une fonction de la prise s'affecte à celle de sa porte, et l'inverse, sauf
@@ -565,28 +426,10 @@ const DECLARATION_AB = `${DECLARATION_A}export function b(): number;\n`;
 const JOURNAL = (entrees) => `# Journal\n\n${entrees}`;
 const ENTREE_AJOUT = (version, noms) => `## ${version}\n\n### ajout\n\nNoms ${noms.map((nom) => `\`${nom}\``).join(", ")}.\n\nDécidé par le mainteneur.\n\n`;
 
-function depotFabrique(rappel) {
-  const racine = mkdtempSync(join(tmpdir(), "ucm-prise-"));
-  const ecrire = (fichiers) => {
-    for (const [chemin, contenu] of Object.entries(fichiers)) {
-      mkdirSync(dirname(join(racine, chemin)), { recursive: true });
-      writeFileSync(join(racine, chemin), typeof contenu === "string" ? contenu : JSON.stringify(contenu));
-    }
-  };
-  const commiter = (message) => {
-    git(racine, "add", "-A");
-    git(racine, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "-q", "-m", message);
-  };
-  git(racine, "init", "-q");
-  try {
-    rappel({ racine, ecrire, commiter });
-  } finally {
-    rmSync(racine, { recursive: true, force: true });
-  }
-}
+const depot = (rappel) => depotFabrique("ucm-prise-", rappel);
 
 test("Git : la version précédente se lit au parent du commit qui a posé le numéro", () => {
-  depotFabrique(({ racine, ecrire, commiter }) => {
+  depot(({ racine, ecrire, commiter }) => {
     ecrire({ [CHEMINS.manifeste]: { version: "0.16.0" } });
     commiter("avant la prise");
     ecrire({ [CHEMINS.manifeste]: { version: "0.17.0" }, [CHEMINS.dmts]: DECLARATION_A, [CHEMINS.journal]: JOURNAL(ENTREE_AJOUT("0.17.0", ["a"])) });
@@ -600,7 +443,7 @@ test("Git : la version précédente se lit au parent du commit qui a posé le nu
 });
 
 test("Git : un nom retiré de la copie de travail sans entrée échoue ; une montée sans entrée aussi", () => {
-  depotFabrique(({ racine, ecrire, commiter }) => {
+  depot(({ racine, ecrire, commiter }) => {
     ecrire({ [CHEMINS.manifeste]: { version: "0.16.0" } });
     commiter("avant");
     ecrire({ [CHEMINS.manifeste]: { version: "0.17.0" }, [CHEMINS.dmts]: DECLARATION_AB, [CHEMINS.journal]: JOURNAL(ENTREE_AJOUT("0.17.0", ["a", "b"])) });
@@ -621,7 +464,7 @@ test("Git : un nom retiré de la copie de travail sans entrée échoue ; une mon
 });
 
 test("Git : un clone sans historique donne un message clair, pas une erreur obscure", () => {
-  depotFabrique(({ racine, ecrire, commiter }) => {
+  depot(({ racine, ecrire, commiter }) => {
     ecrire({ [CHEMINS.manifeste]: { version: "0.17.0" }, [CHEMINS.dmts]: DECLARATION_A });
     commiter("seul commit");
     assert.throws(() => fautesDuDepot(racine), /L'historique Git ne remonte pas assez loin/);
