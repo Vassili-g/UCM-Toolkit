@@ -4,6 +4,9 @@ export const alias=(id:string)=>({type:'VARIABLE_ALIAS',id});
 export const copie=<T>(x:T):T=>structuredClone(x);
 /** Une référence à un calque dans les props d'un nœud : le double la lit comme le calque (`exposedInstances: [ref('x')]`). */
 export const ref=(id:string)=>({ref:id});
+/** Valeur mixte sérialisable ; le double la remplace par son symbole `figma.mixed`. */
+export const mixte=()=>({mixte:true as const});
+export const estMixte=(v:unknown):v is {mixte:true}=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===1&&(v as {mixte?:unknown}).mixte===true;
 export function valeur(doc:DocumentGenere,id:string,modes:Record<string,string>={},vus=new Set<string>()):any {
  if(vus.has(id))throw new Error('cycle '+id);
  const v=doc.variables.find(v=>v.id===id);if(!v)throw new Error('variable absente '+id);
