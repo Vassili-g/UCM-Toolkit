@@ -119,6 +119,9 @@ function genreDe(constat: Constat): GenreDeConstat | null {
 
 const fait = (constat: Constat, cle: string): string => String(constat.faits[cle] ?? '');
 
+/** C82 garde sans correction le scope d'une variable de `primitives`, `brands` ou `utility` que nulle variable d'une autre collection ne vise (fait `viseePar`). */
+const aucuneVariableNeVise = (constat: Constat): boolean => constat.code === 'C82' && typeof constat.faits.viseePar !== 'string';
+
 /** La clé de la variable qu'un identifiant C82 nomme ; la clé et le mode peuvent contenir des « : », donc la coupe se cherche dans le relevé. */
 function cleDeLIdentifiant(constat: Constat, genre: GenreDeConstat, noms: Noms): string | null {
   const debut = `C82:${genre}:`;
@@ -312,6 +315,10 @@ function phraseDe(genre: GenreDeConstat, lecture: Lecture): readonly Morceau[] {
     case 'mal-rangee':
       return [TEXTES.variableDuThemeMalRangee(fait(constat, 'collection'))];
     case 'scopes': {
+      if (aucuneVariableNeVise(constat)) {
+        const { debut, fin } = TEXTES.aucuneVariableNeVise;
+        return [debut, { chemin: lecture.variable?.nom ?? fait(constat, 'variable') }, fin];
+      }
       const scopes = fait(constat, 'scopes').split(',').filter((scope) => scope !== '');
       return [`${TEXTES.scopesDeLaVariableSansProposition(scopes.length)}${scopes.length === 0 ? TEXTES.aucunScope : scopes.map(TEXTES.scopeDeFigma).join(TEXTES.virgule)}.`];
     }
@@ -379,7 +386,7 @@ function statutDe(genre: GenreDeConstat, lecture: Lecture): string | null {
     case 'mal-rangee':
       return TEXTES.deplacerDansLeTheme;
     case 'scopes':
-      return TEXTES.reglerLesScopes;
+      return aucuneVariableNeVise(constat) ? TEXTES.relierAvantDeRetirer : TEXTES.reglerLesScopes;
   }
 }
 
@@ -432,6 +439,9 @@ function lieuDe(genre: GenreDeConstat, lecture: Lecture): readonly Morceau[] {
       return variable ? [{ chemin: nomEntierDe(lecture, COLLECTION_DU_THEME) }] : [];
     case 'mal-rangee':
       return variable ? [{ chemin: nomEntierDe(lecture, fait(constat, 'collection')) }] : [];
+    case 'scopes':
+      // La phrase d'une variable que rien ne vise la nomme déjà.
+      return variable && !aucuneVariableNeVise(constat) ? [{ chemin: variable.nom }] : [];
     default:
       return variable ? [{ chemin: variable.nom }] : [];
   }
@@ -525,6 +535,11 @@ export interface CarteDeModes {
   readonly lignes: readonly LigneDeCorrection[];
 }
 
+/** Une ligne de retrait de scopes : `viseePar` est le nom complet de la première variable qui vise la variable ; `null` quand le constat manque. */
+export interface LigneDeScope extends LigneDeCorrection {
+  readonly viseePar: string | null;
+}
+
 export interface CarteDeScopes {
   readonly sorte: 'scopes';
   readonly cle: string;
@@ -535,7 +550,7 @@ export interface CarteDeScopes {
   readonly roles: readonly string[];
   readonly avant: readonly string[];
   readonly apres: readonly string[];
-  readonly lignes: readonly LigneDeCorrection[];
+  readonly lignes: readonly LigneDeScope[];
 }
 
 /** Le cran visé, ou la couleur absolue d'`utility/neutral` quand la table n'en donne pas. */
@@ -631,7 +646,7 @@ export function lireLesCorrections(corrections: readonly Correction[], noms: Nom
   const variables = new Map<string, Omit<CarteDeVariables, 'sorte' | 'lignes'> & CarteEnCours<LigneDeCreation>>();
   const crans = new Map<string, Omit<CarteDeCrans, 'sorte' | 'lignes'> & CarteEnCours<LigneDeCran>>();
   const modes: CarteDeModes[] = [];
-  const scopes = new Map<string, { dossier: string; collection: string; roles: string[]; avant: string[]; apres: string[]; lignes: LigneDeCorrection[] }>();
+  const scopes = new Map<string, { dossier: string; collection: string; roles: string[]; avant: string[]; apres: string[]; lignes: LigneDeScope[] }>();
   for (const correction of corrections) {
     const cle = correction.cible.variable;
     const nom = (cle ? noms.nom(cle) : null) ?? cle ?? '';
@@ -694,7 +709,8 @@ export function lireLesCorrections(corrections: readonly Correction[], noms: Nom
       const carte = scopes.get(regroupe) ?? { dossier, collection, roles: [], avant, apres, lignes: [] };
       const role = segments(nom).slice(-2).join('/');
       if (!carte.roles.includes(role)) carte.roles.push(role);
-      carte.lignes.push({ id: correction.id, avant: nom, apres: nom });
+      const viseePar = constat?.faits.viseePar;
+      carte.lignes.push({ id: correction.id, avant: nom, apres: nom, viseePar: typeof viseePar === 'string' ? viseePar : null });
       scopes.set(regroupe, carte);
     }
   }

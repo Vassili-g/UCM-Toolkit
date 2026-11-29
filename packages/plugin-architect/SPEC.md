@@ -588,7 +588,7 @@ des cibles, les couleurs directes hors de `primitives` et de `components`, les s
 qui n'en portent pas, les modes manquants de `theme`, le type des variables du
 thème et les variables de palette rangées dans une autre couche. Les contrôles
 de couche et de valeur directe portent seulement sur les
-couleurs ; C63 contrôle les scopes des variables du thème.
+couleurs ; C63 contrôle les scopes des variables du thème. Le retrait du scope d'une variable de `primitives`, `brands` ou `utility` n'est corrigé que si une variable d'une autre collection la vise par un alias, dans un mode au moins ; sans variable qui la vise, le constat reste sans correction, parce que la variable quitterait les sélecteurs de Figma sans que le designer puisse la poser autrement.
 
 Une variable absente de `theme` ne se crée que si les variables voisines et le
 référentiel donnent une cible unique dans chaque mode. La création conserve

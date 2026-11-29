@@ -80,11 +80,12 @@ const modesDuTheme = [
 ];
 /**
  * Un fichier dont les rampes Dark de `primary` viennent d'une library (cible distante : le contrôle juge le cran sans pouvoir le corriger)
- * et dont deux variables de `brands` portent encore un scope.
+ * et dont trois variables de `brands` portent encore un scope : deux sont visées par `theme` (correction), la troisième n'est visée par aucune variable
+ * (constat sans correction).
  */
 function catalogueDeLibraryEtDeScopes() {
   const catalogue = catalogueDeStructure();
-  const AVEC_SCOPE = [cleDeLaFixture('brands', 'primary/light/50'), cleDeLaFixture('brands', 'primary/light/100')];
+  const AVEC_SCOPE = ['primary/light/50', 'primary/light/100', 'primary/light/200'].map((nom) => cleDeLaFixture('brands', nom));
   return {
     ...catalogue,
     variables: catalogue.variables.map((entree) => {
@@ -93,7 +94,10 @@ function catalogueDeLibraryEtDeScopes() {
     }),
   };
 }
-const libraryEtScopes = controler(catalogueDeLibraryEtDeScopes()).filter((constat) => (genre('cran')(constat) && !constat.correction && !constat.question) || genre('scopes')(constat));
+const constatsDeLibraryEtDeScopes = controler(catalogueDeLibraryEtDeScopes());
+const libraryEtScopes = constatsDeLibraryEtDeScopes.filter((constat) => (genre('cran')(constat) && !constat.correction && !constat.question) || (genre('scopes')(constat) && constat.correction));
+/** La variable de `brands` qui porte un scope et que rien ne vise : le kit garde son constat sans correction. */
+const scopesSansVariableVisante = constatsDeLibraryEtDeScopes.filter((constat) => genre('scopes')(constat) && !constat.correction);
 
 /** Les constats sans correction du fichier aux écarts, un par sorte, et les modes de `theme`. */
 const aFaire = [
@@ -143,6 +147,7 @@ module.exports = {
   crans,
   sansEcriture,
   libraryEtScopes,
+  scopesSansVariableVisante,
   aFaire,
   sensInconnu,
   /** Un identifiant de ligne de variable manquante, pour les motifs de saut. */

@@ -3,8 +3,9 @@
  * scopes vides, S1c un scope en trop, S2 un scope sur une variable d'une couche sans portée (`primitives`, `brands`, `utility`).
  *
  * L'oracle suit `SUPPORT_DES_VARIABLES` pour les rôles de `theme` (C63, constat sans genre) et `COLLECTIONS_SANS_PORTEE` pour les autres
- * (C82 `scopes`). La correction est exacte dans les deux cas : les scopes du support, ou aucun scope. Le plan attend aussi un
- * constat pour la variable FLOAT de S2, alors que C82 ne juge que les couleurs ; le cas reste `attendu`, et son écart est à trancher.
+ * (C82 `scopes`). La correction de C63 est exacte : les scopes du support. Celle de C82, aucun scope, n'existe que si une variable
+ * d'une autre collection vise la variable ; sinon le constat reste, sans correction, car la variable quitterait les sélecteurs de Figma
+ * sans que personne ne la remplace. Le FLOAT de S2 suit la même règle.
  */
 import { NIVEAUX_D_ELEVATION_DU_THEME, SUPPORT_DES_VARIABLES, VARIABLES_DE_PALETTE, VARIABLES_DU_NEUTRE, VARIABLES_GLOBALES, type VariableDuTheme } from '../../../src/emplois/dossiers.js';
 import { paletteDeCarte, type RoleDeCarte } from './carte.js';
@@ -64,7 +65,11 @@ export function operateursScopes(base: ThemeDeBase, graine: number = GRAINE_PAR_
     scopesDuTheme('S1c', { palette: 'primary', role }, [...scopesDuSupport(role), scopeHorsDuSupport(role)], 'un scope de plus que le support');
   }
 
-  // S2. Un scope sur une couleur de `primitives`, de `brands` ou de `utility` : C82 propose de le retirer.
+  /** Une variable d'une autre collection la vise par un alias, dans l'un des modes du catalogue de base. */
+  const estVisee = (cle: string, collection: string): boolean => base.catalogue.variables.some((variable) => variable.collection !== collection
+    && Object.values(variable.valeurs ?? {}).some((valeur) => 'alias' in valeur && valeur.alias === cle));
+
+  // S2. Un scope sur une couleur de `primitives`, de `brands` ou de `utility` : C82 propose de le retirer si une variable d'une autre collection la vise.
   const couleursSansPortee = [
     { collection: 'primitives', cle: 'primitives|color/primary/light/500' },
     { collection: 'brands', cle: paletteDeCarte(carte, 'primary').rampes.light[500].cle },
@@ -77,20 +82,22 @@ export function operateursScopes(base: ThemeDeBase, graine: number = GRAINE_PAR_
       degradation.fixer(variable, 'scopes', [...scopes]);
       degradation.touchees.add(cle);
       degradation.zone({ palette: null, role: '(scopes)', mode: 'les-deux' });
-      const constat = attendu('C82', 'scopes', variable.nom, '', 'correction', { apres: { nom: '' } });
+      const visee = estVisee(cle, collection);
+      const constat = attendu('C82', 'scopes', variable.nom, '', visee ? 'correction' : 'a-faire', visee ? { apres: { nom: '' } } : {});
       registre.ajouter('S2', degradation, {
-        description: `S2 ${collection} ${variable.nom} : scopes ${scopes.join(',')}`, attendus: [constat], details: [{ pour: cleComplete(constat), avant: scopes.join(',') }],
+        description: `S2 ${collection} ${variable.nom} : scopes ${scopes.join(',')}${visee ? '' : ', rien ne la vise'}`, attendus: [constat],
+        ...(visee ? { details: [{ pour: cleComplete(constat), avant: scopes.join(',') }] } : {}),
       });
     }
   }
   {
-    // Une variable FLOAT qui porte un scope dans `primitives`.
+    // Une variable FLOAT qui porte un scope dans `primitives` : rien ne la vise, le constat reste sans correction.
     const degradation = registre.degrader();
     const variable = ajouterUneVariable(degradation, 'primitives', 'spacing/base', { valeur: 4 }, { type: 'FLOAT', scopes: ['WIDTH_HEIGHT'] });
     degradation.zone({ palette: null, role: '(scopes)', mode: 'les-deux' });
-    const constat = attendu('C82', 'scopes', variable.nom, '', 'correction', { apres: { nom: '' } });
+    const constat = attendu('C82', 'scopes', variable.nom, '', 'a-faire');
     registre.ajouter('S2', degradation, {
-      description: `S2 primitives ${variable.nom} en FLOAT : scope WIDTH_HEIGHT`, attendus: [constat], details: [{ pour: cleComplete(constat), avant: 'WIDTH_HEIGHT' }],
+      description: `S2 primitives ${variable.nom} en FLOAT : scope WIDTH_HEIGHT, rien ne la vise`, attendus: [constat],
     });
   }
   {
