@@ -54,6 +54,24 @@ declare module "@ucm-kit/core/lecteurs" {
    */
   export function champsInvalidesDuContrat(contrat: unknown): string[];
 
+  /** Un refus numéroté du §2.13 de la forme 15.0, avec le chemin du contrat qu'il vise. */
+  export interface RefusDePiece {
+    point: number;
+    chemin: string;
+  }
+
+  /**
+   * Les refus numérotés d'un contrat 15.0, `[]` pour une version antérieure.
+   * Les chemins sont ceux que `champsInvalidesDuContrat` rend aussi.
+   */
+  export function refusDesPieces(contrat: unknown): RefusDePiece[];
+
+  /**
+   * Les clés répétées d'un texte JSON (point 13), lues avant `JSON.parse` qui ne
+   * garde que le dernier membre. Un texte invalide rend les doublons déjà lus.
+   */
+  export function clesRepeteesDuTexte(texte: string): RefusDePiece[];
+
   /**
    * Ce que le schéma ne peut pas juger : composition, doublons et collisions
    * d'identifiant sur un ENSEMBLE de contrats co-localisés.
@@ -180,6 +198,9 @@ declare module "@ucm-kit/core/lecteurs" {
 
   /** La projection du variant de référence, publiée elle aussi par renvoi. */
   export function projectionDeReference(contrat: unknown): unknown;
+
+  /** Le slot qu'une adresse désigne dans un arbre, ou `undefined` ; l'adresse vide rend l'arbre. */
+  export function slotAuChemin(arbre: unknown, chemin: string[]): unknown;
 
   /** Le nom Figma d'un variant, tel que le contrat le conserve. */
   export function nomFigmaDuVariant(contrat: unknown, variant: unknown): string | undefined;

@@ -4,6 +4,14 @@ Ce journal note chaque changement de `@ucm-kit/core/modules`, la seule porte du 
 
 Une entrée a un genre (`ajout`, `déprécié` ou `rupture`), nomme les noms touchés entre accents graves, dit le geste à faire dans un module, et se termine par « Décidé par ... ». Les règles sont dans `invariants/versionnage.md`.
 
+## 0.18.11
+
+### ajout
+
+- La prise `@ucm-kit/core/modules` ne change pas. Le kit prépare dans ses lecteurs les refus de forme d'un contrat 15.0 (pièces internes) : `refusDesPieces` rend chaque refus avec son point du §2.13, `clesRepeteesDuTexte` lit une clé répétée dans le texte avant `JSON.parse`, `slotAuChemin` rend le slot d'une adresse, et `CODE_SELECTION_NON_UNIQUE` et `CODE_APPARIEMENT_AMBIGU` de `@ucm-kit/core/format` nomment les deux pertes d'état d'une occurrence. `champsInvalidesDuContrat` refuse un contrat 15.0 selon ces points et garde sa sortie pour toute version antérieure. Le README du kit compte neuf garanties de contraste, et non sept. Geste dans un module : aucun, le moteur et le schéma servi restent en 14.0.
+
+Décidé par le mainteneur (P22, lot 3.3a).
+
 ## 0.18.10
 
 ### ajout

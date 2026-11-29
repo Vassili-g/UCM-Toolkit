@@ -10,7 +10,7 @@ the repository that implements the component. The plugin and the readers both
 import the format from this package.
 
 ```sh
-npm install @ucm-kit/core@0.18.10
+npm install @ucm-kit/core@0.18.11
 ```
 
 Most repositories never call this package directly. They run
@@ -169,7 +169,7 @@ Figma plugin bundle and inside a browser.
 **`@ucm-kit/core/emplois`** holds the color vocabulary that the UCM Palettes
 plugin and `ucm check` share: the table of theme variables in three folders
 (`solid`, `surface`, `page`) with its normal and inverted senses, the shade
-each variable targets, the seven contrast guarantees, and the WCAG 2 contrast
+each variable targets, the nine contrast guarantees, and the WCAG 2 contrast
 compared on its value written to ten decimals. Like `format`, it depends on
 nothing.
 

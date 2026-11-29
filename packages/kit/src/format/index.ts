@@ -34,6 +34,7 @@
  */
 export type * from './types.js';
 export { CONTRACT_VERSION, versionDeContrat } from './version.js';
+export { CODE_APPARIEMENT_AMBIGU, CODE_SELECTION_NON_UNIQUE } from './codes-de-diagnostic.js';
 export {
   EXTENSION_AXE_TOKENS,
   EXTENSION_AXES_TOKENS,

@@ -1,0 +1,190 @@
+/**
+ * La validation d'un contrat 15.0 : forme et analyse du texte (FORME-CONTRAT-15,
+ * §2.13, points 1 à 8, 10, 11 et 13 à 16).
+ *
+ * Les contrats viennent du banc, sans fixture commitée.
+ *
+ * Restent aux lots suivants : l'adressage des échantillons (3.3b, point 3 des
+ * échantillons), le graphe et les identifiants imbriqués (3.3c, points 9 et 12) et
+ * la validation d'une source contre le contrat public de sa dépendance (3.3c).
+ */
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+import * as validation from "../src/lecteurs/validation-contrat.mjs";
+import { CAS_CONFORMES } from "./banc/cas-conformes.mjs";
+import { BASES_15, contrat15 } from "./banc/contrats-15.mjs";
+import { MUTATIONS } from "./banc/mutations.mjs";
+
+const { champsInvalidesDuContrat } = validation;
+const refusDuContrat = (contrat) => validation.refusDesPieces?.(contrat) ?? [];
+const refusDuTexte = (texte) => validation.clesRepeteesDuTexte?.(texte) ?? [];
+
+/** Les mutations que les lots 3.3b et 3.3c jugent : échantillons de pièces, sources vers une dépendance. */
+const MUTATIONS_DES_AUTRES_LOTS = new Set([
+  "source-prop-publique-absente",
+  "source-dependance-type-faux",
+]);
+const estUnEchantillon = (mutation) => /§2\.10/.test(mutation.note ?? "");
+
+const POINTS_DU_LOT = new Set([1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 13, 14, 15, 16]);
+
+const refusees = MUTATIONS.filter((m) => (
+  m.autorite === "kit"
+  && POINTS_DU_LOT.has(m.verdict.refus)
+  && !estUnEchantillon(m)
+  && !MUTATIONS_DES_AUTRES_LOTS.has(m.id)
+));
+const admises = MUTATIONS.filter((m) => m.verdict.admis);
+
+test("le lot joue 48 mutations refusées et 2 admises", () => {
+  assert.equal(refusees.length, 48);
+  assert.equal(admises.length, 2);
+  for (const point of POINTS_DU_LOT) {
+    const comptees = refusees.filter((m) => m.verdict.refus === point).length;
+    if (![11, 16].includes(point)) assert.ok(comptees > 0, `aucune mutation du point ${point}`);
+  }
+});
+
+function contratMute(mutation) {
+  const contrat = mutation.base();
+  mutation.muter(contrat);
+  return contrat;
+}
+
+for (const mutation of refusees.filter((m) => !m.muterTexte)) {
+  test(`mutation ${mutation.id} : refusée au point ${mutation.verdict.refus}`, () => {
+    const contrat = contratMute(mutation);
+    const points = refusDuContrat(contrat).map((refus) => refus.point);
+    assert.ok(points.includes(mutation.verdict.refus), `points rendus : ${JSON.stringify(points)}`);
+    assert.ok(champsInvalidesDuContrat(contrat).length > 0, "le contrat n'est pas refusé");
+  });
+}
+
+for (const mutation of refusees.filter((m) => m.muterTexte)) {
+  test(`mutation ${mutation.id} : refusée au point ${mutation.verdict.refus}, dans le texte`, () => {
+    const texte = mutation.muterTexte(JSON.stringify(mutation.base()));
+    const points = refusDuTexte(texte).map((refus) => refus.point);
+    assert.deepEqual(points, [13]);
+    assert.doesNotThrow(() => JSON.parse(texte), "le texte reste décodable : le doublon a disparu après JSON.parse");
+    assert.ok(
+      !refusDuContrat(JSON.parse(texte)).some((refus) => refus.point === 13),
+      "la validation de l'objet ne voit plus le doublon",
+    );
+  });
+}
+
+for (const mutation of admises) {
+  test(`mutation ${mutation.id} : admise`, () => {
+    const contrat = contratMute(mutation);
+    assert.deepEqual(refusDuContrat(contrat), []);
+    assert.deepEqual(champsInvalidesDuContrat(contrat), []);
+  });
+}
+
+const BASES = [
+  ...Object.entries(BASES_15).map(([nom, fabrique]) => [`base ${nom}`, fabrique]),
+  ...CAS_CONFORMES.filter((cas) => cas.attendu === "accepte").map((cas) => [`cas ${cas.id}`, cas.contrat]),
+];
+
+for (const [nom, fabrique] of BASES) {
+  test(`${nom} : accepté`, () => {
+    const contrat = fabrique();
+    assert.deepEqual(refusDuContrat(contrat), []);
+    assert.deepEqual(champsInvalidesDuContrat(contrat), []);
+  });
+}
+
+test("le cas refusé de ce lot l'est au point que le banc donne", () => {
+  const cas = CAS_CONFORMES.find((c) => c.id === "E09-deux-item-suffixe");
+  assert.ok(refusDuContrat(cas.contrat()).some((refus) => refus.point === cas.point));
+});
+
+test("un contrat 15.0 sans pièce est accepté", () => {
+  assert.deepEqual(champsInvalidesDuContrat(contrat15({
+    viewStructures: { h: { layout: "flex-row", sizing: { width: "fit-content", height: "fit-content" } } },
+    variantViews: { h: { structure: "h" } },
+    variants: [{ nodeId: "1:1", view: "h" }],
+  })), []);
+});
+
+test("structure.sizes à la racine ou dans une pièce est refusé au point 11", () => {
+  const racine = BASES_15.base();
+  racine.structure.sizes = { small: { gap: "{layout.gap}" } };
+  assert.ok(refusDuContrat(racine).some((refus) => refus.point === 11 && refus.chemin === "structure.sizes"));
+  const piece = BASES_15.base();
+  piece.pieces.Volet.structure.sizes = { small: { gap: "{layout.gap}" } };
+  assert.ok(refusDuContrat(piece).some((refus) => refus.point === 11 && refus.chemin === "pieces.Volet.structure.sizes"));
+});
+
+test("deux props d'un même propriétaire de même source sont refusées au point 16", () => {
+  const hote = BASES_15.base();
+  hote.props.autre = structuredClone(hote.props.visible);
+  assert.ok(refusDuContrat(hote).some((refus) => refus.point === 16 && refus.chemin === "props.autre"));
+
+  const piece = BASES_15.imbrique();
+  piece.pieces.Volet.props.x = { type: "boolean", source: { slotPath: ["perle"], prop: "p" } };
+  piece.pieces.Volet.props.y = { type: "boolean", source: { slotPath: ["perle"], prop: "p" } };
+  assert.ok(refusDuContrat(piece).some((refus) => refus.point === 16 && refus.chemin === "pieces.Volet.props.y"));
+});
+
+test("deux props de sources différentes ne sont pas refusées au point 16", () => {
+  const contrat = BASES_15.riche();
+  assert.equal(refusDuContrat(contrat).filter((refus) => refus.point === 16).length, 0);
+});
+
+test("une sélection non unique sans perte qui la nomme est refusée au point 14, avec elle acceptée", () => {
+  const cas = CAS_CONFORMES.find((c) => c.id === "codex-Q-variante-absente");
+  const avec = cas.contrat();
+  assert.deepEqual(refusDuContrat(avec), []);
+  const sans = cas.contrat();
+  sans.meta.diagnostics[0].contractPath = "variants[0].pieces[0].pieces[0]";
+  assert.ok(refusDuContrat(sans).some((refus) => refus.point === 14));
+  const autreCode = cas.contrat();
+  autreCode.meta.diagnostics[0].code = "UCM_PORTABLE_PROJECTION_WARNING";
+  assert.ok(refusDuContrat(autreCode).some((refus) => refus.point === 14), "le code de la perte, non son message, la reconnaît");
+  const autreMessage = cas.contrat();
+  autreMessage.meta.diagnostics[0].message = "La valeur medium ne désigne aucune variante.";
+  assert.deepEqual(refusDuContrat(autreMessage), [], "réécrire le message ne change rien");
+});
+
+test("un renvoi imbriqué est jugé comme un renvoi de l'hôte", () => {
+  const contrat = BASES_15.imbrique();
+  contrat.variants[0].pieces[0].pieces[0].view = "absente";
+  assert.ok(refusDuContrat(contrat).some((refus) => (
+    refus.point === 4 && refus.chemin === "variants[0].pieces[0].pieces[0].view"
+  )));
+});
+
+test("une perte regroupée dont le chemin désigne une pièce compte les variantes de cette pièce", () => {
+  const contrat = BASES_15.riche();
+  assert.deepEqual(refusDuContrat(contrat), []);
+  contrat.meta.diagnostics[0].message = contrat.meta.diagnostics[0].message.replace("Dans 2 variantes.", "Dans 1 variantes.");
+  assert.ok(refusDuContrat(contrat).some((refus) => refus.point === 15));
+});
+
+test("une clé répétée est lue à toute profondeur, sous son écriture décodée", () => {
+  assert.deepEqual(refusDuTexte('{"a":1,"b":{"c":[{"d":1,"d":2}]}}'), [{ point: 13, chemin: "b.c[0].d" }]);
+  assert.deepEqual(refusDuTexte('{"a":1,"\\u0061":2}'), [{ point: 13, chemin: "a" }]);
+  assert.deepEqual(refusDuTexte('{"a":{"x":1},"b":{"x":1},"c":["a","a"]}'), []);
+  assert.deepEqual(refusDuTexte('{"a":"x\\"y","b":"a"}'), []);
+  assert.deepEqual(refusDuTexte(""), []);
+  assert.deepEqual(refusDuTexte('{"a":1,"a":'), [{ point: 13, chemin: "a" }], "un texte tronqué garde les doublons déjà lus");
+});
+
+test("le corpus 14.0 reste accepté, et ses champs de la forme 15.0 ne changent pas sa validation", () => {
+  for (const nom of ["Alert", "Button"]) {
+    const contrat = JSON.parse(readFileSync(new URL(`../fixtures/contrats/14.0/${nom}.contract.json`, import.meta.url), "utf8"));
+    assert.deepEqual(champsInvalidesDuContrat(contrat), [], nom);
+    assert.deepEqual(refusDuContrat(contrat), [], nom);
+  }
+  // Avant ce lot, ces ajouts donnaient une liste vide : la 14.0 ne lit aucun champ de pièce.
+  const contrat = JSON.parse(readFileSync(new URL("../fixtures/contrats/14.0/Button.contract.json", import.meta.url), "utf8"));
+  contrat.pieces = { Autre: { name: ".Autre", nodeId: "1:1", variants: [], structure: { view: "x" } } };
+  const arbre = contrat.viewStructures[contrat.structure.view];
+  arbre.children = [...arbre.children, { slot: "zz", piece: "Autre", layout: "flex-row", children: [{ slot: "a" }] }];
+  contrat.variants[0].pieces = [{ slotPath: ["zz"] }];
+  assert.deepEqual(champsInvalidesDuContrat(contrat), []);
+  assert.deepEqual(refusDuContrat(contrat), []);
+});

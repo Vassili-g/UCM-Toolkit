@@ -13,6 +13,7 @@ Sous-chemin sans dépendance Node ni Figma.
 
 - types.ts : schéma TypeScript du contrat
 - version.ts : `CONTRACT_VERSION`, seul endroit où elle est écrite
+- codes-de-diagnostic.ts : codes des pertes d'état d'une occurrence de pièce (`UCM_PIECE_SELECTION_NON_UNIQUE`, `UCM_PIECE_APPARIEMENT_AMBIGU`), que la validation et le moteur importent
 - tokens.ts : forme de tokens.json, `TOKENS_FORMAT_VERSION`, lecture de sa marque, et `valeurDuToken`, seule lecture d'une valeur `dimension` ou `color`
 - names.ts : `normalizeName`, `codeIdentifier`, `tokenCssVariable`
 - chemins-de-tokens.ts : chemin publié d’un token, commun aux plugins
@@ -58,7 +59,7 @@ La prise : seule porte que le kit promet au code des autres ; republie depuis `l
 ## src/lecteurs/
 Ce qui juge un contrat écrit ; `ajv` et `node:fs`.
 
-- validation-contrat.mjs : forme d'un contrat, champ par champ
+- validation-contrat.mjs : forme d'un contrat, champ par champ ; pour une 15.0, `refusDesPieces` (points 1 à 8, 10, 11, 14 à 16 du §2.13) et `clesRepeteesDuTexte` (point 13)
 - validation-graphe-contrats.mjs : composition, doublons et collisions d'identifiant
 - validation-echantillons.mjs : adresses que les échantillons visent
 - variant-views.mjs : vue exacte d'un variant, façade des pièces et résolution unique des occurrences (sources, écarts, boîte, fond, pile et profondeur)

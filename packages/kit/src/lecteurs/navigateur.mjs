@@ -9,10 +9,10 @@
  * de pur n'en manque, rien de ce qui lit le disque n'y entre.
  */
 export { VERSION_CONTRAT_MINIMALE, VERSION_CONTRAT_MAXIMALE, verdictDeVersion } from "./version-contrat.mjs";
-export { champsInvalidesDuContrat } from "./validation-contrat.mjs";
+export { champsInvalidesDuContrat, clesRepeteesDuTexte, refusDesPieces } from "./validation-contrat.mjs";
 export { validerGrapheDesContrats } from "./validation-graphe-contrats.mjs";
 export { validerAdressesDEchantillons } from "./validation-echantillons.mjs";
-export { contratDeLaPiece, resoudreSource, joindreNodeIds, fondDesPeintures, resoudreOccurrence, resoudreVueDuVariant, vueExacteDuVariant, compositionsExactesDuVariant, projectionDeReference, nomFigmaDuVariant, nodeIdDeLiaison, messagesDExport } from "./variant-views.mjs";
+export { contratDeLaPiece, resoudreSource, joindreNodeIds, fondDesPeintures, resoudreOccurrence, resoudreVueDuVariant, vueExacteDuVariant, compositionsExactesDuVariant, projectionDeReference, slotAuChemin, nomFigmaDuVariant, nodeIdDeLiaison, messagesDExport } from "./variant-views.mjs";
 export { sansEchantillon, collecterReferences } from "./references-token.mjs";
 export { erreursTypesTypographiques } from "./typography-token-types.mjs";
 export { indexerTokensDtcg, nomsCssDesTokens, refusDesNomsCss, cheminDeReference, referencesAbsentes } from "./tokens-dtcg.mjs";
