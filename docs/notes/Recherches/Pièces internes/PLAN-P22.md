@@ -75,7 +75,7 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
 - [ ] 1.2 (mainteneur). Essai du choix 6 : poser des instances d'`Icon` avec règles dans `.sizeWrapperButton`, exporter Button, lire ce que le contrat publie pour la couleur des icônes. Il établit F19 à F21 sur Button (§2.8). Capturer le Button modifié avec le build de 1.1b, dans `_local/p22/`.
 - [ ] 1.3 (mainteneur). Construire dans le composant `StressTest` d'UCM-Playground les 25 constructions de la confrontation (section « Constructions à ajouter à `StressTest` »), avec les pièces `.Cellule`, `.Pastille` et `.Puce`, sauf la construction 19. Construire la construction 19 (deux composants `.Item`) dans un composant séparé, `StressTestRefus`, car l'export la refuse et ne produirait aucun contrat pour les autres. Capturer les deux composants avec le build de 1.1b. La capture de `StressTest` entre dans le dépôt comme entrée d'un test (réponse 1 du mainteneur sur le banc) ; celle de Button reste dans `_local/p22/`.
 - 1.4 Retirée : la case 0.14 ne garde pas l'essai R1.
-- [ ] 1.5 Protocole de mesure de la taille et du temps (F26).
+- [x] 1.5 Protocole de mesure de la taille et du temps (F26). (b0d3e32f, §5.1 f3f06c12)
   - Fichiers : script jetable dans `_local/p22/scripts/` ; mock aux noms inventés de même forme que `.Segment` (90 variantes, 4 axes, 3 booléens) dans `packages/plugin-exporter/tests/aides/`.
   - Mesure : taille sérialisée en octets UTF-8, temps d'analyse, temps de compaction, appels aux maîtres, pages chargées, sur la 14.0 et sur un contrat 15.0 simulé, pour Button, Groupe et le mock.
   - Fin : un tableau des chiffres et du protocole remis à la conversation principale, qui l'écrit au §5.1 de la forme.
