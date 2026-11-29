@@ -174,7 +174,7 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
   - Commandes : `npm run test --workspace @ucm-kit/core`, `node scripts/run-tests.cjs`.
   - Dépend de : 3.2. Agent : `implementeur-exigeant`.
   - [x] 3.3a Forme et analyse du texte : les refus 1 à 8, 10, 11 et 14 à 16 du §2.13 dans `validation-contrat.mjs`, et la clé répétée lue avant `JSON.parse` (point 13). Une sélection non unique sans sa perte est refusée aussi, bien que le §2.13 ne la numérote pas (la table de 1.11 la rattache au point 14). (acb7a6e6)
-  - [ ] 3.3b Échantillons : `samples[].pieces` adressé par le `slotPath` d'un renvoi, dans `validation-echantillons.mjs`, avec les invariants du §2.10, que le §2.13 ne numérote pas (la table de 1.11 les rattache au point 3).
+  - [x] 3.3b Échantillons : `samples[].pieces` adressé par le `slotPath` d'un renvoi, dans `validation-echantillons.mjs`, avec les invariants du §2.10, que le §2.13 ne numérote pas (la table de 1.11 les rattache au point 3). (e1118872)
   - [ ] 3.3c Graphe et sources : union des `composes` de l'hôte et de ses entrées, cycle de `pieces` et profondeur (point 9), identifiants imbriqués (point 12), source vers une dépendance validée contre son contrat public, avec un résultat incomplet si ce contrat manque, dans `validation-graphe-contrats.mjs`.
   - [ ] 3.3d Modes : les axes de modes transitifs des dépendances de pièces, dans `modes-tokens.mjs`.
   - [ ] 3.3e Contrastes, caractéristiques et listes : le fond au chemin déplié et `keyRoles` de l'entrée (`diagnostic-contrastes.mjs`), la table des champs vers les aides (`caracteristiques.mjs`), les champs nouveaux dans la table L3 (`controle-du-code-listes.mjs`), et `schema-contrat.mjs`.
