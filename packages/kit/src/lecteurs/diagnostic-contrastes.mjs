@@ -24,8 +24,9 @@ import { SEUILS_PAR_ROLE, SEUILS_PAR_USAGE, SEUIL_GRAND_TEXTE_AA } from "@ucm-ki
 import { libelleNombre, rendreDiagnostic } from "./diagnostic-markdown.mjs";
 import { axesDeTokens, conesDesAxes, valeurDansLeContexte } from "./modes-tokens.mjs";
 import { cheminDeReference } from "./tokens-dtcg.mjs";
-import { fondDesPeintures as fondDe, vueExacteDuVariant } from "./variant-views.mjs";
+import { fondDesPeintures as fondDe, resoudreVueDuVariant, vueExacteDuVariant } from "./variant-views.mjs";
 import { TYPES_D_ALERTE } from "@ucm-kit/core/referentiel";
+import { versionAuMoins } from "./validation-contrat.mjs";
 
 const GLYPHES = Object.fromEntries(TYPES_D_ALERTE.map(({ id, texte }) => [id, texte]));
 
@@ -146,6 +147,32 @@ function roleDeLaCle(contrat, cote, cle) {
   return contrat?.rendering?.keyRoles?.[cote]?.[cle] ?? cle;
 }
 
+/** La 14.0 garde ses placements ; la 15.0 lit les chemins et rôles que le résolveur déplie. */
+function peinturesDuVariant(contrat, variant) {
+  if (versionAuMoins(contrat, 15, 0)) {
+    const resolution = resoudreVueDuVariant(contrat, variant);
+    const desactivees = [];
+    const visiter = (r, prefixe) => {
+      if (ecritureDeLaDesactivation(r.variante?.values ?? {}) !== null) desactivees.push(prefixe);
+      for (const p of r.pieces) visiter(p.resolution, [...prefixe, ...p.slotPath]);
+    };
+    visiter(resolution, []);
+    return (resolution.peintures ?? []).map((peinture) => ({
+      ...peinture,
+      desactivee: desactivees.some((chemin) => chemin.every((slot, i) => slot === peinture.slotPath[i])),
+    }));
+  }
+  const placements = vueExacteDuVariant(contrat, variant)?.paintPlacements ?? {};
+  return [
+    ...Object.entries(variant.tokens ?? {}).map(([cle, reference]) => ({ cle, cote: "fills", reference })),
+    ...Object.entries(variant.strokes ?? {}).map(([cle, trait]) => ({ cle, cote: "strokes", reference: trait?.color })),
+  ].map((peinture) => ({
+    ...peinture,
+    role: roleDeLaCle(contrat, peinture.cote, peinture.cle),
+    chemins: Array.isArray(placements[peinture.cote]?.[peinture.cle]) ? placements[peinture.cote][peinture.cle] : [],
+  }));
+}
+
 /** Les coordonnées d'un variant, telles que le rapport les cite : « color=primary, state=hover ». */
 const nomDuVariant = (variant) => Object.entries(variant?.values ?? {}).map(([axe, valeur]) => `${axe}=${valeur}`).join(", ") || "variant unique";
 
@@ -164,20 +191,16 @@ export function constatsDesContrastes(contrat, document) {
   const nonVerifiees = new Map();
   for (const variant of contrat.variants) {
     if (ecritureDeLaDesactivation(variant?.values ?? {}) !== null) continue;
-    const placements = vueExacteDuVariant(contrat, variant)?.paintPlacements ?? {};
-    const couleurs = [
-      ...Object.entries(variant.tokens ?? {}).map(([cle, reference]) => ({ cle, cote: "fills", reference })),
-      ...Object.entries(variant.strokes ?? {}).map(([cle, trait]) => ({ cle, cote: "strokes", reference: trait?.color })),
-    ].flatMap((couleur) => {
-      const role = roleDeLaCle(contrat, couleur.cote, couleur.cle);
+    const couleurs = peinturesDuVariant(contrat, variant).flatMap((couleur) => {
+      const { role } = couleur;
       const lu = typeof couleur.reference === "string" ? premierAlias(document, couleur.reference) : null;
       if (natureDuRoleDuContrat(contrat.rendering, role) !== NATURE_DU_COTE[couleur.cote] || !lu) return [];
-      const chemins = Array.isArray(placements[couleur.cote]?.[couleur.cle]) ? placements[couleur.cote][couleur.cle] : [];
-      return [{ ...couleur, role, lu, chemins }];
+      return [{ ...couleur, lu }];
     });
     const fonds = couleurs.filter((couleur) => couleur.role === "background");
 
     for (const couleur of couleurs) {
+      if (couleur.desactivee) continue;
       const seuil = SEUILS[couleur.role];
       if (seuil === undefined) continue;
       const fond = fondDe(couleur.chemins, couleur.role, fonds);
@@ -190,11 +213,12 @@ export function constatsDesContrastes(contrat, document) {
       constats.push({
         nature: "contraste",
         variant: nomDuVariant(variant),
-        cle: couleur.cle,
+        cle: couleur.clePubliee ?? couleur.cle,
+        ...(couleur.slotPath?.length ? { slotPath: couleur.slotPath } : {}),
         role: couleur.role,
         reference: couleur.reference,
         vise: couleur.lu.vise,
-        fond: fond.cle,
+        fond: fondDeLaCouleur.clePubliee ?? fond.cle,
         seuil,
         mesures: sousLeSeuil,
       });
@@ -210,7 +234,8 @@ const contrasteEcrit = (valeur) => `${ecrireContraste(valeur)}:1`;
 function phraseDuConstat(fichier, constat) {
   const mesures = constat.mesures.map(({ contexte, valeur }) => `${contrasteEcrit(valeur)} (${contexte})`).join(", ");
   const vise = constat.vise ? `, qui vise \`${constat.vise}\`` : "";
-  return `**\`${fichier}\`**, ${constat.variant}, clé \`${constat.cle}\`${vise} : ${mesures} sur le fond \`${constat.fond}\`, sous ${ecrireSeuil(constat.seuil)}.`;
+  const adresse = constat.slotPath ? `, pièce à l'adresse \`${JSON.stringify(constat.slotPath)}\`` : "";
+  return `**\`${fichier}\`**, ${constat.variant}${adresse}, clé \`${constat.cle}\`${vise} : ${mesures} sur le fond \`${constat.fond}\`, sous ${ecrireSeuil(constat.seuil)}.`;
 }
 
 /** Les constats de contraste d'un bilan, sans les lignes « non vérifiée ». */

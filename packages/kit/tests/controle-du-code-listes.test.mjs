@@ -13,6 +13,7 @@ import { tableDesRolesDeRendu } from "@ucm-kit/core/format";
 
 import * as listes from "../src/lecteurs/controle-du-code-listes.mjs";
 import { coordonneesDuGenre } from "../src/lecteurs/derogations.mjs";
+import { lireLeSchema } from "../src/lecteurs/schema-contrat.mjs";
 
 const {
   FAMILLES,
@@ -155,10 +156,21 @@ function champsDuFormatEnClair() {
       }
     }
   }
-  return [...trouves].map((nom) => {
+  const champs14 = [...trouves].map((nom) => {
     const [type, ...reste] = nom.split(".");
     return PARENTS[type] ? `${PARENTS[type]}.${reste.join(".")}` : reste.join(".");
   });
+  // Les identifiants 15.0 sont des chaînes libres, hors du relevé des littéraux de types.ts.
+  const schema14 = lireLeSchema();
+  const schema15 = lireLeSchema("15.0");
+  const scalaire = (type) => [type.type].flat().some((nature) => ["string", "boolean", "number"].includes(nature))
+    || (type.items && scalaire(type.items))
+    || (typeof type.additionalProperties === "object" && scalaire(type.additionalProperties))
+    || (type.anyOf ?? []).some(scalaire);
+  const nouveaux = Object.entries(schema15.definitions).flatMap(([nom, definition]) => Object.entries(definition.properties ?? {})
+    .filter(([champ, type]) => !schema14.definitions[nom]?.properties?.[champ] && scalaire(type))
+    .map(([champ]) => nom === "PieceSource" ? `source.${champ}` : champ));
+  return [...champs14, ...nouveaux];
 }
 
 test("L3 : chaque champ du format qui admet une valeur en clair est publié ou hors famille, et chaque entrée désigne un champ réel", () => {

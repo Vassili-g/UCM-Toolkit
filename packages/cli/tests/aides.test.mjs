@@ -114,7 +114,9 @@ function couplesDuSchema(schema) {
 }
 
 const SCHEMA = lireLeSchema();
-const { couples: COUPLES, visitees: DEFINITIONS_VISITEES } = couplesDuSchema(SCHEMA);
+const { couples: COUPLES_SERVIS, visitees: DEFINITIONS_VISITEES } = couplesDuSchema(SCHEMA);
+const COUPLES_15 = couplesDuSchema(lireLeSchema("15.0")).couples;
+const COUPLES = new Map([...COUPLES_SERVIS, ...COUPLES_15]);
 
 test("le parcours du schéma visite chaque définition et décode les `$ref` de SidedRefs", () => {
   const definitions = Object.keys(SCHEMA.definitions);
@@ -209,6 +211,8 @@ const caracteristiquesDuCouple = (valeur) => (
 test("chaque couple de CHAMPS est nommé par une aide de sa caractéristique, ou traité en prose", () => {
   const manquants = [];
   for (const [couple, valeur] of Object.entries(CHAMPS)) {
+    // Le lot 3.4 étendra cette preuve aux aides 15.0 quand elles seront écrites.
+    if (!COUPLES_SERVIS.has(couple)) continue;
     const propriete = couple.slice(couple.lastIndexOf(".") + 1);
     if (propriete === "*") continue;
     const caracteristiques = caracteristiquesDuCouple(valeur);

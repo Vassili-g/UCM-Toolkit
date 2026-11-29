@@ -200,6 +200,9 @@ declare module "@ucm-kit/core/lecteurs" {
     visibilites?: { slotPath: string[]; valeur: boolean }[];
     peintures?: {
       cle: string;
+      clePubliee: string;
+      slotPath: string[];
+      cote: "fills" | "strokes";
       role: string;
       reference: string;
       chemins: string[][];
@@ -488,13 +491,13 @@ declare module "@ucm-kit/core/lecteurs" {
   export const CHEMIN_DU_SCHEMA: string;
 
   /** Le schéma, analysé. */
-  export function lireLeSchema(): Record<string, unknown>;
+  export function lireLeSchema(version?: string): Record<string, unknown>;
 
   /** La version de contrat que le schéma vendu décrit. */
-  export function versionDuSchema(): string;
+  export function versionDuSchema(version?: string): string;
 
   /** Un valideur Ajv prêt à l'emploi, compilé sur le schéma publié. */
-  export function valideurDeSchema(): (contrat: unknown) => boolean;
+  export function valideurDeSchema(version?: string): (contrat: unknown) => boolean;
 
   // ─── Diagnostics lus par un humain ────────────────────────────────────────
 
@@ -1047,6 +1050,7 @@ declare module "@ucm-kit/core/lecteurs" {
   /** Une couleur d'un contrat sous le seuil de son rôle contre son fond. */
   export interface ConstatDeContraste {
     nature: NatureDeConstatDeContraste;
+    slotPath?: string[];
     /** Les coordonnées du variant : « state=hover ». */
     variant: string;
     cle: string;

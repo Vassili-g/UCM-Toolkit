@@ -14,9 +14,13 @@ const racine = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 /** Le schéma publié par ce paquet. */
 export const CHEMIN_DU_SCHEMA = join(racine, "schema", "ucm-contract.schema.json");
 
-/** Le schéma, analysé. */
-export function lireLeSchema() {
-  return JSON.parse(readFileSync(CHEMIN_DU_SCHEMA, "utf8"));
+/** Le schéma servi par défaut, ou celui de la version explicitement demandée. Une version absente est refusée. */
+export function lireLeSchema(version) {
+  const chemin = version === undefined ? CHEMIN_DU_SCHEMA
+    : join(racine, "schema", `ucm-contract-${version}.schema.json`);
+  if (version !== undefined && !/^\d+\.\d+$/.test(version)) throw new Error(`Version de schéma inconnue : ${version}`);
+  if (version !== undefined && version === versionDuSchema()) return lireLeSchema();
+  return JSON.parse(readFileSync(chemin, "utf8"));
 }
 
 /**
@@ -27,8 +31,8 @@ export function lireLeSchema() {
  * `types.ts` qui ne change pas la forme du contrat, donc pas sa version. Le
  * test d'accord ci-contre couvre ce second cas, sur les contrats réels.
  */
-export function versionDuSchema() {
-  return lireLeSchema()["x-ucm-contract-version"];
+export function versionDuSchema(version) {
+  return lireLeSchema(version)["x-ucm-contract-version"];
 }
 
 /**
@@ -37,6 +41,6 @@ export function versionDuSchema() {
  * `strict: false` parce que le schéma porte des mots-clés `x-ucm-*` qu'Ajv ne
  * connaît pas et n'a pas à interpréter.
  */
-export function valideurDeSchema() {
-  return new Ajv({ allErrors: true, strict: false }).compile(lireLeSchema());
+export function valideurDeSchema(version) {
+  return new Ajv({ allErrors: true, strict: false }).compile(lireLeSchema(version));
 }

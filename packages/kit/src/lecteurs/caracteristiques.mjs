@@ -14,6 +14,8 @@
  */
 import { collecterReferences, sansEchantillon } from "./references-token.mjs";
 import { axesDuContrat } from "./modes-tokens.mjs";
+import { contratDeLaPiece, slotAuChemin, vueExacteDuVariant } from "./variant-views.mjs";
+import { versionAuMoins } from "./validation-contrat.mjs";
 
 /** Les caractéristiques, dans l'ordre où une aide les imprime, et ce qui relève chacune. */
 export const CARACTERISTIQUES = [
@@ -23,7 +25,7 @@ export const CARACTERISTIQUES = [
   { id: "disposition", relevee: "un conteneur flex-row ou flex-column" },
   { id: "grille", relevee: "un conteneur grid" },
   { id: "dimensions", relevee: "sizing, size, bounds, padding, radius ou structuralSize" },
-  { id: "dimensions-par-taille", relevee: "structure.sizes" },
+  { id: "dimensions-par-taille", relevee: "dimensions des vues de variantes, ou structure.sizes en 14.0" },
   { id: "position-absolue", relevee: "un slot position absolute" },
   { id: "rotation", relevee: "une rotation" },
   { id: "opacite", relevee: "une opacity" },
@@ -75,6 +77,7 @@ export const CHAMPS = {
   "ChildStructure.layout": { parValeur: { "flex-row": "disposition", "flex-column": "disposition", grid: "grille" } },
   "ChildStructure.opacity": "opacite",
   "ChildStructure.optional": "toujours",
+  "ChildStructure.piece": "composition",
   "ChildStructure.padding": "dimensions",
   "ChildStructure.position": { parValeur: { absolute: "position-absolue" } },
   "ChildStructure.radius": "dimensions",
@@ -103,6 +106,7 @@ export const CHAMPS = {
   "Contract.icons": "icone",
   "Contract.meta": "toujours",
   "Contract.name": "toujours",
+  "Contract.pieces": "composition",
   "Contract.propertyBindingDefinitions": "liaison-native",
   "Contract.props": "toujours",
   "Contract.rendering": RENDU,
@@ -130,9 +134,11 @@ export const CHAMPS = {
   "ContractSample.*": "echantillon",
   "ContractSample.args": "echantillon",
   "ContractSample.composes": "echantillon",
+  "ContractSample.pieces": "echantillon",
   "ContractSample.text": "echantillon",
   "ContractVariant.*": "toujours",
   "ContractVariant.bindings": "liaison-native",
+  "ContractVariant.pieces": "composition",
   "ContractVariant.sample": "echantillon",
   "ContractVariant.strokes": CONTOURS,
   "ContractVariant.tokens": "peinture",
@@ -176,6 +182,33 @@ export const CHAMPS = {
   "LayoutInset.top": "position-absolue",
   "Padding.x": "dimensions",
   "Padding.y": "dimensions",
+  "PieceEntry.*": "toujours",
+  "PieceEntry.name": "toujours",
+  "PieceEntry.props": "toujours",
+  "PieceEntry.variants": "toujours",
+  "PieceEntry.structure": "toujours",
+  "PieceEntry.stateModel": "etats",
+  "PieceEntry.rendering": RENDU,
+  "PieceEntry.keyRoles": RENDU,
+  "PieceEntry.icons": "icone",
+  "PieceEntry.composes": "composition",
+  "PieceReference.*": "toujours",
+  "PieceReference.slotPath": "composition",
+  "PieceReference.variant": "composition",
+  "PieceReference.values": "toujours",
+  "PieceReference.view": "composition",
+  "PieceReference.tokens": "peinture",
+  "PieceReference.strokes": CONTOURS,
+  "PieceReference.pieces": "composition",
+  "PieceSample.*": "echantillon",
+  "PieceSample.slotPath": "echantillon",
+  "PieceSample.args": "echantillon",
+  "PieceSample.text": "echantillon",
+  "PieceSample.composes": "echantillon",
+  "PieceSample.pieces": "echantillon",
+  "PieceSource.slotPath": "toujours",
+  "PieceSource.prop": "toujours",
+  "PieceSource.component": "composition",
   "PreferredComponentValue.key": "toujours",
   "PreferredComponentValue.type": "toujours",
   "PropertyBindingDefinition.figmaPath": "liaison-native",
@@ -309,6 +342,17 @@ const DOCUMENTATION = "documentation : elle ne change aucun rendu";
 
 /** Les couples du schéma qu'aucune aide ne couvre, et pourquoi. */
 export const SANS_AIDE = {
+  "EnumProp.source": "source d'une propriété exposée, décrite par l'aide du composant",
+  "BooleanProp.source": "source d'une propriété exposée, décrite par l'aide du composant",
+  "StringProp.source": "source d'une propriété exposée, décrite par l'aide du composant",
+  "IconProp.source": "source d'une propriété exposée, décrite par l'aide du composant",
+  "InstanceSwapProp.source": "source d'une propriété exposée, décrite par l'aide du composant",
+  "SlotProp.source": "source d'une propriété exposée, décrite par l'aide du composant",
+  "PieceEntry.nodeId": IDENTITE_FIGMA,
+  "PieceEntry.figmaVariantLabels": IDENTITE_FIGMA,
+  "PieceReference.nodeId": IDENTITE_FIGMA,
+  "PieceEntry.intent": DOCUMENTATION,
+  "ContractDiagnostic.slotPath": DIAGNOSTIC_D_EXPORT,
   "ComposedDependency.figmaLayer": IDENTITE_FIGMA,
   "ContractMeta.contractVersion": VERSION_DU_FORMAT,
   "ContractDiagnostic.code": DIAGNOSTIC_D_EXPORT,
@@ -383,13 +427,13 @@ function roleDeContour(contrat, cle) {
  * relevée par `axesDuContrat` ; sans `cones`, elle n'est jamais relevée. Ne
  * lève pas sur un contrat malformé : ce qu'il ne porte pas n'est pas relevé.
  */
-export function caracteristiquesDuContrat(contrat, contratsParNom = new Map(), cones) {
+function caracteristiquesDuProprietaire(contrat, feuilles, contratsParNom, cones) {
   const valeur = estObjet(contrat) ? contrat : {};
   const relevees = new Set(["toujours"]);
   const relever = (id, condition) => { if (condition) relevees.add(id); };
 
   const noeuds = noeudsDeStructure(valeur);
-  const variants = Array.isArray(valeur.variants) ? valeur.variants.filter(estObjet) : [];
+  const variants = [...(Array.isArray(valeur.variants) ? valeur.variants.filter(estObjet) : []), ...feuilles];
   const usages = Object.values(estObjet(valeur.viewTypographies) ? valeur.viewTypographies : {})
     .flatMap((liste) => (Array.isArray(liste) ? liste.filter(estObjet) : []));
   const usagesDEffets = Object.values(estObjet(valeur.viewEffects) ? valeur.viewEffects : {})
@@ -403,7 +447,8 @@ export function caracteristiquesDuContrat(contrat, contratsParNom = new Map(), c
   relever("dimensions", noeuds.some((noeud) => (
     ["sizing", "size", "bounds", "padding", "radius", "structuralSize"].some((champ) => noeud[champ] !== undefined)
   )));
-  relever("dimensions-par-taille", nonVide(valeur.structure?.sizes));
+  relever("dimensions-par-taille", nonVide(valeur.structure?.sizes)
+    || (versionAuMoins(valeur, 15, 0) && dimensionsVariables(valeur)));
   relever("position-absolue", noeuds.some(({ position }) => position === "absolute"));
   relever("rotation", noeuds.some(({ rotation }) => rotation !== undefined));
   relever("opacite", noeuds.some(({ opacity }) => opacity !== undefined));
@@ -423,10 +468,49 @@ export function caracteristiquesDuContrat(contrat, contratsParNom = new Map(), c
   relever("focus", Object.values(etats).some((etat) => (
     typeof etat?.selector === "string" && etat.selector.includes(":focus")
   )));
-  relever("composition", nonVide(valeur.composes));
+  relever("composition", nonVide(valeur.composes) || noeuds.some(({ piece }) => typeof piece === "string"));
   relever("echantillon", nonVide(valeur.samples) || variants.some(({ sample }) => sample !== undefined));
   relever("modes", cones !== undefined && axesDuContrat(valeur, contratsParNom, cones).axes.length > 0);
   relever("couverture-partielle", valeur.meta?.coverage?.portable === "partial");
 
   return CARACTERISTIQUES.map(({ id }) => id).filter((id) => relevees.has(id));
+}
+
+/** Une variation de dimensions se lit dans les vues, sans imposer un nom d'axe de taille. */
+function dimensionsVariables(contrat) {
+  const champs = ["gap", "rowGap", "columnGap", "padding", "radius", "sizing", "size", "bounds", "structuralSize"];
+  const dimensions = (noeud) => {
+    if (!estObjet(noeud)) return {};
+    const propres = Object.fromEntries(champs.filter((cle) => noeud[cle] !== undefined).map((cle) => [cle, noeud[cle]]));
+    const enfants = (Array.isArray(noeud.children) ? noeud.children : []).map(dimensions).filter(nonVide);
+    return enfants.length ? { ...propres, children: enfants } : propres;
+  };
+  const vues = (Array.isArray(contrat.variants) ? contrat.variants : [])
+    .map((variant) => vueExacteDuVariant(contrat, variant)?.structure).filter(estObjet);
+  return new Set(vues.map((vue) => JSON.stringify(dimensions(vue)))).size > 1;
+}
+
+/** Les entrées et les renvois conservent chacun les rôles de leur propriétaire. */
+export function caracteristiquesDuContrat(contrat, contratsParNom = new Map(), cones) {
+  const racine = estObjet(contrat) ? contrat : {};
+  const parCle = new Map(Object.keys(estObjet(racine.pieces) ? racine.pieces : {})
+    .map((cle) => [cle, contratDeLaPiece(racine, cle)]).filter(([, piece]) => estObjet(piece)));
+  const proprietaires = [racine, ...parCle.values()];
+  const feuilles = new Map(proprietaires.map((p) => [p, []]));
+  const vus = new Set();
+  const visiter = (proprietaire, donnee) => {
+    if (!estObjet(donnee) || vus.has(donnee)) return;
+    vus.add(donnee);
+    for (const renvoi of Array.isArray(donnee.pieces) ? donnee.pieces : []) {
+      if (!estObjet(renvoi) || !Array.isArray(renvoi.slotPath)) continue;
+      const slot = slotAuChemin(vueExacteDuVariant(proprietaire, donnee)?.structure, renvoi.slotPath);
+      const piece = parCle.get(slot?.piece);
+      if (!piece) continue;
+      feuilles.get(piece).push(renvoi);
+      visiter(piece, renvoi);
+    }
+  };
+  for (const p of proprietaires) for (const v of Array.isArray(p.variants) ? p.variants : []) visiter(p, v);
+  const ids = new Set(proprietaires.flatMap((p) => caracteristiquesDuProprietaire(p, feuilles.get(p), contratsParNom, cones)));
+  return CARACTERISTIQUES.map(({ id }) => id).filter((id) => ids.has(id));
 }

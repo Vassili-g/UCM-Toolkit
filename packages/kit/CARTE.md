@@ -67,9 +67,9 @@ Ce qui juge un contrat écrit ; `ajv` et `node:fs`.
 - references-token.mjs : forme d'une référence, et son relevé
 - tokens-dtcg.mjs : ce que le fichier de tokens contient, donc ce qui existe ; `nomsCssDesTokens`, noms CSS et collisions ; `refusDesNomsCss`, les trois refus de la feuille CSS
 - modes-tokens.mjs : axes de modes du fichier de tokens, sans CSS ; `axesDuContrat` suit aussi les dépendances des pièces d'une 15.0
-- caracteristiques.mjs : ce qu'un contrat porte, qui décide des aides à imprimer
+- caracteristiques.mjs : champs vers les aides, relevés dans l'hôte, les entrées et les renvois de pièces ; dimensions par taille dans les vues 15.0
 - typography-token-types.mjs : types DTCG qu'un style typographique exige
-- schema-contrat.mjs : schéma publié, chargé pour Ajv
+- schema-contrat.mjs : schéma servi par défaut, ou schéma préparé d'une version explicite, chargé pour Ajv
 - configuration.mjs : ouvrir `ucm.config.json` ; sa grammaire est dans `format/`
 - implementation.mjs : où se trouve une implémentation, et si elle est là
 - trouver-contrats.mjs : retrouver les contrats d'un dossier
@@ -79,7 +79,7 @@ Ce qui juge un contrat écrit ; `ajv` et `node:fs`.
 - perimetre-rapport.mjs : ce que la demande de fusion touche, si elle concerne UCM, et son genre (`genreDeLaDemande`)
 - avertissements-export.mjs : ce que l'export n'a pas su décrire
 - diagnostic-tokens.mjs : références que la source de tokens ne porte pas
-- diagnostic-contrastes.mjs : contraste de chaque couleur d'un contrat contre son fond, en information
+- diagnostic-contrastes.mjs : contraste de chaque couleur contre son fond, en information ; peintures dépliées et rôles par entrée en 15.0
 - diagnostic-architecture.mjs : `tokens.json` jugé par `controlerLIntegriteUcm` et `controlerLeCatalogue`, constats groupés par genre, en information
 - diagnostic-parite.mjs : écart contrat ↔ code : le juger et le dire
 - derogations.mjs : `.ucm/derogations.json` lu depuis son texte, validé, appliqué à des écarts exacts de parité et du code ; `commandeDeDerogation`, `ajouterDerogation`
