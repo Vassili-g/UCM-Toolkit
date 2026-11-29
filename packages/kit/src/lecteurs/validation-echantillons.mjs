@@ -306,6 +306,123 @@ function validerTextes(contrat, variant, cle, echantillon, ajouter) {
   }
 }
 
+/** Deux adresses de slots sont-elles la même suite de segments ? */
+function memeAdresse(a, b) {
+  return Array.isArray(a) && Array.isArray(b) && JSON.stringify(a) === JSON.stringify(b);
+}
+
+/** Le propriétaire expose-t-il cette prop de la pièce posée à ce slot ? */
+function exposeeAuSlot(proprietaire, slotPath, nom) {
+  return Object.values(estObjet(proprietaire?.props) ? proprietaire.props : {}).some((prop) => (
+    estObjet(prop)
+    && estObjet(prop.source)
+    && prop.source.component === undefined
+    && prop.source.prop === nom
+    && memeAdresse(prop.source.slotPath, slotPath)
+  ));
+}
+
+/** Un `PieceSample` ne s'écrit que s'il change quelque chose (§2.10). */
+function porteUnEcart(echantillon) {
+  const plein = (valeur) => (Array.isArray(valeur) ? valeur.length > 0 : estObjet(valeur) && Object.keys(valeur).length > 0);
+  return [echantillon.args, echantillon.text, echantillon.composes, echantillon.pieces].some(plein);
+}
+
+/**
+ * Les écarts d'occurrence d'un échantillon visent-ils des renvois qui existent ?
+ *
+ * C'est le point 3 que la table de 1.11 donne au §2.10, que le §2.13 ne numérote
+ * pas : un `PieceSample` est adressé par le `slotPath` d'un renvoi du variant qui
+ * cite l'échantillon, une fois par renvoi, et ne dit que ce que l'occurrence
+ * change. Un texte de propriété nomme une propriété `TEXT` que le propriétaire
+ * n'expose pas à ce slot (celle qu'il expose se règle sur sa propre prop), et un
+ * texte ou une dépendance s'adresse dans la vue exacte du renvoi.
+ *
+ * Un échantillon que plusieurs variants citent est jugé contre chacune : il ne
+ * porte l'écart d'un slot que si chaque variant porte le renvoi de ce slot.
+ *
+ * `index` est celui que `validation-contrat.mjs` construit pour ses propres
+ * points : `renvois` (porteur de renvoi, propriétaire, entrée et vue de chacun)
+ * et `facade` (le contrat que lit une pièce). Rend les chemins refusés.
+ */
+export function cheminsRefusesDesEchantillonsDePieces(contrat, index) {
+  const { renvois, facade } = index;
+  const parRenvoi = new Map(renvois.map((entree) => [entree.renvoi, entree]));
+  const refus = new Set();
+  const refuser = (chemin) => refus.add(chemin);
+
+  const juger = (ecarts, porteur, chemin) => {
+    if (!Array.isArray(ecarts)) {
+      refuser(chemin);
+      return;
+    }
+    const adressees = [];
+    for (const [rang, ecart] of ecarts.entries()) {
+      const ici = `${chemin}[${rang}]`;
+      if (!estObjet(ecart)) {
+        refuser(ici);
+        continue;
+      }
+      const renvoi = (Array.isArray(porteur.pieces) ? porteur.pieces : [])
+        .find((candidat) => memeAdresse(candidat?.slotPath, ecart.slotPath));
+      if (!renvoi || adressees.some((vue) => memeAdresse(vue, ecart.slotPath))) {
+        refuser(`${ici}.slotPath`);
+        continue;
+      }
+      adressees.push(ecart.slotPath);
+      if (!porteUnEcart(ecart)) refuser(ici);
+
+      const entree = parRenvoi.get(renvoi);
+      const piece = entree?.cle ? facade(entree.cle) : undefined;
+      const racine = entree?.vue?.structure?.children;
+      if (ecart.args !== undefined && !estObjet(ecart.args)) refuser(`${ici}.args`);
+      for (const [nom, valeur] of Object.entries(estObjet(ecart.args) ? ecart.args : {})) {
+        const prop = piece?.props?.[nom];
+        const admise = typeof valeur === "string"
+          && prop?.type === "string"
+          && !exposeeAuSlot(entree.proprietaire, ecart.slotPath, nom);
+        if (piece && !admise) refuser(`${ici}.args.${nom}`);
+      }
+      if (ecart.text !== undefined && !Array.isArray(ecart.text)) refuser(`${ici}.text`);
+      for (const [position, texte] of (Array.isArray(ecart.text) ? ecart.text : []).entries()) {
+        const ceTexte = `${ici}.text[${position}]`;
+        if (!estObjet(texte)) {
+          refuser(ceTexte);
+          continue;
+        }
+        if (typeof texte.value !== "string") refuser(`${ceTexte}.value`);
+        if (!Array.isArray(texte.slotPath)) refuser(`${ceTexte}.slotPath`);
+        else if (entree?.vue && slotDuChemin(racine, texte.slotPath).erreur !== undefined) {
+          refuser(`${ceTexte}.slotPath`);
+        }
+      }
+      if (ecart.composes !== undefined && !Array.isArray(ecart.composes)) refuser(`${ici}.composes`);
+      for (const [position, dependance] of (Array.isArray(ecart.composes) ? ecart.composes : []).entries()) {
+        const cetteDependance = `${ici}.composes[${position}]`;
+        if (!estObjet(dependance)) refuser(cetteDependance);
+        else if (!Array.isArray(dependance.slotPath)) refuser(`${cetteDependance}.slotPath`);
+        else if (entree?.vue && slotDuChemin(racine, dependance.slotPath).erreur !== undefined) {
+          refuser(`${cetteDependance}.slotPath`);
+        }
+      }
+      if (ecart.pieces !== undefined) juger(ecart.pieces, renvoi, `${ici}.pieces`);
+    }
+  };
+
+  const echantillons = estObjet(contrat?.samples) ? contrat.samples : {};
+  const porteurs = [
+    ...(Array.isArray(contrat?.variants) ? contrat.variants : []),
+    ...Object.values(estObjet(contrat?.pieces) ? contrat.pieces : {})
+      .flatMap((entree) => (Array.isArray(entree?.variants) ? entree.variants : [])),
+  ];
+  for (const variant of porteurs) {
+    const cle = estObjet(variant) ? variant.sample : undefined;
+    const pieces = estObjet(echantillons[cle]) ? echantillons[cle].pieces : undefined;
+    if (pieces !== undefined) juger(pieces, variant, `samples.${cle}.pieces`);
+  }
+  return [...refus];
+}
+
 /**
  * Joint toutes les adresses des échantillons, à toute profondeur.
  *

@@ -4,6 +4,14 @@ Ce journal note chaque changement de `@ucm-kit/core/modules`, la seule porte du 
 
 Une entrée a un genre (`ajout`, `déprécié` ou `rupture`), nomme les noms touchés entre accents graves, dit le geste à faire dans un module, et se termine par « Décidé par ... ». Les règles sont dans `invariants/versionnage.md`.
 
+## 0.18.12
+
+### ajout
+
+- La prise `@ucm-kit/core/modules` ne change pas. `refusDesPieces` et `champsInvalidesDuContrat` refusent aussi, au point 3, les échantillons de pièces d'un contrat 15.0 (`samples[].pieces`) : un écart d'occurrence qui ne vise aucun renvoi du variant qui cite l'échantillon, un texte de propriété exposé ou qui n'est pas un texte, un texte ou une dépendance à une adresse absente de la vue du renvoi, un écart sans rien qui change. Un contrat antérieur à la 15.0 garde sa sortie. `cheminsRefusesDesEchantillonsDePieces` rend ces chemins, pour `refusDesPieces` seul. Geste dans un module : aucun, le moteur et le schéma servi restent en 14.0.
+
+Décidé par le mainteneur (P22, lot 3.3b).
+
 ## 0.18.11
 
 ### ajout

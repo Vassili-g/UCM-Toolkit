@@ -90,6 +90,16 @@ declare module "@ucm-kit/core/lecteurs" {
     ajouter: (chemin: string, message: string) => void,
   ): void;
 
+  /**
+   * Les chemins que le point 3 refuse parmi les échantillons de pièces
+   * (`samples[].pieces`, §2.10) d'un contrat 15.0. `index` est celui que
+   * `refusDesPieces` construit : un appel hors de la validation n'a pas de raison d'être.
+   */
+  export function cheminsRefusesDesEchantillonsDePieces(
+    contrat: unknown,
+    index: { renvois: ReadonlyArray<unknown>; facade: (cle: string) => unknown },
+  ): string[];
+
   /** Les chemins des `*.contract.json` d'un dossier, `node_modules` exclu. */
   export function trouverContrats(dossier: string): string[];
 
