@@ -137,7 +137,40 @@ const aliasDeMode = {
 const analyseAliasDeMode = { type: 'analyse', analyse: IDENTITE, statut: 'complete', constats: [aliasDeMode], lecture: null, variants: variantsAlert };
 const lotDAlias = { type: 'corrections-appliquees', analyse: IDENTITE, ecrites: 1, sautees: [], resume: '1 correction de structure' };
 
+/**
+ * C86 : deux layers d'Alert, dans deux variants, lient la même variable d'une ancienne library ; une variable de la library active porte
+ * le même nom à la casse et au pluriel de famille près, donc la correction est exacte. Un troisième layer lie une variable qu'aucune
+ * variable active ne porte : ses deux constats (deux variants) n'ont pas de correction et se réunissent en une carte.
+ */
+const ANCIENNE_VARIABLE = 'alert/Colors/Info/Standard/Background';
+const NOUVELLE_VARIABLE = 'alert/color/info/standard/background';
+const VARIABLE_SANS_CANDIDAT = 'alert/Colors/Info/Standard/Icon';
+const c86 = (id, rang, layer, calque, ancienne, correction) => ({
+  id: `C86:${id}`, code: 'C86', type: 'corriger', famille: 'liaisons', variants: [variantsAlert[rang].id], layers: [layer],
+  faits: { ancienne, champ: 'fills', calque, indice: 0, library: 'Library Neuve' },
+  ...(correction ? { correction: { id: `C86:${id}`, sorte: 'liaison', cible: { layer, champ: 'fills', indice: 0, variable: 'cle-ancienne' }, avant: ancienne, apres: { cle: 'cle-neuve', nom: NOUVELLE_VARIABLE }, aRelire: { axes: {}, regle: '', avant: ancienne } } } : {}),
+});
+const analyseAncienneLibrary = { type: 'analyse', analyse: IDENTITE, statut: 'complete', lecture: null, variants: variantsAlert, constats: [
+  c86('fond-0', 0, CONTAINER, 'container', ANCIENNE_VARIABLE, true),
+  c86('fond-1', 1, `${variantsAlert[1].id}:container`, 'container', ANCIENNE_VARIABLE, true),
+] };
+const analyseAncienneLibrarySansCorrection = { ...analyseAncienneLibrary, constats: [
+  c86('icone-0', 0, ICON, 'icon', VARIABLE_SANS_CANDIDAT, false),
+  c86('icone-1', 1, `${variantsAlert[1].id}:icon`, 'icon', VARIABLE_SANS_CANDIDAT, false),
+] };
+const panneauAncienneLibrary = (analyse) => [preferences(), etroite, choisir(alertCorrections), composant(alertCorrections), apercu(alertCorrections), { message: analyse }, { message: aucunIgnore }, { clic: '.bouton-panneau' }];
+
 const ETATS = [
+  {
+    id: 'c-ancienne-library', titre: 'Variables d’une ancienne library, avec correction', quand: 'Alert est analysé : deux layers, dans deux variants, lient la même variable d’une library qui n’est plus activée, et la library active en porte une de même nom ; le designer ouvre le panneau.',
+    regarder: 'Le sommaire : Tout et Variables d’une ancienne library, 1 point ; la section porte ce titre et une carte « Relier 2 layers à Library Neuve », dépliée, sa case décochée ; sous les colonnes Aujourd’hui et Après l’application, une seule ligne : Colors/Info/Standard/Background, avec ses segments qui changent, devient color/info/standard/background.',
+    existe: true, atteinte: panneauAncienneLibrary(analyseAncienneLibrary),
+  },
+  {
+    id: 'c-ancienne-library-sans-correction', titre: 'Variables d’une ancienne library, sans correction', quand: 'Alert est analysé : un layer lie, dans deux variants, une variable d’une library qui n’est plus activée ; aucune variable de la library active ne porte ce nom ; le designer ouvre le panneau.',
+    regarder: 'Le sommaire : Tout et Variables d’une ancienne library, 1 point ; une seule carte À corriger, sans case, pour les deux variants : « alert/Colors/Info/Standard/Icon vient d’une library qui n’est plus activée. Aucune variable de Library Neuve ne porte ce nom. Reliez ce layer à la bonne variable dans Figma. » ; la ligne grise nomme les deux variants puis le layer icon ; la ligne d’actions propose Sélectionner et Ignorer.',
+    existe: true, atteinte: panneauAncienneLibrary(analyseAncienneLibrarySansCorrection),
+  },
   {
     id: 'c-corrections', titre: 'Corrections du composant', quand: 'Alert est analysé : 24 constats, dont 9 portent une correction ; le designer ouvre le panneau.',
     regarder: 'Le sommaire : Tout, Couleurs 18, Tailles et forme 2, Tokens du composant 3, Règles d’utilisation 1 ; Couleurs repliée, les autres sections ouvertes ; chaque carte de correction a son Appliquer ; Texte tenu, la coche seule ; aucune case n’est cochée ; chaque section qui a des cases porte « Tout cocher » et « Tout décocher » sous sa bande ; le pied dit « Aucune correction cochée », « Tout cocher » est à gauche d’Appliquer tout, qui est inactif.',
@@ -218,4 +251,4 @@ const ETATS = [
   },
 ].map((etat) => ({ ...etat, disposition: 'etroite' }));
 
-module.exports = { ETATS, alertCorrections, alertModele, analyseModele, analyseAvantLeModele, modelePropose, constatsCarteDuModele, modeleProposeApresLaCarte, constatsAlert, analyseCorrections, aucunIgnore, panneauOuvert, appliquer, lot, perime, lesIds, nomDeVariant, CONTAINER, ICON, MESSAGE };
+module.exports = { ETATS, alertCorrections, alertModele, analyseModele, analyseAvantLeModele, modelePropose, constatsCarteDuModele, modeleProposeApresLaCarte, constatsAlert, analyseCorrections, aucunIgnore, panneauOuvert, appliquer, lot, perime, lesIds, nomDeVariant, CONTAINER, ICON, MESSAGE, analyseAncienneLibrary, analyseAncienneLibrarySansCorrection };

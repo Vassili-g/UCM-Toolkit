@@ -508,6 +508,22 @@ contient des noms et des valeurs du document : le designer le joint lui-même
 à un signalement. Le sandbox le lit sans rien écrire (`preparer-le-rapport`).
 Le mode Tokens a le même geste, au pied de ses onglets. Le sandbox rend le journal de ses phases (`preparer-le-rapport-de-tokens`) : pour chaque passage, la phase, son début et sa fin (millisecondes depuis 1970), le numéro de la demande et les appels à l'API Figma. Les phases sont les appels locaux, les cibles et les imports, l'inventaire, le lexique, les renommages, les questions, le bilan, les contrôles de structure (`controler-le-catalogue` et `controler-l-integrite`, avec `voie` et, après un Worker tenté, `repli` ; menés par le Worker, ils notent aussi `worker-transfert`, `worker-demarrage` à la première requête, qui mesure l'attente du démarrage restante au moment où elle arrive, souvent nulle puisque le Worker naît au montage de l'écran et `worker-retour`, jamais `worker-calcul`), avec pour le calcul des noms le nombre de cessions, l'attente des pauses et la tranche synchrone la plus longue. Quand un Worker de l'interface a mené le calcul des noms, le journal porte à la place du lexique, des renommages, des questions et du bilan les phases `worker-transfert`, `worker-demarrage`, `worker-calcul` et `worker-retour`, et le passage `calcul-des-noms` porte `voie: worker`, pour le bilan comme pour le recalcul qui suit un geste ; une lecture, une simulation, la préparation d'un geste ou la liste des renommages que le Worker a menée note la seule phase `worker-calcul`, avec `voie: worker` ; quand le sandbox a calculé, il porte `voie: sandbox` et, si le Worker avait été tenté, `repli` (`indisponible`, `demarrage`, `echec`, `delai`). Une phase englobante (`englobante: true`) ne s'additionne pas à ses sous-phases. Le panneau y ajoute la durée du rendu, la taille des messages `releve` et `structure`, et les repères de l'actualisation : départ, réception et rendu du relevé, de la structure et des noms, affichage complet. Ce fichier ne porte aucun nom de variable. Sans réponse du sandbox, le lien revient à son libellé avec la ligne « Le rapport n’a pas pu être préparé. » : après 20 s pour le mode Tokens, après 120 s pour le mode Composant. Un `code.js` plus ancien que `ui.html` ignore `preparer-le-rapport-de-tokens` sans répondre ; `npm run build:plugin -- architect` reconstruit les deux.
 
+**Variables d'une ancienne library (C86).** Un composant dont les layers lient
+des variables d'une library qui n'est plus activée ne suit plus la library
+active : le designer modifie celle-ci, et le composant ne change pas. Une
+variable est « d'une ancienne library » quand elle est distante et que sa
+collection (la clé que porte son identifiant) n'est dans aucune library que
+`teamLibrary` rend. Sans inventaire des libraries (permission absente, lecture
+refusée), l'analyse ne conclut rien. La correction relie le layer, au même
+champ, à l'unique variable active de même type dont le nom est égal à celui de
+l'ancienne après deux lectures : la casse de chaque segment, et `colors` lu
+`color`, `sizes` lu `size`. Un synonyme ou une distance entre chaînes ferait
+lier une autre variable qu'une renommée : sans cette égalité exacte, le
+constat reste sans correction et demande de relier dans Figma. La correction
+arrive décochée, et l'écriture est celle des autres liaisons : import par clé,
+un point d'annulation par lot. Le constat a sa section, « Variables d'une
+ancienne library », qui ne paraît qu'avec des points.
+
 ## Préparation
 
 Une préparation propose les variables `components` qu'un composant devrait

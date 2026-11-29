@@ -237,13 +237,13 @@ const SCENARIOS: readonly Scenario[] = [
   },
   {
     nom: 'le nom d’un calque',
-    projections: ['controle-mapping', 'controle-couches', 'controle-oublis', 'controle-accessibilite', 'controle-typographie', 'controle-theme'],
+    projections: ['controle-mapping', 'controle-couches', 'controle-oublis', 'controle-accessibilite', 'controle-typographie', 'controle-theme', 'controle-structure'],
     constatsAuMoins: ['controle-accessibilite'],
     modifier: (donnees) => { premierLayer(donnees, 'Root').nom = 'Racine'; },
   },
   {
     nom: 'l’ajout d’un calque lié',
-    projections: ['controle-mapping', 'controle-couches', 'controle-oublis', 'controle-accessibilite', 'controle-typographie', 'controle-theme'],
+    projections: ['controle-mapping', 'controle-couches', 'controle-oublis', 'controle-accessibilite', 'controle-typographie', 'controle-theme', 'controle-structure'],
     constatsAuMoins: ['controle-typographie', 'controle-theme'], // Sa plage n'a aucune couleur : l'accessibilité ne la juge pas (E9b). Elle est hors de la boîte de l'icône, sinon l'icône peinte sous elle serait son fond et C59 se tairait (D17).
     modifier: ({ releve }) => {
       const racine = releve.variants[0].layers[0];
@@ -293,7 +293,7 @@ const SCENARIOS: readonly Scenario[] = [
     modifier: ({ releve }) => { for (const variant of releve.variants) variant.layers.find((layer) => layer.nom === 'Suivante')!.instanceDe!.visibilitePar = null; },
   },
   {
-    nom: 'la provenance d’une liaison', projections: ['controle-mapping', 'controle-couches', 'controle-typographie', 'controle-theme'], constatsAuMoins: ['controle-mapping'], jeu: JEU_A_ICONES,
+    nom: 'la provenance d’une liaison', projections: ['controle-mapping', 'controle-couches', 'controle-typographie', 'controle-theme', 'controle-structure'], constatsAuMoins: ['controle-mapping'], jeu: JEU_A_ICONES,
     modifier: ({ releve }) => { for (const variant of releve.variants) variant.layers.find((layer) => layer.nom === 'Fleche')!.liaisons.find((liaison) => liaison.champ === 'fills')!.provenance = 'composant-principal'; },
   },
   {

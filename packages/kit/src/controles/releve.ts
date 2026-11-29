@@ -40,7 +40,11 @@ export interface LiaisonLue {
   provenance?: 'composant-principal' | 'instance' | 'style';
   /** La variable liée ne s'est pas lue : seul `variable.id` est sûr, `cle`, `nom` et `collection` sont vides. */
   illisible?: true;
-  variable: { id: string; cle: string; nom: string; collection: string; distante: boolean };
+  variable: {
+    id: string; cle: string; nom: string; collection: string; distante: boolean;
+    /** La clé publiée de la collection d'une variable distante, tirée de son identifiant. Absente pour une variable locale ou quand l'identifiant n'en porte pas. */
+    collectionCle?: string;
+  };
 }
 
 export interface LayerLu {

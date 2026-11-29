@@ -377,20 +377,26 @@ export function monterLesCorrections(options: OptionsDesCorrections): Correction
     corps.append(creerColonnes(TEXTES.legendeAujourdhui, TEXTES.legendeApres));
     const preparation = carte.origine === 'preparation';
     for (const groupe of carte.groupes ?? []) corps.append(creerLaLigneDeTaille(groupe));
-    for (const ligne of carte.groupes ? [] : carte.lignes) {
+    // Une carte à une ligne dit une seule liaison : sa case coche les corrections de toutes ses lignes.
+    const lignesMontrees = carte.groupes ? [] : carte.uneLigne ? carte.lignes.slice(0, 1) : carte.lignes;
+    const idsDeLaLigne = (ligne: LigneDeCarte): readonly string[] => (carte.uneLigne ? carte.lignes.map((entree) => entree.id) : [ligne.id]);
+    for (const ligne of lignesMontrees) {
       const avant = ligne.absence ? dans([puceDAbsence(ligne.avant)]) : dans(cheminAvecSegments(ligne.avant, ligne.marquesAvant, 'ancien'));
       if (ligne.variant.length > 0) avant.append(document.createElement('br'), creerPuces(ligne.variant, jeuDuComposant()));
-      const diff = creerLigneDeDiff(avant, dans(cheminAvecSegments(ligne.apres, ligne.marquesApres, 'nouveau', preparation)), { coche: cochee(ligne) });
+      const ids = idsDeLaLigne(ligne);
+      const diff = creerLigneDeDiff(avant, dans(cheminAvecSegments(ligne.apres, ligne.marquesApres, 'nouveau', preparation)), { coche: ids.every((id) => cochees.has(id)) });
       if (preparation) diff.classList.add('preparation-liaison');
       const caseACocher = diff.querySelector('input') as HTMLInputElement;
       caseACocher.setAttribute('aria-label', TEXTES.caseDeCorrection(ligne.apres));
       caseACocher.disabled = !applicable();
       caseACocher.addEventListener('change', () => {
-        if (caseACocher.checked) cochees.add(ligne.id);
-        else cochees.delete(ligne.id);
+        for (const id of ids) {
+          if (caseACocher.checked) cochees.add(id);
+          else cochees.delete(id);
+        }
         rafraichir();
       });
-      casesDeLignes.set(ligne.id, caseACocher);
+      for (const id of ids) casesDeLignes.set(id, caseACocher);
       corps.append(diff);
     }
     for (const attente of carte.attente) corps.append(creerLaLigneEnAttente(attente));

@@ -25,6 +25,7 @@ import { TEXTES } from '../textes';
 
 const T = TEXTES.aFaireDuComposant;
 const TC = TEXTES.carteDuComposant;
+const TL = TEXTES.ancienneLibrary;
 
 /** La sorte de liaisons que porte une carte de modèle (C81) : les couleurs ou les tailles. */
 export type SorteDeModele = 'couleurs' | 'tailles';
@@ -511,6 +512,8 @@ function liaisonOuNom(constat: Constat, contexte: ContexteDAFaire): Contenu | nu
         phrase: T.liaisonHorsDuComposant(T.proprieteDeFigma(texte(faits.champ) ?? ''), calqueDe(constat, contexte) ?? '', texte(faits.token) ?? '', texte(faits.couche) ?? ''),
         lieu: sansLayer, statut: T.liaisonHorsDuComposantStatut,
       };
+    case 'C86':
+      return { phrase: TL.sansCorrection(token(faits.ancienne), texte(faits.library)), lieu: surLeLayer, statut: null };
     case 'C43':
       return { phrase: T.sansRegles, lieu: TEXTES.variants.tous, statut: T.sansReglesStatut };
     case 'C45':
@@ -610,9 +613,11 @@ export const estAFaire = (constat: Constat): boolean => constat.correction === u
 /**
  * La clé de groupe d'un constat C17 ou C24 sans correction ni question (D6) : le même code, le même champ peint, le même rôle lu, le même
  * rôle attendu et le même chemin de calque. `null` pour tout autre constat, qui garde sa carte. Un constat qui nomme un modèle ou des
- * homonymes a sa phrase propre et ne se groupe pas.
+ * homonymes a sa phrase propre et ne se groupe pas. Un C86 sans correction se groupe par ancienne variable, library nommée et chemin de
+ * calque : la même liaison dans chaque variant fait une carte.
  */
 function cleDeGroupe(constat: Constat, contexte: ContexteDAFaire): string | null {
+  if (constat.code === 'C86' && estAFaire(constat)) return JSON.stringify([constat.code, texte(constat.faits.ancienne), texte(constat.faits.library), cheminDuCalque(constat, contexte)]);
   if ((constat.code !== 'C17' && constat.code !== 'C24') || !estAFaire(constat) || constat.limite === true) return null;
   const { faits } = constat;
   if (faits.modele !== undefined || faits.homonymes !== undefined) return null;

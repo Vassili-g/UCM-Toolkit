@@ -36,6 +36,7 @@ import { espacementSansEffet } from 'ucm-plugin-socle/src/composant/contract/nod
 import { compter } from 'ucm-plugin-socle/src/composant/contract/mesure';
 import { AnalyseAnnulee, creerContexteCooperatif, type ContexteCooperatif, type JetonDAnnulation } from 'ucm-plugin-socle/src/composant/contract/porteeDAnalyse';
 
+import { cleDeCollectionDeBibliotheque } from './lecture';
 import { liaisonsDuNoeudCooperatives, liaisonsDuStyle, type NoeudLu, type SegmentsPartages, type StyleLu } from './consommateurs';
 import { decouper, LiaisonsDesMaitres, marquerLImbrique } from './imbriquesDuReleve';
 import { liaisonsDesSurcharges, type PortDuComposant } from './lectureDuComposant';
@@ -295,12 +296,15 @@ class Lecteur {
     const { key, name, variableCollectionId } = fait.etat.valeur;
     const identifiant = variableCollectionId?.etat === 'acquis' ? variableCollectionId.valeur : '';
     const collection = await this.collection(identifiant);
+    const distante = fait.provenance.origine === 'distante';
+    const collectionCle = distante ? cleDeCollectionDeBibliotheque(identifiant) : null;
     return {
       id,
       cle: key?.etat === 'acquis' ? key.valeur : '',
       nom: name?.etat === 'acquis' ? name.valeur : '',
       collection: collection?.nom ?? identifiant,
-      distante: fait.provenance.origine === 'distante',
+      distante,
+      ...(collectionCle === null ? {} : { collectionCle }),
     };
   }
 

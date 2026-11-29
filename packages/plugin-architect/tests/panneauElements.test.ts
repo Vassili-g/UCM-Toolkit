@@ -23,9 +23,10 @@ const contexte = {
 const constatBrut = (extra: Partial<Constat>): Constat => ({ id: 'X:1', code: 'C25', type: 'corriger', famille: 'liaisons', variants: [], layers: [], faits: {}, ...extra });
 
 test('les éléments suivent l’ordre du panneau', () => {
-  assert.deepEqual([...ELEMENTS_DU_PANNEAU], ['couleurs', 'tailles', 'texte', 'tokens', 'variants', 'regles', 'a11y']);
+  assert.deepEqual([...ELEMENTS_DU_PANNEAU], ['couleurs', 'tailles', 'texte', 'tokens', 'libraries', 'variants', 'regles', 'a11y']);
   const { elements, tenus } = elementsDuPanneau(constatsAlert, contexte);
-  assert.deepEqual([...elements.map((element) => element.id), ...tenus].sort(), [...ELEMENTS_DU_PANNEAU].sort());
+  // La section des variables d'une ancienne library n'est jamais tenue : sans constat, elle ne paraît pas.
+  assert.deepEqual([...elements.map((element) => element.id), ...tenus].sort(), ELEMENTS_DU_PANNEAU.filter((id) => id !== 'libraries').sort());
   assert.deepEqual(elements.map((element) => ELEMENTS_DU_PANNEAU.indexOf(element.id)), elements.map((element) => ELEMENTS_DU_PANNEAU.indexOf(element.id)).sort((a, b) => a - b));
 });
 
@@ -139,7 +140,7 @@ test('un Bloquant seul fait de son élément le seul élément, les autres sont 
 
 test('sans constat, tous les éléments sont tenus', () => {
   const vide = elementsDuPanneau([], { ...contexte, constats: [] });
-  assert.deepEqual(vide, { elements: [], bloquants: [], enTete: { corrections: [], questions: [], aFaire: [] }, tenus: [...ELEMENTS_DU_PANNEAU], informations: [] });
+  assert.deepEqual(vide, { elements: [], bloquants: [], enTete: { corrections: [], questions: [], aFaire: [] }, tenus: ELEMENTS_DU_PANNEAU.filter((id) => id !== 'libraries'), informations: [] });
 });
 
 test('chaque élément a un signe du kit', () => {
@@ -206,7 +207,7 @@ test('des informations seules ne font aucun point : tous les éléments sont ten
   const seule = information({ id: 'C49:borne', code: 'C49', variants: [], faits: { borne: 5000, combinaisonsMesurees: 5000, combinaisonsNonMesurees: 12 } });
   const panneau = elementsDuPanneau([seule], { ...contexte, constats: [seule] });
   assert.deepEqual(panneau.elements, []);
-  assert.deepEqual(panneau.tenus, [...ELEMENTS_DU_PANNEAU]);
+  assert.deepEqual(panneau.tenus, ELEMENTS_DU_PANNEAU.filter((id) => id !== 'libraries'));
   assert.deepEqual(panneau.informations, [seule]);
 });
 

@@ -105,11 +105,12 @@ couleur, forme, espacement, taille, texte.
   les constats de la dernière analyse, dans la couleur du plus grave. La
   frontière entre la vue et le panneau se tire à la souris ou aux flèches.
   Le panneau range l'analyse par élément du composant : Couleurs, Tailles et
-  forme, Texte, Tokens du composant, Variants et layers, Règles d'utilisation,
-  Accessibilité. Un sommaire de puces donne le nombre de points de « Tout » et
+  forme, Texte, Tokens du composant, Variables d'une ancienne library, Variants
+  et layers, Règles d'utilisation, Accessibilité. Un sommaire de puces donne le nombre de points de « Tout » et
   de chaque élément qui en a ; une puce choisie ne montre que son élément.
   Sous « Tout », les points Bloquant viennent en tête, puis une section par
-  élément, puis les éléments tenus, réduits à leur coche. Une section s'ouvre
+  élément, puis les éléments tenus, réduits à leur coche ; les variables d'une
+  ancienne library n'ont jamais de section tenue. Une section s'ouvre
   jusqu'à cinq points. Elle range ses cartes de corrections, toutes cochées,
   puis ses questions, puis ses constats à faire dans Figma. Appliquer, sur une
   carte, écrit les lignes cochées de cette carte ; Appliquer tout, dans le

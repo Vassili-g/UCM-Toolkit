@@ -92,6 +92,8 @@ export interface CarteDeCorrections {
   readonly attente: readonly LigneEnAttente[];
   /** Les lignes d'une carte de tailles, une par layer et par valeur ; absent hors d'une carte de tailles. */
   readonly groupes?: readonly GroupeDeTaille[];
+  /** Vrai quand toutes les lignes disent la même liaison : l'écran en montre une, dont la case coche toutes les corrections. */
+  readonly uneLigne?: true;
 }
 
 export interface ContexteDeCartes {
@@ -107,7 +109,7 @@ export interface ContexteDeCartes {
   readonly liaisons?: ContexteDAFaire['liaisons'];
 }
 
-type Genre = 'modele' | 'regles' | 'nom' | 'tailles' | 'texte' | 'jetons' | 'lier' | 'alias';
+type Genre = 'modele' | 'regles' | 'nom' | 'tailles' | 'texte' | 'jetons' | 'lier' | 'alias' | 'library';
 
 const segments = (nom: string): string[] => nom.split('/');
 
@@ -139,6 +141,7 @@ function sorteDuModele(constat: Constat): 'couleurs' | 'tailles' | null {
 }
 
 function genreDe(constat: Constat, correction: Correction, contexte: ContexteDeCartes): { cle: string; genre: Genre; section: SectionDeCorrections } {
+  if (constat.code === 'C86') return { cle: `library:${correction.avant ?? ''}>${correction.apres.cle ?? correction.apres.nom}`, genre: 'library', section: 'liaisons' };
   if (texte(constat.faits.modele) !== null) return { cle: `modele:${constat.faits.modele}:${sorteDuModele(constat) ?? ''}`, genre: 'modele', section: 'liaisons' };
   if (correction.sorte === 'regles' && correction.apres.nom === 'ajouter') return { cle: `regles:ajouter:${correction.cible.layer ?? ''}`, genre: 'regles', section: 'regles' };
   if (correction.sorte === 'regles') return { cle: `regles:${correction.id}`, genre: 'regles', section: 'regles' };
@@ -251,6 +254,8 @@ function carteDe(cle: string, genre: Genre, section: SectionDeCorrections, ligne
   } else if (genre === 'nom') {
     phrase = [T.renommer, premiere.avant, T.en, premiere.apres];
     meta = [premiere.correction.cible.champ ?? ''];
+  } else if (genre === 'library') {
+    phrase = [TEXTES.ancienneLibrary.relier(identifiantsDeLayers.length, texte(faitsPremiers.library) ?? '')];
   } else if (genre === 'alias') {
     phrase = [T.lier(texte(faitsPremiers.variable) ?? contexte.composant), { chemin: premiere.apres }];
     meta = [TEXTES.enMode(texte(faitsPremiers.mode) ?? '')];
@@ -278,7 +283,7 @@ function carteDe(cle: string, genre: Genre, section: SectionDeCorrections, ligne
     ...(proprietes.length > 0 ? [{ etiquette: T.propriete, valeur: proprietes.join(', ') }] : []),
     ...(regles.length > 0 ? [{ etiquette: T.regle, valeur: regles.join(' ') }] : []),
   ];
-  return { cle, section, jetons, phrase, meta, lignes, layers: genre === 'regles' ? [] : uniques(constats.flatMap(layersASelectionner)), constats, faits, origine: genre === 'modele' ? 'modele' : 'constats', attente: [], ...(groupes ? { groupes } : {}) };
+  return { cle, section, jetons, phrase, meta, lignes, layers: genre === 'regles' ? [] : uniques(constats.flatMap(layersASelectionner)), constats, faits, origine: genre === 'modele' ? 'modele' : 'constats', attente: [], ...(groupes ? { groupes } : {}), ...(genre === 'library' ? { uneLigne: true as const } : {}) };
 }
 
 /** Les cartes des corrections des constats, par intertitre puis dans l'ordre des constats. */

@@ -1,7 +1,7 @@
 /** Porte des faits et des résultats portables des contrôles de composants. */
 export type { ReleveDeComposant, VariantLu, LayerLu, PeintureLue, LiaisonLue, WrapperLu } from './releve.js';
 export { lectureManquee, layersVisiblesDuVariant, peintureVisible } from './releve.js';
-export type { CatalogueDeReference, CollectionDuCatalogue, CouleurResolue, VariableDuCatalogue } from './catalogue.js';
+export type { CatalogueDeReference, CollectionDuCatalogue, CouleurResolue, LibrariesActives, VariableDuCatalogue } from './catalogue.js';
 export { cheminComplet, cheminDansLaCollection, cheminDeLaVariable, collectionsDeReference, nomDansFigma, variableDuCatalogue, variableParCheminComplet, collectionDuCatalogue } from './catalogue.js';
 export type { Constat, Correction, CreationDeVariable, Question } from './constat.js';
 export type { TypeDAlerte } from '../referentiel/signaux.js';

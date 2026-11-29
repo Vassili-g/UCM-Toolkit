@@ -25,11 +25,24 @@ export interface VariableDuCatalogue {
 /** Une couleur résolue, composantes de 0 à 1 ; `a` vaut 1 quand il manque. */
 export interface CouleurResolue { r: number; g: number; b: number; a?: number }
 
+/**
+ * Ce que `teamLibrary` rend des libraries activées dans le fichier : leurs collections et leurs variables, par nom, clé et type.
+ * `lue` est faux pour une collection dont Figma a refusé la liste de variables : ses variables manquent, donc une absence de
+ * candidat ne prouve rien.
+ */
+export interface LibrariesActives {
+  collections: { cle: string; nom: string; library: string; lue: boolean }[];
+  /** `collection` est la clé de la collection de la library. */
+  variables: { cle: string; nom: string; type: VariableDuCatalogue['type']; collection: string }[];
+}
+
 export interface CatalogueDeReference {
   version: 1;
   library: { nom: string; cle: string } | null;
   collections: CollectionDuCatalogue[];
   variables: VariableDuCatalogue[];
+  /** Absent : l'inventaire des libraries n'a pas été lu (permission, refus), et aucun contrôle ne conclut qu'une library n'est plus activée. */
+  librariesActives?: LibrariesActives;
   /**
    * Les fonds d'élévation du thème (`elevation/page`, `elevation/raised`), par identifiant de mode de la collection `theme`.
    * Sans lui, ou sans entrée pour le mode mesuré, un layer sans fond opaque se mesure sur `fondDeLaPageFigma`.
