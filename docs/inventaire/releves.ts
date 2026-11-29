@@ -19,7 +19,7 @@ import * as referentielBrut from '@ucm-kit/core/referentiel';
 import * as emploisBrut from '@ucm-kit/core/emplois';
 import type { FondDeGarantie } from '@ucm-kit/core/emplois';
 import { aUnTitreContenant, questionsDe, sectionContenant, sectionDe, tableauDe } from './extraire';
-import { dateDuDernierLot, etapesEnCours, etatDuPlan, lireLePlan, lotSuivant, lotsEnCours, type Lot } from './plans';
+import { dateDuDernierLot, etapesEnCours, etatDuPlan, lireLePlan, lotEstPret, type Lot } from './plans';
 import { ETATS_DE_COMPOSANT, TEXTES_DES_ETATS, verdictDeLaDemande } from '../../packages/kit/src/lecteurs/verdict-bilan.mjs';
 import {
   ATTRIBUTS_SANS_VALEUR_VISUELLE,
@@ -982,7 +982,11 @@ export interface LotAffiche {
   numero: string;
   fait: boolean;
   marque: 'mainteneur' | `attend P${number}` | '';
-  suivant: boolean;
+  /** Une partie seulement des sous-lots est cochée : `faits` sur `total`. */
+  enCours: boolean;
+  sousLots: { faits: number; total: number };
+  /** À faire, sans marque, et chaque lot dont il dépend est fait (`lotEstPret`). */
+  pret: boolean;
   texte: string;
   hash: string;
 }
@@ -1026,8 +1030,8 @@ export interface Piste {
   etat: 'idee' | 'recherche' | 'en-cours';
   avancement: { faits: number; total: number } | null;
   lots: LotAffiche[] | null;
-  /** Les étapes du plan en cours et les lots dont une partie des sous-lots est cochée ; `null` sans plan. */
-  enCours: { etapes: { groupe: string; faits: number; total: number; prets: string[] }[]; lots: { numero: string; faits: number; total: number }[] } | null;
+  /** Les étapes (titres du plan) en cours : un lot fait et un lot prêt, ou un lot en cours ; `null` sans plan. */
+  etapesEnCours: string[] | null;
   attentes: Attente[];
   questions: string[];
   transverses: Transverse[];
@@ -1213,14 +1217,17 @@ function questionsDeLaPiste(piste: PisteEcrite, racine: string): string[] {
   return aUnTitreContenant(texte, SECTION_DES_QUESTIONS) ? questionsDe(sectionContenant(texte, piste.recherche, SECTION_DES_QUESTIONS)) : [];
 }
 
-function lotAffiche(lot: Lot, suivant: Lot | null): LotAffiche {
+function lotAffiche(lot: Lot, lots: Lot[]): LotAffiche {
   const [premier] = lot.hashes;
+  const sousFaits = lot.sousLots.filter((sous) => sous.fait).length;
   return {
     groupe: lot.groupe,
     numero: lot.numero,
     fait: lot.fait,
     marque: lot.marque === null ? '' : lot.marque === 'mainteneur' ? 'mainteneur' : (`attend ${lot.marque.attend}` as LotAffiche['marque']),
-    suivant: lot === suivant,
+    enCours: !lot.fait && sousFaits > 0 && sousFaits < lot.sousLots.length,
+    sousLots: { faits: sousFaits, total: lot.sousLots.length },
+    pret: lotEstPret(lot, lots),
     texte: lot.texte,
     hash: premier === undefined ? '' : premier.depot === null ? premier.hash : `${premier.depot}@${premier.hash}`,
   };
@@ -1266,7 +1273,6 @@ export function roadmap(transverses: Regle[], racine: string = RACINE): { pistes
   const pistesASuivre = aSuivre.map(({ ecrite, lots }): Piste => {
     const posee = ecrite.prioDuMainteneur;
     const etat: Piste['etat'] = lots !== null ? 'en-cours' : ecrite.recherche !== undefined ? 'recherche' : 'idee';
-    const suivant = lots === null ? null : lotSuivant(lots);
     const piste: Piste = {
       id: ecrite.id,
       titre: ecrite.titre,
@@ -1288,8 +1294,8 @@ export function roadmap(transverses: Regle[], racine: string = RACINE): { pistes
       plan: ecrite.plan ?? null,
       etat,
       avancement: lots === null ? null : { faits: etatDuPlan(lots).faits, total: lots.length },
-      lots: lots === null ? null : lots.map((lot) => lotAffiche(lot, suivant)),
-      enCours: lots === null ? null : { etapes: etapesEnCours(lots), lots: lotsEnCours(lots) },
+      lots: lots === null ? null : lots.map((lot) => lotAffiche(lot, lots)),
+      etapesEnCours: lots === null ? null : etapesEnCours(lots).map((etape) => etape.groupe),
       attentes: [],
       questions: questionsDeLaPiste(ecrite, racine),
       transverses: transverses

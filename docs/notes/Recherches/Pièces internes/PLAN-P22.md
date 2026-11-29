@@ -353,19 +353,19 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
 
 ## Étape 10. Preuves sur les captures
 
-- [ ] 10.1 Rejouer l'export 15.0 sur les captures de Button, de Groupe, de 1.2, de `StressTest` et de `StressTestRefus` (1.3), et comparer aux exemples du §3 de la forme et aux attentes corrigées de chaque construction (case 1.10). `StressTest` s'exporte ; `StressTestRefus` rend le refus F29. Rendre les écarts à la conversation principale. Agent : `verificateur`.
-- [ ] 10.2 Refaire la mesure de 1.5 sur le moteur 15.0, et la comparaison de la 14.0 et de la 15.0 sur les mêmes captures, puis les remettre à la conversation principale pour le §5.1 de la forme et pour MESURE-14-CONTRE-15.md. Agent : `implementeur`.
+- [ ] 10.1 Rejouer l'export 15.0 sur les captures de Button, de Groupe, de 1.2, de `StressTest` et de `StressTestRefus` (1.3), et comparer aux exemples du §3 de la forme et aux attentes corrigées de chaque construction (case 1.10). `StressTest` s'exporte ; `StressTestRefus` rend le refus F29. Rendre les écarts à la conversation principale. Dépend de : 1.3, 1.10, 5.9. Agent : `verificateur`.
+- [ ] 10.2 Refaire la mesure de 1.5 sur le moteur 15.0, et la comparaison de la 14.0 et de la 15.0 sur les mêmes captures, puis les remettre à la conversation principale pour le §5.1 de la forme et pour MESURE-14-CONTRE-15.md. Dépend de : 1.5, 5.9. Agent : `implementeur`.
 - [ ] 10.3 (mainteneur). Fixer les seuils de taille et de temps d'après 10.2.
 
 ## Étape 11. Sortie
 
-- [ ] 11.1 Vérification complète sur un arbre stable : `npm run typecheck`, `npm run build`, `npm run schema` sans écart, tests du kit, tests racine, `npm run test:paquet` sur `socle`, `exporter`, `architect`, `cli` et `adapter`, et `npm run banc:pieces`, sans écart non couvert sur 5 200 tirages (critère de fin 3). Agent : `verificateur`.
-- [ ] 11.2 Publier ensemble `@ucm-kit/core`, `@ucm-kit/cli` et `@ucm-kit/adapter-typescript`, kit d'abord, avec la skill `publier-paquets`. Conversation principale.
-- [ ] 11.3 Construire les plugins Exporter et Architect par `npm run build:plugin -- exporter` et `npm run build:plugin -- architect`. Agent : `verificateur`.
+- [ ] 11.1 Vérification complète sur un arbre stable : `npm run typecheck`, `npm run build`, `npm run schema` sans écart, tests du kit, tests racine, `npm run test:paquet` sur `socle`, `exporter`, `architect`, `cli` et `adapter`, et `npm run banc:pieces`, sans écart non couvert sur 5 200 tirages (critère de fin 3). Dépend de : 5.9, 6.1, 7.1, 7.2, 8.3, 9.1, 10.1. Agent : `verificateur`.
+- [ ] 11.2 Publier ensemble `@ucm-kit/core`, `@ucm-kit/cli` et `@ucm-kit/adapter-typescript`, kit d'abord, avec la skill `publier-paquets`. Dépend de : 11.1. Conversation principale.
+- [ ] 11.3 Construire les plugins Exporter et Architect par `npm run build:plugin -- exporter` et `npm run build:plugin -- architect`. Dépend de : 11.1. Agent : `verificateur`.
 - [ ] 11.4 (mainteneur). Réexporter les composants du Playground, dont Button avec `.Ring` et ses icônes `Icon`, et `StressTest`, avec le plugin construit en 11.3.
 - [ ] 11.5 (mainteneur). Recette sur UCM-Playground selon `docs/guides/RECETTE.md` : monter la CLI épinglée, adapter le code aux props retirées, et vérifier que `ucm check` passe sur le Button réexporté (critère de fin 4).
-- [ ] 11.7 Mettre à jour la page d'inventaire (`INVENTAIRE-UCM.html`) : la piste P22 et ses décisions dans `pistes.json` et `decisions.json`, la chaîne UCM (`docs/inventaire/chaine/`) pour les pièces internes et le contrat 15.0, et la roadmap. Puis `npm run vues`. Conversation principale.
-- [ ] 11.6 Archiver le sujet avec la skill `archiver-un-sujet`. Conversation principale.
+- [ ] 11.7 Mettre à jour la page d'inventaire (`INVENTAIRE-UCM.html`) : la piste P22 et ses décisions dans `pistes.json` et `decisions.json`, la chaîne UCM (`docs/inventaire/chaine/`) pour les pièces internes et le contrat 15.0, et la roadmap. Puis `npm run vues`. Dépend de : 11.5. Conversation principale.
+- [ ] 11.6 Archiver le sujet avec la skill `archiver-un-sujet`. Dépend de : 11.7. Conversation principale.
 
 ## Couverture
 
