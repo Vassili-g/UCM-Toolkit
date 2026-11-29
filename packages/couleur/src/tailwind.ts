@@ -58,6 +58,16 @@ function teinteALaClarte(crans: RampeDeDerive['crans'], L: number): number {
   return deplie[i - 1] + t * (deplie[i] - deplie[i - 1]);
 }
 
+/** Les deux voisines d'une teinte et sa position entre elles, dans une liste triée par teinte croissante. */
+function voisinesDeLaTeinte<T extends { h: number }>(lues: readonly T[], teinte: number): { avant: T; apres: T; position: number } {
+  let suivante = lues.findIndex(({ h }) => h > teinte);
+  if (suivante < 0) suivante = 0;
+  const apres = lues[suivante];
+  const avant = lues[(suivante - 1 + lues.length) % lues.length];
+  const position = ((teinte - avant.h + 360) % 360) / (((apres.h - avant.h + 360) % 360) || 360);
+  return { avant, apres, position };
+}
+
 /**
  * La dérive de teinte à chaque bout, prédite pour une référence ([MOT-36]).
  * Chaque rampe du relevé est lue à la clarté de la référence : sa teinte à
@@ -78,11 +88,7 @@ function deriveAuxBouts(reference: Oklch, bouts: Bouts, releve: readonly RampeDe
       };
     })
     .sort((x, y) => x.h - y.h);
-  let suivante = lues.findIndex(({ h }) => h > reference.H);
-  if (suivante < 0) suivante = 0;
-  const apres = lues[suivante];
-  const avant = lues[(suivante - 1 + lues.length) % lues.length];
-  const position = ((reference.H - avant.h + 360) % 360) / (((apres.h - avant.h + 360) % 360) || 360);
+  const { avant, apres, position } = voisinesDeLaTeinte(lues, reference.H);
   return {
     clair: arrondir(avant.clair + (apres.clair - avant.clair) * position, 2),
     sombre: arrondir(avant.sombre + (apres.sombre - avant.sombre) * position, 2),
@@ -141,11 +147,7 @@ export function clarteSelonLaTeinteDuReleve(
   const lues = releve
     .map(({ crans }) => ({ h: ((teinteALaClarte(crans, reference.L) % 360) + 360) % 360, ecart: crans[RANG_DU_CENT][0] - clarteMediane }))
     .sort((x, y) => x.h - y.h);
-  let suivante = lues.findIndex(({ h }) => h > reference.H);
-  if (suivante < 0) suivante = 0;
-  const apres = lues[suivante];
-  const avant = lues[(suivante - 1 + lues.length) % lues.length];
-  const position = ((reference.H - avant.h + 360) % 360) / (((apres.h - avant.h + 360) % 360) || 360);
+  const { avant, apres, position } = voisinesDeLaTeinte(lues, reference.H);
   const ecart = avant.ecart + (apres.ecart - avant.ecart) * position;
   return arrondir(Math.max(-CLARTE_SELON_LA_TEINTE_MAXIMALE, Math.min(CLARTE_SELON_LA_TEINTE_MAXIMALE, (poids * ecart) / (poids * poids))), 3);
 }

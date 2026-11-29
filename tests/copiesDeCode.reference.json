@@ -288,14 +288,6 @@
     "lignes": 7
   },
   {
-    "empreinte": "0a12a8193f3f",
-    "fichiers": [
-      "packages/couleur/src/tailwind.ts",
-      "packages/couleur/src/tailwind.ts"
-    ],
-    "lignes": 6
-  },
-  {
     "empreinte": "0238e8f3bb33",
     "fichiers": [
       "packages/couleur/tests/limites.test.ts",
