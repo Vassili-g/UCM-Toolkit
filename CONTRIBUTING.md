@@ -31,7 +31,9 @@ incomplètes.
 - Un élément a une seule source : importer la fonction de son propriétaire au
   lieu de la recopier. `tests/copiesDeCode.test.ts` refuse une copie de code
   nouvelle, et sa liste de référence `tests/copiesDeCode.reference.json` ne
-  fait que rétrécir.
+  fait que rétrécir. Une copie gardée volontairement porte sa `raison` dans
+  cette référence. La régénération conserve ce champ pour un bloc inchangé
+  ou sa réduction non ambiguë. Une entrée sans `raison` reste à examiner.
 
 Le code du kit s’écrit en français : noms, commentaires et messages. Le format
 publié (noms des champs du contrat) et le README de la CLI s’écrivent en

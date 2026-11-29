@@ -5,7 +5,8 @@
       "packages/adapter-typescript/src/parite.mjs",
       "packages/cli/tests/check.test.mjs"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les listes de champs décrivent le résultat de parité de lecteurs distincts, et les doubles de test gardent leur résultat écrit."
   },
   {
     "empreinte": "af6de3772dbd",
@@ -13,7 +14,8 @@
       "packages/adapter-typescript/src/parite.mjs",
       "packages/kit/src/lecteurs/controle-repository.mjs"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les listes de champs décrivent le résultat de parité de lecteurs distincts, et les doubles de test gardent leur résultat écrit."
   },
   {
     "empreinte": "af6de3772dbd",
@@ -21,7 +23,8 @@
       "packages/adapter-typescript/src/parite.mjs",
       "packages/kit/tests/controleRepository.test.mjs"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les listes de champs décrivent le résultat de parité de lecteurs distincts, et les doubles de test gardent leur résultat écrit."
   },
   {
     "empreinte": "af6de3772dbd",
@@ -29,7 +32,8 @@
       "packages/adapter-typescript/src/parite.mjs",
       "packages/kit/tests/verdict-demande.test.mjs"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les listes de champs décrivent le résultat de parité de lecteurs distincts, et les doubles de test gardent leur résultat écrit."
   },
   {
     "empreinte": "ee02a39081b0",
@@ -37,7 +41,8 @@
       "packages/adapter-typescript/tests/usagesPromis.test.mjs",
       "packages/adapter-typescript/tests/usagesPromis.test.mjs"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les tests gardent leurs fixtures ou leurs attentes écrites pour des cas distincts, sans les dériver du code jugé."
   },
   {
     "empreinte": "056a0b3dc1c1",
@@ -117,7 +122,8 @@
       "packages/cli/scripts/run-tests.cjs",
       "packages/couleur/scripts/run-tests.cjs"
     ],
-    "lignes": 11
+    "lignes": 11,
+    "raison": "Les lanceurs gardent les extensions, le nom et le refus propres à chaque paquet sans dépendre du socle privé des plugins."
   },
   {
     "empreinte": "dcba8d43d224",
@@ -125,7 +131,8 @@
       "packages/cli/scripts/run-tests.cjs",
       "packages/couleur/scripts/run-tests.cjs"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les lanceurs gardent les extensions, le nom et le refus propres à chaque paquet sans dépendre du socle privé des plugins."
   },
   {
     "empreinte": "5aa5c350ebc5",
@@ -133,7 +140,8 @@
       "packages/cli/scripts/run-tests.cjs",
       "packages/kit/scripts/run-tests.cjs"
     ],
-    "lignes": 11
+    "lignes": 11,
+    "raison": "Les lanceurs gardent les extensions, le nom et le refus propres à chaque paquet sans dépendre du socle privé des plugins."
   },
   {
     "empreinte": "dcba8d43d224",
@@ -141,7 +149,8 @@
       "packages/cli/scripts/run-tests.cjs",
       "packages/kit/scripts/run-tests.cjs"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les lanceurs gardent les extensions, le nom et le refus propres à chaque paquet sans dépendre du socle privé des plugins."
   },
   {
     "empreinte": "7821cb359f16",
@@ -149,7 +158,8 @@
       "packages/cli/scripts/run-tests.cjs",
       "scripts/run-tests.cjs"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les lanceurs gardent les extensions, le nom et le refus propres à chaque paquet sans dépendre du socle privé des plugins."
   },
   {
     "empreinte": "dcba8d43d224",
@@ -157,7 +167,8 @@
       "packages/cli/scripts/run-tests.cjs",
       "scripts/run-tests.cjs"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les lanceurs gardent les extensions, le nom et le refus propres à chaque paquet sans dépendre du socle privé des plugins."
   },
   {
     "empreinte": "844e539d08d1",
@@ -165,7 +176,8 @@
       "packages/cli/src/rapport-github.mjs",
       "packages/cli/src/rapport-gitlab.mjs"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les ports des deux forges gardent leurs paramètres injectés et leurs en-têtes HTTP propres à chaque API."
   },
   {
     "empreinte": "efa7b009d9f2",
@@ -173,7 +185,8 @@
       "packages/cli/src/rapport-github.mjs",
       "packages/cli/src/rapport-gitlab.mjs"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les ports des deux forges gardent leurs paramètres injectés et leurs en-têtes HTTP propres à chaque API."
   },
   {
     "empreinte": "845833fd1d4f",
@@ -181,7 +194,8 @@
       "packages/cli/tests/check.test.mjs",
       "packages/kit/src/lecteurs/controle-repository.mjs"
     ],
-    "lignes": 10
+    "lignes": 10,
+    "raison": "Les listes de champs décrivent le résultat de parité de lecteurs distincts, et les doubles de test gardent leur résultat écrit."
   },
   {
     "empreinte": "a449b114de48",
@@ -189,7 +203,8 @@
       "packages/cli/tests/check.test.mjs",
       "packages/kit/tests/controleRepository.test.mjs"
     ],
-    "lignes": 15
+    "lignes": 15,
+    "raison": "Les tests gardent leurs fixtures ou leurs attentes écrites pour des cas distincts, sans les dériver du code jugé."
   },
   {
     "empreinte": "aa0f8db07dac",
@@ -197,7 +212,8 @@
       "packages/cli/tests/check.test.mjs",
       "packages/kit/tests/controleRepository.test.mjs"
     ],
-    "lignes": 12
+    "lignes": 12,
+    "raison": "Les tests gardent leurs fixtures ou leurs attentes écrites pour des cas distincts, sans les dériver du code jugé."
   },
   {
     "empreinte": "b2dc6cdcdfc1",
@@ -205,7 +221,8 @@
       "packages/cli/tests/check.test.mjs",
       "packages/kit/tests/controleRepository.test.mjs"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les tests gardent leurs fixtures ou leurs attentes écrites pour des cas distincts, sans les dériver du code jugé."
   },
   {
     "empreinte": "a1b3ad0bea3c",
@@ -213,7 +230,8 @@
       "packages/cli/tests/check.test.mjs",
       "packages/kit/tests/diagnostic-architecture.test.mjs"
     ],
-    "lignes": 9
+    "lignes": 9,
+    "raison": "Les tests gardent leurs fixtures ou leurs attentes écrites pour des cas distincts, sans les dériver du code jugé."
   },
   {
     "empreinte": "c056fc0b274d",
@@ -221,7 +239,8 @@
       "packages/cli/tests/check.test.mjs",
       "packages/kit/tests/diagnostic-parite.test.mjs"
     ],
-    "lignes": 8
+    "lignes": 8,
+    "raison": "Les tests gardent leurs fixtures ou leurs attentes écrites pour des cas distincts, sans les dériver du code jugé."
   },
   {
     "empreinte": "845833fd1d4f",
@@ -229,7 +248,8 @@
       "packages/cli/tests/check.test.mjs",
       "packages/kit/tests/verdict-demande.test.mjs"
     ],
-    "lignes": 10
+    "lignes": 10,
+    "raison": "Les tests gardent leurs fixtures ou leurs attentes écrites pour des cas distincts, sans les dériver du code jugé."
   },
   {
     "empreinte": "fe16d7588836",
@@ -237,7 +257,8 @@
       "packages/couleur/scripts/mesurer-limites.mjs",
       "packages/couleur/tests/limites.test.ts"
     ],
-    "lignes": 7
+    "lignes": 7,
+    "raison": "La mesure et les scénarios gardent leurs palettes, leurs montages et leurs attentes écrites séparément."
   },
   {
     "empreinte": "5aa5c350ebc5",
@@ -245,7 +266,8 @@
       "packages/couleur/scripts/run-tests.cjs",
       "packages/kit/scripts/run-tests.cjs"
     ],
-    "lignes": 11
+    "lignes": 11,
+    "raison": "Les lanceurs gardent les extensions, le nom et le refus propres à chaque paquet sans dépendre du socle privé des plugins."
   },
   {
     "empreinte": "dcba8d43d224",
@@ -253,7 +275,8 @@
       "packages/couleur/scripts/run-tests.cjs",
       "packages/kit/scripts/run-tests.cjs"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les lanceurs gardent les extensions, le nom et le refus propres à chaque paquet sans dépendre du socle privé des plugins."
   },
   {
     "empreinte": "7821cb359f16",
@@ -261,7 +284,8 @@
       "packages/couleur/scripts/run-tests.cjs",
       "scripts/run-tests.cjs"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les lanceurs gardent les extensions, le nom et le refus propres à chaque paquet sans dépendre du socle privé des plugins."
   },
   {
     "empreinte": "dcba8d43d224",
@@ -269,7 +293,8 @@
       "packages/couleur/scripts/run-tests.cjs",
       "scripts/run-tests.cjs"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les lanceurs gardent les extensions, le nom et le refus propres à chaque paquet sans dépendre du socle privé des plugins."
   },
   {
     "empreinte": "811eb6f3bd8c",
@@ -277,7 +302,8 @@
       "packages/couleur/src/jugement.ts",
       "packages/plugin-palettes/src/rapport.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Le jugement du moteur et le rapport du plugin portent des types propres à leurs rôles malgré ces champs communs."
   },
   {
     "empreinte": "bc1b900e175f",
@@ -285,7 +311,8 @@
       "packages/couleur/src/reconstruction.ts",
       "packages/couleur/tests/tirageReconstruction.ts"
     ],
-    "lignes": 7
+    "lignes": 7,
+    "raison": "Le tirage des palettes de test garde sa graine et son générateur indépendants de la recherche de reconstruction."
   },
   {
     "empreinte": "0238e8f3bb33",
@@ -293,7 +320,8 @@
       "packages/couleur/tests/limites.test.ts",
       "packages/couleur/tests/limites.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "La mesure et les scénarios gardent leurs palettes, leurs montages et leurs attentes écrites séparément."
   },
   {
     "empreinte": "60c6b24c355b",
@@ -301,7 +329,8 @@
       "packages/couleur/tests/reconstruction.test.ts",
       "packages/couleur/tests/reconstruction.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "La mesure et les scénarios gardent leurs palettes, leurs montages et leurs attentes écrites séparément."
   },
   {
     "empreinte": "7821cb359f16",
@@ -309,7 +338,8 @@
       "packages/kit/scripts/run-tests.cjs",
       "scripts/run-tests.cjs"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les lanceurs gardent les extensions, le nom et le refus propres à chaque paquet sans dépendre du socle privé des plugins."
   },
   {
     "empreinte": "dcba8d43d224",
@@ -317,7 +347,8 @@
       "packages/kit/scripts/run-tests.cjs",
       "scripts/run-tests.cjs"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les lanceurs gardent les extensions, le nom et le refus propres à chaque paquet sans dépendre du socle privé des plugins."
   },
   {
     "empreinte": "6c7bab3dd494",
@@ -357,7 +388,8 @@
       "packages/kit/src/controles/structure.ts",
       "packages/plugin-architect/tests/croissanceDuKit.test.ts"
     ],
-    "lignes": 8
+    "lignes": 8,
+    "raison": "L’ancien parcours reste indépendant du contrôle indexé pour comparer les constats et mesurer le nombre de lectures."
   },
   {
     "empreinte": "845833fd1d4f",
@@ -365,7 +397,8 @@
       "packages/kit/src/lecteurs/controle-repository.mjs",
       "packages/kit/tests/controleRepository.test.mjs"
     ],
-    "lignes": 10
+    "lignes": 10,
+    "raison": "Les listes de champs décrivent le résultat de parité de lecteurs distincts, et les doubles de test gardent leur résultat écrit."
   },
   {
     "empreinte": "c056fc0b274d",
@@ -373,7 +406,8 @@
       "packages/kit/src/lecteurs/controle-repository.mjs",
       "packages/kit/tests/diagnostic-parite.test.mjs"
     ],
-    "lignes": 8
+    "lignes": 8,
+    "raison": "Les listes de champs décrivent le résultat de parité de lecteurs distincts, et les doubles de test gardent leur résultat écrit."
   },
   {
     "empreinte": "eb57e685cc3d",
@@ -381,7 +415,8 @@
       "packages/kit/src/lecteurs/controle-repository.mjs",
       "packages/kit/tests/verdict-demande.test.mjs"
     ],
-    "lignes": 11
+    "lignes": 11,
+    "raison": "Les listes de champs décrivent le résultat de parité de lecteurs distincts, et les doubles de test gardent leur résultat écrit."
   },
   {
     "empreinte": "2167625f0e51",
@@ -389,7 +424,8 @@
       "packages/kit/tests/cascadeDesVariants.test.ts",
       "packages/kit/tests/rolesDesAxesGeneriques.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les tests gardent leurs fixtures ou leurs attentes écrites pour des cas distincts, sans les dériver du code jugé."
   },
   {
     "empreinte": "b2dc6cdcdfc1",
@@ -397,7 +433,8 @@
       "packages/kit/tests/controleRepository.test.mjs",
       "packages/kit/tests/controleRepository.test.mjs"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les tests gardent leurs fixtures ou leurs attentes écrites pour des cas distincts, sans les dériver du code jugé."
   },
   {
     "empreinte": "4a85f59e141e",
@@ -405,7 +442,8 @@
       "packages/kit/tests/controleRepository.test.mjs",
       "packages/kit/tests/diagnostic-architecture.test.mjs"
     ],
-    "lignes": 12
+    "lignes": 12,
+    "raison": "Les tests gardent leurs fixtures ou leurs attentes écrites pour des cas distincts, sans les dériver du code jugé."
   },
   {
     "empreinte": "aaefc34c9202",
@@ -413,7 +451,8 @@
       "packages/kit/tests/controleRepository.test.mjs",
       "packages/kit/tests/diagnostic-parite.test.mjs"
     ],
-    "lignes": 9
+    "lignes": 9,
+    "raison": "Les tests gardent leurs fixtures ou leurs attentes écrites pour des cas distincts, sans les dériver du code jugé."
   },
   {
     "empreinte": "845833fd1d4f",
@@ -421,7 +460,8 @@
       "packages/kit/tests/controleRepository.test.mjs",
       "packages/kit/tests/verdict-demande.test.mjs"
     ],
-    "lignes": 10
+    "lignes": 10,
+    "raison": "Les tests gardent leurs fixtures ou leurs attentes écrites pour des cas distincts, sans les dériver du code jugé."
   },
   {
     "empreinte": "7bc5d7210338",
@@ -429,7 +469,8 @@
       "packages/kit/tests/controles-composant.test.ts",
       "packages/kit/tests/valeurDAxeUnique.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les tests gardent leurs fixtures ou leurs attentes écrites pour des cas distincts, sans les dériver du code jugé."
   },
   {
     "empreinte": "7ecd0eac584f",
@@ -437,7 +478,8 @@
       "packages/kit/tests/corrections.test.ts",
       "packages/kit/tests/corrections.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les tests gardent leurs fixtures ou leurs attentes écrites pour des cas distincts, sans les dériver du code jugé."
   },
   {
     "empreinte": "c056fc0b274d",
@@ -445,7 +487,8 @@
       "packages/kit/tests/diagnostic-parite.test.mjs",
       "packages/kit/tests/verdict-demande.test.mjs"
     ],
-    "lignes": 8
+    "lignes": 8,
+    "raison": "Les tests gardent leurs fixtures ou leurs attentes écrites pour des cas distincts, sans les dériver du code jugé."
   },
   {
     "empreinte": "3db0663ede37",
@@ -453,7 +496,8 @@
       "packages/kit/tests/identite.test.ts",
       "packages/plugin-exporter/tests/github.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les tests gardent leurs fixtures ou leurs attentes écrites pour des cas distincts, sans les dériver du code jugé."
   },
   {
     "empreinte": "bd07414fd4a9",
@@ -461,7 +505,8 @@
       "packages/kit/tests/lexiqueReferentiel.test.ts",
       "packages/kit/tests/questionsReferentiel.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Chaque scénario prépare son lexique et termine son générateur sans partager les données de la session d’un autre test."
   },
   {
     "empreinte": "bd07414fd4a9",
@@ -469,7 +514,8 @@
       "packages/kit/tests/lexiqueReferentiel.test.ts",
       "packages/plugin-architect/tests/nomenclatureProjection.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Chaque scénario prépare son lexique et termine son générateur sans partager les données de la session d’un autre test."
   },
   {
     "empreinte": "bd07414fd4a9",
@@ -477,7 +523,8 @@
       "packages/kit/tests/questionsReferentiel.test.ts",
       "packages/plugin-architect/tests/nomenclatureProjection.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Chaque scénario prépare son lexique et termine son générateur sans partager les données de la session d’un autre test."
   },
   {
     "empreinte": "80f634d2fd4d",
@@ -485,7 +532,8 @@
       "packages/kit/tests/stress/commun/prng.ts",
       "packages/plugin-architect/tests/aides/cataloguesDeCroissance.ts"
     ],
-    "lignes": 7
+    "lignes": 7,
+    "raison": "Le tirage du banc et le catalogue de croissance gardent leurs générateurs indépendants à graine fixe."
   },
   {
     "empreinte": "1733eb5a7ad1",
@@ -493,7 +541,8 @@
       "packages/kit/tests/stress/f2-structure/mesurer.ts",
       "packages/kit/tests/stress/f5-variants/mesurer.ts"
     ],
-    "lignes": 8
+    "lignes": 8,
+    "raison": "Les rapports gardent des compteurs propres à leur famille, avec budget, totaux par famille ou relations selon le banc."
   },
   {
     "empreinte": "e0a00808b669",
@@ -501,7 +550,8 @@
       "packages/kit/tests/stress/f2-structure/mesurer.ts",
       "packages/kit/tests/stress/f5-variants/mesurer.ts"
     ],
-    "lignes": 10
+    "lignes": 10,
+    "raison": "Les rapports gardent des compteurs propres à leur famille, avec budget, totaux par famille ou relations selon le banc."
   },
   {
     "empreinte": "d9413d3892be",
@@ -509,7 +559,8 @@
       "packages/kit/tests/stress/f2-structure/mesurer.ts",
       "packages/kit/tests/stress/f7-accessibilite/mesureDesCas.ts"
     ],
-    "lignes": 10
+    "lignes": 10,
+    "raison": "Les rapports gardent des compteurs propres à leur famille, avec budget, totaux par famille ou relations selon le banc."
   },
   {
     "empreinte": "26d50a5b136f",
@@ -517,7 +568,8 @@
       "packages/kit/tests/stress/f2-structure/mesurer.ts",
       "packages/plugin-architect/scripts/stress/f3-composant/operateurs.ts"
     ],
-    "lignes": 8
+    "lignes": 8,
+    "raison": "Les rapports gardent des compteurs propres à leur famille, avec budget, totaux par famille ou relations selon le banc."
   },
   {
     "empreinte": "71cc835a2c33",
@@ -525,7 +577,8 @@
       "packages/kit/tests/stress/f2-structure/mesurer.ts",
       "packages/plugin-architect/scripts/stress/f3-composant/operateurs.ts"
     ],
-    "lignes": 9
+    "lignes": 9,
+    "raison": "Les rapports gardent des compteurs propres à leur famille, avec budget, totaux par famille ou relations selon le banc."
   },
   {
     "empreinte": "60ea5266f603",
@@ -533,7 +586,8 @@
       "packages/kit/tests/stress/f2-structure/mesurer.ts",
       "packages/plugin-architect/scripts/stress/f8-analyse/mesurer.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les rapports gardent des compteurs propres à leur famille, avec budget, totaux par famille ou relations selon le banc."
   },
   {
     "empreinte": "78006206cc12",
@@ -541,7 +595,8 @@
       "packages/kit/tests/stress/f2-structure/mesurer.ts",
       "packages/plugin-architect/scripts/stress/f8-analyse/mesurer.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les rapports gardent des compteurs propres à leur famille, avec budget, totaux par famille ou relations selon le banc."
   },
   {
     "empreinte": "0862d1a8872d",
@@ -549,7 +604,8 @@
       "packages/kit/tests/stress/f5-variants/mesurer.ts",
       "packages/kit/tests/stress/f7-accessibilite/mesureDesCas.ts"
     ],
-    "lignes": 9
+    "lignes": 9,
+    "raison": "Les rapports gardent des compteurs propres à leur famille, avec budget, totaux par famille ou relations selon le banc."
   },
   {
     "empreinte": "7bd332c9ff9d",
@@ -557,7 +613,8 @@
       "packages/kit/tests/stress/f5-variants/mesurer.ts",
       "packages/kit/tests/stress/f7-accessibilite/mesureDesCas.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les rapports gardent des compteurs propres à leur famille, avec budget, totaux par famille ou relations selon le banc."
   },
   {
     "empreinte": "26d50a5b136f",
@@ -565,7 +622,8 @@
       "packages/kit/tests/stress/f5-variants/mesurer.ts",
       "packages/plugin-architect/scripts/stress/f3-composant/operateurs.ts"
     ],
-    "lignes": 8
+    "lignes": 8,
+    "raison": "Les rapports gardent des compteurs propres à leur famille, avec budget, totaux par famille ou relations selon le banc."
   },
   {
     "empreinte": "60ea5266f603",
@@ -573,7 +631,8 @@
       "packages/kit/tests/stress/f5-variants/mesurer.ts",
       "packages/plugin-architect/scripts/stress/f8-analyse/mesurer.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les rapports gardent des compteurs propres à leur famille, avec budget, totaux par famille ou relations selon le banc."
   },
   {
     "empreinte": "26d50a5b136f",
@@ -581,7 +640,8 @@
       "packages/kit/tests/stress/f7-accessibilite/mesureDesCas.ts",
       "packages/plugin-architect/scripts/stress/f3-composant/operateurs.ts"
     ],
-    "lignes": 8
+    "lignes": 8,
+    "raison": "Les rapports gardent des compteurs propres à leur famille, avec budget, totaux par famille ou relations selon le banc."
   },
   {
     "empreinte": "60ea5266f603",
@@ -589,7 +649,8 @@
       "packages/kit/tests/stress/f7-accessibilite/mesureDesCas.ts",
       "packages/plugin-architect/scripts/stress/f8-analyse/mesurer.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les rapports gardent des compteurs propres à leur famille, avec budget, totaux par famille ou relations selon le banc."
   },
   {
     "empreinte": "12fe2f410d64",
@@ -597,7 +658,8 @@
       "packages/kit/tests/stressAccessibiliteOperateurs.test.ts",
       "packages/kit/tests/stressAccessibiliteOperateursBis.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les tests gardent leurs fixtures ou leurs attentes écrites pour des cas distincts, sans les dériver du code jugé."
   },
   {
     "empreinte": "1b05a29842db",
@@ -605,7 +667,8 @@
       "packages/kit/tests/stressComposantOperateurs.test.ts",
       "packages/kit/tests/stressComposantOperateursBis.test.ts"
     ],
-    "lignes": 15
+    "lignes": 15,
+    "raison": "Les tests gardent leurs fixtures ou leurs attentes écrites pour des cas distincts, sans les dériver du code jugé."
   },
   {
     "empreinte": "b58af9198600",
@@ -613,7 +676,8 @@
       "packages/kit/tests/stressComposantOperateurs.test.ts",
       "packages/kit/tests/stressComposantTailles.test.ts"
     ],
-    "lignes": 12
+    "lignes": 12,
+    "raison": "Les tests gardent leurs fixtures ou leurs attentes écrites pour des cas distincts, sans les dériver du code jugé."
   },
   {
     "empreinte": "b58af9198600",
@@ -621,7 +685,8 @@
       "packages/kit/tests/stressComposantOperateursBis.test.ts",
       "packages/kit/tests/stressComposantTailles.test.ts"
     ],
-    "lignes": 12
+    "lignes": 12,
+    "raison": "Les tests gardent leurs fixtures ou leurs attentes écrites pour des cas distincts, sans les dériver du code jugé."
   },
   {
     "empreinte": "cc331332b62b",
@@ -629,7 +694,8 @@
       "packages/kit/tests/stressStructureOperateurs.test.ts",
       "packages/kit/tests/stressStructureOperateursBis.test.ts"
     ],
-    "lignes": 7
+    "lignes": 7,
+    "raison": "Les tests gardent leurs fixtures ou leurs attentes écrites pour des cas distincts, sans les dériver du code jugé."
   },
   {
     "empreinte": "dbd69f2136b0",
@@ -637,7 +703,8 @@
       "packages/kit/tests/typography-token-types.test.mjs",
       "packages/kit/tests/typography-token-types.test.mjs"
     ],
-    "lignes": 7
+    "lignes": 7,
+    "raison": "Les tests gardent leurs fixtures ou leurs attentes écrites pour des cas distincts, sans les dériver du code jugé."
   },
   {
     "empreinte": "082ce465ca80",
@@ -645,7 +712,8 @@
       "packages/kit/tests/validation-contrats.test.mjs",
       "packages/kit/tests/validation-contrats.test.mjs"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les tests gardent leurs fixtures ou leurs attentes écrites pour des cas distincts, sans les dériver du code jugé."
   },
   {
     "empreinte": "4023baaa092e",
@@ -653,7 +721,8 @@
       "packages/kit/tests/validation-contrats.test.mjs",
       "packages/kit/tests/validation-contrats.test.mjs"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les tests gardent leurs fixtures ou leurs attentes écrites pour des cas distincts, sans les dériver du code jugé."
   },
   {
     "empreinte": "f733c661b389",
@@ -661,7 +730,8 @@
       "packages/kit/tests/validation-contrats.test.mjs",
       "packages/kit/tests/validation-contrats.test.mjs"
     ],
-    "lignes": 8
+    "lignes": 8,
+    "raison": "Les tests gardent leurs fixtures ou leurs attentes écrites pour des cas distincts, sans les dériver du code jugé."
   },
   {
     "empreinte": "9acb1c8cb0e9",
@@ -669,7 +739,8 @@
       "packages/kit/tests/verdict-bilan.test.mjs",
       "packages/kit/tests/verdict-demande.test.mjs"
     ],
-    "lignes": 7
+    "lignes": 7,
+    "raison": "Les tests gardent leurs fixtures ou leurs attentes écrites pour des cas distincts, sans les dériver du code jugé."
   },
   {
     "empreinte": "dbbb2038a22c",
@@ -677,7 +748,8 @@
       "packages/kit/tests/verdict-demande.test.mjs",
       "packages/kit/tests/verdict-demande.test.mjs"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les tests gardent leurs fixtures ou leurs attentes écrites pour des cas distincts, sans les dériver du code jugé."
   },
   {
     "empreinte": "37ccc1192c62",
@@ -693,7 +765,8 @@
       "packages/plugin-architect/scripts/stress/f3-composant/chaine.ts",
       "packages/plugin-architect/scripts/stress/f8-analyse/chaine.ts"
     ],
-    "lignes": 7
+    "lignes": 7,
+    "raison": "Chaque famille de stress garde ses signatures, ses compteurs et ses rattachements propres."
   },
   {
     "empreinte": "60ea5266f603",
@@ -701,7 +774,8 @@
       "packages/plugin-architect/scripts/stress/f3-composant/operateurs.ts",
       "packages/plugin-architect/scripts/stress/f8-analyse/mesurer.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Chaque famille de stress garde ses signatures, ses compteurs et ses rattachements propres."
   },
   {
     "empreinte": "8652e195fd9e",
@@ -709,7 +783,8 @@
       "packages/plugin-architect/scripts/stress/f8-analyse/interactions.ts",
       "packages/plugin-architect/scripts/stress/f8-analyse/operateursCycle.ts"
     ],
-    "lignes": 7
+    "lignes": 7,
+    "raison": "Chaque famille de stress garde ses signatures, ses compteurs et ses rattachements propres."
   },
   {
     "empreinte": "c54e1e1dda41",
@@ -717,7 +792,8 @@
       "packages/plugin-architect/src/lecture.ts",
       "packages/plugin-architect/src/lecture.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les messages, les mesures et les vues gardent des types propres à leurs rôles malgré ces champs communs."
   },
   {
     "empreinte": "31d26c2f6c56",
@@ -725,7 +801,8 @@
       "packages/plugin-architect/src/lecture.ts",
       "packages/plugin-socle/tests/generateur/atelierDeCalques.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "c517832af3cb",
@@ -733,7 +810,8 @@
       "packages/plugin-architect/src/lecture.ts",
       "packages/plugin-socle/tests/generateur/atelierDeCalques.ts"
     ],
-    "lignes": 13
+    "lignes": 13,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "d7510e99347d",
@@ -741,7 +819,8 @@
       "packages/plugin-architect/src/lecture.ts",
       "packages/plugin-socle/tests/generateur/atelierDeCalques.ts"
     ],
-    "lignes": 13
+    "lignes": 13,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "a362265e733a",
@@ -749,7 +828,8 @@
       "packages/plugin-architect/src/messages/nomenclature.ts",
       "packages/plugin-architect/src/ui/nomenclature/reglesRecues.ts"
     ],
-    "lignes": 8
+    "lignes": 8,
+    "raison": "Les messages, les mesures et les vues gardent des types propres à leurs rôles malgré ces champs communs."
   },
   {
     "empreinte": "be8d142e43da",
@@ -757,7 +837,8 @@
       "packages/plugin-architect/src/regles.ts",
       "packages/plugin-architect/tests/aides/voieAvantLInterne.ts"
     ],
-    "lignes": 10
+    "lignes": 10,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "062bd7776c49",
@@ -765,7 +846,8 @@
       "packages/plugin-architect/src/sandbox/analyse.ts",
       "packages/plugin-architect/tests/aides/voieAvantLInterne.ts"
     ],
-    "lignes": 7
+    "lignes": 7,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "a1ecc3d1756d",
@@ -805,7 +887,8 @@
       "packages/plugin-architect/src/ui/nomenclature/feuilles.ts",
       "packages/plugin-architect/src/ui/pressePapiers.ts"
     ],
-    "lignes": 7
+    "lignes": 7,
+    "raison": "Les zones de copie gardent des classes et des méthodes de détachement distinctes selon la loi d’écriture de Nomenclature."
   },
   {
     "empreinte": "064f0878811d",
@@ -813,7 +896,8 @@
       "packages/plugin-architect/src/ui/structure/lecture.ts",
       "packages/plugin-architect/tests/tokensStructure.test.ts"
     ],
-    "lignes": 21
+    "lignes": 21,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "2526fee23cb9",
@@ -821,7 +905,8 @@
       "packages/plugin-architect/src/ui/virtualisation.ts",
       "packages/plugin-architect/src/ui/virtualisation.ts"
     ],
-    "lignes": 7
+    "lignes": 7,
+    "raison": "Les listes virtuelles fixe et mesurée gardent leurs propres états de rendu et leurs gestionnaires de défilement."
   },
   {
     "empreinte": "4343ce57fb15",
@@ -853,7 +938,8 @@
       "packages/plugin-architect/tests/acquisitionDesVariables.test.ts",
       "packages/plugin-architect/tests/relectureApresAppliquer.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "44cbe1d0f48f",
@@ -861,7 +947,8 @@
       "packages/plugin-architect/tests/actualisationDuModeTokens.test.ts",
       "packages/plugin-architect/tests/actualisationDuModeTokens.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "c15b9989bb1c",
@@ -869,7 +956,8 @@
       "packages/plugin-architect/tests/actualisationDuModeTokens.test.ts",
       "packages/plugin-architect/tests/actualisationDuModeTokens.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "0a31c05a116a",
@@ -877,7 +965,8 @@
       "packages/plugin-architect/tests/analyse.test.ts",
       "packages/plugin-architect/tests/analyse.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "3b1dac43a09f",
@@ -885,7 +974,8 @@
       "packages/plugin-architect/tests/analyse.test.ts",
       "packages/plugin-architect/tests/analyse.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "539e4d27fc69",
@@ -893,7 +983,8 @@
       "packages/plugin-architect/tests/analyse.test.ts",
       "packages/plugin-architect/tests/analyse.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "5f91471d2388",
@@ -901,7 +992,8 @@
       "packages/plugin-architect/tests/analyse.test.ts",
       "packages/plugin-architect/tests/analyse.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "63716e94a037",
@@ -909,7 +1001,8 @@
       "packages/plugin-architect/tests/analyse.test.ts",
       "packages/plugin-architect/tests/analyse.test.ts"
     ],
-    "lignes": 9
+    "lignes": 9,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "a0db4b196fb8",
@@ -917,7 +1010,8 @@
       "packages/plugin-architect/tests/analyse.test.ts",
       "packages/plugin-architect/tests/analyse.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "b79be7d1c686",
@@ -925,7 +1019,8 @@
       "packages/plugin-architect/tests/analyse.test.ts",
       "packages/plugin-architect/tests/analyse.test.ts"
     ],
-    "lignes": 14
+    "lignes": 14,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "ce3011e44183",
@@ -933,7 +1028,8 @@
       "packages/plugin-architect/tests/analyse.test.ts",
       "packages/plugin-architect/tests/analyse.test.ts"
     ],
-    "lignes": 7
+    "lignes": 7,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "e6823b67ba75",
@@ -941,7 +1037,8 @@
       "packages/plugin-architect/tests/analyse.test.ts",
       "packages/plugin-architect/tests/analyse.test.ts"
     ],
-    "lignes": 8
+    "lignes": 8,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "0a31c05a116a",
@@ -949,7 +1046,8 @@
       "packages/plugin-architect/tests/analyse.test.ts",
       "packages/plugin-architect/tests/ignoresDesQuestions.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "eef9a21cf2f6",
@@ -957,7 +1055,8 @@
       "packages/plugin-architect/tests/analyse.test.ts",
       "packages/plugin-architect/tests/ignoresDesQuestions.test.ts"
     ],
-    "lignes": 7
+    "lignes": 7,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "1eaae501523c",
@@ -965,7 +1064,8 @@
       "packages/plugin-architect/tests/bibliotheque.test.ts",
       "packages/plugin-architect/tests/catalogue.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "b26e9162e0c2",
@@ -973,7 +1073,8 @@
       "packages/plugin-architect/tests/chasseComposants.test.ts",
       "packages/plugin-architect/tests/composantsDeReference.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "409515232d60",
@@ -981,7 +1082,8 @@
       "packages/plugin-architect/tests/chasseComposants.test.ts",
       "packages/plugin-architect/tests/generateur/analyserDocument.ts"
     ],
-    "lignes": 10
+    "lignes": 10,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "7f15c3d73af1",
@@ -989,7 +1091,8 @@
       "packages/plugin-architect/tests/controlesDeStructureBranches.test.ts",
       "packages/plugin-architect/tests/controlesDeStructureDistants.test.ts"
     ],
-    "lignes": 7
+    "lignes": 7,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "7f15c3d73af1",
@@ -997,7 +1100,8 @@
       "packages/plugin-architect/tests/controlesDeStructureBranches.test.ts",
       "packages/plugin-architect/tests/messagesDeLAnalyse.test.ts"
     ],
-    "lignes": 7
+    "lignes": 7,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "d2b1e9ce384c",
@@ -1005,7 +1109,8 @@
       "packages/plugin-architect/tests/controlesDeStructureDistants.test.ts",
       "packages/plugin-architect/tests/messagesDeLAnalyse.test.ts"
     ],
-    "lignes": 13
+    "lignes": 13,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "ffa5089b0480",
@@ -1013,7 +1118,8 @@
       "packages/plugin-architect/tests/creationDansLeTheme.test.ts",
       "packages/plugin-architect/tests/journal.test.ts"
     ],
-    "lignes": 10
+    "lignes": 10,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "6594fd0eef43",
@@ -1021,7 +1127,8 @@
       "packages/plugin-architect/tests/creationDansLeTheme.test.ts",
       "packages/plugin-architect/tests/structure.test.ts"
     ],
-    "lignes": 11
+    "lignes": 11,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "41d0520f60b3",
@@ -1029,7 +1136,8 @@
       "packages/plugin-architect/tests/echecsIgnoresEtAliasDeStructure.test.ts",
       "packages/plugin-architect/tests/fusionDeVariablesEcran.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "b6dfbe19ab46",
@@ -1037,7 +1145,8 @@
       "packages/plugin-architect/tests/echecsIgnoresEtAliasDeStructure.test.ts",
       "packages/plugin-architect/tests/fusionDeVariablesEcran.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "2ebfd17eb12f",
@@ -1045,7 +1154,8 @@
       "packages/plugin-architect/tests/echecsIgnoresEtAliasDeStructure.test.ts",
       "packages/plugin-architect/tests/listesDeSections.test.ts"
     ],
-    "lignes": 8
+    "lignes": 8,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "2df5db8b25b6",
@@ -1053,7 +1163,8 @@
       "packages/plugin-architect/tests/ecritureDesLiaisons.test.ts",
       "packages/plugin-architect/tests/ecritureDesLiaisons.test.ts"
     ],
-    "lignes": 9
+    "lignes": 9,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "41d0520f60b3",
@@ -1061,7 +1172,8 @@
       "packages/plugin-architect/tests/fusionDeVariablesEcran.test.ts",
       "packages/plugin-architect/tests/listesDeSections.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "693d37c4b749",
@@ -1069,7 +1181,8 @@
       "packages/plugin-architect/tests/ignoresDesQuestions.test.ts",
       "packages/plugin-architect/tests/ignoresDesRegles.test.ts"
     ],
-    "lignes": 8
+    "lignes": 8,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "344767222762",
@@ -1077,7 +1190,8 @@
       "packages/plugin-architect/tests/interface/configuration.test.mjs",
       "packages/plugin-architect/tests/interface/configuration.test.mjs"
     ],
-    "lignes": 11
+    "lignes": 11,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "88fc1d16f4e5",
@@ -1085,7 +1199,8 @@
       "packages/plugin-architect/tests/interface/configuration.test.mjs",
       "packages/plugin-architect/tests/interface/configuration.test.mjs"
     ],
-    "lignes": 7
+    "lignes": 7,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "5a10c42541b6",
@@ -1093,7 +1208,8 @@
       "packages/plugin-architect/tests/interface/ignores.test.mjs",
       "packages/plugin-architect/tests/interface/questions.test.mjs"
     ],
-    "lignes": 7
+    "lignes": 7,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "06da4fc6fa52",
@@ -1101,7 +1217,8 @@
       "packages/plugin-architect/tests/interface/preparation.test.mjs",
       "packages/plugin-architect/tests/interface/preparation.test.mjs"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "ffa5089b0480",
@@ -1109,7 +1226,8 @@
       "packages/plugin-architect/tests/journal.test.ts",
       "packages/plugin-architect/tests/structure.test.ts"
     ],
-    "lignes": 10
+    "lignes": 10,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "7acc09b3c470",
@@ -1117,7 +1235,8 @@
       "packages/plugin-architect/tests/lectureAnticipeeDesLibraries.test.ts",
       "packages/plugin-architect/tests/prelectureALaSelection.test.ts"
     ],
-    "lignes": 7
+    "lignes": 7,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "9eb4a209d093",
@@ -1125,7 +1244,8 @@
       "packages/plugin-architect/tests/loiDesTextes.test.ts",
       "packages/plugin-palettes/tests/loiDesTextes.test.ts"
     ],
-    "lignes": 9
+    "lignes": 9,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "3640924bafee",
@@ -1133,7 +1253,8 @@
       "packages/plugin-architect/tests/memoireDeChampsDeLaDemande.test.ts",
       "packages/plugin-architect/tests/memoireDeRessourcesDeLaDemande.test.ts"
     ],
-    "lignes": 7
+    "lignes": 7,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "3d461acf1a99",
@@ -1141,7 +1262,8 @@
       "packages/plugin-architect/tests/nomenclatureProtocole.test.ts",
       "packages/plugin-architect/tests/nomenclatureProtocole.test.ts"
     ],
-    "lignes": 7
+    "lignes": 7,
+    "raison": "Les attentes du test restent écrites à la main et indépendantes du code jugé."
   },
   {
     "empreinte": "6aaef4927ac5",
@@ -1149,7 +1271,8 @@
       "packages/plugin-architect/tests/nomenclatureProtocole.test.ts",
       "packages/plugin-architect/tests/nomenclatureProtocole.test.ts"
     ],
-    "lignes": 7
+    "lignes": 7,
+    "raison": "Les attentes du test restent écrites à la main et indépendantes du code jugé."
   },
   {
     "empreinte": "94364402fe00",
@@ -1157,7 +1280,8 @@
       "packages/plugin-architect/tests/nomenclatureProtocole.test.ts",
       "packages/plugin-architect/tests/nomenclatureProtocole.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "9db7faf283a7",
@@ -1165,7 +1289,8 @@
       "packages/plugin-architect/tests/nomenclatureSandboxQuickjs.test.ts",
       "packages/plugin-exporter/tests/sandboxQuickjs.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "d89a9dc61623",
@@ -1173,7 +1298,8 @@
       "packages/plugin-architect/tests/nomenclatureSandboxQuickjs.test.ts",
       "packages/plugin-exporter/tests/sandboxQuickjs.test.ts"
     ],
-    "lignes": 8
+    "lignes": 8,
+    "raison": "Les attentes du test restent écrites à la main et indépendantes du code jugé."
   },
   {
     "empreinte": "f25a53f415bb",
@@ -1181,7 +1307,8 @@
       "packages/plugin-architect/tests/pariteDeLInterne.test.ts",
       "packages/plugin-architect/tests/pariteDesRequetesDuMoteur.test.ts"
     ],
-    "lignes": 10
+    "lignes": 10,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "08061bf3a3d7",
@@ -1189,7 +1316,8 @@
       "packages/plugin-architect/tests/paritesDeSession.test.ts",
       "packages/plugin-architect/tests/paritesDeSession.test.ts"
     ],
-    "lignes": 8
+    "lignes": 8,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "0ae38f3c52ee",
@@ -1197,7 +1325,8 @@
       "packages/plugin-architect/tests/paritesDeSession.test.ts",
       "packages/plugin-architect/tests/paritesDeSession.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "b0ff54af92c2",
@@ -1205,7 +1334,8 @@
       "packages/plugin-architect/tests/paritesDeSession.test.ts",
       "packages/plugin-architect/tests/paritesDeSession.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les attentes du test restent écrites à la main et indépendantes du code jugé."
   },
   {
     "empreinte": "adda81bd1bac",
@@ -1213,7 +1343,8 @@
       "packages/plugin-architect/tests/paritesDeSession.test.ts",
       "packages/plugin-architect/tests/validationDeLEntree.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les attentes du test restent écrites à la main et indépendantes du code jugé."
   },
   {
     "empreinte": "9d04569806d7",
@@ -1221,7 +1352,8 @@
       "packages/plugin-architect/tests/prelectureALaSelection.test.ts",
       "packages/plugin-architect/tests/prelectureALaSelection.test.ts"
     ],
-    "lignes": 9
+    "lignes": 9,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "f6cff72cf7e5",
@@ -1229,7 +1361,8 @@
       "packages/plugin-architect/tests/segmentsDesLecteurs.test.ts",
       "packages/plugin-exporter/tests/segmentsDuMoteur.test.ts"
     ],
-    "lignes": 15
+    "lignes": 15,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "66e171a66c43",
@@ -1237,7 +1370,8 @@
       "packages/plugin-exporter/src/code.ts",
       "packages/plugin-palettes/src/code.ts"
     ],
-    "lignes": 9
+    "lignes": 9,
+    "raison": "Chaque plugin garde son routeur de gestes et ses messages sans importer un autre plugin."
   },
   {
     "empreinte": "fdacb7b5fef7",
@@ -1245,7 +1379,8 @@
       "packages/plugin-exporter/src/ui/components/CompteRendu.ts",
       "packages/plugin-palettes/src/ui/section.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les composants des deux plugins gardent leurs domaines, leurs feuilles de style et leurs cadres de pied propres."
   },
   {
     "empreinte": "50efffeb1b9d",
@@ -1253,7 +1388,8 @@
       "packages/plugin-exporter/src/ui/components/PiedDePage.ts",
       "packages/plugin-palettes/src/ui/nuancier.ts"
     ],
-    "lignes": 10
+    "lignes": 10,
+    "raison": "Les composants des deux plugins gardent leurs domaines, leurs feuilles de style et leurs cadres de pied propres."
   },
   {
     "empreinte": "089a75ff390f",
@@ -1261,7 +1397,8 @@
       "packages/plugin-exporter/tests/budgetEtAnnulation.test.ts",
       "packages/plugin-exporter/tests/exportComponent.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "7d7a64a1bfa0",
@@ -1269,7 +1406,8 @@
       "packages/plugin-exporter/tests/code.test.ts",
       "packages/plugin-exporter/tests/code.test.ts"
     ],
-    "lignes": 8
+    "lignes": 8,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "d8636e4593ce",
@@ -1277,7 +1415,8 @@
       "packages/plugin-exporter/tests/diagnosticsComposantReel.test.ts",
       "packages/plugin-exporter/tests/exportComponent.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "d8636e4593ce",
@@ -1293,7 +1432,8 @@
       "packages/plugin-exporter/tests/diagnosticsComposantReel.test.ts",
       "packages/plugin-exporter/tests/messagesDeRacine.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "283caac483a9",
@@ -1325,7 +1465,8 @@
       "packages/plugin-exporter/tests/exportComponent.test.ts",
       "packages/plugin-exporter/tests/exportComponent.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "85e11d1a5c8f",
@@ -1333,7 +1474,8 @@
       "packages/plugin-exporter/tests/exportComponent.test.ts",
       "packages/plugin-exporter/tests/exportComponent.test.ts"
     ],
-    "lignes": 7
+    "lignes": 7,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "85e11d1a5c8f",
@@ -1357,7 +1499,8 @@
       "packages/plugin-exporter/tests/exportComponent.test.ts",
       "packages/plugin-exporter/tests/messagesDeRacine.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "0254e61dffae",
@@ -1557,7 +1700,8 @@
       "packages/plugin-exporter/tests/extractSizes.test.ts",
       "packages/plugin-exporter/tests/extractSizes.test.ts"
     ],
-    "lignes": 9
+    "lignes": 9,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "5894f4f8a73c",
@@ -1621,7 +1765,8 @@
       "packages/plugin-exporter/tests/extractVariantTypography.test.ts",
       "packages/plugin-exporter/tests/extractVariantTypography.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "546c57511abb",
@@ -1629,7 +1774,8 @@
       "packages/plugin-exporter/tests/extractVariantTypography.test.ts",
       "packages/plugin-exporter/tests/extractVariantTypography.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "f9bf5505af75",
@@ -1637,7 +1783,8 @@
       "packages/plugin-exporter/tests/extractVariantTypography.test.ts",
       "packages/plugin-exporter/tests/extractVariantTypography.test.ts"
     ],
-    "lignes": 8
+    "lignes": 8,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "8d0e9467f0aa",
@@ -1653,7 +1800,8 @@
       "packages/plugin-exporter/tests/github.test.ts",
       "packages/plugin-exporter/tests/github.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les attentes du test restent écrites à la main et indépendantes du code jugé."
   },
   {
     "empreinte": "446f69b5da72",
@@ -1661,7 +1809,8 @@
       "packages/plugin-exporter/tests/github.test.ts",
       "packages/plugin-exporter/tests/github.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "aa7c34fb5ac9",
@@ -1669,7 +1818,8 @@
       "packages/plugin-exporter/tests/github.test.ts",
       "packages/plugin-exporter/tests/github.test.ts"
     ],
-    "lignes": 11
+    "lignes": 11,
+    "raison": "Les attentes du test restent écrites à la main et indépendantes du code jugé."
   },
   {
     "empreinte": "ac1b5b25d752",
@@ -1693,7 +1843,8 @@
       "packages/plugin-exporter/tests/github.test.ts",
       "packages/plugin-exporter/tests/github.test.ts"
     ],
-    "lignes": 9
+    "lignes": 9,
+    "raison": "Les attentes du test restent écrites à la main et indépendantes du code jugé."
   },
   {
     "empreinte": "e4d374f7acdd",
@@ -1701,7 +1852,8 @@
       "packages/plugin-exporter/tests/iconRules.test.ts",
       "packages/plugin-exporter/tests/iconRules.test.ts"
     ],
-    "lignes": 7
+    "lignes": 7,
+    "raison": "Les attentes du test restent écrites à la main et indépendantes du code jugé."
   },
   {
     "empreinte": "f1e5ecf0ab6c",
@@ -1709,7 +1861,8 @@
       "packages/plugin-exporter/tests/imbriques.test.ts",
       "packages/plugin-exporter/tests/imbriques.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "a5186cd6d845",
@@ -1717,7 +1870,8 @@
       "packages/plugin-exporter/tests/interface/interface.test.mjs",
       "packages/plugin-exporter/tests/interface/interface.test.mjs"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "d13ea1f7e208",
@@ -1725,7 +1879,8 @@
       "packages/plugin-exporter/tests/inventairesDuMoteur.test.ts",
       "packages/plugin-exporter/tests/mesure.test.ts"
     ],
-    "lignes": 7
+    "lignes": 7,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "74be3dec68cb",
@@ -1733,7 +1888,8 @@
       "packages/plugin-exporter/tests/layoutNodes.test.ts",
       "packages/plugin-exporter/tests/slotNames.test.ts"
     ],
-    "lignes": 8
+    "lignes": 8,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "105a743eeca7",
@@ -1773,7 +1929,8 @@
       "packages/plugin-exporter/tests/layoutSilences.test.ts",
       "packages/plugin-exporter/tests/layoutSilences.test.ts"
     ],
-    "lignes": 10
+    "lignes": 10,
+    "raison": "Les attentes du test restent écrites à la main et indépendantes du code jugé."
   },
   {
     "empreinte": "c8fe2ab183a0",
@@ -1781,7 +1938,8 @@
       "packages/plugin-exporter/tests/mesure.test.ts",
       "packages/plugin-exporter/tests/mesure.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "2fba94df8287",
@@ -1789,7 +1947,8 @@
       "packages/plugin-exporter/tests/mesure.test.ts",
       "packages/plugin-exporter/tests/paritePerformance.test.ts"
     ],
-    "lignes": 7
+    "lignes": 7,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "06186e2086b8",
@@ -1797,7 +1956,8 @@
       "packages/plugin-exporter/tests/nodeBindings.test.ts",
       "packages/plugin-exporter/tests/nodeBindings.test.ts"
     ],
-    "lignes": 8
+    "lignes": 8,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "622df0dfa3ff",
@@ -1805,7 +1965,8 @@
       "packages/plugin-exporter/tests/nodeBindings.test.ts",
       "packages/plugin-exporter/tests/nodeBindings.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "87ea941715b4",
@@ -1813,7 +1974,8 @@
       "packages/plugin-exporter/tests/nodeBindings.test.ts",
       "packages/plugin-exporter/tests/nodeBindings.test.ts"
     ],
-    "lignes": 7
+    "lignes": 7,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "35a9e4d7d575",
@@ -1821,7 +1983,8 @@
       "packages/plugin-exporter/tests/parsers.test.ts",
       "packages/plugin-exporter/tests/parsers.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les attentes du test restent écrites à la main et indépendantes du code jugé."
   },
   {
     "empreinte": "57ca99f8e1c6",
@@ -1829,7 +1992,8 @@
       "packages/plugin-exporter/tests/sampleInvariants.test.ts",
       "packages/plugin-exporter/tests/sampleInvariants.test.ts"
     ],
-    "lignes": 7
+    "lignes": 7,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "3eec43a9b8b2",
@@ -1885,7 +2049,8 @@
       "packages/plugin-exporter/tests/semantics.test.ts",
       "packages/plugin-exporter/tests/semantics.test.ts"
     ],
-    "lignes": 7
+    "lignes": 7,
+    "raison": "Les attentes du test restent écrites à la main et indépendantes du code jugé."
   },
   {
     "empreinte": "38096badeb2e",
@@ -1901,7 +2066,8 @@
       "packages/plugin-exporter/tests/unsupportedProperties.test.ts",
       "packages/plugin-exporter/tests/unsupportedProperties.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "aee64f813bef",
@@ -1909,7 +2075,8 @@
       "packages/plugin-exporter/tests/variables.test.ts",
       "packages/plugin-exporter/tests/variables.test.ts"
     ],
-    "lignes": 8
+    "lignes": 8,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "49e1cba929a9",
@@ -1933,7 +2100,8 @@
       "packages/plugin-palettes/src/i18n/en.ts",
       "packages/plugin-palettes/src/i18n/fr.ts"
     ],
-    "lignes": 9
+    "lignes": 9,
+    "raison": "Les catalogues anglais et français gardent leurs clés et leurs phrases dans deux langues autonomes."
   },
   {
     "empreinte": "189c7c368daf",
@@ -1941,7 +2109,8 @@
       "packages/plugin-palettes/src/i18n/en.ts",
       "packages/plugin-palettes/src/i18n/fr.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les catalogues anglais et français gardent leurs clés et leurs phrases dans deux langues autonomes."
   },
   {
     "empreinte": "589096387bff",
@@ -1949,7 +2118,8 @@
       "packages/plugin-palettes/src/i18n/en.ts",
       "packages/plugin-palettes/src/i18n/fr.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les catalogues anglais et français gardent leurs clés et leurs phrases dans deux langues autonomes."
   },
   {
     "empreinte": "6a09efe8f40b",
@@ -1957,7 +2127,8 @@
       "packages/plugin-palettes/src/i18n/en.ts",
       "packages/plugin-palettes/src/i18n/fr.ts"
     ],
-    "lignes": 8
+    "lignes": 8,
+    "raison": "Les catalogues anglais et français gardent leurs clés et leurs phrases dans deux langues autonomes."
   },
   {
     "empreinte": "7f55900eeb3e",
@@ -1965,7 +2136,8 @@
       "packages/plugin-palettes/src/i18n/en.ts",
       "packages/plugin-palettes/src/i18n/fr.ts"
     ],
-    "lignes": 8
+    "lignes": 8,
+    "raison": "Les catalogues anglais et français gardent leurs clés et leurs phrases dans deux langues autonomes."
   },
   {
     "empreinte": "aaca4a79b94c",
@@ -1973,7 +2145,8 @@
       "packages/plugin-palettes/src/i18n/en.ts",
       "packages/plugin-palettes/src/i18n/fr.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les catalogues anglais et français gardent leurs clés et leurs phrases dans deux langues autonomes."
   },
   {
     "empreinte": "b087999f415b",
@@ -1981,7 +2154,8 @@
       "packages/plugin-palettes/src/i18n/en.ts",
       "packages/plugin-palettes/src/i18n/fr.ts"
     ],
-    "lignes": 7
+    "lignes": 7,
+    "raison": "Les catalogues anglais et français gardent leurs clés et leurs phrases dans deux langues autonomes."
   },
   {
     "empreinte": "d57dae72ea5c",
@@ -1989,7 +2163,8 @@
       "packages/plugin-palettes/src/i18n/en.ts",
       "packages/plugin-palettes/src/i18n/fr.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les catalogues anglais et français gardent leurs clés et leurs phrases dans deux langues autonomes."
   },
   {
     "empreinte": "df36ed0cae1d",
@@ -1997,7 +2172,8 @@
       "packages/plugin-palettes/src/i18n/en.ts",
       "packages/plugin-palettes/src/i18n/fr.ts"
     ],
-    "lignes": 11
+    "lignes": 11,
+    "raison": "Les catalogues anglais et français gardent leurs clés et leurs phrases dans deux langues autonomes."
   },
   {
     "empreinte": "f3e478237677",
@@ -2005,7 +2181,8 @@
       "packages/plugin-palettes/src/i18n/en.ts",
       "packages/plugin-palettes/src/i18n/fr.ts"
     ],
-    "lignes": 8
+    "lignes": 8,
+    "raison": "Les catalogues anglais et français gardent leurs clés et leurs phrases dans deux langues autonomes."
   },
   {
     "empreinte": "51b8e1c36550",
@@ -2013,7 +2190,8 @@
       "packages/plugin-palettes/src/ui/frontiere.ts",
       "packages/plugin-palettes/src/ui/frontiere.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les réponses de reprise et de copie gardent leurs transitions et leurs états confirmés propres."
   },
   {
     "empreinte": "015be3a59682",
@@ -2021,7 +2199,8 @@
       "packages/plugin-palettes/src/ui/harmonisation/carteReglages.ts",
       "packages/plugin-palettes/src/ui/reglagesDeLaPalette.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les deux écrans configurent la réglette commune avec leurs annonces, leurs repères et leurs modèles de choix propres."
   },
   {
     "empreinte": "4a7788503f98",
@@ -2029,7 +2208,8 @@
       "packages/plugin-palettes/src/ui/harmonisation/carteReglages.ts",
       "packages/plugin-palettes/src/ui/reglagesDeLaPalette.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les deux écrans configurent la réglette commune avec leurs annonces, leurs repères et leurs modèles de choix propres."
   },
   {
     "empreinte": "4f664121886d",
@@ -2037,7 +2217,8 @@
       "packages/plugin-palettes/src/ui/harmonisation/carteReglages.ts",
       "packages/plugin-palettes/src/ui/reglagesDeLaPalette.ts"
     ],
-    "lignes": 11
+    "lignes": 11,
+    "raison": "Les deux écrans configurent la réglette commune avec leurs annonces, leurs repères et leurs modèles de choix propres."
   },
   {
     "empreinte": "867f2cdf7c12",
@@ -2045,7 +2226,8 @@
       "packages/plugin-palettes/src/ui/harmonisation/carteReglages.ts",
       "packages/plugin-palettes/src/ui/reglagesDeLaPalette.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les deux écrans configurent la réglette commune avec leurs annonces, leurs repères et leurs modèles de choix propres."
   },
   {
     "empreinte": "d771526134db",
@@ -2053,7 +2235,8 @@
       "packages/plugin-palettes/src/ui/harmonisation/carteReglages.ts",
       "packages/plugin-palettes/src/ui/reglagesDeLaPalette.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les deux écrans configurent la réglette commune avec leurs annonces, leurs repères et leurs modèles de choix propres."
   },
   {
     "empreinte": "d7d366908f64",
@@ -2061,7 +2244,8 @@
       "packages/plugin-palettes/src/ui/harmonisation/carteReglages.ts",
       "packages/plugin-palettes/src/ui/reglagesDeLaPalette.ts"
     ],
-    "lignes": 8
+    "lignes": 8,
+    "raison": "Les deux écrans configurent la réglette commune avec leurs annonces, leurs repères et leurs modèles de choix propres."
   },
   {
     "empreinte": "0ae81e979d6f",
@@ -2069,7 +2253,8 @@
       "packages/plugin-palettes/src/ui/menuPalette.ts",
       "packages/plugin-palettes/src/ui/selecteur.ts"
     ],
-    "lignes": 8
+    "lignes": 8,
+    "raison": "Le menu de palette et le sélecteur gardent leurs listes de gestes, leur focus et leur fermeture propres."
   },
   {
     "empreinte": "33bc75c00041",
@@ -2093,7 +2278,8 @@
       "packages/plugin-palettes/tests/dessin.test.ts",
       "packages/plugin-palettes/tests/fraicheur.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "33fc24121ebf",
@@ -2101,7 +2287,8 @@
       "packages/plugin-palettes/tests/interface/interface.test.mjs",
       "packages/plugin-palettes/tests/interface/interface.test.mjs"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "44e480b3bfd8",
@@ -2109,7 +2296,8 @@
       "packages/plugin-palettes/tests/interface/interface.test.mjs",
       "packages/plugin-palettes/tests/interface/interface.test.mjs"
     ],
-    "lignes": 7
+    "lignes": 7,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "5835fff8486f",
@@ -2117,7 +2305,8 @@
       "packages/plugin-palettes/tests/interface/interface.test.mjs",
       "packages/plugin-palettes/tests/interface/interface.test.mjs"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les attentes du test restent écrites à la main et indépendantes du code jugé."
   },
   {
     "empreinte": "583c02ae4aed",
@@ -2125,7 +2314,8 @@
       "packages/plugin-palettes/tests/interface/interface.test.mjs",
       "packages/plugin-palettes/tests/interface/interface.test.mjs"
     ],
-    "lignes": 7
+    "lignes": 7,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "5f599b11774b",
@@ -2133,7 +2323,8 @@
       "packages/plugin-palettes/tests/interface/interface.test.mjs",
       "packages/plugin-palettes/tests/interface/interface.test.mjs"
     ],
-    "lignes": 7
+    "lignes": 7,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "6732ae6dc66e",
@@ -2141,7 +2332,8 @@
       "packages/plugin-palettes/tests/interface/interface.test.mjs",
       "packages/plugin-palettes/tests/interface/interface.test.mjs"
     ],
-    "lignes": 7
+    "lignes": 7,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "68aa1d7e2c63",
@@ -2149,7 +2341,8 @@
       "packages/plugin-palettes/tests/interface/interface.test.mjs",
       "packages/plugin-palettes/tests/interface/interface.test.mjs"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "74bac6261037",
@@ -2157,7 +2350,8 @@
       "packages/plugin-palettes/tests/interface/interface.test.mjs",
       "packages/plugin-palettes/tests/interface/interface.test.mjs"
     ],
-    "lignes": 7
+    "lignes": 7,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "881e597534a3",
@@ -2165,7 +2359,8 @@
       "packages/plugin-palettes/tests/interface/interface.test.mjs",
       "packages/plugin-palettes/tests/interface/interface.test.mjs"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "ab6e3505a46e",
@@ -2173,7 +2368,8 @@
       "packages/plugin-palettes/tests/interface/interface.test.mjs",
       "packages/plugin-palettes/tests/interface/interface.test.mjs"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les attentes du test restent écrites à la main et indépendantes du code jugé."
   },
   {
     "empreinte": "b2c33452c459",
@@ -2181,7 +2377,8 @@
       "packages/plugin-palettes/tests/interface/interface.test.mjs",
       "packages/plugin-palettes/tests/interface/interface.test.mjs"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "eba14ab27c33",
@@ -2189,7 +2386,8 @@
       "packages/plugin-palettes/tests/interface/interface.test.mjs",
       "packages/plugin-palettes/tests/interface/interface.test.mjs"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "b3877a3b7450",
@@ -2197,7 +2395,8 @@
       "packages/plugin-palettes/tests/modeleDesGaranties.test.ts",
       "packages/plugin-palettes/tests/presentation.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "dea757503337",
@@ -2205,7 +2404,8 @@
       "packages/plugin-palettes/tests/nommageDesPalettes.test.ts",
       "packages/plugin-palettes/tests/nommageDesPalettes.test.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "5b419bc98747",
@@ -2213,7 +2413,8 @@
       "packages/plugin-palettes/tests/reprise.test.ts",
       "packages/plugin-palettes/tests/reprise.test.ts"
     ],
-    "lignes": 7
+    "lignes": 7,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
     "empreinte": "98a14b55c2ed",
@@ -2221,7 +2422,8 @@
       "packages/plugin-palettes/tests/variables.test.ts",
       "packages/plugin-palettes/tests/variables.test.ts"
     ],
-    "lignes": 7
+    "lignes": 7,
+    "raison": "Les attentes du test restent écrites à la main et indépendantes du code jugé."
   },
   {
     "empreinte": "cc325bbfda91",
@@ -2237,7 +2439,8 @@
       "packages/plugin-socle/src/composant/analyse/proprietesEtEtats.ts",
       "packages/plugin-socle/tests/aides/cheminAvantLesRequetes.ts"
     ],
-    "lignes": 13
+    "lignes": 13,
+    "raison": "L’ancien chemin reste gelé pour le banc de parité et sera retiré avec la case 7.8."
   },
   {
     "empreinte": "13991eb46282",
@@ -2245,7 +2448,8 @@
       "packages/plugin-socle/src/composant/analyse/proprietesEtEtats.ts",
       "packages/plugin-socle/tests/aides/cheminAvantLesRequetes.ts"
     ],
-    "lignes": 23
+    "lignes": 23,
+    "raison": "L’ancien chemin reste gelé pour le banc de parité et sera retiré avec la case 7.8."
   },
   {
     "empreinte": "56c40389aebb",
@@ -2253,7 +2457,8 @@
       "packages/plugin-socle/src/composant/analyse/proprietesEtEtats.ts",
       "packages/plugin-socle/tests/aides/cheminAvantLesRequetes.ts"
     ],
-    "lignes": 20
+    "lignes": 20,
+    "raison": "L’ancien chemin reste gelé pour le banc de parité et sera retiré avec la case 7.8."
   },
   {
     "empreinte": "88252c213ec2",
@@ -2261,7 +2466,8 @@
       "packages/plugin-socle/src/composant/analyse/proprietesEtEtats.ts",
       "packages/plugin-socle/tests/aides/cheminAvantLesRequetes.ts"
     ],
-    "lignes": 21
+    "lignes": 21,
+    "raison": "L’ancien chemin reste gelé pour le banc de parité et sera retiré avec la case 7.8."
   },
   {
     "empreinte": "948da817c8bd",
@@ -2269,7 +2475,8 @@
       "packages/plugin-socle/src/composant/analyse/proprietesEtEtats.ts",
       "packages/plugin-socle/tests/aides/cheminAvantLesRequetes.ts"
     ],
-    "lignes": 8
+    "lignes": 8,
+    "raison": "L’ancien chemin reste gelé pour le banc de parité et sera retiré avec la case 7.8."
   },
   {
     "empreinte": "b02493247faf",
@@ -2277,7 +2484,8 @@
       "packages/plugin-socle/src/composant/analyse/proprietesEtEtats.ts",
       "packages/plugin-socle/tests/aides/cheminAvantLesRequetes.ts"
     ],
-    "lignes": 7
+    "lignes": 7,
+    "raison": "L’ancien chemin reste gelé pour le banc de parité et sera retiré avec la case 7.8."
   },
   {
     "empreinte": "c9e0313a0077",
@@ -2285,7 +2493,8 @@
       "packages/plugin-socle/src/composant/analyse/proprietesEtEtats.ts",
       "packages/plugin-socle/tests/aides/cheminAvantLesRequetes.ts"
     ],
-    "lignes": 8
+    "lignes": 8,
+    "raison": "L’ancien chemin reste gelé pour le banc de parité et sera retiré avec la case 7.8."
   },
   {
     "empreinte": "d1307ada9f64",
@@ -2293,7 +2502,8 @@
       "packages/plugin-socle/src/composant/analyse/proprietesEtEtats.ts",
       "packages/plugin-socle/tests/aides/cheminAvantLesRequetes.ts"
     ],
-    "lignes": 21
+    "lignes": 21,
+    "raison": "L’ancien chemin reste gelé pour le banc de parité et sera retiré avec la case 7.8."
   },
   {
     "empreinte": "042543c958e3",
@@ -2325,7 +2535,8 @@
       "packages/plugin-socle/src/composant/analyse/validation.ts",
       "packages/plugin-socle/src/composant/analyse/validation.ts"
     ],
-    "lignes": 7
+    "lignes": 7,
+    "raison": "Le chemin synchrone et son générateur coopératif gardent des boucles distinctes pour la performance."
   },
   {
     "empreinte": "5d3b1eccd856",
@@ -2333,7 +2544,8 @@
       "packages/plugin-socle/src/composant/contract/extractSamples.ts",
       "packages/plugin-socle/src/composant/contract/extractSamples.ts"
     ],
-    "lignes": 7
+    "lignes": 7,
+    "raison": "Le chemin synchrone et son générateur coopératif gardent des boucles distinctes pour la performance."
   },
   {
     "empreinte": "8add480cee46",
@@ -2365,7 +2577,8 @@
       "packages/plugin-socle/src/composant/contract/publication.ts",
       "packages/plugin-socle/tests/aides/cheminAvantLaPublication.ts"
     ],
-    "lignes": 109
+    "lignes": 109,
+    "raison": "L’ancien chemin reste gelé pour le banc de parité et sera retiré avec la case 7.8."
   },
   {
     "empreinte": "b5dd22e97ead",
@@ -2373,7 +2586,8 @@
       "packages/plugin-socle/src/composant/contract/publication.ts",
       "packages/plugin-socle/tests/aides/cheminAvantLaPublication.ts"
     ],
-    "lignes": 17
+    "lignes": 17,
+    "raison": "L’ancien chemin reste gelé pour le banc de parité et sera retiré avec la case 7.8."
   },
   {
     "empreinte": "9e198aab13dd",
@@ -2381,6 +2595,7 @@
       "scripts/hook-commandes.mjs",
       "scripts/hook-documents.mjs"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Les deux hooks rendent le protocole PreToolUse avec des motifs de refus propres à leur contrôle."
   }
 ]
