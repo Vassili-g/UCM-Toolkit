@@ -300,6 +300,13 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
       scopesApres.textContent = carte.apres.length === 0 ? TEXTES.aucunScope : libelles(carte.apres);
       avant.append(creerChemin(ligne.avant), document.createElement('br'), scopesAvant);
       apres.append(creerChemin(ligne.apres), document.createElement('br'), scopesApres);
+      // Une carte de plusieurs variables dit la première phrase une fois ; chaque variable dit par quoi la remplacer sous son « aucun scope ».
+      if (carte.apres.length === 0 && carte.lignes.length > 1 && ligne.viseePar !== null) {
+        const remplace = document.createElement('span');
+        remplace.className = 'meta';
+        remplace.append(TEXTES.utilisezPlutot.debut, creerCheminEnPhrase(ligne.viseePar), TEXTES.utilisezPlutot.fin);
+        apres.append(document.createElement('br'), remplace);
+      }
       corps.append(creerLaLigne(ligne.id, ligne.avant, [avant], [apres]));
     }
     const action = document.createElement('span');
@@ -308,6 +315,10 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
     const motif: (string | Node)[] = [];
     if (retrait) {
       action.append(TEXTES.retirerLesScopes(carte.lignes.length), creerCheminEnPhrase(carte.collection));
+      motif.push(TEXTES.variableSansScope.debut, creerCheminEnPhrase(carte.collection), TEXTES.variableSansScope.fin);
+      const [seule] = carte.lignes;
+      if (carte.lignes.length === 1 && seule.viseePar !== null) motif.push(' ', TEXTES.utilisezPlutot.debut, creerCheminEnPhrase(seule.viseePar), TEXTES.utilisezPlutot.fin);
+      motif.push(' ');
     } else {
       action.append(TEXTES.regler(carte.lignes.length));
       carte.roles.forEach((role, rang) => {

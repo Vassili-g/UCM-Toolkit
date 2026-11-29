@@ -140,10 +140,16 @@ ETATS.push(
     atteinte: ouvertIntegrite(integrite.releveDeBase(), integrite.libraryEtScopes, CARTES_A_FAIRE),
   },
   {
-    id: 't-retrait-de-scopes', titre: 'Corrections, retrait de scopes', quand: 'Deux variables de brands portent encore le scope Show in all.',
-    regarder: 'Dans la section Scopes, une carte « Retirer les scopes de 2 variables de brands », décochée et dépliée : la colonne « Après l’application » dit « aucun scope ».',
+    id: 't-retrait-de-scopes', titre: 'Corrections, retrait de scopes', quand: 'Deux variables de brands portent encore le scope Show in all, et theme les vise.',
+    regarder: 'Dans la section Scopes, une carte « Retirer les scopes de 2 variables de brands », décochée et dépliée : sous le titre, « Une variable de brands ne se pose pas directement sur un layer. Elle n’apparaîtra plus dans la liste des variables après la correction. » ; la colonne « Après l’application » dit « aucun scope » et, dessous, « Utilisez plutôt » suivi de la variable de theme qui la vise, « sur vos layers. ».',
     existe: true,
     atteinte: [...ouvertIntegrite(integrite.releveDeBase(), integrite.libraryEtScopes, CARTES_DE_CORRECTION), premiereCarte],
+  },
+  {
+    id: 't-scopes-sans-variable-visante', titre: 'Tokens, scope d’une variable que rien ne vise', quand: 'Une variable de brands porte encore le scope Show in all, et aucune variable d’une autre collection ne la vise.',
+    regarder: 'Dans la section Scopes, une carte à corriger sans case ni bouton d’écriture : « Aucune variable ne vise » suivi de la variable de brands, « Elle disparaîtrait des sélecteurs de Figma sans scope. », puis « Reliez d’abord une variable d’une autre collection à celle-ci. Relancez ensuite l’analyse. ».',
+    existe: true,
+    atteinte: ouvertIntegrite(integrite.releveDeBase(), integrite.scopesSansVariableVisante, CARTES_A_FAIRE),
   },
   {
     id: 't-rapport', titre: 'Tokens, rapport d’analyse', quand: 'La structure est lue ; le designer descend au pied de l’onglet Constats.',

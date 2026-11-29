@@ -29,7 +29,7 @@ import { CIBLES_DE_L_ELEVATION } from '../referentiel/reference.js';
 import { distanceUnOuEchange, memeConcept } from '../referentiel/termes-connus.js';
 import { CRANS, MODES, PROFILS, REGISTRE_MODES, REGISTRE_PROFILS, REGISTRE_STATUTS } from '../referentiel/vocabulaire.js';
 import { modeDuThemeReconnu, variableDuThemeReconnue } from '../referentiel/theme.js';
-import { cheminDansLaCollection, collectionParCle, variableParCle, type CatalogueDeReference, type CollectionDuCatalogue, type VariableDuCatalogue } from './catalogue.js';
+import { cheminComplet, cheminDansLaCollection, collectionParCle, variableParCle, variablesQuiVisent, type CatalogueDeReference, type CollectionDuCatalogue, type VariableDuCatalogue } from './catalogue.js';
 import type { Constat, Correction } from './constat.js';
 
 export interface OptionsDIntegrite {
@@ -1150,11 +1150,20 @@ function controlerLaStructure(catalogue: CatalogueDeReference, themes: readonly 
     // Toute variable d'une couche sans portée est jugée, quel que soit son type : un scope sur un FLOAT de `primitives` passe sinon (N-32).
     if ((COLLECTIONS_SANS_PORTEE as readonly string[]).includes(role) && variable.scopes && variable.scopes.length > 0) {
       const scopes = variable.scopes.join(',');
-      const constat = constatDeStructure('scopes', variable.cle, { variable: variable.nom, scopes });
-      constat.correction = {
-        id: constat.id, sorte: 'scope', cible: { variable: variable.cle }, avant: scopes, apres: { nom: '' },
-        aRelire: { regle: `Les variables de ${role} ne portent aucun scope (COLLECTIONS_SANS_PORTEE).`, avant: scopes },
-      };
+      // Sans scope, une variable quitte les sélecteurs de Figma : c'est voulu seulement si une variable d'une autre collection la vise, car le designer pose celle-là.
+      const visantes = variablesQuiVisent(catalogue, variable.cle).filter((visante) => visante.collection !== variable.collection);
+      const [premiere] = visantes;
+      const collectionDeLaPremiere = premiere && collectionParCle(catalogue, premiere.collection);
+      const constat = constatDeStructure('scopes', variable.cle, {
+        variable: variable.nom, scopes,
+        ...(premiere && collectionDeLaPremiere ? { viseePar: cheminComplet(premiere.nom, collectionDeLaPremiere), autresVisees: visantes.length - 1 } : {}),
+      });
+      if (premiere) {
+        constat.correction = {
+          id: constat.id, sorte: 'scope', cible: { variable: variable.cle }, avant: scopes, apres: { nom: '' },
+          aRelire: { regle: `Les variables de ${role} ne portent aucun scope (COLLECTIONS_SANS_PORTEE) quand une variable d'une autre collection les vise.`, avant: scopes },
+        };
+      }
       constats.push(constat);
     }
     if (role === 'theme') {

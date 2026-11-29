@@ -83,10 +83,11 @@ test('5. valeur directe : une couleur sans alias hors de primitives et de compon
   assert.equal(constats[0].type, 'corriger');
 });
 
-test('6. scopes : une variable de primitives, brands ou utility qui porte un scope, ALL_SCOPES compris', () => {
+test('6. scopes : une variable de primitives, brands ou utility qui porte un scope et que une autre collection vise, ALL_SCOPES compris', () => {
   const constats = structure(fichier(['brands', 'utility', 'primitives', 'layout'], [
     variable('primitives', 'colors/blue/700', { valeur: '#1E40AF' }, { scopes: ['ALL_SCOPES'] }),
     variable('brands', 'primary/light/700', alias('primitives', 'colors/blue/700'), { scopes: ['FRAME_FILL', 'SHAPE_FILL'] }),
+    variable('theme', 'primary/solid/default', { 'theme:Light': alias('brands', 'primary/light/700'), 'theme:Dark': alias('brands', 'primary/light/700') }),
     variable('utility', 'neutral/light/100', alias('primitives', 'colors/blue/700'), { scopes: [] }),
     variable('utility', 'neutral/light/200', alias('primitives', 'colors/blue/700')),
     variable('layout', 'color/x', { valeur: '#000000' }, { scopes: ['ALL_SCOPES'] }),
@@ -99,6 +100,43 @@ test('6. scopes : une variable de primitives, brands ou utility qui porte un sco
   });
   assert.equal(deux.correction?.avant, 'FRAME_FILL,SHAPE_FILL');
   assert.equal(deux.correction?.apres.nom, '');
+});
+
+test('6c. scopes : la correction cite la variable qui vise, la première par collection puis par nom, et le nombre des autres', () => {
+  const constats = structure(fichier(['typography', 'primitives', 'brands'], [
+    variable('primitives', 'FontFamily/base', { valeur: 'Inter' }, { type: 'STRING', scopes: ['FONT_FAMILY'] }),
+    variable('typography', 'font/family/zeta', alias('primitives', 'FontFamily/base'), { type: 'STRING' }),
+    variable('typography', 'font/family/alpha', { 'typography:M': alias('primitives', 'FontFamily/base'), 'typography:N': alias('primitives', 'FontFamily/base') }, { type: 'STRING' }),
+    variable('brands', 'primary/font', alias('primitives', 'FontFamily/base'), { type: 'STRING' }),
+  ])).filter((constat) => constat.faits.genre === 'scopes');
+  assert.equal(constats.length, 1);
+  assert.equal(constats[0].correction?.sorte, 'scope');
+  assert.equal(constats[0].faits.viseePar, 'brands/primary/font');
+  assert.equal(constats[0].faits.autresVisees, 2);
+});
+
+test('6d. scopes : une primitive à scope que rien ne vise garde son constat, sans correction ; un alias de sa propre collection ne compte pas', () => {
+  const constats = structure(fichier(['primitives', 'typography'], [
+    variable('primitives', 'FontFamily/base', { valeur: 'Inter' }, { type: 'STRING', scopes: ['FONT_FAMILY'] }),
+    variable('primitives', 'FontFamily/copie', alias('primitives', 'FontFamily/base'), { type: 'STRING' }),
+    variable('typography', 'font/family/base', { valeur: 'Inter' }, { type: 'STRING' }),
+  ])).filter((constat) => constat.faits.genre === 'scopes');
+  assert.deepEqual(constats.map((constat) => constat.id), ['C82:scopes:primitives|FontFamily/base']);
+  assert.equal(constats[0].correction, undefined);
+  assert.equal(constats[0].type, 'corriger');
+  assert.equal(constats[0].faits.viseePar, undefined);
+  assert.equal(constats[0].faits.scopes, 'FONT_FAMILY');
+});
+
+test('6e. scopes : une variable de brands visée par theme, dans un seul mode, reçoit la correction', () => {
+  const constats = structure(fichier(['brands'], [
+    variable('brands', 'primary/light/700', { valeur: '#1E40AF' }, { scopes: ['ALL_SCOPES'] }),
+    variable('theme', 'primary/solid/default', { 'theme:Light': { valeur: '#000000' }, 'theme:Dark': alias('brands', 'primary/light/700') }),
+  ])).filter((constat) => constat.faits.genre === 'scopes');
+  assert.equal(constats.length, 1);
+  assert.equal(constats[0].correction?.sorte, 'scope');
+  assert.equal(constats[0].faits.viseePar, 'theme/primary/solid/default');
+  assert.equal(constats[0].faits.autresVisees, 0);
 });
 
 test('7. mode du thème : un thème sans light, sans dark, ou sans aucun des deux', () => {
@@ -234,9 +272,10 @@ test('15. un rôle écrit deux fois dans une palette reçoit une question sans c
 });
 
 test('6b. scopes : un scope posé sur une variable FLOAT d’une couche sans portée est jugé (N-32)', () => {
-  const constats = structure(fichier(['primitives'], [
+  const constats = structure(fichier(['primitives', 'layout'], [
     variable('primitives', 'spacing/1', { valeur: 4 }, { type: 'FLOAT', scopes: ['ALL_SCOPES'] }),
     variable('primitives', 'spacing/2', { valeur: 8 }, { type: 'FLOAT', scopes: [] }),
+    variable('layout', 'space/md', alias('primitives', 'spacing/1'), { type: 'FLOAT' }),
   ])).filter((constat) => constat.faits.genre === 'scopes');
   assert.deepEqual(constats.map((constat) => constat.id), ['C82:scopes:primitives|spacing/1']);
   assert.equal(constats[0].correction?.sorte, 'scope');

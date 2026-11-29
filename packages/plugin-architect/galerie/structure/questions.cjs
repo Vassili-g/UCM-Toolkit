@@ -58,7 +58,7 @@ const cibleInaccessible = constat('C63:brands:cible-inaccessible', 'C63', 'info'
  */
 const scopesSansProposition = [
   constat('C63:cle-ring:scopes', 'C63', 'corriger', { variable: 'primary/ring', scopes: 'ALL_SCOPES' }),
-  constat('C82:scopes:brands|cle-rouge', 'C82', 'corriger', { genre: 'scopes', variable: 'primary/red/500', scopes: 'ALL_SCOPES,TEXT_FILL' }),
+  constat('C82:scopes:brands|cle-rouge', 'C82', 'corriger', { genre: 'scopes', variable: 'primary/red/500', scopes: 'ALL_SCOPES,TEXT_FILL', viseePar: 'theme/primary/ring', autresVisees: 0 }),
 ];
 const roleEnDoubleFusion = constat(
   'C82:role-en-double:theme:primary/surface/default', 'C82', 'verifier',

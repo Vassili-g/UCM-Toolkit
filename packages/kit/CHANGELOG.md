@@ -4,6 +4,14 @@ Ce journal note chaque changement de `@ucm-kit/core/modules`, la seule porte du 
 
 Une entrée a un genre (`ajout`, `déprécié` ou `rupture`), nomme les noms touchés entre accents graves, dit le geste à faire dans un module, et se termine par « Décidé par ... ». Les règles sont dans `invariants/versionnage.md`.
 
+## 0.18.15
+
+### ajout
+
+- La prise `@ucm-kit/core/modules` ne change pas. `controlerLIntegriteUcm` (C82) ne propose plus de retirer le scope d'une variable de `primitives`, `brands` ou `utility` que nulle variable d'une autre collection ne vise : le constat reste, sans correction. Quand une variable la vise, la correction reste et le constat porte `viseePar` (le nom complet de la première variable qui la vise, par collection puis par nom) et `autresVisees` (le nombre des autres). Geste dans un module : aucun, un module qui lit `constat.correction` voit disparaître la correction des variables que rien ne vise.
+
+Décidé par le mainteneur (UCM Architect, carte « Retirer les scopes »).
+
 ## 0.18.14
 
 ### ajout

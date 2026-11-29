@@ -86,6 +86,45 @@ export function variableParCle(catalogue: CatalogueDeReference, cle: string): Va
   return indexDesVariables(catalogue).parCle.get(cle);
 }
 
+interface IndexDesVisees {
+  readonly variables: readonly VariableDuCatalogue[];
+  readonly nombre: number;
+  /** Par clé de variable visée : les variables qui la visent par un alias, dans au moins un mode, sans doublon. */
+  readonly parCible: Map<string, VariableDuCatalogue[]>;
+}
+
+const indexDesViseesMemorises = new WeakMap<CatalogueDeReference, IndexDesVisees>();
+
+/** Construit à la première demande seulement : lire les valeurs de chaque variable coûte, et la plupart des contrôles n'en ont pas besoin. */
+function indexDesVisees(catalogue: CatalogueDeReference): IndexDesVisees {
+  const { variables } = catalogue;
+  const connu = indexDesViseesMemorises.get(catalogue);
+  if (connu && connu.variables === variables && connu.nombre === variables.length) return connu;
+  const parCible = new Map<string, VariableDuCatalogue[]>();
+  for (const variable of variables) {
+    for (const valeur of Object.values(variable.valeurs ?? {})) {
+      if (!('alias' in valeur)) continue;
+      const deja = parCible.get(valeur.alias);
+      if (!deja) parCible.set(valeur.alias, [variable]);
+      else if (!deja.includes(variable)) deja.push(variable);
+    }
+  }
+  const index = { variables, nombre: variables.length, parCible };
+  indexDesViseesMemorises.set(catalogue, index);
+  return index;
+}
+
+/**
+ * Les variables qui en visent une autre par un alias, dans au moins un mode, rangées par nom de collection puis par nom : l'ordre ne
+ * dépend pas de celui du catalogue. Une seule source pour « qui vise cette variable ».
+ */
+export function variablesQuiVisent(catalogue: CatalogueDeReference, cle: string): VariableDuCatalogue[] {
+  const nomDeCollection = (variable: VariableDuCatalogue): string => collectionParCle(catalogue, variable.collection)?.nom ?? variable.collection;
+  const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+  return [...(indexDesVisees(catalogue).parCible.get(cle) ?? [])]
+    .sort((a, b) => compare(nomDeCollection(a), nomDeCollection(b)) || compare(a.nom, b.nom) || compare(a.cle, b.cle));
+}
+
 /** Une clé désigne toujours une variable ; un nom se cherche dans sa collection si elle est précisée. */
 export function variableDuCatalogue(
   catalogue: CatalogueDeReference,

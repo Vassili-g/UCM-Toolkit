@@ -191,6 +191,28 @@ test('retirer tous les scopes d’une collection est une carte de scopes sans sc
   assert.deepEqual([carte.collection, carte.apres, carte.avant, carte.lignes.length], ['brands', [], ['ALL_SCOPES'], 2]);
 });
 
+test('une variable à scope que rien ne vise garde une carte À faire qui dit pourquoi elle ne perd pas son scope', () => {
+  const [lu] = lireLesConstats([c82('C82:scopes:brands|primary/light/50', { genre: 'scopes', variable: 'primary/light/50', scopes: 'ALL_SCOPES' })], noms);
+  assert.equal(lu.groupe, 'scopes');
+  assert.equal(texte(lu.phrase), 'Aucune variable ne vise `brands/primary/light/50`. Elle disparaîtrait des sélecteurs de Figma sans scope.');
+  assert.equal(lu.statut, 'Reliez d’abord une variable d’une autre collection à celle-ci. Relancez ensuite l’analyse.');
+  assert.deepEqual(lu.lieu, []);
+});
+
+test('une variable à scope que le kit dit visée, sans sa correction, garde la phrase des scopes', () => {
+  const [lu] = lireLesConstats([c82('C82:scopes:brands|primary/light/50', { genre: 'scopes', variable: 'primary/light/50', scopes: 'ALL_SCOPES', viseePar: 'theme/primary/surface/default', autresVisees: 0 })], noms);
+  assert.equal(texte(lu.phrase), 'Aujourd’hui, son scope est Show in all.');
+  assert.equal(lu.statut, 'Réglez ses scopes dans la fenêtre Variables, onglet Scope');
+});
+
+test('un retrait de scopes porte la variable qui vise chaque variable, lue dans son constat', () => {
+  const cle = 'brands|primary/dark/200';
+  const retrait: Correction = { id: `C82:scopes:${cle}`, sorte: 'scope', cible: { variable: cle }, avant: 'ALL_SCOPES', apres: { nom: '' }, aRelire: { regle: 'r', avant: 'ALL_SCOPES' } };
+  const constat = c82(retrait.id, { genre: 'scopes', variable: 'primary/dark/200', scopes: 'ALL_SCOPES', viseePar: 'theme/primary/surface/default', autresVisees: 2 }, { correction: retrait });
+  assert.deepEqual(lireLesCorrections([retrait], noms, [constat]).scopes[0].lignes.map(({ viseePar }) => viseePar), ['theme/primary/surface/default']);
+  assert.deepEqual(lireLesCorrections([retrait], noms, []).scopes[0].lignes.map(({ viseePar }) => viseePar), [null]);
+});
+
 test('[U3] le cran sans sens et l’analyse périmée reprennent les constantes du kit', () => {
   assert.equal(TEXTES_STRUCTURE.cranSansSens, INDICE_CRAN_SANS_SENS);
   assert.equal(TEXTES_ANALYSE.panneauDesConstats.perimeTitre, TEXTE_DE_L_ANALYSE_PERIMEE);

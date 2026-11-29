@@ -215,9 +215,38 @@ test('E4.3 : un constat de scopes sans sa proposition garde une carte avec sa ph
   const c82 = constatDe('C82:scopes:brands|k2', { genre: 'scopes', variable: 'primary/red/500', scopes: 'ALL_SCOPES,TEXT_FILL' }, { code: 'C82' });
   const lus = lireLesConstats([c63, c82], SANS_NOMS);
   assert.deepEqual(lus.map(({ id, groupe }) => [id, groupe]), [['C63:k1:scopes', 'scopes'], ['C82:scopes:brands|k2', 'scopes']]);
-  assert.deepEqual(lus.map(({ phrase }) => phrase), [['Aujourd’hui, son scope est Show in all.'], ['Aujourd’hui, ses scopes sont Show in all, Text fill.']]);
+  assert.deepEqual(lus.map(({ phrase }) => phrase), [['Aujourd’hui, son scope est Show in all.'], ['Aucune variable ne vise ', { chemin: 'primary/red/500' }, '. Elle disparaîtrait des sélecteurs de Figma sans scope.']]);
   assert.deepEqual(lus.map(({ variable }) => variable?.nom), ['primary/ring', 'primary/red/500']);
   assert.ok(GROUPES.includes('scopes'));
+});
+
+const retraitDeScope = (cle: string, nom: string, viseePar: string): ConstatDeMessage => {
+  const correction: CorrectionDeMessage = { id: `C82:scopes:${cle}`, sorte: 'scope', cible: { variable: cle }, avant: 'ALL_SCOPES', apres: { nom: '' }, aRelire: { regle: 'r', avant: 'ALL_SCOPES' } };
+  return constatDe(correction.id, { genre: 'scopes', variable: nom, scopes: 'ALL_SCOPES', viseePar, autresVisees: 0 }, { code: 'C82', correction });
+};
+const texteDeLaSection = (racine: ReturnType<typeof comme>): string => comme(racine.querySelectorAll('.section-element').find((candidat) => candidat.dataset.element === 'scopes')).textContent;
+
+test('E4.3 : la carte de retrait de scopes d’une variable visée dit pourquoi elle sort de la liste et par quoi la remplacer', () => {
+  const banc = monterLaStructure();
+  const retrait = retraitDeScope('brands|k1', 'primary/light/100', 'theme/primary/surface/default');
+  banc.structure.recevoir({ type: 'structure', demande: 1, constats: [retrait], corrections: [retrait.correction!], ignores: { constats: [], roles: [] } });
+  const section = texteDeLaSection(banc.racine);
+  assert.ok(section.includes('Retirer les scopes de 1 variable de'), section);
+  assert.ok(section.includes('ne se pose pas directement sur un layer. Elle n’apparaîtra plus dans la liste des variables après la correction.'), section);
+  assert.ok(section.includes('Utilisez plutôt'), section);
+  assert.ok(section.includes('sur vos layers.'), section);
+  assert.ok(section.includes('theme') && section.includes('surface'), section);
+});
+
+test('E4.3 : la carte À faire d’une variable que rien ne vise dit comment la relier, sans proposer de correction', () => {
+  const banc = monterLaStructure();
+  const seule = constatDe('C82:scopes:brands|k2', { genre: 'scopes', variable: 'primary/red/500', scopes: 'ALL_SCOPES' }, { code: 'C82' });
+  banc.structure.recevoir({ type: 'structure', demande: 1, constats: [seule], corrections: [], ignores: { constats: [], roles: [] } });
+  const section = texteDeLaSection(banc.racine);
+  assert.ok(section.includes('Aucune variable ne vise'), section);
+  assert.ok(section.includes('Elle disparaîtrait des sélecteurs de Figma sans scope.'), section);
+  assert.ok(section.includes('Reliez d’abord une variable d’une autre collection à celle-ci. Relancez ensuite l’analyse.'), section);
+  assert.ok(!section.includes('Retirer les scopes'), section);
 });
 
 test('E4.3 : avec sa correction, le constat de scopes reste dans la carte de correction, pas dans À faire', () => {
