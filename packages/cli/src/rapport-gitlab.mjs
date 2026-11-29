@@ -23,6 +23,7 @@ import { sansBom } from "@ucm-kit/core/format";
 import { API_GITLAB } from "@ucm-kit/core/protocoles";
 
 import { VARIABLE_DU_JETON_GITLAB } from "./fichiers-du-consommateur.mjs";
+import { lireArgumentsRapport as lireArgumentsCommuns } from "./arguments-rapport.mjs";
 
 export { MARQUEUR_RAPPORT, MARQUEUR_SANS_OBJET };
 
@@ -40,20 +41,8 @@ const OPTIONS = { "--projet": "projet", "--merge-request": "mergeRequest", "--fi
 
 /** Lit les arguments ; rend `erreur` pour une invocation fautive. */
 export function lireArgumentsRapport(arguments_) {
-  const valeurs = { api: API_GITLAB };
-  for (let i = 0; i < arguments_.length; i += 1) {
-    const cle = OPTIONS[arguments_[i]];
-    if (!cle) return { erreur: `Argument inconnu : ${arguments_[i]}` };
-    const valeur = arguments_[i + 1];
-    if (valeur === undefined || valeur.startsWith("--") || valeur === "") {
-      return { erreur: `${arguments_[i]} attend une valeur.` };
-    }
-    valeurs[cle] = valeur;
-    i += 1;
-  }
-  for (const [option, cle] of Object.entries(OPTIONS)) {
-    if (valeurs[cle] === undefined) return { erreur: `${option} est obligatoire.` };
-  }
+  const { valeurs, erreur } = lireArgumentsCommuns(arguments_, OPTIONS, API_GITLAB);
+  if (erreur) return { erreur };
   if (!/^https:\/\//.test(valeurs.api)) return { erreur: `--api attend une adresse https : ${valeurs.api} n'en est pas une.` };
   return { valeurs: { ...valeurs, api: valeurs.api.replace(/\/+$/, "") } };
 }

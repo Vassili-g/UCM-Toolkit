@@ -168,28 +168,12 @@
     "lignes": 6
   },
   {
-    "empreinte": "854a7ccee0d8",
-    "fichiers": [
-      "packages/cli/src/rapport-github.mjs",
-      "packages/cli/src/rapport-gitlab.mjs"
-    ],
-    "lignes": 10
-  },
-  {
     "empreinte": "efa7b009d9f2",
     "fichiers": [
       "packages/cli/src/rapport-github.mjs",
       "packages/cli/src/rapport-gitlab.mjs"
     ],
     "lignes": 6
-  },
-  {
-    "empreinte": "feb31b16cdfa",
-    "fichiers": [
-      "packages/cli/tests/check.test.mjs",
-      "packages/cli/tests/check.test.mjs"
-    ],
-    "lignes": 9
   },
   {
     "empreinte": "845833fd1d4f",
@@ -246,14 +230,6 @@
       "packages/kit/tests/verdict-demande.test.mjs"
     ],
     "lignes": 10
-  },
-  {
-    "empreinte": "4cdf79653906",
-    "fichiers": [
-      "packages/cli/tests/recette.test.mjs",
-      "packages/cli/tests/recette.test.mjs"
-    ],
-    "lignes": 9
   },
   {
     "empreinte": "fe16d7588836",

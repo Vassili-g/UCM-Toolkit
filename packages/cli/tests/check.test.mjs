@@ -245,17 +245,25 @@ test("un diff impossible arrête la commande au lieu d'élargir le périmètre",
  * est la syntaxe exacte que `git diff` accepte, et un faux `git` prouverait
  * qu'on sait écrire un faux `git`.
  */
+/** Les commandes Git et le premier commit des deux repositories de périmètre. */
+function commandesGit(racine) {
+  return (...arguments_) => execFileSync("git", arguments_, { cwd: racine, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+}
+
+function commiterLaBase(git) {
+  git("init", "-q");
+  git("config", "user.email", "essai@example.invalid");
+  git("config", "user.name", "Essai");
+  git("add", "-A");
+  git("commit", "-qm", "base");
+  return git("rev-parse", "HEAD").trim();
+}
+
 test("le diff relève tout ce que la demande touche, et le sort du fichier de tokens", () => {
   const racine = repoJouet();
-  const git = (...arguments_) =>
-    execFileSync("git", arguments_, { cwd: racine, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  const git = commandesGit(racine);
   try {
-    git("init", "-q");
-    git("config", "user.email", "essai@example.invalid");
-    git("config", "user.name", "Essai");
-    git("add", "-A");
-    git("commit", "-qm", "base");
-    const base = git("rev-parse", "HEAD").trim();
+    const base = commiterLaBase(git);
 
     mkdirSync(join(racine, "components", "Autre"), { recursive: true });
     writeFileSync(
@@ -338,15 +346,9 @@ test("le périmètre tait les états informatifs des contrats que la PR ne touch
   const racine = repoJouet({
     composants: { Widget: contrat("Widget"), Autre: contrat("Autre") },
   });
-  const git = (...arguments_) =>
-    execFileSync("git", arguments_, { cwd: racine, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  const git = commandesGit(racine);
   try {
-    git("init", "-q");
-    git("config", "user.email", "essai@example.invalid");
-    git("config", "user.name", "Essai");
-    git("add", "-A");
-    git("commit", "-qm", "base");
-    const base = git("rev-parse", "HEAD").trim();
+    const base = commiterLaBase(git);
 
     const reexporte = contrat("Widget");
     reexporte.meta.exportedAt = "2026-02-02T00:00:00.000Z";
