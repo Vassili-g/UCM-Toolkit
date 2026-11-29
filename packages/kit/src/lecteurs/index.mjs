@@ -45,6 +45,12 @@ export { validerAdressesDEchantillons } from "./validation-echantillons.mjs";
 
 /** La vue exacte d'un variant, telle que le contrat la décrit. */
 export {
+  contratDeLaPiece,
+  resoudreSource,
+  joindreNodeIds,
+  fondDesPeintures,
+  resoudreOccurrence,
+  resoudreVueDuVariant,
   vueExacteDuVariant,
   compositionsExactesDuVariant,
   projectionDeReference,

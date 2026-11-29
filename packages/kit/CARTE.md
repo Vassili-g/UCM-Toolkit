@@ -61,7 +61,7 @@ Ce qui juge un contrat écrit ; `ajv` et `node:fs`.
 - validation-contrat.mjs : forme d'un contrat, champ par champ
 - validation-graphe-contrats.mjs : composition, doublons et collisions d'identifiant
 - validation-echantillons.mjs : adresses que les échantillons visent
-- variant-views.mjs : vue exacte d'un variant
+- variant-views.mjs : vue exacte d'un variant, façade des pièces et résolution unique des occurrences (sources, écarts, boîte, fond, pile et profondeur)
 - version-contrat.mjs : plage lue, et sens d'un écart de version
 - references-token.mjs : forme d'une référence, et son relevé
 - tokens-dtcg.mjs : ce que le fichier de tokens contient, donc ce qui existe ; `nomsCssDesTokens`, noms CSS et collisions ; `refusDesNomsCss`, les trois refus de la feuille CSS
@@ -149,6 +149,9 @@ Ce qui juge un contrat écrit ; `ajv` et `node:fs`.
 - build-schema.ts : génère le schéma depuis `types.ts`
 - generer-mots-connus.ts : écrit `src/referentiel/mots-connus-donnees.ts` depuis Scowl et les `noms.json` ; `--verifier` refuse un fichier périmé
 - generer-refus.mjs : refus de version, rendus pour la relecture
+
+## tests/banc/
+- resolution-occurrences.mjs : fabrique des bascules d'état et d'axes intérieurs, indépendante des dessins du socle
 
 ## tests/aides/
 - promesseDeLaPorte.mjs : mécanisme commun des tests d'une porte publiée (`apiPublique.test.mjs` du kit, `usagesPromis.test.mjs` de l'adaptateur) : lecture du journal, version précédente dans Git, compilation d'extraits contre la déclaration, dépôt Git fabriqué
