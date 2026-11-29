@@ -104,6 +104,11 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
   - Reprises de 1.9b : la rotation d'une occurrence suit le slot (§2.3), alors que `verite.ts` la prend encore à la racine de la variante atteinte ; `instancier` (`capacites.ts`) recopie les champs de la racine du maître sur l'instance, au lieu que chaque test le fasse ; la lecture des renvois dans `lecture.ts` ; les pièces imbriquées dans la branche des occurrences.
   - Commandes : `npm run test:paquet -- socle`, `npm run test:paquet -- exporter`.
   - Dépend de : 1.9. Agent : `implementeur-exigeant`, un sous-lot par appel.
+  - [ ] 1.10a Reprendre le double et les occurrences de 1.9b. `capacites.ts` copie la racine du maître ; `verite.ts` garde la rotation du slot et résout les pièces imbriquées ; `lecture.ts` lit les renvois complets depuis les vues du kit. Tests d'abord dans `comparateurDuBanc.test.ts` et `doubleDuBanc.test.ts`, avec les fabriques du kit pour le lecteur (§2.3, §2.4, §2.12). Dépend de : 1.9.
+  - [ ] 1.10b Ajouter les familles à pièces du générateur (exposition, états, échanges, `SLOT`, modes forcés, homonymes, sélections non uniques et profondeur). Les tirages restent marqués « attendu en 15.0 ». Dépend de : 1.10a.
+  - [ ] 1.10c Décrire les 25 constructions de `StressTest` dans le modèle. Isoler le refus de la 19 et laisser l'attente de la 13 ouverte jusqu'à 1.6. Les constructions 7, 9 et 15 suivent la convention des états. Dépend de : 1.10b.
+  - [ ] 1.10d Reprendre les 45 cas, 30 assemblages et 22 attentes manuscrites dans des cas nommés aux noms inventés. Dépend de : 1.10c.
+  - [ ] 1.10e Éprouver les mutations dont les constats du dessin sont l'autorité (mode forcé, `SLOT` rempli, clé exposée, perte d'échange, perte de maître, identifiant hors instance). Dépend de : 1.10d.
 - [x] 1.11 Fabriques de contrats 15.0 et table des mutations, dans le kit. (f7a859a3)
   - Objectif : des fabriques qui écrivent un contrat 15.0 en quelques lignes, le contrat attendu de chaque cas nommé, et une table des 73 mutations (58 du stress test et de la contre-expertise, 15 de la confrontation) qui donne pour chacune le refus attendu et son autorité : le kit seul, ou les constats du dessin (lot 1.10).
   - Fichiers : `packages/kit/tests/banc/`, un test découvert du kit qui l'importe.
