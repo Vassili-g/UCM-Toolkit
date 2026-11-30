@@ -73,11 +73,8 @@ export type MasterInstanceDefaults = ReadonlyMap<
 /** Relevé des maîtres, indexé par l'id du composant maître d'une dépendance. */
 export type SwapDefaults = ReadonlyMap<string, MasterInstanceDefaults>;
 
-/** Surface publique d'un owner contracté, avec la source wrapper autorisée. */
-export type DependencyPropertySurface = ContractPropertySurface & {
-  /** Owner Figma du seul wrapper élu ; absent quand le composant est plat. */
-  wrapperOwnerId?: string;
-};
+/** Surface publique d'un owner contracté. */
+export type DependencyPropertySurface = ContractPropertySurface;
 
 /** Surfaces indexées par l'id du Component ou Component Set propriétaire. */
 export type DependencyPropertySurfaces = ReadonlyMap<string, DependencyPropertySurface>;
@@ -501,7 +498,7 @@ function masterInstances(root: SceneNode): MasterInstance[] {
 }
 
 /** Le Component ou Component Set qui possède l'API publique d'un maître. */
-function componentOwner(main: ComponentNode): ComponentNode | ComponentSetNode | null {
+export function componentOwner(main: ComponentNode): ComponentNode | ComponentSetNode | null {
   try {
     const parent = champDuNoeud<BaseNode | null>(main, 'parent');
     return parent?.type === 'COMPONENT_SET' ? parent : main;

@@ -12,7 +12,6 @@ import type { EtapePrevue } from './mesure';
 import { AnalyseAnnulee, dansUnePorteeDAnalyse, verifierLAnnulation } from './porteeDAnalyse';
 import type { ContexteCooperatif, JetonDAnnulation, OptionsDeCooperation } from './porteeDAnalyse';
 import { publierLeContrat } from './publication';
-export { mergeWrapperProps } from './propertySurface';
 export { mergeIconRules } from './mergeIconRules';
 export { mergePropDescriptions } from './mergePropDescriptions';
 import type { Annonce } from '../annonce';

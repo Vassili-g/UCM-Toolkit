@@ -13,6 +13,7 @@ import { calculerParTranches, respirerSiBesoin } from './porteeDAnalyse';
 import { compactVariantsParEtapes, internParEtapes, signatureParEtapes } from './compactVariants';
 import { CATALOGUES_DE_VUES, elideContractParEtapes, elideNeutralsParEtapes } from './elideNeutrals';
 import { serializeJsonParEtapes } from './serializeJson';
+import { projeterEn14 } from './propertySurface';
 import { extractVariantSampleParEtapes } from './extractSamples';
 import { renderingSemanticsFor } from './semantics';
 import { CONTRACT_VERSION, codeIdentifier } from '@ucm-kit/core/format';
@@ -53,6 +54,21 @@ function buildMeta(
 /** Le nom de fichier est l'identifiant de code canonique du composant. */
 export function componentContractFilename(name: string): string {
   return `${codeIdentifier(name)}.contract.json`;
+}
+
+/** Les diagnostics publiés : le code et l'adresse viennent de l'analyse, jamais du texte du message. */
+export function diagnosticsDe(interne: ResultatInterne) {
+  return interne.warnings.map((message) => {
+    const contractPath = interne.parties.get(message)?.contractPath;
+    return {
+      code: interne.projectionWarnings.has(message)
+        ? 'UCM_PORTABLE_PROJECTION_WARNING'
+        : 'UCM_EXPORT_NOTICE',
+      severity: 'warning' as const,
+      message,
+      ...(contractPath ? { contractPath } : {}),
+    };
+  });
 }
 
 /**
@@ -126,13 +142,7 @@ export async function publierLeContrat(
   // dans ce canal), mais seul le premier dégrade `meta.coverage.portable`, et
   // le rapport de CI ne remonte que celui-là.
   const hasPortableLoss = interne.projectionWarnings.size > 0;
-  const diagnostics = interne.warnings.map((message) => ({
-    code: interne.projectionWarnings.has(message)
-      ? 'UCM_PORTABLE_PROJECTION_WARNING'
-      : 'UCM_EXPORT_NOTICE',
-    severity: 'warning' as const,
-    message,
-  }));
+  const diagnostics = diagnosticsDe(interne);
   const {
     sizes,
     variantAxes,
@@ -169,7 +179,8 @@ export async function publierLeContrat(
         portable: hasPortableLoss ? 'partial' : 'complete',
       },
     },
-    props,
+    // La 14.0 n'a pas de `source` : la surface interne la garde, la publication l'omet.
+    props: projeterEn14(props),
     ...(figmaVariantLabels ? { figmaVariantLabels } : {}),
     viewStructures,
     viewTypographies: compacted.viewTypographies,

@@ -1,103 +1,334 @@
 /**
- * Surface publique des component properties, avec la provenance de chaque source.
+ * Surface publique des component properties : celles du composant, puis celles
+ * de ses instances exposées (P22, forme §2.5).
  *
- * Un contrat fusionne deux surfaces au plus : celle du composant exporté, puis
- * celle de l'unique wrapper de dimensions élu. Cette décision doit être la même
- * quand le composant est exporté et quand une instance de ce composant est
- * échantillonnée dans un parent.
+ * Les props propres gardent leur clé. Chaque instance exposée apporte les props
+ * de son composant, avec une `source` relative. La lecture des instances (qui
+ * est la même occurrence d'un variant à l'autre) précède les liaisons ; les clés
+ * se décident après l'extraction de la structure, car le préfixe d'une clé est
+ * le slot publié de l'instance.
+ *
+ * La `source` reste interne tant que le moteur publie la 14.0 : `projeterEn14`
+ * l'omet sur une copie.
  */
+import { componentOwner } from './composedComponents';
+import type { PublishedNodePaths } from './extractLayout';
 import {
   definePropOn,
   extractContractPropertyModel,
+  normalizePropKey,
 } from './parsers';
 import type { ContractPropertyModel } from './parsers';
-import { pousserSansNode } from './localisation';
+import { noterLesParties, noterSansNode, phraseDe } from './localisation';
+import type { PointACorriger } from './localisation';
+import { champDuNoeud } from './porteeDAnalyse';
 import type { ContractProp } from '@ucm-kit/core/format';
 
-/** Modèle direct, éventuel complément du wrapper et projection fusionnée. */
+/** Modèle du composant exporté et projection de ses props. */
 export type ContractPropertySurface = {
   direct: ContractPropertyModel;
-  wrapper?: {
-    model: ContractPropertyModel;
-    /** Seules ces clés ont réellement rejoint `props`. */
-    acceptedKeys: ReadonlySet<string>;
-  };
   props: Record<string, ContractProp>;
   publicPropertyKeyByFigmaName: ReadonlyMap<string, string>;
 };
 
 /**
- * Ajoute les props du wrapper sans reprendre une clé déjà possédée par le set.
+ * Construit la surface des props propres d'un composant.
  *
- * Exportée pour les tests historiques de la règle de priorité. La construction
- * complète passe par `buildContractPropertySurface`, qui conserve aussi la
- * provenance nécessaire aux échantillons.
- */
-export function mergeWrapperProps(
-  props: Record<string, ContractProp>,
-  wrapperProps: Record<string, ContractProp>,
-  warnings: string[],
-  // Le nom du composant imbriqué d'où viennent `wrapperProps`. Le designer doit
-  // pouvoir ouvrir les deux component sets pour choisir lequel renommer, et
-  // « le composant imbriqué » ne lui en désigne aucun.
-  wrapperName?: string,
-): Set<string> {
-  const accepted = new Set<string>();
-  const imbrique = wrapperName ? `« ${wrapperName} »` : 'le composant imbriqué';
-  for (const [key, prop] of Object.entries(wrapperProps)) {
-    if (Object.prototype.hasOwnProperty.call(props, key)) {
-      pousserSansNode(warnings, `Propriété de composant « ${key} »`, {
-        famille: 'proprietes',
-        manque: `${imbrique} et le component set sélectionné la déclarent tous les deux.`,
-        impact: `Le contrat ne publie que celle du component set sélectionné : celle de `
-          + `${imbrique} manquera au développeur.`,
-        action: `Renommez l’une des deux, puis réexportez.`,
-      });
-      continue;
-    }
-    definePropOn(props, key, prop);
-    accepted.add(key);
-  }
-  return accepted;
-}
-
-/**
- * Construit l'unique surface publique à partir des définitions réellement élues.
- *
- * Le modèle direct garde toujours la priorité. Les correspondances techniques
- * du wrapper ne sont publiées que pour les clés qui ont effectivement rejoint
- * `props` : une collision ne peut donc pas réapparaître dans `samples.args`.
+ * Le modèle direct est construit avant la matrice de variants, qui en dépend :
+ * le réutiliser évite une seconde extraction et le doublonnage de ses
+ * diagnostics.
  */
 export function buildContractPropertySurface(
   directDefinitions: ComponentPropertyDefinitions,
-  wrapperDefinitions?: ComponentPropertyDefinitions,
   warnings: string[] = [],
   directModel?: ContractPropertyModel,
-  // Le nom du composant d'où `wrapperDefinitions` est lu, pour que le message
-  // de collision le nomme.
-  wrapperName?: string,
 ): ContractPropertySurface {
-  // L'orchestrateur construit ce modèle avant de connaître le wrapper, car la
-  // matrice de variants en dépend. Le réutiliser évite une seconde extraction
-  // et, surtout, le doublonnage de ses diagnostics.
   const direct = directModel ?? extractContractPropertyModel(directDefinitions, warnings);
-  const props = direct.props;
-  const publicPropertyKeyByFigmaName = new Map(direct.publicPropertyKeyByFigmaName);
-
-  if (!wrapperDefinitions) {
-    return { direct, props, publicPropertyKeyByFigmaName };
-  }
-
-  const wrapperModel = extractContractPropertyModel(wrapperDefinitions, warnings);
-  const acceptedKeys = mergeWrapperProps(props, wrapperModel.props, warnings, wrapperName);
-  for (const [figmaName, publicKey] of wrapperModel.publicPropertyKeyByFigmaName) {
-    if (acceptedKeys.has(publicKey)) publicPropertyKeyByFigmaName.set(figmaName, publicKey);
-  }
-
   return {
     direct,
-    wrapper: { model: wrapperModel, acceptedKeys },
-    props,
-    publicPropertyKeyByFigmaName,
+    props: direct.props,
+    publicPropertyKeyByFigmaName: new Map(direct.publicPropertyKeyByFigmaName),
   };
+}
+
+/** Une instance exposée, la même d'un variant à l'autre. */
+export type OccurrenceExposee = {
+  id: string;
+  /** Nom du calque dans le premier variant où elle est exposée. */
+  calque: string;
+  modele: ContractPropertyModel;
+  /** L'instance exposée, par id de variant. */
+  parVariant: Map<string, InstanceNode>;
+  /** Variants où une instance du même composant existe sans qu'on sache si c'est celle-ci. */
+  ambigus: Set<string>;
+  identites: Set<string>;
+};
+
+/** Les instances exposées de chaque variant, rapprochées d'un variant à l'autre. */
+export type ExpositionsLues = {
+  variants: readonly ComponentNode[];
+  occurrences: OccurrenceExposee[];
+  /** L'occurrence de chaque instance exposée, par id d'instance. */
+  parInstance: Map<string, OccurrenceExposee>;
+};
+
+const handleDe = (occurrence: OccurrenceExposee, figmaName: string) => `${occurrence.id}\u0000${figmaName}`;
+
+/** Rang de chaque instance dans l'ordre du document, sans entrer dans une instance. */
+function ordreDesInstances(racine: ComponentNode): Map<string, number> {
+  const ordre = new Map<string, number>();
+  const pile: SceneNode[] = [racine];
+  while (pile.length > 0) {
+    const noeud = pile.pop() as SceneNode;
+    if (noeud !== racine && noeud.type === 'INSTANCE') ordre.set(noeud.id, ordre.size);
+    if (noeud !== racine && noeud.type === 'INSTANCE') continue;
+    let enfants: readonly SceneNode[] = [];
+    try { enfants = 'children' in noeud ? champDuNoeud<readonly SceneNode[]>(noeud, 'children') : []; } catch { enfants = []; }
+    for (let i = enfants.length - 1; i >= 0; i -= 1) pile.push(enfants[i]);
+  }
+  return ordre;
+}
+
+/** Composant, chemin des noms depuis la racine du variant et rang parmi les homonymes de chaque niveau. */
+function identiteDe(instance: InstanceNode, proprietaireId: string, racine: ComponentNode): string {
+  const niveaux: Array<[string, number]> = [];
+  try {
+    let courant: BaseNode | null = instance;
+    while (courant && courant.id !== racine.id) {
+      const parent: BaseNode | null = champDuNoeud<BaseNode | null>(courant, 'parent');
+      const nom = champDuNoeud<string>(courant, 'name');
+      const freres = parent && 'children' in parent ? champDuNoeud<readonly SceneNode[]>(parent, 'children') : [];
+      let rang = 0;
+      for (const frere of freres) {
+        if (frere.id === courant.id) break;
+        if (champDuNoeud<string>(frere, 'name') === nom) rang += 1;
+      }
+      niveaux.unshift([nom, rang]);
+      courant = parent;
+    }
+  } catch {
+    return `${proprietaireId}|${instance.id}`;
+  }
+  return JSON.stringify([proprietaireId, niveaux]);
+}
+
+/**
+ * Lit les instances exposées de chaque variant et décide laquelle est la même
+ * d'un variant à l'autre.
+ *
+ * Deux instances sont la même quand elles ont le même composant, le même
+ * chemin de noms et le même rang parmi leurs homonymes. Sans cela, une
+ * instance sans homologue exact est rapprochée seulement si elle est la seule
+ * du composant des deux côtés. Sinon elle est ambiguë : aucun appariement par
+ * ordre, par rang ou par apparence, la source du premier variant reste et une
+ * perte le dit.
+ */
+export function lireLesExpositions(
+  variants: readonly ComponentNode[],
+  maitres: ReadonlyMap<string, ComponentNode>,
+): ExpositionsLues {
+  const occurrences: OccurrenceExposee[] = [];
+  const parInstance = new Map<string, OccurrenceExposee>();
+  const modeles = new Map<string, ContractPropertyModel>();
+  const proprietaireDe = new Map<string, string>();
+
+  for (const variant of variants) {
+    let exposees: readonly InstanceNode[] = [];
+    try { exposees = champDuNoeud<readonly InstanceNode[] | undefined>(variant, 'exposedInstances') ?? []; } catch { exposees = []; }
+    const ordre = exposees.length > 1 ? ordreDesInstances(variant) : new Map<string, number>();
+    const lues: Array<{ instance: InstanceNode; proprietaire: string; identite: string }> = [];
+    for (const instance of [...exposees].sort((a, b) => (ordre.get(a.id) ?? Infinity) - (ordre.get(b.id) ?? Infinity))) {
+      const maitre = maitres.get(instance.id);
+      const proprietaire = maitre ? componentOwner(maitre) : null;
+      if (!proprietaire) continue;
+      if (!modeles.has(proprietaire.id)) {
+        let definitions: ComponentPropertyDefinitions = {};
+        try { definitions = champDuNoeud<ComponentPropertyDefinitions>(proprietaire, 'componentPropertyDefinitions') ?? {}; } catch { definitions = {}; }
+        modeles.set(proprietaire.id, extractContractPropertyModel(definitions, []));
+      }
+      if (Object.keys((modeles.get(proprietaire.id) as ContractPropertyModel).props).length === 0) continue;
+      lues.push({ instance, proprietaire: proprietaire.id, identite: identiteDe(instance, proprietaire.id, variant) });
+    }
+
+    const prises = new Set<OccurrenceExposee>();
+    const sansHomologue: typeof lues = [];
+    const creer = (lue: (typeof lues)[number]) => {
+      const occurrence: OccurrenceExposee = {
+        id: `occurrence-${occurrences.length}`,
+        calque: lue.instance.name,
+        modele: modeles.get(lue.proprietaire) as ContractPropertyModel,
+        parVariant: new Map([[variant.id, lue.instance]]),
+        ambigus: new Set(),
+        identites: new Set([lue.identite]),
+      };
+      proprietaireDe.set(occurrence.id, lue.proprietaire);
+      occurrences.push(occurrence);
+      parInstance.set(lue.instance.id, occurrence);
+    };
+    const poser = (occurrence: OccurrenceExposee, lue: (typeof lues)[number]) => {
+      prises.add(occurrence);
+      occurrence.parVariant.set(variant.id, lue.instance);
+      occurrence.identites.add(lue.identite);
+      parInstance.set(lue.instance.id, occurrence);
+    };
+    const anterieures = [...occurrences];
+    for (const lue of lues) {
+      const homologue = anterieures.find((o) => !prises.has(o) && o.identites.has(lue.identite));
+      if (homologue) poser(homologue, lue);
+      else sansHomologue.push(lue);
+    }
+    for (const lue of sansHomologue) {
+      const candidates = anterieures.filter((o) => !prises.has(o) && proprietaireDe.get(o.id) === lue.proprietaire);
+      const memeProprietaire = sansHomologue.filter((autre) => autre.proprietaire === lue.proprietaire);
+      if (candidates.length === 0) creer(lue);
+      else if (candidates.length === 1 && memeProprietaire.length === 1) poser(candidates[0], lue);
+      else for (const candidate of candidates) candidate.ambigus.add(variant.id);
+    }
+  }
+  return { variants, occurrences, parInstance };
+}
+
+/**
+ * La clé provisoire d'une liaison qui vit sous une instance exposée, ou
+ * `undefined` quand la liaison appartient au composant exporté.
+ */
+export function cleDeLOccurrence(
+  expositions: ExpositionsLues,
+): (node: SceneNode, figmaName: string) => string | undefined {
+  return (node, figmaName) => {
+    if (expositions.occurrences.length === 0) return undefined;
+    try {
+      let courant: BaseNode | null = champDuNoeud<BaseNode | null>(node, 'parent');
+      while (courant) {
+        const occurrence = expositions.parInstance.get(courant.id);
+        if (occurrence) return occurrence.modele.publicPropertyKeyByFigmaName.has(figmaName) ? handleDe(occurrence, figmaName) : undefined;
+        courant = champDuNoeud<BaseNode | null>(courant, 'parent');
+      }
+    } catch { return undefined; }
+    return undefined;
+  };
+}
+
+const copie = <T>(valeur: T): T => JSON.parse(JSON.stringify(valeur));
+
+function pousserUnePerte(canal: string[], point: PointACorriger): string {
+  const message = phraseDe(point);
+  canal.push(message);
+  noterLesParties(canal, point);
+  return noterSansNode(canal, message, 'agrege-sur-la-matrice');
+}
+
+const entre = (noms: readonly string[]) => noms.map((nom) => `« ${nom} »`);
+
+/**
+ * Décide les clés des props exposées et les pose dans `props`, avec leur
+ * `source`, puis dit ce que le contrat perd.
+ *
+ * Ordre : les props propres (déjà dans `props`), puis chaque occurrence dans
+ * l'ordre de l'arbre. Une clé déjà prise reçoit le préfixe du slot de
+ * l'instance, puis le plus petit suffixe libre à partir de 2.
+ *
+ * Rend la clé finale de chaque liaison, indexée par sa clé provisoire, et les
+ * messages de perte à ranger dans la projection.
+ */
+export function poserLesProprietesExposees(
+  props: Record<string, ContractProp>,
+  expositions: ExpositionsLues,
+  chemins: ReadonlyMap<ComponentNode, PublishedNodePaths>,
+  warnings: string[],
+): { cles: Map<string, string>; pertes: string[] } {
+  const cles = new Map<string, string>();
+  const pertes: string[] = [];
+  const prises = new Set(Object.keys(props));
+  const cheminDe = (occurrence: OccurrenceExposee, variant: ComponentNode): string[] | undefined => {
+    const instance = occurrence.parVariant.get(variant.id);
+    return instance ? chemins.get(variant)?.get(instance.id) : undefined;
+  };
+
+  for (const occurrence of expositions.occurrences) {
+    const reference = expositions.variants.find((variant) => cheminDe(occurrence, variant));
+    const slotPath = reference ? cheminDe(occurrence, reference) : undefined;
+    if (!slotPath) continue;
+    const publiees: string[] = [];
+    for (const [figmaName, cle] of occurrence.modele.publicPropertyKeyByFigmaName) {
+      const prop = occurrence.modele.props[cle];
+      if (!prop) continue;
+      let finale = cle;
+      if (prises.has(finale)) {
+        const prefixee = normalizePropKey([...slotPath, cle].join('-'));
+        finale = prefixee;
+        for (let suffixe = 2; prises.has(finale); suffixe += 1) finale = `${prefixee}${suffixe}`;
+      }
+      prises.add(finale);
+      definePropOn(props, finale, { ...copie(prop), source: { slotPath: [...slotPath], prop: cle } } as ContractProp);
+      cles.set(handleDe(occurrence, figmaName), finale);
+      publiees.push(finale);
+    }
+
+    const sansExposition: string[] = [];
+    const deplaces: string[] = [];
+    for (const variant of expositions.variants) {
+      if (occurrence.ambigus.has(variant.id)) { deplaces.push(variant.name); continue; }
+      if (!occurrence.parVariant.has(variant.id)) { sansExposition.push(variant.name); continue; }
+      const chemin = cheminDe(occurrence, variant);
+      if (chemin && JSON.stringify(chemin) !== JSON.stringify(slotPath)) deplaces.push(variant.name);
+    }
+    for (const cle of publiees) {
+      if (sansExposition.length > 0) {
+        pertes.push(pousserUnePerte(warnings, {
+          titre: `L’instance « ${occurrence.calque} » n’est pas exposée dans les variants suivants :`,
+          elements: entre(sansExposition),
+          impact: `La propriété « ${cle} » ne peut pas piloter cette instance dans ces variants.`,
+          action: 'Exposez cette instance dans chaque variant, puis réexportez.',
+          famille: 'proprietes',
+          contractPath: `props.${cle}`,
+        }));
+      }
+      if (deplaces.length > 0) {
+        pertes.push(pousserUnePerte(warnings, {
+          titre: `L’instance « ${occurrence.calque} » n’a pas la même place dans les variants suivants :`,
+          elements: entre(deplaces),
+          impact: `La propriété « ${cle} » garde la source du premier variant, qui peut ne pas désigner cette instance dans ces variants.`,
+          action: 'Donnez à cette instance le même nom et la même place dans chaque variant, puis réexportez.',
+          famille: 'proprietes',
+          contractPath: `props.${cle}`,
+        }));
+      }
+    }
+  }
+  return { cles, pertes };
+}
+
+/** Remplace les clés provisoires des liaisons et des valeurs appliquées ; une clé sans prop publiée disparaît. */
+export function reecrireLesCles(
+  liaisons: Array<{ prop: string }>,
+  appliquees: Map<string, Record<string, string | boolean>>,
+  cles: ReadonlyMap<string, string>,
+): Array<{ prop: string }> {
+  const sortie: Array<{ prop: string }> = [];
+  for (const liaison of liaisons) {
+    if (!liaison.prop.includes('\u0000')) { sortie.push(liaison); continue; }
+    const finale = cles.get(liaison.prop);
+    if (finale) { liaison.prop = finale; sortie.push(liaison); }
+  }
+  for (const [variant, valeurs] of appliquees) {
+    const renommees: Record<string, string | boolean> = {};
+    for (const [cle, valeur] of Object.entries(valeurs)) {
+      if (!cle.includes('\u0000')) { definePropOn(renommees as never, cle, valeur as never); continue; }
+      const finale = cles.get(cle);
+      if (finale) definePropOn(renommees as never, finale, valeur as never);
+    }
+    appliquees.set(variant, renommees);
+  }
+  return sortie;
+}
+
+/** Les props telles que la 14.0 les publie : une copie sans `source`. */
+export function projeterEn14(props: Record<string, ContractProp>): Record<string, ContractProp> {
+  const sortie: Record<string, ContractProp> = {};
+  for (const [cle, prop] of Object.entries(props)) {
+    const { source: _source, ...reste } = prop as ContractProp & { source?: unknown };
+    definePropOn(sortie, cle, reste as ContractProp);
+  }
+  return sortie;
 }

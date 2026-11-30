@@ -177,8 +177,25 @@ et la cible native (`visible`, `characters`, `mainComponent`). Chaque
 `variants[].bindings` référence cette définition et conserve le `nodeId` exact
 du calque dans ce variant. Les internes d'une dépendance composée restent dans
 son contrat. Le moteur 14.0 lit les propriétés propres du Component ou du
-Component Set sélectionné. La surface exposée de la 15.0 préparée suit la
-section « Pièces internes ». Deux règles auto-détectées :
+Component Set sélectionné, puis celles de chaque instance exposée de ses
+variants. Les props propres gardent leur clé. Les instances exposées se lisent
+dans l'ordre de l'arbre publié : la première qui présente une clé la garde, et
+une instance suivante dont la clé est déjà prise reçoit le préfixe de son slot
+(`segment-2` et `selected` donnent `segment2Selected`), puis le plus petit
+suffixe entier libre à partir de 2. Un hôte qui a son propre axe `size` garde
+`size`, et l'axe exposé de `.sizeWrapperButton` devient `sizewrapperbuttonSize`.
+Deux occurrences du même set comptent comme deux instances, et une même
+instance garde sa clé dans tous les variants. Une instance exposée dans une
+partie des variants publie ses props ; une perte (`UCM_PORTABLE_PROJECTION_WARNING`,
+`contractPath` `props.<clé>`) nomme les variants sans exposition. Quand deux
+poses du même composant changent de nom ou de place entre variants sans que rien
+ne dise laquelle est laquelle, la source du premier variant reste et une perte
+nomme les variants ambigus : aucun appariement par ordre, par rang ou par
+apparence. La `source` de ces props (chemin de slots de l'instance et clé
+publique du propriétaire ciblé, §« Pièces internes ») ne fait pas partie de la
+14.0 : le moteur la garde en interne et la publication l'omet. La surface
+exposée de la 15.0 préparée suit la section « Pièces internes ». Deux règles
+auto-détectées :
 
 - *Convention State* : un axe `State`, `States`, `État` ou `Etat` décrit des états d'interaction
   dérivés du runtime (hover, focus…), pas des choix d'API, il est donc **exclu
@@ -1196,10 +1213,8 @@ acceptée, et une collision ou une propriété rejetée ne réapparaît pas sous
 nom brut. Les valeurs portables sont celles de `VARIANT`, `BOOLEAN`, `TEXT` et
 d'un `INSTANCE_SWAP` dont le composant peut être nommé. `SLOT` est omis : son
 contenu libre n'est pas une valeur qu'un développeur peut reconstruire depuis ce
-champ. Pour une dépendance, le moteur lit d'abord les propriétés de son owner,
-puis celles de l'unique occurrence exposée qui appartient au wrapper élu lors de
-l'export autonome ; zéro ou plusieurs occurrences rendent ce complément
-indécidable et il est omis, sans choisir la première.
+champ. Pour une dépendance, le moteur lit les propriétés de son owner ; les
+props de ses instances exposées n'entrent pas dans `args`.
 
 Le **relevé positionnel nu** suit la visibilité **effective** de l'instantané :
 le calque et tous ses parents jusqu'à la racine du composant exporté doivent
@@ -1299,14 +1314,11 @@ texte de maquette en forme de référence n'est pas un token. Ce qu'il ne sait p
 lire, il l'omet. En contrepartie, `args` est publié comme un **sous-ensemble**,
 et voici ce qu'il ne sait structurellement pas porter :
 
-- une prop d'une dépendance portée par son wrapper de dimensions quand Figma
-  n'expose pas exactement une occurrence de ce wrapper : zéro ou plusieurs, la
-  provenance est indécidable et toutes les props du wrapper s'omettent, là où
-  `props` continue de les publier, la fusion portant sur les définitions, qui ne
-  dépendent d'aucune occurrence ;
+- une prop qu'une dépendance tient d'une de ses instances exposées : `args` ne
+  porte que les props propres de son owner ;
 - une prop d'une dépendance dont l'owner n'a pas été indexé par le relevé de
   composition : `args` se tait plutôt que de répondre depuis une surface
-  reconstruite à la volée, qui ignorerait le wrapper ;
+  reconstruite à la volée ;
 - une prop d'icône synthétique (`iconLeftName`), fabriquée par les règles `@icons`
   sans component property Figma derrière : aucune valeur ne peut entrer dans
   `args`, ce qui est précisément la raison d'être de `swaps` ;

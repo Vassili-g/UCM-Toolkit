@@ -1124,7 +1124,6 @@ test('scanComposedMatrix indexe la surface directe sans élire une instance', as
   const scan = await scanComposedMatrix([root], root, new Set(['branch']));
   const surface = scan.propertySurfaces.get(branchOwner.id);
 
-  assert.equal(surface?.wrapperOwnerId, undefined);
   assert.deepEqual(Object.keys(surface?.props ?? {}).sort(), ['mode']);
 });
 

@@ -465,7 +465,9 @@ les deux évite au consommateur d'avoir à inverser une normalisation qui perd d
 l'information.
 
 **La surface publique du composant.** Le moteur 14.0 lit l'API propre du Component ou du Component Set sélectionné.
-Il n'élit aucune instance pour compléter cette API. La surface exposée de la
+Il y ajoute les props de chaque instance exposée des variants, avec les clés et
+les pertes que décrit [FORMAT.md, 1. Props](../../docs/format/FORMAT.md#1-props) ;
+la `source` de ces props reste interne. La surface exposée de la
 15.0 préparée est décrite dans
 [FORMAT.md](../../docs/format/FORMAT.md#pièces-internes-150-préparée).
 

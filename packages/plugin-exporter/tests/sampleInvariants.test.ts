@@ -221,69 +221,6 @@ test('le contenu rendu suit la visibilité effective sans effacer les valeurs fa
   }]);
 });
 
-test('seul le wrapper élu complète la surface, sans collision ni premier arbitraire', () => {
-  const directDefinitions = {
-    'Mode#1:1': { type: 'BOOLEAN', defaultValue: true },
-  } as ComponentPropertyDefinitions;
-  const wrapperDefinitions = {
-    'Scale#2:1': { type: 'VARIANT', variantOptions: ['S', 'L'], defaultValue: 'S' },
-    'Mode#2:2': { type: 'BOOLEAN', defaultValue: false },
-  } as ComponentPropertyDefinitions;
-  const directOwner = owner('branch-owner', 'Branch', directDefinitions);
-  const wrapperOwner = owner('wrapper-owner', 'Wrapper', wrapperDefinitions);
-  const unrelatedOwner = owner('unrelated-owner', 'Internal', {
-    'Noise#3:1': { type: 'BOOLEAN', defaultValue: false },
-  } as ComponentPropertyDefinitions);
-  const elected = instance('wrapper', 'Wrapper calque', {
-    'Scale#2:1': { type: 'VARIANT', value: 'L' },
-    'Mode#2:2': { type: 'BOOLEAN', value: false },
-  });
-  const unrelated = instance('internal', 'Internal calque', {
-    'Noise#3:1': { type: 'BOOLEAN', value: true },
-  });
-  const branch = instance('branch', 'Branch calque', {
-    'Mode#1:1': { type: 'BOOLEAN', value: true },
-  }, [], { exposedInstances: [unrelated, elected] });
-  const dependency = { component: 'Branch', figmaLayer: 'Branch calque' };
-  const surface: DependencyPropertySurface = {
-    ...buildContractPropertySurface(directDefinitions, wrapperDefinitions, []),
-    wrapperOwnerId: wrapperOwner.id,
-  };
-  const mains = new Map([
-    ['branch', master('branch-main', 'Branch', directOwner)],
-    ['wrapper', master('wrapper-main', 'Wrapper', wrapperOwner)],
-    ['internal', master('internal-main', 'Internal', unrelatedOwner)],
-  ]);
-
-  const unique = sampleOf(
-    componentRoot([branch]),
-    new Map([['branch', dependency]]),
-    mains,
-    new Map(),
-    new Map([[directOwner.id, surface]]),
-  );
-  assert.deepEqual(unique.composes?.[0].args, { mode: true, scale: 'l' });
-
-  const duplicate = instance('wrapper-2', 'Wrapper calque 2', {
-    'Scale#2:1': { type: 'VARIANT', value: 'S' },
-  });
-  (duplicate as unknown as { parent: BaseNode }).parent = branch;
-  (branch as unknown as { exposedInstances: readonly InstanceNode[] }).exposedInstances = [
-    elected,
-    duplicate,
-  ];
-  mains.set('wrapper-2', master('wrapper-main-2', 'Wrapper', wrapperOwner));
-
-  const ambiguous = sampleOf(
-    componentRoot([branch]),
-    new Map([['branch', dependency]]),
-    mains,
-    new Map(),
-    new Map([[directOwner.id, surface]]),
-  );
-  assert.deepEqual(ambiguous.composes?.[0].args, { mode: true });
-});
-
 test('un SLOT coupe toute comparaison positionnelle de remplacement', async () => {
   const nestedGlyph = instance('glyph', 'GlyphB', {}, [], {
     getMainComponentAsync: async () => standaloneMaster('glyph-main', 'GlyphA'),

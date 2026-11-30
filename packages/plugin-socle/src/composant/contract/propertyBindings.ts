@@ -23,6 +23,9 @@ export type PropertyBindingScan = {
   applied: AppliedPropertyValues;
 };
 
+/** La clé provisoire d'une prop d'instance exposée pour un calque qui vit sous cette instance. */
+export type CleSousUneExposition = (node: SceneNode, figmaName: string) => string | undefined;
+
 /**
  * Ce que la maquette montre pour une cible native, ou `undefined`.
  *
@@ -66,13 +69,9 @@ function* pathFrom(node: SceneNode, root: ComponentNode): Generator<void, string
  * le modèle construit depuis `componentPropertyDefinitions`.
  */
 export function extractPropertyBindings(
-  matrix: VariantMatrix,
-  publicKeyByFigmaName: ReadonlyMap<string, string>,
-  warnings: string[],
-  composed: ComposedInstances = new Map(),
-  mainByInstanceId: ReadonlyMap<string, ComponentNode> = new Map(),
+  ...parametres: Parameters<typeof extractPropertyBindingsParEtapes>
 ): PropertyBindingScan {
-  const calcul = extractPropertyBindingsParEtapes(matrix, publicKeyByFigmaName, warnings, composed, mainByInstanceId);
+  const calcul = extractPropertyBindingsParEtapes(...parametres);
   let etape = calcul.next();
   while (!etape.done) etape = calcul.next();
   return etape.value;
@@ -85,6 +84,7 @@ export function* extractPropertyBindingsParEtapes(
   warnings: string[],
   composed: ComposedInstances = new Map(),
   mainByInstanceId: ReadonlyMap<string, ComponentNode> = new Map(),
+  cleSousUneExposition?: CleSousUneExposition,
 ): Generator<void, PropertyBindingScan> {
   const bindings: ExtractedPropertyBinding[] = [];
   const applied: AppliedPropertyValues = new Map();
@@ -106,7 +106,7 @@ export function* extractPropertyBindingsParEtapes(
         yield;
         const figmaPropName = references[target];
         if (!figmaPropName) continue;
-        const prop = publicKeyByFigmaName.get(figmaPropName);
+        const prop = cleSousUneExposition?.(node, figmaPropName) ?? publicKeyByFigmaName.get(figmaPropName);
         if (!prop) {
           const marker = `${figmaPropName}\u0000${target}`;
           if (!unresolved.has(marker)) {

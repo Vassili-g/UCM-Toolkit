@@ -29,7 +29,13 @@ import { TAGS_D_INTENTION } from '../contract/rulesModel';
 import { extractStructure } from '../contract/extractStructure';
 import { collidingVariantAxes, extractContractPropertyModel } from '../contract/parsers';
 import type { ContractPropertyModel } from './proprietesEtEtats';
-import { buildContractPropertySurface } from '../contract/propertySurface';
+import {
+  buildContractPropertySurface,
+  cleDeLOccurrence,
+  lireLesExpositions,
+  poserLesProprietesExposees,
+  reecrireLesCles,
+} from '../contract/propertySurface';
 import { mergeBooleanDescriptions } from '../contract/mergeBooleanDescriptions';
 import { mergeEnumDefaults } from '../contract/mergeEnumDefaults';
 import { extractPropertyBindingsParEtapes } from '../contract/propertyBindings';
@@ -385,9 +391,12 @@ export async function calculerLAnalyse(
 
   const propertySurface = buildContractPropertySurface(
     componentSet.componentPropertyDefinitions,
-    undefined,
     warnings,
     propertyModel,
+  );
+  const expositions = lireLesExpositions(
+    matrix.variants.map((entry) => entry.component),
+    mainByInstanceId,
   );
   const props = propertySurface.props;
   // Aucune prop `icon` n'existe encore : `mergeIconRules` les ajoute plus loin,
@@ -407,13 +416,15 @@ export async function calculerLAnalyse(
   reporterLocalisations(stateNotices, warnings);
   warningCursor = warnings.length;
 
-  const { bindings: propertyBindings, applied: appliedByVariant } = await calculerParTranches(extractPropertyBindingsParEtapes(
+  const { bindings: liaisonsLues, applied: appliedByVariant } = await calculerParTranches(extractPropertyBindingsParEtapes(
     matrix,
     publicPropertyKeyByFigmaName,
     warnings,
     composed,
     mainByInstanceId,
+    cleDeLOccurrence(expositions),
   ));
+  let propertyBindings = liaisonsLues;
   markProjectionWarningsSince(warningCursor);
   warningCursor = warnings.length;
 
@@ -460,6 +471,13 @@ export async function calculerLAnalyse(
   addProjectionWarnings(extracted.warnings);
   warnings.push(...extracted.notices);
   reporterLocalisations(extracted.notices, warnings);
+  warningCursor = warnings.length;
+
+  // Les clés des props exposées se décident ici : le préfixe d'une clé est le
+  // slot publié de l'instance, que l'extraction vient de rendre.
+  const exposees = poserLesProprietesExposees(props, expositions, extracted.exactPathsByVariant, warnings);
+  propertyBindings = reecrireLesCles(propertyBindings, appliedByVariant, exposees.cles) as typeof propertyBindings;
+  markProjectionWarningsSince(warningCursor);
   warningCursor = warnings.length;
 
   // La documentation issue des règles s'accroche aux props de même nature, et
