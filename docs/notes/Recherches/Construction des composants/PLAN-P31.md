@@ -7,6 +7,7 @@ Ce plan suit la piste P31 de `docs/notes/Recherches/Evolutions globales/pistes.j
 - Les essais emploient des composants inventés ou les captures de `_local/recettes/` ; aucune donnée du client n'entre dans un fichier suivi par Git.
 - Toute liaison dont la cible n'est pas exacte et unique devient une question.
 - Aucun lot de code ne commence avant la case 3.1.
+- L'interface se conçoit après la validation du cadrage fonctionnel (1.3), en plusieurs allers-retours de maquettes HTML avec le mainteneur. Une seule maquette ne suffit jamais à valider l'étape 2.
 
 ## Étape 1. Mesure et conception
 
@@ -17,8 +18,8 @@ Ce plan suit la piste P31 de `docs/notes/Recherches/Evolutions globales/pistes.j
 
 ## Étape 2. Interface
 
-- [ ] 2.1 Maquette de l'expérience « Relier le composant », sur la galerie réelle, en sombre : réglage de l'étape 1 en agnostique, question par emplacement, aperçu sur variantes contrastées, liste par variante, et le même écran en full UCM.
-- [ ] 2.2 (mainteneur). Valider la maquette. Sans validation, la Préparation et les corrections actuelles restent, et seuls les gains de précision de la section 8 se livrent (décision Q7).
+- [ ] 2.1 Maquettes HTML de la construction et de « Relier le composant », sur la galerie réelle, en sombre, en plusieurs tours : chaque tour compare des formes (carte d'entrée, parcours, onglet ou autre), reçoit les retours du mainteneur et donne le tour suivant. Elles couvrent le réglage de l'étape 1 en agnostique, la question par emplacement, l'aperçu sur variantes contrastées, la liste par variante, et le même écran en full UCM.
+- [ ] 2.2 (mainteneur). Valider la maquette du dernier tour. Sans validation, la Préparation et les corrections actuelles restent, et seuls les gains de précision de la section 8 se livrent (décision Q7).
 
 ## Étape 3. Implémentation
 
