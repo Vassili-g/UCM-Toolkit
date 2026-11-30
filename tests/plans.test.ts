@@ -179,6 +179,20 @@ test('etapesEnCours : un lot fait et un lot prêt, ou un lot en cours ; elle nom
   ]);
 });
 
+test('etapesEnCours : sans étape commencée, la première étape qui a un lot prêt est en cours', () => {
+  const plan = [
+    '## Étape 1. Finie',
+    '- [x] 1.1 (aaaaaaa). Fait.',
+    '- [ ] 1.2 (mainteneur). Capturer.',
+    '## Étape 2. Suivante',
+    '- [ ] 2.1 Prêt.',
+    '- [ ] 2.2 Dépend de : 2.1.',
+    '## Étape 3. Plus loin',
+    '- [ ] 3.1 Prêt aussi.',
+  ].join('\n');
+  assert.deepEqual(etapesEnCours(lireLePlan(plan)), [{ groupe: 'Étape 2. Suivante', faits: 0, total: 2, prets: ['2.1'] }]);
+});
+
 test('lotsEnCours ne rend que les lots dont une partie des sous-lots est cochée', () => {
   assert.deepEqual(lotsEnCours(lotsDuPlan), [{ numero: '2.2', faits: 1, total: 3 }]);
   assert.deepEqual(lotsEnCours(lireLePlan(['- [ ] 1 A.', '  - [x] 1a Un.', '  - [x] 1b Deux.', '- [ ] 2 B.', '  - [ ] 2a Un.'].join('\n'))), []);
