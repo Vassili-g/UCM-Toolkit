@@ -2,6 +2,30 @@
 
 Cette révision remplace la solution de l'[analyse des pistes](./ANALYSE-DES-PISTES.md) (section 3) après sa [critique](./CRITIQUE-DE-L-ANALYSE.md). Elle tient compte de l'usage réel des composants, relevé dans les deux applications. La liste nominative, les occurrences et le calcul vivent dans `_local/recreation-composants/occurrences/` (`PRIORITE.md`, `OCCURRENCES-AVEC-ANTD.md`, `FIGMA-CONTRE-CODE.md`) ; ce document n'en garde que des rangs, des nombres et des noms génériques.
 
+## Résultats et mesures
+
+Documents d'audit, dans ce dossier :
+
+| Document | Ce qu'il établit |
+|---|---|
+| [ANALYSE-DES-PISTES.md](./ANALYSE-DES-PISTES.md) | chaque piste jugée, avec ses sources web, et la première solution |
+| [CRITIQUE-DE-L-ANALYSE.md](./CRITIQUE-DE-L-ANALYSE.md) | les failles de l'analyse, le recalcul en trois jeux d'hypothèses, le seuil de rentabilité |
+| ce document | la solution retenue (décision Q22), la priorité et les essais |
+| [RECHERCHE-CONSTRUCTION-DES-COMPOSANTS.md](./RECHERCHE-CONSTRUCTION-DES-COMPOSANTS.md), sections 6 et 6 bis | la mesure de la Préparation sur un Button relié, puis dessiné en dur |
+
+Mesures locales, qui portent des noms du client et restent hors du dépôt. `_local/recreation-composants/README.md` donne chaque commande à relancer et ce qu'elle écrit.
+
+| Mesure | Commande, depuis la racine du dépôt | Résultat |
+|---|---|---|
+| Occurrences JSX des composants de la bibliothèque | `node _local/recreation-composants/occurrences/occurrences.cjs` | `OCCURRENCES.md` |
+| Les mêmes, avec Ant Design posé en direct | `node _local/recreation-composants/occurrences/occurrences-avec-antd.cjs` | `OCCURRENCES-AVEC-ANTD.md` |
+| Library Figma contre code | `node _local/recreation-composants/occurrences/figma-contre-code.cjs` | `FIGMA-CONTRE-CODE.md` |
+| Priorité pondérée | `node _local/recreation-composants/occurrences/priorite.cjs` | `PRIORITE.md` |
+| Icônes employées, par style | `node _local/p32/releve-icones/releve.cjs depots`, puis `agreger.cjs` | `_local/p32/releve-icones/RELEVE.md` |
+| Préparation sur une capture | depuis `packages/plugin-architect` : `npx tsx ../../_local/recettes/mesure-dur.ts <capture.json>` | section 6 bis de la recherche |
+
+Le chrono du pilote (essais P2 à P4) se note dans le registre de P30 quand il existera, et dans `_local/recreation-composants/chronos.md` d'ici là.
+
 ## 1. Ce qui change
 
 - Le gain principal vient du périmètre et de l'ordre, pas d'un outil. Recréer d'abord les composants qui comptent retire environ 60 h de la première vague, sans une ligne de code.
