@@ -196,7 +196,7 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
   - Documents : FORMAT.md §3 et « Composition et dépendances », `packages/plugin-exporter/SPEC.md` (table « Quelles propriétés publiées reçoivent une règle »), `packages/plugin-architect/SPEC.md`.
   - Commandes : `npm run test --workspace @ucm-kit/core`, `node scripts/run-tests.cjs`, `npm run test:paquet -- socle`, `npm run test:paquet -- architect`.
   - Dépend de : 0.6, 0.7, 0.12, 2.2. Agent : `implementeur-exigeant`.
-- [x] 4.2 Clés des props exposées (§2.5, F23). (7c92a031)
+- [x] 4.2 Clés des props exposées (§2.5, F23). (45dd0ac3)
   - Objectif : les props propres gardent leur clé ; les instances exposées se lisent dans l'ordre de l'arbre publié ; une clé déjà prise reçoit le préfixe du slot, puis le plus petit suffixe libre ; `source.prop` garde la clé publique. Le traitement de l'axe propagé du wrapper se retire, et les collisions réelles restent signalées.
   - Fichiers : `packages/plugin-socle/src/composant/contract/propertySurface.ts` et son diagnostic.
   - Tests d'abord : un hôte à axe `size` donne `size` et `sizewrapperbuttonSize` (A11) ; deux instances exposées du même set donnent `selected` et `segment2Selected` ; une instance exposée dans une partie des variants publie ses props et une perte L6 ; aucun « renommez l'une des deux » pour un axe exposé.
