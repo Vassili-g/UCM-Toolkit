@@ -117,16 +117,16 @@ export class LiaisonsDesMaitres {
   }
 
   /**
-   * `composant-principal` quand le layer homologue du maître lie ce champ à cette variable, `instance` sinon, un homologue introuvable
-   * compris. `calque` est le calque que la liaison porte quand ce n'est pas celui de la surcharge : un calque lu sous l'instance.
+   * `composant-principal` si l'homologue lie la même variable, `instance` si sa liaison diffère.
+   * `calque` désigne le porteur sous l'instance quand la liaison ne vient pas d'une surcharge relevée.
    */
-  async provenance(maitre: NoeudLu, idDeLInstance: string, liaison: LiaisonLue, calque: string | undefined = liaison.surcharge?.id): Promise<'composant-principal' | 'instance'> {
+  async provenance(maitre: NoeudLu, idDeLInstance: string, liaison: LiaisonLue, calque: string | undefined = liaison.surcharge?.id): Promise<NonNullable<LiaisonLue['provenance']>> {
     let homologue: NoeudLu | undefined = maitre;
     if (calque !== undefined) {
       const id = identifiantDansLeMaitre(idDeLInstance, calque);
       homologue = id === null ? undefined : (await this.calquesDe(maitre)).get(id);
     }
-    if (!homologue) return 'instance';
+    if (!homologue) return 'homologue-introuvable';
     return (await this.liaisonsDe(maitre, homologue)).get(cleDeLiaison(liaison)) === liaison.variable.id ? 'composant-principal' : 'instance';
   }
 }

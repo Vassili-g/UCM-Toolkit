@@ -3,7 +3,7 @@ import { natureDuChamp } from '../referentiel/architecture.js';
 import { formeReconnue } from '../referentiel/reconnaissance.js';
 import type { CatalogueDeReference } from './catalogue.js';
 import type { Constat } from './constat.js';
-import { axesDesProprietes, axesDuReleve, axesDuReleveParEtapes, constatDuComposant, estUnePieceInterne, memeValeurDAxe, roleDesTokensPourLesValeurs, tokensDuComposantParEtapes, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
+import { axesDesProprietes, axesDuReleve, axesDuReleveParEtapes, constatDuComposant, estLaFamilleCouleur, estLaFamilleTaille, estUnePieceInterne, memeValeurDAxe, roleDesTokensPourLesValeurs, tokensDuComposantParEtapes, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
 import type { ReleveDeComposant, VariantLu, WrapperLu } from './releve.js';
 
 function* tokenDuVariant(
@@ -210,6 +210,38 @@ function estUnePaletteHorsRegistre(token: TokenDuComposant, nomsDeLayers: Readon
   return token.lecture.some((segment) => segment.role === 'element' && !nomsDeLayers.has(formeReconnue(segment.segment)));
 }
 
+/** Une valeur déclarée peut manquer sur le canvas ou appartenir à plusieurs axes. */
+function* valeursDeVariantParNom(releve: ReleveDeComposant): Generator<void, Map<string, boolean | null>> {
+  const valeursLues = new Map<string, Set<string>>();
+  for (const variant of releve.variants) {
+    for (const [nom, valeur] of Object.entries(variant.valeurs)) {
+      yield;
+      const lues = valeursLues.get(nom) ?? new Set<string>();
+      lues.add(formeReconnue(valeur));
+      valeursLues.set(nom, lues);
+    }
+  }
+  const valeurs = new Map<string, boolean | null>();
+  for (const axe of releve.proprietes) {
+    if (axe.type !== 'VARIANT') continue;
+    for (const valeur of new Set(axe.valeurs ?? [])) {
+      yield;
+      const cle = formeReconnue(valeur);
+      valeurs.set(cle, valeurs.has(cle) ? null : valeursLues.get(axe.nom)?.has(cle) ?? false);
+    }
+  }
+  return valeurs;
+}
+
+/** Un chemin groupé par variant réserve Size et Color à la famille du token. */
+function valeurDuTokenGroupe(token: TokenDuComposant): string | undefined {
+  const [, valeur, groupe, famille, propriete] = token.segments;
+  if (token.segments.length !== 5 || !valeur.trim() || !groupe.trim() || !propriete.trim()) return undefined;
+  if (token.variable.type === 'FLOAT' && estLaFamilleTaille(famille)) return formeReconnue(valeur);
+  if (token.variable.type === 'COLOR' && estLaFamilleCouleur(famille)) return formeReconnue(valeur);
+  return undefined;
+}
+
 /** Ce que la lecture d'un token dit de ses variants : aucun variant ne le porte, et les wrappers qui portent les rôles que l'hôte n'a pas. */
 interface LectureDuToken {
   readonly sansVariant: boolean;
@@ -391,14 +423,24 @@ export function* controlerOublisParEtapes(releve: ReleveDeComposant, catalogue: 
   }
   const cascade = yield* constatDeLaCascade(releve, catalogue, lectures);
   if (cascade) constats.push(cascade);
+  const wrappersDuReleve = new Set(releve.wrappers ?? []);
+  let valeursDeVariant: Map<string, boolean | null> | undefined;
   for (const token of tokens) {
     yield;
-    // Un nom que la grammaire ne lit pas ne se compare à aucun variant : le designer le renomme ou ignore le constat (Q-F5-8).
-    if (!token.lecture.length) {
+    let lecture = lectures.get(token);
+    if (!lecture) {
+      const valeur = valeurDuTokenGroupe(token);
+      if (valeur !== undefined) {
+        valeursDeVariant ??= yield* valeursDeVariantParNom(releve);
+        const portee = valeursDeVariant.get(valeur);
+        if (typeof portee === 'boolean') lecture = { sansVariant: !portee, wrappers: wrappersDuReleve };
+      }
+    }
+    if (!lecture) {
       constats.push(constatDuComposant('C32', 'tokens', 'verifier', token.variable.cle, { token: token.variable.nom, motif: 'nom-illisible' }));
       continue;
     }
-    const { sansVariant, wrappers: wrappersDuToken } = lectures.get(token)!;
+    const { sansVariant, wrappers: wrappersDuToken } = lecture;
     let liee = liees.has(token.variable.cle);
     for (const wrapper of wrappersDuToken) {
       if (liee) break;

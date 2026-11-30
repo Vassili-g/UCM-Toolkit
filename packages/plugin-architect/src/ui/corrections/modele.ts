@@ -256,6 +256,8 @@ function carteDe(cle: string, genre: Genre, section: SectionDeCorrections, ligne
     meta = [premiere.correction.cible.champ ?? ''];
   } else if (genre === 'library') {
     phrase = [TEXTES.ancienneLibrary.relier(identifiantsDeLayers.length, texte(faitsPremiers.library) ?? '')];
+    const mesures = constats.reduce((total, constat) => total + Number(constat.faits.mesuresDeContraste ?? 0), 0);
+    if (mesures > 0) meta = [TEXTES.ancienneLibrary.mesuresBloquees(mesures)];
   } else if (genre === 'alias') {
     phrase = [T.lier(texte(faitsPremiers.variable) ?? contexte.composant), { chemin: premiere.apres }];
     meta = [TEXTES.enMode(texte(faitsPremiers.mode) ?? '')];

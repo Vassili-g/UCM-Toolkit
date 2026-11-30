@@ -289,11 +289,11 @@ test('les couches par étapes conservent l’ordre des liaisons et des cibles di
       faits: { token: 'primitive', couche: 'primitives', champ: 'fills', calque: 'container' },
     },
     {
-      id: 'C20:alias:layer-alias:fills:0:v2', code: 'C20', type: 'corriger', famille: 'liaisons', variants: ['alias'], layers: ['layer-alias'],
+      id: 'C20:alias:v1:v2:couleur:theme', code: 'C20', type: 'corriger', famille: 'liaisons', variants: ['alias'], layers: ['layer-alias'],
       faits: { token: 'button/color/background', couche: 'layout', nature: 'couleur', admises: 'theme', cible: 'layout/color' },
     },
     {
-      id: 'C20:alias:layer-alias:fills:0:v0', code: 'C20', type: 'corriger', famille: 'liaisons', variants: ['alias'], layers: ['layer-alias'],
+      id: 'C20:alias:v1:v0:couleur:theme', code: 'C20', type: 'corriger', famille: 'liaisons', variants: ['alias'], layers: ['layer-alias'],
       faits: { token: 'button/color/background', couche: 'primitives', nature: 'couleur', admises: 'theme', cible: 'primitive' },
     },
   ];
@@ -428,6 +428,28 @@ test('C19 : un token d’un autre composant tenu sans changement par l’instanc
   assert.ok(codes(controlerMapping(r, autre)).includes('C19'));
 });
 
+test('C19 accepte le token de la dépendance posée et signale toujours celui d’un tiers', () => {
+  const r = releve('Hote');
+  r.variants = [variante('default', {}, 'v0', { champ: 'fills', nom: 'Retour', type: 'INSTANCE' })];
+  const [instance] = r.variants[0].layers;
+  instance.sorte = 'dependance';
+  instance.instanceDe = { cle: 'dep', nom: 'Navigation', distante: true, pilotee: null };
+  const liaison = instance.liaisons[0];
+  liaison.surcharge = { id: 'icone', nom: 'Icône', type: 'VECTOR' };
+  liaison.provenance = 'homologue-introuvable';
+
+  const propre = catalogueEtendu({ nom: 'Navigation/Color/foreground', collection: 'components' });
+  const tiers = catalogueEtendu({ nom: 'Message/Color/foreground', collection: 'components' });
+  assert.deepEqual(codes(controlerMapping(r, propre)), []);
+  assert.deepEqual(codes(controlerMapping(r, tiers)), ['C19']);
+
+  instance.sorte = 'detail';
+  assert.deepEqual(codes(controlerMapping(r, propre)), ['C19']);
+  instance.sorte = 'dependance';
+  liaison.provenance = 'instance';
+  assert.deepEqual(codes(controlerMapping(r, propre)), ['C19']);
+});
+
 test('C80 : un layer descendant d’une pièce interne prend la sorte de l’instance la plus proche', () => {
   const r = releve('Button');
   r.variants = [variante('default', {}, 'v0', { champ: 'topLeftRadius' })];
@@ -459,6 +481,27 @@ test('C80 ne dit rien d’un token de components, ni d’un fichier sans rôle d
   assert.deepEqual(codes(controlerCouches(r, libre)), []);
 });
 
+test('C20 regroupe les usages du même alias par calque et par variant', () => {
+  const r = releve('Repere');
+  const a = variante('default', {}, 'v0', { champ: 'width' });
+  const b = variante('large', {}, 'v0', { champ: 'width' });
+  r.variants = [a, b];
+  const [calque] = a.layers;
+  calque.liaisons.push({ ...calque.liaisons[0], champ: 'height' });
+  const catalogue = catalogueEtendu(
+    { nom: 'Repere/Size/width', collection: 'components', type: 'FLOAT', alias: 'v1' },
+    { nom: 'dimension/40', collection: 'primitives', type: 'FLOAT' },
+  );
+
+  const constats = controlerCouches(r, catalogue).filter(({ code }) => code === 'C20');
+
+  assert.deepEqual(codes(constats), ['C20']);
+  assert.deepEqual(constats[0].variants, [a.id, b.id]);
+  assert.deepEqual(constats[0].layers, [a.layers[0].id, b.layers[0].id]);
+  assert.equal(constats[0].faits.nombreDeCalques, 2);
+  assert.equal(constats[0].id, 'C20:alias:v0:v1:dimension:theme,layout,typography', 'l’identifiant ne dépend pas du premier layer lu');
+});
+
 test('C20 juge un token de components lié à un layer par la cible de ses alias', () => {
   const r = releve('TileLink');
   r.variants = [variante('default', {}, 'v0', { champ: 'width' })];
@@ -470,6 +513,27 @@ test('C20 juge un token de components lié à un layer par la cible de ses alias
   assert.deepEqual(codes(versPrimitive), ['C20']);
   assert.deepEqual(versPrimitive[0].faits, { token: 'TileLink/Size/width', couche: 'primitives', nature: 'dimension', admises: 'theme,layout,typography', cible: 'dimension/40' });
   assert.deepEqual(codes(controlerCouches(r, catalogueEtendu(lie('v1'), { nom: 'icon/size/xl', collection: 'components', type: 'FLOAT' }))), ['C20']);
+});
+
+test('C20 ne juge pas l’alias d’un token de la dépendance posée sans homologue', () => {
+  const r = releve('Hote');
+  r.variants = [variante('default', {}, 'v0', { champ: 'width', nom: 'Lien', type: 'INSTANCE' })];
+  const [instance] = r.variants[0].layers;
+  instance.sorte = 'dependance';
+  instance.instanceDe = { cle: 'dep', nom: 'TileLink', distante: true, pilotee: null };
+  const liaison = instance.liaisons[0];
+  liaison.surcharge = { id: 'cadre', nom: 'Cadre', type: 'FRAME' };
+  liaison.provenance = 'homologue-introuvable';
+  const catalogue = catalogueEtendu(
+    { nom: 'TileLink/Size/width', collection: 'components', type: 'FLOAT', alias: 'v1' },
+    { nom: 'dimension/40', collection: 'primitives', type: 'FLOAT' },
+  );
+  assert.deepEqual(codes(controlerCouches(r, catalogue)), []);
+  liaison.provenance = 'instance';
+  assert.deepEqual(codes(controlerCouches(r, catalogue)), ['C20']);
+  liaison.provenance = 'homologue-introuvable';
+  instance.sorte = 'detail';
+  assert.deepEqual(codes(controlerCouches(r, catalogue)), ['C20']);
 });
 
 test('C21 repère une liaison isolée parmi trois frères et tait un partage égal', () => {

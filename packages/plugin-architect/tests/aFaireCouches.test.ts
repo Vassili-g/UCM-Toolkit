@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { Constat } from '../src/messages/commun';
-import { carteDAFaire, type ContexteDAFaire } from '../src/ui/ignores/modele';
+import { carteDAFaire, cartesDAFaire, type ContexteDAFaire } from '../src/ui/ignores/modele';
 
 const contexte: ContexteDAFaire = {
   composant: 'TileLink',
@@ -30,4 +30,26 @@ test('un layer lié hors de components demande un token de components', () => {
 
 test('le layer racine d’un variant ne répète pas son nom dans le lieu', () => {
   assert.deepEqual(carteDAFaire(c20({ token: 'dimension/40', couche: 'primitives', nature: 'dimension', admises: 'layout' }), contexte).lieu, ['1 variant', PUCES_DU_VARIANT]);
+});
+
+test('la carte d’un alias partagé indique le nombre de layers concernés', () => {
+  const constat = c20({ token: 'TileLink/Size/width', couche: 'primitives', admises: 'layout', cible: 'dimension/40', nombreDeCalques: 3 }, 'l2');
+  assert.deepEqual(carteDAFaire(constat, contexte).lieu, ['1 variant', PUCES_DU_VARIANT, ', ', '3 layers concernés']);
+});
+
+test('C20 réunit les alias qui demandent la même correction de collection et garde chaque cible', () => {
+  const largeur = c20({ token: 'Panel/Size/width', couche: 'Primitives', admises: 'theme,layout', cible: 'dimension/40', nombreDeCalques: 3 });
+  const hauteur = { ...c20({ token: 'Panel/Size/height', couche: 'Primitives', admises: 'layout,theme', cible: 'dimension/20' }, 'l2'), id: 'C20:y' };
+  const couleur = { ...c20({ token: 'Panel/Color/background', couche: 'Primitives', admises: 'theme', cible: 'blue/500' }), id: 'C20:z' };
+  const liaison = { ...c20({ token: 'blue/600', couche: 'Primitives', admises: 'theme' }), id: 'C20:w' };
+  const cartes = cartesDAFaire([largeur, hauteur, couleur, liaison], contexte);
+  assert.equal(cartes.length, 3);
+  const [groupe] = cartes;
+  assert.deepEqual(groupe.groupe.map(({ id }) => id), ['C20:x', 'C20:y']);
+  assert.deepEqual(groupe.aSelectionner, ['v1', 'l2']);
+  assert.match(groupe.phrase, /2 alias.+Primitives/);
+  assert.deepEqual(groupe.faits, [{
+    libelle: 'Alias à modifier',
+    lignes: ['Panel/Size/width → dimension/40 (3 layers concernés)', 'Panel/Size/height → dimension/20'],
+  }]);
 });

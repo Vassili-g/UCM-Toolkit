@@ -1,5 +1,5 @@
 /** Comparaison des axes du composant avec les noms de ses variables de référence. */
-import { sorteDeLImbrique } from '../referentiel/composition.js';
+import { estUneDependance, sorteDeLImbrique } from '../referentiel/composition.js';
 import { reconnaitreLeChemin, type SegmentReconnu } from '../referentiel/grammaire.js';
 import { estLAxeDEtats, formeReconnue, termeReconnu } from '../referentiel/reconnaissance.js';
 import type { NomANormaliser } from '../referentiel/conventions.js';
@@ -13,7 +13,7 @@ import { REGISTRE_ETATS, REGISTRE_GROUPES, REGISTRE_ROLES, REGISTRE_TAILLES } fr
 import { collectionParCle, variableDuCatalogue, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
 import type { CodeDeConstat } from './codes.js';
 import type { Constat } from './constat.js';
-import type { ReleveDeComposant } from './releve.js';
+import type { LayerLu, LiaisonLue, ReleveDeComposant } from './releve.js';
 
 export type AxeDuComposant = RoleDAxe;
 export type ProprieteDAxe = ReleveDeComposant['proprietes'][number];
@@ -478,6 +478,15 @@ export function estLaProprieteArrondi(segment: string): boolean {
 export function estDuComposant(nom: string, jeu: string): boolean {
   const fin = nom.indexOf('/');
   return formeReconnue(fin < 0 ? nom : nom.slice(0, fin)) === formeReconnue(jeu);
+}
+
+/**
+ * Une liaison sans homologue dans le maître d'une dépendance posée, liée à un token de cette dépendance, vient de la dépendance et non
+ * de l'hôte : C19, C20 et C59 la traitent comme une liaison `composant-principal`. Une surcharge prouvée (`instance`) reste jugée.
+ */
+export function tenueParLaDependance(layer: Pick<LayerLu, 'sorte' | 'instanceDe'>, liaison: Pick<LiaisonLue, 'provenance'>, token: string): boolean {
+  return liaison.provenance === 'homologue-introuvable' && estUneDependance(layer.sorte)
+    && layer.instanceDe !== undefined && estDuComposant(token, layer.instanceDe.nom);
 }
 
 /**

@@ -35,9 +35,10 @@ export interface LiaisonLue {
   /**
    * `composant-principal` : la liaison vient du composant principal de l'instance, sans changement. `instance` : l'hôte la pose ou la change.
    * `style` : le style appliqué au calque (`textStyleId`, `fillStyleId`, `strokeStyleId`) lie ce champ à cette variable ; le calque ne l'a pas liée lui-même.
+   * `homologue-introuvable` : le calque cible ne correspond à aucun calque lu dans le composant principal.
    * Absente : l'origine n'est pas lue, la liaison se juge comme celle d'un layer de l'hôte.
    */
-  provenance?: 'composant-principal' | 'instance' | 'style';
+  provenance?: 'composant-principal' | 'instance' | 'style' | 'homologue-introuvable';
   /** La variable liée ne s'est pas lue : seul `variable.id` est sûr, `cle`, `nom` et `collection` sont vides. */
   illisible?: true;
   variable: {

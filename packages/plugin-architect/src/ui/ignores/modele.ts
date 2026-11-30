@@ -309,7 +309,7 @@ function accessibilite(constat: Constat, contexte: ContexteDAFaire): Contenu | n
   }
 }
 
-function precise(constat: Constat, contexte: ContexteDAFaire): Contenu | null {
+function precise(constat: Constat, contexte: ContexteDAFaire, groupe: readonly Constat[]): Contenu | null {
   const { faits } = constat;
   const noms = nomsDesVariants(constat, contexte);
   switch (constat.code) {
@@ -317,7 +317,19 @@ function precise(constat: Constat, contexte: ContexteDAFaire): Contenu | null {
       const [token, couche, cible] = [texte(faits.token) ?? '', texte(faits.couche) ?? '', texte(faits.cible)];
       const liste = (texte(faits.admises) ?? '').split(',').filter(Boolean);
       const admises = liste.length > 1 ? `${liste.slice(0, -1).join(', ')} ou ${liste[liste.length - 1]}` : liste.join('');
-      const lieu = lieuDe(constat, contexte);
+      if (cible && groupe.length > 1) {
+        return {
+          phrase: T.mauvaisesCibles(groupe.length, couche),
+          lieu: lieuDe(constat, contexte, { sansLayer: true }),
+          statut: T.mauvaisesCiblesStatut(admises),
+          faits: [{ libelle: T.aliasAModifier, lignes: groupe.map(({ faits }) =>
+            T.ligneDAlias(texte(faits.token) ?? '', texte(faits.cible) ?? '', nombre(faits.nombreDeCalques) ?? 0)) }],
+        };
+      }
+      const calques = nombre(faits.nombreDeCalques) ?? 0;
+      const lieu = calques > 1
+        ? lieuDe(constat, contexte, { sansLayer: true, apres: [T.layersConcernes(calques)] })
+        : lieuDe(constat, contexte);
       return cible
         ? { phrase: T.mauvaiseCible(token, cible, couche), lieu, statut: T.mauvaiseCibleStatut(admises) }
         : { phrase: T.mauvaiseCouche(token, couche), lieu, statut: T.mauvaiseCoucheStatut(admises) };
@@ -512,8 +524,13 @@ function liaisonOuNom(constat: Constat, contexte: ContexteDAFaire): Contenu | nu
         phrase: T.liaisonHorsDuComposant(T.proprieteDeFigma(texte(faits.champ) ?? ''), calqueDe(constat, contexte) ?? '', texte(faits.token) ?? '', texte(faits.couche) ?? ''),
         lieu: sansLayer, statut: T.liaisonHorsDuComposantStatut,
       };
-    case 'C86':
-      return { phrase: TL.sansCorrection(token(faits.ancienne), texte(faits.library)), lieu: surLeLayer, statut: null };
+    case 'C86': {
+      const ancienne = token(faits.ancienne);
+      const motif = texte(faits.motifRemplacement);
+      const phrase = motif ? TL.sansRemplacementUnique(ancienne, motif) : TL.sansCorrection(ancienne, texte(faits.library));
+      const mesures = nombre(faits.mesuresDeContraste);
+      return { phrase: mesures ? `${phrase} ${TL.mesuresBloquees(mesures)}` : phrase, lieu: surLeLayer, statut: null };
+    }
     case 'C43':
       return { phrase: T.sansRegles, lieu: TEXTES.variants.tous, statut: T.sansReglesStatut };
     case 'C45':
@@ -594,7 +611,7 @@ export function carteDAFaire(constat: Constat, contexte: ContexteDAFaire, groupe
   const section = SECTION_DE_LA_FAMILLE[constat.famille];
   const vu = constatDuGroupe(groupe);
   const aSelectionner = [...new Set(groupe.flatMap(layersASelectionner))];
-  const exacte = precise(vu, contexte);
+  const exacte = precise(vu, contexte, groupe);
   // Un layer masqué le dit avant le reste (Q-F3-1) : le designer ne cherche pas un layer qu'il ne voit pas.
   const masque = TC.masquage(calqueDe(vu, contexte) ?? '', texte(vu.faits.masque), texte(vu.faits.ancetre));
   if (exacte) return { constat, groupe, aSelectionner, section, faits: [], ...exacte, phrase: masque === '' ? exacte.phrase : `${masque} ${exacte.phrase}`, lieu: typeof exacte.lieu === 'string' ? (exacte.lieu === '' ? [] : [exacte.lieu]) : exacte.lieu };
@@ -614,9 +631,15 @@ export const estAFaire = (constat: Constat): boolean => constat.correction === u
  * La clé de groupe d'un constat C17 ou C24 sans correction ni question (D6) : le même code, le même champ peint, le même rôle lu, le même
  * rôle attendu et le même chemin de calque. `null` pour tout autre constat, qui garde sa carte. Un constat qui nomme un modèle ou des
  * homonymes a sa phrase propre et ne se groupe pas. Un C86 sans correction se groupe par ancienne variable, library nommée et chemin de
- * calque : la même liaison dans chaque variant fait une carte.
+ * calque : la même liaison dans chaque variant fait une carte. C20 réunit les alias qui visent la même collection et admettent les mêmes cibles.
  */
 function cleDeGroupe(constat: Constat, contexte: ContexteDAFaire): string | null {
+  if (constat.code === 'C20' && estAFaire(constat) && constat.limite !== true) {
+    const { cible, couche, admises } = constat.faits;
+    if (typeof cible === 'string' && cible && typeof couche === 'string' && couche && typeof admises === 'string' && admises) {
+      return JSON.stringify([constat.code, couche, admises.split(',').sort()]);
+    }
+  }
   if (constat.code === 'C86' && estAFaire(constat)) return JSON.stringify([constat.code, texte(constat.faits.ancienne), texte(constat.faits.library), cheminDuCalque(constat, contexte)]);
   if ((constat.code !== 'C17' && constat.code !== 'C24') || !estAFaire(constat) || constat.limite === true) return null;
   const { faits } = constat;

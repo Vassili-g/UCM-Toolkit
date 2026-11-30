@@ -34,13 +34,13 @@ Hypothèse à vérifier : C59 accepte tout layer dont le remplissage vise un for
 
 Les 73 constats portent sur 21 tokens distincts de `StressTest`, qui visent `Primitives` ou `Components` au lieu de `theme`, `layout` ou `typography`. La correction porte sur le token, pas sur chaque layer qui l'emploie. Un constat par token suffit, avec le nombre de layers concernés.
 
-### C32, sans forme attendue
+### C32, nom que le kit ne sait pas lire
 
-Les 66 tokens de `StressTest` de la library V2 placent le variant en deuxième position (`StressTest/Info/Divider/Size/height`). Le kit attend la famille de tokens (`size` ou `color`) en deuxième position (`StressTest/size/divider/info/height`, `FORMES_DES_CHEMINS.components` de `packages/kit/src/referentiel/architecture.ts`). Le constat dit « nom illisible » sans donner la forme attendue ni le nom proposé. Nomenclature pourrait proposer le renommage.
+La variable `StressTest/Info/Divider/Size/height` appartient à la collection `Components`. Le groupe `Size` rassemble des variables de taille. Le maître déclare `Info` comme valeur de `Variant`. Le mainteneur conserve ce rangement. Voir le [bilan P36](./BILAN-P36.md) pour le résultat du rejeu.
 
-### C49 et C50, « mode illisible »
+### C49 et C50, cause du contraste non mesuré
 
-Dans le rapport pris avant les corrections C86, 21 constats de contraste disaient « mode illisible ». Leur cause était une variable d'une ancienne library, que C86 signale maintenant. Le rapport suivant n'en garde qu'un. Un constat qui découle d'une autre cause doit renvoyer à elle.
+Le libellé « mode illisible » couvrait plusieurs causes. Le rejeu identifie deux variables inaccessibles. Une seule a un C86 portant la même clé. Les contours qui restent sans fond opaque demandent une vérification dans Figma.
 
 ## 4. Le constat à trancher
 
@@ -53,7 +53,7 @@ C24 attend le rôle `divider` pour un layer nommé `Divider`, lié à `StressTes
 3. Pour chaque constat mal dit, le texte écrit selon `.agents/skills/rediger-diagnostics-ucm/SKILL.md`, validé par le mainteneur.
 4. Rejouer les bancs de stress d'Architect, dont les attentes changent avec les règles.
 
-## Questions au mainteneur
+## Décisions du mainteneur
 
-1. Q1. Un layer `Divider` peut-il prendre un token de rôle `background`, ou C24 a-t-il raison d'attendre `divider` ?
-2. Q2. Les tokens de `StressTest` de la library V2 prennent-ils la forme d'UCM, que Nomenclature proposerait, ou gardent-ils leur forme, avec C32 ignoré ?
+1. Un calque Divider attend un token de rôle divider.
+2. La bibliothèque V2 conserve le rangement de ses variables par variant, groupe et famille.

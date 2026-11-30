@@ -91,10 +91,35 @@ const memeIdentite = (a: IdentiteDAnalyse, b: IdentiteDAnalyse): boolean => a.su
 /** Vrai quand l'identité est celle de l'analyse retenue. */
 export const deLAnalyseCourante = (etat: Etat, identite: IdentiteDAnalyse): boolean => etat.analyse !== null && memeIdentite(etat.analyse.identite, identite);
 
+/** Une limite d’accès partage la carte C86 de sa variable quand cette carte est visible. */
+export function rattacherLeContrasteAuxLibrariesAnciennes(constats: readonly Constat[]): Constat[] {
+  const anciennes = new Map<string, string>();
+  for (const { code, id, faits } of constats) {
+    if (code !== 'C86' || typeof faits.cleVariable !== 'string' || !faits.cleVariable || anciennes.has(faits.cleVariable)) continue;
+    anciennes.set(faits.cleVariable, id);
+  }
+  if (anciennes.size === 0) return [...constats];
+  const rattachees = new Set<string>();
+  const mesures = new Map<string, number>();
+  for (const { id, limite, faits } of constats) {
+    if (!limite || (faits.raison !== 'variable-inaccessible' && faits.raison !== 'collection-inaccessible') || typeof faits.cleVariable !== 'string') continue;
+    const ancienne = anciennes.get(faits.cleVariable);
+    if (!ancienne) continue;
+    rattachees.add(id);
+    const nombre = typeof faits.nombreDeMesures === 'number' ? faits.nombreDeMesures : 1;
+    mesures.set(ancienne, (mesures.get(ancienne) ?? 0) + nombre);
+  }
+  return constats.filter(({ id }) => !rattachees.has(id)).map((constat) => {
+    const mesuresDeContraste = mesures.get(constat.id);
+    return mesuresDeContraste === undefined ? constat : { ...constat, faits: { ...constat.faits, mesuresDeContraste } };
+  });
+}
+
 function visibles(tous: readonly Constat[], ignores: readonly string[], propositions: readonly string[] = []): Constat[] {
   const retirees = new Set(propositions);
-  return tous.filter((constat) => !ignores.includes(constat.id)).map((constat) => retirees.has(constat.id)
+  const gardes = tous.filter((constat) => !ignores.includes(constat.id)).map((constat) => retirees.has(constat.id)
     ? { ...constat, correction: undefined, question: undefined } : constat);
+  return rattacherLeContrasteAuxLibrariesAnciennes(gardes);
 }
 
 /** Vrai tant que le résultat final manque, provisoire reçu ou non. Une analyse périmée ne calcule plus pour l'interface : son final sera refusé, Analyser redevient possible. */

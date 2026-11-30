@@ -138,8 +138,25 @@ export function rendreIllisible(base:DocumentGenere,operation:string):DocumentGe
  else if(operation==='paint-refuse')d.refus={lectures:[{noeud:root.id,champ:'fills'}]};
  else throw new Error(operation);
  if(operation==='paint-refuse'){d.oracle.attendus=[{code:'C42',type:'bloquant',cibles:[],faits:{message:'Lecture refusée '+root.id+'.fills'}}];d.oracle.infos=[];}
- if(operation==='collection-refusee'||operation==='variable-refusee')d.oracle.infos.push(...groupesDeTextes(d,'C49','info',{cause:'mode-illisible',champ:'fills',usage:'texte'}),...groupesDIcones(d,'C49','info',{cause:'mode-illisible',champ:'fills',usage:'icone'}));
- if(operation==='collection-refusee'||operation==='variable-refusee')d.oracle.infos.push(...groupesDAnneaux(d,'C50','info',{cause:'mode-illisible',champ:'strokes',usage:'anneau'}));
+ if (operation === 'collection-refusee') {
+  // Le fond généré pointe vers la même variable du thème pour le texte, les icônes et les anneaux.
+  const obstacles = [
+   ...groupesDeTextes(d, 'C49', 'info', {}),
+   ...groupesDIcones(d, 'C49', 'info', {}),
+   ...groupesDAnneaux(d, 'C50', 'info', {}),
+  ];
+  if (obstacles.length) d.oracle.infos.push({
+   code: obstacles[0].code, type: 'info', cibles: obstacles.flatMap(({ cibles }) => cibles),
+   faits: { cause: 'mode-illisible', raison: 'collection-inaccessible' },
+  });
+ }
+ if (operation === 'variable-refusee') {
+  d.oracle.infos.push(
+   ...groupesDeTextes(d, 'C49', 'info', { cause: 'mode-illisible', champ: 'fills', usage: 'texte' }),
+   ...groupesDIcones(d, 'C49', 'info', { cause: 'mode-illisible', champ: 'fills', usage: 'icone' }),
+   ...groupesDAnneaux(d, 'C50', 'info', { cause: 'mode-illisible', champ: 'strokes', usage: 'anneau' }),
+  );
+ }
  return d;
 }
 export function signatureConstats(doc:DocumentGenere,constats:any[]):string{

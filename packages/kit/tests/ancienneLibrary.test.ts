@@ -134,3 +134,16 @@ test('la normalisation lit la casse et deux familles, rien d’autre', () => {
   assert.notEqual(nomSansCasseNiFamille('Boite/borderRadius'), nomSansCasseNiFamille('Boite/border-radius'));
   assert.equal(nomSansCasseNiFamille('Boite/Colorset'), 'boite/colorset');
 });
+
+test('C86 ne répète pas la liaison du calque sur sa seule plage de texte', () => {
+  const directe = liaison('fills', ANCIEN_NOM);
+  const plage = { ...directe, plage: { debut: 0, fin: 2 } };
+  const l: LayerLu = {
+    ...calque('l', [directe, plage]), type: 'TEXT',
+    texte: { style: null, plages: [{ debut: 0, fin: 2, fontSize: 16, fontWeight: 400, peintures: [], liaisons: [plage] }] },
+  };
+  const u = catalogue(actives([]));
+  assert.equal(controlerLesLibrariesAnciennes(releve([l]), u).length, 1);
+  l.texte!.plages.push({ debut: 2, fin: 4, fontSize: 16, fontWeight: 400, peintures: [], liaisons: [] });
+  assert.equal(controlerLesLibrariesAnciennes(releve([l]), u).length, 2);
+});

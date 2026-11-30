@@ -8,7 +8,7 @@ import { cheminDansLaCollection, collectionParCle, variableParCle, type Catalogu
 import type { Constat, Correction, Question } from './constat.js';
 import { fondsPeintsSousParEtapes } from './accessibilite.js';
 import { gardeLeDessin } from './gardeDuDessin.js';
-import { estDuComposant } from './nommage.js';
+import { estDuComposant, tenueParLaDependance } from './nommage.js';
 import { lesJumelles, lesPrefixes, lireLeSens, type ModeLu, type SensLu } from './integrite.js';
 import type { LayerLu, LiaisonLue, ReleveDeComposant, VariantLu } from './releve.js';
 
@@ -35,10 +35,10 @@ export function* controlerLeThemeParEtapes(releve: ReleveDeComposant, catalogue:
       yield;
       for (const liaison of liaisonsDuLayer(layer)) {
         yield;
-        if (!liaison) continue;
+        if (!liaison || (liaison.surcharge?.type ?? layer.type) !== 'TEXT') continue;
         if (liaison.provenance === 'composant-principal' || liaison.provenance === 'style') continue;
         const variable = yield* trouverVariable(catalogue, liaison.variable.cle);
-        if (!variable || collection(catalogue, variable)?.role !== 'components') continue;
+        if (!variable || collection(catalogue, variable)?.role !== 'components' || tenueParLaDependance(layer, liaison, variable.nom)) continue;
         const themeVise = vers(catalogue, variable);
         if (themeVise === 'inconnue' || !themeVise || variableDuThemeReconnue(themeVise.nom) !== 'surface/foreground') continue;
         if (yield* aUnFondDeSurface(variant, layer, catalogue)) continue;
