@@ -59,7 +59,22 @@ export function ligneDInformation(constat: Constat, contexte: ContexteDAFaire): 
   if (constat.code === 'C49' || constat.code === 'C50') {
     if (faits.cause === 'fond-de-repli') return { constat, phrase: T.fondDeRepli, lieu: lieuDe(constat, contexte) };
     if (faits.borne !== undefined) return { constat, phrase: T.pairesNonMesurees(texte(faits.combinaisonsNonMesurees) ?? '0', total(faits.combinaisonsMesurees, texte(faits.combinaisonsNonMesurees) ?? '0')), lieu: [] };
-    if (faits.cause !== undefined) return sansLayer(T.contrasteNonMesure(texte(faits.champ) ?? 'fills', calque, texte(faits.cause) ?? ''));
+    const cause = texte(faits.cause);
+    const raison = texte(faits.raison) ?? '';
+    const champ = texte(faits.champ) ?? 'fills';
+    if (cause === 'mode-illisible') {
+      const variable = texte(faits.variable);
+      const variableLiee = texte(faits.variableLiee);
+      if (variable !== null) return sansLayer(T.contrasteBloqueParVariable(
+        variable, raison, texte(faits.modesVariable) ?? texte(faits.modeVariable), Number(faits.nombreDeMesures ?? 1),
+      ));
+      if (variableLiee !== null) return sansLayer(T.contrasteBloqueParAlias(variableLiee));
+    }
+    if (cause === 'fond-indetermine') {
+      const phrase = T.contrasteBloqueParFond(champ, calque, raison, texte(faits.calqueDeFond));
+      if (phrase !== null) return sansLayer(phrase);
+    }
+    if (cause !== null) return sansLayer(T.contrasteNonMesure(champ, calque, cause));
   }
   const phrase = texte(faits.titre) ?? texte(faits.message) ?? TEXTES.aFaireDuComposant.sansPhrase(constat.code);
   return { constat, phrase, lieu: lieuDe(constat, contexte) };

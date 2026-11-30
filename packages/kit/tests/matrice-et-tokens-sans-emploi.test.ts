@@ -233,3 +233,15 @@ test('N-40 : sans axe de palette, le même segment reste un élément', () => {
   const r = releve(axes, produit(axes), () => [layer('racine', 'Root')]);
   assert.deepEqual(deC32(controlerOublis(r, catalogue([jeton(tertiaire)]))), [[tertiaire, 'inutilise']]);
 });
+
+test('C32 lit une valeur de variant avant le groupe et conserve le contrôle de l’usage', () => {
+  const hauteur = 'Button/Calme/Support/Size/height';
+  const couleur = 'Button/Calme/Support/Color/repere';
+  const inutilise = 'Button/Vif/Support/Size/width';
+  const inconnu = 'Button/Inconnu/Support/Size/height';
+  const r = releve([['Variant', ['Calme', 'Vif']]], [{ Variant: 'Calme' }, { Variant: 'Vif' }], (rang) =>
+    rang === 0 ? [layer('support', 'Support', [liaison(hauteur, 'height'), liaison(couleur)])] : []);
+  assert.deepEqual(deC32(controlerOublis(r, catalogue([
+    jeton(hauteur, 'FLOAT'), jeton(couleur), jeton(inutilise, 'FLOAT'), jeton(inconnu, 'FLOAT'),
+  ]))), [[inutilise, 'inutilise'], [inconnu, 'nom-illisible']]);
+});

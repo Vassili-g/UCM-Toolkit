@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import test, { beforeEach } from 'node:test';
 
+import { carteDAFaire } from '../src/ui/ignores/modele';
+import { ligneDInformation } from '../src/ui/panneau/informations';
 import { etatInitial } from '../src/ui/etat';
 import type { Constat } from '../src/messages/commun';
 import { calculEnCours, recevoirUneAnalyse, noterLaDemandeDAnalyse, acquitterLeRenduDeLAnalyse, demandeDAnalyseEnCours } from '../src/ui/composant/analyse';
@@ -208,4 +210,29 @@ test('N-82 : « library à choisir » laisse intacte une analyse déjà rendue',
   recevoirUneAnalyse(etat, { type: 'library-a-choisir', demande: 5, analyse: rendue!.identite });
   assert.equal(etat.analyse, rendue);
   assert.equal(demandeDAnalyseEnCours(etat), null);
+});
+
+test('la limite de contraste se rattache au C86 visible et revient quand il est ignoré', () => {
+  const identite = { sujet: 'l', generation: 1 };
+  const cleVariable = 'cle-ancienne-variable';
+  const ancien: Constat = {
+    id: 'ancienne', code: 'C86', type: 'corriger', famille: 'liaisons', variants: [], layers: [],
+    faits: { ancienne: 'composant/ancienne', cleVariable, motifRemplacement: 'plusieurs-candidats' },
+  };
+  const contraste: Constat = {
+    id: 'contraste-bloque', code: 'C49', type: 'info', famille: 'contraste', variants: [], layers: [], limite: true,
+    faits: { cause: 'mode-illisible', raison: 'variable-inaccessible', cleVariable, variable: 'composant/ancienne', modesVariable: 'Light / Dark', nombreDeMesures: 3 },
+  };
+  const etat = etatInitial();
+  recevoirUneAnalyse(etat, { type: 'analyse-commencee', analyse: identite });
+  const homonyme = { ...contraste, id: 'homonyme', faits: { ...contraste.faits, cleVariable: 'autre-cle' } };
+  const modeAbsent = { ...contraste, id: 'mode', faits: { ...contraste.faits, raison: 'valeur-de-mode-absente' } };
+  recevoirUneAnalyse(etat, { type: 'analyse', analyse: identite, statut: 'complete', constats: [ancien, contraste, homonyme, modeAbsent], lecture: null, variants: [], sansTokens: false });
+  const visibles = etat.analyse!.constats;
+  const contexte = { composant: 'Composant', variants: [], layers: new Map() };
+  assert.deepEqual(visibles.map(({ id }) => id), [ancien.id, homonyme.id, modeAbsent.id]);
+  assert.match(carteDAFaire(visibles[0], contexte).phrase, /Plusieurs variables.+bloque 3 mesures/);
+  recevoirUneAnalyse(etat, { type: 'ignores', analyse: identite, constats: [ancien.id] });
+  assert.deepEqual(etat.analyse!.constats, [contraste, homonyme, modeAbsent]);
+  assert.match(ligneDInformation(contraste, contexte).phrase, /3 mesures.+Light.*Dark/);
 });

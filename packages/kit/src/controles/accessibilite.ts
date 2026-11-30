@@ -105,14 +105,24 @@ export type Cause = 'fond-indetermine' | 'degrade' | 'image' | 'peinture-superpo
  */
 export type Combinaison = { modes: Map<string, string>; etiquette: string; sansTheme?: { etiquette: string; cle: string } };
 export type Pile = { couches: Rgba[] } | { limite: Cause };
+type RaisonDeLimite = 'liaison-illisible' | 'variable-inaccessible' | 'collection-inaccessible'
+  | 'valeur-de-mode-absente' | 'valeur-non-couleur' | 'chaine-alias-trop-longue' | 'modes-lus-partiellement'
+  | 'fond-sans-opacite' | 'fond-partiel' | 'fond-couverture-inconnue' | 'fond-non-lu';
+type DetailDeLimite = {
+  raison: RaisonDeLimite; cleVariable?: string; variable?: string; variableLiee?: string; modeVariable?: string; calqueDeFond?: string;
+};
+type LimiteDetaillee = { limite: Cause; detail?: DetailDeLimite };
+type PileDetaillee = { couches: Rgba[] } | LimiteDetaillee;
+type CouleurDeLiaison = Rgba | (DetailDeLimite & { cleVariable: string });
+
 type Cible = {
   layer: LayerLu; code: 'C49' | 'C50'; usage: 'texte' | 'grand-texte' | 'icone' | 'stroke' | 'anneau';
   champ: 'fills' | 'strokes'; peintures: PeintureLue[]; liaisons: LiaisonLue[]; seuil: number;
   /** Une lecture que le relevé a manquée interdit la mesure : la cible ne rend qu'une limite de cette cause, jamais une mesure ni un silence. */
-  limiteLue?: Cause;
+  limiteLue?: LimiteDetaillee;
 };
 /** Un fond que le relevé ne permet pas de calculer. `sansRepli` : même la page et la carte du thème ne le remplacent pas. */
-type LimiteDeFond = { limite: Cause; sansRepli?: true };
+type LimiteDeFond = LimiteDetaillee & { sansRepli?: true };
 
 function limiteDuLayer(layer: LayerLu): Cause | null {
   if (layer.blendMode !== undefined && layer.blendMode !== 'NORMAL' && layer.blendMode !== 'PASS_THROUGH') return 'mode-de-fusion';
@@ -138,6 +148,7 @@ export function* controlerLAccessibiliteParEtapes(
 ): Generator<void, Constat[]> {
   const constats: Constat[] = [];
   const limites = new Map<string, Constat>();
+  const limitesParVariable = new Map<string, LimiteParVariable>();
   const groupes = new Map<string, GroupeMesure>();
   const desactives: VariantLu[] = [];
   const mesures: VariantLu[] = [];
@@ -174,7 +185,16 @@ export function* controlerLAccessibiliteParEtapes(
     const sansMesure = retirer(total, prises.length);
     if (!estNul(sansMesure)) variantsNonMesures++;
     nonMesurees = additionner(nonMesurees, sansMesure);
-    if (prises.length > 0) yield* mesurerLeVariant(variant, cibles, prises, catalogue, options.niveau, groupes, limites);
+    if (prises.length > 0) yield* mesurerLeVariant(variant, cibles, prises, catalogue, options.niveau, groupes, limites, limitesParVariable);
+  }
+  for (const { constat, modes, fonds, mesures, variants, calques } of limitesParVariable.values()) {
+    yield;
+    constat.variants = [...variants];
+    constat.layers = [...calques];
+    if (modes.size === 1) constat.faits.modeVariable = [...modes][0];
+    if (modes.size > 1) constat.faits.modesVariable = [...modes].join(' / ');
+    if (fonds.size === 1 && !fonds.has('')) constat.faits.calqueDeFond = [...fonds][0];
+    if (mesures.size > 1) constat.faits.nombreDeMesures = mesures.size;
   }
   constats.push(...[...groupes.values()].map((g) => g.constat), ...limites.values());
   if (!estNul(nonMesurees)) {
@@ -260,20 +280,20 @@ function lectureDuFondManquee(releve: Pick<ReleveDeComposant, 'lecture'>, varian
  * eu ses remplissages lus : il peut faire fond, et la preuve du fond ne le voit pas, faute de peinture lue. Sans cette lecture, le
  * layer serait mesuré sur un fond qui ignore ce frère.
  */
-function lectureDesFreresManquee(releve: Pick<ReleveDeComposant, 'lecture'>, variant: VariantLu, layer: LayerLu): boolean {
-  if (!releve.lecture.manquees.some((manquee) => manquee.champ === 'fills')) return false;
+function frereNonLu(releve: Pick<ReleveDeComposant, 'lecture'>, variant: VariantLu, layer: LayerLu): LayerLu | null {
+  if (!releve.lecture.manquees.some((manquee) => manquee.champ === 'fills')) return null;
   const boite = layer.dimensions;
-  if (!boiteLue(boite)) return false;
+  if (!boiteLue(boite)) return null;
   const ordre = ordreDuVariant(variant);
   for (const reference of [layer, ...ancetresDuLayer(variant, layer)]) {
     if (reference.parent === null) continue;
     const mien = ordre.rang.get(reference.id) ?? 0;
     for (const { frere, rang } of ordre.enfants.get(reference.parent) ?? []) {
       if (rang >= mien || !frere.visible || !peutPeindre(frere.type) || !boiteLue(frere.dimensions) || !lectureManquee(releve, frere.id, 'fills')) continue;
-      if (opaciteEffective(variant, frere) > 0 && seRecouvrent(frere.dimensions, boite)) return true;
+      if (opaciteEffective(variant, frere) > 0 && seRecouvrent(frere.dimensions, boite)) return frere;
     }
   }
-  return false;
+  return null;
 }
 
 /**
@@ -291,9 +311,10 @@ function lectureDesModesManquee(releve: Pick<ReleveDeComposant, 'lecture'>, vari
 }
 
 /** Ce qui interdit la mesure d'un layer sans qu'il soit exclu : le frère qui fait fond, ou les modes, n'ont pas été lus. */
-function limiteDeLecture(releve: Pick<ReleveDeComposant, 'lecture'>, variant: VariantLu, layer: LayerLu): Cause | null {
-  if (lectureDesFreresManquee(releve, variant, layer)) return 'fond-indetermine';
-  return lectureDesModesManquee(releve, variant, layer) ? 'mode-illisible' : null;
+function limiteDeLecture(releve: Pick<ReleveDeComposant, 'lecture'>, variant: VariantLu, layer: LayerLu): LimiteDetaillee | null {
+  const frere = frereNonLu(releve, variant, layer);
+  if (frere) return { limite: 'fond-indetermine', detail: { raison: 'fond-non-lu', calqueDeFond: frere.nom } };
+  return lectureDesModesManquee(releve, variant, layer) ? { limite: 'mode-illisible', detail: { raison: 'modes-lus-partiellement' } } : null;
 }
 
 /** Un contour compte quand son épaisseur n'est pas nulle et qu'une de ses peintures se voit. */
@@ -434,7 +455,7 @@ interface MemoireDesCouleurs {
   readonly collections: readonly CollectionDuCatalogue[];
   readonly nombreDeCollections: number;
   readonly clotures: Map<string, CollectionDuCatalogue[]>;
-  readonly couleurs: Map<string, Rgba | 'mode-illisible'>;
+  readonly couleurs: Map<string, CouleurDeLiaison>;
 }
 
 const memoiresDesCouleurs = new WeakMap<CatalogueDeReference, MemoireDesCouleurs>();
@@ -452,7 +473,7 @@ function memoireDesCouleurs(catalogue: CatalogueDeReference): MemoireDesCouleurs
     && connue.collections === collections && connue.nombreDeCollections === collections.length) return connue;
   const neuve = {
     variables, nombreDeVariables: variables.length, collections, nombreDeCollections: collections.length,
-    clotures: new Map<string, CollectionDuCatalogue[]>(), couleurs: new Map<string, Rgba | 'mode-illisible'>(),
+    clotures: new Map<string, CollectionDuCatalogue[]>(), couleurs: new Map<string, CouleurDeLiaison>(),
   };
   memoiresDesCouleurs.set(catalogue, neuve);
   return neuve;
@@ -523,7 +544,14 @@ function clotureDeLaVariable(catalogue: CatalogueDeReference, memoire: MemoireDe
 export function couleurDeLiaison(
   catalogue: CatalogueDeReference, variant: VariantLu, combinaison: Combinaison, cle: string, profondeur = 0,
 ): Rgba | 'mode-illisible' {
-  if (profondeur > PROFONDEUR_D_ALIAS) return 'mode-illisible';
+  const resultat = couleurDeLiaisonDetaillee(catalogue, variant, combinaison, cle, profondeur);
+  return 'raison' in resultat ? 'mode-illisible' : resultat;
+}
+
+function couleurDeLiaisonDetaillee(
+  catalogue: CatalogueDeReference, variant: VariantLu, combinaison: Combinaison, cle: string, profondeur = 0,
+): CouleurDeLiaison {
+  if (profondeur > PROFONDEUR_D_ALIAS) return { raison: 'chaine-alias-trop-longue', cleVariable: cle };
   const memoire = memoireDesCouleurs(catalogue);
   const contexte = clotureDeLaVariable(catalogue, memoire, cle).map((collection) => modeDeLaCollection(variant, combinaison, collection) ?? SANS_MODE).join(SEPARATEUR);
   const signature = `${profondeur}${SEPARATEUR}${cle}${SEPARATEUR}${contexte}`;
@@ -537,18 +565,23 @@ export function couleurDeLiaison(
 
 function resoudreLaCouleur(
   catalogue: CatalogueDeReference, variant: VariantLu, combinaison: Combinaison, cle: string, profondeur: number,
-): Rgba | 'mode-illisible' {
+): CouleurDeLiaison {
   const variable = variableDuCatalogue(catalogue, cle);
-  if (variable === 'absente' || variable.etat !== 'presente' || !variable.valeurs) return 'mode-illisible';
+  if (variable === 'absente') return { raison: 'variable-inaccessible', cleVariable: cle };
+  const source = { cleVariable: cle, variable: variable.nom };
   const collection = collectionDuCatalogue(catalogue, variable.collection);
-  if (collection === 'absente' || collection.etat !== 'lue') return 'mode-illisible';
+  if (collection === 'absente' || collection.etat !== 'lue') return { raison: 'collection-inaccessible', ...source };
   const modeId = modeDeLaCollection(variant, combinaison, collection);
-  const valeur = modeId !== undefined ? variable.valeurs[modeId] : undefined;
-  if (!valeur) return 'mode-illisible';
-  if ('alias' in valeur) return couleurDeLiaison(catalogue, variant, combinaison, valeur.alias, profondeur + 1);
-  const c = valeur.valeur as Partial<Rgba> | null;
-  if (!c || typeof c !== 'object' || typeof c.r !== 'number' || typeof c.g !== 'number' || typeof c.b !== 'number') return 'mode-illisible';
-  return Object.freeze({ r: c.r, g: c.g, b: c.b, a: typeof c.a === 'number' ? c.a : 1 });
+  const chargee = variable.etat === 'presente' && variable.valeurs !== undefined;
+  const valeur = chargee && modeId !== undefined ? variable.valeurs?.[modeId] : undefined;
+  if (valeur && 'alias' in valeur) return couleurDeLiaisonDetaillee(catalogue, variant, combinaison, valeur.alias, profondeur + 1);
+  const c = valeur?.valeur as Partial<Rgba> | null;
+  if (c && typeof c === 'object' && typeof c.r === 'number' && typeof c.g === 'number' && typeof c.b === 'number') {
+    return Object.freeze({ r: c.r, g: c.g, b: c.b, a: typeof c.a === 'number' ? c.a : 1 });
+  }
+  const mode = collection.modes.find(({ id }) => id === modeId)?.nom ?? modeId;
+  const raison = !chargee ? 'variable-inaccessible' : !valeur ? 'valeur-de-mode-absente' : 'valeur-non-couleur';
+  return { raison, ...source, ...(mode ? { modeVariable: mode } : {}) };
 }
 
 /**
@@ -559,6 +592,14 @@ export function pileDePeintures(
   peintures: PeintureLue[], liaisons: LiaisonLue[], opaciteDuLayer: number,
   catalogue: CatalogueDeReference, variant: VariantLu, combinaison: Combinaison,
 ): Pile {
+  const resultat = pileDetaillee(peintures, liaisons, opaciteDuLayer, catalogue, variant, combinaison);
+  return 'limite' in resultat ? { limite: resultat.limite } : resultat;
+}
+
+function pileDetaillee(
+  peintures: PeintureLue[], liaisons: LiaisonLue[], opaciteDuLayer: number,
+  catalogue: CatalogueDeReference, variant: VariantLu, combinaison: Combinaison,
+): PileDetaillee {
   const couches: Rgba[] = [];
   for (let i = peintures.length - 1; i >= 0; i--) {
     const p = peintures[i];
@@ -571,10 +612,13 @@ export function pileDePeintures(
     if (p.blendMode !== 'NORMAL' && p.blendMode !== 'PASS_THROUGH') return { limite: 'mode-de-fusion' };
     const liaison = liaisons.find((l) => l.champ === p.champ && (l.indice ?? 0) === p.indice);
     let couleur: Rgba | undefined = p.couleur;
-    if (liaison?.illisible) return { limite: 'mode-illisible' };
+    if (liaison?.illisible) return { limite: 'mode-illisible', detail: { raison: 'liaison-illisible' } };
     if (liaison) {
-      const lue = couleurDeLiaison(catalogue, variant, combinaison, liaison.variable.cle);
-      if (lue === 'mode-illisible') return { limite: 'mode-illisible' };
+      const lue = couleurDeLiaisonDetaillee(catalogue, variant, combinaison, liaison.variable.cle);
+      if ('raison' in lue) {
+        const variableLiee = !lue.variable && liaison.variable.nom ? liaison.variable.nom : undefined;
+        return { limite: 'mode-illisible', detail: { ...lue, ...(variableLiee ? { variableLiee } : {}) } };
+      }
       couleur = lue;
     }
     if (!couleur) return { limite: 'couleur-absente' };
@@ -951,6 +995,15 @@ function collectionsDeLaChaine(
  */
 export function fondEffectif(
   variant: VariantLu, layer: LayerLu, catalogue: CatalogueDeReference, combinaison: Combinaison,
+): Rgba | { limite: Cause; sansRepli?: true } {
+  const resultat = fondDetaille(variant, layer, catalogue, combinaison);
+  if (!('limite' in resultat) || !resultat.detail) return resultat;
+  const { limite, sansRepli } = resultat;
+  return sansRepli ? { limite, sansRepli } : { limite };
+}
+
+function fondDetaille(
+  variant: VariantLu, layer: LayerLu, catalogue: CatalogueDeReference, combinaison: Combinaison,
 ): Rgba | LimiteDeFond {
   const memoire = memoireDuVariant(variant);
   if (fondsPeintsDesFreres(variant, layer).length > 0 || unAncetreAUnFrerePlusBas(variant, layer.parent || '')) return Object.freeze(calculerLeFond(variant, layer, catalogue, combinaison));
@@ -975,7 +1028,7 @@ function calculerLeFond(
 ): Rgba | LimiteDeFond {
   const pile = couchesDuFond(variant, layer, catalogue, combinaison);
   if ('limite' in pile) return pile;
-  return composer(pile.couches, null) ?? { limite: 'fond-indetermine' };
+  return composer(pile.couches, null) ?? { limite: 'fond-indetermine', detail: { raison: 'fond-sans-opacite' } };
 }
 
 /**
@@ -988,12 +1041,12 @@ function couchesDuFond(
   variant: VariantLu, layer: LayerLu, catalogue: CatalogueDeReference, combinaison: Combinaison,
 ): { couches: Rgba[] } | LimiteDeFond {
   const couches: Rgba[] = [];
-  const peindre = (calque: LayerLu): { limite: Cause; sansRepli?: true } | 'opaque' | null => {
+  const peindre = (calque: LayerLu): LimiteDeFond | 'opaque' | null => {
     const limite = limiteDuLayer(calque);
     if (limite) return { limite };
     const fills = calque.peintures.filter((p) => p.champ === 'fills');
-    const pile = pileDePeintures(fills, liaisonsPropres(calque), opaciteEffective(variant, calque), catalogue, variant, combinaisonDuLayer(variant, calque, combinaison, catalogue));
-    if ('limite' in pile) return pile;
+    const pile = pileDetaillee(fills, liaisonsPropres(calque), opaciteEffective(variant, calque), catalogue, variant, combinaisonDuLayer(variant, calque, combinaison, catalogue));
+    if ('limite' in pile) return pile.detail ? { ...pile, detail: { ...pile.detail, calqueDeFond: calque.nom } } : pile;
     couches.push(...pile.couches);
     return pile.couches.some((c) => c.a >= OPAQUE) ? 'opaque' : null;
   };
@@ -1003,7 +1056,7 @@ function couchesDuFond(
       if (etape.ancetre.visible) arret = peindre(etape.ancetre);
     } else {
       for (const { layer: frere, couvre } of etape.freres) {
-        if (couvre !== 'tout') return { limite: 'fond-indetermine', sansRepli: true };
+        if (couvre !== 'tout') return { limite: 'fond-indetermine', sansRepli: true, detail: { raison: couvre === 'partie' ? 'fond-partiel' : 'fond-couverture-inconnue', calqueDeFond: frere.nom } };
         arret = peindre(frere);
         if (arret) break;
       }
@@ -1030,18 +1083,18 @@ function causeDuFondDeRepli(fonds: readonly CouleurResolue[]): Cause | null {
  * limite quand celui qui s'applique n'est pas lisible comme fond. Les fonds d'élévation du mode priment, même translucides : la page
  * Figma ne les remplace pas.
  */
-function fondsDeRepli(catalogue: CatalogueDeReference, variant: VariantLu, combinaison: Combinaison): FondDeMesure[] | { limite: Cause } | null {
+function fondsDeRepli(catalogue: CatalogueDeReference, variant: VariantLu, combinaison: Combinaison): FondDeMesure[] | LimiteDetaillee | null {
   const theme = catalogue.collections.find((c) => c.role === 'theme' && c.etat === 'lue');
   const mode = theme ? modeDeLaCollection(variant, combinaison, theme) : undefined;
   const elevation = mode !== undefined ? catalogue.fondsDElevation?.[mode] : undefined;
   if (elevation) {
     const cause = causeDuFondDeRepli([elevation.page, elevation.carte]);
-    if (cause) return { limite: cause };
+    if (cause) return { limite: cause, ...(cause === 'fond-indetermine' ? { detail: { raison: 'fond-sans-opacite' } } : {}) };
     return [{ nom: 'page', couleur: enOpaque(elevation.page) }, { nom: 'carte', couleur: enOpaque(elevation.carte) }];
   }
   if (catalogue.fondDeLaPageFigma) {
     const cause = causeDuFondDeRepli([catalogue.fondDeLaPageFigma]);
-    if (cause) return { limite: cause };
+    if (cause) return { limite: cause, ...(cause === 'fond-indetermine' ? { detail: { raison: 'fond-sans-opacite' } } : {}) };
     return [{ nom: 'page-figma', couleur: enOpaque(catalogue.fondDeLaPageFigma) }];
   }
   return null;
@@ -1054,12 +1107,12 @@ function fondsDeRepli(catalogue: CatalogueDeReference, variant: VariantLu, combi
  */
 function fondsDeMesure(
   variant: VariantLu, layer: LayerLu, catalogue: CatalogueDeReference, combinaison: Combinaison,
-): { fonds: FondDeMesure[] } | { limite: Cause } {
-  const fond = fondEffectif(variant, layer, catalogue, combinaison);
+): { fonds: FondDeMesure[] } | LimiteDetaillee {
+  const fond = fondDetaille(variant, layer, catalogue, combinaison);
   if (!('limite' in fond)) return { fonds: [{ couleur: fond }] };
-  if (fond.limite !== 'fond-indetermine' || fond.sansRepli) return { limite: fond.limite };
+  if (fond.limite !== 'fond-indetermine' || fond.sansRepli) return fond;
   const bases = fondsDeRepli(catalogue, variant, combinaisonDuLayer(variant, layer, combinaison, catalogue));
-  if (!bases) return { limite: fond.limite };
+  if (!bases) return fond;
   if ('limite' in bases) return bases;
   const pile = couchesDuFond(variant, layer, catalogue, combinaison);
   const couches = 'couches' in pile ? pile.couches : [];
@@ -1144,7 +1197,7 @@ function* ciblesDeContraste(variant: VariantLu, niveau: NiveauWcag, catalogue: C
     if (opaciteEffective(variant, layer) === 0) continue;
     // L'instance dont le budget de lecture est épuisé garde des textes et des icônes que le relevé n'a pas lus : une limite, pas un silence.
     if (layer.type === 'INSTANCE' && lectureManquee(releve, layer.id, 'calques')) {
-      cibles.push({ layer, code: 'C49', usage: 'texte', champ: 'fills', peintures: [], liaisons: [], seuil: SEUILS_D_ACCESSIBILITE.texte[niveau], limiteLue: 'calques-non-lus' });
+      cibles.push({ layer, code: 'C49', usage: 'texte', champ: 'fills', peintures: [], liaisons: [], seuil: SEUILS_D_ACCESSIBILITE.texte[niveau], limiteLue: { limite: 'calques-non-lus' } });
     }
     if (lectureManquee(releve, layer.id, 'blendMode') || lectureManquee(releve, layer.id, 'effects')) continue;
     // Ce que le relevé dit ne pas avoir lu n'est pas un fait : ni le layer, ni le fond qu'il demande ne se jugent (N-54).
@@ -1192,6 +1245,9 @@ function* ciblesDeContraste(variant: VariantLu, niveau: NiveauWcag, catalogue: C
 }
 
 type GroupeMesure = { constat: Constat; pire: number };
+type LimiteParVariable = {
+  constat: Constat; modes: Set<string>; fonds: Set<string>; mesures: Set<string>; variants: Set<string>; calques: Set<string>;
+};
 
 /** Les combinaisons qui ne diffèrent que par le mode du thème n'en font qu'une, la première, étiquetée sans le thème. */
 function sansLeTheme(combinaisons: Combinaison[]): Combinaison[] {
@@ -1208,7 +1264,7 @@ function sansLeTheme(combinaisons: Combinaison[]): Combinaison[] {
 
 function* mesurerLeVariant(
   variant: VariantLu, cibles: readonly Cible[], toutes: Combinaison[], catalogue: CatalogueDeReference, niveau: NiveauWcag,
-  groupes: Map<string, GroupeMesure>, limites: Map<string, Constat>,
+  groupes: Map<string, GroupeMesure>, limites: Map<string, Constat>, limitesParVariable: Map<string, LimiteParVariable>,
 ): Generator<void, void> {
   for (const cible of cibles) {
     yield;
@@ -1216,18 +1272,24 @@ function* mesurerLeVariant(
     const combinaisons = !toutes[0]?.sansTheme || leRepliSertA(variant, cible, catalogue) ? toutes : sansLeTheme(toutes);
     type Mesure = { pire: { rapport: number; etiquette: string; premierPlan: string; fond: string; combinaison: Combinaison } | null; echecs: number; rapports: [string, number][] };
     const mesures = new Map<NomDeFond | '', Mesure>();
-    const causes = new Set<Cause>();
+    const causes = new Map<string, LimiteDetaillee>();
+    const retenirLaLimite = (obstacle: LimiteDetaillee): void => {
+      const { detail, limite } = obstacle;
+      const groupement = detail ? JSON.stringify([limite, detail.raison, detail.cleVariable, detail.modeVariable, detail.calqueDeFond]) : limite;
+      if (!causes.has(groupement)) causes.set(groupement, obstacle);
+    };
     let enRepli = false;
     for (const choix of combinaisons) {
       yield;
-      const limite = cible.limiteLue ?? limiteDuLayer(cible.layer);
-      if (limite) { causes.add(limite); continue; }
+      const limite = limiteDuLayer(cible.layer);
+      if (cible.limiteLue) { retenirLaLimite(cible.limiteLue); continue; }
+      if (limite) { retenirLaLimite({ limite }); continue; }
       // Le layer mesure sa couleur dans les modes qu'il force, l'étiquette reste celle de la combinaison (D18) ; son fond lit la combinaison du variant.
       const combinaison = combinaisonDuLayer(variant, cible.layer, choix, catalogue);
       const choisis = fondsDeMesure(variant, cible.layer, catalogue, choix);
-      if ('limite' in choisis) { causes.add(choisis.limite); continue; }
-      const pile = pileDePeintures(cible.peintures, cible.liaisons, opaciteEffective(variant, cible.layer), catalogue, variant, combinaison);
-      if ('limite' in pile) { causes.add(pile.limite); continue; }
+      if ('limite' in choisis) { retenirLaLimite(choisis); continue; }
+      const pile = pileDetaillee(cible.peintures, cible.liaisons, opaciteEffective(variant, cible.layer), catalogue, variant, combinaison);
+      if ('limite' in pile) { retenirLaLimite(pile); continue; }
       if (pile.couches.length === 0) continue;
       for (const fond of choisis.fonds) {
         const premier = composer(pile.couches, fond.couleur);
@@ -1259,16 +1321,39 @@ function* mesurerLeVariant(
     }
     // L'identifiant ne porte ni la plage de texte ni le niveau : un constat ignoré le reste quand le texte ou le niveau change (Q-F7-12).
     const base = `${cible.code}:${cible.layer.nom}:${cible.usage}`;
-    for (const cause of causes) {
-      const cle = `${base}:limite:${cause}`;
+    for (const [groupement, { limite: cause, detail }] of causes) {
+      const parVariable = detail?.cleVariable !== undefined;
+      const cle = parVariable
+        ? `contraste:limite:${JSON.stringify([cause, detail.raison, detail.cleVariable])}`
+        : `${base}:limite:${groupement}`;
       const existant = limites.get(cle);
+      if (parVariable) {
+        let groupe = limitesParVariable.get(cle);
+        if (!groupe) {
+          const constat: Constat = {
+            id: cle, code: cible.code, type: 'info', famille: 'contraste', variants: [], layers: [],
+            faits: { cause, champ: cible.champ, usage: cible.usage, calque: cible.layer.nom, raison: detail.raison, cleVariable: detail.cleVariable!,
+              ...(detail.variable ? { variable: detail.variable } : {}), ...(detail.variableLiee ? { variableLiee: detail.variableLiee } : {}) },
+            limite: true,
+          };
+          groupe = { constat, modes: new Set(), fonds: new Set(), mesures: new Set(), variants: new Set(), calques: new Set() };
+          limitesParVariable.set(cle, groupe);
+          limites.set(cle, constat);
+        }
+        if (detail.modeVariable) groupe.modes.add(detail.modeVariable);
+        groupe.fonds.add(detail.calqueDeFond ?? '');
+        groupe.mesures.add(JSON.stringify([variant.id, cible.layer.id, cible.champ, cible.usage]));
+        groupe.variants.add(variant.nom);
+        groupe.calques.add(cible.layer.id);
+        continue;
+      }
       if (existant) {
         if (!existant.variants.includes(variant.nom)) existant.variants.push(variant.nom);
         if (!existant.layers.includes(cible.layer.id)) existant.layers.push(cible.layer.id);
       } else {
         limites.set(cle, {
           id: cle, code: cible.code, type: 'info', famille: 'contraste', variants: [variant.nom], layers: [cible.layer.id],
-          faits: { cause, champ: cible.champ, usage: cible.usage, calque: cible.layer.nom }, limite: true,
+          faits: { cause, champ: cible.champ, usage: cible.usage, calque: cible.layer.nom, ...detail }, limite: true,
         });
       }
     }

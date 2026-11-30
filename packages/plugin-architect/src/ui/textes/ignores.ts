@@ -15,6 +15,20 @@ const CAUSES_DE_LIMITE: Readonly<Record<string, string>> = {
   'calques-non-lus': 'contient des layers que le plugin n’a pas lus',
 };
 
+const RAISONS_DE_VARIABLE: Readonly<Record<string, string>> = {
+  'variable-inaccessible': 'n’a pas pu être lue',
+  'collection-inaccessible': 'appartient à une collection que le plugin n’a pas pu lire',
+  'valeur-de-mode-absente': 'n’a pas de valeur dans le mode contrôlé',
+  'valeur-non-couleur': 'ne fournit pas une couleur',
+  'chaine-alias-trop-longue': 'dépasse la limite de renvois entre variables',
+};
+
+const RAISONS_DE_FOND: Readonly<Record<string, string>> = {
+  'fond-partiel': 'ne recouvre qu’une partie du layer mesuré',
+  'fond-couverture-inconnue': 'a une forme dont le plugin ne peut pas déterminer la couverture',
+  'fond-non-lu': 'a un fill que le plugin n’a pas pu lire',
+};
+
 const SUJETS_DE_CONTRASTE: Readonly<Record<string, string>> = {
   texte: 'Le texte',
   'grand-texte': 'Le texte',
@@ -58,6 +72,20 @@ export const TEXTES_IGNORES = {
     variantsExclus: (variant: string): string => `Le variant ${variant} est désactivé : le contraste et la taille de la cible ne sont pas contrôlés.`,
     contrasteNonMesure: (champ: string, layer: string | null, cause: string): string =>
       `Contraste non mesuré : le ${CHAMPS_DE_CONTRASTE[champ] ?? 'fill'}${layer === null ? '' : ` du layer \`${layer}\``} ${CAUSES_DE_LIMITE[cause] ?? 'n’a pas pu être lu'}.`,
+    contrasteBloqueParVariable: (variable: string, raison: string, modes: string | null, mesures: number): string => {
+      const debut = mesures === 1 ? 'Une mesure de contraste est bloquée.' : `${mesures} mesures de contraste sont bloquées.`;
+      const mode = modes === null ? '' : ` (${modes})`;
+      return `${debut} La variable \`${variable}\`${mode} ${RAISONS_DE_VARIABLE[raison] ?? 'n’a pas pu être lue'}. Vérifiez sa valeur ou son alias dans Figma.`;
+    },
+    contrasteBloqueParAlias: (variable: string): string =>
+      `Contraste non mesuré. L’alias de \`${variable}\` mène à une variable illisible. Vérifiez la cible dans Figma.`,
+    contrasteBloqueParFond: (champ: string, layer: string | null, raison: string, fond: string | null): string | null => {
+      const cible = layer === null ? '' : ` de \`${layer}\``;
+      const debut = `Le contraste du ${CHAMPS_DE_CONTRASTE[champ] ?? 'fill'}${cible} reste inconnu.`;
+      if (raison === 'fond-sans-opacite') return `${debut} Le plugin n’a pas trouvé de fond opaque. Vérifiez le contraste dans Figma sur le fond de destination.`;
+      const obstacle = RAISONS_DE_FOND[raison];
+      return fond !== null && obstacle ? `${debut} Le layer de fond \`${fond}\` ${obstacle}. Vérifiez le contraste dans Figma.` : null;
+    },
     fondDeRepli: 'Fond lu sur la page Figma : `elevation/raised` est introuvable.',
     pairesNonMesurees: (nonMesurees: string, total: string): string => `${nonMesurees} ${nonMesurees === '1' ? 'paire' : 'paires'} de couleurs non mesurée${nonMesurees === '1' ? '' : 's'} sur ${total}.`,
     iconeNonPilotee: (layer: string): string => `L’icône du layer \`${layer}\` n’est pilotée par aucune propriété : ses icônes ne sont pas contrôlées.`,
@@ -81,6 +109,12 @@ export const TEXTES_IGNORES = {
     mauvaiseCouche: (token: string, couche: string): string => `Ce layer est lié à \`${token}\`, de la collection \`${couche}\`.`,
     mauvaiseCoucheStatut: (admises: string): string => `Liez-le à un token de components, ou de ${admises}`,
     mauvaiseCible: (token: string, cible: string, couche: string): string => `\`${token}\` vise \`${cible}\`, de la collection \`${couche}\`.`,
+    layersConcernes: (nombre: number): string => `${nombre} layers concernés`,
+    mauvaisesCibles: (nombre: number, couche: string): string => `${nombre} alias visent la collection \`${couche}\`.`,
+    mauvaisesCiblesStatut: (admises: string): string => `Dans la fenêtre Variables, faites-les viser des tokens de ${admises}`,
+    aliasAModifier: 'Alias à modifier',
+    ligneDAlias: (token: string, cible: string, layers: number): string =>
+      `${token} → ${cible}${layers > 1 ? ` (${layers} layers concernés)` : ''}`,
     mauvaiseCibleStatut: (admises: string): string => `Dans la fenêtre Variables, faites-le viser un token de ${admises}`,
     // C31, C32, C33 : un variant ou un token manque.
     variantAbsent: (paires: string): string => `${paires} n’existe pas.`,
@@ -89,7 +123,7 @@ export const TEXTES_IGNORES = {
       `${variants} variants donnent ${combinaisons} combinaisons. Le plugin ne cherche pas les variants absents au-delà de 4 096 combinaisons.`,
     variantsAbsentsRestants: (nombre: number): string => (nombre === 1 ? 'Et 1 autre variant absent' : `Et ${nombre} autres variants absents`),
     tokenIllisible: (token: string): string => `Le plugin ne lit pas le nom du token \`${token}\`.`,
-    tokenIllisibleStatut: 'Renommez-le comme les autres tokens du composant, ou ignorez ce constat',
+    tokenIllisibleStatut: 'Vérifiez que le nom identifie la famille du token et, s’il en dépend, une valeur de variant déclarée',
     tokenSansVariant: (token: string): string => `Les tokens prévoient \`${token}\`. Le variant n’existe pas.`,
     tokenSansVariantStatut: 'Créez le variant, ou supprimez les tokens',
     tokenInutilise: (token: string): string => `Le token \`${token}\` n’est lié à aucun layer.`,

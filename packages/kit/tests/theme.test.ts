@@ -107,6 +107,39 @@ test('C59 suit l’alias du token du composant et propose le token qui vise page
   assert.deepEqual(resultat?.faits, { variable: 'alert/color/surface-foreground', champ: 'fills', calque: 'message', indice: 0 });
 });
 
+test('C59 juge le type du calque peint, y compris sous une instance', () => {
+  const texte = texteDeSurface();
+  const vecteur = { ...texte, type: 'VECTOR' };
+  const instance = {
+    ...texte, type: 'INSTANCE',
+    liaisons: texte.liaisons.map((liaison) => ({
+      ...liaison, surcharge: { id: 'icone', nom: 'Icône', type: 'VECTOR' },
+    })),
+  };
+  assert.deepEqual(fondsDuComposant(releve(vecteur), catalogueDeBase()), []);
+  assert.deepEqual(fondsDuComposant(releve(instance), catalogueDeBase()), []);
+  instance.liaisons[0].surcharge = { id: 'titre', nom: 'Titre', type: 'TEXT' };
+  assert.equal(fondsDuComposant(releve(instance), catalogueDeBase())[0]?.code, 'C59');
+});
+
+test('C59 ne juge pas le texte d’une dépendance posée sans homologue, lié au token de cette dépendance', () => {
+  const texte = texteDeSurface();
+  const instance: LayerLu = {
+    ...texte, type: 'INSTANCE', sorte: 'dependance', instanceDe: { cle: 'dep', nom: 'Alert', distante: true, pilotee: null },
+    liaisons: texte.liaisons.map((liaison) => ({
+      ...liaison, provenance: 'homologue-introuvable' as const, surcharge: { id: 'libelle', nom: 'Libellé', type: 'TEXT' },
+    })),
+  };
+  const r = releve(instance);
+  r.jeu = { cle: 'Hote', id: 'Hote', nom: 'Hote' };
+  assert.deepEqual(fondsDuComposant(r, catalogueDeBase()), []);
+  instance.liaisons[0].provenance = 'instance';
+  assert.equal(fondsDuComposant(r, catalogueDeBase())[0]?.code, 'C59', 'une surcharge prouvée de l’hôte reste jugée');
+  instance.liaisons[0].provenance = 'homologue-introuvable';
+  instance.sorte = 'detail';
+  assert.equal(fondsDuComposant(r, catalogueDeBase())[0]?.code, 'C59', 'hors dépendance, la liaison reste celle de l’hôte');
+});
+
 test('C59 ne juge pas une liaison directe à theme : C80 en répond seul', () => {
   const r = releve(layer('text', null, 'message', { key: 'fg-surface', name: 'success/surface/foreground', collection: 'themes' }));
   assert.equal(controlerLeTheme(r, catalogueDeBase()).some(({ code }) => code === 'C59'), false);

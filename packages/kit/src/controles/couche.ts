@@ -11,7 +11,7 @@ import { ciblesAdmises, natureDuChamp, type Collection, type NatureDeCible } fro
 import { collectionDuChampDeTypographie } from '../referentiel/reference.js';
 import { collectionParCle, variableDuCatalogue, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
 import type { Constat } from './constat.js';
-import { constatDuComposant, estUnePieceInterne } from './nommage.js';
+import { constatDuComposant, estUnePieceInterne, tenueParLaDependance } from './nommage.js';
 import { constatsDeModele } from './propagation.js';
 import type { LayerLu, ReleveDeComposant } from './releve.js';
 import { contournementsDuTheme } from './structure.js';
@@ -45,6 +45,7 @@ export function controlerCouches(releve: ReleveDeComposant, catalogue: Catalogue
 export function* controlerCouchesParEtapes(releve: ReleveDeComposant, catalogue: CatalogueDeReference): Generator<void, Constat[]> {
   if (estUnePieceInterne(releve)) return [];
   const constats: Constat[] = [];
+  const aliasAccuses = new Map<string, { constat: Constat; variants: Set<string>; layers: Set<string>; calques: Set<string> }>();
   const roleDe = (variable: VariableDuCatalogue) => collectionParCle(catalogue, variable.collection);
   // C63 `theme` accuse déjà l'alias d'un token vers un `brands` à segment de mode, et propose le cran du thème : C20 s'y tait. Lu au premier alias vers `brands`.
   let dejaAccuses: ReadonlySet<string> | undefined;
@@ -56,7 +57,7 @@ export function* controlerCouchesParEtapes(releve: ReleveDeComposant, catalogue:
         yield;
         if (liaison.provenance === 'composant-principal' || liaison.provenance === 'style') continue;
         const variable = variableDuCatalogue(catalogue, liaison.variable.cle);
-        if (variable === 'absente') continue;
+        if (variable === 'absente' || tenueParLaDependance(layer, liaison, variable.nom)) continue;
         const collection = roleDe(variable);
         if (!collection?.role) continue;
         const nature = natureDuChamp(liaison.champ, variable.type);
@@ -76,14 +77,35 @@ export function* controlerCouchesParEtapes(releve: ReleveDeComposant, catalogue:
             dejaAccuses ??= new Set((yield* contournementsDuTheme(releve, catalogue)).map((entree) => `${entree.variable.cle}\u0000${entree.cible.cle}`));
             if (dejaAccuses.has(`${variable.cle}\u0000${cible.cle}`)) continue;
           }
-          const lieu = cible ? `${lieuDeBase}:${cible.cle}` : lieuDeBase;
           const faits = { token: variable.nom, couche: couche.nom, nature, admises: admises.join(','), ...(cible ? { cible: cible.nom } : {}) };
-          constats.push(constatDuComposant('C20', 'liaisons', 'corriger', lieu, faits, [variant.id], [layer.id]));
+          if (!cible) {
+            constats.push(constatDuComposant('C20', 'liaisons', 'corriger', lieuDeBase, faits, [variant.id], [layer.id]));
+            continue;
+          }
+          // Un alias se corrige une fois, dans la fenêtre Variables : son identifiant ne dépend ni du variant ni du layer lu en premier.
+          const cle = `alias:${variable.cle}:${cible.cle}:${nature}:${faits.admises}`;
+          const constat = constatDuComposant('C20', 'liaisons', 'corriger', cle, faits, [variant.id], [layer.id]);
+          const calque = liaison.surcharge?.id ?? layer.id;
+          const groupe = aliasAccuses.get(cle);
+          if (groupe) {
+            groupe.variants.add(variant.id);
+            groupe.layers.add(layer.id);
+            groupe.calques.add(calque);
+          } else {
+            aliasAccuses.set(cle, { constat, variants: new Set([variant.id]), layers: new Set([layer.id]), calques: new Set([calque]) });
+            constats.push(constat);
+          }
         }
       }
     }
   }
   yield;
+  for (const { constat, variants, layers, calques } of aliasAccuses.values()) {
+    yield;
+    constat.variants = [...variants];
+    constat.layers = [...layers];
+    if (calques.size > 1) constat.faits.nombreDeCalques = calques.size;
+  }
   constats.push(...constatsDeModele(releve, catalogue));
   return constats;
 }

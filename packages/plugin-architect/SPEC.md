@@ -497,7 +497,10 @@ mode, contre le seuil du niveau AA ou AAA de la Configuration. Une icône se
 juge au seuil du texte, 4,5:1 (`SEUILS_PAR_ROLE.icon`), quel que soit le niveau.
 Un premier plan translucide se compose sur son fond avant la mesure. Le rapport
 s'affiche sans arrondi. Un fond ou une peinture que le plugin ne sait pas
-lire donne une limite, jamais un verdict.
+lire donne une limite, jamais un verdict. Les mesures bloquées par la même
+variable pour la même cause forment une information. Elle indique la
+variable et les modes connus. Un contour sans fond opaque reste à vérifier
+sur son fond de destination dans Figma.
 
 Sous la liste des constats d'une analyse rendue qui en porte, un lien discret
 télécharge le rapport d'analyse : un JSON local, `ucm-architect-rapport-<composant>-<date>.json`,
@@ -522,7 +525,10 @@ lier une autre variable qu'une renommée : sans cette égalité exacte, le
 constat reste sans correction et demande de relier dans Figma. La correction
 arrive décochée, et l'écriture est celle des autres liaisons : import par clé,
 un point d'annulation par lot. Le constat a sa section, « Variables d'une
-ancienne library », qui ne paraît qu'avec des points.
+ancienne library », qui ne paraît qu'avec des points. Quand une limite de
+contraste porte la même clé de variable qu’une carte visible de cette
+section, la carte indique le nombre de mesures bloquées. La limite revient
+dans Informations si le designer ignore cette carte.
 
 ## Préparation
 

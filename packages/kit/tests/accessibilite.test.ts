@@ -247,9 +247,34 @@ test('modes : le pire mode est rapporté, un mode illisible est une limite', () 
   assert.ok(c);
   assert.equal(c.faits.mode, 'theme en Dark');
   const illisible = cc(releve([v]), 'AA', cat({ l: { valeur: gris(0) } }));
-  assert.ok(illisible.find((x) => x.limite && x.faits.cause === 'mode-illisible'));
+  const limite = illisible.find((x) => x.limite && x.faits.cause === 'mode-illisible');
+  assert.ok(limite);
+  assert.equal(limite.faits.raison, 'valeur-de-mode-absente');
+  assert.equal(limite.faits.variable, 'texte');
+  assert.equal(limite.faits.cleVariable, 'vk');
+  assert.equal(limite.faits.modeVariable, 'Dark');
+
+  const catalogueAvecAlias = cat({ l: { valeur: gris(0) }, d: { valeur: gris(0) } });
+  catalogueAvecAlias.variables[0].valeurs!.d = { alias: 'cible-absente' };
+  const alias = cc(releve([v]), 'AA', catalogueAvecAlias).find((x) => x.limite && x.faits.cause === 'mode-illisible');
+  assert.ok(alias);
+  assert.equal(alias.faits.raison, 'variable-inaccessible');
+  assert.equal(alias.faits.cleVariable, 'cible-absente');
+  assert.equal(alias.faits.variable, undefined);
+  assert.equal(alias.faits.variableLiee, 'texte');
   const nonChargee = cc(releve([v]), 'AA', cat({}, 'non-chargee'));
   assert.ok(nonChargee.find((x) => x.limite && x.faits.cause === 'mode-illisible'));
+});
+
+test('C50 distingue l’absence de fond opaque derrière un contour', () => {
+  const contour: LayerLu = {
+    id: 'b', nom: 'Bord', type: 'RECTANGLE', parent: 'r', visible: true, opacite: 1, dimensions: dims(),
+    peintures: [solide('strokes', gris(0))], strokeWeight: 1, liaisons: [], valeursEnDur: [],
+  };
+  const limite = cc(releve([variant('a', [racine([]), contour])])).find((x) => x.code === 'C50' && x.limite);
+  assert.ok(limite);
+  assert.equal(limite.faits.cause, 'fond-indetermine');
+  assert.equal(limite.faits.raison, 'fond-sans-opacite');
 });
 
 test('C50 : un stroke sous 3:1 est signalé, un stroke sombre passe', () => {

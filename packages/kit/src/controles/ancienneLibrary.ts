@@ -108,8 +108,14 @@ export function* controlerLesLibrariesAnciennesParEtapes(releve: ReleveDeComposa
   for (const variant of releve.variants) {
     yield;
     for (const layer of variant.layers) {
+      const plages = layer.texte?.plages ?? [];
+      const plageEntiere = plages.length === 1 && plages[0].debut === 0 ? plages[0] : undefined;
       for (const liaison of layer.liaisons) {
         yield;
+        if (plageEntiere && liaison.plage?.debut === 0 && liaison.plage.fin === plageEntiere.fin && !liaison.surcharge
+          && layer.liaisons.some((directe) => !directe.plage && !directe.surcharge && estPoseeParLeLayer(directe)
+            && directe.porteur === liaison.porteur && directe.champ === liaison.champ && directe.indice === liaison.indice
+            && directe.variable.id === liaison.variable.id && directe.variable.cle === liaison.variable.cle)) continue;
         const { variable } = liaison;
         if (!estPoseeParLeLayer(liaison) || !variable.distante || !variable.collectionCle) continue;
         index ??= indexer(actives);
@@ -128,7 +134,8 @@ export function* controlerLesLibrariesAnciennesParEtapes(releve: ReleveDeComposa
         const candidat = index.toutesLues && proposes.length === 1 ? proposes[0] : null;
         const library = candidat ? index.libraryDe.get(candidat.collection) ?? null : index.uniqueLibrary;
         const faits: Constat['faits'] = {
-          ancienne: variable.nom, champ: liaison.champ, calque: (liaison.surcharge ?? layer).nom,
+          ancienne: variable.nom, cleVariable: variable.cle, champ: liaison.champ, calque: (liaison.surcharge ?? layer).nom,
+          ...(!candidat ? { motifRemplacement: !index.toutesLues ? 'inventaire-incomplet' : proposes.length > 1 ? 'plusieurs-candidats' : 'aucun-candidat' } : {}),
           ...(liaison.indice === undefined ? {} : { indice: liaison.indice }),
           ...(liaison.plage ? { plageDebut: liaison.plage.debut, plageFin: liaison.plage.fin } : {}),
           ...(liaison.surcharge ? { surcharge: liaison.surcharge.id } : {}),

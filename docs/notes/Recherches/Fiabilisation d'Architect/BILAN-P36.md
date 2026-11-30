@@ -1,0 +1,78 @@
+# P36 — Fiabilisation d’Architect
+
+Le rejeu de StressTest passe de 236 à 68 constats bruts. Le panneau présente 25 points et 4 informations. Les quatre C24 forment une carte.
+
+## Preuve de départ
+
+Le rapport du 29 novembre à 17 h 27 contient la capture Figma utilisée pour rejouer l’analyse complète. La capture de 13 h 47 date d’avant les corrections de bibliothèque et ne reproduit pas C19, C20 ni C59. J’ai utilisé le rapport de 17 h 27 comme référence pour les comparaisons. `npm run recette:architect -- _local/recettes/stresstest-2026-11-29.json` compare ce rejeu aux sept attentes de `stresstest-2026-11-29.attendus.json`, sans écart.
+
+| Code | Avant | Après | Lecture |
+| --- | ---: | ---: | --- |
+| C19 | 24 | 0 | Un token de la dépendance était traité comme un token étranger. |
+| C59 | 20 | 0 | La règle sur le texte jugeait des icônes vectorielles. |
+| C20 | 73 | 21 | Deux cartes présentent les 21 alias à modifier. |
+| C24 | 4 | 4 | Le mainteneur confirme que le calque Divider attend le rôle divider. |
+| C32 | 66 | 10 | Les dix tokens restants sont signalés comme inutilisés. |
+| C49 | 18 | 6 | Quatre tailles de texte et deux variables qui bloquent la mesure. |
+| C50 | 6 | 3 | Trois contours dont le fond opaque ne peut être établi. |
+| C86 | 25 | 24 | Le doublon sur le texte « ou » disparaît. La carte porte aussi une mesure bloquée. |
+
+Les nombres viennent du rejeu complet. Le rapport affiché à 17 h 27 contient 217 lignes, mais ses catégories de contraste diffèrent du rejeu. Le total avant du tableau additionne les groupes du rejeu.
+
+## C19 — Tokens d’une dépendance
+
+Le relevé compare une liaison à celle du calque homologue dans le composant principal. Certaines instances de la capture ont un sous-composant remplacé. L’identifiant de son calque n’a plus d’homologue dans le maître. Le relevé classait cette absence comme une surcharge de l’hôte et C19 comparait alors le token au seul nom de l’hôte.
+
+Le relevé distingue maintenant une liaison modifiée d’un calque sans homologue. Dans ce dernier cas, C19 accepte le token du composant qui possède la dépendance. Un token d’un tiers continue de déclencher C19. Une liaison dont le relevé prouve la modification reste soumise à la règle existante. Les tests couvrent aussi le cas d’un calque interne à un composant qui n’est pas déclaré comme dépendance. La même règle, `tenueParLaDependance` dans `packages/kit/src/controles/nommage.ts`, retire aussi cette liaison de C20 et de C59 : l’alias et la surface d’un token de la dépendance se jugent quand on analyse la dépendance.
+
+## C59 — Type du calque peint
+
+Le contrôle suivait l’alias de couleur et cherchait un fond de surface, quel que soit le type du calque. Les 20 constats de la capture visaient des vecteurs. C59 lit désormais le type du calque effectivement peint, y compris le calque ciblé par une surcharge. Le test garde un texte sous une instance qui déclenche le contrôle. Un texte de la dépendance sans homologue, lié au token de cette dépendance, sort de C59 : sa surface est dans le maître de la dépendance.
+
+## C20 — Alias à modifier par collection
+
+Les 73 lignes de la capture portent sur 21 tokens. Pour chaque token de la capture, les lignes répétaient la même cible interdite et les mêmes collections admises. La correction à effectuer dans Figma est de changer l’alias du token.
+
+Le kit regroupe les usages qui ont le même token, la même cible et la même règle de collection. Il conserve les variantes et les calques concernés. Deux cibles interdites distinctes gardent chacune leur carte. L’identifiant du constat porte le token, sa cible et la règle : un alias ignoré le reste quel que soit le premier layer lu. Les liaisons directes hors de la collection du composant restent jugées par C80. Architect réunit les alias qui visent la même collection et admettent les mêmes collections de remplacement. La carte dépliée liste chaque token, sa cible actuelle et le nombre de layers quand il est connu. Une liaison directe garde sa propre carte.
+
+## C32 — Groupes et valeur de variant
+
+La variable `StressTest/Info/Divider/Size/height` appartient à la collection Figma `Components`. `Info` est une valeur de l’axe `Variant`. `Size` regroupe les variables de taille de `Divider`. Le kit rejetait ce chemin et le réordonnancement essayé au premier passage.
+
+Le mainteneur valide la conservation du chemin. C32 reconnaît les chemins qui placent une valeur de variant déclarée avant le groupe et la famille du token. Il conserve le contrôle des liaisons et signale une valeur ambiguë ou inconnue.
+
+Le rejeu passe de 66 noms illisibles à dix constats de token inutilisé. Les clés de ces dix variables figurent dans l’inventaire de la capture. Aucune ne figure dans les liaisons des 246 nœuds capturés sous le composant ni dans les valeurs d’alias capturées. Les noms restent identiques.
+
+## C49 et C50 — Origine des mesures bloquées
+
+La résolution de couleur garde la variable qui bloque la mesure. Un alias transmet le blocage de sa cible. Le calcul groupe les mesures qui bloquent sur la même variable pour la même raison. Il garde les modes et le nombre de mesures concernées.
+
+Sur StressTest, `Elevation/raised` empêche 23 mesures en Light et Dark. La couleur du tag « ou » empêche une autre mesure. La clé de cette variable est aussi celle du C86 correspondant. Architect affiche cette mesure sur la carte C86 quand elle est visible. Si le designer ignore la carte C86, la limite réapparaît dans Informations.
+
+Les contours des trois variants restent à vérifier. Architect ne peut pas établir un fond opaque pour les mesurer. Il indique cette limite et le contour concerné. Les quatre recommandations de taille de texte restent à 10 px pour un minimum UCM de 12 px.
+
+## C86 — Remplacement d’une variable
+
+La carte distingue trois motifs qui empêchent une correction automatique. L’inventaire des bibliothèques peut être incomplet. Plusieurs variables de même nom et de même type peuvent aussi convenir, ou aucune. Le rejeu trouve 24 liaisons sans candidat. Le calque « ou » et sa seule plage de texte portaient la même liaison. C86 la compte une fois. Le plugin ne change aucune liaison dans la capture.
+
+## Lecture des points restants
+
+Les 25 points comprennent deux cartes C20. Une liste dépliable rassemble les vingt alias vers Primitives. La carte Components montre son alias directement. Le panneau affiche aussi une carte C24 pour les quatre liaisons Divider, dix tokens sans usage trouvé et huit cartes C86. Les quatre points restants sont des recommandations de taille de texte.
+
+Les informations signalent trois contours qu’Architect ne peut pas mesurer sur un fond opaque, et une variable inaccessible qui bloque plusieurs mesures. Une information de contraste donne la limite de la mesure. Elle ne conclut pas sur la conformité du contraste.
+
+## Avancement
+
+- [x] 1 Reproduire les faux constats sur la capture.
+- [x] 2 Rejouer les corrections et contrôler les constats restants.
+- [ ] 3 (mainteneur) Vérifier les contours sur leur fond de destination dans Figma et relire les messages à l’écran.
+
+Le kit se compile et le contrôle des types passe. Les suites ciblées couvrent les règles du kit, les mesures de contraste, C86, le panneau et le rafraîchissement des résultats. La prise des modules garde les mêmes entrées.
+
+## Vérifications de livraison
+
+Les 42 tests ciblés du panneau passent. Le test du regroupement C20 vérifie que chaque alias du groupe reste visible et que les corrections différentes gardent leur carte. Le rejeu confirme 25 points et 4 informations. Les 68 constats bruts restent présents dans le rapport.
+
+La compilation du plugin et le contrôle des types passent. Les 406 tests ciblés passent. Les tests du vocabulaire, les cas générés d’Architect et les messages de C32 passent après la mise à jour de leurs attentes.
+
+Le kit passe en 0.18.19, la CLI en 0.4.21 et l’adaptateur en 0.3.21. Rien n’est publié.
