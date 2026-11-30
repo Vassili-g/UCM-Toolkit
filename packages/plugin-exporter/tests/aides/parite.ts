@@ -16,6 +16,7 @@ import { remplacerLesRequetesPourLeBanc } from 'ucm-plugin-socle/src/composant/a
 import { elideContract } from 'ucm-plugin-socle/src/composant/contract/elideNeutrals';
 import { calculerLAnalyse, type ResultatInterne } from 'ucm-plugin-socle/src/composant/analyse/resultat';
 import { publierLeContrat } from 'ucm-plugin-socle/src/composant/contract/publication';
+import { projeterEn14 } from 'ucm-plugin-socle/src/composant/contract/propertySurface';
 import { publierAvant } from '../../../plugin-socle/tests/aides/cheminAvantLaPublication';
 import { dansUnePorteeDAnalyse, desactiverLaPorteePourLeBanc } from 'ucm-plugin-socle/src/composant/contract/porteeDAnalyse';
 import { modeleDEtatsAvant, modeleDeProprietesAvant } from '../../../plugin-socle/tests/aides/cheminAvantLesRequetes';
@@ -104,7 +105,7 @@ export async function verifierLeResultatInterne(sortie: ComponentExport, context
 
   const contrat = JSON.parse(sortie.content);
   const lisible = JSON.parse(JSON.stringify(
-    elideContract({ props: interne.props, stateModel: interne.stateModel, intent: interne.rules.intent }, []),
+    elideContract({ props: projeterEn14(interne.props), stateModel: interne.stateModel, intent: interne.rules.intent }, []),
   ));
   assert.deepEqual(
     { props: contrat.props, stateModel: contrat.stateModel, intent: contrat.intent },

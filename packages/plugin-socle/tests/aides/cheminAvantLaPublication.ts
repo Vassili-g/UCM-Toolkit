@@ -13,6 +13,8 @@ import { calculerParTranches, respirerSiBesoin } from '../../src/composant/contr
 import { compactVariantsParEtapes, internParEtapes, signatureParEtapes } from '../../src/composant/contract/compactVariants';
 import { CATALOGUES_DE_VUES, elideContractParEtapes, elideNeutralsParEtapes } from '../../src/composant/contract/elideNeutrals';
 import { serializeJsonParEtapes } from '../../src/composant/contract/serializeJson';
+import { diagnosticsDe } from '../../src/composant/contract/publication';
+import { projeterEn14 } from '../../src/composant/contract/propertySurface';
 import { extractVariantSampleParEtapes } from '../../src/composant/contract/extractSamples';
 import { renderingSemanticsFor } from '../../src/composant/contract/semantics';
 import { CONTRACT_VERSION } from '@ucm-kit/core/format';
@@ -110,13 +112,7 @@ export async function publierAvant(
   // dans ce canal), mais seul le premier dégrade `meta.coverage.portable`, et
   // le rapport de CI ne remonte que celui-là.
   const hasPortableLoss = interne.projectionWarnings.size > 0;
-  const diagnostics = interne.warnings.map((message) => ({
-    code: interne.projectionWarnings.has(message)
-      ? 'UCM_PORTABLE_PROJECTION_WARNING'
-      : 'UCM_EXPORT_NOTICE',
-    severity: 'warning' as const,
-    message,
-  }));
+  const diagnostics = diagnosticsDe(interne);
   const {
     sizes,
     variantAxes,
@@ -153,7 +149,7 @@ export async function publierAvant(
         portable: hasPortableLoss ? 'partial' : 'complete',
       },
     },
-    props,
+    props: projeterEn14(props),
     ...(figmaVariantLabels ? { figmaVariantLabels } : {}),
     viewStructures,
     viewTypographies: compacted.viewTypographies,

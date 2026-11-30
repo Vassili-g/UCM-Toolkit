@@ -19,7 +19,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { componentContractFilename, mergeWrapperProps, handleExportComponent as exporterCible } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
+import { componentContractFilename, handleExportComponent as exporterCible } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
 import { collecterReferences } from '@ucm-kit/core/lecteurs';
 import { verifierLesLois } from './lois';
 import { conteneurDeRegles, handleExportComponent, node, regle } from './aides/figmaFaux';
@@ -874,29 +874,6 @@ test('un Component Set vide bloque avant de produire une fausse variante', async
   } finally {
     figmaFaux.restaurer();
   }
-});
-
-test('mergeWrapperProps garde la prop du set sélectionné et nomme le conflit', () => {
-  const props: Record<string, ContractProp> = {
-    disabled: { type: 'boolean', default: false },
-  };
-  const warnings: string[] = [];
-
-  mergeWrapperProps(
-    props,
-    {
-      disabled: { type: 'boolean', default: true },
-      iconLeft: { type: 'boolean', default: false },
-    },
-    warnings,
-  );
-
-  // « Une clé publique, un propriétaire » : le set sélectionné l'emporte, la
-  // prop propre au wrapper entre, et l'écart est dit au lieu d'être écrasé.
-  assert.deepEqual(props.disabled, { type: 'boolean', default: false });
-  assert.deepEqual(props.iconLeft, { type: 'boolean', default: false });
-  assert.equal(warnings.length, 1);
-  assert.match(warnings[0], /« disabled »/);
 });
 
 /**

@@ -265,45 +265,6 @@ test('l’axe d’états reste sous sa clé, et Disable porte en plus la prop pu
   });
 });
 
-test('les instances exposées comblent les props portées par un wrapper', () => {
-  const wrapperDefinitions = {
-    Size: { type: 'VARIANT', variantOptions: ['Small', 'Big'], defaultValue: 'Small' },
-  };
-  const wrapper = instance('w1', 'sizeWrapperButton', {
-    Size: { type: 'VARIANT', value: 'Small' },
-  });
-  const bouton = instance('b1', 'Button', {
-    Color: { type: 'VARIANT', value: 'Info' },
-  }, [wrapper], { exposedInstances: [wrapper] });
-  const component = node('COMPONENT', 'c1', 'Alert', [bouton], {
-    layoutMode: 'HORIZONTAL',
-  }) as ComponentNode;
-
-  const sample = extractVariantSample(
-    { component, paths: new Map([['b1', ['action', 'button']]]) },
-    undefined,
-    new Set(),
-    new Map([['b1', { component: 'Button', figmaLayer: 'Button' }]]),
-    new Map([
-      ['b1', maitre('Button', DEFINITIONS_BUTTON)],
-      ['w1', maitre('SizeWrapper', wrapperDefinitions)],
-    ]),
-    new Map(),
-    new Map([[
-      'Button-set',
-      {
-        ...buildContractPropertySurface(
-          DEFINITIONS_BUTTON as ComponentPropertyDefinitions,
-          wrapperDefinitions as ComponentPropertyDefinitions,
-        ),
-        wrapperOwnerId: 'SizeWrapper-set',
-      },
-    ]]),
-  );
-
-  assert.deepEqual(sample.composes?.[0].args, { color: 'info', size: 'small' });
-});
-
 test('un texte surchargé dans une dépendance est publié, situé par ses calques', () => {
   const titre = node('TEXT', 'a1-titre', 'Titre', [], {
     characters: 'Vous pouvez valider cet élément',

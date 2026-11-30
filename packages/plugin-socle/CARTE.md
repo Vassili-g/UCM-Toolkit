@@ -79,7 +79,7 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 - composedComponents.ts : dépendances entre composants
 - nodeBindings.ts : groupes complets de liaisons Figma et publication des espacements et du rayon résolus
 - propertyBindings.ts : component properties situées dans chaque variant
-- propertySurface.ts : surface publique élue : owner direct et wrapper
+- propertySurface.ts : surface publique : props propres, props des instances exposées, clés et pertes
 
 ## src/composant/template/
 - modele.ts : du contrat au modèle des règles à poser, sans Figma

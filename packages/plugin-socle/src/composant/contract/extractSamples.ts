@@ -172,7 +172,6 @@ function* argumentsOf(
   resolveSwap: (figmaName: string) => Generator<void, InstanceNode | undefined>,
   mainByInstanceId: ReadonlyMap<string, ComponentNode>,
   viaProps: Set<string>,
-  acceptedKeys?: ReadonlySet<string>,
 ): Generator<void, void> {
   for (const figmaName of Object.keys(properties)) {
     yield;
@@ -182,8 +181,8 @@ function* argumentsOf(
     const key = model.publicPropertyKeyByFigmaName.get(figmaName)
       ?? model.publicVariantKeyByRawKey.get(brute);
     // Une propriété rejetée du modèle public ne doit jamais réapparaître sous
-    // sa clé brute. Même garde pour une clé du wrapper écartée par collision.
-    if (!key || (acceptedKeys && !acceptedKeys.has(key))) continue;
+    // sa clé brute.
+    if (!key) continue;
 
     let value: string | boolean | undefined;
     let cible: InstanceNode | undefined;
@@ -230,15 +229,8 @@ type InstanceArguments = {
 };
 
 /**
- * Les valeurs appliquées d'une instance et de son seul wrapper public élu.
- *
- * Figma peut remonter plusieurs instances exposées au niveau de l'instance
- * englobante. Seule celle dont l'owner est le wrapper de dimensions élu lors
- * de l'export autonome appartient toutefois à la surface publique du contrat.
- * Les autres restent des détails internes et ne sont jamais aplaties ici.
- *
- * L'ordre suit la règle de fusion de l'export : les clés du composant lui-même
- * l'emportent, celles du wrapper élu ne comblent que les trous.
+ * Les valeurs appliquées d'une instance, lues sur ses propres props publiques.
+ * Les props de ses instances exposées ne sont pas aplaties ici.
  *
  * Le relevé des cibles d'INSTANCE_SWAP est paresseux : un composé dont aucune
  * dépendance n'expose de remplacement natif ne parcourt aucun sous-arbre de
@@ -265,32 +257,6 @@ function* instanceArguments(
     resolveurPour(instance), mainByInstanceId, viaProps,
   );
 
-  if (surface.wrapper && surface.wrapperOwnerId) {
-    let exposees: readonly InstanceNode[] = [];
-    try {
-      exposees = instance.exposedInstances ?? [];
-    } catch {
-      exposees = [];
-    }
-    const wrappers: InstanceNode[] = [];
-    for (const exposee of exposees) {
-      yield;
-      const main = mainByInstanceId.get(exposee.id);
-      if (!main) continue;
-      const owner = main.parent?.type === 'COMPONENT_SET' ? main.parent : main;
-      if (owner.id === surface.wrapperOwnerId) wrappers.push(exposee);
-    }
-    // Zéro ou plusieurs correspondances ne donnent aucune réponse fiable :
-    // jamais de première occurrence arbitraire.
-    if (wrappers.length === 1) {
-      const wrapper = wrappers[0];
-      yield* argumentsOf(
-        componentPropertiesOf(wrapper), surface.wrapper.model, args,
-        resolveurPour(wrapper), mainByInstanceId, viaProps,
-        surface.wrapper.acceptedKeys,
-      );
-    }
-  }
   return { args, viaProps };
 }
 
@@ -528,9 +494,9 @@ function* dependencySamples(
   if (index.entries.length === 0) return [];
 
   // `propertySurfaces` est l'unique autorité sur la surface publique d'une
-  // dépendance : c'est elle qui a élu le wrapper, du même geste que l'export
+  // dépendance : elle est construite du même geste que l'export
   // autonome de cette dépendance. Un owner absent de l'index laisse donc la
-  // dépendance sans `args`, plutôt qu'une surface fabriquée ici sans wrapper.
+  // dépendance sans `args`, plutôt qu'une surface fabriquée ici.
   const surfaceOf = (instance: InstanceNode): DependencyPropertySurface | null => {
     const main = mainByInstanceId.get(instance.id);
     if (!main) return null;

@@ -106,6 +106,8 @@ export type PointACorriger = {
   readonly severite?: 'danger';
   /** Les éléments que le titre annonce, titre fini par « : ». */
   readonly elements?: readonly string[];
+  /** L'adresse de la perte dans le contrat publié, copiée dans `ContractDiagnostic.contractPath`. */
+  readonly contractPath?: string;
 };
 
 /** Ce qu'un site d'émission écrit ; le titre s'y compose du sujet et du manque. */
@@ -121,6 +123,7 @@ export type Constat = {
   readonly manque: string;
   readonly impact: string;
   readonly action: string;
+  readonly contractPath?: string;
 };
 
 /** La phrase compacte, dérivée des parties. Unique autorité sur cette jonction. */
@@ -302,6 +305,7 @@ export function pointDe(sujetTexte: string, constat: Constat): PointACorriger {
     impact: constat.impact,
     action: constat.action,
     famille: constat.famille,
+    ...(constat.contractPath ? { contractPath: constat.contractPath } : {}),
   };
 }
 
