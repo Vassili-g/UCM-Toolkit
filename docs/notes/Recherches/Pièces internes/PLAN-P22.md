@@ -187,7 +187,7 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
 
 ## Étape 4. Classification des imbriqués
 
-- [ ] 4.1 Un seul prédicat de classification, lu par le socle et par Architect (0.6 option E, F1 à F4, F33).
+- [x] 4.1 Un seul prédicat de classification, lu par le socle et par Architect (0.6 option E, F1 à F4, F33). (c808c1a0)
   - Objectif : une instance non préfixée dont le composant a son contrat est une dépendance ; toute instance préfixée qui n'est pas une dépendance est une pièce ; une instance sans préfixe ni règles est du détail décrit à plat, avec la perte E6 quand son composant laisse un choix (§2.11). Le tri du wrapper disparaît (`scoreWrapper`, sorte `wrapper-de-dimensions`). L'exposition remplit seulement l'API de l'hôte. Une propriété compte selon 0.7.
   - Fichiers : `packages/kit/src/referentiel/composition.ts`, `packages/plugin-socle/src/composant/contract/componentTree.ts` (`releverLesFaitsDUnImbrique`, `scoreWrapper`), `composedComponents.ts` (`estContracte`, `indexContractedNames`), `imbriques.ts`, `packages/plugin-architect/src/imbriquesDuReleve.ts`, `packages/kit/src/controles/nommage.ts` (`estUnePieceInterne`).
   - Invariants changés : `packages/kit/invariants/referentiel.md` si la règle y est citée ; en-tête de `composition.ts` selon 0.12.
