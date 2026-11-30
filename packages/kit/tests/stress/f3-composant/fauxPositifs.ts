@@ -189,7 +189,7 @@ export function fauxPositifsCibles(base: ComposantDeBase, graine: number = GRAIN
     ajouter('A4', degradation, `jeu ${degradation.releve.jeu.nom}, préfixe ${prefixe}`);
   }
 
-  // A5. Instances imbriquées : une pièce interne qui hérite de `theme`, un wrapper qui hérite de `layout`, une dépendance dont la
+  // A5. Instances imbriquées : une pièce interne qui hérite de `theme`, un détail qui hérite de `layout`, une dépendance dont la
   // surcharge vise un token du composant, une instance pilotée par INSTANCE_SWAP.
   const instances: readonly (readonly [libelle: string, poser: (degradation: Degradation, variant: VariantDeCarte) => void])[] = [
     ['pièce interne qui hérite de theme', (d, v) => {
@@ -198,9 +198,9 @@ export function fauxPositifsCibles(base: ComposantDeBase, graine: number = GRAIN
       d.fixer(layer, 'instanceDe', { cle: 'lib-rule', nom: '.Rule', distante: false, pilotee: null });
       d.inserer(layer.liaisons, { champ: 'fills', indice: 0, porteur: layer.id, provenance: 'composant-principal', variable: variableLue(d.variableParNom('neutral/surface/default')!) });
     }],
-    ['wrapper de dimensions qui hérite de layout', (d, v) => {
+    ['détail qui hérite de layout', (d, v) => {
       const layer = ajouterUnLayer(d, v.id, { nom: 'Pad', type: 'INSTANCE' });
-      d.fixer(layer, 'sorte', 'wrapper-de-dimensions');
+      d.fixer(layer, 'sorte', 'detail');
       d.fixer(layer, 'instanceDe', { cle: 'lib-pad', nom: 'Pad', distante: false, pilotee: null });
       d.inserer(layer.liaisons, { champ: 'paddingLeft', porteur: layer.id, provenance: 'composant-principal', variable: variableLue(d.variableParNom('sizing/8')!) });
     }],

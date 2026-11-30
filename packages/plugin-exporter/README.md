@@ -166,7 +166,7 @@ même trace part dans la console du plugin
 - `totalMs` : la durée de l'analyse, du clic au verdict, lecture du dépôt
   comprise ;
 - `etapes` : la durée de chaque étape, dans l'ordre : `regles`, `variants`,
-  `index`, `composition`, `wrapper`, `variables`, `structure`,
+  `index`, `composition`, `variables`, `structure`,
   `echantillons`, `compaction`, `serialisation`, puis `depot` quand un
   dépôt est configuré. L'écart entre leur somme et `totalMs` est la lecture
   des réglages avant la première étape ;

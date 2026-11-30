@@ -210,7 +210,7 @@ const ENONCES_SPEC = [
   "Un dessin qu'aucune règle ne désigne avertit.",
   "Pourquoi un nombre, ici.",
   "Une notice, jamais un avertissement.",
-  "Ce que l'export unifie avant d'écrire.",
+  "La surface publique du composant.",
   "Ce qui entre dans ce catalogue est borné :",
   "1. Lister",
   "Le corps de la demande a deux zones, et la frontière compte.",

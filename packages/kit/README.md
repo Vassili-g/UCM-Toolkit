@@ -10,7 +10,7 @@ the repository that implements the component. The plugin and the readers both
 import the format from this package.
 
 ```sh
-npm install @ucm-kit/core@0.18.19
+npm install @ucm-kit/core@0.18.20
 ```
 
 Most repositories never call this package directly. They run
@@ -178,8 +178,8 @@ collections and their targets, the naming registers and lexicon, the products
 and their responsibilities, the implementation advice, and the grammar of the
 Figma rules kit (`.componentRules`, `.rulesSection`, `.ruleItem`, their layers
 and the `[À compléter]` marker) with a validator of a portable survey of its
-masters. It also names the four kinds of nested component (dependency,
-dimension wrapper, internal piece, detail) and classifies one from surveyed
+masters. It also names the three kinds of nested component (dependency,
+internal piece, detail) and classifies one from surveyed
 facts, with `sorteDeLImbrique`. Like `format`, it depends on nothing.
 
 **`@ucm-kit/core/controles`** defines the portable component survey, reference

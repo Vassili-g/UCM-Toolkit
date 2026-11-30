@@ -151,18 +151,14 @@ test('deux icônes dans un même enfant direct partagent son slot', async () => 
 });
 
 test('les slots viennent du node de layout retenu, pas d’une seconde élection', async () => {
-  // Le composant délègue sa mise en page à un wrapper, mais porte lui-même
-  // assez de dimensions liées pour gagner une élection lancée depuis sa racine.
-  // Les deux extractions doivent malgré tout décrire le même node.
+  // La racine porte plus de dimensions liées que le cadre interne. Les slots et les icônes suivent cette même élection.
   const row = node(
     'FRAME',
     'row',
     [node('VECTOR', 'arrow-left-long'), node('TEXT', 'Suivant')],
     { layoutMode: 'HORIZONTAL', boundVariables: { itemSpacing: alias('gap') } },
   );
-  // Un wrapper est une instance qu'on saura retrouver dans les autres variants,
-  // par l'id de son maître : sans lui, l'élection retombe sur le composant pour
-  // tout le monde, référence comprise.
+  // L'instance garde son maître sans devenir une racine d'élection particulière.
   const wrapperInstance = node('INSTANCE', 'sizeWrapper', [row], {
     getMainComponentAsync: async () => ({ id: 'main-wrapper', name: 'sizeWrapper', parent: null }),
   });
@@ -183,24 +179,13 @@ test('les slots viennent du node de layout retenu, pas d’une seconde élection
     },
   );
 
-  const { structure, iconLayers } = await extractStructure(
-    { axes: ['color'], variants: [{ values: { color: 'primary' }, component: reference }] },
-    [],
-    { instance: wrapperInstance, componentSet: null },
-    reference,
-    resolver,
-    new Map(),
-    ['badge-icon', 'arrow-left-long'],
-  );
-  const warnings: string[] = [];
-  const icons = mergeIconRules({}, iconLayers, [strict('badge-icon'), strict('arrow-left-long')], warnings);
+  const { structure, icons } = await contractFor(reference, ['badge-icon', 'arrow-left-long'], [strict('badge-icon'), strict('arrow-left-long')]);
 
-  // `structure.children` décrit les enfants de « row ». Une élection relancée
-  // depuis la racine aurait décrit ceux du composant, et la flèche aurait hérité
-  // du slot du badge.
+  // Le badge et l'instance sont deux slots de premier niveau. La flèche reste dans le second.
   assert.deepEqual(structure.children.map((child) => child.slot), ['icon', 'label']);
-  assert.equal(icons.arrowLeftLong.slot, 'icon');
-  assert.equal(icons.badgeIcon.slot, undefined);
+  assert.equal(icons.arrowLeftLong.slot, 'label');
+  assert.equal(icons.badgeIcon.slot, 'icon');
+  assert.ok(JSON.stringify(structure.children[1]).includes('arrow-left-long'));
   assertSlotsExist(structure, icons);
 });
 

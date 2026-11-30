@@ -11,7 +11,6 @@
 import {
   buildVariantMatrixParEtapes,
   findMissingVariantCombinationsParEtapes,
-  findWrapperReference,
 } from '../contract/componentTree';
 import type { VariantMatrix } from '../contract/componentTree';
 import { indexContractedNames, scanComposedMatrix } from '../contract/composedComponents';
@@ -373,11 +372,9 @@ export async function calculerLAnalyse(
   warningCursor = warnings.length;
 
   await annoncer('Lecture des variables…');
+  etape('variables');
   verifier();
-  etape('wrapper');
-  const wrapper = referenceComponent
-    ? await findWrapperReference(referenceComponent, warnings, composed)
-    : null;
+  const wrapper = null;
   const stateNotices: string[] = [];
   const stateModel = buildStateModel(
     matrix.axes,
@@ -388,10 +385,9 @@ export async function calculerLAnalyse(
 
   const propertySurface = buildContractPropertySurface(
     componentSet.componentPropertyDefinitions,
-    wrapper?.componentSet?.componentPropertyDefinitions,
+    undefined,
     warnings,
     propertyModel,
-    wrapper?.componentSet?.name,
   );
   const props = propertySurface.props;
   // Aucune prop `icon` n'existe encore : `mergeIconRules` les ajoute plus loin,
@@ -435,7 +431,6 @@ export async function calculerLAnalyse(
   // Le résolveur reçoit l'index des variables locales pour deux raisons : il y
   // lit les chemins sans un aller-retour par variable, et il sait quelles
   // variables partagent un nom, les seules qu'un contrat ne doit jamais citer.
-  etape('variables');
   const lireLesCollections = () => figma.variables.getLocalVariableCollectionsAsync();
   const lireLesVariables = () => figma.variables.getLocalVariablesAsync();
   const [collections, variables] = await Promise.all([

@@ -14,6 +14,8 @@ import {
 } from 'ucm-plugin-socle/src/composant/contract/imbriques';
 import type { ReleveDesImbriques } from 'ucm-plugin-socle/src/composant/contract/imbriques';
 import { node } from './aides/figmaFaux';
+import { extractContractPropertyModel } from 'ucm-plugin-socle/src/composant/contract/parsers';
+import { joindreLesCanaux } from 'ucm-plugin-socle/src/composant/analyse/resultat';
 
 const variante = (options: string[]) => ({
   type: 'VARIANT', variantOptions: options, defaultValue: options[0],
@@ -54,6 +56,43 @@ function relever(
 
 const titres = (releve: ReleveDesImbriques, racine: any) =>
   pointsDesImbriques(racine, releve).map(({ point }) => point.titre);
+
+test('D5 garde property1/default sans exiger de règles pour les axes sans choix', () => {
+  for (const nom of ['.Anneau', 'Anneau']) {
+    const definitions = { 'Property 1': variante(['Default']) };
+    const { props } = extractContractPropertyModel(definitions as ComponentPropertyDefinitions, []);
+    assert.deepEqual(props.property1, { type: 'enum', values: ['default'] });
+    const posee = node('INSTANCE', 'Anneau', []);
+    const racine = node('COMPONENT', 'Exemple', [posee]);
+    assert.deepEqual(relever(racine, [[posee, setDe(nom, definitions)]]).sansRegles, [], nom);
+  }
+});
+
+test('E6 garde une perte quand le détail décrit à plat laisse un choix', () => {
+  const posee = node('INSTANCE', 'Contenu', [], { boundVariables: { cornerRadius: { type: 'VARIABLE_ALIAS', id: 'rayon' } } });
+  const racine = node('COMPONENT', 'Exemple', [posee]);
+  const imbriques = relever(racine, [[posee, setDe('Contenu', { Size: variante(['Small', 'Large']) })]]);
+  const canaux = joindreLesCanaux({ composant: racine, imbriques, warnings: [], avertissementsDeStructure: [], projectionWarnings: [] });
+  assert.equal(imbriques.sansRegles.length, 1);
+  assert.equal(canaux.projectionWarnings.size, 1);
+  assert.deepEqual([...canaux.localisations.values()].flat(), [posee.id]);
+});
+
+test('D5 compte chaque type de propriété offrant un choix, axe State compris', () => {
+  for (const definition of [
+    variante(['Default', 'Hover']),
+    { type: 'BOOLEAN', defaultValue: true },
+    texte,
+    { type: 'INSTANCE_SWAP', defaultValue: 'maitre' },
+    { type: 'SLOT', defaultValue: '' },
+  ]) {
+    const posee = node('INSTANCE', 'Contenu', []);
+    const racine = node('COMPONENT', 'Exemple', [posee]);
+    const imbriques = relever(racine, [[posee, setDe('Contenu', { State: definition })]]);
+    assert.equal(imbriques.sansRegles.length, 1, definition.type);
+    assert.equal(imbriques.sansRegles[0].cles.length, 1, definition.type);
+  }
+});
 
 test('un distant homonyme d’un composant contracté reste sans règles', () => {
   const bouton = node('INSTANCE', 'Action', []);
@@ -185,22 +224,20 @@ test('un imbriqué tout en tracés qui déclare une propriété garde son point'
   const tuile = node('INSTANCE', 'tile', [node('VECTOR', 'v1')]);
   const racine = node('COMPONENT', 'Exemple', [tuile]);
 
-  const releve = relever(racine, [[tuile, setDe('TileLink', { Variant: variante(['a']) })]]);
+  const releve = relever(racine, [[tuile, setDe('TileLink', { Variant: variante(['a', 'b']) })]]);
 
   assert.deepEqual(titres(releve, racine), [
     'Le composant « Exemple » intègre « TileLink », dont une propriété n’est pas documentée :',
   ]);
 });
 
-test('un imbriqué sans propriété et sans tracé garde son point', () => {
+test('un détail sans propriété ne réclame pas de règles', () => {
   const separateur = node('INSTANCE', 'div', [node('RECTANGLE', 'r1')]);
   const racine = node('COMPONENT', 'Exemple', [separateur]);
 
   const releve = relever(racine, [[separateur, setDe('Divider', {})]]);
 
-  assert.deepEqual(titres(releve, racine), [
-    'Le composant « Exemple » intègre « Divider », qui n’a pas ses règles d’usage.',
-  ]);
+  assert.deepEqual(titres(releve, racine), []);
 });
 
 test('un imbriqué dont les propriétés ne se lisent pas garde son point', () => {
@@ -221,12 +258,12 @@ test('un imbriqué tout en tracés qui abrite une dépendance garde son point', 
   const cadre = node('INSTANCE', 'cad', [node('VECTOR', 'v1'), dependance]);
   const racine = node('COMPONENT', 'Exemple', [cadre]);
 
-  const releve = relever(racine, [[cadre, setDe('Cadre', {})], [dependance, setIcone]], {
+  const releve = relever(racine, [[cadre, setDe('Cadre', { Variant: variante(['a', 'b']) })], [dependance, setIcone]], {
     contractes: ['icon'],
   });
 
   assert.deepEqual(titres(releve, racine), [
-    'Le composant « Exemple » intègre « Cadre », qui n’a pas ses règles d’usage.',
+    'Le composant « Exemple » intègre « Cadre », dont une propriété n’est pas documentée :',
   ]);
 });
 
@@ -240,7 +277,7 @@ test('un imbriqué rangé sous un calque masqué ne demande aucun geste', () => 
 test('un imbriqué venu d’une bibliothèque renvoie au fichier de cette bibliothèque', () => {
   const alerte = node('INSTANCE', 'alr', []);
   const racine = node('COMPONENT', 'Exemple', [alerte]);
-  const distant = setDe('Alert', { Severity: variante(['info']) }, { remote: true });
+  const distant = setDe('Alert', { Severity: variante(['info', 'warning']) }, { remote: true });
 
   const [{ point }] = pointsDesImbriques(racine, relever(racine, [[alerte, distant]]));
 

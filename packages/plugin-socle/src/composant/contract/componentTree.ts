@@ -1,19 +1,17 @@
 /**
  * Lecture de la structure d'un Component Set : ses axes de variantes, ses
- * variants, et la détection du « wrapper de dimensions » imbriqué.
+ * variants, et les faits qui classent une instance imbriquée.
  *
  * Tout est dynamique : aucun nom d'axe ni de composant n'est codé en dur.
  */
 import { normalizePropKey, normalizePropValue } from './parsers';
 import { nomFigmaReconstruit } from '@ucm-kit/core/format';
 import type { FigmaVariantLabels } from '@ucm-kit/core/format';
-import { sorteDeLImbrique } from '@ucm-kit/core/referentiel';
 import type { FaitsDImbrique } from '@ucm-kit/core/referentiel';
 import { getAllNodes } from './exportableNodes';
 import { maitreDe } from './porteeDAnalyse';
 import { pousserSansNode } from './localisation';
 import type { ComposedInstances } from './exportableNodes';
-import { DIMENSIONS_DE_LAYOUT, hasCompleteBinding } from './nodeBindings';
 
 function epuiser<T>(calcul: Generator<void, T>): T {
   let etape = calcul.next();
@@ -330,142 +328,43 @@ export function* findMissingVariantCombinationsParEtapes(componentSet: Component
   };
 }
 
-/** Compte les liaisons de dimensions dans tout le sous-arbre rendable d'une instance. */
-function countLayoutBindings(
-  root: InstanceNode,
-  warnings: string[],
-  composed: ComposedInstances,
-): number {
-  let count = 0;
-  for (const node of getAllNodes(root, warnings, composed)) {
-    for (const alternatives of DIMENSIONS_DE_LAYOUT) {
-      if (hasCompleteBinding(node, alternatives)) count += 1;
-    }
-  }
-  return count;
-}
-
-/**
- * `componentProperties` peut lever une exception sur une instance orpheline ;
- * un node cassé ne doit pas faire échouer tout l'export.
- */
-function hasComponentProperties(instance: InstanceNode): boolean {
-  try {
-    return Object.keys(instance.componentProperties).length > 0;
-  } catch {
-    return false;
-  }
-}
-
 /** Les faits d'une instance imbriquée, avec ce que leur relevé a lu en chemin. */
 export type ReleveDeFaits = {
   faits: FaitsDImbrique;
-  /** Composant principal de l'instance ; null s'il est illisible, ou si l'instance est une dépendance. */
+  /** Composant principal de l'instance ; null s'il est illisible. */
   maitre: ComponentNode | null;
   /** Component Set du maître, quand il en a un. */
   componentSet: ComponentSetNode | null;
 };
 
-/**
- * Relève les faits qui classent une instance imbriquée : le nom de son
- * composant, la présence de règles et le nombre de dimensions liées. La sorte
- * se décide ensuite par `sorteDeLImbrique`, jamais ici.
- *
- * Les règles se lisent dans `composed`, le relevé de `scanComposedInstances` :
- * une instance qu'il contient a trouvé son `.componentRules`. Son sous-arbre
- * appartient alors à son propre contrat, donc ses dimensions ne sont pas
- * comptées et son maître n'est pas relu ; `nom` y garde le nom du calque.
- *
- * Les avertissements sont ceux du parcours des calques de l'instance.
- */
+/** Relève le nom du propriétaire et ses règles, sans utiliser les dimensions ni l'exposition. */
 export async function releverLesFaitsDUnImbrique(
   instance: InstanceNode,
-  warnings: string[],
+  _warnings: string[],
   composed: ComposedInstances,
 ): Promise<ReleveDeFaits> {
-  if (composed.has(instance.id)) {
-    return {
-      faits: { nom: instance.name, reglesTrouvees: true, dimensionsLiees: 0 },
-      maitre: null,
-      componentSet: null,
-    };
-  }
   const maitre = await maitreDe(instance);
-  const parent = maitre?.parent;
-  const componentSet = parent?.type === 'COMPONENT_SET' ? parent : null;
+  let nom = composed.get(instance.id)?.component ?? '';
+  let componentSet: ComponentSetNode | null = null;
+  try {
+    const parent = maitre?.parent;
+    componentSet = parent?.type === 'COMPONENT_SET' ? parent : null;
+    nom = componentSet?.name ?? maitre?.name ?? instance.name;
+  } catch {
+    // Le relevé de composition reste probant quand Figma ne sert plus le maître.
+    if (!nom) {
+      try { nom = instance.name; } catch { /* Aucun nom lisible. */ }
+    }
+  }
   return {
     faits: {
-      nom: componentSet?.name ?? maitre?.name ?? instance.name,
-      reglesTrouvees: false,
-      dimensionsLiees: countLayoutBindings(instance, warnings, composed),
+      nom,
+      reglesTrouvees: composed.has(instance.id),
     },
     maitre,
     componentSet,
   };
 }
-
-/**
- * Note une instance candidate au rôle de wrapper de dimensions.
- * Est candidate une instance que `sorteDeLImbrique` range parmi les wrappers de
- * dimensions ; le critère principal de l'élection est alors le nombre de
- * tokens de layout qu'elle porte, le nom n'est qu'un léger bonus.
- * Score nul si elle n'est pas candidate.
- *
- * Score nul, aussi, si son composant maître est illisible. Un wrapper n'est
- * élu qu'une fois, sur la référence, et les autres variants retrouvent leur
- * instance du même maître par son id : une instance orpheline n'est appariable
- * nulle part, et l'élire ferait décrire à la référence un arbre que plus aucun
- * variant ne décrit. Un candidat qu'on ne saura pas suivre n'est pas un
- * candidat.
- */
-async function scoreWrapper(
-  instance: InstanceNode,
-  warnings: string[],
-  composed: ComposedInstances,
-): Promise<{
-  score: number;
-  componentSet: ComponentSetNode | null;
-}> {
-  const { faits, maitre, componentSet } = await releverLesFaitsDUnImbrique(instance, warnings, composed);
-  if (sorteDeLImbrique(faits) !== 'wrapper-de-dimensions' || maitre === null) return { score: 0, componentSet };
-
-  const searchableName = `${instance.name} ${maitre.name} ${componentSet?.name ?? ''}`.toLowerCase();
-  let score = faits.dimensionsLiees * 10;
-  if (searchableName.includes('wrapper')) score += 5;
-  if (componentSet && hasComponentProperties(instance)) score += 3;
-  return { score, componentSet };
-}
-
-/**
- * Cherche le wrapper de dimensions imbriqué dans un variant. Optionnel :
- * un composant « plat » (sans instance de layout imbriquée) renvoie null
- * et ses dimensions seront lues directement sur lui.
- *
- * Un composant unifié imbriqué n'est jamais candidat, quel que soit son score :
- * un wrapper est une coquille de mise en page interne, alors qu'une dépendance
- * est un composant à part entière. Les confondre revient à décrire les
- * dimensions du voisin, et, par ricochet, ses slots et ses props.
- */
-export async function findWrapperReference(
-  root: ComponentNode,
-  warnings: string[] = [],
-  composed: ComposedInstances = new Map(),
-): Promise<WrapperReference | null> {
-  const instances = getAllNodes(root, warnings, composed)
-    .filter((node): node is InstanceNode => node.type === 'INSTANCE');
-  const scored = await Promise.all(
-    instances.map(async (instance) => ({
-      instance,
-      ...(await scoreWrapper(instance, warnings, composed)),
-    })),
-  );
-  const candidates = scored.filter((candidate) => candidate.score > 0);
-  candidates.sort((left, right) => right.score - left.score);
-
-  const best = candidates[0];
-  return best ? { instance: best.instance, componentSet: best.componentSet } : null;
-}
-
 
 /**
  * Étiquettes Figma des axes et de leurs valeurs, lues à la source.

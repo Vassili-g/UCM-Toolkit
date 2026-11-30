@@ -825,7 +825,7 @@ test('un Component Set clairsemé exporte uniquement les combinaisons existantes
   }
 });
 
-test('les props propres au wrapper sont fusionnées avant leurs liaisons natives', async () => {
+test('les props propres de l’hôte sont publiées avant leurs liaisons natives descendantes', async () => {
   const figmaFaux = monterFigma({
     enfantsDuVariant: () => {
       const wrapperSet = node('COMPONENT_SET', 'Dimensions', [], {
@@ -842,6 +842,7 @@ test('les props propres au wrapper sont fusionnées avant leurs liaisons natives
       })];
     },
   });
+  Object.assign((globalThis as any).figma.currentPage.selection[0].componentPropertyDefinitions, { 'Wrapper label#2:3': { type: 'TEXT', defaultValue: 'Libellé' } });
   try {
     const contrat = JSON.parse((await handleExportComponent()).content);
 
@@ -1007,8 +1008,8 @@ test('une collision de props du set est rangée comme une perte de portabilité'
   }
 });
 
-test('une collision de props du wrapper est rangée comme une perte de portabilité', async () => {
-  // Le wrapper apporte ses propres props, et sa lecture a sa propre fenêtre.
+test('une collision de props propres est rangée comme une perte de portabilité', async () => {
+  // La collision porte sur deux propriétés de l'API publiée de l'hôte.
   const figmaFaux = monterFigma({
     enfantsDuVariant: () => {
       const wrapperSet = node('COMPONENT_SET', 'Dimensions', [], {
@@ -1025,6 +1026,7 @@ test('une collision de props du wrapper est rangée comme une perte de portabili
       })];
     },
   });
+  Object.assign((globalThis as any).figma.currentPage.selection[0].componentPropertyDefinitions, { 'Wrapper label#2:3': { type: 'TEXT', defaultValue: 'Libellé' }, 'wrapper-label#2:4': { type: 'TEXT', defaultValue: 'Doublon' } });
   try {
     const contrat = JSON.parse((await handleExportComponent()).content);
 

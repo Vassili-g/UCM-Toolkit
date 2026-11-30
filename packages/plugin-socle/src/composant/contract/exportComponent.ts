@@ -2,8 +2,7 @@
  * Commande « Export composant » : transforme le Component ou Component Set sélectionné
  * en contrat de composant (fichier `<Nom>.contract.json` téléchargé).
  *
- * Déroulé : sélection → props → matrice de variantes → wrapper de dimensions
- * → structure (layout, tailles, tokens) → intention → contrat final.
+ * Le moteur lit la sélection, ses propriétés, ses variantes, sa structure et ses règles avant publication.
  */
 import type { InventairesDeLaDemande } from '../analyse/inventaires';
 import { calculerLAnalyse, ComponentExportError } from '../analyse/resultat';
@@ -127,7 +126,6 @@ export const ETAPES_DE_L_ANALYSE: readonly EtapePrevue[] = [
   { nom: 'variants', poids: 1 },
   { nom: 'index', poids: 3 },
   { nom: 'composition', poids: 1 },
-  { nom: 'wrapper', poids: 4, origineDuRythme: true },
   { nom: 'variables', poids: 1 },
   { nom: 'structure.couleurs', poids: 4 },
   { nom: 'structure.election', poids: 4 },

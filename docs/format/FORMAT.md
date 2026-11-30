@@ -175,13 +175,11 @@ string, `INSTANCE_SWAP` → `instance-swap`, `SLOT` → `slot`.
 `propertyBindingDefinitions` catalogue le nom technique Figma complet, le chemin
 et la cible native (`visible`, `characters`, `mainComponent`). Chaque
 `variants[].bindings` référence cette définition et conserve le `nodeId` exact
-du calque dans ce variant. Les props propres au wrapper sont fusionnées avant ce
-relevé ; les internes d'une dépendance composée restent dans le contrat de cette
-dépendance. Cette fusion conserve sa provenance : la surface publique est celle
-du Component ou Component Set propriétaire, complétée par le seul wrapper de
-dimensions élu. Deux occurrences exposées, ou une instance exposée qui ne vient
-pas de ce wrapper, ne peuvent jamais devenir une source implicite de props. Deux
-règles auto-détectées :
+du calque dans ce variant. Les internes d'une dépendance composée restent dans
+son contrat. Le moteur 14.0 lit les propriétés propres du Component ou du
+Component Set sélectionné. La surface exposée de la 15.0 préparée suit la
+section « Pièces internes ». Deux règles auto-détectées :
+
 - *Convention State* : un axe `State`, `States`, `État` ou `Etat` décrit des états d'interaction
   dérivés du runtime (hover, focus…), pas des choix d'API, il est donc **exclu
   des props**. Un axe `Status` nomme un résultat (succès, erreur), pas un état d'interaction : il reste une prop enum ; seule sa valeur `Disable` (orthographes `Disable` ou `Disabled`
@@ -379,27 +377,17 @@ exactes, sans reconstruire un arbre cartésien :
 
 ### 3. Layout
 
-Certains design systems construisent leurs variantes de taille via un
-sous-composant partagé, imbriqué dans chaque variant, qui porte seul les
-dimensions : c'est le **wrapper de dimensions**. Le moteur cherche donc une
-instance imbriquée portant des dimensions liées
-(`itemSpacing`/`padding`/`cornerRadius`, ou les quatre rayons de coin). Gap,
-paddings et rayon sont comptés avec les mêmes groupes complets que lors de
-l'extraction : une liaison partielle ne suffit pas à élire un wrapper. Si
-plusieurs instances en portent, celle qui lie le plus de dimensions gagne ; un
-nom contenant « wrapper » et des props exposées servent de départage. S'il en
-existe une (Button : `sizeWrapperButton`), ses props sont **fusionnées** dans
-l'API (étape 1) et ses dimensions relevées ; **sinon**, dimensions lues
-directement sur le composant de référence (`defaultVariant`). → `gap`,
-`padding.x/y`, `radius`. Un composant plat est donc géré sans blocage. Une
-dimension uniforme n'est exportée que si sa représentation commune se résout, et
-la taille d'un slot reste un groupe indivisible : largeur + hauteur doivent
-prouver ensemble le carré annoncé.
+Le moteur élit un calque de layout depuis la racine de chaque variant. Ses
+dimensions liées donnent `gap`, `padding.x/y` et `radius`. Une instance
+imbriquée ne reçoit aucune sorte particulière pour ses dimensions.
+
+Une dimension uniforme n'est exportée que si sa représentation commune se
+résout. La taille d'un slot exige une variable unique pour ses deux axes.
 
 **Les côtés peuvent différer.** `padding.x`, `padding.y`, `radius` et la largeur
 d'un stroke publient le détail par côté dès que leurs côtés citent plusieurs
 variables. L'élection du node de layout continue de ne compter que les groupes
-complets : une valeur partielle ne choisit jamais le wrapper, mais elle reste
+complets : une valeur partielle ne choisit jamais le calque de layout, mais elle reste
 publiée sur un calque qui l'est déjà. Le détail d'un `radius` s'écrit en `topLeft`, `topRight`, `bottomRight` et `bottomLeft`, dans l'ordre CSS ; une clé absente n'a pas de variable liée.
 
 La taille d'un slot n'entre pas dans cette liste : ses deux axes ne sont pas
@@ -434,16 +422,17 @@ est déjà expliquée ailleurs.
 La même règle vaut pour l'élection du porteur de layout : une liaison
 inapplicable ne désigne pas un calque comme conteneur de dimensions, sinon le
 calque élu n'exporterait rien. **Dimensions par taille** : l'axe de tailles est
-cherché sur le wrapper de dimensions puis, s'il n'en porte pas, sur le Component
-Set sélectionné, un wrapper qui expose ses propres axes ne doit pas faire
-disparaître les dimensions par taille. Détecté par ses valeurs (comme la prop
-`size`), chaque valeur est extraite → `structure.sizes.{big,medium,small}` avec
-gap/padding/radius par taille. La typographie n'est pas une dimension du
-conteneur : elle est décrite pour chaque texte dans la vue exacte du variant. Le
-contrat couvre ainsi toutes les tailles, pas seulement celle instanciée par
-défaut. Hypothèse assumée : les dimensions ne varient que selon l'axe de
-tailles, un représentant par taille suffit ; si un design system faisait varier
-un padding selon un autre axe, le contrat ne le verrait pas.
+cherché sur le Component Set sélectionné. Le moteur 14.0 conserve
+`structure.sizes` pour cet axe propre de l'hôte. Détecté par ses valeurs,
+chaque taille reçoit son `gap`, son `padding` et son `radius` dans
+`structure.sizes.{big,medium,small}`. La 15.0 préparée range ces dimensions
+dans les vues exactes et interdit `sizes`. La typographie n'est pas une
+dimension du conteneur. Elle est décrite pour chaque texte dans la vue exacte
+du variant.
+
+La publication 14.0 conserve un représentant par taille pour
+`structure.sizes`. Les vues exactes décrivent aussi les dimensions qui varient
+selon un autre axe.
 
 ### 4. Modèle d'interaction
 
@@ -661,7 +650,7 @@ Un consommateur qui veut l'arbre exact du second lit
 
 `structure` suit la même mécanique : elle publie un renvoi vers
 `viewStructures`, **inconditionnellement**. Quand l'élection du node de layout
-la fait différer de toute vue, un wrapper de dimensions sauté, elle ajoute son
+la fait différer de toute vue, elle ajoute son
 entrée au catalogue plutôt que de recopier un arbre. Une seule forme, donc un
 seul chemin de lecture.
 
@@ -1542,14 +1531,22 @@ ses tokens et ses props appartiennent à son propre contrat. Le slot
 correspondant de `children` la nomme par `composes`, sans relever ni sa taille
 ni sa typographie. Tout `COMPONENT_SET` et tout `COMPONENT` standalone
 sélectionné est exportable, même sans règles. Cette capacité ne le transforme
-pas automatiquement en dépendance : une instance de `.componentRules` qui écrit
-ce nom déclare qu'un contrat UCM autonome existe pour lui. Sans ce marqueur, un set imbriqué reste
-parcouru comme wrapper, pièce interne ou détail d'implémentation du parent.
-`sorteDeLImbrique` (`packages/kit/src/referentiel/composition.ts`) rend la
-sorte d'un imbriqué ; l'exporteur et Architect la lisent tous deux. Un variant interne
-d'un set reconnu prend le nom du set. Le marqueur ne compte que posé sur la
-page du maître qu'il documente : une dépendance venue d'une bibliothèque n'est
-jamais reconnue ([spec](../../packages/plugin-exporter/SPEC.md#7-intention-et-documentation-des-props)).
+pas automatiquement en dépendance. Le préfixe `.` ou `_` du composant
+désigne une pièce interne, même si un conteneur de règles le nomme. Sans
+préfixe, une instance de `.componentRules` qui écrit ce nom déclare une
+dépendance. Sans préfixe ni règles, l'instance est un détail décrit à plat.
+Ses propriétés offrant un choix produisent une perte de portabilité. Un axe
+à une seule valeur reste déclaré sans exiger de règles.
+
+`sorteDeLImbrique` (`packages/kit/src/referentiel/composition.ts`) porte ce
+classement commun au socle et à Architect. Les dimensions liées et
+l'exposition ne changent pas la sorte. Un variant prend le nom de son set.
+Le marqueur de dépendance ne compte que posé sur la page du maître qu'il
+documente. Une dépendance venue d'une bibliothèque n'est jamais reconnue
+([spec](../../packages/plugin-exporter/SPEC.md#7-intention-et-documentation-des-props)).
+
+Le moteur publie encore la 14.0 et décrit les pièces à plat. La 15.0 préparée
+leur donne les entrées et renvois de la section « Pièces internes ».
 
 ##### Cadre de dépendance
 

@@ -24,9 +24,7 @@ export type ContratLu = Pick<Contract, 'props' | 'stateModel'>;
  * Le contrat réduit à la surface du composant sélectionné : ce qu'il déclare
  * lui-même, et ce qu'une pièce interne lui prête.
  *
- * La surface publiée fusionne celle d'un wrapper élu par
- * `findWrapperReference`, et deux choses très différentes passent par là. Une
- * pièce interne du composant sélectionné, que Figma ne publie pas, n'existe que
+ * Une pièce interne du composant sélectionné, que Figma ne publie pas, n'existe que
  * dans ce composant : personne ne l'instanciera seule, elle n'aura donc jamais
  * de règles à elle, et ses propriétés sont celles du parent, à documenter ici.
  * Un composant publié, lui, n'est traversé que faute d'être reconnu comme

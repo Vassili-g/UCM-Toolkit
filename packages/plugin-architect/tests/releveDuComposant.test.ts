@@ -5,8 +5,14 @@ import { controlerLaTypographie } from '@ucm-kit/core/controles';
 
 import { ouvrirLaMesure, fermerLaMesure } from 'ucm-plugin-socle/src/composant/contract/mesure';
 import { liaisonsDuNoeud, liaisonsDuNoeudCooperatives } from '../src/consommateurs';
+import { extractStructure } from 'ucm-plugin-socle/src/composant/contract/extractStructure';
+import { localisationsDe, partiesDe } from 'ucm-plugin-socle/src/composant/contract/localisation';
+import { VariableNameResolver } from 'ucm-plugin-socle/src/composant/variables';
+import { constatsDuMoteur } from '../src/constatsDuMoteur';
 import { lireLeReleve } from '../src/releveDuComposant';
 import { creerContexteCooperatif } from 'ucm-plugin-socle/src/composant/contract/porteeDAnalyse';
+import { sorteDeLImbrique } from '@ucm-kit/core/referentiel';
+import { releverLesFaitsDUnImbrique } from 'ucm-plugin-socle/src/composant/contract/componentTree';
 import { atelierDeCalques, collectionFigma, portDeTest, variableFigma } from './figmaDeTest';
 
 const alias = (id: string) => ({ type: 'VARIABLE_ALIAS', id });
@@ -611,7 +617,7 @@ function anneauDansUnHote(options: { nom?: string; maitre?: 'lu' | 'perdu'; rayo
     ['epaisseur', 'epaisseur-hote', 'rayon'].map((id) => variableFigma(id, 'c', `ring/${id}`, 'FLOAT', { 'c:Valeur': 2 }))
       .concat(['couleur-ring', 'couleur-hote'].map((id) => variableFigma(id, 'c', `couleur/${id}`, 'COLOR', { 'c:Valeur': { r: 1, g: 0, b: 0, a: 1 } }))),
   );
-  return { a, jeu, port: a.port(port) };
+  return { a, jeu, instance, port: a.port(port) };
 }
 
 async function layerDeLAnneau(options: Parameters<typeof anneauDansUnHote>[0] = {}, reglesTrouvees?: () => boolean) {
@@ -639,9 +645,9 @@ test('une pièce interne est une pièce interne ; ses liaisons viennent du compo
   ]);
 });
 
-test('une pièce interne dont le rayon est lié est un wrapper de dimensions : la sorte suit le kit, la provenance reste lue', async () => {
+test('une pièce interne dont le rayon est lié reste une pièce et garde la provenance', async () => {
   const layer = await layerDeLAnneau({ rayon: true });
-  assert.equal(layer.sorte, 'wrapper-de-dimensions');
+  assert.equal(layer.sorte, 'piece-interne');
   assert.deepEqual(provenances(layer).filter(([, champ]) => champ === 'cornerRadius'), [[null, 'cornerRadius', 'composant-principal']]);
 });
 
@@ -658,6 +664,25 @@ test('une instance dont le composant a ses règles est une dépendance, et ses l
 
 test('un composant sans préfixe ni règles est un détail', async () => {
   assert.equal((await layerDeLAnneau({ nom: 'Icone' })).sorte, 'detail');
+  assert.equal((await layerDeLAnneau({ nom: 'Icone', rayon: true })).sorte, 'detail');
+});
+
+test('les règles et les dimensions ne changent pas une pièce préfixée', async () => {
+  assert.equal((await layerDeLAnneau({ nom: '.Puce', rayon: true }, () => true)).sorte, 'piece-interne');
+});
+
+test('socle et Architect classent les mêmes instances avec le même prédicat', async () => {
+  for (const nom of ['.Fourreau', '_Puce', 'Signe', 'Contenu']) {
+    for (const regles of [false, true]) {
+      const { jeu, instance, port } = anneauDansUnHote({ nom, rayon: true });
+      const issue = await lireLeReleve(port, jeu, { reglesTrouvees: () => regles });
+      assert.equal(issue.statut, 'lu');
+      if (issue.statut !== 'lu') continue;
+      const composed = regles ? new Map([[instance.id, { component: nom, figmaLayer: instance.name }]]) : new Map();
+      const { faits } = await releverLesFaitsDUnImbrique(instance as unknown as InstanceNode, [], composed);
+      assert.equal(issue.releve.variants[0].layers.find(({ id }) => id === instance.id)?.sorte, sorteDeLImbrique(faits), nom);
+    }
+  }
 });
 
 test('un maître qui ne se lit pas ne donne ni sorte ni provenance', async () => {
@@ -714,6 +739,7 @@ interface WrapperDeTest {
   illisible?: boolean;
   /** Ajoute des champs au variant `Medium`, que l'instance a pour maître. */
   champsDuMaitre?: Record<string, unknown>;
+  sansDimensionLiee?: boolean;
 }
 
 /** Un hôte à deux variants, qui posent chacun une instance de chaque wrapper : son rayon lié en fait un wrapper de dimensions. */
@@ -744,7 +770,7 @@ function hoteAvecWrappers(wrappers: WrapperDeTest[]) {
   const variantsDeLHote = ['Repos', 'Survol'].map((etat) => a.calque(`hote-${etat}`, 'COMPONENT', { name: `Etat=${etat}`, absoluteBoundingBox: boite(0, 0, 100, 40) },
     wrappers.map((wrapper, rang) => a.calque(`inst-${wrapper.id}-${etat}`, 'INSTANCE', {
       absoluteBoundingBox: boite(0, 0, 16, 16),
-      boundVariables: { cornerRadius: alias('rayon') },
+      boundVariables: wrapper.sansDimensionLiee ? {} : { cornerRadius: alias('rayon') },
       getMainComponentAsync: async () => maitres[rang],
     }))));
   const jeu = a.calque('hote', 'COMPONENT_SET', {
@@ -768,6 +794,15 @@ async function releveAvecWrappers(wrappers: WrapperDeTest[], options: Parameters
 
 const liaisonsDuWrapper = (releve: Awaited<ReturnType<typeof releveAvecWrappers>>, rang = 0) =>
   releve.wrappers?.[rang].variants.map(({ valeurs, liaisons }) => [valeurs.Size, liaisons.map(({ champ, variable }) => `${champ}:${variable.nom}`)]);
+
+test('les dessins internes d’une pièce sans dimension liée restent relevés pour les contrôles C30', async () => {
+  const releve = await releveAvecWrappers([{ id: 'fourreau', tailles: ['Small', 'Medium'], sansDimensionLiee: true }]);
+  assert.ok(releve.variants.every(({ layers }) => layers[1].sorte === 'piece-interne'));
+  assert.deepEqual(liaisonsDuWrapper(releve), [
+    ['Small', ['itemSpacing:Button/Size/Small/gap']],
+    ['Medium', ['itemSpacing:Button/Size/Medium/gap']],
+  ]);
+});
 
 test('un wrapper de dimensions posé dans les variants est lu en entier : axes, variants, liaisons des layers', async () => {
   const releve = await releveAvecWrappers([{ id: 'sizeWrapper', tailles: ['Small', 'Medium', 'Large'] }]);
@@ -879,4 +914,22 @@ test('D18 : une lecture des modes explicites qui lève laisse le champ absent et
   if (issue.statut !== 'lu') return;
   assert.equal(issue.releve.variants[0].layers[1].modesExplicites, undefined);
   assert.ok(issue.releve.lecture.manquees.some(({ layer, champ }) => layer === 'fond' && champ === 'explicitVariableModes'));
+});
+
+test('un dessin interne de pièce garde son constat C30 après extraction', async () => {
+  const piece = {
+    type: 'INSTANCE', id: 'piece', name: '.Fourreau', layoutMode: 'HORIZONTAL',
+    layoutSizingHorizontal: 'HUG', layoutSizingVertical: 'HUG',
+    cornerRadius: 6, boundVariables: {}, children: [], findAll: () => [],
+  };
+  const racine = {
+    type: 'COMPONENT', id: 'hote', name: 'Hote', layoutMode: 'HORIZONTAL',
+    layoutSizingHorizontal: 'HUG', layoutSizingVertical: 'HUG',
+    boundVariables: {}, children: [piece], findAll: (predicate: (node: unknown) => boolean) => [piece].filter(predicate),
+  } as unknown as ComponentNode;
+  const { warnings } = await extractStructure(
+    { axes: [], variants: [{ values: {}, component: racine }] }, [], null, racine, new VariableNameResolver(),
+  );
+  const constats = constatsDuMoteur({ warnings, localisations: localisationsDe(warnings), parties: partiesDe(warnings) });
+  assert.ok(constats.some((constat) => constat.code === 'C30' && constat.layers.includes('piece')));
 });

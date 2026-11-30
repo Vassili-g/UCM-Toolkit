@@ -18,7 +18,7 @@ import { getAllNodes } from './exportableNodes';
 import type { ComposedInstances } from './exportableNodes';
 import { noter, pousserNote } from './localisation';
 import type { PointACorriger } from './localisation';
-import { extractContractPropertyModel } from './parsers';
+import { extractContractPropertyModel, normalizePropKey } from './parsers';
 import { champDuNoeud } from './porteeDAnalyse';
 import { estUnDessinNonDeclare } from './structureTree';
 
@@ -46,7 +46,7 @@ export type ReleveDesImbriques = {
  *
  * Figma retient de la bibliothèque tout composant dont le nom commence par un
  * point ou un tiret bas, et le design system s'en sert pour ses pièces
- * internes : un wrapper de dimensions, une coquille de mise en page. Personne
+ * internes. Personne
  * ne peut en poser une instance seule, donc aucune n'aura jamais de contrat ni
  * de règles à elle.
  *
@@ -55,12 +55,10 @@ export type ReleveDesImbriques = {
  * le vrai défaut (un composant à part entière absorbé faute de règles) passerait
  * alors sous silence.
  *
- * La question posée est celle du nom seul : les règles et les dimensions sont
- * jugées ailleurs (`estContracte`, `findWrapperReference`), aussi les faits
- * passés au kit n'en portent-ils aucune.
+ * La question posée est celle du nom seul : le préfixe garde sa priorité même avec des règles.
  */
 export function estUnePieceInterne(nom: string): boolean {
-  return sorteDeLImbrique({ nom: nom.trimStart(), reglesTrouvees: false, dimensionsLiees: 0 }) === 'piece-interne';
+  return sorteDeLImbrique({ nom: nom.trimStart(), reglesTrouvees: false }) === 'piece-interne';
 }
 
 /**
@@ -86,10 +84,14 @@ function porteurDuMaitre(main: ComponentNode): ComponentNode | ComponentSetNode 
  */
 function clesDeclareesParLePorteur(
   porteur: ComponentNode | ComponentSetNode,
+  choixSeulement = false,
 ): string[] | null {
   try {
-    const { props } = extractContractPropertyModel(champDuNoeud<ComponentSetNode['componentPropertyDefinitions']>(porteur, 'componentPropertyDefinitions'), []);
-    return Object.keys(props);
+    const definitions = champDuNoeud<ComponentSetNode['componentPropertyDefinitions']>(porteur, 'componentPropertyDefinitions');
+    const modele = extractContractPropertyModel(definitions, []);
+    if (!choixSeulement) return Object.keys(modele.props);
+    return Object.entries(definitions).filter(([, definition]) => definition.type !== 'VARIANT' || new Set(definition.variantOptions).size > 1)
+      .map(([nom]) => modele.publicPropertyKeyByFigmaName.get(nom) ?? normalizePropKey(nom));
   } catch {
     return null;
   }
@@ -240,12 +242,14 @@ export function releverLesImbriques(sources: SourcesDuReleve): ReleveDesImbrique
   const sansRegles: ImbriqueSansRegles[] = [];
   const parComposant = new Map<string, ImbriqueSansRegles | 'icone'>();
   const sansPorteur: string[] = [];
+  const choixIllisibles = new Set<ImbriqueSansRegles>();
   for (const instance of instances) {
     const porteur = porteurs.get(instance.id);
     if (!porteur) continue;
     const appartenance = aQuiAppartient(instance, composant, porteurs, contractes, maitres);
     if (appartenance === 'elaguee') continue;
     const declarees = clesDeclareesParLePorteur(porteur) ?? [];
+    const choix = clesDeclareesParLePorteur(porteur, true);
     for (const cle of declarees) restantes.delete(cle);
 
     if (appartenance === 'illisible') {
@@ -260,7 +264,8 @@ export function releverLesImbriques(sources: SourcesDuReleve): ReleveDesImbrique
     const connu = parComposant.get(proprietaire.id);
     if (connu === 'icone') continue;
     if (connu) {
-      for (const cle of declarees) if (!connu.cles.includes(cle)) connu.cles.push(cle);
+      if (choix === null) choixIllisibles.add(connu);
+      for (const cle of choix ?? []) if (!connu.cles.includes(cle)) connu.cles.push(cle);
       continue;
     }
     // Le verdict porte sur le composant, pas sur l'instance : il se prend une
@@ -280,13 +285,14 @@ export function releverLesImbriques(sources: SourcesDuReleve): ReleveDesImbrique
     const groupe: ImbriqueSansRegles = {
       nom: champDuNoeud<string>(proprietaire, 'name'),
       distant: champDuNoeud(proprietaire, 'remote') === true,
-      cles: [...declarees],
+      cles: [...(choix ?? [])],
       nodeIds,
     };
+    if (choix === null) choixIllisibles.add(groupe);
     parComposant.set(proprietaire.id, groupe);
     sansRegles.push(groupe);
   }
-  return { auParent, sansRegles, sansPorteur: [...sansPorteur, ...restantes] };
+  return { auParent, sansRegles: sansRegles.filter((groupe) => groupe.cles.length > 0 || choixIllisibles.has(groupe)), sansPorteur: [...sansPorteur, ...restantes] };
 }
 
 /** Un point bloquant et les nodes que sa carte sélectionne. */

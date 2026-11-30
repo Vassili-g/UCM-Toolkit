@@ -41,7 +41,7 @@ function button(options: Options = {}) {
     name: 'Suivant', fills: [solide(texte, 'fg')], boundVariables: { fills: [alias('fg')] }, characters: 'Suivant', fontSize: 14, fontWeight: 400, textStyleId: '', absoluteBoundingBox: boite(40, 37),
     getStyledTextSegments: () => [{ start: 0, end: 7, fontSize: 14, fontWeight: 400, fills: [solide(texte, 'fg')], boundVariables: { fills: [alias('fg')] }, textStyleId: '' }],
   });
-  const maitreDuWrapper = a.calque('wrap-maitre', 'COMPONENT', { name: '.sizeWrapperButton', key: 'cle-wrapper', remote: false, componentPropertyDefinitions: {}, absoluteBoundingBox: boite(0, 125, 44) }, [texteDuMaitre]);
+  const maitreDuWrapper = a.calque('wrap-maitre', 'COMPONENT', { name: options.dependance ? 'Contenu' : '.sizeWrapperButton', key: 'cle-wrapper', remote: false, componentPropertyDefinitions: {}, absoluteBoundingBox: boite(0, 125, 44) }, [texteDuMaitre]);
   const traceDeLaFleche = a.calque('Iwrap;fl;vec', 'VECTOR', { name: 'Vector', fills: [solide(gris, 'fleche')], boundVariables: { fills: [alias('fleche')] }, absoluteBoundingBox: boite(12, 16, 12) });
   const traceDuMaitre = a.calque('fleche-source', 'VECTOR', { name: 'Vector', fills: [] });
   const maitreDeLaFleche = a.calque('fleche-maitre', 'COMPONENT', { name: 'arrow-left-long', key: 'cle-fleche', remote: true, componentPropertyDefinitions: {} }, [traceDuMaitre]);
@@ -141,12 +141,19 @@ test('une lecture refusée laisse le calque absent, la manquée la consigne, et 
 });
 
 test('une instance dont le composant a ses règles est une dépendance : ses calques ne sont pas lus', async () => {
-  const { jeu, port } = button();
+  const { jeu, port } = button({ dependance: true });
   const issue = await lireLeReleve(port, jeu, { reglesTrouvees: () => true });
   assert.equal(issue.statut, 'lu');
   if (issue.statut !== 'lu') return;
   assert.equal(issue.releve.variants[0].layers.find(({ id }) => id === 'wrap')?.sorte, 'dependance');
   assert.equal(issue.releve.variants[0].dansInstances, undefined);
+});
+
+test('une pièce préfixée documentée garde ses textes et ses icônes dans le relevé', async () => {
+  const releve = await relever({}, { reglesTrouvees: () => true });
+  assert.equal(releve.variants[0].layers.find(({ id }) => id === 'wrap')?.sorte, 'piece-interne');
+  assert.ok(dansInstances(releve).some(({ id }) => id === 'Iwrap;lab'));
+  assert.ok(dansInstances(releve).some(({ id }) => id === 'Iwrap;fl;vec'));
 });
 
 test('un décor sans texte ni icône n’entre pas dans le relevé, et une instance qui ne contient rien n’y laisse rien', async () => {

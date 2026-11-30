@@ -40,7 +40,7 @@ function maitreDuGlyphe(glyphe: Glyphe) {
     },
     componentPropertyDefinitions: glyphe === 'icone'
       ? {}
-      : { Tone: { type: 'VARIANT', variantOptions: ['Neutral'], defaultValue: 'Neutral' } },
+      : { Tone: { type: 'VARIANT', variantOptions: ['Neutral', 'Accent'], defaultValue: 'Neutral' } },
   };
   return { type: 'COMPONENT', id: 'maitre-Glyph', name: 'Tone=Neutral', parent: set };
 }

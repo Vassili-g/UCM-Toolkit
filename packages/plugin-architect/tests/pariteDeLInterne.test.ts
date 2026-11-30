@@ -62,7 +62,8 @@ test('Architect ne publie plus le contrat : la trace ne compte ni échantillons,
     .flatMap((message) => ('mesure' in message && typeof message.mesure === 'object' ? [message.mesure] : []))
     .flatMap((mesure) => (mesure as { etapes: Array<{ nom: string }> }).etapes.map((etape) => etape.nom));
   const sans = etapes(nouveau);
-  assert.ok(sans.includes('wrapper'), 'la trace relève les étapes du calcul commun');
+  assert.ok(sans.includes('composition'), 'la trace relève les étapes du calcul commun');
+  assert.equal(sans.includes('wrapper'), false, 'aucune élection de wrapper ne reste dans le calcul');
   assert.deepEqual(sans.filter((nom) => ETAPES_DE_PUBLICATION.includes(nom)), []);
   assert.deepEqual(ETAPES_DE_PUBLICATION.filter((nom) => !etapes(avant).includes(nom)), [], 'l’ancienne voie les trace');
 });

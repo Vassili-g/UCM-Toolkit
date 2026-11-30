@@ -96,8 +96,8 @@ test('un seul node de layout sert les slots, la typographie et les icônes', asy
     resolverFor({ gap: 'g.gap', px: 'g.px', fs: 'typo.fontsize' }),
   );
 
-  // Les slots viennent du frame interne du wrapper, comme avant.
-  assert.deepEqual(structure.children.map((child) => child.figmaLayer), ['Titre', 'Description']);
+  assert.deepEqual(structure.children.map((child) => child.figmaLayer), ['sizeWrapper']);
+  assert.deepEqual(structure.children[0].children?.map((child) => child.figmaLayer), ['Inner']);
   // Et la typographie les retrouve : une seconde élection la faisait disparaître
   // entièrement, en accusant le variant de référence de diverger de lui-même.
   assert.deepEqual(Object.keys(textStyles), ['label.large']);
@@ -108,7 +108,7 @@ test('un seul node de layout sert les slots, la typographie et les icônes', asy
   );
 });
 
-test('chaque variant élit son node de layout depuis sa propre instance de wrapper', async () => {
+test('chaque variant élit son node de layout depuis sa propre racine', async () => {
   const premier = variantAvecWrapper('Variant=A');
   const second = variantAvecWrapper('Variant=B');
   const warnings: string[] = [];
@@ -122,12 +122,13 @@ test('chaque variant élit son node de layout depuis sa propre instance de wrapp
     warnings,
   );
 
-  assert.equal(nodes.get(premier.composant), premier.interne as unknown as SceneNode);
-  assert.equal(nodes.get(second.composant), second.interne as unknown as SceneNode);
+  assert.equal(nodes.get(premier.composant), premier.composant as unknown as SceneNode);
+  assert.equal(nodes.get(second.composant), second.composant as unknown as SceneNode);
   assert.deepEqual(warnings, []);
 });
 
-test('un variant privé du wrapper est signalé au lieu d’être rattrapé en silence', async () => {
+
+test('un variant sans instance conserve son propre node de layout', async () => {
   const premier = variantAvecWrapper('Variant=A');
   const plat = {
     type: 'COMPONENT', id: 'Variant=B', name: 'Variant=B', layoutMode: 'VERTICAL',
@@ -146,8 +147,7 @@ test('un variant privé du wrapper est signalé au lieu d’être rattrapé en s
   );
 
   assert.equal(nodes.get(plat), plat as unknown as SceneNode);
-  assert.equal(warnings.length, 1);
-  assert.match(warnings[0], /ne contient pas l'instance « .+ », qui porte les dimensions/);
+  assert.deepEqual(warnings, []);
 });
 
 test('findLayoutNode choisit le calque qui porte le plus de dimensions liées', () => {
@@ -271,7 +271,7 @@ test('une dépendance ne gagne pas l’élection du node de layout de son parent
   assert.equal(findLayoutNode(racine), dependance as unknown as SceneNode);
 });
 
-test('un maître supprimé pendant l’élection laisse le variant sans wrapper avec son diagnostic', async () => {
+test('un maître supprimé ne change pas le node de layout de l’hôte', async () => {
   const premier = variantAvecWrapper('Variant=A');
   const second = variantAvecWrapper('Variant=B');
   second.wrapper.getMainComponentAsync = async () => ({
@@ -285,7 +285,7 @@ test('un maître supprimé pendant l’élection laisse le variant sans wrapper 
     warnings,
   );
   assert.equal(nodes.get(second.composant), second.composant);
-  assert.equal(warnings.length, 1);
+  assert.deepEqual(warnings, []);
 });
 
 test('un wrapper qu’aucun id n’identifie ne fait pas diverger la référence', async () => {

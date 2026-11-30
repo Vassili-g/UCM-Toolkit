@@ -62,7 +62,7 @@ test('chaque layer ne se lie qu\'aux tokens de son composant ; seules les instan
         for (const liaison of layer.liaisons) {
           const collection = collectionParCle(catalogue, liaison.variable.collection)?.role;
           if (liaison.provenance === 'composant-principal') {
-            assert.ok(layer.sorte === 'piece-interne' || layer.sorte === 'wrapper-de-dimensions', `${profil.id} ${layer.nom}`);
+            assert.ok(layer.sorte === 'piece-interne', `${profil.id} ${layer.nom}`);
             assert.ok(collection === 'theme' || collection === 'layout');
             continue;
           }

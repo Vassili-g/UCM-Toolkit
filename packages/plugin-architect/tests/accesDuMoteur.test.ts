@@ -2,13 +2,13 @@
  * La fermeture des maîtres (16.3) et la relecture des maîtres distants (16.4), éprouvées avec le vrai moteur. Un monde fabriqué place sous le jeu `Carte` une instance
  * de `Bouton`, maître local contracté, qui embarque une instance d'`Icone` (contractée aussi), elle-même porteuse d'une
  * instance de `Point`, et une instance de `Fleche`. Le moteur traverse ces maîtres par `indexContractedNames`,
- * `indexMasterInstances`, `scanComposedInstances` et `findWrapperReference`.
+ * `indexMasterInstances` et `scanComposedInstances`.
  *
  * L'enregistrement des accès range chaque lecture du moteur dans la région qui la couvre au second clic. Sur le monde
  * tout local, le second Analyser reprend le moteur et affiche ce qu'Actualiser affiche ; une mutation d'un maître
  * imbriqué, avec son événement, relance le moteur. Avec `Fleche` distante, sa relecture laisse reprendre le moteur, et le
  * calque de son instance changé sans événement le relance. Avec `variableDeLibrary`, le jeu porte une enveloppe de tailles
- * dont un variant lie une variable de library : le moteur la lit par identifiant, et son renommage sans événement le relance.
+ * dont les variants lient des variables de library. Le moteur lit celle de l'occurrence posée ; le relevé et les dépendances voient aussi les autres variants.
  */
 import assert from 'node:assert/strict';
 import test, { beforeEach } from 'node:test';
@@ -43,10 +43,8 @@ const regles = (id: string, nom: string) => noeud(id, 'INSTANCE', { name: '.comp
 ]);
 
 /**
- * La variable de library liée aux marges du variant `Taille=Large` de l'enveloppe, et sa collection. Le moteur lit les
- * tailles sur les variants de l'enveloppe (`findWrapperReference`, `extractSizes`) et tire le nom du token de ces deux
- * lectures ; le relevé lit aussi les variants du jeu de l'enveloppe, pour les tokens de taille que l'hôte ne lie pas, et voit
- * donc le renommage.
+ * La variable de library liée aux marges du variant `Taille=Large` de l'enveloppe, et sa collection.
+ * Le moteur lit l'occurrence posée. Le relevé lit aussi les autres variants du jeu et voit leur renommage.
  */
 const ESPACEMENT = 'VariableID:cle-espacement/1:1';
 /** La variable de library que porte l'instance de l'enveloppe dans le jeu, lue aussi par le relevé. */
@@ -192,9 +190,10 @@ test('sur le même monde, un maître imbriqué distant relu laisse reprendre le 
 });
 
 // `Bouton` porte aussi un style de texte et un style d'effet, hors du jeu : un style que le moteur y lirait sortirait de la couverture.
-test('le moteur lit par identifiant une variable de library liée sous un maître imbriqué : les dépendances refont la même lecture', async () => {
+test('le moteur lit la variable de library de l’occurrence posée, et les dépendances couvrent cette lecture', async () => {
   const bilan = await enregistrerLesAccesDuMoteur(await capturer(fabriquerLeMondeImbrique({ flecheDistante: true, variableDeLibrary: true })));
-  assert.ok(bilan.ressources.includes(`getVariableByIdAsync(${ESPACEMENT})`), `le moteur nomme le token par la variable : ${bilan.ressources.join(', ')}`);
+  assert.ok(bilan.ressources.includes(`getVariableByIdAsync(${MARGE})`), `le moteur nomme le token de la pose : ${bilan.ressources.join(', ')}`);
+  assert.equal(bilan.ressources.includes(`getVariableByIdAsync(${ESPACEMENT})`), false, 'le moteur 14.0 ne lit plus les tailles non posées par une élection de wrapper');
   assert.deepEqual(bilan.horsCouverture, []);
 });
 
