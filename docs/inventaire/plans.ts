@@ -150,7 +150,8 @@ export interface EtapeEnCours { groupe: string; faits: number; total: number; pr
 
 /**
  * Les étapes (titres `##`) en cours, dans l'ordre du plan : une étape qui a au moins un lot fait et au moins un lot prêt (`lotEstPret`),
- * ou qui contient un lot en cours (`lotsEnCours`). Les lots d'avant le premier titre n'ont pas d'étape.
+ * ou qui contient un lot en cours (`lotsEnCours`). Sans étape commencée, l'étape du premier lot prêt (`lotSuivant`) est en cours :
+ * sinon une étape finie suivie d'une étape sans lot coché n'affiche rien. Les lots d'avant le premier titre n'ont pas d'étape.
  */
 export function etapesEnCours(lots: Lot[]): EtapeEnCours[] {
   const enCours = new Set(lotsEnCours(lots).map((lot) => lot.numero));
@@ -162,7 +163,11 @@ export function etapesEnCours(lots: Lot[]): EtapeEnCours[] {
     const prets = deLEtape.filter((lot) => lotEstPret(lot, lots)).map((lot) => lot.numero);
     if ((faits > 0 && prets.length > 0) || deLEtape.some((lot) => enCours.has(lot.numero))) etapes.push({ groupe: nom, faits, total: deLEtape.length, prets });
   }
-  return etapes;
+  if (etapes.length > 0) return etapes;
+  const suivant = lotSuivant(lots);
+  if (suivant === null || suivant.groupe === '') return etapes;
+  const deLEtape = lots.filter((lot) => lot.groupe === suivant.groupe);
+  return [{ groupe: suivant.groupe, faits: deLEtape.filter((lot) => lot.fait).length, total: deLEtape.length, prets: deLEtape.filter((lot) => lotEstPret(lot, lots)).map((lot) => lot.numero) }];
 }
 
 /** Les lots dont une partie seulement des sous-lots est cochée, avec leur compte. */
