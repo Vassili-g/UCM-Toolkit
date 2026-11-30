@@ -262,6 +262,7 @@ function button(texteClair = false): Monde {
         const enveloppe = b.calque(`enveloppe-${id}`, 'INSTANCE', {
           name: '.sizeWrapperButton', variantProperties: { Size: 'Medium' }, componentProperties: { Size: { type: 'VARIANT', value: 'Medium' } }, isExposedInstance: false,
           absoluteBoundingBox: { x: 0, y: 0, width: 125, height: 44 }, width: 125, height: 44, layoutMode: 'HORIZONTAL', itemSpacing: 0, paddingLeft: 0, paddingRight: 0, paddingTop: 0, paddingBottom: 0, cornerRadius: 0,
+          layoutSizingHorizontal: 'HUG', layoutSizingVertical: 'HUG',
           boundVariables: { ...liaisonsDeTaille('Medium'), strokeWeight: alias(b.variable('button-bordure', 'c', 'Button/Size/Medium/border-width', 'FLOAT', alias('l-zero'))) },
           strokeWeight: 1,
           fills: plein ? [b.peinture(role('background'), blanc)] : [],
@@ -279,9 +280,9 @@ function button(texteClair = false): Monde {
       }
     }
   }
-  const jeu = jeuDe(b, 'Button', { Color: axe(COULEURS), Variant: axe(STYLES), State: axe(ETATS) }, variants);
+  const jeu = jeuDe(b, 'Button', { Color: axe(COULEURS), Variant: axe(STYLES), State: axe(ETATS), 'Icon-Left#1261:147': booleen(), 'Icon-Right#1261:138': booleen(), 'Label#234:0': booleen() }, variants);
   b.regles('Button', [
-    ...COULEURS.map((c) => `color.${c.toLowerCase()}`), ...STYLES.map((s) => `variant.${s.toLowerCase()}`), ...ETATS.map((e) => `state.${e.toLowerCase()}`), ...TAILLES.map((t) => `size.${t.toLowerCase()}`),
+    ...COULEURS.map((c) => `color.${c.toLowerCase()}`), ...STYLES.map((s) => `variant.${s.toLowerCase()}`), ...ETATS.map((e) => `state.${e.toLowerCase()}`),
   ], ['icon-left', 'icon-right', 'label'], ['arrow-left-long', 'arrow-right-long']);
   b.page.children.push(jeuDuWrapper);
   return b.finir(jeu);
@@ -296,7 +297,7 @@ function button(texteClair = false): Monde {
 //   Aucun C24 (D2, D3, D4) : le `Vector` des icônes, lié à `foreground`, est un tracé dans une icône.
 //   Aucun C49 : le label `Suivant` et les flèches `arrow-left-long` vivent sous l'instance du wrapper ; le relevé les lit et C49 les mesure (D31),
 //         noir sur blanc dans chaque état, ce qui passe. Le test suivant les fait échouer pour le montrer.
-//   Aucun C42, C45 ni C19 : les règles de Button couvrent `size`, `iconLeft`, `iconRight`, `label` et `@icons` pour les deux flèches.
+//   Aucun C42, C45 ni C19 : les règles de Button couvrent ses booléens propres `iconLeft`, `iconRight`, `label` et `@icons` pour les deux flèches. L'axe Size de la pièce non exposée ne fait pas partie de cette API.
 const ATTENDUS_DE_BUTTON: readonly Attendu[] = [
   ['C83', 'verifier', 'variants', '.sizeWrapperButton:Size'],
   ['C53', 'info', 'contraste', '4 variants'],
@@ -305,7 +306,7 @@ const ATTENDUS_DE_BUTTON: readonly Attendu[] = [
 
 test('D15 : Button rend les constats que ses décisions attendent, et aucun C24', async () => {
   const constats = await analyser(button());
-  assert.deepEqual(lire(constats), trier(ATTENDUS_DE_BUTTON));
+  assert.deepEqual(lire(constats), trier(ATTENDUS_DE_BUTTON), JSON.stringify(constats.map(({ code, faits }) => ({ code, faits })), null, 2));
 });
 
 test('D31 : le label et les flèches que le wrapper porte sont mesurés, et un premier plan clair sur fond clair donne C49 à corriger', async () => {

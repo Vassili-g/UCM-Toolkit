@@ -4,10 +4,12 @@ import { nomFigmaDuVariant } from '@ucm-kit/core/lecteurs';
 import {
   buildFigmaVariantLabels,
   findMissingVariantCombinations,
-  findWrapperReference,
+  releverLesFaitsDUnImbrique,
   getVariantValues,
   groupComponentsByVariant,
 } from 'ucm-plugin-socle/src/composant/contract/componentTree';
+import { getAllNodes } from 'ucm-plugin-socle/src/composant/contract/exportableNodes';
+import { sorteDeLImbrique } from '@ucm-kit/core/referentiel';
 import { extractContractPropertyModel } from 'ucm-plugin-socle/src/composant/contract/parsers';
 
 function fakeComponent(name: string, variantProperties?: Record<string, string>): ComponentNode {
@@ -116,7 +118,7 @@ test('une combinaison de variantes absente est relevée sans inventer la case', 
 
 });
 
-test('findWrapperReference ne choisit jamais une instance statiquement masquée', async () => {
+test('le parcours des imbriqués écarte les instances statiquement masquées', async () => {
   const alias = (id: string) => ({ type: 'VARIABLE_ALIAS', id }) as VariableAlias;
   const candidate = (
     name: string,
@@ -153,13 +155,14 @@ test('findWrapperReference ne choisit jamais une instance statiquement masquée'
   } as unknown as ComponentNode;
   const warnings: string[] = [];
 
-  const wrapper = await findWrapperReference(root, warnings);
+  const nodes = getAllNodes(root, warnings);
 
-  assert.equal(wrapper?.instance, visible as unknown as InstanceNode);
+  assert.ok(nodes.includes(visible as unknown as InstanceNode));
+  assert.ok(!nodes.includes(hidden as unknown as InstanceNode));
   assert.ok(warnings.some((warning) => warning.includes('Ancien wrapper')));
 });
 
-test('findWrapperReference reconnaît un wrapper dont le radius est lié coin par coin', async () => {
+test('des rayons liés coin par coin ne changent pas la sorte d’un détail', async () => {
   const alias = (id: string) => ({ type: 'VARIABLE_ALIAS', id }) as VariableAlias;
   const wrapper = {
     type: 'INSTANCE',
@@ -182,13 +185,11 @@ test('findWrapperReference reconnaît un wrapper dont le radius est lié coin pa
       [wrapper].filter(predicate as (node: unknown) => boolean),
   } as unknown as ComponentNode;
 
-  assert.equal(
-    (await findWrapperReference(root))?.instance,
-    wrapper as unknown as InstanceNode,
-  );
+  const { faits } = await releverLesFaitsDUnImbrique(wrapper as unknown as InstanceNode, [], new Map());
+  assert.equal(sorteDeLImbrique(faits), 'detail');
 });
 
-test('une instance dont le composant maître est illisible n’est pas un wrapper', async () => {
+test('une instance dont le composant maître est illisible conserve ses faits lisibles', async () => {
   // Un wrapper n'est élu qu'une fois, sur la référence ; les autres variants
   // retrouvent ensuite leur instance du même maître, par son id. Une instance
   // orpheline n'a pas cet id : l'élire faisait décrire à la référence un arbre
@@ -219,7 +220,9 @@ test('une instance dont le composant maître est illisible n’est pas un wrappe
       [orpheline].filter(predicate as (node: unknown) => boolean),
   } as unknown as ComponentNode;
 
-  assert.equal(await findWrapperReference(root), null);
+  const releve = await releverLesFaitsDUnImbrique(orpheline as unknown as InstanceNode, [], new Map());
+  assert.equal(releve.maitre, null);
+  assert.equal(releve.faits.nom, 'sizeWrapper');
 });
 
 /** Un Component Set à deux axes dont les noms et les valeurs gardent les majuscules et les espaces de Figma. */

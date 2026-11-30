@@ -11,13 +11,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { sorteDeLImbrique } from '@ucm-kit/core/referentiel';
 
 import { releverLesFaitsDUnImbrique } from '../src/composant/contract/componentTree';
 import { estUnePieceInterne } from '../src/composant/contract/imbriques';
 
 const DOSSIER = path.resolve(__dirname, '..', 'src', 'composant', 'contract');
 
-const SORTES = ['dependance', 'wrapper-de-dimensions', 'piece-interne', 'detail'];
+const SORTES = ['dependance', 'piece-interne', 'detail'];
 
 /** Les sources du dossier, commentaires retirés : un commentaire peut citer `'.'` sans le décider. */
 function sources(): Array<{ fichier: string; code: string }> {
@@ -50,15 +51,15 @@ test('un fichier qui nomme une sorte ou compte les dimensions liées importe sor
   const sansLaFonction: string[] = [];
   for (const { fichier, code } of sources()) {
     const nommeUneSorte = SORTES.some((sorte) => code.includes(`'${sorte}'`) || code.includes(`"${sorte}"`));
-    const relevePourClasser = /\b(?:countLayoutBindings|releverLesFaitsDUnImbrique)\(/.test(code);
+    const relevePourClasser = /\bcountLayoutBindings\(/.test(code);
     if ((nommeUneSorte || relevePourClasser) && !/\bsorteDeLImbrique\(/.test(code)) sansLaFonction.push(fichier);
   }
   assert.deepEqual(sansLaFonction, [], 'Ces fichiers décident une sorte sans appeler sorteDeLImbrique.');
 });
 
-test('l’élection du wrapper et la reconnaissance des pièces internes appellent sorteDeLImbrique', () => {
+test('la dépendance et la pièce interne appellent sorteDeLImbrique', () => {
   const appelants = sources().filter(({ code }) => /\bsorteDeLImbrique\(/.test(code)).map(({ fichier }) => fichier);
-  assert.deepEqual(appelants.sort(), ['componentTree.ts', 'imbriques.ts']);
+  assert.deepEqual(appelants.sort(), ['composedComponents.ts', 'imbriques.ts']);
 });
 
 test('estUnePieceInterne suit les préfixes du kit, espaces de tête ignorés', () => {
@@ -85,7 +86,7 @@ function instance(nom: string, maitre: unknown, boundVariables: Record<string, u
   } as unknown as InstanceNode;
 }
 
-test('le relevé des faits donne le nom du set, les dimensions liées, et l’absence de règles', async () => {
+test('le relevé des faits donne le nom du set et l’absence de règles', async () => {
   const set = { type: 'COMPONENT_SET', name: '.sizeWrapperButton' };
   const maitre = { id: 'm1', name: 'Size=Small', parent: set };
   const releve = await releverLesFaitsDUnImbrique(
@@ -93,13 +94,41 @@ test('le relevé des faits donne le nom du set, les dimensions liées, et l’ab
     [],
     new Map(),
   );
-  assert.deepEqual(releve.faits, { nom: '.sizeWrapperButton', reglesTrouvees: false, dimensionsLiees: 2 });
+  assert.deepEqual(releve.faits, { nom: '.sizeWrapperButton', reglesTrouvees: false });
   assert.equal(releve.componentSet, set as unknown as ComponentSetNode);
 });
 
-test('le relevé d’une dépendance dit les règles trouvées et ne compte pas ses dimensions', async () => {
+test('le relevé d’une dépendance donne le nom du propriétaire et les règles trouvées', async () => {
   const dependance = instance('Action', { id: 'm2', name: 'Button', parent: null }, { itemSpacing: alias('gap') });
   const releve = await releverLesFaitsDUnImbrique(dependance, [], new Map([[dependance.id, { component: 'Button', figmaLayer: 'Action' }]]));
-  assert.deepEqual(releve.faits, { nom: 'Action', reglesTrouvees: true, dimensionsLiees: 0 });
-  assert.equal(releve.maitre, null);
+  assert.deepEqual(releve.faits, { nom: 'Button', reglesTrouvees: true });
+  assert.equal(releve.maitre?.name, 'Button');
+});
+
+test('les pièces exposées, répétées ou documentées gardent la sorte du kit', async () => {
+  for (const cas of [
+    { nom: '.Fourreau', expose: true, poses: 1, regles: false, sorte: 'piece-interne' },
+    { nom: '.Fourreau', expose: false, poses: 3, regles: false, sorte: 'piece-interne' },
+    { nom: '_Puce', expose: false, poses: 1, regles: true, sorte: 'piece-interne' },
+    { nom: 'Signe', expose: false, poses: 1, regles: true, sorte: 'dependance' },
+    { nom: 'Contenu', expose: false, poses: 1, regles: false, sorte: 'detail' },
+  ]) {
+    const set = { type: 'COMPONENT_SET', name: cas.nom };
+    for (let rang = 0; rang < cas.poses; rang++) {
+      const posee = instance(`Pose${rang}`, { id: `maitre-${rang}`, name: 'Size=Small', parent: set }, { itemSpacing: alias('gap') });
+      Object.assign(posee, { isExposedInstance: cas.expose });
+      const composed = cas.regles ? new Map([[posee.id, { component: cas.nom, figmaLayer: posee.name }]]) : new Map();
+      const { faits } = await releverLesFaitsDUnImbrique(posee, [], composed);
+      assert.equal(sorteDeLImbrique(faits), cas.sorte, `${cas.nom}, pose ${rang}`);
+    }
+  }
+});
+
+test('une dépendance connue garde sa sorte si le parent du maître ne se lit plus', async () => {
+  const maitre = { id: 'perdu', get parent(): never { throw new Error('retiré'); } };
+  const posee = instance('Action', maitre);
+  const composed = new Map([[posee.id, { component: 'Signe', figmaLayer: posee.name }]]);
+  const { faits } = await releverLesFaitsDUnImbrique(posee, [], composed);
+  assert.deepEqual(faits, { nom: 'Signe', reglesTrouvees: true });
+  assert.equal(sorteDeLImbrique(faits), 'dependance');
 });

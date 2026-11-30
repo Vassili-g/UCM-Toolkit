@@ -18,7 +18,7 @@ import {
   scanComposedMatrix,
   scanComposedInstances,
 } from 'ucm-plugin-socle/src/composant/contract/composedComponents';
-import { findWrapperReference } from 'ucm-plugin-socle/src/composant/contract/componentTree';
+import { findLayoutNode } from 'ucm-plugin-socle/src/composant/contract/layoutNodes';
 import { getAllNodes } from 'ucm-plugin-socle/src/composant/contract/exportableNodes';
 import { extractLayout } from 'ucm-plugin-socle/src/composant/contract/extractLayout';
 import type { PlacedDependencies } from 'ucm-plugin-socle/src/composant/contract/extractLayout';
@@ -821,23 +821,12 @@ test('scanComposedMatrix garde l’ordre de la référence sans rien signaler', 
   assert.deepEqual(result.warnings, []);
 });
 
-test('findWrapperReference n’élit jamais un composant unifié imbriqué', async () => {
+test('le node de layout n’est jamais une dépendance imbriquée', async () => {
   const bouton = instance('btn', 'action', 'Button', { boundVariables: dimensionsLiees });
   const alert = racine('alert', 'Severity=Info', [bouton]);
 
-  // Sans la composition, le bouton gagne l'élection : c'est exactement le
-  // défaut qui faisait décrire un Button dans le contrat de l'Alert.
-  const sansComposition = await findWrapperReference(alert, []);
-  assert.equal(sansComposition?.instance.name, 'action');
-
-  // Déclaré comme dépendance, il cesse d'être candidat et l'Alert lit ses
-  // propres dimensions.
-  const avecComposition = await findWrapperReference(
-    alert,
-    [],
-    new Map([['btn', { component: 'Button', figmaLayer: 'action' }]]),
-  );
-  assert.equal(avecComposition, null);
+  const composed = new Map([['btn', { component: 'Button', figmaLayer: 'action' }]]);
+  assert.equal(findLayoutNode(alert, [], composed), alert);
 });
 
 /** Un cadre d'auto layout qui appartient au contrat et range des calques. */
@@ -1090,7 +1079,7 @@ test('indexMasterInstances situe chaque instance du maître par sa position', as
   ]);
 });
 
-test('scanComposedMatrix indexe la surface directe et le seul wrapper élu', async () => {
+test('scanComposedMatrix indexe la surface directe sans élire une instance', async () => {
   const wrapperOwner = {
     type: 'COMPONENT_SET',
     id: 'wrapper-owner',
@@ -1135,8 +1124,8 @@ test('scanComposedMatrix indexe la surface directe et le seul wrapper élu', asy
   const scan = await scanComposedMatrix([root], root, new Set(['branch']));
   const surface = scan.propertySurfaces.get(branchOwner.id);
 
-  assert.equal(surface?.wrapperOwnerId, wrapperOwner.id);
-  assert.deepEqual(Object.keys(surface?.props ?? {}).sort(), ['mode', 'scale']);
+  assert.equal(surface?.wrapperOwnerId, undefined);
+  assert.deepEqual(Object.keys(surface?.props ?? {}).sort(), ['mode']);
 });
 
 test('le relevé d’un maître s’arrête sur les dépendances qu’il embarque', async () => {

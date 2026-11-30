@@ -269,7 +269,7 @@ test('le node de référence n’avertit pas sur des dimensions que `sizes` va p
 
   // Le composant sélectionné n'a, lui, aucune dimension liée.
   const instanceWrapper = noeud('INSTANCE', 'sizeWrapperButton', [noeud('TEXT', 'Label')], {
-    layoutMode: 'HORIZONTAL',
+    layoutMode: 'HORIZONTAL', layoutSizingHorizontal: 'HUG', layoutSizingVertical: 'HUG',
   });
   const composant = noeud('COMPONENT', 'Type=Filled', [instanceWrapper], {
     layoutMode: 'HORIZONTAL',

@@ -2,29 +2,31 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { estUneDependance, sorteDeLImbrique } from '../src/referentiel/index.js';
 
-test('un wrapper préfixé qui porte des dimensions liées est un wrapper de dimensions', () => {
-  assert.equal(sorteDeLImbrique({ nom: '.sizeWrapperButton', reglesTrouvees: false, dimensionsLiees: 3 }), 'wrapper-de-dimensions');
+test('une pièce préfixée garde sa sorte avec des dimensions liées', () => {
+  const faits = { nom: '.Fourreau', reglesTrouvees: false, dimensionsLiees: 3 };
+  assert.equal(sorteDeLImbrique(faits), 'piece-interne');
 });
 
 test('une pièce préfixée sans règles ni dimensions est une pièce interne', () => {
-  assert.equal(sorteDeLImbrique({ nom: '.Ring', reglesTrouvees: false, dimensionsLiees: 0 }), 'piece-interne');
-  assert.equal(sorteDeLImbrique({ nom: '_Ring', reglesTrouvees: false, dimensionsLiees: 0 }), 'piece-interne');
+  assert.equal(sorteDeLImbrique({ nom: '.Ring', reglesTrouvees: false }), 'piece-interne');
+  assert.equal(sorteDeLImbrique({ nom: '_Ring', reglesTrouvees: false }), 'piece-interne');
 });
 
-test('un set nommé par un .componentRules est une dépendance, même préfixé', () => {
-  assert.equal(sorteDeLImbrique({ nom: 'Icon', reglesTrouvees: true, dimensionsLiees: 0 }), 'dependance');
-  assert.equal(sorteDeLImbrique({ nom: '.Icon', reglesTrouvees: true, dimensionsLiees: 2 }), 'dependance');
+test('les règles déclarent une dépendance sans préfixe et ne changent jamais une pièce', () => {
+  assert.equal(sorteDeLImbrique({ nom: 'Signe', reglesTrouvees: true }), 'dependance');
+  for (const nom of ['.Signe', '_Signe']) assert.equal(sorteDeLImbrique({ nom, reglesTrouvees: true }), 'piece-interne');
 });
 
 test('un imbriqué sans préfixe ni règles ni dimensions est un détail', () => {
-  assert.equal(sorteDeLImbrique({ nom: 'Content', reglesTrouvees: false, dimensionsLiees: 0 }), 'detail');
+  assert.equal(sorteDeLImbrique({ nom: 'Content', reglesTrouvees: false }), 'detail');
 });
 
-test('des dimensions liées font un wrapper même sans préfixe', () => {
-  assert.equal(sorteDeLImbrique({ nom: 'sizeWrapper', reglesTrouvees: false, dimensionsLiees: 1 }), 'wrapper-de-dimensions');
+test('des dimensions liées ne changent pas un détail sans règles', () => {
+  const faits = { nom: 'Fourreau', reglesTrouvees: false, dimensionsLiees: 1 };
+  assert.equal(sorteDeLImbrique(faits), 'detail');
 });
 
 test('seule une dépendance est une dépendance, une sorte absente comprise', () => {
   assert.equal(estUneDependance('dependance'), true);
-  for (const sorte of ['wrapper-de-dimensions', 'piece-interne', 'detail', undefined] as const) assert.equal(estUneDependance(sorte), false, String(sorte));
+  for (const sorte of ['piece-interne', 'detail', undefined] as const) assert.equal(estUneDependance(sorte), false, String(sorte));
 });

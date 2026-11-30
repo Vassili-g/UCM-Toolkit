@@ -13,9 +13,8 @@
  * qu'un contrat autonome existe : sans elle, un component set peut n'être qu'un
  * wrapper ou un détail d'implémentation du composant parent.
  */
-import { CALQUES_DU_KIT_DE_REGLES, nomCompacte } from '@ucm-kit/core/referentiel';
+import { CALQUES_DU_KIT_DE_REGLES, nomCompacte, sorteDeLImbrique } from '@ucm-kit/core/referentiel';
 import { porteLeNom, rulesContainerOwner } from './extractRules';
-import { findWrapperReference } from './componentTree';
 import { getAllNodes, hasAncestorIn } from './exportableNodes';
 import { normalizePropKey } from './parsers';
 import { buildContractPropertySurface } from './propertySurface';
@@ -297,7 +296,7 @@ async function calculerLIndex(
       const nom = nomCompacte(champDuNoeud<string>(proprietaire, 'name'));
       const cle = typeof proprietaire.id === 'string' ? proprietaire.id : proprietaire;
       const dejaJuge = juges.has(cle);
-      if (!dejaJuge) juges.set(cle, noms.has(nom));
+      if (!dejaJuge) juges.set(cle, estContracte(proprietaire, noms, maitre));
       if (!juges.get(cle)) continue;
       contractes.add(nom);
       instances.push(...toutesLesInstances(maitre));
@@ -515,49 +514,34 @@ function estLocal(owner: Proprietaire, main: ComponentNode | Proprietaire = owne
 
 /** Les homonymes locaux partagent leur verdict ; un maître distant reste exclu. */
 export function estContracte(owner: Proprietaire, noms: ContractedNames, main: Proprietaire = owner): boolean {
-  try { return estLocal(owner, main) && noms.has(nomCompacte(champDuNoeud<string>(owner, 'name'))); } catch { return false; }
+  try {
+    const nom = champDuNoeud<string>(owner, 'name');
+    return sorteDeLImbrique({ nom, reglesTrouvees: estLocal(owner, main) && noms.has(nomCompacte(nom)) }) === 'dependance';
+  } catch { return false; }
 }
 
 /**
  * Construit une surface par owner, depuis son variant de référence.
  *
- * Trente occurrences ou variants d'une même dépendance ne relancent donc ni
- * l'élection du wrapper ni la construction du modèle. Les avertissements sont
+ * Trente occurrences ou variants d'une même dépendance ne relancent pas
+ * la construction du modèle. Les avertissements sont
  * volontairement jetés : ils appartiennent à l'export autonome de cet owner.
  */
 async function indexDependencyPropertySurfaces(
   mains: readonly ComponentNode[],
-  contracted: ContractedNames,
 ): Promise<Map<string, DependencyPropertySurface>> {
-  const representatives = new Map<string, {
-    owner: ComponentNode | ComponentSetNode;
-    component: ComponentNode;
-  }>();
+  const representatives = new Map<string, ComponentNode | ComponentSetNode>();
   for (const main of mains) {
     const owner = componentOwner(main);
     if (!owner) continue;
     if (representatives.has(owner.id)) continue;
-    const component = owner.type === 'COMPONENT_SET'
-      ? owner.defaultVariant ?? main
-      : owner;
-    representatives.set(owner.id, { owner, component });
+    representatives.set(owner.id, owner);
   }
 
-  const entries = await Promise.all(Array.from(representatives, async ([ownerId, entry]) => {
-    const nested = await scanComposedInstances(entry.component, contracted);
-    const wrapper = await findWrapperReference(entry.component, [], nested.composed);
-    const surface: DependencyPropertySurface = {
-      ...buildContractPropertySurface(
-        entry.owner.componentPropertyDefinitions ?? {},
-        wrapper?.componentSet?.componentPropertyDefinitions,
-        [],
-        undefined,
-        wrapper?.componentSet?.name,
-      ),
-      ...(wrapper?.componentSet ? { wrapperOwnerId: wrapper.componentSet.id } : {}),
-    };
+  const entries = Array.from(representatives, ([ownerId, owner]) => {
+    const surface = buildContractPropertySurface(owner.componentPropertyDefinitions ?? {});
     return [ownerId, surface] as const;
-  }));
+  });
   return new Map(entries);
 }
 
@@ -742,7 +726,6 @@ export async function scanComposedMatrix(
   const swapDefaults = new Map(relevesMaitres);
   const propertySurfaces = await indexDependencyPropertySurfaces(
     Array.from(maitres.values()),
-    contracted,
   );
 
   // Une instance orpheline vit dans tous les variants du set, et chaque scan la

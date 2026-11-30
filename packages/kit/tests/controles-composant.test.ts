@@ -408,7 +408,7 @@ test('C80 : la liaison tenue du composant principal d’une pièce interne passe
   // Q-F3-8 : une liaison héritée sans changement n'est jamais jugée, quelle que soit la sorte ; la surcharge de l'hôte l'est.
   assert.deepEqual(codes(controlerCouches(ring('composant-principal', 'topLeftRadius'), catalogueEtendu({ nom: 'dimension/8', collection: 'primitives', type: 'FLOAT' }))), []);
   assert.deepEqual(codes(controlerCouches(ring('instance', 'topLeftRadius'), catalogueEtendu({ nom: 'dimension/8', collection: 'primitives', type: 'FLOAT' }))), ['C80']);
-  for (const sorte of ['detail', 'dependance', 'piece-interne', 'wrapper-de-dimensions'] as const) {
+  for (const sorte of ['detail', 'dependance', 'piece-interne'] as const) {
     const herite = ring('composant-principal', 'topLeftRadius');
     herite.variants[0].layers[0].sorte = sorte;
     assert.deepEqual(codes(controlerCouches(herite, layout)), [], sorte);

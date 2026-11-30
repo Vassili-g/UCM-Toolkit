@@ -176,11 +176,9 @@ Le **node de layout** d'un variant est le calque dont les enfants directs
 deviennent ses slots. Il s'élit au score : le calque qui porte le plus de
 dimensions complètes liées, la racine à défaut. Ce score dépend de la racine
 d'où part la recherche, si bien que l'élection a lieu **une seule fois par
-variant**, avec la même règle pour tous : depuis le wrapper de dimensions quand
-le composant en possède un, sinon depuis le variant. Les slots, les slots
+variant**, depuis la racine du variant. Les slots, les slots
 d'icônes et les chemins de `variantViews[variants[].view].typography` décrivent
-donc toujours le même arbre. Un variant privé de ce wrapper est signalé plutôt
-que rattrapé en silence.
+donc toujours le même arbre.
 
 Ce que l'élection écarte n'est pas oublié : un calque posé **à côté** du node
 élu (un badge, un liseré, un second bloc) ne figure pas dans la projection de
@@ -466,12 +464,10 @@ projeté. Aucune des deux valeurs ne se déduit de l'autre en sécurité, et pub
 les deux évite au consommateur d'avoir à inverser une normalisation qui perd de
 l'information.
 
-**Ce que l'export unifie avant d'écrire.** Un composant se présente dans Figma
-comme un `COMPONENT_SET`, parfois enveloppé d'un wrapper qui porte ses propres
-component properties. Le moteur en publie un contrat, pas deux : il élit une
-surface publique unique, owner direct plus wrapper élu, et le contrat décrit
-cette API unifiée. C'est une décision d'extraction, prise dans
-`propertySurface.ts`, et le format n'en garde que le résultat.
+**La surface publique du composant.** Le moteur 14.0 lit l'API propre du Component ou du Component Set sélectionné.
+Il n'élit aucune instance pour compléter cette API. La surface exposée de la
+15.0 préparée est décrite dans
+[FORMAT.md](../../docs/format/FORMAT.md#pièces-internes-150-préparée).
 
 Les dimensions géométriques ne figurent qu'à un endroit : `sizes` les porte dès
 que le composant expose un axe de tailles ; sinon `gap` / `padding` / `radius`
@@ -1024,23 +1020,26 @@ l'a pas rédigée, et que l'analyse le dit. Un maître antérieur écrit
 création pose alors le marqueur devant ce texte, dans chaque règle `@icons`
 qu'elle crée.
 
-**Quelles propriétés publiées reçoivent une règle.** Le contrat d'un composant
-porte aussi la surface d'un wrapper élu (voir
-[FORMAT.md, section 3](../../docs/format/FORMAT.md#3-layout)), et le template ne
-les traite pas toutes de la même façon.
+**Quelles propriétés publiées reçoivent une règle.** Le moteur 14.0 ne fusionne
+plus la surface d'une instance élue. La création rend une propriété au
+composant publié le plus proche sur son chemin. Le préfixe `.` ou `_`
+désigne une pièce interne, même avec des règles ou des dimensions liées.
 
-La propriété est rendue à qui elle appartient : le **composant publié le plus
-proche** rencontré en descendant du composant sélectionné jusqu'à celui qui la
-déclare, lui compris. Un composant est publié tant que son nom ne commence ni
-par `.` ni par `_` ; Figma retient les autres de la bibliothèque, et une pièce
-interne n'aura donc jamais de règles à elle.
+L'obligation de règles compte les propriétés qui offrent un choix. Un axe
+`VARIANT` compte à partir de deux valeurs distinctes, axe d'états compris.
+`BOOLEAN`, `TEXT`, `INSTANCE_SWAP` et `SLOT` comptent toujours. Les axes à
+une seule valeur restent dans les propriétés publiées.
 
-| Origine de la propriété | Règle posée | Pourquoi |
+| Origine de la propriété | Règle posée en 14.0 | Pourquoi |
 |---|---|---|
 | Le composant sélectionné la déclare | oui | c'est son API |
-| Une de ses pièces internes la déclare, et rien de publié ne s'interpose | oui | cette pièce fait partie de son architecture : personne ne l'instanciera seule, elle n'aura jamais de règles à elle, et le parent porte ses propriétés pour de bon |
-| Un composant publié la déclare, ou l'une de ses pièces internes la déclare | non, et le point rouge de ce composant la nomme | il n'a été traversé que faute d'un conteneur de règles qui en fasse une dépendance |
-| Aucun imbriqué ne la revendique, ou le chemin ne se lit pas | non, et un point rouge la nomme sans nommer son porteur | la taire ferait croire à un template complet |
+| Une pièce interne la déclare, sans composant publié entre les deux | oui, si le contrat la publie | le parent porte cette propriété |
+| Un composant publié la déclare, ou une de ses pièces la déclare | non, son point rouge nomme les propriétés offrant un choix | le contrat décrit ce composant à plat faute de règles |
+| Aucun imbriqué ne la revendique, ou le chemin ne se lit pas | non, un point rouge la nomme sans nommer son porteur | le template ne peut pas la rattacher |
+
+La 15.0 préparée attribue les règles de chaque pièce à son bloc ou au bloc de
+l'hôte pour ses propriétés exposées
+([FORMAT.md](../../docs/format/FORMAT.md#pièces-internes-150-préparée)).
 
 **La profondeur tranche, pas le nom.** La même pièce interne se rencontre aux
 deux endroits : posée dans le composant sélectionné, elle est à lui ; posée dans
@@ -1089,14 +1088,11 @@ collée n'est jamais supprimée.
 ### Les points rouges de la création
 
 La création rend un point à corriger par **composant publié imbriqué qui n'a pas
-ses règles**, et non par propriété absorbée. Un composé absorbe la surface d'un
-seul wrapper élu ; le compter comme déclencheur laissait muets les autres
-composants sans règles qu'il abrite, alors que chacun coûte la même chose au
-contrat et demande le même geste.
+ses règles et offre un choix**. Le relevé visite chaque composant, même quand
+l'hôte ne publie aucune de ses propriétés.
 
-Le point liste la surface publiée de ce composant, ce qu'il déclare et ce que
-déclarent ses propres pièces internes : sans conteneur, pas une ligne n'en est
-documentée. Il porte la sévérité `danger`, parce que le contrat décrit déjà le
+Le point liste les propriétés offrant un choix, déclarées par ce composant ou
+par ses pièces internes. Il porte la sévérité `danger`, parce que le contrat décrit déjà le
 composant de travers.
 
 Le relevé part de `getAllNodes`, comme le contrat : un composant rangé sous un

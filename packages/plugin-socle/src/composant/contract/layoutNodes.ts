@@ -1,27 +1,10 @@
-/**
- * Élection du node de layout de chaque variant : une fois, pour tout l'export.
- *
- * Le node de layout est celui dont les enfants directs deviennent les slots du
- * contrat. Il s'élit au score (`findLayoutNode`), et ce score dépend de la
- * racine d'où part la recherche : partir du composant ou de son wrapper de
- * dimensions peut désigner deux nodes différents dès que le variant porte
- * autant de dimensions liées que le wrapper. Le contrat aurait alors trois
- * lectures d'un même arbre : `structure.children` d'un côté, les slots des
- * icônes et les chemins de la typographie de l'autre.
- *
- * L'élection a donc lieu ici, une seule fois par variant, et les extractions
- * consultent son résultat sans jamais le recalculer. C'est la même règle que
- * `slotNames.ts` applique au nommage des slots, et pour la même raison : un
- * second calcul, même équivalent en apparence, finit toujours par diverger.
- */
-import { findWrapperReference } from './componentTree';
+/** Élection du node de layout une fois par variant, depuis sa racine. */
 import type { WrapperReference } from './componentTree';
 import { getAllNodes } from './exportableNodes';
 import { avancer } from './mesure';
-import { champDuNoeud, maitreDe, respirerSiBesoin } from './porteeDAnalyse';
+import { respirerSiBesoin } from './porteeDAnalyse';
 import type { ComposedInstances } from './exportableNodes';
 import { BINDING_PATTERNS, hasCompleteBinding } from './nodeBindings';
-import { pousserLocalise } from './localisation';
 
 /**
  * Trouve le calque qui porte les dimensions. On compte, pour chaque calque
@@ -51,8 +34,7 @@ export function findLayoutNode(
     // propres dimensions, et la laisser concourir la ferait élire : le contrat
     // décrirait alors un arbre dont `assignSlots` ne tire aucun slot, puisque
     // le parcours d'une dépendance s'arrête à elle. `structure.children`
-    // deviendrait vide, en silence. C'est la garde qu'appliquent déjà
-    // `matchingWrapperInstance` et `findWrapperReference`.
+    // deviendrait vide, en silence.
     .filter((node) => !composed.has(node.id))
     .map((node) => ({
       node,
@@ -80,47 +62,7 @@ export type ReferenceVariant = {
   wrapper: WrapperReference | null;
 };
 
-/**
- * Identité du composant instancié : son component set quand il en a un, sinon
- * lui-même. Un wrapper exposant un axe de tailles change de variant maître d'un
- * variant à l'autre (`Size=Big`, `Size=Small`) ; c'est le SET qui l'identifie.
- */
-async function instanceOwnerId(instance: InstanceNode): Promise<string | null> {
-  const main = await maitreDe(instance);
-  if (!main) return null;
-  try {
-    const parent = champDuNoeud<BaseNode | null>(main, 'parent');
-    return parent?.type === 'COMPONENT_SET' ? parent.id : main.id;
-  } catch { return null; }
-}
-
-/** L'instance du même composant que le wrapper de référence, dans ce variant. */
-async function matchingWrapperInstance(
-  variant: ComponentNode,
-  wrapperOwnerId: string,
-  composed: ComposedInstances,
-): Promise<InstanceNode | null> {
-  const instances = getAllNodes(variant, [], composed).filter(
-    (node): node is InstanceNode => node.type === 'INSTANCE' && !composed.has(node.id),
-  );
-  const owners = await Promise.all(instances.map(instanceOwnerId));
-  const index = owners.indexOf(wrapperOwnerId);
-  return index === -1 ? null : instances[index];
-}
-
-/**
- * Élit le node de layout de chaque variant avec la même règle : depuis le
- * wrapper de dimensions quand le composant en possède un, sinon depuis le
- * variant lui-même.
- *
- * Le wrapper n'est cherché qu'une fois, sur la référence ; les autres variants
- * retrouvent leur propre instance du même composant. Rescorer un wrapper par
- * variant coûterait un parcours complet du sous-arbre par instance, et pourrait
- * élire deux wrappers différents.
- *
- * Un variant sans cette instance n'est pas rattrapé en silence : sa structure
- * diffère réellement de la référence, et le designer doit l'apprendre.
- */
+/** Élit chaque node de layout depuis le variant ; aucune instance ne devient une sorte particulière. */
 export async function electVariantLayoutNodes(
   variants: readonly ComponentNode[],
   reference: ReferenceVariant | null,
@@ -128,43 +70,13 @@ export async function electVariantLayoutNodes(
   composed: ComposedInstances = new Map(),
 ): Promise<VariantLayoutNodes> {
   const nodes = new Map<ComponentNode, SceneNode>();
-  const wrapperInstance = reference?.wrapper?.instance ?? null;
-  const wrapperOwnerId = wrapperInstance
-    ? reference?.wrapper?.componentSet?.id ?? (await instanceOwnerId(wrapperInstance))
-    : null;
-  // Un wrapper qu'on ne saura pas retrouver ailleurs ne peut pas non plus servir
-  // de racine à la référence : sans cet id, `matchingWrapperInstance` n'a rien
-  // à comparer, et la référence décrirait un arbre que plus aucun variant ne
-  // décrit. `scoreWrapper` écarte déjà ce candidat à la source ; ceci tient la
-  // propriété pour un appelant qui construirait la référence autrement.
-  const racineDeLaReference = wrapperOwnerId ? wrapperInstance : null;
-
   for (const [rang, variant] of variants.entries()) {
     avancer(rang, variants.length);
     await respirerSiBesoin();
-    // Le variant de référence part du wrapper déjà trouvé pour lui.
-    if (variant === reference?.component) {
-      nodes.set(variant, findLayoutNode(racineDeLaReference ?? variant, warnings, composed));
-      continue;
-    }
-
-    const instance = wrapperOwnerId
-      ? await matchingWrapperInstance(variant, wrapperOwnerId, composed)
-      : null;
-    if (wrapperOwnerId && !instance) {
-      pousserLocalise(warnings, 'Variant', variant, {
-        famille: 'imbriques',
-        manque: `il ne contient pas l'instance « ${wrapperInstance?.name} », qui porte les `
-          + `dimensions des autres variants.`,
-        impact: `Le contrat décrit ce variant d'après un autre calque : le développeur peut le `
-          + `rendre autrement que dans Figma.`,
-        action: `Ajoutez-y cette instance, puis réexportez.`,
-      });
-    }
     // Les avertissements de parcours (calques masqués) ne sont relevés que sur
     // la référence : les autres variants les produiront de nouveau pendant
     // l'extraction de leurs tokens, et deux relevés feraient des doublons.
-    nodes.set(variant, findLayoutNode(instance ?? variant, [], composed));
+    nodes.set(variant, findLayoutNode(variant, variant === reference?.component ? warnings : [], composed));
   }
 
   return nodes;

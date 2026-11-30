@@ -1,16 +1,8 @@
 /**
  * Ce que le relevé dit d'une instance imbriquée : sa sorte, et l'origine de chacune de ses liaisons.
  *
- * La sorte se décide dans le kit (`sorteDeLImbrique`) ; ce module relève les faits qu'il demande depuis ce que le relevé
- * lit déjà de l'instance, sans parcourir ses calques : les dimensions de layout liées sont celles de ses liaisons, celles
- * de l'instance et celles des calques que sa surcharge vise. Un wrapper dont les seules liaisons de layout vivent sur un
- * calque que l'hôte ne surcharge pas n'est donc pas reconnu comme tel ; la liaison se juge alors comme celle d'un layer de
- * l'hôte, ce que fait aussi une instance sans sorte.
- *
- * Les dimensions de layout sont celles de `DIMENSIONS_DE_LAYOUT`, que l'élection du wrapper dans le socle compte aussi ; le
- * comptage reste double, car le socle compte sur les nœuds Figma et ce module sur les liaisons du relevé.
- *
- * Un wrapper de dimensions note aussi son jeu de variants, que le relevé lit ensuite en entier.
+ * La sorte se décide dans le kit (`sorteDeLImbrique`), sans dimensions ni exposition.
+ * Les jeux des pièces restent relevés dans le champ interne `wrappers` pour les contrôles de leurs dessins.
  *
  * Une liaison vient du composant principal quand le layer homologue du maître lie le même champ à la même variable. Le
  * layer homologue d'un calque que la surcharge vise se retrouve par son identifiant : `I<instance>;<calque du maître>`
@@ -19,7 +11,6 @@
 import type { LayerLu, LiaisonLue, ReleveDeComposant } from '@ucm-kit/core/controles';
 import { sorteDeLImbrique } from '@ucm-kit/core/referentiel';
 import { compter } from 'ucm-plugin-socle/src/composant/contract/mesure';
-import { DIMENSIONS_DE_LAYOUT } from 'ucm-plugin-socle/src/composant/contract/nodeBindings';
 import type { LecteurDeChamp } from 'ucm-plugin-socle/src/composant/analyse/acquisition';
 import { AnalyseAnnulee, type ContexteCooperatif } from 'ucm-plugin-socle/src/composant/contract/porteeDAnalyse';
 
@@ -41,27 +32,6 @@ export function decouper(propriete: string): { champ: string; indice?: number; p
 
 const cleDeLiaison = ({ champ, indice, plage }: { champ: string; indice?: number; plage?: { debut: number; fin: number } }): string =>
   JSON.stringify([champ, indice ?? null, plage?.debut ?? null, plage?.fin ?? null]);
-
-/** Le nombre de dimensions de layout liées, calque par calque : l'instance, puis chaque calque que sa surcharge vise. */
-async function dimensionsLiees(liaisons: readonly LiaisonLue[], cooperation: ContexteCooperatif): Promise<number> {
-  const champsParCalque = new Map<string, Set<string>>();
-  for (const liaison of liaisons) {
-    await cooperation.cederSiBesoin();
-    if (liaison.plage) continue;
-    const calque = liaison.surcharge?.id ?? liaison.porteur;
-    const champs = champsParCalque.get(calque) ?? new Set<string>();
-    champs.add(liaison.champ);
-    champsParCalque.set(calque, champs);
-  }
-  let total = 0;
-  for (const champs of champsParCalque.values()) {
-    for (const alternatives of DIMENSIONS_DE_LAYOUT) {
-      await cooperation.cederSiBesoin();
-      if (alternatives.some((groupe) => groupe.every((champ) => champs.has(champ)))) total += 1;
-    }
-  }
-  return total;
-}
 
 /** L'identifiant, dans le maître, du calque que la surcharge vise ; `null` quand l'identifiant n'a pas la forme de l'hôte. */
 function identifiantDansLeMaitre(idDeLInstance: string, cible: string): string | null {
@@ -136,15 +106,15 @@ export interface LecteurDesImbriques {
   readonly cooperation: ContexteCooperatif;
   readonly lire: LecteurDeChamp;
   readonly maitres: LiaisonsDesMaitres;
-  /** Les jeux de variants des wrappers de dimensions rencontrés, un par identifiant, dans l'ordre de première rencontre. */
+  /** Les jeux de variants des pièces internes rencontrées, un par identifiant, dans l'ordre de première rencontre. */
   readonly jeuxDeWrappers: Map<string, NoeudLu>;
-  /** Les maîtres de wrapper dont le parent est déjà lu : un wrapper posé dans 90 variants se lit une fois. */
+  /** Les maîtres de pièce dont le parent est déjà lu : une pièce posée dans 90 variants se lit une fois. */
   readonly maitresDeWrappersLus: Set<string>;
   /** Vrai quand un conteneur de règles nomme le composant de ce maître sur sa page. */
   readonly reglesTrouvees: (maitre: NoeudLu) => boolean;
 }
 
-/** Un wrapper qui est un variant d'un jeu fait partie du composant avec tout son jeu ; un composant seul n'a pas de jeu à lire. */
+/** Une pièce qui est un variant d'un jeu se lit avec tout son jeu ; un composant seul n'a pas de jeu à lire. */
 function noterLeJeuDuWrapper(layer: LayerLu, maitre: NoeudLu, lecteur: LecteurDesImbriques, manquees: ReleveDeComposant['lecture']['manquees']): void {
   if (lecteur.maitresDeWrappersLus.has(maitre.id)) return;
   lecteur.maitresDeWrappersLus.add(maitre.id);
@@ -174,9 +144,9 @@ export async function marquerLImbrique(layer: LayerLu, nom: string, maitre: Noeu
     manquees.push({ layer: layer.id, champ: 'sorte', motif: erreur instanceof Error ? erreur.message : String(erreur) });
     return;
   }
-  const sorte = sorteDeLImbrique({ nom, reglesTrouvees, dimensionsLiees: reglesTrouvees ? 0 : await dimensionsLiees(layer.liaisons, lecteur.cooperation) });
+  const sorte = sorteDeLImbrique({ nom, reglesTrouvees });
   layer.sorte = sorte;
-  if (sorte === 'wrapper-de-dimensions') noterLeJeuDuWrapper(layer, maitre, lecteur, manquees);
+  if (sorte === 'piece-interne') noterLeJeuDuWrapper(layer, maitre, lecteur, manquees);
   for (const liaison of layer.liaisons) {
     await lecteur.cooperation.cederSiBesoin();
     liaison.provenance = await lecteur.maitres.provenance(maitre, layer.id, liaison);

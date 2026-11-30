@@ -132,8 +132,8 @@ test('le moteur lit ces champs dans cet ordre et en tire ce contrat', async () =
 
   assert.deepEqual(resultat.warnings.map((message) => message.slice(0, 60)), [
     'Layer « .componentRules » : il ne contient aucune instance d',
-    'Layer « Archive » : il est masqué, et aucune propriété boolé',
     'Règles d’usage : aucune règle @usage, @do, @dont ou @pairs n',
+    'Layer « Archive » : il est masqué, et aucune propriété boolé',
     'Layer « Fond » : la couleur {tokens.color.surface} peint ici',
     'horizontal padding : aucune variable Figma n’est reliée à ce',
     'vertical padding : aucune variable Figma n’est reliée à cett',

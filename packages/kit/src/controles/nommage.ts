@@ -495,7 +495,7 @@ export function tenueParLaDependance(layer: Pick<LayerLu, 'sorte' | 'instanceDe'
  * de tokens, donc les contrôles du nommage, du mapping, des couches et des oublis se taisent.
  */
 export function estUnePieceInterne(releve: Pick<ReleveDeComposant, 'jeu'>): boolean {
-  return sorteDeLImbrique({ nom: releve.jeu.nom, reglesTrouvees: false, dimensionsLiees: 0 }) === 'piece-interne';
+  return sorteDeLImbrique({ nom: releve.jeu.nom, reglesTrouvees: false }) === 'piece-interne';
 }
 
 export function constatDuComposant(

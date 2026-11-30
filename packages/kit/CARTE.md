@@ -118,7 +118,7 @@ Ce qui juge un contrat écrit ; `ajv` et `node:fs`.
 
 ## src/referentiel/
 - branches-paralleles.ts : rapproche les branches et les alias ; cède pendant les masques, les comparaisons et les parcours rejetés
-- composition.ts : les quatre sortes de composant imbriqué et `sorteDeLImbrique(faits)`, depuis nom, règles trouvées et dimensions liées
+- composition.ts : les trois sortes de composant imbriqué et `sorteDeLImbrique(faits)`, depuis le nom et les règles trouvées
 - layers.ts : ce qu'un layer désigne (`estUneIcone`, `estUnAnneau`, `estUnNomDeSeparateur`, `roleQueLeLayerDesigne`) ; C17 (table des rôles par layer), C49, C66 et la colonne du mode Composant l'importent ; `estUneIconeCertaine` (juger) et `estUneIconeMesuree` (mesurer), avec leurs variantes par surcharge
 - lexique.ts : prépare les natures par étapes, indexe un nom par pas et normalise les destinations avec leurs collisions
 - natures.ts : classe les segments par leur place et l'inventaire entier ; `naturesDesNoms` termine le même générateur que le lexique

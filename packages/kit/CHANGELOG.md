@@ -4,6 +4,18 @@ Ce journal note chaque changement de `@ucm-kit/core/modules`, la seule porte du 
 
 Une entrée a un genre (`ajout`, `déprécié` ou `rupture`), nomme les noms touchés entre accents graves, dit le geste à faire dans un module, et se termine par « Décidé par ... ». Les règles sont dans `invariants/versionnage.md`.
 
+
+## 0.18.20
+
+### ajout
+
+- La prise `@ucm-kit/core/modules` ne change pas.
+- `sorteDeLImbrique` distingue les dépendances, les pièces internes et les détails. Un préfixe de pièce garde sa priorité sur les règles. Les dimensions et l'exposition ne changent pas la sorte.
+- Le socle retire l'élection du wrapper de dimensions. La publication reste en 14.0 et conserve les dimensions par taille des axes propres de l'hôte.
+- Un axe à une seule valeur ne demande pas de règles d'usage. Une instance sans préfixe ni règles qui laisse un choix garde la perte de sa description à plat. Geste dans un module : aucun.
+
+Décidé par le mainteneur (P22, lot 4.1).
+
 ## 0.18.18
 
 ### ajout

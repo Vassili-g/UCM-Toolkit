@@ -413,7 +413,7 @@ export function construireLeComposant(spec: SpecDeComposant): ComposantDeBase {
       heriter('.Bar', barre, 'fills', theme.get('neutral/surface/default')!, 'couleur', 0);
 
       const enveloppe = nouveauLayer('SizeWrapper', 7, 'INSTANCE', root.id, [0, 0, 48, 48]);
-      enveloppe.sorte = 'wrapper-de-dimensions';
+      enveloppe.sorte = 'piece-interne';
       enveloppe.instanceDe = { cle: 'lib-wrapper', nom: 'SizeWrapper', distante: false, pilotee: null };
       heriter('SizeWrapper', enveloppe, 'paddingLeft', layout.get(8)!, 'taille');
       heriter('SizeWrapper', enveloppe, 'paddingRight', layout.get(8)!, 'taille');
