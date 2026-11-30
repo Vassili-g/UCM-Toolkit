@@ -38,6 +38,8 @@ Ce relevé sert une fois, pour la liste initiale.
 
 Le style se lit dans le chemin du paquet : `pro-regular-svg-icons` vaut Classic Regular. Un relevé de l'arbre syntaxique lit le nom importé (`faCircleUser`, jamais l'alias local) de chaque import depuis `@fortawesome/*-svg-icons` ou `@awesome.me/kit-*/icons/*` ([React](https://docs.fontawesome.com/web/use-with/react/add-icons)). Il ne voit ni un nom calculé, ni `library.add(fas)`, ni la forme chaîne `"fa-solid fa-house"` construite à l'exécution : chacun devient une question dans le relevé.
 
+Le relevé de la case 2.1 a lu les deux applications et les deux versions de la bibliothèque de composants. Les applications emploient 103 icônes distinctes en 230 usages. Le style Regular en porte 89, soit 213 usages et 93 % du total. Light en porte 8, Solid 5 et Duotone 1. La version courante de la bibliothèque emploie 82 icônes, dont 74 en Regular. 21 usages passent l'icône par une variable, un champ d'objet ou un appel de fonction, et restent à lire à la main. La liste des icônes et des fichiers vit dans `_local/p32/releve-icones/`.
+
 ## 5. Mettre à jour sans détacher
 
 Figma met à jour les instances quand le contenu d'un composant change ([ComponentNode](https://developers.figma.com/docs/plugins/api/ComponentNode/)). Remplacer le contenu entier a fait perdre leurs surcharges de couleur aux instances ([forum](https://forum.figma.com/ask-the-community-7/retain-color-overrides-in-instances-of-components-that-get-updated-by-plugin-7337)). La voie retenue par [Icon Library Manager](https://www.kaimagnus.de/articles/building-icon-libraries-with-icon-library-manager) réécrit seulement le tracé du vecteur et garde le calque, pour que Figma voie un composant « changé » et non « supprimé puis ajouté ». Une empreinte du tracé, posée par `setPluginData` sur chaque composant, dit au plugin si une icône a changé.
@@ -58,4 +60,4 @@ Aucune documentation ne dit que la clé d'un composant reste stable après une t
 
 ## Questions au mainteneur
 
-- Q4. Quel style d'icônes la library garde-t-elle : plein (solid), contour (regular) ou contour fin (light) ? Le relevé de la case 2.1 du plan dit quel style les applications emploient le plus.
+- Q4. Quel style d'icônes la library garde-t-elle : plein (solid), contour (regular) ou contour fin (light) ? Le relevé de la case 2.1 donne 93 % des usages au contour (section 4). Recommandation : garder le contour (Regular).
