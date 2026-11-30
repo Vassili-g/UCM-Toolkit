@@ -15,7 +15,7 @@ Ce plan suit la piste P32 de `docs/notes/Recherches/Evolutions globales/pistes.j
 
 ## Étape 2. Liste initiale et essai
 
-- [ ] 2.1 Script qui relève une fois, dans les applications consommatrices, chaque icône employée avec son style et les fichiers qui l'emploient ; une icône nommée par une valeur calculée devient une question.
+- [x] 2.1 Script qui relève une fois, dans les applications consommatrices, chaque icône employée avec son style et les fichiers qui l'emploient ; une icône nommée par une valeur calculée devient une question. (961b248f)
 - [ ] 2.2 Plugin d'essai : appeler l'API de FontAwesome depuis Figma, puis réécrire le tracé d'un composant d'icône et vérifier que sa clé et les surcharges de ses instances restent.
 - [ ] 2.3 (mainteneur). Lancer le plugin d'essai dans Figma.
 
