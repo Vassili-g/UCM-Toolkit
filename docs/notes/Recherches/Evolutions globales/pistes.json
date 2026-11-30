@@ -1331,7 +1331,7 @@
       "sujet": "Bibliothèque de production",
       "recherche": "docs/notes/Recherches/Recreation des composants/RECHERCHE-RECREATION-DES-COMPOSANTS.md",
       "plan": "docs/notes/Recherches/Recreation des composants/PLAN-P30.md",
-      "resume": "Ce qu'il fait : il relève par script chaque composant employé des deux versions de la bibliothèque React du client (props, variantes, états, icônes, valeurs dessinées, accessibilité, comportements) et chaque usage dans les applications, capture chaque combinaison dans un banc de rendu, et sert au designer un registre local où chaque composant a tout ce qu'il faut pour le dessiner dans Figma, avec son avancement. Le designer reconçoit le composant avec les valeurs UCM, le plus près possible de l'existant ; un contrôle compare le contrat exporté au relevé ; le code se reconstruit dans intencial-library, et les développeurs reçoivent un guide, des codemods et la liste des appels à réécrire. Où : scripts dans UCM-Toolkit, relevés, planches et registre dans `_local/`, contrats et code dans intencial-library. Pourquoi : la création des composants est l'étape la plus longue et la plus manuelle de la chaîne, et un relevé fait à la main oublie des variantes.",
+      "resume": "Ce qu'il fait : il fixe d'abord le périmètre et l'ordre par une importance pondérée (usage dans les applications, portée, rôle, dépendance), qui range les composants en fondations (texte, mise en page), cœur, structure d'écran et traîne. Puis il relève par script chaque composant retenu des deux versions de la bibliothèque React du client et chaque usage, capture chaque combinaison dans un banc de rendu, et sert au designer un registre local où chaque composant a tout ce qu'il faut pour le dessiner dans Figma. Le designer reconçoit le composant avec les valeurs UCM ; un plugin jetable duplique les variantes, et Architect les relie. Un contrôle compare le contrat exporté au relevé ; le code se reconstruit dans intencial-library, et les développeurs reçoivent un guide, des codemods et la liste des appels à réécrire. Où : scripts dans UCM-Toolkit, relevés, priorité, planches et registre dans `_local/`, contrats et code dans intencial-library. Pourquoi : la création des composants est l'étape la plus longue et la plus manuelle de la chaîne ; recréer d'abord ce qui compte retire environ 60 h de la première vague.",
       "importance": "haute",
       "raisonImportance": "La bibliothèque de production doit être recréée en entier avant qu'intencial-library remplace l'ancienne. Une variante oubliée se découvre seulement en production.",
       "prio": 1,
@@ -1340,7 +1340,7 @@
       ],
       "complexite": "xl",
       "raisonComplexite": "Deux versions sources, près d'une centaine de noms importés par les applications, une partie posée sur Ant Design, que le nouveau code n'emploiera plus : le designer dessine aussi ce qu'Ant Design dessinait. Deux marques restent à gérer, et une marque change aussi les rôles de couleur de trois composants, pas seulement leurs valeurs.",
-      "coutHumain": "Trancher les décisions de la carte, calculer dans UCM Palettes les palettes des deux marques, valider le cahier de chaque composant, le reconcevoir dans Figma et l'exporter.",
+      "coutHumain": "Valider la priorité par l'usage (portée, rôle, traîne, pages Figma sans composant), trancher les décisions de la carte, calculer dans UCM Palettes les palettes des deux marques, faire les essais chronométrés du pilote, valider le cahier de chaque composant, le reconcevoir dans Figma et l'exporter.",
       "porteur": "mainteneur",
       "promesse": "C",
       "points": [
@@ -1369,19 +1369,19 @@
     },
     {
       "id": "P31",
-      "titre": "UCM Architect construit et relie les variants d'un composant, en full UCM et en agnostique",
+      "titre": "UCM Architect relie les variants d'un composant, en full UCM et en agnostique",
       "titreCourt": "Construction des composants",
       "sujet": "Plugin Architect",
       "recherche": "docs/notes/Recherches/Construction des composants/RECHERCHE-CONSTRUCTION-DES-COMPOSANTS.md",
       "plan": "docs/notes/Recherches/Construction des composants/PLAN-P31.md",
-      "resume": "Ce qu'il fait : un composant neuf se génère depuis sa description, un contrat 15.0 partiel écrit avant Figma avec le mainteneur, par un mode d'Architect qui crée les variables, puis le jeu de variants déjà relié ; une relance complète sans réécrire ce qui existe. Un composant existant ou un fichier non UCM passe par « Relier le composant » : le designer dit, pour chaque emplacement coloré (calques, icônes, pièces internes), par quel mot se termine son token, et Architect en déduit le token de chaque variante. En agnostique, le designer désigne une fois la collection et le dossier des composants, et Architect relie seulement les tokens existants. Où : `packages/plugin-architect/` et `packages/kit/src/controles/`. Pourquoi : relier les variants à la main prend des heures par composant ; mesuré sur un Button dessiné en dur, la Préparation actuelle rétablit 42 couleurs sur 360, et 270 sont peintes dans des instances qu'aucun contrôle ne voit.",
+      "resume": "Ce qu'il fait : Architect relie un composant existant ou d'un fichier non UCM par des gains de précision de « Relier le composant » : une question par case Variant × State dans la liste de la Préparation, la lecture des couleurs peintes dans les instances, la règle `ring`, la recherche du thème sans casse. En agnostique, le designer désigne une fois la collection et le dossier des composants, et Architect relie seulement les tokens existants. La construction des variantes par Architect est reportée : elle ne revient que si l'essai P2 de P30 mesure plus de 4,5 h de duplication par composant lourd. Où : `packages/plugin-architect/` et `packages/kit/src/controles/`. Pourquoi : mesuré sur un Button dessiné en dur, la Préparation actuelle rétablit 42 couleurs sur 360, et 270 sont peintes dans des instances qu'aucun contrôle ne voit.",
       "importance": "haute",
       "raisonImportance": "Chaque composant demande des centaines de liaisons posées à la main ; une mesure sur un Button relié montre qu'Architect ne propose aucune des 764 liaisons de couleur une fois retirées, dont 612 posées dans des instances.",
       "prio": 1,
       "dependances": [],
-      "complexite": "xl",
-      "raisonComplexite": "Aucun plugin du dépôt n'a encore créé de composant ni de jeu de variants : une mesure dans Figma précède tout lot de code. S'y ajoutent l'expérience qui unifie la Préparation, les corrections de liaison et la propagation, le mode agnostique, et un contrôle des couleurs peintes dans les instances.",
-      "coutHumain": "Dresser la description du composant avec l'agent, lancer le plugin d'essai dans Figma, valider la note de conception et la maquette, publier la library entre les deux passes de la génération, puis essayer sur le Button du pilote de P30.",
+      "complexite": "l",
+      "raisonComplexite": "Les gains de précision touchent les règles du kit lues par plusieurs contrôles, la Préparation et un contrôle des couleurs peintes dans les instances ; le mode agnostique change la promesse d'Architect. La construction des variantes, plus lourde, est sortie de la première version.",
+      "coutHumain": "Répondre aux questions de la recherche, valider la note de conception et plusieurs tours de maquettes de la question par case, puis essayer la liaison sur le Button du pilote de P30.",
       "porteur": "mainteneur",
       "promesse": "R",
       "points": [
@@ -1397,14 +1397,14 @@
         }
       ],
       "criteresDeFin": [
-        "Sur un composant dont le designer a dessiné une variante, Architect crée les autres variantes, les variables du composant et toutes les liaisons, sans liaison à poser à la main.",
+        "Sur le Button dessiné en dur de la mesure, la Préparation pose les liaisons de couleur des instances, et aucune liaison n'est à poser à la main.",
         "Dans un fichier non UCM, après désignation de la collection et du dossier des composants, la même expérience relie chaque emplacement aux tokens existants.",
         "Une couleur restée en dur dans une instance (icône, pièce interne) reçoit un constat et sa correction.",
         "Toute liaison dont la cible n'est pas exacte et unique devient une question, jamais un choix du plugin."
       ],
       "risques": [
-        "Une variante supprimée après coup perd sa clé et détache ses instances : le jeu de variants se fixe avant le dessin des composés.",
-        "L'API de Figma ne publie pas une library : entre la création des variables et leur liaison, le designer publie à la main."
+        "Une liaison posée sous une instance de dépendance la lierait aux tokens de l'hôte : la lecture sous les instances lit le prédicat de classification de P22.",
+        "Le gain dépend de la part répétitive réelle, que seul l'essai P2 de P30 mesure."
       ]
     },
     {
