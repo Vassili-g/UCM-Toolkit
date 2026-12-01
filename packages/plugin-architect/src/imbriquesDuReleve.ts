@@ -11,6 +11,7 @@
 import type { LayerLu, LiaisonLue, ReleveDeComposant } from '@ucm-kit/core/controles';
 import { sorteDeLImbrique } from '@ucm-kit/core/referentiel';
 import { compter } from 'ucm-plugin-socle/src/composant/contract/mesure';
+import { componentOwner } from 'ucm-plugin-socle/src/composant/contract/composedComponents';
 import type { LecteurDeChamp } from 'ucm-plugin-socle/src/composant/analyse/acquisition';
 import { AnalyseAnnulee, type ContexteCooperatif } from 'ucm-plugin-socle/src/composant/contract/porteeDAnalyse';
 
@@ -114,14 +115,15 @@ export interface LecteurDesImbriques {
   readonly reglesTrouvees: (maitre: NoeudLu) => boolean;
 }
 
-/** Une pièce qui est un variant d'un jeu se lit avec tout son jeu ; un composant seul n'a pas de jeu à lire. */
+/** La pièce se relève une fois depuis son propriétaire, component set ou composant seul. */
 function noterLeJeuDuWrapper(layer: LayerLu, maitre: NoeudLu, lecteur: LecteurDesImbriques, manquees: ReleveDeComposant['lecture']['manquees']): void {
   if (lecteur.maitresDeWrappersLus.has(maitre.id)) return;
   lecteur.maitresDeWrappersLus.add(maitre.id);
   try {
     compter('proprietesDuReleve');
-    const jeu = lecteur.lire<NoeudLu | null>(maitre, 'parent');
-    if (jeu?.type === 'COMPONENT_SET' && !lecteur.jeuxDeWrappers.has(jeu.id)) lecteur.jeuxDeWrappers.set(jeu.id, jeu);
+    const jeu = componentOwner(maitre as unknown as ComponentNode, lecteur.lire) as unknown as NoeudLu | null;
+    if (!jeu) throw new Error('propriétaire de pièce illisible');
+    if (!lecteur.jeuxDeWrappers.has(jeu.id)) lecteur.jeuxDeWrappers.set(jeu.id, jeu);
   } catch (erreur) {
     if (erreur instanceof AnalyseAnnulee) throw erreur;
     manquees.push({ layer: layer.id, champ: 'wrapper', motif: erreur instanceof Error ? erreur.message : String(erreur) });

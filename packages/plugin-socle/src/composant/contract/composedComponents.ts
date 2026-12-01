@@ -24,6 +24,7 @@ import type { ComposedDependency } from '@ucm-kit/core/format';
 import { pousserLocalise, reporterLocalisations } from './localisation';
 import { avancer, compter } from './mesure';
 import { champDuNoeud, maitreDe, respirerSiBesoin } from './porteeDAnalyse';
+import type { LecteurDeChamp } from '../analyse/acquisition';
 
 /** Noms compactés des composants qui possèdent leur propre contrat. */
 export type ContractedNames = ReadonlySet<string>;
@@ -357,12 +358,20 @@ function cleDeLaPage(page: PageNode): unknown {
   return typeof page.id === 'string' ? page.id : page;
 }
 
-/** Les noms d'une page, repris de la mémoire quand elle est propre et écoutée. */
-async function nomsGardesDeLaPage(
+/**
+ * Les noms d'une page, repris de la mémoire quand elle est propre et écoutée.
+ *
+ * Avec `partage`, la mémoire de la demande : la page se charge et se balaye une fois par demande, sans lire ni écrire
+ * la mémoire des pages gardées et sans abonnement. Le moteur reprend la même promesse (`pagesDeLaDemande`) ; une demande
+ * suivante relit. Une lecture qui lève quitte le partage, pour que le lecteur suivant la retente.
+ */
+export async function nomsGardesDeLaPage(
   page: PageNode,
-  options: OptionsDeLIndex,
-  memoire: Map<unknown, EntreeDePage>,
+  options: OptionsDeLIndex = {},
+  memoire: Map<unknown, EntreeDePage> = pagesGardees,
+  partage?: Map<unknown, Promise<EntreeDePage>>,
 ): Promise<EntreeDePage> {
+  if (partage) return nomsDeLaPageDeLaDemande(page, options, partage);
   const cle = cleDeLaPage(page);
   const gardee = memoire.get(cle);
   if (gardee && gardee.retirerEcoute && !gardee.sale) {
@@ -389,6 +398,30 @@ async function nomsGardesDeLaPage(
     if (!gardee) entree.retirerEcoute?.();
     throw erreur;
   }
+}
+
+function nomsDeLaPageDeLaDemande(
+  page: PageNode,
+  options: OptionsDeLIndex,
+  partage: Map<unknown, Promise<EntreeDePage>>,
+): Promise<EntreeDePage> {
+  const cle = cleDeLaPage(page);
+  const deja = partage.get(cle);
+  if (deja) return deja;
+  const lecture = (async (): Promise<EntreeDePage> => {
+    if (options.priorite === 'analyse') await respirerSiBesoin();
+    await options.avantChaquePage?.();
+    if (typeof page.loadAsync === 'function') {
+      await page.loadAsync();
+      compter('pagesChargees');
+    }
+    const noms = nomsDeLaPage(page);
+    compter('pagesBalayees');
+    return { noms, sale: false };
+  })();
+  partage.set(cle, lecture);
+  lecture.catch(() => { if (partage.get(cle) === lecture) partage.delete(cle); });
+  return lecture;
 }
 
 /** Abonne l'entrée aux changements de sa page, et dit si l'abonnement tient. */
@@ -508,9 +541,9 @@ function masterInstances(root: SceneNode): MasterInstance[] {
 }
 
 /** Le Component ou Component Set qui possède l'API publique d'un maître. */
-export function componentOwner(main: ComponentNode): ComponentNode | ComponentSetNode | null {
+export function componentOwner(main: ComponentNode, lire: LecteurDeChamp = champDuNoeud): ComponentNode | ComponentSetNode | null {
   try {
-    const parent = champDuNoeud<BaseNode | null>(main, 'parent');
+    const parent = lire<BaseNode | null>(main, 'parent');
     return parent?.type === 'COMPONENT_SET' ? parent : main;
   } catch { return null; }
 }

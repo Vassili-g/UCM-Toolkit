@@ -338,7 +338,7 @@ test('N-81 : un variant dont les enfants ne se lisent pas est une lecture manqu�
   assert.deepEqual(issue.releve.variants.map(({ id }) => id), ['v0', 'v2', 'v3']);
   assert.deepEqual(issue.releve.lecture.manquees.map(({ layer, champ }) => [layer, champ]), [['v1', 'children']]);
   assert.deepEqual(issue.releve.lecture.variantsNonLus, [], 'le variant manqué n’est pas un variant laissé par le budget');
-  assert.equal(issue.releve.lecture.layersNonLus, 0);
+  assert.equal(issue.releve.lecture.layersNonLus, 'inconnu');
 });
 
 test('Q-F89-19 : le premier variant se lit sans borne, les suivants sont laissés, et le relevé coupe comme le moteur', async () => {
