@@ -220,7 +220,7 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
   - Invariants changés : `packages/plugin-exporter/invariants/portee-du-contrat.md` ; `arbre-des-slots.md` pour le slot `piece`.
   - Commandes : `npm run test:paquet -- socle`, `npm run test:paquet -- exporter`.
   - Dépend de : 0.8, 0.10, 3.2, 4.2, 5.1. Agent : `implementeur-exigeant`.
-  - [ ] 5.2a Arrêt du parcours et slot de placement : le parcours de l'hôte s'arrête à une instance de pièce et publie le slot `piece` avec les seuls champs de placement du §2.3 (`exportableNodes.ts`, `structureTree.ts`, `extractLayout.ts`). Documents : FORMAT.md §6 (slot `piece`, table de la boîte).
+  - [x] 5.2a Arrêt du parcours et slot de placement : le parcours de l'hôte s'arrête à une instance de pièce et publie le slot `piece` avec les seuls champs de placement du §2.3 (`exportableNodes.ts`, `structureTree.ts`, `extractLayout.ts`). Documents : FORMAT.md §6 (slot `piece`, table de la boîte). (3c47192a)
   - [ ] 5.2b Renvois et imbrication : chaque slot `piece` publié reçoit un renvoi complet, masqué par une prop compris ; les renvois imbriqués se relèvent contre la variante que le maître intermédiaire pose (`extractVariantTokens.ts`).
   - [ ] 5.2c Liaisons des props : `values` porte les booléens et les échanges de l'API de la pièce, jamais les axes ; les liaisons d'une prop exposée passent à la variante de la pièce, avec l'identifiant joint (`propertyBindings.ts`).
   - [ ] 5.2d Contenu d'un `SLOT` : le contenu par défaut d'un `SLOT` de l'hôte reçoit ses renvois ; un `SLOT` de pièce rempli par l'hôte reçoit sa perte.
