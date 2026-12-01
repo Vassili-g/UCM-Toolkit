@@ -253,7 +253,7 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
   - Textes : conversation principale.
   - Commandes : `npm run test:paquet -- socle`, `npm run test:paquet -- architect`.
   - Dépend de : 4.1, 5.1. Agent : `implementeur`.
-- [ ] 5.7 Identifiants, noms de slot et pièce sélectionnée seule (§2.3, F29, F36).
+- [x] 5.7 Identifiants, noms de slot et pièce sélectionnée seule (§2.3, F29, F36). (172df241)
   - Fichiers : `contract/slotNames.ts`, `contract/exportComponent.ts`, catalogue de textes.
   - Tests d'abord : deux pièces de même identifiant de code, ou une pièce et l'hôte, bloquent l'export en nommant les deux ; le slot d'une pièce prend le nom du calque sans préfixe ; la sélection d'une pièce préfixée rend le refus prévu dans l'Exporter.
   - Fichiers de test : `packages/plugin-exporter/tests/exportComponent.test.ts`.
