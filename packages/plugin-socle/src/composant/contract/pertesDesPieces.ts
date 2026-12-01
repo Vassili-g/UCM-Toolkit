@@ -131,8 +131,8 @@ function releverLesConstats(
     return cellules;
   };
   const constats: Constat15[] = [];
-  for (const message of [...analyse.warnings, ...analyse.pertesEn15Seulement]) {
-    const perte = analyse.projectionWarnings.has(message) || analyse.pertesEn15Seulement.includes(message);
+  for (const message of analyse.warnings) {
+    const perte = analyse.projectionWarnings.has(message);
     // Une pièce n'a que ses pertes à publier : ses notes d'export sont celles de son propre export.
     if (cle !== undefined && !perte) continue;
     const point = analyse.parties.get(message);

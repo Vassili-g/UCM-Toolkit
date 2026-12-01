@@ -7,7 +7,6 @@ import { analyserLeComposant, handleExportComponent } from 'ucm-plugin-socle/src
 import { oublierLIndexDuDocument } from 'ucm-plugin-socle/src/composant/contract/composedComponents';
 import { assemblerEn15, type OptionsDAssemblage } from 'ucm-plugin-socle/src/composant/contract/assemblageDesPieces';
 import { publierLeContrat } from 'ucm-plugin-socle/src/composant/contract/publication';
-import { CONTRACT_VERSION } from '@ucm-kit/core/format';
 import { champsInvalidesDuContrat, refusDesPieces, valideurDeSchema } from '@ucm-kit/core/lecteurs';
 import { generer, tirerSpec } from '../../../plugin-socle/tests/generateur/generateur';
 import { doubleDuDocument } from '../../../plugin-socle/tests/generateur/double';
@@ -79,23 +78,39 @@ export async function analyserLeDocument(doc: DocumentGenere) {
 }
 
 /**
- * Comme `analyserLeDocument`, avec le contrat 15.0 que l'assemblage range, relu comme un fichier, et la publication 14.0 refaite après
- * l'assemblage (`republie`) : l'assemblage ne doit pas la changer.
+ * Comme `analyserLeDocument`, avec le contrat 15.0 que l'assemblage range, relu comme un fichier, et la publication refaite après
+ * l'assemblage (`republie`) : l'assemblage ne doit pas la changer. Le contrat publié (`contrat`) et le contrat assemblé (`contrat15`)
+ * partagent la même identité d'export : sans option de jugement, ils sont égaux.
  */
 export async function assemblerLeDocument(doc: DocumentGenere, options?: OptionsDAssemblage) {
   return sousLeDouble(doc, async () => {
     const { interne, contrat } = await analyser();
-    const meta = { contractVersion: CONTRACT_VERSION, exportedAt: new Date().toISOString(), figma: { fileName: figma.root.name, nodeId: interne.pourLaPublication.componentSet.id } };
+    const { diagnostics: _diagnostics, coverage: _couverture, ...meta } = contrat.meta;
     const assemble = await assemblerEn15(interne, meta, options);
     const republie = JSON.parse((await publierLeContrat(interne, async () => {}, () => {})).content);
     return { interne, contrat, republie, contrat15: JSON.parse(JSON.stringify(assemble)) };
   });
 }
 
-/** Le contrat 15.0 d'un document, déjà relu comme un fichier, après les trois contrôles du kit : le schéma 15.0 explicite, les refus des pièces et les champs du contrat. */
+/** La publication relue après l'assemblage est celle d'avant, et le contrat publié est le contrat assemblé, hors date d'export. */
+export function verifierLaPublicationInchangee(resultat: Awaited<ReturnType<typeof assemblerLeDocument>>, dessin: string): void {
+  const { contrat, republie, contrat15 } = resultat;
+  for (const sortie of [contrat, republie, contrat15]) delete (sortie.meta as { exportedAt?: string }).exportedAt;
+  assert.deepEqual(republie, contrat, dessin);
+  assert.deepEqual(contrat15, contrat, dessin);
+  assert.equal(contrat.meta.contractVersion, '15.0', dessin);
+}
+
+/**
+ * Le contrat 15.0 d'un document, déjà relu comme un fichier, après les contrôles du kit : le schéma servi, les refus des pièces et les
+ * champs du contrat. Le contrat publié est le contrat assemblé, hors date.
+ */
 export async function assemblerEnVerifiant(doc: DocumentGenere, dessin: string) {
   const resultat = await assemblerLeDocument(doc);
-  const valide = valideurDeSchema('15.0');
+  const { exportedAt: _publie, ...publie } = resultat.contrat.meta;
+  const { exportedAt: _assemble, ...assemble } = resultat.contrat15.meta;
+  assert.deepEqual({ ...resultat.contrat, meta: publie }, { ...resultat.contrat15, meta: assemble }, `${dessin} : le contrat publié diffère du contrat assemblé`);
+  const valide = valideurDeSchema();
   assert.equal(valide(resultat.contrat15), true, `${dessin} : ${JSON.stringify((valide as unknown as { errors?: unknown[] }).errors?.slice(0, 3))}`);
   assert.deepEqual(refusDesPieces(resultat.contrat15), [], dessin);
   assert.deepEqual(champsInvalidesDuContrat(resultat.contrat15), [], dessin);

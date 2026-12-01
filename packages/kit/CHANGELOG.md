@@ -5,6 +5,18 @@ Ce journal note chaque changement de `@ucm-kit/core/modules`, la seule porte du 
 Une entrée a un genre (`ajout`, `déprécié` ou `rupture`), nomme les noms touchés entre accents graves, dit le geste à faire dans un module, et se termine par « Décidé par ... ». Les règles sont dans `invariants/versionnage.md`.
 
 
+## 0.19.0
+
+### rupture
+
+- `verdictDeVersion` lit la 14.0 et la 15.0. Une version 13.0 rend `ancien` au lieu de `ok`, et une version 15.0 rend `ok` au lieu de `recent`. Geste dans un module : demander le réexport d'un contrat 13.0 ; un contrat 15.0 se lit désormais.
+- `vueExacteDuVariant` lit un contrat 15.0 sans changer sa forme de retour. Un contrat 15.0 ne porte plus `structure.sizes` : les dimensions d'un variant se lisent dans sa vue. Geste dans un module : lire `gap`, `padding` et `radius` dans la vue de chaque variant.
+- `trouverContrats` ne change pas de comportement. Son exemple de la prise lit le corpus 14.0, puisque le corpus 13.0 est retiré. Geste dans un module : aucun.
+
+Le format du contrat passe à la 15.0 (voir CHANGELOG-FORMAT.md, `docs/format/`).
+
+Décidé par le mainteneur (P22, lot 5.9).
+
 ## 0.18.26
 
 ### ajout

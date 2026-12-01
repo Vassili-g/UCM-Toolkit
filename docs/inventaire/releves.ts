@@ -457,7 +457,7 @@ export function preuvesDuCode() {
 
 /** La taille du contrat de recette du Button, ses props et ses variants. */
 export function contratDuButton() {
-  const chemin = 'packages/kit/fixtures/contrats/13.0/Button.contract.json';
+  const chemin = 'packages/kit/fixtures/contrats/14.0/Button.contract.json';
   const contrat = JSON.parse(lire(chemin));
   return {
     chemin,
@@ -660,9 +660,9 @@ export function signauxDuLangage() {
   return SIGNAUX_DU_LANGAGE.map((signal) => ({ id: signal.id, famille: signal.famille, libelle: signal.libelle, sens: signal.sens }));
 }
 
-/** Les icônes que le contrat de recette Button 13.0 liste dans `icons` : le seul exemple réel d'un contrat qui en emploie. */
+/** Les icônes que le contrat de recette Button 14.0 liste dans `icons` : le seul exemple réel d'un contrat qui en emploie. */
 export function iconesDuContratDeRecette() {
-  const chemin = 'packages/kit/fixtures/contrats/13.0/Button.contract.json';
+  const chemin = 'packages/kit/fixtures/contrats/14.0/Button.contract.json';
   const contrat = json(chemin) as { icons?: Record<string, { policy: string; figmaName: string; slot: string; visibilityProp?: string }> };
   if (!contrat.icons || !Object.keys(contrat.icons).length) throw new Error(`${chemin} n'a plus de bloc icons`);
   return {

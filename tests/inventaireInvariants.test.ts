@@ -170,7 +170,7 @@ const ENONCES_FORMAT = [
   "Le contenu d'une dépendance se lit en deux temps",
   "La reconstruction est un zipper récursif, pas une recherche globale.",
   "Ce qu'il ne publie pas, faute d'apporter quoi que ce soit.",
-  "Une dimension géométrique ne se lit qu'à un endroit, et lequel dépend du\ncomposant.",
+  "Une dimension géométrique se lit dans la vue exacte de chaque variante.",
   "Un cadre qui enveloppe une ou plusieurs dépendances.",
   "`meta.figma.url` est optionnel, et son absence est un état normal.",
   "2. Résolution des alias (tous types)",

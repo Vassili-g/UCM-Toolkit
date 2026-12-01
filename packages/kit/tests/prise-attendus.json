@@ -11,65 +11,124 @@
       "erreur": null
     }
   },
-  "trouverContrats : les contrats de la version 13.0": {
+  "trouverContrats : les contrats de la version 14.0": {
     "nom": "trouverContrats",
     "resultat": [
-      "contrats/13.0/Alert.contract.json",
-      "contrats/13.0/Button.contract.json",
-      "contrats/13.0/StressTest.contract.json",
-      "contrats/13.0/TileLink.contract.json"
+      "contrats/14.0/Alert.contract.json",
+      "contrats/14.0/Button.contract.json"
     ]
   },
-  "verdictDeVersion : 13.0 se lit": {
+  "verdictDeVersion : 14.0 se lit": {
     "nom": "verdictDeVersion",
     "resultat": "ok"
   },
-  "verdictDeVersion : 12.0 est ancien": {
+  "verdictDeVersion : 15.0 se lit": {
+    "nom": "verdictDeVersion",
+    "resultat": "ok"
+  },
+  "verdictDeVersion : 13.0 est ancien": {
     "nom": "verdictDeVersion",
     "resultat": "ancien"
   },
-  "verdictDeVersion : 15.0 est récent": {
+  "verdictDeVersion : 16.0 est récent": {
     "nom": "verdictDeVersion",
     "resultat": "recent"
   },
-  "vueExacteDuVariant : la vue du premier variant de TileLink": {
+  "vueExacteDuVariant : la vue du premier variant de Button": {
     "nom": "vueExacteDuVariant",
     "resultat": {
       "structure": {
         "layout": "flex-row",
         "sizing": {
-          "width": "{components.tilelink.sizes.width}",
-          "height": "{components.tilelink.sizes.height}"
+          "width": "fit-content",
+          "height": "fit-content"
         },
-        "justifyContent": "center",
-        "alignItems": "center",
+        "justifyContent": "flex-start",
+        "alignItems": "flex-start",
         "children": [
           {
-            "slot": "icon",
-            "figmaLayer": "chess",
-            "optional": true,
-            "size": "{components.tilelink.sizes.icon}"
+            "slot": "label",
+            "figmaLayer": ".sizeWrapperButton",
+            "radius": "{components.button.size.medium.radius}",
+            "layout": "flex-row",
+            "justifyContent": "center",
+            "alignItems": "center",
+            "gap": "{components.button.size.medium.gap}",
+            "padding": {
+              "x": "{components.button.size.medium.padding-x}",
+              "y": "{components.button.size.medium.padding-y}"
+            },
+            "children": [
+              {
+                "slot": "icon",
+                "figmaLayer": "arrow-left-long",
+                "visibilityProp": "iconLeft",
+                "optional": true,
+                "size": "{components.icons.sizes.sm}"
+              },
+              {
+                "slot": "label",
+                "figmaLayer": "Suivant",
+                "visibilityProp": "label",
+                "optional": true
+              },
+              {
+                "slot": "icon-2",
+                "figmaLayer": "arrow-right-long",
+                "visibilityProp": "iconRight",
+                "optional": true,
+                "size": "{components.icons.sizes.sm}"
+              }
+            ]
           }
         ]
       },
-      "typography": [],
+      "typography": [
+        {
+          "slotPath": [
+            "label",
+            "label"
+          ],
+          "style": "label.large",
+          "alignContent": "center"
+        }
+      ],
       "composes": [],
       "icons": {
-        "chess": {
-          "figmaName": "chess",
+        "arrowLeftLong": {
+          "figmaName": "arrow-left-long",
           "slotPath": [
+            "label",
             "icon"
+          ]
+        },
+        "arrowRightLong": {
+          "figmaName": "arrow-right-long",
+          "slotPath": [
+            "label",
+            "icon-2"
           ]
         }
       },
       "paintPlacements": {
         "fills": {
           "background": [
-            []
+            [
+              "label"
+            ]
           ],
           "foreground": [
             [
+              "label",
               "icon"
+            ],
+            [
+              "label",
+              "label"
+            ],
+            [
+              "label",
+              "icon-2"
             ]
           ]
         }

@@ -437,8 +437,7 @@ test('chaque équivalence de projection cite la section de FORMAT.md qui la fond
   const spec = tirerSpec(4242, 1);
   const enveloppe = generer(4242, { ...spec, nom: 'Hote', anatomie: ['texte'], construction: ['wrapper-cache'], variantes: 1, profondeur: 1, axes: spec.axes.filter((a) => a.role !== 'taille'), wrapperTaille: { nom: 'Size', valeur: 'Medium', commun: false } });
   const calquesDe = (projection: typeof PROJECTION) => renduAttendu(enveloppe, { variant: 'v' }, projection).calques;
-  assert.ok(calquesDe(PROJECTION)['.sizeWrapperHote#0'], 'le wrapper de taille reste dans la vue, comme un slot facultatif');
-  assert.equal(calquesDe(PROJECTION)['.sizeWrapperHote#0'].compose, undefined, 'lu comme un cadre');
-  assert.equal(calquesDe({ ...PROJECTION, instanceEnSlotFacultatif: () => false })['.sizeWrapperHote#0'], undefined, 'sans l’équivalence de l’instance, le cadre sans information sortirait de la vue');
-  assert.ok(calquesDe({ ...PROJECTION, enveloppeDeTailleEnCadre: () => false })['.sizeWrapperHote#0'].compose, 'sans l’équivalence du wrapper, il serait un composant posé');
+  assert.ok(calquesDe(PROJECTION)['.sizeWrapperHote#0'], 'le wrapper de taille reste dans la vue, comme une pièce posée');
+  assert.equal(calquesDe(PROJECTION)['.sizeWrapperHote#0'].compose, '.sizeWrapperHote', 'lu comme un composant posé, le contrat 15.0 ne le décrit pas en dedans');
+  assert.equal(calquesDe({ ...PROJECTION, instanceEnSlotFacultatif: () => false })['.sizeWrapperHote#0'].compose, '.sizeWrapperHote', 'une pièce porte une information : elle reste dans la vue sans l’équivalence de l’instance');
 });

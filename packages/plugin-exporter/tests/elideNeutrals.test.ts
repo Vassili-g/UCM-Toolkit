@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
 import {
   CATALOGUES_DE_VUES,
   ENTREES_PROTEGEES,
@@ -52,11 +51,8 @@ test('sous un dictionnaire, une entrée vide survit : sa clé EST la donnée', (
     elideNeutrals(modele, 'stateModel'),
     modele,
   );
-  // Une taille qui ne relie aucune dimension garde sa clé, pour la même raison.
-  assert.deepEqual(
-    elideNeutrals({ sizes: { big: {}, small: { gap: '{g}' } } }, 'structure'),
-    { sizes: { big: {}, small: { gap: '{g}' } } },
-  );
+  // L'adresse vide d'une perte regroupée désigne la racine : elle se garde.
+  assert.equal(estProtege('meta.diagnostics.slotPath'), true);
   // Hors dictionnaire, la même valeur vide disparaît : là, l'absence suffit.
   assert.deepEqual(elideNeutrals({ strokes: {} }, 'variants'), {});
 });
@@ -81,8 +77,8 @@ test('estProtege distingue le chemin exact, pas un préfixe', () => {
 
 const SCHEMA_SERVI = createRequire(import.meta.url).resolve('@ucm-kit/core/schema');
 
-/** Le schéma servi, puis celui de la 15.0 que l'assemblage des pièces écrit déjà : une entrée de `pieces` a ses propres dictionnaires. */
-for (const [nom, chemin] of [['servi', SCHEMA_SERVI], ['15.0', join(dirname(SCHEMA_SERVI), 'ucm-contract-15.0.schema.json')]] as const) {
+/** Le schéma servi, qui décrit la 15.0 : une entrée de `pieces` a ses propres dictionnaires. */
+for (const [nom, chemin] of [['servi', SCHEMA_SERVI]] as const) {
 test(`ENTREES_PROTEGEES couvre tous les dictionnaires du schéma ${nom} qui peuvent être vides`, () => {
   // La preuve que la liste est complète, et qu'elle le restera : elle est
   // confrontée au JSON Schema, pas à une relecture de `types.ts`. Un
@@ -206,6 +202,6 @@ test('une clé de couleur qui porte un point reste un seul segment de chemin', (
 test('estProtege lit un chemin écrit en toutes lettres comme une suite de segments', () => {
   // Les deux écritures se rejoignent tant qu'aucune clé ne porte de point : c'est
   // ce qui permet aux motifs de rester lisibles dans `ENTREES_PROTEGEES`.
-  assert.equal(estProtege('structure.sizes.small'), estProtege(['structure', 'sizes', 'small']));
+  assert.equal(estProtege('viewEffects.ef1.slotPath'), estProtege(['viewEffects', 'ef1', 'slotPath']));
   assert.equal(estProtege('stateModel.states'), estProtege(['stateModel', 'states']));
 });

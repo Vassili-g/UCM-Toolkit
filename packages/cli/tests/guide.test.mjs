@@ -15,8 +15,8 @@ import { FICHIERS_EPINGLES } from "../src/fichiers-du-consommateur.mjs";
 import { guide, noyauEnDesaccord } from "../src/guide.mjs";
 import { executer } from "../src/ucm.mjs";
 
-/** Un contrat 13.0 dont les deux variants partagent une vue, et qui compose `dependances`. */
-function contrat(nom, { dependances = [], version = "13.0", tokens = {}, strokes, icone = false } = {}) {
+/** Un contrat 14.0 dont les deux variants partagent une vue, et qui compose `dependances`. */
+function contrat(nom, { dependances = [], version = "14.0", tokens = {}, strokes, icone = false } = {}) {
   const composes = dependances.map((dependance) => ({ component: dependance, figmaLayer: dependance }));
   const valeur = {
     name: nom,
@@ -294,10 +294,10 @@ test("une dépendance indirecte manquante rend 1 ; un contrat sans rapport en fa
 });
 
 test("un objet qui n'a pas la forme d'un contrat rend 2 et nomme ses champs", () => {
-  const { code, sortie, erreur } = lancer({ [CARTE]: { meta: { contractVersion: "13.0" } } });
+  const { code, sortie, erreur } = lancer({ [CARTE]: { meta: { contractVersion: "14.0" } } });
   assert.equal(code, 2);
   assert.equal(sortie, "");
-  assert.match(erreur, /n'a pas la forme d'un contrat 13\.0 : name, /);
+  assert.match(erreur, /n'a pas la forme d'un contrat 14\.0 : name, /);
 });
 
 /** Un fichier de tokens où `theme.fond` porte `modes`, `x` une couleur et `n` un nombre. */

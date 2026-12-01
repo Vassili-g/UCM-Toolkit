@@ -95,14 +95,20 @@ test('une surcharge héritée du maître de la pièce se lit malgré overrides v
   }
 });
 
-test('la 14.0 ne publie ni la couleur ni la définition d’une icône dépendance, et l’assemblage ne la change pas', async () => {
+test('le contrat publié range la définition d’une icône dépendance dans l’entrée de sa pièce, et l’assemblage ne le change pas', async () => {
   for (const dessin of ['icones-bouton', 'icones-bloc-propre', 'icone-hote'] as DessinLaboratoire[]) {
     const { contrat, republie } = await assemblerLeDocument(dessinerLaboratoire(dessin));
     delete (contrat.meta as { exportedAt?: string }).exportedAt;
     delete (republie.meta as { exportedAt?: string }).exportedAt;
     assert.deepEqual(republie, contrat, dessin);
-    assert.equal(JSON.stringify(contrat).includes('"icons"'), false, `${dessin} : la 14.0 ne publie aucune définition d’icône pour une dépendance`);
-    assert.equal(JSON.stringify(contrat).includes(TROISIEME), false, `${dessin} : la 14.0 ne publie aucune couleur de dépendance`);
+    assert.equal(contrat.meta.contractVersion, '15.0', dessin);
+    if (dessin === 'icone-hote') {
+      assert.deepEqual(Object.keys(contrat.pieces ?? {}), [], dessin);
+      assert.ok(Object.keys(contrat.icons ?? {}).length > 0, `${dessin} : l’icône de l’hôte est décrite à la racine`);
+    } else {
+      assert.equal(contrat.icons, undefined, `${dessin} : l’hôte ne décrit pas l’icône de sa pièce`);
+      assert.ok(Object.keys(contrat.pieces?.Cellule.icons ?? {}).length > 0, `${dessin} : l’entrée de la pièce décrit l’icône`);
+    }
   }
 });
 
@@ -170,7 +176,8 @@ test('une règle de l’hôte qui nomme un calque d’une pièce exposée range 
   const piece = cellule(contrat15);
   assert.equal(piece.icons?.cadre.figmaName, 'Cadre', 'la définition est dans l’entrée de la pièce');
   assert.equal(contrat15.icons?.cadre, undefined, 'l’hôte ne la décrit pas');
-  assert.ok(contrat.icons?.cadre, 'la 14.0 de l’hôte la décrit encore');
+  assert.equal(contrat.icons?.cadre, undefined, 'le contrat publié ne la décrit pas non plus dans l’hôte');
+  assert.equal(contrat.pieces?.Cellule.icons?.cadre?.figmaName, 'Cadre', 'il la range dans l’entrée de la pièce');
   const cle = piece.icons?.cadre.runtimeProp as string;
   assert.ok(piece.props?.[cle], 'la pièce porte la prop du glyphe');
   const propDeLHote = contrat15.props?.[cle] as { source?: { prop: string; slotPath: string[] } };

@@ -5,7 +5,7 @@
  *   npm run banc:pieces -- --graine 7 --nombre 300
  *
  * Écrit `rapport.txt` et `rapport.json` dans `_local/banc-pieces/`, avec les composants réduits de chaque écart, et sort en erreur au
- * moindre écart non couvert. Les tirages qui contiennent une pièce interne sont comptés « attendu en 15.0 », sans être jugés.
+ * moindre écart non couvert. Chaque tirage est jugé, pièces internes comprises.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';

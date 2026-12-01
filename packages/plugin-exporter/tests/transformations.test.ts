@@ -198,25 +198,32 @@ for (const [propriete, { type, props }] of Object.entries(CALQUES_PAR_PROPRIETE)
   });
 }
 
-// ---- La 14.0 et l'interface ne changent pas ---------------------------------------------------------------------------------------------
+// ---- Le contrat publié et l'interface disent ces propriétés ----------------------------------------------------------------------------
 
-/** Le contrat 14.0 publié, sans l'heure d'export. */
-async function publie14(doc: DocumentGenere): Promise<Record<string, unknown>> {
+/** Le contrat publié, sans l'heure d'export. */
+async function publie(doc: DocumentGenere): Promise<Record<string, unknown>> {
   const { contrat } = await exporterLeDocument(doc);
   delete contrat.meta.exportedAt;
   return contrat;
 }
 
-test('la 14.0 est la même avec et sans ces propriétés, aux calques qui les portent près', async () => {
+test('le contrat publié ne diffère, avec ces propriétés, que par ses pertes', async () => {
   const doc = dessinerLaboratoire('contours');
-  const sans = await publie14(doc);
+  const sans = await publie(doc);
   const avec = dessinerLaboratoire('contours');
   Object.assign(calqueDe(avec, 'pose-seconde').props, { scaleFactor: 2 });
   for (const variante of VARIANTES) Object.assign(calqueDe(avec, variante).props, { relativeTransform: MIROIR });
-  assert.deepEqual(await publie14(avec), sans);
+  const sansPertes = (contrat: Record<string, unknown>) => {
+    const { diagnostics: _diagnostics, coverage: _couverture, ...meta } = contrat.meta as Record<string, unknown>;
+    return { ...contrat, meta };
+  };
+  const publieAvec = await publie(avec);
+  assert.deepEqual(sansPertes(publieAvec), sansPertes(sans));
+  const pertes = (publieAvec.meta as { diagnostics: ContractDiagnostic[] }).diagnostics;
+  for (const propriete of ['relativeTransform', 'scaleFactor']) assert.ok(pertes.some(aLaPropriete(propriete)), propriete);
 });
 
-test('la liste des avertissements que l’Exporter montre ne change pas avec ces propriétés', async () => {
+test('l’Exporter montre les pertes de ces propriétés, que la 14.0 taisait', async () => {
   const base = dessinerLaboratoire('contours');
   const marque = dessinerLaboratoire('contours');
   poserSousLesVariantes(base, 'FRAME', { constraints: { horizontal: 'MIN', vertical: 'MIN' } });
@@ -226,9 +233,13 @@ test('la liste des avertissements que l’Exporter montre ne change pas avec ces
   calqueDe(marque, 'pose-seconde').props.scaleFactor = 2;
   const montres = async (doc: DocumentGenere) => (await exporterLeDocument(doc)).sortie.warnings;
   const avertissements = await montres(base);
-  assert.deepEqual(await montres(marque), avertissements);
   assert.ok(avertissements.every((message) => !/relativeTransform|scaleFactor|constraints|miroir|cisaill|proportions/.test(message)));
-  // Le contrat 15.0 les dit pourtant.
+  const montrees = await montres(marque);
+  // L'interface montre les pertes de l'hôte : celle de la contrainte « Scale » du calque de l'hôte s'y ajoute. Celles des calques d'une
+  // pièce se publient dans le contrat, à l'adresse de la pièce, et ne sont pas des messages de l'hôte.
+  assert.ok(montrees.filter((message) => !avertissements.includes(message)).length >= 1, 'le designer voit la perte nouvelle de l’hôte');
+  assert.ok(montrees.some((message) => /scale/i.test(message) && /pris en charge/.test(message)), 'la contrainte Scale est dite');
+  // Le contrat publié les dit aussi.
   const { contrat15 } = await assemblerEnVerifiant(marque, 'transformations non neutres');
   for (const propriete of ['relativeTransform', 'scaleFactor', 'constraints']) assert.ok(diagnosticsDe(contrat15).some(aLaPropriete(propriete)), propriete);
 });

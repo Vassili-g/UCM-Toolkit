@@ -64,11 +64,10 @@ Le chargement garde le chemin des pages de maîtres rencontrés.
 
 Le budget de layers couvre l'hôte et les pièces ensemble. Seule la référence
 de l'hôte est admise sans borne. Une pièce coupée rend l'analyse partielle.
-Les résultats des pièces restent internes avant l'assemblage du contrat.
-L'hôte qui pose une pièce a un second arbre par variant, arrêté à la pièce, qui reste
-interne tant que le moteur publie la 14.0.
-La 15.0 préparée juge les couleurs d'une pièce par emplacement avant de décider leurs clés : une couleur d'aperçu ne se publie nulle part
-([FORMAT.md, 2. Tokens de variantes](../../docs/format/FORMAT.md#2-tokens-de-variantes)). La 14.0 ne juge rien.
+Les résultats des pièces alimentent l'assemblage du contrat.
+L'hôte qui pose une pièce a un second arbre par variant, arrêté à la pièce : c'est celui que le contrat publie.
+La 15.0 juge les couleurs d'une pièce par emplacement avant de décider leurs clés : une couleur d'aperçu ne se publie nulle part
+([FORMAT.md, 2. Tokens de variantes](../../docs/format/FORMAT.md#2-tokens-de-variantes)). La 14.0 ne jugeait rien.
 
 Un changement des identifiants sélectionnés invalide le contrat conservé et
 annule son analyse en cours, même si le nouveau composant porte le même nom.
@@ -183,7 +182,7 @@ perdre une couleur coûterait plus qu'un diagnostic manquant.
 
 #### 3. Layout
 
-Ce que `layout`, `sizes` et les bornes contiennent est décrit par [3.
+Ce que `layout` et les bornes contiennent est décrit par [3.
 Layout](../../docs/format/FORMAT.md#3-layout). Ce document garde l'élection du node de
 layout et ce que cette élection écarte.
 
@@ -479,22 +478,17 @@ projeté. Aucune des deux valeurs ne se déduit de l'autre en sécurité, et pub
 les deux évite au consommateur d'avoir à inverser une normalisation qui perd de
 l'information.
 
-**La surface publique du composant.** Le moteur 14.0 lit l'API propre du Component ou du Component Set sélectionné.
+**La surface publique du composant.** Le moteur lit l'API propre du Component ou du Component Set sélectionné.
 Il y ajoute les props de chaque instance exposée des variants, avec les clés et
 les pertes que décrit [FORMAT.md, 1. Props](../../docs/format/FORMAT.md#1-props) ;
 la `source` de ces props reste interne. La surface exposée de la
 15.0 préparée est décrite dans
-[FORMAT.md](../../docs/format/FORMAT.md#pièces-internes-150-préparée).
+[FORMAT.md](../../docs/format/FORMAT.md#pièces-internes-150).
 
-Les dimensions géométriques ne figurent qu'à un endroit : `sizes` les porte dès
-que le composant expose un axe de tailles ; sinon `gap` / `padding` / `radius`
-restent au niveau haut de `structure`. Cette question se tranche **avant** de
-relever quoi que ce soit, et les avertissements suivent la même réponse : dès
-qu'un axe de tailles existe, les dimensions du calque de référence ne sont ni
-relevées ni signalées. Les signaler enverrait le designer relier une variable
-sur un calque dont rien ne sera publié, et le message le nommerait par un nom de
-layer commun à tous les variants du set, sans lui dire lequel ouvrir. Toute la
-typographie appartient au catalogue `textStyles` et aux usages exacts de chaque
+Les dimensions géométriques ne figurent que dans la vue exacte de chaque variant :
+le contrat 15.0 n'a plus de `structure.sizes`, et le moteur ne relève plus de
+dimension par taille à part. Un axe de tailles ne sert plus qu'à élire le calque
+de layout (`findSizeRepresentatives`). Toute la typographie appartient au catalogue `textStyles` et aux usages exacts de chaque
 `variantViews`.
 
 #### Composition et dépendances
@@ -1037,7 +1031,7 @@ l'a pas rédigée, et que l'analyse le dit. Un maître antérieur écrit
 création pose alors le marqueur devant ce texte, dans chaque règle `@icons`
 qu'elle crée.
 
-**Quelles propriétés publiées reçoivent une règle.** Le moteur 14.0 ne fusionne
+**Quelles propriétés publiées reçoivent une règle.** Le moteur ne fusionne
 plus la surface d'une instance élue. La création rend une propriété au
 composant publié le plus proche sur son chemin. Le préfixe `.` ou `_`
 désigne une pièce interne, même avec des règles ou des dimensions liées.
@@ -1047,7 +1041,7 @@ L'obligation de règles compte les propriétés qui offrent un choix. Un axe
 `BOOLEAN`, `TEXT`, `INSTANCE_SWAP` et `SLOT` comptent toujours. Les axes à
 une seule valeur restent dans les propriétés publiées.
 
-| Origine de la propriété | Règle posée en 14.0 | Pourquoi |
+| Origine de la propriété | Règle posée | Pourquoi |
 |---|---|---|
 | Le composant sélectionné la déclare | oui | c'est son API |
 | Une pièce interne la déclare, sans composant publié entre les deux | oui, si le contrat la publie | le parent porte cette propriété |
@@ -1056,7 +1050,7 @@ une seule valeur restent dans les propriétés publiées.
 
 La 15.0 préparée attribue les règles de chaque pièce à son bloc ou au bloc de
 l'hôte pour ses propriétés exposées
-([FORMAT.md](../../docs/format/FORMAT.md#pièces-internes-150-préparée)).
+([FORMAT.md](../../docs/format/FORMAT.md#pièces-internes-150)).
 
 **La profondeur tranche, pas le nom.** La même pièce interne se rencontre aux
 deux endroits : posée dans le composant sélectionné, elle est à lui ; posée dans

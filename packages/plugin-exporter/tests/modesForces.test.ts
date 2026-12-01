@@ -96,23 +96,23 @@ test('une occurrence d’une variante qui force déjà le mode n’a aucune pert
   assert.ok(deOccurrence(avecPose).length >= 1, 'une perte d’occurrence');
 });
 
-/** Empreinte des sorties que la 14.0 et l'interface lisent, hors date d'export. */
-async function empreintes(doc: DocumentGenere): Promise<{ contrat: string; avertissements: string }> {
+/** Empreinte des avertissements de l'interface, et les pertes de mode du contrat publié. */
+async function empreintes(doc: DocumentGenere): Promise<{ pertes: number; avertissements: string }> {
   const { contrat } = await exporterLeDocument(doc);
   const { interne } = await analyserLeDocument(doc);
-  delete contrat.meta?.exportedAt;
   const sha = (valeur: unknown) => createHash('sha1').update(JSON.stringify(valeur)).digest('hex');
-  return { contrat: sha(contrat), avertissements: sha(interne.warnings) };
+  return { pertes: pertesDeMode(contrat).length, avertissements: sha(interne.warnings) };
 }
 
-test('la 14.0 et les avertissements de l’interface ne changent pas quand un mode forcé reçoit sa perte', async () => {
+test('les avertissements de l’hôte ne changent pas quand une pièce force un mode, et le contrat publié dit la perte de la pièce', async () => {
   const sans = dessin();
   forcer(sans, 'motif-0', 'labo-depart');
   const avec = dessin();
   forcer(avec, 'motif-0', 'theme-fond');
   const [a, b] = [await empreintes(sans), await empreintes(avec)];
   assert.equal(b.avertissements, a.avertissements);
-  assert.equal(b.contrat, a.contrat);
+  assert.equal(a.pertes, 0);
+  assert.ok(b.pertes >= 1, 'le contrat publié dit la perte');
 });
 
 test('un calque texte à remplissage mixte sous une variante qui force un mode ne fait pas lever l’analyse', async () => {

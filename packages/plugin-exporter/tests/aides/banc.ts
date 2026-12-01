@@ -2,14 +2,13 @@
  * Le parcours complet du banc des pièces : tirage d'un composant, export par le moteur sur le double de Figma, résolution par le kit,
  * comparaison au modèle de vérité, réduction de chaque écart non couvert. Le test du banc et `npm run banc:pieces` l'appellent tous deux.
  *
- * Un tirage qui contient une pièce interne (anatomie `piece-interne`) est classé « attendu en 15.0 » : le moteur 14.0 ne publie pas les
- * pièces, le banc le compte à part et ne le juge pas.
+ * Chaque tirage est jugé, pièces internes comprises : le contrat publié est le contrat 15.0, et le kit résout les renvois des pièces.
  */
 import { graineDe } from '../../../kit/tests/stress/commun/prng';
 import { comparer, type Ecart } from '../../../plugin-socle/tests/generateur/comparateur';
 import { tirerSpec } from '../../../plugin-socle/tests/generateur/generateur';
 import { genererComposantAPieces } from '../../../plugin-socle/tests/generateur/pieces';
-import { renduLu, variantsDuContrat } from '../../../plugin-socle/tests/generateur/lecture';
+import { adressesDesOccurrences, renduLu, variantsDuContrat } from '../../../plugin-socle/tests/generateur/lecture';
 import { reduireLeDocumentDuBanc, signatureDEcart } from '../../../plugin-socle/tests/generateur/reductionDuBanc';
 import type { DocumentGenere } from '../../../plugin-socle/tests/generateur/types';
 import { renduAttendu, variantsDeLHote } from '../../../plugin-socle/tests/generateur/verite';
@@ -32,7 +31,12 @@ export function ecartsDeLaSortie(doc: DocumentGenere, contrat: any): Ecart[] {
       ecarts.push({ variant, identite: '(variant)', champ: 'calque', attendu: 'publié', lu: 'absent', normatif: true });
       continue;
     }
-    ecarts.push(...comparer(renduAttendu(doc, { variant }), renduLu(contrat, variant), pertes));
+    // Le variant de l'hôte s'arrête aux pièces, comme le modèle (§2.3) ; chaque occurrence se juge ensuite à part, pièce ouverte.
+    ecarts.push(...comparer(renduAttendu(doc, { variant }), renduLu(contrat, variant, undefined, { piecesEnFeuilles: true }), pertes));
+    for (const adresse of adressesDesOccurrences(contrat, variant)) {
+      const occurrence = { adresse };
+      ecarts.push(...comparer(renduAttendu(doc, { variant, occurrence }), renduLu(contrat, variant, occurrence), pertes));
+    }
   }
   return ecarts;
 }
@@ -65,7 +69,6 @@ export interface ResultatDuBanc {
   nombre: number;
   dureeMs: number;
   juges: number;
-  attenduEn15: { rang: number; graine: number }[];
   enEcart: CasEnEcart[];
   reduits: EcartReduit[];
 }
@@ -82,15 +85,11 @@ export async function lancerLeBanc(options: OptionsDuBanc): Promise<ResultatDuBa
   const { graine, nombre } = options;
   if (!Number.isInteger(graine) || !Number.isInteger(nombre) || nombre < 1) throw new Error('Graine entière et nombre positif requis.');
   const debut = performance.now();
-  const resultat: ResultatDuBanc = { graine, nombre, dureeMs: 0, juges: 0, attenduEn15: [], enEcart: [], reduits: [] };
+  const resultat: ResultatDuBanc = { graine, nombre, dureeMs: 0, juges: 0, enEcart: [], reduits: [] };
   const temoins = new Map<string, { doc: DocumentGenere; ecart: Ecart; graine: number; rangs: number[] }>();
   for (let rang = 0; rang < nombre; rang++) {
     const sousGraine = graineDuTirage(graine, rang);
     const doc = genererComposantAPieces(sousGraine, tirerSpec(sousGraine, rang));
-    if (aUnePieceInterne(doc)) {
-      resultat.attenduEn15.push({ rang, graine: sousGraine });
-      continue;
-    }
     resultat.juges++;
     let ecarts: Ecart[];
     try {
@@ -121,7 +120,7 @@ export async function lancerLeBanc(options: OptionsDuBanc): Promise<ResultatDuBa
 /** Le résumé en lignes : les comptes, puis chaque écart réduit avec sa graine et son champ. */
 export function resumerLeBanc(r: ResultatDuBanc): string[] {
   const lignes = [`Banc des pièces : graine ${r.graine}, ${r.nombre} tirages, ${(r.dureeMs / 1000).toFixed(1)} s.`];
-  lignes.push(`Jugés : ${r.juges}. Attendu en 15.0 (pièce interne, non jugés) : ${r.attenduEn15.length}. Tirages en écart non couvert : ${r.enEcart.length}.`);
+  lignes.push(`Jugés : ${r.juges}. Tirages en écart non couvert : ${r.enEcart.length}.`);
   for (const c of r.enEcart.filter((c) => c.erreur)) lignes.push(`Exception, tirage ${c.rang} (graine ${c.graine}) : ${c.erreur}`);
   for (const e of r.reduits) {
     lignes.push(`Écart ${e.signature} : champ ${e.champ}, ${e.rangs.length} tirage(s), premier rang ${e.rangs[0]} (graine ${e.graine}), réduit de ${e.avant.calques} à ${e.apres.calques} calques.`);

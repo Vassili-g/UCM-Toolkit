@@ -1,5 +1,5 @@
 /**
- * Génère les schémas servi et préparé depuis `src/format/types.ts`.
+ * Génère le schéma servi depuis `src/format/types.ts`.
  *
  * Le schéma est un artefact dérivé, jamais écrit à la main : le rédiger
  * séparément créerait une seconde description de la même forme, et deux
@@ -23,10 +23,6 @@ const racine = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Emplacement du schéma servi aux consommateurs de la version courante. */
 export const CHEMIN_DU_SCHEMA = join(racine, 'schema', 'ucm-contract.schema.json');
-
-/** Version préparée avant la bascule du moteur et du schéma servi. */
-const VERSION_PREPAREE = '15.0';
-const CHEMIN_DU_SCHEMA_PREPARE = join(racine, 'schema', `ucm-contract-${VERSION_PREPAREE}.schema.json`);
 
 /**
  * Ce que le schéma ne prouve pas.
@@ -61,19 +57,8 @@ function adapterALaVersion(schema: Record<string, any>, version: string): Record
   }
   contractVersion.const = version;
 
-  if (version === VERSION_PREPAREE) {
-    delete definitions.ContractReferenceStructure.properties.sizes;
-  } else {
-    // Les champs préparés restent inconnus du schéma servi jusqu'à la bascule.
-    for (const nom of ['Contract', 'ContractVariant', 'ContractSample']) {
-      delete definitions[nom].properties.pieces;
-    }
-    delete definitions.ChildStructure.properties.piece;
-    delete definitions.ContractDiagnostic.properties.slotPath;
-    for (const definition of Object.values(definitions) as Record<string, any>[]) {
-      if (definition.properties) delete definition.properties.source;
-    }
-  }
+  // `types.ts` garde `sizes` pour décrire la 14.0 que le kit lit encore ; la 15.0 l'interdit (§2.6).
+  delete definitions.ContractReferenceStructure.properties.sizes;
 
   // Une définition inaccessible ne décrit plus cette version du contrat.
   const atteintes = new Set<string>();
@@ -109,7 +94,7 @@ function adapterALaVersion(schema: Record<string, any>, version: string): Record
 
 /** Construit le schéma en mémoire. Exporté pour le test de non-dérive. */
 export function construireLeSchema(version = CONTRACT_VERSION): Record<string, unknown> {
-  if (version !== CONTRACT_VERSION && version !== VERSION_PREPAREE) {
+  if (version !== CONTRACT_VERSION) {
     throw new Error(`Version de schéma inconnue : ${version}.`);
   }
   const genere = createGenerator({
@@ -133,8 +118,5 @@ export function texteDuSchema(version = CONTRACT_VERSION): string {
 // pour comparer, il ne doit pas réécrire le fichier qu'il contrôle.
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   writeFileSync(CHEMIN_DU_SCHEMA, texteDuSchema());
-  writeFileSync(CHEMIN_DU_SCHEMA_PREPARE, texteDuSchema(VERSION_PREPAREE));
-  console.log(
-    `✓ Schémas du contrat ${CONTRACT_VERSION} (servi) et ${VERSION_PREPAREE} (préparé) écrits dans schema/.`,
-  );
+  console.log(`✓ Schéma du contrat ${CONTRACT_VERSION} écrit dans schema/.`);
 }

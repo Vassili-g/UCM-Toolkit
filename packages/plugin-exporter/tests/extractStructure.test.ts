@@ -376,9 +376,9 @@ test('extractStructure n’ajoute pas de bloc sizes quand aucun axe n’est un a
   assert.equal('sizes' in structure, false);
 });
 
-test('extractStructure lit les tailles d’un composant plat, sans wrapper', async () => {
-  // L'axe de tailles vit d'ordinaire sur le wrapper. Un composant plat le porte
-  // sur son propre set : ses dimensions par taille ne doivent pas disparaître.
+test('extractStructure ne publie plus de dimensions par taille : la vue exacte de la variante les porte', async () => {
+  // Un composant plat porte l'axe de tailles sur son propre set. Le contrat 15.0 n'a plus de `sizes` (§2.6) : le gap de la taille
+  // lue se trouve dans la structure exacte de sa variante.
   const variantFor = (size: string) => ({
     type: 'COMPONENT',
     name: `Size=${size}`,
@@ -400,7 +400,7 @@ test('extractStructure lit les tailles d’un composant plat, sans wrapper', asy
   (small as unknown as { parent: unknown }).parent = componentSet;
   (big as unknown as { parent: unknown }).parent = componentSet;
 
-  const { structure } = await extractStructure(
+  const { structure, variants } = await extractStructure(
     { axes: ['size'], variants: [{ values: { size: 'small' }, component: small }] },
     [],
     null,
@@ -408,14 +408,8 @@ test('extractStructure lit les tailles d’un composant plat, sans wrapper', asy
     resolverFor({ 'gap-Small': 'components.chip.sizes.small.gap', 'gap-Big': 'components.chip.sizes.big.gap' }),
   );
 
-  assert.deepEqual(Object.keys(structure.sizes ?? {}), ['small', 'big']);
-  assert.equal(structure.sizes?.small.gap, '{components.chip.sizes.small.gap}');
-  assert.equal(structure.sizes?.big.gap, '{components.chip.sizes.big.gap}');
-  // Dès que `sizes` existe, les dimensions du niveau haut disparaissent : les
-  // garder recopierait la taille de référence, et une copie finit par mentir.
-  assert.equal('gap' in structure, false);
-  assert.equal('padding' in structure, false);
-  assert.equal('radius' in structure, false);
+  assert.equal('sizes' in structure, false);
+  assert.equal(variants[0].structure.gap, '{components.chip.sizes.small.gap}');
 });
 
 test('extractStructure garde les dimensions au niveau haut sans axe de tailles', async () => {

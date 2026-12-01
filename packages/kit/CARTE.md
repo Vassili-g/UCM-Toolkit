@@ -174,7 +174,7 @@ Harnais de stress test d'Architect, hors de `npm test` : `run-tests.cjs` ne lit 
 ## fixtures/contrats/
 Jeux figés que le moteur ne sait plus fabriquer.
 
-- 13.0/ : jeu N-1
+- 14.0/ : jeu N-1
 - 12.0/ : hors fenêtre, gardé pour `tests/refus-enregistres.test.mjs`
 - 11.0/ : hors fenêtre, gardé pour `tests/refus-enregistres.test.mjs`
 

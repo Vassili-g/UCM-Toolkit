@@ -13,7 +13,7 @@ import { constatsNonCouverts } from './aides/constatsDuDessin';
 import { dessinDeBase, temoinDeMutation, temoinDeSourceSuccessive } from './aides/temoinsDesMutations';
 import { ecartsDeLaSortie } from './aides/banc';
 
-const valider15 = new Ajv({ allErrors: true, strict: false }).compile<any>(JSON.parse(readFileSync(join(__dirname, '../../kit/schema/ucm-contract-15.0.schema.json'), 'utf8')));
+const valider15 = new Ajv({ allErrors: true, strict: false }).compile<any>(JSON.parse(readFileSync(join(__dirname, '../../kit/schema/ucm-contract.schema.json'), 'utf8')));
 const mutations = MUTATIONS.filter((m: any) => m.autorite === 'dessin');
 test('les dix mutations de dessin gardent leurs identifiants et les deux verdicts admis', () => {
   assert.equal(mutations.length, 10);

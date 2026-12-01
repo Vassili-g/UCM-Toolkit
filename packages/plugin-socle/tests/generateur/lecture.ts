@@ -26,11 +26,29 @@ export function variantsDuContrat(contrat: any): string[] {
 const cleDeChemin = (chemin: readonly string[]) => JSON.stringify(chemin);
 const memeChemin = (a: readonly string[], b: readonly string[]) => cleDeChemin(a) === cleDeChemin(b);
 
+/** Ce que la lecture peut rendre autrement : les pièces en feuilles, comme le modèle les rend à la racine d'un variant de l'hôte. */
+export interface OptionsDeLecture {
+  /** Un slot `piece` reste une feuille nommée par sa pièce : seule une occurrence, interrogée à part, ouvre la pièce. */
+  piecesEnFeuilles?: boolean;
+}
+
+type Ouvertes = Map<string, { rendu: RenduNormalise; nodeId: string }>;
+
+/** Les adresses des occurrences de pièce d'un variant de l'hôte, imbriquées comprises : celles qu'une résolution du kit ouvre. */
+export function adressesDesOccurrences(contrat: any, variant: string): string[][] {
+  const ouvertes: Ouvertes = new Map();
+  renduLuAvecOuvertes(contrat, variant, undefined, {}, ouvertes);
+  return [...ouvertes.keys()].map((identite) => cheminDe(identite));
+}
+
 /** Le rendu d'un variant ou d'une occurrence à sa pose, sans compléter les feuilles de son renvoi. */
-export function renduLu(contrat: any, variant: string, occurrence?: Occurrence): RenduNormalise {
+export function renduLu(contrat: any, variant: string, occurrence?: Occurrence, options: OptionsDeLecture = {}): RenduNormalise {
+  return renduLuAvecOuvertes(contrat, variant, occurrence, options, new Map());
+}
+
+function renduLuAvecOuvertes(contrat: any, variant: string, occurrence: Occurrence | undefined, options: OptionsDeLecture, occurrences: Ouvertes): RenduNormalise {
   const donnee = (contrat.variants ?? []).find((v: any) => v.nodeId === variant);
   if (!donnee) throw new Error(`variant absent du contrat : ${variant}`);
-  const occurrences = new Map<string, { rendu: RenduNormalise; nodeId: string }>();
   const lire = (resolution: any, echantillon: any, cheminDuContrat: string, adresse: string[]): RenduNormalise => {
     if (resolution.nonResolu) return { variant, calques: {}, cheminDuContrat, nonResolu: resolution.nonResolu };
     const { contrat: proprietaire, donnee, vue } = resolution;
@@ -54,7 +72,9 @@ export function renduLu(contrat: any, variant: string, occurrence?: Occurrence):
     };
     const effetsDe = (chemin: string[]): string[] => parChemin<any>(vue.effects, chemin).map((e) => proprietaire.effectStyles?.[e.style]?.figmaName).filter((x): x is string => typeof x === 'string');
     const iconeDe = (chemin: string[]): string | undefined => Object.values<any>(vue.icons ?? {}).find((i) => memeChemin(i.slotPath, chemin))?.figmaName;
-    const texteDe = (chemin: string[]): string | undefined => parChemin<any>(echantillon?.text, chemin)[0]?.value;
+    // L'échantillon d'une occurrence ne dit que ses écarts : le texte qu'elle ne change pas se lit dans l'échantillon de la variante citée.
+    const echantillonDeLaVariante = typeof donnee.sample === 'string' ? contrat.samples?.[donnee.sample] : donnee.sample;
+    const texteDe = (chemin: string[]): string | undefined => (parChemin<any>(echantillon?.text, chemin)[0] ?? parChemin<any>(echantillonDeLaVariante?.text, chemin)[0])?.value;
 
     const taille = (taille: unknown): Pick<Boite, 'largeur' | 'hauteur'> => {
       if (typeof taille === 'string') return { largeur: taille, hauteur: taille };
@@ -72,7 +92,8 @@ export function renduLu(contrat: any, variant: string, occurrence?: Occurrence):
       };
     };
     const fluxDe = (slot: any): Flux => ({
-      disposition: slot.layout,
+      // Le modèle ne dit la disposition que d'un conteneur qui range des enfants : un cadre sans enfant n'a pas d'axe à lire.
+      disposition: (slot.children?.length ?? 0) > 0 ? slot.layout : undefined,
       gap: slot.gap,
       padding: { ...surChaqueCote<Cote>(slot.padding?.y, ['top', 'bottom']), ...surChaqueCote<Cote>(slot.padding?.x, ['left', 'right']) },
       rayon: surChaqueCote<Coin>(slot.radius, COINS),
@@ -100,6 +121,10 @@ export function renduLu(contrat: any, variant: string, occurrence?: Occurrence):
         const ouverte = lire(ouverteParLeKit.resolution, sample, `${cheminDuContrat}.pieces[${rang}]`, [...adresse, ...chemin]);
         occurrences.set(identiteDe([...adresse, ...chemin]), { rendu: ouverte, nodeId: ouverteParLeKit.nodeId });
         if (masque || collecteSeule) return;
+        if (options.piecesEnFeuilles && adresse.length === 0) {
+          calques[identiteDe(chemin)] = elaguer<RenduDeCalque>({ visible: true, compose: contrat.pieces?.[slot.piece]?.name, boite: boiteDe(slot, false) }) as RenduDeCalque;
+          return;
+        }
         for (const [id, rendu] of Object.entries(ouverte.calques)) {
           const relatif = cheminDe(id);
           const identite = identiteDe([...chemin, ...relatif]);

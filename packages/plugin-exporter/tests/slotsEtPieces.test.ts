@@ -111,30 +111,29 @@ test('un contenu d’origine du SLOT que l’hôte garde ne se compte pas, un co
   assert.equal(retire.pertes.length, 1, 'l’hôte a retiré le contenu d’origine : l’occurrence a un contenu qui lui est propre');
 });
 
-test('la perte d’un SLOT rempli reste interne : le contrat publié garde la 14.0, sans diagnostic nouveau', async () => {
+test('la perte d’un SLOT rempli se publie au renvoi de l’occurrence, et rend la couverture partielle', async () => {
   for (const dessin of ['slot-piece', 'slot-hote'] as const) {
     const analyse = await analyserLeDocument(dessinerLaboratoire(dessin));
     const { contrat, interne } = analyse;
-    assert.equal(contrat.meta.contractVersion, '14.0', dessin);
-    assert.equal(contrat.pieces, undefined, dessin);
-    assert.equal(/pertes|"slotPath"/.test(JSON.stringify(contrat)), false, `${dessin} : aucune clé de perte de renvoi`);
-    // Les quatre diagnostics du laboratoire sont des variables non liées, comme avant le lot.
-    assert.deepEqual(contrat.meta.diagnostics.filter((d: any) => !/aucune variable Figma/.test(d.message)), [], dessin);
+    assert.equal(contrat.meta.contractVersion, '15.0', dessin);
+    assert.equal(/"pertes"/.test(JSON.stringify(contrat)), false, `${dessin} : aucune clé interne de perte de renvoi`);
     const messages = [...renvoisDe(interne, 'v')].flatMap((renvoi) => renvoi.pertes.map(({ message }) => message));
+    const publies = contrat.meta.diagnostics.map((d: any) => d.message);
     for (const message of messages) {
+      assert.ok(publies.includes(message), `${dessin} : le contrat publié dit la perte`);
       assert.equal(interne.warnings.includes(message), false, `${dessin} : le canal 14.0 ne reçoit pas la perte`);
       assert.equal(interne.projectionWarnings.has(message), false, dessin);
     }
   }
 });
 
-test('le contrat publié du laboratoire slot-piece garde les littéraux de la 14.0', async () => {
+test('le contrat publié du laboratoire slot-piece porte le slot de la pièce, sans le contenu du SLOT', async () => {
   const { contrat } = await analyserLeDocument(dessinerLaboratoire('slot-piece'));
   const enfants = (variant: string) => {
     const publie = contrat.variants.find((v: any) => v.nodeId === variant);
     return contrat.viewStructures[contrat.variantViews[publie.view].structure].children;
   };
   for (const variant of ['v', 'v-bis']) {
-    assert.deepEqual(enfants(variant), [{ slot: 'cellule', figmaLayer: '.Cellule', optional: true }], variant);
+    assert.deepEqual(enfants(variant), [{ slot: 'cellule', figmaLayer: '.Cellule', piece: 'Cellule' }], variant);
   }
 });

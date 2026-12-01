@@ -1,4 +1,4 @@
-/** Les lecteurs 15.0 sur les contrats inventés du banc, avant la bascule du moteur. */
+/** Les lecteurs 15.0 sur les contrats inventés du banc. */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -8,7 +8,7 @@ import { constatsDesContrastes, sectionContrastes } from "../src/lecteurs/diagno
 import { lireLeSchema, valideurDeSchema, versionDuSchema } from "../src/lecteurs/schema-contrat.mjs";
 import { boite, contratDeBase15, contratImbrique15, contratRiche15, variante } from "./banc/contrats-15.mjs";
 
-const schema15 = JSON.parse(readFileSync(new URL("../schema/ucm-contract-15.0.schema.json", import.meta.url), "utf8"));
+const schema15 = JSON.parse(readFileSync(new URL("../schema/ucm-contract.schema.json", import.meta.url), "utf8"));
 
 function peint(contrat, vue, cle, reference, role, cote = "fills", chemin = []) {
   const proprietaire = vue === "h" ? contrat : contrat.pieces[vue === "p" ? "Volet" : "Perle"];
@@ -178,12 +178,12 @@ test("chaque champ du schéma 15.0 relève d'une aide ou porte sa raison", () =>
   assert.deepEqual(couples.filter((c) => !(c in CHAMPS) && !(c in SANS_AIDE)), []);
 });
 
-test("le lecteur de schéma garde le défaut servi 14.0 et ouvre la 15.0 explicitement", () => {
-  assert.equal(versionDuSchema(), "14.0");
+test("le lecteur de schéma sert la 15.0 par défaut et nomme sa version, et refuse une version inconnue", () => {
+  assert.equal(versionDuSchema(), "15.0");
   assert.equal(versionDuSchema("15.0"), "15.0");
   assert.deepEqual(lireLeSchema("15.0"), schema15);
-  const valider = valideurDeSchema("15.0");
+  assert.deepEqual(lireLeSchema(), schema15);
+  const valider = valideurDeSchema();
   assert.equal(valider(contratRiche15()), true, JSON.stringify(valider.errors));
-  assert.equal(valideurDeSchema()(contratRiche15()), false);
   for (const lire of [lireLeSchema, versionDuSchema, valideurDeSchema]) assert.throws(() => lire("99.0"));
 });

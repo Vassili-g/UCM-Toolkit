@@ -3,8 +3,7 @@
  *
  * L'analyse a relevé chaque propriétaire (l'hôte, puis chaque pièce) et chaque occurrence ; ce module les range dans le contrat :
  * l'hôte à la racine, une entrée de `pieces` par pièce citée, un renvoi par occurrence. Il ne lit pas Figma, sauf pour l'échantillon
- * de chaque variante, qui se relève ici comme `publierLeContrat` le fait en 14.0. Le contrat reste interne tant que la 14.0 est
- * publiée (case 5.9) : `publierLeContrat` ne l'appelle pas.
+ * de chaque variante, qui se relève ici. `publierLeContrat` publie ce contrat, avec ou sans pièce.
  *
  * Trois partages, chacun à une seule source :
  * - les catalogues de vues, les définitions de liaison et les échantillons se rangent dans les mêmes tables pour tous les
@@ -42,6 +41,8 @@ import type {
   VariantIconPlacement,
 } from '@ucm-kit/core/format';
 import type { ResultatInterne } from '../analyse/resultat';
+import type { Annonce } from '../annonce';
+import { avancer, etape } from './mesure';
 import { iconPaths, mergeVariantDependencies } from '../analyse/resultat';
 import { buildFigmaVariantLabels } from './componentTree';
 import {
@@ -72,11 +73,11 @@ import { calculerParTranches, respirerSiBesoin } from './porteeDAnalyse';
 import type { RenvoiDePiece } from './renvoisDesPieces';
 import { renderingSemanticsFor } from './semantics';
 
-/** Ce que l'assemblage reçoit en plus de l'analyse : le dossier des composants, quand il est désigné (jugement des couleurs, D2). */
-export type OptionsDAssemblage = OptionsDeJugement;
-
-/** La version que l'assemblage écrit : le kit publie encore la 14.0, et `CONTRACT_VERSION` ne bouge qu'à la case 5.9. */
-export const VERSION_DES_PIECES = '15.0';
+/**
+ * Ce que l'assemblage reçoit en plus de l'analyse : le dossier des composants, quand il est désigné (jugement des couleurs, D2), et
+ * les rappels de la publication (`annoncer` nomme l'écriture, `verifier` lève si l'analyse est annulée).
+ */
+export type OptionsDAssemblage = OptionsDeJugement & { annoncer?: Annonce; verifier?: () => void };
 
 type Analyse = ResultatInterne;
 
@@ -165,6 +166,8 @@ type Contexte = {
   proprietaireDe: ReadonlyMap<string, Proprietaire>;
   /** Les feuilles des variantes de chaque pièce, sans leurs couleurs d'aperçu. */
   feuillesJugees: ReadonlyMap<ComponentNode, VariantTokenLeaves>;
+  /** Lève si l'analyse est annulée. */
+  verifier: () => void;
 };
 
 /** Le renvoi d'une occurrence tel que le contrat le publie : sa vue rangée dans les catalogues, ses couleurs aux clés de la pièce. */
@@ -231,6 +234,8 @@ async function variantsEn15(proprietaire: Proprietaire, contexte: Contexte): Pro
   const effets = reunir(contexte.effets, extracted.stylesDEffetEn15);
   const variants: ExtractedContractVariant[] = [];
   for (const [rang, variant] of extracted.variants.entries()) {
+    contexte.verifier();
+    avancer(rang, extracted.variants.length);
     await respirerSiBesoin();
     const component = matrix.variants.find((entree) => entree.component.id === variant.nodeId)?.component;
     const vue = component && extracted.vuesEn15.get(component);
@@ -295,7 +300,7 @@ async function champsDuProprietaire(
 
 /**
  * Assemble le contrat 15.0 de l'hôte et de toutes les pièces que ses variants posent. `meta` est l'identité de l'export, comme
- * `buildMeta` la rend ; sa version est remplacée par la 15.0.
+ * `buildMeta` la rend.
  *
  * Une analyse partielle (budget atteint) dont un renvoi cite une variante hors de toute analyse n'a pas de contrat 15.0 : le renvoi
  * serait refusé par la validation, et la perte n'a pas de place dans la forme.
@@ -363,7 +368,9 @@ export async function assemblerEn15(
     effets: reunionVide(),
     proprietaireDe,
     feuillesJugees,
+    verifier: options.verifier ?? (() => {}),
   };
+  etape('echantillons');
 
   // Un propriétaire à la fois : les renvois de ses variants se rangent avec leurs vues, puis ses variants et ses liaisons.
   const rangees = new Map<Proprietaire, { etendus: ExtractedContractVariant[]; variants: ContractVariant[] }>();
@@ -382,6 +389,9 @@ export async function assemblerEn15(
     }
     rangees.set(proprietaire, { etendus, variants: rangs });
   }
+  await options.annoncer?.('Écriture du contrat…');
+  contexte.verifier();
+  etape('compaction');
   await calculerParTranches(finirLaCompaction(contexte.tables));
 
   const racine = proprietaires[0];
@@ -405,7 +415,6 @@ export async function assemblerEn15(
     name: componentSet.name || 'Component',
     meta: {
       ...meta,
-      contractVersion: VERSION_DES_PIECES,
       coverage: { portable: 'complete' },
     },
     ...champsDeLHote,

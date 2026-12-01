@@ -5,7 +5,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { CONTRACT_VERSION } from '../src/format/index';
 import { controlerLAccessibilite, PROFONDEUR_D_ALIAS, type CatalogueDeReference, type LayerLu, type LiaisonLue, type ReleveDeComposant } from '../src/controles/index';
 import { composer, contraste, contrasteTronque, composanteDansLeGamut, versRgb8, type Rgba } from '../src/emplois/index';
 import { constatsDesContrastes, sectionContrastes } from '@ucm-kit/core/lecteurs';
@@ -64,7 +63,7 @@ const feuille = (valeur: unknown) => ({ $type: 'color', $value: valeur });
 /** Un contrat d'un variant : le fond à la racine, la couleur d'un `role` dans le slot `label`. */
 function contrat(role: Role) {
   return {
-    meta: { contractVersion: CONTRACT_VERSION },
+    meta: { contractVersion: '14.0' },
     rendering: { roles: {}, keyRoles: {} },
     variantViews: { vue: { structure: 'arbre', paintPlacements: 'peintures' } },
     viewStructures: { arbre: { children: [] } },

@@ -115,8 +115,15 @@ function couplesDuSchema(schema) {
 
 const SCHEMA = lireLeSchema();
 const { couples: COUPLES_SERVIS, visitees: DEFINITIONS_VISITEES } = couplesDuSchema(SCHEMA);
-const COUPLES_15 = couplesDuSchema(lireLeSchema("15.0")).couples;
-const COUPLES = new Map([...COUPLES_SERVIS, ...COUPLES_15]);
+/**
+ * Ce que le kit lit encore d'un contrat 14.0 et que le schéma servi (15.0) ne décrit plus : `structure.sizes` et ses dimensions. L'aide
+ * `dimensions-par-taille` les cite pour un contrat 14.0 (`caracteristiques.mjs`) ; la case 5.13 du plan de P22 laisse cette lecture en place.
+ */
+const COUPLES_DE_LA_14 = [
+  "ContractReferenceStructure.*", "ContractReferenceStructure.sizes",
+  "SizeDimensions.columnGap", "SizeDimensions.gap", "SizeDimensions.padding", "SizeDimensions.radius", "SizeDimensions.rowGap",
+];
+const COUPLES = new Map([...COUPLES_SERVIS, ...COUPLES_DE_LA_14.map((couple) => [couple, null])]);
 
 test("le parcours du schéma visite chaque définition et décode les `$ref` de SidedRefs", () => {
   const definitions = Object.keys(SCHEMA.definitions);

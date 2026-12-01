@@ -244,7 +244,7 @@ test('deux variants qui partagent un échantillon en portent chacun le renvoi : 
   assert.ok(refusDesPieces(contrat).some((refus: { point: number; chemin: string }) => refus.point === 3 && refus.chemin === 'samples.s.pieces[0].slotPath'));
 });
 
-test('la sortie publiée garde la 14.0 : aucun écart de pièce dans les échantillons ni ailleurs', async () => {
+test('la sortie publiée est un contrat 15.0 que le kit lit, et aucun champ interne d’occurrence n’en sort', async () => {
   const retouches: Array<[DessinLaboratoire, (doc: DocumentGenere) => DocumentGenere]> = [
     ['textes-meme-valeur', (doc) => titreSaisi(avecUnTexteDePropriete(doc), 'pose', 'Nouveau titre')],
     ['icones', (doc) => { poserUnePropriete(doc, idDeCopie('pose', 'glyphe'), 'Motif', 'Lune'); return doc; }],
@@ -252,8 +252,8 @@ test('la sortie publiée garde la 14.0 : aucun écart de pièce dans les échant
   ];
   for (const [dessin, retoucher] of retouches) {
     const { contrat } = await analyser(dessin, retoucher);
-    assert.equal(contrat.meta.contractVersion, '14.0', dessin);
-    for (const echantillon of Object.values<Record<string, unknown>>(contrat.samples ?? {})) assert.equal('pieces' in echantillon, false, dessin);
+    assert.equal(contrat.meta.contractVersion, '15.0', dessin);
+    assert.deepEqual(refusDesPieces(contrat), [], dessin);
     assert.equal(/"echantillon"/.test(JSON.stringify(contrat)), false, dessin);
   }
 });

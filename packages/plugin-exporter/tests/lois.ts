@@ -438,10 +438,11 @@ function lesSlotsDUnMemeParentSontUniques(c: Contrat, ou: string): void {
  * export réel, le scénario pour une sortie du moteur.
  */
 /**
- * Aucun diagnostic ne publie de donnée d'extraction Figma.
+ * Aucun diagnostic ne publie de donnée d'extraction Figma, hors le nom de la propriété de l'API (`figma.property`), que la forme
+ * 15.0 écrit sur une perte regroupée ou sur une propriété que le contrat ne porte pas (FORME-CONTRAT-15, §2.11).
  *
  * `ContractDiagnostic.figma` existe dans `types.ts` (donc dans le schéma
- * dérivé) et n'est renseigné par personne. Cette dissymétrie est un piège :
+ * dérivé) et ses champs `nodeId`, `nodeName` et `variantName` ne sont renseignés par personne. Cette dissymétrie est un piège :
  * le jour où un id de calque remonterait jusqu'au `.map()` qui fabrique les
  * diagnostics, l'artefact publierait des identifiants internes et **le schéma
  * validerait vert**, mesuré, pas supposé : la fuite a été simulée, et aucune
@@ -470,12 +471,12 @@ function aucunDiagnosticNePorteDeNodeFigma(c: Contrat, ou: string): void {
   const meta = (c.meta ?? {}) as { diagnostics?: Record<string, unknown>[] };
   const fautifs = (meta.diagnostics ?? [])
     .map((diagnostic, rang) => ({ rang, diagnostic }))
-    .filter(({ diagnostic }) => porte(diagnostic, 'figma'))
+    .filter(({ diagnostic }) => ['nodeId', 'nodeName', 'variantName'].some((cle) => porte(diagnostic.figma, cle)))
     .map(({ rang, diagnostic }) => `${rang} (${String(diagnostic.code)})`);
   assert.deepEqual(
     fautifs,
     [],
-    `${ou} : ${fautifs.length} diagnostic(s) publient un champ « figma », `
+    `${ou} : ${fautifs.length} diagnostic(s) publient une donnée « figma » autre que son nom de propriété, `
       + `qui ferait entrer une donnée d'extraction dans l'artefact : ${fautifs.join(', ')}`,
   );
 }

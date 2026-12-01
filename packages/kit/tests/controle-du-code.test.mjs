@@ -23,9 +23,16 @@ const kit = join(dirname(fileURLToPath(import.meta.url)), "..");
 const fixture = (version, nom) => JSON.parse(readFileSync(join(kit, "fixtures", "contrats", version, `${nom}.contract.json`), "utf8"));
 const copie = (valeur) => JSON.parse(JSON.stringify(valeur));
 
-const BUTTON = fixture("13.0", "Button");
-const ALERT = fixture("13.0", "Alert");
-const STRESS = fixture("13.0", "StressTest");
+const BUTTON = fixture("14.0", "Button");
+const ALERT = fixture("14.0", "Alert");
+/** Un contrat qui publie une hauteur de 15px et une piste fit-content(100%), nommé comme le composant d'éprouve des tests. */
+const STRESS = (() => {
+  const valeur = contrat140();
+  valeur.viewStructures.st1.children[0].structuralSize = { height: "15px" };
+  valeur.viewStructures.st1.children[0].rowSizes = ["fit-content(100%)"];
+  valeur.name = "StressTest";
+  return valeur;
+})();
 
 const RACINE = join(tmpdir(), "ucm-juge-sans-disque");
 const CONFIGURATION = { components: "src/components", tokens: "tokens.json", implementation: "{dir}/{id}.tsx" };
@@ -391,7 +398,7 @@ test("C23 : un contrat ancien ou récent ne juge pas les valeurs, mais ses citat
   assert.deepEqual(codes(ancien), ["token-inconnu"]);
 
   const recent = copie(BUTTON);
-  recent.meta.contractVersion = "15.0";
+  recent.meta.contractVersion = "16.0";
   const futur = juger({ contrat: recent, releve });
   assert.deepEqual(limites(futur), ["contrat-recent"]);
   assert.deepEqual(codes(futur), ["token-inconnu"]);

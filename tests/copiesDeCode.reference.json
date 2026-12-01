@@ -2358,24 +2358,6 @@
     "raison": "La signature de lâ€™analyse et celle de sa porte publique gardent les paramÃ¨tres nommÃ©s de leur appel."
   },
   {
-    "empreinte": "76b1989d520e",
-    "fichiers": [
-      "packages/plugin-socle/src/composant/analyse/resultat.ts",
-      "packages/plugin-socle/src/composant/contract/publication.ts"
-    ],
-    "lignes": 11,
-    "raison": "Le rÃ©sultat construit les entrÃ©es de publication et le publieur les dÃ©structure, avec les mÃªmes noms de champs Ã  cette frontiÃ¨re."
-  },
-  {
-    "empreinte": "76b1989d520e",
-    "fichiers": [
-      "packages/plugin-socle/src/composant/analyse/resultat.ts",
-      "packages/plugin-socle/tests/aides/cheminAvantLaPublication.ts"
-    ],
-    "lignes": 11,
-    "raison": "Le chemin de publication reste gelÃ© pour le banc de paritÃ© et sera retirÃ© avec la case 7.8."
-  },
-  {
     "empreinte": "d602b4cb0098",
     "fichiers": [
       "packages/plugin-socle/src/composant/analyse/validation.ts",
@@ -2419,24 +2401,6 @@
     ],
     "lignes": 8,
     "raison": "La liste des champs applicables en auto-layout et celle des liaisons contractuelles dÃ©crivent deux propriÃ©tÃ©s diffÃ©rentes des champs Figma."
-  },
-  {
-    "empreinte": "073a36f7b053",
-    "fichiers": [
-      "packages/plugin-socle/src/composant/contract/publication.ts",
-      "packages/plugin-socle/tests/aides/cheminAvantLaPublication.ts"
-    ],
-    "lignes": 104,
-    "raison": "Lâ€™ancien chemin reste gelÃ© pour le banc de paritÃ© et sera retirÃ© avec la case 7.8."
-  },
-  {
-    "empreinte": "b5dd22e97ead",
-    "fichiers": [
-      "packages/plugin-socle/src/composant/contract/publication.ts",
-      "packages/plugin-socle/tests/aides/cheminAvantLaPublication.ts"
-    ],
-    "lignes": 17,
-    "raison": "Lâ€™ancien chemin reste gelÃ© pour le banc de paritÃ© et sera retirÃ© avec la case 7.8."
   },
   {
     "empreinte": "9e198aab13dd",

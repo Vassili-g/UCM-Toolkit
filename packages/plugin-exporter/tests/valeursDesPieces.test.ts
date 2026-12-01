@@ -77,9 +77,11 @@ test('une prop de la pièce exposée sur l’hôte passe à la variante de la pi
   }
   assert.deepEqual(passees.map(({ renvoi }) => renvoi.slotPath), [['cellule'], ['cellule-2'], ['cellule']]);
 
-  // Rien ne sort du contrat publié : les trois liaisons de l'hôte restent dans ses variants.
+  // Le contrat publié ne garde plus ces liaisons dans les variants de l'hôte : la variante de la pièce les porte, avec son identifiant.
   const publies = contrat.variants.flatMap((variant: any) => (variant.bindings ?? []).map((placement: any) => nodeIdDeLiaison(contrat, placement)));
-  assert.deepEqual(publies.sort(), ['Ipose-bis;texte-0', 'Ipose-seconde;texte-0', 'Ipose;texte-0']);
+  assert.deepEqual(publies, []);
+  const deLaPiece = contrat.pieces.Cellule.variants.flatMap((variant: any) => variant.bindings ?? []);
+  assert.ok(deLaPiece.length >= 1, 'la variante de la pièce porte la liaison');
 
   // Les valeurs posées suivent les mêmes occurrences : chaque variant de l'hôte pose la sienne.
   assert.deepEqual(renvoisDe(interne, 'v').map(({ values }) => values), [{ voir: true }, { voir: false }]);
@@ -166,16 +168,15 @@ test('une visibilité surchargée sans propriété sur un calque de la pièce so
   assert.equal(contrat.meta.diagnostics.some((d: any) => /visible|ajout/i.test(d.message) && /perd|manque/i.test(d.message)), false, 'aucune perte nouvelle');
 });
 
-test('la sortie publiée garde la 14.0 : ni values de renvoi, ni liaison déplacée', async () => {
+test('la sortie publiée est un contrat 15.0 sans champ interne de liaison, et ses liaisons sont celles de l’hôte qui restent', async () => {
   for (const dessin of ['valeurs', 'deux-expositions', 'piece-absente', 'echange-piece'] as DessinLaboratoire[]) {
     const { interne, contrat } = await analyserLeLaboratoire(dessin);
-    assert.equal(contrat.meta.contractVersion, '14.0', dessin);
-    assert.equal(contrat.pieces, undefined, dessin);
-    for (const variant of contrat.variants) assert.equal('pieces' in variant, false, `${dessin} : ${variant.nodeId}`);
+    assert.equal(contrat.meta.contractVersion, '15.0', dessin);
+    assert.ok(contrat.pieces, dessin);
     assert.equal(/"liaisonsDesPieces"|"passees"|"proprietes"/.test(JSON.stringify(contrat)), false, dessin);
-    // Les liaisons de l'hôte sont toutes publiées : une liaison passée à la pièce reste dans le contrat 14.0.
+    // Une liaison passée à la pièce quitte les variants de l'hôte : l'hôte ne publie que les restantes.
     const publiees = contrat.variants.flatMap((variant: any) => variant.bindings ?? []).length;
-    assert.equal(publiees, interne.pourLaPublication.propertyBindings.length, dessin);
+    assert.equal(publiees, interne.pourLaPublication.liaisonsDesPieces.restantes.length, dessin);
     for (const renvoi of aplatir([...interne.pourLaPublication.renvoisDesPieces.values()].flat())) {
       assert.ok(renvoi.values === undefined || Object.keys(renvoi.values).length > 0, `${dessin} : un values vide ne s'écrit pas`);
     }

@@ -1,9 +1,9 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://github.com/Vassili-g/UCM-Toolkit/schema/ucm-contract-14.0.schema.json",
-  "title": "Contrat de composant UCM 14.0",
+  "$id": "https://github.com/Vassili-g/UCM-Toolkit/schema/ucm-contract-15.0.schema.json",
+  "title": "Contrat de composant UCM 15.0",
   "description": "Ce schéma décrit la FORME d'un contrat, pas sa cohérence interne. Il ne vérifie pas les renvois internes : une entrée de `variants` peut citer une vue absente de `variantViews`, une icône un slot absent de `structure`, un token une référence inexistante. Il ne contraint pas non plus le FORMAT des valeurs : une référence de token `{chemin.du.token}`, une mesure `120px` et une piste `1fr` y sont de simples chaînes, parce que TypeScript les décrit par des types que JSON Schema ne sait pas porter. Un contrat valide au sens de ce schéma reste donc à vérifier par un consommateur.",
-  "x-ucm-contract-version": "14.0",
+  "x-ucm-contract-version": "15.0",
   "$ref": "#/definitions/Contract",
   "definitions": {
     "Contract": {
@@ -153,6 +153,13 @@
         "intent": {
           "$ref": "#/definitions/Intent",
           "description": "Intention d'usage, absente quand aucune règle `@usage` ne la déclare."
+        },
+        "pieces": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/PieceEntry"
+          },
+          "description": "Pièces internes décrites une fois dans le contrat. Absence : l'hôte ne pose aucune pièce."
         }
       },
       "required": [
@@ -173,7 +180,7 @@
         "contractVersion": {
           "type": "string",
           "description": "Version du schéma du contrat, à incrémenter à chaque changement de forme.",
-          "const": "14.0"
+          "const": "15.0"
         },
         "exportedAt": {
           "type": "string",
@@ -265,6 +272,13 @@
         "contractPath": {
           "type": "string",
           "description": "Champ du contrat que le constat vise, quand il en désigne un. Absent pour un constat qui porte sur l'export plutôt que sur une valeur publiée."
+        },
+        "slotPath": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Adresse relative au propriétaire d'une perte regroupée. Absence : le constat ne regroupe pas plusieurs variantes."
         }
       },
       "required": [
@@ -341,6 +355,10 @@
         },
         "figmaName": {
           "type": "string"
+        },
+        "source": {
+          "$ref": "#/definitions/PieceSource",
+          "description": "Source relative de la prop exposée. Absence : le propriétaire déclare lui-même cette prop."
         }
       },
       "required": [
@@ -348,6 +366,32 @@
         "values"
       ],
       "description": "Prop à choix multiples (issue d'un axe de variantes Figma)."
+    },
+    "PieceSource": {
+      "type": "object",
+      "properties": {
+        "slotPath": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Adresse du slot ciblé dans le propriétaire courant. Absence : sans objet."
+        },
+        "prop": {
+          "type": "string",
+          "description": "Clé publique de la propriété ciblée. Absence : sans objet."
+        },
+        "component": {
+          "type": "string",
+          "description": "Identifiant public de la dépendance ciblée. Absence : la cible est une pièce."
+        }
+      },
+      "required": [
+        "slotPath",
+        "prop"
+      ],
+      "additionalProperties": false,
+      "description": "Propriété publique d'une instance exposée, relative au propriétaire courant."
     },
     "BooleanProp": {
       "type": "object",
@@ -366,6 +410,10 @@
         },
         "figmaName": {
           "type": "string"
+        },
+        "source": {
+          "$ref": "#/definitions/PieceSource",
+          "description": "Source relative de la prop exposée. Absence : le propriétaire déclare lui-même cette prop."
         }
       },
       "required": [
@@ -387,6 +435,10 @@
         },
         "figmaName": {
           "type": "string"
+        },
+        "source": {
+          "$ref": "#/definitions/PieceSource",
+          "description": "Source relative de la prop exposée. Absence : le propriétaire déclare lui-même cette prop."
         }
       },
       "required": [
@@ -415,6 +467,10 @@
         },
         "figmaName": {
           "type": "string"
+        },
+        "source": {
+          "$ref": "#/definitions/PieceSource",
+          "description": "Source relative de la prop exposée. Absence : le propriétaire déclare lui-même cette prop."
         }
       },
       "required": [
@@ -443,6 +499,10 @@
         },
         "figmaName": {
           "type": "string"
+        },
+        "source": {
+          "$ref": "#/definitions/PieceSource",
+          "description": "Source relative de la prop exposée. Absence : le propriétaire déclare lui-même cette prop."
         }
       },
       "required": [
@@ -524,6 +584,10 @@
         },
         "figmaName": {
           "type": "string"
+        },
+        "source": {
+          "$ref": "#/definitions/PieceSource",
+          "description": "Source relative de la prop exposée. Absence : le propriétaire déclare lui-même cette prop."
         }
       },
       "required": [
@@ -673,6 +737,10 @@
         "figmaLayer": {
           "type": "string",
           "description": "Nom Figma d'origine, toujours conservé pour tracer labels et placeholders graphiques. Il décrit le variant de référence : quand plusieurs icônes se relaient sur un même slot, `Contract.icons` fait foi sur celle à rendre dans chaque combinaison d'axes."
+        },
+        "piece": {
+          "type": "string",
+          "description": "Clé d'une entrée de `Contract.pieces`. Absence : ce slot ne pose aucune pièce."
         },
         "optional": {
           "type": "boolean",
@@ -1381,6 +1449,13 @@
         "sample": {
           "type": "string",
           "description": "Clé d'un échantillon de `Contract.samples`. Absente quand ce variant ne montre rien que le contrat sache capturer."
+        },
+        "pieces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PieceReference"
+          },
+          "description": "Renvois complets des pièces posées. Absence : l'arbre publié de ce variant ne contient aucun slot `piece`."
         }
       },
       "required": [
@@ -1481,19 +1556,69 @@
       "additionalProperties": false,
       "description": "L'endroit exact où une définition de liaison agit dans un variant."
     },
+    "PieceReference": {
+      "type": "object",
+      "properties": {
+        "slotPath": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Chemin du slot `piece` dans la vue du propriétaire. Absence : sans objet."
+        },
+        "nodeId": {
+          "type": "string",
+          "description": "Identifiant Figma de l'instance posée. Absence : sans objet."
+        },
+        "variant": {
+          "type": "string",
+          "description": "`nodeId` d'une variante de la pièce ciblée. Absence : sans objet."
+        },
+        "values": {
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "string",
+              "boolean"
+            ]
+          },
+          "description": "Valeurs posées des booléens et échanges aux clés publiques de la pièce. Absence : l'API de la pièce n'a aucune propriété `BOOLEAN` ni `INSTANCE_SWAP`."
+        },
+        "view": {
+          "type": "string",
+          "description": "Clé de `variantViews`, adresses relatives à la pièce. Absence : sans objet."
+        },
+        "tokens": {
+          "$ref": "#/definitions/SlotTokens",
+          "description": "Feuille complète des couleurs de l'occurrence. Absence : l'occurrence ne peint aucune couleur."
+        },
+        "strokes": {
+          "$ref": "#/definitions/SlotStrokes",
+          "description": "Feuille complète des contours de l'occurrence. Absence : l'occurrence ne peint aucun contour."
+        },
+        "pieces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PieceReference"
+          },
+          "description": "Renvois complets relatifs à la pièce. Absence : la vue de l'occurrence ne contient aucun slot `piece`."
+        }
+      },
+      "required": [
+        "slotPath",
+        "nodeId",
+        "variant",
+        "view"
+      ],
+      "additionalProperties": false,
+      "description": "Occurrence entière d'une pièce, sans héritage de la variante citée."
+    },
     "ContractReferenceStructure": {
       "type": "object",
       "properties": {
         "view": {
           "type": "string",
           "description": "Clé d'une entrée de `Contract.viewStructures`."
-        },
-        "sizes": {
-          "type": "object",
-          "additionalProperties": {
-            "$ref": "#/definitions/SizeDimensions"
-          },
-          "description": "Dimensions par taille en 14.0. Interdites en 15.0, qui les porte dans les vues exactes."
         },
         "variantAxes": {
           "type": "array",
@@ -1508,30 +1633,6 @@
       ],
       "additionalProperties": false,
       "description": "Projection de référence du composant : un renvoi, plus ce qui n'appartient qu'au niveau global.\n\nLe renvoi est inconditionnel pour l'hôte comme pour une pièce. Les dimensions de chaque combinaison vivent dans sa vue exacte en 15.0. Le consommateur résout toujours un arbre par le même catalogue partagé."
-    },
-    "SizeDimensions": {
-      "type": "object",
-      "properties": {
-        "gap": {
-          "type": "string"
-        },
-        "rowGap": {
-          "type": "string",
-          "description": "Espace entre les lignes, publié aux mêmes conditions que `gap`."
-        },
-        "columnGap": {
-          "type": "string",
-          "description": "Espace entre les colonnes d'une grille, aux mêmes conditions."
-        },
-        "padding": {
-          "$ref": "#/definitions/Padding"
-        },
-        "radius": {
-          "$ref": "#/definitions/Radius"
-        }
-      },
-      "additionalProperties": false,
-      "description": "Dimensions d'une taille du composant (une valeur de la prop `size`). Tout est exprimé en noms de tokens."
     },
     "StateModel": {
       "type": "object",
@@ -1906,6 +2007,13 @@
             "$ref": "#/definitions/SampleInstance"
           },
           "description": "Usage de chaque dépendance, dans l'ordre de l'arbre publié."
+        },
+        "pieces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PieceSample"
+          },
+          "description": "Écarts indicatifs des pièces posées. Absence : aucune occurrence ne change le contenu indicatif de sa variante citée."
         }
       },
       "additionalProperties": false,
@@ -2035,6 +2143,51 @@
       "additionalProperties": false,
       "description": "Un calque d'une dépendance dont ce parent a remplacé le composant.\n\nSéparé de `SampleOverride` parce que les deux relevés n'ont ni la même source ni la même adresse. Figma ne rapporte pas un remplacement dans `InstanceNode.overrides` (`NodeChangeProperty` ne contient pas `mainComponent`), il se lit donc en comparant l'instance au composant maître de la dépendance, calque par calque.\n\nDe là `masterPath` plutôt que `figmaPath` : Figma renomme le calque qu'on remplace d'après son nouveau composant, si bien que le chemin lu dans l'instance nommerait déjà `component` et ne joindrait plus rien. Le chemin publié est celui du maître : le seul vocabulaire que le contrat de la dépendance publie, et donc la seule clé de jointure avec ses `icons.*.figmaName`. Un champ, une question : le doute qui a coûté `figmaLayer` ne doit pas renaître ici."
     },
+    "PieceSample": {
+      "type": "object",
+      "properties": {
+        "slotPath": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Adresse d'un renvoi du même variant. Absence : sans objet."
+        },
+        "args": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Textes des propriétés `TEXT` non exposées que l'occurrence change. Absence : l'occurrence garde les textes de propriété `TEXT` de la variante citée."
+        },
+        "text": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/SampleText"
+          },
+          "description": "Textes sans propriété que l'occurrence change. Absence : l'occurrence garde les textes de la variante citée."
+        },
+        "composes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/SampleInstance"
+          },
+          "description": "Usages des dépendances que l'occurrence change. Absence : les dépendances de l'occurrence gardent l'usage de la variante citée."
+        },
+        "pieces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PieceSample"
+          },
+          "description": "Écarts des occurrences intérieures. Absence : aucune occurrence imbriquée ne change."
+        }
+      },
+      "required": [
+        "slotPath"
+      ],
+      "additionalProperties": false,
+      "description": "Écarts indicatifs d'une occurrence par rapport à l'échantillon de sa variante."
+    },
     "Intent": {
       "type": "object",
       "properties": {
@@ -2063,6 +2216,84 @@
       },
       "additionalProperties": false,
       "description": "Intention d'usage du composant, lue depuis la description Figma taguée (`@usage`, `@do`, `@dont`, `@pairs`). Cette partie du contrat dit à un humain ou à un agent IA quand utiliser le composant, pas seulement comment."
+    },
+    "PieceEntry": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Nom Figma exact, préfixe compris. Absence : sans objet."
+        },
+        "nodeId": {
+          "type": "string",
+          "description": "Identifiant Figma du component set ou du composant seul. Absence : sans objet."
+        },
+        "props": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/ContractProp"
+          },
+          "description": "Propriétés propres et exposées, sources relatives à la pièce. Absence : la pièce ne déclare aucune propriété."
+        },
+        "figmaVariantLabels": {
+          "$ref": "#/definitions/FigmaVariantLabels",
+          "description": "Étiquettes des axes de la pièce. Absence : chaque variante porte son nom Figma selon la règle commune."
+        },
+        "variants": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ContractVariant"
+          },
+          "description": "Toutes les variantes du set, posées ou non. Absence : sans objet."
+        },
+        "structure": {
+          "$ref": "#/definitions/ContractReferenceStructure",
+          "description": "Renvoi vers le catalogue commun des structures. Absence : sans objet."
+        },
+        "stateModel": {
+          "$ref": "#/definitions/StateModel",
+          "description": "Déclencheurs et priorité des états de la pièce. Absence : la pièce n'a pas d'axe d'états."
+        },
+        "rendering": {
+          "type": "object",
+          "properties": {
+            "keyRoles": {
+              "$ref": "#/definitions/ColorKeyRoles"
+            }
+          },
+          "required": [
+            "keyRoles"
+          ],
+          "additionalProperties": false,
+          "description": "Rôles des clés de la pièce et de ses renvois. Absence : toutes les clés de la pièce nomment leur rôle."
+        },
+        "icons": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/IconDefinition"
+          },
+          "description": "Icônes de l'arbre de la pièce. Absence : aucune icône déclarée dans la pièce."
+        },
+        "composes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ComposedDependency"
+          },
+          "description": "Dépendances directement posées par la pièce. Absence : la pièce ne pose aucune dépendance."
+        },
+        "intent": {
+          "$ref": "#/definitions/Intent",
+          "description": "Intention lue dans les règles de la pièce. Absence : aucune intention d'usage déclarée par `@usage`."
+        }
+      },
+      "required": [
+        "name",
+        "nodeId",
+        "variants",
+        "structure"
+      ],
+      "additionalProperties": false,
+      "description": "Pièce interne sans métadonnées ni catalogues, qui lit les catalogues de l'hôte."
     }
   }
 }

@@ -141,15 +141,15 @@ test('une variante que l’hôte ne pose jamais n’a aucun renvoi, et reste dan
   assert.deepEqual(renvoisDe(piece(analyse, 'perle'), 'perle-2'), []);
 });
 
-test('un hôte sans pièce n’a aucun renvoi, et le contrat publié garde la 14.0', async () => {
+test('un hôte sans pièce n’a aucun renvoi, et le contrat publié porte les renvois et les entrées des hôtes à pièces', async () => {
   const sans = await analyserLeDocument(composantDuBanc(['texte']));
   assert.equal(sans.interne.pourLaPublication.renvoisDesPieces.size, 0);
 
   for (const dessin of ['boite', 'imbrique', 'icones', 'slot-hote', 'pose-arrivee'] as DessinLaboratoire[]) {
     const { contrat } = await analyserLeDocument(dessinerLaboratoire(dessin));
-    assert.equal(contrat.meta.contractVersion, '14.0', dessin);
-    assert.equal(contrat.pieces, undefined, dessin);
-    for (const variant of contrat.variants) assert.equal('pieces' in variant, false, `${dessin} : ${variant.nodeId}`);
-    assert.equal(/"piece"|"renvois?"|"feuille"/.test(JSON.stringify(contrat)), false, dessin);
+    assert.equal(contrat.meta.contractVersion, '15.0', dessin);
+    assert.ok(contrat.pieces, dessin);
+    assert.ok(contrat.variants.some((variant: any) => variant.pieces?.length > 0), `${dessin} : un renvoi par occurrence`);
+    assert.equal(/"renvois?"|"feuille"/.test(JSON.stringify(contrat)), false, dessin);
   }
 });

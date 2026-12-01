@@ -114,7 +114,7 @@ function dessinerLaVue(doc: DocumentGenere, racineId: string, options: OptionsDe
   const lie = (n: Noeud, champ: string) => jeton(n.props.boundVariables?.[champ]);
   // La racine de la vue s'ouvre toujours : l'instance d'une occurrence se rend comme la racine de sa pièce, avec ses enfants.
   const estIcone = (n: Noeud) => n.type === 'INSTANCE' && n.id !== racineId && doc.spec.roles?.[n.id] === 'icone';
-  const estCompose = (n: Noeud) => n.type === 'INSTANCE' && n.id !== racineId && !estIcone(n) && !projection.enveloppeDeTailleEnCadre(doc, n);
+  const estCompose = (n: Noeud) => n.type === 'INSTANCE' && n.id !== racineId && !estIcone(n);
   const peintures = (n: Noeud, champ: 'fills' | 'strokes'): any[] => (n.props[champ] ?? []).filter((p: any) => p.type === 'SOLID' && p.visible !== false && p.boundVariables?.color?.id);
   /** La couleur d'une icône est celle du tracé que son instance recouvre, quand l'instance n'en porte pas. */
   const couleursDe = (n: Noeud): string[] => {
@@ -144,16 +144,17 @@ function dessinerLaVue(doc: DocumentGenere, racineId: string, options: OptionsDe
       opacite: lie(n, 'opacity'),
     };
   };
-  /** La disposition, la répartition et l'alignement ne se disent que d'un conteneur qui range des enfants dans un auto layout. */
+  /** La disposition, la répartition et l'alignement ne se disent que d'un conteneur qui range des enfants dans un auto layout. L'espacement et le rayon d'un cadre sans auto layout ne sont pas publiés : Figma ne lui applique ni gap ni padding. */
   const fluxDe = (n: Noeud, enfants: number, estRacine: boolean): Flux => {
     const avecEnfants = enfants > 0;
     const lue = n.props.layoutMode as string | undefined;
     const enflux = avecEnfants && !!lue && lue !== 'NONE';
+    const autoLayout = !!lue && lue !== 'NONE';
     const rayon = lie(n, 'cornerRadius');
     return {
       disposition: enflux ? DISPOSITIONS[lue] : undefined,
-      gap: projection.gapDUnSeulEnfant(enfants, estRacine) ? lie(n, 'itemSpacing') : undefined,
-      padding: Object.fromEntries((Object.keys(COTES) as Cote[]).map((c) => [c, lie(n, COTES[c])])),
+      gap: autoLayout && projection.gapDUnSeulEnfant(enfants, estRacine) ? lie(n, 'itemSpacing') : undefined,
+      padding: Object.fromEntries((Object.keys(COTES) as Cote[]).map((c) => [c, autoLayout ? lie(n, COTES[c]) : undefined])),
       rayon: Object.fromEntries((Object.keys(COINS) as Coin[]).map((c) => [c, rayon ?? lie(n, COINS[c])])),
       justification: enflux ? JUSTIFICATIONS[n.props.primaryAxisAlignItems] : undefined,
       alignement: enflux ? ALIGNEMENTS[n.props.counterAxisAlignItems] : undefined,

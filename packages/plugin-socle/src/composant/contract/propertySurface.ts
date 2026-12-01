@@ -7,9 +7,6 @@
  * est la même occurrence d'un variant à l'autre) précède les liaisons ; les clés
  * se décident après l'extraction de la structure, car le préfixe d'une clé est
  * le slot publié de l'instance.
- *
- * La `source` reste interne tant que le moteur publie la 14.0 : `projeterEn14`
- * l'omet sur une copie.
  */
 import { componentOwner } from './composedComponents';
 import type { PublishedNodePaths } from './extractLayout';
@@ -337,16 +334,6 @@ export function reecrireLesCles(
       if (finale) definePropOn(renommees as never, finale, valeur as never);
     }
     appliquees.set(variant, renommees);
-  }
-  return sortie;
-}
-
-/** Les props telles que la 14.0 les publie : une copie sans `source`. */
-export function projeterEn14(props: Record<string, ContractProp>): Record<string, ContractProp> {
-  const sortie: Record<string, ContractProp> = {};
-  for (const [cle, prop] of Object.entries(props)) {
-    const { source: _source, ...reste } = prop as ContractProp & { source?: unknown };
-    definePropOn(sortie, cle, reste as ContractProp);
   }
   return sortie;
 }

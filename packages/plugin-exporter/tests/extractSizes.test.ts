@@ -1,28 +1,15 @@
 /**
- * Tests des dimensions par taille.
+ * Tests de l'axe de tailles.
  *
- * L'enjeu est la détection de l'axe de tailles : elle repose sur les valeurs
- * de l'axe, jamais sur son nom, et c'est exactement l'heuristique que l'étape 5
- * des validations du MVP (Alert, Checkbox, TextField) va mettre à l'épreuve.
+ * L'enjeu est la détection de l'axe : elle repose sur les valeurs de l'axe, jamais sur son nom, et c'est exactement l'heuristique
+ * que l'étape 5 des validations du MVP (Alert, Checkbox, TextField) va mettre à l'épreuve. Le contrat 15.0 ne publie plus
+ * `structure.sizes` (§2.6) : les dimensions de chaque taille se lisent dans la vue exacte de ses variantes.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { alias, resolverFor, findAllOn } from './aides/nodesLitteraux';
 import { extractStructure } from 'ucm-plugin-socle/src/composant/contract/extractStructure';
-import { collecterReferences } from '@ucm-kit/core/lecteurs';
-import { extractSizeDimensions, findSizeRepresentatives } from 'ucm-plugin-socle/src/composant/contract/extractSizes';
-import { electSizeVariantLayoutNodes } from 'ucm-plugin-socle/src/composant/contract/layoutNodes';
-
-/**
- * Même élection que la production : `layoutNodes.ts` élit pour les seuls
- * représentants de tailles, et `extractSizeDimensions` reçoit son résultat.
- */
-const nodesDeTailles = (componentSet: ComponentSetNode) =>
-  electSizeVariantLayoutNodes(
-    findSizeRepresentatives(componentSet)?.values() ?? [],
-    new Map(),
-    [],
-  );
+import { findSizeRepresentatives } from 'ucm-plugin-socle/src/composant/contract/extractSizes';
 
 /** Un variant de taille : son axe et ses dimensions géométriques liées. */
 function variantDeTaille(axe: string, valeur: string, suffixe: string) {
@@ -58,7 +45,7 @@ const TOKENS = {
   'r-small': 'components.button.sizes.small.border-radius',
 };
 
-test('extractSizeDimensions couvre chaque valeur de l’axe de tailles', async () => {
+test('findSizeRepresentatives couvre chaque valeur de l’axe de tailles', () => {
   const componentSet = {
     componentPropertyDefinitions: {
       [AXE]: { type: 'VARIANT', variantOptions: ['Big', 'Small'], defaultValue: 'Big' },
@@ -66,51 +53,10 @@ test('extractSizeDimensions couvre chaque valeur de l’axe de tailles', async (
     children: [variantDeTaille(AXE, 'Big', 'big'), variantDeTaille(AXE, 'Small', 'small')],
   } as unknown as ComponentSetNode;
 
-  const sizes = await extractSizeDimensions(componentSet, resolverFor(TOKENS), [], nodesDeTailles(componentSet));
-
-  assert.deepEqual(Object.keys(sizes ?? {}), ['big', 'small']);
-  assert.deepEqual(sizes?.big, {
-    gap: '{components.button.sizes.big.gap}',
-    // Sans wrap, il n'y a pas de deuxième ligne à espacer : rien n'est publié,
-    // comme pour toute dimension que Figma ne porte pas.
-    padding: { x: '{components.button.sizes.big.padding-x}', y: '{components.button.sizes.big.padding-y}' },
-    radius: '{components.button.sizes.big.border-radius}',
-  });
-  // Quatre dimensions géométriques par taille ; la typographie vit dans les text styles.
-  assert.equal(collecterReferences(sizes).size, 8);
+  assert.deepEqual([...(findSizeRepresentatives(componentSet)?.keys() ?? [])], ['big', 'small']);
 });
 
-test('les textes ne changent pas la carte des dimensions par taille', async () => {
-  const avecDeuxTextes = (valeur: string, suffixe: string) => {
-    const variant = variantDeTaille(AXE, valeur, suffixe);
-    const titre = { type: 'TEXT', name: 'Titre', boundVariables: { fontSize: alias(`title-${suffixe}`) } };
-    const description = { type: 'TEXT', name: 'Description', boundVariables: { fontSize: alias(`body-${suffixe}`) } };
-    variant.children = [titre, description];
-    variant.findAll = findAllOn([titre, description]);
-    return variant;
-  };
-  const big = avecDeuxTextes('Big', 'big');
-  const small = avecDeuxTextes('Small', 'small');
-  const componentSet = {
-    componentPropertyDefinitions: {
-      [AXE]: { type: 'VARIANT', variantOptions: ['Big', 'Small'], defaultValue: 'Big' },
-    },
-    children: [big, small],
-  } as unknown as ComponentSetNode;
-  const warnings: string[] = [];
-
-  const sizes = await extractSizeDimensions(
-    componentSet,
-    resolverFor(TOKENS),
-    warnings,
-    nodesDeTailles(componentSet),
-  );
-
-  assert.equal('fontSize' in (sizes?.big ?? {}), false);
-  assert.deepEqual(warnings, []);
-});
-
-test('extractSizeDimensions rend null quand aucun axe n’est un axe de tailles', async () => {
+test('findSizeRepresentatives rend null quand aucun axe n’est un axe de tailles', () => {
   const componentSet = {
     componentPropertyDefinitions: {
       Color: { type: 'VARIANT', variantOptions: ['Primary', 'Secondary'], defaultValue: 'Primary' },
@@ -120,17 +66,11 @@ test('extractSizeDimensions rend null quand aucun axe n’est un axe de tailles'
     ],
   } as unknown as ComponentSetNode;
 
-  // Composant à taille unique : le contrat garde seulement les dimensions
-  // de référence, sans bloc `sizes` inventé.
-  assert.equal(await extractSizeDimensions(componentSet, resolverFor({}), [], nodesDeTailles(componentSet)), null);
+  assert.equal(findSizeRepresentatives(componentSet), null);
 });
 
-test('extractSizeDimensions ne relève qu’un représentant par taille', async () => {
-  // Deux variants « Big » (un par état) : les dimensions ne dépendent pas des
-  // autres axes, on ne doit pas relever deux fois la même taille.
+test('findSizeRepresentatives ne garde qu’un représentant par taille, le premier rencontré', () => {
   const premierBig = variantDeTaille(AXE, 'Big', 'big');
-  // Le doublon pointe volontairement vers d'autres tokens : si le second
-  // écrasait le premier, l'assertion sur `gap` le verrait.
   const secondBig = { ...variantDeTaille(AXE, 'Big', 'small'), name: `${AXE}=Big, State=Hover` };
   const componentSet = {
     componentPropertyDefinitions: {
@@ -139,14 +79,12 @@ test('extractSizeDimensions ne relève qu’un représentant par taille', async 
     children: [premierBig, secondBig, variantDeTaille(AXE, 'Small', 'small')],
   } as unknown as ComponentSetNode;
 
-  const sizes = await extractSizeDimensions(componentSet, resolverFor(TOKENS), [], nodesDeTailles(componentSet));
-
-  assert.deepEqual(Object.keys(sizes ?? {}), ['big', 'small']);
-  // C'est bien le premier variant rencontré qui fait référence.
-  assert.equal(sizes?.big.gap, '{components.button.sizes.big.gap}');
+  const representants = findSizeRepresentatives(componentSet);
+  assert.deepEqual([...(representants?.keys() ?? [])], ['big', 'small']);
+  assert.equal(representants?.get('big'), premierBig);
 });
 
-test('extractSizeDimensions détecte l’axe par ses valeurs, quel que soit son nom', async () => {
+test('findSizeRepresentatives détecte l’axe par ses valeurs, quel que soit son nom', () => {
   // Le nom de l'axe est ici franchement accidentel : seule la nature des
   // valeurs (xs/sm/lg) doit le désigner comme axe de tailles.
   const axe = 'Truc-Machin';
@@ -157,16 +95,11 @@ test('extractSizeDimensions détecte l’axe par ses valeurs, quel que soit son 
     children: ['xs', 'sm', 'lg'].map((valeur) => variantDeTaille(axe, valeur, valeur)),
   } as unknown as ComponentSetNode;
 
-  const sizes = await extractSizeDimensions(componentSet, resolverFor({}), [], nodesDeTailles(componentSet));
-
-  assert.deepEqual(Object.keys(sizes ?? {}), ['xs', 'sm', 'lg']);
+  assert.deepEqual([...(findSizeRepresentatives(componentSet)?.keys() ?? [])], ['xs', 'sm', 'lg']);
 });
 
-test('l’axe de tailles est lu sur le set sélectionné quand le wrapper n’en porte pas', async () => {
-  // Rien n'oblige l'axe de tailles à vivre sur le wrapper : il peut rester sur
-  // le set sélectionné pendant que le wrapper porte ses propres axes. Élire le
-  // propriétaire sur le type du node faisait alors disparaître `sizes` en
-  // silence, alors que `props.size` continuait d'annoncer ses valeurs.
+test('un axe de tailles sur le set sélectionné ne publie aucun bloc `sizes`', async () => {
+  // Rien n'oblige l'axe de tailles à vivre sur le wrapper : il peut rester sur le set sélectionné.
   const alias = (id: string) => ({ type: 'VARIABLE_ALIAS', id }) as VariableAlias;
   const node = (type: string, name: string, enfants: any[] = [], extra: any = {}): any => {
     const self: any = { type, id: name, name, visible: true, boundVariables: {}, children: enfants, ...extra };
@@ -224,19 +157,13 @@ test('l’axe de tailles est lu sur le set sélectionné quand le wrapper n’en
     }),
   );
 
-  assert.deepEqual(Object.keys(structure.sizes ?? {}), ['big', 'small']);
-  assert.equal(structure.sizes?.big.gap, '{components.button.sizes.big.gap}');
-  assert.equal(structure.sizes?.small.gap, '{components.button.sizes.small.gap}');
-  // `sizes` porte les dimensions : le niveau haut ne les recopie pas.
-  assert.equal(structure.gap, undefined);
+  // Aucune dimension par taille n'est relevée : ni `sizes`, ni gap de haut niveau recopié.
+  assert.equal('sizes' in structure, false);
 });
 
-test('le node de référence n’avertit pas sur des dimensions que `sizes` va porter', async () => {
-  // Le cas réel : l'axe de tailles vit sur le set du wrapper, qui porte des gaps
-  // liés, tandis que le calque élu du variant de référence n'en a aucun. Comme
-  // `sizes` gagne, ce gap de haut niveau est jeté : l'annoncer au designer
-  // l'enverrait relier une variable sans qu'aucune ligne du contrat ne change,
-  // sur un nom de calque commun à tous les variants du set.
+test('un wrapper de tailles n’ajoute aucun avertissement ni bloc `sizes` au contrat', async () => {
+  // Le cas réel : l'axe de tailles vit sur le set du wrapper, qui porte des gaps liés, tandis que le calque élu du variant de
+  // référence n'en a aucun. Le contrat 15.0 ne relit plus les représentants de tailles : rien n'est à signaler sur eux.
   const noeud = (type: string, nom: string, enfants: any[] = [], extra: any = {}): any => {
     const self: any = { type, id: nom, name: nom, visible: true, boundVariables: {}, children: enfants, ...extra };
     self.findAll = (predicat: (candidat: any) => boolean) => {
@@ -291,11 +218,9 @@ test('le node de référence n’avertit pas sur des dimensions que `sizes` va p
     }),
   );
 
-  assert.deepEqual(Object.keys(structure.sizes ?? {}), ['big', 'small']);
+  assert.equal('sizes' in structure, false);
   assert.equal(structure.gap, undefined);
-  // Les dimensions réellement publiées, elles, avertissent toujours : ce sont
-  // celles des représentants de tailles, et le message nomme leur variant.
-  assert.ok(warnings.some((message) => /Layer « Size=Big », corner radius/.test(message)));
+  assert.deepEqual(warnings.filter((message) => /Size=(Big|Small)/.test(message)), []);
   // Le calque de référence, dont rien ne sera publié, ne dit rien.
   assert.deepEqual(warnings.filter((message) => message.includes('sizeWrapperButton')), []);
 });

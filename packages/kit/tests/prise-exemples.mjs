@@ -137,17 +137,18 @@ export const EXEMPLES = {
     nom: "lireConfiguration",
     appeler: () => prise.lireConfiguration(join(fixtures, "tokens", "origine")),
   },
-  "trouverContrats : les contrats de la version 13.0": {
+  "trouverContrats : les contrats de la version 14.0": {
     nom: "trouverContrats",
-    appeler: () => prise.trouverContrats(join(fixtures, "contrats", "13.0")).map((chemin) => enSlash(relative(fixtures, chemin))).sort(),
+    appeler: () => prise.trouverContrats(join(fixtures, "contrats", "14.0")).map((chemin) => enSlash(relative(fixtures, chemin))).sort(),
   },
-  "verdictDeVersion : 13.0 se lit": { nom: "verdictDeVersion", appeler: () => prise.verdictDeVersion("13.0") },
-  "verdictDeVersion : 12.0 est ancien": { nom: "verdictDeVersion", appeler: () => prise.verdictDeVersion("12.0") },
-  "verdictDeVersion : 15.0 est récent": { nom: "verdictDeVersion", appeler: () => prise.verdictDeVersion("15.0") },
-  "vueExacteDuVariant : la vue du premier variant de TileLink": {
+  "verdictDeVersion : 14.0 se lit": { nom: "verdictDeVersion", appeler: () => prise.verdictDeVersion("14.0") },
+  "verdictDeVersion : 15.0 se lit": { nom: "verdictDeVersion", appeler: () => prise.verdictDeVersion("15.0") },
+  "verdictDeVersion : 13.0 est ancien": { nom: "verdictDeVersion", appeler: () => prise.verdictDeVersion("13.0") },
+  "verdictDeVersion : 16.0 est récent": { nom: "verdictDeVersion", appeler: () => prise.verdictDeVersion("16.0") },
+  "vueExacteDuVariant : la vue du premier variant de Button": {
     nom: "vueExacteDuVariant",
     appeler: () => {
-      const contrat = lire("contrats", "13.0", "TileLink.contract.json");
+      const contrat = lire("contrats", "14.0", "Button.contract.json");
       return prise.vueExacteDuVariant(contrat, contrat.variants[0]);
     },
   },
