@@ -65,6 +65,8 @@ Le chargement garde le chemin des pages de maîtres rencontrés.
 Le budget de layers couvre l'hôte et les pièces ensemble. Seule la référence
 de l'hôte est admise sans borne. Une pièce coupée rend l'analyse partielle.
 Les résultats des pièces restent internes avant l'assemblage du contrat.
+L'hôte qui pose une pièce a un second arbre par variant, arrêté à la pièce, qui reste
+interne tant que le moteur publie la 14.0.
 
 Un changement des identifiants sélectionnés invalide le contrat conservé et
 annule son analyse en cours, même si le nouveau composant porte le même nom.

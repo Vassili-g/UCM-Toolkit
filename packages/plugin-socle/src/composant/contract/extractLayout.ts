@@ -14,7 +14,7 @@
  */
 import { firstVariableAlias } from '../variables';
 import type { TokenResolver } from '../variables';
-import { getAllNodes, textNodes } from './exportableNodes';
+import { estUnePieceDeLArret, getAllNodes, textNodes } from './exportableNodes';
 import { champDuNoeud, maitreDe } from './porteeDAnalyse';
 import type { ComposedInstances } from './exportableNodes';
 import {
@@ -425,6 +425,40 @@ function delegatedTargetIds(
 }
 
 /**
+ * Le slot d'une pièce posée dans l'hôte : seulement ce qui dit comment le parent place l'instance (forme
+ * 15.0, §2.3). Le flux intérieur (disposition, gap, padding, rayon) et le contenu appartiennent à la pièce.
+ *
+ * L'opacité est celle que Figma donne à l'instance, héritée du maître ou surchargée : une pièce n'a pas de
+ * contrat qui la publie déjà. La visibilité est celle de l'instance elle-même, jamais celle d'un calque de
+ * la pièce. `visibilityTargets` reste absent pour la même raison : toute cible est dans la pièce.
+ */
+async function describePiece(
+  entry: ChildStructure,
+  parent: SceneNode,
+  child: SceneNode,
+  piece: string,
+  resolver: TokenResolver,
+  warnings: string[],
+  parentVisibilityProp: string | undefined,
+  suppressedSizeNodeIds: ReadonlySet<string>,
+): Promise<ChildStructure> {
+  entry.figmaLayer = champDuNoeud<string>(child, 'name');
+  entry.piece = piece;
+  const opacity = await resolveOpacity(child, resolver, warnings);
+  if (opacity) entry.opacity = opacity;
+  const directVisibility = champDuNoeud<SceneNode['componentPropertyReferences']>(child, 'componentPropertyReferences')?.visible;
+  if (directVisibility) {
+    const visibilityProp = normalizePropKey(directVisibility);
+    if (visibilityProp !== parentVisibilityProp) {
+      entry.visibilityProp = visibilityProp;
+      entry.optional = true;
+    }
+  }
+  await applySizing(entry, parent, child, resolver, warnings, suppressedSizeNodeIds);
+  return entry;
+}
+
+/**
  * Décrit un calque publié, à quelque profondeur qu'il vive.
  *
  * Fonction unique et récursive : un slot de premier niveau, une part textuelle,
@@ -468,6 +502,12 @@ async function describeNode(
   publishedNodePaths.set(child.id, [...path]);
   const nom = champDuNoeud<string>(child, 'name');
   if (slot !== nom) entry.figmaLayer = nom;
+
+  // Le parcours de l'hôte s'arrête à une pièce quand `composed` la porte comme un arrêt (forme 15.0).
+  const piece = estUnePieceDeLArret(composed, child.id) ? composed.piecesInternes?.get(child.id) : undefined;
+  if (piece !== undefined) {
+    return describePiece(entry, parent, child, piece, resolver, warnings, parentVisibilityProp, suppressedSizeNodeIds);
+  }
 
   const dependencies = composedSlotDependencies(child, composed);
   const estUneDependance = composed.has(child.id);

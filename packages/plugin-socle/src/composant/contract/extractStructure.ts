@@ -6,6 +6,7 @@
 import { VariableNameResolver } from '../variables';
 import type { TokenResolver } from '../variables';
 import type { VariantMatrix, WrapperReference } from './componentTree';
+import { avecArretAuxPieces } from './exportableNodes';
 import type { ComposedInstances } from './exportableNodes';
 import { extractIconLayers } from './extractIconLayers';
 import type { IconLayerSummary } from './extractIconLayers';
@@ -149,6 +150,12 @@ export async function extractStructure(
   notices: string[];
   /** Une structure portable par combinaison réellement présente. */
   variants: ExtractedContractVariant[];
+  /**
+   * La structure de chaque variant en forme 15.0 : l'hôte s'arrête à chaque pièce et la publie comme un
+   * slot `piece` (placement seul). Elle reste interne jusqu'à la bascule de la 14.0 : `variants` garde la
+   * 14.0, qui descend dans la pièce. Sans pièce posée, c'est la même structure que celle de `variants`.
+   */
+  structuresEn15: Map<ComponentNode, ExtractedContractVariant['structure']>;
   /**
    * Chemins de slots de chaque node publié, par variant.
    *
@@ -301,6 +308,29 @@ export async function extractStructure(
     exactLayouts.push({ entry, structure: exactStructure, placed: exactPlaced, paths: exactPaths });
     effectCarriers.set(entry.component, exactEffects);
   }
+  // Un hôte qui pose une pièce a deux arbres : la 14.0 publiée descend dans la pièce, la 15.0 s'y arrête. Le
+  // second parcours rejoue les mêmes décisions sur un `composed` qui arrête aux pièces ; ses diagnostics
+  // sont jetés, car le parcours 14.0 a déjà vu chaque calque qu'il décrit.
+  const composedEn15 = avecArretAuxPieces(composed);
+  const structuresEn15 = new Map<ComponentNode, ExtractedContractVariant['structure']>();
+  for (const { entry, structure } of exactLayouts) {
+    if (composedEn15 === composed) {
+      structuresEn15.set(entry.component, structure);
+      continue;
+    }
+    await respirerSiBesoin();
+    structuresEn15.set(entry.component, await extractLayout(
+      entry.component,
+      resolver,
+      [],
+      composedEn15,
+      targetedLayers,
+      entry.component,
+      true,
+      new Map(),
+      aUnAxeDeTailles ? new Set([layoutNodeOf(entry.component).id]) : new Set(),
+    ));
+  }
   etape('structure.effets');
   const effects = await extractEffectStyles(effectCarriers, resolver, warnings);
   const exactPathsByVariant = new Map(
@@ -407,6 +437,7 @@ export async function extractStructure(
     warnings,
     notices,
     variants,
+    structuresEn15,
     exactPathsByVariant,
     targetedLayers,
   };

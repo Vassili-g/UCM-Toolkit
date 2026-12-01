@@ -2,7 +2,7 @@
  * Un composant généré, fixé, et son export par le moteur sur le double de Figma du socle. Le banc des pièces et le test du double s'en
  * servent : le même document passe par les mêmes mains.
  */
-import { handleExportComponent } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
+import { analyserLeComposant, handleExportComponent } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
 import { oublierLIndexDuDocument } from 'ucm-plugin-socle/src/composant/contract/composedComponents';
 import { generer, tirerSpec } from '../../../plugin-socle/tests/generateur/generateur';
 import { doubleDuDocument } from '../../../plugin-socle/tests/generateur/double';
@@ -37,6 +37,21 @@ export async function exporterLeDocument(doc: DocumentGenere) {
   try {
     const sortie = await handleExportComponent();
     return { double, sortie, contrat: JSON.parse(sortie.content) };
+  } finally {
+    (globalThis as { figma?: unknown }).figma = precedent;
+    oublierLIndexDuDocument();
+  }
+}
+
+/** Monte le double, analyse, et rend le résultat interne avec le contrat publié ; l'état d'avant est rendu. */
+export async function analyserLeDocument(doc: DocumentGenere) {
+  const precedent = (globalThis as { figma?: unknown }).figma;
+  (globalThis as { figma?: unknown }).figma = doubleDuDocument(doc).figma;
+  oublierLIndexDuDocument();
+  try {
+    const resultat = await analyserLeComposant(async () => {}, {});
+    if (resultat.etat !== 'complete' || !resultat.interne) throw new Error('analyse incomplète');
+    return { interne: resultat.interne, contrat: JSON.parse(resultat.export.content) };
   } finally {
     (globalThis as { figma?: unknown }).figma = precedent;
     oublierLIndexDuDocument();
