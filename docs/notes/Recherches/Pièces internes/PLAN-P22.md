@@ -300,13 +300,13 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
   - Fin : un contrat 14.0 du corpus est lu, un contrat 13.0 rend `ancien`, un 16.0 rend `recent`.
   - Commandes : `npm run schema`, `npm run test --workspace @ucm-kit/core`, `node scripts/run-tests.cjs`.
   - Dépend de : 2.1, 3.3, 5.10, 5.11c. Agent : `implementeur-exigeant` (l'Exporter publie le contrat d'`assemblerEn15`, et les attentes des tests qui lisent le contrat publié passent en 15.0).
-- [ ] 5.14 Écarts du banc révélés par la bascule.
+- [x] 5.14 Écarts du banc révélés par la bascule. (98d09cc9) Banc à 0 écart sur 5 200. Le moteur lit l'exposition par `isExposedInstance` (un `ComponentNode` n'a pas `exposedInstances`). Le générateur, le lecteur du banc et le modèle de vérité portaient les trois autres familles. La première question est close par 5.13 : les constats des calques d'une pièce restent dans `resultat.warnings`. Les deux autres passent en 10.4e.
   - Objectif : `npm run banc:pieces` revient à 0 écart non couvert sur 5 200 tirages, et les tests `packages/plugin-exporter/tests/bancDesPieces.test.ts` et `tests/bancPieces.test.ts` repassent. Chaque famille d'écart se tranche entre moteur, générateur et modèle de vérité, avec un test qui la reproduit ; aucune équivalence ne masque un défaut du moteur.
   - Familles relevées au commit de 5.9 (journal `_local/p22/claude-suite-4/JOURNAL-AGENT-59.txt`) : prop `size` d'un wrapper exposé absente du contrat (715 tirages ; le générateur pose `isExposedInstance` sans `exposedInstances` sur le variant, et l'axe du wrapper est à valeur unique) ; texte d'occurrence porté par `args` et non résolu par le lecteur du banc (401) ; couleurs de la racine et du texte d'une occurrence (230, construction `fond-frere` avec `wrapper-expose`) ; prop `celluleSize` (5) ; deux calques (3).
   - Questions laissées par 5.9, à trancher ici ou au mainteneur : pertes des composants internes absentes de `resultat.warnings` alors que `meta.diagnostics` les publie ; suffixe « Dans N variantes. » absent de la liste de l'interface ; dossier de composants que l'Exporter désigne pour le jugement D2.
   - Commandes : `npm run banc:pieces`, `npm run test:paquet -- socle`, `npm run test:paquet -- exporter`, `npm run test:paquet -- architect`.
   - Dépend de : 5.9. Agent : `implementeur-exigeant`, une famille par appel.
-- [ ] 5.13 Retrait de la double voie, après la bascule.
+- [x] 5.13 Retrait de la double voie, après la bascule. (1e6aaba0) La lecture d'une occurrence dit dans la liste de l'hôte les constats des calques de la pièce, sauf ceux de sa racine. Ce filtre n'est documenté que dans `renvoisDesPieces.ts` et la carte du socle : 10.4f le relit.
   - Objectif : le moteur garde un seul parcours et une seule forme. Se retirent le parcours 14.0 de `extractStructure.ts` (`structuresEn15` devient la structure), la projection en 14.0 de `publication.ts`, le marqueur `seulementEn15` et sa coupe dans `joindreLesCanaux`, et les tests de non-régression 14.0 par empreinte. Le kit garde la lecture des contrats 14.0.
   - Tests d'abord : les tests de pièces de l'Exporter lisent le contrat publié au lieu de `pourLaPublication` ; `npm run banc:pieces` juge les tirages à pièces.
   - Commandes : `npm run test:paquet -- socle`, `npm run test:paquet -- exporter`, `npm run test:paquet -- architect`, `npm run banc:pieces`.
@@ -391,7 +391,7 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
   - [ ] 10.4b Lecteurs du kit : validation (§2.13, chaque point refusé par un contrat muté), résolution d'une occurrence, graphe des contrats, fenêtre 14.0 et 15.0, schéma servi et schéma 15.0.
   - [ ] 10.4c Adaptateur et CLI : parité, génération des types et `ucm check` sur des repositories temporaires à pièces, pièces dans d'autres fichiers, ré-exports, interfaces absentes.
   - [ ] 10.4d Architect : relevé des pièces, budget commun, constats C30 et couleurs des cas 2 et 3 sur les mondes de l'atelier, reprise du moteur et parité de session.
-  - [ ] 10.4e Exporter : refus (collision, pièce seule), compte rendu, création des règles d'usage des pièces, annulation et budget, sur `figmaFaux`.
+  - [ ] 10.4e Exporter : refus (collision, pièce seule), compte rendu, création des règles d'usage des pièces, annulation et budget, sur `figmaFaux`. Questions reprises de 5.14 : le suffixe « Dans N variantes. » absent de la liste de l'interface, et le dossier de composants que l'Exporter désigne pour le jugement D2.
   - [ ] 10.4f Relecture croisée : chaque lot de l'étape 5 relu par un agent qui ne l'a pas écrit, contre la forme et contre « une seule source ». Le diff de 5.9 (1c0d0abf, 102 fichiers) n'a reçu aucune relecture : il passe en premier.
 
 ## Étape 11. Sortie
