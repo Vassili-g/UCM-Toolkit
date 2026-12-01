@@ -10,7 +10,7 @@
 import { lireLesPeintures, lireLesSegments, lireUnChamp, projeterLesPlages, type ChampDePeinture, type EtatDesSegments, type ValeurScalaire } from '../analyse/acquisition';
 import { acquis, cleDeSegments, type ChampDeSegment, type EtatEcrit, type PeintureLue } from '../analyse/faits';
 import { creerMemoireDeChamps, type MemoireDeChamps } from '../analyse/inventaires';
-import { lireUneFoisParIdentifiant, type LectureNative, type MemoireDeRessources } from '../analyse/ressources';
+import { creerMemoireDeRessources, lireUneFoisParIdentifiant, type LectureNative, type LecturesDeRessources, type MemoireDeRessources } from '../analyse/ressources';
 import { compter, attendrePourLaMesure, mesurerLeCalcul } from './mesure';
 
 /**
@@ -107,6 +107,8 @@ type Portee = {
   maitres: Map<string, Promise<LectureNative<object>>>;
   /** Le style de chaque identifiant déjà demandé, refus compris. */
   styles: Map<string, Promise<LectureNative<object>>>;
+  /** La mémoire où se lisent les variables : `ressources`, sinon une mémoire créée à la première demande et propre à la portée. */
+  variables?: MemoireDeRessources;
   /** Les peintures copiées de chaque champ de chaque nœud, par id de nœud et champ, refus compris. */
   peintures: Map<string, EtatEcrit<readonly PeintureLue[]>>;
   /**
@@ -213,6 +215,33 @@ export function styleDeLaPortee(id: string): Promise<BaseStyle | null> {
   const portee = porteeQuiMemorise();
   return (portee?.ressources ? portee.ressources.styleNatif(id) : lireUneFoisParIdentifiant(portee?.styles, id, () => figma.getStyleByIdAsync(id)))
     .then((lu) => (lu.etat === 'lu' ? lu.natif as BaseStyle : null));
+}
+
+/**
+ * La mémoire où la portée lit les variables et leurs collections, ou undefined hors portée. C'est celle de la demande d'Architect
+ * quand la portée la reçoit ; sinon la portée en crée une à la première demande, que le résolveur de noms et les modes forcés
+ * partagent : une variable ne se lit qu'une fois par portée.
+ */
+export function ressourcesDesVariables(): MemoireDeRessources | undefined {
+  const portee = porteeQuiMemorise();
+  if (!portee) return undefined;
+  portee.variables ??= portee.ressources ?? creerMemoireDeRessources({
+    lectures: () => figma.variables as unknown as LecturesDeRessources,
+    champsDeVariable: ['name', 'variableCollectionId'],
+    champsDeCollection: ['name'],
+  });
+  return portee.variables;
+}
+
+/** La collection d'une variable, ou null quand Figma ne la sert pas ou qu'elle lève. Hors portée, la variable se lit sans mémoire. */
+export async function collectionDeLaVariable(id: string): Promise<string | null> {
+  const memoire = ressourcesDesVariables();
+  if (!memoire) {
+    try { return (await figma.variables.getVariableByIdAsync(id))?.variableCollectionId ?? null; } catch { return null; }
+  }
+  const lue = await memoire.variable(id);
+  const collection = lue.etat.etat === 'acquis' ? lue.etat.valeur.variableCollectionId : undefined;
+  return collection?.etat === 'acquis' ? collection.valeur : null;
 }
 
 /**
