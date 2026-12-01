@@ -307,7 +307,7 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
 
 ## Étape 7. Adaptateur
 
-- [ ] 7.1 Parité des pièces (§2.8, F27, F29).
+- [x] 7.1 Parité des pièces (§2.8, F27, F29). (31507f52)
   - Objectif : les dépendances se comptent par occurrence dans chaque vue effective, pièces dépliées, au maximum entre variantes ; `<Pièce>Props` se compare quand elle existe, exportée ou non, sinon « pièce non comparée » ; un seul programme TypeScript pour toutes les pièces.
   - Fichiers : `packages/adapter-typescript/src/parite.mjs`, `packages/kit/src/lecteurs/diagnostic-parite.mjs`, tests.
   - Tests d'abord : une pièce répétée qui contient une dépendance compte deux occurrences ; une pièce sans interface rend « pièce non comparée ».
