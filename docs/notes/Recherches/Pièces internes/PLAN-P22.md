@@ -267,7 +267,7 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
   - Textes : conversation principale.
   - Commandes : `npm run test:paquet -- socle`, `npm run test:paquet -- exporter`.
   - Dépend de : 4.1. Agent : `implementeur`.
-- [ ] 5.10 Pertes de l'hôte, des pièces et des occurrences (§2.11).
+- [x] 5.10 Pertes de l'hôte, des pièces et des occurrences (§2.11). (1ec2232e)
   - Objectif : le moteur rassemble les pertes de chaque propriétaire, variantes non posées comprises ; une occurrence reçoit une perte seulement si sa valeur effective diffère de la variante citée ; les pertes de maître se regroupent par classe, avec `slotPath` et « Dans N variantes. » ; les deux pertes d'état seules restent (sélection non unique, appariement ambigu) ; les constats du contrat 14.0 autonome que la 15.0 rend faux ne se publient pas.
   - Fichiers : `contract/unsupportedProperties.ts`, `contract/nodeBindings.ts`, `contract/localisation.ts` et `analyse/resultat.ts`, qui joint les canaux, dans `packages/plugin-socle/src/composant/` ; catalogue de textes. Le prompt du lot nomme le fichier autorité du regroupement.
   - Tests d'abord : un mock aux noms inventés de 90 variantes sans largeur de contour publie une perte regroupée ; une occurrence qui garde la largeur de sa variante n'en reçoit aucune ; une perte qui dépend de la valeur reste par variante ; un mode forcé efficace et un `SLOT` de pièce rempli ont chacun leur perte ; une instance exposée a sa prop complète et sa `source` dans l'API, sans perte, sauf L6 pour une exposition partielle ; une valeur préférée d'échange exposé qui désigne une pièce reçoit sa perte, et une pièce posée par échange reçoit un renvoi sans perte.
