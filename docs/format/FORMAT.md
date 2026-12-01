@@ -74,9 +74,9 @@ stroke) répondent au même silence, cité plus bas sous ce nom :
 - une valeur neutre effectivement fournie par Figma (un gap, un padding ou un
   rayon à zéro) reste absente sans un mot, la publier n'apprenant rien.
 
-### Pièces internes (15.0 préparée)
+### Pièces internes (15.0)
 
-Le moteur publie encore la 14.0. Cette section décrit la forme 15.0 préparée dans le kit et son lecteur. La publication de la 15.0 basculera avec le moteur.
+Le moteur publie ce contrat depuis la 15.0, avec ou sans pièce. Cette section décrit la forme que le kit lit.
 
 Une pièce interne est un composant dont le nom Figma commence par `.` ou `_`. L'hôte décrit ses variantes dans `pieces`, sans contrat autonome pour cette pièce. Une dépendance conserve son propre contrat.
 
@@ -104,7 +104,7 @@ Le slot porte l'identité du calque et sa place dans le parent. Le flux intérie
 
 Le slot fait autorité sur sa boîte, y compris par ses champs absents. La racine de la pièce ne réintroduit aucune borne, rotation ou opacité absente du slot.
 
-Le moteur construit déjà cet arbre pour chaque variant de l'hôte : son parcours s'arrête à l'instance de la pièce, qui devient un slot `piece` de placement seul, avec l'opacité que Figma donne à l'instance et sa visibilité propre. Cet arbre reste interne tant que le moteur publie la 14.0, où l'hôte décrit encore les calques de la pièce comme ses propres slots.
+Le moteur construit cet arbre pour chaque variant de l'hôte : son parcours s'arrête à l'instance de la pièce, qui devient un slot `piece` de placement seul, avec l'opacité que Figma donne à l'instance et sa visibilité propre. En 14.0, l'hôte décrivait les calques de la pièce comme ses propres slots.
 
 #### Renvoi complet
 
@@ -120,13 +120,13 @@ Chaque variante porte un renvoi par slot `piece`, sous `pieces`. Cette règle va
 | `tokens` et `strokes` | feuilles effectives complètes, aux clés placées par cette vue |
 | `pieces` | renvois intérieurs complets de cette occurrence |
 
-Le moteur relève déjà un renvoi par slot `piece` de chaque variant de l'hôte et de chaque pièce, sur l'instance elle-même : `variant` est le maître que l'instance montre, échange compris, et un renvoi imbriqué cite la variante que l'instance imbriquée montre dans cette occurrence, non celle que le maître intermédiaire pose dans son propre variant. Ces renvois restent internes avec l'arbre 15.0. Ils portent la vue de l'occurrence (structure, dépendances, typographie et effets, relevés comme ceux d'une variante) et ses couleurs, sans clé décidée, puis `values`. Les icônes de la vue se placent à l'assemblage, d'après les définitions de la pièce.
+Le moteur relève un renvoi par slot `piece` de chaque variant de l'hôte et de chaque pièce, sur l'instance elle-même : `variant` est le maître que l'instance montre, échange compris, et un renvoi imbriqué cite la variante que l'instance imbriquée montre dans cette occurrence, non celle que le maître intermédiaire pose dans son propre variant. Ils portent la vue de l'occurrence (structure, dépendances, typographie et effets, relevés comme ceux d'une variante) et ses couleurs, sans clé décidée, puis `values`. Les icônes de la vue se placent à l'assemblage, d'après les définitions de la pièce.
 
 Le moteur pose `values` après l'analyse de la pièce, dont il lui faut les clés publiques. Une clé par booléen ou échange de l'API de la pièce, propre ou venu d'une instance que la pièce expose, que ce slot l'expose ou non : la valeur est lue sur l'instance de l'occurrence et sur la copie de l'instance exposée. Un échange porte le nom du composant que l'instance liée place, et manque quand ce composant ne se lit pas. Un axe n'y entre jamais, ni une propriété TEXT. Une API sans booléen ni échange n'a pas de `values`.
 
-Le contenu par défaut d'un `SLOT` de l'hôte garde la forme de la 14.0, et chaque pièce qu'il contient a son slot `piece` et son renvoi, au chemin qui traverse le `SLOT`. Un `SLOT` de pièce que l'hôte remplit dans une occurrence reçoit une perte, que le moteur range dans `pertes` du renvoi de cette occurrence. Le moteur compare les enfants du `SLOT` de l'instance à ceux du `SLOT` du maître : un enfant ajouté, retiré ou déplacé compte comme un remplissage, et le contenu d'origine laissé tel quel n'en est pas un. La perte nomme le `SLOT`, la pièce interne et l'instance, et prend le code `UCM_PORTABLE_PROJECTION_WARNING`. Elle reste interne tant que le contrat publié est la 14.0, qui ne dit rien de ce remplissage. Le contenu du `SLOT` sort de la vue du renvoi, de sa feuille, de ses dépendances, de ses renvois intérieurs et de son échantillon (§2.9 de la forme) : le `SLOT` reste un calque de la vue, sans enfant. Un `SLOT` que contient ce contenu n'a pas de perte propre.
+Le contenu par défaut d'un `SLOT` de l'hôte garde la forme de la 14.0, et chaque pièce qu'il contient a son slot `piece` et son renvoi, au chemin qui traverse le `SLOT`. Un `SLOT` de pièce que l'hôte remplit dans une occurrence reçoit une perte, que le moteur range dans `pertes` du renvoi de cette occurrence. Le moteur compare les enfants du `SLOT` de l'instance à ceux du `SLOT` du maître : un enfant ajouté, retiré ou déplacé compte comme un remplissage, et le contenu d'origine laissé tel quel n'en est pas un. La perte nomme le `SLOT`, la pièce interne et l'instance, et prend le code `UCM_PORTABLE_PROJECTION_WARNING`. Le contrat 14.0 ne disait rien de ce remplissage. Le contenu du `SLOT` sort de la vue du renvoi, de sa feuille, de ses dépendances, de ses renvois intérieurs et de son échantillon (§2.9 de la forme) : le `SLOT` reste un calque de la vue, sans enfant. Un `SLOT` que contient ce contenu n'a pas de perte propre.
 
-Le moteur relève aussi, sur chaque renvoi, les écarts de l'échantillon de l'occurrence (`echantillon`, §9). Il compare l'échantillon de l'instance, lu dans le relevé de l'hôte qui s'arrête aux pièces, à celui de la variante citée, lu dans l'analyse de sa pièce. Il garde les textes de propriété `TEXT` que le propriétaire n'expose pas à ce slot, les textes saisis sans propriété, l'usage des dépendances dont l'entrée change, et les écarts des occurrences intérieures. Une valeur égale à celle de la variante citée n'est pas un écart, même posée par l'hôte (A22d). Une couleur, une mise en page ou une taille n'en sont pas non plus : la vue et la feuille du renvoi les portent. La typographie, les effets et les icônes n'en sont pas non plus : la vue du renvoi les porte. Le contenu d'un `SLOT` rempli sort de cette comparaison, comme de la vue. Un renvoi sans écart n'a pas d'échantillon. L'échantillon reste interne tant que le contrat publié est la 14.0.
+Le moteur relève aussi, sur chaque renvoi, les écarts de l'échantillon de l'occurrence (`echantillon`, §9). Il compare l'échantillon de l'instance, lu dans le relevé de l'hôte qui s'arrête aux pièces, à celui de la variante citée, lu dans l'analyse de sa pièce. Il garde les textes de propriété `TEXT` que le propriétaire n'expose pas à ce slot, les textes saisis sans propriété, l'usage des dépendances dont l'entrée change, et les écarts des occurrences intérieures. Une valeur égale à celle de la variante citée n'est pas un écart, même posée par l'hôte (A22d). Une couleur, une mise en page ou une taille n'en sont pas non plus : la vue et la feuille du renvoi les portent. La typographie, les effets et les icônes n'en sont pas non plus : la vue du renvoi les porte. Le contenu d'un `SLOT` rempli sort de cette comparaison, comme de la vue. Un renvoi sans écart n'a pas d'échantillon.
 
 Un renvoi absent de `tokens` ne peint aucune couleur. Le lecteur ne lui prête jamais la feuille de la variante citée. Il lit ses renvois intérieurs dans `renvoi.pieces`. Les axes viennent des coordonnées de `renvoi.variant`. Le contenu TEXT reste indicatif dans les échantillons.
 
@@ -134,9 +134,9 @@ Chaque valeur BOOLEAN ou INSTANCE_SWAP posée s'écrit aussi lorsqu'elle égale 
 
 Une liaison déplacée se joint par `"I" + parent.replace(/^I/, "") + ";" + enfant.replace(/^I/, "")`. L'enfant comprend le suffixe de sa définition. Cette jointure conserve un seul `I` initial dans les chaînes d'instances intérieures.
 
-Le moteur partage déjà les liaisons natives sur ce modèle, en interne. Celle d'une prop venue d'une instance exposée passe à la variante que le renvoi de cette instance cite, quand la liaison de cette variante, jointe à l'identifiant du renvoi, redonne l'identifiant exact de la 14.0. Sinon elle reste au propriétaire. Une liaison d'une prop du propriétaire lui reste toujours, même quand son calque est dans une pièce, avec son `figmaPath` complet. Un calque qu'une surcharge masque sans propriété sort de la vue de l'occurrence, sans valeur ni liaison.
+Le moteur partage les liaisons natives sur ce modèle. Celle d'une prop venue d'une instance exposée passe à la variante que le renvoi de cette instance cite, quand la liaison de cette variante, jointe à l'identifiant du renvoi, redonne l'identifiant exact de la 14.0. Sinon elle reste au propriétaire. Une liaison d'une prop du propriétaire lui reste toujours, même quand son calque est dans une pièce, avec son `figmaPath` complet. Un calque qu'une surcharge masque sans propriété sort de la vue de l'occurrence, sans valeur ni liaison.
 
-Le moteur assemble ensuite le contrat 15.0 de l'hôte, sans le publier : l'hôte à la racine, une entrée de `pieces` par pièce qu'un renvoi cite, un renvoi par occurrence, tous rangés dans les mêmes catalogues. Une vue, une définition de liaison ou un échantillon que deux propriétaires partagent garde la même clé. `nodeSuffix` d'une définition se décide sur toutes ses occurrences, hôte et pièces ensemble : une fin que seules les occurrences d'un propriétaire partagent ne se hisse pas. Les clés de couleur appartiennent à une entrée. L'hôte décide les siennes sur ses variantes, une pièce sur ses variantes et sur tous les renvois qui la citent : une couleur de l'hôte n'allonge aucune clé de la pièce, et `pieces.<P>.rendering.keyRoles` donne le rôle des clés de la pièce. Deux styles de texte ou d'effet de même clé et de même définition sont un seul style, et un catalogue ne garde que les styles qu'une vue cite.
+Le moteur assemble ensuite le contrat 15.0 de l'hôte, qu'il publie : l'hôte à la racine, une entrée de `pieces` par pièce qu'un renvoi cite, un renvoi par occurrence, tous rangés dans les mêmes catalogues. Une vue, une définition de liaison ou un échantillon que deux propriétaires partagent garde la même clé. `nodeSuffix` d'une définition se décide sur toutes ses occurrences, hôte et pièces ensemble : une fin que seules les occurrences d'un propriétaire partagent ne se hisse pas. Les clés de couleur appartiennent à une entrée. L'hôte décide les siennes sur ses variantes, une pièce sur ses variantes et sur tous les renvois qui la citent : une couleur de l'hôte n'allonge aucune clé de la pièce, et `pieces.<P>.rendering.keyRoles` donne le rôle des clés de la pièce. Deux styles de texte ou d'effet de même clé et de même définition sont un seul style, et un catalogue ne garde que les styles qu'une vue cite.
 
 Le moteur range ensuite les pertes du contrat assemblé dans `meta.diagnostics`, voir « Métadonnées ».
 
@@ -214,10 +214,9 @@ poses du même composant changent de nom ou de place entre variants sans que rie
 ne dise laquelle est laquelle, la source du premier variant reste et une perte
 nomme les variants ambigus : aucun appariement par ordre, par rang ou par
 apparence. La `source` de ces props (chemin de slots de l'instance et clé
-publique du propriétaire ciblé, §« Pièces internes ») ne fait pas partie de la
-14.0 : le moteur la garde en interne et la publication l'omet. La surface
-exposée de la 15.0 préparée suit la section « Pièces internes ». Deux règles
-auto-détectées :
+publique du propriétaire ciblé, §« Pièces internes ») est publiée depuis la
+15.0 ; la 14.0 ne la portait pas. La surface exposée suit la section « Pièces
+internes ». Deux règles auto-détectées :
 
 - *Convention State* : un axe `State`, `States`, `État` ou `Etat` décrit des états d'interaction
   dérivés du runtime (hover, focus…), pas des choix d'API, il est donc **exclu
@@ -324,7 +323,7 @@ sans encre. Trois cas n'en produisent aucun, un paint masqué ou d'opacité null
 et un stroke d'épaisseur zéro ne peignent rien, et une peinture non unie relève
 du relevé des propriétés non portables.
 
-**Couleurs d'une pièce (15.0 préparée).** Le maître d'une pièce porte souvent un gris d'aperçu, que chaque occurrence repeint. Le moteur juge chaque couleur d'une variante de pièce à son emplacement : le chemin du calque publié, le champ (`fills` ou `strokes`) et le token. Un token du composant hôte (dossier des composants désigné, nom de l'hôte en premier segment) est une couleur réelle. Un autre token est d'aperçu quand au moins une occurrence peut montrer la variante et que chaque occurrence qui le peut repeint l'emplacement ; une couleur d'aperçu n'entre dans aucune entrée ni aucun renvoi. Une occurrence peut montrer la variante qu'elle cite, et celles qu'elle atteint par l'axe d'états de la pièce ou par un axe que son propriétaire expose à ce slot. Tout autre cas est une anomalie : elle se publie comme une couleur réelle et ne reçoit aucun diagnostic de perte, Architect seul la signale. Sans dossier désigné, aucun token n'est du composant : seul le repeint compte, et les autres emplacements se publient comme en 14.0. La 14.0 publiée ne juge rien.
+**Couleurs d'une pièce (15.0).** Le maître d'une pièce porte souvent un gris d'aperçu, que chaque occurrence repeint. Le moteur juge chaque couleur d'une variante de pièce à son emplacement : le chemin du calque publié, le champ (`fills` ou `strokes`) et le token. Un token du composant hôte (dossier des composants désigné, nom de l'hôte en premier segment) est une couleur réelle. Un autre token est d'aperçu quand au moins une occurrence peut montrer la variante et que chaque occurrence qui le peut repeint l'emplacement ; une couleur d'aperçu n'entre dans aucune entrée ni aucun renvoi. Une occurrence peut montrer la variante qu'elle cite, et celles qu'elle atteint par l'axe d'états de la pièce ou par un axe que son propriétaire expose à ce slot. Tout autre cas est une anomalie : elle se publie comme une couleur réelle et ne reçoit aucun diagnostic de perte, Architect seul la signale. Sans dossier désigné, aucun token n'est du composant : seul le repeint compte, et les autres emplacements se publient comme en 14.0, où le moteur ne jugeait rien.
 
 **Une clé que deux couleurs partagent s'allonge.** Deux calques d'un même
 variant dont les variables finissent par le même segment ne s'évincent pas : la
@@ -463,17 +462,16 @@ est déjà expliquée ailleurs.
 La même règle vaut pour l'élection du porteur de layout : une liaison
 inapplicable ne désigne pas un calque comme conteneur de dimensions, sinon le
 calque élu n'exporterait rien. **Dimensions par taille** : l'axe de tailles est
-cherché sur le Component Set sélectionné. Le moteur 14.0 conserve
-`structure.sizes` pour cet axe propre de l'hôte. Détecté par ses valeurs,
-chaque taille reçoit son `gap`, son `padding` et son `radius` dans
-`structure.sizes.{big,medium,small}`. La 15.0 préparée range ces dimensions
+cherché sur le Component Set sélectionné. Le moteur 14.0 publiait
+`structure.sizes` pour cet axe propre de l'hôte, détecté par ses valeurs :
+chaque taille recevait son `gap`, son `padding` et son `radius` dans
+`structure.sizes.{big,medium,small}`. La 15.0 range ces dimensions
 dans les vues exactes et interdit `sizes`. La typographie n'est pas une
 dimension du conteneur. Elle est décrite pour chaque texte dans la vue exacte
 du variant.
 
-La publication 14.0 conserve un représentant par taille pour
-`structure.sizes`. Les vues exactes décrivent aussi les dimensions qui varient
-selon un autre axe.
+La 14.0 relevait un représentant par taille pour `structure.sizes`. Les vues
+exactes décrivent aussi les dimensions qui varient selon un autre axe.
 
 ### 4. Modèle d'interaction
 
@@ -1281,7 +1279,7 @@ par Figma les `fills` des `Vector` du nouveau tracé, et rien ne distingue ce
 relevé d'une couleur posée à la main. `swaps` est le seul champ qui décrive ce
 remplacement. La 15.0 publie la couleur que le composant pose dans une dépendance,
 en comparant sa liaison à celle du même calque dans le maître du composant placé
-(voir Pièces internes) ; la 14.0 ne la publie pas.
+(voir Pièces internes) ; la 14.0 ne la publiait pas.
 
 **Ce que `overrides` ne peut pas voir : `swaps`.** Figma ne rapporte pas un
 remplacement d'instance, `NodeChangeProperty` ne contenant pas `mainComponent`,
@@ -1364,7 +1362,7 @@ dans `overrides`. C'est la mécanique de Figma elle-même, composant plus
 surcharges, et elle évite de recopier le contenu d'une dépendance dans chaque
 contrat qui l'emploie.
 
-Une occurrence de pièce suit la même règle (15.0 préparée) : `samples[].pieces` ne garde que les écarts de l'occurrence contre l'échantillon de sa variante citée, un par renvoi, sans entrée vide.
+Une occurrence de pièce suit la même règle (15.0) : `samples[].pieces` ne garde que les écarts de l'occurrence contre l'échantillon de sa variante citée, un par renvoi, sans entrée vide.
 
 **La reconstruction est un zipper récursif, pas une recherche globale.** Pour
 chaque variant, le consommateur résout d'abord sa vue et son `sample`, applique
@@ -1550,13 +1548,12 @@ Button :
 }
 ```
 
-**Une dimension géométrique ne se lit qu'à un endroit, et lequel dépend du
-composant.** Quand il expose un axe de tailles, `sizes` porte l'ensemble de ses
-`gap`, `padding` et `radius` ; sinon ces trois champs restent au niveau haut de
-`structure`. Les deux emplacements ne coexistent jamais : un lecteur qui trouve
-`sizes` n'a pas à consulter le niveau haut, et un lecteur qui ne le trouve pas
-n'a pas à craindre qu'une valeur lui échappe ailleurs. Ce que le moteur en
-déduit pour ses propres avertissements est [de son
+**Une dimension géométrique se lit dans la vue exacte de chaque variante.**
+Chaque vue porte son `gap`, son `padding` et son `radius`, même quand un autre
+axe que la taille les fait varier. `structure.sizes` n'existe plus depuis la
+15.0 : l'exemple ci-dessus garde la forme 14.0 en attendant son remplacement
+(case 9.4 du plan de P22). Ce que le moteur en déduit pour ses propres
+avertissements est [de son
 ressort](../../packages/plugin-exporter/SPEC.md#ce-que-lexport-écrit).
 
 La typographie suit la même discipline d'adresse unique : rien n'en est écrit
@@ -1585,8 +1582,8 @@ Le marqueur de dépendance ne compte que posé sur la page du maître qu'il
 documente. Une dépendance venue d'une bibliothèque n'est jamais reconnue
 ([spec](../../packages/plugin-exporter/SPEC.md#7-intention-et-documentation-des-props)).
 
-Le moteur publie encore la 14.0 et décrit les pièces à plat. La 15.0 préparée
-leur donne les entrées et renvois de la section « Pièces internes ».
+La 14.0 décrivait les pièces à plat. La 15.0 leur donne les entrées et renvois
+de la section « Pièces internes ».
 
 ##### Cadre de dépendance
 

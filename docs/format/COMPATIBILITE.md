@@ -46,6 +46,17 @@ et cassé un lecteur ; la plage explicite vient de là.
 Une plage élargie chez un consommateur est un choix temporaire d'une migration,
 jamais un état par défaut.
 
+### L'ordre de sortie d'une nouvelle majeure du contrat
+
+Une majeure qui change ce que les lecteurs doivent comprendre (la 15.0 en est le cas) sort dans cet ordre.
+
+1. Les trois paquets npm sortent ensemble, le kit en premier. Le kit lit la nouvelle majeure et la précédente, et la CLI et l'adaptateur épinglent ce kit. Sur un contrat de la majeure précédente, ils rendent le même verdict qu'avant.
+2. Le développeur du repository consommateur met à jour la CLI que son workflow épingle, puis adapte son code aux classes 2, 3 et 4 de l'entrée du changelog.
+3. Le plugin qui produit la nouvelle majeure est publié sur la Community.
+4. Le designer réexporte les composants.
+
+L'ordre tient parce que la fenêtre accueille la majeure précédente. Sans elle, l'étape 2 refuserait le contrat encore en place et bloquerait toute fusion jusqu'à l'étape 4. Le plugin d'abord ferait refuser le réexport comme une version `recent`. Un contrat de la majeure précédente garde son verdict `ok` jusqu'au réexport, et la borne basse monte d'un cran à la majeure suivante, pas avant.
+
 ## Les douze classes de changement
 
 Chaque entrée de [CHANGELOG-FORMAT.md](./CHANGELOG-FORMAT.md) appartient à une

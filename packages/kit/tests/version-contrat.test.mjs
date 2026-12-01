@@ -30,12 +30,12 @@ test("la fenêtre porte la version courante et la précédente", () => {
   // Elle reste un choix explicite : la borne basse décrit la version
   // précédente réelle, et se referme d'un cran à chaque montée. La laisser
   // vieillir ferait rentrer en silence un schéma que plus personne n'adapte.
-  assert.equal(VERSION_CONTRAT_MINIMALE, "13.0");
+  assert.equal(VERSION_CONTRAT_MINIMALE, "14.0");
   assert.equal(VERSION_CONTRAT_MAXIMALE, CONTRACT_VERSION);
   assert.equal(verdictDeVersion(CONTRACT_VERSION), "ok");
-  assert.equal(verdictDeVersion("13.0"), "ok");
+  assert.equal(verdictDeVersion("14.0"), "ok");
   // Un cran plus bas que la fenêtre reste un réexport à demander.
-  assert.equal(verdictDeVersion("12.0"), "ancien");
+  assert.equal(verdictDeVersion("13.0"), "ancien");
 });
 
 test("la borne haute n'est pas une seconde écriture de la version du contrat", () => {

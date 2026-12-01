@@ -4,6 +4,7 @@
  * Le faux `figma` est un modèle : ces tests prouvent le câblage (qui est lu,
  * qui est compté, quand l'analyse s'arrête), pas la fidélité à Figma.
  */
+import { refusDesPieces } from '@ucm-kit/core/lecteurs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
@@ -61,9 +62,13 @@ for (const [budget, couverture] of [
       assert.equal(resultat.etat, couverture.etat);
       assert.deepEqual(resultat.interne?.couverture, couverture);
       const contrat = JSON.parse(resultat.export.content);
-      assert.equal(contrat.meta.contractVersion, '14.0');
-      assert.equal('pieces' in contrat, false);
+      assert.equal(contrat.meta.contractVersion, '15.0');
       assert.equal(contrat.variants.length, 2);
+      // Les variants de la pièce que le budget a lus sont ceux de son entrée ; une pièce que le budget n'a pas atteinte n'a pas d'entrée.
+      const lues = contrat.pieces?.B?.variants.length;
+      assert.equal(lues, budget === 10 ? 3 : budget === 7 ? 1 : undefined);
+      // Seule une analyse complète rend un contrat que le kit lit : un budget atteint laisse un renvoi sans variante lue.
+      if (couverture.etat === 'complete') assert.deepEqual(refusDesPieces(contrat), []);
     } finally { dessin.restaurer(); oublierLIndexDuDocument(); }
   });
 }

@@ -115,7 +115,7 @@ export type PointACorriger = {
   readonly propriete?: string;
   /** Le token dont ce constat dit le rôle contradictoire. La 15.0 ne publie pas ce constat quand la couleur est d'aperçu (D2). */
   readonly conflitDeRole?: string;
-  /** Vrai pour une perte que seule la forme 15.0 dit : la 14.0 ne la publie pas, ni en diagnostic ni dans sa couverture. */
+  /** Vrai pour une perte que seule la forme 15.0 disait. Depuis la bascule (case 5.9) aucun lecteur ne le lit : la case 5.13 le retire. */
   readonly seulementEn15?: true;
   /** Le nom Figma du style d'effets dont une ombre n'a pas de couleur liée : la 15.0 publie cette perte au chemin de la couleur dans `effectStyles`. */
   readonly styleDEffetsSansCouleur?: string;

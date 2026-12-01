@@ -254,16 +254,16 @@ test('un effet masqué ne se rend pas : il n’entre pas dans le style et ne re�
   assert.ok(!proprietesDOmbre().includes('visible'), 'la table ne classe plus visible en perte pour une ombre');
 });
 
-// ---- La 14.0 ne change pas ------------------------------------------------------------------------------------------------------------
+// ---- Le contrat publié dit les propriétés que seule la 15.0 disait -----------------------------------------------------------------------
 
-/** Le contrat 14.0 publié, sans l'heure d'export. */
-async function publie14(doc: DocumentGenere): Promise<Record<string, unknown>> {
+/** Le contrat publié, sans l'heure d'export. */
+async function publie(doc: DocumentGenere): Promise<Record<string, unknown>> {
   const { contrat } = await exporterLeDocument(doc);
   delete contrat.meta.exportedAt;
   return contrat;
 }
 
-test('la 14.0 est la même avec et sans les propriétés que seule la 15.0 dit', async () => {
+test('le contrat publié ne diffère, avec les propriétés que la 14.0 taisait, que par ses pertes (FORME §2.11)', async () => {
   const sans = dessinerLaboratoire('contours');
   const avec = dessinerLaboratoire('contours');
   for (const variante of ['cellule-0', 'cellule-1']) Object.assign(calqueDe(avec, variante).props, copie(VALEURS_DE_CONTOUR));
@@ -271,28 +271,37 @@ test('la 14.0 est la même avec et sans les propriétés que seule la 15.0 dit',
   Object.assign(calqueDe(sans, 'cellule-0').props, { dashPattern: [] });
   Object.assign(calqueDe(sans, 'cellule-1').props, { dashPattern: [4, 2] });
   Object.assign(calqueDe(avec, 'cellule-1').props, { dashPattern: [4, 2] });
-  assert.deepEqual(await publie14(avec), await publie14(sans));
+  const sansPertes = (contrat: Record<string, unknown>) => {
+    const { diagnostics: _diagnostics, coverage: _couverture, ...meta } = contrat.meta as Record<string, unknown>;
+    return { ...contrat, meta };
+  };
+  const publieAvec = await publie(avec);
+  assert.deepEqual(sansPertes(publieAvec), sansPertes(await publie(sans)));
+  const pertes = (publieAvec.meta as { diagnostics: ContractDiagnostic[] }).diagnostics;
+  for (const propriete of Object.keys(VALEURS_DE_CONTOUR)) assert.ok(pertes.some(aLaPropriete(propriete)), propriete);
 });
 
-test('la liste des avertissements que l’Exporter montre ne change pas avec un contour à strokeCap non neutre', async () => {
+test('l’Exporter montre la perte d’un contour à strokeCap non neutre, que la 14.0 taisait', async () => {
   const sans = dessinerLaboratoire('contours');
   const avec = dessinerLaboratoire('contours');
   for (const variante of ['v', 'v-bis', 'cellule-0', 'cellule-1']) Object.assign(calqueDe(avec, variante).props, { strokes: calqueDe(avec, 'cellule-0').props.strokes, strokeCap: 'ROUND', strokeJoin: 'ROUND', cornerSmoothing: 0.6 });
   for (const variante of ['v', 'v-bis']) Object.assign(calqueDe(sans, variante).props, { strokes: calqueDe(sans, 'cellule-0').props.strokes });
   const montres = async (doc: DocumentGenere) => (await exporterLeDocument(doc)).sortie.warnings;
   const avertissements = await montres(sans);
-  assert.deepEqual(await montres(avec), avertissements);
   assert.ok(avertissements.every((message) => !/stroke cap|stroke join|corner smoothing|extrémités|lissage/.test(message)));
-  // Le contrat 15.0 les dit pourtant.
+  const montrees = await montres(avec);
+  assert.deepEqual(montrees.filter((message) => !avertissements.includes(message)).length > 0, true, 'le designer voit les pertes nouvelles');
+  assert.ok(montrees.some((message) => /extrémités/.test(message)), 'la forme des extrémités est dite');
+  // Le contrat publié les dit aussi.
   const { contrat15 } = await assembler(avec, 'contour avec strokeCap, strokeJoin, cornerSmoothing');
   for (const propriete of ['strokeCap', 'strokeJoin', 'cornerSmoothing']) assert.ok(diagnosticsDe(contrat15).some(aLaPropriete(propriete)), propriete);
 });
 
-test('la 14.0 garde le message de la couleur d’ombre de l’hôte, sans chemin', async () => {
+test('le contrat publié dit la couleur d’ombre de l’hôte une fois, au chemin de sa couleur', async () => {
   const doc = dessinerLaboratoire('perte-regroupee');
   styler(doc, 'ombre-a', 'Ombre A', [ombre({ boundVariables: { offsetY: alias('labo-fin'), radius: alias('labo-epais') } })], ['v']);
-  const contrat = await publie14(doc);
+  const contrat = await publie(doc);
   const couleur = ((contrat.meta as { diagnostics: ContractDiagnostic[] }).diagnostics).filter((perte) => /color : aucune variable/.test(perte.message));
   assert.equal(couleur.length, 1);
-  assert.equal(couleur[0].contractPath, undefined);
+  assert.equal(couleur[0].contractPath, 'effectStyles.ombre-a.effects[0].color');
 });

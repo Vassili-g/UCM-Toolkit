@@ -335,8 +335,10 @@ test('handleExportComponent assemble un contrat complet à partir du Component S
     // Le renvoi est inconditionnel : `structure` ne recopie plus aucun arbre.
     assert.deepEqual(Object.keys(contrat.structure).sort(), ['variantAxes', 'view']);
     assert.deepEqual(contrat.meta.coverage, { portable: 'partial' });
+    const CLES_D_UN_DIAGNOSTIC = new Set(['code', 'message', 'severity', 'contractPath', 'figma', 'slotPath']);
     assert.ok(contrat.meta.diagnostics.every((diagnostic: any) => (
-      Object.keys(diagnostic).sort().join(',') === 'code,message,severity'
+      Object.keys(diagnostic).every((cle) => CLES_D_UN_DIAGNOSTIC.has(cle))
+      && ['code', 'message', 'severity'].every((cle) => cle in diagnostic)
     )));
     // Le miroir en texte brut a disparu : `diagnostics` porte tout, une seule fois.
     assert.equal('warnings' in contrat.meta, false);
@@ -350,7 +352,8 @@ test('handleExportComponent assemble un contrat complet à partir du Component S
     // titre « avertissement » et ce que `meta.diagnostics` publie sont la même
     // liste, et chacun de ses messages demande un geste dans Figma.
     assert.equal(resultat.warningCount, resultat.warnings.length);
-    assert.deepEqual(resultat.warnings.slice().sort(), messagesDe(contrat).sort());
+    // Le message publié d'une perte regroupée ajoute « Dans N variantes. » à la ligne de l'interface (§2.11 de la forme 15.0).
+    assert.deepEqual(resultat.warnings.slice().sort(), messagesDe(contrat).map((message: string) => message.replace(/ Dans \d+ variantes\.$/, '')).sort());
     assert.deepEqual(
       contrat.meta.diagnostics.filter((diagnostic: any) => (
         diagnostic.code !== 'UCM_PORTABLE_PROJECTION_WARNING'
@@ -1415,10 +1418,8 @@ test('deux axes dont les noms se confondent refusent l’export', async () => {
   }
 });
 
-test('deux tailles sans dimension liée restent publiées, chacune à vide', async () => {
-  // `structure.sizes.*` est une entrée protégée : c'est la clé qui porte
-  // l'information, et retirer l'entrée retirerait la taille de la liste de
-  // celles que le composant expose. La loi d'élision refusait cette forme.
+test('deux tailles sans dimension liée restent exposées par la prop, sans bloc sizes', async () => {
+  // Le contrat 15.0 n'a plus de `structure.sizes` : les tailles se lisent dans les valeurs de la prop `size`.
   const figmaFaux = monterFigma();
   const [contained, outlined] = figmaFaux.componentSet.children;
   figmaFaux.componentSet.componentPropertyDefinitions = {
@@ -1434,13 +1435,11 @@ test('deux tailles sans dimension liée restent publiées, chacune à vide', asy
   try {
     const contrat = JSON.parse((await handleExportComponent()).content);
 
-    assert.deepEqual(contrat.structure.sizes, { small: {}, large: {} });
+    assert.equal(contrat.structure.sizes, undefined);
     // La prop qui sélectionne le catalogue expose bien les deux tailles.
     assert.deepEqual(contrat.props.size.values, ['small', 'large']);
-    // Et elles survivent à l'écriture du fichier, où rien ne les élide.
     const texte = (await handleExportComponent()).content;
-    assert.match(texte, /"sizes":\{"small":\{\},"large":\{\}\}/);
-    assert.deepEqual(JSON.parse(texte).structure.sizes, { small: {}, large: {} });
+    assert.doesNotMatch(texte, /"sizes"/);
   } finally {
     figmaFaux.restaurer();
   }

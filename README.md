@@ -74,7 +74,7 @@ donnent leurs prérequis propres.
 Avec Node 22 ou plus, à la racine du dépôt consommateur :
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.28 init
+npx --yes @ucm-kit/cli@0.4.29 init
 ```
 
 `init` crée la configuration et la CI de la forge détectée, sans écraser les
@@ -91,7 +91,7 @@ consommateur peut utiliser une autre technologie que Node.
 Pour choisir d'autres chemins dès l'installation :
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.28 init \
+npx --yes @ucm-kit/cli@0.4.29 init \
   --components src/components \
   --tokens src/tokens \
   --implementation '{dir}/{id}.vue'
@@ -100,7 +100,7 @@ npx --yes @ucm-kit/cli@0.4.28 init \
 Pour contrôler les exports sur le poste :
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.28 check --report ci-report.md
+npx --yes @ucm-kit/cli@0.4.29 check --report ci-report.md
 ```
 
 Gardez une version exacte. Le [README du CLI](./packages/cli/README.md)
@@ -171,8 +171,8 @@ Pour `<plugin>`, utilisez `ucm-exporter-plugin`, `ucm-palettes-plugin` ou
 ## État et documentation
 
 Le projet reste un prototype avancé ; les API des paquets `@ucm-kit/*` sont en
-0.x. Le build local exporte le contrat **14.0** et les tokens au format **2**.
-Le kit lit les contrats **13.0 et 14.0**. La recette Palettes est au format **12** ;
+0.x. Le build local exporte le contrat **15.0** et les tokens au format **2**.
+Le kit lit les contrats **14.0 et 15.0**. La recette Palettes est au format **12** ;
 ces trois numérotations sont indépendantes.
 
 [VALIDATIONS-MVP.md](./VALIDATIONS-MVP.md) distingue l'implémentation, les validations et la

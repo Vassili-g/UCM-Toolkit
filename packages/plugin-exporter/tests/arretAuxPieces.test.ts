@@ -1,6 +1,6 @@
 /**
  * Le parcours de l'hôte s'arrête à une pièce (P22, case 5.2a, forme §2.3) : le slot `piece` ne porte que le placement de l'instance.
- * La forme 15.0 reste interne (`extracted.structuresEn15`) ; le contrat publié garde la 14.0, qui descend dans la pièce.
+ * La forme 15.0 est celle du contrat publié (`extracted.structuresEn15`, assemblée par `assemblerEn15`).
  * Les dessins sont ceux des laboratoires ; aucun contrat commité.
  */
 import assert from 'node:assert/strict';
@@ -9,11 +9,11 @@ import type { ChildStructure } from '@ucm-kit/core/format';
 import { dessinerLaboratoire, type DessinLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
 import { calqueDe } from '../../plugin-socle/tests/generateur/capacites';
 import type { DocumentGenere } from '../../plugin-socle/tests/generateur/types';
-import { analyserLeDocument, composantDuBanc, en15, masqueeEnDur, masqueeParUneProp, sousUnCadre } from './aides/documentDuBanc';
+import { analyserLeDocument, assemblerEnVerifiant, composantDuBanc, en15, masqueeEnDur, masqueeParUneProp, sousUnCadre } from './aides/documentDuBanc';
 
 const analyser = analyserLeDocument;
 
-/** Les enfants de chaque variant dans le contrat publié (14.0), par identifiant de variant. */
+/** Les enfants de chaque variant dans le contrat publié, par identifiant de variant. */
 function enfantsPublies(contrat: any): Record<string, ChildStructure[] | undefined> {
   return Object.fromEntries(contrat.variants.map((v: any) => [v.nodeId, contrat.viewStructures[contrat.variantViews[v.view].structure].children]));
 }
@@ -109,59 +109,53 @@ test('un hôte sans pièce a la même structure dans les deux formes', async () 
   }
 });
 
-test('le contrat publié garde la 14.0 : les descendants de la pièce restent les slots de l’hôte', async () => {
-  const CADRE_TEXTE = [{ slot: 'cadre', figmaLayer: 'Cadre', optional: true }, { slot: 'label', figmaLayer: 'Texte' }];
-  const cellule = (extra: object) => ({ slot: 'cellule', figmaLayer: '.Cellule', layout: 'flex-row', children: CADRE_TEXTE, ...extra });
+test('le contrat publié s’arrête aux pièces : ses slots sont ceux de la forme 15.0, et il est le contrat assemblé', async () => {
+  const boite = await assemblerEnVerifiant(dessinerLaboratoire('boite'), 'boite');
+  assert.equal(boite.contrat.meta.contractVersion, '15.0');
+  assert.deepEqual(enfantsPublies(boite.contrat), { v: [BOITE_V], 'v-bis': [BOITE_V_BIS] });
 
-  const boite = await analyser(dessinerLaboratoire('boite'));
-  assert.equal(boite.contrat.meta.contractVersion, '14.0');
-  assert.deepEqual(enfantsPublies(boite.contrat), {
-    v: [cellule({ rotation: '12deg', opacity: '{components.laboratoire.opacite}', bounds: { maxWidth: '{components.laboratoire.borne}' } })],
-    'v-bis': [cellule({ rotation: '4deg', opacity: '{components.laboratoire.maitre}' })],
-  });
-
-  const slotHote = await analyser(dessinerLaboratoire('slot-hote'));
+  const slotHote = await assemblerEnVerifiant(dessinerLaboratoire('slot-hote'), 'slot-hote');
   assert.deepEqual(enfantsPublies(slotHote.contrat), {
-    v: [{ slot: 'contenu', figmaLayer: 'Contenu', visibilityProp: 'voir', optional: true }],
-    'v-bis': undefined,
-  });
-
-  const cadre = await analyser(sousUnCadre(dessinerLaboratoire('boite')));
-  assert.deepEqual(enfantsPublies(cadre.contrat), {
     v: [{
-      slot: 'label', figmaLayer: 'Enveloppe', layout: 'flex-row',
-      children: [cellule({ rotation: '12deg', opacity: '{components.laboratoire.opacite}', bounds: { maxWidth: '{components.laboratoire.borne}' } })],
+      slot: 'contenu', figmaLayer: 'Contenu', visibilityProp: 'voir', optional: true, layout: 'flex-row',
+      children: [{ slot: 'cellule', figmaLayer: '.Cellule', piece: 'Cellule' }],
     }],
-    'v-bis': [{ slot: 'label', figmaLayer: 'Enveloppe', layout: 'flex-row', children: [cellule({ rotation: '4deg', opacity: '{components.laboratoire.maitre}' })] }],
-  });
-
-  const prop = await analyser(masqueeEnDur(masqueeParUneProp(dessinerLaboratoire('boite'))));
-  assert.deepEqual(enfantsPublies(prop.contrat), {
-    v: [cellule({ rotation: '12deg', opacity: '{components.laboratoire.opacite}', visibilityProp: 'voir', optional: true, bounds: { maxWidth: '{components.laboratoire.borne}' } })],
     'v-bis': undefined,
   });
 
-  const imbrique = await analyser(dessinerLaboratoire('imbrique'));
-  assert.deepEqual(enfantsPublies(imbrique.contrat).v, [cellule({ children: [...CADRE_TEXTE, { slot: 'perle', figmaLayer: '.Perle', optional: true }] })]);
+  const cadre = await assemblerEnVerifiant(sousUnCadre(dessinerLaboratoire('boite')), 'cadre');
+  assert.deepEqual(enfantsPublies(cadre.contrat), {
+    v: [{ slot: 'enveloppe', figmaLayer: 'Enveloppe', layout: 'flex-row', children: [BOITE_V] }],
+    'v-bis': [{ slot: 'enveloppe', figmaLayer: 'Enveloppe', layout: 'flex-row', children: [BOITE_V_BIS] }],
+  });
 
-  const icones = await analyser(dessinerLaboratoire('icones'));
-  assert.deepEqual(icones.contrat.composes, [{ component: 'Signe', figmaLayer: 'Glyphe' }, { component: 'Signe', figmaLayer: 'Glyphe' }]);
-  assert.deepEqual(enfantsPublies(icones.contrat).v?.map(({ slot, children }) => [slot, children?.map((c) => c.slot)]), [['cellule', ['glyphe']], ['cellule-2', ['glyphe']]]);
+  const prop = await assemblerEnVerifiant(masqueeEnDur(masqueeParUneProp(dessinerLaboratoire('boite'))), 'prop');
+  assert.deepEqual(enfantsPublies(prop.contrat), { v: [{ ...BOITE_V, visibilityProp: 'voir', optional: true }], 'v-bis': undefined });
 
-  const placees = await analyser(placee(dessinerLaboratoire('boite')));
-  assert.deepEqual(enfantsPublies(placees.contrat).v, [cellule({ alignSelf: 'stretch', rotation: '12deg', opacity: '{components.laboratoire.opacite}', size: { width: '{components.laboratoire.largeur}' }, bounds: { maxWidth: '{components.laboratoire.borne}' } })]);
+  // Le slot de l'hôte ne descend pas dans la pièce : la pièce imbriquée est dans l'entrée de la pièce.
+  const imbrique = await assemblerEnVerifiant(dessinerLaboratoire('imbrique'), 'imbrique');
+  assert.deepEqual(enfantsPublies(imbrique.contrat).v, [{ slot: 'cellule', figmaLayer: '.Cellule', piece: 'Cellule' }]);
+  assert.deepEqual(Object.keys(imbrique.contrat.pieces), ['Cellule', 'Perle']);
 
-  const tailles = await analyser(dessinerLaboratoire('deux-tailles'));
+  const icones = await assemblerEnVerifiant(dessinerLaboratoire('icones'), 'icones');
+  assert.deepEqual(enfantsPublies(icones.contrat).v?.map(({ slot, children }) => [slot, children?.map((c) => c.slot)]), [['cellule', undefined], ['cellule-2', undefined]]);
+  assert.equal(icones.contrat.composes, undefined, 'les dépendances sont celles de la pièce');
+  assert.ok(icones.contrat.pieces.Cellule.composes?.length > 0);
+
+  const placees = await assemblerEnVerifiant(placee(dessinerLaboratoire('boite')), 'placee');
+  assert.deepEqual(enfantsPublies(placees.contrat).v, [{ ...BOITE_V, alignSelf: 'stretch', size: { width: '{components.laboratoire.largeur}' } }]);
+
+  const tailles = await assemblerEnVerifiant(dessinerLaboratoire('deux-tailles'), 'deux-tailles');
   assert.deepEqual(enfantsPublies(tailles.contrat).v, [
-    { slot: 'cellule', figmaLayer: '.Cellule', optional: true },
-    { slot: 'voile', figmaLayer: '.Voile', optional: true },
+    { slot: 'cellule', figmaLayer: '.Cellule', piece: 'Cellule' },
+    { slot: 'voile', figmaLayer: '.Voile', piece: 'Voile' },
   ]);
 });
 
-test('aucune clé piece ne sort dans le contrat publié', async () => {
+test('le contrat publié porte les clés piece et pieces', async () => {
   for (const dessin of ['boite', 'slot-hote', 'icones', 'imbrique', 'deux-tailles'] as DessinLaboratoire[]) {
     const { contrat } = await analyser(dessinerLaboratoire(dessin));
-    assert.equal(/"piece"/.test(JSON.stringify(contrat)), false, dessin);
-    assert.equal(contrat.pieces, undefined, dessin);
+    assert.equal(/"piece"/.test(JSON.stringify(contrat)), true, dessin);
+    assert.ok(contrat.pieces, dessin);
   }
 });

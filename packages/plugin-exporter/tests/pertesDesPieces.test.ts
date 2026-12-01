@@ -16,7 +16,7 @@ import type { Contract, ContractDiagnostic } from '@ucm-kit/core/format';
 import { dessinerLaboratoire, dessinerUnePieceALargeurAbsente, type DessinLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
 import { calqueDe, idDeCopie } from '../../plugin-socle/tests/generateur/capacites';
 import type { DocumentGenere } from '../../plugin-socle/tests/generateur/types';
-import { assemblerEnVerifiant, assemblerLeDocument } from './aides/documentDuBanc';
+import { assemblerEnVerifiant, assemblerLeDocument, verifierLaPublicationInchangee } from './aides/documentDuBanc';
 import { constatsNonCouverts } from './aides/constatsDuDessin';
 
 const PERTE = 'UCM_PORTABLE_PROJECTION_WARNING';
@@ -208,22 +208,16 @@ test('dependance-exposee : la source d’une dépendance nomme son contrat ; la 
 
 // ---- Ce qui ne se publie pas ----------------------------------------------------------------------------------------------------------
 
-test('le rôle contradictoire d’une couleur d’aperçu ne se publie pas, ni celui du relevé 14.0 qui traverse la pièce', async () => {
+test('le rôle contradictoire d’une couleur d’aperçu ne se publie pas, ni celui du relevé de l’hôte qui traverse la pièce', async () => {
   const { contrat15, contrat } = await assembler(dessinerLaboratoire('apercu'), 'apercu');
-  const du14 = (contrat.meta.diagnostics as ContractDiagnostic[]).filter(({ message }) => /peint (un|ici le rôle)/.test(message));
-  assert.ok(du14.length >= 1, 'la 14.0 les publie');
+  const dePiece = (contrat.meta.diagnostics as ContractDiagnostic[]).filter(({ message }) => /peint (un|ici le rôle)/.test(message));
+  assert.ok(dePiece.length >= 1, 'la pièce dit les siens');
   const hote = diagnosticsDe(contrat15).filter(({ contractPath, message }) => !(contractPath ?? '').startsWith('pieces.') && /peint (un|ici le rôle)/.test(message));
   assert.deepEqual(hote, [], 'l’hôte n’en publie aucun : ses calques ne sont pas ceux de la pièce');
 });
 
-test('la 14.0 publiée garde sa forme après l’assemblage, sans pièce ni perte regroupée', async () => {
+test('la publication relue après l’assemblage est identique à celle d’avant, et le contrat publié est le contrat assemblé', async () => {
   for (const dessin of ['perte-regroupee', 'mode-efficace', 'slot-piece', 'echange-expose', 'selection-double', 'appariement'] as DessinLaboratoire[]) {
-    const { contrat, republie } = await assemblerLeDocument(dessinerLaboratoire(dessin));
-    delete contrat.meta.exportedAt;
-    delete republie.meta.exportedAt;
-    assert.deepEqual(republie, contrat, dessin);
-    assert.equal(contrat.meta.contractVersion, '14.0', dessin);
-    assert.equal('pieces' in contrat, false, dessin);
-    assert.equal((contrat.meta.diagnostics ?? []).some((d: ContractDiagnostic) => d.slotPath !== undefined || d.code !== PERTE && d.code !== 'UCM_EXPORT_NOTICE'), false, dessin);
+    verifierLaPublicationInchangee(await assemblerLeDocument(dessinerLaboratoire(dessin)), dessin);
   }
 });

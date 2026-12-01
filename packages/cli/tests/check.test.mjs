@@ -501,7 +501,7 @@ test("un constat du code sort en 1 et le terminal donne le fichier, la ligne et 
   }
 });
 
-test("check imprime la source de dépendance non vérifiée sans accepter la version 15", async () => {
+test("check imprime la source de dépendance non vérifiée d'un contrat 15.0, que la fenêtre de lecture accepte", async () => {
   const { CAS_CONFORMES } = await import("../../kit/tests/banc/cas-conformes.mjs");
   const document = CAS_CONFORMES.find((c) => c.id === "codex-Q-dependance-exposee").contrat();
   const racine = repoJouet({ composants: { Aurore: document } });
@@ -510,7 +510,7 @@ test("check imprime la source de dépendance non vérifiée sans accepter la ver
     assert.equal(code, 1);
     assert.match(tout, /Source de dépendance non vérifiée/);
     assert.match(tout, /pieces\.Coque\.props\.motif\.source/);
-    assert.match(tout, /contrat en 15\.0/);
+    assert.doesNotMatch(tout, /plus récent que ce kit/, 'la 15.0 est dans la fenêtre de lecture');
     assert.match(readFileSync(join(racine, "rapport.md"), "utf8"), /Source de dépendance non vérifiée/);
   } finally { rmSync(racine, { recursive: true, force: true }); }
 });

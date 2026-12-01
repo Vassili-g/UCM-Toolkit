@@ -156,21 +156,26 @@ function champsDuFormatEnClair() {
       }
     }
   }
-  const champs14 = [...trouves].map((nom) => {
+  const champsDeTypes = [...trouves].map((nom) => {
     const [type, ...reste] = nom.split(".");
     return PARENTS[type] ? `${PARENTS[type]}.${reste.join(".")}` : reste.join(".");
   });
   // Les identifiants 15.0 sont des chaînes libres, hors du relevé des littéraux de types.ts.
-  const schema14 = lireLeSchema();
-  const schema15 = lireLeSchema("15.0");
+  const schema = lireLeSchema();
   const scalaire = (type) => [type.type].flat().some((nature) => ["string", "boolean", "number"].includes(nature))
     || (type.items && scalaire(type.items))
     || (typeof type.additionalProperties === "object" && scalaire(type.additionalProperties))
     || (type.anyOf ?? []).some(scalaire);
-  const nouveaux = Object.entries(schema15.definitions).flatMap(([nom, definition]) => Object.entries(definition.properties ?? {})
-    .filter(([champ, type]) => !schema14.definitions[nom]?.properties?.[champ] && scalaire(type))
-    .map(([champ]) => nom === "PieceSource" ? `source.${champ}` : champ));
-  return [...champs14, ...nouveaux];
+  // Les définitions que la 15.0 a ajoutées au schéma, et les deux champs qu'elle a ajoutés à des définitions plus anciennes.
+  const DEFINITIONS_DE_LA_15 = ["PieceEntry", "PieceReference", "PieceSource", "PieceSample"];
+  const CHAMPS_AJOUTES_EN_15 = [["ChildStructure", "piece"], ["ContractDiagnostic", "slotPath"]];
+  const nouveaux = [
+    ...DEFINITIONS_DE_LA_15.flatMap((nom) => Object.entries(schema.definitions[nom].properties)
+      .filter(([, type]) => scalaire(type))
+      .map(([champ]) => nom === "PieceSource" ? `source.${champ}` : champ)),
+    ...CHAMPS_AJOUTES_EN_15.filter(([nom, champ]) => scalaire(schema.definitions[nom].properties[champ])).map(([, champ]) => champ),
+  ];
+  return [...champsDeTypes, ...nouveaux];
 }
 
 test("L3 : chaque champ du format qui admet une valeur en clair est publié ou hors famille, et chaque entrée désigne un champ réel", () => {

@@ -15,7 +15,7 @@ test('le script lance le banc sur un petit nombre de tirages et écrit son rappo
     const { resultat, texte } = await executerLeBanc(['--graine', '7', '--nombre', '12'], dossier);
     assert.equal(resultat.graine, 7);
     assert.equal(resultat.nombre, 12);
-    assert.equal(resultat.juges + resultat.attenduEn15.length, 12);
+    assert.equal(resultat.juges, 12);
     assert.equal(resultat.enEcart.length, 0);
     assert.equal(readFileSync(join(dossier, 'rapport.txt'), 'utf8'), texte);
     assert.equal(JSON.parse(readFileSync(join(dossier, 'rapport.json'), 'utf8')).nombre, 12);

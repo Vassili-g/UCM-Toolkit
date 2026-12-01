@@ -40,14 +40,13 @@ export const ENTREES_PROTEGEES: readonly string[] = [
   // Un état sans déclencheur (l'état par défaut) vaut `{}`. Le retirer
   // retirerait l'état, que `precedence` cite encore.
   'stateModel.states.*',
-  // Une taille dont Figma ne relie aucune dimension vaut `{}`. Le retirer
-  // retirerait la taille de la liste de celles que le composant expose.
-  'structure.sizes.*',
   // Une clé de peinture sans cible vaudrait `[]` ; la clé nomme la couleur.
   'viewPaintPlacements.*.fills.*',
   'viewPaintPlacements.*.strokes.*',
   // Le chemin `[]` d'un usage d'effet désigne la racine : c'est une adresse.
   'viewEffects.*.slotPath',
+  // L'adresse vide d'une perte regroupée désigne la racine de la vue (FORME-CONTRAT-15, §2.1).
+  'meta.diagnostics.slotPath',
   // Les sept suivantes ne sont jamais vides en pratique : `compactVariants`
   // ne catalogue pas une partie vide, et un axe sans valeur n'existe pas. Elles
   // sont protégées quand même : leur clé est citée ailleurs, par

@@ -250,10 +250,9 @@ test('le comparateur voit un calque manquant, un espacement changé et un texte 
   assert.deepEqual(comparer(attendu, renduLu(autreTexte, variant), []), [{ variant, identite: 'Label#0', champ: 'texte', attendu: 'Exemple', lu: 'Autre texte', normatif: false }]);
 });
 
-test('200 tirages à graine fixe : aucun écart non couvert sur les composants sans pièce, les pièces internes comptées à part', async () => {
+test('200 tirages à graine fixe : aucun écart non couvert, pièces internes comprises', async () => {
   const resultat = await lancerLeBanc({ graine: 1729, nombre: 200 });
-  assert.equal(resultat.juges + resultat.attenduEn15.length, 200);
-  assert.ok(resultat.attenduEn15.length > 0, 'le tirage contient des pièces internes, attendues en 15.0');
+  assert.equal(resultat.juges, 200);
   assert.deepEqual(resumerLeBanc(resultat).filter((l) => !l.startsWith('Banc des pièces') && !l.startsWith('Jugés')), [], 'aucun écart non couvert');
   assert.equal(resultat.enEcart.length, 0);
 });

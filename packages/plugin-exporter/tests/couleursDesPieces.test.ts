@@ -171,17 +171,17 @@ test('dans un fichier libre sans dossier désigné, un emplacement non remplacé
   assert.deepEqual(verdictsDe(jugerLesCouleursDesPieces(interne), GRIS.slice(1, -1)), { 'cellule-1': ['reelle'] });
 });
 
-// ---- La 14.0 ne change pas ---------------------------------------------------------------------------------------------------------
+// ---- La publication ne change pas ----------------------------------------------------------------------------------------------------
 
-test('la 14.0 publiée reste la même : l’assemblage et son jugement ne la touchent pas', async () => {
+test('la publication relue après l’assemblage et son jugement est identique à celle d’avant', async () => {
   for (const dessin of ['apercu', 'apercus-remplaces', 'apercu-sans-instance'] as DessinLaboratoire[]) {
     for (const options of [undefined, DOSSIER]) {
       const { contrat, republie } = await assemblerLeDocument(dessinerLaboratoire(dessin), options);
       delete contrat.meta.exportedAt;
       delete republie.meta.exportedAt;
       assert.deepEqual(republie, contrat, dessin);
-      assert.equal(contrat.meta.contractVersion, '14.0', dessin);
-      assert.equal('pieces' in contrat, false, dessin);
+      assert.equal(contrat.meta.contractVersion, '15.0', dessin);
+      assert.equal('pieces' in contrat, true, dessin);
     }
   }
 });

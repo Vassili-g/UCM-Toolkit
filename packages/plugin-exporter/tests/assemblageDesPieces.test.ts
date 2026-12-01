@@ -2,7 +2,7 @@
  * L'assemblage du contrat 15.0 d'un hôte à pièces (P22, case 5.3, FORME-CONTRAT-15 §2.1 à §2.4, §2.7 pour les clés, §5.2 et F28).
  *
  * `assemblerEn15` range l'hôte à la racine, une entrée de `pieces` par pièce citée et un renvoi par occurrence, dans les mêmes
- * catalogues. Le contrat reste interne tant que la 14.0 est publiée : chaque test lit aussi la sortie 14.0 du même document.
+ * catalogues. `publierLeContrat` publie ce contrat : chaque test lit aussi la sortie publiée du même document.
  *
  * Les dessins sont ceux des laboratoires, aux noms inventés ; aucun contrat commité. Le jugement des couleurs d'une pièce (5.4), le
  * routage des icônes d'une dépendance (5.5), les règles des pièces (5.6) et les pertes (5.10) ne sont pas de ce lot : les contrats
@@ -19,7 +19,7 @@ import { dessinerLaboratoire, peintureLaboratoire, type DessinLaboratoire } from
 import { calqueDe, idDeCopie, poserUnCalque } from '../../plugin-socle/tests/generateur/capacites';
 import { actualiserInventaires, actualiserLesCouleurs, alias } from '../../plugin-socle/tests/generateur/modele';
 import type { DocumentGenere } from '../../plugin-socle/tests/generateur/types';
-import { analyserLeDocument, assemblerLeDocument } from './aides/documentDuBanc';
+import { analyserLeDocument, assemblerLeDocument, verifierLaPublicationInchangee } from './aides/documentDuBanc';
 
 /** Les cinq dessins que le critère de fin 3 du lot nomme : chacun passe le schéma 15.0 et les refus des pièces. */
 const DESSINS_VALIDES: DessinLaboratoire[] = ['boite', 'imbrique', 'deux-expositions', 'apercu', 'slot-hote'];
@@ -66,14 +66,11 @@ for (const dessin of DESSINS_VALIDES) {
   });
 }
 
-test('l’assemblage ne touche pas la 14.0 : la publication relue après l’assemblage est identique à celle d’avant', async () => {
+test('le contrat publié est le contrat assemblé, et la publication relue après l’assemblage est identique à celle d’avant', async () => {
   for (const dessin of ['boite', 'imbrique', 'deux-expositions', 'slot-piece', 'liaison'] as DessinLaboratoire[]) {
-    const { contrat, republie } = await assembler(dessinerLaboratoire(dessin));
-    delete contrat.meta.exportedAt;
-    delete republie.meta.exportedAt;
-    assert.deepEqual(republie, contrat, dessin);
-    assert.equal(contrat.meta.contractVersion, '14.0', dessin);
-    assert.equal('pieces' in contrat, false, dessin);
+    const resultat = await assembler(dessinerLaboratoire(dessin));
+    verifierLaPublicationInchangee(resultat, dessin);
+    assert.equal('pieces' in resultat.contrat, true, dessin);
   }
 });
 
@@ -213,8 +210,8 @@ test('la vue d’une occurrence porte les icônes que la pièce déclare, aux sl
 
 test('le contenu d’un SLOT que l’hôte remplit n’entre ni dans la vue, ni dans la feuille, ni dans les dépendances de l’occurrence', async () => {
   const { interne, contrat, contrat15 } = await assembler(dessinerLaboratoire('slot-piece'));
-  assert.ok(JSON.stringify(contrat).includes('components.laboratoire.impose'), 'la 14.0 garde le contenu du SLOT');
-  assert.equal(JSON.stringify(contrat15).includes('components.laboratoire.impose'), false, 'la 15.0 le coupe');
+  assert.equal(JSON.stringify(contrat).includes('components.laboratoire.impose'), false, 'le contrat publié coupe le contenu du SLOT');
+  assert.equal(JSON.stringify(contrat15).includes('components.laboratoire.impose'), false, 'le contrat assemblé le coupe');
   const renvois = [...interne.pourLaPublication.renvoisDesPieces.values()].flat();
   const [rempli, vide] = renvois;
   assert.equal(rempli.pertes.length, 1);
@@ -348,9 +345,8 @@ function avecDeuxFonds(doc: DocumentGenere): DocumentGenere {
 
 test('une clé de la pièce ne s’allonge pas à cause d’une couleur de l’hôte, et celle de l’hôte non plus', async () => {
   const { contrat, contrat15 } = await assembler(avecDeuxFonds(dessinerLaboratoire('boite')));
-  // En 14.0, la feuille du variant de l'hôte réunit les deux couleurs : elles s'allongent.
-  assert.deepEqual(Object.keys(contrat.variants[0].tokens).filter((cle) => cle.endsWith('fond')).sort(), ['hote.fond', 'piece.fond']);
-  // En 15.0, chaque entrée décide ses clés sur ses propres feuilles.
+  // Chaque entrée décide ses clés sur ses propres feuilles, dans le contrat publié comme dans le contrat assemblé.
+  assert.deepEqual(contrat.variants[0].tokens, { fond: '{components.laboratoire.hote.fond}' });
   assert.deepEqual(contrat15.variants[0].tokens, { fond: '{components.laboratoire.hote.fond}' });
   const entree = contrat15.pieces.Cellule;
   assert.equal(entree.variants[0].tokens.fond, '{components.laboratoire.piece.fond}');

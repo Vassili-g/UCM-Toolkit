@@ -1677,7 +1677,7 @@ test("une source de dépendance non vérifiée se dit sans changer le verdict de
   const { contratSigne15 } = await import("./banc/contrats-15.mjs");
   const hote = CAS_CONFORMES.find((c) => c.id === "codex-Q-dependance-exposee").contrat();
   const seul = verdict({ composants: { Aurore: { contrat: hote } } });
-  assert.equal(seul.bilans[0].version.verdict, "recent");
+  assert.equal(seul.bilans[0].version, null, "la 15.0 est dans la fenêtre de lecture");
   assert.deepEqual(seul.bilans[0].sourcesNonVerifiees, ["pieces.Coque.props.motif.source"]);
   assert.match(seul.rapport, /Source de dépendance non vérifiée/);
   assert.match(seul.rapport, /pieces\.Coque\.props\.motif\.source/);

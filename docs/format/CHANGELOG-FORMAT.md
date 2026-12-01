@@ -16,7 +16,7 @@ plage. Tout écart hors plage est refusé dans les deux sens, parce que le geste
 correctif n'appartient pas à la même personne : un contrat plus ancien se répare
 par un réexport, un contrat plus récent par une adaptation des lecteurs.
 
-**La version courante est la 14.0**, et `CONTRACT_VERSION`
+**La version courante est la 15.0**, et `CONTRACT_VERSION`
 (`packages/kit/src/format/version.ts`) en est le seul endroit où elle s'écrit.
 Une plage ouverte chez un consommateur reste un choix explicite et
 **temporaire** : la laisser survivre à sa migration ferait rentrer en silence un
@@ -278,6 +278,49 @@ opacité, ni conteneur sans auto layout.
 ### Défaut d'une prop instance-swap
 
 Classe 4, appliquée à une valeur. Le `default` d'une prop `instance-swap` porte le nom du composant choisi par défaut, celui de son component set s'il en a un. Il portait l'identifiant du composant dans Figma, comme `12:345`, qu'aucun code ne sait rendre. Le champ garde son nom, son type et sa place. La version reste 14.0 : aucun contrat 14.0 n'était diffusé, ni dans le repository de recette ni dans les fixtures du kit, et le corpus se réexporte avant usage. Un lecteur reconnaît l'ancienne forme à ses deux nombres séparés par `:`.
+
+---
+
+## 15.0
+
+Le contrat décrit en entier les pièces internes que l'hôte pose : chaque pièce a
+son entrée, chaque occurrence son renvoi, et l'hôte s'arrête à l'instance. Les
+dimensions se lisent dans la vue exacte de chaque variante.
+
+1. **`pieces`, le slot `piece`, les renvois, `source` d'une prop exposée,
+   `samples[].pieces` et `slotPath` d'une perte regroupée.** Classe 2, ajout
+   qui change la résolution d'une vue : un lecteur 14.0 qui les ignore rend vide
+   le slot d'une pièce. `pieces` range une entrée par pièce citée, `piece` nomme
+   cette entrée sur le slot de l'hôte, et chaque variante de l'hôte garde un
+   renvoi par occurrence (`ContractVariant.pieces`). Une seconde instance exposée
+   d'une même pièce donne à ses props une clé préfixée.
+2. **Un hôte à pièces ne porte plus ce que ses pièces portent.** Classe 3 : le
+   slot de `.sizeWrapperButton` passe de `label` à `sizewrapperbutton` ;
+   `icons`, `variants[].tokens` et `variants[].bindings` quittent la racine d'un
+   hôte dont la pièce les porte (Button) ; un composant qui posait à plat les
+   props, les couleurs et les dépendances d'une pièce n'en garde que les props
+   qu'il expose, et ses dépendances sont celles de ses entrées. Au réexport,
+   Button garde toutes ses clés de props.
+3. **`structure.sizes` disparaît du format.** Classe 4 : les dimensions se lisent
+   dans les vues exactes de chaque variante, résolues dans la pièce quand
+   `source` y mène. `composes` absent à la racine ne dit plus « aucune dépendance »
+   pour un hôte à pièces. Un `contractPath` égal à `variants` ou à
+   `pieces.<P>.variants` vise toutes les variantes dont la vue contient le
+   `slotPath` de la perte.
+
+Au réexport, avertissent en plus de ce que la 14.0 disait : un calque dont le
+miroir, le cisaillement, le `scaleFactor`, la contrainte `scale`, un `TEXT_PATH` ou un
+`TRANSFORM_GROUP` n'est pas publié, un mode de variables forcé qui change le
+rendu, un contour ou une ombre que le contrat omet, et les pertes que le
+regroupement range à l'adresse de la pièce. La couleur d'aperçu d'une pièce ne
+se publie pas : seule l'occurrence qui la repeint la porte.
+
+La fenêtre de lecture porte la 14.0 et la 15.0. Le code de Button et de Groupe
+s'adapte à la recette (case 11.5 du plan de P22).
+
+**Ce qui ne change pas** : les champs de la 14.0 gardent leur nom et leur forme.
+Un contrat 15.0 sans pièce est celui de la 14.0, à `meta.contractVersion` près
+et sans `structure.sizes`.
 
 ---
 

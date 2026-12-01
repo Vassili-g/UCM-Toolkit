@@ -125,6 +125,8 @@ const setDuWrapper = (() => {
       'Property 1': { type: 'VARIANT', variantOptions: tailles, defaultValue: 'Medium' },
     },
   });
+  // Le set vit sur la page du composant : une pièce interne s'analyse sur sa page (§2.1 de la forme 15.0).
+  Object.defineProperty(set, 'parent', { get: () => (globalThis as { figma?: { currentPage?: unknown } }).figma?.currentPage ?? null });
   return set;
 })();
 
@@ -147,10 +149,17 @@ function wrapper(texteVisible: boolean, maitre: ReturnType<typeof maitreDuGlyphe
   });
 }
 
-/** Le calque absolu posé à côté du wrapper, fait de deux rectangles en `SCALE`. */
-function overlay() {
+/** Le maître de l'overlay : une pièce interne posée sur la page du composant, qu'une analyse relit (§2.1 de la forme 15.0). */
+const maitreDeLOverlay = (() => {
+  const maitre = node('COMPONENT', '.Overlay', rectanglesDeLOverlay(), { layoutMode: 'NONE', componentPropertyDefinitions: {}, width: 80, height: 32 });
+  Object.defineProperty(maitre, 'parent', { get: () => (globalThis as { figma?: { currentPage?: unknown } }).figma?.currentPage ?? null });
+  return maitre;
+})();
+
+/** Les deux rectangles en `SCALE` que l'overlay pose, dans l'instance de l'hôte comme dans le dessin de la pièce. */
+function rectanglesDeLOverlay() {
   const enScale = { horizontal: 'SCALE', vertical: 'SCALE' };
-  return node('INSTANCE', 'Overlay', [
+  return [
     node('RECTANGLE', 'Mask', [], {
       isMask: true, constraints: enScale, width: 80, height: 32, ...peintureLiee(),
       boundVariables: { fills: [alias('fond')] },
@@ -159,8 +168,13 @@ function overlay() {
       constraints: enScale, cornerRadius: 100, width: 32, height: 32, ...peintureLiee(),
       boundVariables: { fills: [alias('fond')] },
     }),
-  ], {
-    getMainComponentAsync: async () => ({ type: 'COMPONENT', id: 'maitre-overlay', name: '.Overlay' }),
+  ];
+}
+
+/** Le calque absolu posé à côté du wrapper, fait de deux rectangles en `SCALE`. */
+function overlay() {
+  return node('INSTANCE', 'Overlay', rectanglesDeLOverlay(), {
+    getMainComponentAsync: async () => maitreDeLOverlay,
     layoutPositioning: 'ABSOLUTE',
     constraints: { horizontal: 'MIN', vertical: 'MIN' },
     layoutSizingHorizontal: 'FIXED',
@@ -376,11 +390,12 @@ async function exporterLeScenario(leGlyphe: Glyphe = 'sans-regles') {
 test('le scénario du composant réel passe les lois, et seules les familles corrigées se taisent', async () => {
   const { resultat, contrat, comptes } = await exporterLeScenario();
 
-  // Le plugin, `meta.diagnostics` et la demande de fusion lisent la même liste.
-  assert.deepEqual(
-    contrat.meta.diagnostics.map((diagnostic: { message: string }) => diagnostic.message),
-    resultat.warnings,
-  );
+  // Le plugin, `meta.diagnostics` et la demande de fusion lisent la même liste pour l'hôte. Une perte regroupée du contrat ajoute
+  // « Dans N variantes. » à la ligne de l'interface (§2.11 de la forme 15.0), et chaque pièce publie les siennes à son adresse.
+  const diagnostics = contrat.meta.diagnostics as Array<{ message: string; contractPath?: string }>;
+  const deLHote = diagnostics.filter(({ contractPath }) => !(contractPath ?? '').startsWith('pieces.'));
+  assert.deepEqual(deLHote.map(({ message }) => message.replace(/ Dans \d+ variantes\.$/, '')), resultat.warnings);
+  assert.ok(diagnostics.some(({ contractPath }) => (contractPath ?? '').startsWith('pieces.Overlay')), 'la pièce publie ses pertes à son adresse');
   for (const [famille, lignes] of Object.entries(comptes) as Array<[Famille, number]>) {
     if (CORRIGEES.has(famille)) {
       assert.equal(lignes, 0, `la famille « ${famille} » sort encore`);
@@ -427,14 +442,15 @@ test('l’ombre des racines se publie par son style d’effets, et sa couleur sa
 
 test('le cadre sans auto layout place ses calques et avertit toujours, une fois', async () => {
   const { contrat, comptes } = await exporterLeScenario();
-  const overlay = Object.values(contrat.viewStructures as Record<string, {
-    children?: Array<{ figmaLayer?: string; children?: Array<{ position?: string }> }>;
-  }>).flatMap((vue) => vue.children ?? []).find((enfant) => enfant.figmaLayer === 'Overlay');
+  // L'overlay est une pièce : l'hôte s'arrête à son slot, et ses deux calques se placent dans la vue de la pièce.
+  const racines = Object.values(contrat.viewStructures as Record<string, { children?: Array<{ position?: string }> }>);
+  const hote = racines.flatMap((vue) => (vue.children ?? []) as Array<{ figmaLayer?: string; piece?: string }>).find((enfant) => enfant.figmaLayer === 'Overlay');
 
   assert.equal(comptes.cadreSansAutoLayout, 1);
   // En `Scale`, le parent décide des deux axes : aucune variable n'est réclamée.
   assert.equal(comptes.dimensionSousContrainte, 0);
-  assert.deepEqual(overlay?.children?.map((enfant) => enfant.position), ['absolute', 'absolute']);
+  assert.equal(hote?.piece, 'Overlay');
+  assert.ok(racines.some((vue) => JSON.stringify((vue.children ?? []).map((enfant) => enfant.position)) === '["absolute","absolute"]'), 'la vue de la pièce place ses deux calques');
 });
 
 test('l’opacité sans variable dit une ligne pour le calque et une pour les variants', async () => {

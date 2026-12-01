@@ -11,7 +11,7 @@
  *
  * Un calque d'une variante de l'hôte ou d'une pièce, hors occurrence, suit la même règle (lot 5.11b). Les variantes de l'hôte sont
  * toutes publiées, et une pièce publie les siennes, que l'hôte les pose ou non.
- * La perte se range alors dans `pertesEn15Seulement` de l'analyse, que la 14.0 et l'interface ne lisent pas.
+ * La perte se range alors dans `warnings` et `projectionWarnings` de l'analyse : l'interface la montre, et le contrat la publie.
  */
 import type { ResultatInterne } from '../analyse/resultat';
 import { avecArretAuxPieces, getAllNodes, sansLArretDe } from './exportableNodes';
@@ -133,7 +133,7 @@ async function modeEfficace(
 
 /**
  * Les pertes de mode des calques propres d'une analyse : ceux de chaque variante (la pièce publie toutes les siennes, posées ou non),
- * hors des instances de pièce, dont l'occurrence porte la perte. Elles rejoignent `pertesEn15Seulement`, avec leur point et leurs calques.
+ * hors des instances de pièce, dont l'occurrence porte la perte. Elles rejoignent `warnings` et `projectionWarnings`, avec leur point et leurs calques.
  */
 async function poserLesModesDesVariantes(
   analyse: Analyse,
@@ -169,7 +169,8 @@ async function poserLesModesDesVariantes(
   for (const [message, point] of partiesDe(canal)) if (!parties.has(message)) parties.set(message, point);
   for (const message of messages) {
     localisations.set(message, [...new Set([...(localisations.get(message) ?? []), ...(deLaPerte.get(message) ?? [])])]);
-    if (!analyse.pertesEn15Seulement.includes(message)) (analyse.pertesEn15Seulement as string[]).push(message);
+    if (!analyse.warnings.includes(message)) analyse.warnings.push(message);
+    (analyse.projectionWarnings as Set<string>).add(message);
   }
 }
 

@@ -16,7 +16,7 @@ import {
 } from './extractLayout';
 import type { PlacedDependencies } from './extractLayout';
 import type { PublishedNodePaths } from './extractLayout';
-import { extractSizeDimensions, findSizeRepresentatives } from './extractSizes';
+import { findSizeRepresentatives } from './extractSizes';
 import { extractVariantTokens, getSlotTokens } from './extractVariantTokens';
 import { couleursDesDependances, joindreLesCouleursDesDependances } from './extractSlotTokens';
 import type { PerteDePeinture } from './extractSlotTokens';
@@ -24,7 +24,7 @@ import type { VariantPaintNodeIds, VariantTokenLeaves } from './extractVariantTo
 import { extractVariantTypography, textSlots } from './extractVariantTypography';
 import { extractEffectStyles } from './effectStyles';
 import type { EffectCarrier } from './effectStyles';
-import { electSizeVariantLayoutNodes, electVariantLayoutNodes } from './layoutNodes';
+import { electVariantLayoutNodes } from './layoutNodes';
 import { declarerLesImbriquesSansRegles } from './imbriques';
 import type { ReleveDesImbriques } from './imbriques';
 import { declarerLesRacinesDeVariants, pousserSansNode } from './localisation';
@@ -38,7 +38,6 @@ import type {
   EffectStyleDefinition,
   EffectStyleUse,
   ExtractedContractVariant,
-  SizeDimensions,
   TextStyleDefinition,
   TextStyleUse,
   VariantPaintPlacements,
@@ -470,44 +469,16 @@ export async function extractStructure(
     }
   ));
 
-  // Dimensions par taille, pour couvrir big/medium/small et pas seulement la
-  // taille instanciée par défaut.
-  etape('structure.tailles');
-  let sizes: Record<string, SizeDimensions> | null = null;
-  for (const owner of sizeAxisOwners) {
-    // Un set sans axe de tailles n'a pas de représentants : on passe au suivant
-    // sans avoir rien élu ni rien signalé.
-    const representatives = findSizeRepresentatives(owner);
-    if (!representatives) continue;
-    // Les variants du wrapper n'appartiennent pas à la matrice et n'ont donc
-    // pas encore de node élu ; ceux du set sélectionné gardent celui de la
-    // matrice. L'élection reste dans `layoutNodes.ts`, ici comme ailleurs.
-    sizes = await extractSizeDimensions(
-      owner,
-      resolver,
-      warnings,
-      electSizeVariantLayoutNodes(representatives.values(), layoutNodes, warnings, composed),
-    );
-    if (sizes) break;
-  }
-
-  // Les dimensions géométriques ne vivent qu'à un endroit : `sizes` les porte
-  // toutes dès qu'un axe de tailles existe, sinon elles restent au niveau haut.
-  // La typographie a son propre catalogue et son arbre complet de variants.
+  // Les dimensions de chaque taille se lisent dans la vue exacte de ses variantes (15.0, §2.6) : aucune
+  // lecture par taille n'est refaite ici. La typographie a son propre catalogue et son arbre complet de variants.
   const { gap, rowGap, columnGap, padding, radius, ...slots } = layout;
-  const dimensions = sizes
-    ? { sizes }
-    : {
-      ...(gap ? { gap } : {}),
-      ...(rowGap ? { rowGap } : {}),
-      ...(columnGap ? { columnGap } : {}),
-      ...(padding ? { padding } : {}),
-      ...(radius ? { radius } : {}),
-    };
-
   const structure: StructureDeReference = {
     ...slots,
-    ...dimensions,
+    ...(gap ? { gap } : {}),
+    ...(rowGap ? { rowGap } : {}),
+    ...(columnGap ? { columnGap } : {}),
+    ...(padding ? { padding } : {}),
+    ...(radius ? { radius } : {}),
     variantAxes: matrix.axes,
   };
 

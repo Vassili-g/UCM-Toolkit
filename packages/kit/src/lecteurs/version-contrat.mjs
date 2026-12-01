@@ -17,7 +17,7 @@ import { CONTRACT_VERSION } from "@ucm-kit/core/format";
  * `CONTRACT_VERSION` ne laisse jamais `ucm check` refuser les contrats du même
  * kit. La borne basse se déclare ici et se referme d'un cran à chaque montée.
  */
-export const VERSION_CONTRAT_MINIMALE = "13.0";
+export const VERSION_CONTRAT_MINIMALE = "14.0";
 export const VERSION_CONTRAT_MAXIMALE = CONTRACT_VERSION;
 
 /** Parse strictement une version de schéma `majeure.mineure`. */

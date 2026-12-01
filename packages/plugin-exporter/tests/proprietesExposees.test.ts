@@ -59,10 +59,11 @@ test('deux instances exposées du même set gardent chacune leur booléen', asyn
   assert.equal(diagnostics(contrat).some((d) => ECHEC.test(d.message) || /n’est pas exposée/.test(d.message)), false);
 });
 
-test('la projection 14.0 retire source et garde la version et les clés', async () => {
+test('le contrat publié porte la source des props exposées, sous la version 15.0 et les mêmes clés', async () => {
   const { contrat } = await analyser(exposerDeuxFoisPartout());
-  assert.equal(contrat.meta.contractVersion, '14.0');
-  for (const prop of Object.values(contrat.props) as object[]) assert.equal('source' in prop, false);
+  assert.equal(contrat.meta.contractVersion, '15.0');
+  assert.deepEqual(Object.keys(contrat.props).sort(), ['cellule2Voir', 'configuration', 'voir']);
+  for (const [cle, prop] of Object.entries(contrat.props) as Array<[string, object]>) assert.equal('source' in prop, cle !== 'configuration', cle);
 });
 
 test('l’ordre de l’arbre publié, pas celui de exposedInstances, désigne l’instance qui garde la clé', async () => {

@@ -16,8 +16,7 @@ import { remplacerLesRequetesPourLeBanc } from 'ucm-plugin-socle/src/composant/a
 import { elideContract } from 'ucm-plugin-socle/src/composant/contract/elideNeutrals';
 import { calculerLAnalyse, type ResultatInterne } from 'ucm-plugin-socle/src/composant/analyse/resultat';
 import { publierLeContrat } from 'ucm-plugin-socle/src/composant/contract/publication';
-import { projeterEn14 } from 'ucm-plugin-socle/src/composant/contract/propertySurface';
-import { publierAvant } from '../../../plugin-socle/tests/aides/cheminAvantLaPublication';
+import { assemblerEn15 } from 'ucm-plugin-socle/src/composant/contract/assemblageDesPieces';
 import { dansUnePorteeDAnalyse, desactiverLaPorteePourLeBanc } from 'ucm-plugin-socle/src/composant/contract/porteeDAnalyse';
 import { modeleDEtatsAvant, modeleDeProprietesAvant } from '../../../plugin-socle/tests/aides/cheminAvantLesRequetes';
 
@@ -105,44 +104,43 @@ export async function verifierLeResultatInterne(sortie: ComponentExport, context
 
   const contrat = JSON.parse(sortie.content);
   const lisible = JSON.parse(JSON.stringify(
-    elideContract({ props: projeterEn14(interne.props), stateModel: interne.stateModel, intent: interne.rules.intent }, []),
+    elideContract({
+      props: { ...interne.props, ...interne.pourLaPublication.iconesEn15.props },
+      stateModel: interne.stateModel,
+      intent: interne.rules.intent,
+    }, []),
   ));
   assert.deepEqual(
     { props: contrat.props, stateModel: contrat.stateModel, intent: contrat.intent },
     { props: lisible.props, stateModel: lisible.stateModel, intent: lisible.intent },
     `${contexte} : props, stateModel et intention du contrat`,
   );
+  // Une note d'export publiée est un message de l'analyse ; une perte peut aussi venir des renvois, que l'analyse ne dit pas.
+  const diagnostics: Array<{ code: string; message: string }> = contrat.meta.diagnostics ?? [];
+  const messages = new Set(interne.warnings);
   assert.deepEqual(
-    contrat.meta.diagnostics.map((diagnostic: { code: string; message: string }) => [diagnostic.code, diagnostic.message]),
-    interne.warnings.map((message) => [
-      interne.projectionWarnings.has(message) ? 'UCM_PORTABLE_PROJECTION_WARNING' : 'UCM_EXPORT_NOTICE',
-      message,
-    ]),
-    `${contexte} : codes de diagnostic`,
+    diagnostics.filter(({ code, message }) => code === 'UCM_EXPORT_NOTICE' && !messages.has(message)),
+    [],
+    `${contexte} : une note publiée que l'analyse ne dit pas`,
   );
   assert.equal(
     contrat.meta.coverage.portable,
-    interne.projectionWarnings.size > 0 ? 'partial' : 'complete',
+    diagnostics.some(({ code }) => code !== 'UCM_EXPORT_NOTICE') ? 'partial' : 'complete',
     `${contexte} : couverture portable`,
   );
 }
 
 /**
- * Publie un même résultat interne avec `publierLeContrat` et avec la copie de
- * l'ancienne publication (`cheminAvantLaPublication.ts`), puis compare les deux
- * `ComponentExport` : contrat hors date, messages, parties, localisations et
- * imbriqués, dans l'ordre.
+ * Publie un même résultat interne avec `publierLeContrat`, puis assemble le contrat 15.0 de ce résultat avec la même identité :
+ * le contrat publié est le contrat assemblé, au caractère près, hors date.
  */
 export async function verifierLaPublication(contexte: string): Promise<void> {
   await dansUnePorteeDAnalyse({}, async () => {
     const interne = await calculerLAnalyse(async () => {}, getSelectedComponent(), figma.currentPage);
     const nouveau = await publierLeContrat(interne, async () => {}, () => {});
-    const avant = await publierAvant(interne, async () => {}, () => {});
-    assert.deepEqual(
-      sortieComparable(nouveau),
-      sortieComparable(avant),
-      `${contexte} : la publication de publierLeContrat diffère de l'ancienne publication`,
-    );
+    const { diagnostics: _diagnostics, coverage: _couverture, ...meta } = JSON.parse(nouveau.content).meta;
+    const assemble = await assemblerEn15(interne, meta);
+    assert.deepEqual(JSON.parse(nouveau.content), JSON.parse(JSON.stringify(assemble)), `${contexte} : le contrat publié diffère du contrat assemblé`);
   });
 }
 
