@@ -20,6 +20,9 @@ rien.
 3. Pour chaque échec, relève le premier message d'erreur utile : le nom du
    test, le fichier et la ligne, le message. Si la sortie montre plusieurs
    échecs, compte-les et relève les trois premiers.
+4. Une sortie de plus de 50 lignes s'écrit dans un fichier de `_local/` ; lis
+   seulement son bilan et les blocs des échecs. Chaque appel d'outil rejoue le
+   contexte déjà lu.
 
 ## Vérifications standard
 

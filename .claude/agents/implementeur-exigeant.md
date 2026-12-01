@@ -42,6 +42,15 @@ avec des agents ».
 - Tu ne crées pas de branche, tu ne commites pas et tu ne pousses pas.
   L'agent principal relit et commite.
 
+## Économie de contexte
+
+Chaque appel d'outil rejoue tout le contexte déjà lu : un contexte court coûte moins à chaque tour.
+
+- Un document de plus de 300 lignes se lit par ses lignes utiles (`rg -n`, puis lecture ciblée), jamais en entier.
+- Une commande dont la sortie dépasse 50 lignes écrit dans un fichier de `_local/` ; lis seulement son bilan (`# pass`, `# fail`, titres des rouges).
+- Lance les tests du paquet touché pendant le lot, et la vérification complète une seule fois, à la fin.
+- Ne relis pas un fichier que tu viens d'écrire.
+
 ## Avant de rendre
 
 Lance `npm run agents:diff` : il donne les vérifications des paquets touchés
