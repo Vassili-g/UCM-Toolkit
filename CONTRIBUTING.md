@@ -232,6 +232,18 @@ Dans une phrase française, « property » s’écrit « propriété » : « la 
 `Size` ». Le type de Figma garde son nom anglais : `Instance swap`, variant
 property.
 
+Un intitulé de Figma reste en anglais dans tous les plugins, socle et Exporter compris : fill, stroke, layer, library, blend mode, mask, slot. Les notions des composants internes s'écrivent ainsi au designer :
+
+| Notion du code | Terme employé | | Notion du code | Terme employé |
+|---|---|---|---|---|
+| pièce interne | composant interne | | occurrence, renvoi | instance |
+| variante citée | variante utilisée | | composant hôte | composant contenant |
+| dépendance | composant référencé | | exposition | instance exposée |
+| perte | réglage non transmis | | mode forcé | mode de variables imposé |
+| couleur d'aperçu | couleur d'aperçu | | adresse dans le contrat | chemin du layer |
+
+Au développeur, une occurrence reste une « occurrence dans le code » et un renvoi reste un renvoi. Un nom de champ de l'API (`strokeCap`, `explicitVariableModes`, `INSTANCE_SWAP`, `SLOT`) ne s'affiche jamais : le message nomme le réglage tel que le panneau de Figma le montre. Une couleur d'aperçu qui ne demande aucun geste reste silencieuse.
+
 `fieldLabel()` dans `src/contract/nodeBindings.ts` tient cette table pour les
 propriétés Figma citées dans un message ; les libellés passés à `resolveField()`
 suivent la même règle. Aucune couche de remplacement : la traduction se fait à
