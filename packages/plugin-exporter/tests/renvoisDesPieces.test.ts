@@ -10,10 +10,9 @@ import type { ChildStructure } from '@ucm-kit/core/format';
 import type { RenvoiDePiece } from 'ucm-plugin-socle/src/composant/contract/renvoisDesPieces';
 import { dessinerLaboratoire, type DessinLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
 import { idDeCopie } from '../../plugin-socle/tests/generateur/capacites';
-import { analyserLeDocument, composantDuBanc, masqueeEnDur, masqueeParUneProp, sousUnCadre } from './aides/documentDuBanc';
+import { analyserLeDocument, composantDuBanc, masqueeEnDur, masqueeParUneProp, piece, renvoisDe, sousUnCadre } from './aides/documentDuBanc';
 
-type Analyse = Awaited<ReturnType<typeof analyserLeDocument>>;
-type Interne = Analyse['interne'];
+type Interne = Awaited<ReturnType<typeof analyserLeDocument>>['interne'];
 
 /** Un renvoi sans la matière de sa vue : ce que le lot fixe est l'adresse, l'identité et la variante citée. */
 function resume(renvoi: RenvoiDePiece): unknown {
@@ -21,21 +20,6 @@ function resume(renvoi: RenvoiDePiece): unknown {
     slotPath: renvoi.slotPath, nodeId: renvoi.nodeId, piece: renvoi.piece, variant: renvoi.variant,
     ...(renvoi.pieces.length > 0 ? { pieces: renvoi.pieces.map(resume) } : {}),
   };
-}
-
-/** Les renvois du variant de ce nodeId. Un propriétaire qui ne pose aucune pièce n'a aucune entrée. */
-function renvoisDe(interne: Interne, nodeId: string): RenvoiDePiece[] {
-  const { matrix, renvoisDesPieces } = interne.pourLaPublication;
-  const entree = matrix.variants.find(({ component }) => component.id === nodeId);
-  assert.ok(entree, `variant ${nodeId}`);
-  return renvoisDesPieces.get(entree.component) ?? [];
-}
-
-/** L'analyse d'une pièce, par l'identifiant de son component set. */
-function piece(analyse: Analyse, id: string): Interne {
-  const trouvee = analyse.interne.pourLaPublication.pieces.get(id);
-  assert.ok(trouvee, `analyse de la pièce ${id}`);
-  return trouvee;
 }
 
 /** Les slots `piece` d'une structure 15.0, avec leur chemin, dans l'ordre de l'arbre. */

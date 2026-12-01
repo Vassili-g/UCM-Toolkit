@@ -120,13 +120,17 @@ Chaque variante porte un renvoi par slot `piece`, sous `pieces`. Cette règle va
 | `tokens` et `strokes` | feuilles effectives complètes, aux clés placées par cette vue |
 | `pieces` | renvois intérieurs complets de cette occurrence |
 
-Le moteur relève déjà un renvoi par slot `piece` de chaque variant de l'hôte et de chaque pièce, sur l'instance elle-même : `variant` est le maître que l'instance montre, échange compris, et un renvoi imbriqué cite la variante que l'instance imbriquée montre dans cette occurrence, non celle que le maître intermédiaire pose dans son propre variant. Ces renvois restent internes avec l'arbre 15.0. Ils portent la vue et les couleurs de l'occurrence, sans clé décidée, et pas encore `values`, la typographie, les effets ni les icônes de la vue.
+Le moteur relève déjà un renvoi par slot `piece` de chaque variant de l'hôte et de chaque pièce, sur l'instance elle-même : `variant` est le maître que l'instance montre, échange compris, et un renvoi imbriqué cite la variante que l'instance imbriquée montre dans cette occurrence, non celle que le maître intermédiaire pose dans son propre variant. Ces renvois restent internes avec l'arbre 15.0. Ils portent la vue et les couleurs de l'occurrence, sans clé décidée, puis `values` ; ils n'ont pas encore la typographie, les effets ni les icônes de la vue.
+
+Le moteur pose `values` après l'analyse de la pièce, dont il lui faut les clés publiques. Une clé par booléen ou échange de l'API de la pièce, propre ou venu d'une instance que la pièce expose, que ce slot l'expose ou non : la valeur est lue sur l'instance de l'occurrence et sur la copie de l'instance exposée. Un échange porte le nom du composant que l'instance liée place, et manque quand ce composant ne se lit pas. Un axe n'y entre jamais, ni une propriété TEXT. Une API sans booléen ni échange n'a pas de `values`.
 
 Un renvoi absent de `tokens` ne peint aucune couleur. Le lecteur ne lui prête jamais la feuille de la variante citée. Il lit ses renvois intérieurs dans `renvoi.pieces`. Les axes viennent des coordonnées de `renvoi.variant`. Le contenu TEXT reste indicatif dans les échantillons.
 
 Chaque valeur BOOLEAN ou INSTANCE_SWAP posée s'écrit aussi lorsqu'elle égale le défaut. Sans réglage par le code, le lecteur prend cette valeur posée. Le défaut de la propriété de l'hôte ne décrit pas la pose.
 
 Une liaison déplacée se joint par `"I" + parent.replace(/^I/, "") + ";" + enfant.replace(/^I/, "")`. L'enfant comprend le suffixe de sa définition. Cette jointure conserve un seul `I` initial dans les chaînes d'instances intérieures.
+
+Le moteur partage déjà les liaisons natives sur ce modèle, en interne. Celle d'une prop venue d'une instance exposée passe à la variante que le renvoi de cette instance cite, quand la liaison de cette variante, jointe à l'identifiant du renvoi, redonne l'identifiant exact de la 14.0. Sinon elle reste au propriétaire. Une liaison d'une prop du propriétaire lui reste toujours, même quand son calque est dans une pièce, avec son `figmaPath` complet. Un calque qu'une surcharge masque sans propriété sort de la vue de l'occurrence, sans valeur ni liaison.
 
 #### Résolution
 
