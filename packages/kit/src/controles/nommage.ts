@@ -481,6 +481,20 @@ export function estDuComposant(nom: string, jeu: string): boolean {
 }
 
 /**
+ * Un token est « du composant hôte » quand son chemin, relatif au dossier des composants, commence par le nom de l'hôte (F13) : c'est
+ * la seule définition, que l'Exporter et Architect appellent. `chemin` s'écrit avec `.` (token publié) ou `/` (nom de variable), dossier
+ * compris ; `dossier` est le chemin du dossier des composants, `components` dans un fichier UCM, la collection et le dossier que le
+ * designer désigne dans un fichier libre. Sans dossier désigné, aucun token n'est du composant (F17).
+ */
+export function estUnTokenDuComposantHote(chemin: string, hote: string, dossier: string | undefined): boolean {
+  if (dossier === undefined || hote === '') return false;
+  const segments = chemin.split(/[./]/);
+  const dossiers = dossier.split(/[./]/);
+  if (segments.length <= dossiers.length || dossiers.some((segment, rang) => formeReconnue(segment) !== formeReconnue(segments[rang]))) return false;
+  return estDuComposant(segments.slice(dossiers.length).join('/'), hote);
+}
+
+/**
  * Une liaison sans homologue dans le maître d'une dépendance posée, liée à un token de cette dépendance, vient de la dépendance et non
  * de l'hôte : C19, C20 et C59 la traitent comme une liaison `composant-principal`. Une surcharge prouvée (`instance`) reste jugée.
  */

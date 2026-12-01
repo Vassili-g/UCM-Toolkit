@@ -1963,8 +1963,11 @@ function clesPlaceesParLaVue(vue, cote) {
     .sort();
 }
 
-/** Axes qu'un renvoi peut faire changer : ceux que le propriétaire expose à ce slot, et l'axe d'états de la pièce. */
-function axesAtteignables(proprietaire, facade, slotPath) {
+/**
+ * Axes qu'un renvoi peut faire changer : ceux que le propriétaire expose à ce slot, et l'axe d'états de la pièce. Le moteur 15.0 l'appelle
+ * pour juger les couleurs d'une pièce (une occurrence peut montrer les variantes que ces axes atteignent) : une seule lecture.
+ */
+export function axesAtteignables(proprietaire, facade, slotPath) {
   const axes = new Map();
   const variantAxes = Array.isArray(facade?.structure?.variantAxes) ? facade.structure.variantAxes : [];
   for (const prop of Object.values(estObjet(proprietaire?.props) ? proprietaire.props : {})) {

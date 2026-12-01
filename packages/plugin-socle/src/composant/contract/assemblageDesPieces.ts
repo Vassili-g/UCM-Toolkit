@@ -14,8 +14,10 @@
  *   aucune de ses clés ;
  * - un style de texte ou d'effet de même clé et de même définition est un seul style, quel que soit le propriétaire qui l'emploie.
  *
- * Ce que le lot laisse à d'autres : le jugement des couleurs d'une pièce (une couleur d'aperçu se publie ici comme une couleur
- * réelle, 5.4), les icônes qu'une règle de l'hôte nomme dans une pièce (une définition dont le calque n'est dans aucune vue publiée
+ * Le jugement des couleurs d'une pièce (`jugementDesCouleurs.ts`, D2) passe avant les clés : une couleur d'aperçu n'entre ni dans
+ * une entrée ni dans un renvoi, une anomalie s'y publie sans diagnostic.
+ *
+ * Ce que le lot laisse à d'autres : les icônes qu'une règle de l'hôte nomme dans une pièce (une définition dont le calque n'est dans aucune vue publiée
  * est omise, 5.5), les règles de la pièce (5.6) et les pertes de l'hôte, des pièces et des occurrences (`meta.diagnostics` ne porte
  * que celles de l'hôte, 5.10).
  */
@@ -51,6 +53,8 @@ import { clesDesFeuilles, releverLesRoles, rolesParCleVides } from './colorKeys'
 import { CATALOGUES_DE_VUES, elideContractParEtapes, elideNeutralsParEtapes } from './elideNeutrals';
 import { avecArretAuxPieces } from './exportableNodes';
 import { paintLeaf, placementNodeIds, strokeLeaf } from './extractVariantTokens';
+import { jugerLesCouleursDesPieces } from './jugementDesCouleurs';
+import type { OptionsDeJugement } from './jugementDesCouleurs';
 import type { VariantTokenLeaves } from './extractVariantTokens';
 import { extractVariantSampleParEtapes } from './extractSamples';
 import { placedDependenciesFromTree } from './extractLayout';
@@ -60,6 +64,9 @@ import { calculerParTranches, respirerSiBesoin } from './porteeDAnalyse';
 import { diagnosticsDe } from './publication';
 import type { RenvoiDePiece } from './renvoisDesPieces';
 import { renderingSemanticsFor } from './semantics';
+
+/** Ce que l'assemblage reçoit en plus de l'analyse : le dossier des composants, quand il est désigné (jugement des couleurs, D2). */
+export type OptionsDAssemblage = OptionsDeJugement;
 
 /** La version que l'assemblage écrit : le kit publie encore la 14.0, et `CONTRACT_VERSION` ne bouge qu'à la case 5.9. */
 export const VERSION_DES_PIECES = '15.0';
@@ -139,6 +146,8 @@ type Contexte = {
   textes: Reunion<TextStyleDefinition>;
   effets: Reunion<EffectStyleDefinition>;
   proprietaireDe: ReadonlyMap<string, Proprietaire>;
+  /** Les feuilles des variantes de chaque pièce, sans leurs couleurs d'aperçu. */
+  feuillesJugees: ReadonlyMap<ComponentNode, VariantTokenLeaves>;
 };
 
 /** Le renvoi d'une occurrence tel que le contrat le publie : sa vue rangée dans les catalogues, ses couleurs aux clés de la pièce. */
@@ -211,18 +220,19 @@ async function variantsEn15(proprietaire: Proprietaire, contexte: Contexte): Pro
     const structure = component && extracted.structuresEn15.get(component);
     if (!component || !vue || !structure) throw new Error(`variante ${variant.nodeId} sans vue 15.0 (rang ${rang})`);
     const sample = await echantillonDeLaVariante(analyse, component, renvoisDesPieces.get(component) ?? []);
+    const feuille = contexte.feuillesJugees.get(component) ?? vue.feuille;
     variants.push({
       nodeId: variant.nodeId,
       figmaName: variant.figmaName,
       values: variant.values,
       structure,
-      tokens: paintLeaf(vue.feuille.paints, cles),
-      strokes: strokeLeaf(vue.feuille.strokes, cles),
+      tokens: paintLeaf(feuille.paints, cles),
+      strokes: strokeLeaf(feuille.strokes, cles),
       typography: remplacerLesStyles(vue.typographie, textes, contexte.textes),
       composes: placedDependenciesFromTree(structure.children ?? [], vue.placed),
       icons: await placerLesIcones(icons, structure, proprietaire.iconesPlacees),
       paintPlacements: paintPlacementsFromPaths(
-        placementNodeIds(vue.feuille, cles),
+        placementNodeIds(feuille, cles),
         extracted.cheminsEn15.get(component) as PublishedNodePaths,
       ),
       effects: remplacerLesStyles(vue.effets, effets, contexte.effets),
@@ -275,6 +285,7 @@ async function champsDuProprietaire(
 export async function assemblerEn15(
   hote: Analyse,
   meta: Omit<ContractMeta, 'diagnostics' | 'coverage'>,
+  options: OptionsDAssemblage = {},
 ): Promise<Contract> {
   const pieces = hote.pourLaPublication.pieces;
   const analyses = [hote, ...pieces.values()];
@@ -295,12 +306,14 @@ export async function assemblerEn15(
     }
   }
 
+  // Une couleur d'aperçu ne se publie nulle part : les clés se décident sur les feuilles jugées (D2, §2.7).
+  const { feuilles: feuillesJugees } = jugerLesCouleursDesPieces(hote, options);
   const proprietaires: Proprietaire[] = [];
   for (const analyse of analyses) {
     const cle = analyse === hote ? undefined : cleDe.get(analyse);
     if (analyse !== hote && cle === undefined) continue;
     const { matrix, extracted } = analyse.pourLaPublication;
-    const feuilles = matrix.variants.map(({ component }) => extracted.vuesEn15.get(component)?.feuille ?? { paints: [], strokes: [] });
+    const feuilles = matrix.variants.map(({ component }) => feuillesJugees.get(component) ?? extracted.vuesEn15.get(component)?.feuille ?? { paints: [], strokes: [] });
     for (const renvoi of cle === undefined ? [] : renvoisParCle.get(cle) ?? []) feuilles.push(renvoi.feuille);
     // Les clés d'une entrée se décident sur ses feuilles seules : une couleur de l'hôte n'en fait pas partie (§2.4).
     const cles = clesDesFeuilles(feuilles);
@@ -318,6 +331,7 @@ export async function assemblerEn15(
     textes: reunionVide(),
     effets: reunionVide(),
     proprietaireDe,
+    feuillesJugees,
   };
 
   // Un propriétaire à la fois : les renvois de ses variants se rangent avec leurs vues, puis ses variants et ses liaisons.

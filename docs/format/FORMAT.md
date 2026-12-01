@@ -138,7 +138,7 @@ Le moteur partage déjà les liaisons natives sur ce modèle, en interne. Celle 
 
 Le moteur assemble ensuite le contrat 15.0 de l'hôte, sans le publier : l'hôte à la racine, une entrée de `pieces` par pièce qu'un renvoi cite, un renvoi par occurrence, tous rangés dans les mêmes catalogues. Une vue, une définition de liaison ou un échantillon que deux propriétaires partagent garde la même clé. `nodeSuffix` d'une définition se décide sur toutes ses occurrences, hôte et pièces ensemble : une fin que seules les occurrences d'un propriétaire partagent ne se hisse pas. Les clés de couleur appartiennent à une entrée. L'hôte décide les siennes sur ses variantes, une pièce sur ses variantes et sur tous les renvois qui la citent : une couleur de l'hôte n'allonge aucune clé de la pièce, et `pieces.<P>.rendering.keyRoles` donne le rôle des clés de la pièce. Deux styles de texte ou d'effet de même clé et de même définition sont un seul style, et un catalogue ne garde que les styles qu'une vue cite.
 
-Cet assemblage laisse quatre choses aux lots suivants. Une couleur d'aperçu se publie comme une couleur réelle. Une règle `@icons` de l'hôte dont le calque n'est dans aucune vue de l'hôte est omise. La vue d'une occurrence se lit avec les noms d'icône de l'hôte, non avec ceux de la pièce : le slot d'un calque d'icône de la pièce peut y porter un autre nom que dans la variante citée. `meta.diagnostics` ne porte que les pertes de l'hôte.
+Cet assemblage laisse trois choses aux lots suivants. Une règle `@icons` de l'hôte dont le calque n'est dans aucune vue de l'hôte est omise. La vue d'une occurrence se lit avec les noms d'icône de l'hôte, non avec ceux de la pièce : le slot d'un calque d'icône de la pièce peut y porter un autre nom que dans la variante citée. `meta.diagnostics` ne porte que les pertes de l'hôte.
 
 #### Résolution
 
@@ -319,6 +319,8 @@ main sur un calque que l'extraction parcourt produit un avertissement et rend
 sans encre. Trois cas n'en produisent aucun, un paint masqué ou d'opacité nulle
 et un stroke d'épaisseur zéro ne peignent rien, et une peinture non unie relève
 du relevé des propriétés non portables.
+
+**Couleurs d'une pièce (15.0 préparée).** Le maître d'une pièce porte souvent un gris d'aperçu, que chaque occurrence repeint. Le moteur juge chaque couleur d'une variante de pièce à son emplacement : le chemin du calque publié, le champ (`fills` ou `strokes`) et le token. Un token du composant hôte (dossier des composants désigné, nom de l'hôte en premier segment) est une couleur réelle. Un autre token est d'aperçu quand au moins une occurrence peut montrer la variante et que chaque occurrence qui le peut repeint l'emplacement ; une couleur d'aperçu n'entre dans aucune entrée ni aucun renvoi. Une occurrence peut montrer la variante qu'elle cite, et celles qu'elle atteint par l'axe d'états de la pièce ou par un axe que son propriétaire expose à ce slot. Tout autre cas est une anomalie : elle se publie comme une couleur réelle et ne reçoit aucun diagnostic de perte, Architect seul la signale. Sans dossier désigné, aucun token n'est du composant : seul le repeint compte, et les autres emplacements se publient comme en 14.0. La 14.0 publiée ne juge rien.
 
 **Une clé que deux couleurs partagent s'allonge.** Deux calques d'un même
 variant dont les variables finissent par le même segment ne s'évincent pas : la

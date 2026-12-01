@@ -13,6 +13,7 @@ declare module "@ucm-kit/core/lecteurs/navigateur" {
     champsInvalidesDuContrat,
     RefusDePiece,
     refusDesPieces,
+    axesAtteignables,
     variantesDeLaPerteRegroupee,
     memeForme,
     versionAuMoins,

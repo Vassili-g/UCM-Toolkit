@@ -75,7 +75,7 @@ export type DessinLaboratoire =
   | 'collision-axe' | 'deux-expositions' | 'textes-differents' | 'textes-meme-valeur' | 'appariement'
   | 'bascule' | 'bascule-imposee' | 'bascule-commune' | 'intermediaire' | 'valeur-par-variant'
   | 'mode-inerte' | 'mode-efficace' | 'apercu' | 'glyphe' | 'piece-absente' | 'pose-arrivee' | 'axe-impose'
-  | 'axe-egal' | 'perte-regroupee' | 'exposition-interieure';
+  | 'axe-egal' | 'perte-regroupee' | 'exposition-interieure' | 'apercus-remplaces' | 'apercu-sans-instance' | 'apercu-poses-separees' | 'apercu-axe-expose';
 
 /** Un dessin neuf par appel. Les variantes non posées restent dans le document, avec leurs propres calques. */
 export function dessinerLaboratoire(dessin: DessinLaboratoire): DocumentGenere {
@@ -281,6 +281,20 @@ export function dessinerLaboratoire(dessin: DessinLaboratoire): DocumentGenere {
       forme('halo', 'cellule-1', 'Halo', 'depart', { fills: [{ ...peinture('depart'), boundVariables: { color: alias('gris') } }] });
       pose('cellule-1', false, 'cellule-0'); change('pose', 'halo', 'fills', [peinture('impose')]);
       break;
+    case 'apercus-remplaces': case 'apercu-sans-instance': case 'apercu-poses-separees': case 'apercu-axe-expose': {
+      // 5.4 : le Halo de chaque variante peint le même gris, que l'hôte remplace dans toutes les occurrences qui peuvent le montrer.
+      const etats = dessin === 'apercus-remplaces';
+      if (etats) jeu('cellule', '.Cellule', 'État', ['Default', 'Hover', 'Pressed']);
+      else jeu('cellule', '.Cellule', 'Format', ['Court', 'Long']);
+      doc.variables.push({ id: 'gris', key: 'cle-gris', name: 'grey/300', variableCollectionId: 'p', resolvedType: 'COLOR', scopes: [], valuesByMode: { 'p:Valeur': { r: 0.5, g: 0.5, b: 0.5, a: 1 } } });
+      for (const rang of etats ? [0, 1, 2] : [0, 1]) forme(`halo-${rang}`, `cellule-${rang}`, 'Halo', 'depart', { fills: [{ ...peinture('depart'), boundVariables: { color: alias('gris') } }] });
+      // `apercu-poses-separees` : l'axe Format n'est pas atteignable, et la seconde occurrence cite Long sans repeindre son Halo.
+      // `apercu-axe-expose` : les deux occurrences exposent l'axe Format, donc chacune peut montrer l'autre variante.
+      pose('cellule-0', dessin === 'apercu-axe-expose', dessin === 'apercus-remplaces' || dessin === 'apercu-poses-separees' || dessin === 'apercu-axe-expose' ? 'cellule-1' : 'cellule-0');
+      change('pose', 'halo-0', 'fills', [peinture('impose')]);
+      if (dessin !== 'apercu-poses-separees' && dessin !== 'apercu-axe-expose') change('pose-bis', etats ? 'halo-1' : 'halo-0', 'fills', [peinture('arrivee')]);
+      break;
+    }
     case 'glyphe':
       cadrer(); jeu('signe', 'Signe', 'Motif', ['Etoile', 'Lune']);
       for (const rang of [0, 1]) { n(`signe-${rang}`).props.fills = []; forme(`trace-${rang}`, `signe-${rang}`, 'Tracé', rang ? 'arrivee' : 'depart'); }
