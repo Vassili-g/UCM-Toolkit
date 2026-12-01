@@ -759,15 +759,21 @@ function rapportMarkdown(bilans, fautifs, bilansDuRapport, contexte) {
 }
 
 /**
- * Un type que l'adaptateur n'a pas su résoudre est une limite, pas un écart :
- * elle se dit à la suite de l'état du code, sans rien compter ni refuser. Un
- * bilan écrit sans ce champ reste lu.
+ * Ce que l'adaptateur n'a pas pu comparer est une limite, pas un écart : elle
+ * se dit à la suite de l'état du code, sans rien compter ni refuser. C'est
+ * l'unique endroit qui dit une pièce non comparée, conforme ou non. Un bilan
+ * écrit sans ces champs reste lu.
  */
 function limitesDeLecture(parite) {
   const props = (parite.typesNonAnalyses ?? []).map(({ prop }) => prop);
-  return props.length === 0
-    ? ""
-    : `, sauf ${listeDeProps(props)} : type non résolu par l'adaptateur`;
+  // Texte provisoire, à valider : le nom de la notion suivra la case 9.5 de P22.
+  const limites = [
+    ...(props.length === 0 ? [] : [`${listeDeProps(props)} : type non résolu par l'adaptateur`]),
+    ...(parite.piecesNonComparees ?? []).map((piece) => (
+      `la pièce \`${piece}\` : non comparée, le code ne déclare pas d'interface \`${piece}Props\` (la déclarer permet la comparaison)`
+    )),
+  ];
+  return limites.length === 0 ? "" : `, sauf ${limites.join(", ")}`;
 }
 
 /** Énumère en français : « `a`, `b` et `c` ». */

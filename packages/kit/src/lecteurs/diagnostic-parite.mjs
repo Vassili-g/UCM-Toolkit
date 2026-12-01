@@ -80,11 +80,6 @@ export function pariteEnEcart(ecarts) {
     || ecarts.compositionsIncorrectes.length > 0;
 }
 
-/** Les pièces que le code ne déclare pas : elles ne sont pas comparées, et ce n'est pas un écart. */
-function piecesNonComparees(parite) {
-  return parite.piecesNonComparees ?? [];
-}
-
 /** Vrai si une implémentation existante porte un écart contrat ↔ code. */
 export function aUnEcartDeParite(bilan) {
   return pariteEnEcart(bilan.parite);
@@ -110,13 +105,9 @@ export function sectionEcartsDeParite(bilans) {
       title: `Le code est en retard sur le contrat : \`${bilan.fichier}\``,
       summary: "Le contrat est valide. C'est l'implémentation qui ne le suit pas encore.",
       detailsTitle: "Écarts détectés",
-      details: [
-        ...ecartsIdentifiesDeParite(bilan.parite).map(({ texte }) => texte),
-        ...piecesNonComparees(bilan.parite).map((piece) => (
-          // Texte provisoire, à valider par le mainteneur.
-          `La pièce \`${piece}\` n'est pas comparée : le code ne déclare pas d'interface \`${piece}Props\`.`
-        )),
-      ],
+      // Une pièce non comparée n'est pas un écart : `limitesDeLecture` de
+      // `controle-repository.mjs` la dit, une seule fois, sur la ligne du terminal.
+      details: ecartsIdentifiesDeParite(bilan.parite).map(({ texte }) => texte),
       action: bilan.parite.fonctionAbsente
         ? "Un développeur doit nommer la fonction comme le fichier ou l'exporter par défaut."
         : "Un développeur doit mettre à jour l'API ou le rendu du composant pour suivre le contrat.",
