@@ -356,10 +356,17 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
 - [ ] 10.1 Rejouer l'export 15.0 sur les captures de Button, de Groupe, de 1.2, de `StressTest` et de `StressTestRefus` (1.3), et comparer aux exemples du §3 de la forme et aux attentes corrigées de chaque construction (case 1.10). `StressTest` s'exporte ; `StressTestRefus` rend le refus F29. Rendre les écarts à la conversation principale. Dépend de : 1.3, 1.10, 5.9. Agent : `verificateur`.
 - [ ] 10.2 Refaire la mesure de 1.5 sur le moteur 15.0, et la comparaison de la 14.0 et de la 15.0 sur les mêmes captures, puis les remettre à la conversation principale pour le §5.1 de la forme et pour MESURE-14-CONTRE-15.md. Dépend de : 1.5, 5.9. Agent : `implementeur`.
 - [ ] 10.3 (mainteneur). Fixer les seuils de taille et de temps d'après 10.2.
+- [ ] 10.4 Chasse aux défauts intensive sur toute la surface que P22 touche, demandée par le mainteneur. Chaque défaut trouvé reçoit un test qui échoue sans sa correction, et un commit par défaut. Les sous-cases passent en parallèle quand leurs paquets diffèrent, entre agents de Claude et Codex. Dépend de : 5.9, 6.1, 7.1, 7.2, 8.3, 10.1.
+  - [ ] 10.4a Moteur du socle : le banc à 50 000 tirages sur toutes les familles de cas à pièces du générateur, et le générateur poussé aux bornes (profondeur, homonymes, sélections non uniques, échanges, modes forcés, `SLOT` remplis, 90 variants).
+  - [ ] 10.4b Lecteurs du kit : validation (§2.13, chaque point refusé par un contrat muté), résolution d'une occurrence, graphe des contrats, fenêtre 14.0 et 15.0, schéma servi et schéma 15.0.
+  - [ ] 10.4c Adaptateur et CLI : parité, génération des types et `ucm check` sur des repositories temporaires à pièces, pièces dans d'autres fichiers, ré-exports, interfaces absentes.
+  - [ ] 10.4d Architect : relevé des pièces, budget commun, constats C30 et couleurs des cas 2 et 3 sur les mondes de l'atelier, reprise du moteur et parité de session.
+  - [ ] 10.4e Exporter : refus (collision, pièce seule), compte rendu, création des règles d'usage des pièces, annulation et budget, sur `figmaFaux`.
+  - [ ] 10.4f Relecture croisée : chaque lot de l'étape 5 relu par un agent qui ne l'a pas écrit, contre la forme et contre « une seule source ».
 
 ## Étape 11. Sortie
 
-- [ ] 11.1 Vérification complète sur un arbre stable : `npm run typecheck`, `npm run build`, `npm run schema` sans écart, tests du kit, tests racine, `npm run test:paquet` sur `socle`, `exporter`, `architect`, `cli` et `adapter`, et `npm run banc:pieces`, sans écart non couvert sur 5 200 tirages (critère de fin 3). Dépend de : 5.9, 6.1, 7.1, 7.2, 8.3, 9.1, 10.1. Agent : `verificateur`.
+- [ ] 11.1 Vérification complète sur un arbre stable : `npm run typecheck`, `npm run build`, `npm run schema` sans écart, tests du kit, tests racine, `npm run test:paquet` sur `socle`, `exporter`, `architect`, `cli` et `adapter`, et `npm run banc:pieces`, sans écart non couvert sur 5 200 tirages (critère de fin 3). Dépend de : 5.9, 6.1, 7.1, 7.2, 8.3, 9.1, 10.1, 10.4. Agent : `verificateur`.
 - [ ] 11.2 Publier ensemble `@ucm-kit/core`, `@ucm-kit/cli` et `@ucm-kit/adapter-typescript`, kit d'abord, avec la skill `publier-paquets`. Dépend de : 11.1. Conversation principale.
 - [ ] 11.3 Construire les plugins Exporter et Architect par `npm run build:plugin -- exporter` et `npm run build:plugin -- architect`. Dépend de : 11.1. Agent : `verificateur`.
 - [ ] 11.4 (mainteneur). Réexporter les composants du Playground, dont Button avec `.Ring` et ses icônes `Icon`, et `StressTest`, avec le plugin construit en 11.3.
