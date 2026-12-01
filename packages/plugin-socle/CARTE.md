@@ -75,7 +75,7 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 - extract*.ts : structure, layout, tailles, tokens et règles
 - flexLayout.ts : propriétés de flux et avertissements non portables
 - extractSamples.ts : ce que la maquette montre, sans rien exiger
-- renvoisDesPieces.ts : un renvoi par slot `piece` de la structure 15.0, relevé sur l'instance (variante citée, vue, couleurs, renvois imbriqués, propriétés posées) ; interne jusqu'à la bascule de la 14.0
+- renvoisDesPieces.ts : un renvoi par slot `piece` de la structure 15.0, relevé sur l'instance (variante citée, vue, couleurs, renvois imbriqués, propriétés posées, pertes d'un `SLOT` rempli) ; interne jusqu'à la bascule de la 14.0
 - proprietesDesPieces.ts : `values` des renvois et partage des liaisons natives entre un propriétaire et les variantes de ses pièces, une fois les analyses faites ; interne
 - slotNames.ts : nommage des slots et calques d'icônes
 - slotRelations.ts : composition et visibilité dans un slot

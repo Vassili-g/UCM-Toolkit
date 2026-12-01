@@ -106,3 +106,13 @@ export function piece(analyse: Analyse, id: string): Interne {
   assert.ok(trouvee, `analyse de la pièce ${id}`);
   return trouvee;
 }
+
+/** La structure 15.0 du variant de ce nodeId : l'hôte s'y arrête aux pièces. */
+export function en15(analyse: Analyse, nodeId: string) {
+  const { matrix, extracted } = analyse.interne.pourLaPublication;
+  const entree = matrix.variants.find(({ component }) => component.id === nodeId);
+  assert.ok(entree, `variant ${nodeId}`);
+  const structure = extracted.structuresEn15.get(entree.component);
+  assert.ok(structure, `structure 15.0 de ${nodeId}`);
+  return structure;
+}

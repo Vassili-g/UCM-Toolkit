@@ -15,6 +15,10 @@
  * valeurs sur l'instance et sur ses instances exposées (`proprietes`) ; les clés publiques de la pièce n'existent qu'après son
  * analyse, qui suit celle de l'hôte, et `proprietesDesPieces.ts` pose `values` à ce moment.
  *
+ * Un `SLOT` de la pièce que l'hôte remplit dans l'occurrence reçoit une perte (§2.9, §2.11), rangée dans `pertes` du renvoi : le
+ * 14.0 ne dit rien de ce remplissage, donc la perte n'a aucun équivalent publié et ne passe par aucun canal de messages. Le contenu
+ * par défaut d'un `SLOT` de l'hôte n'en reçoit aucune : le parcours général y trouve ses pièces, et chacune a son renvoi.
+ *
  * Ces renvois restent internes tant que le contrat publié est la 14.0. L'assemblage de `pieces`, les clés de couleur de la
  * pièce et la vue publiée de l'occurrence viennent avec le lot 5.3 ; la typographie, les effets et les icônes de la vue ne
  * sont pas relevés ici.
@@ -28,7 +32,24 @@ import type { PublishedNodePaths } from './extractLayout';
 import { getSlotTokens } from './extractVariantTokens';
 import type { VariantTokenLeaves } from './extractVariantTokens';
 import { ownerComponentName } from './composedComponents';
+import { phraseDe, pointDe, sujetSansNode } from './localisation';
 import { champDuNoeud, respirerSiBesoin } from './porteeDAnalyse';
+
+/** Une perte propre à une occurrence : une donnée du dessin qui manque au contrat portable (§2.11). */
+export type PerteDeRenvoi = {
+  code: 'UCM_PORTABLE_PROJECTION_WARNING';
+  severity: 'warning';
+  /** La phrase que `meta.diagnostics` publiera : le `SLOT`, la pièce interne et le geste du designer. */
+  message: string;
+  /** Clé de l'entrée de `pieces` dont le `SLOT` est rempli. */
+  piece: string;
+  /** Le nom Figma du `SLOT`. */
+  slot: string;
+  /** L'identifiant du `SLOT` dans le document, celui de l'occurrence compris. */
+  nodeId: string;
+  /** L'adresse du `SLOT` dans la vue de l'occurrence ; absente quand la vue ne le publie pas comme slot. */
+  slotPath?: string[];
+};
 
 /** Le renvoi d'une occurrence, tel que le moteur le relève avant l'assemblage de `pieces`. */
 export type RenvoiDePiece = {
@@ -60,6 +81,8 @@ export type RenvoiDePiece = {
    * par défaut comprise. Absent quand l'API n'en a aucun. Jamais un axe, que la variante citée dit.
    */
   values?: Record<string, string | boolean>;
+  /** Les pertes de cette occurrence, dans l'ordre de l'arbre ; vide sans `SLOT` rempli. */
+  pertes: PerteDeRenvoi[];
 };
 
 type Contexte = {
@@ -122,6 +145,67 @@ function releverLesProprietes(instance: SceneNode, maitres: ReadonlyMap<string, 
   if (instance.type !== 'INSTANCE') return proprietes;
   for (const porteuse of [instance, ...instancesExposees(instance)]) proprietes.set(porteuse.id, proprietesPosees(porteuse, maitres));
   return proprietes;
+}
+
+const sansI = (id: string) => id.replace(/^I/, '');
+
+/** L'identifiant, dans le maître de l'instance, du calque que l'instance copie ; absent quand ce n'est pas une copie directe. */
+function idDansLeMaitre(instance: SceneNode, noeud: SceneNode): string | undefined {
+  const prefixe = `${sansI(instance.id)};`;
+  const reste = sansI(noeud.id);
+  return reste.startsWith(prefixe) ? reste.slice(prefixe.length) : undefined;
+}
+
+function enfantsDe(noeud: BaseNode): readonly SceneNode[] {
+  try { return 'children' in noeud ? champDuNoeud<readonly SceneNode[]>(noeud, 'children') ?? [] : []; } catch { return []; }
+}
+
+/**
+ * Vrai si l'hôte a mis dans ce `SLOT` un contenu qui n'est pas celui du maître : un enfant ajouté, retiré ou déplacé. Le contenu
+ * d'origine d'une instance a les identifiants `I<instance>;<enfant du maître>`, dans l'ordre du maître. Sans le `SLOT` du maître,
+ * un enfant dont l'identifiant n'est pas celui d'une copie suffit.
+ */
+async function leSlotEstRempli(instance: SceneNode, slot: SceneNode): Promise<boolean> {
+  const enfants = enfantsDe(slot).map(({ id }) => id);
+  const idDuSlot = idDansLeMaitre(instance, slot);
+  const maitre = idDuSlot === undefined ? null : await figma.getNodeByIdAsync(idDuSlot).catch(() => null);
+  if (maitre) {
+    const attendus = enfantsDe(maitre).map(({ id }) => `I${sansI(instance.id)};${sansI(id)}`);
+    return enfants.length !== attendus.length || enfants.some((id, rang) => id !== attendus[rang]);
+  }
+  const copie = slot.id.slice(0, slot.id.lastIndexOf(';') + 1);
+  return enfants.some((id) => copie === '' || !id.startsWith(copie));
+}
+
+/** La perte de chaque `SLOT` que l'hôte remplit dans la vue de l'occurrence, pièces et dépendances de la vue exclues. */
+async function releverLesSlotsRemplis(
+  instance: SceneNode,
+  piece: string,
+  composed: ComposedInstances,
+  chemins: PublishedNodePaths,
+): Promise<PerteDeRenvoi[]> {
+  const pertes: PerteDeRenvoi[] = [];
+  for (const noeud of getAllNodes(instance, [], composed)) {
+    await respirerSiBesoin();
+    if (noeud.type !== 'SLOT' || !await leSlotEstRempli(instance, noeud)) continue;
+    const point = pointDe(sujetSansNode('Layer', noeud.name, 'nom-publie'), {
+      famille: 'imbriques',
+      manque: `ce SLOT reçoit du contenu dans cette instance de la pièce interne « ${instance.name} ».`,
+      impact: 'Le développeur ne rendra pas ce contenu.',
+      action: 'Si le code doit l’afficher, ajoutez ce contenu à la pièce interne dans Figma, puis réexportez.',
+    });
+    const slotPath = chemins.get(noeud.id);
+    pertes.push({
+      code: 'UCM_PORTABLE_PROJECTION_WARNING',
+      severity: 'warning',
+      message: phraseDe(point),
+      piece,
+      slot: noeud.name,
+      nodeId: noeud.id,
+      ...(slotPath ? { slotPath } : {}),
+    });
+  }
+  return pertes;
 }
 
 /** Les slots `piece` d'une structure 15.0 avec leur chemin, dans l'ordre de l'arbre. */
@@ -202,6 +286,7 @@ async function releverUneOccurrence(
     composes: placedDependenciesFromTree(structure.children ?? [], placed),
     pieces,
     proprietes: releverLesProprietes(instance, contexte.maitres),
+    pertes: await releverLesSlotsRemplis(instance, piece, composed, chemins),
   };
 }
 
