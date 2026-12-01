@@ -141,6 +141,7 @@ function ouvrir() {
     },
     'ucm-plugin-socle/src/composant/contract/exportComponent': {
       default: handler,
+      exporterLeContratSelectionne: handler,
       getSelectedComponent: () => runtime.currentPage.selection[0],
       ETAPES_DE_L_ANALYSE: [{ nom: 'regles', poids: 1 }, { nom: 'structure', poids: 1 }],
     },

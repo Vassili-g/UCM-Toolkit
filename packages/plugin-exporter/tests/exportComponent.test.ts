@@ -24,6 +24,81 @@ import { collecterReferences } from '@ucm-kit/core/lecteurs';
 import { verifierLesLois } from './lois';
 import { conteneurDeRegles, handleExportComponent, node, regle } from './aides/figmaFaux';
 import type { ContractProp } from '@ucm-kit/core/format';
+import * as commandeComposant from 'ucm-plugin-socle/src/composant/contract/exportComponent';
+import { monterUnHoteAvecPieces } from './aides/figmaFaux';
+
+test('P22 5.7 deux propriétaires de pièces de même identifiant refusent l’export en nommant les deux', async () => {
+  const dessin = monterUnHoteAvecPieces({ ordre: ['A', 'B'] });
+  try {
+    dessin.pieces.get('A').name = '.Part-One';
+    dessin.pieces.get('B').name = '_Part One';
+    await assert.rejects(() => exporterCible(), (erreur: any) => {
+      assert.equal(erreur.name, 'ComponentExportError');
+      assert.match(erreur.message, /« \.Part-One »/);
+      assert.match(erreur.message, /« _Part One »/);
+      assert.match(erreur.message, /« PartOne »/);
+      return true;
+    });
+  } finally { dessin.restaurer(); }
+});
+
+test('P22 5.7 une pièce et l’hôte de même identifiant refusent l’export en nommant les deux', async () => {
+  const dessin = monterUnHoteAvecPieces();
+  try {
+    dessin.pieces.get('B').name = '.Hote';
+    await assert.rejects(() => exporterCible(), /« Hote ».*« \.Hote »/);
+  } finally { dessin.restaurer(); }
+});
+
+test('P22 5.7 deux occurrences du même propriétaire restent admises', async () => {
+  const dessin = monterUnHoteAvecPieces();
+  try {
+    const resultat = await commandeComposant.analyserLeComposant();
+    assert.equal(resultat.etat, 'complete');
+    if (resultat.etat !== 'complete') return;
+    assert.equal(resultat.interne?.pourLaPublication.pieces.size, 1);
+  } finally { dessin.restaurer(); }
+});
+
+test('P22 5.7 les slots de pièces suivent les calques sans préfixe même avec du texte', async () => {
+  const maitre = node('COMPONENT', '.AutreMaitre', [], { componentPropertyDefinitions: {}, layoutMode: 'HORIZONTAL' });
+  const noms = ['.sizeWrapperButton', '.Ring', '.Segment', '.Segment', '.Segment'];
+  const fichier = monterFigma({ enfantsDuVariant: () => noms.map((nom) => node('INSTANCE', nom, [
+    node('TEXT', 'Contenu', [], { characters: 'Texte' }),
+  ], { componentProperties: {}, getMainComponentAsync: async () => maitre })) });
+  try {
+    maitre.parent = (globalThis as any).figma.currentPage;
+    const contrat = JSON.parse((await exporterCible()).content);
+    assert.deepEqual(structureDe(contrat).children.slice(1).map((enfant: any) => enfant.slot),
+      ['sizewrapperbutton', 'ring', 'segment', 'segment-2', 'segment-3']);
+    assert.deepEqual(structureDe(contrat).children.slice(1).map((enfant: any) => enfant.figmaLayer), noms);
+  } finally { fichier.restaurer(); }
+});
+
+for (const prefixe of ['.', '_']) {
+  for (const type of ['COMPONENT', 'COMPONENT_SET']) {
+    test(`P22 5.7 la porte Exporter refuse ${prefixe}Piece ${type} et conserve son analyse`, async () => {
+      const fichier = monterFigma();
+      try {
+        const cible = type === 'COMPONENT_SET' ? fichier.componentSet : fichier.componentSet.children[0];
+        cible.name = `${prefixe}Piece`;
+        cible.componentPropertyDefinitions ??= {};
+        (globalThis as any).figma.currentPage.selection = [cible];
+        const exporter = commandeComposant.exporterLeContratSelectionne ?? exporterCible;
+        await assert.rejects(() => exporter(), (erreur: any) => {
+          assert.equal(erreur.name, 'ComponentExportError');
+          assert.match(erreur.message, /« [._]Piece » est une pièce interne/);
+          assert.match(erreur.message, new RegExp(prefixe === '.' ? 'Son nom commence par un point\\.' : 'Son nom commence par un tiret bas\\.'));
+          return true;
+        });
+        const analyse = await commandeComposant.analyserLeComposant(() => {}, { publier: false });
+        assert.equal(analyse.etat, 'calculee');
+        assert.equal(commandeComposant.getSelectedComponent(), cible);
+        assert.ok((await exporterCible(() => {}, { composant: cible })).content, 'la création conserve son analyse avec publication interne');
+      } finally { fichier.restaurer(); }
+    });
+  }
+}
 
 const alias = (id: string) => ({ type: 'VARIABLE_ALIAS', id });
 

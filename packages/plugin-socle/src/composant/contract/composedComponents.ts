@@ -35,7 +35,7 @@ type ComposedInstancesScan = {
    * Toutes les instances contractées rencontrées, y compris imbriquées les
    * unes dans les autres : c'est ce relevé qui sert à élaguer le parcours.
   */
-  composed: Map<string, ComposedDependency>;
+  composed: Map<string, ComposedDependency> & { piecesInternes: Set<string> };
   /**
    * Ce que le parcours n'a pas su lire, et qui coûte au contrat. Une seule
    * chose entre ici : une instance dont le composant maître est illisible,
@@ -657,9 +657,12 @@ export async function scanComposedInstances(
     dependencyByInstance.set(instance, dependency);
   }
 
-  const composed = new Map(
+  const composed = Object.assign(new Map(
     Array.from(dependencyByInstance, ([instance, dependency]) => [instance.id, dependency] as const),
-  );
+  ), { piecesInternes: new Set<string>() });
+  for (const [id, main] of mainByInstanceId) {
+    if (sorteDeLImbrique({ nom: ownerComponentName(main), reglesTrouvees: false }) === 'piece-interne') composed.piecesInternes.add(id);
+  }
   const composes: ComposedDependency[] = [];
   for (const [instance, dependency] of dependencyByInstance) {
     // Une dépendance d'une dépendance relève du contrat de cette dernière.
@@ -704,9 +707,10 @@ export async function scanComposedMatrix(
     scans.push(...await Promise.all(tranche.map((root) => scanComposedInstances(root, contracted))));
   }
 
-  const composed = new Map<string, ComposedDependency>();
+  const composed = Object.assign(new Map<string, ComposedDependency>(), { piecesInternes: new Set<string>() });
   const mainByInstanceId = new Map<string, ComponentNode>();
   for (const scan of scans) {
+    for (const id of scan.composed.piecesInternes) composed.piecesInternes.add(id);
     for (const [id, dependency] of scan.composed) composed.set(id, dependency);
     // Les ids de node sont uniques par variant : la fusion ne peut pas écraser
     // la lecture d'un autre variant par celle d'un homonyme.

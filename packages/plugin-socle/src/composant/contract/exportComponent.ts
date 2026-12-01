@@ -17,6 +17,8 @@ export { mergePropDescriptions } from './mergePropDescriptions';
 import type { Annonce } from '../annonce';
 import type { ReleveDesImbriques } from './imbriques';
 import type { PointACorriger } from './localisation';
+import { codeIdentifier } from '@ucm-kit/core/format';
+import { refusDIdentifiantsConfondus, refusDePieceSeule } from './refusDePublication';
 
 /** Ce que la commande renvoie à l'UI : le fichier à télécharger + un bilan. */
 export type ComponentExport = {
@@ -170,6 +172,17 @@ export async function handleExportComponent(
   return resultat.export;
 }
 
+/** Porte de l'Exporter ; l'analyse et la création des règles acceptent aussi les pièces. */
+export async function exporterLeContratSelectionne(
+  annoncer: Annonce = () => {},
+  options: Omit<OptionsDAnalyse, 'budgetDeLayers' | 'jeton' | 'publier'> = {},
+): Promise<ComponentExport> {
+  const composant = options.composant ?? getSelectedComponent();
+  const refus = refusDePieceSeule(composant.name);
+  if (refus) throw new ComponentExportError(refus);
+  return handleExportComponent(annoncer, { ...options, composant });
+}
+
 /**
  * Comme `handleExportComponent`, avec un budget de layers et un jeton
  * d'annulation, et un résultat qui dit comment l'analyse a fini. Le jeton levé
@@ -219,6 +232,14 @@ async function exporterLeComposant(
   if (!publier) {
     verifier();
     return { etat: 'calculee', interne };
+  }
+  const noms = new Map<string, string>();
+  for (const resultat of [interne, ...interne.pourLaPublication.pieces.values()]) {
+    const nom = resultat.pourLaPublication.componentSet.name;
+    const identifiant = codeIdentifier(nom);
+    const precedent = noms.get(identifiant);
+    if (precedent !== undefined) throw new ComponentExportError(refusDIdentifiantsConfondus(precedent, nom, identifiant));
+    noms.set(identifiant, nom);
   }
   const sortie = await publierLeContrat(interne, annoncer, verifier);
   return interne.couverture.etat === 'partielle'
