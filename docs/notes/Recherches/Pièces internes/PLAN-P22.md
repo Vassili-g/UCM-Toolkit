@@ -280,7 +280,7 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
   - Commandes : `npm run test:paquet -- socle`, `npm run test:paquet -- exporter`.
   - À vérifier contre le moteur, d'après le lot 1.12 : `visible`, `opacity` et `blendMode` d'une peinture unie, et `visible` d'un effet, d'une peinture ou d'une grille, sont classés en perte ; `transform3d` et `scene3d` manquent aux typages 1.138.0.
   - Dépend de : 1.12, 5.10. Agent : `implementeur`.
-  - [ ] 5.11a Contours et ombres : chaque côté lié publié, perte nommant `strokeWeight` ou le côté pour une valeur non liée, sans largeur inventée ; couleur d'ombre absente, une perte par style.
+  - [x] 5.11a Contours et ombres (842ca002) : chaque côté lié publié, perte nommant `strokeWeight` ou le côté pour une valeur non liée, sans largeur inventée ; couleur d'ombre absente, une perte par style.
   - [ ] 5.11b Modes forcés : perte de `explicitVariableModes` quand une variable liée sous le calque, dans une variante atteinte, appartient à la collection forcée ; aucune perte sans variable liée.
   - [ ] 5.11c Transformations et types de nœuds : `relativeTransform` en miroir ou cisaillé, `scaleFactor` différent de 1, proportions d'une contrainte `scale`, `TEXT_PATH`, `TRANSFORM_GROUP`.
   - [ ] 5.11d Effets : bruit, texture, flou progressif (`NoiseEffect`, `TextureEffect`, `blurType`).
@@ -326,6 +326,12 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
   - Tests d'abord : un contrat du banc à deux instances exposées génère `selected` et `segment2Selected` ; une entrée à axe `Position` génère son union nommée par la pièce.
   - Commandes : `npm run test:paquet -- adapter`.
   - Dépend de : 3.1, 4.2. Agent : `implementeur`.
+- [ ] 7.3 Pièce non comparée dans le rapport de `ucm check`, même quand le code est conforme.
+  - Objectif : une pièce dont le code ne déclare pas d'interface de props se dit dans les limites de lecture du rapport, comme une information qui ne bloque pas ; aujourd'hui elle ne se dit que dans la section des écarts. Le mainteneur a délégué ce choix à Claude.
+  - Fichiers : `packages/kit/src/lecteurs/controle-repository.mjs` (`limitesDeLecture`), `diagnostic-parite.mjs`, tests.
+  - Textes : le nom donné à la notion de pièce suit la case 9.5.
+  - Commandes : `npm run test --workspace @ucm-kit/core`, `npm run test:paquet -- cli`, `npm run test:paquet -- adapter`.
+  - Dépend de : 7.1. Agent : `implementeur`.
 
 ## Étape 8. Architect
 
@@ -357,6 +363,10 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
 - [x] 9.2 Corriger `pistes.json` : le point « créer un contrat de fixture » vise un contrat fabriqué par un test du kit (F37). Conversation principale. (8792fb1c)
 - [ ] 9.3 `docs/guides/POUR-LES-DESIGNERS.md`, chapitre « Préparer un composant », reçoit le texte de la convention des états (§6.2). Dépend de : 5.9. Conversation principale, avec la skill `rediger-diagnostics-ucm`.
 - [ ] 9.4 FORMAT.md remplace l'exemple de Button par celui du §3.1 de la forme, vérifié contre la sortie du moteur 15.0. Dépend de : 5.8. Conversation principale.
+- [ ] 9.5 Vocabulaire du designer et textes des pièces. Le mainteneur juge « pièce » trop vague pour un designer.
+  - Objectif : répertorier chaque terme que les textes destinés au designer emploient pour les notions de P22 (pièce, occurrence, renvoi, variante citée, exposition, perte, `SLOT`…), proposer pour chacun un mot simple et constant, le faire valider par le mainteneur, puis réécrire avec ce vocabulaire chaque texte provisoire des lots 5.2d, 5.5, 5.6, 5.7, 5.10, 5.11, 7.3 et 8.2. Un nom de champ Figma (`strokeWeight`) ne sert jamais de mot au designer.
+  - Rédaction : Codex, avec la skill `rediger-diagnostics-ucm` ; Claude relit.
+  - Dépend de : les textes des lots cités. Le mainteneur valide la liste des termes avant la réécriture.
 
 ## Étape 10. Preuves sur les captures
 
