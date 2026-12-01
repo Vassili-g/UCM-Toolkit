@@ -237,7 +237,7 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
   - Tests d'abord : une définition de liaison citée par l'hôte et par une pièce garde un `nodeSuffix` juste pour les deux ; une clé de la pièce ne s'allonge pas à cause d'une couleur de l'hôte.
   - Commandes : `npm run test:paquet -- socle`, `npm run test:paquet -- exporter`.
   - Dépend de : 5.2. Agent : `implementeur-exigeant`.
-- [ ] 5.4 Couleurs d'une pièce selon D2 (§2.7, F13 à F15, F17, F18).
+- [x] 5.4 Couleurs d'une pièce selon D2 (§2.7, F13 à F15, F17, F18). (a17e2560)
   - Objectif : une fonction du kit dit si un token est du composant hôte ; le moteur juge chaque emplacement (chemin, champ, indice) sur toutes les variantes du set, avec les variantes que chaque occurrence atteint ; une couleur réelle se publie, une couleur d'aperçu ne se publie nulle part, une anomalie se publie sans diagnostic ; dans un fichier libre sans dossier désigné, seul le remplacement compte.
   - Fichiers : `packages/kit/src/controles/nommage.ts` (fonction partagée), `packages/plugin-socle/src/composant/contract/extractVariantTokens.ts` et un module de jugement.
   - Tests d'abord : trois variantes à aperçus remplacés par toutes les occurrences ne publient rien ; une variante atteinte sans repeint publie sa couleur (A21) ; une couleur liée au dossier de l'hôte se publie ; une anomalie se publie sans entrée dans `meta.diagnostics`.
