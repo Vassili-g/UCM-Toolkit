@@ -60,6 +60,9 @@ export const ENTREES_PROTEGEES: readonly string[] = [
   'viewEffects.*',
   'samples.*',
   'figmaVariantLabels.values.*',
+  // Une entrée de `pieces` a la forme d'un contrat (FORME-CONTRAT-15, §2.2) : mêmes dictionnaires, un niveau plus bas.
+  'pieces.*.stateModel.states.*',
+  'pieces.*.figmaVariantLabels.values.*',
 ];
 
 /** Vrai pour les trois écritures du vide : `null`, `{}`, `[]`. */

@@ -55,11 +55,11 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 - refusDePublication.ts : textes des refus de l'export (pièce sélectionnée seule, deux composants au même identifiant de code) ; `exporterLeContratSelectionne` de exportComponent.ts est la porte de l'Exporter, qui applique le premier
 - publication.ts : `publierLeContrat`, qui écrit le contrat depuis le résultat interne : échantillons, compaction, métadonnées, élision, signatures, sérialisation, `ComponentExport`
 - componentTree.ts : axes, matrice et faits des instances imbriquées ; `releverLesFaitsDUnImbrique` relève les `FaitsDImbrique` d'une instance, et la sorte se décide par `sorteDeLImbrique` du kit (loi : `tests/imbriquesParLeKit.test.ts`)
-- compactVariants.ts : catalogue par partie de vue, et liaisons exactes
+- compactVariants.ts : catalogue par partie de vue, et liaisons exactes ; les tables se passent en paramètre, un propriétaire à la fois, et `finirLaCompaction` hisse `nodeSuffix` sur toutes les occurrences
 - elideNeutrals.ts : ce que le contrat n’écrit pas : null, {} et []
 - serializeJson.ts : une entrée par ligne, sur deux niveaux
 - layoutNodes.ts : élection du node de layout, une fois par variant
-- exportableNodes.ts : parcours de l'arbre, hors dépendances composées ; `avecArretAuxPieces` rend le relevé où chaque pièce arrête le parcours de l'hôte (forme 15.0), `sansLArretDe` celui qui décrit l'occurrence d'une pièce depuis sa racine
+- exportableNodes.ts : parcours de l'arbre, hors dépendances composées ; `avecArretAuxPieces` rend le relevé où chaque pièce arrête le parcours de l'hôte (forme 15.0), `sansLArretDe` celui qui décrit l'occurrence d'une pièce depuis sa racine, `avecLeContenuCoupe` celui qui retire le contenu des `SLOT` que l'hôte remplit
 - porteeDAnalyse.ts : mémoire des maîtres par instance, des styles par identifiant (`styleDeLaPortee`, `ressources.ts`, ou la mémoire de ressources de la demande quand les inventaires en portent une), des peintures copiées par nœud et champ (`peinturesDuNoeud`), des champs lus par nœud (`champDuNoeud`, `etatDuChamp` : `name`, `parent`, `children`, `layoutMode`, `boundVariables`, `visible`, `fills`, `componentPropertyReferences` et les autres champs que `champDuNoeud` reçoit, dans la mémoire de champs des inventaires de la demande, sinon dans celle de la portée), des plages de texte par nœud (`plagesDuNoeud` : un appel pour `listOptions` et `textStyleOverrides`) et du parcours brut, du parcours filtré et des chemins de texte par racine, et budget coopératif injectable partagé avec les lecteurs
 - mesure.ts : trace de chaque analyse : durées, compteurs, avancement de la barre
 - budget.ts : budget de layers et préfixe admis, voies synchrone et coopérative du même parcours, curseur commun à l'hôte et aux pièces ; `parcourirLesLayers` est l'unique décompte (relevé d'Architect et moteur), un décompte qui lève manque son variant sans couper les suivants
@@ -67,7 +67,7 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 - merge*.ts : doc et icônes des règles, rangées sur leur axe
 - rulesModel.ts : modèle pur des règles d’usage
 - semantics.ts : vocabulaire sémantique partagé
-- colorKeys.ts : clé d'une couleur dans la feuille d'un variant
+- colorKeys.ts : clé d'une couleur dans la feuille d'un variant, décidée par composant en 14.0 et par entrée en 15.0 (`clesDesFeuilles`), et rôle de chaque clé
 - structureTree.ts : qui est un conteneur, qui est une feuille
 - textRendering.ts : propriétés de texte sans variable, en CSS
 - unsupportedProperties.ts : ce qu'un calque publié porte et que le schéma ignore
@@ -75,8 +75,9 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 - extract*.ts : structure, layout, tailles, tokens et règles
 - flexLayout.ts : propriétés de flux et avertissements non portables
 - extractSamples.ts : ce que la maquette montre, sans rien exiger
-- renvoisDesPieces.ts : un renvoi par slot `piece` de la structure 15.0, relevé sur l'instance (variante citée, vue, couleurs, renvois imbriqués, propriétés posées, textes de propriété, pertes d'un `SLOT` rempli) ; interne jusqu'à la bascule de la 14.0
+- renvoisDesPieces.ts : un renvoi par slot `piece` de la structure 15.0, relevé sur l'instance (variante citée, vue avec typographie et effets, couleurs, renvois imbriqués, propriétés posées, textes de propriété, pertes d'un `SLOT` rempli, dont le contenu sort de la vue) ; interne jusqu'à la bascule de la 14.0
 - proprietesDesPieces.ts : `values` des renvois et partage des liaisons natives entre un propriétaire et les variantes de ses pièces, une fois les analyses faites ; interne
+- assemblageDesPieces.ts : `assemblerEn15`, le contrat 15.0 d'un hôte à pièces (hôte, entrées de `pieces`, renvois) rangé dans des catalogues communs ; interne jusqu'à la bascule de la 14.0
 - echantillonsDesPieces.ts : `echantillon` des renvois, les écarts de contenu indicatif de l'occurrence contre la variante citée (`args`, `text`, `composes`, `pieces`), une fois les analyses faites ; interne
 - slotNames.ts : nommage des slots et calques d'icônes
 - slotRelations.ts : composition et visibilité dans un slot

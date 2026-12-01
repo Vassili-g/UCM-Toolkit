@@ -1,6 +1,7 @@
 # Couleurs
 
 - **Aucune couleur n'est perdue par troncature.** Dernier segment = base de la clé ; deux couleurs cohabitant dans une feuille en le partageant l'allongent des segments qui les séparent (`userinput.background` / `divider.background`). Autorité : `colorKeys.ts`.
+- **Une entrée de pièce décide ses clés sur ses variantes et sur les renvois qui la citent, l'hôte sur ses variantes seules.** Une couleur de l'hôte ne cohabite pas avec celles de la pièce, donc n'allonge aucune de ses clés ; `pieces.<P>.rendering.keyRoles` donne le rôle des clés de la pièce. Borne : la 14.0 publiée réunit encore les couleurs de l'hôte et de ses pièces dans une même feuille. Autorité : `colorKeys.ts` `clesDesFeuilles`, `releverLesRoles`. Tests : `assemblageDesPieces.test.ts`. Spec : [§2]
 - **La clé d'un token est la même dans toutes les feuilles.** Décision sur toute la matrice. Borne du coût : sélection exacte jusqu'à seize profondeurs candidates, gloutonne et déterministe au-delà. Autorité : `colorKeys.ts`. Spec : [§2]
 - **Le site tranche la nature de ce qu'une couleur peint ; le nom précise à l'intérieur de cette nature.** Un dernier segment nommant un rôle partagé l'emporte seulement s'il est de la nature du calque (distingue `ring` de `border`), et ne tranche rien de plus. Un `…/foreground` posé en contour peint un contour, sans un mot.
 - **Le nom se lit sur le dernier segment du token, jamais sur la clé publiée.**

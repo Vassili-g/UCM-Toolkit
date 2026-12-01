@@ -17,8 +17,8 @@ import {
 import type { PlacedDependencies } from './extractLayout';
 import type { PublishedNodePaths } from './extractLayout';
 import { extractSizeDimensions, findSizeRepresentatives } from './extractSizes';
-import { extractVariantTokens } from './extractVariantTokens';
-import type { VariantPaintNodeIds } from './extractVariantTokens';
+import { extractVariantTokens, getSlotTokens } from './extractVariantTokens';
+import type { VariantPaintNodeIds, VariantTokenLeaves } from './extractVariantTokens';
 import { extractVariantTypography, textSlots } from './extractVariantTypography';
 import { extractEffectStyles } from './effectStyles';
 import type { EffectCarrier } from './effectStyles';
@@ -34,11 +34,24 @@ import type {
   ComposedDependency,
   ContractStructure,
   EffectStyleDefinition,
+  EffectStyleUse,
   ExtractedContractVariant,
   SizeDimensions,
   TextStyleDefinition,
+  TextStyleUse,
   VariantPaintPlacements,
 } from '@ucm-kit/core/format';
+
+/**
+ * Ce que la forme 15.0 lit d'une variante en plus de sa structure (`structuresEn15`, `cheminsEn15`) : ses couleurs avant la décision
+ * des clés, les dépendances que sa vue place, sa typographie et ses effets. Sans pièce posée, ce sont ceux de la 14.0.
+ */
+export type VueEn15 = {
+  feuille: VariantTokenLeaves;
+  placed: PlacedDependencies;
+  typographie: TextStyleUse[];
+  effets: EffectStyleUse[];
+};
 
 /**
  * Structure de référence que le moteur manipule : les trois arbres par
@@ -64,7 +77,7 @@ export type StructureDeReference = Omit<
  * moteur refuse par principe d'honorer : le genre d'avertissement qu'on cesse de
  * lire, et qui laissait `paintPlacements` sans aucune cible pour cette clé.
  */
-function paintPlacementsFromPaths(
+export function paintPlacementsFromPaths(
   nodeIds: VariantPaintNodeIds | undefined,
   paths: PublishedNodePaths,
 ): VariantPaintPlacements {
@@ -161,6 +174,12 @@ export async function extractStructure(
    * `exactPathsByVariant`. L'identifiant d'une instance de pièce y porte le chemin de son slot `piece`.
    */
   cheminsEn15: Map<ComponentNode, PublishedNodePaths>;
+  /** Le reste de la vue 15.0 de chaque variant : couleurs, dépendances placées, typographie et effets. */
+  vuesEn15: Map<ComponentNode, VueEn15>;
+  /** Les styles de texte que les `vuesEn15` citent. Sans pièce posée, ceux de la 14.0. */
+  stylesDeTexteEn15: Record<string, TextStyleDefinition>;
+  /** Les styles d'effet que les `vuesEn15` citent. Sans pièce posée, ceux de la 14.0. */
+  stylesDEffetEn15: Record<string, EffectStyleDefinition>;
   /**
    * Chemins de slots de chaque node publié, par variant.
    *
@@ -196,6 +215,7 @@ export async function extractStructure(
     strokesByComponent,
     paintNodeIdsByComponent,
     discoveredRoles,
+    feuillesParComposant,
   } = await extractVariantTokens(
     matrix,
     resolver,
@@ -319,15 +339,22 @@ export async function extractStructure(
   const composedEn15 = avecArretAuxPieces(composed);
   const structuresEn15 = new Map<ComponentNode, ExtractedContractVariant['structure']>();
   const cheminsEn15 = new Map<ComponentNode, PublishedNodePaths>();
-  for (const { entry, structure, paths } of exactLayouts) {
+  const placeesEn15 = new Map<ComponentNode, PlacedDependencies>();
+  const porteursEn15 = new Map<ComponentNode, EffectCarrier[]>();
+  for (const { entry, structure, paths, placed } of exactLayouts) {
     if (composedEn15 === composed) {
       structuresEn15.set(entry.component, structure);
       cheminsEn15.set(entry.component, paths);
+      placeesEn15.set(entry.component, placed);
       continue;
     }
     await respirerSiBesoin();
     const chemins: PublishedNodePaths = new Map();
+    const placees: PlacedDependencies = new Map();
+    const porteurs: EffectCarrier[] = [];
     cheminsEn15.set(entry.component, chemins);
+    placeesEn15.set(entry.component, placees);
+    porteursEn15.set(entry.component, porteurs);
     structuresEn15.set(entry.component, await extractLayout(
       entry.component,
       resolver,
@@ -336,9 +363,10 @@ export async function extractStructure(
       targetedLayers,
       entry.component,
       true,
-      new Map(),
+      placees,
       aUnAxeDeTailles ? new Set([layoutNodeOf(entry.component).id]) : new Set(),
       chemins,
+      porteurs,
     ));
   }
   etape('structure.effets');
@@ -375,6 +403,41 @@ export async function extractStructure(
     composed,
     targetedLayers,
   );
+  // La vue 15.0 d'un hôte qui pose une pièce se relit sur le parcours qui s'arrête aux pièces ; sans pièce, c'est la 14.0.
+  const vuesEn15 = new Map<ComponentNode, VueEn15>();
+  let stylesDeTexteEn15 = { ...typography.textStyles, ...exactTypography.textStyles };
+  let stylesDEffetEn15 = effects.effectStyles;
+  if (composedEn15 === composed) {
+    for (const { entry } of exactLayouts) {
+      vuesEn15.set(entry.component, {
+        feuille: feuillesParComposant.get(entry.component) ?? { paints: [], strokes: [] },
+        placed: placeesEn15.get(entry.component) ?? new Map(),
+        typographie: exactTypography.typographyByComponent.get(entry.component) ?? [],
+        effets: effects.usesByComponent.get(entry.component) ?? [],
+      });
+    }
+  } else {
+    const typographieEn15 = await extractVariantTypography(
+      matrix,
+      new Map(matrix.variants.map((entry) => [entry.component, entry.component])),
+      resolver,
+      [],
+      composedEn15,
+      targetedLayers,
+    );
+    const effetsEn15 = await extractEffectStyles(porteursEn15, resolver, []);
+    stylesDeTexteEn15 = typographieEn15.textStyles;
+    stylesDEffetEn15 = effetsEn15.effectStyles;
+    for (const { entry } of exactLayouts) {
+      await respirerSiBesoin();
+      vuesEn15.set(entry.component, {
+        feuille: await getSlotTokens(entry.component, resolver, [], composedEn15, targetedLayers),
+        placed: placeesEn15.get(entry.component) ?? new Map(),
+        typographie: typographieEn15.typographyByComponent.get(entry.component) ?? [],
+        effets: effetsEn15.usesByComponent.get(entry.component) ?? [],
+      });
+    }
+  }
   const variants: ExtractedContractVariant[] = exactLayouts.map(({
     entry, structure: exactStructure, placed, paths,
   }) => (
@@ -449,6 +512,9 @@ export async function extractStructure(
     variants,
     structuresEn15,
     cheminsEn15,
+    vuesEn15,
+    stylesDeTexteEn15,
+    stylesDEffetEn15,
     exactPathsByVariant,
     targetedLayers,
   };

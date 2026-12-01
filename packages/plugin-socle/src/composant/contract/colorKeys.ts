@@ -230,3 +230,62 @@ export function resolveColorKeys(
   }
   return keys;
 }
+
+/** Ce que les clés lisent d'une couleur : son token, et le rôle de rendu que son calque lui donne. */
+export type CouleurDeFeuille = { token: string; role: string };
+
+/** Les couleurs d'une feuille, côté peintures et côté contours : deux arbres, donc deux feuilles pour la décision des clés. */
+export type FeuilleDeCouleurs = {
+  paints: readonly CouleurDeFeuille[];
+  strokes: readonly CouleurDeFeuille[];
+};
+
+/**
+ * Décide les clés de toutes les couleurs de ces feuilles : celles d'un composant en 14.0, celles d'une entrée en 15.0.
+ *
+ * Une entrée décide les siennes sur ses variantes et sur les renvois qui la citent, jamais sur les feuilles de son hôte : une
+ * couleur de l'hôte ne cohabite pas avec celles de la pièce et ne peut donc pas allonger leurs clés (FORME-CONTRAT-15, §2.4).
+ */
+export function clesDesFeuilles(feuilles: Iterable<FeuilleDeCouleurs>): Map<string, string> {
+  const listes: string[][] = [];
+  for (const feuille of feuilles) {
+    listes.push(feuille.paints.map((couleur) => couleur.token), feuille.strokes.map((couleur) => couleur.token));
+  }
+  return resolveColorKeys(listes);
+}
+
+/** Le rôle de rendu de chaque clé qui n'en porte pas le nom, un côté par arbre publié. */
+export type RolesParCle = { fills: Map<string, string>; strokes: Map<string, string> };
+
+/** Une table de rôles vide, à remplir par `releverLesRoles`. */
+export function rolesParCleVides(): RolesParCle {
+  return { fills: new Map(), strokes: new Map() };
+}
+
+/**
+ * Relève le rôle de chaque clé d'une feuille. Une clé dont le rôle porte déjà le nom n'a rien à publier : le consommateur la résout
+ * dans le vocabulaire partagé. Le conflit se juge à l'intérieur d'un côté : un fill et un stroke vivent dans deux arbres et deux
+ * tables. Le premier rôle relevé reste, et `surConflit` reçoit chaque couleur qui en demande un autre.
+ */
+export function releverLesRoles(
+  feuille: FeuilleDeCouleurs,
+  cles: ReadonlyMap<string, string>,
+  roles: RolesParCle,
+  surConflit?: (cote: 'fills' | 'strokes', cle: string, couleur: CouleurDeFeuille, connu: string) => void,
+): void {
+  const relever = (couleurs: readonly CouleurDeFeuille[], cote: 'fills' | 'strokes') => {
+    for (const couleur of couleurs) {
+      const cle = cles.get(couleur.token) ?? couleur.token;
+      if (cle === couleur.role) continue;
+      const table = roles[cote];
+      const connu = table.get(cle);
+      if (!connu) {
+        table.set(cle, couleur.role);
+        continue;
+      }
+      if (connu !== couleur.role) surConflit?.(cote, cle, couleur, connu);
+    }
+  };
+  relever(feuille.paints, 'fills');
+  relever(feuille.strokes, 'strokes');
+}

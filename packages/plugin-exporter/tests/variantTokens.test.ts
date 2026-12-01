@@ -292,7 +292,10 @@ test('extractVariantTokens ajoute la largeur du stroke à tokensUsed', async () 
     warnings,
   );
 
-  assert.deepEqual(trees, {
+  // Les couleurs avant la décision des clés servent l'assemblage 15.0 : une feuille par node, jamais publiée.
+  const { feuillesParComposant, ...publie } = trees;
+  assert.deepEqual(Array.from(feuillesParComposant.keys()), [node]);
+  assert.deepEqual(publie, {
     tokensByComponent: new Map([[node, {}]]),
     strokesByComponent: new Map([[node, {
       ring: {

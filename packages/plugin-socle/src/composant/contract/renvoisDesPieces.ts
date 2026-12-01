@@ -22,18 +22,33 @@
  * `echantillon` garde les seuls écarts de contenu indicatif de l'occurrence (§2.10) : `echantillonsDesPieces.ts` le pose avec `values`,
  * quand l'analyse de la pièce citée existe. `instance` et `textes` lui donnent l'occurrence et les textes de propriété qu'elle porte.
  *
- * Ces renvois restent internes tant que le contrat publié est la 14.0. L'assemblage de `pieces`, les clés de couleur de la
- * pièce et la vue publiée de l'occurrence viennent avec le lot 5.3 ; la typographie, les effets et les icônes de la vue ne
- * sont pas relevés ici.
+ * La vue de l'occurrence est celle que le contrat publie : structure, feuille de couleurs, dépendances, typographie et effets, relevés
+ * par les extracteurs que la 14.0 emploie pour une variante. Les icônes se placent à l'assemblage, d'après les règles de la pièce.
+ * Le contenu d'un `SLOT` rempli sort de ce relevé (§2.9) : le `SLOT` reste un calque de la vue, sans enfant, et sa perte est rangée
+ * dans `pertes`.
+ *
+ * Ces renvois restent internes tant que le contrat publié est la 14.0 : `assemblageDesPieces.ts` les range dans `pieces` (lot 5.3).
  */
-import type { ChildStructure, ComposedDependency, ExtractedContractVariant, PieceSample } from '@ucm-kit/core/format';
+import type {
+  ChildStructure,
+  ComposedDependency,
+  EffectStyleDefinition,
+  EffectStyleUse,
+  ExtractedContractVariant,
+  PieceSample,
+  TextStyleDefinition,
+  TextStyleUse,
+} from '@ucm-kit/core/format';
 import type { TokenResolver } from '../variables';
-import { avecArretAuxPieces, getAllNodes, sansLArretDe } from './exportableNodes';
+import { extractEffectStyles } from './effectStyles';
+import type { EffectCarrier } from './effectStyles';
+import { avecArretAuxPieces, avecLeContenuCoupe, getAllNodes, sansLArretDe } from './exportableNodes';
 import type { ComposedInstances } from './exportableNodes';
 import { extractLayout, placedDependenciesFromTree } from './extractLayout';
 import type { PublishedNodePaths } from './extractLayout';
 import { getSlotTokens } from './extractVariantTokens';
 import type { VariantTokenLeaves } from './extractVariantTokens';
+import { extractVariantTypography } from './extractVariantTypography';
 import { ownerComponentName } from './composedComponents';
 import { phraseDe, pointDe, sujetSansNode } from './localisation';
 import { champDuNoeud, respirerSiBesoin } from './porteeDAnalyse';
@@ -96,6 +111,14 @@ export type RenvoiDePiece = {
    * est pas un. Posé après l'analyse de la pièce citée, comme `values`.
    */
   echantillon?: PieceSample;
+  /** Les usages de styles de texte de la vue, aux chemins de la vue. */
+  typographie: TextStyleUse[];
+  /** Les styles de texte que `typographie` cite, aux clés de ce relevé : l'assemblage les réunit avec ceux des autres vues. */
+  stylesDeTexte: Record<string, TextStyleDefinition>;
+  /** Les usages de styles d'effet de la vue. */
+  effets: EffectStyleUse[];
+  /** Les styles d'effet que `effets` cite, aux clés de ce relevé. */
+  stylesDEffet: Record<string, EffectStyleDefinition>;
 };
 
 type Contexte = {
@@ -209,17 +232,32 @@ async function leSlotEstRempli(instance: SceneNode, slot: SceneNode): Promise<bo
   return enfants.some((id) => copie === '' || !id.startsWith(copie));
 }
 
-/** La perte de chaque `SLOT` que l'hôte remplit dans la vue de l'occurrence, pièces et dépendances de la vue exclues. */
-async function releverLesSlotsRemplis(
-  instance: SceneNode,
-  piece: string,
-  composed: ComposedInstances,
-  chemins: PublishedNodePaths,
-): Promise<PerteDeRenvoi[]> {
-  const pertes: PerteDeRenvoi[] = [];
+/**
+ * Les `SLOT` que l'hôte remplit dans la vue de l'occurrence, pièces et dépendances de la vue exclues. Un `SLOT` qui vit dans le
+ * contenu d'un autre `SLOT` rempli n'en fait pas partie : ce contenu sort de la vue (§2.9) avec tout ce qu'il porte.
+ */
+async function releverLesSlotsRemplis(instance: SceneNode, composed: ComposedInstances): Promise<SceneNode[]> {
+  const remplis: SceneNode[] = [];
+  const ids = new Set<string>();
   for (const noeud of getAllNodes(instance, [], composed)) {
     await respirerSiBesoin();
-    if (noeud.type !== 'SLOT' || !await leSlotEstRempli(instance, noeud)) continue;
+    if (noeud.type !== 'SLOT') continue;
+    let ancetre: BaseNode | null = champDuNoeud<BaseNode | null>(noeud, 'parent');
+    let dansUnContenu = false;
+    while (ancetre && ancetre !== instance) {
+      if (ids.has(ancetre.id)) { dansUnContenu = true; break; }
+      ancetre = champDuNoeud<BaseNode | null>(ancetre, 'parent');
+    }
+    if (dansUnContenu || !await leSlotEstRempli(instance, noeud)) continue;
+    ids.add(noeud.id);
+    remplis.push(noeud);
+  }
+  return remplis;
+}
+
+/** La perte de chaque `SLOT` rempli : le `SLOT`, la pièce interne et le geste du designer. */
+function pertesDesSlotsRemplis(instance: SceneNode, piece: string, remplis: readonly SceneNode[], chemins: PublishedNodePaths): PerteDeRenvoi[] {
+  return remplis.map((noeud) => {
     const point = pointDe(sujetSansNode('Layer', noeud.name, 'nom-publie'), {
       famille: 'imbriques',
       manque: `ce SLOT reçoit du contenu dans cette instance de la pièce interne « ${instance.name} ».`,
@@ -227,17 +265,16 @@ async function releverLesSlotsRemplis(
       action: 'Si le code doit l’afficher, ajoutez ce contenu à la pièce interne dans Figma, puis réexportez.',
     });
     const slotPath = chemins.get(noeud.id);
-    pertes.push({
-      code: 'UCM_PORTABLE_PROJECTION_WARNING',
-      severity: 'warning',
+    return {
+      code: 'UCM_PORTABLE_PROJECTION_WARNING' as const,
+      severity: 'warning' as const,
       message: phraseDe(point),
       piece,
       slot: noeud.name,
       nodeId: noeud.id,
       ...(slotPath ? { slotPath } : {}),
-    });
-  }
-  return pertes;
+    };
+  });
 }
 
 /** Les slots `piece` d'une structure 15.0 avec leur chemin, dans l'ordre de l'arbre. */
@@ -290,7 +327,10 @@ async function releverLesSlots(
   return renvois;
 }
 
-/** Le renvoi d'une instance : sa vue, ses couleurs et ses pièces, lues sur elle, dans un relevé où sa racine ne s'arrête pas. */
+/**
+ * Le renvoi d'une instance : sa vue, ses couleurs et ses pièces, lues sur elle, dans un relevé où sa racine ne s'arrête pas et où
+ * le contenu de ses `SLOT` remplis sort du parcours.
+ */
 async function releverUneOccurrence(
   instance: SceneNode,
   maitre: ComponentNode,
@@ -298,15 +338,22 @@ async function releverUneOccurrence(
   piece: string,
   contexte: Contexte,
 ): Promise<RenvoiDePiece> {
-  const composed = sansLArretDe(contexte.arret, instance.id);
+  const arret = sansLArretDe(contexte.arret, instance.id);
+  const remplis = await releverLesSlotsRemplis(instance, arret);
+  const composed = avecLeContenuCoupe(arret, new Map(remplis.map((slot) => [slot.id, slot.name])));
   const placed = new Map<ChildStructure, ComposedDependency>();
   const chemins: PublishedNodePaths = new Map();
+  const porteurs: EffectCarrier[] = [];
   // Les constats de ces lectures sont ceux que le parcours 14.0 de l'hôte a déjà émis sur les mêmes calques.
   const structure = await extractLayout(
-    instance, contexte.resolver, [], composed, contexte.iconNames, instance, true, placed, new Set(), chemins,
+    instance, contexte.resolver, [], composed, contexte.iconNames, instance, true, placed, new Set(), chemins, porteurs,
   );
   const feuille = await getSlotTokens(instance, contexte.resolver, [], composed, contexte.iconNames);
   const pieces = await releverLesSlots(instance, structure, chemins, { ...contexte, arret: composed });
+  // La vue de l'occurrence est une matrice d'un seul variant : les extracteurs d'une variante la lisent sans changer.
+  const racine = instance as unknown as ComponentNode;
+  const typographie = await extractVariantTypography({ axes: [], variants: [{ values: {}, component: racine }] }, new Map(), contexte.resolver, [], composed, contexte.iconNames);
+  const effets = await extractEffectStyles(new Map([[racine, porteurs]]), contexte.resolver, []);
   return {
     slotPath,
     nodeId: instance.id,
@@ -318,9 +365,13 @@ async function releverUneOccurrence(
     composes: placedDependenciesFromTree(structure.children ?? [], placed),
     pieces,
     proprietes: releverLesProprietes(instance, contexte.maitres),
-    pertes: await releverLesSlotsRemplis(instance, piece, composed, chemins),
+    pertes: pertesDesSlotsRemplis(instance, piece, remplis, chemins),
     instance,
     textes: releverLesTextes(instance),
+    typographie: typographie.typographyByComponent.get(racine) ?? [],
+    stylesDeTexte: typographie.textStyles,
+    effets: effets.usesByComponent.get(racine) ?? [],
+    stylesDEffet: effets.effectStyles,
   };
 }
 

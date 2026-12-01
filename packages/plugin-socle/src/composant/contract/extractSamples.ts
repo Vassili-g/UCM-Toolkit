@@ -30,7 +30,7 @@ import type {
   MasterInstanceDefaults,
   SwapDefaults,
 } from './composedComponents';
-import { estUnePieceDeLArret } from './exportableNodes';
+import { estUnArret } from './exportableNodes';
 import type { ComposedInstances } from './exportableNodes';
 import type { PublishedNodePaths } from './extractLayout';
 import { textSlotsParEtapes } from './extractVariantTypography';
@@ -604,7 +604,7 @@ function* indexSampleDependencies(
 
     // Dans le relevé qui arrête aux pièces (forme 15.0), une pièce posée n'est pas une dépendance : elle a son propre échantillon,
     // et ses descendants lui appartiennent. La racine n'est jamais un arrêt, même quand elle est l'instance d'une occurrence.
-    if (node !== root && estUnePieceDeLArret(composed, node.id)) continue;
+    if (node !== root && estUnArret(composed, node.id)) continue;
 
     let childOwner = owner;
     const dependency = composed.get(node.id);

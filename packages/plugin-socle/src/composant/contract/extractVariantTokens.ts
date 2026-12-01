@@ -8,11 +8,11 @@
  * (`colorKeys.ts`) : lues variant par variant, elles changeraient d'un état à
  * l'autre et plus rien ne serait indexable.
  */
-import { resolveColorKeys } from './colorKeys';
+import { clesDesFeuilles, releverLesRoles, rolesParCleVides } from './colorKeys';
 import type { VariantEntry, VariantMatrix } from './componentTree';
 import type { ComposedInstances } from './exportableNodes';
 import { getSlotTokens, observationDeLaFeuille } from './extractSlotTokens';
-import type { TokenResolver, VariantColor, VariantStrokeColor } from './extractSlotTokens';
+import type { TokenResolver, VariantColor, VariantStrokeColor, VariantTokenLeaves } from './extractSlotTokens';
 import { toRef } from '@ucm-kit/core/format';
 import type { SlotStrokes, SlotTokens } from '@ucm-kit/core/format';
 import {
@@ -26,12 +26,12 @@ export { getSlotTokens } from './extractSlotTokens';
 export type { VariantTokenLeaves } from './extractSlotTokens';
 
 /** Feuille de peintures : une référence de token par clé. */
-function paintLeaf(colors: readonly VariantColor[], keys: ReadonlyMap<string, string>): SlotTokens {
+export function paintLeaf(colors: readonly VariantColor[], keys: ReadonlyMap<string, string>): SlotTokens {
   return Object.fromEntries(colors.map((color) => [keys.get(color.token), toRef(color.token)]));
 }
 
 /** Feuille de contours : la couleur et la géométrie que le contrat publie. */
-function strokeLeaf(
+export function strokeLeaf(
   colors: readonly VariantStrokeColor[],
   keys: ReadonlyMap<string, string>,
 ): SlotStrokes {
@@ -47,7 +47,7 @@ export type VariantPaintNodeIds = {
   strokes: Record<string, string[]>;
 };
 
-function placementNodeIds(
+export function placementNodeIds(
   leaf: { paints: readonly VariantColor[]; strokes: readonly VariantStrokeColor[] },
   keys: ReadonlyMap<string, string>,
 ): VariantPaintNodeIds {
@@ -83,15 +83,18 @@ export async function extractVariantTokens(
   paintNodeIdsByComponent: Map<ComponentNode, VariantPaintNodeIds>;
   /** Rôle de rendu relevé pour chaque clé, un côté par arbre, sur toute la matrice. */
   discoveredRoles: { fills: Map<string, string>; strokes: Map<string, string> };
+  /** Les couleurs de chaque node avant la décision des clés : l'assemblage 15.0 les décide de nouveau, par entrée. */
+  feuillesParComposant: Map<ComponentNode, VariantTokenLeaves>;
 }> {
   const tokensByComponent = new Map<ComponentNode, SlotTokens>();
   const strokesByComponent = new Map<ComponentNode, SlotStrokes>();
   const paintNodeIdsByComponent = new Map<ComponentNode, VariantPaintNodeIds>();
+  const feuillesParComposant = new Map<ComponentNode, VariantTokenLeaves>();
   // Un côté par arbre publié. `colorKeys` décide sur des feuilles séparées : la
   // clé courte `background` peut désigner deux tokens différents, l'un en
   // peinture, l'autre en contour. Une table unique en perdrait un, et le
   // consommateur peindrait le mauvais côté sans un mot.
-  const discoveredRoles = { fills: new Map<string, string>(), strokes: new Map<string, string>() };
+  const discoveredRoles = rolesParCleVides();
   const reportedRoleConflicts = new Set<string>();
 
   // Les appels à l'API Figma restent parallèles, mais rien n'est écrit ici :
@@ -147,12 +150,7 @@ export async function extractVariantTokens(
   // Deuxième passe : les clés se décident sur toutes les feuilles exactes. Un
   // doublon de coordonnées reste un variant publié ; ses couleurs doivent donc
   // participer à la clé stable de toute la matrice.
-  const keys = resolveColorKeys(
-    exact.flatMap(({ leaf }) => [
-      leaf.paints.map((color) => color.token),
-      leaf.strokes.map((color) => color.token),
-    ]),
-  );
+  const keys = clesDesFeuilles(exact.map(({ leaf }) => leaf));
 
   // Troisième passe : les feuilles exactes et les rôles, toujours dans l'ordre
   // de la matrice. Les maps sont internes à l'orchestrateur et ne sont jamais
@@ -161,42 +159,23 @@ export async function extractVariantTokens(
     tokensByComponent.set(entry.component, paintLeaf(leaf.paints, keys));
     strokesByComponent.set(entry.component, strokeLeaf(leaf.strokes, keys));
     paintNodeIdsByComponent.set(entry.component, placementNodeIds(leaf, keys));
-    // Le rôle d'une clé est relevé sur toute la matrice, de son côté. Une clé
-    // dont le rôle porte déjà le nom n'a rien à publier : le consommateur la
-    // résout dans le vocabulaire partagé.
-    //
-    // Le conflit se juge à l'intérieur d'un côté, et là seulement : un fill et
-    // un stroke ne se contredisent pas, ils vivent dans deux arbres et dans
-    // deux tables. Le même token posé sur des calques de natures différentes
-    // dans le même arbre (une surface ici, un texte là) ne peut recevoir
-    // qu'un rendu : on garde le premier et on le dit, plutôt que de laisser
-    // l'ordre des promesses trancher en silence.
-    const relever = (colors: readonly { token: string; role: string }[], cote: 'fills' | 'strokes') => {
-      for (const color of colors) {
-        const key = keys.get(color.token) ?? color.token;
-        if (key === color.role) continue;
-        const table = discoveredRoles[cote];
-        const known = table.get(key);
-        if (!known) {
-          table.set(key, color.role);
-          continue;
-        }
-        // Un seul message par clé : le même calque revient dans chaque variant,
-        // et un Button en a 30.
-        const conflit = `${cote}.${key}`;
-        if (known === color.role || reportedRoleConflicts.has(conflit)) continue;
-        reportedRoleConflicts.add(conflit);
-        pousserSansNode(warnings, `Token ${toRef(color.token)}`, {
-          famille: 'variables',
-          manque: `il peint un « ${known} » dans un variant et un « ${color.role} » dans `
-            + `un autre.`,
-          impact: `Le développeur l'utilisera partout comme un « ${known} ».`,
-          action: `Utilisez une variable différente pour chaque usage, puis réexportez.`,
-        });
-      }
-    };
-    relever(leaf.paints, 'fills');
-    relever(leaf.strokes, 'strokes');
+    feuillesParComposant.set(entry.component, leaf);
+    // Le rôle d'une clé est relevé sur toute la matrice, de son côté (`releverLesRoles`). Le même token posé sur des calques de
+    // natures différentes dans le même arbre (une surface ici, un texte là) ne peut recevoir qu'un rendu : on garde le premier et
+    // on le dit, plutôt que de laisser l'ordre des promesses trancher en silence.
+    releverLesRoles(leaf, keys, discoveredRoles, (cote, cle, couleur, connu) => {
+      // Un seul message par clé : le même calque revient dans chaque variant, et un Button en a 30.
+      const conflit = `${cote}.${cle}`;
+      if (reportedRoleConflicts.has(conflit)) return;
+      reportedRoleConflicts.add(conflit);
+      pousserSansNode(warnings, `Token ${toRef(couleur.token)}`, {
+        famille: 'variables',
+        manque: `il peint un « ${connu} » dans un variant et un « ${couleur.role} » dans `
+          + `un autre.`,
+        impact: `Le développeur l'utilisera partout comme un « ${connu} ».`,
+        action: `Utilisez une variable différente pour chaque usage, puis réexportez.`,
+      });
+    });
   }
 
   return {
@@ -204,5 +183,6 @@ export async function extractVariantTokens(
     strokesByComponent,
     paintNodeIdsByComponent,
     discoveredRoles,
+    feuillesParComposant,
   };
 }

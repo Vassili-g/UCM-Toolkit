@@ -94,6 +94,8 @@ export type ComposedInstances = ReadonlyMap<string, ComposedDependency> & {
   readonly piecesInternes?: ReadonlyMap<string, string>;
   /** Vrai pour la copie que rend `avecArretAuxPieces` : chaque pièce y est une entrée d'arrêt, sans être une dépendance. */
   readonly arretAuxPieces?: true;
+  /** Les `SLOT` dont l'hôte a rempli le contenu, que `avecLeContenuCoupe` retire du parcours de l'occurrence. */
+  readonly contenusCoupes?: ReadonlySet<string>;
 };
 
 /**
@@ -118,6 +120,34 @@ export function estUnePieceDeLArret(composed: ComposedInstances, id: string): bo
 }
 
 /**
+ * Le même relevé, où le contenu de ces `SLOT` sort du parcours (forme 15.0, §2.9) : l'hôte l'a rempli, et le contrat ne le décrit
+ * pas. Le `SLOT` reste un calque de la vue, sans enfant ; il n'est pas une dépendance. Sans `SLOT`, le relevé lui-même, inchangé.
+ *
+ * Le parcours coupe comme pour une dépendance, par `composed.has` : les entrées ajoutées ne servent que cela, et
+ * `estUnContenuCoupe` les distingue des vraies dépendances. La copie a sa propre identité de contenu.
+ */
+export function avecLeContenuCoupe(composed: ComposedInstances, slots: ReadonlyMap<string, string>): ComposedInstances {
+  if (slots.size === 0) return composed;
+  const coupe = new Map(composed);
+  for (const [id, nom] of slots) coupe.set(id, { component: 'SLOT', figmaLayer: nom });
+  return Object.assign(coupe, {
+    piecesInternes: composed.piecesInternes,
+    ...(composed.arretAuxPieces ? { arretAuxPieces: true as const } : {}),
+    contenusCoupes: new Set([...(composed.contenusCoupes ?? []), ...slots.keys()]),
+  });
+}
+
+/** Vrai si ce `SLOT` est un contenu que `avecLeContenuCoupe` a retiré du parcours. */
+export function estUnContenuCoupe(composed: ComposedInstances, id: string): boolean {
+  return composed.contenusCoupes?.has(id) === true;
+}
+
+/** Vrai si ce calque arrête le parcours sans être une dépendance : une pièce du relevé 15.0, ou un `SLOT` rempli. */
+export function estUnArret(composed: ComposedInstances, id: string): boolean {
+  return estUnePieceDeLArret(composed, id) || estUnContenuCoupe(composed, id);
+}
+
+/**
  * Le relevé de `avecArretAuxPieces`, sans l'arrêt de cette instance : c'est le relevé qui décrit l'occurrence d'une pièce depuis
  * sa propre racine. `getAllNodes` rend la seule racine quand elle est composée, et la vue d'une occurrence est justement son
  * contenu. Les pièces qu'elle contient restent des arrêts. Un relevé sans arrêt aux pièces est rendu tel quel.
@@ -126,7 +156,11 @@ export function sansLArretDe(composed: ComposedInstances, id: string): ComposedI
   if (composed.arretAuxPieces !== true || !composed.has(id)) return composed;
   const sans = new Map(composed);
   sans.delete(id);
-  return Object.assign(sans, { piecesInternes: composed.piecesInternes, arretAuxPieces: true as const });
+  return Object.assign(sans, {
+    piecesInternes: composed.piecesInternes,
+    arretAuxPieces: true as const,
+    ...(composed.contenusCoupes ? { contenusCoupes: composed.contenusCoupes } : {}),
+  });
 }
 
 /**
