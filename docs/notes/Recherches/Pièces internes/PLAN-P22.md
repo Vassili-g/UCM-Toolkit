@@ -281,7 +281,7 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
   - À vérifier contre le moteur, d'après le lot 1.12 : `visible`, `opacity` et `blendMode` d'une peinture unie, et `visible` d'un effet, d'une peinture ou d'une grille, sont classés en perte ; `transform3d` et `scene3d` manquent aux typages 1.138.0.
   - Dépend de : 1.12, 5.10. Agent : `implementeur`.
   - [x] 5.11a Contours et ombres (842ca002) : chaque côté lié publié, perte nommant `strokeWeight` ou le côté pour une valeur non liée, sans largeur inventée ; couleur d'ombre absente, une perte par style.
-  - [ ] 5.11b Modes forcés : perte de `explicitVariableModes` quand une variable liée sous le calque, dans une variante atteinte, appartient à la collection forcée ; aucune perte sans variable liée.
+  - [x] 5.11b Modes forcés (1a169470) : perte de `explicitVariableModes` quand une variable liée sous le calque, dans une variante atteinte, appartient à la collection forcée ; aucune perte sans variable liée.
   - [ ] 5.11c Transformations et types de nœuds : `relativeTransform` en miroir ou cisaillé, `scaleFactor` différent de 1, proportions d'une contrainte `scale`, `TEXT_PATH`, `TRANSFORM_GROUP`.
   - [ ] 5.11d Effets : bruit, texture, flou progressif (`NoiseEffect`, `TextureEffect`, `blurType`).
   - [ ] 5.11e Grilles : `layoutGrids` et contrainte d'enfant relative aux colonnes.
