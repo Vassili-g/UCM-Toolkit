@@ -574,7 +574,6 @@ export async function* correspondancesDeLaDependance<N extends { readonly id: st
  * hérite du maître de son propriétaire. Une liaison qui diffère se publie ; une peinture à la main ou un contour qui diffère reçoit
  * une perte. Les couleurs se rattachent à l'instance de la dépendance : `paintPlacements` les place au slot qui porte `composes`.
  *
- * Ce relevé ne vaut que pour la forme 15.0 : la 14.0 n'appelle pas cette fonction.
  */
 export async function couleursDesDependances(
   racine: SceneNode,

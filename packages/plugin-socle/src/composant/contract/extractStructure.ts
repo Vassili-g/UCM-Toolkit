@@ -17,7 +17,7 @@ import {
 import type { PlacedDependencies } from './extractLayout';
 import type { PublishedNodePaths } from './extractLayout';
 import { findSizeRepresentatives } from './extractSizes';
-import { extractVariantTokens, getSlotTokens } from './extractVariantTokens';
+import { extractVariantTokens } from './extractVariantTokens';
 import { couleursDesDependances, joindreLesCouleursDesDependances } from './extractSlotTokens';
 import type { PerteDePeinture } from './extractSlotTokens';
 import type { VariantPaintNodeIds, VariantTokenLeaves } from './extractVariantTokens';
@@ -29,6 +29,8 @@ import { declarerLesImbriquesSansRegles } from './imbriques';
 import type { ReleveDesImbriques } from './imbriques';
 import { declarerLesRacinesDeVariants, pousserSansNode } from './localisation';
 import { avancer, etape } from './mesure';
+import { releverLesRenvois } from './renvoisDesPieces';
+import type { RenvoiDePiece } from './renvoisDesPieces';
 import { respirerSiBesoin } from './porteeDAnalyse';
 import type { DiscoveredRoles } from './semantics';
 import type { Annonce } from '../annonce';
@@ -44,10 +46,10 @@ import type {
 } from '@ucm-kit/core/format';
 
 /**
- * Ce que la forme 15.0 lit d'une variante en plus de sa structure (`structuresEn15`, `cheminsEn15`) : ses couleurs avant la décision
- * des clés, les dépendances que sa vue place, sa typographie et ses effets. Sans pièce posée, ce sont ceux de la 14.0.
+ * Ce que le contrat lit d'une variante en plus de sa structure (`structuresParVariant`, `cheminsParVariant`) : ses couleurs avant la
+ * décision des clés, les dépendances que sa vue place, sa typographie et ses effets.
  */
-export type VueEn15 = {
+export type VueDeVariante = {
   feuille: VariantTokenLeaves;
   placed: PlacedDependencies;
   typographie: TextStyleUse[];
@@ -139,8 +141,8 @@ export async function extractStructure(
   // Injectable pour que l'extraction soit vérifiable hors du runtime Figma ;
   // en production, l'appelant laisse le résolveur mis en cache par défaut.
   resolver: TokenResolver = new VariableNameResolver(),
-  // Instances des composants unifiés embarqués, et le nom de chacun.
-  composed: ComposedInstances = new Map(),
+  // Instances des composants unifiés embarqués, et le nom de chacun. Le parcours s'arrête à chaque pièce posée.
+  composedComplet: ComposedInstances = new Map(),
   // Calques désignés par les règles `@icons`, relevés avant les slots : c'est
   // leur inventaire qui donne son rôle `icon` au slot correspondant.
   iconNames: readonly string[] = [],
@@ -149,6 +151,8 @@ export async function extractStructure(
   annoncer: Annonce = () => {},
   // Le maître effectif de chaque instance lue, pour juger la couleur d'une dépendance contre son maître (forme 15.0, D3).
   maitres: ReadonlyMap<string, ComponentNode> = new Map(),
+  // Les noms d'icône que les règles de chaque pièce posée déclarent, pour lire ses occurrences.
+  nomsPropres: ReadonlyMap<string, ReadonlySet<string>> = new Map(),
 ): Promise<{
   structure: StructureDeReference;
   textStyles: Record<string, TextStyleDefinition>;
@@ -169,30 +173,22 @@ export async function extractStructure(
   /** Une structure portable par combinaison réellement présente. */
   variants: ExtractedContractVariant[];
   /**
-   * La structure de chaque variant en forme 15.0 : l'hôte s'arrête à chaque pièce et la publie comme un
-   * slot `piece` (placement seul). Elle reste interne jusqu'à la bascule de la 14.0 : `variants` garde la
-   * 14.0, qui descend dans la pièce. Sans pièce posée, c'est la même structure que celle de `variants`.
+   * La structure de chaque variant : l'hôte s'arrête à chaque pièce et la publie comme un slot `piece` (placement seul).
+   * C'est celle que `variants` porte pour chaque combinaison.
    */
-  structuresEn15: Map<ComponentNode, ExtractedContractVariant['structure']>;
-  /**
-   * Chemins de slots de chaque node publié par la structure 15.0 de chaque variant. Un hôte sans pièce rend ceux de
-   * `exactPathsByVariant`. L'identifiant d'une instance de pièce y porte le chemin de son slot `piece`.
-   */
-  cheminsEn15: Map<ComponentNode, PublishedNodePaths>;
-  /** Le reste de la vue 15.0 de chaque variant : couleurs, dépendances placées, typographie et effets. */
-  vuesEn15: Map<ComponentNode, VueEn15>;
-  /** Les styles de texte que les `vuesEn15` citent. Sans pièce posée, ceux de la 14.0. */
-  stylesDeTexteEn15: Record<string, TextStyleDefinition>;
-  /** Les styles d'effet que les `vuesEn15` citent. Sans pièce posée, ceux de la 14.0. */
-  stylesDEffetEn15: Record<string, EffectStyleDefinition>;
+  structuresParVariant: Map<ComponentNode, ExtractedContractVariant['structure']>;
   /**
    * Chemins de slots de chaque node publié, par variant.
    *
-   * Ils sont collectés pendant l'unique descente de l'arbre exact ; les rendre
-   * évite qu'un autre module recalcule des chemins, et donc qu'il finisse par
-   * en désigner que la vue ne contient pas.
+   * Ils sont collectés pendant l'unique descente de l'arbre exact ; les rendre évite qu'un autre module recalcule des chemins, et
+   * donc qu'il finisse par en désigner que la vue ne contient pas. L'identifiant d'une instance de pièce y porte le chemin de son
+   * slot `piece`.
    */
-  exactPathsByVariant: Map<ComponentNode, PublishedNodePaths>;
+  cheminsParVariant: Map<ComponentNode, PublishedNodePaths>;
+  /** Le reste de la vue de chaque variant : couleurs, dépendances placées, typographie et effets. */
+  vuesParVariant: Map<ComponentNode, VueDeVariante>;
+  /** Les renvois de chaque variant, un par slot `piece` de sa structure ; leurs constats sont dans `warnings`. */
+  renvoisDesPieces: Map<ComponentNode, RenvoiDePiece[]>;
   /**
    * Les calques que les règles `@icons` désignent réellement dans la matrice.
    *
@@ -204,6 +200,9 @@ export async function extractStructure(
 }> {
   await annoncer('Lecture des couleurs…');
   etape('structure.couleurs');
+  // Un hôte qui pose une pièce s'arrête à elle : sa vue ne descend pas dans la pièce, dont l'analyse porte les diagnostics.
+  // Sans pièce posée, c'est le relevé lui-même.
+  const composed = avecArretAuxPieces(composedComplet);
   const warnings = [...matrixWarnings];
   if (imbriques) declarerLesImbriquesSansRegles(warnings, imbriques);
   // Un set d'un seul variant garde le nom de sa racine : rien n'y est à regrouper.
@@ -241,7 +240,7 @@ export async function extractStructure(
     matrix.variants.map((entry) => entry.component),
     referenceComponent ? { component: referenceComponent, wrapper } : null,
     warnings,
-    composed,
+    composedComplet,
   );
   // La carte couvre toute la matrice ; le repli n'existe que pour le typage.
   const layoutNodeOf = (component: ComponentNode): SceneNode =>
@@ -250,8 +249,8 @@ export async function extractStructure(
     ? { component: referenceComponent, layoutNode: layoutNodeOf(referenceComponent) }
     : null;
 
-  // L'inventaire des icônes précède les slots : il couvre toute la matrice,
-  // là où le layout ne décrit que le variant de référence. C'est lui qui relève
+  // L'inventaire des icônes précède les slots : il couvre toute la matrice, pièces comprises, là où le layout ne décrit que le
+  // variant de référence. C'est lui qui relève
   // les icônes que ce variant ne contient pas, et qui nomme leur slot.
   etape('structure.icones');
   const iconLayers = await extractIconLayers(
@@ -260,7 +259,7 @@ export async function extractStructure(
     iconNames,
     resolver,
     warnings,
-    composed,
+    composedComplet,
   );
   const targetedLayers = new Set(iconLayers.map((layer) => layer.figmaLayer));
 
@@ -338,47 +337,26 @@ export async function extractStructure(
     exactLayouts.push({ entry, structure: exactStructure, placed: exactPlaced, paths: exactPaths });
     effectCarriers.set(entry.component, exactEffects);
   }
-  // Un hôte qui pose une pièce a deux arbres : la 14.0 publiée descend dans la pièce, la 15.0 s'y arrête. Le
-  // second parcours rejoue les mêmes décisions sur un `composed` qui arrête aux pièces ; ses diagnostics
-  // sont jetés, car le parcours 14.0 a déjà vu chaque calque qu'il décrit.
-  const composedEn15 = avecArretAuxPieces(composed);
-  const structuresEn15 = new Map<ComponentNode, ExtractedContractVariant['structure']>();
-  const cheminsEn15 = new Map<ComponentNode, PublishedNodePaths>();
-  const placeesEn15 = new Map<ComponentNode, PlacedDependencies>();
-  const porteursEn15 = new Map<ComponentNode, EffectCarrier[]>();
-  for (const { entry, structure, paths, placed } of exactLayouts) {
-    if (composedEn15 === composed) {
-      structuresEn15.set(entry.component, structure);
-      cheminsEn15.set(entry.component, paths);
-      placeesEn15.set(entry.component, placed);
-      continue;
-    }
-    await respirerSiBesoin();
-    const chemins: PublishedNodePaths = new Map();
-    const placees: PlacedDependencies = new Map();
-    const porteurs: EffectCarrier[] = [];
-    cheminsEn15.set(entry.component, chemins);
-    placeesEn15.set(entry.component, placees);
-    porteursEn15.set(entry.component, porteurs);
-    structuresEn15.set(entry.component, await extractLayout(
-      entry.component,
-      resolver,
-      [],
-      composedEn15,
-      targetedLayers,
-      entry.component,
-      true,
-      placees,
-      aUnAxeDeTailles ? new Set([layoutNodeOf(entry.component).id]) : new Set(),
-      chemins,
-      porteurs,
-    ));
-  }
-  etape('structure.effets');
-  const effects = await extractEffectStyles(effectCarriers, resolver, warnings);
-  const exactPathsByVariant = new Map(
+  const structuresParVariant = new Map(
+    exactLayouts.map(({ entry, structure }) => [entry.component, structure] as const),
+  );
+  const cheminsParVariant = new Map(
     exactLayouts.map(({ entry, paths }) => [entry.component, paths] as const),
   );
+  // L'hôte ne descend pas dans une pièce : la lecture de chaque occurrence dit, dans le canal de l'hôte, les constats de ses calques.
+  const renvoisDesPieces = await releverLesRenvois({
+    canal: warnings,
+    variants: matrix.variants.map((entry) => entry.component),
+    structures: structuresParVariant,
+    chemins: cheminsParVariant,
+    composed: composedComplet,
+    maitres,
+    resolver,
+    iconNames: targetedLayers,
+    nomsPropres,
+  });
+  etape('structure.effets');
+  const effects = await extractEffectStyles(effectCarriers, resolver, warnings);
 
   await annoncer('Lecture de la typographie…');
   etape('structure.typographie');
@@ -408,45 +386,17 @@ export async function extractStructure(
     composed,
     targetedLayers,
   );
-  // La vue 15.0 d'un hôte qui pose une pièce se relit sur le parcours qui s'arrête aux pièces ; sans pièce, c'est la 14.0.
-  const vuesEn15 = new Map<ComponentNode, VueEn15>();
-  let stylesDeTexteEn15 = { ...typography.textStyles, ...exactTypography.textStyles };
-  let stylesDEffetEn15 = effects.effectStyles;
-  if (composedEn15 === composed) {
-    for (const { entry } of exactLayouts) {
-      await respirerSiBesoin();
-      const dependances = await couleursDesDependances(entry.component, resolver, composed, maitres);
-      vuesEn15.set(entry.component, {
-        feuille: joindreLesCouleursDesDependances(feuillesParComposant.get(entry.component) ?? { paints: [], strokes: [] }, dependances.feuille),
-        placed: placeesEn15.get(entry.component) ?? new Map(),
-        typographie: exactTypography.typographyByComponent.get(entry.component) ?? [],
-        effets: effects.usesByComponent.get(entry.component) ?? [],
-        pertesDePeinture: dependances.pertes,
-      });
-    }
-  } else {
-    const typographieEn15 = await extractVariantTypography(
-      matrix,
-      new Map(matrix.variants.map((entry) => [entry.component, entry.component])),
-      resolver,
-      [],
-      composedEn15,
-      targetedLayers,
-    );
-    const effetsEn15 = await extractEffectStyles(porteursEn15, resolver, []);
-    stylesDeTexteEn15 = typographieEn15.textStyles;
-    stylesDEffetEn15 = effetsEn15.effectStyles;
-    for (const { entry } of exactLayouts) {
-      await respirerSiBesoin();
-      const dependances = await couleursDesDependances(entry.component, resolver, composedEn15, maitres);
-      vuesEn15.set(entry.component, {
-        feuille: joindreLesCouleursDesDependances(await getSlotTokens(entry.component, resolver, [], composedEn15, targetedLayers), dependances.feuille),
-        placed: placeesEn15.get(entry.component) ?? new Map(),
-        typographie: typographieEn15.typographyByComponent.get(entry.component) ?? [],
-        effets: effetsEn15.usesByComponent.get(entry.component) ?? [],
-        pertesDePeinture: dependances.pertes,
-      });
-    }
+  const vuesParVariant = new Map<ComponentNode, VueDeVariante>();
+  for (const { entry, placed } of exactLayouts) {
+    await respirerSiBesoin();
+    const dependances = await couleursDesDependances(entry.component, resolver, composed, maitres);
+    vuesParVariant.set(entry.component, {
+      feuille: joindreLesCouleursDesDependances(feuillesParComposant.get(entry.component) ?? { paints: [], strokes: [] }, dependances.feuille),
+      placed,
+      typographie: exactTypography.typographyByComponent.get(entry.component) ?? [],
+      effets: effects.usesByComponent.get(entry.component) ?? [],
+      pertesDePeinture: dependances.pertes,
+    });
   }
   const variants: ExtractedContractVariant[] = exactLayouts.map(({
     entry, structure: exactStructure, placed, paths,
@@ -492,12 +442,10 @@ export async function extractStructure(
     warnings,
     notices,
     variants,
-    structuresEn15,
-    cheminsEn15,
-    vuesEn15,
-    stylesDeTexteEn15,
-    stylesDEffetEn15,
-    exactPathsByVariant,
+    structuresParVariant,
+    cheminsParVariant,
+    vuesParVariant,
+    renvoisDesPieces,
     targetedLayers,
   };
 }

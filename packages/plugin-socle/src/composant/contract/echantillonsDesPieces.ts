@@ -21,7 +21,7 @@
  * Une couleur, une mise en page ou une taille n'entrent pas ici : la vue et la feuille du renvoi les portent. Le contenu d'un `SLOT`
  * rempli par l'hôte sort de la comparaison comme de la vue de l'occurrence (§2.9) : ses textes ne sont pas des écarts.
  *
- * Tout reste interne tant que le contrat publié est la 14.0 : `assemblageDesPieces.ts` range ces écarts dans `samples[].pieces`.
+ * `assemblageDesPieces.ts` range ces écarts dans `samples[].pieces`.
  */
 import { joindreNodeIds } from '@ucm-kit/core/lecteurs/navigateur';
 import type { ContractProp, ContractSample, PieceSample, SampleInstance, SampleText } from '@ucm-kit/core/format';
@@ -79,7 +79,7 @@ async function baseDe(variantId: string, contexte: Contexte): Promise<Base | nul
     const { extracted, appliedByVariant, mainByInstanceId, swapDefaults, propertySurfaces } = analyse.pourLaPublication;
     const applied = appliedByVariant.get(variantId) ?? {};
     const sample = await calculerParTranches(extractVariantSampleParEtapes(
-      { component: variant, paths: extracted.cheminsEn15.get(variant) ?? new Map() },
+      { component: variant, paths: extracted.cheminsParVariant.get(variant) ?? new Map() },
       applied,
       extracted.targetedLayers,
       arretDe(analyse, contexte),

@@ -43,7 +43,7 @@ export function strokeLeaf(
 }
 
 /**
- * Le constat d'un token qui peint deux rôles dans un même relevé. Le moteur 14.0 le pose sur toute la matrice ; l'assemblage 15.0 le
+ * Le constat d'un token qui peint deux rôles dans un même relevé. Le relevé le pose sur toute la matrice ; l'assemblage le
  * refait sur chaque propriétaire (`pertesDesPieces.ts`), sur ses seules couleurs publiées : une couleur d'aperçu n'en fait pas partie.
  */
 export function constatDeConflitDeRole(token: string, connu: string, role: string): Constat {

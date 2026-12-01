@@ -86,8 +86,6 @@ type ProprieteNonPortee = {
   pourLesVariants?: PointACorriger;
   /** La propriété de l'API Figma que le constat nomme : la forme 15.0 la publie dans `figma.property`. */
   propriete?: string;
-  /** Vrai quand seule la forme 15.0 dit cette perte : la 14.0 ne la publie pas. */
-  seulementEn15?: true;
 };
 
 type ReglageDeContour = {
@@ -276,14 +274,12 @@ function proprietesNonPortees(node: SceneNode): ProprieteNonPortee[] {
       manque: reglage.manque,
       geste: reglage.geste,
       propriete: reglage.propriete,
-      seulementEn15: true,
       pourLesVariants: {
         famille: 'non-exportes',
         titre: reglage.titre,
         impact: reglage.impact,
         action: reglage.action,
         propriete: reglage.propriete,
-        seulementEn15: true,
       },
     });
   }
@@ -318,7 +314,7 @@ function deformationDe(transform: unknown): 'miroir' | 'cisaillement' | null {
 function transformationsNonPortees(node: SceneNode, values: FigmaPropertyBag): ProprieteNonPortee[] {
   const relevees: ProprieteNonPortee[] = [];
   const ajouter = (propriete: string, champ: string, manque: string, geste: string): void => {
-    relevees.push({ propriete, champ, manque, geste: `${geste}, ou signalez cette limite au mainteneur du plugin`, seulementEn15: true });
+    relevees.push({ propriete, champ, manque, geste: `${geste}, ou signalez cette limite au mainteneur du plugin` });
   };
 
   const deformation = deformationDe(values.relativeTransform);
@@ -497,12 +493,11 @@ export function unsupportedPropertyWarnings(
   node: SceneNode,
   racineDeVariant = false,
 ): PointACorriger[] {
-  return proprietesNonPortees(node).map(({ champ, manque, geste, pourLesVariants, propriete, seulementEn15 }) => {
+  return proprietesNonPortees(node).map(({ champ, manque, geste, pourLesVariants, propriete }) => {
     if (racineDeVariant && pourLesVariants) return propriete ? { ...pourLesVariants, propriete } : pourLesVariants;
     return pointDe(sujet('Layer', node).texte, {
       famille: 'non-exportes',
       ...(propriete ? { propriete } : {}),
-      ...(seulementEn15 ? { seulementEn15 } : {}),
       champ,
       manque: 'ce réglage n’est pas pris en charge par l’export.',
       impact: `Le développeur n’aura pas ${manque}.`,

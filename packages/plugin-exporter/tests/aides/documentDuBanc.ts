@@ -11,6 +11,7 @@ import { champsInvalidesDuContrat, refusDesPieces, valideurDeSchema } from '@ucm
 import { generer, tirerSpec } from '../../../plugin-socle/tests/generateur/generateur';
 import { doubleDuDocument } from '../../../plugin-socle/tests/generateur/double';
 import { calqueDe, poserUnCalque } from '../../../plugin-socle/tests/generateur/capacites';
+import type { ChildStructure } from '@ucm-kit/core/format';
 import type { RenvoiDePiece } from 'ucm-plugin-socle/src/composant/contract/renvoisDesPieces';
 import type { DocumentGenere } from '../../../plugin-socle/tests/generateur/types';
 
@@ -163,12 +164,12 @@ export function piece(analyse: Analyse, id: string): Interne {
   return trouvee;
 }
 
-/** La structure 15.0 du variant de ce nodeId : l'hôte s'y arrête aux pièces. */
-export function en15(analyse: Analyse, nodeId: string) {
-  const { matrix, extracted } = analyse.interne.pourLaPublication;
-  const entree = matrix.variants.find(({ component }) => component.id === nodeId);
-  assert.ok(entree, `variant ${nodeId}`);
-  const structure = extracted.structuresEn15.get(entree.component);
-  assert.ok(structure, `structure 15.0 de ${nodeId}`);
+/** La structure que le contrat publié range pour le variant de ce nodeId : l'hôte s'y arrête aux pièces. */
+export function structureDuContrat(analyse: Analyse, nodeId: string): { children?: ChildStructure[] } {
+  const { contrat } = analyse;
+  const variant = contrat.variants.find((entree: { nodeId: string }) => entree.nodeId === nodeId);
+  assert.ok(variant, `variant ${nodeId}`);
+  const structure = contrat.viewStructures[contrat.variantViews[variant.view].structure];
+  assert.ok(structure, `structure publiée de ${nodeId}`);
   return structure;
 }

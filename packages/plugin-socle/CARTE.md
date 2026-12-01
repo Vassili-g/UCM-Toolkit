@@ -10,7 +10,7 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 - tests/couvertureFigma.table.ts et couvertureFigma.test.ts : la table qui classe chaque propriété de l'API Plugin (34 types de nœud et leurs sous-structures) selon le §2.14 de la forme 15.0, et le test qui la compare aux typages installés de `@figma/plugin-typings` ; une propriété ajoutée ou retirée par une montée des typages le fait échouer
 - tests/generateur/ : le générateur commun de composants (modèle, tirage, opérateurs, oracle, réduction, dialectes) et les doubles de Figma neutres (`atelierDeCalques.ts`, `double.ts`) et les écritures de modèle des familles à pièces (`capacites.ts` : instances, propriétés effectives, surcharges, jeux de variantes, modes forcés) ; l’analyse à juger se passe en paramètre (`Analyseur`), le socle n’importe aucun plugin ; le lanceur ne découvre que les `*.test.ts` de `tests/`, pas ce dossier
 - tests/generateur/ (suite) : le banc des pièces, que `plugin-exporter/tests/bancDesPieces.test.ts` fait tourner pour un variant et que `tests/comparateurDuBanc.test.ts` éprouve sans moteur : `verite.ts` (rendu attendu d'un variant ou d'une occurrence selon la convention d'UCM, sans le format du contrat), `equivalences.ts` (les quatre équivalences de projection, chacune avec la section de FORMAT.md qui la fonde), `lecture.ts` (rendu des variantes et des occurrences après résolution unique par le kit, axes et états compris), `rendu.ts` (la langue commune : identité de calque, jetons, champs), `pertes.ts` (les pertes du §2.11 et du §2.14, ce que chacune couvre), `comparateur.ts` (écarts non couverts par les pertes) et `reductionDuBanc.ts` (réduction d'un document qui échoue, sur `reduireSelon` de `reduction.ts`)
-- tests/generateur/pieces.ts : neuf familles à pièces pour le banc, comptées « attendu en 15.0 »
+- tests/generateur/pieces.ts : neuf familles à pièces pour le banc
 - tests/generateur/regles.ts : blocs d'usage communs au générateur d'Architect et aux familles à pièces
 - tests/generateur/casStressTest.ts : les 25 constructions de la confrontation, avec le refus F29 isolé et l'attente de la construction 13 ouverte jusqu'à 1.6
 - tests/generateur/dessinsLaboratoires.ts : dessins inventés des 45 cas, 30 assemblages et 22 attentes manuscrites, sans contrat en entrée
@@ -70,16 +70,16 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 - colorKeys.ts : clé d'une couleur dans la feuille d'un variant, décidée par entrée (hôte ou pièce) (`clesDesFeuilles`), et rôle de chaque clé
 - structureTree.ts : qui est un conteneur, qui est une feuille
 - textRendering.ts : propriétés de texte sans variable, en CSS
-- unsupportedProperties.ts : ce qu'un calque publié porte et que le schéma ignore ; miroir, cisaillement, `scaleFactor`, contrainte `scale`, `TEXT_PATH`, `TRANSFORM_GROUP` : pertes `seulementEn15`
+- unsupportedProperties.ts : ce qu'un calque publié porte et que le schéma ignore ; miroir, cisaillement, `scaleFactor`, contrainte `scale`, `TEXT_PATH`, `TRANSFORM_GROUP`
 - localisation.ts : le Constat : où, quoi, impact et action, séparés
 - extract*.ts : structure, layout, tailles, tokens et règles ; `extractSlotTokens.ts` exporte `correspondancesDeLaDependance`, l'appariement par position des calques d'une dépendance et de leur contrepartie dans le maître placé (maître du nouveau composant après échange, sans descente sous un SLOT ni à nombre d'enfants différent), que `couleursDesDependances` et le relevé d'Architect appellent avec leurs lecteurs
 - flexLayout.ts : propriétés de flux et avertissements non portables
 - extractSamples.ts : ce que la maquette montre, sans rien exiger
-- renvoisDesPieces.ts : un renvoi par slot `piece` de la structure 15.0, relevé sur l'instance (variante citée, vue avec typographie et effets, couleurs, renvois imbriqués, propriétés posées, textes de propriété, pertes d'un `SLOT` rempli, dont le contenu sort de la vue, et `pertesDeValeur` : contour changé par l'occurrence, `scaleFactor` de l'occurrence)
+- renvoisDesPieces.ts : un renvoi par slot `piece` de la structure 15.0, relevé sur l'instance (variante citée, vue avec typographie et effets, couleurs, renvois imbriqués, propriétés posées, textes de propriété, pertes d'un `SLOT` rempli, dont le contenu sort de la vue, et `pertesDeValeur` : contour changé par l'occurrence, `scaleFactor` de l'occurrence) ; les constats de ses calques passent au canal de l'hôte, sans ceux que la lecture pose sur la racine de l'occurrence (hors réglages non portés)
 - pertesDesPieces.ts : `pertesDuContrat`, les pertes de `meta.diagnostics` du contrat 15.0 (hôte, pièces, occurrences, échanges exposés, deux pertes d'état) leur regroupement par classe de variantes et la perte de couleur d'ombre au chemin d'`effectStyles` ; autorité du regroupement
 - modesForces.ts : `poserLesModesForces`, la perte d'un mode de variables forcé par une occurrence quand une variable liée de sa collection change un rendu, dans les variantes qu'elle atteint
 - proprietesDesPieces.ts : `values` des renvois et partage des liaisons natives entre un propriétaire et les variantes de ses pièces, une fois les analyses faites ; interne
-- iconesDesDependances.ts : les icônes que la 14.0 ne décrit pas (règle `@icons` sur une dépendance, règles qu'une pièce exposée reçoit de son exposant), rangées dans `iconesEn15`
+- iconesDesDependances.ts : les icônes que `extractIconLayers` ne relève pas (règle `@icons` sur une dépendance, règles qu'une pièce exposée reçoit de son exposant), rangées dans `iconesEn15`
 - assemblageDesPieces.ts : `assemblerEn15`, le contrat 15.0 d'un hôte à pièces (hôte, entrées de `pieces`, renvois) rangé dans des catalogues communs, publié par `publierLeContrat`
 - jugementDesCouleurs.ts : `jugerLesCouleursDesPieces`, le verdict de chaque couleur d'une variante de pièce par emplacement (réelle, aperçu, anomalie) et les feuilles sans les couleurs d'aperçu, `variantesAtteintes` d'une occurrence (axes lus par `axesAtteignables` du kit) ; le verdict vient du kit (`verdictDeLaCouleur`) ; chaque entrée de `couleurs` porte `noeuds`, les calques du maître qui la portent, pour qu'Architect retrouve layer, champ et indice ; l'assemblage l'appelle avant les clés
 - echantillonsDesPieces.ts : `echantillon` des renvois, les écarts de contenu indicatif de l'occurrence contre la variante citée (`args`, `text`, `composes`, `pieces`), une fois les analyses faites ; interne
@@ -88,7 +88,7 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 - composedComponents.ts : dépendances entre composants
 - nodeBindings.ts : groupes complets de liaisons Figma et publication des espacements et du rayon résolus
 - propertyBindings.ts : component properties situées dans chaque variant, avec celles qui viennent d'une instance exposée
-- propertySurface.ts : surface publique : props propres, props des instances exposées, clés et pertes
+- propertySurface.ts : surface publique : props propres, props des instances exposées (drapeau `isExposedInstance` ; un Component n'a pas `exposedInstances`), clés et pertes
 
 ## src/composant/template/
 - modele.ts : du contrat au modèle des règles à poser, sans Figma

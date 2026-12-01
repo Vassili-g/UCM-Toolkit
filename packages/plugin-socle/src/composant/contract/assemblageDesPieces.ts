@@ -213,7 +213,7 @@ async function echantillonDeLaVariante(
 ): Promise<ContractSample | undefined> {
   const { extracted, appliedByVariant, composed, mainByInstanceId, swapDefaults, propertySurfaces } = analyse.pourLaPublication;
   const sample = await calculerParTranches(extractVariantSampleParEtapes(
-    { component, paths: extracted.cheminsEn15.get(component) ?? new Map() },
+    { component, paths: extracted.cheminsParVariant.get(component) ?? new Map() },
     appliedByVariant.get(component.id),
     extracted.targetedLayers,
     avecArretAuxPieces(composed),
@@ -230,16 +230,16 @@ async function echantillonDeLaVariante(
 async function variantsEn15(proprietaire: Proprietaire, contexte: Contexte): Promise<ExtractedContractVariant[]> {
   const { analyse, cles } = proprietaire;
   const { matrix, extracted, renvoisDesPieces } = analyse.pourLaPublication;
-  const textes = reunir(contexte.textes, extracted.stylesDeTexteEn15);
-  const effets = reunir(contexte.effets, extracted.stylesDEffetEn15);
+  const textes = reunir(contexte.textes, extracted.textStyles);
+  const effets = reunir(contexte.effets, extracted.effectStyles);
   const variants: ExtractedContractVariant[] = [];
   for (const [rang, variant] of extracted.variants.entries()) {
     contexte.verifier();
     avancer(rang, extracted.variants.length);
     await respirerSiBesoin();
     const component = matrix.variants.find((entree) => entree.component.id === variant.nodeId)?.component;
-    const vue = component && extracted.vuesEn15.get(component);
-    const structure = component && extracted.structuresEn15.get(component);
+    const vue = component && extracted.vuesParVariant.get(component);
+    const structure = component && extracted.structuresParVariant.get(component);
     if (!component || !vue || !structure) throw new Error(`variante ${variant.nodeId} sans vue 15.0 (rang ${rang})`);
     const sample = await echantillonDeLaVariante(analyse, component, renvoisDesPieces.get(component) ?? []);
     const feuille = contexte.feuillesJugees.get(component) ?? vue.feuille;
@@ -255,7 +255,7 @@ async function variantsEn15(proprietaire: Proprietaire, contexte: Contexte): Pro
       icons: await placerLesIcones(analyse, structure, proprietaire.iconesPlacees),
       paintPlacements: paintPlacementsFromPaths(
         placementNodeIds(feuille, cles),
-        extracted.cheminsEn15.get(component) as PublishedNodePaths,
+        extracted.cheminsParVariant.get(component) as PublishedNodePaths,
       ),
       effects: remplacerLesStyles(vue.effets, effets, contexte.effets),
       ...(sample ? { sample } : {}),
@@ -281,7 +281,7 @@ async function champsDuProprietaire(
   const { analyse } = proprietaire;
   const { componentSet, matrix, propertyModel, extracted, intent, iconesEn15 } = analyse.pourLaPublication;
   const { definitions: icons } = iconesDe(analyse);
-  const reference = extracted.structuresEn15.get(variantDeReference(analyse));
+  const reference = extracted.structuresParVariant.get(variantDeReference(analyse));
   if (!reference) throw new Error('structure 15.0 de référence absente');
   const referencePropre = await calculerParTranches(elideNeutralsParEtapes(reference, 'viewStructures.*'));
   const view = await calculerParTranches(internParEtapes(referencePropre, 'st', contexte.tables.structures.ids, contexte.tables.structures.entries));
@@ -340,7 +340,7 @@ export async function assemblerEn15(
     const cle = analyse === hote ? undefined : cleDe.get(analyse);
     if (analyse !== hote && cle === undefined) continue;
     const { matrix, extracted } = analyse.pourLaPublication;
-    const feuilles = matrix.variants.map(({ component }) => feuillesJugees.get(component) ?? extracted.vuesEn15.get(component)?.feuille ?? { paints: [], strokes: [] });
+    const feuilles = matrix.variants.map(({ component }) => feuillesJugees.get(component) ?? extracted.vuesParVariant.get(component)?.feuille ?? { paints: [], strokes: [] });
     for (const renvoi of cle === undefined ? [] : renvoisParCle.get(cle) ?? []) feuilles.push(renvoi.feuille);
     // Les clés d'une entrée se décident sur ses feuilles seules : une couleur de l'hôte n'en fait pas partie (§2.4).
     const cles = clesDesFeuilles(feuilles);

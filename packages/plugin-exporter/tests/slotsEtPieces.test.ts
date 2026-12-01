@@ -1,7 +1,7 @@
 /**
  * Le contenu d'un `SLOT` et les pièces (P22, case 5.2d, forme §2.9 et §2.11). Le `SLOT` d'un hôte garde son contenu par défaut, et la
  * pièce qu'il contient reçoit son renvoi. Un `SLOT` que l'hôte remplit dans une occurrence de pièce reçoit une perte, portée par le
- * renvoi de l'occurrence. Elle reste interne tant que le contrat publié est la 14.0, qui ne dit rien de ce remplissage.
+ * renvoi de l'occurrence, et le contrat publié la range dans `meta.diagnostics`.
  * Les dessins sont ceux des laboratoires ; aucun contrat commité.
  */
 import assert from 'node:assert/strict';
@@ -11,7 +11,7 @@ import type { RenvoiDePiece } from 'ucm-plugin-socle/src/composant/contract/renv
 import { dessinerLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
 import { calqueDe, idDeCopie, instancier, poserUnCalque } from '../../plugin-socle/tests/generateur/capacites';
 import type { DocumentGenere } from '../../plugin-socle/tests/generateur/types';
-import { analyserLeDocument, en15, renvoisDe } from './aides/documentDuBanc';
+import { analyserLeDocument, structureDuContrat, renvoisDe } from './aides/documentDuBanc';
 
 /** Le chemin de chaque slot `piece` d'une structure, dans l'ordre de l'arbre. */
 function cheminsDePieces(enfants: readonly ChildStructure[] = [], parent: readonly string[] = []): string[][] {
@@ -40,12 +40,12 @@ const perteDe = (renvoi: RenvoiDePiece) => renvoi.pertes.map(({ piece, slot, slo
 test('F11-D6-slot-hote : la pièce du contenu par défaut d’un SLOT de l’hôte a son slot piece et un renvoi de même chemin', async () => {
   const analyse = await analyserLeDocument(dessinerLaboratoire('slot-hote'));
   assert.equal(calqueDe(dessinerLaboratoire('slot-hote'), 'contenu').type, 'SLOT');
-  const [contenu] = en15(analyse, 'v').children ?? [];
+  const [contenu] = structureDuContrat(analyse, 'v').children ?? [];
   assert.equal(contenu.slot, 'contenu');
   assert.deepEqual(contenu.children, [{ slot: 'cellule', figmaLayer: '.Cellule', piece: 'Cellule' }], 'le SLOT garde son contenu, arrêté à la pièce');
 
   const renvois = renvoisDe(analyse.interne, 'v');
-  assert.deepEqual(renvois.map(({ slotPath }) => slotPath), cheminsDePieces(en15(analyse, 'v').children));
+  assert.deepEqual(renvois.map(({ slotPath }) => slotPath), cheminsDePieces(structureDuContrat(analyse, 'v').children));
   assert.deepEqual(renvois.map(({ slotPath }) => slotPath), [['contenu', 'cellule']]);
   assert.deepEqual(renvois.map(({ nodeId, piece, variant }) => [nodeId, piece, variant]), [['pose', 'Cellule', 'cellule-0']]);
   assert.deepEqual(renvoisDe(analyse.interne, 'v-bis'), [], 'v-bis ne pose rien dans le SLOT');
@@ -53,13 +53,13 @@ test('F11-D6-slot-hote : la pièce du contenu par défaut d’un SLOT de l’hô
 
 test('deux pièces dans le contenu par défaut d’un SLOT de l’hôte : deux renvois, un par slot piece', async () => {
   const analyse = await analyserLeDocument(avecUneSecondePiece(dessinerLaboratoire('slot-hote')));
-  const [contenu] = en15(analyse, 'v').children ?? [];
+  const [contenu] = structureDuContrat(analyse, 'v').children ?? [];
   assert.deepEqual(contenu.children?.map(({ slot, piece }) => [slot, piece]), [['cellule', 'Cellule'], ['cellule-2', 'Cellule']]);
 
   const renvois = renvoisDe(analyse.interne, 'v');
   assert.deepEqual(renvois.map(({ slotPath }) => slotPath), [['contenu', 'cellule'], ['contenu', 'cellule-2']]);
   assert.deepEqual(renvois.map(({ nodeId }) => nodeId), ['pose', 'pose-seconde']);
-  assert.deepEqual(renvois.map(({ slotPath }) => slotPath), cheminsDePieces(en15(analyse, 'v').children));
+  assert.deepEqual(renvois.map(({ slotPath }) => slotPath), cheminsDePieces(structureDuContrat(analyse, 'v').children));
 });
 
 test('le SLOT de l’hôte ne reçoit aucune perte : son contenu par défaut est décrit comme en 14.0', async () => {

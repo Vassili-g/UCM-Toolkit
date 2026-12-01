@@ -574,7 +574,7 @@ type IndexedSampleDependency = {
  *
  * Transporter le propriétaire pendant la descente évite de remonter les parents
  * pour chaque dépendance et chaque surcharge. L'ordre reste celui du document. Une pièce que le relevé arrête, et tout ce qu'elle
- * contient, sortent de l'index : le relevé 14.0 n'en a aucune, donc il ne change pas.
+ * contient, sortent de l'index ; un relevé sans pièce ne change pas.
  */
 function* indexSampleDependencies(
   root: SceneNode,

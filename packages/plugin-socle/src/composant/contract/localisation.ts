@@ -115,8 +115,6 @@ export type PointACorriger = {
   readonly propriete?: string;
   /** Le token dont ce constat dit le rôle contradictoire. La 15.0 ne publie pas ce constat quand la couleur est d'aperçu (D2). */
   readonly conflitDeRole?: string;
-  /** Vrai pour une perte que seule la forme 15.0 disait. Depuis la bascule (case 5.9) aucun lecteur ne le lit : la case 5.13 le retire. */
-  readonly seulementEn15?: true;
   /** Le nom Figma du style d'effets dont une ombre n'a pas de couleur liée : la 15.0 publie cette perte au chemin de la couleur dans `effectStyles`. */
   readonly styleDEffetsSansCouleur?: string;
 };
@@ -137,7 +135,6 @@ export type Constat = {
   readonly contractPath?: string;
   readonly propriete?: string;
   readonly conflitDeRole?: string;
-  readonly seulementEn15?: true;
   readonly styleDEffetsSansCouleur?: string;
 };
 
@@ -323,7 +320,6 @@ export function pointDe(sujetTexte: string, constat: Constat): PointACorriger {
     ...(constat.contractPath ? { contractPath: constat.contractPath } : {}),
     ...(constat.propriete ? { propriete: constat.propriete } : {}),
     ...(constat.conflitDeRole ? { conflitDeRole: constat.conflitDeRole } : {}),
-    ...(constat.seulementEn15 ? { seulementEn15: true as const } : {}),
     ...(constat.styleDEffetsSansCouleur ? { styleDEffetsSansCouleur: constat.styleDEffetsSansCouleur } : {}),
   };
 }

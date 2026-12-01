@@ -31,7 +31,6 @@ import { poserLesEchantillonsDesPieces } from '../contract/echantillonsDesPieces
 import { poserLesModesForces } from '../contract/modesForces';
 import { poserLesProprietesDesPieces } from '../contract/proprietesDesPieces';
 import type { LiaisonsDesPieces } from '../contract/proprietesDesPieces';
-import { releverLesRenvois } from '../contract/renvoisDesPieces';
 import type { RenvoiDePiece } from '../contract/renvoisDesPieces';
 import { collidingVariantAxes, extractContractPropertyModel } from '../contract/parsers';
 import type { ContractPropertyModel } from './proprietesEtEtats';
@@ -108,8 +107,7 @@ export type PourLaPublication = {
   matrix: VariantMatrix;
   extracted: Awaited<ReturnType<typeof extractStructure>>;
   /**
-   * Les renvois de chaque variant de ce propriétaire, un par slot `piece` de sa structure 15.0 ; vide sans pièce posée. Ils
-   * restent internes avec la structure 15.0 jusqu'à la bascule de la 14.0.
+   * Les renvois de chaque variant de ce propriétaire, un par slot `piece` de sa structure ; vide sans pièce posée.
    */
   renvoisDesPieces: Map<ComponentNode, RenvoiDePiece[]>;
   propertyModel: ContractPropertyModel;
@@ -119,8 +117,8 @@ export type PourLaPublication = {
   /** Les props exposées et l'instance qui les porte dans chaque variant (§2.5). */
   proprietesExposees: PropExposee[];
   /**
-   * Les liaisons en 15.0 : celles que ce propriétaire garde, et celles qui passent à la variante d'une pièce. Avant la fin de
-   * `calculerLAnalyse`, aucune ne passe. Interne comme les renvois : `propertyBindings` reste ce que la 14.0 publie.
+   * Les liaisons publiées : celles que ce propriétaire garde, et celles qui passent à la variante d'une pièce. Avant la fin de
+   * `calculerLAnalyse`, aucune ne passe.
    */
   liaisonsDesPieces: LiaisonsDesPieces;
   appliedByVariant: AppliedPropertyValues;
@@ -238,6 +236,20 @@ export async function iconPaths(children: readonly ChildStructure[], figmaName: 
   };
   await visit(children, []);
   return paths;
+}
+
+/** Les chemins d'une icône dans la vue d'un variant et dans celle de chaque occurrence de pièce qu'il pose, imbriquées comprises. */
+async function iconPathsAvecLesPieces(
+  children: readonly ChildStructure[],
+  renvois: readonly RenvoiDePiece[],
+  figmaName: string,
+  prefixe: readonly string[] = [],
+): Promise<string[][]> {
+  const chemins = (await iconPaths(children, figmaName)).map((chemin) => [...prefixe, ...chemin]);
+  for (const renvoi of renvois) {
+    chemins.push(...await iconPathsAvecLesPieces(renvoi.structure.children ?? [], renvoi.pieces, figmaName, [...prefixe, ...renvoi.slotPath]));
+  }
+  return chemins;
 }
 
 /**
@@ -635,26 +647,18 @@ async function calculerUnProprietaire(
     imbriques,
     annoncer,
     mainByInstanceId,
+    await nomsDIconesDesPieces(composed, mainByInstanceId, inventaires),
   );
   markProjectionWarningsSince(warningCursor);
-  addProjectionWarnings(extracted.warnings);
   warnings.push(...extracted.notices);
-  const renvoisDesPieces = await releverLesRenvois({
-    variants: matrix.variants.map((entry) => entry.component),
-    structures: extracted.structuresEn15,
-    chemins: extracted.cheminsEn15,
-    composed,
-    maitres: mainByInstanceId,
-    resolver,
-    iconNames: extracted.targetedLayers,
-    nomsPropres: await nomsDIconesDesPieces(composed, mainByInstanceId, inventaires),
-  });
+  const { renvoisDesPieces } = extracted;
+  addProjectionWarnings(extracted.warnings);
   reporterLocalisations(extracted.notices, warnings);
   warningCursor = warnings.length;
 
   // Les clés des props exposées se décident ici : le préfixe d'une clé est le
   // slot publié de l'instance, que l'extraction vient de rendre.
-  const exposees = poserLesProprietesExposees(props, expositions, extracted.exactPathsByVariant, warnings, composed);
+  const exposees = poserLesProprietesExposees(props, expositions, extracted.cheminsParVariant, warnings, composed);
   propertyBindings = reecrireLesCles(propertyBindings, appliedByVariant, exposees.cles) as typeof propertyBindings;
   markProjectionWarningsSince(warningCursor);
   warningCursor = warnings.length;
@@ -671,7 +675,7 @@ async function calculerUnProprietaire(
   const iconesEn15 = await releverLesIconesEn15({
     matrix,
     composed: avecArretAuxPieces(composed),
-    chemins: extracted.cheminsEn15,
+    chemins: extracted.cheminsParVariant,
     maitres: mainByInstanceId,
     props,
     calquesOrdinaires: extracted.iconLayers,
@@ -693,7 +697,8 @@ async function calculerUnProprietaire(
       // icône présente dans le second ne doit pas être inventée dans le premier.
       const active = exactLayer?.variantNodeIds.includes(variant.nodeId) ?? false;
       if (!active) continue;
-      const paths = await iconPaths(variant.structure.children ?? [], definition.figmaName);
+      const entreeDuVariant = matrix.variants.find(({ component }) => component.id === variant.nodeId);
+      const paths = await iconPathsAvecLesPieces(variant.structure.children ?? [], renvoisDesPieces.get(entreeDuVariant?.component as ComponentNode) ?? [], definition.figmaName);
       if (paths.length === 1) {
         variant.icons[key] = { figmaName: definition.figmaName, slotPath: paths[0] };
         continue;
@@ -740,9 +745,20 @@ async function calculerUnProprietaire(
   // cadres frères pourraient se doubler sans qu'aucun design ait changé.
   const composesPlacees = await mergeVariantDependencies(extracted.variants);
   const placees = new Set(composesPlacees);
+  // Le relevé de composition descend dans les pièces, la vue de l'hôte s'y arrête : une dépendance que seule une pièce contient
+  // est décrite par la pièce, pas par l'hôte.
+  const atteintes = new Set<ComposedDependency>();
+  const arret = avecArretAuxPieces(composed);
+  for (const { component } of matrix.variants) {
+    for (const noeud of getAllNodes(component, [], arret)) {
+      await respirerSiBesoin();
+      const dependance = composed.get(noeud.id);
+      if (dependance) atteintes.add(dependance);
+    }
+  }
   for (const dependency of scannedComposes) {
     await respirerSiBesoin();
-    if (placees.has(dependency)) continue;
+    if (placees.has(dependency) || !atteintes.has(dependency)) continue;
     const message = pousserSansNode(
       warnings,
       sujetSansNode('Layer', dependency.figmaLayer, 'nom-publie'),

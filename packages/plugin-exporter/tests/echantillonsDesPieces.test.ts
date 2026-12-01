@@ -1,7 +1,7 @@
 /**
  * L'échantillon des occurrences de pièce (P22, case 5.2e, forme §2.10). Un renvoi garde, dans `echantillon`, les seuls écarts de son
  * occurrence : le contenu indicatif que l'hôte change par rapport à la variante citée. Il ne reprend jamais l'échantillon de cette
- * variante et reste interne tant que le contrat publié est la 14.0.
+ * variante. Le contrat publié le range dans `samples[].pieces`.
  *
  * L'échantillon ne porte que des valeurs de props (règle 1 d'`extractSamples.ts`) : les textes de propriété `TEXT` que l'hôte n'expose
  * pas, les textes saisis sans propriété, l'usage des dépendances et les écarts des occurrences intérieures. Une couleur, une mise en

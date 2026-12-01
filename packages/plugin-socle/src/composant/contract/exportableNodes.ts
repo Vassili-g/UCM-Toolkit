@@ -104,7 +104,7 @@ export type ComposedInstances = ReadonlyMap<string, ComposedDependency> & {
  * forme 15.0 de l'hôte. Sans pièce, le relevé lui-même, inchangé.
  *
  * La copie a sa propre identité de contenu : la mémoire des parcours (`porteeDAnalyse.ts`) ne confond
- * pas ses parcours avec ceux du relevé 14.0.
+ * pas ses parcours avec ceux du relevé qui descend dans les pièces.
  */
 export function avecArretAuxPieces(composed: ComposedInstances): ComposedInstances {
   const pieces = composed.piecesInternes;

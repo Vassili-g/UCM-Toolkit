@@ -14,7 +14,7 @@
  */
 import { firstVariableAlias } from '../variables';
 import type { TokenResolver } from '../variables';
-import { estUnContenuCoupe, estUnePieceDeLArret, getAllNodes, textNodes } from './exportableNodes';
+import { estUnContenuCoupe, estUnePieceDeLArret, getAllNodes, sansLArretDe, textNodes } from './exportableNodes';
 import { champDuNoeud, maitreDe } from './porteeDAnalyse';
 import type { ComposedInstances } from './exportableNodes';
 import {
@@ -425,6 +425,27 @@ function delegatedTargetIds(
 }
 
 /**
+ * Dit pour la pièce posée ce que l'hôte disait d'un conteneur : le rayon de son instance, puis sa disposition et la place de ses
+ * enfants. Rien ne se publie ici, la vue de l'occurrence décrit la pièce : l'entrée est jetée, seuls les constats restent dans le
+ * canal de l'hôte.
+ */
+async function direLeConteneurDeLaPiece(
+  child: SceneNode,
+  resolver: TokenResolver,
+  warnings: string[],
+  composed: ComposedInstances,
+  iconNames: ReadonlySet<string>,
+  depth: number,
+): Promise<void> {
+  const jetee: ChildStructure = { slot: '' };
+  await applyNodeRadius(jetee, child, resolver, warnings);
+  const contenu = sansLArretDe(composed, child.id);
+  if (!publishesChildren(child, iconNames, contenu, depth)) return;
+  const assignments = publishedSlots(child, iconNames, contenu, warnings);
+  await applyContainerProperties(jetee, child, resolver, warnings, assignments.length, composedSlotDependencies(child, contenu));
+}
+
+/**
  * Le slot d'une pièce posée dans l'hôte : seulement ce qui dit comment le parent place l'instance (forme
  * 15.0, §2.3). Le flux intérieur (disposition, gap, padding, rayon) et le contenu appartiennent à la pièce.
  *
@@ -506,6 +527,7 @@ async function describeNode(
   // Le parcours de l'hôte s'arrête à une pièce quand `composed` la porte comme un arrêt (forme 15.0).
   const piece = estUnePieceDeLArret(composed, child.id) ? composed.piecesInternes?.get(child.id) : undefined;
   if (piece !== undefined) {
+    await direLeConteneurDeLaPiece(child, resolver, warnings, composed, iconNames, depth);
     return describePiece(entry, parent, child, piece, resolver, warnings, parentVisibilityProp, suppressedSizeNodeIds);
   }
 
