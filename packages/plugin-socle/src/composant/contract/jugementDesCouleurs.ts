@@ -8,7 +8,11 @@
  *
  * - réelle : le token est du composant hôte (`estUnTokenDuComposantHote`, dossier des composants désigné) ;
  * - aperçu : le token n'est pas du composant, au moins une occurrence peut montrer la variante, et chacune repeint l'emplacement ;
- * - anomalie : tout autre cas. Une anomalie se publie comme une couleur réelle, sans diagnostic : seul Architect la signale (case 8.2).
+ * - anomalie : tout autre cas. Une anomalie se publie comme une couleur réelle, sans diagnostic : seul Architect la signale (case 8.2,
+ *   C87).
+ *
+ * Le verdict d'un emplacement est celui du kit (`verdictDeLaCouleur`) : ce fichier relève les occurrences, leurs variantes atteintes et
+ * leurs repeints, et Architect appelle ce même jugement sur l'analyse qu'il retient (`sandbox/analyse.ts`).
  *
  * Une occurrence peut montrer une variante quand elle la cite, ou quand elle l'atteint par l'axe d'états de la pièce ou par un axe que
  * son propriétaire expose à ce slot (§2.12, étape 6). Elle repeint un emplacement quand sa feuille y diffère de celle de la variante
@@ -20,7 +24,7 @@
  *
  * Le jugement ne vaut que pour le contrat 15.0 interne : `assemblageDesPieces.ts` l'appelle, la 14.0 publiée n'y passe pas.
  */
-import { estUnTokenDuComposantHote } from '@ucm-kit/core/controles';
+import { verdictDeLaCouleur, type VerdictDeCouleur } from '@ucm-kit/core/controles';
 import { axesAtteignables } from '@ucm-kit/core/lecteurs/navigateur';
 import type { ResultatInterne } from '../analyse/resultat';
 import type { PublishedNodePaths } from './extractLayout';
@@ -30,7 +34,7 @@ import type { RenvoiDePiece } from './renvoisDesPieces';
 type Analyse = ResultatInterne;
 type Champ = 'fills' | 'strokes';
 
-export type Verdict = 'reelle' | 'apercu' | 'anomalie';
+export type Verdict = VerdictDeCouleur;
 
 export type OptionsDeJugement = {
   /** Chemin du dossier des composants (`components` dans un fichier UCM). Absent : fichier libre sans dossier désigné. */
@@ -49,6 +53,8 @@ export type JugementDUneCouleur = {
   /** Nom nu du token, sans accolades. */
   token: string;
   verdict: Verdict;
+  /** Les identifiants des calques de la variante qui portent la couleur à ce chemin : Architect les retrouve dans son relevé. */
+  noeuds: string[];
 };
 
 export type JugementDesCouleurs = {
@@ -180,30 +186,25 @@ export function jugerLesCouleursDesPieces(hote: Analyse, options: OptionsDeJugem
       const chemins = extracted.cheminsEn15.get(component);
       if (!feuille || !chemins) continue;
       const montrent = jugees.filter(({ atteintes }) => atteintes.has(component.id));
-      const jugements = new Map<string, Verdict>();
-      const verdict = (chemin: readonly string[], champ: Champ, token: string): Verdict => {
+      const jugements = new Map<string, JugementDUneCouleur>();
+      const verdict = (chemin: readonly string[], champ: Champ, token: string, noeud: string): Verdict => {
         const clef = `${cleDe(chemin, champ)}|${token}`;
         const connu = jugements.get(clef);
-        if (connu) return connu;
-        const rendu = verdictDe(token, cleDe(chemin, champ), montrent);
-        jugements.set(clef, rendu);
-        couleurs.push({ piece: cle, variant: component.id, chemin: [...chemin], champ, token, verdict: rendu });
+        if (connu) {
+          if (!connu.noeuds.includes(noeud)) connu.noeuds.push(noeud);
+          return connu.verdict;
+        }
+        const rendu = verdictDeLaCouleur({ token, hote: nomDeLHote, dossier: dossierDesComposants, emplacement: cleDe(chemin, champ), affichantes: montrent });
+        const jugement: JugementDUneCouleur = { piece: cle, variant: component.id, chemin: [...chemin], champ, token, verdict: rendu, noeuds: [noeud] };
+        jugements.set(clef, jugement);
+        couleurs.push(jugement);
         return rendu;
-      };
-      const verdictDe = (token: string, emplacement: string, affichantes: readonly Jugee[]): Verdict => {
-        if (estUnTokenDuComposantHote(token, nomDeLHote, dossierDesComposants)) return 'reelle';
-        const repeint = affichantes.length > 0 && affichantes.every(({ repeints }) => {
-          const pose = repeints.get(emplacement);
-          return pose !== undefined && !pose.has(token);
-        });
-        if (repeint) return 'apercu';
-        return dossierDesComposants === undefined ? 'reelle' : 'anomalie';
       };
       const garder = <T extends VariantColor>(champ: Champ, liste: readonly T[]): T[] => liste.flatMap((couleur) => {
         if (!couleur.nodeIds) return [couleur];
         const gardes = couleur.nodeIds.filter((id) => {
           const chemin = chemins.get(id);
-          return !chemin || verdict(chemin, champ, couleur.token) !== 'apercu';
+          return !chemin || verdict(chemin, champ, couleur.token, id) !== 'apercu';
         });
         if (gardes.length === couleur.nodeIds.length) return [couleur];
         return gardes.length === 0 ? [] : [{ ...couleur, nodeIds: gardes }];

@@ -376,6 +376,13 @@ function precise(constat: Constat, contexte: ContexteDAFaire, groupe: readonly C
       };
     case 'C66':
       return icone(constat, contexte);
+    case 'C87': {
+      const hote = texte(faits.hote) ?? contexte.composant;
+      return {
+        phrase: T.couleurDePiece(texte(faits.piece) ?? '', hote, texte(faits.variante) ?? '', texte(faits.champ) ?? 'fills', texte(faits.calque) ?? '', texte(faits.origine) ?? 'sans-token', texte(faits.token) ?? ''),
+        lieu: '', statut: T.couleurDePieceStatut(hote),
+      };
+    }
     default:
       return liaisonOuNom(constat, contexte);
   }

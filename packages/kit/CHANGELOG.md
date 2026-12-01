@@ -5,6 +5,16 @@ Ce journal note chaque changement de `@ucm-kit/core/modules`, la seule porte du 
 Une entrée a un genre (`ajout`, `déprécié` ou `rupture`), nomme les noms touchés entre accents graves, dit le geste à faire dans un module, et se termine par « Décidé par ... ». Les règles sont dans `invariants/versionnage.md`.
 
 
+## 0.18.24
+
+### ajout
+
+- La prise `@ucm-kit/core/modules` ne change pas.
+- `verdictDeLaCouleur`, `constatsDesCouleursDesPieces` et `DOSSIER_DES_COMPOSANTS_UCM`, de `@ucm-kit/core/controles`, portent le jugement des couleurs du maître d'une pièce : réelle, d'aperçu ou en anomalie. L'Exporter et Architect appellent le même verdict. Geste dans un module : aucun.
+- Le code `C87` entre au catalogue : une couleur du maître d'une pièce, que chaque occurrence qui la montre ne remplace pas, reste sans token du composant hôte. Famille liaisons, type corriger, sans correction ni blocage de l'export.
+
+Décidé par le mainteneur (P22, lot 8.2).
+
 ## 0.18.23
 
 ### ajout

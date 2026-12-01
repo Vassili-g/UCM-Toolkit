@@ -228,6 +228,17 @@ export const TEXTES_IGNORES = {
     liaisonHorsDuComposant: (propriete: string, layer: string, token: string, couche: string): string =>
       `Le ${propriete} du layer ${layer} est lié à \`${token}\`, un token de ${couche}.`,
     liaisonHorsDuComposantStatut: 'Liez-le à un token du composant',
+    // C87 : une couleur du maître d'une pièce que les occurrences ne remplacent pas. La phrase dit le fait, le statut le geste.
+    couleurDePiece: (piece: string, hote: string, variante: string, champ: string, layer: string, origine: string, token: string): string => {
+      const quoi = `le ${PROPRIETES_DE_FIGMA[champ] ?? champ}`;
+      const fait = origine === 'style'
+        ? `${quoi} du layer « ${layer} » est lié à un style de couleur.`
+        : origine === 'autre-composant'
+          ? `${quoi} du layer « ${layer} » est lié à \`${token}\`, un token d’un autre composant.`
+          : `${quoi} du layer « ${layer} » garde une couleur qui n’est pas liée à un token de « ${hote} ».`;
+      return `Une couleur de la pièce « ${piece} » reste sans token de « ${hote} ». Dans la variante « ${variante} », ${fait}`;
+    },
+    couleurDePieceStatut: (hote: string): string => `Reliez cette couleur à un token de « ${hote} », ou remplacez-la dans chaque instance qui affiche cette variante`,
     // C81 : un variant lie déjà des layers que d'autres variants gardent en dur. La carte propose de reprendre ses liaisons.
     modeleEnDur: (layers: number, sorte: 'couleurs' | 'tailles', variants: number): string =>
       `${layers} layer${layers > 1 ? 's' : ''} ${layers > 1 ? 'ont' : 'a'} ${sorte === 'tailles' ? 'une taille' : 'une couleur'} en dur dans ${variants} variant${variants > 1 ? 's' : ''}.`,

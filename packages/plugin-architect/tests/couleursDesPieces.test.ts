@@ -1,0 +1,90 @@
+/**
+ * Les couleurs d'une pièce dans l'analyse d'Architect (P22, case 8.2 ; forme 15.0, §2.7, D2, F13 à F15, F30).
+ *
+ * Les dessins sont ceux des laboratoires de 5.4 (`couleursDesPieces.test.ts` de l'Exporter), analysés par Architect : le moteur juge chaque
+ * emplacement du maître de la pièce, le relevé de 8.1 dit le layer, le champ et l'indice. Une pièce entièrement d'aperçu n'a aucun
+ * constat ; chaque emplacement en anomalie en a un (C87), sans correction.
+ */
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { dessinerLaboratoire, type DessinLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
+import type { DocumentGenere } from '../../plugin-socle/tests/generateur/types';
+import type { Constat } from '../src/messages/commun';
+import { anomaliesDesPieces, constatsDesPieces } from '../src/couleursDesPieces';
+import { carteDAFaire, type ContexteDAFaire } from '../src/ui/ignores/modele';
+import { analyserDocument } from './generateur/analyserDocument';
+
+type ConstatDeTest = { code: string; id: string; type: string; layers: string[]; faits: Record<string, string | number>; correction?: unknown };
+
+/** Les variables du laboratoire portent le nom `Laboratoire`, l'hôte s'appelle `Lanternon` : les tokens de l'hôte prennent son nom. Seul le gris reste hors du composant. */
+function tokensDeLHote(doc: DocumentGenere): DocumentGenere {
+  for (const variable of doc.variables) variable.name = variable.name.replace(/^Laboratoire\//, 'Lanternon/');
+  return doc;
+}
+
+async function couleursDePiece(dessin: DessinLaboratoire): Promise<ConstatDeTest[]> {
+  const resultat = await analyserDocument(tokensDeLHote(dessinerLaboratoire(dessin)));
+  assert.equal(resultat.statut, 'complete', dessin);
+  return (resultat.constats as ConstatDeTest[]).filter(({ code }) => code === 'C87');
+}
+
+const GRIS = 'primitives.grey.300';
+
+test('T82-2 : trois variantes d’aperçu remplacées par toutes les occurrences ne reçoivent aucun constat', async () => {
+  assert.deepEqual(await couleursDePiece('apercus-remplaces'), []);
+});
+
+test('T82-4 : une variante qu’aucune occurrence ne montre reçoit son constat, l’autre reste silencieuse (F15)', async () => {
+  const constats = await couleursDePiece('apercu-sans-instance');
+  assert.equal(constats.length, 1);
+  const [constat] = constats;
+  assert.deepEqual(constat.layers, ['halo-1']);
+  assert.equal(constat.type, 'corriger');
+  assert.equal(constat.correction, undefined);
+  assert.deepEqual(constat.faits, { piece: '.Cellule', hote: 'Lanternon', variante: 'Format=Long', calque: 'Halo', champ: 'fills', indice: 0, token: GRIS, origine: 'sans-token' });
+});
+
+test('A21 : une occurrence qui atteint Hover sans repeindre le halo laisse son constat sur le layer du maître', async () => {
+  const constats = await couleursDePiece('apercu');
+  assert.deepEqual(constats.map(({ layers }) => layers), [['halo']]);
+  assert.equal(constats[0].faits.variante, 'État=Hover');
+});
+
+test('T82-5 : une occurrence inaccessible n’empêche pas l’aperçu d’une autre variante', async () => {
+  const constats = await couleursDePiece('apercu-poses-separees');
+  assert.deepEqual(constats.map(({ faits }) => faits.variante), ['Format=Long']);
+});
+
+test('T82-6 : un axe exposé rend l’autre variante atteignable, chacune garde son constat sans repeint', async () => {
+  const constats = await couleursDePiece('apercu-axe-expose');
+  assert.deepEqual(constats.map(({ faits }) => faits.variante).sort(), ['Format=Court', 'Format=Long']);
+  assert.equal(new Set(constats.map(({ id }) => id)).size, 2);
+});
+
+test('F17 : un fichier qui ne suit pas l’architecture UCM n’a aucun C87, et un résultat sans pièce aucune anomalie', async () => {
+  const { releve } = await analyserDocument(tokensDeLHote(dessinerLaboratoire('apercu-sans-instance')));
+  const anomalies = [{ variant: 'cellule-1', noeuds: ['halo-1'], champ: 'fills' as const, token: GRIS, verdict: 'anomalie' as const }];
+  assert.equal(constatsDesPieces(releve, anomalies, true).length, 1);
+  assert.deepEqual(constatsDesPieces(releve, anomalies, false), []);
+  assert.deepEqual(constatsDesPieces(releve, undefined, true), []);
+  assert.deepEqual(anomaliesDesPieces({ pourLaPublication: undefined } as never), []);
+});
+
+const contexte: ContexteDAFaire = { composant: 'Lanternon', variants: [{ id: 'hote-0', nom: 'State=Default' }], layers: new Map() };
+const constatDeCarte = (faits: Constat['faits']): Constat => ({
+  id: 'C87:cellule-1:halo-1:fills:0', code: 'C87', type: 'corriger', famille: 'liaisons', variants: [], layers: ['halo-1'],
+  faits: { piece: '.Cellule', hote: 'Lanternon', variante: 'Format=Long', calque: 'Halo', champ: 'fills', indice: 0, token: GRIS, origine: 'sans-token', ...faits },
+});
+
+test('8.2 : la carte nomme la pièce, la variante, le layer et le champ, puis demande de relier ou de remplacer', () => {
+  const carte = carteDAFaire(constatDeCarte({}), contexte);
+  assert.equal(carte.phrase, 'Une couleur de la pièce « .Cellule » reste sans token de « Lanternon ». Dans la variante « Format=Long », le fill du layer « Halo » garde une couleur qui n’est pas liée à un token de « Lanternon ».');
+  assert.equal(carte.statut, 'Reliez cette couleur à un token de « Lanternon », ou remplacez-la dans chaque instance qui affiche cette variante');
+  assert.deepEqual(carte.aSelectionner, ['halo-1']);
+  assert.match(carteDAFaire(constatDeCarte({ champ: 'strokes' }), contexte).phrase, /le stroke du layer « Halo » garde une couleur/);
+});
+
+test('8.2 : une couleur liée à un style ou au token d’un autre composant dit à quoi elle est liée', () => {
+  assert.match(carteDAFaire(constatDeCarte({ origine: 'style' }), contexte).phrase, /le fill du layer « Halo » est lié à un style de couleur.$/);
+  assert.match(carteDAFaire(constatDeCarte({ origine: 'autre-composant', token: 'components.autre.color.fond' }), contexte).phrase, /est lié à `components.autre.color.fond`, un token d’un autre composant.$/);
+});

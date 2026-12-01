@@ -43,7 +43,7 @@
  */
 import {
   calquesDuReleve, controlerCouchesParEtapes, controlerLAccessibiliteParEtapes, controlerLaStructureParEtapes, controlerLaTypographieParEtapes, controlerLeThemeParEtapes, controlerMappingParEtapes, controlerNommageParEtapes, controlerOublisParEtapes, estUnePieceInterne, sansLaCascadeDesVariants, clesDesTokensDeCouleurAttendus, clesDesTokensDeTailleAttendus, proposerLesCorrectionsParEtapes, tokensDuComposant,
-  type CatalogueDeReference, type Constat, type Correction, type LiaisonLue, type LibrariesActives, type ReleveDeComposant,
+  type CatalogueDeReference, type Constat, type Correction, type CouleurDePieceJugee, type LiaisonLue, type LibrariesActives, type ReleveDeComposant,
 } from '@ucm-kit/core/controles';
 import { lireLesLibraries, type LectureDesLibraries, type PortDeBibliotheque } from 'ucm-plugin-socle/src/bibliotheque';
 import { acquis, doitEtreRelue, type Couverture, type FaitDeRessource, type MaitreLu } from 'ucm-plugin-socle/src/composant/analyse/faits';
@@ -64,6 +64,7 @@ import { analyserLeComposant, type ResultatSansPublication } from 'ucm-plugin-so
 import { estContracte, nomsDeLaPage, nomsGardesDeLaPage } from 'ucm-plugin-socle/src/composant/contract/composedComponents';
 import { extractRules, type ExtractedRules } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import type { ResultatInterne } from 'ucm-plugin-socle/src/composant/analyse/resultat';
+import { anomaliesDesPieces, constatsDesPieces } from '../couleursDesPieces';
 import { ouvrirLaMesure, fermerLaMesure, etape, compter, retenirLeMaximum, attendrePourLaMesure, mesurerLeCalcul, mesurerSousCompteur, type Compteur, type TraceDeMesure } from 'ucm-plugin-socle/src/composant/contract/mesure';
 import { AnalyseAnnulee, creerContexteCooperatif, verifierLAnnulation, type ContexteCooperatif, type JetonDAnnulation, type OptionsDeCooperation } from 'ucm-plugin-socle/src/composant/contract/porteeDAnalyse';
 
@@ -135,7 +136,11 @@ let courante: AnalyseCourante | null = null;
 export type RelevesDeSourceRetenu = { readonly conteneurDuComposant: boolean; readonly conteneurVierge: string | null; readonly maitreLocal: string | null; readonly instanceSource: string | null };
 
 /** Le résultat du moteur tel que la session le retient : sans `pourLaPublication` ni nœud Figma (voir `sansPublication`). */
-export type MoteurRetenu = Omit<ResultatInterne, 'pourLaPublication' | 'rules'> & { rules: Omit<ExtractedRules, 'releve'> & { releve: RelevesDeSourceRetenu } };
+export type MoteurRetenu = Omit<ResultatInterne, 'pourLaPublication' | 'rules'> & {
+  rules: Omit<ExtractedRules, 'releve'> & { releve: RelevesDeSourceRetenu };
+  /** Les couleurs des pièces jugées en anomalie (8.2) : le jugement lit `pourLaPublication`, que la session ne garde pas. Absent d'un double de test. */
+  couleursDesPieces?: readonly CouleurDePieceJugee[];
+};
 
 /** Ce que la lecture des règles prend du moteur : un résultat interne ou un résultat retenu. */
 export type SurfaceDuMoteurRetenu = Pick<MoteurRetenu, 'props' | 'stateModel' | 'imbriques'>;
@@ -288,7 +293,7 @@ const ENTREES_DES_REQUETES: Readonly<Record<NomDeRequete, readonly NomDEntree[]>
   'controle-typographie': ['releve', 'catalogue'],
   'controle-theme': ['releve', 'catalogue'],
   'controle-structure': ['releve', 'catalogue'],
-  corrections: ['releve', 'catalogue', 'moteur', 'regles', 'controles'],
+  corrections: ['releve', 'catalogue', 'moteur', 'regles', 'controles', 'architectureUcm'],
   projection: ['corrections', 'ignores'],
 };
 
@@ -380,10 +385,12 @@ export function sessionDesAnalyses(): SessionDAnalyse<SortiesDeSession, Requetes
  * Le résultat du moteur sans `pourLaPublication` et sans les nœuds Figma que `rules.releve` porte. Les doubles de test
  * du moteur n'ont pas de `rules` : ils passent tels quels.
  */
-function sansPublication({ pourLaPublication, rules, ...reste }: ResultatInterne): MoteurRetenu {
+function sansPublication(interne: ResultatInterne): MoteurRetenu {
+  const { pourLaPublication, rules, ...reste } = interne;
   if (!rules) return reste as MoteurRetenu;
   const { releve } = rules;
-  return { ...reste, rules: { ...rules, releve: { conteneurDuComposant: releve.conteneurDuComposant, conteneurVierge: idDuNoeud(releve.conteneurVierge), maitreLocal: idDuNoeud(releve.maitreLocal), instanceSource: idDuNoeud(releve.instanceSource) } } };
+  const couleursDesPieces = anomaliesDesPieces(interne);
+  return { ...reste, ...(couleursDesPieces.length > 0 ? { couleursDesPieces } : {}), rules: { ...rules, releve: { conteneurDuComposant: releve.conteneurDuComposant, conteneurVierge: idDuNoeud(releve.conteneurVierge), maitreLocal: idDuNoeud(releve.maitreLocal), instanceSource: idDuNoeud(releve.instanceSource) } } };
 }
 
 export type RevisionDAnalyse = RevisionDeTravail<SortiesDeSession, RequetesDeSession>;
@@ -2250,7 +2257,7 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
       const variantsDuReleve = releve.variants;
       const information = informationDuPremierVariant({ variants: variantsDuReleve });
       const duMoteur = constatsDuMoteur(moteur, new Set(variantsDuReleve.map((variant) => variant.id)));
-      const brut = mesurerLeCalcul(() => [...controles, ...(estUnePieceInterne(releve) ? [] : constatsDeRegles(reglesLues)), ...(estUnePieceInterne(releve) ? sansLesPointsDUnProprietaire(duMoteur) : duMoteur), ...(information ? [information] : [])], 'controles', true);
+      const brut = mesurerLeCalcul(() => [...controles, ...(estUnePieceInterne(releve) ? [] : constatsDeRegles(reglesLues)), ...(estUnePieceInterne(releve) ? sansLesPointsDUnProprietaire(duMoteur) : duMoteur), ...constatsDesPieces(releve, moteur.couleursDesPieces, architectureUcm), ...(information ? [information] : [])], 'controles', true);
       phase('corrections');
       await cooperation.cederSiBesoin();
       // C25 et C29 naissent des corrections : le doublon du moteur se retire après elles.

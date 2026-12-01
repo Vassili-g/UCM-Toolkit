@@ -4,6 +4,7 @@ import { liaisonsDuReleve } from '../src/controles/mapping.js';
 import {
   axeDePropriete, axesDesProprietes, axesDuReleve, axesDuReleveParEtapes, tokensDuComposant, tokensDuComposantParEtapes,
   controlerNommage, controlerNommageParEtapes, controlerMapping, controlerMappingParEtapes, controlerCouches, controlerCouchesParEtapes, controlerOublis, controlerOublisParEtapes,
+  constatsDesCouleursDesPieces, verdictDeLaCouleur, type CouleurDePieceJugee, type OccurrenceAffichante,
   type CatalogueDeReference, type Constat, type ReleveDeComposant, type VariantLu, type WrapperLu,
 } from '../src/controles/index.js';
 
@@ -836,4 +837,128 @@ test('table T : le relevé Button couvre les 216 variants et les écarts de surv
   // Le label de `text-primary-focus-small` porte `button/color/primary/text/sm/focus/foreground` : ses valeurs sont les siennes, C21 ne le vise plus (lot K1).
   assert.ok(!constats.some(({ code, variants }) => code === 'C21' && variants.includes('text-primary-focus-small')));
   assert.ok(!constats.some(({ code, faits }) => code === 'C16' && faits.token === 'button/color/background'));
+});
+
+// ---- Couleurs d'une pièce (P22, case 8.2 ; forme 15.0, §2.7, D2, F13 à F15, F17, F30) ------------------------------------------------
+// Les scénarios sont ceux de `couleursDesPieces.test.ts` (5.4), réduits à ce que le kit reçoit : des occurrences qui montrent la variante,
+// avec les emplacements qu'elles repeignent. Le gris d'aperçu est la primitive `grey.300`, hors du composant.
+
+const GRIS = 'primitives.grey.300';
+const DE_LHOTE = 'components.lanternon.color.fond';
+const HALO = JSON.stringify([['cellule', 'halo'], 'fills']);
+const repeint = (emplacement: string, ...tokens: string[]): OccurrenceAffichante => ({ repeints: new Map([[emplacement, new Set(tokens)]]) });
+const verdict = (token: string, affichantes: readonly OccurrenceAffichante[], dossier: string | null = 'components') =>
+  verdictDeLaCouleur({ token, hote: 'Lanternon', dossier: dossier ?? undefined, emplacement: HALO, affichantes });
+
+test('D2 : un token du composant hôte est réel, même quand chaque occurrence le repeint', () => {
+  assert.equal(verdict(DE_LHOTE, [repeint(HALO, 'components.autre.fond')]), 'reelle');
+  assert.equal(verdict(DE_LHOTE, []), 'reelle');
+});
+
+test('D2 : un emplacement que chaque occurrence qui montre la variante repeint est d’aperçu', () => {
+  assert.equal(verdict(GRIS, [repeint(HALO, DE_LHOTE), repeint(HALO, 'components.lanternon.color.arrivee')]), 'apercu');
+});
+
+test('F15 : une variante qu’aucune occurrence ne montre garde sa couleur, en anomalie dans un dossier désigné', () => {
+  assert.equal(verdict(GRIS, []), 'anomalie');
+  assert.equal(verdict(GRIS, [], null), 'reelle');
+});
+
+test('A21 : une occurrence qui atteint la variante sans repeindre l’emplacement laisse voir le gris du maître', () => {
+  assert.equal(verdict(GRIS, [repeint(HALO, DE_LHOTE), { repeints: new Map() }]), 'anomalie');
+  assert.equal(verdict(GRIS, [repeint(JSON.stringify([['cellule', 'autre'], 'fills']), DE_LHOTE)]), 'anomalie', 'un autre emplacement repeint ne vaut pas celui-ci');
+});
+
+test('D2 : une occurrence qui repose le même token ne le remplace pas', () => {
+  assert.equal(verdict(GRIS, [repeint(HALO, GRIS)]), 'anomalie');
+});
+
+test('F17 : sans dossier désigné, seul le remplacement compte', () => {
+  assert.equal(verdict(GRIS, [repeint(HALO, DE_LHOTE)], null), 'apercu');
+  assert.equal(verdict(GRIS, [{ repeints: new Map() }], null), 'reelle');
+  assert.equal(verdict(DE_LHOTE, [repeint(HALO, 'components.autre.fond')], null), 'apercu', 'sans dossier aucun token n’est du composant');
+});
+
+type LiaisonDePiece = { champ: 'fills' | 'strokes'; indice: number; collection: string; nom: string; provenance?: 'style' };
+
+/** Une pièce `.Cellule` à deux variantes ; le layer `Halo` de chacune porte les liaisons données par identifiant de variante. */
+function releveAvecUnePiece(liaisons: Record<string, LiaisonDePiece[]>): ReleveDeComposant {
+  const r = releve('Lanternon');
+  r.variants = [variante('hote-0', {}, 'v0')];
+  r.wrappers = [{
+    id: 'cellule', cle: 'cellule-cle', nom: '.Cellule', proprietes: [axe('Format', ['Court', 'Long'])],
+    variants: Object.entries(liaisons).map(([id, liens]) => ({
+      id, nom: `Format=${id === 'cellule-0' ? 'Court' : 'Long'}`, valeurs: { Format: id === 'cellule-0' ? 'Court' : 'Long' }, liaisons: [], modesEffectifs: {},
+      layers: [
+        { id: `${id}-racine`, nom: '.Cellule', type: 'COMPONENT', parent: null, visible: true, opacite: 1, dimensions: { x: 0, y: 0, largeur: 40, hauteur: 24 }, peintures: [], valeursEnDur: [], liaisons: [] },
+        {
+          id: `${id}-halo`, nom: 'Halo', type: 'FRAME', parent: `${id}-racine`, visible: true, opacite: 1, dimensions: { x: 0, y: 0, largeur: 40, hauteur: 24 },
+          peintures: liens.map(({ champ, indice }) => ({ champ, indice, type: 'SOLID', visible: true, opacite: 1, blendMode: 'NORMAL' })), valeursEnDur: [],
+          liaisons: liens.map(({ champ, indice, collection, nom, provenance }) => ({
+            champ, indice, porteur: `${id}-halo`, ...(provenance ? { provenance } : {}),
+            variable: { id: `${collection}/${nom}`, cle: `${collection}/${nom}`, nom, collection, distante: false },
+          })),
+        },
+      ],
+    })),
+  }];
+  return r;
+}
+
+const gris: LiaisonDePiece = { champ: 'fills', indice: 0, collection: 'primitives', nom: 'grey/300' };
+const jugee = (variant: string, verdictRendu: CouleurDePieceJugee['verdict'], extra: Partial<CouleurDePieceJugee> = {}): CouleurDePieceJugee =>
+  ({ variant, noeuds: [`${variant}-halo`], champ: 'fills', token: GRIS, verdict: verdictRendu, ...extra });
+
+test('8.2 : une pièce entièrement d’aperçu ou réelle ne reçoit aucun constat', () => {
+  const r = releveAvecUnePiece({ 'cellule-0': [gris], 'cellule-1': [gris] });
+  assert.deepEqual(constatsDesCouleursDesPieces(r, [jugee('cellule-0', 'apercu'), jugee('cellule-1', 'apercu')], 'components'), []);
+  assert.deepEqual(constatsDesCouleursDesPieces(r, [jugee('cellule-0', 'reelle'), jugee('cellule-1', 'reelle')], 'components'), []);
+});
+
+test('8.2 : une anomalie reçoit un constat C87 par variante, avec son layer, son champ et son indice', () => {
+  const r = releveAvecUnePiece({ 'cellule-0': [gris], 'cellule-1': [gris] });
+  const constats = constatsDesCouleursDesPieces(r, [jugee('cellule-0', 'apercu'), jugee('cellule-1', 'anomalie')], 'components');
+  assert.equal(constats.length, 1);
+  const [constat] = constats;
+  assert.equal(constat.code, 'C87');
+  assert.equal(constat.famille, 'liaisons');
+  assert.equal(constat.type, 'corriger');
+  assert.equal(constat.correction, undefined);
+  assert.deepEqual(constat.layers, ['cellule-1-halo']);
+  assert.deepEqual(constat.faits, { piece: '.Cellule', hote: 'Lanternon', variante: 'Format=Long', calque: 'Halo', champ: 'fills', indice: 0, token: GRIS, origine: 'sans-token' });
+  const deux = constatsDesCouleursDesPieces(r, [jugee('cellule-0', 'anomalie'), jugee('cellule-1', 'anomalie')], 'components');
+  assert.equal(new Set(deux.map(({ id }) => id)).size, 2, 'deux variantes de même couleur ont chacune leur constat');
+});
+
+test('8.2 : le remplissage et le contour d’un même layer, comme deux indices, sont des emplacements distincts', () => {
+  const r = releveAvecUnePiece({ 'cellule-0': [gris, { ...gris, indice: 1, nom: 'grey/400' }, { ...gris, champ: 'strokes' }], 'cellule-1': [] });
+  const constats = constatsDesCouleursDesPieces(r, [
+    jugee('cellule-0', 'anomalie'),
+    jugee('cellule-0', 'anomalie', { token: 'primitives.grey.400' }),
+    jugee('cellule-0', 'apercu', { champ: 'strokes' }),
+  ], 'components');
+  assert.deepEqual(constats.map(({ faits }) => [faits.champ, faits.indice]), [['fills', 0], ['fills', 1]]);
+  const contour = constatsDesCouleursDesPieces(r, [jugee('cellule-0', 'anomalie', { champ: 'strokes' })], 'components');
+  assert.deepEqual(contour.map(({ faits }) => [faits.champ, faits.indice]), [['strokes', 0]]);
+});
+
+test('8.2 : une couleur liée à un style ou au token d’un autre composant dit son origine', () => {
+  const r = releveAvecUnePiece({ 'cellule-0': [{ ...gris, provenance: 'style' }], 'cellule-1': [{ ...gris, collection: 'components', nom: 'Autre/color/fond' }] });
+  const constats = constatsDesCouleursDesPieces(r, [
+    jugee('cellule-0', 'anomalie'), jugee('cellule-1', 'anomalie', { token: 'components.autre.color.fond' }),
+  ], 'components');
+  assert.deepEqual(constats.map(({ faits }) => faits.origine), ['style', 'autre-composant']);
+});
+
+test('F17 : sans dossier désigné, Architect ne signale aucune anomalie de pièce', () => {
+  const r = releveAvecUnePiece({ 'cellule-0': [gris], 'cellule-1': [gris] });
+  assert.deepEqual(constatsDesCouleursDesPieces(r, [jugee('cellule-1', 'anomalie')], undefined), []);
+});
+
+test('8.2 : un layer que le relevé n’a pas lu ou sans liaison pour ce token ne fabrique aucun constat', () => {
+  const r = releveAvecUnePiece({ 'cellule-0': [], 'cellule-1': [gris] });
+  assert.deepEqual(constatsDesCouleursDesPieces(r, [jugee('cellule-0', 'anomalie'), jugee('cellule-1', 'anomalie', { noeuds: ['inconnu'] })], 'components'), []);
+  assert.deepEqual(constatsDesCouleursDesPieces(r, [jugee('variante-absente', 'anomalie')], 'components'), []);
+  delete r.wrappers;
+  assert.deepEqual(constatsDesCouleursDesPieces(r, [jugee('cellule-1', 'anomalie')], 'components'), []);
 });
