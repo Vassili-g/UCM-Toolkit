@@ -78,6 +78,7 @@ const TEXTES_DE_CONTOUR: Readonly<Record<string, string>> = {
   dashPattern: 'Le contrat omet le pointillé du contour, rendu en trait plein. Repassez le contour en trait plein si le pointillé n’est pas nécessaire, puis réexportez.',
   variableWidthStrokeProperties: 'Le contrat omet la largeur variable du contour, rendue constante. Choisissez une largeur constante si la largeur variable n’est pas nécessaire, puis réexportez.',
   complexStrokeProperties: 'Le contrat omet le style dynamique ou le pinceau du contour, rendu en trait uni. Choisissez un trait uni si ce style n’est pas nécessaire, puis réexportez.',
+  explicitVariableModes: 'Le contrat omet le mode de variables que ce calque impose à son contenu. Retirez le mode forcé s’il n’est pas nécessaire, puis réexportez.',
   cornerSmoothing: 'Le contrat omet le lissage des angles, rendu en arrondi simple. Remettez le lissage à 0 % s’il n’est pas nécessaire, puis réexportez.',
 };
 
