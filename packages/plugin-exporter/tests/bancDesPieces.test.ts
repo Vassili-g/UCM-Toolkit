@@ -8,9 +8,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { comparer } from '../../plugin-socle/tests/generateur/comparateur';
-import { renduLu, variantsDuContrat } from '../../plugin-socle/tests/generateur/lecture';
+import { adressesDesOccurrences, renduLu, variantsDuContrat } from '../../plugin-socle/tests/generateur/lecture';
 import { occurrencesAtteignables, renduAttendu, variantsDeLHote } from '../../plugin-socle/tests/generateur/verite';
-import { aUnePieceInterne, lancerLeBanc, resumerLeBanc } from './aides/banc';
+import { aUnePieceInterne, ecartsDuDocument, graineDuTirage, lancerLeBanc, resumerLeBanc } from './aides/banc';
 import { composantDuBanc, exporterLeDocument } from './aides/documentDuBanc';
 import { FAMILLES_DE_PIECES, genererComposantAPieces } from '../../plugin-socle/tests/generateur/pieces';
 import { generer, tirerSpec } from '../../plugin-socle/tests/generateur/generateur';
@@ -248,6 +248,55 @@ test('le comparateur voit un calque manquant, un espacement changé et un texte 
   const autreTexte = structuredClone(contrat);
   autreTexte.samples[contrat.variants[0].sample].text[0].value = 'Autre texte';
   assert.deepEqual(comparer(attendu, renduLu(autreTexte, variant), []), [{ variant, identite: 'Label#0', champ: 'texte', attendu: 'Exemple', lu: 'Autre texte', normatif: false }]);
+});
+
+/** Le tirage 4 de la graine 1729 : un hôte à wrapper exposé, dont la pièce `Cellule` porte un texte par une propriété TEXT (case 5.14). */
+async function tirage4() {
+  const graine = graineDuTirage(1729, 4);
+  return genererComposantAPieces(graine, tirerSpec(graine, 4));
+}
+
+test('case 5.14 : le wrapper exposé par son drapeau publie sa prop size, sans exposedInstances sur le variant', async () => {
+  const doc = await tirage4();
+  assert.equal(doc.noeuds.some((n) => n.type === 'COMPONENT' && n.props.exposedInstances?.length), false, 'le dessin ne pose aucune liste exposedInstances');
+  assert.equal(doc.noeuds.find((n) => n.id === 'wrapper')?.props.isExposedInstance, true);
+  const { contrat } = await exporterLeDocument(doc);
+  assert.deepEqual(contrat.variants[0].pieces.find((r: any) => r.nodeId === 'wrapper')?.slotPath, ['sizewrappercompose397']);
+  assert.deepEqual(contrat.props.size?.source, { slotPath: ['sizewrappercompose397'], prop: 'size' });
+  assert.deepEqual((await ecartsDuDocument(doc)).filter((e) => e.identite.startsWith('prop-exposee')), []);
+});
+
+test('case 5.14 : le texte d’une occurrence porté par args se lit par la liaison characters de sa pièce', async () => {
+  const doc = await tirage4();
+  const { contrat } = await exporterLeDocument(doc);
+  const variant = contrat.variants[0].nodeId;
+  const adresse = adressesDesOccurrences(contrat, variant).find((a) => a.join('/').startsWith('.Cellule'))!;
+  const lu = renduLu(contrat, variant, { adresse });
+  assert.equal(lu.calques['Texte#0']?.texte, 'Texte inventé');
+  assert.deepEqual((await ecartsDuDocument(doc)).filter((e) => e.champ === 'texte'), []);
+});
+
+test('case 5.14 : le générateur ne dessine pas deux variables dont les noms ne diffèrent que par la casse', async () => {
+  const graine = graineDuTirage(1729, 84);
+  const doc = genererComposantAPieces(graine, tirerSpec(graine, 84));
+  const noms = doc.variables.map((v) => v.name.toLowerCase());
+  assert.deepEqual(noms.filter((nom, rang) => noms.indexOf(nom) !== rang), []);
+  const { contrat } = await exporterLeDocument(doc);
+  assert.equal(JSON.stringify(contrat.meta.diagnostics).includes('donne le même token'), false, 'aucune collision de token');
+  assert.deepEqual(await ecartsDuDocument(doc), []);
+});
+
+test('case 5.14 : un cadre vide, seul ou enveloppant d’autres cadres vides, est une feuille facultative du contrat', async () => {
+  for (const rang of [2384, 2544]) {
+    const graine = graineDuTirage(1729, rang);
+    const doc = genererComposantAPieces(graine, tirerSpec(graine, rang));
+    const { contrat } = await exporterLeDocument(doc);
+    const vide = Object.values<any>(contrat.viewStructures).flatMap((vue) => vue.children ?? []).find((c: any) => c.optional && !c.children && /^(Enveloppe 1|Mode local)$/.test(c.figmaLayer));
+    assert.ok(vide, `rang ${rang} : le contrat publie le cadre vide comme slot facultatif`);
+    const attendu = renduAttendu(doc, { variant: contrat.variants[0].nodeId });
+    assert.deepEqual(attendu.calques[`${vide.figmaLayer}#0`], { visible: true }, `rang ${rang} : le modèle le rend comme une feuille`);
+    assert.deepEqual(await ecartsDuDocument(doc), [], `rang ${rang}`);
+  }
 });
 
 test('200 tirages à graine fixe : aucun écart non couvert, pièces internes comprises', async () => {

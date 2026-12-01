@@ -97,6 +97,33 @@ function ordreDesInstances(racine: ComponentNode): Map<string, number> {
   return ordre;
 }
 
+/**
+ * Les instances que le variant expose : celles que `exposedInstances` liste, et chaque instance qui se déclare `isExposedInstance`
+ * sans passer par une autre instance. Un `ComponentNode` ne porte pas `exposedInstances` dans l'API de Figma (le champ est celui de
+ * `InstanceNode`), et la capture d'un vrai document n'en rend aucun sur ses composants alors que leurs instances portent le drapeau :
+ * le drapeau est donc la lecture qui tient dans un vrai fichier.
+ */
+function instancesExposeesDuVariant(variant: ComponentNode): InstanceNode[] {
+  const rendues = new Map<string, InstanceNode>();
+  try {
+    for (const instance of champDuNoeud<readonly InstanceNode[] | undefined>(variant, 'exposedInstances') ?? []) rendues.set(instance.id, instance);
+  } catch { /* le champ manque sur un ComponentNode de Figma */ }
+  const pile: SceneNode[] = [variant];
+  while (pile.length > 0) {
+    const noeud = pile.pop() as SceneNode;
+    if (noeud !== variant && noeud.type === 'INSTANCE') {
+      let drapeau = false;
+      try { drapeau = champDuNoeud<boolean | undefined>(noeud, 'isExposedInstance') === true; } catch { drapeau = false; }
+      if (drapeau) rendues.set(noeud.id, noeud);
+      continue;
+    }
+    let enfants: readonly SceneNode[] = [];
+    try { enfants = 'children' in noeud ? champDuNoeud<readonly SceneNode[]>(noeud, 'children') : []; } catch { enfants = []; }
+    for (let i = enfants.length - 1; i >= 0; i -= 1) pile.push(enfants[i]);
+  }
+  return [...rendues.values()];
+}
+
 /** Composant, chemin des noms depuis la racine du variant et rang parmi les homonymes de chaque niveau. */
 function identiteDe(instance: InstanceNode, proprietaireId: string, racine: ComponentNode): string {
   const niveaux: Array<[string, number]> = [];
@@ -141,8 +168,7 @@ export function lireLesExpositions(
   const proprietaireDe = new Map<string, string>();
 
   for (const variant of variants) {
-    let exposees: readonly InstanceNode[] = [];
-    try { exposees = champDuNoeud<readonly InstanceNode[] | undefined>(variant, 'exposedInstances') ?? []; } catch { exposees = []; }
+    const exposees = instancesExposeesDuVariant(variant);
     const ordre = exposees.length > 1 ? ordreDesInstances(variant) : new Map<string, number>();
     const lues: Array<{ instance: InstanceNode; proprietaire: string; identite: string }> = [];
     for (const instance of [...exposees].sort((a, b) => (ordre.get(a.id) ?? Infinity) - (ordre.get(b.id) ?? Infinity))) {
