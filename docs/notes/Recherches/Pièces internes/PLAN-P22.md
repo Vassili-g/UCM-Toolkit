@@ -19,7 +19,7 @@ Les cases gardent le numéro de la première version du plan, que d'autres docum
 - Personne ne lance `test:ui`, ni `npm test` à la racine. Un `verificateur` lance la vérification complète avant chaque commit.
 - Un lot ne commence pas tant que le précédent dont il dépend n'est pas commité. La conversation principale relit le diff, lance `npm run agents:diff` et commite par chemins explicites.
 - La 14.0 reste lisible jusqu'à la recette : la fenêtre du kit lit la 14.0 et la 15.0 (case 5.9).
-- Le moteur publie la 14.0 jusqu'à la case 5.9. Jusque-là, le kit garde tout ce que le moteur 14.0 publie (`structure.sizes`, `CONTRACT_VERSION` 14.0, schéma servi 14.0), et chaque commit garde verts les lois, le schéma et le lecteur 14.0. Les contrats 15.0 des fabriques se valident par un schéma 15.0 séparé. La case 5.9 bascule ensemble la version, le schéma servi, le retrait de `sizes` et la publication du moteur.
+- Le moteur publie la 14.0 jusqu'à la case 5.9. Jusque-là, le kit garde tout ce que le moteur 14.0 publie (`structure.sizes`, `CONTRACT_VERSION` 14.0, schéma servi 14.0), et chaque commit garde verts les lois, le schéma et le lecteur 14.0. Les contrats 15.0 des fabriques se valident par un schéma 15.0 séparé. La case 5.9 bascule ensemble la version, le schéma servi, le retrait de `sizes` et la publication du moteur. Elle passe avant 5.11d, 4.3, 5.6, 6.1 et 5.8, sur décision du mainteneur : personne n'emploie les contrats 14.0 pendant la construction. Les lots qui suivent la bascule s'écrivent directement en 15.0, sans projection ni preuve par empreinte de la 14.0.
 - Un lot qui change le contenu publiable du kit, de la CLI ou de l'adaptateur monte le numéro de version du paquet et les pins qui en dépendent, avec l'entrée du journal du kit, comme `CONTRIBUTING.md` et `tests/versionSuitLeContenu.test.mjs` l'exigent. La 15.0 monte le chiffre du milieu du kit en 5.9 (`packages/kit/invariants/versionnage.md`).
 - Les paquets se publient une seule fois, à la fin du plan (case 11.2).
 
@@ -292,14 +292,19 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
   - Objectif : les lois vérifient sur chaque sortie les occurrences masquées, les effacements, la boîte prioritaire, la cardinalité des renvois, les chaînes d'identifiants, les pertes des variantes non posées et l'accord entre les constats du dessin et les pertes publiées (§2.13, dernier paragraphe).
   - Fin : chaque contrat du banc passe les lois ; une pièce à trois variantes dont l'hôte n'en pose qu'une publie les trois variantes et toutes ses propriétés (critère de fin 1) ; chaque occurrence renvoie à sa variante sans recopier sa description (critère de fin 2).
   - Commandes : `npm run test:paquet -- exporter`.
-  - Dépend de : 1.6, 1.10, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.10, 5.11, et 5.12 si 1.6 l'ouvre. 5.4b n'en fait pas partie. Agent : `implementeur`.
+  - Dépend de : 1.6, 1.10, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.9, 5.10, 5.11, 5.13, et 5.12 si 1.6 l'ouvre. 5.4b n'en fait pas partie. Agent : `implementeur`.
 - [ ] 5.9 Version 15.0, fenêtre et changelog (§6.3, F37 à F39).
   - Objectif : la bascule de la règle du plan sur la 14.0. La version, le schéma servi, le retrait de `structure.sizes` (`extractSizes` et `contract/publication.ts`) et la publication du moteur changent dans le même commit, avec le test de `exportComponent.test.ts` qui exigeait `sizes`. Le kit monte le chiffre du milieu.
   - Fichiers : `packages/kit/src/format/version.ts`, `packages/kit/src/lecteurs/version-contrat.mjs` (borne basse 14.0), retrait de `packages/kit/fixtures/contrats/13.0/` et du code qui ne lit que la 13.0, `tests/fenetre-de-lecture.test.mjs` sur le corpus de 2.1, `docs/format/CHANGELOG-FORMAT.md` (classes 2, 3 et 4 du §6.3), `docs/format/COMPATIBILITE.md` (ordre de sortie d'une majeure).
   - Invariants : `packages/kit/invariants/corpus-de-test.md`, `versionnage.md`.
   - Fin : un contrat 14.0 du corpus est lu, un contrat 13.0 rend `ancien`, un 16.0 rend `recent`.
   - Commandes : `npm run schema`, `npm run test --workspace @ucm-kit/core`, `node scripts/run-tests.cjs`.
-  - Dépend de : 2.1, 3.3, 5.8. Agent : `implementeur`.
+  - Dépend de : 2.1, 3.3, 5.10, 5.11c. Agent : `implementeur-exigeant` (l'Exporter publie le contrat d'`assemblerEn15`, et les attentes des tests qui lisent le contrat publié passent en 15.0).
+- [ ] 5.13 Retrait de la double voie, après la bascule.
+  - Objectif : le moteur garde un seul parcours et une seule forme. Se retirent le parcours 14.0 de `extractStructure.ts` (`structuresEn15` devient la structure), la projection en 14.0 de `publication.ts`, le marqueur `seulementEn15` et sa coupe dans `joindreLesCanaux`, et les tests de non-régression 14.0 par empreinte. Le kit garde la lecture des contrats 14.0.
+  - Tests d'abord : les tests de pièces de l'Exporter lisent le contrat publié au lieu de `pourLaPublication` ; `npm run banc:pieces` juge les tirages à pièces.
+  - Commandes : `npm run test:paquet -- socle`, `npm run test:paquet -- exporter`, `npm run test:paquet -- architect`, `npm run banc:pieces`.
+  - Dépend de : 5.9. Agent : `implementeur-exigeant`.
 
 ## Étape 6. Création des règles d'usage
 
