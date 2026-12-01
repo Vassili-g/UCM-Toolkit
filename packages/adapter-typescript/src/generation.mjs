@@ -5,15 +5,14 @@ import { basename, join, resolve } from "node:path";
 import { codeIdentifier } from "@ucm-kit/core/format";
 import { libelleNombre, lireConfiguration, lireJsonDuDepot, trouverContrats } from "@ucm-kit/core/lecteurs";
 
-import { nomsEnumsDeVariantes, typeVariantesExactes } from "./types-variants.mjs";
+import { nomLibre, nomsEnumsDeVariantes, typePropsDeLHote, typeVariantesExactes } from "./types-variants.mjs";
 import { TYPES_D_ALERTE } from "@ucm-kit/core/referentiel";
 
 const GLYPHES = Object.fromEntries(TYPES_D_ALERTE.map(({ id, texte }) => [id, texte]));
 
-/** Contenu d'un fichier dérivé d'un contrat, ou `null` s'il n'a aucun enum. */
-export function typesDuContrat(contrat) {
-  const composant = codeIdentifier(String(contrat?.name ?? ""));
-  const enums = Object.entries(contrat?.props ?? {}).filter(
+/** Props enum à valeurs textuelles, dans l'ordre du contrat. */
+function enumsDe(props) {
+  return Object.entries(props ?? {}).filter(
     ([, prop]) => (
       prop?.type === "enum"
       && Array.isArray(prop.values)
@@ -21,12 +20,40 @@ export function typesDuContrat(contrat) {
       && prop.values.every((valeur) => typeof valeur === "string")
     ),
   );
-  if (enums.length === 0) return null;
+}
 
-  const types = enums.map(([nom, prop]) => {
-    const union = prop.values.map((valeur) => JSON.stringify(valeur)).join(" | ");
-    return `/** Valeurs de la prop « ${nom} » du contrat. */\nexport type ${codeIdentifier(`${composant} ${nom}`)} = ${union};`;
-  });
+/** Déclaration d'une union, commentée par le propriétaire de la prop. */
+function declarerUnion(nomDuType, nomDeLaProp, valeurs, proprietaire) {
+  const union = valeurs.map((valeur) => JSON.stringify(valeur)).join(" | ");
+  return `/** Valeurs de la prop « ${nomDeLaProp} » ${proprietaire}. */
+export type ${nomDuType} = ${union};`;
+}
+
+/** Contenu d'un fichier dérivé d'un contrat, ou `null` s'il n'a aucun enum. */
+export function typesDuContrat(contrat) {
+  const composant = codeIdentifier(String(contrat?.name ?? ""));
+  const enums = enumsDe(contrat?.props);
+  const nomsPris = new Set(enums.map(([nom]) => codeIdentifier(`${composant} ${nom}`)));
+  const types = enums.map(([nom, prop]) => declarerUnion(
+    codeIdentifier(`${composant} ${nom}`),
+    nom,
+    prop.values,
+    "du contrat",
+  ));
+
+  // Une union de pièce se nomme par l'identifiant de la pièce, jamais par celui de l'hôte.
+  let nombreUnions = enums.length;
+  for (const [identifiant, entree] of Object.entries(contrat?.pieces ?? {})) {
+    for (const [nom, prop] of enumsDe(entree?.props)) {
+      const nomDuType = nomLibre(codeIdentifier(`${identifiant} ${nom}`), nomsPris);
+      types.push(declarerUnion(nomDuType, nom, prop.values, `de la pièce ${identifiant}`));
+      nombreUnions += 1;
+    }
+  }
+  const interfaceDeLHote = typePropsDeLHote(composant, contrat);
+  if (interfaceDeLHote) types.push(interfaceDeLHote);
+  if (types.length === 0) return null;
+
   const nomsAxes = nomsEnumsDeVariantes(
     enums.map(([nom]) => nom),
     contrat.structure?.variantAxes,
@@ -38,7 +65,7 @@ export function typesDuContrat(contrat) {
 
   return {
     composant,
-    nombreUnions: enums.length,
+    nombreUnions,
     contenu: [
       "/**",
       ` * Types dérivés de ${composant}.contract.json — NE PAS ÉDITER À LA MAIN.`,

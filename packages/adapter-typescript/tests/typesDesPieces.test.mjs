@@ -1,0 +1,67 @@
+/** Lot 7.2 de P22 : types générés pour les pièces d'un contrat 15.0. */
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { contratAxesDePieces15, contratRiche15 } from "../../kit/tests/banc/contrats-15.mjs";
+import { typesDuContrat } from "../src/index.mjs";
+
+test("deux instances exposées d'un même set donnent deux membres de GroupeProps", () => {
+  const { contenu } = typesDuContrat(contratRiche15());
+
+  assert.match(contenu, /export interface GroupeProps \{/);
+  assert.match(contenu, /^  selected\?: boolean;$/m);
+  assert.match(contenu, /^  segment2Selected\?: boolean;$/m);
+});
+
+test("un axe de pièce donne une union nommée par l'identifiant de la pièce", () => {
+  const { contenu } = typesDuContrat(contratAxesDePieces15());
+
+  assert.match(contenu, /export type SegmentPosition = "Start" \| "Middle" \| "End";/);
+});
+
+test("deux pièces à axe Size donnent deux unions distinctes, sans collision avec l'hôte", () => {
+  const { contenu, nombreUnions } = typesDuContrat(contratAxesDePieces15());
+
+  assert.match(contenu, /export type EtagereSize = "petit" \| "grand";/);
+  assert.match(contenu, /export type SegmentSize = "sm" \| "lg";/);
+  assert.match(contenu, /export type BadgeSize = "s" \| "m";/);
+  const noms = [...contenu.matchAll(/export type (\w+) =/g)].map(([, nom]) => nom);
+  assert.equal(new Set(noms).size, noms.length);
+  assert.equal(nombreUnions, 4);
+});
+
+test("l'union d'une pièce commente sa pièce, pas l'hôte", () => {
+  const { contenu } = typesDuContrat(contratAxesDePieces15());
+
+  assert.match(contenu, /« position » de la pièce Segment\. \*\/\nexport type SegmentPosition/);
+});
+
+test("un contrat 14.0 sans pièces garde exactement sa sortie d'avant le lot", () => {
+  const resultat = typesDuContrat({
+    name: "Button",
+    props: {
+      color: { type: "enum", values: ["secondary", "primary"] },
+      disabled: { type: "boolean" },
+    },
+    structure: { variantAxes: ["color"] },
+    variants: [{ values: { color: "secondary" } }, { values: { color: "primary" } }],
+  });
+
+  assert.equal(resultat.contenu, [
+    "/**",
+    " * Types dérivés de Button.contract.json — NE PAS ÉDITER À LA MAIN.",
+    " * Régénéré par `ucm-typescript` : ces unions reflètent mécaniquement les",
+    " * enums du contrat, comme une feuille de tokens reflète tokens.json.",
+    " */",
+    "",
+    "/** Valeurs de la prop « color » du contrat. */",
+    "export type ButtonColor = \"secondary\" | \"primary\";",
+    "",
+    "/** Combinaisons de props réellement présentes dans Figma. */",
+    "export type ButtonVariantProps =",
+    "  | { \"color\": \"secondary\" }",
+    "  | { \"color\": \"primary\" };",
+    "",
+  ].join("\n"));
+  assert.equal(resultat.nombreUnions, 1);
+});
