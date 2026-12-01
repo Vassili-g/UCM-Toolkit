@@ -348,7 +348,7 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
   - Textes : conversation principale.
   - Commandes : `npm run test --workspace @ucm-kit/core`, `node scripts/run-tests.cjs`, `npm run test:paquet -- architect`.
   - Dépend de : 0.3, 5.4, 8.1. Agent : `implementeur-exigeant`.
-- [ ] 8.3 Couleurs peintes dans une instance (F20, P-a de P31).
+- [x] 8.3 Couleurs peintes dans une instance (F20, P-a de P31). (205b199c)
   - Objectif : une couleur laissée en dur ou liée hors du composant dans une instance de pièce ou de dépendance reçoit un constat, après comparaison au maître du composant placé. Le constat est commun avec P-a de P31 : le premier des deux plans qui l'implémente coche l'autre case avec le même hash.
   - Fichiers : `packages/kit/src/controles/corrections.ts`, `couche.ts`, tests.
   - Tests d'abord : une icône dont la liaison a sauté dans une pièce reçoit le constat ; une icône échangée sans repeint n'en reçoit aucun.
