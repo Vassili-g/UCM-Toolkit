@@ -11,6 +11,10 @@
  * occurrence, et le maître intermédiaire, qui pose la sienne dans son propre variant, a ses propres renvois : l'écart des deux
  * est ce que la résolution du kit lit (§2.12, étape 5).
  *
+ * `values` dit ce que l'hôte pose à l'occurrence parmi les booléens et les échanges de l'API de la pièce (§2.4). Le relevé lit les
+ * valeurs sur l'instance et sur ses instances exposées (`proprietes`) ; les clés publiques de la pièce n'existent qu'après son
+ * analyse, qui suit celle de l'hôte, et `proprietesDesPieces.ts` pose `values` à ce moment.
+ *
  * Ces renvois restent internes tant que le contrat publié est la 14.0. L'assemblage de `pieces`, les clés de couleur de la
  * pièce et la vue publiée de l'occurrence viennent avec le lot 5.3 ; la typographie, les effets et les icônes de la vue ne
  * sont pas relevés ici.
@@ -23,7 +27,8 @@ import { extractLayout, placedDependenciesFromTree } from './extractLayout';
 import type { PublishedNodePaths } from './extractLayout';
 import { getSlotTokens } from './extractVariantTokens';
 import type { VariantTokenLeaves } from './extractVariantTokens';
-import { respirerSiBesoin } from './porteeDAnalyse';
+import { ownerComponentName } from './composedComponents';
+import { champDuNoeud, respirerSiBesoin } from './porteeDAnalyse';
 
 /** Le renvoi d'une occurrence, tel que le moteur le relève avant l'assemblage de `pieces`. */
 export type RenvoiDePiece = {
@@ -45,6 +50,16 @@ export type RenvoiDePiece = {
   composes: ComposedDependency[];
   /** Un renvoi par slot `piece` de la vue, complet comme le renvoi parent. */
   pieces: RenvoiDePiece[];
+  /**
+   * Les booléens et les échanges posés sur l'instance et sur ses instances exposées, par identifiant d'instance puis par nom
+   * Figma de la propriété. Un échange vaut le nom du composant placé, et manque quand ce composant ne se lit pas.
+   */
+  proprietes: ReadonlyMap<string, Readonly<Record<string, string | boolean>>>;
+  /**
+   * Ce que l'hôte pose à l'occurrence : une clé par booléen ou échange de l'API de la pièce, aux clés publiques de la pièce, valeur
+   * par défaut comprise. Absent quand l'API n'en a aucun. Jamais un axe, que la variante citée dit.
+   */
+  values?: Record<string, string | boolean>;
 };
 
 type Contexte = {
@@ -54,6 +69,60 @@ type Contexte = {
   resolver: TokenResolver;
   iconNames: ReadonlySet<string>;
 };
+
+/** Les instances que l'instance expose, à toute profondeur. Une lecture refusée donne une liste vide. */
+function instancesExposees(instance: InstanceNode): InstanceNode[] {
+  let exposees: readonly InstanceNode[] = [];
+  try { exposees = champDuNoeud<readonly InstanceNode[] | undefined>(instance, 'exposedInstances') ?? []; } catch { exposees = []; }
+  return exposees.flatMap((exposee) => [exposee, ...instancesExposees(exposee)]);
+}
+
+/**
+ * L'instance que la propriété d'échange pilote : le premier calque sous `portee` qui la nomme dans `mainComponent`. Le relevé ne
+ * descend pas sous une instance, dont les liaisons appartiennent à son composant.
+ */
+function instanceDeLEchange(portee: InstanceNode, figmaName: string): InstanceNode | undefined {
+  const pile: SceneNode[] = [portee];
+  while (pile.length > 0) {
+    const noeud = pile.pop() as SceneNode;
+    if (noeud !== portee && noeud.type === 'INSTANCE') {
+      let reference: string | undefined;
+      try { reference = champDuNoeud<SceneNode['componentPropertyReferences']>(noeud, 'componentPropertyReferences')?.mainComponent; } catch { reference = undefined; }
+      if (reference === figmaName) return noeud;
+      continue;
+    }
+    let enfants: readonly SceneNode[] = [];
+    try { enfants = 'children' in noeud ? champDuNoeud<readonly SceneNode[]>(noeud, 'children') : []; } catch { enfants = []; }
+    for (let i = enfants.length - 1; i >= 0; i -= 1) pile.push(enfants[i]);
+  }
+  return undefined;
+}
+
+/** Les booléens et les échanges d'une instance. Un axe ou un texte n'en fait pas partie (§2.4). */
+function proprietesPosees(instance: InstanceNode, maitres: ReadonlyMap<string, ComponentNode>): Record<string, string | boolean> {
+  let lues: ComponentProperties = {};
+  try { lues = champDuNoeud<ComponentProperties>(instance, 'componentProperties') ?? {}; } catch { lues = {}; }
+  const posees: Record<string, string | boolean> = {};
+  const poser = (nom: string, valeur: string | boolean) => Object.defineProperty(posees, nom, { value: valeur, enumerable: true, writable: true, configurable: true });
+  for (const [nom, propriete] of Object.entries(lues)) {
+    if (propriete.type === 'BOOLEAN' && typeof propriete.value === 'boolean') poser(nom, propriete.value);
+    if (propriete.type !== 'INSTANCE_SWAP') continue;
+    // `componentProperties` rend l'identifiant du composant placé, que le contrat ne publie jamais : le nom vient du maître de
+    // l'instance liée, comme dans l'échantillon. Un échange qu'on ne sait pas nommer est omis, jamais deviné.
+    const cible = instanceDeLEchange(instance, nom);
+    const maitre = cible ? maitres.get(cible.id) : undefined;
+    if (maitre) poser(nom, ownerComponentName(maitre));
+  }
+  return posees;
+}
+
+/** Les propriétés posées sur l'occurrence et sur chacune de ses instances exposées. */
+function releverLesProprietes(instance: SceneNode, maitres: ReadonlyMap<string, ComponentNode>): Map<string, Record<string, string | boolean>> {
+  const proprietes = new Map<string, Record<string, string | boolean>>();
+  if (instance.type !== 'INSTANCE') return proprietes;
+  for (const porteuse of [instance, ...instancesExposees(instance)]) proprietes.set(porteuse.id, proprietesPosees(porteuse, maitres));
+  return proprietes;
+}
 
 /** Les slots `piece` d'une structure 15.0 avec leur chemin, dans l'ordre de l'arbre. */
 function slotsDePiece(
@@ -132,6 +201,7 @@ async function releverUneOccurrence(
     feuille,
     composes: placedDependenciesFromTree(structure.children ?? [], placed),
     pieces,
+    proprietes: releverLesProprietes(instance, contexte.maitres),
   };
 }
 

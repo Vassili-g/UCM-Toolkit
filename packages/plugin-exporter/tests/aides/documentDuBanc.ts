@@ -2,11 +2,13 @@
  * Un composant généré, fixé, et son export par le moteur sur le double de Figma du socle. Le banc des pièces et le test du double s'en
  * servent : le même document passe par les mêmes mains.
  */
+import assert from 'node:assert/strict';
 import { analyserLeComposant, handleExportComponent } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
 import { oublierLIndexDuDocument } from 'ucm-plugin-socle/src/composant/contract/composedComponents';
 import { generer, tirerSpec } from '../../../plugin-socle/tests/generateur/generateur';
 import { doubleDuDocument } from '../../../plugin-socle/tests/generateur/double';
 import { calqueDe, poserUnCalque } from '../../../plugin-socle/tests/generateur/capacites';
+import type { RenvoiDePiece } from 'ucm-plugin-socle/src/composant/contract/renvoisDesPieces';
 import type { DocumentGenere } from '../../../plugin-socle/tests/generateur/types';
 
 export type Anatomie = 'texte' | 'icone' | 'indicateur' | 'anneau' | 'separateur';
@@ -85,4 +87,22 @@ export function masqueeParUneProp(doc: DocumentGenere): DocumentGenere {
 export function masqueeEnDur(doc: DocumentGenere): DocumentGenere {
   calqueDe(doc, 'pose-bis').props.visible = false;
   return doc;
+}
+
+type Analyse = Awaited<ReturnType<typeof analyserLeDocument>>;
+type Interne = Analyse['interne'];
+
+/** Les renvois du variant de ce nodeId. Un propriétaire qui ne pose aucune pièce n'a aucune entrée. */
+export function renvoisDe(interne: Interne, nodeId: string): RenvoiDePiece[] {
+  const { matrix, renvoisDesPieces } = interne.pourLaPublication;
+  const entree = matrix.variants.find(({ component }) => component.id === nodeId);
+  assert.ok(entree, `variant ${nodeId}`);
+  return renvoisDesPieces.get(entree.component) ?? [];
+}
+
+/** L'analyse d'une pièce, par l'identifiant de son component set. */
+export function piece(analyse: Analyse, id: string): Interne {
+  const trouvee = analyse.interne.pourLaPublication.pieces.get(id);
+  assert.ok(trouvee, `analyse de la pièce ${id}`);
+  return trouvee;
 }

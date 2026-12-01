@@ -72,6 +72,17 @@ export type ExpositionsLues = {
   parInstance: Map<string, OccurrenceExposee>;
 };
 
+/** Une prop de l'API d'un propriétaire qui vient d'une instance exposée : sa clé finale, et l'instance qui la porte dans un variant. */
+export type PropExposee = {
+  /** Clé finale de la prop dans le propriétaire. */
+  cle: string;
+  /** Nom Figma de la propriété sur l'instance exposée, avec son identifiant. */
+  figmaName: string;
+  /** Identifiant de l'instance exposée dans le variant, tel qu'il se lit dans ce variant. */
+  instanceId: string;
+  variantId: string;
+};
+
 const handleDe = (occurrence: OccurrenceExposee, figmaName: string) => `${occurrence.id}\u0000${figmaName}`;
 
 /** Rang de chaque instance dans l'ordre du document, sans entrer dans une instance. */
@@ -228,16 +239,18 @@ const entre = (noms: readonly string[]) => noms.map((nom) => `« ${nom} »`);
  * l'ordre de l'arbre. Une clé déjà prise reçoit le préfixe du slot de
  * l'instance, puis le plus petit suffixe libre à partir de 2.
  *
- * Rend la clé finale de chaque liaison, indexée par sa clé provisoire, et les
- * messages de perte à ranger dans la projection.
+ * Rend la clé finale de chaque liaison, indexée par sa clé provisoire, les
+ * messages de perte à ranger dans la projection, et pour chaque prop exposée
+ * l'instance qui la porte dans chaque variant (`PropExposee`).
  */
 export function poserLesProprietesExposees(
   props: Record<string, ContractProp>,
   expositions: ExpositionsLues,
   chemins: ReadonlyMap<ComponentNode, PublishedNodePaths>,
   warnings: string[],
-): { cles: Map<string, string>; pertes: string[] } {
+): { cles: Map<string, string>; pertes: string[]; posees: PropExposee[] } {
   const cles = new Map<string, string>();
+  const posees: PropExposee[] = [];
   const pertes: string[] = [];
   const prises = new Set(Object.keys(props));
   const cheminDe = (occurrence: OccurrenceExposee, variant: ComponentNode): string[] | undefined => {
@@ -262,6 +275,7 @@ export function poserLesProprietesExposees(
       prises.add(finale);
       definePropOn(props, finale, { ...copie(prop), source: { slotPath: [...slotPath], prop: cle } } as ContractProp);
       cles.set(handleDe(occurrence, figmaName), finale);
+      for (const [variantId, instance] of occurrence.parVariant) posees.push({ cle: finale, figmaName, instanceId: instance.id, variantId });
       publiees.push(finale);
     }
 
@@ -296,7 +310,7 @@ export function poserLesProprietesExposees(
       }
     }
   }
-  return { cles, pertes };
+  return { cles, pertes, posees };
 }
 
 /** Remplace les clés provisoires des liaisons et des valeurs appliquées ; une clé sans prop publiée disparaît. */

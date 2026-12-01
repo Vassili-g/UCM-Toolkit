@@ -21,6 +21,12 @@ export type AppliedPropertyValues = Map<string, Record<string, string | boolean>
 export type PropertyBindingScan = {
   bindings: ExtractedPropertyBinding[];
   applied: AppliedPropertyValues;
+  /**
+   * Celles de `bindings` dont la prop vient d'une instance exposée : le calque qu'elles lient vit sous cette instance, et la
+   * forme 15.0 les range dans la variante de la pièce (`proprietesDesPieces.ts`). Les autres sont à l'hôte, y compris celles
+   * qui traversent une pièce (F8).
+   */
+  exposees: Set<ExtractedPropertyBinding>;
 };
 
 /** La clé provisoire d'une prop d'instance exposée pour un calque qui vit sous cette instance. */
@@ -87,6 +93,7 @@ export function* extractPropertyBindingsParEtapes(
   cleSousUneExposition?: CleSousUneExposition,
 ): Generator<void, PropertyBindingScan> {
   const bindings: ExtractedPropertyBinding[] = [];
+  const exposees = new Set<ExtractedPropertyBinding>();
   const applied: AppliedPropertyValues = new Map();
   // Une clé qu'un même variant renseigne deux fois différemment n'a pas de
   // réponse : le contrat préfère se taire à trancher au hasard.
@@ -106,7 +113,8 @@ export function* extractPropertyBindingsParEtapes(
         yield;
         const figmaPropName = references[target];
         if (!figmaPropName) continue;
-        const prop = cleSousUneExposition?.(node, figmaPropName) ?? publicKeyByFigmaName.get(figmaPropName);
+        const cleExposee = cleSousUneExposition?.(node, figmaPropName);
+        const prop = cleExposee ?? publicKeyByFigmaName.get(figmaPropName);
         if (!prop) {
           const marker = `${figmaPropName}\u0000${target}`;
           if (!unresolved.has(marker)) {
@@ -130,14 +138,16 @@ export function* extractPropertyBindingsParEtapes(
           }
           continue;
         }
-        bindings.push({
+        const liaison: ExtractedPropertyBinding = {
           prop,
           figmaPropName,
           target,
           nodeId: node.id,
           variantNodeId: entry.component.id,
           figmaPath: yield* pathFrom(node, entry.component),
-        });
+        };
+        bindings.push(liaison);
+        if (cleExposee !== undefined) exposees.add(liaison);
 
         const value = appliedValue(node, target, mainByInstanceId);
         if (value === undefined) continue;
@@ -157,5 +167,5 @@ export function* extractPropertyBindingsParEtapes(
       }
     }
   }
-  return { bindings, applied };
+  return { bindings, applied, exposees };
 }

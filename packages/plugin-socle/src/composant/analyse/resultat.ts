@@ -27,6 +27,8 @@ import { estUnePieceInterne, pousserLesImbriques, releverLesImbriques } from '..
 import type { ReleveDesImbriques } from '../contract/imbriques';
 import { TAGS_D_INTENTION } from '../contract/rulesModel';
 import { extractStructure } from '../contract/extractStructure';
+import { poserLesProprietesDesPieces } from '../contract/proprietesDesPieces';
+import type { LiaisonsDesPieces } from '../contract/proprietesDesPieces';
 import { releverLesRenvois } from '../contract/renvoisDesPieces';
 import type { RenvoiDePiece } from '../contract/renvoisDesPieces';
 import { collidingVariantAxes, extractContractPropertyModel } from '../contract/parsers';
@@ -38,6 +40,7 @@ import {
   poserLesProprietesExposees,
   reecrireLesCles,
 } from '../contract/propertySurface';
+import type { PropExposee } from '../contract/propertySurface';
 import { mergeBooleanDescriptions } from '../contract/mergeBooleanDescriptions';
 import { mergeEnumDefaults } from '../contract/mergeEnumDefaults';
 import { extractPropertyBindingsParEtapes } from '../contract/propertyBindings';
@@ -106,6 +109,15 @@ export type PourLaPublication = {
   renvoisDesPieces: Map<ComponentNode, RenvoiDePiece[]>;
   propertyModel: ContractPropertyModel;
   propertyBindings: PropertyBindingScan['bindings'];
+  /** Celles de `propertyBindings` dont la prop vient d'une instance exposée. */
+  liaisonsExposees: PropertyBindingScan['exposees'];
+  /** Les props exposées et l'instance qui les porte dans chaque variant (§2.5). */
+  proprietesExposees: PropExposee[];
+  /**
+   * Les liaisons en 15.0 : celles que ce propriétaire garde, et celles qui passent à la variante d'une pièce. Avant la fin de
+   * `calculerLAnalyse`, aucune ne passe. Interne comme les renvois : `propertyBindings` reste ce que la 14.0 publie.
+   */
+  liaisonsDesPieces: LiaisonsDesPieces;
   appliedByVariant: AppliedPropertyValues;
   composed: ComposedMatrixScan['composed'];
   mainByInstanceId: ComposedMatrixScan['mainByInstanceId'];
@@ -286,6 +298,7 @@ export async function calculerLAnalyse(
   }
   if (!hote) throw new Error('analyse sans variant de référence');
   hote.pourLaPublication.pieces = pieces;
+  poserLesProprietesDesPieces([hote, ...pieces.values()].map((analyse) => analyse.pourLaPublication));
   hote.couverture = couvertureDe(contexte.budget && bilanDuBudget(contexte.budget));
   return hote;
 }
@@ -488,7 +501,7 @@ async function calculerUnProprietaire(
   reporterLocalisations(stateNotices, warnings);
   warningCursor = warnings.length;
 
-  const { bindings: liaisonsLues, applied: appliedByVariant } = await calculerParTranches(extractPropertyBindingsParEtapes(
+  const { bindings: liaisonsLues, applied: appliedByVariant, exposees: liaisonsExposees } = await calculerParTranches(extractPropertyBindingsParEtapes(
     matrix,
     publicPropertyKeyByFigmaName,
     warnings,
@@ -681,6 +694,9 @@ async function calculerUnProprietaire(
       composesPlacees,
       intent,
       renvoisDesPieces,
+      liaisonsExposees,
+      proprietesExposees: exposees.posees,
+      liaisonsDesPieces: { restantes: propertyBindings, passees: [] },
     },
   };
 }
