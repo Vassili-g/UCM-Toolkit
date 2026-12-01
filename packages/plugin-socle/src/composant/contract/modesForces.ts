@@ -18,7 +18,7 @@ import { avecArretAuxPieces, getAllNodes, sansLArretDe } from './exportableNodes
 import { variantesAtteintes } from './jugementDesCouleurs';
 import { localisationsDe, partiesDe, phraseDe, pointDe, pousserLocalise, sujetSansNode } from './localisation';
 import type { PointACorriger } from './localisation';
-import { champDuNoeud, respirerSiBesoin } from './porteeDAnalyse';
+import { champDuNoeud, collectionDeLaVariable, respirerSiBesoin } from './porteeDAnalyse';
 import type { PerteDeValeur, RenvoiDePiece } from './renvoisDesPieces';
 
 type Analyse = ResultatInterne;
@@ -39,7 +39,9 @@ function variablesLiees(noeud: SceneNode): string[] {
   const champ = (nom: string): unknown => { try { return champDuNoeud(noeud, nom); } catch { return undefined; } };
   lire(champ('boundVariables'));
   for (const nom of ['fills', 'strokes', 'effects']) {
-    for (const element of (champ(nom) as readonly { boundVariables?: unknown }[] | undefined) ?? []) {
+    const elements = champ(nom);
+    if (!Array.isArray(elements)) continue;
+    for (const element of elements as readonly { boundVariables?: unknown }[]) {
       if (element && typeof element === 'object') lire(element.boundVariables);
     }
   }
@@ -56,13 +58,12 @@ function modesDe(noeud: SceneNode): Record<string, string> {
 
 const modesForcesDe = (noeud: SceneNode): string[] => Object.keys(modesDe(noeud));
 
-/** Un parcours qui lit chaque variable une fois : sa collection, ou `null` quand elle ne se lit pas. */
+/** Un parcours qui garde la collection de chaque variable, ou `null` quand elle ne se lit pas ; la lecture passe par la mémoire de la demande. */
 function lecteurDeCollections(): (id: string) => Promise<string | null> {
   const memoire = new Map<string, string | null>();
   return async (id) => {
     if (memoire.has(id)) return memoire.get(id) ?? null;
-    let collection: string | null = null;
-    try { collection = (await figma.variables.getVariableByIdAsync(id))?.variableCollectionId ?? null; } catch { collection = null; }
+    const collection = await collectionDeLaVariable(id);
     memoire.set(id, collection);
     return collection;
   };

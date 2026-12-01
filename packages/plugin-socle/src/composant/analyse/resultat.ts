@@ -19,7 +19,7 @@ import { extractRules } from '../contract/extractRules';
 import type { ExtractedRules } from '../contract/extractRules';
 import { avecArretAuxPieces, contientUneInstanceRendueParEtapes, getAllNodes } from '../contract/exportableNodes';
 import { etape } from '../contract/mesure';
-import { calculerParTranches, champDuNoeud, respirerSiBesoin, verifierLAnnulation } from '../contract/porteeDAnalyse';
+import { calculerParTranches, champDuNoeud, respirerSiBesoin, ressourcesDesVariables, verifierLAnnulation } from '../contract/porteeDAnalyse';
 import type { JetonDAnnulation } from '../contract/porteeDAnalyse';
 import { bilanDuBudget, bornerLesVariantsParTranches, creerBudgetDeLayers } from '../contract/budget';
 import type { BilanDeBudget, BudgetDeLayers } from '../contract/budget';
@@ -630,7 +630,7 @@ async function calculerUnProprietaire(
     return calculerParTranches(indexVariablesParEtapes(variables, collectionById));
   })();
   const index = await contexte.index;
-  const resolver = new VariableNameResolver({ index, warnings, ressources: inventaires?.ressources });
+  const resolver = new VariableNameResolver({ index, warnings, ressources: inventaires?.ressources ?? ressourcesDesVariables() });
 
   const extracted = await extractStructure(
     matrix,

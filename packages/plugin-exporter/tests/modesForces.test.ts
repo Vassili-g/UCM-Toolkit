@@ -14,7 +14,7 @@ import test from 'node:test';
 import type { Contract, ContractDiagnostic } from '@ucm-kit/core/format';
 import { dessinerLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
 import { calqueDe, forcerUnMode, idDeCopie, poserUnCalque } from '../../plugin-socle/tests/generateur/capacites';
-import { alias } from '../../plugin-socle/tests/generateur/modele';
+import { alias, mixte } from '../../plugin-socle/tests/generateur/modele';
 import type { DocumentGenere } from '../../plugin-socle/tests/generateur/types';
 import { analyserLeDocument, assemblerEnVerifiant, exporterLeDocument } from './aides/documentDuBanc';
 
@@ -113,4 +113,15 @@ test('la 14.0 et les avertissements de l’interface ne changent pas quand un mo
   const [a, b] = [await empreintes(sans), await empreintes(avec)];
   assert.equal(b.avertissements, a.avertissements);
   assert.equal(b.contrat, a.contrat);
+});
+
+test('un calque texte à remplissage mixte sous une variante qui force un mode ne fait pas lever l’analyse', async () => {
+  const doc = dessin();
+  const cadre = cadreDeLHote(doc, 'v');
+  poserUnCalque(doc, cadre, { id: 'texte-mixte', type: 'TEXT', name: 'Texte mixte', props: { characters: 'Texte' } });
+  forcer(doc, cadre, 'theme-fond');
+  // Le double ne résout les couleurs que sur des remplissages en liste : le mixte se pose après.
+  calqueDe(doc, 'texte-mixte').props.fills = mixte();
+  const { contrat15 } = await assemblerEnVerifiant(doc, 'mode forcé sous un texte à remplissage mixte');
+  assert.ok(pertesDeMode(contrat15).length >= 1, 'la perte du cadre est dite');
 });
