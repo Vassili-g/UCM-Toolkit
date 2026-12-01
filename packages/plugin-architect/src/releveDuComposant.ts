@@ -26,7 +26,7 @@
  * `fills.gradientStops[1].color` et l'indice 0. Une liaison de texte garde sa
  * plage et figure à la fois dans `layer.liaisons` et dans `texte.plages`.
  */
-import { layersVisiblesDuVariant, peintureVisible, type LayerLu, type LiaisonLue, type PeintureLue, type ReleveDeComposant, type VariantLu, type WrapperLu } from '@ucm-kit/core/controles';
+import { instanceAComparerAuMaitre, layersVisiblesDuVariant, peintureVisible, type LayerLu, type LiaisonLue, type PeintureLue, type ReleveDeComposant, type VariantLu, type WrapperLu } from '@ucm-kit/core/controles';
 import { estUneDependance, estUneIconeJugee, estUnTraceDeLIcone } from '@ucm-kit/core/referentiel';
 import { copierLaMiseEnPage, copierLesPeinturesParEtapes, lectureNative, lireLesPeinturesParEtapes, lireLesSegmentsCooperatif, lireLesSegmentsParEtapes, type ChampDeMiseEnPage, type ChampsDeMiseEnPage, type EtatDesSegments, type LecteurDeChamp, type PlageLue } from 'ucm-plugin-socle/src/composant/analyse/acquisition';
 import { champDe, type ChampDeSegment, type EtatEcrit, type MaitreLu, type ModeDeCollectionLu, type PeintureLue as PeintureCopiee, type TableDesChamps } from 'ucm-plugin-socle/src/composant/analyse/faits';
@@ -40,6 +40,7 @@ import { cleDeCollectionDeBibliotheque } from './lecture';
 import { liaisonsDuNoeudCooperatives, liaisonsDuStyle, type NoeudLu, type SegmentsPartages, type StyleLu } from './consommateurs';
 import { decouper, LiaisonsDesMaitres, marquerLImbrique } from './imbriquesDuReleve';
 import { liaisonsDesSurcharges, type PortDuComposant } from './lectureDuComposant';
+import { PAIRES_PAR_RELEVE, peinturesDeLInstance, type LecteurDePeintures, type PeinturesDuCalque } from './peinturesDesInstances';
 import type { EspaceDuReleve } from './modele';
 
 type LiaisonDeStyle = { propriete: string; variable: string };
@@ -223,7 +224,7 @@ function dimensionsDe(noeud: NoeudLu, manquees: Manquee[]): LayerLu['dimensions'
  * Garde en mémoire les variables, collections et styles déjà demandés, et la lecture en cours de chacun : une même variable
  * ne se lit jamais deux fois, même si deux demandes se croisent.
  */
-class Lecteur {
+class Lecteur implements LecteurDePeintures {
   private readonly demandees = new Set<string>();
   private readonly styles = new Map<string, string | null>();
   private readonly ressources: MemoireDeRessources;
@@ -242,6 +243,8 @@ class Lecteur {
   readonly reglesTrouvees: (maitre: NoeudLu) => boolean;
   /** Les calques que la visite des instances peut encore parcourir pour tout le relevé ; vide, le relevé le consigne une seule fois. */
   calquesRestants = CALQUES_VISITES_PAR_RELEVE;
+  /** Les calques que la comparaison des instances à leur maître peut encore lire pour tout le relevé (8.3). */
+  pairesRestantes = PAIRES_PAR_RELEVE;
 
   constructor(
     private readonly port: PortDuComposant,
@@ -352,6 +355,47 @@ class Lecteur {
     const fait = await this.ressources.faitDuMaitre(instance.id, lu.natif);
     if (fait.etat.etat === 'acquis') return { maitre: fait.etat.valeur, natif: lu.natif as NoeudLu };
     return { motif: fait.etat.etat === 'refuse' && fait.etat.raison === 'leve' ? fait.etat.message ?? '' : 'composant source introuvable' };
+  }
+
+  /** Les enfants d'un calque que la comparaison des instances descend ; un type sans enfants n'est pas lu. */
+  enfants(noeud: NoeudLu, manquees: Manquee[]): readonly NoeudLu[] {
+    if (!TYPES_A_ENFANTS.has(noeud.type)) return [];
+    try {
+      compter('proprietesDuReleve');
+      return this.lire<readonly NoeudLu[] | undefined>(noeud, 'children') ?? [];
+    } catch (erreur) {
+      if (erreur instanceof AnalyseAnnulee) throw erreur;
+      manquees.push({ layer: noeud.id, champ: 'children', motif: messageDErreur(erreur) });
+      return [];
+    }
+  }
+
+  /**
+   * Les remplissages et contours d'un calque avec la variable de chaque peinture. Une peinture mixte ou illisible, ou des liaisons
+   * qui ne se lisent pas, rendent `null` : le calque est inconnu, jamais « sans peinture ».
+   */
+  async peinturesDuCalque(noeud: NoeudLu, manquees: Manquee[]): Promise<PeinturesDuCalque | null> {
+    const compterLaLecture = () => compter('proprietesDuReleve');
+    const locales: Manquee[] = [];
+    const copies = {
+      fills: await lireLesPeinturesParEtapes(noeud, 'fills', this.cooperation, compterLaLecture, this.lire),
+      strokes: await lireLesPeinturesParEtapes(noeud, 'strokes', this.cooperation, compterLaLecture, this.lire),
+    };
+    const peintures = { fills: await peinturesDe('fills', copies.fills, noeud.id, locales, this.cooperation), strokes: await peinturesDe('strokes', copies.strokes, noeud.id, locales, this.cooperation) };
+    if (locales.length > 0) {
+      manquees.push(...locales);
+      return null;
+    }
+    let liaisons: LiaisonLue[];
+    try {
+      liaisons = await this.liaisons((await liaisonsDuNoeudCooperatives(noeud, this.cooperation, copies, undefined, this.lire)).filter(estUneLiaisonDeCouleur), noeud.id);
+    } catch (erreur) {
+      if (erreur instanceof AnalyseAnnulee) throw erreur;
+      manquees.push({ layer: noeud.id, champ: 'liaisons', motif: messageDErreur(erreur) });
+      return null;
+    }
+    const avecLiaison = (champ: 'fills' | 'strokes') => peintures[champ].map((peinture) => ({ peinture, liaison: liaisons.find((liaison) => liaison.champ === champ && liaison.indice === peinture.indice) ?? null }));
+    return { fills: avecLiaison('fills'), strokes: avecLiaison('strokes') };
   }
 
   /** Vrai quand chaque descendant visible du composant principal est un tracé, ou un groupe ou un cadre qui n'en contient que, avec un tracé au moins. */
@@ -748,6 +792,10 @@ async function lireLeLayer(port: PortDuComposant, lecteur: Lecteur, etape: Etape
       if (instance) {
         layer.instanceDe = instance.instanceDe;
         await marquerLImbrique(layer, instance.instanceDe.nom, instance.natif, lecteur, manquees);
+        if (instanceAComparerAuMaitre(layer.sorte)) {
+          const emplacements = await peinturesDeLInstance(id, noeud, instance.natif, lecteur, manquees);
+          if (emplacements.length > 0) layer.peinturesDInstance = emplacements;
+        }
         if (lecteur.maitresDeWrappersLus.has(instance.natif.id)) noterLExposition(noeud, instance.natif, lecteur, manquees);
       }
     }

@@ -64,7 +64,7 @@ import { analyserLeComposant, type ResultatSansPublication } from 'ucm-plugin-so
 import { estContracte, nomsDeLaPage, nomsGardesDeLaPage } from 'ucm-plugin-socle/src/composant/contract/composedComponents';
 import { extractRules, type ExtractedRules } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import type { ResultatInterne } from 'ucm-plugin-socle/src/composant/analyse/resultat';
-import { anomaliesDesPieces, constatsDesPieces } from '../couleursDesPieces';
+import { anomaliesDesPieces, constatsDesInstances, constatsDesPieces } from '../couleursDesPieces';
 import { ouvrirLaMesure, fermerLaMesure, etape, compter, retenirLeMaximum, attendrePourLaMesure, mesurerLeCalcul, mesurerSousCompteur, type Compteur, type TraceDeMesure } from 'ucm-plugin-socle/src/composant/contract/mesure';
 import { AnalyseAnnulee, creerContexteCooperatif, verifierLAnnulation, type ContexteCooperatif, type JetonDAnnulation, type OptionsDeCooperation } from 'ucm-plugin-socle/src/composant/contract/porteeDAnalyse';
 
@@ -2257,7 +2257,7 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
       const variantsDuReleve = releve.variants;
       const information = informationDuPremierVariant({ variants: variantsDuReleve });
       const duMoteur = constatsDuMoteur(moteur, new Set(variantsDuReleve.map((variant) => variant.id)));
-      const brut = mesurerLeCalcul(() => [...controles, ...(estUnePieceInterne(releve) ? [] : constatsDeRegles(reglesLues)), ...(estUnePieceInterne(releve) ? sansLesPointsDUnProprietaire(duMoteur) : duMoteur), ...constatsDesPieces(releve, moteur.couleursDesPieces, architectureUcm), ...(information ? [information] : [])], 'controles', true);
+      const brut = mesurerLeCalcul(() => [...controles, ...(estUnePieceInterne(releve) ? [] : constatsDeRegles(reglesLues)), ...(estUnePieceInterne(releve) ? sansLesPointsDUnProprietaire(duMoteur) : duMoteur), ...constatsDesPieces(releve, moteur.couleursDesPieces, architectureUcm), ...constatsDesInstances(releve, architectureUcm), ...(information ? [information] : [])], 'controles', true);
       phase('corrections');
       await cooperation.cederSiBesoin();
       // C25 et C29 naissent des corrections : le doublon du moteur se retire après elles.

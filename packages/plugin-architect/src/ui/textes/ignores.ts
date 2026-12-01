@@ -239,6 +239,17 @@ export const TEXTES_IGNORES = {
       return `Une couleur de la pièce « ${piece} » reste sans token de « ${hote} ». Dans la variante « ${variante} », ${fait}`;
     },
     couleurDePieceStatut: (hote: string): string => `Reliez cette couleur à un token de « ${hote} », ou remplacez-la dans chaque instance qui affiche cette variante`,
+    // C88 : une couleur qu'une instance de pièce ou de dépendance porte et que son composant ne lui donne pas. La phrase dit le fait, le statut le geste.
+    couleurDInstance: (piece: string, variante: string, composant: string, instance: string, champ: string, layer: string, origine: string, token: string, hote: string): string => {
+      const lieu = piece === '' ? `la variante « ${variante} »` : `la pièce « ${piece} », variante « ${variante} »`;
+      const etat = origine === 'autre-composant'
+        ? `est lié à \`${token}\`, un token d’un autre composant`
+        : origine === 'hors-composant'
+          ? `est lié à \`${token}\`, qui n’est pas un token de « ${hote} »`
+          : 'a une couleur peinte à la main';
+      return `Dans ${lieu}, le ${PROPRIETES_DE_FIGMA[champ] ?? champ} du layer « ${layer} », sous l’instance « ${instance} », ${etat}. ${composant === '' ? 'Le composant placé' : `« ${composant} »`} ne lui donne pas cette couleur.`;
+    },
+    couleurDInstanceStatut: (hote: string, composant: string): string => `Reliez cette couleur à un token de « ${hote} », ou rétablissez celle de ${composant === '' ? 'son composant' : `« ${composant} »`}`,
     // C81 : un variant lie déjà des layers que d'autres variants gardent en dur. La carte propose de reprendre ses liaisons.
     modeleEnDur: (layers: number, sorte: 'couleurs' | 'tailles', variants: number): string =>
       `${layers} layer${layers > 1 ? 's' : ''} ${layers > 1 ? 'ont' : 'a'} ${sorte === 'tailles' ? 'une taille' : 'une couleur'} en dur dans ${variants} variant${variants > 1 ? 's' : ''}.`,
