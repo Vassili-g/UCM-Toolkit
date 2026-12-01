@@ -341,7 +341,7 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
   - Tests d'abord : l'analyse d'un hôte relève les calques du maître de sa pièce ; les C30 d'un calque de pièce restent après 4.1.
   - Commandes : `npm run test:paquet -- architect`, `npm run test --workspace @ucm-kit/core`.
   - Dépend de : 4.1, 5.1. Agent : `implementeur-exigeant`.
-- [ ] 8.2 Couleurs d'aperçu non remplacées et couleurs du cas 3 (§2.7, F13 à F15, F30).
+- [x] 8.2 Couleurs d'aperçu non remplacées et couleurs du cas 3 (§2.7, F13 à F15, F30). (16930004)
   - Objectif : un constat du kit par emplacement, avec la définition partagée de 5.4, dans un fichier UCM. Architect est le seul à signaler une anomalie.
   - Fichiers : `packages/kit/src/controles/` (nouveau code ou extension de C25, `codes.ts`), Architect, catalogues de textes.
   - Tests d'abord : `packages/kit/tests/controles-composant.test.ts` reçoit les mocks de 5.4 ; une pièce entièrement d'aperçu n'a aucun constat, une anomalie en a un par emplacement.
