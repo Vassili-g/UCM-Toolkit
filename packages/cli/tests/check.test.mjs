@@ -56,10 +56,11 @@ function repoJouet({ composants = { Widget: contrat("Widget") }, tokens = TOKENS
 }
 
 /** Lance `check` en recueillant les trois flux séparément. */
-function lancer(racine, arguments_ = []) {
+function lancer(racine, arguments_ = [], adaptateur = undefined) {
   const sortie = { log: [], warn: [], error: [] };
   const code = check(arguments_, {
     racine,
+    adaptateur,
     ecrire: (texte) => sortie.log.push(texte),
     avertir: (texte) => sortie.warn.push(texte),
     alerter: (texte) => sortie.error.push(texte),
@@ -512,4 +513,27 @@ test("check imprime la source de dépendance non vérifiée sans accepter la ver
     assert.match(tout, /contrat en 15\.0/);
     assert.match(readFileSync(join(racine, "rapport.md"), "utf8"), /Source de dépendance non vérifiée/);
   } finally { rmSync(racine, { recursive: true, force: true }); }
+});
+
+test("check dit une pièce non comparée dans les limites de lecture, sans écart ni blocage, et une seule fois", () => {
+  const racine = repoAvecCode("export function Widget() { return null; }\n");
+  try {
+    const adaptateur = {
+      ...adaptateurSansCode,
+      lecteurDuCode: {
+        extensions: [".tsx"],
+        releverUsages: () => ({ chaines: [], declarations: [], variables: [], directives: [], lecture: { complete: true, erreurs: 0 } }),
+        fichiersDuComposant: (implementation) => ({ fichiers: [implementation], lecture: { complete: true, erreurs: 0 } }),
+      },
+      ecartsDeParite: () => ({ ...adaptateurSansCode.ecartsDeParite(), piecesNonComparees: ["Puce"] }),
+    };
+    const { code, tout } = lancer(racine, [], adaptateur);
+
+    assert.equal(code, 0, tout);
+    assert.match(tout, /Widget\.contract\.json : .*code conforme, sauf la pièce `Puce` : non comparée/);
+    assert.doesNotMatch(tout, /code en écart/);
+    assert.equal(tout.split("PuceProps").length - 1, 1);
+  } finally {
+    rmSync(racine, { recursive: true, force: true });
+  }
 });

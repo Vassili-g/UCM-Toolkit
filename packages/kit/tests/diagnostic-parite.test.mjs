@@ -264,3 +264,11 @@ test("une composition rendue une fois pour trois avertit, zéro fois fait un éc
   assert.equal(nulle.niveau, "ecart");
   assert.equal(nulle.genre, "composition-non-rendue");
 });
+
+test("une pièce non comparée n'est pas un écart et la section des écarts ne la répète pas", () => {
+  const limite = bilan({ piecesNonComparees: ["Puce"] });
+
+  assert.equal(aUnEcartDeParite(limite), false);
+  assert.deepEqual(sectionEcartsDeParite([limite]), []);
+  assert.doesNotMatch(sectionEcartsDeParite([bilan({ manquantes: ["label"], piecesNonComparees: ["Puce"] })]).join("\n"), /Puce/);
+});

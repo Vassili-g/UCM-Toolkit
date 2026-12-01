@@ -1703,3 +1703,42 @@ test("une source indisponible hors du périmètre reste absente des informations
   assert.doesNotMatch(resultat.rapport, /Source de dépendance non vérifiée/);
   assert.doesNotMatch(resultat.terminal.map((l) => l.texte).join("\n"), /Source de dépendance non vérifiée/);
 });
+
+/**
+ * Lot 7.3 de P22 : une pièce que le code ne déclare pas se dit dans les limites
+ * de lecture de la ligne du terminal, conforme ou non, et une seule fois dans
+ * tout le rapport. Les noms sont inventés.
+ */
+test("une pièce non comparée se dit dans les limites de lecture d'un code conforme, sans écart", () => {
+  const ligne = ligneDeWidget({ piecesNonComparees: ["Puce"] });
+
+  assert.match(ligne, /code conforme, sauf la pièce `Puce` : non comparée, le code ne déclare pas d'interface `PuceProps` \(la déclarer permet la comparaison\) \(/);
+  assert.doesNotMatch(ligne, /code en écart/);
+});
+
+test("une pièce non comparée et un écart ailleurs : la pièce se dit une fois, avec les types non résolus", () => {
+  const racine = preparerRepo({
+    composants: { Widget: { contrat: contrat(), tsx: TSX } },
+    tokens: TOKENS,
+  });
+  try {
+    const { terminal, rapport } = controlerRepository(racine, {
+      configuration: CONFIGURATION,
+      adaptateur: adaptateurDeParite({
+        manquantes: ["label"],
+        piecesNonComparees: ["Puce"],
+        typesNonAnalyses: [{ prop: "tone", attendu: "enum", recu: "any" }],
+      }),
+    });
+    const tout = `${terminal.map(({ texte }) => texte).join("\n")}\n${rapport ?? ""}`;
+
+    assert.match(tout, /code en écart, sauf `tone` : type non résolu par l'adaptateur, la pièce `Puce` : non comparée/);
+    assert.equal(tout.split("PuceProps").length - 1, 1);
+  } finally {
+    rmSync(racine, { recursive: true, force: true });
+  }
+});
+
+test("un relevé sans pièce non comparée laisse la ligne inchangée", () => {
+  assert.doesNotMatch(ligneDeWidget({ piecesNonComparees: [] }), /sauf|pièce/);
+});
