@@ -28,7 +28,8 @@ export function genererComposantAPieces(graine: number, spec: Spec, options: Opt
   const peinture = (id: string) => ({ type: 'SOLID', visible: true, opacity: 1, blendMode: 'NORMAL', boundVariables: { color: alias(id) } });
   const couleur = (etat: string) => {
     const name = `${doc.spec.nom}/Color/Primary/Filled/${etat}/background`;
-    const connue = doc.variables.find((v) => v.variableCollectionId === 'c' && v.name === name);
+    // Deux variables dont les noms ne diffèrent que par la casse donnent le même token : l'export refuse ce dessin (collision), le banc ne le tire pas.
+    const connue = doc.variables.find((v) => v.variableCollectionId === 'c' && v.name.toLowerCase() === name.toLowerCase());
     if (connue) return connue.id;
     const id = `piece-fond-${etat}`;
     doc.variables.push({ id, key: `cle-${id}`, name, variableCollectionId: 'c', resolvedType: 'COLOR', scopes: ['ALL_FILLS'], valuesByMode: { 'c:Valeur': alias('theme-fond') } });

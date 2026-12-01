@@ -122,3 +122,13 @@ test('une même instance garde sa clé quand son nom change et qu’aucune autre
   assert.equal(pertes.length, 1);
   assert.match(pertes[0].message, /n’a pas la même place/);
 });
+
+// Un `ComponentNode` de Figma ne porte pas `exposedInstances` (le champ est celui de `InstanceNode`), et la capture d'un vrai
+// document ne le rend sur aucun composant : le drapeau `isExposedInstance` de l'instance suffit (case 5.14).
+test('un variant sans exposedInstances publie les props de ses instances qui portent isExposedInstance', async () => {
+  const avecListe = (await analyser(dessinerLaboratoire('deux-expositions'))).contrat.props;
+  const sansListe = dessinerLaboratoire('deux-expositions');
+  for (const variant of ['v', 'v-bis']) if (sansListe.noeuds.some((n) => n.id === variant)) delete calqueDe(sansListe, variant).props.exposedInstances;
+  assert.ok(Object.keys(avecListe).length > 1, 'le laboratoire publie bien des props exposées');
+  assert.deepEqual((await analyser(sansListe)).contrat.props, avecListe);
+});

@@ -73,8 +73,23 @@ function renduLuAvecOuvertes(contrat: any, variant: string, occurrence: Occurren
     const effetsDe = (chemin: string[]): string[] => parChemin<any>(vue.effects, chemin).map((e) => proprietaire.effectStyles?.[e.style]?.figmaName).filter((x): x is string => typeof x === 'string');
     const iconeDe = (chemin: string[]): string | undefined => Object.values<any>(vue.icons ?? {}).find((i) => memeChemin(i.slotPath, chemin))?.figmaName;
     // L'échantillon d'une occurrence ne dit que ses écarts : le texte qu'elle ne change pas se lit dans l'échantillon de la variante citée.
-    const echantillonDeLaVariante = typeof donnee.sample === 'string' ? contrat.samples?.[donnee.sample] : donnee.sample;
-    const texteDe = (chemin: string[]): string | undefined => (parChemin<any>(echantillon?.text, chemin)[0] ?? parChemin<any>(echantillonDeLaVariante?.text, chemin)[0])?.value;
+    const citee = resolution.variante ?? donnee;
+    const echantillonDeLaVariante = typeof citee.sample === 'string' ? contrat.samples?.[citee.sample] : citee.sample;
+    // Le texte d'une propriété TEXT voyage dans `args`, sous la clé de la prop : la liaison `characters` de la vue désigne le calque qu'elle
+    // écrit par son `figmaPath` (noms sans rang). Deux props sur le même chemin, ou une clé absente de l'échantillon, ne disent rien.
+    const texteParLaProp = (chemin: string[]): string | undefined => {
+      const noms = JSON.stringify(chemin.map((nom) => nom.replace(/#\d+$/, '')));
+      const cles = new Set((resolution.bindings ?? [])
+        .map((liaison: any) => proprietaire.propertyBindingDefinitions?.[liaison.definition])
+        .filter((definition: any) => definition?.target === 'characters' && JSON.stringify(definition.figmaPath) === noms)
+        .map((definition: any) => definition.prop));
+      if (cles.size !== 1) return undefined;
+      const [cle] = [...cles] as string[];
+      const valeur = echantillon?.args?.[cle] ?? echantillonDeLaVariante?.args?.[cle];
+      return typeof valeur === 'string' ? valeur : undefined;
+    };
+    const texteDe = (chemin: string[], cheminDesNoms: string[]): string | undefined =>
+      (parChemin<any>(echantillon?.text, chemin)[0] ?? parChemin<any>(echantillonDeLaVariante?.text, chemin)[0])?.value ?? texteParLaProp(cheminDesNoms);
 
     const taille = (taille: unknown): Pick<Boite, 'largeur' | 'hauteur'> => {
       if (typeof taille === 'string') return { largeur: taille, hauteur: taille };
@@ -138,7 +153,7 @@ function renduLuAvecOuvertes(contrat: any, variant: string, occurrence: Occurren
         visible: true,
         couleurs: couleursDe(slotPath),
         contours: contoursDe(slotPath),
-        texte: texteDe(slotPath),
+        texte: texteDe(slotPath, chemin),
         compose,
         icone: iconeDe(slotPath),
         boite: boiteDe(slot, estRacine && slot.sizing !== undefined),

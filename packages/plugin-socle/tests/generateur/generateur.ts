@@ -178,7 +178,9 @@ export function generer(graine:number,spec:Spec):DocumentGenere{
   ecrireReglesDuBanc(n,()=>compteur++,nom,host,axes,booleens,icones);
  };
  const nomsDIcones=[...new Map(doc.noeuds.filter(x=>doc.spec.roles[x.id]==='icone').map(x=>[x.name,{nom:x.name,strict:!x.props.componentPropertyReferences?.mainComponent}])).values()];
- regles(spec.nom,'page',spec.axes,nomsDIcones);
+ // Un wrapper exposé donne son axe de taille à l'hôte : cette prop publique a sa règle, comme chaque axe de l'hôte (sinon C45).
+ const axeDuWrapperExpose=spec.wrapperTaille&&!spec.wrapperTaille.commun&&spec.construction.includes('wrapper-expose')?[{nom:spec.wrapperTaille.nom,role:'taille' as const,valeurs:[spec.wrapperTaille.valeur]}]:[];
+ regles(spec.nom,'page',[...spec.axes,...axeDuWrapperExpose],nomsDIcones);
  for(const main of [...doc.noeuds.filter(n=>n.type==='COMPONENT'&&n.parent==='bibliotheque'&&!n.name.startsWith('.')&&doc.spec.roles[n.id]!=='maitre-icone')])regles(main.name,'bibliotheque',[]);
  if(spec.variantes===2){
   const desc=(id:string):string[]=>[id,...doc.noeuds.find(n=>n.id===id)!.children.flatMap(desc)];

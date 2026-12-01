@@ -175,7 +175,11 @@ function dessinerLaVue(doc: DocumentGenere, racineId: string, options: OptionsDe
       return { nom: n.name, noeud: n, rendu: piece.calques[RACINE], enfants: [], piece };
     }
     const feuille = estCompose(n) || estIcone(n) || n.type === 'TEXT';
-    const enfants = feuille ? [] : n.children.map((id) => construire(parId.get(id)!, false)).filter((x): x is Arbre => x !== null);
+    const enfantsBruts = feuille ? [] : n.children.map((id) => construire(parId.get(id)!, false)).filter((x): x is Arbre => x !== null);
+    // Un calque dont aucun descendant ne porte d'information reste une feuille : le contrat publie sa place sans décrire ce qu'il contient
+    // (FORMAT.md, « 6. Structure »). Un cadre vide, seul ou enveloppant d'autres cadres vides, est donc une feuille facultative.
+    const dessousSansInformation = !estRacine && enfantsBruts.length > 0 && enfantsBruts.every((e) => e.enfants.length === 0 && Object.keys(e.rendu).length === 1);
+    const enfants = dessousSansInformation ? [] : enfantsBruts;
     const propre: Omit<RenduDeCalque, 'visible'> = {
       couleurs: couleursDe(n),
       contours: estCompose(n) ? [] : contoursDe(n),
@@ -187,8 +191,6 @@ function dessinerLaVue(doc: DocumentGenere, racineId: string, options: OptionsDe
       typographie: n.type === 'TEXT' ? typographieDe(n) : undefined,
       effets: [doc.styles.find((s) => s.id === n.props.effectStyleId)?.name].filter((x): x is string => x !== undefined),
     };
-    const informe = elaguer({ ...propre, flux: propre.flux && { ...propre.flux, disposition: undefined, justification: undefined, alignement: undefined } });
-    if (!estRacine && !projection.instanceEnSlotFacultatif(n) && !informe && enfants.length === 0) return null;
     return { nom: n.name, noeud: n, rendu: elaguer({ visible: true, ...propre }) as RenduDeCalque, enfants };
   };
 
