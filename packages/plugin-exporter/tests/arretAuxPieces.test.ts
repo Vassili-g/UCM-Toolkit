@@ -9,21 +9,9 @@ import type { ChildStructure } from '@ucm-kit/core/format';
 import { dessinerLaboratoire, type DessinLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
 import { calqueDe } from '../../plugin-socle/tests/generateur/capacites';
 import type { DocumentGenere } from '../../plugin-socle/tests/generateur/types';
-import { analyserLeDocument, composantDuBanc, masqueeEnDur, masqueeParUneProp, sousUnCadre } from './aides/documentDuBanc';
+import { analyserLeDocument, composantDuBanc, en15, masqueeEnDur, masqueeParUneProp, sousUnCadre } from './aides/documentDuBanc';
 
 const analyser = analyserLeDocument;
-
-type Analyse = Awaited<ReturnType<typeof analyser>>;
-
-/** La structure 15.0 du variant de ce nodeId : l'hôte s'y arrête aux pièces. */
-function en15(analyse: Analyse, nodeId: string) {
-  const { matrix, extracted } = analyse.interne.pourLaPublication;
-  const entree = matrix.variants.find(({ component }) => component.id === nodeId);
-  assert.ok(entree, `variant ${nodeId}`);
-  const structure = extracted.structuresEn15.get(entree.component);
-  assert.ok(structure, `structure 15.0 de ${nodeId}`);
-  return structure;
-}
 
 /** Les enfants de chaque variant dans le contrat publié (14.0), par identifiant de variant. */
 function enfantsPublies(contrat: any): Record<string, ChildStructure[] | undefined> {
