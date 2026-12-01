@@ -46,6 +46,11 @@ export type IconLayerSummary = {
   variantNodeIds: string[];
   /** Nombre total de variants inspectés, pour reconnaître une présence globale. */
   totalVariants: number;
+  /**
+   * Le glyphe que l'instance d'une dépendance affiche, quand il se lit sur son instance intérieure : c'est lui que `figmaName` publie
+   * (`iconesDesDependances.ts`, F21). Absent pour un calque ordinaire.
+   */
+  glyphe?: string;
 };
 
 /** Ce qu'on accumule pour un nom de calque avant de le résumer. */

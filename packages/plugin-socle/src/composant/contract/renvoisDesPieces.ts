@@ -47,9 +47,11 @@ import type { ComposedInstances } from './exportableNodes';
 import { extractLayout, placedDependenciesFromTree } from './extractLayout';
 import type { PublishedNodePaths } from './extractLayout';
 import { getSlotTokens } from './extractVariantTokens';
+import { couleursDesDependances, joindreLesCouleursDesDependances } from './extractSlotTokens';
+import type { PerteDePeinture } from './extractSlotTokens';
 import type { VariantTokenLeaves } from './extractVariantTokens';
 import { extractVariantTypography } from './extractVariantTypography';
-import { ownerComponentName } from './composedComponents';
+import { componentOwner, ownerComponentName } from './composedComponents';
 import { phraseDe, pointDe, sujetSansNode } from './localisation';
 import { champDuNoeud, respirerSiBesoin } from './porteeDAnalyse';
 
@@ -119,6 +121,8 @@ export type RenvoiDePiece = {
   effets: EffectStyleUse[];
   /** Les styles d'effet que `effets` cite, aux clés de ce relevé. */
   stylesDEffet: Record<string, EffectStyleDefinition>;
+  /** Les couleurs que l'occurrence pose dans ses dépendances sans pouvoir les publier (D3) ; vide sans dépendance. */
+  pertesDePeinture: PerteDePeinture[];
 };
 
 type Contexte = {
@@ -126,7 +130,10 @@ type Contexte = {
   arret: ComposedInstances;
   maitres: ReadonlyMap<string, ComponentNode>;
   resolver: TokenResolver;
+  /** Les noms d'icône du propriétaire dont l'occurrence se lit : ceux de l'hôte, puis ceux de chaque pièce qu'on descend. */
   iconNames: ReadonlySet<string>;
+  /** Les noms d'icône que les règles de chaque pièce déclarent, par identifiant de son propriétaire. */
+  nomsPropres: ReadonlyMap<string, ReadonlySet<string>>;
 };
 
 /** Les instances que l'instance expose, à toute profondeur. Une lecture refusée donne une liste vide. */
@@ -338,6 +345,16 @@ async function releverUneOccurrence(
   piece: string,
   contexte: Contexte,
 ): Promise<RenvoiDePiece> {
+  // Les noms d'icône d'une occurrence sont ceux du propriétaire de la pièce : ses règles, et celles de son exposant quand l'instance
+  // est exposée. Les lire avec ceux de l'hôte nommerait autrement les slots de la vue que ceux de la variante citée.
+  let exposee = false;
+  try { exposee = champDuNoeud<boolean | undefined>(instance, 'isExposedInstance') === true; } catch { exposee = false; }
+  const proprietaire = componentOwner(maitre);
+  const iconNames: ReadonlySet<string> = new Set([
+    ...(proprietaire ? contexte.nomsPropres.get(proprietaire.id) ?? [] : []),
+    ...(exposee ? contexte.iconNames : []),
+  ]);
+  contexte = { ...contexte, iconNames };
   const arret = sansLArretDe(contexte.arret, instance.id);
   const remplis = await releverLesSlotsRemplis(instance, arret);
   const composed = avecLeContenuCoupe(arret, new Map(remplis.map((slot) => [slot.id, slot.name])));
@@ -348,7 +365,8 @@ async function releverUneOccurrence(
   const structure = await extractLayout(
     instance, contexte.resolver, [], composed, contexte.iconNames, instance, true, placed, new Set(), chemins, porteurs,
   );
-  const feuille = await getSlotTokens(instance, contexte.resolver, [], composed, contexte.iconNames);
+  const dependances = await couleursDesDependances(instance, contexte.resolver, composed, contexte.maitres);
+  const feuille = joindreLesCouleursDesDependances(await getSlotTokens(instance, contexte.resolver, [], composed, contexte.iconNames), dependances.feuille);
   const pieces = await releverLesSlots(instance, structure, chemins, { ...contexte, arret: composed });
   // La vue de l'occurrence est une matrice d'un seul variant : les extracteurs d'une variante la lisent sans changer.
   const racine = instance as unknown as ComponentNode;
@@ -372,6 +390,7 @@ async function releverUneOccurrence(
     stylesDeTexte: typographie.textStyles,
     effets: effets.usesByComponent.get(racine) ?? [],
     stylesDEffet: effets.effectStyles,
+    pertesDePeinture: dependances.pertes,
   };
 }
 
@@ -389,11 +408,12 @@ export async function releverLesRenvois(entrees: {
   maitres: ReadonlyMap<string, ComponentNode>;
   resolver: TokenResolver;
   iconNames: ReadonlySet<string>;
+  nomsPropres?: ReadonlyMap<string, ReadonlySet<string>>;
 }): Promise<Map<ComponentNode, RenvoiDePiece[]>> {
   const renvois = new Map<ComponentNode, RenvoiDePiece[]>();
   const arret = avecArretAuxPieces(entrees.composed);
   if (arret === entrees.composed) return renvois;
-  const contexte: Contexte = { arret, maitres: entrees.maitres, resolver: entrees.resolver, iconNames: entrees.iconNames };
+  const contexte: Contexte = { arret, maitres: entrees.maitres, resolver: entrees.resolver, iconNames: entrees.iconNames, nomsPropres: entrees.nomsPropres ?? new Map() };
   for (const variant of entrees.variants) {
     await respirerSiBesoin();
     const structure = entrees.structures.get(variant);

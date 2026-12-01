@@ -18,6 +18,8 @@ import type { PlacedDependencies } from './extractLayout';
 import type { PublishedNodePaths } from './extractLayout';
 import { extractSizeDimensions, findSizeRepresentatives } from './extractSizes';
 import { extractVariantTokens, getSlotTokens } from './extractVariantTokens';
+import { couleursDesDependances, joindreLesCouleursDesDependances } from './extractSlotTokens';
+import type { PerteDePeinture } from './extractSlotTokens';
 import type { VariantPaintNodeIds, VariantTokenLeaves } from './extractVariantTokens';
 import { extractVariantTypography, textSlots } from './extractVariantTypography';
 import { extractEffectStyles } from './effectStyles';
@@ -51,6 +53,8 @@ export type VueEn15 = {
   placed: PlacedDependencies;
   typographie: TextStyleUse[];
   effets: EffectStyleUse[];
+  /** Les couleurs posées dans une dépendance que la feuille ne peut pas publier (5.5, D3) ; vide sans dépendance. */
+  pertesDePeinture: PerteDePeinture[];
 };
 
 /**
@@ -144,6 +148,8 @@ export async function extractStructure(
   // Les imbriqués sans règles : leurs dessins internes se taisent.
   imbriques?: ReleveDesImbriques,
   annoncer: Annonce = () => {},
+  // Le maître effectif de chaque instance lue, pour juger la couleur d'une dépendance contre son maître (forme 15.0, D3).
+  maitres: ReadonlyMap<string, ComponentNode> = new Map(),
 ): Promise<{
   structure: StructureDeReference;
   textStyles: Record<string, TextStyleDefinition>;
@@ -409,11 +415,14 @@ export async function extractStructure(
   let stylesDEffetEn15 = effects.effectStyles;
   if (composedEn15 === composed) {
     for (const { entry } of exactLayouts) {
+      await respirerSiBesoin();
+      const dependances = await couleursDesDependances(entry.component, resolver, composed, maitres);
       vuesEn15.set(entry.component, {
-        feuille: feuillesParComposant.get(entry.component) ?? { paints: [], strokes: [] },
+        feuille: joindreLesCouleursDesDependances(feuillesParComposant.get(entry.component) ?? { paints: [], strokes: [] }, dependances.feuille),
         placed: placeesEn15.get(entry.component) ?? new Map(),
         typographie: exactTypography.typographyByComponent.get(entry.component) ?? [],
         effets: effects.usesByComponent.get(entry.component) ?? [],
+        pertesDePeinture: dependances.pertes,
       });
     }
   } else {
@@ -430,11 +439,13 @@ export async function extractStructure(
     stylesDEffetEn15 = effetsEn15.effectStyles;
     for (const { entry } of exactLayouts) {
       await respirerSiBesoin();
+      const dependances = await couleursDesDependances(entry.component, resolver, composedEn15, maitres);
       vuesEn15.set(entry.component, {
-        feuille: await getSlotTokens(entry.component, resolver, [], composedEn15, targetedLayers),
+        feuille: joindreLesCouleursDesDependances(await getSlotTokens(entry.component, resolver, [], composedEn15, targetedLayers), dependances.feuille),
         placed: placeesEn15.get(entry.component) ?? new Map(),
         typographie: typographieEn15.typographyByComponent.get(entry.component) ?? [],
         effets: effetsEn15.usesByComponent.get(entry.component) ?? [],
+        pertesDePeinture: dependances.pertes,
       });
     }
   }

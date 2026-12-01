@@ -17,8 +17,10 @@
  * Le jugement des couleurs d'une pièce (`jugementDesCouleurs.ts`, D2) passe avant les clés : une couleur d'aperçu n'entre ni dans
  * une entrée ni dans un renvoi, une anomalie s'y publie sans diagnostic.
  *
- * Ce que le lot laisse à d'autres : les icônes qu'une règle de l'hôte nomme dans une pièce (une définition dont le calque n'est dans aucune vue publiée
- * est omise, 5.5), les règles de la pièce (5.6) et les pertes de l'hôte, des pièces et des occurrences (`meta.diagnostics` ne porte
+ * Les icônes suivent leur propriétaire (5.5) : une règle de l'hôte qui nomme l'icône d'une pièce exposée décrit l'icône dans l'entrée de la pièce et
+ * donne à l'hôte la prop avec sa `source` (`iconesEn15`) ; une définition dont le calque n'est dans aucune vue du propriétaire reste omise.
+ *
+ * Ce que le lot laisse à d'autres : les règles de la pièce (5.6) et les pertes de l'hôte, des pièces et des occurrences (`meta.diagnostics` ne porte
  * que celles de l'hôte, 5.10).
  */
 import type {
@@ -125,15 +127,23 @@ type Proprietaire = {
   iconesPlacees: Set<string>;
 };
 
+/** Les icônes d'une analyse en 15.0 : celles de la 14.0, puis celles des dépendances et des règles prêtées par l'exposant. */
+function iconesDe(analyse: Analyse): { definitions: Record<string, IconDefinition>; calques: Record<string, string> } {
+  const { icons, iconesEn15 } = analyse.pourLaPublication;
+  return { definitions: { ...icons, ...iconesEn15.icons }, calques: iconesEn15.calques };
+}
+
 /** Les emplacements d'icône d'une vue : une définition se place quand un seul calque publié porte son nom. */
 async function placerLesIcones(
-  definitions: Readonly<Record<string, IconDefinition>>,
+  analyse: Analyse,
   structure: ExtractedContractVariant['structure'],
   placees: Set<string>,
 ): Promise<Record<string, VariantIconPlacement>> {
+  const { definitions, calques } = iconesDe(analyse);
   const icones: Record<string, VariantIconPlacement> = {};
   for (const [cle, definition] of Object.entries(definitions)) {
-    const chemins = await iconPaths(structure.children ?? [], definition.figmaName);
+    // Une dépendance se retrouve par le nom de son calque : `figmaName` nomme le glyphe qu'elle affiche (§2.8).
+    const chemins = await iconPaths(structure.children ?? [], calques[cle] ?? definition.figmaName);
     if (chemins.length !== 1) continue;
     Object.defineProperty(icones, cle, { value: { figmaName: definition.figmaName, slotPath: chemins[0] }, enumerable: true, writable: true, configurable: true });
     placees.add(cle);
@@ -157,7 +167,7 @@ async function publierUnRenvoi(renvoi: RenvoiDePiece, contexte: Contexte): Promi
   const feuille = renvoi.feuille;
   const tokens = paintLeaf(feuille.paints, cible.cles);
   const strokes = strokeLeaf(feuille.strokes, cible.cles);
-  const icones = await placerLesIcones(cible.analyse.pourLaPublication.icons, renvoi.structure, cible.iconesPlacees);
+  const icones = await placerLesIcones(cible.analyse, renvoi.structure, cible.iconesPlacees);
   const textes = reunir(contexte.textes, renvoi.stylesDeTexte);
   const effets = reunir(contexte.effets, renvoi.stylesDEffet);
   const view = await calculerParTranches(rangerUneVue(contexte.tables, {
@@ -209,7 +219,7 @@ async function echantillonDeLaVariante(
 /** Les variants d'un propriétaire en forme 15.0, avant leur rangement dans les catalogues. */
 async function variantsEn15(proprietaire: Proprietaire, contexte: Contexte): Promise<ExtractedContractVariant[]> {
   const { analyse, cles } = proprietaire;
-  const { matrix, extracted, icons, renvoisDesPieces } = analyse.pourLaPublication;
+  const { matrix, extracted, renvoisDesPieces } = analyse.pourLaPublication;
   const textes = reunir(contexte.textes, extracted.stylesDeTexteEn15);
   const effets = reunir(contexte.effets, extracted.stylesDEffetEn15);
   const variants: ExtractedContractVariant[] = [];
@@ -230,7 +240,7 @@ async function variantsEn15(proprietaire: Proprietaire, contexte: Contexte): Pro
       strokes: strokeLeaf(feuille.strokes, cles),
       typography: remplacerLesStyles(vue.typographie, textes, contexte.textes),
       composes: placedDependenciesFromTree(structure.children ?? [], vue.placed),
-      icons: await placerLesIcones(icons, structure, proprietaire.iconesPlacees),
+      icons: await placerLesIcones(analyse, structure, proprietaire.iconesPlacees),
       paintPlacements: paintPlacementsFromPaths(
         placementNodeIds(feuille, cles),
         extracted.cheminsEn15.get(component) as PublishedNodePaths,
@@ -257,14 +267,15 @@ async function champsDuProprietaire(
   contexte: Contexte,
 ) {
   const { analyse } = proprietaire;
-  const { componentSet, matrix, propertyModel, extracted, intent, icons } = analyse.pourLaPublication;
+  const { componentSet, matrix, propertyModel, extracted, intent, iconesEn15 } = analyse.pourLaPublication;
+  const { definitions: icons } = iconesDe(analyse);
   const reference = extracted.structuresEn15.get(variantDeReference(analyse));
   if (!reference) throw new Error('structure 15.0 de référence absente');
   const referencePropre = await calculerParTranches(elideNeutralsParEtapes(reference, 'viewStructures.*'));
   const view = await calculerParTranches(internParEtapes(referencePropre, 'st', contexte.tables.structures.ids, contexte.tables.structures.entries));
   const libelles = buildFigmaVariantLabels(componentSet, matrix, propertyModel.publicVariantKeyByRawKey);
   return {
-    props: analyse.props,
+    props: { ...analyse.props, ...iconesEn15.props },
     ...(libelles ? { figmaVariantLabels: libelles } : {}),
     variants: libelles ? variants.map(({ figmaName: _figmaName, ...reste }) => reste) : variants,
     structure: { view, variantAxes: matrix.axes },

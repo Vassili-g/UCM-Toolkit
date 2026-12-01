@@ -138,7 +138,11 @@ Le moteur partage déjà les liaisons natives sur ce modèle, en interne. Celle 
 
 Le moteur assemble ensuite le contrat 15.0 de l'hôte, sans le publier : l'hôte à la racine, une entrée de `pieces` par pièce qu'un renvoi cite, un renvoi par occurrence, tous rangés dans les mêmes catalogues. Une vue, une définition de liaison ou un échantillon que deux propriétaires partagent garde la même clé. `nodeSuffix` d'une définition se décide sur toutes ses occurrences, hôte et pièces ensemble : une fin que seules les occurrences d'un propriétaire partagent ne se hisse pas. Les clés de couleur appartiennent à une entrée. L'hôte décide les siennes sur ses variantes, une pièce sur ses variantes et sur tous les renvois qui la citent : une couleur de l'hôte n'allonge aucune clé de la pièce, et `pieces.<P>.rendering.keyRoles` donne le rôle des clés de la pièce. Deux styles de texte ou d'effet de même clé et de même définition sont un seul style, et un catalogue ne garde que les styles qu'une vue cite.
 
-Cet assemblage laisse trois choses aux lots suivants. Une règle `@icons` de l'hôte dont le calque n'est dans aucune vue de l'hôte est omise. La vue d'une occurrence se lit avec les noms d'icône de l'hôte, non avec ceux de la pièce : le slot d'un calque d'icône de la pièce peut y porter un autre nom que dans la variante citée. `meta.diagnostics` ne porte que les pertes de l'hôte.
+Cet assemblage laisse une chose au lot suivant : `meta.diagnostics` ne porte que les pertes de l'hôte.
+
+Les icônes suivent leur propriétaire. Une règle `@icons` de l'hôte qui nomme l'icône d'une pièce exposée décrit cette icône dans l'entrée de la pièce, avec la prop d'icône et la clé de visibilité de la pièce, et donne à l'hôte la même prop avec `source` et sa propre clé de visibilité. Une pièce non exposée lit seulement la règle de son bloc. Une règle `@icons` peut nommer le calque d'une instance de dépendance : la définition garde `runtimeProp`, `visibilityProp`, `slot` et `variants`, sans `size` ; `figmaName` y nomme le glyphe que la dépendance affiche, lu sur son instance intérieure (celle qu'une INSTANCE_SWAP pilote, sinon la première), et le nom du calque reste celui qui situe l'icône dans chaque vue. La vue d'une occurrence se lit avec les noms d'icône du propriétaire de la pièce : ses règles, et celles de l'hôte quand l'instance est exposée.
+
+Le composant qui pose une dépendance publie la couleur qu'il donne à son dessin. Chaque calque de l'instance se compare au calque de même position dans le maître du composant placé, après échange, sur la liaison effective et jamais sur `overrides`, qui exclut ce que l'instance hérite du maître de son propriétaire. Une liaison qui diffère entre dans la feuille de la variante de la pièce ou du renvoi, et `paintPlacements` la place au slot qui porte `composes`. Son rôle vaut `foreground` pour un texte de la dépendance, `icon` pour un tracé, `background` ailleurs, sauf quand le dernier segment du token nomme un rôle. Une peinture non reliée ou un contour qui diffère reste hors du contrat.
 
 #### Résolution
 
@@ -1275,7 +1279,9 @@ signale plutôt un manque du contrat normatif de la dépendance. Une surcharge d
 peinture y est particulièrement trompeuse : remplacer une icône fait rapporter
 par Figma les `fills` des `Vector` du nouveau tracé, et rien ne distingue ce
 relevé d'une couleur posée à la main. `swaps` est le seul champ qui décrive ce
-remplacement.
+remplacement. La 15.0 publie la couleur que le composant pose dans une dépendance,
+en comparant sa liaison à celle du même calque dans le maître du composant placé
+(voir Pièces internes) ; la 14.0 ne la publie pas.
 
 **Ce que `overrides` ne peut pas voir : `swaps`.** Figma ne rapporte pas un
 remplacement d'instance, `NodeChangeProperty` ne contenant pas `mainComponent`,
