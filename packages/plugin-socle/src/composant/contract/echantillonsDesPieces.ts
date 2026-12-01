@@ -18,16 +18,15 @@
  * Une valeur égale à celle de la variante citée n'est pas un écart, même quand l'hôte la pose lui-même. Le contrat ne sait pas dire
  * si l'hôte a réglé une valeur sur celle que la variante porte déjà (A22d, case 1.6 du plan de P22).
  *
- * Une couleur, une mise en page ou une taille n'entrent pas ici : la vue et la feuille du renvoi les portent. La typographie, les
- * effets et les icônes d'une occurrence ne se relèvent pas encore, donc leurs écarts non plus. Le contenu d'un `SLOT` rempli par
- * l'hôte reste dans la vue de l'occurrence jusqu'au lot 5.3, et ses textes passent ici avec le reste.
+ * Une couleur, une mise en page ou une taille n'entrent pas ici : la vue et la feuille du renvoi les portent. Le contenu d'un `SLOT`
+ * rempli par l'hôte sort de la comparaison comme de la vue de l'occurrence (§2.9) : ses textes ne sont pas des écarts.
  *
- * Tout reste interne tant que le contrat publié est la 14.0 : l'assemblage de `samples[].pieces` vient avec le lot 5.3.
+ * Tout reste interne tant que le contrat publié est la 14.0 : `assemblageDesPieces.ts` range ces écarts dans `samples[].pieces`.
  */
 import { joindreNodeIds } from '@ucm-kit/core/lecteurs/navigateur';
 import type { ContractProp, ContractSample, PieceSample, SampleInstance, SampleText } from '@ucm-kit/core/format';
 import type { PourLaPublication, ResultatInterne } from '../analyse/resultat';
-import { avecArretAuxPieces, sansLArretDe } from './exportableNodes';
+import { avecArretAuxPieces, avecLeContenuCoupe, sansLArretDe } from './exportableNodes';
 import type { ComposedInstances } from './exportableNodes';
 import { extractVariantSampleParEtapes } from './extractSamples';
 import { calculerParTranches, respirerSiBesoin } from './porteeDAnalyse';
@@ -154,7 +153,7 @@ async function poserUn(renvoi: RenvoiDePiece, proprietaire: Analyse, source: Ana
     { component: renvoi.instance as InstanceNode, paths: renvoi.chemins },
     undefined,
     extracted.targetedLayers,
-    sansLArretDe(arretDe(source, contexte), renvoi.nodeId),
+    avecLeContenuCoupe(sansLArretDe(arretDe(source, contexte), renvoi.nodeId), new Map(renvoi.pertes.map(({ nodeId, slot }) => [nodeId, slot]))),
     mainByInstanceId,
     swapDefaults,
     propertySurfaces,

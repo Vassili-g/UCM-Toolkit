@@ -22,7 +22,7 @@ import type {
   VariantStructure,
 } from '@ucm-kit/core/format';
 
-type CompactedVariants = {
+export type CompactedVariants = {
   variants: ContractVariant[];
   variantViews: Record<string, ContractVariantView>;
   viewStructures: Record<string, VariantStructure>;
@@ -103,7 +103,7 @@ export function* internParEtapes<T>(value: T, prefix: string, idsBySignature: Ma
 }
 
 /** Un catalogue et sa table de signatures, pour une partie de vue. */
-type Catalogue<T> = {
+export type Catalogue<T> = {
   prefix: string;
   /**
    * Où cette partie vivra dans le contrat publié.
@@ -161,6 +161,175 @@ function* finCommune(nodeIds: readonly string[]): Generator<void, string | undef
 }
 
 /**
+ * Les catalogues, les tables de signatures et les liaisons qu'une compaction remplit. Une seule table sert l'hôte et toutes ses
+ * pièces (FORME-CONTRAT-15, §2.1) : une vue ou une définition de liaison que deux propriétaires ont en commun garde la même clé.
+ */
+export type TablesDeCompaction = {
+  structures: Catalogue<VariantStructure>;
+  typographies: Catalogue<TextStyleUse[]>;
+  composes: Catalogue<ComposedDependency[]>;
+  icons: Catalogue<Record<string, VariantIconPlacement>>;
+  paintPlacements: Catalogue<VariantPaintPlacements>;
+  effets: Catalogue<EffectStyleUse[]>;
+  variantViews: Record<string, ContractVariantView>;
+  propertyBindingDefinitions: Record<string, PropertyBindingDefinition>;
+  samples: Record<string, ContractSample>;
+  viewIds: Map<string, string>;
+  bindingIds: Map<string, string>;
+  /**
+   * Chaque catalogue a sa table de signatures : `intern` numérote sur la taille de celle qu'on lui passe, et une table commune
+   * donnerait des identifiants troués (« s3 » sans « s1 ») selon l'ordre des appels.
+   */
+  sampleIds: Map<string, string>;
+  nodeIdsByDefinition: Map<string, string[]>;
+  /** Les placements écrits dans les variants, que `finirLaCompaction` raccourcit sur place. */
+  placements: VariantPropertyBinding[];
+};
+
+/** Des tables vides : un export les remplit propriétaire après propriétaire, puis les clôt par `finirLaCompaction`. */
+export function creerLesTables(): TablesDeCompaction {
+  return {
+    structures: catalogue<VariantStructure>('st', 'viewStructures.*'),
+    typographies: catalogue<TextStyleUse[]>('ty', 'viewTypographies.*'),
+    composes: catalogue<ComposedDependency[]>('cp', 'viewComposes.*'),
+    icons: catalogue<Record<string, VariantIconPlacement>>('ic', 'viewIcons.*'),
+    paintPlacements: catalogue<VariantPaintPlacements>('pp', 'viewPaintPlacements.*'),
+    effets: catalogue<EffectStyleUse[]>('ef', 'viewEffects.*'),
+    variantViews: {},
+    propertyBindingDefinitions: {},
+    samples: {},
+    viewIds: new Map(),
+    bindingIds: new Map(),
+    sampleIds: new Map(),
+    nodeIdsByDefinition: new Map(),
+    placements: [],
+  };
+}
+
+/**
+ * Range une vue exacte dans les catalogues et rend la clé de `variantViews`. Chaque partie est cataloguée séparément ; une partie
+ * qui n'est que du vide n'a pas de renvoi.
+ */
+export function* rangerUneVue(tables: TablesDeCompaction, parts: ExpandedVariantView): Generator<void, string> {
+  const vue: ContractVariantView = { structure: '' };
+  vue.structure = (yield* ranger(tables.structures, parts.structure)) ?? '';
+  vue.typography = yield* ranger(tables.typographies, parts.typography);
+  vue.composes = yield* ranger(tables.composes, parts.composes);
+  vue.icons = yield* ranger(tables.icons, parts.icons);
+  vue.paintPlacements = yield* ranger(tables.paintPlacements, parts.paintPlacements);
+  vue.effects = yield* ranger(tables.effets, parts.effects);
+  // La vue reste dédupliquée elle aussi : deux variants qui rendent la même
+  // chose partagent un jeu de renvois identique, donc une seule entrée.
+  const vuePropre = yield* elideNeutralsParEtapes(vue);
+  return yield* internParEtapes(vuePropre, 'v', tables.viewIds, tables.variantViews);
+}
+
+/** Range un échantillon dans le catalogue des échantillons et rend sa clé, ou `null` quand il est vide. */
+export function* rangerUnEchantillon(tables: TablesDeCompaction, sample: ContractSample | undefined): Generator<void, string | null> {
+  return sample && Object.keys(sample).length > 0
+    ? yield* internParEtapes(sample, 's', tables.sampleIds, tables.samples)
+    : null;
+}
+
+/**
+ * Range les variants d'un propriétaire et leurs liaisons. Les `nodeId` des liaisons restent entiers : `finirLaCompaction` hisse la fin
+ * commune à toutes les occurrences d'une définition, celles de tous les propriétaires.
+ */
+export function* compacterLesVariants(
+  tables: TablesDeCompaction,
+  expandedVariants: readonly ExtractedContractVariant[],
+  expandedBindings: readonly ExtractedPropertyBinding[],
+): Generator<void, ContractVariant[]> {
+  const bindingsByVariant = new Map<string, VariantPropertyBinding[]>();
+
+  for (const binding of expandedBindings) {
+    yield;
+    const { nodeId, variantNodeId, ...definition } = binding;
+    const definitionId = yield* internParEtapes(
+      definition,
+      'b',
+      tables.bindingIds,
+      tables.propertyBindingDefinitions,
+    );
+    const placements = bindingsByVariant.get(variantNodeId) ?? [];
+    placements.push({ definition: definitionId, nodeId });
+    bindingsByVariant.set(variantNodeId, placements);
+    const seen = tables.nodeIdsByDefinition.get(definitionId) ?? [];
+    seen.push(nodeId);
+    tables.nodeIdsByDefinition.set(definitionId, seen);
+  }
+
+  const variants: ContractVariant[] = [];
+  for (const variant of expandedVariants) {
+    yield;
+    const {
+      structure, typography, composes: composed, icons: iconPlacements, paintPlacements: paints,
+      effects, sample, tokens, strokes, ...identity
+    } = variant;
+    const view = yield* rangerUneVue(tables, {
+      structure, typography, composes: composed, icons: iconPlacements, paintPlacements: paints, effects,
+    });
+    // `sample` est déstructuré à part et catalogué à part : le laisser dans la
+    // vue ferait diverger deux variants au rendu identique dès que leur contenu
+    // de maquette diffère, et le laisser dans le reste le recopierait en clair
+    // sur chaque variant.
+    const bindings = bindingsByVariant.get(variant.nodeId);
+    const sampleId = yield* rangerUnEchantillon(tables, sample);
+    tables.placements.push(...(bindings ?? []));
+    variants.push({
+      ...identity,
+      ...(tokens && Object.keys(tokens).length > 0 ? { tokens } : {}),
+      ...(strokes && Object.keys(strokes).length > 0 ? { strokes } : {}),
+      view,
+      ...(bindings && bindings.length > 0 ? { bindings } : {}),
+      ...(sampleId ? { sample: sampleId } : {}),
+    });
+  }
+  return variants;
+}
+
+/**
+ * Clôt la compaction : la part du maître, hissée.
+ *
+ * La forme reste un tableau : `extractPropertyBindings` pousse une liaison par NODE et `figmaPath` se construit sur les noms de
+ * calques, si bien que deux calques homonymes liés à la même prop partagent leur définition dans un même variant. Un dictionnaire
+ * indexé par définition n'en garderait qu'une, et le calque perdu resterait visible.
+ *
+ * La fin d'identifiant se décide sur toutes les occurrences de la définition, hôte et pièces ensemble : une fin hissée sur les
+ * seules occurrences d'un propriétaire ferait lire un `nodeId` faux à l'autre.
+ */
+export function* finirLaCompaction(tables: TablesDeCompaction): Generator<void, void> {
+  const suffixByDefinition = new Map<string, string>();
+  for (const [definitionId, nodeIds] of tables.nodeIdsByDefinition) {
+    yield;
+    const fin = yield* finCommune(nodeIds);
+    if (!fin) continue;
+    suffixByDefinition.set(definitionId, fin);
+    tables.propertyBindingDefinitions[definitionId].nodeSuffix = fin;
+  }
+  for (const placement of tables.placements) {
+    yield;
+    const fin = suffixByDefinition.get(placement.definition);
+    if (fin) placement.nodeId = placement.nodeId.slice(0, placement.nodeId.length - fin.length);
+  }
+}
+
+/** Les catalogues d'une compaction terminée. */
+export function cataloguesDe(tables: TablesDeCompaction): Omit<CompactedVariants, 'variants'> {
+  return {
+    variantViews: tables.variantViews,
+    viewStructures: tables.structures.entries,
+    viewTypographies: tables.typographies.entries,
+    viewComposes: tables.composes.entries,
+    viewIcons: tables.icons.entries,
+    viewPaintPlacements: tables.paintPlacements.entries,
+    viewEffects: tables.effets.entries,
+    propertyBindingDefinitions: tables.propertyBindingDefinitions,
+    samples: tables.samples,
+  };
+}
+
+/**
  * Déduplique chaque partie de vue séparément.
  *
  * La règle de partage ne change pas (égalité stricte du bloc JSON, aucun
@@ -181,119 +350,8 @@ export function compactVariants(
 
 /** Mêmes catalogues et ids que `compactVariants`, interruptibles dans chaque bloc. */
 export function* compactVariantsParEtapes(expandedVariants: readonly ExtractedContractVariant[], expandedBindings: readonly ExtractedPropertyBinding[]): Generator<void, CompactedVariants> {
-  const structures = catalogue<VariantStructure>('st', 'viewStructures.*');
-  const typographies = catalogue<TextStyleUse[]>('ty', 'viewTypographies.*');
-  const composes = catalogue<ComposedDependency[]>('cp', 'viewComposes.*');
-  const icons = catalogue<Record<string, VariantIconPlacement>>('ic', 'viewIcons.*');
-  const paintPlacements = catalogue<VariantPaintPlacements>('pp', 'viewPaintPlacements.*');
-  const effets = catalogue<EffectStyleUse[]>('ef', 'viewEffects.*');
-
-  const variantViews: Record<string, ContractVariantView> = {};
-  const propertyBindingDefinitions: Record<string, PropertyBindingDefinition> = {};
-  const samples: Record<string, ContractSample> = {};
-  const viewIds = new Map<string, string>();
-  const bindingIds = new Map<string, string>();
-  // Chaque catalogue a sa table de signatures : `intern` numérote sur la taille
-  // de celle qu'on lui passe, et une table commune donnerait des identifiants
-  // troués (« s3 » sans « s1 ») selon l'ordre des appels.
-  const sampleIds = new Map<string, string>();
-  const nodeIdsByDefinition = new Map<string, string[]>();
-  const bindingsByVariant = new Map<string, VariantPropertyBinding[]>();
-
-  for (const binding of expandedBindings) {
-    yield;
-    const { nodeId, variantNodeId, ...definition } = binding;
-    const definitionId = yield* internParEtapes(
-      definition,
-      'b',
-      bindingIds,
-      propertyBindingDefinitions,
-    );
-    const placements = bindingsByVariant.get(variantNodeId) ?? [];
-    placements.push({ definition: definitionId, nodeId });
-    bindingsByVariant.set(variantNodeId, placements);
-    const seen = nodeIdsByDefinition.get(definitionId) ?? [];
-    seen.push(nodeId);
-    nodeIdsByDefinition.set(definitionId, seen);
-  }
-
-  // La part du maître, hissée. La forme reste un tableau : `extractPropertyBindings`
-  // pousse une liaison par NODE et `figmaPath` se construit sur les noms de
-  // calques, si bien que deux calques homonymes liés à la même prop partagent
-  // leur définition dans un même variant. Un dictionnaire indexé par définition
-  // n'en garderait qu'une, et le calque perdu resterait visible.
-  const suffixByDefinition = new Map<string, string>();
-  for (const [definitionId, nodeIds] of nodeIdsByDefinition) {
-    yield;
-    const fin = yield* finCommune(nodeIds);
-    if (!fin) continue;
-    suffixByDefinition.set(definitionId, fin);
-    propertyBindingDefinitions[definitionId].nodeSuffix = fin;
-  }
-  const raccourcir = (placement: VariantPropertyBinding): VariantPropertyBinding => {
-    const fin = suffixByDefinition.get(placement.definition);
-    if (!fin) return placement;
-    return {
-      definition: placement.definition,
-      nodeId: placement.nodeId.slice(0, placement.nodeId.length - fin.length),
-    };
-  };
-
-  const variants: ContractVariant[] = [];
-  for (const variant of expandedVariants) {
-    yield;
-    const {
-      structure, typography, composes: composed, icons: iconPlacements, paintPlacements: paints,
-      effects, sample, tokens, strokes, ...identity
-    } = variant;
-    const vue: ContractVariantView = { structure: '' };
-    const parts: ExpandedVariantView = {
-      structure, typography, composes: composed, icons: iconPlacements, paintPlacements: paints,
-      effects,
-    };
-    vue.structure = (yield* ranger(structures, parts.structure)) ?? '';
-    vue.typography = yield* ranger(typographies, parts.typography);
-    vue.composes = yield* ranger(composes, parts.composes);
-    vue.icons = yield* ranger(icons, parts.icons);
-    vue.paintPlacements = yield* ranger(paintPlacements, parts.paintPlacements);
-    vue.effects = yield* ranger(effets, parts.effects);
-    // La vue reste dédupliquée elle aussi : deux variants qui rendent la même
-    // chose partagent un jeu de renvois identique, donc une seule entrée.
-    const vuePropre = yield* elideNeutralsParEtapes(vue);
-    const view = yield* internParEtapes(vuePropre, 'v', viewIds, variantViews);
-    // `sample` est déstructuré à part et catalogué à part : le laisser dans la
-    // vue ferait diverger deux variants au rendu identique dès que leur contenu
-    // de maquette diffère, et le laisser dans le reste le recopierait en clair
-    // sur chaque variant.
-    const bindings = bindingsByVariant.get(variant.nodeId);
-    const sampleId = sample && Object.keys(sample).length > 0
-      ? yield* internParEtapes(sample, 's', sampleIds, samples)
-      : null;
-    const raccourcies: VariantPropertyBinding[] = [];
-    for (const binding of bindings ?? []) {
-      yield;
-      raccourcies.push(raccourcir(binding));
-    }
-    variants.push({
-      ...identity,
-      ...(tokens && Object.keys(tokens).length > 0 ? { tokens } : {}),
-      ...(strokes && Object.keys(strokes).length > 0 ? { strokes } : {}),
-      view,
-      ...(bindings && bindings.length > 0 ? { bindings: raccourcies } : {}),
-      ...(sampleId ? { sample: sampleId } : {}),
-    });
-  }
-
-  return {
-    variants,
-    variantViews,
-    viewStructures: structures.entries,
-    viewTypographies: typographies.entries,
-    viewComposes: composes.entries,
-    viewIcons: icons.entries,
-    viewPaintPlacements: paintPlacements.entries,
-    viewEffects: effets.entries,
-    propertyBindingDefinitions,
-    samples,
-  };
+  const tables = creerLesTables();
+  const variants = yield* compacterLesVariants(tables, expandedVariants, expandedBindings);
+  yield* finirLaCompaction(tables);
+  return { variants, ...cataloguesDe(tables) };
 }

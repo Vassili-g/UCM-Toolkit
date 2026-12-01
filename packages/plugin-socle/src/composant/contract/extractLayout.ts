@@ -14,7 +14,7 @@
  */
 import { firstVariableAlias } from '../variables';
 import type { TokenResolver } from '../variables';
-import { estUnePieceDeLArret, getAllNodes, textNodes } from './exportableNodes';
+import { estUnContenuCoupe, estUnePieceDeLArret, getAllNodes, textNodes } from './exportableNodes';
 import { champDuNoeud, maitreDe } from './porteeDAnalyse';
 import type { ComposedInstances } from './exportableNodes';
 import {
@@ -510,7 +510,8 @@ async function describeNode(
   }
 
   const dependencies = composedSlotDependencies(child, composed);
-  const estUneDependance = composed.has(child.id);
+  // Un `SLOT` rempli par l'hôte coupe le parcours comme une dépendance, sans en être une.
+  const estUneDependance = composed.has(child.id) && !estUnContenuCoupe(composed, child.id);
   // Un calque qui est une dépendance porte les propriétés de son propre
   // contrat : c'est à lui de s'en plaindre, pas à celui-ci.
   if (!estUneDependance) {

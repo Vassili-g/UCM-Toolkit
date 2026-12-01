@@ -1,0 +1,375 @@
+/**
+ * L'assemblage du contrat 15.0 d'un hôte qui pose des pièces (FORME-CONTRAT-15, §2.1 à §2.4, §5.2).
+ *
+ * L'analyse a relevé chaque propriétaire (l'hôte, puis chaque pièce) et chaque occurrence ; ce module les range dans le contrat :
+ * l'hôte à la racine, une entrée de `pieces` par pièce citée, un renvoi par occurrence. Il ne lit pas Figma, sauf pour l'échantillon
+ * de chaque variante, qui se relève ici comme `publierLeContrat` le fait en 14.0. Le contrat reste interne tant que la 14.0 est
+ * publiée (case 5.9) : `publierLeContrat` ne l'appelle pas.
+ *
+ * Trois partages, chacun à une seule source :
+ * - les catalogues de vues, les définitions de liaison et les échantillons se rangent dans les mêmes tables pour tous les
+ *   propriétaires (`compactVariants.ts`) ; la fin d'identifiant d'une définition se décide sur toutes ses occurrences ;
+ * - les clés de couleur appartiennent à une entrée (`colorKeys.ts`) : l'hôte les décide sur ses variantes, une pièce sur ses
+ *   variantes et sur tous les renvois qui la citent. Une couleur de l'hôte ne cohabite plus avec celles de la pièce, donc n'allonge
+ *   aucune de ses clés ;
+ * - un style de texte ou d'effet de même clé et de même définition est un seul style, quel que soit le propriétaire qui l'emploie.
+ *
+ * Ce que le lot laisse à d'autres : le jugement des couleurs d'une pièce (une couleur d'aperçu se publie ici comme une couleur
+ * réelle, 5.4), les icônes qu'une règle de l'hôte nomme dans une pièce (une définition dont le calque n'est dans aucune vue publiée
+ * est omise, 5.5), les règles de la pièce (5.6) et les pertes de l'hôte, des pièces et des occurrences (`meta.diagnostics` ne porte
+ * que celles de l'hôte, 5.10).
+ */
+import type {
+  Contract,
+  ContractMeta,
+  ContractSample,
+  ContractVariant,
+  EffectStyleDefinition,
+  EffectStyleUse,
+  ExtractedContractVariant,
+  IconDefinition,
+  PieceEntry,
+  PieceReference,
+  TextStyleDefinition,
+  TextStyleUse,
+  VariantIconPlacement,
+} from '@ucm-kit/core/format';
+import type { ResultatInterne } from '../analyse/resultat';
+import { iconPaths, mergeVariantDependencies } from '../analyse/resultat';
+import { buildFigmaVariantLabels } from './componentTree';
+import {
+  cataloguesDe,
+  compacterLesVariants,
+  creerLesTables,
+  finirLaCompaction,
+  internParEtapes,
+  rangerUneVue,
+  signature,
+} from './compactVariants';
+import type { TablesDeCompaction } from './compactVariants';
+import { clesDesFeuilles, releverLesRoles, rolesParCleVides } from './colorKeys';
+import { CATALOGUES_DE_VUES, elideContractParEtapes, elideNeutralsParEtapes } from './elideNeutrals';
+import { avecArretAuxPieces } from './exportableNodes';
+import { paintLeaf, placementNodeIds, strokeLeaf } from './extractVariantTokens';
+import type { VariantTokenLeaves } from './extractVariantTokens';
+import { extractVariantSampleParEtapes } from './extractSamples';
+import { placedDependenciesFromTree } from './extractLayout';
+import type { PublishedNodePaths } from './extractLayout';
+import { paintPlacementsFromPaths } from './extractStructure';
+import { calculerParTranches, respirerSiBesoin } from './porteeDAnalyse';
+import { diagnosticsDe } from './publication';
+import type { RenvoiDePiece } from './renvoisDesPieces';
+import { renderingSemanticsFor } from './semantics';
+
+/** La version que l'assemblage écrit : le kit publie encore la 14.0, et `CONTRACT_VERSION` ne bouge qu'à la case 5.9. */
+export const VERSION_DES_PIECES = '15.0';
+
+type Analyse = ResultatInterne;
+
+/** Les styles de texte ou d'effet de tous les propriétaires, réunis sous des clés qui ne se contredisent pas. */
+type Reunion<T> = { entrees: Map<string, T>; signatures: Map<string, string>; utilisees: Set<string> };
+
+const reunionVide = <T>(): Reunion<T> => ({ entrees: new Map(), signatures: new Map(), utilisees: new Set() });
+
+/**
+ * Ajoute le catalogue d'un relevé à la réunion et rend la correspondance de ses clés. Une clé déjà prise par la même définition est
+ * la même ; une clé prise par une autre définition reçoit le plus petit suffixe libre à partir de 2.
+ */
+function reunir<T>(reunion: Reunion<T>, catalogue: Readonly<Record<string, T>>): ReadonlyMap<string, string> {
+  const correspondance = new Map<string, string>();
+  for (const [cle, definition] of Object.entries(catalogue)) {
+    const empreinte = signature(definition);
+    let finale = cle;
+    for (let rang = 2; reunion.signatures.has(finale) && reunion.signatures.get(finale) !== empreinte; rang += 1) finale = `${cle}-${rang}`;
+    if (!reunion.signatures.has(finale)) {
+      reunion.signatures.set(finale, empreinte);
+      reunion.entrees.set(finale, definition);
+    }
+    correspondance.set(cle, finale);
+  }
+  return correspondance;
+}
+
+/** Les usages d'un relevé sous les clés de la réunion, et la trace de ce qui est employé. */
+function remplacerLesStyles<U extends { style: string }>(
+  usages: readonly U[],
+  correspondance: ReadonlyMap<string, string>,
+  reunion: Reunion<unknown>,
+): U[] {
+  return usages.map((usage) => {
+    const style = correspondance.get(usage.style) ?? usage.style;
+    reunion.utilisees.add(style);
+    return { ...usage, style };
+  });
+}
+
+/** Les renvois d'une liste et, sous eux, leurs renvois intérieurs. */
+const aplatir = (renvois: readonly RenvoiDePiece[]): RenvoiDePiece[] => renvois.flatMap((renvoi) => [renvoi, ...aplatir(renvoi.pieces)]);
+
+/** Un propriétaire : l'hôte (`cle` absente) ou une pièce citée. */
+type Proprietaire = {
+  cle?: string;
+  analyse: Analyse;
+  /** Les couleurs de ses variantes et celles des renvois qui le citent, avant la décision des clés. */
+  feuilles: VariantTokenLeaves[];
+  cles: ReadonlyMap<string, string>;
+  roles: ReturnType<typeof rolesParCleVides>;
+  /** Les définitions d'icône que ses vues placent, par clé. */
+  iconesPlacees: Set<string>;
+};
+
+/** Les emplacements d'icône d'une vue : une définition se place quand un seul calque publié porte son nom. */
+async function placerLesIcones(
+  definitions: Readonly<Record<string, IconDefinition>>,
+  structure: ExtractedContractVariant['structure'],
+  placees: Set<string>,
+): Promise<Record<string, VariantIconPlacement>> {
+  const icones: Record<string, VariantIconPlacement> = {};
+  for (const [cle, definition] of Object.entries(definitions)) {
+    const chemins = await iconPaths(structure.children ?? [], definition.figmaName);
+    if (chemins.length !== 1) continue;
+    Object.defineProperty(icones, cle, { value: { figmaName: definition.figmaName, slotPath: chemins[0] }, enumerable: true, writable: true, configurable: true });
+    placees.add(cle);
+  }
+  return icones;
+}
+
+type Contexte = {
+  tables: TablesDeCompaction;
+  textes: Reunion<TextStyleDefinition>;
+  effets: Reunion<EffectStyleDefinition>;
+  proprietaireDe: ReadonlyMap<string, Proprietaire>;
+};
+
+/** Le renvoi d'une occurrence tel que le contrat le publie : sa vue rangée dans les catalogues, ses couleurs aux clés de la pièce. */
+async function publierUnRenvoi(renvoi: RenvoiDePiece, contexte: Contexte): Promise<PieceReference | null> {
+  const cible = contexte.proprietaireDe.get(renvoi.variant);
+  if (!cible?.cle) return null;
+  const feuille = renvoi.feuille;
+  const tokens = paintLeaf(feuille.paints, cible.cles);
+  const strokes = strokeLeaf(feuille.strokes, cible.cles);
+  const icones = await placerLesIcones(cible.analyse.pourLaPublication.icons, renvoi.structure, cible.iconesPlacees);
+  const textes = reunir(contexte.textes, renvoi.stylesDeTexte);
+  const effets = reunir(contexte.effets, renvoi.stylesDEffet);
+  const view = await calculerParTranches(rangerUneVue(contexte.tables, {
+    structure: renvoi.structure,
+    typography: remplacerLesStyles(renvoi.typographie, textes, contexte.textes),
+    composes: renvoi.composes,
+    icons: icones,
+    paintPlacements: paintPlacementsFromPaths(placementNodeIds(feuille, cible.cles), renvoi.chemins),
+    effects: remplacerLesStyles(renvoi.effets, effets, contexte.effets),
+  }));
+  const interieurs: PieceReference[] = [];
+  for (const interieur of renvoi.pieces) {
+    const publie = await publierUnRenvoi(interieur, contexte);
+    if (publie) interieurs.push(publie);
+  }
+  return {
+    slotPath: [...renvoi.slotPath],
+    nodeId: renvoi.nodeId,
+    variant: renvoi.variant,
+    ...(renvoi.values ? { values: renvoi.values } : {}),
+    view,
+    ...(Object.keys(tokens).length > 0 ? { tokens } : {}),
+    ...(Object.keys(strokes).length > 0 ? { strokes } : {}),
+    ...(interieurs.length > 0 ? { pieces: interieurs } : {}),
+  };
+}
+
+/** L'échantillon 15.0 d'une variante : celui que la 14.0 relève, sur le parcours de ce propriétaire, plus les écarts de ses occurrences. */
+async function echantillonDeLaVariante(
+  analyse: Analyse,
+  component: ComponentNode,
+  renvois: readonly RenvoiDePiece[],
+): Promise<ContractSample | undefined> {
+  const { extracted, appliedByVariant, composed, mainByInstanceId, swapDefaults, propertySurfaces } = analyse.pourLaPublication;
+  const sample = await calculerParTranches(extractVariantSampleParEtapes(
+    { component, paths: extracted.cheminsEn15.get(component) ?? new Map() },
+    appliedByVariant.get(component.id),
+    extracted.targetedLayers,
+    avecArretAuxPieces(composed),
+    mainByInstanceId,
+    swapDefaults,
+    propertySurfaces,
+  ));
+  const ecarts = renvois.flatMap(({ echantillon }) => (echantillon ? [echantillon] : []));
+  const complet: ContractSample = { ...sample, ...(ecarts.length > 0 ? { pieces: ecarts } : {}) };
+  return Object.keys(complet).length > 0 ? complet : undefined;
+}
+
+/** Les variants d'un propriétaire en forme 15.0, avant leur rangement dans les catalogues. */
+async function variantsEn15(proprietaire: Proprietaire, contexte: Contexte): Promise<ExtractedContractVariant[]> {
+  const { analyse, cles } = proprietaire;
+  const { matrix, extracted, icons, renvoisDesPieces } = analyse.pourLaPublication;
+  const textes = reunir(contexte.textes, extracted.stylesDeTexteEn15);
+  const effets = reunir(contexte.effets, extracted.stylesDEffetEn15);
+  const variants: ExtractedContractVariant[] = [];
+  for (const [rang, variant] of extracted.variants.entries()) {
+    await respirerSiBesoin();
+    const component = matrix.variants.find((entree) => entree.component.id === variant.nodeId)?.component;
+    const vue = component && extracted.vuesEn15.get(component);
+    const structure = component && extracted.structuresEn15.get(component);
+    if (!component || !vue || !structure) throw new Error(`variante ${variant.nodeId} sans vue 15.0 (rang ${rang})`);
+    const sample = await echantillonDeLaVariante(analyse, component, renvoisDesPieces.get(component) ?? []);
+    variants.push({
+      nodeId: variant.nodeId,
+      figmaName: variant.figmaName,
+      values: variant.values,
+      structure,
+      tokens: paintLeaf(vue.feuille.paints, cles),
+      strokes: strokeLeaf(vue.feuille.strokes, cles),
+      typography: remplacerLesStyles(vue.typographie, textes, contexte.textes),
+      composes: placedDependenciesFromTree(structure.children ?? [], vue.placed),
+      icons: await placerLesIcones(icons, structure, proprietaire.iconesPlacees),
+      paintPlacements: paintPlacementsFromPaths(
+        placementNodeIds(vue.feuille, cles),
+        extracted.cheminsEn15.get(component) as PublishedNodePaths,
+      ),
+      effects: remplacerLesStyles(vue.effets, effets, contexte.effets),
+      ...(sample ? { sample } : {}),
+    });
+  }
+  return variants;
+}
+
+/** Le variant de référence : celui que l'analyse a retenu, sinon le premier. */
+function variantDeReference(analyse: Analyse): ComponentNode {
+  const { componentSet, matrix } = analyse.pourLaPublication;
+  const defaut = componentSet.type === 'COMPONENT_SET' ? componentSet.defaultVariant : componentSet;
+  return matrix.variants.find(({ component }) => component === defaut)?.component ?? matrix.variants[0].component;
+}
+
+/** Les champs qu'un propriétaire écrit de la même façon, hôte ou pièce : l'entrée d'une pièce reprend ceux d'un contrat. */
+async function champsDuProprietaire(
+  proprietaire: Proprietaire,
+  etendus: readonly ExtractedContractVariant[],
+  variants: ContractVariant[],
+  contexte: Contexte,
+) {
+  const { analyse } = proprietaire;
+  const { componentSet, matrix, propertyModel, extracted, intent, icons } = analyse.pourLaPublication;
+  const reference = extracted.structuresEn15.get(variantDeReference(analyse));
+  if (!reference) throw new Error('structure 15.0 de référence absente');
+  const referencePropre = await calculerParTranches(elideNeutralsParEtapes(reference, 'viewStructures.*'));
+  const view = await calculerParTranches(internParEtapes(referencePropre, 'st', contexte.tables.structures.ids, contexte.tables.structures.entries));
+  const libelles = buildFigmaVariantLabels(componentSet, matrix, propertyModel.publicVariantKeyByRawKey);
+  return {
+    props: analyse.props,
+    ...(libelles ? { figmaVariantLabels: libelles } : {}),
+    variants: libelles ? variants.map(({ figmaName: _figmaName, ...reste }) => reste) : variants,
+    structure: { view, variantAxes: matrix.axes },
+    ...(analyse.stateModel ? { stateModel: analyse.stateModel } : {}),
+    icons: Object.fromEntries(Object.entries(icons).filter(([cle]) => proprietaire.iconesPlacees.has(cle))),
+    composes: await mergeVariantDependencies(etendus),
+    ...(intent ? { intent } : {}),
+  };
+}
+
+/**
+ * Assemble le contrat 15.0 de l'hôte et de toutes les pièces que ses variants posent. `meta` est l'identité de l'export, comme
+ * `buildMeta` la rend ; sa version est remplacée par la 15.0.
+ *
+ * Une analyse partielle (budget atteint) dont un renvoi cite une variante hors de toute analyse n'a pas de contrat 15.0 : le renvoi
+ * serait refusé par la validation, et la perte n'a pas de place dans la forme.
+ */
+export async function assemblerEn15(
+  hote: Analyse,
+  meta: Omit<ContractMeta, 'diagnostics' | 'coverage'>,
+): Promise<Contract> {
+  const pieces = hote.pourLaPublication.pieces;
+  const analyses = [hote, ...pieces.values()];
+  const analyseDeLaVariante = new Map<string, Analyse>();
+  for (const analyse of analyses) {
+    for (const { component } of analyse.pourLaPublication.matrix.variants) analyseDeLaVariante.set(component.id, analyse);
+  }
+
+  // Les pièces citées, dans l'ordre de première rencontre, et la clé que chaque renvoi leur donne.
+  const cleDe = new Map<Analyse, string>();
+  const renvoisParCle = new Map<string, RenvoiDePiece[]>();
+  for (const analyse of analyses) {
+    for (const renvoi of aplatir([...analyse.pourLaPublication.renvoisDesPieces.values()].flat())) {
+      const cible = analyseDeLaVariante.get(renvoi.variant);
+      if (!cible || cible === hote) continue;
+      cleDe.set(cible, renvoi.piece);
+      renvoisParCle.set(renvoi.piece, [...(renvoisParCle.get(renvoi.piece) ?? []), renvoi]);
+    }
+  }
+
+  const proprietaires: Proprietaire[] = [];
+  for (const analyse of analyses) {
+    const cle = analyse === hote ? undefined : cleDe.get(analyse);
+    if (analyse !== hote && cle === undefined) continue;
+    const { matrix, extracted } = analyse.pourLaPublication;
+    const feuilles = matrix.variants.map(({ component }) => extracted.vuesEn15.get(component)?.feuille ?? { paints: [], strokes: [] });
+    for (const renvoi of cle === undefined ? [] : renvoisParCle.get(cle) ?? []) feuilles.push(renvoi.feuille);
+    // Les clés d'une entrée se décident sur ses feuilles seules : une couleur de l'hôte n'en fait pas partie (§2.4).
+    const cles = clesDesFeuilles(feuilles);
+    const roles = rolesParCleVides();
+    for (const feuille of feuilles) releverLesRoles(feuille, cles, roles);
+    proprietaires.push({ cle, analyse, feuilles, cles, roles, iconesPlacees: new Set() });
+  }
+  const proprietaireDe = new Map<string, Proprietaire>();
+  for (const proprietaire of proprietaires) {
+    for (const { component } of proprietaire.analyse.pourLaPublication.matrix.variants) proprietaireDe.set(component.id, proprietaire);
+  }
+
+  const contexte: Contexte = {
+    tables: creerLesTables(),
+    textes: reunionVide(),
+    effets: reunionVide(),
+    proprietaireDe,
+  };
+
+  // Un propriétaire à la fois : les renvois de ses variants se rangent avec leurs vues, puis ses variants et ses liaisons.
+  const rangees = new Map<Proprietaire, { etendus: ExtractedContractVariant[]; variants: ContractVariant[] }>();
+  for (const proprietaire of proprietaires) {
+    const { matrix, renvoisDesPieces, liaisonsDesPieces } = proprietaire.analyse.pourLaPublication;
+    const etendus = await variantsEn15(proprietaire, contexte);
+    const rangs = await calculerParTranches(compacterLesVariants(contexte.tables, etendus, liaisonsDesPieces.restantes));
+    for (const [rang, variant] of etendus.entries()) {
+      const component = matrix.variants.find((entree) => entree.component.id === variant.nodeId)?.component as ComponentNode;
+      const renvois: PieceReference[] = [];
+      for (const renvoi of renvoisDesPieces.get(component) ?? []) {
+        const publie = await publierUnRenvoi(renvoi, contexte);
+        if (publie) renvois.push(publie);
+      }
+      if (renvois.length > 0) rangs[rang].pieces = renvois;
+    }
+    rangees.set(proprietaire, { etendus, variants: rangs });
+  }
+  await calculerParTranches(finirLaCompaction(contexte.tables));
+
+  const racine = proprietaires[0];
+  const champsDeLHote = await champsDuProprietaire(racine, rangees.get(racine)!.etendus, rangees.get(racine)!.variants, contexte);
+  const entrees: Record<string, PieceEntry> = {};
+  for (const proprietaire of proprietaires.slice(1)) {
+    const { componentSet } = proprietaire.analyse.pourLaPublication;
+    const champs = await champsDuProprietaire(proprietaire, rangees.get(proprietaire)!.etendus, rangees.get(proprietaire)!.variants, contexte);
+    const { keyRoles } = renderingSemanticsFor(proprietaire.roles);
+    entrees[proprietaire.cle as string] = {
+      name: componentSet.name,
+      nodeId: componentSet.id,
+      ...champs,
+      ...(keyRoles ? { rendering: { keyRoles } } : {}),
+    };
+  }
+
+  const gardes = <T>(reunion: Reunion<T>): Record<string, T> => Object.fromEntries([...reunion.entrees].filter(([cle]) => reunion.utilisees.has(cle)));
+  const { componentSet } = hote.pourLaPublication;
+  const diagnostics = diagnosticsDe(hote);
+  return calculerParTranches(elideContractParEtapes<Contract>({
+    name: componentSet.name || 'Component',
+    meta: {
+      ...meta,
+      contractVersion: VERSION_DES_PIECES,
+      diagnostics,
+      coverage: { portable: hote.projectionWarnings.size > 0 ? 'partial' : 'complete' },
+    },
+    ...champsDeLHote,
+    ...cataloguesDe(contexte.tables),
+    rendering: renderingSemanticsFor(racine.roles),
+    textStyles: gardes(contexte.textes),
+    effectStyles: gardes(contexte.effets),
+    ...(Object.keys(entrees).length > 0 ? { pieces: entrees } : {}),
+  } as Contract, CATALOGUES_DE_VUES));
+}

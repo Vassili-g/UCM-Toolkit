@@ -189,7 +189,7 @@ export function joindreLesCanaux(entrees: {
 }
 
 /** Union ordonnée des dépendances exactes, avec leur cardinalité maximale. */
-async function mergeVariantDependencies(
+export async function mergeVariantDependencies(
   variants: ReadonlyArray<ExtractedContractVariant>,
 ): Promise<ComposedDependency[]> {
   const result: ComposedDependency[] = [];
@@ -215,7 +215,7 @@ async function mergeVariantDependencies(
   return result;
 }
 
-async function iconPaths(children: readonly ChildStructure[], figmaName: string): Promise<string[][]> {
+export async function iconPaths(children: readonly ChildStructure[], figmaName: string): Promise<string[][]> {
   const paths: string[][] = [];
   const visit = async (entries: readonly ChildStructure[], parent: string[]) => {
     for (const entry of entries) {

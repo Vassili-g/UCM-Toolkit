@@ -5,6 +5,9 @@
 import assert from 'node:assert/strict';
 import { analyserLeComposant, handleExportComponent } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
 import { oublierLIndexDuDocument } from 'ucm-plugin-socle/src/composant/contract/composedComponents';
+import { assemblerEn15 } from 'ucm-plugin-socle/src/composant/contract/assemblageDesPieces';
+import { publierLeContrat } from 'ucm-plugin-socle/src/composant/contract/publication';
+import { CONTRACT_VERSION } from '@ucm-kit/core/format';
 import { generer, tirerSpec } from '../../../plugin-socle/tests/generateur/generateur';
 import { doubleDuDocument } from '../../../plugin-socle/tests/generateur/double';
 import { calqueDe, poserUnCalque } from '../../../plugin-socle/tests/generateur/capacites';
@@ -46,19 +49,46 @@ export async function exporterLeDocument(doc: DocumentGenere) {
   }
 }
 
-/** Monte le double, analyse, et rend le résultat interne avec le contrat publié ; l'état d'avant est rendu. */
-export async function analyserLeDocument(doc: DocumentGenere) {
+/** Monte le double sur `globalThis.figma` le temps de `travail`, et rend l'état d'avant. */
+async function sousLeDouble<T>(doc: DocumentGenere, travail: () => Promise<T>): Promise<T> {
   const precedent = (globalThis as { figma?: unknown }).figma;
   (globalThis as { figma?: unknown }).figma = doubleDuDocument(doc).figma;
   oublierLIndexDuDocument();
   try {
-    const resultat = await analyserLeComposant(async () => {}, {});
-    if (resultat.etat !== 'complete' || !resultat.interne) throw new Error('analyse incomplète');
-    return { interne: resultat.interne, contrat: JSON.parse(resultat.export.content) };
+    return await travail();
   } finally {
     (globalThis as { figma?: unknown }).figma = precedent;
     oublierLIndexDuDocument();
   }
+}
+
+/** Analyse le document monté, et rend le résultat interne : une analyse incomplète lève. */
+async function analyser() {
+  const resultat = await analyserLeComposant(async () => {}, {});
+  if (resultat.etat !== 'complete' || !resultat.interne) throw new Error('analyse incomplète');
+  return { interne: resultat.interne, contrat: JSON.parse(resultat.export.content) };
+}
+
+/** Monte le double, analyse, et rend le résultat interne avec le contrat publié ; l'état d'avant est rendu. */
+export async function analyserLeDocument(doc: DocumentGenere) {
+  return sousLeDouble(doc, async () => {
+    const { interne, contrat } = await analyser();
+    return { interne, contrat };
+  });
+}
+
+/**
+ * Comme `analyserLeDocument`, avec le contrat 15.0 que l'assemblage range, relu comme un fichier, et la publication 14.0 refaite après
+ * l'assemblage (`republie`) : l'assemblage ne doit pas la changer.
+ */
+export async function assemblerLeDocument(doc: DocumentGenere) {
+  return sousLeDouble(doc, async () => {
+    const { interne, contrat } = await analyser();
+    const meta = { contractVersion: CONTRACT_VERSION, exportedAt: new Date().toISOString(), figma: { fileName: figma.root.name, nodeId: interne.pourLaPublication.componentSet.id } };
+    const assemble = await assemblerEn15(interne, meta);
+    const republie = JSON.parse((await publierLeContrat(interne, async () => {}, () => {})).content);
+    return { interne, contrat, republie, contrat15: JSON.parse(JSON.stringify(assemble)) };
+  });
 }
 
 const VOIR = 'Voir#1:0';

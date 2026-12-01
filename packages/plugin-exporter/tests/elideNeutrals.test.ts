@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import {
   CATALOGUES_DE_VUES,
   ENTREES_PROTEGEES,
@@ -60,6 +61,16 @@ test('sous un dictionnaire, une entrée vide survit : sa clé EST la donnée', (
   assert.deepEqual(elideNeutrals({ strokes: {} }, 'variants'), {});
 });
 
+test('estProtege couvre l’état par défaut et les étiquettes d’une entrée de pièce', () => {
+  assert.equal(estProtege('pieces.Cellule.stateModel.states.default'), true);
+  assert.equal(estProtege('pieces.Cellule.figmaVariantLabels.values.etat'), true);
+  assert.equal(estProtege('pieces.Cellule.stateModel.states'), false);
+  assert.deepEqual(
+    elideNeutrals({ pieces: { Cellule: { stateModel: { states: { default: {}, hover: { selector: ':hover' } } }, props: {} } } }, ''),
+    { pieces: { Cellule: { stateModel: { states: { default: {}, hover: { selector: ':hover' } } } } } },
+  );
+});
+
 test('estProtege distingue le chemin exact, pas un préfixe', () => {
   assert.equal(estProtege('stateModel.states.default'), true);
   assert.equal(estProtege('stateModel.states'), false);
@@ -68,15 +79,17 @@ test('estProtege distingue le chemin exact, pas un préfixe', () => {
   assert.equal(estProtege('viewPaintPlacements.pp1.fills'), false);
 });
 
-test('ENTREES_PROTEGEES couvre tous les dictionnaires du schéma qui peuvent être vides', () => {
+const SCHEMA_SERVI = createRequire(import.meta.url).resolve('@ucm-kit/core/schema');
+
+/** Le schéma servi, puis celui de la 15.0 que l'assemblage des pièces écrit déjà : une entrée de `pieces` a ses propres dictionnaires. */
+for (const [nom, chemin] of [['servi', SCHEMA_SERVI], ['15.0', join(dirname(SCHEMA_SERVI), 'ucm-contract-15.0.schema.json')]] as const) {
+test(`ENTREES_PROTEGEES couvre tous les dictionnaires du schéma ${nom} qui peuvent être vides`, () => {
   // La preuve que la liste est complète, et qu'elle le restera : elle est
   // confrontée au JSON Schema, pas à une relecture de `types.ts`. Un
   // `Record<string, X>` ajouté demain, dont `X` peut être vide, fait échouer ce
   // test au lieu de faire disparaître une entrée en silence.
   // Le schéma appartient au kit, et se lit par sa carte `exports`.
-  const schema = JSON.parse(
-    readFileSync(createRequire(import.meta.url).resolve('@ucm-kit/core/schema'), 'utf8'),
-  ) as Record<string, any>;
+  const schema = JSON.parse(readFileSync(chemin, 'utf8')) as Record<string, any>;
   const deref = (noeud: any): any => {
     let courant = noeud;
     for (let garde = 0; courant && courant.$ref && garde < 20; garde += 1) {
@@ -128,6 +141,7 @@ test('ENTREES_PROTEGEES couvre tous les dictionnaires du schéma qui peuvent êt
   // Et l'inverse : pas de motif mort, qui laisserait croire à une garde.
   assert.ok(ENTREES_PROTEGEES.length > 0);
 });
+}
 
 test('la descente traverse tableaux et objets imbriqués', () => {
   assert.deepEqual(

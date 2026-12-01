@@ -5,7 +5,7 @@
  * profondément que son premier calque. Ces deux relations sont analysées ici
  * sans extraire de token ni connaître le nom du composant concerné.
  */
-import { estUnePieceDeLArret, getAllNodes, nearestAncestorInParEtapes } from './exportableNodes';
+import { estUnArret, estUnContenuCoupe, getAllNodes, nearestAncestorInParEtapes } from './exportableNodes';
 import type { ComposedInstances } from './exportableNodes';
 import { normalizePropKey } from './parsers';
 import { champDuNoeud } from './porteeDAnalyse';
@@ -27,14 +27,16 @@ export function composedSlotDependencies(
 
 /** Mêmes dépendances directes, interruptibles dans les ancêtres. */
 export function* composedSlotDependenciesParEtapes(child: SceneNode, composed: ComposedInstances): Generator<void, ComposedDependency[]> {
+  // Le contenu d'un `SLOT` rempli sort de la vue : ses dépendances ne sont pas celles du slot.
+  if (estUnContenuCoupe(composed, child.id)) return [];
   const direct = composed.get(child.id);
-  // Une pièce arrête le parcours sans être une dépendance : elle ne se compte pas ici.
-  if (direct && !estUnePieceDeLArret(composed, child.id)) return [direct];
+  // Une pièce, ou un `SLOT` rempli, arrête le parcours sans être une dépendance : il ne se compte pas ici.
+  if (direct && !estUnArret(composed, child.id)) return [direct];
   if (composed.size === 0 || !('findAll' in child)) return [];
   const resultat: ComposedDependency[] = [];
   for (const node of child.findAll((node) => composed.has(node.id))) {
     yield;
-    if (estUnePieceDeLArret(composed, node.id) || (yield* nearestAncestorInParEtapes(node, child, composed))) continue;
+    if (estUnArret(composed, node.id) || (yield* nearestAncestorInParEtapes(node, child, composed))) continue;
     const dependency = composed.get(node.id);
     if (dependency) resultat.push(dependency);
   }
@@ -54,7 +56,7 @@ export function soleSlotDependency(
   composed: ComposedInstances,
 ): ComposedDependency | undefined {
   const direct = composed.get(child.id);
-  if (direct && !estUnePieceDeLArret(composed, child.id)) return direct;
+  if (direct && !estUnArret(composed, child.id)) return direct;
   const dependencies = composedSlotDependencies(child, composed);
   if (dependencies.length !== 1) return undefined;
   const nodes = getAllNodes(child, [], composed);
