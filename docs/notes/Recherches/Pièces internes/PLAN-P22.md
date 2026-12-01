@@ -206,6 +206,13 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
   - Commandes : `npm run test:paquet -- socle`, `npm run test:paquet -- exporter`.
   - Dépend de : 4.1. Agent : `implementeur`.
 
+- [ ] 4.3 Exposition sur plusieurs niveaux (§2.5, « Une propriété de pièce peut elle-même porter `source` »).
+  - Objectif : l'hôte présente aussi les props qu'une pièce exposée tient de ses propres instances exposées, comme Figma les montre. Chaque prop de la chaîne porte sa `source` relative à son propriétaire, et la résolution remonte de propriétaire en propriétaire. 4.2 ne lit que le modèle propre de la pièce posée, constat du lot 5.2c sur les dessins `trois-niveaux` et `source-deux-niveaux`.
+  - Fichiers : `packages/plugin-socle/src/composant/contract/propertySurface.ts`, `proprietesDesPieces.ts`.
+  - Tests d'abord : un hôte qui expose une pièce, qui expose elle-même une pièce, publie la prop terminale avec une `source` vers la pièce, dont la prop porte une `source` vers la pièce intérieure ; une boucle de sources est refusée.
+  - Commandes : `npm run test:paquet -- socle`, `npm run test:paquet -- exporter`, `npm run banc:pieces`.
+  - Dépend de : 4.2, 5.2c. Agent : `implementeur-exigeant`.
+
 ## Étape 5. Moteur du socle
 
 - [x] 5.1 Analyse de chaque pièce avec les ressources de l'hôte (F24, F42). (4161fc50)
