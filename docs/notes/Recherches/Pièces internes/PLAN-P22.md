@@ -293,13 +293,19 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
   - Fin : chaque contrat du banc passe les lois ; une pièce à trois variantes dont l'hôte n'en pose qu'une publie les trois variantes et toutes ses propriétés (critère de fin 1) ; chaque occurrence renvoie à sa variante sans recopier sa description (critère de fin 2).
   - Commandes : `npm run test:paquet -- exporter`.
   - Dépend de : 1.6, 1.10, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.9, 5.10, 5.11, 5.13, et 5.12 si 1.6 l'ouvre. 5.4b n'en fait pas partie. Agent : `implementeur`.
-- [ ] 5.9 Version 15.0, fenêtre et changelog (§6.3, F37 à F39).
+- [x] 5.9 Version 15.0, fenêtre et changelog (§6.3, F37 à F39). (1c0d0abf) Le banc juge désormais tous les tirages et en garde 751 sur 5 200 en écart : case 5.14.
   - Objectif : la bascule de la règle du plan sur la 14.0. La version, le schéma servi, le retrait de `structure.sizes` (`extractSizes` et `contract/publication.ts`) et la publication du moteur changent dans le même commit, avec le test de `exportComponent.test.ts` qui exigeait `sizes`. Le kit monte le chiffre du milieu.
   - Fichiers : `packages/kit/src/format/version.ts`, `packages/kit/src/lecteurs/version-contrat.mjs` (borne basse 14.0), retrait de `packages/kit/fixtures/contrats/13.0/` et du code qui ne lit que la 13.0, `tests/fenetre-de-lecture.test.mjs` sur le corpus de 2.1, `docs/format/CHANGELOG-FORMAT.md` (classes 2, 3 et 4 du §6.3), `docs/format/COMPATIBILITE.md` (ordre de sortie d'une majeure).
   - Invariants : `packages/kit/invariants/corpus-de-test.md`, `versionnage.md`.
   - Fin : un contrat 14.0 du corpus est lu, un contrat 13.0 rend `ancien`, un 16.0 rend `recent`.
   - Commandes : `npm run schema`, `npm run test --workspace @ucm-kit/core`, `node scripts/run-tests.cjs`.
   - Dépend de : 2.1, 3.3, 5.10, 5.11c. Agent : `implementeur-exigeant` (l'Exporter publie le contrat d'`assemblerEn15`, et les attentes des tests qui lisent le contrat publié passent en 15.0).
+- [ ] 5.14 Écarts du banc révélés par la bascule.
+  - Objectif : `npm run banc:pieces` revient à 0 écart non couvert sur 5 200 tirages, et les tests `packages/plugin-exporter/tests/bancDesPieces.test.ts` et `tests/bancPieces.test.ts` repassent. Chaque famille d'écart se tranche entre moteur, générateur et modèle de vérité, avec un test qui la reproduit ; aucune équivalence ne masque un défaut du moteur.
+  - Familles relevées au commit de 5.9 (journal `_local/p22/claude-suite-4/JOURNAL-AGENT-59.txt`) : prop `size` d'un wrapper exposé absente du contrat (715 tirages ; le générateur pose `isExposedInstance` sans `exposedInstances` sur le variant, et l'axe du wrapper est à valeur unique) ; texte d'occurrence porté par `args` et non résolu par le lecteur du banc (401) ; couleurs de la racine et du texte d'une occurrence (230, construction `fond-frere` avec `wrapper-expose`) ; prop `celluleSize` (5) ; deux calques (3).
+  - Questions laissées par 5.9, à trancher ici ou au mainteneur : pertes des composants internes absentes de `resultat.warnings` alors que `meta.diagnostics` les publie ; suffixe « Dans N variantes. » absent de la liste de l'interface ; dossier de composants que l'Exporter désigne pour le jugement D2.
+  - Commandes : `npm run banc:pieces`, `npm run test:paquet -- socle`, `npm run test:paquet -- exporter`, `npm run test:paquet -- architect`.
+  - Dépend de : 5.9. Agent : `implementeur-exigeant`, une famille par appel.
 - [ ] 5.13 Retrait de la double voie, après la bascule.
   - Objectif : le moteur garde un seul parcours et une seule forme. Se retirent le parcours 14.0 de `extractStructure.ts` (`structuresEn15` devient la structure), la projection en 14.0 de `publication.ts`, le marqueur `seulementEn15` et sa coupe dans `joindreLesCanaux`, et les tests de non-régression 14.0 par empreinte. Le kit garde la lecture des contrats 14.0.
   - Tests d'abord : les tests de pièces de l'Exporter lisent le contrat publié au lieu de `pourLaPublication` ; `npm run banc:pieces` juge les tirages à pièces.
