@@ -232,7 +232,7 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
   - [x] 5.2c Liaisons des props : `values` porte les booléens et les échanges de l'API de la pièce, jamais les axes ; les liaisons d'une prop exposée passent à la variante de la pièce, avec l'identifiant joint (`propertyBindings.ts`). (73266778)
   - [x] 5.2d Contenu d'un `SLOT` : le contenu par défaut d'un `SLOT` de l'hôte reçoit ses renvois ; un `SLOT` de pièce rempli par l'hôte reçoit sa perte. (8253f3d6)
   - [x] 5.2e Échantillons : l'échantillon d'une occurrence ne garde que ses écarts (`extractSamples.ts`). Documents : FORMAT.md §9. (0510750b)
-- [ ] 5.3 Compaction partagée, clés de couleur par entrée et assemblage de `pieces` (§2.4, F28).
+- [x] 5.3 Compaction partagée, clés de couleur par entrée et assemblage de `pieces` (§2.4, F28). (25ba0f7c)
   - Fichiers : `contract/compactVariants.ts` (tables reçues en paramètre, `nodeSuffix` calculé sur toutes les occurrences), `contract/elideNeutrals.ts` (`CATALOGUES_DE_VUES`), `contract/publication.ts`, `contract/colorKeys.ts` (clés décidées sur les variantes et les renvois de chaque pièce).
   - Tests d'abord : une définition de liaison citée par l'hôte et par une pièce garde un `nodeSuffix` juste pour les deux ; une clé de la pièce ne s'allonge pas à cause d'une couleur de l'hôte.
   - Commandes : `npm run test:paquet -- socle`, `npm run test:paquet -- exporter`.
