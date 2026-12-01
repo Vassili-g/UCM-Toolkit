@@ -29,6 +29,7 @@
  * `nodeBindings.resolveOpacity` et `effectStyles.ts`.
  */
 import type { PeintureLue } from '../analyse/faits';
+import { estPlaceParSesContraintes, layoutConstraints } from './flexLayout';
 import { pointDe, sujet } from './localisation';
 import type { PointACorriger } from './localisation';
 import { champDuNoeud, peinturesDuNoeud, plagesDuNoeud } from './porteeDAnalyse';
@@ -287,7 +288,62 @@ function proprietesNonPortees(node: SceneNode): ProprieteNonPortee[] {
     });
   }
 
+  relevees.push(...transformationsNonPortees(node, values));
   relevees.push(...proprietesDeTexteNonPortees(node, values));
+  return relevees;
+}
+
+/** Une valeur qui s'écarte de 1 ou de 0 de plus que le bruit de flottant que Figma laisse après une transformation. */
+const BRUIT = 1e-6;
+
+/**
+ * Le dessin de la transformation d'un calque : `miroir` quand l'une des deux échelles est inversée, `cisaillement` quand les axes ne
+ * sont plus orthogonaux ou changent de longueur, `null` pour une rotation, l'identité ou une matrice illisible. La rotation seule a son
+ * champ (`rotation`) ; une matrice illisible ne produit aucune valeur inventée.
+ */
+function deformationDe(transform: unknown): 'miroir' | 'cisaillement' | null {
+  if (!Array.isArray(transform) || transform.length < 2) return null;
+  const [a, b, c, d] = [transform[0]?.[0], transform[0]?.[1], transform[1]?.[0], transform[1]?.[1]];
+  if (![a, b, c, d].every((valeur) => typeof valeur === 'number' && Number.isFinite(valeur))) return null;
+  const orthonormee = Math.abs(a * a + c * c - 1) < BRUIT && Math.abs(b * b + d * d - 1) < BRUIT && Math.abs(a * b + c * d) < BRUIT;
+  if (!orthonormee) return 'cisaillement';
+  return a * d - b * c < 0 ? 'miroir' : null;
+}
+
+/**
+ * Les transformations et les types de nœuds que le contrat ne porte pas (lot 5.11c) : miroir ou cisaillement, `scaleFactor`,
+ * proportions d'une contrainte `scale`, texte sur un tracé, groupe de transformation. La forme 15.0 seule les dit ; une valeur neutre
+ * n'avertit pas. Une occurrence de pièce reçoit la perte de son `scaleFactor` à son renvoi (`renvoisDesPieces.ts`).
+ */
+function transformationsNonPortees(node: SceneNode, values: FigmaPropertyBag): ProprieteNonPortee[] {
+  const relevees: ProprieteNonPortee[] = [];
+  const ajouter = (propriete: string, champ: string, manque: string, geste: string): void => {
+    relevees.push({ propriete, champ, manque, geste: `${geste}, ou signalez cette limite au mainteneur du plugin`, seulementEn15: true });
+  };
+
+  const deformation = deformationDe(values.relativeTransform);
+  if (deformation === 'miroir') {
+    ajouter('relativeTransform', 'flip', 'le miroir de ce calque, qui sera rendu à l’endroit', 'Retirez le miroir si le rendu peut s’en passer');
+  } else if (deformation === 'cisaillement') {
+    ajouter('relativeTransform', 'skew', 'l’inclinaison de ce calque, qui sera rendu droit', 'Retirez l’inclinaison si le rendu peut s’en passer');
+  }
+
+  if (typeof values.scaleFactor === 'number' && Math.abs(values.scaleFactor - 1) > BRUIT) {
+    ajouter('scaleFactor', 'scale', 'la mise à l’échelle de ce calque : les tailles du contrat ne valent plus celles du rendu', 'Remettez ce calque à sa taille d’origine si le rendu peut s’en passer');
+  }
+
+  const contraintes = layoutConstraints(node);
+  const parent = (node as { parent?: SceneNode | null }).parent;
+  if ((contraintes?.horizontal === 'scale' || contraintes?.vertical === 'scale') && parent && estPlaceParSesContraintes(parent, node)) {
+    ajouter('constraints', 'constraint scale', 'les proportions de sa contrainte « Scale » : le contrat ne publie que les distances aux bords, en pixels', 'Choisissez une autre contrainte si les proportions peuvent s’en passer');
+  }
+
+  if (node.type === ('TEXT_PATH' as string)) {
+    ajouter('vectorPaths', 'text on path', 'ce texte posé sur un tracé (TEXT_PATH, vectorPaths, textPathStartData), qui sera rendu dans une boîte droite', 'Posez ce texte à plat si le tracé peut s’en passer');
+  }
+  if (node.type === ('TRANSFORM_GROUP' as string)) {
+    ajouter('transformModifiers', 'transform group', 'la répétition, linéaire ou radiale, de ce groupe de transformation (transformModifiers), dont aucune copie n’est publiée', 'Aplatissez ce groupe si les copies peuvent s’en passer');
+  }
   return relevees;
 }
 
