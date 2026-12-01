@@ -1425,7 +1425,13 @@ export function controlerRepository(racine, {
   // reçoit l'identifiant de chaque contrat pour chercher son composant.
   const identifiants = new Map(contrats.map((chemin, rang) => [implementations[rang], identifiantDuContrat(chemin)]));
   let apiPublique;
-  try { apiPublique = adaptateur.lireApiPublique(implementations, racine, identifiants); } catch {
+  // Les pièces du contrat ne sont pas des dépendances du code : l'adaptateur
+  // reçoit leurs identifiants pour les déplier au lieu de les compter.
+  const pieces = new Map(contrats.map((chemin, rang) => [
+    implementations[rang],
+    Object.keys(documents.find((document) => document.chemin === chemin)?.contrat?.pieces ?? {}),
+  ]));
+  try { apiPublique = adaptateur.lireApiPublique(implementations, racine, identifiants, pieces); } catch {
     if (adaptateurAttendu !== "sans-adaptateur") adaptateurAttendu = "casse";
     adaptateur = ADAPTATEUR_VIDE;
     apiPublique = new Map();

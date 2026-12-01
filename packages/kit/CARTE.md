@@ -81,7 +81,7 @@ Ce qui juge un contrat écrit ; `ajv` et `node:fs`.
 - diagnostic-tokens.mjs : références que la source de tokens ne porte pas
 - diagnostic-contrastes.mjs : contraste de chaque couleur contre son fond, en information ; peintures dépliées et rôles par entrée en 15.0
 - diagnostic-architecture.mjs : `tokens.json` jugé par `controlerLIntegriteUcm` et `controlerLeCatalogue`, constats groupés par genre, en information
-- diagnostic-parite.mjs : écart contrat ↔ code : le juger et le dire
+- diagnostic-parite.mjs : écart contrat ↔ code : le juger et le dire, et compter les dépendances attendues (pièces dépliées, maximum entre variants)
 - derogations.mjs : `.ucm/derogations.json` lu depuis son texte, validé, appliqué à des écarts exacts de parité et du code ; `commandeDeDerogation`, `ajouterDerogation`
 - controle-du-code-listes.mjs : familles, propriétés, valeurs neutres, codes, limites et messages du contrôle du code, seule copie
 - controle-du-code.mjs : `preparerControle`, juge un fichier de composant contre son contrat et `tokens.json`, dérogations appliquées

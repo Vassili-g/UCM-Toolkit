@@ -4,11 +4,20 @@
  * Le vérificateur de types résout les membres hérités et les alias d'import.
  * L'adaptateur ne compare que ce que le contrat gouverne : les props qu'il
  * déclare, les BOOLEAN réellement lues et les dépendances composées rendues.
+ *
+ * Les pièces internes se lisent dans le même programme : `<Pièce>Props` se
+ * compare quand une interface ou un alias de ce nom existe dans les fichiers du
+ * programme, exportée ou non ; sinon la pièce n'est pas comparée. Une pièce
+ * du contrat (`pieces` de `lireApiPublique`) ne compte jamais comme une
+ * dépendance : elle se déplie par sa déclaration, que le vérificateur résout à
+ * travers les imports et les ré-exports. Une déclaration introuvable ou hors du
+ * programme rend la pièce non comparée, avec ses dépendances.
  */
 import { existsSync } from "node:fs";
 import { basename, extname, join } from "node:path";
 
 import { codeIdentifier } from "@ucm-kit/core/format";
+import { composesDesPieces, dependancesAttendues } from "@ucm-kit/core/lecteurs";
 import ts from "typescript";
 
 import { lecteurDuCode } from "./usages.mjs";
@@ -201,7 +210,7 @@ function fonctionLocale(symbole) {
  * comme le `composes` global du contrat. Une vue locale est dépliée jusqu'aux
  * composants importés et n'est jamais prise pour une dépendance contractuelle.
  */
-function composantsRendus(fonction, verificateur) {
+function composantsRendus(fonction, verificateur, nomsDePieces = new Set(), piecesIntrouvables = new Set()) {
   const enCours = new Set();
 
   const releverFonction = (fonctionLue) => {
@@ -215,6 +224,16 @@ function composantsRendus(fonction, verificateur) {
   const releverBalise = (balise) => {
     if (!ts.isIdentifier(balise) || !/^[A-Z]/.test(balise.text)) return new Map();
     const symbole = verificateur.getSymbolAtLocation(balise);
+    const alias = Boolean(symbole && symbole.flags & ts.SymbolFlags.Alias);
+    const cible = alias ? verificateur.getAliasedSymbol(symbole) : symbole;
+    const nomDeLaPiece = [alias && cible.getName() !== "default" ? cible.getName() : balise.text, balise.text]
+      .find((nom) => nomsDePieces.has(nom));
+    if (nomDeLaPiece) {
+      const fonctionDeLaPiece = fonctionLocale(cible);
+      if (fonctionDeLaPiece?.body) return releverFonction(fonctionDeLaPiece);
+      piecesIntrouvables.add(nomDeLaPiece);
+      return new Map();
+    }
     const locale = symbole && !(symbole.flags & ts.SymbolFlags.Alias)
       ? fonctionLocale(symbole)
       : null;
@@ -302,16 +321,98 @@ function familleDeType(item) {
   return "autre";
 }
 
+/** Vrai pour une interface ou un alias de type : ce qui peut déclarer une `<Nom>Props`. */
+function estDeclarationDeProps(noeud) {
+  return ts.isInterfaceDeclaration(noeud) || ts.isTypeAliasDeclaration(noeud);
+}
+
+/**
+ * Relève les membres d'une interface de props : type, valeurs littérales,
+ * familles et usage dans `fonction`. Pour une pièce (`usageInconnuSansFonction`),
+ * une fonction absente rend l'usage inconnu, donc « utilisée » : le code que
+ * l'adaptateur ne retrouve pas ne peut pas accuser une prop de n'avoir aucun
+ * effet. L'hôte, lui, est jugé par `fonctionTrouvee`.
+ */
+function relevePropsDeLInterface(noeud, fonction, verificateur, usageInconnuSansFonction = false) {
+  const type = verificateur.getTypeAtLocation(noeud.name);
+  const membres = verificateur.getPropertiesOfType(type);
+  const consommees = propsConsommees(fonction, membres.map((membre) => membre.getName()), verificateur);
+  const inconnu = usageInconnuSansFonction && !fonction;
+  return Object.fromEntries(membres.map((membre) => {
+    const typeMembre = verificateur.getTypeOfSymbolAtLocation(
+      membre,
+      membre.valueDeclaration ?? noeud,
+    );
+    const significatifs = (typeMembre.isUnion() ? typeMembre.types : [typeMembre])
+      .filter((item) => !(item.flags & ts.TypeFlags.Undefined));
+    const estBoolean = significatifs.length > 0 && significatifs.every(
+      (item) => Boolean(item.flags & (ts.TypeFlags.Boolean | ts.TypeFlags.BooleanLiteral)),
+    );
+    // Le texte écrit dans le source ne dit rien d'un alias : `Ton | undefined`
+    // masque autant une union complète qu'une union amputée. La résolution,
+    // elle, rend les littéraux même dérivés d'un `as const`, et ne rend rien
+    // d'un type élargi, donc silence plutôt que faux positif.
+    const valeurs = significatifs.length > 0
+      && significatifs.every((item) => item.isStringLiteral())
+      ? significatifs.map((item) => item.value)
+      : null;
+    return [membre.getName(), {
+      type: estBoolean ? "boolean" : "autre",
+      typescript: verificateur.typeToString(typeMembre),
+      valeurs,
+      familles: significatifs.length > 0
+        ? [...new Set(significatifs.map(familleDeType))].sort()
+        : ["indeterminee"],
+      utilisee: inconnu || consommees.has(membre.getName()),
+    }];
+  }));
+}
+
+/**
+ * Les `<Nom>Props` du programme, hors celle de l'hôte, par nom d'interface :
+ * le fichier de l'hôte d'abord, puis les fichiers du projet qu'il importe. Le
+ * premier nom rencontré l'emporte. La fonction d'une pièce porte le nom de
+ * l'interface sans son suffixe, dans le fichier qui déclare l'interface.
+ */
+function interfacesDeProps(sourceHote, nomHote, programme, verificateur) {
+  const interfaces = {};
+  const sources = [
+    sourceHote,
+    ...programme.getSourceFiles().filter((source) => (
+      source !== sourceHote && !source.isDeclarationFile && !/[\/]node_modules[\/]/.test(source.fileName)
+    )),
+  ];
+  for (const source of sources) {
+    ts.forEachChild(source, (noeud) => {
+      if (!estDeclarationDeProps(noeud)) return;
+      const nom = noeud.name.text;
+      if (nom === nomHote || !nom.endsWith("Props") || nom in interfaces) return;
+      const fonction = trouverFonctionComposant(source, nom.slice(0, -"Props".length));
+      interfaces[nom] = { props: relevePropsDeLInterface(noeud, fonction, verificateur, true), fonctionTrouvee: Boolean(fonction) };
+    });
+  }
+  return interfaces;
+}
+
+/**
+ * Nombre de programmes TypeScript créés par ce module. Un test de lot le lit
+ * pour prouver qu'un appel de `lireApiPublique` n'en crée qu'un seul ; la porte
+ * publique ne l'expose pas.
+ */
+export const mesuresDeLecture = { programmes: 0 };
+
 /**
  * Relève en un seul programme les API publiques des fichiers qui existent.
  * `identifiants` donne l'identifiant du contrat de chaque fichier ; un fichier
- * qu'il ne nomme pas prend son nom de base.
+ * qu'il ne nomme pas prend son nom de base. `pieces` donne les identifiants des
+ * pièces que le contrat de chaque fichier déclare.
  */
-export function lireApiPublique(fichiers, racine, identifiants = new Map()) {
+export function lireApiPublique(fichiers, racine, identifiants = new Map(), pieces = new Map()) {
   const api = new Map();
   const existants = fichiers.filter((fichier) => existsSync(fichier));
   if (existants.length === 0) return api;
 
+  mesuresDeLecture.programmes += 1;
   const programme = ts.createProgram(existants, optionsTypeScript(racine));
   const verificateur = programme.getTypeChecker();
 
@@ -324,49 +425,18 @@ export function lireApiPublique(fichiers, racine, identifiants = new Map()) {
     let props = null;
 
     ts.forEachChild(source, (noeud) => {
-      if (!(ts.isInterfaceDeclaration(noeud) || ts.isTypeAliasDeclaration(noeud))) return;
-      if (noeud.name.text !== attendue) return;
-      const type = verificateur.getTypeAtLocation(noeud.name);
-      const membres = verificateur.getPropertiesOfType(type);
-      const consommees = propsConsommees(
-        fonction,
-        membres.map((membre) => membre.getName()),
-        verificateur,
-      );
-      props = Object.fromEntries(membres.map((membre) => {
-        const typeMembre = verificateur.getTypeOfSymbolAtLocation(
-          membre,
-          membre.valueDeclaration ?? noeud,
-        );
-        const significatifs = (typeMembre.isUnion() ? typeMembre.types : [typeMembre])
-          .filter((item) => !(item.flags & ts.TypeFlags.Undefined));
-        const estBoolean = significatifs.length > 0 && significatifs.every(
-          (item) => Boolean(item.flags & (ts.TypeFlags.Boolean | ts.TypeFlags.BooleanLiteral)),
-        );
-        // Le texte écrit dans le source ne dit rien d'un alias : `Ton | undefined`
-        // masque autant une union complète qu'une union amputée. La résolution,
-        // elle, rend les littéraux même dérivés d'un `as const`, et ne rend rien
-        // d'un type élargi, donc silence plutôt que faux positif.
-        const valeurs = significatifs.length > 0
-          && significatifs.every((item) => item.isStringLiteral())
-          ? significatifs.map((item) => item.value)
-          : null;
-        return [membre.getName(), {
-          type: estBoolean ? "boolean" : "autre",
-          typescript: verificateur.typeToString(typeMembre),
-          valeurs,
-          familles: significatifs.length > 0
-            ? [...new Set(significatifs.map(familleDeType))].sort()
-            : ["indeterminee"],
-          utilisee: consommees.has(membre.getName()),
-        }];
-      }));
+      if (!estDeclarationDeProps(noeud) || noeud.name.text !== attendue) return;
+      props = relevePropsDeLInterface(noeud, fonction, verificateur);
     });
 
+    const piecesIntrouvables = new Set();
+    const composants = composantsRendus(fonction, verificateur, new Set(pieces.get(fichier) ?? []), piecesIntrouvables);
     api.set(fichier, {
       props,
       fonctionTrouvee: Boolean(fonction),
-      composants: composantsRendus(fonction, verificateur),
+      composants,
+      piecesIntrouvables: [...piecesIntrouvables].sort(),
+      interfaces: interfacesDeProps(source, attendue, programme, verificateur),
     });
   }
 
@@ -395,6 +465,63 @@ function verdictDeType(typeContrat, prop) {
   return prop.familles.includes("indeterminee") ? "non-analyse" : "incorrect";
 }
 
+/**
+ * Compare les props qu'un contrat déclare à celles d'une interface relevée.
+ * `prefixe` nomme les props d'une pièce (`Segment.selected`) pour que l'écart
+ * dise de quelle pièce il parle.
+ */
+function comparerLesProps(proprietes, props, prefixe = "") {
+  const declarees = Object.entries(proprietes ?? {});
+  const manquantes = declarees
+    .map(([nom]) => nom)
+    .filter((nom) => !(nom in props))
+    .sort()
+    .map((nom) => `${prefixe}${nom}`);
+  const verdictsDeType = declarees.flatMap(([nom, prop]) => {
+    if (!(nom in props)) return [];
+    const verdict = verdictDeType(prop?.type, props[nom]);
+    return verdict ? [{ verdict, prop: `${prefixe}${nom}`, attendu: prop.type, recu: props[nom].typescript }] : [];
+  });
+  const parProp = (gauche, droite) => gauche.prop.localeCompare(droite.prop);
+  const typesIncorrects = verdictsDeType
+    .filter(({ verdict }) => verdict === "incorrect")
+    .map(({ prop, attendu, recu }) => ({ prop, attendu, recu }))
+    .sort(parProp);
+  const typesNonAnalyses = verdictsDeType
+    .filter(({ verdict }) => verdict === "non-analyse")
+    .map(({ prop, attendu, recu }) => ({ prop, attendu, recu }))
+    .sort(parProp);
+  const booleensNonUtilises = declarees
+    .filter(([nom, prop]) => (
+      nom in props
+      && prop?.type === "boolean"
+      && props[nom].type === "boolean"
+      && props[nom].utilisee !== true
+    ))
+    .map(([nom]) => `${prefixe}${nom}`)
+    .sort();
+  const enums = declarees.filter(([nom, prop]) => (
+    nom in props && prop?.type === "enum" && Array.isArray(prop.values)
+  ));
+  // Une union plus large que le contrat ne se rapporte pas : accepter plus ne
+  // contredit rien, et le dire ferait du contrat un plafond.
+  const valeursNonImplementees = enums
+    .filter(([nom]) => Array.isArray(props[nom].valeurs))
+    .map(([nom, prop]) => ({
+      prop: `${prefixe}${nom}`,
+      valeurs: prop.values.filter((valeur) => !props[nom].valeurs.includes(valeur)),
+    }))
+    .filter(({ valeurs }) => valeurs.length > 0)
+    .sort(parProp);
+  // Le même signal que `booleensNonUtilises`, sur le même relevé : le taire ici
+  // quand on le dit là serait une incohérence, pas une décision.
+  const enumsSansEffet = enums
+    .filter(([nom]) => props[nom].utilisee !== true)
+    .map(([nom, prop]) => ({ prop: `${prefixe}${nom}`, valeurs: [...prop.values] }))
+    .sort(parProp);
+  return { manquantes, typesIncorrects, typesNonAnalyses, valeursNonImplementees, booleensNonUtilises, enumsSansEffet };
+}
+
 /** Compare le contrat au relevé TypeScript, sans rendre le diagnostic. */
 export function ecartsDeParite(contrat, releve, nomInterface, options = {}) {
   const vide = {
@@ -420,80 +547,40 @@ export function ecartsDeParite(contrat, releve, nomInterface, options = {}) {
   if (props === null) return { ...vide, interfaceAbsente: nomInterface };
   if (!fonctionTrouvee) return { ...vide, fonctionAbsente: contrat?.name ?? nomInterface };
 
-  const attendues = new Map();
-  for (const dependance of contrat?.composes ?? []) {
-    if (typeof dependance?.component === "string") {
-      attendues.set(
-        dependance.component,
-        (attendues.get(dependance.component) ?? 0) + 1,
-      );
-    }
-  }
+  const introuvables = new Set(releve.piecesIntrouvables ?? []);
+  // Une pièce introuvable cache ses dépendances : elles ne se comparent pas,
+  // ni manquantes ni en trop.
+  const cachees = introuvables.size > 0
+    ? new Set(composesDesPieces(contrat).map(({ component }) => component))
+    : new Set();
+  const attendues = dependancesAttendues(contrat);
   const compositionsIncorrectes = Array.from(attendues, ([component, attendu]) => ({
     component,
     attendu,
     rendu: composants.get(codeIdentifier(component)) ?? 0,
   }))
-    .filter(({ attendu, rendu }) => rendu !== attendu)
+    .filter(({ component, attendu, rendu }) => rendu !== attendu && !cachees.has(component))
     .sort((gauche, droite) => gauche.component.localeCompare(droite.component));
 
-  const declarees = Object.entries(contrat?.props ?? {});
-  const manquantes = declarees
-    .map(([nom]) => nom)
-    .filter((nom) => !(nom in props))
-    .sort();
-  const verdictsDeType = declarees.flatMap(([nom, prop]) => {
-    if (!(nom in props)) return [];
-    const verdict = verdictDeType(prop?.type, props[nom]);
-    return verdict ? [{ verdict, prop: nom, attendu: prop.type, recu: props[nom].typescript }] : [];
-  });
-  const parProp = (gauche, droite) => gauche.prop.localeCompare(droite.prop);
-  const typesIncorrects = verdictsDeType
-    .filter(({ verdict }) => verdict === "incorrect")
-    .map(({ prop, attendu, recu }) => ({ prop, attendu, recu }))
-    .sort(parProp);
-  const typesNonAnalyses = verdictsDeType
-    .filter(({ verdict }) => verdict === "non-analyse")
-    .map(({ prop, attendu, recu }) => ({ prop, attendu, recu }))
-    .sort(parProp);
-  const booleensNonUtilises = declarees
-    .filter(([nom, prop]) => (
-      nom in props
-      && prop?.type === "boolean"
-      && props[nom].type === "boolean"
-      && props[nom].utilisee !== true
-    ))
-    .map(([nom]) => nom)
-    .sort();
-  const enums = declarees.filter(([nom, prop]) => (
-    nom in props && prop?.type === "enum" && Array.isArray(prop.values)
-  ));
-  // Une union plus large que le contrat ne se rapporte pas : accepter plus ne
-  // contredit rien, et le dire ferait du contrat un plafond.
-  const valeursNonImplementees = enums
-    .filter(([nom]) => Array.isArray(props[nom].valeurs))
-    .map(([nom, prop]) => ({
-      prop: nom,
-      valeurs: prop.values.filter((valeur) => !props[nom].valeurs.includes(valeur)),
-    }))
-    .filter(({ valeurs }) => valeurs.length > 0)
-    .sort((gauche, droite) => gauche.prop.localeCompare(droite.prop));
-  // Le même signal que `booleensNonUtilises`, sur le même relevé : le taire ici
-  // quand on le dit là serait une incohérence, pas une décision.
-  const enumsSansEffet = enums
-    .filter(([nom]) => props[nom].utilisee !== true)
-    .map(([nom, prop]) => ({ prop: nom, valeurs: [...prop.values] }))
-    .sort((gauche, droite) => gauche.prop.localeCompare(droite.prop));
+  const comparaison = comparerLesProps(contrat?.props, props);
+  const pieces = Object.entries(contrat?.pieces ?? {});
+  const piecesNonComparees = [];
+  for (const [cle, entree] of pieces) {
+    const interfacePiece = releve.interfaces?.[`${cle}Props`];
+    if (!interfacePiece || introuvables.has(cle)) {
+      piecesNonComparees.push(cle);
+      continue;
+    }
+    const piece = comparerLesProps(entree?.props, interfacePiece.props, `${cle}.`);
+    for (const genre of Object.keys(piece)) comparaison[genre].push(...piece[genre]);
+  }
 
   return {
     ...vide,
-    manquantes,
-    typesIncorrects,
-    typesNonAnalyses,
-    valeursNonImplementees,
-    booleensNonUtilises,
-    enumsSansEffet,
+    ...comparaison,
     compositionsIncorrectes,
+    // Présent seulement avec des pièces : un contrat 14.0 garde sa forme.
+    ...(pieces.length > 0 ? { piecesNonComparees } : {}),
   };
 }
 

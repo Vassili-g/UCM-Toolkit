@@ -550,11 +550,13 @@ declare module "@ucm-kit/core/lecteurs" {
     /**
      * Relève d'un coup ce que l'adaptateur sait lire des implémentations citées.
      * `identifiants` donne l'identifiant du contrat de chaque implémentation.
+     * `pieces` donne les identifiants des pièces que le contrat de chacune déclare.
      */
     lireApiPublique(
       implementations: readonly string[],
       racine: string,
       identifiants?: ReadonlyMap<string, string>,
+      pieces?: ReadonlyMap<string, readonly string[]>,
     ): Map<string, unknown>;
     /** Le nom que l'API publique de cette implémentation devrait porter, d'après l'identifiant de son contrat. */
     nomInterfaceAttendue(implementation: string, identifiant?: string): string | null;
@@ -772,6 +774,12 @@ declare module "@ucm-kit/core/lecteurs" {
     /** Props enum déclarées et jamais lues ; `valeurs` sert au message. */
     enumsSansEffet: Array<{ prop: string; valeurs: string[] }>;
     compositionsIncorrectes: Array<{ component: string; attendu: number; rendu: number }>;
+    /**
+     * Pièces dont le code ne déclare aucune interface `<Pièce>Props` : elles ne
+     * sont pas comparées, ce qui n'est pas un écart. Présent seulement quand le
+     * contrat porte des pièces.
+     */
+    piecesNonComparees?: string[];
   }
 
   /**
@@ -1104,6 +1112,13 @@ declare module "@ucm-kit/core/lecteurs" {
 
   /** Le rappel du terminal, ou `null` sans écart. */
   export function resumeTerminalArchitecture(architecture: ArchitectureDesTokens | null): string | null;
+
+  /**
+   * Les dépendances que le code doit rendre, par composant : les entrées de
+   * `composes`, ou, avec des pièces, le maximum entre variants des dépendances
+   * de la vue effective, pièces dépliées.
+   */
+  export function dependancesAttendues(contrat: unknown): Map<string, number>;
 
   /** Ce relevé de parité porte-t-il un écart ? */
   export function pariteEnEcart(ecarts: EcartsDeParite): boolean;
