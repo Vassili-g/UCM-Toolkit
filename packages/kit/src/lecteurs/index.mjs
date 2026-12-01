@@ -178,6 +178,7 @@ export {
   pariteEnEcart,
   ecartsIdentifiesDeParite,
   aUnEcartDeParite,
+  dependancesAttendues,
   sectionEcartsDeParite,
   resumeTerminalEcartsDeParite,
 } from "./diagnostic-parite.mjs";

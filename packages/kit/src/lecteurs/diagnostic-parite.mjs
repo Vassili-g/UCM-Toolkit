@@ -3,9 +3,56 @@
  * stack et reste dans l'adaptateur ; le noyau ne connaît que la forme du relevé.
  */
 import { libelleNombre, rendreDiagnostic } from "./diagnostic-markdown.mjs";
+import { resoudreVueDuVariant } from "./variant-views.mjs";
 import { TYPES_D_ALERTE } from "@ucm-kit/core/referentiel";
 
 const GLYPHES = Object.fromEntries(TYPES_D_ALERTE.map(({ id, texte }) => [id, texte]));
+
+/** Ajoute à `compte` les dépendances nommées de `liste`, une par entrée. */
+function compterLesDependances(compte, liste) {
+  for (const dependance of Array.isArray(liste) ? liste : []) {
+    if (typeof dependance?.component === "string") {
+      compte.set(dependance.component, (compte.get(dependance.component) ?? 0) + 1);
+    }
+  }
+  return compte;
+}
+
+/** Dépendances d'une occurrence résolue et de toutes les pièces qu'elle déplie. */
+function compterUneResolution(compte, resolution) {
+  if (!resolution || resolution.nonResolu) return compte;
+  compterLesDependances(compte, resolution.vue?.composes);
+  for (const piece of resolution.pieces ?? []) compterUneResolution(compte, piece.resolution);
+  return compte;
+}
+
+/**
+ * Les dépendances que le code doit rendre, par composant (§2.8, F27).
+ *
+ * Sans pièces, c'est le comptage des entrées de `composes`. Avec des pièces,
+ * chaque variant de l'hôte compte les dépendances de sa vue effective, pièces
+ * dépliées : une pièce posée deux fois compte deux fois ses dépendances, et
+ * seule la variante qu'un renvoi cite est lue. Le contrat garde, composant par
+ * composant, le maximum entre variants, jamais la somme.
+ */
+export function dependancesAttendues(contrat) {
+  const variants = Array.isArray(contrat?.variants) ? contrat.variants : [];
+  const aDesPieces = contrat?.pieces && typeof contrat.pieces === "object" && Object.keys(contrat.pieces).length > 0;
+  if (!aDesPieces || variants.length === 0) return compterLesDependances(new Map(), contrat?.composes);
+
+  const maximum = new Map();
+  for (const variant of variants) {
+    let compte;
+    try {
+      compte = compterUneResolution(new Map(), resoudreVueDuVariant(contrat, variant));
+    } catch {
+      // Une pile refusée (cycle, profondeur) l'est déjà par la validation du contrat.
+      continue;
+    }
+    for (const [composant, nombre] of compte) maximum.set(composant, Math.max(maximum.get(composant) ?? 0, nombre));
+  }
+  return maximum;
+}
 
 /**
  * Ce relevé de parité porte-t-il un écart ?
@@ -33,6 +80,11 @@ export function pariteEnEcart(ecarts) {
     || ecarts.compositionsIncorrectes.length > 0;
 }
 
+/** Les pièces que le code ne déclare pas : elles ne sont pas comparées, et ce n'est pas un écart. */
+function piecesNonComparees(parite) {
+  return parite.piecesNonComparees ?? [];
+}
+
 /** Vrai si une implémentation existante porte un écart contrat ↔ code. */
 export function aUnEcartDeParite(bilan) {
   return pariteEnEcart(bilan.parite);
@@ -58,7 +110,13 @@ export function sectionEcartsDeParite(bilans) {
       title: `Le code est en retard sur le contrat : \`${bilan.fichier}\``,
       summary: "Le contrat est valide. C'est l'implémentation qui ne le suit pas encore.",
       detailsTitle: "Écarts détectés",
-      details: ecartsIdentifiesDeParite(bilan.parite).map(({ texte }) => texte),
+      details: [
+        ...ecartsIdentifiesDeParite(bilan.parite).map(({ texte }) => texte),
+        ...piecesNonComparees(bilan.parite).map((piece) => (
+          // Texte provisoire, à valider par le mainteneur.
+          `La pièce \`${piece}\` n'est pas comparée : le code ne déclare pas d'interface \`${piece}Props\`.`
+        )),
+      ],
       action: bilan.parite.fonctionAbsente
         ? "Un développeur doit nommer la fonction comme le fichier ou l'exporter par défaut."
         : "Un développeur doit mettre à jour l'API ou le rendu du composant pour suivre le contrat.",

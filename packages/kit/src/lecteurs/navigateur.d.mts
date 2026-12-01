@@ -84,6 +84,7 @@ declare module "@ucm-kit/core/lecteurs/navigateur" {
     resumeTerminalContrastes,
     pariteEnEcart,
     ecartsIdentifiesDeParite,
+    dependancesAttendues,
     aUnEcartDeParite,
     sectionEcartsDeParite,
     resumeTerminalEcartsDeParite,

@@ -24,6 +24,6 @@ export { libelleNombre, rendreDiagnostic } from "./diagnostic-markdown.mjs";
 export { bilanEstBloquant, enteteDuVerdict, verdictDeLaDemande, ETATS_DE_COMPOSANT, TEXTES_DES_ETATS } from "./verdict-bilan.mjs";
 export { sectionTokensManquants, resumeTerminalTokensManquants } from "./diagnostic-tokens.mjs";
 export { constatsDesContrastes, sectionContrastes, resumeTerminalContrastes } from "./diagnostic-contrastes.mjs";
-export { pariteEnEcart, ecartsIdentifiesDeParite, aUnEcartDeParite, sectionEcartsDeParite, resumeTerminalEcartsDeParite } from "./diagnostic-parite.mjs";
+export { pariteEnEcart, ecartsIdentifiesDeParite, aUnEcartDeParite, dependancesAttendues, sectionEcartsDeParite, resumeTerminalEcartsDeParite } from "./diagnostic-parite.mjs";
 export { CHEMIN_DES_DEROGATIONS, lireDerogations, appliquerDerogations, coordonneesDuGenre, commandeDeDerogation, ajouterDerogation } from "./derogations.mjs";
 export { repartirEchecs, diagnosticEchecsDeTests, resumeTerminalEchecsDeTests } from "./diagnostic-tests.mjs";

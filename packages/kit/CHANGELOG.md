@@ -5,6 +5,15 @@ Ce journal note chaque changement de `@ucm-kit/core/modules`, la seule porte du 
 Une entrée a un genre (`ajout`, `déprécié` ou `rupture`), nomme les noms touchés entre accents graves, dit le geste à faire dans un module, et se termine par « Décidé par ... ». Les règles sont dans `invariants/versionnage.md`.
 
 
+## 0.18.21
+
+### ajout
+
+- La prise `@ucm-kit/core/modules` ne change pas.
+- `dependancesAttendues`, de `@ucm-kit/core/lecteurs`, donne les dépendances que le code doit rendre. Avec des pièces, elle compte les occurrences dans la vue effective de chaque variant de l'hôte, pièces dépliées, et garde le maximum entre variants. L'adaptateur TypeScript s'en sert pour comparer les dépendances, et pour comparer `<Pièce>Props` quand le code la déclare. Le relevé de parité gagne `piecesNonComparees` pour les autres pièces. `lireApiPublique` d'un adaptateur reçoit en quatrième paramètre les identifiants des pièces de chaque contrat : une pièce n'est jamais une dépendance du code, elle se déplie par sa déclaration. Geste dans un module : aucun.
+
+Décidé par le mainteneur (P22, lot 7.1).
+
 ## 0.18.20
 
 ### ajout

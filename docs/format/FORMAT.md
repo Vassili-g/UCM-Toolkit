@@ -168,6 +168,8 @@ La boîte du slot s'applique après la résolution du contenu. Le fond d'une pei
 
 Chaque pièce se valide aussi comme un contrat 14.0, contre ses propres icônes, avec les catalogues de la racine. `clesRepeteesDuTexte` lit une clé répétée dans le texte, avant `JSON.parse` (point 13). Le graphe des contrats rend le point 7 d'une source vers une dépendance par `refusDuGrapheDesContrats`, et le dit aussi dans `validerGrapheDesContrats`.
 
+La parité compte les dépendances par occurrence dans la vue effective de chaque variant de l'hôte, pièces dépliées, et garde le maximum entre variants (`dependancesAttendues`). Elle compare `<Pièce>Props` quand le code la déclare, exportée ou non. Sinon la pièce n'est pas comparée : le relevé la nomme dans `piecesNonComparees`, sans écart.
+
 ### 1. Props
 
 Traduire chaque propriété : `VARIANT` → enum, `BOOLEAN` → boolean, `TEXT` →

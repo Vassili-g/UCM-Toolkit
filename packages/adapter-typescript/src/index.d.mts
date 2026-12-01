@@ -72,6 +72,7 @@ export function lireApiPublique(
   fichiers: readonly string[],
   racine: string,
   identifiants?: ReadonlyMap<string, string>,
+  pieces?: ReadonlyMap<string, readonly string[]>,
 ): Map<string, unknown>;
 export function ecartsDeParite(
   contrat: unknown,
