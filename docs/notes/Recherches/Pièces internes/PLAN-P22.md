@@ -208,7 +208,7 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
 
 ## Étape 5. Moteur du socle
 
-- [ ] 5.1 Analyse de chaque pièce avec les ressources de l'hôte (F24, F42).
+- [x] 5.1 Analyse de chaque pièce avec les ressources de l'hôte (F24, F42). (4161fc50)
   - Objectif : `calculerLAnalyse` analyse l'hôte puis chaque pièce dans l'ordre de première rencontre, variantes non posées comprises ; l'index des règles, l'index des variables et la carte des maîtres se partagent ; la page de chaque pièce se charge par le chemin existant ; le budget d'Architect compte les variants des pièces, et une pièce coupée rend l'analyse `partielle`.
   - Fichiers : `packages/plugin-socle/src/composant/analyse/resultat.ts`, `contract/budget.ts`, `contract/exportComponent.ts`.
   - Tests d'abord : `packages/plugin-exporter/tests/budgetEtAnnulation.test.ts` reçoit une pièce dont les variants dépassent le budget ; une pièce rangée sur une autre page se lit après `loadAsync`.
