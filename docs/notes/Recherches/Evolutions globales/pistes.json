@@ -755,7 +755,7 @@
         "P19"
       ],
       "complexite": "l",
-      "raisonComplexite": "XL si les noms de Supernova doivent être reproduits (J0). Neuf lots touchent le socle, l'Exporter, Architect, le kit et la CLI, avec une extension du format de tokens et une publication des trois paquets. Les réponses du développeur Jenkins retirent le lot de conversion (J3), ou ajoutent un lot de forge (J1), une destination par artefact (J7), un export des styles (J9) ou trois à quatre lots pour reproduire les noms de Supernova (J0).",
+      "raisonComplexite": "Taille xl si les noms de Supernova doivent être reproduits (J0). Neuf lots touchent le socle, l'Exporter, Architect, le kit et la CLI, avec une extension du format de tokens et une publication des trois paquets. Les réponses du développeur Jenkins retirent le lot de conversion (J3), ou ajoutent un lot de forge (J1), une destination par artefact (J7), un export des styles (J9) ou trois à quatre lots pour reproduire les noms de Supernova (J0).",
       "coutHumain": "Obtenir du développeur Jenkins les cinq fichiers que la recherche liste (script du job, entrée et sortie actuelles, configuration Style Dictionary, réglages de l'exporteur Supernova, noms cités par le code), les ranger dans `_local/`, exporter le même fichier Figma en téléchargement local pour la comparaison, répondre à Q1 à Q10 et faire répondre J0 à J9, puis réexporter les tokens depuis Figma pour la recette.",
       "porteur": "mainteneur",
       "promesse": "C",
