@@ -551,6 +551,24 @@ contraste porte la même clé de variable qu’une carte visible de cette
 section, la carte indique le nombre de mesures bloquées. La limite revient
 dans Informations si le designer ignore cette carte.
 
+**Couleurs d'une pièce (C87).** Le maître d'une pièce porte souvent un gris
+d'aperçu que chaque occurrence repeint. Architect juge chaque couleur du maître
+comme l'Exporter (forme 15.0, §2.7), par emplacement : le layer, le champ
+(fill ou stroke) et l'indice de la peinture, sur toutes les variantes du set.
+Une couleur liée à un token du composant hôte est réelle. Une couleur que
+chaque occurrence qui montre la variante repeint est d'aperçu, et n'a aucun
+constat. Les autres, dans un fichier UCM, reçoivent un constat C87 : un par
+variante, layer, champ et indice, sans correction et sans blocage de l'export.
+Une occurrence qui atteint la variante sans repeindre l'emplacement laisse voir
+la couleur du maître : l'emplacement garde son constat. La carte nomme la
+pièce, la variante, le layer et le champ, puis demande de relier la couleur à un
+token de l'hôte ou de la remplacer dans chaque instance qui affiche la variante ;
+une couleur liée à un style ou au token d'un autre composant le dit. Le moteur
+rend le verdict, le relevé de chaque pièce rend le layer et l'indice : un layer
+ou une liaison que le relevé n'a pas lus ne donne aucun constat. Un fichier qui
+ne suit pas l'architecture UCM n'a pas de dossier des composants désigné : le
+plugin n'y signale rien.
+
 ## Préparation
 
 Une préparation propose les variables `components` qu'un composant devrait

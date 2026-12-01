@@ -90,6 +90,10 @@ export const EXCLUSIONS: Readonly<Record<string, GroupeExclu[]>> = {
       noms: ["calquesDuReleve"],
     },
     {
+      motif: "Jugement des couleurs du maître d'une pièce, appelé par l'analyse d'Architect et par l'Exporter ; la page montre ses constats par leur code C87.",
+      noms: ["constatsDesCouleursDesPieces", "verdictDeLaCouleur", "DOSSIER_DES_COMPOSANTS_UCM"],
+    },
+    {
       motif: "Conversion d'un `tokens.json` en catalogue, appelée par `ucm check` avant les contrôles que la page montre par leurs codes.",
       noms: ["catalogueDepuisTokens"],
     },

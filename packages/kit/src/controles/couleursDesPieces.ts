@@ -1,0 +1,114 @@
+/**
+ * Les couleurs du maître d'une pièce (forme 15.0, §2.7, décision D2 ; F13 à F15, F17, F30). Le cœur du verdict et le constat C87 y vivent :
+ * l'Exporter et Architect jugent un emplacement par la même fonction.
+ *
+ * Un emplacement est le chemin d'un calque du maître, un champ (`fills` ou `strokes`) et l'indice de la peinture. Son verdict :
+ * - réelle : le token est du composant hôte (`estUnTokenDuComposantHote`, dossier des composants désigné) ;
+ * - aperçu : le token n'est pas du composant, au moins une occurrence montre la variante, et chacune repeint l'emplacement ;
+ * - anomalie : tout autre cas, dans un dossier désigné. Sans dossier (F17), seul le remplacement compte : les autres emplacements
+ *   restent réels, comme en 14.0.
+ *
+ * Qui montre une variante et qui repeint un emplacement se lit sur les occurrences, hors du relevé : le moteur de l'exporteur le sait
+ * (`jugementDesCouleurs.ts` du socle). Architect lui demande les verdicts, puis `constatsDesCouleursDesPieces` les joint au relevé pour
+ * dire le layer, le champ et l'indice. Seule l'anomalie reçoit un constat, un par emplacement et par variante : Architect est le seul
+ * plugin à la signaler (P33).
+ */
+import { joinTokenPath } from '../format/chemins-de-tokens.js';
+import type { COLLECTIONS } from '../referentiel/architecture.js';
+import type { Constat } from './constat.js';
+import { estUnTokenDuComposantHote } from './nommage.js';
+import type { LayerLu, LiaisonLue, ReleveDeComposant } from './releve.js';
+
+/** Le dossier des composants d'un fichier qui suit l'architecture UCM : la collection `components`. */
+export const DOSSIER_DES_COMPOSANTS_UCM = 'components' satisfies (typeof COLLECTIONS)[number];
+
+export type VerdictDeCouleur = 'reelle' | 'apercu' | 'anomalie';
+
+/** Une occurrence qui peut montrer la variante, avec ce qu'elle repeint. */
+export interface OccurrenceAffichante {
+  /** Par emplacement (clé opaque du jugeur) où la feuille de l'occurrence diffère de celle du maître : les tokens que l'occurrence y pose. */
+  readonly repeints: ReadonlyMap<string, ReadonlySet<string>>;
+}
+
+export interface QuestionDeVerdict {
+  /** Le token de l'emplacement, sous sa forme publiée (`components.lanternon.color.fond`). */
+  readonly token: string;
+  /** Le nom du composant hôte, propriétaire des tokens de la pièce. */
+  readonly hote: string;
+  /** Le dossier des composants. Absent : fichier libre sans dossier désigné. */
+  readonly dossier: string | undefined;
+  /** La clé de l'emplacement, la même que celle des `repeints`. */
+  readonly emplacement: string;
+  /** Les occurrences qui peuvent montrer la variante de l'emplacement. */
+  readonly affichantes: readonly OccurrenceAffichante[];
+}
+
+/** Le verdict d'une couleur à un emplacement du maître. L'Exporter et Architect n'en ont pas d'autre. */
+export function verdictDeLaCouleur({ token, hote, dossier, emplacement, affichantes }: QuestionDeVerdict): VerdictDeCouleur {
+  if (estUnTokenDuComposantHote(token, hote, dossier)) return 'reelle';
+  const repeint = affichantes.length > 0 && affichantes.every(({ repeints }) => {
+    const pose = repeints.get(emplacement);
+    return pose !== undefined && !pose.has(token);
+  });
+  if (repeint) return 'apercu';
+  return dossier === undefined ? 'reelle' : 'anomalie';
+}
+
+/** Le verdict d'une couleur d'une variante de pièce, tel que le moteur le rend. */
+export interface CouleurDePieceJugee {
+  /** `nodeId` de la variante du maître de la pièce. */
+  readonly variant: string;
+  /** Les identifiants des calques de cette variante qui portent la couleur à ce chemin. */
+  readonly noeuds: readonly string[];
+  readonly champ: 'fills' | 'strokes';
+  /** Nom nu du token, sans accolades. */
+  readonly token: string;
+  readonly verdict: VerdictDeCouleur;
+}
+
+/** Vrai quand le chemin du token est dans le dossier des composants (`components.autre.color.fond`). */
+function estDansLeDossier(token: string, dossier: string): boolean {
+  const segments = token.split('.');
+  const dossiers = dossier.split(/[./]/);
+  return segments.length > dossiers.length && dossiers.every((segment, rang) => segment.toLowerCase() === segments[rang].toLowerCase());
+}
+
+function origineDe(liaison: LiaisonLue, token: string, dossier: string): 'style' | 'autre-composant' | 'sans-token' {
+  if (liaison.provenance === 'style') return 'style';
+  return estDansLeDossier(token, dossier) ? 'autre-composant' : 'sans-token';
+}
+
+/**
+ * Les constats C87 d'une pièce : un par variante, calque, champ et indice dont la couleur est jugée en anomalie. Le calque se retrouve
+ * par son identifiant dans le maître relevé de la pièce, l'indice par la liaison dont le token est celui du verdict. Un calque ou une
+ * liaison que le relevé n'a pas lus ne fabrique aucun constat. Sans dossier désigné, aucun constat : seul le remplacement compte (F17).
+ */
+export function constatsDesCouleursDesPieces(releve: ReleveDeComposant, couleurs: readonly CouleurDePieceJugee[], dossier: string | undefined): Constat[] {
+  if (dossier === undefined) return [];
+  const constats = new Map<string, Constat>();
+  for (const couleur of couleurs) {
+    if (couleur.verdict !== 'anomalie') continue;
+    const piece = (releve.wrappers ?? []).find((wrapper) => wrapper.variants.some(({ id }) => id === couleur.variant));
+    const variante = piece?.variants.find(({ id }) => id === couleur.variant);
+    if (!piece || !variante) continue;
+    const layers = new Map<string, LayerLu>((variante.layers ?? []).map((layer) => [layer.id, layer]));
+    for (const noeud of couleur.noeuds) {
+      const layer = layers.get(noeud);
+      if (!layer) continue;
+      for (const liaison of layer.liaisons) {
+        if (liaison.surcharge || liaison.champ !== couleur.champ || liaison.illisible || liaison.indice === undefined) continue;
+        if (joinTokenPath(liaison.variable.collection, liaison.variable.nom) !== couleur.token) continue;
+        const identifiant = `C87:${variante.id}:${layer.id}:${couleur.champ}:${liaison.indice}`;
+        if (constats.has(identifiant)) continue;
+        constats.set(identifiant, {
+          id: identifiant, code: 'C87', type: 'corriger', famille: 'liaisons', variants: [], layers: [layer.id],
+          faits: {
+            piece: piece.nom, hote: releve.jeu.nom, variante: variante.nom, calque: layer.nom, champ: couleur.champ, indice: liaison.indice,
+            token: couleur.token, origine: origineDe(liaison, couleur.token, dossier),
+          },
+        });
+      }
+    }
+  }
+  return [...constats.values()];
+}
