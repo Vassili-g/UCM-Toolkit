@@ -1,3 +1,5 @@
+import { codeIdentifier } from "@ucm-kit/core/format";
+
 /** Produit le type discriminé des combinaisons d'enums réellement exportées. */
 export function typeVariantesExactes(composant, nomsEnums, variants) {
   const combinaisons = [];
@@ -30,4 +32,39 @@ export function typeVariantesExactes(composant, nomsEnums, variants) {
 export function nomsEnumsDeVariantes(nomsEnums, axes) {
   const axesPublies = new Set(Array.isArray(axes) ? axes : []);
   return nomsEnums.filter((nom) => axesPublies.has(nom));
+}
+
+/** Premier nom libre : le nom donné, sinon le plus petit suffixe entier à partir de 2. Le nom choisi entre dans `pris`. */
+export function nomLibre(nom, pris) {
+  let candidat = nom;
+  for (let rang = 2; pris.has(candidat); rang += 1) candidat = `${nom}${rang}`;
+  pris.add(candidat);
+  return candidat;
+}
+
+/** Type TypeScript d'une prop publique, ou `null` quand le contrat ne dit pas son type de valeur. */
+function typeDeLaProp(composant, nom, prop) {
+  if (prop?.type === "boolean") return "boolean";
+  if (prop?.type === "string" || prop?.type === "icon") return "string";
+  if (prop?.type === "enum" && Array.isArray(prop.values) && prop.values.length > 0
+    && prop.values.every((valeur) => typeof valeur === "string")) {
+    return codeIdentifier(`${composant} ${nom}`);
+  }
+  return null;
+}
+
+/**
+ * `<Hôte>Props` d'un contrat qui pose des pièces : une clé préfixée d'une
+ * instance exposée (`segment2Selected`) y est son propre membre. Un contrat sans
+ * `pieces` n'a pas cette interface, pour que sa sortie reste celle de la 14.0.
+ */
+export function typePropsDeLHote(composant, contrat) {
+  if (Object.keys(contrat?.pieces ?? {}).length === 0) return null;
+  const membres = Object.entries(contrat?.props ?? {})
+    .map(([nom, prop]) => [nom, typeDeLaProp(composant, nom, prop)])
+    .filter(([, type]) => type !== null)
+    .map(([nom, type]) => `  ${/^[A-Za-z_$][\w$]*$/.test(nom) ? nom : JSON.stringify(nom)}?: ${type};`);
+  if (membres.length === 0) return null;
+  return `/** Props publiques de l'hôte, dont les props exposées de ses pièces. */\n`
+    + `export interface ${composant}Props {\n${membres.join("\n")}\n}`;
 }

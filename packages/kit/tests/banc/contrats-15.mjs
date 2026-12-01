@@ -290,12 +290,71 @@ export function contratSigne15() {
   });
 }
 
+/**
+ * `Etagere` pose `.Segment` (axes `Position` et `Size`) et `.Badge` (axe `Size`),
+ * et porte aussi son propre axe `Size` : les trois unions de `Size` doivent
+ * recevoir trois noms distincts. Aucune prop n'est exposée.
+ */
+export function contratAxesDePieces15() {
+  return contrat15({
+    name: "Etagere",
+    props: { size: { type: "enum", values: ["petit", "grand"], default: "petit" } },
+    viewStructures: {
+      h: boite([slotPiece("segment", undefined, "Segment"), slotPiece("badge", undefined, "Badge")]),
+      s: boite(),
+      b: boite(),
+    },
+    variantViews: { h: { structure: "h" }, s: { structure: "s" }, b: { structure: "b" } },
+    variants: [
+      variante("1:1", { size: "petit" }, "h", {
+        pieces: [
+          renvoi(["segment"], "1:2", "2:1", "s"),
+          renvoi(["badge"], "1:3", "3:1", "b"),
+        ],
+      }),
+      variante("1:4", { size: "grand" }, "h", {
+        pieces: [
+          renvoi(["segment"], "1:5", "2:1", "s"),
+          renvoi(["badge"], "1:6", "3:1", "b"),
+        ],
+      }),
+    ],
+    structure: { view: "h", variantAxes: ["size"] },
+    pieces: {
+      Segment: entree(
+        ".Segment",
+        "2:0",
+        { view: "s", variantAxes: ["position", "size"] },
+        [
+          variante("2:1", { position: "Start", size: "sm" }, "s"),
+          variante("2:2", { position: "Middle", size: "lg" }, "s"),
+          variante("2:3", { position: "End", size: "sm" }, "s"),
+        ],
+        {
+          props: {
+            position: { type: "enum", values: ["Start", "Middle", "End"] },
+            size: { type: "enum", values: ["sm", "lg"] },
+          },
+        },
+      ),
+      Badge: entree(
+        ".Badge",
+        "3:0",
+        { view: "b", variantAxes: ["size"] },
+        [variante("3:1", { size: "s" }, "b"), variante("3:2", { size: "m" }, "b")],
+        { props: { size: { type: "enum", values: ["s", "m"] } } },
+      ),
+    },
+  });
+}
+
 /** Les contrats de base des mutations, par nom. */
 export const BASES_15 = {
   base: contratDeBase15,
   echantillon: contratAvecEchantillon15,
   imbrique: contratImbrique15,
   riche: contratRiche15,
+  axes: contratAxesDePieces15,
 };
 
 /** Une perte regroupée de pièce dont seules deux variantes portent le slot texte. */
