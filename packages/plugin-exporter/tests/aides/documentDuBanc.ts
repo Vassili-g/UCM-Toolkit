@@ -8,6 +8,7 @@ import { oublierLIndexDuDocument } from 'ucm-plugin-socle/src/composant/contract
 import { assemblerEn15, type OptionsDAssemblage } from 'ucm-plugin-socle/src/composant/contract/assemblageDesPieces';
 import { publierLeContrat } from 'ucm-plugin-socle/src/composant/contract/publication';
 import { CONTRACT_VERSION } from '@ucm-kit/core/format';
+import { champsInvalidesDuContrat, refusDesPieces, valideurDeSchema } from '@ucm-kit/core/lecteurs';
 import { generer, tirerSpec } from '../../../plugin-socle/tests/generateur/generateur';
 import { doubleDuDocument } from '../../../plugin-socle/tests/generateur/double';
 import { calqueDe, poserUnCalque } from '../../../plugin-socle/tests/generateur/capacites';
@@ -89,6 +90,16 @@ export async function assemblerLeDocument(doc: DocumentGenere, options?: Options
     const republie = JSON.parse((await publierLeContrat(interne, async () => {}, () => {})).content);
     return { interne, contrat, republie, contrat15: JSON.parse(JSON.stringify(assemble)) };
   });
+}
+
+/** Le contrat 15.0 d'un document, déjà relu comme un fichier, après les trois contrôles du kit : le schéma 15.0 explicite, les refus des pièces et les champs du contrat. */
+export async function assemblerEnVerifiant(doc: DocumentGenere, dessin: string) {
+  const resultat = await assemblerLeDocument(doc);
+  const valide = valideurDeSchema('15.0');
+  assert.equal(valide(resultat.contrat15), true, `${dessin} : ${JSON.stringify((valide as unknown as { errors?: unknown[] }).errors?.slice(0, 3))}`);
+  assert.deepEqual(refusDesPieces(resultat.contrat15), [], dessin);
+  assert.deepEqual(champsInvalidesDuContrat(resultat.contrat15), [], dessin);
+  return resultat;
 }
 
 const VOIR = 'Voir#1:0';

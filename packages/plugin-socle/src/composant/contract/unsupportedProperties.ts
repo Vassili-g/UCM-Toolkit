@@ -83,7 +83,89 @@ type ProprieteNonPortee = {
    * ligne par racine.
    */
   pourLesVariants?: PointACorriger;
+  /** La propriété de l'API Figma que le constat nomme : la forme 15.0 la publie dans `figma.property`. */
+  propriete?: string;
+  /** Vrai quand seule la forme 15.0 dit cette perte : la 14.0 ne la publie pas. */
+  seulementEn15?: true;
 };
+
+type ReglageDeContour = {
+  propriete: string;
+  champ: string;
+  /** Vrai quand le réglage ne change le rendu qu'avec un stroke visible. */
+  surContour: boolean;
+  /** Vrai quand la valeur lue s'écarte de ce que Figma rend sans réglage. */
+  nonNeutre: (valeur: unknown) => boolean;
+  manque: string;
+  geste: string;
+  titre: string;
+  impact: string;
+  action: string;
+};
+
+/** Les réglages de stroke et de coin que le contrat ne porte pas, avec le texte que le designer lit. */
+const REGLAGES_DE_CONTOUR: readonly ReglageDeContour[] = [
+  {
+    propriete: 'strokeCap', champ: 'stroke cap', surContour: true,
+    nonNeutre: (valeur) => estMixed(valeur) || (typeof valeur === 'string' && valeur !== 'NONE'),
+    manque: 'la forme des extrémités de son stroke, qui seront rendues droites',
+    geste: 'Repassez les extrémités du stroke sur « None » si leur forme n’est pas nécessaire, ou signalez cette limite au mainteneur du plugin',
+    titre: 'stroke : la forme des extrémités n’est pas prise en charge.',
+    impact: 'Le contrat ne transmettra pas la forme des extrémités de ces strokes.',
+    action: 'Si cette forme est nécessaire, signalez cette limite au mainteneur du plugin. '
+      + 'Sinon, choisissez « None » pour les extrémités de chaque variant concerné, puis réexportez.',
+  },
+  {
+    propriete: 'strokeJoin', champ: 'stroke join', surContour: true,
+    nonNeutre: (valeur) => estMixed(valeur) || (typeof valeur === 'string' && valeur !== 'MITER'),
+    manque: 'la forme des angles de son stroke, qui seront rendus à angle vif',
+    geste: 'Repassez les angles du stroke sur « Miter » si leur forme n’est pas nécessaire, ou signalez cette limite au mainteneur du plugin',
+    titre: 'stroke : la forme des angles n’est pas prise en charge.',
+    impact: 'Le contrat ne transmettra pas la forme des angles de ces strokes.',
+    action: 'Si cette forme est nécessaire, signalez cette limite au mainteneur du plugin. '
+      + 'Sinon, choisissez « Miter » pour les angles de chaque variant concerné, puis réexportez.',
+  },
+  {
+    propriete: 'strokeMiterLimit', champ: 'miter limit', surContour: true,
+    nonNeutre: (valeur) => estMixed(valeur) || (typeof valeur === 'number' && valeur !== 4),
+    manque: 'la limite de pointe de son stroke, qui sera rendue à sa valeur par défaut',
+    geste: 'Remettez la limite de pointe à 4 si elle n’est pas nécessaire, ou signalez cette limite au mainteneur du plugin',
+    titre: 'stroke : la limite de pointe n’est pas prise en charge.',
+    impact: 'Le contrat ne transmettra pas la limite de pointe de ces strokes.',
+    action: 'Si cette limite est nécessaire, signalez-la au mainteneur du plugin. '
+      + 'Sinon, remettez-la à 4 dans chaque variant concerné, puis réexportez.',
+  },
+  {
+    propriete: 'variableWidthStrokeProperties', champ: 'variable width', surContour: true,
+    nonNeutre: (valeur) => valeur !== null && valeur !== undefined,
+    manque: 'la largeur variable de son stroke, qui sera rendue constante',
+    geste: 'Repassez ce stroke en largeur constante si la largeur variable n’est pas nécessaire, ou signalez cette limite au mainteneur du plugin',
+    titre: 'stroke : la largeur variable n’est pas prise en charge.',
+    impact: 'Le contrat ne transmettra pas la largeur variable de ces strokes.',
+    action: 'Si cette largeur est nécessaire, signalez cette limite au mainteneur du plugin. '
+      + 'Sinon, choisissez une largeur constante dans chaque variant concerné, puis réexportez.',
+  },
+  {
+    propriete: 'complexStrokeProperties', champ: 'stroke style', surContour: true,
+    nonNeutre: (valeur) => typeof valeur === 'object' && valeur !== null && (valeur as { type?: unknown }).type !== 'BASIC',
+    manque: 'le style dynamique ou le pinceau de son stroke, qui sera rendu en trait uni',
+    geste: 'Repassez ce stroke en trait uni si son style n’est pas nécessaire, ou signalez cette limite au mainteneur du plugin',
+    titre: 'stroke : le style dynamique ou le pinceau n’est pas pris en charge.',
+    impact: 'Le contrat ne transmettra pas le style de ces strokes.',
+    action: 'Si ce style est nécessaire, signalez cette limite au mainteneur du plugin. '
+      + 'Sinon, choisissez un trait uni dans chaque variant concerné, puis réexportez.',
+  },
+  {
+    propriete: 'cornerSmoothing', champ: 'corner smoothing', surContour: false,
+    nonNeutre: (valeur) => estMixed(valeur) || (typeof valeur === 'number' && valeur > 0),
+    manque: 'le lissage de ses angles, qui sera rendu en arrondi simple',
+    geste: 'Remettez le lissage à 0 % si le rendu peut s’en passer, ou signalez cette limite au mainteneur du plugin',
+    titre: 'corner smoothing : le lissage des angles n’est pas pris en charge.',
+    impact: 'Le contrat ne transmettra pas le lissage des angles des variants concernés.',
+    action: 'Si ce lissage est nécessaire, signalez cette limite au mainteneur du plugin. '
+      + 'Sinon, remettez-le à 0 % dans chaque variant concerné, puis réexportez.',
+  },
+];
 
 /** Les modes de fusion que Figma considère comme neutres. */
 const FUSIONS_NEUTRES: ReadonlySet<unknown> = new Set(['PASS_THROUGH', 'NORMAL']);
@@ -101,8 +183,10 @@ function proprietesNonPortees(node: SceneNode): ProprieteNonPortee[] {
   // Le contrat ne cite que des tokens de couleur : seule une peinture SOLID
   // reliée à une variable y entre. Un dégradé ou une image disparaît donc sans
   // que le relevé des couleurs s'en aperçoive.
+  let contour: readonly PeintureLue[] | null = [];
   for (const champ of ['fills', 'strokes'] as const) {
     const peintures = peinturesVisibles(node, champ);
+    if (champ === 'strokes') contour = peintures;
     const libelle = champ === 'fills' ? 'fill' : 'stroke';
     if (peintures === null) {
       relevees.push({
@@ -167,6 +251,7 @@ function proprietesNonPortees(node: SceneNode): ProprieteNonPortee[] {
   const pointilles = champDuNoeud(node, 'dashPattern');
   if (Array.isArray(pointilles) && pointilles.length > 0) {
     relevees.push({
+      propriete: 'dashPattern',
       champ: 'dash',
       manque: 'le pointillé de son stroke, qui sera rendu en trait plein',
       geste: 'Repassez ce stroke en trait plein si le pointillé n’est pas nécessaire, ou signalez cette limite au mainteneur du plugin',
@@ -176,6 +261,28 @@ function proprietesNonPortees(node: SceneNode): ProprieteNonPortee[] {
         impact: 'Le contrat ne transmettra pas le motif de pointillé de ces strokes.',
         action: 'Si le pointillé est nécessaire, signalez cette limite au mainteneur du plugin. '
           + 'Sinon, choisissez un trait plein dans chaque variant concerné, puis réexportez.',
+      },
+    });
+  }
+
+  // Ces réglages ne changent rien sans stroke visible ; le lissage des angles vaut pour le calque seul.
+  const aUnContour = contour === null || contour.length > 0;
+  for (const reglage of REGLAGES_DE_CONTOUR) {
+    if (reglage.surContour && !aUnContour) continue;
+    if (!reglage.nonNeutre(champDuNoeud(node, reglage.propriete))) continue;
+    relevees.push({
+      champ: reglage.champ,
+      manque: reglage.manque,
+      geste: reglage.geste,
+      propriete: reglage.propriete,
+      seulementEn15: true,
+      pourLesVariants: {
+        famille: 'non-exportes',
+        titre: reglage.titre,
+        impact: reglage.impact,
+        action: reglage.action,
+        propriete: reglage.propriete,
+        seulementEn15: true,
       },
     });
   }
@@ -334,10 +441,12 @@ export function unsupportedPropertyWarnings(
   node: SceneNode,
   racineDeVariant = false,
 ): PointACorriger[] {
-  return proprietesNonPortees(node).map(({ champ, manque, geste, pourLesVariants }) => {
-    if (racineDeVariant && pourLesVariants) return pourLesVariants;
+  return proprietesNonPortees(node).map(({ champ, manque, geste, pourLesVariants, propriete, seulementEn15 }) => {
+    if (racineDeVariant && pourLesVariants) return propriete ? { ...pourLesVariants, propriete } : pourLesVariants;
     return pointDe(sujet('Layer', node).texte, {
       famille: 'non-exportes',
+      ...(propriete ? { propriete } : {}),
+      ...(seulementEn15 ? { seulementEn15 } : {}),
       champ,
       manque: 'ce réglage n’est pas pris en charge par l’export.',
       impact: `Le développeur n’aura pas ${manque}.`,

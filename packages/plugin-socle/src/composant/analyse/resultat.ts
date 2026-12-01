@@ -155,12 +155,14 @@ export type ResultatInterne = {
   rules: ExtractedRules;
   couverture: CouvertureDeLAnalyse;
   pourLaPublication: PourLaPublication;
+  /** Les pertes que seule la forme 15.0 dit : hors de `warnings` et de `projectionWarnings`, que la 14.0 et l'interface lisent ; `pertesDesPieces.ts` les range en 15.0. */
+  pertesEn15Seulement: readonly string[];
 };
 
 /** Ce que la jonction des canaux rend. */
 export type JonctionDesCanaux = Pick<
   ResultatInterne,
-  'warnings' | 'parties' | 'localisations' | 'localisationsDeclarees' | 'projectionWarnings'
+  'warnings' | 'parties' | 'localisations' | 'localisationsDeclarees' | 'projectionWarnings' | 'pertesEn15Seulement'
 >;
 
 /**
@@ -188,12 +190,18 @@ export function joindreLesCanaux(entrees: {
   reporterLocalisations(bloquants, allWarnings);
   reporterLocalisations(warnings, allWarnings);
   reporterLocalisations(avertissementsDeStructure, allWarnings);
+  const parties = partiesDe(allWarnings);
+  // Une seule coupe : une perte que seule la 15.0 dit n'entre ni dans `warnings` (14.0 et interface), ni dans `projectionWarnings` (couverture 14.0).
+  const estEn15Seulement = (message: string) => parties.get(message)?.seulementEn15 === true;
+  const montres = allWarnings.filter((message) => !estEn15Seulement(message));
+  reporterLocalisations(allWarnings, montres);
   return {
-    warnings: allWarnings,
+    warnings: montres,
+    pertesEn15Seulement: allWarnings.filter(estEn15Seulement),
     localisations: localisationsDe(allWarnings),
-    parties: partiesDe(allWarnings),
+    parties,
     localisationsDeclarees: raisonsSansNode(allWarnings),
-    projectionWarnings: new Set(projectionWarnings),
+    projectionWarnings: new Set(projectionWarnings.filter((message) => !estEn15Seulement(message))),
   };
 }
 
