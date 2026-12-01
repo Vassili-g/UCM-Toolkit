@@ -313,7 +313,7 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
   - Tests d'abord : une pièce répétée qui contient une dépendance compte deux occurrences ; une pièce sans interface rend « pièce non comparée ».
   - Commandes : `npm run test:paquet -- adapter`, `npm run test --workspace @ucm-kit/core`.
   - Dépend de : 0.5, 0.9, 3.2. Agent : `implementeur`.
-- [ ] 7.2 Génération des types des pièces (§6.1, ligne « Génération des types »).
+- [x] 7.2 Génération des types des pièces (§6.1, ligne « Génération des types »). (9c7857b1)
   - Objectif : les unions des enums de chaque entrée se nomment par l'identifiant de la pièce ; une clé préfixée d'instance exposée donne son propre membre de `<Hôte>Props`.
   - Fichiers : `packages/adapter-typescript/src/generation.mjs`, `types-variants.mjs`, tests.
   - Tests d'abord : un contrat du banc à deux instances exposées génère `selected` et `segment2Selected` ; une entrée à axe `Position` génère son union nommée par la pièce.
