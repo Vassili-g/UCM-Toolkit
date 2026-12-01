@@ -30,6 +30,7 @@ import type {
   MasterInstanceDefaults,
   SwapDefaults,
 } from './composedComponents';
+import { estUnePieceDeLArret } from './exportableNodes';
 import type { ComposedInstances } from './exportableNodes';
 import type { PublishedNodePaths } from './extractLayout';
 import { textSlotsParEtapes } from './extractVariantTypography';
@@ -52,7 +53,8 @@ import type {
 
 /** Ce que le module a besoin de savoir d'un variant pour l'échantillonner. */
 export type SampleSource = {
-  component: ComponentNode;
+  /** Un variant, ou l'instance d'une occurrence de pièce : sa racine borne la visibilité et le parcours. */
+  component: ComponentNode | InstanceNode;
   /** Chemins de l'arbre exact, collectés pendant l'extraction de sa vue. */
   paths: PublishedNodePaths;
 };
@@ -571,10 +573,11 @@ type IndexedSampleDependency = {
  * Indexe en une passe les dépendances et le propriétaire de chaque node.
  *
  * Transporter le propriétaire pendant la descente évite de remonter les parents
- * pour chaque dépendance et chaque surcharge. L'ordre reste celui du document.
+ * pour chaque dépendance et chaque surcharge. L'ordre reste celui du document. Une pièce que le relevé arrête, et tout ce qu'elle
+ * contient, sortent de l'index : le relevé 14.0 n'en a aucune, donc il ne change pas.
  */
 function* indexSampleDependencies(
-  root: ComponentNode,
+  root: SceneNode,
   composed: ComposedInstances,
 ): Generator<void, {
   entries: IndexedSampleDependency[];
@@ -598,6 +601,10 @@ function* indexSampleDependencies(
     // descendants, eux, lui appartiennent. C'est la sémantique exacte de
     // `nearestAncestorIn`, sans une remontée par trouvaille.
     if (owner) ownerByNodeId.set(node.id, owner);
+
+    // Dans le relevé qui arrête aux pièces (forme 15.0), une pièce posée n'est pas une dépendance : elle a son propre échantillon,
+    // et ses descendants lui appartiennent. La racine n'est jamais un arrêt, même quand elle est l'instance d'une occurrence.
+    if (node !== root && estUnePieceDeLArret(composed, node.id)) continue;
 
     let childOwner = owner;
     const dependency = composed.get(node.id);

@@ -126,6 +126,8 @@ Le moteur pose `values` après l'analyse de la pièce, dont il lui faut les clé
 
 Le contenu par défaut d'un `SLOT` de l'hôte garde la forme de la 14.0, et chaque pièce qu'il contient a son slot `piece` et son renvoi, au chemin qui traverse le `SLOT`. Un `SLOT` de pièce que l'hôte remplit dans une occurrence reçoit une perte, que le moteur range dans `pertes` du renvoi de cette occurrence. Le moteur compare les enfants du `SLOT` de l'instance à ceux du `SLOT` du maître : un enfant ajouté, retiré ou déplacé compte comme un remplissage, et le contenu d'origine laissé tel quel n'en est pas un. La perte nomme le `SLOT`, la pièce interne et l'instance, et prend le code `UCM_PORTABLE_PROJECTION_WARNING`. Elle reste interne tant que le contrat publié est la 14.0, qui ne dit rien de ce remplissage. Le contenu du `SLOT` n'est pas encore retiré de la vue du renvoi.
 
+Le moteur relève aussi, sur chaque renvoi, les écarts de l'échantillon de l'occurrence (`echantillon`, §9). Il compare l'échantillon de l'instance, lu dans le relevé de l'hôte qui s'arrête aux pièces, à celui de la variante citée, lu dans l'analyse de sa pièce. Il garde les textes de propriété `TEXT` que le propriétaire n'expose pas à ce slot, les textes saisis sans propriété, l'usage des dépendances dont l'entrée change, et les écarts des occurrences intérieures. Une valeur égale à celle de la variante citée n'est pas un écart, même posée par l'hôte (A22d). Une couleur, une mise en page ou une taille n'en sont pas non plus : la vue et la feuille du renvoi les portent. Un renvoi sans écart n'a pas d'échantillon. La typographie, les effets et les icônes de l'occurrence ne se relèvent pas encore, donc leurs écarts non plus. Le contenu d'un `SLOT` rempli entre encore dans cette comparaison jusqu'au lot qui le retire de la vue. L'échantillon reste interne tant que le contrat publié est la 14.0.
+
 Un renvoi absent de `tokens` ne peint aucune couleur. Le lecteur ne lui prête jamais la feuille de la variante citée. Il lit ses renvois intérieurs dans `renvoi.pieces`. Les axes viennent des coordonnées de `renvoi.variant`. Le contenu TEXT reste indicatif dans les échantillons.
 
 Chaque valeur BOOLEAN ou INSTANCE_SWAP posée s'écrit aussi lorsqu'elle égale le défaut. Sans réglage par le code, le lecteur prend cette valeur posée. Le défaut de la propriété de l'hôte ne décrit pas la pose.
@@ -1349,6 +1351,8 @@ dans son contrat, l'échantillon du variant que `args` désigne, et les écarts
 dans `overrides`. C'est la mécanique de Figma elle-même, composant plus
 surcharges, et elle évite de recopier le contenu d'une dépendance dans chaque
 contrat qui l'emploie.
+
+Une occurrence de pièce suit la même règle (15.0 préparée) : `samples[].pieces` ne garde que les écarts de l'occurrence contre l'échantillon de sa variante citée, un par renvoi, sans entrée vide.
 
 **La reconstruction est un zipper récursif, pas une recherche globale.** Pour
 chaque variant, le consommateur résout d'abord sa vue et son `sample`, applique

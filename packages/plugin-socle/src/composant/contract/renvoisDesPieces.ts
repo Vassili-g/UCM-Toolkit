@@ -19,11 +19,14 @@
  * 14.0 ne dit rien de ce remplissage, donc la perte n'a aucun équivalent publié et ne passe par aucun canal de messages. Le contenu
  * par défaut d'un `SLOT` de l'hôte n'en reçoit aucune : le parcours général y trouve ses pièces, et chacune a son renvoi.
  *
+ * `echantillon` garde les seuls écarts de contenu indicatif de l'occurrence (§2.10) : `echantillonsDesPieces.ts` le pose avec `values`,
+ * quand l'analyse de la pièce citée existe. `instance` et `textes` lui donnent l'occurrence et les textes de propriété qu'elle porte.
+ *
  * Ces renvois restent internes tant que le contrat publié est la 14.0. L'assemblage de `pieces`, les clés de couleur de la
  * pièce et la vue publiée de l'occurrence viennent avec le lot 5.3 ; la typographie, les effets et les icônes de la vue ne
  * sont pas relevés ici.
  */
-import type { ChildStructure, ComposedDependency, ExtractedContractVariant } from '@ucm-kit/core/format';
+import type { ChildStructure, ComposedDependency, ExtractedContractVariant, PieceSample } from '@ucm-kit/core/format';
 import type { TokenResolver } from '../variables';
 import { avecArretAuxPieces, getAllNodes, sansLArretDe } from './exportableNodes';
 import type { ComposedInstances } from './exportableNodes';
@@ -83,6 +86,16 @@ export type RenvoiDePiece = {
   values?: Record<string, string | boolean>;
   /** Les pertes de cette occurrence, dans l'ordre de l'arbre ; vide sans `SLOT` rempli. */
   pertes: PerteDeRenvoi[];
+  /** L'instance de l'occurrence, dont l'échantillon se lit après l'analyse de la pièce citée. */
+  instance: SceneNode;
+  /** Les propriétés `TEXT` posées sur l'instance et sur ses instances exposées, par identifiant d'instance puis par nom Figma. */
+  textes: ReadonlyMap<string, Readonly<Record<string, string>>>;
+  /**
+   * Ce que l'occurrence change du contenu indicatif de la variante citée : textes de propriété que l'hôte n'expose pas, textes saisis,
+   * usage des dépendances, écarts des occurrences intérieures. Absent sans écart, jamais vide ; une couleur ou une mise en page n'en
+   * est pas un. Posé après l'analyse de la pièce citée, comme `values`.
+   */
+  echantillon?: PieceSample;
 };
 
 type Contexte = {
@@ -121,7 +134,18 @@ function instanceDeLEchange(portee: InstanceNode, figmaName: string): InstanceNo
   return undefined;
 }
 
-/** Les booléens et les échanges d'une instance. Un axe ou un texte n'en fait pas partie (§2.4). */
+/** Les propriétés `TEXT` d'une instance, par nom Figma. */
+function textesPoses(instance: InstanceNode): Record<string, string> {
+  let lues: ComponentProperties = {};
+  try { lues = champDuNoeud<ComponentProperties>(instance, 'componentProperties') ?? {}; } catch { lues = {}; }
+  const textes: Record<string, string> = {};
+  for (const [nom, propriete] of Object.entries(lues)) {
+    if (propriete.type === 'TEXT' && typeof propriete.value === 'string') Object.defineProperty(textes, nom, { value: propriete.value, enumerable: true, writable: true, configurable: true });
+  }
+  return textes;
+}
+
+/** Les booléens et les échanges d'une instance. Un axe ou un texte n'en fait pas partie (§2.4) ; les textes ont leur relevé. */
 function proprietesPosees(instance: InstanceNode, maitres: ReadonlyMap<string, ComponentNode>): Record<string, string | boolean> {
   let lues: ComponentProperties = {};
   try { lues = champDuNoeud<ComponentProperties>(instance, 'componentProperties') ?? {}; } catch { lues = {}; }
@@ -145,6 +169,14 @@ function releverLesProprietes(instance: SceneNode, maitres: ReadonlyMap<string, 
   if (instance.type !== 'INSTANCE') return proprietes;
   for (const porteuse of [instance, ...instancesExposees(instance)]) proprietes.set(porteuse.id, proprietesPosees(porteuse, maitres));
   return proprietes;
+}
+
+/** Les propriétés `TEXT` posées sur l'occurrence et sur chacune de ses instances exposées. */
+function releverLesTextes(instance: SceneNode): Map<string, Record<string, string>> {
+  const textes = new Map<string, Record<string, string>>();
+  if (instance.type !== 'INSTANCE') return textes;
+  for (const porteuse of [instance, ...instancesExposees(instance)]) textes.set(porteuse.id, textesPoses(porteuse));
+  return textes;
 }
 
 const sansI = (id: string) => id.replace(/^I/, '');
@@ -287,6 +319,8 @@ async function releverUneOccurrence(
     pieces,
     proprietes: releverLesProprietes(instance, contexte.maitres),
     pertes: await releverLesSlotsRemplis(instance, piece, composed, chemins),
+    instance,
+    textes: releverLesTextes(instance),
   };
 }
 
