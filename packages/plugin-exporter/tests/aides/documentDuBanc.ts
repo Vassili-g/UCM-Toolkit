@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { analyserLeComposant, handleExportComponent } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
 import { oublierLIndexDuDocument } from 'ucm-plugin-socle/src/composant/contract/composedComponents';
-import { assemblerEn15 } from 'ucm-plugin-socle/src/composant/contract/assemblageDesPieces';
+import { assemblerEn15, type OptionsDAssemblage } from 'ucm-plugin-socle/src/composant/contract/assemblageDesPieces';
 import { publierLeContrat } from 'ucm-plugin-socle/src/composant/contract/publication';
 import { CONTRACT_VERSION } from '@ucm-kit/core/format';
 import { generer, tirerSpec } from '../../../plugin-socle/tests/generateur/generateur';
@@ -81,11 +81,11 @@ export async function analyserLeDocument(doc: DocumentGenere) {
  * Comme `analyserLeDocument`, avec le contrat 15.0 que l'assemblage range, relu comme un fichier, et la publication 14.0 refaite après
  * l'assemblage (`republie`) : l'assemblage ne doit pas la changer.
  */
-export async function assemblerLeDocument(doc: DocumentGenere) {
+export async function assemblerLeDocument(doc: DocumentGenere, options?: OptionsDAssemblage) {
   return sousLeDouble(doc, async () => {
     const { interne, contrat } = await analyser();
     const meta = { contractVersion: CONTRACT_VERSION, exportedAt: new Date().toISOString(), figma: { fileName: figma.root.name, nodeId: interne.pourLaPublication.componentSet.id } };
-    const assemble = await assemblerEn15(interne, meta);
+    const assemble = await assemblerEn15(interne, meta, options);
     const republie = JSON.parse((await publierLeContrat(interne, async () => {}, () => {})).content);
     return { interne, contrat, republie, contrat15: JSON.parse(JSON.stringify(assemble)) };
   });

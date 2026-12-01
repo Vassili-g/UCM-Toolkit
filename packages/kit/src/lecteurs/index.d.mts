@@ -66,6 +66,17 @@ declare module "@ucm-kit/core/lecteurs" {
    */
   export function refusDesPieces(contrat: unknown): RefusDePiece[];
 
+  /**
+   * Les axes qu'un renvoi peut faire changer, avec les valeurs de chacun : les axes que `proprietaire` expose à `slotPath` (une prop
+   * `enum` de la pièce, sans source propre) et l'axe de `stateModel`. `facade` porte `structure.variantAxes`, `props` et `stateModel`
+   * de la pièce.
+   */
+  export function axesAtteignables(
+    proprietaire: { props?: Record<string, unknown> } | undefined,
+    facade: { structure?: { variantAxes?: readonly string[] }; props?: Record<string, unknown>; stateModel?: { axis?: string; states?: Record<string, unknown> } } | undefined,
+    slotPath: readonly string[],
+  ): Map<string, readonly string[]>;
+
   /** Variantes du propriétaire dont la vue contient le slotPath d'une perte regroupée, dans leur ordre publié. */
   export function variantesDeLaPerteRegroupee(contrat: unknown, diagnostic: unknown): Array<Record<string, unknown>>;
 

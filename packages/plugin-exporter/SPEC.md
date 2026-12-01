@@ -67,6 +67,8 @@ de l'hôte est admise sans borne. Une pièce coupée rend l'analyse partielle.
 Les résultats des pièces restent internes avant l'assemblage du contrat.
 L'hôte qui pose une pièce a un second arbre par variant, arrêté à la pièce, qui reste
 interne tant que le moteur publie la 14.0.
+La 15.0 préparée juge les couleurs d'une pièce par emplacement avant de décider leurs clés : une couleur d'aperçu ne se publie nulle part
+([FORMAT.md, 2. Tokens de variantes](../../docs/format/FORMAT.md#2-tokens-de-variantes)). La 14.0 ne juge rien.
 
 Un changement des identifiants sélectionnés invalide le contrat conservé et
 annule son analyse en cours, même si le nouveau composant porte le même nom.

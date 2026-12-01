@@ -334,6 +334,17 @@ async function verifierDessin(dessin: DessinLaboratoire, doc: DocumentGenere, do
       for (const rang of [0, 1, 2]) { assert.equal(n(`contour-${rang}`).props.strokeWeight, 3); assert.equal(n(`contour-${rang}`).props.boundVariables.strokeWeight, undefined); }
       assert.equal(n('cellule-3').children.length, 0);
       break;
+    case 'apercus-remplaces': case 'apercu-sans-instance': case 'apercu-poses-separees': case 'apercu-axe-expose': {
+      const rangs = dessin === 'apercus-remplaces' ? [0, 1, 2] : [0, 1];
+      for (const rang of rangs) assert.equal(n(`halo-${rang}`).props.fills[0].boundVariables.color.id, 'gris');
+      assert.equal(n('pose').main, 'cellule-0');
+      assert.equal(n('pose-bis').main, dessin === 'apercu-sans-instance' ? 'cellule-0' : 'cellule-1');
+      assert.equal(n(idDeCopie('pose', 'halo-0')).props.fills[0].boundVariables.color.id, 'labo-impose');
+      const repeint = dessin === 'apercus-remplaces' || dessin === 'apercu-sans-instance';
+      const second = n(idDeCopie('pose-bis', dessin === 'apercus-remplaces' ? 'halo-1' : dessin === 'apercu-sans-instance' ? 'halo-0' : 'halo-1')).props.fills[0].boundVariables.color.id;
+      assert.equal(second, repeint ? 'labo-arrivee' : 'gris');
+      break;
+    }
     default: {
       const manque: never = dessin;
       throw new Error(`Preuve absente ${manque}`);

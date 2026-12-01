@@ -5,6 +5,16 @@ Ce journal note chaque changement de `@ucm-kit/core/modules`, la seule porte du 
 Une entrée a un genre (`ajout`, `déprécié` ou `rupture`), nomme les noms touchés entre accents graves, dit le geste à faire dans un module, et se termine par « Décidé par ... ». Les règles sont dans `invariants/versionnage.md`.
 
 
+## 0.18.22
+
+### ajout
+
+- La prise `@ucm-kit/core/modules` ne change pas.
+- `estUnTokenDuComposantHote`, de `@ucm-kit/core/controles`, dit si un token est du composant hôte : son chemin, relatif au dossier des composants désigné, commence par le nom de l'hôte. Sans dossier désigné, aucun token n'est du composant. L'Exporter l'appelle pour juger les couleurs d'une pièce, et Architect l'appellera pour son constat.
+- `axesAtteignables`, de `@ucm-kit/core/lecteurs` et de `@ucm-kit/core/lecteurs/navigateur`, donne les axes qu'un renvoi de pièce peut faire changer : ceux que le propriétaire expose à ce slot et l'axe d'états de la pièce. La validation (point 14) et le jugement des couleurs d'une pièce lisent la même fonction. Geste dans un module : aucun.
+
+Décidé par le mainteneur (P22, lot 5.4).
+
 ## 0.18.21
 
 ### ajout
