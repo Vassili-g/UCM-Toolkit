@@ -9,7 +9,7 @@
  *   regarder par les nodes qu'il cite, et ce que le contrat perd par `propriete` ; jamais par son texte, sauf pour réunir deux
  *   constats de même phrase au même endroit ;
  * - les pertes que les renvois portent (`pertes` d'un `SLOT` rempli, `pertesDeValeur`, `pertesDePeinture`), qui ne passent par aucun
- *   canal parce que la 14.0 ne les dit pas ;
+ *   canal de messages ;
  * - les pertes que seul le contrat assemblé décide : un échange non nommé (F10), une valeur préférée qui désigne une pièce (A04b), et
  *   les deux pertes d'état, que le kit refuse (`refusDesPieces`, point 14) tant qu'elles manquent.
  *
@@ -19,7 +19,7 @@
  * chaque variante porte la sienne, à son chemin.
  *
  * Ce que le moteur ne publie pas : un constat de l'hôte qui ne vise que des calques d'une pièce (la pièce a le sien), le rôle
- * contradictoire d'une couleur d'aperçu (D2), et le constat « un même token peint deux rôles » du relevé 14.0, que ce module refait sur
+ * contradictoire d'une couleur d'aperçu (D2), et le constat « un même token peint deux rôles » du relevé de l'hôte, que ce module refait sur
  * les seules couleurs publiées de chaque propriétaire.
  */
 import { CODE_APPARIEMENT_AMBIGU, CODE_SELECTION_NON_UNIQUE } from '@ucm-kit/core/format';
@@ -118,7 +118,7 @@ function releverLesConstats(
 ): Constat15[] {
   const { analyse, cle } = proprietaire;
   const { matrix, extracted, composed } = analyse.pourLaPublication;
-  const chemins = matrix.variants.map(({ component }) => extracted.cheminsEn15.get(component));
+  const chemins = matrix.variants.map(({ component }) => extracted.cheminsParVariant.get(component));
   const dansUnePiece = dansUnePieceDe([...(composed.piecesInternes?.keys() ?? [])].map(sansI));
   const cellulesDe = (ids: readonly string[]): Constat15['cellules'] => {
     const cellules: Constat15['cellules'] = [];
@@ -159,7 +159,7 @@ function releverLesConstats(
   for (const message of proprietaire.conflitsDeRole) constats.push({ message, code: PERTE, cellules: [] });
   // Les couleurs posées dans une dépendance que la feuille ne publie pas : une perte par calque de la variante qui les pose.
   for (const [rang, { component }] of matrix.variants.entries()) {
-    for (const perte of extracted.vuesEn15.get(component)?.pertesDePeinture ?? []) {
+    for (const perte of extracted.vuesParVariant.get(component)?.pertesDePeinture ?? []) {
       const slotPath = chemins[rang]?.get(perte.nodeId);
       constats.push({ message: perte.message, code: PERTE, cellules: slotPath ? [{ rang, slotPath }] : [] });
     }
@@ -257,7 +257,7 @@ function pertesDuRenvoi(
   // Une couleur que la variante citée pose déjà de la même façon n'est pas une valeur de l'occurrence.
   const heritees = new Set((citee?.pourLaPublication.matrix.variants ?? [])
     .filter(({ component }) => component.id === renvoi.variant)
-    .flatMap(({ component }) => citee?.pourLaPublication.extracted.vuesEn15.get(component)?.pertesDePeinture ?? [])
+    .flatMap(({ component }) => citee?.pourLaPublication.extracted.vuesParVariant.get(component)?.pertesDePeinture ?? [])
     .map(({ message }) => message));
   for (const perte of renvoi.pertesDePeinture) if (!heritees.has(perte.message)) diagnostics.push(perteDe(perte.message, chemin));
   // Un échange que l'export ne sait pas nommer manque à `values` : une perte du renvoi l'excuse (F10, point 6 du §2.13).

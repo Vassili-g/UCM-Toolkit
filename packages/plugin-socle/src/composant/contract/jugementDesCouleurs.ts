@@ -20,9 +20,9 @@
  * qui atteint la variante sans repeindre l'emplacement laisse voir la couleur du maître : la variante publie sa couleur (A21).
  *
  * Sans dossier désigné (fichier libre, F17), aucun token n'est du composant et une anomalie ne se distingue pas d'une couleur réelle :
- * seul le remplacement compte, les autres emplacements se publient comme en 14.0.
+ * seul le remplacement compte, les autres emplacements se publient telles quelles.
  *
- * Le jugement ne vaut que pour le contrat 15.0 interne : `assemblageDesPieces.ts` l'appelle, la 14.0 publiée n'y passe pas.
+ * `assemblageDesPieces.ts` appelle ce jugement.
  */
 import { verdictDeLaCouleur, type VerdictDeCouleur } from '@ucm-kit/core/controles';
 import { axesAtteignables } from '@ucm-kit/core/lecteurs/navigateur';
@@ -150,7 +150,7 @@ function jugerUneOccurrence(occurrence: Occurrence): Jugee {
   const { renvoi, cible } = occurrence;
   const { matrix, extracted } = cible.pourLaPublication;
   const citee = matrix.variants.find(({ component }) => component.id === renvoi.variant)?.component;
-  const maitre = citee ? emplacementsDe(extracted.vuesEn15.get(citee)?.feuille ?? { paints: [], strokes: [] }, extracted.cheminsEn15.get(citee) ?? new Map()) : new Map();
+  const maitre = citee ? emplacementsDe(extracted.vuesParVariant.get(citee)?.feuille ?? { paints: [], strokes: [] }, extracted.cheminsParVariant.get(citee) ?? new Map()) : new Map();
   const posee = emplacementsDe(renvoi.feuille, renvoi.chemins);
   const repeints = new Map<string, ReadonlySet<string>>();
   for (const cle of new Set([...maitre.keys(), ...posee.keys()])) {
@@ -182,8 +182,8 @@ export function jugerLesCouleursDesPieces(hote: Analyse, options: OptionsDeJugem
     const { matrix, extracted } = piece.pourLaPublication;
     const cle = cles.get(piece) as string;
     for (const { component } of matrix.variants) {
-      const feuille = extracted.vuesEn15.get(component)?.feuille;
-      const chemins = extracted.cheminsEn15.get(component);
+      const feuille = extracted.vuesParVariant.get(component)?.feuille;
+      const chemins = extracted.cheminsParVariant.get(component);
       if (!feuille || !chemins) continue;
       const montrent = jugees.filter(({ atteintes }) => atteintes.has(component.id));
       const jugements = new Map<string, JugementDUneCouleur>();

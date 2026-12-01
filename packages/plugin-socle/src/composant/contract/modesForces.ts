@@ -154,7 +154,6 @@ async function poserLesModesDesVariantes(
       pousserLocalise(canal, 'Layer', noeud, {
         famille: 'variables',
         propriete: 'explicitVariableModes',
-        seulementEn15: true,
         manque: 'il force un mode de variables qui change le rendu de son contenu.',
         impact: 'Le contrat ne dit pas ce mode : le développeur rendra ce contenu dans le mode de son contexte.',
         action: 'Retirez le mode forcé si le contexte peut le donner, ou signalez cette limite au mainteneur du plugin, puis réexportez.',

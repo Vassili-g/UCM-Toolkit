@@ -16,18 +16,18 @@
  * analyse, qui suit celle de l'hôte, et `proprietesDesPieces.ts` pose `values` à ce moment.
  *
  * Un `SLOT` de la pièce que l'hôte remplit dans l'occurrence reçoit une perte (§2.9, §2.11), rangée dans `pertes` du renvoi : le
- * 14.0 ne dit rien de ce remplissage, donc la perte n'a aucun équivalent publié et ne passe par aucun canal de messages. Le contenu
+ * remplissage n'a aucun équivalent dans les messages de l'hôte, donc la perte ne passe par aucun canal de messages. Le contenu
  * par défaut d'un `SLOT` de l'hôte n'en reçoit aucune : le parcours général y trouve ses pièces, et chacune a son renvoi.
  *
  * `echantillon` garde les seuls écarts de contenu indicatif de l'occurrence (§2.10) : `echantillonsDesPieces.ts` le pose avec `values`,
  * quand l'analyse de la pièce citée existe. `instance` et `textes` lui donnent l'occurrence et les textes de propriété qu'elle porte.
  *
  * La vue de l'occurrence est celle que le contrat publie : structure, feuille de couleurs, dépendances, typographie et effets, relevés
- * par les extracteurs que la 14.0 emploie pour une variante. Les icônes se placent à l'assemblage, d'après les règles de la pièce.
+ * par les extracteurs d'une variante. Les icônes se placent à l'assemblage, d'après les règles de la pièce.
  * Le contenu d'un `SLOT` rempli sort de ce relevé (§2.9) : le `SLOT` reste un calque de la vue, sans enfant, et sa perte est rangée
  * dans `pertes`.
  *
- * Ces renvois restent internes tant que le contrat publié est la 14.0 : `assemblageDesPieces.ts` les range dans `pieces` (lot 5.3).
+ * `assemblageDesPieces.ts` range ces renvois dans `pieces`.
  */
 import type {
   ChildStructure,
@@ -52,7 +52,7 @@ import type { PerteDePeinture } from './extractSlotTokens';
 import type { VariantTokenLeaves } from './extractVariantTokens';
 import { extractVariantTypography } from './extractVariantTypography';
 import { componentOwner, ownerComponentName } from './composedComponents';
-import { localisationsDe, partiesDe, phraseDe, pointDe, sujetSansNode } from './localisation';
+import { localisationsDe, partiesDe, phraseDe, pointDe, reporterLocalisations, sujetSansNode } from './localisation';
 import { champDuNoeud, respirerSiBesoin } from './porteeDAnalyse';
 
 /** Une perte propre à une occurrence : une donnée du dessin qui manque au contrat portable (§2.11). */
@@ -146,6 +146,10 @@ export type RenvoiDePiece = {
 type Contexte = {
   /** Le relevé qui arrête le parcours aux pièces. */
   arret: ComposedInstances;
+  /** Le canal de messages de l'hôte : les calques d'une pièce que l'hôte pose s'y disent, comme ceux de l'hôte. */
+  canal: string[];
+  /** Les noms d'icône que les règles de l'hôte désignent : un dessin qu'elles nomment n'est pas un dessin non déclaré. */
+  nomsDeLHote: ReadonlySet<string>;
   maitres: ReadonlyMap<string, ComponentNode>;
   resolver: TokenResolver;
   /** Les noms d'icône du propriétaire dont l'occurrence se lit : ceux de l'hôte, puis ceux de chaque pièce qu'on descend. */
@@ -436,19 +440,38 @@ async function releverUneOccurrence(
   const placed = new Map<ChildStructure, ComposedDependency>();
   const chemins: PublishedNodePaths = new Map();
   const porteurs: EffectCarrier[] = [];
-  // Les constats de ces lectures sont ceux que le parcours 14.0 de l'hôte a déjà émis sur les mêmes calques.
+  // L'hôte s'arrête à la pièce : l'occurrence est la seule lecture qui dise les constats de ses calques dans la liste de l'hôte. La
+  // racine de l'occurrence est un slot de l'hôte, que l'hôte décrit déjà : seuls ses réglages que le contrat ne porte pas se disent
+  // ici, pas la disposition, les dimensions ni le rayon que la lecture sonde sur elle comme sur une racine de variante.
+  const avant = contexte.canal.length;
+  const ciblesAvant = localisationsDe(contexte.canal);
   const structure = await extractLayout(
-    instance, contexte.resolver, [], composed, contexte.iconNames, instance, true, placed, new Set(), chemins, porteurs,
+    instance, contexte.resolver, contexte.canal, composed, contexte.iconNames, instance, true, placed, new Set(), chemins, porteurs,
   );
+  const dits = contexte.canal.splice(avant);
+  const cibles = localisationsDe(contexte.canal);
+  const familles = partiesDe(contexte.canal);
+  contexte.canal.push(...dits.filter((message) => {
+    // Un message de même phrase se range sous tous les nodes qui le portent : seuls ceux que cette lecture ajoute la concernent.
+    const connus = ciblesAvant.get(message) ?? [];
+    const noeuds = (cibles.get(message) ?? []).filter((id) => !connus.includes(id));
+    const surLaRacine = noeuds.length > 0 && noeuds.every((id) => id === instance.id);
+    const point = familles.get(message);
+    const declareParLHote = point?.famille === 'imbriques' && point.calque !== undefined && contexte.nomsDeLHote.has(point.calque);
+    return !declareParLHote && (!surLaRacine || point?.famille === 'non-exportes');
+  }));
   const dependances = await couleursDesDependances(instance, contexte.resolver, composed, contexte.maitres);
-  // Les constats de couleur de l'occurrence sont ceux du parcours 14.0 de l'hôte, sauf la largeur d'un contour qu'elle change.
+  // Les constats de couleur passent au canal de l'hôte ; ils jugent aussi la largeur d'un contour que l'occurrence change.
   const constatsDeCouleur: string[] = [];
   const feuille = joindreLesCouleursDesDependances(await getSlotTokens(instance, contexte.resolver, constatsDeCouleur, composed, contexte.iconNames), dependances.feuille);
   const pieces = await releverLesSlots(instance, structure, chemins, { ...contexte, arret: composed });
   // La vue de l'occurrence est une matrice d'un seul variant : les extracteurs d'une variante la lisent sans changer.
   const racine = instance as unknown as ComponentNode;
-  const typographie = await extractVariantTypography({ axes: [], variants: [{ values: {}, component: racine }] }, new Map(), contexte.resolver, [], composed, contexte.iconNames);
-  const effets = await extractEffectStyles(new Map([[racine, porteurs]]), contexte.resolver, []);
+  const typographie = await extractVariantTypography({ axes: [], variants: [{ values: {}, component: racine }] }, new Map(), contexte.resolver, contexte.canal, composed, contexte.iconNames);
+  const effets = await extractEffectStyles(new Map([[racine, porteurs]]), contexte.resolver, contexte.canal);
+  const pertesDeValeur = [...await pertesDeContour(instance, maitre, constatsDeCouleur, composed, chemins), ...perteDEchelle(instance, maitre)];
+  contexte.canal.push(...constatsDeCouleur);
+  reporterLocalisations(constatsDeCouleur, contexte.canal);
   return {
     slotPath,
     nodeId: instance.id,
@@ -461,7 +484,7 @@ async function releverUneOccurrence(
     pieces,
     proprietes: releverLesProprietes(instance, contexte.maitres),
     pertes: pertesDesSlotsRemplis(instance, piece, remplis, chemins),
-    pertesDeValeur: [...await pertesDeContour(instance, maitre, constatsDeCouleur, composed, chemins), ...perteDEchelle(instance, maitre)],
+    pertesDeValeur,
     instance,
     textes: releverLesTextes(instance),
     typographie: typographie.typographyByComponent.get(racine) ?? [],
@@ -476,7 +499,7 @@ async function releverUneOccurrence(
  * Les renvois de chaque variant d'un propriétaire qui pose au moins une pièce ; la table est vide sinon. Un variant sans slot
  * `piece`, parce qu'il ne pose rien ou que sa pièce est masquée sans prop, a une liste vide.
  *
- * Le relevé `composed` est celui de la 14.0 ; `structures` et `chemins` viennent du parcours 15.0 qui s'arrête aux pièces.
+ * Le relevé `composed` descend dans les pièces ; `structures` et `chemins` viennent du parcours de l'hôte, qui s'arrête aux pièces.
  */
 export async function releverLesRenvois(entrees: {
   variants: readonly ComponentNode[];
@@ -487,11 +510,13 @@ export async function releverLesRenvois(entrees: {
   resolver: TokenResolver;
   iconNames: ReadonlySet<string>;
   nomsPropres?: ReadonlyMap<string, ReadonlySet<string>>;
+  /** Le canal de messages de l'hôte, où les constats des calques de ses pièces se rangent. */
+  canal: string[];
 }): Promise<Map<ComponentNode, RenvoiDePiece[]>> {
   const renvois = new Map<ComponentNode, RenvoiDePiece[]>();
   const arret = avecArretAuxPieces(entrees.composed);
   if (arret === entrees.composed) return renvois;
-  const contexte: Contexte = { arret, maitres: entrees.maitres, resolver: entrees.resolver, iconNames: entrees.iconNames, nomsPropres: entrees.nomsPropres ?? new Map() };
+  const contexte: Contexte = { arret, canal: entrees.canal, nomsDeLHote: entrees.iconNames, maitres: entrees.maitres, resolver: entrees.resolver, iconNames: entrees.iconNames, nomsPropres: entrees.nomsPropres ?? new Map() };
   for (const variant of entrees.variants) {
     await respirerSiBesoin();
     const structure = entrees.structures.get(variant);

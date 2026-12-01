@@ -1,6 +1,6 @@
 /**
  * Le parcours de l'hôte s'arrête à une pièce (P22, case 5.2a, forme §2.3) : le slot `piece` ne porte que le placement de l'instance.
- * La forme 15.0 est celle du contrat publié (`extracted.structuresEn15`, assemblée par `assemblerEn15`).
+ * Les structures se lisent dans le contrat publié.
  * Les dessins sont ceux des laboratoires ; aucun contrat commité.
  */
 import assert from 'node:assert/strict';
@@ -9,7 +9,7 @@ import type { ChildStructure } from '@ucm-kit/core/format';
 import { dessinerLaboratoire, type DessinLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
 import { calqueDe } from '../../plugin-socle/tests/generateur/capacites';
 import type { DocumentGenere } from '../../plugin-socle/tests/generateur/types';
-import { analyserLeDocument, assemblerEnVerifiant, composantDuBanc, en15, masqueeEnDur, masqueeParUneProp, sousUnCadre } from './aides/documentDuBanc';
+import { analyserLeDocument, assemblerEnVerifiant, composantDuBanc, structureDuContrat, masqueeEnDur, masqueeParUneProp, sousUnCadre } from './aides/documentDuBanc';
 
 const analyser = analyserLeDocument;
 
@@ -39,15 +39,15 @@ const BOITE_V_BIS = {
 
 test('F9-boite : une pièce de set devient un slot piece qui ne porte que sa boîte', async () => {
   const analyse = await analyser(dessinerLaboratoire('boite'));
-  assert.deepEqual(en15(analyse, 'v').children, [BOITE_V]);
-  assert.deepEqual(en15(analyse, 'v-bis').children, [BOITE_V_BIS], 'l’opacité de v-bis vient du maître : l’instance la porte telle que Figma la donne');
+  assert.deepEqual(structureDuContrat(analyse, 'v').children, [BOITE_V]);
+  assert.deepEqual(structureDuContrat(analyse, 'v-bis').children, [BOITE_V_BIS], 'l’opacité de v-bis vient du maître : l’instance la porte telle que Figma la donne');
 });
 
 test('le slot piece n’emporte ni flux intérieur, ni enfants, ni dépendances de la pièce', async () => {
   const analyse = await analyser(dessinerLaboratoire('icones'));
-  const slots = en15(analyse, 'v').children ?? [];
+  const slots = structureDuContrat(analyse, 'v').children ?? [];
   assert.deepEqual(slots.map(({ slot, piece }) => [slot, piece]), [['cellule', 'Cellule'], ['cellule-2', 'Cellule']]);
-  for (const entree of toutes(en15(analyse, 'v').children)) {
+  for (const entree of toutes(structureDuContrat(analyse, 'v').children)) {
     for (const champ of ['children', 'composes', 'layout', 'gap', 'padding', 'radius', 'justifyContent', 'alignItems']) {
       assert.equal(champ in entree, false, `${entree.slot} ne porte pas ${champ}`);
     }
@@ -56,7 +56,7 @@ test('le slot piece n’emporte ni flux intérieur, ni enfants, ni dépendances 
 
 test('les descendants d’une pièce de pièce restent hors du parcours de l’hôte', async () => {
   const analyse = await analyser(dessinerLaboratoire('imbrique'));
-  assert.deepEqual(toutes(en15(analyse, 'v').children).map(({ slot }) => slot), ['cellule']);
+  assert.deepEqual(toutes(structureDuContrat(analyse, 'v').children).map(({ slot }) => slot), ['cellule']);
 });
 
 test('une pièce COMPONENT seule se traite comme une pièce de set', async () => {
@@ -64,49 +64,40 @@ test('une pièce COMPONENT seule se traite comme une pièce de set', async () =>
   assert.equal(calqueDe(doc, 'cellule-0').type, 'COMPONENT');
   assert.equal(calqueDe(doc, 'cellule-0').parent, 'bibliotheque', 'aucun jeu autour de la pièce');
   const analyse = await analyser(doc);
-  const [contenu] = en15(analyse, 'v').children ?? [];
+  const [contenu] = structureDuContrat(analyse, 'v').children ?? [];
   assert.deepEqual(contenu.children, [{ slot: 'cellule', figmaLayer: '.Cellule', piece: 'Cellule' }]);
 });
 
 test('F11-D6-slot-hote : le SLOT masqué par une prop contient toujours sa pièce', async () => {
   const analyse = await analyser(dessinerLaboratoire('slot-hote'));
-  const [contenu] = en15(analyse, 'v').children ?? [];
+  const [contenu] = structureDuContrat(analyse, 'v').children ?? [];
   assert.equal(contenu.slot, 'contenu');
   assert.equal(contenu.visibilityProp, 'voir');
   assert.equal(contenu.optional, true);
   assert.equal(contenu.children?.length, 1);
   assert.equal(contenu.children?.[0].piece, 'Cellule');
   assert.equal(contenu.children?.[0].visibilityProp, undefined, 'la prop du SLOT n’est pas répétée sur la pièce');
-  assert.equal(en15(analyse, 'v-bis').children?.length ?? 0, 0, 'v-bis ne pose rien');
+  assert.equal(structureDuContrat(analyse, 'v-bis').children?.length ?? 0, 0, 'v-bis ne pose rien');
 });
 
 test('une pièce posée sous un cadre de l’hôte garde son chemin sous ce cadre', async () => {
   const analyse = await analyser(sousUnCadre(dessinerLaboratoire('boite')));
-  const [cadre] = en15(analyse, 'v').children ?? [];
+  const [cadre] = structureDuContrat(analyse, 'v').children ?? [];
   assert.equal(cadre.slot, 'enveloppe', 'le texte de la pièce ne nomme plus le cadre « label »');
   assert.equal(cadre.layout, 'flex-row');
   assert.deepEqual(cadre.children, [BOITE_V]);
-  assert.deepEqual(en15(analyse, 'v-bis').children?.[0].children, [BOITE_V_BIS]);
+  assert.deepEqual(structureDuContrat(analyse, 'v-bis').children?.[0].children, [BOITE_V_BIS]);
 });
 
 test('une pièce masquée par une prop de l’hôte reste un slot, une pièce masquée sans prop est élaguée', async () => {
   const analyse = await analyser(masqueeEnDur(masqueeParUneProp(dessinerLaboratoire('boite'))));
-  assert.deepEqual(en15(analyse, 'v').children, [{ ...BOITE_V, visibilityProp: 'voir', optional: true }]);
-  assert.equal(en15(analyse, 'v-bis').children?.length ?? 0, 0);
+  assert.deepEqual(structureDuContrat(analyse, 'v').children, [{ ...BOITE_V, visibilityProp: 'voir', optional: true }]);
+  assert.equal(structureDuContrat(analyse, 'v-bis').children?.length ?? 0, 0);
 });
 
 test('le slot piece porte l’alignement et la taille figée de l’instance, seuls ou avec son opacité', async () => {
   const analyse = await analyser(placee(dessinerLaboratoire('boite')));
-  assert.deepEqual(en15(analyse, 'v').children, [{ ...BOITE_V, alignSelf: 'stretch', size: { width: '{components.laboratoire.largeur}' } }]);
-});
-
-test('un hôte sans pièce a la même structure dans les deux formes', async () => {
-  const analyse = await analyser(composantDuBanc(['texte']));
-  const { extracted } = analyse.interne.pourLaPublication;
-  for (const variant of extracted.variants) {
-    const composant = analyse.interne.pourLaPublication.matrix.variants.find(({ component }) => component.id === variant.nodeId)!.component;
-    assert.deepEqual(extracted.structuresEn15.get(composant), variant.structure);
-  }
+  assert.deepEqual(structureDuContrat(analyse, 'v').children, [{ ...BOITE_V, alignSelf: 'stretch', size: { width: '{components.laboratoire.largeur}' } }]);
 });
 
 test('le contrat publié s’arrête aux pièces : ses slots sont ceux de la forme 15.0, et il est le contrat assemblé', async () => {

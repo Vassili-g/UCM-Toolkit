@@ -1,7 +1,6 @@
 /**
  * Les props des occurrences de pièce (P22, case 5.2c, forme §2.4 et §2.5) : `values` du renvoi, et le partage des liaisons natives entre
- * l'hôte et la variante de la pièce. Le tout reste interne (`renvoi.values`, `pourLaPublication.liaisonsDesPieces`) tant que le contrat
- * publié garde la 14.0. Les dessins sont ceux des laboratoires ; aucun contrat commité.
+ * l'hôte et la variante de la pièce. Les dessins sont ceux des laboratoires ; aucun contrat commité.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';

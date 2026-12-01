@@ -1,7 +1,7 @@
 /**
  * Les renvois des occurrences de pièce (P22, case 5.2b, forme §2.4) : chaque slot `piece` de l'arbre 15.0 reçoit un renvoi complet, qui
- * cite par `nodeId` la variante que l'instance montre. Les renvois restent internes (`pourLaPublication.renvoisDesPieces`) tant que
- * le contrat publié garde la 14.0 ; la vue, les clés de couleur et l'assemblage de `pieces` viennent avec le lot 5.3.
+ * cite par `nodeId` la variante que l'instance montre. Les renvois sont ceux que l'assemblage de `pieces` range
+ * dans le contrat publié (`pourLaPublication.renvoisDesPieces`).
  * Les dessins sont ceux des laboratoires ; aucun contrat commité.
  */
 import assert from 'node:assert/strict';
@@ -33,7 +33,7 @@ function slotsPiece(enfants: readonly ChildStructure[] = [], parent: string[] = 
 function structure15(interne: Interne, nodeId: string): ChildStructure[] {
   const { matrix, extracted } = interne.pourLaPublication;
   const entree = matrix.variants.find(({ component }) => component.id === nodeId)!;
-  return extracted.structuresEn15.get(entree.component)?.children ?? [];
+  return extracted.structuresParVariant.get(entree.component)?.children ?? [];
 }
 
 /** Toutes les variantes citées, imbriquées comprises. */
