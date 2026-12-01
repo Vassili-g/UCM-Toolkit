@@ -117,19 +117,19 @@ function libelleDeFusion(mode: unknown): string {
  * recouvre, et une ombre visible derrière un calque transparent peint sous
  * son fill : `box-shadow` ne rend ni l'une ni l'autre.
  */
-function effetNonPris(effet: EffetFigma): string | null {
+function effetNonPris(effet: EffetFigma): { nom: string; propriete?: string } | null {
   const ombre = OMBRES[String(effet.type)];
   if (ombre) {
     if (effet.blendMode !== undefined && effet.blendMode !== 'NORMAL') {
-      return `${ombre.nom} en mode de fusion « ${libelleDeFusion(effet.blendMode)} »`;
+      return { nom: `${ombre.nom} en mode de fusion « ${libelleDeFusion(effet.blendMode)} »`, propriete: 'blendMode' };
     }
-    if (effet.showShadowBehindNode === true) return `${ombre.nom} visible derrière le calque`;
+    if (effet.showShadowBehindNode === true) return { nom: `${ombre.nom} visible derrière le calque`, propriete: 'showShadowBehindNode' };
     return null;
   }
   if (FLOUS[String(effet.type)]) {
-    return effet.blurType === 'PROGRESSIVE' ? 'Progressive blur' : null;
+    return effet.blurType === 'PROGRESSIVE' ? { nom: 'Progressive blur' } : null;
   }
-  return NOMS_NON_PRIS[String(effet.type)] ?? String(effet.type);
+  return { nom: NOMS_NON_PRIS[String(effet.type)] ?? String(effet.type) };
 }
 
 /**
@@ -172,6 +172,8 @@ async function traduire(
     const lue = valeur(effet);
     if (cle !== 'color' && (lue === undefined || lue === 0)) continue;
     pousserSansNode(warnings, `Style d’effets « ${style.name} »`, {
+      // La 15.0 publie la perte d'une couleur au chemin de cette couleur dans `effectStyles`, une fois par style.
+      ...(cle === 'color' ? { styleDEffetsSansCouleur: style.name } : {}),
       famille: 'variables',
       champ: libelle,
       manque: 'aucune variable associée.',
@@ -194,9 +196,11 @@ async function chargerLeStyle(
   const style = lu as EffectStyle;
   const effects: Array<ShadowEffect | BlurEffect> = [];
   for (const effet of ordreCss(effetsVisibles(style.effects))) {
-    const nom = effetNonPris(effet);
-    if (nom) {
+    const nonPris = effetNonPris(effet);
+    if (nonPris) {
+      const { nom, propriete } = nonPris;
       pousserSansNode(warnings, `Style d’effets « ${style.name} »`, {
+        ...(propriete ? { propriete } : {}),
         famille: 'non-exportes',
         manque: `l’effet ${nom} n’est pas pris en charge.`,
         impact: `Le contrat transmettra ce style sans l’effet ${nom}.`,

@@ -11,26 +11,17 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { champsInvalidesDuContrat, refusDesPieces, valideurDeSchema } from '@ucm-kit/core/lecteurs';
 import { CODE_APPARIEMENT_AMBIGU, CODE_SELECTION_NON_UNIQUE } from '@ucm-kit/core/format';
 import type { Contract, ContractDiagnostic } from '@ucm-kit/core/format';
 import { dessinerLaboratoire, dessinerUnePieceALargeurAbsente, type DessinLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
 import { calqueDe, idDeCopie } from '../../plugin-socle/tests/generateur/capacites';
 import type { DocumentGenere } from '../../plugin-socle/tests/generateur/types';
-import { assemblerLeDocument } from './aides/documentDuBanc';
+import { assemblerEnVerifiant, assemblerLeDocument } from './aides/documentDuBanc';
 import { constatsNonCouverts } from './aides/constatsDuDessin';
 
 const PERTE = 'UCM_PORTABLE_PROJECTION_WARNING';
 
-/** Le contrat 15.0 d'un document, déjà relu comme un fichier, après les trois contrôles du kit. */
-async function assembler(doc: DocumentGenere, dessin: string) {
-  const resultat = await assemblerLeDocument(doc);
-  const valide = valideurDeSchema('15.0');
-  assert.equal(valide(resultat.contrat15), true, `${dessin} : ${JSON.stringify((valide as unknown as { errors?: unknown[] }).errors?.slice(0, 3))}`);
-  assert.deepEqual(refusDesPieces(resultat.contrat15), [], dessin);
-  assert.deepEqual(champsInvalidesDuContrat(resultat.contrat15), [], dessin);
-  return resultat;
-}
+const assembler = assemblerEnVerifiant;
 
 const diagnosticsDe = (contrat: Contract): ContractDiagnostic[] => contrat.meta.diagnostics ?? [];
 const aLaPropriete = (propriete: string) => (diagnostic: ContractDiagnostic) => diagnostic.figma?.property === propriete;

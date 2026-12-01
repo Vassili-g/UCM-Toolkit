@@ -70,12 +70,23 @@ type Classe = { propriete?: string; message: string; slotPath: string[]; rangs: 
 const sansI = (id: string): string => id.replace(/^I/, '');
 const adresseDe = (slotPath: readonly string[]): string => JSON.stringify(slotPath);
 
+/** Ce que le contrat omet d'un contour ou d'un coin, et le geste du designer : aucune de ces propriétés ne se règle par une variable. */
+const TEXTES_DE_CONTOUR: Readonly<Record<string, string>> = {
+  strokeCap: 'Le contrat omet la forme des extrémités du contour, rendues droites. Repassez-les sur « None » si leur forme n’est pas nécessaire, puis réexportez.',
+  strokeJoin: 'Le contrat omet la forme des angles du contour, rendus à angle vif. Repassez-les sur « Miter » si leur forme n’est pas nécessaire, puis réexportez.',
+  strokeMiterLimit: 'Le contrat omet la limite de pointe du contour, rendue à sa valeur par défaut. Remettez-la à 4 si elle n’est pas nécessaire, puis réexportez.',
+  dashPattern: 'Le contrat omet le pointillé du contour, rendu en trait plein. Repassez le contour en trait plein si le pointillé n’est pas nécessaire, puis réexportez.',
+  variableWidthStrokeProperties: 'Le contrat omet la largeur variable du contour, rendue constante. Choisissez une largeur constante si la largeur variable n’est pas nécessaire, puis réexportez.',
+  complexStrokeProperties: 'Le contrat omet le style dynamique ou le pinceau du contour, rendu en trait uni. Choisissez un trait uni si ce style n’est pas nécessaire, puis réexportez.',
+  cornerSmoothing: 'Le contrat omet le lissage des angles, rendu en arrondi simple. Remettez le lissage à 0 % s’il n’est pas nécessaire, puis réexportez.',
+};
+
 /** Les phrases par propriété de l'API : ce que le contrat omet à l'adresse nommée. */
 function texteDeLaPropriete(propriete: string, calque: string | undefined): string {
   if (propriete === 'strokeWeight') {
     return `${calque ? 'Cette occurrence change' : 'Le contrat omet'} la largeur du contour. Reliez-la à une variable, puis réexportez.`;
   }
-  return `Le contrat omet cette propriété. Reliez-la à une variable, puis réexportez.`;
+  return TEXTES_DE_CONTOUR[propriete] ?? `Le contrat omet cette propriété. Reliez-la à une variable, puis réexportez.`;
 }
 
 /** La phrase d'une perte qui nomme une propriété de l'API : la propriété, l'adresse, ce qui manque. */
@@ -114,11 +125,13 @@ function releverLesConstats(
     return cellules;
   };
   const constats: Constat15[] = [];
-  for (const message of analyse.warnings) {
-    const perte = analyse.projectionWarnings.has(message);
+  for (const message of [...analyse.warnings, ...analyse.pertesEn15Seulement]) {
+    const perte = analyse.projectionWarnings.has(message) || analyse.pertesEn15Seulement.includes(message);
     // Une pièce n'a que ses pertes à publier : ses notes d'export sont celles de son propre export.
     if (cle !== undefined && !perte) continue;
     const point = analyse.parties.get(message);
+    // Une couleur d'ombre sans variable se publie au chemin de sa couleur dans `effectStyles`, une fois par style (`pertesDesCouleursDOmbre`).
+    if (point?.styleDEffetsSansCouleur !== undefined) continue;
     const ids = analyse.localisations.get(message) ?? [];
     const propres = ids.filter((id) => !dansUnePiece(id));
     // Un constat dont tous les calques sont dans une pièce appartient à cette pièce, qui l'a relevé sur son propre dessin.
@@ -194,7 +207,7 @@ function diagnosticsDuProprietaire(
       const propre = entree.contractPath ? `${base}${entree.contractPath}` : cle === undefined ? undefined : `pieces.${cle}`;
       diagnostics.push(entree.code === NOTE
         ? { code: NOTE, severity: 'warning', message: entree.message, ...(propre ? { contractPath: propre } : {}) }
-        : perteDe(entree.message, propre));
+        : perteDe(entree.message, propre, entree.propriete ? { figma: { property: entree.propriete } } : {}));
       continue;
     }
     const identifiants = new Set([...entree.rangs].map((rang) => variants[rang]?.nodeId).filter((id): id is string => id !== undefined));
@@ -403,6 +416,31 @@ function renvoisParChemin(contrat: Contract, proprietaires: readonly Proprietair
 }
 
 /**
+ * Une perte par style d'effets dont une ombre n'a pas de couleur liée, au chemin de cette couleur dans `effectStyles`, que la variante
+ * qui l'emploie soit posée ou non (§2.14). Le style se retrouve par son nom Figma dans le catalogue assemblé : un style que le contrat ne
+ * publie pas n'a pas de couleur à perdre. Le message est celui du premier propriétaire qui l'a relevé ; un style que l'hôte et une pièce
+ * emploient ne se dit qu'une fois.
+ */
+function pertesDesCouleursDOmbre(contrat: Contract, proprietaires: readonly ProprietaireDePertes[]): ContractDiagnostic[] {
+  const messages = new Map<string, string>();
+  for (const { analyse } of proprietaires) {
+    for (const message of analyse.warnings) {
+      const nom = analyse.parties.get(message)?.styleDEffetsSansCouleur;
+      if (nom !== undefined && analyse.projectionWarnings.has(message) && !messages.has(nom)) messages.set(nom, message);
+    }
+  }
+  const diagnostics: ContractDiagnostic[] = [];
+  for (const [cle, definition] of Object.entries(contrat.effectStyles ?? {})) {
+    const message = messages.get(definition.figmaName);
+    if (message === undefined) continue;
+    const rang = definition.effects.findIndex((effet) => (effet.type === 'drop-shadow' || effet.type === 'inner-shadow') && effet.color === undefined);
+    if (rang < 0) continue;
+    diagnostics.push(perteDe(message, `effectStyles.${cle}.effects[${rang}].color`, { figma: { property: 'effects' } }));
+  }
+  return diagnostics;
+}
+
+/**
  * Tous les diagnostics du contrat 15.0 : ceux de l'hôte, puis ceux de chaque pièce, des occurrences, des échanges exposés et de l'état
  * des sélections. `partiel` dit que `meta.coverage.portable` vaut `partial` : une perte au moins, une note d'export ne compte pas.
  */
@@ -412,6 +450,7 @@ export function pertesDuContrat(entrees: EntreesDesPertes): { diagnostics: Contr
   for (const proprietaire of proprietaires) {
     diagnostics.push(...diagnosticsDuProprietaire(proprietaire, contrat, tokensDApercu.get(proprietaire.cle ?? '') ?? new Set()));
   }
+  diagnostics.push(...pertesDesCouleursDOmbre(contrat, proprietaires));
   diagnostics.push(...pertesDesRenvois(contrat, proprietaires));
   diagnostics.push(...pertesDesValeursPreferees(contrat, proprietaires));
   diagnostics.push(...pertesDEtat(contrat, diagnostics, renvoisParChemin(contrat, proprietaires)));

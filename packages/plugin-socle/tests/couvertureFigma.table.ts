@@ -103,6 +103,9 @@ export const TABLE: readonly Entree[] = [
   { types: OMBRES, proprietes: ['type', 'color', 'offset', 'radius', 'spread', 'boundVariables'], classe: 'portable',
     champ: 'effectStyles.*.effects[] : color, offsetX, offsetY, blur, spread (références de tokens)',
     donnee: 'color absente : perte au chemin de la couleur dans effectStyles' },
+  // Un effet masqué ne se rend pas : le moteur l'écarte avant de publier le style, sans rien perdre au rendu (lot 5.11a).
+  { types: [...OMBRES, ...FLOUS], proprietes: ['visible'], classe: 'portable',
+    champ: 'effectStyles.*.effects[] : un effet masqué n’entre pas dans le style, il ne se rend pas' },
   { types: OMBRES, proprietes: '*', classe: 'perte', ligne: 'effet' },
   { types: FLOUS, proprietes: ['type', 'radius', 'boundVariables'], classe: 'portable',
     champ: 'effectStyles.*.effects[] : layer-blur ou backdrop-blur, blur' },
