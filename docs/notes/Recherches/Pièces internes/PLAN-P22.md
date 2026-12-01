@@ -372,6 +372,8 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
   - Objectif : répertorier chaque terme que les textes destinés au designer emploient pour les notions de P22 (pièce, occurrence, renvoi, variante citée, exposition, perte, `SLOT`…), proposer pour chacun un mot simple et constant, le faire valider par le mainteneur, puis réécrire avec ce vocabulaire chaque texte provisoire des lots 5.2d, 5.5, 5.6, 5.7, 5.10, 5.11, 7.3 et 8.2. Un nom de champ Figma (`strokeWeight`) ne sert jamais de mot au designer.
   - Rédaction : Codex, avec la skill `rediger-diagnostics-ucm` ; Claude relit.
   - Dépend de : les textes des lots cités. Le mainteneur valide la liste des termes avant la réécriture.
+  - [x] 9.5a Relevé des termes et liste proposée, par Codex : 54 notions ; le mainteneur valide tous les mots et ses cinq réponses. Les intitulés de Figma restent en anglais dans tous les plugins, et le vocabulaire validé entre dans `CONTRIBUTING.md`, section « Messages destinés au designer ». (COMMIT95A)
+  - [ ] 9.5b Réécriture et harmonisation, par Codex, après 5.9 et 5.13 : chaque texte provisoire des lots cités, et chaque texte destiné au designer du socle et de l'Exporter qui s'écarte de la table de `CONTRIBUTING.md` (« remplissage », « contour », « calque », noms de champs de l'API). La loi de vocabulaire d'Architect (`tests/loiDuVocabulaire.test.ts`) s'étend aux catalogues du socle et de l'Exporter, pour que l'écart ne revienne pas.
 
 ## Étape 10. Preuves sur les captures
 
