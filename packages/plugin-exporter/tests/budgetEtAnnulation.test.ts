@@ -26,10 +26,149 @@ import { getAllNodes, getAllNodesParEtapes, contientUneInstanceRendue, contientU
 import { buildVariantMatrix, buildVariantMatrixParEtapes, findMissingVariantCombinations, findMissingVariantCombinationsParEtapes } from 'ucm-plugin-socle/src/composant/contract/componentTree';
 import { extractVariantSample, extractVariantSampleParEtapes } from 'ucm-plugin-socle/src/composant/contract/extractSamples';
 import { extractPropertyBindings, extractPropertyBindingsParEtapes } from 'ucm-plugin-socle/src/composant/contract/propertyBindings';
-import { node } from './aides/figmaFaux';
+import { monterUnHoteAvecPieces, node } from './aides/figmaFaux';
+import { oublierLIndexDuDocument } from 'ucm-plugin-socle/src/composant/contract/composedComponents';
+import { creerInventairesDeLaDemande } from 'ucm-plugin-socle/src/composant/analyse/inventaires';
 
 const OPTIONS = ['A', 'B', 'C', 'D'];
 const alias = (id: string) => ({ type: 'VARIABLE_ALIAS', id });
+
+test('les pièces chargent seulement leur page avant leur matrice et analysent les variants non posés une fois par set', async () => {
+  const dessin = monterUnHoteAvecPieces();
+  oublierLIndexDuDocument();
+  try {
+    const resultat = await analyserLeComposant(() => {}, { publier: false });
+    assert.equal(resultat.etat, 'calculee');
+    if (resultat.etat !== 'calculee') return;
+    const pieces = (resultat.interne.pourLaPublication as any).pieces as Map<string, any>;
+    assert.equal(pieces?.size, 1);
+    const piece = pieces.get(dessin.pieces.get('B').id);
+    assert.deepEqual(piece.pourLaPublication.extracted.variants.map((v: any) => v.figmaName), ['Choix=Un', 'Choix=Deux', 'Choix=Trois']);
+    assert.deepEqual(dessin.lectures.pages, ['pieces']);
+  } finally { dessin.restaurer(); oublierLIndexDuDocument(); }
+});
+
+for (const [budget, couverture] of [
+  [7, { etat: 'partielle', lus: 6, nonLus: 4 }],
+  [4, { etat: 'partielle', lus: 4, nonLus: 6 }],
+  [10, { etat: 'complete' }],
+] as const) {
+  test(`le budget commun de ${budget} layers couvre l’hôte et les trois variants de sa pièce`, async () => {
+    const dessin = monterUnHoteAvecPieces();
+    oublierLIndexDuDocument();
+    try {
+      const resultat = await analyserLeComposant(() => {}, { budgetDeLayers: budget });
+      assert.equal(resultat.etat, couverture.etat);
+      assert.deepEqual(resultat.interne?.couverture, couverture);
+      const contrat = JSON.parse(resultat.export.content);
+      assert.equal(contrat.meta.contractVersion, '14.0');
+      assert.equal('pieces' in contrat, false);
+      assert.equal(contrat.variants.length, 2);
+    } finally { dessin.restaurer(); oublierLIndexDuDocument(); }
+  });
+}
+
+test('la première rencontre B,A,B garde B,A par id de set et partage les ressources sans joindre les canaux', async () => {
+  const dessin = monterUnHoteAvecPieces({ ordre: ['B', 'A', 'B'], unSeulVariant: true });
+  oublierLIndexDuDocument();
+  const inventaires = creerInventairesDeLaDemande();
+  const regles = inventaires.reglesDeLaPage;
+  const lues: string[] = [];
+  inventaires.reglesDeLaPage = (page, composant, lire) => regles(page, composant, async () => {
+    lues.push(String(composant.id));
+    return lire();
+  });
+  try {
+    const resultat = await analyserLeComposant(() => {}, { publier: false, inventaires });
+    assert.equal(resultat.etat, 'calculee');
+    if (resultat.etat !== 'calculee') return;
+    const pieces = (resultat.interne.pourLaPublication as any).pieces as Map<string, any>;
+    assert.deepEqual([...pieces.keys()], [dessin.pieces.get('B').id, dessin.pieces.get('A').id]);
+    assert.deepEqual(lues, [dessin.hote.id, ...pieces.keys()]);
+    assert.equal(dessin.lectures.collections, 1);
+    assert.equal(dessin.lectures.variables, 1);
+    assert.equal(dessin.lectures.nomsDeVariable, 1, 'l’index des variables se construit une seule fois');
+    assert.equal(dessin.lectures.noms, 3, 'un index de noms et les règles propres aux deux pièces');
+    assert.deepEqual(dessin.lectures.pages, ['pieces']);
+    assert.deepEqual([...dessin.lectures.maitres.values()], [1, 1, 1]);
+    for (const piece of pieces.values()) {
+      assert.notEqual(piece.warnings, resultat.interne.warnings);
+      assert.notEqual(piece.parties, resultat.interne.parties);
+      assert.ok([...piece.localisations.values()].flat().every((id) => !dessin.hote.children.some((v: any) => v.id === id)));
+    }
+  } finally { dessin.restaurer(); oublierLIndexDuDocument(); }
+});
+
+test('deux sets de pièce homonymes conservent leurs deux analyses par identifiant', async () => {
+  const dessin = monterUnHoteAvecPieces({ ordre: ['B', 'A', 'B'], unSeulVariant: true, homonymes: true });
+  oublierLIndexDuDocument();
+  try {
+    const resultat = await analyserLeComposant(() => {}, { publier: false });
+    assert.equal(resultat.etat, 'calculee');
+    if (resultat.etat !== 'calculee') return;
+    assert.deepEqual([...resultat.interne.pourLaPublication.pieces.keys()], [dessin.pieces.get('B').id, dessin.pieces.get('A').id]);
+  } finally { dessin.restaurer(); oublierLIndexDuDocument(); }
+});
+
+test('une pièce présente seulement dans un variant de pièce jamais posé rejoint la file d’analyse', async () => {
+  const dessin = monterUnHoteAvecPieces({ pieceImbriquee: true });
+  oublierLIndexDuDocument();
+  try {
+    const resultat = await analyserLeComposant(() => {}, { publier: false });
+    assert.equal(resultat.etat, 'calculee');
+    if (resultat.etat !== 'calculee') return;
+    const pieces = resultat.interne.pourLaPublication.pieces;
+    assert.deepEqual([...pieces.keys()], [dessin.pieces.get('B').id, dessin.pieces.get('C').id]);
+    assert.equal(pieces.get(dessin.pieces.get('C').id)!.pourLaPublication.extracted.variants.length, 3);
+    assert.deepEqual(dessin.lectures.pages, ['pieces']);
+  } finally { dessin.restaurer(); oublierLIndexDuDocument(); }
+});
+
+test('une référence de pièce hors du préfixe admis ne se lit pas en supplément du budget', async () => {
+  const dessin = monterUnHoteAvecPieces({ referencePiece: 2 });
+  oublierLIndexDuDocument();
+  try {
+    const resultat = await analyserLeComposant(() => {}, { budgetDeLayers: 7 });
+    assert.equal(resultat.etat, 'partielle');
+    if (resultat.etat !== 'partielle') return;
+    const piece = resultat.interne!.pourLaPublication.pieces.get(dessin.pieces.get('B').id)!;
+    assert.deepEqual(piece.pourLaPublication.extracted.variants.map((v) => v.figmaName), ['Choix=Un']);
+    assert.deepEqual(piece.pourLaPublication.extracted.structure.children?.map((slot) => slot.figmaLayer), ['ContenuUn']);
+    assert.deepEqual(resultat.interne!.couverture, { etat: 'partielle', lus: 6, nonLus: 4 });
+  } finally { dessin.restaurer(); oublierLIndexDuDocument(); }
+});
+
+test('un compte de pièce refusé rend les layers non lus inconnus sans seconde exemption de référence', async () => {
+  let matrices = 0;
+  const dessin = monterUnHoteAvecPieces({ lireLesEnfants: (nom, rang) => { if (matrices === 2 && nom === 'B' && rang === 1) throw new Error('compte illisible'); } });
+  oublierLIndexDuDocument();
+  try {
+    const resultat = await analyserLeComposant((texte) => { if (texte === 'Lecture des variants…') matrices += 1; }, { budgetDeLayers: 7 });
+    assert.equal(resultat.etat, 'partielle');
+    if (resultat.etat !== 'partielle') return;
+    assert.deepEqual(resultat.interne?.couverture, { etat: 'partielle', lus: 6, nonLus: 'inconnu' });
+  } finally { dessin.restaurer(); oublierLIndexDuDocument(); }
+});
+
+for (const moment of ['page', 'compte'] as const) {
+  test(`l’annulation pendant le ${moment} d’une pièce arrête le propriétaire suivant sans publication`, async () => {
+    const jeton = { leve: false };
+    let comptes = 0;
+    let matrices = 0;
+    const dessin = monterUnHoteAvecPieces({ ordre: ['B', 'A', 'B'],
+      chargerLaPage: async () => { if (moment === 'page') jeton.leve = true; },
+      lireLesEnfants: (nom) => { if (nom === 'B' && matrices === 2) { comptes += 1; if (moment === 'compte') jeton.leve = true; } },
+    });
+    oublierLIndexDuDocument();
+    const annonces: string[] = [];
+    try {
+      const resultat = await analyserLeComposant((texte) => { annonces.push(texte); if (texte === 'Lecture des variants…') matrices += 1; }, { budgetDeLayers: 20, jeton });
+      assert.deepEqual(resultat, { etat: 'annulee' });
+      assert.equal(annonces.some((texte) => texte.startsWith('Écriture')), false);
+      assert.equal(comptes, moment === 'page' ? 0 : 1);
+    } finally { dessin.restaurer(); oublierLIndexDuDocument(); }
+  });
+}
 
 /** Un variant de 3 layers : lui, son texte et un cadre vide. */
 function variant(valeur: string) {

@@ -120,3 +120,91 @@ export function conteneurDeRegles(nom: string, regles: any[] = []) {
     ...regles,
   ]);
 }
+
+/** Un hôte de quatre layers et deux pièces à trois variants de deux layers, sur une autre page. */
+export function monterUnHoteAvecPieces(options: {
+  ordre?: readonly string[];
+  unSeulVariant?: boolean;
+  referencePiece?: number;
+  homonymes?: boolean;
+  pieceImbriquee?: boolean;
+  chargerLaPage?: () => Promise<void>;
+  lireLesEnfants?: (nom: string, rang: number, lecture: number) => void;
+} = {}) {
+  const avant = (globalThis as any).figma;
+  const lectures = { collections: 0, variables: 0, nomsDeVariable: 0, noms: 0, maitres: new Map<string, number>(), pages: [] as string[] };
+  let chargee = false;
+  const pieces = new Map<string, any>();
+  const maitres = new Map<string, any[]>();
+  for (const nom of options.pieceImbriquee ? ['C', 'B', 'A'] : ['B', 'A']) {
+    const variants = ['Un', 'Deux', 'Trois'].map((valeur, rang) => {
+      const enfants = nom === 'B' && rang === 2 && options.pieceImbriquee
+        ? [node('INSTANCE', 'Interieur', [], { componentProperties: {}, getMainComponentAsync: async () => pieces.get('C').defaultVariant })]
+        : [node('FRAME', `Contenu${valeur}`, [], { layoutMode: 'HORIZONTAL' })];
+      const variant = node('COMPONENT', `Choix=${valeur}`, enfants, {
+        layoutMode: 'HORIZONTAL', variantProperties: { Choix: valeur },
+      });
+      let lecturesDesEnfants = 0;
+      Object.defineProperty(variant, 'children', { get() {
+        if (!chargee) throw new Error('page non chargée');
+        options.lireLesEnfants?.(nom, rang, ++lecturesDesEnfants);
+        return enfants;
+      } });
+      return variant;
+    });
+    const jeu = node('COMPONENT_SET', `.${options.homonymes ? 'B' : nom}`, variants, {
+      componentPropertyDefinitions: { Choix: { type: 'VARIANT', variantOptions: ['Un', 'Deux', 'Trois'], defaultValue: 'Un' } },
+      defaultVariant: variants[options.referencePiece ?? 0],
+    });
+    const enfants = jeu.children;
+    Object.defineProperty(jeu, 'children', { get() { if (!chargee) throw new Error('page non chargée'); return enfants; } });
+    pieces.set(nom, jeu);
+    maitres.set(nom, variants);
+  }
+  const ordre = options.ordre ?? ['B', 'B'];
+  const occurrences = ordre.map((nom, rang) => {
+    const maitre = pieces.get(nom).defaultVariant;
+    // Deux occurrences de B visent deux maîtres du même set.
+    const cible = rang === 1 && nom === 'B' ? maitres.get(nom)![1] : maitre;
+    const instance = node('INSTANCE', `Pose${rang}`, [], { componentProperties: {}, getMainComponentAsync: async () => {
+      lectures.maitres.set(instance.id, (lectures.maitres.get(instance.id) ?? 0) + 1);
+      return cible;
+    } });
+    return instance;
+  });
+  const poses = options.unSeulVariant ? [occurrences] : occurrences.map((pose) => [pose]);
+  const variants = poses.map((enfants, rang) => node('COMPONENT', `Version=V${rang}`, enfants, {
+    layoutMode: 'HORIZONTAL', variantProperties: { Version: `V${rang}` },
+  }));
+  const hote = node('COMPONENT_SET', 'Hote', variants, {
+    key: 'hote', defaultVariant: variants[0],
+    componentPropertyDefinitions: { Version: { type: 'VARIANT', variantOptions: variants.map((_: any, rang: number) => `V${rang}`), defaultValue: 'V0' } },
+  });
+  const page = node('PAGE', 'Hote', [hote], { selection: [hote] });
+  const pageDesPieces = node('PAGE', 'Pieces', [...pieces.values()], { loadAsync: async () => {
+    lectures.pages.push('pieces');
+    await options.chargerLaPage?.();
+    chargee = true;
+  } });
+  const trouver = pageDesPieces.findAll;
+  pageDesPieces.findAllWithCriteria = ({ types }: { types: string[] }) => {
+    if (types.includes('TEXT')) lectures.noms += 1;
+    return trouver((candidat: any) => types.includes(candidat.type));
+  };
+  const inutile = node('PAGE', 'Inutile', [], { loadAsync: async () => { lectures.pages.push('inutile'); } });
+  const document = node('DOCUMENT', 'Document', [page, pageDesPieces, inutile]);
+  (globalThis as any).figma = {
+    root: document, currentPage: page, fileKey: 'invente', mixed: Symbol('mixed'),
+    variables: {
+      getLocalVariableCollectionsAsync: async () => { lectures.collections += 1; return [{ id: 'tokens', name: 'Tokens' }]; },
+      getLocalVariablesAsync: async () => { lectures.variables += 1; return [{
+        id: 'gap', variableCollectionId: 'tokens', get name() { lectures.nomsDeVariable += 1; return 'sizes/gap'; },
+      }]; },
+      getVariableByIdAsync: async () => null,
+      getVariableCollectionByIdAsync: async () => null,
+    },
+    getStyleByIdAsync: async () => null,
+    getNodeByIdAsync: async () => null,
+  };
+  return { hote, pieces, page, lectures, restaurer: () => { (globalThis as any).figma = avant; } };
+}

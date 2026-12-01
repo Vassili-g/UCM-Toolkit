@@ -491,14 +491,18 @@ test('une dépendance de dépendance est jugée au tour suivant, sur la page de 
   }
 });
 
+function monterDeuxPagesContractees(doc: ReturnType<typeof documentSimule>) {
+  const button = dependanceSurPage('Button');
+  const alert = dependanceSurPage('Alert');
+  doc.page('Boutons', [button.set, conteneurDeRegles('Button')]);
+  doc.page('Alertes', [alert.set, conteneurDeRegles('Alert')]);
+  return racine('v', 'Variant', [button.occurrence(), alert.occurrence()]);
+}
+
 test('une page gardée n’est pas rebalayée, et un nodechange ne rebalaye que sa page', async () => {
   const doc = documentSimule();
   try {
-    const button = dependanceSurPage('Button');
-    const alert = dependanceSurPage('Alert');
-    doc.page('Boutons', [button.set, conteneurDeRegles('Button')]);
-    doc.page('Alertes', [alert.set, conteneurDeRegles('Alert')]);
-    const variant = racine('v', 'Variant', [button.occurrence(), alert.occurrence()]);
+    const variant = monterDeuxPagesContractees(doc);
 
     await indexContractedNames([variant]);
     await indexContractedNames([variant]);
@@ -526,6 +530,20 @@ test('une page dont l’abonnement est refusé est rebalayée à chaque calcul',
   } finally {
     doc.restaurer();
   }
+});
+
+test('une page salie pendant le calcul se rebalaye au second essai malgré la mémoire de la demande', async () => {
+  const doc = documentSimule();
+  try {
+    const variant = monterDeuxPagesContractees(doc);
+    let pages = 0;
+    const noms = await indexContractedNames([variant], {
+      pagesDeLaDemande: new Map(),
+      avantChaquePage: async () => { if (++pages === 2) doc.changer('Boutons'); },
+    });
+    assert.deepEqual([...noms], ['button', 'alert']);
+    assert.deepEqual(Object.fromEntries(doc.chargements), { Boutons: 2, Alertes: 1 });
+  } finally { doc.restaurer(); }
 });
 
 test('oublierLaPage fait rebalayer la page que le plugin vient d’écrire', async () => {

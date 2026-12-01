@@ -55,6 +55,17 @@ parcours. Une annulation ne produit aucun artefact. Le budget se vérifie entre
 étapes : les appels Figma, l'énumération et le tri natifs des clés, les opérations
 sur une chaîne et l'assemblage final des fragments restent indivisibles.
 
+Le moteur analyse l'hôte, puis les pièces dans l'ordre de première rencontre.
+Le propriétaire d'une pièce est son component set ou son composant seul.
+L'analyse comprend les variants que l'hôte ne pose pas.
+Deux occurrences du même propriétaire partagent une analyse. Les propriétaires
+partagent l'index des règles, l'index des variables et la mémoire des maîtres.
+Le chargement garde le chemin des pages de maîtres rencontrés.
+
+Le budget de layers couvre l'hôte et les pièces ensemble. Seule la référence
+de l'hôte est admise sans borne. Une pièce coupée rend l'analyse partielle.
+Les résultats des pièces restent internes avant l'assemblage du contrat.
+
 Un changement des identifiants sélectionnés invalide le contrat conservé et
 annule son analyse en cours, même si le nouveau composant porte le même nom.
 La seconde notification d'une sélection inchangée conserve le résultat.

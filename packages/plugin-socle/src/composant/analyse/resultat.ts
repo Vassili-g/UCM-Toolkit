@@ -13,17 +13,17 @@ import {
   findMissingVariantCombinationsParEtapes,
 } from '../contract/componentTree';
 import type { VariantMatrix } from '../contract/componentTree';
-import { indexContractedNames, scanComposedMatrix } from '../contract/composedComponents';
-import type { ComposedMatrixScan } from '../contract/composedComponents';
+import { componentOwner, indexContractedNames, pageDe, scanComposedMatrix } from '../contract/composedComponents';
+import type { ComposedMatrixScan, OptionsDeLIndex } from '../contract/composedComponents';
 import { extractRules } from '../contract/extractRules';
 import type { ExtractedRules } from '../contract/extractRules';
-import { contientUneInstanceRendueParEtapes } from '../contract/exportableNodes';
+import { contientUneInstanceRendueParEtapes, getAllNodes } from '../contract/exportableNodes';
 import { etape } from '../contract/mesure';
 import { calculerParTranches, respirerSiBesoin, verifierLAnnulation } from '../contract/porteeDAnalyse';
 import type { JetonDAnnulation } from '../contract/porteeDAnalyse';
-import { bornerLesVariantsParTranches } from '../contract/budget';
-import type { BilanDeBudget } from '../contract/budget';
-import { pousserLesImbriques, releverLesImbriques } from '../contract/imbriques';
+import { bilanDuBudget, bornerLesVariantsParTranches, creerBudgetDeLayers } from '../contract/budget';
+import type { BilanDeBudget, BudgetDeLayers } from '../contract/budget';
+import { estUnePieceInterne, pousserLesImbriques, releverLesImbriques } from '../contract/imbriques';
 import type { ReleveDesImbriques } from '../contract/imbriques';
 import { TAGS_D_INTENTION } from '../contract/rulesModel';
 import { extractStructure } from '../contract/extractStructure';
@@ -44,7 +44,8 @@ import { mergeIconRules } from '../contract/mergeIconRules';
 import { mergePropDescriptions } from '../contract/mergePropDescriptions';
 import { buildStateModel } from '../contract/semantics';
 import { indexVariablesParEtapes, VariableNameResolver } from '../variables';
-import type { InventairesDeLaDemande } from './inventaires';
+import type { VariableIndex } from '../variables';
+import { creerInventairesDeLaDemande, type InventairesDeLaDemande } from './inventaires';
 import type { Annonce } from '../annonce';
 import type {
   ChildStructure,
@@ -91,6 +92,8 @@ export function couvertureDe(bilan: BilanDeBudget | null | undefined): Couvertur
  * règles ne les lit.
  */
 export type PourLaPublication = {
+  /** Analyses des pièces par id de propriétaire, dans l'ordre de première rencontre ; elles restent internes. */
+  pieces: Map<string, ResultatInterne>;
   componentSet: ComponentNode | ComponentSetNode;
   matrix: VariantMatrix;
   extracted: Awaited<ReturnType<typeof extractStructure>>;
@@ -242,6 +245,61 @@ export async function calculerLAnalyse(
   jeton?: JetonDAnnulation,
   inventaires?: InventairesDeLaDemande,
 ): Promise<ResultatInterne> {
+  const contexte: ContexteDesProprietaires = {
+    inventaires: inventaires ?? creerInventairesDeLaDemande(),
+    budget: budgetDeLayers === undefined ? undefined : creerBudgetDeLayers(budgetDeLayers),
+    pages: new Map(),
+    contractes: new Set(),
+    maitres: new Map(),
+  };
+  const pieces = new Map<string, ResultatInterne>();
+  const rencontres = new Set([componentSet.id]);
+  const file: Array<{ composant: ComponentNode | ComponentSetNode; page: PageNode }> = [{ composant: componentSet, page }];
+  let hote: ResultatInterne | undefined;
+  for (let rang = 0; rang < file.length; rang += 1) {
+    verifierLAnnulation(jeton);
+    const proprietaire = file[rang];
+    const resultat = await calculerUnProprietaire(annoncer, proprietaire.composant, proprietaire.page, contexte, jeton);
+    if (!resultat) continue;
+    if (rang === 0) hote = resultat;
+    else pieces.set(proprietaire.composant.id, resultat);
+    const { matrix, composed, mainByInstanceId } = resultat.pourLaPublication;
+    for (const { component } of matrix.variants) {
+      for (const noeud of getAllNodes(component, [], composed)) {
+        await respirerSiBesoin();
+        if (noeud.type !== 'INSTANCE') continue;
+        const maitre = mainByInstanceId.get(noeud.id);
+        const composant = maitre && componentOwner(maitre);
+        if (!composant || rencontres.has(composant.id) || !estUnePieceInterne(composant.name)) continue;
+        rencontres.add(composant.id);
+        const pageDeLaPiece = pageDe(composant);
+        if (pageDeLaPiece) file.push({ composant, page: pageDeLaPiece });
+      }
+    }
+  }
+  if (!hote) throw new Error('analyse sans variant de référence');
+  hote.pourLaPublication.pieces = pieces;
+  hote.couverture = couvertureDe(contexte.budget && bilanDuBudget(contexte.budget));
+  return hote;
+}
+
+type ContexteDesProprietaires = {
+  inventaires: InventairesDeLaDemande;
+  budget?: BudgetDeLayers;
+  pages: NonNullable<OptionsDeLIndex['pagesDeLaDemande']>;
+  contractes: Set<string>;
+  maitres: Map<string, ComponentNode>;
+  index?: Promise<VariableIndex>;
+};
+
+async function calculerUnProprietaire(
+  annoncer: Annonce,
+  componentSet: ComponentNode | ComponentSetNode,
+  page: PageNode,
+  contexte: ContexteDesProprietaires,
+  jeton?: JetonDAnnulation,
+): Promise<ResultatInterne | null> {
+  const { inventaires } = contexte;
   const verifier = () => verifierLAnnulation(jeton);
   verifier();
   await annoncer('Lecture des règles d’usage…');
@@ -323,15 +381,18 @@ export async function calculerLAnalyse(
     );
   }
   // Le variant de référence sert de base au layout.
-  const referenceComponent = componentSet.type === 'COMPONENT_SET'
+  let referenceComponent = componentSet.type === 'COMPONENT_SET'
     ? componentSet.defaultVariant ?? matriceLue.variants[0]?.component ?? null
     : componentSet;
   // Le budget retire des variants avant toute extraction : le reste du moteur
   // ne voit qu'une matrice plus courte, et n'a rien à dire des variants absents.
-  const bornee = budgetDeLayers === undefined
+  const bornee = contexte.budget === undefined
     ? null
-    : await bornerLesVariantsParTranches(matriceLue.variants, referenceComponent, budgetDeLayers, verifier);
+    : await bornerLesVariantsParTranches(matriceLue.variants, referenceComponent, contexte.budget.budget, verifier, contexte.budget);
   const matrix = bornee ? { ...matriceLue, variants: bornee.gardes } : matriceLue;
+  verifier();
+  if (matrix.variants.length === 0) return null;
+  if (!matrix.variants.some((entry) => entry.component === referenceComponent)) referenceComponent = matrix.variants[0].component;
 
   // La composition se relève avant toute extraction : un composant unifié
   // imbriqué n'est ni un wrapper, ni un slot à parcourir, et cette décision
@@ -346,17 +407,19 @@ export async function calculerLAnalyse(
     contientDesInstances = true;
     break;
   }
-  const contractes = contientDesInstances
-    ? await indexContractedNames(
+  if (contientDesInstances) {
+    const noms = await indexContractedNames(
       matrix.variants.map((entry) => entry.component),
-      { priorite: 'analyse' },
-    )
-    : new Set<string>();
+      { priorite: 'analyse', pagesDeLaDemande: contexte.pages },
+    );
+    for (const nom of noms) contexte.contractes.add(nom);
+  }
+  const contractes = contexte.contractes;
   etape('composition');
   const {
     composes: scannedComposes,
     composed,
-    mainByInstanceId,
+    mainByInstanceId: maitresLus,
     warnings: compositionWarnings,
     swapDefaults,
     propertySurfaces,
@@ -365,6 +428,8 @@ export async function calculerLAnalyse(
     referenceComponent,
     contractes,
   );
+  const mainByInstanceId = contexte.maitres;
+  for (const [id, maitre] of maitresLus) mainByInstanceId.set(id, maitre);
   warnings.push(...compositionWarnings);
   // Un message qui change de canal laisse sa cible derrière lui si le registre
   // ne suit pas. C'est le prix du registre indexé par canal, et le seul endroit
@@ -444,16 +509,19 @@ export async function calculerLAnalyse(
   // variables partagent un nom, les seules qu'un contrat ne doit jamais citer.
   const lireLesCollections = () => figma.variables.getLocalVariableCollectionsAsync();
   const lireLesVariables = () => figma.variables.getLocalVariablesAsync();
-  const [collections, variables] = await Promise.all([
-    inventaires ? inventaires.collectionsLocales(lireLesCollections) : lireLesCollections(),
-    inventaires ? inventaires.variablesLocales(lireLesVariables) : lireLesVariables(),
-  ]);
-  const collectionById = new Map<string, VariableCollection>();
-  for (const collection of collections) {
-    await respirerSiBesoin();
-    collectionById.set(collection.id, collection);
-  }
-  const index = await calculerParTranches(indexVariablesParEtapes(variables, collectionById));
+  contexte.index ??= (async () => {
+    const [collections, variables] = await Promise.all([
+      inventaires.collectionsLocales(lireLesCollections),
+      inventaires.variablesLocales(lireLesVariables),
+    ]);
+    const collectionById = new Map<string, VariableCollection>();
+    for (const collection of collections) {
+      await respirerSiBesoin();
+      collectionById.set(collection.id, collection);
+    }
+    return calculerParTranches(indexVariablesParEtapes(variables, collectionById));
+  })();
+  const index = await contexte.index;
   const resolver = new VariableNameResolver({ index, warnings, ressources: inventaires?.ressources });
 
   const extracted = await extractStructure(
@@ -582,6 +650,7 @@ export async function calculerLAnalyse(
     rules,
     couverture: couvertureDe(bornee?.bilan),
     pourLaPublication: {
+      pieces: new Map(),
       componentSet,
       matrix,
       extracted,

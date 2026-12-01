@@ -200,6 +200,8 @@ export type OptionsDeLIndex = {
   avantChaquePage?: () => Promise<void>;
   /** `analyse` quand un designer attend le résultat, `fond` pour un préchauffage. */
   priorite?: 'fond' | 'analyse';
+  /** Les pages chargées et balayées une fois pour l'hôte et ses pièces. */
+  pagesDeLaDemande?: Map<unknown, Promise<EntreeDePage>>;
 };
 
 /**
@@ -285,7 +287,14 @@ async function calculerLIndex(
         // Le nombre de pages n'est connu qu'à la fin : chacune avance la barre
         // de la moitié de ce qui reste.
         avancer(nomsParPage.size, nomsParPage.size + 1, false);
-        const entree = await nomsGardesDeLaPage(page, options, memoire);
+        let lecture = options.pagesDeLaDemande?.get(cleDePage);
+        if (lecture && (await lecture).sale) lecture = undefined;
+        if (!lecture) {
+          lecture = nomsGardesDeLaPage(page, options, memoire);
+          options.pagesDeLaDemande?.set(cleDePage, lecture);
+        }
+        const entree = await lecture;
+        if (options.priorite === 'analyse') await respirerSiBesoin();
         consultees.add(entree);
         noms = entree.noms;
         nomsParPage.set(cleDePage, noms);
@@ -331,7 +340,7 @@ function toutesLesInstances(racine: SceneNode): InstanceNode[] {
  * La remontée ne charge rien. La sonde S6 vérifie qu'elle aboutit quand la page
  * du maître n'est pas chargée.
  */
-function pageDe(node: BaseNode): PageNode | null {
+export function pageDe(node: BaseNode): PageNode | null {
   try {
     let courant: BaseNode | null = node;
     while (courant && courant.type !== 'PAGE') courant = champDuNoeud<BaseNode | null>(courant, 'parent');
