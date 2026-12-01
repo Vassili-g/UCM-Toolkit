@@ -67,7 +67,7 @@ export interface CouleurDePieceJugee {
 }
 
 /** Vrai quand le chemin du token est dans le dossier des composants (`components.autre.color.fond`). */
-function estDansLeDossier(token: string, dossier: string): boolean {
+export function estDansLeDossier(token: string, dossier: string): boolean {
   const segments = token.split('.');
   const dossiers = dossier.split(/[./]/);
   return segments.length > dossiers.length && dossiers.every((segment, rang) => segment.toLowerCase() === segments[rang].toLowerCase());

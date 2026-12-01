@@ -7,7 +7,7 @@
  *
  * Le dossier des composants est celui d'un fichier UCM. Un fichier libre n'a pas de dossier désigné (F17) : Architect n'y signale rien.
  */
-import { constatsDesCouleursDesPieces, DOSSIER_DES_COMPOSANTS_UCM, type CouleurDePieceJugee, type Constat, type ReleveDeComposant } from '@ucm-kit/core/controles';
+import { constatsDesCouleursDesPieces, constatsDesCouleursDInstance, DOSSIER_DES_COMPOSANTS_UCM, type CouleurDePieceJugee, type Constat, type ReleveDeComposant } from '@ucm-kit/core/controles';
 import type { ResultatInterne } from 'ucm-plugin-socle/src/composant/analyse/resultat';
 import { jugerLesCouleursDesPieces } from 'ucm-plugin-socle/src/composant/contract/jugementDesCouleurs';
 
@@ -25,4 +25,9 @@ export function anomaliesDesPieces(interne: Pick<ResultatInterne, 'pourLaPublica
 /** Les constats C87 d'une analyse : aucun dans un fichier qui ne suit pas l'architecture UCM. */
 export function constatsDesPieces(releve: ReleveDeComposant, anomalies: readonly CouleurDePieceJugee[] | undefined, architectureUcm: boolean): Constat[] {
   return constatsDesCouleursDesPieces(releve, anomalies ?? [], architectureUcm ? DOSSIER_DES_COMPOSANTS_UCM : undefined);
+}
+
+/** Les constats C88 d'une analyse (8.3) : les couleurs que l'hôte change dans une instance de pièce ou de dépendance, aucun hors d'un fichier UCM. */
+export function constatsDesInstances(releve: ReleveDeComposant, architectureUcm: boolean): Constat[] {
+  return constatsDesCouleursDInstance(releve, architectureUcm ? DOSSIER_DES_COMPOSANTS_UCM : undefined);
 }

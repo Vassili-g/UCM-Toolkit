@@ -48,6 +48,26 @@ export interface LiaisonLue {
   };
 }
 
+/** Une peinture et la variable qui la lie ; `liaison` nulle dit que la peinture n'est liée à aucune variable (lu, jamais déduit d'un champ absent). */
+export interface PeintureEtLiaison {
+  peinture: PeintureLue;
+  liaison: LiaisonLue | null;
+}
+
+/**
+ * Un emplacement d'une instance de pièce ou de dépendance où la peinture posée diffère de celle du calque que le composant placé lui
+ * attribue (P22, 8.3 ; F20) : la même place dans le maître, ou le maître du composant échangé. `attendue` nul : le maître n'a pas de
+ * peinture à cet indice. Seuls les emplacements que `peintureDInstanceChangee` juge changés s'y trouvent.
+ */
+export interface PeintureDInstance {
+  /** Le calque peint, sous l'instance ou l'instance elle-même. */
+  calque: { id: string; nom: string; type: string };
+  champ: 'fills' | 'strokes';
+  indice: number;
+  posee: PeintureEtLiaison;
+  attendue: PeintureEtLiaison | null;
+}
+
 export interface LayerLu {
   id: string;
   nom: string;
@@ -87,6 +107,11 @@ export interface LayerLu {
   };
   /** Posée sur le layer d'une instance de composant imbriqué ; les liaisons de ses descendants se jugent avec la sorte de l'instance la plus proche. */
   sorte?: SorteDImbrique;
+  /**
+   * Les emplacements où l'hôte a changé la peinture d'une dépendance ou d'une pièce posée sur ce layer (8.3). Absent : aucun
+   * emplacement changé, ou le relevé ne les a pas lus ; la lecture refusée est une manquée.
+   */
+  peinturesDInstance?: PeintureDInstance[];
   instanceDe?: {
     cle: string; nom: string; distante: boolean; pilotee: string | null;
     /** Les valeurs que l'instance donne aux propriétés de variant de son composant (`Size` vaut `Small`). Absentes : le lecteur ne les a pas lues, et aucun contrôle ne les juge. */

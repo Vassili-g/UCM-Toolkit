@@ -5,6 +5,16 @@ Ce journal note chaque changement de `@ucm-kit/core/modules`, la seule porte du 
 Une entrée a un genre (`ajout`, `déprécié` ou `rupture`), nomme les noms touchés entre accents graves, dit le geste à faire dans un module, et se termine par « Décidé par ... ». Les règles sont dans `invariants/versionnage.md`.
 
 
+## 0.18.25
+
+### ajout
+
+- La prise `@ucm-kit/core/modules` ne change pas.
+- `constatsDesCouleursDInstance`, `peintureDInstanceChangee` et les types `PeintureDInstance` et `PeintureEtLiaison`, de `@ucm-kit/core/controles`, jugent les couleurs qu'un composant peint dans une instance de pièce ou de dépendance, après comparaison au maître du composant placé. `LayerLu.peinturesDInstance` porte les emplacements que le relevé a lus. Geste dans un module : aucun.
+- Le code `C88` entre au catalogue : une instance de pièce ou de dépendance porte une couleur que son composant ne lui donne pas, peinte à la main ou liée hors des tokens du composant hôte. Famille liaisons, type corriger, sans correction ni blocage de l'export.
+
+Décidé par le mainteneur (P22, lot 8.3).
+
 ## 0.18.24
 
 ### ajout

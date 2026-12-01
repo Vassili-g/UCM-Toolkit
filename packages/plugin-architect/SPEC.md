@@ -569,6 +569,20 @@ ou une liaison que le relevé n'a pas lus ne donne aucun constat. Un fichier qui
 ne suit pas l'architecture UCM n'a pas de dossier des composants désigné : le
 plugin n'y signale rien.
 
+**Couleurs dans une instance (C88).** Une pièce ou une dépendance posée dans
+l'hôte, ou dans l'une de ses pièces, garde les couleurs de son composant. Le
+relevé compare chaque calque de l'instance au calque de même position dans le
+maître du composant placé (forme 15.0, §2.8). Un glyphe échangé se compare au
+maître de son nouveau composant, jamais à celui qu'il remplace : l'échange seul
+ne change donc aucune couleur. Un calque que le composant placé tient avec la
+même variable, ou avec la même couleur libre, ne reçoit rien. Dans un fichier
+UCM, le constat C88 vise une couleur peinte à la main, qu'une liaison retirée ou
+une autre couleur a remplacée, ou liée à une variable qui n'est pas un token de
+l'hôte. Il porte le layer de l'instance, le layer peint, le champ et l'indice, et
+n'a ni correction ni blocage de l'export. Une surcharge liée que C80, C19 ou
+C20 jugent déjà n'a pas de second constat. Une peinture que le relevé n'a pas
+lue, ou des calques en nombre différent, ne donnent aucun constat.
+
 ## Préparation
 
 Une préparation propose les variables `components` qu'un composant devrait

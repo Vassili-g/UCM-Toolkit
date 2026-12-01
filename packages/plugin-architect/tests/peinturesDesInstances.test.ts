@@ -1,0 +1,205 @@
+/**
+ * 8.3 (F20, P-a de P31) : le relevé garde, sur le layer d'une instance de dépendance ou de pièce, les emplacements où l'hôte a changé la
+ * peinture d'un calque, avec la peinture attendue du maître du composant placé. Un glyphe échangé se compare au maître de son nouveau
+ * composant. Le jugement est celui du kit (`constatsDesCouleursDInstance`).
+ */
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { constatsDesCouleursDInstance, type LayerLu, type ReleveDeComposant } from '@ucm-kit/core/controles';
+import { creerMemoireDeChamps } from 'ucm-plugin-socle/src/composant/analyse/inventaires';
+import { calqueDe, idDeCopie } from '../../plugin-socle/tests/generateur/capacites';
+import { dessinerLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
+import type { DocumentGenere } from '../../plugin-socle/tests/generateur/types';
+import type { Constat } from '../src/messages/commun';
+import type { NoeudLu } from '../src/consommateurs';
+import { carteDAFaire, type ContexteDAFaire } from '../src/ui/ignores/modele';
+import { analyserDocument } from './generateur/analyserDocument';
+import { lireLeReleve } from '../src/releveDuComposant';
+import { atelierDeCalques, collectionFigma, portDeTest, variableFigma } from './figmaDeTest';
+
+const alias = (id: string) => ({ type: 'VARIABLE_ALIAS', id });
+const boite = { x: 0, y: 0, width: 24, height: 24 };
+const lie = (variable: string) => [{ type: 'SOLID', color: { r: 0, g: 0, b: 0 }, boundVariables: { color: alias(variable) } }];
+const GRIS = { type: 'SOLID', color: { r: 0.5, g: 0.5, b: 0.5 } };
+const enDur = () => [{ ...GRIS }];
+
+function dessin(options: { reglesDeIcone?: boolean } = {}) {
+  const atelier = atelierDeCalques({ recherches: true });
+  const couleur = { r: 0, g: 0, b: 0, a: 1 };
+  const variables = portDeTest([collectionFigma('c', 'components', ['Valeur'], ['etoile-token', 'lune-token', 'icon-token', 'hote-token'])], [
+    variableFigma('etoile-token', 'c', 'Etoile/color/icon', 'COLOR', { 'c:Valeur': couleur }),
+    variableFigma('lune-token', 'c', 'Lune/color/icon', 'COLOR', { 'c:Valeur': couleur }),
+    variableFigma('icon-token', 'c', 'Icon/color/icon', 'COLOR', { 'c:Valeur': couleur }),
+    variableFigma('hote-token', 'c', 'Hote/color/signe', 'COLOR', { 'c:Valeur': couleur }),
+  ]);
+  const port = atelier.port(variables.port);
+  const trace = (id: string, fills: unknown, champs: Record<string, unknown> = {}) => atelier.calque(id, 'VECTOR', { name: 'Trace', fills, absoluteBoundingBox: boite, ...champs });
+  const composant = (id: string, nom: string, fills: unknown) => atelier.calque(id, 'COMPONENT', { name: nom, key: `cle-${id}`, remote: false, absoluteBoundingBox: boite }, [trace(`${id}-trace`, fills)]);
+  const instance = (id: string, maitre: NoeudLu, enfants: NoeudLu[] = [], champs: Record<string, unknown> = {}) =>
+    atelier.calque(id, 'INSTANCE', { name: id, overrides: [], absoluteBoundingBox: boite, getMainComponentAsync: async () => maitre, ...champs }, enfants);
+  const piece = (signe: NoeudLu) => atelier.calque('cellule', 'COMPONENT', { name: '.Cellule', key: 'cle-cellule', absoluteBoundingBox: boite }, [signe]);
+  const hote = (enfants: NoeudLu[]) => atelier.calque('hote', 'COMPONENT_SET', { name: 'Hote', key: 'cle-hote' }, [
+    atelier.calque('hote-0', 'COMPONENT', { name: 'State=Default', absoluteBoundingBox: boite }, enfants),
+  ]);
+  const relever = async (jeu: NoeudLu): Promise<ReleveDeComposant> => {
+    const issue = await lireLeReleve(port, jeu, { champs: creerMemoireDeChamps(), reglesTrouvees: (maitre) => options.reglesDeIcone === false ? false : ['Icon', 'Etoile', 'Lune'].includes(maitre.name) });
+    assert.equal(issue.statut, 'lu');
+    if (issue.statut !== 'lu') throw new Error('relevé attendu');
+    return issue.releve;
+  };
+  return { atelier, trace, composant, instance, piece, hote, relever };
+}
+
+const layerDe = (releve: ReleveDeComposant, dans: 'hote' | 'piece', id: string): LayerLu => {
+  const variants = dans === 'hote' ? releve.variants : releve.wrappers?.[0].variants ?? [];
+  const layer = variants.flatMap((variant) => variant.layers ?? []).find((candidat) => candidat.id === id);
+  assert.ok(layer, `le layer ${id} est relevé`);
+  return layer;
+};
+
+test('T83-1 une icône dont la liaison a sauté dans une pièce garde l’emplacement, avec la liaison du maître', async () => {
+  const d = dessin();
+  const icone = d.composant('icon-main', 'Icon', lie('icon-token'));
+  const signe = d.instance('signe', icone, [d.trace('trace-signe', enDur())]);
+  const poseH = d.instance('pose', d.piece(signe), [d.instance('signe-h', icone, [d.trace('trace-h', enDur())])]);
+  const releve = await d.relever(d.hote([poseH]));
+  const emplacements = layerDe(releve, 'piece', 'signe').peinturesDInstance ?? [];
+  assert.equal(emplacements.length, 1);
+  assert.deepEqual(emplacements[0].calque, { id: 'trace-signe', nom: 'Trace', type: 'VECTOR' });
+  assert.deepEqual([emplacements[0].champ, emplacements[0].indice], ['fills', 0]);
+  assert.equal(emplacements[0].posee.liaison, null);
+  assert.equal(emplacements[0].attendue?.liaison?.variable.id, 'icon-token');
+  assert.equal(layerDe(releve, 'hote', 'pose').peinturesDInstance, undefined, 'l’hôte garde la couleur que le maître de la pièce a posée');
+  const constats = constatsDesCouleursDInstance(releve, 'components');
+  assert.deepEqual(constats.map(({ code, layers, faits }) => [code, layers, faits.piece, faits.calque, faits.origine]), [['C88', ['signe'], '.Cellule', 'Trace', 'en-dur']]);
+});
+
+test('T83-2 un glyphe échangé sans repeint garde la couleur de son nouveau maître : aucun emplacement', async () => {
+  const d = dessin();
+  const etoile = d.composant('etoile-main', 'Etoile', lie('etoile-token'));
+  const lune = d.composant('lune-main', 'Lune', lie('lune-token'));
+  const signe = d.instance('signe', etoile, [d.trace('trace-signe', lie('etoile-token'))]);
+  const poseH = d.instance('pose', d.piece(signe), [d.instance('signe-h', lune, [d.trace('trace-h', lie('lune-token'))])]);
+  const releve = await d.relever(d.hote([poseH]));
+  assert.equal(layerDe(releve, 'hote', 'pose').peinturesDInstance, undefined);
+  assert.equal(layerDe(releve, 'piece', 'signe').peinturesDInstance, undefined);
+  assert.deepEqual(constatsDesCouleursDInstance(releve, 'components'), []);
+});
+
+test('T83-3 le glyphe échangé puis repeint en dur se juge contre son nouveau maître, jamais contre l’ancien', async () => {
+  const d = dessin();
+  const etoile = d.composant('etoile-main', 'Etoile', lie('etoile-token'));
+  const lune = d.composant('lune-main', 'Lune', lie('lune-token'));
+  const signe = d.instance('signe', etoile, [d.trace('trace-signe', lie('etoile-token'))]);
+  const poseH = d.instance('pose', d.piece(signe), [d.instance('signe-h', lune, [d.trace('trace-h', enDur())])]);
+  const releve = await d.relever(d.hote([poseH]));
+  const emplacements = layerDe(releve, 'hote', 'pose').peinturesDInstance ?? [];
+  assert.equal(emplacements.length, 1);
+  assert.equal(emplacements[0].calque.id, 'trace-h');
+  assert.equal(emplacements[0].attendue?.liaison?.variable.id, 'lune-token');
+  assert.deepEqual(constatsDesCouleursDInstance(releve, 'components').map(({ layers, faits }) => [layers, faits.piece, faits.hote]), [[['pose'], undefined, 'Hote']]);
+});
+
+test('T83-4 une dépendance posée dans l’hôte reçoit le même emplacement, sur son layer', async () => {
+  const d = dessin();
+  const icone = d.composant('icon-main', 'Icon', lie('icon-token'));
+  const releve = await d.relever(d.hote([d.instance('signe-h', icone, [d.trace('trace-h', enDur())])]));
+  assert.deepEqual(layerDe(releve, 'hote', 'signe-h').peinturesDInstance?.map(({ calque }) => calque.id), ['trace-h']);
+  assert.deepEqual(constatsDesCouleursDInstance(releve, 'components').map(({ variants, layers }) => [variants, layers]), [[['hote-0'], ['signe-h']]]);
+});
+
+test('T83-4b une instance qui n’est ni une pièce ni une dépendance n’est pas comparée', async () => {
+  const d = dessin({ reglesDeIcone: false });
+  const icone = d.composant('icon-main', 'Icon', lie('icon-token'));
+  const releve = await d.relever(d.hote([d.instance('signe-h', icone, [d.trace('trace-h', enDur())])]));
+  assert.equal(layerDe(releve, 'hote', 'signe-h').sorte, 'detail');
+  assert.equal(layerDe(releve, 'hote', 'signe-h').peinturesDInstance, undefined);
+});
+
+test('T83-5 fills et strokes, deux indices et le calque racine de l’instance gardent leurs emplacements', async () => {
+  const d = dessin();
+  const maitre = d.atelier.calque('icon-main', 'COMPONENT', { name: 'Icon', key: 'cle-icon', absoluteBoundingBox: boite, fills: lie('icon-token'), strokes: lie('icon-token') }, [
+    d.trace('icon-trace', [...lie('icon-token'), ...lie('icon-token')]),
+  ]);
+  const signe = d.instance('signe-h', maitre, [d.trace('trace-h', [...lie('icon-token'), ...enDur()])], { fills: enDur(), strokes: lie('icon-token') });
+  const releve = await d.relever(d.hote([signe]));
+  const emplacements = layerDe(releve, 'hote', 'signe-h').peinturesDInstance ?? [];
+  assert.deepEqual(emplacements.map(({ calque, champ, indice }) => [calque.id, champ, indice]), [['signe-h', 'fills', 0], ['trace-h', 'fills', 1]]);
+});
+
+test('T83-6 une peinture que le maître tient avec la même liaison, ou libre de même couleur, ne donne aucun emplacement', async () => {
+  const d = dessin();
+  const libre = d.composant('libre-main', 'Icon', enDur());
+  const lie1 = d.composant('lie-main', 'Etoile', lie('icon-token'));
+  const releve = await d.relever(d.hote([
+    d.instance('libre-h', libre, [d.trace('libre-trace', enDur())]), d.instance('lie-h', lie1, [d.trace('lie-trace', lie('icon-token'))]),
+  ]));
+  assert.equal(layerDe(releve, 'hote', 'libre-h').peinturesDInstance, undefined);
+  assert.equal(layerDe(releve, 'hote', 'lie-h').peinturesDInstance, undefined);
+});
+
+test('T83-7 une peinture illisible ou des enfants en nombre différent ne fabriquent aucun emplacement, la lecture est consignée', async () => {
+  const d = dessin();
+  const icone = d.composant('icon-main', 'Icon', lie('icon-token'));
+  const refus = d.instance('refus-h', icone, [d.atelier.calque('trace-refus', 'VECTOR', { name: 'Trace', absoluteBoundingBox: boite, get fills() { throw new Error('remplissage refusé'); } })]);
+  const autreNombre = d.instance('autre-h', icone, [d.trace('trace-a', enDur()), d.trace('trace-b', enDur())]);
+  const releve = await d.relever(d.hote([refus, autreNombre]));
+  assert.equal(layerDe(releve, 'hote', 'refus-h').peinturesDInstance, undefined);
+  assert.equal(layerDe(releve, 'hote', 'autre-h').peinturesDInstance, undefined);
+  assert.ok(releve.lecture.manquees.some(({ layer, champ }) => layer === 'trace-refus' && champ === 'fills'));
+});
+
+test('T83-8 un calque masqué de l’instance n’est pas comparé', async () => {
+  const d = dessin();
+  const icone = d.composant('icon-main', 'Icon', lie('icon-token'));
+  const releve = await d.relever(d.hote([d.instance('signe-h', icone, [d.trace('trace-h', enDur(), { visible: false })])]));
+  assert.equal(layerDe(releve, 'hote', 'signe-h').peinturesDInstance, undefined);
+});
+
+test('T83-9 une liaison posée au token de l’hôte reste un emplacement relevé, que le kit juge sans constat', async () => {
+  const d = dessin();
+  const icone = d.composant('icon-main', 'Icon', lie('icon-token'));
+  const releve = await d.relever(d.hote([d.instance('signe-h', icone, [d.trace('trace-h', lie('hote-token'))])]));
+  assert.equal(layerDe(releve, 'hote', 'signe-h').peinturesDInstance?.length, 1);
+  assert.deepEqual(constatsDesCouleursDInstance(releve, 'components'), []);
+});
+
+/** L'analyse complète sur le laboratoire de 5.5 : `.Cellule` pose deux `Signe`, dont l'un a son glyphe échangé sans repeint. */
+async function c88DuLaboratoire(avant: (doc: DocumentGenere) => void = () => {}): Promise<ConstatDeTest[]> {
+  const doc = dessinerLaboratoire('icones-bouton');
+  for (const variable of doc.variables) variable.name = variable.name.replace(/^Laboratoire\//, 'Lanternon/');
+  avant(doc);
+  const resultat = await analyserDocument(doc);
+  assert.equal(resultat.statut, 'complete');
+  return (resultat.constats as ConstatDeTest[]).filter(({ code }) => code === 'C88');
+}
+
+type ConstatDeTest = { code: string; id: string; type: string; layers: string[]; variants: string[]; faits: Record<string, string | number>; correction?: unknown };
+
+test('T83-10 l’analyse d’une pièce dont le glyphe est échangé sans repeint ne signale aucun C88', async () => {
+  assert.deepEqual(await c88DuLaboratoire(), []);
+});
+
+test('T83-11 l’analyse relève C88 sur le layer de l’icône dont la liaison a sauté dans la pièce, sans correction', async () => {
+  const GRIS_DUR = { type: 'SOLID', visible: true, opacity: 1, blendMode: 'NORMAL', color: { r: 0.5, g: 0.5, b: 0.5, a: 1 } };
+  const trace = idDeCopie('icone-droite', idDeCopie('glyphe-0', 'etoile-trace'));
+  const constats = await c88DuLaboratoire((doc) => { calqueDe(doc, trace).props.fills = [GRIS_DUR]; });
+  assert.equal(constats.length, 1);
+  const [constat] = constats;
+  assert.equal(constat.type, 'corriger');
+  assert.equal(constat.correction, undefined);
+  assert.deepEqual(constat.layers, ['icone-droite']);
+  assert.deepEqual([constat.faits.piece, constat.faits.hote, constat.faits.composant, constat.faits.calque, constat.faits.champ, constat.faits.indice, constat.faits.origine], ['.Cellule', 'Lanternon', 'Signe', 'Tracé', 'fills', 0, 'en-dur']);
+});
+
+test('T83-12 la carte de C88 nomme la variante, le layer, l’instance et le composant, puis dit le geste', () => {
+  const contexte: ContexteDAFaire = { composant: 'Lanternon', variants: [{ id: 'hote-0', nom: 'State=Default' }], layers: new Map() };
+  const faits = { piece: '.Cellule', hote: 'Lanternon', variante: 'Format=Long', instance: 'icone-droite', composant: 'Signe', calque: 'Tracé', champ: 'fills', indice: 0, origine: 'en-dur' };
+  const constat = { id: 'C88:x', code: 'C88', type: 'corriger', famille: 'liaisons', variants: [], layers: ['icone-droite'], faits } as Constat;
+  const carte = carteDAFaire(constat, contexte);
+  assert.equal(carte.phrase, 'Dans la pièce « .Cellule », variante « Format=Long », le fill du layer « Tracé », sous l’instance « icone-droite », a une couleur peinte à la main. « Signe » ne lui donne pas cette couleur.');
+  assert.equal(carte.statut, 'Reliez cette couleur à un token de « Lanternon », ou rétablissez celle de « Signe »');
+  assert.deepEqual(carte.aSelectionner, ['icone-droite']);
+  assert.match(carteDAFaire({ ...constat, faits: { ...faits, piece: undefined, origine: 'autre-composant', token: 'components.autre.color.fond' } } as unknown as Constat, contexte).phrase, /^Dans la variante « Format=Long », le fill du layer « Tracé », sous l’instance « icone-droite », est lié à `components.autre.color.fond`, un token d’un autre composant\./);
+  assert.match(carteDAFaire({ ...constat, faits: { ...faits, origine: 'hors-composant', token: 'theme.color.primary' } } as Constat, contexte).phrase, /est lié à `theme.color.primary`, qui n’est pas un token de « Lanternon »\./);
+});

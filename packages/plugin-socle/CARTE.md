@@ -72,7 +72,7 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 - textRendering.ts : propriétés de texte sans variable, en CSS
 - unsupportedProperties.ts : ce qu'un calque publié porte et que le schéma ignore
 - localisation.ts : le Constat : où, quoi, impact et action, séparés
-- extract*.ts : structure, layout, tailles, tokens et règles
+- extract*.ts : structure, layout, tailles, tokens et règles ; `extractSlotTokens.ts` exporte `correspondancesDeLaDependance`, l'appariement par position des calques d'une dépendance et de leur contrepartie dans le maître placé (maître du nouveau composant après échange, sans descente sous un SLOT ni à nombre d'enfants différent), que `couleursDesDependances` et le relevé d'Architect appellent avec leurs lecteurs
 - flexLayout.ts : propriétés de flux et avertissements non portables
 - extractSamples.ts : ce que la maquette montre, sans rien exiger
 - renvoisDesPieces.ts : un renvoi par slot `piece` de la structure 15.0, relevé sur l'instance (variante citée, vue avec typographie et effets, couleurs, renvois imbriqués, propriétés posées, textes de propriété, pertes d'un `SLOT` rempli, dont le contenu sort de la vue, et `pertesDeValeur` : contour changé par l'occurrence) ; interne jusqu'à la bascule de la 14.0
@@ -81,7 +81,7 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 - proprietesDesPieces.ts : `values` des renvois et partage des liaisons natives entre un propriétaire et les variantes de ses pièces, une fois les analyses faites ; interne
 - iconesDesDependances.ts : les icônes que la 14.0 ne décrit pas (règle `@icons` sur une dépendance, règles qu'une pièce exposée reçoit de son exposant), rangées dans `iconesEn15` ; interne jusqu'à la bascule de la 14.0
 - assemblageDesPieces.ts : `assemblerEn15`, le contrat 15.0 d'un hôte à pièces (hôte, entrées de `pieces`, renvois) rangé dans des catalogues communs ; interne jusqu'à la bascule de la 14.0
-- jugementDesCouleurs.ts : `jugerLesCouleursDesPieces`, le verdict de chaque couleur d'une variante de pièce par emplacement (réelle, aperçu, anomalie) et les feuilles sans les couleurs d'aperçu, `variantesAtteintes` d'une occurrence (axes lus par `axesAtteignables` du kit) ; l'assemblage l'appelle avant les clés
+- jugementDesCouleurs.ts : `jugerLesCouleursDesPieces`, le verdict de chaque couleur d'une variante de pièce par emplacement (réelle, aperçu, anomalie) et les feuilles sans les couleurs d'aperçu, `variantesAtteintes` d'une occurrence (axes lus par `axesAtteignables` du kit) ; le verdict vient du kit (`verdictDeLaCouleur`) ; chaque entrée de `couleurs` porte `noeuds`, les calques du maître qui la portent, pour qu'Architect retrouve layer, champ et indice ; l'assemblage l'appelle avant les clés
 - echantillonsDesPieces.ts : `echantillon` des renvois, les écarts de contenu indicatif de l'occurrence contre la variante citée (`args`, `text`, `composes`, `pieces`), une fois les analyses faites ; interne
 - slotNames.ts : nommage des slots et calques d'icônes
 - slotRelations.ts : composition et visibilité dans un slot

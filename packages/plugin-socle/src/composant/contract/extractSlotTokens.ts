@@ -513,12 +513,64 @@ const enfantsDe = (noeud: SceneNode): readonly SceneNode[] => {
   try { return 'children' in noeud ? champDuNoeud<readonly SceneNode[]>(noeud, 'children') ?? [] : []; } catch { return []; }
 };
 
+/** Un calque d'une instance et le calque qu'il doit tenir : l'attendu, dans le maître du composant placé. */
+export interface Correspondance<N> {
+  readonly noeud: N;
+  readonly contrepartie: N;
+}
+
+/**
+ * Ce que le parcours des correspondances lit, par des lecteurs que l'appelant fournit : le moteur lit les nœuds Figma, Architect sa
+ * mémoire de champs. Aucune règle de correspondance ne vit de leur côté.
+ */
+export interface LecteursDeCorrespondance<N extends { readonly id: string; readonly type: string }> {
+  /** Les enfants d'un calque ; vides quand il n'en a pas ou que la lecture est refusée. */
+  enfants(noeud: N): readonly N[];
+  /** Le composant principal d'une instance de l'hôte ou de la dépendance ; `null` quand il ne se lit pas. */
+  maitreDeLInstance(instance: N): Promise<N | null>;
+  /** Le composant principal d'une instance du maître placé, sans la mémoire des instances de l'hôte ; `null` quand il ne se lit pas. */
+  maitreDeLaContrepartie(instance: N): Promise<N | null>;
+  /** Un enfant que le parcours ne compare pas et ne descend pas : masqué, ou dépendance qui a son propre parcours. */
+  ignore(enfant: N): boolean;
+}
+
+/**
+ * Les calques d'une instance de dépendance avec leur contrepartie dans le maître du composant placé (forme 15.0, §2.8 ; F20) : la
+ * seule correspondance, que le moteur et Architect appellent. Les enfants s'apparient par position ; le parcours s'arrête sous un
+ * SLOT et quand les nombres d'enfants diffèrent. Une instance intérieure dont le composant a changé (glyphe échangé) se compare au
+ * maître de son nouveau composant, jamais à celui qu'elle remplace ; quand les maîtres sont identiques, elle garde l'instance
+ * attendue, qui porte les peintures que le maître du propriétaire avait déjà posées. Une instance dont le maître ne se lit pas n'est
+ * pas comparée.
+ */
+export async function* correspondancesDeLaDependance<N extends { readonly id: string; readonly type: string }>(
+  dependance: N, maitre: N, lecteurs: LecteursDeCorrespondance<N>,
+): AsyncGenerator<Correspondance<N>> {
+  const pile: Array<Correspondance<N>> = [{ noeud: dependance, contrepartie: maitre }];
+  while (pile.length > 0) {
+    const courant = pile.pop() as Correspondance<N>;
+    yield courant;
+    const { noeud, contrepartie } = courant;
+    const enfants = lecteurs.enfants(noeud);
+    const attendus = lecteurs.enfants(contrepartie);
+    if (noeud.type === 'SLOT' || enfants.length !== attendus.length) continue;
+    for (const [rang, enfant] of enfants.entries()) {
+      if (lecteurs.ignore(enfant)) continue;
+      if (enfant.type !== 'INSTANCE') { pile.push({ noeud: enfant, contrepartie: attendus[rang] }); continue; }
+      // Un glyphe échangé se compare au maître de son nouveau composant : ce que l'ancien portait ne lui est pas transmis.
+      const posePar = await lecteurs.maitreDeLInstance(enfant);
+      const prevue = attendus[rang].type === 'INSTANCE' ? await lecteurs.maitreDeLaContrepartie(attendus[rang]) : null;
+      if (!posePar) continue;
+      pile.push({ noeud: enfant, contrepartie: prevue && prevue.id === posePar.id ? attendus[rang] : posePar });
+    }
+  }
+}
+
 /**
  * Les couleurs qu'un composant pose dans les dépendances qu'il contient (forme 15.0, §2.8, D3 ; F19, F20).
  *
- * Chaque calque d'une instance de dépendance se compare au calque de même position dans le maître du composant placé, après
- * échange : un glyphe échangé se compare au maître de son nouveau composant, jamais à celui qu'il remplace, et sa couleur propre n'est
- * pas une couleur posée. La comparaison porte sur les liaisons effectives, jamais sur `overrides`, qui exclut ce que l'instance
+ * Chaque calque d'une instance de dépendance se compare à sa contrepartie (`correspondancesDeLaDependance`) : un glyphe échangé se
+ * compare au maître de son nouveau composant, et sa couleur propre n'est pas une couleur posée. La comparaison porte sur les liaisons
+ * effectives, jamais sur `overrides`, qui exclut ce que l'instance
  * hérite du maître de son propriétaire. Une liaison qui diffère se publie ; une peinture à la main ou un contour qui diffère reçoit
  * une perte. Les couleurs se rattachent à l'instance de la dépendance : `paintPlacements` les place au slot qui porte `composes`.
  *
@@ -535,6 +587,12 @@ export async function couleursDesDependances(
   const dependances = composed.size === 0
     ? []
     : getAllNodes(racine, [], composed).filter((noeud) => noeud !== racine && noeud.type === 'INSTANCE' && composed.has(noeud.id) && !estUnArret(composed, noeud.id) && !isStaticallyHidden(noeud));
+  const lecteurs: LecteursDeCorrespondance<SceneNode> = {
+    enfants: enfantsDe,
+    maitreDeLInstance: (instance) => maitreDe(instance, maitres),
+    maitreDeLaContrepartie: (instance) => maitreDe(instance, new Map()),
+    ignore: (enfant) => isStaticallyHidden(enfant) || composed.has(enfant.id),
+  };
   for (const dependance of dependances) {
     const nom = composed.get(dependance.id)?.component ?? dependance.name;
     const perdre = (noeud: SceneNode, champ: 'fills' | 'strokes') => {
@@ -556,9 +614,7 @@ export async function couleursDesDependances(
     };
     const maitre = await maitreDe(dependance, maitres);
     if (!maitre) continue;
-    const pile: Array<{ noeud: SceneNode; contrepartie: SceneNode }> = [{ noeud: dependance, contrepartie: maitre }];
-    while (pile.length > 0) {
-      const { noeud, contrepartie } = pile.pop() as (typeof pile)[number];
+    for await (const { noeud, contrepartie } of correspondancesDeLaDependance(dependance, maitre, lecteurs)) {
       for (const champ of BOUND_FIELDS) {
         const posee = lirePeintures(noeud, champ);
         const attendue = lirePeintures(contrepartie, champ);
@@ -579,18 +635,6 @@ export async function couleursDesDependances(
           }
           paints.push({ token, role: colorRole(token, { isStroke: false, isText: noeud.type === 'TEXT', isIconTarget: TRACES.has(noeud.type) }), nodeIds: [dependance.id] });
         }
-      }
-      const enfants = enfantsDe(noeud);
-      const attendus = enfantsDe(contrepartie);
-      if (noeud.type === 'SLOT' || enfants.length !== attendus.length) continue;
-      for (const [rang, enfant] of enfants.entries()) {
-        if (isStaticallyHidden(enfant) || composed.has(enfant.id)) continue;
-        if (enfant.type !== 'INSTANCE') { pile.push({ noeud: enfant, contrepartie: attendus[rang] }); continue; }
-        // Un glyphe échangé se compare au maître de son nouveau composant : ce que l'ancien portait ne lui est pas transmis.
-        const posePar = await maitreDe(enfant, maitres);
-        const prevue = attendus[rang].type === 'INSTANCE' ? await maitreDe(attendus[rang], new Map()) : null;
-        if (!posePar) continue;
-        pile.push({ noeud: enfant, contrepartie: prevue && prevue.id === posePar.id ? attendus[rang] : posePar });
       }
     }
   }

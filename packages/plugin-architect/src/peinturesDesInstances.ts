@@ -1,0 +1,91 @@
+/**
+ * Les peintures que l'hôte change dans une instance de pièce ou de dépendance (P22, case 8.3 ; forme 15.0, §2.8, D3 ; F20).
+ *
+ * L'appariement est celui du moteur : `correspondancesDeLaDependance` du socle donne chaque calque de l'instance et son calque dans le maître
+ * du composant placé, après échange de glyphe. Le relevé lit les deux peintures et leurs liaisons. `peintureDInstanceChangee` du kit retient les
+ * emplacements changés ; `constatsDesCouleursDInstance` les juge. Aucune règle de comparaison ne vit ici.
+ *
+ * Une lecture refusée, des enfants en nombre différent ou un budget épuisé laissent l'emplacement inconnu : aucun constat.
+ */
+import { peintureDInstanceChangee, type PeintureDInstance, type PeintureEtLiaison } from '@ucm-kit/core/controles';
+import type { LecteurDeChamp } from 'ucm-plugin-socle/src/composant/analyse/acquisition';
+import { correspondancesDeLaDependance, type LecteursDeCorrespondance } from 'ucm-plugin-socle/src/composant/contract/extractSlotTokens';
+import { AnalyseAnnulee, type ContexteCooperatif } from 'ucm-plugin-socle/src/composant/contract/porteeDAnalyse';
+
+import type { NoeudLu } from './consommateurs';
+
+/** Les peintures d'un calque, rangées par champ dans l'ordre de leur indice, chacune avec sa liaison lue (`null` : aucune). */
+export type PeinturesDuCalque = Readonly<Record<'fills' | 'strokes', readonly PeintureEtLiaison[]>>;
+
+type Manquee = { layer?: string; champ?: string; motif: string };
+
+/** Ce que le parcours demande au relevé : ses lectures, sa mémoire de maîtres et son budget. */
+export interface LecteurDePeintures {
+  readonly cooperation: ContexteCooperatif;
+  readonly lire: LecteurDeChamp;
+  /** Les calques que le relevé peut encore comparer, tout le relevé ; vide, il le consigne et ne lit plus. */
+  pairesRestantes: number;
+  maitre(instance: NoeudLu): Promise<{ natif: NoeudLu } | { motif: string }>;
+  /** Les enfants d'un calque ; vides quand il n'en a pas. Une lecture refusée est consignée dans `manquees`. */
+  enfants(noeud: NoeudLu, manquees: Manquee[]): readonly NoeudLu[];
+  /** `null` quand une peinture ou une liaison du calque ne se lit pas : la manquée est consignée. */
+  peinturesDuCalque(noeud: NoeudLu, manquees: Manquee[]): Promise<PeinturesDuCalque | null>;
+}
+
+/** Au plus ce nombre de calques se compare sous une instance ; au-delà, l'instance n'est pas lue et la manquée le dit. */
+export const PAIRES_PAR_INSTANCE = 500;
+/** Le budget de la comparaison pour tout le relevé. */
+export const PAIRES_PAR_RELEVE = 10_000;
+
+const CHAMPS = ['fills', 'strokes'] as const;
+
+/**
+ * Les emplacements d'une instance de pièce ou de dépendance, `instance` et `maitre` étant ses nœuds natifs, que l'hôte a peints autrement que
+ * son composant placé. Tout ou rien : une instance dont la comparaison s'arrête ne rend aucun emplacement.
+ */
+export async function peinturesDeLInstance(hote: string, instance: NoeudLu, maitre: NoeudLu, lecteur: LecteurDePeintures, manquees: Manquee[]): Promise<PeintureDInstance[]> {
+  const masque = (enfant: NoeudLu): boolean => {
+    try { return lecteur.lire(enfant, 'visible') === false; } catch (erreur) {
+      if (erreur instanceof AnalyseAnnulee) throw erreur;
+      return false;
+    }
+  };
+  const maitreDe = async (noeud: NoeudLu, consigner: boolean): Promise<NoeudLu | null> => {
+    const lu = await lecteur.maitre(noeud);
+    if ('natif' in lu) return lu.natif;
+    if (consigner) manquees.push({ layer: noeud.id, champ: 'instanceDe', motif: lu.motif });
+    return null;
+  };
+  const lecteurs: LecteursDeCorrespondance<NoeudLu> = {
+    enfants: (noeud) => lecteur.enfants(noeud, manquees),
+    maitreDeLInstance: (enfant) => maitreDe(enfant, true),
+    maitreDeLaContrepartie: (enfant) => maitreDe(enfant, false),
+    ignore: masque,
+  };
+  const emplacements: PeintureDInstance[] = [];
+  let comparees = 0;
+  for await (const { noeud, contrepartie } of correspondancesDeLaDependance(instance, maitre, lecteurs)) {
+    await lecteur.cooperation.cederSiBesoin();
+    if (comparees >= PAIRES_PAR_INSTANCE) {
+      manquees.push({ layer: hote, champ: 'calques', motif: `l'instance dépasse ${PAIRES_PAR_INSTANCE} calques comparés` });
+      return [];
+    }
+    if (lecteur.pairesRestantes <= 0) {
+      manquees.push({ layer: hote, champ: 'calques', motif: `le relevé a comparé ${PAIRES_PAR_RELEVE} calques sous les instances : celle-ci n'est pas lue` });
+      return [];
+    }
+    comparees += 1;
+    lecteur.pairesRestantes -= 1;
+    const posee = await lecteur.peinturesDuCalque(noeud, manquees);
+    const attendue = posee ? await lecteur.peinturesDuCalque(contrepartie, manquees) : null;
+    if (!posee || !attendue) continue;
+    for (const champ of CHAMPS) {
+      for (const lue of posee[champ]) {
+        const prevue = attendue[champ].find(({ peinture }) => peinture.indice === lue.peinture.indice) ?? null;
+        if (!peintureDInstanceChangee(lue, prevue)) continue;
+        emplacements.push({ calque: { id: noeud.id, nom: lecteur.lire<string>(noeud, 'name'), type: noeud.type }, champ, indice: lue.peinture.indice, posee: lue, attendue: prevue });
+      }
+    }
+  }
+  return emplacements;
+}
