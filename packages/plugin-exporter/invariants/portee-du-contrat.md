@@ -1,6 +1,7 @@
 # Portée et forme du contrat
 
 - **Contrat portable : aucune donnée d'extraction Figma dans l'artefact.** Toute limite de traduction donne un diagnostic et un `meta.coverage.portable` partiel.
+- **Le moteur construit deux arbres pour un hôte qui pose une pièce, et ne publie que la 14.0 jusqu'à la bascule.** `variants[].structure` descend dans la pièce comme avant ; `extracted.structuresEn15` s'arrête au slot `piece`. Les diagnostics ne viennent que du premier parcours. Borne : aucune clé `piece` ni `pieces` dans le contrat publié, `CONTRACT_VERSION` reste 14.0. Autorité : `plugin-socle/src/composant/contract/extractStructure.ts`. Tests : `plugin-exporter/tests/arretAuxPieces.test.ts`. Spec : [pièces internes](../../../docs/format/FORMAT.md#pièces-internes-150-préparée)
 - **Aucune logique liée au nom d'un composant.**
 - **Figma reste traçable après normalisation** (`figmaName`, `figmaLayer`).
 - **`variants` décrit chaque combinaison présente** (`COMPONENT` sans axe, matrice clairsemée compris) **et référence une vue de `variantViews`.** Vue = six renvois : `structure`, `typography`, `composes`, `icons`, `paintPlacements`, `effects`, catalogués à part, partagés par égalité stricte du bloc JSON, ordre des clés ignoré. Ni merge, ni héritage, ni défaut. `structure` = projection du variant de référence, publiée aussi par renvoi, inconditionnellement. Spec : [§S]

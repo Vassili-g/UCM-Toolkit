@@ -104,6 +104,8 @@ Le slot porte l'identité du calque et sa place dans le parent. Le flux intérie
 
 Le slot fait autorité sur sa boîte, y compris par ses champs absents. La racine de la pièce ne réintroduit aucune borne, rotation ou opacité absente du slot.
 
+Le moteur construit déjà cet arbre pour chaque variant de l'hôte : son parcours s'arrête à l'instance de la pièce, qui devient un slot `piece` de placement seul, avec l'opacité que Figma donne à l'instance et sa visibilité propre. Cet arbre reste interne tant que le moteur publie la 14.0, où l'hôte décrit encore les calques de la pièce comme ses propres slots.
+
 #### Renvoi complet
 
 Chaque variante porte un renvoi par slot `piece`, sous `pieces`. Cette règle vaut aussi pour un slot masqué par une propriété du propriétaire. Un calque statiquement masqué sort de la vue avec son renvoi.

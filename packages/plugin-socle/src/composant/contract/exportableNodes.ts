@@ -90,9 +90,32 @@ type ParcoursFiltre = { readonly nodes: readonly SceneNode[]; readonly masques: 
  * parcours (`has`) et décrire fidèlement le slot (`get`), visibilité comprise.
  */
 export type ComposedInstances = ReadonlyMap<string, ComposedDependency> & {
-  /** Les instances de pièces reconnues par leurs maîtres pendant le relevé. */
-  readonly piecesInternes?: ReadonlySet<string>;
+  /** Les instances de pièces reconnues par leurs maîtres pendant le relevé, avec la clé de la pièce que chaque id d'instance désigne. */
+  readonly piecesInternes?: ReadonlyMap<string, string>;
+  /** Vrai pour la copie que rend `avecArretAuxPieces` : chaque pièce y est une entrée d'arrêt, sans être une dépendance. */
+  readonly arretAuxPieces?: true;
 };
+
+/**
+ * Le même relevé, où chaque pièce arrête le parcours comme une dépendance : ses descendants sortent du
+ * parcours de l'hôte, elle compte comme une information, et elle n'est jamais une dépendance. C'est la
+ * forme 15.0 de l'hôte. Sans pièce, le relevé lui-même, inchangé.
+ *
+ * La copie a sa propre identité de contenu : la mémoire des parcours (`porteeDAnalyse.ts`) ne confond
+ * pas ses parcours avec ceux du relevé 14.0.
+ */
+export function avecArretAuxPieces(composed: ComposedInstances): ComposedInstances {
+  const pieces = composed.piecesInternes;
+  if (!pieces || pieces.size === 0) return composed;
+  const arret = new Map(composed);
+  for (const [id, cle] of pieces) arret.set(id, { component: cle, figmaLayer: cle });
+  return Object.assign(arret, { piecesInternes: pieces, arretAuxPieces: true as const });
+}
+
+/** Vrai si cette instance est une pièce où le relevé `avecArretAuxPieces` arrête le parcours. */
+export function estUnePieceDeLArret(composed: ComposedInstances, id: string): boolean {
+  return composed.arretAuxPieces === true && composed.piecesInternes?.has(id) === true;
+}
 
 /**
  * Vrai si un ancêtre strict du node, sous la racine, est une instance composée.
