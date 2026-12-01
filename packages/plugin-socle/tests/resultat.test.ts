@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { couvertureDe, joindreLesCanaux } from '../src/composant/analyse/resultat';
+import { bilanDuBudget, creerBudgetDeLayers } from '../src/composant/contract/budget';
 import type { ReleveDesImbriques } from '../src/composant/contract/imbriques';
 import { noterSansNode, partiesDe, pousserSansNode } from '../src/composant/contract/localisation';
 
@@ -32,6 +33,18 @@ test('la couverture dit complète sans bilan et rend les layers lus et non lus a
   assert.deepEqual(couvertureDe(undefined), { etat: 'complete' });
   assert.deepEqual(couvertureDe({ lus: 6, nonLus: 9 }), { etat: 'partielle', lus: 6, nonLus: 9 });
   assert.deepEqual(couvertureDe({ lus: 3, nonLus: 'inconnu' }), { etat: 'partielle', lus: 3, nonLus: 'inconnu' });
+});
+
+test('la couverture reprend le bilan commun après une pièce coupée ou un compte refusé', () => {
+  const budget = creerBudgetDeLayers(7);
+  budget.lus = 4;
+  assert.deepEqual(couvertureDe(bilanDuBudget(budget)), { etat: 'complete' });
+  budget.lus += 2;
+  budget.nonLus += 4;
+  budget.coupe = true;
+  assert.deepEqual(couvertureDe(bilanDuBudget(budget)), { etat: 'partielle', lus: 6, nonLus: 4 });
+  budget.compteLeve = true;
+  assert.deepEqual(couvertureDe(bilanDuBudget(budget)), { etat: 'partielle', lus: 6, nonLus: 'inconnu' });
 });
 
 test('la jonction range les messages en bloquants, canal principal, puis structure, sans doublon', () => {

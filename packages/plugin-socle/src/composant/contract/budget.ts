@@ -25,6 +25,20 @@ export type BilanDeBudget = {
   nonLus: number | 'inconnu';
 };
 
+/** Le curseur commun à l'hôte et aux pièces ; seule la première référence est admise sans borne. */
+export function creerBudgetDeLayers(budget: number) {
+  return { budget, lus: 0, nonLus: 0, compteLeve: false, coupe: false, referenceLue: false };
+}
+
+export type BudgetDeLayers = ReturnType<typeof creerBudgetDeLayers>;
+
+/** Le bilan de tous les propriétaires déjà comptés, ou null quand ils ont tous été admis. */
+export function bilanDuBudget(budget: BudgetDeLayers): BilanDeBudget | null {
+  return budget.coupe || budget.compteLeve
+    ? { lus: budget.lus, nonLus: budget.compteLeve ? 'inconnu' : budget.nonLus }
+    : null;
+}
+
 /** Un layer d'un variant, avec l'identifiant de son parent ; `frontiere` pour une instance qui n'est pas la racine. */
 export interface EtapeDeLayer<N> {
   readonly noeud: N;
@@ -93,8 +107,9 @@ export async function bornerLesVariantsParTranches(
   reference: ComponentNode | null,
   budget: number,
   verifier: () => void,
+  curseur?: BudgetDeLayers,
 ): Promise<{ gardes: VariantEntry[]; bilan: BilanDeBudget | null }> {
-  const parcours = parcourirLeBudget(variants, reference, budget, verifier);
+  const parcours = parcourirLeBudget(variants, reference, budget, verifier, curseur);
   let etape = parcours.next();
   while (!etape.done) {
     await respirerSiBesoin();
@@ -108,45 +123,43 @@ function* parcourirLeBudget(
   reference: ComponentNode | null,
   budget: number,
   verifier: () => void,
+  curseur = creerBudgetDeLayers(budget),
 ): Generator<void, { gardes: VariantEntry[]; bilan: BilanDeBudget | null }> {
   const gardes = new Set<VariantEntry>();
-  let lus = 0;
-  let compteLeve = false;
   /** Le décompte d'un variant, `null` quand il lève : Figma refuse le parcours, le variant est une lecture manquée. */
   const compter = (variant: ComponentNode): number | null => {
     try {
       return compterLesLayers(variant);
     } catch (erreur) {
       if (erreur instanceof AnalyseAnnulee) throw erreur;
-      compteLeve = true;
+      curseur.compteLeve = true;
       return null;
     }
   };
-  const premier = variants.find((entry) => entry.component === reference) ?? variants[0];
+  const premier = curseur.referenceLue ? undefined : variants.find((entry) => entry.component === reference) ?? variants[0];
   if (premier) {
     yield;
     verifier();
+    curseur.referenceLue = true;
     gardes.add(premier);
-    lus += compter(premier.component) ?? 0;
+    curseur.lus += compter(premier.component) ?? 0;
   }
-  let nonLus = 0;
-  let coupe = false;
   for (const entry of variants) {
     yield;
     verifier();
     if (entry === premier) continue;
     const layers = compter(entry.component);
     if (layers === null) continue;
-    if (!coupe && lus + layers <= budget) {
+    if (!curseur.coupe && curseur.lus + layers <= curseur.budget) {
       gardes.add(entry);
-      lus += layers;
+      curseur.lus += layers;
       continue;
     }
-    coupe = true;
-    nonLus += layers;
+    curseur.coupe = true;
+    curseur.nonLus += layers;
   }
   return {
     gardes: variants.filter((entry) => gardes.has(entry)),
-    bilan: coupe || compteLeve ? { lus, nonLus: compteLeve ? 'inconnu' : nonLus } : null,
+    bilan: bilanDuBudget(curseur),
   };
 }

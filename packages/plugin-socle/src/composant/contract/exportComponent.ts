@@ -4,7 +4,7 @@
  *
  * Le moteur lit la sélection, ses propriétés, ses variantes, sa structure et ses règles avant publication.
  */
-import type { InventairesDeLaDemande } from '../analyse/inventaires';
+import { creerInventairesDeLaDemande, type InventairesDeLaDemande } from '../analyse/inventaires';
 import { calculerLAnalyse, ComponentExportError } from '../analyse/resultat';
 import type { ResultatInterne } from '../analyse/resultat';
 export { ComponentExportError } from '../analyse/resultat';
@@ -194,9 +194,10 @@ export async function analyserLeComposant(
 ): Promise<ResultatDAnalyse | ResultatSansPublication> {
   const composant = options.composant ?? getSelectedComponent();
   const page = options.page ?? figma.currentPage;
+  const inventaires = options.inventaires ?? creerInventairesDeLaDemande();
   try {
-    return await dansUnePorteeDAnalyse(options, () => exporterLeComposant(
-      annoncer, composant, page, options.budgetDeLayers, options.jeton, options.inventaires, options.publier !== false,
+    return await dansUnePorteeDAnalyse({ ...options, inventaires }, () => exporterLeComposant(
+      annoncer, composant, page, options.budgetDeLayers, options.jeton, inventaires, options.publier !== false,
     ));
   } catch (erreur) {
     if (erreur instanceof AnalyseAnnulee) return { etat: 'annulee' };
