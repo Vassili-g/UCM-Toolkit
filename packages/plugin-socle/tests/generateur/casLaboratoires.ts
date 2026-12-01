@@ -345,6 +345,22 @@ async function verifierDessin(dessin: DessinLaboratoire, doc: DocumentGenere, do
       assert.equal(second, repeint ? 'labo-arrivee' : 'gris');
       break;
     }
+    case 'icones-bouton': case 'icones-bloc-propre': case 'icone-hote':
+      // L'icône est une dépendance à règles, qui contient un glyphe ; la couleur du glyphe échangé est celle de son nouveau maître.
+      assert.equal(n('glyphe-0').main, 'etoile-maitre');
+      if (dessin === 'icone-hote') {
+        assert.equal(n('icone-v').main, 'signe-0');
+        assert.equal(n('icone-v-bis').parent, 'v-bis');
+        break;
+      }
+      assert.equal(n('Iicone-gauche;glyphe-0').main, 'lune-maitre', 'le glyphe de la première icône est échangé dans le maître de la pièce');
+      assert.equal(n('Iicone-droite;glyphe-0').main, 'etoile-maitre');
+      assert.equal(n('Iicone-droite;glyphe-0;etoile-trace').props.fills[0].boundVariables.color.id, 'labo-troisieme', 'la seconde icône est repeinte dans le maître de la pièce');
+      assert.equal(n('Iicone-droite').props.overrides.length, 0, 'sans ligne d’overrides : la surcharge est héritée');
+      assert.equal(n('pose').props.isExposedInstance, dessin === 'icones-bouton');
+      assert.equal(n('Ipose;icone-gauche;glyphe-0;lune-trace').props.fills[0].boundVariables.color.id, 'labo-impose', 'l’hôte repeint le glyphe échangé de la première occurrence');
+      assert.equal(n('Ipose-bis;icone-gauche;glyphe-0;lune-trace').props.fills[0].boundVariables.color.id, 'labo-arrivee', 'la seconde occurrence le laisse');
+      break;
     default: {
       const manque: never = dessin;
       throw new Error(`Preuve absente ${manque}`);

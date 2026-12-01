@@ -17,9 +17,9 @@ import { componentOwner, indexContractedNames, pageDe, scanComposedMatrix } from
 import type { ComposedMatrixScan, OptionsDeLIndex } from '../contract/composedComponents';
 import { extractRules } from '../contract/extractRules';
 import type { ExtractedRules } from '../contract/extractRules';
-import { contientUneInstanceRendueParEtapes, getAllNodes } from '../contract/exportableNodes';
+import { avecArretAuxPieces, contientUneInstanceRendueParEtapes, getAllNodes } from '../contract/exportableNodes';
 import { etape } from '../contract/mesure';
-import { calculerParTranches, respirerSiBesoin, verifierLAnnulation } from '../contract/porteeDAnalyse';
+import { calculerParTranches, champDuNoeud, respirerSiBesoin, verifierLAnnulation } from '../contract/porteeDAnalyse';
 import type { JetonDAnnulation } from '../contract/porteeDAnalyse';
 import { bilanDuBudget, bornerLesVariantsParTranches, creerBudgetDeLayers } from '../contract/budget';
 import type { BilanDeBudget, BudgetDeLayers } from '../contract/budget';
@@ -47,6 +47,9 @@ import { mergeEnumDefaults } from '../contract/mergeEnumDefaults';
 import { extractPropertyBindingsParEtapes } from '../contract/propertyBindings';
 import type { AppliedPropertyValues, PropertyBindingScan } from '../contract/propertyBindings';
 import { mergeIconRules } from '../contract/mergeIconRules';
+import { releverLesIconesEn15, sansIcones } from '../contract/iconesDesDependances';
+import type { IconesEn15 } from '../contract/iconesDesDependances';
+import type { IconRule } from '../contract/rulesModel';
 import { mergePropDescriptions } from '../contract/mergePropDescriptions';
 import { buildStateModel } from '../contract/semantics';
 import { indexVariablesParEtapes, VariableNameResolver } from '../variables';
@@ -127,6 +130,11 @@ export type PourLaPublication = {
   icons: ReturnType<typeof mergeIconRules>;
   composesPlacees: ComposedDependency[];
   intent: ExtractedRules['intent'];
+  /**
+   * Les icônes et les props que la forme 15.0 ajoute à `icons` et à `props` : règles qui nomment une dépendance, règles que
+   * l'exposant prête à une pièce exposée, puis props de l'exposant sourcées vers elle. La 14.0 ne les lit pas (§2.8, §2.5).
+   */
+  iconesEn15: IconesEn15;
 };
 
 /** Ce que les diagnostics, les règles et la couverture lisent d'une analyse. */
@@ -271,7 +279,9 @@ export async function calculerLAnalyse(
     pages: new Map(),
     contractes: new Set(),
     maitres: new Map(),
+    empruntees: new Map(),
   };
+  const exposants = new Map<string, ResultatInterne>();
   const pieces = new Map<string, ResultatInterne>();
   const rencontres = new Set([componentSet.id]);
   const file: Array<{ composant: ComponentNode | ComponentSetNode; page: PageNode }> = [{ composant: componentSet, page }];
@@ -294,12 +304,21 @@ export async function calculerLAnalyse(
         rencontres.add(composant.id);
         const pageDeLaPiece = pageDe(composant);
         if (pageDeLaPiece) file.push({ composant, page: pageDeLaPiece });
+        // Une pièce que son propriétaire expose reçoit les règles `@icons` de celui-ci (§2.5) ; une pièce non exposée ne lit que son
+        // bloc. L'instance d'une copie dans une autre instance n'est pas celle du propriétaire : elle n'emprunte rien.
+        let exposee = false;
+        try { exposee = champDuNoeud<boolean | undefined>(noeud, 'isExposedInstance') === true && !noeud.id.includes(';'); } catch { exposee = false; }
+        if (exposee) {
+          contexte.empruntees.set(composant.id, [...resultat.rules.iconRules, ...(contexte.empruntees.get(proprietaire.composant.id) ?? [])]);
+          exposants.set(composant.id, resultat);
+        }
       }
     }
   }
   if (!hote) throw new Error('analyse sans variant de référence');
   hote.pourLaPublication.pieces = pieces;
   poserLesProprietesDesPieces([hote, ...pieces.values()].map((analyse) => analyse.pourLaPublication));
+  routerLesIcones(exposants, pieces);
   await poserLesEchantillonsDesPieces([hote, ...pieces.values()]);
   hote.couverture = couvertureDe(contexte.budget && bilanDuBudget(contexte.budget));
   return hote;
@@ -311,8 +330,64 @@ type ContexteDesProprietaires = {
   pages: NonNullable<OptionsDeLIndex['pagesDeLaDemande']>;
   contractes: Set<string>;
   maitres: Map<string, ComponentNode>;
+  /** Les règles `@icons` que chaque pièce exposée reçoit de son exposant, par identifiant de son propriétaire. */
+  empruntees: Map<string, IconRule[]>;
   index?: Promise<VariableIndex>;
 };
+
+/**
+ * Pose dans chaque exposant la prop d'icône que sa pièce exposée a reçue de ses règles (§2.5) : la même prop que celle de la pièce,
+ * avec la clé de visibilité de l'exposant et une `source` vers la pièce. Une prop de la 14.0 de même clé, qui nommait le calque
+ * par descente dans la pièce, est remplacée dans l'ajout 15.0 sans changer `props`.
+ */
+function routerLesIcones(exposants: ReadonlyMap<string, ResultatInterne>, pieces: ReadonlyMap<string, ResultatInterne>): void {
+  for (const [id, exposant] of [...exposants].reverse()) {
+    const piece = pieces.get(id);
+    if (!piece) continue;
+    const { iconesEn15: recues, matrix: matricePiece } = piece.pourLaPublication;
+    const variants = new Set(matricePiece.variants.map(({ component }) => component.id));
+    const renvoi = [...exposant.pourLaPublication.renvoisDesPieces.values()].flat().find((candidat) => variants.has(candidat.variant));
+    if (!renvoi || recues.empruntees.length === 0) continue;
+    const { slotPath } = renvoi;
+    const hote = exposant.pourLaPublication;
+    for (const cle of recues.empruntees) {
+      const definition = recues.icons[cle];
+      const cleDeLaPiece = definition?.runtimeProp;
+      const propDeLaPiece = cleDeLaPiece ? recues.props[cleDeLaPiece] ?? piece.props[cleDeLaPiece] : undefined;
+      if (!definition || !cleDeLaPiece || !propDeLaPiece || propDeLaPiece.type !== 'icon') continue;
+      const visibilite = definition.visibilityProp
+        ? Object.entries(exposant.props).find(([, prop]) => (prop as { source?: { prop: string; slotPath: string[] } }).source?.prop === definition.visibilityProp
+          && JSON.stringify((prop as { source?: { slotPath: string[] } }).source?.slotPath) === JSON.stringify(slotPath))?.[0]
+        : undefined;
+      // La clé de l'hôte est celle que la 14.0 lui donnait quand elle trouvait le calque, sinon celle de la pièce.
+      const cleDeLHote = hote.icons[cle]?.runtimeProp ?? cleDeLaPiece;
+      Object.defineProperty(hote.iconesEn15.props, cleDeLHote, {
+        value: { type: 'icon', policy: propDeLaPiece.policy, ...(visibilite ? { visibilityProp: visibilite } : {}), source: { slotPath: [...slotPath], prop: cleDeLaPiece } },
+        enumerable: true, writable: true, configurable: true,
+      });
+    }
+  }
+}
+
+/** Les noms d'icône que les règles de chaque pièce posée déclarent, par identifiant du propriétaire de la pièce. */
+async function nomsDIconesDesPieces(
+  composed: ComposedMatrixScan['composed'],
+  maitres: ReadonlyMap<string, ComponentNode>,
+  inventaires: InventairesDeLaDemande,
+): Promise<Map<string, ReadonlySet<string>>> {
+  const noms = new Map<string, ReadonlySet<string>>();
+  for (const id of composed.piecesInternes?.keys() ?? []) {
+    const maitre = maitres.get(id);
+    const proprietaire = maitre && componentOwner(maitre);
+    if (!proprietaire || noms.has(proprietaire.id)) continue;
+    const page = pageDe(proprietaire);
+    if (!page) continue;
+    const scan = () => extractRules(proprietaire, page);
+    const regles = await (inventaires ? inventaires.reglesDeLaPage(page, proprietaire, scan) : scan());
+    noms.set(proprietaire.id, new Set(regles.iconRules.map((regle) => regle.iconName)));
+  }
+  return noms;
+}
 
 async function calculerUnProprietaire(
   annoncer: Annonce,
@@ -322,6 +397,7 @@ async function calculerUnProprietaire(
   jeton?: JetonDAnnulation,
 ): Promise<ResultatInterne | null> {
   const { inventaires } = contexte;
+  const empruntees = contexte.empruntees.get(componentSet.id) ?? [];
   const verifier = () => verifierLAnnulation(jeton);
   verifier();
   await annoncer('Lecture des règles d’usage…');
@@ -553,9 +629,10 @@ async function calculerUnProprietaire(
     referenceComponent,
     resolver,
     composed,
-    rules.iconRules.map((rule) => rule.iconName),
+    [...rules.iconRules, ...empruntees].map((rule) => rule.iconName),
     imbriques,
     annoncer,
+    mainByInstanceId,
   );
   markProjectionWarningsSince(warningCursor);
   addProjectionWarnings(extracted.warnings);
@@ -568,6 +645,7 @@ async function calculerUnProprietaire(
     maitres: mainByInstanceId,
     resolver,
     iconNames: extracted.targetedLayers,
+    nomsPropres: await nomsDIconesDesPieces(composed, mainByInstanceId, inventaires),
   });
   reporterLocalisations(extracted.notices, warnings);
   warningCursor = warnings.length;
@@ -587,6 +665,18 @@ async function calculerUnProprietaire(
   // Ces deux fusions ne portent que la documentation des règles.
   warningCursor = warnings.length;
   const icons = mergeIconRules(props, extracted.iconLayers, rules.iconRules, warnings);
+  // La 14.0 s'arrête là. La forme 15.0 ajoute les règles qui nomment une dépendance et celles que l'exposant prête à la pièce.
+  const iconesEn15 = await releverLesIconesEn15({
+    matrix,
+    composed: avecArretAuxPieces(composed),
+    chemins: extracted.cheminsEn15,
+    maitres: mainByInstanceId,
+    props,
+    calquesOrdinaires: extracted.iconLayers,
+    propres: rules.iconRules,
+    empruntees,
+    decrites: new Set(Object.keys(icons)),
+  });
   markProjectionWarningsSince(warningCursor);
   warningCursor = warnings.length;
   for (const variant of extracted.variants) {
@@ -693,6 +783,7 @@ async function calculerUnProprietaire(
       swapDefaults,
       propertySurfaces,
       icons,
+      iconesEn15,
       composesPlacees,
       intent,
       renvoisDesPieces,

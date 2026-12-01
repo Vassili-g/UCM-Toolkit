@@ -11,6 +11,20 @@ const CHOIX = 'Motif#1:1';
 export const jetonLaboratoire = (nom: string) => `{components.laboratoire.${nom}}`;
 export const peintureLaboratoire = (nom: string) => ({ type: 'SOLID', visible: true, opacity: 1, blendMode: 'NORMAL', boundVariables: { color: alias(`labo-${nom}`) } });
 
+/** Ajoute une règle `@icons` au bloc de règles de ce composant : le bloc existe déjà, la règle prend la forme de celles que le banc écrit. */
+export function ajouterUneRegleIcone(doc: DocumentGenere, bloc: string, icone: string, strict = false): void {
+  const conteneur = doc.noeuds.find((x) => x.name === '.componentRules' && x.type === 'INSTANCE' && x.children.some((id) => calqueDe(doc, id).props.characters === bloc));
+  const modele = doc.noeuds.find((x) => x.name === '.ruleItem' && x.type === 'COMPONENT');
+  if (!conteneur || !modele) throw new Error(`bloc de règles absent ${bloc}`);
+  const id = `regle-icone-${bloc}-${icone}`;
+  const regle = poserUnCalque(doc, conteneur.id, { id, type: 'INSTANCE', name: '.ruleItem', props: { componentPropertyReferences: {}, componentProperties: {}, overrides: [] }, main: modele.id });
+  const texte = (suffixe: string, nom: string, caracteres: string, visible = true) => poserUnCalque(doc, regle.id, { id: `${id}-${suffixe}`, type: 'TEXT', name: nom, props: { characters: caracteres, visible } });
+  texte('tag', '@icons', '@icons');
+  texte('nom', 'icon', icone);
+  texte('strict', 'strict', 'strict', strict);
+  texte('modifiable', 'modifiable', 'modifiable', !strict);
+}
+
 /** Les primitives communes ajoutent seulement des nœuds et des règles au document du générateur. */
 function atelier() {
   const graine = 22104;
@@ -75,7 +89,8 @@ export type DessinLaboratoire =
   | 'collision-axe' | 'deux-expositions' | 'textes-differents' | 'textes-meme-valeur' | 'appariement'
   | 'bascule' | 'bascule-imposee' | 'bascule-commune' | 'intermediaire' | 'valeur-par-variant'
   | 'mode-inerte' | 'mode-efficace' | 'apercu' | 'glyphe' | 'piece-absente' | 'pose-arrivee' | 'axe-impose'
-  | 'axe-egal' | 'perte-regroupee' | 'exposition-interieure' | 'apercus-remplaces' | 'apercu-sans-instance' | 'apercu-poses-separees' | 'apercu-axe-expose';
+  | 'axe-egal' | 'perte-regroupee' | 'exposition-interieure' | 'apercus-remplaces' | 'apercu-sans-instance' | 'apercu-poses-separees' | 'apercu-axe-expose'
+  | 'icones-bouton' | 'icones-bloc-propre' | 'icone-hote';
 
 /** Un dessin neuf par appel. Les variantes non posées restent dans le document, avec leurs propres calques. */
 export function dessinerLaboratoire(dessin: DessinLaboratoire): DocumentGenere {
@@ -293,6 +308,37 @@ export function dessinerLaboratoire(dessin: DessinLaboratoire): DocumentGenere {
       pose('cellule-0', dessin === 'apercu-axe-expose', dessin === 'apercus-remplaces' || dessin === 'apercu-poses-separees' || dessin === 'apercu-axe-expose' ? 'cellule-1' : 'cellule-0');
       change('pose', 'halo-0', 'fills', [peinture('impose')]);
       if (dessin !== 'apercu-poses-separees' && dessin !== 'apercu-axe-expose') change('pose-bis', etats ? 'halo-1' : 'halo-0', 'fills', [peinture('arrivee')]);
+      break;
+    }
+    case 'icones-bouton': case 'icones-bloc-propre': case 'icone-hote': {
+      // 5.5 : la forme de Button. `Signe` est l'icône (une dépendance à règles) qui contient un glyphe ; la pièce `.Cellule` pose deux
+      // instances de `Signe`, que l'hôte nomme dans ses règles `@icons`. `icones-bloc-propre` : pièce non exposée, règle dans son bloc.
+      // `icone-hote` : l'hôte pose lui-même l'icône.
+      simple('etoile-maitre', 'Etoile'); creer('etoile-trace', 'VECTOR', 'Tracé', 'etoile-maitre', { fills: [peinture('depart')] });
+      simple('lune-maitre', 'Lune'); creer('lune-trace', 'VECTOR', 'Tracé', 'lune-maitre', { fills: [peinture('arrivee')] });
+      jeu('signe', 'Signe', 'Taille', ['Petit', 'Grand']);
+      for (const rang of [0, 1]) { n(`signe-${rang}`).props.fills = []; poser(`glyphe-${rang}`, `signe-${rang}`, 'etoile-maitre', 'Glyphe'); }
+      const GAUCHE = 'IconLeft#2:0';
+      const DROITE = 'IconRight#2:1';
+      if (dessin === 'icone-hote') {
+        n('jeu').props.componentPropertyDefinitions[GAUCHE] = { type: 'BOOLEAN', defaultValue: true };
+        for (const variant of ['v', 'v-bis']) poser(`icone-${variant}`, variant, 'signe-0', 'icone-gauche').props.componentPropertyReferences = { visible: GAUCHE };
+        ajouterUneRegleIcone(doc, 'Lanternon', 'icone-gauche');
+        break;
+      }
+      simple('cellule-0', '.Cellule');
+      Object.assign(n('cellule-0').props.componentPropertyDefinitions, { [GAUCHE]: { type: 'BOOLEAN', defaultValue: true }, [DROITE]: { type: 'BOOLEAN', defaultValue: true } });
+      texte('texte-piece', 'cellule-0', 'Texte');
+      for (const [id, propriete] of [['icone-gauche', GAUCHE], ['icone-droite', DROITE]]) poser(id, 'cellule-0', 'signe-0', id).props.componentPropertyReferences = { visible: propriete };
+      // Le glyphe de la pièce est échangé sans être repeint ; l'autre icône est repeinte dans le maître de la pièce, sans ligne d'`overrides`.
+      echanger(doc, idDeCopie('icone-gauche', 'glyphe-0'), 'lune-maitre');
+      surcharger(doc, 'icone-droite', idDeCopie('icone-droite', idDeCopie('glyphe-0', 'etoile-trace')), 'fills', [peinture('troisieme')], false);
+      regles('.Cellule', [], [GAUCHE, DROITE]);
+      pose('cellule-0', dessin === 'icones-bouton');
+      if (dessin === 'icones-bouton') for (const icone of ['icone-gauche', 'icone-droite']) ajouterUneRegleIcone(doc, 'Lanternon', icone);
+      else { ajouterUneRegleIcone(doc, '.Cellule', 'icone-gauche'); ajouterUneRegleIcone(doc, 'Lanternon', 'icone-droite'); }
+      // L'hôte repeint le glyphe échangé de la première occurrence ; la seconde le laisse tel qu'il est.
+      change('pose', idDeCopie('icone-gauche', idDeCopie('glyphe-0', 'lune-trace')), 'fills', [peinture('impose')]);
       break;
     }
     case 'glyphe':

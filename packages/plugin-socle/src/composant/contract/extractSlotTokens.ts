@@ -12,7 +12,7 @@ import type { PeintureLue } from '../analyse/faits';
 import { variableAliases } from '../variables';
 import type { TokenResolver } from '../variables';
 import { tokenKey } from './colorKeys';
-import { getAllNodes } from './exportableNodes';
+import { estUnArret, getAllNodes, isStaticallyHidden } from './exportableNodes';
 import type { ComposedInstances } from './exportableNodes';
 import {
   BINDING_PATTERNS,
@@ -25,7 +25,7 @@ import {
 import { paintSiteRole, roleKind } from './semantics';
 import { isIconLayer } from './slotNames';
 import type { StrokeAlignment, StrokeWidth } from '@ucm-kit/core/format';
-import { estUneRacineDeVariant, pousserLocalise, pousserPourLesVariants } from './localisation';
+import { estUneRacineDeVariant, phraseDe, pointDe, pousserLocalise, pousserPourLesVariants, sujetSansNode } from './localisation';
 import { champDuNoeud, peinturesDuNoeud } from './porteeDAnalyse';
 export type { TokenResolver } from '../variables';
 
@@ -480,4 +480,129 @@ export async function getSlotTokens(
   const feuille = { paints, strokes };
   observations.set(feuille, { libres: libresVus, nonLues, visibles: visiblesVus });
   return feuille;
+}
+
+/** Une couleur que le composant pose dans une dépendance sans pouvoir la publier : l'écart d'un calque de la dépendance avec son maître. */
+export type PerteDePeinture = {
+  code: 'UCM_PORTABLE_PROJECTION_WARNING';
+  severity: 'warning';
+  /** La phrase que `meta.diagnostics` publiera : le calque de la dépendance et le geste du designer. */
+  message: string;
+  /** Le nom du composant de la dépendance, et le nom Figma du calque qui la pose. */
+  dependance: string;
+  calque: string;
+  /** L'identifiant de l'instance de la dépendance dans le document. */
+  nodeId: string;
+};
+
+/** Les types de calque dont la couleur peint un tracé : le rôle d'une couleur posée dessus est `icon` (§2.8). */
+const TRACES = new Set(['VECTOR', 'BOOLEAN_OPERATION', 'STAR', 'LINE', 'POLYGON']);
+
+const memesIdentifiants = (gauche: readonly VariableAlias[], droite: readonly VariableAlias[]): boolean =>
+  gauche.length === droite.length && gauche.every((alias, rang) => alias.id === droite[rang].id);
+
+async function maitreDe(noeud: SceneNode, maitres: ReadonlyMap<string, ComponentNode>): Promise<ComponentNode | null> {
+  const connu = maitres.get(noeud.id);
+  if (connu) return connu;
+  try { return await (noeud as InstanceNode).getMainComponentAsync(); } catch { return null; }
+}
+
+const enfantsDe = (noeud: SceneNode): readonly SceneNode[] => {
+  try { return 'children' in noeud ? champDuNoeud<readonly SceneNode[]>(noeud, 'children') ?? [] : []; } catch { return []; }
+};
+
+/**
+ * Les couleurs qu'un composant pose dans les dépendances qu'il contient (forme 15.0, §2.8, D3 ; F19, F20).
+ *
+ * Chaque calque d'une instance de dépendance se compare au calque de même position dans le maître du composant placé, après
+ * échange : un glyphe échangé se compare au maître de son nouveau composant, jamais à celui qu'il remplace, et sa couleur propre n'est
+ * pas une couleur posée. La comparaison porte sur les liaisons effectives, jamais sur `overrides`, qui exclut ce que l'instance
+ * hérite du maître de son propriétaire. Une liaison qui diffère se publie ; une peinture à la main ou un contour qui diffère reçoit
+ * une perte. Les couleurs se rattachent à l'instance de la dépendance : `paintPlacements` les place au slot qui porte `composes`.
+ *
+ * Ce relevé ne vaut que pour la forme 15.0 : la 14.0 n'appelle pas cette fonction.
+ */
+export async function couleursDesDependances(
+  racine: SceneNode,
+  resolver: TokenResolver,
+  composed: ComposedInstances,
+  maitres: ReadonlyMap<string, ComponentNode>,
+): Promise<{ feuille: VariantTokenLeaves; pertes: PerteDePeinture[] }> {
+  const paints: VariantColor[] = [];
+  const pertes: PerteDePeinture[] = [];
+  const dependances = composed.size === 0
+    ? []
+    : getAllNodes(racine, [], composed).filter((noeud) => noeud !== racine && noeud.type === 'INSTANCE' && composed.has(noeud.id) && !estUnArret(composed, noeud.id) && !isStaticallyHidden(noeud));
+  for (const dependance of dependances) {
+    const nom = composed.get(dependance.id)?.component ?? dependance.name;
+    const perdre = (noeud: SceneNode, champ: 'fills' | 'strokes') => {
+      const contour = champ === 'strokes';
+      const point = pointDe(sujetSansNode('Layer', dependance.name, 'nom-publie'), {
+        famille: 'imbriques',
+        manque: contour
+          ? `un contour de « ${noeud.name} » dans la dépendance « ${nom} » est différent de celui de son composant.`
+          : `une couleur de « ${noeud.name} » dans la dépendance « ${nom} » est posée sans variable.`,
+        impact: `Le développeur rendra cette dépendance avec ${contour ? 'son contour' : 'sa couleur'} d’origine.`,
+        action: contour
+          ? `Retirez ce contour, puis réexportez.`
+          : `Reliez cette couleur à une variable, puis réexportez.`,
+      });
+      const message = phraseDe(point);
+      if (!pertes.some((perte) => perte.nodeId === dependance.id && perte.message === message)) {
+        pertes.push({ code: 'UCM_PORTABLE_PROJECTION_WARNING', severity: 'warning', message, dependance: nom, calque: dependance.name, nodeId: dependance.id });
+      }
+    };
+    const maitre = await maitreDe(dependance, maitres);
+    if (!maitre) continue;
+    const pile: Array<{ noeud: SceneNode; contrepartie: SceneNode }> = [{ noeud: dependance, contrepartie: maitre }];
+    while (pile.length > 0) {
+      const { noeud, contrepartie } = pile.pop() as (typeof pile)[number];
+      for (const champ of BOUND_FIELDS) {
+        const posee = lirePeintures(noeud, champ);
+        const attendue = lirePeintures(contrepartie, champ);
+        const differe = !memesIdentifiants(posee.aliases, attendue.aliases) || posee.libres !== attendue.libres;
+        if (!differe) continue;
+        if (champ === 'strokes') {
+          if (posee.aliases.length > 0 || posee.libres > 0) perdre(noeud, champ);
+          continue;
+        }
+        if (posee.libres > 0) perdre(noeud, champ);
+        for (const alias of posee.aliases) {
+          const token = await resolver.resolve(alias, { nodeName: noeud.name, nodeId: noeud.id, field: fieldLabel(champ) });
+          if (!token) continue;
+          const connue = paints.find((couleur) => couleur.token === token);
+          if (connue) {
+            if (!connue.nodeIds?.includes(dependance.id)) connue.nodeIds = [...(connue.nodeIds ?? []), dependance.id];
+            continue;
+          }
+          paints.push({ token, role: colorRole(token, { isStroke: false, isText: noeud.type === 'TEXT', isIconTarget: TRACES.has(noeud.type) }), nodeIds: [dependance.id] });
+        }
+      }
+      const enfants = enfantsDe(noeud);
+      const attendus = enfantsDe(contrepartie);
+      if (noeud.type === 'SLOT' || enfants.length !== attendus.length) continue;
+      for (const [rang, enfant] of enfants.entries()) {
+        if (isStaticallyHidden(enfant) || composed.has(enfant.id)) continue;
+        if (enfant.type !== 'INSTANCE') { pile.push({ noeud: enfant, contrepartie: attendus[rang] }); continue; }
+        // Un glyphe échangé se compare au maître de son nouveau composant : ce que l'ancien portait ne lui est pas transmis.
+        const posePar = await maitreDe(enfant, maitres);
+        const prevue = attendus[rang].type === 'INSTANCE' ? await maitreDe(attendus[rang], new Map()) : null;
+        if (!posePar) continue;
+        pile.push({ noeud: enfant, contrepartie: prevue && prevue.id === posePar.id ? attendus[rang] : posePar });
+      }
+    }
+  }
+  return { feuille: { paints, strokes: [] }, pertes };
+}
+
+/** Une feuille où les couleurs de dépendance s'ajoutent à celles du composant ; la feuille d'origine reste intacte. */
+export function joindreLesCouleursDesDependances(feuille: VariantTokenLeaves, supplement: VariantTokenLeaves): VariantTokenLeaves {
+  if (supplement.paints.length === 0) return feuille;
+  const paints = feuille.paints.map((couleur) => ({ ...couleur, ...(couleur.nodeIds ? { nodeIds: [...couleur.nodeIds] } : {}) }));
+  for (const couleur of supplement.paints) {
+    const connue = paints.find((candidate) => candidate.token === couleur.token);
+    if (!connue) { paints.push({ ...couleur, ...(couleur.nodeIds ? { nodeIds: [...couleur.nodeIds] } : {}) }); continue; }
+    for (const id of couleur.nodeIds ?? []) if (!connue.nodeIds?.includes(id)) connue.nodeIds = [...(connue.nodeIds ?? []), id];
+  }
+  return { paints, strokes: feuille.strokes };
 }

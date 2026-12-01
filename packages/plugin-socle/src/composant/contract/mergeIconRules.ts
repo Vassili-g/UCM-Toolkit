@@ -141,7 +141,7 @@ export function mergeIconRules(
     const size = iconSize(layer, warnings);
     const icon: IconDefinition = {
       policy: rule.policy,
-      figmaName: layer.figmaLayer,
+      figmaName: layer.glyphe ?? layer.figmaLayer,
       ...(slot ? { slot } : {}),
       ...(size ? { size } : {}),
       ...(visibilityProp ? { visibilityProp } : {}),
