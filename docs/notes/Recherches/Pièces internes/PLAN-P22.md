@@ -392,7 +392,7 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
   - [ ] 10.4c Adaptateur et CLI : parité, génération des types et `ucm check` sur des repositories temporaires à pièces, pièces dans d'autres fichiers, ré-exports, interfaces absentes.
   - [ ] 10.4d Architect : relevé des pièces, budget commun, constats C30 et couleurs des cas 2 et 3 sur les mondes de l'atelier, reprise du moteur et parité de session.
   - [ ] 10.4e Exporter : refus (collision, pièce seule), compte rendu, création des règles d'usage des pièces, annulation et budget, sur `figmaFaux`.
-  - [ ] 10.4f Relecture croisée : chaque lot de l'étape 5 relu par un agent qui ne l'a pas écrit, contre la forme et contre « une seule source ».
+  - [ ] 10.4f Relecture croisée : chaque lot de l'étape 5 relu par un agent qui ne l'a pas écrit, contre la forme et contre « une seule source ». Le diff de 5.9 (1c0d0abf, 102 fichiers) n'a reçu aucune relecture : il passe en premier.
 
 ## Étape 11. Sortie
 
