@@ -13,9 +13,10 @@
  * Les propriétés de l'API par ligne du §2.14 viennent de la table de couverture (`couvertureFigma.table.ts`), qui les classe une fois.
  * Il n'existe aucune perte de transfert : une valeur imposée perdue dans une variante atteinte reste un écart (§2.12, étape 6).
  *
- * Borne : le moteur 15.0 n'écrit pas encore ces pertes. Les motifs des cas sans propriété de la liste sont à caler sur les messages du
- * moteur quand il les écrira (lot 5 du plan de P22).
+ * Le moteur 15.0 écrit ces pertes depuis le lot 5.10 (`pertesDesPieces.ts`). Les deux pertes d'état portent leur propre code ; les autres
+ * cas sans propriété se reconnaissent encore à un motif du message, à caler sur les phrases du moteur quand 5.11 les écrira.
  */
+import { CODE_APPARIEMENT_AMBIGU, CODE_SELECTION_NON_UNIQUE } from '@ucm-kit/core/format';
 import { TABLE, type Ligne214 } from '../couvertureFigma.table';
 import type { ChampDeRendu } from './rendu';
 
@@ -45,12 +46,14 @@ export interface PertePrevue {
   proprietes: readonly string[];
   /** Pour un cas sans propriété : le motif du message. */
   motif?: RegExp;
+  /** Le code de la perte, quand ce n'est pas celui d'une perte de projection : les deux pertes d'état ont le leur. */
+  code?: string;
 }
 
 /** Les cas du §2.11 qui ne sont pas des données de rendu manquantes. */
 const CAS_DE_L_APPARIEMENT: readonly PertePrevue[] = [
-  { cle: 'selection-non-unique', cas: 'une sélection d’axes exposés ou d’état n’a aucun variant, ou en a plusieurs', fondement: '§2.11', porte: 'renvoi', champs: ['resolution'], proprietes: [], motif: /s[ée]lection|aucun variant|plusieurs variants/i },
-  { cle: 'appariement-ambigu', cas: 'le chemin d’un écart traverse deux calques frères de même nom', fondement: '§2.11', porte: 'renvoi', champs: ['resolution'], proprietes: [], motif: /fr[èe]res de m[êe]me nom|appariement/i },
+  { cle: 'selection-non-unique', cas: 'une sélection d’axes exposés ou d’état n’a aucun variant, ou en a plusieurs', fondement: '§2.11', porte: 'renvoi', champs: ['resolution'], proprietes: [], motif: /s[ée]lection|aucun variant|plusieurs variants/i, code: CODE_SELECTION_NON_UNIQUE },
+  { cle: 'appariement-ambigu', cas: 'le chemin d’un écart traverse deux calques frères de même nom', fondement: '§2.11', porte: 'renvoi', champs: ['resolution'], proprietes: [], motif: /fr[èe]res de m[êe]me nom|appariement/i, code: CODE_APPARIEMENT_AMBIGU },
   { cle: 'instance-a-plat', cas: 'une instance sans préfixe ni règles, dont le composant laisse un choix, est décrite à plat', fondement: '§2.11', porte: 'slot', champs: ['compose', 'calque'], proprietes: [], motif: /sans pr[ée]fixe|[àa] plat/i },
   { cle: 'exposition-partielle', cas: 'une instance est exposée dans une partie des variants seulement', fondement: '§2.11', porte: 'propriete', champs: [], proprietes: [], motif: /partie des variants|expos[ée]e? dans/i },
   { cle: 'echange-vers-une-piece', cas: 'un INSTANCE_SWAP exposé peut désigner une pièce par une valeur préférée', fondement: '§2.11', porte: 'propriete', champs: [], proprietes: [], motif: /valeur pr[ée]f[ée]r[ée]e|INSTANCE_SWAP/i },
@@ -123,7 +126,7 @@ const nomme = (message: string, nom: string) => new RegExp(`(^|[^A-Za-z0-9_])${n
 
 /** Le diagnostic est-il une perte de ce cas, par son objet ? */
 export function reconnaitLaPerte(perte: PertePrevue, d: Diagnostic): boolean {
-  if (d.code !== CODE_DE_PERTE) return false;
+  if (d.code !== (perte.code ?? CODE_DE_PERTE)) return false;
   const message = typeof d.message === 'string' ? d.message : '';
   const propriete = (d.figma as { property?: unknown } | undefined)?.property;
   if (perte.proprietes.length) return (typeof propriete === 'string' && perte.proprietes.includes(propriete)) || perte.proprietes.some((nom) => nomme(message, nom));

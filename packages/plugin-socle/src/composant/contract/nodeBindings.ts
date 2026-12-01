@@ -401,11 +401,20 @@ const TEXTES_SANS_VARIABLE: Readonly<Record<string, {
   },
 };
 
+/**
+ * La propriété de l'API Figma que ce libellé nomme, pour les constats que la forme 15.0 regroupe par propriété
+ * (`pertesDesPieces.ts`). Les autres libellés n'en portent pas : leurs constats se regroupent par texte.
+ */
+function proprieteDe(label: string): { propriete?: string } {
+  return label === 'stroke weight' ? { propriete: 'strokeWeight' } : {};
+}
+
 /** Signale un champ qu'aucune variable ne porte, une fois pour toutes les racines d'un set. */
 function signalerSansVariable(node: SceneNode, label: string, warnings: string[]): void {
   const propre = TEXTES_SANS_VARIABLE[label];
   if (estUneRacineDeVariant(warnings, node)) {
     pousserPourLesVariants(warnings, node, propre?.variants ?? {
+      ...proprieteDe(label),
       famille: 'variables',
       titre: `${label} : aucune variable Figma n’est reliée à cette propriété.`,
       impact: `Le contrat n'exportera pas cette propriété.`,
@@ -414,6 +423,7 @@ function signalerSansVariable(node: SceneNode, label: string, warnings: string[]
     return;
   }
   pousserLocalise(warnings, 'Layer', node, propre?.calque ?? {
+    ...proprieteDe(label),
     famille: 'variables',
     champ: label,
     manque: `aucune variable Figma n'est reliée.`,
@@ -576,6 +586,7 @@ async function resolveGroup<K extends string>(
       }
       if (estUneRacineDeVariant(warnings, node)) {
         pousserPourLesVariants(warnings, node, {
+          ...proprieteDe(label),
           famille: 'variables',
           titre: `${label} : les ${partiesDuChamp(label)} utilisent des variables différentes.`,
           impact: `Le contrat ne transmettra pas ${objetDuChamp(label)} des variants concernés.`,
@@ -586,6 +597,7 @@ async function resolveGroup<K extends string>(
         return null;
       }
       pousserLocalise(warnings, 'Layer', node, {
+        ...proprieteDe(label),
         famille: 'variables',
         champ: label,
         manque: `les côtés ne sont pas reliés à la même variable `
@@ -600,6 +612,7 @@ async function resolveGroup<K extends string>(
     if (candidates.length > 1) {
       if (estUneRacineDeVariant(warnings, node)) {
         pousserPourLesVariants(warnings, node, {
+          ...proprieteDe(label),
           famille: 'variables',
           titre: `${label} : plusieurs variables définissent la même valeur.`,
           impact: `Le contrat ne transmettra pas ${objetDuChamp(label)} des variants concernés.`,
@@ -609,6 +622,7 @@ async function resolveGroup<K extends string>(
         return null;
       }
       pousserLocalise(warnings, 'Layer', node, {
+        ...proprieteDe(label),
         famille: 'variables',
         champ: label,
         manque: `deux réglages Figma se contredisent (${candidates.join(', ')}).`,
@@ -662,6 +676,7 @@ async function resolveGroup<K extends string>(
         ].filter((manque): manque is string => Boolean(manque));
         for (const manque of manques) {
           pousserPourLesVariants(warnings, node, {
+            ...proprieteDe(label),
             famille: 'variables',
             titre: `${label} : ${manque}`,
             impact: `Le contrat transmettra uniquement les valeurs des ${parties} reliés à une `
@@ -672,6 +687,7 @@ async function resolveGroup<K extends string>(
         }
       } else if (details.length > 0) {
         pousserLocalise(warnings, 'Layer', node, {
+          ...proprieteDe(label),
           famille: 'variables',
           champ: label,
           manque: `certains côtés n'ont pas de variable exploitable (${details.join(' ; ')}).`,
@@ -710,6 +726,7 @@ async function resolveGroup<K extends string>(
   ].filter((detail): detail is string => Boolean(detail));
 
   pousserLocalise(warnings, 'Layer', node, {
+    ...proprieteDe(label),
     famille: 'variables',
     champ: label,
     manque: `certains côtés n'ont pas de variable exploitable (${details.join(' ; ')}).`,

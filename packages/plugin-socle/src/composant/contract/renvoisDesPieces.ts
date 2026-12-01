@@ -52,7 +52,7 @@ import type { PerteDePeinture } from './extractSlotTokens';
 import type { VariantTokenLeaves } from './extractVariantTokens';
 import { extractVariantTypography } from './extractVariantTypography';
 import { componentOwner, ownerComponentName } from './composedComponents';
-import { phraseDe, pointDe, sujetSansNode } from './localisation';
+import { localisationsDe, partiesDe, phraseDe, pointDe, sujetSansNode } from './localisation';
 import { champDuNoeud, respirerSiBesoin } from './porteeDAnalyse';
 
 /** Une perte propre à une occurrence : une donnée du dessin qui manque au contrat portable (§2.11). */
@@ -69,6 +69,22 @@ export type PerteDeRenvoi = {
   nodeId: string;
   /** L'adresse du `SLOT` dans la vue de l'occurrence ; absente quand la vue ne le publie pas comme slot. */
   slotPath?: string[];
+};
+
+/**
+ * Une valeur que l'occurrence change et que le contrat ne publie pas (§2.11) : la largeur d'un contour, ou le mode de variables qu'elle
+ * force. Le moteur ne la relève que si elle diffère de la variante citée ; le texte se compose à la publication (`pertesDesPieces.ts`).
+ */
+export type PerteDeValeur = {
+  /** La propriété de l'API Figma qui manque : `strokeWeight` ou `explicitVariableModes`. */
+  propriete: string;
+  nodeId: string;
+  /** Le nom du calque qui porte la valeur. */
+  calque: string;
+  /** L'adresse du calque dans la vue de l'occurrence ; absente quand la vue ne le publie pas comme slot. */
+  slotPath?: string[];
+  /** La phrase de la perte, quand elle ne se dérive pas de la propriété et de l'adresse. */
+  message?: string;
 };
 
 /** Le renvoi d'une occurrence, tel que le moteur le relève avant l'assemblage de `pieces`. */
@@ -101,8 +117,10 @@ export type RenvoiDePiece = {
    * par défaut comprise. Absent quand l'API n'en a aucun. Jamais un axe, que la variante citée dit.
    */
   values?: Record<string, string | boolean>;
-  /** Les pertes de cette occurrence, dans l'ordre de l'arbre ; vide sans `SLOT` rempli. */
+  /** Les `SLOT` que l'hôte remplit dans cette occurrence, dans l'ordre de l'arbre ; vide sans `SLOT` rempli. */
   pertes: PerteDeRenvoi[];
+  /** Les valeurs que l'occurrence change sans que le contrat les publie, contour d'abord, puis modes forcés (`modesForces.ts`). */
+  pertesDeValeur: PerteDeValeur[];
   /** L'instance de l'occurrence, dont l'échantillon se lit après l'analyse de la pièce citée. */
   instance: SceneNode;
   /** Les propriétés `TEXT` posées sur l'instance et sur ses instances exposées, par identifiant d'instance puis par nom Figma. */
@@ -284,6 +302,45 @@ function pertesDesSlotsRemplis(instance: SceneNode, piece: string, remplis: read
   });
 }
 
+/** Les champs de largeur d'un contour : la valeur effective d'un calque est celle de tous ensemble. */
+const CHAMPS_DE_LARGEUR = ['strokeWeight', 'strokeTopWeight', 'strokeRightWeight', 'strokeBottomWeight', 'strokeLeftWeight'] as const;
+
+const largeursDe = (noeud: SceneNode): string => CHAMPS_DE_LARGEUR.map((champ) => {
+  try { return String(champDuNoeud(noeud, champ)); } catch { return 'illisible'; }
+}).join('|');
+
+/**
+ * Les contours dont la largeur n'est liée à aucune variable et diffère de celle du calque que l'occurrence copie dans la variante
+ * citée. Une largeur que l'occurrence garde est celle de la variante : sa perte est celle de la variante (§2.11).
+ */
+async function pertesDeContour(
+  instance: SceneNode,
+  maitre: ComponentNode,
+  constats: readonly string[],
+  composed: ComposedInstances,
+  chemins: PublishedNodePaths,
+): Promise<PerteDeValeur[]> {
+  const parties = partiesDe(constats);
+  const cibles = localisationsDe(constats);
+  const noeuds = new Map(getAllNodes(instance, [], composed).map((noeud) => [noeud.id, noeud] as const));
+  const pertes: PerteDeValeur[] = [];
+  const vus = new Set<string>();
+  for (const message of constats) {
+    if (parties.get(message)?.propriete !== 'strokeWeight') continue;
+    for (const id of cibles.get(message) ?? []) {
+      const noeud = noeuds.get(id);
+      if (!noeud || vus.has(id)) continue;
+      const idDuMaitre = noeud.id === instance.id ? undefined : idDansLeMaitre(instance, noeud);
+      const original = noeud.id === instance.id ? maitre : idDuMaitre === undefined ? null : await figma.getNodeByIdAsync(idDuMaitre).catch(() => null);
+      if (!original || largeursDe(original as SceneNode) === largeursDe(noeud)) continue;
+      vus.add(id);
+      const slotPath = chemins.get(id);
+      pertes.push({ propriete: 'strokeWeight', nodeId: id, calque: noeud.name, ...(slotPath ? { slotPath } : {}) });
+    }
+  }
+  return pertes;
+}
+
 /** Les slots `piece` d'une structure 15.0 avec leur chemin, dans l'ordre de l'arbre. */
 function slotsDePiece(
   enfants: readonly ChildStructure[],
@@ -366,7 +423,9 @@ async function releverUneOccurrence(
     instance, contexte.resolver, [], composed, contexte.iconNames, instance, true, placed, new Set(), chemins, porteurs,
   );
   const dependances = await couleursDesDependances(instance, contexte.resolver, composed, contexte.maitres);
-  const feuille = joindreLesCouleursDesDependances(await getSlotTokens(instance, contexte.resolver, [], composed, contexte.iconNames), dependances.feuille);
+  // Les constats de couleur de l'occurrence sont ceux du parcours 14.0 de l'hôte, sauf la largeur d'un contour qu'elle change.
+  const constatsDeCouleur: string[] = [];
+  const feuille = joindreLesCouleursDesDependances(await getSlotTokens(instance, contexte.resolver, constatsDeCouleur, composed, contexte.iconNames), dependances.feuille);
   const pieces = await releverLesSlots(instance, structure, chemins, { ...contexte, arret: composed });
   // La vue de l'occurrence est une matrice d'un seul variant : les extracteurs d'une variante la lisent sans changer.
   const racine = instance as unknown as ComponentNode;
@@ -384,6 +443,7 @@ async function releverUneOccurrence(
     pieces,
     proprietes: releverLesProprietes(instance, contexte.maitres),
     pertes: pertesDesSlotsRemplis(instance, piece, remplis, chemins),
+    pertesDeValeur: await pertesDeContour(instance, maitre, constatsDeCouleur, composed, chemins),
     instance,
     textes: releverLesTextes(instance),
     typographie: typographie.typographyByComponent.get(racine) ?? [],

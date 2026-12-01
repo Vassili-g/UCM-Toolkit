@@ -1,0 +1,169 @@
+/**
+ * Les modes de variables forcés par une occurrence (forme 15.0, §2.11 et §2.14).
+ *
+ * Un calque de l'occurrence force un mode (`explicitVariableModes`) pour une collection. Le contrat ne porte aucun champ de mode par
+ * calque : la perte se publie seulement quand le mode change un rendu, c'est-à-dire quand une variable liée sous ce calque appartient à
+ * la collection forcée. La convention d'UCM étend la valeur imposée à toutes les variantes que l'occurrence atteint par l'axe d'états
+ * de la pièce ou par un axe que son propriétaire expose (§2.12, étape 6) : une variable liée dans l'une d'elles suffit. Un mode forcé
+ * sans variable liée de sa collection ne change rien et ne reçoit aucune perte.
+ *
+ * La perte se range dans `pertesDeValeur` du renvoi ; `pertesDesPieces.ts` la publie au chemin du renvoi. Les modes forcés d'un variant
+ * de l'hôte ou d'une pièce relèvent du lot 5.11b.
+ */
+import type { ResultatInterne } from '../analyse/resultat';
+import { avecArretAuxPieces, getAllNodes, sansLArretDe } from './exportableNodes';
+import { variantesAtteintes } from './jugementDesCouleurs';
+import { phraseDe, pointDe, sujetSansNode } from './localisation';
+import { champDuNoeud, respirerSiBesoin } from './porteeDAnalyse';
+import type { PerteDeValeur, RenvoiDePiece } from './renvoisDesPieces';
+
+type Analyse = ResultatInterne;
+
+const enfantsDe = (noeud: BaseNode): readonly SceneNode[] => {
+  try { return 'children' in noeud ? champDuNoeud<readonly SceneNode[]>(noeud, 'children') ?? [] : []; } catch { return []; }
+};
+
+/** Les identifiants de variable que ce calque lie : ses liaisons, celles de ses peintures et celles de ses effets. */
+function variablesLiees(noeud: SceneNode): string[] {
+  const ids: string[] = [];
+  const lire = (valeur: unknown): void => {
+    if (!valeur || typeof valeur !== 'object') return;
+    const alias = valeur as { type?: unknown; id?: unknown };
+    if (alias.type === 'VARIABLE_ALIAS' && typeof alias.id === 'string') { ids.push(alias.id); return; }
+    for (const suite of Array.isArray(valeur) ? valeur : Object.values(valeur)) lire(suite);
+  };
+  const champ = (nom: string): unknown => { try { return champDuNoeud(noeud, nom); } catch { return undefined; } };
+  lire(champ('boundVariables'));
+  for (const nom of ['fills', 'strokes', 'effects']) {
+    for (const element of (champ(nom) as readonly { boundVariables?: unknown }[] | undefined) ?? []) {
+      if (element && typeof element === 'object') lire(element.boundVariables);
+    }
+  }
+  return ids;
+}
+
+/** Les modes que ce calque force, par collection. */
+function modesForcesDe(noeud: SceneNode): string[] {
+  try {
+    const modes = champDuNoeud<Record<string, string> | undefined>(noeud, 'explicitVariableModes');
+    return modes && typeof modes === 'object' ? Object.keys(modes) : [];
+  } catch { return []; }
+}
+
+/** Un parcours qui lit chaque variable une fois : sa collection, ou `null` quand elle ne se lit pas. */
+function lecteurDeCollections(): (id: string) => Promise<string | null> {
+  const memoire = new Map<string, string | null>();
+  return async (id) => {
+    if (memoire.has(id)) return memoire.get(id) ?? null;
+    let collection: string | null = null;
+    try { collection = (await figma.variables.getVariableByIdAsync(id))?.variableCollectionId ?? null; } catch { collection = null; }
+    memoire.set(id, collection);
+    return collection;
+  };
+}
+
+/** Les collections dont une variable est liée sous ce calque, calque compris, à toute profondeur. */
+async function collectionsLieesSous(
+  racine: SceneNode,
+  collectionDe: (id: string) => Promise<string | null>,
+): Promise<Set<string>> {
+  const collections = new Set<string>();
+  const pile: SceneNode[] = [racine];
+  while (pile.length > 0) {
+    await respirerSiBesoin();
+    const noeud = pile.pop() as SceneNode;
+    for (const id of variablesLiees(noeud)) {
+      const collection = await collectionDe(id);
+      if (collection) collections.add(collection);
+    }
+    pile.push(...enfantsDe(noeud));
+  }
+  return collections;
+}
+
+/** Les noms de calque de l'instance à ce calque : le chemin qui le retrouve dans une autre variante. */
+function cheminDeNoms(instance: SceneNode, noeud: SceneNode): string[] | null {
+  const noms: string[] = [];
+  let courant: BaseNode | null = noeud;
+  while (courant && courant.id !== instance.id) {
+    noms.unshift(courant.name);
+    try { courant = champDuNoeud<BaseNode | null>(courant, 'parent'); } catch { return null; }
+  }
+  return courant ? noms : null;
+}
+
+/** Le calque de ce chemin de noms sous une variante, ou `undefined` quand un nom manque ou se répète. */
+function parNoms(racine: SceneNode, noms: readonly string[]): SceneNode | undefined {
+  let cible: SceneNode | undefined = racine;
+  for (const nom of noms) {
+    const candidats: readonly SceneNode[] = cible ? enfantsDe(cible).filter((enfant) => enfant.name === nom) : [];
+    if (candidats.length !== 1) return undefined;
+    cible = candidats[0];
+  }
+  return cible;
+}
+
+/** Les perte de mode d'une occurrence : un calque qui force un mode de la collection qu'une variable liée sous lui ou sous son équivalent atteint utilise. */
+async function pertesDeModeDe(
+  renvoi: RenvoiDePiece,
+  proprietaire: Analyse,
+  cible: Analyse,
+  composed: ReturnType<typeof avecArretAuxPieces>,
+  collectionDe: (id: string) => Promise<string | null>,
+): Promise<PerteDeValeur[]> {
+  const arret = sansLArretDe(composed, renvoi.instance.id);
+  const forcants = getAllNodes(renvoi.instance, [], arret).filter((noeud) => modesForcesDe(noeud).length > 0);
+  if (forcants.length === 0) return [];
+  const atteintes = variantesAtteintes({ renvoi, proprietaire, cible });
+  const candidats = cible.pourLaPublication.matrix.variants
+    .filter(({ component }) => atteintes.has(component.id))
+    .map(({ component }) => component as unknown as SceneNode);
+  const pertes: PerteDeValeur[] = [];
+  for (const noeud of forcants) {
+    await respirerSiBesoin();
+    const chemin = cheminDeNoms(renvoi.instance, noeud);
+    const lieesIci = await collectionsLieesSous(noeud, collectionDe);
+    let efficace = modesForcesDe(noeud).some((collection) => lieesIci.has(collection));
+    for (const candidat of efficace || !chemin ? [] : candidats) {
+      if (!chemin) break;
+      const equivalent = parNoms(candidat, chemin);
+      if (!equivalent) continue;
+      const lieesLa = await collectionsLieesSous(equivalent, collectionDe);
+      if (modesForcesDe(noeud).some((collection) => lieesLa.has(collection))) { efficace = true; break; }
+    }
+    if (!efficace) continue;
+    const point = pointDe(sujetSansNode('Layer', noeud.name, 'nom-publie'), {
+      famille: 'variables',
+      manque: 'il force un mode de variables (explicitVariableModes) qui change le rendu de son contenu.',
+      impact: 'Le contrat ne dit pas ce mode : le développeur rendra ce contenu dans le mode de son contexte.',
+      action: 'Retirez le mode forcé si le contexte peut le donner, ou signalez cette limite au mainteneur du plugin, puis réexportez.',
+    });
+    pertes.push({ propriete: 'explicitVariableModes', nodeId: noeud.id, calque: noeud.name, message: phraseDe(point) });
+  }
+  return pertes;
+}
+
+/**
+ * Pose, dans chaque renvoi de l'hôte et des pièces, les pertes de modes forcés. À appeler quand toutes les analyses existent : la
+ * variante atteinte se lit sur l'analyse de la pièce citée.
+ */
+export async function poserLesModesForces(hote: Analyse, pieces: ReadonlyMap<string, Analyse>): Promise<void> {
+  const analyses = [hote, ...pieces.values()];
+  const analyseDeLaVariante = new Map<string, Analyse>();
+  for (const analyse of analyses) {
+    for (const { component } of analyse.pourLaPublication.matrix.variants) analyseDeLaVariante.set(component.id, analyse);
+  }
+  const collectionDe = lecteurDeCollections();
+  const descendre = async (renvois: readonly RenvoiDePiece[], proprietaire: Analyse, composed: ReturnType<typeof avecArretAuxPieces>) => {
+    for (const renvoi of renvois) {
+      await respirerSiBesoin();
+      const cible = analyseDeLaVariante.get(renvoi.variant);
+      if (cible && cible !== hote) renvoi.pertesDeValeur.push(...await pertesDeModeDe(renvoi, proprietaire, cible, composed, collectionDe));
+      await descendre(renvoi.pieces, cible ?? proprietaire, composed);
+    }
+  };
+  for (const analyse of analyses) {
+    const composed = avecArretAuxPieces(analyse.pourLaPublication.composed);
+    for (const renvois of analyse.pourLaPublication.renvoisDesPieces.values()) await descendre(renvois, analyse, composed);
+  }
+}

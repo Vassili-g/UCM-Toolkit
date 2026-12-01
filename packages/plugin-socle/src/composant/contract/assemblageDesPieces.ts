@@ -20,9 +20,12 @@
  * Les icônes suivent leur propriétaire (5.5) : une règle de l'hôte qui nomme l'icône d'une pièce exposée décrit l'icône dans l'entrée de la pièce et
  * donne à l'hôte la prop avec sa `source` (`iconesEn15`) ; une définition dont le calque n'est dans aucune vue du propriétaire reste omise.
  *
- * Ce que le lot laisse à d'autres : les règles de la pièce (5.6) et les pertes de l'hôte, des pièces et des occurrences (`meta.diagnostics` ne porte
- * que celles de l'hôte, 5.10).
+ * Les pertes de l'hôte, des pièces et des occurrences se rangent en dernier, une fois le contrat assemblé : le regroupement et les deux
+ * pertes d'état lisent ses vues (`pertesDesPieces.ts`, 5.10).
+ *
+ * Ce que le lot laisse à d'autres : les règles de la pièce (5.6).
  */
+import { toRef } from '@ucm-kit/core/format';
 import type {
   Contract,
   ContractMeta,
@@ -52,9 +55,12 @@ import {
 } from './compactVariants';
 import type { TablesDeCompaction } from './compactVariants';
 import { clesDesFeuilles, releverLesRoles, rolesParCleVides } from './colorKeys';
+import { pertesDuContrat } from './pertesDesPieces';
+import type { ProprietaireDePertes } from './pertesDesPieces';
 import { CATALOGUES_DE_VUES, elideContractParEtapes, elideNeutralsParEtapes } from './elideNeutrals';
 import { avecArretAuxPieces } from './exportableNodes';
-import { paintLeaf, placementNodeIds, strokeLeaf } from './extractVariantTokens';
+import { constatDeConflitDeRole, paintLeaf, placementNodeIds, strokeLeaf } from './extractVariantTokens';
+import { phraseDe, pointDe } from './localisation';
 import { jugerLesCouleursDesPieces } from './jugementDesCouleurs';
 import type { OptionsDeJugement } from './jugementDesCouleurs';
 import type { VariantTokenLeaves } from './extractVariantTokens';
@@ -63,7 +69,6 @@ import { placedDependenciesFromTree } from './extractLayout';
 import type { PublishedNodePaths } from './extractLayout';
 import { paintPlacementsFromPaths } from './extractStructure';
 import { calculerParTranches, respirerSiBesoin } from './porteeDAnalyse';
-import { diagnosticsDe } from './publication';
 import type { RenvoiDePiece } from './renvoisDesPieces';
 import { renderingSemanticsFor } from './semantics';
 
@@ -125,6 +130,8 @@ type Proprietaire = {
   roles: ReturnType<typeof rolesParCleVides>;
   /** Les définitions d'icône que ses vues placent, par clé. */
   iconesPlacees: Set<string>;
+  /** Les phrases des tokens qui peignent deux rôles dans ses couleurs publiées. */
+  conflitsDeRole: string[];
 };
 
 /** Les icônes d'une analyse en 15.0 : celles de la 14.0, puis celles des dépendances et des règles prêtées par l'exposant. */
@@ -318,7 +325,11 @@ export async function assemblerEn15(
   }
 
   // Une couleur d'aperçu ne se publie nulle part : les clés se décident sur les feuilles jugées (D2, §2.7).
-  const { feuilles: feuillesJugees } = jugerLesCouleursDesPieces(hote, options);
+  const { feuilles: feuillesJugees, couleurs: couleursJugees } = jugerLesCouleursDesPieces(hote, options);
+  const tokensDApercu = new Map<string, Set<string>>();
+  for (const { piece, token, verdict } of couleursJugees) {
+    if (verdict === 'apercu') tokensDApercu.set(piece, (tokensDApercu.get(piece) ?? new Set()).add(token));
+  }
   const proprietaires: Proprietaire[] = [];
   for (const analyse of analyses) {
     const cle = analyse === hote ? undefined : cleDe.get(analyse);
@@ -329,8 +340,17 @@ export async function assemblerEn15(
     // Les clés d'une entrée se décident sur ses feuilles seules : une couleur de l'hôte n'en fait pas partie (§2.4).
     const cles = clesDesFeuilles(feuilles);
     const roles = rolesParCleVides();
-    for (const feuille of feuilles) releverLesRoles(feuille, cles, roles);
-    proprietaires.push({ cle, analyse, feuilles, cles, roles, iconesPlacees: new Set() });
+    // Un token qui peint deux rôles se dit une fois par propriétaire, sur ses seules couleurs publiées.
+    const conflitsDeRole: string[] = [];
+    const dits = new Set<string>();
+    for (const feuille of feuilles) {
+      releverLesRoles(feuille, cles, roles, (cote, cleDeLaCouleur, couleur, connu) => {
+        if (dits.has(`${cote}.${cleDeLaCouleur}`)) return;
+        dits.add(`${cote}.${cleDeLaCouleur}`);
+        conflitsDeRole.push(phraseDe(pointDe(`Token ${toRef(couleur.token)}`, constatDeConflitDeRole(couleur.token, connu, couleur.role))));
+      });
+    }
+    proprietaires.push({ cle, analyse, feuilles, cles, roles, iconesPlacees: new Set(), conflitsDeRole });
   }
   const proprietaireDe = new Map<string, Proprietaire>();
   for (const proprietaire of proprietaires) {
@@ -381,14 +401,12 @@ export async function assemblerEn15(
 
   const gardes = <T>(reunion: Reunion<T>): Record<string, T> => Object.fromEntries([...reunion.entrees].filter(([cle]) => reunion.utilisees.has(cle)));
   const { componentSet } = hote.pourLaPublication;
-  const diagnostics = diagnosticsDe(hote);
-  return calculerParTranches(elideContractParEtapes<Contract>({
+  const contrat = await calculerParTranches(elideContractParEtapes<Contract>({
     name: componentSet.name || 'Component',
     meta: {
       ...meta,
       contractVersion: VERSION_DES_PIECES,
-      diagnostics,
-      coverage: { portable: hote.projectionWarnings.size > 0 ? 'partial' : 'complete' },
+      coverage: { portable: 'complete' },
     },
     ...champsDeLHote,
     ...cataloguesDe(contexte.tables),
@@ -397,4 +415,10 @@ export async function assemblerEn15(
     effectStyles: gardes(contexte.effets),
     ...(Object.keys(entrees).length > 0 ? { pieces: entrees } : {}),
   } as Contract, CATALOGUES_DE_VUES));
+  // Les pertes se décident sur le contrat assemblé : le regroupement lit ses vues, et les pertes d'état attendent le verdict du kit.
+  const sources: ProprietaireDePertes[] = proprietaires.map(({ cle, analyse, conflitsDeRole }) => ({ ...(cle === undefined ? {} : { cle }), analyse, conflitsDeRole }));
+  const { diagnostics, partiel } = pertesDuContrat({ contrat, proprietaires: sources, tokensDApercu });
+  if (diagnostics.length > 0) contrat.meta.diagnostics = diagnostics;
+  contrat.meta.coverage = { portable: partiel ? 'partial' : 'complete' };
+  return contrat;
 }

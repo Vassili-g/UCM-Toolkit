@@ -112,7 +112,7 @@ test('A21 : le second renvoi atteint le gris du maître au survol sans le repein
   assert.ok(dansLaVariante(contrat15, 'cellule-1').includes(GRIS), 'la variante Hover garde son gris');
   assert.equal(dansLaVariante(contrat15, 'cellule-0').includes(GRIS), false, 'la variante Default n’en a pas');
   assert.deepEqual(verdictsDe(jugerLesCouleursDesPieces(interne, DOSSIER), GRIS.slice(1, -1)), { 'cellule-1': ['anomalie'] });
-  assert.deepEqual(contrat15.meta.diagnostics, contrat.meta.diagnostics, 'une anomalie ne reçoit aucun diagnostic de perte');
+  assert.equal(contrat15.meta.diagnostics.some(({ message }: { message: string }) => message.includes(GRIS.slice(1, -1))), false, 'une anomalie ne reçoit aucun diagnostic de perte');
 });
 
 test('une variante qu’aucune occurrence ne peut montrer publie sa couleur, une autre déjà remplacée partout ne la publie pas (F15)', async () => {
@@ -121,7 +121,7 @@ test('une variante qu’aucune occurrence ne peut montrer publie sa couleur, une
   assert.equal(dansLaVariante(contrat15, 'cellule-0').includes(GRIS), false, 'Court est remplacé par ses deux occurrences');
   assert.ok(dansLaVariante(contrat15, 'cellule-1').includes(GRIS), 'Long n’est montré par aucune occurrence');
   assert.deepEqual(verdictsDe(jugerLesCouleursDesPieces(interne, DOSSIER), GRIS.slice(1, -1)), { 'cellule-0': ['apercu'], 'cellule-1': ['anomalie'] });
-  assert.deepEqual(contrat15.meta.diagnostics, contrat.meta.diagnostics);
+  assert.equal(contrat15.meta.diagnostics.some(({ message }: { message: string }) => message.includes(GRIS.slice(1, -1))), false, 'aucune couleur d’aperçu ne reçoit de diagnostic');
 });
 
 test('une occurrence qui ne peut pas montrer une variante ne l’empêche pas d’être d’aperçu ; celle qui la cite sans repeindre la publie', async () => {

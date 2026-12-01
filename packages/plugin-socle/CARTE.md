@@ -75,7 +75,9 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 - extract*.ts : structure, layout, tailles, tokens et règles
 - flexLayout.ts : propriétés de flux et avertissements non portables
 - extractSamples.ts : ce que la maquette montre, sans rien exiger
-- renvoisDesPieces.ts : un renvoi par slot `piece` de la structure 15.0, relevé sur l'instance (variante citée, vue avec typographie et effets, couleurs, renvois imbriqués, propriétés posées, textes de propriété, pertes d'un `SLOT` rempli, dont le contenu sort de la vue) ; interne jusqu'à la bascule de la 14.0
+- renvoisDesPieces.ts : un renvoi par slot `piece` de la structure 15.0, relevé sur l'instance (variante citée, vue avec typographie et effets, couleurs, renvois imbriqués, propriétés posées, textes de propriété, pertes d'un `SLOT` rempli, dont le contenu sort de la vue, et `pertesDeValeur` : contour changé par l'occurrence) ; interne jusqu'à la bascule de la 14.0
+- pertesDesPieces.ts : `pertesDuContrat`, les pertes de `meta.diagnostics` du contrat 15.0 (hôte, pièces, occurrences, échanges exposés, deux pertes d'état) et leur regroupement par classe de variantes ; autorité du regroupement, interne jusqu'à la bascule de la 14.0
+- modesForces.ts : `poserLesModesForces`, la perte d'un mode de variables forcé par une occurrence quand une variable liée de sa collection change un rendu, dans les variantes qu'elle atteint ; interne jusqu'à la bascule de la 14.0
 - proprietesDesPieces.ts : `values` des renvois et partage des liaisons natives entre un propriétaire et les variantes de ses pièces, une fois les analyses faites ; interne
 - iconesDesDependances.ts : les icônes que la 14.0 ne décrit pas (règle `@icons` sur une dépendance, règles qu'une pièce exposée reçoit de son exposant), rangées dans `iconesEn15` ; interne jusqu'à la bascule de la 14.0
 - assemblageDesPieces.ts : `assemblerEn15`, le contrat 15.0 d'un hôte à pièces (hôte, entrées de `pieces`, renvois) rangé dans des catalogues communs ; interne jusqu'à la bascule de la 14.0

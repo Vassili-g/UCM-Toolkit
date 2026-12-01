@@ -1,0 +1,419 @@
+/**
+ * Les pertes du contrat 15.0 d'un hôte à pièces (FORME-CONTRAT-15, §2.11), rangées dans `meta.diagnostics`.
+ *
+ * Ce fichier est l'autorité du regroupement : une perte de maître (hôte ou pièce) se publie une fois pour une classe de variantes, ou
+ * une fois par variante, et aucun autre module ne décide de ce découpage.
+ *
+ * Trois sources, un seul rangement :
+ * - les canaux de messages de chaque propriétaire (`warnings`, `projectionWarnings`, `localisations`, `parties`) : le message dit où
+ *   regarder par les nodes qu'il cite, et ce que le contrat perd par `propriete` ; jamais par son texte, sauf pour réunir deux
+ *   constats de même phrase au même endroit ;
+ * - les pertes que les renvois portent (`pertes` d'un `SLOT` rempli, `pertesDeValeur`, `pertesDePeinture`), qui ne passent par aucun
+ *   canal parce que la 14.0 ne les dit pas ;
+ * - les pertes que seul le contrat assemblé décide : un échange non nommé (F10), une valeur préférée qui désigne une pièce (A04b), et
+ *   les deux pertes d'état, que le kit refuse (`refusDesPieces`, point 14) tant qu'elles manquent.
+ *
+ * Classe d'une perte de maître : le même propriétaire, la même propriété de l'API (ou la même phrase, sans propriété), la même
+ * adresse. Une classe qui touche au moins deux variantes, et exactement les variantes du propriétaire dont la vue contient l'adresse
+ * (`variantesDeLaPerteRegroupee`, la règle de la validation), se publie une fois, à `variants` ou `pieces.<P>.variants`. Sinon
+ * chaque variante porte la sienne, à son chemin.
+ *
+ * Ce que le moteur ne publie pas : un constat de l'hôte qui ne vise que des calques d'une pièce (la pièce a le sien), le rôle
+ * contradictoire d'une couleur d'aperçu (D2), et le constat « un même token peint deux rôles » du relevé 14.0, que ce module refait sur
+ * les seules couleurs publiées de chaque propriétaire.
+ */
+import { CODE_APPARIEMENT_AMBIGU, CODE_SELECTION_NON_UNIQUE } from '@ucm-kit/core/format';
+import type { Contract, ContractDiagnostic, ContractProp, ContractVariant, PieceReference } from '@ucm-kit/core/format';
+import { refusDesPieces, variantesDeLaPerteRegroupee } from '@ucm-kit/core/lecteurs/navigateur';
+import type { ResultatInterne } from '../analyse/resultat';
+import { champDuNoeud } from './porteeDAnalyse';
+import { componentOwner } from './composedComponents';
+import { estUnePieceInterne } from './imbriques';
+import { phraseDe, pointDe, sujetSansNode } from './localisation';
+import type { RenvoiDePiece } from './renvoisDesPieces';
+
+type Analyse = ResultatInterne;
+
+const PERTE = 'UCM_PORTABLE_PROJECTION_WARNING';
+const NOTE = 'UCM_EXPORT_NOTICE';
+
+/** Un propriétaire à relever : l'hôte (`cle` absente) ou une pièce citée. */
+export type ProprietaireDePertes = {
+  cle?: string;
+  analyse: Analyse;
+  /** Un token qui peint deux rôles dans ses couleurs publiées, avec la phrase de son constat. */
+  conflitsDeRole: readonly string[];
+};
+
+export type EntreesDesPertes = {
+  /** Le contrat assemblé, sans `meta.diagnostics` : les vues servent à décider les classes et les deux pertes d'état. */
+  contrat: Contract;
+  proprietaires: readonly ProprietaireDePertes[];
+  /** Les tokens que le jugement des couleurs tient pour d'aperçu, par clé de pièce. */
+  tokensDApercu: ReadonlyMap<string, ReadonlySet<string>>;
+};
+
+/** Un constat de l'hôte ou d'une pièce, avant son rangement. */
+type Constat15 = {
+  message: string;
+  code: typeof PERTE | typeof NOTE;
+  propriete?: string;
+  /** Où il se lit : le rang de la variante et l'adresse du calque. Vide pour un constat du propriétaire entier. */
+  cellules: Array<{ rang: number; slotPath: string[] }>;
+  /** L'adresse propre du constat (`props.format`), relative au propriétaire. */
+  contractPath?: string;
+};
+
+/** Une classe de pertes de maître : les variantes qui portent la même perte à la même adresse. */
+type Classe = { propriete?: string; message: string; slotPath: string[]; rangs: Set<number> };
+
+const sansI = (id: string): string => id.replace(/^I/, '');
+const adresseDe = (slotPath: readonly string[]): string => JSON.stringify(slotPath);
+
+/** Les phrases par propriété de l'API : ce que le contrat omet à l'adresse nommée. */
+function texteDeLaPropriete(propriete: string, calque: string | undefined): string {
+  if (propriete === 'strokeWeight') {
+    return `${calque ? 'Cette occurrence change' : 'Le contrat omet'} la largeur du contour. Reliez-la à une variable, puis réexportez.`;
+  }
+  return `Le contrat omet cette propriété. Reliez-la à une variable, puis réexportez.`;
+}
+
+/** La phrase d'une perte qui nomme une propriété de l'API : la propriété, l'adresse, ce qui manque. */
+export function phraseDeLaPropriete(propriete: string, slotPath: readonly string[], occurrence = false): string {
+  return `${propriete} manque à l'adresse ${adresseDe(slotPath)}. ${texteDeLaPropriete(propriete, occurrence ? 'occurrence' : undefined)}`;
+}
+
+/** Le nombre de variantes d'une perte regroupée, au singulier près : la validation lit « Dans N variantes. » à la fin. */
+const dansN = (nombre: number): string => `Dans ${nombre} variantes.`;
+
+/** Vrai si ce node vit dans le contenu d'une pièce posée : celle-ci en porte la perte. */
+function dansUnePieceDe(piecesPosees: readonly string[]): (id: string) => boolean {
+  return (id) => {
+    const nu = sansI(id);
+    return piecesPosees.some((piece) => nu.startsWith(`${piece};`));
+  };
+}
+
+/** Les constats d'un propriétaire, dans l'ordre de ses messages. */
+function releverLesConstats(
+  proprietaire: ProprietaireDePertes,
+  tokensDApercu: ReadonlySet<string>,
+): Constat15[] {
+  const { analyse, cle } = proprietaire;
+  const { matrix, extracted, composed } = analyse.pourLaPublication;
+  const chemins = matrix.variants.map(({ component }) => extracted.cheminsEn15.get(component));
+  const dansUnePiece = dansUnePieceDe([...(composed.piecesInternes?.keys() ?? [])].map(sansI));
+  const cellulesDe = (ids: readonly string[]): Constat15['cellules'] => {
+    const cellules: Constat15['cellules'] = [];
+    for (const id of ids) {
+      for (const [rang, table] of chemins.entries()) {
+        const slotPath = table?.get(id);
+        if (slotPath) { cellules.push({ rang, slotPath }); break; }
+      }
+    }
+    return cellules;
+  };
+  const constats: Constat15[] = [];
+  for (const message of analyse.warnings) {
+    const perte = analyse.projectionWarnings.has(message);
+    // Une pièce n'a que ses pertes à publier : ses notes d'export sont celles de son propre export.
+    if (cle !== undefined && !perte) continue;
+    const point = analyse.parties.get(message);
+    const ids = analyse.localisations.get(message) ?? [];
+    const propres = ids.filter((id) => !dansUnePiece(id));
+    // Un constat dont tous les calques sont dans une pièce appartient à cette pièce, qui l'a relevé sur son propre dessin.
+    if (ids.length > 0 && propres.length === 0) continue;
+    if (point?.conflitDeRole !== undefined) {
+      // Le constat sans calque se refait par propriétaire ; celui d'une couleur d'aperçu n'existe pas en 15.0 (D2).
+      if (ids.length === 0 || tokensDApercu.has(point.conflitDeRole)) continue;
+    }
+    constats.push({
+      message,
+      code: perte ? PERTE : NOTE,
+      ...(point?.propriete ? { propriete: point.propriete } : {}),
+      cellules: perte ? cellulesDe(propres) : [],
+      ...(point?.contractPath ? { contractPath: point.contractPath } : {}),
+    });
+  }
+  for (const message of proprietaire.conflitsDeRole) constats.push({ message, code: PERTE, cellules: [] });
+  // Les couleurs posées dans une dépendance que la feuille ne publie pas : une perte par calque de la variante qui les pose.
+  for (const [rang, { component }] of matrix.variants.entries()) {
+    for (const perte of extracted.vuesEn15.get(component)?.pertesDePeinture ?? []) {
+      const slotPath = chemins[rang]?.get(perte.nodeId);
+      constats.push({ message: perte.message, code: PERTE, cellules: slotPath ? [{ rang, slotPath }] : [] });
+    }
+  }
+  return constats;
+}
+
+/** Les constats rangés en classes et en constats libres, dans l'ordre de leur première apparition. */
+function rangerLesConstats(constats: readonly Constat15[]): Array<Classe | Constat15> {
+  const classes = new Map<string, Classe>();
+  const ordre: Array<Classe | Constat15> = [];
+  for (const constat of constats) {
+    if (constat.code === NOTE || constat.cellules.length === 0) {
+      ordre.push(constat);
+      continue;
+    }
+    for (const { rang, slotPath } of constat.cellules) {
+      const cle = `${constat.propriete ? `p:${constat.propriete}` : `t:${constat.message}`}|${adresseDe(slotPath)}`;
+      let classe = classes.get(cle);
+      if (!classe) {
+        classe = { ...(constat.propriete ? { propriete: constat.propriete } : {}), message: constat.message, slotPath, rangs: new Set() };
+        classes.set(cle, classe);
+        ordre.push(classe);
+      }
+      classe.rangs.add(rang);
+    }
+  }
+  return ordre;
+}
+
+const estUneClasse = (entree: Classe | Constat15): entree is Classe => 'rangs' in entree;
+
+const perteDe = (message: string, contractPath: string | undefined, plus: Partial<ContractDiagnostic> = {}): ContractDiagnostic => ({
+  code: PERTE,
+  severity: 'warning',
+  message,
+  ...(contractPath ? { contractPath } : {}),
+  ...plus,
+});
+
+/** Les diagnostics d'un propriétaire : l'hôte à `variants`, une pièce à `pieces.<P>.variants`. */
+function diagnosticsDuProprietaire(
+  proprietaire: ProprietaireDePertes,
+  contrat: Contract,
+  tokensDApercu: ReadonlySet<string>,
+): ContractDiagnostic[] {
+  const { cle } = proprietaire;
+  const base = cle === undefined ? '' : `pieces.${cle}.`;
+  const variants: ContractVariant[] = cle === undefined ? contrat.variants : contrat.pieces?.[cle]?.variants ?? [];
+  const diagnostics: ContractDiagnostic[] = [];
+  for (const entree of rangerLesConstats(releverLesConstats(proprietaire, tokensDApercu))) {
+    if (!estUneClasse(entree)) {
+      const propre = entree.contractPath ? `${base}${entree.contractPath}` : cle === undefined ? undefined : `pieces.${cle}`;
+      diagnostics.push(entree.code === NOTE
+        ? { code: NOTE, severity: 'warning', message: entree.message, ...(propre ? { contractPath: propre } : {}) }
+        : perteDe(entree.message, propre));
+      continue;
+    }
+    const identifiants = new Set([...entree.rangs].map((rang) => variants[rang]?.nodeId).filter((id): id is string => id !== undefined));
+    const propriete = entree.propriete ? { figma: { property: entree.propriete } } : {};
+    const contractPath = `${base}variants`;
+    let regroupee = false;
+    if (identifiants.size >= 2) {
+      const contenantes = variantesDeLaPerteRegroupee(contrat, { contractPath, slotPath: entree.slotPath }).map(({ nodeId }) => nodeId);
+      regroupee = contenantes.length === identifiants.size && contenantes.every((id) => identifiants.has(id as string));
+    }
+    const phrase = entree.propriete ? phraseDeLaPropriete(entree.propriete, entree.slotPath) : entree.message;
+    if (regroupee) {
+      diagnostics.push(perteDe(`${phrase} ${dansN(identifiants.size)}`, contractPath, { slotPath: [...entree.slotPath], ...propriete }));
+      continue;
+    }
+    for (const rang of [...entree.rangs].sort((gauche, droite) => gauche - droite)) {
+      diagnostics.push(perteDe(phrase, `${base}variants[${rang}]`, propriete));
+    }
+  }
+  return diagnostics;
+}
+
+/** Les renvois d'une liste et, sous eux, leurs renvois intérieurs. */
+const aplatir = (renvois: readonly RenvoiDePiece[]): RenvoiDePiece[] => renvois.flatMap((renvoi) => [renvoi, ...aplatir(renvoi.pieces)]);
+
+/** Les pertes d'une occurrence publiée, à son chemin. */
+function pertesDuRenvoi(
+  renvoi: RenvoiDePiece,
+  chemin: string,
+  contrat: Contract,
+  citee: Analyse | undefined,
+): ContractDiagnostic[] {
+  const diagnostics: ContractDiagnostic[] = [];
+  for (const perte of renvoi.pertes) diagnostics.push(perteDe(perte.message, chemin));
+  for (const perte of renvoi.pertesDeValeur) {
+    const phrase = perte.message ?? phraseDeLaPropriete(perte.propriete, perte.slotPath ?? [], true);
+    diagnostics.push(perteDe(phrase, chemin, { figma: { property: perte.propriete } }));
+  }
+  // Une couleur que la variante citée pose déjà de la même façon n'est pas une valeur de l'occurrence.
+  const heritees = new Set((citee?.pourLaPublication.matrix.variants ?? [])
+    .filter(({ component }) => component.id === renvoi.variant)
+    .flatMap(({ component }) => citee?.pourLaPublication.extracted.vuesEn15.get(component)?.pertesDePeinture ?? [])
+    .map(({ message }) => message));
+  for (const perte of renvoi.pertesDePeinture) if (!heritees.has(perte.message)) diagnostics.push(perteDe(perte.message, chemin));
+  // Un échange que l'export ne sait pas nommer manque à `values` : une perte du renvoi l'excuse (F10, point 6 du §2.13).
+  const api = Object.entries(contrat.pieces?.[renvoi.piece]?.props ?? {}).filter(([, prop]) => prop.type === 'instance-swap');
+  for (const [cle] of api) {
+    if (renvoi.values && Object.prototype.hasOwnProperty.call(renvoi.values, cle)) continue;
+    const point = pointDe(sujetSansNode('Layer', renvoi.instance.name, 'nom-publie'), {
+      famille: 'imbriques',
+      manque: `l’échange « ${cle} » de cette instance ne se nomme pas (INSTANCE_SWAP).`,
+      impact: 'Le contrat ne dit pas quel composant elle montre.',
+      action: 'Rétablissez le composant principal de l’instance, puis réexportez.',
+    });
+    diagnostics.push(perteDe(phraseDe(point), chemin, { figma: { property: 'mainComponent' } }));
+  }
+  return diagnostics;
+}
+
+/** Les pertes de toutes les occurrences : chaque renvoi du contrat, à son chemin, relié à son relevé par l'identifiant de l'instance. */
+function pertesDesRenvois(
+  contrat: Contract,
+  proprietaires: readonly ProprietaireDePertes[],
+): ContractDiagnostic[] {
+  const analyseDeLaVariante = new Map<string, Analyse>();
+  const releves = new Map<string, RenvoiDePiece>();
+  for (const { analyse } of proprietaires) {
+    for (const { component } of analyse.pourLaPublication.matrix.variants) analyseDeLaVariante.set(component.id, analyse);
+    for (const renvoi of aplatir([...analyse.pourLaPublication.renvoisDesPieces.values()].flat())) {
+      if (!releves.has(renvoi.nodeId)) releves.set(renvoi.nodeId, renvoi);
+    }
+  }
+  const diagnostics: ContractDiagnostic[] = [];
+  const parcourir = (renvois: readonly PieceReference[] | undefined, chemin: string) => {
+    for (const [rang, publie] of (renvois ?? []).entries()) {
+      const cheminDuRenvoi = `${chemin}.pieces[${rang}]`;
+      const releve = releves.get(publie.nodeId);
+      if (releve) diagnostics.push(...pertesDuRenvoi(releve, cheminDuRenvoi, contrat, analyseDeLaVariante.get(releve.variant)));
+      parcourir(publie.pieces, cheminDuRenvoi);
+    }
+  };
+  for (const { cle } of proprietaires) {
+    const base = cle === undefined ? '' : `pieces.${cle}.`;
+    for (const [rang, variant] of (cle === undefined ? contrat.variants : contrat.pieces?.[cle]?.variants ?? []).entries()) {
+      parcourir(variant.pieces, `${base}variants[${rang}]`);
+    }
+  }
+  return diagnostics;
+}
+
+/** Le nom du composant qu'une valeur préférée désigne parmi ceux que l'analyse a lus, ou `undefined` : la clé ne se résout pas ici. */
+function pieceDeLaValeurPreferee(cle: string, analyses: readonly Analyse[]): string | undefined {
+  for (const { pourLaPublication } of analyses) {
+    for (const maitre of pourLaPublication.mainByInstanceId.values()) {
+      const proprietaire = componentOwner(maitre);
+      if (!proprietaire) continue;
+      let cleDuComposant: unknown;
+      let nom = '';
+      try {
+        cleDuComposant = champDuNoeud(proprietaire, 'key');
+        nom = champDuNoeud<string>(proprietaire, 'name');
+      } catch { continue; }
+      if (cleDuComposant === cle && estUnePieceInterne(nom)) return nom;
+    }
+  }
+  return undefined;
+}
+
+/** Une perte par échange exposé dont une valeur préférée désigne une pièce : le contrat ne dit pas ce qu'elle rend (A04b). */
+function pertesDesValeursPreferees(contrat: Contract, proprietaires: readonly ProprietaireDePertes[]): ContractDiagnostic[] {
+  const analyses = proprietaires.map(({ analyse }) => analyse);
+  const diagnostics: ContractDiagnostic[] = [];
+  for (const { cle } of proprietaires) {
+    const props: Record<string, ContractProp> = (cle === undefined ? contrat.props : contrat.pieces?.[cle]?.props) ?? {};
+    for (const [nom, prop] of Object.entries(props)) {
+      if (prop.type !== 'instance-swap' || (prop as { source?: unknown }).source === undefined) continue;
+      for (const preferee of prop.preferredValues ?? []) {
+        const piece = pieceDeLaValeurPreferee(preferee.key, analyses);
+        if (!piece) continue;
+        const point = pointDe(`Propriété de composant « ${nom} »`, {
+          famille: 'proprietes',
+          manque: `sa valeur préférée « ${piece} » est une pièce interne (INSTANCE_SWAP).`,
+          impact: 'Le contrat ne dit pas ce que cette pièce rend quand le code la choisit.',
+          action: 'Retirez cette valeur préférée si le code ne doit pas la choisir, puis réexportez.',
+        });
+        diagnostics.push(perteDe(phraseDe(point), `${cle === undefined ? '' : `pieces.${cle}.`}props.${nom}`));
+      }
+    }
+  }
+  return diagnostics;
+}
+
+/** Les chemins que le kit refuse au point 14 du §2.13. Une validation qui lève ne refuse rien : ses autres points ne sont pas de ce module. */
+function cheminsRefuses(contrat: Contract): Set<string> {
+  try {
+    return new Set(refusDesPieces(contrat).filter(({ point }) => point === 14).map(({ chemin }) => chemin));
+  } catch { return new Set(); }
+}
+
+/**
+ * Les deux pertes d'état, décidées par le verdict du kit sur le contrat assemblé : pas de seconde règle des écarts dans le moteur.
+ * Le kit refuse un renvoi tant que la perte qu'il attend manque, et il la reconnaît à son code. Un chemin que `refusDesPieces`
+ * refuse encore avec la perte de sélection posée attend la perte d'appariement ; un chemin refusé avec la perte d'appariement posée
+ * attend celle de sélection.
+ */
+function pertesDEtat(contrat: Contract, diagnostics: readonly ContractDiagnostic[], renvois: ReadonlyMap<string, RenvoiDePiece>): ContractDiagnostic[] {
+  if (!contrat.pieces) return [];
+  const refuses = cheminsRefuses({ ...contrat, meta: { ...contrat.meta, diagnostics: [...diagnostics], coverage: { portable: 'partial' } } });
+  if (refuses.size === 0) return [];
+  const avec = (code: string): ContractDiagnostic[] => [...diagnostics, ...[...refuses].map((chemin): ContractDiagnostic => ({ code, severity: 'warning', message: code, contractPath: chemin }))];
+  const attendAppariement = cheminsRefuses({ ...contrat, meta: { ...contrat.meta, diagnostics: avec(CODE_SELECTION_NON_UNIQUE), coverage: { portable: 'partial' } } });
+  const attendSelection = cheminsRefuses({ ...contrat, meta: { ...contrat.meta, diagnostics: avec(CODE_APPARIEMENT_AMBIGU), coverage: { portable: 'partial' } } });
+  const pertes: ContractDiagnostic[] = [];
+  for (const chemin of refuses) {
+    const nom = renvois.get(chemin)?.instance.name ?? chemin;
+    if (attendSelection.has(chemin)) {
+      pertes.push({
+        code: CODE_SELECTION_NON_UNIQUE,
+        severity: 'warning',
+        message: phraseDe(pointDe(sujetSansNode('Layer', nom, 'nom-publie'), {
+          famille: 'proprietes',
+          manque: 'une combinaison de ses propriétés de variante n’a aucune variante, ou en a plusieurs.',
+          impact: 'Le contrat ne dit pas quelle variante cette pièce montre pour cette combinaison.',
+          action: 'Donnez une seule variante à chaque combinaison dans la pièce, puis réexportez.',
+        })),
+        contractPath: chemin,
+      });
+    }
+    if (attendAppariement.has(chemin)) {
+      pertes.push({
+        code: CODE_APPARIEMENT_AMBIGU,
+        severity: 'warning',
+        message: phraseDe(pointDe(sujetSansNode('Layer', nom, 'nom-publie'), {
+          famille: 'imbriques',
+          manque: 'cette occurrence change un calque dont un frère porte le même nom.',
+          impact: 'Le contrat ne dit pas lequel des deux calques reçoit la valeur dans les autres variantes.',
+          action: 'Donnez un nom distinct à chaque calque frère, puis réexportez.',
+        })),
+        contractPath: chemin,
+      });
+    }
+  }
+  return pertes;
+}
+
+/** Les chemins des renvois du contrat, reliés à leur relevé : le nom de l'instance qu'un message d'état cite. */
+function renvoisParChemin(contrat: Contract, proprietaires: readonly ProprietaireDePertes[]): Map<string, RenvoiDePiece> {
+  const releves = new Map<string, RenvoiDePiece>();
+  for (const { analyse } of proprietaires) {
+    for (const renvoi of aplatir([...analyse.pourLaPublication.renvoisDesPieces.values()].flat())) if (!releves.has(renvoi.nodeId)) releves.set(renvoi.nodeId, renvoi);
+  }
+  const chemins = new Map<string, RenvoiDePiece>();
+  const parcourir = (renvois: readonly PieceReference[] | undefined, chemin: string) => {
+    for (const [rang, publie] of (renvois ?? []).entries()) {
+      const cheminDuRenvoi = `${chemin}.pieces[${rang}]`;
+      const releve = releves.get(publie.nodeId);
+      if (releve) chemins.set(cheminDuRenvoi, releve);
+      parcourir(publie.pieces, cheminDuRenvoi);
+    }
+  };
+  for (const { cle } of proprietaires) {
+    const base = cle === undefined ? '' : `pieces.${cle}.`;
+    for (const [rang, variant] of (cle === undefined ? contrat.variants : contrat.pieces?.[cle]?.variants ?? []).entries()) parcourir(variant.pieces, `${base}variants[${rang}]`);
+  }
+  return chemins;
+}
+
+/**
+ * Tous les diagnostics du contrat 15.0 : ceux de l'hôte, puis ceux de chaque pièce, des occurrences, des échanges exposés et de l'état
+ * des sélections. `partiel` dit que `meta.coverage.portable` vaut `partial` : une perte au moins, une note d'export ne compte pas.
+ */
+export function pertesDuContrat(entrees: EntreesDesPertes): { diagnostics: ContractDiagnostic[]; partiel: boolean } {
+  const { contrat, proprietaires, tokensDApercu } = entrees;
+  const diagnostics: ContractDiagnostic[] = [];
+  for (const proprietaire of proprietaires) {
+    diagnostics.push(...diagnosticsDuProprietaire(proprietaire, contrat, tokensDApercu.get(proprietaire.cle ?? '') ?? new Set()));
+  }
+  diagnostics.push(...pertesDesRenvois(contrat, proprietaires));
+  diagnostics.push(...pertesDesValeursPreferees(contrat, proprietaires));
+  diagnostics.push(...pertesDEtat(contrat, diagnostics, renvoisParChemin(contrat, proprietaires)));
+  return { diagnostics, partiel: diagnostics.some(({ code }) => code !== NOTE) };
+}
