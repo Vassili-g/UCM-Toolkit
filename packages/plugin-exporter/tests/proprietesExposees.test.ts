@@ -46,16 +46,16 @@ test('A11 : un hôte à axe size garde size, et l’axe exposé prend le préfix
   assert.deepEqual(Object.keys(contrat.props).sort(), ['celluleSize', 'configuration', 'size']);
   assert.deepEqual(interne.props.size.source, undefined, 'la prop propre garde sa clé et n’a pas de source');
   assert.deepEqual(interne.props.celluleSize, {
-    type: 'enum', values: ['small', 'large'], source: { slotPath: ['-cellule'], prop: 'size' },
+    type: 'enum', values: ['small', 'large'], source: { slotPath: ['cellule'], prop: 'size' },
   });
   assert.equal(diagnostics(contrat).some((d) => ECHEC.test(d.message)), false, 'aucun « renommez » pour un axe exposé');
 });
 
 test('deux instances exposées du même set gardent chacune leur booléen', async () => {
   const { interne, contrat } = await analyser(exposerDeuxFoisPartout());
-  assert.deepEqual(Object.keys(contrat.props).sort(), ['configuration', 'label2Voir', 'voir']);
-  assert.deepEqual(interne.props.voir.source, { slotPath: ['label'], prop: 'voir' });
-  assert.deepEqual(interne.props.label2Voir.source, { slotPath: ['label-2'], prop: 'voir' }, 'source.prop garde la clé publique du propriétaire');
+  assert.deepEqual(Object.keys(contrat.props).sort(), ['cellule2Voir', 'configuration', 'voir']);
+  assert.deepEqual(interne.props.voir.source, { slotPath: ['cellule'], prop: 'voir' });
+  assert.deepEqual(interne.props.cellule2Voir.source, { slotPath: ['cellule-2'], prop: 'voir' }, 'source.prop garde la clé publique du propriétaire');
   assert.equal(diagnostics(contrat).some((d) => ECHEC.test(d.message) || /n’est pas exposée/.test(d.message)), false);
 });
 
@@ -70,19 +70,19 @@ test('l’ordre de l’arbre publié, pas celui de exposedInstances, désigne l�
   calqueDe(doc, 'v').props.exposedInstances.reverse();
   calqueDe(doc, 'v-bis').props.exposedInstances.reverse();
   const { interne } = await analyser(doc);
-  assert.deepEqual(interne.props.voir.source?.slotPath, ['label']);
-  assert.deepEqual(interne.props.label2Voir.source?.slotPath, ['label-2']);
+  assert.deepEqual(interne.props.voir.source?.slotPath, ['cellule']);
+  assert.deepEqual(interne.props.cellule2Voir.source?.slotPath, ['cellule-2']);
 });
 
 test('une clé préfixée déjà prise reçoit le plus petit suffixe libre à partir de 2', async () => {
   const doc = exposerDeuxFoisPartout();
   const definitions = calqueDe(doc, 'jeu').props.componentPropertyDefinitions;
-  for (const nom of ['Label2 Voir#9:1', 'Label2 Voir2#9:2', 'Label2 Voir4#9:3']) definitions[nom] = { type: 'BOOLEAN', defaultValue: false };
+  for (const nom of ['Cellule2 Voir#9:1', 'Cellule2 Voir2#9:2', 'Cellule2 Voir4#9:3']) definitions[nom] = { type: 'BOOLEAN', defaultValue: false };
   const { contrat, interne } = await analyser(doc);
-  assert.ok(contrat.props.label2Voir3, 'label2Voir et label2Voir2 sont pris par l’hôte : le suffixe 3 est le plus petit libre');
-  assert.deepEqual(interne.props.label2Voir3.source, { slotPath: ['label-2'], prop: 'voir' });
-  assert.equal(contrat.props.label2Voir4.default, false, 'la prop propre garde sa clé');
-  assert.equal('source' in contrat.props.label2Voir4, false);
+  assert.ok(contrat.props.cellule2Voir3, 'cellule2Voir et cellule2Voir2 sont pris par l’hôte : le suffixe 3 est le plus petit libre');
+  assert.deepEqual(interne.props.cellule2Voir3.source, { slotPath: ['cellule-2'], prop: 'voir' });
+  assert.equal(contrat.props.cellule2Voir4.default, false, 'la prop propre garde sa clé');
+  assert.equal('source' in contrat.props.cellule2Voir4, false);
 });
 
 test('une instance exposée dans une partie des variants publie ses props et une perte L6', async () => {
@@ -104,11 +104,11 @@ test('Q2 : deux poses du même maître qui changent de nom entre variants garden
   calqueDe(doc, 'pose-bis').name = 'Haut';
   calqueDe(doc, 'pose-seconde-bis').name = 'Bas';
   const { interne, contrat } = await analyser(doc);
-  assert.deepEqual(Object.keys(contrat.props).sort(), ['configuration', 'label2Voir', 'voir'], 'aucun appariement par ordre : pas de prop en plus');
-  assert.deepEqual(interne.props.voir.source?.slotPath, ['label']);
+  assert.deepEqual(Object.keys(contrat.props).sort(), ['cellule2Voir', 'configuration', 'voir'], 'aucun appariement par ordre : pas de prop en plus');
+  assert.deepEqual(interne.props.voir.source?.slotPath, ['cellule']);
   const nom = calqueDe(doc, 'v-bis').name;
-  const pertes = diagnostics(contrat).filter((d) => d.contractPath === 'props.voir' || d.contractPath === 'props.label2Voir');
-  assert.deepEqual(pertes.map((d) => d.contractPath).sort(), ['props.label2Voir', 'props.voir']);
+  const pertes = diagnostics(contrat).filter((d) => d.contractPath === 'props.voir' || d.contractPath === 'props.cellule2Voir');
+  assert.deepEqual(pertes.map((d) => d.contractPath).sort(), ['props.cellule2Voir', 'props.voir']);
   for (const perte of pertes) assert.match(perte.message, new RegExp(`n’a pas la même place dans les variants suivants : « ${nom} »\\.`));
 });
 
@@ -116,7 +116,7 @@ test('une même instance garde sa clé quand son nom change et qu’aucune autre
   const doc = dessinerLaboratoire('deux-expositions');
   calqueDe(doc, 'pose-bis').name = 'Autre nom';
   const { contrat } = await analyser(doc);
-  assert.deepEqual(Object.keys(contrat.props).sort(), ['configuration', 'label2Voir', 'voir']);
+  assert.deepEqual(Object.keys(contrat.props).sort(), ['cellule2Voir', 'configuration', 'voir']);
   const pertes = diagnostics(contrat).filter((d) => d.contractPath === 'props.voir');
   assert.equal(pertes.length, 1);
   assert.match(pertes[0].message, /n’a pas la même place/);

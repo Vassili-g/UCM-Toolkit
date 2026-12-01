@@ -1,0 +1,15 @@
+/** Les refus de publication d'une pièce et des identifiants confondus. */
+import { estUnePieceInterne } from './imbriques';
+
+/** Le caractère lu sur le nom, que `estUnePieceInterne` a déjà reconnu comme préfixe. */
+const NOM_DU_CARACTERE: Readonly<Record<string, string>> = { '.': 'un point', '_': 'un tiret bas' };
+
+export function refusDePieceSeule(nom: string): string | null {
+  if (!estUnePieceInterne(nom)) return null;
+  const debut = NOM_DU_CARACTERE[nom.trimStart()[0]] ?? 'un préfixe réservé';
+  return `« ${nom} » est une pièce interne\nSon nom commence par ${debut}. Elle s'exporte avec le composant qui l'utilise. Sélectionnez ce composant, puis exportez-le.`;
+}
+
+export function refusDIdentifiantsConfondus(premier: string, second: string, identifiant: string): string {
+  return `Deux composants auraient le même nom dans le code\nL'export est bloqué. « ${premier} » et « ${second} » donneraient le même nom dans le code : « ${identifiant} ». Renommez l'un des deux dans Figma, puis exportez de nouveau.`;
+}

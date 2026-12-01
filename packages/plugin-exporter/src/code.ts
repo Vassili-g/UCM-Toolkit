@@ -10,7 +10,7 @@ import { extractRules, hasUsableRules } from 'ucm-plugin-socle/src/composant/con
 import { pointsDesImbriques } from 'ucm-plugin-socle/src/composant/contract/imbriques';
 import type { PointACorriger } from 'ucm-plugin-socle/src/composant/contract/localisation';
 import type { ExtractedRules, ReleveDeSource } from 'ucm-plugin-socle/src/composant/contract/extractRules';
-import handleExportComponent, { ETAPES_DE_L_ANALYSE, getSelectedComponent } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
+import handleExportComponent, { ETAPES_DE_L_ANALYSE, exporterLeContratSelectionne, getSelectedComponent } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
 import {
   abandonnerLaMesure, avancementCourant, compter, etape, fermerLaMesure, ouvrirLaMesure,
   retenirLeMaximum,
@@ -1372,7 +1372,7 @@ async function traiterMessage(message: UiRequest): Promise<void> {
   }
 
   if (message.type === 'analyser-composant') {
-    await analyser('Analyse du composant…', 'Contrat généré', 'component', message.operation, handleExportComponent);
+    await analyser('Analyse du composant…', 'Contrat généré', 'component', message.operation, exporterLeContratSelectionne);
     return;
   }
 

@@ -51,9 +51,10 @@ function* baseSlotName(
   composed: ComposedInstances,
 ): Generator<void, string> {
   const isDependency = (yield* composedSlotDependenciesParEtapes(child, composed)).length > 0;
+  const isPiece = composed.piecesInternes?.has(child.id) === true;
   // `getAllNodes` renvoie le calque lui-même en plus de ses descendants : un
   // slot qui est un texte est donc reconnu comme un slot qui en contient un.
-  const contents = isDependency ? [] : yield* getAllNodesParEtapes(child, [], composed);
+  const contents = isDependency || isPiece ? [] : yield* getAllNodesParEtapes(child, [], composed);
   let hasText = false;
   let hasIcon = false;
   for (const node of contents) {
@@ -62,7 +63,8 @@ function* baseSlotName(
     if (isIconLayer(node, iconNames)) hasIcon = true;
   }
 
-  const layerName = normalizeName(champDuNoeud<string>(child, 'name')).replace(/\./g, '-') || 'unnamed';
+  const nom = champDuNoeud<string>(child, 'name');
+  const layerName = normalizeName(isPiece ? nom.trimStart().slice(1) : nom).replace(/\./g, '-') || 'unnamed';
   return semanticSlotName(hasText, hasIcon) ?? layerName;
 }
 

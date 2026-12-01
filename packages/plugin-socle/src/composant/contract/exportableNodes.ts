@@ -89,7 +89,10 @@ type ParcoursFiltre = { readonly nodes: readonly SceneNode[]; readonly masques: 
  * dépendance complète. Une seule structure sert les deux besoins : élaguer le
  * parcours (`has`) et décrire fidèlement le slot (`get`), visibilité comprise.
  */
-export type ComposedInstances = ReadonlyMap<string, ComposedDependency>;
+export type ComposedInstances = ReadonlyMap<string, ComposedDependency> & {
+  /** Les instances de pièces reconnues par leurs maîtres pendant le relevé. */
+  readonly piecesInternes?: ReadonlySet<string>;
+};
 
 /**
  * Vrai si un ancêtre strict du node, sous la racine, est une instance composée.

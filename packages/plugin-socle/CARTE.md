@@ -52,6 +52,7 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 
 ## src/composant/contract/
 - exportComponent.ts : orchestration : `calculerLAnalyse`, puis `publierLeContrat` sauf avec l'option `publier: false`
+- refusDePublication.ts : textes des refus de l'export (pièce sélectionnée seule, deux composants au même identifiant de code) ; `exporterLeContratSelectionne` de exportComponent.ts est la porte de l'Exporter, qui applique le premier
 - publication.ts : `publierLeContrat`, qui écrit le contrat depuis le résultat interne : échantillons, compaction, métadonnées, élision, signatures, sérialisation, `ComponentExport`
 - componentTree.ts : axes, matrice et faits des instances imbriquées ; `releverLesFaitsDUnImbrique` relève les `FaitsDImbrique` d'une instance, et la sorte se décide par `sorteDeLImbrique` du kit (loi : `tests/imbriquesParLeKit.test.ts`)
 - compactVariants.ts : catalogue par partie de vue, et liaisons exactes
