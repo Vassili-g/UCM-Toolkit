@@ -9,6 +9,7 @@ import { extractStructure } from 'ucm-plugin-socle/src/composant/contract/extrac
 import { localisationsDe, partiesDe } from 'ucm-plugin-socle/src/composant/contract/localisation';
 import { VariableNameResolver } from 'ucm-plugin-socle/src/composant/variables';
 import { constatsDuMoteur } from '../src/constatsDuMoteur';
+import { creerMemoireDeChamps } from 'ucm-plugin-socle/src/composant/analyse/inventaires';
 import { lireLeReleve } from '../src/releveDuComposant';
 import { creerContexteCooperatif } from 'ucm-plugin-socle/src/composant/contract/porteeDAnalyse';
 import { sorteDeLImbrique } from '@ucm-kit/core/referentiel';
@@ -589,10 +590,11 @@ function anneauDansUnHote(options: { nom?: string; maitre?: 'lu' | 'perdu'; rayo
   const a = atelierDeCalques();
   const solide = (variable: string) => [{ type: 'SOLID', color: { r: 0, g: 0, b: 0 }, boundVariables: { color: alias(variable) } }];
   const rayon = options.rayon ? { cornerRadius: alias('rayon') } : {};
-  const cadre = a.calque('point', 'ELLIPSE', { boundVariables: { strokeWeight: alias('epaisseur') } });
-  const autre = a.calque('autre-point', 'ELLIPSE', { boundVariables: { strokeWeight: alias('epaisseur') } });
+  const cadre = a.calque('point', 'ELLIPSE', { absoluteBoundingBox: boite(0, 0, 4, 4), boundVariables: { strokeWeight: alias('epaisseur') } });
+  const autre = a.calque('autre-point', 'ELLIPSE', { absoluteBoundingBox: boite(8, 8, 4, 4), boundVariables: { strokeWeight: alias('epaisseur') } });
   const maitre = a.calque('ring', 'COMPONENT', {
     name: options.nom ?? '.Ring', key: 'cle-ring', remote: false,
+    absoluteBoundingBox: boite(0, 0, 16, 16),
     boundVariables: { strokeWeight: alias('epaisseur'), ...rayon },
     fills: solide('couleur-ring'),
   }, [cadre, autre]);
@@ -722,7 +724,8 @@ test('un composant principal se lit une fois par demande, quel que soit le nombr
   });
   const jeu = a.calque('jeu', 'COMPONENT_SET', { name: 'Avatar', key: 'cle-avatar', defaultVariant: variants[0] }, variants);
   const { port } = portDeTest([], []);
-  const issue = await lireLeReleve(a.port(port), jeu);
+  // Le relevé d'une pièce et la comparaison de ses liaisons lisent chacun le maître : la mémoire de champs de la demande les réunit, comme dans l'analyse.
+  const issue = await lireLeReleve(a.port(port), jeu, { champs: creerMemoireDeChamps() });
   assert.equal(issue.statut, 'lu');
   if (issue.statut !== 'lu') return;
   assert.ok(issue.releve.variants.every(({ layers }) => layers[1].liaisons.every((liaison) => liaison.provenance === 'composant-principal')));
@@ -826,7 +829,7 @@ test('les layers d’un wrapper comptent dans layersLus', async () => {
   assert.equal(avec.lecture.layersLus - sans.lecture.layersLus, 2 + 6, 'deux instances de plus dans les variants de l’hôte, six layers de wrapper');
 });
 
-test('un wrapper dont le maître n’est pas le variant d’un jeu n’est pas lu', async () => {
+test('un composant seul sans préfixe reste un détail et ne donne aucune entrée de pièce', async () => {
   const releve = await releveAvecWrappers([{ id: 'sizeWrapper', tailles: ['Medium'], seul: true }]);
   assert.equal(releve.wrappers, undefined);
   assert.deepEqual(releve.lecture.manquees, []);
@@ -843,17 +846,17 @@ test('deux wrappers de jeux différents sont lus dans l’ordre de première ren
   assert.deepEqual(liaisonsDuWrapper(releve, 1)?.map(([taille]) => taille), ['Tall', 'Medium']);
 });
 
-test('un jeu qui dépasse le budget de layers est retiré avec une lecture manquée, et le relevé de l’hôte reste entier', async () => {
+test('une pièce qui dépasse le budget garde le préfixe de ses variants, et le relevé de l’hôte reste entier', async () => {
   const wrappers = [{ id: 'sizeWrapper', tailles: ['Small', 'Medium', 'Large'] }];
   const complet = await releveAvecWrappers(wrappers);
   const hote = complet.lecture.layersLus - 6;
   const serre = await releveAvecWrappers(wrappers, { budgetDeLayers: hote + 5 });
-  assert.equal(serre.wrappers, undefined);
-  assert.equal(serre.lecture.layersLus, hote);
+  assert.equal(serre.wrappers?.[0].variants.length, 2);
+  assert.equal(serre.lecture.layersLus, hote + 4);
+  assert.equal(serre.lecture.layersNonLus, 2);
+  assert.deepEqual(serre.lecture.variantsNonLus, ['Size=Large']);
   assert.equal(serre.variants.length, 2);
-  assert.equal(serre.lecture.manquees.length, 1);
-  assert.deepEqual([serre.lecture.manquees[0].layer, serre.lecture.manquees[0].champ], ['jeu-sizeWrapper', 'wrapper']);
-  assert.match(serre.lecture.manquees[0].motif, /budget/);
+  assert.deepEqual(serre.lecture.manquees, []);
   const juste = await releveAvecWrappers(wrappers, { budgetDeLayers: hote + 6 });
   assert.equal(juste.wrappers?.length, 1);
   assert.equal(juste.lecture.layersLus, hote + 6);
@@ -863,11 +866,13 @@ test('un jeu de wrapper dont la lecture lève est retiré avec une lecture manqu
   const releve = await releveAvecWrappers([{ id: 'sizeWrapper', tailles: ['Small', 'Medium'], illisible: true }, { id: 'tallWrapper', tailles: ['Tall', 'Medium'] }]);
   assert.deepEqual(releve.wrappers?.map(({ nom }) => nom), ['.tallWrapper']);
   assert.deepEqual(releve.lecture.manquees, [{ layer: 'jeu-sizeWrapper', champ: 'wrapper', motif: 'jeu illisible' }]);
+  assert.equal(releve.lecture.layersNonLus, 'inconnu');
 });
 
-test('un relevé dont l’hôte est coupé par le budget ne lit aucun wrapper', async () => {
+test('un relevé dont l’hôte est coupé compte les variants restants des pièces rencontrées sans les lire', async () => {
   const releve = await releveAvecWrappers([{ id: 'sizeWrapper', tailles: ['Small', 'Medium'] }], { budgetDeLayers: 2 });
-  assert.deepEqual(releve.lecture.variantsNonLus, ['Etat=Survol']);
+  assert.deepEqual(releve.lecture.variantsNonLus, ['Etat=Survol', 'Size=Small', 'Size=Medium']);
+  assert.equal(releve.lecture.layersNonLus, 6);
   assert.equal(releve.wrappers, undefined);
   assert.deepEqual(releve.lecture.manquees, []);
 });
@@ -917,16 +922,22 @@ test('D18 : une lecture des modes explicites qui lève laisse le champ absent et
 });
 
 test('un dessin interne de pièce garde son constat C30 après extraction', async () => {
-  const piece = {
-    type: 'INSTANCE', id: 'piece', name: '.Fourreau', layoutMode: 'HORIZONTAL',
+  const a = atelierDeCalques({ recherches: true });
+  const maitre = a.calque('fourreau', 'COMPONENT', { name: '.Fourreau', key: 'cle-fourreau' });
+  const piece = a.calque('piece', 'INSTANCE', {
+    name: '.Fourreau', layoutMode: 'HORIZONTAL', getMainComponentAsync: async () => maitre,
     layoutSizingHorizontal: 'HUG', layoutSizingVertical: 'HUG',
-    cornerRadius: 6, boundVariables: {}, children: [], findAll: () => [],
-  };
-  const racine = {
-    type: 'COMPONENT', id: 'hote', name: 'Hote', layoutMode: 'HORIZONTAL',
+    cornerRadius: 6, boundVariables: {},
+  });
+  const racine = a.calque('hote', 'COMPONENT', {
+    name: 'Hote', layoutMode: 'HORIZONTAL',
     layoutSizingHorizontal: 'HUG', layoutSizingVertical: 'HUG',
-    boundVariables: {}, children: [piece], findAll: (predicate: (node: unknown) => boolean) => [piece].filter(predicate),
-  } as unknown as ComponentNode;
+    boundVariables: {},
+  }, [piece]) as unknown as ComponentNode;
+  const issue = await lireLeReleve(a.port(portDeTest([], []).port), racine as unknown as Parameters<typeof lireLeReleve>[1]);
+  assert.equal(issue.statut, 'lu');
+  if (issue.statut !== 'lu') return;
+  assert.equal(issue.releve.wrappers?.[0].variants[0].layers?.[0].id, maitre.id);
   const { warnings } = await extractStructure(
     { axes: [], variants: [{ values: {}, component: racine }] }, [], null, racine, new VariableNameResolver(),
   );

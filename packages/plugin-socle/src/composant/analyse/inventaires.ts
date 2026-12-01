@@ -13,7 +13,9 @@
  * Les lecteurs d'un même inventaire passent la même lecture native, avec ses propres types : l'inventaire ne les convertit
  * pas. Les lectures par identifiant (variables, styles, maîtres) restent à `ressources.ts`, dont l'inventaire porte la
  * mémoire de la demande : une analyse la crée avec ses lectures, un moteur lancé seul n'en a pas et garde la sienne.
- * Les noms de composant d'une page se lisent une fois par page et par demande.
+ * Les noms de composant d'une page se lisent une fois par page et par demande. Les pages chargées et balayées pour l'index
+ * des composants contractés (`pagesDeLaDemande`) se partagent de même entre le relevé et le moteur, sans mémoire gardée
+ * d'une demande à l'autre.
  *
  * Les champs des noeuds ont aussi une mémoire de la demande (`champs`) : le relevé, les dépendances et le moteur lisent
  * chacun `name`, `parent`, `fills`, `boundVariables` et les autres champs du même nœud, et Figma facture chaque lecture.
@@ -22,6 +24,7 @@
  */
 import { lectureNative, type LecteurDeChamp } from './acquisition';
 import { compter } from '../contract/mesure';
+import type { OptionsDeLIndex } from '../contract/composedComponents';
 import { creerMemoireDeRessources, type MemoireDeRessources, type OptionsDeLaMemoire } from './ressources';
 
 /**
@@ -74,6 +77,8 @@ export interface InventairesDeLaDemande {
   readonly ressources?: MemoireDeRessources;
   /** Les champs des nœuds, une lecture par nœud et par champ pour toute la demande. */
   readonly champs: MemoireDeChamps;
+  /** Les pages chargées et balayées de la demande, par page : le relevé et le moteur reprennent la même promesse. */
+  readonly pagesDeLaDemande: NonNullable<OptionsDeLIndex['pagesDeLaDemande']>;
 }
 
 export interface OptionsDesInventaires {
@@ -134,5 +139,6 @@ export function creerInventairesDeLaDemande(options: OptionsDesInventaires = {})
     },
     ressources: options.ressources ? creerMemoireDeRessources(options.ressources) : undefined,
     champs: creerMemoireDeChamps(),
+    pagesDeLaDemande: new Map(),
   };
 }

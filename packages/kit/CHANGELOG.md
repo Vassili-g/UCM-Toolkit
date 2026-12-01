@@ -5,6 +5,16 @@ Ce journal note chaque changement de `@ucm-kit/core/modules`, la seule porte du 
 Une entrée a un genre (`ajout`, `déprécié` ou `rupture`), nomme les noms touchés entre accents graves, dit le geste à faire dans un module, et se termine par « Décidé par ... ». Les règles sont dans `invariants/versionnage.md`.
 
 
+## 0.18.23
+
+### ajout
+
+- La prise `@ucm-kit/core/modules` ne change pas.
+- `WrapperLu` conserve les layers complets, les modes et les descendants lus sous les instances de chaque variant de pièce. Ses liaisons aplaties restent disponibles pour les anciens lecteurs.
+- `calquesDuReleve`, de `@ucm-kit/core/controles`, parcourt les layers de l'hôte puis de ses pièces. Le catalogue et la prélecture d'Architect partagent ce parcours. Geste dans un module : aucun.
+
+Décidé par le mainteneur (P22, lot 8.1).
+
 ## 0.18.22
 
 ### ajout

@@ -42,8 +42,8 @@
  * événement du document la lève.
  */
 import {
-  controlerCouchesParEtapes, controlerLAccessibiliteParEtapes, controlerLaStructureParEtapes, controlerLaTypographieParEtapes, controlerLeThemeParEtapes, controlerMappingParEtapes, controlerNommageParEtapes, controlerOublisParEtapes, estUnePieceInterne, sansLaCascadeDesVariants, clesDesTokensDeCouleurAttendus, clesDesTokensDeTailleAttendus, proposerLesCorrectionsParEtapes, tokensDuComposant,
-  type CatalogueDeReference, type Constat, type Correction, type LayerLu, type LiaisonLue, type LibrariesActives, type ReleveDeComposant, type VariantLu,
+  calquesDuReleve, controlerCouchesParEtapes, controlerLAccessibiliteParEtapes, controlerLaStructureParEtapes, controlerLaTypographieParEtapes, controlerLeThemeParEtapes, controlerMappingParEtapes, controlerNommageParEtapes, controlerOublisParEtapes, estUnePieceInterne, sansLaCascadeDesVariants, clesDesTokensDeCouleurAttendus, clesDesTokensDeTailleAttendus, proposerLesCorrectionsParEtapes, tokensDuComposant,
+  type CatalogueDeReference, type Constat, type Correction, type LiaisonLue, type LibrariesActives, type ReleveDeComposant,
 } from '@ucm-kit/core/controles';
 import { lireLesLibraries, type LectureDesLibraries, type PortDeBibliotheque } from 'ucm-plugin-socle/src/bibliotheque';
 import { acquis, doitEtreRelue, type Couverture, type FaitDeRessource, type MaitreLu } from 'ucm-plugin-socle/src/composant/analyse/faits';
@@ -61,11 +61,11 @@ import { creerMemoireDeRessources, type LecturesDeRessources } from 'ucm-plugin-
 import { avecLesPagesNonEcoutees, inventaireDePeremption, lireLaTopologieDuJeu, type NoeudALire } from 'ucm-plugin-socle/src/composant/analyse/topologie';
 import { BUDGET_DE_LAYERS_PAR_DEFAUT } from 'ucm-plugin-socle/src/composant/contract/budget';
 import { analyserLeComposant, type ResultatSansPublication } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
-import { estContracte, nomsDeLaPage } from 'ucm-plugin-socle/src/composant/contract/composedComponents';
+import { estContracte, nomsDeLaPage, nomsGardesDeLaPage } from 'ucm-plugin-socle/src/composant/contract/composedComponents';
 import { extractRules, type ExtractedRules } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import type { ResultatInterne } from 'ucm-plugin-socle/src/composant/analyse/resultat';
 import { ouvrirLaMesure, fermerLaMesure, etape, compter, retenirLeMaximum, attendrePourLaMesure, mesurerLeCalcul, mesurerSousCompteur, type Compteur, type TraceDeMesure } from 'ucm-plugin-socle/src/composant/contract/mesure';
-import { AnalyseAnnulee, creerContexteCooperatif, type ContexteCooperatif, type JetonDAnnulation, type OptionsDeCooperation } from 'ucm-plugin-socle/src/composant/contract/porteeDAnalyse';
+import { AnalyseAnnulee, creerContexteCooperatif, verifierLAnnulation, type ContexteCooperatif, type JetonDAnnulation, type OptionsDeCooperation } from 'ucm-plugin-socle/src/composant/contract/porteeDAnalyse';
 
 import { avecLesFondsDElevation, catalogueDuFichier, chargerLesValeurs, clesDesFondsDElevation, fondDeLaPageFigma, lireLeCatalogueDeLibrary, type OptionsDeCatalogue } from '../catalogue';
 import type { NoeudLu } from '../consommateurs';
@@ -1041,18 +1041,11 @@ async function libraryAChoisir(libraries: LibrariesEnAvance, liaisons: ReadonlyM
   return new Set(collections.map(({ library }) => library)).size > 1 && libraryDeReference(collections, liaisons, lireLaLibraryRangee(figma)) === null;
 }
 
-/** Les layers du variant puis les calques lus sous ses instances : tous citent des variables que le catalogue doit connaître pour mesurer un contraste (D31). */
-function calquesDuVariant(variant: VariantLu): readonly LayerLu[] {
-  return variant.dansInstances && variant.dansInstances.length > 0 ? [...variant.layers, ...variant.dansInstances] : variant.layers;
-}
-
 /** Le nombre de calques liés, par clé de variable : de quoi départager des libraries. */
 function liaisonsParCle(releve: ReleveDeComposant): Map<string, number> {
   const comptes = new Map<string, number>();
-  for (const variant of releve.variants) {
-    for (const layer of calquesDuVariant(variant)) {
-      for (const cle of new Set(layer.liaisons.map((liaison) => liaison.variable.cle))) comptes.set(cle, (comptes.get(cle) ?? 0) + 1);
-    }
+  for (const layer of calquesDuReleve(releve)) {
+    for (const cle of new Set(layer.liaisons.map((liaison) => liaison.variable.cle))) comptes.set(cle, (comptes.get(cle) ?? 0) + 1);
   }
   return comptes;
 }
@@ -1063,11 +1056,9 @@ function identifiantsParCle(releve: ReleveDeComposant): Map<string, string> {
   const noter = (liaisons: readonly LiaisonLue[]) => {
     for (const { variable, illisible } of liaisons) if (!illisible && variable.cle !== '' && variable.id !== '' && !ids.has(variable.cle)) ids.set(variable.cle, variable.id);
   };
-  for (const variant of releve.variants) {
-    for (const layer of calquesDuVariant(variant)) {
-      noter(layer.liaisons);
-      for (const plage of layer.texte?.plages ?? []) noter(plage.liaisons);
-    }
+  for (const layer of calquesDuReleve(releve)) {
+    noter(layer.liaisons);
+    for (const plage of layer.texte?.plages ?? []) noter(plage.liaisons);
   }
   return ids;
 }
@@ -1152,11 +1143,11 @@ async function catalogueSansFonds(releve: ReleveDeComposant, jeton: JetonDAnnula
  * maître d'une instance peut vivre sur une autre page que la page courante, et
  * le moteur y cherche les règles d'usage. Sans page trouvée : `repli`.
  */
-export function pageDuNoeud<T>(noeud: { readonly type?: string; readonly parent?: unknown } | null | undefined, repli: T): T {
+export function pageDuNoeud<T>(noeud: { readonly type?: string; readonly parent?: unknown } | null | undefined, repli: T, lire: LecteurDeChamp = lectureNative): T {
   let courant = noeud as { type?: string; parent?: unknown } | null | undefined;
   for (let i = 0; courant && i < 1000; i += 1) {
     if (courant.type === 'PAGE') return courant as unknown as T;
-    courant = courant.parent as typeof courant;
+    courant = lire(courant, 'parent');
   }
   return repli;
 }
@@ -1530,12 +1521,10 @@ export async function prelireLeReleve(retenu: ReleveDeComposant, sujet: SujetAAn
       if (surcharge) cibles.add(surcharge.id);
     }
   };
-  for (const variant of retenu.variants) {
-    for (const layer of calquesDuVariant(variant)) {
-      noter(layer.liaisons);
-      for (const plage of layer.texte?.plages ?? []) noter(plage.liaisons);
-      if (layer.instanceDe) instances.add(layer.id);
-    }
+  for (const layer of calquesDuReleve(retenu)) {
+    noter(layer.liaisons);
+    for (const plage of layer.texte?.plages ?? []) noter(plage.liaisons);
+    if (layer.instanceDe) instances.add(layer.id);
   }
   const avant = () => !jeton.leve;
   const collections = new Set<string>();
@@ -1548,6 +1537,11 @@ export async function prelireLeReleve(retenu: ReleveDeComposant, sujet: SujetAAn
   const port = portDuComposant(contexte);
   await executerAuPlus([...cibles], async (id) => { await inventaires.noeudParIdentifiant(id, () => port.getNodeByIdAsync(id)); }, { avant });
   const lesInstances = instances.size === 0 ? [] : instancesDuParcours(sujet.noeud as unknown as CalqueDuParcours, inventaires.champs).filter(({ id }) => instances.has(id));
+  const trouvees = new Set(lesInstances.map(({ id }) => id));
+  await executerAuPlus([...instances].filter((id) => !trouvees.has(id)), async (id) => {
+    const noeud = await inventaires.noeudParIdentifiant(id, () => port.getNodeByIdAsync(id));
+    if (noeud?.type === 'INSTANCE') lesInstances.push(noeud);
+  }, { avant });
   // Le même appel mesuré que le moteur (`maitreDe`) : la trace compte cette lecture, que le relevé et le moteur reprennent ensuite.
   const lireLeMaitre = (instance: CalqueDuParcours) => () => (instance.getMainComponentAsync
     ? attendrePourLaMesure(() => instance.getMainComponentAsync!(), 'parallele', undefined, 'getMainComponentAsync')
@@ -1559,6 +1553,30 @@ export async function prelireLeReleve(retenu: ReleveDeComposant, sujet: SujetAAn
   return variables.size + collections.size + cibles.size + lesInstances.length;
 }
 
+/** Le chargeur du socle prépare chaque page rencontrée une fois avant les enfants d'un maître et le jugement de ses règles ; la mémoire de la demande le partage avec le moteur et ne survit pas à la demande. */
+function preparerLesPagesDuReleve(jeton: JetonDAnnulation, inventaires?: InventairesDeLaDemande, cooperation?: ContexteCooperatif): (maitre: NoeudLu) => Promise<void> {
+  const pages = new Map<string, Promise<void>>();
+  const partage = inventaires?.pagesDeLaDemande ?? new Map();
+  return async (maitre) => {
+    verifierLAnnulation(jeton);
+    const page = pageDuNoeud<PageNode | null>(maitre, null, inventaires?.champs);
+    if (!page) return;
+    let lecture = pages.get(page.id);
+    if (!lecture) {
+      lecture = (async () => {
+        const entree = await nomsGardesDeLaPage(page, { avantChaquePage: async () => {
+          verifierLAnnulation(jeton);
+          await cooperation?.cederSiBesoin();
+        } }, undefined, partage);
+        verifierLAnnulation(jeton);
+        inventaires?.nomsDeLaPage(page, () => entree.noms);
+      })();
+      pages.set(page.id, lecture);
+    }
+    await lecture;
+  };
+}
+
 export const LECTEURS_DE_FIGMA: Lecteurs = {
   sujet: sujetDeFigma,
   prelecture: prelireLeReleve,
@@ -1568,6 +1586,7 @@ export const LECTEURS_DE_FIGMA: Lecteurs = {
       cooperation,
       ressources: inventaires?.ressources,
       champs: inventaires?.champs,
+      preparerLeMaitre: preparerLesPagesDuReleve(jeton, inventaires, cooperation),
       reglesTrouvees: (maitre) => composantAvecRegles(maitre as unknown as NoeudDeDependance, inventaires),
     progresser,
     espaceDeCouleur: contexte.figma.root.documentColorProfile === 'DISPLAY_P3' ? 'display-p3' : 'srgb',

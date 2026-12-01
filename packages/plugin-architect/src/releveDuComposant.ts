@@ -18,8 +18,8 @@
  * (`illisible`), et une boîte illisible ne donne aucune valeur en dur de taille.
  *
  * Le wrapper de dimensions d'un variant fait partie du composant : quand le relevé en rencontre un qui est le variant
- * d'un jeu, il lit tout ce jeu après les variants de l'hôte, liaisons seules (`ReleveDeComposant.wrappers`). Ces layers
- * comptent dans le budget ; un jeu qui le dépasse ou ne se lit pas est une manquée `wrapper`, et le relevé s'en passe.
+ * d'un jeu, il lit les layers de ses variants après ceux de l'hôte (`ReleveDeComposant.wrappers`). Un composant seul se
+ * lit comme une pièce à un variant. Le curseur de budget est commun à l'hôte et aux pièces, sans nouvelle exemption.
  *
  * Une liaison se découpe en `champ`, `indice` et `plage` : `fills[0]` donne
  * le champ `fills` et l'indice 0 ; `fills[0].gradientStops[1].color` donne
@@ -31,7 +31,7 @@ import { estUneDependance, estUneIconeJugee, estUnTraceDeLIcone } from '@ucm-kit
 import { copierLaMiseEnPage, copierLesPeinturesParEtapes, lectureNative, lireLesPeinturesParEtapes, lireLesSegmentsCooperatif, lireLesSegmentsParEtapes, type ChampDeMiseEnPage, type ChampsDeMiseEnPage, type EtatDesSegments, type LecteurDeChamp, type PlageLue } from 'ucm-plugin-socle/src/composant/analyse/acquisition';
 import { champDe, type ChampDeSegment, type EtatEcrit, type MaitreLu, type ModeDeCollectionLu, type PeintureLue as PeintureCopiee, type TableDesChamps } from 'ucm-plugin-socle/src/composant/analyse/faits';
 import { creerMemoireDeRessources, type MemoireDeRessources } from 'ucm-plugin-socle/src/composant/analyse/ressources';
-import { BUDGET_DE_LAYERS_PAR_DEFAUT, parcourirLesLayers, type EtapeDeLayer } from 'ucm-plugin-socle/src/composant/contract/budget';
+import { admettreDansLeBudget, BUDGET_DE_LAYERS_PAR_DEFAUT, creerBudgetDeLayers, parcourirLesLayers, type BudgetDeLayers, type EtapeDeLayer } from 'ucm-plugin-socle/src/composant/contract/budget';
 import { espacementSansEffet } from 'ucm-plugin-socle/src/composant/contract/nodeBindings';
 import { compter } from 'ucm-plugin-socle/src/composant/contract/mesure';
 import { AnalyseAnnulee, creerContexteCooperatif, type ContexteCooperatif, type JetonDAnnulation } from 'ucm-plugin-socle/src/composant/contract/porteeDAnalyse';
@@ -59,6 +59,8 @@ export interface OptionsDuReleve {
   readonly champs?: LecteurDeChamp;
   /** Vrai quand un conteneur de règles nomme le composant de ce maître sur sa page : l'instance est une dépendance. Sans lui, aucune instance n'en est une. */
   readonly reglesTrouvees?: (maitre: NoeudLu) => boolean;
+  /** Charge la page du maître avant ses enfants et le classement de son composant. Une fois par maître. */
+  readonly preparerLeMaitre?: (maitre: NoeudLu) => Promise<void>;
 }
 
 export type IssueDuReleve =
@@ -235,6 +237,7 @@ class Lecteur {
   private readonly liaisonsDesStyles = new Map<string, Promise<LiaisonDeStyle[] | null>>();
   /** Pour chaque composant principal de wrapper, ce que disent les `isExposedInstance` de ses instances dans les variants de l'hôte. */
   readonly expositions = new Map<string, boolean | 'inconnu'>();
+  private readonly maitresPrepares = new Map<string, Promise<void>>();
   /** Vrai d'un maître dont le composant a ses règles : l'instance est alors une dépendance. Jugé une fois par maître. */
   readonly reglesTrouvees: (maitre: NoeudLu) => boolean;
   /** Les calques que la visite des instances peut encore parcourir pour tout le relevé ; vide, le relevé le consigne une seule fois. */
@@ -248,6 +251,7 @@ class Lecteur {
     /** Ce qui lit un champ de nœud : la mémoire de la demande, ou l'accès direct. */
     readonly lire: LecteurDeChamp = lectureNative,
     reglesTrouvees: (maitre: NoeudLu) => boolean = () => false,
+    private readonly preparerLeMaitre?: OptionsDuReleve['preparerLeMaitre'],
   ) {
     const jugees = new Map<string, boolean>();
     this.reglesTrouvees = (maitre) => {
@@ -337,6 +341,14 @@ class Lecteur {
   async maitre(instance: NoeudLu): Promise<{ maitre: MaitreLu; natif: NoeudLu } | { motif: string }> {
     const lu = await this.ressources.maitre(instance as { id: string; getMainComponentAsync?(): Promise<object | null> });
     if (lu.etat === 'refuse') return { motif: lu.raison === 'leve' ? lu.message ?? '' : 'composant source introuvable' };
+    const maitre = lu.natif as NoeudLu;
+    let preparation = this.maitresPrepares.get(maitre.id);
+    if (!preparation) {
+      preparation = this.preparerLeMaitre?.(maitre) ?? Promise.resolve();
+      this.maitresPrepares.set(maitre.id, preparation);
+    }
+    await preparation;
+    this.cooperation.verifier();
     const fait = await this.ressources.faitDuMaitre(instance.id, lu.natif);
     if (fait.etat.etat === 'acquis') return { maitre: fait.etat.valeur, natif: lu.natif as NoeudLu };
     return { motif: fait.etat.etat === 'refuse' && fait.etat.raison === 'leve' ? fait.etat.message ?? '' : 'composant source introuvable' };
@@ -936,37 +948,64 @@ async function proprietesDe(jeu: NoeudLu, manquees: Manquee[], cooperation: Cont
   return proprietes;
 }
 
-/** Le jeu d'un wrapper de dimensions : ses axes, et les liaisons de chacun de ses variants. `null` quand il dépasse le budget restant. */
-async function lireUnWrapper(jeu: NoeudLu, lecteur: Lecteur, budgetRestant: number, manquees: Manquee[]): Promise<{ wrapper: WrapperLu; layers: number } | null> {
+/** Les variants admis d'un propriétaire, avec les mêmes lectures et le même curseur pour l'hôte et les pièces. */
+async function lireLesVariants(
+  port: PortDuComposant, composants: readonly NoeudLu[], lecteur: Lecteur, curseur: BudgetDeLayers,
+  variantsNonLus: string[], manquees: Manquee[], hote = false, progresser?: OptionsDuReleve['progresser'],
+): Promise<VariantLu[]> {
   const { cooperation, lire } = lecteur;
-  const manqueesDuJeu: Manquee[] = [];
-  const proprietes = await proprietesDe(jeu, manqueesDuJeu, cooperation, lire);
-  if (manqueesDuJeu.length > 0) throw new Error(manqueesDuJeu[0].motif);
+  const variants: VariantLu[] = [];
+  for (const [rang, composant] of composants.entries()) {
+    await cooperation.cederSiBesoin();
+    cooperation.verifier();
+    let etapes: Etape[];
+    try {
+      etapes = await parcourir(composant, cooperation, lire);
+    } catch (erreur) {
+      if (erreur instanceof AnalyseAnnulee) throw erreur;
+      admettreDansLeBudget(curseur, null, hote && rang === 0);
+      manquees.push({ layer: composant.id, champ: 'children', motif: messageDErreur(erreur) });
+      continue;
+    }
+    if (!admettreDansLeBudget(curseur, etapes.length, hote && rang === 0)) {
+      variantsNonLus.push(composant.name);
+      continue;
+    }
+    const layers: LayerLu[] = [];
+    for (const etape of etapes) {
+      await cooperation.cederSiBesoin();
+      layers.push(await lireLeLayer(port, lecteur, etape, manquees));
+    }
+    const variant: VariantLu = { id: composant.id, nom: composant.name, valeurs: await valeursDuVariant(composant, cooperation, lire), layers, modesEffectifs: await lecteur.modes(composant) };
+    const dansInstances = await lireLesCalquesSousLesInstances(port, lecteur, etapes, variant, manquees);
+    if (dansInstances.length > 0) variant.dansInstances = dansInstances;
+    variants.push(variant);
+    progresser?.(variants.length, composants.length);
+  }
+  return variants;
+}
+
+/** Les composants d'un propriétaire dans l'ordre de son set, ou le composant seul. */
+async function composantsDuProprietaire(jeu: NoeudLu, cooperation: ContexteCooperatif, lire: LecteurDeChamp): Promise<NoeudLu[]> {
+  if (jeu.type !== 'COMPONENT_SET') return [jeu];
   const composants: NoeudLu[] = [];
   for (const enfant of lire<readonly NoeudLu[] | undefined>(jeu, 'children') ?? []) {
     await cooperation.cederSiBesoin();
     if (enfant.type === 'COMPONENT') composants.push(enfant);
   }
-  const parcours: Etape[][] = [];
-  let layers = 0;
-  for (const composant of composants) {
-    const etapes = await parcourir(composant, cooperation, lire);
-    parcours.push(etapes);
-    layers += etapes.length;
-  }
-  if (layers > budgetRestant) {
-    manquees.push({ layer: jeu.id, champ: 'wrapper', motif: `le jeu dépasse le budget de layers (${layers} layers pour ${Math.max(budgetRestant, 0)} restants)` });
-    return null;
-  }
-  const variants: WrapperLu['variants'] = [];
-  for (const [rang, composant] of composants.entries()) {
-    const liaisons: LiaisonLue[] = [];
-    for (const { noeud } of parcours[rang]) {
-      await cooperation.cederSiBesoin();
-      liaisons.push(...await lecteur.liaisons(await liaisonsDuNoeudCooperatives(noeud, cooperation, undefined, undefined, lire), noeud.id));
-    }
-    variants.push({ id: composant.id, nom: composant.name, valeurs: await valeursDuVariant(composant, cooperation, lire), liaisons });
-  }
+  return composants;
+}
+
+/** Le propriétaire d'une pièce, ses axes et les layers complets de ses variants admis. */
+async function lireUnWrapper(port: PortDuComposant, jeu: NoeudLu, lecteur: Lecteur, curseur: BudgetDeLayers, variantsNonLus: string[], manquees: Manquee[]): Promise<WrapperLu | null> {
+  const { cooperation, lire } = lecteur;
+  const manqueesDuJeu: Manquee[] = [];
+  const proprietes = await proprietesDe(jeu, manqueesDuJeu, cooperation, lire);
+  if (manqueesDuJeu.length > 0) throw new Error(manqueesDuJeu[0].motif);
+  const composants = await composantsDuProprietaire(jeu, cooperation, lire);
+  const lus = await lireLesVariants(port, composants, lecteur, curseur, variantsNonLus, manquees);
+  if (lus.length === 0) return null;
+  const variants = lus.map((variant) => ({ ...variant, liaisons: variant.layers.flatMap((layer) => layer.liaisons) }));
   // Seuls les variants que l'hôte instancie ont une lecture ; aucune lecture ne dit pas « non exposé ».
   let expose: boolean | 'inconnu' | undefined;
   for (const composant of composants) {
@@ -980,27 +1019,26 @@ async function lireUnWrapper(jeu: NoeudLu, lecteur: Lecteur, budgetRestant: numb
     expose = lue === 'inconnu' || expose === 'inconnu' ? 'inconnu' : false;
   }
   expose ??= 'inconnu';
-  return { wrapper: { id: jeu.id, cle: String(champLu(jeu, 'key') ?? ''), nom: jeu.name, proprietes, expose, variants }, layers };
+  return { id: jeu.id, cle: String(champLu(jeu, 'key', lire) ?? ''), nom: jeu.name, proprietes, expose, variants };
 }
 
 /** Les wrappers que les variants de l'hôte instancient, dans l'ordre où le relevé les a rencontrés. */
-async function lireLesWrappers(lecteur: Lecteur, hote: NoeudLu, budget: number, dejaLus: number, manquees: Manquee[]): Promise<{ wrappers: WrapperLu[]; layers: number }> {
+async function lireLesWrappers(port: PortDuComposant, lecteur: Lecteur, hote: NoeudLu, curseur: BudgetDeLayers, variantsNonLus: string[], manquees: Manquee[]): Promise<WrapperLu[]> {
   const wrappers: WrapperLu[] = [];
-  let layers = 0;
   for (const jeu of lecteur.jeuxDeWrappers.values()) {
     await lecteur.cooperation.cederSiBesoin();
     if (jeu.id === hote.id) continue;
     try {
-      const lu = await lireUnWrapper(jeu, lecteur, budget - dejaLus - layers, manquees);
+      const lu = await lireUnWrapper(port, jeu, lecteur, curseur, variantsNonLus, manquees);
       if (!lu) continue;
-      wrappers.push(lu.wrapper);
-      layers += lu.layers;
+      wrappers.push(lu);
     } catch (erreur) {
       if (erreur instanceof AnalyseAnnulee) throw erreur;
+      curseur.compteLeve = true;
       manquees.push({ layer: jeu.id, champ: 'wrapper', motif: messageDErreur(erreur) });
     }
   }
-  return { wrappers, layers };
+  return wrappers;
 }
 
 /**
@@ -1034,58 +1072,17 @@ async function lireLeReleveInterruptible(port: PortDuComposant, depart: NoeudLu,
   }
   const parentDuVariant = sujet.type !== 'COMPONENT_SET' && estUnVariant(sujet, lire) ? lire<NoeudLu | null>(sujet, 'parent') : null;
   const jeu = sujet.type === 'COMPONENT_SET' ? sujet : parentDuVariant ?? sujet;
-  const composants: NoeudLu[] = [];
-  if (jeu.type === 'COMPONENT_SET') {
-    for (const enfant of lire<readonly NoeudLu[] | undefined>(jeu, 'children') ?? []) {
-      await cooperation.cederSiBesoin();
-      if (enfant.type === 'COMPONENT') composants.push(enfant);
-    }
-  } else composants.push(jeu);
+  const composants = await composantsDuProprietaire(jeu, cooperation, lire);
   if (composants.length === 0) return { statut: 'sans-sujet' };
   if (annule()) return { statut: 'annule' };
 
   const manquees: Manquee[] = [];
-  const lecteur = new Lecteur(port, manquees, cooperation, options.ressources, lire, options.reglesTrouvees);
-  const variants: VariantLu[] = [];
+  const lecteur = new Lecteur(port, manquees, cooperation, options.ressources, lire, options.reglesTrouvees, options.preparerLeMaitre);
   const variantsNonLus: string[] = [];
-  let layersLus = 0;
-  let layersNonLus = 0 as number | 'inconnu';
-  let coupe = false;
-
-  for (const composant of composants) {
-    await cooperation.cederSiBesoin();
-    if (annule()) return { statut: 'annule' };
-    let etapes: Etape[] | null = null;
-    try {
-      etapes = await parcourir(composant, cooperation, lire);
-    } catch (erreur) {
-      if (erreur instanceof AnalyseAnnulee) throw erreur;
-      // Un variant dont le parcours lève est une lecture manquée de ce variant : les suivants se lisent et se comptent comme avant.
-      manquees.push({ layer: composant.id, champ: 'children', motif: messageDErreur(erreur) });
-      continue;
-    }
-    if (!coupe && (variants.length === 0 || layersLus + etapes.length <= budget)) {
-      const layers: LayerLu[] = [];
-      for (const etape of etapes) {
-        await cooperation.cederSiBesoin();
-        layers.push(await lireLeLayer(port, lecteur, etape, manquees));
-      }
-      layersLus += layers.length;
-      const variant: VariantLu = { id: composant.id, nom: composant.name, valeurs: await valeursDuVariant(composant, cooperation, lire), layers, modesEffectifs: await lecteur.modes(composant) };
-      const dansInstances = await lireLesCalquesSousLesInstances(port, lecteur, etapes, variant, manquees);
-      if (dansInstances.length > 0) variant.dansInstances = dansInstances;
-      variants.push(variant);
-      options.progresser?.(variants.length, composants.length);
-      continue;
-    }
-    coupe = true;
-    variantsNonLus.push(composant.name);
-    layersNonLus = layersNonLus !== 'inconnu' ? layersNonLus + etapes.length : 'inconnu';
-  }
-
+  const curseur = creerBudgetDeLayers(budget);
+  const variants = await lireLesVariants(port, composants, lecteur, curseur, variantsNonLus, manquees, true, options.progresser);
   const proprietes = await proprietesDe(jeu, manquees, cooperation, lire);
-  const wrappers = coupe ? { wrappers: [], layers: 0 } : await lireLesWrappers(lecteur, jeu, budget, layersLus, manquees);
-  layersLus += wrappers.layers;
+  const wrappers = await lireLesWrappers(port, lecteur, jeu, curseur, variantsNonLus, manquees);
   cooperation.verifier();
 
   return {
@@ -1095,8 +1092,8 @@ async function lireLeReleveInterruptible(port: PortDuComposant, depart: NoeudLu,
       jeu: { cle: String(champLu(jeu, 'key') ?? ''), id: jeu.id, nom: jeu.name },
       proprietes,
       variants,
-      ...(wrappers.wrappers.length > 0 ? { wrappers: wrappers.wrappers } : {}),
-      lecture: { layersLus, layersNonLus, variantsNonLus, manquees },
+      ...(wrappers.length > 0 ? { wrappers } : {}),
+      lecture: { layersLus: curseur.lus, layersNonLus: curseur.compteLeve ? 'inconnu' : curseur.nonLus, variantsNonLus, manquees },
       espaceDeCouleur: options.espaceDeCouleur ?? 'srgb',
     },
   };

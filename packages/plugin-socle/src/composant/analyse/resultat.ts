@@ -277,7 +277,7 @@ export async function calculerLAnalyse(
   const contexte: ContexteDesProprietaires = {
     inventaires: inventaires ?? creerInventairesDeLaDemande(),
     budget: budgetDeLayers === undefined ? undefined : creerBudgetDeLayers(budgetDeLayers),
-    pages: new Map(),
+    pages: inventaires?.pagesDeLaDemande ?? new Map(),
     contractes: new Set(),
     maitres: new Map(),
     empruntees: new Map(),

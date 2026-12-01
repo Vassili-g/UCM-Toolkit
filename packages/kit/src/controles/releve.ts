@@ -114,9 +114,8 @@ export interface VariantLu {
 }
 
 /**
- * Un jeu de variants de dimensions que le composant instancie : ses axes et les liaisons de ses variants, sans le
- * reste des layers. Le wrapper fait partie du composant : les tokens de ses tailles se lient dans ses variants, pas dans
- * ceux de l'hôte.
+ * Le propriétaire d'une pièce que le composant instancie, jeu de variants ou composant seul. Les variants gardent leurs
+ * layers sans rejoindre la matrice de l'hôte. Leurs tokens appartiennent à l'hôte.
  */
 export interface WrapperLu {
   id: string;
@@ -129,7 +128,13 @@ export interface WrapperLu {
    * Absent : le relevé ne l'a pas lu, comme `'inconnu'`. Le relevé d'Architect le remplit toujours.
    */
   expose?: boolean | 'inconnu';
-  variants: { id: string; nom: string; valeurs: Record<string, string>; liaisons: LiaisonLue[] }[];
+  variants: {
+    id: string; nom: string; valeurs: Record<string, string>; liaisons: LiaisonLue[];
+    /** Absents d'un ancien relevé qui gardait seulement les liaisons de la pièce. */
+    layers?: LayerLu[];
+    modesEffectifs?: Record<string, string>;
+    dansInstances?: LayerLu[];
+  }[];
 }
 
 export interface ReleveDeComposant {
@@ -146,6 +151,16 @@ export interface ReleveDeComposant {
     manquees: { layer?: string; champ?: string; motif: string }[];
   };
   espaceDeCouleur: 'srgb' | 'display-p3';
+}
+
+/** Les layers de l'hôte puis des pièces, avec les calques lus sous leurs instances, sans mêler leurs matrices. */
+export function* calquesDuReleve(releve: ReleveDeComposant): Generator<LayerLu> {
+  for (const variants of [releve.variants, ...(releve.wrappers ?? []).map((piece) => piece.variants)]) {
+    for (const variant of variants) {
+      yield* variant.layers ?? [];
+      yield* variant.dansInstances ?? [];
+    }
+  }
 }
 
 /** Une peinture se voit quand elle n'est pas masquée et que son opacité n'est pas nulle. */

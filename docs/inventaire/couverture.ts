@@ -86,6 +86,10 @@ export const EXCLUSIONS: Readonly<Record<string, GroupeExclu[]>> = {
       noms: ["axeDePropriete", "axesDesProprietes", "axesDuReleve", "axesDuReleveParEtapes", "candidatsDeModele", "cheminComplet", "cheminDansLaCollection", "cheminDeLaVariable", "clesDesTokensDeCouleurAttendus", "clesDesTokensDeTailleAttendus", "collectionDuCatalogue", "collectionsDeReference", "constatsDeModele", "estDuComposant", "estUnTokenDuComposantHote", "estUnInterrupteur", "grouperLesCouches", "layersVisiblesDuVariant", "lectureManquee", "nomDAxeEnAnglais", "nomDansFigma", "peintureVisible", "preparerLesTokens", "proposerLaPropagation", "proposerLesCorrections", "constatDePieceInterne", "estUnePieceInterne", "proposerLesCorrectionsParEtapes", "rolesDesProprietes", "sansLaCascadeDesVariants", "segmentDAxe", "tokensDuComposant", "tokensDuComposantParEtapes", "variableDuCatalogue", "variableParCheminComplet"],
     },
     {
+      motif: "Aide de lecture des layers du relevé, appelée par le catalogue et la prélecture d'Architect.",
+      noms: ["calquesDuReleve"],
+    },
+    {
       motif: "Conversion d'un `tokens.json` en catalogue, appelée par `ucm check` avant les contrôles que la page montre par leurs codes.",
       noms: ["catalogueDepuisTokens"],
     },

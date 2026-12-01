@@ -32,6 +32,24 @@ export function creerBudgetDeLayers(budget: number) {
 
 export type BudgetDeLayers = ReturnType<typeof creerBudgetDeLayers>;
 
+/** Admet un compte entier dans le préfixe commun. Seule la référence de l'hôte se lit sans borne. */
+export function admettreDansLeBudget(curseur: BudgetDeLayers, layers: number | null, reference = false): boolean {
+  if (layers === null) curseur.compteLeve = true;
+  if (reference && !curseur.referenceLue) {
+    curseur.referenceLue = true;
+    curseur.lus += layers ?? 0;
+    return true;
+  }
+  if (layers === null) return false;
+  if (!curseur.coupe && curseur.lus + layers <= curseur.budget) {
+    curseur.lus += layers;
+    return true;
+  }
+  curseur.coupe = true;
+  curseur.nonLus += layers;
+  return false;
+}
+
 /** Le bilan de tous les propriétaires déjà comptés, ou null quand ils ont tous été admis. */
 export function bilanDuBudget(budget: BudgetDeLayers): BilanDeBudget | null {
   return budget.coupe || budget.compteLeve
@@ -140,23 +158,14 @@ function* parcourirLeBudget(
   if (premier) {
     yield;
     verifier();
-    curseur.referenceLue = true;
-    gardes.add(premier);
-    curseur.lus += compter(premier.component) ?? 0;
+    if (admettreDansLeBudget(curseur, compter(premier.component), true)) gardes.add(premier);
   }
   for (const entry of variants) {
     yield;
     verifier();
     if (entry === premier) continue;
     const layers = compter(entry.component);
-    if (layers === null) continue;
-    if (!curseur.coupe && curseur.lus + layers <= curseur.budget) {
-      gardes.add(entry);
-      curseur.lus += layers;
-      continue;
-    }
-    curseur.coupe = true;
-    curseur.nonLus += layers;
+    if (admettreDansLeBudget(curseur, layers)) gardes.add(entry);
   }
   return {
     gardes: variants.filter((entry) => gardes.has(entry)),

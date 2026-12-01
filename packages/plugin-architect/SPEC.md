@@ -121,9 +121,17 @@ préfixé `.` ou `_` reste une pièce, même avec des règles. Sans préfixe, le
 règles désignent une dépendance ; leur absence désigne un détail. Les
 dimensions liées et l'exposition ne changent pas ce classement.
 
-Les jeux des pièces restent dans le champ interne `wrappers` du relevé.
-Les contrôles y lisent encore les dessins de tous leurs variants. Ce nom
-n'ajoute aucune sorte de composant.
+Le champ interne `wrappers` garde les propriétaires des pièces, component sets
+ou composants seuls. Le relevé lit les layers complets de leurs variants,
+posés ou non. La file suit les premières rencontres dans les variants de
+l'hôte, puis dans ceux des pièces admises. Deux maîtres du même propriétaire
+donnent une seule entrée. Deux propriétaires homonymes gardent chacun leur
+entrée. Les variants des pièces restent séparés de la matrice de l'hôte.
+Leurs liaisons visent les tokens de l'hôte.
+
+Le chargeur de pages du socle prépare la page d'un maître avant ses enfants et
+la lecture de ses règles. Le catalogue et la prélecture parcourent les layers
+de l'hôte et des pièces par `calquesDuReleve` du kit.
 
 Un Actualiser du mode Tokens envoie `lire-releve`, puis relance l'analyse des noms (`noms-analyser`, sans écran de lecture) quand le fichier a déjà un bilan, puis demande `lire-structure` à la réponse du relevé. Il lit les variables locales une fois. Les contrôles de structure du kit passent par le Worker de l'interface, qui rend les mêmes constats dans le même ordre ; le sandbox les mène lui-même sans Worker ou après un repli (`indisponible`, `demarrage`, `echec`, `delai`, 15 s). L'envoi part dès que les réglages sont lus et le sandbox reste libre : l'inventaire des noms part pendant les contrôles, qui passent avant le calcul des noms dans la file du Worker. L'onglet Constats reste visible pendant l'analyse. Les cartes de structure paraissent dès la réponse à `lire-structure`, sans attendre le `bilan` des noms ; Noms reste en cours jusqu'à ce bilan (sa bande sans nombre, ni puce ni carte). Chaque message suit un événement du calcul, jamais une minuterie, et deux fils portent des textes distincts. Fil de la structure, en tête des constats tant qu'elle manque : « Lecture des variables… » (listes locales, sans total), « Lecture des cibles des alias… » (phase des références), « Vérification des variables et des alias… » (relevé reçu). Fil des noms, dans Noms : « Lecture des variables, 500 sur 2 415 » (inventaire en construction, effacé à N sur N), « Vérification des noms… » (lexique et renommages), « Recherche des termes à harmoniser… » (questions) ; sans étape, Noms reste sans texte tant que la structure manque, puis dit « La vérification des noms continue. ». Le sandbox ou, avec un Worker, le Worker annonce les étapes `lexique` et `questions` par `etape-des-noms`. La barre de lecture de la page de lecture disparaît à N variables sur N. Les cartes de la lecture précédente restent affichées, leurs cases, « Tout cocher » et « Tout décocher », Ignorer et les boutons de fusion désactivés. Appliquer reste désactivé jusqu'aux trois réponses, puis la durée de l'analyse paraît (« analysé à 14:32 en 3 s »), comme le mode Composant. Aucune catégorie ne se déclare tenue avant cette fin. La lecture de l'ouverture est suivie de la même façon, sans le message de lecture en tête de Constats (l'accueil de la table reste celui d'avant) : la durée paraît après la première analyse. Quand une analyse des noms est en cours et que la structure est reçue, l'écran de lecture de Nomenclature laisse la place aux onglets. `lire-structure` et le `rafraichir` de Nomenclature reprennent cette lecture seulement s'ils suivent ce relevé, sans écriture entre eux et dans les 5 s. Toute autre demande lit Figma, sauf Ignorer et Ne plus ignorer, qui refiltrent la dernière lecture ; Figma ne signale ni un changement fait à la main ni un Ctrl+Z.
 Ignorer et « Ne plus ignorer » un constat du mode Tokens refiltrent la dernière lecture de structure, gardée avec son catalogue, sans lire de variable. Ignorer ou rétablir un rôle relance les contrôles du kit sur ce catalogue. Après une écriture, un Appliquer, un nouvel Actualiser ou une lecture refusée, le geste relit Figma. Après Appliquer, `lire-structure` relit tout Figma : les constats d'une variable dépendent de ses voisines du groupe et des noms, donc aucune relecture ne se limite aux variables écrites. Un Ctrl+Z de Figma ou un changement à la main ne se voit qu'à l'Actualiser ou à l'Appliquer suivant.
@@ -394,8 +402,12 @@ Quand plusieurs états se superposent, l'écran suit l'ordre arrêtée, annulée
 partielle, complète. Quand plusieurs libraries portent des variables et qu'aucune n'est
 choisie, ni la prélecture ni Analyser ne partent : le sandbox répond `library-a-choisir`
 et l'écran demande le choix. Le relevé et le moteur comptent les layers d'un variant avec
-la même fonction (`parcourirLesLayers`), si bien que le budget de 2 000 layers les coupe
-au même variant ; le premier variant se lit sans borne. Seul un final
+la même fonction (`parcourirLesLayers`). La décision d'admission
+(`admettreDansLeBudget`) partage le curseur de 2 000 layers entre l'hôte et ses
+pièces. Seul le premier variant de l'hôte se lit sans borne. Un variant qui
+dépasse le budget coupe le préfixe, y compris les pièces rencontrées auparavant.
+Un compte refusé rend les layers non lus inconnus et laisse les suivants se
+lire jusqu'à la coupe. Seul un final
 `complete` ou `partielle` retient les corrections : avant lui, le sandbox
 refuse les réponses, Ignorer, la propagation, la préparation et les
 corrections. L'interface tient le même verrou : elle n'envoie aucune de ces
