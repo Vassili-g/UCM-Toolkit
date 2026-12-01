@@ -108,7 +108,8 @@ test('le jeu d’un wrapper de dimensions se lit une fois pour le relevé et le 
   const avant = await analyser(LECTEURS_SANS_MEMOIRE_DE_CHAMPS, 1, { avecWrapper: true });
   const apres = await analyser(LECTEURS_DE_FIGMA, 1, { avecWrapper: true });
   for (const cle of ['wrapper-Small.boundVariables', 'wrapper-Large.boundVariables', 'enveloppe.boundVariables']) assert.equal(apres.parDemande[0][cle], 1, `${cle} est lu une fois pour toute la demande`);
-  assert.equal(avant.parDemande[0]['wrapper-Large.boundVariables'], 2, 'sans la mémoire, le relevé et le moteur lisent chacun le variant du wrapper');
+  // Depuis P22 5.1, le moteur analyse aussi la pièce elle-même : sans la mémoire, ses lecteurs relisent le variant plusieurs fois.
+  assert.ok(avant.parDemande[0]['wrapper-Large.boundVariables'] >= 2, 'sans la mémoire, le relevé et le moteur lisent chacun le variant de la pièce');
   for (const cle of Object.keys(apres.parDemande[0])) assert.ok(apres.parDemande[0][cle] <= (avant.parDemande[0][cle] ?? 0), `${cle} ne se lit jamais plus qu’avant`);
   assert.equal(apres.sortie, avant.sortie);
 });
