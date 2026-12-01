@@ -222,7 +222,7 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
   - Invariants : `packages/plugin-exporter/invariants/composition.md` (pages des maîtres seulement, `loadAllPagesAsync` refusé).
   - Commandes : `npm run test:paquet -- socle`, `npm run test:paquet -- exporter`.
   - Dépend de : 3.1, 4.1. Agent : `implementeur-exigeant`.
-- [ ] 5.2 Arrêt aux pièces, slot `piece` et renvoi (§2.3, §2.4, §2.9, §2.10, F6 à F9, F11, F12), en cinq sous-lots, un par appel.
+- [x] 5.2 Arrêt aux pièces, slot `piece` et renvoi (§2.3, §2.4, §2.9, §2.10, F6 à F9, F11, F12), en cinq sous-lots, un par appel.
   - Tests d'abord : les cas nommés et les attentes manuscrites du banc que chaque sous-lot active ; la liste de la critique, §5 (pièce `COMPONENT` seule, variante jamais posée, deux occurrences du même maître, suppression du dernier fill, pièce imbriquée remplacée, booléen local et propriété de l'hôte sur un calque intérieur, propriété exposée à deux niveaux, visibilité surchargée sans propriété, opacité ramenée à 100 %, taille remplacée) ; une pièce masquée par une prop de l'hôte.
   - Invariants changés : `packages/plugin-exporter/invariants/portee-du-contrat.md` ; `arbre-des-slots.md` pour le slot `piece`.
   - Commandes : `npm run test:paquet -- socle`, `npm run test:paquet -- exporter`.
@@ -231,7 +231,7 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
   - [x] 5.2b Renvois et imbrication : chaque slot `piece` publié reçoit un renvoi complet, masqué par une prop compris ; les renvois imbriqués se relèvent contre la variante que le maître intermédiaire pose (`extractVariantTokens.ts`). Les deux pertes d'état passent en 5.10, sur le contrat assemblé. (5ee03ce9)
   - [x] 5.2c Liaisons des props : `values` porte les booléens et les échanges de l'API de la pièce, jamais les axes ; les liaisons d'une prop exposée passent à la variante de la pièce, avec l'identifiant joint (`propertyBindings.ts`). (73266778)
   - [x] 5.2d Contenu d'un `SLOT` : le contenu par défaut d'un `SLOT` de l'hôte reçoit ses renvois ; un `SLOT` de pièce rempli par l'hôte reçoit sa perte. (8253f3d6)
-  - [ ] 5.2e Échantillons : l'échantillon d'une occurrence ne garde que ses écarts (`extractSamples.ts`). Documents : FORMAT.md §9.
+  - [x] 5.2e Échantillons : l'échantillon d'une occurrence ne garde que ses écarts (`extractSamples.ts`). Documents : FORMAT.md §9. (0510750b)
 - [ ] 5.3 Compaction partagée, clés de couleur par entrée et assemblage de `pieces` (§2.4, F28).
   - Fichiers : `contract/compactVariants.ts` (tables reçues en paramètre, `nodeSuffix` calculé sur toutes les occurrences), `contract/elideNeutrals.ts` (`CATALOGUES_DE_VUES`), `contract/publication.ts`, `contract/colorKeys.ts` (clés décidées sur les variantes et les renvois de chaque pièce).
   - Tests d'abord : une définition de liaison citée par l'hôte et par une pièce garde un `nodeSuffix` juste pour les deux ; une clé de la pièce ne s'allonge pas à cause d'une couleur de l'hôte.
