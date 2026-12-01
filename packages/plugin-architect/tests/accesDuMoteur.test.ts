@@ -193,7 +193,8 @@ test('sur le même monde, un maître imbriqué distant relu laisse reprendre le 
 test('le moteur lit la variable de library de l’occurrence posée, et les dépendances couvrent cette lecture', async () => {
   const bilan = await enregistrerLesAccesDuMoteur(await capturer(fabriquerLeMondeImbrique({ flecheDistante: true, variableDeLibrary: true })));
   assert.ok(bilan.ressources.includes(`getVariableByIdAsync(${MARGE})`), `le moteur nomme le token de la pose : ${bilan.ressources.join(', ')}`);
-  assert.equal(bilan.ressources.includes(`getVariableByIdAsync(${ESPACEMENT})`), false, 'le moteur 14.0 ne lit plus les tailles non posées par une élection de wrapper');
+  // P22, case 5.1 : le moteur analyse chaque variante d'une pièce, celles que l'hôte ne pose pas comprises.
+  assert.ok(bilan.ressources.includes(`getVariableByIdAsync(${ESPACEMENT})`), 'le moteur lit aussi la taille que l’hôte ne pose pas');
   assert.deepEqual(bilan.horsCouverture, []);
 });
 
