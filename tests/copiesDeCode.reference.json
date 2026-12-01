@@ -2358,21 +2358,21 @@
     "raison": "La signature de lâ€™analyse et celle de sa porte publique gardent les paramÃ¨tres nommÃ©s de leur appel."
   },
   {
-    "empreinte": "04db2941b78b",
+    "empreinte": "76b1989d520e",
     "fichiers": [
       "packages/plugin-socle/src/composant/analyse/resultat.ts",
       "packages/plugin-socle/src/composant/contract/publication.ts"
     ],
-    "lignes": 13,
+    "lignes": 11,
     "raison": "Le rÃ©sultat construit les entrÃ©es de publication et le publieur les dÃ©structure, avec les mÃªmes noms de champs Ã  cette frontiÃ¨re."
   },
   {
-    "empreinte": "04db2941b78b",
+    "empreinte": "76b1989d520e",
     "fichiers": [
       "packages/plugin-socle/src/composant/analyse/resultat.ts",
       "packages/plugin-socle/tests/aides/cheminAvantLaPublication.ts"
     ],
-    "lignes": 13,
+    "lignes": 11,
     "raison": "Le chemin de publication reste gelÃ© pour le banc de paritÃ© et sera retirÃ© avec la case 7.8."
   },
   {
