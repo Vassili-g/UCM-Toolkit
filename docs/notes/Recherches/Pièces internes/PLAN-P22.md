@@ -329,7 +329,7 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
 
 ## Étape 8. Architect
 
-- [ ] 8.1 Relevé des pièces (F30, F24).
+- [x] 8.1 Relevé des pièces (F30, F24). (afe2d162)
   - Objectif : Architect lit le set de chaque pièce posée, avec l'hôte comme propriétaire des tokens, et compte ses variants dans le budget.
   - Fichiers : `packages/plugin-architect/src/imbriquesDuReleve.ts`, le relevé, `packages/kit/src/controles/releve.ts`.
   - Tests d'abord : l'analyse d'un hôte relève les calques du maître de sa pièce ; les C30 d'un calque de pièce restent après 4.1.
