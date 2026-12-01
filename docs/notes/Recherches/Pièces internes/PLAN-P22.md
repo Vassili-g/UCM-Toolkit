@@ -331,7 +331,7 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
   - Tests d'abord : un contrat du banc à deux instances exposées génère `selected` et `segment2Selected` ; une entrée à axe `Position` génère son union nommée par la pièce.
   - Commandes : `npm run test:paquet -- adapter`.
   - Dépend de : 3.1, 4.2. Agent : `implementeur`.
-- [ ] 7.3 Pièce non comparée dans le rapport de `ucm check`, même quand le code est conforme.
+- [x] 7.3 Pièce non comparée dans le rapport de `ucm check`, même quand le code est conforme. (58370c25)
   - Objectif : une pièce dont le code ne déclare pas d'interface de props se dit dans les limites de lecture du rapport, comme une information qui ne bloque pas ; aujourd'hui elle ne se dit que dans la section des écarts. Le mainteneur a délégué ce choix à Claude.
   - Fichiers : `packages/kit/src/lecteurs/controle-repository.mjs` (`limitesDeLecture`), `diagnostic-parite.mjs`, tests.
   - Textes : le nom donné à la notion de pièce suit la case 9.5.
