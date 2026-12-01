@@ -79,6 +79,11 @@ const TEXTES_DE_CONTOUR: Readonly<Record<string, string>> = {
   variableWidthStrokeProperties: 'Le contrat omet la largeur variable du contour, rendue constante. Choisissez une largeur constante si la largeur variable n’est pas nécessaire, puis réexportez.',
   complexStrokeProperties: 'Le contrat omet le style dynamique ou le pinceau du contour, rendu en trait uni. Choisissez un trait uni si ce style n’est pas nécessaire, puis réexportez.',
   explicitVariableModes: 'Le contrat omet le mode de variables que ce calque impose à son contenu. Retirez le mode forcé s’il n’est pas nécessaire, puis réexportez.',
+  relativeTransform: 'Le contrat omet le miroir ou l’inclinaison de ce calque, rendu à l’endroit et droit. Retirez-les si le rendu peut s’en passer, puis réexportez.',
+  scaleFactor: 'Le contrat omet la mise à l’échelle de ce calque : ses tailles ne valent plus celles du rendu. Remettez-le à sa taille d’origine s’il le peut, puis réexportez.',
+  constraints: 'Le contrat omet les proportions de la contrainte « Scale » de ce calque : il ne publie que ses distances aux bords, en pixels. Choisissez une autre contrainte si les proportions peuvent s’en passer, puis réexportez.',
+  vectorPaths: 'Le contrat omet le tracé de ce texte posé sur un tracé (TEXT_PATH, vectorPaths, textPathStartData), rendu dans une boîte droite. Posez le texte à plat si le tracé peut s’en passer, puis réexportez.',
+  transformModifiers: 'Le contrat omet la répétition, linéaire ou radiale, de ce groupe de transformation (transformModifiers) : aucune copie n’est publiée. Aplatissez le groupe si les copies peuvent s’en passer, puis réexportez.',
   cornerSmoothing: 'Le contrat omet le lissage des angles, rendu en arrondi simple. Remettez le lissage à 0 % s’il n’est pas nécessaire, puis réexportez.',
 };
 
@@ -134,7 +139,9 @@ function releverLesConstats(
     // Une couleur d'ombre sans variable se publie au chemin de sa couleur dans `effectStyles`, une fois par style (`pertesDesCouleursDOmbre`).
     if (point?.styleDEffetsSansCouleur !== undefined) continue;
     const ids = analyse.localisations.get(message) ?? [];
-    const propres = ids.filter((id) => !dansUnePiece(id));
+    // Le `scaleFactor` d'une instance de pièce est celui de son occurrence : le renvoi la porte (`perteDEchelle`), pas le maître.
+    const instanceDePiece = (id: string): boolean => point?.propriete === 'scaleFactor' && composed.piecesInternes?.has(id) === true;
+    const propres = ids.filter((id) => !dansUnePiece(id) && !instanceDePiece(id));
     // Un constat dont tous les calques sont dans une pièce appartient à cette pièce, qui l'a relevé sur son propre dessin.
     if (ids.length > 0 && propres.length === 0) continue;
     if (point?.conflitDeRole !== undefined) {

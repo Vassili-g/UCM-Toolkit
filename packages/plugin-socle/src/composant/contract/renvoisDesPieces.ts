@@ -341,6 +341,24 @@ async function pertesDeContour(
   return pertes;
 }
 
+/** L'échelle d'un calque : 1 quand Figma n'en expose pas ou la rend illisible. */
+function echelleDe(noeud: SceneNode): number {
+  try {
+    const valeur = champDuNoeud<unknown>(noeud, 'scaleFactor');
+    return typeof valeur === 'number' && Number.isFinite(valeur) ? valeur : 1;
+  } catch { return 1; }
+}
+
+/**
+ * Le `scaleFactor` que l'occurrence change : les tokens de la variante citée ne valent plus la taille rendue (§2.14, lot 5.11c).
+ * Une échelle que la variante porte déjà est la sienne, et se dit à sa variante.
+ */
+function perteDEchelle(instance: SceneNode, maitre: ComponentNode): PerteDeValeur[] {
+  const echelle = echelleDe(instance);
+  if (Math.abs(echelle - echelleDe(maitre as unknown as SceneNode)) < 1e-6) return [];
+  return [{ propriete: 'scaleFactor', nodeId: instance.id, calque: instance.name, slotPath: [] }];
+}
+
 /** Les slots `piece` d'une structure 15.0 avec leur chemin, dans l'ordre de l'arbre. */
 function slotsDePiece(
   enfants: readonly ChildStructure[],
@@ -443,7 +461,7 @@ async function releverUneOccurrence(
     pieces,
     proprietes: releverLesProprietes(instance, contexte.maitres),
     pertes: pertesDesSlotsRemplis(instance, piece, remplis, chemins),
-    pertesDeValeur: await pertesDeContour(instance, maitre, constatsDeCouleur, composed, chemins),
+    pertesDeValeur: [...await pertesDeContour(instance, maitre, constatsDeCouleur, composed, chemins), ...perteDEchelle(instance, maitre)],
     instance,
     textes: releverLesTextes(instance),
     typographie: typographie.typographyByComponent.get(racine) ?? [],
