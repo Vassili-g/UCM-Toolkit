@@ -291,7 +291,7 @@ function warnPeinturesLibres(
  * le rendu peindrait autrement.
  */
 export async function getSlotTokens(
-  component: ComponentNode,
+  component: SceneNode,
   resolver: TokenResolver,
   warnings: string[] = [],
   composed: ComposedInstances = new Map(),

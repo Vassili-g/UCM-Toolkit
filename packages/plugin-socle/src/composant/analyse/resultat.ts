@@ -27,6 +27,8 @@ import { estUnePieceInterne, pousserLesImbriques, releverLesImbriques } from '..
 import type { ReleveDesImbriques } from '../contract/imbriques';
 import { TAGS_D_INTENTION } from '../contract/rulesModel';
 import { extractStructure } from '../contract/extractStructure';
+import { releverLesRenvois } from '../contract/renvoisDesPieces';
+import type { RenvoiDePiece } from '../contract/renvoisDesPieces';
 import { collidingVariantAxes, extractContractPropertyModel } from '../contract/parsers';
 import type { ContractPropertyModel } from './proprietesEtEtats';
 import {
@@ -97,6 +99,11 @@ export type PourLaPublication = {
   componentSet: ComponentNode | ComponentSetNode;
   matrix: VariantMatrix;
   extracted: Awaited<ReturnType<typeof extractStructure>>;
+  /**
+   * Les renvois de chaque variant de ce propriétaire, un par slot `piece` de sa structure 15.0 ; vide sans pièce posée. Ils
+   * restent internes avec la structure 15.0 jusqu'à la bascule de la 14.0.
+   */
+  renvoisDesPieces: Map<ComponentNode, RenvoiDePiece[]>;
   propertyModel: ContractPropertyModel;
   propertyBindings: PropertyBindingScan['bindings'];
   appliedByVariant: AppliedPropertyValues;
@@ -538,6 +545,15 @@ async function calculerUnProprietaire(
   markProjectionWarningsSince(warningCursor);
   addProjectionWarnings(extracted.warnings);
   warnings.push(...extracted.notices);
+  const renvoisDesPieces = await releverLesRenvois({
+    variants: matrix.variants.map((entry) => entry.component),
+    structures: extracted.structuresEn15,
+    chemins: extracted.cheminsEn15,
+    composed,
+    maitres: mainByInstanceId,
+    resolver,
+    iconNames: extracted.targetedLayers,
+  });
   reporterLocalisations(extracted.notices, warnings);
   warningCursor = warnings.length;
 
@@ -664,6 +680,7 @@ async function calculerUnProprietaire(
       icons,
       composesPlacees,
       intent,
+      renvoisDesPieces,
     },
   };
 }

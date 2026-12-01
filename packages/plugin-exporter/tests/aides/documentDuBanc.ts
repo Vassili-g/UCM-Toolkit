@@ -6,6 +6,7 @@ import { analyserLeComposant, handleExportComponent } from 'ucm-plugin-socle/src
 import { oublierLIndexDuDocument } from 'ucm-plugin-socle/src/composant/contract/composedComponents';
 import { generer, tirerSpec } from '../../../plugin-socle/tests/generateur/generateur';
 import { doubleDuDocument } from '../../../plugin-socle/tests/generateur/double';
+import { calqueDe, poserUnCalque } from '../../../plugin-socle/tests/generateur/capacites';
 import type { DocumentGenere } from '../../../plugin-socle/tests/generateur/types';
 
 export type Anatomie = 'texte' | 'icone' | 'indicateur' | 'anneau' | 'separateur';
@@ -56,4 +57,32 @@ export async function analyserLeDocument(doc: DocumentGenere) {
     (globalThis as { figma?: unknown }).figma = precedent;
     oublierLIndexDuDocument();
   }
+}
+
+const VOIR = 'Voir#1:0';
+const CADRE = { layoutMode: 'HORIZONTAL', primaryAxisSizingMode: 'AUTO', counterAxisSizingMode: 'AUTO', layoutSizingHorizontal: 'HUG', layoutSizingVertical: 'HUG' };
+
+/** Pose un cadre auto layout entre chaque variant des laboratoires et sa pièce. */
+export function sousUnCadre(doc: DocumentGenere): DocumentGenere {
+  for (const [variant, pose] of [['v', 'pose'], ['v-bis', 'pose-bis']]) {
+    const racine = calqueDe(doc, variant);
+    const cadre = poserUnCalque(doc, variant, { id: `enveloppe-${variant}`, type: 'FRAME', name: 'Enveloppe', props: { ...CADRE } });
+    racine.children = racine.children.filter((id) => id !== pose);
+    cadre.children.push(pose);
+    calqueDe(doc, pose).parent = cadre.id;
+  }
+  return doc;
+}
+
+/** La visibilité de la pièce de `v` suit une prop booléenne de l'hôte. */
+export function masqueeParUneProp(doc: DocumentGenere): DocumentGenere {
+  calqueDe(doc, 'jeu').props.componentPropertyDefinitions[VOIR] = { type: 'BOOLEAN', defaultValue: true };
+  Object.assign(calqueDe(doc, 'pose').props, { visible: false, componentPropertyReferences: { visible: VOIR } });
+  return doc;
+}
+
+/** La pièce de `v-bis` est masquée sans aucune prop. */
+export function masqueeEnDur(doc: DocumentGenere): DocumentGenere {
+  calqueDe(doc, 'pose-bis').props.visible = false;
+  return doc;
 }

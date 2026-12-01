@@ -7,12 +7,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ChildStructure } from '@ucm-kit/core/format';
 import { dessinerLaboratoire, type DessinLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
-import { calqueDe, poserUnCalque } from '../../plugin-socle/tests/generateur/capacites';
+import { calqueDe } from '../../plugin-socle/tests/generateur/capacites';
 import type { DocumentGenere } from '../../plugin-socle/tests/generateur/types';
-import { analyserLeDocument, composantDuBanc } from './aides/documentDuBanc';
-
-const VOIR = 'Voir#1:0';
-const CADRE = { layoutMode: 'HORIZONTAL', primaryAxisSizingMode: 'AUTO', counterAxisSizingMode: 'AUTO', layoutSizingHorizontal: 'HUG', layoutSizingVertical: 'HUG' };
+import { analyserLeDocument, composantDuBanc, masqueeEnDur, masqueeParUneProp, sousUnCadre } from './aides/documentDuBanc';
 
 const analyser = analyserLeDocument;
 
@@ -35,31 +32,6 @@ function enfantsPublies(contrat: any): Record<string, ChildStructure[] | undefin
 
 function toutes(enfants: readonly ChildStructure[] = []): ChildStructure[] {
   return enfants.flatMap((entree) => [entree, ...toutes(entree.children)]);
-}
-
-/** Pose un cadre auto layout entre chaque variant et sa pièce. */
-function sousUnCadre(doc: DocumentGenere): DocumentGenere {
-  for (const [variant, pose] of [['v', 'pose'], ['v-bis', 'pose-bis']]) {
-    const racine = calqueDe(doc, variant);
-    const cadre = poserUnCalque(doc, variant, { id: `enveloppe-${variant}`, type: 'FRAME', name: 'Enveloppe', props: { ...CADRE } });
-    racine.children = racine.children.filter((id) => id !== pose);
-    cadre.children.push(pose);
-    calqueDe(doc, pose).parent = cadre.id;
-  }
-  return doc;
-}
-
-/** La visibilité de la pièce de `v` suit une prop booléenne de l'hôte. */
-function masqueeParUneProp(doc: DocumentGenere): DocumentGenere {
-  calqueDe(doc, 'jeu').props.componentPropertyDefinitions[VOIR] = { type: 'BOOLEAN', defaultValue: true };
-  Object.assign(calqueDe(doc, 'pose').props, { visible: false, componentPropertyReferences: { visible: VOIR } });
-  return doc;
-}
-
-/** La pièce de `v-bis` est masquée sans aucune prop. */
-function masqueeEnDur(doc: DocumentGenere): DocumentGenere {
-  calqueDe(doc, 'pose-bis').props.visible = false;
-  return doc;
 }
 
 /** La pièce de `v` a une largeur figée liée à une variable et s'étire en hauteur. */
