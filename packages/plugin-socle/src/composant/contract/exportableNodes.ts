@@ -118,6 +118,18 @@ export function estUnePieceDeLArret(composed: ComposedInstances, id: string): bo
 }
 
 /**
+ * Le relevé de `avecArretAuxPieces`, sans l'arrêt de cette instance : c'est le relevé qui décrit l'occurrence d'une pièce depuis
+ * sa propre racine. `getAllNodes` rend la seule racine quand elle est composée, et la vue d'une occurrence est justement son
+ * contenu. Les pièces qu'elle contient restent des arrêts. Un relevé sans arrêt aux pièces est rendu tel quel.
+ */
+export function sansLArretDe(composed: ComposedInstances, id: string): ComposedInstances {
+  if (composed.arretAuxPieces !== true || !composed.has(id)) return composed;
+  const sans = new Map(composed);
+  sans.delete(id);
+  return Object.assign(sans, { piecesInternes: composed.piecesInternes, arretAuxPieces: true as const });
+}
+
+/**
  * Vrai si un ancêtre strict du node, sous la racine, est une instance composée.
  *
  * La remontée d'ancêtres vit ici, avec les autres règles de parcours, pour

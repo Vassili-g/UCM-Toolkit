@@ -120,6 +120,8 @@ Chaque variante porte un renvoi par slot `piece`, sous `pieces`. Cette règle va
 | `tokens` et `strokes` | feuilles effectives complètes, aux clés placées par cette vue |
 | `pieces` | renvois intérieurs complets de cette occurrence |
 
+Le moteur relève déjà un renvoi par slot `piece` de chaque variant de l'hôte et de chaque pièce, sur l'instance elle-même : `variant` est le maître que l'instance montre, échange compris, et un renvoi imbriqué cite la variante que l'instance imbriquée montre dans cette occurrence, non celle que le maître intermédiaire pose dans son propre variant. Ces renvois restent internes avec l'arbre 15.0. Ils portent la vue et les couleurs de l'occurrence, sans clé décidée, et pas encore `values`, la typographie, les effets ni les icônes de la vue.
+
 Un renvoi absent de `tokens` ne peint aucune couleur. Le lecteur ne lui prête jamais la feuille de la variante citée. Il lit ses renvois intérieurs dans `renvoi.pieces`. Les axes viennent des coordonnées de `renvoi.variant`. Le contenu TEXT reste indicatif dans les échantillons.
 
 Chaque valeur BOOLEAN ou INSTANCE_SWAP posée s'écrit aussi lorsqu'elle égale le défaut. Sans réglage par le code, le lecteur prend cette valeur posée. Le défaut de la propriété de l'hôte ne décrit pas la pose.

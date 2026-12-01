@@ -157,6 +157,11 @@ export async function extractStructure(
    */
   structuresEn15: Map<ComponentNode, ExtractedContractVariant['structure']>;
   /**
+   * Chemins de slots de chaque node publié par la structure 15.0 de chaque variant. Un hôte sans pièce rend ceux de
+   * `exactPathsByVariant`. L'identifiant d'une instance de pièce y porte le chemin de son slot `piece`.
+   */
+  cheminsEn15: Map<ComponentNode, PublishedNodePaths>;
+  /**
    * Chemins de slots de chaque node publié, par variant.
    *
    * Ils sont collectés pendant l'unique descente de l'arbre exact ; les rendre
@@ -313,12 +318,16 @@ export async function extractStructure(
   // sont jetés, car le parcours 14.0 a déjà vu chaque calque qu'il décrit.
   const composedEn15 = avecArretAuxPieces(composed);
   const structuresEn15 = new Map<ComponentNode, ExtractedContractVariant['structure']>();
-  for (const { entry, structure } of exactLayouts) {
+  const cheminsEn15 = new Map<ComponentNode, PublishedNodePaths>();
+  for (const { entry, structure, paths } of exactLayouts) {
     if (composedEn15 === composed) {
       structuresEn15.set(entry.component, structure);
+      cheminsEn15.set(entry.component, paths);
       continue;
     }
     await respirerSiBesoin();
+    const chemins: PublishedNodePaths = new Map();
+    cheminsEn15.set(entry.component, chemins);
     structuresEn15.set(entry.component, await extractLayout(
       entry.component,
       resolver,
@@ -329,6 +338,7 @@ export async function extractStructure(
       true,
       new Map(),
       aUnAxeDeTailles ? new Set([layoutNodeOf(entry.component).id]) : new Set(),
+      chemins,
     ));
   }
   etape('structure.effets');
@@ -438,6 +448,7 @@ export async function extractStructure(
     notices,
     variants,
     structuresEn15,
+    cheminsEn15,
     exactPathsByVariant,
     targetedLayers,
   };
