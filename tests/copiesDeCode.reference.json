@@ -284,7 +284,8 @@
       "packages/kit/src/controles/corrections.ts",
       "packages/kit/src/controles/corrections.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Squelette de parcours coopératif (boucles variant, layer, liaison et yield) dont les corps divergent : aucune règle recopiée, un générateur partagé alourdirait le pas-à-pas des contrôles."
   },
   {
     "empreinte": "f7ee8d071bfc",
@@ -292,7 +293,8 @@
       "packages/kit/src/controles/couche.ts",
       "packages/kit/src/controles/oublis.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Squelette de parcours coopératif (boucles variant, layer, liaison et yield) dont les corps divergent : aucune règle recopiée, un générateur partagé alourdirait le pas-à-pas des contrôles."
   },
   {
     "empreinte": "6b16af55aaef",
@@ -300,7 +302,8 @@
       "packages/kit/src/controles/mapping.ts",
       "packages/kit/src/controles/mapping.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Squelette de parcours coopératif (boucles variant, layer, liaison et yield) dont les corps divergent : aucune règle recopiée, un générateur partagé alourdirait le pas-à-pas des contrôles."
   },
   {
     "empreinte": "f7ee8d071bfc",
@@ -308,7 +311,8 @@
       "packages/kit/src/controles/oublis.ts",
       "packages/kit/src/controles/oublis.ts"
     ],
-    "lignes": 6
+    "lignes": 6,
+    "raison": "Squelette de parcours coopératif (boucles variant, layer, liaison et yield) dont les corps divergent : aucune règle recopiée, un générateur partagé alourdirait le pas-à-pas des contrôles."
   },
   {
     "empreinte": "12a0df464028",
