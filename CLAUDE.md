@@ -17,6 +17,7 @@ Quotas limités ; coût : Opus > Sonnet > Haiku. La conversation principale gard
 | Une modification mécanique listée par un plan | `executant` (Haiku) |
 | Une commande dont la sortie est longue : tests, build, scripts de mesure et de vérification, contrôles de style ; `test:ui` seulement si le mainteneur a créé `_local/autorise-test-ui` | `verificateur` (Haiku) |
 | Un balayage du code sur plusieurs dossiers | `Explore` (Sonnet, remplace l'agent intégré qui tournait sur Opus) |
+| Un lot confié à Codex : rédaction, lot isolé aux tests clairs | Codex, une session codex exec neuve par lot (outil MCP codex_send) ; la conversation principale écrit le prompt avec la skill [rediger-prompt-codex](./.agents/skills/rediger-prompt-codex/SKILL.md), relit, vérifie et commite |
 
 - **Chaque agent relit son contexte à chaque tour : trois agents lancés en même temps coûtent plus qu'une lecture ciblée.** Avant d'en lancer un, vérifier que le travail demande plus de quelques lectures. Au plus deux à la fois. `Explore` au niveau moyen ; « very thorough » seulement pour un inventaire que le mainteneur a demandé.
 - **Le prompt d'un implémenteur suit [CONTRIBUTING.md, Travailler avec des agents](./CONTRIBUTING.md#travailler-avec-des-agents).** Le plan d'ensemble reste ici.
