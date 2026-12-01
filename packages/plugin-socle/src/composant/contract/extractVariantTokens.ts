@@ -15,6 +15,7 @@ import { getSlotTokens, observationDeLaFeuille } from './extractSlotTokens';
 import type { TokenResolver, VariantColor, VariantStrokeColor, VariantTokenLeaves } from './extractSlotTokens';
 import { toRef } from '@ucm-kit/core/format';
 import type { SlotStrokes, SlotTokens } from '@ucm-kit/core/format';
+import type { Constat } from './localisation';
 import {
   declarerLesRacinesDeVariants,
   estUneRacineDeVariant,
@@ -39,6 +40,20 @@ export function strokeLeaf(
     keys.get(color.token),
     { color: toRef(color.token), width: color.width, align: color.align },
   ]));
+}
+
+/**
+ * Le constat d'un token qui peint deux rôles dans un même relevé. Le moteur 14.0 le pose sur toute la matrice ; l'assemblage 15.0 le
+ * refait sur chaque propriétaire (`pertesDesPieces.ts`), sur ses seules couleurs publiées : une couleur d'aperçu n'en fait pas partie.
+ */
+export function constatDeConflitDeRole(token: string, connu: string, role: string): Constat {
+  return {
+    famille: 'variables',
+    conflitDeRole: token,
+    manque: `il peint un « ${connu} » dans un variant et un « ${role} » dans un autre.`,
+    impact: `Le développeur l'utilisera partout comme un « ${connu} ».`,
+    action: 'Utilisez une variable différente pour chaque usage, puis réexportez.',
+  };
 }
 
 /** Cibles Figma internes, converties ensuite en chemins par l'arbre déjà extrait. */
@@ -168,13 +183,7 @@ export async function extractVariantTokens(
       const conflit = `${cote}.${cle}`;
       if (reportedRoleConflicts.has(conflit)) return;
       reportedRoleConflicts.add(conflit);
-      pousserSansNode(warnings, `Token ${toRef(couleur.token)}`, {
-        famille: 'variables',
-        manque: `il peint un « ${connu} » dans un variant et un « ${couleur.role} » dans `
-          + `un autre.`,
-        impact: `Le développeur l'utilisera partout comme un « ${connu} ».`,
-        action: `Utilisez une variable différente pour chaque usage, puis réexportez.`,
-      });
+      pousserSansNode(warnings, `Token ${toRef(couleur.token)}`, constatDeConflitDeRole(couleur.token, connu, couleur.role));
     });
   }
 

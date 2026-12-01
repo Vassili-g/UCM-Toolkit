@@ -28,6 +28,7 @@ import type { ReleveDesImbriques } from '../contract/imbriques';
 import { TAGS_D_INTENTION } from '../contract/rulesModel';
 import { extractStructure } from '../contract/extractStructure';
 import { poserLesEchantillonsDesPieces } from '../contract/echantillonsDesPieces';
+import { poserLesModesForces } from '../contract/modesForces';
 import { poserLesProprietesDesPieces } from '../contract/proprietesDesPieces';
 import type { LiaisonsDesPieces } from '../contract/proprietesDesPieces';
 import { releverLesRenvois } from '../contract/renvoisDesPieces';
@@ -319,6 +320,7 @@ export async function calculerLAnalyse(
   hote.pourLaPublication.pieces = pieces;
   poserLesProprietesDesPieces([hote, ...pieces.values()].map((analyse) => analyse.pourLaPublication));
   routerLesIcones(exposants, pieces);
+  await poserLesModesForces(hote, pieces);
   await poserLesEchantillonsDesPieces([hote, ...pieces.values()]);
   hote.couverture = couvertureDe(contexte.budget && bilanDuBudget(contexte.budget));
   return hote;
@@ -652,7 +654,7 @@ async function calculerUnProprietaire(
 
   // Les clés des props exposées se décident ici : le préfixe d'une clé est le
   // slot publié de l'instance, que l'extraction vient de rendre.
-  const exposees = poserLesProprietesExposees(props, expositions, extracted.exactPathsByVariant, warnings);
+  const exposees = poserLesProprietesExposees(props, expositions, extracted.exactPathsByVariant, warnings, composed);
   propertyBindings = reecrireLesCles(propertyBindings, appliedByVariant, exposees.cles) as typeof propertyBindings;
   markProjectionWarningsSince(warningCursor);
   warningCursor = warnings.length;

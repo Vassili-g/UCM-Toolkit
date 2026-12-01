@@ -108,6 +108,13 @@ export type PointACorriger = {
   readonly elements?: readonly string[];
   /** L'adresse de la perte dans le contrat publié, copiée dans `ContractDiagnostic.contractPath`. */
   readonly contractPath?: string;
+  /**
+   * La propriété de l'API Figma qui manque au contrat, quand le constat en nomme une (`strokeWeight`). Le regroupement des pertes de
+   * la forme 15.0 la lit pour réunir des constats de même nature (`pertesDesPieces.ts`), jamais le texte du message.
+   */
+  readonly propriete?: string;
+  /** Le token dont ce constat dit le rôle contradictoire. La 15.0 ne publie pas ce constat quand la couleur est d'aperçu (D2). */
+  readonly conflitDeRole?: string;
 };
 
 /** Ce qu'un site d'émission écrit ; le titre s'y compose du sujet et du manque. */
@@ -124,6 +131,8 @@ export type Constat = {
   readonly impact: string;
   readonly action: string;
   readonly contractPath?: string;
+  readonly propriete?: string;
+  readonly conflitDeRole?: string;
 };
 
 /** La phrase compacte, dérivée des parties. Unique autorité sur cette jonction. */
@@ -306,6 +315,8 @@ export function pointDe(sujetTexte: string, constat: Constat): PointACorriger {
     action: constat.action,
     famille: constat.famille,
     ...(constat.contractPath ? { contractPath: constat.contractPath } : {}),
+    ...(constat.propriete ? { propriete: constat.propriete } : {}),
+    ...(constat.conflitDeRole ? { conflitDeRole: constat.conflitDeRole } : {}),
   };
 }
 

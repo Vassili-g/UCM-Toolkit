@@ -248,6 +248,8 @@ export function poserLesProprietesExposees(
   expositions: ExpositionsLues,
   chemins: ReadonlyMap<ComponentNode, PublishedNodePaths>,
   warnings: string[],
+  // Les dépendances du relevé 14.0 : la source d'une instance exposée qui en est une nomme son contrat (`source.component`, §2.5).
+  dependances: ReadonlyMap<string, { component: string }> = new Map(),
 ): { cles: Map<string, string>; pertes: string[]; posees: PropExposee[] } {
   const cles = new Map<string, string>();
   const posees: PropExposee[] = [];
@@ -263,6 +265,8 @@ export function poserLesProprietesExposees(
     const slotPath = reference ? cheminDe(occurrence, reference) : undefined;
     if (!slotPath) continue;
     const publiees: string[] = [];
+    const instanceDeReference = reference ? occurrence.parVariant.get(reference.id) : undefined;
+    const component = instanceDeReference ? dependances.get(instanceDeReference.id)?.component : undefined;
     for (const [figmaName, cle] of occurrence.modele.publicPropertyKeyByFigmaName) {
       const prop = occurrence.modele.props[cle];
       if (!prop) continue;
@@ -273,7 +277,7 @@ export function poserLesProprietesExposees(
         for (let suffixe = 2; prises.has(finale); suffixe += 1) finale = `${prefixee}${suffixe}`;
       }
       prises.add(finale);
-      definePropOn(props, finale, { ...copie(prop), source: { slotPath: [...slotPath], prop: cle } } as ContractProp);
+      definePropOn(props, finale, { ...copie(prop), source: { slotPath: [...slotPath], prop: cle, ...(component ? { component } : {}) } } as ContractProp);
       cles.set(handleDe(occurrence, figmaName), finale);
       for (const [variantId, instance] of occurrence.parVariant) posees.push({ cle: finale, figmaName, instanceId: instance.id, variantId });
       publiees.push(finale);

@@ -10,6 +10,7 @@ import { comparer, ecartsDeRendu, type Diagnostic } from './generateur/comparate
 import { EQUIVALENCES, PROJECTION } from './generateur/equivalences';
 import { generer, tirerSpec } from './generateur/generateur';
 import { actualiserInventaires, actualiserLesCouleurs, alias, copie, dresserCarte, resoudreLesModes } from './generateur/modele';
+import { CODE_APPARIEMENT_AMBIGU, CODE_SELECTION_NON_UNIQUE } from '@ucm-kit/core/format';
 import { CODE_DE_PERTE, PERTES, PROPRIETES_PARTIELLES } from './generateur/pertes';
 import { RACINE, jetonDeVariable, type RenduNormalise } from './generateur/rendu';
 import { reduireLeDocumentDuBanc, signatureDEcart } from './generateur/reductionDuBanc';
@@ -371,11 +372,12 @@ test('une occurrence non résolue des deux côtés passe avec la perte de sa cau
   const doc = documentAvecPiece({ doublon: true });
   const attendu = renduAttendu(doc, occurrence({ coordonnees: { Size: 'Large' }, etat: 'Default' }));
   const lu: RenduNormalise = { variant: 'v', calques: {}, nonResolu: 'selection-non-unique', cheminDuContrat: 'variants[0].pieces[0]' };
-  const selection: Diagnostic = { code: CODE_DE_PERTE, severity: 'warning', message: 'La sélection de variante n’est pas unique : aucun variant choisi.', contractPath: 'variants[0].pieces[0]' };
-  const appariement: Diagnostic = { ...selection, message: 'Deux frères de même nom sur le chemin d’un écart.' };
+  const selection: Diagnostic = { code: CODE_SELECTION_NON_UNIQUE, severity: 'warning', message: 'La sélection de variante n’est pas unique : aucun variant choisi.', contractPath: 'variants[0].pieces[0]' };
+  const appariement: Diagnostic = { ...selection, code: CODE_APPARIEMENT_AMBIGU, message: 'Deux frères de même nom sur le chemin d’un écart.' };
   assert.deepEqual(comparer(attendu, lu, [selection]), []);
   assert.equal(comparer(attendu, lu, []).length, 1, 'sans perte, l’écart reste');
   assert.equal(comparer(attendu, lu, [appariement]).length, 1, 'la perte de l’autre cause ne couvre pas');
+  assert.equal(comparer(attendu, lu, [{ ...selection, code: CODE_DE_PERTE }]).length, 1, 'une perte de projection ne couvre pas la perte d’état : le code décide');
   assert.equal(comparer(attendu, lu, [{ ...selection, contractPath: 'variants[3].pieces[0]' }]).length, 1, 'la perte d’un autre renvoi ne couvre pas');
   assert.equal(comparer(attendu, { ...lu, nonResolu: undefined, calques: renduAttendu(documentAvecPiece(), VERS_DEFAULT).calques }, [selection]).length, 1, 'une lecture qui résout alors que le modèle ne résout pas est un écart que rien ne couvre');
   assert.equal(comparer(renduAttendu(documentAvecPiece(), VERS_DEFAULT), lu, [selection]).length, 1, 'une lecture qui ne résout pas alors que le modèle résout : aucune perte de transfert');

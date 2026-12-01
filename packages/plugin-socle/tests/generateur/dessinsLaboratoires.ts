@@ -359,3 +359,24 @@ export function dessinerLaboratoire(dessin: DessinLaboratoire): DocumentGenere {
   doc.spec.dessinLaboratoire = dessin;
   return a.finir();
 }
+
+/**
+ * Une pièce `.Cellule` de `nombre` variantes (axe `Size`, valeurs `Taille1`, `Taille2`…), que l'hôte pose deux fois. Chaque variante a un
+ * calque `Cadre` à contour de largeur 3, sans variable ; `reliees` donne les rangs dont la largeur est liée à une variable (la perte de
+ * ces variantes ne se confond plus avec celle des autres). Les noms sont inventés : aucun composant d'un client.
+ */
+export function dessinerUnePieceALargeurAbsente(nombre: number, reliees: readonly number[] = []): DocumentGenere {
+  const a = atelier();
+  const { n, forme, jeu, pose, doc } = a;
+  jeu('cellule', '.Cellule', 'Size', Array.from({ length: nombre }, (_, rang) => `Taille${rang + 1}`));
+  for (let rang = 0; rang < nombre; rang++) {
+    forme(`contour-${rang}`, `cellule-${rang}`, 'Cadre', 'depart', {
+      fills: [], strokes: [peintureLaboratoire('contour')], strokeWeight: 3, strokeAlign: 'INSIDE',
+      ...(reliees.includes(rang) ? { boundVariables: { strokeWeight: alias('labo-epais') } } : {}),
+    });
+  }
+  pose();
+  n('pose');
+  doc.spec.dessinLaboratoire = 'perte-regroupee';
+  return a.finir();
+}

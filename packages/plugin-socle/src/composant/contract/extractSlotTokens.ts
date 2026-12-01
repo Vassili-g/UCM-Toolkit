@@ -423,6 +423,7 @@ export async function getSlotTokens(
       if (known.value.role !== value.role) {
         pousserLocalise(warnings, 'Layer', binding.node, {
           famille: 'variables',
+          conflitDeRole: binding.token,
           manque: `le stroke ${toRef(binding.token)} peint ici le rôle « ${value.role} », `
             + `mais le calque « ${known.node.name} » lui donne déjà le rôle `
             + `« ${known.value.role} ».`,
@@ -455,6 +456,7 @@ export async function getSlotTokens(
       if (known.role !== role) {
         pousserLocalise(warnings, 'Layer', binding.node, {
           famille: 'variables',
+          conflitDeRole: binding.token,
           manque: `la couleur ${toRef(binding.token)} peint ici le rôle « ${role} », mais le `
             + `calque « ${known.node.name} » lui donne déjà le rôle « ${known.role} ».`,
           impact: `Le développeur rendra cette couleur comme sur « ${known.node.name} ».`,
@@ -540,11 +542,11 @@ export async function couleursDesDependances(
       const point = pointDe(sujetSansNode('Layer', dependance.name, 'nom-publie'), {
         famille: 'imbriques',
         manque: contour
-          ? `un contour de « ${noeud.name} » dans la dépendance « ${nom} » est différent de celui de son composant.`
-          : `une couleur de « ${noeud.name} » dans la dépendance « ${nom} » est posée sans variable.`,
+          ? `la dépendance « ${nom} » reçoit une surcharge de contour sur « ${noeud.name} ».`
+          : `la dépendance « ${nom} » reçoit une surcharge de couleur sur « ${noeud.name} », posée sans variable.`,
         impact: `Le développeur rendra cette dépendance avec ${contour ? 'son contour' : 'sa couleur'} d’origine.`,
         action: contour
-          ? `Retirez ce contour, puis réexportez.`
+          ? `Retirez cette surcharge, puis réexportez.`
           : `Reliez cette couleur à une variable, puis réexportez.`,
       });
       const message = phraseDe(point);
