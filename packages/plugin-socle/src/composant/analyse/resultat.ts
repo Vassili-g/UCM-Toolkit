@@ -27,6 +27,7 @@ import { estUnePieceInterne, pousserLesImbriques, releverLesImbriques } from '..
 import type { ReleveDesImbriques } from '../contract/imbriques';
 import { TAGS_D_INTENTION } from '../contract/rulesModel';
 import { extractStructure } from '../contract/extractStructure';
+import { poserLesEchantillonsDesPieces } from '../contract/echantillonsDesPieces';
 import { poserLesProprietesDesPieces } from '../contract/proprietesDesPieces';
 import type { LiaisonsDesPieces } from '../contract/proprietesDesPieces';
 import { releverLesRenvois } from '../contract/renvoisDesPieces';
@@ -299,6 +300,7 @@ export async function calculerLAnalyse(
   if (!hote) throw new Error('analyse sans variant de référence');
   hote.pourLaPublication.pieces = pieces;
   poserLesProprietesDesPieces([hote, ...pieces.values()].map((analyse) => analyse.pourLaPublication));
+  await poserLesEchantillonsDesPieces([hote, ...pieces.values()]);
   hote.couverture = couvertureDe(contexte.budget && bilanDuBudget(contexte.budget));
   return hote;
 }
