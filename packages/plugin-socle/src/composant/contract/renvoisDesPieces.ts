@@ -54,6 +54,9 @@ import { extractVariantTypography } from './extractVariantTypography';
 import { componentOwner, ownerComponentName } from './composedComponents';
 import { localisationsDe, partiesDe, phraseDe, pointDe, reporterLocalisations, sujetSansNode } from './localisation';
 import { champDuNoeud, respirerSiBesoin } from './porteeDAnalyse';
+import { grillesDesContraintes } from './unsupportedProperties';
+import { layoutConstraints } from './flexLayout';
+import { signature } from './compactVariants';
 
 /** Une perte propre à une occurrence : une donnée du dessin qui manque au contrat portable (§2.11). */
 export type PerteDeRenvoi = {
@@ -397,6 +400,28 @@ async function pertesDEffet(
   return pertes;
 }
 
+/** Les contraintes relatives à une grille que l'occurrence ajoute ou change, à l'adresse de l'enfant publié. */
+async function pertesDeGrille(
+  instance: SceneNode,
+  maitre: ComponentNode,
+  composed: ComposedInstances,
+  chemins: PublishedNodePaths,
+): Promise<PerteDeValeur[]> {
+  const pertes: PerteDeValeur[] = [];
+  for (const node of getAllNodes(instance, [], composed)) {
+    if (!chemins.has(node.id)) continue;
+    const grilles = grillesDesContraintes(node);
+    if (!grilles) continue;
+    const idDuMaitre = node.id === instance.id ? undefined : idDansLeMaitre(instance, node);
+    const original = node.id === instance.id ? maitre : idDuMaitre === undefined ? null : await figma.getNodeByIdAsync(idDuMaitre).catch(() => null);
+    if (original && signature([grilles, layoutConstraints(node)])
+      === signature([grillesDesContraintes(original as SceneNode), layoutConstraints(original as SceneNode)])) continue;
+    const slotPath = chemins.get(node.id);
+    pertes.push({ propriete: 'layoutGrids', nodeId: node.id, calque: node.name, ...(slotPath ? { slotPath } : {}) });
+  }
+  return pertes;
+}
+
 /** Les slots `piece` d'une structure 15.0 avec leur chemin, dans l'ordre de l'arbre. */
 function slotsDePiece(
   enfants: readonly ChildStructure[],
@@ -503,7 +528,7 @@ async function releverUneOccurrence(
   const racine = instance as unknown as ComponentNode;
   const typographie = await extractVariantTypography({ axes: [], variants: [{ values: {}, component: racine }] }, new Map(), contexte.resolver, contexte.canal, composed, contexte.iconNames);
   const effets = await extractEffectStyles(new Map([[racine, porteurs]]), contexte.resolver, contexte.canal);
-  const pertesDeValeur = [...await pertesDeContour(instance, maitre, constatsDeCouleur, composed, chemins), ...perteDEchelle(instance, maitre), ...await pertesDEffet(instance, maitre, porteurs, chemins)];
+  const pertesDeValeur = [...await pertesDeContour(instance, maitre, constatsDeCouleur, composed, chemins), ...perteDEchelle(instance, maitre), ...await pertesDEffet(instance, maitre, porteurs, chemins), ...await pertesDeGrille(instance, maitre, composed, chemins)];
   contexte.canal.push(...constatsDeCouleur);
   reporterLocalisations(constatsDeCouleur, contexte.canal);
   return {

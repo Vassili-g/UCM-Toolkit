@@ -75,6 +75,14 @@ test('un calque aux valeurs par défaut de Figma ne produit aucun avertissement'
   assert.deepEqual(avertissementsDe(texteParDefaut()), []);
 });
 
+test('layoutGrids absent, undefined ou vide ne produit aucune perte', () => {
+  for (const props of [{}, { layoutGrids: undefined }, { layoutGrids: [] }]) {
+    const parent = frameParDefaut({ layoutMode: 'NONE', ...props });
+    const enfant = frameParDefaut({ parent, constraints: { horizontal: 'STRETCH', vertical: 'STRETCH' } });
+    assert.deepEqual(unsupportedPropertyWarnings(enfant).filter((p) => p.propriete === 'layoutGrids'), []);
+  }
+});
+
 test('« clip content » n’est pas une anomalie : c’est le défaut de Figma', () => {
   const suspect = frameParDefaut({ clipsContent: true });
   assert.deepEqual(avertissementsDe(suspect), []);

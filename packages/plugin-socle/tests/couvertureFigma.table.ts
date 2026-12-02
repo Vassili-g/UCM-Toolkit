@@ -117,7 +117,8 @@ export const TABLE: readonly Entree[] = [
   { types: ['StyledTextSegment'], proprietes: ['characters'], classe: 'portable',
     champ: 'samples.text (contenu indicatif)', donnee: 'plages de texte : style par plage' },
   toutEnPerte(['StyledTextSegment'], 'typographie'),
-  toutEnPerte(GRILLES, 'grilles-et-dimensionnement'),
+  { types: GRILLES, proprietes: '*', classe: 'sans-objet',
+    raison: 'une grille ne se rend pas, visible compris ; la perte layoutGrids passe par l’enfant contraint aux colonnes ou rangées' },
   toutEnPerte(TRACES, 'geometrie'),
 
   // Traçabilité : identité, noms, descriptions.

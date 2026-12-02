@@ -84,6 +84,7 @@ const TEXTES_DE_CONTOUR: Readonly<Record<string, string>> = {
   relativeTransform: 'Le contrat omet le miroir ou l’inclinaison de ce calque, rendu à l’endroit et droit. Retirez-les si le rendu peut s’en passer, puis réexportez.',
   scaleFactor: 'Le contrat omet la mise à l’échelle de ce calque : ses tailles ne valent plus celles du rendu. Remettez-le à sa taille d’origine s’il le peut, puis réexportez.',
   constraints: 'Le contrat omet les proportions de la contrainte « Scale » de ce calque : il ne publie que ses distances aux bords, en pixels. Choisissez une autre contrainte si les proportions peuvent s’en passer, puis réexportez.',
+  layoutGrids: 'Le contrat omet le placement du layer par rapport aux « Columns » ou « Rows » de la « Layout grid ». Adaptez les « Constraints » pour placer le layer sans « Layout grid » si le rendu le permet, puis réexportez.',
   vectorPaths: 'Le contrat omet le tracé de ce texte posé sur un tracé (TEXT_PATH, vectorPaths, textPathStartData), rendu dans une boîte droite. Posez le texte à plat si le tracé peut s’en passer, puis réexportez.',
   transformModifiers: 'Le contrat omet la répétition, linéaire ou radiale, de ce groupe de transformation (transformModifiers) : aucune copie n’est publiée. Aplatissez le groupe si les copies peuvent s’en passer, puis réexportez.',
   cornerSmoothing: 'Le contrat omet le lissage des angles, rendu en arrondi simple. Remettez le lissage à 0 % s’il n’est pas nécessaire, puis réexportez.',
