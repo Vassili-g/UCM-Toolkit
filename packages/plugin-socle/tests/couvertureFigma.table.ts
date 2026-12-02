@@ -102,7 +102,11 @@ export const TABLE: readonly Entree[] = [
   // Sous-structures : peintures.
   { types: ['SolidPaint'], proprietes: ['type', 'color', 'boundVariables'], classe: 'portable',
     champ: 'tokens, viewPaintPlacements.fills ou strokes (peinture unie liée à une variable)' },
-  { types: ['SolidPaint'], proprietes: ['visible', 'opacity', 'blendMode'], classe: 'perte', ligne: 'peinture' },
+  // Une peinture masquée ne se rend pas : le moteur l'écarte avant de publier la couleur, sans rien perdre au rendu (même raison que
+  // `visible` d'un effet, lot 5.11d).
+  { types: ['SolidPaint'], proprietes: ['visible'], classe: 'portable',
+    champ: 'tokens, viewPaintPlacements : une peinture masquée n’entre pas dans le contrat, elle ne se rend pas' },
+  { types: ['SolidPaint'], proprietes: ['opacity', 'blendMode'], classe: 'perte', ligne: 'peinture' },
   toutEnPerte(PAINTS_NON_UNIES, 'peinture'),
 
   // Sous-structures : effets.
