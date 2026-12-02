@@ -100,6 +100,39 @@ for (const prefixe of ['.', '_']) {
   }
 }
 
+test('P22 10.4e la porte Exporter refuse une variante d’un jeu `.Piece` sélectionnée seule', async () => {
+  const fichier = monterFigma();
+  try {
+    const variante = fichier.componentSet.children[0];
+    fichier.componentSet.name = '.Piece';
+    assert.equal(variante.parent, fichier.componentSet);
+    assert.doesNotMatch(variante.name, /^[._]/);
+    (globalThis as any).figma.currentPage.selection = [variante];
+    await assert.rejects(() => commandeComposant.exporterLeContratSelectionne(), (erreur: any) => {
+      assert.equal(erreur.name, 'ComponentExportError');
+      assert.match(erreur.message, /« \.Piece » est une pièce interne/);
+      return true;
+    });
+  } finally { fichier.restaurer(); }
+});
+
+test('P22 10.4e une sélection de l’hôte et d’une pièce refuse l’export et ne produit aucun contrat', async () => {
+  const dessin = monterUnHoteAvecPieces();
+  try {
+    const piece = dessin.pieces.get('B');
+    piece.name = '.Piece';
+    const hote = (globalThis as any).figma.currentPage.selection[0];
+    (globalThis as any).figma.currentPage.selection = [hote, piece];
+    await assert.rejects(() => commandeComposant.exporterLeContratSelectionne(), (erreur: any) => {
+      assert.equal(erreur.name, 'ComponentExportError');
+      assert.match(erreur.message, /Sélectionnez un seul composant/);
+      return true;
+    });
+    (globalThis as any).figma.currentPage.selection = [piece];
+    await assert.rejects(() => commandeComposant.exporterLeContratSelectionne(), /« \.Piece » est une pièce interne/);
+  } finally { dessin.restaurer(); }
+});
+
 const alias = (id: string) => ({ type: 'VARIABLE_ALIAS', id });
 
 /** Une règle `@usage`, la plus simple : un tag et un texte. */

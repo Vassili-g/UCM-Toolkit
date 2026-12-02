@@ -18,6 +18,7 @@ import type { Annonce } from '../annonce';
 import type { ReleveDesImbriques } from './imbriques';
 import type { PointACorriger } from './localisation';
 import { codeIdentifier } from '@ucm-kit/core/format';
+import { componentOwner } from './composedComponents';
 import { refusDIdentifiantsConfondus, refusDePieceSeule } from './refusDePublication';
 
 /** Ce que la commande renvoie à l'UI : le fichier à télécharger + un bilan. */
@@ -177,7 +178,8 @@ export async function exporterLeContratSelectionne(
   options: Omit<OptionsDAnalyse, 'budgetDeLayers' | 'jeton' | 'publier'> = {},
 ): Promise<ComponentExport> {
   const composant = options.composant ?? getSelectedComponent();
-  const refus = refusDePieceSeule(composant.name);
+  // Une variante porte « Size=Large », le jeu porte le nom que le préfixe réservé marque.
+  const refus = refusDePieceSeule(composant.name) ?? refusDePieceSeule(componentOwner(composant as ComponentNode)?.name ?? composant.name);
   if (refus) throw new ComponentExportError(refus);
   return handleExportComponent(annoncer, { ...options, composant });
 }
