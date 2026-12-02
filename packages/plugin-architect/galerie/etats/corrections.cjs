@@ -112,6 +112,8 @@ const analyseModeleAilleurs = { ...analyseCarteDuModele, constats: [c81('couleur
 const modeleProposeApresLaCarte = { ...modelePropose, retires: constatsCarteDuModele.map((constat) => constat.id), constats: modelePropose.constats.filter((constat) => constat.correction) };
 const panneauDuModele = (analyse) => [preferences(), etroite, choisir(alertModele), composant(alertModele), apercu(alertModele), { message: analyse }, { message: aucunIgnore }, { clic: '.bouton-panneau' }];
 const proposer = { clic: '.bloc-actions .btn:not(.bouton-selectionner)' };
+/** La carte de règles d'Alert, avec un composant interne à choix qui reçoit aussi son bloc (`faits.internes`, `faits.nomsInternes`). */
+const analyseReglesInternes = { ...analyseCorrections, constats: constatsAlert.map((constat) => (constat.code === 'C60' ? { ...constat, faits: { ...constat.faits, internes: 1, nomsInternes: 'Icon' } } : constat)) };
 const aucunIgnore = { type: 'ignores', analyse: IDENTITE, constats: [] };
 const lesIds = constatsAlert.flatMap((constat) => (constat.correction ? [constat.correction.id] : []));
 
@@ -175,6 +177,11 @@ const ETATS = [
     id: 'c-corrections', titre: 'Corrections du composant', quand: 'Alert est analysé : 24 constats, dont 9 portent une correction ; le designer ouvre le panneau.',
     regarder: 'Le sommaire : Tout, Couleurs 18, Tailles et forme 2, Tokens du composant 3, Règles d’utilisation 1 ; Couleurs repliée, les autres sections ouvertes ; chaque carte de correction a son Appliquer ; Texte tenu, la coche seule ; aucune case n’est cochée ; chaque section qui a des cases porte « Tout cocher » et « Tout décocher » sous sa bande ; le pied dit « Aucune correction cochée », « Tout cocher » est à gauche d’Appliquer tout, qui est inactif.',
     existe: true, atteinte: [preferences(), etroite, choisir(alertTexteSuccess), composant(alertTexteSuccess), apercu(alertTexteSuccess), ...panneauOuvert.slice(5)],
+  },
+  {
+    id: 'c-regles-internes', titre: 'Instance de règles, avec ses composants internes', quand: 'Alert est analysé : aucune instance de règles n’écrit son nom, et un composant interne à choix, Icon, n’a pas son bloc ; le designer ouvre le panneau.',
+    regarder: 'La section Règles d’utilisation porte une carte « Créer l’instance de règles d’Alert » ; sa ligne grise dit « 3 règles : Severity, Variant, Dismissible. Posées à côté du composant. 1 composant interne reçoit aussi ses règles, sur sa page : Icon. » ; les autres cartes ne changent pas.',
+    existe: true, atteinte: [preferences(), etroite, choisir(alertTexteSuccess), composant(alertTexteSuccess), apercu(alertTexteSuccess), { message: analyseReglesInternes }, { message: aucunIgnore }, { clic: '.bouton-panneau' }],
   },
   {
     id: 'c-modele', titre: 'Liaisons copiées depuis un variant', quand: 'Le sandbox propose les liaisons du variant info et standard aux autres variants, sans carte de modèle avant : l’analyse d’avant ne porte que des constats ordinaires.',

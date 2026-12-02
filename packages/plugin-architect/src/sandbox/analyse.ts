@@ -79,7 +79,7 @@ import type { PluginMessage } from '../messages';
 import type { NiveauDAccessibilite } from '../messages/configuration';
 import type { CauseDePartielle, CauseDePeremption, DemandeDAnalyse, IntentionDAnalyse, StatutDAnalyse, PhaseDAnalyse, ProgressionDAnalyse } from '../messages/analyse';
 import type { IdentiteDAnalyse, OrigineDeSelection } from '../messages/commun';
-import { constatsDeRegles, lireLesRegles, retenirLesModeles, type ReleveDesRegles } from '../regles';
+import { constatsDeRegles, internesAPoser, lireLesRegles, retenirLesModeles, type ReleveDesRegles } from '../regles';
 import { lireLeReleve, type IssueDuReleve } from '../releveDuComposant';
 import { lireLesLibrariesAuClic } from './anticipation';
 import { capturerSiDemande, PROPRIETES_DE_STYLE } from './capture';
@@ -140,6 +140,12 @@ export type MoteurRetenu = Omit<ResultatInterne, 'pourLaPublication' | 'rules'> 
   rules: Omit<ExtractedRules, 'releve'> & { releve: RelevesDeSourceRetenu };
   /** Les couleurs des pièces jugées en anomalie (8.2) : le jugement lit `pourLaPublication`, que la session ne garde pas. Absent d'un double de test. */
   couleursDesPieces?: readonly CouleurDePieceJugee[];
+  /**
+   * Les noms des composants internes de l'hôte qui recevront un bloc de règles avec le sien (`internesAPoser`, même définition que l'écriture) :
+   * le calcul lit `pourLaPublication`. Absent d'un double de test, ou quand l'hôte a déjà son bloc. `moteur` n'entre dans aucune comparaison de
+   * `ecartsDesSorties` : la valeur n'invalide pas l'entrée de session.
+   */
+  internesAPoser?: readonly string[];
 };
 
 /** Ce que la lecture des règles prend du moteur : un résultat interne ou un résultat retenu. */
@@ -390,7 +396,8 @@ function sansPublication(interne: ResultatInterne): MoteurRetenu {
   if (!rules) return reste as MoteurRetenu;
   const { releve } = rules;
   const couleursDesPieces = anomaliesDesPieces(interne);
-  return { ...reste, ...(couleursDesPieces.length > 0 ? { couleursDesPieces } : {}), rules: { ...rules, releve: { conteneurDuComposant: releve.conteneurDuComposant, conteneurVierge: idDuNoeud(releve.conteneurVierge), maitreLocal: idDuNoeud(releve.maitreLocal), instanceSource: idDuNoeud(releve.instanceSource) } } };
+  const internes = releve.conteneurDuComposant ? undefined : internesAPoser(interne);
+  return { ...reste, ...(couleursDesPieces.length > 0 ? { couleursDesPieces } : {}), ...(internes ? { internesAPoser: internes } : {}), rules: { ...rules, releve: { conteneurDuComposant: releve.conteneurDuComposant, conteneurVierge: idDuNoeud(releve.conteneurVierge), maitreLocal: idDuNoeud(releve.maitreLocal), instanceSource: idDuNoeud(releve.instanceSource) } } };
 }
 
 export type RevisionDAnalyse = RevisionDeTravail<SortiesDeSession, RequetesDeSession>;
@@ -2257,7 +2264,7 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
       const variantsDuReleve = releve.variants;
       const information = informationDuPremierVariant({ variants: variantsDuReleve });
       const duMoteur = constatsDuMoteur(moteur, new Set(variantsDuReleve.map((variant) => variant.id)));
-      const brut = mesurerLeCalcul(() => [...controles, ...(estUnePieceInterne(releve) ? [] : constatsDeRegles(reglesLues)), ...(estUnePieceInterne(releve) ? sansLesPointsDUnProprietaire(duMoteur) : duMoteur), ...constatsDesPieces(releve, moteur.couleursDesPieces, architectureUcm), ...constatsDesInstances(releve, architectureUcm), ...(information ? [information] : [])], 'controles', true);
+      const brut = mesurerLeCalcul(() => [...controles, ...(estUnePieceInterne(releve) ? [] : constatsDeRegles(reglesLues, moteur.internesAPoser)), ...(estUnePieceInterne(releve) ? sansLesPointsDUnProprietaire(duMoteur) : duMoteur), ...constatsDesPieces(releve, moteur.couleursDesPieces, architectureUcm), ...constatsDesInstances(releve, architectureUcm), ...(information ? [information] : [])], 'controles', true);
       phase('corrections');
       await cooperation.cederSiBesoin();
       // C25 et C29 naissent des corrections : le doublon du moteur se retire après elles.

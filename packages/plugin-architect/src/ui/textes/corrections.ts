@@ -56,7 +56,12 @@ export const TEXTES_CORRECTIONS = {
     en: ' en ',
     copier: 'Copier les liaisons de ',
     copieMeta: (variants: number, liaisons: number, questions: number): string => `${variants} variants, ${liaisons} liaisons exactes, ${questions} cas dans Questions`,
-    reglesMeta: (regles: number, proprietes: string): string => `${regles} règle${pluriel(regles)}${proprietes === '' ? '' : ` : ${proprietes}`}. Posée${pluriel(regles)} à côté du composant. Ses composants internes qui laissent un choix reçoivent aussi leurs règles, sur leur page.`,
+    reglesMeta: (regles: number, proprietes: string, internes: { readonly nombre: number; readonly noms: string } | null = null): string => {
+      const debut = `${regles} règle${pluriel(regles)}${proprietes === '' ? '' : ` : ${proprietes}`}. Posée${pluriel(regles)} à côté du composant.`;
+      if (internes === null) return `${debut} Ses composants internes qui laissent un choix reçoivent aussi leurs règles, sur leur page.`;
+      if (internes.nombre === 0) return debut;
+      return `${debut} ${internes.nombre === 1 ? `1 composant interne reçoit aussi ses règles, sur sa page : ${internes.noms}.` : `${internes.nombre} composants internes reçoivent aussi leurs règles, sur leur page : ${internes.noms}.`}`;
+    },
     ajouterLesRegles: (composant: string): string => `Ajouter les règles manquantes ${de(composant)}`,
     reglesAjouteesMeta: (regles: number): string => `${regles} règle${pluriel(regles)} marquée${pluriel(regles)} [À compléter]. Rédigez-les ensuite dans Figma.`,
     valeursDeLaPropriete: (propriete: string, valeurs: string): string => `${propriete} : ${valeurs}`,
