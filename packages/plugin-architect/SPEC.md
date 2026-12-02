@@ -563,7 +563,7 @@ dans Informations si le designer ignore cette carte.
 
 **Couleurs d'une pièce (C87).** Le maître d'une pièce porte souvent un gris
 d'aperçu que chaque occurrence repeint. Architect juge chaque couleur du maître
-comme l'Exporter (forme 15.0, §2.7), par emplacement : le layer, le champ
+comme l'Exporter ([FORMAT.md](../../docs/format/FORMAT.md), « Couleurs d'une pièce »), par emplacement : le layer, le champ
 (fill ou stroke) et l'indice de la peinture, sur toutes les variantes du set.
 Une couleur liée à un token du composant hôte est réelle. Une couleur que
 chaque occurrence qui montre la variante repeint est d'aperçu, et n'a aucun
@@ -582,7 +582,7 @@ plugin n'y signale rien.
 **Couleurs dans une instance (C88).** Une pièce ou une dépendance posée dans
 l'hôte, ou dans l'une de ses pièces, garde les couleurs de son composant. Le
 relevé compare chaque calque de l'instance au calque de même position dans le
-maître du composant placé (forme 15.0, §2.8). Un glyphe échangé se compare au
+maître du composant placé ([FORMAT.md](../../docs/format/FORMAT.md#pièces-internes-150)). Un glyphe échangé se compare au
 maître de son nouveau composant, jamais à celui qu'il remplace : l'échange seul
 ne change donc aucune couleur. Un calque que le composant placé tient avec la
 même variable, ou avec la même couleur libre, ne reçoit rien. Dans un fichier

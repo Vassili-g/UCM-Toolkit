@@ -47,8 +47,9 @@ Un composant **simple** consomme des tokens et rend ses propres calques. Un
 composant **composé** réutilise aussi d’autres composants unifiés. Son contrat
 déclare ces dépendances sans recopier leurs détails internes. Une **pièce
 interne**, dont le nom commence par `.` ou `_`, ne sert jamais seule : elle n'a
-ni contrat ni collection, et chaque composant qui l'embarque publie ce qu'elle
-dessine.
+ni contrat ni collection. Chaque composant qui la pose publie toutes ses
+variantes et toutes ses propriétés dans son propre contrat, et un renvoi par
+occurrence ([FORMAT.md, Pièces internes](./docs/format/FORMAT.md#pièces-internes-150)).
 
 ## 3. Une information, un propriétaire
 
