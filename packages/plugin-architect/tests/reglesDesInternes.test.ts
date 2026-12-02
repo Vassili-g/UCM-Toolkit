@@ -18,6 +18,7 @@ import type { PortDEcritureDesRegles } from '../src/ecriture/regles';
 import { constatsDeRegles, internesAPoser, proprietesDuModele } from '../src/regles';
 import type { ReleveDesRegles } from '../src/regles';
 import { cartesDeCorrections } from '../src/ui/corrections/modele';
+import { carteDAFaire } from '../src/ui/ignores/modele';
 
 const contrat = { props: { severity: { type: 'enum', values: ['info', 'success'], default: 'info' }, dismissible: { type: 'boolean', default: false } } } as unknown as ContratLu;
 
@@ -94,3 +95,26 @@ test('un composant interne qui a déjà son bloc n’est pas compté', async () 
 test('un résultat sans pièces, comme celui d’un double de test, ne dit rien', () => {
   assert.equal(internesAPoser({ pourLaPublication: undefined } as never), undefined);
 });
+
+test('C43 propose les composants internes seuls quand l’hôte a ses règles', () => {
+  const constats = constatsDeRegles({ ...releve(), instancePresente: true }, ['.Cellule']);
+  const constat = constats.find(({ code }) => code === 'C43');
+  assert.equal(constat?.faits.seulementInternes, 1);
+  assert.equal(constat?.faits.nomsInternes, '.Cellule');
+  assert.equal(constat?.correction?.apres.nom, 'creer-internes');
+  assert.equal(constatsDeRegles({ ...releve(), instancePresente: true }, []).some(({ code }) => code === 'C43'), false);
+});
+
+for (const noms of [['.Cellule'], ['.Cellule', '.Voile']]) {
+  test(`C43 nomme les ${noms.length} composants internes dans la correction et dans les ignorés`, () => {
+    const constats = constatsDeRegles({ ...releve(), instancePresente: true }, noms);
+    const constat = constats.find(({ code }) => code === 'C43')!;
+    const contexte = { composant: 'Alert', variants: [], layers: new Map<string, string>(), constats };
+    const carte = carteDAFaire(constat, contexte);
+    assert.equal(carte.phrase, noms.length === 1 ? 'Le composant interne .Cellule n’a pas d’instance de règles.' : '2 composants internes n’ont pas d’instance de règles : .Cellule, .Voile.');
+    assert.equal(carte.statut, noms.length === 1 ? 'Créez son instance de règles' : 'Créez leurs instances de règles');
+    const correction = cartesDeCorrections([constat], contexte)[0];
+    assert.deepEqual(correction.phrase, [carte.statut]);
+    assert.deepEqual(correction.meta, [carte.phrase]);
+  });
+}

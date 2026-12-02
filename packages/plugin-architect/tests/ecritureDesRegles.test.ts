@@ -8,6 +8,7 @@ import type { ReleveDeSource } from 'ucm-plugin-socle/src/composant/contract/ext
 import { cibleCompacte } from 'ucm-plugin-socle/src/composant/template/modele';
 import type { ModeleDeRegles } from 'ucm-plugin-socle/src/composant/template/modele';
 import type { CibleDeCreation } from 'ucm-plugin-socle/src/composant/template/ecriture';
+import * as ecritureDuSocle from 'ucm-plugin-socle/src/composant/template/ecriture';
 import type { PieceAPoser } from 'ucm-plugin-socle/src/composant/template/modele';
 import type { SourcesDeCreation } from 'ucm-plugin-socle/src/composant/template/sources';
 
@@ -109,7 +110,7 @@ test('une instance de règles apparue depuis l’analyse : sautée objet-change'
 test('une erreur de Figma devient une sautée erreur, et la suivante s’écrit', async () => {
   const b = banc({ leve: true });
   const rendu = await ecrireLesRegles([correction('creer')], () => {}, modeles, b.port);
-  assert.deepEqual(rendu.sautees, [{ id: 'c1', motif: 'erreur' }]);
+  assert.deepEqual(rendu.sautees, [{ id: 'c1', motif: 'conteneur-reste' }]);
   const refus = await ecrireLesRegles([correction('creer')], () => {}, modeles, banc({ refus: true }).port);
   assert.deepEqual(refus.sautees, [{ id: 'c1', motif: 'erreur' }]);
 });
@@ -222,12 +223,12 @@ test('10.4d : un geste qui lève au milieu de l’hôte et de ses composants int
   const b = banc({ pieces: [piece('.Coque'), piece('.Bague')] });
   b.port.creerEnUnGeste = async () => { throw new Error('Figma refuse. Le conteneur à moitié créé n’a pas pu être supprimé : supprimez-le, puis recommencez.'); };
   const rendu = await ecrireLesRegles([correction('creer')], () => {}, modeles, b.port);
-  assert.deepEqual(rendu, { ecrites: [], sautees: [{ id: 'c1', motif: 'erreur' }], peutAvoirEcrit: true });
+  assert.deepEqual(rendu, { ecrites: [], sautees: [{ id: 'c1', motif: 'conteneur-reste' }], peutAvoirEcrit: true });
 });
 
 test('10.4d : une création d’une seule cible qui lève dit aussi que le document a pu changer', async () => {
   const rendu = await ecrireLesRegles([correction('creer')], () => {}, modeles, banc({ leve: true }).port);
-  assert.deepEqual(rendu, { ecrites: [], sautees: [{ id: 'c1', motif: 'erreur' }], peutAvoirEcrit: true });
+  assert.deepEqual(rendu, { ecrites: [], sautees: [{ id: 'c1', motif: 'conteneur-reste' }], peutAvoirEcrit: true });
 });
 
 test('10.4d : un ajout qui lève dit que le document a pu changer', async () => {
@@ -241,4 +242,30 @@ test('10.4d : une erreur avant toute écriture (sources refusées, composants in
     assert.deepEqual(rendu, { ecrites: [], sautees: [{ id: 'c1', motif: 'erreur' }] });
   }
 });
+
+test('la création des composants internes ne touche pas l’instance de l’hôte', async () => {
+  const b = banc({ releve: { conteneurDuComposant: true }, pieces: [piece('.Coque')] });
+  const rendu = await ecrireLesRegles([correction('creer-internes')], () => {}, modeles, b.port);
+  assert.deepEqual(rendu, { ecrites: ['c1'], sautees: [] });
+  assert.deepEqual(b.appels, ['geste']);
+  assert.deepEqual(b.geste[0].map(({ composant }) => composant.id), ['p:.Coque']);
+});
+
+test('la création des composants internes utilise leurs modèles sans modèle retenu pour l’hôte documenté', async () => {
+  const b = banc({ releve: { conteneurDuComposant: true }, pieces: [piece('.Coque')] });
+  const rendu = await ecrireLesRegles([correction('creer-internes')], () => {}, new Map(), b.port);
+  assert.deepEqual(rendu, { ecrites: ['c1'], sautees: [] });
+  assert.equal(b.geste[0][0].modele.nom, '.Coque');
+});
+
+for (const restes of [0, 1, 2]) {
+  test(`une création interrompue laisse ${restes} instance et périme seulement si nécessaire`, async () => {
+    const b = banc();
+    b.port.creer = async () => { throw new (ecritureDuSocle as any).CreationInterrompue('Figma refuse', restes, 0); };
+    assert.deepEqual(await ecrireLesRegles([correction('creer')], () => {}, modeles, b.port), {
+      ecrites: [], sautees: [{ id: 'c1', motif: restes === 0 ? 'erreur' : 'conteneur-reste', ...(restes > 0 ? { instancesRestantes: restes } : {}) }],
+      ...(restes > 0 ? { peutAvoirEcrit: true } : {}),
+    });
+  });
+}
 

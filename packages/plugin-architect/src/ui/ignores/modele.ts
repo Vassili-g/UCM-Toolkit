@@ -547,6 +547,7 @@ function liaisonOuNom(constat: Constat, contexte: ContexteDAFaire): Contenu | nu
       return { phrase: mesures ? `${phrase} ${TL.mesuresBloquees(mesures)}` : phrase, lieu: surLeLayer, statut: null };
     }
     case 'C43':
+      if (faits.seulementInternes === 1) return { phrase: T.internesSansRegles(Number(faits.internes), texte(faits.nomsInternes) ?? ''), lieu: TEXTES.variants.tous, statut: T.internesSansReglesStatut(Number(faits.internes)) };
       return { phrase: T.sansRegles, lieu: TEXTES.variants.tous, statut: T.sansReglesStatut };
     case 'C45':
       if (faits.ecart === 'regle-renommee') return { phrase: T.regleRenommee(texte(faits.regle) ?? '', texte(faits.propriete) ?? ''), lieu: TEXTES.variants.tous, statut: T.regleRenommeeStatut(texte(faits.propriete) ?? '') };

@@ -10,6 +10,7 @@
  * son maître (`PortDEcritureDesRegles.pieces`, lu au moment d'écrire : l'analyse
  * retenue ne garde pas ce que ce calcul lit). Un composant interne dont le bloc est
  * apparu depuis, ou dont l'analyse ne se rend plus, n'est pas posé ; l'hôte l'est.
+ * `creer-internes` demande un hôte déjà documenté et pose seulement les blocs internes.
  *
  * Chaque correction relit le document avant d'écrire : `creer` demande un
  * composant sans instance de règles, `remplir` en plus un conteneur vierge, `ajouter` une instance qui existe et une
@@ -18,8 +19,10 @@
  * fusion de leurs modèles : deux clics sur Appliquer ne posent jamais une règle
  * deux fois. `retirer` reste refusé (`instance-remplie`), faute de sonde sur ce
  * que Figma garde d'une instance éditée. Une erreur de Figma saute la
- * correction, ou tout le groupe d'un ajout (`erreur`) ; les deux écritures ont
- * déjà défait ce qu'elles avaient posé.
+ * correction. Une création entièrement nettoyée saute `erreur` sans périmer
+ * l'analyse. Un conteneur créé resté en place, ou une erreur non structurée
+ * après le début de la création, saute `conteneur-reste` et périme l'analyse.
+ * Une instance collée touchée périme aussi l'analyse.
  *
  * Aucun `commitUndo` ici : le lot appelant pose le point d'annulation.
  */
@@ -29,7 +32,7 @@ import { extractRules, orphelinsDeLaPage, porteLeNom, rulesContainerOwner } from
 import type { ReleveDeSource } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import type { Annonce } from 'ucm-plugin-socle/src/composant/annonce';
 import { analyserLeComposant } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
-import { ajouterLesRegles, creerLesRegles, creerLesReglesEnUnGeste, nommerLeConteneur } from 'ucm-plugin-socle/src/composant/template/ecriture';
+import { ajouterLesRegles, CreationInterrompue, creerLesRegles, creerLesReglesEnUnGeste, nommerLeConteneur } from 'ucm-plugin-socle/src/composant/template/ecriture';
 import type { CibleDeCreation } from 'ucm-plugin-socle/src/composant/template/ecriture';
 import { nombreDeRegles, piecesAPoser, reglesManquantes } from 'ucm-plugin-socle/src/composant/template/modele';
 import type { ModeleDeRegles, PieceAPoser, SectionDeModele } from 'ucm-plugin-socle/src/composant/template/modele';
@@ -39,17 +42,16 @@ import type { ResolutionDeSources } from 'ucm-plugin-socle/src/composant/templat
 import { ciblesPresentes, modelesDeLAnalyse } from '../regles';
 import type { OperationDeRegles } from '../regles';
 
-export type MotifDeReglesSaute = 'objet-change' | 'instance-remplie' | 'erreur';
+export type MotifDeReglesSaute = 'objet-change' | 'instance-remplie' | 'erreur' | 'conteneur-reste';
 
-export interface ReglesSautees { readonly id: string; readonly motif: MotifDeReglesSaute }
+export interface ReglesSautees { readonly id: string; readonly motif: MotifDeReglesSaute; readonly instancesRestantes?: number }
 
 export interface ResultatDEcritureDesRegles {
   /** Les identifiants des corrections écrites. */
   readonly ecrites: string[];
   readonly sautees: ReglesSautees[];
   /**
-   * Présent quand un appel d'écriture a levé : Figma a pu laisser un conteneur à moitié créé que `defaire` n'a pas retiré, et la
-   * correction sautée en `erreur` ne le dit pas. L'analyse affichée ne vaut plus.
+   * Présent quand une écriture interrompue laisse un conteneur créé, touche une instance collée ou ne garantit pas son nettoyage.
    */
   readonly peutAvoirEcrit?: true;
 }
@@ -73,7 +75,7 @@ export interface PortDEcritureDesRegles {
    * test : l'hôte seul se pose.
    */
   pieces?(composant: Composant): Promise<readonly PieceAPoser[]>;
-  /** Le geste qui pose plusieurs blocs d'un coup. Absent d'un double de test : l'hôte seul se pose. */
+  /** Le geste qui pose les blocs des cibles, avec ou sans l'hôte. Absent d'un double : l'hôte seul peut se poser. */
   creerEnUnGeste?: typeof creerLesReglesEnUnGeste;
   /**
    * Écrit le nom du composant dans l'unique conteneur au nom vide ou marqué de sa page, sans toucher à ses règles ; `false` quand la
@@ -174,11 +176,12 @@ export async function ecrireLesRegles(
       const composant = correction.cible.layer ? await port.composant(correction.cible.layer) : null;
       if (!composant) { saute('objet-change'); continue; }
       const releve = await port.releve(composant);
-      if (operation !== 'creer' && operation !== 'remplir') {
+      const seulementInternes = operation === 'creer-internes';
+      if (operation !== 'creer' && operation !== 'remplir' && !seulementInternes) {
         saute(releve.conteneurDuComposant ? 'instance-remplie' : 'objet-change');
         continue;
       }
-      if (releve.conteneurDuComposant) { saute('objet-change'); continue; }
+      if (releve.conteneurDuComposant !== seulementInternes) { saute('objet-change'); continue; }
       // `remplir` écrit le nom dans le conteneur que l'analyse a vu au nom vide ou marqué, sans toucher à ses règles ; un conteneur que
       // rien d'autre n'occupe reçoit en plus le modèle, comme `creer`. Si la page n'en porte plus un seul, rien ne s'écrit.
       if (operation === 'remplir' && !releve.conteneurVierge) {
@@ -186,21 +189,29 @@ export async function ecrireLesRegles(
         continue;
       }
       const modele = modeles.get(correction.id);
-      if (!modele) { saute('objet-change'); continue; }
+      if (!modele && !seulementInternes) { saute('objet-change'); continue; }
       const { sources } = await port.resoudre(releve);
       if (!sources) { saute('erreur'); continue; }
-      const cibles: CibleDeCreation[] = [{ composant, modele, sources }];
+      const cibles: CibleDeCreation[] = [];
+      if (!seulementInternes && modele) cibles.push({ composant, modele, sources });
       for (const piece of (await port.pieces?.(composant)) ?? []) {
         const sourcesDeLaCible = sourcesDeLaPiece(sources, piece.releve);
         if (sourcesDeLaCible) cibles.push({ composant: piece.composant, modele: piece.modele, sources: sourcesDeLaCible });
       }
+      if (cibles.length === 0 || (seulementInternes && !port.creerEnUnGeste)) { saute('objet-change'); continue; }
       ecritureLancee = true;
-      if (cibles.length > 1 && port.creerEnUnGeste) await port.creerEnUnGeste(cibles, annoncer);
-      else await port.creer(composant, modele, sources, annoncer);
+      if ((seulementInternes || cibles.length > 1) && port.creerEnUnGeste) await port.creerEnUnGeste(cibles, annoncer);
+      else await port.creer(cibles[0].composant, cibles[0].modele, cibles[0].sources, annoncer);
       ecrites.push(correction.id);
-    } catch {
-      saute('erreur');
-      if (ecritureLancee) peutAvoirEcrit = true;
+    } catch (erreur) {
+      const interruption = erreur instanceof CreationInterrompue ? erreur : null;
+      if (ecritureLancee && (!interruption || interruption.instancesRestantes > 0)) {
+        sautees.push({ id: correction.id, motif: 'conteneur-reste', ...(interruption ? { instancesRestantes: interruption.instancesRestantes } : {}) });
+        peutAvoirEcrit = true;
+      } else {
+        saute('erreur');
+        if (ecritureLancee && interruption && interruption.instancesColleesTouchees > 0) peutAvoirEcrit = true;
+      }
     }
   }
   for (const [layer, groupe] of ajouts) {

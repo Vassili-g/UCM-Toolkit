@@ -426,8 +426,15 @@ dans l'interface.
 
 C43 propose de créer l'instance de règles absente. Sa carte dit combien de
 composants internes à choix, sans bloc, reçoivent aussi le leur dans le même
-geste, et lesquels ; l'écriture relit le document avant de les poser. Quand
-l'instance existe, C45
+geste, et lesquels ; l'écriture relit le document avant de les poser.
+Quand le composant contenant a son instance, C43 propose de créer seulement
+les instances manquantes de ses composants internes à choix.
+Une interruption entièrement nettoyée garde l’analyse valide. Une instance
+créée restée en place, une instance collée touchée ou une erreur dont le
+nettoyage est inconnu périme l’analyse. Le message demande de supprimer les
+instances créées restées en place.
+
+Quand l'instance existe, C45
 propose d'ajouter les règles `@prop` et `@boolean` manquantes, y compris les
 valeurs absentes d'un axe déjà documenté. La section du même tag se reconstruit
 hors de l'arbre avec les cibles et les descriptions relues, puis remplace
