@@ -59,6 +59,26 @@ test('les données 3D et temporelles absentes, nulles et vides n’avertissent p
   }
 });
 
+test('une interaction entre variantes du jeu est neutre sur la variante et sur un calque profond, perdue sous une instance', () => {
+  const vers = (destinationId: string) => [{ trigger: { type: 'ON_HOVER' }, actions: [{ type: 'NODE', navigation: 'CHANGE_TO', destinationId }] }];
+  const jeu: Record<string, unknown> = { type: 'COMPONENT_SET', id: 'jeu', children: [] };
+  const variante = { type: 'COMPONENT', id: 'v-0', parent: jeu, reactions: vers('v-1') } as Record<string, unknown>;
+  const autre = { type: 'COMPONENT', id: 'v-1', parent: jeu };
+  jeu.children = [variante, autre];
+  const cadre = { type: 'FRAME', id: 'cadre', parent: variante, reactions: vers('v-1') } as Record<string, unknown>;
+  const profond = { type: 'FRAME', id: 'profond', parent: cadre, reactions: vers('v-0') } as Record<string, unknown>;
+  assert.deepEqual(avertissementsDe(variante as unknown as SceneNode), []);
+  assert.deepEqual(avertissementsDe(profond as unknown as SceneNode), []);
+  profond.reactions = vers('ailleurs');
+  assert.equal(avertissementsDe(profond as unknown as SceneNode).length, 1);
+  const instance = { type: 'INSTANCE', id: 'inst', parent: variante, reactions: vers('v-1') };
+  const sous = { type: 'FRAME', id: 'sous', parent: instance, reactions: vers('v-1') };
+  assert.equal(avertissementsDe(instance as unknown as SceneNode).length, 1);
+  assert.equal(avertissementsDe(sous as unknown as SceneNode).length, 1);
+  const seul = { type: 'COMPONENT', id: 'seul', parent: { type: 'PAGE' }, reactions: vers('seul') };
+  assert.equal(avertissementsDe(seul as unknown as SceneNode).length, 1);
+});
+
 test('une donnée 3D ou temporelle illisible ne devient pas une valeur neutre', () => {
   for (const propriete of ['transform3d', 'scene3d', 'animations', 'manualKeyframeTracks', 'timelines', 'reactions', 'numberOfFixedChildren', 'overflowDirection']) {
     const node = frameParDefaut();
