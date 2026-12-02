@@ -206,7 +206,7 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
   - Commandes : `npm run test:paquet -- socle`, `npm run test:paquet -- exporter`.
   - Dépend de : 4.1. Agent : `implementeur`.
 
-- [ ] 4.3 Exposition sur plusieurs niveaux (§2.5, « Une propriété de pièce peut elle-même porter `source` »).
+- [x] 4.3 Exposition sur plusieurs niveaux (§2.5, « Une propriété de pièce peut elle-même porter `source` »). (a0d4f4fe)
   - Objectif : l'hôte présente aussi les props qu'une pièce exposée tient de ses propres instances exposées, comme Figma les montre. Chaque prop de la chaîne porte sa `source` relative à son propriétaire, et la résolution remonte de propriétaire en propriétaire. 4.2 ne lit que le modèle propre de la pièce posée, constat du lot 5.2c sur les dessins `trois-niveaux` et `source-deux-niveaux`.
   - Fichiers : `packages/plugin-socle/src/composant/contract/propertySurface.ts`, `proprietesDesPieces.ts`.
   - Tests d'abord : un hôte qui expose une pièce, qui expose elle-même une pièce, publie la prop terminale avec une `source` vers la pièce, dont la prop porte une `source` vers la pièce intérieure ; une boucle de sources est refusée.
@@ -283,7 +283,7 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
   - [x] 5.11a Contours et ombres (842ca002) : chaque côté lié publié, perte nommant `strokeWeight` ou le côté pour une valeur non liée, sans largeur inventée ; couleur d'ombre absente, une perte par style.
   - [x] 5.11b Modes forcés (1a169470) : perte de `explicitVariableModes` quand une variable liée sous le calque, dans une variante atteinte, appartient à la collection forcée ; aucune perte sans variable liée.
   - [x] 5.11c Transformations et types de nœuds (658da260) : `relativeTransform` en miroir ou cisaillé, `scaleFactor` différent de 1, proportions d'une contrainte `scale`, `TEXT_PATH`, `TRANSFORM_GROUP`.
-  - [ ] 5.11d Effets : bruit, texture, flou progressif (`NoiseEffect`, `TextureEffect`, `blurType`).
+  - [x] 5.11d Effets : bruit, texture, flou progressif (`NoiseEffect`, `TextureEffect`, `blurType`), verre et shader. (b628b267)
   - [ ] 5.11e Grilles : `layoutGrids` et contrainte d'enfant relative aux colonnes.
   - [ ] 5.11f Données 3D et temporelles : `transform3d`, `scene3d`, `animations`, `manualKeyframeTracks`, `timelines`, `reactions`, `numberOfFixedChildren`.
 - [ ] 5.12 (attend 1.6). L'Exporter lit les champs que Figma dit surchargés pour une valeur imposée égale à celle de la variante citée. La case se détaille ou se retire après 1.6.
