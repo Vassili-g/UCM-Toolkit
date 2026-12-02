@@ -198,7 +198,7 @@ string, `INSTANCE_SWAP` → `instance-swap`, `SLOT` → `slot`.
 et la cible native (`visible`, `characters`, `mainComponent`). Chaque
 `variants[].bindings` référence cette définition et conserve le `nodeId` exact
 du calque dans ce variant. Les internes d'une dépendance composée restent dans
-son contrat. Le moteur 14.0 lit les propriétés propres du Component ou du
+son contrat. Le moteur lit les propriétés propres du Component ou du
 Component Set sélectionné, puis celles de chaque instance exposée de ses
 variants. Les props propres gardent leur clé. Les instances exposées se lisent
 dans l'ordre de l'arbre publié : la première qui présente une clé la garde, et
