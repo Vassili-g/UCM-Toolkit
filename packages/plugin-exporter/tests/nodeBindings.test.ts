@@ -148,7 +148,7 @@ test('sans auto layout, gap et paddings sont dits inapplicables, pas non reliés
   assert.ok(!warnings[0].includes('aucune variable'));
 });
 
-test('un radius reste exporté sur un calque sans auto layout', async () => {
+test('un radius reste exporté sur un layer sans auto layout', async () => {
   const node = {
     type: 'FRAME',
     name: 'Carte',
@@ -483,7 +483,7 @@ const calqueAttenue = (opacity: number | undefined, lie = false) => ({
 }) as unknown as SceneNode;
 
 const OPACITE_DU_CALQUE = 'Layer « Overlay », opacity : aucune variable associée. '
-  + "Le contrat ne transmettra pas l'opacité de ce calque. "
+  + "Le contrat ne transmettra pas l'opacité de ce layer. "
   + 'Reliez opacity à une variable, puis réexportez.';
 
 test('une opacité reliée à une variable publie sa référence, sans un mot', async () => {
@@ -497,7 +497,7 @@ test('une opacité reliée à une variable publie sa référence, sans un mot', 
   assert.deepEqual(warnings, []);
 });
 
-test('un calque opaque sans variable ne publie rien et ne dit rien', async () => {
+test('un layer opaque sans variable ne publie rien et ne dit rien', async () => {
   const warnings: string[] = [];
   assert.equal(await resolveOpacity(calqueAttenue(1), resolverFor({}), warnings), null);
   assert.deepEqual(warnings, []);

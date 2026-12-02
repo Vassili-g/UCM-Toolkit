@@ -33,14 +33,14 @@ function iconSlot(layer: IconLayerSummary, warnings: string[]): string | undefin
   pousserSansNode(warnings, `Icône « ${layer.figmaLayer} »`, layer.slots.length === 1
     ? {
       famille: 'imbriques',
-      manque: `le calque n’est pas placé directement dans le cadre en auto layout qui porte le `
+      manque: `le layer n’est pas placé directement dans l’auto layout frame qui porte le `
         + `gap et le padding.`,
       impact: `Le développeur ne saura pas où l’afficher.`,
       action: `Déplacez-le dans ce cadre, puis réexportez.`,
     }
     : {
       famille: 'imbriques',
-      manque: `le calque n’occupe pas la même place selon les variants `
+      manque: `le layer n’occupe pas la même place selon les variants `
         + `(${listValues(layer.slots, 'aucune')}).`,
       impact: `Le développeur ne saura pas où l’afficher.`,
       action: `Placez-le au même rang dans tous les variants, puis réexportez.`,
@@ -66,7 +66,7 @@ function iconSize(layer: IconLayerSummary, warnings: string[]): string | undefin
     famille: 'imbriques',
     manque: `sa taille change selon les variants (${listValues(layer.sizes, 'aucune')}).`,
     impact: `Le développeur ne saura pas à quelle taille l’afficher.`,
-    action: `Reliez width et height à la même variable dans tous les variants où le calque `
+    action: `Reliez width et height à la même variable dans tous les variants où le layer `
       + `existe, puis réexportez.`,
   });
   return undefined;
@@ -98,16 +98,16 @@ export function mergeIconRules(
     if (!layer) {
       pousserSansNode(warnings, `Règle @icons « ${rule.iconName} »`, {
         famille: 'regles',
-        manque: 'aucun calque de ce nom dans le composant.',
+        manque: 'aucun layer de ce nom dans le composant.',
         impact: 'Cette icône ne sera pas décrite dans le contrat.',
-        action: 'Vérifiez l’orthographe dans le calque « icon » de la règle, puis réexportez.',
+        action: 'Vérifiez l’orthographe dans le layer « icon » de la règle, puis réexportez.',
       });
       continue;
     }
     if (layer.maximumOccurrences > 1) {
       pousserSansNode(warnings, `Règle @icons « ${rule.iconName} »`, {
         famille: 'imbriques',
-        manque: `jusqu’à ${layer.maximumOccurrences} calques portent ce nom dans un même `
+        manque: `jusqu’à ${layer.maximumOccurrences} layers portent ce nom dans un même `
           + `variant.`,
         impact: `La règle est ignorée.`,
         action: `Donnez-leur des noms distincts, puis réexportez.`,
@@ -117,10 +117,10 @@ export function mergeIconRules(
     if (icons.has(key)) {
       pousserSansNode(warnings, `Règle @icons « ${rule.iconName} »`, {
         famille: 'regles',
-        manque: `une autre règle vise déjà un calque au nom équivalent (majuscules et tirets `
+        manque: `une autre règle vise déjà un layer au nom équivalent (majuscules et tirets `
           + `ignorés).`,
         impact: `Cette règle en double n’est pas exportée.`,
-        action: `Renommez l'un des deux calques ou supprimez la règle en double, puis `
+        action: `Renommez l'un des deux layers ou supprimez la règle en double, puis `
           + `réexportez.`,
       });
       continue;
@@ -169,10 +169,10 @@ export function mergeIconRules(
       if (nativeSwap?.type !== 'instance-swap') {
         pousserSansNode(warnings, `Icône « ${rule.iconName} »`, {
           famille: 'imbriques',
-          manque: `son calque est relié à « ${swapProp} », mais le contrat ne publie aucune `
+          manque: `son layer est relié à « ${swapProp} », mais le contrat ne publie aucune `
             + `propriété de remplacement d’instance de ce nom.`,
           impact: `Le développeur ne pourra pas la remplacer.`,
-          action: `Reliez le calque à une propriété de remplacement d’instance du composant, puis réexportez.`,
+          action: `Reliez le layer à une propriété de remplacement d’instance du composant, puis réexportez.`,
         });
         continue;
       }

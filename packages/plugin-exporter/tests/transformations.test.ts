@@ -52,7 +52,7 @@ test('un relativeTransform en miroir reçoit une perte nommant relativeTransform
   const pertes = pertesDe(contrat15, 'relativeTransform');
   assert.equal(pertes.length, 1, 'une classe regroupée');
   assert.equal(pertes[0].code, PERTE);
-  assert.match(pertes[0].message, /^relativeTransform manque à l'adresse \["enfant"\]/);
+  assert.match(pertes[0].message, /^miroir ou inclinaison n’est pas transmis au chemin du layer \["enfant"\]/);
   assert.equal(contrat15.meta.coverage.portable, 'partial');
 });
 
@@ -62,7 +62,7 @@ test('un relativeTransform cisaillé reçoit une perte nommant relativeTransform
   const { contrat15 } = await assemblerEnVerifiant(doc, 'cisaillement');
   const pertes = pertesDe(contrat15, 'relativeTransform');
   assert.equal(pertes.length, 1);
-  assert.match(pertes[0].message, /^relativeTransform manque à l'adresse \["enfant"\]/);
+  assert.match(pertes[0].message, /^miroir ou inclinaison n’est pas transmis au chemin du layer \["enfant"\]/);
 });
 
 test('une rotation, l’identité ou l’absence de relativeTransform n’avertit pas', async () => {
@@ -76,13 +76,13 @@ test('une rotation, l’identité ou l’absence de relativeTransform n’averti
 
 // ---- scaleFactor ------------------------------------------------------------------------------------------------------------------------
 
-test('un scaleFactor différent de 1 sur un calque de la pièce reçoit une perte nommant scaleFactor', async () => {
+test('un scaleFactor différent de 1 sur un layer de la pièce reçoit une perte nommant scaleFactor', async () => {
   const doc = dessinerLaboratoire('contours');
   poserSousLesVariantes(doc, 'FRAME', { scaleFactor: 2 });
-  const { contrat15 } = await assemblerEnVerifiant(doc, 'scaleFactor sur un calque');
+  const { contrat15 } = await assemblerEnVerifiant(doc, 'scaleFactor sur un layer');
   const pertes = pertesDe(contrat15, 'scaleFactor');
   assert.equal(pertes.length, 1);
-  assert.match(pertes[0].message, /^scaleFactor manque à l'adresse \["enfant"\]/);
+  assert.match(pertes[0].message, /^mise à l’échelle n’est pas transmis au chemin du layer \["enfant"\]/);
 });
 
 test('un scaleFactor différent de 1 sur une occurrence reçoit une perte à son renvoi, et seulement à celui-là', async () => {
@@ -93,7 +93,7 @@ test('un scaleFactor différent de 1 sur une occurrence reçoit une perte à son
   assert.equal(pertes.length, 1, JSON.stringify(pertes));
   assert.match(pertes[0].contractPath ?? '', /^variants\[\d+\]\.pieces\[\d+\]$/);
   assert.equal(pertes[0].code, PERTE);
-  assert.match(pertes[0].message, /^scaleFactor manque à l'adresse \[\]/);
+  assert.match(pertes[0].message, /^mise à l’échelle n’est pas transmis au chemin du layer \[\]/);
 });
 
 test('un scaleFactor de 1 n’avertit pas', async () => {
@@ -113,7 +113,7 @@ test('une contrainte scale d’un enfant de cadre libre reçoit une perte nomman
   const { contrat15 } = await assemblerEnVerifiant(doc, 'contrainte scale');
   const pertes = pertesDe(contrat15, 'constraints');
   assert.equal(pertes.length, 1);
-  assert.match(pertes[0].message, /^constraints manque à l'adresse \["enfant"\]/);
+  assert.match(pertes[0].message, /^Constraints n’est pas transmis au chemin du layer \["enfant"\]/);
   assert.match(pertes[0].message, /proportions/);
 });
 
@@ -147,10 +147,12 @@ test('un nœud TEXT_PATH reçoit une perte qui nomme TEXT_PATH, vectorPaths et t
   const doc = dessinerLaboratoire('contours');
   poserSousLesVariantes(doc, 'TEXT_PATH', TEXTE_SUR_TRACE);
   const { contrat15 } = await assemblerEnVerifiant(doc, 'texte sur un tracé');
-  const pertes = diagnosticsDe(contrat15).filter((perte) => dansLaPiece(perte) && nomme('TEXT_PATH')(perte));
+  const pertes = diagnosticsDe(contrat15).filter((perte) => dansLaPiece(perte) && aLaPropriete('vectorPaths')(perte));
   assert.equal(pertes.length, 1);
   assert.equal(pertes[0].code, PERTE);
-  assert.ok(nomme('vectorPaths')(pertes[0]) && nomme('textPathStartData')(pertes[0]));
+  assert.equal(pertes[0].figma?.property, 'vectorPaths');
+  assert.match(pertes[0].message, /text on path/);
+  assert.doesNotMatch(pertes[0].message, /TEXT_PATH|vectorPaths|textPathStartData/);
   assert.match(pertes[0].message, /\["enfant"\]/);
 });
 
@@ -161,7 +163,7 @@ test('un nœud TRANSFORM_GROUP reçoit une perte qui nomme transformModifiers', 
   const pertes = pertesDe(contrat15, 'transformModifiers');
   assert.equal(pertes.length, 1);
   assert.equal(pertes[0].code, PERTE);
-  assert.match(pertes[0].message, /^transformModifiers manque à l'adresse \["enfant"\]/);
+  assert.match(pertes[0].message, /^répétition linéaire ou radiale n’est pas transmis au chemin du layer \["enfant"\]/);
   assert.match(pertes[0].message, /répétition/);
 });
 
@@ -191,7 +193,7 @@ for (const [propriete, { type, props }] of Object.entries(CALQUES_PAR_PROPRIETE)
     const doc = dessinerLaboratoire('contours');
     poserSousLesVariantes(doc, type, props);
     const { contrat15 } = await assemblerEnVerifiant(doc, `calque avec ${propriete}`);
-    const pertes = diagnosticsDe(contrat15).filter((perte) => dansLaPiece(perte) && (aLaPropriete(propriete)(perte) || nomme(propriete)(perte)));
+    const pertes = diagnosticsDe(contrat15).filter((perte) => dansLaPiece(perte) && (aLaPropriete(propriete === 'textPathStartData' ? 'vectorPaths' : propriete)(perte)));
     assert.ok(pertes.length >= 1, `une perte nomme ${propriete}`);
     assert.ok(pertes.every((perte) => perte.code === PERTE));
     assert.equal(contrat15.meta.coverage.portable, 'partial');

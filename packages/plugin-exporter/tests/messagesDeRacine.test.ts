@@ -128,7 +128,7 @@ test('sans déclaration, chaque racine garde son message et son nom', async () =
   assert.ok(lignes[1].startsWith('Layer « Narrow » : il fixe min width sans variable Figma.'));
 });
 
-test('un calque qui n’est pas une racine déclarée garde son message et son nom', async () => {
+test('un layer qui n’est pas une racine déclarée garde son message et son nom', async () => {
   const declaree = racine('Wide', { minWidth: 32 });
   const etrangere = racine('Narrow', { minWidth: 32 });
   const canal: string[] = [];
@@ -142,7 +142,7 @@ test('un calque qui n’est pas une racine déclarée garde son message et son n
   assert.ok(lignes.some((ligne) => ligne.startsWith('Layer « Narrow » : il fixe min width')));
 });
 
-test('une ombre sans style d’effets sur les racines donne une ligne, sans nom de calque', async () => {
+test('une ombre sans style d’effets sur les racines donne une ligne, sans nom de layer', async () => {
   const racines = ['Wide', 'Narrow'].map((nom) => racine(nom, { effects: [ombre] }));
   const canal: string[] = [];
   declarerLesRacinesDeVariants(canal, racines);
@@ -190,9 +190,9 @@ const PROPRIETES_SANS_CHAMP: Array<[string, Record<string, unknown>, {
       + 'puis réexportez.',
   }],
   ['blend mode', { blendMode: 'MULTIPLY' }, {
-    titre: 'blend mode : ce mode de fusion n’est pas pris en charge.',
-    impact: 'Le contrat ne transmettra pas le mode de fusion des variants concernés.',
-    action: 'Si ce mode de fusion est nécessaire, signalez cette limite au mainteneur du '
+    titre: 'blend mode : ce blend mode n’est pas pris en charge.',
+    impact: 'Le contrat ne transmettra pas le blend mode des variants concernés.',
+    action: 'Si ce blend mode est nécessaire, signalez cette limite au mainteneur du '
       + 'plugin. Sinon, choisissez « Normal » dans chaque variant concerné, puis réexportez.',
   }],
   ['mask', { isMask: true }, {
@@ -225,7 +225,7 @@ for (const [nom, reglage, attendu] of PROPRIETES_SANS_CHAMP) {
     assert.equal(canal.filter((message) => message.startsWith('Layer «')).length, 0);
   });
 
-  test(`un calque qui n’est pas une racine garde son message au ${nom}`, async () => {
+  test(`un layer qui n’est pas une racine garde son message au ${nom}`, async () => {
     const seule = racine('Wide', reglage);
     const canal: string[] = [];
 
@@ -258,7 +258,7 @@ test('trois racines atténuées sans variable donnent une ligne à trois cibles'
   );
 });
 
-test('un gap sans variable sur les racines donne une ligne, sans nom de calque', async () => {
+test('un gap sans variable sur les racines donne une ligne, sans nom de layer', async () => {
   const racines = ['Wide', 'Narrow'].map((nom) => racine(nom, { itemSpacing: 8 }));
   const canal: string[] = [];
   declarerLesRacinesDeVariants(canal, racines);
@@ -321,7 +321,7 @@ test('trois racines au stroke weight sans variable donnent une ligne à trois ci
   );
 });
 
-test('un composant seul garde le nom de son calque sur le stroke weight', async () => {
+test('un composant seul garde le nom de son layer sur le stroke weight', async () => {
   const seul = racineAuContour('Wide');
   const canal: string[] = [];
 
@@ -363,8 +363,8 @@ test('trois racines sans auto layout donnent une ligne à trois cibles, disposit
 
   const disposition = {
     titre: 'Variants sans auto layout.',
-    impact: 'Leurs calques ne se déplaceront pas automatiquement lorsque le contenu '
-      + 'd’un calque voisin grandit.',
+    impact: 'Leurs layers ne se déplaceront pas automatiquement lorsque le contenu '
+      + 'd’un layer voisin grandit.',
     action: 'Si la disposition doit s’adapter au contenu, configurez un auto layout dans '
       + 'chaque variant concerné, puis réexportez.',
   };
@@ -548,7 +548,7 @@ test('trois racines à l’alignement d’auto layout illisible donnent une lign
 
   uneLignePourTrois(canal, racines, {
     titre: "auto layout : l'alignement ne peut pas être lu.",
-    impact: "Le contrat ne transmettra pas l'alignement des calques dans les variants concernés.",
+    impact: "Le contrat ne transmettra pas l'alignement des layers dans les variants concernés.",
     action: "Définissez de nouveau l'alignement sur les deux axes dans chaque variant "
       + 'concerné, puis réexportez.',
   });
@@ -593,7 +593,7 @@ function racineAuLibelle(nom: string, libelle: Record<string, unknown>): Compone
 
 const ALIGNEMENT_DU_LIBELLE = {
   titre: "Layer « Label » : son alignement dans l'auto layout ne peut pas être lu.",
-  impact: 'Le contrat ne précisera pas comment aligner ce calque dans les variants concernés.',
+  impact: 'Le contrat ne précisera pas comment aligner ce layer dans les variants concernés.',
   action: "Définissez de nouveau son alignement dans l'auto layout de chaque variant "
     + 'concerné, puis réexportez.',
 };
@@ -636,7 +636,7 @@ test('un enfant au layout grow hors menu sous trois racines donne une ligne', as
 
   const etirement = {
     titre: "Layer « Label » : son réglage d'étirement n'est pas pris en charge.",
-    impact: "Le contrat ne précisera pas si ce calque doit occuper l'espace disponible.",
+    impact: "Le contrat ne précisera pas si ce layer doit occuper l'espace disponible.",
     action: 'Choisissez Fill ou Fixed pour sa largeur dans un auto layout horizontal, ou pour '
       + 'sa hauteur dans un auto layout vertical, puis réexportez.',
   };

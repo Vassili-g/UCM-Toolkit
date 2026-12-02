@@ -29,7 +29,7 @@ const aLaPropriete = (propriete: string) => (diagnostic: ContractDiagnostic) => 
 
 // ---- Pertes de maître : un mock de 90 variantes sans largeur de contour --------------------------------------------------------
 
-test('90 variantes sans largeur de contour publient une seule perte regroupée, au tableau de la pièce', async () => {
+test('90 variantes sans largeur de stroke publient une seule perte regroupée, au tableau de la pièce', async () => {
   const doc = dessinerUnePieceALargeurAbsente(90);
   const { contrat15 } = await assembler(doc, 'pièce de 90 variantes');
   const pertes = diagnosticsDe(contrat15).filter(aLaPropriete('strokeWeight'));
@@ -38,7 +38,7 @@ test('90 variantes sans largeur de contour publient une seule perte regroupée, 
   assert.equal(perte.code, PERTE);
   assert.equal(perte.contractPath, 'pieces.Cellule.variants');
   assert.deepEqual(perte.slotPath, ['cadre']);
-  assert.match(perte.message, /^strokeWeight manque à l'adresse \["cadre"\]\./);
+  assert.match(perte.message, /^stroke weight n’est pas transmis au chemin du layer \["cadre"\]\./);
   assert.match(perte.message, / Dans 90 variantes\.$/);
   assert.equal(contrat15.meta.coverage.portable, 'partial');
   assert.deepEqual(constatsNonCouverts(doc, contrat15), []);
@@ -58,7 +58,7 @@ test('une perte qui dépend de la valeur reste par variante : les variantes lié
   assert.deepEqual(constatsNonCouverts(doc, contrat15), []);
 });
 
-test('l’hôte ne publie pas la perte d’un calque de sa pièce : la pièce l’a déjà', async () => {
+test('l’hôte ne publie pas la perte d’un layer de sa pièce : la pièce l’a déjà', async () => {
   const { contrat15 } = await assembler(dessinerUnePieceALargeurAbsente(3), 'pièce de 3 variantes');
   const duCadre = diagnosticsDe(contrat15).filter((perte) => /stroke weight|strokeWeight/.test(perte.message));
   assert.deepEqual(duCadre.map((perte) => perte.contractPath), ['pieces.Cellule.variants']);
@@ -74,13 +74,13 @@ test('une occurrence qui garde la largeur de sa variante ne reçoit aucune perte
 
   const modifie = dessinerUnePieceALargeurAbsente(3);
   calqueDe(modifie, idDeCopie('pose', 'contour-0')).props.strokeWeight = 5;
-  const { contrat15 } = await assembler(modifie, 'occurrence à contour changé');
+  const { contrat15 } = await assembler(modifie, 'occurrence à stroke changé');
   const deLOccurrence = diagnosticsDe(contrat15).filter((perte) => /\.pieces\[/.test(perte.contractPath ?? ''));
   assert.equal(deLOccurrence.length, 1);
   assert.equal(deLOccurrence[0].contractPath, 'variants[0].pieces[0]');
   assert.equal(deLOccurrence[0].figma?.property, 'strokeWeight');
-  assert.match(deLOccurrence[0].message, /^strokeWeight manque à l'adresse \["cadre"\]\./);
-  assert.equal(deLOccurrence[0].slotPath, undefined, 'une perte d’occurrence ne se regroupe pas');
+  assert.match(deLOccurrence[0].message, /^stroke weight n’est pas transmis au chemin du layer \["cadre"\]\./);
+  assert.equal(deLOccurrence[0].slotPath, undefined, 'une perte d’instance ne se regroupe pas');
   assert.deepEqual(constatsNonCouverts(modifie, contrat15), []);
 });
 
@@ -89,8 +89,8 @@ test('un `SLOT` de pièce rempli par l’hôte a sa perte, au renvoi', async () 
   const { contrat15 } = await assembler(doc, 'slot-piece');
   const pertes = diagnosticsDe(contrat15).filter((perte) => perte.contractPath === 'variants[0].pieces[0]');
   assert.equal(pertes.length, 1);
-  assert.match(pertes[0].message, /SLOT/);
-  assert.match(pertes[0].message, /Ajout/);
+  assert.match(pertes[0].message, /slot/);
+  assert.match(pertes[0].message, /ajoutez/);
   assert.deepEqual(constatsNonCouverts(doc, contrat15), []);
 });
 
@@ -99,7 +99,7 @@ test('un mode forcé efficace a sa perte, un mode forcé inerte n’en a aucune'
   const { contrat15 } = await assembler(efficace, 'mode-efficace');
   const pertes = diagnosticsDe(contrat15).filter(aLaPropriete('explicitVariableModes'));
   assert.deepEqual(pertes.map((perte) => perte.contractPath), ['variants[1].pieces[0]']);
-  assert.match(pertes[0].message, /explicitVariableModes/);
+  assert.match(pertes[0].message, /mode de variables/);
   assert.deepEqual(constatsNonCouverts(efficace, contrat15), []);
 
   const inerte = dessinerLaboratoire('mode-inerte');
@@ -114,7 +114,7 @@ test('une couleur posée sans variable dans une dépendance reçoit une perte no
   calqueDe(doc, idDeCopie('pose', 'glyphe-0')).props.fills = [libre];
   calqueDe(doc, 'glyphe-0').props.fills = [libre];
   const { contrat15 } = await assembler(doc, 'glyphe repeint à la main');
-  const surcharges = diagnosticsDe(contrat15).filter((perte) => /surcharge/.test(perte.message));
+  const surcharges = diagnosticsDe(contrat15).filter((perte) => /composant référencé.*couleur sans variable/.test(perte.message));
   assert.ok(surcharges.length >= 1, 'au moins une surcharge de peinture est dite');
   assert.ok(surcharges.every((perte) => perte.code === PERTE && perte.contractPath !== undefined));
 });
@@ -139,7 +139,7 @@ test('une exposition partielle reçoit la perte L6, à sa propriété', async ()
   assert.ok(perte);
   assert.equal(perte.code, PERTE);
   const dansLaPiece = await assembler(dessinerLaboratoire('exposition-interieure'), 'exposition-interieure');
-  assert.ok(diagnosticsDe(dansLaPiece.contrat15).some(({ contractPath }) => contractPath === 'pieces.Cellule.props.voir'), 'L6 d’une pièce, à la propriété de la pièce');
+  assert.ok(diagnosticsDe(dansLaPiece.contrat15).some(({ contractPath }) => contractPath === 'pieces.Cellule.props.voir'), 'L6 d’un composant interne, à la propriété du composant interne');
 });
 
 test('une valeur préférée d’échange exposé qui désigne une pièce reçoit sa perte, et la pièce posée par échange reçoit un renvoi sans perte', async () => {
@@ -152,7 +152,7 @@ test('une valeur préférée d’échange exposé qui désigne une pièce reçoi
 
   const posee = dessinerLaboratoire('echange-piece');
   const { contrat15: sansValeurPreferee } = await assembler(posee, 'echange-piece');
-  assert.deepEqual(diagnosticsDe(sansValeurPreferee).filter(({ contractPath }) => /\.pieces\[/.test(contractPath ?? '')), [], 'le renvoi de la pièce échangée n’a aucune perte');
+  assert.deepEqual(diagnosticsDe(sansValeurPreferee).filter(({ contractPath }) => /\.pieces\[/.test(contractPath ?? '')), [], 'le renvoi du composant interne échangée n’a aucune perte');
   assert.equal(diagnosticsDe(sansValeurPreferee).some(({ contractPath }) => contractPath === 'props.motif'), false);
 });
 
@@ -164,7 +164,7 @@ test('F10 : un échange que l’export ne sait pas nommer manque à `values`, et
   assert.equal(renvoi.values?.motif, undefined, 'la clé de l’échange est absente');
   const pertes = diagnosticsDe(contrat15).filter(({ contractPath }) => contractPath === 'variants[0].pieces[0]');
   assert.equal(pertes.length, 1);
-  assert.match(pertes[0].message, /INSTANCE_SWAP/);
+  assert.match(pertes[0].message, /l’échange/);
   assert.equal(contrat15.meta.coverage.portable, 'partial');
 });
 
@@ -182,7 +182,7 @@ for (const dessin of ['selection-absente', 'selection-double', 'selection-double
   });
 }
 
-test('appariement : deux calques frères de même nom portent la perte d’appariement, au renvoi', async () => {
+test('appariement : deux layers frères de même nom portent la perte d’appariement, au renvoi', async () => {
   const doc = dessinerLaboratoire('appariement');
   const { contrat15 } = await assembler(doc, 'appariement');
   const pertes = diagnosticsDe(contrat15).filter(({ code }) => code === CODE_APPARIEMENT_AMBIGU);
@@ -199,7 +199,7 @@ test('une perte regroupée au tableau d’une pièce, dite à l’adresse d’un
   let dePiece = 0;
   for (const contrat of contrats) {
     for (const diagnostic of diagnosticsDe(contrat)) {
-      if (/^pieces\.[^.]+\.variants$/.test(diagnostic.contractPath ?? '') && / Dans \d+ variantes\.$/.test(diagnostic.message) && /à l'adresse \[/.test(diagnostic.message)) {
+      if (/^pieces\.[^.]+\.variants$/.test(diagnostic.contractPath ?? '') && / Dans \d+ variantes\.$/.test(diagnostic.message) && /au chemin du layer \[/.test(diagnostic.message)) {
         regroupees += 1;
         assert.ok(Array.isArray(diagnostic.slotPath) && diagnostic.slotPath.length > 0, `perte regroupée sans slotPath : ${diagnostic.message}`);
       }
@@ -207,7 +207,7 @@ test('une perte regroupée au tableau d’une pièce, dite à l’adresse d’un
     }
   }
   assert.ok(regroupees > 0, 'au moins une perte regroupée est jugée');
-  assert.ok(dePiece > 0, 'au moins une perte de pièce porte son contractPath');
+  assert.ok(dePiece > 0, 'au moins une perte de composant interne porte son contractPath');
 });
 
 // ---- Les dessins invalides en 15.0 faute de ces pertes ---------------------------------------------------------------------------
@@ -236,9 +236,9 @@ test('une source vers une dépendance reste relative', async () => {
 test('le rôle contradictoire d’une couleur d’aperçu ne se publie pas, ni celui du relevé de l’hôte qui traverse la pièce', async () => {
   const { contrat15, contrat } = await assembler(dessinerLaboratoire('apercu'), 'apercu');
   const dePiece = (contrat.meta.diagnostics as ContractDiagnostic[]).filter(({ message }) => /peint (un|ici le rôle)/.test(message));
-  assert.ok(dePiece.length >= 1, 'la pièce dit les siens');
+  assert.ok(dePiece.length >= 1, 'le composant interne dit les siens');
   const hote = diagnosticsDe(contrat15).filter(({ contractPath, message }) => !(contractPath ?? '').startsWith('pieces.') && /peint (un|ici le rôle)/.test(message));
-  assert.deepEqual(hote, [], 'l’hôte n’en publie aucun : ses calques ne sont pas ceux de la pièce');
+  assert.deepEqual(hote, [], 'l’hôte n’en publie aucun : ses layers ne sont pas ceux du composant interne');
 });
 
 test('la publication relue après l’assemblage est identique à celle d’avant, et le contrat publié est le contrat assemblé', async () => {

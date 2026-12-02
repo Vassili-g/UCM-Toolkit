@@ -722,9 +722,9 @@ async function calculerUnProprietaire(
       {
         famille: 'imbriques',
         manque: `il contient le composant « ${dependency.component} », mais le contrat ne `
-          + `décrit ce calque nulle part.`,
+          + `décrit ce layer nulle part.`,
         impact: `Le développeur ne rendra pas « ${dependency.component} » dans ce composant.`,
-        action: `Placez ce calque dans le cadre en auto layout qui porte le gap et le padding, puis `
+        action: `Placez ce layer dans l’auto layout frame qui porte le gap et le padding, puis `
           + `réexportez.`,
       },
     );
@@ -840,16 +840,16 @@ async function calculerUnProprietaire(
           const message = pousserSansNode(warnings, sujetDeLIcone, paths.length === 0
             ? {
               famille: 'imbriques',
-              manque: 'le contrat ne décrit pas son calque dans ce variant.',
+              manque: 'le contrat ne décrit pas son layer dans ce variant.',
               impact: 'Le développeur ne saura pas où la placer et ne la rendra pas.',
-              action: 'Rendez son calque visible et placez-le dans le cadre en auto layout qui porte '
+              action: 'Rendez son layer visible et placez-le dans l’auto layout frame qui porte '
                 + 'le gap et le padding, puis réexportez.',
             }
             : {
               famille: 'imbriques',
-              manque: 'plusieurs calques de ce variant portent ce nom.',
+              manque: 'plusieurs layers de ce variant portent ce nom.',
               impact: 'Le développeur ne saura pas lequel est l’icône.',
-              action: 'Donnez un nom distinct à chaque calque, puis réexportez.',
+              action: 'Donnez un nom distinct à chaque layer, puis réexportez.',
             });
           projectionWarnings.push(message);
         }

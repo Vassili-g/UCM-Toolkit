@@ -133,9 +133,9 @@ test('une extension d’une collection de bibliothèque est nommée une fois par
   const { tokens, warnings } = await exporter([couleur, marque, sousMarque], variables);
 
   assert.deepEqual(warnings, [
-    'Collections « Marque B » et « Sous Marque » : elles étendent une collection d’une bibliothèque. '
+    'Collections « Marque B » et « Sous Marque » : elles étendent une collection d’une library. '
       + 'Les valeurs modifiées dans ces collections étendues ne seront pas exportées. Créez les collections étendues dans le fichier de la '
-      + 'bibliothèque, puis réexportez depuis ce fichier.',
+      + 'library, puis réexportez depuis ce fichier.',
   ]);
   assert.deepEqual(tokens.$extensions['com.ucm.axes'], { color: { modes: ['light', 'dark'], default: 'light' } });
 });
@@ -237,7 +237,7 @@ test('le résumé des tokens compte une fois une variable héritée par une exte
   };
   try {
     assert.equal(variables.length, 2);
-    assert.equal((await etatDesTokensDuFichier()).resume, '3 collections · 2 variables · 2 modes');
+    assert.equal((await etatDesTokensDuFichier()).resume, '3 collections, 2 variables, 2 modes');
   } finally {
     (globalThis as { figma?: unknown }).figma = precedent;
   }

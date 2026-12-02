@@ -163,7 +163,7 @@ test('un imbriqué sans règles donne un point qui nomme les deux composants', (
   assert.deepEqual(point.elements, ['size', 'label']);
   assert.equal(
     point.impact,
-    'Le contrat de « Exemple » décrit les calques de « Button » sans indiquer '
+    'Le contrat de « Exemple » décrit les layers de « Button » sans indiquer '
     + 'qu’il faut réutiliser ce composant.',
   );
   assert.equal(
@@ -174,7 +174,7 @@ test('un imbriqué sans règles donne un point qui nomme les deux composants', (
   assert.deepEqual(nodeIds, [bouton.id]);
 });
 
-test('chaque imbriqué sans règles a son propre point, dans l’ordre des calques', () => {
+test('chaque imbriqué sans règles a son propre point, dans l’ordre des layers', () => {
   const bouton = node('INSTANCE', 'Action', []);
   const icone = node('INSTANCE', 'Glyphe', []);
   const second = node('INSTANCE', 'Autre action', []);
@@ -300,7 +300,7 @@ test('un imbriqué tout en tracés qui abrite une dépendance garde son point', 
   ]);
 });
 
-test('un imbriqué rangé sous un calque masqué ne demande aucun geste', () => {
+test('un imbriqué rangé sous un layer masqué ne demande aucun geste', () => {
   const bouton = node('INSTANCE', 'Action', []);
   const racine = node('COMPONENT', 'Exemple', [node('FRAME', 'Masqué', [bouton], { visible: false })]);
 
@@ -316,8 +316,8 @@ test('un imbriqué venu d’une bibliothèque renvoie au fichier de cette biblio
 
   assert.equal(
     point.action,
-    'Dans le fichier de la bibliothèque, créez et complétez les règles de « Alert ». '
-    + 'Republiez la bibliothèque, puis relancez l’analyse de « Exemple ».',
+    'Dans le fichier de la library, créez et complétez les règles de « Alert ». '
+    + 'Republiez la library, puis relancez l’analyse de « Exemple ».',
   );
 });
 

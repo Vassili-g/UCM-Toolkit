@@ -74,7 +74,7 @@ test('aucun avertissement de @default n’emploie le vocabulaire du code', () =>
   mergeEnumDefaults(props, { couleur: 'primary' }, warnings);
   mergeEnumDefaults(props, { color: 'tertiary' }, warnings);
 
-  const texte = warnings.join('\n').replace(/calque « prop »/g, '');
+  const texte = warnings.join('\n').replace(/layer « prop »/g, '');
   assert.doesNotMatch(texte, /\bprops?\b/i);
   assert.doesNotMatch(texte, /\benums?\b/i);
 });

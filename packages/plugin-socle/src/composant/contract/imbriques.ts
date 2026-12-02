@@ -350,13 +350,13 @@ export function pointsDesImbriques(
           ? `Le composant « ${parent} » intègre « ${nom} », qui n’a pas ses règles d’usage.`
           : `Le composant « ${parent} » intègre « ${nom} », ${compte} :`,
         ...(cles.length > 0 ? { elements: [...cles] } : {}),
-        impact: `Le contrat de « ${parent} » décrit les calques de « ${nom} » sans indiquer `
+        impact: `Le contrat de « ${parent} » décrit les layers de « ${nom} » sans indiquer `
           + `qu’il faut réutiliser ce composant.`,
         // Un composant venu d'une bibliothèque ne peut pas recevoir son conteneur
         // ici : le geste demandé serait impossible à faire dans ce fichier.
         action: distant
-          ? `Dans le fichier de la bibliothèque, créez et complétez les règles de « ${nom} ». `
-            + `Republiez la bibliothèque, puis relancez l’analyse de « ${parent} ».`
+          ? `Dans le fichier de la library, créez et complétez les règles de « ${nom} ». `
+            + `Republiez la library, puis relancez l’analyse de « ${parent} ».`
           : `Sélectionnez le composant principal « ${nom} », puis créez et complétez ses règles `
             + `d’usage. Relancez ensuite l’analyse de « ${parent} ».`,
       },

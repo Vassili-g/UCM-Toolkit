@@ -191,8 +191,8 @@ function proprietesNonPortees(node: SceneNode): ProprieteNonPortee[] {
     if (peintures === null) {
       relevees.push({
         champ: libelle,
-        manque: `les différents ${libelle}s de ce calque, dont le contrat ne décrit qu’un jeu par calque`,
-        geste: `N’appliquez qu’un seul jeu de ${libelle}s au calque entier`,
+        manque: `les différents ${libelle}s de ce layer, dont le contrat ne décrit qu’un jeu par layer`,
+        geste: `N’appliquez qu’un seul jeu de ${libelle}s au layer entier`,
       });
       continue;
     }
@@ -200,7 +200,7 @@ function proprietesNonPortees(node: SceneNode): ProprieteNonPortee[] {
     if (nonSolides.length === 0) continue;
     relevees.push({
       champ: libelle,
-      manque: `le ${libelle} de ce calque : le contrat ne cite qu’une couleur unie reliée à une variable, jamais un dégradé ni une image`,
+      manque: `le ${libelle} de ce layer : le contrat ne cite qu’une couleur unie reliée à une variable, jamais un dégradé ni une image`,
       geste: `Remplacez ce ${libelle} par une couleur unie reliée à une variable si sa couleur doit être transmise au développeur, ou signalez cette limite au mainteneur du plugin`,
       pourLesVariants: {
         famille: 'non-exportes',
@@ -216,13 +216,13 @@ function proprietesNonPortees(node: SceneNode): ProprieteNonPortee[] {
   if (!FUSIONS_NEUTRES.has(values.blendMode) && values.blendMode !== undefined) {
     relevees.push({
       champ: 'blend mode',
-      manque: 'le mode de fusion de ce calque, qui sera rendu en normal',
-      geste: 'Repassez ce calque en blend mode « Normal » si sa fusion n’est pas nécessaire, ou signalez cette limite au mainteneur du plugin',
+      manque: 'le blend mode de ce layer, qui sera rendu en normal',
+      geste: 'Repassez ce layer en blend mode « Normal » si sa fusion n’est pas nécessaire, ou signalez cette limite au mainteneur du plugin',
       pourLesVariants: {
         famille: 'non-exportes',
-        titre: 'blend mode : ce mode de fusion n’est pas pris en charge.',
-        impact: 'Le contrat ne transmettra pas le mode de fusion des variants concernés.',
-        action: 'Si ce mode de fusion est nécessaire, signalez cette limite au mainteneur du '
+        titre: 'blend mode : ce blend mode n’est pas pris en charge.',
+        impact: 'Le contrat ne transmettra pas le blend mode des variants concernés.',
+        action: 'Si ce blend mode est nécessaire, signalez cette limite au mainteneur du '
           + 'plugin. Sinon, choisissez « Normal » dans chaque variant concerné, puis réexportez.',
       },
     });
@@ -236,7 +236,7 @@ function proprietesNonPortees(node: SceneNode): ProprieteNonPortee[] {
   if (values.isMask === true) {
     relevees.push({
       champ: 'mask',
-      manque: 'le découpage que ce calque applique : sa surface sera rendue par-dessus les calques qu’il masque',
+      manque: 'le découpage que ce layer applique : sa surface sera rendue par-dessus les layers qu’il découpe',
       geste: 'Aplatissez ce mask dans le dessin qu’il découpe si le rendu peut s’en passer, ou signalez cette limite au mainteneur du plugin',
       pourLesVariants: {
         famille: 'non-exportes',
@@ -440,13 +440,13 @@ function transformationsNonPortees(node: SceneNode, values: FigmaPropertyBag): P
 
   const deformation = deformationDe(values.relativeTransform);
   if (deformation === 'miroir') {
-    ajouter('relativeTransform', 'flip', 'le miroir de ce calque, qui sera rendu à l’endroit', 'Retirez le miroir si le rendu peut s’en passer');
+    ajouter('relativeTransform', 'flip', 'le miroir de ce layer, qui sera rendu à l’endroit', 'Retirez le miroir si le rendu peut s’en passer');
   } else if (deformation === 'cisaillement') {
-    ajouter('relativeTransform', 'skew', 'l’inclinaison de ce calque, qui sera rendu droit', 'Retirez l’inclinaison si le rendu peut s’en passer');
+    ajouter('relativeTransform', 'skew', 'l’inclinaison de ce layer, qui sera rendu droit', 'Retirez l’inclinaison si le rendu peut s’en passer');
   }
 
   if (typeof values.scaleFactor === 'number' && Math.abs(values.scaleFactor - 1) > BRUIT) {
-    ajouter('scaleFactor', 'scale', 'la mise à l’échelle de ce calque : les tailles du contrat ne valent plus celles du rendu', 'Remettez ce calque à sa taille d’origine si le rendu peut s’en passer');
+    ajouter('scaleFactor', 'scale', 'la mise à l’échelle de ce layer : les tailles du contrat ne valent plus celles du rendu', 'Remettez ce layer à sa taille d’origine si le rendu peut s’en passer');
   }
 
   const contraintes = layoutConstraints(node);
@@ -456,10 +456,10 @@ function transformationsNonPortees(node: SceneNode, values: FigmaPropertyBag): P
   }
 
   if (node.type === ('TEXT_PATH' as string)) {
-    ajouter('vectorPaths', 'text on path', 'ce texte posé sur un tracé (TEXT_PATH, vectorPaths, textPathStartData), qui sera rendu dans une boîte droite', 'Posez ce texte à plat si le tracé peut s’en passer');
+    ajouter('vectorPaths', 'text on path', 'ce texte posé sur un tracé, qui sera rendu dans une boîte droite', 'Posez ce texte à plat si le tracé peut s’en passer');
   }
   if (node.type === ('TRANSFORM_GROUP' as string)) {
-    ajouter('transformModifiers', 'transform group', 'la répétition, linéaire ou radiale, de ce groupe de transformation (transformModifiers), dont aucune copie n’est publiée', 'Aplatissez ce groupe si les copies peuvent s’en passer');
+    ajouter('transformModifiers', 'transform group', 'la répétition, linéaire ou radiale, de ce groupe de transformation, dont aucune copie n’est publiée', 'Aplatissez ce groupe si les copies peuvent s’en passer');
   }
   return relevees;
 }

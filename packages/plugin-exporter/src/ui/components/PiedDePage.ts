@@ -8,7 +8,7 @@ import type { TraceDeMesure } from 'ucm-plugin-socle/src/composant/contract/mesu
 const LIBELLES_DES_ETAPES: Record<string, string> = {
   regles: 'Règles d’usage',
   variants: 'Variants',
-  index: 'Index des dépendances',
+  index: 'Index des composants référencés',
   composition: 'Composition',
   wrapper: 'Wrapper',
   variables: 'Variables',

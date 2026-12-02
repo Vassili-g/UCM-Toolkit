@@ -22,7 +22,7 @@ for (let numero = 1; numero <= 25; numero++) {
     const { document: doc, cellules, pastilles } = construireStressTest(numero);
     const cas = CAS_STRESS_TEST.find((c) => c.numero === numero)!;
     const n = (id: string) => doc.noeuds.find((n) => n.id === id)!;
-    assert.equal(new Set(doc.noeuds.map((n) => n.id)).size, doc.noeuds.length, 'chaque calque garde une identité unique');
+    assert.equal(new Set(doc.noeuds.map((n) => n.id)).size, doc.noeuds.length, 'chaque layer garde une identité unique');
     assert.equal(new Set(doc.variables.map((v) => `${v.variableCollectionId}/${v.name}`)).size, doc.variables.length, 'chaque variable garde un nom unique dans sa collection');
     assert.ok(cas.nom.length > 0);
     assert.equal(doc.spec.nom, numero === 19 ? 'StressTestRefus' : 'StressTest');
@@ -194,14 +194,14 @@ test('un composant sans pièce : le comparateur ne rend aucun écart sur chaque 
   }
 });
 
-test('un calque porte l’identité de son chemin et du rang de son nom parmi ses frères', async () => {
+test('un layer porte l’identité de son chemin et du rang de son nom parmi ses frères', async () => {
   const doc = document();
   const { calques } = renduAttendu(doc, { variant: 'v' });
   assert.deepEqual(Object.keys(calques).filter((k) => k.startsWith('Label#')), ['Label#0', 'Label#1']);
   assert.ok(calques['Header#0 › Label#0'] && calques['Body#0 › Label#0'], 'deux Label sous des parents différents gardent le rang 0');
 });
 
-test('un défaut injecté dans le contrat (la couleur d’un seul calque) fait rendre exactement cet écart', async () => {
+test('un défaut injecté dans le contrat (la couleur d’un seul layer) fait rendre exactement cet écart', async () => {
   const doc = document();
   const { contrat } = await exporterLeDocument(doc);
   const variant = 'v';
@@ -213,7 +213,7 @@ test('un défaut injecté dans le contrat (la couleur d’un seul calque) fait r
   const vue = structuredClone(abime.variantViews[donnee.view]);
   const placements = structuredClone(abime.viewPaintPlacements[vue.paintPlacements]);
   const cle = Object.keys(placements.fills).find((k) => placements.fills[k].some((c: string[]) => c.join('/') === 'label'));
-  assert.ok(cle, 'un calque Label est peint par un jeton de la feuille');
+  assert.ok(cle, 'un layer Label est peint par un jeton de la feuille');
   placements.fills[cle] = placements.fills[cle].filter((c: string[]) => c.join('/') !== 'label');
   placements.fills.defautInjecte = [['label']];
   donnee.tokens = { ...donnee.tokens, defautInjecte: jeton };
@@ -228,7 +228,7 @@ test('un défaut injecté dans le contrat (la couleur d’un seul calque) fait r
   assert.deepEqual(comparer(renduAttendu(doc, { variant: intact }), renduLu(abime, intact), []), [], 'l’autre variant garde son contrat');
 });
 
-test('le comparateur voit un calque manquant, un espacement changé et un texte changé, chacun une fois', async () => {
+test('le comparateur voit un layer manquant, un espacement changé et un texte changé, chacun une fois', async () => {
   const doc = document();
   const { contrat } = await exporterLeDocument(doc);
   const variant = 'v';

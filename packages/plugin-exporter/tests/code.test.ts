@@ -1397,7 +1397,7 @@ test('un composant sans règle à rédiger garde le constat de l’absence', asy
 
   // L'avertissement nomme le composant : la carte peut porter plusieurs
   // messages, et celui-ci dit lequel attend ses règles.
-  assert.match(dernierAvertissement(h) ?? '', /^Règles d’usages du composant Exemple manquantes\./);
+  assert.match(dernierAvertissement(h) ?? '', /^Le composant « Exemple » n’a pas ses règles d’usage\./);
 });
 
 /** Le dernier texte de compte rendu, celui que la carte montre. */

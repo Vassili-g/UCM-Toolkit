@@ -295,9 +295,9 @@ function pertesDesSlotsRemplis(instance: SceneNode, piece: string, remplis: read
   return remplis.map((noeud) => {
     const point = pointDe(sujetSansNode('Layer', noeud.name, 'nom-publie'), {
       famille: 'imbriques',
-      manque: `ce SLOT reçoit du contenu dans cette instance de la pièce interne « ${instance.name} ».`,
+      manque: `ce slot reçoit du contenu dans l’instance « ${instance.name} » du composant interne.`,
       impact: 'Le développeur ne rendra pas ce contenu.',
-      action: 'Si le code doit l’afficher, ajoutez ce contenu à la pièce interne dans Figma, puis réexportez.',
+      action: 'Si le code doit l’afficher, ajoutez ce contenu au composant interne dans Figma, puis réexportez.',
     });
     const slotPath = chemins.get(noeud.id);
     return {

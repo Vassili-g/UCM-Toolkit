@@ -28,6 +28,7 @@ import { refusDesPieces, variantesDeLaPerteRegroupee } from '@ucm-kit/core/lecte
 import type { ResultatInterne } from '../analyse/resultat';
 import { champDuNoeud } from './porteeDAnalyse';
 import { CHAMPS_3D_ET_TEMPORELS } from './unsupportedProperties';
+import { fieldLabel } from './nodeBindings';
 import { componentOwner } from './composedComponents';
 import { estUnePieceInterne } from './imbriques';
 import { phraseDe, pointDe, sujetSansNode } from './localisation';
@@ -84,19 +85,19 @@ const TEXTES_DE_CONTOUR: Readonly<Record<string, string>> = {
   reactions: 'Le contrat omet les interactions du layer, rendu sans leur comportement. Retirez les interactions dans « Prototype », « Interactions », si elles ne sont pas nécessaires, puis réexportez.',
   numberOfFixedChildren: 'Le contrat omet la position fixe des enfants pendant le défilement. Retirez la position fixe dans « Prototype », « Scroll behavior », si le rendu peut s’en passer, puis réexportez.',
   overflowDirection: 'Le contrat omet le défilement du layer, rendu sans défilement. Choisissez « No scrolling » dans « Prototype », « Scroll behavior », si le rendu peut s’en passer, puis réexportez.',
-  strokeCap: 'Le contrat omet la forme des extrémités du contour, rendues droites. Repassez-les sur « None » si leur forme n’est pas nécessaire, puis réexportez.',
-  strokeJoin: 'Le contrat omet la forme des angles du contour, rendus à angle vif. Repassez-les sur « Miter » si leur forme n’est pas nécessaire, puis réexportez.',
-  strokeMiterLimit: 'Le contrat omet la limite de pointe du contour, rendue à sa valeur par défaut. Remettez-la à 4 si elle n’est pas nécessaire, puis réexportez.',
-  dashPattern: 'Le contrat omet le pointillé du contour, rendu en trait plein. Repassez le contour en trait plein si le pointillé n’est pas nécessaire, puis réexportez.',
-  variableWidthStrokeProperties: 'Le contrat omet la largeur variable du contour, rendue constante. Choisissez une largeur constante si la largeur variable n’est pas nécessaire, puis réexportez.',
-  complexStrokeProperties: 'Le contrat omet le style dynamique ou le pinceau du contour, rendu en trait uni. Choisissez un trait uni si ce style n’est pas nécessaire, puis réexportez.',
-  explicitVariableModes: 'Le contrat omet le mode de variables que ce calque impose à son contenu. Retirez le mode forcé s’il n’est pas nécessaire, puis réexportez.',
-  relativeTransform: 'Le contrat omet le miroir ou l’inclinaison de ce calque, rendu à l’endroit et droit. Retirez-les si le rendu peut s’en passer, puis réexportez.',
-  scaleFactor: 'Le contrat omet la mise à l’échelle de ce calque : ses tailles ne valent plus celles du rendu. Remettez-le à sa taille d’origine s’il le peut, puis réexportez.',
-  constraints: 'Le contrat omet les proportions de la contrainte « Scale » de ce calque : il ne publie que ses distances aux bords, en pixels. Choisissez une autre contrainte si les proportions peuvent s’en passer, puis réexportez.',
+  strokeCap: 'Le contrat omet la forme des extrémités du stroke, rendues droites. Repassez-les sur « None » si leur forme n’est pas nécessaire, puis réexportez.',
+  strokeJoin: 'Le contrat omet la forme des angles du stroke, rendus à angle vif. Repassez-les sur « Miter » si leur forme n’est pas nécessaire, puis réexportez.',
+  strokeMiterLimit: 'Le contrat omet la limite de pointe du stroke, rendue à sa valeur par défaut. Remettez-la à 4 si elle n’est pas nécessaire, puis réexportez.',
+  dashPattern: 'Le contrat omet le pointillé du stroke, rendu en trait plein. Repassez le stroke en trait plein si le pointillé n’est pas nécessaire, puis réexportez.',
+  variableWidthStrokeProperties: 'Le contrat omet la largeur variable du stroke, rendue constante. Choisissez une largeur constante si la largeur variable n’est pas nécessaire, puis réexportez.',
+  complexStrokeProperties: 'Le contrat omet le style dynamique ou le pinceau du stroke, rendu en trait uni. Choisissez un trait uni si ce style n’est pas nécessaire, puis réexportez.',
+  explicitVariableModes: 'Le contrat omet le mode de variables que ce layer impose à son contenu. Retirez le mode de variables imposé s’il n’est pas nécessaire, puis réexportez.',
+  relativeTransform: 'Le contrat omet le miroir ou l’inclinaison de ce layer, rendu à l’endroit et droit. Retirez-les si le rendu peut s’en passer, puis réexportez.',
+  scaleFactor: 'Le contrat omet la mise à l’échelle de ce layer : ses tailles ne valent plus celles du rendu. Remettez-le à sa taille d’origine s’il le peut, puis réexportez.',
+  constraints: 'Le contrat omet les proportions de la contrainte « Scale » de ce layer : il ne publie que ses distances aux bords, en pixels. Choisissez une autre contrainte si les proportions peuvent s’en passer, puis réexportez.',
   layoutGrids: 'Le contrat omet le placement du layer par rapport aux « Columns » ou « Rows » de la « Layout grid ». Adaptez les « Constraints » pour placer le layer sans « Layout grid » si le rendu le permet, puis réexportez.',
-  vectorPaths: 'Le contrat omet le tracé de ce texte posé sur un tracé (TEXT_PATH, vectorPaths, textPathStartData), rendu dans une boîte droite. Posez le texte à plat si le tracé peut s’en passer, puis réexportez.',
-  transformModifiers: 'Le contrat omet la répétition, linéaire ou radiale, de ce groupe de transformation (transformModifiers) : aucune copie n’est publiée. Aplatissez le groupe si les copies peuvent s’en passer, puis réexportez.',
+  vectorPaths: 'Le contrat omet le tracé de ce texte posé sur un tracé, rendu dans une boîte droite. Posez le texte à plat si le tracé peut s’en passer, puis réexportez.',
+  transformModifiers: 'Le contrat omet la répétition, linéaire ou radiale, de ce groupe de transformation : aucune copie n’est publiée. Aplatissez le groupe si les copies peuvent s’en passer, puis réexportez.',
   cornerSmoothing: 'Le contrat omet le lissage des angles, rendu en arrondi simple. Remettez le lissage à 0 % s’il n’est pas nécessaire, puis réexportez.',
 };
 
@@ -107,7 +108,7 @@ const TEXTES_DE_CONTOUR: Readonly<Record<string, string>> = {
 const REGLAGES_D_EFFET: Readonly<Record<string, string>> = {
   type: '',
   color: 'sa couleur',
-  blendMode: 'son mode de fusion',
+  blendMode: 'son blend mode',
   noiseSize: 'la taille de son grain',
   noiseSizeVector: 'la taille de son grain sur chaque axe',
   density: 'sa densité',
@@ -115,7 +116,7 @@ const REGLAGES_D_EFFET: Readonly<Record<string, string>> = {
   secondaryColor: 'sa seconde couleur',
   opacity: 'son opacité',
   radius: 'son rayon',
-  clipToShape: 'sa découpe à la forme du calque',
+  clipToShape: 'sa découpe à la forme du layer',
   lightIntensity: 'l’intensité de sa lumière',
   lightAngle: 'l’angle de sa lumière',
   refraction: 'sa réfraction',
@@ -134,8 +135,8 @@ const REGLAGES_D_EFFET: Readonly<Record<string, string>> = {
 function texteDEffet(propriete: string, occurrence: boolean): string {
   const reglage = REGLAGES_D_EFFET[propriete] ?? 'ce réglage';
   if (occurrence) {
-    return `Cette occurrence ajoute ou change cet effet, que le contrat omet${reglage ? ` avec ${reglage}` : ''}. `
-      + 'Retirez l’effet de cette occurrence s’il n’est pas nécessaire, puis réexportez.';
+    return `Cette instance ajoute ou change cet effet, que le contrat omet${reglage ? ` avec ${reglage}` : ''}. `
+      + 'Retirez l’effet de cette instance s’il n’est pas nécessaire, puis réexportez.';
   }
   return `Le contrat omet cet effet${reglage ? `, et avec lui ${reglage}` : ''}. Retirez l’effet s’il n’est pas nécessaire, puis réexportez.`;
 }
@@ -144,15 +145,16 @@ function texteDEffet(propriete: string, occurrence: boolean): string {
 function texteDeLaPropriete(propriete: string, calque: string | undefined, effet?: string): string {
   if (effet) return texteDEffet(propriete, calque !== undefined);
   if (propriete === 'strokeWeight') {
-    return `${calque ? 'Cette occurrence change' : 'Le contrat omet'} la largeur du contour. Reliez-la à une variable, puis réexportez.`;
+    return `${calque ? 'Cette instance change' : 'Le contrat omet'} la largeur du stroke. Reliez-la à une variable, puis réexportez.`;
   }
   return TEXTES_DE_CONTOUR[propriete] ?? `Le contrat omet cette propriété. Reliez-la à une variable, puis réexportez.`;
 }
 
 /** La phrase d'une perte qui nomme une propriété de l'API : la propriété, le type d'effet qu'elle décrit s'il y en a un, l'adresse, ce qui manque. */
 export function phraseDeLaPropriete(propriete: string, slotPath: readonly string[], occurrence = false, effet?: string, lectureRefusee = false): string {
-  if (lectureRefusee) return `${propriete} est illisible à l'adresse ${adresseDe(slotPath)}. Le contrat ne transmet pas ce réglage. Vérifiez ce réglage dans Figma, puis réexportez.`;
-  return `${propriete}${effet ? ` (${effet})` : ''} manque à l'adresse ${adresseDe(slotPath)}. ${texteDeLaPropriete(propriete, occurrence ? 'occurrence' : undefined, effet)}`;
+  const reglage = effet ? `${effet}, ${REGLAGES_D_EFFET[propriete] || 'effet'}` : fieldLabel(propriete);
+  if (lectureRefusee) return `${reglage} est illisible au chemin du layer ${adresseDe(slotPath)}. Le contrat ne transmet pas ce réglage. Vérifiez ce réglage dans Figma, puis réexportez.`;
+  return `${reglage} n’est pas transmis au chemin du layer ${adresseDe(slotPath)}. ${texteDeLaPropriete(propriete, occurrence ? 'occurrence' : undefined, effet)}`;
 }
 
 /** Le nombre de variantes d'une perte regroupée, au singulier près : la validation lit « Dans N variantes. » à la fin. */
@@ -331,7 +333,7 @@ function pertesDuRenvoi(
     if (renvoi.values && Object.prototype.hasOwnProperty.call(renvoi.values, cle)) continue;
     const point = pointDe(sujetSansNode('Layer', renvoi.instance.name, 'nom-publie'), {
       famille: 'imbriques',
-      manque: `l’échange « ${cle} » de cette instance ne se nomme pas (INSTANCE_SWAP).`,
+      manque: `l’échange « ${cle} » de cette instance ne se nomme pas.`,
       impact: 'Le contrat ne dit pas quel composant elle montre.',
       action: 'Rétablissez le composant principal de l’instance, puis réexportez.',
     });
@@ -402,8 +404,8 @@ function pertesDesValeursPreferees(contrat: Contract, proprietaires: readonly Pr
         if (!piece) continue;
         const point = pointDe(`Propriété de composant « ${nom} »`, {
           famille: 'proprietes',
-          manque: `sa valeur préférée « ${piece} » est une pièce interne (INSTANCE_SWAP).`,
-          impact: 'Le contrat ne dit pas ce que cette pièce rend quand le code la choisit.',
+          manque: `sa valeur préférée « ${piece} » est un composant interne.`,
+          impact: 'Le contrat ne dit pas ce que ce composant interne rend quand le code la choisit.',
           action: 'Retirez cette valeur préférée si le code ne doit pas la choisir, puis réexportez.',
         });
         diagnostics.push(perteDe(phraseDe(point), `${cle === undefined ? '' : `pieces.${cle}.`}props.${nom}`));
@@ -443,8 +445,8 @@ function pertesDEtat(contrat: Contract, diagnostics: readonly ContractDiagnostic
         message: phraseDe(pointDe(sujetSansNode('Layer', nom, 'nom-publie'), {
           famille: 'proprietes',
           manque: 'une combinaison de ses propriétés de variante n’a aucune variante, ou en a plusieurs.',
-          impact: 'Le contrat ne dit pas quelle variante cette pièce montre pour cette combinaison.',
-          action: 'Donnez une seule variante à chaque combinaison dans la pièce, puis réexportez.',
+          impact: 'Le contrat ne dit pas quelle variante ce composant interne montre pour cette combinaison.',
+          action: 'Donnez une seule variante à chaque combinaison dans le composant interne, puis réexportez.',
         })),
         contractPath: chemin,
       });
@@ -455,9 +457,9 @@ function pertesDEtat(contrat: Contract, diagnostics: readonly ContractDiagnostic
         severity: 'warning',
         message: phraseDe(pointDe(sujetSansNode('Layer', nom, 'nom-publie'), {
           famille: 'imbriques',
-          manque: 'cette occurrence change un calque dont un frère porte le même nom.',
-          impact: 'Le contrat ne dit pas lequel des deux calques reçoit la valeur dans les autres variantes.',
-          action: 'Donnez un nom distinct à chaque calque frère, puis réexportez.',
+          manque: 'cette instance change un layer dont un frère porte le même nom.',
+          impact: 'Le contrat ne dit pas lequel des deux layers reçoit la valeur dans les autres variantes.',
+          action: 'Donnez un nom distinct à chaque layer frère, puis réexportez.',
         })),
         contractPath: chemin,
       });

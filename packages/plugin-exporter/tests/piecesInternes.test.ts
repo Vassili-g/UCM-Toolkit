@@ -205,7 +205,7 @@ test('retirer la perte d’un SLOT rempli ou d’un mode forcé efficace laisse 
     const contrat = await contratDe(doc);
     assert.deepEqual(ecartsDesConstatsDuDessin(doc, contrat), [], dessin);
     const sans = clone(contrat);
-    sans.meta.diagnostics = sans.meta.diagnostics.filter((d: any) => !String(d.message).includes(objet));
+    sans.meta.diagnostics = sans.meta.diagnostics.filter((d: any) => objet === 'SLOT' ? !String(d.message).includes('slot') : d.figma?.property !== objet);
     assert.ok(sans.meta.diagnostics.length < contrat.meta.diagnostics.length, `${dessin} : une perte nomme ${objet}`);
     assert.ok(ecartsDesConstatsDuDessin(doc, sans).some((e) => e.identite.includes(objet)), `${dessin} : le constat manque`);
   }

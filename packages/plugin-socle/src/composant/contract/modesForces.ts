@@ -156,7 +156,7 @@ async function poserLesModesDesVariantes(
         propriete: 'explicitVariableModes',
         manque: 'il force un mode de variables qui change le rendu de son contenu.',
         impact: 'Le contrat ne dit pas ce mode : le développeur rendra ce contenu dans le mode de son contexte.',
-        action: 'Retirez le mode forcé si le contexte peut le donner, ou signalez cette limite au mainteneur du plugin, puis réexportez.',
+        action: 'Retirez le mode de variables imposé si le contexte peut le donner, ou signalez cette limite au mainteneur du plugin, puis réexportez.',
       });
     }
   }
@@ -200,9 +200,9 @@ async function pertesDeModeDe(
     if (poses.length === 0 || !await modeEfficace(noeud, renvoi.instance, candidats, collectionDe, poses)) continue;
     const point = pointDe(sujetSansNode('Layer', noeud.name, 'nom-publie'), {
       famille: 'variables',
-      manque: 'il force un mode de variables (explicitVariableModes) qui change le rendu de son contenu.',
+      manque: 'il force un mode de variables qui change le rendu de son contenu.',
       impact: 'Le contrat ne dit pas ce mode : le développeur rendra ce contenu dans le mode de son contexte.',
-      action: 'Retirez le mode forcé si le contexte peut le donner, ou signalez cette limite au mainteneur du plugin, puis réexportez.',
+      action: 'Retirez le mode de variables imposé si le contexte peut le donner, ou signalez cette limite au mainteneur du plugin, puis réexportez.',
     });
     pertes.push({ propriete: 'explicitVariableModes', nodeId: noeud.id, calque: noeud.name, message: phraseDe(point) });
   }

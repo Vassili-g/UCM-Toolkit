@@ -78,7 +78,7 @@ const constatDeCarte = (faits: Constat['faits']): Constat => ({
 
 test('8.2 : la carte nomme la pièce, la variante, le layer et le champ, puis demande de relier ou de remplacer', () => {
   const carte = carteDAFaire(constatDeCarte({}), contexte);
-  assert.equal(carte.phrase, 'Une couleur de la pièce « .Cellule » reste sans token de « Lanternon ». Dans la variante « Format=Long », le fill du layer « Halo » garde une couleur qui n’est pas liée à un token de « Lanternon ».');
+  assert.equal(carte.phrase, 'Une couleur du composant interne « .Cellule » reste sans token du composant contenant « Lanternon ». Dans la variante utilisée « Format=Long », le fill du layer « Halo » garde une couleur qui n’est pas liée à un token de « Lanternon ».');
   assert.equal(carte.statut, 'Reliez cette couleur à un token de « Lanternon », ou remplacez-la dans chaque instance qui affiche cette variante');
   assert.deepEqual(carte.aSelectionner, ['halo-1']);
   assert.match(carteDAFaire(constatDeCarte({ champ: 'strokes' }), contexte).phrase, /le stroke du layer « Halo » garde une couleur/);

@@ -2304,7 +2304,7 @@
     "raison": "Lâ€™ancien chemin reste gelÃ© pour le banc de paritÃ© et sera retirÃ© avec la case 7.8."
   },
   {
-    "empreinte": "88252c213ec2",
+    "empreinte": "3cd3dcb60846",
     "fichiers": [
       "packages/plugin-socle/src/composant/analyse/proprietesEtEtats.ts",
       "packages/plugin-socle/tests/aides/cheminAvantLesRequetes.ts"

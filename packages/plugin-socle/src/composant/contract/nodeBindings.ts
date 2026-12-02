@@ -119,6 +119,28 @@ const FIELD_LABELS: Record<string, string> = {
   opacity: 'opacity',
   fills: 'fill',
   strokes: 'stroke',
+  strokeCap: 'stroke cap',
+  strokeJoin: 'stroke join',
+  strokeMiterLimit: 'miter limit',
+  dashPattern: 'dash pattern',
+  variableWidthStrokeProperties: 'variable width',
+  complexStrokeProperties: 'stroke style',
+  explicitVariableModes: 'mode de variables imposé',
+  relativeTransform: 'miroir ou inclinaison',
+  scaleFactor: 'mise à l’échelle',
+  constraints: 'Constraints',
+  layoutGrids: 'Layout grid',
+  vectorPaths: 'text on path',
+  transformModifiers: 'répétition linéaire ou radiale',
+  cornerSmoothing: 'corner smoothing',
+  transform3d: '3D transform',
+  scene3d: '3D scene',
+  animations: 'Motion, animations',
+  manualKeyframeTracks: 'Motion, keyframes manuelles',
+  timelines: 'Motion, timelines',
+  reactions: 'Prototype, Interactions',
+  numberOfFixedChildren: 'Scroll behavior, position fixe',
+  overflowDirection: 'Scroll behavior, défilement',
 };
 
 /**
@@ -389,7 +411,7 @@ const TEXTES_SANS_VARIABLE: Readonly<Record<string, {
       famille: 'variables',
       champ: 'opacity',
       manque: 'aucune variable associée.',
-      impact: "Le contrat ne transmettra pas l'opacité de ce calque.",
+      impact: "Le contrat ne transmettra pas l'opacité de ce layer.",
       action: 'Reliez opacity à une variable, puis réexportez.',
     },
     variants: {
@@ -495,8 +517,8 @@ async function resolveGroup<K extends string>(
     pousserLocalise(warnings, 'Layer', node, {
       famille: 'disposition',
       manque: `il n'utilise pas d'auto layout, donc Figma ne lui applique ni gap ni padding.`,
-      impact: `Le contrat ne précisera pas les espacements de ce calque.`,
-      action: `Appliquez un auto layout au calque si son espacement doit être transmis au développeur, `
+      impact: `Le contrat ne précisera pas les espacements de ce layer.`,
+      action: `Appliquez un auto layout au layer si son espacement doit être transmis au développeur, `
         + `puis réexportez.`,
     });
     return null;
@@ -1023,7 +1045,7 @@ export async function resolveSizeBounds(
       famille: 'variables',
       manque: `il fixe ${unbound.map(fieldLabel).join(', ')} sans variable Figma.`,
       impact: `Le contrat ne publie que les bornes reliées à une variable : le développeur `
-        + `rendra ce calque sans elles.`,
+        + `rendra ce layer sans elles.`,
       action: `Reliez ces bornes à une variable, puis réexportez.`,
     });
   }

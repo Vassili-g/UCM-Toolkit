@@ -171,7 +171,7 @@ test('extractContractProps priorise State sur un BOOLEAN Disabled dans les deux 
     'Propriété de composant « Disabled » : la propriété de variante « State » a déjà la valeur « Disable », que le ' +
       'contrat publie sous le nom « disabled ». Le contrat ne publie pas cette propriété booléenne : sa valeur par ' +
       'défaut manquera au développeur. Supprimez-la si elle pilote le même état, sinon renommez-la d’après le ' +
-      'calque qu’elle pilote, puis réexportez.',
+      'layer qu’elle pilote, puis réexportez.',
   ]);
 });
 

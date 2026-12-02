@@ -158,9 +158,9 @@ function effetNonPris(effet: EffetFigma): EffetNonPris | null {
   const ombre = OMBRES[String(effet.type)];
   if (ombre) {
     if (effet.blendMode !== undefined && effet.blendMode !== 'NORMAL') {
-      return { nom: `${ombre.nom} en mode de fusion « ${libelleDeFusion(effet.blendMode)} »`, propriete: 'blendMode' };
+      return { nom: `${ombre.nom} en blend mode « ${libelleDeFusion(effet.blendMode)} »`, propriete: 'blendMode' };
     }
-    if (effet.showShadowBehindNode === true) return { nom: `${ombre.nom} visible derrière le calque`, propriete: 'showShadowBehindNode' };
+    if (effet.showShadowBehindNode === true) return { nom: `${ombre.nom} visible derrière le layer`, propriete: 'showShadowBehindNode' };
     return null;
   }
   if (FLOUS[String(effet.type)]) {
@@ -317,8 +317,8 @@ function signalerSansStyle(node: SceneNode, warnings: string[]): void {
     famille: 'styles',
     champ: 'effect',
     manque: 'aucun style d’effets appliqué.',
-    impact: 'Le contrat ne transmettra pas l’ombre ou le flou de ce calque.',
-    action: 'Appliquez à ce calque un style d’effets qui correspond au rendu souhaité, puis '
+    impact: 'Le contrat ne transmettra pas l’ombre ou le flou de ce layer.',
+    action: 'Appliquez à ce layer un style d’effets qui correspond au rendu souhaité, puis '
       + 'réexportez.',
   });
 }
@@ -354,8 +354,8 @@ function signalerLesEffetsOmis(node: SceneNode, warnings: string[]): void {
       famille: 'non-exportes',
       champ: 'effect',
       manque: `l’effet ${nom} n’est pas pris en charge.`,
-      impact: `Le contrat transmettra ce calque sans l’effet ${nom}.`,
-      action: `${action}de ce calque, puis réexportez.`,
+      impact: `Le contrat transmettra ce layer sans l’effet ${nom}.`,
+      action: `${action}de ce layer, puis réexportez.`,
       effetsOmis,
     });
   }
@@ -422,7 +422,7 @@ export async function extractEffectStyles(
         pousserLocalise(warnings, 'Layer', node, {
           famille: 'styles',
           manque: 'le style d’effets appliqué est introuvable.',
-          impact: 'Le contrat ne transmettra pas l’ombre ou le flou de ce calque.',
+          impact: 'Le contrat ne transmettra pas l’ombre ou le flou de ce layer.',
           action: 'Appliquez de nouveau un style d’effets accessible dans Figma, puis réexportez.',
         });
         continue;
@@ -435,7 +435,7 @@ export async function extractEffectStyles(
           famille: 'styles',
           manque: `ses effets diffèrent du style « ${charge.style.name} ».`,
           impact: 'Le contrat transmettra les réglages du style, sans les modifications propres '
-            + 'à ce calque.',
+            + 'à ce layer.',
           action: 'Réappliquez le style pour retrouver ses réglages, ou créez et appliquez un '
             + 'style correspondant au rendu souhaité, puis réexportez.',
         });

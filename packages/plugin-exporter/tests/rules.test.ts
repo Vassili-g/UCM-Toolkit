@@ -121,7 +121,7 @@ test('buildRules garde la première @boolean et signale cible absente et doublon
   assert.deepEqual(booleanDescriptions, { iconLeft: 'Première description' });
   assert.deepEqual(warnings, [
     'Règle @boolean « iconLeft » : elle apparaît deux fois. Seule la première est exportée. Supprimez la seconde, puis réexportez.',
-    'Règle @boolean : le calque « prop » est vide. La règle n’est pas exportée. Écrivez-y le nom de la propriété booléenne du composant, par exemple « icon-left », puis réexportez.',
+    'Règle @boolean : le layer « prop » est vide. La règle n’est pas exportée. Écrivez-y le nom de la propriété booléenne du composant, par exemple « icon-left », puis réexportez.',
   ]);
 });
 
@@ -166,7 +166,7 @@ test('buildRules avertit quand une règle @icons n a pas de politique visible', 
 
   assert.deepEqual(result.iconRules, []);
   assert.deepEqual(result.warnings, [
-    'Règle @icons « fa-warning » : les calques « modifiable » et « strict » sont tous les deux visibles ou tous les deux masqués. Cette icône ne sera pas décrite dans le contrat. Rendez visible exactement un des deux calques « modifiable » ou « strict », puis réexportez.',
+    'Règle @icons « fa-warning » : les layers « modifiable » et « strict » sont tous les deux visibles ou tous les deux masqués. Cette icône ne sera pas décrite dans le contrat. Rendez visible exactement un des deux layers « modifiable » ou « strict », puis réexportez.',
   ]);
 });
 
@@ -231,7 +231,7 @@ test('la recherche native épargne les instances sans nom de composant et garde 
   assert.deepEqual(obtenu, attendu);
 });
 
-test('le conteneur est reconnu par son calque, pas par son nom, à la casse près', async (t) => {
+test('le conteneur est reconnu par son layer, pas par son nom, à la casse près', async (t) => {
   // Le Component Set s'appelle « Icon Button », et le conteneur est renommé.
   // Les deux lectures doivent conclure la même chose : un composant reconnu
   // comme dépendance unifiée par ses parents doit rester exportable lui-même.
@@ -274,7 +274,7 @@ function calqueIllisible(): any {
   return calque;
 }
 
-test('un calque que Figma ne rend plus laisse lire les règles du conteneur', async (t) => {
+test('un layer que Figma ne rend plus laisse lire les règles du conteneur', async (t) => {
   // Le calque illisible précède ceux que la lecture cherche, dans le conteneur
   // comme dans la règle : sans la lecture gardée, la première rencontre lève et
   // le composant n'a plus de règles du tout.
@@ -293,7 +293,7 @@ test('un calque que Figma ne rend plus laisse lire les règles du conteneur', as
   assert.deepEqual(rules.warnings, []);
 });
 
-test('un conteneur au calque vide ne documente personne, et le constat le situe', async (t) => {
+test('un conteneur au layer vide ne documente personne, et le constat le situe', async (t) => {
   const orphelin = conteneur('', [
     regle('@usage', [noeud('TEXT', 'content', [], { characters: 'Action principale' })]),
   ]);
@@ -303,10 +303,10 @@ test('un conteneur au calque vide ne documente personne, et le constat le situe'
 
   assert.equal(rules.sectionFound, false);
   assert.deepEqual(rules.warnings, [
-    'Layer « .componentRules » : son calque « component-name » est vide, donc il ne documente '
+    'Layer « .componentRules » : son layer « component-name » est vide, donc il ne documente '
     + 'aucun composant. Le contrat ne contiendra aucune règle d’usage, '
     + 'documentation de propriété ou règle d’icône. Écrivez '
-    + '« Button » dans ce calque, puis réexportez.',
+    + '« Button » dans ce layer, puis réexportez.',
   ]);
 });
 
@@ -322,7 +322,7 @@ test('deux conteneurs au même nom : le constat nomme le composant et le geste',
   const rules = await extractRules({ name: 'Root' } as ComponentSetNode);
 
   assert.deepEqual(rules.warnings, [
-    'Layer « .componentRules » : 2 instances écrivent « Root » dans leur calque '
+    'Layer « .componentRules » : 2 instances écrivent « Root » dans leur layer '
     + '« component-name », et l’export n’en lit qu’une. Les règles de l’autre instance '
     + 'manqueront au développeur. Ne laissez « Root » que dans une instance : écrivez dans '
     + 'les autres le nom du composant qu’elles documentent, puis réexportez.',
@@ -351,7 +351,7 @@ test('un @default est lu alors que Figma a rangé son variant sous « Type8 »',
   assert.deepEqual(rules.warnings, []);
 });
 
-test('deux témoins qui nomment chacun un tag se contredisent, et le calque l’emporte', async (t) => {
+test('deux témoins qui nomment chacun un tag se contredisent, et le layer l’emporte', async (t) => {
   monterPage(t, [conteneur('Button', [
     regle('@dont', [noeud('TEXT', 'content', [], { characters: 'Empiler' })], '@do'),
   ])]);
@@ -389,7 +389,7 @@ test('une règle qui n’écrit rien est un séparateur, et rien ne se dit', asy
   assert.deepEqual(rules.warnings, []);
 });
 
-test('le calque « prop » n’est pas lu comme le tag @prop', async (t) => {
+test('le layer « prop » n’est pas lu comme le tag @prop', async (t) => {
   // Le « @ » est ce qui sépare le calque du tag de celui de la cible : sans lui,
   // une règle sans tag emprunterait celui de sa propre cible.
   const sansTag = noeud('INSTANCE', 'Règle', [
@@ -408,7 +408,7 @@ test('le calque « prop » n’est pas lu comme le tag @prop', async (t) => {
 
   assert.deepEqual(rules.propDescriptions, {});
   assert.deepEqual(rules.warnings, [
-    'Une règle de « .componentRules » : aucun de ses calques ne porte de tag (@usage, @prop, '
+    'Une règle de « .componentRules » : aucun de ses layers ne porte de tag (@usage, @prop, '
     + '@boolean, @do, @dont, @pairs, @icons, @default). Sa documentation manquera au '
     + 'développeur. Choisissez son variant dans Figma, puis réexportez.',
     // La seule règle du conteneur ayant été écartée, il n'en reste aucune :
@@ -489,7 +489,7 @@ function regleNumerotee(id: string, tag: string, calques: any[]) {
 
 const MARQUEUR = '[À compléter]';
 
-test('une règle marquée dans un calque que son tag lit n’entre pas dans le contrat', async (t) => {
+test('une règle marquée dans un layer que son tag lit n’entre pas dans le contrat', async (t) => {
   // Le tableau de la grammaire : chaque tag, chacun des calques où il cherche
   // le marqueur, l'autre calque étant rédigé.
   const cas: [string, any[]][] = [
@@ -642,7 +642,7 @@ test('une cible qui porte elle-même le marqueur n’est pas rendue', async (t) 
   assert.deepEqual(rules.ciblesNonRedigees, []);
 });
 
-test('l’avertissement du marqueur nomme « .ruleItem », quel que soit le nom du calque', async (t) => {
+test('l’avertissement du marqueur nomme « .ruleItem », quel que soit le nom du layer', async (t) => {
   const renommee = regle('@boolean', [texte('prop', 'mark'), texte('content', `${MARQUEUR} x`)]);
   renommee.name = '.rulesItems';
   monterPage(t, [conteneur('Root', [renommee])]);
@@ -677,7 +677,7 @@ test('un conteneur au nom marqué ne documente personne, et rejoint le constat d
   assert.deepEqual([...nomsDeLaPage(page as unknown as PageNode)], []);
   assert.equal(rules.sectionFound, false);
   assert.deepEqual(rules.warnings, [
-    'Layer « .componentRules » : son calque « component-name » contient encore '
+    'Layer « .componentRules » : son layer « component-name » contient encore '
     + '« [À compléter] », donc il ne documente aucun composant. Le contrat ne contiendra '
     + 'aucune règle d’usage, documentation de propriété ou règle d’icône. '
     + 'Remplacez ce texte par « Root », puis réexportez.',

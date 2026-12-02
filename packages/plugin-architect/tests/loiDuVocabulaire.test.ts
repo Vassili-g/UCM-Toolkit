@@ -11,8 +11,8 @@
  * est refusée à son tour, pour que la liste ne garde pas d'entrée morte.
  *
  * Borne : la loi lit les littéraux d'un fichier, hors commentaires, et rattache
- * chacun à la première clé de sa ligne. Un mot rangé d'abord dans une variable
- * lui échappe.
+ * chacun à la première clé de sa ligne. Les noms des variables interpolées ne
+ * sont pas des textes affichés.
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -22,11 +22,7 @@ import test from 'node:test';
 const racine = path.resolve(__dirname, '..');
 const CATALOGUES = path.join(racine, 'src', 'ui', 'textes');
 
-/** Le glyphe est refusé comme un mot ; les autres entrées sont des mots de Figma. */
-const GLYPHE = '·';
-const MOTS = /(?<![\p{L}])(portées?|calques?|contours?|bibliothèques?|fond de cadre|fond de forme)(?![\p{L}])/giu;
-
-export interface Exception { readonly fichier: string; readonly entree: string; readonly mot: string }
+import { fautes, GLYPHE, type Exception } from '../../plugin-socle/tests/aides/loiDuVocabulaire';
 
 /** Les occurrences d'avant la loi. Chaque lot d'interface retire celles de ses écrans. */
 const EXCEPTIONS: readonly Exception[] = [
@@ -42,6 +38,8 @@ const EXCEPTIONS: readonly Exception[] = [
   { fichier: 'nomenclature.ts', entree: "suiventSurTotal", mot: GLYPHE },
   { fichier: 'nomenclature.ts', entree: "collectionsReconnues", mot: GLYPHE },
   { fichier: 'nomenclature.ts', entree: "?", mot: GLYPHE },
+  // Second séparateur du même template préexistant, désormais lu hors de son interpolation.
+  { fichier: 'nomenclature.ts', entree: "?", mot: GLYPHE },
   { fichier: 'nomenclature.ts', entree: "?", mot: GLYPHE },
   { fichier: 'nomenclature.ts', entree: "fichiersUtilisateurs", mot: "bibliothèque" },
   { fichier: 'nomenclature.ts', entree: "filtrerAvecNombre", mot: GLYPHE },
@@ -54,47 +52,6 @@ const EXCEPTIONS: readonly Exception[] = [
   { fichier: 'nomenclature.ts', entree: "titreARenommer", mot: GLYPHE },
   { fichier: 'nomenclature.ts', entree: "titreDejaEmploye", mot: GLYPHE },
 ];
-
-const LITTERAL = /(\/\*[\s\S]*?\*\/)|(\/\/[^\n]*)|('(?:[^'\\\n]|\\.)*')|("(?:[^"\\\n]|\\.)*")|(`(?:[^`\\]|\\.)*`)/g;
-const CLE = /^\s*(?:\{\s*)?(?:'([^']+)'|"([^"]+)"|([A-Za-z_]\w*))\s*:/;
-
-/** Les occurrences d'un terme refusé dans les littéraux d'une source, avec la clé de leur ligne. */
-export function occurrences(source: string): Exception[] {
-  const lignes = source.split('\n');
-  const debuts: number[] = [];
-  let cumul = 0;
-  for (const ligne of lignes) {
-    debuts.push(cumul);
-    cumul += ligne.length + 1;
-  }
-  const trouvees: Exception[] = [];
-  for (const m of source.matchAll(LITTERAL)) {
-    if (m[1] !== undefined || m[2] !== undefined) continue;
-    const rang = debuts.filter((debut) => debut <= (m.index ?? 0)).length - 1;
-    const cle = CLE.exec(lignes[rang]);
-    const entree = cle ? (cle[1] !== undefined ? `'${cle[1]}'` : cle[2] !== undefined ? `"${cle[2]}"` : cle[3]) : '?';
-    const texte = m[0].slice(1, -1);
-    for (const mot of texte.matchAll(MOTS)) trouvees.push({ fichier: '', entree, mot: mot[1].toLowerCase() });
-    if (texte.includes(GLYPHE)) trouvees.push({ fichier: '', entree, mot: GLYPHE });
-  }
-  return trouvees;
-}
-
-const cle = (exception: Exception): string => `${exception.fichier} ${exception.entree} ${exception.mot}`;
-
-/** Les fautes d'un catalogue : chaque occurrence hors liste, et chaque exception de la liste qui ne correspond à rien. */
-export function fautes(fichier: string, source: string, exceptions: readonly Exception[]): string[] {
-  const trouvees = occurrences(source).map((occurrence) => cle({ ...occurrence, fichier }));
-  const permises = exceptions.filter((exception) => exception.fichier === fichier).map(cle);
-  const restantes = [...permises];
-  const refusees: string[] = [];
-  for (const trouvee of trouvees) {
-    const rang = restantes.indexOf(trouvee);
-    if (rang === -1) refusees.push(`${trouvee} : terme refusé hors de la liste d'exceptions`);
-    else restantes.splice(rang, 1);
-  }
-  return [...refusees, ...restantes.map((morte) => `${morte} : exception sans occurrence, à retirer de la liste`)];
-}
 
 test('les catalogues n’emploient ni la traduction française d’un terme de Figma, ni « · », hors de la liste d’exceptions', () => {
   const catalogues = fs.readdirSync(CATALOGUES).filter((nom) => nom.endsWith('.ts'));
