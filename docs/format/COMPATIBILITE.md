@@ -55,7 +55,7 @@ Une majeure qui change ce que les lecteurs doivent comprendre (la 15.0 en est le
 3. Le plugin qui produit la nouvelle majeure est publié sur la Community.
 4. Le designer réexporte les composants.
 
-L'ordre tient parce que la fenêtre accueille la majeure précédente. Sans elle, l'étape 2 refuserait le contrat encore en place et bloquerait toute fusion jusqu'à l'étape 4. Le plugin d'abord ferait refuser le réexport comme une version `recent`. Un contrat de la majeure précédente garde son verdict `ok` jusqu'au réexport, et la borne basse monte d'un cran à la majeure suivante, pas avant.
+L'ordre tient parce que la fenêtre accueille la majeure précédente. Sans elle, l'étape 2 refuserait le contrat encore en place et bloquerait toute fusion jusqu'à l'étape 4. Publier le plugin avant les paquets ferait refuser le réexport, lu comme une version `recent`. Un contrat de la majeure précédente garde son verdict `ok` jusqu'au réexport, et la borne basse monte d'un cran à la majeure suivante, pas avant.
 
 ## Les douze classes de changement
 

@@ -313,15 +313,25 @@ dimensions se lisent dans la vue exacte de chaque variante.
    `pieces.<P>.variants` vise toutes les variantes dont la vue contient le
    `slotPath` de la perte.
 
-Au réexport, avertissent en plus de ce que la 14.0 disait : un calque dont le
-miroir, le cisaillement, le `scaleFactor`, la contrainte `scale`, un `TEXT_PATH` ou un
-`TRANSFORM_GROUP` n'est pas publié, un mode de variables forcé qui change le
-rendu, un contour ou une ombre que le contrat omet, et les pertes que le
-regroupement range à l'adresse de la pièce. La couleur d'aperçu d'une pièce ne
-se publie pas : seule l'occurrence qui la repeint la porte.
+Au réexport, `meta.diagnostics` porte en plus des pertes de la 14.0 :
 
-La fenêtre de lecture porte la 14.0 et la 15.0. Le code de Button et de Groupe
-s'adapte à la recette (case 11.5 du plan de P22).
+- le miroir, le cisaillement, le `scaleFactor`, la contrainte `scale`, un
+  `TEXT_PATH` ou un `TRANSFORM_GROUP` d'un calque ;
+- un mode de variables forcé qui change une variable liée sous le calque ;
+- la largeur d'un côté de contour non liée, et la couleur d'une ombre ;
+- un effet que le contrat n'écrit pas : bruit, texture, flou progressif, verre
+  ou shader ;
+- une contrainte relative aux colonnes ou aux lignes d'une grille ;
+- les données 3D et temporelles d'un calque : `transform3d`, `scene3d`,
+  `animations`, `manualKeyframeTracks`, `timelines`, `reactions`,
+  `numberOfFixedChildren` ;
+- le `SLOT` d'une pièce que l'hôte remplit dans une occurrence ;
+- les pertes d'une pièce, rangées à l'adresse de la pièce.
+
+La couleur d'aperçu d'une pièce ne se publie pas : seule l'occurrence qui la
+repeint la porte.
+
+La fenêtre de lecture porte la 14.0 et la 15.0.
 
 **Ce qui ne change pas** : les champs de la 14.0 gardent leur nom et leur forme.
 
