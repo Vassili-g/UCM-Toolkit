@@ -66,8 +66,8 @@ Le budget de layers couvre l'hôte et les pièces ensemble. Seule la référence
 de l'hôte est admise sans borne. Une pièce coupée rend l'analyse partielle, qui se lit sans publication : publier une analyse partielle lève `PublicationPartielleRefusee`.
 Les résultats des pièces alimentent l'assemblage du contrat.
 L'hôte qui pose une pièce a, par variant, un seul arbre, arrêté à la pièce.
-La 15.0 juge les couleurs d'une pièce par emplacement avant de décider leurs clés : une couleur d'aperçu ne se publie nulle part
-([FORMAT.md, 2. Tokens de variantes](../../docs/format/FORMAT.md#2-tokens-de-variantes)). La 14.0 ne jugeait rien.
+Le moteur juge les couleurs d'une pièce par emplacement avant de décider leurs clés : une couleur d'aperçu ne se publie nulle part
+([FORMAT.md, 2. Tokens de variantes](../../docs/format/FORMAT.md#2-tokens-de-variantes)).
 
 Un changement des identifiants sélectionnés invalide le contrat conservé et
 annule son analyse en cours, même si le nouveau composant porte le même nom.
@@ -487,7 +487,7 @@ Le contrat 15.0 publie la `source` de chaque prop exposée, relative à son prop
 [FORMAT.md](../../docs/format/FORMAT.md#pièces-internes-150).
 
 Les dimensions géométriques ne figurent que dans la vue exacte de chaque variant :
-le contrat 15.0 n'a plus de `structure.sizes`, et le moteur ne relève plus de
+le contrat n'a pas de `structure.sizes`, et le moteur ne relève aucune
 dimension par taille à part. Un axe de tailles ne sert plus qu'à élire le calque
 de layout (`findSizeRepresentatives`). Toute la typographie appartient au catalogue `textStyles` et aux usages exacts de chaque
 `variantViews`.
@@ -1045,8 +1045,7 @@ l'a pas rédigée, et que l'analyse le dit. Un maître antérieur écrit
 création pose alors le marqueur devant ce texte, dans chaque règle `@icons`
 qu'elle crée.
 
-**Quelles propriétés publiées reçoivent une règle.** Le moteur ne fusionne
-plus la surface d'une instance élue. La création rend une propriété au
+**Quelles propriétés publiées reçoivent une règle.** La création rend une propriété au
 composant publié le plus proche sur son chemin. Le préfixe `.` ou `_`
 désigne une pièce interne, même avec des règles ou des dimensions liées.
 
@@ -1062,7 +1061,7 @@ une seule valeur restent dans les propriétés publiées.
 | Un composant publié la déclare, ou une de ses pièces la déclare | non, son point rouge nomme les propriétés offrant un choix | le contrat décrit ce composant à plat faute de règles |
 | Aucun imbriqué ne la revendique, ou le chemin ne se lit pas | non, un point rouge la nomme sans nommer son porteur | le template ne peut pas la rattacher |
 
-La 15.0 attribue les règles de chaque pièce à son bloc ou au bloc de
+Le contrat attribue les règles de chaque pièce à son bloc ou au bloc de
 l'hôte pour ses propriétés exposées
 ([FORMAT.md](../../docs/format/FORMAT.md#pièces-internes-150)).
 
