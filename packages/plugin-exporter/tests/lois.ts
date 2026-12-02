@@ -23,7 +23,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import Ajv from 'ajv';
-import { champsInvalidesDuContrat, verdictDeVersion } from '@ucm-kit/core/lecteurs';
+import { champsInvalidesDuContrat, refusDesPieces, resoudreVueDuVariant, verdictDeVersion } from '@ucm-kit/core/lecteurs';
+import { joindreNodeIds } from '@ucm-kit/core/lecteurs/navigateur';
 import { estProtege } from 'ucm-plugin-socle/src/composant/contract/elideNeutrals';
 import { serializeJson } from 'ucm-plugin-socle/src/composant/contract/serializeJson';
 import { constatsNonCouverts } from './aides/constatsDuDessin';
@@ -32,9 +33,17 @@ import type { Ecart } from '../../plugin-socle/tests/generateur/comparateur';
 
 /** Les lois qui réclament le dessin, sous la forme que le banc peut réduire. Le kit garde la validation du JSON seul. */
 export function ecartsDesConstatsDuDessin(doc: DocumentGenere, contrat: Contrat): Ecart[] {
-  return constatsNonCouverts(doc, contrat).map((c) => ({
+  const constats: Ecart[] = constatsNonCouverts(doc, contrat).map((c) => ({
     variant: c.chemin, identite: `${c.objet} ${c.calque}`, champ: 'calque', attendu: c.attendu, lu: c.lu, normatif: true,
   }));
+  // Les lois des pièces jugent la sortie du banc comme celle des tests : une loi qui lève devient un écart que la réduction sait suivre.
+  try {
+    verifierLesLoisDesPieces(contrat, 'sortie du banc');
+  } catch (erreur) {
+    if (!(erreur instanceof assert.AssertionError)) throw erreur;
+    constats.push({ variant: 'contrat', identite: 'loi des pièces', champ: 'calque', attendu: 'loi tenue', lu: String(erreur.message).split('\n')[0].slice(0, 200), normatif: true });
+  }
+  return constats;
 }
 
 /**
@@ -498,6 +507,174 @@ function laTroncatureCiteSonNombreDeLignes(c: Contrat, ou: string): void {
   }
 }
 
+/* ---- Les lois des pièces internes (FORMAT.md, pièces internes 15.0 ; §2.13) ---- */
+
+/* eslint-disable @typescript-eslint/no-explicit-any -- le contrat 15.0 précède ses types dans ces lois : elles le lisent comme un JSON. */
+type Json = any;
+
+/** Les seules clés d'un renvoi : tout autre champ recopierait la description de sa variante. */
+const CLES_D_UN_RENVOI = new Set(['slotPath', 'nodeId', 'variant', 'values', 'view', 'tokens', 'strokes', 'pieces']);
+
+/**
+ * Les champs de boîte qu'un slot de pièce fait autorité sur, y compris par leur absence. Même liste que `CHAMPS_DE_BOITE` du lecteur
+ * du kit (`variant-views.mjs`, privée) : la loi la confronte à ce que le lecteur rend, elle ne la lui emprunte pas.
+ */
+const CHAMPS_DE_LA_BOITE = [
+  'sizing', 'size', 'structuralSize', 'flexGrow', 'alignSelf', 'bounds', 'rotation', 'opacity', 'position', 'constraints', 'inset',
+  'columnStart', 'columnSpan', 'rowStart', 'rowSpan', 'gridColumn', 'gridRow',
+];
+
+const structureDeLaVue = (c: Contrat, vue: string | undefined): Noeud | undefined => (
+  c.viewStructures?.[c.variantViews?.[vue ?? '']?.structure ?? '']
+);
+
+/** Les slots `piece` d'une structure, avec leur adresse, dans l'ordre de l'arbre. */
+function slotsDePiece(enfants: readonly Json[] = [], parent: string[] = []): Array<{ chemin: string[]; slot: Json }> {
+  return enfants.flatMap((slot) => {
+    const chemin = [...parent, slot.slot];
+    return [...(slot.piece === undefined ? [] : [{ chemin, slot }]), ...slotsDePiece(slot.children, chemin)];
+  });
+}
+
+type Porteur = { chemin: string; vue: string | undefined; renvois: Json[]; nodeId?: string };
+
+/** Chaque porteur de renvois : variant de l'hôte, variant de pièce, et chaque occurrence, imbriquées comprises. */
+function lesPorteursDeRenvois(c: Contrat): Porteur[] {
+  const porteurs: Porteur[] = [];
+  const parcourir = (renvois: Json[] | undefined, chemin: string, vue: string | undefined, nodeId?: string) => {
+    porteurs.push({ chemin, vue, renvois: renvois ?? [], nodeId });
+    for (const [rang, renvoi] of (renvois ?? []).entries()) parcourir(renvoi.pieces, `${chemin}.pieces[${rang}]`, renvoi.view, renvoi.nodeId);
+  };
+  for (const [rang, variant] of ((c.variants ?? []) as Json[]).entries()) parcourir(variant.pieces, `variants[${rang}]`, variant.view);
+  for (const [cle, entree] of Object.entries((c.pieces ?? {}) as Record<string, Json>)) {
+    for (const [rang, variant] of (entree.variants ?? []).entries()) parcourir(variant.pieces, `pieces.${cle}.variants[${rang}]`, variant.view);
+  }
+  return porteurs;
+}
+
+/** Cardinalité : un renvoi par slot `piece` de la vue de son porteur, même masqué par une propriété, dans l'ordre de l'arbre. */
+function lesRenvoisCouvrentLesSlotsDePiece(c: Contrat, ou: string): void {
+  for (const porteur of lesPorteursDeRenvois(c)) {
+    const attendus = slotsDePiece(structureDeLaVue(c, porteur.vue)?.children as Json[]).map(({ chemin }) => chemin);
+    assert.deepEqual(porteur.renvois.map((r) => r.slotPath), attendus, `${ou} : ${porteur.chemin} n'a pas un renvoi par slot piece, dans l'ordre`);
+    for (const { chemin, slot } of slotsDePiece(structureDeLaVue(c, porteur.vue)?.children as Json[])) {
+      assert.ok(porte(c.pieces, slot.piece), `${ou} : ${porteur.chemin} ${chemin.join('/')} nomme « ${slot.piece} », absent de pieces`);
+      assert.equal(slot.children, undefined, `${ou} : ${porteur.chemin} ${chemin.join('/')} : un slot piece n'a pas d'enfant`);
+      assert.equal(slot.composes, undefined, `${ou} : ${porteur.chemin} ${chemin.join('/')} : un slot piece ne porte pas composes`);
+    }
+  }
+}
+
+/** Un renvoi cite une variante de l'entrée que son slot nomme et ne recopie rien d'elle ; ses feuilles et ses valeurs vides sortent. */
+function chaqueRenvoiCiteSansRecopier(c: Contrat, ou: string): void {
+  for (const porteur of lesPorteursDeRenvois(c)) {
+    const slots = slotsDePiece(structureDeLaVue(c, porteur.vue)?.children as Json[]);
+    for (const renvoi of porteur.renvois) {
+      const ici = `${ou} : ${porteur.chemin} ${(renvoi.slotPath ?? []).join('/')}`;
+      for (const cle of Object.keys(renvoi)) assert.ok(CLES_D_UN_RENVOI.has(cle), `${ici} recopie « ${cle} »`);
+      const slot = slots.find(({ chemin }) => JSON.stringify(chemin) === JSON.stringify(renvoi.slotPath))?.slot;
+      const entree = (c.pieces as Record<string, Json> | undefined)?.[slot?.piece];
+      assert.ok(entree?.variants?.some((v: Json) => v.nodeId === renvoi.variant), `${ici} cite « ${renvoi.variant} », absent de l'entrée « ${slot?.piece} »`);
+      assert.ok(porte(c.variantViews, renvoi.view), `${ici} : la vue « ${renvoi.view} » n'existe pas`);
+      for (const cle of ['values', 'tokens', 'strokes'] as const) {
+        if (renvoi[cle] !== undefined) assert.notEqual(Object.keys(renvoi[cle]).length, 0, `${ici} publie ${cle} vide`);
+      }
+      if (renvoi.pieces !== undefined) assert.notEqual(renvoi.pieces.length, 0, `${ici} publie pieces vide`);
+    }
+  }
+}
+
+/** Effacements : une feuille de renvoi ne porte que des clés que sa vue place, et un côté que l'occurrence efface n'a pas de feuille. */
+function laFeuilleDUnRenvoiSuitSaVue(c: Contrat, ou: string): void {
+  for (const porteur of lesPorteursDeRenvois(c)) {
+    for (const renvoi of porteur.renvois) {
+      const placements = c.viewPaintPlacements?.[c.variantViews?.[renvoi.view]?.paintPlacements ?? ''] as Json;
+      for (const [champ, cote] of [['tokens', 'fills'], ['strokes', 'strokes']] as const) {
+        const placees = Object.keys(placements?.[cote] ?? {});
+        for (const cle of Object.keys(renvoi[champ] ?? {})) {
+          assert.ok(placees.includes(cle), `${ou} : ${porteur.chemin} ${(renvoi.slotPath ?? []).join('/')} publie ${champ}.${cle}, que sa vue ne place pas`);
+        }
+        if (placees.length === 0) assert.equal(renvoi[champ], undefined, `${ou} : ${porteur.chemin} publie ${champ} sans peinture placée`);
+      }
+    }
+  }
+}
+
+/** Chaînes d'identifiants : chaque identifiant imbriqué prolonge celui de son parent, et un variant n'en répète aucun. */
+function lesIdentifiantsDesRenvoisSEnchainent(c: Contrat, ou: string): void {
+  const verifier = (renvois: Json[] | undefined, parent: string | undefined, vus: Set<string>, ici: string) => {
+    for (const renvoi of renvois ?? []) {
+      assert.equal(typeof renvoi.nodeId, 'string', `${ici} : nodeId absent`);
+      assert.ok(!vus.has(renvoi.nodeId), `${ici} : ${renvoi.nodeId} répété dans le variant`);
+      vus.add(renvoi.nodeId);
+      if (parent !== undefined) {
+        const debut = joindreNodeIds(parent, '');
+        assert.ok(
+          renvoi.nodeId.length > debut.length && renvoi.nodeId.startsWith(debut)
+          && renvoi.nodeId === joindreNodeIds(parent, renvoi.nodeId.slice(debut.length)),
+          `${ici} : ${renvoi.nodeId} ne prolonge pas ${parent}`,
+        );
+      }
+      verifier(renvoi.pieces, renvoi.nodeId, vus, ici);
+    }
+  };
+  for (const [rang, variant] of ((c.variants ?? []) as Json[]).entries()) verifier(variant.pieces, undefined, new Set(), `${ou} : variants[${rang}]`);
+  for (const [cle, entree] of Object.entries((c.pieces ?? {}) as Record<string, Json>)) {
+    for (const [rang, variant] of (entree.variants ?? []).entries()) verifier(variant.pieces, undefined, new Set(), `${ou} : pieces.${cle}.variants[${rang}]`);
+  }
+}
+
+/** Boîte prioritaire : le lecteur rend, à la racine d'une occurrence, la boîte de son slot et rien d'autre, absences comprises. */
+function laBoiteDuSlotFaitAutorite(c: Contrat, ou: string): void {
+  const juger = (resolution: Json, ici: string) => {
+    const arbre = resolution?.vue?.structure;
+    for (const occurrence of resolution?.pieces ?? []) {
+      const slot = descendre(arbre, occurrence.slotPath);
+      const racine = occurrence.resolution?.vue?.structure;
+      assert.ok(slot && racine, `${ici} ${occurrence.slotPath.join('/')} : slot ou racine d'occurrence non résolu`);
+      for (const champ of CHAMPS_DE_LA_BOITE) {
+        assert.deepEqual(racine[champ], (slot as Json)[champ], `${ici} ${occurrence.slotPath.join('/')} : « ${champ} » de la racine n'est pas celui du slot`);
+      }
+      juger(occurrence.resolution, `${ici} ${occurrence.slotPath.join('/')}`);
+    }
+  };
+  for (const [rang, variant] of ((c.variants ?? []) as Json[]).entries()) {
+    if (variant.pieces?.length) juger(resoudreVueDuVariant(c, variant), `${ou} : variants[${rang}]`);
+  }
+}
+
+/** Un chemin de perte vers une pièce ou un renvoi désigne un objet qui existe, et une telle perte rend la couverture partielle (les notices, sans chemin de pièce, la laissent complète). */
+function lesPertesDesPiecesDesignentUnObjetReel(c: Contrat, ou: string): void {
+  const diagnostics = ((c.meta as Json)?.diagnostics ?? []) as Json[];
+  for (const diagnostic of diagnostics) {
+    const m = /^(?:pieces\.([^.[\]]+)\.)?variants(?:\[(\d+)\]((?:\.pieces\[\d+\])*))?(?:\.|$)/.exec(diagnostic.contractPath ?? '');
+    if (!m) continue;
+    assert.equal((c.meta as Json).coverage?.portable, 'partial', `${ou} : une perte laisse la couverture complète`);
+    const proprietaire = m[1] === undefined ? c : (c.pieces as Record<string, Json> | undefined)?.[m[1]];
+    assert.ok(proprietaire, `${ou} : la perte vise pieces.${m[1]}, absente`);
+    if (m[2] === undefined) continue;
+    let cible: Json = proprietaire.variants?.[Number(m[2])];
+    assert.ok(cible, `${ou} : ${diagnostic.contractPath} : ce variant n'existe pas`);
+    for (const [, rang] of (m[3] ?? '').matchAll(/\.pieces\[(\d+)\]/g)) {
+      cible = cible.pieces?.[Number(rang)];
+      assert.ok(cible, `${ou} : ${diagnostic.contractPath} : ce renvoi n'existe pas`);
+    }
+  }
+}
+
+/** Les lois que seules les pièces internes ajoutent ; sans pièce, aucune ne s'applique. */
+export function verifierLesLoisDesPieces(contrat: Contrat, ou: string): void {
+  if (!/^15\./.test(String((contrat.meta as Json)?.contractVersion ?? ''))) return;
+  lesRenvoisCouvrentLesSlotsDePiece(contrat, ou);
+  chaqueRenvoiCiteSansRecopier(contrat, ou);
+  laFeuilleDUnRenvoiSuitSaVue(contrat, ou);
+  lesIdentifiantsDesRenvoisSEnchainent(contrat, ou);
+  laBoiteDuSlotFaitAutorite(contrat, ou);
+  lesPertesDesPiecesDesignentUnObjetReel(contrat, ou);
+  assert.deepEqual(refusDesPieces(contrat), [], `${ou} : le kit refuse ce contrat 15.0`);
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
 export function verifierLesLois(contrat: Contrat, ou: string): void {
   laTroncatureCiteSonNombreDeLignes(contrat, ou);
   lesRenvoisSeResolvent(contrat, ou);
@@ -509,6 +686,7 @@ export function verifierLesLois(contrat: Contrat, ou: string): void {
   laPlaceNAppartientQuAuxCalquesHorsDuFlux(contrat, ou);
   composesEstLUnionMaximale(contrat, ou);
   aucunDiagnosticNePorteDeNodeFigma(contrat, ou);
+  verifierLesLoisDesPieces(contrat, ou);
 }
 
 /**
