@@ -53,7 +53,7 @@ test('un seul candidat de même nom normalisé et de même type donne la correct
     id: constat.id, sorte: 'liaison',
     cible: { layer: 'l-0', champ: 'fills', indice: 0, variable: `cle-${ANCIEN_NOM}` },
     avant: ANCIEN_NOM, apres: { cle: 'k-neuve', nom: NOUVEAU_NOM },
-    aRelire: { axes: { Size: '0' }, regle: 'La variable de même nom de la library active, sans tenir compte de la casse ni du pluriel de Colors et Sizes.', avant: ANCIEN_NOM },
+    aRelire: { axes: { Size: '0' }, regle: 'La variable de même nom de la library active, sans tenir compte de la casse, du pluriel de Colors et Sizes ni des formes que le vocabulaire UCM tolère (Error pour Danger, Border-radius pour Radius).', avant: ANCIEN_NOM },
   });
   assert.equal(constat.faits.library, 'Library Neuve');
 });
@@ -125,12 +125,12 @@ test('le contrôle de structure du composant rend C86', () => {
   assert.ok(codes.includes('C86'));
 });
 
-test('la normalisation lit la casse et deux familles, rien d’autre', () => {
+test('la normalisation lit la casse et les formes que le vocabulaire tolère, rien d’autre', () => {
   assert.equal(nomSansCasseNiFamille('Boite/Info/Base/Colors/Background'), 'boite/info/base/color/background');
   assert.equal(nomSansCasseNiFamille('Boite/SIZES/Padding'), 'boite/size/padding');
-  assert.equal(nomSansCasseNiFamille('Boite/Colours/x'), 'boite/colours/x');
-  assert.equal(nomSansCasseNiFamille('Boite/Border-radius'), 'boite/border-radius');
-  assert.notEqual(nomSansCasseNiFamille('Boite/Border-radius'), nomSansCasseNiFamille('Boite/radius'));
+  assert.equal(nomSansCasseNiFamille('Boite/Colours/x'), 'boite/color/x');
+  assert.equal(nomSansCasseNiFamille('Boite/Border-radius'), 'boite/radius');
+  assert.equal(nomSansCasseNiFamille('Boite/Border-radius'), nomSansCasseNiFamille('Boite/radius'));
   assert.notEqual(nomSansCasseNiFamille('Boite/borderRadius'), nomSansCasseNiFamille('Boite/border-radius'));
   assert.equal(nomSansCasseNiFamille('Boite/Colorset'), 'boite/colorset');
 });

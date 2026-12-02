@@ -49,7 +49,8 @@ function correctionDeLaReponse(constat: Constat, reponse: string, releve: Releve
   if (!variant || !layer) return null;
   const apres = { ...(candidat.cle === undefined ? {} : { cle: candidat.cle }), nom: candidat.nom };
   const regle = 'Le designer a choisi ce token parmi les candidats du moteur.';
-  const token = chaine(constat.faits.token) ?? (constat.code === 'C59' ? chaine(constat.faits.variable) : undefined);
+  const token = chaine(constat.faits.token) ?? (constat.code === 'C59' ? chaine(constat.faits.variable) : undefined)
+    ?? (constat.code === 'C86' ? chaine(constat.faits.ancienne) : undefined);
   if (token) {
     const champLiaison = chaine(constat.faits.champ);
     if (!champLiaison) return null;

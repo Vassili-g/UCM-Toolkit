@@ -1589,7 +1589,7 @@
       "sujet": "Plugin Architect",
       "recherche": "docs/notes/Recherches/Fiabilisation d'Architect/RECHERCHE-FIABILISATION-D'ARCHITECT.md",
       "plan": "docs/notes/Recherches/Fiabilisation d'Architect/BILAN-P36.md",
-      "resume": "Le rejeu de StressTest passe de 236 à 68 constats bruts. Le panneau présente 25 points et 4 informations. Architect garde les noms de variables groupés par variant, présente les 21 alias C20 à corriger dans deux cartes dépliables et donne la cause des mesures de contraste bloquées. Il reste à vérifier les contours sur leur fond de destination dans Figma et à relire les messages.",
+      "resume": "Le premier passage ramène StressTest de 236 à 68 constats bruts. Le rapport du 2 décembre porte 129 constats, dont 65 C42 faux : Figma rend maintenant une 3D transform, une timeline et une largeur de stroke par défaut sur chaque layer. Le second passage rend ces valeurs neutres, donne à C86 et C20 leurs remplaçants, corrige C20 en mode Tokens dans le fichier de la library et signale un layer lié au token d’une autre valeur de variant. Il reste à vérifier les contours sur leur fond de destination dans Figma et à relire les messages.",
       "importance": "haute",
       "raisonImportance": "Un constat faux fait douter des constats justes, et le designer corrige à la main ce qui est déjà juste.",
       "prio": 1,
@@ -1609,10 +1609,16 @@
           "chemin": "packages/plugin-architect/",
           "action": "modifier",
           "quoi": "Dire la cause et le geste de chaque constat, et regrouper ceux qui découlent d'une même cause."
+        },
+        {
+          "chemin": "packages/plugin-socle/src/composant/contract/unsupportedProperties.ts",
+          "action": "modifier",
+          "quoi": "Lire comme neutres les valeurs par défaut que Figma rend sur chaque layer : 3D transform absente, timeline sans piste, stroke de largeur constante."
         }
       ],
       "criteresDeFin": [
         "Sur la capture de `StressTest`, aucun constat n'est faux.",
+        "Une correction se propose quand une règle écrite donne un seul remplaçant : C86 par le vocabulaire du kit, C20 par la valeur et la famille de layout.",
         "Un layer d'une dépendance posée dans le composant ne reçoit pas C19 pour un token de cette dépendance.",
         "Chaque constat gardé nomme sa cause et son geste, et un constat qui découle d'un autre renvoie à lui."
       ],

@@ -1,6 +1,6 @@
 /**
- * Figma rend sur chaque nœud transform3d NONE, une timeline sans piste et un profil de largeur UNIFORM (relevé du 2 décembre 2026,
- * 1 800 nœuds). Ces trois valeurs ne perdent rien : aucune perte ne doit les signaler.
+ * Figma rend sur chaque nœud une transformation 3D de type `NONE`, une timeline sans piste et un profil de largeur constante
+ * (relevé sur 1 800 nœuds d’une capture réelle). Ces trois valeurs ne perdent rien : aucune perte ne doit les signaler.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';

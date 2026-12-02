@@ -42,7 +42,7 @@
  * événement du document la lève.
  */
 import {
-  calquesDuReleve, controlerCouchesParEtapes, controlerLAccessibiliteParEtapes, controlerLaStructureParEtapes, controlerLaTypographieParEtapes, controlerLeThemeParEtapes, controlerMappingParEtapes, controlerNommageParEtapes, controlerOublisParEtapes, estUnePieceInterne, sansLaCascadeDesVariants, clesDesTokensDeCouleurAttendus, clesDesTokensDeTailleAttendus, proposerLesCorrectionsParEtapes, tokensDuComposant,
+  calquesDuReleve, controlerCouchesParEtapes, controlerLAccessibiliteParEtapes, controlerLaStructureParEtapes, controlerLaTypographieParEtapes, controlerLeThemeParEtapes, controlerMappingParEtapes, controlerNommageParEtapes, controlerOublisParEtapes, estUnePieceInterne, sansLaCascadeDesVariants, clesDesCandidatsDeRepliDeLAncienneLibrary, clesDesTokensDeCouleurAttendus, clesDesTokensDeTailleAttendus, proposerLesCorrectionsParEtapes, tokensDuComposant,
   type CatalogueDeReference, type Constat, type Correction, type CouleurDePieceJugee, type LiaisonLue, type LibrariesActives, type ReleveDeComposant,
 } from '@ucm-kit/core/controles';
 import { lireLesLibraries, type LectureDesLibraries, type PortDeBibliotheque } from 'ucm-plugin-socle/src/bibliotheque';
@@ -1129,8 +1129,10 @@ async function catalogueSansFonds(releve: ReleveDeComposant, jeton: JetonDAnnula
           const tailles = mesurerSousCompteur('msTokensDeTailleCatalogue', () => clesDesTokensDeTailleAttendus(releve, catalogue.catalogue));
           // C25 propose un token de couleur que le relevé ne lie peut-être nulle part : ses valeurs, et celles du thème qu'il atteint, se chargent aussi.
           const couleurs = clesDesTokensDeCouleurAttendus(releve, catalogue.catalogue);
+          // C86 compare la valeur de chaque candidat de repli à celle du layer : ces variables des libraries actives se chargent aussi.
+          const replis = retenues.actives ? clesDesCandidatsDeRepliDeLAncienneLibrary(releve, { ...catalogue.catalogue, librariesActives: retenues.actives }) : [];
           return (await chargerLesValeurs(
-            portDeLecture(figma), catalogue.catalogue, [...liaisons.keys(), ...tailles, ...couleurs, ...clesDesFondsDElevation(catalogue.catalogue)], identifiantsParCle(releve),
+            portDeLecture(figma), catalogue.catalogue, [...liaisons.keys(), ...tailles, ...couleurs, ...replis, ...clesDesFondsDElevation(catalogue.catalogue)], identifiantsParCle(releve),
             (nom, n) => compter(nom === 'imports' ? 'catalogueImports' : 'catalogueParIdentifiant', n),
             { ...options, annulee: () => jeton.leve },
           )).catalogue;
