@@ -518,6 +518,14 @@ const ETATS = [
     atteinte: [...ouverture('connecte'), aCreer('creer')],
   },
   {
+    id: 'creation-internes',
+    titre: 'Les composants internes attendent leurs règles',
+    quand: 'Le composant contenant a son instance de règles. Un composant interne n’a pas la sienne.',
+    regarder: 'Le bouton propose « Créer les règles des composants internes ».',
+    existe: true,
+    atteinte: [...ouverture('connecte'), aCreer('creer-internes', COMPOSANT_LONG, null)],
+  },
+  {
     id: 'creation-conteneur-vierge',
     titre: 'Un conteneur vierge attend d’être rempli',
     quand:

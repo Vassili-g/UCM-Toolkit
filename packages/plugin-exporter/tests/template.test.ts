@@ -720,6 +720,14 @@ function monterLeGeste(t: Parameters<typeof monterPage>[0], options: { hoteVierg
   return { pageHote, pagePieces, composant, cible, vierge, echecs, noms, registre, vivant };
 }
 
+test('un refus de police interrompt la création sans rien laisser', async (t) => {
+  const m = monterLeGeste(t);
+  const hote = m.composant('Lanternon', m.pageHote, 0);
+  (globalThis as any).figma.loadFontAsync = async () => { throw new Error('Police indisponible'); };
+  await assert.rejects(creerLesReglesEnUnGeste([m.cible(hote)], () => undefined), (erreur: any) =>
+    erreur.name === 'CreationInterrompue' && erreur.instancesRestantes === 0 && erreur.instancesColleesTouchees === 0);
+});
+
 test('un geste pose le bloc de chaque cible sur la page de son maître, à côté de lui', async (t) => {
   const m = monterLeGeste(t);
   const hote = m.composant('Lanternon', m.pageHote, 0);
@@ -764,7 +772,7 @@ for (const [titre, regler] of [
 
     await assert.rejects(
       creerLesReglesEnUnGeste([m.cible(hote, vierge), m.cible(coqueA), m.cible(coqueB)], () => undefined),
-      (erreur: Error) => /Figma refuse/.test(erreur.message) && !/collé/.test(erreur.message),
+      (erreur: any) => erreur.name === 'CreationInterrompue' && erreur.instancesRestantes === 0 && erreur.instancesColleesTouchees === 0 && /Figma refuse/.test(erreur.message) && !/collé/.test(erreur.message),
     );
 
     assert.deepEqual(lesPages(), avant, 'aucun conteneur ni section en attente sur les pages');
@@ -786,7 +794,7 @@ test('quand le conteneur collé échoue à son tour, les conteneurs des pièces 
 
   await assert.rejects(
     creerLesReglesEnUnGeste([m.cible(hote, vierge), m.cible(coque)], () => undefined),
-    /Figma refuse le nom\. Le conteneur que vous aviez collé porte des règles créées pendant cette tentative/,
+    (erreur: any) => erreur.name === 'CreationInterrompue' && erreur.instancesRestantes === 0 && erreur.instancesColleesTouchees === 1 && /Figma refuse le nom\. Le conteneur que vous aviez collé porte des règles créées pendant cette tentative/.test(erreur.message),
   );
 
   assert.deepEqual(m.pagePieces.children.map((n: any) => n.id), avant);
@@ -824,7 +832,7 @@ test('P22 10.4e un conteneur du geste que Figma refuse de supprimer reste, et le
 
   await assert.rejects(
     creerLesReglesEnUnGeste([m.cible(hote), m.cible(coque)], () => undefined),
-    /Figma refuse le nom\. Le conteneur créé pendant cette tentative n’a pas pu être supprimé\. Supprimez-le, puis recommencez\.$/,
+    (erreur: any) => erreur.name === 'CreationInterrompue' && erreur.instancesRestantes === 1 && erreur.instancesColleesTouchees === 0 && /Figma refuse le nom\. Le conteneur créé pendant cette tentative n’a pas pu être supprimé\. Supprimez-le, puis recommencez\.$/.test(erreur.message),
   );
   assert.equal(m.pageHote.children.filter((n: any) => n.name === '.componentRules').length, 1);
 });

@@ -117,9 +117,10 @@ export function createCarteComposant({
   let analysee = false;
   let occupee = false;
   /** Ce que le document permet de créer, `null` quand rien n'est à proposer. */
-  let offre: Offre | null = null;
+  let offre: Offre | 'creer-internes' | null = null;
 
   function rafraichirGeste() {
+    creer.setLabel(offre === 'creer-internes' ? 'Créer les règles des composants internes' : 'Créer les règles d’usage');
     carte.analyser.disabled = occupee || analysee;
     creer.hidden = offre === null;
     // Un document sans source ne porte rien à copier, et un parcours inachevé ne

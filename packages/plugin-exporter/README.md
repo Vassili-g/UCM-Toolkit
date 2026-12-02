@@ -56,7 +56,11 @@ nom dans `component-name`. Une instance vierge que vous avez collée est remplie
 au lieu d'en poser une seconde. Supprimer le conteneur défait la création, et
 Ctrl+Z aussi.
 
-Le bouton n'apparaît que si ce composant n'a pas déjà son conteneur. Sur une
+Si le composant a déjà son instance de règles, « Créer les règles des composants
+internes » pose seulement les instances manquantes de ses composants internes
+qui laissent un choix. Le bouton disparaît quand chacun a ses règles.
+
+Sur une
 page d'où aucune instance de `.componentRules` n'est joignable, il reste inactif
 et la note dessous dit quoi copier. Si votre équipe n'a aucun `.componentRules`,
 copiez les trois maîtres du [kit de

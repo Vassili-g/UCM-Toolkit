@@ -453,16 +453,18 @@ async function reportSelectionState(): Promise<void> {
   const estUnVariant = component.parent?.type === 'COMPONENT_SET';
   const offre = estUnVariant ? null : offreSelonLeDocument(offreDeCreation(rules.releve));
   const exploitables = hasUsableRules(rules);
-  if (exploitables && offre === null) return;
+  const avertissement = exploitables ? null : avertissementDesRegles(rules, component.name);
+  if (!exploitables || offre !== null) {
+    versUi({ type: 'cible', ...etat, selectionId, detail: detailDeCible(etat.cible), offre, avertissement });
+  }
+  if (estUnVariant || !rules.releve.conteneurDuComposant) return;
 
-  versUi({
-    type: 'cible',
-    ...etat,
-    selectionId,
-    detail: detailDeCible(etat.cible),
-    offre,
-    avertissement: exploitables ? null : avertissementDesRegles(rules, component.name),
-  });
+  // L'hôte documenté : seule une analyse sait si un composant interne manque de son instance. Elle part après l'état de la
+  // sélection, qui ne l'attend pas ; un second message ajoute l'offre.
+  const analyse = await analyserLeComposant(() => {}, { composant: component, page: figma.currentPage, publier: false });
+  if (token !== selectionToken) return;
+  if (analyse.etat === 'annulee' || piecesAPoser(analyse.interne).length === 0) return;
+  versUi({ type: 'cible', ...etat, selectionId, detail: detailDeCible(etat.cible), offre: 'creer-internes', avertissement });
 }
 
 /** Immobilité exigée avant d'analyser une sélection. */
@@ -1129,12 +1131,14 @@ async function creerRegles(operation: number): Promise<void> {
     const { imbriques } = analyse.export;
     const surface = clesDuParent ? new Set([...clesDuParent, ...imbriques.auParent]) : null;
     const propre = surface ? restreindreAuParent(contrat, surface) : contrat;
-    const cibles: CibleDeCreation[] = [{ composant, modele: modeleDeRegles(composant.name, propre), sources }];
+    const seulementInternes = releve.conteneurDuComposant;
+    const cibles: CibleDeCreation[] = seulementInternes ? [] : [{ composant, modele: modeleDeRegles(composant.name, propre), sources }];
     for (const piece of piecesAPoser(analyse.interne)) {
       const sourcesDeLaCible = sourcesDeLaPiece(sources, piece.releve);
       if (sourcesDeLaCible) cibles.push({ composant: piece.composant, modele: piece.modele, sources: sourcesDeLaCible });
     }
 
+    if (cibles.length === 0) return;
     const resultat = await creerLesReglesEnUnGeste(cibles, annoncer);
     // Le conteneur posé déclare le composant comme dépendance UCM. La page
     // gardée par l'index l'ignore encore, et `nodechange` arrive par lots : chaque
@@ -1150,12 +1154,14 @@ async function creerRegles(operation: number): Promise<void> {
     // composants internes posés sur d'autres pages n'y entrent pas.
     figma.viewport.scrollAndZoomIntoView([
       composant,
-      ...resultat.conteneurs.filter((_, rang) => rang === 0 || pageDe(cibles[rang].composant) === page),
+      ...resultat.conteneurs.filter((_, rang) => (!seulementInternes && rang === 0) || pageDe(cibles[rang].composant) === page),
     ]);
-    const internes = cibles.length - 1;
+    const internes = cibles.length - (seulementInternes ? 0 : 1);
     postStatus(
       'success',
-      internes === 0
+      seulementInternes
+        ? `${resultat.regles} règle${resultat.regles > 1 ? 's' : ''} posée${resultat.regles > 1 ? 's' : ''} pour ${internes} composant${internes > 1 ? 's' : ''} interne${internes > 1 ? 's' : ''}. Rédigez-${resultat.regles > 1 ? 'les' : 'la'} dans Figma, puis relancez l’analyse.`
+        : internes === 0
         ? `${resultat.regles} règle${resultat.regles > 1 ? 's' : ''} posée${resultat.regles > 1 ? 's' : ''}. Rédigez-${resultat.regles > 1 ? 'les' : 'la'} dans Figma, puis relancez l’analyse.`
         : `${resultat.regles} règle${resultat.regles > 1 ? 's' : ''} posée${resultat.regles > 1 ? 's' : ''}, dont celles de ${internes} composant${internes > 1 ? 's' : ''} interne${internes > 1 ? 's' : ''}. `
           + 'Rédigez-les dans Figma, puis relancez l’analyse.',
