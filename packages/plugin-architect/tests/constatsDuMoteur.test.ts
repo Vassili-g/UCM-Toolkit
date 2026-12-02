@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { analyserLeDessin } from '../../plugin-socle/tests/generateur/analyse';
+import { dessinerLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
 
 import { CODES_DES_CONSTATS, type Constat } from '@ucm-kit/core/controles';
 import type { FamilleDePoint } from 'ucm-plugin-socle/src/composant/contract/famillesDePoint';
@@ -21,6 +23,19 @@ function moteurAvec(points: readonly PointACorriger[], noeuds: Record<number, st
 }
 
 const point = (famille: FamilleDePoint, titre: string, plus: Partial<PointACorriger> = {}): PointACorriger => ({ famille, titre, impact: 'Impact.', action: 'Action.', ...plus });
+
+test('Architect garde une seule carte pour le défaut de règles d’une pièce', async () => {
+  const doc = dessinerLaboratoire('contours');
+  const nom = doc.noeuds.find((n) => n.name === 'component-name' && n.props.characters === '.Cellule')!;
+  nom.props.characters = 'Autre';
+  const { interne } = await analyserLeDessin(doc);
+  const moteur = constatsDuMoteur(interne).filter((c) => String(c.faits.titre).includes('composant interne « .Cellule »'));
+  assert.equal(moteur.length, 1);
+  assert.equal(moteur[0].code, 'C44');
+  assert.equal(sansLesDoublonsDuMoteur(moteur).length, 1);
+  const c43: Constat = { id: 'regles:C43', code: 'C43', type: 'corriger', famille: 'regles', variants: [], layers: ['cellule'], faits: {} };
+  assert.deepEqual(sansLesDoublonsDuMoteur([c43, ...moteur]).map((c) => c.code), ['C43']);
+});
 
 const cas: ReadonlyArray<[string, PointACorriger, { code: string; type: string; famille: string }]> = [
   ['C30', point('variables', 'Layer « Border » : son stroke n’est relié à aucune variable.'), { code: 'C30', type: 'corriger', famille: 'liaisons' }],

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { monterUnHoteAvecPieces, conteneurDeRegles, regle as regleDuMontage, node } from './aides/figmaFaux';
+import { analyserLeComposant } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
 import { noeud as noeudDeParcours } from './aides/noeudsDeParcours';
 import { nomCompacte } from '@ucm-kit/core/referentiel';
 import {
@@ -12,6 +14,33 @@ import {
 } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import { nomsDeLaPage } from 'ucm-plugin-socle/src/composant/contract/composedComponents';
 import { localisationsDe } from 'ucm-plugin-socle/src/composant/contract/localisation';
+
+for (const avecUsage of [true, false]) {
+  test(avecUsage ? 'le bloc d’une pièce se lit sur sa page après son chargement' : 'un bloc de pièce sans usage n’invente pas intent', async () => {
+    let chargee = false;
+    const montage = monterUnHoteAvecPieces({ ordre: ['A'], chargerLaPage: async () => { chargee = true; } });
+    try {
+      const piece = montage.pieces.get('A');
+      const page = piece.parent;
+      const bloc = conteneurDeRegles('.A', [avecUsage
+        ? regleDuMontage('@usage', [node('TEXT', 'content', [], { characters: 'Usage propre de A' })])
+        : regleDuMontage('@prop', [node('TEXT', 'content', [], { characters: 'Premier choix' }), node('TEXT', 'prop', [], { characters: 'choix.un' })])]);
+      const trouver = page.findAllWithCriteria;
+      page.findAllWithCriteria = (critere: any) => {
+        assert.equal(chargee, true);
+        return [...trouver(critere), ...bloc.findAll((n: any) => critere.types.includes(n.type)), ...(critere.types.includes('INSTANCE') ? [bloc] : [])];
+      };
+      bloc.parent = page;
+      const analyse = await analyserLeComposant(async () => {}, {});
+      assert.equal(analyse.etat, 'complete');
+      assert.ok(analyse.interne);
+      const contrat = JSON.parse(analyse.export.content);
+      const entree: any = Object.values(contrat.pieces)[0];
+      assert.equal(entree.intent?.usage, avecUsage ? 'Usage propre de A' : undefined);
+      assert.equal([...analyse.interne.parties.values()].some((p) => p.titre.includes('composant interne « .A »')), false);
+    } finally { montage.restaurer(); }
+  });
+}
 
 /** Les faux nœuds de ce test remontent aussi la chaîne des parents. */
 function noeud(type: string, name: string, enfants: any[] = [], extra: Record<string, unknown> = {}): any {

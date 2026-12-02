@@ -46,9 +46,8 @@ export type ReleveDesImbriques = {
  *
  * Figma retient de la bibliothèque tout composant dont le nom commence par un
  * point ou un tiret bas, et le design system s'en sert pour ses pièces
- * internes. Personne
- * ne peut en poser une instance seule, donc aucune n'aura jamais de contrat ni
- * de règles à elle.
+ * internes. Le composant contenant publie leur description et leurs règles,
+ * sans leur donner un contrat autonome.
  *
  * Le nom, plutôt que `getPublishStatusAsync` : sur une bibliothèque jamais
  * publiée, ou sur une copie de travail, l'API dit tout le monde non publié, et
@@ -82,7 +81,7 @@ function porteurDuMaitre(main: ComponentNode): ComponentNode | ComponentSetNode 
  * parent : un axe renommé par la couche sémantique porte des deux côtés sa clé
  * publiée.
  */
-function clesDeclareesParLePorteur(
+export function clesDeclareesParLePorteur(
   porteur: ComponentNode | ComponentSetNode,
   choixSeulement = false,
 ): string[] | null {
@@ -95,6 +94,29 @@ function clesDeclareesParLePorteur(
   } catch {
     return null;
   }
+}
+
+/** Signale les choix d'une pièce sans bloc, sans déclarer de perte de rendu. */
+export function pousserLaPieceSansRegles(
+  canal: string[],
+  contenant: ComponentNode | ComponentSetNode,
+  piece: ComponentNode | ComponentSetNode,
+  sectionFound: boolean,
+  nodeIds: readonly string[],
+): void {
+  if (sectionFound) return;
+  const cles = clesDeclareesParLePorteur(piece, true);
+  if (cles?.length === 0) return;
+  const [premier = piece.id, ...autres] = nodeIds;
+  const message = pousserNote(canal, {
+    severite: 'danger',
+    famille: 'regles',
+    titre: `Le composant interne « ${piece.name} » du composant contenant « ${contenant.name} » n’a pas ses règles d’usage.`,
+    ...(cles && cles.length > 0 ? { elements: cles } : {}),
+    impact: `Le développeur ne recevra aucune consigne pour choisir les propriétés de « ${piece.name} ».`,
+    action: `Sélectionnez le composant principal « ${piece.name} », puis créez et complétez ses règles d’usage sur sa page. Relancez ensuite l’analyse de « ${contenant.name} ».`,
+  }, { texte: '', nodeId: premier });
+  for (const nodeId of autres) noter(canal, message, { texte: '', nodeId });
 }
 
 /**
