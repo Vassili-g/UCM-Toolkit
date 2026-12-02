@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { champsInvalidesDuContrat, refusDesPieces, valideurDeSchema } from '@ucm-kit/core/lecteurs';
 import type { Contract, PieceEntry, PieceReference } from '@ucm-kit/core/format';
+import { CONTRACT_VERSION } from '@ucm-kit/core/format';
 import { ajouterUneRegleIcone, dessinerLaboratoire, type DessinLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
 import { calqueDe } from '../../plugin-socle/tests/generateur/capacites';
 import type { DocumentGenere } from '../../plugin-socle/tests/generateur/types';
@@ -26,7 +27,7 @@ const TROISIEME = '{components.laboratoire.troisieme}';
 const ARRIVEE = '{components.laboratoire.arrivee}';
 
 function estValide(contrat: Contract, message: string): void {
-  const valide = valideurDeSchema('15.0');
+  const valide = valideurDeSchema(CONTRACT_VERSION);
   assert.equal(valide(contrat), true, `${message} : ${JSON.stringify((valide as unknown as { errors?: unknown[] }).errors?.slice(0, 3))}`);
   assert.deepEqual(refusDesPieces(contrat), [], message);
   assert.deepEqual(champsInvalidesDuContrat(contrat), [], message);
@@ -101,7 +102,7 @@ test('le contrat publié range la définition d’une icône dépendance dans l�
     delete (contrat.meta as { exportedAt?: string }).exportedAt;
     delete (republie.meta as { exportedAt?: string }).exportedAt;
     assert.deepEqual(republie, contrat, dessin);
-    assert.equal(contrat.meta.contractVersion, '15.0', dessin);
+    assert.equal(contrat.meta.contractVersion, CONTRACT_VERSION, dessin);
     if (dessin === 'icone-hote') {
       assert.deepEqual(Object.keys(contrat.pieces ?? {}), [], dessin);
       assert.ok(Object.keys(contrat.icons ?? {}).length > 0, `${dessin} : l’icône de l’hôte est décrite à la racine`);

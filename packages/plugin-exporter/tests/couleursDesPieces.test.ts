@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { champsInvalidesDuContrat, refusDesPieces, valideurDeSchema } from '@ucm-kit/core/lecteurs';
 import type { Contract, PieceReference } from '@ucm-kit/core/format';
+import { CONTRACT_VERSION } from '@ucm-kit/core/format';
 import { jugerLesCouleursDesPieces } from 'ucm-plugin-socle/src/composant/contract/jugementDesCouleurs';
 import type { Verdict } from 'ucm-plugin-socle/src/composant/contract/jugementDesCouleurs';
 import { dessinerLaboratoire, type DessinLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
@@ -58,7 +59,7 @@ const dansLaVariante = (contrat: Contract, nodeId: string, piece = 'Cellule') =>
 };
 
 function estValide(contrat: Contract, message: string): void {
-  const valide = valideurDeSchema('15.0');
+  const valide = valideurDeSchema(CONTRACT_VERSION);
   assert.equal(valide(contrat), true, `${message} : ${JSON.stringify((valide as unknown as { errors?: unknown[] }).errors?.slice(0, 3))}`);
   assert.deepEqual(refusDesPieces(contrat), [], message);
   assert.deepEqual(champsInvalidesDuContrat(contrat), [], message);
@@ -180,7 +181,7 @@ test('la publication relue après l’assemblage et son jugement est identique �
       delete contrat.meta.exportedAt;
       delete republie.meta.exportedAt;
       assert.deepEqual(republie, contrat, dessin);
-      assert.equal(contrat.meta.contractVersion, '15.0', dessin);
+      assert.equal(contrat.meta.contractVersion, CONTRACT_VERSION, dessin);
       assert.equal('pieces' in contrat, true, dessin);
     }
   }

@@ -13,6 +13,7 @@ import test from 'node:test';
 import { champsInvalidesDuContrat, refusDesPieces, valideurDeSchema } from '@ucm-kit/core/lecteurs';
 import { joindreNodeIds } from '@ucm-kit/core/lecteurs/navigateur';
 import type { Contract, ContractVariant, ExtractedContractVariant, ExtractedPropertyBinding, PieceReference } from '@ucm-kit/core/format';
+import { CONTRACT_VERSION } from '@ucm-kit/core/format';
 import { creerLesTables, compacterLesVariants, cataloguesDe, finirLaCompaction } from 'ucm-plugin-socle/src/composant/contract/compactVariants';
 import { clesDesFeuilles } from 'ucm-plugin-socle/src/composant/contract/colorKeys';
 import { dessinerLaboratoire, peintureLaboratoire, type DessinLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
@@ -57,11 +58,11 @@ function poserUneVariable(doc: DocumentGenere, nom: string): void {
 for (const dessin of DESSINS_VALIDES) {
   test(`${dessin} : le contrat 15.0 assemblé passe le schéma 15.0, les refus des pièces et les champs du contrat`, async () => {
     const { contrat15 } = await assembler(dessinerLaboratoire(dessin));
-    const valide = valideurDeSchema('15.0');
+    const valide = valideurDeSchema(CONTRACT_VERSION);
     assert.equal(valide(contrat15), true, JSON.stringify((valide as unknown as { errors?: unknown[] }).errors?.slice(0, 3)));
     assert.deepEqual(refusDesPieces(contrat15), []);
     assert.deepEqual(champsInvalidesDuContrat(contrat15), []);
-    assert.equal(contrat15.meta.contractVersion, '15.0');
+    assert.equal(contrat15.meta.contractVersion, CONTRACT_VERSION);
     assert.equal(contrat15.structure.sizes, undefined, 'structure.sizes est retiré (§2.6)');
   });
 }
@@ -164,7 +165,7 @@ test('la vue d’une occurrence porte les effets de sa variante', async () => {
   assert.deepEqual(effets, [{ slotPath: ['cadre'], style: 'ombre.test' }]);
   assert.deepEqual(effets, vueDe(contrat15, variante.view).effets);
   assert.deepEqual(Object.keys(contrat15.effectStyles ?? {}), ['ombre.test']);
-  assert.equal(valideurDeSchema('15.0')(contrat15), true);
+  assert.equal(valideurDeSchema(CONTRACT_VERSION)(contrat15), true);
 });
 
 /** Une règle `@icons` stricte sur le calque `Cadre`, dans le bloc de règles de `.Cellule`. */
@@ -204,7 +205,7 @@ test('la vue d’une occurrence porte les icônes que la pièce déclare, aux sl
   const variante = contrat15.pieces.Cellule.variants.find(({ nodeId }: ContractVariant) => nodeId === renvoi.variant);
   const propre = vueDe(contrat15, variante.view);
   assert.equal(slotA(propre.structure, propre.icones?.cadre.slotPath ?? [])?.figmaLayer, 'Cadre');
-  assert.equal(valideurDeSchema('15.0')(contrat15), true);
+  assert.equal(valideurDeSchema(CONTRACT_VERSION)(contrat15), true);
   assert.deepEqual(refusDesPieces(contrat15), []);
 });
 
@@ -307,7 +308,8 @@ function liaisonsExactes(contrat: Contract, variant: ContractVariant, piece?: { 
   return [...propres, ...interieures];
 }
 
-test('les identifiants exacts des liaisons se retrouvent : l’hôte et ses pièces, joints, redonnent ceux de la 14.0', async () => {
+test('les identifiants exacts des liaisons de l’hôte restent dans le contrat assemblé, ceux des pièces portent un seul I initial et se joignent par « ; »', async () => {
+  let dePiece = 0;
   for (const dessin of ['liaison', 'valeurs', 'deux-expositions', 'trois-niveaux', 'valeur-par-variant', 'echange-piece'] as DessinLaboratoire[]) {
     const { contrat, contrat15 } = await assembler(dessinerLaboratoire(dessin));
     for (const [rang, ancien] of contrat.variants.entries()) {
@@ -318,8 +320,19 @@ test('les identifiants exacts des liaisons se retrouvent : l’hôte et ses piè
       // La 15.0 ajoute les liaisons des pièces que la 14.0 ne publiait pas : elle contient toutes celles de la 14.0.
       const exact15 = new Set(liaisonsExactes(contrat15, contrat15.variants[rang]));
       for (const exact of exact14) assert.ok(exact15.has(exact), `${dessin} variant ${rang} : ${exact}`);
+      // Forme écrite à la main, indépendante de `joindreNodeIds` : I<instance de la pièce>;<liaison dans la pièce>.
+      const propres = new Set((contrat15.variants[rang].bindings ?? []).map((liaison: { definition: string; nodeId: string }) => {
+        const cle = contrat15.propertyBindingDefinitions?.[liaison.definition];
+        return `${cle?.figmaPropName}|${cle?.target}|${liaison.nodeId}${cle?.nodeSuffix ?? ''}`;
+      }));
+      for (const exact of exact15) {
+        if (propres.has(exact)) continue;
+        dePiece += 1;
+        assert.match(exact, /\|I[^I;][^;]*(;[^;]+)+$/, `${dessin} variant ${rang} : ${exact}`);
+      }
     }
   }
+  assert.ok(dePiece > 0, 'au moins une liaison de pièce est jointe');
 });
 
 // ---- Les clés de couleur sont celles de l'entrée --------------------------------------------------------------------------------
@@ -354,7 +367,7 @@ test('une clé de la pièce ne s’allonge pas à cause d’une couleur de l’h
   assert.equal(renvoi.tokens.fond, '{components.laboratoire.piece.fond}');
   assert.equal(Object.keys(renvoi.tokens).some((cle) => cle.includes('.')), false, 'aucune clé du renvoi n’est allongée');
   assert.deepEqual(refusDesPieces(contrat15), []);
-  assert.equal(valideurDeSchema('15.0')(contrat15), true);
+  assert.equal(valideurDeSchema(CONTRACT_VERSION)(contrat15), true);
 });
 
 test('les clés d’une entrée se décident sur ses variantes et sur ses renvois : une couleur que l’hôte pose à l’occurrence compte', async () => {

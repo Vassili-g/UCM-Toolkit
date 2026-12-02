@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { nodeIdDeLiaison } from '@ucm-kit/core/lecteurs';
 import type { ExtractedPropertyBinding } from '@ucm-kit/core/format';
+import { CONTRACT_VERSION } from '@ucm-kit/core/format';
 import type { RenvoiDePiece } from 'ucm-plugin-socle/src/composant/contract/renvoisDesPieces';
 import { dessinerLaboratoire, type DessinLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
 import { calqueDe, idDeCopie } from '../../plugin-socle/tests/generateur/capacites';
@@ -183,7 +184,7 @@ test('une visibilité surchargée sans propriété sur un calque de la pièce so
 test('la sortie publiée est un contrat 15.0 sans champ interne de liaison, et ses liaisons sont celles de l’hôte qui restent', async () => {
   for (const dessin of ['valeurs', 'deux-expositions', 'piece-absente', 'echange-piece'] as DessinLaboratoire[]) {
     const { interne, contrat } = await analyserLeLaboratoire(dessin);
-    assert.equal(contrat.meta.contractVersion, '15.0', dessin);
+    assert.equal(contrat.meta.contractVersion, CONTRACT_VERSION, dessin);
     assert.ok(contrat.pieces, dessin);
     assert.equal(/"liaisonsDesPieces"|"passees"|"proprietes"/.test(JSON.stringify(contrat)), false, dessin);
     // Une liaison passée à la pièce quitte les variants de l'hôte : l'hôte ne publie que les restantes.

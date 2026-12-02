@@ -14,6 +14,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { refusDesPieces } from '@ucm-kit/core/lecteurs';
 import type { PieceSample } from '@ucm-kit/core/format';
+import { CONTRACT_VERSION } from '@ucm-kit/core/format';
 import type { RenvoiDePiece } from 'ucm-plugin-socle/src/composant/contract/renvoisDesPieces';
 // @ts-expect-error Les fabriques du banc sont du JavaScript sans déclaration.
 import { boite, contrat15, entree, renvoi as renvoiDuBanc, slotPiece, variante } from '../../kit/tests/banc/contrats-15.mjs';
@@ -252,7 +253,7 @@ test('la sortie publiée est un contrat 15.0 que le kit lit, et aucun champ inte
   ];
   for (const [dessin, retoucher] of retouches) {
     const { contrat } = await analyser(dessin, retoucher);
-    assert.equal(contrat.meta.contractVersion, '15.0', dessin);
+    assert.equal(contrat.meta.contractVersion, CONTRACT_VERSION, dessin);
     assert.deepEqual(refusDesPieces(contrat), [], dessin);
     assert.equal(/"echantillon"/.test(JSON.stringify(contrat)), false, dessin);
   }

@@ -12,6 +12,7 @@ import { generer, tirerSpec } from '../../../plugin-socle/tests/generateur/gener
 import { doubleDuDocument } from '../../../plugin-socle/tests/generateur/double';
 import { calqueDe, poserUnCalque } from '../../../plugin-socle/tests/generateur/capacites';
 import type { ChildStructure } from '@ucm-kit/core/format';
+import { CONTRACT_VERSION } from '@ucm-kit/core/format';
 import type { RenvoiDePiece } from 'ucm-plugin-socle/src/composant/contract/renvoisDesPieces';
 import type { DocumentGenere } from '../../../plugin-socle/tests/generateur/types';
 
@@ -99,7 +100,7 @@ export function verifierLaPublicationInchangee(resultat: Awaited<ReturnType<type
   for (const sortie of [contrat, republie, contrat15]) delete (sortie.meta as { exportedAt?: string }).exportedAt;
   assert.deepEqual(republie, contrat, dessin);
   assert.deepEqual(contrat15, contrat, dessin);
-  assert.equal(contrat.meta.contractVersion, '15.0', dessin);
+  assert.equal(contrat.meta.contractVersion, CONTRACT_VERSION, dessin);
 }
 
 /**
