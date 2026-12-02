@@ -253,7 +253,7 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
   - Documents : FORMAT.md, « La frontière avec la composition » et « Ce que le contrat ne dit pas d'une icône ».
   - Commandes : `npm run test:paquet -- socle`, `npm run test:paquet -- exporter`.
   - Dépend de : 0.11, 5.2. Agent : `implementeur-exigeant`.
-- [ ] 5.6 Règles d'usage des pièces dans le moteur (§2.2, F34, F35).
+- [x] 5.6 Règles d'usage des pièces dans le moteur (§2.2, F34, F35). (5814d75e)
   - Objectif : `extractRules` lit le bloc de la pièce sur sa page et le range dans l'entrée sous la forme d'`intent` ; une pièce à propriétés sans règles produit le point bloquant, avec un texte propre à la pièce ; l'analyse de l'hôte nomme les règles d'hôte qui documentent une prop de pièce.
   - Fichiers : `contract/extractRules.ts`, `contract/imbriques.ts`, `analyse/resultat.ts`, catalogue de textes.
   - Tests d'abord : `packages/plugin-socle/tests/reglesManquantes.test.ts` reçoit une pièce à propriétés sans bloc, un bloc de pièce sur une autre page, une règle d'hôte devenue orpheline, une pièce dont tous les axes ont une seule valeur, qui garde `property1` dans son entrée sans exiger de bloc.
@@ -284,7 +284,7 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
   - [x] 5.11b Modes forcés (1a169470) : perte de `explicitVariableModes` quand une variable liée sous le calque, dans une variante atteinte, appartient à la collection forcée ; aucune perte sans variable liée.
   - [x] 5.11c Transformations et types de nœuds (658da260) : `relativeTransform` en miroir ou cisaillé, `scaleFactor` différent de 1, proportions d'une contrainte `scale`, `TEXT_PATH`, `TRANSFORM_GROUP`.
   - [x] 5.11d Effets : bruit, texture, flou progressif (`NoiseEffect`, `TextureEffect`, `blurType`), verre et shader. (b628b267)
-  - [ ] 5.11e Grilles : `layoutGrids` et contrainte d'enfant relative aux colonnes.
+  - [x] 5.11e Grilles : `layoutGrids` et contrainte d'enfant relative aux colonnes. (61e1c196)
   - [ ] 5.11f Données 3D et temporelles : `transform3d`, `scene3d`, `animations`, `manualKeyframeTracks`, `timelines`, `reactions`, `numberOfFixedChildren`.
 - [ ] 5.12 (attend 1.6). L'Exporter lit les champs que Figma dit surchargés pour une valeur imposée égale à celle de la variante citée. La case se détaille ou se retire après 1.6.
 - [ ] 5.8 Lois et test d'ensemble du moteur (F40).
@@ -388,11 +388,11 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
 - [ ] 10.3 (mainteneur). Fixer les seuils de taille et de temps d'après 10.2.
 - [ ] 10.4 Chasse aux défauts intensive sur toute la surface que P22 touche, demandée par le mainteneur. Chaque défaut trouvé reçoit un test qui échoue sans sa correction, et un commit par défaut. Les sous-cases passent en parallèle quand leurs paquets diffèrent, entre agents de Claude et Codex. Dépend de : 5.9, 6.1, 7.1, 7.2, 8.3, 10.1.
   - [ ] 10.4a Moteur du socle : le banc à 50 000 tirages sur toutes les familles de cas à pièces du générateur, et le générateur poussé aux bornes (profondeur, homonymes, sélections non uniques, échanges, modes forcés, `SLOT` remplis, 90 variants).
-  - [ ] 10.4b Lecteurs du kit : validation (§2.13, chaque point refusé par un contrat muté), résolution d'une occurrence, graphe des contrats, fenêtre 14.0 et 15.0, schéma servi et schéma 15.0.
+  - [ ] 10.4b Première passe faite (76eb2893, sept défauts) ; une seconde après 6.1. Lecteurs du kit : validation (§2.13, chaque point refusé par un contrat muté), résolution d'une occurrence, graphe des contrats, fenêtre 14.0 et 15.0, schéma servi et schéma 15.0.
   - [ ] 10.4c Adaptateur et CLI : parité, génération des types et `ucm check` sur des repositories temporaires à pièces, pièces dans d'autres fichiers, ré-exports, interfaces absentes.
   - [ ] 10.4d Architect : relevé des pièces, budget commun, constats C30 et couleurs des cas 2 et 3 sur les mondes de l'atelier, reprise du moteur et parité de session.
   - [ ] 10.4e Exporter : refus (collision, pièce seule), compte rendu, création des règles d'usage des pièces, annulation et budget, sur `figmaFaux`. Questions reprises de 5.14 : le suffixe « Dans N variantes. » absent de la liste de l'interface, et le dossier de composants que l'Exporter désigne pour le jugement D2.
-  - [ ] 10.4f Relecture croisée : chaque lot de l'étape 5 relu par un agent qui ne l'a pas écrit, contre la forme et contre « une seule source ». Le diff de 5.9 (1c0d0abf, 102 fichiers) n'a reçu aucune relecture : il passe en premier.
+  - [ ] 10.4f Relecture croisée : chaque lot de l'étape 5 relu par un agent qui ne l'a pas écrit, contre la forme et contre « une seule source ». Le diff de 5.9 est relu (`_local/p22/claude-suite-4/RELECTURE-5.9.txt`, corrections a3827142 et 76eb2893) ; restent D4 (carte du kit), D8 (commentaires de `types.ts`) et les doutes Q1, Q2, Q4, Q5, Q6, Q7 sur des tests faibles et `extracted.structure` jamais lu. Q3 (corpus 13.0 retiré, code de lecture 13.0 gardé) attend le mainteneur.
 
 ## Étape 11. Sortie
 
