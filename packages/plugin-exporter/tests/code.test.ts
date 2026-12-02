@@ -1655,6 +1655,31 @@ function pieceInterne(nom: string, axe: string, valeurs: string[]) {
   return { page, composant, analyse };
 }
 
+test('un hôte documenté offre seulement les règles des composants internes manquants', async () => {
+  const h = ouvrir();
+  h.releve.actuel.conteneurDuComposant = true;
+  const coque = pieceInterne('.Coque', 'Size', ['S', 'L']);
+  h.interne.actuel.pourLaPublication.pieces.set(coque.composant.id, coque.analyse);
+  await h.envoyer({ type: 'ui-ready' });
+  assert.equal(h.messages.filter((m) => m.type === 'cible').at(-1)?.offre, 'creer-internes');
+  await h.envoyer({ type: 'creer-regles', operation: 1 });
+  assert.deepEqual(h.appels.cibles.map((cible) => cible.composant.name), ['.Coque']);
+  assert.equal(derniereNote(h), '2 règles posées pour 1 composant interne. Rédigez-les dans Figma, puis relancez l’analyse.');
+  coque.analyse.rules.releve.conteneurDuComposant = true;
+  h.interne.actuel.pourLaPublication.pieces.clear();
+  await h.envoyer({ type: 'ui-ready' });
+  assert.equal(h.messages.filter((m) => m.type === 'cible').at(-1)?.offre, null);
+});
+
+test('sans règles de l’hôte, les composants internes gardent le bouton de création actuel', async () => {
+  const h = ouvrir();
+  h.releve.actuel.maitreLocal = {} as ComponentNode;
+  const coque = pieceInterne('.Coque', 'Size', ['S', 'L']);
+  h.interne.actuel.pourLaPublication.pieces.set(coque.composant.id, coque.analyse);
+  await h.envoyer({ type: 'ui-ready' });
+  assert.equal(h.messages.filter((m) => m.type === 'cible').at(-1)?.offre, 'creer');
+});
+
 test('la demande « creer-regles » pose aussi le bloc des composants internes qui laissent un choix', async () => {
   const h = ouvrir();
   const coque = pieceInterne('.Coque', 'Size', ['S', 'L']);

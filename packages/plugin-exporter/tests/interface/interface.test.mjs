@@ -107,6 +107,24 @@ test('le bouton de création suit l’offre de la page : actif, inactif sous sa 
   }
 });
 
+test('les internes seuls ont leur bouton et le bouton disparaît sans offre', async () => {
+  const { page, envoyer } = await ouvrir();
+  try {
+    await envoyer(cible('a', 'creer-internes'));
+    const bouton = page.getByRole('button', { name: 'Créer les règles des composants internes', exact: true });
+    assert.equal(await bouton.isVisible(), true);
+    assert.equal(await bouton.isEnabled(), true);
+    assert.equal(await page.getByRole('button', { name: 'Créer les règles d’usage', exact: true }).count(), 0);
+    await envoyer(cible('a', null));
+    assert.equal(await bouton.count(), 0);
+    await envoyer(cible('b', 'creer'));
+    assert.equal(await page.getByRole('button', { name: 'Créer les règles d’usage', exact: true }).isVisible(), true);
+    assert.equal(await bouton.count(), 0);
+  } finally {
+    await page.close();
+  }
+});
+
 test('la création occupe les deux gestes de la carte et n’offre aucune annulation', async () => {
   const { page, envoyer } = await ouvrir();
   try {

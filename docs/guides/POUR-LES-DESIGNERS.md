@@ -53,7 +53,10 @@ Sélectionnez votre composant, puis cliquez sur « Créer les règles d'usage »
 le plugin pose ce conteneur et y range une règle par propriété, chacune
 marquée « [À compléter] ». Remplacez chaque « [À compléter] » par votre texte :
 une règle qui le contient encore n'entre pas dans le contrat. Le bouton
-disparaît une fois le conteneur posé ; le supprimer le fait revenir. Le geste
+disparaît une fois le conteneur posé ; le supprimer le fait revenir.
+Si un composant interne à choix n’a pas ses règles, « Créer les règles des
+composants internes » pose son instance à côté de son maître, sur sa page.
+L’instance du composant contenant garde ses règles. Le geste
 complet est dans [Documenter les règles
 d'usage](../../packages/plugin-exporter/README.md#documenter-les-règles-dusage), et ce que
 chaque règle devient dans [7. Intention et documentation des

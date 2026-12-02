@@ -1023,12 +1023,19 @@ sélectionné, ou remplit une instance vierge que le designer a collée, et y
 range une règle par valeur de propriété publiée. Il pose dans le même geste,
 sur la page de son maître et à côté de lui, le bloc de chaque composant interne
 qui laisse un choix et n'en a pas : un axe à une seule valeur n'en demande pas.
+Quand le composant sélectionné a déjà son instance, le bouton « Créer les règles
+des composants internes » pose seulement ces blocs manquants.
 Le texte d'une règle `@prop` de l'hôte y est repris quand sa clé vise
 exactement la propriété exposée par l'hôte, sinon la règle garde le texte
 d'aide du maître et son marqueur. Supprimer le conteneur défait la création ;
-une erreur en cours retire tous les conteneurs du geste ; le plugin n'appelle
+une erreur en cours tente de retirer tous les conteneurs du geste ; le plugin n'appelle
 pas `commitUndo`. Que le Ctrl+Z de Figma défasse plusieurs conteneurs d'un
 appui reste à voir dans Figma.
+
+Une création interrompue garde le nombre de conteneurs créés restés en place
+et le nombre d’instances collées que le geste a touchées. Son message demande
+de supprimer seulement les conteneurs que le nettoyage n’a pas retirés, ou les
+règles ajoutées aux instances collées.
 
 Ce que la création n'écrit pas est une décision : les calques `content` et
 `icon` gardent le texte d'aide du maître et son marqueur `[À compléter]`, si

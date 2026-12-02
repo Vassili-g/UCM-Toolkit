@@ -349,6 +349,14 @@ function retirerLesEnAttente(enAttente: Set<SceneNode>): void {
   }
 }
 
+/** Ce que le geste interrompu n'a pas retiré du document. */
+export class CreationInterrompue extends Error {
+  constructor(message: string, readonly instancesRestantes: number, readonly instancesColleesTouchees: number) {
+    super(message);
+    this.name = 'CreationInterrompue';
+  }
+}
+
 /**
  * Défait un geste interrompu, et dit ce qu'il laisse.
  *
@@ -363,7 +371,7 @@ async function defaire(
   touches: readonly InstanceNode[],
   enAttente: Set<SceneNode>,
   erreur: unknown,
-): Promise<Error> {
+): Promise<CreationInterrompue> {
   retirerLesEnAttente(enAttente);
   let restes = 0;
   for (const conteneur of crees) {
@@ -393,9 +401,9 @@ async function defaire(
   } else if (restes > 1) {
     phrases.push(`${restes} conteneurs créés pendant cette tentative n’ont pas pu être supprimés. Supprimez-les, puis recommencez.`);
   }
-  return new Error(phrases.length === 0
+  return new CreationInterrompue(phrases.length === 0
     ? `${cause} Rien n’a été laissé dans le document.`
-    : `${cause} ${phrases.join(' ')}`);
+    : `${cause} ${phrases.join(' ')}`, restes, touches.length);
 }
 
 /** Charge les polices du maître et de chaque variante à copier, une fois par maître : la même vérification avant toute écriture. */
@@ -444,14 +452,13 @@ export async function creerLesReglesEnUnGeste(
   cibles: readonly CibleDeCreation[],
   annoncer: Annonce,
 ): Promise<ResultatDuGeste> {
-  annoncer('Vérification des polices…');
-  await chargerLesPolicesDesSources(cibles.map(({ sources }) => sources));
-
   const total = cibles.reduce((somme, { modele }) => somme + nombreDeRegles(modele), 0);
   const enAttente = new Set<SceneNode>();
   const crees: InstanceNode[] = [];
   const touches: InstanceNode[] = [];
   try {
+    annoncer('Vérification des polices…');
+    await chargerLesPolicesDesSources(cibles.map(({ sources }) => sources));
     const pretes: InstanceNode[][] = [];
     let posees = 0;
     for (const { modele, sources } of cibles) {

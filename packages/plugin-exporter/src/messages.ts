@@ -160,7 +160,7 @@ export type PluginMessage =
        * part avant la lecture de la page, qui seule le sait. Une même sélection
        * en reçoit un second quand le parcours des autres pages finit.
        */
-      offre?: Offre | null;
+      offre?: Offre | 'creer-internes' | null;
       avertissement: string | null;
     }
   /**
