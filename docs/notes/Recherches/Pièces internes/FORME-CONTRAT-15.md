@@ -793,7 +793,17 @@ La case 1.5 mesure le temps du moteur 14.0 sur les captures de Button et de Grou
 | Groupe | 13 736 | 40 | 3 | 27 | 2 |
 | `.Pastille` | 65 025 | 91 | 18 | 14 | 0 |
 
-Groupe pèse ici 13 736 octets, contre 13 205 dans la première table. L'écart n'est pas expliqué. Ce rejeu ne déclare pas les règles des pages que la capture n'a pas balayées, ce qui peut le causer. Le temps de la 15.0 se mesure sur son moteur, à la case 10.2.
+Groupe pèse ici 13 736 octets, contre 13 205 dans la première table. L'écart n'est pas expliqué. Ce rejeu ne déclare pas les règles des pages que la capture n'a pas balayées, ce qui peut le causer.
+
+La case 10.2 refait cette mesure sur le moteur 15.0 (commit `8f6b3d31`), avec le même protocole (`_local/p22/scripts/mesure-10.2.ts`). Le moteur lit les règles de pages que les captures n'ont pas balayées : le rejeu leur prête une recherche vide, comme 1.5 le faisait pour les textes.
+
+| Contrat | Octets 14.0 | Octets 15.0 simulés | Octets du moteur 15.0 | Analyse (ms) | Compaction (ms) | Appels aux maîtres | Pages chargées |
+|---|---|---|---|---|---|---|---|
+| Button | 49 663 | 54 072 | 54 880 | 129 → 311 | 26 → 148 | 318 → 324 | 1 → 1 |
+| Groupe | 13 736 | 83 258 | 90 446 | 40 → 254 | 3 → 60 | 27 → 225 | 2 → 3 |
+| `.Pastille` | 65 025 | — | 66 233 | 91 → 114 | 18 → 10 | 14 → 14 | 0 → 0 |
+
+Button publie 4 pertes en 1 836 octets de `meta`, contre 3 pertes et 889 octets dans la simulation. Groupe publie 28 pertes en 10 975 octets de `meta`, contre 22 et 7 348. Groupe analyse les 90 variantes de `.Segment`, dont 81 qu'il ne pose pas : ses appels aux maîtres passent de 27 à 225. La compaction de Button passe de 26 à 148 ms ; l'écart n'est pas expliqué. `.Pastille` n'a pas de pièce, grandit de 1 208 octets et publie 16 pertes.
 
 La simulation précédente de Button pèse 49 305 octets UTF-8. Le retrait de `sizes` la ramène à 48 180. Avant le recalcul des pertes, le constructeur indépendant ajoutait 95 octets à décision identique, soit 0,2 %. Les vues dépliées des 90 variantes sont identiques. Pour Groupe, l'écart entre les simulations vaut −434 octets, dont −477 dans les structures après correction de F22, +36 dans les variants et +7 dans l'entrée de la pièce.
 

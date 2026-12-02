@@ -4,7 +4,7 @@ Le contrat 14.0 est moins sûr que la 15.0, de très peu sur Button et de beauco
 
 ## Verdict chiffré
 
-« Silencieux » désigne une donnée de Figma absente ou fausse dans le contrat, qu'aucun message de `meta.diagnostics` ne nomme. Les chiffres 15.0 viennent de la simulation de `c756cc5f` (B) et de la forme intégrée (F15) ; aucun moteur 15.0 n'existe.
+« Silencieux » désigne une donnée de Figma absente ou fausse dans le contrat, qu'aucun message de `meta.diagnostics` ne nomme. Les chiffres 15.0 viennent de la simulation de `c756cc5f` (B) et de la forme intégrée (F15), mesurées avant le moteur 15.0. Le moteur est jugé depuis par le banc des pièces : 0 écart sur 50 000 tirages (case 10.4a du plan).
 
 | Épreuve | 14.0, écarts silencieux | 15.0 `c756cc5f` | 15.0 intégrée (F15) |
 |---|---|---|---|
@@ -174,6 +174,18 @@ Les 13 propriétés restées non couvertes sont les mêmes en 14.0 et en 15.0 : 
 | dimensions par taille | `structure.sizes` donne gap, padding et radius de chaque taille sans lire les vues des variantes du wrapper. La 15.0 retire ce champ et les retrouve dans les vues des variantes de la pièce. |
 | refus | la 14.0 n'a pas de clé de pièce, de cycle ni de borne de profondeur à refuser. Elle décrit A09, que la 15.0 refuse par F29. |
 | règles de lecture | la 14.0 n'en a aucune pour l'état ni pour la bascule. La 15.0 en écrit quatre (appariement par chemin de calques, transfert prouvé des écarts, sélection unique, source de propriétaire en propriétaire), dont la preuve dépend du modèle de vérité du laboratoire. |
+
+## Taille et temps du moteur 15.0
+
+La case 10.2 mesure le moteur 15.0 sur les captures de 1.5 (commit `8f6b3d31`, script `_local/p22/scripts/mesure-10.2.ts`, médiane de 5 passes). Le tableau complet est au §5.1 de [FORME-CONTRAT-15.md](./FORME-CONTRAT-15.md#51-mesures).
+
+| Contrat | Octets 14.0 | Octets du moteur 15.0 | Analyse 14.0 → 15.0 (ms) |
+|---|---|---|---|
+| Button | 49 663 | 54 880 (+10,5 %) | 129 → 311 |
+| Groupe | 13 736 | 90 446 (×6,6) | 40 → 254 |
+| `.Pastille` | 65 025 | 66 233 (+1,9 %) | 91 → 114 |
+
+Le moteur publie 808 octets de plus que la simulation pour Button et 7 188 de plus pour Groupe, surtout dans `meta` : 4 pertes au lieu de 3 pour Button, 28 au lieu de 22 pour Groupe. Les seuils de taille et de temps restent à fixer par le mainteneur (case 10.3).
 
 ## Limites de la mesure
 
