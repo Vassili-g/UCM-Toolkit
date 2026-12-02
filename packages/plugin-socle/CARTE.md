@@ -75,8 +75,8 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 - extract*.ts : structure, layout, tailles, tokens et règles ; `extractSlotTokens.ts` exporte `correspondancesDeLaDependance`, l'appariement par position des calques d'une dépendance et de leur contrepartie dans le maître placé (maître du nouveau composant après échange, sans descente sous un SLOT ni à nombre d'enfants différent), que `couleursDesDependances` et le relevé d'Architect appellent avec leurs lecteurs
 - flexLayout.ts : propriétés de flux et avertissements non portables
 - extractSamples.ts : ce que la maquette montre, sans rien exiger
-- renvoisDesPieces.ts : un renvoi par slot `piece` de la structure 15.0, relevé sur l'instance (variante citée, vue avec typographie et effets, couleurs, renvois imbriqués, propriétés posées, textes de propriété, pertes d'un `SLOT` rempli, dont le contenu sort de la vue, et `pertesDeValeur` : contour changé par l'occurrence, `scaleFactor` de l'occurrence) ; les constats de ses calques passent au canal de l'hôte, sans ceux que la lecture pose sur la racine de l'occurrence (hors réglages non portés)
-- pertesDesPieces.ts : `pertesDuContrat`, les pertes de `meta.diagnostics` du contrat 15.0 (hôte, pièces, occurrences, échanges exposés, deux pertes d'état) leur regroupement par classe de variantes et la perte de couleur d'ombre au chemin d'`effectStyles` ; autorité du regroupement
+- renvoisDesPieces.ts : un renvoi par slot `piece` de la structure 15.0, relevé sur l'instance (variante citée, vue avec typographie et effets, couleurs, renvois imbriqués, propriétés posées, textes de propriété, pertes d'un `SLOT` rempli, dont le contenu sort de la vue, et `pertesDeValeur` : contour changé par l'occurrence, `scaleFactor` de l'occurrence, effet non écrit que l'occurrence ajoute ou change) ; les constats de ses calques passent au canal de l'hôte, sans ceux que la lecture pose sur la racine de l'occurrence (hors réglages non portés)
+- pertesDesPieces.ts : `pertesDuContrat`, les pertes de `meta.diagnostics` du contrat 15.0 (hôte, pièces, occurrences, échanges exposés, deux pertes d'état) leur regroupement par classe de variantes la perte de couleur d'ombre au chemin d'`effectStyles` et une perte par champ d'un effet non écrit ; autorité du regroupement
 - modesForces.ts : `poserLesModesForces`, la perte d'un mode de variables forcé par une occurrence quand une variable liée de sa collection change un rendu, dans les variantes qu'elle atteint
 - proprietesDesPieces.ts : `values` des renvois et partage des liaisons natives entre un propriétaire et les variantes de ses pièces, une fois les analyses faites ; interne
 - iconesDesDependances.ts : les icônes que `extractIconLayers` ne relève pas (règle `@icons` sur une dépendance, règles qu'une pièce exposée reçoit de son exposant), rangées dans `iconesEn15`
@@ -88,7 +88,7 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 - composedComponents.ts : dépendances entre composants
 - nodeBindings.ts : groupes complets de liaisons Figma et publication des espacements et du rayon résolus
 - propertyBindings.ts : component properties situées dans chaque variant, avec celles qui viennent d'une instance exposée
-- propertySurface.ts : surface publique : props propres, props des instances exposées (drapeau `isExposedInstance` ; un Component n'a pas `exposedInstances`), clés et pertes
+- propertySurface.ts : surface publique : props propres, props des instances exposées (drapeau `isExposedInstance` ; un Component n'a pas `exposedInstances`), sur plusieurs niveaux (`finirLesSurfaces` finit chaque surface après celles de ses pièces exposées et refuse un cycle), clés et pertes
 
 ## src/composant/template/
 - modele.ts : du contrat au modèle des règles à poser, sans Figma

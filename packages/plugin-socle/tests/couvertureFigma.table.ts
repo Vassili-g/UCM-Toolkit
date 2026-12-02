@@ -103,13 +103,14 @@ export const TABLE: readonly Entree[] = [
   { types: OMBRES, proprietes: ['type', 'color', 'offset', 'radius', 'spread', 'boundVariables'], classe: 'portable',
     champ: 'effectStyles.*.effects[] : color, offsetX, offsetY, blur, spread (références de tokens)',
     donnee: 'color absente : perte au chemin de la couleur dans effectStyles' },
-  // Un effet masqué ne se rend pas : le moteur l'écarte avant de publier le style, sans rien perdre au rendu (lot 5.11a).
-  { types: [...OMBRES, ...FLOUS], proprietes: ['visible'], classe: 'portable',
+  // Un effet masqué ne se rend pas : le moteur l'écarte avant de publier le style, sans rien perdre au rendu (lots 5.11a et 5.11d, y
+  // compris pour les effets que le contrat n'écrit pas : omettre un effet masqué ne change pas le rendu).
+  { types: [...OMBRES, ...FLOUS, ...EFFETS_SANS_REPRESENTATION], proprietes: ['visible'], classe: 'portable',
     champ: 'effectStyles.*.effects[] : un effet masqué n’entre pas dans le style, il ne se rend pas' },
   { types: OMBRES, proprietes: '*', classe: 'perte', ligne: 'effet' },
-  { types: FLOUS, proprietes: ['type', 'radius', 'boundVariables'], classe: 'portable',
+  // `blurType` d'un flou normal n'a qu'une valeur, `NORMAL` : le type `layer-blur` ou `backdrop-blur` la porte (lot 5.11d).
+  { types: FLOUS, proprietes: ['type', 'radius', 'boundVariables', 'blurType'], classe: 'portable',
     champ: 'effectStyles.*.effects[] : layer-blur ou backdrop-blur, blur' },
-  { types: FLOUS, proprietes: '*', classe: 'perte', ligne: 'effet' },
   toutEnPerte(EFFETS_SANS_REPRESENTATION, 'effet'),
 
   // Sous-structures : plages de texte, grilles, tracés.

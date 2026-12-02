@@ -58,6 +58,8 @@ type Constat15 = {
   message: string;
   code: typeof PERTE | typeof NOTE;
   propriete?: string;
+  /** Le type d'effet de Figma que la propriété décrit (`NOISE`) : deux effets de types différents ne se regroupent pas. */
+  effet?: string;
   /** Où il se lit : le rang de la variante et l'adresse du calque. Vide pour un constat du propriétaire entier. */
   cellules: Array<{ rang: number; slotPath: string[] }>;
   /** L'adresse propre du constat (`props.format`), relative au propriétaire. */
@@ -65,7 +67,7 @@ type Constat15 = {
 };
 
 /** Une classe de pertes de maître : les variantes qui portent la même perte à la même adresse. */
-type Classe = { propriete?: string; message: string; slotPath: string[]; rangs: Set<number> };
+type Classe = { propriete?: string; effet?: string; message: string; slotPath: string[]; rangs: Set<number> };
 
 const sansI = (id: string): string => id.replace(/^I/, '');
 const adresseDe = (slotPath: readonly string[]): string => JSON.stringify(slotPath);
@@ -87,17 +89,58 @@ const TEXTES_DE_CONTOUR: Readonly<Record<string, string>> = {
   cornerSmoothing: 'Le contrat omet le lissage des angles, rendu en arrondi simple. Remettez le lissage à 0 % s’il n’est pas nécessaire, puis réexportez.',
 };
 
+/**
+ * Le réglage d'un effet que le contrat n'écrit pas du tout (lot 5.11d), par champ de l'API. Table à part : `opacity` ou `radius`
+ * d'un calque ne sont pas ceux d'un effet. Le type de l'effet se dit devant l'adresse ; `type` désigne l'effet lui-même.
+ */
+const REGLAGES_D_EFFET: Readonly<Record<string, string>> = {
+  type: '',
+  color: 'sa couleur',
+  blendMode: 'son mode de fusion',
+  noiseSize: 'la taille de son grain',
+  noiseSizeVector: 'la taille de son grain sur chaque axe',
+  density: 'sa densité',
+  noiseType: 'son nombre de couleurs (« Mono », « Duo » ou « Multi »)',
+  secondaryColor: 'sa seconde couleur',
+  opacity: 'son opacité',
+  radius: 'son rayon',
+  clipToShape: 'sa découpe à la forme du calque',
+  lightIntensity: 'l’intensité de sa lumière',
+  lightAngle: 'l’angle de sa lumière',
+  refraction: 'sa réfraction',
+  depth: 'sa profondeur',
+  dispersion: 'sa dispersion',
+  id: 'le shader qu’il emploie',
+  properties: 'les réglages de son shader',
+  blurType: 'sa progression',
+  startRadius: 'le rayon de départ du flou',
+  startOffset: 'le point de départ du flou',
+  endOffset: 'le point d’arrivée du flou',
+  boundVariables: 'les variables liées à ses réglages',
+};
+
+/** La phrase d'un champ d'effet omis : le contrat omet l'effet entier, l'occurrence l'ajoute ou le change. */
+function texteDEffet(propriete: string, occurrence: boolean): string {
+  const reglage = REGLAGES_D_EFFET[propriete] ?? 'ce réglage';
+  if (occurrence) {
+    return `Cette occurrence ajoute ou change cet effet, que le contrat omet${reglage ? ` avec ${reglage}` : ''}. `
+      + 'Retirez l’effet de cette occurrence s’il n’est pas nécessaire, puis réexportez.';
+  }
+  return `Le contrat omet cet effet${reglage ? `, et avec lui ${reglage}` : ''}. Retirez l’effet s’il n’est pas nécessaire, puis réexportez.`;
+}
+
 /** Les phrases par propriété de l'API : ce que le contrat omet à l'adresse nommée. */
-function texteDeLaPropriete(propriete: string, calque: string | undefined): string {
+function texteDeLaPropriete(propriete: string, calque: string | undefined, effet?: string): string {
+  if (effet) return texteDEffet(propriete, calque !== undefined);
   if (propriete === 'strokeWeight') {
     return `${calque ? 'Cette occurrence change' : 'Le contrat omet'} la largeur du contour. Reliez-la à une variable, puis réexportez.`;
   }
   return TEXTES_DE_CONTOUR[propriete] ?? `Le contrat omet cette propriété. Reliez-la à une variable, puis réexportez.`;
 }
 
-/** La phrase d'une perte qui nomme une propriété de l'API : la propriété, l'adresse, ce qui manque. */
-export function phraseDeLaPropriete(propriete: string, slotPath: readonly string[], occurrence = false): string {
-  return `${propriete} manque à l'adresse ${adresseDe(slotPath)}. ${texteDeLaPropriete(propriete, occurrence ? 'occurrence' : undefined)}`;
+/** La phrase d'une perte qui nomme une propriété de l'API : la propriété, le type d'effet qu'elle décrit s'il y en a un, l'adresse, ce qui manque. */
+export function phraseDeLaPropriete(propriete: string, slotPath: readonly string[], occurrence = false, effet?: string): string {
+  return `${propriete}${effet ? ` (${effet})` : ''} manque à l'adresse ${adresseDe(slotPath)}. ${texteDeLaPropriete(propriete, occurrence ? 'occurrence' : undefined, effet)}`;
 }
 
 /** Le nombre de variantes d'une perte regroupée, au singulier près : la validation lit « Dans N variantes. » à la fin. */
@@ -148,6 +191,13 @@ function releverLesConstats(
       // Le constat sans calque se refait par propriétaire ; celui d'une couleur d'aperçu n'existe pas en 15.0 (D2).
       if (ids.length === 0 || tokensDApercu.has(point.conflitDeRole)) continue;
     }
+    // Un effet que le contrat n'écrit pas : une perte par champ de l'API, à l'adresse des calques que le message localise.
+    if (perte && point?.effetsOmis && point.effetsOmis.length > 0) {
+      for (const { type, proprietes } of point.effetsOmis) {
+        for (const propriete of proprietes) constats.push({ message, code: PERTE, propriete, effet: type, cellules: cellulesDe(propres) });
+      }
+      continue;
+    }
     constats.push({
       message,
       code: perte ? PERTE : NOTE,
@@ -177,10 +227,10 @@ function rangerLesConstats(constats: readonly Constat15[]): Array<Classe | Const
       continue;
     }
     for (const { rang, slotPath } of constat.cellules) {
-      const cle = `${constat.propriete ? `p:${constat.propriete}` : `t:${constat.message}`}|${adresseDe(slotPath)}`;
+      const cle = `${constat.propriete ? `p:${constat.propriete}@${constat.effet ?? ''}` : `t:${constat.message}`}|${adresseDe(slotPath)}`;
       let classe = classes.get(cle);
       if (!classe) {
-        classe = { ...(constat.propriete ? { propriete: constat.propriete } : {}), message: constat.message, slotPath, rangs: new Set() };
+        classe = { ...(constat.propriete ? { propriete: constat.propriete } : {}), ...(constat.effet ? { effet: constat.effet } : {}), message: constat.message, slotPath, rangs: new Set() };
         classes.set(cle, classe);
         ordre.push(classe);
       }
@@ -226,7 +276,7 @@ function diagnosticsDuProprietaire(
       const contenantes = variantesDeLaPerteRegroupee(contrat, { contractPath, slotPath: entree.slotPath }).map(({ nodeId }) => nodeId);
       regroupee = contenantes.length === identifiants.size && contenantes.every((id) => identifiants.has(id as string));
     }
-    const phrase = entree.propriete ? phraseDeLaPropriete(entree.propriete, entree.slotPath) : entree.message;
+    const phrase = entree.propriete ? phraseDeLaPropriete(entree.propriete, entree.slotPath, false, entree.effet) : entree.message;
     if (regroupee) {
       diagnostics.push(perteDe(`${phrase} ${dansN(identifiants.size)}`, contractPath, { slotPath: [...entree.slotPath], ...propriete }));
       continue;
@@ -251,7 +301,7 @@ function pertesDuRenvoi(
   const diagnostics: ContractDiagnostic[] = [];
   for (const perte of renvoi.pertes) diagnostics.push(perteDe(perte.message, chemin));
   for (const perte of renvoi.pertesDeValeur) {
-    const phrase = perte.message ?? phraseDeLaPropriete(perte.propriete, perte.slotPath ?? [], true);
+    const phrase = perte.message ?? phraseDeLaPropriete(perte.propriete, perte.slotPath ?? [], true, perte.effet);
     diagnostics.push(perteDe(phrase, chemin, { figma: { property: perte.propriete } }));
   }
   // Une couleur que la variante citée pose déjà de la même façon n'est pas une valeur de l'occurrence.

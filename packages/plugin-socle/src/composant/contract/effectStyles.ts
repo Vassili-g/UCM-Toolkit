@@ -19,10 +19,13 @@ import { firstVariableAlias } from '../variables';
 import type { TokenResolver } from '../variables';
 import {
   estUneRacineDeVariant,
+  noter,
   pousserLocalise,
   pousserPourLesVariants,
   pousserSansNode,
+  sujet,
 } from './localisation';
+import type { EffetOmis } from './localisation';
 import { champDuNoeud, styleDeLaPortee } from './porteeDAnalyse';
 
 /** Un calque publié qui porte des effets, et son chemin dans la vue. */
@@ -111,13 +114,47 @@ function libelleDeFusion(mode: unknown): string {
 }
 
 /**
+ * Les champs de l'API que porte un effet que le contrat n'écrit pas, `type` compris : la forme 15.0 publie une perte par champ,
+ * le type de l'effet nommé dans son message (lot 5.11d). `visible` n'en fait pas partie : un effet masqué ne se rend pas, l'omettre ne
+ * change pas le rendu. Seuls les champs que l'effet porte comptent, `boundVariables` seulement quand une variable y est liée ;
+ * `couvertureFigma.table.ts` compare ces listes aux typages de Figma.
+ */
+function champsOmisDe(effet: EffetFigma): EffetOmis {
+  const brut = effet as Record<string, unknown>;
+  const type = String(effet.type);
+  let noms: readonly string[] = [];
+  if (type === 'NOISE') {
+    noms = ['color', 'blendMode', 'noiseSize', 'noiseSizeVector', 'density', 'noiseType',
+      ...(brut.noiseType === 'DUOTONE' ? ['secondaryColor'] : []),
+      ...(brut.noiseType === 'MULTITONE' ? ['opacity'] : [])];
+  } else if (type === 'TEXTURE') {
+    noms = ['noiseSize', 'noiseSizeVector', 'radius', 'clipToShape'];
+  } else if (type === 'GLASS') {
+    noms = ['lightIntensity', 'lightAngle', 'refraction', 'depth', 'dispersion', 'radius'];
+  } else if (type === 'SHADER') {
+    noms = ['id', 'properties'];
+  } else if (FLOUS[type]) {
+    noms = ['radius', 'blurType', 'startRadius', 'startOffset', 'endOffset'];
+  }
+  const liees = effet.boundVariables !== undefined && Object.keys(effet.boundVariables).length > 0;
+  return {
+    type,
+    proprietes: ['type', ...noms.filter((nom) => brut[nom] !== undefined), ...(liees ? ['boundVariables'] : [])],
+  };
+}
+
+type EffetNonPris = { nom: string; propriete?: string; effet?: EffetOmis };
+
+/**
  * Le nom de l'effet que le contrat n'écrit pas, ou `null` s'il l'écrit.
  *
  * Une ombre hors du mode « Normal » change sa couleur selon ce qu'elle
  * recouvre, et une ombre visible derrière un calque transparent peint sous
- * son fill : `box-shadow` ne rend ni l'une ni l'autre.
+ * son fill : `box-shadow` ne rend ni l'une ni l'autre. Un effet que le contrat
+ * n'écrit pas du tout (bruit, texture, flou progressif, verre, shader) porte ses
+ * champs dans `effet`.
  */
-function effetNonPris(effet: EffetFigma): { nom: string; propriete?: string } | null {
+function effetNonPris(effet: EffetFigma): EffetNonPris | null {
   const ombre = OMBRES[String(effet.type)];
   if (ombre) {
     if (effet.blendMode !== undefined && effet.blendMode !== 'NORMAL') {
@@ -127,9 +164,30 @@ function effetNonPris(effet: EffetFigma): { nom: string; propriete?: string } | 
     return null;
   }
   if (FLOUS[String(effet.type)]) {
-    return effet.blurType === 'PROGRESSIVE' ? { nom: 'Progressive blur' } : null;
+    return effet.blurType === 'PROGRESSIVE' ? { nom: 'Progressive blur', effet: champsOmisDe(effet) } : null;
   }
-  return { nom: NOMS_NON_PRIS[String(effet.type)] ?? String(effet.type) };
+  return { nom: NOMS_NON_PRIS[String(effet.type)] ?? String(effet.type), effet: champsOmisDe(effet) };
+}
+
+/** Les effets visibles d'un calque que le contrat n'écrit pas du tout, chacun avec ses champs et la signature de ses réglages. */
+export function effetsOmisDuCalque(node: SceneNode): Array<{ omis: EffetOmis; signature: string }> {
+  const omis: Array<{ omis: EffetOmis; signature: string }> = [];
+  for (const effet of effetsVisibles((node as unknown as { effects?: unknown }).effects)) {
+    const nonPris = effetNonPris(effet);
+    if (nonPris?.effet) omis.push({ omis: nonPris.effet, signature: signature(effet) });
+  }
+  return omis;
+}
+
+/** Réunit les champs des effets de même type : un type se dit une fois, avec tous ses champs. */
+function fusionnerLesEffets(effets: readonly EffetOmis[]): EffetOmis[] {
+  const parType = new Map<string, Set<string>>();
+  for (const { type, proprietes } of effets) {
+    const champs = parType.get(type) ?? new Set<string>();
+    for (const propriete of proprietes) champs.add(propriete);
+    parType.set(type, champs);
+  }
+  return [...parType].map(([type, champs]) => ({ type, proprietes: [...champs] }));
 }
 
 /**
@@ -143,7 +201,14 @@ function ordreCss<T>(effets: readonly T[]): T[] {
   return [...effets].reverse();
 }
 
-type StyleCharge = { id: string; cle: string; definition: EffectStyleDefinition; style: EffectStyle };
+type StyleCharge = {
+  id: string;
+  cle: string;
+  definition: EffectStyleDefinition;
+  style: EffectStyle;
+  /** Les messages des effets omis que le message localise : chaque calque qui emploie le style s'y inscrit. */
+  omis: string[];
+};
 
 /** Traduit un effet que le contrat écrit, en avertissant de chaque champ sans variable. */
 async function traduire(
@@ -190,28 +255,42 @@ async function chargerLeStyle(
   resolver: TokenResolver,
   warnings: string[],
   loadStyle: EffectStyleLoader,
-): Promise<{ style: EffectStyle; effects: Array<ShadowEffect | BlurEffect> } | null> {
+): Promise<{ style: EffectStyle; effects: Array<ShadowEffect | BlurEffect>; omis: string[] } | null> {
   const lu = await loadStyle(id).catch(() => null);
   if (!lu || lu.type !== 'EFFECT') return null;
   const style = lu as EffectStyle;
   const effects: Array<ShadowEffect | BlurEffect> = [];
-  for (const effet of ordreCss(effetsVisibles(style.effects))) {
+  const omis: string[] = [];
+  const visibles = ordreCss(effetsVisibles(style.effects));
+  // Deux effets de même nom se disent par une seule phrase : leurs champs se réunissent avant qu'elle parte.
+  const champsParNom = new Map<string, EffetOmis[]>();
+  for (const effet of visibles) {
+    const nonPris = effetNonPris(effet);
+    if (nonPris?.effet) champsParNom.set(nonPris.nom, [...champsParNom.get(nonPris.nom) ?? [], nonPris.effet]);
+  }
+  const dits = new Set<string>();
+  for (const effet of visibles) {
     const nonPris = effetNonPris(effet);
     if (nonPris) {
       const { nom, propriete } = nonPris;
-      pousserSansNode(warnings, `Style d’effets « ${style.name} »`, {
+      if (dits.has(nom)) continue;
+      dits.add(nom);
+      const effetsOmis = fusionnerLesEffets(champsParNom.get(nom) ?? []);
+      const message = pousserSansNode(warnings, `Style d’effets « ${style.name} »`, {
         ...(propriete ? { propriete } : {}),
+        ...(effetsOmis.length > 0 ? { effetsOmis } : {}),
         famille: 'non-exportes',
         manque: `l’effet ${nom} n’est pas pris en charge.`,
         impact: `Le contrat transmettra ce style sans l’effet ${nom}.`,
         action: 'Si cet effet est nécessaire, signalez cette limite au mainteneur du plugin. '
           + 'Sinon, retirez-le du style, puis réexportez.',
       });
+      if (effetsOmis.length > 0) omis.push(message);
       continue;
     }
     effects.push(await traduire(effet, style, resolver, warnings));
   }
-  return { style, effects };
+  return { style, effects, omis };
 }
 
 /** JSON aux clés triées : deux listes d'effets égales donnent la même chaîne. */
@@ -242,6 +321,44 @@ function signalerSansStyle(node: SceneNode, warnings: string[]): void {
     action: 'Appliquez à ce calque un style d’effets qui correspond au rendu souhaité, puis '
       + 'réexportez.',
   });
+}
+
+/**
+ * Avertit des effets locaux d'un calque que le contrat n'écrit pas du tout. Le constat « aucun style » ne les remplace pas : il dit
+ * qu'un style manque, celui-ci dit ce que le contrat omet, avec les champs de chaque effet.
+ */
+function signalerLesEffetsOmis(node: SceneNode, warnings: string[]): void {
+  const dits = new Set<string>();
+  const effets = effetsVisibles((node as unknown as { effects?: unknown }).effects);
+  for (const effet of effets) {
+    const nonPris = effetNonPris(effet);
+    if (!nonPris?.effet || dits.has(nonPris.nom)) continue;
+    dits.add(nonPris.nom);
+    const { nom } = nonPris;
+    const effetsOmis = fusionnerLesEffets(effets.flatMap((autre) => {
+      const lu = effetNonPris(autre);
+      return lu?.effet && lu.nom === nom ? [lu.effet] : [];
+    }));
+    const action = 'Si cet effet est nécessaire, signalez cette limite au mainteneur du plugin. Sinon, retirez-le ';
+    if (estUneRacineDeVariant(warnings, node)) {
+      pousserPourLesVariants(warnings, node, {
+        famille: 'non-exportes',
+        titre: `effect : l’effet ${nom} n’est pas pris en charge.`,
+        impact: `Le contrat transmettra les variants concernés sans l’effet ${nom}.`,
+        action: `${action}de chaque variant concerné, puis réexportez.`,
+        effetsOmis,
+      });
+      continue;
+    }
+    pousserLocalise(warnings, 'Layer', node, {
+      famille: 'non-exportes',
+      champ: 'effect',
+      manque: `l’effet ${nom} n’est pas pris en charge.`,
+      impact: `Le contrat transmettra ce calque sans l’effet ${nom}.`,
+      action: `${action}de ce calque, puis réexportez.`,
+      effetsOmis,
+    });
+  }
 }
 
 /**
@@ -281,6 +398,7 @@ export async function extractEffectStyles(
           cle,
           definition: { figmaName: charge.style.name, effects: charge.effects },
           style: charge.style,
+          omis: charge.omis,
         };
       });
       cache.set(id, enCours);
@@ -295,6 +413,7 @@ export async function extractEffectStyles(
       if (!id) {
         if (effetsVisibles((node as unknown as { effects?: unknown }).effects).length > 0) {
           signalerSansStyle(node, warnings);
+          signalerLesEffetsOmis(node, warnings);
         }
         continue;
       }
@@ -308,6 +427,8 @@ export async function extractEffectStyles(
         });
         continue;
       }
+      // Le style omis d'une vue qui ne publie aucun usage garde sa perte : elle se dit sur chaque calque qui l'emploie.
+      for (const message of charge.omis) noter(warnings, message, sujet('Layer', node));
       const effetsDuCalque = (node as unknown as { effects?: unknown }).effects;
       if (signature(effetsDuCalque) !== signature(charge.style.effects)) {
         pousserLocalise(warnings, 'Layer', node, {
