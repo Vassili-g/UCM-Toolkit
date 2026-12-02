@@ -266,3 +266,11 @@ export const REGISTRES: readonly Registre[] = [
   REGISTRE_CRANS, REGISTRE_MODES, REGISTRE_PROFILS, REGISTRE_INTENSITES,
   REGISTRE_ETATS, REGISTRE_AXES_ETAT, REGISTRE_TAILLES, REGISTRE_STATUTS, REGISTRE_ROLES, REGISTRE_GROUPES, REGISTRE_COTES,
 ];
+
+/**
+ * Pour chaque forme tolérée d'un registre, l'identifiant qu'elle remplace (`error` → `danger`, `sizes` → `size`, `border-radius` →
+ * `radius`). Quand deux registres tolèrent la même forme, le premier de `REGISTRES` l'emporte.
+ */
+export const IDENTIFIANT_DES_FORMES_TOLEREES: ReadonlyMap<string, string> = new Map(
+  [...REGISTRES].reverse().flatMap((registre) => registre.termes.flatMap((terme) => (terme.toleres ?? []).map((forme) => [forme, terme.id] as const))),
+);

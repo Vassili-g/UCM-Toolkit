@@ -550,10 +550,17 @@ collection (la clé que porte son identifiant) n'est dans aucune library que
 `teamLibrary` rend. Sans inventaire des libraries (permission absente, lecture
 refusée), l'analyse ne conclut rien. La correction relie le layer, au même
 champ, à l'unique variable active de même type dont le nom est égal à celui de
-l'ancienne après deux lectures : la casse de chaque segment, et `colors` lu
-`color`, `sizes` lu `size`. Un synonyme ou une distance entre chaînes ferait
-lier une autre variable qu'une renommée : sans cette égalité exacte, le
-constat reste sans correction et demande de relier dans Figma. La correction
+l'ancienne après une seule lecture : la casse de chaque segment, et chaque
+forme que le vocabulaire du kit tolère lue comme son identifiant (`colors` lu
+`color`, `sizes` lu `size`, `error` lu `danger`, `border-radius` lu `radius`,
+aussi en tête d'un segment composé : `border-radius-tag` lu `radius-tag`). Un
+synonyme non écrit ou une distance entre chaînes ferait lier une autre
+variable qu'une renommée : sans cette égalité, le constat reste sans
+correction. Sans candidat par le nom, une question à un candidat se pose
+quand une seule variable active du même type et du même groupe (le nom lu sans
+son dernier segment), liée nulle part dans le composant, vaut la valeur que le
+layer rend dans le mode du variant ; une valeur illisible ne pose aucune
+question. Le designer répond, rien n'est coché d'avance. Sinon le constat demande de relier dans Figma. La correction
 arrive décochée, et l'écriture est celle des autres liaisons : import par clé,
 un point d'annulation par lot. Le constat a sa section, « Variables d'une
 ancienne library », qui ne paraît qu'avec des points. Quand une limite de

@@ -3,31 +3,46 @@
  * Le designer modifie la library active, et le composant ne change pas.
  *
  * Une correction n'est proposée que sur une confiance complète : une seule variable des libraries actives, du type que le champ lié
- * reçoit, porte le même nom après deux lectures seulement (`nomSansCasseNiFamille`). Sans candidat, avec deux candidats, ou quand
- * Figma a refusé la liste d'une collection active, le constat reste sans correction.
+ * reçoit, porte le même nom après la lecture de `nomSansCasseNiFamille` (casse et formes tolérées du vocabulaire du kit). Sans
+ * candidat, avec deux candidats, ou quand Figma a refusé la liste d'une collection active, le constat reste sans correction.
+ *
+ * Sans candidat par le nom, une question à un candidat (jamais cochée) se pose quand une seule variable des libraries actives, du type
+ * du champ, du même groupe (le nom lu sans son dernier segment), liée nulle part dans le composant, vaut ce que le layer rend dans le mode
+ * du variant. Une valeur du layer ou d'un candidat qui ne se lit pas ne pose aucune question.
  *
  * Le relevé ne dit pas le type de la variable liée : un champ de peinture reçoit une COLOR, un champ numérique une FLOAT, et Figma
  * refuse tout autre type sur ce champ. Un champ de texte à valeur textuelle ou à valeur composée (`fontFamily`, `lineHeight`)
  * n'a pas de type de candidat : son constat reste sans correction.
  */
+import { versOctet, versRgb8 } from '../emplois/couleur.js';
 import { natureDuChamp } from '../referentiel/architecture.js';
-import type { CatalogueDeReference, LibrariesActives, VariableDuCatalogue } from './catalogue.js';
+import { IDENTIFIANT_DES_FORMES_TOLEREES } from '../referentiel/vocabulaire.js';
+import { couleurDeLiaison } from './accessibilite.js';
+import { candidatDeLongueur, EGALITE_EN_PIXELS } from './candidatsDeLongueur.js';
+import { collectionDuCatalogue, variableDuCatalogue, type CatalogueDeReference, type LibrariesActives, type VariableDuCatalogue } from './catalogue.js';
 import type { Constat, Correction } from './constat.js';
 import { constatDuComposant, estUnePieceInterne } from './nommage.js';
 import type { LayerLu, LiaisonLue, ReleveDeComposant, VariantLu } from './releve.js';
 
-/** Les segments de famille de couleurs ou de tailles que l'ancienne library écrit au pluriel et la nouvelle au singulier. */
-const FAMILLES_AU_SINGULIER: Readonly<Record<string, string>> = { colors: 'color', sizes: 'size' };
+/** Les formes tolérées, de la plus longue à la plus courte : `border-radius` se teste avant `border`. */
+const FORMES_TOLEREES = [...IDENTIFIANT_DES_FORMES_TOLEREES.keys()].sort((a, b) => b.length - a.length);
+
+/** Un segment lu : entier, une forme tolérée vaut son identifiant ; composé, une forme tolérée en tête suivie de `-` vaut aussi son identifiant. */
+function segmentLu(segment: string): string {
+  const bas = segment.toLowerCase();
+  const entier = IDENTIFIANT_DES_FORMES_TOLEREES.get(bas);
+  if (entier !== undefined) return entier;
+  const tete = FORMES_TOLEREES.find((forme) => bas.startsWith(`${forme}-`));
+  return tete === undefined ? bas : `${IDENTIFIANT_DES_FORMES_TOLEREES.get(tete)}${bas.slice(tete.length)}`;
+}
 
 /**
- * Le nom ramené à la forme qu'on compare : chaque segment en minuscules, puis `colors` lu `color` et `sizes` lu `size` quand le segment
- * entier est l'un d'eux. Aucune autre équivalence : ni synonyme, ni tiret, ni distance entre deux chaînes.
+ * Le nom ramené à la forme qu'on compare : chaque segment en minuscules, puis lu comme l'identifiant du vocabulaire (`referentiel/vocabulaire.ts`)
+ * dont il est une forme tolérée (`colors` → `color`, `error` → `danger`, `border-radius-tag` → `radius-tag`). Aucune autre équivalence :
+ * ni synonyme non écrit, ni tiret, ni distance entre deux chaînes.
  */
 export function nomSansCasseNiFamille(nom: string): string {
-  return nom.split('/').map((segment) => {
-    const bas = segment.toLowerCase();
-    return FAMILLES_AU_SINGULIER[bas] ?? bas;
-  }).join('/');
+  return nom.split('/').map(segmentLu).join('/');
 }
 
 /** Les champs numériques que la réécriture sait lier : une dimension de layer, et la taille ou le poids de police. */
@@ -50,6 +65,8 @@ type VariableActive = LibrariesActives['variables'][number];
 
 interface Index {
   readonly parNom: Map<string, VariableActive[]>;
+  /** Les variables actives par groupe : le nom lu sans son dernier segment. */
+  readonly parGroupe: Map<string, VariableActive[]>;
   readonly cles: ReadonlySet<string>;
   readonly libraryDe: ReadonlyMap<string, string>;
   readonly toutesLues: boolean;
@@ -57,21 +74,156 @@ interface Index {
   readonly uniqueLibrary: string | null;
 }
 
+const groupeDe = (nomLu: string): string => nomLu.split('/').slice(0, -1).join('/');
+
 function indexer(actives: LibrariesActives): Index {
   const parNom = new Map<string, VariableActive[]>();
+  const parGroupe = new Map<string, VariableActive[]>();
+  const ranger = (carte: Map<string, VariableActive[]>, cle: string, variable: VariableActive): void => {
+    const memes = carte.get(cle);
+    if (memes) memes.push(variable); else carte.set(cle, [variable]);
+  };
   for (const variable of actives.variables) {
-    const cle = nomSansCasseNiFamille(variable.nom);
-    const memes = parNom.get(cle);
-    if (memes) memes.push(variable); else parNom.set(cle, [variable]);
+    const lu = nomSansCasseNiFamille(variable.nom);
+    ranger(parNom, lu, variable);
+    ranger(parGroupe, groupeDe(lu), variable);
   }
   const libraries = new Set(actives.collections.map((collection) => collection.library));
   return {
-    parNom,
+    parNom, parGroupe,
     cles: new Set(actives.collections.map((collection) => collection.cle)),
     libraryDe: new Map(actives.collections.map((collection) => [collection.cle, collection.library] as const)),
     toutesLues: actives.collections.every((collection) => collection.lue),
     uniqueLibrary: libraries.size === 1 ? [...libraries][0] : null,
   };
+}
+
+/** La liaison d'une plage qui couvre tout le texte double la liaison directe du layer : une seule des deux compte. */
+function doublonDePlage(layer: LayerLu, liaison: LiaisonLue, plageEntiere: { debut: number; fin: number } | undefined): boolean {
+  return plageEntiere !== undefined && liaison.plage?.debut === 0 && liaison.plage.fin === plageEntiere.fin && !liaison.surcharge
+    && layer.liaisons.some((directe) => !directe.plage && !directe.surcharge && estPoseeParLeLayer(directe)
+      && directe.porteur === liaison.porteur && directe.champ === liaison.champ && directe.indice === liaison.indice
+      && directe.variable.id === liaison.variable.id && directe.variable.cle === liaison.variable.cle);
+}
+
+/** Les clés de toutes les variables que le relevé lie, quel qu'en soit le layer : un candidat de repli n'en fait pas partie. */
+function liaisonsDuReleve(releve: ReleveDeComposant): ReadonlySet<string> {
+  const cles = new Set<string>();
+  for (const variant of releve.variants) {
+    for (const layer of [...variant.layers, ...(variant.dansInstances ?? [])]) {
+      for (const liaison of layer.liaisons) cles.add(liaison.variable.cle);
+      for (const plage of layer.texte?.plages ?? []) for (const liaison of plage.liaisons) cles.add(liaison.variable.cle);
+    }
+  }
+  return cles;
+}
+
+/** Les variables actives de même type, du même groupe que l'ancienne, liées nulle part dans le relevé. */
+function candidatsDuGroupe(index: Index, utilisees: ReadonlySet<string>, ancienne: string, type: VariableDuCatalogue['type']): VariableActive[] {
+  return (index.parGroupe.get(groupeDe(nomSansCasseNiFamille(ancienne))) ?? []).filter((candidat) => candidat.type === type && !utilisees.has(candidat.cle));
+}
+
+const memeCouleur = (a: { r: number; g: number; b: number; a?: number }, b: { r: number; g: number; b: number; a?: number }): boolean => {
+  const [ar, ag, ab] = versRgb8(a);
+  const [br, bg, bb] = versRgb8(b);
+  return ar === br && ag === bg && ab === bb && versOctet(a.a ?? 1) === versOctet(b.a ?? 1);
+};
+
+/** La peinture que la liaison pose, lue sur le layer (ou sur le calque qu'une surcharge peint) ; `undefined` si elle ne se lit pas. */
+function couleurDuLayer(layer: LayerLu, liaison: LiaisonLue): { r: number; g: number; b: number; a: number } | undefined {
+  const champ = liaison.champ === 'strokes' ? 'strokes' : 'fills';
+  const peintures = liaison.surcharge ? liaison.surcharge.peintures
+    : liaison.plage ? layer.texte?.plages.find((plage) => plage.debut === liaison.plage?.debut && plage.fin === liaison.plage.fin)?.peintures : layer.peintures;
+  const peinture = peintures?.find((entree) => entree.champ === champ && entree.indice === (liaison.indice ?? 0));
+  return peinture && peinture.type === 'SOLID' && peinture.visible ? peinture.couleur : undefined;
+}
+
+/** La longueur que le champ porte sur le layer, `undefined` pour un champ que le relevé ne lit pas ou une surcharge dont il ne lit que la bordure. */
+function longueurDuLayer(layer: LayerLu, liaison: LiaisonLue): number | undefined {
+  const { champ } = liaison;
+  if (liaison.surcharge) return champ === 'strokeWeight' ? liaison.surcharge.strokeWeight : undefined;
+  const rayons = layer.rayons;
+  switch (champ) {
+    case 'width': return layer.dimensions.largeur;
+    case 'height': return layer.dimensions.hauteur;
+    case 'strokeWeight': return layer.strokeWeight;
+    case 'topLeftRadius': return rayons?.[0];
+    case 'topRightRadius': return rayons?.[1];
+    case 'bottomRightRadius': return rayons?.[2];
+    case 'bottomLeftRadius': return rayons?.[3];
+    case 'cornerRadius': return rayons && rayons.every((rayon) => rayon === rayons[0]) ? rayons[0] : undefined;
+    case 'fontSize': case 'fontWeight': {
+      const plage = liaison.plage ? layer.texte?.plages.find((entree) => entree.debut === liaison.plage?.debut && entree.fin === liaison.plage.fin) : layer.texte?.plages[0];
+      return plage?.[champ];
+    }
+    default: return undefined;
+  }
+}
+
+type Verdict = 'egale' | 'differe' | 'illisible';
+
+/** Ce candidat vaut-il ce que le layer rend ? Le mode d'une collection est celui du variant, sinon le premier, comme la mesure du contraste. */
+function verdictDeLaValeur(catalogue: CatalogueDeReference, variant: VariantLu, layer: LayerLu, liaison: LiaisonLue, candidat: VariableActive): Verdict {
+  const variable = variableDuCatalogue(catalogue, candidat.cle);
+  if (variable === 'absente' || variable.etat !== 'presente' || variable.valeurs === undefined) return 'illisible';
+  if (candidat.type === 'COLOR') {
+    const vue = couleurDuLayer(layer, liaison);
+    const proposee = couleurDeLiaison(catalogue, variant, { modes: new Map(), etiquette: '' }, candidat.cle);
+    if (!vue || proposee === 'mode-illisible') return 'illisible';
+    return memeCouleur(vue, proposee) ? 'egale' : 'differe';
+  }
+  const vue = longueurDuLayer(layer, liaison);
+  const collection = collectionDuCatalogue(catalogue, variable.collection);
+  if (vue === undefined || collection === 'absente') return 'illisible';
+  const brut = variant.modesEffectifs[collection.cle] ?? variant.modesEffectifs[collection.nom];
+  const mode = collection.modes.find((entree) => entree.id === brut || entree.nom === brut)?.id ?? collection.modes[0]?.id;
+  const proposee = mode === undefined ? undefined : candidatDeLongueur(catalogue, variable).parMode[mode];
+  if (proposee === undefined) return 'illisible';
+  return Math.abs(proposee - vue) <= EGALITE_EN_PIXELS + 1e-9 ? 'egale' : 'differe';
+}
+
+/**
+ * Le seul candidat de repli de cette liaison, sinon `null`. Un candidat dont la valeur ne se lit pas, ou une valeur du layer qui
+ * ne se lit pas, retire la question : le plugin ne devine pas.
+ */
+function candidatDeRepli(
+  index: Index, utilisees: ReadonlySet<string>, catalogue: CatalogueDeReference, variant: VariantLu, layer: LayerLu, liaison: LiaisonLue, type: VariableDuCatalogue['type'],
+): VariableActive | null {
+  const egaux: VariableActive[] = [];
+  for (const candidat of candidatsDuGroupe(index, utilisees, liaison.variable.nom, type)) {
+    const verdict = verdictDeLaValeur(catalogue, variant, layer, liaison, candidat);
+    if (verdict === 'illisible') return null;
+    if (verdict === 'egale') egaux.push(candidat);
+  }
+  return egaux.length === 1 ? egaux[0] : null;
+}
+
+/**
+ * Les clés des variables actives que C86 peut proposer en repli pour ce relevé, chargées ou non. Une analyse qui lit une library en charge
+ * les valeurs avec celles des liaisons : sans elles, `candidatDeRepli` ne lit aucune valeur et ne pose aucune question.
+ */
+export function clesDesCandidatsDeRepliDeLAncienneLibrary(releve: ReleveDeComposant, catalogue: CatalogueDeReference): string[] {
+  // Une pièce interne ne porte aucun constat C86 : ses clés se chargent pour rien, mais `estUnePieceInterne` lit `releve.jeu`, que la mesure d'analyse compte.
+  const actives = catalogue.librariesActives;
+  if (!actives) return [];
+  const index = indexer(actives);
+  if (!index.toutesLues) return [];
+  const cles = new Set<string>();
+  let utilisees: ReadonlySet<string> | undefined;
+  for (const variant of releve.variants) {
+    for (const layer of variant.layers) {
+      const plages = layer.texte?.plages ?? [];
+      const plageEntiere = plages.length === 1 && plages[0].debut === 0 ? plages[0] : undefined;
+      for (const liaison of layer.liaisons) {
+        const { variable } = liaison;
+        if (doublonDePlage(layer, liaison, plageEntiere) || !estPoseeParLeLayer(liaison) || !variable.distante || !variable.collectionCle || index.cles.has(variable.collectionCle)) continue;
+        const type = typeDuChamp(liaison.champ);
+        if (type === null || (index.parNom.get(nomSansCasseNiFamille(variable.nom)) ?? []).some((candidat) => candidat.type === type)) continue;
+        for (const candidat of candidatsDuGroupe(index, utilisees ??= liaisonsDuReleve(releve), variable.nom, type)) cles.add(candidat.cle);
+      }
+    }
+  }
+  return [...cles];
 }
 
 function lieuDeLiaison(variant: VariantLu, layer: LayerLu, liaison: LiaisonLue): string {
@@ -86,7 +238,7 @@ function correctionDe(constat: Constat, variant: VariantLu, layer: LayerLu, liai
     cible: { layer: liaison.surcharge?.id ?? layer.id, champ: liaison.champ, ...(liaison.indice === undefined ? {} : { indice: liaison.indice }), ...(liaison.plage ? { plage: liaison.plage } : {}), variable: liaison.variable.cle },
     avant: liaison.variable.nom, apres: { cle: cible.cle, nom: cible.nom },
     // Aucune règle écrite à dire : l'écriture compare `avant` au nom de la variable encore liée.
-    aRelire: { axes: { ...variant.valeurs }, regle: 'La variable de même nom de la library active, sans tenir compte de la casse ni du pluriel de Colors et Sizes.', avant: liaison.variable.nom },
+    aRelire: { axes: { ...variant.valeurs }, regle: 'La variable de même nom de la library active, sans tenir compte de la casse, du pluriel de Colors et Sizes ni des formes que le vocabulaire UCM tolère (Error pour Danger, Border-radius pour Radius).', avant: liaison.variable.nom },
   };
 }
 
@@ -103,6 +255,7 @@ export function* controlerLesLibrariesAnciennesParEtapes(releve: ReleveDeComposa
   if (!actives || estUnePieceInterne(releve)) return [];
   const constats: Constat[] = [];
   let index: Index | undefined;
+  let utilisees: ReadonlySet<string> | undefined;
   /** Le résultat par nom ancien et par type : un composant lie la même variable des centaines de fois. */
   const candidats = new Map<string, VariableActive[]>();
   for (const variant of releve.variants) {
@@ -112,10 +265,7 @@ export function* controlerLesLibrariesAnciennesParEtapes(releve: ReleveDeComposa
       const plageEntiere = plages.length === 1 && plages[0].debut === 0 ? plages[0] : undefined;
       for (const liaison of layer.liaisons) {
         yield;
-        if (plageEntiere && liaison.plage?.debut === 0 && liaison.plage.fin === plageEntiere.fin && !liaison.surcharge
-          && layer.liaisons.some((directe) => !directe.plage && !directe.surcharge && estPoseeParLeLayer(directe)
-            && directe.porteur === liaison.porteur && directe.champ === liaison.champ && directe.indice === liaison.indice
-            && directe.variable.id === liaison.variable.id && directe.variable.cle === liaison.variable.cle)) continue;
+        if (doublonDePlage(layer, liaison, plageEntiere)) continue;
         const { variable } = liaison;
         if (!estPoseeParLeLayer(liaison) || !variable.distante || !variable.collectionCle) continue;
         index ??= indexer(actives);
@@ -132,17 +282,20 @@ export function* controlerLesLibrariesAnciennesParEtapes(releve: ReleveDeComposa
           proposes = connus;
         }
         const candidat = index.toutesLues && proposes.length === 1 ? proposes[0] : null;
+        const repli = !candidat && index.toutesLues && proposes.length === 0 && type !== null
+          ? candidatDeRepli(index, utilisees ??= liaisonsDuReleve(releve), catalogue, variant, layer, liaison, type) : null;
         const library = candidat ? index.libraryDe.get(candidat.collection) ?? null : index.uniqueLibrary;
         const faits: Constat['faits'] = {
           ancienne: variable.nom, cleVariable: variable.cle, champ: liaison.champ, calque: (liaison.surcharge ?? layer).nom,
-          ...(!candidat ? { motifRemplacement: !index.toutesLues ? 'inventaire-incomplet' : proposes.length > 1 ? 'plusieurs-candidats' : 'aucun-candidat' } : {}),
+          ...(!candidat ? { motifRemplacement: !index.toutesLues ? 'inventaire-incomplet' : proposes.length > 1 ? 'plusieurs-candidats' : repli ? 'un-candidat-du-groupe' : 'aucun-candidat' } : {}),
           ...(liaison.indice === undefined ? {} : { indice: liaison.indice }),
           ...(liaison.plage ? { plageDebut: liaison.plage.debut, plageFin: liaison.plage.fin } : {}),
           ...(liaison.surcharge ? { surcharge: liaison.surcharge.id } : {}),
           ...(library === null ? {} : { library }),
         };
         const constat = constatDuComposant('C86', 'liaisons', 'corriger', lieuDeLiaison(variant, layer, liaison), faits, [variant.id], [layer.id]);
-        constats.push(candidat ? { ...constat, correction: correctionDe(constat, variant, layer, liaison, candidat) } : constat);
+        constats.push(candidat ? { ...constat, correction: correctionDe(constat, variant, layer, liaison, candidat) }
+          : repli ? { ...constat, question: { id: constat.id, candidats: [{ cle: repli.cle, nom: repli.nom }] } } : constat);
       }
     }
   }
