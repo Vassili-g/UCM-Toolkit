@@ -190,6 +190,26 @@ test('appariement : deux calques frères de même nom portent la perte d’appar
   assert.equal(diagnosticsDe(contrat15).some(({ code }) => code === CODE_SELECTION_NON_UNIQUE), false);
 });
 
+test('une perte regroupée au tableau d’une pièce, dite à l’adresse d’un slot, porte son `slotPath`, une perte de pièce porte son `contractPath`', async () => {
+  const contrats = [(await assembler(dessinerUnePieceALargeurAbsente(90), 'pièce de 90 variantes')).contrat15];
+  for (const dessin of ['perte-regroupee', 'mode-efficace', 'slot-piece', 'echange-expose', 'selection-double', 'appariement'] as DessinLaboratoire[]) {
+    contrats.push((await assembler(dessinerLaboratoire(dessin), dessin)).contrat15);
+  }
+  let regroupees = 0;
+  let dePiece = 0;
+  for (const contrat of contrats) {
+    for (const diagnostic of diagnosticsDe(contrat)) {
+      if (/^pieces\.[^.]+\.variants$/.test(diagnostic.contractPath ?? '') && / Dans \d+ variantes\.$/.test(diagnostic.message) && /à l'adresse \[/.test(diagnostic.message)) {
+        regroupees += 1;
+        assert.ok(Array.isArray(diagnostic.slotPath) && diagnostic.slotPath.length > 0, `perte regroupée sans slotPath : ${diagnostic.message}`);
+      }
+      if (diagnostic.contractPath?.startsWith('pieces.')) dePiece += 1;
+    }
+  }
+  assert.ok(regroupees > 0, 'au moins une perte regroupée est jugée');
+  assert.ok(dePiece > 0, 'au moins une perte de pièce porte son contractPath');
+});
+
 // ---- Les dessins invalides en 15.0 faute de ces pertes ---------------------------------------------------------------------------
 
 test('les dessins que les pertes d’état, F10 et le point 7 refusaient passent le schéma 15.0 et les refus des pièces', async () => {
