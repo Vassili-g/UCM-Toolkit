@@ -424,7 +424,10 @@ correction, ou dont la question n'a aucun candidat, va dans À faire dans
 Figma, avec sa phrase et son geste. Le plugin ne calcule aucune correction
 dans l'interface.
 
-C43 propose de créer l'instance de règles absente. Quand elle existe, C45
+C43 propose de créer l'instance de règles absente. Sa carte dit combien de
+composants internes à choix, sans bloc, reçoivent aussi le leur dans le même
+geste, et lesquels ; l'écriture relit le document avant de les poser. Quand
+l'instance existe, C45
 propose d'ajouter les règles `@prop` et `@boolean` manquantes, y compris les
 valeurs absentes d'un axe déjà documenté. La section du même tag se reconstruit
 hors de l'arbre avec les cibles et les descriptions relues, puis remplace

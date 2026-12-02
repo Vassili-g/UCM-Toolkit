@@ -244,7 +244,7 @@ function carteDe(cle: string, genre: Genre, section: SectionDeCorrections, ligne
     meta = [T.reglesAjouteesMeta(constats.reduce((somme, constat) => somme + Number(constat.faits.regles ?? 0), 0))];
   } else if (genre === 'regles') {
     phrase = [T.creerLesRegles(contexte.composant)];
-    meta = [T.reglesMeta(Number(faitsPremiers.regles ?? 0), texte(faitsPremiers.proprietes) ?? '')];
+    meta = [T.reglesMeta(Number(faitsPremiers.regles ?? 0), texte(faitsPremiers.proprietes) ?? '', faitsPremiers.internes === undefined ? null : { nombre: Number(faitsPremiers.internes), noms: texte(faitsPremiers.nomsInternes) ?? '' })];
   } else if (genre === 'modele') {
     const modele = String(faitsPremiers.modele);
     const sorte = constats[0] === undefined ? null : sorteDuModele(constats[0]);

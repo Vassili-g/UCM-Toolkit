@@ -23,7 +23,7 @@ import { cleDeRegle } from 'ucm-plugin-socle/src/composant/contract/rulesModel';
 import type { ResultatInterne } from 'ucm-plugin-socle/src/composant/analyse/resultat';
 import { elideContract } from 'ucm-plugin-socle/src/composant/contract/elideNeutrals';
 import { extractContractPropertyModel } from 'ucm-plugin-socle/src/composant/contract/parsers';
-import { cibleCompacte, modeleDeRegles, nombreDeRegles, reglesManquantes, restreindreAuParent } from 'ucm-plugin-socle/src/composant/template/modele';
+import { cibleCompacte, modeleDeRegles, nombreDeRegles, piecesAPoser, reglesManquantes, restreindreAuParent } from 'ucm-plugin-socle/src/composant/template/modele';
 import type { ContratLu, ModeleDeRegles } from 'ucm-plugin-socle/src/composant/template/modele';
 
 /** Ce qu'une correction de sorte `regles` demande (`apres.nom`). */
@@ -178,8 +178,25 @@ function signaturesParAxe(cibles: Iterable<string>): Map<string, string> {
   return new Map([...formes].map(([axe, valeurs]) => [axe, [...valeurs].sort().join('')]));
 }
 
-/** C43, C45 : les constats d'un relevé de règles. Sans relevé, aucun. */
-export function constatsDeRegles(releve: ReleveDesRegles | null): Constat[] {
+/**
+ * Les noms des composants internes de l'hôte qui recevront un bloc de règles avec le sien : `piecesAPoser`, la définition que l'écriture
+ * relit au moment d'écrire (`ecriture/regles.ts`). `undefined` quand le résultat ne porte pas de pièces (un double de test) ou que leur lecture
+ * lève : la carte garde alors sa phrase générique.
+ */
+export function internesAPoser(interne: Pick<ResultatInterne, 'pourLaPublication'>): string[] | undefined {
+  if (!interne.pourLaPublication?.pieces) return undefined;
+  try {
+    return piecesAPoser(interne as ResultatInterne).map((piece) => piece.composant.name);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * C43, C45 : les constats d'un relevé de règles. Sans relevé, aucun. `internes` donne les composants internes qui reçoivent un bloc avec
+ * celui de l'hôte (`internesAPoser`, calculé sur le moteur : le relevé des règles ne porte pas les pièces) ; C43 en garde le nombre et les noms.
+ */
+export function constatsDeRegles(releve: ReleveDesRegles | null, internes?: readonly string[]): Constat[] {
   if (!releve) return [];
   const { composant } = releve;
   // Deux composants au même nom compacté ne partagent pas leur conteneur : le point du moteur (`nom-compacte-double`) le dit seul.
@@ -197,7 +214,7 @@ export function constatsDeRegles(releve: ReleveDesRegles | null): Constat[] {
     };
     return [{
       id: 'regles:C43', code: 'C43', type: 'corriger', famille: 'regles', variants: [], layers: [],
-      faits: { composant: composant.nom, regles: nombreDeRegles(releve.modele), proprietes: releve.proprietes.join(', '), ...(releve.page ? { page: releve.page } : {}) },
+      faits: { composant: composant.nom, regles: nombreDeRegles(releve.modele), proprietes: releve.proprietes.join(', '), ...(releve.page ? { page: releve.page } : {}), ...(internes ? { internes: internes.length, ...(internes.length > 0 ? { nomsInternes: internes.join(', ') } : {}) } : {}) },
       correction,
     }];
   }
