@@ -133,6 +133,17 @@ test('la boîte posée par l’hôte est celle du slot, et la racine de la vue d
   verifierLesLoisDesPieces(contrat, 'boîte');
   const vue = contrat.viewStructures[contrat.variantViews[contrat.variants[0].pieces[0].view].structure];
   assert.equal(vue.children.every((e: any) => e.piece === undefined), true);
+  const racineDe = (c: any) => c.viewStructures[c.variantViews[c.variants[0].pieces[0].view].structure];
+  const mutants: Array<[string, (c: any) => void, RegExp]> = [
+    ['opacité de la racine changée', (c) => { racineDe(c).opacity = '0.5'; }, /opacity/],
+    ['rotation ajoutée à la racine', (c) => { racineDe(c).rotation = '3deg'; }, /rotation/],
+    ['bornes de la racine changées', (c) => { racineDe(c).bounds = { maxWidth: '1px' }; }, /bounds/],
+  ];
+  for (const [nom, muter, message] of mutants) {
+    const mutant = clone(contrat);
+    muter(mutant);
+    assert.throws(() => verifierLesLoisDesPieces(mutant, nom), message, nom);
+  }
 });
 
 // ---- Chaînes d'identifiants -----------------------------------------------------------------------------------------------------
