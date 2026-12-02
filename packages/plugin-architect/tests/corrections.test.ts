@@ -180,6 +180,18 @@ test('une demande pendant une analyse rend occupe avec l’identité de l’anal
   await analyser;
 });
 
+test('10.4d : un lot qui n’écrit rien mais dit que le document a pu changer périme l’analyse', async () => {
+  const b = banc();
+  const doubles: Ecritures = {
+    async lot(corrections) { return { ecrites: [], sautees: corrections.map(({ id }) => ({ id, motif: 'erreur' as const })), peutAvoirEcrit: true }; },
+    async selectionner(layers) { return layers; },
+  };
+  const analyse = analyseAvec(b, correction('r1', 'regles'));
+  await traiterAvec(doubles)({ type: 'appliquer-corrections', analyse, ids: ['r1'] }, b.contexte);
+  assert.deepEqual(deType(b.envoyes, 'corrections-appliquees')[0].sautees, [{ id: 'r1', motif: 'erreur' }]);
+  assert.deepEqual(deType(b.envoyes, 'perime'), [{ type: 'perime', analyse, cause: 'ecriture' }]);
+});
+
 test('un lot qui lève : toutes sautées erreur, l’analyse se périme', async () => {
   const b = banc();
   const e = ecritures({ leve: true });
