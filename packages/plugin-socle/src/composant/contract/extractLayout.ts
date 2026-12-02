@@ -249,8 +249,8 @@ async function applySizing(
   ]);
   if (size) entry.size = size;
   if (bounds) entry.bounds = bounds;
-  // La mesure d'une piste qui hug suit le sort de `size` : ce que `sizes`
-  // republiera par taille n'est ni relevé ici, ni signalé.
+  // La mesure d'une piste qui hug suit le sort de `size` : ce que la vue
+  // exacte de chaque variante porte par taille n'est ni relevé ici, ni signalé.
   if (supprimee) return;
   const structural = gridStructuralSize(node, parent);
   if (structural) entry.structuralSize = structural;
@@ -865,7 +865,8 @@ export async function extractLayout(
     : [null, null, null, [null, null] as [PaddingX | null, PaddingY | null], null];
   const [paddingX, paddingY] = paddings;
 
-  // Lus sur le composant même quand un axe de tailles porte les dimensions : la taille du
+  // Lus sur le composant même quand un axe de tailles existe (ses dimensions vivent dans
+  // les vues exactes des variantes) : la taille du
   // composant est la première décision de qui l'intègre, et `structure.sizing`
   // est toujours publié. L'opacité n'est pas une dimension de taille : elle
   // se lit elle aussi hors de `publishDimensions`.
