@@ -875,6 +875,15 @@ sous un principal atténué réclame donc sa variable, comme une autre valeur.
 
 #### Grilles
 
+Les grilles de repérage `layoutGrids` ne deviennent jamais des pistes de layout.
+Une grille seule ne produit aucune perte, quel que soit son `pattern` ou sa visibilité.
+Un enfant placé par ses contraintes reçoit une perte nommant `layoutGrids` si son parent porte une grille `COLUMNS` sur l’axe horizontal ou `ROWS` sur l’axe vertical, même masquée.
+Le contrat publie ses contraintes et ses distances au cadre, sans leur relation aux colonnes ou rangées.
+La perte vise l’adresse de l’enfant, une seule fois si les deux axes sont concernés.
+Une grille de repérage `GRID` et un enfant en flux restent silencieux.
+Une occurrence égale à sa variante ne reçoit aucune perte de renvoi.
+Une grille ou une contrainte ajoutée ou changée sur l’occurrence reçoit sa perte au seul renvoi concerné.
+
 Un enfant de **grille** publie sa place dans sa cellule : `columnStart`,
 `rowStart`, `columnSpan`, `rowSpan`, puis `justifySelf` et `alignSelf`, absents
 sur `AUTO` comme toute valeur neutre.

@@ -285,8 +285,29 @@ function proprietesNonPortees(node: SceneNode): ProprieteNonPortee[] {
   }
 
   relevees.push(...transformationsNonPortees(node, values));
+  if (grillesDesContraintes(node)) {
+    relevees.push({
+      propriete: 'layoutGrids',
+      champ: 'Constraints',
+      manque: 'le placement de ce layer par rapport aux « Columns » ou « Rows » de la « Layout grid » : le contrat ne publie que ses distances au cadre',
+      geste: 'Adaptez les « Constraints » pour placer ce layer sans « Layout grid » si le rendu le permet, ou signalez cette limite au mainteneur du plugin',
+    });
+  }
   relevees.push(...proprietesDeTexteNonPortees(node, values));
   return relevees;
+}
+
+/**
+ * Les grilles du parent qui rendent les contraintes de cet enfant relatives aux colonnes ou rangées.
+ * Une grille masquée compte aussi. GRID ne change pas les contraintes, et un enfant en flux ne les applique pas.
+ */
+export function grillesDesContraintes(node: SceneNode): readonly LayoutGrid[] | null {
+  const parent = (node as { parent?: SceneNode | null }).parent;
+  const contraintes = layoutConstraints(node);
+  if (!parent || !contraintes || !estPlaceParSesContraintes(parent, node)) return null;
+  const grilles = champDuNoeud<readonly LayoutGrid[] | undefined>(parent, 'layoutGrids');
+  return grilles?.some((grille) => (grille.pattern === 'COLUMNS' && contraintes.horizontal)
+    || (grille.pattern === 'ROWS' && contraintes.vertical)) ? grilles : null;
 }
 
 /** Une valeur qui s'écarte de 1 ou de 0 de plus que le bruit de flottant que Figma laisse après une transformation. */
