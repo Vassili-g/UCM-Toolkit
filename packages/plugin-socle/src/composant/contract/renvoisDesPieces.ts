@@ -54,7 +54,7 @@ import { extractVariantTypography } from './extractVariantTypography';
 import { componentOwner, ownerComponentName } from './composedComponents';
 import { localisationsDe, partiesDe, phraseDe, pointDe, reporterLocalisations, sujetSansNode } from './localisation';
 import { champDuNoeud, respirerSiBesoin } from './porteeDAnalyse';
-import { grillesDesContraintes } from './unsupportedProperties';
+import { donnees3dEtTemporellesNonPortees, grillesDesContraintes } from './unsupportedProperties';
 import { layoutConstraints } from './flexLayout';
 import { signature } from './compactVariants';
 
@@ -79,6 +79,7 @@ export type PerteDeRenvoi = {
  * force. Le moteur ne la relève que si elle diffère de la variante citée ; le texte se compose à la publication (`pertesDesPieces.ts`).
  */
 export type PerteDeValeur = {
+  lectureRefusee?: true;
   /** La propriété de l'API Figma qui manque : `strokeWeight` ou `explicitVariableModes`. */
   propriete: string;
   /** Le type d'effet de Figma que la propriété décrit (`NOISE`), pour un effet que le contrat n'écrit pas. */
@@ -383,8 +384,7 @@ async function pertesDEffet(
   for (const { node } of porteurs) {
     const propres = effetsOmisDuCalque(node);
     if (propres.length === 0) continue;
-    const idDuMaitre = node.id === instance.id ? undefined : idDansLeMaitre(instance, node);
-    const original = node.id === instance.id ? maitre : idDuMaitre === undefined ? null : await figma.getNodeByIdAsync(idDuMaitre).catch(() => null);
+    const original = await calqueDeLaVariante(instance, maitre, node);
     const heritees = new Set(original ? effetsOmisDuCalque(original as SceneNode).map(({ signature }) => signature) : []);
     const slotPath = chemins.get(node.id);
     const dits = new Set<string>();
@@ -400,8 +400,15 @@ async function pertesDEffet(
   return pertes;
 }
 
-/** Les contraintes relatives à une grille que l'occurrence ajoute ou change, à l'adresse de l'enfant publié. */
-async function pertesDeGrille(
+/** Le calque de la variante citée qui correspond à ce calque de l'occurrence ; absent si Figma refuse sa lecture. */
+async function calqueDeLaVariante(instance: SceneNode, maitre: ComponentNode, node: SceneNode): Promise<SceneNode | null> {
+  if (node.id === instance.id) return maitre;
+  const id = idDansLeMaitre(instance, node);
+  return id === undefined ? null : await figma.getNodeByIdAsync(id).then((original) => original as SceneNode | null).catch(() => null);
+}
+
+/** Les contraintes de grille et les données 3D, Motion ou de prototype que l'occurrence ajoute ou change. */
+async function pertesDeReglagesNonPortes(
   instance: SceneNode,
   maitre: ComponentNode,
   composed: ComposedInstances,
@@ -411,13 +418,21 @@ async function pertesDeGrille(
   for (const node of getAllNodes(instance, [], composed)) {
     if (!chemins.has(node.id)) continue;
     const grilles = grillesDesContraintes(node);
-    if (!grilles) continue;
-    const idDuMaitre = node.id === instance.id ? undefined : idDansLeMaitre(instance, node);
-    const original = node.id === instance.id ? maitre : idDuMaitre === undefined ? null : await figma.getNodeByIdAsync(idDuMaitre).catch(() => null);
-    if (original && signature([grilles, layoutConstraints(node)])
-      === signature([grillesDesContraintes(original as SceneNode), layoutConstraints(original as SceneNode)])) continue;
+    const propres = donnees3dEtTemporellesNonPortees(node);
+    if (!grilles && propres.length === 0) continue;
+    const original = await calqueDeLaVariante(instance, maitre, node);
     const slotPath = chemins.get(node.id);
-    pertes.push({ propriete: 'layoutGrids', nodeId: node.id, calque: node.name, ...(slotPath ? { slotPath } : {}) });
+    if (grilles && (!original || signature([grilles, layoutConstraints(node)])
+      !== signature([grillesDesContraintes(original), layoutConstraints(original)]))) {
+      pertes.push({ propriete: 'layoutGrids', nodeId: node.id, calque: node.name, ...(slotPath ? { slotPath } : {}) });
+    }
+    if (propres.length === 0) continue;
+    const heritees = new Map(original ? donnees3dEtTemporellesNonPortees(original as SceneNode)
+      .filter((donnee) => !donnee.lectureRefusee).map(({ propriete, valeur }) => [propriete, signature(valeur)]) : []);
+    for (const { propriete, valeur, lectureRefusee } of propres) {
+      if (!lectureRefusee && heritees.get(propriete) === signature(valeur)) continue;
+      pertes.push({ propriete, nodeId: node.id, calque: node.name, ...(slotPath ? { slotPath } : {}), ...(lectureRefusee ? { lectureRefusee } : {}) });
+    }
   }
   return pertes;
 }
@@ -528,7 +543,7 @@ async function releverUneOccurrence(
   const racine = instance as unknown as ComponentNode;
   const typographie = await extractVariantTypography({ axes: [], variants: [{ values: {}, component: racine }] }, new Map(), contexte.resolver, contexte.canal, composed, contexte.iconNames);
   const effets = await extractEffectStyles(new Map([[racine, porteurs]]), contexte.resolver, contexte.canal);
-  const pertesDeValeur = [...await pertesDeContour(instance, maitre, constatsDeCouleur, composed, chemins), ...perteDEchelle(instance, maitre), ...await pertesDEffet(instance, maitre, porteurs, chemins), ...await pertesDeGrille(instance, maitre, composed, chemins)];
+  const pertesDeValeur = [...await pertesDeContour(instance, maitre, constatsDeCouleur, composed, chemins), ...perteDEchelle(instance, maitre), ...await pertesDEffet(instance, maitre, porteurs, chemins), ...await pertesDeReglagesNonPortes(instance, maitre, composed, chemins)];
   contexte.canal.push(...constatsDeCouleur);
   reporterLocalisations(constatsDeCouleur, contexte.canal);
   return {

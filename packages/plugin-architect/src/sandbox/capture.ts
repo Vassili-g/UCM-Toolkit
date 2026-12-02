@@ -48,7 +48,7 @@ export const PROPRIETES_DE_NOEUD: readonly string[] = [
   'booleanOperation', 'vectorNetwork', 'vectorPaths', 'handleMirroring', 'pointCount', 'innerRadius', 'arcData', 'textPathStartData', 'hyperlink',
   'gridStyleId', 'gridAutoTracks', 'gridItemsPositioning', 'constrainProportions', 'targetAspectRatio',
   'reactions', 'overflowDirection', 'overlayPositionType', 'overlayBackground', 'overlayBackgroundInteraction', 'animations', 'animationStyles',
-  'manualKeyframeTracks', 'timelines', 'numberOfFixedChildren', 'transformModifiers',
+  'manualKeyframeTracks', 'timelines', 'numberOfFixedChildren', 'transformModifiers', 'transform3d', 'scene3d',
 ];
 
 /** Les propriétés d'un nœud que le scan des règles de la page lit sur les nœuds qu'il ne descend pas. */

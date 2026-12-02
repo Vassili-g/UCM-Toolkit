@@ -27,6 +27,7 @@ import type { Contract, ContractDiagnostic, ContractProp, ContractVariant, Piece
 import { refusDesPieces, variantesDeLaPerteRegroupee } from '@ucm-kit/core/lecteurs/navigateur';
 import type { ResultatInterne } from '../analyse/resultat';
 import { champDuNoeud } from './porteeDAnalyse';
+import { CHAMPS_3D_ET_TEMPORELS } from './unsupportedProperties';
 import { componentOwner } from './composedComponents';
 import { estUnePieceInterne } from './imbriques';
 import { phraseDe, pointDe, sujetSansNode } from './localisation';
@@ -55,6 +56,7 @@ export type EntreesDesPertes = {
 
 /** Un constat de l'hôte ou d'une pièce, avant son rangement. */
 type Constat15 = {
+  lectureRefusee?: true;
   message: string;
   code: typeof PERTE | typeof NOTE;
   propriete?: string;
@@ -67,13 +69,21 @@ type Constat15 = {
 };
 
 /** Une classe de pertes de maître : les variantes qui portent la même perte à la même adresse. */
-type Classe = { propriete?: string; effet?: string; message: string; slotPath: string[]; rangs: Set<number> };
+type Classe = { propriete?: string; effet?: string; lectureRefusee?: true; message: string; slotPath: string[]; rangs: Set<number> };
 
 const sansI = (id: string): string => id.replace(/^I/, '');
 const adresseDe = (slotPath: readonly string[]): string => JSON.stringify(slotPath);
 
 /** Ce que le contrat omet d'un contour ou d'un coin, et le geste du designer : aucune de ces propriétés ne se règle par une variable. */
 const TEXTES_DE_CONTOUR: Readonly<Record<string, string>> = {
+  transform3d: 'Le contrat omet la transformation 3D du layer, rendu à plat. Retirez la transformation 3D si le rendu peut s’en passer, puis réexportez.',
+  scene3d: 'Le contrat omet la scène 3D du layer, rendue sans profondeur. Retirez la scène 3D si le rendu peut s’en passer, puis réexportez.',
+  animations: 'Le contrat omet les animations du layer, rendu immobile. Retirez les animations dans « Motion » si le rendu peut s’en passer, puis réexportez.',
+  manualKeyframeTracks: 'Le contrat omet les keyframes manuelles du layer, rendu immobile. Retirez les keyframes manuelles dans « Motion » si le rendu peut s’en passer, puis réexportez.',
+  timelines: 'Le contrat omet les timelines du layer, rendu immobile. Retirez les timelines dans « Motion » si le rendu peut s’en passer, puis réexportez.',
+  reactions: 'Le contrat omet les interactions du layer, rendu sans leur comportement. Retirez les interactions dans « Prototype », « Interactions », si elles ne sont pas nécessaires, puis réexportez.',
+  numberOfFixedChildren: 'Le contrat omet la position fixe des enfants pendant le défilement. Retirez la position fixe dans « Prototype », « Scroll behavior », si le rendu peut s’en passer, puis réexportez.',
+  overflowDirection: 'Le contrat omet le défilement du layer, rendu sans défilement. Choisissez « No scrolling » dans « Prototype », « Scroll behavior », si le rendu peut s’en passer, puis réexportez.',
   strokeCap: 'Le contrat omet la forme des extrémités du contour, rendues droites. Repassez-les sur « None » si leur forme n’est pas nécessaire, puis réexportez.',
   strokeJoin: 'Le contrat omet la forme des angles du contour, rendus à angle vif. Repassez-les sur « Miter » si leur forme n’est pas nécessaire, puis réexportez.',
   strokeMiterLimit: 'Le contrat omet la limite de pointe du contour, rendue à sa valeur par défaut. Remettez-la à 4 si elle n’est pas nécessaire, puis réexportez.',
@@ -140,7 +150,8 @@ function texteDeLaPropriete(propriete: string, calque: string | undefined, effet
 }
 
 /** La phrase d'une perte qui nomme une propriété de l'API : la propriété, le type d'effet qu'elle décrit s'il y en a un, l'adresse, ce qui manque. */
-export function phraseDeLaPropriete(propriete: string, slotPath: readonly string[], occurrence = false, effet?: string): string {
+export function phraseDeLaPropriete(propriete: string, slotPath: readonly string[], occurrence = false, effet?: string, lectureRefusee = false): string {
+  if (lectureRefusee) return `${propriete} est illisible à l'adresse ${adresseDe(slotPath)}. Le contrat ne transmet pas ce réglage. Vérifiez ce réglage dans Figma, puis réexportez.`;
   return `${propriete}${effet ? ` (${effet})` : ''} manque à l'adresse ${adresseDe(slotPath)}. ${texteDeLaPropriete(propriete, occurrence ? 'occurrence' : undefined, effet)}`;
 }
 
@@ -183,8 +194,10 @@ function releverLesConstats(
     // Une couleur d'ombre sans variable se publie au chemin de sa couleur dans `effectStyles`, une fois par style (`pertesDesCouleursDOmbre`).
     if (point?.styleDEffetsSansCouleur !== undefined) continue;
     const ids = analyse.localisations.get(message) ?? [];
-    // Le `scaleFactor` d'une instance de pièce est celui de son occurrence : le renvoi la porte (`perteDEchelle`), pas le maître.
-    const instanceDePiece = (id: string): boolean => point?.propriete === 'scaleFactor' && composed.piecesInternes?.has(id) === true;
+    // Les réglages propres à la racine d'une instance de pièce se comparent à sa variante dans le renvoi.
+    const instanceDePiece = (id: string): boolean => point?.propriete !== undefined
+      && (point.propriete === 'scaleFactor' || CHAMPS_3D_ET_TEMPORELS.includes(point.propriete))
+      && composed.piecesInternes?.has(id) === true;
     const propres = ids.filter((id) => !dansUnePiece(id) && !instanceDePiece(id));
     // Un constat dont tous les calques sont dans une pièce appartient à cette pièce, qui l'a relevé sur son propre dessin.
     if (ids.length > 0 && propres.length === 0) continue;
@@ -203,6 +216,7 @@ function releverLesConstats(
       message,
       code: perte ? PERTE : NOTE,
       ...(point?.propriete ? { propriete: point.propriete } : {}),
+      ...(point && 'lectureRefusee' in point && point.lectureRefusee === true ? { lectureRefusee: true } : {}),
       cellules: perte ? cellulesDe(propres) : [],
       ...(point?.contractPath ? { contractPath: point.contractPath } : {}),
     });
@@ -228,10 +242,10 @@ function rangerLesConstats(constats: readonly Constat15[]): Array<Classe | Const
       continue;
     }
     for (const { rang, slotPath } of constat.cellules) {
-      const cle = `${constat.propriete ? `p:${constat.propriete}@${constat.effet ?? ''}` : `t:${constat.message}`}|${adresseDe(slotPath)}`;
+      const cle = `${constat.propriete ? `p:${constat.propriete}@${constat.effet ?? ''}` : `t:${constat.message}`}|${adresseDe(slotPath)}|${constat.lectureRefusee ?? false}`;
       let classe = classes.get(cle);
       if (!classe) {
-        classe = { ...(constat.propriete ? { propriete: constat.propriete } : {}), ...(constat.effet ? { effet: constat.effet } : {}), message: constat.message, slotPath, rangs: new Set() };
+        classe = { ...(constat.propriete ? { propriete: constat.propriete } : {}), ...(constat.effet ? { effet: constat.effet } : {}), ...(constat.lectureRefusee ? { lectureRefusee: constat.lectureRefusee } : {}), message: constat.message, slotPath, rangs: new Set() };
         classes.set(cle, classe);
         ordre.push(classe);
       }
@@ -277,7 +291,7 @@ function diagnosticsDuProprietaire(
       const contenantes = variantesDeLaPerteRegroupee(contrat, { contractPath, slotPath: entree.slotPath }).map(({ nodeId }) => nodeId);
       regroupee = contenantes.length === identifiants.size && contenantes.every((id) => identifiants.has(id as string));
     }
-    const phrase = entree.propriete ? phraseDeLaPropriete(entree.propriete, entree.slotPath, false, entree.effet) : entree.message;
+    const phrase = entree.propriete ? phraseDeLaPropriete(entree.propriete, entree.slotPath, false, entree.effet, entree.lectureRefusee) : entree.message;
     if (regroupee) {
       diagnostics.push(perteDe(`${phrase} ${dansN(identifiants.size)}`, contractPath, { slotPath: [...entree.slotPath], ...propriete }));
       continue;
@@ -302,7 +316,7 @@ function pertesDuRenvoi(
   const diagnostics: ContractDiagnostic[] = [];
   for (const perte of renvoi.pertes) diagnostics.push(perteDe(perte.message, chemin));
   for (const perte of renvoi.pertesDeValeur) {
-    const phrase = perte.message ?? phraseDeLaPropriete(perte.propriete, perte.slotPath ?? [], true, perte.effet);
+    const phrase = perte.message ?? phraseDeLaPropriete(perte.propriete, perte.slotPath ?? [], true, perte.effet, perte.lectureRefusee);
     diagnostics.push(perteDe(phrase, chemin, { figma: { property: perte.propriete } }));
   }
   // Une couleur que la variante citée pose déjà de la même façon n'est pas une valeur de l'occurrence.
