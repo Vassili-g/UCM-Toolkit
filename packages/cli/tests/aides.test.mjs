@@ -46,6 +46,12 @@ const AIDES = readdirSync(DOSSIER).filter((fichier) => fichier.endsWith(".md")).
 const IDENTIFIANTS = CARACTERISTIQUES.map(({ id }) => id);
 const quandDe = (aide) => Object.fromEntries(aide.entete).quand;
 
+test("l'aide peinture décrit aussi le texte et les surfaces repeintes d'une dépendance", () => {
+  const aide = AIDES.find(({ nom }) => nom === "peinture").corps;
+  assert.match(aide, /texte, un tracé ou une surface/);
+  assert.doesNotMatch(aide, /seulement la couleur de son icône/);
+});
+
 test("chaque aide a un en-tête de deux clés, aide et quand, et son nom est celui du fichier", () => {
   assert.ok(AIDES.length > 0, "aucune aide trouvée");
   for (const aide of AIDES) {

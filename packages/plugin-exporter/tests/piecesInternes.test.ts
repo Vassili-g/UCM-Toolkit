@@ -9,6 +9,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- les contrats 15.0 se lisent ici comme des JSON. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { CHAMPS_DE_BOITE } from '@ucm-kit/core/lecteurs/navigateur';
 import { dessinerLaboratoire, type DessinLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
 import { idDeCopie } from '../../plugin-socle/tests/generateur/capacites';
 import { assemblerLeDocument, masqueeEnDur, masqueeParUneProp } from './aides/documentDuBanc';
@@ -28,6 +31,14 @@ const DESSINS: DessinLaboratoire[] = [
 
 const contratDe = async (doc = dessinerLaboratoire('boite')): Promise<any> => (await assemblerLeDocument(doc)).contrat15;
 const clone = <T>(valeur: T): T => structuredClone(valeur);
+
+test('la liste des champs de boîte du kit égale celle de la loi indépendante', () => {
+  const source = readFileSync(join(__dirname, 'lois.ts'), 'utf8');
+  const declaration = /const CHAMPS_DE_LA_BOITE = \[([^\]]+)\]/.exec(source);
+  assert.ok(declaration, 'la loi garde son oracle indépendant');
+  const champsDeLaLoi = [...declaration[1].matchAll(/'([^']+)'/g)].map(([, champ]) => champ);
+  assert.deepEqual(CHAMPS_DE_BOITE, champsDeLaLoi);
+});
 
 for (const dessin of DESSINS) {
   test(`${dessin} : le contrat passe les lois des pièces, et le dessin s'accorde avec les pertes publiées`, async () => {

@@ -5,6 +5,17 @@ Ce journal note chaque changement de `@ucm-kit/core/modules`, la seule porte du 
 Une entrée a un genre (`ajout`, `déprécié` ou `rupture`), nomme les noms touchés entre accents graves, dit le geste à faire dans un module, et se termine par « Décidé par ... ». Les règles sont dans `invariants/versionnage.md`.
 
 
+## 0.19.2
+
+### ajout
+
+- Le lecteur refuse les types mal formés des diagnostics, des états, des noms de calque et des échantillons 15.0. Il refuse aussi les sévérités autres que `warning`. Geste dans un module : aucun.
+- Le lecteur refuse un arbre dont `children` est mal formé sans lever d'exception. La prop `disabled` dérivée de l'axe d'états d'une pièce ne demande aucune valeur posée. Geste dans un module : aucun.
+- `ContractStructure` ne déclare plus `sizes`. Les dimensions se lisent dans la vue exacte de chaque variante. Geste dans un module : aucun.
+- Les portes `lecteurs` et `lecteurs/navigateur` exportent `CHAMPS_DE_BOITE`. La prise `@ucm-kit/core/modules` ne change pas. Geste dans un module : aucun.
+
+Décidé par le mainteneur (P22, chasse 10.4bc).
+
 ## 0.19.1
 
 ### ajout

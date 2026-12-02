@@ -14,8 +14,9 @@ propres clés.
 
 En 15.0, les `tokens` du renvoi portent les couleurs posées sur l'occurrence.
 Lire `rendering.keyRoles` dans l'entrée de pièce, avec les `roles` de l'hôte.
-Une peinture sur une dépendance décrit seulement la couleur de son icône.
-Elle ne décrit pas les surfaces privées de la dépendance. Employer
+Une peinture sur une dépendance décrit la couleur que son propriétaire donne
+à son dessin. Elle peut viser du texte, un tracé ou une surface.
+Le rôle publié décide de son usage. Employer
 `resoudreOccurrence` pour conserver les couleurs que l'hôte impose lors d'un
 changement d'état, sur les calques qui existent dans la variante atteinte.
 

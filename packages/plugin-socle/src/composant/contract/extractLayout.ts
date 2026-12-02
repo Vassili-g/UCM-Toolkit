@@ -115,7 +115,7 @@ export function placedDependenciesFromTree(
 /** La partie « layout » de la structure (sans les tokens de variantes). */
 type LayoutStructure = Omit<
   ContractStructure,
-  'sizes' | 'variantAxes' | 'variantTokens' | 'variantStrokes' | 'variantTypography'
+  'variantAxes' | 'variantTokens' | 'variantStrokes' | 'variantTypography'
 >;
 
 /**

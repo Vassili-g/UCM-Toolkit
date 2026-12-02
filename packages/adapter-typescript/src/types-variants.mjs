@@ -43,12 +43,12 @@ export function nomLibre(nom, pris) {
 }
 
 /** Type TypeScript d'une prop publique, ou `null` quand le contrat ne dit pas son type de valeur. */
-function typeDeLaProp(composant, nom, prop) {
+function typeDeLaProp(composant, nom, prop, nomsTypes) {
   if (prop?.type === "boolean") return "boolean";
   if (prop?.type === "string" || prop?.type === "icon") return "string";
   if (prop?.type === "enum" && Array.isArray(prop.values) && prop.values.length > 0
     && prop.values.every((valeur) => typeof valeur === "string")) {
-    return codeIdentifier(`${composant} ${nom}`);
+    return nomsTypes.get(nom) ?? codeIdentifier(`${composant} ${nom}`);
   }
   return null;
 }
@@ -58,10 +58,10 @@ function typeDeLaProp(composant, nom, prop) {
  * instance exposée (`segment2Selected`) y est son propre membre. Un contrat sans
  * `pieces` n'a pas cette interface, pour que sa sortie reste celle de la 14.0.
  */
-export function typePropsDeLHote(composant, contrat) {
+export function typePropsDeLHote(composant, contrat, nomsTypes = new Map()) {
   if (Object.keys(contrat?.pieces ?? {}).length === 0) return null;
   const membres = Object.entries(contrat?.props ?? {})
-    .map(([nom, prop]) => [nom, typeDeLaProp(composant, nom, prop)])
+    .map(([nom, prop]) => [nom, typeDeLaProp(composant, nom, prop, nomsTypes)])
     .filter(([, type]) => type !== null)
     .map(([nom, type]) => `  ${/^[A-Za-z_$][\w$]*$/.test(nom) ? nom : JSON.stringify(nom)}?: ${type};`);
   if (membres.length === 0) return null;

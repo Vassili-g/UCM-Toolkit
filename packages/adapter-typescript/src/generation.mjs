@@ -33,9 +33,14 @@ export type ${nomDuType} = ${union};`;
 export function typesDuContrat(contrat) {
   const composant = codeIdentifier(String(contrat?.name ?? ""));
   const enums = enumsDe(contrat?.props);
-  const nomsPris = new Set(enums.map(([nom]) => codeIdentifier(`${composant} ${nom}`)));
+  const nomsAxes = nomsEnumsDeVariantes(enums.map(([nom]) => nom), contrat.structure?.variantAxes);
+  const typeExact = nomsAxes.length > 0 ? typeVariantesExactes(composant, nomsAxes, contrat.variants) : null;
+  const nomsPris = new Set();
+  if (Object.keys(contrat?.pieces ?? {}).length > 0) nomsPris.add(`${composant}Props`);
+  if (typeExact) nomsPris.add(`${composant}VariantProps`);
+  const nomsTypes = new Map(enums.map(([nom]) => [nom, nomLibre(codeIdentifier(`${composant} ${nom}`), nomsPris)]));
   const types = enums.map(([nom, prop]) => declarerUnion(
-    codeIdentifier(`${composant} ${nom}`),
+    nomsTypes.get(nom),
     nom,
     prop.values,
     "du contrat",
@@ -50,17 +55,10 @@ export function typesDuContrat(contrat) {
       nombreUnions += 1;
     }
   }
-  const interfaceDeLHote = typePropsDeLHote(composant, contrat);
+  const interfaceDeLHote = typePropsDeLHote(composant, contrat, nomsTypes);
   if (interfaceDeLHote) types.push(interfaceDeLHote);
   if (types.length === 0) return null;
 
-  const nomsAxes = nomsEnumsDeVariantes(
-    enums.map(([nom]) => nom),
-    contrat.structure?.variantAxes,
-  );
-  const typeExact = nomsAxes.length > 0
-    ? typeVariantesExactes(composant, nomsAxes, contrat.variants)
-    : null;
   if (typeExact) types.push(typeExact);
 
   return {

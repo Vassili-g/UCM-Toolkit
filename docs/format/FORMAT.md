@@ -1975,6 +1975,9 @@ décrit la **forme** : il ignore les renvois entre catalogues, les collisions
 d'identifiants, la fenêtre de compatibilité et la résolution des vues, et sa
 propre `description` énonce ces limites.
 
+Le schéma est fermé et refuse les clés inconnues.
+Le lecteur du kit tolère ces clés et contrôle seulement les champs que lisent les consommateurs.
+
 Les descriptions du schéma viennent du JSDoc des membres de `types.ts`, qui est
 donc le seul endroit à toucher. Une phrase qui décrit **un** champ y est écrite
 ; une phrase qui relie **deux** champs reste dans la présente spécification,

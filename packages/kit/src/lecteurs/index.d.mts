@@ -241,6 +241,7 @@ declare module "@ucm-kit/core/lecteurs" {
   export function versionAuMoins(contrat: unknown, majeureAttendue: number, mineureAttendue: number): boolean;
   export function resoudreOccurrence(contrat: unknown, cle: string, renvoi: unknown, options?: OptionsDeResolution): ResolutionDeVue;
   export function resoudreVueDuVariant(contrat: unknown, variant: unknown, options?: OptionsDeResolution): ResolutionDeVue;
+  export const CHAMPS_DE_BOITE: readonly string[];
 
   /** Niveaux du chemin déplié, hôte et cadres compris, au-delà desquels une occurrence est refusée (§2.12, étape 9). */
   export const PROFONDEUR_MAXIMALE_DES_PIECES: 12;

@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 
 import { champsInvalidesDuContrat } from "../src/lecteurs/validation-contrat.mjs";
 import { contrat120, contrat130, contrat140, contratCourant } from "./contrats-fabriques.mjs";
+import { BASES_15 } from "./banc/contrats-15.mjs";
 
 const ici = dirname(fileURLToPath(import.meta.url));
 const racineDesFiges = join(ici, "..", "fixtures", "contrats");
@@ -142,6 +143,7 @@ export function corpusDeMesure() {
   entrees.push(["fabrique/12.0", contrat120()]);
   entrees.push(["fabrique/13.0", contrat130()]);
   entrees.push(["fabrique/14.0", contrat140()]);
+  entrees.push(["fabrique/15.0", BASES_15.riche()]);
   return entrees;
 }
 

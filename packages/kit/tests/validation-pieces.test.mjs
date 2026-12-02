@@ -19,6 +19,30 @@ import { BASES_15, boite, contrat15, contratSigne15, slotPiece } from "./banc/co
 import { MUTATIONS } from "./banc/mutations.mjs";
 
 const { champsInvalidesDuContrat } = validation;
+
+test("la prop disabled dérivée de l'axe d'états d'une pièce ne demande pas de valeur posée", () => {
+  const contrat = BASES_15.riche();
+  const piece = contrat.pieces.Segment;
+  piece.props.disabled = { type: "boolean", default: false };
+  piece.props.state.values.push("Disabled");
+  piece.stateModel.states.Disabled = { selector: "[disabled]" };
+  piece.stateModel.precedence.unshift("Disabled");
+  piece.variants.push({ ...structuredClone(piece.variants[0]), nodeId: "2:9", values: { state: "Disabled" } });
+  delete contrat.meta.diagnostics;
+  assert.deepEqual(champsInvalidesDuContrat(contrat), []);
+  const sansAxe = BASES_15.base();
+  sansAxe.pieces.Volet.props.disabled = { type: "boolean", default: false };
+  assert.ok(validation.refusDesPieces(sansAxe).some((r) => r.point === 6));
+});
+
+test("les enfants mal formés d'une pièce sont refusés sans exception", () => {
+  for (const valeur of [424242, [null], [424242]]) {
+    const contrat = BASES_15.riche();
+    contrat.viewStructures.s.children = valeur;
+    assert.notDeepEqual(champsInvalidesDuContrat(contrat), []);
+    assert.doesNotThrow(() => validation.refusDesPieces(contrat));
+  }
+});
 const refusDuContrat = (contrat) => validation.refusDesPieces?.(contrat) ?? [];
 const refusDuTexte = (texte) => validation.clesRepeteesDuTexte?.(texte) ?? [];
 
