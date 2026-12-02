@@ -19,6 +19,46 @@ import {
 
 const racine = dirname(fileURLToPath(import.meta.url));
 
+test("le lecteur tolère les clés inconnues que le schéma fermé refuse", () => {
+  const contrat = BASES_15.base();
+  contrat.meta.champFutur = true;
+  contrat.pieces.Volet.champFutur = { valeur: 1 };
+  contrat.viewStructures.p.champFutur = [];
+  assert.equal(valideurDeSchema()(contrat), false);
+  assert.deepEqual(champsInvalidesDuContrat(contrat), []);
+});
+
+test("la sévérité d'un diagnostic 15.0 reste warning au schéma et au lecteur", () => {
+  for (const severity of ["info", "error"]) {
+    const contrat = BASES_15.riche();
+    contrat.meta.diagnostics[0].severity = severity;
+    assert.equal(valideurDeSchema()(contrat), false);
+    assert.notDeepEqual(champsInvalidesDuContrat(contrat), [], severity);
+  }
+});
+
+test("les diagnostics, états et échantillons 15.0 refusent les types étrangers au schéma", () => {
+  const chemins = [
+    ["meta", "diagnostics"],
+    ["meta", "diagnostics", 0, "contractPath"],
+    ["meta", "diagnostics", 0, "figma"],
+    ["meta", "diagnostics", 0, "figma", "property"],
+    ["viewStructures", "s", "children", 1, "figmaLayer"],
+    ["samples", "g"],
+    ["pieces", "Segment", "stateModel", "states", "hover"],
+    ["pieces", "Segment", "stateModel", "states", "hover", "selector"],
+  ];
+  const schema = valideurDeSchema();
+  for (const chemin of chemins) {
+    const contrat = BASES_15.riche();
+    let objet = contrat;
+    for (const cle of chemin.slice(0, -1)) objet = objet[cle];
+    objet[chemin.at(-1)] = 424242;
+    assert.equal(schema(contrat), false, chemin.join("."));
+    assert.notDeepEqual(champsInvalidesDuContrat(contrat), [], chemin.join("."));
+  }
+});
+
 test("la fenêtre lit 14.0 et 15.0 entre les refus ancien et recent", () => {
   assert.deepEqual(["13.0", "14.0", "15.0", "16.0"].map((version) => verdictDeVersion(version)),
     ["ancien", "ok", "ok", "recent"]);

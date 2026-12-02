@@ -30,6 +30,7 @@ declare module "@ucm-kit/core/lecteurs/navigateur" {
     fondDesPeintures,
     resoudreOccurrence,
     resoudreVueDuVariant,
+    CHAMPS_DE_BOITE,
     refusDeLaPileDesPieces,
     slotDuProprietaire,
     PROFONDEUR_MAXIMALE_DES_PIECES,

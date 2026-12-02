@@ -876,11 +876,9 @@ export type SizeDimensions = {
 /**
  * La structure visuelle et dimensionnelle du composant.
  *
- * Les dimensions vivent à un seul endroit : `sizes` quand le composant expose
- * un axe de tailles, sinon `gap` / `padding` / `radius` au niveau haut. Les
- * deux ne coexistent jamais : quand `sizes` existe, le niveau haut n'en serait
- * que la recopie de la taille de référence, et deux copies finissent toujours
- * par diverger.
+ * Les dimensions vivent dans la vue exacte de chaque variante, y compris
+ * quand le composant expose un axe de tailles. La 15.0 ne publie aucun
+ * regroupement de dimensions par taille.
  */
 export type ContractStructure = {
   /** Disposition Figma du composant, traduite en vocabulaire CSS. */
@@ -924,22 +922,15 @@ export type ContractStructure = {
   /** Opacité du composant, à la règle de `ChildStructure.opacity`. */
   opacity?: string;
   /**
-   * Le composant passe à la ligne. Ce n'est pas une dimension mais une
-   * propriété de flux : elle reste ici même quand `sizes` porte les dimensions.
+   * Le composant passe à la ligne dans cette vue exacte.
    */
   wrap?: true;
-  /** Dimensions du composant, uniquement s'il n'a pas d'axe de tailles. */
+  /** Espace entre les enfants dans cette vue exacte. */
   gap?: string | null;
   /** Espace entre les lignes, aux mêmes conditions que `gap`. */
   rowGap?: string | null;
   padding?: Padding;
   radius?: Radius | null;
-  /**
-   * Dimensions par taille quand le composant expose un axe de tailles
-   * (clés = valeurs de la prop `size` : big, medium, small…).
-   * Absent pour un composant sans axe de tailles.
-   */
-  sizes?: Record<string, SizeDimensions>;
   /** Les slots enfants (icônes, label…), dans l'ordre des calques. */
   children: ChildStructure[];
   /**
@@ -967,7 +958,7 @@ export type ContractStructure = {
  */
 export type VariantStructure = Omit<
   ContractStructure,
-  'sizes' | 'variantAxes' | 'variantStrokes' | 'variantTokens' | 'variantTypography' | 'children'
+  'variantAxes' | 'variantStrokes' | 'variantTokens' | 'variantTypography' | 'children'
 > & {
   children?: ChildStructure[];
 };

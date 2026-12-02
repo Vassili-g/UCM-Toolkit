@@ -4,12 +4,49 @@
  * programme TypeScript. Les contrats sont fabriqués ici, avec des noms inventés.
  */
 import assert from "node:assert/strict";
+import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { ecartsDeParite, lireApiPublique } from "../src/index.mjs";
 import { mesuresDeLecture } from "../src/parite.mjs";
+import { BASES_15 } from "../../kit/tests/banc/contrats-15.mjs";
+
+test("la parité lit les props exposées sur trois niveaux, un défaut booléen et 90 variantes", () => {
+  const racine = mkdtempSync(join(tmpdir(), "ucm-parite-pieces-"));
+  try {
+    const contrat = BASES_15.imbrique();
+    const valeurs = Array.from({ length: 90 }, (_, i) => `ton${i}`);
+    const prop = { type: "enum", values: valeurs };
+    contrat.props.ton = { ...prop, source: { slotPath: ["volet"], prop: "ton" } };
+    contrat.pieces.Volet.props.ton = { ...prop, source: { slotPath: ["perle"], prop: "ton" } };
+    contrat.pieces.Perle.props = { ton: prop };
+    contrat.pieces.Volet.variants = valeurs.map((ton, i) => ({ ...contrat.pieces.Volet.variants[0], nodeId: `2:${i+1}`, values: { ton } }));
+    writeFileSync(join(racine, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, jsx: "preserve" } }));
+    const fichier = join(racine, "Hublot.tsx");
+    const source = (tons) => `type Ton = ${tons.map(JSON.stringify).join(" | ")};
+interface HublotProps { visible?: boolean; ton?: Ton }
+interface VoletProps { visible?: boolean; ton?: Ton }
+interface PerleProps { ton?: Ton }
+function Perle({ton}: PerleProps) { return <span data-ton={ton} /> }
+function Volet({visible = false,ton}: VoletProps) { return visible ? <Perle ton={ton} /> : null }
+export function Hublot({visible = false,ton}: HublotProps) { return <Volet visible={visible} ton={ton} /> }`;
+    const comparer = (tons) => {
+      writeFileSync(fichier, source(tons));
+      const releve = lireApiPublique([fichier], racine, new Map(), new Map([[fichier, ["Volet", "Perle"]]])).get(fichier);
+      return ecartsDeParite(contrat, releve, "HublotProps");
+    };
+    const conforme = comparer(valeurs);
+    for (const genre of ["manquantes", "booleensNonUtilises", "valeursNonImplementees", "enumsSansEffet", "piecesNonComparees"]) assert.deepEqual(conforme[genre], [], genre);
+    assert.deepEqual(comparer(valeurs.slice(0, -1)).valeursNonImplementees, [
+      { prop: "ton", valeurs: ["ton89"] },
+      { prop: "Volet.ton", valeurs: ["ton89"] },
+      { prop: "Perle.ton", valeurs: ["ton89"] },
+    ]);
+  } finally { rmSync(racine, { recursive: true, force: true }); }
+});
 
 const racinePaquet = join(dirname(fileURLToPath(import.meta.url)), "..");
 const fixture = join(racinePaquet, "tests", "fixtures", "PiecesFixture.tsx");

@@ -51,6 +51,7 @@ export {
   fondDesPeintures,
   resoudreOccurrence,
   resoudreVueDuVariant,
+  CHAMPS_DE_BOITE,
   refusDeLaPileDesPieces,
   slotDuProprietaire,
   PROFONDEUR_MAXIMALE_DES_PIECES,

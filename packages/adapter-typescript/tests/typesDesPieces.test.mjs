@@ -5,6 +5,30 @@ import test from "node:test";
 import { contratAxesDePieces15, contratRiche15 } from "../../kit/tests/banc/contrats-15.mjs";
 import { typesDuContrat } from "../src/index.mjs";
 
+test("les unions homonymes et les clés avec espace ou accent gardent des types distincts", () => {
+  const contrat = contratAxesDePieces15();
+  contrat.props["état visuel"] = { type: "enum", values: ["clair"] };
+  contrat.props["etat-visuel"] = { type: "enum", values: ["sombre"] };
+  contrat.props.props = { type: "enum", values: ["compact"] };
+  const { contenu } = typesDuContrat(contrat);
+  const noms = [...contenu.matchAll(/export (?:type|interface) (\w+)/g)].map(([, nom]) => nom);
+  assert.equal(new Set(noms).size, noms.length, contenu);
+  assert.match(contenu, /export type EtagereEtatVisuel = "clair";/);
+  assert.match(contenu, /export type EtagereEtatVisuel2 = "sombre";/);
+  assert.match(contenu, /"état visuel"\?: EtagereEtatVisuel;/);
+  assert.match(contenu, /"etat-visuel"\?: EtagereEtatVisuel2;/);
+  assert.match(contenu, /props\?: EtagereProps2;/);
+  assert.deepEqual(typesDuContrat(contrat), typesDuContrat(structuredClone(contrat)));
+});
+
+test("une pièce sans prop ne produit aucune union et ne change pas la sortie de l'hôte", () => {
+  const contrat = contratRiche15();
+  assert.equal(contrat.pieces.Pastille.props, undefined);
+  const resultat = typesDuContrat(contrat);
+  assert.doesNotMatch(resultat.contenu, /export type Pastille/);
+  assert.deepEqual(typesDuContrat(contrat), resultat);
+});
+
 test("deux instances exposées d'un même set donnent deux membres de GroupeProps", () => {
   const { contenu } = typesDuContrat(contratRiche15());
 

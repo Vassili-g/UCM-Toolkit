@@ -691,14 +691,14 @@
         "wrap": {
           "type": "boolean",
           "const": true,
-          "description": "Le composant passe à la ligne. Ce n'est pas une dimension mais une propriété de flux : elle reste ici même quand `sizes` porte les dimensions."
+          "description": "Le composant passe à la ligne dans cette vue exacte."
         },
         "gap": {
           "type": [
             "string",
             "null"
           ],
-          "description": "Dimensions du composant, uniquement s'il n'a pas d'axe de tailles."
+          "description": "Espace entre les enfants dans cette vue exacte."
         },
         "rowGap": {
           "type": [

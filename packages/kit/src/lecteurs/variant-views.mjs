@@ -120,7 +120,7 @@ export function messagesDExport(contrat) {
 }
 
 const CATALOGUES = ["pieces", "variantViews", "viewStructures", "viewTypographies", "viewComposes", "viewIcons", "viewPaintPlacements", "viewEffects", "propertyBindingDefinitions", "textStyles", "effectStyles", "samples"];
-const CHAMPS_DE_BOITE = ["sizing", "size", "structuralSize", "flexGrow", "alignSelf", "bounds", "rotation", "opacity", "position", "constraints", "inset", "columnStart", "columnSpan", "rowStart", "rowSpan", "gridColumn", "gridRow"];
+export const CHAMPS_DE_BOITE = Object.freeze(["sizing", "size", "structuralSize", "flexGrow", "alignSelf", "bounds", "rotation", "opacity", "position", "constraints", "inset", "columnStart", "columnSpan", "rowStart", "rowSpan", "gridColumn", "gridRow"]);
 const meme = (a, b) => JSON.stringify(canonique(a)) === JSON.stringify(canonique(b));
 const canonique = (v) => Array.isArray(v) ? v.map(canonique) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canonique(v[k])])) : v;
 const cleDuChemin = (chemin) => JSON.stringify(chemin);
@@ -214,7 +214,7 @@ function appliquerLaBoite(racine, slot) {
 export function slotAuChemin(arbre, chemin) {
   let slot = arbre;
   for (const cle of chemin) {
-    slot = slot?.children?.find((enfant) => enfant.slot === cle);
+    slot = Array.isArray(slot?.children) ? slot.children.find((enfant) => enfant?.slot === cle) : undefined;
     if (!slot) return undefined;
   }
   return slot;

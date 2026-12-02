@@ -10,6 +10,7 @@ import {
   CODE_APPARIEMENT_AMBIGU,
   CODE_SELECTION_NON_UNIQUE,
   codeIdentifier,
+  estUneValeurDesactivee,
   isTokenReference,
 } from "@ucm-kit/core/format";
 import { cheminsRefusesDesEchantillonsDePieces } from "./validation-echantillons.mjs";
@@ -525,6 +526,9 @@ function validerStructure(children, prefixe, invalides, capacites) {
     if (!estTexte(child.slot)) invalides.push(`${chemin}.slot`);
     else if (slotsDuNiveau.has(child.slot)) invalides.push(`${chemin}.slot`);
     else slotsDuNiveau.add(child.slot);
+    if (capacites.pieces150 && child.figmaLayer !== undefined && typeof child.figmaLayer !== "string") {
+      invalides.push(`${chemin}.figmaLayer`);
+    }
     validerItemFlex(child, chemin, invalides, capacites.flex44);
     validerPlacement(child, chemin, invalides, capacites);
     if (child.size !== undefined && !tailleValide(child.size, capacites.dimensionnement)) {
@@ -1079,6 +1083,7 @@ function validerEchantillons(contrat, invalides, capacites) {
   }
   if (!capacites?.remplacements103) return;
   for (const [cle, echantillon] of Object.entries(contrat.samples)) {
+    if (capacites.pieces150 && !estObjet(echantillon)) invalides.push(`samples.${cle}`);
     validerRemplacements(echantillon?.composes, `samples.${cle}.composes`, invalides);
   }
 }
@@ -1340,9 +1345,19 @@ function validerVersion8(contrat, invalides, capacites, formeDuSizing) {
   if (diagnostics.some((diagnostic) => (
     !estObjet(diagnostic)
     || !estTexte(diagnostic.code)
-    || !new Set(["info", "warning", "error"]).has(diagnostic.severity)
+    || !new Set(capacites.pieces150 ? ["warning"] : ["info", "warning", "error"]).has(diagnostic.severity)
     || !estTexte(diagnostic.message)
   ))) invalides.push("meta.diagnostics");
+  if (capacites.pieces150) for (const [index, diagnostic] of diagnostics.entries()) {
+    const chemin = `meta.diagnostics[${index}]`;
+    if (diagnostic?.contractPath !== undefined && typeof diagnostic.contractPath !== "string") invalides.push(`${chemin}.contractPath`);
+    if (diagnostic?.figma !== undefined) {
+      if (!estObjet(diagnostic.figma)) invalides.push(`${chemin}.figma`);
+      else for (const champ of ["nodeId", "nodeName", "variantName", "property"]) {
+        if (diagnostic.figma[champ] !== undefined && typeof diagnostic.figma[champ] !== "string") invalides.push(`${chemin}.figma.${champ}`);
+      }
+    }
+  }
   if (
     !new Set(["complete", "partial"]).has(contrat?.meta?.coverage?.portable)
   ) invalides.push("meta.coverage");
@@ -1737,6 +1752,9 @@ function champsInvalidesDeLaFormeCanonique(contrat, contexte) {
   ];
   for (const [chemin, valide] of requis) {
     if (!valide(lire(contrat, chemin))) invalides.push(chemin);
+  }
+  if (contexte.pieces && contrat?.meta?.diagnostics !== undefined && !Array.isArray(contrat.meta.diagnostics)) {
+    invalides.push("meta.diagnostics");
   }
   for (const interdit of ["tokensUsed", "meta.warnings"]) {
     if (lire(contrat, interdit) !== undefined) invalides.push(interdit);
@@ -2209,8 +2227,11 @@ function validerLesPieces(contrat, contexte) {
       }
     }
     if (!cle) continue;
-    const api = Object.entries(estObjet(facade(cle).props) ? facade(cle).props : {})
-      .filter(([, prop]) => estObjet(prop) && (prop.type === "boolean" || prop.type === "instance-swap"));
+    const piece = facade(cle);
+    const desactiveVientDeLAxe = Object.keys(piece.stateModel?.states ?? {}).some(estUneValeurDesactivee);
+    const api = Object.entries(estObjet(piece.props) ? piece.props : {})
+      .filter(([nom, prop]) => estObjet(prop) && (prop.type === "boolean" || prop.type === "instance-swap")
+        && !(desactiveVientDeLAxe && nom === "disabled" && prop.type === "boolean" && prop.source === undefined));
     if (renvoi.values !== undefined && !estObjet(renvoi.values)) {
       refuser(6, `${chemin}.values`);
       continue;
@@ -2541,6 +2562,12 @@ function lireLeContrat(contrat, grammaire, contexte) {
     const etats = lu.stateModel;
     if (!estTexte(etats.axis)) invalides.push("stateModel.axis");
     if (!estObjet(etats.states)) invalides.push("stateModel.states");
+    else for (const [cle, etat] of Object.entries(etats.states)) {
+      if (!estObjet(etat)) invalides.push(`stateModel.states.${cle}`);
+      else for (const champ of ["selector", "description"]) {
+        if (etat[champ] !== undefined && typeof etat[champ] !== "string") invalides.push(`stateModel.states.${cle}.${champ}`);
+      }
+    }
     if (!Array.isArray(etats.precedence) || !etats.precedence.every(estTexte)) invalides.push("stateModel.precedence");
   }
   const capacites = {

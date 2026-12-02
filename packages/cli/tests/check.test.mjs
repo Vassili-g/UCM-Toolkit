@@ -11,6 +11,31 @@ import { CONTRACT_VERSION } from "@ucm-kit/core/format";
 
 import { check, lireArguments, releveDuDiff } from "../src/check.mjs";
 import { executer } from "../src/ucm.mjs";
+import { adaptateurTypeScript } from "../../adapter-typescript/src/index.mjs";
+import { BASES_15 } from "../../kit/tests/banc/contrats-15.mjs";
+
+for (const cas of ["fichier", "index", "sans-interface", "absente"]) {
+  test(`check compare une pièce dans un repository temporaire, cas ${cas}`, () => {
+    const document = BASES_15.base();
+    const racine = repoJouet({ composants: { Hublot: document } });
+    try {
+      writeFileSync(join(racine, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, jsx: "react-jsx", module: "ESNext", moduleResolution: "bundler" } }));
+      const dossier = join(racine, "components", "Hublot");
+      const source = cas === "index" ? "./index" : "./Volet";
+      writeFileSync(join(dossier, "Hublot.tsx"), `import { Volet } from '${source}';
+export interface HublotProps { visible?: boolean }
+export function Hublot({visible = false}: HublotProps) { return <Volet visible={visible} />; }`);
+      if (cas !== "absente") writeFileSync(join(dossier, "Volet.tsx"), `${cas === "sans-interface" ? "" : "interface VoletProps { visible?: boolean }"}
+export function Volet({visible = false}${cas === "sans-interface" ? "" : ": VoletProps"}) { return <span hidden={!visible} />; }`);
+      if (cas === "index") writeFileSync(join(dossier, "index.ts"), "export { Volet } from './Volet';");
+      const { code, tout } = lancer(racine, [], adaptateurTypeScript);
+      assert.equal(code, 0, tout);
+      assert.doesNotMatch(tout, /code en écart|contrat invalide/);
+      if (["sans-interface", "absente"].includes(cas)) assert.match(tout, /Volet.*non comparée/);
+      else assert.doesNotMatch(tout, /non comparée/);
+    } finally { rmSync(racine, { recursive: true, force: true }); }
+  });
+}
 
 /** Contrat 14.0 minimal et valide, citant une seule référence de token. */
 function contrat(nom) {
