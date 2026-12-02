@@ -24,7 +24,9 @@ const DONNEES: Record<string, unknown> = {
 };
 const pertesDe = (contrat: Contract, propriete: string) => (contrat.meta.diagnostics ?? []).filter((d) => d.figma?.property === propriete);
 
+/** Figma rend une timeline sur tout nœud ; elle ne perd rien sans piste, donc un cas `timelines` y ajoute une piste manuelle. */
 function dessiner(props: Record<string, unknown>, variantes = ['cellule-0', 'cellule-1'], type = 'FRAME') {
+  if (props.timelines && !props.animations && !props.manualKeyframeTracks) props = { ...props, manualKeyframeTracks: { TRANSLATION_X: PISTE } };
   const doc = dessinerLaboratoire('contours');
   for (const variante of variantes) poserUnCalque(doc, variante, { id: `anime-${variante}`, name: 'Anime', type, props: copie(props) });
   return doc;
@@ -45,6 +47,14 @@ for (const [propriete, valeur] of Object.entries(DONNEES)) {
   });
 }
 
+test('une timeline sans piste, forme par défaut de Figma, ne perd rien', async () => {
+  const timelines = [{ id: 'temps-invente', duration: 2 }];
+  const doc = dessinerLaboratoire('contours');
+  for (const variante of ['cellule-0', 'cellule-1']) poserUnCalque(doc, variante, { id: `anime-${variante}`, name: 'Anime', type: 'FRAME', props: copie({ timelines }) });
+  const { contrat15 } = await assemblerEnVerifiant(doc, 'timeline par défaut');
+  for (const propriete of Object.keys(DONNEES)) assert.deepEqual(pertesDe(contrat15, propriete), [], propriete);
+});
+
 test('les pistes sous fills, strokes et effects reçoivent leur perte', async () => {
   for (const propriete of ['animations', 'manualKeyframeTracks']) {
     for (const collection of ['fills', 'strokes', 'effects']) {
@@ -58,7 +68,8 @@ test('les pistes sous fills, strokes et effects reçoivent leur perte', async ()
 
 test('les valeurs absentes et vides n’avertissent pas', async () => {
   const props = { transform3d: {}, scene3d: null, animations: { fills: {}, strokes: { 0: { properties: {} } }, effects: { 0: {} } }, manualKeyframeTracks: {}, timelines: [], reactions: [], numberOfFixedChildren: 0, overflowDirection: 'NONE' };
-  for (const reglages of [{}, props]) {
+  const parDefautDeFigma = { transform3d: { type: 'NONE' }, timelines: [{ id: 'temps-invente', duration: 2 }], animations: {}, manualKeyframeTracks: {} };
+  for (const reglages of [{}, props, parDefautDeFigma]) {
     const { contrat15 } = await assemblerEnVerifiant(dessiner(reglages), 'données neutres');
     for (const propriete of Object.keys(DONNEES)) assert.deepEqual(pertesDe(contrat15, propriete), []);
   }
@@ -154,7 +165,9 @@ test('une instance inchangée n’a pas sa perte, une donnée ajoutée ou chang�
           : propriete === 'manualKeyframeTracks' ? { TRANSLATION_Y: PISTE }
           : propriete === 'timelines' ? [{ id: 'autre-temps', duration: 2 }]
           : [{ trigger: { type: 'ON_CLICK' }, actions: [{ type: 'CLOSE' }] }];
-        calqueDe(doc, idDeCopie('pose-seconde', 'anime-cellule-1')).props[propriete] = copie(autre);
+        const calque = calqueDe(doc, idDeCopie('pose-seconde', 'anime-cellule-1'));
+        calque.props[propriete] = copie(autre);
+        if (propriete === 'timelines' && changement === 'ajout') calque.props.manualKeyframeTracks = copie({ TRANSLATION_X: PISTE });
       }
       const { contrat15 } = await assemblerEnVerifiant(doc, `instance ${propriete} ${changement}`);
       const pertes = pertesDe(contrat15, propriete).filter((d) => /^variants\[\d+\]\.pieces\[\d+\]$/.test(d.contractPath ?? ''));
@@ -170,6 +183,7 @@ test('une instance inchangée n’a pas sa perte, une donnée ajoutée ou chang�
 test('une donnée ajoutée à la racine d’une instance vise son renvoi', async () => {
   const doc = dessinerLaboratoire('contours');
   calqueDe(doc, 'pose-seconde').props.timelines = copie(DONNEES.timelines);
+  calqueDe(doc, 'pose-seconde').props.manualKeyframeTracks = copie({ TRANSLATION_X: PISTE });
   const { contrat15 } = await assemblerEnVerifiant(doc, 'temps de l’instance');
   const pertes = pertesDe(contrat15, 'timelines');
   assert.equal(pertes.length, 1);

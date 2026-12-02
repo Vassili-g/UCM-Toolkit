@@ -48,15 +48,24 @@ const frameParDefaut = (extra: Record<string, unknown> = {}) => ({
 
 test('les données 3D et temporelles absentes, nulles et vides n’avertissent pas', () => {
   const vides: Record<string, unknown[]> = {
-    transform3d: [{}, []], scene3d: [{}],
+    transform3d: [{}, [], { type: 'NONE' }], scene3d: [{}],
     animations: [{}, { fills: {}, strokes: { 0: { properties: {} } }, effects: { 0: { properties: {} } } }],
     manualKeyframeTracks: [{}, { fills: {}, strokes: {}, effects: { 0: {} } }],
-    timelines: [[]], reactions: [[]], numberOfFixedChildren: [0], overflowDirection: ['NONE'],
+    timelines: [[], [{ id: '1:1', duration: 2 }]], reactions: [[]], numberOfFixedChildren: [0], overflowDirection: ['NONE'],
   };
   assert.deepEqual(avertissementsDe(frameParDefaut()), []);
   for (const [propriete, valeurs] of Object.entries(vides)) {
     for (const valeur of [undefined, null, ...valeurs]) assert.deepEqual(avertissementsDe(frameParDefaut({ [propriete]: valeur })), [], propriete);
   }
+});
+
+test('les trois réglages par défaut de Figma, ensemble, n’avertissent pas', () => {
+  const node = frameParDefaut({
+    strokes: [{ type: 'SOLID', visible: true }],
+    transform3d: { type: 'NONE' }, timelines: [{ id: '1:1', duration: 2 }], animations: {}, manualKeyframeTracks: {},
+    variableWidthStrokeProperties: { widthProfile: 'UNIFORM', variableWidthPoints: [] },
+  });
+  assert.deepEqual(avertissementsDe(node), []);
 });
 
 test('une interaction entre variantes du jeu est neutre sur la variante et sur un layer profond, perdue sous une instance', () => {
