@@ -69,7 +69,7 @@ Ce qui juge un contrat écrit ; `ajv` et `node:fs`.
 - modes-tokens.mjs : axes de modes du fichier de tokens, sans CSS ; `axesDuContrat` suit aussi les dépendances des pièces d'une 15.0
 - caracteristiques.mjs : champs vers les aides, relevés dans l'hôte, les entrées et les renvois de pièces ; dimensions par taille dans les vues 15.0
 - typography-token-types.mjs : types DTCG qu'un style typographique exige
-- schema-contrat.mjs : schéma servi par défaut, ou schéma préparé d'une version explicite, chargé pour Ajv
+- schema-contrat.mjs : schéma servi, chargé pour Ajv ; l'argument de version ne sert plus qu'à nommer cette version
 - configuration.mjs : ouvrir `ucm.config.json` ; sa grammaire est dans `format/`
 - implementation.mjs : où se trouve une implémentation, et si elle est là
 - trouver-contrats.mjs : retrouver les contrats d'un dossier
