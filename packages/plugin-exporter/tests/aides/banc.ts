@@ -77,6 +77,10 @@ export interface OptionsDuBanc {
   graine: number;
   nombre: number;
   reduire?: boolean;
+  /** Un tirage à pièces sur trois (selon sa graine), la pièce porte 90 variantes. Absent, les tirages sont ceux de la graine habituelle. */
+  grandsJeux?: boolean;
+  /** Chaque tirage reçoit une pièce interne : le tirage ordinaire n'en donne qu'à 5 %. Absent, les tirages sont ceux de la graine habituelle. */
+  piecesSeules?: boolean;
 }
 
 export const graineDuTirage = (graine: number, rang: number): number => graineDe(graine, `cas-${rang}`);
@@ -89,7 +93,9 @@ export async function lancerLeBanc(options: OptionsDuBanc): Promise<ResultatDuBa
   const temoins = new Map<string, { doc: DocumentGenere; ecart: Ecart; graine: number; rangs: number[] }>();
   for (let rang = 0; rang < nombre; rang++) {
     const sousGraine = graineDuTirage(graine, rang);
-    const doc = genererComposantAPieces(sousGraine, tirerSpec(sousGraine, rang));
+    const spec = tirerSpec(sousGraine, rang);
+    if (options.piecesSeules && !spec.anatomie.includes('piece-interne')) spec.anatomie = [...spec.anatomie, 'piece-interne'];
+    const doc = genererComposantAPieces(sousGraine, spec, { grandJeu: options.grandsJeux && sousGraine % 3 === 0 });
     resultat.juges++;
     let ecarts: Ecart[];
     try {
