@@ -1578,8 +1578,8 @@ renvoi.
 
 **Une dimension géométrique se lit dans la vue exacte de chaque variante.**
 Chaque vue porte son `gap`, son `padding` et son `radius`, même quand un autre
-axe que la taille les fait varier. `structure.sizes` n'existe plus depuis la
-15.0. Ce que le moteur en déduit pour ses propres avertissements est [de son
+axe que la taille les fait varier. Le contrat n'a pas de `structure.sizes`.
+Ce que le moteur en déduit pour ses propres avertissements est [de son
 ressort](../../packages/plugin-exporter/SPEC.md#ce-que-lexport-écrit).
 
 La typographie suit la même discipline d'adresse unique : rien n'en est écrit
