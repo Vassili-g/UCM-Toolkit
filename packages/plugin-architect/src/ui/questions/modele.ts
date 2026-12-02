@@ -177,13 +177,14 @@ function questionDeLiaison(constat: Constat, id: string, candidats: readonly { r
   const lie = texte(constat.faits.token) ?? (constat.code === 'C59' ? texte(constat.faits.variable) : null) ?? (constat.code === 'C86' ? texte(constat.faits.ancienne) : null);
   const autres = candidats.slice(1);
   const suite = autres.length === 0 ? '' : `${autres.map((candidat) => sansPrefixe(candidat.nom, contexte.composant)).join(', ')}${T.convientAussi(autres.length)}`;
-  const lieu = lie === null ? T.sansVariable(layer) : T.liePar(layer, sansPrefixe(lie, contexte.composant));
+  // C86 : le layer porte souvent un nom de texte (« ou ») ; le titre dit « le layer » pour qu'il ne se lise pas comme un mot de la phrase.
+  const lieu = `${lie === null ? T.sansVariable(layer) : T.liePar(layer, sansPrefixe(lie, contexte.composant))}${constat.code === 'C86' ? T.seuleDuGroupe : ''}`;
+  const lier = constat.code === 'C86' ? T.lierLeLayer : T.lier;
   return {
     id, constat, origine: null, lieu: noms.length === 0 ? [] : lieuDesVariants(noms), indice: null,
-    titre: [T.lier, { olive: layer }, T.a, { chemin: nom, vus: [layer] }, T.finDeLaQuestion],
-    titreEnTexte: `${T.lier}${layer}${T.a}${nom}${T.finDeLaQuestion}`,
-    meta: constat.code === 'C86' && lie !== null ? TEXTES.ancienneLibrary.sansRemplacementUnique(sansPrefixe(lie, contexte.composant), texte(constat.faits.motifRemplacement) ?? '', nom)
-      : avecLesFaits(constat, layer, `${noms.length === 0 ? `${lieu.charAt(0).toUpperCase()}${lieu.slice(1)}` : lieu}${suite}`),
+    titre: [lier, { olive: layer }, T.a, { chemin: nom, vus: [layer] }, T.finDeLaQuestion],
+    titreEnTexte: `${lier}${layer}${T.a}${nom}${T.finDeLaQuestion}`,
+    meta: avecLesFaits(constat, layer, `${noms.length === 0 ? `${lieu.charAt(0).toUpperCase()}${lieu.slice(1)}` : lieu}${suite}`),
     ancien: [lie !== null ? sansPrefixe(lie, contexte.composant) : `${layer}, ${TEXTES.correctionsDuComposant.enDur(texte(constat.faits.champ) ?? 'fills')}`],
     nouveau: effetDuChemin(nom, layer),
     principal: { libelle: T.boutonLier, reponse: reponseDe(premier) },

@@ -7,8 +7,7 @@ export const TEXTES_LIBRARIES = {
     /** Le titre de la carte qui propose la correction : les layers que la même ancienne variable lie, et la library active. */
     relier: (layers: number, library: string): string => `Relier ${layers} layer${pluriel(layers)} à ${library}`,
     mesuresBloquees: (nombre: number): string => nombre === 1 ? 'Cette variable bloque une mesure de contraste.' : `Cette variable bloque ${nombre} mesures de contraste.`,
-    sansRemplacementUnique: (variable: string, motif: string, candidat = ''): string => {
-      if (motif === 'un-candidat-du-groupe') return `\`${variable}\` vient d’une library qui n’est plus activée. \`${candidat}\` est la seule variable inutilisée de ce groupe qui donne la valeur affichée. Cochez-la pour relier ce layer, ou reliez-le vous-même dans Figma.`;
+    sansRemplacementUnique: (variable: string, motif: string): string => {
       const cause = motif === 'inventaire-incomplet' ? 'Le plugin n’a pas pu lire toutes les libraries activées.'
         : motif === 'plusieurs-candidats' ? 'Plusieurs variables ont un nom équivalent et le même type.'
           : 'Le plugin n’a trouvé aucun remplacement de même nom et de même type.';

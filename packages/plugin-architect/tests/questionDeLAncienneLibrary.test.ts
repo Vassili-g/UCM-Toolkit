@@ -43,13 +43,14 @@ function constatC86(): Constat {
   return constat;
 }
 
-test('C86 pose une question à un candidat, la carte la montre avec le texte du motif et sans rien cocher', () => {
+test('C86 pose une question à un candidat : le titre nomme le layer, la ligne dit l’ancienne variable et pourquoi ce candidat', () => {
   const constat = constatC86();
   assert.equal(constat.correction, undefined);
   assert.deepEqual(constat.question?.candidats, [{ cle: 'repli', nom: 'Boite/Info/Color/text-tag' }]);
   const carte = carteDeQuestion(constat, { composant: 'Boite', layers: new Map([['L1', 'fond']]), variants: [{ id: 'v1', nom: 'Size=0' }] } as never);
-  assert.equal(carte?.meta, TEXTES.ancienneLibrary.sansRemplacementUnique('Info/Colors/Text-color-Tag', 'un-candidat-du-groupe', 'Info/Color/text-tag'));
-  assert.match(carte?.meta ?? '', /Cochez-la pour relier ce layer/);
+  assert.equal(carte?.titreEnTexte, 'Lier le layer fond à Info/Color/text-tag ?');
+  assert.equal(carte?.meta, `layer fond lié à Info/Colors/Text-color-Tag. ${TEXTES.questionsDuComposant.seuleDuGroupe}`);
+  assert.doesNotMatch(carte?.meta ?? '', /Cochez/);
 });
 
 test('répondre à la question C86 retient une correction de liaison qui remplace l’ancienne variable', async () => {
