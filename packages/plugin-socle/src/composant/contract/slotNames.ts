@@ -13,6 +13,7 @@
 import { normalizeName } from '@ucm-kit/core/format';
 import { getAllNodes, getAllNodesParEtapes } from './exportableNodes';
 import type { ComposedInstances } from './exportableNodes';
+import { estUnePieceInterne } from './imbriques';
 import { champDuNoeud } from './porteeDAnalyse';
 import { indexedSlotName, semanticSlotName } from './semantics';
 import { composedSlotDependenciesParEtapes } from './slotRelations';
@@ -64,7 +65,8 @@ function* baseSlotName(
   }
 
   const nom = champDuNoeud<string>(child, 'name');
-  const layerName = normalizeName(isPiece ? nom.trimStart().slice(1) : nom).replace(/\./g, '-') || 'unnamed';
+  // Seul le préfixe d'une pièce se retire : une instance que le designer a renommée garde tout son nom.
+  const layerName = normalizeName(isPiece && estUnePieceInterne(nom) ? nom.slice(1) : nom).replace(/\./g, '-') || 'unnamed';
   return semanticSlotName(hasText, hasIcon) ?? layerName;
 }
 

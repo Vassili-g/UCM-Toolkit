@@ -62,12 +62,15 @@ test('la dépendance et la pièce interne appellent sorteDeLImbrique', () => {
   assert.deepEqual(appelants.sort(), ['composedComponents.ts', 'imbriques.ts']);
 });
 
-test('estUnePieceInterne suit les préfixes du kit, espaces de tête ignorés', () => {
+test('estUnePieceInterne suit les préfixes du kit sur le nom brut, sans retirer les espaces de tête', () => {
   assert.equal(estUnePieceInterne('.Ring'), true);
   assert.equal(estUnePieceInterne('_Ring'), true);
-  assert.equal(estUnePieceInterne('  .sizeWrapperButton'), true);
   assert.equal(estUnePieceInterne('Button'), false);
   assert.equal(estUnePieceInterne('Ring.Inner'), false);
+  for (const nom of ['  .sizeWrapperButton', ' _Ring', '.Ring', 'Button']) {
+    assert.equal(estUnePieceInterne(nom), sorteDeLImbrique({ nom, reglesTrouvees: false }) === 'piece-interne', JSON.stringify(nom));
+  }
+  assert.equal(estUnePieceInterne('  .sizeWrapperButton'), false, 'le préfixe se lit en tête du nom, comme le relevé de composition le lit');
 });
 
 const alias = (id: string) => ({ type: 'VARIABLE_ALIAS', id }) as VariableAlias;
