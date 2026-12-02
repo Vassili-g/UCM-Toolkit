@@ -287,7 +287,7 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
   - [x] 5.11e Grilles : `layoutGrids` et contrainte d'enfant relative aux colonnes. (61e1c196)
   - [x] 5.11f Données 3D et temporelles : `transform3d`, `scene3d`, `animations`, `manualKeyframeTracks`, `timelines`, `reactions`, `numberOfFixedChildren`. (feb758aa)
 - [ ] 5.12 (attend 1.6). L'Exporter lit les champs que Figma dit surchargés pour une valeur imposée égale à celle de la variante citée. La case se détaille ou se retire après 1.6.
-- [ ] 5.8 Lois et test d'ensemble du moteur (F40).
+- [x] 5.8 Lois et test d'ensemble du moteur (F40). (a65d38bf) `verifierLesLoisDesPieces` s'applique à chaque export et à chaque tirage du banc ; aucun défaut du moteur. La loi de la boîte garde sa liste des champs en oracle ; 10.4bc ajoute le test d'égalité avec celle du kit.
   - Fichiers : `packages/plugin-exporter/tests/lois.ts`, `packages/plugin-exporter/tests/piecesInternes.test.ts` (nouveau, attentes explicites).
   - Objectif : les lois vérifient sur chaque sortie les occurrences masquées, les effacements, la boîte prioritaire, la cardinalité des renvois, les chaînes d'identifiants, les pertes des variantes non posées et l'accord entre les constats du dessin et les pertes publiées (§2.13, dernier paragraphe).
   - Fin : chaque contrat du banc passe les lois ; une pièce à trois variantes dont l'hôte n'en pose qu'une publie les trois variantes et toutes ses propriétés (critère de fin 1) ; chaque occurrence renvoie à sa variante sans recopier sa description (critère de fin 2).
@@ -322,7 +322,7 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
   - Textes : conversation principale.
   - Commandes : `npm run test:paquet -- socle`, `npm run test:paquet -- architect`, `npm run test:paquet -- exporter`.
   - Dépend de : 4.1, 5.6. Agent : `implementeur-exigeant` (l'Exporter et Architect créent tous deux les règles).
-- [ ] 6.2 La carte C43 d'Architect (`packages/plugin-architect/src/ui/corrections/modele.ts`) compte aussi les blocs de règles des composants internes que la création posera, recommandé par le rapport de 6.1 (`_local/p22/claude-suite-4/RAPPORT-6.1.txt`). Dépend de : 6.1. Agent : `implementeur`.
+- [x] 6.2 (222a9617) La carte C43 d'Architect (`packages/plugin-architect/src/ui/corrections/modele.ts`) compte aussi les blocs de règles des composants internes que la création posera, recommandé par le rapport de 6.1 (`_local/p22/claude-suite-4/RAPPORT-6.1.txt`). Dépend de : 6.1. Agent : `implementeur`.
 - [ ] 6.3 Quand l'hôte a déjà son bloc de règles, l'Exporter et Architect offrent « Créer les règles des composants internes » pour les blocs qui manquent. Aujourd'hui la création ne part que d'un hôte sans bloc. Texte : conversation principale, puis 9.5b. Dépend de : 6.1. Agent : `implementeur-exigeant`.
 
 ## Étape 7. Adaptateur
