@@ -3,10 +3,12 @@ import test from 'node:test';
 import { noeud, porteurDeNom } from './aides/noeudsDeParcours';
 import type { Contract } from '@ucm-kit/core/format';
 import { extractRules } from 'ucm-plugin-socle/src/composant/contract/extractRules';
-import { creerLesRegles } from 'ucm-plugin-socle/src/composant/template/ecriture';
+import { creerLesRegles, creerLesReglesEnUnGeste } from 'ucm-plugin-socle/src/composant/template/ecriture';
+import type { CibleDeCreation } from 'ucm-plugin-socle/src/composant/template/ecriture';
 import { modeleDeRegles, nombreDeRegles, restreindreAuParent } from 'ucm-plugin-socle/src/composant/template/modele';
 import type { ModeleDeRegles } from 'ucm-plugin-socle/src/composant/template/modele';
 import { offreDeCreation, resoudreLesSources } from 'ucm-plugin-socle/src/composant/template/sources';
+import type { SourcesDeCreation } from 'ucm-plugin-socle/src/composant/template/sources';
 
 type ContratLu = Pick<Contract, 'props' | 'stateModel'>;
 
@@ -598,4 +600,194 @@ test('avec le maître courant, la règle @icons créée garde le texte du maîtr
   const { icone } = await creerUneRegleDIcone(t, AIDES.icons.icon);
 
   assert.equal(icone, AIDES.icons.icon);
+});
+
+/**
+ * Un document à deux pages qui sait créer des instances comme Figma : une instance
+ * neuve naît sur la page active, porte un identifiant à elle, et n'existe plus
+ * quand sa chaîne de parents ne mène plus à une page.
+ */
+function monterLeGeste(t: Parameters<typeof monterPage>[0], options: { hoteVierge?: boolean } = {}) {
+  const precedent = (globalThis as { figma?: unknown }).figma;
+  t.after(() => { (globalThis as { figma?: unknown }).figma = precedent; });
+  const registre = new Map<string, any>();
+  let compteur = 0;
+  const poser = (n: any): any => {
+    n.id = `g${compteur += 1}`;
+    registre.set(n.id, n);
+    for (const enfant of n.children ?? []) poser(enfant);
+    return n;
+  };
+  const vivant = (n: any): boolean => {
+    for (let courant = n; courant; courant = courant.parent) if (courant.type === 'PAGE') return true;
+    return false;
+  };
+  const page = (nom: string) => {
+    const p: any = noeud('PAGE', nom, []);
+    p.id = `page-${nom}`;
+    p.appendChild = (enfant: any) => {
+      enfant.parent?.children?.splice(enfant.parent.children.indexOf(enfant), 1);
+      p.children.push(enfant);
+      enfant.parent = p;
+    };
+    return p;
+  };
+  const pageHote = page('Hôte');
+  const pagePieces = page('Pièces');
+  const echecs = { preparation: null as { maitre: string; rang: number } | null, nom: new Set<number>() };
+  const copies = new Map<string, number>();
+  let conteneursCrees = 0;
+
+  const instanciable = (maitre: any): any => {
+    const copier = (n: any): any => {
+      const c = noeud(n.type, n.name, (n.children ?? []).map(copier), n.type === 'TEXT'
+        ? { characters: n.characters, hasMissingFont: false, fontName: n.fontName, getRangeAllFontNames: n.getRangeAllFontNames }
+        : { visible: n.visible });
+      return c;
+    };
+    maitre.createInstance = () => {
+      copies.set(maitre.name, (copies.get(maitre.name) ?? 0) + 1);
+      const prevu = echecs.preparation as { maitre: string; rang: number } | null;
+      if (prevu !== null && prevu.maitre === maitre.name && prevu.rang === copies.get(maitre.name)) {
+        throw new Error('Figma refuse la copie.');
+      }
+      const instance = relier(noeud('INSTANCE', maitre.name, maitre.children.map(copier), { getMainComponentAsync: async () => maitre }));
+      poser(instance);
+      if (maitre.name === '.componentRules') {
+        conteneursCrees += 1;
+        const rang = conteneursCrees;
+        const nom = instance.findOne((n: any) => n.name === 'component-name');
+        if (echecs.nom.has(rang)) Object.defineProperty(nom, 'characters', { get: () => '', set: () => { throw new Error('Figma refuse le nom.'); } });
+      }
+      (globalThis as any).figma.currentPage.appendChild(instance);
+      return instance;
+    };
+    return relier(maitre);
+  };
+
+  const aides = { usage: AIDES.usage, prop: AIDES.prop, icons: AIDES.icons };
+  const catalogue = noeud('COMPONENT_SET', '.ruleItem', Object.entries(aides)
+    .map(([tag, textes]) => noeud('COMPONENT', `Type=@${tag}`, [
+      texteFigma(`@${tag}`, `@${tag}`), ...Object.entries(textes).map(([nom, texte]) => texteFigma(nom, texte)),
+    ])));
+  const variantes = new Map<string, any>();
+  for (const variante of catalogue.children) {
+    variante.parent = catalogue;
+    variantes.set(variante.name.slice('Type=@'.length), instanciable(variante));
+  }
+  const sections = new Map<string, any>();
+  for (const tag of variantes.keys()) {
+    sections.set(tag, instanciable(noeud('COMPONENT', `Section=${tag}`, [noeud('SLOT', 'Rules-Wrapper')])));
+  }
+  const maitre = instanciable(noeud('COMPONENT', '.componentRules', [
+    texteFigma('component-name', '[À compléter] Nom du composant'),
+    noeud('SLOT', 'Sections-Wrapper'),
+  ]));
+  poser(maitre);
+
+  (globalThis as any).figma = {
+    currentPage: pageHote,
+    loadFontAsync: async () => undefined,
+    getNodeByIdAsync: async (id: string) => { const n = registre.get(id); return n && vivant(n) ? n : null; },
+    commitUndo: () => { throw new Error('commitUndo est interdit ici'); },
+  };
+
+  const composant = (nom: string, parent: any, x: number) => {
+    const c: any = noeud('COMPONENT_SET', nom, [], { absoluteBoundingBox: { x, y: 0, width: 100, height: 100 }, parent });
+    parent.children.push(c);
+    return poser(c);
+  };
+  const sources = (aRemplir: any = null): SourcesDeCreation => ({
+    maitre, aRemplir, sections: sections as SourcesDeCreation['sections'], regles: variantes as SourcesDeCreation['regles'], separateur: null,
+  });
+  const contrat: ContratLu = { props: { size: { type: 'enum', values: ['s', 'l'] } } };
+  const cible = (c: any, aRemplir: any = null, repris = new Map<string, string>()): CibleDeCreation => ({
+    composant: c, modele: modeleDeRegles(c.name, contrat, repris), sources: sources(aRemplir),
+  });
+  /** Un conteneur collé, jamais rempli, avec une section d'exemple que le designer a pu voir. */
+  const vierge = () => {
+    const exemple = noeud('INSTANCE', 'Section=exemple', [noeud('SLOT', 'Rules-Wrapper')]);
+    const v = relier(noeud('INSTANCE', '.componentRules', [
+      texteFigma('component-name', '[À compléter] Nom du composant'),
+      noeud('SLOT', 'Sections-Wrapper', [exemple]),
+    ]));
+    poser(v);
+    v.parent = pageHote;
+    pageHote.children.push(v);
+    return v;
+  };
+  const noms = (node: any) => node.findAll((n: any) => n.type === 'TEXT' && n.name === 'component-name').map((n: any) => n.characters);
+  return { pageHote, pagePieces, composant, cible, vierge, echecs, noms, registre, vivant };
+}
+
+test('un geste pose le bloc de chaque cible sur la page de son maître, à côté de lui', async (t) => {
+  const m = monterLeGeste(t);
+  const hote = m.composant('Lanternon', m.pageHote, 0);
+  const coque = m.composant('.Coque', m.pagePieces, 500);
+
+  const { conteneurs, regles } = await creerLesReglesEnUnGeste([m.cible(hote), m.cible(coque)], () => undefined);
+
+  assert.equal(regles, 2 + 2 + 2 + 2, 'usage, deux valeurs de size et icons, par cible');
+  assert.equal(conteneurs[0].parent, m.pageHote);
+  assert.equal(conteneurs[1].parent, m.pagePieces);
+  assert.deepEqual(m.noms(conteneurs[1]), ['.Coque']);
+  assert.ok(conteneurs[1].x >= 500 + 100, 'à droite de son maître');
+  assert.equal(m.pageHote.children.filter((n: any) => n.name === '.componentRules').length, 1);
+});
+
+test('un texte repris s’écrit dans la règle, et les autres gardent le marqueur du maître', async (t) => {
+  const m = monterLeGeste(t);
+  const coque = m.composant('.Coque', m.pagePieces, 0);
+
+  const { conteneurs } = await creerLesReglesEnUnGeste(
+    [m.cible(coque, null, new Map([['size.s', 'Pour une cellule étroite.']]))], () => undefined,
+  );
+
+  const contenus = conteneurs[0].findAll((n: any) => n.type === 'TEXT' && n.name === 'content').map((n: any) => n.characters);
+  assert.deepEqual(contenus, [AIDES.usage.content, 'Pour une cellule étroite.', AIDES.prop.content]);
+});
+
+for (const [titre, regler] of [
+  ['la préparation de la dernière pièce échoue', (m: ReturnType<typeof monterLeGeste>) => { m.echecs.preparation = { maitre: 'Section=icons', rang: 3 }; }],
+  ['l’écriture du nom de la dernière pièce échoue', (m: ReturnType<typeof monterLeGeste>) => { m.echecs.nom.add(2); }],
+] as const) {
+  test(`quand ${titre}, aucun conteneur du geste ne reste et le conteneur collé garde son état`, async (t) => {
+    const m = monterLeGeste(t);
+    const hote = m.composant('Lanternon', m.pageHote, 0);
+    const coqueA = m.composant('.Coque', m.pagePieces, 500);
+    const coqueB = m.composant('.Bague', m.pagePieces, 900);
+    const vierge = m.vierge();
+    const sectionsAvant = [...vierge.findOne((n: any) => n.type === 'SLOT' && n.name === 'Sections-Wrapper').children];
+    const lesPages = () => [m.pageHote, m.pagePieces].map((p) => p.children.map((n: any) => n.id));
+    const avant = lesPages();
+    regler(m);
+
+    await assert.rejects(
+      creerLesReglesEnUnGeste([m.cible(hote, vierge), m.cible(coqueA), m.cible(coqueB)], () => undefined),
+      (erreur: Error) => /Figma refuse/.test(erreur.message) && !/collé/.test(erreur.message),
+    );
+
+    assert.deepEqual(lesPages(), avant, 'aucun conteneur ni section en attente sur les pages');
+    assert.deepEqual(vierge.findOne((n: any) => n.type === 'SLOT' && n.name === 'Sections-Wrapper').children, sectionsAvant);
+    assert.deepEqual(m.noms(vierge), ['[À compléter] Nom du composant']);
+  });
+}
+
+test('quand le conteneur collé échoue à son tour, les conteneurs des pièces disparaissent et le message dit quoi faire de lui', async (t) => {
+  const m = monterLeGeste(t);
+  const hote = m.composant('Lanternon', m.pageHote, 0);
+  const coque = m.composant('.Coque', m.pagePieces, 500);
+  const vierge = m.vierge();
+  Object.defineProperty(vierge.findOne((n: any) => n.name === 'component-name'), 'characters', {
+    get: () => '[À compléter] Nom du composant',
+    set: () => { throw new Error('Figma refuse le nom.'); },
+  });
+  const avant = m.pagePieces.children.map((n: any) => n.id);
+
+  await assert.rejects(
+    creerLesReglesEnUnGeste([m.cible(hote, vierge), m.cible(coque)], () => undefined),
+    /Figma refuse le nom\. Le conteneur que vous aviez collé porte une création à moitié faite/,
+  );
+
+  assert.deepEqual(m.pagePieces.children.map((n: any) => n.id), avant);
 });

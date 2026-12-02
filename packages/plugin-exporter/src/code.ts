@@ -10,7 +10,7 @@ import { extractRules, hasUsableRules } from 'ucm-plugin-socle/src/composant/con
 import { pointsDesImbriques } from 'ucm-plugin-socle/src/composant/contract/imbriques';
 import type { PointACorriger } from 'ucm-plugin-socle/src/composant/contract/localisation';
 import type { ExtractedRules, ReleveDeSource } from 'ucm-plugin-socle/src/composant/contract/extractRules';
-import handleExportComponent, { ETAPES_DE_L_ANALYSE, exporterLeContratSelectionne, getSelectedComponent } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
+import { ETAPES_DE_L_ANALYSE, analyserLeComposant, exporterLeContratSelectionne, getSelectedComponent } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
 import {
   abandonnerLaMesure, avancementCourant, compter, etape, fermerLaMesure, ouvrirLaMesure,
   retenirLeMaximum,
@@ -48,12 +48,14 @@ import {
   chercherLaSourceDansLeDocument,
   offreDeCreation,
   resoudreLesSources,
+  sourcesDeLaPiece,
 } from 'ucm-plugin-socle/src/composant/template/sources';
 import type { Offre } from 'ucm-plugin-socle/src/composant/template/sources';
-import { modeleDeRegles, restreindreAuParent } from 'ucm-plugin-socle/src/composant/template/modele';
+import { modeleDeRegles, piecesAPoser, restreindreAuParent } from 'ucm-plugin-socle/src/composant/template/modele';
 import type { ContratLu } from 'ucm-plugin-socle/src/composant/template/modele';
 import { extractContractPropertyModel } from 'ucm-plugin-socle/src/composant/contract/parsers';
-import { creerLesRegles } from 'ucm-plugin-socle/src/composant/template/ecriture';
+import { creerLesReglesEnUnGeste } from 'ucm-plugin-socle/src/composant/template/ecriture';
+import type { CibleDeCreation } from 'ucm-plugin-socle/src/composant/template/ecriture';
 import type { PluginMessage, Provenance, UiRequest } from './messages';
 import type { Annonce } from 'ucm-plugin-socle/src/composant/annonce';
 import {
@@ -1060,6 +1062,10 @@ async function publier(genre: ArtifactKind, operation: number): Promise<void> {
  * changement de sélection rend caduque ; ici, elle laisserait un conteneur à
  * moitié posé sur un geste que le designer n'a pas demandé. Le retour arrière
  * de la création, c'est Ctrl+Z, qui la défait d'un coup.
+ *
+ * Le geste pose le bloc du composant, puis celui de chaque composant interne qui
+ * laisse un choix et n'a pas encore son bloc, chacun sur la page de son maître :
+ * `piecesAPoser` les désigne, et le template les écrit en une seule fois.
  */
 /**
  * Les clés publiques que le composant sélectionné déclare lui-même. Ce qu'une
@@ -1111,31 +1117,48 @@ async function creerRegles(operation: number): Promise<void> {
     // Le contrat que le développeur recevra est ce que les règles documentent :
     // le modèle se lit dessus, jamais sur les propriétés Figma brutes, qui
     // ignorent la couche sémantique.
-    const analyse = await handleExportComponent(annoncer, { composant, page });
-    const contrat = JSON.parse(analyse.content) as ContratLu;
+    const analyse = await analyserLeComposant(annoncer, { composant, page });
+    // Sans jeton, l'analyse ne s'annule pas, et l'export rend toujours son résultat interne.
+    if (analyse.etat === 'annulee' || !analyse.interne) throw new Error(ECHEC_GENERIQUE);
+    const contrat = JSON.parse(analyse.export.content) as ContratLu;
     const clesDuParent = clesDeclareesPar(composant);
     // Ce que le contrat publie sans que le parent le déclare vient d'un
     // composant imbriqué. La place de ce composant dit s'il revient au parent :
     // sa propre architecture lui prête ses propriétés pour de bon, un composant
     // publié reprendra les siennes dès qu'il aura ses règles.
-    const { imbriques } = analyse;
+    const { imbriques } = analyse.export;
     const surface = clesDuParent ? new Set([...clesDuParent, ...imbriques.auParent]) : null;
     const propre = surface ? restreindreAuParent(contrat, surface) : contrat;
-    const modele = modeleDeRegles(composant.name, propre);
+    const cibles: CibleDeCreation[] = [{ composant, modele: modeleDeRegles(composant.name, propre), sources }];
+    for (const piece of piecesAPoser(analyse.interne)) {
+      const sourcesDeLaCible = sourcesDeLaPiece(sources, piece.releve);
+      if (sourcesDeLaCible) cibles.push({ composant: piece.composant, modele: piece.modele, sources: sourcesDeLaCible });
+    }
 
-    const resultat = await creerLesRegles(composant, modele, sources, annoncer);
+    const resultat = await creerLesReglesEnUnGeste(cibles, annoncer);
     // Le conteneur posé déclare le composant comme dépendance UCM. La page
-    // gardée par l'index l'ignore encore, et `nodechange` arrive par lots.
-    oublierLaPage(page);
+    // gardée par l'index l'ignore encore, et `nodechange` arrive par lots : chaque
+    // page qui a reçu un bloc s'oublie.
+    const pagesTouchees = new Set<PageNode | null>([page, ...cibles.map((cible) => pageDe(cible.composant))]);
+    for (const touchee of pagesTouchees) if (touchee) oublierLaPage(touchee);
     // Le contrat suivant ne dira plus la même chose : garder l'analyse d'avant
     // ferait publier un contrat sans les règles qu'on vient de poser.
     analysesGardees.delete('component');
     if (figma.currentPage !== page) await figma.setCurrentPageAsync(page);
     page.selection = [composant];
-    figma.viewport.scrollAndZoomIntoView([composant, resultat.conteneur]);
+    // Le cadrage ne montre que des nodes de la page courante : les blocs des
+    // composants internes posés sur d'autres pages n'y entrent pas.
+    figma.viewport.scrollAndZoomIntoView([
+      composant,
+      ...resultat.conteneurs.filter((_, rang) => rang === 0 || pageDe(cibles[rang].composant) === page),
+    ]);
+    const internes = cibles.length - 1;
     postStatus(
       'success',
-      `${resultat.regles} règles posées. Rédigez-les dans Figma, puis relancez l’analyse.`,
+      internes === 0
+        ? `${resultat.regles} règles posées. Rédigez-les dans Figma, puis relancez l’analyse.`
+        : `${resultat.regles} règles posées, dont celles de ${internes} composant${internes > 1 ? 's' : ''} interne${internes > 1 ? 's' : ''}. `
+          + 'Rédigez-les dans Figma, puis relancez l’analyse.',
       provenance,
     );
     // Après le statut : la création a réussi, et ce point dit ce qu'elle laisse

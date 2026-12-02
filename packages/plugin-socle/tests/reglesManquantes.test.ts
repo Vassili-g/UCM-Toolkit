@@ -9,6 +9,7 @@ import type { DocumentGenere } from './generateur/types';
 import {
   cibleCompacte,
   modeleDeRegles,
+  piecesAPoser,
   reglesManquantes,
   type ElementDeModele,
 } from '../src/composant/template/modele';
@@ -147,4 +148,101 @@ test('cibleCompacte retire les espaces et passe en minuscules, le point reste', 
 test('cibleCompacte retire aussi tirets, soulignés et suffixe d’identifiant : une règle écrite autrement vise la même cible (Q-F89-1)', () => {
   for (const ecrite of ['Show Icon', 'show-icon', 'show_icon', 'showIcon', 'Show Icon#1:2']) assert.equal(cibleCompacte(ecrite), 'showicon', ecrite);
   assert.equal(cibleCompacte('Width.Extra-Large'), cibleCompacte('width.extra large'));
+});
+
+/** Les cibles `@prop` du modèle d'une pièce, avec le texte repris quand il y en a un. */
+function reglesProp(piece: { modele: { sections: { tag: string; elements: ElementDeModele[] }[] } }) {
+  return piece.modele.sections.filter((section) => section.tag === 'prop')
+    .flatMap((section) => section.elements)
+    .flatMap((element) => (element.genre === 'regle' ? [{ cible: element.cible, description: element.description }] : []));
+}
+
+/** `deux-tailles` dont la pose de `.Cellule` expose ses props, sans bloc pour `.Cellule`, et la règle `@prop` de l'hôte visant `cible(cle, valeur)`. */
+async function celluleExposee(cible: (cle: string, valeur: string) => string) {
+  const doc = dessinerLaboratoire('deux-tailles');
+  for (const [variant, pose] of [['v', 'pose'], ['v-bis', 'pose-bis']]) {
+    calqueDe(doc, pose).props.isExposedInstance = true;
+    calqueDe(doc, variant).props.exposedInstances = [{ ref: pose }];
+  }
+  const { contrat } = await analyserLeDessin(doc);
+  const cle = Object.keys(contrat.props).find((k) => contrat.props[k].source && contrat.props[k].type === 'enum')!;
+  const { source, values } = contrat.props[cle];
+  const bloc = blocDe(doc, 'Lanternon');
+  const regle = doc.noeuds.find((n) => n.name === 'prop' && n.props.characters === 'configuration.a'
+    && bloc.children.includes(n.parent!))!;
+  regle.props.characters = cible(cle, values[0]);
+  retirerLeBloc(doc, '.Cellule');
+  return { ...(await analyserLeDessin(doc)), source, values: values as string[] };
+}
+
+test('une pièce à choix sans bloc reçoit un modèle sur sa page, sans texte repris', async () => {
+  const doc = dessinerLaboratoire('contours');
+  retirerLeBloc(doc, '.Cellule');
+  const { interne } = await analyserLeDessin(doc);
+  const pieces = piecesAPoser(interne);
+  assert.equal(pieces.length, 1);
+  assert.equal(pieces[0].composant.name, '.Cellule');
+  assert.equal(pieces[0].modele.nom, '.Cellule');
+  assert.deepEqual(pieces[0].modele.sections.map((section) => section.tag), ['usage', 'prop', 'icons']);
+  assert.deepEqual(reglesProp(pieces[0]).map((regle) => regle.cible), ['position.debut', 'position.fin']);
+  assert.equal(reglesProp(pieces[0]).some((regle) => regle.description !== undefined), false);
+});
+
+test('une pièce dont le bloc existe ne reçoit rien', async () => {
+  const { interne } = await analyserLeDessin(dessinerLaboratoire('contours'));
+  assert.deepEqual(piecesAPoser(interne), []);
+});
+
+test('une pièce dont tous les axes n’ont qu’une valeur ne reçoit pas de bloc, et garde property1 au contrat', async () => {
+  const { interne, contrat } = await analyserLeDessin(dessinerLaboratoire('sans-choix'));
+  assert.deepEqual(piecesAPoser(interne), []);
+  assert.deepEqual((Object.values(contrat.pieces)[0] as any).props.property1.values, ['default']);
+});
+
+test('une pièce sans propriété ne reçoit pas de bloc', async () => {
+  const doc = dessinerLaboratoire('sans-choix');
+  const jeu = doc.noeuds.find((n) => n.name === '.Cellule' && n.type === 'COMPONENT_SET')!;
+  jeu.props.componentPropertyDefinitions = {};
+  const { interne } = await analyserLeDessin(doc);
+  assert.deepEqual(piecesAPoser(interne), []);
+});
+
+test('la règle @prop de l’hôte de même clé exacte donne son texte à la pièce visée', async () => {
+  const { interne, source, values } = await celluleExposee((cle, valeur) => `${cle}.${valeur}`);
+  const [cellule] = piecesAPoser(interne).filter((piece) => piece.composant.name === '.Cellule');
+  const regles = reglesProp(cellule);
+  assert.deepEqual(regles.find((regle) => regle.cible === `${source.prop}.${values[0]}`)?.description, 'Comportement de Lanternon');
+  assert.equal(regles.filter((regle) => regle.description !== undefined).length, 1);
+});
+
+for (const [nom, cible] of [
+  ['une clé approchée', (cle: string, valeur: string) => `${cle}s.${valeur}`],
+  ['une clé d’une autre casse', (cle: string, valeur: string) => `${cle.toUpperCase()}x.${valeur}`],
+] as const) {
+  test(`${nom} ne reprend aucun texte`, async () => {
+    const { interne } = await celluleExposee(cible);
+    const [cellule] = piecesAPoser(interne).filter((piece) => piece.composant.name === '.Cellule');
+    assert.equal(reglesProp(cellule).some((regle) => regle.description !== undefined), false);
+  });
+}
+
+test('une prop homonyme d’une autre pièce ne reçoit pas le texte de l’hôte', async () => {
+  const doc = dessinerLaboratoire('deux-tailles');
+  for (const [variant, pose] of [['v', 'pose'], ['v-bis', 'pose-bis'], ['v', 'voile-v'], ['v-bis', 'voile-v-bis']]) {
+    calqueDe(doc, pose).props.isExposedInstance = true;
+    const parent = calqueDe(doc, variant);
+    parent.props.exposedInstances = [...(parent.props.exposedInstances ?? []), { ref: pose }];
+  }
+  const { contrat } = await analyserLeDessin(doc);
+  assert.deepEqual(['size', 'voileSize'].map((cle) => contrat.props[cle].source.prop), ['size', 'size']);
+  const bloc = blocDe(doc, 'Lanternon');
+  doc.noeuds.find((n) => n.name === 'prop' && n.props.characters === 'configuration.a' && bloc.children.includes(n.parent!))!
+    .props.characters = 'size.small';
+  retirerLeBloc(doc, '.Cellule');
+  retirerLeBloc(doc, '.Voile');
+  const pieces = piecesAPoser((await analyserLeDessin(doc)).interne);
+  const textes = (nom: string) => reglesProp(pieces.find((piece) => piece.composant.name === nom)!)
+    .map((regle) => regle.description);
+  assert.deepEqual(textes('.Cellule'), ['Comportement de Lanternon', undefined]);
+  assert.deepEqual(textes('.Voile'), [undefined, undefined]);
 });

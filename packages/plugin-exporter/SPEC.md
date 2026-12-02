@@ -1020,9 +1020,15 @@ geste y écrit : la création des règles d'usage, décrite ci-dessous.
 
 Le plugin pose une instance de `.componentRules` à côté du composant
 sélectionné, ou remplit une instance vierge que le designer a collée, et y
-range une règle par valeur de propriété publiée. Supprimer cette instance
-défait la création ; un Ctrl+Z aussi, d'un seul appui, et le plugin n'appelle
-pas `commitUndo`.
+range une règle par valeur de propriété publiée. Il pose dans le même geste,
+sur la page de son maître et à côté de lui, le bloc de chaque composant interne
+qui laisse un choix et n'en a pas : un axe à une seule valeur n'en demande pas.
+Le texte d'une règle `@prop` de l'hôte y est repris quand sa clé vise
+exactement la propriété exposée par l'hôte, sinon la règle garde le texte
+d'aide du maître et son marqueur. Supprimer le conteneur défait la création ;
+une erreur en cours retire tous les conteneurs du geste ; le plugin n'appelle
+pas `commitUndo`. Que le Ctrl+Z de Figma défasse plusieurs conteneurs d'un
+appui reste à voir dans Figma.
 
 Ce que la création n'écrit pas est une décision : les calques `content` et
 `icon` gardent le texte d'aide du maître et son marqueur `[À compléter]`, si

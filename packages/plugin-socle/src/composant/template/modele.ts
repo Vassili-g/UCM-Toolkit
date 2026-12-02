@@ -13,9 +13,12 @@
  * chaque tag dans la sienne.
  */
 import { estUneValeurDesactivee } from '@ucm-kit/core/format';
-import type { Contract } from '@ucm-kit/core/format';
+import type { Contract, ContractProp, PieceSource } from '@ucm-kit/core/format';
 import { nomCompacte } from '@ucm-kit/core/referentiel';
 import type { RuleTag } from '@ucm-kit/core/referentiel';
+import type { ResultatInterne } from '../analyse/resultat';
+import { clesDeclareesParLePorteur } from '../contract/imbriques';
+import type { ReleveDeSource } from '../contract/extractRules';
 
 /** Ce que le modèle lit du contrat, et rien d'autre. */
 export type ContratLu = Pick<Contract, 'props' | 'stateModel'>;
@@ -89,12 +92,18 @@ function groupesDeCibles(contrat: ContratLu): string[][] {
   return groupes;
 }
 
-/** Les règles d'un groupe, séparées du groupe précédent par un `divider`. */
-function reglesDesGroupes(groupes: string[][]): ElementDeModele[] {
+/**
+ * Les règles d'un groupe, séparées du groupe précédent par un `divider`. Une cible
+ * qui a un texte repris le porte dans `description`, tel quel.
+ */
+function reglesDesGroupes(groupes: string[][], repris: ReadonlyMap<string, string>): ElementDeModele[] {
   const elements: ElementDeModele[] = [];
   for (const groupe of groupes) {
     if (elements.length > 0) elements.push({ genre: 'separateur' });
-    for (const cible of groupe) elements.push({ genre: 'regle', tag: 'prop', cible });
+    for (const cible of groupe) {
+      const description = repris.get(cible);
+      elements.push({ genre: 'regle', tag: 'prop', cible, ...(description === undefined ? {} : { description }) });
+    }
   }
   return elements;
 }
@@ -116,14 +125,24 @@ function clesBooleennes(contrat: ContratLu): string[] {
     .map(([cle]) => cle);
 }
 
-/** Le modèle des règles d'un composant, tel que le template le posera. */
-export function modeleDeRegles(nom: string, contrat: ContratLu): ModeleDeRegles {
+/**
+ * Le modèle des règles d'un composant, tel que le template le posera.
+ *
+ * `repris` donne le texte à poser dans une règle `@prop`, par cible `propriété.valeur` :
+ * celui qu'une règle de l'hôte a déjà rédigé pour cette propriété. Une cible
+ * absente de la table garde le texte d'aide du maître, marqueur compris.
+ */
+export function modeleDeRegles(
+  nom: string,
+  contrat: ContratLu,
+  repris: ReadonlyMap<string, string> = new Map(),
+): ModeleDeRegles {
   const sections: SectionDeModele[] = [
     { tag: 'usage', elements: [{ genre: 'regle', tag: 'usage' }] },
   ];
 
   const groupes = groupesDeCibles(contrat);
-  if (groupes.length > 0) sections.push({ tag: 'prop', elements: reglesDesGroupes(groupes) });
+  if (groupes.length > 0) sections.push({ tag: 'prop', elements: reglesDesGroupes(groupes, repris) });
 
   const booleennes = clesBooleennes(contrat);
   if (booleennes.length > 0) {
@@ -229,4 +248,111 @@ export function nombreDeRegles(modele: ModeleDeRegles): number {
   return modele.sections
     .flatMap((section) => section.elements)
     .filter((element) => element.genre === 'regle').length;
+}
+
+/**
+ * Ce que la création pose pour une pièce : le composant que son bloc documente,
+ * le modèle de ce bloc et le relevé de sa page.
+ */
+export type PieceAPoser = {
+  composant: ComponentNode | ComponentSetNode;
+  modele: ModeleDeRegles;
+  releve: ReleveDeSource;
+};
+
+type Analyses = ReadonlyMap<string, ResultatInterne>;
+
+/**
+ * L'identifiant de la pièce que la source d'une prop exposée désigne, vu depuis
+ * `proprietaire` : le renvoi posé à ce slot cite une variante, et la pièce est
+ * celle dont la matrice la porte. Une source qui nomme une dépendance ne désigne
+ * aucune pièce.
+ */
+function pieceDeLaSource(proprietaire: ResultatInterne, source: PieceSource, pieces: Analyses): string | null {
+  if (source.component !== undefined) return null;
+  const adresse = JSON.stringify(source.slotPath);
+  const renvois = [...proprietaire.pourLaPublication.renvoisDesPieces.values()].flat();
+  const renvoi = renvois.find((candidat) => JSON.stringify(candidat.slotPath) === adresse);
+  if (!renvoi) return null;
+  for (const [id, piece] of pieces) {
+    if (piece.pourLaPublication.matrix.variants.some(({ component }) => component.id === renvoi.variant)) return id;
+  }
+  return null;
+}
+
+/**
+ * Les textes que l'hôte a rédigés pour une propriété qu'il expose, rangés par
+ * pièce puis par cible `propriété.valeur` de cette pièce.
+ *
+ * La clé de l'hôte est celle que `mergePropDescriptions` a déjà rattachée à ses
+ * `descriptions` : une règle dont la clé ne vaut pas exactement celle de la prop
+ * exposée n'y a rien posé, et rien ne s'en reprend. La `source` de la prop mène à la
+ * pièce visée, de pièce en pièce quand la prop traverse plusieurs niveaux ; une
+ * prop homonyme d'une autre instance a sa propre source et n'est jamais confondue.
+ * Deux props de l'hôte qui visent la même cible avec deux textes se contredisent :
+ * la cible n'en reçoit aucun.
+ */
+function textesDeLHote(hote: ResultatInterne, pieces: Analyses): Map<string, Map<string, string>> {
+  const retenus = new Map<string, Map<string, string>>();
+  const ambigus = new Set<string>();
+  for (const prop of Object.values(hote.props)) {
+    if (prop.type !== 'enum' || !prop.descriptions || !prop.source) continue;
+    let courant = hote;
+    let source: PieceSource | undefined = prop.source;
+    let cle = '';
+    let id: string | null = null;
+    for (let niveau = 0; source && niveau <= pieces.size; niveau += 1) {
+      id = pieceDeLaSource(courant, source, pieces);
+      const piece: ResultatInterne | undefined = id === null ? undefined : pieces.get(id);
+      if (!piece) { id = null; break; }
+      cle = source.prop;
+      source = (piece.props[cle] as ContractProp | undefined)?.source;
+      courant = piece;
+    }
+    if (id === null || source) continue;
+    const cibles = retenus.get(id) ?? new Map<string, string>();
+    for (const [valeur, texte] of Object.entries(prop.descriptions)) {
+      const cible = `${cle}.${valeur}`;
+      const etiquette = `${id}|${cible}`;
+      if (cibles.has(cible) && cibles.get(cible) !== texte) ambigus.add(etiquette);
+      cibles.set(cible, texte);
+    }
+    retenus.set(id, cibles);
+  }
+  for (const etiquette of ambigus) {
+    const coupe = etiquette.indexOf('|');
+    retenus.get(etiquette.slice(0, coupe))?.delete(etiquette.slice(coupe + 1));
+  }
+  return retenus;
+}
+
+/**
+ * Les pièces de l'hôte qui reçoivent un bloc de règles : chacune laisse un choix
+ * au designer (critère D5 de `clesDeclareesParLePorteur`, jamais le simple nombre
+ * de propriétés), et aucun bloc ne documente déjà son propriétaire.
+ *
+ * Un seul bloc par propriétaire : `pieces` est indexé par identifiant de
+ * propriétaire, et deux poses du même maître n'y comptent qu'une fois. Le modèle
+ * ne documente que ce que la pièce déclare elle-même et qui laisse un choix : un
+ * axe à une seule valeur n'a pas de règle. Une lecture des définitions qui lève
+ * n'admet pas la pièce : ne rien savoir n'est pas savoir qu'elle a un choix.
+ */
+export function piecesAPoser(hote: ResultatInterne): PieceAPoser[] {
+  const pieces = hote.pourLaPublication.pieces;
+  const textes = textesDeLHote(hote, pieces);
+  const aPoser: PieceAPoser[] = [];
+  for (const [id, piece] of pieces) {
+    if (piece.rules.sectionFound || piece.rules.releve.conteneurDuComposant) continue;
+    const composant = piece.pourLaPublication.componentSet;
+    const choix = clesDeclareesParLePorteur(composant, true);
+    if (!choix || choix.length === 0) continue;
+    const etats = piece.stateModel && Object.keys(piece.stateModel.states).length > 1 ? piece.stateModel : undefined;
+    const contrat = restreindreAuParent({ props: piece.props, stateModel: etats }, new Set(choix));
+    aPoser.push({
+      composant,
+      modele: modeleDeRegles(composant.name, contrat, textes.get(id)),
+      releve: piece.rules.releve,
+    });
+  }
+  return aPoser;
 }

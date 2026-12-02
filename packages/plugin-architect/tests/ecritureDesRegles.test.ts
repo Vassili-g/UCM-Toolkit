@@ -7,6 +7,8 @@ import { releveVide } from 'ucm-plugin-socle/src/composant/contract/extractRules
 import type { ReleveDeSource } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import { cibleCompacte } from 'ucm-plugin-socle/src/composant/template/modele';
 import type { ModeleDeRegles } from 'ucm-plugin-socle/src/composant/template/modele';
+import type { CibleDeCreation } from 'ucm-plugin-socle/src/composant/template/ecriture';
+import type { PieceAPoser } from 'ucm-plugin-socle/src/composant/template/modele';
 import type { SourcesDeCreation } from 'ucm-plugin-socle/src/composant/template/sources';
 
 import { ecrireLesRegles } from '../src/ecriture/regles';
@@ -19,8 +21,9 @@ const correction = (operation: string, id = 'c1'): Correction => ({ id, sorte: '
 
 const modeleDe = (tag: 'prop' | 'boolean', ...cibles: string[]): ModeleDeRegles => ({ nom: 'Alert', sections: [{ tag, elements: cibles.map((cible) => regle(tag, cible)) }] });
 
-function banc(sur: { composant?: boolean; releve?: Partial<ReleveDeSource>; refus?: boolean; leve?: boolean; sansConteneur?: boolean; presentes?: string[]; leveAjout?: boolean; orphelin?: boolean } = {}) {
+function banc(sur: { composant?: boolean; releve?: Partial<ReleveDeSource>; refus?: boolean; leve?: boolean; sansConteneur?: boolean; presentes?: string[]; leveAjout?: boolean; orphelin?: boolean; pieces?: PieceAPoser[]; levePieces?: boolean } = {}) {
   const appels: string[] = [];
+  const geste: CibleDeCreation[][] = [];
   const ajoutees: ModeleDeRegles[] = [];
   const port: PortDEcritureDesRegles = {
     composant: async () => (sur.composant === false ? null : ({ id: '1:2' } as ComponentSetNode)),
@@ -43,8 +46,19 @@ function banc(sur: { composant?: boolean; releve?: Partial<ReleveDeSource>; refu
       if (sur.leve) throw new Error('Figma refuse');
       return { conteneur: {} as InstanceNode, regles: 3 };
     },
+    ...(sur.pieces === undefined ? {} : {
+      pieces: async () => {
+        if (sur.levePieces) throw new Error('Figma refuse');
+        return sur.pieces!;
+      },
+      creerEnUnGeste: async (cibles) => {
+        appels.push('geste');
+        geste.push([...cibles]);
+        return { conteneurs: cibles.map(() => ({}) as InstanceNode), regles: 3 };
+      },
+    }),
   };
-  return { port, appels, ajoutees };
+  return { port, appels, ajoutees, geste };
 }
 
 const modeles = new Map([['c1', modele]]);
@@ -165,4 +179,41 @@ test('les corrections d’une autre sorte sont ignorées', async () => {
   const b = banc();
   const autre: Correction = { ...correction('creer'), sorte: 'liaison' };
   assert.deepEqual(await ecrireLesRegles([autre], () => {}, modeles, b.port), { ecrites: [], sautees: [] });
+});
+
+const piece = (nom: string, releve: Partial<ReleveDeSource> = {}): PieceAPoser => ({
+  composant: { id: `p:${nom}`, name: nom } as ComponentSetNode,
+  modele: { nom, sections: [{ tag: 'prop', elements: [regle('prop', 'size.sm')] }] },
+  releve: { ...releveVide(), ...releve },
+});
+
+test('une création pose le bloc de chaque composant interne dans le même geste, avec son modèle et sa page', async () => {
+  const b = banc({ pieces: [piece('.Coque'), piece('.Bague', { conteneurVierge: { id: 'v' } as InstanceNode })] });
+  const rendu = await ecrireLesRegles([correction('creer')], () => {}, modeles, b.port);
+  assert.deepEqual(rendu, { ecrites: ['c1'], sautees: [] });
+  assert.deepEqual(b.appels, ['geste']);
+  const [cibles] = b.geste;
+  assert.deepEqual(cibles.map((cible) => cible.composant.id), ['1:2', 'p:.Coque', 'p:.Bague']);
+  assert.deepEqual(cibles.slice(1).map((cible) => cible.modele.nom), ['.Coque', '.Bague']);
+  assert.deepEqual(cibles.map((cible) => cible.sources.aRemplir), [undefined, null, { id: 'v' }]);
+});
+
+test('un composant interne dont le bloc est apparu depuis l’analyse n’est pas posé, l’hôte l’est', async () => {
+  const b = banc({ pieces: [piece('.Coque', { conteneurDuComposant: true })] });
+  const rendu = await ecrireLesRegles([correction('creer')], () => {}, modeles, b.port);
+  assert.deepEqual(rendu, { ecrites: ['c1'], sautees: [] });
+  assert.deepEqual(b.appels, ['creer']);
+});
+
+test('sans composant interne à poser, la création garde son écriture d’une cible', async () => {
+  const b = banc({ pieces: [] });
+  await ecrireLesRegles([correction('creer')], () => {}, modeles, b.port);
+  assert.deepEqual(b.appels, ['creer']);
+});
+
+test('un composant interne que l’analyse ne rend plus saute la correction en erreur, sans rien écrire', async () => {
+  const b = banc({ pieces: [piece('.Coque')], levePieces: true });
+  const rendu = await ecrireLesRegles([correction('creer')], () => {}, modeles, b.port);
+  assert.deepEqual(rendu, { ecrites: [], sautees: [{ id: 'c1', motif: 'erreur' }] });
+  assert.deepEqual(b.appels, []);
 });

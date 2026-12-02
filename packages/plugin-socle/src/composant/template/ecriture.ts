@@ -3,7 +3,8 @@
  *
  * Seul fichier du moteur qui écrit dans Figma, et seul exclu de la loi du
  * document intact. Ce qu'il pose se défait d'un geste : supprimer le conteneur.
- * Il crée un conteneur (`creerLesRegles`), ou complète un conteneur déjà rempli
+ * Il crée un ou plusieurs conteneurs en un seul geste (`creerLesReglesEnUnGeste`,
+ * dont `creerLesRegles` est le cas d'une cible), ou complète un conteneur déjà rempli
  * sans retirer aucune règle rédigée (`ajouterLesRegles`).
  *
  * Trois règles d'écriture, mesurées dans Figma (`SPEC.md`, « Comment l'écriture
@@ -277,6 +278,13 @@ async function poserUneSection(
   etirer(await slotFrais(conteneur, SLOT_DES_SECTIONS));
 }
 
+/** La page qui porte ce node, ou `null` quand sa chaîne de parents ne s'y rend pas. */
+function pageDuNode(node: BaseNode): PageNode | null {
+  let courant: BaseNode | null = node;
+  while (courant && courant.type !== 'PAGE') courant = courant.parent;
+  return courant?.type === 'PAGE' ? courant : null;
+}
+
 /** La section Figma la plus proche qui contienne ce node, ou `null`. */
 function sectionAncetre(node: SceneNode): SectionNode | null {
   let courant: BaseNode | null = node.parent;
@@ -304,6 +312,10 @@ function chevauche(a: Rect, b: Rect): boolean {
 function placer(conteneur: InstanceNode, composant: ComponentNode | ComponentSetNode): void {
   const boite = composant.absoluteBoundingBox;
   if (!boite) return;
+  // Figma crée une instance sur la page active : la pièce d'une autre page reçoit
+  // son conteneur sur sa propre page, à côté de son maître.
+  const page = pageDuNode(composant);
+  if (page && page.id !== figma.currentPage.id) page.appendChild(conteneur);
   const hote = sectionAncetre(composant);
   if (hote && !('layoutMode' in hote && hote.layoutMode !== 'NONE')) hote.appendChild(conteneur);
 
@@ -326,19 +338,8 @@ function placer(conteneur: InstanceNode, composant: ComponentNode | ComponentSet
   conteneur.y = boite.y - origine.y;
 }
 
-/**
- * Défait une création interrompue, et dit ce qu'elle laisse.
- *
- * Une instance vierge que le designer avait collée ne se supprime jamais :
- * elle est son travail, pas celui du plugin. Le message dit alors quoi faire
- * de ce qu'elle porte.
- */
-async function defaire(
-  conteneur: InstanceNode,
-  remplissait: boolean,
-  enAttente: Set<SceneNode>,
-  erreur: unknown,
-): Promise<Error> {
+/** Retire ce que le geste a laissé hors de l'arbre, sans lever. */
+function retirerLesEnAttente(enAttente: Set<SceneNode>): void {
   for (const node of enAttente) {
     try {
       node.remove();
@@ -346,34 +347,86 @@ async function defaire(
       // Un node déjà rangé, donc déjà mort sous son ancien chemin : rien à faire.
     }
   }
-  const cause = erreur instanceof Error ? erreur.message : 'La création n’a pas abouti.';
-  if (remplissait) {
-    return new Error(
-      `${cause} Le conteneur que vous aviez collé porte une création à moitié faite : `
-        + 'supprimez ses règles, puis recommencez.',
-    );
-  }
-  const id = conteneur.id;
-  try {
-    conteneur.remove();
-  } catch {
-    // La suppression refusée est dite par la relecture qui suit.
-  }
-  const reste = await figma.getNodeByIdAsync(id).catch(() => null);
-  return new Error(reste === null
-    ? `${cause} Rien n’a été laissé dans le document.`
-    : `${cause} Le conteneur à moitié créé n’a pas pu être supprimé : supprimez-le, `
-      + 'puis recommencez.');
-}
-
-/** Charge les polices du maître et de chaque variante à copier : la même vérification avant toute écriture. */
-async function chargerLesPolicesDesSources(sources: SourcesDeCreation): Promise<void> {
-  await chargerLesPolices(sources.maitre);
-  for (const variante of sources.regles.values()) await chargerLesPolices(variante);
 }
 
 /**
- * Pose les règles d'un composant, et rend le conteneur qui les porte.
+ * Défait un geste interrompu, et dit ce qu'il laisse.
+ *
+ * Tout ce que le geste a créé disparaît : les sections en attente et chaque
+ * conteneur neuf. Une instance vierge que le designer avait collée ne se supprime
+ * jamais : elle est son travail, pas celui du plugin. Elle n'est touchée qu'en
+ * dernier, et le message ne parle d'elle que si le geste y avait déjà écrit.
+ */
+async function defaire(
+  crees: readonly InstanceNode[],
+  touche: InstanceNode | null,
+  enAttente: Set<SceneNode>,
+  erreur: unknown,
+): Promise<Error> {
+  retirerLesEnAttente(enAttente);
+  let restes = 0;
+  for (const conteneur of crees) {
+    const id = conteneur.id;
+    try {
+      conteneur.remove();
+    } catch {
+      // La suppression refusée est dite par la relecture qui suit.
+    }
+    if ((await figma.getNodeByIdAsync(id).catch(() => null)) !== null) restes += 1;
+  }
+  const cause = erreur instanceof Error ? erreur.message : 'La création n’a pas abouti.';
+  const phrases: string[] = [];
+  if (touche) {
+    phrases.push(
+      'Le conteneur que vous aviez collé porte une création à moitié faite : '
+        + 'supprimez ses règles, puis recommencez.',
+    );
+  }
+  if (restes === 1) {
+    phrases.push('Le conteneur à moitié créé n’a pas pu être supprimé : supprimez-le, puis recommencez.');
+  } else if (restes > 1) {
+    phrases.push(`${restes} conteneurs à moitié créés n’ont pas pu être supprimés : supprimez-les, puis recommencez.`);
+  }
+  return new Error(phrases.length === 0
+    ? `${cause} Rien n’a été laissé dans le document.`
+    : `${cause} ${phrases.join(' ')}`);
+}
+
+/** Charge les polices du maître et de chaque variante à copier, une fois par maître : la même vérification avant toute écriture. */
+async function chargerLesPolicesDesSources(sources: readonly SourcesDeCreation[]): Promise<void> {
+  const vus = new Set<string>();
+  for (const source of sources) {
+    if (vus.has(source.maitre.id)) continue;
+    vus.add(source.maitre.id);
+    await chargerLesPolices(source.maitre);
+    for (const variante of source.regles.values()) await chargerLesPolices(variante);
+  }
+}
+
+/** Ce que le geste de création vise : un composant, le modèle de son bloc et les sources qui le posent. */
+export type CibleDeCreation = {
+  composant: ComponentNode | ComponentSetNode;
+  modele: ModeleDeRegles;
+  sources: SourcesDeCreation;
+};
+
+/** Ce que le geste laisse au designer. */
+export type ResultatDuGeste = {
+  /** Le conteneur de chaque cible, dans l'ordre des cibles. */
+  conteneurs: InstanceNode[];
+  /** Nombre de règles posées, séparateurs exclus : ce qu'il reste à rédiger. */
+  regles: number;
+};
+
+/**
+ * Pose les règles de plusieurs composants d'un seul geste, et rend leurs conteneurs.
+ *
+ * Toutes les cibles et leurs sources sont prêtes avant la première écriture, et
+ * toutes les sections se remplissent hors de l'arbre avant qu'un conteneur
+ * se crée : une erreur de préparation ne laisse rien dans le document. Le
+ * rangement suit, et une erreur y retire chaque conteneur que le geste a créé. Le
+ * conteneur vierge d'une cible se remplit en dernier, après tous les autres.
+ * Aucun `commitUndo` : le plugin n'ouvre pas de point d'annulation.
  *
  * `component-name` s'écrit en dernier, et ce n'est pas indifférent : tant qu'il
  * n'est pas écrit, le conteneur ne revendique le nom d'aucun composant. Une
@@ -381,33 +434,65 @@ async function chargerLesPolicesDesSources(sources: SourcesDeCreation): Promise<
  * orphelin, que l'analyse signale, plutôt qu'un doublon qui ferait disparaître
  * les règles écrites ailleurs.
  */
+export async function creerLesReglesEnUnGeste(
+  cibles: readonly CibleDeCreation[],
+  annoncer: Annonce,
+): Promise<ResultatDuGeste> {
+  annoncer('Vérification des polices…');
+  await chargerLesPolicesDesSources(cibles.map(({ sources }) => sources));
+
+  const total = cibles.reduce((somme, { modele }) => somme + nombreDeRegles(modele), 0);
+  const enAttente = new Set<SceneNode>();
+  const crees: InstanceNode[] = [];
+  let touche: InstanceNode | null = null;
+  try {
+    const pretes: InstanceNode[][] = [];
+    let posees = 0;
+    for (const { modele, sources } of cibles) {
+      const sections: InstanceNode[] = [];
+      for (const section of modele.sections) {
+        annoncer(`Règles préparées : ${posees} sur ${total}…`);
+        sections.push(await remplirUneSection(section, sources, enAttente));
+        posees += section.elements.filter((element) => element.genre === 'regle').length;
+      }
+      pretes.push(sections);
+    }
+
+    annoncer(cibles.length > 1 ? 'Création des conteneurs…' : 'Création du conteneur…');
+    const ordre = cibles.map((_, rang) => rang)
+      .sort((a, b) => Number(cibles[a].sources.aRemplir !== null) - Number(cibles[b].sources.aRemplir !== null));
+    const conteneurs = new Array<InstanceNode>(cibles.length);
+    for (const rang of ordre) {
+      const { composant, modele, sources } = cibles[rang];
+      const remplissait = sources.aRemplir !== null;
+      const conteneur = sources.aRemplir ?? sources.maitre.createInstance();
+      if (remplissait) touche = conteneur;
+      else crees.push(conteneur);
+      await viderLeSlot(conteneur, SLOT_DES_SECTIONS);
+      for (const instance of pretes[rang]) {
+        (await slotFrais(conteneur, SLOT_DES_SECTIONS)).appendChild(instance);
+        enAttente.delete(instance);
+        etirer(await slotFrais(conteneur, SLOT_DES_SECTIONS));
+      }
+      await ecrireDans(conteneur, CALQUES_DU_KIT_DE_REGLES.nomDuComposant, modele.nom);
+      if (!remplissait) placer(conteneur, composant);
+      conteneurs[rang] = conteneur;
+    }
+    return { conteneurs, regles: total };
+  } catch (erreur) {
+    throw await defaire(crees, touche, enAttente, erreur);
+  }
+}
+
+/** Pose les règles d'un composant, et rend le conteneur qui les porte : le geste d'une seule cible. */
 export async function creerLesRegles(
   composant: ComponentNode | ComponentSetNode,
   modele: ModeleDeRegles,
   sources: SourcesDeCreation,
   annoncer: Annonce,
 ): Promise<ResultatDeCreation> {
-  annoncer('Vérification des polices…');
-  await chargerLesPolicesDesSources(sources);
-
-  const remplissait = sources.aRemplir !== null;
-  annoncer(remplissait ? 'Remplissage du conteneur…' : 'Création du conteneur…');
-  const conteneur = sources.aRemplir ?? sources.maitre.createInstance();
-  const enAttente = new Set<SceneNode>();
-  try {
-    await viderLeSlot(conteneur, SLOT_DES_SECTIONS);
-    let posees = 0;
-    for (const section of modele.sections) {
-      annoncer(`Règles posées : ${posees} sur ${nombreDeRegles(modele)}…`);
-      await poserUneSection(section, conteneur, sources, enAttente);
-      posees += section.elements.filter((element) => element.genre === 'regle').length;
-    }
-    await ecrireDans(conteneur, CALQUES_DU_KIT_DE_REGLES.nomDuComposant, modele.nom);
-    if (!remplissait) placer(conteneur, composant);
-    return { conteneur, regles: nombreDeRegles(modele) };
-  } catch (erreur) {
-    throw await defaire(conteneur, remplissait, enAttente, erreur);
-  }
+  const { conteneurs, regles } = await creerLesReglesEnUnGeste([{ composant, modele, sources }], annoncer);
+  return { conteneur: conteneurs[0], regles };
 }
 
 /** L'ordre où le template range les sections d'un conteneur. */
@@ -555,7 +640,7 @@ export async function ajouterLesRegles(
   annoncer: Annonce,
 ): Promise<ResultatDeCreation> {
   annoncer('Vérification des polices…');
-  await chargerLesPolicesDesSources(sources);
+  await chargerLesPolicesDesSources([sources]);
 
   const enAttente = new Set<SceneNode>();
   const rangees: string[] = [];
@@ -590,13 +675,7 @@ export async function ajouterLesRegles(
     }
     return { conteneur, regles: nombreDeRegles(manquantes) };
   } catch (erreur) {
-    for (const node of enAttente) {
-      try {
-        node.remove();
-      } catch {
-        // Un node déjà rangé, donc déjà mort sous son ancien chemin : rien à faire.
-      }
-    }
+    retirerLesEnAttente(enAttente);
     for (const id of rangees) {
       try {
         (await figma.getNodeByIdAsync(id))?.remove();

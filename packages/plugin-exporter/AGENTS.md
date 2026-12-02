@@ -2,7 +2,7 @@
 
 Le moteur : extraction Figma, dépend du kit.
 
-L'analyse et la publication ne modifient jamais le document Figma. Un seul geste y écrit : la création des règles d'usage, qui pose une instance de `.componentRules` à côté du composant ou remplit une instance vierge. Supprimer cette instance défait la création.
+L'analyse et la publication ne modifient jamais le document Figma. Un seul geste y écrit : la création des règles d'usage, qui pose une instance de `.componentRules` à côté du composant, et une à côté du maître de chaque composant interne qui laisse un choix, ou remplit une instance vierge. Supprimer ces instances défait la création.
 
 - Écrit dans Figma : `plugin-socle/src/composant/template/ecriture.ts` seul, par la seule porte `creerRegles` (`src/code.ts`, demande `creer-regles`).
 - Commandes : `npm run test:paquet -- exporter`, `npm run build:plugin -- exporter`, `npm run galerie:plugin -- exporter`.
