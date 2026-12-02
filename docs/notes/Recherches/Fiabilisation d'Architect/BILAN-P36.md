@@ -69,6 +69,24 @@ Les informations signalent trois contours qu’Architect ne peut pas mesurer sur
 
 Le kit se compile et le contrôle des types passe. Les suites ciblées couvrent les règles du kit, les mesures de contraste, C86, le panneau et le rafraîchissement des résultats. La prise des modules garde les mêmes entrées.
 
+## Second passage : rapport du 2 décembre
+
+Le rapport de StressTest du 2 décembre porte 129 constats. Les 65 C42 sont faux, et les corrections des autres ne se proposent pas assez souvent.
+
+Figma rend maintenant sur chaque layer `transform3d: {type: "NONE"}`, une timeline de la frame racine sans piste (`duration: 2`, `animations` et `manualKeyframeTracks` vides) et `variableWidthStrokeProperties: {widthProfile: "UNIFORM", variableWidthPoints: []}`. `unsupportedProperties.ts` du socle lit ces valeurs comme des réglages actifs. L'Exporter publie donc les mêmes pertes dans chaque contrat.
+
+C20 ne nomme aucun remplaçant. Les tokens de StressTest sont des variables de la library : le fichier du composant ne peut pas changer leur alias. Le remplaçant d'un alias vers une primitive est le token de layout de même valeur, dans la famille de layout que donne la propriété du token : `gap` et `padding` vont vers `sizing`, `radius` vers `radius`, `border-width` et `border` vers `stroke`. Le mainteneur refuse de ranger `width` et `height` dans `sizing` : ces deux tokens restent sans remplaçant.
+
+C86 compare les noms avec deux équivalences seulement, `colors` et `sizes`. Le vocabulaire du kit en écrit d'autres : `radius` accepte `border-radius`, `danger` accepte `error`. Avec elles, 4 des 6 variables orphelines trouvent leur remplaçant. Les deux autres ont un seul token inutilisé du même groupe et du même type.
+
+Dans le variant Success, `ScaleWrap` et `Step` sont liés aux tokens `Info/ScaleWrap/Size/*`. Le mainteneur confirme un oubli : les tokens `Success/ScaleWrap/Size/*` existent et ne servent nulle part. Une taille commune à toutes les variantes se range à la racine du composant, sans segment de variant.
+
+- [ ] 4 C42 : `transform3d` de type `NONE`, une timeline sans piste sur le layer et un stroke `UNIFORM` sans point sont neutres. Le double de `donneesTemporelles.test.ts` prend la forme réelle de Figma.
+- [ ] 5 C86 : la comparaison des noms lit les `toleres` du vocabulaire, segment par segment et sur le premier terme d'un segment composé. Sans candidat par le nom, le seul token inutilisé du même groupe et du même type, de la valeur que le layer rend, devient une question à un candidat, sans case cochée.
+- [ ] 6 C20 : le constat nomme le remplaçant quand il est unique. En mode Tokens, dans le fichier de la library, une règle du catalogue relève les tokens de `components` qui visent `primitives` et propose la correction `alias-de-mode`, cochée quand le remplaçant est unique.
+- [ ] 7 Nouveau constat : un layer lié au token d'une autre valeur de variant, quand le token de sa propre valeur existe. La correction relie le layer à ce token, cochée si les deux tokens rendent la même valeur dans chaque mode, en question à un candidat sinon.
+- [ ] 8 Rejouer le rapport du 2 décembre sur le banc (`_local/recettes/stresstest-2026-12-02.json`), monter les versions, cocher ce plan.
+
 ## Vérifications de livraison
 
 Les 42 tests ciblés du panneau passent. Le test du regroupement C20 vérifie que chaque alias du groupe reste visible et que les corrections différentes gardent leur carte. Le rejeu confirme 25 points et 4 informations. Les 68 constats bruts restent présents dans le rapport.

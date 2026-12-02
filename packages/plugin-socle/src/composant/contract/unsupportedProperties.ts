@@ -221,6 +221,13 @@ type ReglageDeContour = {
   action: string;
 };
 
+/** Figma rend `{ widthProfile: 'UNIFORM', variableWidthPoints: [] }` sur tout nœud : c'est un trait de largeur constante. */
+function estLargeurUniforme(valeur: unknown): boolean {
+  const { widthProfile, variableWidthPoints } = (valeur ?? {}) as { widthProfile?: unknown; variableWidthPoints?: unknown };
+  return widthProfile === 'UNIFORM'
+    && (variableWidthPoints === undefined || variableWidthPoints === null || (Array.isArray(variableWidthPoints) && variableWidthPoints.length === 0));
+}
+
 /** Les réglages de stroke et de coin que le contrat ne porte pas, avec le texte que le designer lit. */
 const REGLAGES_DE_CONTOUR: readonly ReglageDeContour[] = [
   {
@@ -252,7 +259,7 @@ const REGLAGES_DE_CONTOUR: readonly ReglageDeContour[] = [
   },
   {
     propriete: 'variableWidthStrokeProperties', champ: 'variable width', surContour: true,
-    nonNeutre: (valeur) => valeur !== null && valeur !== undefined,
+    nonNeutre: (valeur) => valeur !== null && valeur !== undefined && !estLargeurUniforme(valeur),
     ...REGISTRE_DES_PERTES.variableWidthStrokeProperties,
     titre: 'stroke : la largeur variable n’est pas prise en charge.',
     impact: 'Le contrat ne transmettra pas la largeur variable de ces strokes.',
@@ -497,6 +504,12 @@ function estPresent(valeur: unknown): boolean {
     && (typeof valeur !== 'object' || Object.keys(valeur).length > 0);
 }
 
+/** Figma rend `{ type: 'NONE' }` sur tout nœud sans transformation 3D. */
+function estAbsence3d(valeur: unknown): boolean {
+  return typeof valeur === 'object' && valeur !== null && !Array.isArray(valeur)
+    && Object.keys(valeur).length === 1 && (valeur as { type?: unknown }).type === 'NONE';
+}
+
 function estIdentite3d(valeur: unknown): boolean {
   return Array.isArray(valeur) && (valeur.length === 3 || valeur.length === 4)
     && valeur.every((ligne, rang) => Array.isArray(ligne) && ligne.length === 4
@@ -507,6 +520,12 @@ function estIdentite3d(valeur: unknown): boolean {
 function contientUneLiaison(valeur: unknown): boolean {
   if (valeur === null || valeur === undefined) return false;
   return typeof valeur === 'object' ? Object.values(valeur).some(contientUneLiaison) : true;
+}
+
+/** Une piste existe sur ce nœud, dans `animations` ou dans `manualKeyframeTracks`. */
+function aUneAnimation(node: SceneNode): boolean {
+  const lire = (propriete: string) => { try { return champDuNoeud(node as SceneNode & Donnees3dDuNoeud, propriete); } catch { return undefined; } };
+  return contientUneLiaison(lire('animations')) || contientUneLiaison(lire('manualKeyframeTracks'));
 }
 
 type DonneeNonPortee = {
@@ -525,10 +544,11 @@ export function donnees3dEtTemporellesNonPortees(node: SceneNode): DonneeNonPort
         manque: `ce réglage de « ${reglage.champ} », illisible dans Figma`,
         geste: `Vérifiez ce réglage de « ${reglage.champ} » dans Figma` }];
     }
-    const active = propriete === 'transform3d' ? estPresent(valeur) && !estIdentite3d(valeur)
+    // Figma rend une timeline par défaut sur tout nœud ; elle ne montre rien sans piste sur le même nœud.
+    const active = propriete === 'transform3d' ? estPresent(valeur) && !estIdentite3d(valeur) && !estAbsence3d(valeur)
       : propriete === 'scene3d' ? estPresent(valeur)
       : propriete === 'animations' || propriete === 'manualKeyframeTracks' ? contientUneLiaison(valeur)
-      : propriete === 'timelines' ? Array.isArray(valeur) && valeur.length > 0
+      : propriete === 'timelines' ? Array.isArray(valeur) && valeur.length > 0 && aUneAnimation(node)
       : propriete === 'reactions' ? Array.isArray(valeur) && !valeur.every((entree) => changeSeulementDeVariante(node, entree))
       : propriete === 'numberOfFixedChildren' ? typeof valeur === 'number' && valeur > 0
       : typeof valeur === 'string' && valeur !== 'NONE';
