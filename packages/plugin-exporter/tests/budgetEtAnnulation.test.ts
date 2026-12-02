@@ -176,6 +176,24 @@ for (const moment of ['page', 'compte'] as const) {
   });
 }
 
+test('P22 10.4e sans budget, l’annulation levée pendant la lecture des variants d’une pièce arrête l’analyse sans publication', async () => {
+  const jeton = { leve: false };
+  let leve = 0;
+  const dessin = monterUnHoteAvecPieces({ lireLesEnfants: (nom, rang) => { if (nom === 'B' && rang === 1 && leve++ === 0) jeton.leve = true; } });
+  oublierLIndexDuDocument();
+  const annonces: string[] = [];
+  try {
+    const resultat = await analyserLeComposant((texte) => { annonces.push(texte); }, { jeton });
+    assert.deepEqual(resultat, { etat: 'annulee' });
+    assert.equal(annonces.some((texte) => texte.startsWith('Écriture')), false);
+    // Le jeton levé n'a rien laissé dans la portée : l'analyse suivante, sans jeton, va au bout.
+    jeton.leve = false;
+    const suite = await analyserLeComposant(() => {}, { jeton });
+    assert.equal(suite.etat, 'complete');
+    assert.equal(suite.interne?.pourLaPublication.pieces.size, 1);
+  } finally { dessin.restaurer(); oublierLIndexDuDocument(); }
+});
+
 /** Un variant de 3 layers : lui, son texte et un cadre vide. */
 function variant(valeur: string) {
   return node('COMPONENT', `Variant=${valeur}`, [
