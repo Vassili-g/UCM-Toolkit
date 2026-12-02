@@ -40,6 +40,7 @@ import type {
   TextStyleUse,
 } from '@ucm-kit/core/format';
 import type { TokenResolver } from '../variables';
+import { retirerLesConstatsAbsents } from './localisation';
 import { effetsOmisDuCalque, extractEffectStyles } from './effectStyles';
 import type { EffectCarrier } from './effectStyles';
 import { avecArretAuxPieces, avecLeContenuCoupe, getAllNodes, sansLArretDe } from './exportableNodes';
@@ -53,7 +54,7 @@ import type { VariantTokenLeaves } from './extractVariantTokens';
 import { extractVariantTypography } from './extractVariantTypography';
 import { componentOwner, ownerComponentName } from './composedComponents';
 import { localisationsDe, partiesDe, phraseDe, pointDe, reporterLocalisations, sujetSansNode } from './localisation';
-import { champDuNoeud, respirerSiBesoin } from './porteeDAnalyse';
+import { enfantsDe, champDuNoeud, respirerSiBesoin } from './porteeDAnalyse';
 import { estUneInstanceExposee } from './propertySurface';
 import { donnees3dEtTemporellesNonPortees, grillesDesContraintes } from './unsupportedProperties';
 import { layoutConstraints } from './flexLayout';
@@ -240,17 +241,17 @@ function releverLesTextes(instance: SceneNode): Map<string, Record<string, strin
   return textes;
 }
 
-const sansI = (id: string) => id.replace(/^I/, '');
+/** Retire le préfixe I de l'identifiant d'une copie. */
+export const sansI = (id: string): string => id.replace(/^I/, '');
+
+/** Les renvois d'une liste et, sous eux, leurs renvois intérieurs. */
+export const aplatir = (renvois: readonly RenvoiDePiece[]): RenvoiDePiece[] => renvois.flatMap((renvoi) => [renvoi, ...aplatir(renvoi.pieces)]);
 
 /** L'identifiant, dans le maître de l'instance, du calque que l'instance copie ; absent quand ce n'est pas une copie directe. */
 function idDansLeMaitre(instance: SceneNode, noeud: SceneNode): string | undefined {
   const prefixe = `${sansI(instance.id)};`;
   const reste = sansI(noeud.id);
   return reste.startsWith(prefixe) ? reste.slice(prefixe.length) : undefined;
-}
-
-function enfantsDe(noeud: BaseNode): readonly SceneNode[] {
-  try { return 'children' in noeud ? champDuNoeud<readonly SceneNode[]>(noeud, 'children') ?? [] : []; } catch { return []; }
 }
 
 /**
@@ -503,7 +504,7 @@ async function releverUneOccurrence(
 ): Promise<RenvoiDePiece> {
   // Les noms d'icône d'une occurrence sont ceux du propriétaire de la pièce : ses règles, et celles de son exposant quand l'instance
   // est exposée. Les lire avec ceux de l'hôte nommerait autrement les slots de la vue que ceux de la variante citée.
-  const exposee = estUneInstanceExposee(instance, contexte.variant);
+  const exposee = estUneInstanceExposee(instance);
   const proprietaire = componentOwner(maitre);
   const iconNames: ReadonlySet<string> = new Set([
     ...(proprietaire ? contexte.nomsPropres.get(proprietaire.id) ?? [] : []),
@@ -536,6 +537,7 @@ async function releverUneOccurrence(
     const declareParLHote = point?.famille === 'imbriques' && point.calque !== undefined && contexte.nomsDeLHote.has(point.calque);
     return !declareParLHote && (!surLaRacine || point?.famille === 'non-exportes');
   }));
+  retirerLesConstatsAbsents(contexte.canal);
   const dependances = await couleursDesDependances(instance, contexte.resolver, composed, contexte.maitres);
   // Les constats de couleur passent au canal de l'hôte ; ils jugent aussi la largeur d'un contour que l'occurrence change.
   const constatsDeCouleur: string[] = [];

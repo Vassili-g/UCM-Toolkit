@@ -7,6 +7,8 @@ import test from 'node:test';
 import type { Constat } from '@ucm-kit/core/controles';
 import { sorteDuPointDeRegles } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import { mergePropDescriptions } from 'ucm-plugin-socle/src/composant/contract/mergePropDescriptions';
+import { pousserLaPieceSansRegles } from 'ucm-plugin-socle/src/composant/contract/imbriques';
+import { partiesDe } from 'ucm-plugin-socle/src/composant/contract/localisation';
 import { cibleCompacte, modeleDeRegles, reglesManquantes } from 'ucm-plugin-socle/src/composant/template/modele';
 import type { ContratLu } from 'ucm-plugin-socle/src/composant/template/modele';
 
@@ -59,6 +61,21 @@ test('les titres lus à la source sont ceux que le moteur écrit, et le lecteur 
   assert.ok(manqueDeUsage, 'la phrase de l’instruction absente se lit dans resultat.ts');
   assert.equal(sorteDuPointDeRegles(titreDeProp), 'prop-sans-propriete');
   assert.equal(sorteDuPointDeRegles(titreDeUsage), 'usage-absent');
+});
+
+test('les phrases avec une cible de prop et une pièce sans règles gardent leur sorte', () => {
+  const cibles: string[] = [];
+  mergePropDescriptions({}, null, { severity: { info: 'Une information.' } }, cibles, { composant: 'Alert', redigees: ['severity.info'] });
+  assert.equal(cibles.length, 1);
+  assert.match(cibles[0], /de « Alert ».*pour la cible « severity.info »/);
+  assert.equal(sorteDuPointDeRegles(cibles[0]), 'prop-sans-propriete');
+  const pieces: string[] = [];
+  pousserLaPieceSansRegles(pieces, { id: 'h', name: 'Alert' } as ComponentNode,
+    { id: 'p', name: '.Cellule', componentPropertyDefinitions: { Voir: { type: 'BOOLEAN', defaultValue: true } } } as unknown as ComponentNode,
+    false, ['pose']);
+  assert.equal(pieces.length, 1);
+  // Architect lit le titre (`faits.titre`), jamais la phrase compacte qui joint les trois parties.
+  assert.equal(sorteDuPointDeRegles(partiesDe(pieces).get(pieces[0])?.titre ?? ''), 'aucune-instance');
 });
 
 test('D13 : Alert, `severity` décrit les valeurs de `Type` : un seul C45 renommee, aucun C44 de la même règle', () => {

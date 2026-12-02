@@ -241,7 +241,7 @@ export type FeuilleDeCouleurs = {
 };
 
 /**
- * Décide les clés de toutes les couleurs de ces feuilles : celles d'un composant en 14.0, celles d'une entrée en 15.0.
+ * Décide les clés des couleurs de chaque propriétaire sur ses feuilles.
  *
  * Une entrée décide les siennes sur ses variantes et sur les renvois qui la citent, jamais sur les feuilles de son hôte : une
  * couleur de l'hôte ne cohabite pas avec celles de la pièce et ne peut donc pas allonger leurs clés (FORME-CONTRAT-15, §2.4).

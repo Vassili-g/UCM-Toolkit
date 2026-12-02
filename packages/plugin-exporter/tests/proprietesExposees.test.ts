@@ -9,7 +9,6 @@ import { oublierLIndexDuDocument } from 'ucm-plugin-socle/src/composant/contract
 import { dessinerLaboratoire, type DessinLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
 import { calqueDe, idDeCopie, instancier, poserUnCalque, poserUnePropriete } from '../../plugin-socle/tests/generateur/capacites';
 import { doubleDuDocument } from '../../plugin-socle/tests/generateur/double';
-import { ref } from '../../plugin-socle/tests/generateur/modele';
 import type { DocumentGenere } from '../../plugin-socle/tests/generateur/types';
 import { assemblerEnVerifiant, assemblerLeDocument } from './aides/documentDuBanc';
 import { refusDesPieces, resoudreSource } from '@ucm-kit/core/lecteurs';
@@ -38,7 +37,6 @@ async function analyser(doc: DocumentGenere) {
 function exposerDeuxFoisPartout(dessin: DessinLaboratoire = 'deux-expositions'): DocumentGenere {
   const doc = dessinerLaboratoire(dessin);
   instancier(doc, { id: 'pose-seconde-bis', parent: 'v-bis', maitre: 'cellule-0', name: '.Cellule', props: { isExposedInstance: true } });
-  (calqueDe(doc, 'v-bis').props.exposedInstances ??= []).push(ref('pose-seconde-bis'));
   if (dessin !== 'trois-niveaux') poserUnePropriete(doc, 'pose-seconde-bis', VOIR, false);
   return doc;
 }
@@ -153,10 +151,9 @@ test('le contrat publié porte la source des props exposées, sous la version 15
   for (const [cle, prop] of Object.entries(contrat.props) as Array<[string, object]>) assert.equal('source' in prop, cle !== 'configuration', cle);
 });
 
-test('l’ordre de l’arbre publié, pas celui de exposedInstances, désigne l’instance qui garde la clé', async () => {
+test('l’ordre de l’arbre publié désigne l’instance qui garde la clé, même si les données sont rangées autrement', async () => {
   const doc = exposerDeuxFoisPartout();
-  calqueDe(doc, 'v').props.exposedInstances.reverse();
-  calqueDe(doc, 'v-bis').props.exposedInstances.reverse();
+  doc.noeuds.reverse();
   const { interne } = await analyser(doc);
   assert.deepEqual(interne.props.voir.source?.slotPath, ['cellule']);
   assert.deepEqual(interne.props.cellule2Voir.source?.slotPath, ['cellule-2']);
@@ -213,9 +210,12 @@ test('une même instance garde sa clé quand son nom change et qu’aucune autre
 // Un `ComponentNode` de Figma ne porte pas `exposedInstances` (le champ est celui de `InstanceNode`), et la capture d'un vrai
 // document ne le rend sur aucun composant : le drapeau `isExposedInstance` de l'instance suffit (case 5.14).
 test('un variant sans exposedInstances publie les props de ses instances qui portent isExposedInstance', async () => {
-  const avecListe = (await analyser(dessinerLaboratoire('deux-expositions'))).contrat.props;
-  const sansListe = dessinerLaboratoire('deux-expositions');
-  for (const variant of ['v', 'v-bis']) if (sansListe.noeuds.some((n) => n.id === variant)) delete calqueDe(sansListe, variant).props.exposedInstances;
-  assert.ok(Object.keys(avecListe).length > 1, 'le laboratoire publie bien des props exposées');
-  assert.deepEqual((await analyser(sansListe)).contrat.props, avecListe);
+  const doc = dessinerLaboratoire('deux-expositions');
+  const double = doubleDuDocument(doc);
+  for (const variant of doc.noeuds.filter((n) => n.type === 'COMPONENT')) {
+    assert.equal('exposedInstances' in variant.props, false);
+    assert.equal('exposedInstances' in double.calque(variant.id), false);
+  }
+  const { contrat } = await analyser(doc);
+  assert.ok(Object.values(contrat.props).some((prop: any) => prop.source));
 });

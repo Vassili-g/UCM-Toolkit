@@ -18,14 +18,10 @@ import { avecArretAuxPieces, getAllNodes, sansLArretDe } from './exportableNodes
 import { variantesAtteintes } from './jugementDesCouleurs';
 import { localisationsDe, partiesDe, phraseDe, pointDe, pousserLocalise, sujetSansNode } from './localisation';
 import type { PointACorriger } from './localisation';
-import { champDuNoeud, collectionDeLaVariable, respirerSiBesoin } from './porteeDAnalyse';
+import { enfantsDe, champDuNoeud, collectionDeLaVariable, respirerSiBesoin } from './porteeDAnalyse';
 import type { PerteDeValeur, RenvoiDePiece } from './renvoisDesPieces';
 
 type Analyse = ResultatInterne;
-
-const enfantsDe = (noeud: BaseNode): readonly SceneNode[] => {
-  try { return 'children' in noeud ? champDuNoeud<readonly SceneNode[]>(noeud, 'children') ?? [] : []; } catch { return []; }
-};
 
 /** Les identifiants de variable que ce calque lie : ses liaisons, celles de ses peintures et celles de ses effets. */
 function variablesLiees(noeud: SceneNode): string[] {

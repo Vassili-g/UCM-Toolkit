@@ -24,6 +24,7 @@
  *
  * Ce que le lot laisse à d'autres : les règles de la pièce (5.6).
  */
+import { aplatir } from './renvoisDesPieces';
 import { toRef } from '@ucm-kit/core/format';
 import type {
   Contract,
@@ -118,9 +119,6 @@ function remplacerLesStyles<U extends { style: string }>(
   });
 }
 
-/** Les renvois d'une liste et, sous eux, leurs renvois intérieurs. */
-const aplatir = (renvois: readonly RenvoiDePiece[]): RenvoiDePiece[] => renvois.flatMap((renvoi) => [renvoi, ...aplatir(renvoi.pieces)]);
-
 /** Un propriétaire : l'hôte (`cle` absente) ou une pièce citée. */
 type Proprietaire = {
   cle?: string;
@@ -135,7 +133,7 @@ type Proprietaire = {
   conflitsDeRole: string[];
 };
 
-/** Les icônes d'une analyse en 15.0 : celles de la 14.0, puis celles des dépendances et des règles prêtées par l'exposant. */
+/** Les icônes du propriétaire, des dépendances et des règles prêtées par l'exposant. */
 function iconesDe(analyse: Analyse): { definitions: Record<string, IconDefinition>; calques: Record<string, string> } {
   const { icons, iconesEn15 } = analyse.pourLaPublication;
   return { definitions: { ...icons, ...iconesEn15.icons }, calques: iconesEn15.calques };
@@ -205,7 +203,7 @@ async function publierUnRenvoi(renvoi: RenvoiDePiece, contexte: Contexte): Promi
   };
 }
 
-/** L'échantillon 15.0 d'une variante : celui que la 14.0 relève, sur le parcours de ce propriétaire, plus les écarts de ses occurrences. */
+/** L'échantillon d'une variante sur le parcours du propriétaire, avec les écarts de ses occurrences. */
 async function echantillonDeLaVariante(
   analyse: Analyse,
   component: ComponentNode,

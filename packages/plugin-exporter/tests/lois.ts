@@ -31,6 +31,18 @@ import { constatsNonCouverts } from './aides/constatsDuDessin';
 import type { DocumentGenere } from '../../plugin-socle/tests/generateur/types';
 import type { Ecart } from '../../plugin-socle/tests/generateur/comparateur';
 
+/** Chaque entrée des registres désigne un message conservé par l'analyse. */
+export function verifierLesRegistresDesConstats(interne: {
+  warnings: readonly string[];
+  localisations: ReadonlyMap<string, unknown>;
+  parties: ReadonlyMap<string, unknown>;
+}): void {
+  const messages = new Set(interne.warnings);
+  for (const registre of [interne.localisations, interne.parties]) {
+    for (const message of registre.keys()) assert.ok(messages.has(message), `constat orphelin : ${message}`);
+  }
+}
+
 /** Les lois qui réclament le dessin, sous la forme que le banc peut réduire. Le kit garde la validation du JSON seul. */
 export function ecartsDesConstatsDuDessin(doc: DocumentGenere, contrat: Contrat): Ecart[] {
   const constats: Ecart[] = constatsNonCouverts(doc, contrat).map((c) => ({
@@ -513,7 +525,7 @@ function laTroncatureCiteSonNombreDeLignes(c: Contrat, ou: string): void {
 type Json = any;
 
 /** Les seules clés d'un renvoi : tout autre champ recopierait la description de sa variante. */
-const CLES_D_UN_RENVOI = new Set(['slotPath', 'nodeId', 'variant', 'values', 'view', 'tokens', 'strokes', 'pieces']);
+export const CLES_D_UN_RENVOI = new Set(['slotPath', 'nodeId', 'variant', 'values', 'view', 'tokens', 'strokes', 'pieces']);
 
 /**
  * Les champs de boîte qu'un slot de pièce fait autorité sur, y compris par leur absence. Même liste que `CHAMPS_DE_BOITE`, que le kit

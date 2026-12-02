@@ -137,7 +137,7 @@ export type PourLaPublication = {
   intent: ExtractedRules['intent'];
   /**
    * Les icônes et les props que la forme 15.0 ajoute à `icons` et à `props` : règles qui nomment une dépendance, règles que
-   * l'exposant prête à une pièce exposée, puis props de l'exposant sourcées vers elle. La 14.0 ne les lit pas (§2.8, §2.5).
+   * l'exposant prête à une pièce exposée, puis props de l'exposant sourcées vers elle (§2.8, §2.5).
    */
   iconesEn15: IconesEn15;
 };
@@ -895,7 +895,7 @@ async function calculerUnProprietaire(
       const calquesLus = new Set(extracted.iconLayers.map(({ figmaLayer }) => figmaLayer));
       const icons = mergeIconRules(props, extracted.iconLayers,
         rules.iconRules.filter(({ iconName }) => calquesLus.has(iconName) || !sousLesPieces.has(iconName)), warnings);
-      // La 14.0 s'arrête là. La forme 15.0 ajoute les règles qui nomment une dépendance et celles que l'exposant prête à la pièce.
+      // Les règles qui nomment une dépendance et celles que l'exposant prête à la pièce se relèvent séparément.
       const iconesEn15 = await releverLesIconesEn15({
         matrix,
         composed: avecArretAuxPieces(composed),

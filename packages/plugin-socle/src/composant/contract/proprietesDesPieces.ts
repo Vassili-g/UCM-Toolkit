@@ -16,6 +16,7 @@
  *
  * Tout reste interne tant que la liaison n'est pas posée sur la variante de la pièce.
  */
+import { aplatir } from './renvoisDesPieces';
 import { joindreNodeIds } from '@ucm-kit/core/lecteurs/navigateur';
 import type { ExtractedPropertyBinding } from '@ucm-kit/core/format';
 import type { VariantMatrix } from './componentTree';
@@ -55,8 +56,6 @@ export type ProprietaireDeProprietes = {
 const poser = (cible: Record<string, string | boolean>, cle: string, valeur: string | boolean) => {
   Object.defineProperty(cible, cle, { value: valeur, enumerable: true, writable: true, configurable: true });
 };
-
-const aplatir = (renvois: readonly RenvoiDePiece[]): RenvoiDePiece[] => renvois.flatMap((renvoi) => [renvoi, ...aplatir(renvoi.pieces)]);
 
 /** Pose `values` sur un renvoi, d'après l'analyse du propriétaire de la variante citée. */
 function poserLesValeurs(renvoi: RenvoiDePiece, piece: ProprietaireDeProprietes): void {

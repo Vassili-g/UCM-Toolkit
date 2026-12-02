@@ -35,16 +35,13 @@ test('seul propertySurface.ts lit isExposedInstance, et ses trois lecteurs l’a
   }
 });
 
-test('estUneInstanceExposee lit le drapeau de l’instance, puis la liste du variant, sans passer par un autre indice', () => {
-  const instance = (id: string, drapeau?: boolean) => ({ id, type: 'INSTANCE', ...(drapeau === undefined ? {} : { isExposedInstance: drapeau }) }) as unknown as SceneNode;
-  const variant = (liste: string[]) => ({ id: 'v', type: 'COMPONENT', exposedInstances: liste.map((id) => ({ id })) }) as unknown as ComponentNode;
-  assert.equal(estUneInstanceExposee(instance('a', true)), true, 'le drapeau suffit, sans variant');
-  assert.equal(estUneInstanceExposee(instance('a', false), variant([])), false);
-  assert.equal(estUneInstanceExposee(instance('a'), variant(['a'])), true, 'la liste du variant expose une instance sans drapeau');
-  assert.equal(estUneInstanceExposee(instance('b'), variant(['a'])), false);
-  assert.equal(estUneInstanceExposee(instance('a')), false, 'sans drapeau ni variant, l’instance n’est pas exposée');
+test('estUneInstanceExposee lit seulement le drapeau de l’instance', () => {
+  const instance = (drapeau?: boolean) => ({ id: 'a', type: 'INSTANCE', isExposedInstance: drapeau }) as unknown as SceneNode;
+  assert.equal(estUneInstanceExposee(instance(true)), true);
+  assert.equal(estUneInstanceExposee(instance(false)), false);
+  assert.equal(estUneInstanceExposee(instance()), false);
   const illisible = { id: 'c', type: 'INSTANCE', get isExposedInstance(): never { throw new Error('lecture refusée'); } } as unknown as SceneNode;
-  assert.equal(estUneInstanceExposee(illisible, variant([])), false, 'une lecture refusée ne rend pas l’instance exposée');
+  assert.equal(estUneInstanceExposee(illisible), false);
 });
 
 test('un jeu dont le nom commence par un espace n’est une pièce ni pour la composition, ni pour la file de l’analyse', async () => {

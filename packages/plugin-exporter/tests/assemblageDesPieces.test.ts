@@ -8,6 +8,7 @@
  * routage des icônes d'une dépendance (5.5), les règles des pièces (5.6) et les pertes (5.10) ne sont pas de ce lot : les contrats
  * qui les exigent (point 6, 7 ou 14 du §2.13) n'entrent pas dans les listes ci-dessous.
  */
+import { CLES_D_UN_RENVOI } from './lois';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { champsInvalidesDuContrat, refusDesPieces, valideurDeSchema } from '@ucm-kit/core/lecteurs';
@@ -95,7 +96,6 @@ test('une pièce à trois variantes dont l’hôte n’en pose qu’une publie l
 
 // ---- Critère de fin 2 : chaque occurrence renvoie à sa variante sans recopier sa description -----------------------------------
 
-const CLES_D_UN_RENVOI = new Set(['slotPath', 'nodeId', 'variant', 'values', 'view', 'tokens', 'strokes', 'pieces']);
 
 for (const dessin of DESSINS_SANS_ATTENTE) {
   test(`${dessin} : chaque renvoi cite une variante de son entrée et ne recopie rien d’elle`, async () => {
@@ -122,7 +122,7 @@ test('deux occurrences de la même pièce partagent une entrée et une vue ; l�
   assert.equal(premier.view, second.view, 'deux occurrences identiques partagent la vue exacte');
 });
 
-// ---- Critère 4 : la vue d'une occurrence est celle que la 14.0 relève d'une variante ----------------------------------------------
+// ---- Critère 4 : la vue d'une occurrence emploie les extracteurs d'une variante ----------------------------------------------
 
 /** La vue d'un renvoi, résolue dans les catalogues du contrat. */
 function vueDe(contrat: Contract, cle: string) {
@@ -317,7 +317,7 @@ test('les identifiants exacts des liaisons de l’hôte restent dans le contrat 
         const cle = contrat.propertyBindingDefinitions[liaison.definition];
         return `${cle.figmaPropName}|${cle.target}|${liaison.nodeId}${cle.nodeSuffix ?? ''}`;
       });
-      // La 15.0 ajoute les liaisons des pièces que la 14.0 ne publiait pas : elle contient toutes celles de la 14.0.
+      // L'assemblage conserve les liaisons publiées et joint celles des pièces.
       const exact15 = new Set(liaisonsExactes(contrat15, contrat15.variants[rang]));
       for (const exact of exact14) assert.ok(exact15.has(exact), `${dessin} variant ${rang} : ${exact}`);
       // Forme écrite à la main, indépendante de `joindreNodeIds` : I<instance de la pièce>;<liaison dans la pièce>.

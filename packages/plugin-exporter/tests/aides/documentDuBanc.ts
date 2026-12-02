@@ -3,18 +3,20 @@
  * servent : le même document passe par les mêmes mains.
  */
 import assert from 'node:assert/strict';
-import { analyserLeComposant, handleExportComponent } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
+import { handleExportComponent } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
 import { oublierLIndexDuDocument } from 'ucm-plugin-socle/src/composant/contract/composedComponents';
 import { assemblerEn15, type OptionsDAssemblage } from 'ucm-plugin-socle/src/composant/contract/assemblageDesPieces';
 import { publierLeContrat } from 'ucm-plugin-socle/src/composant/contract/publication';
 import { champsInvalidesDuContrat, refusDesPieces, valideurDeSchema } from '@ucm-kit/core/lecteurs';
 import { generer, tirerSpec } from '../../../plugin-socle/tests/generateur/generateur';
 import { doubleDuDocument } from '../../../plugin-socle/tests/generateur/double';
+import { analyserLeDessin } from '../../../plugin-socle/tests/generateur/analyse';
 import { calqueDe, poserUnCalque } from '../../../plugin-socle/tests/generateur/capacites';
 import type { ChildStructure } from '@ucm-kit/core/format';
 import { CONTRACT_VERSION } from '@ucm-kit/core/format';
 import type { RenvoiDePiece } from 'ucm-plugin-socle/src/composant/contract/renvoisDesPieces';
 import type { DocumentGenere } from '../../../plugin-socle/tests/generateur/types';
+import { verifierLesRegistresDesConstats } from '../lois';
 
 export type Anatomie = 'texte' | 'icone' | 'indicateur' | 'anneau' | 'separateur';
 
@@ -44,6 +46,7 @@ export async function exporterLeDocument(doc: DocumentGenere) {
   oublierLIndexDuDocument();
   try {
     const sortie = await handleExportComponent();
+    verifierLesRegistresDesConstats(sortie);
     return { double, sortie, contrat: JSON.parse(sortie.content) };
   } finally {
     (globalThis as { figma?: unknown }).figma = precedent;
@@ -51,33 +54,8 @@ export async function exporterLeDocument(doc: DocumentGenere) {
   }
 }
 
-/** Monte le double sur `globalThis.figma` le temps de `travail`, et rend l'état d'avant. */
-async function sousLeDouble<T>(doc: DocumentGenere, travail: () => Promise<T>): Promise<T> {
-  const precedent = (globalThis as { figma?: unknown }).figma;
-  (globalThis as { figma?: unknown }).figma = doubleDuDocument(doc).figma;
-  oublierLIndexDuDocument();
-  try {
-    return await travail();
-  } finally {
-    (globalThis as { figma?: unknown }).figma = precedent;
-    oublierLIndexDuDocument();
-  }
-}
-
-/** Analyse le document monté, et rend le résultat interne : une analyse incomplète lève. */
-async function analyser() {
-  const resultat = await analyserLeComposant(async () => {}, {});
-  if (resultat.etat !== 'complete' || !resultat.interne) throw new Error('analyse incomplète');
-  return { interne: resultat.interne, contrat: JSON.parse(resultat.export.content) };
-}
-
-/** Monte le double, analyse, et rend le résultat interne avec le contrat publié ; l'état d'avant est rendu. */
-export async function analyserLeDocument(doc: DocumentGenere) {
-  return sousLeDouble(doc, async () => {
-    const { interne, contrat } = await analyser();
-    return { interne, contrat };
-  });
-}
+/** Analyse le dessin par le montage commun du socle. */
+export const analyserLeDocument = (doc: DocumentGenere) => analyserLeDessin(doc);
 
 /**
  * Comme `analyserLeDocument`, avec le contrat 15.0 que l'assemblage range, relu comme un fichier, et la publication refaite après
@@ -85,8 +63,7 @@ export async function analyserLeDocument(doc: DocumentGenere) {
  * partagent la même identité d'export : sans option de jugement, ils sont égaux.
  */
 export async function assemblerLeDocument(doc: DocumentGenere, options?: OptionsDAssemblage) {
-  return sousLeDouble(doc, async () => {
-    const { interne, contrat } = await analyser();
+  return analyserLeDessin(doc, async ({ interne, contrat }) => {
     const { diagnostics: _diagnostics, coverage: _couverture, ...meta } = contrat.meta;
     const assemble = await assemblerEn15(interne, meta, options);
     const republie = JSON.parse((await publierLeContrat(interne, async () => {}, () => {})).content);

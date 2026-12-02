@@ -50,7 +50,11 @@ async function verifierDessin(dessin: DessinLaboratoire, doc: DocumentGenere, do
   const rendu = (demande: Partial<Occurrence> = {}, variant = 'v') => renduAttendu(doc, { variant, occurrence: { adresse: ['.Cellule#0'], ...demande } });
   const hover = () => rendu({ etat: 'Hover' });
   const couleur = (nom: string) => [jetonLaboratoire(nom)];
-  const source = (id: string) => double.calque(id).exposedInstances;
+  const source = (id: string): any[] => {
+    const noeud = double.calque(id);
+    if (noeud.type === 'INSTANCE') return noeud.exposedInstances ?? [];
+    return noeud.findAll((enfant: any) => enfant.type === 'INSTANCE' && enfant.isExposedInstance === true);
+  };
   switch (dessin) {
     case 'deux-tailles':
       assert.deepEqual(n('v').children.map((id) => n(id).name), ['.Cellule', '.Voile']);

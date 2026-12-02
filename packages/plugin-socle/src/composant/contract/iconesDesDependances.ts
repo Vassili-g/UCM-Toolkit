@@ -2,9 +2,8 @@
  * Les icônes qu'une règle `@icons` désigne parmi les dépendances d'un propriétaire, et celles qu'une pièce exposée reçoit de l'hôte
  * (forme 15.0, §2.8, §2.5, §2.2 ; F21, D3).
  *
- * La 14.0 ne décrit pas une icône devenue dépendance : `extractIconLayers` écarte les instances composées, et la règle reçoit
- * « aucun calque de ce nom ». Ce module relève ces calques à part, sur le parcours 15.0, et range le résultat dans un champ de
- * l'analyse (`iconesEn15`) que seul l'assemblage lit : `icons` et `props` de la 14.0 restent ce qu'ils étaient.
+ * `extractIconLayers` écarte les instances composées. Ce module relève les icônes dépendances sur le parcours du propriétaire
+ * et range leurs définitions et leurs props dans `iconesEn15`, que l'assemblage lit.
  *
  * Trois sources de règles, sans doublon : les règles du bloc du propriétaire qui nomment une dépendance, les règles que l'hôte
  * prête à une pièce exposée (qu'elles nomment un calque ordinaire ou une dépendance), et rien d'autre. Une pièce non exposée ne lit que
@@ -20,10 +19,10 @@ import type { PublishedNodePaths } from './extractLayout';
 import type { IconLayerSummary } from './extractIconLayers';
 import { mergeIconRules } from './mergeIconRules';
 import { normalizePropKey, normalizePropValue } from './parsers';
-import { champDuNoeud, respirerSiBesoin } from './porteeDAnalyse';
+import { enfantsDe, maitreDansLIndex, champDuNoeud, respirerSiBesoin } from './porteeDAnalyse';
 import type { IconRule } from './rulesModel';
 
-/** Les icônes et les props qu'une analyse range en plus de la 14.0. */
+/** Les icônes dépendances et les props des règles prêtées par l'exposant. */
 export type IconesEn15 = {
   /** Les définitions, par clé : celles des dépendances du propriétaire et celles que l'hôte prête à la pièce. */
   icons: Record<string, IconDefinition>;
@@ -36,16 +35,6 @@ export type IconesEn15 = {
 };
 
 export const sansIcones = (): IconesEn15 => ({ icons: {}, calques: {}, props: {}, empruntees: [] });
-
-async function maitreDe(noeud: SceneNode, maitres: ReadonlyMap<string, ComponentNode>): Promise<ComponentNode | null> {
-  const connu = maitres.get(noeud.id);
-  if (connu) return connu;
-  try { return await (noeud as InstanceNode).getMainComponentAsync(); } catch { return null; }
-}
-
-function enfantsDe(noeud: SceneNode): readonly SceneNode[] {
-  try { return 'children' in noeud ? champDuNoeud<readonly SceneNode[]>(noeud, 'children') ?? [] : []; } catch { return []; }
-}
 
 /** Le glyphe d'une dépendance : le composant de l'instance intérieure qu'une INSTANCE_SWAP pilote, sinon de la première instance. */
 async function glypheDe(dependance: SceneNode, composed: ComposedInstances, maitres: ReadonlyMap<string, ComponentNode>): Promise<string | undefined> {
@@ -60,7 +49,7 @@ async function glypheDe(dependance: SceneNode, composed: ComposedInstances, mait
   }
   const pilotee = instances.find((instance) => Boolean(champDuNoeud<SceneNode['componentPropertyReferences']>(instance, 'componentPropertyReferences')?.mainComponent));
   const choisie = pilotee ?? instances[0];
-  const maitre = choisie ? await maitreDe(choisie, maitres) : null;
+  const maitre = choisie ? await maitreDansLIndex(choisie, maitres) : null;
   const nom = maitre ? ownerComponentName(maitre) : '';
   return nom === '' ? undefined : nom;
 }
@@ -110,7 +99,7 @@ export async function extractDependencyIconLayers(
 }
 
 /**
- * Les définitions et les props des règles que la 14.0 ne décrit pas : les règles du bloc qui nomment une dépendance, et celles que
+ * Les définitions et les props des règles du bloc qui nomment une dépendance, et de celles que
  * l'hôte prête (`empruntees`), pour un calque ordinaire comme pour une dépendance. Une règle déjà décrite par `icons` n'est pas relue.
  */
 export async function releverLesIconesEn15(entrees: {
@@ -138,7 +127,7 @@ export async function releverLesIconesEn15(entrees: {
   const nomsDependance = new Set(dependances.map(({ figmaLayer }) => figmaLayer));
   const calques = [...entrees.calquesOrdinaires.filter(({ figmaLayer }) => noms.has(figmaLayer)), ...dependances.filter(({ figmaLayer }) => !nomsOrdinaires.has(figmaLayer))];
   const regles = retenues.filter(({ regle }) => nomsOrdinaires.has(regle.iconName) || nomsDependance.has(regle.iconName));
-  // Les messages de ces règles sont ceux de la 14.0 ou d'un autre propriétaire : cette lecture n'en émet aucun.
+  // Les messages de ces règles appartiennent au relevé des icônes ou à un autre propriétaire. Cette lecture n'en émet aucun.
   const props = { ...entrees.props };
   const icons = mergeIconRules(props, calques, regles.map(({ regle }) => regle), []);
   const sortie = sansIcones();

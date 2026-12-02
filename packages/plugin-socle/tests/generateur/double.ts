@@ -56,6 +56,7 @@ export function doubleDuDocument(doc: DocumentGenere) {
     const enfants = n.children.map(calque);
     const champs: Record<string, any> = { ...n.props, name: n.name };
     delete champs.segments;
+    if (n.type === 'COMPONENT') delete champs.exposedInstances;
     champs.boundVariables = avecLesPeinturesLiees(n.props);
     if (n.type === 'TEXT' || n.type === 'TEXT_PATH') {
       champs.getStyledTextSegments = (demandes: string[]) => (n.props.segments ?? []).map((p: any) => Object.fromEntries(['start', 'end', ...demandes].map((k) => [k, resoudre(p[k])])));
@@ -74,6 +75,7 @@ export function doubleDuDocument(doc: DocumentGenere) {
       },
     });
     for (const [cle, valeur] of Object.entries(n.props)) {
+      if (n.type === 'COMPONENT' && cle === 'exposedInstances') continue;
       if (!contientUneValeurFigma(valeur)) continue;
       let rendu: any;
       Object.defineProperty(champs, cle, { enumerable: true, configurable: true, get: () => (rendu ??= resoudre(valeur)) });
