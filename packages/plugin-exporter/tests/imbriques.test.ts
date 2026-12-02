@@ -11,11 +11,44 @@ import {
   pointsDesImbriques,
   releverLesImbriques,
   sousUnImbriqueSansRegles,
+  pousserLaPieceSansRegles,
 } from 'ucm-plugin-socle/src/composant/contract/imbriques';
 import type { ReleveDesImbriques } from 'ucm-plugin-socle/src/composant/contract/imbriques';
 import { node } from './aides/figmaFaux';
 import { extractContractPropertyModel } from 'ucm-plugin-socle/src/composant/contract/parsers';
 import { joindreLesCanaux } from 'ucm-plugin-socle/src/composant/analyse/resultat';
+import { partiesDe } from 'ucm-plugin-socle/src/composant/contract/localisation';
+import { monterUnHoteAvecPieces } from './aides/figmaFaux';
+import { analyserLeComposant } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
+
+test('chaque propriétaire interne sans règles reçoit son point et conserve toutes ses instances', async () => {
+  const montage = monterUnHoteAvecPieces({ ordre: ['A', 'A', 'B'] });
+  try {
+    const analyse = await analyserLeComposant(async () => {}, {});
+    assert.equal(analyse.etat, 'complete');
+    assert.ok(analyse.interne);
+    const points = [...analyse.interne.parties].filter(([, p]) => p.titre.includes('composant interne'));
+    assert.equal(points.length, 2);
+    for (const [nom, compte] of [['A', 2], ['B', 1]] as const) {
+      const [message, point] = points.find(([, p]) => p.titre.includes(`« .${nom} »`))!;
+      assert.equal(analyse.interne.localisations.get(message)?.length, compte);
+      assert.equal(point.impact.includes('réutiliser'), false);
+      assert.equal(analyse.interne.projectionWarnings.has(message), false);
+    }
+  } finally { montage.restaurer(); }
+});
+
+test('un axe interne à une seule valeur ne réclame pas de règles, les quatre autres types laissent un choix', () => {
+  const contenant = setDe('Contenant', {});
+  const canal: string[] = [];
+  pousserLaPieceSansRegles(canal, contenant as any, setDe('.SansChoix', { 'Property 1': variante(['Default']) }) as any, false, ['pose']);
+  assert.equal(canal.length, 0);
+  for (const type of ['BOOLEAN', 'TEXT', 'INSTANCE_SWAP', 'SLOT']) {
+    pousserLaPieceSansRegles(canal, contenant as any, setDe(`.${type}`, { Choix: { type, defaultValue: '' } }) as any, false, [type]);
+  }
+  assert.equal(canal.length, 4);
+  assert.equal([...partiesDe(canal).values()].every((p) => p.severite === 'danger'), true);
+});
 
 const variante = (options: string[]) => ({
   type: 'VARIANT', variantOptions: options, defaultValue: options[0],

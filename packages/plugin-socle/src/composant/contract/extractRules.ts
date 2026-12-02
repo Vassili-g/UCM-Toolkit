@@ -152,6 +152,8 @@ export type ExtractedRules = RulesResult & {
   orphelins?: number;
   /** Combien de règles `@prop` ou `@boolean` rédigées ont une cible vide : le contrat ne les range sous aucune propriété. */
   reglesSansCible?: number;
+  /** Les cibles rédigées des règles @prop, telles que le designer les a écrites. */
+  ciblesDeProps?: readonly string[];
 };
 
 /**
@@ -703,6 +705,7 @@ export async function extractRules(
     homonymes: [],
     orphelins,
     reglesSansCible,
+    ciblesDeProps: entries.filter((entry) => entry.tag === 'prop').map((entry) => entry.prop ?? ''),
   };
 }
 
@@ -718,6 +721,7 @@ export function sorteDuPointDeRegles(
   if (/^Règles d’usage : aucune règle @usage/.test(titre)) return 'usage-absent';
   if (/^Règle @prop « .* » : le composant n’a aucune propriété de variante/.test(titre)) return 'prop-sans-propriete';
   if (/aucune instance de cette page/.test(titre)) return 'aucune-instance';
+  if (/^Le composant interne « .* » du composant contenant « .* » n’a pas ses règles d’usage\.$/.test(titre)) return 'aucune-instance';
   if (/donc il ne documente aucun composant/.test(titre)) return /contient encore/.test(titre) ? 'orphelin-marque' : 'orphelin-vide';
   if (/instances écrivent/.test(titre)) return 'plusieurs-instances';
   if (/le même nom une fois les espaces, tirets et soulignés retirés/.test(titre)) return 'nom-compacte-double';

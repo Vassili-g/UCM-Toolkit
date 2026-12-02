@@ -23,7 +23,7 @@ import { calculerParTranches, champDuNoeud, respirerSiBesoin, ressourcesDesVaria
 import type { JetonDAnnulation } from '../contract/porteeDAnalyse';
 import { bilanDuBudget, bornerLesVariantsParTranches, creerBudgetDeLayers } from '../contract/budget';
 import type { BilanDeBudget, BudgetDeLayers } from '../contract/budget';
-import { estUnePieceInterne, pousserLesImbriques, releverLesImbriques } from '../contract/imbriques';
+import { estUnePieceInterne, pousserLaPieceSansRegles, pousserLesImbriques, releverLesImbriques } from '../contract/imbriques';
 import type { ReleveDesImbriques } from '../contract/imbriques';
 import { TAGS_D_INTENTION } from '../contract/rulesModel';
 import { extractStructure } from '../contract/extractStructure';
@@ -339,6 +339,31 @@ export async function calculerLAnalyse(
   routerLesIcones(exposants, pieces);
   await poserLesModesForces(hote, pieces);
   await poserLesEchantillonsDesPieces([hote, ...pieces.values()]);
+  const instancesDesPieces = new Map<string, Set<string>>();
+  for (const analyse of [hote, ...pieces.values()]) {
+    const { matrix, composed, mainByInstanceId } = analyse.pourLaPublication;
+    for (const { component } of matrix.variants) {
+      for (const noeud of getAllNodes(component, [], avecArretAuxPieces(composed))) {
+        if (noeud.type !== 'INSTANCE') continue;
+        const maitre = mainByInstanceId.get(noeud.id);
+        const proprietaire = maitre && componentOwner(maitre);
+        if (!proprietaire || !pieces.has(proprietaire.id)) continue;
+        const ids = instancesDesPieces.get(proprietaire.id) ?? new Set<string>();
+        ids.add(noeud.id);
+        instancesDesPieces.set(proprietaire.id, ids);
+      }
+    }
+  }
+  const pointsDesPieces: string[] = [];
+  for (const [id, piece] of pieces) {
+    pousserLaPieceSansRegles(pointsDesPieces, componentSet, piece.pourLaPublication.componentSet,
+      piece.rules.sectionFound, [...(instancesDesPieces.get(id) ?? [])]);
+  }
+  const premiereNote = hote.warnings.findIndex((message) => hote!.parties.get(message)?.severite !== 'danger');
+  hote.warnings.splice(premiereNote < 0 ? hote.warnings.length : premiereNote, 0, ...pointsDesPieces);
+  hote.parties = new Map([...hote.parties, ...partiesDe(pointsDesPieces)]);
+  hote.localisations = new Map([...hote.localisations, ...localisationsDe(pointsDesPieces)]);
+  hote.localisationsDeclarees = new Map([...hote.localisationsDeclarees, ...raisonsSansNode(pointsDesPieces)]);
   hote.couverture = couvertureDe(contexte.budget && bilanDuBudget(contexte.budget));
   return hote;
 }
@@ -771,7 +796,8 @@ async function calculerUnProprietaire(
 
       // La documentation issue des règles s'accroche aux props de même nature, et
       // aux états pour l'axe que `stateModel` publie à la place des props.
-      mergePropDescriptions(props, stateModel, rules.propDescriptions, warnings);
+      mergePropDescriptions(props, stateModel, rules.propDescriptions, warnings,
+        { composant: componentSet.name, redigees: rules.ciblesDeProps ?? [] });
       mergeBooleanDescriptions(props, rules.booleanDescriptions, warnings);
       mergeEnumDefaults(props, rules.enumDefaults, warnings);
       // Ces deux fusions ne portent que la documentation des règles.

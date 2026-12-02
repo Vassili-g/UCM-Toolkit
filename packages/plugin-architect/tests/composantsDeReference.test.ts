@@ -299,6 +299,7 @@ function button(texteClair = false): Monde {
 //         noir sur blanc dans chaque état, ce qui passe. Le test suivant les fait échouer pour le montrer.
 //   Aucun C42, C45 ni C19 : les règles de Button couvrent ses booléens propres `iconLeft`, `iconRight`, `label` et `@icons` pour les deux flèches. L'axe Size de la pièce non exposée ne fait pas partie de cette API.
 const ATTENDUS_DE_BUTTON: readonly Attendu[] = [
+  ['C44', 'bloquant', 'regles', 'moteur:C44:1sku8c5'],
   ['C83', 'verifier', 'variants', '.sizeWrapperButton:Size'],
   ['C53', 'info', 'contraste', '4 variants'],
   ['C50', 'info', 'contraste', 'fond-de-repli'],
@@ -306,6 +307,8 @@ const ATTENDUS_DE_BUTTON: readonly Attendu[] = [
 
 test('D15 : Button rend les constats que ses décisions attendent, et aucun C24', async () => {
   const constats = await analyser(button());
+  const reglesDuWrapper = constats.find((c) => c.code === 'C44');
+  assert.equal(/composant interne « ([^»]+) »/.exec(String(reglesDuWrapper?.faits.titre))?.[1], '.sizeWrapperButton');
   assert.deepEqual(lire(constats), trier(ATTENDUS_DE_BUTTON), JSON.stringify(constats.map(({ code, faits }) => ({ code, faits })), null, 2));
 });
 

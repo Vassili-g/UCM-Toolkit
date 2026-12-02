@@ -56,13 +56,17 @@ function mergeStateDescriptions(
 /**
  * Range chaque documentation `@prop` sur la prop enum ou l'état visé. Un nom
  * ou une valeur introuvable déclenche un warning précis (faute de frappe dans
- * une règle) sans jamais bloquer l'export.
+ * une règle) sans jamais bloquer l'export. Avec `cibles`, le warning nomme le
+ * composant et chaque cible rédigée de cette clé, telle que le designer l'a
+ * écrite (5.6) : une clé exacte de prop exposée, publiée dans `props`, n'en
+ * reçoit aucun.
  */
 export function mergePropDescriptions(
   props: Record<string, ContractProp>,
   stateModel: StateModel | null,
   propDescriptions: Record<string, Record<string, string>>,
   warnings: string[],
+  cibles?: { readonly composant: string; readonly redigees: readonly string[] },
 ): void {
   for (const [propName, valueDescriptions] of Object.entries(propDescriptions)) {
     if (stateModel && cleDeRegle(propName) === stateModel.axis) {
@@ -71,6 +75,18 @@ export function mergePropDescriptions(
     }
 
     const prop = propByName(props, cleDeRegle(propName));
+    const redigees = cibles?.redigees.filter((cible) => cleDeRegle(cible.slice(0, cible.indexOf('.'))) === cleDeRegle(propName)) ?? [];
+    if ((!prop || prop.type !== 'enum') && cibles && redigees.length > 0) {
+      for (const cible of redigees) {
+        pousserSansNode(warnings, `Règle @prop « ${propName} » de « ${cibles.composant} »`, {
+          famille: 'regles',
+          manque: `le composant n’a aucune propriété de variante pour la cible « ${cible} ».`,
+          impact: 'La documentation de cette règle n’entre pas dans le contrat.',
+          action: 'Dans le calque « prop », reprenez le nom et la valeur définis sur le composant, puis réexportez.',
+        });
+      }
+      continue;
+    }
     if (!prop || prop.type !== 'enum') {
       pousserSansNode(warnings, `Règle @prop « ${propName} »`, {
         famille: 'regles',
