@@ -1049,7 +1049,7 @@ une seule valeur restent dans les propriétés publiées.
 | Un composant publié la déclare, ou une de ses pièces la déclare | non, son point rouge nomme les propriétés offrant un choix | le contrat décrit ce composant à plat faute de règles |
 | Aucun imbriqué ne la revendique, ou le chemin ne se lit pas | non, un point rouge la nomme sans nommer son porteur | le template ne peut pas la rattacher |
 
-La 15.0 préparée attribue les règles de chaque pièce à son bloc ou au bloc de
+La 15.0 attribue les règles de chaque pièce à son bloc ou au bloc de
 l'hôte pour ses propriétés exposées
 ([FORMAT.md](../../docs/format/FORMAT.md#pièces-internes-150)).
 

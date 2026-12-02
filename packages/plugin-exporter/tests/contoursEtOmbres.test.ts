@@ -4,7 +4,7 @@
  * Un côté de contour lié à une variable se publie ; un côté non lié reçoit une perte qui nomme `strokeWeight`, sans largeur inventée. Une
  * ombre dont la couleur n'est pas liée reçoit une seule perte par style, au chemin de la couleur dans `effectStyles`, que la variante qui
  * l'emploie soit posée ou non. Chaque propriété que la table de couverture classe « perte » pour un contour ou une ombre produit la sienne.
- * La 14.0 que le moteur publie ne change pas : les propriétés que seule la 15.0 dit n'y entrent ni en diagnostic, ni en couverture.
+ * Les propriétés que seule la 15.0 dit n'entrent ni en diagnostic, ni en couverture.
  *
  * Les effets que le contrat n'écrit pas du tout (bruit, texture, flou progressif, verre, shader ; case 5.11d, ligne « effet » de la table)
  * reçoivent une perte par champ de l'API, le type d'effet nommé dans le message : sur le calque d'une variante, regroupée sur les

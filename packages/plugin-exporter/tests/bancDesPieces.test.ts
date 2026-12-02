@@ -2,7 +2,7 @@
  * Le banc des pièces, premier parcours : un composant généré sans pièce s'exporte, le kit résout chaque variant (`vueExacteDuVariant`),
  * et le comparateur rapproche cette vue du rendu que le modèle de vérité attend, sans contrat de référence.
  *
- * Borne : ce parcours juge le moteur 14.0 sur un composant sans pièce. Une occurrence se juge avec le sous-lot 1.10 ; son erreur d'adresse
+ * Borne : ce parcours juge le moteur sur un composant sans pièce. Une occurrence se juge avec le sous-lot 1.10 ; son erreur d'adresse
  * est testée dans `plugin-socle/tests/comparateurDuBanc.test.ts`.
  */
 import assert from 'node:assert/strict';

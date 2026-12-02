@@ -294,14 +294,19 @@ dimensions se lisent dans la vue exacte de chaque variante.
    cette entrée sur le slot de l'hôte, et chaque variante de l'hôte garde un
    renvoi par occurrence (`ContractVariant.pieces`). Une seconde instance exposée
    d'une même pièce donne à ses props une clé préfixée.
-2. **Un hôte à pièces ne porte plus ce que ses pièces portent.** Classe 3 : le
+2. `icons`, les props d'icône, `composes` et la couleur posés par une dépendance.
+   Classe 2, ajout : une règle `@icons` qui vise une dépendance publie dans `icons`
+   la définition de l'icône, des props synthétiques et un `composes` ; une couleur
+   posée au slot d'une dépendance entre dans `variants[].tokens`. La 14.0 ne
+   publiait ni l'un ni l'autre, y compris pour un composant sans pièce.
+3. **Un hôte à pièces ne porte plus ce que ses pièces portent.** Classe 3 : le
    slot de `.sizeWrapperButton` passe de `label` à `sizewrapperbutton` ;
    `icons`, `variants[].tokens` et `variants[].bindings` quittent la racine d'un
    hôte dont la pièce les porte (Button) ; un composant qui posait à plat les
    props, les couleurs et les dépendances d'une pièce n'en garde que les props
    qu'il expose, et ses dépendances sont celles de ses entrées. Au réexport,
    Button garde toutes ses clés de props.
-3. **`structure.sizes` disparaît du format.** Classe 4 : les dimensions se lisent
+4. **`structure.sizes` disparaît du format.** Classe 4 : les dimensions se lisent
    dans les vues exactes de chaque variante, résolues dans la pièce quand
    `source` y mène. `composes` absent à la racine ne dit plus « aucune dépendance »
    pour un hôte à pièces. Un `contractPath` égal à `variants` ou à
@@ -319,8 +324,6 @@ La fenêtre de lecture porte la 14.0 et la 15.0. Le code de Button et de Groupe
 s'adapte à la recette (case 11.5 du plan de P22).
 
 **Ce qui ne change pas** : les champs de la 14.0 gardent leur nom et leur forme.
-Un contrat 15.0 sans pièce est celui de la 14.0, à `meta.contractVersion` près
-et sans `structure.sizes`.
 
 ---
 
