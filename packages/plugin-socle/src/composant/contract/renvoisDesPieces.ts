@@ -54,6 +54,7 @@ import { extractVariantTypography } from './extractVariantTypography';
 import { componentOwner, ownerComponentName } from './composedComponents';
 import { localisationsDe, partiesDe, phraseDe, pointDe, reporterLocalisations, sujetSansNode } from './localisation';
 import { champDuNoeud, respirerSiBesoin } from './porteeDAnalyse';
+import { estUneInstanceExposee } from './propertySurface';
 import { donnees3dEtTemporellesNonPortees, grillesDesContraintes } from './unsupportedProperties';
 import { layoutConstraints } from './flexLayout';
 import { signature } from './compactVariants';
@@ -162,6 +163,8 @@ type Contexte = {
   iconNames: ReadonlySet<string>;
   /** Les noms d'icône que les règles de chaque pièce déclarent, par identifiant de son propriétaire. */
   nomsPropres: ReadonlyMap<string, ReadonlySet<string>>;
+  /** Le variant du propriétaire qui pose l'instance lue : absent pour une occurrence copiée dans une autre. */
+  variant?: ComponentNode;
 };
 
 /** Les instances que l'instance expose, à toute profondeur. Une lecture refusée donne une liste vide. */
@@ -500,8 +503,7 @@ async function releverUneOccurrence(
 ): Promise<RenvoiDePiece> {
   // Les noms d'icône d'une occurrence sont ceux du propriétaire de la pièce : ses règles, et celles de son exposant quand l'instance
   // est exposée. Les lire avec ceux de l'hôte nommerait autrement les slots de la vue que ceux de la variante citée.
-  let exposee = false;
-  try { exposee = champDuNoeud<boolean | undefined>(instance, 'isExposedInstance') === true; } catch { exposee = false; }
+  const exposee = estUneInstanceExposee(instance, contexte.variant);
   const proprietaire = componentOwner(maitre);
   const iconNames: ReadonlySet<string> = new Set([
     ...(proprietaire ? contexte.nomsPropres.get(proprietaire.id) ?? [] : []),
@@ -538,7 +540,7 @@ async function releverUneOccurrence(
   // Les constats de couleur passent au canal de l'hôte ; ils jugent aussi la largeur d'un contour que l'occurrence change.
   const constatsDeCouleur: string[] = [];
   const feuille = joindreLesCouleursDesDependances(await getSlotTokens(instance, contexte.resolver, constatsDeCouleur, composed, contexte.iconNames), dependances.feuille);
-  const pieces = await releverLesSlots(instance, structure, chemins, { ...contexte, arret: composed });
+  const pieces = await releverLesSlots(instance, structure, chemins, { ...contexte, arret: composed, variant: undefined });
   // La vue de l'occurrence est une matrice d'un seul variant : les extracteurs d'une variante la lisent sans changer.
   const racine = instance as unknown as ComponentNode;
   const typographie = await extractVariantTypography({ axes: [], variants: [{ values: {}, component: racine }] }, new Map(), contexte.resolver, contexte.canal, composed, contexte.iconNames);
@@ -595,7 +597,7 @@ export async function releverLesRenvois(entrees: {
     await respirerSiBesoin();
     const structure = entrees.structures.get(variant);
     const chemins = entrees.chemins.get(variant);
-    renvois.set(variant, structure && chemins ? await releverLesSlots(variant, structure, chemins, contexte) : []);
+    renvois.set(variant, structure && chemins ? await releverLesSlots(variant, structure, chemins, { ...contexte, variant }) : []);
   }
   return renvois;
 }

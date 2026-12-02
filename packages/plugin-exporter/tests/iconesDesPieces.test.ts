@@ -12,10 +12,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { champsInvalidesDuContrat, refusDesPieces, valideurDeSchema } from '@ucm-kit/core/lecteurs';
-import type { Contract, PieceEntry, PieceReference } from '@ucm-kit/core/format';
+import type { Contract, IconDefinition, PieceEntry, PieceReference } from '@ucm-kit/core/format';
 import { CONTRACT_VERSION } from '@ucm-kit/core/format';
 import { ajouterUneRegleIcone, dessinerLaboratoire, type DessinLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
-import { calqueDe } from '../../plugin-socle/tests/generateur/capacites';
+import { calqueDe, instancier } from '../../plugin-socle/tests/generateur/capacites';
+import { ref } from '../../plugin-socle/tests/generateur/modele';
 import type { DocumentGenere } from '../../plugin-socle/tests/generateur/types';
 import { assemblerLeDocument as assemblerLeDocumentBrut } from './aides/documentDuBanc';
 
@@ -32,6 +33,39 @@ function estValide(contrat: Contract, message: string): void {
   assert.deepEqual(refusDesPieces(contrat), [], message);
   assert.deepEqual(champsInvalidesDuContrat(contrat), [], message);
 }
+
+/** Ce qui porte des props : l'hôte (la racine) ou l'entrée d'une pièce. */
+type Porteur = Pick<Contract, 'props' | 'icons' | 'variants'>;
+
+/** L'entrée de pièce dont une variante a cet identifiant. */
+function entreeDeLaVariante(contrat: Contract, nodeId: string): PieceEntry | undefined {
+  return Object.values(contrat.pieces ?? {}).find(({ variants }) => variants.some((variant) => variant.nodeId === nodeId));
+}
+
+/**
+ * La définition d'icône qu'une prop d'icône désigne : celle de son porteur quand elle est propre, sinon celle que sa `source` atteint
+ * en suivant les renvois de porteur en porteur. Vide quand aucune définition ne la décrit.
+ */
+function definitionDeLaProp(contrat: Contract, porteur: Porteur, cle: string): IconDefinition | undefined {
+  const prop = porteur.props?.[cle];
+  if (prop?.type !== 'icon') return undefined;
+  if (!prop.source) return Object.values(porteur.icons ?? {}).find((definition) => definition.runtimeProp === cle);
+  const { slotPath, prop: cleDeLaPiece } = prop.source;
+  const renvoi = porteur.variants.flatMap((variant) => variant.pieces ?? []).find((candidat) => JSON.stringify(candidat.slotPath) === JSON.stringify(slotPath));
+  const cible = renvoi && entreeDeLaVariante(contrat, renvoi.variant);
+  return cible ? definitionDeLaProp(contrat, cible, cleDeLaPiece) : undefined;
+}
+
+/** Les props d'icône, de l'hôte ou d'une pièce, qu'aucune définition d'icône ne décrit. */
+function iconesSansDefinition(contrat: Contract): string[] {
+  const porteurs: Array<[string, Porteur]> = [['hôte', contrat], ...Object.entries(contrat.pieces ?? {})];
+  return porteurs.flatMap(([nom, porteur]) => Object.entries(porteur.props ?? {})
+    .filter(([cle, prop]) => prop.type === 'icon' && !definitionDeLaProp(contrat, porteur, cle))
+    .map(([cle]) => `${nom}.${cle}`));
+}
+
+/** Les props d'icône de l'hôte, par clé. */
+const iconesDeLHote = (contrat: Contract) => Object.entries(contrat.props ?? {}).filter(([, prop]) => prop.type === 'icon');
 
 const cellule = (contrat: Contract): PieceEntry => (contrat.pieces as Record<string, PieceEntry>).Cellule;
 const references = (tokens: Record<string, unknown> = {}): string[] => Object.values(tokens).map(String);
@@ -164,10 +198,10 @@ test('une pièce non exposée lit la règle de son bloc, et la règle de l’hô
 
 // ---- Les icônes qu'une règle de l'hôte nomme dans une pièce exposée (§2.5, report de 5.3) --------------------------------------------
 
-/** Un hôte dont la pièce contient le calque `Cadre`, qu'une règle `@icons` de l'hôte nomme. */
-function regleDeLHote(dessin: DessinLaboratoire): DocumentGenere {
+/** Un hôte dont la pièce contient le calque `Cadre` (ou `calque`), qu'une règle `@icons` de l'hôte nomme. */
+function regleDeLHote(dessin: DessinLaboratoire, calque = 'Cadre'): DocumentGenere {
   const doc = dessinerLaboratoire(dessin);
-  ajouterUneRegleIcone(doc, 'Lanternon', 'Cadre');
+  ajouterUneRegleIcone(doc, 'Lanternon', calque);
   return doc;
 }
 
@@ -187,10 +221,92 @@ test('une règle de l’hôte qui nomme un calque d’une pièce exposée range 
   assert.deepEqual(vue(contrat15, piece.variants[0].view).icones?.cadre?.slotPath, ['icon'], 'le slot porte le nom d’une icône');
 });
 
-test('une règle de l’hôte ne touche pas une pièce non exposée', async () => {
-  const { contrat15 } = await assemblerLeDocument(regleDeLHote('boite'));
-  assert.equal(cellule(contrat15).icons?.cadre, undefined);
-  assert.equal(contrat15.icons?.cadre, undefined);
+test('une règle de l’hôte ne touche pas une pièce non exposée, et ne laisse aucune prop sans définition', async () => {
+  for (const [dessin, calque] of [['boite', 'Cadre'], ['non-expose', 'Motif']] as const) {
+    const doc = dessinerLaboratoire(dessin);
+    ajouterUneRegleIcone(doc, 'Lanternon', calque);
+    const { contrat15 } = await assemblerLeDocument(doc);
+    estValide(contrat15, dessin);
+    assert.equal(cellule(contrat15).icons?.cadre, undefined, dessin);
+    assert.equal(contrat15.icons?.cadre, undefined, dessin);
+    assert.deepEqual(iconesDeLHote(contrat15), [], `${dessin} : la pièce non exposée ne donne aucune prop d’icône à l’hôte`);
+    assert.deepEqual(iconesSansDefinition(contrat15), [], dessin);
+  }
+});
+
+test('le bloc d’une pièce qui nomme un calque de sa pièce exposée la lui prête, sans prop orpheline', async () => {
+  const doc = dessinerLaboratoire('trois-niveaux');
+  ajouterUneRegleIcone(doc, '.Cellule', 'Pastille');
+  const { contrat15 } = await assemblerLeDocument(doc);
+  estValide(contrat15, 'bloc de Cellule');
+  assert.deepEqual(iconesSansDefinition(contrat15), []);
+  assert.equal(contrat15.pieces?.Perle.icons?.pastille?.figmaName, 'Pastille', 'le calque vit dans Perle : Perle décrit l’icône');
+  assert.deepEqual(iconesDeLHote(contrat15), [], 'la règle du bloc de Cellule ne passe pas à l’hôte');
+});
+
+// ---- Une instance exposée a sa prop d'icône, à la clé de la règle des clés (§2.5) -----------------------------------------------
+
+test('une règle de l’hôte sur une pièce exposée à deux slots pose une prop par instance, aux clés de la surface', async () => {
+  const { contrat15 } = await assemblerLeDocument(regleDeLHote('deux-expositions'));
+  estValide(contrat15, 'deux expositions');
+  const icones = iconesDeLHote(contrat15);
+  assert.deepEqual(icones.map(([cle]) => cle), ['cadreName', 'cellule2CadreName']);
+  const voir = Object.entries(contrat15.props ?? {}).filter(([, prop]) => prop.source?.prop === 'voir');
+  assert.deepEqual(icones.map(([, prop]) => prop.source?.slotPath), voir.map(([, prop]) => prop.source?.slotPath), 'une prop par instance exposée, dans le même ordre');
+  for (const [, prop] of icones) assert.equal(prop.source?.prop, 'cadreName', 'la source garde la clé de la pièce');
+  assert.deepEqual(iconesSansDefinition(contrat15), []);
+});
+
+test('une pièce que deux propriétaires exposent donne à l’hôte une prop par chemin d’exposition', async () => {
+  const doc = dessinerLaboratoire('trois-niveaux');
+  ajouterUneRegleIcone(doc, 'Lanternon', 'Pastille');
+  instancier(doc, { id: 'pose-pastille', parent: 'v', maitre: 'pastille-0', name: '.Pastille', props: { isExposedInstance: true } });
+  (calqueDe(doc, 'v').props.exposedInstances ??= []).push(ref('pose-pastille'));
+  const { contrat15 } = await assemblerLeDocument(doc);
+  estValide(contrat15, 'deux exposants');
+  const icones = iconesDeLHote(contrat15);
+  assert.deepEqual(icones.map(([cle]) => cle), ['voirName', 'pastilleVoirName']);
+  assert.deepEqual(icones.map(([, prop]) => prop.source?.slotPath), [['cellule'], ['pastille']]);
+  assert.deepEqual(icones.map(([, prop]) => (prop as { visibilityProp?: string }).visibilityProp), ['voir', 'pastilleVoir']);
+  assert.deepEqual(iconesSansDefinition(contrat15), []);
+});
+
+// ---- Une pièce est exposée dès qu'une occurrence l'est, quel que soit l'ordre des variants (L6) ---------------------------------------
+
+for (const [nom, exposees] of [
+  ['les deux variants exposent la pièce', ['pose', 'pose-bis']],
+  ['seul le second variant l’expose', ['pose-bis']],
+  ['seul le premier variant l’expose', ['pose']],
+] as const) {
+  test(`${nom} : la pièce reçoit la règle de l’hôte`, async () => {
+    const doc = regleDeLHote('valeur-par-variant');
+    for (const [id, variant] of [['pose', 'v'], ['pose-bis', 'v-bis']] as const) {
+      const expose = (exposees as readonly string[]).includes(id);
+      calqueDe(doc, id).props.isExposedInstance = expose;
+      calqueDe(doc, variant).props.exposedInstances = expose ? [ref(id)] : [];
+    }
+    const { contrat15 } = await assemblerLeDocument(doc);
+    estValide(contrat15, nom);
+    assert.equal(cellule(contrat15).icons?.cadre?.figmaName, 'Cadre', 'la pièce décrit l’icône quel que soit le variant qui l’expose');
+    assert.equal(iconesDeLHote(contrat15).length, 1, 'l’hôte garde la prop de l’instance exposée');
+    assert.deepEqual(iconesSansDefinition(contrat15), []);
+  });
+}
+
+// ---- La règle de l'hôte suit la chaîne des instances exposées (R4) ----------------------------------------------------------------
+
+test('une règle de l’hôte atteint la pièce d’une pièce exposée, et chaque propriétaire de la chaîne source la prop', async () => {
+  const { contrat15 } = await assemblerLeDocument(regleDeLHote('trois-niveaux', 'Pastille'));
+  estValide(contrat15, 'trois niveaux');
+  const perle = contrat15.pieces?.Perle as PieceEntry;
+  assert.equal(perle.icons?.pastille?.runtimeProp, 'voirName', 'le calque vit dans Perle : Perle reçoit la règle de l’hôte');
+  assert.equal(contrat15.pieces?.Pastille.icons, undefined);
+  assert.equal(contrat15.pieces?.Cellule.icons, undefined);
+  const attendu = (slotPath: string[]) => ({ type: 'icon', policy: 'modifiable', visibilityProp: 'voir', source: { slotPath, prop: 'voirName' } });
+  assert.deepEqual(contrat15.pieces?.Pastille.props?.voirName, attendu(['perle']));
+  assert.deepEqual(contrat15.pieces?.Cellule.props?.voirName, attendu(['pastille']));
+  assert.deepEqual(contrat15.props?.voirName, attendu(['cellule']));
+  assert.deepEqual(iconesSansDefinition(contrat15), []);
 });
 
 // ---- Les noms d'icône d'une occurrence sont ceux du propriétaire de la pièce (report de 5.3) ------------------------------------------

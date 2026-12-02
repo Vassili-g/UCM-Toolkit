@@ -125,6 +125,15 @@ test('la perte d’un SLOT rempli se publie au renvoi de l’occurrence, et rend
       assert.equal(interne.warnings.includes(message), false, `${dessin} : le canal 14.0 ne reçoit pas la perte`);
       assert.equal(interne.projectionWarnings.has(message), false, dessin);
     }
+    // La perte se range à l'adresse du renvoi de l'occurrence, et dégrade la couverture portable ; un SLOT que l'hôte garde n'en a pas.
+    const deLOccurrence = contrat.meta.diagnostics.filter((d: any) => /\.pieces\[/.test(d.contractPath ?? ''));
+    assert.equal(contrat.meta.coverage.portable, 'partial', dessin);
+    if (dessin === 'slot-piece') {
+      assert.deepEqual(deLOccurrence.map((d: any) => [d.contractPath, d.message]), [['variants[0].pieces[0]', messages[0]]], 'la perte du SLOT rempli est au renvoi de v');
+    } else {
+      assert.deepEqual(deLOccurrence, [], 'le SLOT que l’hôte garde ne donne aucune perte de renvoi');
+      assert.deepEqual(messages, [], dessin);
+    }
   }
 });
 

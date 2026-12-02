@@ -10,6 +10,7 @@ import test from 'node:test';
 import {
   analyserLeComposant,
   handleExportComponent,
+  PublicationPartielleRefusee,
 } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
 import {
   BUDGET_DE_LAYERS_PAR_DEFAUT,
@@ -59,17 +60,38 @@ for (const [budget, couverture] of [
     const dessin = monterUnHoteAvecPieces();
     oublierLIndexDuDocument();
     try {
-      const resultat = await analyserLeComposant(() => {}, { budgetDeLayers: budget });
-      assert.equal(resultat.etat, couverture.etat);
-      assert.deepEqual(resultat.interne?.couverture, couverture);
-      const contrat = JSON.parse(resultat.export.content);
-      assert.equal(contrat.meta.contractVersion, CONTRACT_VERSION);
-      assert.equal(contrat.variants.length, 2);
-      // Les variants de la pièce que le budget a lus sont ceux de son entrée ; une pièce que le budget n'a pas atteinte n'a pas d'entrée.
-      const lues = contrat.pieces?.B?.variants.length;
+      // Une analyse partielle se lit sans publication : seul son résultat interne dit ce que le budget a admis.
+      const resultat = await analyserLeComposant(() => {}, { budgetDeLayers: budget, publier: false });
+      assert.equal(resultat.etat, 'calculee');
+      if (resultat.etat !== 'calculee') return;
+      assert.deepEqual(resultat.interne.couverture, couverture);
+      const lues = resultat.interne.pourLaPublication.pieces.get(dessin.pieces.get('B').id)?.pourLaPublication.extracted.variants.length;
+      // Les variants de la pièce que le budget a lus sont ceux de son analyse ; une pièce que le budget n'a pas atteinte n'en a pas.
       assert.equal(lues, budget === 10 ? 3 : budget === 7 ? 1 : undefined);
-      // Seule une analyse complète rend un contrat que le kit lit : un budget atteint laisse un renvoi sans variante lue.
-      if (couverture.etat === 'complete') assert.deepEqual(refusDesPieces(contrat), []);
+      // Seule une analyse complète se publie : le contrat de l'hôte cite alors des variantes toutes lues, que le kit accepte.
+      if (couverture.etat === 'complete') {
+        const publiee = await analyserLeComposant(() => {}, { budgetDeLayers: budget });
+        assert.equal(publiee.etat, 'complete');
+        if (publiee.etat !== 'complete') return;
+        const contrat = JSON.parse(publiee.export.content);
+        assert.equal(contrat.meta.contractVersion, CONTRACT_VERSION);
+        assert.equal(contrat.variants.length, 2);
+        assert.equal(contrat.pieces?.B?.variants.length, 3);
+        assert.deepEqual(refusDesPieces(contrat), []);
+      }
+    } finally { dessin.restaurer(); oublierLIndexDuDocument(); }
+  });
+}
+
+for (const budget of [7, 4]) {
+  test(`P22 10.4f-R : publier une analyse que le budget de ${budget} layers a arrêtée lève PublicationPartielleRefusee`, async () => {
+    const dessin = monterUnHoteAvecPieces();
+    oublierLIndexDuDocument();
+    try {
+      await assert.rejects(
+        () => analyserLeComposant(() => {}, { budgetDeLayers: budget }),
+        (erreur: Error) => erreur instanceof PublicationPartielleRefusee && erreur.name === 'PublicationPartielleRefusee' && /publier: false/.test(erreur.message),
+      );
     } finally { dessin.restaurer(); oublierLIndexDuDocument(); }
   });
 }
@@ -134,13 +156,13 @@ test('une référence de pièce hors du préfixe admis ne se lit pas en supplém
   const dessin = monterUnHoteAvecPieces({ referencePiece: 2 });
   oublierLIndexDuDocument();
   try {
-    const resultat = await analyserLeComposant(() => {}, { budgetDeLayers: 7 });
-    assert.equal(resultat.etat, 'partielle');
-    if (resultat.etat !== 'partielle') return;
-    const piece = resultat.interne!.pourLaPublication.pieces.get(dessin.pieces.get('B').id)!;
+    const resultat = await analyserLeComposant(() => {}, { budgetDeLayers: 7, publier: false });
+    assert.equal(resultat.etat, 'calculee');
+    if (resultat.etat !== 'calculee') return;
+    const piece = resultat.interne.pourLaPublication.pieces.get(dessin.pieces.get('B').id)!;
     assert.deepEqual(piece.pourLaPublication.extracted.variants.map((v) => v.figmaName), ['Choix=Un']);
     assert.deepEqual(piece.pourLaPublication.extracted.structure.children?.map((slot) => slot.figmaLayer), ['ContenuUn']);
-    assert.deepEqual(resultat.interne!.couverture, { etat: 'partielle', lus: 6, nonLus: 4 });
+    assert.deepEqual(resultat.interne.couverture, { etat: 'partielle', lus: 6, nonLus: 4 });
   } finally { dessin.restaurer(); oublierLIndexDuDocument(); }
 });
 
@@ -149,10 +171,10 @@ test('un compte de pièce refusé rend les layers non lus inconnus sans seconde 
   const dessin = monterUnHoteAvecPieces({ lireLesEnfants: (nom, rang) => { if (matrices === 2 && nom === 'B' && rang === 1) throw new Error('compte illisible'); } });
   oublierLIndexDuDocument();
   try {
-    const resultat = await analyserLeComposant((texte) => { if (texte === 'Lecture des variants…') matrices += 1; }, { budgetDeLayers: 7 });
-    assert.equal(resultat.etat, 'partielle');
-    if (resultat.etat !== 'partielle') return;
-    assert.deepEqual(resultat.interne?.couverture, { etat: 'partielle', lus: 6, nonLus: 'inconnu' });
+    const resultat = await analyserLeComposant((texte) => { if (texte === 'Lecture des variants…') matrices += 1; }, { budgetDeLayers: 7, publier: false });
+    assert.equal(resultat.etat, 'calculee');
+    if (resultat.etat !== 'calculee') return;
+    assert.deepEqual(resultat.interne.couverture, { etat: 'partielle', lus: 6, nonLus: 'inconnu' });
   } finally { dessin.restaurer(); oublierLIndexDuDocument(); }
 });
 
@@ -378,29 +400,24 @@ test('un budget dépassé arrête la lecture des variants et compte les layers l
   const restaurer = monterFigma();
   try {
     // 3 layers par variant : 7 en laissent lire deux, et deux restent, soit 6 layers.
-    const resultat = await analyserLeComposant(undefined, { budgetDeLayers: 7 });
-    assert.equal(resultat.etat, 'partielle');
-    if (resultat.etat !== 'partielle') return;
-    assert.equal(resultat.lus, 6);
-    assert.equal(resultat.nonLus, 6);
-    assert.deepEqual(resultat.interne?.couverture, { etat: 'partielle', lus: 6, nonLus: 6 });
-    assert.deepEqual(resultat.interne?.warnings, resultat.export.warnings);
-    const contrat = JSON.parse(resultat.export.content);
-    assert.equal(contrat.variants.length, 2);
+    const resultat = await analyserLeComposant(() => {}, { budgetDeLayers: 7, publier: false });
+    assert.equal(resultat.etat, 'calculee');
+    if (resultat.etat !== 'calculee') return;
+    assert.deepEqual(resultat.interne.couverture, { etat: 'partielle', lus: 6, nonLus: 6 });
+    assert.equal(resultat.interne.pourLaPublication.extracted.variants.length, 2);
     // Rien n'est inventé pour la partie non lue : aucun point ne nomme les variants C et D.
-    assert.ok(!resultat.export.warnings.some((message) => /Variant=[CD]/.test(message)));
+    assert.ok(!resultat.interne.warnings.some((message) => /Variant=[CD]/.test(message)));
   } finally { restaurer(); }
 });
 
 test('un budget plus petit que le variant de référence lit ce variant seul', async () => {
   const restaurer = monterFigma();
   try {
-    const resultat = await analyserLeComposant(undefined, { budgetDeLayers: 1 });
-    assert.equal(resultat.etat, 'partielle');
-    if (resultat.etat !== 'partielle') return;
-    assert.equal(resultat.lus, 3);
-    assert.equal(resultat.nonLus, 9);
-    assert.equal(JSON.parse(resultat.export.content).variants.length, 1);
+    const resultat = await analyserLeComposant(() => {}, { budgetDeLayers: 1, publier: false });
+    assert.equal(resultat.etat, 'calculee');
+    if (resultat.etat !== 'calculee') return;
+    assert.deepEqual(resultat.interne.couverture, { etat: 'partielle', lus: 3, nonLus: 9 });
+    assert.equal(resultat.interne.pourLaPublication.extracted.variants.length, 1);
   } finally { restaurer(); }
 });
 
@@ -411,12 +428,10 @@ test('un compte impossible des variants non lus se dit inconnu', async () => {
     const enfants = set.children[3].children;
     // Seul le décompte du budget voit Figma refuser le parcours de ce variant : le reste de l'analyse le lit.
     Object.defineProperty(set.children[3], 'children', { get() { if (new Error().stack?.includes('compterLesLayers')) throw new Error('illisible'); return enfants; } });
-    const resultat = await analyserLeComposant(undefined, { budgetDeLayers: 7 });
-    assert.equal(resultat.etat, 'partielle');
-    if (resultat.etat !== 'partielle') return;
-    assert.equal(resultat.lus, 6);
-    assert.equal(resultat.nonLus, 'inconnu');
-    assert.deepEqual(resultat.interne?.couverture, { etat: 'partielle', lus: 6, nonLus: 'inconnu' });
+    const resultat = await analyserLeComposant(() => {}, { budgetDeLayers: 7, publier: false });
+    assert.equal(resultat.etat, 'calculee');
+    if (resultat.etat !== 'calculee') return;
+    assert.deepEqual(resultat.interne.couverture, { etat: 'partielle', lus: 6, nonLus: 'inconnu' });
   } finally { restaurer(); }
 });
 

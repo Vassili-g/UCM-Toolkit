@@ -249,9 +249,9 @@ export async function extractStructure(
     ? { component: referenceComponent, layoutNode: layoutNodeOf(referenceComponent) }
     : null;
 
-  // L'inventaire des icônes précède les slots : il couvre toute la matrice, pièces comprises, là où le layout ne décrit que le
-  // variant de référence. C'est lui qui relève
-  // les icônes que ce variant ne contient pas, et qui nomme leur slot.
+  // L'inventaire des icônes précède les slots : il couvre toute la matrice, là où le layout ne décrit que le variant de référence.
+  // C'est lui qui relève les icônes que ce variant ne contient pas, et qui nomme leur slot. Il s'arrête aux pièces : leurs calques
+  // se lisent dans l'analyse de leur propriétaire, avec les règles que l'exposant lui prête.
   etape('structure.icones');
   const iconLayers = await extractIconLayers(
     matrix,
@@ -259,7 +259,7 @@ export async function extractStructure(
     iconNames,
     resolver,
     warnings,
-    composedComplet,
+    composed,
   );
   const targetedLayers = new Set(iconLayers.map((layer) => layer.figmaLayer));
 
@@ -352,7 +352,7 @@ export async function extractStructure(
     composed: composedComplet,
     maitres,
     resolver,
-    iconNames: targetedLayers,
+    iconNames: iconTargets,
     nomsPropres,
   });
   etape('structure.effets');
