@@ -150,7 +150,7 @@ Le composant qui pose une dépendance publie la couleur qu'il donne à son dessi
 
 Le lecteur cherche le renvoi au `slotPath` du slot et la variante V par `renvoi.variant`. Sans changement d'axes ni d'état, il lit ce renvoi complet. Un réglage d'axe exposé remplace la coordonnée de V. Les autres axes gardent cette coordonnée. L'état choisi par le code remplace seulement l'axe de `stateModel`. Le contrat ne commande aucun événement.
 
-Une propriété exposée porte `source`, avec un `slotPath` relatif au propriétaire et la clé publique `prop` de la cible. Une source vers `composes` porte aussi `component`. Le lecteur reprend le chemin depuis chaque propriétaire successif. Il garde les couples propriétaire et propriété visités pour refuser une boucle. Une dépendance se lit avec son contrat autonome disponible. Une source absente ou une dépendance indisponible reste non résolue.
+Une propriété exposée porte `source`, avec un `slotPath` relatif au propriétaire et la clé publique `prop` de la cible. Une source vers `composes` porte aussi `component`. Une pièce exposée présente aussi les props de ses propres instances exposées, sur autant de niveaux que Figma en montre. Chaque niveau vise la prop publique de sa pièce immédiate. Le lecteur reprend le chemin depuis chaque propriétaire successif. Il garde les couples propriétaire et propriété visités pour refuser une boucle. Une dépendance se lit avec son contrat autonome disponible. Une source absente ou une dépendance indisponible reste non résolue.
 
 Le lecteur cherche toutes les variantes aux coordonnées demandées. Une sélection vide ou multiple reste non résolue. Deux variantes au même rendu ne justifient aucun choix arbitraire.
 
@@ -585,6 +585,9 @@ lettres d'un texte. D'où les trois propriétés CSS d'une ombre portée.
 Le moteur n'écrit ni le bruit, ni la texture, ni le verre, ni un shader, ni le
 flou progressif, ni une ombre hors du mode de fusion « Normal » ou visible
 derrière un calque transparent. Chacun avertit, et le style se publie sans lui.
+En 15.0, un effet que le moteur n'écrit pas du tout donne une perte par champ de
+l'API qu'il porte, avec le type de l'effet nommé. Un effet masqué ne se rend
+pas et n'avertit pas.
 Un calque dont les effets ne viennent d'aucun effect style avertit et ne publie
 aucun usage.
 

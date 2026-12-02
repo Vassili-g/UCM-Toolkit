@@ -40,7 +40,7 @@ import type {
   TextStyleUse,
 } from '@ucm-kit/core/format';
 import type { TokenResolver } from '../variables';
-import { extractEffectStyles } from './effectStyles';
+import { effetsOmisDuCalque, extractEffectStyles } from './effectStyles';
 import type { EffectCarrier } from './effectStyles';
 import { avecArretAuxPieces, avecLeContenuCoupe, getAllNodes, sansLArretDe } from './exportableNodes';
 import type { ComposedInstances } from './exportableNodes';
@@ -78,6 +78,8 @@ export type PerteDeRenvoi = {
 export type PerteDeValeur = {
   /** La propriété de l'API Figma qui manque : `strokeWeight` ou `explicitVariableModes`. */
   propriete: string;
+  /** Le type d'effet de Figma que la propriété décrit (`NOISE`), pour un effet que le contrat n'écrit pas. */
+  effet?: string;
   nodeId: string;
   /** Le nom du calque qui porte la valeur. */
   calque: string;
@@ -363,6 +365,38 @@ function perteDEchelle(instance: SceneNode, maitre: ComponentNode): PerteDeValeu
   return [{ propriete: 'scaleFactor', nodeId: instance.id, calque: instance.name, slotPath: [] }];
 }
 
+/**
+ * Les effets que le contrat n'écrit pas (bruit, texture, flou progressif, verre, shader) que l'occurrence ajoute ou change sur un calque,
+ * par rapport au calque qu'elle copie dans la variante citée (§2.14, lot 5.11d). Un effet que l'occurrence garde tel quel est celui de
+ * la variante : sa perte est celle de la variante. Une perte par champ de chaque effet que l'occurrence change.
+ */
+async function pertesDEffet(
+  instance: SceneNode,
+  maitre: ComponentNode,
+  porteurs: readonly EffectCarrier[],
+  chemins: PublishedNodePaths,
+): Promise<PerteDeValeur[]> {
+  const pertes: PerteDeValeur[] = [];
+  for (const { node } of porteurs) {
+    const propres = effetsOmisDuCalque(node);
+    if (propres.length === 0) continue;
+    const idDuMaitre = node.id === instance.id ? undefined : idDansLeMaitre(instance, node);
+    const original = node.id === instance.id ? maitre : idDuMaitre === undefined ? null : await figma.getNodeByIdAsync(idDuMaitre).catch(() => null);
+    const heritees = new Set(original ? effetsOmisDuCalque(original as SceneNode).map(({ signature }) => signature) : []);
+    const slotPath = chemins.get(node.id);
+    const dits = new Set<string>();
+    for (const { omis: { type, proprietes }, signature } of propres) {
+      if (heritees.has(signature)) continue;
+      for (const propriete of proprietes) {
+        if (dits.has(`${type}|${propriete}`)) continue;
+        dits.add(`${type}|${propriete}`);
+        pertes.push({ propriete, effet: type, nodeId: node.id, calque: node.name, ...(slotPath ? { slotPath } : {}) });
+      }
+    }
+  }
+  return pertes;
+}
+
 /** Les slots `piece` d'une structure 15.0 avec leur chemin, dans l'ordre de l'arbre. */
 function slotsDePiece(
   enfants: readonly ChildStructure[],
@@ -469,7 +503,7 @@ async function releverUneOccurrence(
   const racine = instance as unknown as ComponentNode;
   const typographie = await extractVariantTypography({ axes: [], variants: [{ values: {}, component: racine }] }, new Map(), contexte.resolver, contexte.canal, composed, contexte.iconNames);
   const effets = await extractEffectStyles(new Map([[racine, porteurs]]), contexte.resolver, contexte.canal);
-  const pertesDeValeur = [...await pertesDeContour(instance, maitre, constatsDeCouleur, composed, chemins), ...perteDEchelle(instance, maitre)];
+  const pertesDeValeur = [...await pertesDeContour(instance, maitre, constatsDeCouleur, composed, chemins), ...perteDEchelle(instance, maitre), ...await pertesDEffet(instance, maitre, porteurs, chemins)];
   contexte.canal.push(...constatsDeCouleur);
   reporterLocalisations(constatsDeCouleur, contexte.canal);
   return {

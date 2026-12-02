@@ -117,7 +117,15 @@ export type PointACorriger = {
   readonly conflitDeRole?: string;
   /** Le nom Figma du style d'effets dont une ombre n'a pas de couleur liée : la 15.0 publie cette perte au chemin de la couleur dans `effectStyles`. */
   readonly styleDEffetsSansCouleur?: string;
+  /**
+   * Les effets que le contrat n'écrit pas du tout (bruit, texture, flou progressif, verre, shader), avec les champs de l'API que
+   * chacun porte. La forme 15.0 publie une perte par champ (`pertesDesPieces.ts`), à l'adresse des calques que le message localise.
+   */
+  readonly effetsOmis?: readonly EffetOmis[];
 };
+
+/** Un effet que le contrat n'écrit pas : son type dans l'API de Figma, et les champs qu'il porte. */
+export type EffetOmis = { readonly type: string; readonly proprietes: readonly string[] };
 
 /** Ce qu'un site d'émission écrit ; le titre s'y compose du sujet et du manque. */
 export type Constat = {
@@ -136,6 +144,7 @@ export type Constat = {
   readonly propriete?: string;
   readonly conflitDeRole?: string;
   readonly styleDEffetsSansCouleur?: string;
+  readonly effetsOmis?: readonly EffetOmis[];
 };
 
 /** La phrase compacte, dérivée des parties. Unique autorité sur cette jonction. */
@@ -321,6 +330,7 @@ export function pointDe(sujetTexte: string, constat: Constat): PointACorriger {
     ...(constat.propriete ? { propriete: constat.propriete } : {}),
     ...(constat.conflitDeRole ? { conflitDeRole: constat.conflitDeRole } : {}),
     ...(constat.styleDEffetsSansCouleur ? { styleDEffetsSansCouleur: constat.styleDEffetsSansCouleur } : {}),
+    ...(constat.effetsOmis && constat.effetsOmis.length > 0 ? { effetsOmis: constat.effetsOmis } : {}),
   };
 }
 

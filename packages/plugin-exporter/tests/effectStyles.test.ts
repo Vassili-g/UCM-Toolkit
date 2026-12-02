@@ -11,7 +11,7 @@ import { racineAvec, alias, resolverFor, findAllOn } from './aides/nodesLitterau
 import { extractLayout } from 'ucm-plugin-socle/src/composant/contract/extractLayout';
 import { extractEffectStyles } from 'ucm-plugin-socle/src/composant/contract/effectStyles';
 import type { EffectCarrier } from 'ucm-plugin-socle/src/composant/contract/effectStyles';
-import { localisationsDe } from 'ucm-plugin-socle/src/composant/contract/localisation';
+import { localisationsDe, partiesDe } from 'ucm-plugin-socle/src/composant/contract/localisation';
 
 const TOKENS = {
   encre: 'shadow.color',
@@ -333,4 +333,75 @@ test('le message d’un calque sans style garde sa cible', async () => {
   const carte = calque('Card', [ombre()]);
   await extraire([{ node: carte, slotPath: ['card'] }], chargeur(FOCUS), warnings);
   assert.deepEqual(localisationsDe(warnings).get(warnings[0]), [carte.id]);
+});
+
+// ---- Les effets que le contrat n'écrit pas du tout (case 5.11d) ------------------------------------------------------------------------
+
+const FLOU_PROGRESSIF = {
+  type: 'BACKGROUND_BLUR', blurType: 'PROGRESSIVE', visible: true, radius: 8, startRadius: 0,
+  startOffset: { x: 0, y: 0 }, endOffset: { x: 1, y: 1 }, boundVariables: { radius: alias('flou') },
+};
+const BRUIT = { type: 'NOISE', noiseType: 'DUOTONE', visible: true, color: { r: 0, g: 0, b: 0, a: 1 }, secondaryColor: { r: 1, g: 1, b: 1, a: 1 }, blendMode: 'NORMAL', noiseSize: 2, density: 0.5 };
+const FLOU_NORMAL = { type: 'LAYER_BLUR', blurType: 'NORMAL', visible: true, radius: 8, boundVariables: { radius: alias('flou') } };
+
+/** Les effets que le contrat n'écrit pas, tels que le point de chaque message les porte. */
+const effetsOmisDes = (warnings: string[]) => warnings.flatMap((message) => partiesDe(warnings).get(message)?.effetsOmis ?? []);
+
+test('un flou progressif dans un style nomme blurType et ses paramètres ; un flou normal lié n’a aucun champ perdu', async () => {
+  const flous = style('S:flous', 'Blur/Mixed', [FLOU_NORMAL, FLOU_PROGRESSIF]);
+  const warnings: string[] = [];
+  const { effectStyles } = await extraire([{ node: calque('Card', flous.effects, 'S:flous'), slotPath: ['card'] }], chargeur(flous), warnings);
+  assert.deepEqual(effectStyles['blur.mixed'].effects, [{ type: 'layer-blur', blur: '{shadow.blur}' }]);
+  assert.deepEqual(effetsOmisDes(warnings), [{
+    type: 'BACKGROUND_BLUR',
+    proprietes: ['type', 'radius', 'blurType', 'startRadius', 'startOffset', 'endOffset', 'boundVariables'],
+  }]);
+});
+
+test('le bruit et la texture d’un style nomment chacun leurs champs, selon la forme du bruit', async () => {
+  const bruite = style('S:bruite', 'Fx/Grain', [BRUIT, { type: 'TEXTURE', visible: true, noiseSize: 2, radius: 4, clipToShape: true }]);
+  const warnings: string[] = [];
+  await extraire([{ node: calque('Card', bruite.effects, 'S:bruite'), slotPath: ['card'] }], chargeur(bruite), warnings);
+  // Les messages suivent l'ordre de CSS : le dernier effet de la liste de Figma se dit le premier.
+  assert.deepEqual(effetsOmisDes(warnings), [
+    { type: 'TEXTURE', proprietes: ['type', 'noiseSize', 'radius', 'clipToShape'] },
+    { type: 'NOISE', proprietes: ['type', 'color', 'blendMode', 'noiseSize', 'density', 'noiseType', 'secondaryColor'] },
+  ]);
+});
+
+test('le style d’effets omis se localise sur chaque calque qui l’emploie, même sans usage publié', async () => {
+  const bruite = style('S:bruite', 'Fx/Grain', [BRUIT]);
+  const warnings: string[] = [];
+  const carte = calque('Card', bruite.effects, 'S:bruite');
+  const badge = calque('Badge', bruite.effects, 'S:bruite');
+  const { usages, effectStyles } = await extraire([
+    { node: carte, slotPath: ['card'] },
+    { node: badge, slotPath: ['badge'] },
+  ], chargeur(bruite), warnings);
+  assert.deepEqual(usages, []);
+  assert.deepEqual(effectStyles, {});
+  assert.equal(warnings.length, 1);
+  assert.deepEqual(localisationsDe(warnings).get(warnings[0]), [carte.id, badge.id]);
+});
+
+test('un effet local que le contrat n’écrit pas garde son constat typé, avec le constat « aucun style »', async () => {
+  const warnings: string[] = [];
+  const carte = calque('Card', [BRUIT, FLOU_NORMAL]);
+  await extraire([{ node: carte, slotPath: ['card'] }], chargeur(FOCUS), warnings);
+  assert.equal(warnings.length, 2);
+  assert.match(warnings[0], /aucun style d’effets appliqué/);
+  assert.match(warnings[1], /^Layer « Card », effect : l’effet Noise n’est pas pris en charge\./);
+  assert.deepEqual(effetsOmisDes(warnings), [{ type: 'NOISE', proprietes: ['type', 'color', 'blendMode', 'noiseSize', 'density', 'noiseType', 'secondaryColor'] }]);
+  assert.deepEqual(localisationsDe(warnings).get(warnings[1]), [carte.id]);
+});
+
+test('un effet masqué, dans un style ou sur un calque, ne dit rien', async () => {
+  const masque = style('S:masque', 'Fx/Masque', [{ ...BRUIT, visible: false }, { ...FLOU_PROGRESSIF, visible: false }]);
+  const warnings: string[] = [];
+  const { effectStyles } = await extraire([
+    { node: calque('Card', masque.effects, 'S:masque'), slotPath: ['card'] },
+    { node: calque('Badge', masque.effects), slotPath: ['badge'] },
+  ], chargeur(masque), warnings);
+  assert.deepEqual(effectStyles, {});
+  assert.deepEqual(warnings, []);
 });
