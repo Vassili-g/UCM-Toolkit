@@ -64,6 +64,24 @@ règles](https://www.figma.com/community/file/1684536749543631522) depuis la
 Community, puis copiez ses trois maîtres sur la page de vos composants. Le
 [guide du kit](./KIT-DE-REGLES.md) détaille ce geste.
 
+**Une couleur changée sur un composant interne vaut pour tous ses états.**
+Dans un composant contenant, vous changez le fill d'une instance de composant
+interne. Le code garde cette couleur dans chaque état de l'instance : repos,
+survol, clic, désactivé.
+
+Figma ne fait pas toujours pareil. Quand l'instance passe à une variante dont
+le fill d'origine diffère, Figma retire votre couleur et remet celle de la
+variante. L'instance change alors de couleur au survol dans Figma, et le code
+garde la vôtre. UCM ne signale pas cet écart.
+
+Pour une couleur qui change selon l'état, ne changez pas le fill de l'instance
+dans le composant contenant. Dessinez une variante du composant interne pour
+chaque couleur voulue. Dans chaque variante du composant contenant, choisissez
+sur l'instance la variante qui porte la bonne couleur.
+
+Changer le fill dans le composant interne lui-même règle aussi le problème. La
+couleur change alors dans tous les composants qui l'utilisent.
+
 ## 3. Exporter
 
 Ajoutez-le depuis la Figma Community :
@@ -340,6 +358,7 @@ définition complète est écrite.
 | **Slot** | Un emplacement de l'arbre du composant, où se range un texte, une icône ou un composant imbriqué. [6. Structure](../format/FORMAT.md#6-structure) |
 | **Structure** | L'arbre des calques que le contrat publie, avec leur flux et leurs alignements. [6. Structure](../format/FORMAT.md#6-structure) |
 | **Vue** | La description exacte d'une variante, obtenue en suivant six renvois vers des catalogues partagés. Deux variantes identiques citent la même vue. [Sortie](../format/FORMAT.md#sortie) |
+| **Composant interne** | Un composant dont le nom commence par `.` ou `_`. Le contrat du composant contenant le décrit, sans contrat à part. [Pièces internes](../format/FORMAT.md#pièces-internes-150) |
 | **Composition** | Le fait qu'un composant en réutilise un autre. Le contrat cite la dépendance sans recopier son contenu. [Composition et dépendances](../format/FORMAT.md#composition-et-dépendances) |
 | **Parité** | La comparaison entre les props du contrat et l'API réelle du composant dans le code. [validations du MVP](../../VALIDATIONS-MVP.md) |
 | **Couverture portable** | Le champ qui dit si l'export a tout su décrire. `complete` : rien n'est perdu. `partial` : un message nomme le calque et la propriété concernés. [Métadonnées](../format/FORMAT.md#métadonnées) |
