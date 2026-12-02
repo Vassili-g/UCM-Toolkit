@@ -948,7 +948,7 @@ export type ContractDiagnostic = { /* … champs 14.0 … */ slotPath?: string[]
 
 La 15.0 relève de trois classes (F38).
 
-- Classe 2 : `pieces`, le slot `piece`, les renvois, les clés préfixées d'une seconde instance exposée et `slotPath` d'une perte regroupée. Un lecteur 14.0 qui les ignore rend le slot d'une pièce vide.
+- Classe 2 : `pieces`, le slot `piece`, les renvois, les clés préfixées d'une seconde instance exposée et `slotPath` d'une perte regroupée. Un lecteur 14.0 qui les ignore rend le slot d'une pièce vide. Aussi classe 2 : `icons`, les props d'icône, `composes` et la couleur posés par une dépendance (règle `@icons` ou slot d'une dépendance), y compris pour un composant sans pièce.
 - Classe 3 : le slot de `.sizeWrapperButton` passe de `label` à `sizewrapperbutton` ; `structure.sizes`, `icons`, `variants[].tokens` et `variants[].bindings` quittent la racine de Button ; Groupe perd `disabled`, `selected`, `position`, `bordGauche`, `bordDroit` et `iconLeft`, et son `composes`. Button garde toutes ses clés de props.
 - Classe 4 : `composes` absent à la racine ne dit plus « aucune dépendance » pour un hôte à pièces ; `structure.sizes` disparaît du format ; un `contractPath` égal à `variants` ou à `pieces.<P>.variants` vise toutes les variantes dont la vue contient le `slotPath` de la perte. Les dimensions se lisent dans les vues exactes, résolues dans la pièce quand `source` y mène.
 

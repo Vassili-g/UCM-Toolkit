@@ -24,4 +24,4 @@ conteneur que la vue exacte désigne.
 
 ## Preuve
 
-Relecture de chaque taille contre `structure.sizes`.
+Relecture de chaque taille contre la vue exacte de ses variants (14.0 : contre `structure.sizes`).

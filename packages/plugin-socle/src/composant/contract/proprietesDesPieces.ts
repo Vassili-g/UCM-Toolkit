@@ -14,7 +14,7 @@
  * son `figmaPath` dit le chemin complet. Une liaison que la variante citée ne redonne pas exactement reste aussi au propriétaire,
  * jamais perdue.
  *
- * Tout reste interne tant que le contrat publié est la 14.0 : `bindings` publie encore toutes les liaisons.
+ * Tout reste interne tant que la liaison n'est pas posée sur la variante de la pièce.
  */
 import { joindreNodeIds } from '@ucm-kit/core/lecteurs/navigateur';
 import type { ExtractedPropertyBinding } from '@ucm-kit/core/format';
@@ -25,7 +25,7 @@ import type { RenvoiDePiece } from './renvoisDesPieces';
 
 /** Une liaison que le propriétaire passe à la variante d'une pièce. */
 export type LiaisonDePiece = {
-  /** La liaison du propriétaire, telle que la 14.0 la publie. */
+  /** La liaison du propriétaire, telle que l'hôte la porte avant le partage. */
   liaison: ExtractedPropertyBinding;
   /** Le renvoi de l'instance exposée qui porte le calque. */
   renvoi: RenvoiDePiece;

@@ -1,7 +1,7 @@
 /**
  * Le double de Figma du banc : `handleExportComponent` lit un document généré, et le double sait dessiner ce que les pièces internes
  * demanderont (instances exposées, propriétés effectives, surcharges, slots, modes forcés, maîtres multiples, pages, recherches sous
- * une instance). L'export 14.0 n'emploie pas encore certaines capacités : l'API du double les prouve, pour que le moteur les trouve
+ * une instance). L'export n'emploie pas encore certaines capacités : l'API du double les prouve, pour que le moteur les trouve
  * le jour où il les lira.
  *
  * Borne : le double reste un modèle. Ces tests prouvent que le moteur s'accorde avec lui, pas qu'il copie Figma ; ce point se tranche
@@ -108,7 +108,7 @@ test('un composant généré sans pièce s’exporte et la sortie tient les lois
   }
 });
 
-test('un document riche en capacités s’exporte comme un composant sans pièce : le moteur 14.0 ne s’en sert pas', async () => {
+test('un document riche en capacités s’exporte comme un composant sans pièce : le moteur ne s’en sert pas', async () => {
   const doc = composant(['texte', 'icone']);
   troisNiveaux(doc);
   puce(doc);

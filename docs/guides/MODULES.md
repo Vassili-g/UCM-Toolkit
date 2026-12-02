@@ -117,8 +117,9 @@ après les motifs qu'elle excepte. Le second motif fait de même pour l'adaptate
 
 Les contrats de test sont dans
 [`packages/kit/fixtures/contrats/`](../../packages/kit/fixtures/contrats/) : un
-dossier par version, `11.0`, `12.0` et `13.0`, avec `Alert`, `Button`,
-`TileLink` et `StressTest`. Les tokens d'un repository sont dans
+dossier par version, `11.0`, `12.0` et `14.0`. Les 11.0 et 12.0 contiennent
+`Alert`, `Button`, `TileLink` et `StressTest` ; la 14.0 contient `Alert` et
+`Button`. Les tokens d'un repository sont dans
 `packages/kit/fixtures/tokens/origine/tokens.json`. Ces fixtures sont dans le
 dépôt, pas dans le paquet publié : hors du dépôt, copiez-en quelques-unes dans le
 dossier de tests du module.
@@ -127,7 +128,7 @@ dossier de tests du module.
 import { readFileSync } from "node:fs";
 import { trouverContrats, verdictDeVersion, vueExacteDuVariant } from "@ucm-kit/core/modules";
 
-for (const chemin of trouverContrats("fixtures/contrats/13.0")) {
+for (const chemin of trouverContrats("fixtures/contrats/14.0")) {
   const contrat = JSON.parse(readFileSync(chemin, "utf8"));
   if (verdictDeVersion(contrat.meta.contractVersion) !== "ok") continue;
   const vue = vueExacteDuVariant(contrat, contrat.variants[0]);

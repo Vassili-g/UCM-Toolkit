@@ -827,8 +827,8 @@ export async function extractLayout(
   // Le composant lui-même, quand un wrapper de layout s'intercale entre lui et
   // ses slots. C'est son comportement que le contrat publie.
   component: SceneNode = layoutNode,
-  // Faux quand un axe de tailles existe : `sizes` porte alors gap, paddings et
-  // radius, et `extractStructure` jette ceux-ci.
+  // Faux quand un axe de tailles existe : gap, paddings et radius ne se lisent
+  // pas sur ce wrapper, la vue exacte de chaque variante les porte.
   publishDimensions = true,
   // Reçoit les dépendances que l'arbre place réellement. `composes` s'en dérive
   // au lieu d'être scanné à part.
@@ -865,7 +865,7 @@ export async function extractLayout(
     : [null, null, null, [null, null] as [PaddingX | null, PaddingY | null], null];
   const [paddingX, paddingY] = paddings;
 
-  // Lus sur le composant même quand `sizes` porte les dimensions : la taille du
+  // Lus sur le composant même quand un axe de tailles porte les dimensions : la taille du
   // composant est la première décision de qui l'intègre, et `structure.sizing`
   // est toujours publié. L'opacité n'est pas une dimension de taille : elle
   // se lit elle aussi hors de `publishDimensions`.

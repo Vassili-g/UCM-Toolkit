@@ -118,7 +118,7 @@ export function paintPlacementsFromPaths(
  * il peut rester sur le set sélectionné pendant que le wrapper porte ses
  * propres axes. On retient donc les deux propriétaires possibles et on garde le
  * premier qui rend des dimensions. Élire le propriétaire sur le type du node
- * ferait disparaître `sizes` en silence dès que le wrapper n'a pas d'axe de
+ * ferait disparaître les dimensions en silence dès que le wrapper n'a pas d'axe de
  * tailles, alors que `props.size` continuerait d'annoncer ses valeurs au
  * consommateur.
  */
