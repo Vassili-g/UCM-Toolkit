@@ -82,6 +82,12 @@ const sansObjet = (proprietes: readonly string[], raison: string, classe: Classe
 const toutEnPerte = (types: readonly string[], ligne: Ligne214): Entree =>
   ({ types, proprietes: '*', classe: 'perte', ligne });
 
+/** Aucun type Figma n'est attribué à ces champs tant que les typages ne les exposent pas. */
+export const PROPRIETES_HORS_TYPAGES = {
+  transform3d: { classe: 'perte', ligne: 'prototype-et-3d', raison: 'absent des typages installés ; lecture à prouver dans Figma' },
+  scene3d: { classe: 'perte', ligne: 'prototype-et-3d', raison: 'absent des typages installés ; lecture à prouver dans Figma' },
+} as const;
+
 export const TABLE: readonly Entree[] = [
   // Types que le contrat ne rencontre pas.
   { types: TYPES_HORS_COMPOSANT, proprietes: '*', classe: 'sans-objet',
@@ -133,9 +139,12 @@ export const TABLE: readonly Entree[] = [
   'propriété d’éditeur ou donnée dérivée : le contrat visuel ne change pas', 'editeur'),
 
   // Prototype, animations : perte signalée si présents.
-  { types: 'noeuds', proprietes: ['reactions', 'overflowDirection', 'overlayPositionType', 'overlayBackground',
-    'overlayBackgroundInteraction', 'animations', 'animationStyles', 'manualKeyframeTracks', 'timelines',
+  { types: 'noeuds', proprietes: ['reactions', 'overflowDirection', 'animations', 'manualKeyframeTracks', 'timelines',
     'numberOfFixedChildren'], classe: 'prototype', ligne: 'prototype-et-3d' },
+  sansObjet(['overlayPositionType', 'overlayBackground', 'overlayBackgroundInteraction'],
+    'réglages du cadre ouvert en overlay par le prototype, sans effet sur le rendu du composant'),
+  sansObjet(['animationStyles'],
+    'instances de styles Motion, sans effet statique propre ; animations porte leurs keyframes effectives'),
 
   // Données dérivées.
   sansObjet(['absoluteTransform', 'absoluteBoundingBox', 'absoluteRenderBounds'],

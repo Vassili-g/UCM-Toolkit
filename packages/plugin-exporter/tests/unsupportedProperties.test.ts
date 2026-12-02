@@ -46,6 +46,30 @@ const frameParDefaut = (extra: Record<string, unknown> = {}) => ({
   ...extra,
 }) as unknown as SceneNode;
 
+test('les données 3D et temporelles absentes, nulles et vides n’avertissent pas', () => {
+  const vides: Record<string, unknown[]> = {
+    transform3d: [{}, []], scene3d: [{}],
+    animations: [{}, { fills: {}, strokes: { 0: { properties: {} } }, effects: { 0: { properties: {} } } }],
+    manualKeyframeTracks: [{}, { fills: {}, strokes: {}, effects: { 0: {} } }],
+    timelines: [[]], reactions: [[]], numberOfFixedChildren: [0], overflowDirection: ['NONE'],
+  };
+  assert.deepEqual(avertissementsDe(frameParDefaut()), []);
+  for (const [propriete, valeurs] of Object.entries(vides)) {
+    for (const valeur of [undefined, null, ...valeurs]) assert.deepEqual(avertissementsDe(frameParDefaut({ [propriete]: valeur })), [], propriete);
+  }
+});
+
+test('une donnée 3D ou temporelle illisible ne devient pas une valeur neutre', () => {
+  for (const propriete of ['transform3d', 'scene3d', 'animations', 'manualKeyframeTracks', 'timelines', 'reactions', 'numberOfFixedChildren', 'overflowDirection']) {
+    const node = frameParDefaut();
+    Object.defineProperty(node, propriete, { get() { throw new Error(`lecture refusée ${propriete}`); } });
+    const points = unsupportedPropertyWarnings(node);
+    assert.equal(points.length, 1, propriete);
+    assert.equal(points[0].propriete, propriete);
+    assert.match(phraseDe(points[0]), /illisible/);
+  }
+});
+
 /** Un calque texte aux valeurs par défaut, dimensionné en Hug sur les deux axes. */
 const texteParDefaut = (extra: Record<string, unknown> = {}) => ({
   type: 'TEXT',

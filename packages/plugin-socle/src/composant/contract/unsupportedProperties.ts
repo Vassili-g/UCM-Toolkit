@@ -86,6 +86,7 @@ type ProprieteNonPortee = {
   pourLesVariants?: PointACorriger;
   /** La propriété de l'API Figma que le constat nomme : la forme 15.0 la publie dans `figma.property`. */
   propriete?: string;
+  lectureRefusee?: true;
 };
 
 type ReglageDeContour = {
@@ -285,6 +286,9 @@ function proprietesNonPortees(node: SceneNode): ProprieteNonPortee[] {
   }
 
   relevees.push(...transformationsNonPortees(node, values));
+  for (const { propriete, champ, manque, geste, lectureRefusee } of donnees3dEtTemporellesNonPortees(node)) {
+    relevees.push({ propriete, champ, manque, geste, ...(lectureRefusee ? { lectureRefusee } : {}) });
+  }
   if (grillesDesContraintes(node)) {
     relevees.push({
       propriete: 'layoutGrids',
@@ -295,6 +299,73 @@ function proprietesNonPortees(node: SceneNode): ProprieteNonPortee[] {
   }
   relevees.push(...proprietesDeTexteNonPortees(node, values));
   return relevees;
+}
+
+/** Champs absents des typages installés ; leur lecture attend une preuve dans Figma. */
+interface Donnees3dDuNoeud {
+  transform3d?: unknown;
+  scene3d?: unknown;
+}
+
+/** Les propriétés dont une occurrence porte seulement l'écart à sa variante citée. */
+export const CHAMPS_3D_ET_TEMPORELS: readonly string[] = [
+  'transform3d', 'scene3d', 'animations', 'manualKeyframeTracks', 'timelines', 'reactions',
+  'numberOfFixedChildren', 'overflowDirection',
+];
+
+const REGLAGES_3D_ET_TEMPORELS: Readonly<Record<string, { champ: string; manque: string; geste: string }>> = {
+  transform3d: { champ: '3D transform', manque: 'la transformation 3D de ce layer, rendu à plat', geste: 'Retirez la transformation 3D si le rendu peut s’en passer' },
+  scene3d: { champ: '3D scene', manque: 'la scène 3D de ce layer, rendue sans profondeur', geste: 'Retirez la scène 3D si le rendu peut s’en passer' },
+  animations: { champ: 'Motion', manque: 'les animations de ce layer, rendu immobile', geste: 'Retirez les animations dans « Motion » si le rendu peut s’en passer' },
+  manualKeyframeTracks: { champ: 'Motion', manque: 'les keyframes manuelles de ce layer, rendu immobile', geste: 'Retirez les keyframes manuelles dans « Motion » si le rendu peut s’en passer' },
+  timelines: { champ: 'Motion', manque: 'les timelines de ce layer, rendu immobile', geste: 'Retirez les timelines dans « Motion » si le rendu peut s’en passer' },
+  reactions: { champ: 'Interactions', manque: 'les interactions de ce layer, rendu sans leur comportement', geste: 'Retirez les interactions dans « Prototype », « Interactions », si elles ne sont pas nécessaires' },
+  numberOfFixedChildren: { champ: 'Scroll behavior', manque: 'la position fixe des enfants de ce layer pendant le défilement', geste: 'Retirez la position fixe dans « Prototype », « Scroll behavior », si le rendu peut s’en passer' },
+  overflowDirection: { champ: 'Scroll behavior', manque: 'le défilement de ce layer, rendu sans défilement', geste: 'Choisissez « No scrolling » dans « Prototype », « Scroll behavior », si le rendu peut s’en passer' },
+};
+
+function estPresent(valeur: unknown): boolean {
+  return valeur !== undefined && valeur !== null
+    && (typeof valeur !== 'object' || Object.keys(valeur).length > 0);
+}
+
+function estIdentite3d(valeur: unknown): boolean {
+  return Array.isArray(valeur) && (valeur.length === 3 || valeur.length === 4)
+    && valeur.every((ligne, rang) => Array.isArray(ligne) && ligne.length === 4
+      && ligne.every((nombre, colonne) => nombre === (rang === colonne ? 1 : 0)));
+}
+
+/** Les conteneurs optionnels de Motion peuvent exister sans aucune liaison ni piste. */
+function contientUneLiaison(valeur: unknown): boolean {
+  if (valeur === null || valeur === undefined) return false;
+  return typeof valeur === 'object' ? Object.values(valeur).some(contientUneLiaison) : true;
+}
+
+type DonneeNonPortee = {
+  propriete: string; valeur?: unknown; champ: string; manque: string; geste: string; lectureRefusee?: true;
+};
+
+/** Les données omises présentes sur ce calque ; un getter refusé donne une perte de lecture, sans valeur inventée. */
+export function donnees3dEtTemporellesNonPortees(node: SceneNode): DonneeNonPortee[] {
+  return CHAMPS_3D_ET_TEMPORELS.flatMap<DonneeNonPortee>((propriete) => {
+    const reglage = REGLAGES_3D_ET_TEMPORELS[propriete];
+    let valeur: unknown;
+    try {
+      valeur = champDuNoeud(node as SceneNode & Donnees3dDuNoeud, propriete);
+    } catch {
+      return [{ propriete, lectureRefusee: true, champ: reglage.champ,
+        manque: `ce réglage de « ${reglage.champ} », illisible dans Figma`,
+        geste: `Vérifiez ce réglage de « ${reglage.champ} » dans Figma` }];
+    }
+    const active = propriete === 'transform3d' ? estPresent(valeur) && !estIdentite3d(valeur)
+      : propriete === 'scene3d' ? estPresent(valeur)
+      : propriete === 'animations' || propriete === 'manualKeyframeTracks' ? contientUneLiaison(valeur)
+      : propriete === 'timelines' || propriete === 'reactions' ? Array.isArray(valeur) && valeur.length > 0
+      : propriete === 'numberOfFixedChildren' ? typeof valeur === 'number' && valeur > 0
+      : typeof valeur === 'string' && valeur !== 'NONE';
+    if (!active) return [];
+    return [{ propriete, valeur, ...reglage, geste: `${reglage.geste}, ou signalez cette limite au mainteneur du plugin` }];
+  });
 }
 
 /**
@@ -513,16 +584,17 @@ function proprietesDeTexteNonPortees(
 export function unsupportedPropertyWarnings(
   node: SceneNode,
   racineDeVariant = false,
-): PointACorriger[] {
-  return proprietesNonPortees(node).map(({ champ, manque, geste, pourLesVariants, propriete }) => {
+): Array<PointACorriger & { lectureRefusee?: true }> {
+  return proprietesNonPortees(node).map(({ champ, manque, geste, pourLesVariants, propriete, lectureRefusee }) => {
     if (racineDeVariant && pourLesVariants) return propriete ? { ...pourLesVariants, propriete } : pourLesVariants;
-    return pointDe(sujet('Layer', node).texte, {
+    const point = pointDe(sujet('Layer', node).texte, {
       famille: 'non-exportes',
       ...(propriete ? { propriete } : {}),
       champ,
-      manque: 'ce réglage n’est pas pris en charge par l’export.',
+      manque: lectureRefusee ? 'ce réglage est illisible dans Figma.' : 'ce réglage n’est pas pris en charge par l’export.',
       impact: `Le développeur n’aura pas ${manque}.`,
       action: `${geste}, puis réexportez.`,
     });
+    return lectureRefusee ? { ...point, lectureRefusee } : point;
   });
 }
