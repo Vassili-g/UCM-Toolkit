@@ -516,8 +516,8 @@ type Json = any;
 const CLES_D_UN_RENVOI = new Set(['slotPath', 'nodeId', 'variant', 'values', 'view', 'tokens', 'strokes', 'pieces']);
 
 /**
- * Les champs de boîte qu'un slot de pièce fait autorité sur, y compris par leur absence. Même liste que `CHAMPS_DE_BOITE` du lecteur
- * du kit (`variant-views.mjs`, privée) : la loi la confronte à ce que le lecteur rend, elle ne la lui emprunte pas.
+ * Les champs de boîte qu'un slot de pièce fait autorité sur, y compris par leur absence. Même liste que `CHAMPS_DE_BOITE`, que le kit
+ * exporte (`@ucm-kit/core/lecteurs/navigateur`) : le test de `piecesInternes.test.ts` compare les deux listes, la loi ne l'emprunte pas.
  */
 const CHAMPS_DE_LA_BOITE = [
   'sizing', 'size', 'structuralSize', 'flexGrow', 'alignSelf', 'bounds', 'rotation', 'opacity', 'position', 'constraints', 'inset',
@@ -638,8 +638,26 @@ function laBoiteDuSlotFaitAutorite(c: Contrat, ou: string): void {
       juger(occurrence.resolution, `${ici} ${occurrence.slotPath.join('/')}`);
     }
   };
+  // Le lecteur écrase la racine par le slot : la loi juge aussi la racine publiée, avant toute résolution par le kit.
+  const jugerLaPublication = (renvois: Json[] | undefined, parent: Noeud | undefined, ici: string) => {
+    for (const renvoi of renvois ?? []) {
+      const slot = descendre(parent, renvoi.slotPath);
+      const racine = structureDeLaVue(c, renvoi.view);
+      const lieu = `${ici} ${renvoi.slotPath.join('/')}`;
+      assert.ok(slot && racine, `${lieu} : slot ou racine publiée non résolu`);
+      // FORMAT.md : la racine publiée ne réintroduit aucune borne, rotation ou opacité que le slot n'a pas. Ses autres champs de boîte
+      // (`sizing`, `size`…) restent à elle : le lecteur les écarte au profit de ceux du slot.
+      for (const champ of ['bounds', 'rotation', 'opacity']) {
+        if ((racine as Json)[champ] === undefined) continue;
+        assert.deepEqual((racine as Json)[champ], (slot as Json)[champ], `${lieu} : « ${champ} » de la racine publiée n'est pas celui du slot`);
+      }
+      jugerLaPublication(renvoi.pieces, racine, lieu);
+    }
+  };
   for (const [rang, variant] of ((c.variants ?? []) as Json[]).entries()) {
-    if (variant.pieces?.length) juger(resoudreVueDuVariant(c, variant), `${ou} : variants[${rang}]`);
+    if (!variant.pieces?.length) continue;
+    juger(resoudreVueDuVariant(c, variant), `${ou} : variants[${rang}]`);
+    jugerLaPublication(variant.pieces, structureDeLaVue(c, variant.view), `${ou} : variants[${rang}] (publié)`);
   }
 }
 
