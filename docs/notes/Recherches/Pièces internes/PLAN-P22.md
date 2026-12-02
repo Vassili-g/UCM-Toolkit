@@ -275,7 +275,7 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
   - Textes : conversation principale.
   - Commandes : `npm run test:paquet -- socle`, `npm run test:paquet -- exporter`.
   - Dépend de : 5.2, 5.4. Agent : `implementeur-exigeant`.
-- [ ] 5.11 Données de rendu et couverture de l'API de Figma (§2.14), en six sous-lots, un par appel.
+- [x] 5.11 Données de rendu et couverture de l'API de Figma (§2.14), en six sous-lots, un par appel.
   - Tests d'abord : la table de couverture du banc ; chaque propriété classée « perte » dans la table produit sa perte sur un double qui la porte.
   - Commandes : `npm run test:paquet -- socle`, `npm run test:paquet -- exporter`.
   - À vérifier contre le moteur, d'après le lot 1.12 : `visible`, `opacity` et `blendMode` d'une peinture unie, et `visible` d'un effet, d'une peinture ou d'une grille, sont classés en perte ; `transform3d` et `scene3d` manquent aux typages 1.138.0.
@@ -285,7 +285,7 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
   - [x] 5.11c Transformations et types de nœuds (658da260) : `relativeTransform` en miroir ou cisaillé, `scaleFactor` différent de 1, proportions d'une contrainte `scale`, `TEXT_PATH`, `TRANSFORM_GROUP`.
   - [x] 5.11d Effets : bruit, texture, flou progressif (`NoiseEffect`, `TextureEffect`, `blurType`), verre et shader. (b628b267)
   - [x] 5.11e Grilles : `layoutGrids` et contrainte d'enfant relative aux colonnes. (61e1c196)
-  - [ ] 5.11f Données 3D et temporelles : `transform3d`, `scene3d`, `animations`, `manualKeyframeTracks`, `timelines`, `reactions`, `numberOfFixedChildren`.
+  - [x] 5.11f Données 3D et temporelles : `transform3d`, `scene3d`, `animations`, `manualKeyframeTracks`, `timelines`, `reactions`, `numberOfFixedChildren`. (feb758aa)
 - [ ] 5.12 (attend 1.6). L'Exporter lit les champs que Figma dit surchargés pour une valeur imposée égale à celle de la variante citée. La case se détaille ou se retire après 1.6.
 - [ ] 5.8 Lois et test d'ensemble du moteur (F40).
   - Fichiers : `packages/plugin-exporter/tests/lois.ts`, `packages/plugin-exporter/tests/piecesInternes.test.ts` (nouveau, attentes explicites).
@@ -314,7 +314,7 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
 
 ## Étape 6. Création des règles d'usage
 
-- [ ] 6.1 « Créer les règles d'usage » pose le bloc de chaque pièce à propriétés à côté de son maître (F34).
+- [x] 6.1 « Créer les règles d'usage » pose le bloc de chaque pièce à propriétés à côté de son maître (F34). (f6656417)
   - Objectif : un bloc par pièce, sur sa page, avec `[À compléter]` par propriété, et le texte d'une règle `@prop` de l'hôte de même clé exacte repris.
   - Fichiers : `packages/plugin-socle/src/composant/template/` (`modele.ts`, `sources.ts`, `ecriture.ts`), Architect `regles.ts`, catalogues de textes.
   - Invariants changés : `packages/plugin-exporter/invariants/ecriture-dans-le-document.md` (« Ce que la création écrit se défait d'un geste » devient vrai pour plusieurs conteneurs, ou la création s'arrête à l'hôte et propose les pièces une à une).
