@@ -355,11 +355,12 @@ function retirerLesEnAttente(enAttente: Set<SceneNode>): void {
  * Tout ce que le geste a créé disparaît : les sections en attente et chaque
  * conteneur neuf. Une instance vierge que le designer avait collée ne se supprime
  * jamais : elle est son travail, pas celui du plugin. Elle n'est touchée qu'en
- * dernier, et le message ne parle d'elle que si le geste y avait déjà écrit.
+ * dernier, et le message ne parle d'elle que si le geste y avait déjà écrit ;
+ * il parle de chacune de celles que le geste a touchées, remplies ou non jusqu'au bout.
  */
 async function defaire(
   crees: readonly InstanceNode[],
-  touche: InstanceNode | null,
+  touches: readonly InstanceNode[],
   enAttente: Set<SceneNode>,
   erreur: unknown,
 ): Promise<Error> {
@@ -376,10 +377,16 @@ async function defaire(
   }
   const cause = erreur instanceof Error ? erreur.message : 'La création n’a pas abouti.';
   const phrases: string[] = [];
-  if (touche) {
+  if (touches.length === 1) {
     phrases.push(
       'Le conteneur que vous aviez collé porte une création à moitié faite : '
         + 'supprimez ses règles, puis recommencez.',
+    );
+  } else if (touches.length > 1) {
+    // Chaque conteneur collé a pu être rempli en entier avant l'erreur, d'où « faite ou à moitié faite ».
+    phrases.push(
+      `${touches.length} conteneurs que vous aviez collés portent une création faite ou à moitié faite : `
+        + 'supprimez leurs règles, puis recommencez.',
     );
   }
   if (restes === 1) {
@@ -444,7 +451,7 @@ export async function creerLesReglesEnUnGeste(
   const total = cibles.reduce((somme, { modele }) => somme + nombreDeRegles(modele), 0);
   const enAttente = new Set<SceneNode>();
   const crees: InstanceNode[] = [];
-  let touche: InstanceNode | null = null;
+  const touches: InstanceNode[] = [];
   try {
     const pretes: InstanceNode[][] = [];
     let posees = 0;
@@ -466,7 +473,7 @@ export async function creerLesReglesEnUnGeste(
       const { composant, modele, sources } = cibles[rang];
       const remplissait = sources.aRemplir !== null;
       const conteneur = sources.aRemplir ?? sources.maitre.createInstance();
-      if (remplissait) touche = conteneur;
+      if (remplissait) touches.push(conteneur);
       else crees.push(conteneur);
       await viderLeSlot(conteneur, SLOT_DES_SECTIONS);
       for (const instance of pretes[rang]) {
@@ -480,7 +487,7 @@ export async function creerLesReglesEnUnGeste(
     }
     return { conteneurs, regles: total };
   } catch (erreur) {
-    throw await defaire(crees, touche, enAttente, erreur);
+    throw await defaire(crees, touches, enAttente, erreur);
   }
 }
 

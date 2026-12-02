@@ -791,3 +791,40 @@ test('quand le conteneur collé échoue à son tour, les conteneurs des pièces 
 
   assert.deepEqual(m.pagePieces.children.map((n: any) => n.id), avant);
 });
+
+test('P22 10.4e quand le second conteneur collé échoue, le message ne tait pas le premier, déjà rempli', async (t) => {
+  const m = monterLeGeste(t);
+  const hote = m.composant('Lanternon', m.pageHote, 0);
+  const coque = m.composant('.Coque', m.pagePieces, 500);
+  const premier = m.vierge();
+  const second = m.vierge();
+  Object.defineProperty(second.findOne((n: any) => n.name === 'component-name'), 'characters', {
+    get: () => '[À compléter] Nom du composant',
+    set: () => { throw new Error('Figma refuse le nom.'); },
+  });
+
+  await assert.rejects(
+    creerLesReglesEnUnGeste([m.cible(hote, premier), m.cible(coque, second)], () => undefined),
+    (erreur: Error) => /Figma refuse le nom\./.test(erreur.message) && /2 conteneurs que vous aviez collés/.test(erreur.message),
+  );
+  assert.deepEqual(m.noms(premier), ['Lanternon'], 'le premier garde ses règles : le message doit le dire');
+});
+
+test('P22 10.4e un conteneur du geste que Figma refuse de supprimer reste, et le message le dit', async (t) => {
+  const m = monterLeGeste(t);
+  const hote = m.composant('Lanternon', m.pageHote, 0);
+  const coque = m.composant('.Coque', m.pagePieces, 500);
+  m.echecs.nom.add(2);
+  const poser = m.pageHote.appendChild;
+  let vus = 0;
+  m.pageHote.appendChild = (enfant: any) => {
+    poser(enfant);
+    if (enfant.name === '.componentRules' && (vus += 1) === 1) enfant.remove = () => { throw new Error('Figma refuse la suppression.'); };
+  };
+
+  await assert.rejects(
+    creerLesReglesEnUnGeste([m.cible(hote), m.cible(coque)], () => undefined),
+    /Figma refuse le nom\. Le conteneur à moitié créé n’a pas pu être supprimé : supprimez-le, puis recommencez\.$/,
+  );
+  assert.equal(m.pageHote.children.filter((n: any) => n.name === '.componentRules').length, 1);
+});
