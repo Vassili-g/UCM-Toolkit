@@ -322,6 +322,8 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
   - Textes : conversation principale.
   - Commandes : `npm run test:paquet -- socle`, `npm run test:paquet -- architect`, `npm run test:paquet -- exporter`.
   - Dépend de : 4.1, 5.6. Agent : `implementeur-exigeant` (l'Exporter et Architect créent tous deux les règles).
+- [ ] 6.2 La carte C43 d'Architect (`packages/plugin-architect/src/ui/corrections/modele.ts`) compte aussi les blocs de règles des composants internes que la création posera, recommandé par le rapport de 6.1 (`_local/p22/claude-suite-4/RAPPORT-6.1.txt`). Dépend de : 6.1. Agent : `implementeur`.
+- [ ] 6.3 Quand l'hôte a déjà son bloc de règles, l'Exporter et Architect offrent « Créer les règles des composants internes » pour les blocs qui manquent. Aujourd'hui la création ne part que d'un hôte sans bloc. Texte : conversation principale, puis 9.5b. Dépend de : 6.1. Agent : `implementeur-exigeant`.
 
 ## Étape 7. Adaptateur
 
@@ -379,7 +381,7 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
   - Rédaction : Codex, avec la skill `rediger-diagnostics-ucm` ; Claude relit.
   - Dépend de : les textes des lots cités. Le mainteneur valide la liste des termes avant la réécriture.
   - [x] 9.5a Relevé des termes et liste proposée, par Codex : 54 notions ; le mainteneur valide tous les mots et ses cinq réponses. Les intitulés de Figma restent en anglais dans tous les plugins, et le vocabulaire validé entre dans `CONTRIBUTING.md`, section « Messages destinés au designer ». (b669c7e5)
-  - [ ] 9.5b Réécriture et harmonisation, par Codex, après 5.9 et 5.13 : chaque texte provisoire des lots cités, et chaque texte destiné au designer du socle et de l'Exporter qui s'écarte de la table de `CONTRIBUTING.md` (« remplissage », « contour », « calque », noms de champs de l'API). La loi de vocabulaire d'Architect (`tests/loiDuVocabulaire.test.ts`) s'étend aux catalogues du socle et de l'Exporter, pour que l'écart ne revienne pas.
+  - [ ] 9.5b Réécriture et harmonisation, par Codex, après 5.9 et 5.13 : chaque texte provisoire des lots cités, ceux de 6.1 (compte rendu de l'Exporter, carte d'Architect, erreurs au pluriel, annonces) et de 5.11f (`_local/p22/codex/RAPPORT-5.11f.txt`, lignes 61 à 92), et chaque texte destiné au designer du socle et de l'Exporter qui s'écarte de la table de `CONTRIBUTING.md` (« remplissage », « contour », « calque », noms de champs de l'API). La loi de vocabulaire d'Architect (`tests/loiDuVocabulaire.test.ts`) s'étend aux catalogues du socle et de l'Exporter, pour que l'écart ne revienne pas.
 
 ## Étape 10. Preuves sur les captures
 
@@ -391,7 +393,7 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
   - [ ] 10.4b Première passe faite (76eb2893, sept défauts) ; une seconde après 6.1. Lecteurs du kit : validation (§2.13, chaque point refusé par un contrat muté), résolution d'une occurrence, graphe des contrats, fenêtre 14.0 et 15.0, schéma servi et schéma 15.0.
   - [ ] 10.4c Adaptateur et CLI : parité, génération des types et `ucm check` sur des repositories temporaires à pièces, pièces dans d'autres fichiers, ré-exports, interfaces absentes.
   - [ ] 10.4d Architect : relevé des pièces, budget commun, constats C30 et couleurs des cas 2 et 3 sur les mondes de l'atelier, reprise du moteur et parité de session.
-  - [ ] 10.4e Exporter : refus (collision, pièce seule), compte rendu, création des règles d'usage des pièces, annulation et budget, sur `figmaFaux`. Questions reprises de 5.14 : le suffixe « Dans N variantes. » absent de la liste de l'interface, et le dossier de composants que l'Exporter désigne pour le jugement D2.
+  - [ ] 10.4e Exporter : refus (collision, pièce seule), compte rendu, création des règles d'usage des pièces, annulation et budget, sur `figmaFaux`. Question de 5.11f : des `reactions` qui ne changent que de variante dans le même set (composant interactif) devraient rester neutres, puisque `stateModel` publie déjà les états ; sinon chaque Button prototypé reçoit une perte. Questions reprises de 5.14 : le suffixe « Dans N variantes. » absent de la liste de l'interface, et le dossier de composants que l'Exporter désigne pour le jugement D2.
   - [ ] 10.4f Relecture croisée : chaque lot de l'étape 5 relu par un agent qui ne l'a pas écrit, contre la forme et contre « une seule source ». Le diff de 5.9 est relu (`_local/p22/claude-suite-4/RELECTURE-5.9.txt`, corrections a3827142 et 76eb2893) ; restent D4 (carte du kit), D8 (commentaires de `types.ts`) et les doutes Q1, Q2, Q4, Q5, Q6, Q7 sur des tests faibles et `extracted.structure` jamais lu. Q3 (corpus 13.0 retiré, code de lecture 13.0 gardé) attend le mainteneur.
 
 ## Étape 11. Sortie
