@@ -481,9 +481,9 @@ l'information.
 **La surface publique du composant.** Le moteur lit l'API propre du Component ou du Component Set sélectionné.
 Une instance est exposée quand elle porte `isExposedInstance` sans passer par une autre instance. Un Component n'a pas de champ `exposedInstances` dans l'API de Figma, et la capture d'un vrai document n'en rend aucun sur ses variants.
 Il y ajoute les props de chaque instance exposée des variants, avec les clés et
-les pertes que décrit [FORMAT.md, 1. Props](../../docs/format/FORMAT.md#1-props) ;
-la `source` de ces props reste interne. La surface exposée de la
-15.0 préparée est décrite dans
+les pertes que décrit [FORMAT.md, 1. Props](../../docs/format/FORMAT.md#1-props).
+Une pièce exposée apporte aussi les props de ses propres instances exposées, sur autant de niveaux que Figma en montre.
+Le contrat 15.0 publie la `source` de chaque prop exposée, relative à son propriétaire, comme le décrit
 [FORMAT.md](../../docs/format/FORMAT.md#pièces-internes-150).
 
 Les dimensions géométriques ne figurent que dans la vue exacte de chaque variant :
