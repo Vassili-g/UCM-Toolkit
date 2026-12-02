@@ -305,3 +305,21 @@ test('200 tirages à graine fixe : aucun écart non couvert, pièces internes co
   assert.deepEqual(resumerLeBanc(resultat).filter((l) => !l.startsWith('Banc des pièces') && !l.startsWith('Jugés')), [], 'aucun écart non couvert');
   assert.equal(resultat.enEcart.length, 0);
 });
+
+test('une pièce de 90 variantes (trois tailles, cinq états, six tons) s’exporte sans écart dans chaque famille', async () => {
+  for (const famille of FAMILLES_DE_PIECES) {
+    const spec = tirerSpec(1729, 3);
+    spec.anatomie = ['texte', 'piece-interne'];
+    const doc = genererComposantAPieces(1729, spec, { famille, grandJeu: true });
+    const cellule = doc.noeuds.find((n) => n.id === 'piece-cellule')!;
+    const attendues = 90 - (famille === 'selection-absente' ? 1 : 0) + (famille === 'selection-double' ? 1 : 0);
+    assert.equal(cellule.children.length, attendues, famille);
+    assert.deepEqual(await ecartsDuDocument(doc), [], famille);
+  }
+});
+
+test('sans l’option, le générateur garde le jeu de quatre variantes des graines existantes', () => {
+  const spec = tirerSpec(1729, 3);
+  spec.anatomie = ['texte', 'piece-interne'];
+  assert.equal(genererComposantAPieces(1729, spec, { famille: 'etats' }).noeuds.find((n) => n.id === 'piece-cellule')!.children.length, 4);
+});

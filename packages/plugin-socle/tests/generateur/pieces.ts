@@ -10,7 +10,17 @@ import { variantsDeLHote } from './verite';
 export const FAMILLES_DE_PIECES = ['exposition', 'etats', 'echanges', 'slot', 'modes-forces', 'homonymes', 'selection-absente', 'selection-double', 'imbrication'] as const;
 export type FamilleDePieces = typeof FAMILLES_DE_PIECES[number];
 
-interface Options { famille?: FamilleDePieces; profondeur?: number }
+interface Options {
+  famille?: FamilleDePieces;
+  profondeur?: number;
+  /** La pièce porte 90 variantes (3 tailles, 5 états, 6 tons) au lieu de 4 : la borne d'un jeu réel (`.Segment`). Absent, le document reste celui des graines existantes. */
+  grandJeu?: boolean;
+}
+
+const TAILLES_DU_GRAND_JEU = ['Small', 'Medium', 'Large'];
+// Pas de valeur Disabled : l'axe d'états la publie en prop `disabled`, que le point 6 du kit refuse dans une pièce (défaut de 10.4a rendu au kit).
+const ETATS_DU_GRAND_JEU = ['Default', 'Hover', 'Pressed', 'Focus', 'Selected'];
+const TONS_DU_GRAND_JEU = ['Neutral', 'Info', 'Warn', 'Alert', 'Ok', 'Brand'];
 
 /** Une base sans pièce reste identique. Une base à pièces reçoit une famille à graine, encore attendue en 15.0 par le banc. */
 export function genererComposantAPieces(graine: number, spec: Spec, options: Options = {}): DocumentGenere {
@@ -40,9 +50,11 @@ export function genererComposantAPieces(graine: number, spec: Spec, options: Opt
     poserUnCalque(doc, id, { id: `${id}-trait`, type: 'VECTOR', name: 'Trait' });
     regles(id === 'signe-a' ? 'Signe' : 'SigneBis');
   }
-  const variantes = ['Small', 'Large'].flatMap((Size) => ['Default', 'Hover'].map((State) => ({ id: `cellule-${Size}-${State}`, valeurs: { Size, State } })));
+  const variantes: { id: string; valeurs: Record<string, string> }[] = options.grandJeu
+    ? TAILLES_DU_GRAND_JEU.flatMap((Size) => ETATS_DU_GRAND_JEU.flatMap((State) => TONS_DU_GRAND_JEU.map((Tone) => ({ id: `cellule-${Size}-${State}-${Tone}`, valeurs: { Size, State, Tone } }))))
+    : ['Small', 'Large'].flatMap((Size) => ['Default', 'Hover'].map((State) => ({ id: `cellule-${Size}-${State}`, valeurs: { Size, State } })));
   if (famille === 'selection-absente') variantes.pop();
-  if (famille === 'selection-double') variantes.push({ id: 'cellule-double', valeurs: { Size: 'Large', State: 'Hover' } });
+  if (famille === 'selection-double') variantes.push({ id: 'cellule-double', valeurs: { ...variantes[variantes.length - 1].valeurs } });
   const cellule = ajouterUnJeu(doc, {
     id: 'piece-cellule', nom: '.Cellule', variantes: variantes.map((v) => ({ ...v, props: { layoutMode: 'HORIZONTAL', itemSpacing: 8, fills: [peinture(couleur(v.valeurs.State))] } })),
   });
@@ -51,7 +63,9 @@ export function genererComposantAPieces(graine: number, spec: Spec, options: Opt
     'Texte#72:0': { type: 'TEXT', defaultValue: 'Texte inventé' },
     'Glyphe#73:0': { type: 'INSTANCE_SWAP', defaultValue: 'signe-a', preferredValues: [{ type: 'COMPONENT', key: 'cle-signe-a' }, { type: 'COMPONENT', key: 'cle-signe-b' }] },
   });
-  regles('.Cellule', [{ nom: 'Size', role: 'taille', valeurs: ['Small', 'Large'] }, { nom: 'State', role: 'etat', valeurs: ['Default', 'Hover'] }], ['Afficher#71:0']);
+  regles('.Cellule', options.grandJeu
+    ? [{ nom: 'Size', role: 'taille', valeurs: TAILLES_DU_GRAND_JEU }, { nom: 'State', role: 'etat', valeurs: ETATS_DU_GRAND_JEU }, { nom: 'Tone', role: 'libre', valeurs: TONS_DU_GRAND_JEU }]
+    : [{ nom: 'Size', role: 'taille', valeurs: ['Small', 'Large'] }, { nom: 'State', role: 'etat', valeurs: ['Default', 'Hover'] }], ['Afficher#71:0']);
   let maitreImbrique: string | undefined;
   if (famille === 'imbrication' || famille === 'slot') {
     const nombre = famille === 'imbrication' ? profondeur - 3 : 1;

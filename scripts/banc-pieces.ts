@@ -3,6 +3,8 @@
  *
  *   npm run banc:pieces                              (graine 1729, 5 200 tirages)
  *   npm run banc:pieces -- --graine 7 --nombre 300
+ *   npm run banc:pieces -- --pieces-seules           (chaque tirage reçoit une pièce interne : 5 % sans cette option)
+ *   npm run banc:pieces -- --grands-jeux             (un tirage à pièces sur trois, la pièce porte 90 variantes)
  *
  * Écrit `rapport.txt` et `rapport.json` dans `_local/banc-pieces/`, avec les composants réduits de chaque écart, et sort en erreur au
  * moindre écart non couvert. Chaque tirage est jugé, pièces internes comprises.
@@ -23,7 +25,7 @@ const argument = (argv: string[], nom: string): string | undefined => {
 export async function executerLeBanc(argv: string[], dossier: string): Promise<{ resultat: ResultatDuBanc; texte: string }> {
   const graine = Number(argument(argv, '--graine') ?? GRAINE_DU_BANC);
   const nombre = Number(argument(argv, '--nombre') ?? NOMBRE_DU_BANC);
-  const resultat = await lancerLeBanc({ graine, nombre });
+  const resultat = await lancerLeBanc({ graine, nombre, grandsJeux: argv.includes('--grands-jeux'), piecesSeules: argv.includes('--pieces-seules') });
   mkdirSync(dossier, { recursive: true });
   const texte = `${resumerLeBanc(resultat).join('\n')}\n`;
   writeFileSync(path.join(dossier, 'rapport.txt'), texte);
