@@ -231,3 +231,41 @@ test('T81-2 le propriétaire de pièce relit son parent par la mémoire de champ
   assert.equal(releve.wrappers?.[0].id, 'seule');
   assert.equal(parentsLus, 1, 'seule la copie du fait de maître lit encore le parent natif');
 });
+
+test('10.4d : une pièce imbriquée sur trois niveaux entre au relevé, chaque variant une seule fois dans le budget', async () => {
+  const d = dessin();
+  const profonde = d.piece('D', 3);
+  const c = d.piece('C', 3, (rang) => rang === 2 ? [d.instance('d-dans-c', profonde.variants[0])] : []);
+  const b = d.piece('B', 3, (rang) => rang === 1 ? [d.instance('c-dans-b', c.variants[0])] : []);
+  const a = d.piece('A', 1);
+  const releve = await d.relever(d.hote([[d.instance('b1', b.variants[0]), d.instance('a1', a.variants[0])]]));
+  assert.deepEqual(releve.wrappers?.map(({ id, variants }) => [id, variants.length]), [['B', 3], ['A', 1], ['C', 3], ['D', 3]]);
+  assert.deepEqual(releve.lecture.manquees, []);
+  const deuxPoses = await d.relever(d.hote([[d.instance('b1', b.variants[0]), d.instance('a1', a.variants[0]), d.instance('b2', b.variants[1])]]));
+  assert.equal(deuxPoses.lecture.layersLus, releve.lecture.layersLus + 1, 'une pose de plus compte son seul layer d’hôte : les variants de la pièce ne se relisent pas');
+});
+
+test('10.4d : une pièce d’une autre library entre au relevé comme distante, une pièce masquée aussi, une instance détachée ou sans maître n’en crée aucune', async () => {
+  const d = dessin();
+  const boite = { x: 0, y: 0, width: 40, height: 24 };
+  const variant = d.atelier.calque('R-0', 'COMPONENT', { name: 'Size=Small', key: 'cle-R-0', remote: true, absoluteBoundingBox: boite }, [d.atelier.calque('R-0-contenu', 'FRAME', { layoutMode: 'HORIZONTAL', itemSpacing: 8, absoluteBoundingBox: boite })]);
+  d.atelier.calque('R', 'COMPONENT_SET', { name: '.R', key: 'cle-R', remote: true, componentPropertyDefinitions: {} }, [variant]);
+  const masquee = d.piece('M', 1);
+  const detachee = d.atelier.calque('detache', 'FRAME', { name: '.P' });
+  const sansMaitre = d.atelier.calque('sans-maitre', 'INSTANCE', { getMainComponentAsync: async () => null });
+  const releve = await d.relever(d.hote([[d.instance('distante', variant), d.instance('cachee', masquee.variants[0], { visible: false }), detachee, sansMaitre]]));
+  assert.deepEqual(releve.wrappers?.map(({ id }) => id), ['R', 'M']);
+  const layers = releve.variants[0].layers;
+  assert.deepEqual([layers.find(({ id }) => id === 'distante')?.instanceDe?.distante, layers.find(({ id }) => id === 'cachee')?.visible], [true, false]);
+  assert.ok(layers.filter(({ id }) => id === 'detache' || id === 'sans-maitre').every(({ instanceDe }) => instanceDe === undefined));
+});
+
+test('10.4d : un hôte posé dans sa propre pièce ne devient pas sa propre pièce', async () => {
+  const d = dessin();
+  let hote: NoeudLu | undefined;
+  const p = d.piece('P', 2, (rang) => rang === 0 ? [d.atelier.calque('retour', 'INSTANCE', { getMainComponentAsync: async () => hote })] : []);
+  const jeu = d.hote([[d.instance('pose', p.variants[0])]]);
+  hote = (jeu as unknown as { children: NoeudLu[] }).children[0];
+  const releve = await d.relever(jeu);
+  assert.deepEqual(releve.wrappers?.map(({ id }) => id), ['P']);
+});
