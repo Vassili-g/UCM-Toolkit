@@ -27,7 +27,7 @@ import { cibleCompacte, modeleDeRegles, nombreDeRegles, piecesAPoser, reglesManq
 import type { ContratLu, ModeleDeRegles } from 'ucm-plugin-socle/src/composant/template/modele';
 
 /** Ce qu'une correction de sorte `regles` demande (`apres.nom`). */
-export type OperationDeRegles = 'creer' | 'remplir' | 'ajouter' | 'retirer';
+export type OperationDeRegles = 'creer' | 'creer-internes' | 'remplir' | 'ajouter' | 'retirer';
 
 /** Ce que l'analyse lit des règles d'un composant. */
 export interface ReleveDesRegles {
@@ -201,22 +201,25 @@ export function constatsDeRegles(releve: ReleveDesRegles | null, internes?: read
   const { composant } = releve;
   // Deux composants au même nom compacté ne partagent pas leur conteneur : le point du moteur (`nom-compacte-double`) le dit seul.
   if ((releve.homonymes?.length ?? 0) > 0) return [];
-  if (!releve.instancePresente) {
+  const seulementInternes = releve.instancePresente && (internes?.length ?? 0) > 0;
+  let creation: Constat[] = [];
+  if (!releve.instancePresente || seulementInternes) {
     // Un conteneur au nom vide ou marqué que la correction ne peut pas remplir seule reste dit par le point du moteur : C43 n'accuse pas deux fois.
-    if ((releve.orphelins ?? 0) > 0 && releve.remplissable !== true) return [];
+    if (!seulementInternes && (releve.orphelins ?? 0) > 0 && releve.remplissable !== true) return [];
     const correction: Correction = {
       id: identifiantDeCorrection(composant.id),
       sorte: 'regles',
       cible: { layer: composant.id },
       avant: null,
-      apres: { nom: releve.remplissable === true ? 'remplir' : 'creer' },
+      apres: { nom: seulementInternes ? 'creer-internes' : releve.remplissable === true ? 'remplir' : 'creer' },
       aRelire: { regle: 'regles', avant: null },
     };
-    return [{
+    creation = [{
       id: 'regles:C43', code: 'C43', type: 'corriger', famille: 'regles', variants: [], layers: [],
-      faits: { composant: composant.nom, regles: nombreDeRegles(releve.modele), proprietes: releve.proprietes.join(', '), ...(releve.page ? { page: releve.page } : {}), ...(internes ? { internes: internes.length, ...(internes.length > 0 ? { nomsInternes: internes.join(', ') } : {}) } : {}) },
+      faits: { composant: composant.nom, regles: nombreDeRegles(releve.modele), proprietes: releve.proprietes.join(', '), ...(seulementInternes ? { seulementInternes: 1 } : {}), ...(releve.page ? { page: releve.page } : {}), ...(internes ? { internes: internes.length, ...(internes.length > 0 ? { nomsInternes: internes.join(', ') } : {}) } : {}) },
       correction,
     }];
+    if (!releve.instancePresente) return creation;
   }
   // L'export rattache une règle à sa propriété par égalité de `cleDeRegle` : Architect compare les mêmes clés, pas les noms compactés.
   const documentees = new Map(releve.documentees.map((nom) => [cleDeRegle(nom), nom]));
@@ -254,7 +257,7 @@ export function constatsDeRegles(releve: ReleveDesRegles | null, internes?: read
   }
   const renommeesParRegle = new Set([...renommees.values(), ...renommeesParValeurs.values()]);
 
-  const constats: Constat[] = [];
+  const constats: Constat[] = [...creation];
   for (const propriete of sansRegle) {
     const regleParValeurs = renommeesParValeurs.get(propriete);
     if (regleParValeurs !== undefined) {

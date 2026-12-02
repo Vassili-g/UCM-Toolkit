@@ -141,8 +141,8 @@ export type MoteurRetenu = Omit<ResultatInterne, 'pourLaPublication' | 'rules'> 
   /** Les couleurs des pièces jugées en anomalie (8.2) : le jugement lit `pourLaPublication`, que la session ne garde pas. Absent d'un double de test. */
   couleursDesPieces?: readonly CouleurDePieceJugee[];
   /**
-   * Les noms des composants internes de l'hôte qui recevront un bloc de règles avec le sien (`internesAPoser`, même définition que l'écriture) :
-   * le calcul lit `pourLaPublication`. Absent d'un double de test, ou quand l'hôte a déjà son bloc. `moteur` n'entre dans aucune comparaison de
+   * Les noms des composants internes de l'hôte qui recevront un bloc de règles (`internesAPoser`, même définition que l'écriture) :
+   * le calcul lit `pourLaPublication`. Absent d'un double de test. `moteur` n'entre dans aucune comparaison de
    * `ecartsDesSorties` : la valeur n'invalide pas l'entrée de session.
    */
   internesAPoser?: readonly string[];
@@ -396,7 +396,7 @@ function sansPublication(interne: ResultatInterne): MoteurRetenu {
   if (!rules) return reste as MoteurRetenu;
   const { releve } = rules;
   const couleursDesPieces = anomaliesDesPieces(interne);
-  const internes = releve.conteneurDuComposant ? undefined : internesAPoser(interne);
+  const internes = internesAPoser(interne);
   return { ...reste, ...(couleursDesPieces.length > 0 ? { couleursDesPieces } : {}), ...(internes ? { internesAPoser: internes } : {}), rules: { ...rules, releve: { conteneurDuComposant: releve.conteneurDuComposant, conteneurVierge: idDuNoeud(releve.conteneurVierge), maitreLocal: idDuNoeud(releve.maitreLocal), instanceSource: idDuNoeud(releve.instanceSource) } } };
 }
 

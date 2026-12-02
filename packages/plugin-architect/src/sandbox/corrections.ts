@@ -65,7 +65,7 @@ const pluriel = (nombre: number): string => (nombre > 1 ? 's' : '');
  * La ligne de réussite : ce qui est écrit, puis les corrections sautées et
  * pourquoi. `8 layers liés, 1 instance de règles créée` quand rien n'est sauté.
  */
-export function resumeDuLot(liaisons: number, regles: number, sautees: readonly { motif: string }[], noms = 0, alias = 0): string {
+export function resumeDuLot(liaisons: number, regles: number, sautees: readonly { motif: string; instancesRestantes?: number }[], noms = 0, alias = 0): string {
   const ecrit = [
     liaisons > 0 ? `${liaisons} layer${pluriel(liaisons)} lié${pluriel(liaisons)}` : '',
     regles > 0 ? `${regles} instance${pluriel(regles)} de règles créée${pluriel(regles)}` : '',
@@ -74,9 +74,14 @@ export function resumeDuLot(liaisons: number, regles: number, sautees: readonly 
   ].filter((morceau) => morceau !== '').join(', ');
   if (sautees.length === 0) return ecrit === '' ? 'Aucune correction écrite' : ecrit;
   const parMotif = new Map<string, number>();
-  for (const { motif } of sautees) parMotif.set(motif, (parMotif.get(motif) ?? 0) + 1);
+  for (const { motif } of sautees) if (motif !== 'conteneur-reste') parMotif.set(motif, (parMotif.get(motif) ?? 0) + 1);
   const raisons = [...parMotif].map(([motif, nombre]) => `${nombre} car ${RAISONS[motif] ?? motif}`).join(', ');
-  return `${ecrit === '' ? 'Aucune correction écrite' : ecrit}. ${sautees.length} correction${pluriel(sautees.length)} sautée${pluriel(sautees.length)} : ${raisons}.`;
+  const restes = sautees.filter(({ motif }) => motif === 'conteneur-reste');
+  const nombre = restes.reduce((somme, reste) => somme + (reste.instancesRestantes ?? 1), 0);
+  const interruption = nombre === 0 ? '' : nombre === 1
+    ? ' La création s’est interrompue. Une instance de règles créée pendant la tentative est restée : supprimez-la, puis recommencez.'
+    : ` La création s’est interrompue. ${nombre} instances de règles créées pendant la tentative sont restées : supprimez-les, puis recommencez.`;
+  return `${ecrit === '' ? 'Aucune correction écrite' : ecrit}. ${sautees.length} correction${pluriel(sautees.length)} sautée${pluriel(sautees.length)}${raisons ? ` : ${raisons}` : ''}.${interruption}`;
 }
 
 /** Le traitement du domaine sur des écritures données. */
@@ -125,7 +130,7 @@ async function appliquer(demande: Extract<DemandeDeCorrections, { type: 'appliqu
     return;
   }
   const ids = [...new Set(demande.ids)];
-  const sautees: { id: string; motif: string }[] = [];
+  const sautees: { id: string; motif: string; instancesRestantes?: number }[] = [];
   const compte = { liaison: 0, regles: 0, 'nom-de-valeur': 0, 'alias-de-mode': 0 };
   let ecrit = false;
   try {

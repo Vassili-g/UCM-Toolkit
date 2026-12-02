@@ -209,7 +209,7 @@ test('10.4d : une écriture de règles qui lève sans rien écrire laisse le lot
   const regles = correctionDeCreation;
   const port = portDeCreation(async () => { throw new Error('Figma refuse'); });
   const rendu = await ecrireLeLot([regles], { modeles: new Map([[regles.id, modele]]), portDeRegles: port }, a.api);
-  assert.deepEqual(rendu, { ecrites: [], sautees: [{ id: regles.id, motif: 'erreur' }], peutAvoirEcrit: true });
+  assert.deepEqual(rendu, { ecrites: [], sautees: [{ id: regles.id, motif: 'conteneur-reste' }], peutAvoirEcrit: true });
   assert.equal(a.journal.filter((ligne) => ligne === 'commitUndo').length, 0);
 });
 

@@ -289,6 +289,7 @@ function button(texteClair = false): Monde {
 }
 
 // Les attentes de Button, écrites avant l'analyse.
+//   C43 : Button a ses règles. Le geste crée seulement celles de `.sizeWrapperButton`.
 //   Aucun C10 : les tokens `Button/Size/<taille>/…` écrivent la taille en toutes lettres, la forme d'un dossier.
 //   C83 : D8. `.sizeWrapperButton` porte l'axe `Size` que Button n'a pas, et son instance n'est exposée dans aucun variant (`isExposedInstance` faux).
 //   C53 : les 4 variants `State=Disabled` (2 couleurs x 2 styles) sortent des mesures d'accessibilité, une information.
@@ -299,7 +300,7 @@ function button(texteClair = false): Monde {
 //         noir sur blanc dans chaque état, ce qui passe. Le test suivant les fait échouer pour le montrer.
 //   Aucun C42, C45 ni C19 : les règles de Button couvrent ses booléens propres `iconLeft`, `iconRight`, `label` et `@icons` pour les deux flèches. L'axe Size de la pièce non exposée ne fait pas partie de cette API.
 const ATTENDUS_DE_BUTTON: readonly Attendu[] = [
-  ['C44', 'bloquant', 'regles', 'moteur:C44:1sku8c5'],
+  ['C43', 'corriger', 'regles', 'regles:C43'],
   ['C83', 'verifier', 'variants', '.sizeWrapperButton:Size'],
   ['C53', 'info', 'contraste', '4 variants'],
   ['C50', 'info', 'contraste', 'fond-de-repli'],
@@ -307,8 +308,9 @@ const ATTENDUS_DE_BUTTON: readonly Attendu[] = [
 
 test('D15 : Button rend les constats que ses décisions attendent, et aucun C24', async () => {
   const constats = await analyser(button());
-  const reglesDuWrapper = constats.find((c) => c.code === 'C44');
-  assert.equal(/composant interne « ([^»]+) »/.exec(String(reglesDuWrapper?.faits.titre))?.[1], '.sizeWrapperButton');
+  const reglesDuWrapper = constats.find((c) => c.code === 'C43');
+  assert.equal(reglesDuWrapper?.faits.nomsInternes, '.sizeWrapperButton');
+  assert.equal(reglesDuWrapper?.correction?.apres.nom, 'creer-internes');
   assert.deepEqual(lire(constats), trier(ATTENDUS_DE_BUTTON), JSON.stringify(constats.map(({ code, faits }) => ({ code, faits })), null, 2));
 });
 

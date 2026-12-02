@@ -114,6 +114,7 @@ const panneauDuModele = (analyse) => [preferences(), etroite, choisir(alertModel
 const proposer = { clic: '.bloc-actions .btn:not(.bouton-selectionner)' };
 /** La carte de règles d'Alert, avec un composant interne à choix qui reçoit aussi son bloc (`faits.internes`, `faits.nomsInternes`). */
 const analyseReglesInternes = { ...analyseCorrections, constats: constatsAlert.map((constat) => (constat.code === 'C60' ? { ...constat, faits: { ...constat.faits, internes: 1, nomsInternes: 'Icon' } } : constat)) };
+const analyseReglesInternesSeuls = { ...analyseReglesInternes, constats: analyseReglesInternes.constats.map((constat) => constat.code === 'C60' ? { ...constat, code: 'C43', faits: { ...constat.faits, seulementInternes: 1 }, correction: { ...constat.correction, apres: { nom: 'creer-internes' } } } : constat) };
 const aucunIgnore = { type: 'ignores', analyse: IDENTITE, constats: [] };
 const lesIds = constatsAlert.flatMap((constat) => (constat.correction ? [constat.correction.id] : []));
 
@@ -182,6 +183,11 @@ const ETATS = [
     id: 'c-regles-internes', titre: 'Instance de règles, avec ses composants internes', quand: 'Alert est analysé : aucune instance de règles n’écrit son nom, et un composant interne à choix, Icon, n’a pas son bloc ; le designer ouvre le panneau.',
     regarder: 'La section Règles d’utilisation porte une carte « Créer l’instance de règles d’Alert » ; sa ligne grise dit « 3 règles : Severity, Variant, Dismissible. Posées à côté du composant. 1 composant interne reçoit aussi ses règles, sur sa page : Icon. » ; les autres cartes ne changent pas.',
     existe: true, atteinte: [preferences(), etroite, choisir(alertTexteSuccess), composant(alertTexteSuccess), apercu(alertTexteSuccess), { message: analyseReglesInternes }, { message: aucunIgnore }, { clic: '.bouton-panneau' }],
+  },
+  {
+    id: 'c-regles-internes-seuls', titre: 'Règles du composant interne seul', quand: 'Alert a ses règles. Icon attend son instance de règles.',
+    regarder: 'La carte demande de créer l’instance de règles du composant interne. Elle nomme Icon.',
+    existe: true, atteinte: [preferences(), etroite, choisir(alertTexteSuccess), composant(alertTexteSuccess), apercu(alertTexteSuccess), { message: analyseReglesInternesSeuls }, { message: aucunIgnore }, { clic: '.bouton-panneau' }],
   },
   {
     id: 'c-modele', titre: 'Liaisons copiées depuis un variant', quand: 'Le sandbox propose les liaisons du variant info et standard aux autres variants, sans carte de modèle avant : l’analyse d’avant ne porte que des constats ordinaires.',

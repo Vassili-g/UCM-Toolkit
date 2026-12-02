@@ -226,6 +226,11 @@ test('resume : les variantes de la ligne de réussite', () => {
   assert.equal(resumeDuLot(1, 0, [{ motif: 'non-ucm' }, { motif: 'instance-remplie' }]), '1 layer lié. 2 corrections sautées : 1 car le fichier ne déclare plus UCM, 1 car l’instance de règles contient déjà des règles.');
 });
 
+test('le résumé nomme les instances restées après une création interrompue', () => {
+  assert.ok(resumeDuLot(0, 0, [{ motif: 'conteneur-reste' }]).endsWith('La création s’est interrompue. Une instance de règles créée pendant la tentative est restée : supprimez-la, puis recommencez.'));
+  assert.ok(resumeDuLot(0, 0, [{ motif: 'conteneur-reste', instancesRestantes: 2 } as never]).endsWith('La création s’est interrompue. 2 instances de règles créées pendant la tentative sont restées : supprimez-les, puis recommencez.'));
+});
+
 test('selectionner : une identité périmée est ignorée, la courante passe', async () => {
   const b = banc();
   const e = ecritures();

@@ -242,6 +242,9 @@ function carteDe(cle: string, genre: Genre, section: SectionDeCorrections, ligne
   } else if (genre === 'regles' && premiere.correction.apres.nom === 'ajouter') {
     phrase = [T.ajouterLesRegles(contexte.composant)];
     meta = [T.reglesAjouteesMeta(constats.reduce((somme, constat) => somme + Number(constat.faits.regles ?? 0), 0))];
+  } else if (genre === 'regles' && premiere.correction.apres.nom === 'creer-internes') {
+    phrase = [TEXTES.aFaireDuComposant.internesSansReglesStatut(Number(faitsPremiers.internes))];
+    meta = [TEXTES.aFaireDuComposant.internesSansRegles(Number(faitsPremiers.internes), texte(faitsPremiers.nomsInternes) ?? '')];
   } else if (genre === 'regles') {
     phrase = [T.creerLesRegles(contexte.composant)];
     meta = [T.reglesMeta(Number(faitsPremiers.regles ?? 0), texte(faitsPremiers.proprietes) ?? '', faitsPremiers.internes === undefined ? null : { nombre: Number(faitsPremiers.internes), noms: texte(faitsPremiers.nomsInternes) ?? '' })];

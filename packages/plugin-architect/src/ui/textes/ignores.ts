@@ -261,6 +261,10 @@ export const TEXTES_IGNORES = {
     // C43, C45 : l'instance de règles.
     sansRegles: 'Le composant n’a pas d’instance de règles.',
     sansReglesStatut: 'Créez l’instance de règles',
+    internesSansRegles: (nombre: number, noms: string): string => nombre === 1
+      ? `Le composant interne ${noms} n’a pas d’instance de règles.`
+      : `${nombre} composants internes n’ont pas d’instance de règles : ${noms}.`,
+    internesSansReglesStatut: (nombre: number): string => nombre === 1 ? 'Créez son instance de règles' : 'Créez leurs instances de règles',
     proprieteSansRegle: (propriete: string): string => `La propriété \`${propriete}\` n’a pas de règle dans l’instance de règles.`,
     proprieteSansRegleStatut: 'Ajoutez sa règle @prop ou @boolean',
     valeursSansRegle: (propriete: string, valeurs: string): string => (valeurs.includes(',')
