@@ -70,7 +70,7 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 - colorKeys.ts : clé d'une couleur dans la feuille d'un variant, décidée par entrée (hôte ou pièce) (`clesDesFeuilles`), et rôle de chaque clé
 - structureTree.ts : qui est un conteneur, qui est une feuille
 - textRendering.ts : propriétés de texte sans variable, en CSS
-- unsupportedProperties.ts : ce qu'un calque publié porte et que le schéma ignore ; miroir, cisaillement, `scaleFactor`, contrainte `scale`, `TEXT_PATH`, `TRANSFORM_GROUP` ; `grillesDesContraintes`, critère commun des contraintes relatives aux colonnes ou rangées de `layoutGrids` ; `donnees3dEtTemporellesNonPortees`, critère commun des données 3D, Motion et de prototype, lecture refusée comprise
+- unsupportedProperties.ts : ce qu'un calque publié porte et que le schéma ignore ; miroir, cisaillement, `scaleFactor`, contrainte `scale`, `TEXT_PATH`, `TRANSFORM_GROUP` ; `grillesDesContraintes`, critère commun des contraintes relatives aux colonnes ou rangées de `layoutGrids` ; `donnees3dEtTemporellesNonPortees`, critère commun des données 3D, Motion et de prototype, lecture refusée comprise, `reactions` neutres quand elles changent seulement de variante dans le même jeu
 - localisation.ts : le Constat : où, quoi, impact et action, séparés
 - extract*.ts : structure, layout, tailles, tokens et règles ; `extractSlotTokens.ts` exporte `correspondancesDeLaDependance`, l'appariement par position des calques d'une dépendance et de leur contrepartie dans le maître placé (maître du nouveau composant après échange, sans descente sous un SLOT ni à nombre d'enfants différent), que `couleursDesDependances` et le relevé d'Architect appellent avec leurs lecteurs
 - flexLayout.ts : propriétés de flux et avertissements non portables

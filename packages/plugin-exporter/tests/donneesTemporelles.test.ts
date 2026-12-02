@@ -63,6 +63,42 @@ test('les valeurs absentes et vides n’avertissent pas', async () => {
   }
 });
 
+/** Une interaction qui exécute les actions données, sur le calque `anime` des deux variantes du jeu `cellule`. */
+const interaction = (...actions: unknown[]) => [{ trigger: { type: 'ON_CLICK' }, actions }];
+const versUneVariante = (destinationId: string) => ({ type: 'NODE', navigation: 'CHANGE_TO', destinationId, transition: null });
+
+test('une interaction qui change seulement de variante dans le même jeu ne perd rien', async () => {
+  for (const reactions of [interaction(versUneVariante('cellule-1')), interaction(versUneVariante('cellule-0'), versUneVariante('cellule-1')),
+    [...interaction(versUneVariante('cellule-1')), ...interaction(versUneVariante('cellule-0'))]]) {
+    const { contrat15 } = await assemblerEnVerifiant(dessiner({ reactions }), 'interaction entre variantes');
+    assert.deepEqual(pertesDe(contrat15, 'reactions'), []);
+  }
+});
+
+test('une interaction qui sort du jeu de variantes garde sa perte', async () => {
+  const autres: Array<[string, unknown[]]> = [
+    ['une autre frame', interaction({ type: 'NODE', navigation: 'NAVIGATE', destinationId: 'cellule-1' })],
+    ['une variante d’un autre jeu', interaction(versUneVariante('v'))],
+    ['une destination absente', interaction(versUneVariante(null as unknown as string))],
+    ['un lien', interaction({ type: 'URL', url: 'https://exemple.test' })],
+    ['un retour', interaction({ type: 'BACK' })],
+    ['une liste mixte', [...interaction(versUneVariante('cellule-1')), ...interaction({ type: 'URL', url: 'https://exemple.test' })]],
+    ['des actions mixtes', interaction(versUneVariante('cellule-1'), { type: 'CLOSE' })],
+    ['aucune action', interaction()],
+  ];
+  for (const [cas, reactions] of autres) {
+    const { contrat15 } = await assemblerEnVerifiant(dessiner({ reactions }), cas);
+    assert.equal(pertesDe(contrat15, 'reactions').length, 1, cas);
+  }
+});
+
+test('une interaction de variante sous une instance garde sa perte', async () => {
+  const doc = dessinerLaboratoire('contours');
+  calqueDe(doc, 'pose-seconde').props.reactions = copie(interaction(versUneVariante('cellule-0')));
+  const { contrat15 } = await assemblerEnVerifiant(doc, 'interaction de l’instance');
+  assert.equal(pertesDe(contrat15, 'reactions').length, 1);
+});
+
 test('une transformation 3D identité ne perd rien', async () => {
   const identite = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]];
   for (const transform3d of [identite, identite.slice(0, 3)]) {

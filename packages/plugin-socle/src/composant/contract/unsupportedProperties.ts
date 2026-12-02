@@ -307,6 +307,34 @@ interface Donnees3dDuNoeud {
   scene3d?: unknown;
 }
 
+/**
+ * Les identifiants des variantes du jeu où vit ce calque, ou `null` hors d'un jeu. Le calque doit être une variante ou l'un de
+ * ses descendants : une instance traversée change de jeu, et ses `CHANGE_TO` visent un autre jeu que celui de l'hôte.
+ */
+function variantesDuJeuDe(node: SceneNode): ReadonlySet<string> | null {
+  let courant: BaseNode | null | undefined = node;
+  while (courant && courant.type !== 'COMPONENT') {
+    if (courant.type === 'INSTANCE' || courant.type === 'PAGE' || courant.type === 'DOCUMENT') return null;
+    courant = courant.parent;
+  }
+  const jeu = courant?.parent;
+  return jeu?.type === 'COMPONENT_SET' ? new Set(jeu.children.map((variante) => variante.id)) : null;
+}
+
+/**
+ * Une entrée de `reactions` dont chaque action change seulement de variante vers une variante du même jeu (composant interactif) :
+ * `stateModel` publie déjà ces états, le contrat ne perd rien. Une action vers une autre frame, une URL, un overlay, une variable
+ * ou une variante d'un autre jeu, ou une entrée illisible, n'est pas neutre.
+ */
+function changeSeulementDeVariante(node: SceneNode, entree: unknown): boolean {
+  const { actions, action } = (entree ?? {}) as { actions?: unknown; action?: unknown };
+  const liste = Array.isArray(actions) ? actions : action ? [action] : [];
+  if (liste.length === 0) return false;
+  const variantes = variantesDuJeuDe(node);
+  return variantes !== null && liste.every((a: { type?: unknown; navigation?: unknown; destinationId?: unknown } | null) =>
+    a?.type === 'NODE' && a.navigation === 'CHANGE_TO' && typeof a.destinationId === 'string' && variantes.has(a.destinationId));
+}
+
 /** Les propriétés dont une occurrence porte seulement l'écart à sa variante citée. */
 export const CHAMPS_3D_ET_TEMPORELS: readonly string[] = [
   'transform3d', 'scene3d', 'animations', 'manualKeyframeTracks', 'timelines', 'reactions',
@@ -360,7 +388,8 @@ export function donnees3dEtTemporellesNonPortees(node: SceneNode): DonneeNonPort
     const active = propriete === 'transform3d' ? estPresent(valeur) && !estIdentite3d(valeur)
       : propriete === 'scene3d' ? estPresent(valeur)
       : propriete === 'animations' || propriete === 'manualKeyframeTracks' ? contientUneLiaison(valeur)
-      : propriete === 'timelines' || propriete === 'reactions' ? Array.isArray(valeur) && valeur.length > 0
+      : propriete === 'timelines' ? Array.isArray(valeur) && valeur.length > 0
+      : propriete === 'reactions' ? Array.isArray(valeur) && !valeur.every((entree) => changeSeulementDeVariante(node, entree))
       : propriete === 'numberOfFixedChildren' ? typeof valeur === 'number' && valeur > 0
       : typeof valeur === 'string' && valeur !== 'NONE';
     if (!active) return [];
