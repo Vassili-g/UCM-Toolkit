@@ -7,10 +7,13 @@ import test from 'node:test';
 import { analyserLeComposant } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
 import { oublierLIndexDuDocument } from 'ucm-plugin-socle/src/composant/contract/composedComponents';
 import { dessinerLaboratoire, type DessinLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
-import { calqueDe, instancier, poserUnePropriete } from '../../plugin-socle/tests/generateur/capacites';
+import { calqueDe, idDeCopie, instancier, poserUnCalque, poserUnePropriete } from '../../plugin-socle/tests/generateur/capacites';
 import { doubleDuDocument } from '../../plugin-socle/tests/generateur/double';
 import { ref } from '../../plugin-socle/tests/generateur/modele';
 import type { DocumentGenere } from '../../plugin-socle/tests/generateur/types';
+import { assemblerEnVerifiant, assemblerLeDocument } from './aides/documentDuBanc';
+import { refusDesPieces, resoudreSource } from '@ucm-kit/core/lecteurs';
+import { finirLesSurfaces, lireLesExpositions } from 'ucm-plugin-socle/src/composant/contract/propertySurface';
 
 const VOIR = 'Voir#1:0';
 const ECHEC = /Renommez l’une des deux/;
@@ -35,11 +38,94 @@ function exposerDeuxFoisPartout(dessin: DessinLaboratoire = 'deux-expositions'):
   const doc = dessinerLaboratoire(dessin);
   instancier(doc, { id: 'pose-seconde-bis', parent: 'v-bis', maitre: 'cellule-0', name: '.Cellule', props: { isExposedInstance: true } });
   (calqueDe(doc, 'v-bis').props.exposedInstances ??= []).push(ref('pose-seconde-bis'));
-  poserUnePropriete(doc, 'pose-seconde-bis', VOIR, false);
+  if (dessin !== 'trois-niveaux') poserUnePropriete(doc, 'pose-seconde-bis', VOIR, false);
   return doc;
 }
 
 const diagnostics = (contrat: any) => contrat.meta.diagnostics as { code: string; message: string; contractPath?: string }[];
+
+test('un intermédiaire sans propriété propre expose la propriété terminale', async () => {
+  const doc = dessinerLaboratoire('source-deux-niveaux');
+  for (const id of ['pose', 'pose-bis']) calqueDe(doc, id).name = '.Pastille';
+  const { contrat } = await assemblerEnVerifiant(doc, 'source-deux-niveaux');
+  assert.deepEqual(contrat.props.format, { type: 'enum', values: ['court', 'long'], source: { slotPath: ['pastille'], prop: 'format' } });
+  assert.deepEqual(contrat.pieces.Pastille.props.format.source, { slotPath: ['perle'], prop: 'format' });
+  assert.equal(contrat.pieces.Perle.props.format.source, undefined);
+  assert.equal(contrat.pieces.Perle.figmaVariantLabels.axes.format, 'Format');
+  assert.deepEqual(contrat.pieces.Perle.figmaVariantLabels.values.format, { court: 'Court', long: 'Long' });
+});
+
+test('trois propriétaires exposent le booléen terminal', async () => {
+  const { contrat } = await assemblerEnVerifiant(dessinerLaboratoire('trois-niveaux'), 'trois-niveaux');
+  for (const [proprietaire, slot] of [[contrat, 'cellule'], [contrat.pieces.Cellule, 'pastille'], [contrat.pieces.Pastille, 'perle']] as const) {
+    assert.deepEqual(proprietaire.props.voir.source, { slotPath: [slot], prop: 'voir' });
+    assert.equal(proprietaire.props.voir.type, 'boolean');
+  }
+  assert.equal(contrat.pieces.Perle.props.voir.source, undefined);
+  assert.equal(typeof contrat.pieces.Perle.props.voir.description, 'string');
+  for (const proprietaire of [contrat, contrat.pieces.Cellule, contrat.pieces.Pastille]) assert.equal(proprietaire.props.voir.description, undefined);
+});
+
+test('un axe exposé traverse trois propriétaires', async () => {
+  const { contrat } = await assemblerEnVerifiant(dessinerLaboratoire('axe-trois-niveaux'), 'axe-trois-niveaux');
+  for (const [proprietaire, slot] of [[contrat, 'cellule'], [contrat.pieces.Cellule, 'pastille'], [contrat.pieces.Pastille, 'perle']] as const) {
+    assert.deepEqual(proprietaire.props.format, { type: 'enum', values: ['court', 'long'], source: { slotPath: [slot], prop: 'format' } });
+  }
+});
+
+test('les deux expositions gardent leurs clés distinctes sur plusieurs niveaux', async () => {
+  const doc = exposerDeuxFoisPartout('trois-niveaux');
+  instancier(doc, { id: 'pose-seconde', parent: 'v', maitre: 'cellule-0', name: '.Cellule', props: { isExposedInstance: true } });
+  const definitions = calqueDe(doc, 'jeu').props.componentPropertyDefinitions;
+  definitions['Cellule2 Voir#9:1'] = { type: 'BOOLEAN', defaultValue: false };
+  const { contrat } = await assemblerEnVerifiant(doc, 'deux chaînes');
+  assert.deepEqual(contrat.props.voir.source, { slotPath: ['cellule'], prop: 'voir' });
+  assert.deepEqual(contrat.props.cellule2Voir2.source, { slotPath: ['cellule-2'], prop: 'voir' });
+  assert.deepEqual(contrat.pieces.Cellule.props.voir.source, { slotPath: ['pastille'], prop: 'voir' });
+  const collisionInterieure = dessinerLaboratoire('trois-niveaux');
+  calqueDe(collisionInterieure, 'pastille-0').props.componentPropertyDefinitions[VOIR] = { type: 'BOOLEAN', defaultValue: true };
+  for (const id of ['pastille-0', 'milieu', 'Ipose;milieu', 'Ipose-bis;milieu']) {
+    poserUnCalque(collisionInterieure, id, { id: id === 'pastille-0' ? 'propre' : idDeCopie(id, 'propre'), type: 'RECTANGLE', name: 'Propre',
+      props: { visible: true, componentPropertyReferences: { visible: VOIR } } });
+    if (id !== 'pastille-0') (calqueDe(collisionInterieure, id).props.componentProperties ??= {})[VOIR] = { type: 'BOOLEAN', value: true };
+  }
+  const { contrat: interieur, interne } = await assemblerEnVerifiant(collisionInterieure, 'clé publique intérieure');
+  assert.deepEqual(interieur.pieces.Pastille.props.perleVoir.source, { slotPath: ['perle'], prop: 'voir' });
+  assert.deepEqual(interieur.pieces.Cellule.props.perleVoir.source, { slotPath: ['pastille'], prop: 'perleVoir' });
+  assert.deepEqual(interieur.props.perleVoir.source, { slotPath: ['cellule'], prop: 'perleVoir' });
+  assert.equal(interne.pourLaPublication.propertyBindings.find(({ nodeId }) => nodeId === 'Ipose;milieu;bas;perle-fond')?.prop, 'perleVoir');
+});
+
+test('la boucle de sources est refusée et la construction arrête un cycle de propriétaires', async () => {
+  const { contrat } = await assemblerLeDocument(dessinerLaboratoire('deux-expositions'));
+  const boucle = structuredClone(contrat);
+  const vue = boucle.variantViews[boucle.pieces.Cellule.variants[0].view];
+  boucle.viewStructures[vue.structure].children.push({ slot: 'boucle', piece: 'Cellule' });
+  boucle.pieces.Cellule.props.voir.source = { slotPath: ['boucle'], prop: 'voir' };
+  assert.equal(resoudreSource(boucle, 'voir').nonResolu, 'cycle-de-sources');
+  assert.ok(refusDesPieces(boucle).some((refus: any) => refus.point === 7));
+  const variant = { id: 'cycle', type: 'COMPONENT', name: '.Cycle', componentPropertyDefinitions: {}, children: [] } as unknown as ComponentNode;
+  const instance = { id: 'retour', type: 'INSTANCE', name: '.Cycle', isExposedInstance: true, parent: variant } as unknown as InstanceNode;
+  (variant as any).children = [instance];
+  assert.throws(() => lireLesExpositions([variant], new Map([[instance.id, variant]])), /cycle/i);
+  const second = { id: 'second', type: 'COMPONENT', name: '.Second', children: [] } as unknown as ComponentNode;
+  const aller = { id: 'aller', type: 'INSTANCE', name: '.Second', isExposedInstance: true, parent: variant } as unknown as InstanceNode;
+  (variant as any).children = [aller];
+  (second as any).children = [instance];
+  const maitres = new Map([[aller.id, second], [instance.id, variant]]);
+  const calculer = async () => { throw new Error('calcul avant le refus du cycle'); };
+  await assert.rejects(finirLesSurfaces(new Map([
+    [variant.id, { variants: [variant], maitres, calculer }],
+    [second.id, { variants: [second], maitres, calculer }],
+  ]), new Map()), /cycle-de-sources/);
+});
+
+test('les lois de forme acceptent les chaînes publiées', async () => {
+  for (const dessin of ['source-deux-niveaux', 'trois-niveaux', 'axe-trois-niveaux'] as const) {
+    const { contrat } = await assemblerEnVerifiant(dessinerLaboratoire(dessin), dessin);
+    assert.ok(contrat.props[dessin === 'trois-niveaux' ? 'voir' : 'format']);
+  }
+});
 
 test('A11 : un hôte à axe size garde size, et l’axe exposé prend le préfixe de son slot', async () => {
   const { interne, contrat } = await analyser(dessinerLaboratoire('collision-axe'));

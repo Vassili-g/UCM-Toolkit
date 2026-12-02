@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CODE_APPARIEMENT_AMBIGU, CODE_SELECTION_NON_UNIQUE } from '@ucm-kit/core/format';
 import type { Contract, ContractDiagnostic } from '@ucm-kit/core/format';
+import { refusDuGrapheDesContrats, resoudreSource } from '@ucm-kit/core/lecteurs';
 import { dessinerLaboratoire, dessinerUnePieceALargeurAbsente, type DessinLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
 import { calqueDe, idDeCopie } from '../../plugin-socle/tests/generateur/capacites';
 import type { DocumentGenere } from '../../plugin-socle/tests/generateur/types';
@@ -197,13 +198,17 @@ test('les dessins que les pertes d’état, F10 et le point 7 refusaient passent
   }
 });
 
-test('dependance-exposee : la source d’une dépendance nomme son contrat ; la prop de l’hôte qui la traverse attend le lot 4.3', async () => {
+test('une source vers une dépendance reste relative', async () => {
   const doc = dessinerLaboratoire('dependance-exposee');
   const { contrat15 } = await assembler(doc, 'dependance-exposee');
   const motif = contrat15.pieces?.Cellule.props?.motif as { source?: { slotPath: string[]; prop: string; component?: string } } | undefined;
   assert.deepEqual(motif?.source, { slotPath: ['glyphe'], prop: 'motif', component: 'Signe' });
-  // L'exposition sur plusieurs niveaux (§2.5) est le lot 4.3 : l'hôte n'y reçoit pas encore `props.motif`.
-  assert.deepEqual(constatsNonCouverts(doc, contrat15).map(({ objet, chemin }) => `${objet} ${chemin}`), ['prop-exposee props.motif', 'prop-exposee props.motif']);
+  assert.deepEqual(contrat15.props?.motif.source, { slotPath: ['cellule'], prop: 'motif' });
+  assert.equal(contrat15.pieces?.Signe, undefined);
+  assert.equal(resoudreSource(contrat15, 'motif').nonResolu, 'dependance-indisponible');
+  const graphe = refusDuGrapheDesContrats([{ chemin: 'Hote.contract.json', contrat: contrat15 }]);
+  assert.ok(graphe.incomplets.some(({ point, chemin }: { point: number; chemin: string }) => point === 7 && chemin === 'pieces.Cellule.props.motif.source'));
+  assert.deepEqual(constatsNonCouverts(doc, contrat15), []);
 });
 
 // ---- Ce qui ne se publie pas ----------------------------------------------------------------------------------------------------------

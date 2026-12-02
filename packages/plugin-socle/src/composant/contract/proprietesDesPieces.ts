@@ -67,7 +67,7 @@ function poserLesValeurs(renvoi: RenvoiDePiece, piece: ProprietaireDeProprietes)
   }
   for (const exposee of piece.proprietesExposees) {
     if (exposee.variantId !== renvoi.variant) continue;
-    const valeur = renvoi.proprietes.get(joindreNodeIds(renvoi.nodeId, exposee.instanceId))?.[exposee.figmaName];
+    const valeur = renvoi.proprietes.get(joindreNodeIds(renvoi.nodeId, exposee.instanceDeValeurId ?? exposee.instanceId))?.[exposee.figmaName];
     if (valeur !== undefined) poser(valeurs, exposee.cle, valeur);
   }
   if (Object.keys(valeurs).length > 0) renvoi.values = valeurs;

@@ -36,12 +36,14 @@ import { collidingVariantAxes, extractContractPropertyModel } from '../contract/
 import type { ContractPropertyModel } from './proprietesEtEtats';
 import {
   buildContractPropertySurface,
+  finirLesSurfaces,
+  modeleDeLaSurface,
   cleDeLOccurrence,
   lireLesExpositions,
   poserLesProprietesExposees,
   reecrireLesCles,
 } from '../contract/propertySurface';
-import type { PropExposee } from '../contract/propertySurface';
+import type { ModeleDeSurface, PropExposee, SurfaceEnAttente } from '../contract/propertySurface';
 import { mergeBooleanDescriptions } from '../contract/mergeBooleanDescriptions';
 import { mergeEnumDefaults } from '../contract/mergeEnumDefaults';
 import { extractPropertyBindingsParEtapes } from '../contract/propertyBindings';
@@ -293,6 +295,8 @@ export async function calculerLAnalyse(
     contractes: new Set(),
     maitres: new Map(),
     empruntees: new Map(),
+    surfacesEnAttente: new Map(),
+    surfaces: new Map(),
   };
   const exposants = new Map<string, ResultatInterne>();
   const pieces = new Map<string, ResultatInterne>();
@@ -330,6 +334,7 @@ export async function calculerLAnalyse(
   }
   if (!hote) throw new Error('analyse sans variant de référence');
   hote.pourLaPublication.pieces = pieces;
+  await finirLesSurfaces(contexte.surfacesEnAttente, contexte.surfaces);
   poserLesProprietesDesPieces([hote, ...pieces.values()].map((analyse) => analyse.pourLaPublication));
   routerLesIcones(exposants, pieces);
   await poserLesModesForces(hote, pieces);
@@ -346,6 +351,9 @@ type ContexteDesProprietaires = {
   maitres: Map<string, ComponentNode>;
   /** Les règles `@icons` que chaque pièce exposée reçoit de son exposant, par identifiant de son propriétaire. */
   empruntees: Map<string, IconRule[]>;
+  surfacesEnAttente: Map<string, SurfaceEnAttente>;
+  /** Surface terminée de chaque propriétaire, que lisent les expositions de ses contenants. */
+  surfaces: Map<string, ModeleDeSurface>;
   index?: Promise<VariableIndex>;
 };
 
@@ -571,11 +579,8 @@ async function calculerUnProprietaire(
     warnings,
     propertyModel,
   );
-  const expositions = lireLesExpositions(
-    matrix.variants.map((entry) => entry.component),
-    mainByInstanceId,
-  );
   const props = propertySurface.props;
+  const expositions = lireLesExpositions(matrix.variants.map(({ component }) => component), mainByInstanceId, contexte.surfaces);
   // Aucune prop `icon` n'existe encore : `mergeIconRules` les ajoute plus loin,
   // depuis une règle du composant lui-même, que nul imbriqué ne déclare.
   const clesDuParent = new Set(Object.keys(propertyModel.props));
@@ -593,15 +598,9 @@ async function calculerUnProprietaire(
   reporterLocalisations(stateNotices, warnings);
   warningCursor = warnings.length;
 
-  const { bindings: liaisonsLues, applied: appliedByVariant, exposees: liaisonsExposees } = await calculerParTranches(extractPropertyBindingsParEtapes(
-    matrix,
-    publicPropertyKeyByFigmaName,
-    warnings,
-    composed,
-    mainByInstanceId,
-    cleDeLOccurrence(expositions),
-  ));
-  let propertyBindings = liaisonsLues;
+  const liaisonsInitiales = expositions.occurrences.length === 0
+    ? await calculerParTranches(extractPropertyBindingsParEtapes(matrix, publicPropertyKeyByFigmaName, warnings, composed, mainByInstanceId))
+    : undefined;
   markProjectionWarningsSince(warningCursor);
   warningCursor = warnings.length;
 
@@ -656,73 +655,6 @@ async function calculerUnProprietaire(
   reporterLocalisations(extracted.notices, warnings);
   warningCursor = warnings.length;
 
-  // Les clés des props exposées se décident ici : le préfixe d'une clé est le
-  // slot publié de l'instance, que l'extraction vient de rendre.
-  const exposees = poserLesProprietesExposees(props, expositions, extracted.cheminsParVariant, warnings, composed);
-  propertyBindings = reecrireLesCles(propertyBindings, appliedByVariant, exposees.cles) as typeof propertyBindings;
-  markProjectionWarningsSince(warningCursor);
-  warningCursor = warnings.length;
-
-  // La documentation issue des règles s'accroche aux props de même nature, et
-  // aux états pour l'axe que `stateModel` publie à la place des props.
-  mergePropDescriptions(props, stateModel, rules.propDescriptions, warnings);
-  mergeBooleanDescriptions(props, rules.booleanDescriptions, warnings);
-  mergeEnumDefaults(props, rules.enumDefaults, warnings);
-  // Ces deux fusions ne portent que la documentation des règles.
-  warningCursor = warnings.length;
-  const icons = mergeIconRules(props, extracted.iconLayers, rules.iconRules, warnings);
-  // La 14.0 s'arrête là. La forme 15.0 ajoute les règles qui nomment une dépendance et celles que l'exposant prête à la pièce.
-  const iconesEn15 = await releverLesIconesEn15({
-    matrix,
-    composed: avecArretAuxPieces(composed),
-    chemins: extracted.cheminsParVariant,
-    maitres: mainByInstanceId,
-    props,
-    calquesOrdinaires: extracted.iconLayers,
-    propres: rules.iconRules,
-    empruntees,
-    decrites: new Set(Object.keys(icons)),
-  });
-  markProjectionWarningsSince(warningCursor);
-  warningCursor = warnings.length;
-  for (const variant of extracted.variants) {
-    await respirerSiBesoin();
-    for (const [key, definition] of Object.entries(icons)) {
-      await respirerSiBesoin();
-      const exactLayer = extracted.iconLayers.find(
-        (layer) => layer.figmaLayer === definition.figmaName,
-      );
-      // Les coordonnées d'axes ne suffisent pas quand deux variants se
-      // normalisent pareil. L'inventaire garde donc l'id du node exact : une
-      // icône présente dans le second ne doit pas être inventée dans le premier.
-      const active = exactLayer?.variantNodeIds.includes(variant.nodeId) ?? false;
-      if (!active) continue;
-      const entreeDuVariant = matrix.variants.find(({ component }) => component.id === variant.nodeId);
-      const paths = await iconPathsAvecLesPieces(variant.structure.children ?? [], renvoisDesPieces.get(entreeDuVariant?.component as ComponentNode) ?? [], definition.figmaName);
-      if (paths.length === 1) {
-        variant.icons[key] = { figmaName: definition.figmaName, slotPath: paths[0] };
-        continue;
-      }
-      const sujetDeLIcone =
-        `Icône « ${definition.figmaName} » du variant « ${variant.figmaName} »`;
-      const message = pousserSansNode(warnings, sujetDeLIcone, paths.length === 0
-        ? {
-          famille: 'imbriques',
-          manque: 'le contrat ne décrit pas son calque dans ce variant.',
-          impact: 'Le développeur ne saura pas où la placer et ne la rendra pas.',
-          action: 'Rendez son calque visible et placez-le dans le cadre en auto layout qui porte '
-            + 'le gap et le padding, puis réexportez.',
-        }
-        : {
-          famille: 'imbriques',
-          manque: 'plusieurs calques de ce variant portent ce nom.',
-          impact: 'Le développeur ne saura pas lequel est l’icône.',
-          action: 'Donnez un nom distinct à chaque calque, puis réexportez.',
-        });
-      projectionWarnings.push(message);
-    }
-  }
-  warningCursor = warnings.length;
   const intent = rules.intent;
   const intentionARediger = rules.tagsARediger.some((tag) => TAGS_D_INTENTION.includes(tag));
   if (!intent && !intentionARediger) {
@@ -781,7 +713,7 @@ async function calculerUnProprietaire(
     avertissementsDeStructure: extracted.warnings,
     projectionWarnings,
   });
-  return {
+  const resultat: ResultatInterne = {
     ...jonction,
     props,
     stateModel,
@@ -794,20 +726,116 @@ async function calculerUnProprietaire(
       matrix,
       extracted,
       propertyModel,
-      propertyBindings,
-      appliedByVariant,
+      propertyBindings: [],
+      appliedByVariant: new Map(),
       composed,
       mainByInstanceId,
       swapDefaults,
       propertySurfaces,
-      icons,
-      iconesEn15,
+      icons: {},
+      iconesEn15: sansIcones(),
       composesPlacees,
       intent,
       renvoisDesPieces,
-      liaisonsExposees,
-      proprietesExposees: exposees.posees,
-      liaisonsDesPieces: { restantes: propertyBindings, passees: [] },
+      liaisonsExposees: new Set(),
+      proprietesExposees: [],
+      liaisonsDesPieces: { restantes: [], passees: [] },
     },
   };
+
+  // La surface d'un propriétaire reprend celle de ses pièces exposées (4.3) :
+  // `finirLesSurfaces` lance ce calcul après celui de chaque pièce exposée.
+  contexte.surfacesEnAttente.set(componentSet.id, {
+    variants: matrix.variants.map(({ component }) => component),
+    maitres: mainByInstanceId,
+    calculer: async () => {
+      warningCursor = warnings.length;
+      const { bindings: liaisonsLues, applied: appliedByVariant, exposees: liaisonsExposees } = liaisonsInitiales ?? await calculerParTranches(extractPropertyBindingsParEtapes(
+        matrix,
+        publicPropertyKeyByFigmaName,
+        warnings,
+        composed,
+        mainByInstanceId,
+        cleDeLOccurrence(expositions),
+      ));
+      let propertyBindings = liaisonsLues;
+      markProjectionWarningsSince(warningCursor);
+      warningCursor = warnings.length;
+
+      // Les clés des props exposées se décident ici : le préfixe d'une clé est le
+      // slot publié de l'instance, que l'extraction vient de rendre.
+      const exposees = poserLesProprietesExposees(props, expositions, extracted.cheminsParVariant, warnings, composed);
+      propertyBindings = reecrireLesCles(propertyBindings, appliedByVariant, exposees.cles) as typeof propertyBindings;
+      markProjectionWarningsSince(warningCursor);
+      warningCursor = warnings.length;
+
+      // La documentation issue des règles s'accroche aux props de même nature, et
+      // aux états pour l'axe que `stateModel` publie à la place des props.
+      mergePropDescriptions(props, stateModel, rules.propDescriptions, warnings);
+      mergeBooleanDescriptions(props, rules.booleanDescriptions, warnings);
+      mergeEnumDefaults(props, rules.enumDefaults, warnings);
+      // Ces deux fusions ne portent que la documentation des règles.
+      warningCursor = warnings.length;
+      const icons = mergeIconRules(props, extracted.iconLayers, rules.iconRules, warnings);
+      // La 14.0 s'arrête là. La forme 15.0 ajoute les règles qui nomment une dépendance et celles que l'exposant prête à la pièce.
+      const iconesEn15 = await releverLesIconesEn15({
+        matrix,
+        composed: avecArretAuxPieces(composed),
+        chemins: extracted.cheminsParVariant,
+        maitres: mainByInstanceId,
+        props,
+        calquesOrdinaires: extracted.iconLayers,
+        propres: rules.iconRules,
+        empruntees,
+        decrites: new Set(Object.keys(icons)),
+      });
+      markProjectionWarningsSince(warningCursor);
+      warningCursor = warnings.length;
+      for (const variant of extracted.variants) {
+        await respirerSiBesoin();
+        for (const [key, definition] of Object.entries(icons)) {
+          await respirerSiBesoin();
+          const exactLayer = extracted.iconLayers.find(
+            (layer) => layer.figmaLayer === definition.figmaName,
+          );
+          // Les coordonnées d'axes ne suffisent pas quand deux variants se
+          // normalisent pareil. L'inventaire garde donc l'id du node exact : une
+          // icône présente dans le second ne doit pas être inventée dans le premier.
+          const active = exactLayer?.variantNodeIds.includes(variant.nodeId) ?? false;
+          if (!active) continue;
+          const entreeDuVariant = matrix.variants.find(({ component }) => component.id === variant.nodeId);
+          const paths = await iconPathsAvecLesPieces(variant.structure.children ?? [], renvoisDesPieces.get(entreeDuVariant?.component as ComponentNode) ?? [], definition.figmaName);
+          if (paths.length === 1) {
+            variant.icons[key] = { figmaName: definition.figmaName, slotPath: paths[0] };
+            continue;
+          }
+          const sujetDeLIcone =
+            `Icône « ${definition.figmaName} » du variant « ${variant.figmaName} »`;
+          const message = pousserSansNode(warnings, sujetDeLIcone, paths.length === 0
+            ? {
+              famille: 'imbriques',
+              manque: 'le contrat ne décrit pas son calque dans ce variant.',
+              impact: 'Le développeur ne saura pas où la placer et ne la rendra pas.',
+              action: 'Rendez son calque visible et placez-le dans le cadre en auto layout qui porte '
+                + 'le gap et le padding, puis réexportez.',
+            }
+            : {
+              famille: 'imbriques',
+              manque: 'plusieurs calques de ce variant portent ce nom.',
+              impact: 'Le développeur ne saura pas lequel est l’icône.',
+              action: 'Donnez un nom distinct à chaque calque, puis réexportez.',
+            });
+          projectionWarnings.push(message);
+        }
+      }
+      warningCursor = warnings.length;
+
+      Object.assign(resultat.pourLaPublication, { propertyBindings, appliedByVariant, liaisonsExposees,
+        proprietesExposees: exposees.posees, liaisonsDesPieces: { restantes: propertyBindings, passees: [] }, icons, iconesEn15 });
+      Object.assign(resultat, joindreLesCanaux({ composant: componentSet, imbriques, warnings,
+        avertissementsDeStructure: extracted.warnings, projectionWarnings }));
+      return modeleDeLaSurface(propertyModel, props, exposees.posees);
+    },
+  });
+  return resultat;
 }

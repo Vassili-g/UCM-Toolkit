@@ -20,6 +20,54 @@ import { noterLesParties, noterSansNode, phraseDe } from './localisation';
 import type { PointACorriger } from './localisation';
 import { champDuNoeud } from './porteeDAnalyse';
 import type { ContractProp } from '@ucm-kit/core/format';
+import { joindreNodeIds } from '@ucm-kit/core/lecteurs/navigateur';
+
+type OrigineDeProp = { cle: string; figmaName: string; instanceId?: string };
+export type ModeleDeSurface = { props: Record<string, ContractProp>; origines: OrigineDeProp[] };
+
+export type SurfaceEnAttente = {
+  variants: readonly ComponentNode[];
+  maitres: ReadonlyMap<string, ComponentNode>;
+  calculer: () => Promise<ModeleDeSurface>;
+};
+
+/** Termine chaque surface après celles de ses instances exposées, une fois par propriétaire. */
+export async function finirLesSurfaces(
+  attentes: ReadonlyMap<string, SurfaceEnAttente>,
+  modeles: Map<string, ModeleDeSurface>,
+): Promise<void> {
+  const enCours = new Set<string>();
+  const finir = async (id: string): Promise<void> => {
+    if (modeles.has(id)) return;
+    if (enCours.has(id)) throw new Error('cycle-de-sources');
+    const attente = attentes.get(id);
+    if (!attente) return;
+    enCours.add(id);
+    for (const variant of attente.variants) {
+      for (const instance of instancesExposeesDuVariant(variant)) {
+        const maitre = attente.maitres.get(instance.id);
+        const proprietaire = maitre && componentOwner(maitre);
+        if (proprietaire) await finir(proprietaire.id);
+      }
+    }
+    modeles.set(id, await attente.calculer());
+    enCours.delete(id);
+  };
+  for (const id of attentes.keys()) await finir(id);
+}
+
+/** Garde les origines techniques sans transmettre les règles d'usage du propriétaire. */
+export function modeleDeLaSurface(direct: ContractPropertyModel, props: Record<string, ContractProp>, exposees: readonly PropExposee[]): ModeleDeSurface {
+  const origines: OrigineDeProp[] = [...direct.publicPropertyKeyByFigmaName].map(([figmaName, cle]) => ({ cle, figmaName }));
+  for (const exposee of exposees) origines.push({ cle: exposee.cle, figmaName: exposee.figmaName, instanceId: exposee.instanceDeValeurId ?? exposee.instanceId });
+  const definitions = copie(props);
+  for (const prop of Object.values(definitions)) {
+    if ('description' in prop) delete prop.description;
+    if ('descriptions' in prop) delete prop.descriptions;
+    if (prop.type === 'enum') delete prop.default;
+  }
+  return { props: definitions, origines };
+}
 
 /** Modèle du composant exporté et projection de ses props. */
 export type ContractPropertySurface = {
@@ -53,7 +101,7 @@ export type OccurrenceExposee = {
   id: string;
   /** Nom du calque dans le premier variant où elle est exposée. */
   calque: string;
-  modele: ContractPropertyModel;
+  modele: ModeleDeSurface;
   /** L'instance exposée, par id de variant. */
   parVariant: Map<string, InstanceNode>;
   /** Variants où une instance du même composant existe sans qu'on sache si c'est celle-ci. */
@@ -77,6 +125,8 @@ export type PropExposee = {
   figmaName: string;
   /** Identifiant de l'instance exposée dans le variant, tel qu'il se lit dans ce variant. */
   instanceId: string;
+  /** Instance terminale dans ce variant, quand la valeur traverse plusieurs expositions. */
+  instanceDeValeurId?: string;
   variantId: string;
 };
 
@@ -161,10 +211,11 @@ function identiteDe(instance: InstanceNode, proprietaireId: string, racine: Comp
 export function lireLesExpositions(
   variants: readonly ComponentNode[],
   maitres: ReadonlyMap<string, ComponentNode>,
+  surfaces: ReadonlyMap<string, ModeleDeSurface> = new Map(),
 ): ExpositionsLues {
   const occurrences: OccurrenceExposee[] = [];
   const parInstance = new Map<string, OccurrenceExposee>();
-  const modeles = new Map<string, ContractPropertyModel>();
+  const modeles = new Map<string, ModeleDeSurface>();
   const proprietaireDe = new Map<string, string>();
 
   for (const variant of variants) {
@@ -175,12 +226,13 @@ export function lireLesExpositions(
       const maitre = maitres.get(instance.id);
       const proprietaire = maitre ? componentOwner(maitre) : null;
       if (!proprietaire) continue;
+      if (proprietaire.id === componentOwner(variant)?.id) throw new Error('cycle-de-sources');
       if (!modeles.has(proprietaire.id)) {
         let definitions: ComponentPropertyDefinitions = {};
         try { definitions = champDuNoeud<ComponentPropertyDefinitions>(proprietaire, 'componentPropertyDefinitions') ?? {}; } catch { definitions = {}; }
-        modeles.set(proprietaire.id, extractContractPropertyModel(definitions, []));
+        const direct = extractContractPropertyModel(definitions, []);
+        modeles.set(proprietaire.id, surfaces.get(proprietaire.id) ?? modeleDeLaSurface(direct, direct.props, []));
       }
-      if (Object.keys((modeles.get(proprietaire.id) as ContractPropertyModel).props).length === 0) continue;
       lues.push({ instance, proprietaire: proprietaire.id, identite: identiteDe(instance, proprietaire.id, variant) });
     }
 
@@ -190,7 +242,7 @@ export function lireLesExpositions(
       const occurrence: OccurrenceExposee = {
         id: `occurrence-${occurrences.length}`,
         calque: lue.instance.name,
-        modele: modeles.get(lue.proprietaire) as ContractPropertyModel,
+        get modele() { return surfaces.get(lue.proprietaire) ?? modeles.get(lue.proprietaire) as ModeleDeSurface; },
         parVariant: new Map([[variant.id, lue.instance]]),
         ambigus: new Set(),
         identites: new Set([lue.identite]),
@@ -235,7 +287,20 @@ export function cleDeLOccurrence(
       let courant: BaseNode | null = champDuNoeud<BaseNode | null>(node, 'parent');
       while (courant) {
         const occurrence = expositions.parInstance.get(courant.id);
-        if (occurrence) return occurrence.modele.publicPropertyKeyByFigmaName.has(figmaName) ? handleDe(occurrence, figmaName) : undefined;
+        if (occurrence) {
+          const ancetres = new Set<string>();
+          let porteur: BaseNode | null = node;
+          while (porteur && porteur.id !== courant.id) {
+            ancetres.add(porteur.id);
+            porteur = champDuNoeud<BaseNode | null>(porteur, 'parent');
+          }
+          const candidates = occurrence.modele.origines.filter((candidate) => candidate.figmaName === figmaName);
+          const parInstance = new Map(candidates.filter((candidate) => candidate.instanceId)
+            .map((candidate) => [joindreNodeIds(courant!.id, candidate.instanceId!), candidate]));
+          const origine = [...ancetres].map((id) => parInstance.get(id)).find((candidate) => candidate !== undefined)
+            ?? candidates.find((candidate) => !candidate.instanceId);
+          return origine ? handleDe(occurrence, origine.cle) : undefined;
+        }
         courant = champDuNoeud<BaseNode | null>(courant, 'parent');
       }
     } catch { return undefined; }
@@ -290,7 +355,8 @@ export function poserLesProprietesExposees(
     const publiees: string[] = [];
     const instanceDeReference = reference ? occurrence.parVariant.get(reference.id) : undefined;
     const component = instanceDeReference ? dependances.get(instanceDeReference.id)?.component : undefined;
-    for (const [figmaName, cle] of occurrence.modele.publicPropertyKeyByFigmaName) {
+    const origines = new Map(occurrence.modele.origines.map((origine) => [origine.cle, origine]));
+    for (const [cle, { figmaName }] of origines) {
       const prop = occurrence.modele.props[cle];
       if (!prop) continue;
       let finale = cle;
@@ -301,8 +367,14 @@ export function poserLesProprietesExposees(
       }
       prises.add(finale);
       definePropOn(props, finale, { ...copie(prop), source: { slotPath: [...slotPath], prop: cle, ...(component ? { component } : {}) } } as ContractProp);
-      cles.set(handleDe(occurrence, figmaName), finale);
-      for (const [variantId, instance] of occurrence.parVariant) posees.push({ cle: finale, figmaName, instanceId: instance.id, variantId });
+      cles.set(handleDe(occurrence, cle), finale);
+      for (const [variantId, instance] of occurrence.parVariant) {
+        for (const origine of occurrence.modele.origines.filter((candidate) => candidate.cle === cle)) {
+          posees.push({ cle: finale, figmaName, instanceId: instance.id, variantId,
+            ...(origine.instanceId ? { instanceDeValeurId: joindreNodeIds(instance.id, origine.instanceId) } : {}),
+          });
+        }
+      }
       publiees.push(finale);
     }
 

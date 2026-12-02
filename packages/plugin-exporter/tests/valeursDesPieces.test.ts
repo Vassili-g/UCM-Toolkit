@@ -24,6 +24,19 @@ async function analyserLeLaboratoire(dessin: DessinLaboratoire, retoucher: (doc:
 /** Les valeurs d'un renvoi, sans l'identité de l'occurrence. */
 const valeursDe = (interne: Interne, variant: string, rang = 0) => renvoisDe(interne, variant)[rang].values;
 
+test('la valeur et la liaison atteignent le propriétaire terminal sur trois niveaux', async () => {
+  const { interne, doc } = await analyserLeLaboratoire('trois-niveaux');
+  const [cellule] = renvoisDe(interne, 'v');
+  for (const renvoi of [cellule, cellule.pieces[0], cellule.pieces[0].pieces[0]]) assert.deepEqual(renvoi.values, { voir: false });
+  const [passee] = interne.pourLaPublication.liaisonsDesPieces.passees;
+  assert.ok(passee);
+  assert.equal(passee.nodeId, 'Ipose;milieu;bas;perle-fond');
+  assert.ok(calqueDe(doc, passee.nodeId));
+  assert.equal(passee.liaison.prop, 'voir');
+  const axe = await analyserLeLaboratoire('axe-trois-niveaux');
+  for (const renvoi of aplatir(renvoisDe(axe.interne, 'v'))) assert.equal(renvoi.values, undefined);
+});
+
 /** Une liaison, réduite à ce que les tests comparent. */
 const resume = (liaison: ExtractedPropertyBinding) => ({ prop: liaison.prop, nodeId: liaison.nodeId, variantNodeId: liaison.variantNodeId });
 
