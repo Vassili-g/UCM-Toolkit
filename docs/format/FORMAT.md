@@ -1410,162 +1410,182 @@ bouton` → `Component2eBouton.contract.json`). Ce même identifiant nomme le
 dossier, et le symbole que le code lui donne, sans faire du nom d'affichage un
 identifiant de code. Ce que ce symbole est, une fonction, une classe, une
 struct, appartient au repository ; le contrat ne nomme aucune stack. Le contrat
-décrit une **API unifiée** (wrapper + set comme un seul composant). Exemple
-Button :
+décrit une **API unifiée** : les props d'un composant interne exposé
+appartiennent au composant et nomment leur `source`.
+
+Exemple Button, sortie du moteur 15.0 sur une capture de Button, réduite à deux
+variants sur 90 (deux états d'une couleur), à l'icône de gauche, à une des trois
+pertes de `.Ring` et à trois rôles de `rendering`. `.sizeWrapperButton` porte
+les tailles, les icônes et le libellé ; `.Ring` dessine l'anneau de focus.
 
 ```json
 {
   "name": "Button",
-  "meta": {
-    "contractVersion": "…",
-    "exportedAt": "2026-07-11T14:00:00.000Z",
-    "diagnostics": [
-      { "code": "UCM_PORTABLE_PROJECTION_WARNING", "severity": "warning",
-        "message": "…" }
-    ],
-    "coverage": { "portable": "partial" },
-    "figma": {
-      "fileName": "DS AI LAB",
-      "nodeId": "12:345",
-      "url": "https://www.figma.com/design/<fileKey>/…?node-id=12-345"
-    }
-  },
+  "meta": { "contractVersion": "15.0", "exportedAt": "…",
+            "figma": { "fileName": "…", "nodeId": "3:122", "componentKey": "…" },
+            "coverage": { "portable": "partial" },
+            "diagnostics": [{ "code": "UCM_PORTABLE_PROJECTION_WARNING", "severity": "warning",
+                              "message": "Layer « Property 1=Default » : il n'utilise pas d'auto layout. …",
+                              "contractPath": "pieces.Ring.variants[0]" }] },
   "props": {
-    "color":    { "type": "enum", "values": ["primary","secondary"], "default": "primary" },
-    "variant":  { "type": "enum", "values": ["contained","outlined","text"], "default": "contained",
-                  "descriptions": { "contained": "Action la plus importante d'une page (parcours, upload…).",
-                                    "text": "Action secondaire dans un conteneur déjà bordé (card avec stroke)." } },
     "disabled": { "type": "boolean", "default": false },
-    "size":     { "type": "enum", "values": ["big","medium","small"] },
-    "iconLeft": { "type": "boolean", "default": true,
-                  "description": "Affiche l'icône placée avant le libellé." },
-    "iconLeftName": { "type": "icon", "policy": "modifiable", "visibilityProp": "iconLeft" },
-    "iconRight":{ "type": "boolean", "default": true },
-    "iconRightName": { "type": "icon", "policy": "modifiable", "visibilityProp": "iconRight" }
+    "color": { "type": "enum", "values": ["primary", "secondary"],
+               "descriptions": { "primary": "Couleur principale — avec parcimonie, pour un CTA mis en avant." } },
+    "variant": { "type": "enum", "values": ["contained", "outlined", "text"],
+                 "descriptions": { "contained": "Action la plus importante d'une page (parcours, upload…).",
+                                   "text": "Action secondaire dans un conteneur déjà bordé (card avec stroke)." } },
+    "size": { "type": "enum", "values": ["medium", "large", "small"],
+              "source": { "slotPath": ["sizewrapperbutton"], "prop": "size" },
+              "descriptions": { "medium": "Taille par défaut, tous écrans." } },
+    "label": { "type": "boolean", "default": true, "source": { "slotPath": ["sizewrapperbutton"], "prop": "label" } },
+    "iconLeft": { "type": "boolean", "default": true, "source": { "slotPath": ["sizewrapperbutton"], "prop": "iconLeft" } },
+    "iconLeftName": { "type": "icon", "policy": "modifiable", "visibilityProp": "iconLeft",
+                      "source": { "slotPath": ["sizewrapperbutton"], "prop": "iconLeftName" } }
   },
   "figmaVariantLabels": {
     "axes": { "color": "Color", "variant": "Variant", "state": "State" },
-    "values": { "color": { "primary": "Primary" }, "variant": { "contained": "Contained" },
-                 "state": { "default": "Default" } }
-  },
-  "viewStructures": {
-    "st1": { "layout": "flex-row",
-      "sizing": { "width": "fit-content", "height": "fit-content" },
-      "children": [
-        { "slot": "icon", "figmaLayer": "arrow-left-long", "optional": true,
-          "visibilityProp": "iconLeft", "size": "{components.icons.sizes.base}" },
-        { "slot": "label", "figmaLayer": "Suivant" },
-        { "slot": "icon-2", "figmaLayer": "arrow-right-long", "optional": true,
-          "visibilityProp": "iconRight", "size": "{components.icons.sizes.base}" }
-      ] }
-  },
-  "viewPaintPlacements": {
-    "pp1": { "fills": { "background": [[]] } }
-  },
-  "variantViews": {
-    "v1": { "structure": "st1", "paintPlacements": "pp1" }
-  },
-  "propertyBindingDefinitions": {
-    "b1": { "prop": "iconLeft", "figmaPropName": "iconLeft#12:3",
-      "target": "visible", "figmaPath": ["Icon left"] }
+    "values": { "color": { "primary": "Primary", "secondary": "Secondary" },
+                "variant": { "contained": "Contained", "outlined": "Outlined", "text": "Text" },
+                "state": { "default": "Default", "focus": "Focus" } }
   },
   "variants": [
-    { "nodeId": "12:346",
-      "values": { "color": "primary", "variant": "contained", "state": "default" },
-      "tokens": { "background": "{components.button.colors.primary}" },
-      "view": "v1",
-      "bindings": [{ "definition": "b1", "nodeId": "12:350" }],
-      "sample": "s1" }
+    { "nodeId": "3:151", "values": { "color": "primary", "variant": "contained", "state": "default" },
+      "view": "v1", "sample": "s1",
+      "pieces": [
+        { "slotPath": ["sizewrapperbutton"], "nodeId": "3:152", "variant": "3:428",
+          "values": { "iconLeft": true, "label": true }, "view": "v3",
+          "tokens": { "background": "{components.button.color.primary.contained.default.background}",
+                      "foreground": "{components.button.color.primary.contained.default.foreground}" } }] },
+    { "nodeId": "34:454", "values": { "color": "primary", "variant": "contained", "state": "focus" },
+      "view": "v2", "sample": "s1",
+      "pieces": [
+        { "slotPath": ["ring"], "nodeId": "1140:1447", "variant": "1140:1426", "view": "v4",
+          "strokes": { "ring": { "color": "{components.button.color.primary.contained.focus.ring}",
+                                 "width": "{layout.stroke.ring-weight}", "align": "inside" } } },
+        { "slotPath": ["sizewrapperbutton"], "nodeId": "34:455", "variant": "3:428",
+          "values": { "iconLeft": true, "label": true }, "view": "v3",
+          "tokens": { "background": "{components.button.color.primary.contained.focus.background}",
+                      "foreground": "{components.button.color.primary.contained.focus.foreground}" } }] }
   ],
-  "samples": {
-    "s1": {
-      "args": { "iconLeft": true, "iconRight": true },
-      "text": [
-        { "slotPath": ["label"], "value": "Suivant" }
-      ],
-      "composes": [
-        { "slotPath": ["action", "button"], "figmaLayer": "Button",
-          "component": "Button",
-          "args": { "color": "info", "variant": "outlined", "label": true },
-          "overrides": [
-            { "figmaPath": ["sizeWrapperButton", "Suivant"], "text": "Compléter" }
-          ] }
-      ]
-    }
-  },
+  "structure": { "view": "st1", "variantAxes": ["color", "variant", "state"] },
   "stateModel": {
     "axis": "state",
-    "states": {
-      "default": {},
-      "hover": { "selector": ":hover", "description": "Le pointeur survole le bouton." },
-      "focus": { "selector": ":focus-visible" },
-      "pressed": { "selector": ":active" },
-      "disabled": { "selector": "[disabled]" }
-    },
-    "precedence": ["disabled", "pressed", "focus", "hover", "default"]
+    "states": { "default": { "description": "Etat par défaut du composant" },
+                "focus": { "selector": ":focus-visible",
+                           "description": "Etat focus du composant lors de la sélection avec tab. …" } },
+    "precedence": ["focus", "default"]
+  },
+  "intent": { "usage": "Action déclenchant une opération ; le choix des variantes dépend de l'importance et du contexte." },
+  "variantViews": {
+    "v1": { "structure": "st1" },
+    "v2": { "structure": "st2" },
+    "v3": { "structure": "st3", "typography": "ty1", "icons": "ic1", "paintPlacements": "pp1" },
+    "v4": { "structure": "st6", "paintPlacements": "pp2" },
+    "v5": { "structure": "st3", "typography": "ty1", "icons": "ic1" },
+    "v6": { "structure": "st4", "typography": "ty1", "icons": "ic1" },
+    "v7": { "structure": "st5", "typography": "ty1", "icons": "ic1" },
+    "v8": { "structure": "st6" }
+  },
+  "viewStructures": {
+    "st1": { "layout": "flex-row", "sizing": { "width": "fit-content", "height": "fit-content" },
+             "justifyContent": "flex-start", "alignItems": "flex-start",
+             "children": [{ "slot": "sizewrapperbutton", "figmaLayer": ".sizeWrapperButton", "piece": "SizeWrapperButton" }] },
+    "st2": { "layout": "flex-row", "sizing": { "width": "fit-content", "height": "fit-content" },
+             "justifyContent": "flex-start", "alignItems": "flex-start", "radius": "{layouts.radius.md}",
+             "children": [
+               { "slot": "ring", "position": "absolute", "constraints": { "horizontal": "stretch", "vertical": "stretch" },
+                 "inset": { "top": "-4px", "bottom": "-4px", "left": "-4.5px", "right": "-4.5px" },
+                 "figmaLayer": ".Ring", "piece": "Ring" },
+               { "slot": "sizewrapperbutton", "figmaLayer": ".sizeWrapperButton", "piece": "SizeWrapperButton" }] },
+    "st3": { "layout": "flex-row", "sizing": { "width": "fit-content", "height": "fit-content" },
+             "justifyContent": "center", "alignItems": "center", "gap": "{components.button.size.medium.gap}",
+             "padding": { "x": "{components.button.size.medium.padding-x}", "y": "{components.button.size.medium.padding-y}" },
+             "radius": "{components.button.size.medium.radius}",
+             "children": [
+               { "slot": "icon", "figmaLayer": "arrow-left-long", "visibilityProp": "iconLeft", "optional": true,
+                 "size": "{components.icons.sizes.sm}" },
+               { "slot": "label", "figmaLayer": "Suivant", "visibilityProp": "label", "optional": true }] },
+    "st4": { "…": "st3, avec les tokens components.button.size.large" },
+    "st5": { "…": "st3, avec les tokens components.button.size.small" },
+    "st6": { "layout": "flex-row", "sizing": { "width": "stretch", "height": "stretch" }, "radius": "{layout.radius.lg}" }
+  },
+  "viewTypographies": { "ty1": [{ "slotPath": ["label"], "style": "label.large", "alignContent": "center" }] },
+  "viewIcons": { "ic1": { "arrowLeftLong": { "figmaName": "arrow-left-long", "slotPath": ["icon"] } } },
+  "viewPaintPlacements": {
+    "pp1": { "fills": { "background": [[]], "foreground": [["icon"], ["label"]] } },
+    "pp2": { "strokes": { "ring": [[]] } }
+  },
+  "propertyBindingDefinitions": {
+    "b1": { "prop": "iconLeft", "figmaPropName": "Icon-Left#1261:147", "target": "visible", "figmaPath": ["arrow-left-long"] },
+    "b2": { "prop": "label", "figmaPropName": "Label#234:0", "target": "visible", "figmaPath": ["Suivant"] }
+  },
+  "samples": {
+    "s1": { "args": { "iconLeft": true, "label": true } },
+    "s2": { "args": { "iconLeft": true, "label": true },
+            "text": [{ "slotPath": ["label"], "figmaLayer": "Suivant", "value": "Label" }] }
   },
   "rendering": {
     "roles": {
       "background": { "kind": "paint", "cssProperties": ["background-color"] },
       "foreground": { "kind": "paint", "cssProperties": ["color", "fill"] },
-      "icon": { "kind": "paint", "cssProperties": ["color", "fill"] },
-      "border": { "kind": "stroke", "cssProperties": ["box-shadow"] },
-      "ring": { "kind": "stroke", "cssProperties": ["outline-color", "outline-width"],
-                 "fallback": "box-shadow" }
+      "ring": { "kind": "stroke", "cssProperties": ["outline-color", "outline-width"], "fallback": "box-shadow" }
     }
   },
-  "structure": {
-    "view": "st1",
-    "sizes": {
-      "big":    { "gap": "…", "padding": { "x": "…", "y": "…" }, "radius": "…" },
-      "medium": { "…": "idem" },
-      "small":  { "…": "idem" }
-    },
-    "variantAxes": ["color","variant","state"]
-  },
-  "… un slot à plusieurs textes publie ses parts, dans SA structure de vue :": [
-    { "slot": "label", "figmaLayer": "Text", "layout": "flex-column",
-      "gap": "{components.alert.sizes.text-gap}",
-      "children": [
-        { "slot": "label", "figmaLayer": "Titre", "optional": true,
-          "visibilityProp": "title" },
-        { "slot": "label-2", "figmaLayer": "Description" }
-      ] }
-  ],
   "textStyles": {
-    "label.large": {
-      "figmaName": "Label/Large",
-      "tokens": {
-        "fontSize": "{typography.label.large.fontsize}",
-        "fontWeight": "{typography.label.large.fontweight}",
-        "lineHeight": "{typography.label.large.lineheight}",
-        "letterSpacing": "{typography.label.large.letterspacing}",
-        "fontFamily": "{primitives.fontfamily.base}"
-      }
+    "label.large": { "figmaName": "Label/Large",
+                     "tokens": { "fontFamily": "{primitives.fontfamily.base}",
+                                 "fontSize": "{typography.label.large.fontsize}",
+                                 "fontWeight": "{typography.label.large.fontweight}",
+                                 "lineHeight": "{typography.label.large.lineheight}",
+                                 "letterSpacing": "{typography.label.large.letterspacing}" } }
+  },
+  "pieces": {
+    "SizeWrapperButton": {
+      "name": ".sizeWrapperButton", "nodeId": "3:423",
+      "props": {
+        "size": { "type": "enum", "values": ["medium", "large", "small"] },
+        "label": { "type": "boolean", "default": true },
+        "iconLeft": { "type": "boolean", "default": true },
+        "iconLeftName": { "type": "icon", "policy": "modifiable", "visibilityProp": "iconLeft" }
+      },
+      "figmaVariantLabels": { "axes": { "size": "Size" },
+                              "values": { "size": { "medium": "Medium", "large": "Large", "small": "Small" } } },
+      "variants": [
+        { "nodeId": "3:428", "values": { "size": "medium" }, "view": "v5",
+          "bindings": [{ "definition": "b1", "nodeId": "3:429" }, { "definition": "b2", "nodeId": "3:430" }], "sample": "s2" },
+        { "nodeId": "3:424", "values": { "size": "large" }, "view": "v6",
+          "bindings": [{ "definition": "b1", "nodeId": "3:425" }, { "definition": "b2", "nodeId": "3:426" }], "sample": "s2" },
+        { "nodeId": "3:432", "values": { "size": "small" }, "view": "v7",
+          "bindings": [{ "definition": "b1", "nodeId": "3:433" }, { "definition": "b2", "nodeId": "3:434" }], "sample": "s2" }
+      ],
+      "structure": { "view": "st3", "variantAxes": ["size"] },
+      "icons": { "arrowLeftLong": { "policy": "modifiable", "figmaName": "arrow-left-long", "slot": "icon",
+                                    "size": "{components.icons.sizes.sm}", "visibilityProp": "iconLeft",
+                                    "runtimeProp": "iconLeftName" } }
+    },
+    "Ring": {
+      "name": ".Ring", "nodeId": "1140:1427",
+      "props": { "property1": { "type": "enum", "values": ["default"] } },
+      "figmaVariantLabels": { "axes": { "property1": "Property 1" }, "values": { "property1": { "default": "Default" } } },
+      "variants": [{ "nodeId": "1140:1426", "values": { "property1": "default" }, "view": "v8" }],
+      "structure": { "view": "st6", "variantAxes": ["property1"] }
     }
-  },
-  "icons": {
-    "arrowLeftLong": { "policy": "modifiable", "figmaName": "arrow-left-long",
-                         "slot": "icon", "size": "{components.icons.sizes.base}",
-                         "visibilityProp": "iconLeft", "runtimeProp": "iconLeftName" },
-    "arrowRightLong": { "policy": "modifiable", "figmaName": "arrow-right-long",
-                          "slot": "icon-2", "size": "{components.icons.sizes.base}",
-                          "visibilityProp": "iconRight", "runtimeProp": "iconRightName" }
-  },
-  "intent": {
-    "usage": "Action déclenchant une opération ; le choix des variantes dépend de l'importance et du contexte.",
-    "dont": ["Utiliser size.big dans des écrans génériques.",
-              "Juxtaposer plusieurs boutons color.primary sur une même vue."]
   }
 }
 ```
 
+Le variant `3:151` de Button pose `.sizeWrapperButton` en taille medium : son
+renvoi cite la variante `3:428` et la vue `v3`, qui ajoute à la structure de
+cette variante les couleurs de Button par `pp1`. Les variantes de
+`.sizeWrapperButton` n'ont aucune couleur propre ; leurs fonds gris du maître
+sont d'aperçu. Le développeur qui rend Button en `size=large` prend la vue `v6`
+de la variante `3:424` ([résolution](#résolution)) et y applique les couleurs du
+renvoi.
+
 **Une dimension géométrique se lit dans la vue exacte de chaque variante.**
 Chaque vue porte son `gap`, son `padding` et son `radius`, même quand un autre
 axe que la taille les fait varier. `structure.sizes` n'existe plus depuis la
-15.0 : l'exemple ci-dessus garde la forme 14.0 en attendant son remplacement
-(case 9.4 du plan de P22). Ce que le moteur en déduit pour ses propres
-avertissements est [de son
+15.0. Ce que le moteur en déduit pour ses propres avertissements est [de son
 ressort](../../packages/plugin-exporter/SPEC.md#ce-que-lexport-écrit).
 
 La typographie suit la même discipline d'adresse unique : rien n'en est écrit
