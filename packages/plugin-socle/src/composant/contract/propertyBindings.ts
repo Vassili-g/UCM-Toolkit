@@ -126,10 +126,10 @@ export function* extractPropertyBindingsParEtapes(
               warnings,
               pointDe(`Propriété de composant « ${figmaPropName.replace(/#.*$/, '')} »`, {
                 famille: 'proprietes',
-                manque: `le calque « ${node.name} » s'en sert pour ${USAGE_DE_LA_LIAISON[target]}, `
+                manque: `le layer « ${node.name} » s'en sert pour ${USAGE_DE_LA_LIAISON[target]}, `
                   + `mais le contrat ne la publie pas.`,
                 impact: `Le développeur ne pourra pas piloter ${USAGE_DE_LA_LIAISON[target]} `
-                  + `de ce calque.`,
+                  + `de ce layer.`,
                 action: `Donnez-lui un nom qu'aucune autre propriété de composant ne partage, puis `
                   + `réexportez.`,
               }),

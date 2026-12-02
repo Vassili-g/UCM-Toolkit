@@ -236,12 +236,12 @@ export const TEXTES_IGNORES = {
         : origine === 'autre-composant'
           ? `${quoi} du layer « ${layer} » est lié à \`${token}\`, un token d’un autre composant.`
           : `${quoi} du layer « ${layer} » garde une couleur qui n’est pas liée à un token de « ${hote} ».`;
-      return `Une couleur de la pièce « ${piece} » reste sans token de « ${hote} ». Dans la variante « ${variante} », ${fait}`;
+      return `Une couleur du composant interne « ${piece} » reste sans token du composant contenant « ${hote} ». Dans la variante utilisée « ${variante} », ${fait}`;
     },
     couleurDePieceStatut: (hote: string): string => `Reliez cette couleur à un token de « ${hote} », ou remplacez-la dans chaque instance qui affiche cette variante`,
     // C88 : une couleur qu'une instance de pièce ou de dépendance porte et que son composant ne lui donne pas. La phrase dit le fait, le statut le geste.
     couleurDInstance: (piece: string, variante: string, composant: string, instance: string, champ: string, layer: string, origine: string, token: string, hote: string): string => {
-      const lieu = piece === '' ? `la variante « ${variante} »` : `la pièce « ${piece} », variante « ${variante} »`;
+      const lieu = piece === '' ? `la variante « ${variante} »` : `le composant interne « ${piece} », variante utilisée « ${variante} »`;
       const etat = origine === 'autre-composant'
         ? `est lié à \`${token}\`, un token d’un autre composant`
         : origine === 'hors-composant'

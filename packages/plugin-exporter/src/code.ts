@@ -388,8 +388,8 @@ let selectionToken = 0;
  */
 function avertissementDesRegles(regles: ExtractedRules, nomDuComposant: string): string {
   if (regles.aRediger === 0) {
-    return `Règles d’usages du composant ${nomDuComposant} manquantes. Veuillez les créer puis `
-      + 'les compléter pour documenter l’intégralité de ses paramètres.';
+    return `Le composant « ${nomDuComposant} » n’a pas ses règles d’usage. Créez-les dans Figma, puis `
+      + 'complétez-les pour documenter ses propriétés.';
   }
   return regles.aRediger === 1
     ? `La règle posée porte encore « ${MARQUEUR_A_COMPLETER} », donc elle n’est pas exportée. `
@@ -1156,8 +1156,8 @@ async function creerRegles(operation: number): Promise<void> {
     postStatus(
       'success',
       internes === 0
-        ? `${resultat.regles} règles posées. Rédigez-les dans Figma, puis relancez l’analyse.`
-        : `${resultat.regles} règles posées, dont celles de ${internes} composant${internes > 1 ? 's' : ''} interne${internes > 1 ? 's' : ''}. `
+        ? `${resultat.regles} règle${resultat.regles > 1 ? 's' : ''} posée${resultat.regles > 1 ? 's' : ''}. Rédigez-${resultat.regles > 1 ? 'les' : 'la'} dans Figma, puis relancez l’analyse.`
+        : `${resultat.regles} règle${resultat.regles > 1 ? 's' : ''} posée${resultat.regles > 1 ? 's' : ''}, dont celles de ${internes} composant${internes > 1 ? 's' : ''} interne${internes > 1 ? 's' : ''}. `
           + 'Rédigez-les dans Figma, puis relancez l’analyse.',
       provenance,
     );

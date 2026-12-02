@@ -122,7 +122,7 @@ test('une icône hors du conteneur de dimensions n’obtient aucun slot', async 
   assertSlotsExist(structure, icons);
   assert.equal(warnings.length, 1);
   assert.match(warnings[0], /badge-icon/);
-  assert.match(warnings[0], /placé directement dans le cadre en auto layout/);
+  assert.match(warnings[0], /placé directement dans l’auto layout frame/);
 });
 
 test('deux icônes dans un même enfant direct partagent son slot', async () => {
@@ -201,7 +201,7 @@ function slotsDe(enfants: any[], iconNames: string[] = []): string[] {
   return assignSlots(layout, new Set(iconNames)).map(({ slot }) => slot);
 }
 
-test('un suffixe porté par un calque ne fabrique pas deux slots identiques', () => {
+test('un suffixe porté par un layer ne fabrique pas deux slots identiques', () => {
   // Compter les homonymes donnait à ces trois calques les slots `box`, `box-2` et
   // `box-2`. Les deux derniers partageaient une adresse, et `descendre` retenait
   // le premier : une typographie, une peinture ou une icöne désignée par
@@ -216,7 +216,7 @@ test('un suffixe porté par un calque ne fabrique pas deux slots identiques', ()
   assert.equal(new Set(slots).size, slots.length);
 });
 
-test('deux écritures d’un même nom de calque reçoivent deux slots', () => {
+test('deux écritures d’un même nom de layer reçoivent deux slots', () => {
   // `normalizeName` efface la casse : les trois calques revendiquent « box ».
   assert.deepEqual(
     slotsDe([node('FRAME', 'Box'), node('FRAME', 'box'), node('FRAME', 'BOX')]),
@@ -224,7 +224,7 @@ test('deux écritures d’un même nom de calque reçoivent deux slots', () => {
   );
 });
 
-test('un calque nommé comme un slot sémantique ne prend pas sa place', () => {
+test('un layer nommé comme un slot sémantique ne prend pas sa place', () => {
   // Le texte est le `label` et le dessin désigné par une règle est l'`icon` : un
   // calque que le designer a nommé ainsi passe après, sous un slot numéroté.
   assert.deepEqual(
@@ -237,7 +237,7 @@ test('un calque nommé comme un slot sémantique ne prend pas sa place', () => {
   );
 });
 
-test('un calque nommé comme un slot sémantique numéroté ne prend pas sa place', () => {
+test('un layer nommé comme un slot sémantique numéroté ne prend pas sa place', () => {
   // Deux textes occupent `label` et `label-2` ; le calque que le designer a
   // nommé « label-2 » réclamait la seconde adresse et la partageait avec le texte.
   const slots = slotsDe([

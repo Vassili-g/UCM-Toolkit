@@ -119,7 +119,7 @@ async function chargerLesPolices(node: SceneNode): Promise<void> {
   for (const texte of textes) {
     if (texte.hasMissingFont) {
       throw new Error(
-        `La police du calque « ${texte.name} » est absente de ce poste. Installez-la, `
+        `La police du layer « ${texte.name} » est absente de ce poste. Installez-la, `
           + 'puis recommencez.',
       );
     }
@@ -158,13 +158,13 @@ async function ecrireDans(
   for (let essai = 0; essai < 2; essai += 1) {
     const calque = calqueTexte(await frais(porteur), nomDuCalque);
     if (!calque) {
-      throw new Error(`« ${porteur.name} » ne porte pas de calque « ${nomDuCalque} ».`);
+      throw new Error(`« ${porteur.name} » ne porte pas de layer « ${nomDuCalque} ».`);
     }
     await chargerLesPolices(calque);
     calque.characters = texte;
     if (calque.characters === texte) return;
   }
-  throw new Error(`Le calque « ${nomDuCalque} » n’a pas gardé le texte écrit.`);
+  throw new Error(`Le layer « ${nomDuCalque} » n’a pas gardé le texte écrit.`);
 }
 
 /**
@@ -379,20 +379,19 @@ async function defaire(
   const phrases: string[] = [];
   if (touches.length === 1) {
     phrases.push(
-      'Le conteneur que vous aviez collé porte une création à moitié faite : '
-        + 'supprimez ses règles, puis recommencez.',
+      'Le conteneur que vous aviez collé porte des règles créées pendant cette tentative. '
+        + 'Supprimez ces règles, puis recommencez.',
     );
   } else if (touches.length > 1) {
-    // Chaque conteneur collé a pu être rempli en entier avant l'erreur, d'où « faite ou à moitié faite ».
     phrases.push(
-      `${touches.length} conteneurs que vous aviez collés portent une création faite ou à moitié faite : `
-        + 'supprimez leurs règles, puis recommencez.',
+      `${touches.length} conteneurs que vous aviez collés portent des règles créées pendant cette tentative. `
+        + 'Supprimez ces règles dans chacun de ces conteneurs, puis recommencez.',
     );
   }
   if (restes === 1) {
-    phrases.push('Le conteneur à moitié créé n’a pas pu être supprimé : supprimez-le, puis recommencez.');
+    phrases.push('Le conteneur créé pendant cette tentative n’a pas pu être supprimé. Supprimez-le, puis recommencez.');
   } else if (restes > 1) {
-    phrases.push(`${restes} conteneurs à moitié créés n’ont pas pu être supprimés : supprimez-les, puis recommencez.`);
+    phrases.push(`${restes} conteneurs créés pendant cette tentative n’ont pas pu être supprimés. Supprimez-les, puis recommencez.`);
   }
   return new Error(phrases.length === 0
     ? `${cause} Rien n’a été laissé dans le document.`
@@ -558,7 +557,7 @@ async function relireLaSection(
   const elements: ElementDeModele[] = [];
   for (const enfant of (await slotFrais(section, SLOT_DES_REGLES)).children) {
     if (enfant.type !== 'INSTANCE') {
-      throw new Error(`Un calque « ${enfant.name} » de la section « @${tag} » n’est pas une règle.`);
+      throw new Error(`Un layer « ${enfant.name} » de la section « @${tag} » n’est pas une règle.`);
     }
     const cible = calqueTexte(enfant, CALQUES_DU_KIT_DE_REGLES.cible);
     const description = calqueTexte(enfant, CALQUES_DU_KIT_DE_REGLES.contenu);

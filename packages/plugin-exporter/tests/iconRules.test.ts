@@ -111,7 +111,7 @@ test('mergeIconRules exporte une icône stricte sans créer de prop', () => {
   assert.deepEqual(warnings, []);
 });
 
-test('mergeIconRules avertit au lieu de deviner un calque graphique', () => {
+test('mergeIconRules avertit au lieu de deviner un layer graphique', () => {
   const warnings: string[] = [];
 
   const icons = mergeIconRules(
@@ -123,7 +123,7 @@ test('mergeIconRules avertit au lieu de deviner un calque graphique', () => {
 
   assert.deepEqual(icons, {});
   assert.deepEqual(warnings, [
-    'Règle @icons « arrow-right-long » : aucun calque de ce nom dans le composant. Cette icône ne sera pas décrite dans le contrat. Vérifiez l’orthographe dans le calque « icon » de la règle, puis réexportez.',
+    'Règle @icons « arrow-right-long » : aucun layer de ce nom dans le composant. Cette icône ne sera pas décrite dans le contrat. Vérifiez l’orthographe dans le layer « icon » de la règle, puis réexportez.',
   ]);
 });
 
@@ -318,7 +318,7 @@ test('extractIconLayers relève la liaison native de remplacement d’une icône
   assert.deepEqual(layers[0].swapProps, ['iconChoice']);
 });
 
-test('extractIconLayers relève la taille liée sur le calque', async () => {
+test('extractIconLayers relève la taille liée sur le layer', async () => {
   const alias = (id: string) => ({ type: 'VARIABLE_ALIAS', id }) as VariableAlias;
   const composant = variant('component', 'Mode=Default', [
     graphique('icon', 'circle-info', {

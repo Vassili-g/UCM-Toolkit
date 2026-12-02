@@ -22,7 +22,7 @@ function unknownValueWarning(propName: string, value: string): PointACorriger {
     famille: 'regles',
     manque: `la propriété de variante « ${propName} » n’a pas de valeur « ${value} ».`,
     impact: 'La documentation de cette valeur n’entre pas dans le contrat.',
-    action: 'Dans le calque « prop », reprenez le nom et la valeur définis sur le composant, puis réexportez.',
+    action: 'Dans le layer « prop », reprenez le nom et la valeur définis sur le composant, puis réexportez.',
   });
 }
 
@@ -82,7 +82,7 @@ export function mergePropDescriptions(
           famille: 'regles',
           manque: `le composant n’a aucune propriété de variante pour la cible « ${cible} ».`,
           impact: 'La documentation de cette règle n’entre pas dans le contrat.',
-          action: 'Dans le calque « prop », reprenez le nom et la valeur définis sur le composant, puis réexportez.',
+          action: 'Dans le layer « prop », reprenez le nom et la valeur définis sur le composant, puis réexportez.',
         });
       }
       continue;
@@ -92,7 +92,7 @@ export function mergePropDescriptions(
         famille: 'regles',
         manque: 'le composant n’a aucune propriété de variante portant ce nom.',
         impact: 'La documentation de cette règle n’entre pas dans le contrat.',
-        action: 'Dans le calque « prop », reprenez le nom et la valeur définis sur le composant, puis réexportez.',
+        action: 'Dans le layer « prop », reprenez le nom et la valeur définis sur le composant, puis réexportez.',
       });
       continue;
     }

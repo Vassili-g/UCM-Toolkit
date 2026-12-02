@@ -1,3 +1,4 @@
+import { fieldLabel } from '../../plugin-socle/src/composant/contract/nodeBindings';
 /** Les données 3D, Motion et de prototype omises du contrat publié, sur des dessins inventés. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -38,7 +39,7 @@ for (const [propriete, valeur] of Object.entries(DONNEES)) {
     assert.equal(pertes[0].contractPath, 'pieces.Cellule.variants');
     assert.deepEqual(pertes[0].slotPath, ['anime']);
     assert.match(pertes[0].message, /Dans 2 variantes\.$/);
-    assert.ok(pertes[0].message.startsWith(`${propriete} manque à l'adresse ["anime"]`));
+    assert.ok(pertes[0].message.startsWith(`${fieldLabel(propriete)} n’est pas transmis au chemin du layer ["anime"]`));
     assert.equal(contrat15.meta.coverage.portable, 'partial');
     assert.ok(!JSON.stringify(contrat15).includes(`"${propriete}":`), 'aucune donnée brute');
   });

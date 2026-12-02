@@ -43,7 +43,7 @@ export function etatDeCible(selection: LayerSelectionne[]): EtatDeCible {
   if (selection.length > 1) {
     return {
       cible: null,
-      raison: `${selection.length} calques sont sélectionnés. Sélectionnez un seul composant principal ou ensemble de variantes.`,
+      raison: `${selection.length} layers sont sélectionnés. Sélectionnez un seul composant principal ou ensemble de variantes.`,
     };
   }
 
@@ -66,5 +66,5 @@ export function detailDeCible(cible: Cible | null): string | null {
   if (!cible) return null;
   if (cible.variants === null) return cible.genre;
   const pluriel = cible.variants === 1 ? 'variant' : 'variants';
-  return `${cible.genre} · ${cible.variants} ${pluriel}`;
+  return `${cible.genre}, ${cible.variants} ${pluriel}`;
 }

@@ -41,14 +41,14 @@ function cadreDeLHote(doc: DocumentGenere, variante: string): string {
 /** Le dessin des pièces dont l'axe de taille n'est pas exposé : les poses citent `cellule-0`, jamais `cellule-1`. */
 const dessin = () => dessinerLaboratoire('deux-tailles');
 
-test('une variante de pièce qui force un mode, avec une variable liée de cette collection sous le calque, reçoit la perte', async () => {
+test('une variante de pièce qui force un mode, avec une variable liée de cette collection sous le layer, reçoit la perte', async () => {
   const doc = dessin();
   forcer(doc, 'motif-0', 'theme-fond');
   const { contrat15 } = await assemblerEnVerifiant(doc, 'mode forcé avec variable liée');
   const pertes = pertesDeMode(contrat15);
   assert.ok(pertes.length >= 1, 'la perte est dite');
-  assert.ok(pertes.every((perte) => /^pieces\.Cellule(\.|$)/.test(perte.contractPath ?? '')), 'elle se publie dans la pièce');
-  assert.match(pertes[0].message, /explicitVariableModes/);
+  assert.ok(pertes.every((perte) => /^pieces\.Cellule(\.|$)/.test(perte.contractPath ?? '')), 'elle se publie dans le composant interne');
+  assert.match(pertes[0].message, /mode de variables imposé/);
 });
 
 test('le même mode forcé sans variable liée de cette collection ne reçoit aucune perte', async () => {
@@ -93,7 +93,7 @@ test('une occurrence d’une variante qui force déjà le mode n’a aucune pert
   forcer(posee, 'motif-0', 'theme-fond');
   forcerUnMode(posee, idDeCopie('pose', 'motif-0'), 't', 't:Light');
   const { contrat15: avecPose } = await assemblerEnVerifiant(posee, 'mode posé par l’hôte, différent');
-  assert.ok(deOccurrence(avecPose).length >= 1, 'une perte d’occurrence');
+  assert.ok(deOccurrence(avecPose).length >= 1, 'une perte d’instance');
 });
 
 /** Empreinte des avertissements de l'interface, et les pertes de mode du contrat publié. */
@@ -115,7 +115,7 @@ test('les avertissements de l’hôte ne changent pas quand une pièce force un 
   assert.ok(b.pertes >= 1, 'le contrat publié dit la perte');
 });
 
-test('un calque texte à remplissage mixte sous une variante qui force un mode ne fait pas lever l’analyse', async () => {
+test('un layer texte à remplissage mixte sous une variante qui force un mode ne fait pas lever l’analyse', async () => {
   const doc = dessin();
   const cadre = cadreDeLHote(doc, 'v');
   poserUnCalque(doc, cadre, { id: 'texte-mixte', type: 'TEXT', name: 'Texte mixte', props: { characters: 'Texte' } });

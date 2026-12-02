@@ -155,7 +155,7 @@ test('une couleur d’ombre sans variable avertit, un décalage nul ne dit rien'
   ]);
 });
 
-test('un calque sans style d’effets avertit et ne publie aucun usage', async () => {
+test('un layer sans style d’effets avertit et ne publie aucun usage', async () => {
   const warnings: string[] = [];
   const { usages, effectStyles } = await extraire(
     [{ node: calque('Card', [ombre()]), slotPath: ['card'] }],
@@ -167,8 +167,8 @@ test('un calque sans style d’effets avertit et ne publie aucun usage', async (
   assert.deepEqual(effectStyles, {});
   assert.deepEqual(warnings, [
     'Layer « Card », effect : aucun style d’effets appliqué. '
-      + 'Le contrat ne transmettra pas l’ombre ou le flou de ce calque. '
-      + 'Appliquez à ce calque un style d’effets qui correspond au rendu souhaité, puis réexportez.',
+      + 'Le contrat ne transmettra pas l’ombre ou le flou de ce layer. '
+      + 'Appliquez à ce layer un style d’effets qui correspond au rendu souhaité, puis réexportez.',
   ]);
 });
 
@@ -185,7 +185,7 @@ test('des effets tous masqués, sans style, ne disent rien', async () => {
 
 test('un style d’effets introuvable, ou qui n’est pas un style d’effets, avertit', async () => {
   const INTROUVABLE = 'Layer « Card » : le style d’effets appliqué est introuvable. '
-    + 'Le contrat ne transmettra pas l’ombre ou le flou de ce calque. '
+    + 'Le contrat ne transmettra pas l’ombre ou le flou de ce layer. '
     + 'Appliquez de nouveau un style d’effets accessible dans Figma, puis réexportez.';
   for (const loader of [
     chargeur(),
@@ -203,7 +203,7 @@ test('un style d’effets introuvable, ou qui n’est pas un style d’effets, a
   }
 });
 
-test('un calque dont les effets s’écartent de son style avertit et publie le style', async () => {
+test('un layer dont les effets s’écartent de son style avertit et publie le style', async () => {
   const warnings: string[] = [];
   const { usages } = await extraire(
     [{ node: calque('Card', [ombre({ radius: 16 })], 'S:focus'), slotPath: ['card'] }],
@@ -214,7 +214,7 @@ test('un calque dont les effets s’écartent de son style avertit et publie le 
   assert.deepEqual(usages, [{ slotPath: ['card'], style: 'shadow.focus' }]);
   assert.deepEqual(warnings, [
     'Layer « Card » : ses effets diffèrent du style « Shadow/Focus ». '
-      + 'Le contrat transmettra les réglages du style, sans les modifications propres à ce calque. '
+      + 'Le contrat transmettra les réglages du style, sans les modifications propres à ce layer. '
       + 'Réappliquez le style pour retrouver ses réglages, ou créez et appliquez un style '
       + 'correspondant au rendu souhaité, puis réexportez.',
   ]);
@@ -244,7 +244,7 @@ test('un style qui contient un bruit publie ses ombres et avertit du bruit', asy
   ]);
 });
 
-test('une ombre hors du mode normal, ou visible derrière le calque, n’est pas écrite', async () => {
+test('une ombre hors du mode normal, ou visible derrière le layer, n’est pas écrite', async () => {
   const fusionnee = style('S:fusion', 'Shadow/Blend', [
     ombre({ blendMode: 'COLOR_BURN' }),
     ombre({ showShadowBehindNode: true }),
@@ -260,8 +260,8 @@ test('une ombre hors du mode normal, ou visible derrière le calque, n’est pas
   assert.deepEqual(effectStyles, {});
   assert.deepEqual(usages, []);
   assert.deepEqual(warnings.map((warning) => warning.split(' : ')[1]?.split('.')[0]), [
-    'l’effet Drop shadow visible derrière le calque n’est pas pris en charge',
-    'l’effet Drop shadow en mode de fusion « Color burn » n’est pas pris en charge',
+    'l’effet Drop shadow visible derrière le layer n’est pas pris en charge',
+    'l’effet Drop shadow en blend mode « Color burn » n’est pas pris en charge',
   ]);
 });
 
@@ -328,7 +328,7 @@ test('un effet posé sur une dépendance n’est ni collecté ni averti', async 
   assert.deepEqual(warnings.filter((warning) => warning.includes('effect')), []);
 });
 
-test('le message d’un calque sans style garde sa cible', async () => {
+test('le message d’un layer sans style garde sa cible', async () => {
   const warnings: string[] = [];
   const carte = calque('Card', [ombre()]);
   await extraire([{ node: carte, slotPath: ['card'] }], chargeur(FOCUS), warnings);
@@ -369,7 +369,7 @@ test('le bruit et la texture d’un style nomment chacun leurs champs, selon la 
   ]);
 });
 
-test('le style d’effets omis se localise sur chaque calque qui l’emploie, même sans usage publié', async () => {
+test('le style d’effets omis se localise sur chaque layer qui l’emploie, même sans usage publié', async () => {
   const bruite = style('S:bruite', 'Fx/Grain', [BRUIT]);
   const warnings: string[] = [];
   const carte = calque('Card', bruite.effects, 'S:bruite');
@@ -395,7 +395,7 @@ test('un effet local que le contrat n’écrit pas garde son constat typé, avec
   assert.deepEqual(localisationsDe(warnings).get(warnings[1]), [carte.id]);
 });
 
-test('un effet masqué, dans un style ou sur un calque, ne dit rien', async () => {
+test('un effet masqué, dans un style ou sur un layer, ne dit rien', async () => {
   const masque = style('S:masque', 'Fx/Masque', [{ ...BRUIT, visible: false }, { ...FLOU_PROGRESSIF, visible: false }]);
   const warnings: string[] = [];
   const { effectStyles } = await extraire([

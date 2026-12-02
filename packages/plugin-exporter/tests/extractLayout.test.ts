@@ -151,7 +151,7 @@ test('un hug sur l’axe principal retire le remplissage, même avec un layoutGr
   assert.equal(layout.children[0].flexGrow, undefined);
 });
 
-test('un hug sur l’axe secondaire garde l’alignement propre du calque', async () => {
+test('un hug sur l’axe secondaire garde l’alignement propre du layer', async () => {
   // HUG parle de taille, `MAX` parle de position : annuler le second avec le
   // premier déplacerait le layer dans le rendu.
   const icon = {
@@ -212,7 +212,7 @@ test('extractLayout décrit Auto par justifyContent sans inventer de gap fixe', 
   assert.ok(!warnings.some((warning) => warning.includes('espacement est réglé sur « Auto »')));
 });
 
-test('un calque absolu n’est pas inventé comme item Flex, et le moteur le place', async () => {
+test('un layer absolu n’est pas inventé comme item Flex, et le moteur le place', async () => {
   const badge = {
     type: 'VECTOR',
     id: 'badge',
@@ -250,7 +250,7 @@ test('un calque absolu n’est pas inventé comme item Flex, et le moteur le pla
   assert.deepEqual(warnings.filter((warning) => warning.includes('Absolute')), []);
 });
 
-test('un calque absolu étiré par ses contraintes ne réclame ni width ni height', async () => {
+test('un layer absolu étiré par ses contraintes ne réclame ni width ni height', async () => {
   const anneau = (constraints: { horizontal: string; vertical: string }) => ({
     type: 'FRAME',
     id: 'ring',
@@ -301,7 +301,7 @@ test('un calque absolu étiré par ses contraintes ne réclame ni width ni heigh
   assert.ok(ancre.some((warning) => warning.includes('« .Ring », width')));
 });
 
-test('extractLayout nomme le calque texte « label » sans recopier sa typographie', async () => {
+test('extractLayout nomme le layer texte « label » sans recopier sa typographie', async () => {
   const texte = {
     type: 'TEXT',
     name: 'Suivant',
@@ -410,7 +410,7 @@ test('un slot à deux textes conserve chaque part pour que variantTypography pui
   assert.equal(collecterReferences(layout).has('{components.alert.sizes.description-size}'), false);
 });
 
-test('un conteneur publie TOUS ses calques, dessins compris', async () => {
+test('un conteneur publie TOUS ses layers, dessins compris', async () => {
   const titre = { type: 'TEXT', id: 'title', name: 'Titre', boundVariables: { fontSize: alias('title') } };
   const icone = {
     type: 'VECTOR',
@@ -478,7 +478,7 @@ test('un conteneur publie TOUS ses calques, dessins compris', async () => {
   assert.equal(iconeSlot?.optional, true);
 });
 
-test('une visibilité graphique imbriquée est portée par le calque exact qui la subit', async () => {
+test('une visibilité graphique imbriquée est portée par le layer exact qui la subit', async () => {
   const titre = { type: 'TEXT', id: 'title', name: 'Titre', boundVariables: {} };
   const icone = {
     type: 'VECTOR',
@@ -539,7 +539,7 @@ test('une visibilité graphique imbriquée est portée par le calque exact qui l
   assert.equal(icone2?.optional, true);
 });
 
-test('la typographie descend jusqu’au vrai calque texte, pas sur son frame', async () => {
+test('la typographie descend jusqu’au vrai layer texte, pas sur son frame', async () => {
   const titre = { type: 'TEXT', id: 'title', name: 'Titre', boundVariables: { fontSize: alias('title') } };
   const enveloppe = {
     type: 'FRAME',
@@ -630,7 +630,7 @@ test('un conteneur de textes sans auto-layout n’invente pas flex-row', async (
   assert.equal(layout.children[0].layout, undefined);
   assert.equal(layout.children[0].gap, undefined);
   // Les textes sont placés par leurs contraintes ; l'absence d'auto layout avertit toujours.
-  assert.ok(warnings.some((warning) => warning.startsWith('Layer « Contenu » : il range 2 calques')));
+  assert.ok(warnings.some((warning) => warning.startsWith('Layer « Contenu » : il range 2 layers')));
   assert.deepEqual(layout.children[0].children?.map((enfant) => enfant.position), ['absolute', 'absolute']);
 });
 
@@ -785,7 +785,7 @@ test('une dépendance composée empêche de masquer tout son slot parent', () =>
   }]);
 });
 
-test('extractLayout décrit un calque graphique en slot optionnel avec sa visibilité', async () => {
+test('extractLayout décrit un layer graphique en slot optionnel avec sa visibilité', async () => {
   const icone = {
     type: 'VECTOR',
     name: 'arrow-right-long',
@@ -1168,7 +1168,7 @@ test('extractLayout suffixe les slots homonymes au lieu de les écraser', async 
   assert.deepEqual(layout.children.map((child) => child.figmaLayer), ['Suivant', 'Précédent']);
 });
 
-test('un slot d’icône porte le rôle « icon », pas le nom de son calque', async () => {
+test('un slot d’icône porte le rôle « icon », pas le nom de son layer', async () => {
   // Cas réel de l'Alert : `circle-info` en severity=info, `circle-check`
   // ailleurs. Nommer le slot d'après le calque en inventerait un par variant,
   // et le contrat ne décrirait que celui du variant de référence.
@@ -1202,7 +1202,7 @@ test('un slot d’icône porte le rôle « icon », pas le nom de son calque', a
   assert.equal(layout.children[0].visibilityProp, 'icon');
 });
 
-test('un calque graphique sans règle @icons garde le nom de son calque', async () => {
+test('un layer graphique sans règle @icons garde le nom de son layer', async () => {
   const decor = {
     type: 'VECTOR',
     id: 'deco',
@@ -1703,8 +1703,8 @@ test('une dépendance ramenée à 1 sous un principal atténué réclame sa vari
   assert.ok(warnings.some((warning) => warning.startsWith('Layer « Button », opacity :')));
 });
 
-const IMPACT_SANS_AUTO_LAYOUT = 'Les calques ne se déplaceront pas automatiquement pour '
-  + 'laisser de la place à un texte plus long ou à un calque voisin plus grand.';
+const IMPACT_SANS_AUTO_LAYOUT = 'Les layers ne se déplaceront pas automatiquement pour '
+  + 'laisser de la place à un texte plus long ou à un layer voisin plus grand.';
 
 /** Un rectangle posé dans son cadre, à la place et sous les contraintes données. */
 function pose(nom: string, x: number, y: number, extra: Record<string, unknown> = {}) {
@@ -1767,8 +1767,8 @@ test('les enfants d’un cadre sans auto layout sont placés par leurs contraint
   assert.deepEqual(cercle.inset, { bottom: '5px', right: '10px' });
   // L'avertissement reste, avec l'impact d'une disposition désormais publiée.
   assert.ok(warnings.includes(
-    'Layer « Overlay » : il range 2 calques mais n\'utilise pas d\'auto layout. '
-      + `${IMPACT_SANS_AUTO_LAYOUT} Appliquez un auto layout à ce calque, puis réexportez.`,
+    'Layer « Overlay » : il range 2 layers mais n\'utilise pas d\'auto layout. '
+      + `${IMPACT_SANS_AUTO_LAYOUT} Appliquez un auto layout à ce layer, puis réexportez.`,
   ), warnings.join('\n'));
 });
 
@@ -1819,7 +1819,7 @@ test('sous un GROUP, les enfants ne sont pas placés et l’impact ne change pas
     assert.equal(enfant.inset, undefined);
   }
   assert.ok(
-    warnings.some((warning) => warning.includes('il range 2 calques')
+    warnings.some((warning) => warning.includes('il range 2 layers')
       && warning.includes('Le contrat ne décrit pas leur disposition')),
     warnings.join('\n'),
   );
@@ -1848,14 +1848,14 @@ test('un composant sans auto layout avertit de sa hauteur sans variable, à côt
 
   assert.ok(warnings.includes(
     'Layer « Badge », height : aucune variable associée. '
-      + 'Le contrat ne transmettra pas la hauteur de ce calque sans auto layout. '
+      + 'Le contrat ne transmettra pas la hauteur de ce layer sans auto layout. '
       + 'Reliez height à une variable, ou configurez un auto layout adapté au contenu, puis '
       + 'réexportez.',
   ), warnings.join('\n'));
   assert.equal(warnings.some((warning) => warning.startsWith('Layer « Badge », width')), false);
   assert.ok(warnings.includes(
     'Layer « Badge » : il n\'utilise pas d\'auto layout. '
-      + `${IMPACT_SANS_AUTO_LAYOUT} Appliquez un auto layout à ce calque, puis réexportez.`,
+      + `${IMPACT_SANS_AUTO_LAYOUT} Appliquez un auto layout à ce layer, puis réexportez.`,
   ), warnings.join('\n'));
 });
 

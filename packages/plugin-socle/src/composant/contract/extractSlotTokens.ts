@@ -276,8 +276,8 @@ function warnPeinturesLibres(
     famille: 'variables',
     manque: `${plusieurs ? `${libres} ${nom} ne sont reliés` : `son ${nom} n’est relié`} `
       + `à aucune variable Figma.`,
-    impact: `Le contrat ne publie que les couleurs liées : le développeur rendra ce calque `
-      + `sans ${stroke ? 'ce contour' : 'cette couleur'}.`,
+    impact: `Le contrat ne publie que les couleurs liées : le développeur rendra ce layer `
+      + `sans ${stroke ? 'ce stroke' : 'cette couleur'}.`,
     action: `Reliez ${plusieurs ? 'ces' : 'ce'} ${nom} à une variable, puis réexportez.`,
   });
 }
@@ -399,7 +399,7 @@ export async function getSlotTokens(
             + `différentes (${toRef(dessous)} et ${toRef(binding.token)}).`,
           impact: `Le développeur recevra les deux couleurs sans savoir laquelle passe `
             + `au-dessus.`,
-          action: `Ne gardez qu'un ${isStroke ? 'stroke' : 'fill'} lié sur ce calque, `
+          action: `Ne gardez qu'un ${isStroke ? 'stroke' : 'fill'} lié sur ce layer, `
             + `puis réexportez.`,
         });
       }
@@ -425,7 +425,7 @@ export async function getSlotTokens(
           famille: 'variables',
           conflitDeRole: binding.token,
           manque: `le stroke ${toRef(binding.token)} peint ici le rôle « ${value.role} », `
-            + `mais le calque « ${known.node.name} » lui donne déjà le rôle `
+            + `mais le layer « ${known.node.name} » lui donne déjà le rôle `
             + `« ${known.value.role} ».`,
           impact: `Le développeur rendra ce stroke comme sur « ${known.node.name} ».`,
           action: 'Reliez ces usages à deux variables distinctes, puis réexportez.',
@@ -441,10 +441,10 @@ export async function getSlotTokens(
       }
       pousserLocalise(warnings, 'Layer', binding.node, {
         famille: 'variables',
-        manque: `son stroke ${toRef(binding.token)} est déjà posé par le calque `
+        manque: `son stroke ${toRef(binding.token)} est déjà posé par le layer `
           + `« ${known.node.name} », avec une stroke weight ou un alignement différents.`,
         impact: `Le contrat ne garde que celui de « ${known.node.name} » : la stroke weight et `
-          + `l'alignement de ce calque manqueront au développeur.`,
+          + `l'alignement de ce layer manqueront au développeur.`,
         action: `Réglez les deux strokes de la même façon, ou reliez-les à deux variables `
           + `différentes, puis réexportez.`,
       });
@@ -458,7 +458,7 @@ export async function getSlotTokens(
           famille: 'variables',
           conflitDeRole: binding.token,
           manque: `la couleur ${toRef(binding.token)} peint ici le rôle « ${role} », mais le `
-            + `calque « ${known.node.name} » lui donne déjà le rôle « ${known.role} ».`,
+            + `layer « ${known.node.name} » lui donne déjà le rôle « ${known.role} ».`,
           impact: `Le développeur rendra cette couleur comme sur « ${known.node.name} ».`,
           action: 'Reliez ces usages à deux variables distinctes, puis réexportez.',
         });
@@ -599,11 +599,11 @@ export async function couleursDesDependances(
       const point = pointDe(sujetSansNode('Layer', dependance.name, 'nom-publie'), {
         famille: 'imbriques',
         manque: contour
-          ? `la dépendance « ${nom} » reçoit une surcharge de contour sur « ${noeud.name} ».`
-          : `la dépendance « ${nom} » reçoit une surcharge de couleur sur « ${noeud.name} », posée sans variable.`,
-        impact: `Le développeur rendra cette dépendance avec ${contour ? 'son contour' : 'sa couleur'} d’origine.`,
+          ? `le composant référencé « ${nom} » reçoit un stroke modifié sur « ${noeud.name} ».`
+          : `le composant référencé « ${nom} » reçoit une couleur sans variable sur « ${noeud.name} ».`,
+        impact: `Le développeur rendra ce composant référencé avec ${contour ? 'son stroke' : 'sa couleur'} d’origine.`,
         action: contour
-          ? `Retirez cette surcharge, puis réexportez.`
+          ? `Rétablissez le stroke du composant principal, puis réexportez.`
           : `Reliez cette couleur à une variable, puis réexportez.`,
       });
       const message = phraseDe(point);

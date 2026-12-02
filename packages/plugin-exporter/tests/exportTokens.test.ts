@@ -295,11 +295,11 @@ test('un mode homonyme d’Object.prototype reste une marque exportée', () => {
  */
 test('le résumé des tokens compte ce qui part, au singulier comme au pluriel', () => {
   assert.deepEqual(resumeDesTokens({ collections: 3, variables: 128, modes: 2 }), {
-    resume: '3 collections · 128 variables · 2 modes',
+    resume: '3 collections, 128 variables, 2 modes',
     presents: true,
   });
   assert.deepEqual(resumeDesTokens({ collections: 1, variables: 1, modes: 1 }), {
-    resume: '1 collection · 1 variable',
+    resume: '1 collection, 1 variable',
     presents: true,
   });
 });

@@ -22,7 +22,7 @@ export function mergeEnumDefaults(
         famille: 'regles',
         manque: 'le composant n’a aucune propriété de variante portant ce nom.',
         impact: 'Le développeur n’aura aucune valeur par défaut pour cette propriété de variante.',
-        action: 'Vérifiez l’orthographe dans le calque « prop » de la règle, puis réexportez.',
+        action: 'Vérifiez l’orthographe dans le layer « prop » de la règle, puis réexportez.',
       });
       continue;
     }
@@ -31,7 +31,7 @@ export function mergeEnumDefaults(
         famille: 'regles',
         manque: `la propriété de variante « ${propName} » n’a pas de valeur « ${value} ».`,
         impact: 'Le développeur n’aura aucune valeur par défaut pour cette propriété de variante.',
-        action: `Corrigez « ${value} » dans le calque « prop » de la règle, puis réexportez.`,
+        action: `Corrigez « ${value} » dans le layer « prop » de la règle, puis réexportez.`,
       });
       continue;
     }

@@ -9,7 +9,7 @@ test('un component set devient une cible, avec son compte de variants', () => {
   const { cible, raison } = etatDeCible([{ type: 'COMPONENT_SET', name: 'Button', variants: 12 }]);
   assert.equal(raison, null);
   assert.deepEqual(cible, { nom: 'Button', genre: 'Component set', variants: 12 });
-  assert.equal(detailDeCible(cible), 'Component set · 12 variants');
+  assert.equal(detailDeCible(cible), 'Component set, 12 variants');
 });
 
 test('un component seul n’a pas de variants : il en est un', () => {
@@ -20,7 +20,7 @@ test('un component seul n’a pas de variants : il en est un', () => {
 
 test('un seul variant ne se dit pas au pluriel', () => {
   const { cible } = etatDeCible([{ type: 'COMPONENT_SET', name: 'Badge', variants: 1 }]);
-  assert.equal(detailDeCible(cible), 'Component set · 1 variant');
+  assert.equal(detailDeCible(cible), 'Component set, 1 variant');
 });
 
 test('les trois empêchements se distinguent, parce que le geste diffère', () => {
@@ -35,7 +35,7 @@ test('les trois empêchements se distinguent, parce que le geste diffère', () =
 
   assert.equal(raisons.filter((raison) => raison === null).length, 0, 'un empêchement sans raison');
   assert.equal(new Set(raisons).size, 3, 'deux empêchements partagent leur raison');
-  assert.match(raisons[1] ?? '', /2 calques/);
+  assert.match(raisons[1] ?? '', /2 layers/);
   assert.match(raisons[2] ?? '', /« Card »/);
 });
 

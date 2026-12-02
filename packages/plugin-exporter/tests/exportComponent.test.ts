@@ -87,7 +87,7 @@ for (const prefixe of ['.', '_']) {
         const exporter = commandeComposant.exporterLeContratSelectionne ?? exporterCible;
         await assert.rejects(() => exporter(), (erreur: any) => {
           assert.equal(erreur.name, 'ComponentExportError');
-          assert.match(erreur.message, /« [._]Piece » est une pièce interne/);
+          assert.match(erreur.message, /« [._]Piece » est un composant interne/);
           assert.match(erreur.message, new RegExp(prefixe === '.' ? 'Son nom commence par un point\\.' : 'Son nom commence par un tiret bas\\.'));
           return true;
         });
@@ -110,7 +110,7 @@ test('P22 10.4e la porte Exporter refuse une variante d’un jeu `.Piece` sélec
     (globalThis as any).figma.currentPage.selection = [variante];
     await assert.rejects(() => commandeComposant.exporterLeContratSelectionne(), (erreur: any) => {
       assert.equal(erreur.name, 'ComponentExportError');
-      assert.match(erreur.message, /« \.Piece » est une pièce interne/);
+      assert.match(erreur.message, /« \.Piece » est un composant interne/);
       return true;
     });
   } finally { fichier.restaurer(); }
@@ -129,7 +129,7 @@ test('P22 10.4e une sélection de l’hôte et d’une pièce refuse l’export 
       return true;
     });
     (globalThis as any).figma.currentPage.selection = [piece];
-    await assert.rejects(() => commandeComposant.exporterLeContratSelectionne(), /« \.Piece » est une pièce interne/);
+    await assert.rejects(() => commandeComposant.exporterLeContratSelectionne(), /« \.Piece » est un composant interne/);
   } finally { dessin.restaurer(); }
 });
 
@@ -448,7 +448,7 @@ test('l’échantillon reste hors du contrat normatif : ni token, ni couverture,
   }
 });
 
-test('un style de texte en capitales et un calque centré et coupé passent les lois et le schéma publiés', async () => {
+test('un style de texte en capitales et un layer centré et coupé passent les lois et le schéma publiés', async () => {
   // `lois.ts` ne juge que ce que le moteur fabrique : sans ce montage, `literals`
   // et les champs d'usage n'y passeraient jamais.
   const reglagesPartages = {
@@ -1174,7 +1174,7 @@ test('une variable introuvable est rangée comme une perte de portabilité', asy
   }
 });
 
-test('une règle @icons sans calque est rangée comme une perte de portabilité', async () => {
+test('une règle @icons sans layer est rangée comme une perte de portabilité', async () => {
   // La fusion des règles d'icônes a sa propre fenêtre, la dernière des cinq.
   const figmaFaux = monterFigma();
   // La politique se lit sur la visibilité exclusive de deux layers : les deux
@@ -1193,7 +1193,7 @@ test('une règle @icons sans calque est rangée comme une perte de portabilité'
     const contrat = JSON.parse((await handleExportComponent()).content);
 
     assert.equal(
-      diagnosticPour(contrat, 'aucun calque de ce nom').code,
+      diagnosticPour(contrat, 'aucun layer de ce nom').code,
       'UCM_PORTABLE_PROJECTION_WARNING',
     );
   } finally {
@@ -1383,7 +1383,7 @@ test('les sept transformations normales cohabitent sans un mot au designer', asy
   }
 });
 
-test('des calques homonymes reçoivent chacun une adresse, et les peintures la suivent', async () => {
+test('des layers homonymes reçoivent chacun une adresse, et les peintures la suivent', async () => {
   // Trois cadres nommés « box », « box » et « box-2 » : le nommage par compte
   // donnait deux « box-2 », et le chemin de peinture du troisième désignait le
   // deuxième. Chaque cadre porte la même couleur, si bien que la clé unique

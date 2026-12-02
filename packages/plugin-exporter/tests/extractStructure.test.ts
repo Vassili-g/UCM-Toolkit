@@ -22,7 +22,7 @@ test('extractStructure survit à un composant sans node de layout', async () => 
   assert.equal(structure.layout, 'flex-row');
   assert.deepEqual(structure.children, []);
   assert.deepEqual(Array.from(collecterReferences(structure)).sort(), []);
-  assert.ok(warnings.some((w) => w.includes('aucun cadre en auto layout n’y a été trouvé')));
+  assert.ok(warnings.some((w) => w.includes('aucun auto layout frame n’y a été trouvé')));
 });
 
 test('extractStructure ne recopie pas la couleur du label sur le slot', async () => {
@@ -67,7 +67,7 @@ test('extractStructure ne recopie pas la couleur du label sur le slot', async ()
   ]);
 });
 
-test('chaque couleur et contour est situé sur son chemin exact dans la vue', async () => {
+test('chaque couleur et stroke est situé sur son chemin exact dans la vue', async () => {
   const divider = {
     type: 'RECTANGLE',
     id: 'divider-id',
@@ -189,7 +189,7 @@ test('la couleur des tracés d’une icône est située sur le slot de l’icôn
   );
 });
 
-test('un calque écarté de la projection garde sa place dans la vue exacte', async () => {
+test('un layer écarté de la projection garde sa place dans la vue exacte', async () => {
   // La vue exacte part de la vraie racine du variant, pas du node de layout élu :
   // un calque posé à côté de ce node y est publié, et sa peinture y est située.
   // Seule la projection `structure` l'écarte, et rien ne manque au contrat : ni

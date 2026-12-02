@@ -241,7 +241,7 @@ const AIDES = {
     prop: '[À compléter] nom-de-la-propriété',
     content: '[À compléter] Décrivez ce que cette option affiche.',
   },
-  icons: { icon: '[À compléter] Nom exact du calque d’icône' },
+  icons: { icon: '[À compléter] Nom exact du layer d’icône' },
   default: {
     prop: '[À compléter] propriété.valeur',
     content: 'Écrivez dans prop la valeur par défaut.',
@@ -347,7 +347,7 @@ test('les maîtres des sections et des règles se lisent sur les exemples du ma�
   ]);
 });
 
-test('le séparateur est la variante du catalogue qui ne porte aucun calque texte', async (t) => {
+test('le séparateur est la variante du catalogue qui ne porte aucun layer texte', async (t) => {
   const { sources } = await sourcesDeLaPage(t, [maitreDeRegles(catalogueDeRegles(), SECTIONS)]);
 
   assert.equal(sources?.separateur?.name, 'Type=divider');
@@ -409,7 +409,7 @@ test('un content d’aide sans marqueur refuse la création', async (t) => {
   );
 });
 
-test('le calque icon de @icons n’est pas vérifié, et son content non plus', async (t) => {
+test('le layer icon de @icons n’est pas vérifié, et son content non plus', async (t) => {
   // Un maître antérieur écrit `icon-name` sans marqueur. La création l'accepte
   // et pose elle-même le marqueur dans la règle qu'elle crée : voir « avec un
   // maître ancien, la règle @icons créée porte le marqueur ».
@@ -786,7 +786,7 @@ test('quand le conteneur collé échoue à son tour, les conteneurs des pièces 
 
   await assert.rejects(
     creerLesReglesEnUnGeste([m.cible(hote, vierge), m.cible(coque)], () => undefined),
-    /Figma refuse le nom\. Le conteneur que vous aviez collé porte une création à moitié faite/,
+    /Figma refuse le nom\. Le conteneur que vous aviez collé porte des règles créées pendant cette tentative/,
   );
 
   assert.deepEqual(m.pagePieces.children.map((n: any) => n.id), avant);
@@ -824,7 +824,7 @@ test('P22 10.4e un conteneur du geste que Figma refuse de supprimer reste, et le
 
   await assert.rejects(
     creerLesReglesEnUnGeste([m.cible(hote), m.cible(coque)], () => undefined),
-    /Figma refuse le nom\. Le conteneur à moitié créé n’a pas pu être supprimé : supprimez-le, puis recommencez\.$/,
+    /Figma refuse le nom\. Le conteneur créé pendant cette tentative n’a pas pu être supprimé\. Supprimez-le, puis recommencez\.$/,
   );
   assert.equal(m.pageHote.children.filter((n: any) => n.name === '.componentRules').length, 1);
 });

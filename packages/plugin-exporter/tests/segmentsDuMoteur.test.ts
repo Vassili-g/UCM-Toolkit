@@ -103,8 +103,8 @@ const enJson = (valeur: unknown): unknown => JSON.parse(JSON.stringify(valeur));
 const attendus = new Map<string, unknown>([
   ['texte uniforme', {"nonPortees": [], "surcharges": []}],
   ['puces sur une partie, sans surcharge', {"nonPortees": ["Layer « Label », bulleted list : ce régl"], "surcharges": []}],
-  ['listes égales, surcharges différentes', {"nonPortees": [], "surcharges": ["Layer « Label », font style : le calque ajoute de l’italique", "Layer « Label », font weight : le calque ajoute du gras au s"]}],
-  ['liste numérotée et surcharge sur des plages voisines', {"nonPortees": ["Layer « Label », bulleted list : ce régl", "Layer « Label », numbered list : ce régl"], "surcharges": ["Layer « Label », font style : le calque ajoute de l’italique", "Layer « Label », font weight : le calque ajoute du gras au s"]}],
+  ['listes égales, surcharges différentes', {"nonPortees": [], "surcharges": ["Layer « Label », font style : le layer ajoute de l’italique ", "Layer « Label », font weight : le layer ajoute du gras au st"]}],
+  ['liste numérotée et surcharge sur des plages voisines', {"nonPortees": ["Layer « Label », bulleted list : ce régl", "Layer « Label », numbered list : ce régl"], "surcharges": ["Layer « Label », font style : le layer ajoute de l’italique ", "Layer « Label », font weight : le layer ajoute du gras au st"]}],
   ['texte vide', {"nonPortees": [], "surcharges": []}],
   ['getStyledTextSegments absent', {"nonPortees": [], "surcharges": []}],
   ['getStyledTextSegments lève', {"nonPortees": [], "surcharges": []}],

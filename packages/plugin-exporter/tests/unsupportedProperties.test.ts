@@ -59,7 +59,7 @@ test('les données 3D et temporelles absentes, nulles et vides n’avertissent p
   }
 });
 
-test('une interaction entre variantes du jeu est neutre sur la variante et sur un calque profond, perdue sous une instance', () => {
+test('une interaction entre variantes du jeu est neutre sur la variante et sur un layer profond, perdue sous une instance', () => {
   const vers = (destinationId: string) => [{ trigger: { type: 'ON_HOVER' }, actions: [{ type: 'NODE', navigation: 'CHANGE_TO', destinationId }] }];
   const jeu: Record<string, unknown> = { type: 'COMPONENT_SET', id: 'jeu', children: [] };
   const variante = { type: 'COMPONENT', id: 'v-0', parent: jeu, reactions: vers('v-1') } as Record<string, unknown>;
@@ -114,7 +114,7 @@ const texteParDefaut = (extra: Record<string, unknown> = {}) => ({
   ...extra,
 }) as unknown as SceneNode;
 
-test('un calque aux valeurs par défaut de Figma ne produit aucun avertissement', () => {
+test('un layer aux valeurs par défaut de Figma ne produit aucun avertissement', () => {
   assert.deepEqual(avertissementsDe(frameParDefaut()), []);
   assert.deepEqual(avertissementsDe(texteParDefaut()), []);
 });
@@ -163,7 +163,7 @@ test('un mask est signalé : le contrat ne perd pas sa surface, il l’invente',
   const avertissements = avertissementsDe(masque);
   assert.equal(avertissements.length, 1);
   assert.ok(avertissements[0].includes('Layer « Container », mask'));
-  assert.ok(avertissements[0].includes('par-dessus les calques qu’il masque'));
+  assert.ok(avertissements[0].includes('par-dessus les layers qu’il découpe'));
 });
 
 test('une ombre ne relève pas de ce relevé : les styles d’effets la publient', () => {
@@ -197,7 +197,7 @@ test('un dégradé est signalé : le relevé des couleurs ne le voit pas', () =>
   assert.ok(avertissementsDe(strokeImage)[0].includes(', stroke'));
 });
 
-test('des fills « mixed » sont signalés : le contrat n’en décrit qu’un jeu par calque', () => {
+test('des fills « mixed » sont signalés : le contrat n’en décrit qu’un jeu par layer', () => {
   const melange = frameParDefaut({ fills: Symbol('figma.mixed') });
   const avertissements = avertissementsDe(melange);
   assert.equal(avertissements.length, 1);
@@ -311,7 +311,7 @@ test('openTypeFeatures avertit dès qu’un réglage diffère de ce que le navig
   });
 });
 
-test('deux propriétés du même calque donnent deux messages : deux gestes différents', () => {
+test('deux propriétés du même layer donnent deux messages : deux gestes différents', () => {
   const cumul = frameParDefaut({
     blendMode: 'MULTIPLY',
     dashPattern: [4, 2],

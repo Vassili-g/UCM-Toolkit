@@ -173,7 +173,7 @@ async function loadTextStyle(
       famille: 'styles',
       manque: `aucun style de texte unique n'est appliqué.`,
       impact: `Sa typographie manquera au développeur.`,
-      action: `Appliquez un style de texte au calque entier, puis réexportez.`,
+      action: `Appliquez un style de texte au layer entier, puis réexportez.`,
     });
     return null;
   }
@@ -193,7 +193,7 @@ async function loadTextStyle(
   if (!key) {
     pousserSansNode(
       warnings,
-      `Style de texte « ${style.name} » sur le calque « ${textNode.name} »`,
+      `Style de texte « ${style.name} » sur le layer « ${textNode.name} »`,
       {
         famille: 'styles',
         manque: `son nom ne contient que des espaces ou des « / ».`,
@@ -273,10 +273,10 @@ function signalerSurcharges(textNode: TextNode, style: TextStyle, warnings: stri
       famille: 'styles',
       champ: libelle,
       manque: estMixed(valeur)
-        ? `ce calque porte plusieurs valeurs.`
+        ? `ce layer porte plusieurs valeurs.`
         : `sa valeur diffère de celle du style de texte « ${style.name} ».`,
       impact: `Le développeur rendra la valeur du style de texte.`,
-      action: `Appliquez au calque entier un style de texte qui porte ce réglage, puis réexportez.`,
+      action: `Appliquez au layer entier un style de texte qui porte ce réglage, puis réexportez.`,
     });
   }
 
@@ -287,9 +287,9 @@ function signalerSurcharges(textNode: TextNode, style: TextStyle, warnings: stri
     pousserLocalise(warnings, 'Layer', textNode, {
       famille: 'styles',
       champ: libelle,
-      manque: `le calque ajoute ${ajout} au style de texte « ${style.name} ».`,
+      manque: `le layer ajoute ${ajout} au style de texte « ${style.name} ».`,
       impact: `Le développeur rendra le style de police du style de texte.`,
-      action: `Appliquez au calque un style de texte qui porte ce style de police, puis réexportez.`,
+      action: `Appliquez au layer un style de texte qui porte ce style de police, puis réexportez.`,
     });
   }
 }
@@ -335,10 +335,10 @@ export async function extractVariantTypography(
       if (allowedSlotPaths && !allowedSlotPaths.has(JSON.stringify(slotPath))) {
         pousserLocalise(pathNotices, 'Variant', entry.component, {
           famille: 'disposition',
-          champ: `calque « ${textNode.name} »`,
+          champ: `layer « ${textNode.name} »`,
           manque: `il n'occupe pas la même place que dans le variant par défaut.`,
           impact: `Le développeur ne saura pas quel style de texte lui appliquer dans ce variant.`,
-          action: `Rangez ce calque dans les mêmes cadres que dans le variant par défaut, puis `
+          action: `Rangez ce layer dans les mêmes cadres que dans le variant par défaut, puis `
             + `réexportez.`,
         });
         continue;
@@ -359,7 +359,7 @@ export async function extractVariantTypography(
           famille: 'styles',
           manque: `son nom et celui d'un autre style de texte donnent le même nom `
             + `« ${loaded.key} » dans le contrat.`,
-          impact: `Le développeur n'aura pas la typographie du calque « ${textNode.name} ».`,
+          impact: `Le développeur n'aura pas la typographie du layer « ${textNode.name} ».`,
           action: `Renommez l'un des deux styles, puis réexportez.`,
         });
         continue;

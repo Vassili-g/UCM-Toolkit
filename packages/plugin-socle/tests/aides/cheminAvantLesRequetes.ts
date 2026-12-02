@@ -146,7 +146,7 @@ export function modeleDeProprietesAvant(
           impact: `Le contrat ne publie pas cette propriété booléenne : sa valeur par défaut `
             + `manquera au développeur.`,
           action: `Supprimez-la si elle pilote le même état, sinon renommez-la d’après le `
-            + `calque qu’elle pilote, puis réexportez.`,
+            + `layer qu’elle pilote, puis réexportez.`,
         });
         continue;
       }

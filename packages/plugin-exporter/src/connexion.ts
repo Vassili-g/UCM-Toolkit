@@ -343,7 +343,7 @@ export function etatDuDepot(
   // Sans dépôt visé, la ligne dit ce qui va se passer, avant le clic.
   const situation = typeof depot === 'string'
     ? { ligne: TEXTES_DE_REPLI[depot].ligne, repli: depot }
-    : { ligne: `${depot.forge} · ${depot.projet} · ${depot.baseBranch}`, repli: null };
+    : { ligne: `${depot.forge}, ${depot.projet}, ${depot.baseBranch}`, repli: null };
 
   if (!layout) return { ...situation, resume: null };
 

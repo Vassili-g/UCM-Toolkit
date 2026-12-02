@@ -1,3 +1,4 @@
+import { fieldLabel } from '../../plugin-socle/src/composant/contract/nodeBindings';
 /**
  * Les contours et les ombres du contrat 15.0 (P22, case 5.11a, FORME-CONTRAT-15 §2.14, première et deuxième ligne de la table).
  *
@@ -59,10 +60,10 @@ const contourPublie = (contrat: Contract, rang: number): { color: string; width?
 
 // ---- Contours ---------------------------------------------------------------------------------------------------------------------------
 
-test('un contour dont chaque côté est lié à une variable publie chaque côté, sans perte de largeur', async () => {
+test('un stroke dont chaque côté est lié à une variable publie chaque côté, sans perte de largeur', async () => {
   const doc = dessinerLaboratoire('contours');
   contourParCotes(doc, 'cellule-0', [1, 1, 3, 1], ['Top', 'Right', 'Bottom', 'Left']);
-  const { contrat15 } = await assembler(doc, 'contour lié sur quatre côtés');
+  const { contrat15 } = await assembler(doc, 'stroke lié sur quatre côtés');
   assert.deepEqual(contourPublie(contrat15, 0)?.width, {
     top: '{components.laboratoire.fin}',
     right: '{components.laboratoire.fin}',
@@ -72,27 +73,27 @@ test('un contour dont chaque côté est lié à une variable publie chaque côt�
   assert.deepEqual(diagnosticsDe(contrat15).filter((perte) => dansLaPiece(perte) && /\[0\]$/.test(perte.contractPath ?? '') && aLaPropriete('strokeWeight')(perte)), []);
 });
 
-test('un contour à côtés non liés et d’épaisseurs différentes reçoit une perte nommant strokeWeight, sans largeur inventée', async () => {
+test('un stroke à côtés non liés et d’épaisseurs différentes reçoit une perte nommant strokeWeight, sans largeur inventée', async () => {
   const doc = dessinerLaboratoire('contours');
   contourParCotes(doc, 'cellule-0', [1, 1, 3, 1], ['Top', 'Right', 'Bottom', 'Left']);
   contourParCotes(doc, 'cellule-1', [1, 2, 3, 4]);
-  const { contrat15 } = await assembler(doc, 'contour non lié, côtés différents');
+  const { contrat15 } = await assembler(doc, 'stroke non lié, côtés différents');
   const contour = contourPublie(contrat15, 1);
   assert.equal(contour?.width, undefined, 'aucune largeur n’est publiée');
-  assert.doesNotMatch(JSON.stringify(contour), /\d/, 'aucun nombre ne se glisse dans le contour');
+  assert.doesNotMatch(JSON.stringify(contour), /\d/, 'aucun nombre ne se glisse dans le stroke');
   const pertes = diagnosticsDe(contrat15).filter((perte) => perte.contractPath === 'pieces.Cellule.variants[1]' && aLaPropriete('strokeWeight')(perte));
   assert.equal(pertes.length, 1);
   assert.equal(pertes[0].code, PERTE);
-  assert.match(pertes[0].message, /^strokeWeight manque à l'adresse \[\]\./);
-  assert.match(pertes[0].message, /largeur du contour/);
+  assert.match(pertes[0].message, /^stroke weight n’est pas transmis au chemin du layer \[\]\./);
+  assert.match(pertes[0].message, /largeur du stroke/);
   assert.deepEqual(constatsNonCouverts(doc, contrat15), []);
 });
 
-test('un contour dont trois côtés sont liés publie ces trois côtés et nomme strokeWeight pour le quatrième', async () => {
+test('un stroke dont trois côtés sont liés publie ces trois côtés et nomme strokeWeight pour le quatrième', async () => {
   const doc = dessinerLaboratoire('contours');
   contourParCotes(doc, 'cellule-0', [1, 1, 3, 2], ['Top', 'Right', 'Bottom']);
   contourParCotes(doc, 'cellule-1', [1, 1, 3, 1], ['Top', 'Right', 'Bottom', 'Left']);
-  const { contrat15 } = await assembler(doc, 'contour lié sur trois côtés');
+  const { contrat15 } = await assembler(doc, 'stroke lié sur trois côtés');
   assert.deepEqual(contourPublie(contrat15, 0)?.width, {
     top: '{components.laboratoire.fin}',
     right: '{components.laboratoire.fin}',
@@ -103,9 +104,9 @@ test('un contour dont trois côtés sont liés publie ces trois côtés et nomme
   assert.deepEqual(constatsNonCouverts(doc, contrat15), []);
 });
 
-test('un contour uniforme non lié reçoit la perte de strokeWeight et ne publie aucune largeur', async () => {
+test('un stroke uniforme non lié reçoit la perte de strokeWeight et ne publie aucune largeur', async () => {
   const doc = dessinerLaboratoire('perte-regroupee');
-  const { contrat15 } = await assembler(doc, 'contour uniforme non lié');
+  const { contrat15 } = await assembler(doc, 'stroke uniforme non lié');
   for (const rang of [0, 1, 2]) {
     const variante = contrat15.pieces?.Cellule?.variants[rang] as { strokes?: Record<string, { width?: unknown }> };
     assert.equal(Object.values(variante.strokes ?? {})[0]?.width, undefined, `variante ${rang}`);
@@ -192,18 +193,18 @@ const VALEURS_DE_CONTOUR: Record<string, unknown> = {
   cornerSmoothing: 0.6,
 };
 
-test('la liste des propriétés de contour que ce test couvre est celle de la table', () => {
+test('la liste des propriétés de stroke que ce test couvre est celle de la table', () => {
   assert.deepEqual(Object.keys(VALEURS_DE_CONTOUR).sort(), proprietesDeContour().sort());
 });
 
 for (const [propriete, valeur] of Object.entries(VALEURS_DE_CONTOUR)) {
-  test(`${propriete} sur un contour visible reçoit sa perte, nommée, dans la pièce`, async () => {
+  test(`${propriete} sur un stroke visible reçoit sa perte, nommée, dans la pièce`, async () => {
     const doc = dessinerLaboratoire('contours');
     for (const variante of ['cellule-0', 'cellule-1']) calqueDe(doc, variante).props[propriete] = copie(valeur);
     const { contrat15 } = await assembler(doc, `contour avec ${propriete}`);
     const pertes = diagnosticsDe(contrat15).filter((perte) => dansLaPiece(perte) && aLaPropriete(propriete)(perte));
     assert.ok(pertes.length >= 1, `une perte nomme ${propriete}`);
-    assert.ok(pertes.every((perte) => perte.code === PERTE && perte.message.startsWith(`${propriete} manque à l'adresse`)));
+    assert.ok(pertes.every((perte) => perte.code === PERTE && perte.message.startsWith(`${fieldLabel(propriete)} n’est pas transmis au chemin du layer`)));
     assert.ok(!/Reliez-la à une variable/.test(pertes[0].message) || propriete === 'strokeWeight', `${propriete} ne se règle pas par une variable`);
     assert.equal(contrat15.meta.coverage.portable, 'partial');
     assert.deepEqual(constatsNonCouverts(doc, contrat15), []);
@@ -219,10 +220,10 @@ test('une valeur neutre de ces propriétés n’avertit pas', async () => {
   for (const propriete of Object.keys(VALEURS_DE_CONTOUR)) assert.deepEqual(diagnosticsDe(contrat15).filter(aLaPropriete(propriete)), [], propriete);
 });
 
-test('un contour sans peinture visible ne reçoit pas la perte de ses extrémités ni de ses jonctions', async () => {
+test('un stroke sans peinture visible ne reçoit pas la perte de ses extrémités ni de ses jonctions', async () => {
   const doc = dessinerLaboratoire('contours');
   for (const variante of ['cellule-0', 'cellule-1']) Object.assign(calqueDe(doc, variante).props, { strokes: [], strokeCap: 'ROUND', strokeJoin: 'ROUND' });
-  const { contrat15 } = await assembler(doc, 'contour sans peinture');
+  const { contrat15 } = await assembler(doc, 'stroke sans peinture');
   assert.deepEqual(diagnosticsDe(contrat15).filter((perte) => aLaPropriete('strokeCap')(perte) || aLaPropriete('strokeJoin')(perte)), []);
 });
 
@@ -286,7 +287,7 @@ test('le contrat publié ne diffère, avec les propriétés que la 14.0 taisait,
   for (const propriete of Object.keys(VALEURS_DE_CONTOUR)) assert.ok(pertes.some(aLaPropriete(propriete)), propriete);
 });
 
-test('l’Exporter montre la perte d’un contour à strokeCap non neutre, que la 14.0 taisait', async () => {
+test('l’Exporter montre la perte d’un stroke à strokeCap non neutre, que la 14.0 taisait', async () => {
   const sans = dessinerLaboratoire('contours');
   const avec = dessinerLaboratoire('contours');
   for (const variante of ['v', 'v-bis', 'cellule-0', 'cellule-1']) Object.assign(calqueDe(avec, variante).props, { strokes: calqueDe(avec, 'cellule-0').props.strokes, strokeCap: 'ROUND', strokeJoin: 'ROUND', cornerSmoothing: 0.6 });
@@ -298,7 +299,7 @@ test('l’Exporter montre la perte d’un contour à strokeCap non neutre, que l
   assert.deepEqual(montrees.filter((message) => !avertissements.includes(message)).length > 0, true, 'le designer voit les pertes nouvelles');
   assert.ok(montrees.some((message) => /extrémités/.test(message)), 'la forme des extrémités est dite');
   // Le contrat publié les dit aussi.
-  const { contrat15 } = await assembler(avec, 'contour avec strokeCap, strokeJoin, cornerSmoothing');
+  const { contrat15 } = await assembler(avec, 'stroke avec strokeCap, strokeJoin, cornerSmoothing');
   for (const propriete of ['strokeCap', 'strokeJoin', 'cornerSmoothing']) assert.ok(diagnosticsDe(contrat15).some(aLaPropriete(propriete)), propriete);
 });
 
@@ -337,7 +338,7 @@ function poserLesEffets(doc: DocumentGenere, effets: unknown[], variantes: strin
 
 /** Les pertes qui nomment un type d'effet entre parenthèses, dans la pièce. */
 const pertesDEffet = (contrat: Contract, type?: string) => diagnosticsDe(contrat)
-  .filter((perte) => dansLaPiece(perte) && (type === undefined ? /^\w+ \([A-Z_]+\) manque/.test(perte.message) : perte.message.includes(`(${type}) manque`)));
+  .filter((perte) => dansLaPiece(perte) && (type === undefined ? /^[A-Z_]+, /.test(perte.message) : perte.message.startsWith(`${type}, `)));
 const proprietesDe = (pertes: ContractDiagnostic[]): string[] => pertes.map((perte) => perte.figma?.property ?? '').sort();
 
 test('chaque forme de NoiseEffect nomme son type et ses champs actifs', async () => {
@@ -353,7 +354,7 @@ test('chaque forme de NoiseEffect nomme son type et ses champs actifs', async ()
     const pertes = pertesDEffet(contrat15, 'NOISE');
     assert.deepEqual(proprietesDe(pertes), attendus[forme], forme);
     assert.ok(pertes.every((perte) => perte.code === PERTE && perte.contractPath === 'pieces.Cellule.variants' && perte.message.endsWith('Dans 2 variantes.')), forme);
-    assert.ok(pertes.every((perte) => perte.message.startsWith(`${perte.figma?.property} (NOISE) manque à l'adresse ["effet"].`)), forme);
+    assert.ok(pertes.every((perte) => perte.message.startsWith('NOISE, ') && perte.message.includes('au chemin du layer ["effet"].')), forme);
     assert.equal(contrat15.meta.coverage.portable, 'partial');
     assert.equal(contrat15.effectStyles, undefined, 'aucun faux effet CSS n’est publié');
   }
@@ -393,10 +394,10 @@ test('un effet local sans style garde sa perte typée, en plus du constat « auc
   assert.ok(sortie.warnings.some((message) => /l’effet Noise n’est pas pris en charge/.test(message)));
   assert.ok(sortie.warnings.some((message) => /l’effet Texture n’est pas pris en charge/.test(message)));
   const { contrat15: contratDeLHote } = await assembler(hote, 'bruit et texture sur l’hôte');
-  assert.equal(diagnosticsDe(contratDeLHote).filter((perte) => !dansLaPiece(perte) && /\(NOISE\) manque/.test(perte.message)).length, 7);
+  assert.equal(diagnosticsDe(contratDeLHote).filter((perte) => !dansLaPiece(perte) && /^NOISE, /.test(perte.message)).length, 7);
 });
 
-test('un effet masqué ne se rend pas : il ne reçoit aucune perte, dans un style comme sur un calque', async () => {
+test('un effet masqué ne se rend pas : il ne reçoit aucune perte, dans un style comme sur un layer', async () => {
   const doc = dessinerLaboratoire('contours');
   const masques = [{ ...FORMES_DE_BRUIT.MONOTONE, visible: false }, { ...TEXTURE, visible: false }, { ...FLOU_PROGRESSIF, visible: false }, { ...VERRE, visible: false }, { ...SHADER, visible: false }];
   poserLesEffets(doc, masques, ['cellule-0']);
@@ -447,13 +448,13 @@ test('seule l’occurrence qui change l’effet reçoit une perte, à son renvoi
   const effetDeLaSeconde = calqueDe(doc, idDeCopie('pose-seconde', 'effet-cellule-1'));
   effetDeLaSeconde.props.effects = [{ ...TEXTURE, radius: 4 }, { ...FORMES_DE_BRUIT.MONOTONE }];
   const { contrat15 } = await assembler(doc, 'occurrence aux effets changés');
-  const occurrences = diagnosticsDe(contrat15).filter((perte) => /\.pieces\[\d+\]$/.test(perte.contractPath ?? '') && /\([A-Z_]+\) manque/.test(perte.message));
+  const occurrences = diagnosticsDe(contrat15).filter((perte) => /\.pieces\[\d+\]$/.test(perte.contractPath ?? '') && /^[A-Z_]+, /.test(perte.message));
   assert.deepEqual(proprietesDe(occurrences), ['blendMode', 'color', 'density', 'noiseSize', 'noiseSizeVector', 'noiseType', 'type']);
-  assert.ok(occurrences.every((perte) => /^variants\[\d+\]\.pieces\[\d+\]$/.test(perte.contractPath ?? '') && perte.message.includes('(NOISE) manque à l\'adresse ["effet"].')));
-  assert.equal(new Set(occurrences.map((perte) => perte.contractPath)).size, 1, 'une seule occurrence');
-  assert.ok(occurrences.every((perte) => !/Dans \d+ variantes/.test(perte.message)), 'aucune perte d’occurrence ne se regroupe');
+  assert.ok(occurrences.every((perte) => /^variants\[\d+\]\.pieces\[\d+\]$/.test(perte.contractPath ?? '') && perte.message.startsWith('NOISE, ') && perte.message.includes('au chemin du layer ["effet"].')));
+  assert.equal(new Set(occurrences.map((perte) => perte.contractPath)).size, 1, 'une seule instance');
+  assert.ok(occurrences.every((perte) => !/Dans \d+ variantes/.test(perte.message)), 'aucune perte d’instance ne se regroupe');
   // La texture que la variante porte déjà est la sienne : l'occurrence qui la garde n'a aucune perte de texture.
-  assert.equal(diagnosticsDe(contrat15).filter((perte) => /^variants\[/.test(perte.contractPath ?? '') && perte.message.includes('(TEXTURE)')).length, 0);
+  assert.equal(diagnosticsDe(contrat15).filter((perte) => /^variants\[/.test(perte.contractPath ?? '') && perte.message.startsWith('TEXTURE, ')).length, 0);
 });
 
 // ---- La couverture suit la table --------------------------------------------------------------------------------------------------------

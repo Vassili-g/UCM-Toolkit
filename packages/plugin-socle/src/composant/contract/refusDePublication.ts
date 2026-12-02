@@ -7,7 +7,7 @@ const NOM_DU_CARACTERE: Readonly<Record<string, string>> = { '.': 'un point', '_
 export function refusDePieceSeule(nom: string): string | null {
   if (!estUnePieceInterne(nom)) return null;
   const debut = NOM_DU_CARACTERE[nom.trimStart()[0]] ?? 'un préfixe réservé';
-  return `« ${nom} » est une pièce interne\nSon nom commence par ${debut}. Elle s'exporte avec le composant qui l'utilise. Sélectionnez ce composant, puis exportez-le.`;
+  return `« ${nom} » est un composant interne\nSon nom commence par ${debut}. Il s'exporte avec le composant contenant. Sélectionnez le composant contenant, puis exportez-le.`;
 }
 
 export function refusDIdentifiantsConfondus(premier: string, second: string, identifiant: string): string {

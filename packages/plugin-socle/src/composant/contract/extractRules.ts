@@ -550,15 +550,15 @@ export async function extractRules(
       pousserLocalise(absent, 'Layer', orphelin, {
         famille: 'regles',
         manque: marque
-          ? `son calque « ${CALQUES_DU_KIT_DE_REGLES.nomDuComposant} » contient encore « ${MARQUEUR_A_COMPLETER} », `
+          ? `son layer « ${CALQUES_DU_KIT_DE_REGLES.nomDuComposant} » contient encore « ${MARQUEUR_A_COMPLETER} », `
             + 'donc il ne documente aucun composant.'
-          : `son calque « ${CALQUES_DU_KIT_DE_REGLES.nomDuComposant} » est vide, donc il ne documente `
+          : `son layer « ${CALQUES_DU_KIT_DE_REGLES.nomDuComposant} » est vide, donc il ne documente `
             + 'aucun composant.',
         impact: 'Le contrat ne contiendra aucune règle d’usage, '
           + 'documentation de propriété ou règle d’icône.',
         action: marque
           ? `Remplacez ce texte par « ${componentSet.name} », puis réexportez.`
-          : `Écrivez « ${componentSet.name} » dans ce calque, puis réexportez.`,
+          : `Écrivez « ${componentSet.name} » dans ce layer, puis réexportez.`,
       });
     } else {
       // La cible n'existe pas : son absence est déclarée, pas subie. Le message
@@ -570,11 +570,11 @@ export async function extractRules(
         {
           famille: 'regles',
           manque: `aucune instance de cette page n’écrit « ${componentSet.name} » dans son `
-            + `calque « ${CALQUES_DU_KIT_DE_REGLES.nomDuComposant} ».`,
+            + `layer « ${CALQUES_DU_KIT_DE_REGLES.nomDuComposant} ».`,
           impact: 'Le contrat ne contiendra aucune règle d’usage, '
             + 'documentation de propriété ou règle d’icône.',
           action: `Posez une instance de « ${MAITRES_DU_KIT_DE_REGLES.conteneur} » à côté du composant, `
-            + `écrivez « ${componentSet.name} » dans son calque « ${CALQUES_DU_KIT_DE_REGLES.nomDuComposant} », `
+            + `écrivez « ${componentSet.name} » dans son layer « ${CALQUES_DU_KIT_DE_REGLES.nomDuComposant} », `
             + 'puis réexportez.',
         },
       );
@@ -618,7 +618,7 @@ export async function extractRules(
       pointDe(sujetDuDoublon.texte, {
         famille: 'regles',
         manque: `${containers.length} instances écrivent « ${componentSet.name} » dans leur `
-          + `calque « ${CALQUES_DU_KIT_DE_REGLES.nomDuComposant} », et l’export n’en lit qu’une.`,
+          + `layer « ${CALQUES_DU_KIT_DE_REGLES.nomDuComposant} », et l’export n’en lit qu’une.`,
         impact: ignorees === 1
           ? 'Les règles de l’autre instance manqueront au développeur.'
           : `Les règles des ${ignorees} autres instances manqueront au développeur.`,
@@ -637,7 +637,7 @@ export async function extractRules(
       if (nEcritRien(instance)) continue;
       pousserSansNode(warnings, `Une règle de « ${MAITRES_DU_KIT_DE_REGLES.conteneur} »`, {
         famille: 'regles',
-        manque: `aucun de ses calques ne porte de tag (${TAGS_DES_REGLES.map((tag) => `@${tag}`).join(', ')}).`,
+        manque: `aucun de ses layers ne porte de tag (${TAGS_DES_REGLES.map((tag) => `@${tag}`).join(', ')}).`,
         impact: 'Sa documentation manquera au développeur.',
         action: 'Choisissez son variant dans Figma, puis réexportez.',
       });

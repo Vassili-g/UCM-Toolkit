@@ -93,7 +93,7 @@ export function buildRules(entries: RuleEntry[]): RulesResult {
     if (!content && entry.tag !== 'icons' && entry.tag !== 'default') {
       pousserSansNode(warnings, `Règle @${entry.tag}`, {
         famille: 'regles',
-        manque: 'le calque « content » est vide.',
+        manque: 'le layer « content » est vide.',
         impact: 'La règle n’est pas exportée.',
         action: 'Écrivez-y le texte de la règle, puis réexportez.',
       });
@@ -123,7 +123,7 @@ export function buildRules(entries: RuleEntry[]): RulesResult {
       if (!propName) {
         pousserSansNode(warnings, 'Règle @boolean', {
           famille: 'regles',
-          manque: 'le calque « prop » est vide.',
+          manque: 'le layer « prop » est vide.',
           impact: 'La règle n’est pas exportée.',
           action: 'Écrivez-y le nom de la propriété booléenne du composant, par exemple '
             + '« icon-left », puis réexportez.',
@@ -144,7 +144,7 @@ export function buildRules(entries: RuleEntry[]): RulesResult {
       if (separator <= 0 || separator === cible.length - 1) {
         pousserSansNode(warnings, 'Règle @default', {
           famille: 'regles',
-          manque: `le calque « prop » contient « ${cible || 'rien'} », alors qu’il faut `
+          manque: `le layer « prop » contient « ${cible || 'rien'} », alors qu’il faut `
             + `« propriété.valeur », par exemple « color.secondary ».`,
           impact: 'La règle n’est pas exportée.',
           action: 'Dans « prop », écrivez le nom de la propriété, un point, puis sa valeur. Réexportez ensuite.',
@@ -171,17 +171,17 @@ export function buildRules(entries: RuleEntry[]): RulesResult {
       if (!iconName) {
         pousserSansNode(warnings, 'Règle @icons', {
           famille: 'regles',
-          manque: 'le calque « icon » est vide.',
+          manque: 'le layer « icon » est vide.',
           impact: 'Cette icône ne sera pas décrite dans le contrat.',
-          action: 'Écrivez-y le nom exact du calque d’icône, tel qu’il apparaît dans le '
+          action: 'Écrivez-y le nom exact du layer d’icône, tel qu’il apparaît dans le '
             + 'composant, puis réexportez.',
         });
       } else if (!entry.iconPolicy) {
         pousserSansNode(warnings, `Règle @icons « ${iconName} »`, {
           famille: 'regles',
-          manque: 'les calques « modifiable » et « strict » sont tous les deux visibles ou tous les deux masqués.',
+          manque: 'les layers « modifiable » et « strict » sont tous les deux visibles ou tous les deux masqués.',
           impact: 'Cette icône ne sera pas décrite dans le contrat.',
-          action: 'Rendez visible exactement un des deux calques « modifiable » ou « strict », '
+          action: 'Rendez visible exactement un des deux layers « modifiable » ou « strict », '
             + 'puis réexportez.',
         });
       } else if (iconRules.some((rule) => (
@@ -202,7 +202,7 @@ export function buildRules(entries: RuleEntry[]): RulesResult {
       if (separator <= 0 || separator === key.length - 1) {
         pousserSansNode(warnings, 'Règle @prop', {
           famille: 'regles',
-          manque: `le calque « prop » contient « ${key || 'rien'} », alors qu’il faut `
+          manque: `le layer « prop » contient « ${key || 'rien'} », alors qu’il faut `
             + `« propriété.valeur », par exemple « variant.contained ».`,
           impact: 'La règle n’est pas exportée.',
           action: 'Dans « prop », écrivez le nom de la propriété, un point, puis sa valeur. Réexportez ensuite.',

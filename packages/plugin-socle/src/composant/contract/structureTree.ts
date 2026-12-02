@@ -226,7 +226,7 @@ export function depthLimitWarning(
     famille: 'disposition',
     manque: `il est imbriqué au-delà de ${MAX_STRUCTURE_DEPTH} niveaux, la profondeur `
       + `maximale que le contrat décrit.`,
-    impact: `Le contenu de ce calque sera absent du contrat.`,
-    action: `Remontez ce calque ou découpez le composant, puis réexportez.`,
+    impact: `Le contenu de ce layer sera absent du contrat.`,
+    action: `Remontez ce layer ou découpez le composant, puis réexportez.`,
   });
 }

@@ -301,7 +301,7 @@ export class VariableNameResolver {
   private async loadName(variableId: string, usage?: TokenUsage): Promise<string | null> {
     const { index, warnings } = this.options;
     const location = usage
-      ? ` sur le calque « ${usage.nodeName} » (${usage.field})`
+      ? ` sur le layer « ${usage.nodeName} » (${usage.field})`
       : '';
 
     const ambiguous = index?.ambiguous.get(variableId);
@@ -358,7 +358,7 @@ export class VariableNameResolver {
           famille: 'variables',
           manque: `sa collection est introuvable.`,
           impact: `Le développeur n'aura pas cette valeur.`,
-          action: `Republiez la bibliothèque ou reliez une variable locale, puis réexportez.`,
+          action: `Republiez la library ou reliez une variable locale, puis réexportez.`,
         });
       }
       return null;

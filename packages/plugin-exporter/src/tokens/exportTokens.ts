@@ -721,12 +721,12 @@ export function axesDesCollections(
       {
         famille: 'fichier',
         manque: seule
-          ? 'elle étend une collection d’une bibliothèque.'
-          : 'elles étendent une collection d’une bibliothèque.',
+          ? 'elle étend une collection d’une library.'
+          : 'elles étendent une collection d’une library.',
         impact: seule ? 'Les valeurs modifiées dans cette collection étendue ne seront pas exportées.' : 'Les valeurs modifiées dans ces collections étendues ne seront pas exportées.',
         action: seule
-          ? 'Créez la collection étendue dans le fichier de la bibliothèque, puis réexportez depuis ce fichier.'
-          : 'Créez les collections étendues dans le fichier de la bibliothèque, puis réexportez depuis ce fichier.',
+          ? 'Créez la collection étendue dans le fichier de la library, puis réexportez depuis ce fichier.'
+          : 'Créez les collections étendues dans le fichier de la library, puis réexportez depuis ce fichier.',
       },
     ));
   }
@@ -911,7 +911,7 @@ export function resumeDesTokens(
     `${compte.variables} variable${compte.variables === 1 ? '' : 's'}`,
   ];
   if (compte.modes > 1) parties.push(`${compte.modes} modes`);
-  return { resume: parties.join(' · '), presents: true };
+  return { resume: parties.join(', '), presents: true };
 }
 
 /**

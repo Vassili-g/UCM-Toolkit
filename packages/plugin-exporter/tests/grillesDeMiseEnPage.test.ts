@@ -31,7 +31,7 @@ function verifierLaPerte(contrat: Contract): void {
   assert.equal(pertes.length, 1, JSON.stringify(pertes));
   assert.equal(pertes[0].code, 'UCM_PORTABLE_PROJECTION_WARNING');
   assert.equal(pertes[0].contractPath, 'pieces.Cellule.variants');
-  assert.match(pertes[0].message, /^layoutGrids manque à l'adresse \["repère","enfant"\]/);
+  assert.match(pertes[0].message, /^Layout grid n’est pas transmis au chemin du layer \["repère","enfant"\]/);
   assert.match(pertes[0].message, /Dans 2 variantes\.$/);
   assert.equal(contrat.meta.coverage.portable, 'partial');
 }

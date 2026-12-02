@@ -136,7 +136,7 @@ export function createCompteRendu(): CompteRenduUi {
     if (rendues.size === 0) return;
     const points = `${nonBloquants} ${nonBloquants === 1 ? 'point' : 'points'}`;
     const types = `${rendues.size} ${rendues.size === 1 ? 'type' : 'types'}`;
-    totalTexte.textContent = `À corriger dans Figma · ${points}, ${types}`;
+    totalTexte.textContent = `À corriger dans Figma, ${points}, ${types}`;
     const toutesOuvertes = [...rendues.keys()].every(estOuverte);
     // Sous le seuil, le geste ne paraît qu'une fois une section repliée par le designer.
     toutBascule.hidden = rendues.size < 2 || (ouvertParDefaut() && toutesOuvertes);
@@ -284,8 +284,8 @@ export function createCompteRendu(): CompteRenduUi {
       // Le nombre dit au designer que le même geste vaut pour plusieurs
       // calques, que le titre, qui ne nomme qu'un nom, ne distingue pas.
       versLesCalques.textContent = nodeIds.length === 1
-        ? 'Sélectionner le calque'
-        : `Sélectionner les ${nodeIds.length} calques`;
+        ? 'Sélectionner le layer'
+        : `Sélectionner les ${nodeIds.length} layers`;
       // Seul le sandbox peut poser une sélection : on lui délègue, comme pour
       // l'ouverture d'un lien externe.
       versLesCalques.addEventListener('click', () => {

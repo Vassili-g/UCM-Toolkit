@@ -340,7 +340,7 @@ const FAMILLES = {
   opaciteSansVariable: /^Layer « Overlay », opacity : aucune variable associée\./,
   opaciteDesVariants: /^opacity : aucune variable associée\. Le contrat ne transmettra pas l'opacité des variants/,
   couleurDOmbre: /^Style d’effets « Shadow\/Focus », color : aucune variable associée\./,
-  cadreSansAutoLayout: /^Layer « Overlay » : il range 2 calques mais n'utilise pas d'auto layout\. Les calques ne se déplaceront pas automatiquement/,
+  cadreSansAutoLayout: /^Layer « Overlay » : il range 2 layers mais n'utilise pas d'auto layout\. Les layers ne se déplaceront pas automatiquement/,
   dimensionSousContrainte: /^Layer « (Mask|Circle) », (width|height) :/,
   resteDuCalqueAbsolu: /^Layer « (Mask », mask|Circle », corner radius|Overlay », width|Overlay », height) :/,
   horsDuNodeElu: /n’est pas à l’intérieur de/,
@@ -395,7 +395,7 @@ test('le scénario du composant réel passe les lois, et seules les familles cor
   const diagnostics = contrat.meta.diagnostics as Array<{ message: string; contractPath?: string }>;
   const deLHote = diagnostics.filter(({ contractPath }) => !(contractPath ?? '').startsWith('pieces.'));
   assert.deepEqual(deLHote.map(({ message }) => message.replace(/ Dans \d+ variantes\.$/, '')), resultat.warnings);
-  assert.ok(diagnostics.some(({ contractPath }) => (contractPath ?? '').startsWith('pieces.Overlay')), 'la pièce publie ses pertes à son adresse');
+  assert.ok(diagnostics.some(({ contractPath }) => (contractPath ?? '').startsWith('pieces.Overlay')), 'le composant interne publie ses pertes à son adresse');
   for (const [famille, lignes] of Object.entries(comptes) as Array<[Famille, number]>) {
     if (CORRIGEES.has(famille)) {
       assert.equal(lignes, 0, `la famille « ${famille} » sort encore`);
@@ -405,7 +405,7 @@ test('le scénario du composant réel passe les lois, et seules les familles cor
   }
 });
 
-test('le calque que l’élection écarte figure dans la vue exacte, et rien ne le dit perdu', async () => {
+test('le layer que l’élection écarte figure dans la vue exacte, et rien ne le dit perdu', async () => {
   const { contrat, comptes } = await exporterLeScenario();
   const vuesQuiLePublient = Object.values(contrat.viewStructures as Record<string, {
     children?: Array<{ slot: string; figmaLayer?: string }>;
@@ -414,7 +414,7 @@ test('le calque que l’élection écarte figure dans la vue exacte, et rien ne 
   ));
 
   assert.equal(comptes.horsDuNodeElu, 0);
-  assert.ok(vuesQuiLePublient.length > 0, 'aucune vue exacte ne publie le calque absolu');
+  assert.ok(vuesQuiLePublient.length > 0, 'aucune vue exacte ne publie le layer absolu');
 });
 
 test('la borne des racines de variant se regroupe en une ligne', async () => {
@@ -440,7 +440,7 @@ test('l’ombre des racines se publie par son style d’effets, et sa couleur sa
   assert.deepEqual(usages, [[{ slotPath: [], style: 'shadow.focus' }]]);
 });
 
-test('le cadre sans auto layout place ses calques et avertit toujours, une fois', async () => {
+test('le cadre sans auto layout place ses layers et avertit toujours, une fois', async () => {
   const { contrat, comptes } = await exporterLeScenario();
   // L'overlay est une pièce : l'hôte s'arrête à son slot, et ses deux calques se placent dans la vue de la pièce.
   const racines = Object.values(contrat.viewStructures as Record<string, { children?: Array<{ position?: string }> }>);
@@ -450,10 +450,10 @@ test('le cadre sans auto layout place ses calques et avertit toujours, une fois'
   // En `Scale`, le parent décide des deux axes : aucune variable n'est réclamée.
   assert.equal(comptes.dimensionSousContrainte, 0);
   assert.equal(hote?.piece, 'Overlay');
-  assert.ok(racines.some((vue) => JSON.stringify((vue.children ?? []).map((enfant) => enfant.position)) === '["absolute","absolute"]'), 'la vue de la pièce place ses deux calques');
+  assert.ok(racines.some((vue) => JSON.stringify((vue.children ?? []).map((enfant) => enfant.position)) === '["absolute","absolute"]'), 'la vue du composant interne place ses deux layers');
 });
 
-test('l’opacité sans variable dit une ligne pour le calque et une pour les variants', async () => {
+test('l’opacité sans variable dit une ligne pour le layer et une pour les variants', async () => {
   const { resultat, comptes } = await exporterLeScenario();
   const cibles = (famille: Famille) =>
     [...resultat.localisations].find(([message]) => FAMILLES[famille].test(message))?.[1];

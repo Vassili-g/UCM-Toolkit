@@ -22,7 +22,7 @@ export function mergeBooleanDescriptions(
         famille: 'regles',
         manque: 'le composant n’a aucune propriété booléenne portant ce nom.',
         impact: 'La documentation de cette règle n’entre pas dans le contrat.',
-        action: 'Dans le calque « prop », reprenez le nom exact de la propriété booléenne du composant, puis réexportez.',
+        action: 'Dans le layer « prop », reprenez le nom exact de la propriété booléenne du composant, puis réexportez.',
       });
       continue;
     }

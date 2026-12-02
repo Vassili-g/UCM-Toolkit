@@ -150,10 +150,10 @@ test('la ligne nomme le repository et sa branche', () => {
     { forge: 'GitHub', projet: 'mon-org/design-system-v3', baseBranch: 'main' },
   );
   assert.equal(repli, null);
-  assert.equal(ligne, 'GitHub · mon-org/design-system-v3 · main');
+  assert.equal(ligne, 'GitHub, mon-org/design-system-v3, main');
   assert.equal(
     etatDuDepot(null, { forge: 'GitLab', projet: 'mon-groupe/design-system', baseBranch: 'main' }).ligne,
-    'GitLab · mon-groupe/design-system · main',
+    'GitLab, mon-groupe/design-system, main',
   );
 });
 
