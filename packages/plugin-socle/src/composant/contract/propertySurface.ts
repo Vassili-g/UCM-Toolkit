@@ -148,12 +148,27 @@ function ordreDesInstances(racine: ComponentNode): Map<string, number> {
 }
 
 /**
- * Les instances que le variant expose : celles que `exposedInstances` liste, et chaque instance qui se déclare `isExposedInstance`
- * sans passer par une autre instance. Un `ComponentNode` ne porte pas `exposedInstances` dans l'API de Figma (le champ est celui de
- * `InstanceNode`), et la capture d'un vrai document n'en rend aucun sur ses composants alors que leurs instances portent le drapeau :
- * le drapeau est donc la lecture qui tient dans un vrai fichier.
+ * Vrai si cette instance est exposée : elle porte `isExposedInstance`, ou le variant qui la pose la liste dans `exposedInstances`.
+ * C'est la seule lecture de l'exposition : la surface des props, la file des pièces et les occurrences l'appellent toutes. Un
+ * `ComponentNode` ne porte pas `exposedInstances` dans l'API de Figma (le champ est celui de `InstanceNode`), et la capture d'un
+ * vrai document n'en rend aucun sur ses composants alors que leurs instances portent le drapeau : le drapeau est donc la lecture
+ * qui tient dans un vrai fichier. Sans `variant`, seul le drapeau compte (une occurrence copiée dans une autre instance).
  */
-function instancesExposeesDuVariant(variant: ComponentNode): InstanceNode[] {
+export function estUneInstanceExposee(instance: SceneNode, variant?: ComponentNode): boolean {
+  try {
+    if (champDuNoeud<boolean | undefined>(instance, 'isExposedInstance') === true) return true;
+  } catch { /* lecture refusée : le drapeau n'est pas lu */ }
+  if (!variant) return false;
+  try {
+    return (champDuNoeud<readonly InstanceNode[] | undefined>(variant, 'exposedInstances') ?? []).some(({ id }) => id === instance.id);
+  } catch { return false; }
+}
+
+/**
+ * Les instances que le variant expose : celles que `exposedInstances` liste, et chaque instance exposée sans passer par une autre
+ * instance (`estUneInstanceExposee`).
+ */
+export function instancesExposeesDuVariant(variant: ComponentNode): InstanceNode[] {
   const rendues = new Map<string, InstanceNode>();
   try {
     for (const instance of champDuNoeud<readonly InstanceNode[] | undefined>(variant, 'exposedInstances') ?? []) rendues.set(instance.id, instance);
@@ -162,9 +177,7 @@ function instancesExposeesDuVariant(variant: ComponentNode): InstanceNode[] {
   while (pile.length > 0) {
     const noeud = pile.pop() as SceneNode;
     if (noeud !== variant && noeud.type === 'INSTANCE') {
-      let drapeau = false;
-      try { drapeau = champDuNoeud<boolean | undefined>(noeud, 'isExposedInstance') === true; } catch { drapeau = false; }
-      if (drapeau) rendues.set(noeud.id, noeud);
+      if (estUneInstanceExposee(noeud)) rendues.set(noeud.id, noeud);
       continue;
     }
     let enfants: readonly SceneNode[] = [];
@@ -320,6 +333,19 @@ function pousserUnePerte(canal: string[], point: PointACorriger): string {
 const entre = (noms: readonly string[]) => noms.map((nom) => `« ${nom} »`);
 
 /**
+ * La clé que prend, chez le propriétaire, la prop `cle` d'une instance exposée au slot `slotPath` : la clé de la pièce tant qu'aucune
+ * prop propre ni instance précédente ne la tient, sinon le préfixe du slot, puis le plus petit suffixe entier libre à partir de 2.
+ * Toute prop exposée, d'icône comprise, reçoit sa clé de cette règle.
+ */
+export function cleDUneProprieteExposee(prises: ReadonlySet<string>, slotPath: readonly string[], cle: string): string {
+  if (!prises.has(cle)) return cle;
+  const prefixee = normalizePropKey([...slotPath, cle].join('-'));
+  let finale = prefixee;
+  for (let suffixe = 2; prises.has(finale); suffixe += 1) finale = `${prefixee}${suffixe}`;
+  return finale;
+}
+
+/**
  * Décide les clés des props exposées et les pose dans `props`, avec leur
  * `source`, puis dit ce que le contrat perd.
  *
@@ -359,12 +385,7 @@ export function poserLesProprietesExposees(
     for (const [cle, { figmaName }] of origines) {
       const prop = occurrence.modele.props[cle];
       if (!prop) continue;
-      let finale = cle;
-      if (prises.has(finale)) {
-        const prefixee = normalizePropKey([...slotPath, cle].join('-'));
-        finale = prefixee;
-        for (let suffixe = 2; prises.has(finale); suffixe += 1) finale = `${prefixee}${suffixe}`;
-      }
+      const finale = cleDUneProprieteExposee(prises, slotPath, cle);
       prises.add(finale);
       definePropOn(props, finale, { ...copie(prop), source: { slotPath: [...slotPath], prop: cle, ...(component ? { component } : {}) } } as ContractProp);
       cles.set(handleDe(occurrence, cle), finale);

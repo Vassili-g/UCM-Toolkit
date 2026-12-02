@@ -302,8 +302,9 @@ async function champsDuProprietaire(
  * Assemble le contrat 15.0 de l'hôte et de toutes les pièces que ses variants posent. `meta` est l'identité de l'export, comme
  * `buildMeta` la rend.
  *
- * Une analyse partielle (budget atteint) dont un renvoi cite une variante hors de toute analyse n'a pas de contrat 15.0 : le renvoi
- * serait refusé par la validation, et la perte n'a pas de place dans la forme.
+ * Précondition : l'analyse est complète. Une analyse partielle (budget atteint) n'a pas de contrat 15.0 : un renvoi citerait une
+ * variante hors de toute analyse, le kit le refuserait, et la perte n'a pas de place dans la forme. `exporterLeComposant` la refuse
+ * avant de publier (`PublicationPartielleRefusee`) ; un appelant qui assemble lui-même ne passe aucun budget.
  */
 export async function assemblerEn15(
   hote: Analyse,

@@ -51,16 +51,24 @@ export type ComponentExport = {
 };
 
 /**
- * Comment une analyse a fini. `partielle` : le budget de layers a arrêté la
- * lecture des variants ; `export` ne décrit que les variants lus, sans point à
- * corriger pour les autres. `annulee` : le jeton s'est levé, rien n'est produit.
- * `interne` porte le résultat que l'export a publié ; aucun consommateur ne le
- * lit encore.
+ * Comment une analyse publiée a fini. `annulee` : le jeton s'est levé, rien n'est produit. `interne` porte le résultat que l'export
+ * a publié ; aucun consommateur ne le lit encore. Une analyse que le budget de layers a arrêtée ne se publie pas
+ * (`PublicationPartielleRefusee`) : elle se lit avec `publier: false`.
  */
 export type ResultatDAnalyse =
   | { etat: 'complete'; export: ComponentExport; interne?: ResultatInterne }
-  | { etat: 'partielle'; export: ComponentExport; lus: number; nonLus: number | 'inconnu'; interne?: ResultatInterne }
   | { etat: 'annulee' };
+
+/**
+ * La publication refuse une analyse partielle : un renvoi de pièce citerait une variante que le budget n'a pas lue, et le contrat
+ * 15.0 assemblé serait refusé par le kit. Précondition de `exporterLeComposant`, que `assemblerEn15` suppose.
+ */
+export class PublicationPartielleRefusee extends Error {
+  constructor(lus: number, nonLus: number | 'inconnu') {
+    super(`Une analyse partielle ne se publie pas (${lus} layers lus, ${nonLus} non lus) : la lire avec publier: false, ou sans budget.`);
+    this.name = 'PublicationPartielleRefusee';
+  }
+}
 
 /**
  * Comment une analyse sans publication a fini : `calculee` rend le résultat
@@ -234,6 +242,7 @@ async function exporterLeComposant(
     verifier();
     return { etat: 'calculee', interne };
   }
+  if (interne.couverture.etat === 'partielle') throw new PublicationPartielleRefusee(interne.couverture.lus, interne.couverture.nonLus);
   const noms = new Map<string, string>();
   for (const resultat of [interne, ...interne.pourLaPublication.pieces.values()]) {
     const nom = resultat.pourLaPublication.componentSet.name;
@@ -243,9 +252,7 @@ async function exporterLeComposant(
     noms.set(identifiant, nom);
   }
   const sortie = await publierLeContrat(interne, annoncer, verifier);
-  return interne.couverture.etat === 'partielle'
-    ? { etat: 'partielle', export: sortie, lus: interne.couverture.lus, nonLus: interne.couverture.nonLus, interne }
-    : { etat: 'complete', export: sortie, interne };
+  return { etat: 'complete', export: sortie, interne };
 }
 
 export default handleExportComponent;

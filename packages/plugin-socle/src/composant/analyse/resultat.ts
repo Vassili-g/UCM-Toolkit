@@ -2,11 +2,11 @@
  * Le résultat interne d'une analyse de composant : ce que les diagnostics, les
  * règles et la publication lisent, avant que l'exporteur n'écrive son contrat.
  *
- * `calculerLAnalyse` exécute les étapes `regles` à `structure.typographie-exacte`, puis
- * joint les canaux de messages. Les échantillons, la compaction et la
- * sérialisation n'émettent aucun message et ne lisent que `pourLaPublication` :
- * `exportComponent.ts` les exécute après ce calcul. Le résultat ne dépend
- * d'aucune génération d'interface.
+ * `calculerLAnalyse` lit l'hôte et chaque pièce qu'il pose, un propriétaire après ceux qui le posent, puis joint les canaux de
+ * messages. Il pose aussi tout ce que les propriétaires se partagent : les surfaces de props exposées, les props, les liaisons, les
+ * modes forcés et les échantillons des occurrences, les règles `@icons` que chaque exposant prête à ses pièces et les props
+ * d'icône qu'il en tire. `publication.ts` exécute ensuite l'assemblage (`assemblerEn15`), qui range les couleurs, les pertes et les
+ * échantillons des variantes, puis la sérialisation. Le résultat ne dépend d'aucune génération d'interface.
  */
 import {
   buildVariantMatrixParEtapes,
@@ -18,6 +18,7 @@ import type { ComposedMatrixScan, OptionsDeLIndex } from '../contract/composedCo
 import { extractRules } from '../contract/extractRules';
 import type { ExtractedRules } from '../contract/extractRules';
 import { avecArretAuxPieces, contientUneInstanceRendueParEtapes, getAllNodes } from '../contract/exportableNodes';
+import { isIconLayer } from '../contract/slotNames';
 import { etape } from '../contract/mesure';
 import { calculerParTranches, champDuNoeud, respirerSiBesoin, ressourcesDesVariables, verifierLAnnulation } from '../contract/porteeDAnalyse';
 import type { JetonDAnnulation } from '../contract/porteeDAnalyse';
@@ -32,13 +33,15 @@ import { poserLesModesForces } from '../contract/modesForces';
 import { poserLesProprietesDesPieces } from '../contract/proprietesDesPieces';
 import type { LiaisonsDesPieces } from '../contract/proprietesDesPieces';
 import type { RenvoiDePiece } from '../contract/renvoisDesPieces';
-import { collidingVariantAxes, extractContractPropertyModel } from '../contract/parsers';
+import { collidingVariantAxes, extractContractPropertyModel, normalizePropKey } from '../contract/parsers';
 import type { ContractPropertyModel } from './proprietesEtEtats';
 import {
   buildContractPropertySurface,
   finirLesSurfaces,
   modeleDeLaSurface,
   cleDeLOccurrence,
+  cleDUneProprieteExposee,
+  instancesExposeesDuVariant,
   lireLesExpositions,
   poserLesProprietesExposees,
   reecrireLesCles,
@@ -63,6 +66,7 @@ import type {
   ComposedDependency,
   ContractProp,
   ExtractedContractVariant,
+  IconProp,
   StateModel,
 } from '@ucm-kit/core/format';
 import {
@@ -98,9 +102,9 @@ export function couvertureDe(bilan: BilanDeBudget | null | undefined): Couvertur
 }
 
 /**
- * Les entrées dont la seule publication du contrat a besoin. Les échantillons,
- * la compaction et la sérialisation les lisent ; aucun diagnostic ni modèle de
- * règles ne les lit.
+ * Les entrées dont la seule publication du contrat a besoin : l'assemblage 15.0, la compaction et la sérialisation les lisent ;
+ * aucun diagnostic ni modèle de règles ne les lit. `calculerLAnalyse` y pose déjà les analyses des pièces, les renvois et leurs
+ * valeurs, les liaisons passées aux pièces et les icônes (`iconesEn15`).
  */
 export type PourLaPublication = {
   /** Analyses des pièces par id de propriétaire, dans l'ordre de première rencontre ; elles restent internes. */
@@ -297,46 +301,74 @@ export async function calculerLAnalyse(
     empruntees: new Map(),
     surfacesEnAttente: new Map(),
     surfaces: new Map(),
+    resultats: new Map(),
+    exposes: new Map(),
+    pretees: new Map(),
   };
-  const exposants = new Map<string, ResultatInterne>();
-  const pieces = new Map<string, ResultatInterne>();
   const rencontres = new Set([componentSet.id]);
   const file: Array<{ composant: ComponentNode | ComponentSetNode; page: PageNode }> = [{ composant: componentSet, page }];
+  // Les propriétaires qui posent chaque pièce, et l'ordre où l'analyse les a lus : un propriétaire se lit après tous ceux qui posent
+  // sa pièce, car ce sont eux qui lui prêtent des règles `@icons` en l'exposant.
+  const poseurs = new Map<string, Set<string>>();
+  const faits = new Set<string>();
+  const ordreDAnalyse: string[] = [];
   let hote: ResultatInterne | undefined;
-  for (let rang = 0; rang < file.length; rang += 1) {
+  while (faits.size < file.length) {
     verifierLAnnulation(jeton);
-    const proprietaire = file[rang];
+    const restants = file.filter(({ composant }) => !faits.has(composant.id));
+    const proprietaire = restants.find(({ composant }) => [...(poseurs.get(composant.id) ?? [])].every((id) => faits.has(id))) ?? restants[0];
+    const id = proprietaire.composant.id;
+    faits.add(id);
     const resultat = await calculerUnProprietaire(annoncer, proprietaire.composant, proprietaire.page, contexte, jeton);
     if (!resultat) continue;
-    if (rang === 0) hote = resultat;
-    else pieces.set(proprietaire.composant.id, resultat);
+    contexte.resultats.set(id, resultat);
+    ordreDAnalyse.push(id);
+    if (proprietaire.composant === componentSet) hote = resultat;
     const { matrix, composed, mainByInstanceId } = resultat.pourLaPublication;
+    const pretees = [...resultat.rules.iconRules, ...(contexte.empruntees.get(id) ?? [])];
+    const exposees = new Map<string, Set<string>>();
     for (const { component } of matrix.variants) {
+      const ids = new Set(instancesExposeesDuVariant(component).map((instance) => instance.id));
       for (const noeud of getAllNodes(component, [], composed)) {
         await respirerSiBesoin();
         if (noeud.type !== 'INSTANCE') continue;
         const maitre = mainByInstanceId.get(noeud.id);
         const composant = maitre && componentOwner(maitre);
-        if (!composant || rencontres.has(composant.id) || !estUnePieceInterne(composant.name)) continue;
-        rencontres.add(composant.id);
-        const pageDeLaPiece = pageDe(composant);
-        if (pageDeLaPiece) file.push({ composant, page: pageDeLaPiece });
-        // Une pièce que son propriétaire expose reçoit les règles `@icons` de celui-ci (§2.5) ; une pièce non exposée ne lit que son
-        // bloc. L'instance d'une copie dans une autre instance n'est pas celle du propriétaire : elle n'emprunte rien.
-        let exposee = false;
-        try { exposee = champDuNoeud<boolean | undefined>(noeud, 'isExposedInstance') === true && !noeud.id.includes(';'); } catch { exposee = false; }
-        if (exposee) {
-          contexte.empruntees.set(composant.id, [...resultat.rules.iconRules, ...(contexte.empruntees.get(proprietaire.composant.id) ?? [])]);
-          exposants.set(composant.id, resultat);
+        if (!composant || composant.id === id || !estUnePieceInterne(composant.name)) continue;
+        // Le relevé descend dans les pièces : une instance copiée dans une autre est posée par le propriétaire de celle-ci.
+        const parent = noeud.id.includes(';') ? mainByInstanceId.get(noeud.id.slice(0, noeud.id.lastIndexOf(';'))) : undefined;
+        const posePar = parent && componentOwner(parent);
+        const poseur = posePar && rencontres.has(posePar.id) ? posePar.id : id;
+        poseurs.set(composant.id, (poseurs.get(composant.id) ?? new Set<string>()).add(poseur));
+        if (!rencontres.has(composant.id)) {
+          rencontres.add(composant.id);
+          const pageDeLaPiece = pageDe(composant);
+          if (pageDeLaPiece) file.push({ composant, page: pageDeLaPiece });
         }
+        // Une pièce est exposée dès qu'une de ses occurrences l'est, dans un variant quelconque de son propriétaire.
+        if (ids.has(noeud.id)) exposees.set(composant.id, (exposees.get(composant.id) ?? new Set<string>()).add(noeud.id));
       }
+    }
+    // Une pièce que son propriétaire expose reçoit les règles `@icons` de celui-ci (§2.5), et celles qu'il a lui-même reçues ; une
+    // pièce non exposée ne lit que son bloc.
+    contexte.exposes.set(id, exposees);
+    contexte.pretees.set(id, new Set(pretees.map(({ iconName }) => normalizePropKey(iconName))));
+    for (const pieceId of exposees.keys()) {
+      const connues = contexte.empruntees.get(pieceId) ?? [];
+      contexte.empruntees.set(pieceId, [...connues, ...pretees.filter(({ iconName }) => !connues.some((regle) => regle.iconName === iconName))]);
     }
   }
   if (!hote) throw new Error('analyse sans variant de référence');
+  // Les pièces se rangent dans l'ordre de première rencontre, l'analyse ayant suivi celui des poseurs.
+  const pieces = new Map<string, ResultatInterne>();
+  for (const { composant } of file) {
+    const analyse = composant === componentSet ? undefined : contexte.resultats.get(composant.id);
+    if (analyse) pieces.set(composant.id, analyse);
+  }
   hote.pourLaPublication.pieces = pieces;
   await finirLesSurfaces(contexte.surfacesEnAttente, contexte.surfaces);
   poserLesProprietesDesPieces([hote, ...pieces.values()].map((analyse) => analyse.pourLaPublication));
-  routerLesIcones(exposants, pieces);
+  routerLesIcones(contexte, ordreDAnalyse);
   await poserLesModesForces(hote, pieces);
   await poserLesEchantillonsDesPieces([hote, ...pieces.values()]);
   const instancesDesPieces = new Map<string, Set<string>>();
@@ -379,41 +411,97 @@ type ContexteDesProprietaires = {
   surfacesEnAttente: Map<string, SurfaceEnAttente>;
   /** Surface terminée de chaque propriétaire, que lisent les expositions de ses contenants. */
   surfaces: Map<string, ModeleDeSurface>;
+  /** Le résultat de chaque propriétaire lu, par identifiant. */
+  resultats: Map<string, ResultatInterne>;
+  /** Les instances de chaque pièce qu'un propriétaire expose, par identifiant du propriétaire puis de la pièce. */
+  exposes: Map<string, Map<string, Set<string>>>;
+  /** Les clés des règles `@icons` qu'un propriétaire prête à ses pièces exposées : les siennes et celles qu'il a reçues. */
+  pretees: Map<string, ReadonlySet<string>>;
   index?: Promise<VariableIndex>;
 };
 
+/** Une prop d'icône qu'une pièce offre à ceux qui l'exposent : celle d'une règle prêtée qu'elle décrit, ou celle que sa propre pièce lui a offerte. */
+type OffreDIcone = { regle: string; cle: string; policy: IconProp['policy']; visibilityProp?: string };
+
+function offresDeLaPiece(piece: ResultatInterne): OffreDIcone[] {
+  const { iconesEn15: recues } = piece.pourLaPublication;
+  const offres: OffreDIcone[] = [];
+  for (const regle of recues.empruntees) {
+    const definition = recues.icons[regle];
+    const cle = definition?.runtimeProp;
+    const prop = cle ? recues.props[cle] ?? piece.props[cle] : undefined;
+    if (!definition || !cle || prop?.type !== 'icon') continue;
+    offres.push({ regle, cle, policy: prop.policy, ...(definition.visibilityProp ? { visibilityProp: definition.visibilityProp } : {}) });
+  }
+  return offres;
+}
+
 /**
- * Pose dans chaque exposant la prop d'icône que sa pièce exposée a reçue de ses règles (§2.5) : la même prop que celle de la pièce,
- * avec la clé de visibilité de l'exposant et une `source` vers la pièce. Une prop de la 14.0 de même clé, qui nommait le calque
- * par descente dans la pièce, est remplacée dans l'ajout 15.0 sans changer `props`.
+ * Pose chez chaque exposant la prop d'icône que sa pièce exposée a reçue de ses règles (§2.5) : la même prop que celle de la pièce,
+ * avec la clé de visibilité de l'exposant et une `source` vers la pièce. Chaque instance exposée a sa prop, à la clé que décide
+ * `cleDUneProprieteExposee`, dans l'ordre de l'arbre publié. Un exposant ne prête que ses règles et celles qu'il a reçues. Un
+ * exposant qui est lui-même une pièce offre ensuite ces props à ses propres exposants : on lit les propriétaires en sens inverse de
+ * l'analyse, une pièce avant ceux qui la posent.
  */
-function routerLesIcones(exposants: ReadonlyMap<string, ResultatInterne>, pieces: ReadonlyMap<string, ResultatInterne>): void {
-  for (const [id, exposant] of [...exposants].reverse()) {
-    const piece = pieces.get(id);
-    if (!piece) continue;
-    const { iconesEn15: recues, matrix: matricePiece } = piece.pourLaPublication;
-    const variants = new Set(matricePiece.variants.map(({ component }) => component.id));
-    const renvoi = [...exposant.pourLaPublication.renvoisDesPieces.values()].flat().find((candidat) => variants.has(candidat.variant));
-    if (!renvoi || recues.empruntees.length === 0) continue;
-    const { slotPath } = renvoi;
+function routerLesIcones(contexte: ContexteDesProprietaires, ordreDAnalyse: readonly string[]): void {
+  const proprietaireDeLaVariante = new Map<string, string>();
+  for (const [id, resultat] of contexte.resultats) {
+    for (const { component } of resultat.pourLaPublication.matrix.variants) proprietaireDeLaVariante.set(component.id, id);
+  }
+  const offertes = new Map<string, OffreDIcone[]>();
+  for (const exposantId of [...ordreDAnalyse].reverse()) {
+    const exposant = contexte.resultats.get(exposantId);
+    const exposees = contexte.exposes.get(exposantId);
+    const prets = contexte.pretees.get(exposantId);
+    if (!exposant || !exposees || exposees.size === 0 || !prets) continue;
     const hote = exposant.pourLaPublication;
-    for (const cle of recues.empruntees) {
-      const definition = recues.icons[cle];
-      const cleDeLaPiece = definition?.runtimeProp;
-      const propDeLaPiece = cleDeLaPiece ? recues.props[cleDeLaPiece] ?? piece.props[cleDeLaPiece] : undefined;
-      if (!definition || !cleDeLaPiece || !propDeLaPiece || propDeLaPiece.type !== 'icon') continue;
-      const visibilite = definition.visibilityProp
-        ? Object.entries(exposant.props).find(([, prop]) => (prop as { source?: { prop: string; slotPath: string[] } }).source?.prop === definition.visibilityProp
-          && JSON.stringify((prop as { source?: { slotPath: string[] } }).source?.slotPath) === JSON.stringify(slotPath))?.[0]
-        : undefined;
-      // La clé de l'hôte est celle que la 14.0 lui donnait quand elle trouvait le calque, sinon celle de la pièce.
-      const cleDeLHote = hote.icons[cle]?.runtimeProp ?? cleDeLaPiece;
-      Object.defineProperty(hote.iconesEn15.props, cleDeLHote, {
-        value: { type: 'icon', policy: propDeLaPiece.policy, ...(visibilite ? { visibilityProp: visibilite } : {}), source: { slotPath: [...slotPath], prop: cleDeLaPiece } },
-        enumerable: true, writable: true, configurable: true,
-      });
+    const prises = new Set([...Object.keys(exposant.props), ...Object.keys(hote.iconesEn15.props)]);
+    const vus = new Set<string>();
+    for (const renvoi of [...hote.renvoisDesPieces.values()].flat()) {
+      const pieceId = proprietaireDeLaVariante.get(renvoi.variant);
+      const piece = pieceId ? contexte.resultats.get(pieceId) : undefined;
+      if (!pieceId || !piece || !exposees.get(pieceId)?.has(renvoi.nodeId)) continue;
+      const identite = JSON.stringify([pieceId, renvoi.slotPath]);
+      if (vus.has(identite)) continue;
+      vus.add(identite);
+      for (const offre of [...offresDeLaPiece(piece), ...(offertes.get(pieceId) ?? [])]) {
+        if (!prets.has(offre.regle)) continue;
+        const visibilite = offre.visibilityProp
+          ? Object.entries(exposant.props).find(([, prop]) => prop.source?.prop === offre.visibilityProp
+            && JSON.stringify(prop.source?.slotPath) === JSON.stringify(renvoi.slotPath))?.[0]
+          : undefined;
+        const cle = cleDUneProprieteExposee(prises, renvoi.slotPath, offre.cle);
+        prises.add(cle);
+        const prop: IconProp = { type: 'icon', policy: offre.policy, ...(visibilite ? { visibilityProp: visibilite } : {}), source: { slotPath: [...renvoi.slotPath], prop: offre.cle } };
+        Object.defineProperty(hote.iconesEn15.props, cle, { value: prop, enumerable: true, writable: true, configurable: true });
+        offertes.set(exposantId, [...(offertes.get(exposantId) ?? []), { regle: offre.regle, cle, policy: offre.policy, ...(visibilite ? { visibilityProp: visibilite } : {}) }]);
+      }
     }
   }
+}
+
+/**
+ * Les noms des calques que les règles `@icons` désignent sous une pièce posée, exposée ou non. Ce propriétaire ne les décrit pas : la
+ * pièce les décrit quand son exposant lui prête la règle, et sinon la règle ne s'y applique pas. Une règle qui nomme un tel calque ne
+ * manque donc pas à son propriétaire.
+ */
+async function nomsDesCalquesSousLesPieces(
+  variants: ReadonlyArray<{ component: ComponentNode }>,
+  composed: ComposedMatrixScan['composed'],
+  regles: readonly IconRule[],
+): Promise<Set<string>> {
+  const noms = new Set<string>();
+  const arret = avecArretAuxPieces(composed);
+  if (arret === composed || regles.length === 0) return noms;
+  const demandes = new Set(regles.map(({ iconName }) => iconName));
+  for (const { component } of variants) {
+    const propres = new Set(getAllNodes(component, [], arret).map((noeud) => noeud.id));
+    for (const noeud of getAllNodes(component, [], composed)) {
+      await respirerSiBesoin();
+      if (!propres.has(noeud.id) && isIconLayer(noeud, demandes)) noms.add(champDuNoeud<string>(noeud, 'name'));
+    }
+  }
+  return noms;
 }
 
 /** Les noms d'icône que les règles de chaque pièce posée déclarent, par identifiant du propriétaire de la pièce. */
@@ -802,7 +890,11 @@ async function calculerUnProprietaire(
       mergeEnumDefaults(props, rules.enumDefaults, warnings);
       // Ces deux fusions ne portent que la documentation des règles.
       warningCursor = warnings.length;
-      const icons = mergeIconRules(props, extracted.iconLayers, rules.iconRules, warnings);
+      // Une règle dont le calque vit sous une pièce ne manque pas à ce propriétaire : il ne décrit pas ce calque.
+      const sousLesPieces = await nomsDesCalquesSousLesPieces(matrix.variants, composed, rules.iconRules);
+      const calquesLus = new Set(extracted.iconLayers.map(({ figmaLayer }) => figmaLayer));
+      const icons = mergeIconRules(props, extracted.iconLayers,
+        rules.iconRules.filter(({ iconName }) => calquesLus.has(iconName) || !sousLesPieces.has(iconName)), warnings);
       // La 14.0 s'arrête là. La forme 15.0 ajoute les règles qui nomment une dépendance et celles que l'exposant prête à la pièce.
       const iconesEn15 = await releverLesIconesEn15({
         matrix,

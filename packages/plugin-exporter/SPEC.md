@@ -55,7 +55,7 @@ parcours. Une annulation ne produit aucun artefact. Le budget se vérifie entre
 étapes : les appels Figma, l'énumération et le tri natifs des clés, les opérations
 sur une chaîne et l'assemblage final des fragments restent indivisibles.
 
-Le moteur analyse l'hôte, puis les pièces dans l'ordre de première rencontre.
+Le moteur analyse l'hôte, puis les pièces, chacune après les propriétaires qui la posent ; le contrat les range dans l'ordre de première rencontre.
 Le propriétaire d'une pièce est son component set ou son composant seul.
 L'analyse comprend les variants que l'hôte ne pose pas.
 Deux occurrences du même propriétaire partagent une analyse. Les propriétaires
@@ -63,9 +63,9 @@ partagent l'index des règles, l'index des variables et la mémoire des maîtres
 Le chargement garde le chemin des pages de maîtres rencontrés.
 
 Le budget de layers couvre l'hôte et les pièces ensemble. Seule la référence
-de l'hôte est admise sans borne. Une pièce coupée rend l'analyse partielle.
+de l'hôte est admise sans borne. Une pièce coupée rend l'analyse partielle, qui se lit sans publication : publier une analyse partielle lève `PublicationPartielleRefusee`.
 Les résultats des pièces alimentent l'assemblage du contrat.
-L'hôte qui pose une pièce a un second arbre par variant, arrêté à la pièce : c'est celui que le contrat publie.
+L'hôte qui pose une pièce a, par variant, un seul arbre, arrêté à la pièce.
 La 15.0 juge les couleurs d'une pièce par emplacement avant de décider leurs clés : une couleur d'aperçu ne se publie nulle part
 ([FORMAT.md, 2. Tokens de variantes](../../docs/format/FORMAT.md#2-tokens-de-variantes)). La 14.0 ne jugeait rien.
 
