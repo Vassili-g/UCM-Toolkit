@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ChildStructure } from '@ucm-kit/core/format';
+import { CONTRACT_VERSION } from '@ucm-kit/core/format';
 import type { RenvoiDePiece } from 'ucm-plugin-socle/src/composant/contract/renvoisDesPieces';
 import { dessinerLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
 import { calqueDe, idDeCopie, instancier, poserUnCalque } from '../../plugin-socle/tests/generateur/capacites';
@@ -115,7 +116,7 @@ test('la perte d’un SLOT rempli se publie au renvoi de l’occurrence, et rend
   for (const dessin of ['slot-piece', 'slot-hote'] as const) {
     const analyse = await analyserLeDocument(dessinerLaboratoire(dessin));
     const { contrat, interne } = analyse;
-    assert.equal(contrat.meta.contractVersion, '15.0', dessin);
+    assert.equal(contrat.meta.contractVersion, CONTRACT_VERSION, dessin);
     assert.equal(/"pertes"/.test(JSON.stringify(contrat)), false, `${dessin} : aucune clé interne de perte de renvoi`);
     const messages = [...renvoisDe(interne, 'v')].flatMap((renvoi) => renvoi.pertes.map(({ message }) => message));
     const publies = contrat.meta.diagnostics.map((d: any) => d.message);

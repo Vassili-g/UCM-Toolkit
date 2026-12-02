@@ -14,6 +14,7 @@ import type { DocumentGenere } from '../../plugin-socle/tests/generateur/types';
 import { assemblerEnVerifiant, assemblerLeDocument } from './aides/documentDuBanc';
 import { refusDesPieces, resoudreSource } from '@ucm-kit/core/lecteurs';
 import { finirLesSurfaces, lireLesExpositions } from 'ucm-plugin-socle/src/composant/contract/propertySurface';
+import { CONTRACT_VERSION } from '@ucm-kit/core/format';
 
 const VOIR = 'Voir#1:0';
 const ECHEC = /Renommez l’une des deux/;
@@ -147,7 +148,7 @@ test('deux instances exposées du même set gardent chacune leur booléen', asyn
 
 test('le contrat publié porte la source des props exposées, sous la version 15.0 et les mêmes clés', async () => {
   const { contrat } = await analyser(exposerDeuxFoisPartout());
-  assert.equal(contrat.meta.contractVersion, '15.0');
+  assert.equal(contrat.meta.contractVersion, CONTRACT_VERSION);
   assert.deepEqual(Object.keys(contrat.props).sort(), ['cellule2Voir', 'configuration', 'voir']);
   for (const [cle, prop] of Object.entries(contrat.props) as Array<[string, object]>) assert.equal('source' in prop, cle !== 'configuration', cle);
 });

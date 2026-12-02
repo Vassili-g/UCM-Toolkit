@@ -22,6 +22,7 @@ import { compactVariants, compactVariantsParEtapes, signature, signatureParEtape
 import { elideNeutrals, elideNeutralsParEtapes } from 'ucm-plugin-socle/src/composant/contract/elideNeutrals';
 import { serializeJson, serializeJsonParEtapes } from 'ucm-plugin-socle/src/composant/contract/serializeJson';
 import type { ExtractedContractVariant } from '@ucm-kit/core/format';
+import { CONTRACT_VERSION } from '@ucm-kit/core/format';
 import { indexVariables, indexVariablesParEtapes } from 'ucm-plugin-socle/src/composant/variables';
 import { getAllNodes, getAllNodesParEtapes, contientUneInstanceRendue, contientUneInstanceRendueParEtapes } from 'ucm-plugin-socle/src/composant/contract/exportableNodes';
 import { buildVariantMatrix, buildVariantMatrixParEtapes, findMissingVariantCombinations, findMissingVariantCombinationsParEtapes } from 'ucm-plugin-socle/src/composant/contract/componentTree';
@@ -62,7 +63,7 @@ for (const [budget, couverture] of [
       assert.equal(resultat.etat, couverture.etat);
       assert.deepEqual(resultat.interne?.couverture, couverture);
       const contrat = JSON.parse(resultat.export.content);
-      assert.equal(contrat.meta.contractVersion, '15.0');
+      assert.equal(contrat.meta.contractVersion, CONTRACT_VERSION);
       assert.equal(contrat.variants.length, 2);
       // Les variants de la pièce que le budget a lus sont ceux de son entrée ; une pièce que le budget n'a pas atteinte n'a pas d'entrée.
       const lues = contrat.pieces?.B?.variants.length;

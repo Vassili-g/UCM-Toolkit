@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ChildStructure } from '@ucm-kit/core/format';
+import { CONTRACT_VERSION } from '@ucm-kit/core/format';
 import { dessinerLaboratoire, type DessinLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
 import { calqueDe } from '../../plugin-socle/tests/generateur/capacites';
 import type { DocumentGenere } from '../../plugin-socle/tests/generateur/types';
@@ -102,7 +103,7 @@ test('le slot piece porte l’alignement et la taille figée de l’instance, se
 
 test('le contrat publié s’arrête aux pièces : ses slots sont ceux de la forme 15.0, et il est le contrat assemblé', async () => {
   const boite = await assemblerEnVerifiant(dessinerLaboratoire('boite'), 'boite');
-  assert.equal(boite.contrat.meta.contractVersion, '15.0');
+  assert.equal(boite.contrat.meta.contractVersion, CONTRACT_VERSION);
   assert.deepEqual(enfantsPublies(boite.contrat), { v: [BOITE_V], 'v-bis': [BOITE_V_BIS] });
 
   const slotHote = await assemblerEnVerifiant(dessinerLaboratoire('slot-hote'), 'slot-hote');

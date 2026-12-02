@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ChildStructure } from '@ucm-kit/core/format';
+import { CONTRACT_VERSION } from '@ucm-kit/core/format';
 import type { RenvoiDePiece } from 'ucm-plugin-socle/src/composant/contract/renvoisDesPieces';
 import { dessinerLaboratoire, type DessinLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
 import { idDeCopie } from '../../plugin-socle/tests/generateur/capacites';
@@ -147,7 +148,7 @@ test('un hôte sans pièce n’a aucun renvoi, et le contrat publié porte les r
 
   for (const dessin of ['boite', 'imbrique', 'icones', 'slot-hote', 'pose-arrivee'] as DessinLaboratoire[]) {
     const { contrat } = await analyserLeDocument(dessinerLaboratoire(dessin));
-    assert.equal(contrat.meta.contractVersion, '15.0', dessin);
+    assert.equal(contrat.meta.contractVersion, CONTRACT_VERSION, dessin);
     assert.ok(contrat.pieces, dessin);
     assert.ok(contrat.variants.some((variant: any) => variant.pieces?.length > 0), `${dessin} : un renvoi par occurrence`);
     assert.equal(/"renvois?"|"feuille"/.test(JSON.stringify(contrat)), false, dessin);

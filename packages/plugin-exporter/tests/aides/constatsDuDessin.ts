@@ -1,7 +1,7 @@
 /** Les constats que le JSON seul ne tranche pas. Les vues restent résolues par le kit, les pertes reconnues par le banc. */
 /* eslint-disable @typescript-eslint/no-explicit-any -- les fabriques 15.0 précèdent les types du moteur */
 import { vueExacteDuVariant } from '@ucm-kit/core/lecteurs';
-import { codeIdentifier } from '@ucm-kit/core/format';
+import { CONTRACT_VERSION, codeIdentifier } from '@ucm-kit/core/format';
 import { normalizePropKey } from '../../../plugin-socle/src/composant/analyse/proprietesEtEtats';
 import { PERTES, reconnaitLaPerte, couvreLeLieu, type Diagnostic } from '../../../plugin-socle/tests/generateur/pertes';
 import { egaux } from '../../../plugin-socle/tests/generateur/rendu';
@@ -23,7 +23,7 @@ const attribuerCle = (cle: string, adresse: string[], prises: Set<string>): stri
 
 /** Rend les constats manquants ou les pertes que le dessin contredit. La 14.0 ne publie pas encore les pièces. */
 export function constatsNonCouverts(doc: DocumentGenere, contrat: any): ConstatDuDessin[] {
-  if (contrat.meta?.contractVersion !== '15.0') return [];
+  if (contrat.meta?.contractVersion !== CONTRACT_VERSION) return [];
   const constats: ConstatDuDessin[] = [];
   const parId = new Map(doc.noeuds.map((n) => [n.id, n]));
   const diagnostics: Diagnostic[] = contrat.meta?.diagnostics ?? [];
