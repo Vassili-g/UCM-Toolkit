@@ -16,11 +16,19 @@ export const CHEMIN_DU_SCHEMA = join(racine, "schema", "ucm-contract.schema.json
 
 /** Le schéma servi par défaut, ou celui de la version explicitement demandée. Une version absente est refusée. */
 export function lireLeSchema(version) {
+  const inconnue = () => new Error(`Version de schéma inconnue : ${version}`);
   const chemin = version === undefined ? CHEMIN_DU_SCHEMA
     : join(racine, "schema", `ucm-contract-${version}.schema.json`);
-  if (version !== undefined && !/^\d+\.\d+$/.test(version)) throw new Error(`Version de schéma inconnue : ${version}`);
+  if (version !== undefined && !/^\d+\.\d+$/.test(version)) throw inconnue();
   if (version !== undefined && version === versionDuSchema()) return lireLeSchema();
-  return JSON.parse(readFileSync(chemin, "utf8"));
+  let texte;
+  try {
+    texte = readFileSync(chemin, "utf8");
+  } catch (erreur) {
+    if (version !== undefined && erreur.code === "ENOENT") throw inconnue();
+    throw erreur;
+  }
+  return JSON.parse(texte);
 }
 
 /**

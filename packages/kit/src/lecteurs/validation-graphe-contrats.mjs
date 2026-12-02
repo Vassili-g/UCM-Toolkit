@@ -297,6 +297,13 @@ function validerLesSourcesVersDesDependances(document, dependances, refuser, inc
       if (!estObjet(source) || !estTexte(source.component)) continue;
       const chemin = `${prefixe}props.${nom}`;
       const resolution = resoudreSource(proprietaire, nom, dependances);
+      if (resolution.nonResolu === "cycle-de-sources") {
+        refuser(
+          7,
+          `${chemin}.source`,
+          `La source de « ${chemin} » revient à une propriété déjà visitée. Le mainteneur doit corriger cette boucle avant la fusion.`,
+        );
+      }
       const saut = resolution.parcours[1];
       if (saut) {
         if (!memeForme(prop, saut.contrat?.props?.[saut.prop])) {

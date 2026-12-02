@@ -5,6 +5,16 @@ Ce journal note chaque changement de `@ucm-kit/core/modules`, la seule porte du 
 Une entrée a un genre (`ajout`, `déprécié` ou `rupture`), nomme les noms touchés entre accents graves, dit le geste à faire dans un module, et se termine par « Décidé par ... ». Les règles sont dans `invariants/versionnage.md`.
 
 
+## 0.19.1
+
+### ajout
+
+- La prise `@ucm-kit/core/modules` ne change pas.
+- Le lecteur refuse les cycles des variantes de pièces non posées, les boucles de sources entre contrats, une traçabilité Figma incomplète, les peintures de renvois mal formées, un booléen sans défaut et un modèle d'états incomplet. Geste dans un module : aucun.
+- `lireLeSchema` rend une erreur de version inconnue quand le schéma demandé manque. Le message n'expose aucun chemin du disque. Geste dans un module : aucun.
+
+Décidé par le mainteneur (P22, chasse 10.4b).
+
 ## 0.19.0
 
 ### rupture

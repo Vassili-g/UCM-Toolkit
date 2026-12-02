@@ -207,6 +207,46 @@ test("le corpus 14.0 reste accepté, et ses champs de la forme 15.0 ne changent 
 
 const refus3 = (contrat) => refusDuContrat(contrat).filter((refus) => refus.point === 3);
 
+test("un cycle dans une variante de pièce non posée est refusé au point 9", () => {
+  const contrat = BASES_15.base();
+  contrat.viewStructures.boucle = boite([slotPiece("boucle", undefined, "Volet")]);
+  contrat.variantViews.boucle = { structure: "boucle" };
+  contrat.pieces.Volet.variants.push({
+    nodeId: "2:9", figmaName: "Boucle", view: "boucle",
+    pieces: [{ slotPath: ["boucle"], nodeId: "2:10", variant: "2:9", view: "p", values: { visible: true } }],
+  });
+  assert.deepEqual(refusDuContrat(contrat).filter((refus) => refus.point !== 9), []);
+  assert.ok(refusDuContrat(contrat).some((refus) => refus.point === 9));
+  assert.ok(champsInvalidesDuContrat(contrat).length > 0);
+});
+
+test("une pièce sans props et son renvoi sans values sont acceptés", () => {
+  const contrat = BASES_15.base();
+  delete contrat.props;
+  delete contrat.pieces.Volet.props;
+  delete contrat.viewStructures.p.children;
+  delete contrat.variants[0].pieces[0].values;
+  assert.deepEqual(champsInvalidesDuContrat(contrat), []);
+  assert.deepEqual(refusDuContrat(contrat), []);
+});
+
+test("une pièce à 90 variantes garde ses 89 variantes non posées", () => {
+  const contrat = BASES_15.base();
+  for (let index = 2; index <= 90; index++) {
+    contrat.pieces.Volet.variants.push({ nodeId: `2:${index}`, figmaName: `Variante ${index}`, view: "p" });
+  }
+  assert.deepEqual(champsInvalidesDuContrat(contrat), []);
+  assert.deepEqual(refusDuContrat(contrat), []);
+});
+
+test("les sources sur trois niveaux et les clés homonymes de pièces restent acceptées", () => {
+  for (const id of ["M-A01-exposition-trois-niveaux", "codex-Q-source-deux-niveaux"]) {
+    const contrat = CAS_CONFORMES.find((cas) => cas.id === id).contrat();
+    assert.deepEqual(champsInvalidesDuContrat(contrat), [], id);
+    assert.deepEqual(refusDuContrat(contrat), [], id);
+  }
+});
+
 test("un refus d'échantillon de pièce porte le chemin du JSON de l'écart refusé", () => {
   const contrat = BASES_15.echantillon();
   contrat.samples.s.pieces[0].slotPath = ["inconnu"];
@@ -262,6 +302,25 @@ test("un échantillon de pièce n'est jamais jugé sur un contrat 14.0", () => {
 
 const pointsDuContrat = (contrat) => refusDuContrat(contrat).map((refus) => refus.point);
 const documentsDe = (...contrats) => contrats.map((contrat) => ({ chemin: `${contrat.name}.json`, contrat }));
+
+test("une boucle de sources entre deux contrats est refusée au point 7", () => {
+  const contrats = [["Alpha", "Beta"], ["Beta", "Alpha"]].map(([name, component]) => contrat15({
+    name,
+    props: { visible: { type: "boolean", default: true, source: { slotPath: ["autre"], component, prop: "visible" } } },
+    composes: [{ component, figmaLayer: component }],
+    viewStructures: { h: boite([{ slot: "autre", figmaLayer: component, composes: component }]) },
+    viewComposes: { h: [{ component, figmaLayer: component }] },
+    variantViews: { h: { structure: "h", composes: "h" } },
+    variants: [{ nodeId: "1:1", view: "h" }],
+  }));
+  for (const contrat of contrats) assert.deepEqual(champsInvalidesDuContrat(contrat), []);
+  const resultat = graphe.refusDuGrapheDesContrats(documentsDe(...contrats));
+  assert.deepEqual(resultat.incomplets, []);
+  assert.deepEqual(resultat.refus.map((refus) => [refus.point, refus.document, refus.chemin]), [
+    [7, "Alpha.json", "props.visible.source"],
+    [7, "Beta.json", "props.visible.source"],
+  ]);
+});
 
 test("un cas refusé aux points 9 et 12 l'est sur le contrat seul", () => {
   const refuses = CAS_CONFORMES.filter((cas) => cas.attendu === "refus" && [9, 12].includes(cas.point));
