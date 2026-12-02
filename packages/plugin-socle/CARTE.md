@@ -70,13 +70,13 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 - colorKeys.ts : clé d'une couleur dans la feuille d'un variant, décidée par entrée (hôte ou pièce) (`clesDesFeuilles`), et rôle de chaque clé
 - structureTree.ts : qui est un conteneur, qui est une feuille
 - textRendering.ts : propriétés de texte sans variable, en CSS
-- unsupportedProperties.ts : ce qu'un calque publié porte et que le schéma ignore ; miroir, cisaillement, `scaleFactor`, contrainte `scale`, `TEXT_PATH`, `TRANSFORM_GROUP` ; `grillesDesContraintes`, critère commun des contraintes relatives aux colonnes ou rangées de `layoutGrids`
+- unsupportedProperties.ts : ce qu'un calque publié porte et que le schéma ignore ; miroir, cisaillement, `scaleFactor`, contrainte `scale`, `TEXT_PATH`, `TRANSFORM_GROUP` ; `grillesDesContraintes`, critère commun des contraintes relatives aux colonnes ou rangées de `layoutGrids` ; `donnees3dEtTemporellesNonPortees`, critère commun des données 3D, Motion et de prototype, lecture refusée comprise
 - localisation.ts : le Constat : où, quoi, impact et action, séparés
 - extract*.ts : structure, layout, tailles, tokens et règles ; `extractSlotTokens.ts` exporte `correspondancesDeLaDependance`, l'appariement par position des calques d'une dépendance et de leur contrepartie dans le maître placé (maître du nouveau composant après échange, sans descente sous un SLOT ni à nombre d'enfants différent), que `couleursDesDependances` et le relevé d'Architect appellent avec leurs lecteurs
 - flexLayout.ts : propriétés de flux et avertissements non portables
 - extractSamples.ts : ce que la maquette montre, sans rien exiger
-- renvoisDesPieces.ts : un renvoi par slot `piece` de la structure 15.0, relevé sur l'instance (variante citée, vue avec typographie et effets, couleurs, renvois imbriqués, propriétés posées, textes de propriété, pertes d'un `SLOT` rempli, dont le contenu sort de la vue, et `pertesDeValeur` : contour changé par l'occurrence, `scaleFactor` de l'occurrence, effet non écrit que l'occurrence ajoute ou change, contraintes relatives à une grille ajoutées ou changées) ; les constats de ses calques passent au canal de l'hôte, sans ceux que la lecture pose sur la racine de l'occurrence (hors réglages non portés)
-- pertesDesPieces.ts : `pertesDuContrat`, les pertes de `meta.diagnostics` du contrat 15.0 (hôte, pièces, occurrences, échanges exposés, deux pertes d'état) leur regroupement par classe de variantes la perte de couleur d'ombre au chemin d'`effectStyles` et une perte par champ d'un effet non écrit ; autorité du regroupement
+- renvoisDesPieces.ts : un renvoi par slot `piece` de la structure 15.0, relevé sur l'instance (variante citée, vue avec typographie et effets, couleurs, renvois imbriqués, propriétés posées, textes de propriété, pertes d'un `SLOT` rempli, dont le contenu sort de la vue, et `pertesDeValeur` : contour changé par l'occurrence, `scaleFactor` de l'occurrence, effet non écrit que l'occurrence ajoute ou change, contraintes relatives à une grille ajoutées ou changées, données 3D, Motion et de prototype ajoutées ou changées, lecture refusée comprise) ; les constats de ses calques passent au canal de l'hôte, sans ceux que la lecture pose sur la racine de l'occurrence (hors réglages non portés)
+- pertesDesPieces.ts : `pertesDuContrat`, les pertes de `meta.diagnostics` du contrat 15.0 (hôte, pièces, occurrences, échanges exposés, deux pertes d'état) leur regroupement par classe de variantes la perte de couleur d'ombre au chemin d'`effectStyles` et une perte par champ d'un effet non écrit ; pertes de lecture distinctes des données omises ; autorité du regroupement
 - modesForces.ts : `poserLesModesForces`, la perte d'un mode de variables forcé par une occurrence quand une variable liée de sa collection change un rendu, dans les variantes qu'elle atteint
 - proprietesDesPieces.ts : `values` des renvois et partage des liaisons natives entre un propriétaire et les variantes de ses pièces, une fois les analyses faites ; interne
 - iconesDesDependances.ts : les icônes que `extractIconLayers` ne relève pas (règle `@icons` sur une dépendance, règles qu'une pièce exposée reçoit de son exposant), rangées dans `iconesEn15`
@@ -91,9 +91,9 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 - propertySurface.ts : surface publique : props propres, props des instances exposées (drapeau `isExposedInstance` ; un Component n'a pas `exposedInstances`), sur plusieurs niveaux (`finirLesSurfaces` finit chaque surface après celles de ses pièces exposées et refuse un cycle), clés et pertes
 
 ## src/composant/template/
-- modele.ts : du contrat au modèle des règles à poser, sans Figma
-- sources.ts : ce que le document offre, et les maîtres à copier
-- ecriture.ts : le seul fichier qui écrive dans le document
+- modele.ts : du contrat au modèle des règles à poser, sans Figma ; `piecesAPoser` désigne les composants internes à choix sans bloc, avec le modèle de chacun et le texte repris de l'hôte
+- sources.ts : ce que le document offre, et les maîtres à copier ; `sourcesDeLaPiece` donne ceux d'une pièce et son conteneur vierge
+- ecriture.ts : le seul fichier qui écrive dans le document ; `creerLesReglesEnUnGeste` pose plusieurs blocs d'un coup, `creerLesRegles` en est le cas d'une cible
 
 ## src/ui/
 - socle.css : échelle de texte, trame, rôles de couleur et replis sombres, avant la feuille de chaque plugin

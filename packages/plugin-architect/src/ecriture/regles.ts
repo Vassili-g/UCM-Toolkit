@@ -5,6 +5,12 @@
  * la source `aRemplir`), ou lui poser les règles qu'elle ne porte pas, par
  * `ajouterLesRegles` (`ajouter`).
  *
+ * `creer` et `remplir` posent aussi, dans le même geste, le bloc de chaque composant
+ * interne de l'hôte qui laisse un choix et n'a pas encore le sien, sur la page de
+ * son maître (`PortDEcritureDesRegles.pieces`, lu au moment d'écrire : l'analyse
+ * retenue ne garde pas ce que ce calcul lit). Un composant interne dont le bloc est
+ * apparu depuis, ou dont l'analyse ne se rend plus, n'est pas posé ; l'hôte l'est.
+ *
  * Chaque correction relit le document avant d'écrire : `creer` demande un
  * composant sans instance de règles, `remplir` en plus un conteneur vierge, `ajouter` une instance qui existe et une
  * règle encore absente, sinon la correction est sautée (`objet-change`). Les
@@ -22,10 +28,12 @@ import { CALQUES_DU_KIT_DE_REGLES, nomCompacte } from '@ucm-kit/core/referentiel
 import { extractRules, orphelinsDeLaPage, porteLeNom, rulesContainerOwner } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import type { ReleveDeSource } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import type { Annonce } from 'ucm-plugin-socle/src/composant/annonce';
-import { ajouterLesRegles, creerLesRegles, nommerLeConteneur } from 'ucm-plugin-socle/src/composant/template/ecriture';
-import { nombreDeRegles, reglesManquantes } from 'ucm-plugin-socle/src/composant/template/modele';
-import type { ModeleDeRegles, SectionDeModele } from 'ucm-plugin-socle/src/composant/template/modele';
-import { chercherLaSourceDansLeDocument, resoudreLesSources } from 'ucm-plugin-socle/src/composant/template/sources';
+import { analyserLeComposant } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
+import { ajouterLesRegles, creerLesRegles, creerLesReglesEnUnGeste, nommerLeConteneur } from 'ucm-plugin-socle/src/composant/template/ecriture';
+import type { CibleDeCreation } from 'ucm-plugin-socle/src/composant/template/ecriture';
+import { nombreDeRegles, piecesAPoser, reglesManquantes } from 'ucm-plugin-socle/src/composant/template/modele';
+import type { ModeleDeRegles, PieceAPoser, SectionDeModele } from 'ucm-plugin-socle/src/composant/template/modele';
+import { chercherLaSourceDansLeDocument, resoudreLesSources, sourcesDeLaPiece } from 'ucm-plugin-socle/src/composant/template/sources';
 import type { ResolutionDeSources } from 'ucm-plugin-socle/src/composant/template/sources';
 
 import { ciblesPresentes, modelesDeLAnalyse } from '../regles';
@@ -55,6 +63,13 @@ export interface PortDEcritureDesRegles {
   conteneur(composant: Composant): Promise<InstanceNode | null>;
   creer: typeof creerLesRegles;
   ajouter: typeof ajouterLesRegles;
+  /**
+   * Les composants internes de l'hôte qui reçoivent un bloc, relus sur le document au moment d'écrire. Absent d'un double de
+   * test : l'hôte seul se pose.
+   */
+  pieces?(composant: Composant): Promise<readonly PieceAPoser[]>;
+  /** Le geste qui pose plusieurs blocs d'un coup. Absent d'un double de test : l'hôte seul se pose. */
+  creerEnUnGeste?: typeof creerLesReglesEnUnGeste;
   /**
    * Écrit le nom du composant dans l'unique conteneur au nom vide ou marqué de sa page, sans toucher à ses règles ; `false` quand la
    * page n'en porte plus un seul. Absent d'un double de test : aucun conteneur à nommer.
@@ -101,6 +116,11 @@ const PORT_DE_FIGMA: PortDEcritureDesRegles = {
   resoudre: resoudreLesSources,
   creer: creerLesRegles,
   ajouter: ajouterLesRegles,
+  async pieces(composant) {
+    const analyse = await analyserLeComposant(async () => {}, { composant, page: pageDe(composant), publier: false });
+    return analyse.etat === 'calculee' ? piecesAPoser(analyse.interne) : [];
+  },
+  creerEnUnGeste: creerLesReglesEnUnGeste,
   async nommerLOrphelin(composant) {
     const orphelins = orphelinsDeLaPage(pageDe(composant));
     if (orphelins.length !== 1) return false;
@@ -162,7 +182,13 @@ export async function ecrireLesRegles(
       if (!modele) { saute('objet-change'); continue; }
       const { sources } = await port.resoudre(releve);
       if (!sources) { saute('erreur'); continue; }
-      await port.creer(composant, modele, sources, annoncer);
+      const cibles: CibleDeCreation[] = [{ composant, modele, sources }];
+      for (const piece of (await port.pieces?.(composant)) ?? []) {
+        const sourcesDeLaCible = sourcesDeLaPiece(sources, piece.releve);
+        if (sourcesDeLaCible) cibles.push({ composant: piece.composant, modele: piece.modele, sources: sourcesDeLaCible });
+      }
+      if (cibles.length > 1 && port.creerEnUnGeste) await port.creerEnUnGeste(cibles, annoncer);
+      else await port.creer(composant, modele, sources, annoncer);
       ecrites.push(correction.id);
     } catch {
       saute('erreur');

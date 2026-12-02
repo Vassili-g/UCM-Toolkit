@@ -56,7 +56,7 @@ export const TEXTES_CORRECTIONS = {
     en: ' en ',
     copier: 'Copier les liaisons de ',
     copieMeta: (variants: number, liaisons: number, questions: number): string => `${variants} variants, ${liaisons} liaisons exactes, ${questions} cas dans Questions`,
-    reglesMeta: (regles: number, proprietes: string): string => `${regles} règle${pluriel(regles)}${proprietes === '' ? '' : ` : ${proprietes}`}. Posée à côté du composant.`,
+    reglesMeta: (regles: number, proprietes: string): string => `${regles} règle${pluriel(regles)}${proprietes === '' ? '' : ` : ${proprietes}`}. Posée${pluriel(regles)} à côté du composant. Ses composants internes qui laissent un choix reçoivent aussi leurs règles, sur leur page.`,
     ajouterLesRegles: (composant: string): string => `Ajouter les règles manquantes ${de(composant)}`,
     reglesAjouteesMeta: (regles: number): string => `${regles} règle${pluriel(regles)} marquée${pluriel(regles)} [À compléter]. Rédigez-les ensuite dans Figma.`,
     valeursDeLaPropriete: (propriete: string, valeurs: string): string => `${propriete} : ${valeurs}`,

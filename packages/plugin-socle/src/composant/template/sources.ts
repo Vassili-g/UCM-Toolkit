@@ -375,3 +375,22 @@ export async function resoudreLesSources(releve: ReleveDeSource): Promise<Resolu
     refus: null,
   };
 }
+
+/**
+ * Les sources d'une pièce : les maîtres que l'hôte a résolus, et le conteneur à
+ * remplir que la page de la pièce porte, ou `null` quand elle ne porte aucun
+ * conteneur vierge. `null` aussi quand un bloc documente déjà la pièce : un bloc
+ * présent ne se remplace ni ne se double.
+ *
+ * Les maîtres viennent de l'hôte seul, une fois : aucune page n'est chargée ici,
+ * la page de la pièce l'a été par l'analyse qui a produit `releve`. L'offre est
+ * celle de `offreDeCreation` sur ce relevé, complété du maître de l'hôte.
+ */
+export function sourcesDeLaPiece(
+  sources: SourcesDeCreation,
+  releve: ReleveDeSource,
+): SourcesDeCreation | null {
+  const offre = offreDeCreation({ ...releve, maitreLocal: sources.maitre });
+  if (offre === null) return null;
+  return { ...sources, aRemplir: offre === 'remplir' ? releve.conteneurVierge : null };
+}

@@ -38,6 +38,9 @@ const tourner = () => new Promise((resolve) => setImmediate(resolve));
 
 type Diagnostic = { cause: string; statut?: number; layout: null };
 
+/** Ce que le banc lit d'une cible du geste de création. */
+type CibleVue = { composant: { name: string }; modele: ModeleDeRegles; sources: { aRemplir: unknown } };
+
 const resultat = (nom: string) => ({
   filename: nom, content: '{}', warningCount: 0, warnings: [] as string[],
   imbriques: { auParent: [] as string[], sansRegles: [] as unknown[], sansPorteur: [] as string[] },
@@ -63,7 +66,11 @@ function ouvrir() {
   const evenements = new Map<string, () => void>();
   const temporisations = new Map<number, () => void>();
   const stockage = new Map<string, unknown>();
-  const appels = { analyses: 0, ecritures: 0, pagesOubliees: [] as unknown[], publications: 0, forges: 0, lectures: 0, connexions: 0, collections: 0, avecTokens: [] as boolean[], jetons: [] as string[], relevesDeProps: [] as string[][], modeles: [] as ModeleDeRegles[] };
+  const appels = { analyses: 0, ecritures: 0, pagesOubliees: [] as unknown[], publications: 0, forges: 0, lectures: 0, connexions: 0, collections: 0, avecTokens: [] as boolean[], jetons: [] as string[], relevesDeProps: [] as string[][], modeles: [] as ModeleDeRegles[], cibles: [] as CibleVue[], cadrages: [] as unknown[][] };
+  /** Le résultat interne de l'analyse : les composants internes que la création doit poser. */
+  const interne: { actuel: { props: Record<string, unknown>; pourLaPublication: { pieces: Map<string, unknown> } } } = {
+    actuel: { props: {}, pourLaPublication: { pieces: new Map() } },
+  };
   const exporte = {
     traiter: async (_annoncer?: unknown, _options?: { respirer?: () => Promise<void>; composant?: ReturnType<typeof selectionDe>; page?: unknown }) =>
       resultat('tokens.json'),
@@ -88,7 +95,7 @@ function ouvrir() {
   const connexionDe = { traiter: async (_config: { projet: string; jeton: string }): Promise<Diagnostic> => ({ cause: 'connecte', layout: null }) };
   const runtime = {
     showUI() {}, notify() {}, openExternal() {},
-    viewport: { scrollAndZoomIntoView() {} },
+    viewport: { scrollAndZoomIntoView(cibles: unknown[]) { appels.cadrages.push(cibles); } },
     currentPage: {
       selection: [selectionDe('a')],
     },
@@ -133,14 +140,19 @@ function ouvrir() {
     'ucm-plugin-socle/src/composant/template/sources': { ...sources, resoudreLesSources: async () => resolution.traiter() },
     'ucm-plugin-socle/src/composant/template/modele': modele,
     'ucm-plugin-socle/src/composant/template/ecriture': {
-      creerLesRegles: async (_composant: unknown, modelePose: ModeleDeRegles) => {
+      creerLesReglesEnUnGeste: async (cibles: CibleVue[]) => {
         appels.ecritures += 1;
-        appels.modeles.push(modelePose);
-        return creation.traiter();
+        appels.modeles.push(...cibles.map(({ modele: pose }) => pose));
+        appels.cibles.push(...cibles);
+        const { conteneur, regles } = await creation.traiter();
+        return { conteneurs: cibles.map((_, rang) => (rang === 0 ? conteneur : { id: `conteneur-${rang}` })), regles };
       },
     },
     'ucm-plugin-socle/src/composant/contract/exportComponent': {
       default: handler,
+      analyserLeComposant: async (annoncer: unknown, options: { respirer: () => Promise<void> }) => ({
+        etat: 'complete', export: await handler(annoncer, options), interne: interne.actuel,
+      }),
       exporterLeContratSelectionne: handler,
       getSelectedComponent: () => runtime.currentPage.selection[0],
       ETAPES_DE_L_ANALYSE: [{ nom: 'regles', poids: 1 }, { nom: 'structure', poids: 1 }],
@@ -174,7 +186,7 @@ function ouvrir() {
     clearTimeout: (id: number) => temporisations.delete(id),
   });
   return {
-    messages, traces, appels, exporte, publication, lecture, connexionDe, temporisations, resumeDesTokens, releve, regles, resolution, creation, runtime, stockage,
+    messages, traces, appels, interne, exporte, publication, lecture, connexionDe, temporisations, resumeDesTokens, releve, regles, resolution, creation, runtime, stockage,
     envoyer: (message: UiRequest) => runtime.ui.onmessage(message),
     selectionner(id: string, parent?: { type: string }) {
       runtime.currentPage.selection = [selectionDe(id, parent)];
@@ -1626,4 +1638,78 @@ test('une écriture qui échoue laisse son message au designer', async () => {
   await h.envoyer({ type: 'creer-regles', operation: 1 });
 
   assert.equal(derniereNote(h), 'Le conteneur à moitié créé a été supprimé.');
+});
+
+/** Un composant interne que son hôte pose, sur une page à lui, avec un choix et sans bloc. */
+function pieceInterne(nom: string, axe: string, valeurs: string[]) {
+  const page = { id: `page-${nom}`, type: 'PAGE', name: 'Pièces', children: [] as unknown[], selection: [] };
+  const composant = {
+    id: `piece-${nom}`, type: 'COMPONENT_SET', name: nom, parent: page,
+    componentPropertyDefinitions: { [axe]: { type: 'VARIANT', defaultValue: valeurs[0], variantOptions: valeurs } },
+  };
+  const analyse = {
+    props: { [axe.toLowerCase()]: { type: 'enum', values: valeurs.map((v) => v.toLowerCase()) } },
+    rules: { sectionFound: false, releve: { conteneurDuComposant: false, conteneurVierge: null, maitreLocal: null, instanceSource: null } },
+    pourLaPublication: { componentSet: composant, matrix: { variants: [] }, renvoisDesPieces: new Map() },
+  };
+  return { page, composant, analyse };
+}
+
+test('la demande « creer-regles » pose aussi le bloc des composants internes qui laissent un choix', async () => {
+  const h = ouvrir();
+  const coque = pieceInterne('.Coque', 'Size', ['S', 'L']);
+  h.interne.actuel.pourLaPublication.pieces = new Map([[coque.composant.id, coque.analyse]]);
+
+  await h.envoyer({ type: 'creer-regles', operation: 1 });
+
+  assert.equal(h.appels.ecritures, 1, 'un seul geste');
+  assert.deepEqual(h.appels.cibles.map((cible) => cible.composant.name), ['Exemple', '.Coque']);
+  assert.deepEqual(h.appels.modeles[1].sections.flatMap((section) => section.elements).flatMap((e) => (e.genre === 'regle' && e.cible ? [e.cible] : [])), ['size.s', 'size.l']);
+  assert.deepEqual(h.appels.pagesOubliees, [h.runtime.currentPage, coque.page]);
+  assert.match(derniereNote(h) ?? '', /^2 règles posées, dont celles de 1 composant interne\. /);
+  // Le cadrage ne montre que des nodes de la page courante : le bloc de la pièce est sur la sienne.
+  assert.deepEqual([...(h.appels.cadrages.at(-1) ?? [])], [h.runtime.currentPage.selection[0], { id: 'conteneur' }]);
+});
+
+test('une création qui vient de poser des blocs fait oublier l’analyse gardée', async () => {
+  const h = ouvrir();
+  await h.envoyer({ type: 'analyser-composant', operation: 1 });
+  await h.envoyer({ type: 'creer-regles', operation: 2 });
+  h.messages.length = 0;
+
+  await h.envoyer({ type: 'publier', genre: 'component', operation: 3 });
+
+  assert.match(derniereNote(h) ?? '', /Aucune analyse disponible/);
+  assert.equal(h.appels.publications, 0);
+});
+
+test('une pièce dont le bloc existe, ou qui n’a aucun choix, ne reçoit pas de cible', async () => {
+  const h = ouvrir();
+  const avecBloc = pieceInterne('.Coque', 'Size', ['S', 'L']);
+  avecBloc.analyse.rules.sectionFound = true;
+  const sansChoix = pieceInterne('.Voile', 'Property 1', ['Default']);
+  h.interne.actuel.pourLaPublication.pieces = new Map([
+    [avecBloc.composant.id, avecBloc.analyse], [sansChoix.composant.id, sansChoix.analyse],
+  ]);
+
+  await h.envoyer({ type: 'creer-regles', operation: 1 });
+
+  assert.deepEqual(h.appels.cibles.map((cible) => cible.composant.name), ['Exemple']);
+  assert.match(derniereNote(h) ?? '', /^2 règles posées\. /);
+});
+
+test('l’instance vierge d’une pièce se remplit, et un bloc déjà posé ne se touche pas', async () => {
+  const h = ouvrir();
+  const coque = pieceInterne('.Coque', 'Size', ['S', 'L']);
+  const vierge = { id: 'vierge-coque' };
+  (coque.analyse.rules.releve as { conteneurVierge: unknown }).conteneurVierge = vierge;
+  const posee = pieceInterne('.Voile', 'Size', ['S', 'L']);
+  (posee.analyse.rules.releve as { conteneurDuComposant: boolean }).conteneurDuComposant = true;
+  h.interne.actuel.pourLaPublication.pieces = new Map([
+    [coque.composant.id, coque.analyse], [posee.composant.id, posee.analyse],
+  ]);
+
+  await h.envoyer({ type: 'creer-regles', operation: 1 });
+
+  assert.deepEqual(h.appels.cibles.map((cible) => [cible.composant.name, cible.sources.aRemplir]), [['Exemple', null], ['.Coque', vierge]]);
 });
