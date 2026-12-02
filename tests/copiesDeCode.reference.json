@@ -1053,15 +1053,6 @@
     "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
-    "empreinte": "2df5db8b25b6",
-    "fichiers": [
-      "packages/plugin-architect/tests/ecritureDesLiaisons.test.ts",
-      "packages/plugin-architect/tests/ecritureDesLiaisons.test.ts"
-    ],
-    "lignes": 9,
-    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
-  },
-  {
     "empreinte": "41d0520f60b3",
     "fichiers": [
       "packages/plugin-architect/tests/fusionDeVariablesEcran.test.ts",
@@ -2295,21 +2286,21 @@
     "raison": "Lâ€™ancien chemin reste gelÃ© pour le banc de paritÃ© et sera retirÃ© avec la case 7.8."
   },
   {
-    "empreinte": "56c40389aebb",
-    "fichiers": [
-      "packages/plugin-socle/src/composant/analyse/proprietesEtEtats.ts",
-      "packages/plugin-socle/tests/aides/cheminAvantLesRequetes.ts"
-    ],
-    "lignes": 20,
-    "raison": "Lâ€™ancien chemin reste gelÃ© pour le banc de paritÃ© et sera retirÃ© avec la case 7.8."
-  },
-  {
     "empreinte": "3cd3dcb60846",
     "fichiers": [
       "packages/plugin-socle/src/composant/analyse/proprietesEtEtats.ts",
       "packages/plugin-socle/tests/aides/cheminAvantLesRequetes.ts"
     ],
     "lignes": 21,
+    "raison": "Lâ€™ancien chemin reste gelÃ© pour le banc de paritÃ© et sera retirÃ© avec la case 7.8."
+  },
+  {
+    "empreinte": "56c40389aebb",
+    "fichiers": [
+      "packages/plugin-socle/src/composant/analyse/proprietesEtEtats.ts",
+      "packages/plugin-socle/tests/aides/cheminAvantLesRequetes.ts"
+    ],
+    "lignes": 20,
     "raison": "Lâ€™ancien chemin reste gelÃ© pour le banc de paritÃ© et sera retirÃ© avec la case 7.8."
   },
   {
