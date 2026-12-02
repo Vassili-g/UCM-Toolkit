@@ -47,6 +47,11 @@ export interface ResultatDEcritureDesRegles {
   /** Les identifiants des corrections écrites. */
   readonly ecrites: string[];
   readonly sautees: ReglesSautees[];
+  /**
+   * Présent quand un appel d'écriture a levé : Figma a pu laisser un conteneur à moitié créé que `defaire` n'a pas retiré, et la
+   * correction sautée en `erreur` ne le dit pas. L'analyse affichée ne vaut plus.
+   */
+  readonly peutAvoirEcrit?: true;
 }
 
 type Composant = ComponentNode | ComponentSetNode;
@@ -154,9 +159,11 @@ export async function ecrireLesRegles(
   const ecrites: string[] = [];
   const sautees: ReglesSautees[] = [];
   const ajouts = new Map<string, Correction[]>();
+  let peutAvoirEcrit = false;
   for (const correction of corrections) {
     if (correction.sorte !== 'regles') continue;
     const saute = (motif: MotifDeReglesSaute): void => { sautees.push({ id: correction.id, motif }); };
+    let ecritureLancee = false;
     const operation = correction.apres.nom as OperationDeRegles;
     if (operation === 'ajouter') {
       const layer = correction.cible.layer ?? '';
@@ -187,18 +194,22 @@ export async function ecrireLesRegles(
         const sourcesDeLaCible = sourcesDeLaPiece(sources, piece.releve);
         if (sourcesDeLaCible) cibles.push({ composant: piece.composant, modele: piece.modele, sources: sourcesDeLaCible });
       }
+      ecritureLancee = true;
       if (cibles.length > 1 && port.creerEnUnGeste) await port.creerEnUnGeste(cibles, annoncer);
       else await port.creer(composant, modele, sources, annoncer);
       ecrites.push(correction.id);
     } catch {
       saute('erreur');
+      if (ecritureLancee) peutAvoirEcrit = true;
     }
   }
-  for (const [layer, groupe] of ajouts) await ajouterAuComposant(layer, groupe, modeles, port, annoncer, ecrites, sautees);
-  return { ecrites, sautees };
+  for (const [layer, groupe] of ajouts) {
+    if (await ajouterAuComposant(layer, groupe, modeles, port, annoncer, ecrites, sautees)) peutAvoirEcrit = true;
+  }
+  return { ecrites, sautees, ...(peutAvoirEcrit ? { peutAvoirEcrit } : {}) };
 }
 
-/** Un composant, toutes ses corrections `ajouter` : une relecture, un seul appel d'écriture. */
+/** Un composant, toutes ses corrections `ajouter` : une relecture, un seul appel d'écriture. Rend vrai quand cet appel a levé. */
 async function ajouterAuComposant(
   layer: string,
   groupe: readonly Correction[],
@@ -207,14 +218,15 @@ async function ajouterAuComposant(
   annoncer: Annonce,
   ecrites: string[],
   sautees: ReglesSautees[],
-): Promise<void> {
+): Promise<boolean> {
+  let ecritureLancee = false;
   const sauteTout = (motif: MotifDeReglesSaute): void => { for (const { id } of groupe) sautees.push({ id, motif }); };
   try {
     const composant = layer ? await port.composant(layer) : null;
-    if (!composant) { sauteTout('objet-change'); return; }
+    if (!composant) { sauteTout('objet-change'); return false; }
     const releve = await port.releve(composant);
     const conteneur = await port.conteneur(composant);
-    if (!conteneur) { sauteTout('objet-change'); return; }
+    if (!conteneur) { sauteTout('objet-change'); return false; }
     const presentes = await port.presentes(composant);
     const aPoser: Correction[] = [];
     const aSauter: Correction[] = [];
@@ -226,12 +238,15 @@ async function ajouterAuComposant(
     }
     if (aPoser.length > 0) {
       const { sources } = await port.resoudre(releve);
-      if (!sources) { sauteTout('erreur'); return; }
+      if (!sources) { sauteTout('erreur'); return false; }
+      ecritureLancee = true;
       await port.ajouter(conteneur, reglesManquantes(fusionner(retenus), presentes), sources, annoncer);
     }
     for (const { id } of aSauter) sautees.push({ id, motif: 'objet-change' });
     for (const { id } of aPoser) ecrites.push(id);
+    return false;
   } catch {
     sauteTout('erreur');
+    return ecritureLancee;
   }
 }

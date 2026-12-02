@@ -166,7 +166,7 @@ async function appliquer(demande: Extract<DemandeDeCorrections, { type: 'appliqu
             const sorte = connues.get(id)?.sorte;
             if (sorte === 'liaison' || sorte === 'regles' || sorte === 'nom-de-valeur') compte[sorte] += 1;
           }
-          ecrit = ecrit || lot.ecrites.length > 0;
+          ecrit = ecrit || lot.ecrites.length > 0 || lot.peutAvoirEcrit === true;
           sautees.push(...lot.sautees);
         } catch {
           // Le lot a pu écrire avant de lever : l'analyse se périme dans tous les cas.

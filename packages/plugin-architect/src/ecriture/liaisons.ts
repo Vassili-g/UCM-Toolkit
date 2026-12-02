@@ -218,6 +218,8 @@ function ecrire(api: ApiDeLiaisons, layer: LayerEcrivable, cible: Cible, variabl
 export interface ResultatDUnLot {
   readonly ecrites: string[];
   readonly sautees: ReadonlyArray<LiaisonSautee | ReglesSautees>;
+  /** Voir `ResultatDEcritureDesRegles.peutAvoirEcrit` : aucune correction n'est écrite, mais l'analyse affichée ne vaut plus. */
+  readonly peutAvoirEcrit?: true;
 }
 
 /** Ce que le lot reçoit en plus des corrections : de quoi écrire les règles. */
@@ -250,5 +252,5 @@ export async function ecrireLeLot(corrections: readonly Correction[], options: O
       // Les écritures sont faites : un point d'annulation refusé ne les retire pas.
     }
   }
-  return { ecrites, sautees: [...liaisons.sautees, ...regles.sautees, ...noms.sautees] };
+  return { ecrites, sautees: [...liaisons.sautees, ...regles.sautees, ...noms.sautees], ...(regles.peutAvoirEcrit ? { peutAvoirEcrit: true as const } : {}) };
 }

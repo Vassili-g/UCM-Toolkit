@@ -172,7 +172,7 @@ test('l’écriture de l’ajout lève : erreur pour tout le groupe', async () =
   const b = banc({ leveAjout: true });
   const deux = new Map([['a', modeleDe('prop', 'size.sm')], ['b', modeleDe('boolean', 'disabled')]]);
   const rendu = await ecrireLesRegles([correction('ajouter', 'a'), correction('ajouter', 'b')], () => {}, deux, b.port);
-  assert.deepEqual(rendu, { ecrites: [], sautees: [{ id: 'a', motif: 'erreur' }, { id: 'b', motif: 'erreur' }] });
+  assert.deepEqual(rendu, { ecrites: [], sautees: [{ id: 'a', motif: 'erreur' }, { id: 'b', motif: 'erreur' }], peutAvoirEcrit: true });
 });
 
 test('les corrections d’une autre sorte sont ignorées', async () => {
@@ -217,3 +217,28 @@ test('un composant interne que l’analyse ne rend plus saute la correction en e
   assert.deepEqual(rendu, { ecrites: [], sautees: [{ id: 'c1', motif: 'erreur' }] });
   assert.deepEqual(b.appels, []);
 });
+
+test('10.4d : un geste qui lève au milieu de l’hôte et de ses composants internes saute la correction et dit que le document a pu changer', async () => {
+  const b = banc({ pieces: [piece('.Coque'), piece('.Bague')] });
+  b.port.creerEnUnGeste = async () => { throw new Error('Figma refuse. Le conteneur à moitié créé n’a pas pu être supprimé : supprimez-le, puis recommencez.'); };
+  const rendu = await ecrireLesRegles([correction('creer')], () => {}, modeles, b.port);
+  assert.deepEqual(rendu, { ecrites: [], sautees: [{ id: 'c1', motif: 'erreur' }], peutAvoirEcrit: true });
+});
+
+test('10.4d : une création d’une seule cible qui lève dit aussi que le document a pu changer', async () => {
+  const rendu = await ecrireLesRegles([correction('creer')], () => {}, modeles, banc({ leve: true }).port);
+  assert.deepEqual(rendu, { ecrites: [], sautees: [{ id: 'c1', motif: 'erreur' }], peutAvoirEcrit: true });
+});
+
+test('10.4d : un ajout qui lève dit que le document a pu changer', async () => {
+  const rendu = await ecrireLesRegles([correction('ajouter', 'a')], () => {}, new Map([['a', modeleDe('prop', 'size.sm')]]), banc({ leveAjout: true }).port);
+  assert.equal(rendu.peutAvoirEcrit, true);
+});
+
+test('10.4d : une erreur avant toute écriture (sources refusées, composants internes illisibles) ne dit pas que le document a pu changer', async () => {
+  for (const sur of [{ refus: true }, { pieces: [piece('.Coque')], levePieces: true }]) {
+    const rendu = await ecrireLesRegles([correction('creer')], () => {}, modeles, banc(sur).port);
+    assert.deepEqual(rendu, { ecrites: [], sautees: [{ id: 'c1', motif: 'erreur' }] });
+  }
+});
+

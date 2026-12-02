@@ -200,6 +200,23 @@ test('un lot : liaisons et règles écrites, puis un seul commitUndo, après tou
   assert.ok(a.journal.includes('regles'));
 });
 
+test('10.4d : une écriture de règles qui lève sans rien écrire laisse le lot sans point d’annulation et dit que le document a pu changer', async () => {
+  const a = atelier();
+  const regles: Correction = { id: 'regles:creer:3:3', sorte: 'regles', cible: { layer: '3:3' }, avant: null, apres: { nom: 'creer' }, aRelire: { regle: 'regles', avant: null } };
+  const port: PortDEcritureDesRegles = {
+    composant: async () => ({ id: '3:3' } as ComponentSetNode),
+    releve: async () => releveVide(),
+    resoudre: async () => ({ sources: {} as SourcesDeCreation, refus: null }),
+    presentes: async () => new Set(),
+    conteneur: async () => null,
+    ajouter: async () => ({ conteneur: {} as InstanceNode, regles: 0 }),
+    creer: async () => { throw new Error('Figma refuse'); },
+  };
+  const rendu = await ecrireLeLot([regles], { modeles: new Map([[regles.id, modele]]), portDeRegles: port }, a.api);
+  assert.deepEqual(rendu, { ecrites: [], sautees: [{ id: regles.id, motif: 'erreur' }], peutAvoirEcrit: true });
+  assert.equal(a.journal.filter((ligne) => ligne === 'commitUndo').length, 0);
+});
+
 test('un lot dans un fichier qui ne déclare plus UCM n’écrit ni liaison ni instance de règles', async () => {
   const a = atelier({ declaration: texteDeLArchitectureDuFichier(false) });
   a.layer('1:1', 'FRAME', { paddingLeft: 8 });
