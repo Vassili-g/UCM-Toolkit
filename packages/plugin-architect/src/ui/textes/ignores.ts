@@ -177,7 +177,7 @@ export const TEXTES_IGNORES = {
     sansAnneauStatut: 'Ajoutez l’anneau dans Figma',
     // C49, C51, C52 : l'accessibilité, hors rapport.
     recommandation: 'Recommandation',
-    texteTropPetit: (layer: string, taille: number, seuil: number): string => `Le ${NOMS_DE_LAYER_EN_PHRASE[layer] ?? layer} a un font size de ${taille} px. UCM recommande au moins ${seuil} px.`,
+    texteTropPetit: (layer: string, taille: number, seuil: number): string => `Le ${NOMS_DE_LAYER_EN_PHRASE[layer] ?? `layer ${layer}`} a un font size de ${taille} px. UCM recommande au moins ${seuil} px.`,
     anneauTropFin: (poids: number, espace: number, trait: number): string => `L’anneau a un stroke weight de ${poids} px. UCM recommande ${espace} px d’écart et ${trait} px de trait.`,
     zoneTropPetite: (largeur: number, hauteur: number, seuil: number): string => `La zone cliquable mesure ${largeur} × ${hauteur} px. Elle doit mesurer au moins ${seuil} × ${seuil} px.`,
     zoneTropPetiteStatut: 'Agrandissez la zone dans Figma',
@@ -299,7 +299,7 @@ export const TEXTES_IGNORES = {
     iconeSansProperty: (propriete: string): string => `L’icône est pilotée par \`${propriete}\`, que le composant ne déclare pas.`,
     iconeSansPropertyStatut: 'Ajoutez la propriété Instance swap au composant',
     // C64, C66 : le texte et les icônes.
-    sansTextStyle: (layer: string): string => `Le ${layer} n’a pas le text style des autres variants.`,
+    sansTextStyle: (layer: string): string => `Le layer ${layer} n’a pas le text style des autres variants.`,
     styleAttendu: (style: string): string => `${style} attendu`,
     sansTextStyleStatut: 'Appliquez le text style dans Figma',
     iconePasUneInstance: 'L’icône n’est pas une instance du composant Icon.',

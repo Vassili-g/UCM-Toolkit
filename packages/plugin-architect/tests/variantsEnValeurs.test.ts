@@ -70,6 +70,8 @@ test('la phrase d’un constat ne nomme plus le variant : la ligne de lieu le do
 
   const petit = carteDAFaire(constat('p', 'C49', 'contraste', { calque: 'label', fontSize: 11, seuil: 12 }, ['v3']), CONTEXTE_A_FAIRE);
   assert.equal(petit.phrase, 'Le libellé a un font size de 11 px. UCM recommande au moins 12 px.');
+  const nomCommun = carteDAFaire(constat('o', 'C49', 'contraste', { calque: 'ou', fontSize: 10, seuil: 12 }, ['v3']), CONTEXTE_A_FAIRE);
+  assert.equal(nomCommun.phrase, 'Le layer ou a un font size de 10 px. UCM recommande au moins 12 px.');
   assert.deepEqual(petit.lieu, ['1 variant', { puces: [['State', 'Default'], ['Size', 'Large']] }, ', ', 'layer label']);
 });
 
