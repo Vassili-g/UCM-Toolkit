@@ -14,6 +14,7 @@ import { alias, modesDuNoeud, ref, valeur } from '../../plugin-socle/tests/gener
 import { ajouterUnJeu, calqueDe, echanger, forcerUnMode, idDeCopie, instancier, poserUnCalque, poserUnePropriete, surcharger, viderUnCalque } from '../../plugin-socle/tests/generateur/capacites';
 import type { DocumentGenere } from '../../plugin-socle/tests/generateur/types';
 import { composantDuBanc, exporterLeDocument } from './aides/documentDuBanc';
+import { ecartsDuDocument } from './aides/banc';
 import { verifierLeLecteur, verifierLeSchema, verifierLesLois } from './lois';
 
 const composant = composantDuBanc;
@@ -409,4 +410,23 @@ test('les écouteurs se comptent dans l’ordre des appels, et se rappellent tan
   emettre('page', 'nodechange');
   assert.equal(appels, 1, 'un écouteur retiré ne rappelle plus');
   assert.deepEqual(ecouteurs.map((e) => e.action), ['on', 'off']);
+});
+
+test('le double rend les alias des peintures liées dans boundVariables.fills, comme Figma, sauf sous un style de peinture', () => {
+  const doc = composant([], ['fond-frere']);
+  const surface = calqueDe(doc, 'surface');
+  const lie = doubleDuDocument(doc).calque('surface');
+  assert.deepEqual(lie.boundVariables.fills, surface.props.fills.map((p: any) => p.boundVariables.color));
+  assert.equal(lie.boundVariables.strokes, undefined);
+  surface.props.fillStyleId = 'style-fond';
+  assert.equal(doubleDuDocument(doc).calque('surface').boundVariables.fills, undefined);
+});
+
+test('un cadre qui ne contient qu’un fond lié publie ce fond comme enfant, et le banc n’y trouve aucun écart', async () => {
+  // Graine 4242 du banc, rang 16769 : le cadre « Mode local » n'enveloppait que « Surface », et le double ne disait pas la liaison de son fond.
+  const doc = composant([], ['mode-force', 'fond-frere']);
+  const { contrat } = await exporter(doc);
+  const vue = contrat.viewStructures[contrat.structure.view];
+  assert.deepEqual(vue.children[0].children.map((c: any) => c.figmaLayer), ['Surface']);
+  assert.deepEqual(await ecartsDuDocument(doc), []);
 });

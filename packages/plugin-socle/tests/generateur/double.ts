@@ -23,6 +23,21 @@ import type { DocumentGenere } from './types';
 const estUneReference = (v: any): v is { ref: string } => !!v && typeof v === 'object' && !Array.isArray(v) && typeof v.ref === 'string' && Object.keys(v).length === 1;
 const contientUneValeurFigma = (v: any): boolean => estUneReference(v) || estMixte(v) || (Array.isArray(v) ? v.some(contientUneValeurFigma) : !!v && typeof v === 'object' && Object.values(v).some(contientUneValeurFigma));
 
+/**
+ * Figma rend dans `boundVariables.fills` et `boundVariables.strokes` les alias des peintures liées d'un calque, en plus des liaisons de
+ * champ. Le moteur décide de décrire les enfants d'un cadre sur ces alias (`carriesContractInformation`) : sans eux, un cadre qui ne
+ * contient qu'un fond lié restait une feuille ici et ouvrait ses enfants dans Figma. Un calque sous style de peinture ne les porte pas.
+ */
+function avecLesPeinturesLiees(props: Record<string, any>): Record<string, any> {
+  const liaisons: Record<string, any> = { ...(props.boundVariables ?? {}) };
+  for (const [champ, style] of [['fills', 'fillStyleId'], ['strokes', 'strokeStyleId']] as const) {
+    if (props[style] || liaisons[champ] !== undefined || !Array.isArray(props[champ])) continue;
+    const alias = props[champ].map((p: any) => p?.boundVariables?.color).filter((a: any) => a?.type === 'VARIABLE_ALIAS');
+    if (alias.length) liaisons[champ] = alias;
+  }
+  return liaisons;
+}
+
 export function doubleDuDocument(doc: DocumentGenere) {
   const mixed = Symbol('mixed');
   const atelier = atelierDeCalques({ recherches: true, permises: ['getSharedPluginData', 'getSharedPluginDataKeys', 'loadAsync', 'on', 'off'], ignorerLesInvisibles: () => figma.skipInvisibleInstanceChildren === true });
@@ -41,6 +56,7 @@ export function doubleDuDocument(doc: DocumentGenere) {
     const enfants = n.children.map(calque);
     const champs: Record<string, any> = { ...n.props, name: n.name };
     delete champs.segments;
+    champs.boundVariables = avecLesPeinturesLiees(n.props);
     if (n.type === 'TEXT' || n.type === 'TEXT_PATH') {
       champs.getStyledTextSegments = (demandes: string[]) => (n.props.segments ?? []).map((p: any) => Object.fromEntries(['start', 'end', ...demandes].map((k) => [k, resoudre(p[k])])));
     }
