@@ -57,7 +57,7 @@ export type ReleveDesImbriques = {
  * La question posée est celle du nom seul : le préfixe garde sa priorité même avec des règles.
  */
 export function estUnePieceInterne(nom: string): boolean {
-  return sorteDeLImbrique({ nom: nom.trimStart(), reglesTrouvees: false }) === 'piece-interne';
+  return sorteDeLImbrique({ nom, reglesTrouvees: false }) === 'piece-interne';
 }
 
 /**

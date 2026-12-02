@@ -60,9 +60,10 @@ test('P22 5.7 deux occurrences du même propriétaire restent admises', async ()
   } finally { dessin.restaurer(); }
 });
 
-test('P22 5.7 les slots de pièces suivent les calques sans préfixe même avec du texte', async () => {
+test('P22 5.7 les slots de pièces suivent les layers sans préfixe même avec du texte', async () => {
   const maitre = node('COMPONENT', '.AutreMaitre', [], { componentPropertyDefinitions: {}, layoutMode: 'HORIZONTAL' });
-  const noms = ['.sizeWrapperButton', '.Ring', '.Segment', '.Segment', '.Segment'];
+  // `Alvéole` et `Cadre` : instances renommées par le designer, sans préfixe à retirer (relecture 10.4f, S1).
+  const noms = ['.sizeWrapperButton', '.Ring', '.Segment', '.Segment', '.Segment', 'Alvéole', 'Cadre', '_Puce'];
   const fichier = monterFigma({ enfantsDuVariant: () => noms.map((nom) => node('INSTANCE', nom, [
     node('TEXT', 'Contenu', [], { characters: 'Texte' }),
   ], { componentProperties: {}, getMainComponentAsync: async () => maitre })) });
@@ -70,7 +71,7 @@ test('P22 5.7 les slots de pièces suivent les calques sans préfixe même avec 
     maitre.parent = (globalThis as any).figma.currentPage;
     const contrat = JSON.parse((await exporterCible()).content);
     assert.deepEqual(structureDe(contrat).children.slice(1).map((enfant: any) => enfant.slot),
-      ['sizewrapperbutton', 'ring', 'segment', 'segment-2', 'segment-3']);
+      ['sizewrapperbutton', 'ring', 'segment', 'segment-2', 'segment-3', 'alvéole', 'cadre', 'puce']);
     assert.deepEqual(structureDe(contrat).children.slice(1).map((enfant: any) => enfant.figmaLayer), noms);
   } finally { fichier.restaurer(); }
 });
