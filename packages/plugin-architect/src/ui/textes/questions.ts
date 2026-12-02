@@ -3,6 +3,9 @@
 export const TEXTES_QUESTIONS = {
   questionsDuComposant: {
     lier: 'Lier ',
+    lierLeLayer: 'Lier le layer ',
+    /** C86 sans remplaçant de même nom : la variable du titre est la seule inutilisée de son groupe à donner la valeur affichée. */
+    seuleDuGroupe: 'Cette variable vient d’une library qui n’est plus activée. Aucune autre variable inutilisée de ce groupe ne donne la même valeur.',
     lierLe: (champ: string): string => `Lier le ${champ} de `,
     fill: 'fill',
     texte: 'texte',
