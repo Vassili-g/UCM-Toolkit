@@ -319,6 +319,7 @@ Au réexport, `meta.diagnostics` porte en plus des pertes de la 14.0 :
   `TEXT_PATH` ou un `TRANSFORM_GROUP` d'un calque ;
 - un mode de variables forcé qui change une variable liée sous le calque ;
 - la largeur d'un côté de contour non liée, et la couleur d'une ombre ;
+- l'opacité ou le blend mode d'une couleur unie liée, dans un fill ou un stroke ;
 - un effet que le contrat n'écrit pas : bruit, texture, flou progressif, verre
   ou shader ;
 - une contrainte relative aux colonnes ou aux lignes d'une grille ;

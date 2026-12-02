@@ -24,6 +24,7 @@
  *
  * `assemblageDesPieces.ts` appelle ce jugement.
  */
+import { aplatir } from './renvoisDesPieces';
 import { verdictDeLaCouleur, type VerdictDeCouleur } from '@ucm-kit/core/controles';
 import { axesAtteignables } from '@ucm-kit/core/lecteurs/navigateur';
 import type { ResultatInterne } from '../analyse/resultat';
@@ -92,9 +93,6 @@ function emplacementsDe(feuille: VariantTokenLeaves, chemins: PublishedNodePaths
 }
 
 const memeEnsemble = (gauche: ReadonlySet<string>, droite: ReadonlySet<string>): boolean => gauche.size === droite.size && [...gauche].every((token) => droite.has(token));
-
-/** Les renvois d'une liste et, sous eux, leurs renvois intérieurs. */
-const aplatir = (renvois: readonly RenvoiDePiece[]): RenvoiDePiece[] => renvois.flatMap((renvoi) => [renvoi, ...aplatir(renvoi.pieces)]);
 
 /** Les occurrences de pièce de toutes les analyses, avec leur propriétaire : l'analyse du variant qui pose le slot, ou celle de la pièce qui contient le renvoi. */
 function occurrencesDe(analyses: readonly Analyse[], hote: Analyse): Occurrence[] {

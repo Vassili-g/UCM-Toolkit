@@ -2,7 +2,7 @@
 import { mulberry32, entier } from '../../../kit/tests/stress/commun/prng';
 import { ajouterUnJeu, calqueDe, forcerUnMode, idDeCopie, instancier, poserUnCalque, poserUnePropriete, surcharger } from './capacites';
 import { generer } from './generateur';
-import { actualiserInventaires, actualiserLesCouleurs, alias, copie, dresserCarte, ref, resoudreLesModes } from './modele';
+import { actualiserInventaires, actualiserLesCouleurs, alias, copie, dresserCarte, resoudreLesModes } from './modele';
 import { ecrireReglesDuBanc } from './regles';
 import type { DocumentGenere, Spec } from './types';
 import { variantsDeLHote } from './verite';
@@ -92,8 +92,7 @@ export function genererComposantAPieces(graine: number, spec: Spec, options: Opt
     const id = `piece-pose-${variant}`;
     const instance = instancier(doc, { id, parent: variant, maitre: variantes[0].id, name: '.Cellule', props: { isExposedInstance: famille === 'exposition' } });
     if (famille === 'exposition') {
-      const seconde = instancier(doc, { id: `${id}-bis`, parent: variant, maitre: variantes[0].id, name: '.Cellule', props: { isExposedInstance: true } });
-      calqueDe(doc, variant).props.exposedInstances = [...(calqueDe(doc, variant).props.exposedInstances ?? []), ref(id), ref(seconde.id)];
+      instancier(doc, { id: `${id}-bis`, parent: variant, maitre: variantes[0].id, name: '.Cellule', props: { isExposedInstance: true } });
     }
     if (famille === 'echanges') poserUnePropriete(doc, id, 'Glyphe#73:0', 'signe-b');
     if (famille === 'slot' && maitreImbrique) instancier(doc, { id: `${id}-contenu`, parent: idDeCopie(id, `${variantes[0].id}-slot`), maitre: maitreImbrique, name: '.Puce' });

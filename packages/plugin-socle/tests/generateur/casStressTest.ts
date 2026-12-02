@@ -1,7 +1,7 @@
 /** Les 25 constructions inventées de la confrontation. La sortie du moteur 15.0 se jugera contre ces dessins, après son activation. */
 import { generer, tirerSpec } from './generateur';
 import { ajouterUnJeu, calqueDe, echanger, forcerUnMode, idDeCopie, instancier, poserUnCalque, poserUnePropriete, surcharger } from './capacites';
-import { actualiserInventaires, actualiserLesCouleurs, alias, copie, dresserCarte, mixte, ref, resoudreLesModes } from './modele';
+import { actualiserInventaires, actualiserLesCouleurs, alias, copie, dresserCarte, mixte, resoudreLesModes } from './modele';
 import { ecrireReglesDuBanc } from './regles';
 import type { DocumentGenere, Spec } from './types';
 
@@ -65,8 +65,7 @@ export function construireStressTest(numero: number): { document: DocumentGenere
   for (const Position of ['Left', 'Right']) {
     forme(`u-${Position}-fond`, `u-${Position}`, 'Fond', Position);
     if (numero === 6) {
-      const perle = instancier(doc, { id: `u-${Position}-perle`, parent: `u-${Position}`, maitre: 'perle', name: '.Perle', props: { isExposedInstance: true } });
-      calqueDe(doc, `u-${Position}`).props.exposedInstances = [ref(perle.id)];
+      instancier(doc, { id: `u-${Position}-perle`, parent: `u-${Position}`, maitre: 'perle', name: '.Perle', props: { isExposedInstance: true } });
     }
   }
   regles('.Puce', [{ nom: 'Position', role: 'libre', valeurs: ['Left', 'Right'] }]);
@@ -85,8 +84,7 @@ export function construireStressTest(numero: number): { document: DocumentGenere
     const label = texte(`${v.id}-texte`, v.id, 'Texte', 'Default');
     label.props.componentPropertyReferences = { visible: 'Afficher#1:0' };
     const expose = numero === 6 || (numero === 7 && v.valeurs[axeTaille] === 'Small');
-    const puce = instancier(doc, { id: `${v.id}-puce`, parent: v.id, maitre: 'u-Left', name: '.Puce', props: { isExposedInstance: expose } });
-    if (expose) calqueDe(doc, v.id).props.exposedInstances = [ref(puce.id)];
+    instancier(doc, { id: `${v.id}-puce`, parent: v.id, maitre: 'u-Left', name: '.Puce', props: { isExposedInstance: expose } });
     if (numero === 17) creer(`${v.id}-slot`, 'SLOT', 'Contenu', v.id);
     if (numero === 18) instancier(doc, { id: `${v.id}-choix`, parent: v.id, maitre: 'signe-a', name: 'Choix', props: { componentPropertyReferences: { mainComponent: 'Choix#4:0' } } });
     if (numero === 25) forme(`${v.id}-contour`, v.id, 'Contour', 'Default', { fills: [], strokes: [peinture('stress-Default')], strokeAlign: 'INSIDE', strokeWeight: mixte(), individualStrokeWeights: true, strokeTopWeight: 2, strokeRightWeight: 3, strokeBottomWeight: 2, strokeLeftWeight: 3 });
@@ -130,11 +128,9 @@ export function construireStressTest(numero: number): { document: DocumentGenere
     cellules.push(cellule.id);
     const pastille = instancier(doc, { id: `pastille-${variant}`, parent: variant, maitre: numero === 12 && variant === 'v' ? 'p-Hover' : 'p-Default', name: '.Pastille' });
     pastilles.push(pastille.id);
-    calqueDe(doc, variant).props.exposedInstances = cellule.props.isExposedInstance ? [ref(cellule.id)] : [];
     if (numero === 3) {
       const seconde = instancier(doc, { id: `cellule-${variant}-seconde`, parent: variant, maitre: 'c-Small-False', name: '.Cellule', props: { isExposedInstance: true } });
       cellules.push(seconde.id);
-      calqueDe(doc, variant).props.exposedInstances.push(ref(seconde.id));
     }
   }
   const poser = (id: string, suffixe: string, champ: 'fills' | 'visible' | 'characters', valeur: unknown) => surcharger(doc, id, idDeCopie(id, suffixe), champ, valeur);
@@ -171,7 +167,6 @@ export function construireStressTest(numero: number): { document: DocumentGenere
     creer('button', 'COMPONENT', 'Button', 'bibliotheque', { ...racine, key: 'cle-button', componentPropertyDefinitions: { 'Afficher#button:0': { type: 'BOOLEAN', defaultValue: true } } });
     regles('Button', [], ['Afficher#button:0']);
     instancier(doc, { id: 'button-pose', parent: 'v', maitre: 'button', name: 'Button', props: { isExposedInstance: true } });
-    calqueDe(doc, 'v').props.exposedInstances.push(ref('button-pose'));
   }
   if (numero === 21) calqueDe(doc, cellules[0]).props.scaleFactor = 2;
   resoudreLesModes(doc);

@@ -453,3 +453,18 @@ export async function calculerParTranches<T>(calcul: Generator<void, T>): Promis
 export function desactiverLaPorteePourLeBanc(valeur: boolean): void {
   desactivee = valeur;
 }
+
+/**
+ * Le maître d'une instance d'abord cherché dans un index déjà relevé, puis demandé à Figma sans passer par la mémoire de la portée :
+ * la lecture des couleurs et des icônes d'une dépendance compare l'instance au maître que l'index a retenu. Null quand Figma lève.
+ */
+export async function maitreDansLIndex(noeud: SceneNode, maitres: ReadonlyMap<string, ComponentNode>): Promise<ComponentNode | null> {
+  const connu = maitres.get(noeud.id);
+  if (connu) return connu;
+  try { return await (noeud as InstanceNode).getMainComponentAsync(); } catch { return null; }
+}
+
+/** Les enfants lisibles du calque ; une lecture refusée rend une liste vide. */
+export function enfantsDe(noeud: BaseNode): readonly SceneNode[] {
+  try { return 'children' in noeud ? champDuNoeud<readonly SceneNode[]>(noeud, 'children') ?? [] : []; } catch { return []; }
+}

@@ -942,7 +942,8 @@ rien en silence.
   aucun propriétaire dans le contrat ;
 - sur **chaque calque publié**, et sur lui seul, les propriétés à effet visuel
   qu'aucun champ ne porte : un **mask**, une peinture non unie (**dégradé**,
-  image) en `fill` ou en `stroke`, plusieurs peintures « mixed » sur un même
+  image) en `fill` ou en `stroke`, l'opacité ou le blend mode d'une couleur unie
+  liée, que le contrat publie pleine et normale, plusieurs peintures « mixed » sur un même
   calque, un **blend mode** non neutre, un **pointillé**, et pour un texte :
   une liste à puces ou numérotée, `listSpacing` et `hangingList` (le contrat ne
   décrit aucune liste), `hangingPunctuation`, un réglage du soulignement ou

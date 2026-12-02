@@ -26,7 +26,7 @@ import { paintSiteRole, roleKind } from './semantics';
 import { isIconLayer } from './slotNames';
 import type { StrokeAlignment, StrokeWidth } from '@ucm-kit/core/format';
 import { estUneRacineDeVariant, phraseDe, pointDe, pousserLocalise, pousserPourLesVariants, sujetSansNode } from './localisation';
-import { champDuNoeud, peinturesDuNoeud } from './porteeDAnalyse';
+import { enfantsDe, maitreDansLIndex, champDuNoeud, peinturesDuNoeud } from './porteeDAnalyse';
 export type { TokenResolver } from '../variables';
 
 const BOUND_FIELDS = ['fills', 'strokes'] as const;
@@ -503,16 +503,6 @@ const TRACES = new Set(['VECTOR', 'BOOLEAN_OPERATION', 'STAR', 'LINE', 'POLYGON'
 const memesIdentifiants = (gauche: readonly VariableAlias[], droite: readonly VariableAlias[]): boolean =>
   gauche.length === droite.length && gauche.every((alias, rang) => alias.id === droite[rang].id);
 
-async function maitreDe(noeud: SceneNode, maitres: ReadonlyMap<string, ComponentNode>): Promise<ComponentNode | null> {
-  const connu = maitres.get(noeud.id);
-  if (connu) return connu;
-  try { return await (noeud as InstanceNode).getMainComponentAsync(); } catch { return null; }
-}
-
-const enfantsDe = (noeud: SceneNode): readonly SceneNode[] => {
-  try { return 'children' in noeud ? champDuNoeud<readonly SceneNode[]>(noeud, 'children') ?? [] : []; } catch { return []; }
-};
-
 /** Un calque d'une instance et le calque qu'il doit tenir : l'attendu, dans le maître du composant placé. */
 export interface Correspondance<N> {
   readonly noeud: N;
@@ -588,8 +578,8 @@ export async function couleursDesDependances(
     : getAllNodes(racine, [], composed).filter((noeud) => noeud !== racine && noeud.type === 'INSTANCE' && composed.has(noeud.id) && !estUnArret(composed, noeud.id) && !isStaticallyHidden(noeud));
   const lecteurs: LecteursDeCorrespondance<SceneNode> = {
     enfants: enfantsDe,
-    maitreDeLInstance: (instance) => maitreDe(instance, maitres),
-    maitreDeLaContrepartie: (instance) => maitreDe(instance, new Map()),
+    maitreDeLInstance: (instance) => maitreDansLIndex(instance, maitres),
+    maitreDeLaContrepartie: (instance) => maitreDansLIndex(instance, new Map()),
     ignore: (enfant) => isStaticallyHidden(enfant) || composed.has(enfant.id),
   };
   for (const dependance of dependances) {
@@ -611,7 +601,7 @@ export async function couleursDesDependances(
         pertes.push({ code: 'UCM_PORTABLE_PROJECTION_WARNING', severity: 'warning', message, dependance: nom, calque: dependance.name, nodeId: dependance.id });
       }
     };
-    const maitre = await maitreDe(dependance, maitres);
+    const maitre = await maitreDansLIndex(dependance, maitres);
     if (!maitre) continue;
     for await (const { noeud, contrepartie } of correspondancesDeLaDependance(dependance, maitre, lecteurs)) {
       for (const champ of BOUND_FIELDS) {

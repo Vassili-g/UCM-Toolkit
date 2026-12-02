@@ -15,7 +15,7 @@ import { CHAMPS_DE_BOITE } from '@ucm-kit/core/lecteurs/navigateur';
 import { dessinerLaboratoire, type DessinLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
 import { idDeCopie } from '../../plugin-socle/tests/generateur/capacites';
 import { assemblerLeDocument, masqueeEnDur, masqueeParUneProp } from './aides/documentDuBanc';
-import { ecartsDesConstatsDuDessin, verifierLesLoisDesPieces } from './lois';
+import { CLES_D_UN_RENVOI, ecartsDesConstatsDuDessin, verifierLesLoisDesPieces, verifierLesRegistresDesConstats } from './lois';
 
 /** Chaque dessin des laboratoires. */
 const DESSINS: DessinLaboratoire[] = [
@@ -31,6 +31,16 @@ const DESSINS: DessinLaboratoire[] = [
 
 const contratDe = async (doc = dessinerLaboratoire('boite')): Promise<any> => (await assemblerLeDocument(doc)).contrat15;
 const clone = <T>(valeur: T): T => structuredClone(valeur);
+
+test('les constats écartés de la racine d’une occurrence quittent les deux registres', async () => {
+  const { interne } = await assemblerLeDocument(dessinerLaboratoire('boite'));
+  verifierLesRegistresDesConstats(interne);
+  for (const registre of ['localisations', 'parties'] as const) {
+    const orphelins = new Map<string, unknown>(interne[registre]);
+    orphelins.set('constat absent des warnings', null);
+    assert.throws(() => verifierLesRegistresDesConstats({ ...interne, [registre]: orphelins }), /constat orphelin/);
+  }
+});
 
 test('la liste des champs de boîte du kit égale celle de la loi indépendante', () => {
   const source = readFileSync(join(__dirname, 'lois.ts'), 'utf8');
@@ -68,7 +78,7 @@ test('une pièce à trois variantes dont l’hôte n’en pose qu’une publie l
 test('chaque renvoi ne porte que son identité, sa variante, sa vue et ses valeurs, sans la description de la variante citée', async () => {
   const contrat = await contratDe(dessinerLaboratoire('deux-expositions'));
   for (const renvoi of contrat.variants[0].pieces) {
-    assert.deepEqual(Object.keys(renvoi).filter((cle) => !['slotPath', 'nodeId', 'variant', 'view', 'tokens', 'strokes', 'values', 'pieces'].includes(cle)), []);
+    assert.deepEqual(Object.keys(renvoi).filter((cle) => !CLES_D_UN_RENVOI.has(cle)), []);
     assert.equal(renvoi.structure, undefined);
     assert.equal(renvoi.props, undefined);
   }

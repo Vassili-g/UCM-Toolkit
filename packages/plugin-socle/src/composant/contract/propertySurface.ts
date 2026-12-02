@@ -147,32 +147,16 @@ function ordreDesInstances(racine: ComponentNode): Map<string, number> {
   return ordre;
 }
 
-/**
- * Vrai si cette instance est exposée : elle porte `isExposedInstance`, ou le variant qui la pose la liste dans `exposedInstances`.
- * C'est la seule lecture de l'exposition : la surface des props, la file des pièces et les occurrences l'appellent toutes. Un
- * `ComponentNode` ne porte pas `exposedInstances` dans l'API de Figma (le champ est celui de `InstanceNode`), et la capture d'un
- * vrai document n'en rend aucun sur ses composants alors que leurs instances portent le drapeau : le drapeau est donc la lecture
- * qui tient dans un vrai fichier. Sans `variant`, seul le drapeau compte (une occurrence copiée dans une autre instance).
- */
-export function estUneInstanceExposee(instance: SceneNode, variant?: ComponentNode): boolean {
+/** Le drapeau de l'instance est la seule lecture de son exposition. */
+export function estUneInstanceExposee(instance: SceneNode): boolean {
   try {
-    if (champDuNoeud<boolean | undefined>(instance, 'isExposedInstance') === true) return true;
-  } catch { /* lecture refusée : le drapeau n'est pas lu */ }
-  if (!variant) return false;
-  try {
-    return (champDuNoeud<readonly InstanceNode[] | undefined>(variant, 'exposedInstances') ?? []).some(({ id }) => id === instance.id);
+    return champDuNoeud<boolean | undefined>(instance, 'isExposedInstance') === true;
   } catch { return false; }
 }
 
-/**
- * Les instances que le variant expose : celles que `exposedInstances` liste, et chaque instance exposée sans passer par une autre
- * instance (`estUneInstanceExposee`).
- */
+/** Les instances exposées du variant, sans traverser une autre instance. */
 export function instancesExposeesDuVariant(variant: ComponentNode): InstanceNode[] {
   const rendues = new Map<string, InstanceNode>();
-  try {
-    for (const instance of champDuNoeud<readonly InstanceNode[] | undefined>(variant, 'exposedInstances') ?? []) rendues.set(instance.id, instance);
-  } catch { /* le champ manque sur un ComponentNode de Figma */ }
   const pile: SceneNode[] = [variant];
   while (pile.length > 0) {
     const noeud = pile.pop() as SceneNode;

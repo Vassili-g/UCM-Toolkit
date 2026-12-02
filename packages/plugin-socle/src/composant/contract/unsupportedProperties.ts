@@ -28,6 +28,7 @@
  * `opacity` et les effets ont pour autorités `flexLayout.rotationDegrees`,
  * `nodeBindings.resolveOpacity` et `effectStyles.ts`.
  */
+import { peintureVisible } from '@ucm-kit/core/controles';
 import type { PeintureLue } from '../analyse/faits';
 import { estPlaceParSesContraintes, layoutConstraints } from './flexLayout';
 import { pointDe, sujet } from './localisation';
@@ -89,6 +90,123 @@ type ProprieteNonPortee = {
   lectureRefusee?: true;
 };
 
+type TexteDePerte = {
+  manque: string;
+  geste: string;
+  texteDePerte: string;
+  cisaillement?: { manque: string; geste: string };
+};
+
+/** Les textes du panneau et de la perte publiée, par réglage omis. */
+export const REGISTRE_DES_PERTES: Readonly<Record<string, TexteDePerte>> = {
+  strokeCap: {
+    manque: 'la forme des extrémités de son stroke, qui seront rendues droites',
+    geste: 'Repassez les extrémités du stroke sur « None » si leur forme n’est pas nécessaire, ou signalez cette limite au mainteneur du plugin',
+    texteDePerte: 'Le contrat omet la forme des extrémités du stroke, rendues droites. Repassez-les sur « None » si leur forme n’est pas nécessaire, puis réexportez.',
+  },
+  strokeJoin: {
+    manque: 'la forme des angles de son stroke, qui seront rendus à angle vif',
+    geste: 'Repassez les angles du stroke sur « Miter » si leur forme n’est pas nécessaire, ou signalez cette limite au mainteneur du plugin',
+    texteDePerte: 'Le contrat omet la forme des angles du stroke, rendus à angle vif. Repassez-les sur « Miter » si leur forme n’est pas nécessaire, puis réexportez.',
+  },
+  strokeMiterLimit: {
+    manque: 'la limite de pointe de son stroke, qui sera rendue à sa valeur par défaut',
+    geste: 'Remettez la limite de pointe à 4 si elle n’est pas nécessaire, ou signalez cette limite au mainteneur du plugin',
+    texteDePerte: 'Le contrat omet la limite de pointe du stroke, rendue à sa valeur par défaut. Remettez-la à 4 si elle n’est pas nécessaire, puis réexportez.',
+  },
+  variableWidthStrokeProperties: {
+    manque: 'la largeur variable de son stroke, qui sera rendue constante',
+    geste: 'Repassez ce stroke en largeur constante si la largeur variable n’est pas nécessaire, ou signalez cette limite au mainteneur du plugin',
+    texteDePerte: 'Le contrat omet la largeur variable du stroke, rendue constante. Choisissez une largeur constante si la largeur variable n’est pas nécessaire, puis réexportez.',
+  },
+  complexStrokeProperties: {
+    manque: 'le style dynamique ou le pinceau de son stroke, qui sera rendu en trait uni',
+    geste: 'Repassez ce stroke en trait uni si son style n’est pas nécessaire, ou signalez cette limite au mainteneur du plugin',
+    texteDePerte: 'Le contrat omet le style dynamique ou le pinceau du stroke, rendu en trait uni. Choisissez un trait uni si ce style n’est pas nécessaire, puis réexportez.',
+  },
+  cornerSmoothing: {
+    manque: 'le lissage de ses angles, qui sera rendu en arrondi simple',
+    geste: 'Remettez le lissage à 0 % si le rendu peut s’en passer, ou signalez cette limite au mainteneur du plugin',
+    texteDePerte: 'Le contrat omet le lissage des angles, rendu en arrondi simple. Remettez le lissage à 0 % s’il n’est pas nécessaire, puis réexportez.',
+  },
+  dashPattern: {
+    manque: 'le pointillé de son stroke, qui sera rendu en trait plein',
+    geste: 'Repassez ce stroke en trait plein si le pointillé n’est pas nécessaire, ou signalez cette limite au mainteneur du plugin',
+    texteDePerte: 'Le contrat omet le pointillé du stroke, rendu en trait plein. Repassez le stroke en trait plein si le pointillé n’est pas nécessaire, puis réexportez.',
+  },
+  layoutGrids: {
+    manque: 'le placement de ce layer par rapport aux « Columns » ou « Rows » de la « Layout grid » : le contrat ne publie que ses distances au cadre',
+    geste: 'Adaptez les « Constraints » pour placer ce layer sans « Layout grid » si le rendu le permet, ou signalez cette limite au mainteneur du plugin',
+    texteDePerte: 'Le contrat omet le placement du layer par rapport aux « Columns » ou « Rows » de la « Layout grid ». Adaptez les « Constraints » pour placer le layer sans « Layout grid » si le rendu le permet, puis réexportez.',
+  },
+  transform3d: {
+    manque: 'la transformation 3D de ce layer, rendu à plat',
+    geste: 'Retirez la transformation 3D si le rendu peut s’en passer',
+    texteDePerte: 'Le contrat omet la transformation 3D du layer, rendu à plat. Retirez la transformation 3D si le rendu peut s’en passer, puis réexportez.',
+  },
+  scene3d: {
+    manque: 'la scène 3D de ce layer, rendue sans profondeur',
+    geste: 'Retirez la scène 3D si le rendu peut s’en passer',
+    texteDePerte: 'Le contrat omet la scène 3D du layer, rendue sans profondeur. Retirez la scène 3D si le rendu peut s’en passer, puis réexportez.',
+  },
+  animations: {
+    manque: 'les animations de ce layer, rendu immobile',
+    geste: 'Retirez les animations dans « Motion » si le rendu peut s’en passer',
+    texteDePerte: 'Le contrat omet les animations du layer, rendu immobile. Retirez les animations dans « Motion » si le rendu peut s’en passer, puis réexportez.',
+  },
+  manualKeyframeTracks: {
+    manque: 'les keyframes manuelles de ce layer, rendu immobile',
+    geste: 'Retirez les keyframes manuelles dans « Motion » si le rendu peut s’en passer',
+    texteDePerte: 'Le contrat omet les keyframes manuelles du layer, rendu immobile. Retirez les keyframes manuelles dans « Motion » si le rendu peut s’en passer, puis réexportez.',
+  },
+  timelines: {
+    manque: 'les timelines de ce layer, rendu immobile',
+    geste: 'Retirez les timelines dans « Motion » si le rendu peut s’en passer',
+    texteDePerte: 'Le contrat omet les timelines du layer, rendu immobile. Retirez les timelines dans « Motion » si le rendu peut s’en passer, puis réexportez.',
+  },
+  reactions: {
+    manque: 'les interactions de ce layer, rendu sans leur comportement',
+    geste: 'Retirez les interactions dans « Prototype », « Interactions », si elles ne sont pas nécessaires',
+    texteDePerte: 'Le contrat omet les interactions du layer, rendu sans leur comportement. Retirez les interactions dans « Prototype », « Interactions », si elles ne sont pas nécessaires, puis réexportez.',
+  },
+  numberOfFixedChildren: {
+    manque: 'la position fixe des enfants de ce layer pendant le défilement',
+    geste: 'Retirez la position fixe dans « Prototype », « Scroll behavior », si le rendu peut s’en passer',
+    texteDePerte: 'Le contrat omet la position fixe des enfants pendant le défilement. Retirez la position fixe dans « Prototype », « Scroll behavior », si le rendu peut s’en passer, puis réexportez.',
+  },
+  overflowDirection: {
+    manque: 'le défilement de ce layer, rendu sans défilement',
+    geste: 'Choisissez « No scrolling » dans « Prototype », « Scroll behavior », si le rendu peut s’en passer',
+    texteDePerte: 'Le contrat omet le défilement du layer, rendu sans défilement. Choisissez « No scrolling » dans « Prototype », « Scroll behavior », si le rendu peut s’en passer, puis réexportez.',
+  },
+  relativeTransform: {
+    manque: 'le miroir de ce layer, qui sera rendu à l’endroit',
+    geste: 'Retirez le miroir si le rendu peut s’en passer',
+    texteDePerte: 'Le contrat omet le miroir ou l’inclinaison de ce layer, rendu à l’endroit et droit. Retirez-les si le rendu peut s’en passer, puis réexportez.',
+    cisaillement: { manque: 'l’inclinaison de ce layer, qui sera rendu droit', geste: 'Retirez l’inclinaison si le rendu peut s’en passer' },
+  },
+  scaleFactor: {
+    manque: 'la mise à l’échelle de ce layer : les tailles du contrat ne valent plus celles du rendu',
+    geste: 'Remettez ce layer à sa taille d’origine si le rendu peut s’en passer',
+    texteDePerte: 'Le contrat omet la mise à l’échelle de ce layer : ses tailles ne valent plus celles du rendu. Remettez-le à sa taille d’origine s’il le peut, puis réexportez.',
+  },
+  constraints: {
+    manque: 'les proportions de sa contrainte « Scale » : le contrat ne publie que les distances aux bords, en pixels',
+    geste: 'Choisissez une autre contrainte si les proportions peuvent s’en passer',
+    texteDePerte: 'Le contrat omet les proportions de la contrainte « Scale » de ce layer : il ne publie que ses distances aux bords, en pixels. Choisissez une autre contrainte si les proportions peuvent s’en passer, puis réexportez.',
+  },
+  vectorPaths: {
+    manque: 'ce texte posé sur un tracé, qui sera rendu dans une boîte droite',
+    geste: 'Posez ce texte à plat si le tracé peut s’en passer',
+    texteDePerte: 'Le contrat omet le tracé de ce texte posé sur un tracé, rendu dans une boîte droite. Posez le texte à plat si le tracé peut s’en passer, puis réexportez.',
+  },
+  transformModifiers: {
+    manque: 'la répétition, linéaire ou radiale, de ce groupe de transformation, dont aucune copie n’est publiée',
+    geste: 'Aplatissez ce groupe si les copies peuvent s’en passer',
+    texteDePerte: 'Le contrat omet la répétition, linéaire ou radiale, de ce groupe de transformation : aucune copie n’est publiée. Aplatissez le groupe si les copies peuvent s’en passer, puis réexportez.',
+  },
+};
+
 type ReglageDeContour = {
   propriete: string;
   champ: string;
@@ -108,8 +226,7 @@ const REGLAGES_DE_CONTOUR: readonly ReglageDeContour[] = [
   {
     propriete: 'strokeCap', champ: 'stroke cap', surContour: true,
     nonNeutre: (valeur) => estMixed(valeur) || (typeof valeur === 'string' && valeur !== 'NONE'),
-    manque: 'la forme des extrémités de son stroke, qui seront rendues droites',
-    geste: 'Repassez les extrémités du stroke sur « None » si leur forme n’est pas nécessaire, ou signalez cette limite au mainteneur du plugin',
+    ...REGISTRE_DES_PERTES.strokeCap,
     titre: 'stroke : la forme des extrémités n’est pas prise en charge.',
     impact: 'Le contrat ne transmettra pas la forme des extrémités de ces strokes.',
     action: 'Si cette forme est nécessaire, signalez cette limite au mainteneur du plugin. '
@@ -118,8 +235,7 @@ const REGLAGES_DE_CONTOUR: readonly ReglageDeContour[] = [
   {
     propriete: 'strokeJoin', champ: 'stroke join', surContour: true,
     nonNeutre: (valeur) => estMixed(valeur) || (typeof valeur === 'string' && valeur !== 'MITER'),
-    manque: 'la forme des angles de son stroke, qui seront rendus à angle vif',
-    geste: 'Repassez les angles du stroke sur « Miter » si leur forme n’est pas nécessaire, ou signalez cette limite au mainteneur du plugin',
+    ...REGISTRE_DES_PERTES.strokeJoin,
     titre: 'stroke : la forme des angles n’est pas prise en charge.',
     impact: 'Le contrat ne transmettra pas la forme des angles de ces strokes.',
     action: 'Si cette forme est nécessaire, signalez cette limite au mainteneur du plugin. '
@@ -128,8 +244,7 @@ const REGLAGES_DE_CONTOUR: readonly ReglageDeContour[] = [
   {
     propriete: 'strokeMiterLimit', champ: 'miter limit', surContour: true,
     nonNeutre: (valeur) => estMixed(valeur) || (typeof valeur === 'number' && valeur !== 4),
-    manque: 'la limite de pointe de son stroke, qui sera rendue à sa valeur par défaut',
-    geste: 'Remettez la limite de pointe à 4 si elle n’est pas nécessaire, ou signalez cette limite au mainteneur du plugin',
+    ...REGISTRE_DES_PERTES.strokeMiterLimit,
     titre: 'stroke : la limite de pointe n’est pas prise en charge.',
     impact: 'Le contrat ne transmettra pas la limite de pointe de ces strokes.',
     action: 'Si cette limite est nécessaire, signalez-la au mainteneur du plugin. '
@@ -138,8 +253,7 @@ const REGLAGES_DE_CONTOUR: readonly ReglageDeContour[] = [
   {
     propriete: 'variableWidthStrokeProperties', champ: 'variable width', surContour: true,
     nonNeutre: (valeur) => valeur !== null && valeur !== undefined,
-    manque: 'la largeur variable de son stroke, qui sera rendue constante',
-    geste: 'Repassez ce stroke en largeur constante si la largeur variable n’est pas nécessaire, ou signalez cette limite au mainteneur du plugin',
+    ...REGISTRE_DES_PERTES.variableWidthStrokeProperties,
     titre: 'stroke : la largeur variable n’est pas prise en charge.',
     impact: 'Le contrat ne transmettra pas la largeur variable de ces strokes.',
     action: 'Si cette largeur est nécessaire, signalez cette limite au mainteneur du plugin. '
@@ -148,8 +262,7 @@ const REGLAGES_DE_CONTOUR: readonly ReglageDeContour[] = [
   {
     propriete: 'complexStrokeProperties', champ: 'stroke style', surContour: true,
     nonNeutre: (valeur) => typeof valeur === 'object' && valeur !== null && (valeur as { type?: unknown }).type !== 'BASIC',
-    manque: 'le style dynamique ou le pinceau de son stroke, qui sera rendu en trait uni',
-    geste: 'Repassez ce stroke en trait uni si son style n’est pas nécessaire, ou signalez cette limite au mainteneur du plugin',
+    ...REGISTRE_DES_PERTES.complexStrokeProperties,
     titre: 'stroke : le style dynamique ou le pinceau n’est pas pris en charge.',
     impact: 'Le contrat ne transmettra pas le style de ces strokes.',
     action: 'Si ce style est nécessaire, signalez cette limite au mainteneur du plugin. '
@@ -158,8 +271,7 @@ const REGLAGES_DE_CONTOUR: readonly ReglageDeContour[] = [
   {
     propriete: 'cornerSmoothing', champ: 'corner smoothing', surContour: false,
     nonNeutre: (valeur) => estMixed(valeur) || (typeof valeur === 'number' && valeur > 0),
-    manque: 'le lissage de ses angles, qui sera rendu en arrondi simple',
-    geste: 'Remettez le lissage à 0 % si le rendu peut s’en passer, ou signalez cette limite au mainteneur du plugin',
+    ...REGISTRE_DES_PERTES.cornerSmoothing,
     titre: 'corner smoothing : le lissage des angles n’est pas pris en charge.',
     impact: 'Le contrat ne transmettra pas le lissage des angles des variants concernés.',
     action: 'Si ce lissage est nécessaire, signalez cette limite au mainteneur du plugin. '
@@ -195,6 +307,36 @@ function proprietesNonPortees(node: SceneNode): ProprieteNonPortee[] {
         geste: `N’appliquez qu’un seul jeu de ${libelle}s au layer entier`,
       });
       continue;
+    }
+    // La couleur publiée est celle d'une peinture que `peintureVisible` du kit garde : une opacité nulle l'écarte comme un masque.
+    const uniesLiees = peintures.filter((paint) => paint.type === 'SOLID' && paint.boundVariables?.color && peintureVisible(paint));
+    if (uniesLiees.some((paint) => paint.opacity !== undefined && paint.opacity !== 1)) {
+      relevees.push({
+        propriete: 'opacity',
+        champ: `opacité du ${libelle}`,
+        manque: `l’opacité de ce ${libelle} : le contrat transmet sa couleur à pleine opacité`,
+        geste: `Remettez l’opacité de ce ${libelle} à 100 %, et reliez-le à une variable de couleur transparente si la transparence est nécessaire`,
+        pourLesVariants: {
+          famille: 'non-exportes',
+          titre: `${libelle} : l’opacité d’une couleur unie n’est pas transmise.`,
+          impact: `Le contrat transmettra ces ${libelle}s à pleine opacité.`,
+          action: `Remettez l’opacité de chaque ${libelle} concerné à 100 %. Si la transparence est nécessaire, reliez ce ${libelle} à une variable de couleur transparente avant de réexporter.`,
+        },
+      });
+    }
+    if (uniesLiees.some((paint) => paint.blendMode !== undefined && !FUSIONS_NEUTRES.has(paint.blendMode))) {
+      relevees.push({
+        propriete: 'blendMode',
+        champ: `blend mode du ${libelle}`,
+        manque: `le blend mode de ce ${libelle}, qui sera rendu en normal`,
+        geste: `Repassez ce ${libelle} en blend mode « Normal » si sa fusion n’est pas nécessaire, ou signalez cette limite au mainteneur du plugin`,
+        pourLesVariants: {
+          famille: 'non-exportes',
+          titre: `${libelle} : le blend mode d’une couleur unie n’est pas pris en charge.`,
+          impact: `Le contrat ne transmettra pas le blend mode de ces ${libelle}s.`,
+          action: `Si ce blend mode est nécessaire, signalez cette limite au mainteneur du plugin. Sinon, choisissez « Normal » pour chaque ${libelle} concerné, puis réexportez.`,
+        },
+      });
     }
     const nonSolides = peintures.filter((paint) => paint.type !== 'SOLID');
     if (nonSolides.length === 0) continue;
@@ -253,8 +395,7 @@ function proprietesNonPortees(node: SceneNode): ProprieteNonPortee[] {
     relevees.push({
       propriete: 'dashPattern',
       champ: 'dash',
-      manque: 'le pointillé de son stroke, qui sera rendu en trait plein',
-      geste: 'Repassez ce stroke en trait plein si le pointillé n’est pas nécessaire, ou signalez cette limite au mainteneur du plugin',
+      ...REGISTRE_DES_PERTES.dashPattern,
       pourLesVariants: {
         famille: 'non-exportes',
         titre: 'stroke : le pointillé n’est pas pris en charge.',
@@ -293,8 +434,7 @@ function proprietesNonPortees(node: SceneNode): ProprieteNonPortee[] {
     relevees.push({
       propriete: 'layoutGrids',
       champ: 'Constraints',
-      manque: 'le placement de ce layer par rapport aux « Columns » ou « Rows » de la « Layout grid » : le contrat ne publie que ses distances au cadre',
-      geste: 'Adaptez les « Constraints » pour placer ce layer sans « Layout grid » si le rendu le permet, ou signalez cette limite au mainteneur du plugin',
+      ...REGISTRE_DES_PERTES.layoutGrids,
     });
   }
   relevees.push(...proprietesDeTexteNonPortees(node, values));
@@ -342,14 +482,14 @@ export const CHAMPS_3D_ET_TEMPORELS: readonly string[] = [
 ];
 
 const REGLAGES_3D_ET_TEMPORELS: Readonly<Record<string, { champ: string; manque: string; geste: string }>> = {
-  transform3d: { champ: '3D transform', manque: 'la transformation 3D de ce layer, rendu à plat', geste: 'Retirez la transformation 3D si le rendu peut s’en passer' },
-  scene3d: { champ: '3D scene', manque: 'la scène 3D de ce layer, rendue sans profondeur', geste: 'Retirez la scène 3D si le rendu peut s’en passer' },
-  animations: { champ: 'Motion', manque: 'les animations de ce layer, rendu immobile', geste: 'Retirez les animations dans « Motion » si le rendu peut s’en passer' },
-  manualKeyframeTracks: { champ: 'Motion', manque: 'les keyframes manuelles de ce layer, rendu immobile', geste: 'Retirez les keyframes manuelles dans « Motion » si le rendu peut s’en passer' },
-  timelines: { champ: 'Motion', manque: 'les timelines de ce layer, rendu immobile', geste: 'Retirez les timelines dans « Motion » si le rendu peut s’en passer' },
-  reactions: { champ: 'Interactions', manque: 'les interactions de ce layer, rendu sans leur comportement', geste: 'Retirez les interactions dans « Prototype », « Interactions », si elles ne sont pas nécessaires' },
-  numberOfFixedChildren: { champ: 'Scroll behavior', manque: 'la position fixe des enfants de ce layer pendant le défilement', geste: 'Retirez la position fixe dans « Prototype », « Scroll behavior », si le rendu peut s’en passer' },
-  overflowDirection: { champ: 'Scroll behavior', manque: 'le défilement de ce layer, rendu sans défilement', geste: 'Choisissez « No scrolling » dans « Prototype », « Scroll behavior », si le rendu peut s’en passer' },
+  transform3d: { champ: '3D transform', ...REGISTRE_DES_PERTES.transform3d },
+  scene3d: { champ: '3D scene', ...REGISTRE_DES_PERTES.scene3d },
+  animations: { champ: 'Motion', ...REGISTRE_DES_PERTES.animations },
+  manualKeyframeTracks: { champ: 'Motion', ...REGISTRE_DES_PERTES.manualKeyframeTracks },
+  timelines: { champ: 'Motion', ...REGISTRE_DES_PERTES.timelines },
+  reactions: { champ: 'Interactions', ...REGISTRE_DES_PERTES.reactions },
+  numberOfFixedChildren: { champ: 'Scroll behavior', ...REGISTRE_DES_PERTES.numberOfFixedChildren },
+  overflowDirection: { champ: 'Scroll behavior', ...REGISTRE_DES_PERTES.overflowDirection },
 };
 
 function estPresent(valeur: unknown): boolean {
@@ -434,32 +574,34 @@ function deformationDe(transform: unknown): 'miroir' | 'cisaillement' | null {
  */
 function transformationsNonPortees(node: SceneNode, values: FigmaPropertyBag): ProprieteNonPortee[] {
   const relevees: ProprieteNonPortee[] = [];
-  const ajouter = (propriete: string, champ: string, manque: string, geste: string): void => {
+  const ajouter = (propriete: string, champ: string, cisaillement = false): void => {
+    const entree = REGISTRE_DES_PERTES[propriete];
+    const { manque, geste } = cisaillement ? entree.cisaillement! : entree;
     relevees.push({ propriete, champ, manque, geste: `${geste}, ou signalez cette limite au mainteneur du plugin` });
   };
 
   const deformation = deformationDe(values.relativeTransform);
   if (deformation === 'miroir') {
-    ajouter('relativeTransform', 'flip', 'le miroir de ce layer, qui sera rendu à l’endroit', 'Retirez le miroir si le rendu peut s’en passer');
+    ajouter('relativeTransform', 'flip');
   } else if (deformation === 'cisaillement') {
-    ajouter('relativeTransform', 'skew', 'l’inclinaison de ce layer, qui sera rendu droit', 'Retirez l’inclinaison si le rendu peut s’en passer');
+    ajouter('relativeTransform', 'skew', true);
   }
 
   if (typeof values.scaleFactor === 'number' && Math.abs(values.scaleFactor - 1) > BRUIT) {
-    ajouter('scaleFactor', 'scale', 'la mise à l’échelle de ce layer : les tailles du contrat ne valent plus celles du rendu', 'Remettez ce layer à sa taille d’origine si le rendu peut s’en passer');
+    ajouter('scaleFactor', 'scale');
   }
 
   const contraintes = layoutConstraints(node);
   const parent = (node as { parent?: SceneNode | null }).parent;
   if ((contraintes?.horizontal === 'scale' || contraintes?.vertical === 'scale') && parent && estPlaceParSesContraintes(parent, node)) {
-    ajouter('constraints', 'constraint scale', 'les proportions de sa contrainte « Scale » : le contrat ne publie que les distances aux bords, en pixels', 'Choisissez une autre contrainte si les proportions peuvent s’en passer');
+    ajouter('constraints', 'constraint scale');
   }
 
   if (node.type === ('TEXT_PATH' as string)) {
-    ajouter('vectorPaths', 'text on path', 'ce texte posé sur un tracé, qui sera rendu dans une boîte droite', 'Posez ce texte à plat si le tracé peut s’en passer');
+    ajouter('vectorPaths', 'text on path');
   }
   if (node.type === ('TRANSFORM_GROUP' as string)) {
-    ajouter('transformModifiers', 'transform group', 'la répétition, linéaire ou radiale, de ce groupe de transformation, dont aucune copie n’est publiée', 'Aplatissez ce groupe si les copies peuvent s’en passer');
+    ajouter('transformModifiers', 'transform group');
   }
   return relevees;
 }

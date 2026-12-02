@@ -298,6 +298,16 @@ export function partiesDe(canal: Canal): Map<string, PointACorriger> {
   return new Map(parties.get(canal) ?? []);
 }
 
+/** Retire des deux registres les constats que le canal a écartés. */
+export function retirerLesConstatsAbsents(canal: Canal): void {
+  const messages = new Set(canal);
+  for (const registre of [registres.get(canal), parties.get(canal)]) {
+    for (const message of registre?.keys() ?? []) {
+      if (!messages.has(message)) registre?.delete(message);
+    }
+  }
+}
+
 /**
  * Forme le message, le pousse dans son canal, et retient où regarder.
  *

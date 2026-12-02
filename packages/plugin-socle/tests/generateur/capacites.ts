@@ -99,6 +99,19 @@ function copierLeDessin(doc: DocumentGenere, instance: Noeud, maitre: Noeud): vo
     return x.id;
   };
   instance.children = maitre.children.map((enfant) => cloner(enfant, instance.id));
+  if (!instance.props.exposedInstances) {
+    const exposees: string[] = [];
+    const relever = (id: string): void => {
+      const noeud = calqueDe(doc, id);
+      if (noeud.type === 'INSTANCE') {
+        if (noeud.props.isExposedInstance === true) exposees.push(id);
+        return;
+      }
+      for (const enfant of noeud.children) relever(enfant);
+    };
+    for (const enfant of instance.children) relever(enfant);
+    if (exposees.length > 0) instance.props.exposedInstances = exposees.map((id) => ({ ref: id }));
+  }
 }
 
 /** La racine d'une instance hérite du dessin du maître, sans ses métadonnées de composant. */

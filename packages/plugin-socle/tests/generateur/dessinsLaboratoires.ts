@@ -32,7 +32,7 @@ function atelier() {
   const texteModele = copie(doc.noeuds.find((n) => n.type === 'TEXT' && n.props.textStyleId)!.props);
   for (const id of ['v', 'v-bis']) {
     viderUnCalque(doc, id);
-    Object.assign(calqueDe(doc, id).props, { ...RACINE, fills: [], strokes: [], boundVariables: {}, exposedInstances: [] });
+    Object.assign(calqueDe(doc, id).props, { ...RACINE, fills: [], strokes: [], boundVariables: {} });
   }
   doc.spec.anatomie.push('piece-interne');
   let compteur = 10000;
@@ -63,7 +63,6 @@ function atelier() {
   };
   const poser = (id: string, parent: string, maitre: string, nom: string, expose = false) => {
     const x = instancier(doc, { id, parent, maitre, name: nom, props: { isExposedInstance: expose } });
-    if (expose) (n(parent).props.exposedInstances ??= []).push(ref(id));
     return x;
   };
   const pose = (maitre = 'cellule-0', expose = false, secondMaitre = maitre) => {
@@ -141,7 +140,7 @@ export function dessinerLaboratoire(dessin: DessinLaboratoire): DocumentGenere {
     }
     case 'exposition-partielle':
       jeu('cellule', '.Cellule', 'Format', ['Court', 'Long']); pose('cellule-0', true);
-      n('pose-bis').props.isExposedInstance = false; n('v-bis').props.exposedInstances = [];
+      n('pose-bis').props.isExposedInstance = false;
       break;
     case 'partage':
       simple('cellule-0', '.Cellule'); n('cellule-0').props.fills = [peinture('etranger')]; regles('.Cellule'); pose();

@@ -22,12 +22,13 @@
  * contradictoire d'une couleur d'aperçu (D2), et le constat « un même token peint deux rôles » du relevé de l'hôte, que ce module refait sur
  * les seules couleurs publiées de chaque propriétaire.
  */
+import { aplatir, sansI } from './renvoisDesPieces';
 import { CODE_APPARIEMENT_AMBIGU, CODE_SELECTION_NON_UNIQUE } from '@ucm-kit/core/format';
 import type { Contract, ContractDiagnostic, ContractProp, ContractVariant, PieceReference } from '@ucm-kit/core/format';
 import { refusDesPieces, variantesDeLaPerteRegroupee } from '@ucm-kit/core/lecteurs/navigateur';
 import type { ResultatInterne } from '../analyse/resultat';
 import { champDuNoeud } from './porteeDAnalyse';
-import { CHAMPS_3D_ET_TEMPORELS } from './unsupportedProperties';
+import { REGISTRE_DES_PERTES, CHAMPS_3D_ET_TEMPORELS } from './unsupportedProperties';
 import { fieldLabel } from './nodeBindings';
 import { componentOwner } from './composedComponents';
 import { estUnePieceInterne } from './imbriques';
@@ -72,33 +73,13 @@ type Constat15 = {
 /** Une classe de pertes de maître : les variantes qui portent la même perte à la même adresse. */
 type Classe = { propriete?: string; effet?: string; lectureRefusee?: true; message: string; slotPath: string[]; rangs: Set<number> };
 
-const sansI = (id: string): string => id.replace(/^I/, '');
 const adresseDe = (slotPath: readonly string[]): string => JSON.stringify(slotPath);
 
 /** Ce que le contrat omet d'un contour ou d'un coin, et le geste du designer : aucune de ces propriétés ne se règle par une variable. */
 const TEXTES_DE_CONTOUR: Readonly<Record<string, string>> = {
-  transform3d: 'Le contrat omet la transformation 3D du layer, rendu à plat. Retirez la transformation 3D si le rendu peut s’en passer, puis réexportez.',
-  scene3d: 'Le contrat omet la scène 3D du layer, rendue sans profondeur. Retirez la scène 3D si le rendu peut s’en passer, puis réexportez.',
-  animations: 'Le contrat omet les animations du layer, rendu immobile. Retirez les animations dans « Motion » si le rendu peut s’en passer, puis réexportez.',
-  manualKeyframeTracks: 'Le contrat omet les keyframes manuelles du layer, rendu immobile. Retirez les keyframes manuelles dans « Motion » si le rendu peut s’en passer, puis réexportez.',
-  timelines: 'Le contrat omet les timelines du layer, rendu immobile. Retirez les timelines dans « Motion » si le rendu peut s’en passer, puis réexportez.',
-  reactions: 'Le contrat omet les interactions du layer, rendu sans leur comportement. Retirez les interactions dans « Prototype », « Interactions », si elles ne sont pas nécessaires, puis réexportez.',
-  numberOfFixedChildren: 'Le contrat omet la position fixe des enfants pendant le défilement. Retirez la position fixe dans « Prototype », « Scroll behavior », si le rendu peut s’en passer, puis réexportez.',
-  overflowDirection: 'Le contrat omet le défilement du layer, rendu sans défilement. Choisissez « No scrolling » dans « Prototype », « Scroll behavior », si le rendu peut s’en passer, puis réexportez.',
-  strokeCap: 'Le contrat omet la forme des extrémités du stroke, rendues droites. Repassez-les sur « None » si leur forme n’est pas nécessaire, puis réexportez.',
-  strokeJoin: 'Le contrat omet la forme des angles du stroke, rendus à angle vif. Repassez-les sur « Miter » si leur forme n’est pas nécessaire, puis réexportez.',
-  strokeMiterLimit: 'Le contrat omet la limite de pointe du stroke, rendue à sa valeur par défaut. Remettez-la à 4 si elle n’est pas nécessaire, puis réexportez.',
-  dashPattern: 'Le contrat omet le pointillé du stroke, rendu en trait plein. Repassez le stroke en trait plein si le pointillé n’est pas nécessaire, puis réexportez.',
-  variableWidthStrokeProperties: 'Le contrat omet la largeur variable du stroke, rendue constante. Choisissez une largeur constante si la largeur variable n’est pas nécessaire, puis réexportez.',
-  complexStrokeProperties: 'Le contrat omet le style dynamique ou le pinceau du stroke, rendu en trait uni. Choisissez un trait uni si ce style n’est pas nécessaire, puis réexportez.',
+  opacity: 'Le contrat transmet la couleur de ce fill ou stroke à pleine opacité. Remettez son opacité à 100 % si la transparence n’est pas nécessaire, puis réexportez.',
+  blendMode: 'Le contrat omet le blend mode de ce fill ou stroke, rendu en normal. Repassez-le en blend mode « Normal » si sa fusion n’est pas nécessaire, puis réexportez.',
   explicitVariableModes: 'Le contrat omet le mode de variables que ce layer impose à son contenu. Retirez le mode de variables imposé s’il n’est pas nécessaire, puis réexportez.',
-  relativeTransform: 'Le contrat omet le miroir ou l’inclinaison de ce layer, rendu à l’endroit et droit. Retirez-les si le rendu peut s’en passer, puis réexportez.',
-  scaleFactor: 'Le contrat omet la mise à l’échelle de ce layer : ses tailles ne valent plus celles du rendu. Remettez-le à sa taille d’origine s’il le peut, puis réexportez.',
-  constraints: 'Le contrat omet les proportions de la contrainte « Scale » de ce layer : il ne publie que ses distances aux bords, en pixels. Choisissez une autre contrainte si les proportions peuvent s’en passer, puis réexportez.',
-  layoutGrids: 'Le contrat omet le placement du layer par rapport aux « Columns » ou « Rows » de la « Layout grid ». Adaptez les « Constraints » pour placer le layer sans « Layout grid » si le rendu le permet, puis réexportez.',
-  vectorPaths: 'Le contrat omet le tracé de ce texte posé sur un tracé, rendu dans une boîte droite. Posez le texte à plat si le tracé peut s’en passer, puis réexportez.',
-  transformModifiers: 'Le contrat omet la répétition, linéaire ou radiale, de ce groupe de transformation : aucune copie n’est publiée. Aplatissez le groupe si les copies peuvent s’en passer, puis réexportez.',
-  cornerSmoothing: 'Le contrat omet le lissage des angles, rendu en arrondi simple. Remettez le lissage à 0 % s’il n’est pas nécessaire, puis réexportez.',
 };
 
 /**
@@ -147,7 +128,7 @@ function texteDeLaPropriete(propriete: string, calque: string | undefined, effet
   if (propriete === 'strokeWeight') {
     return `${calque ? 'Cette instance change' : 'Le contrat omet'} la largeur du stroke. Reliez-la à une variable, puis réexportez.`;
   }
-  return TEXTES_DE_CONTOUR[propriete] ?? `Le contrat omet cette propriété. Reliez-la à une variable, puis réexportez.`;
+  return REGISTRE_DES_PERTES[propriete]?.texteDePerte ?? TEXTES_DE_CONTOUR[propriete] ?? `Le contrat omet cette propriété. Reliez-la à une variable, puis réexportez.`;
 }
 
 /** La phrase d'une perte qui nomme une propriété de l'API : la propriété, le type d'effet qu'elle décrit s'il y en a un, l'adresse, ce qui manque. */
@@ -304,9 +285,6 @@ function diagnosticsDuProprietaire(
   }
   return diagnostics;
 }
-
-/** Les renvois d'une liste et, sous eux, leurs renvois intérieurs. */
-const aplatir = (renvois: readonly RenvoiDePiece[]): RenvoiDePiece[] => renvois.flatMap((renvoi) => [renvoi, ...aplatir(renvoi.pieces)]);
 
 /** Les pertes d'une occurrence publiée, à son chemin. */
 function pertesDuRenvoi(

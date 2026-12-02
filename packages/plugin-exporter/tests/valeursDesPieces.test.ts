@@ -85,7 +85,7 @@ test('une prop de la pièce exposée sur l’hôte passe à la variante de la pi
     assert.ok(cellule.propertyBindings.includes(passee.liaisonDeLaPiece), 'la liaison citée est celle de la variante de la pièce');
     assert.equal(passee.liaisonDeLaPiece.nodeId, 'texte-0', 'la variante cite le calque du maître');
     assert.equal(passee.nodeId, idDeCopie(passee.renvoi.nodeId, 'texte-0'), 'l’identifiant joint reprend celui de l’occurrence');
-    assert.equal(passee.nodeId, passee.liaison.nodeId, 'et redonne l’identifiant exact que la 14.0 publie');
+    assert.equal(passee.nodeId, passee.liaison.nodeId, 'et redonne l’identifiant exact de la liaison publiée');
     assert.ok(calqueDe(doc, passee.nodeId), 'le calque existe dans le document');
   }
   assert.deepEqual(passees.map(({ renvoi }) => renvoi.slotPath), [['cellule'], ['cellule-2'], ['cellule']]);
@@ -166,7 +166,7 @@ test('F8 : une prop de l’hôte qui masque un calque de la pièce garde sa liai
   // La valeur posée par l'hôte se lit sur son variant, et le renvoi ne porte que l'API de la pièce.
   assert.deepEqual(hote.appliedByVariant.get('v'), { visible: false });
   assert.deepEqual(valeursDe(interne, 'v'), { voir: false, motif: 'Gemme' });
-  assert.ok(contrat.variants.some((variant: any) => (variant.bindings ?? []).length > 0), 'la liaison reste publiée comme en 14.0');
+  assert.ok(contrat.variants.some((variant: any) => (variant.bindings ?? []).length > 0), 'la liaison de l’hôte reste publiée');
 });
 
 test('une visibilité surchargée sans propriété sur un calque de la pièce sort de la vue de l’occurrence : ni valeur, ni liaison, ni perte', async () => {
