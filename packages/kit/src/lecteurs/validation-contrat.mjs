@@ -826,11 +826,14 @@ function validerIcones(icons, slots, props, invalides) {
  * On vérifie aussi que le défaut d'un enum fait partie de ses valeurs : un
  * défaut hors liste rend le composant impossible à typer sans le trahir.
  */
-function validerProps(props, invalides) {
+function validerProps(props, invalides, booleensComplets = false) {
   for (const [nom, prop] of Object.entries(estObjet(props) ? props : {})) {
     if (!estObjet(prop) || typeof prop.type !== "string" || prop.type === "") {
       invalides.push(`props.${nom}.type`);
       continue;
+    }
+    if (booleensComplets && prop.type === "boolean" && typeof prop.default !== "boolean") {
+      invalides.push(`props.${nom}.default`);
     }
     if (prop.type !== "enum") continue;
     if (
@@ -1723,6 +1726,7 @@ function champsInvalidesDeLaFormeCanonique(contrat, contexte) {
     ["meta.contractVersion", estTexte],
     ["meta.exportedAt", estTexte],
     ["meta.figma", estObjet],
+    ...(contexte.pieces ? [["meta.figma.fileName", estTexte], ["meta.figma.nodeId", estTexte]] : []),
     ["meta.coverage", estObjet],
     ["viewStructures", estObjet],
     ["variantViews", estObjet],
@@ -2152,6 +2156,28 @@ function validerLesPieces(contrat, contexte) {
 
   // Point 9 : aucun cycle de pièces, et au plus 12 niveaux sur le chemin déplié de chaque variante de l'hôte.
   if (Object.keys(entrees).length > 0) {
+    const liens = new Map(Object.keys(entrees).map((cle) => [cle, new Set()]));
+    for (const { cleProprietaire, cle } of renvois) {
+      if (cleProprietaire && cle) liens.get(cleProprietaire)?.add(cle);
+    }
+    const terminees = new Set();
+    for (const depart of liens.keys()) {
+      const actives = new Set();
+      const pile = [[depart, false]];
+      while (pile.length > 0) {
+        const [cle, sortie] = pile.pop();
+        if (sortie) {
+          actives.delete(cle);
+          terminees.add(cle);
+        } else if (actives.has(cle)) {
+          refuser(9, `pieces.${cle}`);
+        } else if (!terminees.has(cle)) {
+          actives.add(cle);
+          pile.push([cle, true]);
+          for (const cible of liens.get(cle) ?? []) pile.push([cible, false]);
+        }
+      }
+    }
     for (const [index, variant] of (Array.isArray(contrat.variants) ? contrat.variants : []).entries()) {
       if (estObjet(variant) && refusDeLaPileDesPieces(contrat, variant)) refuser(9, `variants[${index}]`);
     }
@@ -2170,6 +2196,8 @@ function validerLesPieces(contrat, contexte) {
       }
     }
     if (!estTexte(renvoi.view) || !Object.hasOwn(vues, renvoi.view)) refuser(4, `${chemin}.view`);
+    validerTokensExacts(renvoi.tokens, `${chemin}.tokens`, invalides);
+    validerStrokesExacts(renvoi.strokes, `${chemin}.strokes`, invalides, true);
     for (const [cote, champ] of [["fills", "tokens"], ["strokes", "strokes"]]) {
       if (renvoi[champ] !== undefined && !estObjet(renvoi[champ])) {
         refuser(5, `${chemin}.${champ}`);
@@ -2508,7 +2536,13 @@ function lireLeContrat(contrat, grammaire, contexte) {
     }
   }
 
-  validerProps(lu?.props, invalides);
+  validerProps(lu?.props, invalides, Boolean(contexte.pieces));
+  if (contexte.pieces && estObjet(lu?.stateModel)) {
+    const etats = lu.stateModel;
+    if (!estTexte(etats.axis)) invalides.push("stateModel.axis");
+    if (!estObjet(etats.states)) invalides.push("stateModel.states");
+    if (!Array.isArray(etats.precedence) || !etats.precedence.every(estTexte)) invalides.push("stateModel.precedence");
+  }
   const capacites = {
     ...capacitesDuContrat(lu),
     pieces150: Boolean(contexte.pieces) && !contexte.entree,

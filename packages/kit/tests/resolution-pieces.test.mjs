@@ -159,6 +159,27 @@ test("une boucle de sources est refusée sans valeur inventée", () => {
   assert.equal(lecteur.resoudreSource(c, "visible").nonResolu, "cycle-de-sources");
 });
 
+test("une source vers un slot absent reste non résolue", () => {
+  const contrat = contratDeBase15();
+  contrat.props.visible.source.slotPath = ["absent"];
+  const resultat = lecteur.resoudreSource(contrat, "visible");
+  assert.equal(resultat.nonResolu, "source-absente");
+  assert.equal(resultat.parcours.length, 1);
+});
+
+test("une boucle de propriétaires autonomes arrête la résolution des sources", () => {
+  const a = contratDeBase15();
+  const b = contratDeBase15();
+  for (const [contrat, nom, cible] of [[a, "Alpha", "Beta"], [b, "Beta", "Alpha"]]) {
+    contrat.name = nom;
+    contrat.viewStructures.h.children = [{ slot: "autre", composes: cible }];
+    contrat.props.visible.source = { slotPath: ["autre"], component: cible, prop: "visible" };
+  }
+  const resultat = lecteur.resoudreSource(a, "visible", { Alpha: a, Beta: b });
+  assert.equal(resultat.nonResolu, "cycle-de-sources");
+  assert.deepEqual(resultat.parcours.map((saut) => saut.contrat.name), ["Alpha", "Beta"]);
+});
+
 test("la profondeur compte l'hôte et les cadres sur le chemin déplié", () => {
   const c = contratDeBase15();
   let slot = c.viewStructures.h.children[0];

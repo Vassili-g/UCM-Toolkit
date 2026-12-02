@@ -5,6 +5,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CONTRACT_VERSION } from "@ucm-kit/core/format";
+import { BASES_15 } from "./banc/contrats-15.mjs";
+import { valideurDeSchema } from "../src/lecteurs/schema-contrat.mjs";
 import {
   VERSION_CONTRAT_MAXIMALE,
   VERSION_CONTRAT_MINIMALE,
@@ -16,6 +18,67 @@ import {
 } from "../src/lecteurs/index.mjs";
 
 const racine = dirname(fileURLToPath(import.meta.url));
+
+test("la fenêtre lit 14.0 et 15.0 entre les refus ancien et recent", () => {
+  assert.deepEqual(["13.0", "14.0", "15.0", "16.0"].map((version) => verdictDeVersion(version)),
+    ["ancien", "ok", "ok", "recent"]);
+});
+
+test("la traçabilité Figma obligatoire manque au schéma et au lecteur 15.0", () => {
+  const schema = valideurDeSchema();
+  for (const champ of ["fileName", "nodeId"]) {
+    const contrat = BASES_15.base();
+    delete contrat.meta.figma[champ];
+    assert.equal(schema(contrat), false, champ);
+    assert.ok(champsInvalidesDuContrat(contrat).includes(`meta.figma.${champ}`), champ);
+  }
+});
+
+test("la couleur obligatoire d'un contour de renvoi manque au schéma et au lecteur", () => {
+  const contrat = BASES_15.riche();
+  delete contrat.variants[0].pieces[0].strokes.border.color;
+  assert.equal(valideurDeSchema()(contrat), false);
+  assert.ok(champsInvalidesDuContrat(contrat).includes("variants[0].pieces[0].strokes.border"));
+});
+
+test("les peintures d'un renvoi ont la même forme que celles d'une variante", () => {
+  for (const [champ, cle, valeur] of [
+    ["tokens", "background", "rouge"],
+    ["strokes", "border", { color: "rouge" }],
+    ["strokes", "border", { color: "{c.border}", width: "2px" }],
+  ]) {
+    const contrat = BASES_15.riche();
+    contrat.variants[0].pieces[0][champ][cle] = valeur;
+    assert.ok(champsInvalidesDuContrat(contrat).includes(`variants[0].pieces[0].${champ}.${cle}`));
+  }
+});
+
+test("le défaut obligatoire d'un booléen manque au schéma et au lecteur 15.0", () => {
+  const schema = valideurDeSchema();
+  for (const dansPiece of [false, true]) {
+    const contrat = BASES_15.base();
+    const proprietaire = dansPiece ? contrat.pieces.Volet : contrat;
+    delete proprietaire.props.visible.default;
+    assert.equal(schema(contrat), false);
+    const prefixe = dansPiece ? "pieces.Volet." : "";
+    assert.ok(champsInvalidesDuContrat(contrat).includes(`${prefixe}props.visible.default`));
+  }
+});
+
+test("les champs obligatoires du modèle d'états manquent au schéma et au lecteur", () => {
+  const schema = valideurDeSchema();
+  for (const dansPiece of [false, true]) {
+    for (const champ of ["axis", "states", "precedence"]) {
+      const contrat = BASES_15.riche();
+      const proprietaire = dansPiece ? contrat.pieces.Segment : contrat;
+      if (!dansPiece) proprietaire.stateModel = structuredClone(contrat.pieces.Segment.stateModel);
+      delete proprietaire.stateModel[champ];
+      assert.equal(schema(contrat), false, champ);
+      const prefixe = dansPiece ? "pieces.Segment." : "";
+      assert.ok(champsInvalidesDuContrat(contrat).includes(`${prefixe}stateModel.${champ}`), `${prefixe}${champ}`);
+    }
+  }
+});
 
 /** Les contrats figés de la version précédente, tels qu'ils ont été fusionnés. */
 function contratsPrecedents() {

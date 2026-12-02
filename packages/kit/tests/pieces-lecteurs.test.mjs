@@ -187,3 +187,14 @@ test("le lecteur de schéma sert la 15.0 par défaut et nomme sa version, et ref
   assert.equal(valider(contratRiche15()), true, JSON.stringify(valider.errors));
   for (const lire of [lireLeSchema, versionDuSchema, valideurDeSchema]) assert.throws(() => lire("99.0"));
 });
+
+test("une version de schéma absente rend une erreur sans chemin du disque", () => {
+  for (const version of ["14.0", "99.0"]) {
+    for (const lire of [lireLeSchema, versionDuSchema, valideurDeSchema]) {
+      assert.throws(() => lire(version), {
+        name: "Error",
+        message: `Version de schéma inconnue : ${version}`,
+      });
+    }
+  }
+});
