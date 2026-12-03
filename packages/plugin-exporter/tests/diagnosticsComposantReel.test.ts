@@ -390,11 +390,19 @@ async function exporterLeScenario(leGlyphe: Glyphe = 'sans-regles') {
 test('le scénario du composant réel passe les lois, et seules les familles corrigées se taisent', async () => {
   const { resultat, contrat, comptes } = await exporterLeScenario();
 
-  // Le plugin, `meta.diagnostics` et la demande de fusion lisent la même liste pour l'hôte. Une perte regroupée du contrat ajoute
-  // « Dans N variantes. » à la ligne de l'interface (§2.11 de la forme 15.0), et chaque pièce publie les siennes à son adresse.
-  const diagnostics = contrat.meta.diagnostics as Array<{ message: string; contractPath?: string }>;
-  const deLHote = diagnostics.filter(({ contractPath }) => !(contractPath ?? '').startsWith('pieces.'));
-  assert.deepEqual(deLHote.map(({ message }) => message.replace(/ Dans \d+ variantes\.$/, '')), resultat.warnings);
+  // Le contrat adresse les pertes des renvois et reformule celles qui nomment une propriété API. Les autres constats de l'hôte
+  // gardent le texte de l'interface, avec le seul suffixe de regroupement (§2.11).
+  const diagnostics = contrat.meta.diagnostics as Array<{ message: string; contractPath?: string; figma?: { property?: string } }>;
+  const deLHote = diagnostics.filter(({ contractPath }) => !(contractPath ?? '').startsWith('pieces.') && !(contractPath ?? '').includes('.pieces['));
+  const libres = resultat.warnings.filter(message => {
+    const point = resultat.parties.get(message);
+    return !point?.propriete && point?.styleDEffetsSansCouleur === undefined;
+  });
+  assert.deepEqual(deLHote.filter(d => !d.figma?.property).map(({ message }) => message.replace(/ Dans \d+ variantes\.$/, '')), libres);
+  for (const message of resultat.warnings) {
+    const propriete = resultat.parties.get(message)?.propriete;
+    if (propriete) assert.ok(diagnostics.some(d => d.figma?.property === propriete), message);
+  }
   assert.ok(diagnostics.some(({ contractPath }) => (contractPath ?? '').startsWith('pieces.Overlay')), 'le composant interne publie ses pertes à son adresse');
   for (const [famille, lignes] of Object.entries(comptes) as Array<[Famille, number]>) {
     if (CORRIGEES.has(famille)) {

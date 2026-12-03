@@ -660,7 +660,7 @@ test('extractLayout relie un label masquable à la prop qui le cache', async () 
   ]);
 });
 
-test('extractLayout remonte une visibilité imbriquée quand elle contrôle tout le slot', async () => {
+test('extractLayout laisse une visibilité intérieure sur son seul enfant', async () => {
   const texte = {
     type: 'TEXT',
     id: 'title',
@@ -690,8 +690,9 @@ test('extractLayout remonte une visibilité imbriquée quand elle contrôle tout
 
   const layout = await extractLayout(racine, resolverFor({}), []);
 
-  assert.equal(layout.children[0].visibilityProp, 'title');
-  assert.equal(layout.children[0].optional, true);
+  assert.equal(layout.children[0].visibilityProp, undefined);
+  assert.equal(layout.children[0].optional, undefined);
+  assert.equal(layout.children[0].children?.[0].visibilityProp, 'title');
 });
 
 test('extractLayout cible un descendant sans masquer tout son slot', async () => {
@@ -1348,7 +1349,9 @@ test('un slot masquable conserve les visibilités portées plus bas', () => {
   (titre as { parent?: unknown }).parent = contenu;
 
   const sansVisibiliteDeSlot = nestedSlotVisibility(contenu, new Map());
-  assert.equal(sansVisibiliteDeSlot.visibilityProp, 'title');
+  assert.deepEqual(sansVisibiliteDeSlot.visibilityTargets, [
+    { visibilityProp: 'title', figmaPath: ['Titre'] },
+  ]);
 
   const avecVisibiliteDeSlot = nestedSlotVisibility(contenu, new Map(), true);
   assert.equal(avecVisibiliteDeSlot.visibilityProp, undefined);

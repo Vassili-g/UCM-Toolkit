@@ -16,11 +16,15 @@ Le modèle de vérité ne connaît pas le format. Il décrit un composant comme 
 2. Le double de Figma rend ce composant lisible par le moteur.
 3. Le moteur exporte le contrat. Les lois de `packages/plugin-exporter/tests/lois.ts` et la validation du kit s'appliquent à la sortie.
 4. Pour chaque variant de l'hôte, chaque occurrence et chaque combinaison atteignable (axes exposés, état de la pièce), le kit résout la vue par `variant-views.mjs`.
-5. Le comparateur ramène la vue résolue et le rendu du modèle de vérité à un même rendu normalisé. Il porte, par identité de calque, les couleurs et contours par token, la visibilité, le texte, le composant placé, la boîte effective (taille, bornes, rotation, opacité), le flux intérieur, les styles typographiques et les effets représentés.
+5. Le comparateur ramène la vue résolue et le rendu du modèle de vérité à un même rendu normalisé. Il porte, par identité de calque, les couleurs et contours par token, la visibilité, le texte, le composant placé, la boîte effective (taille, bornes, rotation, opacité), le flux intérieur, les styles typographiques, les effets représentés et l'ordre des enfants.
 6. Un écart fait échouer l'épreuve, sauf si une perte prévue au §2.11 ou au §2.14 de la forme le couvre par son chemin et son objet. Les deux seules pertes de résolution d'état admises sont la sélection non unique et l'appariement ambigu (§2.12).
 7. Les constats du dessin que le modèle connaît se vérifient contre le contrat (§2.13, dernier paragraphe). Un mode forcé efficace et un `SLOT` de pièce rempli ont chacun leur perte. Une instance exposée a sa prop complète et sa `source` dans l'API, et reçoit la perte L6 seulement si l'exposition est partielle. Une valeur préférée d'échange exposé qui désigne une pièce reçoit sa perte ; une pièce posée par échange reçoit un renvoi.
 
 Une épreuve qui échoue se réduit au plus petit composant qui échoue encore, comme dans le générateur d'Architect (`reduction.ts`).
+
+Le banc juge aussi les définitions de propriétés de chaque propriétaire et le rendu de leurs arguments admis. Il vérifie les catalogues atteints, leur déduplication et la conservation du rendu après l'élision interruptible. Les pauses de cette élision ne donnent aucun contrat intermédiaire. Les valeurs d'échantillon et les modèles d'états se comparent au dessin pour l'hôte et chaque pièce. Ces juges vivent dans `packages/plugin-exporter/tests/aides/qualiteDesProps.ts`, `elisionDuBanc.ts` et `echantillonsEtEtats.ts`. Les lois de catalogues restent dans `packages/plugin-exporter/tests/lois.ts`.
+
+`packages/plugin-exporter/tests/couvertureEnActe.test.ts` exerce les propriétés isolables sur l'hôte, une occurrence et une variante non posée. Une valeur conserve son champ portable ou reçoit une perte à son adresse. Les relations entre propriétaires passent par les juges des props et des renvois. Le test nomme séparément les propriétés dont le double ou la forme ne tranche pas encore l'épreuve.
 
 ## Les cinq pièces du banc
 

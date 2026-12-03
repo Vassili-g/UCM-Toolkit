@@ -37,7 +37,7 @@ import {
 } from './nodeBindings';
 import { normalizePropKey } from './parsers';
 import { isIconLayer } from './slotNames';
-import { composedSlotDependencies, nestedSlotVisibility, soleSlotDependency } from './slotRelations';
+import { composedSlotDependencies, nestedSlotVisibility } from './slotRelations';
 import {
   calqueDeDessinANommer,
   depthLimitWarning,
@@ -576,26 +576,7 @@ async function describeNode(
 
   // ---- Visibilités -------------------------------------------------------
   const directVisibility = champDuNoeud<SceneNode['componentPropertyReferences']>(child, 'componentPropertyReferences')?.visible;
-  // Une dépendance ne prête sa visibilité au slot que si elle en est l'unique
-  // contenu : sinon la retenir masquerait aussi ce que le cadre range à côté
-  // (autres dépendances, textes, dessins), qui gardent leur propre visibilité.
-  const soleDependency = soleSlotDependency(child, composed);
-  const dependencyVisibility = soleDependency?.visibilityProp;
-  if (directVisibility) {
-    for (const dependency of soleDependency ? [soleDependency] : []) {
-      if (!dependency.visibilityProp) continue;
-      if (normalizePropKey(directVisibility) === dependency.visibilityProp) continue;
-      pousserLocalise(warnings, 'Layer', child, {
-        famille: 'proprietes',
-        manque: `sa visibilité et celle du composant « ${dependency.component} » qu'il `
-          + `contient dépendent de deux propriétés de composant différentes.`,
-        impact: `Le contrat ne publie que celle du layer : celle de « ${dependency.component} » `
-          + `manquera au développeur.`,
-        action: `Utilisez la même propriété de composant pour les deux, puis réexportez.`,
-      });
-    }
-  }
-  const slotIsOptional = Boolean(directVisibility || dependencyVisibility);
+  const slotIsOptional = Boolean(directVisibility);
   // Les visibilités portées plus bas appartiennent aux enfants publiés, qui les
   // décrivent à leur place exacte. Les laisser aussi dans `visibilityTargets`
   // leur donnerait deux propriétaires.
@@ -605,9 +586,7 @@ async function describeNode(
   const nestedVisibility = estUneDependance
     ? {}
     : nestedSlotVisibility(child, composed, slotIsOptional, representedTargets);
-  const visibilityReference = directVisibility
-    ? normalizePropKey(directVisibility)
-    : dependencyVisibility ?? nestedVisibility.visibilityProp;
+  const visibilityReference = directVisibility ? normalizePropKey(directVisibility) : undefined;
   if (visibilityReference && visibilityReference !== parentVisibilityProp) {
     entry.visibilityProp = visibilityReference;
     entry.optional = true;

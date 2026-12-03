@@ -44,43 +44,6 @@ export function* composedSlotDependenciesParEtapes(child: SceneNode, composed: C
 }
 
 /**
- * La dépendance qui est l'unique contenu du slot, ou `undefined`.
- *
- * Seule une dépendance qui occupe tout le cadre peut lui prêter sa visibilité :
- * tout autre calque rendable (texte, forme, seconde dépendance) lui appartient
- * et ne disparaît pas avec elle. Le slot qui est l'instance elle-même la
- * possède.
- */
-export function soleSlotDependency(
-  child: SceneNode,
-  composed: ComposedInstances,
-): ComposedDependency | undefined {
-  const direct = composed.get(child.id);
-  if (direct && !estUnArret(composed, child.id)) return direct;
-  const dependencies = composedSlotDependencies(child, composed);
-  if (dependencies.length !== 1) return undefined;
-  const nodes = getAllNodes(child, [], composed);
-  const instance = nodes.find((node) => node !== child && composed.get(node.id) === dependencies[0]);
-  if (!instance) return undefined;
-  return occupeToutLeSlot(child, nodes, instance) ? dependencies[0] : undefined;
-}
-
-/** Vrai si `node` appartient au sous-arbre de `ancestor`, racine comprise. */
-function belongsTo(node: SceneNode, ancestor: SceneNode): boolean {
-  let current: BaseNode | null | undefined = node;
-  while (current) {
-    if (current === ancestor) return true;
-    current = champDuNoeud<BaseNode | null>(current, 'parent');
-  }
-  return false;
-}
-
-/** Vrai si `cible` est le seul contenu du slot : chaque autre calque du slot est sous elle ou au-dessus d'elle. */
-function occupeToutLeSlot(child: SceneNode, nodes: readonly SceneNode[], cible: SceneNode): boolean {
-  return nodes.filter((node) => node !== child).every((node) => belongsTo(node, cible) || belongsTo(cible, node));
-}
-
-/**
  * Chemin de calques Figma relatif à une racine, cible comprise.
  *
  * Unique autorité : `visibilityTargets` s'en sert pour situer une visibilité
@@ -101,26 +64,14 @@ export function figmaPath(node: SceneNode, root: SceneNode): string[] {
 /**
  * Décrit les visibilités imbriquées sans élargir leur portée.
  *
- * Une cible unique qui contrôle tout le contenu rend le slot optionnel. Dès
- * qu'un autre élément rendable subsiste, chaque cible garde son chemin propre.
- *
- * `slotIsOptional` dit que le slot porte déjà sa propre visibilité. Aucune
- * cible ne peut alors être promue : la prop du slot resterait prioritaire et la
- * promotion ne ferait que masquer la seconde. Les cibles sont malgré tout
- * décrites : un slot masquable qui contient une sous-partie masquable expose
- * bien deux props, et n'en taire aucune est la règle.
- *
- * `representedTargets` contient les nodes qu'un enfant publié décrit déjà. Ils
- * sont retirés de `visibilityTargets` (un même fait n'a jamais deux
- * propriétaires) mais pas du test de promotion : une cible unique qui
- * contrôle tout le contenu rend bien le slot entier optionnel, et l'oublier
- * ferait rendre un cadre vide autour d'un enfant masqué. C'est l'enfant qui se
- * tait alors, par le `parentVisibilityProp` que l'extraction lui passe.
+ * Une liaison masque son calque, jamais son enveloppe, qui garde sa place dans
+ * le flux (FORMAT.md, §1). Les enfants publiés portent déjà leurs liaisons ;
+ * seules les cibles sans slot propre restent dans `visibilityTargets`.
  */
 export function nestedSlotVisibility(
   child: SceneNode,
   composed: ComposedInstances,
-  slotIsOptional = false,
+  _slotIsOptional = false,
   representedTargets: ReadonlySet<string> = new Set(),
 ): { visibilityProp?: string; visibilityTargets?: VisibilityTarget[] } {
   const nodes = getAllNodes(child, [], composed);
@@ -131,19 +82,6 @@ export function nestedSlotVisibility(
       && Boolean(champDuNoeud<SceneNode['componentPropertyReferences']>(node, 'componentPropertyReferences')?.visible),
   );
   if (targets.length === 0) return {};
-
-  if (targets.length === 1 && !slotIsOptional) {
-    const target = targets[0];
-    // Une instance composée reste un contenu visible du slot, même si son
-    // propre sous-arbre est élagué. L'ignorer ferait croire qu'un autre
-    // descendant contrôle à lui seul la visibilité du slot entier.
-    const controlsWholeSlot = occupeToutLeSlot(child, nodes, target);
-    if (controlsWholeSlot) {
-      return {
-        visibilityProp: normalizePropKey(champDuNoeud<SceneNode['componentPropertyReferences']>(target, 'componentPropertyReferences')!.visible!),
-      };
-    }
-  }
 
   // Les cibles qu'un enfant publié porte déjà à sa place exacte sortent d'ici.
   const restantes = targets.filter((target) => !representedTargets.has(target.id));

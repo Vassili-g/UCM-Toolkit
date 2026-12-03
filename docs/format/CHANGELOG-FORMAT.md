@@ -312,6 +312,12 @@ dimensions se lisent dans la vue exacte de chaque variante.
    pour un hôte à pièces. Un `contractPath` égal à `variants` ou à
    `pieces.<P>.variants` vise toutes les variantes dont la vue contient le
    `slotPath` de la perte.
+5. **Une visibilité liée à un descendant reste sur ce descendant.** Classe 3 :
+   un cadre qui enveloppe une seule dépendance ou un seul calque masquable ne
+   publie plus leur `visibilityProp` ni `optional`. L'enfant les porte, et le
+   cadre garde sa place dans le flux quand l'enfant est masqué, comme dans
+   Figma. Au réexport, le slot `action` de l'Alert perd `optional`, et
+   l'instance `button` qu'il contient le porte.
 
 Au réexport, `meta.diagnostics` porte en plus des pertes de la 14.0 :
 
@@ -327,6 +333,11 @@ Au réexport, `meta.diagnostics` porte en plus des pertes de la 14.0 :
   `animations`, `manualKeyframeTracks`, `timelines`, `reactions`,
   `numberOfFixedChildren` ;
 - le `SLOT` d'une pièce que l'hôte remplit dans une occurrence ;
+- les réglages sans champ que FORMAT.md liste sous « Ce que Figma porte et
+  qu'aucun champ du schéma n'écrit » : masque, découpage désactivé, ordre de
+  peinture, géométrie d'un tracé, arc, lien de texte, pistes et placement
+  automatiques d'une grille, proportions imposées, chacun nommé par sa
+  propriété ;
 - les pertes d'une pièce, rangées à l'adresse de la pièce.
 
 La couleur d'aperçu d'une pièce ne se publie pas : seule l'occurrence qui la

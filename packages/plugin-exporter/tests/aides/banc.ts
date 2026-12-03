@@ -14,6 +14,9 @@ import type { DocumentGenere } from '../../../plugin-socle/tests/generateur/type
 import { renduAttendu, variantsDeLHote } from '../../../plugin-socle/tests/generateur/verite';
 import { exporterLeDocument } from './documentDuBanc';
 import { ecartsDesConstatsDuDessin } from '../lois';
+import { ecartsDesArguments, ecartsDesDefinitions } from './qualiteDesProps';
+import { verifierLElision } from './elisionDuBanc';
+import { ecartsDesEchantillonsEtEtats } from './echantillonsEtEtats';
 
 /** Les écarts non couverts d'un document : chaque variant de l'hôte, rendu attendu contre rendu lu dans le contrat exporté. */
 export async function ecartsDuDocument(doc: DocumentGenere): Promise<Ecart[]> {
@@ -24,7 +27,10 @@ export async function ecartsDuDocument(doc: DocumentGenere): Promise<Ecart[]> {
 /** Le jugement d'une sortie, séparé de l'acquisition pour éprouver les constats avant la publication 15.0. */
 export function ecartsDeLaSortie(doc: DocumentGenere, contrat: any): Ecart[] {
   const pertes = contrat.meta?.diagnostics ?? [];
+  verifierLElision(contrat);
   const ecarts: Ecart[] = ecartsDesConstatsDuDessin(doc, contrat);
+  ecarts.push(...ecartsDesEchantillonsEtEtats(doc, contrat));
+  if (aUnePieceInterne(doc)) ecarts.push(...ecartsDesDefinitions(doc, contrat), ...ecartsDesArguments(doc, contrat));
   const publies = variantsDuContrat(contrat);
   for (const variant of variantsDeLHote(doc)) {
     if (!publies.includes(variant)) {

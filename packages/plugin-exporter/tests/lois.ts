@@ -25,11 +25,11 @@ import { createRequire } from 'node:module';
 import Ajv from 'ajv';
 import { champsInvalidesDuContrat, refusDesPieces, resoudreVueDuVariant, verdictDeVersion } from '@ucm-kit/core/lecteurs';
 import { joindreNodeIds } from '@ucm-kit/core/lecteurs/navigateur';
-import { estProtege } from 'ucm-plugin-socle/src/composant/contract/elideNeutrals';
 import { serializeJson } from 'ucm-plugin-socle/src/composant/contract/serializeJson';
 import { constatsNonCouverts } from './aides/constatsDuDessin';
 import type { DocumentGenere } from '../../plugin-socle/tests/generateur/types';
 import type { Ecart } from '../../plugin-socle/tests/generateur/comparateur';
+import { egaux } from '../../plugin-socle/tests/generateur/rendu';
 
 /** Chaque entrée des registres désigne un message conservé par l'analyse. */
 export function verifierLesRegistresDesConstats(interne: {
@@ -51,6 +51,7 @@ export function ecartsDesConstatsDuDessin(doc: DocumentGenere, contrat: Contrat)
   // Les lois des pièces jugent la sortie du banc comme celle des tests : une loi qui lève devient un écart que la réduction sait suivre.
   try {
     verifierLesLoisDesPieces(contrat, 'sortie du banc');
+    verifierLaFactorisation(contrat, 'sortie du banc');
   } catch (erreur) {
     if (!(erreur instanceof assert.AssertionError)) throw erreur;
     constats.push({ variant: 'contrat', identite: 'loi des pièces', champ: 'calque', attendu: 'loi tenue', lu: String(erreur.message).split('\n')[0].slice(0, 200), normatif: true });
@@ -259,28 +260,31 @@ function lesAdressesDesignentUnCalqueReel(c: Contrat, ou: string): void {
   }
 }
 
-/**
- * Aucune valeur neutre écrite, hors des entrées que l'élision protège.
- *
- * La liste des exceptions ne se recopie pas ici : `ENTREES_PROTEGEES` en est
- * l'unique autorité, et la loi interroge `estProtege` sur le chemin du moment.
- * Un ensemble de noms de clés, tenu à côté, autorisait le vide partout où l'un
- * de ces noms apparaissait, y compris là où l'élision, elle, le retire.
- *
- * Le chemin se transporte en segments, pour la raison qui vaut dans
- * `elideNeutrals` : une clé de couleur porte un point. Les index de tableau ne
- * situent que l'échec, et n'entrent pas dans le chemin interrogé, aucun motif
- * protégé n'en citant.
- */
+/** Une adresse vide vise la racine ; une clé de dictionnaire peut déclarer une donnée vide (FORME-CONTRAT-15, §2). */
+function leVidePorteUneInformation(chemin: readonly string[]): boolean {
+  const propre = chemin[0] === 'pieces' ? chemin.slice(2) : chemin;
+  if (propre.length === 3 && propre[0] === 'stateModel' && propre[1] === 'states') return true;
+  if (propre.length === 3 && propre[0] === 'figmaVariantLabels' && propre[1] === 'values') return true;
+  if (chemin.length === 3 && chemin[0] === 'meta' && chemin[1] === 'diagnostics' && chemin[2] === 'slotPath') return true;
+  const catalogue = chemin[0];
+  const partiesSansDonnee = Object.entries(CATALOGUE).filter(([partie]) => partie !== 'structure').map(([, nom]) => nom);
+  if (chemin.length === 2 && [...partiesSansDonnee, 'samples'].includes(catalogue)) return true;
+  if (catalogue === 'viewEffects' && chemin.length === 3 && chemin[2] === 'slotPath') return true;
+  return catalogue === 'viewPaintPlacements' && chemin.length === 4 && ['fills', 'strokes'].includes(chemin[2]);
+}
+
+/** Les silences facultatifs sont absents ; les entrées et les adresses dont la forme donne le sens restent. */
 function aucuneValeurNeutre(c: Contrat, ou: string): void {
   (function parcourir(valeur: unknown, segments: readonly string[], ou0: string) {
+    // FORMAT.md, §1 : une borne de SLOT déclarée sans limite porte null.
+    if (valeur === null && segments.at(-2) === 'settings' && ['minChildren', 'maxChildren'].includes(segments.at(-1)!)) return;
     assert.notEqual(valeur, null, `${ou} : null publié à ${ou0}`);
     if (Array.isArray(valeur)) {
-      assert.ok(valeur.length > 0 || estProtege(segments), `${ou} : [] publié à ${ou0}`);
+      assert.ok(valeur.length > 0 || leVidePorteUneInformation(segments), `${ou} : [] publié à ${ou0}`);
       valeur.forEach((enfant, i) => parcourir(enfant, segments, `${ou0}[${i}]`));
     } else if (valeur && typeof valeur === 'object') {
       const entrees = Object.entries(valeur);
-      assert.ok(entrees.length > 0 || estProtege(segments), `${ou} : {} publié à ${ou0}`);
+      assert.ok(entrees.length > 0 || leVidePorteUneInformation(segments), `${ou} : {} publié à ${ou0}`);
       for (const [cle, enfant] of entrees) {
         parcourir(enfant, [...segments, cle], `${ou0}.${cle}`);
       }
@@ -702,6 +706,55 @@ export function verifierLesLoisDesPieces(contrat: Contrat, ou: string): void {
   laBoiteDuSlotFaitAutorite(contrat, ou);
   lesPertesDesPiecesDesignentUnObjetReel(contrat, ou);
   assert.deepEqual(refusDesPieces(contrat), [], `${ou} : le kit refuse ce contrat 15.0`);
+}
+
+/** Tous les catalogues partagent par égalité stricte, ordre des clés ignoré, sur l'hôte et les pièces ensemble. */
+export function verifierLaFactorisation(c: Contrat, ou: string): void {
+  const contrat = c as Json;
+  const noms = ['variantViews', ...Object.values(CATALOGUE), 'propertyBindingDefinitions', 'samples', 'textStyles', 'effectStyles'];
+  const atteintes = new Map(noms.map(nom => [nom, new Set<string>()]));
+  const atteindre = (nom: string, cle: unknown) => {
+    if (cle === undefined) return;
+    assert.equal(typeof cle, 'string', `${ou} : ${nom} attend une clé`);
+    assert.ok(porte(contrat[nom], cle as string), `${ou} : ${nom}.${cle} ne se résout pas`);
+    atteintes.get(nom)!.add(cle as string);
+  };
+  const porteur = (v: Json) => {
+    atteindre('variantViews', v.view);
+    atteindre('samples', v.sample);
+    for (const b of v.bindings ?? []) atteindre('propertyBindingDefinitions', b.definition);
+    for (const r of v.pieces ?? []) porteur(r);
+  };
+  for (const p of [contrat, ...Object.values<Json>(contrat.pieces ?? {})]) {
+    atteindre('viewStructures', p.structure?.view);
+    for (const v of p.variants ?? []) porteur(v);
+  }
+  for (const cle of atteintes.get('variantViews')!) {
+    const vue = contrat.variantViews[cle];
+    for (const [partie, catalogue] of Object.entries(CATALOGUE)) atteindre(catalogue, vue[partie]);
+  }
+  for (const [catalogue, styles] of [['viewTypographies', 'textStyles'], ['viewEffects', 'effectStyles']]) {
+    for (const cle of atteintes.get(catalogue)!) for (const usage of contrat[catalogue][cle]) atteindre(styles, usage.style);
+  }
+  for (const nom of noms) {
+    const precedents: [string, unknown][] = [];
+    for (const [cle, valeur] of Object.entries(contrat[nom] ?? {})) {
+      assert.ok(atteintes.get(nom)!.has(cle), `${ou} : ${nom}.${cle} inutilisé`);
+      const doublon = precedents.find(([, v]) => egaux(v, valeur));
+      assert.ok(!doublon, `${ou} : ${nom}.${cle} identique à ${doublon?.[0]}`);
+      precedents.push([cle, valeur]);
+    }
+  }
+  aucuneValeurNeutre(c, ou);
+  for (const [cle, arbre] of Object.entries<Json>(contrat.viewStructures ?? {})) {
+    const visiter = (slot: Json) => {
+      for (const [champ, defaut] of [['columnSpan', 1], ['rowSpan', 1], ['rotation', '0deg'], ['wrap', false], ['optional', false], ['flexGrow', 0]] as const) {
+        assert.notEqual(slot[champ], defaut, `${ou} : viewStructures.${cle}.${champ} répète son défaut`);
+      }
+      for (const enfant of slot.children ?? []) visiter(enfant);
+    };
+    visiter(arbre);
+  }
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
 

@@ -44,6 +44,11 @@ const FICHIERS = [
 ];
 
 const EXCEPTIONS: readonly Exception[] = [
+  // Noms API dans les critères du relevé et dans sa comparaison au maître, jamais des libellés affichés.
+  { fichier: 'src/composant/contract/unsupportedProperties.ts', entree: 'propriete', mot: 'vectorPaths' },
+  { fichier: 'src/composant/contract/unsupportedProperties.ts', entree: 'propriete', mot: 'TEXT_PATH' },
+  { fichier: 'src/composant/contract/unsupportedProperties.ts', entree: '?', mot: 'layoutGrids' },
+  { fichier: 'src/composant/contract/unsupportedProperties.ts', entree: '?', mot: 'textPathStartData' },
   // Champ de lecture, clé de diagnostic ou type de nœud de l’API, jamais un libellé affiché.
   {"fichier":"src/composant/analyse/proprietesEtEtats.ts","entree":"entrees","mot":"componentPropertyDefinitions"},
   // Champ de lecture, clé de diagnostic ou type de nœud de l’API, jamais un libellé affiché.

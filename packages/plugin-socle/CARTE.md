@@ -21,6 +21,13 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 - tests/generateur/dessinsLaboratoires.ts : dessins inventés des 45 cas, 30 assemblages et 22 attentes manuscrites, sans contrat en entrée
 - tests/generateur/casLaboratoires.ts : registre réutilisable des scénarios, preuves du dessin et attentes de la forme, comptées « attendu en 15.0 » ou refusées ; A05 garde l'impossibilité de dessin d'une boucle dans Figma
 - tests/casDesLaboratoires.test.ts : assertions propres aux 97 scénarios, identifiants des 45 cas comparés au kit, régression de la racine remplacée par `echanger`
+- tests/identitesDuGenerateur.test.ts : unicité des identifiants des deux occurrences d'une pièce exposée
+- tests/elisionDesPieces.test.ts : états sans sélecteur et bornes de SLOT déclarées sans limite, hôte et pièces
+- tests/enfantsDuGroupeDeTransformation.test.ts : recherches de TRANSFORM_GROUP et publication de son enfant dessiné
+- tests/visibiliteDeLEnfant.test.ts : visibilité native du dessin sans promotion à son enveloppe
+- tests/espacementDesLignesAutomatique.test.ts : perte de répartition automatique avec deux gaps synchronisés
+- tests/nomsApiDesPertes.test.ts : noms API des pertes de masque et de fusion
+- tests/pertesDesReglagesVisuels.test.ts : relevé des propriétés omises, perte propre à une occurrence et absence de doublon à sa racine
 
 ## build/
 - inline-ui.cjs : du bundle et des feuilles de style à un HTML autonome
@@ -61,7 +68,7 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 - publication.ts : `publierLeContrat`, qui écrit le contrat 15.0 d'`assemblerEn15` depuis le résultat interne, le sérialise et rend le `ComponentExport`
 - componentTree.ts : axes, matrice et faits des instances imbriquées ; `releverLesFaitsDUnImbrique` relève les `FaitsDImbrique` d'une instance, et la sorte se décide par `sorteDeLImbrique` du kit (loi : `tests/imbriquesParLeKit.test.ts`)
 - compactVariants.ts : catalogue par partie de vue, et liaisons exactes ; les tables se passent en paramètre, un propriétaire à la fois, et `finirLaCompaction` hisse `nodeSuffix` sur toutes les occurrences
-- elideNeutrals.ts : ce que le contrat n’écrit pas : null, {} et []
+- elideNeutrals.ts : retrait des silences facultatifs ; entrées et adresses vides porteuses de sens, bornes de SLOT déclarées sans limite
 - serializeJson.ts : une entrée par ligne, sur deux niveaux
 - layoutNodes.ts : élection du node de layout, une fois par variant
 - exportableNodes.ts : parcours de l'arbre, hors dépendances composées ; `avecArretAuxPieces` rend le relevé où chaque pièce arrête le parcours de l'hôte, `sansLArretDe` celui qui décrit l'occurrence d'une pièce depuis sa racine, `avecLeContenuCoupe` celui qui retire le contenu des `SLOT` que l'hôte remplit
@@ -75,7 +82,7 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 - colorKeys.ts : clé d'une couleur dans la feuille d'un variant, décidée par entrée (hôte ou pièce) (`clesDesFeuilles`), et rôle de chaque clé
 - structureTree.ts : qui est un conteneur, qui est une feuille
 - textRendering.ts : propriétés de texte sans variable, en CSS
-- unsupportedProperties.ts : `REGISTRE_DES_PERTES`, textes communs du panneau et des pertes de contour, de transformation et de grille ; ce qu'un calque publié porte et que le schéma ignore ; miroir, cisaillement, `scaleFactor`, contrainte `scale`, `TEXT_PATH`, `TRANSFORM_GROUP` ; `grillesDesContraintes`, critère commun des contraintes relatives aux colonnes ou rangées de `layoutGrids` ; `donnees3dEtTemporellesNonPortees`, critère commun des données 3D, Motion et de prototype, lecture refusée comprise, `reactions` neutres quand elles changent seulement de variante dans le même jeu
+- unsupportedProperties.ts : `REGISTRE_DES_PERTES`, textes communs du panneau et des pertes ; ce qu'un calque publié porte et que le schéma ignore ; `reglagesVisuelsNonPortes`, relevé commun au panneau et aux écarts des occurrences ; miroir, cisaillement, `scaleFactor`, contrainte `scale`, `TEXT_PATH`, `TRANSFORM_GROUP` ; `grillesDesContraintes`, critère commun des contraintes relatives aux colonnes ou rangées de `layoutGrids` ; `donnees3dEtTemporellesNonPortees`, critère commun des données 3D, Motion et de prototype, lecture refusée comprise, `reactions` neutres quand elles changent seulement de variante dans le même jeu
 - localisation.ts : le Constat : où, quoi, impact et action, séparés ; `retirerLesConstatsAbsents` nettoie les registres après un filtre du canal
 - extract*.ts : structure, layout, tailles, tokens et règles ; `extractSlotTokens.ts` exporte `correspondancesDeLaDependance`, l'appariement par position des calques d'une dépendance et de leur contrepartie dans le maître placé (maître du nouveau composant après échange, sans descente sous un SLOT ni à nombre d'enfants différent), que `couleursDesDependances` et le relevé d'Architect appellent avec leurs lecteurs
 - flexLayout.ts : propriétés de flux et avertissements non portables
