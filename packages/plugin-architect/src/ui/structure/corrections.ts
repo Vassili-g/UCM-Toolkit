@@ -252,13 +252,26 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
     );
   }
 
+  /** La valeur en pixels que rend un chemin, en petite étiquette à sa droite, pour comparer l’avant et l’après. */
+  function valeurEnPixels(valeur: number | undefined): Node[] {
+    if (valeur === undefined) return [];
+    const etiquette = document.createElement('span');
+    etiquette.className = 'valeur-en-pixels';
+    etiquette.textContent = TEXTES.enPixels(valeur);
+    return [etiquette];
+  }
+
   function carteDeModes(carte: CarteDeModes): HTMLElement {
     const [ligne] = carte.lignes;
     const marques = segmentsQuiChangent(ligne.avant, ligne.apres);
     const corps = document.createElement('div');
     corps.append(
       creerColonnes(TEXTES.legendeAujourdhui, TEXTES.legendeApres),
-      creerLaLigne(ligne.id, ligne.avant, cheminAvecSegments(ligne.avant, marques, 'ancien'), cheminAvecSegments(ligne.apres, marques, 'nouveau')),
+      creerLaLigne(
+        ligne.id, ligne.avant,
+        [...cheminAvecSegments(ligne.avant, marques, 'ancien'), ...valeurEnPixels(ligne.valeurAvant)],
+        [...cheminAvecSegments(ligne.apres, marques, 'nouveau'), ...valeurEnPixels(ligne.valeurApres)],
+      ),
     );
     const action = document.createElement('span');
     action.className = 'bloc-phrase';

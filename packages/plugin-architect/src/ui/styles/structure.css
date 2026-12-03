@@ -311,3 +311,15 @@ button.bloc-bouton {
   color: var(--texte-second);
   font-size: 10px;
 }
+
+/* La valeur que rend un chemin d’alias, à sa droite, pour comparer l’avant et l’après. */
+.valeur-en-pixels {
+  margin-left: 6px;
+  padding: 0 4px;
+  border: 1px solid var(--bordure);
+  border-radius: 3px;
+  color: var(--texte-second);
+  font-family: var(--chasse-fixe);
+  font-size: var(--petit);
+  white-space: nowrap;
+}

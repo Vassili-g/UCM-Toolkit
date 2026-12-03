@@ -49,6 +49,8 @@ test('l’écran du mode Tokens range la correction en carte de modes qui vise l
   assert.equal(autres.length, 0);
   assert.equal(carte.cocheeParDefaut, true);
   assert.deepEqual([carte.lien, carte.groupe, carte.variable, carte.mode, carte.lignes[0].avant, carte.lignes[0].apres], [true, undefined, 'components/Tag/Size/gap', 'Light', 'Dimension/20', 'layout/Sizing/5']);
+  // Les deux valeurs en pixels s’affichent à droite des chemins, pour que le designer compare l’avant et l’après.
+  assert.deepEqual([carte.lignes[0].valeurAvant, carte.lignes[0].valeurApres], [20, 20]);
   const [aFaire, ...reste] = lireLesConstats(trouves, NOMS);
   assert.equal(reste.length, 0);
   assert.deepEqual(aFaire.phrase, [{ chemin: 'Tag/Size/height' }, ' vise ', { chemin: 'Dimension/20' }, ', de la collection ', { chemin: 'primitives' }, '.']);

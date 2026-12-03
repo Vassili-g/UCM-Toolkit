@@ -109,12 +109,17 @@ export function controlerLesAliasDesComposants(catalogue: CatalogueDeReference):
       const couche = collectionParCle(catalogue, cible.collection);
       if (!couche?.role || admises.includes(couche.role)) continue;
       const remplacant = remplacantDeLAlias(catalogue, variable, cible);
+      // Les valeurs en pixels de la primitive visée et du remplaçant : la carte les montre côte à côte pour que le designer les compare.
+      const valeurAvant = candidatDeLongueur(catalogue, cible).exacte;
+      const valeurApres = remplacant ? candidatDeLongueur(catalogue, remplacant).exacte : undefined;
       const id = `C20:${variable.cle}:${mode.id}:alias`;
       const constat: Constat = {
         id, code: 'C20', type: 'corriger', famille: 'liaisons', variants: [], layers: [],
         faits: {
           genre: 'alias-de-composant', token: variable.nom, cle: variable.cle, couche: couche.nom, admises: admises.join(','), cible: cible.nom, mode: mode.nom,
           ...(remplacant ? { remplacant: cheminDuRemplacant(catalogue, remplacant) } : {}),
+          ...(valeurAvant === undefined ? {} : { valeurAvant }),
+          ...(valeurApres === undefined ? {} : { valeurApres }),
         },
       };
       if (remplacant) {
