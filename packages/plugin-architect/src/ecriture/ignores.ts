@@ -8,8 +8,6 @@
  * question disparaît), ou `role-ucm:` suivi d'un rôle du thème (« Dans tout le
  * fichier » : C82 n'en cite plus aucune palette). Un fichier qui ne déclare pas UCM ne reçoit rien. Un
  * constat `limite` ne s'ignore pas : une limite de lecture ne se range pas.
- *
- * La séparation retire aussi des visibles le token inutilisé qu'une correction visible relie.
  */
 import type { Constat } from '@ucm-kit/core/controles';
 import { VARIABLES_DU_THEME, type VariableDuTheme } from '@ucm-kit/core/emplois';
@@ -70,16 +68,7 @@ export function separerLesIgnores(constats: readonly Constat[], cles: readonly s
     else if (rangees.has(cleDeLaProposition(constat.id))) visibles.push({ ...constat, correction: undefined, question: undefined });
     else visibles.push(constat);
   }
-  return { visibles: sansLesTokensQueRelieUneCorrection(visibles), ignores };
-}
-
-/**
- * Le token inutilisé (C32) qu'une correction visible relie ne se montre pas : la carte de la correction dit déjà l'oubli, depuis le
- * layer. La correction retirée par « Ne plus proposer », ou son constat ignoré, rend la carte du token.
- */
-function sansLesTokensQueRelieUneCorrection(visibles: Constat[]): Constat[] {
-  const relies = new Set(visibles.flatMap(({ correction }) => (correction?.sorte === 'liaison' ? [correction.apres.nom, ...(correction.apres.cle ? [`cle:${correction.apres.cle}`] : [])] : [])));
-  return visibles.filter(({ code, id, faits }) => !(code === 'C32' && faits.motif === 'inutilise' && (relies.has(`cle:${id.slice('C32:'.length)}`) || relies.has(String(faits.token)))));
+  return { visibles, ignores };
 }
 
 export type ResultatDIgnorer =

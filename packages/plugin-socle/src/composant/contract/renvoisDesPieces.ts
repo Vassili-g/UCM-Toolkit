@@ -247,11 +247,16 @@ export const sansI = (id: string): string => id.replace(/^I/, '');
 /** Les renvois d'une liste et, sous eux, leurs renvois intérieurs. */
 export const aplatir = (renvois: readonly RenvoiDePiece[]): RenvoiDePiece[] => renvois.flatMap((renvoi) => [renvoi, ...aplatir(renvoi.pieces)]);
 
-/** L'identifiant, dans le maître de l'instance, du calque que l'instance copie ; absent quand ce n'est pas une copie directe. */
+/**
+ * L'identifiant, dans le maître de l'instance, du calque que l'instance copie ; absent quand ce n'est pas une copie. Un calque
+ * d'une instance imbriquée est lui-même une copie dans le maître : `I3:1;4:2;5:3` y vaut `I4:2;5:3`, et `I3:1;4:2` y vaut `4:2`.
+ */
 function idDansLeMaitre(instance: SceneNode, noeud: SceneNode): string | undefined {
   const prefixe = `${sansI(instance.id)};`;
   const reste = sansI(noeud.id);
-  return reste.startsWith(prefixe) ? reste.slice(prefixe.length) : undefined;
+  if (!reste.startsWith(prefixe)) return undefined;
+  const id = reste.slice(prefixe.length);
+  return id.includes(';') ? `I${id}` : id;
 }
 
 /**

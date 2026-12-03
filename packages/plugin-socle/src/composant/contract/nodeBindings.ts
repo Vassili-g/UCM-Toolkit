@@ -130,7 +130,7 @@ const FIELD_LABELS: Record<string, string> = {
   scaleFactor: 'mise à l’échelle',
   constraints: 'Constraints',
   layoutGrids: 'Layout grid',
-  vectorPaths: 'text on path',
+  vectorPaths: 'vector paths',
   textPathStartData: 'text path start',
   transformModifiers: 'répétition linéaire ou radiale',
   cornerSmoothing: 'corner smoothing',
