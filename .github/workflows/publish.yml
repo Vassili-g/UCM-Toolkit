@@ -24,22 +24,28 @@ name: publish
 # irréversible : une version part pour toujours, et npm n'en rend le numéro à
 # personne. Le geste doit rester un geste.
 #
-# Le paquet se CHOISIT, et ce n'est pas du confort. Publier les deux à chaque
-# fois ferait échouer le run sur un 409 « cette version existe déjà » dès que
-# l'un des deux n'a pas bougé — et un run rouge dont la cause normale est « il
-# n'y avait rien à publier » est un run qu'on apprend à ignorer. `@ucm-kit/cli`
-# épingle exactement `@ucm-kit/core` : quand les deux montent ensemble, publier
-# le noyau d'abord, sinon `npx @ucm-kit/cli` installerait une dépendance absente
-# du registre.
+# « tous » publie les trois paquets dans un seul run, et c'est le choix par
+# défaut. Trois runs successifs rejouaient trois fois `npm ci` et `npm test` sur
+# le même commit, soit une demi-heure pour une seule montée. Le run publie dans
+# l'ordre noyau, CLI, adaptateur : `@ucm-kit/cli` et l'adaptateur épinglent
+# exactement `@ucm-kit/core`, et publiés avant lui ils installeraient une
+# dépendance absente du registre.
+#
+# Une version déjà servie est sautée, avec une ligne au journal. Sans ce saut,
+# « tous » rendrait 409 dès qu'un des trois paquets n'a pas monté. Un contenu
+# changé sans montée de numéro ne passe pas pour autant : `npm test` le refuse
+# avant (`versionSuitLeContenu.test.mjs`). Un paquet seul reste au choix, pour
+# rattraper un run interrompu ou publier l'un sans les autres.
 on:
   workflow_dispatch:
     inputs:
       paquet:
-        description: "Le paquet à publier"
+        description: "Le paquet à publier, ou les trois dans l'ordre"
         required: true
         type: choice
-        default: "@ucm-kit/core"
+        default: "tous"
         options:
+          - "tous"
           - "@ucm-kit/core"
           - "@ucm-kit/cli"
           - "@ucm-kit/adapter-typescript"
@@ -166,9 +172,10 @@ jobs:
       # ouvert sur les paquets scopés (npm/cli#8976, #8730, #8678) décrivait nos
       # symptômes, mais ce n'était pas lui.
       #
-      # Conséquence pratique : une version ne se publie qu'UNE fois. Relancer
-      # ce workflow sans avoir monté le `package.json` du paquet choisi rend 409, et
-      # c'est le comportement voulu — pas une régression de l'authentification.
+      # Conséquence pratique : une version ne se publie qu'UNE fois. L'étape
+      # saute donc une version que le registre sert déjà. Un 409 ne reste
+      # possible que si le registre a accepté la version sans la servir encore,
+      # et ce n'est pas une régression de l'authentification.
       #
       # `@ucm-kit/cli` doit publier aussi : sans lui, `npx @ucm-kit/cli` rend
       # 404 et le workflow que `ucm init` écrit installe une CI qui ne peut pas
@@ -191,8 +198,29 @@ jobs:
       #   3. toutes les versions suivantes partent d'ici.
       - name: Publier ${{ inputs.paquet }}
         env:
-          PAQUET: ${{ inputs.paquet }}
-        run: npm publish --workspace "$PAQUET"
+          CHOIX: ${{ inputs.paquet }}
+        run: |
+          if [ "$CHOIX" = "tous" ]; then
+            paquets="@ucm-kit/core @ucm-kit/cli @ucm-kit/adapter-typescript"
+          else
+            paquets="$CHOIX"
+          fi
+          publies=0
+          for paquet in $paquets; do
+            dossier="${paquet#@ucm-kit/}"; [ "$dossier" = "core" ] && dossier="kit"
+            version=$(node -p "require('./packages/$dossier/package.json').version")
+            if [ "$(npm view "$paquet@$version" version 2>/dev/null)" = "$version" ]; then
+              echo "$paquet@$version est déjà servi par le registre : rien à publier."
+              continue
+            fi
+            echo "Publication de $paquet@$version."
+            npm publish --workspace "$paquet"
+            publies=$((publies + 1))
+          done
+          if [ "$publies" -eq 0 ]; then
+            echo "::warning::Aucun paquet publié : chaque version choisie est déjà servie."
+          fi
+          echo "PAQUETS=$paquets" >> "$GITHUB_ENV"
 
       # L'ÉPREUVE DU REGISTRE, et elle existe parce que son absence a coûté une
       # version publiée cassée.
@@ -218,13 +246,8 @@ jobs:
       # faut : elle transforme un mensonge qui aurait vécu des jours en un run
       # rouge dans la minute, quand le correctif ne coûte qu'un numéro de plus.
       - name: Épreuve du registre
-        env:
-          PAQUET: ${{ inputs.paquet }}
         run: |
-          version=$(node -p "require('./packages/${PAQUET#@ucm-kit/}/package.json').version" 2>/dev/null             || node -p "require('./packages/kit/package.json').version")
-          echo "Épreuve de $PAQUET@$version depuis un dossier vierge."
-          neuf=$(mktemp -d)
-          cd "$neuf"
+          racine=$(pwd)
 
           # Ce qu'un consommateur lance vraiment, et rien d'autre. `ucm init`
           # écrit exactement cette ligne dans le workflow d'un repo tiers ; le
@@ -277,23 +300,35 @@ jobs:
           # Dix minutes, donc, et l'attente se DIT à chaque tour : un run muet
           # pendant dix minutes se lit comme un run bloqué. Un garde-fou qui
           # crie à tort est celui qu'on apprend le plus vite à ignorer.
-          reussi=""
-          for essai in $(seq 1 30); do
-            if epreuve; then
-              reussi="oui"
-              echo "  épreuve passée au bout de $(((essai - 1) * 20))s d'attente."
-              break
+          #
+          # Chaque paquet choisi passe l'épreuve dans son propre dossier vierge,
+          # dans l'ordre de publication. Un paquet sauté parce que déjà servi la
+          # passe aussi : elle coûte une installation et redit ce que le registre
+          # sert.
+          for PAQUET in $PAQUETS; do
+            dossier="${PAQUET#@ucm-kit/}"; [ "$dossier" = "core" ] && dossier="kit"
+            version=$(node -p "require('./packages/$dossier/package.json').version")
+            echo "Épreuve de $PAQUET@$version depuis un dossier vierge."
+            cd "$(mktemp -d)"
+            reussi=""
+            for essai in $(seq 1 30); do
+              if epreuve; then
+                reussi="oui"
+                echo "  épreuve passée au bout de $(((essai - 1) * 20))s d'attente."
+                break
+              fi
+              echo "  pas encore servi par le registre, ou paquet cassé (essai $essai/30)…"
+              sleep 20
+            done
+            if [ -z "$reussi" ]; then
+              echo "::error::$PAQUET@$version ne s'installe pas depuis un dossier vierge après dix minutes."
+              echo "Deux causes possibles, et le journal ci-dessus les sépare : le registre ne sert"
+              echo "toujours pas cette version, ou elle est publiée et cassée. La seconde ne se"
+              echo "rattrape pas — un numéro part pour toujours ; elle se corrige au numéro suivant."
+              exit 1
             fi
-            echo "  pas encore servi par le registre, ou paquet cassé (essai $essai/30)…"
-            sleep 20
+            cd "$racine"
           done
-          if [ -z "$reussi" ]; then
-            echo "::error::$PAQUET@$version ne s'installe pas depuis un dossier vierge après dix minutes."
-            echo "Deux causes possibles, et le journal ci-dessus les sépare : le registre ne sert"
-            echo "toujours pas cette version, ou elle est publiée et cassée. La seconde ne se"
-            echo "rattrape pas — un numéro part pour toujours ; elle se corrige au numéro suivant."
-            exit 1
-          fi
 
       # L'AUTRE MOITIÉ de l'épreuve ci-dessus, et elle regarde dans l'autre
       # sens. L'épreuve du registre attrape un paquet publié qui ne s'installe
