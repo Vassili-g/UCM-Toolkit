@@ -205,3 +205,9 @@ Les questions Q19 à Q21, Q23 et Q24 viennent de la [solution révisée](./SOLUT
 - Q21. Les 22 pages de la library Figma sans composant de bibliothèque dans le code sortent-elles du périmètre ? Je recommande de les marquer page par page dans P1, « hors périmètre » par défaut, et « candidate » quand une application écrit le composant elle-même.
 - Q23. Les 7 composants que l'application importe d'Ant Design en direct (Tooltip, Form, Select, Drawer, le chargement, Tabs, Descriptions) entrent-ils dans la v3 ? Je recommande oui pour ceux du cœur, après P1 : ils ont un rôle de saisie ou d'interaction, et les laisser à Ant Design garde deux apparences dans l'application.
 - Q24. Le designer peut-il copier une variante de la library Figma actuelle comme départ du modèle d'un composant qui y a une page (essai P3) ? Je recommande oui, comme geste du designer : la décision S15 de P30 interdit une mise en correspondance par un outil, pas une copie faite à la main.
+
+Les questions Q25 à Q27 viennent de la [note de conception des gains de précision](./CONCEPTION-RELIER.md), et se tranchent à la case 1.3 du plan.
+
+- Q25. Le fond de Focus et l'anneau prennent-ils la cible d'`ETAT_DU_FOND` (`packages/kit/src/emplois/dossiers.ts`) sans question ? Je recommande oui : la règle est écrite dans le kit et donne un seul candidat.
+- Q26. Dans un fichier non UCM sans aucune liaison, Architect lit-il les valeurs d'axe dans le chemin des tokens du composant ? Je recommande oui, avec une seule règle : le token dont chaque segment, hors le rôle, vaut une valeur d'axe du variant, sans casse. Un seul candidat donne une ligne non cochée ; sinon une question.
+- Q27. La liaison d'un emplacement de pièce s'écrit-elle toujours dans l'instance, jamais dans le maître (D8 et F32 de P22) ? Je recommande oui : le maître peut servir plusieurs hôtes, et 612 des 764 liaisons du Button relié sont posées dans des instances.
