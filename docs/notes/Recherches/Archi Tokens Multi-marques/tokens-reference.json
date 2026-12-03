@@ -8886,6 +8886,10 @@
         "$value": "{primitives.dimension.96}",
         "$type": "dimension"
       },
+      "0,25": {
+        "$value": "{primitives.dimension.1}",
+        "$type": "dimension"
+      },
       "0,5": {
         "$value": "{primitives.dimension.2}",
         "$type": "dimension"

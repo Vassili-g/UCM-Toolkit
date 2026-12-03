@@ -19,11 +19,12 @@ test('la référence compte 46 variables par marque, 206 dans utility et 295 dan
   assert.equal(variablesAttendues('theme').length, 295);
 });
 
-test('la référence compte 31 variables de layout, 60 de typography et 61 valeurs hors couleur de primitives', () => {
-  assert.equal(ECHELLES_DE_REFERENCE.layout.length, 31);
+test('la référence compte 32 variables de layout, 60 de typography et 61 valeurs hors couleur de primitives', () => {
+  assert.equal(ECHELLES_DE_REFERENCE.layout.length, 32);
   assert.equal(ECHELLES_DE_REFERENCE.typography.length, 60);
   assert.equal(ECHELLES_DE_REFERENCE.primitives.length, 61);
-  assert.equal(ECHELLES_DE_REFERENCE.layout.filter(({ chemin }) => chemin.startsWith('sizing/')).length, 20);
+  assert.equal(ECHELLES_DE_REFERENCE.layout.filter(({ chemin }) => chemin.startsWith('sizing/')).length, 21);
+  assert.ok(ECHELLES_DE_REFERENCE.layout.some(({ chemin, alias }) => chemin === 'sizing/0,25' && alias === 'primitives/dimension/1'));
   assert.equal(ECHELLES_DE_REFERENCE.layout.filter(({ chemin }) => chemin.startsWith('radius/')).length, 9);
   assert.equal(ECHELLES_DE_REFERENCE.layout.some(({ chemin }) => chemin.startsWith('icon/') || chemin === 'radius/none'), false);
   assert.equal(ECHELLES_DE_REFERENCE.typography.some(({ chemin }) => chemin.endsWith('font-family')), false);

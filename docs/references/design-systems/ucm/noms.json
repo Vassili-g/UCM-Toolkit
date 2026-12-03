@@ -63,6 +63,7 @@
   {"nom":"layout/radius/xl","type":"dimension","couche":"semantique"},
   {"nom":"layout/radius/xs","type":"dimension","couche":"semantique"},
   {"nom":"layout/sizing/0","type":"dimension","couche":"semantique"},
+  {"nom":"layout/sizing/0,25","type":"dimension","couche":"semantique"},
   {"nom":"layout/sizing/0,5","type":"dimension","couche":"semantique"},
   {"nom":"layout/sizing/1","type":"dimension","couche":"semantique"},
   {"nom":"layout/sizing/1,5","type":"dimension","couche":"semantique"},

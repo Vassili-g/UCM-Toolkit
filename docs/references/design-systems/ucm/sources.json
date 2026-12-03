@@ -1,7 +1,7 @@
 {
   "source": {
     "fichier": "docs/notes/Recherches/Archi Tokens Multi-marques/donnees-vue-illustree.js",
-    "sha256": "a3e6444b0a9ae0ac36cf239b0c9b733c7bfd1bdb8fdffa12a91bbfd7eba3ee98",
+    "sha256": "a5d370c79d8484c0c418598814d61e3cbbc7f1f5fe7afc45ba63b4800c4c0d85",
     "modes": {
       "theme": [
         "light",
@@ -18,18 +18,18 @@
     "sha256": "56b4d04b6796b05f17672957cddc24e34950c071d29beab310408b54140d7c71"
   },
   "kit": {
-    "version": "0.19.7",
+    "version": "0.19.8",
     "sha256Registres": "9b42475449e6a9db56e3d995b5dbe46f541a5d5bbe5b396141b531d1501aad00"
   },
   "comptes": {
-    "noms": 995,
+    "noms": 996,
     "parCollection": {
       "components": 8,
       "theme": 295,
       "brands": 46,
       "utility": 206,
       "primitives": 349,
-      "layout": 31,
+      "layout": 32,
       "typography": 60
     },
     "sansType": 0,
