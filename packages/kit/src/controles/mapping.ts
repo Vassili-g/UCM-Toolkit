@@ -1,6 +1,8 @@
 /** Écarts entre les liaisons lues et les axes, rôles et portées du composant. */
 import { estUneIcone, estUneIconeCertaineParSurcharge, roleQueLeLayerDesigne } from '../referentiel/layers.js';
 import { formeDuChemin, formeReconnue } from '../referentiel/reconnaissance.js';
+import { variableDuThemeReconnue } from '../referentiel/theme.js';
+import { PROFONDEUR_D_ALIAS } from '../emplois/couleur.js';
 import { collectionParCle, variableDuCatalogue, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
 import type { Constat } from './constat.js';
 import { axesDuReleveParEtapes, constatDuComposant, estDuComposant, estUnePieceInterne, tenueParLaDependance, memeValeurDAxe, roleDuToken, segmentDAxe, tokensDuComposantParEtapes, type AxeDuComposant, type ProprieteDAxe, type TokenDuComposant } from './nommage.js';
@@ -32,7 +34,7 @@ function layerPeint(layer: LayerLu, liaison: LiaisonLue): { nom: string; type: s
 /**
  * Les rôles admis pour une peinture du layer, ou de l'une de ses plages de texte : le premier est celui qu'une correction pose.
  * Un layer que son nom désigne (`Divider`, `Separator`, `Ring`, `Focus ring`) n'admet que ce rôle, sur son fond comme sur son trait
- * (Q-F3-3) ; un autre rôle reçoit un constat, et un token `divider`, `ring` ou `icon` posé sur un autre layer en reçoit un aussi.
+ * (Q-F3-3) ; un autre rôle reçoit un constat, sauf un token qui vise la variable du thème de ce rôle (`viseLeRoleDuTheme`), et un token `divider`, `ring` ou `icon` posé sur un autre layer en reçoit un aussi.
  * `background`, `foreground`, `text` et `border` ne regardent pas le nom. Une icône prend `icon` ou `foreground`, un texte `foreground`
  * ou `text`, un trait `border` ou `foreground`, sauf le trait d'une icône sans fill visible, qui tient lieu de couleur et prend
  * `icon` ou `foreground` (Q-F6-5). Un texte ne désigne aucun rôle par son nom. Le tracé intérieur d'une instance qui est une icône, posée
@@ -65,6 +67,24 @@ export function rolesAdmisDuLayer(layer: LayerLu, champ: string, plage?: unknown
   if (peint.type === 'VECTOR' || peint.type === 'BOOLEAN_OPERATION') return ['icon', 'foreground', 'background'];
   if (FORMES_SIMPLES.has(peint.type)) return ['background', 'foreground'];
   return ['background'];
+}
+
+/**
+ * Vrai quand chaque mode du token mène, par ses alias, à la variable du thème de ce rôle (`page/divider`, `surface/divider`, `ring`) : la
+ * couleur est celle du rôle que le layer désigne, même si le dernier segment du token en nomme un autre (`…/Divider/Color/background`).
+ */
+function viseLeRoleDuTheme(catalogue: CatalogueDeReference, variable: VariableDuCatalogue, role: string): boolean {
+  const valeurs = Object.values(variable.valeurs ?? {});
+  return valeurs.length > 0 && valeurs.every((depart) => {
+    let valeur: (typeof valeurs)[number] | undefined = depart;
+    for (let profondeur = 0; profondeur < PROFONDEUR_D_ALIAS && valeur && 'alias' in valeur; profondeur++) {
+      const cible = variableDuCatalogue(catalogue, valeur.alias);
+      if (cible === 'absente') return false;
+      if (collectionParCle(catalogue, cible.collection)?.role === 'theme') return variableDuThemeReconnue(cible.nom)?.split('/').at(-1) === role;
+      valeur = Object.values(cible.valeurs ?? {})[0];
+    }
+    return false;
+  });
 }
 
 /** Les formes que Figma dessine sans chemin libre : leur remplissage est une couleur d'aplat, ou d'ornement, jamais seulement un fond. */
@@ -243,7 +263,9 @@ export function* controlerMappingParEtapes(releve: ReleveDeComposant, catalogue:
       const role = roleDuToken(token);
       const admis = rolesAdmisDuLayer(layer, liaison.champ, liaison.plage, liaison.surcharge);
       // `inverse` qualifie un fond inversé, il ne dit rien du layer qu'il colore (Q-F3-3).
-      if (role && role !== 'inverse' && admis && !admis.includes(role)) {
+      // Un layer que son nom désigne accepte le token qui vise la variable du thème de ce rôle.
+      const tenuParLeTheme = admis?.length === 1 && (admis[0] === 'divider' || admis[0] === 'ring') && viseLeRoleDuTheme(catalogue, variable, admis[0]);
+      if (role && role !== 'inverse' && admis && !admis.includes(role) && !tenuParLeTheme) {
         constats.push(constatDuComposant('C17', 'liaisons', 'corriger', lieu, {
           token: variable.nom, role, attendu: admis[0], champ: liaison.champ, chemin: cheminDuCalque(variant, layer, liaison.surcharge),
           ...(liaison.surcharge ? { surcharge: liaison.surcharge.id, calque: liaison.surcharge.nom } : {}),

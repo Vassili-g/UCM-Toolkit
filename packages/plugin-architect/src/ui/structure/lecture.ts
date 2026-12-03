@@ -64,13 +64,13 @@ type GenreDeConstat =
   | 'alias-supprime' | 'library-inactive' | 'sans-valeur-en-mode' | 'valeur-vide' | 'doublons' | 'couleur-sans-alias'
   | 'variable-absente' | 'cran-absent' | 'cran' | 'couche' | 'valeur-directe' | 'mode-du-theme' | 'type' | 'mal-rangee'
   | 'variable-inconnue' | 'rampe-autre-palette' | 'branche-de-mode' | 'sens-partage' | 'theme-en-double' | 'role-en-double' | 'cible-inaccessible'
-  | 'theme-non-reconnu' | 'scopes' | 'lien-manquant' | 'lien-a-corriger' | 'palette-a-choisir' | 'charte-a-choisir' | 'rampe-a-completer';
+  | 'theme-non-reconnu' | 'scopes' | 'lien-manquant' | 'lien-a-corriger' | 'palette-a-choisir' | 'charte-a-choisir' | 'rampe-a-completer' | 'alias-de-composant';
 
 const GENRES_DECLARES: readonly GenreDeConstat[] = [
   'alias-supprime', 'library-inactive', 'sans-valeur-en-mode', 'couleur-sans-alias',
   'variable-absente', 'cran-absent', 'cran', 'couche', 'valeur-directe', 'mode-du-theme', 'type', 'mal-rangee',
   'variable-inconnue', 'rampe-autre-palette', 'branche-de-mode', 'sens-partage', 'theme-en-double', 'role-en-double', 'cible-inaccessible',
-  'theme-non-reconnu', 'scopes', 'lien-manquant', 'lien-a-corriger', 'palette-a-choisir', 'charte-a-choisir', 'rampe-a-completer',
+  'theme-non-reconnu', 'scopes', 'lien-manquant', 'lien-a-corriger', 'palette-a-choisir', 'charte-a-choisir', 'rampe-a-completer', 'alias-de-composant',
 ];
 
 const GROUPE_DU_GENRE: Readonly<Record<GenreDeConstat, GroupeDeConstat>> = {
@@ -98,6 +98,7 @@ const GROUPE_DU_GENRE: Readonly<Record<GenreDeConstat, GroupeDeConstat>> = {
   'theme-non-reconnu': 'rangement',
   scopes: 'scopes',
   'lien-manquant': 'manquantes', 'lien-a-corriger': 'crans', 'palette-a-choisir': 'manquantes', 'charte-a-choisir': 'manquantes', 'rampe-a-completer': 'manquantes',
+  'alias-de-composant': 'modes',
 };
 
 /** Ce que l'écran sait du relevé : le nom entier d'une variable par sa clé, et sa clé par son nom entier. */
@@ -118,6 +119,9 @@ function genreDe(constat: Constat): GenreDeConstat | null {
 }
 
 const fait = (constat: Constat, cle: string): string => String(constat.faits[cle] ?? '');
+
+/** Un texte dont les mots entre accents graves sont des chemins. */
+const morceauxCites = (texte: string): Morceau[] => texte.split('`').map((partie, rang): Morceau => (rang % 2 === 1 ? { chemin: partie } : partie)).filter((partie) => partie !== '');
 
 /** C82 garde sans correction le scope d'une variable de `primitives`, `brands` ou `utility` que nulle variable d'une autre collection ne vise (fait `viseePar`). */
 const aucuneVariableNeVise = (constat: Constat): boolean => constat.code === 'C82' && typeof constat.faits.viseePar !== 'string';
@@ -244,6 +248,8 @@ function phraseDe(genre: GenreDeConstat, lecture: Lecture): readonly Morceau[] {
       return [TEXTES.debutDeCharte(fait(constat, 'mode')), { chemin: fait(constat, 'variable') }, TEXTES.charteSansCran(fait(constat, 'palette'))];
     case 'rampe-a-completer':
       return fait(constat, 'palette') ? [{ chemin: fait(constat, 'palette') }, TEXTES.paletteSansCrans(fait(constat, 'manque')), { chemin: fait(constat, 'manque') }, '.', TEXTES.variablesQuiEnOntBesoin(Number(constat.faits.variables), fait(constat, 'collection'))] : [TEXTES.aucunePaletteDeCetteForme, { chemin: `${fait(constat, 'collection')}/${fait(constat, 'groupe')}` }, '.'];
+    case 'alias-de-composant':
+      return morceauxCites(TEXTES.aFaireDuComposant.mauvaiseCible(fait(constat, 'token'), fait(constat, 'cible'), fait(constat, 'couche')));
     case 'alias-supprime':
       return [TEXTES.aliasSupprime];
     case 'library-inactive':
@@ -333,6 +339,8 @@ function statutDe(genre: GenreDeConstat, lecture: Lecture): string | null {
     case 'palette-a-choisir': return TEXTES.choisirSaPalette;
     case 'charte-a-choisir': return TEXTES.choisirSonCranDeCharte;
     case 'rampe-a-completer': return fait(constat, 'palette') ? TEXTES.completerLaPalette : TEXTES.creerSaPalette;
+    case 'alias-de-composant':
+      return TEXTES.aFaireDuComposant.mauvaiseCibleStatut(TEXTES.attendues(fait(constat, 'admises').split(',').filter(Boolean)));
     case 'alias-supprime':
       return TEXTES.autreCible;
     case 'library-inactive':
@@ -415,6 +423,7 @@ function lieuDe(genre: GenreDeConstat, lecture: Lecture): readonly Morceau[] {
     case 'couleur-sans-alias':
       return variable ? [{ chemin: variable.nom }, `, ${fait(constat, 'valeur')}`] : [];
     case 'sens-partage':
+    case 'alias-de-composant':
       return [TEXTES.enMode(libelleDuMode(fait(constat, 'mode')))];
     case 'cran':
       return variable ? [{ chemin: variable.nom }, ...(estLeTexteDesBoutons(lecture) ? [`, ${libelleDuMode(fait(constat, 'mode'))}`] : [])] : [];
@@ -531,6 +540,7 @@ export interface CarteDeModes {
   readonly variable: string;
   readonly cran: string;
   readonly lien?: boolean;
+  readonly cocheeParDefaut?: boolean;
   readonly groupe?: 'manquantes' | 'crans';
   readonly lignes: readonly LigneDeCorrection[];
 }
@@ -693,8 +703,9 @@ export function lireLesCorrections(corrections: readonly Correction[], noms: Nom
       modes.push({
         sorte: 'modes',
         cle: correction.id,
+        ...(constat?.faits.genre === 'alias-de-composant' ? { cocheeParDefaut: true } : {}),
         ...(constat?.faits.genre === 'lien-manquant' ? { groupe: 'manquantes' as const } : constat?.faits.genre === 'lien-a-corriger' ? { groupe: 'crans' as const } : {}),
-        lien: constat?.faits.genre === 'lien-manquant' || constat?.faits.genre === 'lien-a-corriger' || correction.id.startsWith('C82:lien-'),
+        lien: constat?.faits.genre === 'lien-manquant' || constat?.faits.genre === 'lien-a-corriger' || constat?.faits.genre === 'alias-de-composant' || correction.id.startsWith('C82:lien-'),
         mode: correction.aRelire.axes?.mode ?? correction.cible.mode ?? '',
         variable: nom,
         cran: segments(apres).at(-1) ?? '',

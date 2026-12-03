@@ -18,6 +18,7 @@ export { axeDePropriete, estUnInterrupteur, nomDAxeEnAnglais, axesDesProprietes,
 export type { AxeDuComposant, TokenDuComposant } from './nommage.js';
 export { controlerMapping, controlerMappingParEtapes } from './mapping.js';
 export { controlerCouches, controlerCouchesParEtapes } from './couche.js';
+export { clesDesVariablesDeLayoutDesAliasDeComposant, controlerLesAliasDesComposants, remplacantDeLAlias } from './remplacantDAlias.js';
 export type { CouleurDePieceJugee, OccurrenceAffichante, QuestionDeVerdict, VerdictDeCouleur } from './couleursDesPieces.js';
 export { constatsDesCouleursDesPieces, DOSSIER_DES_COMPOSANTS_UCM, verdictDeLaCouleur } from './couleursDesPieces.js';
 export { constatsDesCouleursDInstance, instanceAComparerAuMaitre, peintureDInstanceChangee } from './couleursDansLesInstances.js';

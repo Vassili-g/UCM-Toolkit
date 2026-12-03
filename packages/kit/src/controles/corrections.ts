@@ -375,7 +375,7 @@ function* constatsDeTailleSelonLeMode(index: IndexDeCorrection, catalogue: Catal
   return constats;
 }
 
-type FamilleDeLayout = 'sizing' | 'radius' | 'stroke';
+export type FamilleDeLayout = 'sizing' | 'radius' | 'stroke';
 
 function familleLayoutCompatible(champ: string): FamilleDeLayout | undefined {
   if (/^(padding(Left|Right|Top|Bottom)?|gap|itemSpacing|counterAxisSpacing)$/i.test(champ)) return 'sizing';
@@ -400,6 +400,20 @@ const PROPRIETES_PAR_CHAMP: Readonly<Record<string, readonly string[]>> = {
 
 export function proprietesDeComposantDuChamp(champ: string): readonly string[] {
   return PROPRIETES_PAR_CHAMP[champ.toLowerCase()] ?? [];
+}
+
+/** Le premier terme d'une propriété de token (`padding` pour `padding-x`, `border` pour `border-width`) vers la famille de `layout` du champ que ce terme nomme. */
+const FAMILLE_PAR_PREMIER_TERME: ReadonlyMap<string, FamilleDeLayout> = new Map(Object.entries(PROPRIETES_PAR_CHAMP).flatMap(([champ, proprietes]) => {
+  const famille = familleLayoutCompatible(champ);
+  return famille ? proprietes.map((propriete) => [propriete.split('-')[0], famille] as const) : [];
+}));
+
+/**
+ * La famille de `layout` que la propriété d'un token de `components` désigne : `gap*` et `padding*` pour `sizing`, `radius*` pour `radius`, `border*`
+ * pour `stroke`. `width`, `height` et toute autre propriété n'ont aucune famille de `layout`, et leur valeur ne se range pas dans cette collection.
+ */
+export function familleDeLaProprieteDeToken(propriete: string): FamilleDeLayout | undefined {
+  return FAMILLE_PAR_PREMIER_TERME.get(propriete.toLowerCase().split('-')[0]);
 }
 
 /** La collection `components` existe et se lit : sans elle, l'absence d'un token ne prouve rien. */

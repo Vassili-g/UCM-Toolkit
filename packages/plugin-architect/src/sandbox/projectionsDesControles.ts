@@ -71,7 +71,8 @@ export const GABARITS: Readonly<Record<NomDeFamille, Gabarit>> = {
     ...sous('releve.variants.*', 'id', 'nom', 'valeurs'),
     ...sous(LAYERS, 'id', 'nom', 'parent', 'sorte', 'instanceDe.nom', 'peintures.*.champ', 'peintures.*.indice'),
     ...sous(LIAISONS_DU_LAYER, 'champ', 'indice', 'plage', 'provenance', 'surcharge.id', 'surcharge.nom', 'variable.cle', 'variable.nom'),
-    ...COLLECTIONS, 'catalogue.collections.*.modes', ...sous('catalogue.variables.*', 'cle', 'nom', 'collection', 'type', 'etat', ALIAS),
+    // C20 : le remplaçant d'un alias lit la valeur de la primitive visée et de chaque variable de layout, et les libraries activées pour dire si le token est distant.
+    ...COLLECTIONS, 'catalogue.collections.*.modes', 'catalogue.librariesActives', ...sous('catalogue.variables.*', 'cle', 'nom', 'collection', 'type', 'etat', 'distante', 'valeurs'),
   ],
   'controle-oublis': [
     'releve.jeu.nom', 'releve.jeu.cle', 'releve.lecture.variantsNonLus', 'releve.lecture.layersNonLus', ...PROPRIETES,

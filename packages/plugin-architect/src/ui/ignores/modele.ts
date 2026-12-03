@@ -317,13 +317,17 @@ function precise(constat: Constat, contexte: ContexteDAFaire, groupe: readonly C
       const [token, couche, cible] = [texte(faits.token) ?? '', texte(faits.couche) ?? '', texte(faits.cible)];
       const liste = (texte(faits.admises) ?? '').split(',').filter(Boolean);
       const admises = liste.length > 1 ? `${liste.slice(0, -1).join(', ')} ou ${liste[liste.length - 1]}` : liste.join('');
+      // Un token distant ne se corrige pas dans ce fichier : la carte renvoie au mode Tokens de la library, qui propose le remplaçant de chaque alias.
+      const aCorrigerDansLaLibrary = groupe.every(({ faits }) => faits.distant !== undefined && texte(faits.remplacant) !== null);
+      const libraries = [...new Set(groupe.map(({ faits }) => texte(faits.library)))];
+      const library = libraries.length === 1 ? libraries[0] : null;
       if (cible && groupe.length > 1) {
         return {
           phrase: T.mauvaisesCibles(groupe.length, couche),
           lieu: lieuDe(constat, contexte, { sansLayer: true }),
-          statut: T.mauvaisesCiblesStatut(admises),
+          statut: aCorrigerDansLaLibrary ? T.aliasDistantsStatut(library) : T.mauvaisesCiblesStatut(admises),
           faits: [{ libelle: T.aliasAModifier, lignes: groupe.map(({ faits }) =>
-            T.ligneDAlias(texte(faits.token) ?? '', texte(faits.cible) ?? '', nombre(faits.nombreDeCalques) ?? 0)) }],
+            T.ligneDAlias(texte(faits.token) ?? '', texte(faits.cible) ?? '', nombre(faits.nombreDeCalques) ?? 0, texte(faits.remplacant))) }],
         };
       }
       const calques = nombre(faits.nombreDeCalques) ?? 0;
@@ -331,7 +335,8 @@ function precise(constat: Constat, contexte: ContexteDAFaire, groupe: readonly C
         ? lieuDe(constat, contexte, { sansLayer: true, apres: [T.layersConcernes(calques)] })
         : lieuDe(constat, contexte);
       return cible
-        ? { phrase: T.mauvaiseCible(token, cible, couche), lieu, statut: T.mauvaiseCibleStatut(admises) }
+        ? { phrase: T.mauvaiseCible(token, cible, couche), lieu, statut: aCorrigerDansLaLibrary ? T.aliasDistantStatut(library) : T.mauvaiseCibleStatut(admises),
+          ...(texte(faits.remplacant) ? { faits: [{ libelle: T.aliasAModifier, lignes: [T.ligneDAlias(token, cible, calques, texte(faits.remplacant))] }] } : {}) }
         : { phrase: T.mauvaiseCouche(token, couche), lieu, statut: T.mauvaiseCoucheStatut(admises) };
     }
     case 'C31':

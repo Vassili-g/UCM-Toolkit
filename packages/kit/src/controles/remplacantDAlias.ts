@@ -1,0 +1,131 @@
+/**
+ * C20 : le remplaçant de l'alias d'un token de `components` qui vise une primitive.
+ *
+ * Un token de dimension de `components` vise `layout`. Quand il vise une primitive, la règle écrite lui donne pour remplaçant le token de
+ * `layout` de la famille de sa propriété (`gap*` et `padding*` pour `sizing`, `radius*` pour `radius`, `border*` pour `stroke`) dont la valeur
+ * résolue égale celle de la primitive. Un seul candidat fait le remplaçant ; zéro ou plusieurs n'en font aucun. `width`, `height` et toute autre
+ * propriété n'ont aucune famille de `layout`, donc aucun remplaçant.
+ *
+ * Une seule fonction calcule le remplaçant (`remplacantDeLAlias`). Deux lecteurs l'appellent : la carte C20 du fichier du composant
+ * (`couche.ts`), qui nomme le remplaçant sans rien écrire (les tokens de la library sont distants), et `controlerLesAliasDesComposants`, la règle
+ * du mode Tokens d'Architect, qui propose la correction dans le fichier de la library.
+ */
+import { ciblesAdmises, REGISTRE_PROPRIETES_COMPOSANT } from '../referentiel/architecture.js';
+import type { SegmentReconnu } from '../referentiel/grammaire.js';
+import { formeReconnue, termeReconnu } from '../referentiel/reconnaissance.js';
+import { candidatDeLongueur, classerLesCandidats, indexDeLongueurs } from './candidatsDeLongueur.js';
+import { cheminDansLaCollection, collectionParCle, variableDuCatalogue, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
+import type { Constat } from './constat.js';
+import { familleDeLaProprieteDeToken } from './corrections.js';
+import type { ReleveDeComposant } from './releve.js';
+
+/** La propriété du token : celle que la lecture du kit lui donne, sinon son dernier segment. */
+export function proprieteDuToken(nom: string, lecture?: readonly SegmentReconnu[]): string {
+  return lecture?.find((segment) => segment.role === 'propriete')?.terme ?? nom.split('/').at(-1) ?? '';
+}
+
+/** La collection de library qui range la variable, quand l'inventaire des libraries activées la connaît. */
+const collectionDeLibrary = (catalogue: CatalogueDeReference, variable: VariableDuCatalogue) =>
+  catalogue.librariesActives?.collections.find((collection) => collection.cle === variable.collection);
+
+/** Une variable que le fichier lit dans une library : marquée distante, ou rangée dans une collection de library activée. */
+export function estDistante(catalogue: CatalogueDeReference, variable: VariableDuCatalogue): boolean {
+  return variable.distante === true || collectionDeLibrary(catalogue, variable) !== undefined;
+}
+
+/** Le nom de la library du token, quand l'inventaire des libraries activées le donne. */
+export const libraryDuToken = (catalogue: CatalogueDeReference, variable: VariableDuCatalogue): string | undefined => collectionDeLibrary(catalogue, variable)?.library;
+
+/** Le chemin de la variable dans sa collection, tel que la carte le nomme (`Sizing/5`). */
+export const cheminDuRemplacant = (catalogue: CatalogueDeReference, variable: VariableDuCatalogue): string => cheminDansLaCollection(variable, catalogue).join('/');
+
+/**
+ * Le token de `layout` qui remplace l'alias de `token` vers la primitive `cible`, ou `undefined`. Un token qui n'est pas une dimension, une cible
+ * qui n'est pas une primitive, une propriété sans famille de `layout`, une valeur illisible, zéro ou plusieurs candidats : aucun remplaçant.
+ * Les valeurs se comparent à `EGALITE_EN_PIXELS` près, dans tous les modes de chaque variable (`candidatsDeLongueur`).
+ */
+export function remplacantDeLAlias(
+  catalogue: CatalogueDeReference, token: VariableDuCatalogue, cible: VariableDuCatalogue, lecture?: readonly SegmentReconnu[],
+): VariableDuCatalogue | undefined {
+  if (token.type !== 'FLOAT' || cible.type !== 'FLOAT') return undefined;
+  if (collectionParCle(catalogue, token.collection)?.role !== 'components' || collectionParCle(catalogue, cible.collection)?.role !== 'primitives') return undefined;
+  const famille = familleDeLaProprieteDeToken(proprieteDuToken(token.nom, lecture));
+  if (famille === undefined) return undefined;
+  const valeur = candidatDeLongueur(catalogue, cible).exacte;
+  if (valeur === undefined) return undefined;
+  const { exacts } = classerLesCandidats(indexDeLongueurs(catalogue).get(famille) ?? [], valeur);
+  return exacts.length === 1 ? exacts[0] : undefined;
+}
+
+/** Les propriétés qu'un token de dimension de `components` peut porter : celles du registre, et toute propriété d'une famille de `layout` (`gap-rows`). */
+const estUneProprieteDeDimension = (propriete: string): boolean =>
+  familleDeLaProprieteDeToken(propriete) !== undefined || termeReconnu(REGISTRE_PROPRIETES_COMPOSANT, propriete) !== undefined;
+
+/**
+ * Les clés des variables de `layout` à charger pour que `remplacantDeLAlias` lise leurs valeurs : celles des familles de `layout` que demandent les tokens
+ * de dimension de `components` liés par le relevé. Les valeurs du token lié ne sont pas encore chargées, donc la clé de chaque variable de cette
+ * famille de `layout` se demande, que le token vise une primitive ou non.
+ */
+export function clesDesVariablesDeLayoutDesAliasDeComposant(releve: ReleveDeComposant, catalogue: CatalogueDeReference): string[] {
+  const familles = new Set<string>();
+  const vus = new Set<string>();
+  for (const variant of releve.variants) {
+    for (const layer of variant.layers) {
+      for (const liaison of layer.liaisons) {
+        if (liaison.provenance === 'composant-principal' || liaison.provenance === 'style' || vus.has(liaison.variable.cle)) continue;
+        vus.add(liaison.variable.cle);
+        const variable = variableDuCatalogue(catalogue, liaison.variable.cle);
+        if (variable === 'absente' || variable.type !== 'FLOAT' || collectionParCle(catalogue, variable.collection)?.role !== 'components') continue;
+        const famille = familleDeLaProprieteDeToken(proprieteDuToken(variable.nom));
+        if (famille !== undefined) familles.add(famille);
+      }
+    }
+  }
+  if (familles.size === 0) return [];
+  return catalogue.variables
+    .filter((variable) => variable.type === 'FLOAT' && variable.etat === 'non-chargee' && collectionParCle(catalogue, variable.collection)?.role === 'layout'
+      && familles.has(formeReconnue(cheminDansLaCollection(variable, catalogue)[0] ?? '')))
+    .map(({ cle }) => cle);
+}
+
+/**
+ * Les alias que les tokens de dimension de `components`, locaux au fichier, posent vers une collection que leur rôle n'admet pas : un constat
+ * C20 par mode concerné. Avec un remplaçant, la correction `alias-de-mode` le pose ; sans remplaçant, le constat reste sans correction.
+ * Le fichier de la library est le seul où cette correction s'écrit : un token distant ne se juge pas ici. Une propriété qui n'est pas une dimension
+ * (`font-size`) ne se juge pas non plus.
+ */
+export function controlerLesAliasDesComposants(catalogue: CatalogueDeReference): Constat[] {
+  const admises = ciblesAdmises('components', 'dimension');
+  const constats: Constat[] = [];
+  for (const variable of catalogue.variables) {
+    if (variable.etat !== 'presente' || variable.type !== 'FLOAT' || estDistante(catalogue, variable)) continue;
+    const collection = collectionParCle(catalogue, variable.collection);
+    if (collection?.role !== 'components' || !estUneProprieteDeDimension(proprieteDuToken(variable.nom))) continue;
+    for (const mode of collection.modes) {
+      const valeur = variable.valeurs?.[mode.id];
+      if (!valeur || !('alias' in valeur)) continue;
+      const cible = variableDuCatalogue(catalogue, valeur.alias);
+      if (cible === 'absente') continue;
+      const couche = collectionParCle(catalogue, cible.collection);
+      if (!couche?.role || admises.includes(couche.role)) continue;
+      const remplacant = remplacantDeLAlias(catalogue, variable, cible);
+      const id = `C20:${variable.cle}:${mode.id}:alias`;
+      const constat: Constat = {
+        id, code: 'C20', type: 'corriger', famille: 'liaisons', variants: [], layers: [],
+        faits: {
+          genre: 'alias-de-composant', token: variable.nom, cle: variable.cle, couche: couche.nom, admises: admises.join(','), cible: cible.nom, mode: mode.nom,
+          ...(remplacant ? { remplacant: cheminDuRemplacant(catalogue, remplacant) } : {}),
+        },
+      };
+      if (remplacant) {
+        constat.correction = {
+          id, sorte: 'alias-de-mode', cible: { variable: variable.cle, mode: mode.id }, avant: valeur.alias,
+          apres: { cle: remplacant.cle, nom: remplacant.nom },
+          aRelire: { axes: { mode: mode.nom }, regle: 'Le token de layout de même valeur, dans la famille de layout de la propriété du token.', avant: valeur.alias },
+        };
+      }
+      constats.push(constat);
+    }
+  }
+  return constats;
+}

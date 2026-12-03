@@ -428,9 +428,9 @@ test('une entrée invalidée rejoue le moteur et ne rejoue que les requêtes don
   fichier.valeur = 14;
   const analysee = await mesuree(fichier, appels, 'analyser');
   assert.equal(appels.moteur, 2);
-  // La valeur n'est lue que par l'accessibilité (et la structure, absente ici) ; les corrections lisent le catalogue entier ;
+  // La valeur est lue par l'accessibilité, par les couches (C20 compare la valeur de la primitive visée à celles de layout) et par la structure, absente ici ; les corrections lisent le catalogue entier ;
   // leur résultat reste égal, donc la projection se reprend.
-  assert.deepEqual(analysee.reprises, { non: 6, rejouees: 2 });
+  assert.deepEqual(analysee.reprises, { non: 5, rejouees: 3 });
   const actualisee = await mesuree(fichier, appels, 'actualiser');
   assert.equal(JSON.stringify(analysee.affiche), JSON.stringify(actualisee.affiche));
 });

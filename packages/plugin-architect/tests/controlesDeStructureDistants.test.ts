@@ -12,7 +12,7 @@ import { join, sep } from 'node:path';
 import test from 'node:test';
 import { buildSync } from 'esbuild';
 
-import { controlerLIntegriteUcm, controlerLeCatalogue, type CatalogueDeReference, type Constat } from '@ucm-kit/core/controles';
+import { controlerLIntegriteUcm, controlerLeCatalogue, controlerLesAliasDesComposants, type CatalogueDeReference, type Constat } from '@ucm-kit/core/controles';
 import { VARIABLES_DE_PALETTE, VARIABLES_DU_THEME } from '@ucm-kit/core/emplois';
 import type { EcritureChoisie } from '@ucm-kit/core/protocoles';
 
@@ -123,7 +123,7 @@ const REGLAGES: readonly { readonly nom: string; readonly ecriture: EcritureChoi
 
 /** Ce que le kit rend appelé directement, sans copie : la référence de chaque comparaison. */
 const direct = ({ catalogue, ecriture, roles }: EntreeDesControles) => ({
-  catalogue: controlerLeCatalogue(catalogue),
+  catalogue: [...controlerLeCatalogue(catalogue), ...controlerLesAliasDesComposants(catalogue)],
   integrite: controlerLIntegriteUcm(catalogue, { ecriture, rolesIgnores: [...roles] }),
 });
 

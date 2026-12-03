@@ -1,7 +1,8 @@
 /**
  * Les contrôles de structure du mode Tokens comme fonction pure d'une entrée sérialisable : `controlerLeCatalogue` (scopes, échelles, alias de
- * mode) puis `controlerLIntegriteUcm` (C82) du kit, sur le catalogue du fichier. Le Worker de l'interface les exécute (`atelier.ts`) ; le
- * sandbox les exécute lui-même quand le Worker ne répond pas (`controlesDistants.ts`). Les deux voies appellent cette fonction, donc elles
+ * mode) suivi de `controlerLesAliasDesComposants` (C20 : l'alias d'un token de `components` vers une collection non admise, que la CLI
+ * ne juge pas), puis `controlerLIntegriteUcm` (C82) du kit, sur le catalogue du fichier. Le Worker de l'interface les exécute
+ * (`atelier.ts`) ; le sandbox les exécute lui-même quand le Worker ne répond pas (`controlesDistants.ts`). Les deux voies appellent cette fonction, donc elles
  * rendent les mêmes constats, dans le même ordre.
  *
  * L'entrée est un catalogue de référence, l'écriture choisie dans Nomenclature et les rôles que le fichier ignore : des objets simples, sans
@@ -9,7 +10,7 @@
  *
  * Le module n'importe ni `figma`, ni le journal `src/lecture.ts`, ni le socle d'interface : il tient dans le bundle du Worker.
  */
-import { controlerLIntegriteUcm, controlerLeCatalogue, type CatalogueDeReference, type Constat } from '@ucm-kit/core/controles';
+import { controlerLIntegriteUcm, controlerLeCatalogue, controlerLesAliasDesComposants, type CatalogueDeReference, type Constat } from '@ucm-kit/core/controles';
 import type { VariableDuTheme } from '@ucm-kit/core/emplois';
 import type { EcritureChoisie } from '@ucm-kit/core/protocoles';
 
@@ -37,10 +38,13 @@ export interface ConstatsMesures extends ConstatsDeStructure {
   readonly heures: HeuresDesControles;
 }
 
+/** `controlerLeCatalogue` sert aussi à `ucm check` ; C20 des tokens de `components` ne se juge que dans Architect, où la correction s'écrit. */
+const constatsDuCatalogue = (catalogue: CatalogueDeReference): Constat[] => [...controlerLeCatalogue(catalogue), ...controlerLesAliasDesComposants(catalogue)];
+
 /** Les constats des deux contrôles du kit sur `entree`. */
 export function controlerLeCatalogueEtLIntegrite({ catalogue, ecriture, roles }: EntreeDesControles): ConstatsDeStructure {
   return {
-    catalogue: controlerLeCatalogue(catalogue),
+    catalogue: constatsDuCatalogue(catalogue),
     integrite: controlerLIntegriteUcm(catalogue, { ecriture, rolesIgnores: [...roles] }),
   };
 }
@@ -48,7 +52,7 @@ export function controlerLeCatalogueEtLIntegrite({ catalogue, ecriture, roles }:
 /** Les mêmes constats avec les heures de chaque contrôle, lues sur `horloge`. */
 export function controlerEtMesurer(entree: EntreeDesControles, horloge: () => number = Date.now): ConstatsMesures {
   const debutDuCatalogue = horloge();
-  const catalogue = controlerLeCatalogue(entree.catalogue);
+  const catalogue = constatsDuCatalogue(entree.catalogue);
   const finDuCatalogue = horloge();
   const integrite = controlerLIntegriteUcm(entree.catalogue, { ecriture: entree.ecriture, rolesIgnores: [...entree.roles] });
   const finDeLIntegrite = horloge();
