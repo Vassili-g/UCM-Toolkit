@@ -114,7 +114,7 @@ function argsDeLOccurrence(renvoi: RenvoiDePiece, proprietaire: Analyse, cite: A
   }
   for (const exposee of proprietesExposees) {
     if (exposee.variantId !== renvoi.variant) continue;
-    const valeur = renvoi.textes.get(joindreNodeIds(renvoi.nodeId, exposee.instanceId))?.[exposee.figmaName];
+    const valeur = renvoi.textes.get(joindreNodeIds(renvoi.nodeId, exposee.instanceDeValeurId ?? exposee.instanceId))?.[exposee.figmaName];
     if (valeur !== undefined) lues.set(exposee.cle, valeur);
   }
   const args: Record<string, string> = {};
