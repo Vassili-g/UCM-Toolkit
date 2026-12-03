@@ -107,6 +107,12 @@ export function rendreChaine(app: Application, resultat: Resultat, ouvrir?: (var
       opacite.textContent = TEXTES.opaciteDeLAlias(pourcentageDOpacite(etape.source.opacite));
       element.append(opacite);
     }
+    if ('opaciteAlias' in etape.source && etape.source.opaciteAlias !== undefined) {
+      const opacite = document.createElement('span');
+      opacite.className = 'etape-source';
+      opacite.textContent = TEXTES.opaciteLiee(nomDeCible(index, etape.source.opaciteAlias));
+      element.append(opacite);
+    }
     liste.append(element);
   });
   const fin = document.createElement('li');

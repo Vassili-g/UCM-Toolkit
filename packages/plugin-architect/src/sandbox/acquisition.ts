@@ -20,7 +20,7 @@
  * l'acquisition précédente ; une lecture qui échoue, ou dont une cible a été refusée, n'en laisse aucune.
  */
 import type { LocalesLues, VariablesLues } from '../lecture';
-import type { CollectionRelevee, LectureManquee, ValeurSource, VariableRelevee } from '../modele';
+import { ciblesDeLaValeur, type CollectionRelevee, type LectureManquee, type ValeurSource, type VariableRelevee } from '../modele';
 
 /** Ce qu'un relevé réussi laisse : les variables lues avant `separerLesModes`, et les locales dans l'ordre de Figma. */
 export interface Acquisition {
@@ -202,7 +202,7 @@ export function variablesDuCatalogue(acquisition: Acquisition): { collections: C
     if (collection) collections.set(collection.id, collection);
   };
   const cibles = (valeurs: Readonly<Record<string, ValeurSource>>): void => {
-    for (const valeur of Object.values(valeurs)) if (valeur.nature === 'alias') ajouter(valeur.cible);
+    for (const valeur of Object.values(valeurs)) for (const cible of ciblesDeLaValeur(valeur)) ajouter(cible);
   };
   for (const id of acquisition.idsLocaux) ajouter(id);
   // Les surcharges d'une extension se lisent avec les collections déjà rangées, comme les valeurs des variables.

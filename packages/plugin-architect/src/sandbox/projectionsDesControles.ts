@@ -42,6 +42,8 @@ const SOUS_LES_INSTANCES = 'releve.variants.*.dansInstances.*';
 const LIAISONS_DU_LAYER = `${LAYERS}.liaisons.*`;
 const LIAISONS_DE_PLAGE = `${LAYERS}.texte.plages.*.liaisons.*`;
 const ALIAS = 'valeurs.*.alias';
+/** L'opacité d'une couleur composée, lue avec l'alias ou la valeur qu'elle accompagne. */
+const OPACITE = 'valeurs.*.opacite';
 
 /** Ce que la mesure de contraste lit d'un layer, de l'hôte ou lu sous une instance ; `estUneIconeJugee` lit les quatre faits de `instanceDe`. */
 const CHAMPS_DE_CALQUE_MESURE = [
@@ -64,7 +66,7 @@ export const GABARITS: Readonly<Record<NomDeFamille, Gabarit>> = {
     ...sous('releve.variants.*', 'id', 'valeurs'),
     ...sous(LAYERS, 'id', 'nom', 'type', 'parent', 'sorte', 'instanceDe.nom', 'instanceDe.pilotee', 'instanceDe.dessin', 'instanceDe.visibilitePar', 'peintures.*.champ', 'peintures.*.visible', 'peintures.*.opacite', 'peintures.*.opacity'),
     ...sous(LIAISONS_DU_LAYER, 'champ', 'indice', 'plage', 'provenance', 'surcharge', 'variable.cle', 'variable.nom'),
-    ...COLLECTIONS, 'catalogue.collections.*.etat', ...sous('catalogue.variables.*', 'cle', 'nom', 'collection', 'etat', 'scopes', ALIAS),
+    ...COLLECTIONS, 'catalogue.collections.*.etat', ...sous('catalogue.variables.*', 'cle', 'nom', 'collection', 'etat', 'scopes', ALIAS, OPACITE),
   ],
   'controle-couches': [
     'releve.jeu.nom', ...sous('releve.lecture.manquees.*', 'layer', 'champ'), ...PROPRIETES,
@@ -111,7 +113,7 @@ export const GABARITS: Readonly<Record<NomDeFamille, Gabarit>> = {
     ...sous(LAYERS, 'id', 'nom', 'type', 'sorte', 'parent', 'visible', 'opacite', 'dimensions.x', 'dimensions.y', 'dimensions.largeur', 'dimensions.hauteur', 'rayons', 'rayonsIllisibles', 'blendMode', 'flouArrierePlan', 'modesExplicites', 'instanceDe', 'peintures.*.champ', 'peintures.*.visible', 'peintures.*.opacite', 'peintures.*.opacity', 'peintures.*.indice', 'peintures.*.type', 'peintures.*.couleur', 'peintures.*.blendMode'),
     ...sous(`${LAYERS}.texte.plages.*`, ...CHAMPS_DE_PLAGE_MESUREE),
     ...liaisons(['champ', 'indice', 'plage', 'provenance', 'surcharge', 'illisible', 'variable.cle'], ['champ', 'indice', 'plage', 'provenance', 'surcharge', 'variable.cle']),
-    ...COLLECTIONS, 'catalogue.collections.*.etat', 'catalogue.collections.*.modes', ...sous('catalogue.variables.*', 'cle', 'nom', 'collection', 'etat', ALIAS, 'valeurs.*.valeur'),
+    ...COLLECTIONS, 'catalogue.collections.*.etat', 'catalogue.collections.*.modes', ...sous('catalogue.variables.*', 'cle', 'nom', 'collection', 'etat', ALIAS, OPACITE, 'valeurs.*.valeur'),
   ],
   'controle-structure': [
     'releve.jeu.nom', ...PROPRIETES,

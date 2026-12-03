@@ -76,6 +76,15 @@ export function nomDeCible(index: Index, id: string): string {
   return index.variables.has(id) ? nomComplet(index, id) : TEXTES.cibleInconnue(id);
 }
 
+/** La variable d'opacité d'une couleur composée, par son nom. */
+function opaciteLiee(index: Index, variable: string): HTMLSpanElement {
+  const opacite = document.createElement('span');
+  opacite.className = 'alias-opacite';
+  opacite.textContent = index.variables.get(variable)?.nom ?? nomDeCible(index, variable);
+  opacite.title = TEXTES.opaciteLiee(nomDeCible(index, variable));
+  return opacite;
+}
+
 /**
  * Une valeur dans un contexte, sur une ligne. Une valeur directe s'affiche
  * seule. Un alias devient un bouton qui suit la cible et porte la pastille de
@@ -107,6 +116,7 @@ export function rendreValeurResolue(index: Index, source: ValeurSource | undefin
       opacite.title = TEXTES.opaciteDeLAlias(pourcentageDOpacite(source.opacite));
       bouton.append(opacite);
     }
+    if (source.opaciteAlias !== undefined) bouton.append(opaciteLiee(index, source.opaciteAlias));
     bouton.title = nom;
     bouton.setAttribute('aria-label', TEXTES.suivreAlias(nom));
     bouton.dataset.chaine = survol.variable;
@@ -116,6 +126,7 @@ export function rendreValeurResolue(index: Index, source: ValeurSource | undefin
   } else if (source && resultat.statut !== 'resolu') {
     element.append(rendreValeur(source, false, espace));
   }
+  if (source?.nature === 'couleur' && source.opaciteAlias !== undefined) element.append(opaciteLiee(index, source.opaciteAlias));
   const rendu = rendreResultat(resultat, estAlias, espace);
   rendu.classList.toggle('valeur-rendue', estAlias);
   rendu.dataset.chaine = survol.variable;

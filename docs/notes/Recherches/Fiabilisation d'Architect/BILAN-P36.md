@@ -14,7 +14,7 @@ Le rapport du 29 novembre à 17 h 27 contient la capture Figma utilisée pour re
 | C24 | 4 | 4 | Le mainteneur confirme que le calque Divider attend le rôle divider. |
 | C32 | 66 | 10 | Les dix tokens restants sont signalés comme inutilisés. |
 | C49 | 18 | 6 | Quatre tailles de texte et deux variables qui bloquent la mesure. |
-| C50 | 6 | 3 | Trois contours dont le fond opaque ne peut être établi. |
+| C50 | 6 | 3 | Trois contours sans fond mesurable dans le rejeu, faute d’imports dans la capture. |
 | C86 | 25 | 24 | Le doublon sur le texte « ou » disparaît. La carte porte aussi une mesure bloquée. |
 
 Les nombres viennent du rejeu complet. Le rapport affiché à 17 h 27 contient 217 lignes, mais ses catégories de contraste diffèrent du rejeu. Le total avant du tableau additionne les groupes du rejeu.
@@ -49,7 +49,7 @@ La résolution de couleur garde la variable qui bloque la mesure. Un alias trans
 
 Sur StressTest, `Elevation/raised` empêche 23 mesures en Light et Dark. La couleur du tag « ou » empêche une autre mesure. La clé de cette variable est aussi celle du C86 correspondant. Architect affiche cette mesure sur la carte C86 quand elle est visible. Si le designer ignore la carte C86, la limite réapparaît dans Informations.
 
-Les contours des trois variants restent à vérifier. Architect ne peut pas établir un fond opaque pour les mesurer. Il indique cette limite et le contour concerné. Les quatre recommandations de taille de texte restent à 10 px pour un minimum UCM de 12 px.
+Ces limites viennent du rejeu. La capture ne contient aucun import de variable de library, donc les fonds `page` et `raised` du thème, qu’aucun layer ne lie, ne se lisent pas. Les contours des trois variants n’ont alors pas de fond de mesure. Dans Figma, Architect importe ces deux variables et mesure chaque contour sur la page et sur raised. Les quatre recommandations de taille de texte restent à 10 px pour un minimum UCM de 12 px.
 
 ## C86 — Remplacement d’une variable
 
@@ -59,13 +59,13 @@ La carte distingue trois motifs qui empêchent une correction automatique. L’i
 
 Les 25 points comprennent deux cartes C20. Une liste dépliable rassemble les vingt alias vers Primitives. La carte Components montre son alias directement. Le panneau affiche aussi une carte C24 pour les quatre liaisons Divider, dix tokens sans usage trouvé et huit cartes C86. Les quatre points restants sont des recommandations de taille de texte.
 
-Les informations signalent trois contours qu’Architect ne peut pas mesurer sur un fond opaque, et une variable inaccessible qui bloque plusieurs mesures. Une information de contraste donne la limite de la mesure. Elle ne conclut pas sur la conformité du contraste.
+Dans le rejeu, les informations signalent trois contours sans fond de mesure et une variable inaccessible qui bloque plusieurs mesures. Les deux viennent de la capture sans imports. Une information de contraste donne la limite de la mesure. Elle ne conclut pas sur la conformité du contraste.
 
 ## Avancement
 
 - [x] 1 Reproduire les faux constats sur la capture.
 - [x] 2 Rejouer les corrections et contrôler les constats restants.
-- [ ] 3 (mainteneur) Vérifier les contours sur leur fond de destination dans Figma et relire les messages à l’écran.
+- [x] 3 (mainteneur) Relire les messages à l’écran : fait le 3 décembre sur StressTest. Les trois contours ne demandent pas de vérification : leur limite vient du rejeu sans imports, et Palettes garantit le contraste d’un contour lié au thème sur page et raised.
 
 Le kit se compile et le contrôle des types passe. Les suites ciblées couvrent les règles du kit, les mesures de contraste, C86, le panneau et le rafraîchissement des résultats. La prise des modules garde les mêmes entrées.
 
@@ -96,26 +96,28 @@ Dans le variant Success, `ScaleWrap` et `Step` sont liés aux tokens `Info/Scale
 - [x] 16 Retour du mainteneur du 3 décembre sur StressTest. La carte C22 montrait seulement le renommage « Info → Success ». Elle dit désormais « Le variant `Success` utilise les tokens du variant `Info` », et pour C16 « L’état `hover` utilise les tokens de l’état `default` ». Le token qu'une correction visible relie ne reçoit plus la carte « n’est lié à aucun layer ». « Ne plus proposer » sur la correction rend cette carte.
 - [x] 17 Le token inutilisé d’une library (C32 `distant`) a une carte qui renvoie au fichier de cette library : « Liez-le, ou supprimez-le dans le fichier de la library … ». Le mode Tokens ne peut pas relever ce token, parce que depuis le fichier de la library l’API de Figma ne voit pas les layers des autres fichiers.
 - [ ] 18 Couleurs composées, signalées par P23 le 3 décembre. Figma range une couleur composée sous la forme `{ color, opacity }`. `color` est un alias ou une couleur brute, et `opacity` un alias vers une variable FLOAT ou un nombre de 0 à 100. Au moins l'un des deux est un alias. Architect lit une opacité de 0 à 1 et une couleur toujours aliasée. Une opacité de 70 devient donc une valeur `non-prise-en-charge`, et les contrôles du kit ne voient plus l'alias. Le socle porte la lecture de la forme (`couleurComposee`, `plugin-socle/src/composant/variables.ts`), et chaque lot l'emploie. Les lots attendent que P23 commite cette fonction.
-  - [ ] 18.0 Synchronisation. P23 commite `couleurComposee` (socle) et l'extension `com.ucm.aliasOpacity` de FORMAT.md. P22 garde `kit/src/format` et le socle pour 10.4q. Les lots 18.1 à 18.4 touchent `kit/src/controles`, Architect et Palettes. Le seul fichier qu'ils partagent avec P22 est `kit/src/format/tokens.ts` (une constante), et P22 est prévenue avant ce changement. Les tests nomment des fichiers inventés, jamais le fichier client.
-  - [ ] 18.1 Lecture d'Architect. Ce lot touche plusieurs fichiers.
+  - [x] 18.0 (xxxxxxxx) Synchronisation. P23 commite `couleurComposee` (socle) et l'extension `com.ucm.aliasOpacity` de FORMAT.md. P22 garde `kit/src/format` et le socle pour 10.4q. Les lots 18.1 à 18.4 touchent `kit/src/controles`, Architect et Palettes. Le seul fichier qu'ils partagent avec P22 est `kit/src/format/tokens.ts` (une constante), et P22 est prévenue avant ce changement. Les tests nomment des fichiers inventés, jamais le fichier client.
+  - [x] 18.1 (xxxxxxxx) Lecture d'Architect. Ce lot touche plusieurs fichiers.
     - `src/lecture.ts` `convertirValeur` lit les trois formes par `couleurComposee`.
     - `src/modele.ts` `ValeurSource` : l'alias porte `opacite` (fraction de 0 à 1) ou `opaciteAlias` (identifiant de la variable FLOAT). Une couleur brute peut porter `opaciteAlias`.
     - `src/resolution.ts` suit `opaciteAlias`, divise sa valeur par 100 et multiplie l'alpha. Une cible d'opacité qui ne se lit pas rend la chaîne `non-pris-en-charge`, sans valeur inventée.
     - `src/copie.ts`, `src/ui/chaine.ts`, `src/ui/valeurs.ts` et `src/ui/textes/arbre.ts` montrent l'opacité liée par le nom de sa variable, à côté du pourcentage.
     - `SPEC.md` §Résolution : trois formes, opacité de 0 à 100.
     - Tests : les trois formes, l'opacité 70, l'alias d'opacité, une cible illisible.
-  - [ ] 18.2 Catalogue et contrôles du kit. Ce lot touche plusieurs fichiers.
+  - [x] 18.2 (xxxxxxxx) Catalogue et contrôles du kit. Ce lot touche plusieurs fichiers.
     - `kit/src/controles/catalogue.ts` : une valeur de mode porte `opacite?: { fraction } | { alias }`, à côté de `alias` ou de `valeur`.
     - `src/catalogue.ts` (Architect) `valeurDuCatalogue` la transmet, et `resoudre` (fonds d'élévation) l'applique.
     - `kit/src/controles/accessibilite.ts` `resoudreLaCouleur` applique l'opacité le long de la chaîne, pour la mesure de contraste.
     - `kit/src/controles/projection-dtcg.ts` lit `com.ucm.aliasOpacity` de `tokens.json`. `reference` donne l'alias, et `opacity` ou `opacityReference` donne l'opacité. `ucm check` voit ainsi l'alias que l'Exporter publie. La constante `EXTENSION_ALIAS_OPACITE_TOKENS` passe de `plugin-exporter/src/tokens/exportTokens.ts` à `kit/src/format/tokens.ts`, l'Exporter l'importe, et l'exception D-29 de `tests/reglesUniques.test.ts` disparaît.
     - `src/sandbox/projectionsDesControles.ts` : les gabarits couvrent `valeurs.*.opacite`.
     - Tests : C24 et C17 voient l'alias d'une couleur composée, et le contraste d'une couleur à 70 % diffère de la couleur pleine.
-  - [ ] 18.3 Écriture d'Architect. Ce lot touche plusieurs fichiers.
+    - Fait aussi : `variablesQuiVisent` compte l'opacité aliasée, donc une FLOAT citée seulement par une opacité est visée. Une opacité illisible bloque la mesure avec la raison `opacite-illisible`, que la section Informations dit en clair.
+  - [x] 18.3 (xxxxxxxx) Écriture d'Architect. Ce lot touche plusieurs fichiers.
     - `src/ecriture/structure.ts` : `aliasExact` et `contientUnAlias` reconnaissent la couleur composée. Une correction `alias-de-mode` réécrit `color` et garde `opacity`. L'annulation (lignes 625 et 634) restaure la valeur d'avant entière, opacité comprise.
     - `src/ecriture/variables.ts` `aliasVise`, `src/nomenclature/lectureFigma.ts` `cibleAlias` : la cible de `color`.
     - Tests : un C63 sur une couleur composée rejoue Appliquer jusqu'à `src/ecriture/` et garde l'opacité, et l'annulation rend la valeur d'avant.
-  - [ ] 18.4 Palettes. `src/lectureDesVariables.ts` lit la cible de `color` par `couleurComposee`. `src/ecriture/restaurationDesVariables.ts` garde une copie profonde de la couleur composée. Tests de lecture et de restauration.
+    - Décisions : la fusion retargete la couleur et l'opacité aliasée d'une couleur composée, et refuse une variable retirée dont la valeur est composée. Une préparation qui remplace une couleur composée pose un alias simple, et l'annulation remet la couleur composée. Le journal gagne `opacite` sur les lignes d'alias et la ligne `opacite-de-mode` ; une ligne ancienne se défait comme avant.
+  - [x] 18.4 (xxxxxxxx) Palettes. `src/lectureDesVariables.ts` lit la cible de `color` par `couleurComposee`. `src/ecriture/restaurationDesVariables.ts` garde une copie profonde de la couleur composée. Tests de lecture et de restauration.
   - [ ] 18.5 Versions, `npm run vues`, inventaire, et publication avec la fin de P36.
 
 ## Vérifications de livraison
@@ -124,4 +126,4 @@ Les 42 tests ciblés du panneau passent. Le test du regroupement C20 vérifie qu
 
 La compilation du plugin et le contrôle des types passent. Les 406 tests ciblés passent. Les tests du vocabulaire, les cas générés d’Architect et les messages de C32 passent après la mise à jour de leurs attentes.
 
-Le kit passe en 0.19.13, la CLI en 0.4.43 et l’adaptateur en 0.3.45. Rien n’est publié.
+Le kit passe en 0.19.14, la CLI en 0.4.44 et l’adaptateur en 0.3.46. Rien n’est publié.

@@ -24,18 +24,26 @@ export interface Couleur {
 
 /**
  * La valeur rangée pour un mode, avant toute résolution. Un alias garde
- * l'identifiant de sa cible, et l'opacité que Figma range avec un alias de
- * couleur, de 0 à 1. Une valeur que le plugin ne sait pas décrire garde sa
+ * l'identifiant de sa cible. Une couleur composée de Figma ajoute une opacité à
+ * l'alias ou à la couleur brute : `opacite` est une fraction de 0 à 1 (Figma la
+ * range de 0 à 100), `opaciteAlias` l'identifiant d'une variable FLOAT, lue de 0
+ * à 100 à la résolution. Une valeur que le plugin ne sait pas décrire garde sa
  * forme brute, lisible, sans valeur terminale inventée.
  */
 export type ValeurSource =
-  | { readonly nature: 'alias'; readonly cible: string; readonly opacite?: number }
-  | { readonly nature: 'couleur'; readonly couleur: Couleur }
+  | { readonly nature: 'alias'; readonly cible: string; readonly opacite?: number; readonly opaciteAlias?: string }
+  | { readonly nature: 'couleur'; readonly couleur: Couleur; readonly opaciteAlias?: string }
   | { readonly nature: 'nombre'; readonly nombre: number }
   | { readonly nature: 'texte'; readonly texte: string }
   | { readonly nature: 'booleen'; readonly booleen: boolean }
   | { readonly nature: 'courbe'; readonly courbe: string }
   | { readonly nature: 'non-prise-en-charge'; readonly brut: string };
+
+/** Les variables qu'une valeur vise : la cible d'un alias et la variable d'opacité d'une couleur composée. */
+export function ciblesDeLaValeur(valeur: ValeurSource): string[] {
+  if (valeur.nature === 'alias') return valeur.opaciteAlias === undefined ? [valeur.cible] : [valeur.cible, valeur.opaciteAlias];
+  return valeur.nature === 'couleur' && valeur.opaciteAlias !== undefined ? [valeur.opaciteAlias] : [];
+}
 
 /** Les natures terminales : tout sauf l'alias. */
 export type ValeurTerminale = Exclude<ValeurSource, { nature: 'alias' }>;

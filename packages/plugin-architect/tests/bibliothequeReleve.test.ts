@@ -67,6 +67,17 @@ test('seules les cibles connues de la library, pas encore demandées, s’import
   assert.deepEqual(ciblesAImporter(new Map([['kt', { illisible: 'x' }]]), connues, new Set()), []);
 });
 
+test('la variable d’opacité d’une valeur importée s’importe avec la cible de la couleur, et se range sous sa clé', () => {
+  const valeurs = new Map<string, ValeurImportee>([
+    ['kt', importee('kt', { a: { nature: 'alias', cible: 'VariableID:kb/1:1', opaciteAlias: 'VariableID:ko/1:2' } })],
+    ['kr', importee('kr', { a: { nature: 'couleur', couleur: { r: 0, g: 0, b: 0, a: 1 }, opaciteAlias: 'VariableID:kp/1:3' } })],
+  ]);
+  assert.deepEqual(ciblesAImporter(valeurs, new Set(['kb', 'ko', 'kp', 'kt', 'kr']), new Set(['kt', 'kr'])).sort(), ['kb', 'ko', 'kp']);
+  const releve = releveDeLibrary(entrees(valeurs));
+  assert.deepEqual(releve.variables.find((variable) => variable.id === 'kt')?.valeurs.a, { nature: 'alias', cible: 'kb', opaciteAlias: 'ko' });
+  assert.deepEqual(releve.variables.find((variable) => variable.id === 'kr')?.valeurs.a, { nature: 'couleur', couleur: { r: 0, g: 0, b: 0, a: 1 }, opaciteAlias: 'kp' });
+});
+
 test('la clé d’une cible se lit dans son identifiant de library, jamais dans un identifiant local', () => {
   assert.equal(cleDeLaCible('VariableID:abc123/45:6'), 'abc123');
   assert.equal(cleDeLaCible('VariableID:45:6'), null);

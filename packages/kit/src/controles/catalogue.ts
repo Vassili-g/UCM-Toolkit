@@ -1,6 +1,7 @@
 /** Les variables de référence et leur état de lecture, indépendamment de Figma. */
 import { collectionUcmReconnue } from '../referentiel/normalisation.js';
 import type { Collection } from '../referentiel/architecture.js';
+import { PROFONDEUR_D_ALIAS } from '../emplois/couleur.js';
 
 export interface CollectionDuCatalogue {
   cle: string;
@@ -19,8 +20,17 @@ export interface VariableDuCatalogue {
   /** Vrai pour une variable de library : une écriture locale ne la trouve pas. */
   distante?: true;
   scopes?: string[];
-  valeurs?: Record<string, { alias: string } | { valeur: unknown }>;
+  valeurs?: Record<string, ValeurDeMode>;
 }
+
+/**
+ * L'opacité d'une couleur composée de Figma (`{ color, opacity }`) : `fraction` va de 0 à 1 ; `alias` est la clé d'une variable
+ * FLOAT du catalogue, dont la valeur va de 0 à 100. Elle s'ajoute à `alias` (couleur aliasée) ou à `valeur` (couleur brute) et
+ * se multiplie à l'alpha de la couleur finale.
+ */
+export type OpaciteDeValeur = { fraction: number } | { alias: string };
+
+export type ValeurDeMode = ({ alias: string } | { valeur: unknown }) & { opacite?: OpaciteDeValeur };
 
 /** Une couleur résolue, composantes de 0 à 1 ; `a` vaut 1 quand il manque. */
 export interface CouleurResolue { r: number; g: number; b: number; a?: number }
@@ -102,7 +112,7 @@ export function variableParCle(catalogue: CatalogueDeReference, cle: string): Va
 interface IndexDesVisees {
   readonly variables: readonly VariableDuCatalogue[];
   readonly nombre: number;
-  /** Par clé de variable visée : les variables qui la visent par un alias, dans au moins un mode, sans doublon. */
+  /** Par clé de variable visée : les variables qui la visent par un alias de couleur ou d'opacité, dans au moins un mode, sans doublon. */
   readonly parCible: Map<string, VariableDuCatalogue[]>;
 }
 
@@ -116,10 +126,13 @@ function indexDesVisees(catalogue: CatalogueDeReference): IndexDesVisees {
   const parCible = new Map<string, VariableDuCatalogue[]>();
   for (const variable of variables) {
     for (const valeur of Object.values(variable.valeurs ?? {})) {
-      if (!('alias' in valeur)) continue;
-      const deja = parCible.get(valeur.alias);
-      if (!deja) parCible.set(valeur.alias, [variable]);
-      else if (!deja.includes(variable)) deja.push(variable);
+      // L'opacité aliasée d'une couleur composée vise aussi sa variable FLOAT.
+      const cibles = [...('alias' in valeur ? [valeur.alias] : []), ...(valeur.opacite && 'alias' in valeur.opacite ? [valeur.opacite.alias] : [])];
+      for (const cible of cibles) {
+        const deja = parCible.get(cible);
+        if (!deja) parCible.set(cible, [variable]);
+        else if (!deja.includes(variable)) deja.push(variable);
+      }
     }
   }
   const index = { variables, nombre: variables.length, parCible };
@@ -150,6 +163,29 @@ export function variableDuCatalogue(
   const memes = index.parNom.get(cleOuNom);
   if (!memes) return 'absente';
   return (collection === undefined ? memes[0] : memes.find((variable) => variable.collection === collection)) ?? 'absente';
+}
+
+/**
+ * La fraction (0 à 1) d'une opacité, ou `null` quand sa cible ne se lit pas : variable absente, non chargée, hors FLOAT, valeur
+ * hors de 0 à 100 ou chaîne trop longue. Une opacité aliasée se lit dans le mode que `modeDe` donne à la collection de la
+ * variable, sinon dans le premier mode de cette collection. Seule règle de lecture d'une opacité : chaque résolution de couleur
+ * l'appelle.
+ */
+export function fractionDeLOpacite(
+  catalogue: CatalogueDeReference, opacite: OpaciteDeValeur, modeDe: (collection: CollectionDuCatalogue) => string | undefined, profondeur = 0,
+): number | null {
+  if ('fraction' in opacite) return Number.isFinite(opacite.fraction) && opacite.fraction >= 0 && opacite.fraction <= 1 ? opacite.fraction : null;
+  if (profondeur > PROFONDEUR_D_ALIAS) return null;
+  const variable = variableDuCatalogue(catalogue, opacite.alias);
+  if (variable === 'absente' || variable.type !== 'FLOAT' || variable.etat !== 'presente' || !variable.valeurs) return null;
+  const collection = collectionDuCatalogue(catalogue, variable.collection);
+  const mode = collection === 'absente' ? undefined : modeDe(collection);
+  const premier = collection === 'absente' ? undefined : collection.modes[0]?.id;
+  const lue = (mode !== undefined ? variable.valeurs[mode] : undefined) ?? (premier !== undefined ? variable.valeurs[premier] : undefined);
+  if (!lue) return null;
+  if ('alias' in lue) return fractionDeLOpacite(catalogue, { alias: lue.alias }, modeDe, profondeur + 1);
+  const pourcent = lue.valeur;
+  return typeof pourcent === 'number' && Number.isFinite(pourcent) && pourcent >= 0 && pourcent <= 100 ? pourcent / 100 : null;
 }
 
 interface IndexDesCollections {

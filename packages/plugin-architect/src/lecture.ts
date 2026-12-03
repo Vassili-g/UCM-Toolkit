@@ -24,6 +24,7 @@
  * cite, est « supprimée » : elle n'est ni distante ni parmi les variables
  * locales du fichier (`estSupprimee`).
  */
+import { couleurComposee } from 'ucm-plugin-socle/src/composant/variables';
 import { executerAuPlus, REQUETES_EN_VOL } from 'ucm-plugin-socle/src/composant/analyse/limiteur';
 import { attendrePourLaMesure } from 'ucm-plugin-socle/src/composant/contract/mesure';
 
@@ -31,6 +32,7 @@ import { ESPACE_ARCHITECT } from '@ucm-kit/core/referentiel';
 import { estCleDeNommage, lireReglesDeNommage } from '@ucm-kit/core/protocoles';
 
 import {
+  ciblesDeLaValeur,
   FORMAT_DU_RELEVE,
   TYPES_DE_VARIABLE,
   type CollectionRelevee,
@@ -155,15 +157,13 @@ export function convertirValeur(brute: unknown): ValeurSource {
     if (objet.type === 'VARIABLE_ALIAS' && typeof objet.id === 'string' && Object.keys(objet).every((cle) => cle === 'type' || cle === 'id')) {
       return { nature: 'alias', cible: objet.id };
     }
-    // Un alias de couleur avec opacité : Figma range la cible sous `color` et l'opacité à côté.
-    const cible = objet.color as Record<string, unknown> | null | undefined;
-    if (
-      cible && typeof cible === 'object' && cible.type === 'VARIABLE_ALIAS' && typeof cible.id === 'string' &&
-      Object.keys(cible).every((cle) => cle === 'type' || cle === 'id') &&
-      typeof objet.opacity === 'number' && objet.opacity >= 0 && objet.opacity <= 1 &&
-      Object.keys(objet).every((cle) => cle === 'color' || cle === 'opacity')
-    ) {
-      return { nature: 'alias', cible: cible.id, opacite: objet.opacity };
+    // Une couleur composée : la clé en plus d'`opacity` et de `color` fait une forme inconnue.
+    const composee = Object.keys(objet).every((cle) => cle === 'color' || cle === 'opacity') ? couleurComposee(brute) : null;
+    if (composee) {
+      const { couleur, opacite } = composee;
+      // Une couleur brute n'est composée qu'avec une opacité aliasée : `couleurComposee` écarte le reste.
+      if ('rgba' in couleur) return 'alias' in opacite ? { nature: 'couleur', couleur: couleur.rgba, opaciteAlias: opacite.alias.id } : { nature: 'non-prise-en-charge', brut: JSON.stringify(brute) };
+      return { nature: 'alias', cible: couleur.alias.id, ...('alias' in opacite ? { opaciteAlias: opacite.alias.id } : { opacite: opacite.fraction }) };
     }
     const composantes = ['r', 'g', 'b'].map((cle) => objet[cle]);
     if (composantes.every((composante) => typeof composante === 'number') && (objet.a === undefined || typeof objet.a === 'number')) {
@@ -364,9 +364,11 @@ export async function lireLesVariables(
     if (options.membres) for (const collection of collections.values()) for (const id of collection.variables) if (!connue(id)) manquants.add(id);
     const cibles = (valeurs: Readonly<Record<string, ValeurSource>>, depuis: string) => {
       for (const valeur of Object.values(valeurs)) {
-        if (valeur.nature !== 'alias' || connue(valeur.cible)) continue;
-        manquants.add(valeur.cible);
-        if (!origine.has(valeur.cible)) origine.set(valeur.cible, depuis);
+        for (const cible of ciblesDeLaValeur(valeur)) {
+          if (connue(cible)) continue;
+          manquants.add(cible);
+          if (!origine.has(cible)) origine.set(cible, depuis);
+        }
       }
     };
     for (const variable of variables.values()) cibles(variable.valeurs, variable.id);

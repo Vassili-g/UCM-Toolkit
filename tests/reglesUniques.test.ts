@@ -272,9 +272,7 @@ export const REGLES: Regle[] = [
     raison: "Une clé `com.ucm.…` de `tokens.json` s'écrit par la constante de `format/tokens.ts` (`EXTENSION_…_TOKENS`), pas par un littéral.",
     motif: /['"]com\.ucm\./,
     proprietaires: ['packages/kit/src/format/tokens.ts'],
-    exceptions: [
-      { fichier: 'packages/plugin-exporter/src/tokens/exportTokens.ts', raison: "`com.ucm.aliasOpacity` n'a encore aucun lecteur ; la constante passe dans `format/tokens.ts` avec le premier lecteur du kit (P23)" },
-    ],
+    exceptions: [],
   },
   {
     fiche: 'D-13',

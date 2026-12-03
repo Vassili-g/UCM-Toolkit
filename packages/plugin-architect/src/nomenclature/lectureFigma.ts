@@ -1,6 +1,7 @@
 /** L'adaptateur ne conserve aucun nœud dans l'inventaire envoyé à l'interface. */
 import { CLES_PARTAGEES_DE_PALETTES, CLE_NOMMAGE_DE_PALETTES, ESPACE_PARTAGE } from '@ucm-kit/core/referentiel';
 import { CLE_RECETTE, classerLEnveloppeDeLaRecette, lireLaMarqueDeNommage, marqueurDePaletteLu } from '@ucm-kit/core/protocoles';
+import { couleurComposee } from 'ucm-plugin-socle/src/composant/variables';
 import type { LocalesLues } from '../lecture';
 import { lireLeSuiviDePalettes, type LecteurDeVariable, type PortDeLecture } from './lecture';
 
@@ -36,7 +37,10 @@ export function lecteurDeVariablesFigma(api: PluginAPI, variables: readonly Vari
   return {
     cibleAlias: (variable) => {
       const premier = Object.values(lues.get(variable.id)?.valuesByMode ?? {})[0];
-      return typeof premier === 'object' && premier !== null && 'type' in premier && premier.type === 'VARIABLE_ALIAS' ? premier.id : undefined;
+      if (typeof premier === 'object' && premier !== null && 'type' in premier && premier.type === 'VARIABLE_ALIAS') return premier.id;
+      // Une couleur composée vise la variable de sa couleur ; son opacité aliasée ne compte pas pour la cible commune d'une question.
+      const couleur = couleurComposee(premier)?.couleur;
+      return couleur && 'alias' in couleur ? couleur.alias.id : undefined;
     },
     protegee,
     palette: (variable) => marqueurDePaletteLu(palette(variable) ?? '') ?? undefined,

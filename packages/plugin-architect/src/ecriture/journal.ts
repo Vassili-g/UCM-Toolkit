@@ -86,14 +86,20 @@ export const estCleDuJournalDeStructure = (cle: string): boolean => cle === CLE_
  */
 export type LigneDeStructure =
   | { readonly sorte: 'scopes'; readonly variable: string; readonly nom: string; readonly avant: readonly string[]; readonly apres: readonly string[] }
-  | { readonly sorte: 'alias-de-mode'; readonly variable: string; readonly nom: string; readonly mode: string; readonly avant: string | null; readonly apres: string }
+  // `opacite` est l'opacité d'avant d'une couleur composée `{ color, opacity }` : `avant` en est la couleur, et l'annulation remet les deux. Une ligne sans `opacite` vise un alias simple.
+  | { readonly sorte: 'alias-de-mode'; readonly variable: string; readonly nom: string; readonly mode: string; readonly avant: string | null; readonly apres: string; readonly opacite?: OpaciteDeJournal }
   // Une valeur écrite en dur à la place d'un alias (un width hors de l'échelle de sizing) : `avant` est l'identifiant de la variable visée avant, `apres` la valeur posée.
-  | { readonly sorte: 'valeur-de-mode'; readonly variable: string; readonly nom: string; readonly mode: string; readonly avant: string; readonly apres: number }
+  | { readonly sorte: 'valeur-de-mode'; readonly variable: string; readonly nom: string; readonly mode: string; readonly avant: string; readonly apres: number; readonly opacite?: OpaciteDeJournal }
+  // L'opacité aliasée d'une couleur composée, retargetée par une fusion : `avant` et `apres` sont les variables FLOAT visées ; la couleur reste celle que le mode porte.
+  | { readonly sorte: 'opacite-de-mode'; readonly variable: string; readonly nom: string; readonly mode: string; readonly avant: string; readonly apres: string }
   | { readonly sorte: 'creation'; readonly variable: string; readonly nom: string; readonly collection: string }
   // Une fusion (E4.4) : `variable` est la variable retirée, que `marque` signale à retirer ; `lien-de-layer` relie un emplacement du layer
   // `variable` à la variable gardée (`apres`) au lieu de la retirée (`avant`) ; les alias des tokens et de la variable retirée sont des lignes `alias-de-mode`.
   | { readonly sorte: 'marque'; readonly variable: string; readonly nom: string }
   | { readonly sorte: 'lien-de-layer'; readonly variable: string; readonly nom: string; readonly emplacement: string; readonly avant: string; readonly apres: string };
+
+/** L'opacité d'une couleur composée : le nombre de 0 à 100 tel que Figma le range, ou l'identifiant de la variable FLOAT qu'elle vise. */
+export type OpaciteDeJournal = number | { readonly alias: string };
 
 export interface JournalDeStructure { readonly heure: string; readonly lignes: readonly LigneDeStructure[] }
 
@@ -101,15 +107,30 @@ const estTexte = (valeur: unknown): valeur is string => typeof valeur === 'strin
 const estListe = (valeur: unknown): valeur is string[] => Array.isArray(valeur) && valeur.every((item) => typeof item === 'string' && item !== '');
 const estObjet = (valeur: unknown): valeur is Record<string, unknown> => typeof valeur === 'object' && valeur !== null && !Array.isArray(valeur);
 
+/** `undefined` : l'opacité est absente ; `null` : elle est présente mais invalide. */
+function lireLOpacite(brut: unknown): OpaciteDeJournal | undefined | null {
+  if (brut === undefined) return undefined;
+  if (typeof brut === 'number') return Number.isFinite(brut) ? brut : null;
+  return estObjet(brut) && estTexte(brut.alias) ? { alias: brut.alias } : null;
+}
+
 function lireUneLigne(brut: unknown): LigneDeStructure | undefined {
   if (!estObjet(brut) || !estTexte(brut.variable) || typeof brut.nom !== 'string') return undefined;
   const { variable, nom } = brut;
   switch (brut.sorte) {
     case 'scopes': return estListe(brut.avant) && estListe(brut.apres) ? { sorte: 'scopes', variable, nom, avant: brut.avant, apres: brut.apres } : undefined;
-    case 'alias-de-mode':
-      return estTexte(brut.mode) && (brut.avant === null || estTexte(brut.avant)) && estTexte(brut.apres) ? { sorte: 'alias-de-mode', variable, nom, mode: brut.mode, avant: brut.avant, apres: brut.apres } : undefined;
-    case 'valeur-de-mode':
-      return estTexte(brut.mode) && estTexte(brut.avant) && typeof brut.apres === 'number' && Number.isFinite(brut.apres) ? { sorte: 'valeur-de-mode', variable, nom, mode: brut.mode, avant: brut.avant, apres: brut.apres } : undefined;
+    case 'alias-de-mode': {
+      const opacite = lireLOpacite(brut.opacite);
+      return opacite !== null && estTexte(brut.mode) && (brut.avant === null || estTexte(brut.avant)) && estTexte(brut.apres)
+        ? { sorte: 'alias-de-mode', variable, nom, mode: brut.mode, avant: brut.avant, apres: brut.apres, ...(opacite === undefined ? {} : { opacite }) } : undefined;
+    }
+    case 'valeur-de-mode': {
+      const opacite = lireLOpacite(brut.opacite);
+      return opacite !== null && estTexte(brut.mode) && estTexte(brut.avant) && typeof brut.apres === 'number' && Number.isFinite(brut.apres)
+        ? { sorte: 'valeur-de-mode', variable, nom, mode: brut.mode, avant: brut.avant, apres: brut.apres, ...(opacite === undefined ? {} : { opacite }) } : undefined;
+    }
+    case 'opacite-de-mode':
+      return estTexte(brut.mode) && estTexte(brut.avant) && estTexte(brut.apres) ? { sorte: 'opacite-de-mode', variable, nom, mode: brut.mode, avant: brut.avant, apres: brut.apres } : undefined;
     case 'creation': return estTexte(brut.collection) ? { sorte: 'creation', variable, nom, collection: brut.collection } : undefined;
     case 'marque': return { sorte: 'marque', variable, nom };
     case 'lien-de-layer':

@@ -11,6 +11,7 @@
  * tant qu'un calque la cite, et ne sert donc pas à cette lecture.
  */
 import { ESPACE_PARTAGE } from 'ucm-couleur';
+import { couleurComposee } from 'ucm-plugin-socle/src/composant/variables';
 import { estCleDeNommage, lireReglesDeNommage } from '@ucm-kit/core/protocoles';
 
 import type { ProfilDuDocument } from './lecture';
@@ -127,7 +128,11 @@ export function lireLesDonneesDeNommage(
     let lue = memo.get(variable.id);
     if (!lue) {
       const premier = Object.values(variable.valuesByMode)[0];
-      const alias = typeof premier === 'object' && premier !== null && 'type' in premier && premier.type === 'VARIABLE_ALIAS' ? premier.id : undefined;
+      // Une couleur composée (`{ color, opacity }`) nomme la variable de sa couleur, comme un alias simple.
+      const composee = couleurComposee(premier);
+      const alias = typeof premier === 'object' && premier !== null && 'type' in premier && premier.type === 'VARIABLE_ALIAS'
+        ? premier.id
+        : composee && 'alias' in composee.couleur ? composee.couleur.alias.id : undefined;
       const palette = variable.getSharedPluginData(ESPACE_PARTAGE, CLES_PARTAGEES_DE_PALETTES.palette);
       lue = { ...(alias ? { alias } : {}), ...(palette ? { palette } : {}) };
       memo.set(variable.id, lue);

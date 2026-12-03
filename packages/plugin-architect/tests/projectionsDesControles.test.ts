@@ -302,6 +302,14 @@ const SCENARIOS: readonly Scenario[] = [
     modifier: (donnees) => { variableDe(donnees, 't-page-fg').valeurs = { l: { valeur: { r: 0.1, g: 0.1, b: 0.1, a: 1 } }, d: { valeur: { r: 0.9, g: 0.9, b: 0.9, a: 1 } } }; },
   },
   {
+    // Une couleur composée perd son opacité si le gabarit ne la copie pas : la reprise rendrait un contraste mesuré sur une couleur opaque.
+    nom: 'l’opacité d’une valeur de mode', projections: ['controle-mapping', 'controle-couches', 'controle-accessibilite', 'controle-theme', 'controle-structure'], constatsAuMoins: [],
+    modifier: (donnees) => {
+      const valeurs = variableDe(donnees, 't-page-fg').valeurs!;
+      valeurs.l = { ...valeurs.l, opacite: { fraction: 0.5 } };
+    },
+  },
+  {
     nom: 'l’espace de couleur du relevé', projections: [], constatsAuMoins: [],
     modifier: ({ releve }) => { releve.espaceDeCouleur = 'display-p3'; },
   },

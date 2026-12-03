@@ -21,6 +21,7 @@ const RAISONS_DE_VARIABLE: Readonly<Record<string, string>> = {
   'collection-inaccessible': 'appartient à une collection que le plugin n’a pas pu lire',
   'valeur-de-mode-absente': 'n’a pas de valeur dans le mode contrôlé',
   'valeur-non-couleur': 'ne fournit pas une couleur',
+  'opacite-illisible': 'a une opacité liée à une variable que le plugin n’a pas pu lire',
   'chaine-alias-trop-longue': 'dépasse la limite de renvois entre variables',
 };
 

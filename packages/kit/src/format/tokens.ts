@@ -106,6 +106,9 @@ export const EXTENSION_MODES_TOKENS = 'com.ucm.modes';
 /** La clé de `$extensions`, sur une feuille, qui porte les surcharges des collections étendues. */
 export const EXTENSION_SURCHARGES_TOKENS = 'com.ucm.extensions';
 
+/** La clé de `$extensions`, sur une feuille, qui porte par mode la référence et l'opacité d'une couleur composée. */
+export const EXTENSION_ALIAS_OPACITE_TOKENS = 'com.ucm.aliasOpacity';
+
 /**
  * Le nom qui désigne la collection elle-même parmi ses extensions : contexte
  * par défaut d'un axe d'extension, et parente d'une extension qui ne dérive

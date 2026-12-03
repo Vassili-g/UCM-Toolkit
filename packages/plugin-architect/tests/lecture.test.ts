@@ -28,13 +28,24 @@ test('les valeurs Figma se convertissent sans coercition : zéro, faux, texte vi
   // Une expression ou un alias augmenté d'un champ inconnu reste lisible, sans valeur inventée.
   assert.deepEqual(convertirValeur({ expressionFunction: 'ADDITION', expressionArguments: [] }).nature, 'non-prise-en-charge');
   assert.equal(convertirValeur({ type: 'VARIABLE_ALIAS', id: 'x', opacity: 0.5 }).nature, 'non-prise-en-charge');
-  // Un alias de couleur avec opacité, tel que Figma le range ; zéro est une opacité comme une autre.
-  assert.deepEqual(convertirValeur({ color: { type: 'VARIABLE_ALIAS', id: 'x' }, opacity: 0 }), { nature: 'alias', cible: 'x', opacite: 0 });
-  assert.deepEqual(convertirValeur({ color: { type: 'VARIABLE_ALIAS', id: 'x' }, opacity: 0.5 }), { nature: 'alias', cible: 'x', opacite: 0.5 });
-  assert.equal(convertirValeur({ color: { type: 'VARIABLE_ALIAS', id: 'x' }, opacity: 50 }).nature, 'non-prise-en-charge');
   assert.equal(convertirValeur({ color: { type: 'VARIABLE_ALIAS', id: 'x' }, opacity: 0.5, blend: 'x' }).nature, 'non-prise-en-charge');
   assert.equal(convertirValeur({ color: { type: 'VARIABLE_ALIAS', id: 'x' } }).nature, 'non-prise-en-charge');
   assert.equal(convertirValeur(Number.NaN).nature, 'non-prise-en-charge');
+});
+
+test('une couleur composée se lit sous ses trois formes, avec une opacité de 0 à 100', () => {
+  // Alias de couleur et opacité en nombre : Figma range 70 pour 70 %, la source garde la fraction.
+  assert.deepEqual(convertirValeur({ color: alias('teinte'), opacity: 70 }), { nature: 'alias', cible: 'teinte', opacite: 0.7 });
+  assert.deepEqual(convertirValeur({ color: alias('teinte'), opacity: 0 }), { nature: 'alias', cible: 'teinte', opacite: 0 });
+  assert.deepEqual(convertirValeur({ color: alias('teinte'), opacity: 100 }), { nature: 'alias', cible: 'teinte', opacite: 1 });
+  // Couleur brute et opacité aliasée.
+  assert.deepEqual(convertirValeur({ color: { r: 1, g: 0, b: 0.5, a: 1 }, opacity: alias('niveau') }), { nature: 'couleur', couleur: { r: 1, g: 0, b: 0.5, a: 1 }, opaciteAlias: 'niveau' });
+  // Alias de couleur et opacité aliasée.
+  assert.deepEqual(convertirValeur({ color: alias('teinte'), opacity: alias('niveau') }), { nature: 'alias', cible: 'teinte', opaciteAlias: 'niveau' });
+  // Une clé en plus, un nombre sans alias, une opacité absente restent illisibles, sans valeur inventée.
+  assert.equal(convertirValeur({ color: alias('teinte'), opacity: 70, blend: 'x' }).nature, 'non-prise-en-charge');
+  assert.equal(convertirValeur({ color: { r: 1, g: 0, b: 0 }, opacity: 70 }).nature, 'non-prise-en-charge');
+  assert.equal(convertirValeur({ color: alias('teinte') }).nature, 'non-prise-en-charge');
 });
 
 test('les variables locales se lisent d’un appel, avec leurs modes, leur défaut et leur provenance', async () => {

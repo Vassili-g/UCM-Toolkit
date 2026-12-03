@@ -107,3 +107,67 @@ test('une architecture libre ne reconnaît aucun rôle, et un fichier qui n\'est
   assert.equal(catalogueDepuisTokens(tokens).catalogue.collections[0].role, 'theme');
   assert.throws(() => catalogueDepuisTokens([]), /n'est pas un objet/);
 });
+
+/** Une couleur composée telle que l'Exporter la publie : `$value` est la couleur finale, `com.ucm.aliasOpacity` porte les références. */
+const composee = (valeur: unknown, entree: Record<string, unknown>, extra: Record<string, unknown> = {}) => ({
+  $type: 'color', $value: valeur, $extensions: { ...extra, 'com.ucm.aliasOpacity': entree },
+});
+
+test('une couleur composée garde l\'alias de sa couleur et l\'opacité de l\'extension, en fraction ou en alias', () => {
+  const { catalogue, bilan } = catalogueDepuisTokens({
+    $extensions: { 'com.ucm.axes': { theme: { modes: ['light', 'dark'], default: 'light' } } },
+    primitives: {
+      bleu: { 500: { $type: 'color', $value: srgb(0.1, 0.2, 0.9) } },
+      alpha: { voile: { $type: 'number', $value: 40 } },
+    },
+    theme: {
+      nombre: composee(
+        { colorSpace: 'srgb', components: [0.1, 0.2, 0.9], alpha: 0.7 },
+        { light: { reference: '{primitives.bleu.500}', opacity: 0.7 }, dark: { reference: '{primitives.bleu.500}', opacity: 0.7 } },
+        { 'com.ucm.axis': 'theme', 'com.ucm.modes': { light: { colorSpace: 'srgb', components: [0.1, 0.2, 0.9], alpha: 0.7 }, dark: { colorSpace: 'srgb', components: [0.1, 0.2, 0.9], alpha: 0.7 } } },
+      ),
+      aliasee: composee(
+        { colorSpace: 'srgb', components: [0.1, 0.2, 0.9], alpha: 0.4 },
+        { light: { reference: '{primitives.bleu.500}', opacity: 0.4, opacityReference: '{primitives.alpha.voile}' } },
+        { 'com.ucm.axis': 'theme', 'com.ucm.modes': { light: { colorSpace: 'srgb', components: [0.1, 0.2, 0.9], alpha: 0.4 }, dark: '{primitives.bleu.500}' } },
+      ),
+    },
+  });
+  const valeur = (nom: string, mode: string) => catalogue.variables.find((v) => v.nom === nom)!.valeurs?.[mode];
+  assert.deepEqual(valeur('nombre', 'light'), { alias: 'primitives|bleu/500', opacite: { fraction: 0.7 } });
+  assert.deepEqual(valeur('nombre', 'dark'), { alias: 'primitives|bleu/500', opacite: { fraction: 0.7 } });
+  assert.deepEqual(valeur('aliasee', 'light'), { alias: 'primitives|bleu/500', opacite: { alias: 'primitives|alpha/voile' } });
+  assert.deepEqual(valeur('aliasee', 'dark'), { alias: 'primitives|bleu/500' });
+  assert.deepEqual([bilan.aliasTotal, bilan.aliasResolus, bilan.aliasNonResolus], [5, 5, 0]);
+});
+
+test('une couleur brute à opacité aliasée garde sa couleur d\'origine : l\'alpha final divisé par l\'opacité, pour ne pas l\'appliquer deux fois', () => {
+  const { catalogue } = catalogueDepuisTokens({
+    primitives: { alpha: { voile: { $type: 'number', $value: 50 } } },
+    theme: {
+      brute: composee(
+        { colorSpace: 'srgb', components: [0.1, 0.2, 0.9], alpha: 0.4 },
+        { base: { opacity: 0.5, opacityReference: '{primitives.alpha.voile}' } },
+      ),
+    },
+  });
+  assert.deepEqual(catalogue.variables.find((v) => v.nom === 'brute')!.valeurs?.base, {
+    valeur: { r: 0.1, g: 0.2, b: 0.9, a: 0.8 }, opacite: { alias: 'primitives|alpha/voile' },
+  });
+});
+
+test('une cible non publiée : `reference: null` garde `$value` sans alias, une opacité non publiée vise une variable absente et compte', () => {
+  const { catalogue, bilan } = catalogueDepuisTokens({
+    primitives: { bleu: { 500: { $type: 'color', $value: srgb(0.1) } } },
+    theme: {
+      sansCouleur: composee(null, { base: { reference: null, opacity: null } }),
+      sansOpacite: composee(null, { base: { reference: '{primitives.bleu.500}', opacity: null, opacityReference: null } }),
+    },
+  });
+  const valeur = (nom: string) => catalogue.variables.find((v) => v.nom === nom)!.valeurs?.base;
+  assert.deepEqual(valeur('sansCouleur'), { valeur: null });
+  const sansOpacite = valeur('sansOpacite') as { alias: string; opacite: { alias: string } };
+  assert.equal(sansOpacite.alias, 'primitives|bleu/500');
+  assert.equal(catalogue.variables.some((v) => v.cle === sansOpacite.opacite.alias), false);
+  assert.deepEqual([bilan.aliasTotal, bilan.aliasResolus, bilan.aliasNonResolus], [2, 1, 1]);
+});

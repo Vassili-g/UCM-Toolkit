@@ -43,8 +43,9 @@ export function nomDeMode(index: Index, mode: string): string {
 
 /** Une valeur source en texte : un alias nomme sa cible. */
 export function texteDeSource(index: Index, source: ValeurSource): string {
-  if (source.nature !== 'alias') return texteDeValeur(source, espaceDuReleve(index.releve));
-  return `→ ${nomComplet(index, source.cible)}${source.opacite === undefined ? '' : ` · ${pourcentageDOpacite(source.opacite)}`}`;
+  const opaciteLiee = source.nature !== 'nombre' && 'opaciteAlias' in source && source.opaciteAlias !== undefined ? ` · ${nomComplet(index, source.opaciteAlias)}` : '';
+  if (source.nature !== 'alias') return `${texteDeValeur(source, espaceDuReleve(index.releve))}${opaciteLiee}`;
+  return `→ ${nomComplet(index, source.cible)}${source.opacite === undefined ? '' : ` · ${pourcentageDOpacite(source.opacite)}`}${opaciteLiee}`;
 }
 
 /** La chaîne en texte, une étape par ligne, avec le constat quand elle n'aboutit pas. */

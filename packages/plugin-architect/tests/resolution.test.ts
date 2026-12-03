@@ -199,3 +199,78 @@ test('les références inverses se lisent par mode, directes puis transitives', 
     ['bouton-fond', 4],
   ]);
 });
+
+const alphaDe = (resultat: Resultat) => (resultat.statut === 'resolu' && resultat.valeur.nature === 'couleur' ? resultat.valeur.couleur.a : null);
+
+test('une couleur composée suit l’opacité qu’elle porte : nombre, variable FLOAT de 0 à 100, ou les deux chaînées', () => {
+  const c = constructeur();
+  c.collection('c', 'Couleurs', ['M']);
+  c.collection('o', 'Niveaux', ['M', 'Fort']);
+  c.variable('encre', 'c', 'encre', 'COLOR', { M: couleur('#102030') });
+  c.variable('niveau', 'o', 'niveau', 'FLOAT', { M: nombre(40), Fort: nombre(90) });
+  c.variable('relais', 'o', 'relais', 'FLOAT', { M: alias('niveau'), Fort: alias('niveau') });
+  c.variable('demesure', 'o', 'demesure', 'FLOAT', { M: nombre(250), Fort: nombre(-5) });
+  c.variable('nombre-70', 'c', 'nombre70', 'COLOR', { M: { nature: 'alias', cible: 'encre', opacite: 0.7 } });
+  c.variable('brute-liee', 'c', 'bruteLiee', 'COLOR', { M: { nature: 'couleur', couleur: { r: 1, g: 0, b: 0, a: 0.5 }, opaciteAlias: 'niveau' } });
+  c.variable('alias-lie', 'c', 'aliasLie', 'COLOR', { M: { nature: 'alias', cible: 'encre', opaciteAlias: 'niveau' } });
+  c.variable('via-relais', 'c', 'viaRelais', 'COLOR', { M: { nature: 'alias', cible: 'encre', opaciteAlias: 'relais' } });
+  c.variable('borne-haut', 'c', 'borneHaut', 'COLOR', { M: { nature: 'alias', cible: 'encre', opaciteAlias: 'demesure' } });
+  c.variable('borne-bas', 'c', 'borneBas', 'COLOR', { M: { nature: 'alias', cible: 'encre', opaciteAlias: 'demesure' } });
+  c.variable('chaine', 'c', 'chaine', 'COLOR', { M: { nature: 'alias', cible: 'alias-lie', opacite: 0.5 } });
+  c.variable('chaine-liee', 'c', 'chaineLiee', 'COLOR', { M: { nature: 'alias', cible: 'alias-lie', opaciteAlias: 'niveau' } });
+  const index = indexer(c.releve());
+  const alpha = (id: string, contexte = {}) => alphaDe(resoudre(index, id, contexte));
+  assert.equal(alpha('nombre-70'), 0.7);
+  assert.equal(alpha('brute-liee'), 0.2);
+  assert.equal(alpha('alias-lie'), 0.4);
+  // La variable d'opacité suit ses propres alias et le mode du contexte.
+  assert.equal(alpha('via-relais'), 0.4);
+  assert.equal(alpha('alias-lie', { o: 'o:Fort' }), 0.9);
+  assert.equal(alpha('via-relais', { o: 'o:Fort' }), 0.9);
+  // Hors de 0 à 100, l'opacité se borne.
+  assert.equal(alpha('borne-haut'), 1);
+  assert.equal(alpha('borne-bas', { o: 'o:Fort' }), 0);
+  // Deux couleurs composées en chaîne : les opacités se multiplient.
+  assert.equal(alpha('chaine'), 0.2);
+  assert.ok(Math.abs((alpha('chaine-liee') as number) - 0.16) < 1e-12);
+  // La couleur résolue ne garde pas la marque de l'opacité liée.
+  const brute = resoudre(index, 'brute-liee', {});
+  assert.deepEqual(brute.statut === 'resolu' ? brute.valeur : null, { nature: 'couleur', couleur: { r: 1, g: 0, b: 0, a: 0.2 } });
+});
+
+test('une opacité liée à une variable absente, d’un autre type ou sans nombre ne devient pas une valeur', () => {
+  const c = constructeur();
+  c.collection('c', 'Couleurs', ['M']);
+  c.collection('o', 'Niveaux', ['M', 'Autre']);
+  c.variable('encre', 'c', 'encre', 'COLOR', { M: couleur('#102030') });
+  c.variable('niveau', 'o', 'niveau', 'FLOAT', { M: nombre(40) });
+  c.variable('teinte', 'o', 'teinte', 'COLOR', { M: couleur('#ffffff') });
+  c.variable('sans-valeur', 'c', 'sansValeur', 'COLOR', { M: { nature: 'alias', cible: 'encre', opaciteAlias: 'niveau' } });
+  c.variable('absente', 'c', 'absente', 'COLOR', { M: { nature: 'alias', cible: 'encre', opaciteAlias: 'disparue' } });
+  c.variable('mauvais-type', 'c', 'mauvaisType', 'COLOR', { M: { nature: 'alias', cible: 'encre', opaciteAlias: 'teinte' } });
+  c.variable('brute-absente', 'c', 'bruteAbsente', 'COLOR', { M: { nature: 'couleur', couleur: { r: 0, g: 0, b: 0, a: 1 }, opaciteAlias: 'disparue' } });
+  const index = indexer(c.releve());
+  const absente = resoudre(index, 'absente', {});
+  assert.equal(absente.statut, 'inaccessible');
+  if (absente.statut === 'inaccessible') assert.equal(absente.cible, 'disparue');
+  assert.equal(resoudre(index, 'brute-absente', {}).statut, 'inaccessible');
+  const typee = resoudre(index, 'mauvais-type', {});
+  assert.equal(typee.statut, 'type-incompatible');
+  if (typee.statut === 'type-incompatible') assert.deepEqual([typee.variable, typee.attendu, typee.obtenu], ['teinte', 'FLOAT', 'COLOR']);
+  // Un mode de la cible d'opacité sans valeur : rien n'est multiplié.
+  const sansMode = resoudre(index, 'sans-valeur', { o: 'o:Autre' });
+  assert.equal(sansMode.statut, 'non-pris-en-charge');
+  assert.equal(alphaDe(sansMode), null);
+});
+
+test('la variable d’opacité d’une couleur composée compte parmi les références entrantes', () => {
+  const c = constructeur();
+  c.collection('c', 'Couleurs', ['M']);
+  c.variable('encre', 'c', 'encre', 'COLOR', { M: couleur('#102030') });
+  c.variable('niveau', 'c', 'niveau', 'FLOAT', { M: nombre(40) });
+  c.variable('brute-liee', 'c', 'bruteLiee', 'COLOR', { M: { nature: 'couleur', couleur: { r: 1, g: 0, b: 0, a: 1 }, opaciteAlias: 'niveau' } });
+  c.variable('alias-lie', 'c', 'aliasLie', 'COLOR', { M: { nature: 'alias', cible: 'encre', opaciteAlias: 'niveau' } });
+  const index = indexer(c.releve());
+  assert.deepEqual(dependantsDirects(index, 'niveau').sort(), ['alias-lie', 'brute-liee']);
+  assert.deepEqual(dependantsDirects(index, 'encre'), ['alias-lie']);
+});
