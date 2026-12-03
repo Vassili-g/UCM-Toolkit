@@ -164,6 +164,8 @@ une **précondition d'export**.
   `handleExportComponent` lève avant toute extraction, et **aucun artefact ne
   sort**. Le geste appartient au designer : renommer l'une des deux dans Figma.
 
+Une lecture illisible de `componentPropertyDefinitions` sur l'hôte ou une pièce refuse l'export avant la lecture de ses règles. Le refus nomme le composant et demande de corriger les variantes que Figma signale dans le panneau de droite.
+
 Le `defaultValue` d'une `INSTANCE_SWAP` est l'identifiant d'un composant. L'export publie son nom, résolu par `getNodeByIdAsync`, et ne publie aucun défaut s'il ne se résout pas.
 
 #### 2. Tokens de variantes
@@ -446,7 +448,7 @@ de chacune. Deux conséquences en découlent :
   signale comme un composant imbriqué sans règles ;
 - un fichier qui range ses règles sur une page de documentation ne déclare pas
   les dépendances documentées là. Le geste de création pose le conteneur à côté
-  du composant, donc sur la page de son maître.
+  du composant, donc sur la page de son maître. Si le composant a changé de page seul, le diagnostic demande de déplacer ses règles à côté de lui.
 
 Le relevé ne descend pas dans les calques masqués d'une instance : un calque
 `component-name` masqué dans une instance ne déclare aucune dépendance.

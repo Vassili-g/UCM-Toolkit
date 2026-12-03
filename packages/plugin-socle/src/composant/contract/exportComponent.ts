@@ -215,6 +215,7 @@ export async function analyserLeComposant(
   options: OptionsDAnalyse = {},
 ): Promise<ResultatDAnalyse | ResultatSansPublication> {
   const composant = options.composant ?? getSelectedComponent();
+  refusDuComposantSupprime(composant);
   const page = options.page ?? figma.currentPage;
   const inventaires = options.inventaires ?? creerInventairesDeLaDemande();
   try {
@@ -222,9 +223,22 @@ export async function analyserLeComposant(
       annoncer, composant, page, options.budgetDeLayers, options.jeton, inventaires, options.publier !== false,
     ));
   } catch (erreur) {
+    refusDuComposantSupprime(composant);
     if (erreur instanceof AnalyseAnnulee) return { etat: 'annulee' };
     throw erreur;
   }
+}
+
+function refusDuComposantSupprime(composant: ComponentNode | ComponentSetNode): void {
+  let supprime: boolean;
+  try {
+    supprime = composant.removed;
+  } catch {
+    supprime = true;
+  }
+  if (supprime) throw new ComponentExportError(
+    "Le composant a été supprimé du fichier. Sélectionnez le composant à exporter, puis relancez l'analyse.",
+  );
 }
 
 async function exporterLeComposant(

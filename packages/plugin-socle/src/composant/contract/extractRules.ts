@@ -489,6 +489,8 @@ function homonymesDe(candidats: readonly SceneNode[], composant: ComponentNode |
   return noms;
 }
 
+export const conseilPourLesReglesDeplacees = "Si ses règles sont déjà écrites sur une autre page, déplacez-les à côté du composant.";
+
 /**
  * Point d'entrée : lit le `.componentRules` du composant sélectionné et en tire
  * l'intention + la doc par valeur. `sectionFound` distingue « pas de conteneur »
@@ -575,7 +577,7 @@ export async function extractRules(
             + 'documentation de propriété ou règle d’icône.',
           action: `Posez une instance de « ${MAITRES_DU_KIT_DE_REGLES.conteneur} » à côté du composant, `
             + `écrivez « ${componentSet.name} » dans son layer « ${CALQUES_DU_KIT_DE_REGLES.nomDuComposant} », `
-            + 'puis réexportez.',
+            + `puis réexportez. ${conseilPourLesReglesDeplacees}`,
         },
       );
       noterSansNode(absent, message, 'inexistant');

@@ -66,6 +66,9 @@ declare module "@ucm-kit/core/lecteurs" {
    */
   export function refusDesPieces(contrat: unknown): RefusDePiece[];
 
+  /** Les pertes d'état exigées par les renvois, indépendamment des diagnostics présents et des autres refus. */
+  export function pertesDEtatAttendues(contrat: unknown): { code: string; chemin: string }[];
+
   /**
    * Les axes qu'un renvoi peut faire changer, avec les valeurs de chacun : les axes que `proprietaire` expose à `slotPath` (une prop
    * `enum` de la pièce, sans source propre) et l'axe de `stateModel`. `facade` porte `structure.variantAxes`, `props` et `stateModel`

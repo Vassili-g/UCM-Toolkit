@@ -489,3 +489,33 @@ test("une source vers une dépendance se juge aussi quand son slot n'est posé q
   assert.deepEqual(refusDuGraphe(partiel(), [sansMotif]).refus.map((r) => [r.point, r.chemin]), [[7, "pieces.Coque.props.motif.source.prop"]]);
   assert.equal(refusDuGraphe(partiel()).incomplets.length, 1);
 });
+
+test("les pertes d’état attendues nomment leur code et leur chemin sans lire les diagnostics", () => {
+  assert.equal(typeof validation.pertesDEtatAttendues, "function");
+  for (const id of ["codex-Q-variante-absente", "A13c-appariement-ambigu"]) {
+    const contrat = CAS_CONFORMES.find((cas) => cas.id === id).contrat();
+    const attendues = contrat.meta.diagnostics
+      .filter(({ code }) => code === "UCM_PIECE_SELECTION_NON_UNIQUE" || code === "UCM_PIECE_APPARIEMENT_AMBIGU")
+      .map(({ code, contractPath }) => ({ code, chemin: contractPath }));
+    assert.ok(attendues.length > 0, id);
+    assert.deepEqual(validation.pertesDEtatAttendues(contrat), attendues, id);
+    delete contrat.meta.diagnostics;
+    assert.deepEqual(validation.pertesDEtatAttendues(contrat), attendues, id);
+    assert.deepEqual(validation.refusDesPieces(contrat).filter(({ point }) => point === 14),
+      [...new Set(attendues.map(({ chemin }) => chemin))].map((chemin) => ({ point: 14, chemin })));
+    contrat.meta.diagnostics = attendues.map(({ code, chemin }) => ({ code, contractPath: chemin, severity: "warning", message: "Perte déclarée." }));
+    assert.equal(validation.refusDesPieces(contrat).some(({ point }) => point === 14), false);
+  }
+});
+
+test("les autres refus ne fabriquent aucune perte d’état et le contrat reste intact", () => {
+  assert.equal(typeof validation.pertesDEtatAttendues, "function");
+  const contrat = BASES_15.riche();
+  contrat.variantViews.inutilisee = { structure: "absente" };
+  const avant = structuredClone(contrat);
+  assert.deepEqual(validation.pertesDEtatAttendues(contrat), []);
+  assert.deepEqual(contrat, avant);
+  for (const invalide of [undefined, null, {}, { pieces: null, variants: [null] }]) {
+    assert.deepEqual(validation.pertesDEtatAttendues(invalide), []);
+  }
+});

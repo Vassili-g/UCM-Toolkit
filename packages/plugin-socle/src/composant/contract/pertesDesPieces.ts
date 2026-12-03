@@ -25,7 +25,7 @@
 import { aplatir, sansI } from './renvoisDesPieces';
 import { CODE_APPARIEMENT_AMBIGU, CODE_SELECTION_NON_UNIQUE } from '@ucm-kit/core/format';
 import type { Contract, ContractDiagnostic, ContractProp, ContractVariant, PieceReference } from '@ucm-kit/core/format';
-import { refusDesPieces, variantesDeLaPerteRegroupee } from '@ucm-kit/core/lecteurs/navigateur';
+import { pertesDEtatAttendues, variantesDeLaPerteRegroupee } from '@ucm-kit/core/lecteurs/navigateur';
 import type { ResultatInterne } from '../analyse/resultat';
 import { champDuNoeud } from './porteeDAnalyse';
 import { REGISTRE_DES_PERTES } from './unsupportedProperties';
@@ -392,30 +392,12 @@ function pertesDesValeursPreferees(contrat: Contract, proprietaires: readonly Pr
   return diagnostics;
 }
 
-/** Les chemins que le kit refuse au point 14 du §2.13. Une validation qui lève ne refuse rien : ses autres points ne sont pas de ce module. */
-function cheminsRefuses(contrat: Contract): Set<string> {
-  try {
-    return new Set(refusDesPieces(contrat).filter(({ point }) => point === 14).map(({ chemin }) => chemin));
-  } catch { return new Set(); }
-}
-
-/**
- * Les deux pertes d'état, décidées par le verdict du kit sur le contrat assemblé : pas de seconde règle des écarts dans le moteur.
- * Le kit refuse un renvoi tant que la perte qu'il attend manque, et il la reconnaît à son code. Un chemin que `refusDesPieces`
- * refuse encore avec la perte de sélection posée attend la perte d'appariement ; un chemin refusé avec la perte d'appariement posée
- * attend celle de sélection.
- */
-function pertesDEtat(contrat: Contract, diagnostics: readonly ContractDiagnostic[], renvois: ReadonlyMap<string, RenvoiDePiece>): ContractDiagnostic[] {
-  if (!contrat.pieces) return [];
-  const refuses = cheminsRefuses({ ...contrat, meta: { ...contrat.meta, diagnostics: [...diagnostics], coverage: { portable: 'partial' } } });
-  if (refuses.size === 0) return [];
-  const avec = (code: string): ContractDiagnostic[] => [...diagnostics, ...[...refuses].map((chemin): ContractDiagnostic => ({ code, severity: 'warning', message: code, contractPath: chemin }))];
-  const attendAppariement = cheminsRefuses({ ...contrat, meta: { ...contrat.meta, diagnostics: avec(CODE_SELECTION_NON_UNIQUE), coverage: { portable: 'partial' } } });
-  const attendSelection = cheminsRefuses({ ...contrat, meta: { ...contrat.meta, diagnostics: avec(CODE_APPARIEMENT_AMBIGU), coverage: { portable: 'partial' } } });
+/** Les pertes d'état attendues par le kit, sans diagnostics fictifs ni seconde règle dans le moteur. */
+function pertesDEtat(contrat: Contract, renvois: ReadonlyMap<string, RenvoiDePiece>): ContractDiagnostic[] {
   const pertes: ContractDiagnostic[] = [];
-  for (const chemin of refuses) {
+  for (const { code, chemin } of pertesDEtatAttendues(contrat)) {
     const nom = renvois.get(chemin)?.instance.name ?? chemin;
-    if (attendSelection.has(chemin)) {
+    if (code === CODE_SELECTION_NON_UNIQUE) {
       pertes.push({
         code: CODE_SELECTION_NON_UNIQUE,
         severity: 'warning',
@@ -428,7 +410,7 @@ function pertesDEtat(contrat: Contract, diagnostics: readonly ContractDiagnostic
         contractPath: chemin,
       });
     }
-    if (attendAppariement.has(chemin)) {
+    if (code === CODE_APPARIEMENT_AMBIGU) {
       pertes.push({
         code: CODE_APPARIEMENT_AMBIGU,
         severity: 'warning',
@@ -505,6 +487,6 @@ export function pertesDuContrat(entrees: EntreesDesPertes): { diagnostics: Contr
   diagnostics.push(...pertesDesCouleursDOmbre(contrat, proprietaires));
   diagnostics.push(...pertesDesRenvois(contrat, proprietaires));
   diagnostics.push(...pertesDesValeursPreferees(contrat, proprietaires));
-  diagnostics.push(...pertesDEtat(contrat, diagnostics, renvoisParChemin(contrat, proprietaires)));
+  diagnostics.push(...pertesDEtat(contrat, renvoisParChemin(contrat, proprietaires)));
   return { diagnostics, partiel: diagnostics.some(({ code }) => code !== NOTE) };
 }
