@@ -53,9 +53,11 @@ test('radius vise Radius et border vise Stroke, même quand Sizing porte la mêm
   assert.equal(remplacant(cat, 'Tag/Size/border-width'), 'Stroke/thin');
 });
 
-test('height, width et toute autre propriété n’ont aucun remplaçant', () => {
+test('height et width visent le cran de Sizing de même valeur ; toute autre propriété n’a aucun remplaçant', () => {
   const cat = catalogue([...reference(), token('Tag/Size/height', 'p20'), token('Tag/Size/width', 'p20'), token('Tag/Size/icon-size', 'p20'), token('Tag/Size/Inconnu', 'p20')]);
-  for (const nom of ['Tag/Size/height', 'Tag/Size/width', 'Tag/Size/icon-size', 'Tag/Size/Inconnu']) assert.equal(remplacant(cat, nom), undefined, nom);
+  assert.equal(remplacant(cat, 'Tag/Size/height'), 'Sizing/5');
+  assert.equal(remplacant(cat, 'Tag/Size/width'), 'Sizing/5');
+  for (const nom of ['Tag/Size/icon-size', 'Tag/Size/Inconnu']) assert.equal(remplacant(cat, nom), undefined, nom);
 });
 
 test('deux candidats de même famille et de même valeur ne donnent aucun remplaçant', () => {
@@ -89,7 +91,7 @@ test('les clés à charger sont celles des variables de layout des familles que 
   ]);
   const releve = (cle: string) => relevePourUnToken(cle);
   assert.deepEqual(clesDesVariablesDeLayoutDesAliasDeComposant(releve('t'), cat), ['s1']);
-  assert.deepEqual(clesDesVariablesDeLayoutDesAliasDeComposant(releve('h'), cat), []);
+  assert.deepEqual(clesDesVariablesDeLayoutDesAliasDeComposant(releve('h'), cat), ['s1'], 'un height juge sa valeur sur l’échelle de Sizing');
 });
 
 function relevePourUnToken(cle: string, champ = 'itemSpacing'): ReleveDeComposant {
@@ -128,9 +130,15 @@ test('la carte C20 dit que le token est distant et nomme sa library quand le cat
 });
 
 test('la carte C20 d’un token sans remplaçant garde les faits d’aujourd’hui', () => {
-  const cat = catalogue([...reference(), token('Tag/Size/height', 'p20')]);
-  const [constat] = c20(controlerCouches(relevePourUnToken('t:Tag/Size/height', 'height'), cat));
+  const cat = catalogue([...reference(), token('Tag/Size/icon-size', 'p20')]);
+  const [constat] = c20(controlerCouches(relevePourUnToken('t:Tag/Size/icon-size', 'height'), cat));
   assert.deepEqual(Object.keys(constat.faits).sort(), ['admises', 'cible', 'couche', 'nature', 'token']);
+});
+
+test('la carte C20 d’un height hors de l’échelle de Sizing nomme la valeur à écrire en dur dans le token', () => {
+  const cat = catalogue([...reference(), primitive('p640', 'Dimension/640', 640), token('Tag/Size/height', 'p640')]);
+  const [constat] = c20(controlerCouches(relevePourUnToken('t:Tag/Size/height', 'height'), cat));
+  assert.deepEqual([constat.faits.enDur, constat.faits.remplacant], [640, undefined]);
 });
 
 test('le mode Tokens corrige l’alias d’un token local par le token de layout de même valeur', () => {
@@ -153,8 +161,16 @@ test('le mode Tokens pose un constat et une correction par mode concerné', () =
   assert.deepEqual(constats.map(({ correction }) => [correction?.cible.mode, correction?.apres.nom]), [[MODE, 'Sizing/5'], ['sombre', 'Sizing/1']]);
 });
 
+test('le mode Tokens écrit en dur la valeur d’un height hors de l’échelle de Sizing, au lieu de l’alias vers la primitive', () => {
+  const cat = catalogue([...reference(), primitive('p640', 'Dimension/640', 640), token('Tag/Size/height', 'p640')]);
+  const [constat, ...autres] = controlerLesAliasDesComposants(cat);
+  assert.equal(autres.length, 0);
+  assert.deepEqual([constat.faits.enDur, constat.faits.valeurAvant, constat.faits.valeurApres], [640, 640, 640]);
+  assert.deepEqual([constat.correction?.sorte, constat.correction?.avant, constat.correction?.apres], ['alias-de-mode', 'p640', { nom: '640 px', valeur: 640 }]);
+});
+
 test('le mode Tokens signale sans correction un token sans remplaçant', () => {
-  const cat = catalogue([...reference(), token('Tag/Size/height', 'p20')]);
+  const cat = catalogue([...reference(), token('Tag/Size/icon-size', 'p20')]);
   const [constat] = controlerLesAliasDesComposants(cat);
   assert.equal(constat.code, 'C20');
   assert.equal(constat.correction, undefined);

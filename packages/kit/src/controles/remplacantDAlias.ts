@@ -3,8 +3,10 @@
  *
  * Un token de dimension de `components` vise `layout`. Quand il vise une primitive, la règle écrite lui donne pour remplaçant le token de
  * `layout` de la famille de sa propriété (`gap*` et `padding*` pour `sizing`, `radius*` pour `radius`, `border*` pour `stroke`) dont la valeur
- * résolue égale celle de la primitive. Un seul candidat fait le remplaçant ; zéro ou plusieurs n'en font aucun. `width`, `height` et toute autre
- * propriété n'ont aucune famille de `layout`, donc aucun remplaçant.
+ * résolue égale celle de la primitive. Un seul candidat fait le remplaçant ; zéro ou plusieurs n'en font aucun. `width` et `height` vont aussi vers
+ * `sizing`. Une valeur hors de l'échelle de `sizing` leur reste propre, mais un token de `components` ne vise jamais une primitive : elle s'écrit en dur
+ * dans le token (`valeurHorsEchelle`, par exemple `640`).
+ * Toute autre propriété n'a aucune famille de `layout`, donc aucun remplaçant.
  *
  * Une seule fonction calcule le remplaçant (`remplacantDeLAlias`). Deux lecteurs l'appellent : la carte C20 du fichier du composant
  * (`couche.ts`), qui nomme le remplaçant sans rien écrire (les tokens de la library sont distants), et `controlerLesAliasDesComposants`, la règle
@@ -16,7 +18,7 @@ import { formeReconnue, termeReconnu } from '../referentiel/reconnaissance.js';
 import { candidatDeLongueur, classerLesCandidats, indexDeLongueurs } from './candidatsDeLongueur.js';
 import { cheminDansLaCollection, collectionParCle, variableDuCatalogue, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
 import type { Constat } from './constat.js';
-import { familleDeLaProprieteDeToken } from './corrections.js';
+import { familleDeLaProprieteDeToken, TAILLES_LIBRES } from './corrections.js';
 import type { ReleveDeComposant } from './releve.js';
 
 /** La propriété du token : celle que la lecture du kit lui donne, sinon son dernier segment. */
@@ -55,6 +57,21 @@ export function remplacantDeLAlias(
   if (valeur === undefined) return undefined;
   const { exacts } = classerLesCandidats(indexDeLongueurs(catalogue).get(famille) ?? [], valeur);
   return exacts.length === 1 ? exacts[0] : undefined;
+}
+
+/**
+ * La valeur en pixels de la primitive que vise `token`, quand `token` est un `width` ou un `height` de `components` et qu'aucun cran de `sizing` ne porte
+ * cette valeur : une taille propre au composant, que le token écrit en dur au lieu de viser la primitive. Une échelle de `sizing` vide ou illisible ne
+ * prouve rien : `undefined`.
+ */
+export function valeurHorsEchelle(catalogue: CatalogueDeReference, token: VariableDuCatalogue, cible: VariableDuCatalogue, lecture?: readonly SegmentReconnu[]): number | undefined {
+  if (token.type !== 'FLOAT' || cible.type !== 'FLOAT' || collectionParCle(catalogue, token.collection)?.role !== 'components') return undefined;
+  if (collectionParCle(catalogue, cible.collection)?.role !== 'primitives') return undefined;
+  if (!TAILLES_LIBRES.has(proprieteDuToken(token.nom, lecture).toLowerCase().split('-')[0])) return undefined;
+  const valeur = candidatDeLongueur(catalogue, cible).exacte;
+  const echelle = indexDeLongueurs(catalogue).get('sizing') ?? [];
+  if (valeur === undefined || echelle.length === 0) return undefined;
+  return classerLesCandidats(echelle, valeur).exacts.length === 0 ? valeur : undefined;
 }
 
 /** Les propriétés qu'un token de dimension de `components` peut porter : celles du registre, et toute propriété d'une famille de `layout` (`gap-rows`). */
@@ -109,6 +126,7 @@ export function controlerLesAliasDesComposants(catalogue: CatalogueDeReference):
       const couche = collectionParCle(catalogue, cible.collection);
       if (!couche?.role || admises.includes(couche.role)) continue;
       const remplacant = remplacantDeLAlias(catalogue, variable, cible);
+      const enDur = remplacant ? undefined : valeurHorsEchelle(catalogue, variable, cible);
       // Les valeurs en pixels de la primitive visée et du remplaçant : la carte les montre côte à côte pour que le designer les compare.
       const valeurAvant = candidatDeLongueur(catalogue, cible).exacte;
       const valeurApres = remplacant ? candidatDeLongueur(catalogue, remplacant).exacte : undefined;
@@ -119,8 +137,9 @@ export function controlerLesAliasDesComposants(catalogue: CatalogueDeReference):
           // `variable` : le nom que l'écriture du mode Tokens compare à celui de la variable avant d'écrire ; sans lui, elle saute la correction.
           genre: 'alias-de-composant', token: variable.nom, variable: variable.nom, cle: variable.cle, couche: couche.nom, admises: admises.join(','), cible: cible.nom, mode: mode.nom,
           ...(remplacant ? { remplacant: cheminDuRemplacant(catalogue, remplacant) } : {}),
+          ...(enDur === undefined ? {} : { enDur }),
           ...(valeurAvant === undefined ? {} : { valeurAvant }),
-          ...(valeurApres === undefined ? {} : { valeurApres }),
+          ...(valeurApres === undefined ? enDur === undefined ? {} : { valeurApres: enDur } : { valeurApres }),
         },
       };
       if (remplacant) {
@@ -128,6 +147,13 @@ export function controlerLesAliasDesComposants(catalogue: CatalogueDeReference):
           id, sorte: 'alias-de-mode', cible: { variable: variable.cle, mode: mode.id }, avant: valeur.alias,
           apres: { cle: remplacant.cle, nom: remplacant.nom },
           aRelire: { axes: { mode: mode.nom }, regle: 'Le token de layout de même valeur, dans la famille de layout de la propriété du token.', avant: valeur.alias },
+        };
+      } else if (enDur !== undefined) {
+        // Sans `apres.cle`, l'écriture pose la valeur `apres.valeur` dans le mode au lieu d'un alias.
+        constat.correction = {
+          id, sorte: 'alias-de-mode', cible: { variable: variable.cle, mode: mode.id }, avant: valeur.alias,
+          apres: { nom: `${enDur} px`, valeur: enDur },
+          aRelire: { axes: { mode: mode.nom }, regle: 'Un width ou un height hors de l’échelle de sizing garde sa valeur, écrite dans le token.', avant: valeur.alias },
         };
       }
       constats.push(constat);

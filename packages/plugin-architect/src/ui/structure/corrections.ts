@@ -271,12 +271,15 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
       creerLaLigne(
         ligne.id, ligne.avant,
         [...cheminAvecSegments(ligne.avant, marques, 'ancien'), ...valeurEnPixels(ligne.valeurAvant)],
-        [...cheminAvecSegments(ligne.apres, marques, 'nouveau'), ...valeurEnPixels(ligne.valeurApres)],
+        // Une valeur écrite en dur n'a pas de chemin : la colonne Après montre seulement la valeur.
+        carte.enDur === undefined ? [...cheminAvecSegments(ligne.apres, marques, 'nouveau'), ...valeurEnPixels(ligne.valeurApres)] : valeurEnPixels(carte.enDur),
       ),
     );
     const action = document.createElement('span');
     action.className = 'bloc-phrase';
-    poserLesMorceaux(action, morceauxCites(carte.lien ? TEXTES.viserLaVariable(ligne.apres, carte.variable, carte.mode) : TEXTES.viserLaRampe(carte.mode, carte.variable)));
+    const phrase = carte.enDur !== undefined ? TEXTES.ecrireLaValeur(carte.enDur, carte.variable, carte.mode)
+      : carte.lien ? TEXTES.viserLaVariable(ligne.apres, carte.variable, carte.mode) : TEXTES.viserLaRampe(carte.mode, carte.variable);
+    poserLesMorceaux(action, morceauxCites(phrase));
     const caseDeCarte = creerLaCase(TEXTES.caseDeCarte(carte.variable), [ligne.id]);
     casesDeCarte.push({ element: caseDeCarte, ids: [ligne.id] });
     return creerCarte({

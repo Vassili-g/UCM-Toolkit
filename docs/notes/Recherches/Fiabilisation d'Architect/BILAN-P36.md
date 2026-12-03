@@ -75,7 +75,7 @@ Le rapport de StressTest du 2 décembre porte 129 constats. Les 65 C42 sont faux
 
 Figma rend maintenant sur chaque layer `transform3d: {type: "NONE"}`, une timeline de la frame racine sans piste (`duration: 2`, `animations` et `manualKeyframeTracks` vides) et `variableWidthStrokeProperties: {widthProfile: "UNIFORM", variableWidthPoints: []}`. `unsupportedProperties.ts` du socle lit ces valeurs comme des réglages actifs. L'Exporter publie donc les mêmes pertes dans chaque contrat.
 
-C20 ne nomme aucun remplaçant. Les tokens de StressTest sont des variables de la library : le fichier du composant ne peut pas changer leur alias. Le remplaçant d'un alias vers une primitive est le token de layout de même valeur, dans la famille de layout que donne la propriété du token : `gap` et `padding` vont vers `sizing`, `radius` vers `radius`, `border-width` et `border` vers `stroke`. Le mainteneur refuse de ranger `width` et `height` dans `sizing` : ces deux tokens restent sans remplaçant.
+C20 ne nomme aucun remplaçant. Les tokens de StressTest sont des variables de la library : le fichier du composant ne peut pas changer leur alias. Le remplaçant d'un alias vers une primitive est le token de layout de même valeur, dans la famille de layout que donne la propriété du token : `gap` et `padding` vont vers `sizing`, `radius` vers `radius`, `border-width` et `border` vers `stroke`. Le 3 décembre, le mainteneur précise la règle de `width` et `height`. Une valeur de l'échelle prend le cran de `sizing`. Une valeur hors de l'échelle (640 px) s'écrit en dur dans le token, car un token de `components` ne vise jamais une primitive.
 
 C86 compare les noms avec deux équivalences seulement, `colors` et `sizes`. Le vocabulaire du kit en écrit d'autres : `radius` accepte `border-radius`, `danger` accepte `error`. Avec elles, 4 des 6 variables orphelines trouvent leur remplaçant. Les deux autres ont un seul token inutilisé du même groupe et du même type.
 
@@ -90,6 +90,7 @@ Dans le variant Success, `ScaleWrap` et `Step` sont liés aux tokens `Info/Scale
 - [x] 8 Rejouer le rapport du 2 décembre sur le banc (`_local/recettes/stresstest-2026-12-02.json`), monter les versions, cocher ce plan. Le banc rend 90 constats sans écart aux 8 attentes : 21 C42 réels au lieu de 65, 5 C22 corrigés vers Success/ScaleWrap, aucun C24. La capture précède le lot 6 : elle n'a pas chargé Layout, donc le rejeu ne nomme pas les remplaçants de C20.
 - [x] 11 La carte d'alias C20 du mode Tokens montre la valeur en pixels de l'avant et de l'après, à droite de chaque chemin. (159287e4)
 - [x] 12 Un chemin de variable ou de token s'affiche avec le même élément partout dans une phrase. « Viser `Layout/Sizing/5` pour `…/Size/gap` » montrait le premier chemin en texte brut. Un test refuse un chemin inséré dans un gabarit sans son balisage.
+- [ ] 13 C20 : `width` et `height` prennent le cran de `sizing` de même valeur. Hors de l'échelle, la correction du mode Tokens écrit la valeur en dur dans le token (journal `valeur-de-mode`, annulable), et la carte du fichier du composant nomme cette valeur.
 
 ## Vérifications de livraison
 
@@ -97,4 +98,4 @@ Les 42 tests ciblés du panneau passent. Le test du regroupement C20 vérifie qu
 
 La compilation du plugin et le contrôle des types passent. Les 406 tests ciblés passent. Les tests du vocabulaire, les cas générés d’Architect et les messages de C32 passent après la mise à jour de leurs attentes.
 
-Le kit passe en 0.19.6, la CLI en 0.4.36 et l’adaptateur en 0.3.38. Rien n’est publié.
+Le kit passe en 0.19.7, la CLI en 0.4.37 et l’adaptateur en 0.3.39. Rien n’est publié.

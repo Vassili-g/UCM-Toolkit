@@ -224,6 +224,12 @@ async function planifier(
   const visee = locales.find((candidate) => candidate.id === avant) ?? (avant ? await api.variables.getVariableByIdAsync(avant).catch(() => null) : null);
   const cleAvant = visee?.key ? visee.key : avant;
   if (cleAvant !== correction.aRelire.avant) return 'fait-faux';
+  // Sans variable cible, la correction pose la valeur `apres.valeur` en dur à la place de l'alias.
+  const enDur = correction.apres.cle === undefined ? correction.apres.valeur : undefined;
+  if (enDur !== undefined && avant !== null && Number.isFinite(enDur)) {
+    const ligne: LigneDeStructure = { sorte: 'valeur-de-mode', variable: variable.id, nom: variable.name, mode, avant, apres: enDur };
+    return { correction, ecrire: () => { variable.setValueForMode(mode, enDur); return ligne; }, ligne };
+  }
   const cible = trouverLaVariable(locales, correction.apres.cle);
   if (!cible) return 'cible-introuvable';
   const ligne: LigneDeStructure = { sorte: 'alias-de-mode', variable: variable.id, nom: variable.name, mode, avant, apres: cible.id };
@@ -610,6 +616,13 @@ async function defaireLaLigne(api: ApiDeStructure, ligne: LigneDeStructure): Pro
     if (memeEnsemble(variable.scopes, ligne.avant)) return 'retablie';
     if (!memeEnsemble(variable.scopes, ligne.apres)) return 'objet-change';
     variable.scopes = [...ligne.avant];
+    return 'defaite';
+  }
+  if (ligne.sorte === 'valeur-de-mode') {
+    const lue = variable.valuesByMode[ligne.mode];
+    if (aliasExact(lue) === ligne.avant) return 'retablie';
+    if (lue !== ligne.apres) return 'objet-change';
+    variable.setValueForMode(ligne.mode, { type: 'VARIABLE_ALIAS', id: ligne.avant });
     return 'defaite';
   }
   if (!(ligne.mode in variable.valuesByMode)) return ligne.avant === null ? 'retablie' : 'objet-change';

@@ -19,7 +19,7 @@ const MODE = 'clair';
 const variable = (cle: string, nom: string, collection: string, valeurs: NonNullable<VariableDuCatalogue['valeurs']>): VariableDuCatalogue =>
   ({ cle, nom, collection, type: 'FLOAT', etat: 'presente', valeurs });
 
-/** Un fichier de library : `Tag/Size/gap` et `Tag/Size/height` visent la primitive de 20 px, que `Sizing/5` vaut aussi. */
+/** Un fichier de library : `Tag/Size/gap` et `Tag/Size/icon-size` visent la primitive de 20 px, que `Sizing/5` vaut aussi ; `icon-size` n'a aucune famille de layout. */
 function catalogue(): CatalogueDeReference {
   return {
     version: 1, library: null,
@@ -28,7 +28,7 @@ function catalogue(): CatalogueDeReference {
       variable('p20', 'Dimension/20', 'primitives', { [MODE]: { valeur: 20 } }),
       variable('s5', 'Sizing/5', 'layout', { [MODE]: { alias: 'p20' } }),
       variable('gap', 'Tag/Size/gap', 'components', { [MODE]: { alias: 'p20' } }),
-      variable('hauteur', 'Tag/Size/height', 'components', { [MODE]: { alias: 'p20' } }),
+      variable('hauteur', 'Tag/Size/icon-size', 'components', { [MODE]: { alias: 'p20' } }),
     ],
   };
 }
@@ -56,7 +56,7 @@ test('l’écran du mode Tokens range la correction en carte de modes qui vise l
   assert.deepEqual([carte.lignes[0].valeurAvant, carte.lignes[0].valeurApres], [20, 20]);
   const [aFaire, ...reste] = lireLesConstats(trouves, NOMS);
   assert.equal(reste.length, 0);
-  assert.deepEqual(aFaire.phrase, [{ chemin: 'Tag/Size/height' }, ' vise ', { chemin: 'Dimension/20' }, ', de la collection ', { chemin: 'primitives' }, '.']);
+  assert.deepEqual(aFaire.phrase, [{ chemin: 'Tag/Size/icon-size' }, ' vise ', { chemin: 'Dimension/20' }, ', de la collection ', { chemin: 'primitives' }, '.']);
   assert.equal(aFaire.statut, 'Dans la fenêtre Variables, faites-le viser un token de theme, layout ou typography');
 });
 

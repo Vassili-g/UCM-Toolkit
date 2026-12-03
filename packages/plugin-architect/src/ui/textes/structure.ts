@@ -52,6 +52,7 @@ export const TEXTES_STRUCTURE = {
   utiliserLaPalette: (nom: string): string => `Utiliser la palette ${nom}`,
   creerLeLien: { debut: 'Créer ', dans: ' dans ' },
   viserLaVariable: (cible: string, variable: string, mode: string): string => `Viser \`${cible}\` pour \`${variable}\` en ${mode}`,
+  ecrireLaValeur: (valeur: number, variable: string, mode: string): string => `Écrire ${valeur} px dans \`${variable}\` en ${mode}, au lieu de viser une primitive`,
   // Phrases des constats
   aliasSupprime: 'Cette variable vise une variable introuvable.',
   libraryInactive: 'Sa cible est dans une library non activée.',

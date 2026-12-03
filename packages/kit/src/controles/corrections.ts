@@ -409,12 +409,16 @@ const FAMILLE_PAR_PREMIER_TERME: ReadonlyMap<string, FamilleDeLayout> = new Map(
   return famille ? proprietes.map((propriete) => [propriete.split('-')[0], famille] as const) : [];
 }));
 
+/** Les tailles d'un token de `components` qui prennent un cran de `sizing` quand leur valeur est sur l'échelle, et gardent sinon leur valeur propre (`TAILLES_LIBRES`). */
+export const TAILLES_LIBRES: ReadonlySet<string> = new Set(['width', 'height']);
+
 /**
- * La famille de `layout` que la propriété d'un token de `components` désigne : `gap*` et `padding*` pour `sizing`, `radius*` pour `radius`, `border*`
- * pour `stroke`. `width`, `height` et toute autre propriété n'ont aucune famille de `layout`, et leur valeur ne se range pas dans cette collection.
+ * La famille de `layout` que la propriété d'un token de `components` désigne : `gap*`, `padding*`, `width` et `height` pour `sizing`, `radius*` pour
+ * `radius`, `border*` pour `stroke`. Toute autre propriété n'a aucune famille de `layout`.
  */
 export function familleDeLaProprieteDeToken(propriete: string): FamilleDeLayout | undefined {
-  return FAMILLE_PAR_PREMIER_TERME.get(propriete.toLowerCase().split('-')[0]);
+  const terme = propriete.toLowerCase().split('-')[0];
+  return TAILLES_LIBRES.has(terme) ? 'sizing' : FAMILLE_PAR_PREMIER_TERME.get(terme);
 }
 
 /** La collection `components` existe et se lit : sans elle, l'absence d'un token ne prouve rien. */
