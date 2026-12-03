@@ -96,4 +96,4 @@ Les 42 tests ciblés du panneau passent. Le test du regroupement C20 vérifie qu
 
 La compilation du plugin et le contrôle des types passent. Les 406 tests ciblés passent. Les tests du vocabulaire, les cas générés d’Architect et les messages de C32 passent après la mise à jour de leurs attentes.
 
-Le kit passe en 0.19.4, la CLI en 0.4.34 et l’adaptateur en 0.3.35. Rien n’est publié.
+Le kit passe en 0.19.5, la CLI en 0.4.35 et l’adaptateur en 0.3.37. Rien n’est publié.
