@@ -36,11 +36,14 @@ for (const [mode, largeur, hauteur] of [
   assert.equal(n.layoutSizingVertical, hauteur);
 });
 
-test('un texte sans liste rend listSpacing à 1', () => {
+test('un texte sans style rend listSpacing et paragraphSpacing à 1, un texte stylé les rend à 0', () => {
   const doc = documentComplet();
-  const texte = premier(doc, (n) => n.type === 'TEXT');
-  delete texte.props.listSpacing;
-  assert.equal(doubleDuDocument(doc).calque(texte.id).listSpacing, 1);
+  const [style, libre] = doc.noeuds.filter((n) => n.type === 'TEXT');
+  for (const texte of [style, libre]) { delete texte.props.listSpacing; delete texte.props.paragraphSpacing; }
+  delete libre.props.textStyleId;
+  const double = doubleDuDocument(doc);
+  assert.deepEqual([double.calque(style.id).listSpacing, double.calque(style.id).paragraphSpacing], [0, 0]);
+  assert.deepEqual([double.calque(libre.id).listSpacing, double.calque(libre.id).paragraphSpacing], [1, 1]);
 });
 
 test('un tracé sans contrainte déclarée rend SCALE sur les deux axes', () => {
@@ -67,7 +70,7 @@ test('chaque calque porte les champs que Figma rend toujours, à leur valeur de 
   const cadres: Record<string, unknown> = { layoutWrap: 'NO_WRAP', counterAxisSpacing: 0, layoutGrids: [] };
   const textes: Record<string, unknown> = {
     textAlignHorizontal: 'LEFT', textAlignVertical: 'TOP', textCase: 'ORIGINAL', textDecoration: 'NONE', textDecorationColor: null,
-    textTruncation: 'DISABLED', textWrapStyle: 'AUTO', leadingTrim: 'NONE', hangingList: false, hangingPunctuation: false, listSpacing: 1, openTypeFeatures: {},
+    textTruncation: 'DISABLED', textWrapStyle: 'AUTO', leadingTrim: 'NONE', hangingList: false, hangingPunctuation: false, listSpacing: 0, openTypeFeatures: {},
   };
   for (const type of ['COMPONENT', 'INSTANCE', 'TEXT', 'VECTOR', 'RECTANGLE']) {
     const n = premier(doc, (x) => x.type === type);
