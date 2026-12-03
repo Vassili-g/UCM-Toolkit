@@ -40,13 +40,13 @@ import type {
 import { collectionsDeReference, controlerLesAliasesManquants } from '@ucm-kit/core/controles';
 import type { VariableDuCatalogue } from '@ucm-kit/core/controles';
 import {
-  aliasAvecOpacite,
   collisionWarnings,
+  couleurComposee,
   firstVariableAlias,
   indexVariables,
   prefixeDeCollection,
 } from 'ucm-plugin-socle/src/composant/variables';
-import type { VariableIndex } from 'ucm-plugin-socle/src/composant/variables';
+import type { CouleurComposee, VariableIndex } from 'ucm-plugin-socle/src/composant/variables';
 import { serializeJson } from 'ucm-plugin-socle/src/composant/contract/serializeJson';
 import { noterLesParties, partiesDe, pointDe, pousserSansNode } from 'ucm-plugin-socle/src/composant/contract/localisation';
 import type { PointACorriger } from 'ucm-plugin-socle/src/composant/contract/localisation';
@@ -225,50 +225,109 @@ export type ExportContext = {
 };
 
 /**
- * Un alias que porte la valeur d'une variable : simple (`opacite` nulle) ou avec
- * opacité (fraction de 0 à 1). Les deux formes se reconnaissent ici, pour que
- * chaque lecteur de chaîne d'alias les voie.
+ * Ce que la valeur d'une variable de couleur cite : un alias simple (`opacite`
+ * nulle) ou une couleur composée, dont la couleur et l'opacité sont chacune un
+ * alias ou une valeur. Les deux formes se reconnaissent ici, pour que chaque
+ * lecteur de chaîne d'alias les voie.
  */
-type MaillonDAlias = { alias: VariableAlias; opacite: number | null };
+type MaillonDAlias = {
+  couleur: CouleurComposee['couleur'];
+  opacite: CouleurComposee['opacite'] | null;
+};
 
 function maillonDAlias(raw: unknown): MaillonDAlias | null {
-  const avecOpacite = aliasAvecOpacite(raw);
-  if (avecOpacite) return { alias: avecOpacite.alias, opacite: avecOpacite.opacite };
+  const composee = couleurComposee(raw);
+  if (composee) return composee;
   const alias = firstVariableAlias(raw);
-  return alias ? { alias, opacite: null } : null;
+  return alias ? { couleur: { alias }, opacite: null } : null;
+}
+
+/** Les alias que la valeur cite : la couleur d'abord, puis l'opacité. */
+function aliasCites(raw: unknown): VariableAlias[] {
+  const maillon = maillonDAlias(raw);
+  if (!maillon) return [];
+  return [
+    ...('alias' in maillon.couleur ? [maillon.couleur.alias] : []),
+    ...(maillon.opacite && 'alias' in maillon.opacite ? [maillon.opacite.alias] : []),
+  ];
+}
+
+/** La variable publiée que vise `id`, ou null : absente de l'export, ou déjà vue sur cette chaîne. */
+function variableDeLaChaine(id: string, vus: Set<string>, ctx: ExportContext): Variable | null {
+  const cible = ctx.pathById.has(id) ? ctx.variableById.get(id) : undefined;
+  if (!cible || vus.has(id)) return null;
+  vus.add(id);
+  return cible;
+}
+
+/**
+ * La valeur d'une variable dans le mode de sa collection qui porte le même nom
+ * normalisé que `nom` (le mode que l'export décrit, gardé d'un bout à l'autre de
+ * la chaîne), sinon dans son mode par défaut.
+ */
+function valeurDansLeMode(variable: Variable, nom: string, ctx: ExportContext): unknown {
+  const collection = ctx.collectionById.get(variable.variableCollectionId);
+  if (!collection) return undefined;
+  const mode = collection.modes.find((candidat) => normalizeName(candidat.name) === nom)
+    ?? collection.modes.find((candidat) => candidat.modeId === collection.defaultModeId);
+  return mode ? variable.valuesByMode[mode.modeId] : undefined;
+}
+
+/**
+ * L'opacité d'une couleur composée, en fraction de 0 à 1. Une opacité liée suit la
+ * chaîne de variables FLOAT (nombre, ou alias simple vers une autre variable) ; le
+ * nombre où elle aboutit sort de 0 à 100 et se ramène dans [0, 1]. Une cible que le
+ * fichier ne publie pas, un cycle ou une valeur qui n'est pas un nombre fini
+ * rendent null.
+ */
+function fractionDOpacite(opacite: NonNullable<MaillonDAlias['opacite']>, nomDuMode: string, ctx: ExportContext): number | null {
+  if ('fraction' in opacite) return opacite.fraction;
+  const nom = normalizeName(nomDuMode);
+  const vus = new Set<string>();
+  let id = opacite.alias.id;
+  for (;;) {
+    const cible = variableDeLaChaine(id, vus, ctx);
+    if (!cible) return null;
+    const valeur = valeurDansLeMode(cible, nom, ctx);
+    if (typeof valeur === 'number') return Number.isFinite(valeur) ? Math.min(1, Math.max(0, valeur / 100)) : null;
+    const suivant = firstVariableAlias(valeur);
+    if (!suivant) return null;
+    id = suivant.id;
+  }
 }
 
 /**
  * La couleur où aboutit la chaîne d'alias qui part de `depart`. Son alpha est
- * celui de la couleur littérale, multiplié par l'opacité de chaque alias
- * rencontré, départ compris.
+ * celui de la couleur littérale, multiplié par l'opacité de chaque couleur
+ * composée rencontrée, départ compris. Une couleur brute composée termine la
+ * chaîne, comme une couleur littérale.
  *
  * À chaque maillon, la variable cible se lit dans le mode de sa collection qui
- * porte le même nom normalisé que `nomDuMode` (le mode que l'export décrit,
- * gardé d'un bout à l'autre de la chaîne), sinon dans son mode par défaut. Une
- * cible que le fichier ne publie pas, un cycle ou une valeur qui n'est pas une
- * couleur rendent null : la valeur publiée est alors `null`, comme celle d'un
- * alias vers une variable absente.
+ * porte le même nom normalisé que `nomDuMode`, sinon dans son mode par défaut,
+ * pour la couleur comme pour l'opacité. Une cible que le fichier ne publie pas, un
+ * cycle ou une valeur qui n'est pas une couleur rendent null : la valeur publiée
+ * est alors `null`, comme celle d'un alias vers une variable absente.
  */
 function couleurFinale(depart: MaillonDAlias, nomDuMode: string, ctx: ExportContext): RGBA | null {
   const nom = normalizeName(nomDuMode);
   const vus = new Set<string>();
   let maillon = depart;
-  let produit = depart.opacite ?? 1;
+  let produit = 1;
   for (;;) {
-    const id = maillon.alias.id;
-    const cible = ctx.pathById.has(id) ? ctx.variableById.get(id) : undefined;
-    if (!cible || vus.has(id)) return null;
-    vus.add(id);
-    const collection = ctx.collectionById.get(cible.variableCollectionId);
-    if (!collection) return null;
-    const mode = collection.modes.find((candidat) => normalizeName(candidat.name) === nom)
-      ?? collection.modes.find((candidat) => candidat.modeId === collection.defaultModeId);
-    if (!mode) return null;
-    const valeur: unknown = cible.valuesByMode[mode.modeId];
+    if (maillon.opacite) {
+      const fraction = fractionDOpacite(maillon.opacite, nomDuMode, ctx);
+      if (fraction === null) return null;
+      produit *= fraction;
+    }
+    if ('rgba' in maillon.couleur) {
+      const { r, g, b, a } = maillon.couleur.rgba;
+      return { r, g, b, a: a * produit };
+    }
+    const cible = variableDeLaChaine(maillon.couleur.alias.id, vus, ctx);
+    if (!cible) return null;
+    const valeur = valeurDansLeMode(cible, nom, ctx);
     const suivant = maillonDAlias(valeur);
     if (suivant) {
-      produit *= suivant.opacite ?? 1;
       maillon = suivant;
       continue;
     }
@@ -293,7 +352,8 @@ function resolveRoot(variable: Variable, ctx: ExportContext): Variable {
   for (;;) {
     const collection = ctx.collectionById.get(current.variableCollectionId);
     if (!collection) break;
-    const alias = maillonDAlias(current.valuesByMode[collection.defaultModeId])?.alias;
+    const maillon = maillonDAlias(current.valuesByMode[collection.defaultModeId]);
+    const alias = maillon && 'alias' in maillon.couleur ? maillon.couleur.alias : undefined;
     const next = alias ? ctx.variableById.get(alias.id) : undefined;
     if (!next || seen.has(next.id)) break;
     seen.add(next.id);
@@ -372,7 +432,8 @@ export function buildLeaf(
         const couleur = couleurFinale(maillon, nomDuMode, ctx);
         return couleur ? couleurDtcg(couleur, ctx.espace) : null;
       }
-      const target = pathById.get(maillon.alias.id);
+      // Sans opacité, la couleur est un alias : `maillonDAlias` n'a pas d'autre forme.
+      const target = 'alias' in maillon.couleur ? pathById.get(maillon.couleur.alias.id) : undefined;
       return target ? `{${target}}` : null;
     }
     // Chaque littéral d'une graisse décidée `number` est un nom que la table
@@ -431,7 +492,7 @@ export function buildLeaf(
 
   // Écrite en dernier, y compris pour une collection à un seul mode : la clé
   // n'existe que pour les modes dont la valeur est un alias avec opacité.
-  const opacites = new Map<string, { reference: string | null; opacity: number }>();
+  const opacites = new Map<string, { reference?: string | null; opacity: number | null; opacityReference?: string | null }>();
   const nomsVus = new Set<string>();
   for (const mode of collection.modes) {
     const nom = normalizeName(mode.name);
@@ -440,8 +501,15 @@ export function buildLeaf(
     nomsVus.add(nom);
     const maillon = maillonDAlias(variable.valuesByMode[mode.modeId]);
     if (!maillon || maillon.opacite === null) continue;
-    const cible = pathById.get(maillon.alias.id);
-    opacites.set(nom, { reference: cible ? `{${cible}}` : null, opacity: maillon.opacite });
+    const reference = (id: string) => {
+      const cible = pathById.get(id);
+      return cible ? `{${cible}}` : null;
+    };
+    opacites.set(nom, {
+      ...('alias' in maillon.couleur ? { reference: reference(maillon.couleur.alias.id) } : {}),
+      opacity: fractionDOpacite(maillon.opacite, mode.name, ctx),
+      ...('alias' in maillon.opacite ? { opacityReference: reference(maillon.opacite.alias.id) } : {}),
+    });
   }
   if (opacites.size > 0) {
     leaf.$extensions = { ...leaf.$extensions, [EXTENSION_ALIAS_OPACITE_TOKENS]: Object.fromEntries(opacites) };
@@ -1162,20 +1230,33 @@ function constaterLesAliasesManquants(
 
   const ajouter = (cle: string, variable: Variable, collection: Pick<VariableCollection, 'id' | 'modes'>, valeurs: Record<string, VariableValue>) => {
     const nomsDesModes = new Map(collection.modes.map((mode) => [mode.modeId, mode.name]));
-    entrees.push({
-      cle,
+    // Une couleur composée peut citer deux alias dans un mode : la couleur, puis
+    // l'opacité. Le catalogue n'en porte qu'un par mode et par entrée, donc le
+    // second va dans une entrée de plus, sous une clé propre, pour que le kit
+    // voie les deux.
+    const secondes: VariableDuCatalogue['valeurs'] = {};
+    const valeursCatalogue: VariableDuCatalogue['valeurs'] = Object.fromEntries(Object.entries(valeurs).map(([modeId, brut]) => {
+      const [premier, second] = aliasCites(brut);
+      if (!premier) return [modeId, { valeur: brut }];
+      cibles.set(cleDeCible(cle, nomsDesModes.get(modeId)), premier.id);
+      if (second) {
+        secondes[modeId] = { alias: second.id };
+        cibles.set(cleDeCible(`${cle}#opacite`, nomsDesModes.get(modeId)), second.id);
+      }
+      return [modeId, { alias: premier.id }];
+    }));
+    const entree = {
       nom: variable.name,
       collection: collection.id,
       type: variable.resolvedType as VariableDuCatalogue['type'],
-      etat: 'presente',
-      valeurs: Object.fromEntries(Object.entries(valeurs).map(([modeId, brut]) => {
-        const cible = maillonDAlias(brut)?.alias;
-        if (!cible) return [modeId, { valeur: brut }];
-        cibles.set(cleDeCible(cle, nomsDesModes.get(modeId)), cible.id);
-        return [modeId, { alias: cible.id }];
-      })),
-    });
+      etat: 'presente' as const,
+    };
+    entrees.push({ cle, ...entree, valeurs: valeursCatalogue });
     variableDeLEntree.set(cle, variable);
+    if (Object.keys(secondes).length > 0) {
+      entrees.push({ cle: `${cle}#opacite`, ...entree, valeurs: secondes });
+      variableDeLEntree.set(`${cle}#opacite`, variable);
+    }
   };
 
   for (const variable of publiees) {

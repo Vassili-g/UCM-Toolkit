@@ -48,19 +48,47 @@ export function firstVariableAlias(value: unknown): VariableAlias | null {
 }
 
 /**
- * Un alias de couleur qui porte sa propre opacité : `{ color: VariableAlias,
- * opacity }`, que Figma rend dans `valuesByMode` et que `@figma/plugin-typings`
- * ne déclare pas. L'opacité arrive de 0 à 100 ; elle sort en fraction, ramenée
- * dans [0, 1]. Une valeur qui n'a pas cette forme rend null, un alias simple
- * compris : `firstVariableAlias` et cette fonction se partagent les cas.
+ * Une couleur composée (`VariableComposedColor`, mise à jour 139 de l'API) :
+ * `{ color, opacity }`, que Figma rend dans `valuesByMode` et que
+ * `@figma/plugin-typings` 1.138.0 ne déclare pas. La couleur est un alias ou une
+ * couleur brute, l'opacité un alias (vers une variable FLOAT) ou un nombre de 0
+ * à 100.
  */
-export function aliasAvecOpacite(value: unknown): { alias: VariableAlias; opacite: number } | null {
+export type CouleurComposee = {
+  couleur: { alias: VariableAlias } | { rgba: { r: number; g: number; b: number; a: number } };
+  /** Un nombre sort en fraction, ramenée dans [0, 1]. */
+  opacite: { alias: VariableAlias } | { fraction: number };
+};
+
+/**
+ * Lit une couleur composée, seule porte de cette forme. Rend null quand la valeur
+ * n'a pas la forme, quand un des deux membres est invalide (opacité non finie,
+ * couleur sans canal) ou quand aucun des deux n'est un alias : une couleur brute
+ * avec un nombre est une couleur ordinaire, que Figma ne rend pas sous cette
+ * forme. Un alias simple n'est pas une couleur composée : `firstVariableAlias` et
+ * cette fonction se partagent les cas.
+ */
+export function couleurComposee(value: unknown): CouleurComposee | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const { color, opacity } = value as { color?: unknown; opacity?: unknown };
-  if (typeof opacity !== 'number' || !Number.isFinite(opacity)) return null;
-  const alias = firstVariableAlias(color);
-  if (!alias || Array.isArray(color)) return null;
-  return { alias, opacite: Math.min(1, Math.max(0, opacity / 100)) };
+
+  let couleur: CouleurComposee['couleur'] | null = null;
+  const aliasDeLaCouleur = Array.isArray(color) ? null : firstVariableAlias(color);
+  if (aliasDeLaCouleur) couleur = { alias: aliasDeLaCouleur };
+  else if (color && typeof color === 'object' && !Array.isArray(color)) {
+    const { r, g, b, a } = color as { r?: unknown; g?: unknown; b?: unknown; a?: unknown };
+    const canal = (valeur: unknown): valeur is number => typeof valeur === 'number' && Number.isFinite(valeur);
+    if (canal(r) && canal(g) && canal(b) && (a === undefined || canal(a))) couleur = { rgba: { r, g, b, a: a ?? 1 } };
+  }
+  if (!couleur) return null;
+
+  let opacite: CouleurComposee['opacite'] | null = null;
+  const aliasDeLOpacite = Array.isArray(opacity) ? null : firstVariableAlias(opacity);
+  if (aliasDeLOpacite) opacite = { alias: aliasDeLOpacite };
+  else if (typeof opacity === 'number' && Number.isFinite(opacity)) opacite = { fraction: Math.min(1, Math.max(0, opacity / 100)) };
+  if (!opacite) return null;
+
+  return 'alias' in couleur || 'alias' in opacite ? { couleur, opacite } : null;
 }
 
 /**
