@@ -17,6 +17,11 @@ locales du fichier dans un seul `tokens.json`, sans choix possible. Son
 interface empile la carte du composant et celle des tokens sur une seule page,
 là où Architect sépare ses deux modes par une bascule.
 
+La maquette [MAQUETTE-MODE-TOKENS.html](./Maquettes/MAQUETTE-MODE-TOKENS.html)
+dessine les deux modes, leurs comportements, les fonctions du marché retenues
+et les parties à mettre dans le socle. Ses questions Q1 à Q8 attendent le
+mainteneur.
+
 **Ce que la recherche recommande.**
 
 1. Sortir la bascule d'Architect dans le socle, puis la poser dans l'en-tête de
