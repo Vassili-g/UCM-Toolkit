@@ -305,7 +305,7 @@
       "prio": 1,
       "dependances": [],
       "complexite": "xl",
-      "raisonComplexite": "111 cases de plan sur 11 étapes, dans chaque paquet qui lit ou écrit le contrat. Le format du contrat change (version majeure 15.0), avec le moteur d'extraction du socle, les types et le schéma du kit, les lecteurs, la validation et la parité. La forme est arrêtée et éprouvée (`FORME-CONTRAT-15.md`). Le banc de test est construit et juge juste sur le moteur 14.0 : 5 200 tirages, aucun écart non couvert (`npm run banc:pieces`).",
+      "raisonComplexite": "126 cases et sous-cases de plan sur 11 étapes, dans chaque paquet qui lit ou écrit le contrat. Le format du contrat change (version majeure 15.0), avec le moteur d'extraction du socle, les types et le schéma du kit, les lecteurs, la validation et la parité. La forme est arrêtée et éprouvée (`FORME-CONTRAT-15.md`). Le moteur publie la 15.0 (kit 0.19.12, non publié). Le banc juge 5 200 tirages sans écart non couvert (`npm run banc:pieces`). La chasse aux défauts 10.4 a mesuré le bruit sur 42 composants du fichier client.",
       "coutHumain": "Construire et capturer `StressTest` (25 constructions, dont une dans `StressTestRefus`) et un Button avec `Icon` dans `.sizeWrapperButton`, puis réexporter les composants qui ont des pièces et faire la recette sur UCM-Playground.",
       "porteur": "mainteneur",
       "promesse": "C",
