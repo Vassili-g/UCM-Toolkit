@@ -610,6 +610,13 @@ function structure(constat: Constat, contexte: ContexteDAFaire): Contenu | null 
       return { phrase: TC.deuxAxesDeStyle((texte(faits.axes) ?? '').split(', ')), lieu: T.sectionVariants, statut: TC.deuxAxesDeStyleStatut };
     case 'style-et-dossier':
       return { phrase: TC.styleEtDossier(texte(faits.style) ?? '', texte(faits.dossier) ?? ''), lieu: T.sectionTokens, statut: TC.styleEtDossierStatut(texte(faits.attendu) ?? '') };
+    case undefined: {
+      // Le contournement du thème sans correction : le token est distant, ou aucun token de theme ne tient son cran.
+      const cible = texte(faits.cible);
+      if (cible === null) return null;
+      const statut = faits.distant !== undefined ? T.contournementDistantStatut(texte(faits.library)) : T.contournementDuThemeStatut;
+      return { phrase: T.contournementDuTheme(variable, mode, cible), lieu: T.sectionTokens, statut };
+    }
     default:
       return null;
   }

@@ -7,7 +7,7 @@ contracts. It lives outside
 depends on the TypeScript compiler, a 23 MB dependency.
 
 ```sh
-npm install --save-dev --save-exact @ucm-kit/adapter-typescript@0.3.41 @ucm-kit/cli@0.4.39
+npm install --save-dev --save-exact @ucm-kit/adapter-typescript@0.3.42 @ucm-kit/cli@0.4.40
 npx ucm-typescript          # generates the types from the contracts
 npx --no-install ucm check  # checks the contracts, parity included
 ```
@@ -35,6 +35,9 @@ their occurrences in JSX. The props of `Button.tsx` come from an interface or a
 type alias named `ButtonProps`. The component is the function named `Button`,
 or the file's default export. A prop counts as read whether it is destructured
 in the signature or from `props` in the body.
+
+An enum with one value may be omitted from the code or left unread. Enums with
+two or more values must be declared and used.
 
 ## The convention composition counting assumes
 

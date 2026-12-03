@@ -299,6 +299,11 @@ export const TEXTES_IGNORES = {
     libraryInactive: (token: string): string => `La cible de \`${token}\` est dans une library non activée.`,
     sansValeurEnMode: (token: string, mode: string): string => `\`${token}\` n’a pas de valeur en ${mode}.`,
     couleurSansAlias: (token: string): string => `\`${token}\` est une couleur du thème sans alias.`,
+    contournementDuTheme: (token: string, mode: string, cible: string): string => `En ${mode}, \`${token}\` vise \`${cible}\` au lieu d’un token de theme.`,
+    contournementDuThemeStatut: 'Dans la fenêtre Variables, faites-le viser le token de theme de son rôle',
+    // Un token distant se corrige dans le fichier de sa library, où l'analyse du composant propose la correction.
+    contournementDistantStatut: (library: string | null): string =>
+      `Ouvrez le fichier de ${library === null ? 'sa library' : `la library ${library}`} et lancez UCM Architect sur ce composant : il propose la correction de cet alias.`,
     // C65, C67 : la typographie et les règles d'icônes.
     typoHorsCollection: (layer: string, propriete: string, collection: string): string => `Le ${propriete} du layer ${nomDeLayer(layer)} vise la collection ${collection}.`,
     typoHorsCollectionStatut: 'Liez-le à une variable de typography',

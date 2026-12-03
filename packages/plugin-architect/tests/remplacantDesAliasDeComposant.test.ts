@@ -5,32 +5,24 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import type { CatalogueDeReference, VariableDuCatalogue } from '@ucm-kit/core/controles';
+import type { CatalogueDeReference } from '@ucm-kit/core/controles';
 
 import type { Constat } from '../src/messages/commun';
 import { controlerLeCatalogueEtLIntegrite } from '../src/nomenclature/controlesDeStructure';
 import { carteDAFaire, cartesDAFaire, type ContexteDAFaire } from '../src/ui/ignores/modele';
 import { lireLesConstats, lireLesCorrections, type Noms } from '../src/ui/structure/lecture';
-import { traiterAvec, oublierLaLectureGardee, type Acces } from '../src/sandbox/structure';
-import type { Contexte } from '../src/sandbox/contexte';
-import type { PluginMessage } from '../src/messages';
-
-const MODE = 'clair';
-const variable = (cle: string, nom: string, collection: string, valeurs: NonNullable<VariableDuCatalogue['valeurs']>): VariableDuCatalogue =>
-  ({ cle, nom, collection, type: 'FLOAT', etat: 'presente', valeurs });
+import type { Acces } from '../src/sandbox/structure';
+import { annulerLeDernierLotDeStructure } from '../src/ecriture/structure';
+import { lireLeJournalDeStructure } from '../src/ecriture/journal';
+import { MODE, variableDAlias as variable, catalogueDAlias, atelierDAlias, lireLaStructureDAlias, rendreLesAlias } from './aides/aliasDeComposant';
+import { poserLeDom, comme } from './domDeTest';
 
 /** Un fichier de library : `Tag/Size/gap` et `Tag/Size/icon-size` visent la primitive de 20 px, que `Sizing/5` vaut aussi ; `icon-size` n'a aucune famille de layout. */
 function catalogue(): CatalogueDeReference {
-  return {
-    version: 1, library: null,
-    collections: (['components', 'primitives', 'layout'] as const).map((role) => ({ cle: role, nom: role, role, modes: [{ id: MODE, nom: 'Light' }], etat: 'lue' as const })),
-    variables: [
-      variable('p20', 'Dimension/20', 'primitives', { [MODE]: { valeur: 20 } }),
-      variable('s5', 'Sizing/5', 'layout', { [MODE]: { alias: 'p20' } }),
+  return catalogueDAlias([
       variable('gap', 'Tag/Size/gap', 'components', { [MODE]: { alias: 'p20' } }),
       variable('hauteur', 'Tag/Size/icon-size', 'components', { [MODE]: { alias: 'p20' } }),
-    ],
-  };
+  ]);
 }
 
 const NOMS: Noms = { nom: (cle) => ({ gap: 'components/Tag/Size/gap', s5: 'layout/Sizing/5', p20: 'Dimension/20' } as Record<string, string>)[cle] ?? null, cle: () => null };
@@ -92,21 +84,39 @@ test('la carte groupée C20 écrit « à remplacer par » sur la ligne qui a un 
 });
 
 test('Appliquer dans le mode Tokens transmet à l’écriture le nom lu de chaque token C20 : sans lui, l’écriture saute la correction', async () => {
-  const messages: PluginMessage[] = [];
   const nomsTransmis: (ReadonlyMap<string, string> | undefined)[] = [];
   const acces: Acces = {
-    catalogue: async () => catalogue(), reglages: async () => ({ ecriture: null, cles: [] }),
+    ...atelierDAlias(catalogue()).acces,
     ecrire: async (corrections, nomsLus) => { nomsTransmis.push(nomsLus); return { ecrites: corrections.map(({ id }) => id), sautees: [], sansAnnulation: [] }; },
-    rangement: () => { throw new Error('aucun rangement attendu'); },
   };
-  const contexte = { figma: {}, envoyer: (message: PluginMessage) => messages.push(message), surveillerLeDocument: () => {} } as unknown as Contexte;
-  oublierLaLectureGardee();
-  const traiter = traiterAvec(acces);
-  await traiter({ type: 'lire-structure', demande: 1 }, contexte);
-  const lue = messages.at(-1);
-  assert.equal(lue?.type, 'structure');
-  if (lue?.type !== 'structure') return;
+  const { contexte, traiter, lue } = await lireLaStructureDAlias(acces);
   const id = lue.corrections.find(({ sorte, cible }) => sorte === 'alias-de-mode' && cible.variable === 'gap')!.id;
   await traiter({ type: 'appliquer-structure', demande: 2, ids: [id] }, contexte);
   assert.equal(nomsTransmis.at(-1)?.get(id), 'Tag/Size/gap');
+});
+
+test('C20 coché traverse le message, le rendu et Appliquer, écrit son alias, disparaît à la relecture et s’annule par le journal', async () => {
+  poserLeDom();
+  const { a, options, acces, lectures } = atelierDAlias(catalogue());
+  const { stockage } = options;
+  const { messages, contexte, traiter, lue: message } = await lireLaStructureDAlias(acces);
+  const { hotes, rendu } = rendreLesAlias(lireLesCorrections(message.corrections, NOMS, message.constats));
+  const id = message.corrections.find(({ cible }) => cible.variable === 'gap')!.id;
+  assert.deepEqual(rendu.idsCoches(), [id]);
+  assert.ok(comme(hotes.modes).querySelectorAll('input').every(({ checked }) => checked));
+  assert.deepEqual(comme(hotes.modes).querySelectorAll('.valeur-en-pixels').map(({ textContent }) => textContent), ['20 px', '20 px']);
+  assert.doesNotMatch(comme(hotes.modes).textContent, /`/);
+  assert.ok(comme(hotes.modes).querySelectorAll('[aria-label]').every((e) => !e.getAttribute('aria-label')?.includes('`')));
+  await traiter({ type: 'appliquer-structure', demande: 2, ids: rendu.idsCoches() }, contexte);
+  assert.deepEqual(messages.filter((m) => m.type === 'structure-appliquee').at(-1), { type: 'structure-appliquee', demande: 2, ecrites: 1, sautees: [], sansAnnulation: [] });
+  assert.deepEqual(a.variable('id-gap')!.valuesByMode[MODE], { type: 'VARIABLE_ALIAS', id: 'id-s5' });
+  assert.equal(lireLeJournalDeStructure(stockage)?.lignes.length, 1);
+  assert.equal(a.journal.filter((ligne) => ligne === 'commitUndo').length, 1);
+  assert.ok(a.journal.findIndex((ligne) => ligne.startsWith('donnee:')) < a.journal.indexOf(`mode:id-gap:${MODE}:id-s5`));
+  await traiter({ type: 'lire-structure', demande: 3 }, contexte);
+  const relu = messages.at(-1);
+  assert.equal(lectures(), 2);
+  assert.ok(relu?.type === 'structure' && !relu.constats.some((c) => c.id === id));
+  assert.equal((await annulerLeDernierLotDeStructure(options)).defaites, 1);
+  assert.deepEqual(a.variable('id-gap')!.valuesByMode[MODE], { type: 'VARIABLE_ALIAS', id: 'id-p20' });
 });
