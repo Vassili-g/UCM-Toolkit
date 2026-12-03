@@ -89,3 +89,13 @@ test("un contrat 14.0 sans pièces garde exactement sa sortie d'avant le lot", (
   ].join("\n"));
   assert.equal(resultat.nombreUnions, 1);
 });
+
+test("GroupeProps garde les props de contenu et d'échange que ucm check exige (chaîne de StressTest, 10.4h)", () => {
+  const contrat = contratRiche15();
+  contrat.props.contenu = { type: "slot", default: "" };
+  contrat.props.choix = { type: "instance-swap", default: "Signe" };
+  const { contenu } = typesDuContrat(contrat);
+
+  assert.match(contenu, /^  contenu\?: unknown;$/m);
+  assert.match(contenu, /^  choix\?: unknown;$/m);
+});
