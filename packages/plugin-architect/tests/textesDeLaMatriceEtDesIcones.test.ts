@@ -68,5 +68,5 @@ test('E8.1 : sans token prévu par le variant, la couleur de l’icône garde le
 
 test('E8.3 : un texte à plusieurs text styles dit son layer dans la section Informations', () => {
   const info = constat({ code: 'C64', type: 'info', faits: { calque: 'Label', motif: 'styles-mixtes' } });
-  assert.equal(ligneDInformation(info, contexte).phrase, 'Le layer Label porte plusieurs text styles.');
+  assert.equal(ligneDInformation(info, contexte).phrase, 'Le layer « Label » porte plusieurs text styles.');
 });

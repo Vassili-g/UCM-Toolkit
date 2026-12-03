@@ -265,7 +265,7 @@ function carteDe(cle: string, genre: Genre, section: SectionDeCorrections, ligne
     phrase = [T.lier(texte(faitsPremiers.variable) ?? contexte.composant), { chemin: premiere.apres }];
     meta = [TEXTES.enMode(texte(faitsPremiers.mode) ?? '')];
   } else {
-    phrase = [T.lier(noms[0] ?? 'le layer'), { chemin: premiere.apres }];
+    phrase = [T.lierLeLayer(noms[0]), { chemin: premiere.apres }];
   }
 
   // Le layer masqué et les segments que la même correction règle aussi s'ajoutent à la ligne grise (Q-F3-1, Q-F3-16).

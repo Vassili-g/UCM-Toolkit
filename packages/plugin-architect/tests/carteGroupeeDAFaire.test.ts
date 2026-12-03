@@ -93,11 +93,11 @@ test('Sélectionner d’une carte vise les calques peints, un par constat du gro
 });
 
 test('le lieu d’une surcharge donne le chemin du calque, sous la forme de chaîne comme sous celle de tableau, sinon le nom du calque', () => {
-  assert.match(textesDuLieu(carteDAFaire(gauche1, contexte).lieu), /layer arrow-left-long › Vector$/);
+  assert.match(textesDuLieu(carteDAFaire(gauche1, contexte).lieu), /layer « arrow-left-long › Vector »$/);
   const enTableau: Constat = { ...gauche1, faits: { ...gauche1.faits, chemin: ['arrow-left-long', 'Vector'] as unknown as string } };
-  assert.match(textesDuLieu(carteDAFaire(enTableau, contexte).lieu), /layer arrow-left-long › Vector$/);
+  assert.match(textesDuLieu(carteDAFaire(enTableau, contexte).lieu), /layer « arrow-left-long › Vector »$/);
   const sansChemin: Constat = { ...gauche1, faits: { ...gauche1.faits, chemin: undefined as unknown as string } };
-  assert.match(textesDuLieu(carteDAFaire(sansChemin, contexte).lieu), /layer Vector$/);
+  assert.match(textesDuLieu(carteDAFaire(sansChemin, contexte).lieu), /layer « Vector »$/);
 });
 
 test('les phrases de liaison disent fill et stroke', () => {
@@ -105,7 +105,7 @@ test('les phrases de liaison disent fill et stroke', () => {
   const contour = constatDIcone('arrow-left-long', V2, 2, { champ: 'strokes', attendu: 'border' });
   assert.equal(carteDAFaire(contour, contexte).phrase, 'Le stroke est lié à `Color/2/foreground`, un token foreground. Un stroke de ce layer attend un token border.');
   const sansToken: Constat = { id: 'C25:x', code: 'C25', type: 'corriger', famille: 'liaisons', variants: [V1.id], layers: ['sizeWrapper'], faits: { champ: 'fills', calque: 'container' } };
-  assert.equal(carteDAFaire(sansToken, contexte).phrase, 'Le fill du layer container n’est lié à aucun token.');
+  assert.equal(carteDAFaire(sansToken, contexte).phrase, 'Le fill du layer « container » n’est lié à aucun token.');
 });
 
 interface Banc {

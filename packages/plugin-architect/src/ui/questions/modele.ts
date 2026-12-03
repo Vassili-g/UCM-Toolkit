@@ -13,6 +13,7 @@
 import type { Constat, Correction } from '../../messages/commun';
 import { lieuDesVariants, type MorceauDeLieu } from '../composant/variants';
 import { TEXTES } from '../textes';
+import { nomDeLayer } from '../textes/commun';
 import { glypheDe } from 'ucm-plugin-socle/src/ui/Signe';
 
 const T = TEXTES.questionsDuComposant;
@@ -182,10 +183,10 @@ function questionDeLiaison(constat: Constat, id: string, candidats: readonly { r
   const lier = constat.code === 'C86' ? T.lierLeLayer : T.lier;
   return {
     id, constat, origine: null, lieu: noms.length === 0 ? [] : lieuDesVariants(noms), indice: null,
-    titre: [lier, { olive: layer }, T.a, { chemin: nom, vus: [layer] }, T.finDeLaQuestion],
-    titreEnTexte: `${lier}${layer}${T.a}${nom}${T.finDeLaQuestion}`,
+    titre: [lier, { olive: nomDeLayer(layer) }, T.a, { chemin: nom, vus: [layer] }, T.finDeLaQuestion],
+    titreEnTexte: `${lier}${nomDeLayer(layer)}${T.a}${nom}${T.finDeLaQuestion}`,
     meta: avecLesFaits(constat, layer, `${noms.length === 0 ? `${lieu.charAt(0).toUpperCase()}${lieu.slice(1)}` : lieu}${suite}`),
-    ancien: [lie !== null ? sansPrefixe(lie, contexte.composant) : `${layer}, ${TEXTES.correctionsDuComposant.enDur(texte(constat.faits.champ) ?? 'fills')}`],
+    ancien: [lie !== null ? sansPrefixe(lie, contexte.composant) : `${nomDeLayer(layer)}, ${TEXTES.correctionsDuComposant.enDur(texte(constat.faits.champ) ?? 'fills')}`],
     nouveau: effetDuChemin(nom, layer),
     principal: { libelle: T.boutonLier, reponse: reponseDe(premier) },
     autres: autres.map((candidat) => ({ libelle: T.lierA(sansPrefixe(candidat.nom, contexte.composant).split('/').slice(-1)[0]), reponse: reponseDe(candidat) })),
@@ -217,8 +218,8 @@ function questionProche(constat: Constat, id: string, candidats: readonly Candid
   });
   return {
     id, constat, origine: null, lieu: [], indice: null,
-    titre: [T.leDeLayer(propriete), { olive: layer }, T.vautSansToken(valeur, famille)],
-    titreEnTexte: `${T.leDeLayer(propriete)}${layer}${T.vautSansToken(valeur, famille)}`,
+    titre: [T.leDeLayer(propriete), { olive: nomDeLayer(layer) }, T.vautSansToken(valeur, famille)],
+    titreEnTexte: `${T.leDeLayer(propriete)}${nomDeLayer(layer)}${T.vautSansToken(valeur, famille)}`,
     meta: avecLesFaits(constat, layer, T.lierChangeLeRendu),
     ancien: [], nouveau: [],
     principal: propositions[0], autres: propositions.slice(1),

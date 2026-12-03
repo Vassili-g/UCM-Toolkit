@@ -66,13 +66,13 @@ const CONTEXTE_A_FAIRE: ContexteDAFaire = { composant: 'Button', variants: JEU, 
 test('la phrase d’un constat ne nomme plus le variant : la ligne de lieu le donne', () => {
   const contraste = carteDAFaire(constat('c', 'C49', 'contraste', { usage: 'texte', champ: 'fills', calque: 'label', rapport: 3.9, seuil: 4.5, mode: 'intencial en Dark' }, ['v1', 'v2']), CONTEXTE_A_FAIRE);
   assert.equal(contraste.phrase, 'Le texte manque de contraste en Dark.');
-  assert.deepEqual(contraste.lieu, ['2 variants', { puces: [['Size', 'Default']] }, ', ', 'layer label']);
+  assert.deepEqual(contraste.lieu, ['2 variants', { puces: [['Size', 'Default']] }, ', ', 'layer « label »']);
 
   const petit = carteDAFaire(constat('p', 'C49', 'contraste', { calque: 'label', fontSize: 11, seuil: 12 }, ['v3']), CONTEXTE_A_FAIRE);
   assert.equal(petit.phrase, 'Le libellé a un font size de 11 px. UCM recommande au moins 12 px.');
   const nomCommun = carteDAFaire(constat('o', 'C49', 'contraste', { calque: 'ou', fontSize: 10, seuil: 12 }, ['v3']), CONTEXTE_A_FAIRE);
-  assert.equal(nomCommun.phrase, 'Le layer ou a un font size de 10 px. UCM recommande au moins 12 px.');
-  assert.deepEqual(petit.lieu, ['1 variant', { puces: [['State', 'Default'], ['Size', 'Large']] }, ', ', 'layer label']);
+  assert.equal(nomCommun.phrase, 'Le layer « ou » a un font size de 10 px. UCM recommande au moins 12 px.');
+  assert.deepEqual(petit.lieu, ['1 variant', { puces: [['State', 'Default'], ['Size', 'Large']] }, ', ', 'layer « label »']);
 });
 
 const SUR_UN_FOND = { usage: 'stroke', champ: 'strokes', calque: 'container', rapport: 2.7, seuil: 3, mode: 'components en Mode 1, theme en Dark' };
@@ -163,11 +163,11 @@ test('la ligne de lieu d’une question donne le nombre de variants et leurs puc
   const carte = carteDeQuestion(question, contexte);
   assert.ok(carte);
   assert.deepEqual(carte.lieu, ['2 variants', { puces: [['State', 'Default']] }]);
-  assert.equal(carte.meta, 'layer label sans variable. ');
+  assert.equal(carte.meta, 'layer « label » sans variable. ');
 
   const questions = monterLesQuestions({ repondre() {}, annuler() {}, ignorer() {}, nePlusProposer() {}, selectionner() {}, redessiner() {} });
   questions.poser({ identite: { sujet: 'Button', generation: 1 }, statut: 'complete', perimee: false, repondues: {}, variants: JEU } as never);
   const [element] = questions.cartes([{ carte, cartes: [carte] }]).map(comme);
-  assert.equal(comme(element.querySelector('.meta')).textContent, '2 variantsState=Default, layer label sans variable. ');
+  assert.equal(comme(element.querySelector('.meta')).textContent, '2 variantsState=Default, layer « label » sans variable. ');
   assert.deepEqual(textes(element.querySelectorAll('.meta .puce-valeur')), ['State=Default']);
 });

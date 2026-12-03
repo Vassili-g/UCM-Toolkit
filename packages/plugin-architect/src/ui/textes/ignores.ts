@@ -1,4 +1,5 @@
 /** Les textes des constats à faire dans Figma du panneau des constats : la phrase de chaque constat, et les constats ignorés. */
+import { nomDeLayer } from './commun';
 
 /** Les causes d'une limite de lecture du contraste, dite au présent après le sujet : « Le fill est un dégradé. » */
 const CAUSES_DE_LIMITE: Readonly<Record<string, string>> = {
@@ -90,7 +91,7 @@ export const TEXTES_IGNORES = {
     pairesNonMesurees: (nonMesurees: string, total: string): string => `${nonMesurees} ${nonMesurees === '1' ? 'paire' : 'paires'} de couleurs non mesurée${nonMesurees === '1' ? '' : 's'} sur ${total}.`,
     iconeNonPilotee: (layer: string): string => `L’icône du layer \`${layer}\` n’est pilotée par aucune propriété : ses icônes ne sont pas contrôlées.`,
     iconesPermisesNonLues: (propriete: string): string => `Les icônes permises par \`${propriete}\` n’ont pas pu être lues : ses icônes ne sont pas contrôlées.`,
-    stylesMixtes: (layer: string): string => `Le layer ${layer} porte plusieurs text styles.`,
+    stylesMixtes: (layer: string): string => `Le layer ${nomDeLayer(layer)} porte plusieurs text styles.`,
     pieceInterne: 'Analysez le composant qui l’utilise pour juger ses tokens.',
   },
   aFaireDuComposant: {
@@ -102,7 +103,7 @@ export const TEXTES_IGNORES = {
     ignorerCeConstat: (phrase: string): string => `Ignorer : ${phrase}`,
     nePlusIgnorerCeConstat: (phrase: string): string => `Ne plus ignorer : ${phrase}`,
     sansPhrase: (code: string): string => `Constat ${code}.`,
-    layer: (nom: string, enTete: boolean): string => `${enTete ? 'Layer' : 'layer'} ${nom}`,
+    layer: (nom: string, enTete: boolean): string => `${enTete ? 'Layer' : 'layer'} ${nomDeLayer(nom)}`,
     sectionVariants: 'Section Variants',
     sectionTokens: 'Tokens du composant',
     // C20 : le layer est lié hors de `components`, ou le token de `components` qu'il porte vise une collection interdite.
@@ -182,7 +183,7 @@ export const TEXTES_IGNORES = {
     sansAnneauStatut: 'Ajoutez l’anneau dans Figma',
     // C49, C51, C52 : l'accessibilité, hors rapport.
     recommandation: 'Recommandation',
-    texteTropPetit: (layer: string, taille: number, seuil: number): string => `Le ${NOMS_DE_LAYER_EN_PHRASE[layer] ?? `layer ${layer}`} a un font size de ${taille} px. UCM recommande au moins ${seuil} px.`,
+    texteTropPetit: (layer: string, taille: number, seuil: number): string => `Le ${NOMS_DE_LAYER_EN_PHRASE[layer] ?? `layer ${nomDeLayer(layer)}`} a un font size de ${taille} px. UCM recommande au moins ${seuil} px.`,
     anneauTropFin: (poids: number, espace: number, trait: number): string => `L’anneau a un stroke weight de ${poids} px. UCM recommande ${espace} px d’écart et ${trait} px de trait.`,
     zoneTropPetite: (largeur: number, hauteur: number, seuil: number): string => `La zone cliquable mesure ${largeur} × ${hauteur} px. Elle doit mesurer au moins ${seuil} × ${seuil} px.`,
     zoneTropPetiteStatut: 'Agrandissez la zone dans Figma',
@@ -223,24 +224,24 @@ export const TEXTES_IGNORES = {
       `Ce layer est lié à \`${token}\`. Dans ${autres} autres variants, il est lié à un token comme \`${exemple}\`.`,
     horsDeLaMajoriteStatut: 'Vérifiez la liaison, ou ignorez ce constat',
     // C25, C29 : une valeur sans variable, sans candidat unique.
-    peintureSansToken: (champ: string, layer: string): string => `Le ${champ} du layer ${layer} n’est lié à aucun token.`,
+    peintureSansToken: (champ: string, layer: string): string => `Le ${champ} du layer ${nomDeLayer(layer)} n’est lié à aucun token.`,
     peintureSansTokenStatut: 'Liez-le à un token du composant',
-    tailleSansVariable: (propriete: string, layer: string, valeur: number): string => `Le ${propriete} du layer ${layer} vaut ${valeur} px, sans variable.`,
+    tailleSansVariable: (propriete: string, layer: string, valeur: number): string => `Le ${propriete} du layer ${nomDeLayer(layer)} vaut ${valeur} px, sans variable.`,
     tailleSansVariableStatut: 'Créez un token du composant qui vaut cette valeur, puis liez-le',
-    tailleSansVariableIllisible: (propriete: string, layer: string, valeur: number): string => `Le ${propriete} du layer ${layer} vaut ${valeur} px, sans variable. Les tokens du composant n’ont pas pu être lus.`,
+    tailleSansVariableIllisible: (propriete: string, layer: string, valeur: number): string => `Le ${propriete} du layer ${nomDeLayer(layer)} vaut ${valeur} px, sans variable. Les tokens du composant n’ont pas pu être lus.`,
     tailleSansVariableIllisibleStatut: 'Vérifiez la library de tokens dans la Configuration',
     // C80 : une couleur ou une taille liée à une variable qui n'est pas un token du composant.
     liaisonHorsDuComposant: (propriete: string, layer: string, token: string, couche: string): string =>
-      `Le ${propriete} du layer ${layer} est lié à \`${token}\`, un token de ${couche}.`,
+      `Le ${propriete} du layer ${nomDeLayer(layer)} est lié à \`${token}\`, un token de ${couche}.`,
     liaisonHorsDuComposantStatut: 'Liez-le à un token du composant',
     // C87 : une couleur du maître d'une pièce que les occurrences ne remplacent pas. La phrase dit le fait, le statut le geste.
     couleurDePiece: (piece: string, hote: string, variante: string, champ: string, layer: string, origine: string, token: string): string => {
       const quoi = `le ${PROPRIETES_DE_FIGMA[champ] ?? champ}`;
       const fait = origine === 'style'
-        ? `${quoi} du layer « ${layer} » est lié à un style de couleur.`
+        ? `${quoi} du layer ${nomDeLayer(layer)} est lié à un style de couleur.`
         : origine === 'autre-composant'
-          ? `${quoi} du layer « ${layer} » est lié à \`${token}\`, un token d’un autre composant.`
-          : `${quoi} du layer « ${layer} » garde une couleur qui n’est pas liée à un token de « ${hote} ».`;
+          ? `${quoi} du layer ${nomDeLayer(layer)} est lié à \`${token}\`, un token d’un autre composant.`
+          : `${quoi} du layer ${nomDeLayer(layer)} garde une couleur qui n’est pas liée à un token de « ${hote} ».`;
       return `Une couleur du composant interne « ${piece} » reste sans token du composant contenant « ${hote} ». Dans la variante utilisée « ${variante} », ${fait}`;
     },
     couleurDePieceStatut: (hote: string): string => `Reliez cette couleur à un token de « ${hote} », ou remplacez-la dans chaque instance qui affiche cette variante`,
@@ -252,7 +253,7 @@ export const TEXTES_IGNORES = {
         : origine === 'hors-composant'
           ? `est lié à \`${token}\`, qui n’est pas un token de « ${hote} »`
           : 'a une couleur peinte à la main';
-      return `Dans ${lieu}, le ${PROPRIETES_DE_FIGMA[champ] ?? champ} du layer « ${layer} », sous l’instance « ${instance} », ${etat}. ${composant === '' ? 'Le composant placé' : `« ${composant} »`} ne lui donne pas cette couleur.`;
+      return `Dans ${lieu}, le ${PROPRIETES_DE_FIGMA[champ] ?? champ} du layer ${nomDeLayer(layer)}, sous l’instance « ${instance} », ${etat}. ${composant === '' ? 'Le composant placé' : `« ${composant} »`} ne lui donne pas cette couleur.`;
     },
     couleurDInstanceStatut: (hote: string, composant: string): string => `Reliez cette couleur à un token de « ${hote} », ou rétablissez celle de ${composant === '' ? 'son composant' : `« ${composant} »`}`,
     // C81 : un variant lie déjà des layers que d'autres variants gardent en dur. La carte propose de reprendre ses liaisons.
@@ -288,7 +289,7 @@ export const TEXTES_IGNORES = {
     valeurInconnue: (regle: string, propriete: string): string => `La règle \`${regle}\` vise une valeur que \`${propriete}\` n’a pas.`,
     valeurInconnueStatut: 'Corrigez la valeur, ou supprimez la règle',
     // C59, C60, C63 : le thème et la structure des variables.
-    texteSansSurface: (layer: string, token: string): string => `Le layer ${layer} est lié à \`${token}\`, mais aucune surface n’est posée dessous.`,
+    texteSansSurface: (layer: string, token: string): string => `Le layer ${nomDeLayer(layer)} est lié à \`${token}\`, mais aucune surface n’est posée dessous.`,
     texteSansSurfaceStatut: 'Posez-le sur une surface, ou liez-le à un foreground de page',
     aliasDUnAutreMode: (token: string, mode: string, cible: string): string => `En ${mode}, \`${token}\` vise \`${cible}\`, un token d’un autre mode.`,
     aliasDUnAutreModeStatut: 'Choisissez une autre cible dans la fenêtre Variables',
@@ -297,14 +298,14 @@ export const TEXTES_IGNORES = {
     sansValeurEnMode: (token: string, mode: string): string => `\`${token}\` n’a pas de valeur en ${mode}.`,
     couleurSansAlias: (token: string): string => `\`${token}\` est une couleur du thème sans alias.`,
     // C65, C67 : la typographie et les règles d'icônes.
-    typoHorsCollection: (layer: string, propriete: string, collection: string): string => `Le ${propriete} du layer ${layer} vise la collection ${collection}.`,
+    typoHorsCollection: (layer: string, propriete: string, collection: string): string => `Le ${propriete} du layer ${nomDeLayer(layer)} vise la collection ${collection}.`,
     typoHorsCollectionStatut: 'Liez-le à une variable de typography',
-    typoSansLiaison: (layer: string, propriete: string): string => `Le ${propriete} du layer ${layer} n’a pas de variable, contrairement aux autres variants.`,
+    typoSansLiaison: (layer: string, propriete: string): string => `Le ${propriete} du layer ${nomDeLayer(layer)} n’a pas de variable, contrairement aux autres variants.`,
     typoSansLiaisonStatut: 'Liez-le à une variable de typography',
     iconeSansProperty: (propriete: string): string => `L’icône est pilotée par \`${propriete}\`, que le composant ne déclare pas.`,
     iconeSansPropertyStatut: 'Ajoutez la propriété Instance swap au composant',
     // C64, C66 : le texte et les icônes.
-    sansTextStyle: (layer: string): string => `Le layer ${layer} n’a pas le text style des autres variants.`,
+    sansTextStyle: (layer: string): string => `Le layer ${nomDeLayer(layer)} n’a pas le text style des autres variants.`,
     styleAttendu: (style: string): string => `${style} attendu`,
     sansTextStyleStatut: 'Appliquez le text style dans Figma',
     iconePasUneInstance: 'L’icône n’est pas une instance du composant Icon.',
