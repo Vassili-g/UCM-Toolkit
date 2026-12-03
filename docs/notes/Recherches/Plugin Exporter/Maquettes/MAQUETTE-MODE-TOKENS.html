@@ -120,39 +120,36 @@
 </div>
 
 <h2>3. Changements depuis la dernière publication (Q5)</h2>
-<p>Le plugin compare ce qu'il va publier au <code>tokens.json</code> du repository. La liste reprend les codes d'Architect : chemin gris et nom en clair, puces de filtre, références d'alias en jetons avec leur couleur, rouge pour ce qui part et vert pour ce qui arrive.
+<p>Le plugin compare ce qu'il va publier au <code>tokens.json</code> du repository. Une ligne par variable, pour parcourir la liste d'un coup d'œil : le chemin, puis l'ancienne valeur et la nouvelle.
   Dans cet exemple, le designer a décoché la collection brands depuis la dernière publication.</p>
 <div class="colonnes">
   <div class="colonne">
     <h3>Tout</h3>
     <div class="cadre" id="q5-tout"></div>
     <ol class="legende">
-      <li><b class="num">1</b><span>La bande dépliée. Une ligne grise dit à quoi le plugin compare.</span></li>
-      <li><b class="num">2</b><span>Les puces de filtre d'Architect, par nature du changement. Le nombre compte des variables.</span></li>
-      <li><b class="num">3</b><span>Les changements se rangent par collection, dans l'ordre des cartes.</span></li>
-      <li><b class="num">4</b><span>Une valeur modifiée : le signe gris, le chemin, le mode quand un seul mode change, puis l'ancienne valeur barrée et la nouvelle.</span></li>
-      <li><b class="num">5</b><span>Une référence changée : les deux jetons d'alias, chacun avec sa couleur. Le designer voit qu'il a relié le token à une autre primitive.</span></li>
-      <li><b class="num">6</b><span>Une variable nouvelle : signe et nom en vert. Une variable retirée : signe et nom en rouge, nom barré.</span></li>
-      <li><b class="num">7</b><span>Au-delà de cinq lignes, une collection se replie sur un lien.</span></li>
-      <li><b class="num">8</b><span>Une valeur écrite en dur qui devient un alias : le nombre barré, puis le jeton.</span></li>
-      <li><b class="num">9</b><span>Une collection décochée tient en une ligne, avec son nombre de variables, au lieu d'une ligne par variable.</span></li>
+      <li><b class="num">1</b><span>Les puces de filtre d'Architect, en petit, sous la bande. Le survol de la bande dit à quel fichier le plugin compare.</span></li>
+      <li><b class="num">2</b><span>Le nom de la collection en petit titre gris, et son nombre de changements.</span></li>
+      <li><b class="num">3</b><span>Une ligne de 22 px par variable. Le signe dit la nature : point gris modifiée, plus vert nouvelle, moins rouge retirée.</span></li>
+      <li><b class="num">4</b><span>Une couleur se lit en deux pastilles, l'ancienne estompée. La valeur exacte paraît au survol.</span></li>
+      <li><b class="num">5</b><span>Un mode est nommé en abrégé quand la valeur change dans ce mode seul.</span></li>
+      <li><b class="num">6</b><span>Une référence changée se lit en deux noms d'alias, chacun avec sa pastille.</span></li>
+      <li><b class="num">7</b><span>Une collection décochée tient en une ligne.</span></li>
     </ol>
   </div>
   <div class="colonne">
     <h3>Filtre Retirées</h3>
     <div class="cadre" id="q5-retirees"></div>
     <ol class="legende">
-      <li><b class="num">10</b><span>La puce active, sur le dessin d'Architect.</span></li>
-      <li><b class="num">11</b><span>Un token retiré qu'un contrat du repository cite. Le développeur recevrait un token absent : le plugin le signale avant la publication (lot 7, Q11).</span></li>
-      <li><b class="num">12</b><span>Le filtre garde le rangement par collection.</span></li>
+      <li><b class="num">8</b><span>La puce active.</span></li>
+      <li><b class="num">9</b><span>Un token retiré qu'un contrat du repository cite porte l'icône « À vérifier » au bout de sa ligne. Le survol nomme le contrat (lot 7, Q11).</span></li>
     </ol>
   </div>
   <div class="colonne">
     <h3>Rien à publier</h3>
     <div class="cadre" id="q5-identique"></div>
     <ol class="legende">
-      <li><b class="num">13</b><span>Le fichier publié est déjà celui du repository : la bande le dit en vert, sans chevron.</span></li>
-      <li><b class="num">14</b><span>Le bouton Publier se grise. Une case changée ou une variable modifiée dans Figma, puis Actualiser, le rend.</span></li>
+      <li><b class="num">10</b><span>Le fichier publié est déjà celui du repository : la bande le dit en vert, sans chevron.</span></li>
+      <li><b class="num">11</b><span>Le bouton Publier se grise jusqu'au prochain changement.</span></li>
     </ol>
   </div>
 </div>
@@ -316,25 +313,28 @@ const STYLES_PROPOSES = `
   .pastille-couleur { display: inline-block; width: 11px; height: 11px; border-radius: 3px; border: 1px solid color-mix(in srgb, var(--texte) 22%, transparent); }
   .chg .btn-texte { justify-self: start; margin-top: 4px; }
 
-  /* La liste complète de la section 3. */
-  .chg-liste { display: grid; gap: var(--espace-controle); padding: 2px 2px 0; }
-  .chg-compare { margin: 0; color: var(--texte-second); font-size: 11px; }
-  .chg-liste .sommaire-elements { margin: 0; }
-  .chg-collection { display: flex; gap: 6px; margin-top: var(--espace-controle); font-weight: 600; }
-  .chg-collection .nombre { color: var(--texte-second); font-weight: 400; }
-  .chg-rang { display: grid; grid-template-columns: 12px minmax(0, 1fr); gap: 2px 8px; padding: 6px 0; border-bottom: 1px solid var(--filet); }
-  .chg-signe { grid-row: 1 / span 2; color: var(--texte-second); font-family: var(--police-code); font-weight: 700; text-align: center; }
+  /* La liste compacte de la section 3. */
+  .chg-liste { display: grid; padding: 4px 2px 0; }
+  .chg-liste .sommaire-elements { gap: 4px; margin: 0 0 6px; }
+  .chg-liste .puce-element { height: 22px; padding: 0 8px; font-size: 11px; }
+  .chg-liste .puce-element .nombre { font-size: 11px; }
+  .chg-collection { margin: 8px 0 2px; color: var(--texte-second); font-size: 10px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+  .chg-rang { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto auto; align-items: center; gap: 6px; height: 22px; }
+  .chg-rang:hover { background: var(--fond-survol); }
+  .chg-signe { color: var(--texte-second); font-family: var(--police-code); font-size: 11px; font-weight: 700; text-align: center; }
   .chg-nouveau .chg-signe { color: var(--texte-succes); }
   .chg-retire .chg-signe { color: var(--texte-danger); }
-  .chg-haut { display: flex; align-items: center; gap: 6px; min-width: 0; }
-  .chg-haut .chg-mode { margin-left: auto; }
-  .chg-bas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-  .chg-bas .fleche { color: var(--texte-second); }
-  .chg-avant { opacity: .6; text-decoration: line-through; }
-  .chg-avant .alias { text-decoration: line-through; }
-  .chg-resume { color: var(--texte-second); }
-  .chg-retire:has(.chg-resume) { margin-top: var(--espace-controle); border-top: 1px solid var(--filet); }
-  .chg-liste .alerte { margin: 2px 0; }
+  .chg-rang .ch { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chg-rang .chg-mode { margin: 0; padding: 0 4px; font-size: 9px; line-height: 14px; }
+  .chg-val { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; font-family: var(--chasse-fixe); font-size: 10px; white-space: nowrap; }
+  .chg-val .fleche { color: var(--texte-second); }
+  .chg-val .avant { opacity: .5; }
+  .chg-val .pastille { width: 12px; height: 12px; border-color: color-mix(in srgb, var(--texte) 35%, transparent); }
+  .chg-val .alias { padding: 0 5px; gap: 4px; font-size: 10px; line-height: 16px; }
+  .chg-val .alias .pastille { width: 10px; height: 10px; }
+  .chg-val .ico { margin-left: 2px; }
+  .chg-resume { color: var(--texte-second); font-size: 11px; }
+  .chg-liste > .chg-retire:last-child { margin-top: 8px; }
   .bande-element.tenue { cursor: default; grid-template-columns: 24px minmax(0, 1fr); }
   .bande-element.tenue .titre { color: var(--texte-succes); }
 
@@ -504,7 +504,7 @@ function changements({ nombre, ouverte = false, repere, repereLignes, repereSuit
 const ALERTE_FICHIER = (repere) => alerte('corriger', 'Le fichier n’a pas de profil de couleur.', 'Choisissez sRGB ou Display P3 dans le menu File color profile, puis actualisez.', repere);
 const COMPTE_COMPONENTS = '<span class="pastille-compte ton-corriger">1</span>';
 
-function cartesTokens({ themeOuverte = false, reperes = false } = {}) {
+function cartesTokens({ themeOuverte = false, reperes = false, brands = true } = {}) {
   const corpsTheme = themeOuverte ? `<div class="noms-corps">
       <p class="sous">Dossiers</p>
       <div data-repere="10">
@@ -522,7 +522,7 @@ function cartesTokens({ themeOuverte = false, reperes = false } = {}) {
   return `
     <div class="intertitre"><h2>Collections</h2></div>
     ${carte({ nom: 'primitives', meta: '96 variables · 1 mode', repere: r('4') })}
-    ${carte({ nom: 'brands', meta: '44 variables · Marque A, Marque B' })}
+    ${carte({ nom: 'brands', meta: brands ? '44 variables · Marque A, Marque B' : '44 variables · non publiée', coche: brands, ecartee: !brands })}
     ${carte({ nom: 'theme', meta: themeOuverte ? '121 variables sur 151 · Light, Dark' : '151 variables · Light, Dark', moitie: themeOuverte, ouverte: themeOuverte, corps: corpsTheme, repereTete: themeOuverte ? '9' : undefined })}
     ${carte({ nom: 'layout', meta: '38 variables · Mobile, Tablette, Desktop' })}
     ${carte({ nom: 'components', meta: '83 variables · 1 alias sans cible', droite: COMPTE_COMPONENTS, repere: r('5') })}
@@ -556,96 +556,113 @@ ecran('architect', application('tokens', `<div class="page-ex">
 
 
 /* ---------- Section 3 : changements ---------- */
-const pastille = (hexa) => `<span class="pastille pastille-opaque" style="--pastille-couleur:${hexa}"><span class="pastille-remplissage" style="background:${hexa}"></span></span>`;
-const valeurCouleur = (hexa) => `<span class="valeur">${pastille(hexa)}<span class="valeur-texte">${hexa}</span></span>`;
-const valeurTexte = (texte) => `<span class="valeur"><span class="valeur-texte">${texte}</span></span>`;
+const pastille = (hexa) => `<span class="pastille pastille-opaque" style="--pastille-couleur:${hexa}" title="${hexa}"><span class="pastille-remplissage" style="background:${hexa}"></span></span>`;
 const jeton = (nom, hexa) => `<span class="alias">${hexa ? pastille(hexa) : ''}<span class="alias-nom">${nom}</span></span>`;
-const chemin = (groupes, nom, classe = '') => `<span class="ch"><span class="ch-groupe">${groupes}/</span><span class="ch-variable${classe ? ` ${classe}` : ''}">${nom}</span></span>`;
+const chemin = (texte, classe = '') => {
+  const coupe = texte.lastIndexOf('/');
+  return `<span class="ch"><span class="ch-groupe">${texte.slice(0, coupe + 1)}</span><span class="ch-variable${classe ? ` ${classe}` : ''}">${texte.slice(coupe + 1)}</span></span>`;
+};
+/** Une valeur : `#…` en pastille, `@nom#hexa` en alias, le reste en texte. */
+const valeur = (v) => {
+  if (v.startsWith('#')) return pastille(v);
+  if (v.startsWith('@')) { const [nom, hexa] = v.slice(1).split('#'); return jeton(nom, hexa ? `#${hexa}` : ''); }
+  return v;
+};
 
-/** Une ligne de changement : `nature` vaut modifie, nouveau ou retire. */
-function rang({ nature, groupes, nom, mode, avant, apres, repere }) {
-  const signe = { modifie: '•', nouveau: '+', retire: '−' }[nature];
-  const classe = { modifie: '', nouveau: 'seg-nouveau', retire: 'seg-ancien' }[nature];
-  const valeurs = avant && apres ? `<span class="chg-avant">${avant}</span><span class="fleche">→</span>${apres}` : (apres ?? `<span class="chg-avant">${avant}</span>`);
-  return `<div class="chg-rang chg-${nature}"${attribut(repere)}>
-    <span class="chg-signe">${signe}</span>
-    <div class="chg-haut">${chemin(groupes, nom, classe)}${mode ? `<span class="chg-mode">${mode}</span>` : ''}</div>
-    <div class="chg-bas">${valeurs}</div>
+/** Une ligne : `[nature, chemin, avant, après, mode, extra]` ; nature vaut m, n ou r. */
+function rang([nature, texte, avant, apres, mode, extra = ''], repere) {
+  const classes = { m: ['modifie', '•', ''], n: ['nouveau', '+', 'seg-nouveau'], r: ['retire', '−', 'seg-ancien'] }[nature];
+  const valeurs = nature === 'm' ? `<span class="avant">${valeur(avant)}</span><span class="fleche">→</span>${valeur(apres)}`
+    : nature === 'n' ? valeur(apres) : `<span class="avant">${valeur(avant)}</span>`;
+  return `<div class="chg-rang chg-${classes[0]}"${attribut(repere)}>
+    <span class="chg-signe">${classes[1]}</span>${chemin(texte, classes[2])}
+    <span>${mode ? `<span class="chg-mode">${mode}</span>` : ''}</span>
+    <span class="chg-val">${valeurs}${extra}</span>
   </div>`;
 }
 
 const collectionDecochee = (nom, nombre, repere) => `<div class="chg-rang chg-retire"${attribut(repere)}>
-    <span class="chg-signe">−</span>
-    <div class="chg-haut"><b class="seg-ancien">${nom}</b></div>
-    <div class="chg-bas chg-resume">${nombre} variables · collection décochée</div>
+    <span class="chg-signe">−</span><span class="ch"><span class="ch-variable seg-ancien">${nom}</span></span>
+    <span></span><span class="chg-resume">${nombre} variables, collection décochée</span>
   </div>`;
 
-function puces(actif, repere) {
-  const liste = [['tout', 'Tout', 63], ['modifie', 'Modifiées', 14], ['nouveau', 'Nouvelles', 3], ['retire', 'Retirées', 46]];
+function puces(actif, repere, repereActif) {
+  const liste = [['tout', 'Tout', 63], ['m', 'Modifiées', 14], ['n', 'Nouvelles', 3], ['r', 'Retirées', 46]];
   return `<div class="sommaire-elements" role="group" aria-label="Nature des changements"${attribut(repere)}>${liste.map(([cle, libelle, nombre]) =>
-    `<button type="button" class="puce-element${cle === actif ? ' actif' : ''}" aria-pressed="${cle === actif}"${cle === actif && actif !== 'tout' ? attribut('10') : ''}><span>${libelle}</span><span class="nombre">${nombre}</span></button>`).join('')}</div>`;
+    `<button type="button" class="puce-element${cle === actif ? ' actif' : ''}" aria-pressed="${cle === actif}"${cle === actif ? attribut(repereActif) : ''}><span>${libelle}</span><span class="nombre">${nombre}</span></button>`).join('')}</div>`;
 }
 
-const titreCollection = (nom, nombre, repere) => `<div class="chg-collection"${attribut(repere)}>${nom} <span class="nombre">${nombre}</span></div>`;
+const titreCollection = (nom, nombre, repere) => `<div class="chg-collection"${attribut(repere)}>${nom} · ${nombre}</div>`;
 
-function bandeOuverte(nombre, contenu, repere) {
+function bandeOuverte(nombre, contenu) {
   return `<div class="section-element">
-    <button type="button" class="bande-element" aria-expanded="true">
+    <button type="button" class="bande-element" aria-expanded="true" title="Comparé à src/tokens/tokens.json dans design-system-v3, publié il y a 5 jours">
       <span class="signe signe-24 signe-informe signe-teinte-tokens">±</span>
       <span class="titre">Changements depuis la dernière publication</span>
       <span class="nombre">${nombre}</span>
       ${CHEVRON}
     </button>
-    <div class="chg-liste"${attribut(repere)}>${contenu}</div>
+    <div class="chg-liste">${contenu}</div>
   </div>`;
 }
 
-const COMPARAISON = '<p class="chg-compare">Comparé à src/tokens/tokens.json dans design-system-v3, publié il y a 5 jours.</p>';
-const GRIS_500 = '#6B7280';
-const ARDOISE_500 = '#64748B';
+const CITE = `<span title="Card.contract.json cite ce token">${ICONE.verifier}</span>`;
+const THEME = [
+  ['m', 'background/surface', '#1F2430', '#222630', 'Dark'],
+  ['m', 'background/raised', '#262B36', '#2A2F3A', 'Dark'],
+  ['m', 'text/muted', '@gray/500#6B7280', '@slate/500#64748B'],
+  ['m', 'text/subtle', '@gray/400#9CA3AF', '@slate/400#94A3B8'],
+  ['m', 'border/subtle', '#E5E7EB', '#E2E8F0', 'Light'],
+  ['m', 'border/strong', '#D1D5DB', '#CBD5E1'],
+  ['n', 'focus/ring', '', '@blue/500#3B82F6'],
+  ['n', 'focus/ring-offset', '', '2'],
+  ['r', 'chart/legacy', '#A3A3A3'],
+];
+const LAYOUT = [['m', 'spacing/lg', '24', '32', 'Desk.']];
+const COMPONENTS = [
+  ['m', 'button/radius', '6', '@radius/md'],
+  ['m', 'button/padding-x', '12', '16'],
+  ['m', 'button/height-sm', '28', '32'],
+  ['m', 'input/radius', '6', '@radius/md'],
+  ['m', 'input/border', '@gray/300#D1D5DB', '@slate/300#CBD5E1'],
+  ['m', 'card/padding', '16', '20'],
+  ['m', 'badge/radius', '4', '@radius/sm'],
+  ['n', 'badge/padding-x', '', '6'],
+  ['r', 'card/shadow-blur', '12', '', '', CITE],
+];
+const REPERES_THEME = { 0: '4', 1: '', 2: '6', 6: '3' };
 
 ecran('architect', application('tokens', `<div class="page-ex">
-    ${bandeOuverte(63, `${COMPARAISON}
-      ${puces('tout', '2')}
-      ${titreCollection('theme', 9, '3')}
-      ${rang({ nature: 'modifie', groupes: 'theme/background', nom: 'surface', mode: 'Dark', avant: valeurCouleur('#1F2430'), apres: valeurCouleur('#222630'), repere: '4' })}
-      ${rang({ nature: 'modifie', groupes: 'theme/text', nom: 'muted', avant: jeton('gray/500', GRIS_500), apres: jeton('slate/500', ARDOISE_500), repere: '5' })}
-      ${rang({ nature: 'nouveau', groupes: 'theme/focus', nom: 'ring', apres: jeton('blue/500', '#3B82F6'), repere: '6' })}
-      ${rang({ nature: 'retire', groupes: 'theme/chart', nom: 'legacy', avant: valeurCouleur('#A3A3A3') })}
-      ${rang({ nature: 'modifie', groupes: 'theme/border', nom: 'subtle', mode: 'Light', avant: valeurCouleur('#E5E7EB'), apres: valeurCouleur('#E2E8F0') })}
-      <button type="button" class="btn-texte" style="justify-self:start"${attribut('7')}>4 autres</button>
+    ${bandeOuverte(63, `${puces('tout', '1')}
+      ${titreCollection('theme', 9, '2')}
+      ${THEME.map((ligne, n) => rang(ligne.map((v) => (v === 'Dark' ? 'Dark' : v)), REPERES_THEME[n])).join('')}
       ${titreCollection('layout', 1)}
-      ${rang({ nature: 'modifie', groupes: 'layout/spacing', nom: 'lg', mode: 'Desktop', avant: valeurTexte('24'), apres: valeurTexte('32') })}
+      ${rang(LAYOUT[0], '5')}
       ${titreCollection('components', 9)}
-      ${rang({ nature: 'modifie', groupes: 'components/button', nom: 'radius', avant: valeurTexte('6'), apres: jeton('radius/md'), repere: '8' })}
-      ${rang({ nature: 'nouveau', groupes: 'components/badge', nom: 'padding-x', apres: valeurTexte('6') })}
-      ${rang({ nature: 'retire', groupes: 'components/card', nom: 'shadow-blur', avant: valeurTexte('12') })}
-      <button type="button" class="btn-texte" style="justify-self:start">6 autres</button>
-      ${collectionDecochee('brands', 44, '9')}`, '1')}
-    ${cartesTokens()}
+      ${COMPONENTS.map((ligne) => rang(ligne)).join('')}
+      ${collectionDecochee('brands', 44, '7')}`)}
+    ${cartesTokens({ brands: false })}
   </div>`, { pied: piedPublication({ quoi: '368 variables · 4 collections' }) }), 'q5-tout', { voir: '.section-element' });
 
 ecran('architect', application('tokens', `<div class="page-ex">
-    ${bandeOuverte(63, `${COMPARAISON}
-      ${puces('retire')}
-      ${alerte('verifier', 'Card.contract.json cite components/card/shadow-blur.', 'Le développeur recevra un token absent.', '11')}
-      ${titreCollection('theme', 1, '12')}
-      ${rang({ nature: 'retire', groupes: 'theme/chart', nom: 'legacy', avant: valeurCouleur('#A3A3A3') })}
+    ${bandeOuverte(63, `${puces('r', undefined, '8')}
+      ${titreCollection('theme', 1)}
+      ${rang(THEME[8])}
       ${titreCollection('components', 1)}
-      ${rang({ nature: 'retire', groupes: 'components/card', nom: 'shadow-blur', avant: valeurTexte('12') })}
+      ${rang(COMPONENTS[8], '9')}
       ${collectionDecochee('brands', 44)}`)}
-    ${cartesTokens()}
+    ${cartesTokens({ brands: false })}
   </div>`, { pied: piedPublication({ quoi: '368 variables · 4 collections' }) }), 'q5-retirees', { voir: '.section-element' });
 
 ecran('architect', application('tokens', `<div class="page-ex">
     <div class="section-element">
-      <div class="bande-element tenue"${attribut('13')}>
+      <div class="bande-element tenue"${attribut('10')}>
         <span class="signe signe-24">${ICONE.tenu}</span>
         <span class="titre">Aucun changement depuis la dernière publication</span>
       </div>
     </div>
     ${cartesTokens()}
-  </div>`, { pied: piedPublication({ quoi: 'Rien de nouveau à publier', desactive: true, repere: '14' }) }), 'q5-identique');
+  </div>`, { pied: piedPublication({ quoi: 'Rien de nouveau à publier', desactive: true, repere: '11' }) }), 'q5-identique');
 
 /* ---------- Mode Composant ---------- */
 ecran('architect', application('composant', `<div class="vc-vide" data-repere="1"><div>${LOSANGE}<p>Sélectionnez un composant ou un component set dans Figma.</p></div></div>`,
