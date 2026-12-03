@@ -49,6 +49,8 @@ export const TEXTES_CORRECTIONS = {
     existe: 'existe',
     fois: (fois: number): string => `×${fois}`,
     lierLesLayers: (composant: string): string => `Lier les layers de ${composant} à leurs tokens`,
+    lierAuxTokensDuVariant: (valeur: string, layers: number): string => (layers > 1 ? `Lier les layers aux tokens \`${valeur}\` de leur variant` : `Lier le layer aux tokens \`${valeur}\` de son variant`),
+    visentAujourdhui: (valeur: string, layers: number): string => `${layers > 1 ? 'Ils visent' : 'Il vise'} aujourd’hui les tokens \`${valeur}\`. `,
     layerNomme: (nom: string): string => `Layer ${nomDeLayer(nom)}`,
     variablesEnAttente: (nombre: number): string => (nombre === 1 ? '1 variable pas encore publiée.' : `${nombre} variables pas encore publiées.`),
     lier: (cible: string): string => `Lier \`${cible}\` à `,
