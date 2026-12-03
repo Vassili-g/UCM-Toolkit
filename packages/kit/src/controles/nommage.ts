@@ -394,9 +394,34 @@ function ecritureAttendue(attendu: string, segments: readonly string[], rang: nu
   return autres.length && autres.every((autre) => /^\p{Lu}/u.test(autre)) ? attendu.charAt(0).toUpperCase() + attendu.slice(1) : attendu;
 }
 
-export function segmentDAxe(token: TokenDuComposant, axe: AxeDuComposant): string | undefined {
-  const rang = token.lecture.findIndex((segment) => segment.role === axe);
+export function segmentDAxe(token: TokenDuComposant, axe: AxeDuComposant, axes?: AxesDuReleve): string | undefined {
+  const rang = rangDuSegmentDAxe(token, axe, axes);
   return rang < 0 ? undefined : token.segments[rang];
+}
+
+/**
+ * La valeur de variant d'un chemin groupé par variant (`Composant/Valeur/Groupe/Famille/propriété`) : la grammaire ne le lit pas, C32 l'accepte
+ * quand la famille est `Size` pour une dimension ou `Color` pour une couleur. `undefined` pour toute autre forme.
+ */
+export function valeurDuTokenGroupe(token: TokenDuComposant): string | undefined {
+  const [, valeur, groupe, famille, propriete] = token.segments;
+  if (token.segments.length !== 5 || !valeur.trim() || !groupe.trim() || !propriete.trim()) return undefined;
+  if (token.variable.type === 'FLOAT' && estLaFamilleTaille(famille)) return formeReconnue(valeur);
+  if (token.variable.type === 'COLOR' && estLaFamilleCouleur(famille)) return formeReconnue(valeur);
+  return undefined;
+}
+
+/**
+ * Le rang du segment d'axe du token, ou -1 : celui que la grammaire lit. Avec les axes du jeu, un chemin groupé par variant que la grammaire
+ * ne lit pas donne aussi son deuxième segment, quand il écrit une valeur de cet axe et d'aucun autre. Les contrôles des liaisons (C15, C21) et
+ * leurs corrections passent les axes ; les contrôles du nommage lisent seulement la grammaire.
+ */
+export function rangDuSegmentDAxe(token: TokenDuComposant, axe: AxeDuComposant, axes?: AxesDuReleve): number {
+  const rang = token.lecture.findIndex((segment) => segment.role === axe);
+  if (rang >= 0 || !axes || token.lecture.length > 0 || valeurDuTokenGroupe(token) === undefined) return rang;
+  const porteurs = (Object.entries(axes) as [AxeDuComposant, ProprieteDAxe | undefined][])
+    .filter(([role, propriete]) => propriete?.valeurs?.some((valeur) => memeValeurDAxe(role, token.segments[1], valeur)));
+  return porteurs.length === 1 && porteurs[0][0] === axe ? 1 : -1;
 }
 
 /** Le rôle du token (`foreground`, `icon`, `background`…) : celui que la grammaire lit, sinon le terme que son dernier segment écrit. */
