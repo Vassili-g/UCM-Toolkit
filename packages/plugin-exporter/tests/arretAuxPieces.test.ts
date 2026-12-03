@@ -109,7 +109,7 @@ test('le contrat publié s’arrête aux pièces : ses slots sont ceux de la for
   const slotHote = await assemblerEnVerifiant(dessinerLaboratoire('slot-hote'), 'slot-hote');
   assert.deepEqual(enfantsPublies(slotHote.contrat), {
     v: [{
-      slot: 'contenu', figmaLayer: 'Contenu', visibilityProp: 'voir', optional: true, layout: 'flex-row',
+      slot: 'contenu', figmaLayer: 'Contenu', visibilityProp: 'voir', optional: true, layout: 'flex-row', justifyContent: 'flex-start', alignItems: 'flex-start',
       children: [{ slot: 'cellule', figmaLayer: '.Cellule', piece: 'Cellule' }],
     }],
     'v-bis': undefined,
@@ -117,8 +117,8 @@ test('le contrat publié s’arrête aux pièces : ses slots sont ceux de la for
 
   const cadre = await assemblerEnVerifiant(sousUnCadre(dessinerLaboratoire('boite')), 'cadre');
   assert.deepEqual(enfantsPublies(cadre.contrat), {
-    v: [{ slot: 'enveloppe', figmaLayer: 'Enveloppe', layout: 'flex-row', children: [BOITE_V] }],
-    'v-bis': [{ slot: 'enveloppe', figmaLayer: 'Enveloppe', layout: 'flex-row', children: [BOITE_V_BIS] }],
+    v: [{ slot: 'enveloppe', figmaLayer: 'Enveloppe', layout: 'flex-row', justifyContent: 'flex-start', alignItems: 'flex-start', children: [BOITE_V] }],
+    'v-bis': [{ slot: 'enveloppe', figmaLayer: 'Enveloppe', layout: 'flex-row', justifyContent: 'flex-start', alignItems: 'flex-start', children: [BOITE_V_BIS] }],
   });
 
   const prop = await assemblerEnVerifiant(masqueeEnDur(masqueeParUneProp(dessinerLaboratoire('boite'))), 'prop');

@@ -134,7 +134,7 @@ test('une instance exposée à deux niveaux se lit comme un calque', async () =>
   assert.equal(profond.parent, milieu);
   assert.equal((await profond.getMainComponentAsync()).id, 'feuille');
   assert.deepEqual(profond.children.map((c: any) => c.type), ['VECTOR']);
-  assert.equal(profond.exposedInstances, undefined, 'une instance sans exposition ne porte pas le champ');
+  assert.deepEqual(profond.exposedInstances, [], 'une instance sans exposition rend une liste vide, comme Figma');
   assert.equal(hote.exposedInstances, hote.exposedInstances, 'la lecture rend le même tableau');
 });
 

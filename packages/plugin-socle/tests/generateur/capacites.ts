@@ -29,7 +29,7 @@ export function poserUnCalque(doc: DocumentGenere, parent: string, calque: { id:
   const x: Noeud = {
     id: calque.id, type: calque.type, name: calque.name, parent, children: [],
     props: {
-      visible: true, opacity: 1, blendMode: 'NORMAL', fills: [], strokes: [], effects: [], boundVariables: {},
+      visible: true, opacity: 1, blendMode: 'PASS_THROUGH', fills: [], strokes: [], effects: [], boundVariables: {},
       x: 0, y: 0, width: 16, height: 16, absoluteBoundingBox: { x: 0, y: 0, width: 16, height: 16 },
       resolvedVariableModes: copie(pere.props.resolvedVariableModes ?? {}), explicitVariableModes: {},
       ...calque.props,
