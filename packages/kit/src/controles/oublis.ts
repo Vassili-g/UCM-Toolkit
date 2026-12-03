@@ -3,7 +3,7 @@ import { natureDuChamp } from '../referentiel/architecture.js';
 import { formeReconnue } from '../referentiel/reconnaissance.js';
 import type { CatalogueDeReference } from './catalogue.js';
 import type { Constat } from './constat.js';
-import { axesDesProprietes, axesDuReleve, axesDuReleveParEtapes, constatDuComposant, estLaFamilleCouleur, estLaFamilleTaille, estUnePieceInterne, memeValeurDAxe, roleDesTokensPourLesValeurs, tokensDuComposantParEtapes, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
+import { axesDesProprietes, axesDuReleve, axesDuReleveParEtapes, constatDuComposant, estUnePieceInterne, memeValeurDAxe, roleDesTokensPourLesValeurs, valeurDuTokenGroupe, tokensDuComposantParEtapes, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
 import type { ReleveDeComposant, VariantLu, WrapperLu } from './releve.js';
 
 function* tokenDuVariant(
@@ -231,15 +231,6 @@ function* valeursDeVariantParNom(releve: ReleveDeComposant): Generator<void, Map
     }
   }
   return valeurs;
-}
-
-/** Un chemin groupé par variant réserve Size et Color à la famille du token. */
-function valeurDuTokenGroupe(token: TokenDuComposant): string | undefined {
-  const [, valeur, groupe, famille, propriete] = token.segments;
-  if (token.segments.length !== 5 || !valeur.trim() || !groupe.trim() || !propriete.trim()) return undefined;
-  if (token.variable.type === 'FLOAT' && estLaFamilleTaille(famille)) return formeReconnue(valeur);
-  if (token.variable.type === 'COLOR' && estLaFamilleCouleur(famille)) return formeReconnue(valeur);
-  return undefined;
 }
 
 /** Ce que la lecture d'un token dit de ses variants : aucun variant ne le porte, et les wrappers qui portent les rôles que l'hôte n'a pas. */

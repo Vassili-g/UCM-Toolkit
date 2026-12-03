@@ -149,7 +149,7 @@ function* porteLesValeursDeSonVariant(
   let lus = 0;
   for (const [axe, propriete] of Object.entries(axes) as [AxeDuComposant, NonNullable<typeof axes[AxeDuComposant]>][]) {
     yield;
-    const dansLeToken = segmentDAxe(token, axe);
+    const dansLeToken = segmentDAxe(token, axe, axes);
     const dansLeVariant = variant.valeurs[propriete.nom];
     if (!dansLeToken || !dansLeVariant) continue;
     if (!memeValeurDAxe(axe, dansLeToken, dansLeVariant)) return false;
@@ -242,7 +242,7 @@ export function* controlerMappingParEtapes(releve: ReleveDeComposant, catalogue:
     if (token && lisible) {
       for (const [axe, propriete] of Object.entries(axes) as [AxeDuComposant, NonNullable<typeof axes[AxeDuComposant]>][]) {
         yield;
-        const dansLeToken = segmentDAxe(token, axe);
+        const dansLeToken = segmentDAxe(token, axe, axes);
         const dansLeVariant = variant.valeurs[propriete.nom];
         if (!dansLeToken || !dansLeVariant || memeValeurDAxe(axe, dansLeToken, dansLeVariant)) continue;
         let appartientALAxe = false;
