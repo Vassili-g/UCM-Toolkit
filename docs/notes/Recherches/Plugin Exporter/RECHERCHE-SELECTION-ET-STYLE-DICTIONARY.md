@@ -36,6 +36,12 @@ là où Architect sépare ses deux modes par une bascule.
    `ucm tokens style-dictionary --out <dossier>`, sur le modèle de
    `ucm tokens css`. Le plugin continue de déposer un seul fichier.
 
+L'échange avec le développeur de la chaîne du consommateur et la mesure de son
+export Supernova ont changé plusieurs recommandations. La section
+[Ce que l'échange avec le développeur change](#ce-que-léchange-avec-le-développeur-change)
+porte les décisions provisoires et les lots révisés ; elle l'emporte sur les
+sections qui la précèdent. Rien n'y est définitif.
+
 **Les décisions à prendre.** La section [7](#questions-au-mainteneur) les
 détaille, avec une recommandation pour chacune. Depuis le `2026-11-26`, une
 chaîne Jenkins chez le consommateur peut porter la conversion : les
@@ -167,7 +173,10 @@ Quatre règles de cette forme décident de ce qu'une sélection peut retirer.
 Trois règles suffisent pour qu'un fichier filtré reste lisible par tous les
 lecteurs du tableau.
 
-1. **La fermeture des dépendances.** Une collection est exportée quand le
+1. **La fermeture des dépendances**, remplacée par la résolution des alias
+   écartés (décision provisoire D2 de la section
+   [Ce que l'échange avec le développeur change](#ce-que-léchange-avec-le-développeur-change)).
+   Une collection est exportée quand le
    designer la coche, ou quand une variable exportée la cite par un alias, dans
    n'importe quel mode. Le plugin la coche d'office, la grise et dit quelle
    collection la cite. Supernova fait la même chose (section 3.1). Un fichier
@@ -509,6 +518,14 @@ vers un repository intermédiaire. Un job Jenkins y convertirait le fichier pour
 Style Dictionary, puis enverrait le résultat vers le repository GitLab des
 composants. Le mainteneur fait le point avec le développeur qui tient ce job.
 
+Information du mainteneur, le `2026-12-03` : la chaîne actuelle a trois
+étapes. Variables Sync envoie toutes les collections, car le filtre des
+collections est une option payante. Un exporteur Style Dictionary tourne
+ensuite d'office dans Supernova. Enfin, le script du job reconstruit ce que la
+sortie de Supernova ne donne pas sous la forme attendue, et supprime certaines
+collections. J6 a donc pour réponse oui. Les lots 4 à 6 retirent ces
+collections à la source, et le script ne garde que la conversion.
+
 Ce que cette chaîne change, sous réserve des réponses :
 
 - La conversion passe au job. Le lot 8 reste si le job appelle
@@ -558,6 +575,9 @@ syntaxe, noms, modes, types absents.
 | J7 | Les contrats `*.contract.json` vont-ils au repository intermédiaire ou au repository final ? Le repository final reçoit-il aussi `tokens.json` ? | Une destination par artefact dans le plugin, et le lot 7 |
 | J8 | Le repository final fait-il tourner `ucm check` dans sa CI ? | Le lot 7 et l'installation par `ucm init` |
 | J9 | La sortie actuelle contient-elle des tokens de typographie, d'ombre ou de dégradé, tirés des styles Figma ? | Un lot d'export des styles : `tokens.json` ne publie que les variables |
+| J10 | Que reconstruit le script, point par point ? Un fichier avant et après le script suffit. | Ce que `tokens.json` donne déjà, et ce que la conversion doit faire |
+| J11 | Quelles collections le script supprime-t-il, et selon quelle règle : liste fixe, motif de nom, choix par marque ou par repository ? | Q4, le rangement du choix |
+| J12 | L'exporteur qui tourne dans Supernova est-il l'exporteur Style Dictionary officiel, ou un exporteur maison ? | Son code et ses réglages s'ajoutent aux fichiers demandés |
 
 Les fichiers, puis J0, J1, J3 et J7, décident l'essentiel du plan.
 
@@ -631,6 +651,108 @@ Les défauts de `tokens.json` pour un build Style Dictionary sont les suivants.
   configuration Style Dictionary (`size/pxToRem`).
 - Une graisse sort en `number`, là où le DTCG définit un type `fontWeight`. La
   forme est valide, mais moins précise.
+
+## Ce que l'échange avec le développeur change
+
+Le mainteneur a fait le point avec le développeur de la chaîne du consommateur,
+puis l'export brut de Supernova a été confronté au relevé des variables du
+fichier Figma. Les données du client restent dans `_local/p23/`, hors du dépôt.
+Cette section porte des décisions provisoires : chacune peut changer quand le
+fichier traité par le script du consommateur arrivera.
+
+### La chaîne observée
+
+1. Variables Sync envoie toutes les collections du fichier : le filtre des
+   collections est une option payante de Supernova.
+2. L'exporteur Style Dictionary de Supernova écrit 7 fichiers, un par type de
+   token, au format de Style Dictionary 3 (`value` en chaîne, `type` presque
+   toujours vide). Sous chaque token, il écrit une clé par thème Supernova :
+   `base`, puis chaque mode de chaque collection à modes, mis à plat. Une
+   couleur porte ainsi les quatre clés des breakpoints avec la même valeur, et
+   une hauteur de bouton les cinq clés des marques.
+3. Le script du consommateur élague ces clés, supprime des collections et
+   reconstruit ce qui lui manque. Les fichiers du repository final suivent
+   ensuite les conventions de MUI.
+
+Mesures sur un fichier réel : 2 824 tokens Supernova, 2 679 rapprochés d'une
+variable. Les 116 autres viennent de styles Figma (108 typographies, 4 ombres,
+1 dégradé) ou d'une origine inconnue (3). Une combinaison de deux modes
+(une marque et un breakpoint, une marque et le sombre) n'existe dans aucune
+clé, et les valeurs du mode sombre d'une collection qui ne porte que le choix
+clair ou sombre sont perdues.
+
+### Les deux axes du besoin
+
+- Choisir les collections exportées, avec ce que ça implique pour les chaînes
+  d'alias.
+- Produire un format qui contient toutes les données attendues.
+
+### Décisions provisoires
+
+| N° | Décision | Remplace |
+|---|---|---|
+| D1 | Le designer choisit dans le plugin les collections exportées, comme dans Supernova. Le choix est rangé sur le poste, par repository, et `com.ucm.selection` le rend visible dans le diff | Q4 (inchangée sur le fond) |
+| D2 | Un alias vers une collection écartée, ou vers une bibliothèque absente de l'export, suit sa chaîne jusqu'à la première variable d'une collection exportée et cite celle-ci. Sans variable exportée sur la chaîne, il s'écrit en valeur finale. Une collection écartée à plusieurs modes est suivie dans le mode du même nom, sinon dans son mode par défaut | La fermeture des dépendances de la section 2.3 |
+| D3 | Un alias de couleur avec opacité garde sa référence, et l'opacité va dans une extension `com.ucm.*`. Quand sa cible est écartée, il s'écrit en couleur finale avec cet alpha | Aucune : forme nouvelle |
+| D4 | L'Exporter ne lit pas les styles Figma. Une typographie, une ombre ou un dégradé sort en tokens séparés, et le consommateur les recompose | La question J9 |
+| D5 | L'export ne produit aucune combinaison de modes. Chaque token porte les seuls modes de sa collection | Une part du lot 8 |
+| D6 | La forge ne change pas : le repository intermédiaire est sur un GitLab interne, et le plugin n'y accède pas pour l'instant | La question J1 |
+
+D2 répond à deux besoins. Le consommateur ne veut pas que ses primitives
+sortent de Figma, et le thème doit alors porter des valeurs finales. Les alias
+vers une bibliothèque sortent aujourd'hui en `"$value": null`, ce qui fait
+échouer un build Style Dictionary. Sur le fichier mesuré, 273 valeurs sont
+dans ce cas.
+
+D5 tient pour le fichier mesuré : aucune chaîne d'alias ne relie la collection
+des marques à celle des breakpoints. Une fois écartées la collection du choix
+clair ou sombre et les collections sans mode, chaque token ne dépend que de
+l'axe de sa collection. Un fichier dont une chaîne traverse deux axes
+demanderait une étape de combinaison, dans le script du consommateur ou dans
+une commande de la CLI.
+
+### Défauts de l'Exporter
+
+- Figma rend un alias de couleur porteur de sa propre opacité sous la forme
+  `{ color: <alias>, opacity: <0 à 100> }`. Les typings
+  `@figma/plugin-typings` 1.138.0 ne la déclarent pas. `formater` n'y voit pas
+  d'alias, et `couleurDtcg` publie `components: [null, null, null]`. Le test
+  `packages/plugin-exporter/tests/aliasAvecOpacite.test.ts`, écrit et non
+  commité, le reproduit ; il entre dans le dépôt avec le lot A. Ce
+  défaut se corrige indépendamment de la sélection.
+- Un alias vers une variable de bibliothèque s'écrit `"$value": null`. D2 le
+  traite.
+
+### Lots révisés
+
+Les lots 1 à 3 de la section 5 ne changent pas.
+
+| Lot | Contenu | Critère de fin |
+|---|---|---|
+| A | Alias de couleur avec opacité : lecture de la forme, écriture selon D3, lecture par le kit (`ucm tokens css`, contrôles) et schéma | `aliasAvecOpacite.test.ts` passe ; `ucm tokens css` rend la couleur avec son alpha |
+| 4 | Lecture des collections, sans fermeture des dépendances : par collection, son préfixe, ses modes, son défaut, et les collections qu'elle cite | Un message `collections` porte ces champs |
+| 5 | Liste des collections dans le mode Tokens, cochée par le designer | Le choix survit à la fermeture du plugin pour le même repository |
+| 6 | Export filtré et résolution D2, alias distants compris | Un export filtré ne contient aucun `null` ; une chaîne qui traverse une collection écartée cite la première variable exportée |
+| 7 | Contrats et collections écartées | Inchangé |
+| 8 | Supprimé tant que le script du consommateur fait la conversion | — |
+| 9 | Publication et recette | Inchangé |
+
+### Ce qui reste ouvert
+
+- Le fichier traité par le script du consommateur : il dira la forme attendue
+  des typographies, des ombres et des modes.
+- La liste des éléments à ne pas exporter : collections seulement, ou aussi
+  groupes de variables.
+- La forme finale des typographies : le repository final garde le raccourci CSS
+  (`"700 32px/40px Famille"`) rangé par breakpoint dans le nom, avec la seule
+  clé `base`. Le mainteneur a d'abord rapporté que ce format n'est pas
+  pratique ; le reproche porte peut-être sur les clés en double.
+- L'échelle de l'opacité : une variable d'opacité sort de 0 à 100, et le script
+  du consommateur doit le savoir.
+- Une piste pour le format de D3 : écrire en `$value` la couleur finale, lue
+  correctement par tout lecteur, et garder la référence avec l'opacité dans
+  l'extension. Un lecteur qui ignore l'extension rend alors la bonne couleur ;
+  avec D3 telle quelle, il rend la couleur opaque sans erreur.
 
 ## 8. Sources
 
