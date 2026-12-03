@@ -15,7 +15,7 @@ Ce plan suit la piste P31 de `docs/notes/Recherches/Evolutions globales/pistes.j
 - [x] 1.1 Mesurer la Préparation sur la capture du Button de `_local/recettes/` : variables proposées, cible de chaque valeur d'axe, questions, valeurs restées en dur, liaisons que le designer poserait encore à la main. (section 6, 382caf7b)
 - [x] 1.1b Refaire la mesure sur un composant dessiné en dur : le Button capturé est déjà relié (section 6 de la recherche). (382caf7b)
 - [x] 1.1c Analyser les pistes de construction, les critiquer, puis réviser la solution d'après l'usage réel des composants. (2d95525a, 7c92a031, 5102f509)
-- [ ] 1.2 Note de conception des gains de précision de « Relier le composant » : P-a à P-e (section 8 de la recherche), la question par case Variant × State dans la liste de la Préparation, la règle `ring`, la recherche du thème sans casse, et le réglage de l'étape 1 en agnostique (section 9). Le brouillon `_local/p31/brouillon-conception-relier.md`, sections 4 à 10, sert de départ.
+- [x] 1.2 [Note de conception](./CONCEPTION-RELIER.md) des gains de précision de « Relier le composant » : P-a à P-e (section 8 de la recherche), la question par case Variant × State dans la liste de la Préparation, la règle `ring`, la recherche du thème sans casse, et le réglage de l'étape 1 en agnostique (section 9). (d5850931)
 - [ ] 1.3 (mainteneur). Répondre aux questions de la recherche et valider la note.
 
 ## Étape 2. Interface
