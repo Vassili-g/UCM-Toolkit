@@ -298,7 +298,7 @@ export function monterATrancher(coquille: Coquille): ATrancher {
       if (carte.ucm) entete.append(fabriquerOrigine(TEXTES.pastilleUcm));
       const detail = document.createElement('span');
       detail.className = 'meta';
-      detail.textContent = carte.detail;
+      poserLeTexte(detail, carte.detail);
       const { voir } = carte;
       if (voir) {
         const lien = fabriquerBoutonTexte(voir.libelle, () => coquille.rechercher(voir.recherche));

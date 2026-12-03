@@ -114,9 +114,9 @@ export function monterLesQuestions(options: OptionsDesQuestions): Questions {
     bouton.setAttribute('aria-label', T.repondre(proposition.libelle, carte.titreEnTexte));
     const ensemble = document.createElement('span');
     ensemble.className = 'question-candidat';
-    const nom = document.createElement('code');
+    const nom = document.createElement('span');
     nom.className = 'question-candidat-token';
-    nom.textContent = proposition.token ?? '';
+    nom.append(creerCheminEnPhrase(proposition.token ?? ''));
     ensemble.append(bouton, nom);
     return ensemble;
   }
@@ -206,7 +206,9 @@ export function monterLesQuestions(options: OptionsDesQuestions): Questions {
     const actions = document.createElement('div');
     actions.className = 'constat-actions';
     actions.append(boutonTexte(T.annulerLaReponse, T.annulerLaReponseDe(carte.titreEnTexte), () => { for (const membre of groupe.cartes) options.annuler(membre.id); }, inactif));
-    return [creerResultat(texte, T.appliquerAvecLesCorrections), actions];
+    const phrase = document.createDocumentFragment();
+    poserLeTexteEnrichi(phrase, texte);
+    return [creerResultat(phrase, T.appliquerAvecLesCorrections), actions];
   }
 
   return {

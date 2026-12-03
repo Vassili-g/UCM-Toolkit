@@ -63,7 +63,7 @@ const FAITS = { token: 'Tag/Size/gap', couche: 'primitives', nature: 'dimension'
 
 test('la carte C20 du composant nomme le remplaçant et renvoie à la library d’un token distant', () => {
   const distant = carteDAFaire(carteC20('C20:a', { ...FAITS, remplacant: 'Sizing/5', distant: 1, library: 'Atlas' }), contexte);
-  assert.deepEqual(distant.faits, [{ libelle: 'Alias à modifier', lignes: ['Tag/Size/gap → Dimension/20, à remplacer par Sizing/5'] }]);
+  assert.deepEqual(distant.faits, [{ libelle: 'Alias à modifier', lignes: ['`Tag/Size/gap` → `Dimension/20`, à remplacer par `Sizing/5`'] }]);
   assert.equal(distant.statut, 'Ouvrez le fichier de la library Atlas et lancez UCM Architect en mode Tokens : il propose le remplaçant de cet alias.');
   const sansLibrary = carteDAFaire(carteC20('C20:a', { ...FAITS, remplacant: 'Sizing/5', distant: 1 }), contexte);
   assert.equal(sansLibrary.statut, 'Ouvrez le fichier de sa library et lancez UCM Architect en mode Tokens : il propose le remplaçant de cet alias.');
@@ -78,12 +78,12 @@ test('la carte groupée C20 écrit « à remplacer par » sur la ligne qui a un 
   const rayon = carteC20('C20:b', { ...FAITS, token: 'Tag/Size/radius', cible: 'Dimension/4', remplacant: 'Radius/sm', distant: 1, library: 'Atlas' });
   const [carte] = cartesDAFaire([gap, rayon], contexte);
   assert.deepEqual(carte.faits, [{ libelle: 'Alias à modifier', lignes: [
-    'Tag/Size/gap → Dimension/20, à remplacer par Sizing/5 (2 layers concernés)', 'Tag/Size/radius → Dimension/4, à remplacer par Radius/sm',
+    '`Tag/Size/gap` → `Dimension/20`, à remplacer par `Sizing/5` (2 layers concernés)', '`Tag/Size/radius` → `Dimension/4`, à remplacer par `Radius/sm`',
   ] }]);
   assert.equal(carte.statut, 'Ouvrez le fichier de la library Atlas et lancez UCM Architect en mode Tokens : il propose le remplaçant de chaque alias.');
   const [autre] = cartesDAFaire([gap, { ...rayon, faits: { ...rayon.faits, library: 'Orion' } }], contexte);
   assert.equal(autre.statut, 'Ouvrez le fichier de leur library et lancez UCM Architect en mode Tokens : il propose le remplaçant de chaque alias.');
   const [melange] = cartesDAFaire([gap, { ...rayon, faits: { ...rayon.faits, remplacant: undefined as unknown as string } }], contexte);
   assert.equal(melange.statut, 'Dans la fenêtre Variables, faites-les viser des tokens de theme, layout ou typography');
-  assert.deepEqual(melange.faits, [{ libelle: 'Alias à modifier', lignes: ['Tag/Size/gap → Dimension/20, à remplacer par Sizing/5 (2 layers concernés)', 'Tag/Size/radius → Dimension/4'] }]);
+  assert.deepEqual(melange.faits, [{ libelle: 'Alias à modifier', lignes: ['`Tag/Size/gap` → `Dimension/20`, à remplacer par `Sizing/5` (2 layers concernés)', '`Tag/Size/radius` → `Dimension/4`'] }]);
 });

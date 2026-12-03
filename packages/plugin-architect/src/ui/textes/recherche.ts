@@ -7,5 +7,5 @@ export const TEXTES_RECHERCHE = {
   titreDeLaRecherche: 'Recherche',
   noteDeRecherche: variables,
   noteDuTerme: (nombre: number, formes: readonly string[]): string => `${variables(nombre)} : ${formes.join(', ')}`,
-  noteDeVise: (nombre: number, cible: string): string => `${variables(nombre)} ${nombre > 1 ? 'visent' : 'vise'} ${cible}`,
+  noteDeVise: (nombre: number, cible: string): string => `${variables(nombre)} ${nombre > 1 ? 'visent' : 'vise'} \`${cible}\``,
 };

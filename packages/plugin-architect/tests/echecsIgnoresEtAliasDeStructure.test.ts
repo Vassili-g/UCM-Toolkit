@@ -366,7 +366,7 @@ test('E4.5 : la carte de l’alias de mode nomme le token, le mode et la nouvell
   const cartes = cartesDeCorrections([constatC63(correction)], { composant: 'Button', variants: [], layers: new Map(), constats: [] });
   assert.equal(cartes.length, 1);
   const [carte] = cartes;
-  assert.deepEqual(carte.phrase, ['Lier Button/color/background à ', { chemin: 'primary/surface/default' }]);
+  assert.deepEqual(carte.phrase, ['Lier ', { chemin: 'Button/color/background' }, ' à ', { chemin: 'primary/surface/default' }]);
   assert.deepEqual(carte.meta.filter((morceau) => typeof morceau === 'string'), ['En Dark']);
   assert.equal(carte.lignes[0].avant, 'brands/primary/dark/300');
   assert.equal(carte.lignes[0].apres, 'primary/surface/default');

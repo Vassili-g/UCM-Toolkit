@@ -19,6 +19,7 @@ import { creerLesGestesDeSection } from '../tokens/cochage';
 import { creerHoteDeCartes, type CarteDeSection, type HoteDeCartes } from '../virtualisation';
 import { creerCarte, poserLesMorceaux } from './carte';
 import {
+  morceauxCites,
   segmentsQuiChangent,
   type CarteDeCrans,
   type CarteDeModes,
@@ -204,7 +205,7 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
       avant.append(creerChemin(ligne.nom), document.createElement('br'), absente);
       const apres = document.createElement('span');
       apres.append(creerChemin(ligne.nom));
-      for (const { mode, cible } of ligne.cibles) apres.append(document.createElement('br'), nouveau(TEXTES.cibleDuMode(mode, cible)));
+      for (const { mode, cible } of ligne.cibles) apres.append(document.createElement('br'), nouveauEnPhrase(TEXTES.cibleDuMode(mode, cible)));
       if (!carte.collection) apres.append(document.createElement('br'), nouveau(portees));
       return creerLaLigne(ligne.id, ligne.nom, [avant], [apres]);
     };
@@ -275,10 +276,7 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
     );
     const action = document.createElement('span');
     action.className = 'bloc-phrase';
-    const lien = TEXTES.viserLaVariable(ligne.apres, carte.mode);
-    action.append(carte.lien ? lien.debut : TEXTES.viserLaRampe(carte.mode));
-    poserLesMorceaux(action, [{ chemin: carte.variable }]);
-    if (carte.lien) action.append(lien.fin);
+    poserLesMorceaux(action, morceauxCites(carte.lien ? TEXTES.viserLaVariable(ligne.apres, carte.variable, carte.mode) : TEXTES.viserLaRampe(carte.mode, carte.variable)));
     const caseDeCarte = creerLaCase(TEXTES.caseDeCarte(carte.variable), [ligne.id]);
     casesDeCarte.push({ element: caseDeCarte, ids: [ligne.id] });
     return creerCarte({
@@ -364,6 +362,14 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
     const arrive = document.createElement('span');
     arrive.className = 'ch-ajout';
     arrive.textContent = texte;
+    return arrive;
+  }
+
+  /** Un texte qui arrive et cite des chemins entre accents graves : chaque chemin prend la puce des autres chemins de l'écran. */
+  function nouveauEnPhrase(texte: string): HTMLElement {
+    const arrive = document.createElement('span');
+    arrive.className = 'ch-ajout';
+    poserLesMorceaux(arrive, morceauxCites(texte));
     return arrive;
   }
 

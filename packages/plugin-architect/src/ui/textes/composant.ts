@@ -33,7 +33,7 @@ export const TEXTES_COMPOSANT = {
     homonymesStatut: 'Renommez l’un des deux dans Figma',
     /** « La correction règle aussi State=disabled et rôle border. » ; `ecarts` est la liste que le kit joint par des virgules. */
     reglesAussi: (ecarts: string): string => `La correction règle aussi ${liste(ecarts.split(', ').filter((ecart) => ecart !== ''))}.`,
-    tailleSelonLeMode: (token: string, clair: number, sombre: number): string => `${token} vaut ${clair} px en Light et ${sombre} px en Dark.`,
+    tailleSelonLeMode: (token: string, clair: number, sombre: number): string => `\`${token}\` vaut ${clair} px en Light et ${sombre} px en Dark.`,
     tailleSelonLeModeStatut: 'Donnez-lui la même valeur dans les deux modes, dans la fenêtre Variables',
     deuxAxesDeStyle: (axes: readonly string[]): string => `Les axes ${liste(axes)} décrivent tous${axes.length === 2 ? ' deux' : ''} le style.`,
     deuxAxesDeStyleStatut: 'Gardez un seul axe de style dans les propriétés du composant',

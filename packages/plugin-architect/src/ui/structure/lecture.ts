@@ -130,7 +130,7 @@ function valeursEnPixels(faits: Constat['faits'] | undefined): { valeurAvant?: n
 }
 
 /** Un texte dont les mots entre accents graves sont des chemins. */
-const morceauxCites = (texte: string): Morceau[] => texte.split('`').map((partie, rang): Morceau => (rang % 2 === 1 ? { chemin: partie } : partie)).filter((partie) => partie !== '');
+export const morceauxCites = (texte: string): Morceau[] => texte.split('`').map((partie, rang): Morceau => (rang % 2 === 1 ? { chemin: partie } : partie)).filter((partie) => partie !== '');
 
 /** C82 garde sans correction le scope d'une variable de `primitives`, `brands` ou `utility` que nulle variable d'une autre collection ne vise (fait `viseePar`). */
 const aucuneVariableNeVise = (constat: Constat): boolean => constat.code === 'C82' && typeof constat.faits.viseePar !== 'string';

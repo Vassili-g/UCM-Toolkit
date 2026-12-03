@@ -50,7 +50,7 @@ test('une paire pose la proposition en titre, le terme écarté en rouge et le t
   if (carte.forme !== 'proposition') return;
   assert.equal(texteDuTitre(carte.titre), 'Remplacer outline par outlined ?');
   assert.deepEqual([carte.titre.ancien, carte.titre.nouveau], ['outline', 'outlined']);
-  assert.equal(carte.detail, 'Singulier et pluriel · 8 variables à renommer · outlined déjà dans 24. Les deux visent theme/primary/solid/default.');
+  assert.equal(carte.detail, 'Singulier et pluriel · 8 variables à renommer · outlined déjà dans 24. Les deux visent `theme/primary/solid/default`.');
   assert.equal(carte.effet, null);
 });
 

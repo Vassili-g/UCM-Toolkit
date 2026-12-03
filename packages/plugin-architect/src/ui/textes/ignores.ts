@@ -115,7 +115,7 @@ export const TEXTES_IGNORES = {
     mauvaisesCiblesStatut: (admises: string): string => `Dans la fenêtre Variables, faites-les viser des tokens de ${admises}`,
     aliasAModifier: 'Alias à modifier',
     ligneDAlias: (token: string, cible: string, layers: number, remplacant: string | null = null): string =>
-      `${token} → ${cible}${remplacant === null ? '' : `, à remplacer par ${remplacant}`}${layers > 1 ? ` (${layers} layers concernés)` : ''}`,
+      `\`${token}\` → \`${cible}\`${remplacant === null ? '' : `, à remplacer par \`${remplacant}\``}${layers > 1 ? ` (${layers} layers concernés)` : ''}`,
     mauvaiseCibleStatut: (admises: string): string => `Dans la fenêtre Variables, faites-le viser un token de ${admises}`,
     // Un token distant se corrige dans le fichier de sa library, en mode Tokens, qui propose le remplaçant.
     aliasDistantsStatut: (library: string | null): string =>

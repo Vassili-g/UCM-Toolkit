@@ -17,6 +17,9 @@ import { lieuDesVariants, pairesDuNom, type MorceauDeLieu, type PaireDeVariant }
 
 const T = TEXTES.correctionsDuComposant;
 
+/** Un texte dont les mots entre accents graves sont des chemins. */
+const morceauxCites = (texte: string): Morceau[] => texte.split('`').map((partie, rang): Morceau => (rang % 2 === 1 ? { chemin: partie } : partie)).filter((partie) => partie !== '');
+
 /** Du texte, un variant écrit comme Figma le nomme, un chemin dans une phrase, ou les puces des paires d'un lieu. */
 export type Morceau = MorceauDeLieu | { readonly variant: string } | { readonly chemin: string };
 
@@ -262,7 +265,8 @@ function carteDe(cle: string, genre: Genre, section: SectionDeCorrections, ligne
     const mesures = constats.reduce((total, constat) => total + Number(constat.faits.mesuresDeContraste ?? 0), 0);
     if (mesures > 0) meta = [TEXTES.ancienneLibrary.mesuresBloquees(mesures)];
   } else if (genre === 'alias') {
-    phrase = [T.lier(texte(faitsPremiers.variable) ?? contexte.composant), { chemin: premiere.apres }];
+    const variable = texte(faitsPremiers.variable);
+    phrase = [...(variable === null ? [T.lierLeComposant(contexte.composant)] : morceauxCites(T.lier(variable))), { chemin: premiere.apres }];
     meta = [TEXTES.enMode(texte(faitsPremiers.mode) ?? '')];
   } else {
     phrase = [T.lierLeLayer(noms[0]), { chemin: premiere.apres }];

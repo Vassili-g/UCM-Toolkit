@@ -49,7 +49,7 @@ test('C86 pose une question à un candidat : le titre nomme le layer, la ligne d
   assert.deepEqual(constat.question?.candidats, [{ cle: 'repli', nom: 'Boite/Info/Color/text-tag' }]);
   const carte = carteDeQuestion(constat, { composant: 'Boite', layers: new Map([['L1', 'fond']]), variants: [{ id: 'v1', nom: 'Size=0' }] } as never);
   assert.equal(carte?.titreEnTexte, 'Lier le layer « fond » à Info/Color/text-tag ?');
-  assert.equal(carte?.meta, `layer « fond » lié à Info/Colors/Text-color-Tag. ${TEXTES.questionsDuComposant.seuleDuGroupe}`);
+  assert.equal(carte?.meta, `layer « fond » lié à \`Info/Colors/Text-color-Tag\`. ${TEXTES.questionsDuComposant.seuleDuGroupe}`);
   assert.doesNotMatch(carte?.meta ?? '', /Cochez/);
 });
 

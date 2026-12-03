@@ -210,7 +210,7 @@ test('E5.7 : la carte d’une liaison à plusieurs segments faux dit que la corr
 
 test('E6.3 : un token de taille qui change selon le mode dit ses deux valeurs', () => {
   const carte = carteDAFaire(duComposant('C63', { genre: 'taille-selon-le-mode', variable: 'button/sizes/sm/height', cle: 'k', modeClair: 'Light', valeurClair: 32, modeSombre: 'Dark', valeurSombre: 36 }, { famille: 'tailles' }), contexte);
-  assert.equal(carte.phrase, 'sizes/sm/height vaut 32 px en Light et 36 px en Dark.');
+  assert.equal(carte.phrase, '`sizes/sm/height` vaut 32 px en Light et 36 px en Dark.');
   assert.equal(carte.statut, 'Donnez-lui la même valeur dans les deux modes, dans la fenêtre Variables');
 });
 

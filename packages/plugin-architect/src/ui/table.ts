@@ -20,7 +20,7 @@
  * `tete` nomme le groupe ouvert. L'entrée la place au-dessus des onglets :
  * elle se lit dans chaque vue, et se met à jour même quand la table est cachée.
  */
-import { creerChemin } from 'ucm-plugin-socle/src/ui/Chemin';
+import { creerChemin, creerCheminEnPhrase } from 'ucm-plugin-socle/src/ui/Chemin';
 import { familles, modesDeFamille } from '../indexation';
 import { TYPES_DE_VARIABLE, type CollectionRelevee, type VariableRelevee } from '../modele';
 import { valeurPourLeMode } from '../resolution';
@@ -48,6 +48,11 @@ const COLONNES = {
 
 /** La clé de la colonne unique de la vue compacte et de la recherche. */
 const COLONNE_DU_CONTEXTE = 'contexte';
+
+/** La note sous le titre : les chemins entre accents graves prennent la puce de chemin du reste de l'écran. */
+function poserLaNote(note: HTMLElement, texte: string): void {
+  note.replaceChildren(...texte.split('`').map((partie, rang) => (rang % 2 === 1 ? creerCheminEnPhrase(partie) : document.createTextNode(partie))));
+}
 
 function choixDeFiltre<C extends string>(etiquette: string, valeurs: ReadonlyArray<[C, string]>, actuel: C, changer: (valeur: C) => void): HTMLLabelElement {
   const champ = document.createElement('label');
@@ -324,7 +329,7 @@ export function creerTable(app: Application): Composant & { readonly tete: HTMLE
       requete = lireLaRecherche(position.recherche);
       emplacement.textContent = recherche ? TEXTES.emplacementDeLaRecherche : [collection?.nom ?? '', ...position.groupe.slice(0, -1).map((segment) => segment || TEXTES.segmentVide)].join(' / ');
       titre.textContent = recherche ? TEXTES.titreDeLaRecherche : (position.groupe[position.groupe.length - 1] ?? collection?.nom ?? '') || TEXTES.segmentVide;
-      resume.textContent = !recherche ? TEXTES.compte(lignes.length) : requete.sorte === 'terme' ? TEXTES.noteDuTerme(lignes.length, formesDeLaRequete(requete)) : requete.sorte === 'vise' ? TEXTES.noteDeVise(lignes.length, requete.cible) : TEXTES.noteDeRecherche(lignes.length);
+      poserLaNote(resume, !recherche ? TEXTES.compte(lignes.length) : requete.sorte === 'terme' ? TEXTES.noteDuTerme(lignes.length, formesDeLaRequete(requete)) : requete.sorte === 'vise' ? TEXTES.noteDeVise(lignes.length, requete.cible) : TEXTES.noteDeRecherche(lignes.length));
       poserFiltres();
 
       colonnesDeValeur = modesDeLaCollection.length === 0 ? [COLONNE_DU_CONTEXTE] : modesDeLaCollection.map((mode) => `${collection?.id}:${mode.id}`);

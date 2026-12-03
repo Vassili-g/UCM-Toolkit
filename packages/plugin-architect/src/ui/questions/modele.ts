@@ -177,7 +177,7 @@ function questionDeLiaison(constat: Constat, id: string, candidats: readonly { r
   const noms = constat.variants.map((variant) => contexte.variants.find((candidat) => candidat.id === variant)?.nom ?? variant);
   const lie = texte(constat.faits.token) ?? (constat.code === 'C59' ? texte(constat.faits.variable) : null) ?? (constat.code === 'C86' ? texte(constat.faits.ancienne) : null);
   const autres = candidats.slice(1);
-  const suite = autres.length === 0 ? '' : `${autres.map((candidat) => sansPrefixe(candidat.nom, contexte.composant)).join(', ')}${T.convientAussi(autres.length)}`;
+  const suite = autres.length === 0 ? '' : `${autres.map((candidat) => `\`${sansPrefixe(candidat.nom, contexte.composant)}\``).join(', ')}${T.convientAussi(autres.length)}`;
   // C86 : le layer porte souvent un nom de texte (« ou ») ; le titre dit « le layer » pour qu'il ne se lise pas comme un mot de la phrase.
   const lieu = `${lie === null ? T.sansVariable(layer) : T.liePar(layer, sansPrefixe(lie, contexte.composant))}${constat.code === 'C86' ? T.seuleDuGroupe : ''}`;
   const lier = constat.code === 'C86' ? T.lierLeLayer : T.lier;
