@@ -5,7 +5,7 @@ Ligne de commande : @ucm-kit/cli, publiée.
 ## ./
 - procedure.md : ce qui décide de quoi quand un agent implémente un contrat
 - aides/ : une aide par caractéristique : sens, écriture par défaut, preuve
-- tests/ : dont `recette.test.mjs`, sur des repositories temporaires
+- tests/ : dont `recette.test.mjs`, sur des repositories temporaires, et `chaineStressTest.test.ts`, la chaîne moteur, kit, adaptateur et `ucm check` sur chaque construction de StressTest, conforme puis avec une prop ou une pièce retirée
 
 ## src/
 - ucm.mjs : aiguillage et codes de sortie ; `COMMANDES` (nom, usage, rôle, options) dont `ucm --help` est construit

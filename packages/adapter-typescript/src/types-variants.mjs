@@ -42,7 +42,10 @@ export function nomLibre(nom, pris) {
   return candidat;
 }
 
-/** Type TypeScript d'une prop publique, ou `null` quand le contrat ne dit pas son type de valeur. */
+/**
+ * Type TypeScript d'une prop publique. Une prop dont le contrat ne dit pas le type de valeur (`slot`, `instance-swap`) reste un membre,
+ * typé `unknown` : `ucm check` exige chaque prop du contrat, et une interface générée qui l'omettrait échouerait à son propre contrôle.
+ */
 function typeDeLaProp(composant, nom, prop, nomsTypes) {
   if (prop?.type === "boolean") return "boolean";
   if (prop?.type === "string" || prop?.type === "icon") return "string";
@@ -50,7 +53,7 @@ function typeDeLaProp(composant, nom, prop, nomsTypes) {
     && prop.values.every((valeur) => typeof valeur === "string")) {
     return nomsTypes.get(nom) ?? codeIdentifier(`${composant} ${nom}`);
   }
-  return null;
+  return "unknown";
 }
 
 /**
@@ -62,7 +65,6 @@ export function typePropsDeLHote(composant, contrat, nomsTypes = new Map()) {
   if (Object.keys(contrat?.pieces ?? {}).length === 0) return null;
   const membres = Object.entries(contrat?.props ?? {})
     .map(([nom, prop]) => [nom, typeDeLaProp(composant, nom, prop, nomsTypes)])
-    .filter(([, type]) => type !== null)
     .map(([nom, type]) => `  ${/^[A-Za-z_$][\w$]*$/.test(nom) ? nom : JSON.stringify(nom)}?: ${type};`);
   if (membres.length === 0) return null;
   return `/** Props publiques de l'hôte, dont les props exposées de ses pièces. */\n`
