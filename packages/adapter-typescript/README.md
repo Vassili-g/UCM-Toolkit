@@ -7,7 +7,7 @@ contracts. It lives outside
 depends on the TypeScript compiler, a 23 MB dependency.
 
 ```sh
-npm install --save-dev --save-exact @ucm-kit/adapter-typescript@0.3.35 @ucm-kit/cli@0.4.34
+npm install --save-dev --save-exact @ucm-kit/adapter-typescript@0.3.36 @ucm-kit/cli@0.4.34
 npx ucm-typescript          # generates the types from the contracts
 npx --no-install ucm check  # checks the contracts, parity included
 ```
@@ -76,6 +76,19 @@ props. Each file exports one union per enum prop, such as `ButtonVariant`, and
 a component's props against these unions rather than against a hand-copied
 list, and run the command again after each export. An unreadable contract is
 skipped and named; `ucm check` reports why.
+
+Slot and instance-swap props are typed `unknown`, because the adapter checks
+their presence only (see "What it does not measure"). Extend the generated
+props and give them the type your component accepts:
+
+```ts
+import type { CardProps } from './generated/contracts/Card';
+
+interface MyCardProps extends CardProps {
+  header?: ReactNode; // slot prop, `unknown` in CardProps
+  icon?: ComponentType; // instance-swap prop, `unknown` in CardProps
+}
+```
 
 ## Code reader for modules
 
