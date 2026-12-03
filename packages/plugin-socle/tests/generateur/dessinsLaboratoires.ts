@@ -89,7 +89,7 @@ export type DessinLaboratoire =
   | 'bascule' | 'bascule-imposee' | 'bascule-commune' | 'intermediaire' | 'valeur-par-variant'
   | 'mode-inerte' | 'mode-efficace' | 'apercu' | 'glyphe' | 'piece-absente' | 'pose-arrivee' | 'axe-impose'
   | 'axe-egal' | 'perte-regroupee' | 'exposition-interieure' | 'apercus-remplaces' | 'apercu-sans-instance' | 'apercu-poses-separees' | 'apercu-axe-expose'
-  | 'icones-bouton' | 'icones-bloc-propre' | 'icone-hote';
+  | 'icones-bouton' | 'icones-bloc-propre' | 'icone-hote' | 'glyphe-sans-regles';
 
 /** Un dessin neuf par appel. Les variantes non posées restent dans le document, avec leurs propres calques. */
 export function dessinerLaboratoire(dessin: DessinLaboratoire): DocumentGenere {
@@ -348,6 +348,15 @@ export function dessinerLaboratoire(dessin: DessinLaboratoire): DocumentGenere {
       pose(); n(idDeCopie('pose', 'glyphe-0')).props.fills = [peinture('impose')];
       regles('.Cellule', [], [], [{ nom: 'Glyphe', strict: false }]);
       doc.spec.roles = Object.fromEntries(['glyphe-0', 'glyphe-1', idDeCopie('pose', 'glyphe-0'), idDeCopie('pose-bis', 'glyphe-0')].map((id) => [id, 'icone']));
+      break;
+    case 'glyphe-sans-regles':
+      // Une icône sans règles posée dans la pièce : son tracé se décrit dans la pièce, et chaque occurrence l'hérite tel quel.
+      cadrer(); simple('signe-0', 'Signe');
+      creer('trace-0', 'VECTOR', 'Tracé', 'signe-0', {
+        fills: [peinture('depart')], vectorPaths: [{ windingRule: 'NONZERO', data: 'M 0 0 L 10 10 Z' }], constraints: { horizontal: 'SCALE', vertical: 'SCALE' },
+      });
+      for (const rang of [0, 1]) poser(`glyphe-${rang}`, `cellule-${rang}`, 'signe-0', 'Glyphe');
+      pose();
       break;
     case 'perte-regroupee':
       jeu('cellule', '.Cellule', 'Size', ['Small', 'Medium', 'Large', 'Huge']);

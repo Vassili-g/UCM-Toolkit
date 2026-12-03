@@ -197,7 +197,7 @@ test('les messages produits nomment le réglage de Figma au chemin du layer', ()
   const reglages = [
     ['strokeCap', 'stroke cap'], ['strokeJoin', 'stroke join'], ['strokeWeight', 'stroke weight'],
     ['explicitVariableModes', 'mode de variables imposé'], ['layoutGrids', 'Layout grid'],
-    ['vectorPaths', 'text on path'], ['transformModifiers', 'répétition linéaire ou radiale'],
+    ['vectorPaths', 'vector paths'], ['transformModifiers', 'répétition linéaire ou radiale'],
     ['transform3d', '3D transform'], ['scene3d', '3D scene'], ['manualKeyframeTracks', 'Motion'],
     ['numberOfFixedChildren', 'Scroll behavior'], ['overflowDirection', 'Scroll behavior'],
   ];
