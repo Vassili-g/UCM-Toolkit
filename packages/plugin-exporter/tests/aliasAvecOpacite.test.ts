@@ -295,3 +295,267 @@ test('un fichier simulé n’est pas modifié par l’ajout d’un alias avec op
   delete avec.primitives.color.veil;
   assert.deepEqual(avec, avant);
 });
+
+// Les deux autres formes de `VariableComposedColor` : une couleur brute avec une
+// opacité liée, et une couleur liée avec une opacité liée.
+
+const composee = (couleur: VariableAlias | { r: number; g: number; b: number; a?: number }, opacity: VariableAlias | number) =>
+  ({ color: couleur, opacity }) as unknown as VariableValue;
+
+/** Une variable FLOAT d'opacité, de scope `COLOR_OPACITY` : les typings 1.138.0 ne le déclarent pas. */
+const opaciteDe = (proprietaire: VariableCollection, id: string, name: string, valeurs: Array<number | VariableAlias>) =>
+  variable(proprietaire, id, name, 'FLOAT', valeurs, ['COLOR_OPACITY'] as unknown as VariableScope[]);
+
+test('une couleur brute avec une opacité liée publie la couleur finale, sans référence de couleur', async () => {
+  const primitives = collection('primitives', 'Primitives', ['Mode 1']);
+  const theme = collection('theme', 'Theme', ['Mode 1']);
+  const { exporte, feuille } = await feuilleExportee({
+    collections: [primitives, theme],
+    variables: [
+      opaciteDe(primitives, 'forte', 'opacity/strong', [40]),
+      variable(theme, 'fond', 'background/container', 'COLOR', [composee({ r: 0.2, g: 0.4, b: 0.6 }, alias('forte'))]),
+    ],
+    textStyles: [],
+  }, 'theme.background.container');
+
+  assert.deepEqual(feuille.$value, { colorSpace: 'srgb', components: [0.2, 0.4, 0.6], alpha: 0.4 });
+  assert.deepEqual(feuille.$extensions, {
+    [CLE]: { 'mode-1': { opacity: 0.4, opacityReference: '{primitives.opacity.strong}' } },
+  });
+  assert.deepEqual(exporte.warnings, []);
+});
+
+test('une couleur brute composée garde son propre alpha, multiplié par l’opacité liée', async () => {
+  const primitives = collection('primitives', 'Primitives', ['Mode 1']);
+  const theme = collection('theme', 'Theme', ['Mode 1']);
+  const { feuille } = await feuilleExportee({
+    collections: [primitives, theme],
+    variables: [
+      opaciteDe(primitives, 'forte', 'opacity/strong', [50]),
+      variable(theme, 'fond', 'background/container', 'COLOR', [composee({ r: 0.2, g: 0.4, b: 0.6, a: 0.5 }, alias('forte'))]),
+    ],
+    textStyles: [],
+  }, 'theme.background.container');
+
+  assertAlpha(feuille.$value?.alpha, 0.25);
+});
+
+test('une couleur liée avec une opacité liée note les deux références', async () => {
+  const primitives = collection('primitives', 'Primitives', ['Mode 1']);
+  const theme = collection('theme', 'Theme', ['Mode 1']);
+  const { exporte, feuille } = await feuilleExportee({
+    collections: [primitives, theme],
+    variables: [
+      variable(primitives, 'gris', 'grey/50', 'COLOR', [rgba(0.9, 0.92, 0.95, 1)]),
+      opaciteDe(primitives, 'quart', 'opacity/quarter', [25]),
+      variable(theme, 'fond', 'background/container', 'COLOR', [composee(alias('gris'), alias('quart'))]),
+    ],
+    textStyles: [],
+  }, 'theme.background.container');
+
+  assert.deepEqual(feuille.$value, { colorSpace: 'srgb', components: GRIS, alpha: 0.25 });
+  assert.deepEqual(feuille.$extensions, {
+    [CLE]: {
+      'mode-1': {
+        reference: '{primitives.grey.50}',
+        opacity: 0.25,
+        opacityReference: '{primitives.opacity.quarter}',
+      },
+    },
+  });
+  assert.deepEqual(exporte.warnings, []);
+});
+
+/** Un thème Light/Dark dont chaque mode cite la même couleur et la même opacité liée. */
+function themeAvecOpaciteParModes(modesDeLOpacite: string[], defaut?: string): FichierDeVariables {
+  const primitives = collection('primitives', 'Primitives', ['Mode 1']);
+  const opacites = collection('opacites', 'Opacities', modesDeLOpacite, defaut);
+  const theme = collection('theme', 'Theme', ['Light', 'Dark']);
+  return {
+    collections: [primitives, opacites, theme],
+    variables: [
+      variable(primitives, 'gris', 'grey/50', 'COLOR', [rgba(0.9, 0.92, 0.95, 1)]),
+      opaciteDe(opacites, 'voile', 'opacity/veil', [80, 30]),
+      variable(theme, 'fond', 'background/container', 'COLOR', [
+        composee(alias('gris'), alias('voile')),
+        composee(alias('gris'), alias('voile')),
+      ]),
+    ],
+    textStyles: [],
+  };
+}
+
+test('une opacité liée suit le mode homonyme de sa variable FLOAT', async () => {
+  const { exporte, feuille } = await feuilleExportee(themeAvecOpaciteParModes(['Light', 'Dark']), 'theme.background.container');
+
+  const modes = feuille.$extensions?.['com.ucm.modes'] as unknown as Record<string, Couleur>;
+  assertAlpha(modes.light.alpha, 0.8);
+  assertAlpha(modes.dark.alpha, 0.3);
+  assert.deepEqual(feuille.$value, modes.light);
+  assert.equal(feuille.$extensions?.[CLE].light.opacity, 0.8);
+  assert.equal(feuille.$extensions?.[CLE].dark.opacity, 0.3);
+  assert.deepEqual(exporte.warnings, []);
+});
+
+test('une opacité liée sans mode homonyme suit le mode par défaut de sa variable', async () => {
+  const { feuille } = await feuilleExportee(themeAvecOpaciteParModes(['Base', 'Accent'], 'Accent'), 'theme.background.container');
+
+  const modes = feuille.$extensions?.['com.ucm.modes'] as unknown as Record<string, Couleur>;
+  assertAlpha(modes.light.alpha, 0.3);
+  assertAlpha(modes.dark.alpha, 0.3);
+});
+
+test('une opacité liée par un alias FLOAT intermédiaire se résout jusqu’au nombre', async () => {
+  const primitives = collection('primitives', 'Primitives', ['Mode 1']);
+  const theme = collection('theme', 'Theme', ['Mode 1']);
+  const { feuille } = await feuilleExportee({
+    collections: [primitives, theme],
+    variables: [
+      opaciteDe(primitives, 'base', 'opacity/base', [60]),
+      opaciteDe(theme, 'relais', 'opacity/relay', [alias('base')]),
+      variable(theme, 'fond', 'background/container', 'COLOR', [composee({ r: 0, g: 0, b: 0 }, alias('relais'))]),
+    ],
+    textStyles: [],
+  }, 'theme.background.container');
+
+  assertAlpha(feuille.$value?.alpha, 0.6);
+  assert.deepEqual(feuille.$extensions?.[CLE]['mode-1'], { opacity: 0.6, opacityReference: '{theme.opacity.relay}' });
+});
+
+test('une opacité liée hors de 0 à 100 est ramenée dans l’intervalle', async () => {
+  const primitives = collection('primitives', 'Primitives', ['Mode 1']);
+  const theme = collection('theme', 'Theme', ['Mode 1']);
+  const { feuille } = await feuilleExportee({
+    collections: [primitives, theme],
+    variables: [
+      opaciteDe(primitives, 'trop', 'opacity/over', [250]),
+      variable(theme, 'fond', 'background/container', 'COLOR', [composee({ r: 0, g: 0, b: 0 }, alias('trop'))]),
+    ],
+    textStyles: [],
+  }, 'theme.background.container');
+
+  assert.equal(feuille.$value?.alpha, 1);
+});
+
+test('une cible d’opacité absente de l’export donne null, et le constat nomme la variable', async () => {
+  const primitives = collection('primitives', 'Primitives', ['Mode 1']);
+  const theme = collection('theme', 'Theme', ['Mode 1']);
+  const { exporte, feuille } = await feuilleExportee({
+    collections: [primitives, theme],
+    variables: [
+      variable(primitives, 'gris', 'grey/50', 'COLOR', [rgba(0.9, 0.92, 0.95, 1)]),
+      variable(theme, 'fond', 'background/container', 'COLOR', [composee(alias('gris'), alias('de-la-library'))]),
+    ],
+    textStyles: [],
+  }, 'theme.background.container');
+
+  assert.equal(feuille.$value, null);
+  assert.deepEqual(feuille.$extensions?.[CLE]['mode-1'], {
+    reference: '{primitives.grey.50}',
+    opacity: null,
+    opacityReference: null,
+  });
+  assert.equal(
+    exporte.warnings.filter((message) => message.includes('background/container') && message.includes('introuvable')).length,
+    1,
+    exporte.warnings.join('\n'),
+  );
+});
+
+test('une couleur liée absente et une opacité liée présente donnent null et un constat', async () => {
+  const primitives = collection('primitives', 'Primitives', ['Mode 1']);
+  const theme = collection('theme', 'Theme', ['Mode 1']);
+  const { exporte, feuille } = await feuilleExportee({
+    collections: [primitives, theme],
+    variables: [
+      opaciteDe(primitives, 'quart', 'opacity/quarter', [25]),
+      variable(theme, 'fond', 'background/container', 'COLOR', [composee(alias('de-la-library'), alias('quart'))]),
+    ],
+    textStyles: [],
+  }, 'theme.background.container');
+
+  assert.equal(feuille.$value, null);
+  assert.deepEqual(feuille.$extensions?.[CLE]['mode-1'], {
+    reference: null,
+    opacity: 0.25,
+    opacityReference: '{primitives.opacity.quarter}',
+  });
+  assert.equal(exporte.warnings.filter((message) => message.includes('background/container') && message.includes('introuvable')).length, 1);
+});
+
+test('deux alias absents ne donnent qu’un constat par variable', async () => {
+  const theme = collection('theme', 'Theme', ['Mode 1']);
+  const { exporte } = await feuilleExportee({
+    collections: [theme],
+    variables: [
+      variable(theme, 'fond', 'background/container', 'COLOR', [composee(alias('absente-1'), alias('absente-2'))]),
+    ],
+    textStyles: [],
+  }, 'theme.background.container');
+
+  assert.equal(exporte.warnings.filter((message) => message.includes('background/container')).length, 1, exporte.warnings.join('\n'));
+});
+
+test('une couleur composée au milieu d’une chaîne multiplie ses deux opacités', async () => {
+  const primitives = collection('primitives', 'Primitives', ['Mode 1']);
+  const semantique = collection('semantique', 'Semantic', ['Mode 1']);
+  const theme = collection('theme', 'Theme', ['Mode 1']);
+  const { feuille } = await feuilleExportee({
+    collections: [primitives, semantique, theme],
+    variables: [
+      variable(primitives, 'gris', 'grey/50', 'COLOR', [rgba(0.9, 0.92, 0.95, 0.8)]),
+      opaciteDe(primitives, 'moitie', 'opacity/half', [50]),
+      // Un milieu en couleur brute, un en couleur liée, chacun avec une opacité liée.
+      variable(semantique, 'brute', 'surface/raw', 'COLOR', [composee({ r: 0.1, g: 0.2, b: 0.3 }, alias('moitie'))]),
+      variable(semantique, 'liee', 'surface/linked', 'COLOR', [composee(alias('gris'), alias('moitie'))]),
+      variable(theme, 'par-brute', 'background/by-raw', 'COLOR', [aliasAvecOpacite('brute', 40)]),
+      variable(theme, 'par-liee', 'background/by-linked', 'COLOR', [composee(alias('liee'), 10)]),
+    ],
+    textStyles: [],
+  }, 'theme.background.by-raw');
+
+  assert.deepEqual(feuille.$value?.components, [0.1, 0.2, 0.3]);
+  assertAlpha(feuille.$value?.alpha, 0.5 * 0.4);
+
+  // `composee(alias, 10)` n'a que des alias en couleur : c'est une couleur liée avec opacité en nombre.
+  const parLiee = await feuilleExportee({
+    collections: [primitives, semantique, theme],
+    variables: [
+      variable(primitives, 'gris', 'grey/50', 'COLOR', [rgba(0.9, 0.92, 0.95, 0.8)]),
+      opaciteDe(primitives, 'moitie', 'opacity/half', [50]),
+      variable(semantique, 'liee', 'surface/linked', 'COLOR', [composee(alias('gris'), alias('moitie'))]),
+      variable(theme, 'par-liee', 'background/by-linked', 'COLOR', [composee(alias('liee'), 10)]),
+    ],
+    textStyles: [],
+  }, 'theme.background.by-linked');
+  assertAlpha(parLiee.feuille.$value?.alpha, 0.8 * 0.5 * 0.1);
+});
+
+test('une opacité liée qui boucle donne null sans boucler', async () => {
+  const theme = collection('theme', 'Theme', ['Mode 1']);
+  const { feuille } = await feuilleExportee({
+    collections: [theme],
+    variables: [
+      opaciteDe(theme, 'a', 'opacity/a', [alias('b')]),
+      opaciteDe(theme, 'b', 'opacity/b', [alias('a')]),
+      variable(theme, 'fond', 'background/container', 'COLOR', [composee({ r: 0, g: 0, b: 0 }, alias('a'))]),
+    ],
+    textStyles: [],
+  }, 'theme.background.container');
+
+  assert.equal(feuille.$value, null);
+});
+
+test('les fichiers de couleurs composées passent la CLI et Style Dictionary sans défaut', async () => {
+  for (const fichier of [themeAvecOpaciteParModes(['Light', 'Dark']), themeAvecOpaciteParModes(['Base', 'Accent'], 'Accent')]) {
+    const exporte = await exporterLeFichier({ fichier });
+    assert.deepEqual(exporte.warnings, []);
+
+    const document = JSON.parse(exporte.content);
+    assert.deepEqual(await refusDeLaCli(document), []);
+
+    const { css, erreur } = await cssDeStyleDictionary(exporte.content);
+    assert.equal(erreur, null);
+    assert.deepEqual(defautsDuCss(css!, document), []);
+  }
+});

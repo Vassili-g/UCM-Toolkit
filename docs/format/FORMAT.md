@@ -1789,22 +1789,29 @@ la variable Figma :
   fournit : l'export n'arrondit rien. `alpha` est toujours écrit, `1`
   compris. Aucun repli `hex` n'est publié.
 
-  Un alias de couleur qui porte sa propre opacité (un gris à 70 %) s'écrit en
-  couleur finale : `$value`, comme chaque valeur de `com.ucm.modes`, porte la
-  forme ci-dessus, et son `alpha` est celui de la couleur littérale où la
-  chaîne d'alias aboutit, multiplié par l'opacité de chaque alias rencontré
-  (de 0 à 1). Un lecteur qui ignore l'extension lit donc la bonne couleur.
-  La feuille garde la référence dans `$extensions["com.ucm.aliasOpacity"]` :
-  un objet par nom de mode normalisé, écrit aussi pour une collection à un
-  seul mode et seulement pour les modes dont la valeur est un alias avec
-  opacité, `{ "reference": "{chemin.cible}", "opacity": 0.7 }`. `reference`
-  vaut `null` quand la cible n'est pas publiée, et `opacity` est la fraction
-  de cet alias seul. La clé vient après les autres clés de `$extensions`.
-  Chaque maillon de la chaîne se lit dans le mode de sa collection qui porte
-  le même nom normalisé que le mode décrit, sinon dans son mode par défaut.
-  Une cible non publiée ou un cycle donnent `$value: null`, comme un alias
-  vers une variable absente. Une surcharge d'extension qui est un alias avec
-  opacité s'écrit en couleur finale, sans entrée d'extension.
+  Une couleur composée de Figma, `{ color, opacity }`, s'écrit en couleur
+  finale. La couleur est un alias ou une couleur brute, l'opacité un alias vers
+  une variable FLOAT ou un nombre de 0 à 100, et l'un des deux au moins est un
+  alias (un gris à 70 %, une couleur brute à l'opacité d'une variable).
+  `$value`, comme chaque valeur de `com.ucm.modes`, porte la forme ci-dessus, et
+  son `alpha` est celui de la couleur littérale où la chaîne aboutit, multiplié
+  par l'opacité de chaque couleur composée rencontrée, ramenée dans [0, 1]. Un
+  lecteur qui ignore l'extension lit donc la bonne couleur. La feuille garde
+  les références dans `$extensions["com.ucm.aliasOpacity"]` : un objet par nom
+  de mode normalisé, écrit aussi pour une collection à un seul mode et seulement
+  pour les modes dont la valeur est une couleur composée,
+  `{ "reference": "{chemin.cible}", "opacity": 0.7, "opacityReference": "{chemin.opacite}" }`.
+  `reference` n'existe que si la couleur est un alias, et `opacityReference`
+  que si l'opacité en est un ; chacune vaut `null` quand sa cible n'est pas
+  publiée. `opacity` est toujours écrite, en fraction : celle de la couleur
+  composée seule, résolue quand l'opacité est liée, et `null` si sa cible n'est
+  pas publiée. La clé vient après les autres clés de `$extensions`. Chaque
+  maillon de la chaîne, couleur ou opacité, se lit dans le mode de sa
+  collection qui porte le même nom normalisé que le mode décrit, sinon dans son
+  mode par défaut. Une cible non publiée ou un cycle, côté couleur comme côté
+  opacité, donnent `$value: null`, comme un alias vers une variable absente.
+  Une surcharge d'extension qui est une couleur composée s'écrit en couleur
+  finale, sans entrée d'extension.
 - **Dimension.** L'unité est toujours `px`. Zéro, une fraction et une valeur
   négative gardent leur nombre tel quel.
 - **Graisse.** Un nom de graisse connu est un nom que la table
@@ -1849,8 +1856,8 @@ directe **ou** `{ type: "VARIABLE_ALIAS", id }`. Si alias → écrire une
 **référence DTCG** `"{cible}"`, jamais la valeur finale. Vaut pour COLOR comme
 FLOAT : `sizes.fontsize.base` sort `"{sizes.spacing.8}"`, pas
 `{ "value": 8, "unit": "px" }`. Les feuilles (Primitives, Spacing) portent la
-valeur directe. Seule exception, un alias de couleur avec opacité s'écrit en
-couleur finale (point 1, puce Couleur).
+valeur directe. Seule exception, une couleur composée (un alias avec une
+opacité) s'écrit en couleur finale (point 1, puce Couleur).
 
 **3. Modes et axes.** Une collection à plusieurs modes, comme **Brand Tokens**
 dont chaque mode est une marque, n'est jamais ignorée. `$value` porte la valeur
