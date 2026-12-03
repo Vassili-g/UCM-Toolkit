@@ -35,9 +35,4 @@ test('la porte résout le chemin CSS des tokens d’une variante de pièce', () 
   assert.equal(modules.tokenCssVariable(chemin), '--components-volet-encre');
 });
 
-test('la porte donne la vue dépliée d’une occurrence sans recopier la résolution', { todo: 'Q6, résolution des pièces absente de la porte' }, () => {
-  const c = contratAvecEchantillon15();
-  assert.equal(typeof modules.resoudreVueDuVariant, 'function');
-  const vue = modules.resoudreVueDuVariant(c, c.variants[0]);
-  assert.equal(vue.pieces[0].resolution.vue.structure.children[0].slot, 'texte');
-});
+// Décision Q6 : aucun ajout à la porte avant le premier module de rendu (invariants/versionnage.md, docs/guides/MODULES.md).
