@@ -554,6 +554,8 @@ export interface CarteDeModes {
   readonly lien?: boolean;
   readonly cocheeParDefaut?: boolean;
   readonly groupe?: 'manquantes' | 'crans';
+  /** La valeur en pixels que la correction écrit en dur à la place de l'alias (un width hors de l'échelle de sizing) ; absente pour un alias. */
+  readonly enDur?: number;
   readonly lignes: readonly LigneDeCorrection[];
 }
 
@@ -721,6 +723,7 @@ export function lireLesCorrections(corrections: readonly Correction[], noms: Nom
         mode: correction.aRelire.axes?.mode ?? correction.cible.mode ?? '',
         variable: nom,
         cran: segments(apres).at(-1) ?? '',
+        ...(correction.apres.cle === undefined && typeof correction.apres.valeur === 'number' ? { enDur: correction.apres.valeur } : {}),
         lignes: [{ id: correction.id, avant, apres, ...valeursEnPixels(constat?.faits) }],
       });
     } else if (correction.sorte === 'scope') {

@@ -114,9 +114,11 @@ export const TEXTES_IGNORES = {
     mauvaisesCibles: (nombre: number, couche: string): string => `${nombre} alias visent la collection \`${couche}\`.`,
     mauvaisesCiblesStatut: (admises: string): string => `Dans la fenêtre Variables, faites-les viser des tokens de ${admises}`,
     aliasAModifier: 'Alias à modifier',
-    ligneDAlias: (token: string, cible: string, layers: number, remplacant: string | null = null): string =>
-      `\`${token}\` → \`${cible}\`${remplacant === null ? '' : `, à remplacer par \`${remplacant}\``}${layers > 1 ? ` (${layers} layers concernés)` : ''}`,
+    ligneDAlias: (token: string, cible: string, layers: number, remplacant: string | null = null, enDur: number | null = null): string =>
+      `\`${token}\` → \`${cible}\`${remplacant !== null ? `, à remplacer par \`${remplacant}\`` : enDur !== null ? `, à remplacer par la valeur ${enDur} px` : ''}${layers > 1 ? ` (${layers} layers concernés)` : ''}`,
     mauvaiseCibleStatut: (admises: string): string => `Dans la fenêtre Variables, faites-le viser un token de ${admises}`,
+    // Un width ou un height hors de l'échelle de sizing garde sa valeur : le token l'écrit en dur au lieu de viser la primitive.
+    valeurEnDurStatut: (valeur: number): string => `Dans la fenêtre Variables, écrivez ${valeur} px dans ce token, au lieu de viser une primitive`,
     // Un token distant se corrige dans le fichier de sa library, en mode Tokens, qui propose le remplaçant.
     aliasDistantsStatut: (library: string | null): string =>
       `Ouvrez le fichier de ${library === null ? 'leur library' : `la library ${library}`} et lancez UCM Architect en mode Tokens : il propose le remplaçant de chaque alias.`,

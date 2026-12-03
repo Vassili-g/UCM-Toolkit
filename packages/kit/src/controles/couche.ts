@@ -14,7 +14,7 @@ import { collectionParCle, variableDuCatalogue, type CatalogueDeReference, type 
 import type { Constat } from './constat.js';
 import { constatDuComposant, estUnePieceInterne, tenueParLaDependance, tokensDuComposantParEtapes } from './nommage.js';
 import { constatsDeModele } from './propagation.js';
-import { cheminDuRemplacant, estDistante, libraryDuToken, remplacantDeLAlias } from './remplacantDAlias.js';
+import { cheminDuRemplacant, estDistante, libraryDuToken, remplacantDeLAlias, valeurHorsEchelle } from './remplacantDAlias.js';
 import type { LayerLu, ReleveDeComposant } from './releve.js';
 import { contournementsDuTheme } from './structure.js';
 
@@ -86,6 +86,9 @@ export function* controlerCouchesParEtapes(releve: ReleveDeComposant, catalogue:
             lectures ??= new Map((yield* tokensDuComposantParEtapes(releve, catalogue)).map((token) => [token.variable.cle, token.lecture]));
             const remplacant = remplacantDeLAlias(catalogue, variable, cible, lectures.get(variable.cle));
             if (remplacant) faits.remplacant = cheminDuRemplacant(catalogue, remplacant);
+            // Un width ou un height hors de l'échelle de sizing garde sa valeur, écrite en dur dans le token.
+            const enDur = remplacant ? undefined : valeurHorsEchelle(catalogue, variable, cible, lectures.get(variable.cle));
+            if (enDur !== undefined) faits.enDur = enDur;
           }
           // Un token distant se corrige dans le fichier de sa library : le fichier du composant n'écrit pas une variable distante.
           if (cible && estDistante(catalogue, variable)) {
