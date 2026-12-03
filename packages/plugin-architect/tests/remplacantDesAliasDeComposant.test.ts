@@ -11,6 +11,9 @@ import type { Constat } from '../src/messages/commun';
 import { controlerLeCatalogueEtLIntegrite } from '../src/nomenclature/controlesDeStructure';
 import { carteDAFaire, cartesDAFaire, type ContexteDAFaire } from '../src/ui/ignores/modele';
 import { lireLesConstats, lireLesCorrections, type Noms } from '../src/ui/structure/lecture';
+import { traiterAvec, oublierLaLectureGardee, type Acces } from '../src/sandbox/structure';
+import type { Contexte } from '../src/sandbox/contexte';
+import type { PluginMessage } from '../src/messages';
 
 const MODE = 'clair';
 const variable = (cle: string, nom: string, collection: string, valeurs: NonNullable<VariableDuCatalogue['valeurs']>): VariableDuCatalogue =>
@@ -86,4 +89,24 @@ test('la carte groupée C20 écrit « à remplacer par » sur la ligne qui a un 
   const [melange] = cartesDAFaire([gap, { ...rayon, faits: { ...rayon.faits, remplacant: undefined as unknown as string } }], contexte);
   assert.equal(melange.statut, 'Dans la fenêtre Variables, faites-les viser des tokens de theme, layout ou typography');
   assert.deepEqual(melange.faits, [{ libelle: 'Alias à modifier', lignes: ['`Tag/Size/gap` → `Dimension/20`, à remplacer par `Sizing/5` (2 layers concernés)', '`Tag/Size/radius` → `Dimension/4`'] }]);
+});
+
+test('Appliquer dans le mode Tokens transmet à l’écriture le nom lu de chaque token C20 : sans lui, l’écriture saute la correction', async () => {
+  const messages: PluginMessage[] = [];
+  const nomsTransmis: (ReadonlyMap<string, string> | undefined)[] = [];
+  const acces: Acces = {
+    catalogue: async () => catalogue(), reglages: async () => ({ ecriture: null, cles: [] }),
+    ecrire: async (corrections, nomsLus) => { nomsTransmis.push(nomsLus); return { ecrites: corrections.map(({ id }) => id), sautees: [], sansAnnulation: [] }; },
+    rangement: () => { throw new Error('aucun rangement attendu'); },
+  };
+  const contexte = { figma: {}, envoyer: (message: PluginMessage) => messages.push(message), surveillerLeDocument: () => {} } as unknown as Contexte;
+  oublierLaLectureGardee();
+  const traiter = traiterAvec(acces);
+  await traiter({ type: 'lire-structure', demande: 1 }, contexte);
+  const lue = messages.at(-1);
+  assert.equal(lue?.type, 'structure');
+  if (lue?.type !== 'structure') return;
+  const id = lue.corrections.find(({ sorte, cible }) => sorte === 'alias-de-mode' && cible.variable === 'gap')!.id;
+  await traiter({ type: 'appliquer-structure', demande: 2, ids: [id] }, contexte);
+  assert.equal(nomsTransmis.at(-1)?.get(id), 'Tag/Size/gap');
 });
