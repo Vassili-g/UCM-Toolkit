@@ -258,14 +258,10 @@
       <td>(a). Le même geste que pour une collection, et chaque repository garde son choix (Q4). Le plugin publie seulement les variables citées : lire toute une library demande d'importer chaque variable</td><td><span class="etat decide">Décidé, (a)</span></td></tr>
     <tr><td>Q8</td><td>Le dessin de la bascule Tokens | Composant. Une règle de rédaction du dépôt dit qu'un dessin à deux boutons collés sert à changer l'affichage d'un même écran, et non à changer d'écran. La bascule d'Architect enfreint cette règle sur le papier</td>
       <td>Aucun choix à faire : la bascule garde le dessin d'Architect, comme demandé. La règle de <code>CONTRIBUTING.md</code> reçoit une phrase pour cette bascule (lot 1)</td><td><span class="etat decide">Décidé</span></td></tr>
-    <tr><td>Q9</td><td>
-      <p><code>tokens.json</code> ne garde pas l'identifiant Figma d'une variable. Une variable renommée paraît donc retirée sous son ancien nom et nouvelle sous le nouveau.</p>
-      <p>(a) L'afficher ainsi : le plugin ne devine aucun renommage. (b) Ajouter l'identifiant Figma de chaque variable dans <code>tokens.json</code>, sous une extension <code>com.ucm.*</code>, pour montrer un renommage exact. Le format publié change, et chaque token gagne une ligne.</p></td>
-      <td>(a) dans ce lot. (b) si la recette montre des renommages fréquents</td><td><span class="etat ouvert">Ouvert</span></td></tr>
-    <tr><td>Q10</td><td>L'ordre de la liste. (a) Par collection, puis par chemin, avec les puces pour filtrer par nature. (b) Par nature du changement : modifiées, nouvelles, retirées</td>
-      <td>(a). Le designer retrouve ses collections dans l'ordre des cartes</td><td><span class="etat ouvert">Ouvert</span></td></tr>
-    <tr><td>Q11</td><td>Un token retiré qu'un contrat du repository cite. (a) Une alerte « À vérifier » dans la liste, avant la publication. (b) Rien dans le plugin : <code>ucm check</code> le dira dans la CI</td>
-      <td>(a). Le plugin lit le repository pour la comparaison ; lire ses contrats est le lot 7</td><td><span class="etat ouvert">Ouvert</span></td></tr>
+    <tr><td>Q9</td><td>Les renommages. Chaque feuille de <code>tokens.json</code> porte l'identifiant Figma de sa variable, sous <code>$extensions["com.ucm.id"]</code>. La liste montre alors une variable renommée en une ligne, ancien chemin barré puis nouveau</td>
+      <td>Une extension facultative, comme <code>com.ucm.aliasOpacity</code> : Style Dictionary et <code>ucm tokens css</code> l'ignorent, <code>com.ucm.formatVersion</code> ne monte pas. La première publication ajoute une ligne par token, une seule fois. Une variable recréée ou copiée dans un autre fichier change d'identifiant et paraît retirée puis nouvelle</td><td><span class="etat decide">Décidé</span></td></tr>
+    <tr><td>Q10</td><td>L'ordre de la liste</td><td>Par collection, puis par chemin, avec les puces pour filtrer par nature</td><td><span class="etat decide">Décidé</span></td></tr>
+    <tr><td>Q11</td><td>Un token retiré qu'un contrat du repository cite</td><td>L'icône « À vérifier » au bout de sa ligne, avant la publication (lot 7)</td><td><span class="etat decide">Décidé</span></td></tr>
   </tbody>
 </table>
 </main>
