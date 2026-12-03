@@ -747,7 +747,7 @@
       "titreCourt": "Remplacer Supernova",
       "sujet": "Plugin Exporter",
       "recherche": "docs/notes/Recherches/Plugin Exporter/RECHERCHE-SELECTION-ET-STYLE-DICTIONARY.md",
-      "resume": "Aligner la bascule Composant et Tokens de l'Exporter sur celle d'UCM Architect, laisser le designer cocher dans le plugin les collections exportées dans `tokens.json`, et résoudre chaque alias vers une collection écartée ou une bibliothèque en citant la première variable exportée de sa chaîne, sinon en valeur finale. Le consommateur reçoit ce fichier sur son repository intermédiaire, et son étape vers le thème MUI le lit à la place de la sortie de Supernova : l'Exporter ne reproduit pas ce format intermédiaire (décision provisoire D7). L'alias de couleur avec opacité est livré (a44a0342).",
+      "resume": "En mode Tokens, le designer choisit les collections, les dossiers, les modes et les bibliothèques publiés dans `tokens.json`. Un alias vers un élément écarté cite la première variable exportée de sa chaîne, sinon sa valeur finale (D2). La bascule Tokens et Composant vient d'UCM Architect, et l'analyse d'un composant part de la sélection. Une liste compacte montre les changements depuis la dernière publication, renommages compris grâce à `com.ucm.id`. Le consommateur publie par demande de fusion vers son repository rebond sur GitLab, dont le job convertit puis supprime `tokens.json`. Le plan compte 57 cases, relues par deux critiques d'Opus et par Codex. Le lot A est livré (6c09b11d).",
       "importance": "haute",
       "raisonImportance": "Un repository consommateur ne remplace sa chaîne Supernova que s'il peut écarter des collections (le filtre est payant chez Supernova) sans casser les chaînes d'alias. L'Exporter publie aujourd'hui toutes les variables locales, et un alias vers une bibliothèque y sort en `\"$value\": null`, ce qui fait échouer un build. Sur le fichier mesuré, 273 valeurs sont dans ce cas.",
       "prio": 2,
@@ -755,89 +755,159 @@
         "P19"
       ],
       "complexite": "l",
-      "raisonComplexite": "Sept lots restent : la bascule (1 à 3), la lecture et la liste des collections (4 et 5), l'export filtré avec la résolution des alias écartés (6), les contrats face aux collections écartées (7), puis la publication (9). Le lot de conversion Style Dictionary (8) est retiré tant que le consommateur fait la conversion, et la forge ne change pas. Les styles Figma ne sont pas lus.",
-      "coutHumain": "Obtenir du développeur de la chaîne la liste des éléments à ne pas exporter et une copie de deux blocs de son fichier final (une couleur qui change par marque, une taille qui change par breakpoint), puis lui fournir la forme de `tokens.json` et un vrai `tokens.json` de son fichier pour la réécriture de son étape MUI. Le designer refait en variables le dégradé encore porté par un style.",
+      "raisonComplexite": "Le plan a neuf étapes. L'étape 0 relève l'identité des variables dans Figma. L'étape 1 rend le moteur pur, avec une fixture de 3 000 variables et un oracle. Les étapes 2 à 4 posent le socle, la coque et le mode Composant. L'étape 5 fait le mode Tokens avec une seule lecture du repository et de son historique. L'étape 6 fait les changements et les contrats, l'étape 7 les textes par Codex, l'étape 8 la publication et la recette.",
+      "coutHumain": "Le mainteneur lance le relevé de la case 0.4 dans Figma. Il pose les points E1 à E8 à l'équipe consommatrice. Il fait la recette 8.4 vers le repository rebond, puis remet `FORMAT.md` et un vrai `tokens.json` au développeur (8.5).",
       "porteur": "mainteneur",
       "promesse": "C",
       "points": [
         {
-          "chemin": "packages/plugin-socle/src/ui/Bascule.ts",
-          "action": "créer",
-          "quoi": "La bascule Tokens et Composant, sortie de `barre.ts` d'Architect et partagée par les deux plugins."
-        },
-        {
-          "chemin": "packages/plugin-architect/src/ui/barre.ts",
+          "chemin": "packages/kit/src/format/tokens.ts",
           "action": "modifier",
-          "quoi": "Lignes 38 à 52 : employer la bascule du socle, sans changer son dessin."
-        },
-        {
-          "chemin": "packages/plugin-exporter/src/ui/index.ts",
-          "action": "modifier",
-          "quoi": "Une carte par mode à la place des deux cartes empilées (ligne 170), ouverture en Composant quand la sélection porte un composant."
-        },
-        {
-          "chemin": "packages/plugin-exporter/src/code.ts",
-          "action": "modifier",
-          "quoi": "`themeColors: false` (lignes 82 à 86) et le mode d'ouverture selon la sélection."
-        },
-        {
-          "chemin": "packages/plugin-exporter/src/tokens/selection.ts",
-          "action": "créer",
-          "quoi": "Lecture des collections pour la liste du designer : préfixe, modes, mode par défaut et collections citées, sans fermeture des dépendances."
+          "quoi": "Constantes de `com.ucm.selection` et de `com.ucm.id`, seule source pour l'Exporter et les lecteurs (case 1.1)."
         },
         {
           "chemin": "packages/plugin-exporter/src/tokens/exportTokens.ts",
           "action": "modifier",
-          "quoi": "`handleExportTokens` écarte les collections décochées, résout chaque alias vers une collection écartée ou une bibliothèque (première variable exportée de la chaîne, sinon valeur finale ; mode homonyme, sinon mode par défaut) et écrit `com.ucm.selection` à la racine."
+          "quoi": "Séparer la lecture de Figma et la construction (1.3), deux index, filtre du choix (1.6) et résolution D2 des alias écartés (1.7)."
         },
         {
-          "chemin": "packages/plugin-exporter/src/ui/components/CarteTokens.ts",
+          "chemin": "packages/plugin-exporter/src/tokens/collections.ts",
+          "action": "créer",
+          "quoi": "Relevé des collections, dossiers, modes et bibliothèques pour la liste du designer (1.4)."
+        },
+        {
+          "chemin": "packages/plugin-exporter/src/tokens/choix.ts",
+          "action": "créer",
+          "quoi": "Forme du choix et rapprochement avec le fichier ouvert (1.5)."
+        },
+        {
+          "chemin": "packages/plugin-exporter/src/tokens/changements.ts",
+          "action": "créer",
+          "quoi": "Changements depuis la dernière publication, renommages compris (1.12)."
+        },
+        {
+          "chemin": "packages/plugin-exporter/src/depot.ts",
           "action": "modifier",
-          "quoi": "Liste des collections à cocher par le designer."
+          "quoi": "Une seule lecture du repository et la dernière publication datée (5.1, 5.2)."
+        },
+        {
+          "chemin": "packages/plugin-exporter/src/forges/forge.ts",
+          "action": "modifier",
+          "quoi": "`derniereVersion`, `listerFichiers` et date de création d'une demande ouverte (5.2, 6.5)."
         },
         {
           "chemin": "packages/plugin-exporter/src/config.ts",
           "action": "modifier",
-          "quoi": "Rangement du choix sur le poste, par repository, et la sélection dans la clé de destination."
+          "quoi": "Clés `choixDesTokens` et `derniersEnvoisDesTokens`, bornées en taille (5.4)."
+        },
+        {
+          "chemin": "packages/plugin-exporter/src/code.ts",
+          "action": "modifier",
+          "quoi": "Mode d'ouverture, analyse à la sélection et publication gardée par une empreinte (4.1, 5.8)."
+        },
+        {
+          "chemin": "packages/plugin-exporter/src/ui/index.ts",
+          "action": "modifier",
+          "quoi": "Coque à deux modes, barre et pied de publication fixe (3.2 à 3.4)."
+        },
+        {
+          "chemin": "packages/plugin-exporter/src/ui/PiedDePublication.ts",
+          "action": "créer",
+          "quoi": "Pied fixe de publication commun aux deux modes (3.4)."
+        },
+        {
+          "chemin": "packages/plugin-exporter/src/ui/textes.ts",
+          "action": "créer",
+          "quoi": "Catalogue des textes de l'interface, écrits par Codex (3.1, 7.1)."
+        },
+        {
+          "chemin": "packages/plugin-socle/src/ui/Bascule.ts",
+          "action": "créer",
+          "quoi": "Bascule Tokens et Composant sortie d'Architect (2.2)."
+        },
+        {
+          "chemin": "packages/plugin-socle/src/ui/CarteCochable.ts",
+          "action": "créer",
+          "quoi": "Carte à cocher partagée (2.3, 2.4)."
+        },
+        {
+          "chemin": "packages/plugin-socle/src/ui/Bande.ts",
+          "action": "créer",
+          "quoi": "Bande d'état au-dessus de la liste (2.5)."
+        },
+        {
+          "chemin": "packages/plugin-socle/src/ui/EtatVide.ts",
+          "action": "créer",
+          "quoi": "État vide partagé (2.6)."
+        },
+        {
+          "chemin": "packages/plugin-socle/src/ui/Jauge.ts",
+          "action": "créer",
+          "quoi": "Jauge partagée (2.6)."
+        },
+        {
+          "chemin": "packages/plugin-socle/src/ui/langage.css",
+          "action": "modifier",
+          "quoi": "Règles des composants déplacés dans le socle (2.1 à 2.6)."
+        },
+        {
+          "chemin": "packages/plugin-architect/src/ui/barre.ts",
+          "action": "modifier",
+          "quoi": "Employer la bascule du socle sans changer son dessin (2.2)."
+        },
+        {
+          "chemin": "packages/kit/src/controles/index.ts",
+          "action": "modifier",
+          "quoi": "`catalogueDepuisTokens` lit `com.ucm.selection` (1.9)."
         },
         {
           "chemin": "packages/kit/src/lecteurs/diagnostic-tokens.mjs",
           "action": "modifier",
-          "quoi": "Nommer « collection non exportée » quand `com.ucm.selection` écarte la collection d'un token cité."
+          "quoi": "Nommer la collection non exportée d'un token cité (6.3)."
         },
         {
           "chemin": "docs/format/FORMAT.md",
           "action": "modifier",
-          "quoi": "Partie 2 : `com.ucm.selection`, et la résolution des alias vers une collection écartée ou une bibliothèque."
+          "quoi": "`com.ucm.selection`, `com.ucm.id` et la résolution D2 (1.11)."
         },
         {
           "chemin": "docs/format/CHANGELOG-FORMAT.md",
           "action": "modifier",
-          "quoi": "Entrée de classe 12 pour `com.ucm.selection`, sans montée de `TOKENS_FORMAT_VERSION`."
+          "quoi": "Entrée pour les deux extensions (1.11)."
+        },
+        {
+          "chemin": "CONCEPT.md",
+          "action": "modifier",
+          "quoi": "Le choix du designer dans le modèle (1.11)."
         },
         {
           "chemin": "CONTRIBUTING.md",
           "action": "modifier",
-          "quoi": "Borne « une carte est une commande » : une carte par mode."
+          "quoi": "Une carte par mode et le pied de publication (3.6)."
         }
       ],
       "criteresDeFin": [
-        "La galerie de l'Exporter montre un état Composant et un état Tokens, et une sélection Figma vide ouvre le plugin en Tokens.",
-        "Un test : un export dont une collection est décochée ne porte aucun `\"$value\": null`, et un alias qui traverse une collection écartée cite la première variable exportée de sa chaîne, sinon sa valeur finale.",
-        "Un test : un alias vers une variable de bibliothèque s'écrit en valeur finale.",
-        "Un test : un composant qui cite un token d'une collection écartée reçoit un avertissement qui nomme la collection.",
-        "L'étape du consommateur vers le thème MUI lit un `tokens.json` publié par l'Exporter.",
-        "`npm run fidelite --workspace ucm-architect-plugin` ne rend aucun nouvel écart après le déplacement de la bascule."
+        "Le test d'équivalence de la case 1.7 passe sur la fixture de 3 000 variables.",
+        "Un export sans exclusion reste identique à l'octet près (1.6).",
+        "L'oracle local de la case 1.13 ne rend aucun écart inattendu.",
+        "La publication refuse un contenu, un choix ou une base différents de ceux affichés (5.8).",
+        "Après la suppression de `tokens.json` par le job, un second poste retrouve le choix et la base par l'historique (5.2, 8.4).",
+        "`npm run fidelite --workspace ucm-architect-plugin` ne rend aucun nouvel écart, hors de la jauge.",
+        "Le développeur reçoit `FORMAT.md` et un vrai `tokens.json` (8.5)."
       ],
       "risques": [
-        "Un axe écarté en entier fait sortir `ucm tokens css` en erreur quand `ucm.config.json` le déclare sous `modes` (`packages/cli/src/tokens-css.mjs`, ligne 123).",
-        "`primitives` écartée transforme chaque lien de `brands` et de `utility` en constat du diagnostic d'architecture (P21).",
-        "Un choix rangé sur le poste n'est pas partagé : deux designers qui exportent vers le même repository publient deux sélections différentes.",
-        "Le lot du diagnostic des tokens touche `diagnostic-tokens.mjs` et `controle-repository.mjs`, que P19 modifie.",
-        "Une chaîne d'alias qui traverse deux axes (une marque et un breakpoint) demande une étape de combinaison des modes, absente de l'export ; le fichier mesuré n'en a aucune.",
-        "Le repository intermédiaire est sur un GitLab interne, hors du réseau du plugin : la publication passe par un téléchargement local tant que la forge ne change pas.",
-        "UCM Architect lit l'opacité d'un alias de couleur entre 0 et 1, alors que Figma la donne entre 0 et 100 ; d'autres lecteurs d'Architect et de Palettes ne voient pas cet alias."
-      ]
+        "Figma ne documente pas la lecture d'une variable distante non importée ni la stabilité de `key` après une copie ; le relevé 0.4 tranche.",
+        "Un axe déclaré sous `modes` dans `ucm.config.json` et écarté fait sortir `ucm tokens css` en erreur ; la case 5.6 verrouille cet axe.",
+        "Le stockage du poste peut être vidé ; le choix et la base se relisent alors dans l'historique du repository.",
+        "La résolution D2 relie des axes homonymes de collections différentes (point E3).",
+        "Une session parallèle de P22 modifie `code.ts`, `messages.ts`, `depot.ts` et `config.ts`.",
+        "Une chaîne qui traverse deux axes demande une combinaison des modes (D5) ; le fichier mesuré n'en a aucune."
+      ],
+      "plan": "docs/notes/Recherches/Plugin Exporter/PLAN-MODE-TOKENS.md",
+      "prioDuMainteneur": {
+        "prio": 1,
+        "raison": "Demandé par le mainteneur une fois le plan écrit : P23 remplace la chaîne Supernova du consommateur."
+      }
     },
     {
       "id": "P20",
