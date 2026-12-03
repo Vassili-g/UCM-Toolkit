@@ -170,6 +170,16 @@ export function etapesEnCours(lots: Lot[]): EtapeEnCours[] {
   return [{ groupe: suivant.groupe, faits: deLEtape.filter((lot) => lot.fait).length, total: deLEtape.length, prets: deLEtape.filter((lot) => lotEstPret(lot, lots)).map((lot) => lot.numero) }];
 }
 
+/**
+ * Les cases parentes dont la coche contredit leurs sous-cases : une case à sous-cases est faite exactement quand toutes ses sous-cases
+ * le sont. La page compte les cases de premier niveau ; une parente oubliée la laisse en retard sur le travail fait.
+ */
+export function casesParentesIncoherentes(lots: Lot[]): { numero: string; fait: boolean; faits: number; total: number }[] {
+  return lots
+    .filter((lot) => lot.sousLots.length > 0 && lot.fait !== lot.sousLots.every((sous) => sous.fait))
+    .map((lot) => ({ numero: lot.numero, fait: lot.fait, faits: lot.sousLots.filter((sous) => sous.fait).length, total: lot.sousLots.length }));
+}
+
 /** Les lots dont une partie seulement des sous-lots est cochée, avec leur compte. */
 export function lotsEnCours(lots: Lot[]): { numero: string; faits: number; total: number }[] {
   return lots

@@ -71,6 +71,7 @@ Procédures qu'un agent charge à la demande.
 - archiver-sujet.mjs : `npm run sujet:archiver`, propose garder, relire ou supprimer pour chaque fichier du dossier d'une piste livrée ; `--figer` réécrit les liens vers un commit
 - vues.mjs : `npm run vues`, reconstruit le kit si besoin et régénère la planche, les données de la vue illustrée et l'inventaire
 - ouvrir-inventaire.mjs : `npm run inventaire`, génère la page de l'inventaire depuis l'arbre de travail dans le dossier temporaire du système, et `CHAINE-UCM.html` à côté, puis l'ouvre ; les pages commitées ne changent pas
+- etat-de-piste.mjs : `npm run piste -- <Pn>`, range les cases ouvertes du plan d'une piste et signale une case parente en désaccord avec ses sous-cases
 - verifier-conservation.mjs : garde de conservation de la réécriture d'`AGENTS.md`
 
 ## .claude/

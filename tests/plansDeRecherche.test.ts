@@ -1,6 +1,7 @@
 /**
  * Gardes des plans de recherche : les hash des lots existent, les marques `attend Pn`
- * visent une piste non livrée, et chaque `PLAN*.md` appartient à une piste.
+ * visent une piste non livrée, une case parente est cochée exactement quand toutes
+ * ses sous-cases le sont, et chaque `PLAN*.md` appartient à une piste.
  * Un plan sans piste est gardé par PLANS_SANS_PISTE, avec sa raison.
  */
 import assert from 'node:assert/strict';
@@ -10,7 +11,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { etatDuPlan, lireLePlan } from '../docs/inventaire/plans';
+import { casesParentesIncoherentes, etatDuPlan, lireLePlan } from '../docs/inventaire/plans';
 
 const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RECHERCHES = 'docs/notes/Recherches';
@@ -179,4 +180,23 @@ test('chaque entrée de PLANS_SANS_PISTE a une raison parmi les trois admises', 
   for (const { chemin, raison } of PLANS_SANS_PISTE) {
     assert.ok(admises.some((motif) => motif.test(raison)), `${chemin} : raison « ${raison} » hors des trois admises`);
   }
+});
+
+function controlerParentes(plans: Plan[]): string[] {
+  return plans.flatMap((plan) => casesParentesIncoherentes(lireLePlan(plan.texte)).map(({ numero, fait, faits, total }) => (fait
+    ? `${plan.chemin}, case ${numero} : cochée alors que ${total - faits} de ses ${total} sous-cases restent ouvertes ; décocher la case.`
+    : `${plan.chemin}, case ${numero} : ses ${total} sous-cases sont cochées ; cocher la case, avec les hash de ses sous-cases.`)));
+}
+
+test('une case parente des plans de piste est cochée exactement quand toutes ses sous-cases le sont', () => {
+  assert.deepEqual(controlerParentes(plansDesPistes(lirePistes())), []);
+});
+
+test('une parente ouverte aux sous-cases cochées échoue, une parente cochée à sous-case ouverte aussi', () => {
+  const echecs = controlerParentes([
+    { chemin: 'PLAN-X.md', texte: ['- [ ] 1 Lot.', '  - [x] 1a A.', '  - [x] 1b B.', '- [x] 2 Lot.', '  - [x] 2a A.', '  - [ ] 2b B.', '- [ ] 3 Lot.', '  - [x] 3a A.', '  - [ ] 3b B.'].join('\n') },
+  ]);
+  assert.equal(echecs.length, 2);
+  assert.match(echecs[0], /PLAN-X\.md, case 1 : ses 2 sous-cases sont cochées/);
+  assert.match(echecs[1], /PLAN-X\.md, case 2 : cochée alors que 1 de ses 2 sous-cases/);
 });
