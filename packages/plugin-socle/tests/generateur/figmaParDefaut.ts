@@ -34,6 +34,7 @@ const COMMUNS = {
 const DES_CADRES = {
   layoutWrap: 'NO_WRAP', primaryAxisAlignItems: 'MIN', counterAxisAlignItems: 'MIN', itemSpacing: 0, counterAxisSpacing: 0,
   paddingLeft: 0, paddingRight: 0, paddingTop: 0, paddingBottom: 0, layoutGrids: [],
+  gridItemsPositioning: 'MANUAL',
 };
 const DES_TEXTES = {
   textAlignHorizontal: 'LEFT', textAlignVertical: 'TOP', textCase: 'ORIGINAL', textDecoration: 'NONE', textDecorationColor: null,

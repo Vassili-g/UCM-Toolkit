@@ -41,6 +41,7 @@ export interface Contour {
   couleur: string;
   largeur?: string | Partial<Record<Cote, string>>;
   alignement?: string;
+  dansLaMiseEnPage?: true;
 }
 
 /** La boîte effective : ce que le dessin impose, pas ce que l'auto layout calcule. `rotation` est en degrés CSS, `opacite` un jeton. */
@@ -57,6 +58,8 @@ export interface Flux {
   disposition?: 'flex-row' | 'flex-column' | 'grid';
   gap?: string;
   padding?: Partial<Record<Cote, string>>;
+  /** Somme du padding et de la bordure pour le départ du contenu, en jetons par côté. */
+  retrait?: Partial<Record<Cote, string[]>>;
   rayon?: Partial<Record<Coin, string>>;
   justification?: string;
   alignement?: string;
@@ -74,6 +77,7 @@ export interface RenduDeCalque {
   /** Jetons des remplissages unis, sans doublon, triés. */
   couleurs?: string[];
   contours?: Contour[];
+  cellule?: { colonne?: number; ligne?: number; colonnes?: number; lignes?: number };
   texte?: string;
   /** Le nom du composant que ce calque pose, quand ce n'est pas une icône. */
   compose?: string;
@@ -89,7 +93,7 @@ export interface RenduDeCalque {
 }
 
 /** Les champs que le comparateur lit, dans cet ordre. */
-export const CHAMPS_DE_RENDU = ['visible', 'couleurs', 'contours', 'texte', 'compose', 'icone', 'boite', 'flux', 'typographie', 'effets', 'enfants'] as const;
+export const CHAMPS_DE_RENDU = ['visible', 'couleurs', 'contours', 'cellule', 'texte', 'compose', 'icone', 'boite', 'flux', 'typographie', 'effets', 'enfants'] as const;
 export type ChampDeRendu = (typeof CHAMPS_DE_RENDU)[number];
 
 /** Les deux seules causes pour lesquelles une occurrence reste sans rendu (§2.12, étapes 4 et 6 de la forme du contrat 15.0). */

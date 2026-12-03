@@ -27,18 +27,14 @@ export type RoleDeRendu = {
 };
 
 /**
- * L'ordre des entrées est celui du contrat publié. Un stroke Figma se dessine
- * hors du flux : il n'élargit pas la boîte et ne déplace aucun voisin.
- * `border-color` / `border-width` disaient le contraire au consommateur, qui
- * rendait une bordure CSS et décalait tout le contenu du composant.
- * `StrokeAlignment` dit de quel côté dessiner le trait ; aucune de ses valeurs
- * ne justifie une bordure.
+ * L'ordre des entrées est celui du contrat publié.
+ * `StrokeTokens.inLayout` choisit la bordure CSS parmi les propriétés du rôle `border`.
  */
 const ROLES = {
   background: { nature: 'peinture', cssProperties: ['background-color'] },
   foreground: { nature: 'peinture', usageDeContraste: 'texte', cssProperties: ['color', 'fill'] },
   icon: { nature: 'peinture', usageDeContraste: 'texte', cssProperties: ['color', 'fill'] },
-  border: { nature: 'contour', usageDeContraste: 'nonTexte', cssProperties: ['box-shadow'] },
+  border: { nature: 'contour', usageDeContraste: 'nonTexte', cssProperties: ['box-shadow', 'border-color', 'border-width'] },
   ring: {
     nature: 'contour',
     usageDeContraste: 'nonTexte',

@@ -121,12 +121,6 @@ function unEnfantDeborde(n: FigmaPropertyBag): boolean {
   });
 }
 
-/** Vrai si le calque peint un contour visible d'épaisseur non nulle. */
-function contourVisible(n: FigmaPropertyBag): boolean {
-  const visible = Array.isArray(n.strokes) && (n.strokes as Array<{ visible?: boolean }>).some((p) => p.visible !== false);
-  return visible && !(typeof n.strokeWeight === 'number' && n.strokeWeight <= 0);
-}
-
 /** Vrai si l'arc s'écarte de l'ellipse pleine. */
 function arcReglé(valeur: unknown): boolean {
   if (!valeur || typeof valeur !== 'object') return false;
@@ -143,7 +137,6 @@ const REGLAGES_SANS_CHAMP = [
   // Sans découpage, le contenu déborde comme en CSS par défaut : seul un découpage qui coupe un enfant se perd.
   { propriete: 'clipsContent', champ: 'clip content', manque: 'le découpage du contenu qui dépasse du cadre', actif: (v: unknown, n: FigmaPropertyBag) => v === true && unEnfantDeborde(n) },
   { propriete: 'itemReverseZIndex', champ: 'reverse z-index', manque: 'l’ordre de peinture inversé des enfants', actif: (v: unknown) => v === true },
-  { propriete: 'strokesIncludedInLayout', champ: 'stroke layout', manque: 'la place du stroke dans le calcul du flux', actif: (v: unknown, n: FigmaPropertyBag) => v === true && contourVisible(n) },
   { propriete: 'booleanOperation', champ: 'boolean operation', manque: 'l’opération booléenne du dessin', actif: (v: unknown) => typeof v === 'string' },
   { propriete: 'vectorPaths', champ: 'vector paths', manque: 'les tracés du dessin', actif: (v: unknown, n: FigmaPropertyBag) => n.type !== 'TEXT_PATH' && Array.isArray(v) && v.length > 0 },
   // Le réseau et les tracés décrivent le même dessin : une seule perte, celle des tracés quand ils sont lus.
@@ -155,7 +148,6 @@ const REGLAGES_SANS_CHAMP = [
   { propriete: 'arcData', champ: 'arc', manque: 'l’arc du dessin', actif: (v: unknown) => arcReglé(v) },
   { propriete: 'hyperlink', champ: 'hyperlink', manque: 'le lien du texte', actif: (v: unknown) => v !== null && v !== undefined },
   { propriete: 'gridAutoTracks', champ: 'automatic tracks', manque: 'les pistes automatiques de la grille', actif: (v: unknown, n: FigmaPropertyBag) => n.layoutMode === 'GRID' && v === 'ROWS' },
-  { propriete: 'gridItemsPositioning', champ: 'grid positioning', manque: 'le placement automatique dans la grille', actif: (v: unknown, n: FigmaPropertyBag) => n.layoutMode === 'GRID' && v === 'ROW_AUTO_FLOW' },
   { propriete: 'targetAspectRatio', champ: 'aspect ratio', manque: 'les proportions imposées au layer', actif: (v: unknown) => v !== null && v !== undefined },
 ];
 
@@ -218,6 +210,12 @@ function reglagesDesPeinturesNonPortees(
 
 /** Les textes du panneau et de la perte publiée, par réglage omis. */
 export const REGISTRE_DES_PERTES: Readonly<Record<string, TexteDePerte>> = {
+  // TODO(texte) Valider la perte d'un ring que l'auto layout compte dans la mise en page.
+  strokesIncludedInLayout: {
+    manque: 'le décalage du contenu que ce ring produit dans Figma',
+    geste: 'Excluez ce stroke de la mise en page dans les réglages de l’auto layout',
+    texteDePerte: 'Le contrat omet le décalage du contenu que ce ring produit dans Figma. Excluez ce stroke de la mise en page dans les réglages de l’auto layout, puis réexportez.',
+  },
   ...PERTES_DE_PEINTURE,
   ...Object.fromEntries(REGLAGES_SANS_CHAMP.map(({ propriete, manque }) => [propriete, textesSansChamp(manque)])),
   isMask: textesSansChamp('le découpage du masque'),

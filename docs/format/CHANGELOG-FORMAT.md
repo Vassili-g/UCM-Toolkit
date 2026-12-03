@@ -330,6 +330,15 @@ dimensions se lisent dans la vue exacte de chaque variante.
    composant ou par une instance de ses variants ; une autre garde `type` et
    `key` seuls.
 
+8. `StrokeTokens.inLayout`. Classe 1, ajout d'un champ optionnel pour un contour
+   intérieur compté dans l'auto layout. Le rôle `border` cite deux familles de
+   propriétés de plus, `border-color` et `border-width`. La perte
+   `strokesIncludedInLayout` reste seulement pour un `ring` intérieur compté
+   dans la mise en page, sans `inLayout` publié.
+9. Placement automatique d'une grille. Classe 3, suppression de `columnStart`
+   et `rowStart` en `ROW_AUTO_FLOW` quand chaque enfant occupe une seule cellule.
+   La perte `gridItemsPositioning` disparaît, avec ou sans étendue multiple.
+
 Au réexport, `meta.diagnostics` porte en plus des pertes de la 14.0 :
 
 - le miroir, le cisaillement, le `scaleFactor`, la contrainte `scale`, un
@@ -346,7 +355,7 @@ Au réexport, `meta.diagnostics` porte en plus des pertes de la 14.0 :
 - le `SLOT` d'une pièce que l'hôte remplit dans une occurrence ;
 - les réglages sans champ que FORMAT.md liste sous « Ce que Figma porte et
   qu'aucun champ du schéma n'écrit » : masque, découpage qui coupe un enfant, ordre de
-  peinture, géométrie d'un tracé, arc, lien de texte, pistes et placement
+  peinture, géométrie d'un tracé, arc, lien de texte, pistes
   automatiques d'une grille, proportions imposées, chacun nommé par sa
   propriété ;
 - les alignements et la troncature active d’un texte sans style portable, chacun nommé par son champ API ;

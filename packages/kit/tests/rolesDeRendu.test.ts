@@ -21,7 +21,7 @@ test('la table publie les cinq rôles, dans l’ordre et la forme que les contra
     '{"background":{"kind":"paint","cssProperties":["background-color"]},'
       + '"foreground":{"kind":"paint","cssProperties":["color","fill"]},'
       + '"icon":{"kind":"paint","cssProperties":["color","fill"]},'
-      + '"border":{"kind":"stroke","cssProperties":["box-shadow"]},'
+      + '"border":{"kind":"stroke","cssProperties":["box-shadow","border-color","border-width"]},'
       + '"ring":{"kind":"stroke","cssProperties":["outline-color","outline-width"],"fallback":"box-shadow"}}',
   );
 });

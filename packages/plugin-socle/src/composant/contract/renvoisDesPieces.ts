@@ -329,8 +329,7 @@ const largeursDe = (noeud: SceneNode): string => CHAMPS_DE_LARGEUR.map((champ) =
 }).join('|');
 
 /**
- * Les contours dont la largeur n'est liée à aucune variable et diffère de celle du calque que l'occurrence copie dans la variante
- * citée. Une largeur que l'occurrence garde est celle de la variante : sa perte est celle de la variante (§2.11).
+ * Les largeurs non liées et les rings comptés dans la mise en page que l'occurrence ajoute aux pertes de sa variante (§2.11).
  */
 async function pertesDeContour(
   instance: SceneNode,
@@ -338,23 +337,41 @@ async function pertesDeContour(
   constats: readonly string[],
   composed: ComposedInstances,
   chemins: PublishedNodePaths,
+  resolver: TokenResolver,
+  iconNames: ReadonlySet<string>,
 ): Promise<PerteDeValeur[]> {
   const parties = partiesDe(constats);
   const cibles = localisationsDe(constats);
   const noeuds = new Map(getAllNodes(instance, [], composed).map((noeud) => [noeud.id, noeud] as const));
   const pertes: PerteDeValeur[] = [];
   const vus = new Set<string>();
+  let ringsDuMaitre: Set<string> | undefined;
   for (const message of constats) {
-    if (parties.get(message)?.propriete !== 'strokeWeight') continue;
+    const propriete = parties.get(message)?.propriete;
+    if (propriete !== 'strokeWeight' && propriete !== 'strokesIncludedInLayout') continue;
     for (const id of cibles.get(message) ?? []) {
       const noeud = noeuds.get(id);
-      if (!noeud || vus.has(id)) continue;
+      const cle = `${id}:${propriete}`;
+      if (!noeud || vus.has(cle)) continue;
       const idDuMaitre = noeud.id === instance.id ? undefined : idDansLeMaitre(instance, noeud);
       const original = noeud.id === instance.id ? maitre : idDuMaitre === undefined ? null : await figma.getNodeByIdAsync(idDuMaitre).catch(() => null);
-      if (!original || largeursDe(original as SceneNode) === largeursDe(noeud)) continue;
-      vus.add(id);
+      if (!original) continue;
+      if (propriete === 'strokeWeight') {
+        if (largeursDe(original as SceneNode) === largeursDe(noeud)) continue;
+      } else {
+        if (!ringsDuMaitre) {
+          const constatsDuMaitre: string[] = [];
+          await getSlotTokens(maitre, resolver, constatsDuMaitre, composed, iconNames);
+          const pointsDuMaitre = partiesDe(constatsDuMaitre);
+          const ciblesDuMaitre = localisationsDe(constatsDuMaitre);
+          ringsDuMaitre = new Set(constatsDuMaitre.filter(texte => pointsDuMaitre.get(texte)?.propriete === propriete)
+            .flatMap(texte => ciblesDuMaitre.get(texte) ?? []));
+        }
+        if (ringsDuMaitre.has(original.id)) continue;
+      }
+      vus.add(cle);
       const slotPath = chemins.get(id);
-      pertes.push({ propriete: 'strokeWeight', nodeId: id, calque: noeud.name, ...(slotPath ? { slotPath } : {}) });
+      pertes.push({ propriete, nodeId: id, calque: noeud.name, ...(slotPath ? { slotPath } : {}) });
     }
   }
   return pertes;
@@ -564,7 +581,7 @@ async function releverUneOccurrence(
   const racine = instance as unknown as ComponentNode;
   const typographie = await extractVariantTypography({ axes: [], variants: [{ values: {}, component: racine }] }, new Map(), contexte.resolver, contexte.canal, composed, contexte.iconNames);
   const effets = await extractEffectStyles(new Map([[racine, porteurs]]), contexte.resolver, contexte.canal);
-  const pertesDeValeur = [...await pertesDeContour(instance, maitre, constatsDeCouleur, composed, chemins), ...perteDEchelle(instance, maitre), ...await pertesDEffet(instance, maitre, porteurs, chemins), ...await pertesDeReglagesNonPortes(instance, maitre, composed, chemins, new Set(pieces.map((renvoi) => renvoi.nodeId)), typographie.usagesNonPortes)];
+  const pertesDeValeur = [...await pertesDeContour(instance, maitre, constatsDeCouleur, composed, chemins, contexte.resolver, contexte.iconNames), ...perteDEchelle(instance, maitre), ...await pertesDEffet(instance, maitre, porteurs, chemins), ...await pertesDeReglagesNonPortes(instance, maitre, composed, chemins, new Set(pieces.map((renvoi) => renvoi.nodeId)), typographie.usagesNonPortes)];
   contexte.canal.push(...constatsDeCouleur);
   reporterLocalisations(constatsDeCouleur, contexte.canal);
   return {

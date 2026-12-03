@@ -6,6 +6,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { unsupportedPropertyWarnings } from '../src/composant/contract/unsupportedProperties';
+import { getSlotTokens, strokeLeaf } from '../src/composant/contract/extractVariantTokens';
+import { gridItemProperties } from '../src/composant/contract/flexLayout';
 
 const PAR_DEFAUT = {
   transform3d: { type: 'NONE' },
@@ -62,10 +64,54 @@ test('les réglages courants d’un fichier réel sans effet sur le rendu ne ren
   assert.deepEqual(champsDe(calque({ type: 'VECTOR', vectorPaths: [{ windingRule: 'NONZERO', data: 'M 0 0 L 1 1' }], vectorNetwork: { vertices: [{ x: 0, y: 0 }], segments: [] } })), ['vectorPaths']);
 });
 
-test('un découpage qui coupe un enfant, un contour compté dans le flux et une liste espacée rendent leur perte', () => {
+test('un découpage qui coupe un enfant et une liste espacée rendent leur perte', () => {
   // L'icône sort de 4 px du bas de son cadre de 32 px, comme sur la capture.
   assert.deepEqual(champsDe(calque({ clipsContent: true, width: 32, height: 32, children: [{ x: 2, y: 16, width: 20, height: 20 }] })), ['clipsContent']);
   assert.deepEqual(champsDe(calque({ clipsContent: true, width: 32, height: 32, children: [{ x: 2, y: 16, width: 20, height: 20, visible: false }] })), []);
-  assert.deepEqual(champsDe(calque({ strokesIncludedInLayout: true })), ['strokesIncludedInLayout']);
+  assert.deepEqual(champsDe(calque({ strokesIncludedInLayout: true })), []);
   assert.ok(champsDe(calque({ type: 'TEXT', listSpacing: 4, characters: 'Un', getStyledTextSegments: () => [{ start: 0, end: 2, listOptions: { type: 'UNORDERED' } }] })).includes('listSpacing'));
+});
+
+for (const [layoutMode, strokeAlign, included, attendu] of [
+  ['HORIZONTAL', 'INSIDE', true, true], ['HORIZONTAL', 'INSIDE', false, undefined],
+  ['NONE', 'INSIDE', true, undefined], ['HORIZONTAL', 'CENTER', true, undefined],
+  ['HORIZONTAL', 'OUTSIDE', true, undefined], ['GRID', 'INSIDE', true, true],
+] as const) test(`le contour ${strokeAlign} de ${layoutMode} compte dans le flux seulement avec Included=${included}`, async () => {
+  const node = calque({ layoutMode, strokeAlign, strokesIncludedInLayout: included,
+    paddingLeft: 20, paddingRight: 20, strokeWeight: 1,
+    strokes: [{ type: 'SOLID', boundVariables: { color: { type: 'VARIABLE_ALIAS', id: 'couleur' } } }],
+    boundVariables: { strokes: [{ type: 'VARIABLE_ALIAS', id: 'couleur' }], strokeWeight: { type: 'VARIABLE_ALIAS', id: 'largeur' } },
+    findAll: () => [],
+  });
+  const feuille = await getSlotTokens(node, { resolve: async (alias) => alias?.id === 'couleur' ? 'components.exemple.border' : 'layouts.stroke.fin' }, []);
+  const contour = strokeLeaf(feuille.strokes, new Map([['components.exemple.border', 'border']])).border;
+  assert.equal(contour.inLayout, attendu);
+  assert.equal(Object.prototype.hasOwnProperty.call(contour, 'inLayout'), attendu === true);
+  assert.deepEqual(champsDe(node), []);
+});
+
+for (const [mode, span, automatique] of [
+  ['ROW_AUTO_FLOW', 1, true], ['ROW_AUTO_FLOW', 2, false], ['MANUAL', 1, false],
+] as const) test(`la grille ${mode} avec une étendue ${span} ${automatique ? 'omet' : 'garde'} toutes les cellules`, () => {
+  const children = Array.from({ length: 4 }, (_, i) => ({
+    gridColumnAnchorIndex: i % 2, gridRowAnchorIndex: Math.floor(i / 2),
+    gridColumnSpan: i === 3 ? span : 1, gridRowSpan: 1,
+  } as unknown as SceneNode));
+  const parent = calque({ layoutMode: 'GRID', gridItemsPositioning: mode, children });
+  assert.deepEqual(children.map(child => gridItemProperties(parent, child)), automatique
+    ? [{}, {}, {}, {}]
+    : children.map((_, i) => ({ columnStart: i % 2 + 1, rowStart: Math.floor(i / 2) + 1, ...(i === 3 && span > 1 ? { columnSpan: span } : {}) })));
+  assert.deepEqual(champsDe(parent), []);
+});
+
+for (const role of ['ring', 'border']) test(`un ${role} intérieur compté dans la mise en page ${role === 'ring' ? 'garde une perte' : 'publie inLayout sans perte'}`, async () => {
+  const node = calque({ layoutMode: 'HORIZONTAL', strokeAlign: 'INSIDE', strokesIncludedInLayout: true,
+    strokes: [{ type: 'SOLID', boundVariables: { color: { type: 'VARIABLE_ALIAS', id: 'couleur' } } }],
+    boundVariables: { strokeWeight: { type: 'VARIABLE_ALIAS', id: 'largeur' } }, findAll: () => [],
+  });
+  const warnings: string[] = [];
+  const feuille = await getSlotTokens(node, { resolve: async alias => alias?.id === 'couleur' ? `components.exemple.${role}` : 'layouts.stroke.fin' }, warnings);
+  const contour = strokeLeaf(feuille.strokes, new Map([[`components.exemple.${role}`, role]]))[role];
+  assert.equal(contour.inLayout, role === 'border' ? true : undefined);
+  assert.equal(warnings.some(w => w.includes('stroke layout')), role === 'ring');
 });

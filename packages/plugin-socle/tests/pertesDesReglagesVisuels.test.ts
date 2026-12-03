@@ -104,7 +104,8 @@ test('les masques, la géométrie, le texte et la grille nomment leurs propriét
   for (const [rang, { type, props }] of cas.entries()) {
     const node = poserUnCalque(doc, 'v', { id: `epreuve-${rang}`, name: 'Epreuve', type, props });
     const noms = unsupportedPropertyWarnings(doubleDuDocument(doc).calque(node.id)).map(p => p.propriete);
-    for (const propriete of Object.keys(props).filter(cle => !['layoutMode', 'textDecorationStyle', 'characters', 'segments'].includes(cle))) assert.ok(noms.includes(propriete), propriete);
+    for (const propriete of Object.keys(props).filter(cle => !['layoutMode', 'gridItemsPositioning', 'textDecorationStyle', 'characters', 'segments'].includes(cle))) assert.ok(noms.includes(propriete), propriete);
+    assert.ok(!noms.includes('gridItemsPositioning'));
   }
 });
 

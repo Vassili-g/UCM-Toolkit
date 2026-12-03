@@ -13,6 +13,7 @@ export type Classe = 'portable' | 'perte' | 'editeur' | 'tracabilite' | 'prototy
 /** Les lignes de la table du §2.14, par un mot de leur première colonne. */
 export type Ligne214 =
   | 'contour'
+  | 'stroke-layout'
   | 'ombre'
   | 'scale'
   | 'variables-et-styles'
@@ -193,6 +194,8 @@ export const TABLE: readonly Entree[] = [
   portable(['strokes', 'strokeStyleId'], 'strokes et viewPaintPlacements.strokes (peinture unie liée)',
     'peinture non unie, image, vidéo, motif, pile'),
   portable(['strokeAlign'], 'StrokeTokens.align'),
+  portable(['strokesIncludedInLayout'], 'StrokeTokens.inLayout pour border', 'ring intérieur compté dans la mise en page'),
+  portable(['gridItemsPositioning'], 'absence de columnStart et rowStart sans étendue multiple'),
   portable(['strokeWeight'], 'StrokeTokens.width', 'strokeWeight non tokenisé'),
   portable(['strokeTopWeight', 'strokeRightWeight', 'strokeBottomWeight', 'strokeLeftWeight'],
     'StrokeTokens.width.top, right, bottom, left', 'côté non tokenisé'),
@@ -219,7 +222,7 @@ export const TABLE: readonly Entree[] = [
   // Pertes nommées par le §2.14.
   perte(['explicitVariableModes'], 'modes'),
   perte(['scaleFactor'], 'transformation-2d'),
-  perte(['isMask', 'maskType', 'clipsContent', 'blendMode', 'itemReverseZIndex', 'strokesIncludedInLayout'],
+  perte(['isMask', 'maskType', 'clipsContent', 'blendMode', 'itemReverseZIndex'],
     'masque-et-fusion'),
   perte(['strokeCap', 'strokeJoin', 'strokeMiterLimit', 'dashPattern', 'variableWidthStrokeProperties',
     'complexStrokeProperties', 'cornerSmoothing'], 'contour'),
@@ -229,7 +232,7 @@ export const TABLE: readonly Entree[] = [
     'textDecorationStyle', 'textDecorationOffset', 'textDecorationThickness', 'textDecorationColor',
     'textDecorationSkipInk'], 'typographie'),
   sansObjet(['gridStyleId'], 'donnée indirecte : layoutGrids porte la grille effective et sa perte sur l’enfant contraint'),
-  perte(['layoutGrids', 'gridAutoTracks', 'gridItemsPositioning', 'counterAxisAlignContent',
+  perte(['layoutGrids', 'gridAutoTracks', 'counterAxisAlignContent',
     'targetAspectRatio'], 'grilles-et-dimensionnement'),
 ];
 

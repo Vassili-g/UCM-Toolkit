@@ -160,7 +160,7 @@ const ENONCES_FORMAT = [
   "Ce qu'il ne garantit pas, et ne garantira pas.",
   "La contrepartie de cette responsabilité est `ucm icons`.",
   "Une clé de couleur n'est pas un rôle",
-  "Aucun rôle de contour ne cite une propriété qui consomme la boîte.",
+  "Le rôle `border` cite `box-shadow`, `border-color` et `border-width`.",
   "Ce que l'échantillon porte.",
   "La règle d'adressage.",
   "La frontière avec la composition.",

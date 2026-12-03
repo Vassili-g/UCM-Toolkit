@@ -12,6 +12,7 @@ test('chaque propriété de contour, de transformation et de grille émise a une
     ...CHAMPS_3D_ET_TEMPORELS,
     ...Object.keys(PERTES_DE_PEINTURE),
     'textAlignHorizontal', 'textAlignVertical', 'maxLines', 'textTruncation',
+    'strokesIncludedInLayout',
     ...[...source.matchAll(/(?:propriete: |ajouter\()'([^']+)'/g)].map(([, propriete]) => propriete),
   ]);
   for (const propriete of ['opacity', 'blendMode']) proprietes.delete(propriete);

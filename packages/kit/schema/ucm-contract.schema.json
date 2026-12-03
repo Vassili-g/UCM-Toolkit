@@ -798,7 +798,7 @@
         },
         "columnStart": {
           "type": "number",
-          "description": "Place du layer dans la grille de son parent.\n\n`columnStart` et `rowStart` sont les valeurs de `grid-column-start` et `grid-row-start`, donc comptées à partir de 1, là où Figma indexe à partir de 0. Elles sont publiées sur tout enfant de grille en flux : Figma pose une ancre sur chacun, et la redéduire supposerait de réimplémenter son placement automatique. Un enfant en position absolue n'en a pas : il est hors de la grille, et `constraints` dit à quels bords il s'accroche.\n\nLes étendues gardent leur règle : absentes quand elles valent 1, la cellule elle-même."
+          "description": "Place du layer dans la grille de son parent.\n\n`columnStart` et `rowStart` sont les valeurs de `grid-column-start` et `grid-row-start`, donc comptées à partir de 1, là où Figma indexe à partir de 0. Leur absence place l'enfant automatiquement, ligne par ligne, dans l'ordre des enfants. Un enfant en position absolue n'en a pas : il est hors de la grille, et `constraints` dit à quels bords il s'accroche.\n\nLes étendues gardent leur règle : absentes quand elles valent 1, la cellule elle-même."
         },
         "rowStart": {
           "type": "number"
@@ -1039,7 +1039,7 @@
         }
       },
       "additionalProperties": false,
-      "description": "Distance, en pixels, entre un bord du parent et le bord correspondant d'un calque hors du flux : les valeurs de `top`, `right`, `bottom` et `left` en CSS, à écrire telles quelles.\n\nCe n'est ni un token ni une décision du designer, et c'est la raison pour laquelle le contrat l'écrivait autrefois nulle part : un offset Figma ne se relie à aucune variable. Mais le geste demandé au designer n'existait pas non plus (Figma ne permet pas de lier une position), et le développeur se retrouvait avec un badge collé au coin. Le moteur le calcule donc, comme il calcule déjà les pixels d'une piste de grille, sous une notice et sans dégrader la couverture portable.\n\nUne seule signification par clé, quelle que soit la contrainte : la distance d'un bord à l'autre. Les côtés publiés sont ceux auxquels le calque s'accroche : un seul par axe pour `left`/`right`/`top`/`bottom`, les deux pour `stretch`, `center` et `scale`, où le consommateur a besoin des deux pour étirer, centrer ou proportionner.\n\nLa boîte de référence est celle du parent, sans ajustement : aucun rôle de contour ne consomme la boîte dans ce contrat (`border` se rend en `box-shadow`), si bien que la « padding box » de CSS (celle sur laquelle `right` et `bottom` se résolvent) coïncide avec le cadre Figma."
+      "description": "Distance, en pixels, entre un bord du parent et le bord correspondant d'un calque hors du flux : les valeurs de `top`, `right`, `bottom` et `left` en CSS, à écrire telles quelles.\n\nCe n'est ni un token ni une décision du designer, et c'est la raison pour laquelle le contrat l'écrivait autrefois nulle part : un offset Figma ne se relie à aucune variable. Mais le geste demandé au designer n'existait pas non plus (Figma ne permet pas de lier une position), et le développeur se retrouvait avec un badge collé au coin. Le moteur le calcule donc, comme il calcule déjà les pixels d'une piste de grille, sous une notice et sans dégrader la couverture portable.\n\nUne seule signification par clé, quelle que soit la contrainte : la distance d'un bord à l'autre. Les côtés publiés sont ceux auxquels le calque s'accroche : un seul par axe pour `left`/`right`/`top`/`bottom`, les deux pour `stretch`, `center` et `scale`, où le consommateur a besoin des deux pour étirer, centrer ou proportionner.\n\nLes distances se mesurent depuis le cadre Figma. Sous une bordure comptée (`inLayout: true`), le consommateur soustrait la largeur de la bordure du côté concerné pour obtenir la distance CSS."
     },
     "LayoutDirection": {
       "type": "string",
@@ -1494,7 +1494,12 @@
         },
         "align": {
           "$ref": "#/definitions/StrokeAlignment",
-          "description": "Alignement structurel du stroke dans Figma, et donc forme du `box-shadow` qui le rend (cf. `StrokeAlignment`). Un détail par côté se rend en autant d'ombres, jamais en `border-width` : la bordure entrerait dans la boîte."
+          "description": "Alignement structurel du stroke dans Figma."
+        },
+        "inLayout": {
+          "type": "boolean",
+          "const": true,
+          "description": "Contour de rôle border intérieur compté dans l'auto layout, rendu en bordure CSS. Absent sinon."
         }
       },
       "required": [
@@ -1540,7 +1545,7 @@
         "center",
         "outside"
       ],
-      "description": "Alignement d'un stroke Figma, conservé comme donnée structurelle.\n\nIl dit de quel côté de la boîte le contour se dessine, jamais avec quelle technique CSS : un stroke Figma ne consomme pas la boîte et ne déplace aucun voisin, quel que soit son alignement. Il se rend donc en `box-shadow`, et `align` en choisit la forme : `inside` → `inset 0 0 0 <width> <color>`, `outside` → `0 0 0 <width> <color>`, `center` → la moitié de chaque côté."
+      "description": "Alignement d'un stroke Figma, conservé comme donnée structurelle.\n\nIl dit de quel côté de la boîte le contour se dessine. `StrokeTokens.inLayout` indique si son épaisseur participe à la mise en page."
     },
     "VariantPropertyBinding": {
       "type": "object",
@@ -1719,7 +1724,7 @@
           "items": {
             "type": "string"
           },
-          "description": "Propriétés CSS candidates pour un adaptateur web.\n\nUn rôle `stroke` n'en cite jamais qui consomme la boîte : dans Figma un contour se dessine hors du flux et ne déplace aucun voisin, alors qu'une `border` CSS élargit l'élément et décale tout ce qui l'entoure. Plusieurs rôles peuvent donc viser `box-shadow` sur un même calque : ils se composent en une déclaration, séparés par des virgules, les `inset` d'abord."
+          "description": "Propriétés CSS candidates pour un adaptateur web.\n\n`StrokeTokens.inLayout` choisit une bordure CSS comptée dans la mise en page. Plusieurs rôles peuvent viser `box-shadow` sur un même calque : ils se composent en une déclaration, séparés par des virgules, les `inset` d'abord."
         },
         "fallback": {
           "type": "string",

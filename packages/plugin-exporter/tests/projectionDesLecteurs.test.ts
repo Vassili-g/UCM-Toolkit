@@ -17,7 +17,7 @@ import { sansDate } from './aides/parite';
 
 const alias = (id: string) => ({ type: 'VARIABLE_ALIAS', id });
 const noir = { r: 0, g: 0, b: 0, a: 1 };
-const CHAMPS_NON_PORTES = ['maskType', 'clipsContent', 'itemReverseZIndex', 'strokesIncludedInLayout', 'booleanOperation', 'vectorPaths', 'vectorNetwork', 'handleMirroring', 'pointCount', 'innerRadius', 'arcData', 'hyperlink', 'gridAutoTracks', 'gridItemsPositioning', 'targetAspectRatio'];
+const CHAMPS_NON_PORTES = ['maskType', 'clipsContent', 'itemReverseZIndex', 'booleanOperation', 'vectorPaths', 'vectorNetwork', 'handleMirroring', 'pointCount', 'innerRadius', 'arcData', 'hyperlink', 'gridAutoTracks', 'targetAspectRatio'];
 
 /** Un nœud à l'identifiant stable : le compteur de `figmaFaux.node` dépend de l'ordre des tests du processus. */
 const n = (type: string, nom: string, enfants: any[] = [], champs: any = {}) => node(type, nom, enfants, { id: nom, ...champs });

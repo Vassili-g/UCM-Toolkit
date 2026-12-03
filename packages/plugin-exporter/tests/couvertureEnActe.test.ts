@@ -8,10 +8,13 @@ import { TABLE } from '../../plugin-socle/tests/couvertureFigma.table';
 import { couvreLeLieu, type PertePrevue } from '../../plugin-socle/tests/generateur/pertes';
 import { egaux, jetonDeVariable } from '../../plugin-socle/tests/generateur/rendu';
 import { exporterLeDocument } from './aides/documentDuBanc';
+import { renduLu } from '../../plugin-socle/tests/generateur/lecture';
+import { renduAttendu } from '../../plugin-socle/tests/generateur/verite';
+import { comparer } from '../../plugin-socle/tests/generateur/comparateur';
 
 const DONNEES: Record<string, { type?: string; valeur: unknown; autres?: Record<string, unknown>; parent?: Record<string, unknown>; liaisons?: string[] }> = {
   isMask: { valeur: true }, maskType: { valeur: 'VECTOR', autres: { isMask: true } },
-  clipsContent: { valeur: true, autres: { width: 4, height: 4 } }, blendMode: { valeur: 'MULTIPLY' }, itemReverseZIndex: { valeur: true }, strokesIncludedInLayout: { valeur: true },
+  clipsContent: { valeur: true, autres: { width: 4, height: 4 } }, blendMode: { valeur: 'MULTIPLY' }, itemReverseZIndex: { valeur: true }, strokesIncludedInLayout: { valeur: true, liaisons: ['strokeWeight'] },
   strokeCap: { type: 'VECTOR', valeur: 'ROUND' }, strokeJoin: { type: 'VECTOR', valeur: 'BEVEL' }, strokeMiterLimit: { type: 'VECTOR', valeur: 6 },
   dashPattern: { valeur: [3, 5] }, cornerSmoothing: { valeur: 0.4 },
   booleanOperation: { type: 'BOOLEAN_OPERATION', valeur: 'SUBTRACT' },
@@ -28,7 +31,7 @@ const DONNEES: Record<string, { type?: string; valeur: unknown; autres?: Record<
   textDecorationThickness: { type: 'TEXT', valeur: { unit: 'PIXELS', value: 2 }, autres: { textDecoration: 'UNDERLINE' } },
   textDecorationColor: { type: 'TEXT', valeur: { type: 'SOLID', color: { r: 1, g: 0, b: 0 } }, autres: { textDecoration: 'UNDERLINE' } },
   textDecorationSkipInk: { type: 'TEXT', valeur: false, autres: { textDecoration: 'UNDERLINE' } },
-  gridAutoTracks: { valeur: 'ROWS', autres: { layoutMode: 'GRID' } }, gridItemsPositioning: { valeur: 'ROW_AUTO_FLOW', autres: { layoutMode: 'GRID' } },
+  gridAutoTracks: { valeur: 'ROWS', autres: { layoutMode: 'GRID' } },
   counterAxisAlignContent: { valeur: 'SPACE_BETWEEN', autres: { layoutWrap: 'WRAP' } }, targetAspectRatio: { valeur: { x: 2, y: 1 } },
   rotation: { valeur: 23 }, primaryAxisAlignItems: { valeur: 'CENTER' }, counterAxisAlignItems: { valeur: 'CENTER' },
   width: { valeur: 31, liaisons: ['width', 'height'] }, height: { valeur: 31, liaisons: ['width', 'height'] },
@@ -145,6 +148,7 @@ const PORTABLES: Record<string, [string, unknown]> = {
 
 /** Les propriétés de relation se jugent sur leurs propriétaires ; les deux limites restent nommées dans le suivi du lot. */
 const AUTRES_JUGES: Record<string, string> = {
+  gridItemsPositioning: 'les grilles automatiques simples et avec étendue multiple ci-dessous',
   children: 'ordreDesEnfants.test.ts', boundVariables: 'les cas de dimensions et de typographie ci-dessus',
   componentPropertyDefinitions: 'qualiteDesProps.test.ts', componentProperties: 'qualiteDesProps.test.ts',
   componentPropertyReferences: 'qualiteDesProps.test.ts', variantProperties: 'qualiteDesProps.test.ts',
@@ -231,7 +235,98 @@ for (const [propriete, cas] of Object.entries(DONNEES)) for (const lieu of ['hô
     const cleDuContour = Object.keys(placement ?? {}).find(cle => placement[cle].some((p: string[]) => egaux(p, [slot.slot])));
     const contour = cleDuContour && v.strokes?.[cleDuContour];
     const cote = /^stroke(Top|Right|Bottom|Left)Weight$/.exec(propriete)?.[1].toLowerCase();
-    const contourPorte = propriete === 'strokeWeight' ? contour?.width === jeton : propriete === 'strokeAlign' ? contour?.align === 'outside' : cote ? contour?.width?.[cote] === jeton : false;
+    const contourPorte = propriete === 'strokesIncludedInLayout' ? contour?.inLayout === true : propriete === 'strokeWeight' ? contour?.width === jeton : propriete === 'strokeAlign' ? contour?.align === 'outside' : cote ? contour?.width?.[cote] === jeton : false;
     assert.ok(perte || portable && egaux(valeurLue, attendu) || contourPorte, `${propriete} sans champ ni perte à ${chemin}/${slot.slot} (lu ${JSON.stringify(valeurLue)})`);
   });
 }
+
+for (const [mode, span] of [['ROW_AUTO_FLOW', 1], ['ROW_AUTO_FLOW', 2], ['MANUAL', 1]] as const) {
+  test(`le banc suit les cellules et l'ordre des quatre enfants de ${mode}, étendue ${span}`, async () => {
+    const doc = dessinerLaboratoire('contours');
+    const parent = calqueDe(doc, 'v');
+    parent.children = [];
+    Object.assign(parent.props, { layoutMode: 'GRID', gridItemsPositioning: mode, gridColumnCount: 2, gridRowCount: 3 });
+    for (const [i, nom] of ['Zeste', 'Ambre', 'Prune', 'Brume'].entries()) poserUnCalque(doc, 'v', {
+      id: `cellule-grille-${i}`, type: 'TEXT', name: nom,
+      props: { characters: nom, gridColumnAnchorIndex: i % 2, gridRowAnchorIndex: Math.floor(i / 2), gridColumnSpan: i === 3 ? span : 1, gridRowSpan: 1 },
+    });
+    const { contrat } = await exporterLeDocument(doc);
+    const vue: any = vueExacteDuVariant(contrat, contrat.variants.find((v: any) => v.nodeId === 'v'));
+    assert.deepEqual(vue.structure.children.map((c: any) => c.figmaLayer), ['Zeste', 'Ambre', 'Prune', 'Brume']);
+    const automatique = mode === 'ROW_AUTO_FLOW' && span === 1;
+    for (const child of vue.structure.children) {
+      assert.equal(Object.prototype.hasOwnProperty.call(child, 'columnStart'), !automatique);
+      assert.equal(Object.prototype.hasOwnProperty.call(child, 'rowStart'), !automatique);
+    }
+    assert.ok(!(contrat.meta.diagnostics ?? []).some((d: any) => d.figma?.property === 'gridItemsPositioning'));
+    const attendu = renduAttendu(doc, { variant: 'v' });
+    const lu = renduLu(contrat, 'v');
+    for (const nom of ['Zeste', 'Ambre', 'Prune', 'Brume']) {
+      assert.deepEqual((lu.calques[`${nom}#0`] as any).cellule, (attendu.calques[`${nom}#0`] as any).cellule);
+      assert.equal(Boolean((lu.calques[`${nom}#0`] as any).cellule), !automatique);
+    }
+  });
+}
+
+for (const included of [true, false]) test(`le banc mesure le retrait du contenu avec Included=${included}`, async () => {
+  const doc = dessinerLaboratoire('contours');
+  const parent = calqueDe(doc, 'v');
+  const couleur = doc.variables.find(v => v.resolvedType === 'COLOR')!;
+  const largeur = doc.variables.find(v => v.resolvedType === 'FLOAT')!;
+  const padding = { ...largeur, id: 'padding-exemple', key: 'cle-padding-exemple', name: 'Exemple/Padding', valuesByMode: Object.fromEntries(Object.keys(largeur.valuesByMode).map(mode => [mode, 20])) };
+  largeur.valuesByMode = Object.fromEntries(Object.keys(largeur.valuesByMode).map(mode => [mode, 1]));
+  doc.variables.push(padding);
+  Object.assign(parent.props, {
+    strokeAlign: 'INSIDE', strokesIncludedInLayout: included, strokeWeight: 1, paddingLeft: 20, paddingRight: 20,
+    strokes: [{ type: 'SOLID', boundVariables: { color: { type: 'VARIABLE_ALIAS', id: couleur.id } } }],
+    boundVariables: { strokeWeight: { type: 'VARIABLE_ALIAS', id: largeur.id }, paddingLeft: { type: 'VARIABLE_ALIAS', id: padding.id }, paddingRight: { type: 'VARIABLE_ALIAS', id: padding.id } },
+  });
+  const { contrat } = await exporterLeDocument(doc);
+  const attendu = renduAttendu(doc, { variant: 'v' });
+  const lu = renduLu(contrat, 'v');
+  assert.deepEqual(lu.calques['(racine)'].contours, attendu.calques['(racine)'].contours);
+  const retrait = (lu.calques['(racine)'].flux as any)?.retrait?.left;
+  assert.deepEqual(retrait, (attendu.calques['(racine)'].flux as any)?.retrait?.left);
+  assert.equal(retrait?.length, included ? 2 : 1);
+  const mesure = retrait.reduce((somme: number, ref: string) => somme + (ref.includes('exemple.padding') ? 20 : 1), 0);
+  assert.equal(mesure, included ? 21 : 20);
+  assert.equal(520 + 2 * mesure, included ? 562 : 560);
+});
+
+test('un ring intérieur compté reste hors du flux avec une perte localisée', async () => {
+  const doc = dessinerLaboratoire('contours');
+  const couleur = doc.variables.find(v => v.resolvedType === 'COLOR')!;
+  const largeur = doc.variables.find(v => v.resolvedType === 'FLOAT')!;
+  doc.variables.push({ ...couleur, id: 'couleur-ring', key: 'cle-couleur-ring', name: 'Exemple/Color/Primary/Filled/Focus/ring' });
+  Object.assign(calqueDe(doc, 'v').props, {
+    strokes: [{ type: 'SOLID', boundVariables: { color: { type: 'VARIABLE_ALIAS', id: 'couleur-ring' } } }],
+    strokeAlign: 'INSIDE', strokesIncludedInLayout: true,
+    boundVariables: { strokeWeight: { type: 'VARIABLE_ALIAS', id: largeur.id } },
+  });
+  const { contrat } = await exporterLeDocument(doc);
+  const variant = contrat.variants.find((v: any) => v.nodeId === 'v');
+  assert.equal(variant.strokes.ring.inLayout, undefined);
+  assert.ok(contrat.meta.diagnostics.some((d: any) => d.figma?.property === 'strokesIncludedInLayout' && d.contractPath === 'variants[0]'));
+  const attendu = renduAttendu(doc, { variant: 'v' });
+  const lu = renduLu(contrat, 'v');
+  attendu.calques = { '(racine)': attendu.calques['(racine)'] };
+  lu.calques = { '(racine)': lu.calques['(racine)'] };
+  assert.deepEqual(comparer(attendu, lu, contrat.meta.diagnostics), []);
+});
+
+for (const [initial, pose] of [[false, true], [true, true], [true, false]] as const) test(`la perte de ring au renvoi suit le changement Included ${initial} vers ${pose}`, async () => {
+  const doc = dessinerLaboratoire('contours');
+  const couleur = doc.variables.find(v => v.resolvedType === 'COLOR')!;
+  const largeur = doc.variables.find(v => v.resolvedType === 'FLOAT')!;
+  doc.variables.push({ ...couleur, id: 'ring-de-piece', key: 'cle-ring-de-piece', name: 'Piece/Color/Primary/Filled/Focus/ring' });
+  for (const id of ['cellule-0', 'cellule-1']) Object.assign(calqueDe(doc, id).props, {
+    strokes: [{ type: 'SOLID', boundVariables: { color: { type: 'VARIABLE_ALIAS', id: 'ring-de-piece' } } }],
+    individualStrokeWeights: false, strokeAlign: 'INSIDE', strokesIncludedInLayout: initial,
+    boundVariables: { strokeWeight: { type: 'VARIABLE_ALIAS', id: largeur.id } },
+  });
+  for (const instance of doc.noeuds.filter(n => n.main === 'cellule-0' || n.main === 'cellule-1')) echanger(doc, instance.id, 'cellule-0');
+  calqueDe(doc, 'pose').props.strokesIncludedInLayout = pose;
+  const { contrat } = await exporterLeDocument(doc);
+  const pertes = contrat.meta.diagnostics.filter((d: any) => d.figma?.property === 'strokesIncludedInLayout');
+  assert.equal(pertes.some((d: any) => d.contractPath === 'variants[0].pieces[0]'), !initial && pose);
+});

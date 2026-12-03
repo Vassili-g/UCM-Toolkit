@@ -285,6 +285,7 @@ export const CHAMPS = {
   "StringProp.default": "toujours",
   "StringProp.type": "toujours",
   "StrokeTokens.align": CONTOURS,
+  "StrokeTokens.inLayout": CONTOURS,
   "StrokeTokens.color": CONTOURS,
   "StrokeTokens.width": CONTOURS,
   "TextStyleDefinition.literals": "typographie",

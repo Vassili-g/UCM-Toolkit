@@ -66,6 +66,7 @@ function renduLuAvecOuvertes(contrat: any, variant: string, occurrence: Occurren
         couleur: s.color,
         largeur: typeof s.width === 'string' ? s.width : s.width ? elaguer(s.width) : undefined,
         alignement: s.align,
+        dansLaMiseEnPage: s.inLayout,
       }));
     const typographieDe = (chemin: string[]): Typographie | undefined => {
       const emploi = parChemin<any>(vue.typography, chemin)[0];
@@ -108,11 +109,17 @@ function renduLuAvecOuvertes(contrat: any, variant: string, occurrence: Occurren
         opacite: slot.opacity,
       };
     };
-    const fluxDe = (slot: any): Flux => ({
+    const fluxDe = (slot: any, chemin: string[]): Flux => ({
       // Le modèle ne dit la disposition que d'un conteneur qui range des enfants : un cadre sans enfant n'a pas d'axe à lire.
       disposition: (slot.children?.length ?? 0) > 0 ? slot.layout : undefined,
       gap: slot.gap,
       padding: { ...surChaqueCote<Cote>(slot.padding?.y, ['top', 'bottom']), ...surChaqueCote<Cote>(slot.padding?.x, ['left', 'right']) },
+      retrait: slot.layout ? Object.fromEntries((['top', 'right', 'bottom', 'left'] as const).map(cote => {
+        const axe = slot.padding?.[cote === 'top' || cote === 'bottom' ? 'y' : 'x'];
+        const padding = typeof axe === 'string' ? axe : axe?.[cote];
+        return [cote, [padding, ...contoursDe(chemin).filter(c => c.dansLaMiseEnPage)
+          .map(c => typeof c.largeur === 'string' ? c.largeur : c.largeur?.[cote])].filter((v): v is string => v !== undefined)];
+      })) : undefined,
       rayon: surChaqueCote<Coin>(slot.radius, COINS),
       justification: slot.justifyContent === 'flex-start' ? undefined : slot.justifyContent,
       alignement: slot.alignItems === 'flex-start' ? undefined : slot.alignItems,
@@ -155,11 +162,12 @@ function renduLuAvecOuvertes(contrat: any, variant: string, occurrence: Occurren
         visible: true,
         couleurs: couleursDe(slotPath),
         contours: contoursDe(slotPath),
+        cellule: { colonne: slot.columnStart, ligne: slot.rowStart, colonnes: slot.columnSpan, lignes: slot.rowSpan },
         texte: texteDe(slotPath, chemin),
         compose,
         icone: iconeDe(slotPath),
         boite: boiteDe(slot, estRacine && slot.sizing !== undefined),
-        flux: compose ? undefined : fluxDe(slot),
+        flux: compose ? undefined : fluxDe(slot, slotPath),
         typographie: typographieDe(slotPath),
         effets: effetsDe(slotPath),
         enfants: (slot.children ?? []).map((enfant: any, rang: number, freres: any[]) => `${enfant.figmaLayer ?? enfant.slot}#${freres.slice(0, rang).filter(f => (f.figmaLayer ?? f.slot) === (enfant.figmaLayer ?? enfant.slot)).length}`),

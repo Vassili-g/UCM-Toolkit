@@ -211,7 +211,7 @@ test('defaultRenderingSemantics publie le vocabulaire de rendu partagé', () => 
       icon: { kind: 'paint', cssProperties: ['color', 'fill'] },
       // Un stroke Figma se dessine hors du flux : le rendre en bordure CSS
       // élargirait la boîte et décalerait tout le contenu du composant.
-      border: { kind: 'stroke', cssProperties: ['box-shadow'] },
+      border: { kind: 'stroke', cssProperties: ['box-shadow', 'border-color', 'border-width'] },
       ring: {
         kind: 'stroke',
         cssProperties: ['outline-color', 'outline-width'],
@@ -229,7 +229,7 @@ test('la table de rendu du contrat, issue de celle du kit, garde ses octets', ()
     '{"roles":{"background":{"kind":"paint","cssProperties":["background-color"]},'
       + '"foreground":{"kind":"paint","cssProperties":["color","fill"]},'
       + '"icon":{"kind":"paint","cssProperties":["color","fill"]},'
-      + '"border":{"kind":"stroke","cssProperties":["box-shadow"]},'
+      + '"border":{"kind":"stroke","cssProperties":["box-shadow","border-color","border-width"]},'
       + '"ring":{"kind":"stroke","cssProperties":["outline-color","outline-width"],"fallback":"box-shadow"}}}',
   );
 });
