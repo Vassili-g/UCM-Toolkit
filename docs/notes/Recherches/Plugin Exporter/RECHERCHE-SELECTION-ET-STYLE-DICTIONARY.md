@@ -55,13 +55,15 @@ sert d'argumentaire pour garder `tokens.json` comme fichier livré.
 | Q1. Forme de la bascule de l'Exporter | Reprendre le composant d'Architect, déplacé dans le socle |
 | Q2. Taille de la fenêtre par mode | Une seule taille pour les deux modes |
 | Q3. Thème sombre forcé dans l'Exporter | Oui |
-| Q4. Où ranger le choix des collections et des modes | Sur le poste, par repository, et l'extension `com.ucm.selection` dans le fichier |
+| Q4. Où ranger le choix des collections et des modes | Répondue : dans le plugin, par le designer, rangé sur le poste par repository (D1) |
 | Q5. Choix du mode de base d'une collection | Non dans la première version |
-| Q6. Choix par groupe ou par variable | Non |
+| Q6. Choix par groupe ou par variable | Non, sauf si la liste d'exclusion du consommateur nomme des groupes |
 | Q7. Variables masquées de la publication | Exportées, comme aujourd'hui |
-| Q8. Où vit la conversion Style Dictionary | Kit et CLI |
-| Q9. Version de Style Dictionary visée | 5.7 et suivantes, puis 4 par une option si le consommateur l'exige |
-| Q10. Reproduire l'arborescence de l'exporteur Supernova | Non, sauf si la configuration du consommateur l'exige |
+| Q8. Où vit la conversion Style Dictionary | Répondue : chez le consommateur, lot 8 retiré (D7) |
+| Q9. Version de Style Dictionary visée | Sans objet après D7 |
+| Q10. Reproduire l'arborescence de l'exporteur Supernova | Répondue : non (D7) |
+| Q11. Chaîne d'alias qui traverse deux axes | Attendre un fichier réel qui en a besoin |
+| Q12. Échelle de l'opacité d'un alias dans Architect | Transmettre à la piste qui travaille sur Architect |
 
 ## 1. La bascule entre Composant et Tokens
 
@@ -460,20 +462,7 @@ collections le dira.
 thème de Figma.
 Recommandation : (a), pour suivre la règle des plugins sombres.
 
-**Q4. Où ranger le choix des collections et des modes.**
-(a) Sur le poste (`figma.clientStorage`), par repository, en rangeant ce qui est
-écarté : une nouvelle collection est donc exportée. (b) Dans `ucm.config.json`
-du repository, que le plugin lit déjà au test de connexion ; le plugin ne
-l'écrit pas, et un développeur le modifie par une demande. (c) Dans les données
-du document Figma.
-Recommandation : (a), avec `com.ucm.selection` dans le fichier, qui montre le
-choix dans le diff de chaque demande. (c) contredit l'invariant
-« L'analyse et la publication ne modifient jamais le document Figma ». Un plugin
-publié ne lit pas la clé du fichier (`figma.fileKey` est réservé aux plugins
-privés, [documentation de l'API][figma-filekey]) : un choix rangé par fichier
-n'a pas de clé fiable, d'où le rangement par repository. (b) devient utile si
-plusieurs designers exportent vers le même repository et doivent partager le
-choix.
+Q4, Q8, Q9 et Q10 ont reçu leur réponse, écrite à la fin de cette section.
 
 **Q5. Le choix du mode de base.**
 (a) Le mode par défaut de Figma reste la base. (b) Le designer choisit le mode
@@ -484,32 +473,36 @@ différents du même document. Changer le mode par défaut dans Figma est un ges
 du designer, à confirmer par le mainteneur avant de l'écrire dans un message.
 
 **Q6. Le choix par groupe ou par variable.**
-Recommandation : non. Supernova ne le documente pas, et un groupe écarté
-rouvre la question des alias à l'intérieur d'une collection.
+Recommandation : non, en attendant la liste des éléments à exclure que le
+développeur de la chaîne doit fournir. Si cette liste nomme des groupes de
+variables et pas seulement des collections, la question se rouvre. Un groupe
+écarté se résoudrait alors par la règle D2, comme une collection.
 
 **Q7. Les variables masquées de la publication (`hiddenFromPublishing`).**
 (a) Exportées, comme aujourd'hui. (b) Écartées par défaut.
-Recommandation : (a). Une primitive masquée de la bibliothèque reste la cible
-des alias du thème, et l'écarter produirait des `null`.
+Recommandation : (a). Avec D2, une variable masquée qu'on écarte ne produit
+plus de `null`, mais l'écarter d'office retirerait au designer un choix qu'il
+fait déjà par collection.
 
-**Q8. Où vit la conversion Style Dictionary.**
-Recommandation : l'option B de la section 4.5. À confirmer : une commande de la
-CLI qui ne lit que le format, sans l'architecture UCM, est compatible avec la
-règle « seul l'Exporter est agnostique ».
+**Q11. Une chaîne d'alias qui traverse deux axes.**
+Un token qui dépend à la fois d'une marque et d'un breakpoint demande une
+combinaison de modes que l'export ne produit pas (D5). (a) Attendre un fichier
+réel qui en a besoin. (b) Ajouter une étape de combinaison à la CLI.
+Recommandation : (a). Le fichier mesuré n'a aucune chaîne de ce genre.
 
-**Q9. La version de Style Dictionary visée.**
-(a) 5.7 et suivantes seulement. (b) Aussi la 4, par une option qui écrit des
-chaînes. (c) Aussi la 3.
-Recommandation : (a), puis (b) si le build du consommateur est en 4. La 3
-demande d'autres clés et d'autres références, pour une version que la
-documentation officielle classe ancienne.
+**Q12. L'échelle de l'opacité d'un alias de couleur dans UCM Architect.**
+Architect lit `{ color, opacity }` avec une opacité de 0 à 1, alors que Figma
+la donne de 0 à 100 ; d'autres lecteurs d'Architect et de Palettes ne voient
+pas cet alias. (a) Un lot à part après P23. (b) Le transmettre à la piste qui
+travaille sur Architect.
+Recommandation : (b), avec la fonction `aliasAvecOpacite` du socle comme
+unique lecture de la forme.
 
-**Q10. Reproduire l'arborescence de l'exporteur Supernova.**
-(a) Non : la commande écrit sa propre arborescence (section 4.4), et le
-consommateur change ses `source`. (b) Oui : un fichier par type, en `value`.
-Recommandation : (a), après lecture de la configuration Style Dictionary du
-consommateur et des réglages de son exporteur Supernova. Si cette configuration
-dépend de l'arborescence Supernova à plusieurs endroits, (b) se rediscute.
+Réponses reçues. Q4 : le designer choisit les collections dans le plugin, le
+choix est rangé sur le poste par repository, et `com.ucm.selection` le montre
+dans le diff (D1). Q8, Q9 et Q10 : la conversion reste chez le consommateur,
+l'Exporter et la CLI ne reproduisent pas son format intermédiaire, et le lot 8
+est retiré (D7).
 
 ## Questions au développeur de la chaîne Jenkins
 
