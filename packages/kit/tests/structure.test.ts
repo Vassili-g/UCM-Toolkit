@@ -49,6 +49,10 @@ test('la structure par étapes conserve les questions de valeurs vides avant les
         aRelire: { axes: { mode: 'Dark' }, regle: 'Un composant UCM vise le thème, pas une primitive à segment de mode.', avant: 'brand-secondary' },
       },
     },
+    ...(['Style', 'State'] as const).map((propriete) => ({
+      id: `C63:Button:propriete-par-defaut:${propriete}`, code: 'C63', type: 'info', famille: 'variants', variants: [], layers: [],
+      faits: { genre: 'propriete-par-defaut', propriete, valeur: propriete === 'Style' ? 'contained' : 'default' },
+    })),
   ];
   const epuiser = () => {
     const calcul = controlerLaStructureParEtapes(r, c);

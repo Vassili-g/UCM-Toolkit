@@ -9,7 +9,7 @@ import type { Constat, Correction, Question } from './constat.js';
 import { controlerLesLibrariesAnciennesParEtapes } from './ancienneLibrary.js';
 import { lesJumelles, lesPrefixes, lireLeSens, modesDuTheme, type SensLu } from './integrite.js';
 import { controlerLesModes } from './theme.js';
-import { estLaFamilleCouleur, segmentDAxe, tailleReconnue, tokensDuComposantParEtapes, type TokenDuComposant } from './nommage.js';
+import { constatDuComposant, estLaFamilleCouleur, segmentDAxe, tailleReconnue, tokensDuComposantParEtapes, type TokenDuComposant } from './nommage.js';
 import type { ReleveDeComposant } from './releve.js';
 import { estDistante, libraryDuToken } from './remplacantDAlias.js';
 
@@ -26,7 +26,29 @@ export function* controlerLaStructureParEtapes(releve: ReleveDeComposant, catalo
   const vides = yield* controlerLesValeursVides(releve, catalogue);
   const contournements = yield* controlerLesContournements(releve, catalogue);
   const anciennes = yield* controlerLesLibrariesAnciennesParEtapes(releve, catalogue);
-  return [...vides, ...contournements, ...anciennes];
+  return [...vides, ...contournements, ...anciennes, ...controlerLesProprietesParDefaut(releve)];
+}
+
+/** Le nom que Figma donne à une propriété de variant créée sans nom (`Property 1`). */
+const NOM_PAR_DEFAUT_DE_FIGMA = /^property\s*\d+$/i;
+
+/**
+ * Une propriété de variant à une seule valeur, ou qui garde le nom par défaut de Figma, est une information sans correction (P36,
+ * case 14). Le designer choisit de la retirer, de la renommer ou de lui ajouter des valeurs.
+ */
+function controlerLesProprietesParDefaut(releve: ReleveDeComposant): Constat[] {
+  const constats: Constat[] = [];
+  for (const propriete of releve.proprietes) {
+    if (propriete.type !== 'VARIANT') continue;
+    const valeurs = propriete.valeurs ?? [];
+    const nomParDefaut = NOM_PAR_DEFAUT_DE_FIGMA.test(propriete.nom.trim());
+    if (valeurs.length !== 1 && !nomParDefaut) continue;
+    constats.push(constatDuComposant('C63', 'variants', 'info', `${releve.jeu.cle}:propriete-par-defaut:${propriete.nom}`, {
+      genre: 'propriete-par-defaut', propriete: propriete.nom,
+      ...(valeurs.length === 1 ? { valeur: valeurs[0] } : {}), ...(nomParDefaut ? { nomParDefaut: 1 } : {}),
+    }));
+  }
+  return constats;
 }
 
 /** Les contrôles qui ne lisent que le catalogue : scopes, échelles et alias de mode. Le mode Tokens les lance sans composant. */
