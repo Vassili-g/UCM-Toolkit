@@ -129,27 +129,28 @@
     <ol class="legende">
       <li><b class="num">1</b><span>Les puces de filtre d'Architect, en petit, sous la bande. Le survol de la bande dit à quel fichier le plugin compare.</span></li>
       <li><b class="num">2</b><span>Le nom de la collection en petit titre gris, et son nombre de changements.</span></li>
-      <li><b class="num">3</b><span>Une ligne de 22 px par variable. Le signe dit la nature : point gris modifiée, plus vert nouvelle, moins rouge retirée.</span></li>
+      <li><b class="num">3</b><span>Une ligne de 22 px par variable. Le signe dit la nature : point gris modifiée, flèche renommée, plus vert nouvelle, moins rouge retirée.</span></li>
       <li><b class="num">4</b><span>Une couleur se lit en deux pastilles, l'ancienne estompée. La valeur exacte paraît au survol.</span></li>
       <li><b class="num">5</b><span>Un mode est nommé en abrégé quand la valeur change dans ce mode seul.</span></li>
       <li><b class="num">6</b><span>Une référence changée se lit en deux noms d'alias, chacun avec sa pastille.</span></li>
       <li><b class="num">7</b><span>Une collection décochée tient en une ligne.</span></li>
+      <li><b class="num">8</b><span>Une variable renommée : flèche grise, le segment qui change barré en rouge puis écrit en vert. Le plugin la reconnaît par son identifiant Figma (Q9). Sa valeur paraît seulement si elle change aussi.</span></li>
     </ol>
   </div>
   <div class="colonne">
     <h3>Filtre Retirées</h3>
     <div class="cadre" id="q5-retirees"></div>
     <ol class="legende">
-      <li><b class="num">8</b><span>La puce active.</span></li>
-      <li><b class="num">9</b><span>Un token retiré qu'un contrat du repository cite porte l'icône « À vérifier » au bout de sa ligne. Le survol nomme le contrat (lot 7, Q11).</span></li>
+      <li><b class="num">9</b><span>La puce active.</span></li>
+      <li><b class="num">10</b><span>Un token retiré qu'un contrat du repository cite porte l'icône « À vérifier » au bout de sa ligne. Le survol nomme le contrat (lot 7, Q11).</span></li>
     </ol>
   </div>
   <div class="colonne">
     <h3>Rien à publier</h3>
     <div class="cadre" id="q5-identique"></div>
     <ol class="legende">
-      <li><b class="num">10</b><span>Le fichier publié est déjà celui du repository : la bande le dit en vert, sans chevron.</span></li>
-      <li><b class="num">11</b><span>Le bouton Publier se grise jusqu'au prochain changement.</span></li>
+      <li><b class="num">11</b><span>Le fichier publié est déjà celui du repository : la bande le dit en vert, sans chevron.</span></li>
+      <li><b class="num">12</b><span>Le bouton Publier se grise jusqu'au prochain changement.</span></li>
     </ol>
   </div>
 </div>
@@ -311,8 +312,8 @@ const STYLES_PROPOSES = `
 
   /* La liste compacte de la section 3. */
   .chg-liste { display: grid; padding: 4px 2px 0; }
-  .chg-liste .sommaire-elements { gap: 4px; margin: 0 0 6px; }
-  .chg-liste .puce-element { height: 22px; padding: 0 8px; font-size: 11px; }
+  .chg-liste .sommaire-elements { flex-wrap: nowrap; gap: 3px; margin: 0 0 6px; }
+  .chg-liste .puce-element { gap: 4px; height: 22px; padding: 0 6px; font-size: 11px; white-space: nowrap; }
   .chg-liste .puce-element .nombre { font-size: 11px; }
   .chg-collection { margin: 8px 0 2px; color: var(--texte-second); font-size: 10px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
   .chg-rang { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto auto; align-items: center; gap: 6px; height: 22px; }
@@ -567,6 +568,7 @@ const valeur = (v) => {
 
 /** Une ligne : `[nature, chemin, avant, après, mode, extra]` ; nature vaut m, n ou r. */
 function rang([nature, texte, avant, apres, mode, extra = ''], repere) {
+  if (nature === 'k') return renomme([texte, avant, apres, mode], repere);
   const classes = { m: ['modifie', '•', ''], n: ['nouveau', '+', 'seg-nouveau'], r: ['retire', '−', 'seg-ancien'] }[nature];
   const valeurs = nature === 'm' ? `<span class="avant">${valeur(avant)}</span><span class="fleche">→</span>${valeur(apres)}`
     : nature === 'n' ? valeur(apres) : `<span class="avant">${valeur(avant)}</span>`;
@@ -577,13 +579,27 @@ function rang([nature, texte, avant, apres, mode, extra = ''], repere) {
   </div>`;
 }
 
+/** Une variable renommée : le préfixe commun une fois, l'ancien segment barré, le nouveau en vert. */
+function renomme([ancien, nouveau, valeurs, mode], repere) {
+  const a = ancien.split('/'), b = nouveau.split('/');
+  let commun = 0;
+  while (commun < Math.min(a.length, b.length) - 1 && a[commun] === b[commun]) commun += 1;
+  const prefixe = a.slice(0, commun).map((segment) => `${segment}/`).join('');
+  return `<div class="chg-rang chg-renomme"${attribut(repere)}>
+    <span class="chg-signe">→</span>
+    <span class="ch"><span class="ch-groupe">${prefixe}</span><span class="seg-ancien">${a.slice(commun).join('/')}</span> <span class="ch-groupe">→</span> <span class="seg-nouveau">${b.slice(commun).join('/')}</span></span>
+    <span>${mode ? `<span class="chg-mode">${mode}</span>` : ''}</span>
+    <span class="chg-val">${valeurs ?? ''}</span>
+  </div>`;
+}
+
 const collectionDecochee = (nom, nombre, repere) => `<div class="chg-rang chg-retire"${attribut(repere)}>
     <span class="chg-signe">−</span><span class="ch"><span class="ch-variable seg-ancien">${nom}</span></span>
     <span></span><span class="chg-resume">${nombre} variables, collection décochée</span>
   </div>`;
 
 function puces(actif, repere, repereActif) {
-  const liste = [['tout', 'Tout', 63], ['m', 'Modifiées', 14], ['n', 'Nouvelles', 3], ['r', 'Retirées', 46]];
+  const liste = [['tout', 'Tout', 64], ['m', 'Modifiées', 14], ['k', 'Renommées', 1], ['n', 'Nouvelles', 3], ['r', 'Retirées', 46]];
   return `<div class="sommaire-elements" role="group" aria-label="Nature des changements"${attribut(repere)}>${liste.map(([cle, libelle, nombre]) =>
     `<button type="button" class="puce-element${cle === actif ? ' actif' : ''}" aria-pressed="${cle === actif}"${cle === actif ? attribut(repereActif) : ''}><span>${libelle}</span><span class="nombre">${nombre}</span></button>`).join('')}</div>`;
 }
@@ -610,6 +626,7 @@ const THEME = [
   ['m', 'text/subtle', '@gray/400#9CA3AF', '@slate/400#94A3B8'],
   ['m', 'border/subtle', '#E5E7EB', '#E2E8F0', 'Light'],
   ['m', 'border/strong', '#D1D5DB', '#CBD5E1'],
+  ['k', 'border/default', 'border/base'],
   ['n', 'focus/ring', '', '@blue/500#3B82F6'],
   ['n', 'focus/ring-offset', '', '2'],
   ['r', 'chart/legacy', '#A3A3A3'],
@@ -626,11 +643,11 @@ const COMPONENTS = [
   ['n', 'badge/padding-x', '', '6'],
   ['r', 'card/shadow-blur', '12', '', '', CITE],
 ];
-const REPERES_THEME = { 0: '4', 1: '', 2: '6', 6: '3' };
+const REPERES_THEME = { 0: '4', 2: '6', 6: '8', 7: '3' };
 
 ecran('architect', application('tokens', `<div class="page-ex">
-    ${bandeOuverte(63, `${puces('tout', '1')}
-      ${titreCollection('theme', 9, '2')}
+    ${bandeOuverte(64, `${puces('tout', '1')}
+      ${titreCollection('theme', 10, '2')}
       ${THEME.map((ligne, n) => rang(ligne.map((v) => (v === 'Dark' ? 'Dark' : v)), REPERES_THEME[n])).join('')}
       ${titreCollection('layout', 1)}
       ${rang(LAYOUT[0], '5')}
@@ -641,24 +658,24 @@ ecran('architect', application('tokens', `<div class="page-ex">
   </div>`, { pied: piedPublication({ quoi: '368 variables · 4 collections' }) }), 'q5-tout', { voir: '.section-element' });
 
 ecran('architect', application('tokens', `<div class="page-ex">
-    ${bandeOuverte(63, `${puces('r', undefined, '8')}
+    ${bandeOuverte(64, `${puces('r', undefined, '9')}
       ${titreCollection('theme', 1)}
-      ${rang(THEME[8])}
+      ${rang(THEME[9])}
       ${titreCollection('components', 1)}
-      ${rang(COMPONENTS[8], '9')}
+      ${rang(COMPONENTS[8], '10')}
       ${collectionDecochee('brands', 44)}`)}
     ${cartesTokens({ brands: false })}
   </div>`, { pied: piedPublication({ quoi: '368 variables · 4 collections' }) }), 'q5-retirees', { voir: '.section-element' });
 
 ecran('architect', application('tokens', `<div class="page-ex">
     <div class="section-element">
-      <div class="bande-element tenue"${attribut('10')}>
+      <div class="bande-element tenue"${attribut('11')}>
         <span class="signe signe-24">${ICONE.tenu}</span>
         <span class="titre">Aucun changement depuis la dernière publication</span>
       </div>
     </div>
     ${cartesTokens()}
-  </div>`, { pied: piedPublication({ quoi: 'Rien de nouveau à publier', desactive: true, repere: '11' }) }), 'q5-identique');
+  </div>`, { pied: piedPublication({ quoi: 'Rien de nouveau à publier', desactive: true, repere: '12' }) }), 'q5-identique');
 
 /* ---------- Mode Composant ---------- */
 ecran('architect', application('composant', `<div class="vc-vide" data-repere="1"><div>${LOSANGE}<p>Sélectionnez un composant ou un component set dans Figma.</p></div></div>`,
