@@ -84,10 +84,12 @@ export interface RenduDeCalque {
   typographie?: Typographie;
   /** Les noms Figma des styles d'effet appliqués. */
   effets?: string[];
+  /** Noms et rangs des enfants directs, dans l'ordre du flux et de l'empilement. */
+  enfants?: string[];
 }
 
 /** Les champs que le comparateur lit, dans cet ordre. */
-export const CHAMPS_DE_RENDU = ['visible', 'couleurs', 'contours', 'texte', 'compose', 'icone', 'boite', 'flux', 'typographie', 'effets'] as const;
+export const CHAMPS_DE_RENDU = ['visible', 'couleurs', 'contours', 'texte', 'compose', 'icone', 'boite', 'flux', 'typographie', 'effets', 'enfants'] as const;
 export type ChampDeRendu = (typeof CHAMPS_DE_RENDU)[number];
 
 /** Les deux seules causes pour lesquelles une occurrence reste sans rendu (§2.12, étapes 4 et 6 de la forme du contrat 15.0). */

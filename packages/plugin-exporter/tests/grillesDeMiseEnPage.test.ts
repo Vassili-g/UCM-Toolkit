@@ -133,6 +133,6 @@ test('les sous-champs des grilles ne se rendent pas seuls, sans retirer les prop
     assert.equal(entree?.classe, 'sans-objet');
     assert.match(entree?.raison ?? '', /enfant contraint/);
   }
-  const voisins = ['layoutGrids', 'gridStyleId', 'gridAutoTracks', 'gridItemsPositioning', 'counterAxisAlignContent', 'constrainProportions', 'targetAspectRatio'];
+  const voisins = ['layoutGrids', 'gridStyleId', 'gridAutoTracks', 'gridItemsPositioning', 'counterAxisAlignContent', 'targetAspectRatio'];
   for (const propriete of voisins) assert.ok(TABLE.some((e) => e.classe === 'perte' && e.proprietes !== '*' && e.proprietes.includes(propriete)), propriete);
 });

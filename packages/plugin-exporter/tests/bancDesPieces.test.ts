@@ -237,7 +237,10 @@ test('le comparateur voit un layer manquant, un espacement changé et un texte c
 
   const sansAnneau = structuredClone(contrat);
   structure(sansAnneau).children = structure(sansAnneau).children.filter((s: { figmaLayer: string }) => s.figmaLayer !== 'Ring');
-  assert.deepEqual(comparer(attendu, renduLu(sansAnneau, variant), []), [{ variant, identite: 'Ring#0', champ: 'calque', attendu: 'présent', lu: 'absent', normatif: true }]);
+  assert.deepEqual(comparer(attendu, renduLu(sansAnneau, variant), []), [
+    { variant, identite: '(racine)', champ: 'enfants', attendu: attendu.calques['(racine)'].enfants, lu: attendu.calques['(racine)'].enfants!.filter(nom => nom !== 'Ring#0'), normatif: true },
+    { variant, identite: 'Ring#0', champ: 'calque', attendu: 'présent', lu: 'absent', normatif: true },
+  ]);
 
   const autreGap = structuredClone(contrat);
   structure(autreGap).gap = '{components.compose.size.small.padding-x}';

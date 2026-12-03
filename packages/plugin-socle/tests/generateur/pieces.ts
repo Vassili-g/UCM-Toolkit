@@ -18,7 +18,6 @@ interface Options {
 }
 
 const TAILLES_DU_GRAND_JEU = ['Small', 'Medium', 'Large'];
-// Pas de valeur Disabled : l'axe d'états la publie en prop `disabled`, que le point 6 du kit refuse dans une pièce (défaut de 10.4a rendu au kit).
 const ETATS_DU_GRAND_JEU = ['Default', 'Hover', 'Pressed', 'Focus', 'Selected'];
 const TONS_DU_GRAND_JEU = ['Neutral', 'Info', 'Warn', 'Alert', 'Ok', 'Brand'];
 
@@ -92,7 +91,7 @@ export function genererComposantAPieces(graine: number, spec: Spec, options: Opt
     const id = `piece-pose-${variant}`;
     const instance = instancier(doc, { id, parent: variant, maitre: variantes[0].id, name: '.Cellule', props: { isExposedInstance: famille === 'exposition' } });
     if (famille === 'exposition') {
-      instancier(doc, { id: `${id}-bis`, parent: variant, maitre: variantes[0].id, name: '.Cellule', props: { isExposedInstance: true } });
+      instancier(doc, { id: `${id}-seconde`, parent: variant, maitre: variantes[0].id, name: '.Cellule', props: { isExposedInstance: true } });
     }
     if (famille === 'echanges') poserUnePropriete(doc, id, 'Glyphe#73:0', 'signe-b');
     if (famille === 'slot' && maitreImbrique) instancier(doc, { id: `${id}-contenu`, parent: idDeCopie(id, `${variantes[0].id}-slot`), maitre: maitreImbrique, name: '.Puce' });

@@ -30,6 +30,8 @@ const memeChemin = (a: readonly string[], b: readonly string[]) => cleDeChemin(a
 export interface OptionsDeLecture {
   /** Un slot `piece` reste une feuille nommée par sa pièce : seule une occurrence, interrogée à part, ouvre la pièce. */
   piecesEnFeuilles?: boolean;
+  valeurs?: Record<string, string | boolean>;
+  echantillon?: boolean;
 }
 
 type Ouvertes = Map<string, { rendu: RenduNormalise; nodeId: string }>;
@@ -85,7 +87,7 @@ function renduLuAvecOuvertes(contrat: any, variant: string, occurrence: Occurren
         .map((definition: any) => definition.prop));
       if (cles.size !== 1) return undefined;
       const [cle] = [...cles] as string[];
-      const valeur = echantillon?.args?.[cle] ?? echantillonDeLaVariante?.args?.[cle];
+      const valeur = resolution.values?.[cle] ?? echantillon?.args?.[cle] ?? echantillonDeLaVariante?.args?.[cle];
       return typeof valeur === 'string' ? valeur : undefined;
     };
     const texteDe = (chemin: string[], cheminDesNoms: string[]): string | undefined =>
@@ -160,6 +162,7 @@ function renduLuAvecOuvertes(contrat: any, variant: string, occurrence: Occurren
         flux: compose ? undefined : fluxDe(slot),
         typographie: typographieDe(slotPath),
         effets: effetsDe(slotPath),
+        enfants: (slot.children ?? []).map((enfant: any, rang: number, freres: any[]) => `${enfant.figmaLayer ?? enfant.slot}#${freres.slice(0, rang).filter(f => (f.figmaLayer ?? f.slot) === (enfant.figmaLayer ?? enfant.slot)).length}`),
       }) as RenduDeCalque;
       const vus = new Map<string, number>();
       for (const enfant of slot.children ?? []) visiter(enfant, [...slotPath, enfant.slot], [...chemin, nomAvecRang(enfant.figmaLayer ?? enfant.slot, vus)], false, collecteSeule || masque);
@@ -168,13 +171,14 @@ function renduLuAvecOuvertes(contrat: any, variant: string, occurrence: Occurren
     return { variant, calques, cheminDuContrat, adresses };
   };
   const echantillon = typeof donnee.sample === 'string' ? contrat.samples?.[donnee.sample] : donnee.sample;
+  const valeurs = options.echantillon ? { ...echantillon?.args, ...options.valeurs } : options.valeurs;
   const racine = `variants[${contrat.variants.indexOf(donnee)}]`;
-  const rendu = lire(resoudreVueDuVariant(contrat, donnee), echantillon, racine, []);
+  const rendu = lire(resoudreVueDuVariant(contrat, donnee, { valeurs }), echantillon, racine, []);
   if (!occurrence) return rendu;
   const trouve = occurrences.get(identiteDe(occurrence.adresse));
   if (!trouve) throw new Error(`occurrence absente du contrat : ${identiteDe(occurrence.adresse)}`);
   if (occurrence.etat === undefined && !Object.keys(occurrence.coordonnees ?? {}).length) return trouve.rendu;
   occurrences.clear();
-  lire(resoudreVueDuVariant(contrat, donnee, { occurrences: { [trouve.nodeId]: { coordonnees: occurrence.coordonnees, etat: occurrence.etat } } }), echantillon, racine, []);
+  lire(resoudreVueDuVariant(contrat, donnee, { valeurs, occurrences: { [trouve.nodeId]: { coordonnees: occurrence.coordonnees, etat: occurrence.etat } } }), echantillon, racine, []);
   return occurrences.get(identiteDe(occurrence.adresse))!.rendu;
 }

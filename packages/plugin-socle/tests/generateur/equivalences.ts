@@ -11,13 +11,16 @@
  */
 import { calqueDe } from './capacites';
 import type { DocumentGenere, Noeud } from './types';
+import type { Flux } from './rendu';
 
-/** Les trois décisions de projection que le modèle de vérité demande à cette liste. */
+/** Les quatre décisions de projection que le modèle de vérité demande à cette liste. */
 export interface Projection {
   /** Une instance entre dans la vue même sans information : le contrat la publie comme un slot facultatif. */
   instanceEnSlotFacultatif(n: Noeud): boolean;
   /** Le gap d'un conteneur se publie à partir de deux enfants ; celui de la racine se publie toujours. */
   gapDUnSeulEnfant(enfants: number, estRacine: boolean): boolean;
+  /** La disposition obligatoire de la racine se replie sur une rangée sans auto layout. */
+  dispositionSansAutoLayout(enfants: number, estRacine: boolean): Flux['disposition'];
   /** Une variante se nomme `Axe=Valeur` : le composant posé porte le nom de son jeu. */
   nomDuJeuPourUneVariante(doc: DocumentGenere, maitre: string): string;
 }
@@ -25,6 +28,7 @@ export interface Projection {
 export const PROJECTION: Projection = {
   instanceEnSlotFacultatif: (n) => n.type === 'INSTANCE',
   gapDUnSeulEnfant: (enfants, estRacine) => estRacine || enfants > 1,
+  dispositionSansAutoLayout: (enfants, estRacine) => estRacine && enfants > 0 ? 'flex-row' : undefined,
   nomDuJeuPourUneVariante: (doc, maitre) => {
     const variante = calqueDe(doc, maitre);
     const jeu = variante.parent ? doc.noeuds.find((n) => n.id === variante.parent) : undefined;
@@ -40,6 +44,11 @@ export interface Equivalence {
 }
 
 export const EQUIVALENCES: readonly Equivalence[] = [
+  {
+    cle: 'dispositionSansAutoLayout',
+    enonce: 'La disposition obligatoire de la racine sans auto layout se replie sur flex-row.',
+    fondement: 'docs/format/FORMAT.md, « Propriétés non portables » (« structure.layout reste obligatoire, et flex-row en est le repli »)',
+  },
   {
     cle: 'instanceEnSlotFacultatif',
     enonce: 'Une instance sans information propre reste dans la vue : le contrat la publie comme un slot facultatif.',

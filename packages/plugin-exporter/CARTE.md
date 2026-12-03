@@ -11,6 +11,15 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 - tests/ : tests du paquet
 - tests/loiDuVocabulaire.test.ts : textes des commandes, de la publication et de l’interface, jugés par l’aide commune du socle
 - tests/aides/constatsDuDessin.ts : constats indépendants du JSON pour les identifiants, props exposées, modes, slots remplis, échanges et pertes de contour ; `lois.ts` les transmet au parcours de `aides/banc.ts`
+- tests/aides/qualiteDesProps.ts : définitions des propriétés du dessin et rendu des arguments publics
+- tests/aides/elisionDuBanc.ts : conservation de l'entrée et du rendu après l'élision interruptible
+- tests/aides/echantillonsEtEtats.ts : comparaison des échantillons et des modèles d'états au dessin
+- tests/couvertureEnActe.test.ts : propriétés isolables sur un calque d'hôte, d'occurrence et de variante non posée ; routage des relations et des limites restantes
+- tests/qualiteDesProps.test.ts : définitions et arguments des constructions du StressTest
+- tests/factorisationDuBanc.test.ts : mutations des catalogues et factorisation du StressTest
+- tests/elisionDuBanc.test.ts : rendu du StressTest après élision
+- tests/ordreDesEnfants.test.ts : permutation de frères de noms différents
+- tests/echantillonsEtEtatsDuBanc.test.ts : échantillons et états du StressTest, mutations du modèle d'états
 - tests/aides/temoinsDesMutations.ts : dessins inventés et contrats manuscrits depuis les fabriques du kit, pour les dix mutations d'autorité dessin de `constatsDuDessin.test.ts`
 - tests/aides/cacheDesForges.ts : relevé des options de cache des demandes ouvertes
 - tests/aides/nodesLitteraux.ts : liaisons, résolveur et composants littéraux des tests d'extraction

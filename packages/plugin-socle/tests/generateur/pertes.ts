@@ -58,7 +58,7 @@ const CAS_DE_L_APPARIEMENT: readonly PertePrevue[] = [
   { cle: 'exposition-partielle', cas: 'une instance est exposée dans une partie des variants seulement', fondement: '§2.11', porte: 'propriete', champs: [], proprietes: [], motif: /partie des variants|expos[ée]e? dans/i },
   { cle: 'echange-vers-une-piece', cas: 'un INSTANCE_SWAP exposé peut désigner une pièce par une valeur préférée', fondement: '§2.11', porte: 'propriete', champs: [], proprietes: [], motif: /valeur pr[ée]f[ée]r[ée]e|INSTANCE_SWAP/i },
   { cle: 'source-relative', cas: 'la source d’une propriété exposée change de chemin selon le variant, ou sa cible ne peut pas être lue', fondement: '§2.11', porte: 'propriete', champs: [], proprietes: [], motif: /source/i },
-  { cle: 'slot-rempli', cas: 'l’hôte remplit un SLOT de pièce', fondement: '§2.11', porte: 'renvoi', champs: ['calque', 'texte', 'compose'], proprietes: [], motif: /slot/i },
+  { cle: 'slot-rempli', cas: 'l’hôte remplit un SLOT de pièce', fondement: '§2.11', porte: 'renvoi', champs: ['calque', 'texte', 'compose', 'enfants'], proprietes: [], motif: /slot/i },
   { cle: 'echange-non-nomme', cas: 'un INSTANCE_SWAP non exposé ne se nomme pas', fondement: '§2.11', porte: 'renvoi', champs: ['compose'], proprietes: [], motif: /ne se nomme pas|INSTANCE_SWAP/i },
   { cle: 'surcharge-de-peinture-de-dependance', cas: 'une surcharge de peinture dans une dépendance n’est pas celle d’une icône', fondement: '§2.11', porte: 'slot', champs: ['couleurs'], proprietes: [], motif: /composant référencé.*(?:stroke modifié|couleur sans variable)/i },
 ];

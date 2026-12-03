@@ -131,6 +131,7 @@ const FIELD_LABELS: Record<string, string> = {
   constraints: 'Constraints',
   layoutGrids: 'Layout grid',
   vectorPaths: 'text on path',
+  textPathStartData: 'text path start',
   transformModifiers: 'répétition linéaire ou radiale',
   cornerSmoothing: 'corner smoothing',
   transform3d: '3D transform',
@@ -295,6 +296,11 @@ function inapplicableReason(
  */
 export function espacementSansEffet(noeud: SceneNode, champ: string): boolean {
   return inapplicableReason(noeud, [[champ]]) !== null;
+}
+
+/** Vrai si Figma répartit automatiquement les lignes d'un flux avec retour à la ligne. */
+export function espacementDesLignesAutomatique(noeud: SceneNode): boolean {
+  return inapplicableReason(noeud, BINDING_PATTERNS.rowGap) === 'rows-space-between';
 }
 
 /**
@@ -541,6 +547,7 @@ async function resolveGroup<K extends string>(
   if (inapplicable === 'rows-space-between') {
     if (estUneRacineDeVariant(warnings, node)) {
       pousserPourLesVariants(warnings, node, {
+        propriete: 'counterAxisAlignContent',
         famille: 'variables',
         titre: "vertical gap : la valeur « Auto » n'est pas exportée.",
         impact: "Le contrat ne transmettra pas la répartition automatique de l'espace entre les "
@@ -551,6 +558,7 @@ async function resolveGroup<K extends string>(
       return null;
     }
     pousserLocalise(warnings, 'Layer', node, {
+      propriete: 'counterAxisAlignContent',
       famille: 'variables',
       manque: `son vertical gap est réglé sur « Auto », donc Figma répartit lui-même `
         + `l'espace entre ses lignes.`,
@@ -855,7 +863,7 @@ export async function resolveRowGap(
   const values = node as unknown as Record<string, unknown>;
   const synchronise = !firstVariableAlias(getBinding(node, 'counterAxisSpacing'))
     && values.counterAxisSpacing === values.itemSpacing;
-  if (synchronise) return null;
+  if (synchronise && !espacementDesLignesAutomatique(node)) return null;
   return resolveField(node, BINDING_PATTERNS.rowGap, 'vertical gap', resolver, warnings);
 }
 

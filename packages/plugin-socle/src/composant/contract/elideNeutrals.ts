@@ -28,8 +28,8 @@
  */
 
 /**
- * Entrées de dictionnaire dont la valeur peut être vide, et qui doivent
- * survivre : c'est leur clé qui porte l'information.
+ * Entrées et champs dont la valeur vide porte une information.
+ * Leur clé déclare un état, une adresse, une entrée citée ou une borne sans limite.
  *
  * `*` remplace un segment quelconque. La liste se lit sur `types.ts` (tout
  * `Record<string, X>` dont `X` peut être vide) et `tests/elideNeutrals.test.ts`
@@ -37,6 +37,11 @@
  * passer inaperçu.
  */
 export const ENTREES_PROTEGEES: readonly string[] = [
+  // FORMAT.md, §1 : null dit qu'une borne de SLOT est déclarée sans limite ; l'absence dit qu'elle n'est pas déclarée.
+  'props.*.settings.minChildren',
+  'props.*.settings.maxChildren',
+  'pieces.*.props.*.settings.minChildren',
+  'pieces.*.props.*.settings.maxChildren',
   // Un état sans déclencheur (l'état par défaut) vaut `{}`. Le retirer
   // retirerait l'état, que `precedence` cite encore.
   'stateModel.states.*',
@@ -84,7 +89,7 @@ function segmentsDe(path: string | readonly string[]): string[] {
   return path === '' ? [] : path.split('.');
 }
 
-/** Vrai si ce chemin désigne une entrée de dictionnaire à protéger. */
+/** Vrai si ce chemin porte une donnée que l'élision doit conserver, même vide. */
 export function estProtege(path: string | readonly string[]): boolean {
   const segments = segmentsDe(path);
   return MOTIFS_PROTEGES.some((attendus) => (

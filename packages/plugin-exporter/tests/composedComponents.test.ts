@@ -667,7 +667,7 @@ test('getAllNodes garde l’instance composée mais n’entre pas dedans', () =>
   assert.deepEqual(noms, ['Severity=Info', 'action']);
 });
 
-test('un slot qui enveloppe une dépendance reprend aussi sa visibilité', async () => {
+test('un slot qui enveloppe une dépendance garde sa visibilité sur cette dépendance', async () => {
   // Cas réel de l'Alert : le bouton n'est pas un enfant direct du layout, il
   // est rangé dans un calque « Action ». Le slot doit malgré tout dire quoi
   // rendre, sinon il paraît vide, et son absence de texte le fait passer
@@ -703,14 +703,14 @@ test('un slot qui enveloppe une dépendance reprend aussi sa visibilité', async
 
   const slot = layout.children.find((child) => child.slot === 'action');
   assert.equal(slot?.figmaLayer, 'Action');
-  assert.equal(slot?.visibilityProp, 'action');
-  assert.equal(slot?.optional, true);
+  assert.equal(slot?.visibilityProp, undefined);
+  assert.equal(slot?.optional, undefined);
   // Le cadre est un conteneur de ce contrat : la dépendance est en dessous, et
-  // la visibilité reste sur le slot, seule condition d'affichage. Le cadre n'a
+  // la visibilité reste sur l'instance enfant. Le cadre n'a
   // pas d'auto layout : la dépendance y est placée par ses contraintes.
   assert.equal(slot?.composes, undefined);
   assert.deepEqual(slot?.children, [
-    { slot: 'button', position: 'absolute', figmaLayer: 'Button', composes: 'Button' },
+    { slot: 'button', position: 'absolute', figmaLayer: 'Button', composes: 'Button', visibilityProp: 'action', optional: true },
   ]);
   assert.equal(warnings.some((warning) => warning.includes('action-size')), false);
 });

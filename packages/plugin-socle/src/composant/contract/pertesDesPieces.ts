@@ -28,7 +28,7 @@ import type { Contract, ContractDiagnostic, ContractProp, ContractVariant, Piece
 import { refusDesPieces, variantesDeLaPerteRegroupee } from '@ucm-kit/core/lecteurs/navigateur';
 import type { ResultatInterne } from '../analyse/resultat';
 import { champDuNoeud } from './porteeDAnalyse';
-import { REGISTRE_DES_PERTES, CHAMPS_3D_ET_TEMPORELS } from './unsupportedProperties';
+import { REGISTRE_DES_PERTES } from './unsupportedProperties';
 import { fieldLabel } from './nodeBindings';
 import { componentOwner } from './composedComponents';
 import { estUnePieceInterne } from './imbriques';
@@ -179,7 +179,6 @@ function releverLesConstats(
     const ids = analyse.localisations.get(message) ?? [];
     // Les réglages propres à la racine d'une instance de pièce se comparent à sa variante dans le renvoi.
     const instanceDePiece = (id: string): boolean => point?.propriete !== undefined
-      && (point.propriete === 'scaleFactor' || CHAMPS_3D_ET_TEMPORELS.includes(point.propriete))
       && composed.piecesInternes?.has(id) === true;
     const propres = ids.filter((id) => !dansUnePiece(id) && !instanceDePiece(id));
     // Un constat dont tous les calques sont dans une pièce appartient à cette pièce, qui l'a relevé sur son propre dessin.

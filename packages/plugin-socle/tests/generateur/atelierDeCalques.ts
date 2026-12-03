@@ -186,7 +186,7 @@ export function collectionFigma(id: string, name: string, modes: string[], varia
 const LECTURES_DE_CALQUE = ['getStyledTextSegments', 'getMainComponentAsync', 'exportAsync', 'findAll', 'findOne', 'findChildren', 'findAllWithCriteria'];
 
 /** Les types de calque qui portent des enfants et donc les méthodes de recherche : un texte, un tracé ou une forme n'ont pas `findAll`. */
-const TYPES_A_ENFANTS: ReadonlySet<string> = new Set(['DOCUMENT', 'PAGE', 'COMPONENT_SET', 'COMPONENT', 'INSTANCE', 'FRAME', 'GROUP', 'SECTION', 'BOOLEAN_OPERATION', 'SLOT']);
+const TYPES_A_ENFANTS: ReadonlySet<string> = new Set(['DOCUMENT', 'PAGE', 'COMPONENT_SET', 'COMPONENT', 'INSTANCE', 'FRAME', 'GROUP', 'TRANSFORM_GROUP', 'SECTION', 'BOOLEAN_OPERATION', 'SLOT']);
 
 /**
  * Les recherches de Figma sur un calque à enfants, dans l'ordre du document : `findAll` et `findAllWithCriteria` parcourent tous les

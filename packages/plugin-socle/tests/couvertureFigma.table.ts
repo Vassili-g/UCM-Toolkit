@@ -139,7 +139,7 @@ export const TABLE: readonly Entree[] = [
   // Éditeur : aucun effet sur le dessin.
   sansObjet(['isAsset', 'locked', 'expanded', 'guides', 'annotations', 'devStatus', 'detachedInfo',
     'exportSettings', 'stuckNodes', 'attachedConnectors', 'inferredVariables', 'inferredAutoLayout',
-    'instances', 'hasMissingFont', 'autoRename', 'limitViolations'],
+    'instances', 'hasMissingFont', 'autoRename', 'limitViolations', 'constrainProportions'],
   'propriété d’éditeur ou donnée dérivée : le contrat visuel ne change pas', 'editeur'),
 
   // Prototype, animations : perte signalée si présents.
@@ -227,6 +227,6 @@ export const TABLE: readonly Entree[] = [
     'textDecorationStyle', 'textDecorationOffset', 'textDecorationThickness', 'textDecorationColor',
     'textDecorationSkipInk'], 'typographie'),
   perte(['layoutGrids', 'gridStyleId', 'gridAutoTracks', 'gridItemsPositioning', 'counterAxisAlignContent',
-    'constrainProportions', 'targetAspectRatio'], 'grilles-et-dimensionnement'),
+    'targetAspectRatio'], 'grilles-et-dimensionnement'),
 ];
 

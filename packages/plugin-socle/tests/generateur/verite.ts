@@ -25,6 +25,7 @@
  * que pour un conteneur qui a des enfants. Dans une occurrence, les pièces préfixées s'ouvrent aussi ; les dépendances restent des feuilles.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any -- le dessin du document est un enregistrement libre */
+import { alignementDuContour } from './figmaParDefaut';
 import { calqueDe, idDeCopie } from './capacites';
 import { PROJECTION, type Projection } from './equivalences';
 import { RACINE, cheminDe, egaux, elaguer, identiteDe, jetonDeVariable, nomAvecRang, type Boite, type CauseDeNonResolution, type Contour, type Coin, type Cote, type Flux, type RenduDeCalque, type RenduNormalise, type Typographie } from './rendu';
@@ -131,7 +132,7 @@ function dessinerLaVue(doc: DocumentGenere, racineId: string, options: OptionsDe
   const contoursDe = (n: Noeud): Contour[] => {
     const parCote = Object.fromEntries((Object.keys(COTES_DU_CONTOUR) as Cote[]).map((c) => [c, lie(n, COTES_DU_CONTOUR[c])]).filter(([, v]) => v !== undefined));
     const largeur = lie(n, 'strokeWeight') ?? (Object.keys(parCote).length ? parCote : undefined);
-    const alignement = typeof n.props.strokeAlign === 'string' ? n.props.strokeAlign.toLowerCase() : undefined;
+    const alignement = (typeof n.props.strokeAlign === 'string' ? n.props.strokeAlign : alignementDuContour(n.type)).toLowerCase();
     return peintures(n, 'strokes').map((p) => ({ couleur: jeton(p.boundVariables.color)!, largeur, alignement }));
   };
   const boiteDe = (n: Noeud): Boite => {
@@ -152,7 +153,7 @@ function dessinerLaVue(doc: DocumentGenere, racineId: string, options: OptionsDe
     const autoLayout = !!lue && lue !== 'NONE';
     const rayon = lie(n, 'cornerRadius');
     return {
-      disposition: enflux ? DISPOSITIONS[lue] : undefined,
+      disposition: enflux ? DISPOSITIONS[lue] : projection.dispositionSansAutoLayout(enfants, estRacine),
       gap: autoLayout && projection.gapDUnSeulEnfant(enfants, estRacine) ? lie(n, 'itemSpacing') : undefined,
       padding: Object.fromEntries((Object.keys(COTES) as Cote[]).map((c) => [c, autoLayout ? lie(n, COTES[c]) : undefined])),
       rayon: Object.fromEntries((Object.keys(COINS) as Coin[]).map((c) => [c, rayon ?? lie(n, COINS[c])])),
@@ -178,7 +179,7 @@ function dessinerLaVue(doc: DocumentGenere, racineId: string, options: OptionsDe
     const enfantsBruts = feuille ? [] : n.children.map((id) => construire(parId.get(id)!, false)).filter((x): x is Arbre => x !== null);
     // Un calque dont aucun descendant ne porte d'information reste une feuille : le contrat publie sa place sans décrire ce qu'il contient
     // (FORMAT.md, « 6. Structure »). Un cadre vide, seul ou enveloppant d'autres cadres vides, est donc une feuille facultative.
-    const dessousSansInformation = !estRacine && enfantsBruts.length > 0 && enfantsBruts.every((e) => e.enfants.length === 0 && Object.keys(e.rendu).length === 1);
+    const dessousSansInformation = !estRacine && enfantsBruts.length > 0 && enfantsBruts.every((e) => e.rendu.visible && e.enfants.length === 0 && Object.keys(e.rendu).length === 1);
     const enfants = dessousSansInformation ? [] : enfantsBruts;
     const propre: Omit<RenduDeCalque, 'visible'> = {
       couleurs: couleursDe(n),
@@ -205,7 +206,9 @@ function dessinerLaVue(doc: DocumentGenere, racineId: string, options: OptionsDe
       }
       return;
     }
-    calques[identiteDe(chemin)] = a.rendu;
+    const rangs = new Map<string, number>();
+    const noms = a.enfants.map(enfant => nomAvecRang(enfant.nom, rangs));
+    calques[identiteDe(chemin)] = { ...a.rendu, ...(noms.length ? { enfants: noms } : {}) };
     noeuds[identiteDe(chemin)] = a.noeud;
     const vus = new Map<string, number>();
     for (const enfant of a.enfants) ranger(enfant, [...chemin, nomAvecRang(enfant.nom, vus)]);

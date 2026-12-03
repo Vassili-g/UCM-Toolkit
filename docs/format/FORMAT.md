@@ -476,7 +476,7 @@ chaque état connu : `hover` → `:hover`, `focus` → `:focus-visible`, `presse
 UCM. `press`, `disable`, `hovered` et `focused` restent reconnus avec le
 déclencheur de leur terme UCM, et le contrat les publie sous le nom qu'ils ont
 dans Figma ; l'exporteur avertit alors le designer du terme UCM à employer. La
-priorité générique est `disabled > pressed > focus > hover > default`, et
+priorité générique est `disabled > pressed > selected > focus > hover > default`, et
 chaque forme tolérée prend le rang de son terme UCM. Les états reconnus, leurs
 formes tolérées et cette priorité viennent du référentiel UCM
 (`packages/kit/src/referentiel/vocabulaire.ts`). `active`
@@ -701,12 +701,10 @@ Une prop BOOLEAN Figma liée à la visibilité d'un calque donne `visibilityProp
 + `optional` sur son slot, **quel que soit le type de calque**. Un label
 masquable (bouton à icône seule) est donc décrit comme tel : sans cela le
 contrat exposerait une prop booléenne sans dire ce qu'elle montre ou cache. La
-liaison peut être portée par un descendant : elle est remontée sur le slot
-uniquement si ce descendant contrôle tout son contenu rendable **et** que le
-slot n'est pas déjà masquable, l'enfant se taisant alors pour qu'un même fait
-n'ait jamais deux propriétaires. Sinon `visibilityTargets` conserve la prop et
-le chemin Figma relatif de chaque cible, sans taire une prop que le composant
-doit lire. Dans un slot décrit par ses parts, les cibles représentées dans
+liaison portée par un descendant reste sur ce descendant. Son enveloppe garde
+sa place dans le flux quand l'enfant est masqué. `visibilityTargets` conserve
+la prop et le chemin Figma relatif de chaque cible sans slot propre. Dans un
+slot décrit par ses parts, les cibles représentées dans
 l'arbre portent leur visibilité à leur place exacte. Les cibles non textuelles
 restent dans `visibilityTargets` : les retirer ferait perdre une prop que
 l'arbre textuel n'a nulle part où publier. Une visibilité liée à une variable
@@ -949,6 +947,15 @@ rien en silence.
   décrit aucune liste), `hangingPunctuation`, un réglage du soulignement ou
   d'`openTypeFeatures` que CSS ne rend pas sans déclaration, et une troncature
   sans `maxLines` ;
+- sur chaque calque publié encore, un réglage sans champ dont la valeur
+  s'écarte de celle que Figma rend sans réglage : `maskType`, `clipsContent`
+  désactivé, `itemReverseZIndex`, `strokesIncludedInLayout`, la géométrie d'un
+  tracé hors d'une icône (`booleanOperation`, `vectorPaths`, `vectorNetwork`,
+  `handleMirroring`, `pointCount`, `innerRadius`), l'arc d'une ellipse qui
+  n'est pas pleine (`arcData`), un lien de texte (`hyperlink`),
+  `textPathStartData`, `gridAutoTracks`, `gridItemsPositioning` et
+  `targetAspectRatio`. La perte nomme la propriété dans `figma.property`.
+  `constrainProportions` est un verrou de l'éditeur et n'en reçoit aucune ;
 - sur un calque texte, une valeur de `textCase`, `textDecoration`,
   `textWrapStyle` ou `leadingTrim` qui diffère de celle de son text style, ou
   qui varie dans le calque (« mixed ») : `literals` publie la valeur du style.
@@ -1633,17 +1640,15 @@ Un cadre à un seul enfant ne publie pas de `gap` : il n'espace rien, et réclam
 une variable pour lui enverrait le designer relier une valeur qui ne se voit
 pas.
 
-Une dépendance ne prête sa `visibilityProp` au slot du cadre que si elle en est
-l'unique contenu. Avec une seconde dépendance, un texte ou un dessin à côté, la
-retenir masquerait aussi ce qu'elle ne contrôle pas : le cadre n'en prend alors
-aucune, et chaque branche publie la sienne.
+Une dépendance garde sa `visibilityProp` sur son instance. Le cadre publie
+seulement sa propre liaison de visibilité, même avec une seule dépendance.
 
 ```json
 { "slot": "action", "alignSelf": "stretch", "figmaLayer": "Action",
-  "visibilityProp": "action", "optional": true,
   "layout": "flex-row", "justifyContent": "center", "alignItems": "center",
   "children": [
-    { "slot": "button", "figmaLayer": "Button", "composes": "Button" }
+    { "slot": "button", "figmaLayer": "Button", "composes": "Button",
+      "visibilityProp": "action", "optional": true }
   ] }
 ```
 

@@ -31,6 +31,7 @@
 import { peintureVisible } from '@ucm-kit/core/controles';
 import type { PeintureLue } from '../analyse/faits';
 import { estPlaceParSesContraintes, layoutConstraints } from './flexLayout';
+import { espacementDesLignesAutomatique } from './nodeBindings';
 import { pointDe, sujet } from './localisation';
 import type { PointACorriger } from './localisation';
 import { champDuNoeud, peinturesDuNoeud, plagesDuNoeud } from './porteeDAnalyse';
@@ -97,8 +98,53 @@ type TexteDePerte = {
   cisaillement?: { manque: string; geste: string };
 };
 
+/** Vrai si l'arc s'écarte de l'ellipse pleine. */
+function arcReglé(valeur: unknown): boolean {
+  if (!valeur || typeof valeur !== 'object') return false;
+  const { startingAngle = 0, endingAngle = 2 * Math.PI, innerRadius = 0 } = valeur as { startingAngle?: number; endingAngle?: number; innerRadius?: number };
+  return innerRadius > 1e-6 || Math.abs(endingAngle - startingAngle) < 2 * Math.PI - 1e-6;
+}
+
+/**
+ * Les réglages sans champ portable ; leur valeur neutre ne change pas le rendu.
+ * `constrainProportions` n'y est pas : c'est un verrou de l'éditeur, que `targetAspectRatio` remplace pour le rendu.
+ */
+const REGLAGES_SANS_CHAMP = [
+  { propriete: 'maskType', champ: 'mask type', manque: 'le type du masque', actif: (v: unknown, n: FigmaPropertyBag) => n.isMask === true && v !== undefined && v !== 'ALPHA' },
+  { propriete: 'clipsContent', champ: 'clip content', manque: 'le débordement visible du cadre', actif: (v: unknown) => v === false },
+  { propriete: 'itemReverseZIndex', champ: 'reverse z-index', manque: 'l’ordre de peinture inversé des enfants', actif: (v: unknown) => v === true },
+  { propriete: 'strokesIncludedInLayout', champ: 'stroke layout', manque: 'la place du stroke dans le calcul du flux', actif: (v: unknown) => v === true },
+  { propriete: 'booleanOperation', champ: 'boolean operation', manque: 'l’opération booléenne du dessin', actif: (v: unknown) => typeof v === 'string' },
+  { propriete: 'vectorPaths', champ: 'vector paths', manque: 'les tracés du dessin', actif: (v: unknown, n: FigmaPropertyBag) => n.type !== 'TEXT_PATH' && Array.isArray(v) && v.length > 0 },
+  { propriete: 'vectorNetwork', champ: 'vector network', manque: 'le réseau de tracés du dessin', actif: (v: unknown) => !!v && typeof v === 'object' && ((v as { vertices?: unknown[] }).vertices?.length ?? 0) > 0 },
+  { propriete: 'handleMirroring', champ: 'handle mirroring', manque: 'la symétrie des poignées du tracé', actif: (v: unknown) => typeof v === 'string' && v !== 'NONE' },
+  { propriete: 'pointCount', champ: 'point count', manque: 'les pointes du dessin', actif: (v: unknown) => typeof v === 'number' },
+  { propriete: 'innerRadius', champ: 'inner radius', manque: 'le rayon intérieur du dessin', actif: (v: unknown) => typeof v === 'number' },
+  // Une ellipse pleine est l'arc que Figma rend sans réglage : 0 à 2π, sans rayon intérieur.
+  { propriete: 'arcData', champ: 'arc', manque: 'l’arc du dessin', actif: (v: unknown) => arcReglé(v) },
+  { propriete: 'hyperlink', champ: 'hyperlink', manque: 'le lien du texte', actif: (v: unknown) => v !== null && v !== undefined },
+  { propriete: 'gridAutoTracks', champ: 'automatic tracks', manque: 'les pistes automatiques de la grille', actif: (v: unknown, n: FigmaPropertyBag) => n.layoutMode === 'GRID' && v === 'ROWS' },
+  { propriete: 'gridItemsPositioning', champ: 'grid positioning', manque: 'le placement automatique dans la grille', actif: (v: unknown, n: FigmaPropertyBag) => n.layoutMode === 'GRID' && v === 'ROW_AUTO_FLOW' },
+  { propriete: 'targetAspectRatio', champ: 'aspect ratio', manque: 'les proportions imposées au layer', actif: (v: unknown) => v !== null && v !== undefined },
+];
+
+// TODO(texte) Valider les diagnostics des réglages sans champ et leurs pertes adressées.
+const textesSansChamp = (manque: string): TexteDePerte => ({
+  manque,
+  geste: 'Signalez cette limite au mainteneur du plugin',
+  texteDePerte: `Le contrat omet ${manque}. Signalez cette limite au mainteneur du plugin.`,
+});
+
 /** Les textes du panneau et de la perte publiée, par réglage omis. */
 export const REGISTRE_DES_PERTES: Readonly<Record<string, TexteDePerte>> = {
+  ...Object.fromEntries(REGLAGES_SANS_CHAMP.map(({ propriete, manque }) => [propriete, textesSansChamp(manque)])),
+  isMask: textesSansChamp('le découpage du masque'),
+  openTypeFeatures: textesSansChamp('les fonctionnalités OpenType du texte'),
+  listSpacing: textesSansChamp('l’espacement des éléments de liste'),
+  hangingList: textesSansChamp('les puces et les numéros hors de la boîte du texte'),
+  hangingPunctuation: textesSansChamp('la ponctuation hors de la boîte du texte'),
+  textDecoration: textesSansChamp('les réglages du soulignement (textDecorationStyle, textDecorationOffset, textDecorationThickness, textDecorationColor, textDecorationSkipInk)'),
+  counterAxisAlignContent: textesSansChamp('la répartition automatique des lignes du flux'),
   strokeCap: {
     manque: 'la forme des extrémités de son stroke, qui seront rendues droites',
     geste: 'Repassez les extrémités du stroke sur « None » si leur forme n’est pas nécessaire, ou signalez cette limite au mainteneur du plugin',
@@ -196,10 +242,12 @@ export const REGISTRE_DES_PERTES: Readonly<Record<string, TexteDePerte>> = {
     texteDePerte: 'Le contrat omet les proportions de la contrainte « Scale » de ce layer : il ne publie que ses distances aux bords, en pixels. Choisissez une autre contrainte si les proportions peuvent s’en passer, puis réexportez.',
   },
   vectorPaths: {
-    manque: 'ce texte posé sur un tracé, qui sera rendu dans une boîte droite',
-    geste: 'Posez ce texte à plat si le tracé peut s’en passer',
-    texteDePerte: 'Le contrat omet le tracé de ce texte posé sur un tracé, rendu dans une boîte droite. Posez le texte à plat si le tracé peut s’en passer, puis réexportez.',
+    manque: 'les tracés du dessin, ou le placement du texte sur son tracé',
+    geste: 'Signalez cette limite au mainteneur du plugin',
+    texteDePerte: 'Le contrat omet les tracés du dessin. Signalez cette limite au mainteneur du plugin.',
   },
+  // TODO(texte) Valider le diagnostic du point de départ d'un texte sur tracé.
+  textPathStartData: textesSansChamp('le point de départ du texte sur son tracé'),
   transformModifiers: {
     manque: 'la répétition, linéaire ou radiale, de ce groupe de transformation, dont aucune copie n’est publiée',
     geste: 'Aplatissez ce groupe si les copies peuvent s’en passer',
@@ -364,6 +412,8 @@ function proprietesNonPortees(node: SceneNode): ProprieteNonPortee[] {
 
   if (!FUSIONS_NEUTRES.has(values.blendMode) && values.blendMode !== undefined) {
     relevees.push({
+      // TODO(texte) Valider la phrase adressée du contrat, désormais publiée par le nom API.
+      propriete: 'blendMode',
       champ: 'blend mode',
       manque: 'le blend mode de ce layer, qui sera rendu en normal',
       geste: 'Repassez ce layer en blend mode « Normal » si sa fusion n’est pas nécessaire, ou signalez cette limite au mainteneur du plugin',
@@ -384,6 +434,8 @@ function proprietesNonPortees(node: SceneNode): ProprieteNonPortee[] {
   // invente une.
   if (values.isMask === true) {
     relevees.push({
+      // TODO(texte) Valider la phrase adressée du contrat, désormais publiée par le nom API.
+      propriete: 'isMask',
       champ: 'mask',
       manque: 'le découpage que ce layer applique : sa surface sera rendue par-dessus les layers qu’il découpe',
       geste: 'Aplatissez ce mask dans le dessin qu’il découpe si le rendu peut s’en passer, ou signalez cette limite au mainteneur du plugin',
@@ -445,7 +497,27 @@ function proprietesNonPortees(node: SceneNode): ProprieteNonPortee[] {
     });
   }
   relevees.push(...proprietesDeTexteNonPortees(node, values));
+  for (const reglage of REGLAGES_SANS_CHAMP) {
+    const valeur = champDuNoeud(node, reglage.propriete);
+    if (!reglage.actif(valeur, values)) continue;
+    relevees.push({ propriete: reglage.propriete, champ: reglage.champ, ...REGISTRE_DES_PERTES[reglage.propriete] });
+  }
   return relevees;
+}
+
+/** Le même relevé que le panneau, avec la valeur à comparer à celle de la variante citée. */
+export function reglagesVisuelsNonPortes(node: SceneNode): Array<{ propriete: string; valeur: unknown; lectureRefusee?: true }> {
+  const cles = new Set(proprietesNonPortees(node).flatMap(p => p.propriete ? [p.propriete] : []));
+  const reglages = [...cles].filter(cle => cle !== 'layoutGrids' && cle !== 'scaleFactor' && !CHAMPS_3D_ET_TEMPORELS.includes(cle)).map(propriete => ({
+    propriete,
+    valeur: propriete === 'textDecoration'
+      ? ['textDecorationStyle', 'textDecorationOffset', 'textDecorationThickness', 'textDecorationColor', 'textDecorationSkipInk'].map(cle => champDuNoeud(node, cle))
+      : propriete === 'opacity' || propriete === 'blendMode'
+        ? [champDuNoeud(node, propriete), ...(['fills', 'strokes'] as const).map(champ => peinturesVisibles(node, champ)?.map(p => (p as unknown as FigmaPropertyBag)[propriete]))]
+        : champDuNoeud(node, propriete),
+  }));
+  if (espacementDesLignesAutomatique(node)) reglages.push({ propriete: 'counterAxisAlignContent', valeur: champDuNoeud(node, 'counterAxisAlignContent') });
+  return reglages;
 }
 
 /** Champs absents des typages installés ; leur lecture attend une preuve dans Figma. */
@@ -619,6 +691,7 @@ function transformationsNonPortees(node: SceneNode, values: FigmaPropertyBag): P
 
   if (node.type === ('TEXT_PATH' as string)) {
     ajouter('vectorPaths', 'text on path');
+    ajouter('textPathStartData', 'text path start');
   }
   if (node.type === ('TRANSFORM_GROUP' as string)) {
     ajouter('transformModifiers', 'transform group');
@@ -721,6 +794,7 @@ function proprietesDeTexteNonPortees(
   // Les cinq réglages ont le même geste : un seul message les réunit.
   if (soulignementRegle(values)) {
     relevees.push({
+      propriete: 'textDecoration',
       champ: 'decoration',
       manque: 'les réglages de ce soulignement, qui sera rendu en trait plein et dans la couleur du texte',
       geste: 'Remettez les réglages du soulignement à leur valeur par défaut si le rendu peut s’en passer, ou signalez cette limite au mainteneur du plugin',
@@ -729,6 +803,7 @@ function proprietesDeTexteNonPortees(
 
   if (openTypeRegle(values.openTypeFeatures)) {
     relevees.push({
+      propriete: 'openTypeFeatures',
       champ: 'OpenType features',
       manque: 'les fonctionnalités OpenType réglées sur ce texte',
       geste: 'Retirez ces réglages si le rendu peut s’en passer, ou signalez cette limite au mainteneur du plugin',
@@ -739,6 +814,7 @@ function proprietesDeTexteNonPortees(
   if (estMixed(values.listSpacing)
     || (typeof values.listSpacing === 'number' && values.listSpacing > 0)) {
     relevees.push({
+      propriete: 'listSpacing',
       champ: 'list spacing',
       manque: 'l’espacement entre les éléments de liste de ce texte',
       geste: 'Retirez cet espacement si la liste peut s’en passer, ou signalez cette limite au mainteneur du plugin',
@@ -747,6 +823,7 @@ function proprietesDeTexteNonPortees(
 
   if (values.hangingList === true) {
     relevees.push({
+      propriete: 'hangingList',
       champ: 'hanging lists',
       manque: 'les puces et les numéros de liste placés hors de la boîte de ce texte',
       geste: 'Désactivez ce réglage si le rendu peut s’en passer, ou signalez cette limite au mainteneur du plugin',
@@ -755,6 +832,7 @@ function proprietesDeTexteNonPortees(
 
   if (values.hangingPunctuation === true) {
     relevees.push({
+      propriete: 'hangingPunctuation',
       champ: 'hanging punctuation',
       manque: 'la ponctuation placée hors de la boîte de ce texte',
       geste: 'Désactivez ce réglage si le rendu peut s’en passer, ou signalez cette limite au mainteneur du plugin',
