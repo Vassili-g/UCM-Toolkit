@@ -178,6 +178,16 @@ test('E-33 : sans liaison illisible, un token de couleur et un token de taille q
   assert.deepEqual(deC32(controlerOublis(r, c)), [[TOKEN_SANS_LAYER, 'inutilise'], [TOKEN_DE_TAILLE, 'inutilise']]);
 });
 
+test('P36 : un token inutilisé d’une library porte distant et le nom de sa library, un token local n’en porte aucun', () => {
+  const { releve: r, catalogue: c } = bouton(tousLies(), variablesAvecLesDeuxTokens());
+  const avecLibrary: CatalogueDeReference = { ...c, librariesActives: { collections: [{ cle: 'components', nom: 'components', library: 'Atlas', lue: true }], variables: [] } };
+  const faitsDe = (catalogueLu: CatalogueDeReference): Constat['faits'][] => controlerOublis(r, catalogueLu).filter(({ code }) => code === 'C32').map(({ faits }) => faits);
+  assert.deepEqual(faitsDe(avecLibrary), [TOKEN_SANS_LAYER, TOKEN_DE_TAILLE].map((token) => ({ token, motif: 'inutilise', distant: 1, library: 'Atlas' })));
+  assert.deepEqual(faitsDe(c), [TOKEN_SANS_LAYER, TOKEN_DE_TAILLE].map((token) => ({ token, motif: 'inutilise' })));
+  const marquees: CatalogueDeReference = { ...c, variables: c.variables.map((variable) => ({ ...variable, distante: true as const })) };
+  assert.deepEqual(faitsDe(marquees), [TOKEN_SANS_LAYER, TOKEN_DE_TAILLE].map((token) => ({ token, motif: 'inutilise', distant: 1 })));
+});
+
 test('E-33 : une liaison illisible sur un remplissage ne laisse accuser aucun token de couleur, mais accuse encore le token de taille', () => {
   const { releve: r, catalogue: c } = bouton([...tousLies(), illisible('fills')], variablesAvecLesDeuxTokens());
   assert.deepEqual(deC32(controlerOublis(r, c)), [[TOKEN_DE_TAILLE, 'inutilise']]);

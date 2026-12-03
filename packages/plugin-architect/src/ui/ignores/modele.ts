@@ -347,7 +347,7 @@ function precise(constat: Constat, contexte: ContexteDAFaire, groupe: readonly C
       if (faits.motif === 'nom-illisible') return { phrase: T.tokenIllisible(token), lieu: T.sectionTokens, statut: T.tokenIllisibleStatut };
       return faits.motif === 'sans-variant'
         ? { phrase: T.tokenSansVariant(token), lieu: T.sectionTokens, statut: T.tokenSansVariantStatut }
-        : { phrase: T.tokenInutilise(token), lieu: T.sectionTokens, statut: T.tokenInutiliseStatut };
+        : { phrase: T.tokenInutilise(token), lieu: T.sectionTokens, statut: faits.distant === undefined ? T.tokenInutiliseStatut : T.tokenInutiliseDistantStatut(texte(faits.library)) };
     }
     case 'C33':
       return { phrase: T.variantSansToken(texte(faits.variant) ?? variantsNommes(noms), texte(faits.famille) ?? ''), lieu: T.sectionTokens, statut: T.variantSansTokenStatut };

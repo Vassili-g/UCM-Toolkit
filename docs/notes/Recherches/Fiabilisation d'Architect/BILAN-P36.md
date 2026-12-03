@@ -94,6 +94,7 @@ Dans le variant Success, `ScaleWrap` et `Step` sont liés aux tokens `Info/Scale
 - [x] 14 Décision du mainteneur du 3 décembre (question L2 de P22 10.4l) : Architect signale en information, sans correction automatique, une propriété de variante à une seule valeur, ou qui garde le nom par défaut de Figma « Property 1 ». Le cas réel est `Ring.property1`, un enum à une seule valeur. La tolérance d'`ucm check` pour cette propriété reste à P22.
 - [x] 15 Revue de Codex des lots 1 à 13, de bout en bout jusqu'à l'écriture. C24 se taisait quand le premier mode d'un alias intermédiaire visait le rôle, même si un autre mode visait `background`. Le contrôle suit désormais chaque mode. C63 proposait sur un token distant une correction que l'écriture sautait (« le composant a changé »). Sa carte À faire renvoie désormais au fichier de sa library, sans correction ni question. Les parcours C20, C22, C63 et C86 ont chacun un test qui va jusqu'à l'écriture.
 - [x] 16 Retour du mainteneur du 3 décembre sur StressTest. La carte C22 montrait seulement le renommage « Info → Success ». Elle dit désormais « Le variant `Success` utilise les tokens du variant `Info` », et pour C16 « L’état `hover` utilise les tokens de l’état `default` ». Le token qu'une correction visible relie ne reçoit plus la carte « n’est lié à aucun layer ». « Ne plus proposer » sur la correction rend cette carte.
+- [x] 17 Le token inutilisé d’une library (C32 `distant`) a une carte qui renvoie au fichier de cette library : « Liez-le, ou supprimez-le dans le fichier de la library … ». Le mode Tokens ne peut pas relever ce token, parce que depuis le fichier de la library l’API de Figma ne voit pas les layers des autres fichiers.
 
 ## Vérifications de livraison
 
@@ -101,4 +102,4 @@ Les 42 tests ciblés du panneau passent. Le test du regroupement C20 vérifie qu
 
 La compilation du plugin et le contrôle des types passent. Les 406 tests ciblés passent. Les tests du vocabulaire, les cas générés d’Architect et les messages de C32 passent après la mise à jour de leurs attentes.
 
-Le kit passe en 0.19.11, la CLI en 0.4.41 et l’adaptateur en 0.3.43. Rien n’est publié.
+Le kit passe en 0.19.13, la CLI en 0.4.43 et l’adaptateur en 0.3.45. Rien n’est publié.
