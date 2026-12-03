@@ -5,7 +5,7 @@ import { variableDuThemeReconnue } from '../referentiel/theme.js';
 import { PROFONDEUR_D_ALIAS } from '../emplois/couleur.js';
 import { collectionParCle, variableDuCatalogue, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
 import type { Constat } from './constat.js';
-import { axesDuReleveParEtapes, constatDuComposant, estDuComposant, estUnePieceInterne, tenueParLaDependance, memeValeurDAxe, roleDuToken, segmentDAxe, tokensDuComposantParEtapes, type AxeDuComposant, type ProprieteDAxe, type TokenDuComposant } from './nommage.js';
+import { axesDuReleveParEtapes, constatDuComposant, estDuComposant, estUnePieceInterne, tenueParLaDependance, memeValeurDAxe, roleDuToken, segmentDAxe, tokensDuComposantParEtapes, valeurDuTokenGroupe, type AxeDuComposant, type ProprieteDAxe, type TokenDuComposant } from './nommage.js';
 import { identiteDuCalque, peintureVisible, type LayerLu, type LiaisonLue, type ReleveDeComposant, type VariantLu } from './releve.js';
 
 export interface LiaisonDuComposant { variant: VariantLu; layer: LayerLu; liaison: LiaisonLue }
@@ -216,6 +216,18 @@ function* ecartsDeFratrie(releve: ReleveDeComposant, catalogue: CatalogueDeRefer
   return constats;
 }
 
+/**
+ * Vrai quand le composant a le token groupé de cette valeur de variant au même chemin (`Boite/Success/Cadre/Size/gap` pour
+ * `Boite/Info/Cadre/Size/gap`). Sans lui, les variants partagent le token d'une autre valeur : C15 ne juge pas ce chemin.
+ */
+function aLeTokenGroupeDeLaValeur(token: TokenDuComposant, axe: AxeDuComposant, valeur: string, tokens: ReadonlyMap<string, TokenDuComposant>): boolean {
+  for (const autre of tokens.values()) {
+    if (autre === token || autre.lecture.length > 0 || autre.segments.length !== token.segments.length || valeurDuTokenGroupe(autre) === undefined) continue;
+    if (autre.segments.every((segment, rang) => (rang === 1 ? memeValeurDAxe(axe, segment, valeur) : formeReconnue(segment) === formeReconnue(token.segments[rang])))) return true;
+  }
+  return false;
+}
+
 export function controlerMapping(releve: ReleveDeComposant, catalogue: CatalogueDeReference): Constat[] {
   const calcul = controlerMappingParEtapes(releve, catalogue);
   let etape = calcul.next();
@@ -251,6 +263,7 @@ export function* controlerMappingParEtapes(releve: ReleveDeComposant, catalogue:
           if (memeValeurDAxe(axe, valeur, dansLeToken)) { appartientALAxe = true; break; }
         }
         if (!appartientALAxe) continue;
+        if (token.lecture.length === 0 && !aLeTokenGroupeDeLaValeur(token, axe, dansLeVariant, tokens)) continue;
         const code = axe === 'etat' ? 'C16' : 'C15';
         constats.push(constatDuComposant(code, 'liaisons', 'corriger', `${lieu}:${axe}`, {
           axe: propriete.nom, valeur: dansLeVariant, token: variable.nom, segment: dansLeToken,
