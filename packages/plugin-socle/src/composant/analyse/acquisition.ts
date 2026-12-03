@@ -15,6 +15,7 @@
  * se défendre de `__proto__`.
  */
 import { MIXTE, acquis, refuse, type Acquis, type AliasDeVariable, type ArretDeDegradeLu, type ChampDeSegment, type ChampsDeNoeud, type CouleurLue, type EtatEcrit, type PeintureLue, type Refuse, type TableDesChamps } from './faits';
+import { CHAMPS_DES_PEINTURES_NON_PORTEES } from './faits';
 
 export const CHAMPS_DE_MISE_EN_PAGE = [
   'layoutMode',
@@ -139,6 +140,10 @@ function* copierUnePeinture(brute: unknown): Generator<void, PeintureLue | null>
   if (!estUnObjet(brute)) return null;
   const type = brute.type;
   const alias = aliasDeLaCouleur(brute);
+  const copier = (valeur: unknown): unknown => Array.isArray(valeur) ? valeur.map(copier)
+    : estUnObjet(valeur) ? Object.fromEntries(Object.entries(valeur).map(([cle, v]) => [cle, copier(v)])) : valeur;
+  const reglages = Object.fromEntries((CHAMPS_DES_PEINTURES_NON_PORTEES[String(type)] ?? [])
+    .filter(champ => brute[champ] !== undefined).map(champ => [champ, copier(brute[champ])]));
   let arrets: ArretDeDegradeLu[] | undefined;
   if (Array.isArray(brute.gradientStops)) {
     arrets = [];
@@ -157,6 +162,7 @@ function* copierUnePeinture(brute: unknown): Generator<void, PeintureLue | null>
     ...(type === 'SOLID' && estUnObjet(brute.color) ? { color: copierLaCouleur(brute.color) } : {}),
     ...(alias ? { boundVariables: { color: alias } } : {}),
     ...(arrets ? { gradientStops: arrets } : {}),
+    ...(Object.keys(reglages).length ? { reglages } : {}),
   };
 }
 
@@ -176,7 +182,7 @@ function* copierParEtapes(valeur: unknown): Generator<void, EtatEcrit<readonly P
 /**
  * Copie la valeur d'un champ de peintures déjà lue : le type, `visible`, `opacity`, `blendMode`, la couleur des SOLID,
  * l'alias de `boundVariables.color` (le premier, Figma n'en donne qu'un par peinture) et les arrêts de dégradé avec leur
- * alias. `undefined` : le nœud n'expose pas le champ (`absent`). Une valeur qui n'est pas une liste, dont `figma.mixed`,
+ * alias, et les réglages des images, vidéos et motifs. `undefined` : le nœud n'expose pas le champ (`absent`). Une valeur qui n'est pas une liste, dont `figma.mixed`,
  * et une liste qui porte une entrée d'une autre forme que celle de Figma sont mixtes.
  */
 export function copierLesPeintures(valeur: unknown): EtatEcrit<readonly PeintureLue[]> {
@@ -217,7 +223,7 @@ export async function lireLesPeinturesParEtapes(noeud: object, champ: ChampDePei
 
 /**
  * Une plage de `getStyledTextSegments` telle que Figma la rend : `debut` et `fin` (exclue), et la valeur lue de chaque
- * champ demandé, sans copie. La copie d'une peinture (`PeintureLue`) perd `gradientTransform` et `imageHash` : deux
+ * champ demandé, sans copie. La copie d'une peinture (`PeintureLue`) perd `gradientTransform` : deux
  * plages que Figma garde séparées pour cela se confondraient dans une copie, d'où la comparaison sur la valeur lue.
  */
 export interface PlageLue {

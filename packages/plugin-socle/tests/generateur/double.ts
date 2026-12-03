@@ -79,6 +79,11 @@ export function doubleDuDocument(doc: DocumentGenere) {
       Object.defineProperty(champs, 'componentPropertyDefinitions', { enumerable: true, configurable: true, get: () => { throw new Error('in get_componentPropertyDefinitions: Can only get component property definitions of a component set or non-variant component'); } });
     }
     if (n.type === 'TEXT' || n.type === 'TEXT_PATH') {
+      if (n.type === 'TEXT' && n.props.textAutoResize !== undefined) {
+        const mode = n.props.textAutoResize;
+        if (mode !== 'HEIGHT') Object.defineProperty(champs, 'layoutSizingHorizontal', { enumerable: true, configurable: true, value: mode === 'WIDTH_AND_HEIGHT' ? 'HUG' : 'FIXED' });
+        Object.defineProperty(champs, 'layoutSizingVertical', { enumerable: true, configurable: true, value: mode === 'WIDTH_AND_HEIGHT' || mode === 'HEIGHT' ? 'HUG' : 'FIXED' });
+      }
       champs.getStyledTextSegments = (demandes: string[]) => (n.props.segments ?? []).map((p: any) => Object.fromEntries(['start', 'end', ...demandes].map((k) => [k, resoudre(p[k])])));
     }
     if (n.main) champs.getMainComponentAsync = async () => (donnees.has(n.main!) ? calque(n.main!) : null);

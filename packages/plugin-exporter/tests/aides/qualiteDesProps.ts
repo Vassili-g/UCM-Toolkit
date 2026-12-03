@@ -3,9 +3,10 @@ import { contratDeLaPiece, vueExacteDuVariant } from '@ucm-kit/core/lecteurs';
 import { calqueDe, poserUnePropriete } from '../../../plugin-socle/tests/generateur/capacites';
 import { comparer, type Ecart } from '../../../plugin-socle/tests/generateur/comparateur';
 import { adressesDesOccurrences, renduLu } from '../../../plugin-socle/tests/generateur/lecture';
-import { egaux, identiteDe, jetonDeVariable, type RenduNormalise } from '../../../plugin-socle/tests/generateur/rendu';
+import { egaux, identiteDe, jetonDeVariable, nomAvecRang, type RenduNormalise } from '../../../plugin-socle/tests/generateur/rendu';
 import type { DocumentGenere, Noeud } from '../../../plugin-socle/tests/generateur/types';
 import { renduAttendu } from '../../../plugin-socle/tests/generateur/verite';
+import { doubleDuDocument } from '../../../plugin-socle/tests/generateur/double';
 
 const cleNative = (nom: string) => nom.split('#')[0].replace(/[-_\s]+(.)/g, (_, c: string) => c.toUpperCase()).replace(/^./, c => c.toLowerCase());
 const types: Record<string, string> = { VARIANT: 'enum', BOOLEAN: 'boolean', TEXT: 'string', INSTANCE_SWAP: 'instance-swap', SLOT: 'slot' };
@@ -158,6 +159,18 @@ export function ecartsDesDefinitions(doc: DocumentGenere, contrat: any): Ecart[]
   return ecarts;
 }
 
+/** Un jeu préféré se pose par son defaultVariant, avec le nom public du jeu. */
+export function argumentsDesChoixPreferes(doc: DocumentGenere, preferees: { type: string; key: string }[]): { argument: string; native: string }[] {
+  let double: ReturnType<typeof doubleDuDocument> | undefined;
+  return preferees.flatMap(v => {
+    const n = doc.noeuds.find(n => n.props.key === v.key && n.type === v.type);
+    if (!n) return [];
+    const composant = n.type === 'COMPONENT_SET' ? (double ??= doubleDuDocument(doc)).calque(n.id).defaultVariant : n.type === 'COMPONENT' ? n : undefined;
+    const argument = nomDuComposant(doc, n);
+    return composant && argument ? [{ argument, native: composant.id }] : [];
+  });
+}
+
 /** Chaque argument admis est posé dans un nouveau dessin. Le rendu du kit doit suivre les champs que la propriété commande. */
 export function ecartsDesArguments(doc: DocumentGenere, contrat: any): Ecart[] {
   const ecarts: Ecart[] = [];
@@ -168,7 +181,7 @@ export function ecartsDesArguments(doc: DocumentGenere, contrat: any): Ecart[] {
     const valeurs: { argument: string | boolean; native: string | boolean }[] = d.type === 'BOOLEAN' ? [false, true].map(v => ({ argument: v, native: v }))
       : d.type === 'TEXT' ? [{ argument: 'Texte du juge', native: 'Texte du juge' }]
       : d.type === 'VARIANT' ? (prop.values ?? []).map((v: string) => ({ argument: v, native: terminal.proprietaire.figmaVariantLabels?.values?.[terminal.prop === prop ? cle : prop.source?.prop]?.[v] ?? d.variantOptions.find((n: string) => n.toLowerCase() === v) ?? v }))
-      : d.type === 'INSTANCE_SWAP' ? (d.preferredValues ?? []).flatMap((v: any) => { const n = doc.noeuds.find(n => n.props.key === v.key && n.type === 'COMPONENT'); return n ? [{ argument: n.name, native: n.id }] : []; }) : [];
+      : d.type === 'INSTANCE_SWAP' ? argumentsDesChoixPreferes(doc, d.preferredValues ?? []) : [];
     for (const valeur of valeurs) {
       const dessin = structuredClone(doc);
       const ciblePosee = calqueDe(dessin, terminal.noeud.id);
@@ -199,11 +212,36 @@ export function ecartsDesArguments(doc: DocumentGenere, contrat: any): Ecart[] {
       }
       const pertes = (contrat.meta?.diagnostics ?? []).map((x: any) => ({ ...x, contractPath: prefixe && x.contractPath?.startsWith(prefixe) ? x.contractPath.slice(prefixe.length) : x.contractPath }));
       const options = { piecesEnFeuilles: true, valeurs: { [cle]: valeur.argument } };
+      // §2.11 : la perte d’une valeur préférée interne couvre seulement le dessin que sa liaison native remplace.
+      const choixPerdu = d.type === 'INSTANCE_SWAP' && pertes.some((x: any) => x.code === 'UCM_PORTABLE_PROJECTION_WARNING'
+        && x.contractPath === `props.${cle}` && x.message.includes(`« ${valeur.argument} »`) && /composant interne/.test(x.message));
+      const comparerArgument = (attendue: RenduNormalise, lue: RenduNormalise, occurrence?: { adresse: string[] }) => {
+        if (!choixPerdu) return comparer(attendue, lue, pertes);
+        let racine = calqueDe(dessin, selection.nodeId);
+        for (const segment of occurrence?.adresse ?? []) {
+          const coupure = segment.lastIndexOf('#');
+          const candidats = racine.children.map(id => calqueDe(dessin, id)).filter(n => n.name === segment.slice(0, coupure));
+          racine = candidats[Number(segment.slice(coupure + 1))];
+        }
+        const cibles: string[] = [];
+        const visiter = (n: Noeud, chemin: string[], dansLaSource: boolean) => {
+          dansLaSource ||= n.id === ciblePosee.id;
+          if (dansLaSource && n.props.componentPropertyReferences?.mainComponent === terminal.nom) cibles.push(identiteDe(chemin));
+          const vus = new Map<string, number>();
+          for (const id of n.children) {
+            const enfant = calqueDe(dessin, id);
+            if (enfant.props.visible === false && !enfant.props.componentPropertyReferences?.visible) continue;
+            visiter(enfant, [...chemin, nomAvecRang(enfant.name, vus)], dansLaSource);
+          }
+        };
+        visiter(racine, [], racine.id === ciblePosee.id);
+        return comparer(attendue, lue, pertes).filter(e => !cibles.some(cible => e.identite === cible || e.identite.startsWith(`${cible} › `)));
+      };
       const juger = (occurrence?: { adresse: string[]; coordonnees?: Record<string, string> }) => {
         const brut = renduAttendu(dessin, { variant: selection.nodeId, occurrence });
         const attendue = prefixe && !occurrence ? sansLesApercus(doc, p, selection.nodeId, brut) : brut;
         const lue = renduLu(p, selection.nodeId, occurrence, options);
-        ecarts.push(...comparer(attendue, lue, pertes).map(e => ({ ...e, variant: `${prefixe}${variant.nodeId}(${cle}=${JSON.stringify(valeur.argument)})` })));
+        ecarts.push(...comparerArgument(attendue, lue, occurrence).map(e => ({ ...e, variant: `${prefixe}${variant.nodeId}(${cle}=${JSON.stringify(valeur.argument)})` })));
       };
       if (occurrenceDemandee) {
         const attendue = renduAttendu(dessin, { variant: selection.nodeId, occurrence: occurrenceDemandee });

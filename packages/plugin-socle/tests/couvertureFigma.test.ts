@@ -20,6 +20,11 @@ const instruction =
   'Classer la propriété dans packages/plugin-socle/tests/couvertureFigma.table.ts selon le §2.14 de la forme 15.0 ' +
   '(champ portable, perte nommée, éditeur, traçabilité, prototype ou sans objet), puis relancer le test.';
 
+test('la table nomme le shader entier sans promettre de perte de ses réglages', () => {
+  assert.equal(TABLE[classement('ShaderPaint', 'type')].classe, 'perte');
+  for (const champ of ['id', 'properties', 'opacity', 'visible', 'blendMode']) assert.equal(TABLE[classement('ShaderPaint', champ)].classe, 'sans-objet', champ);
+});
+
 test('chaque propriété de l’API Plugin installée est classée dans la table du §2.14', () => {
   const absentes: string[] = [];
   for (const [type, proprietes] of proprietesParType) {

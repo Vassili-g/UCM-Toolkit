@@ -532,7 +532,8 @@ rendus.
 
 Un usage porte en plus quatre champs lus sur le calque texte, absents à la
 valeur par défaut de Figma. Deux calques du même style peuvent donc publier deux
-usages différents.
+usages différents. Un style sans token ni littéral portable reste absent du catalogue.
+Une perte nomme chaque champ d’usage actif omis (`textAlignHorizontal`, `textAlignVertical`, `maxLines` et `textTruncation` sous `ENDING`).
 
 | Champ d'usage | Valeurs | Propriété Figma du calque texte |
 |---|---|---|
@@ -946,6 +947,7 @@ rien en silence.
   `listSpacing` et `hangingList` (le contrat ne décrit aucune liste), `hangingPunctuation`, un réglage du soulignement ou
   d'`openTypeFeatures` que CSS ne rend pas sans déclaration, et une troncature
   sans `maxLines` ;
+- sur une peinture `IMAGE`, `VIDEO` ou `PATTERN` non représentée, le type, puis chaque sous-champ qui change le rendu. `scaleMode` à `FILL`, des filtres à zéro, une rotation à 0 et une transformation identité ne reçoivent pas de perte propre. `scalingFactor` d’une image ou d’une vidéo en reçoit une seulement en `TILE`. Le contenu (`imageHash`, `videoHash`, `sourceNodeId`) se dit par le type. Une peinture shader nomme seulement `SHADER` ;
 - sur chaque calque publié encore, un réglage sans champ dont la valeur
   change le rendu : `maskType`, un découpage (`clipsContent`) qui coupe un
   enfant visible, `itemReverseZIndex`, `strokesIncludedInLayout` avec un

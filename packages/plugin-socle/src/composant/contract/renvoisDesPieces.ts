@@ -423,6 +423,7 @@ async function pertesDeReglagesNonPortes(
   composed: ComposedInstances,
   chemins: PublishedNodePaths,
   posees: ReadonlySet<string> = new Set(),
+  usagesNonPortes: ReadonlyMap<string, string[]> = new Map(),
 ): Promise<PerteDeValeur[]> {
   const pertes: PerteDeValeur[] = [];
   for (const node of getAllNodes(instance, [], composed)) {
@@ -430,9 +431,16 @@ async function pertesDeReglagesNonPortes(
     if (!chemins.has(node.id) || posees.has(node.id)) continue;
     const grilles = grillesDesContraintes(node);
     const propres = [...donnees3dEtTemporellesNonPortees(node), ...reglagesVisuelsNonPortes(node)];
-    if (!grilles && propres.length === 0) continue;
+    const usages = usagesNonPortes.get(node.id) ?? [];
+    if (!grilles && propres.length === 0 && usages.length === 0) continue;
     const original = await calqueDeLaVariante(instance, maitre, node);
     const slotPath = chemins.get(node.id);
+    for (const propriete of usages) {
+      if (original && champDuNoeud(original, 'textStyleId') === champDuNoeud(node, 'textStyleId')
+        && signature(champDuNoeud(original, propriete)) === signature(champDuNoeud(node, propriete))
+        && (propriete !== 'maxLines' || champDuNoeud(original, 'textTruncation') === champDuNoeud(node, 'textTruncation'))) continue;
+      pertes.push({ propriete, nodeId: node.id, calque: node.name, ...(slotPath ? { slotPath } : {}) });
+    }
     if (grilles && (!original || signature([grilles, layoutConstraints(node)])
       !== signature([grillesDesContraintes(original), layoutConstraints(original)]))) {
       pertes.push({ propriete: 'layoutGrids', nodeId: node.id, calque: node.name, ...(slotPath ? { slotPath } : {}) });
@@ -556,7 +564,7 @@ async function releverUneOccurrence(
   const racine = instance as unknown as ComponentNode;
   const typographie = await extractVariantTypography({ axes: [], variants: [{ values: {}, component: racine }] }, new Map(), contexte.resolver, contexte.canal, composed, contexte.iconNames);
   const effets = await extractEffectStyles(new Map([[racine, porteurs]]), contexte.resolver, contexte.canal);
-  const pertesDeValeur = [...await pertesDeContour(instance, maitre, constatsDeCouleur, composed, chemins), ...perteDEchelle(instance, maitre), ...await pertesDEffet(instance, maitre, porteurs, chemins), ...await pertesDeReglagesNonPortes(instance, maitre, composed, chemins, new Set(pieces.map((renvoi) => renvoi.nodeId)))];
+  const pertesDeValeur = [...await pertesDeContour(instance, maitre, constatsDeCouleur, composed, chemins), ...perteDEchelle(instance, maitre), ...await pertesDEffet(instance, maitre, porteurs, chemins), ...await pertesDeReglagesNonPortes(instance, maitre, composed, chemins, new Set(pieces.map((renvoi) => renvoi.nodeId)), typographie.usagesNonPortes)];
   contexte.canal.push(...constatsDeCouleur);
   reporterLocalisations(constatsDeCouleur, contexte.canal);
   return {

@@ -365,6 +365,12 @@ async function verifierDessin(dessin: DessinLaboratoire, doc: DocumentGenere, do
       assert.equal(n('Ipose;icone-gauche;glyphe-0;lune-trace').props.fills[0].boundVariables.color.id, 'labo-impose', 'l’hôte repeint le glyphe échangé de la première occurrence');
       assert.equal(n('Ipose-bis;icone-gauche;glyphe-0;lune-trace').props.fills[0].boundVariables.color.id, 'labo-arrivee', 'la seconde occurrence le laisse');
       break;
+    case 'glyphe-sans-regles':
+      // L'icône sans règles est posée dans chaque variante de la pièce, et l'occurrence copie son tracé sans le changer.
+      assert.equal(n('glyphe-0').main, 'signe-0');
+      assert.equal(n('glyphe-1').main, 'signe-0');
+      assert.deepEqual(n(idDeCopie('pose', idDeCopie('glyphe-0', 'trace-0'))).props.constraints, { horizontal: 'SCALE', vertical: 'SCALE' });
+      break;
     default: {
       const manque: never = dessin;
       throw new Error(`Preuve absente ${manque}`);

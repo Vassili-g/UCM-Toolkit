@@ -30,9 +30,11 @@
  */
 import { peintureVisible } from '@ucm-kit/core/controles';
 import type { PeintureLue } from '../analyse/faits';
+import { CHAMPS_DES_PEINTURES_NON_PORTEES } from '../analyse/faits';
 import { estPlaceParSesContraintes, layoutConstraints } from './flexLayout';
 import { espacementDesLignesAutomatique } from './nodeBindings';
-import { pointDe, sujet } from './localisation';
+import { usageDuCalque } from './textRendering';
+import { pointDe, sujet, pousserLocalise } from './localisation';
 import type { PointACorriger } from './localisation';
 import { champDuNoeud, peinturesDuNoeud, plagesDuNoeud } from './porteeDAnalyse';
 
@@ -104,7 +106,17 @@ function unEnfantDeborde(n: FigmaPropertyBag): boolean {
   if (typeof largeur !== 'number' || typeof hauteur !== 'number' || !Array.isArray(n.children)) return false;
   return (n.children as FigmaPropertyBag[]).some((enfant) => {
     const { x, y, width, height } = enfant;
-    if (enfant.visible === false || typeof x !== 'number' || typeof y !== 'number' || typeof width !== 'number' || typeof height !== 'number') return false;
+    if (enfant.visible === false || typeof width !== 'number' || typeof height !== 'number') return false;
+    const transform = enfant.relativeTransform;
+    if (Array.isArray(transform) && transform.length === 2
+      && transform.every(ligne => Array.isArray(ligne) && ligne.length === 3 && ligne.every(v => typeof v === 'number' && Number.isFinite(v)))) {
+      return [[0, 0], [width, 0], [width, height], [0, height]].some(([cx, cy]) => {
+        const px = transform[0][0] * cx + transform[0][1] * cy + transform[0][2];
+        const py = transform[1][0] * cx + transform[1][1] * cy + transform[1][2];
+        return px < -0.01 || py < -0.01 || px > largeur + 0.01 || py > hauteur + 0.01;
+      });
+    }
+    if (typeof x !== 'number' || typeof y !== 'number') return false;
     return x < -0.01 || y < -0.01 || x + width > largeur + 0.01 || y + height > hauteur + 0.01;
   });
 }
@@ -154,14 +166,70 @@ const textesSansChamp = (manque: string): TexteDePerte => ({
   texteDePerte: `Le contrat omet ${manque}. Signalez cette limite au mainteneur du plugin.`,
 });
 
+// TODO(texte) Valider les pertes des types et des sous-champs de peinture.
+export const PERTES_DE_PEINTURE: Readonly<Record<string, TexteDePerte>> = Object.fromEntries(
+  ['fills', 'strokes'].flatMap(champ => Object.entries(CHAMPS_DES_PEINTURES_NON_PORTEES).flatMap(([type, reglages]) =>
+    ['', ...reglages, ...(type === 'SHADER' ? [] : ['opacity', 'blendMode'])].map(reglage => [
+      `${champ}.${type}${reglage ? `.${reglage}` : ''}`,
+      textesSansChamp(`la peinture ${type}${reglage ? ` et son réglage ${reglage}` : ''} du ${champ === 'fills' ? 'fill' : 'stroke'}`),
+    ]))),
+);
+
+/** L'identifiant du contenu d'une peinture : le type de la peinture le nomme, et sa valeur dit qu'une occurrence change d'image. */
+const CONTENUS_DE_PEINTURE = ['imageHash', 'videoHash', 'sourceNodeId'] as const;
+
+const estIdentite = (m: unknown): boolean => Array.isArray(m)
+  && [[1, 0, 0], [0, 1, 0]].every((ligne, i) => ligne.every((v, j) => Math.abs((m[i]?.[j] ?? NaN) - v) < 1e-9));
+
+/**
+ * Vrai si le sous-champ change le rendu. Défauts de Figma : `scaleMode` à `FILL`, filtres à zéro, `opacity` à 1, `blendMode` à
+ * `NORMAL`, rotation à 0, transformation identité. `scalingFactor` d'une image ou d'une vidéo ne sert qu'en `TILE`.
+ */
+function reglageDePeintureActif(type: string, champ: string, valeur: unknown, reglages: Readonly<Record<string, unknown>>): boolean {
+  if (valeur === undefined || (CONTENUS_DE_PEINTURE as readonly string[]).includes(champ)) return false;
+  if (champ === 'scaleMode') return valeur !== 'FILL';
+  if (champ === 'opacity') return valeur !== 1;
+  if (champ === 'blendMode') return valeur !== 'NORMAL';
+  if (champ === 'rotation') return valeur !== 0;
+  if (champ === 'imageTransform' || champ === 'videoTransform') return !estIdentite(valeur);
+  if (champ === 'scalingFactor' && type !== 'PATTERN') return reglages.scaleMode === 'TILE';
+  if (champ === 'filters' && valeur && typeof valeur === 'object') return Object.values(valeur).some(v => v !== 0);
+  return true;
+}
+
+/**
+ * Chaque perte garde sa valeur acquise pour comparer une occurrence à sa variante. `lues` reprend les peintures que l'appelant
+ * a déjà lues : hors d'une portée d'analyse, chaque lecture repasse par Figma.
+ */
+function reglagesDesPeinturesNonPortees(
+  node: SceneNode,
+  lues: Partial<Record<'fills' | 'strokes', readonly PeintureLue[] | null>> = {},
+): Array<{ propriete: string; valeur: unknown }> {
+  return (['fills', 'strokes'] as const).flatMap(champ => ((champ in lues ? lues[champ] : peinturesVisibles(node, champ)) ?? []).flatMap(p => {
+    if (!(p.type in CHAMPS_DES_PEINTURES_NON_PORTEES)) return [];
+    const propriete = `${champ}.${p.type}`;
+    const reglages: Record<string, unknown> = { ...p.reglages, opacity: p.opacity, blendMode: p.blendMode };
+    const contenu = CONTENUS_DE_PEINTURE.map(cle => reglages[cle]).find(v => v !== undefined) ?? true;
+    return [{ propriete, valeur: contenu }, ...(p.type === 'SHADER' ? [] : Object.entries(reglages)
+      .filter(([cle, valeur]) => reglageDePeintureActif(p.type, cle, valeur, reglages))
+      .map(([cle, valeur]) => ({ propriete: `${propriete}.${cle}`, valeur })))];
+  }));
+}
+
 /** Les textes du panneau et de la perte publiée, par réglage omis. */
 export const REGISTRE_DES_PERTES: Readonly<Record<string, TexteDePerte>> = {
+  ...PERTES_DE_PEINTURE,
   ...Object.fromEntries(REGLAGES_SANS_CHAMP.map(({ propriete, manque }) => [propriete, textesSansChamp(manque)])),
   isMask: textesSansChamp('le découpage du masque'),
   openTypeFeatures: textesSansChamp('les fonctionnalités OpenType du texte'),
   listSpacing: textesSansChamp('l’espacement des éléments de liste'),
   hangingList: textesSansChamp('les puces et les numéros hors de la boîte du texte'),
   hangingPunctuation: textesSansChamp('la ponctuation hors de la boîte du texte'),
+  // TODO(texte) Valider les pertes des champs d’usage sans style portable.
+  textAlignHorizontal: textesSansChamp('l’alignement horizontal du texte sans style portable'),
+  textAlignVertical: textesSansChamp('l’alignement vertical du texte sans style portable'),
+  maxLines: textesSansChamp('la limite du nombre de lignes du texte sans style portable'),
+  textTruncation: textesSansChamp('la troncature du texte sans style portable'),
   textDecoration: textesSansChamp('les réglages du soulignement (textDecorationStyle, textDecorationOffset, textDecorationThickness, textDecorationColor, textDecorationSkipInk)'),
   counterAxisAlignContent: textesSansChamp('la répartition automatique des lignes du flux'),
   strokeCap: {
@@ -370,8 +438,10 @@ function proprietesNonPortees(node: SceneNode): ProprieteNonPortee[] {
   // reliée à une variable y entre. Un dégradé ou une image disparaît donc sans
   // que le relevé des couleurs s'en aperçoive.
   let contour: readonly PeintureLue[] | null = [];
+  const lues: Partial<Record<'fills' | 'strokes', readonly PeintureLue[] | null>> = {};
   for (const champ of ['fills', 'strokes'] as const) {
     const peintures = peinturesVisibles(node, champ);
+    lues[champ] = peintures;
     if (champ === 'strokes') contour = peintures;
     const libelle = champ === 'fills' ? 'fill' : 'stroke';
     if (peintures === null) {
@@ -412,7 +482,7 @@ function proprietesNonPortees(node: SceneNode): ProprieteNonPortee[] {
         },
       });
     }
-    const nonSolides = peintures.filter((paint) => paint.type !== 'SOLID');
+    const nonSolides = peintures.filter((paint) => paint.type !== 'SOLID' && !(paint.type in CHAMPS_DES_PEINTURES_NON_PORTEES));
     if (nonSolides.length === 0) continue;
     relevees.push({
       champ: libelle,
@@ -427,6 +497,17 @@ function proprietesNonPortees(node: SceneNode): ProprieteNonPortee[] {
           + 'variables, puis réexportez.',
       },
     });
+  }
+
+  for (const { propriete } of reglagesDesPeinturesNonPortees(node, lues)) {
+    const texte = PERTES_DE_PEINTURE[propriete];
+    // Le panneau nomme le champ comme Figma ; la perte publiée garde le nom API dans `propriete`.
+    relevees.push({ propriete, champ: propriete.startsWith('fills') ? 'fill' : 'stroke', ...texte, pourLesVariants: {
+      famille: 'non-exportes', propriete,
+      titre: `${propriete} : ce réglage n’est pas pris en charge par l’export.`,
+      impact: `Le développeur n’aura pas ${texte.manque}.`,
+      action: `${texte.geste}, puis réexportez.`,
+    } });
   }
 
   if (!FUSIONS_NEUTRES.has(values.blendMode) && values.blendMode !== undefined) {
@@ -533,7 +614,9 @@ export function reglagesVisuelsNonPortes(node: SceneNode): Array<{ propriete: st
       ? ['textDecorationStyle', 'textDecorationOffset', 'textDecorationThickness', 'textDecorationColor', 'textDecorationSkipInk'].map(cle => champDuNoeud(node, cle))
       : propriete === 'opacity' || propriete === 'blendMode'
         ? [champDuNoeud(node, propriete), ...(['fills', 'strokes'] as const).map(champ => peinturesVisibles(node, champ)?.map(p => (p as unknown as FigmaPropertyBag)[propriete]))]
-        : champDuNoeud(node, propriete),
+        : PERTES_DE_PEINTURE[propriete]
+          ? reglagesDesPeinturesNonPortees(node).filter(p => p.propriete === propriete).map(p => p.valeur)
+          : champDuNoeud(node, propriete),
   }));
   if (espacementDesLignesAutomatique(node)) reglages.push({ propriete: 'counterAxisAlignContent', valeur: champDuNoeud(node, 'counterAxisAlignContent') });
   return reglages;
@@ -735,6 +818,23 @@ export function valeursParPlage(
 ): unknown[] {
   const lues = plagesDuNoeud(node, [champ], CHAMPS_DE_PLAGE_DU_MOTEUR);
   return lues.etat === 'acquis' ? lues.valeur.map((plage) => plage.valeurs[champ]) : [];
+}
+
+/** Les champs d’usage actifs qu’aucun style publié ne peut porter. */
+export function signalerUsagesSansStylePortable(node: TextNode, warnings: string[]): string[] {
+  const usage = usageDuCalque(node);
+  const proprietes = [
+    ...(usage.textAlign ? ['textAlignHorizontal'] : []),
+    ...(usage.alignContent ? ['textAlignVertical'] : []),
+    ...(usage.lineClamp ? ['maxLines', 'textTruncation'] : []),
+  ];
+  for (const propriete of proprietes) pousserLocalise(warnings, 'Layer', node, {
+    famille: 'non-exportes', propriete, champ: propriete,
+    manque: 'aucun style portable ne porte ce réglage.',
+    impact: `Le développeur n’aura pas ${REGISTRE_DES_PERTES[propriete].manque}.`,
+    action: 'Reliez une propriété du style de texte à une variable, puis réexportez.',
+  });
+  return proprietes;
 }
 
 /**

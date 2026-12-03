@@ -6,6 +6,22 @@ import { genererComposantAPieces } from '../../plugin-socle/tests/generateur/pie
 import { tirerSpec } from '../../plugin-socle/tests/generateur/generateur';
 import { exporterLeDocument } from './aides/documentDuBanc';
 import { ecartsDesArguments, ecartsDesDefinitions } from './aides/qualiteDesProps';
+import * as jugeDesProps from './aides/qualiteDesProps';
+import { doubleDuDocument } from '../../plugin-socle/tests/generateur/double';
+
+test('StressTest 18 exerce le defaultVariant du COMPONENT_SET préféré', async () => {
+  const doc = construireStressTest(18).document;
+  const jeu = doc.noeuds.find(n => n.props.key === 'cle-puce')!;
+  const natif = doubleDuDocument(doc).calque(jeu.id).defaultVariant;
+  const definition = doc.noeuds.find(n => n.id === 'cellule')!.props.componentPropertyDefinitions['Choix#4:0'];
+  assert.deepEqual((jugeDesProps as any).argumentsDesChoixPreferes(doc, definition.preferredValues), [{ argument: jeu.name, native: natif.id }]);
+  const { contrat } = await exporterLeDocument(doc);
+  assert.ok(contrat.meta.diagnostics.some((d: any) => d.contractPath?.includes('props.choix') && d.code === 'UCM_PORTABLE_PROJECTION_WARNING'));
+  assert.deepEqual(ecartsDesArguments(doc, contrat), []);
+  const sansPerte = structuredClone(contrat);
+  sansPerte.meta.diagnostics = sansPerte.meta.diagnostics.filter((d: any) => !d.contractPath?.includes('props.choix'));
+  assert.ok(ecartsDesArguments(doc, sansPerte).some(e => e.variant.includes('choix=".Puce"')));
+});
 
 for (let numero = 1; numero <= 25; numero++) {
   if (numero === 19) continue;

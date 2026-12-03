@@ -61,7 +61,7 @@ export const RACINES_DE_SOUS_STRUCTURES = {
 
 const TEXT_PATH = ['TextPathNode'] as const;
 const TRANSFORM_GROUP = ['TransformGroupNode'] as const;
-const PAINTS_NON_UNIES = ['GradientPaint', 'ImagePaint', 'VideoPaint', 'PatternPaint', 'ShaderPaint'] as const;
+const PAINTS_NON_UNIES = ['GradientPaint', 'ImagePaint', 'VideoPaint', 'PatternPaint'] as const;
 const OMBRES = ['DropShadowEffect', 'InnerShadowEffect'] as const;
 const FLOUS = ['BlurEffectNormal'] as const;
 const EFFETS_SANS_REPRESENTATION = [
@@ -108,6 +108,8 @@ export const TABLE: readonly Entree[] = [
     champ: 'tokens, viewPaintPlacements : une peinture masquée n’entre pas dans le contrat, elle ne se rend pas' },
   { types: ['SolidPaint'], proprietes: ['opacity', 'blendMode'], classe: 'perte', ligne: 'peinture' },
   toutEnPerte(PAINTS_NON_UNIES, 'peinture'),
+  { types: ['ShaderPaint'], proprietes: ['type'], classe: 'perte', ligne: 'peinture' },
+  { types: ['ShaderPaint'], proprietes: '*', classe: 'sans-objet', raison: 'la perte SHADER nomme le type entier, sans relever ses réglages' },
 
   // Sous-structures : effets.
   { types: OMBRES, proprietes: ['type', 'color', 'offset', 'radius', 'spread', 'boundVariables'], classe: 'portable',
@@ -226,7 +228,8 @@ export const TABLE: readonly Entree[] = [
   perte(['openTypeFeatures', 'hyperlink', 'listSpacing', 'hangingPunctuation', 'hangingList',
     'textDecorationStyle', 'textDecorationOffset', 'textDecorationThickness', 'textDecorationColor',
     'textDecorationSkipInk'], 'typographie'),
-  perte(['layoutGrids', 'gridStyleId', 'gridAutoTracks', 'gridItemsPositioning', 'counterAxisAlignContent',
+  sansObjet(['gridStyleId'], 'donnée indirecte : layoutGrids porte la grille effective et sa perte sur l’enfant contraint'),
+  perte(['layoutGrids', 'gridAutoTracks', 'gridItemsPositioning', 'counterAxisAlignContent',
     'targetAspectRatio'], 'grilles-et-dimensionnement'),
 ];
 
