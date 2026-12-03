@@ -764,6 +764,9 @@ nouvelle cible, et sa case arrive décochée. Un token distant ne reçoit ni cor
 l'écriture ne modifie que les variables locales. Sa carte À faire renvoie au fichier de sa library, où
 l'analyse du composant propose la correction.
 
+Une propriété de variant à une seule valeur, ou qui garde le nom par défaut de Figma (`Property 1`), donne
+un C63 d'information, sans correction. Le contrôle de structure le rend, donc seule l'analyse UCM le montre.
+
 ## Interface
 
 L'interface est en français et toujours sombre. Les modes Light, Dark ou

@@ -205,6 +205,14 @@ export function informationsPrevues(doc:DocumentGenere){
   let v=anneau;while(v.parent&&v.parent!==doc.selection[0])v=doc.noeuds.find(n=>n.id===v.parent)!;
   const groupe=groupes.get('anneau-image')??{code:'C50',type:'info',cibles:[],faits:{cause:'image',champ:'strokes',usage:'anneau'}};groupe.cibles.push(anneau.id,v.id);groupes.set('anneau-image',groupe);
  }
+ // Une propriété de variant à une seule valeur, ou au nom par défaut de Figma (`Property 1`), est une information C63 (P36, case 14).
+ const definitions=doc.noeuds.find(n=>n.id==='jeu')?.props.componentPropertyDefinitions??{};
+ for(const [nom,definition]of Object.entries<any>(definitions)){
+  if(definition.type!=='VARIANT')continue;
+  const valeurs:string[]=definition.variantOptions??[],nomParDefaut=/^property\s*\d+$/i.test(nom.trim());
+  if(valeurs.length!==1&&!nomParDefaut)continue;
+  groupes.set('propriete:'+nom,{code:'C63',type:'info',cibles:[],faits:{genre:'propriete-par-defaut',propriete:nom,...(valeurs.length===1?{valeur:valeurs[0]}:{}),...(nomParDefaut?{nomParDefaut:1}:{})}});
+ }
  for(const instance of doc.noeuds.filter(n=>doc.spec.roles?.[n.id]==='icone')){
   let anc=instance;while(anc.parent&&anc.parent!==doc.selection[0])anc=doc.noeuds.find(n=>n.id===anc.parent)!;
   const key=instance.name+':'+(instance.props.componentPropertyReferences?.mainComponent?'swap':'libre');const groupe=groupes.get(key)??{code:'C67',type:'info',cibles:[]};groupe.cibles.push(instance.id,anc.id);groupes.set(key,groupe);

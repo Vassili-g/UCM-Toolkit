@@ -93,6 +93,11 @@ export const TEXTES_IGNORES = {
     iconesPermisesNonLues: (propriete: string): string => `Les icônes permises par \`${propriete}\` n’ont pas pu être lues : ses icônes ne sont pas contrôlées.`,
     stylesMixtes: (layer: string): string => `Le layer ${nomDeLayer(layer)} porte plusieurs text styles.`,
     pieceInterne: 'Analysez le composant qui l’utilise pour juger ses tokens.',
+    // Une propriété de variant à une seule valeur, ou au nom par défaut de Figma : le designer la retire, la renomme ou la complète.
+    proprieteParDefaut: (propriete: string, valeur: string | null, nomParDefaut: boolean): string => [
+      nomParDefaut ? `La propriété \`${propriete}\` garde le nom que Figma lui donne par défaut.` : null,
+      valeur !== null ? `${nomParDefaut ? 'Elle' : `La propriété \`${propriete}\``} n’a qu’une valeur, \`${valeur}\`.` : null,
+    ].filter((phrase) => phrase !== null).join(' '),
   },
   aFaireDuComposant: {
     ignores: 'Ignorés',
