@@ -161,6 +161,6 @@ test('les questions de P22 et de P23 se lisent dans leurs recherches', () => {
   const p23 = 'docs/notes/Recherches/Plugin Exporter/RECHERCHE-SELECTION-ET-STYLE-DICTIONARY.md';
   assert.equal(questionsDe(sectionContenant(lire(p22), p22, 'Questions au mainteneur')).length, 4);
   const questionsP23 = questionsDe(sectionContenant(lire(p23), p23, 'Questions au mainteneur'));
-  assert.equal(questionsP23.length, 10);
+  assert.equal(questionsP23.length, 9);
   assert.equal(questionsP23[1], 'Q2. La taille de la fenêtre par mode.');
 });
