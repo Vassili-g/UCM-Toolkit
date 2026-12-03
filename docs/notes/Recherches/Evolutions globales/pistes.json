@@ -305,7 +305,7 @@
       "prio": 1,
       "dependances": [],
       "complexite": "xl",
-      "raisonComplexite": "126 cases et sous-cases de plan sur 11 étapes, dans chaque paquet qui lit ou écrit le contrat. Le format du contrat change (version majeure 15.0), avec le moteur d'extraction du socle, les types et le schéma du kit, les lecteurs, la validation et la parité. La forme est arrêtée et éprouvée (`FORME-CONTRAT-15.md`). Le moteur publie la 15.0 (kit 0.19.12, non publié). Le banc juge 5 200 tirages sans écart non couvert (`npm run banc:pieces`). La chasse aux défauts 10.4 a mesuré le bruit sur 42 composants du fichier client.",
+      "raisonComplexite": "127 cases et sous-cases de plan sur 11 étapes, dans chaque paquet qui lit ou écrit le contrat. Le format du contrat change (version majeure 15.0), avec le moteur d'extraction du socle, les types et le schéma du kit, les lecteurs, la validation et la parité. La forme est arrêtée et éprouvée (`FORME-CONTRAT-15.md`). Le kit 0.19.15, la CLI 0.4.45 et l'adaptateur 0.3.47 publient la 15.0, après la vérification complète 11.1. La chasse aux défauts 10.4 est terminée : le banc juge 5 200 tirages sans écart non couvert, le double est calé sur la capture réelle de `StressTest`, qui s'exporte sans avertissement, et le bruit est mesuré sur 42 composants du fichier client.",
       "coutHumain": "Construire et capturer `StressTest` (25 constructions, dont une dans `StressTestRefus`) et un Button avec `Icon` dans `.sizeWrapperButton`, puis réexporter les composants qui ont des pièces et faire la recette sur UCM-Playground.",
       "porteur": "mainteneur",
       "promesse": "C",
@@ -405,7 +405,7 @@
       "risques": [
         "Une pièce à beaucoup de variantes alourdit le contrat de son hôte : mesuré, Button passe de 49 663 à 48 942 octets, Groupe de 13 205 à environ 80 000 avec les 90 variantes de `.Segment`, pertes regroupées.",
         "Un changement de version du contrat demande un réexport de tous les composants et une sortie coordonnée du kit, de la CLI et de l'Exporter.",
-        "Le banc repose sur un double de Figma : la capture réelle de `StressTest` le cale sur les réponses de Figma (case 1.13) avant les tirages de la 15.0."
+        "Le banc repose sur un double de Figma. La capture réelle de `StressTest` l'a calé sur les réponses de Figma (case 1.13), mais une construction absente de cette capture reste jugée sur le double seul."
       ]
     },
     {

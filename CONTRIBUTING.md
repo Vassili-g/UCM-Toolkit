@@ -684,6 +684,8 @@ endroit.
 | Une case de plan porte ses marques entre parenthèses après son numéro : `(hash)`, `(depot@hash)` pour un autre repository, `(mainteneur)` quand elle attend le mainteneur, `(attend Pn)` quand elle attend une autre piste. Un hash écrit en fin de case après « Commit », entre accents graves, vaut aussi. | `tests/plansDeRecherche.test.ts` |
 | Le sujet d’une piste dit où vit la pièce. Une piste dont le titre ou le résumé nomme UCM Palettes, UCM Exporter ou UCM Architect a pour sujet « Plugin Palettes », « Plugin Exporter » ou « Plugin Architect », celui que le titre nomme d’abord. | `docs/inventaire/releves.ts` (`sujetDuPlugin`), `tests/inventaire.test.ts` |
 | Un agent ne change ni ne retire un `prioDuMainteneur` sans demande du mainteneur. | `tests/inventaire.test.ts` |
+| Une case à sous-cases est cochée exactement quand toutes ses sous-cases le sont. | `tests/plansDeRecherche.test.ts` |
+| L'état d'une piste se lit par `npm run piste -- <Pn>`, qui range les cases ouvertes comme la page : prêtes, au mainteneur, en attente d'une piste ou d'une case. Un agent ne le décrit jamais de mémoire. | `scripts/etat-de-piste.mjs` |
 | Un sujet livré s’archive par la skill `archiver-un-sujet`. | `tests/archiverSujet.test.ts` |
 | Le résumé d’une piste peut se découper par les étiquettes « Ce qu'il fait », « Où », « Quand », « Pourquoi » et « Ne voit pas », en tête de phrase et suivies de « : » ; la Roadmap les affiche en blocs. | `docs/inventaire/page.js` `ETIQUETTES_DU_RESUME` |
 

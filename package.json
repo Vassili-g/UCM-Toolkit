@@ -30,6 +30,7 @@
     "recette:architect": "node scripts/construire-plugin.mjs verifier-kit architect && tsx packages/plugin-architect/scripts/recette.ts",
     "vues": "node scripts/vues.mjs",
     "inventaire": "node scripts/ouvrir-inventaire.mjs",
+    "piste": "node scripts/etat-de-piste.mjs",
     "agents:lire": "node scripts/agents-contexte.mjs lire",
     "agents:domicile": "node scripts/agents-contexte.mjs domicile",
     "agents:diff": "node scripts/agents-contexte.mjs diff",
