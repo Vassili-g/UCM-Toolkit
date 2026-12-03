@@ -32,7 +32,6 @@ produit, partir des références de [docs/README.md](../../README.md) et du code
 | [Synchronisation des icones][synchronisation-des-icones] | Tenir à jour dans Figma les icônes FontAwesome que le code emploie. | Recherche en cours. |
 | [Exporter sans controles][exporter-sans-controles] | Contrôles de l'Exporter à retirer, à garder ou à déplacer dans Architect. | Recherche en cours. |
 | [Corpus de composants][corpus-de-composants] | Kits Figma publics capturés et rejoués comme banc de test du moteur. | Recherche en cours. |
-| [Fiabilisation d'Architect][fiabilisation-d'architect] | Rendre chaque constat d'Architect juste sur un composant réel, avec sa cause et son geste. | Recherche en cours. |
 
 La [spécification de Palettes][spec-palettes] demeure la référence de son
 comportement, même si elle est encore rangée dans le dossier de recherche.
@@ -77,6 +76,7 @@ Leurs recettes Figma reportées restent dans leurs plans.
 
 | Sujet | Utilité | Statut |
 |---|---|---|
+| [Fiabilisation d'Architect][fiabilisation-d'architect] | Rendre chaque constat d'Architect juste sur un composant réel, avec sa cause et son geste (P36). | Implémenté et archivé ; les règles vivent dans `packages/kit/src/controles/` et leurs tests. |
 | [Chaîne UCM][chaine-ucm] | La visualisation de la chaîne dans l'inventaire et en plein écran, calculée depuis le dépôt (P29). | Implémenté et archivé ; le code vit dans `docs/inventaire/chaine/`, et la recherche et le plan se lisent au commit 344245d8. |
 | [Parametres partages][parametres-partages] | Suivre chaque paramètre d'UCM de son producteur à son dernier lecteur, et garder chaque copie par un test (P27). | Implémenté et archivé ; `parametres.json` et son test restent dans le dossier, et [la recherche et le plan][parametres-partages-archive] se lisent au commit 05258ab0. Les recettes Figma restantes sont dans `VALIDATIONS-MVP.md`. |
 | [Roadmap de l'inventaire][roadmap] | Calculer l'état de chaque piste depuis son plan, afficher la Roadmap de l'inventaire et archiver les sujets terminés (P25). | Implémenté et archivé ; la recherche garde la procédure d'archivage et la convention de l'état calculé. |
@@ -146,7 +146,7 @@ Leurs recettes Figma reportées restent dans leurs plans.
 [synchronisation-des-icones]: ./Synchronisation%20des%20icones/RECHERCHE-SYNCHRONISATION-DES-ICONES.md
 [exporter-sans-controles]: ./Exporter%20sans%20controles/RECHERCHE-EXPORTER-SANS-CONTROLES.md
 [corpus-de-composants]: ./Corpus%20de%20composants/RECHERCHE-CORPUS-DE-COMPOSANTS.md
-[fiabilisation-d'architect]: ./Fiabilisation%20d'Architect/RECHERCHE-FIABILISATION-D'ARCHITECT.md
+[fiabilisation-d'architect]: https://github.com/Vassili-g/UCM-Toolkit/blob/748dd836/docs/notes/Recherches/Fiabilisation%20d'Architect/RECHERCHE-FIABILISATION-D'ARCHITECT.md
 [recette-qualite-archive]: https://github.com/Vassili-g/UCM-Toolkit/blob/202f46e/docs/notes/Recherches/Plugin%20Palettes/Recette%20CRITIQUE%20de%20qualit%C3%A9/PLAN-IMPLEMENTATION.md
 [recette-moteur-archive]: https://github.com/Vassili-g/UCM-Toolkit/blob/202f46e/docs/notes/Recherches/Plugin%20Palettes/Recette%20moteur%20palettes/README.md
 [recette-texte-archive]: https://github.com/Vassili-g/UCM-Toolkit/blob/202f46e/docs/notes/Recherches/Plugin%20Palettes/Texte%20des%20boutons/README.md
