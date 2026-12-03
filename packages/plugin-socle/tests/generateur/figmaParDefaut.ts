@@ -60,7 +60,9 @@ export function champsDeFigma(n: Noeud, dansUnComposant: boolean, mixte: symbol)
     ...(TYPES_A_CADRE.has(n.type) && n.type !== 'SLOT' ? { layoutMode: 'NONE' } : {}),
     ...(TYPES_A_CADRE.has(n.type) ? DES_CADRES : {}),
     ...(TEXTES.has(n.type) ? DES_TEXTES : {}),
-    ...(n.type === 'TEXT' ? { listSpacing: 1 } : {}),
+    // Un texte sans style rend ses deux espacements à 1, un texte stylé ceux de son style : 66 textes sur 66 sans style, et 164 sur
+    // 164 stylés, dans les composants de la capture réelle du 2 décembre.
+    ...(n.type === 'TEXT' && !p.textStyleId ? { listSpacing: 1, paragraphSpacing: 1 } : {}),
     ...(n.type === 'VECTOR' ? { constraints: { horizontal: 'SCALE', vertical: 'SCALE' } } : {}),
     // La bordure en tirets que Figma pose sur un component set : 8 sets sur 8 dans la capture réelle du 2 décembre.
     ...(n.type === 'COMPONENT_SET' ? { dashPattern: [10, 5] } : {}),
