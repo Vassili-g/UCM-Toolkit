@@ -120,6 +120,15 @@ function genreDe(constat: Constat): GenreDeConstat | null {
 
 const fait = (constat: Constat, cle: string): string => String(constat.faits[cle] ?? '');
 
+/** Les valeurs en pixels que le constat donne pour la cible actuelle et la cible proposée ; un fait absent ou non numérique ne donne rien. */
+function valeursEnPixels(faits: Constat['faits'] | undefined): { valeurAvant?: number; valeurApres?: number } {
+  const { valeurAvant, valeurApres } = faits ?? {};
+  return {
+    ...(typeof valeurAvant === 'number' ? { valeurAvant } : {}),
+    ...(typeof valeurApres === 'number' ? { valeurApres } : {}),
+  };
+}
+
 /** Un texte dont les mots entre accents graves sont des chemins. */
 const morceauxCites = (texte: string): Morceau[] => texte.split('`').map((partie, rang): Morceau => (rang % 2 === 1 ? { chemin: partie } : partie)).filter((partie) => partie !== '');
 
@@ -531,6 +540,9 @@ export interface LigneDeCorrection {
   readonly id: string;
   readonly avant: string;
   readonly apres: string;
+  /** Les valeurs en pixels que rendent la cible actuelle et la cible proposée, quand le constat les donne (alias C20 du mode Tokens). */
+  readonly valeurAvant?: number;
+  readonly valeurApres?: number;
 }
 
 export interface CarteDeModes {
@@ -709,7 +721,7 @@ export function lireLesCorrections(corrections: readonly Correction[], noms: Nom
         mode: correction.aRelire.axes?.mode ?? correction.cible.mode ?? '',
         variable: nom,
         cran: segments(apres).at(-1) ?? '',
-        lignes: [{ id: correction.id, avant, apres }],
+        lignes: [{ id: correction.id, avant, apres, ...valeursEnPixels(constat?.faits) }],
       });
     } else if (correction.sorte === 'scope') {
       const avant = scopesDe(correction.avant);

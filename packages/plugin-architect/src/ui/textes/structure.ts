@@ -168,6 +168,7 @@ export const TEXTES_STRUCTURE = {
   aujourdhuiSujet: (scopes: number, variables: number): string => `Aujourd’hui, ${variables > 1 ? 'leur' : 'son'} ${scopes > 1 ? 'scopes sont' : 'scope est'} `,
   virgule: ', ',
   legendeAujourdhui: 'Aujourd’hui',
+  enPixels: (valeur: number): string => `${valeur} px`,
   legendeApres: 'Après l’application',
   scopeDeFigma: (identifiant: string): string => SCOPES_DE_FIGMA.find(([cle]) => cle === identifiant)?.[1] ?? identifiant,
   rangDeScope: (identifiant: string): number => {

@@ -138,7 +138,7 @@ test('le mode Tokens corrige l’alias d’un token local par le token de layout
   const [constat, ...autres] = controlerLesAliasDesComposants(cat);
   assert.equal(autres.length, 0);
   assert.deepEqual([constat.code, constat.famille, constat.type, constat.variants, constat.layers], ['C20', 'liaisons', 'corriger', [], []]);
-  assert.deepEqual(constat.faits, { genre: 'alias-de-composant', cle: 't:Tag/Size/gap', token: 'Tag/Size/gap', couche: 'primitives', admises: 'theme,layout,typography', cible: 'Dimension/20', mode: 'Light', remplacant: 'Sizing/5' });
+  assert.deepEqual(constat.faits, { genre: 'alias-de-composant', cle: 't:Tag/Size/gap', token: 'Tag/Size/gap', couche: 'primitives', admises: 'theme,layout,typography', cible: 'Dimension/20', mode: 'Light', remplacant: 'Sizing/5', valeurAvant: 20, valeurApres: 20 });
   assert.deepEqual(constat.correction, {
     id: constat.id, sorte: 'alias-de-mode', cible: { variable: 't:Tag/Size/gap', mode: MODE }, avant: 'p20', apres: { cle: 's20', nom: 'Sizing/5' },
     aRelire: { axes: { mode: 'Light' }, regle: 'Le token de layout de même valeur, dans la famille de layout de la propriété du token.', avant: 'p20' },
