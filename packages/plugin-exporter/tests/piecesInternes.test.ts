@@ -32,6 +32,22 @@ const DESSINS: DessinLaboratoire[] = [
 const contratDe = async (doc = dessinerLaboratoire('boite')): Promise<any> => (await assemblerLeDocument(doc)).contrat15;
 const clone = <T>(valeur: T): T => structuredClone(valeur);
 
+test('les racines de l’hôte et des pièces sans auto layout omettent layout', async () => {
+  const doc = dessinerLaboratoire('boite');
+  for (const noeud of doc.noeuds) {
+    if (noeud.type === 'COMPONENT' || noeud.type === 'INSTANCE') noeud.props.layoutMode = 'NONE';
+  }
+  const contrat = await contratDe(doc);
+  const proprietaires = [contrat, ...Object.values(contrat.pieces ?? {})] as any[];
+  assert.ok(proprietaires.length > 1);
+  for (const proprietaire of proprietaires) {
+    for (const variant of proprietaire.variants) {
+      const structure = contrat.viewStructures[contrat.variantViews[variant.view].structure];
+      assert.equal('layout' in structure, false, proprietaire.name);
+    }
+  }
+});
+
 test('les constats écartés de la racine d’une occurrence quittent les deux registres', async () => {
   const { interne } = await assemblerLeDocument(dessinerLaboratoire('boite'));
   verifierLesRegistresDesConstats(interne);

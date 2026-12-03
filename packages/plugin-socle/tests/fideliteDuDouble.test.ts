@@ -24,6 +24,20 @@ const premier = (doc: DocumentGenere, filtre: (n: Noeud) => boolean): Noeud => {
   return trouve;
 };
 
+test('un texte sans liste rend listSpacing à 1', () => {
+  const doc = documentComplet();
+  const texte = premier(doc, (n) => n.type === 'TEXT');
+  delete texte.props.listSpacing;
+  assert.equal(doubleDuDocument(doc).calque(texte.id).listSpacing, 1);
+});
+
+test('un tracé sans contrainte déclarée rend SCALE sur les deux axes', () => {
+  const doc = documentComplet();
+  const trace = premier(doc, (n) => n.type === 'VECTOR');
+  delete trace.props.constraints;
+  assert.deepEqual(doubleDuDocument(doc).calque(trace.id).constraints, { horizontal: 'SCALE', vertical: 'SCALE' });
+});
+
 test('chaque calque porte les champs que Figma rend toujours, à leur valeur de Figma quand le dessin ne les règle pas', () => {
   const doc = documentComplet();
   const double = doubleDuDocument(doc);
@@ -34,12 +48,12 @@ test('chaque calque porte les champs que Figma rend toujours, à leur valeur de 
   const cadres: Record<string, unknown> = { layoutWrap: 'NO_WRAP', counterAxisSpacing: 0, layoutGrids: [] };
   const textes: Record<string, unknown> = {
     textAlignHorizontal: 'LEFT', textAlignVertical: 'TOP', textCase: 'ORIGINAL', textDecoration: 'NONE', textDecorationColor: null,
-    textTruncation: 'DISABLED', textWrapStyle: 'AUTO', leadingTrim: 'NONE', hangingList: false, hangingPunctuation: false, openTypeFeatures: {},
+    textTruncation: 'DISABLED', textWrapStyle: 'AUTO', leadingTrim: 'NONE', hangingList: false, hangingPunctuation: false, listSpacing: 1, openTypeFeatures: {},
   };
   for (const type of ['COMPONENT', 'INSTANCE', 'TEXT', 'VECTOR', 'RECTANGLE']) {
     const n = premier(doc, (x) => x.type === type);
     const calque = double.calque(n.id);
-    const attendus = { ...communs, ...(['COMPONENT', 'INSTANCE'].includes(type) ? cadres : {}), ...(type === 'TEXT' ? textes : {}) };
+    const attendus = { ...communs, ...(['COMPONENT', 'INSTANCE'].includes(type) ? cadres : {}), ...(type === 'TEXT' ? textes : {}), ...(type === 'VECTOR' ? { constraints: { horizontal: 'SCALE', vertical: 'SCALE' } } : {}) };
     for (const [champ, valeur] of Object.entries(attendus)) {
       if (champ in n.props) continue;
       assert.ok(champ in calque, `${type}.${champ} absent du double`);

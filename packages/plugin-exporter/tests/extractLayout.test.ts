@@ -13,6 +13,14 @@ import { extractLayout } from 'ucm-plugin-socle/src/composant/contract/extractLa
 import { collecterReferences } from '@ucm-kit/core/lecteurs';
 import { nestedSlotVisibility } from 'ucm-plugin-socle/src/composant/contract/slotRelations';
 
+test('une racine sans auto layout omet layout sans avertissement de disposition', async () => {
+  const racine = { type: 'COMPONENT', name: 'Panneau', layoutMode: 'NONE', children: [], boundVariables: {} } as unknown as ComponentNode;
+  const warnings: string[] = [];
+  const structure = await extractLayout(racine, resolverFor({}), warnings);
+  assert.equal('layout' in structure, false);
+  assert.equal(warnings.some((message) => message.includes("n'utilise pas d'auto layout. ") || message.includes('disposition horizontale')), false);
+});
+
 test('extractLayout relève les dimensions d’un composant plat (sans wrapper)', async () => {
   const bouton = {
     type: 'COMPONENT',
@@ -1845,7 +1853,7 @@ function badge(liaisons: Record<string, VariableAlias>): ComponentNode {
   } as unknown as ComponentNode;
 }
 
-test('un composant sans auto layout avertit de sa hauteur sans variable, à côté de son auto layout', async () => {
+test('un composant sans auto layout avertit de sa hauteur sans variable', async () => {
   const warnings: string[] = [];
   await extractLayout(badge({ width: alias('large') }), resolverFor(TOKENS_DU_CADRE), warnings);
 
@@ -1856,10 +1864,7 @@ test('un composant sans auto layout avertit de sa hauteur sans variable, à côt
       + 'réexportez.',
   ), warnings.join('\n'));
   assert.equal(warnings.some((warning) => warning.startsWith('Layer « Badge », width')), false);
-  assert.ok(warnings.includes(
-    'Layer « Badge » : il n\'utilise pas d\'auto layout. '
-      + `${IMPACT_SANS_AUTO_LAYOUT} Appliquez un auto layout à ce layer, puis réexportez.`,
-  ), warnings.join('\n'));
+  assert.equal(warnings.some((warning) => warning.includes("n'utilise pas d'auto layout. ")), false);
 });
 
 test('un composant sans auto layout aux deux dimensions liées ne réclame aucune variable', async () => {

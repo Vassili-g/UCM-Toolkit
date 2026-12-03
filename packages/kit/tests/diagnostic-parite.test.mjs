@@ -37,6 +37,15 @@ const enSurplus = bilan({
   ],
 });
 
+test("un enum à une valeur ne produit ni écart ni diagnostic de rendu", () => {
+  const mesure = bilan({ enumsSansEffet: [{ prop: "forme", valeurs: ["unique"] }] });
+  assert.equal(aUnEcartDeParite(mesure), false);
+  assert.deepEqual(ecartsIdentifiesDeParite(mesure.parite), []);
+  mesure.parite.enumsSansEffet[0].valeurs.push("autre");
+  assert.equal(aUnEcartDeParite(mesure), true);
+  assert.equal(ecartsIdentifiesDeParite(mesure.parite).length, 1);
+});
+
 test("un composant conforme ne produit aucune section", () => {
   assert.deepEqual(sectionEcartsDeParite([bilan()]), []);
 });

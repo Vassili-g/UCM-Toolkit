@@ -258,24 +258,57 @@ async function iconPathsAvecLesPieces(
   return chemins;
 }
 
+/** Ce que la résolution des valeurs préférées lit sans charger de page. */
+export type LieuxDesValeursPreferees = {
+  /** La page du composant analysé, déjà chargée. */
+  page?: PageNode;
+  /** Le composant analysé, dont les instances désignent leurs maîtres. */
+  composant?: ComponentNode | ComponentSetNode;
+};
+
 /**
- * Le nom de chaque composant que désigne le `defaultValue` d'une INSTANCE_SWAP :
- * celui de son component set, ou le sien s'il n'en a pas (règle de
- * `appliedValue`). Un identifiant qui ne se résout pas reste absent.
+ * Les noms des défauts d'INSTANCE_SWAP et des valeurs préférées, indexés par id
+ * ou clé de publication. Un variant prend le nom de son jeu.
+ *
+ * Une clé préférée se nomme seulement par ce que l'analyse lit déjà : les
+ * défauts résolus, les composants de la page du composant, et les maîtres de
+ * ses instances, ce qui couvre une valeur de library posée dans un slot. Aucune
+ * autre page n'est chargée : une clé de library jamais posée ferait balayer tout
+ * le document à chaque propriétaire. Une clé introuvable reste sans nom.
  */
 export async function nomsDesDefautsDInstanceSwap(
   definitions: ComponentSetNode['componentPropertyDefinitions'],
+  lieux: LieuxDesValeursPreferees = {},
 ): Promise<Map<string, string>> {
   const noms = new Map<string, string>();
+  const ajouter = (noeud: BaseNode | null, id?: string) => {
+    if (noeud?.type !== 'COMPONENT' && noeud?.type !== 'COMPONENT_SET') return;
+    const jeu = noeud.parent?.type === 'COMPONENT_SET' ? noeud.parent : null;
+    const nom = jeu ? jeu.name : noeud.name;
+    if (id) noms.set(id, nom);
+    if (noeud.key) noms.set(noeud.key, nom);
+    if (jeu?.key) noms.set(jeu.key, nom);
+  };
   for (const definition of Object.values(definitions ?? {})) {
     const id = definition.type === 'INSTANCE_SWAP' ? definition.defaultValue : undefined;
     if (typeof id !== 'string' || noms.has(id)) continue;
     const noeud = await figma.getNodeByIdAsync(id).catch(() => null);
-    if (noeud?.type === 'COMPONENT') {
-      noms.set(id, noeud.parent?.type === 'COMPONENT_SET' ? noeud.parent.name : noeud.name);
-    } else if (noeud?.type === 'COMPONENT_SET') {
-      noms.set(id, noeud.name);
+    ajouter(noeud, id);
+  }
+  const cles = Object.values(definitions ?? {}).flatMap((definition) =>
+    (definition.preferredValues ?? []).map(({ key }) => key));
+  const resteAResoudre = () => cles.some((cle) => !noms.has(cle));
+  if (!resteAResoudre()) return noms;
+  try {
+    for (const noeud of lieux.page?.findAllWithCriteria({ types: ['COMPONENT', 'COMPONENT_SET'] }) ?? []) {
+      if (cles.includes(noeud.key)) ajouter(noeud);
     }
+    for (const instance of lieux.composant?.findAllWithCriteria({ types: ['INSTANCE'] }) ?? []) {
+      if (!resteAResoudre()) break;
+      ajouter(await instance.getMainComponentAsync().catch(() => null));
+    }
+  } catch {
+    // Un arbre illisible laisse ses valeurs préférées sans nom.
   }
   return noms;
 }
@@ -583,7 +616,7 @@ async function calculerUnProprietaire(
   const propertyModel = extractContractPropertyModel(
     definitions,
     warnings,
-    await nomsDesDefautsDInstanceSwap(definitions),
+    await nomsDesDefautsDInstanceSwap(definitions, { page, composant: componentSet }),
   );
   markProjectionWarningsSince(warningCursor);
   warningCursor = warnings.length;

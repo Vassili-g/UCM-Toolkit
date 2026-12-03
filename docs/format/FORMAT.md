@@ -238,7 +238,7 @@ publique du propriétaire ciblé) et la surface exposée suivent la section
 
 `figmaVariantLabels` publie les étiquettes Figma des axes (`axes`) et de leurs valeurs (`values`) ; il est absent quand chaque variant porte son nom.
 
-**Slots, valeurs préférées et liaisons natives.** Une prop `slot` ou `instance-swap` publie `preferredValues` quand Figma en déclare : les composants recommandés, chacun avec son `type` (`COMPONENT` ou `COMPONENT_SET`) et sa clé de publication `key`. Une prop `slot` publie aussi `settings` quand le composant en déclare : `minChildren` et `maxChildren` (un nombre, ou `null` pour une borne absente), `allowPreferredValuesOnly`, `stretchChildOnInsert` et `displayEmptyByDefault` (des booléens). Un champ absent n'est pas déclaré dans Figma. Les `settings` d'un slot et les `preferredValues` d'un `slot` ou d'un `instance-swap` rapportent les réglages de la maquette. Ils ne lient pas le code : aucune borne ni liste ne s'impose à l'exécution. Les `preferredValues` n'entrent pas dans le graphe de composition (`composes`) : un cycle de valeurs préférées n'est pas un cycle de composition, et rien ne le refuse.
+**Slots, valeurs préférées et liaisons natives.** Une prop `slot` ou `instance-swap` publie `preferredValues` quand Figma en déclare : les composants recommandés, chacun avec son `type` (`COMPONENT` ou `COMPONENT_SET`) et sa clé de publication `key`. Une clé résolue ajoute `name`, le nom du composant ou de son jeu de variantes, selon la même règle que le `default` d'un `instance-swap`. Une clé se résout quand son composant est sur la page du composant exporté, ou quand une instance de ses variants l'utilise. Une autre clé garde `type` et `key` seuls. Une prop `slot` publie aussi `settings` quand le composant en déclare : `minChildren` et `maxChildren` (un nombre, ou `null` pour une borne absente), `allowPreferredValuesOnly`, `stretchChildOnInsert` et `displayEmptyByDefault` (des booléens). Un champ absent n'est pas déclaré dans Figma. Les `settings` d'un slot et les `preferredValues` d'un `slot` ou d'un `instance-swap` rapportent les réglages de la maquette. Ils ne lient pas le code : aucune borne ni liste ne s'impose à l'exécution. Les `preferredValues` n'entrent pas dans le graphe de composition (`composes`) : un cycle de valeurs préférées n'est pas un cycle de composition, et rien ne le refuse.
 
 Chaque définition de `propertyBindingDefinitions` porte `figmaPropName`, le nom technique complet de la prop dans Figma (`iconLeft#12:3`), et `target`, la cible native : `visible`, `characters` ou `mainComponent`. Chaque entrée de `variants[].bindings` désigne sa définition par `definition`, la clé de ce catalogue. Une définition publie aussi `nodeSuffix`, la fin d'identifiant commune à toutes ses occurrences, point-virgule compris (`;3:429`). Les `nodeId` de `variants[].bindings` l'omettent, et la concaténation des deux champs redonne l'identifiant exact. `nodeSuffix` est absent quand la définition ne vise pas un calque d'instance, ou quand ses occurrences ne partagent pas la même fin.
 
@@ -420,6 +420,8 @@ exactes, sans reconstruire un arbre cartésien :
 Le moteur élit un calque de layout depuis la racine de chaque variant. Ses
 dimensions liées donnent `gap`, `padding.x/y` et `radius`. Une instance
 imbriquée ne reçoit aucune sorte particulière pour ses dimensions.
+
+Une racine de variant ou de pièce dont le calque de layout n'a pas d'auto layout omet `layout`. Ses enfants se placent par leurs contraintes, comme ceux d'un conteneur intérieur sans auto layout. Cette absence ne reçoit aucun avertissement de disposition.
 
 Une dimension uniforme n'est exportée que si sa représentation commune se
 résout. La taille d'un slot exige une variable unique pour ses deux axes.
@@ -933,10 +935,6 @@ disparaître, puisque le rendu, lui, en dépend. C'est la contrepartie de tout c
 qui précède : le contrat ne prétend pas décrire Figma en entier, mais il ne perd
 rien en silence.
 
-- `structure.layout` reste obligatoire, et `flex-row` en est le repli. Un node
-  de layout sans auto layout est donc publié comme une rangée, et le warning le
-  dit, même quand ses layers sont placés par leurs contraintes. La grille n'est
-  pas concernée : elle est décrite ;
 - les bornes d'un calque intermédiaire, entre le composant et ses slots, n'ont
   aucun propriétaire dans le contrat ;
 - sur **chaque calque publié**, et sur lui seul, les propriétés à effet visuel
@@ -1429,7 +1427,7 @@ les tailles, les icônes et le libellé ; `.Ring` dessine l'anneau de focus.
             "figma": { "fileName": "…", "nodeId": "3:122", "componentKey": "…" },
             "coverage": { "portable": "partial" },
             "diagnostics": [{ "code": "UCM_PORTABLE_PROJECTION_WARNING", "severity": "warning",
-                              "message": "Layer « Property 1=Default » : il n'utilise pas d'auto layout. …",
+                              "message": "Layer « Property 1=Default », height : aucune variable associée. …",
                               "contractPath": "pieces.Ring.variants[0]" }] },
   "props": {
     "disabled": { "type": "boolean", "default": false },
@@ -1511,7 +1509,7 @@ les tailles, les icônes et le libellé ; `.Ring` dessine l'anneau de focus.
                { "slot": "label", "figmaLayer": "Suivant", "visibilityProp": "label", "optional": true }] },
     "st4": { "…": "st3, avec les tokens components.button.size.large" },
     "st5": { "…": "st3, avec les tokens components.button.size.small" },
-    "st6": { "layout": "flex-row", "sizing": { "width": "stretch", "height": "stretch" }, "radius": "{layout.radius.lg}" }
+    "st6": { "sizing": { "width": "stretch", "height": "stretch" }, "radius": "{layout.radius.lg}" }
   },
   "viewTypographies": { "ty1": [{ "slotPath": ["label"], "style": "label.large", "alignContent": "center" }] },
   "viewIcons": { "ic1": { "arrowLeftLong": { "figmaName": "arrow-left-long", "slotPath": ["icon"] } } },
@@ -1788,6 +1786,23 @@ la variable Figma :
   canaux rouge, vert et bleu, entre 0 et 1, avec la précision que Figma
   fournit : l'export n'arrondit rien. `alpha` est toujours écrit, `1`
   compris. Aucun repli `hex` n'est publié.
+
+  Un alias de couleur qui porte sa propre opacité (un gris à 70 %) s'écrit en
+  couleur finale : `$value`, comme chaque valeur de `com.ucm.modes`, porte la
+  forme ci-dessus, et son `alpha` est celui de la couleur littérale où la
+  chaîne d'alias aboutit, multiplié par l'opacité de chaque alias rencontré
+  (de 0 à 1). Un lecteur qui ignore l'extension lit donc la bonne couleur.
+  La feuille garde la référence dans `$extensions["com.ucm.aliasOpacity"]` :
+  un objet par nom de mode normalisé, écrit aussi pour une collection à un
+  seul mode et seulement pour les modes dont la valeur est un alias avec
+  opacité, `{ "reference": "{chemin.cible}", "opacity": 0.7 }`. `reference`
+  vaut `null` quand la cible n'est pas publiée, et `opacity` est la fraction
+  de cet alias seul. La clé vient après les autres clés de `$extensions`.
+  Chaque maillon de la chaîne se lit dans le mode de sa collection qui porte
+  le même nom normalisé que le mode décrit, sinon dans son mode par défaut.
+  Une cible non publiée ou un cycle donnent `$value: null`, comme un alias
+  vers une variable absente. Une surcharge d'extension qui est un alias avec
+  opacité s'écrit en couleur finale, sans entrée d'extension.
 - **Dimension.** L'unité est toujours `px`. Zéro, une fraction et une valeur
   négative gardent leur nombre tel quel.
 - **Graisse.** Un nom de graisse connu est un nom que la table
@@ -1832,7 +1847,8 @@ directe **ou** `{ type: "VARIABLE_ALIAS", id }`. Si alias → écrire une
 **référence DTCG** `"{cible}"`, jamais la valeur finale. Vaut pour COLOR comme
 FLOAT : `sizes.fontsize.base` sort `"{sizes.spacing.8}"`, pas
 `{ "value": 8, "unit": "px" }`. Les feuilles (Primitives, Spacing) portent la
-valeur directe.
+valeur directe. Seule exception, un alias de couleur avec opacité s'écrit en
+couleur finale (point 1, puce Couleur).
 
 **3. Modes et axes.** Une collection à plusieurs modes, comme **Brand Tokens**
 dont chaque mode est une marque, n'est jamais ignorée. `$value` porte la valeur

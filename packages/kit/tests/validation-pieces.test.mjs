@@ -20,6 +20,29 @@ import { MUTATIONS } from "./banc/mutations.mjs";
 
 const { champsInvalidesDuContrat } = validation;
 
+test("les racines sans auto layout de l'hôte et des pièces sont valides en 15.0", () => {
+  const contrat = BASES_15.riche();
+  for (const structure of Object.values(contrat.viewStructures)) delete structure.layout;
+  assert.deepEqual(champsInvalidesDuContrat(contrat), []);
+  for (const structure of Object.values(contrat.viewStructures)) structure.layout = "inconnu";
+  assert.ok(champsInvalidesDuContrat(contrat).some((champ) => champ.endsWith(".layout")));
+});
+
+test("le nom facultatif d'une valeur préférée est une chaîne", () => {
+  for (const type of ["instance-swap", "slot"]) {
+    const contrat = BASES_15.base();
+    const valeur = { type: "COMPONENT", key: "cle-signe", name: "Signe" };
+    contrat.props.contenu = { type, preferredValues: [valeur] };
+    assert.deepEqual(champsInvalidesDuContrat(contrat), []);
+    for (const name of [null, 424242, false, []]) {
+      valeur.name = name;
+      assert.ok(champsInvalidesDuContrat(contrat).includes("props.contenu.preferredValues"));
+    }
+    delete valeur.name;
+    assert.deepEqual(champsInvalidesDuContrat(contrat), []);
+  }
+});
+
 test("la prop disabled dérivée de l'axe d'états d'une pièce ne demande pas de valeur posée", () => {
   const contrat = BASES_15.riche();
   const piece = contrat.pieces.Segment;

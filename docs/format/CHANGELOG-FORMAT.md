@@ -319,6 +319,17 @@ dimensions se lisent dans la vue exacte de chaque variante.
    Figma. Au réexport, le slot `action` de l'Alert perd `optional`, et
    l'instance `button` qu'il contient le porte.
 
+6. **Une racine sans auto layout omet `layout`.** Classe 3, suppression du champ
+   sur les racines de variant ou de pièce sans auto layout. La 14.0 publiait le
+   repli `flex-row` avec un avertissement de disposition. La 15.0 ne publie ni
+   ce repli ni cet avertissement ; les contraintes placent les enfants.
+
+7. **Une valeur préférée résolue publie `name` à côté de `type` et `key`.**
+   Classe 1, ajout d'un champ optionnel. Un variant prend le nom de son jeu,
+   comme le défaut d'un `instance-swap`. Une clé se résout sur la page du
+   composant ou par une instance de ses variants ; une autre garde `type` et
+   `key` seuls.
+
 Au réexport, `meta.diagnostics` porte en plus des pertes de la 14.0 :
 
 - le miroir, le cisaillement, le `scaleFactor`, la contrainte `scale`, un
@@ -494,3 +505,7 @@ CSS est vide ou vaut `base`.
 ### Forme Unicode des chemins
 
 Classe 5. Un nom Figma en forme décomposée (`NFD`) publie le même chemin que sa forme composée (`NFC`) : `normalizeName` compose avant de normaliser. Un `tokens.json` qui portait un chemin décomposé publie au prochain export le chemin composé, et une référence écrite au clavier le retrouve. `TOKENS_FORMAT_VERSION` ne monte pas, et le nom CSS ne change pas.
+
+### Alias de couleur avec opacité
+
+Classe 12. Un alias de couleur que Figma rend avec sa propre opacité (`{ color, opacity }` dans `valuesByMode`) publiait `components: [null, null, null]` : l'export ne le reconnaissait pas comme un alias. Il publie désormais la couleur finale en `$value` et dans chaque valeur de `com.ucm.modes`, avec l'alpha multiplié par l'opacité, et la feuille porte `$extensions["com.ucm.aliasOpacity"]`, par nom de mode, avec la référence et l'opacité de l'alias. `TOKENS_FORMAT_VERSION` ne monte pas : un lecteur qui ignore l'extension lit la bonne couleur, et une feuille sans alias avec opacité ne change pas.

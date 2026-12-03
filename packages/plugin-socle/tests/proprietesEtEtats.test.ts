@@ -221,20 +221,89 @@ test('une remplaçante du banc prend la place de la requête jusqu’à son retr
   assert.deepEqual(vue, ['proprietes', 'etats']);
 });
 
-/** Un double de `figma` qui ne connaît que `getNodeByIdAsync`, sur des nœuds fabriqués. */
-async function nomsDesDefauts(noeuds: Record<string, unknown>, definitionsBrutes: unknown) {
+/**
+ * Un double de `figma` qui ne connaît que `getNodeByIdAsync`, sur des nœuds
+ * fabriqués. Toute page autre que celle du composant lève au chargement : la
+ * résolution des noms n'en charge aucune.
+ */
+async function nomsDesDefauts(
+  noeuds: Record<string, unknown>,
+  definitionsBrutes: unknown,
+  lieux: { surLaPage?: unknown[]; maitresDesInstances?: unknown[] } = {},
+) {
   const { nomsDesDefautsDInstanceSwap } = await import('../src/composant/analyse/resultat');
   const global = globalThis as { figma?: unknown };
   const avant = global.figma;
-  global.figma = { getNodeByIdAsync: async (id: string) => noeuds[id] ?? null };
+  const autrePage = {
+    loadAsync: async () => { throw new Error('page chargée'); },
+    findAllWithCriteria: () => { throw new Error('page balayée'); },
+  };
+  global.figma = { getNodeByIdAsync: async (id: string) => noeuds[id] ?? null, root: { children: [autrePage] } };
+  const page = { findAllWithCriteria: () => lieux.surLaPage ?? [] };
+  const composant = {
+    findAllWithCriteria: () => (lieux.maitresDesInstances ?? []).map((maitre) => ({
+      getMainComponentAsync: async () => maitre,
+    })),
+  };
   try {
-    return await nomsDesDefautsDInstanceSwap(definitionsBrutes as never);
+    return await nomsDesDefautsDInstanceSwap(definitionsBrutes as never, { page, composant } as never);
   } finally {
     global.figma = avant;
   }
 }
 
 const SWAP = (defaultValue: string) => ({ 'Icône#1:1': { type: 'INSTANCE_SWAP', defaultValue } });
+
+for (const type of ['INSTANCE_SWAP', 'SLOT']) {
+  test(`les valeurs préférées de ${type} nomment le composant résolu et gardent les clés`, async () => {
+    const preferredValues = [
+      { type: 'COMPONENT', key: 'cle-variante' },
+      { type: 'COMPONENT', key: 'cle-seule' },
+      { type: 'COMPONENT_SET', key: 'cle-jeu' },
+      { type: 'COMPONENT', key: 'cle-absente' },
+    ];
+    const brutes = { 'Contenu#1:1': { type, preferredValues } };
+    const noms = await nomsDesDefauts({}, brutes, {
+      surLaPage: [
+        { type: 'COMPONENT', key: 'cle-seule', name: 'Marque' },
+        { type: 'COMPONENT_SET', key: 'cle-jeu', name: 'Symbole' },
+      ],
+      maitresDesInstances: [
+        { type: 'COMPONENT', key: 'cle-variante', name: 'Size=Small', parent: { type: 'COMPONENT_SET', name: 'Signe' } },
+      ],
+    });
+    const { modele } = lireLeModeleDeProprietes(definitions(brutes), noms);
+    assert.deepEqual((Object.values(modele.props)[0] as { preferredValues?: unknown }).preferredValues, [
+      { ...preferredValues[0], name: 'Signe' },
+      { ...preferredValues[1], name: 'Marque' },
+      { ...preferredValues[2], name: 'Symbole' },
+      preferredValues[3],
+    ]);
+    assert.equal('name' in preferredValues[0], false);
+  });
+}
+
+test('une valeur préférée de library posée dans une instance prend le nom de son jeu, sans charger de page', async () => {
+  const brutes = { 'Contenu#1:1': { type: 'SLOT', preferredValues: [{ type: 'COMPONENT_SET', key: 'cle-jeu-distant' }] } };
+  const noms = await nomsDesDefauts({}, brutes, {
+    maitresDesInstances: [{
+      type: 'COMPONENT', key: 'cle-variante-distante', name: 'Tone=Info',
+      parent: { type: 'COMPONENT_SET', key: 'cle-jeu-distant', name: 'Pastille' },
+    }],
+  });
+  assert.equal(noms.get('cle-jeu-distant'), 'Pastille');
+});
+
+test('une valeur préférée hors de la page et des instances garde sa clé seule, sans charger de page', async () => {
+  const brutes = { 'Contenu#1:1': { type: 'INSTANCE_SWAP', preferredValues: [{ type: 'COMPONENT', key: 'cle-ailleurs' }] } };
+  const noms = await nomsDesDefauts({}, brutes, {
+    surLaPage: [{ type: 'COMPONENT', key: 'cle-voisine', name: 'Voisin' }],
+  });
+  assert.equal(noms.has('cle-ailleurs'), false);
+  const { modele } = lireLeModeleDeProprietes(definitions(brutes), noms);
+  assert.deepEqual((Object.values(modele.props)[0] as { preferredValues?: unknown }).preferredValues,
+    [{ type: 'COMPONENT', key: 'cle-ailleurs' }]);
+});
 
 test('E1. le défaut qui désigne un variant d’un component set publie le nom du set', async () => {
   const noms = await nomsDesDefauts(

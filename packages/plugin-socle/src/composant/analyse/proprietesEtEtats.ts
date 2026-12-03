@@ -312,6 +312,10 @@ export function lireLeModeleDeProprietes(
       continue;
     }
 
+    const preferredValues = (definition.preferredValues ?? []).map((valeur) => ({
+      ...valeur,
+      ...(nomsDesComposants.has(valeur.key) ? { name: nomsDesComposants.get(valeur.key) } : {}),
+    }));
     if (definition.type === 'INSTANCE_SWAP') {
       if (claim(key, rawFigmaName, {
         type: 'instance-swap',
@@ -320,7 +324,7 @@ export function lireLeModeleDeProprietes(
         ...(typeof definition.defaultValue === 'string' && nomsDesComposants.has(definition.defaultValue)
           ? { default: nomsDesComposants.get(definition.defaultValue) }
           : {}),
-        preferredValues: [...(definition.preferredValues ?? [])],
+        preferredValues,
       })) publicPropertyKeyByFigmaName.set(propertyName, key);
       continue;
     }
@@ -332,7 +336,7 @@ export function lireLeModeleDeProprietes(
           || typeof definition.defaultValue === 'boolean'
           ? { default: definition.defaultValue }
           : {}),
-        preferredValues: [...(definition.preferredValues ?? [])],
+        preferredValues,
         ...(definition.description ? { description: definition.description } : {}),
         ...(definition.slotSettings ? { settings: { ...definition.slotSettings } } : {}),
       })) publicPropertyKeyByFigmaName.set(propertyName, key);

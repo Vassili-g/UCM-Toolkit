@@ -286,7 +286,6 @@ export async function extractStructure(
     // Sans composant à interroger, le contrat retient le comportement par
     // défaut plutôt que d'inventer un hug que rien ne montre.
     : {
-      layout: 'flex-row' as const,
       sizing: { width: 'stretch' as const, height: 'stretch' as const },
       children: [],
     };

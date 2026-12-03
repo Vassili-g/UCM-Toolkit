@@ -522,6 +522,10 @@
         },
         "key": {
           "type": "string"
+        },
+        "name": {
+          "type": "string",
+          "description": "Nom du composant, ou de son jeu, quand la clé se résout."
         }
       },
       "required": [
@@ -635,7 +639,7 @@
         },
         "layout": {
           "$ref": "#/definitions/LayoutDirection",
-          "description": "Disposition Figma du composant, traduite en vocabulaire CSS."
+          "description": "Disposition Figma du composant, absente sans auto layout."
         },
         "columns": {
           "type": "number",
@@ -722,7 +726,6 @@
         }
       },
       "required": [
-        "layout",
         "sizing"
       ],
       "description": "Structure portable d'une combinaison exacte, sans les index globaux de matrice.\n\n`children` y redevient facultatif, et c'est la seule différence de forme avec l'arbre que le moteur manipule. Avant l'élision, un conteneur porte toujours ses enfants, fût-ce zéro ; une fois publié, un `[]` ne s'écrit pas. Déclarer `children` requis ici ferait refuser par le schéma un contrat que le moteur produit légitimement : le cas d'un composant dont aucun descendant ne porte d'information publiable."
@@ -1045,7 +1048,7 @@
         "flex-column",
         "grid"
       ],
-      "description": "Disposition d'un conteneur, dans le vocabulaire de CSS.\n\n`grid` n'est pas un repli : Figma y expose deux gaps liables à une variable et le nombre de ses pistes, soit exactement ce que le contrat sait porter. Un conteneur sans auto layout reste décrit comme une rangée, sous un avertissement. Ses enfants ne suivent pas ce flux : chacun porte `position: \"absolute\"`, et ses contraintes le placent."
+      "description": "Disposition d'un conteneur, dans le vocabulaire de CSS.\n\n`grid` n'est pas un repli : Figma y expose deux gaps liables à une variable et le nombre de ses pistes, soit exactement ce que le contrat sait porter. Un conteneur sans auto layout omet sa disposition. Ses enfants portent `position: \"absolute\"`, et leurs contraintes les placent."
     },
     "GridTrack": {
       "type": "string",

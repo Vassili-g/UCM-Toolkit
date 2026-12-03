@@ -153,7 +153,7 @@ function dessinerLaVue(doc: DocumentGenere, racineId: string, options: OptionsDe
     const autoLayout = !!lue && lue !== 'NONE';
     const rayon = lie(n, 'cornerRadius');
     return {
-      disposition: enflux ? DISPOSITIONS[lue] : projection.dispositionSansAutoLayout(enfants, estRacine),
+      disposition: enflux ? DISPOSITIONS[lue] : undefined,
       gap: autoLayout && projection.gapDUnSeulEnfant(enfants, estRacine) ? lie(n, 'itemSpacing') : undefined,
       padding: Object.fromEntries((Object.keys(COTES) as Cote[]).map((c) => [c, autoLayout ? lie(n, COTES[c]) : undefined])),
       rayon: Object.fromEntries((Object.keys(COINS) as Coin[]).map((c) => [c, rayon ?? lie(n, COINS[c])])),

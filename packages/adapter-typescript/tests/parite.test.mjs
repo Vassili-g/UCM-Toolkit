@@ -13,6 +13,24 @@ import {
 } from "../src/index.mjs";
 
 const racinePaquet = join(dirname(fileURLToPath(import.meta.url)), "..");
+
+for (const piece of [false, true]) {
+  test(`un enum à une valeur peut être absent ou inutilisé dans ${piece ? "une pièce" : "l'hôte"}`, () => {
+    const props = { forme: { type: "enum", values: ["unique"] } };
+    const contrat = piece ? { props: {}, pieces: { Volet: { props } } } : { props };
+    for (const declaree of [false, true]) {
+      const code = declaree ? { forme: { type: "autre", typescript: '"unique"', familles: ["chaine"], valeurs: ["unique"], utilisee: false } } : {};
+      const releve = { props: piece ? {} : code, interfaces: { VoletProps: { props: code } }, composants: new Map() };
+      const ecarts = ecartsDeParite(contrat, releve, "PanneauProps");
+      assert.deepEqual(ecarts.manquantes, []);
+      assert.deepEqual(ecarts.enumsSansEffet, []);
+      props.forme.values.push("autre");
+      const avecChoix = ecartsDeParite(contrat, releve, "PanneauProps");
+      assert.deepEqual(declaree ? avecChoix.enumsSansEffet.map(({ prop }) => prop) : avecChoix.manquantes, [piece ? "Volet.forme" : "forme"]);
+      props.forme.values.pop();
+    }
+  });
+}
 const fixture = join(racinePaquet, "tests", "fixtures", "StressFixture.tsx");
 
 test("la porte publique possède la forme attendue par le noyau", () => {
