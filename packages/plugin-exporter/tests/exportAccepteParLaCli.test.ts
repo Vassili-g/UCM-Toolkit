@@ -12,18 +12,10 @@
  * Enterprise réel dira si Figma l'accepte.
  */
 import assert from 'node:assert/strict';
-import path from 'node:path';
 import test from 'node:test';
-import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { axesDeTokens, contextesDesAxes } from '@ucm-kit/core/lecteurs';
-
+import { refusDeLaCli } from './aides/acceptationDesTokens';
 import { alias, collection, exporterLeFichier, extension, rgba, variable } from './fichierDeVariables';
-
-type FeuilleDesTokens = (document: unknown, options: { axes: unknown[]; attributs: Map<string, string> }) => { refus: string[] };
-type AttributsDesAxes = (axes: unknown[]) => { attributs: Map<string, string>; erreurs: string[] };
-
-const COMMANDE = pathToFileURL(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../cli/src/tokens-css.mjs')).href;
 
 const NOMS_DE_COLLECTION = ['Color', 'color', 'Color Extensions', 'Color/Brand', 'Theme', 'Marque_B', 'Marque B', 'UCM/X', 'Espace'];
 const MODES = [['Light', 'Dark'], ['Light', 'Dark', 'HC'], ['Mode 1'], ['A', 'B'], ['Base', 'Autre']];
@@ -78,10 +70,6 @@ function fichierAleatoire({ suivant, choisir }: ReturnType<typeof tirage>) {
 }
 
 test('un export de tokens sans constat donne une feuille CSS, sur 600 fichiers tirés au hasard', async () => {
-  const { attributsDesAxes, feuilleDesTokens } = await import(COMMANDE) as {
-    attributsDesAxes: AttributsDesAxes;
-    feuilleDesTokens: FeuilleDesTokens;
-  };
   const hasard = tirage(7);
   let silencieux = 0;
   const refuses: string[] = [];
@@ -91,16 +79,7 @@ test('un export de tokens sans constat donne une feuille CSS, sur 600 fichiers t
     if (exporte.warnings.length > 0) continue;
     silencieux += 1;
 
-    const document = JSON.parse(exporte.content);
-    const { etat, axes, constats } = axesDeTokens(document);
-    if (etat !== 'complet' && etat !== 'sans-modes') {
-      refuses.push(`fichier ${tour}, état ${etat} : ${constats.map(({ message }) => message).join(' ; ')}`);
-      continue;
-    }
-    const { attributs, erreurs } = attributsDesAxes(contextesDesAxes(document, axes));
-    const refus = [...erreurs, ...feuilleDesTokens(document, { axes, attributs }).refus]
-      .filter((motif) => !motif.startsWith('Cycle d\'alias'));
-    for (const motif of refus) {
+    for (const motif of await refusDeLaCli(JSON.parse(exporte.content))) {
       refuses.push(`fichier ${tour} (${fichier.collections.map(({ name }) => name).join(', ')}) : ${motif}`);
     }
   }

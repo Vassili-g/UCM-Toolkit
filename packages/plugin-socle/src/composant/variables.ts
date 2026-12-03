@@ -48,6 +48,22 @@ export function firstVariableAlias(value: unknown): VariableAlias | null {
 }
 
 /**
+ * Un alias de couleur qui porte sa propre opacité : `{ color: VariableAlias,
+ * opacity }`, que Figma rend dans `valuesByMode` et que `@figma/plugin-typings`
+ * ne déclare pas. L'opacité arrive de 0 à 100 ; elle sort en fraction, ramenée
+ * dans [0, 1]. Une valeur qui n'a pas cette forme rend null, un alias simple
+ * compris : `firstVariableAlias` et cette fonction se partagent les cas.
+ */
+export function aliasAvecOpacite(value: unknown): { alias: VariableAlias; opacite: number } | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const { color, opacity } = value as { color?: unknown; opacity?: unknown };
+  if (typeof opacity !== 'number' || !Number.isFinite(opacity)) return null;
+  const alias = firstVariableAlias(color);
+  if (!alias || Array.isArray(color)) return null;
+  return { alias, opacite: Math.min(1, Math.max(0, opacity / 100)) };
+}
+
+/**
  * Le chemin canonique d'un token, partagé avec UCM Architect par le
  * socle : les deux plugins le calculent par la même fonction.
  */

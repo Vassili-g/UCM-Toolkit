@@ -693,7 +693,7 @@ clair ou sombre sont perdues.
 |---|---|---|
 | D1 | Le designer choisit dans le plugin les collections exportées, comme dans Supernova. Le choix est rangé sur le poste, par repository, et `com.ucm.selection` le rend visible dans le diff | Q4 (inchangée sur le fond) |
 | D2 | Un alias vers une collection écartée, ou vers une bibliothèque absente de l'export, suit sa chaîne jusqu'à la première variable d'une collection exportée et cite celle-ci. Sans variable exportée sur la chaîne, il s'écrit en valeur finale. Une collection écartée à plusieurs modes est suivie dans le mode du même nom, sinon dans son mode par défaut | La fermeture des dépendances de la section 2.3 |
-| D3 | Un alias de couleur avec opacité garde sa référence, et l'opacité va dans une extension `com.ucm.*`. Quand sa cible est écartée, il s'écrit en couleur finale avec cet alpha | Aucune : forme nouvelle |
+| D3 | Un alias de couleur avec opacité s'écrit en couleur finale dans `$value` : l'alpha de la couleur littérale au bout de la chaîne, multiplié par chaque opacité rencontrée. Sa référence et son opacité vont dans `$extensions["com.ucm.aliasOpacity"]`, par nom de mode. Un lecteur qui ignore l'extension rend la bonne couleur | Aucune : forme nouvelle |
 | D4 | L'Exporter ne lit pas les styles Figma. Une typographie, une ombre ou un dégradé sort en tokens séparés, et le consommateur les recompose | La question J9 |
 | D5 | L'export ne produit aucune combinaison de modes. Chaque token porte les seuls modes de sa collection | Une part du lot 8 |
 | D6 | La forge ne change pas : le repository intermédiaire est sur un GitLab interne, et le plugin n'y accède pas pour l'instant | La question J1 |
@@ -749,10 +749,6 @@ Les lots 1 à 3 de la section 5 ne changent pas.
   pratique ; le reproche porte peut-être sur les clés en double.
 - L'échelle de l'opacité : une variable d'opacité sort de 0 à 100, et le script
   du consommateur doit le savoir.
-- Une piste pour le format de D3 : écrire en `$value` la couleur finale, lue
-  correctement par tout lecteur, et garder la référence avec l'opacité dans
-  l'extension. Un lecteur qui ignore l'extension rend alors la bonne couleur ;
-  avec D3 telle quelle, il rend la couleur opaque sans erreur.
 
 ## 8. Sources
 

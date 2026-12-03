@@ -40,6 +40,7 @@ import type {
 import { collectionsDeReference, controlerLesAliasesManquants } from '@ucm-kit/core/controles';
 import type { VariableDuCatalogue } from '@ucm-kit/core/controles';
 import {
+  aliasAvecOpacite,
   collisionWarnings,
   firstVariableAlias,
   indexVariables,
@@ -74,6 +75,13 @@ export class TokensExportError extends Error {
     this.name = 'TokensExportError';
   }
 }
+
+/**
+ * Clé de `$extensions` qui porte, par nom de mode, la référence et l'opacité
+ * d'un alias de couleur avec opacité. Aucun lecteur du kit ne la lit encore :
+ * la constante vit ici, avec le seul écrivain.
+ */
+export const EXTENSION_ALIAS_OPACITE_TOKENS = 'com.ucm.aliasOpacity';
 
 /** Un token DTCG : sa valeur, son type, et d'éventuelles extensions. */
 type DtcgLeaf = { $value: unknown; $type: string; $extensions?: Record<string, unknown> };
@@ -217,6 +225,61 @@ export type ExportContext = {
 };
 
 /**
+ * Un alias que porte la valeur d'une variable : simple (`opacite` nulle) ou avec
+ * opacité (fraction de 0 à 1). Les deux formes se reconnaissent ici, pour que
+ * chaque lecteur de chaîne d'alias les voie.
+ */
+type MaillonDAlias = { alias: VariableAlias; opacite: number | null };
+
+function maillonDAlias(raw: unknown): MaillonDAlias | null {
+  const avecOpacite = aliasAvecOpacite(raw);
+  if (avecOpacite) return { alias: avecOpacite.alias, opacite: avecOpacite.opacite };
+  const alias = firstVariableAlias(raw);
+  return alias ? { alias, opacite: null } : null;
+}
+
+/**
+ * La couleur où aboutit la chaîne d'alias qui part de `depart`. Son alpha est
+ * celui de la couleur littérale, multiplié par l'opacité de chaque alias
+ * rencontré, départ compris.
+ *
+ * À chaque maillon, la variable cible se lit dans le mode de sa collection qui
+ * porte le même nom normalisé que `nomDuMode` (le mode que l'export décrit,
+ * gardé d'un bout à l'autre de la chaîne), sinon dans son mode par défaut. Une
+ * cible que le fichier ne publie pas, un cycle ou une valeur qui n'est pas une
+ * couleur rendent null : la valeur publiée est alors `null`, comme celle d'un
+ * alias vers une variable absente.
+ */
+function couleurFinale(depart: MaillonDAlias, nomDuMode: string, ctx: ExportContext): RGBA | null {
+  const nom = normalizeName(nomDuMode);
+  const vus = new Set<string>();
+  let maillon = depart;
+  let produit = depart.opacite ?? 1;
+  for (;;) {
+    const id = maillon.alias.id;
+    const cible = ctx.pathById.has(id) ? ctx.variableById.get(id) : undefined;
+    if (!cible || vus.has(id)) return null;
+    vus.add(id);
+    const collection = ctx.collectionById.get(cible.variableCollectionId);
+    if (!collection) return null;
+    const mode = collection.modes.find((candidat) => normalizeName(candidat.name) === nom)
+      ?? collection.modes.find((candidat) => candidat.modeId === collection.defaultModeId);
+    if (!mode) return null;
+    const valeur: unknown = cible.valuesByMode[mode.modeId];
+    const suivant = maillonDAlias(valeur);
+    if (suivant) {
+      produit *= suivant.opacite ?? 1;
+      maillon = suivant;
+      continue;
+    }
+    if (!valeur || typeof valeur !== 'object') return null;
+    const { r, g, b, a } = valeur as Partial<RGBA>;
+    if (typeof r !== 'number' || typeof g !== 'number' || typeof b !== 'number') return null;
+    return { r, g, b, a: (typeof a === 'number' ? a : 1) * produit };
+  }
+}
+
+/**
  * Remonte la chaîne d'alias jusqu'au token racine (via le mode par défaut de
  * chaque collection). Figma garde le même `resolvedType` le long d'une
  * chaîne, mais le nom change à chaque maillon : la décision d'unité
@@ -230,7 +293,7 @@ function resolveRoot(variable: Variable, ctx: ExportContext): Variable {
   for (;;) {
     const collection = ctx.collectionById.get(current.variableCollectionId);
     if (!collection) break;
-    const alias = firstVariableAlias(current.valuesByMode[collection.defaultModeId]);
+    const alias = maillonDAlias(current.valuesByMode[collection.defaultModeId])?.alias;
     const next = alias ? ctx.variableById.get(alias.id) : undefined;
     if (!next || seen.has(next.id)) break;
     seen.add(next.id);
@@ -281,8 +344,8 @@ export function buildLeaf(
 
   const valueForMode = (modeId: string): unknown => {
     const raw = variable.valuesByMode[modeId];
+    const mode = collection.modes.find((candidate) => candidate.modeId === modeId);
     if (raw === undefined) {
-      const mode = collection.modes.find((candidate) => candidate.modeId === modeId);
       pousserSansNode(warnings, `Variable « ${variable.name} »`, {
         famille: 'fichier',
         manque: mode
@@ -293,14 +356,23 @@ export function buildLeaf(
       });
       return null;
     }
-    return formater(raw);
+    return formater(raw, mode?.name ?? '');
   };
 
-  /** Une valeur de Figma dans la forme de `$value` : référence pour un alias, littéral sinon. */
-  function formater(raw: VariableValue): unknown {
-    const alias = firstVariableAlias(raw);
-    if (alias) {
-      const target = pathById.get(alias.id);
+  /**
+   * Une valeur de Figma dans la forme de `$value` : référence pour un alias
+   * simple, couleur finale pour un alias avec opacité (la référence et
+   * l'opacité vont dans `com.ucm.aliasOpacity`), littéral sinon. `nomDuMode` est
+   * le mode que la valeur décrit : il guide la chaîne d'un alias avec opacité.
+   */
+  function formater(raw: VariableValue, nomDuMode: string): unknown {
+    const maillon = maillonDAlias(raw);
+    if (maillon) {
+      if (maillon.opacite !== null) {
+        const couleur = couleurFinale(maillon, nomDuMode, ctx);
+        return couleur ? couleurDtcg(couleur, ctx.espace) : null;
+      }
+      const target = pathById.get(maillon.alias.id);
       return target ? `{${target}}` : null;
     }
     // Chaque littéral d'une graisse décidée `number` est un nom que la table
@@ -324,7 +396,7 @@ export function buildLeaf(
         action: 'Choisissez un nom de graisse standard, comme Regular ou Bold, puis réexportez.',
       });
     }
-    return formater(raw);
+    return formater(raw, mode);
   };
 
   const leaf: DtcgLeaf = { $value: valueForMode(collection.defaultModeId), $type };
@@ -355,6 +427,24 @@ export function buildLeaf(
         ...(surcharges ? { [EXTENSION_SURCHARGES_TOKENS]: surcharges } : {}),
       }
       : { [EXTENSION_MODES_TOKENS]: Object.fromEntries(modes) };
+  }
+
+  // Écrite en dernier, y compris pour une collection à un seul mode : la clé
+  // n'existe que pour les modes dont la valeur est un alias avec opacité.
+  const opacites = new Map<string, { reference: string | null; opacity: number }>();
+  const nomsVus = new Set<string>();
+  for (const mode of collection.modes) {
+    const nom = normalizeName(mode.name);
+    // Premier conservé, comme pour `com.ucm.modes`.
+    if (nomsVus.has(nom)) continue;
+    nomsVus.add(nom);
+    const maillon = maillonDAlias(variable.valuesByMode[mode.modeId]);
+    if (!maillon || maillon.opacite === null) continue;
+    const cible = pathById.get(maillon.alias.id);
+    opacites.set(nom, { reference: cible ? `{${cible}}` : null, opacity: maillon.opacite });
+  }
+  if (opacites.size > 0) {
+    leaf.$extensions = { ...leaf.$extensions, [EXTENSION_ALIAS_OPACITE_TOKENS]: Object.fromEntries(opacites) };
   }
 
   return leaf;
@@ -1079,7 +1169,7 @@ function constaterLesAliasesManquants(
       type: variable.resolvedType as VariableDuCatalogue['type'],
       etat: 'presente',
       valeurs: Object.fromEntries(Object.entries(valeurs).map(([modeId, brut]) => {
-        const cible = firstVariableAlias(brut);
+        const cible = maillonDAlias(brut)?.alias;
         if (!cible) return [modeId, { valeur: brut }];
         cibles.set(cleDeCible(cle, nomsDesModes.get(modeId)), cible.id);
         return [modeId, { alias: cible.id }];
