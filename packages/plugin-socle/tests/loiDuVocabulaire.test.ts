@@ -67,6 +67,8 @@ const EXCEPTIONS: readonly Exception[] = [
   {"fichier":"src/composant/contract/extractLayout.ts","entree":"?","mot":"layoutMode"},
   // Champ de lecture, clé de diagnostic ou type de nœud de l’API, jamais un libellé affiché.
   {"fichier":"src/composant/contract/extractSlotTokens.ts","entree":"?","mot":"strokeWeight"},
+  // Champ de lecture de la mise en page, jamais un libellé affiché.
+  {"fichier":"src/composant/contract/extractSlotTokens.ts","entree":"?","mot":"layoutMode"},
   // Champ de lecture, clé de diagnostic ou type de nœud de l’API, jamais un libellé affiché.
   {"fichier":"src/composant/contract/extractSlotTokens.ts","entree":"?","mot":"SLOT"},
   // Champ de lecture, clé de diagnostic ou type de nœud de l’API, jamais un libellé affiché.

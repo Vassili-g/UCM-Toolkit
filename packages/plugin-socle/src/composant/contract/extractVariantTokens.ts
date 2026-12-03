@@ -38,7 +38,7 @@ export function strokeLeaf(
 ): SlotStrokes {
   return Object.fromEntries(colors.map((color) => [
     keys.get(color.token),
-    { color: toRef(color.token), width: color.width, align: color.align },
+    { color: toRef(color.token), width: color.width, align: color.align, ...(color.inLayout ? { inLayout: true } : {}) },
   ]));
 }
 

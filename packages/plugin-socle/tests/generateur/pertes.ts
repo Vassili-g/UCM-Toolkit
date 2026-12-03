@@ -66,6 +66,7 @@ const CAS_DE_L_APPARIEMENT: readonly PertePrevue[] = [
 /** Les champs de rendu qu'une ligne du §2.14 excuse, et où sa perte se publie. */
 const LIGNES: Record<Ligne214, { cas: string; porte: Porte; champs: readonly ChampCouvert[] }> = {
   'contour': { cas: 'largeur uniforme ou par côté d’un contour, et contours particuliers', porte: 'variant-ou-renvoi', champs: ['contours'] },
+  'stroke-layout': { cas: 'ring intérieur compté dans la mise en page de Figma', porte: 'variant-ou-renvoi', champs: ['contours', 'flux'] },
   'ombre': { cas: 'couleur d’une ombre', porte: 'catalogue', champs: ['effets'] },
   'scale': { cas: 'proportions d’une contrainte scale', porte: 'variant-ou-renvoi', champs: ['boite'] },
   'variables-et-styles': { cas: 'variables liées et styles', porte: 'variant-ou-renvoi', champs: ['couleurs', 'contours', 'typographie', 'effets', 'boite', 'flux'] },
@@ -87,6 +88,7 @@ const LIGNES: Record<Ligne214, { cas: string; porte: Porte; champs: readonly Cha
  * dit pas à quelle ligne ; `pertes.ts` la dit, et le test du banc relit chaque propriété dans la table.
  */
 export const PROPRIETES_PARTIELLES: Partial<Record<Ligne214, readonly string[]>> = {
+  'stroke-layout': ['strokesIncludedInLayout'],
   contour: ['strokeWeight', 'strokeTopWeight', 'strokeRightWeight', 'strokeBottomWeight', 'strokeLeftWeight'],
   ombre: ['effects'],
   scale: ['constraints'],

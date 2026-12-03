@@ -301,8 +301,8 @@ couleur peint se lit sur le **calque qui la porte**, jamais sur son nom : un
 `fill` sur un texte est un `foreground`, sur un calque désigné par une règle
 `@icons` un `icon`, ailleurs un `background` ; un `stroke` est un `border`, et
 c'est son `align`, déjà publié sur la feuille, qui dit **de quel côté** de la
-boîte le dessiner, jamais avec quelle technique : un contour Figma se dessine
-hors du flux et se rend donc en `box-shadow`. Une clé qui ne nomme aucun rôle
+boîte le dessiner. `inLayout` indique si son épaisseur participe à la mise en page.
+Une clé qui ne nomme aucun rôle
 partagé reçoit le sien dans `rendering.keyRoles`.
 
 Un design system reste libre de nommer ses rôles (`…/background`,
@@ -884,6 +884,11 @@ Un enfant de **grille** publie sa place dans sa cellule : `columnStart`,
 `rowStart`, `columnSpan`, `rowSpan`, puis `justifySelf` et `alignSelf`, absents
 sur `AUTO` comme toute valeur neutre.
 
+Un enfant sans `columnStart` ni `rowStart` se place automatiquement, ligne par ligne,
+dans l'ordre des enfants. Une grille Figma en `ROW_AUTO_FLOW` omet ces deux champs
+si chaque enfant occupe une seule cellule. Une grille en `MANUAL`, ou dont au moins
+un enfant s'étend sur plusieurs cellules, garde les cellules de tous ses enfants.
+
 **Sous une grille, c'est la cellule qui décide de la boîte.** Remplir sa cellule
 est le défaut d'un enfant de grille (`stretch` en CSS, « Fill » dans le panneau
 de Figma) et le menu de dimensionnement cesse d'y faire autorité : Figma
@@ -950,14 +955,16 @@ rien en silence.
 - sur une peinture `IMAGE`, `VIDEO` ou `PATTERN` non représentée, le type, puis chaque sous-champ qui change le rendu. `scaleMode` à `FILL`, des filtres à zéro, une rotation à 0 et une transformation identité ne reçoivent pas de perte propre. `scalingFactor` d’une image ou d’une vidéo en reçoit une seulement en `TILE`. Le contenu (`imageHash`, `videoHash`, `sourceNodeId`) se dit par le type. Une peinture shader nomme seulement `SHADER` ;
 - sur chaque calque publié encore, un réglage sans champ dont la valeur
   change le rendu : `maskType`, un découpage (`clipsContent`) qui coupe un
-  enfant visible, `itemReverseZIndex`, `strokesIncludedInLayout` avec un
-  contour visible, la géométrie d'un
+  enfant visible, `itemReverseZIndex`, la géométrie d'un
   tracé hors d'une icône (`booleanOperation`, `vectorPaths`, `vectorNetwork`,
   `handleMirroring`, `pointCount`, `innerRadius`), l'arc d'une ellipse qui
   n'est pas pleine (`arcData`), un lien de texte (`hyperlink`),
-  `textPathStartData`, `gridAutoTracks`, `gridItemsPositioning` et
+  `textPathStartData`, `gridAutoTracks` et
   `targetAspectRatio`. La perte nomme la propriété dans `figma.property`.
   `constrainProportions` est un verrou de l'éditeur et n'en reçoit aucune ;
+- sur un contour de rôle `ring`, intérieur et compté dans l'auto layout,
+  `strokesIncludedInLayout` reçoit une perte « stroke layout ». Le code rend
+  ce ring sans déplacer le contenu. Aucun autre contour ne reçoit cette perte ;
 - sur un calque texte, une valeur de `textCase`, `textDecoration`,
   `textWrapStyle` ou `leadingTrim` qui diffère de celle de son text style, ou
   qui varie dans le calque (« mixed ») : `literals` publie la valeur du style.
@@ -1194,20 +1201,36 @@ pose aussi `outline-style: solid`, puisque le trait publié est plein, et tire
 `outline-offset` de `align` et de `width` : `0` pour `outside`, moins la largeur
 pour `inside`, moins la demi-largeur pour `center`.
 
-Un `ring` se dessine hors du flux et ne déplace aucun voisin. Il se rend par
-`outline`, qui épouse le `border-radius`. Son `fallback`, `box-shadow`, sert
-quand la largeur diffère d'un côté à l'autre : une ombre décalée par côté, exacte
-pour `inside` seulement. Sur un calque qui porte aussi un `border`, le `border`
-garde `box-shadow` et le `ring` garde `outline`. Rendus par `outline` ou par
-`box-shadow`, une largeur uniforme et un même alignement donnent la même
-géométrie.
+Un `ring` se dessine hors du flux et ne déplace aucun voisin. Il se rend en
+`box-shadow`, même quand Figma compte son contour dans la mise en page.
+Sa table conserve `outline-color`, `outline-width` et le `fallback` `box-shadow`.
+Une largeur détaillée se rend par une ombre décalée par côté, exacte pour
+`inside` seulement. Sur une cible qui porte aussi un `border` sans `inLayout`,
+les deux contours se composent dans la même `box-shadow`.
 
-Une ombre d'effect style et un `border` sur une même cible se composent dans la
+Une ombre d'effect style et un `border` sans `inLayout` sur une même cible se composent dans la
 même `box-shadow` : le contour en premier, puisque Figma peint le stroke
 au-dessus des ombres, puis les ombres dans l'ordre de `effects`.
 
-**Aucun rôle de contour ne cite une propriété qui consomme la boîte.** Le rôle
-`border` se rend donc avec `box-shadow`, et `align` en donne la forme, `inside`
+Un contour de rôle `border`, `inside`, porté par un auto layout dont `strokesIncludedInLayout` vaut
+`true` publie `inLayout: true`. Le champ est absent dans tous les autres cas,
+y compris sur un calque sans auto layout. Seule la valeur `true` est admise,
+avec `align: "inside"`.
+
+Le contour à `inLayout: true` se rend en `border-width`, `border-style: solid`
+et `border-color`, sous `box-sizing: border-box`. Une largeur détaillée se rend
+côté par côté. Son épaisseur s'ajoute au padding pour placer les enfants et
+participe à la taille en hug.
+`inLayout` concerne seulement le rôle `border`.
+Un `ring` intérieur compté par Figma ne publie pas ce champ et reçoit une perte
+`strokesIncludedInLayout`, sous le libellé « stroke layout ».
+Le designer doit exclure ce stroke de la mise en page dans les réglages de l'auto layout.
+Les distances `inset` publiées restent mesurées depuis le cadre Figma.
+Sous une bordure comptée, le consommateur soustrait la largeur de la bordure
+du côté concerné pour obtenir la distance CSS.
+
+Le rôle `border` cite `box-shadow`, `border-color` et `border-width`.
+Sans `inLayout`, il se rend avec `box-shadow`, et `align` en donne la forme, `inside`
 → `inset 0 0 0 <width> <color>`, `outside` → `0 0 0 <width> <color>`, `center` →
 la moitié de la largeur de chaque côté. Toute propriété pertinente sans variable
 liée → warning précis (calque + propriété), non exportée, **export non bloqué**.

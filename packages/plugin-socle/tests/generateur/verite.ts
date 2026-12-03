@@ -133,7 +133,26 @@ function dessinerLaVue(doc: DocumentGenere, racineId: string, options: OptionsDe
     const parCote = Object.fromEntries((Object.keys(COTES_DU_CONTOUR) as Cote[]).map((c) => [c, lie(n, COTES_DU_CONTOUR[c])]).filter(([, v]) => v !== undefined));
     const largeur = lie(n, 'strokeWeight') ?? (Object.keys(parCote).length ? parCote : undefined);
     const alignement = (typeof n.props.strokeAlign === 'string' ? n.props.strokeAlign : alignementDuContour(n.type)).toLowerCase();
-    return peintures(n, 'strokes').map((p) => ({ couleur: jeton(p.boundVariables.color)!, largeur, alignement }));
+    const dansLaMiseEnPage = alignement === 'inside' && typeof n.props.layoutMode === 'string'
+      && n.props.layoutMode !== 'NONE' && n.props.strokesIncludedInLayout === true;
+    return peintures(n, 'strokes').map((p) => ({ couleur: jeton(p.boundVariables.color)!, largeur, alignement,
+      ...(dansLaMiseEnPage ? { dansLaMiseEnPage: true as const } : {}),
+    }));
+  };
+  const celluleDe = (n: Noeud, estRacine: boolean): RenduDeCalque['cellule'] => {
+    const parent = n.parent ? parId.get(n.parent) : undefined;
+    if (estRacine || parent?.props.layoutMode !== 'GRID' || n.props.layoutPositioning === 'ABSOLUTE') return undefined;
+    const automatique = parent.props.gridItemsPositioning === 'ROW_AUTO_FLOW'
+      && parent.children.every(id => {
+        const props = parId.get(id)!.props;
+        return !(props.gridColumnSpan > 1 || props.gridRowSpan > 1);
+      });
+    return {
+      colonne: !automatique && typeof n.props.gridColumnAnchorIndex === 'number' ? n.props.gridColumnAnchorIndex + 1 : undefined,
+      ligne: !automatique && typeof n.props.gridRowAnchorIndex === 'number' ? n.props.gridRowAnchorIndex + 1 : undefined,
+      colonnes: n.props.gridColumnSpan > 1 ? n.props.gridColumnSpan : undefined,
+      lignes: n.props.gridRowSpan > 1 ? n.props.gridRowSpan : undefined,
+    };
   };
   const boiteDe = (n: Noeud): Boite => {
     const rotationCss = typeof n.props.rotation === 'number' ? -n.props.rotation : 0;
@@ -156,6 +175,10 @@ function dessinerLaVue(doc: DocumentGenere, racineId: string, options: OptionsDe
       disposition: enflux ? DISPOSITIONS[lue] : undefined,
       gap: autoLayout && projection.gapDUnSeulEnfant(enfants, estRacine) ? lie(n, 'itemSpacing') : undefined,
       padding: Object.fromEntries((Object.keys(COTES) as Cote[]).map((c) => [c, autoLayout ? lie(n, COTES[c]) : undefined])),
+      retrait: autoLayout ? Object.fromEntries((Object.keys(COTES) as Cote[]).map(c => [c, [
+        lie(n, COTES[c]),
+        ...contoursDe(n).filter(contour => contour.dansLaMiseEnPage).map(contour => typeof contour.largeur === 'string' ? contour.largeur : contour.largeur?.[c]),
+      ].filter((v): v is string => v !== undefined)])) : undefined,
       rayon: Object.fromEntries((Object.keys(COINS) as Coin[]).map((c) => [c, rayon ?? lie(n, COINS[c])])),
       justification: enflux ? JUSTIFICATIONS[n.props.primaryAxisAlignItems] : undefined,
       alignement: enflux ? ALIGNEMENTS[n.props.counterAxisAlignItems] : undefined,
@@ -184,6 +207,7 @@ function dessinerLaVue(doc: DocumentGenere, racineId: string, options: OptionsDe
     const propre: Omit<RenduDeCalque, 'visible'> = {
       couleurs: couleursDe(n),
       contours: estCompose(n) ? [] : contoursDe(n),
+      cellule: celluleDe(n, estRacine),
       texte: n.type === 'TEXT' ? String(n.props.characters ?? '') : undefined,
       compose: estCompose(n) ? projection.nomDuJeuPourUneVariante(doc, n.main!) : undefined,
       icone: estIcone(n) ? n.name : undefined,

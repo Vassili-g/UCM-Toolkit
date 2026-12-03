@@ -5,8 +5,18 @@ import { CAS_DES_LABORATOIRES, construireCasDeLaboratoire } from './generateur/c
 import { doubleDuDocument } from './generateur/double';
 import { calqueDe, echanger } from './generateur/capacites';
 import { dessinerLaboratoire } from './generateur/dessinsLaboratoires';
+import { genererComposantAPieces } from './generateur/pieces';
+import { tirerSpec } from './generateur/generateur';
 // @ts-expect-error Les identifiants des cas du kit viennent d'un module JavaScript sans déclaration.
 import { CAS_CONFORMES } from '../../kit/tests/banc/cas-conformes.mjs';
+
+test('les tirages de pièces couvrent les contours intérieurs liés avec les deux valeurs de Included', () => {
+  for (const graine of [101, 202]) {
+    const doc = genererComposantAPieces(graine, { ...tirerSpec(graine, 1), anatomie: ['piece-interne', 'texte'] });
+    const contours = doc.noeuds.filter(n => n.type === 'COMPONENT' && n.props.strokeAlign === 'INSIDE' && n.props.boundVariables?.strokeWeight);
+    assert.deepEqual([...new Set(contours.map(n => n.props.strokesIncludedInLayout))].sort(), [false, true]);
+  }
+});
 
 test('F7 : échanger recopie la racine du nouveau maître en gardant les références du slot', () => {
   const doc = dessinerLaboratoire('bascule');

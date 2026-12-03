@@ -54,8 +54,16 @@ export function genererComposantAPieces(graine: number, spec: Spec, options: Opt
     : ['Small', 'Large'].flatMap((Size) => ['Default', 'Hover'].map((State) => ({ id: `cellule-${Size}-${State}`, valeurs: { Size, State } })));
   if (famille === 'selection-absente') variantes.pop();
   if (famille === 'selection-double') variantes.push({ id: 'cellule-double', valeurs: { ...variantes[variantes.length - 1].valeurs } });
+  doc.variables.push(
+    { id: 'piece-contour', key: 'cle-piece-contour', name: `${doc.spec.nom}/Color/Primary/Filled/Default/border`, variableCollectionId: 'c', resolvedType: 'COLOR', scopes: ['STROKE_COLOR'], valuesByMode: { 'c:Valeur': alias('theme-fond') } },
+    { id: 'piece-epaisseur', key: 'cle-piece-epaisseur', name: `${doc.spec.nom}/Size/stroke-width`, variableCollectionId: 'c', resolvedType: 'FLOAT', scopes: ['STROKE_FLOAT'], valuesByMode: { 'c:Valeur': 1 } },
+  );
   const cellule = ajouterUnJeu(doc, {
-    id: 'piece-cellule', nom: '.Cellule', variantes: variantes.map((v) => ({ ...v, props: { layoutMode: 'HORIZONTAL', itemSpacing: 8, fills: [peinture(couleur(v.valeurs.State))] } })),
+    id: 'piece-cellule', nom: '.Cellule', variantes: variantes.map((v, rang) => ({ ...v, props: {
+      layoutMode: 'HORIZONTAL', itemSpacing: 8, fills: [peinture(couleur(v.valeurs.State))],
+      strokes: [peinture('piece-contour')], strokeAlign: 'INSIDE', strokeWeight: 1,
+      strokesIncludedInLayout: rang % 2 === 0, boundVariables: { strokeWeight: alias('piece-epaisseur') },
+    } })),
   });
   Object.assign(cellule.props.componentPropertyDefinitions, {
     'Afficher#71:0': { type: 'BOOLEAN', defaultValue: true },

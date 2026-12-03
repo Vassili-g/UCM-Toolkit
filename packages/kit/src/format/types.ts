@@ -171,10 +171,8 @@ export type RenderingRole = {
   /**
    * Propriétés CSS candidates pour un adaptateur web.
    *
-   * Un rôle `stroke` n'en cite jamais qui consomme la boîte : dans Figma un
-   * contour se dessine hors du flux et ne déplace aucun voisin, alors qu'une
-   * `border` CSS élargit l'élément et décale tout ce qui l'entoure. Plusieurs
-   * rôles peuvent donc viser `box-shadow` sur un même calque : ils se composent
+   * `StrokeTokens.inLayout` choisit une bordure CSS comptée dans la mise en page.
+   * Plusieurs rôles peuvent viser `box-shadow` sur un même calque : ils se composent
    * en une déclaration, séparés par des virgules, les `inset` d'abord.
    */
   cssProperties: string[];
@@ -406,10 +404,9 @@ export type LayoutConstraints = {
  * pour `stretch`, `center` et `scale`, où le consommateur a besoin des deux
  * pour étirer, centrer ou proportionner.
  *
- * La boîte de référence est celle du parent, sans ajustement : aucun rôle de
- * contour ne consomme la boîte dans ce contrat (`border` se rend en
- * `box-shadow`), si bien que la « padding box » de CSS (celle sur laquelle
- * `right` et `bottom` se résolvent) coïncide avec le cadre Figma.
+ * Les distances se mesurent depuis le cadre Figma. Sous une bordure comptée
+ * (`inLayout: true`), le consommateur soustrait la largeur de la bordure du
+ * côté concerné pour obtenir la distance CSS.
  */
 export type LayoutInset = Partial<Record<'top' | 'right' | 'bottom' | 'left', `${number}px`>>;
 
@@ -657,9 +654,8 @@ export type ChildStructure = {
    *
    * `columnStart` et `rowStart` sont les valeurs de `grid-column-start` et
    * `grid-row-start`, donc comptées à partir de 1, là où Figma indexe à partir
-   * de 0. Elles sont publiées sur tout enfant de grille en flux : Figma pose une
-   * ancre sur chacun, et la redéduire supposerait de réimplémenter son placement
-   * automatique. Un enfant en position absolue n'en a pas : il est hors de la
+   * de 0. Leur absence place l'enfant automatiquement, ligne par ligne, dans
+   * l'ordre des enfants. Un enfant en position absolue n'en a pas : il est hors de la
    * grille, et `constraints` dit à quels bords il s'accroche.
    *
    * Les étendues gardent leur règle : absentes quand elles valent 1, la cellule
@@ -790,11 +786,8 @@ export type IconDefinition = {
 /**
  * Alignement d'un stroke Figma, conservé comme donnée structurelle.
  *
- * Il dit de quel côté de la boîte le contour se dessine, jamais avec quelle
- * technique CSS : un stroke Figma ne consomme pas la boîte et ne déplace aucun
- * voisin, quel que soit son alignement. Il se rend donc en `box-shadow`, et
- * `align` en choisit la forme : `inside` → `inset 0 0 0 <width> <color>`,
- * `outside` → `0 0 0 <width> <color>`, `center` → la moitié de chaque côté.
+ * Il dit de quel côté de la boîte le contour se dessine.
+ * `StrokeTokens.inLayout` indique si son épaisseur participe à la mise en page.
  */
 export type StrokeAlignment = 'inside' | 'center' | 'outside';
 
@@ -808,11 +801,11 @@ export type StrokeTokens = {
    */
   width?: StrokeWidth;
   /**
-   * Alignement structurel du stroke dans Figma, et donc forme du `box-shadow`
-   * qui le rend (cf. `StrokeAlignment`). Un détail par côté se rend en autant
-   * d'ombres, jamais en `border-width` : la bordure entrerait dans la boîte.
+   * Alignement structurel du stroke dans Figma.
    */
   align?: StrokeAlignment;
+  /** Contour de rôle border intérieur compté dans l'auto layout, rendu en bordure CSS. Absent sinon. */
+  inLayout?: true;
 };
 
 /**

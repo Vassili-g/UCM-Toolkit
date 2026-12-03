@@ -392,7 +392,7 @@ test('les seules pertes de résolution admises sont la sélection non unique et 
 
 test('les propriétés de chaque ligne du §2.14 viennent de la table de couverture', () => {
   const lignes = PERTES.filter((p) => p.fondement === '§2.14');
-  assert.equal(lignes.length, 15, 'une perte par ligne du §2.14');
+  assert.equal(lignes.length, 16, 'une perte par ligne du §2.14');
   for (const ligne of lignes) assert.ok(ligne.proprietes.length > 0, `${ligne.cle} nomme au moins une propriété de l’API`);
   for (const [ligne, noms] of Object.entries(PROPRIETES_PARTIELLES)) {
     for (const nom of noms!) {

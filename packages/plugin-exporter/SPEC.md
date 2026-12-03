@@ -462,8 +462,8 @@ renvoi voulu, et non un oubli du dédoublonnage.
 
 Toute propriété pertinente sans variable liée → warning précis (calque +
 propriété), non exportée, **export non bloqué**. C'est la seule décision de ce
-document dans cette section : comment un rôle se rend, et pourquoi aucun rôle de
-contour ne cite une propriété qui consomme la boîte, appartient au format, [8.
+document dans cette section : le rendu d'un rôle et sa participation à la mise
+en page appartiennent au format, [8.
 Rendu sémantique et
 garde-fous](../../docs/format/FORMAT.md#8-rendu-sémantique-et-garde-fous).
 

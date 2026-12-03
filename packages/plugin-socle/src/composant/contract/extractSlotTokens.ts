@@ -27,6 +27,7 @@ import { isIconLayer } from './slotNames';
 import type { StrokeAlignment, StrokeWidth } from '@ucm-kit/core/format';
 import { estUneRacineDeVariant, phraseDe, pointDe, pousserLocalise, pousserPourLesVariants, sujetSansNode } from './localisation';
 import { enfantsDe, maitreDansLIndex, champDuNoeud, peinturesDuNoeud } from './porteeDAnalyse';
+import { REGISTRE_DES_PERTES } from './unsupportedProperties';
 export type { TokenResolver } from '../variables';
 
 const BOUND_FIELDS = ['fills', 'strokes'] as const;
@@ -52,7 +53,15 @@ export type VariantColor = {
 export type VariantStrokeColor = VariantColor & {
   width: StrokeWidth | null;
   align: StrokeAlignment | null;
+  inLayout?: true;
 };
+
+/** Le contour intérieur participe à la boîte seulement sous un auto layout qui le compte. */
+function contourDansLaMiseEnPage(node: SceneNode, align: StrokeAlignment | null): boolean {
+  const mode = champDuNoeud(node, 'layoutMode');
+  return align === 'inside' && typeof mode === 'string' && mode !== 'NONE'
+    && champDuNoeud(node, 'strokesIncludedInLayout') === true;
+}
 
 /** Ce qu'un variant porte comme couleurs, dans l'ordre du parcours des calques. */
 export type VariantTokenLeaves = {
@@ -407,11 +416,23 @@ export async function getSlotTokens(
 
     if (isStroke) {
       const width = binding.strokeStyle?.width ?? null;
+      const compteDansLaMiseEnPage = contourDansLaMiseEnPage(binding.node, binding.strokeStyle?.align ?? null);
+      if (compteDansLaMiseEnPage && role === 'ring') {
+        const perte = REGISTRE_DES_PERTES.strokesIncludedInLayout;
+        // TODO(texte) Valider le diagnostic d'un ring que l'auto layout compte dans la mise en page.
+        pousserLocalise(warnings, 'Layer', binding.node, {
+          famille: 'non-exportes', champ: 'stroke layout', propriete: 'strokesIncludedInLayout',
+          manque: `${perte.manque}.`,
+          impact: 'Le développeur rendra ce ring sans décaler le contenu.',
+          action: `${perte.geste}, puis réexportez.`,
+        });
+      }
       const value: VariantStrokeColor = {
         token: binding.token,
         role,
         width: toSidedRef(width),
         align: binding.strokeStyle?.align ?? null,
+        ...(compteDansLaMiseEnPage && role === 'border' ? { inLayout: true as const } : {}),
         ...(binding.node.id ? { nodeIds: [binding.node.id] } : {}),
       };
       const known = seenStrokes.get(binding.token);
@@ -433,17 +454,23 @@ export async function getSlotTokens(
       }
       // Même token, géométrie différente : la feuille n'a qu'une entrée par
       // token, ce cas reste réellement irreprésentable.
-      if (memeLargeur(known.value.width, value.width) && known.value.align === value.align) {
+      if (memeLargeur(known.value.width, value.width) && known.value.align === value.align
+        && known.value.inLayout === value.inLayout) {
         if (binding.node.id && !known.value.nodeIds?.includes(binding.node.id)) {
           known.value.nodeIds = [...(known.value.nodeIds ?? []), binding.node.id];
         }
         continue;
       }
+      // TODO(texte) Valider le cas d'un même stroke compté dans la mise en page sur un seul des deux layers.
       pousserLocalise(warnings, 'Layer', binding.node, {
         famille: 'variables',
-        manque: `son stroke ${toRef(binding.token)} est déjà posé par le layer `
+        manque: known.value.inLayout !== value.inLayout
+          ? `son stroke ${toRef(binding.token)} est déjà posé par le layer « ${known.node.name} », dont l’auto layout le compte autrement dans la mise en page.`
+          : `son stroke ${toRef(binding.token)} est déjà posé par le layer `
           + `« ${known.node.name} », avec une stroke weight ou un alignement différents.`,
-        impact: `Le contrat ne garde que celui de « ${known.node.name} » : la stroke weight et `
+        impact: known.value.inLayout !== value.inLayout
+          ? `Le développeur rendra les deux strokes comme celui de « ${known.node.name} ».`
+          : `Le contrat ne garde que celui de « ${known.node.name} » : la stroke weight et `
           + `l'alignement de ce layer manqueront au développeur.`,
         action: `Réglez les deux strokes de la même façon, ou reliez-les à deux variables `
           + `différentes, puis réexportez.`,

@@ -18,13 +18,17 @@ slot.
 
 ## Écriture par défaut
 
-`outline: <width> solid <color>` ; `outline-offset: 0` pour `outside`,
-`outline-offset: calc(<width> * -1)` pour `inside`,
-`outline-offset: calc(<width> / -2)` pour `center`. Une largeur
+`inLayout` concerne seulement le rôle `border`. Le `ring` se rend en
+`box-shadow`, même quand Figma compte son contour dans la mise en page.
+Écrire `box-shadow: inset 0 0 0 <width> <color>` pour `inside`,
+`box-shadow: 0 0 0 <width> <color>` pour `outside`, et pour `center`
+`box-shadow: inset 0 0 0 calc(<width> / 2) <color>, 0 0 0 calc(<width> / 2) <color>`.
+Une largeur
 qui diffère par côté se rend par une ombre décalée par côté, exacte pour
 `inside` seulement ; signaler au développeur un autre alignement. Sur le même
-calque qu'un `border`, le `border` garde `box-shadow` et le `ring` garde
-`outline`.
+calque qu'un `border` sans `inLayout`, les deux se composent dans une seule
+`box-shadow`. En couleurs forcées, écrire `outline: <width> solid transparent`
+avec `outline-offset` selon `align`, pour garder le focus perceptible.
 
 ## Preuve
 

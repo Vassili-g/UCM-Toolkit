@@ -880,6 +880,7 @@ function validerStrokesExacts(strokes, prefixe, invalides, partiels = false) {
       || !isTokenReference(stroke.color)
       || !largeurDeStrokeValide(stroke.width, partiels)
       || (stroke.align !== undefined && !["inside", "center", "outside"].includes(stroke.align))
+      || (Object.hasOwn(stroke, "inLayout") && (stroke.inLayout !== true || stroke.align !== "inside"))
     ) invalides.push(`${prefixe}.${cle}`);
   }
 }

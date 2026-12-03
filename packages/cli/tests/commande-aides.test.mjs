@@ -69,7 +69,8 @@ test("une aide s'imprime avec son sens, son écriture par défaut et sa preuve ;
     const ring = lancer(racine, ["contour-ring"]);
     assert.equal(ring.code, 0);
     assert.match(ring.log, /^# contour-ring\n\n## Sens\n/);
-    assert.match(ring.log, /## Écriture par défaut\n\n`outline: <width> solid <color>`/);
+    assert.match(ring.log, /## Écriture par défaut\n\n`inLayout` concerne seulement le rôle `border`/);
+    assert.match(ring.log, /`box-shadow: inset 0 0 0 <width> <color>`/);
     assert.match(ring.log, /## Preuve\n\nRelecture/);
 
     const ancrage = lancer(racine, ["focus-clavier"]);
@@ -90,7 +91,7 @@ test("--personnaliser ajoute la section marquée à la fin du fichier, puis refu
     assert.equal(premier.code, 0);
     const version = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
     const ecrit = readFileSync(chemin, "utf8");
-    assert.match(ecrit, new RegExp(`^Stack : CSS\\.\\n\\n## contour-ring\\n<!-- ucm:copie contour-ring ${version.replaceAll(".", "\\.")} [0-9a-f]{8} -->\\n\\n\`outline: <width> solid <color>\``));
+    assert.match(ecrit, new RegExp(`^Stack : CSS\\.\\n\\n## contour-ring\\n<!-- ucm:copie contour-ring ${version.replaceAll(".", "\\.")} [0-9a-f]{8} -->\\n\\n\`inLayout\` concerne seulement le rôle \`border\``));
 
     const second = lancer(racine, ["contour-ring", "--personnaliser"]);
     assert.equal(second.code, 0);

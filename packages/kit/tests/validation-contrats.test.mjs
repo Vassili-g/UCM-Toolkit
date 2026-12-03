@@ -36,6 +36,25 @@ function contrat(nom, composes = [], children = []) {
 
 const document = (chemin, valeur) => ({ chemin, contrat: valeur });
 
+test("un contour dans le flux accepte seulement inLayout true avec inside", () => {
+  for (const [align, inLayout, valide] of [
+    ["inside", true, true], ["inside", false, false], ["inside", "true", false],
+    ["outside", true, false], ["center", true, false], [undefined, true, false],
+  ]) {
+    const valeur = contratCourant();
+    valeur.variants[0].strokes = { border: { color: "{couleurs.border}", width: "{layouts.fin}", align, inLayout } };
+    valeur.viewPaintPlacements = { pp1: { strokes: { border: [[]] } } };
+    valeur.variantViews.v1.paintPlacements = "pp1";
+    assert.equal(champsInvalidesDuContrat(valeur).length === 0, valide, `${align}, ${inLayout}, ${champsInvalidesDuContrat(valeur)}`);
+  }
+});
+
+test("une grille valide ses enfants sans cellule explicite", () => {
+  const valeur = contratCourant();
+  Object.assign(valeur.viewStructures.st1, { layout: "grid", columns: 2, rows: 2, children: ['a', 'b', 'c', 'd'].map(slot => ({ slot })) });
+  assert.deepEqual(champsInvalidesDuContrat(valeur), []);
+});
+
 test("un contrat 4.0 complet accepte les blocs vides et les valeurs null prévues", () => {
   assert.deepEqual(champsInvalidesDuContrat(contrat("Button")), []);
 });

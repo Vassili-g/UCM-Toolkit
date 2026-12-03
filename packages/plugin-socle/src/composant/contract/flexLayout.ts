@@ -243,14 +243,19 @@ export function gridItemProperties(parent: SceneNode, child: SceneNode): GridPla
   if (!isGridAutoLayout(parent)) return {};
   const values = asPropertyBag(child);
   const placement: GridPlacement = {};
+  const enfants = champDuNoeud(parent, 'children') as readonly SceneNode[] | undefined;
+  const automatique = champDuNoeud(parent, 'gridItemsPositioning') === 'ROW_AUTO_FLOW'
+    && enfants !== undefined && enfants.every((enfant) => {
+      const cellule = asPropertyBag(enfant);
+      return !(typeof cellule.gridColumnSpan === 'number' && cellule.gridColumnSpan > 1)
+        && !(typeof cellule.gridRowSpan === 'number' && cellule.gridRowSpan > 1);
+    });
 
-  // L'ancre, elle, n'est pas neutralisable : Figma en pose une sur chaque
-  // enfant, et la redéduire supposerait de réimplémenter son placement
-  // automatique. Figma compte à partir de 0, CSS à partir de 1.
-  if (typeof values.gridColumnAnchorIndex === 'number') {
+  // Les ancres explicites de Figma comptent à partir de 0, celles de CSS à partir de 1.
+  if (!automatique && typeof values.gridColumnAnchorIndex === 'number') {
     placement.columnStart = values.gridColumnAnchorIndex + 1;
   }
-  if (typeof values.gridRowAnchorIndex === 'number') {
+  if (!automatique && typeof values.gridRowAnchorIndex === 'number') {
     placement.rowStart = values.gridRowAnchorIndex + 1;
   }
   if (typeof values.gridColumnSpan === 'number' && values.gridColumnSpan > 1) {
