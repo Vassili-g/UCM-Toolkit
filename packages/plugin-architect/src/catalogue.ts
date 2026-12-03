@@ -3,13 +3,13 @@
  * mode Tokens. Les noms viennent d'abord (library) ou d'un relevé (fichier) ; les valeurs s'importent par clé à la demande
  * des contrôles, par `importerLesValeurs`, seul chemin vers l'import par clé.
  */
-import { collectionsDeReference, PROFONDEUR_D_ALIAS, type CatalogueDeReference, type CouleurResolue, type VariableDuCatalogue } from '@ucm-kit/core/controles';
+import { collectionsDeReference, fractionDeLOpacite, PROFONDEUR_D_ALIAS, type CatalogueDeReference, type CouleurResolue, type ValeurDeMode, type VariableDuCatalogue } from '@ucm-kit/core/controles';
 import { hexaDeFigma } from '@ucm-kit/core/emplois';
 import { CIBLES_DES_COLLECTIONS, CIBLES_DES_COULEURS_DE_COMPOSANT, modeDuThemeReconnu, variableDuThemeReconnue, type Collection } from '@ucm-kit/core/referentiel';
 import { lireLesLibraries, type LectureDesLibraries, type PortDeBibliotheque } from 'ucm-plugin-socle/src/bibliotheque';
 import { executerAuPlus } from 'ucm-plugin-socle/src/composant/analyse/limiteur';
 import { cleDeBibliotheque, convertirVariable, importerLesValeurs, type PortDeLecture, type ValeurDeLibrary } from './lecture';
-import type { LectureManquee, Releve, ValeurSource, VariableRelevee } from './modele';
+import { ciblesDeLaValeur, type LectureManquee, type Releve, type ValeurSource, type VariableRelevee } from './modele';
 
 /** La couche qui lie le plus de couches : celle du composant. */
 const ROLE_DU_COMPOSANT: Collection = (Object.keys(CIBLES_DES_COLLECTIONS) as Collection[]).sort((a, b) => CIBLES_DES_COLLECTIONS[b].length - CIBLES_DES_COLLECTIONS[a].length)[0];
@@ -23,10 +23,14 @@ export type LectureDuCatalogue =
   | { readonly etat: 'illisible'; readonly motif: string };
 
 /** `cles` donne, pour un alias du fichier, la clé de la variable visée quand le relevé la porte : le catalogue nomme les variables par leur clé. */
-function valeurDuCatalogue(source: ValeurSource, deLibrary = false, cles?: ReadonlyMap<string, string>): { alias: string } | { valeur: unknown } {
+function valeurDuCatalogue(source: ValeurSource, deLibrary = false, cles?: ReadonlyMap<string, string>): ValeurDeMode {
+  const cle = (id: string): string => (deLibrary ? (cleDeBibliotheque(id) ?? id) : (cles?.get(id) ?? id));
   switch (source.nature) {
-    case 'alias': return { alias: deLibrary ? (cleDeBibliotheque(source.cible) ?? source.cible) : (cles?.get(source.cible) ?? source.cible) };
-    case 'couleur': return { valeur: source.couleur };
+    case 'alias': return {
+      alias: cle(source.cible),
+      ...(source.opaciteAlias !== undefined ? { opacite: { alias: cle(source.opaciteAlias) } } : source.opacite !== undefined ? { opacite: { fraction: source.opacite } } : {}),
+    };
+    case 'couleur': return { valeur: source.couleur, ...(source.opaciteAlias === undefined ? {} : { opacite: { alias: cle(source.opaciteAlias) } }) };
     case 'nombre': return { valeur: source.nombre };
     case 'texte': return { valeur: source.texte };
     case 'booleen': return { valeur: source.booleen };
@@ -88,8 +92,12 @@ function ciblesNonLues(manquees: readonly LectureManquee[], variables: readonly 
   const entrees = new Map<string, VariableDuCatalogue>();
   for (const v of variables) {
     for (const valeur of Object.values(v.valeurs)) {
-      if (valeur.nature !== 'alias' || !nonLues.has(valeur.cible) || connues.has(valeur.cible) || entrees.has(valeur.cible)) continue;
-      entrees.set(valeur.cible, { cle: valeur.cible, nom: valeur.cible, collection: '', type: v.type as VariableDuCatalogue['type'], etat: 'inaccessible' });
+      for (const cible of ciblesDeLaValeur(valeur)) {
+        if (!nonLues.has(cible) || connues.has(cible) || entrees.has(cible)) continue;
+        // Une variable d'opacité est une FLOAT, quel que soit le type de la couleur qui la cite.
+        const type = valeur.nature === 'alias' && valeur.cible === cible ? v.type : 'FLOAT';
+        entrees.set(cible, { cle: cible, nom: cible, collection: '', type: type as VariableDuCatalogue['type'], etat: 'inaccessible' });
+      }
     }
   }
   return [...entrees.values()];
@@ -165,16 +173,17 @@ export async function chargerLesValeurs(
       const lue = importees[cle] ?? horsCatalogue[cle];
       if (lue === undefined || 'illisible' in lue) continue;
       for (const valeur of Object.values(lue.valeurs)) {
-        if (valeur.nature !== 'alias') continue;
-        const cible = cleDeBibliotheque(valeur.cible) ?? valeur.cible;
-        if (cible in importees || cible in horsCatalogue) continue;
-        if (nonChargees.has(cible)) {
-          parId?.set(cible, valeur.cible);
-          attendues.add(cible);
-        }
-        else if (!connues.has(cible)) {
-          dehors.set(cible, valeur.cible);
-          attendues.add(cible);
+        for (const brut of ciblesDeLaValeur(valeur)) {
+          const cible = cleDeBibliotheque(brut) ?? brut;
+          if (cible in importees || cible in horsCatalogue) continue;
+          if (nonChargees.has(cible)) {
+            parId?.set(cible, brut);
+            attendues.add(cible);
+          }
+          else if (!connues.has(cible)) {
+            dehors.set(cible, brut);
+            attendues.add(cible);
+          }
         }
       }
     }
@@ -322,7 +331,7 @@ function couleurDe(valeur: unknown): CouleurResolue | null {
   return { r: c.r, g: c.g, b: c.b, a: typeof c.a === 'number' ? c.a : 1 };
 }
 
-/** La couleur d'une variable dans un mode, alias suivis ; une cible d'une autre collection se lit dans le même mode, sinon dans son premier. */
+/** La couleur d'une variable dans un mode, alias suivis ; une cible d'une autre collection se lit dans le même mode, sinon dans son premier. L'opacité d'une couleur composée multiplie l'alpha ; une opacité illisible rend `null`. */
 function resoudre(catalogue: CatalogueDeReference, cle: string, mode: string, profondeur = 0): CouleurResolue | null {
   if (profondeur > PROFONDEUR_D_ALIAS) return null;
   const variable = catalogue.variables.find((v) => v.cle === cle);
@@ -330,7 +339,10 @@ function resoudre(catalogue: CatalogueDeReference, cle: string, mode: string, pr
   const modes = catalogue.collections.find((c) => c.cle === variable.collection)?.modes ?? [];
   const lu = variable.valeurs[mode] ?? variable.valeurs[modes[0]?.id ?? ''] ?? Object.values(variable.valeurs)[0];
   if (!lu) return null;
-  return 'alias' in lu ? resoudre(catalogue, lu.alias, mode, profondeur + 1) : couleurDe(lu.valeur);
+  const couleur = 'alias' in lu ? resoudre(catalogue, lu.alias, mode, profondeur + 1) : couleurDe(lu.valeur);
+  if (!couleur || !lu.opacite) return couleur;
+  const fraction = fractionDeLOpacite(catalogue, lu.opacite, () => mode);
+  return fraction === null ? null : { ...couleur, a: (couleur.a ?? 1) * fraction };
 }
 
 /**

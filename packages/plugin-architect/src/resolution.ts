@@ -11,8 +11,10 @@
  * pas un. Au-delà de `BORNE_DES_ETAPES`, le résultat est « interrompu », sans
  * conclure à un cycle.
  *
- * Un alias de couleur peut porter une opacité. Elle multiplie l'alpha de la
- * couleur terminale, et les opacités d'une chaîne se multiplient entre elles.
+ * Une couleur composée porte une opacité, en fraction ou par une variable FLOAT
+ * (de 0 à 100). Elle multiplie l'alpha de la couleur terminale, et les opacités
+ * d'une chaîne se multiplient entre elles. La variable d'opacité se lit dans le
+ * contexte de la couleur, comme toute autre variable.
  */
 import { descendDe, familleDe, type Index } from './indexation';
 import { natureAttendue, type CollectionRelevee, type TypeDeVariable, type ValeurSource, type ValeurTerminale } from './modele';
@@ -102,6 +104,16 @@ export function valeurPourLeMode(index: Index, variable: string, collection: str
   return parent === undefined ? undefined : valeurPourLeMode(index, variable, collection, parent);
 }
 
+/** La fraction qu'une variable d'opacité rend dans le contexte, ou le résultat d'échec de la couleur qui la lit. */
+function fractionDeLOpacite(index: Index, variable: string, contexte: Contexte, options: OptionsDeResolution, etapes: readonly Etape[]): number | Resultat {
+  const type = index.variables.get(variable)?.type;
+  if (type !== undefined && type !== 'FLOAT') return { statut: 'type-incompatible', etapes, variable, attendu: 'FLOAT', obtenu: type };
+  const lue = resoudre(index, variable, contexte, options);
+  if (lue.statut === 'inaccessible') return { statut: 'inaccessible', etapes, cible: variable };
+  if (lue.statut !== 'resolu' || lue.valeur.nature !== 'nombre') return { statut: 'non-pris-en-charge', etapes, brut: `opacity: ${variable}` };
+  return Math.min(1, Math.max(0, lue.valeur.nombre / 100));
+}
+
 /** Résout une variable dans un contexte. Le résultat porte toutes les étapes connues. */
 export function resoudre(index: Index, depart: string, contexte: Contexte, options: OptionsDeResolution = {}): Resultat {
   const etapes: Etape[] = [];
@@ -125,6 +137,11 @@ export function resoudre(index: Index, depart: string, contexte: Contexte, optio
     if (!lue) return { statut: 'mode-absent', etapes, variable: courante, mode };
     etapes.push({ variable: courante, collection: collection.id, mode, origine, source: lue.valeur, ...(lue.surcharge ? { surcharge: lue.surcharge } : {}) });
     const valeur = lue.valeur;
+    if ((valeur.nature === 'alias' || valeur.nature === 'couleur') && valeur.opaciteAlias !== undefined) {
+      const fraction = fractionDeLOpacite(index, valeur.opaciteAlias, contexte, options, etapes);
+      if (typeof fraction !== 'number') return fraction;
+      opacite *= fraction;
+    }
     if (valeur.nature === 'alias') {
       courante = valeur.cible;
       opacite *= valeur.opacite ?? 1;
@@ -133,7 +150,7 @@ export function resoudre(index: Index, depart: string, contexte: Contexte, optio
     if (valeur.nature === 'non-prise-en-charge') return { statut: 'non-pris-en-charge', etapes, brut: valeur.brut };
     const attendue = natureAttendue(variable.type);
     if (attendue !== null && attendue !== valeur.nature) return { statut: 'type-incompatible', etapes, variable: courante, attendu: variable.type, obtenu: valeur.nature };
-    if (valeur.nature === 'couleur' && opacite !== 1) return { statut: 'resolu', etapes, valeur: { nature: 'couleur', couleur: { ...valeur.couleur, a: valeur.couleur.a * opacite } } };
+    if (valeur.nature === 'couleur' && (opacite !== 1 || valeur.opaciteAlias !== undefined)) return { statut: 'resolu', etapes, valeur: { nature: 'couleur', couleur: { ...valeur.couleur, a: valeur.couleur.a * opacite } } };
     return { statut: 'resolu', etapes, valeur };
   }
   return { statut: 'interrompu', etapes };

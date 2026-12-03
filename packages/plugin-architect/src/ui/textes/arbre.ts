@@ -86,6 +86,7 @@ export const TEXTES_ARBRE = {
   } satisfies Record<OrigineDuMode, string>,
   cibleInconnue: (id: string) => `Variable ${id}`,
   opaciteDeLAlias: (pourcentage: string) => `Alias à ${pourcentage} d’opacité`,
+  opaciteLiee: (nom: string) => `Opacité liée à ${nom}`,
   // Survol
   chaineComplete: 'Chaîne complète',
   fermer: 'Fermer',

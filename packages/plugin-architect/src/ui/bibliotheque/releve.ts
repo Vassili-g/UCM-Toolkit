@@ -7,7 +7,7 @@
  * Une library ne donne le nom d'un mode qu'à l'import et n'en donne ici que l'identifiant : les modes se nomment par leur rang.
  */
 import type { CollectionDeBibliotheque } from '../../messages/bibliotheque';
-import { FORMAT_DU_RELEVE, type CollectionRelevee, type LectureManquee, type Releve, type ValeurSource, type VariableRelevee } from '../../modele';
+import { ciblesDeLaValeur, FORMAT_DU_RELEVE, type CollectionRelevee, type LectureManquee, type Releve, type ValeurSource, type VariableRelevee } from '../../modele';
 import { TEXTES } from '../textes';
 
 /** La valeur que l'import rend pour une clé : la variable lue, ou le motif pour lequel elle ne se lit pas. */
@@ -21,8 +21,10 @@ export function cleDeLaCible(id: string): string | null {
 }
 
 function versLaCle(valeur: ValeurSource): ValeurSource {
-  if (valeur.nature !== 'alias') return valeur;
-  return { ...valeur, cible: cleDeLaCible(valeur.cible) ?? valeur.cible };
+  const versCle = (id: string): string => cleDeLaCible(id) ?? id;
+  if (valeur.nature === 'alias') return { ...valeur, cible: versCle(valeur.cible), ...(valeur.opaciteAlias === undefined ? {} : { opaciteAlias: versCle(valeur.opaciteAlias) }) };
+  if (valeur.nature === 'couleur' && valeur.opaciteAlias !== undefined) return { ...valeur, opaciteAlias: versCle(valeur.opaciteAlias) };
+  return valeur;
 }
 
 /** Les modes qu'une collection montre : ceux des valeurs importées, dans l'ordre où ils sont apparus. */
@@ -75,9 +77,10 @@ export function ciblesAImporter(valeurs: ReadonlyMap<string, ValeurImportee>, co
   for (const importee of valeurs.values()) {
     if (estIllisible(importee)) continue;
     for (const valeur of Object.values(importee.valeurs)) {
-      if (valeur.nature !== 'alias') continue;
-      const cle = cleDeLaCible(valeur.cible) ?? valeur.cible;
-      if (connues.has(cle) && !deja.has(cle)) cibles.add(cle);
+      for (const cible of ciblesDeLaValeur(valeur)) {
+        const cle = cleDeLaCible(cible) ?? cible;
+        if (connues.has(cle) && !deja.has(cle)) cibles.add(cle);
+      }
     }
   }
   return [...cibles];

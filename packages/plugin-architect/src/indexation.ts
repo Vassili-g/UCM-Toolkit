@@ -6,7 +6,7 @@
  * mode par famille : le mode d'une extension remplace celui de sa base pour
  * toutes les variables de la famille.
  */
-import type { CollectionRelevee, LectureManquee, Mode, Releve, VariableRelevee } from './modele';
+import { ciblesDeLaValeur, type CollectionRelevee, type LectureManquee, type Mode, type Releve, type VariableRelevee } from './modele';
 
 /** Une référence entrante : `source` pointe la cible dans le mode `mode` de sa collection. */
 export interface ReferenceEntrante {
@@ -46,14 +46,14 @@ export function indexer(releve: Releve): Index {
   };
   for (const variable of releve.variables) {
     for (const [mode, valeur] of Object.entries(variable.valeurs)) {
-      if (valeur.nature === 'alias') ajouter(valeur.cible, { source: variable.id, mode });
+      for (const cible of ciblesDeLaValeur(valeur)) ajouter(cible, { source: variable.id, mode });
     }
   }
   for (const collection of releve.collections) {
     if (!collection.extension) continue;
     for (const [source, parMode] of Object.entries(collection.extension.surcharges)) {
       for (const [mode, valeur] of Object.entries(parMode)) {
-        if (valeur.nature === 'alias') ajouter(valeur.cible, { source, mode, surcharge: collection.id });
+        for (const cible of ciblesDeLaValeur(valeur)) ajouter(cible, { source, mode, surcharge: collection.id });
       }
     }
   }

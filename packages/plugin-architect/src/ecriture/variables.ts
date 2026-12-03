@@ -23,11 +23,13 @@
 import { cheminComplet, nomDansFigma } from '@ucm-kit/core/controles';
 import { CLE_ARCHITECTURE_DU_FICHIER, ESPACE_ARCHITECT, collectionUcmReconnue, lireLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
 
+import { couleurComposee } from 'ucm-plugin-socle/src/composant/variables';
+
 import { pendantUneEcriture } from '../sandbox/acquisition';
 import { COUCHE_DES_COMPOSANTS, COUCHE_DES_COULEURS, COUCHE_DES_TAILLES, type EtatDeVariable, type PreparationRangee, type VariablePreparee } from '../preparations';
 import {
   identifiantDeLot, journaliserLesCreations, nettoyerLeJournalDeStructure, rangerLeJournalDeStructure,
-  type CreationJournal, type LigneDeStructure, type OptionsDuJournal, type PortDeRegles,
+  type CreationJournal, type LigneDeStructure, type OpaciteDeJournal, type OptionsDuJournal, type PortDeRegles,
 } from './journal';
 import { creerPortDeRegles } from './noms';
 
@@ -101,9 +103,27 @@ export interface OptionsDeCreation extends OptionsDuJournal {
 const apiDeFigma = (): ApiDeVariables => figma as unknown as ApiDeVariables;
 const estUnObjet = (valeur: unknown): valeur is Record<string, unknown> => typeof valeur === 'object' && valeur !== null;
 
-/** L'identifiant visé par un alias exact ; `null` pour une autre valeur. */
+/** Une couleur composée `{ color, opacity }` d'un mode, lue par `couleurComposee` : la cible de `color` (`null` pour une couleur brute), son opacité et la couleur telle que Figma la range. */
+export interface CouleurComposeeLue { readonly cible: string | null; readonly opacite: OpaciteDeJournal; readonly couleur: unknown }
+
+/** Une clé en plus de `color` et d'`opacity` fait une forme inconnue : l'écriture ne saurait pas la réécrire sans la perdre. */
+export function lireUneCouleurComposee(valeur: unknown): CouleurComposeeLue | null {
+  if (!estUnObjet(valeur) || !Object.keys(valeur).every((cle) => cle === 'color' || cle === 'opacity')) return null;
+  const composee = couleurComposee(valeur);
+  if (!composee) return null;
+  // `couleurComposee` ne rend une fraction que pour un nombre : `opacity` est alors ce nombre, de 0 à 100.
+  return { cible: 'alias' in composee.couleur ? composee.couleur.alias.id : null, opacite: 'alias' in composee.opacite ? { alias: composee.opacite.alias.id } : valeur.opacity as number, couleur: valeur.color };
+}
+
+/** L'opacité d'un journal, dans la forme que Figma range. */
+export const opaciteDeFigma = (opacite: OpaciteDeJournal): unknown => (typeof opacite === 'number' ? opacite : { type: 'VARIABLE_ALIAS', id: opacite.alias });
+
+export const memeOpacite = (a: OpaciteDeJournal, b: OpaciteDeJournal): boolean => (typeof a === 'number' || typeof b === 'number' ? a === b : a.alias === b.alias);
+
+/** L'identifiant visé par un alias, ou par la couleur d'une couleur composée ; `null` pour une autre valeur. */
 function aliasVise(valeur: unknown): string | null {
-  return estUnObjet(valeur) && valeur.type === 'VARIABLE_ALIAS' && typeof valeur.id === 'string' ? valeur.id : null;
+  if (estUnObjet(valeur) && valeur.type === 'VARIABLE_ALIAS' && typeof valeur.id === 'string') return valeur.id;
+  return lireUneCouleurComposee(valeur)?.cible ?? null;
 }
 
 const refus = (motif: MotifDeRefusDeCreation, collections: readonly CollectionDeDestination[] = []): ResultatDeCreation =>
@@ -203,7 +223,8 @@ async function creerLesVariablesDeLaPreparation(preparation: PreparationRangee, 
 
     const existante = locales.find((variable) => variable.variableCollectionId === destination.id && cheminDe(variable) === entree.nom);
     if (existante) {
-      const identique = existante.resolvedType === entree.type && [...visees].every(([mode, cible]) => aliasVise(existante.valuesByMode[mode]) === cible.id);
+      // Une couleur composée n'est pas un alias simple, même vers la même cible : son opacité la distingue.
+      const identique = existante.resolvedType === entree.type && [...visees].every(([mode, cible]) => aliasVise(existante.valuesByMode[mode]) === cible.id && lireUneCouleurComposee(existante.valuesByMode[mode]) === null);
       if (identique) { etats[entree.nom] = 'existe-identique'; gardees += 1; continue; }
       const reponse = options.reponses?.[`existante:${entree.nom}`];
       if (reponse === 'garder') { etats[entree.nom] = 'existe-divergente'; gardees += 1; continue; }
@@ -213,20 +234,22 @@ async function creerLesVariablesDeLaPreparation(preparation: PreparationRangee, 
         continue;
       }
       if (existante.resolvedType !== entree.type) { echec(entree.nom, 'type-incompatible'); continue; }
-      const changements: { mode: string; avant: string; cible: VariableCreable }[] = [];
+      const changements: { mode: string; avant: string; cible: VariableCreable; opacite?: OpaciteDeJournal }[] = [];
       let nonAlias = false;
       for (const [mode, cible] of visees) {
         const avant = aliasVise(existante.valuesByMode[mode]);
-        if (avant === cible.id) continue;
+        const composee = lireUneCouleurComposee(existante.valuesByMode[mode]);
+        if (avant === cible.id && composee === null) continue;
         if (avant === null) nonAlias = true;
-        else changements.push({ mode, avant, cible });
+        // Remplacer pose un alias simple : le journal garde l'opacité, que l'annulation remet avec la couleur.
+        else changements.push({ mode, avant, cible, ...(composee ? { opacite: composee.opacite } : {}) });
       }
       // L'annulation remet un alias d'avant : une valeur qui n'en est pas un ne se journalise pas.
       if (nonAlias || changements.length === 0) { echec(entree.nom, 'valeur-non-alias'); continue; }
       try {
-        for (const { mode, avant, cible } of changements) {
+        for (const { mode, avant, cible, opacite } of changements) {
           existante.setValueForMode(mode, api.variables.createVariableAlias(cible));
-          remplacements.push({ sorte: 'alias-de-mode', variable: existante.id, nom: existante.name, mode, avant, apres: cible.id });
+          remplacements.push({ sorte: 'alias-de-mode', variable: existante.id, nom: existante.name, mode, avant, apres: cible.id, ...(opacite === undefined ? {} : { opacite }) });
         }
         etats[entree.nom] = 'creee';
         remplacees += 1;

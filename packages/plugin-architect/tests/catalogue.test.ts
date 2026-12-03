@@ -2,9 +2,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { variableDuCatalogue, collectionDuCatalogue, PROFONDEUR_D_ALIAS } from '@ucm-kit/core/controles';
+import { variableDuCatalogue, collectionDuCatalogue, PROFONDEUR_D_ALIAS, type CatalogueDeReference, type OpaciteDeValeur } from '@ucm-kit/core/controles';
 import { avecLesFondsDElevation, catalogueDuFichier, chargerLesValeurs, clesDesFondsDElevation, fondDeLaPageFigma, lireLeCatalogueDeLibrary } from '../src/catalogue';
 import { convertirCollection, convertirVariable } from '../src/lecture';
+import type { ValeurSource, VariableRelevee } from '../src/modele';
 import { collectionFigma, portDeTest, variableFigma } from './figmaDeTest';
 
 const teamLibrary = (collections: { key: string; name: string; libraryName: string; variables?: { key: string; name: string; resolvedType: string }[]; leve?: boolean }[]) => ({
@@ -82,6 +83,59 @@ test('les variables locales forment un catalogue sans library, valeurs présente
   assert.equal(catalogue.collections[0].role, 'theme');
   assert.deepEqual(catalogue.variables[0].valeurs, { 'c1:a': { alias: 'VariableID:9' } });
   assert.equal(catalogue.variables[0].etat, 'presente');
+});
+
+test('une couleur composée du fichier garde son opacité dans le catalogue, une couleur aliasée simple n’en a pas', () => {
+  const col = collectionFigma('c1', 'theme', ['a'], ['v1', 'v2']);
+  const variable = (id: string, nom: string, valeur: ValeurSource): VariableRelevee => ({
+    id, nom, description: '', cle: `k-${id}`, distante: false, masqueeALaPublication: false, collection: 'c1', type: 'COLOR', portees: [], syntaxe: {}, valeurs: { 'c1:a': valeur },
+  });
+  const catalogue = catalogueDuFichier({
+    collections: [convertirCollection(col)],
+    variables: [
+      variable('v1', 'surface/voile', { nature: 'alias', cible: 'VariableID:9', opacite: 0.7 }),
+      variable('v2', 'surface/plein', { nature: 'alias', cible: 'VariableID:9' }),
+    ],
+  }, 'ucm');
+  assert.deepEqual(catalogue.variables[0].valeurs, { 'c1:a': { alias: 'VariableID:9', opacite: { fraction: 0.7 } } });
+  assert.deepEqual(catalogue.variables[1].valeurs, { 'c1:a': { alias: 'VariableID:9' } });
+});
+
+test('une opacité aliasée prend la clé de sa variable, pour un alias comme pour une couleur brute', () => {
+  const col = collectionFigma('c1', 'theme', ['a'], ['v1', 'v2', 'v3']);
+  const variable = (id: string, nom: string, type: VariableRelevee['type'], valeurs: Record<string, ValeurSource>): VariableRelevee => ({
+    id, nom, description: '', cle: `k-${id}`, distante: false, masqueeALaPublication: false, collection: 'c1', type, portees: [], syntaxe: {}, valeurs,
+  });
+  const brute = { r: 0.1, g: 0.2, b: 0.3, a: 1 };
+  const catalogue = catalogueDuFichier({
+    collections: [convertirCollection(col)],
+    variables: [
+      variable('v1', 'surface/voile', 'COLOR', { 'c1:a': { nature: 'alias', cible: 'v3', opaciteAlias: 'v2' } }),
+      variable('v2', 'opacity/voile', 'FLOAT', { 'c1:a': { nature: 'nombre', nombre: 40 } }),
+      variable('v3', 'surface/base', 'COLOR', { 'c1:a': { nature: 'couleur', couleur: brute, opaciteAlias: 'v2' } }),
+    ],
+  }, 'ucm');
+  assert.deepEqual(catalogue.variables[0].valeurs, { 'c1:a': { alias: 'k-v3', opacite: { alias: 'k-v2' } } });
+  assert.deepEqual(catalogue.variables[2].valeurs, { 'c1:a': { valeur: brute, opacite: { alias: 'k-v2' } } });
+});
+
+test('fonds d’élévation : l’opacité d’une valeur de mode multiplie l’alpha du fond, aliasée ou en nombre ; une opacité illisible n’a pas d’entrée', () => {
+  const catalogue = (opacite: OpaciteDeValeur): CatalogueDeReference => ({
+    version: 1 as const, library: null,
+    collections: [
+      { cle: 'ct', nom: 'theme', role: 'theme' as const, modes: [{ id: 'a', nom: 'a' }], etat: 'lue' as const },
+      { cle: 'cn', nom: 'layout', role: 'layout' as const, modes: [{ id: 'm', nom: 'm' }], etat: 'lue' as const },
+    ],
+    variables: [
+      { cle: 'p', nom: 'elevation/page', collection: 'ct', type: 'COLOR' as const, etat: 'presente' as const, valeurs: { a: { alias: 'voile', opacite } } },
+      { cle: 'r', nom: 'dossier/elevation/raised', collection: 'ct', type: 'COLOR' as const, etat: 'presente' as const, valeurs: { a: { valeur: { r: 0, g: 0, b: 0, a: 0.8 }, opacite: { fraction: 0.5 } } } },
+      { cle: 'voile', nom: 'color/voile', collection: 'ct', type: 'COLOR' as const, etat: 'presente' as const, valeurs: { a: { valeur: { r: 1, g: 1, b: 1, a: 1 } } } },
+      { cle: 'alpha', nom: 'opacity/voile', collection: 'cn', type: 'FLOAT' as const, etat: 'presente' as const, valeurs: { m: { valeur: 40 } } },
+    ],
+  });
+  assert.deepEqual(avecLesFondsDElevation(catalogue({ fraction: 0.7 })).fondsDElevation?.a, { page: { r: 1, g: 1, b: 1, a: 0.7 }, carte: { r: 0, g: 0, b: 0, a: 0.4 } });
+  assert.deepEqual(avecLesFondsDElevation(catalogue({ alias: 'alpha' })).fondsDElevation?.a?.page.a, 0.4);
+  assert.equal(avecLesFondsDElevation(catalogue({ alias: 'absente' })).fondsDElevation, undefined);
 });
 
 test('library : les alias suivent la clé de leur cible, la cible est importée et les modes de la collection sont lus (Q-28)', async () => {

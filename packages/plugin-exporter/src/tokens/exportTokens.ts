@@ -11,6 +11,7 @@
  */
 import {
   EXTENSION_AXE_TOKENS,
+  EXTENSION_ALIAS_OPACITE_TOKENS,
   EXTENSION_AXES_TOKENS,
   EXTENSION_MODES_TOKENS,
   EXTENSION_SURCHARGES_TOKENS,
@@ -75,13 +76,6 @@ export class TokensExportError extends Error {
     this.name = 'TokensExportError';
   }
 }
-
-/**
- * Clé de `$extensions` qui porte, par nom de mode, la référence et l'opacité
- * d'un alias de couleur avec opacité. Aucun lecteur du kit ne la lit encore :
- * la constante vit ici, avec le seul écrivain.
- */
-export const EXTENSION_ALIAS_OPACITE_TOKENS = 'com.ucm.aliasOpacity';
 
 /** Un token DTCG : sa valeur, son type, et d'éventuelles extensions. */
 type DtcgLeaf = { $value: unknown; $type: string; $extensions?: Record<string, unknown> };

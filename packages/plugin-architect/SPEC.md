@@ -198,14 +198,25 @@ Le résultat est l'un des états suivants, chacun avec les étapes connues :
 Deux branches qui atteignent la même cible ne forment pas un cycle. Zéro,
 `false`, la chaîne vide et l'alpha sont des valeurs comme les autres.
 
-Un alias de couleur peut porter une opacité, que Figma range sous la forme
-`{ color: <alias>, opacity }`, de 0 à 1. L'opacité multiplie l'alpha de la
-couleur terminale ; plusieurs opacités sur une chaîne se multiplient. La
-cellule et la chaîne affichent l'opacité à côté de la cible. Borne : la règle
+Une couleur composée porte une opacité, que Figma range sous la forme
+`{ color, opacity }`. `color` est un alias ou une couleur brute ; `opacity` est un
+alias vers une variable FLOAT ou un nombre de 0 à 100 (70 pour 70 %), et au moins
+l'un des deux est un alias. `convertirValeur` lit les trois formes par
+`couleurComposee` du socle : alias de couleur avec opacité en nombre (la source
+garde une fraction de 0 à 1), couleur brute avec opacité aliasée, alias de couleur
+avec opacité aliasée. L'opacité multiplie l'alpha de la couleur terminale ;
+plusieurs opacités sur une chaîne se multiplient. L'alias d'opacité se suit comme
+une variable, dans le contexte de la couleur et avec ses propres alias ; sa valeur
+se divise par 100 et se borne à [0, 1]. Une cible absente rend `inaccessible`, une
+cible qui n'est pas FLOAT rend `type-incompatible`, une cible sans nombre pour le
+mode rend `non-pris-en-charge`, sans valeur inventée. La variable d'opacité compte
+parmi les références entrantes de l'index, et l'import suit sa cible avec celle de
+la couleur. La cellule et la chaîne affichent l'opacité à côté de la cible : le
+pourcentage pour un nombre, le nom de la variable pour un alias. Borne : la règle
 de multiplication n'a pas été comparée à Figma sur une cible déjà
 transparente ; la marque d'écart de la [vue composant](#vue-composant) donne
-la valeur que Figma rend. Une forme voisine, clé en plus ou opacité hors de 0 à 1, reste
-« non prise en charge ».
+la valeur que Figma rend. Une forme voisine, clé en plus d'`opacity` et de
+`color` ou couleur brute avec un nombre, reste « non prise en charge ».
 
 ### Copier
 
@@ -763,6 +774,14 @@ s'écrit comme celui du mode Tokens, dans le journal de structure : sa carte nom
 nouvelle cible, et sa case arrive décochée. Un token distant ne reçoit ni correction ni question, car
 l'écriture ne modifie que les variables locales. Sa carte À faire renvoie au fichier de sa library, où
 l'analyse du composant propose la correction.
+
+Une valeur de mode qui est une couleur composée (`{ color, opacity }`) s'écrit sans perdre son opacité. Une
+correction d'alias de mode ne réécrit que `color` et garde `opacity`, nombre ou alias ; le journal de structure
+garde l'opacité d'avant (`opacite`) et l'annulation remet la couleur et l'opacité d'avant. Une fusion de
+variables remplace la cible de `color` qui visait une variable retirée, ou celle de l'opacité aliasée, et garde
+le reste ; elle refuse (`fait-faux`) une variable retirée dont une valeur est une couleur composée. Remplacer une
+variable existante par une préparation écrit un alias simple et garde l'opacité d'avant au journal. Une couleur
+brute avec une opacité aliasée n'a pas d'alias de couleur : sa correction d'alias de mode saute `fait-faux`.
 
 Une propriété de variant à une seule valeur, ou qui garde le nom par défaut de Figma (`Property 1`), donne
 un C63 d'information, sans correction. Le contrôle de structure le rend, donc seule l'analyse UCM le montre.

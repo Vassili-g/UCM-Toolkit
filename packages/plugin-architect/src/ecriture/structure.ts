@@ -42,10 +42,10 @@ import { COUCHE_DES_COULEURS } from '../preparations';
 import { pendantUneEcriture } from '../sandbox/acquisition';
 import {
   CLE_JOURNAL_DE_STRUCTURE, identifiantDeLot, lireLeJournalDeStructure, nettoyerLeJournalDeStructure, rangerLeJournalDeStructure, retirer,
-  type LigneDeStructure, type PortDeRegles,
+  type LigneDeStructure, type OpaciteDeJournal, type PortDeRegles,
 } from './journal';
 import { creerPortDeRegles } from './noms';
-import { creerUneVariableAliasee, type CollectionEcrivable } from './variables';
+import { creerUneVariableAliasee, lireUneCouleurComposee, memeOpacite, opaciteDeFigma, type CollectionEcrivable } from './variables';
 
 export type MotifDeStructureSaute =
   | 'objet-change' | 'fait-faux' | 'cible-introuvable' | 'erreur' | 'non-ucm' | 'journal-impossible' | 'deja-la' | 'existe-divergente';
@@ -132,11 +132,34 @@ export const LIMITE_DES_USAGES = 'Le plugin ne voit pas les usages dans d’autr
 
 const estUnObjet = (valeur: unknown): valeur is Record<string, unknown> => typeof valeur === 'object' && valeur !== null;
 
-/** L'identifiant visé par un alias exact (`type` et `id` seuls) ; `null` sinon, opacité comprise. */
+/** L'identifiant visé par un alias exact (`type` et `id` seuls) ; `null` sinon, couleur composée comprise. */
 function aliasExact(valeur: unknown): string | null {
   if (!estUnObjet(valeur) || valeur.type !== 'VARIABLE_ALIAS' || typeof valeur.id !== 'string') return null;
   return Object.keys(valeur).every((cle) => cle === 'type' || cle === 'id') ? valeur.id : null;
 }
+
+/** La variable que la valeur d'un mode vise : l'alias exact, ou l'alias de `color` d'une couleur composée ; `null` sinon. */
+const cibleDeLaValeur = (valeur: unknown): string | null => aliasExact(valeur) ?? lireUneCouleurComposee(valeur)?.cible ?? null;
+
+/** La variable FLOAT que l'opacité aliasée d'une couleur composée vise ; `null` pour un nombre ou une valeur qui n'est pas composée. */
+const opaciteVisee = (valeur: unknown): string | null => {
+  const opacite = lireUneCouleurComposee(valeur)?.opacite;
+  return opacite !== undefined && typeof opacite === 'object' ? opacite.alias : null;
+};
+
+/**
+ * Vrai quand la valeur lue est l'état que la ligne a gardé pour `cible` : un alias simple sans `opacite`, une couleur composée à cette
+ * couleur et à cette opacité avec `opacite`. Une valeur composée n'est donc jamais un alias simple, ni l'inverse.
+ */
+function porte(valeur: unknown, cible: string | null, opacite: OpaciteDeJournal | undefined): boolean {
+  if (opacite === undefined) return aliasExact(valeur) === cible;
+  const composee = lireUneCouleurComposee(valeur);
+  return composee !== null && composee.cible === cible && memeOpacite(composee.opacite, opacite);
+}
+
+/** La valeur que l'annulation remet : l'alias simple d'avant, ou la couleur composée avec l'opacité d'avant. */
+const valeurDAvant = (avant: string, opacite: OpaciteDeJournal | undefined): unknown =>
+  (opacite === undefined ? { type: 'VARIABLE_ALIAS', id: avant } : { color: { type: 'VARIABLE_ALIAS', id: avant }, opacity: opaciteDeFigma(opacite) });
 
 /** Vrai quand `valeur` porte, à n'importe quelle profondeur, un alias vers `id`. */
 function contientUnAlias(valeur: unknown, id: string, profondeur = 0): boolean {
@@ -219,7 +242,11 @@ async function planifier(
   const mode = correction.cible.mode;
   if (!mode || (!(mode in variable.valuesByMode) && !collections.find(({ id }) => id === variable.variableCollectionId)?.modes.some(({ modeId }) => modeId === mode))) return 'objet-change';
   const absent = !(mode in variable.valuesByMode);
-  const avant = aliasExact(variable.valuesByMode[mode]);
+  const composee = lireUneCouleurComposee(variable.valuesByMode[mode]);
+  const avant = composee ? composee.cible : aliasExact(variable.valuesByMode[mode]);
+  // Une couleur composée garde son opacité : seule la cible de `color` change, et le journal remet les deux à l'annulation.
+  const opacite = composee?.opacite;
+  const avecOpacite = opacite === undefined ? {} : { opacite };
   if (avant === null && !(absent && correction.aRelire.avant === null)) return 'fait-faux';
   const visee = locales.find((candidate) => candidate.id === avant) ?? (avant ? await api.variables.getVariableByIdAsync(avant).catch(() => null) : null);
   const cleAvant = visee?.key ? visee.key : avant;
@@ -227,13 +254,21 @@ async function planifier(
   // Sans variable cible, la correction pose la valeur `apres.valeur` en dur à la place de l'alias.
   const enDur = correction.apres.cle === undefined ? correction.apres.valeur : undefined;
   if (enDur !== undefined && avant !== null && Number.isFinite(enDur)) {
-    const ligne: LigneDeStructure = { sorte: 'valeur-de-mode', variable: variable.id, nom: variable.name, mode, avant, apres: enDur };
+    const ligne: LigneDeStructure = { sorte: 'valeur-de-mode', variable: variable.id, nom: variable.name, mode, avant, apres: enDur, ...avecOpacite };
     return { correction, ecrire: () => { variable.setValueForMode(mode, enDur); return ligne; }, ligne };
   }
   const cible = trouverLaVariable(locales, correction.apres.cle);
   if (!cible) return 'cible-introuvable';
-  const ligne: LigneDeStructure = { sorte: 'alias-de-mode', variable: variable.id, nom: variable.name, mode, avant, apres: cible.id };
-  return { correction, ecrire: () => { variable.setValueForMode(mode, api.variables.createVariableAlias(cible)); return ligne; }, ligne };
+  const ligne: LigneDeStructure = { sorte: 'alias-de-mode', variable: variable.id, nom: variable.name, mode, avant, apres: cible.id, ...avecOpacite };
+  return {
+    correction,
+    ecrire: () => {
+      const alias = api.variables.createVariableAlias(cible);
+      variable.setValueForMode(mode, opacite === undefined ? alias : { color: alias, opacity: opaciteDeFigma(opacite) });
+      return ligne;
+    },
+    ligne,
+  };
 }
 
 /**
@@ -442,6 +477,13 @@ function relier(api: ApiDeStructure, noeud: NoeudDUsage, emplacement: string, va
   throw new Error('Emplacement inconnu.');
 }
 
+/** La couleur composée que le mode porte au moment d'écrire ; lève quand elle n'y est plus. */
+function lireLaComposee(variable: VariableEcrivable, mode: string): NonNullable<ReturnType<typeof lireUneCouleurComposee>> {
+  const composee = lireUneCouleurComposee(variable.valuesByMode[mode]);
+  if (!composee) throw new Error('Cette valeur n’est plus une couleur composée.');
+  return composee;
+}
+
 interface EtapeDeFusion { readonly ligne: LigneDeStructure; readonly ecrire: () => void; readonly sorte: 'token' | 'layer' | 'variable' | 'marque' }
 
 /**
@@ -473,7 +515,7 @@ async function fusionner(demande: DemandeDeFusion, options: OptionsDeStructure):
   if (!api.variables.setBoundVariableForPaint || !api.variables.setBoundVariableForEffect) return sans('non-pris-en-charge');
   const ids = new Set(aRetirer.map(({ id }) => id));
   // La gardée qui vise une variable retirée ferait une boucle avec l'alias de la retirée.
-  if (Object.values(garde.valuesByMode).some((valeur) => { const vise = aliasExact(valeur); return vise !== null && ids.has(vise); })) return sans('fait-faux');
+  if (Object.values(garde.valuesByMode).some((valeur) => [cibleDeLaValeur(valeur), opaciteVisee(valeur)].some((vise) => vise !== null && ids.has(vise)))) return sans('fait-faux');
   if (aRetirer.some((variable) => Object.values(variable.valuesByMode).some((valeur) => aliasExact(valeur) === null))) return sans('fait-faux');
 
   let noeuds: readonly NoeudDUsage[];
@@ -488,6 +530,24 @@ async function fusionner(demande: DemandeDeFusion, options: OptionsDeStructure):
   for (const variable of locales) {
     if (ids.has(variable.id) || variable.id === garde.id || variable.remote) continue;
     for (const [mode, valeur] of Object.entries(variable.valuesByMode)) {
+      const composee = lireUneCouleurComposee(valeur);
+      if (composee) {
+        // Une couleur composée garde ce qui ne vise pas une variable retirée : l'écriture relit la valeur du mode pour ne rien défaire de l'étape voisine.
+        if (composee.cible !== null && ids.has(composee.cible)) {
+          etapes.push({
+            sorte: 'token', ligne: { sorte: 'alias-de-mode', variable: variable.id, nom: variable.name, mode, avant: composee.cible, apres: garde.id, opacite: composee.opacite },
+            ecrire: () => variable.setValueForMode(mode, { color: alias, opacity: opaciteDeFigma(lireLaComposee(variable, mode).opacite) }),
+          });
+        }
+        const opaciteAliasee = opaciteVisee(valeur);
+        if (opaciteAliasee !== null && ids.has(opaciteAliasee)) {
+          etapes.push({
+            sorte: 'token', ligne: { sorte: 'opacite-de-mode', variable: variable.id, nom: variable.name, mode, avant: opaciteAliasee, apres: garde.id },
+            ecrire: () => variable.setValueForMode(mode, { color: lireLaComposee(variable, mode).couleur, opacity: alias }),
+          });
+        }
+        continue;
+      }
       const vise = aliasExact(valeur);
       if (vise === null || !ids.has(vise)) continue;
       etapes.push({ sorte: 'token', ligne: { sorte: 'alias-de-mode', variable: variable.id, nom: variable.name, mode, avant: vise, apres: garde.id }, ecrire: () => variable.setValueForMode(mode, alias) });
@@ -620,18 +680,27 @@ async function defaireLaLigne(api: ApiDeStructure, ligne: LigneDeStructure): Pro
   }
   if (ligne.sorte === 'valeur-de-mode') {
     const lue = variable.valuesByMode[ligne.mode];
-    if (aliasExact(lue) === ligne.avant) return 'retablie';
+    if (porte(lue, ligne.avant, ligne.opacite)) return 'retablie';
     if (lue !== ligne.apres) return 'objet-change';
-    variable.setValueForMode(ligne.mode, { type: 'VARIABLE_ALIAS', id: ligne.avant });
+    variable.setValueForMode(ligne.mode, valeurDAvant(ligne.avant, ligne.opacite));
+    return 'defaite';
+  }
+  if (ligne.sorte === 'opacite-de-mode') {
+    const lue = lireUneCouleurComposee(variable.valuesByMode[ligne.mode]);
+    const visee = lue !== null && typeof lue.opacite === 'object' ? lue.opacite.alias : null;
+    if (visee === ligne.avant) return 'retablie';
+    if (lue === null || visee !== ligne.apres) return 'objet-change';
+    variable.setValueForMode(ligne.mode, { color: lue.couleur, opacity: { type: 'VARIABLE_ALIAS', id: ligne.avant } });
     return 'defaite';
   }
   if (!(ligne.mode in variable.valuesByMode)) return ligne.avant === null ? 'retablie' : 'objet-change';
-  const actuel = aliasExact(variable.valuesByMode[ligne.mode]);
-  if (actuel === ligne.avant) return 'retablie';
-  if (actuel !== ligne.apres) return 'objet-change';
+  const lue = variable.valuesByMode[ligne.mode];
+  if (porte(lue, ligne.avant, ligne.opacite)) return 'retablie';
+  // Après l'écriture, la valeur est composée à la même opacité (correction, fusion) ou un alias simple (remplacement par une préparation).
+  if (!porte(lue, ligne.apres, ligne.opacite) && aliasExact(lue) !== ligne.apres) return 'objet-change';
   // Figma ne permet pas d'effacer la valeur d'un mode local ; le journal conserve le lien et son absence initiale.
   if (ligne.avant === null) return 'erreur';
-  variable.setValueForMode(ligne.mode, { type: 'VARIABLE_ALIAS', id: ligne.avant });
+  variable.setValueForMode(ligne.mode, valeurDAvant(ligne.avant, ligne.opacite));
   return 'defaite';
 }
 

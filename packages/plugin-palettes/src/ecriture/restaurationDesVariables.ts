@@ -25,7 +25,8 @@ type Mutation =
 export function etatDAvant(variable: Variable): EtatDAvant {
   return {
     nom: variable.name,
-    valeurs: Object.fromEntries(Object.entries(variable.valuesByMode).map(([mode, valeur]) => [mode, { ...(valeur as RGB | RGBA | VariableAlias) } as VariableValue])),
+    // Une copie profonde : une couleur composée (`{ color, opacity }`) porte deux objets, que l'annulation rend tels qu'ils étaient.
+    valeurs: Object.fromEntries(Object.entries(variable.valuesByMode).map(([mode, valeur]) => [mode, JSON.parse(JSON.stringify(valeur)) as VariableValue])),
     palette: variable.getSharedPluginData(ESPACE_PARTAGE, CLES_PARTAGEES_DE_PALETTES.palette),
     cle: variable.getSharedPluginData(ESPACE_PARTAGE, CLES_PARTAGEES_DE_PALETTES.cle),
   };

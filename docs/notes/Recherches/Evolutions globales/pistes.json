@@ -1572,7 +1572,7 @@
       "sujet": "Plugin Architect",
       "recherche": "docs/notes/Recherches/Fiabilisation d'Architect/RECHERCHE-FIABILISATION-D'ARCHITECT.md",
       "plan": "docs/notes/Recherches/Fiabilisation d'Architect/BILAN-P36.md",
-      "resume": "Le premier passage ramène StressTest de 236 à 68 constats bruts. Le rapport du 2 décembre porte 129 constats, dont 65 C42 faux : Figma rend maintenant une 3D transform, une timeline et une largeur de stroke par défaut sur chaque layer. Le second passage rend ces valeurs neutres, donne à C86 et C20 leurs remplaçants, corrige C20 en mode Tokens dans le fichier de la library et signale un layer lié au token d’une autre valeur de variant. Il reste à vérifier les contours sur leur fond de destination dans Figma et à relire les messages.",
+      "resume": "Le premier passage ramène StressTest de 236 à 68 constats bruts. Le rapport du 2 décembre porte 129 constats, dont 65 C42 faux : Figma rend maintenant une 3D transform, une timeline et une largeur de stroke par défaut sur chaque layer. Le second passage rend ces valeurs neutres, donne à C86 et C20 leurs remplaçants, corrige C20 en mode Tokens dans le fichier de la library et signale un layer lié au token d’une autre valeur de variant. Le mainteneur a relu les messages le 3 décembre. Architect, le kit et Palettes lisent, contrôlent et écrivent les couleurs composées de Figma (opacité de 0 à 100, liée ou en nombre). Il reste à publier le kit, la CLI et l’adaptateur, puis à archiver la piste.",
       "importance": "haute",
       "raisonImportance": "Un constat faux fait douter des constats justes, et le designer corrige à la main ce qui est déjà juste.",
       "prio": 1,

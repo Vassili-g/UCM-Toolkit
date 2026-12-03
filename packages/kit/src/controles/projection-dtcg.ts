@@ -7,11 +7,15 @@
  *
  * Un alias entier `{a.b.c}` vise la clé de la feuille de ce chemin complet. Une cible absente garde l'alias vers la clé que le chemin
  * donnerait (`a|b/c`), pour que les contrôles la voient ; le bilan sépare l'alias vers un jeton absent de celui vers un jeton sauté.
+ * Une couleur composée porte `com.ucm.aliasOpacity[mode]` : `reference` donne l'alias de la couleur, `opacityReference` ou `opacity`
+ * l'opacité de la valeur de mode. `$value` est alors la couleur finale, opacité comprise : une couleur brute y retrouve son alpha
+ * d'origine (divisé par l'opacité) pour que l'opacité ne s'applique pas deux fois. Une opacité dont la cible n'est pas publiée vise
+ * une variable absente, et la mesure de contraste s'arrête sur une limite. Les alias de couleur et d'opacité entrent dans le bilan.
  * Le bilan ne porte que des nombres : aucun nom du fichier n'en sort.
  */
 import { cheminDeReference } from '../format/references.js';
-import { EXTENSION_AXES_TOKENS, EXTENSION_AXE_TOKENS, EXTENSION_MODES_TOKENS, MODE_DE_BASE, valeurDuToken } from '../format/tokens.js';
-import { collectionsDeReference, type CatalogueDeReference, type CollectionDuCatalogue, type VariableDuCatalogue } from './catalogue.js';
+import { EXTENSION_ALIAS_OPACITE_TOKENS, EXTENSION_AXES_TOKENS, EXTENSION_AXE_TOKENS, EXTENSION_MODES_TOKENS, MODE_DE_BASE, valeurDuToken } from '../format/tokens.js';
+import { collectionsDeReference, type CatalogueDeReference, type CollectionDuCatalogue, type OpaciteDeValeur, type ValeurDeMode, type VariableDuCatalogue } from './catalogue.js';
 
 export interface BilanDeConversion {
   collections: number;
@@ -94,6 +98,20 @@ function litteral(type: string, valeur: unknown): unknown {
   }
 }
 
+/** L'opacité d'une entrée de `com.ucm.aliasOpacity` : l'alias de sa variable, sinon la fraction ; une cible non publiée vise une variable absente. */
+function opaciteDe(entree: Record<string, unknown>, aliasVers: (cible: string) => string, collection: string): OpaciteDeValeur {
+  const cible = typeof entree.opacityReference === 'string' ? cheminDeReference(entree.opacityReference) : null;
+  if (cible !== null) return { alias: aliasVers(cible) };
+  if (entree.opacityReference === undefined && typeof entree.opacity === 'number' && Number.isFinite(entree.opacity)) return { fraction: entree.opacity };
+  return { alias: aliasVers(`${collection}.(opacité non publiée)`) };
+}
+
+/** `$value` porte l'alpha final : la couleur brute retrouve son alpha d'origine (divisé par l'opacité résolue), pour que l'opacité ne s'applique pas deux fois. */
+function sansLOpacite(couleur: unknown, fraction: unknown): unknown {
+  if (typeof fraction !== 'number' || !(fraction > 0) || !OBJET(couleur) || typeof couleur.a !== 'number') return couleur;
+  return { ...couleur, a: Math.min(1, couleur.a / fraction) };
+}
+
 export function catalogueDepuisTokens(tokens: unknown, architecture: 'ucm' | 'libre' = 'ucm'): ConversionDeTokens {
   if (!OBJET(tokens)) throw new Error('Le fichier de tokens n\'est pas un objet.');
   const extensions = OBJET(tokens.$extensions) ? tokens.$extensions : {};
@@ -143,26 +161,44 @@ export function catalogueDepuisTokens(tokens: unknown, architecture: 'ucm' | 'li
     bilan.variablesParType[portee] = (bilan.variablesParType[portee] ?? 0) + 1;
   }
 
+  // La clé que vise un alias ; une cible absente garde la clé que son chemin donnerait, pour que les contrôles la voient.
+  const aliasVers = (cible: string): string => {
+    bilan.aliasTotal += 1;
+    const cle = cleParChemin.get(cible);
+    if (cle) { bilan.aliasResolus += 1; return cle; }
+    bilan.aliasNonResolus += 1;
+    if (sautes.has(cible)) bilan.aliasVersJetonSaute += 1;
+    const [racine, ...reste] = cible.split('.');
+    return `${racine}|${reste.join('/')}`;
+  };
+
   const variables: VariableDuCatalogue[] = portees.map((feuille) => {
     const modes = modesParCollection.get(feuille.collection)!;
     const parMode = OBJET(feuille.brut.$extensions) && OBJET(feuille.brut.$extensions[EXTENSION_MODES_TOKENS])
       ? feuille.brut.$extensions[EXTENSION_MODES_TOKENS] as Record<string, unknown> : {};
     bilan.modesHorsAxe += Object.keys(parMode).filter((mode) => !modes.includes(mode)).length;
     const typeDtcg = feuille.typeDtcg;
-    const valeurs: Record<string, { alias: string } | { valeur: unknown }> = {};
+    const valeurs: Record<string, ValeurDeMode> = {};
+    const composees = OBJET(feuille.brut.$extensions) && OBJET(feuille.brut.$extensions[EXTENSION_ALIAS_OPACITE_TOKENS])
+      ? feuille.brut.$extensions[EXTENSION_ALIAS_OPACITE_TOKENS] as Record<string, unknown> : {};
+    // Une collection sans axe lit son unique mode sous `base`, alors que l'extension le nomme par son nom Figma.
+    const uniqueComposee = modes.length === 1 && modes[0] === MODE_DE_BASE && Object.keys(composees).length === 1 ? Object.values(composees)[0] : undefined;
     for (const mode of modes) {
       const brut = mode in parMode ? parMode[mode] : feuille.brut.$value;
-      const cible = cheminDeReference(brut);
-      if (cible !== null) {
-        bilan.aliasTotal += 1;
-        const cle = cleParChemin.get(cible);
-        if (cle) { bilan.aliasResolus += 1; valeurs[mode] = { alias: cle }; continue; }
-        bilan.aliasNonResolus += 1;
-        if (sautes.has(cible)) bilan.aliasVersJetonSaute += 1;
-        const [racine, ...reste] = cible.split('.');
-        valeurs[mode] = { alias: `${racine}|${reste.join('/')}` };
+      const composee = mode in composees ? composees[mode] : uniqueComposee;
+      if (OBJET(composee)) {
+        const reference = composee.reference === undefined ? undefined : cheminDeReference(composee.reference);
+        // `reference: null` : la couleur visée n'est pas publiée, `$value` est `null`.
+        const couleur = litteral(typeDtcg, brut);
+        const opacite = reference === null ? undefined : opaciteDe(composee, aliasVers, feuille.collection);
+        if (reference === null) { valeurs[mode] = { valeur: couleur === 'sautee' ? null : couleur }; continue; }
+        if (reference !== undefined) { valeurs[mode] = { alias: aliasVers(reference), opacite: opacite! }; continue; }
+        if (couleur === 'sautee') { bilan.valeursSautees += 1; valeurs[mode] = { valeur: null }; continue; }
+        valeurs[mode] = { valeur: sansLOpacite(couleur, composee.opacity), opacite: opacite! };
         continue;
       }
+      const cible = cheminDeReference(brut);
+      if (cible !== null) { valeurs[mode] = { alias: aliasVers(cible) }; continue; }
       const valeur = litteral(typeDtcg, brut);
       if (valeur === 'sautee') { bilan.valeursSautees += 1; valeurs[mode] = { valeur: null }; } else valeurs[mode] = { valeur };
     }

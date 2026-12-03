@@ -150,7 +150,10 @@ function collectionsAtteintes(catalogue: CatalogueDeReference, cles: readonly st
     const collection = collectionDuCatalogue(catalogue, variable.collection);
     if (collection === 'absente') return undefined;
     collections.set(collection.cle, collection);
-    for (const valeur of Object.values(variable.valeurs ?? {})) if ('alias' in valeur) file.push(valeur.alias);
+    for (const valeur of Object.values(variable.valeurs ?? {})) {
+      if ('alias' in valeur) file.push(valeur.alias);
+      if (valeur.opacite && 'alias' in valeur.opacite) file.push(valeur.opacite.alias);
+    }
   }
   return [...collections.values()];
 }

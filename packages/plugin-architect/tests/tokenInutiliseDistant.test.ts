@@ -1,4 +1,4 @@
-/** Le token inutilisé (C32) d'une library : sa carte dit de le supprimer dans le fichier de cette library, pas dans celui du composant. */
+/** Le token inutilisé (C32) d'une library nomme le fichier de sa library ; une mesure bloquée par une opacité illisible dit sa raison. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Constat } from '@ucm-kit/core/controles';
@@ -11,4 +11,12 @@ test('la carte du token inutilisé nomme le fichier de sa library, ou se tait su
   assert.equal(carteDAFaire(c32({ distant: 1, library: 'Atlas' }), contexte).statut, 'Liez-le, ou supprimez-le dans le fichier de la library Atlas');
   assert.equal(carteDAFaire(c32({ distant: 1 }), contexte).statut, 'Liez-le, ou supprimez-le dans le fichier de sa library');
   assert.equal(carteDAFaire(c32({}), contexte).statut, 'Liez-le, ou supprimez-le');
+});
+
+test('une mesure bloquée par une opacité illisible le dit, au lieu du repli « n’a pas pu être lue »', async () => {
+  const { TEXTES_IGNORES } = await import('../src/ui/textes/ignores');
+  assert.equal(
+    TEXTES_IGNORES.informationsDuPanneau.contrasteBloqueParVariable('Boite/Voile', 'opacite-illisible', 'Light', 1),
+    'Une mesure de contraste est bloquée. La variable `Boite/Voile` (Light) a une opacité liée à une variable que le plugin n’a pas pu lire. Vérifiez sa valeur ou son alias dans Figma.',
+  );
 });

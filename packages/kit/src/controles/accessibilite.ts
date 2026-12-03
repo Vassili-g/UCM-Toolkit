@@ -12,7 +12,7 @@ import { SEUILS_PAR_ROLE, SEUILS_PAR_USAGE, SEUIL_GRAND_TEXTE_AA, SEUIL_TEXTE_AA
 import { estUnAnneau, estUneIconeMesuree, estUnTraceDeLIcone } from '../referentiel/layers.js';
 import { RECOMMANDATIONS } from '../referentiel/recommandations.js';
 import type { CatalogueDeReference, CollectionDuCatalogue, CouleurResolue, VariableDuCatalogue } from './catalogue.js';
-import { collectionDuCatalogue, variableDuCatalogue } from './catalogue.js';
+import { collectionDuCatalogue, fractionDeLOpacite, variableDuCatalogue } from './catalogue.js';
 import { estLAxeDEtats, termeReconnu } from '../referentiel/reconnaissance.js';
 import { variableDuThemeReconnue } from '../referentiel/theme.js';
 import { ETATS_FRANCAIS_INTERACTIFS, REGISTRE_ROLES } from '../referentiel/vocabulaire.js';
@@ -106,7 +106,7 @@ export type Cause = 'fond-indetermine' | 'degrade' | 'image' | 'peinture-superpo
 export type Combinaison = { modes: Map<string, string>; etiquette: string; sansTheme?: { etiquette: string; cle: string } };
 export type Pile = { couches: Rgba[] } | { limite: Cause };
 type RaisonDeLimite = 'liaison-illisible' | 'variable-inaccessible' | 'collection-inaccessible'
-  | 'valeur-de-mode-absente' | 'valeur-non-couleur' | 'chaine-alias-trop-longue' | 'modes-lus-partiellement'
+  | 'valeur-de-mode-absente' | 'valeur-non-couleur' | 'opacite-illisible' | 'chaine-alias-trop-longue' | 'modes-lus-partiellement'
   | 'fond-sans-opacite' | 'fond-partiel' | 'fond-couverture-inconnue' | 'fond-non-lu';
 type DetailDeLimite = {
   raison: RaisonDeLimite; cleVariable?: string; variable?: string; variableLiee?: string; modeVariable?: string; calqueDeFond?: string;
@@ -344,6 +344,8 @@ function collectionsAtteintes(
   }
   for (const valeur of Object.values(variable.valeurs ?? {})) {
     if ('alias' in valeur) collectionsAtteintes(catalogue, valeur.alias, vues, atteintes, variables);
+    // Le mode de la variable FLOAT d'une opacité aliasée change la couleur : sa collection entre dans la clôture.
+    if (valeur.opacite && 'alias' in valeur.opacite) collectionsAtteintes(catalogue, valeur.opacite.alias, vues, atteintes, variables);
   }
 }
 
@@ -574,12 +576,22 @@ function resoudreLaCouleur(
   const modeId = modeDeLaCollection(variant, combinaison, collection);
   const chargee = variable.etat === 'presente' && variable.valeurs !== undefined;
   const valeur = chargee && modeId !== undefined ? variable.valeurs?.[modeId] : undefined;
-  if (valeur && 'alias' in valeur) return couleurDeLiaisonDetaillee(catalogue, variant, combinaison, valeur.alias, profondeur + 1);
+  const nomDuMode = (): string | undefined => collection.modes.find(({ id }) => id === modeId)?.nom ?? modeId;
+  // Une couleur composée (`{ color, opacity }`) : l'alpha de la couleur finale est multiplié par la fraction ; une cible d'opacité illisible n'invente aucune valeur.
+  const sansLire = (): CouleurDeLiaison => ({ raison: 'opacite-illisible', ...source, ...(nomDuMode() ? { modeVariable: nomDuMode()! } : {}) });
+  const fraction = valeur?.opacite ? fractionDeLOpacite(catalogue, valeur.opacite, (cible) => modeDeLaCollection(variant, combinaison, cible)) : 1;
+  if (valeur && 'alias' in valeur) {
+    const cible = couleurDeLiaisonDetaillee(catalogue, variant, combinaison, valeur.alias, profondeur + 1);
+    if ('raison' in cible) return cible;
+    if (fraction === null) return sansLire();
+    return fraction === 1 ? cible : Object.freeze({ r: cible.r, g: cible.g, b: cible.b, a: cible.a * fraction });
+  }
   const c = valeur?.valeur as Partial<Rgba> | null;
   if (c && typeof c === 'object' && typeof c.r === 'number' && typeof c.g === 'number' && typeof c.b === 'number') {
-    return Object.freeze({ r: c.r, g: c.g, b: c.b, a: typeof c.a === 'number' ? c.a : 1 });
+    if (fraction === null) return sansLire();
+    return Object.freeze({ r: c.r, g: c.g, b: c.b, a: (typeof c.a === 'number' ? c.a : 1) * fraction });
   }
-  const mode = collection.modes.find(({ id }) => id === modeId)?.nom ?? modeId;
+  const mode = nomDuMode();
   const raison = !chargee ? 'variable-inaccessible' : !valeur ? 'valeur-de-mode-absente' : 'valeur-non-couleur';
   return { raison, ...source, ...(mode ? { modeVariable: mode } : {}) };
 }
