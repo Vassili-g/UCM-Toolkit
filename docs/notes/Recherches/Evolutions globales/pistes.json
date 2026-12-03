@@ -747,16 +747,16 @@
       "titreCourt": "Remplacer Supernova",
       "sujet": "Plugin Exporter",
       "recherche": "docs/notes/Recherches/Plugin Exporter/RECHERCHE-SELECTION-ET-STYLE-DICTIONARY.md",
-      "resume": "Aligner la bascule Composant et Tokens de l'Exporter sur celle d'UCM Architect, laisser cocher les collections et les modes exportés dans `tokens.json`, et livrer ce fichier au repository intermédiaire du consommateur, où un job Jenkins le convertit pour Style Dictionary avant de l'envoyer au repository GitLab des composants. Une commande de la CLI porte la conversion seulement si le job ne garde pas son propre script.",
+      "resume": "Aligner la bascule Composant et Tokens de l'Exporter sur celle d'UCM Architect, laisser le designer cocher dans le plugin les collections exportées dans `tokens.json`, et résoudre chaque alias vers une collection écartée ou une bibliothèque en citant la première variable exportée de sa chaîne, sinon en valeur finale. Le consommateur reçoit ce fichier sur son repository intermédiaire, et son étape vers le thème MUI le lit à la place de la sortie de Supernova : l'Exporter ne reproduit pas ce format intermédiaire (décision provisoire D7). L'alias de couleur avec opacité est livré (a44a0342).",
       "importance": "haute",
-      "raisonImportance": "Un repository consommateur ne remplace sa chaîne Supernova que si ses équipes choisissent les collections et les modes exportés et si son job Jenkins lit le résultat ; l'Exporter publie aujourd'hui toutes les variables locales, sans choix, et le script actuel du job lit peut-être la sortie de Supernova (`value`, un fichier par type) plutôt que le DTCG de `tokens.json`.",
+      "raisonImportance": "Un repository consommateur ne remplace sa chaîne Supernova que s'il peut écarter des collections (le filtre est payant chez Supernova) sans casser les chaînes d'alias. L'Exporter publie aujourd'hui toutes les variables locales, et un alias vers une bibliothèque y sort en `\"$value\": null`, ce qui fait échouer un build. Sur le fichier mesuré, 273 valeurs sont dans ce cas.",
       "prio": 2,
       "dependances": [
         "P19"
       ],
       "complexite": "l",
-      "raisonComplexite": "Taille xl si les noms de Supernova doivent être reproduits (J0). Neuf lots touchent le socle, l'Exporter, Architect, le kit et la CLI, avec une extension du format de tokens et une publication des trois paquets. Les réponses du développeur Jenkins retirent le lot de conversion (J3), ou ajoutent un lot de forge (J1), une destination par artefact (J7), un export des styles (J9) ou trois à quatre lots pour reproduire les noms de Supernova (J0).",
-      "coutHumain": "Obtenir du développeur Jenkins les cinq fichiers que la recherche liste (script du job, entrée et sortie actuelles, configuration Style Dictionary, réglages de l'exporteur Supernova, noms cités par le code), les ranger dans `_local/`, exporter le même fichier Figma en téléchargement local pour la comparaison, répondre à Q1 à Q10 et faire répondre J0 à J9, puis réexporter les tokens depuis Figma pour la recette.",
+      "raisonComplexite": "Sept lots restent : la bascule (1 à 3), la lecture et la liste des collections (4 et 5), l'export filtré avec la résolution des alias écartés (6), les contrats face aux collections écartées (7), puis la publication (9). Le lot de conversion Style Dictionary (8) est retiré tant que le consommateur fait la conversion, et la forge ne change pas. Les styles Figma ne sont pas lus.",
+      "coutHumain": "Obtenir du développeur de la chaîne la liste des éléments à ne pas exporter et une copie de deux blocs de son fichier final (une couleur qui change par marque, une taille qui change par breakpoint), puis lui fournir la forme de `tokens.json` et un vrai `tokens.json` de son fichier pour la réécriture de son étape MUI. Le designer refait en variables le dégradé encore porté par un style.",
       "porteur": "mainteneur",
       "promesse": "C",
       "points": [
@@ -783,17 +783,17 @@
         {
           "chemin": "packages/plugin-exporter/src/tokens/selection.ts",
           "action": "créer",
-          "quoi": "Fermeture des dépendances : une collection citée par un alias d'une collection cochée est exportée d'office."
+          "quoi": "Lecture des collections pour la liste du designer : préfixe, modes, mode par défaut et collections citées, sans fermeture des dépendances."
         },
         {
           "chemin": "packages/plugin-exporter/src/tokens/exportTokens.ts",
           "action": "modifier",
-          "quoi": "`handleExportTokens` filtre collections et modes, garde le mode par défaut, écrit `com.ucm.selection` à la racine."
+          "quoi": "`handleExportTokens` écarte les collections décochées, résout chaque alias vers une collection écartée ou une bibliothèque (première variable exportée de la chaîne, sinon valeur finale ; mode homonyme, sinon mode par défaut) et écrit `com.ucm.selection` à la racine."
         },
         {
           "chemin": "packages/plugin-exporter/src/ui/components/CarteTokens.ts",
           "action": "modifier",
-          "quoi": "Liste des collections et des modes à cocher, dépendances grisées avec la collection qui les cite."
+          "quoi": "Liste des collections à cocher par le designer."
         },
         {
           "chemin": "packages/plugin-exporter/src/config.ts",
@@ -806,24 +806,9 @@
           "quoi": "Nommer « collection non exportée » quand `com.ucm.selection` écarte la collection d'un token cité."
         },
         {
-          "chemin": "packages/cli/src/tokens-style-dictionary.mjs",
-          "action": "créer",
-          "quoi": "Si le job Jenkins appelle la CLI (J3) : `ucm tokens style-dictionary --out <dossier>`, un fichier de base et un fichier par mode de chaque axe."
-        },
-        {
-          "chemin": "packages/cli/src/init.mjs",
-          "action": "modifier",
-          "quoi": "Si la commande de conversion existe : ligne 371, demander aussi de la lancer avant le build Style Dictionary."
-        },
-        {
-          "chemin": "packages/plugin-exporter/manifest.json",
-          "action": "modifier",
-          "quoi": "Si le repository intermédiaire n'est ni sur gitlab.com ni sur github.com (J1) : son domaine dans `allowedDomains`, et son hôte dans `HOTES` de `src/config.ts`."
-        },
-        {
           "chemin": "docs/format/FORMAT.md",
           "action": "modifier",
-          "quoi": "Partie 2 : `com.ucm.selection`, et `com.ucm.axes` qui ne nomme que les modes exportés."
+          "quoi": "Partie 2 : `com.ucm.selection`, et la résolution des alias vers une collection écartée ou une bibliothèque."
         },
         {
           "chemin": "docs/format/CHANGELOG-FORMAT.md",
@@ -838,11 +823,10 @@
       ],
       "criteresDeFin": [
         "La galerie de l'Exporter montre un état Composant et un état Tokens, et une sélection Figma vide ouvre le plugin en Tokens.",
-        "Un test : un export dont une collection est décochée ne porte aucun `\"$value\": null` de plus que l'export complet.",
-        "Un test : `com.ucm.axes` ne nomme que les modes exportés, et le mode par défaut ne se décoche pas.",
+        "Un test : un export dont une collection est décochée ne porte aucun `\"$value\": null`, et un alias qui traverse une collection écartée cite la première variable exportée de sa chaîne, sinon sa valeur finale.",
+        "Un test : un alias vers une variable de bibliothèque s'écrit en valeur finale.",
         "Un test : un composant qui cite un token d'une collection écartée reçoit un avertissement qui nomme la collection.",
-        "Le job Jenkins du consommateur construit ses fichiers Style Dictionary depuis un `tokens.json` publié par l'Exporter, et le repository des composants les reçoit.",
-        "Si la commande de conversion existe, un test construit chaque fichier de `ucm tokens style-dictionary` avec Style Dictionary 5.8.0, sans `[object Object]` dans le CSS.",
+        "L'étape du consommateur vers le thème MUI lit un `tokens.json` publié par l'Exporter.",
         "`npm run fidelite --workspace ucm-architect-plugin` ne rend aucun nouvel écart après le déplacement de la bascule."
       ],
       "risques": [
@@ -850,10 +834,9 @@
         "`primitives` écartée transforme chaque lien de `brands` et de `utility` en constat du diagnostic d'architecture (P21).",
         "Un choix rangé sur le poste n'est pas partagé : deux designers qui exportent vers le même repository publient deux sélections différentes.",
         "Le lot du diagnostic des tokens touche `diagnostic-tokens.mjs` et `controle-repository.mjs`, que P19 modifie.",
-        "Un repository intermédiaire sur un GitLab auto-hébergé est hors du réseau du plugin, limité à `api.github.com` et `gitlab.com` (`manifest.json`), et son domaine dans un plugin public révèle le client.",
-        "Des contrats publiés dans le repository final et des tokens publiés dans le repository intermédiaire privent `ucm check` de `tokens.json` dans le repository final.",
-        "Le code des composants cite des variables CSS nommées par Supernova ; garder les noms UCM demande un renommage unique, et reproduire ceux de Supernova demande les scopes Figma dans le format publié.",
-        "`tokens.json` ne publie que les variables : des tokens de typographie, d'ombre ou de dégradé que la sortie de Supernova tire des styles Figma manqueraient."
+        "Une chaîne d'alias qui traverse deux axes (une marque et un breakpoint) demande une étape de combinaison des modes, absente de l'export ; le fichier mesuré n'en a aucune.",
+        "Le repository intermédiaire est sur un GitLab interne, hors du réseau du plugin : la publication passe par un téléchargement local tant que la forge ne change pas.",
+        "UCM Architect lit l'opacité d'un alias de couleur entre 0 et 1, alors que Figma la donne entre 0 et 100 ; d'autres lecteurs d'Architect et de Palettes ne voient pas cet alias."
       ]
     },
     {
