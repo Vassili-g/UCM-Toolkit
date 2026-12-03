@@ -697,6 +697,7 @@ clair ou sombre sont perdues.
 | D4 | L'Exporter ne lit pas les styles Figma. Une typographie, une ombre ou un dégradé sort en tokens séparés, et le consommateur les recompose | La question J9 |
 | D5 | L'export ne produit aucune combinaison de modes. Chaque token porte les seuls modes de sa collection | Une part du lot 8 |
 | D6 | La forge ne change pas : le repository intermédiaire est sur un GitLab interne, et le plugin n'y accède pas pour l'instant | La question J1 |
+| D7 | Le partage du travail suit une règle : ce qui sert à tout repository va chez nous (choix des collections, résolution des alias écartés, données justes), ce qui est propre à une chaîne va chez le consommateur (lecture de `tokens.json` par son étape vers le thème MUI, recomposition des typographies, ombres et dégradés, ses noms). L'Exporter et la CLI ne reproduisent pas le format intermédiaire du consommateur | Le lot 8 et la question Q10 |
 
 D2 répond à deux besoins. Le consommateur ne veut pas que ses primitives
 sortent de Figma, et le thème doit alors porter des valeurs finales. Les alias
