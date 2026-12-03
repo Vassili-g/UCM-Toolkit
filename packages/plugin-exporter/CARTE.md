@@ -22,6 +22,7 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 - tests/echantillonsEtEtatsDuBanc.test.ts : échantillons et états du StressTest, mutations du modèle d'états
 - tests/aides/temoinsDesMutations.ts : dessins inventés et contrats manuscrits depuis les fabriques du kit, pour les dix mutations d'autorité dessin de `constatsDuDessin.test.ts`
 - tests/aides/cacheDesForges.ts : relevé des options de cache des demandes ouvertes
+- tests/aides/acceptationDesTokens.ts : la construction par Style Dictionary 5 (`cssDeStyleDictionary`, `defautsDuCss`) et le refus de `ucm tokens css` (`refusDeLaCli`) d'un `tokens.json`, que `styleDictionary.test.ts`, `exportAccepteParLaCli.test.ts` et `aliasAvecOpacite.test.ts` partagent
 - tests/aides/nodesLitteraux.ts : liaisons, résolveur et composants littéraux des tests d'extraction
 - tests/aides/noeudsDeParcours.ts : doubles de Figma et parcours des descendants dans les tests
 - tests/aides/segmentInvente.ts : composant inventé de 90 variantes, 4 axes et 3 booléens, de la forme de `.Segment`

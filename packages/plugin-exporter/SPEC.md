@@ -713,6 +713,37 @@ Le plugin ne détecte pas ce cycle ; `ucm tokens css` le refuse. La décision de
 surcharges : un nom de graisse que seule une surcharge porte reste la chaîne de
 Figma, sous un constat qui nomme la collection étendue et le mode.
 
+**Un alias de couleur avec opacité se lit comme un alias, et s'écrit en couleur.**
+Figma rend dans `valuesByMode` la forme `{ color: VariableAlias, opacity }`,
+opacité de 0 à 100, que `@figma/plugin-typings` ne déclare pas.
+`aliasAvecOpacite` (`plugin-socle/src/composant/variables.ts`) la reconnaît et
+rend l'alias avec l'opacité en fraction, ramenée dans `[0, 1]` ; une opacité qui
+n'est pas un nombre fini ne la reconnaît pas. `maillonDAlias`
+(`tokens/exportTokens.ts`) réunit cette forme et l'alias simple, et chaque lecteur
+de chaîne d'alias de ce fichier (`resolveRoot`, `buildLeaf`,
+`constaterLesAliasesManquants`) passe par lui. Les lecteurs de `graisses.ts`,
+`familles.ts` et `mouvement.ts` gardent `firstVariableAlias` : ils ne lisent que
+des variables `STRING` et `EASING`, qui ne portent jamais d'opacité.
+
+`couleurFinale` suit la chaîne par `variableById` et `collectionById`. À chaque
+maillon, la cible se lit dans le mode de sa collection qui porte le même nom
+normalisé que le mode que l'export décrit (celui de la feuille ou de la valeur
+de `com.ucm.modes`, gardé d'un bout à l'autre de la chaîne), sinon dans le mode
+par défaut de cette collection. Un maillon peut être un alias simple ou avec
+opacité. La chaîne s'arrête sur une couleur littérale, dont l'alpha se multiplie
+par chaque opacité rencontrée. Une cible que le fichier ne publie pas, un cycle
+ou une valeur qui n'est pas une couleur donnent `null`, comme un alias vers une
+variable absente ; le constat des alias manquants nomme la variable dont l'alias
+direct vise une cible absente, et la variable fautive d'une chaîne. Une surcharge
+d'extension qui est un alias avec opacité s'écrit en couleur finale, sans entrée
+d'extension.
+
+`buildLeaf` écrit `com.ucm.aliasOpacity` (`EXTENSION_ALIAS_OPACITE_TOKENS`) en
+dernier dans `$extensions`, par nom de mode normalisé, et pour les seuls modes
+dont la valeur est un alias avec opacité : sa `reference`, `null` quand la
+cible n'est pas publiée, et l'`opacity` de cet alias seul. Une collection à un
+seul mode l'écrit aussi.
+
 **Un alias d'un autre type dans un mode se constate après l'arbre.** Le type
 d'une feuille se décide sur la chaîne du mode par défaut. Une fois les feuilles
 insérées, chaque valeur de mode ou de surcharge qui cite une feuille d'un autre
