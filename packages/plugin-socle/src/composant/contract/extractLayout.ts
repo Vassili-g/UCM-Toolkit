@@ -135,15 +135,6 @@ function autoLayoutDirection(node: SceneNode): LayoutDirection | null {
 }
 
 /**
- * Sens du conteneur racine. La forme du contrat rend ce champ obligatoire et
- * conserve `flex-row` comme repli. La récursion n'utilise jamais ce repli :
- * elle omet le layout non applicable et avertit.
- */
-function layoutDirection(node: SceneNode): LayoutDirection {
-  return autoLayoutDirection(node) ?? 'flex-row';
-}
-
-/**
  * Signale ce qu'un calque publié porte et que le schéma ne sait pas écrire.
  *
  * L'appel vit dans l'extraction, et non dans un balayage à part, parce que la
@@ -713,36 +704,6 @@ function warnIntermediateBounds(
 }
 
 /**
- * `structure.layout` est obligatoire dans la forme du contrat, et `flex-row`
- * en est le repli. Un frame sans auto layout serait donc décrit comme une
- * rangée horizontale sans que rien ne le dise. Une grille, elle, est décrite
- * pour ce qu'elle est.
- */
-function warnMissingDirection(layoutNode: SceneNode, warnings: string[]): void {
-  if (autoLayoutDirection(layoutNode)) return;
-  if (estUneRacineDeVariant(warnings, layoutNode)) {
-    pousserPourLesVariants(warnings, layoutNode, {
-      famille: 'disposition',
-      titre: 'Variants sans auto layout.',
-      impact: 'Leurs layers ne se déplaceront pas automatiquement lorsque le contenu '
-        + 'd’un layer voisin grandit.',
-      action: 'Si la disposition doit s’adapter au contenu, configurez un auto layout dans '
-        + 'chaque variant concerné, puis réexportez.',
-    });
-    return;
-  }
-  pousserLocalise(warnings, 'Layer', layoutNode, {
-    famille: 'disposition',
-    manque: `il n'utilise pas d'auto layout.`,
-    impact: placeSesEnfantsParContraintes(layoutNode)
-      ? IMPACT_DES_LAYERS_PLACES
-      : `Le contrat annonce par défaut une disposition horizontale : le développeur `
-        + `placera ses layers autrement que dans Figma.`,
-    action: `Appliquez un auto layout à ce layer, puis réexportez.`,
-  });
-}
-
-/**
  * L'impact d'une absence d'auto layout quand les layers sont placés par leurs
  * contraintes : le contrat publie leur place, mais elle ne suit pas le contenu.
  */
@@ -817,7 +778,6 @@ export async function extractLayout(
   effectCarriers?: EffectCarrier[],
 ): Promise<LayoutStructure> {
   warnIntermediateBounds(component, layoutNode, warnings);
-  warnMissingDirection(layoutNode, warnings);
   warnUntokenizedFreeSize(component, warnings);
   warnUnsupportedProperties(layoutNode, warnings);
   if (effectCarriers && porteDesEffets(layoutNode)) {
@@ -875,8 +835,9 @@ export async function extractLayout(
       )),
   );
 
+  const layout = autoLayoutDirection(layoutNode);
   return {
-    layout: layoutDirection(layoutNode),
+    ...(layout ? { layout } : {}),
     ...gridTrackCounts(layoutNode),
     ...gridTrackSizes(layoutNode, warnings),
     sizing,

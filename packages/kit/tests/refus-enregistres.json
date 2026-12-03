@@ -2775,8 +2775,8 @@
   },
   "fabrique/15.0": {
     "mutations": 468,
-    "refusees": 437,
-    "muettes": 31,
+    "refusees": 434,
+    "muettes": 34,
     "controlesDeclenches": [
       "composes",
       "icons",
@@ -2937,6 +2937,6 @@
       "viewStructures.h.children[].piece",
       "viewStructures.s.children[].piece"
     ],
-    "empreinte": "2648d38efd9e59573ec48bb50a864f1a50f585df90ce148a96f9ee9e8600ea22"
+    "empreinte": "0d21d1509f75d6563353fd407cb8a2d0f1495c9e8bd8054e99c614c2c30863ef"
   }
 }

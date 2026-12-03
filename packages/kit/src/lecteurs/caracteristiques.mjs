@@ -210,6 +210,7 @@ export const CHAMPS = {
   "PieceSource.prop": "toujours",
   "PieceSource.component": "composition",
   "PreferredComponentValue.key": "toujours",
+  "PreferredComponentValue.name": "toujours",
   "PreferredComponentValue.type": "toujours",
   "PropertyBindingDefinition.figmaPath": "liaison-native",
   "PropertyBindingDefinition.prop": "liaison-native",

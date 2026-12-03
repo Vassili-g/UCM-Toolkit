@@ -133,7 +133,7 @@ test("deux pièces se comparent avec un seul programme TypeScript", () => {
   const avant = mesuresDeLecture.programmes;
   const releve = lireApiPublique([fixture], racinePaquet).get(fixture);
   const ecarts = ecartsDeParite(
-    contratDePieces({ ...propsDeSegment, taille: { type: "enum", values: ["s"] } }),
+    contratDePieces({ ...propsDeSegment, taille: { type: "enum", values: ["s", "m"] } }),
     releve,
     "PiecesFixtureProps",
   );

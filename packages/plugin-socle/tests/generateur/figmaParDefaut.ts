@@ -60,6 +60,8 @@ export function champsDeFigma(n: Noeud, dansUnComposant: boolean, mixte: symbol)
     ...(TYPES_A_CADRE.has(n.type) && n.type !== 'SLOT' ? { layoutMode: 'NONE' } : {}),
     ...(TYPES_A_CADRE.has(n.type) ? DES_CADRES : {}),
     ...(TEXTES.has(n.type) ? DES_TEXTES : {}),
+    ...(n.type === 'TEXT' ? { listSpacing: 1 } : {}),
+    ...(n.type === 'VECTOR' ? { constraints: { horizontal: 'SCALE', vertical: 'SCALE' } } : {}),
     ...(n.type === 'INSTANCE' ? DES_INSTANCES : {}),
     componentPropertyReferences: dansUnComposant ? {} : null,
     strokeAlign: alignementDuContour(n.type),

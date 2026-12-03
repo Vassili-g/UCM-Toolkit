@@ -76,7 +76,7 @@ export function pariteEnEcart(ecarts) {
     || ecarts.typesIncorrects.length > 0
     || (ecarts.valeursNonImplementees ?? []).length > 0
     || ecarts.booleensNonUtilises.length > 0
-    || (ecarts.enumsSansEffet ?? []).length > 0
+    || enumsAvecChoix(ecarts).length > 0
     || ecarts.compositionsIncorrectes.length > 0;
 }
 
@@ -173,7 +173,7 @@ export function ecartsIdentifiesDeParite(parite) {
       { prop },
       `La propriété \`${prop}\` de Figma n'a aucun effet dans le code : l'activer ou non ne change rien à l'affichage.`,
     )),
-    ...(parite.enumsSansEffet ?? []).map(({ prop, valeurs }) => ecart(
+    ...enumsAvecChoix(parite).map(({ prop, valeurs }) => ecart(
       "enum-sans-effet",
       { prop },
       `La propriété \`${prop}\` de Figma n'a aucun effet dans le code : ${consequenceSansEffet(valeurs)}.`,
@@ -204,14 +204,14 @@ function listeDeValeurs(valeurs) {
     : `${citees.slice(0, -1).join(", ")} et ${citees[citees.length - 1]}`;
 }
 
-/**
- * Ce que le designer verra, plutôt que le mécanisme. Un axe à une seule valeur
- * n'a rien à comparer : la phrase change au lieu de boiter.
- */
+/** Les propriétés à plusieurs valeurs offrent un choix que le code doit rendre. */
+function enumsAvecChoix(parite) {
+  return (parite.enumsSansEffet ?? []).filter(({ valeurs }) => valeurs.length > 1);
+}
+
+/** La conséquence d'un choix dont les valeurs ne changent aucun rendu. */
 function consequenceSansEffet(valeurs) {
-  return valeurs.length < 2
-    ? "sa valeur ne change rien à l'affichage"
-    : `${listeDeValeurs(valeurs)} s'affichent de la même façon`;
+  return `${listeDeValeurs(valeurs)} s'affichent de la même façon`;
 }
 
 /** Rappel terminal, sous son propre verdict : l'écart n'entre pas dans le compte des contrats fautifs. */

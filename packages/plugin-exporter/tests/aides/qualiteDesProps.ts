@@ -11,6 +11,13 @@ const cleNative = (nom: string) => nom.split('#')[0].replace(/[-_\s]+(.)/g, (_, 
 const types: Record<string, string> = { VARIANT: 'enum', BOOLEAN: 'boolean', TEXT: 'string', INSTANCE_SWAP: 'instance-swap', SLOT: 'slot' };
 const proprietaires = (contrat: any): [string, any][] => [['', contrat], ...Object.keys(contrat.pieces ?? {}).map((cle): [string, any] => [`pieces.${cle}.`, contratDeLaPiece(contrat, cle)])];
 
+/** Le nom lisible d'un composant du dessin, ou de son jeu pour une variante. */
+function nomDuComposant(doc: DocumentGenere, noeud: Noeud | undefined): string | undefined {
+  if (!noeud || !['COMPONENT', 'COMPONENT_SET'].includes(noeud.type)) return undefined;
+  const parent = doc.noeuds.find((n) => n.id === noeud.parent);
+  return parent?.type === 'COMPONENT_SET' ? parent.name : noeud.name;
+}
+
 /** D2, fichier libre. Une couleur de maître remplacée dans chaque occurrence atteignable ne fait pas partie du dessin contractuel. */
 function sansLesApercus(doc: DocumentGenere, proprietaire: any, variant: string, rendu: RenduNormalise): RenduNormalise {
   const tous: Noeud[] = [];
@@ -138,9 +145,13 @@ export function ecartsDesDefinitions(doc: DocumentGenere, contrat: any): Ecart[]
         const valeurs = prop.values?.map((v: string) => origine.figmaVariantLabels?.values?.[terminal.prop === prop ? cle : prop.source?.prop]?.[v] ?? v);
         ajouter(`${prefixe}props.${cle}.values`, [...(d.variantOptions ?? [])].map(String).sort(), valeurs?.map(String).sort());
       } else {
-        const defaut = d.type === 'INSTANCE_SWAP' ? doc.noeuds.find(n => n.id === d.defaultValue)?.name : d.defaultValue;
+        const defaut = d.type === 'INSTANCE_SWAP' ? nomDuComposant(doc, doc.noeuds.find(n => n.id === d.defaultValue)) : d.defaultValue;
         ajouter(`${prefixe}props.${cle}.default`, defaut, prop.default);
-        ajouter(`${prefixe}props.${cle}.preferredValues`, d.preferredValues?.length ? d.preferredValues : undefined, prop.preferredValues);
+        const preferees = d.preferredValues?.map((valeur: any) => {
+          const name = nomDuComposant(doc, doc.noeuds.find((n) => n.props.key === valeur.key));
+          return { ...valeur, ...(name === undefined ? {} : { name }) };
+        });
+        ajouter(`${prefixe}props.${cle}.preferredValues`, preferees?.length ? preferees : undefined, prop.preferredValues);
       }
     }
   }

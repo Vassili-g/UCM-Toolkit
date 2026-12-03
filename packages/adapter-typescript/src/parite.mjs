@@ -473,6 +473,7 @@ function verdictDeType(typeContrat, prop) {
 function comparerLesProps(proprietes, props, prefixe = "") {
   const declarees = Object.entries(proprietes ?? {});
   const manquantes = declarees
+    .filter(([, prop]) => prop?.type !== "enum" || prop.values?.length !== 1)
     .map(([nom]) => nom)
     .filter((nom) => !(nom in props))
     .sort()
@@ -516,7 +517,7 @@ function comparerLesProps(proprietes, props, prefixe = "") {
   // Le même signal que `booleensNonUtilises`, sur le même relevé : le taire ici
   // quand on le dit là serait une incohérence, pas une décision.
   const enumsSansEffet = enums
-    .filter(([nom]) => props[nom].utilisee !== true)
+    .filter(([nom, prop]) => prop.values.length > 1 && props[nom].utilisee !== true)
     .map(([nom, prop]) => ({ prop: `${prefixe}${nom}`, valeurs: [...prop.values] }))
     .sort(parProp);
   return { manquantes, typesIncorrects, typesNonAnalyses, valeursNonImplementees, booleensNonUtilises, enumsSansEffet };

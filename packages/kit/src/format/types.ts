@@ -78,6 +78,8 @@ export type IconProp = PropMeta & {
 export type PreferredComponentValue = {
   type: 'COMPONENT' | 'COMPONENT_SET';
   key: string;
+  /** Nom du composant, ou de son jeu, quand la clé se résout. */
+  name?: string;
 };
 
 /** Prop native de remplacement d'instance. */
@@ -416,9 +418,8 @@ export type LayoutInset = Partial<Record<'top' | 'right' | 'bottom' | 'left', `$
  *
  * `grid` n'est pas un repli : Figma y expose deux gaps liables à une
  * variable et le nombre de ses pistes, soit exactement ce que le contrat sait
- * porter. Un conteneur sans auto layout reste décrit comme une rangée, sous un
- * avertissement. Ses enfants ne suivent pas ce flux : chacun porte
- * `position: "absolute"`, et ses contraintes le placent.
+ * porter. Un conteneur sans auto layout omet sa disposition. Ses enfants portent
+ * `position: "absolute"`, et leurs contraintes les placent.
  */
 export type LayoutDirection = 'flex-row' | 'flex-column' | 'grid';
 
@@ -881,8 +882,8 @@ export type SizeDimensions = {
  * regroupement de dimensions par taille.
  */
 export type ContractStructure = {
-  /** Disposition Figma du composant, traduite en vocabulaire CSS. */
-  layout: LayoutDirection;
+  /** Disposition Figma du composant, absente sans auto layout. */
+  layout?: LayoutDirection;
   /** Nombre de pistes, quand `layout` vaut `grid`. */
   columns?: number;
   rows?: number;

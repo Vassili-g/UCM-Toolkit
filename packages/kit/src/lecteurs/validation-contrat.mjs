@@ -894,6 +894,7 @@ function valeursPrefereesValides(valeurs) {
     estObjet(valeur)
     && TYPES_DE_COMPOSANTS_FIGMA.has(valeur.type)
     && estTexte(valeur.key)
+    && (valeur.name === undefined || typeof valeur.name === "string")
   ));
 }
 
@@ -937,7 +938,9 @@ function signatureDeValeurs(valeurs) {
 /** Valide un arbre racine portable sans les anciens arbres parallèles. */
 function validerStructureDeVariant(structure, prefixe, invalides, capacites, formeDuSizing) {
   if (!estObjet(structure)) return;
-  if (!layoutsAcceptes(capacites).has(structure.layout)) invalides.push(`${prefixe}.layout`);
+  if ((!capacites.pieces150 || structure.layout !== undefined) && !layoutsAcceptes(capacites).has(structure.layout)) {
+    invalides.push(`${prefixe}.layout`);
+  }
   validerConteneurFlex(structure, prefixe, invalides, capacites.flex44);
   validerWrap(structure, prefixe, invalides, capacites);
   validerGrille(structure, prefixe, invalides, capacites);

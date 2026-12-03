@@ -354,7 +354,7 @@ const racineLibre = (nom: string, lies: Array<'width' | 'height'> = ['width', 'h
 
 const LIBRE = { width: 'size.w', height: 'size.h' };
 
-test('trois racines sans auto layout donnent une ligne à trois cibles, disposition et espacement', async () => {
+test('trois racines sans auto layout donnent une ligne d’espacement sans warning de disposition', async () => {
   const racines = ['Wide', 'Narrow', 'Tall'].map((nom) => racineLibre(nom));
   const canal: string[] = [];
   declarerLesRacinesDeVariants(canal, racines);
@@ -374,7 +374,8 @@ test('trois racines sans auto layout donnent une ligne à trois cibles, disposit
     action: 'Pour transmettre ces espacements, configurez un auto layout et reliez les '
       + 'valeurs de gap et de padding à des variables, puis réexportez.',
   };
-  for (const attendu of [disposition, espacement]) {
+  assert.equal(partiesDe(canal).has(phrase(disposition)), false);
+  for (const attendu of [espacement]) {
     assert.deepEqual(troisParties(partiesDe(canal).get(phrase(attendu))), attendu);
     assert.deepEqual(
       localisationsDe(canal).get(phrase(attendu)),

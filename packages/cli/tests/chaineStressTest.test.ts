@@ -181,10 +181,25 @@ test('la construction refusée ne produit aucun contrat', async () => {
 /** Le contrôle nomme la prop manquante sur sa ligne d'écart. */
 const nommee = (tout: string, prop: string) => tout.split(/\r?\n/).some((ligne) => ligne.includes('prop du contrat absente du composant') && ligne.trimEnd().endsWith(` ${prop}`));
 
+/** Une propriété sans choix ne réclame aucune déclaration dans le code. */
+const propExigee = (props: Record<string, any> = {}): string | undefined => Object.keys(props).find((cle) => props[cle].type !== 'enum' || props[cle].values?.length !== 1);
+
+test('une prop enum à une valeur retirée de l’hôte laisse ucm check conforme', async () => {
+  const { document, contrat } = await exporterEtValider(1);
+  const propDeLHote = Object.keys(contrat.props).find((cle) => contrat.props[cle].type === 'enum' && contrat.props[cle].values?.length === 1);
+  assert.ok(propDeLHote);
+  const racine = await repository(contrat, document, { propDeLHote });
+  try {
+    const { code, tout } = controler(racine);
+    assert.equal(code, 0, tout);
+    assert.equal(nommee(tout, propDeLHote), false, tout);
+  } finally { rmSync(racine, { recursive: true, force: true }); }
+});
+
 for (const cas of CAS_STRESS_TEST.filter((c) => c.attente.type !== 'refus')) {
   test(`construction ${cas.numero} (${cas.nom}) : une prop retirée de l'hôte ou d'une pièce fait échouer ucm check en la nommant`, async () => {
     const { document, contrat } = await exporterEtValider(cas.numero);
-    const propDeLHote = Object.keys(contrat.props ?? {})[0];
+    const propDeLHote = propExigee(contrat.props);
     if (propDeLHote) {
       const racine = await repository(contrat, document, { propDeLHote });
       try {
@@ -193,9 +208,9 @@ for (const cas of CAS_STRESS_TEST.filter((c) => c.attente.type !== 'refus')) {
         assert.ok(nommee(tout, propDeLHote), tout);
       } finally { rmSync(racine, { recursive: true, force: true }); }
     }
-    const [piece, entree] = Object.entries<any>(contrat.pieces ?? {}).find(([, e]) => Object.keys(e.props ?? {}).length > 0) ?? [];
+    const [piece, entree] = Object.entries<any>(contrat.pieces ?? {}).find(([, e]) => propExigee(e.props) !== undefined) ?? [];
     if (piece) {
-      const propDePiece = `${piece}.${Object.keys(entree.props)[0]}`;
+      const propDePiece = `${piece}.${propExigee(entree.props)}`;
       const racine = await repository(contrat, document, { propDePiece });
       try {
         const { code, tout } = controler(racine);

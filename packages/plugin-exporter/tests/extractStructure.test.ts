@@ -19,7 +19,7 @@ test('extractStructure survit à un composant sans node de layout', async () => 
   );
 
   // Aucun blocage : la structure est vide et le manque est signalé.
-  assert.equal(structure.layout, 'flex-row');
+  assert.equal('layout' in structure, false);
   assert.deepEqual(structure.children, []);
   assert.deepEqual(Array.from(collecterReferences(structure)).sort(), []);
   assert.ok(warnings.some((w) => w.includes('aucun auto layout frame n’y a été trouvé')));

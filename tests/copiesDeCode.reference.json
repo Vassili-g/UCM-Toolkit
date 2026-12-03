@@ -2268,30 +2268,12 @@
     "raison": "Lâ€™acquisition lit les valeurs scalaires de mise en page et lâ€™arbre reconnaÃ®t les liaisons contractuelles, deux listes de champs de rÃ´les distincts."
   },
   {
-    "empreinte": "079bfe9beb6e",
-    "fichiers": [
-      "packages/plugin-socle/src/composant/analyse/proprietesEtEtats.ts",
-      "packages/plugin-socle/tests/aides/cheminAvantLesRequetes.ts"
-    ],
-    "lignes": 13,
-    "raison": "Lâ€™ancien chemin reste gelÃ© pour le banc de paritÃ© et sera retirÃ© avec la case 7.8."
-  },
-  {
     "empreinte": "13991eb46282",
     "fichiers": [
       "packages/plugin-socle/src/composant/analyse/proprietesEtEtats.ts",
       "packages/plugin-socle/tests/aides/cheminAvantLesRequetes.ts"
     ],
     "lignes": 23,
-    "raison": "Lâ€™ancien chemin reste gelÃ© pour le banc de paritÃ© et sera retirÃ© avec la case 7.8."
-  },
-  {
-    "empreinte": "3cd3dcb60846",
-    "fichiers": [
-      "packages/plugin-socle/src/composant/analyse/proprietesEtEtats.ts",
-      "packages/plugin-socle/tests/aides/cheminAvantLesRequetes.ts"
-    ],
-    "lignes": 21,
     "raison": "Lâ€™ancien chemin reste gelÃ© pour le banc de paritÃ© et sera retirÃ© avec la case 7.8."
   },
   {
@@ -2337,6 +2319,24 @@
       "packages/plugin-socle/tests/aides/cheminAvantLesRequetes.ts"
     ],
     "lignes": 21,
+    "raison": "Lâ€™ancien chemin reste gelÃ© pour le banc de paritÃ© et sera retirÃ© avec la case 7.8."
+  },
+  {
+    "empreinte": "d3a1c1fe5397",
+    "fichiers": [
+      "packages/plugin-socle/src/composant/analyse/proprietesEtEtats.ts",
+      "packages/plugin-socle/tests/aides/cheminAvantLesRequetes.ts"
+    ],
+    "lignes": 18,
+    "raison": "Lâ€™ancien chemin reste gelÃ© pour le banc de paritÃ© et sera retirÃ© avec la case 7.8."
+  },
+  {
+    "empreinte": "ed49f6f4a73e",
+    "fichiers": [
+      "packages/plugin-socle/src/composant/analyse/proprietesEtEtats.ts",
+      "packages/plugin-socle/tests/aides/cheminAvantLesRequetes.ts"
+    ],
+    "lignes": 8,
     "raison": "Lâ€™ancien chemin reste gelÃ© pour le banc de paritÃ© et sera retirÃ© avec la case 7.8."
   },
   {
