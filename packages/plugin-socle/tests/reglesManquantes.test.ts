@@ -48,6 +48,7 @@ test('une pièce à choix sans bloc reçoit son point propre sans perte portable
   const points = [...interne.parties].filter(([, p]) => p.titre.includes('composant interne « .Cellule »'));
   assert.equal(points.length, 1);
   const [message, point] = points[0];
+  assert.ok(point.action.includes("Si ses règles sont déjà écrites sur une autre page, déplacez-les à côté du composant."));
   assert.equal(point.severite, 'danger');
   assert.deepEqual(point.elements, ['position']);
   assert.equal(interne.projectionWarnings.has(message), false);

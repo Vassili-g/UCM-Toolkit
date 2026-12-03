@@ -2075,6 +2075,47 @@ export const memeForme = (gauche, droite) => (
 const cheminDeLEntree = (base, chemin) => (CHEMIN_DE_CATALOGUE.test(chemin) ? chemin : `${base}.${chemin}`);
 
 /**
+ * Les pertes d'état que les renvois d'un contrat 15.0 exigent, avec leur code et leur chemin.
+ * Les diagnostics présents ne changent pas ce résultat. Les autres refus ne sont pas jugés.
+ */
+export function pertesDEtatAttendues(contrat) {
+  if (!versionAuMoins(contrat, 15, 0)) return [];
+  const { renvois, facade } = indexerLesPieces(contrat);
+  const pertes = [];
+  for (const { renvoi, chemin, proprietaire, cle, slot } of renvois) {
+    if (!cle || !Array.isArray(renvoi.slotPath)) continue;
+    const piece = facade(cle);
+    const variantes = Array.isArray(piece.variants) ? piece.variants : [];
+    const citee = variantes.find((variant) => variant?.nodeId === renvoi.variant);
+    if (!citee) continue;
+    const depart = estObjet(citee.values) ? citee.values : {};
+    let selection = false;
+    let appariement = false;
+    for (const demandees of combinaisonsDAxes(axesAtteignables(proprietaire, piece, renvoi.slotPath), depart)) {
+      if (signatureDeValeurs(demandees) === signatureDeValeurs(depart)) continue;
+      const trouvees = variantes.filter((variant) => (
+        signatureDeValeurs(variant?.values) === signatureDeValeurs(demandees)
+      ));
+      if (trouvees.length !== 1) {
+        selection = true;
+      } else if (!appariement) {
+        try {
+          const ouverte = resoudreOccurrence(contrat, cle, renvoi, { slot, nodeId: trouvees[0].nodeId });
+          appariement = ouverte.nonResolu === "appariement-ambigu";
+        } catch {
+          // Une vue ou une pile que la résolution refuse relève des autres points.
+        }
+      }
+      if (selection && appariement) break;
+    }
+    if (selection) pertes.push({ code: CODE_SELECTION_NON_UNIQUE, chemin });
+    if (appariement) pertes.push({ code: CODE_APPARIEMENT_AMBIGU, chemin });
+  }
+
+  return pertes;
+}
+
+/**
  * Les refus de la forme 15.0 (FORME-CONTRAT-15, §2.13) que le contrat seul tranche
  * en forme : points 1 à 8, 11 et 14 à 16, et le point 3 pour les échantillons de
  * pièces (§2.10), plus les points 9 et 12. Le point 10 passe par les contrôles de
@@ -2303,34 +2344,8 @@ function validerLesPieces(contrat, contexte) {
   }
 
   // Point 14 : une sélection sans variante unique, ou un appariement ambigu, porte une perte au renvoi.
-  for (const { renvoi, chemin, proprietaire, cle, slot } of renvois) {
-    if (!cle || !Array.isArray(renvoi.slotPath)) continue;
-    const piece = facade(cle);
-    const variantes = Array.isArray(piece.variants) ? piece.variants : [];
-    const citee = variantes.find((variant) => variant?.nodeId === renvoi.variant);
-    if (!citee) continue;
-    const depart = estObjet(citee.values) ? citee.values : {};
-    let selection = false;
-    let appariement = false;
-    for (const demandees of combinaisonsDAxes(axesAtteignables(proprietaire, piece, renvoi.slotPath), depart)) {
-      if (signatureDeValeurs(demandees) === signatureDeValeurs(depart)) continue;
-      const trouvees = variantes.filter((variant) => (
-        signatureDeValeurs(variant?.values) === signatureDeValeurs(demandees)
-      ));
-      if (trouvees.length !== 1) {
-        selection = true;
-      } else if (!appariement) {
-        try {
-          const ouverte = resoudreOccurrence(contrat, cle, renvoi, { slot, nodeId: trouvees[0].nodeId });
-          appariement = ouverte.nonResolu === "appariement-ambigu";
-        } catch {
-          // Une vue ou une pile que la résolution refuse relève des autres points.
-        }
-      }
-      if (selection && appariement) break;
-    }
-    if (selection && !perteDuRenvoi(chemin, CODE_SELECTION_NON_UNIQUE)) refuser(14, chemin);
-    if (appariement && !perteDuRenvoi(chemin, CODE_APPARIEMENT_AMBIGU)) refuser(14, chemin);
+  for (const { code, chemin } of pertesDEtatAttendues(contrat)) {
+    if (!perteDuRenvoi(chemin, code)) refuser(14, chemin);
   }
 
   // Point 15 : une perte regroupée porte l'adresse du calque et le nombre de variantes qui la contiennent.

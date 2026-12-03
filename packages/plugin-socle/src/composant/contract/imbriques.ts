@@ -13,6 +13,7 @@
  * les a lus une fois pour toute la matrice.
  */
 import { sorteDeLImbrique } from '@ucm-kit/core/referentiel';
+import { conseilPourLesReglesDeplacees } from './extractRules';
 import { estContracte } from './composedComponents';
 import { getAllNodes } from './exportableNodes';
 import type { ComposedInstances } from './exportableNodes';
@@ -114,7 +115,7 @@ export function pousserLaPieceSansRegles(
     titre: `Le composant interne « ${piece.name} » du composant contenant « ${contenant.name} » n’a pas ses règles d’usage.`,
     ...(cles && cles.length > 0 ? { elements: cles } : {}),
     impact: `Le développeur ne recevra aucune consigne pour choisir les propriétés de « ${piece.name} ».`,
-    action: `Sélectionnez le composant principal « ${piece.name} », puis créez et complétez ses règles d’usage sur sa page. Relancez ensuite l’analyse de « ${contenant.name} ».`,
+    action: `Sélectionnez le composant principal « ${piece.name} », puis créez et complétez ses règles d’usage sur sa page. Relancez ensuite l’analyse de « ${contenant.name} ». ${conseilPourLesReglesDeplacees}`,
   }, { texte: '', nodeId: premier });
   for (const nodeId of autres) noter(canal, message, { texte: '', nodeId });
 }

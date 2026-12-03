@@ -1,5 +1,6 @@
-/** Stabilité octet par octet, avec une date d'export fixée pour isoler le dessin. */
+/** Stabilité des exports successifs et comparaison du sens quand les variants changent d’ordre. */
 import assert from 'node:assert/strict';
+import { vueExacteDuVariant } from '@ucm-kit/core/lecteurs/navigateur';
 import test from 'node:test';
 import { dessinerLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
 import { calqueDe } from '../../plugin-socle/tests/generateur/capacites';
@@ -17,12 +18,37 @@ test('deux exports successifs rendent les mêmes octets hors date', async () => 
   assert.equal(await serialiser(doc), await serialiser(doc));
 });
 
-test('inverser les variants ne change pas les octets du contrat', { todo: 'Q3, ordre publié à décider' }, async () => {
-  const doc = dessinerLaboratoire('boite');
-  const avant = await serialiser(doc);
-  calqueDe(doc, doc.selection[0]).children.reverse();
-  assert.equal(await serialiser(doc), avant);
-});
+function sensDuContrat(contrat: any) {
+  const donnee = ({ view, sample, pieces, ...reste }: any, entree: any): any => ({
+    ...reste,
+    ...(view ? { vue: vueExacteDuVariant(entree, { view }) } : {}),
+    ...(sample ? { echantillon: contrat.samples[sample] } : {}),
+    ...(pieces ? { pieces: pieces.map((renvoi: any) => donnee(renvoi, contrat)) } : {}),
+  });
+  const proprietaire = (entree: any) => ({
+    props: entree.props,
+    variantAxes: entree.structure?.variantAxes,
+    variants: Object.fromEntries(entree.variants.map((variant: any) => [
+      variant.nodeId, donnee(variant, entree),
+    ])),
+  });
+  return {
+    ...proprietaire(contrat),
+    pieces: Object.fromEntries(Object.entries(contrat.pieces ?? {}).map(([cle, entree]: any) => [cle, proprietaire({ ...contrat, ...entree })])),
+    codes: (contrat.meta.diagnostics ?? []).map(({ code }: any) => code).sort(),
+  };
+}
+
+for (const dessin of ['boite', 'deux-expositions'] as const) {
+  test(`inverser les variants garde le sens du contrat de ${dessin}`, async () => {
+    const doc = dessinerLaboratoire(dessin);
+    const avant = (await exporterLeDocument(doc)).contrat;
+    if (dessin === 'deux-expositions') assert.ok(Object.values(avant.props).filter((prop: any) => prop.source).length >= 2);
+    for (const noeud of doc.noeuds) if (noeud.type === 'COMPONENT_SET') noeud.children.reverse();
+    const apres = (await exporterLeDocument(doc)).contrat;
+    assert.deepEqual(sensDuContrat(apres), sensDuContrat(avant));
+  });
+}
 
 test('inverser les pages ne change pas le contrat', async () => {
   const doc = dessinerLaboratoire('boite');
@@ -51,7 +77,7 @@ test('une instance étrangère sur la page ne change pas le contrat', async () =
   assert.equal(await serialiser(doc), avant);
 });
 
-test('déplacer une pièce sur une autre page ne change pas le contrat', { todo: 'Q4, règles restées sur la page source' }, async () => {
+test('déplacer une pièce seule demande de rapprocher ses règles', async () => {
   const doc = dessinerLaboratoire('boite');
   const avant = await serialiser(doc);
   const piece = calqueDe(doc, 'cellule');
@@ -61,7 +87,10 @@ test('déplacer une pièce sur une autre page ne change pas le contrat', { todo:
   racine.children.push('page-neuve');
   doc.noeuds.push({ id: 'page-neuve', type: 'PAGE', name: 'Autre page', parent: racine.id, children: [piece.id], props: {} });
   piece.parent = 'page-neuve';
-  assert.equal(await serialiser(doc), avant);
+  const { contrat, sortie } = await exporterLeDocument(doc);
+  assert.ok(sortie.warnings.some((message) => message.includes("Si ses règles sont déjà écrites sur une autre page, déplacez-les à côté du composant.")));
+  assert.deepEqual(contrat.meta.coverage, JSON.parse(avant).meta.coverage);
+  assert.equal(contrat.pieces.Cellule.intent, undefined);
 });
 
 for (const mutation of ['propriété', 'valeur']) {

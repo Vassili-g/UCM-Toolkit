@@ -67,10 +67,10 @@ for (const leve of [false, true]) {
   });
 }
 
-test('des définitions de propriétés illisibles produisent un refus nommé', { todo: 'Q1, refus à décider' }, async () => {
+test('des définitions de propriétés illisibles produisent un refus nommé', async () => {
   await assert.rejects(exporter(({ figma }) => {
     Object.defineProperty(figma.currentPage.selection[0], 'componentPropertyDefinitions', { get() { throw new Error('variants en conflit'); } });
-  }), (erreur: any) => erreur.name === 'ComponentExportError');
+  }), (erreur: any) => erreur.name === 'ComponentExportError' && erreur.message === refusDesProprietes('Lanternon'));
 });
 
 test('un texte à police manquante sans style produit un constat de typographie', async () => {
@@ -92,8 +92,39 @@ test('hasMissingFont ne produit aucun constat quand le style se lit : rien ne ma
   assert.deepEqual(apres.sortie.warnings, avant.sortie.warnings);
 });
 
-test('un composant supprimé produit un refus nommé', { todo: 'Q2, refus à décider' }, async () => {
+test('un composant supprimé produit un refus nommé', async () => {
   await assert.rejects(exporter(({ figma }) => {
     Object.defineProperty(figma.currentPage.selection[0], 'removed', { value: true });
-  }), (erreur: any) => erreur.name === 'ComponentExportError');
+  }), (erreur: any) => erreur.name === 'ComponentExportError' && erreur.message === refusSupprime);
+});
+
+function refusDesProprietes(nom: string): string {
+  return `Figma ne peut pas lire les propriétés de « ${nom} » : des variantes sont en conflit. Corrigez les variantes que Figma signale dans le panneau de droite, puis relancez l'analyse.`;
+}
+
+test('les propriétés illisibles d’une pièce refusent l’export avec son nom', async () => {
+  const doc = (await import('../../plugin-socle/tests/generateur/dessinsLaboratoires')).dessinerLaboratoire('boite');
+  doc.refus = { lectures: [{ noeud: 'cellule', champ: 'componentPropertyDefinitions' }] };
+  const double = doubleDuDocument(doc);
+  const avant = (globalThis as any).figma;
+  (globalThis as any).figma = double.figma;
+  oublierLIndexDuDocument();
+  try {
+    await assert.rejects(handleExportComponent(), (erreur: any) => erreur.name === 'ComponentExportError' && erreur.message === refusDesProprietes('.Cellule'));
+  } finally {
+    (globalThis as any).figma = avant;
+    oublierLIndexDuDocument();
+  }
+});
+
+const refusSupprime = "Le composant a été supprimé du fichier. Sélectionnez le composant à exporter, puis relancez l'analyse.";
+
+test('une suppression pendant l’analyse remplace l’erreur native par le refus nommé', async () => {
+  await assert.rejects(exporter(({ figma }) => {
+    const hote = figma.currentPage.selection[0];
+    Object.defineProperty(hote, 'componentPropertyDefinitions', { get() {
+      Object.defineProperty(hote, 'removed', { value: true });
+      throw new Error('node inexistant');
+    } });
+  }), (erreur: any) => erreur.name === 'ComponentExportError' && erreur.message === refusSupprime);
 });

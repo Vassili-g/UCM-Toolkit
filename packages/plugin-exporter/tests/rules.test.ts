@@ -683,3 +683,10 @@ test('un conteneur au nom marqué ne documente personne, et rejoint le constat d
     + 'Remplacez ce texte par « Root », puis réexportez.',
   ]);
 });
+
+test('des règles absentes demandent de déplacer le bloc déjà écrit sur une autre page', async () => {
+  const composant = node('COMPONENT_SET', 'Lanternon');
+  const page = node('PAGE', 'Atelier', [composant]);
+  const regles = await extractRules(composant as ComponentSetNode, page as PageNode);
+  assert.ok(regles.warnings.some((message) => message.includes("Si ses règles sont déjà écrites sur une autre page, déplacez-les à côté du composant.")));
+});

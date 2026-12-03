@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { couvertureDe, joindreLesCanaux } from '../src/composant/analyse/resultat';
+import { calculerLAnalyse, couvertureDe, joindreLesCanaux } from '../src/composant/analyse/resultat';
 import { bilanDuBudget, creerBudgetDeLayers } from '../src/composant/contract/budget';
 import type { ReleveDesImbriques } from '../src/composant/contract/imbriques';
 import { noterSansNode, partiesDe, pousserSansNode } from '../src/composant/contract/localisation';
@@ -109,3 +109,27 @@ test('sans imbriqué à corriger, la jonction n’ajoute aucun bloquant', () => 
   assert.deepEqual(jonction.warnings, [seul]);
   assert.equal(jonction.projectionWarnings.size, 0);
 });
+
+test('les définitions illisibles refusent l’analyse avant la lecture des règles', async () => {
+  const composant = { id: 'refus', name: 'Lanternon', type: 'COMPONENT_SET',
+    get componentPropertyDefinitions() { throw new Error('variants en conflit'); },
+  } as unknown as ComponentSetNode;
+  await assert.rejects(calculerLAnalyse(() => {}, composant, {} as PageNode), {
+    name: 'ComponentExportError',
+    message: "Figma ne peut pas lire les propriétés de « Lanternon » : des variantes sont en conflit. Corrigez les variantes que Figma signale dans le panneau de droite, puis relancez l'analyse.",
+  });
+});
+
+for (const pendant of [false, true]) {
+  test(`le composant supprimé ${pendant ? 'pendant' : 'avant'} l’analyse reçoit son refus`, async () => {
+    const { analyserLeComposant } = await import('../src/composant/contract/exportComponent');
+    const composant = { id: 'supprime', name: 'Lanternon', type: 'COMPONENT_SET', removed: !pendant, componentPropertyDefinitions: {} };
+    await assert.rejects(analyserLeComposant(() => {
+      composant.removed = true;
+      throw new Error('node inexistant');
+    }, { composant: composant as ComponentSetNode, page: {} as PageNode }), {
+      name: 'ComponentExportError',
+      message: "Le composant a été supprimé du fichier. Sélectionnez le composant à exporter, puis relancez l'analyse.",
+    });
+  });
+}

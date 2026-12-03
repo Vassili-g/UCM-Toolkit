@@ -9,7 +9,7 @@
  * de pur n'en manque, rien de ce qui lit le disque n'y entre.
  */
 export { VERSION_CONTRAT_MINIMALE, VERSION_CONTRAT_MAXIMALE, verdictDeVersion } from "./version-contrat.mjs";
-export { champsInvalidesDuContrat, clesRepeteesDuTexte, memeForme, refusDesPieces, axesAtteignables, variantesDeLaPerteRegroupee, versionAuMoins } from "./validation-contrat.mjs";
+export { champsInvalidesDuContrat, clesRepeteesDuTexte, memeForme, refusDesPieces, pertesDEtatAttendues, axesAtteignables, variantesDeLaPerteRegroupee, versionAuMoins } from "./validation-contrat.mjs";
 export { composesDesPieces, refusDuGrapheDesContrats, validerGrapheDesContrats } from "./validation-graphe-contrats.mjs";
 export { cheminsRefusesDesEchantillonsDePieces, validerAdressesDEchantillons } from "./validation-echantillons.mjs";
 export { contratDeLaPiece, resoudreSource, joindreNodeIds, fondDesPeintures, resoudreOccurrence, resoudreVueDuVariant, CHAMPS_DE_BOITE, refusDeLaPileDesPieces, slotDuProprietaire, PROFONDEUR_MAXIMALE_DES_PIECES, vueExacteDuVariant, compositionsExactesDuVariant, projectionDeReference, slotAuChemin, nomFigmaDuVariant, nodeIdDeLiaison, messagesDExport } from "./variant-views.mjs";

@@ -524,6 +524,16 @@ async function nomsDIconesDesPieces(
   return noms;
 }
 
+function definitionsLisibles(composant: ComponentNode | ComponentSetNode) {
+  try {
+    return composant.componentPropertyDefinitions;
+  } catch {
+    throw new ComponentExportError(
+      `Figma ne peut pas lire les propriétés de « ${composant.name} » : des variantes sont en conflit. Corrigez les variantes que Figma signale dans le panneau de droite, puis relancez l'analyse.`,
+    );
+  }
+}
+
 async function calculerUnProprietaire(
   annoncer: Annonce,
   componentSet: ComponentNode | ComponentSetNode,
@@ -531,6 +541,7 @@ async function calculerUnProprietaire(
   contexte: ContexteDesProprietaires,
   jeton?: JetonDAnnulation,
 ): Promise<ResultatInterne | null> {
+  const definitions = definitionsLisibles(componentSet);
   const { inventaires } = contexte;
   const empruntees = contexte.empruntees.get(componentSet.id) ?? [];
   const verifier = () => verifierLAnnulation(jeton);
@@ -560,7 +571,7 @@ async function calculerUnProprietaire(
   // sait pas trancher. Ailleurs, le premier arrivé garde la clé et le second est
   // signalé ; ici, le second emporte les coordonnées des variants avec lui, et
   // aucune des deux propriétés ne peut être servie sans l'autre.
-  const axesConfondus = collidingVariantAxes(componentSet.componentPropertyDefinitions);
+  const axesConfondus = collidingVariantAxes(definitions);
   if (axesConfondus) {
     const [premier, second] = axesConfondus;
     throw new ComponentExportError(
@@ -570,9 +581,9 @@ async function calculerUnProprietaire(
     );
   }
   const propertyModel = extractContractPropertyModel(
-    componentSet.componentPropertyDefinitions,
+    definitions,
     warnings,
-    await nomsDesDefautsDInstanceSwap(componentSet.componentPropertyDefinitions),
+    await nomsDesDefautsDInstanceSwap(definitions),
   );
   markProjectionWarningsSince(warningCursor);
   warningCursor = warnings.length;
@@ -688,7 +699,7 @@ async function calculerUnProprietaire(
   );
 
   const propertySurface = buildContractPropertySurface(
-    componentSet.componentPropertyDefinitions,
+    definitions,
     warnings,
     propertyModel,
   );
@@ -717,7 +728,7 @@ async function calculerUnProprietaire(
   markProjectionWarningsSince(warningCursor);
   warningCursor = warnings.length;
 
-  if (Object.keys(componentSet.componentPropertyDefinitions).length === 0) {
+  if (Object.keys(definitions).length === 0) {
     pousserLocalise(warnings, 'Component Set', componentSet, {
       famille: 'proprietes',
       manque: 'aucune propriété de composant n’est définie.',

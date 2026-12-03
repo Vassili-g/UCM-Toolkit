@@ -194,6 +194,7 @@ La parité compte les dépendances par occurrence dans la vue effective de chaqu
 
 Traduire chaque propriété : `VARIANT` → enum, `BOOLEAN` → boolean, `TEXT` →
 string, `INSTANCE_SWAP` → `instance-swap`, `SLOT` → `slot`.
+Un axe de variante dont les valeurs sont `true` et `false` reste un enum de chaînes, jamais un booléen.
 `propertyBindingDefinitions` catalogue le nom technique Figma complet, le chemin
 et la cible native (`visible`, `characters`, `mainComponent`). Chaque
 `variants[].bindings` référence cette définition et conserve le `nodeId` exact
