@@ -21,7 +21,8 @@
  * ne se joignent plus sont, dans l'immense majorité des cas, deux exports pris à
  * des dates différentes.
  */
-import { compositionsExactesDuVariant, vueExacteDuVariant } from "./variant-views.mjs";
+import { compositionsExactesDuVariant, contratDeLaPiece, vueExacteDuVariant } from "./variant-views.mjs";
+import { versionAuMoins } from "./validation-contrat.mjs";
 
 /** Vrai pour un objet JSON, mais pas pour un tableau ni `null`. */
 function estObjet(valeur) {
@@ -456,28 +457,36 @@ export function validerAdressesDEchantillons(documents, parNom, ajouter) {
   };
 
   for (const { chemin, contrat } of documents) {
+    const avecPieces = versionAuMoins(contrat, 15, 0);
     const echantillons = estObjet(contrat?.samples) ? contrat.samples : {};
-    for (const echantillon of Object.values(echantillons)) {
+    const pile = Object.values(echantillons).reverse();
+    while (pile.length > 0) {
+      const echantillon = pile.pop();
       if (!estObjet(echantillon)) continue;
       for (const instance of Array.isArray(echantillon.composes) ? echantillon.composes : []) {
         visiter(instance, chemin);
       }
+      if (avecPieces && Array.isArray(echantillon.pieces)) pile.push(...[...echantillon.pieces].reverse());
     }
 
     // Une paire vue + échantillon vaut pour tous les variants qui la partagent :
     // quatre-vingt-dix variants au rendu identique ne doivent pas produire
     // quatre-vingt-dix fois le même constat.
-    const paires = new Set();
-    for (const variant of Array.isArray(contrat?.variants) ? contrat.variants : []) {
-      const cle = variant?.sample;
-      const echantillon = echantillons[cle];
-      if (!estObjet(echantillon)) continue;
-      const paire = `${variant?.view}\u0000${cle}`;
-      if (paires.has(paire)) continue;
-      paires.add(paire);
-      const noter = (message) => ajouter(chemin, message);
-      validerRacines(contrat, variant, cle, echantillon, noter);
-      validerTextes(contrat, variant, cle, echantillon, noter);
+    const proprietaires = [contrat, ...Object.keys(avecPieces && estObjet(contrat?.pieces) ? contrat.pieces : {})
+      .map((cle) => contratDeLaPiece(contrat, cle))];
+    for (const proprietaire of proprietaires) {
+      const paires = new Set();
+      for (const variant of Array.isArray(proprietaire?.variants) ? proprietaire.variants : []) {
+        const cle = variant?.sample;
+        const echantillon = echantillons[cle];
+        if (!estObjet(echantillon)) continue;
+        const paire = `${variant?.view}\u0000${cle}`;
+        if (paires.has(paire)) continue;
+        paires.add(paire);
+        const noter = (message) => ajouter(chemin, message);
+        validerRacines(proprietaire, variant, cle, echantillon, noter);
+        validerTextes(proprietaire, variant, cle, echantillon, noter);
+      }
     }
   }
 }
