@@ -121,8 +121,8 @@ const PRIMITIVES: readonly EntreeDEchelle[] = [
   ...Object.entries(APPROCHES).map(([taille, approche]) => ({ chemin: `letter-spacing/${taille}`, valeur: approche })),
 ];
 
-/** Les crans de `sizing` portent la mesure divisée par 4 (`sizing/2,5` vaut 10 px). */
-const SIZING = [0, 2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 36, 40, 48, 56, 64, 80, 96] as const;
+/** Les crans de `sizing` portent la mesure divisée par 4 (`sizing/2,5` vaut 10 px, `sizing/0,25` vaut 1 px). */
+const SIZING = [0, 1, 2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 36, 40, 48, 56, 64, 80, 96] as const;
 const RAYONS = { xs: 2, sm: 4, md: 6, lg: 8, xl: 12, '2xl': 16, '3xl': 24, '4xl': 32 } as const;
 const versDimension = (px: number): string => `primitives/${dimension(px)}`;
 
