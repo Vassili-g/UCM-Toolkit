@@ -54,13 +54,17 @@ test('le layer de Success lié au token groupé d’Info reçoit C22, corrigé v
   assert.equal(constats[0].correction?.apres.nom, 'Boite/Success/Cadre/Size/gap');
 });
 
-test('sans token groupé de Success, C22 reste une question sans candidat', () => {
-  const [constat, ...autres] = c22(catalogue(false));
-  assert.equal(autres.length, 0);
-  assert.equal(constat.correction, undefined);
-  assert.deepEqual(constat.question?.candidats, []);
+test('sans token groupé de Success, les variants partagent le token d’Info : aucun C22', () => {
+  assert.deepEqual(c22(catalogue(false)), []);
 });
 
 test('le layer d’Info lié au token groupé d’Info ne reçoit rien', () => {
   assert.ok(c22(catalogue(true)).every(({ variants }) => !variants.includes('v-info')));
+});
+
+test('le token de Success que la library inventorie sans valeurs lues reste le candidat de la correction', () => {
+  const c = catalogue(true);
+  const nonCharge: CatalogueDeReference = { ...c, variables: c.variables.map((v) => (v.cle === 'success-gap' ? { cle: v.cle, nom: v.nom, collection: v.collection, type: v.type, etat: 'non-chargee' as const } : v)) };
+  const [constat] = c22(nonCharge);
+  assert.deepEqual(constat.correction?.apres, { cle: 'success-gap', nom: 'Boite/Success/Cadre/Size/gap' });
 });
