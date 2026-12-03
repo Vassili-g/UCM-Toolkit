@@ -417,10 +417,12 @@ async function pertesDeReglagesNonPortes(
   maitre: ComponentNode,
   composed: ComposedInstances,
   chemins: PublishedNodePaths,
+  posees: ReadonlySet<string> = new Set(),
 ): Promise<PerteDeValeur[]> {
   const pertes: PerteDeValeur[] = [];
   for (const node of getAllNodes(instance, [], composed)) {
-    if (!chemins.has(node.id)) continue;
+    // La racine d'une pièce posée dans l'occurrence a son propre renvoi, qui relève ses réglages : une seule perte, à ce renvoi.
+    if (!chemins.has(node.id) || posees.has(node.id)) continue;
     const grilles = grillesDesContraintes(node);
     const propres = donnees3dEtTemporellesNonPortees(node);
     if (!grilles && propres.length === 0) continue;
@@ -547,7 +549,7 @@ async function releverUneOccurrence(
   const racine = instance as unknown as ComponentNode;
   const typographie = await extractVariantTypography({ axes: [], variants: [{ values: {}, component: racine }] }, new Map(), contexte.resolver, contexte.canal, composed, contexte.iconNames);
   const effets = await extractEffectStyles(new Map([[racine, porteurs]]), contexte.resolver, contexte.canal);
-  const pertesDeValeur = [...await pertesDeContour(instance, maitre, constatsDeCouleur, composed, chemins), ...perteDEchelle(instance, maitre), ...await pertesDEffet(instance, maitre, porteurs, chemins), ...await pertesDeReglagesNonPortes(instance, maitre, composed, chemins)];
+  const pertesDeValeur = [...await pertesDeContour(instance, maitre, constatsDeCouleur, composed, chemins), ...perteDEchelle(instance, maitre), ...await pertesDEffet(instance, maitre, porteurs, chemins), ...await pertesDeReglagesNonPortes(instance, maitre, composed, chemins, new Set(pieces.map((renvoi) => renvoi.nodeId)))];
   contexte.canal.push(...constatsDeCouleur);
   reporterLocalisations(constatsDeCouleur, contexte.canal);
   return {
