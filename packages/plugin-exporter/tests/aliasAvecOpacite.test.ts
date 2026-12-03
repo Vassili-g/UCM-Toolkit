@@ -30,15 +30,28 @@ async function feuilleExportee(fichier: FichierDeVariables, chemin: string) {
 }
 
 /** Compare deux alphas au produit flottant près. */
+/** Un export sans avertissement que la CLI accepte et que Style Dictionary rend sans défaut ; rend la feuille CSS. */
+async function passeLaCliEtStyleDictionary(exporte: Awaited<ReturnType<typeof exporterLeFichier>>): Promise<string> {
+  assert.deepEqual(exporte.warnings, []);
+  const document = JSON.parse(exporte.content);
+  assert.deepEqual(await refusDeLaCli(document), []);
+  const { css, erreur } = await cssDeStyleDictionary(exporte.content);
+  assert.equal(erreur, null);
+  assert.deepEqual(defautsDuCss(css!, document), []);
+  return css!;
+}
+
 function assertAlpha(reel: number | undefined, attendu: number) {
   assert.ok(reel !== undefined && Math.abs(reel - attendu) < 1e-12, `alpha ${reel}, attendu ${attendu}`);
 }
 
 const GRIS = [0.9, 0.92, 0.95];
 
+/** Les deux collections d'un mode que la plupart des cas déclarent. */
+const primitivesEtTheme = () => [collection('primitives', 'Primitives', ['Mode 1']), collection('theme', 'Theme', ['Mode 1'])] as const;
+
 test('un alias de couleur avec opacité ne publie pas une couleur vide', async () => {
-  const primitives = collection('primitives', 'Primitives', ['Mode 1']);
-  const theme = collection('theme', 'Theme', ['Mode 1']);
+  const [primitives, theme] = primitivesEtTheme();
   const { exporte, feuille } = await feuilleExportee({
     collections: [primitives, theme],
     variables: [
@@ -54,8 +67,7 @@ test('un alias de couleur avec opacité ne publie pas une couleur vide', async (
 });
 
 test('l’alpha de la couleur littérale se multiplie par l’opacité de l’alias', async () => {
-  const primitives = collection('primitives', 'Primitives', ['Mode 1']);
-  const theme = collection('theme', 'Theme', ['Mode 1']);
+  const [primitives, theme] = primitivesEtTheme();
   const { feuille } = await feuilleExportee({
     collections: [primitives, theme],
     variables: [
@@ -163,8 +175,7 @@ test('le mode homonyme se compare sur le nom normalisé : « light mode » n’e
 });
 
 test('une opacité de 0 donne un alpha de 0 et reste notée', async () => {
-  const primitives = collection('primitives', 'Primitives', ['Mode 1']);
-  const theme = collection('theme', 'Theme', ['Mode 1']);
+  const [primitives, theme] = primitivesEtTheme();
   const { feuille } = await feuilleExportee({
     collections: [primitives, theme],
     variables: [
@@ -254,8 +265,7 @@ test('une feuille sans alias avec opacité ne porte pas la clé, et le fichier s
   const exporte = await exporterLeFichier();
   assert.ok(!exporte.content.includes(CLE), 'clé présente dans le fichier simulé');
 
-  const primitives = collection('primitives', 'Primitives', ['Mode 1']);
-  const theme = collection('theme', 'Theme', ['Mode 1']);
+  const [primitives, theme] = primitivesEtTheme();
   const fichier: FichierDeVariables = {
     collections: [primitives, theme],
     variables: [
@@ -272,16 +282,8 @@ test('une feuille sans alias avec opacité ne porte pas la clé, et le fichier s
 });
 
 test('le fichier d’un thème à deux modes passe la CLI et Style Dictionary sans défaut', async () => {
-  const exporte = await exporterLeFichier({ fichier: themeParModes(['Light', 'Dark']) });
-  assert.deepEqual(exporte.warnings, []);
-
-  const document = JSON.parse(exporte.content);
-  assert.deepEqual(await refusDeLaCli(document), []);
-
-  const { css, erreur } = await cssDeStyleDictionary(exporte.content);
-  assert.equal(erreur, null);
-  assert.deepEqual(defautsDuCss(css!, document), []);
-  assert.match(css!, /--theme-background-container:\s*rgba\(230, 235, 242, 0\.7\)/);
+  const css = await passeLaCliEtStyleDictionary(await exporterLeFichier({ fichier: themeParModes(['Light', 'Dark']) }));
+  assert.match(css, /--theme-background-container:\s*rgba\(230, 235, 242, 0\.7\)/);
 });
 
 test('un fichier simulé n’est pas modifié par l’ajout d’un alias avec opacité sur une autre variable', async () => {
@@ -307,8 +309,7 @@ const opaciteDe = (proprietaire: VariableCollection, id: string, name: string, v
   variable(proprietaire, id, name, 'FLOAT', valeurs, ['COLOR_OPACITY'] as unknown as VariableScope[]);
 
 test('une couleur brute avec une opacité liée publie la couleur finale, sans référence de couleur', async () => {
-  const primitives = collection('primitives', 'Primitives', ['Mode 1']);
-  const theme = collection('theme', 'Theme', ['Mode 1']);
+  const [primitives, theme] = primitivesEtTheme();
   const { exporte, feuille } = await feuilleExportee({
     collections: [primitives, theme],
     variables: [
@@ -326,8 +327,7 @@ test('une couleur brute avec une opacité liée publie la couleur finale, sans r
 });
 
 test('une couleur brute composée garde son propre alpha, multiplié par l’opacité liée', async () => {
-  const primitives = collection('primitives', 'Primitives', ['Mode 1']);
-  const theme = collection('theme', 'Theme', ['Mode 1']);
+  const [primitives, theme] = primitivesEtTheme();
   const { feuille } = await feuilleExportee({
     collections: [primitives, theme],
     variables: [
@@ -341,8 +341,7 @@ test('une couleur brute composée garde son propre alpha, multiplié par l’opa
 });
 
 test('une couleur liée avec une opacité liée note les deux références', async () => {
-  const primitives = collection('primitives', 'Primitives', ['Mode 1']);
-  const theme = collection('theme', 'Theme', ['Mode 1']);
+  const [primitives, theme] = primitivesEtTheme();
   const { exporte, feuille } = await feuilleExportee({
     collections: [primitives, theme],
     variables: [
@@ -406,8 +405,7 @@ test('une opacité liée sans mode homonyme suit le mode par défaut de sa varia
 });
 
 test('une opacité liée par un alias FLOAT intermédiaire se résout jusqu’au nombre', async () => {
-  const primitives = collection('primitives', 'Primitives', ['Mode 1']);
-  const theme = collection('theme', 'Theme', ['Mode 1']);
+  const [primitives, theme] = primitivesEtTheme();
   const { feuille } = await feuilleExportee({
     collections: [primitives, theme],
     variables: [
@@ -423,8 +421,7 @@ test('une opacité liée par un alias FLOAT intermédiaire se résout jusqu’au
 });
 
 test('une opacité liée hors de 0 à 100 est ramenée dans l’intervalle', async () => {
-  const primitives = collection('primitives', 'Primitives', ['Mode 1']);
-  const theme = collection('theme', 'Theme', ['Mode 1']);
+  const [primitives, theme] = primitivesEtTheme();
   const { feuille } = await feuilleExportee({
     collections: [primitives, theme],
     variables: [
@@ -438,8 +435,7 @@ test('une opacité liée hors de 0 à 100 est ramenée dans l’intervalle', asy
 });
 
 test('une cible d’opacité absente de l’export donne null, et le constat nomme la variable', async () => {
-  const primitives = collection('primitives', 'Primitives', ['Mode 1']);
-  const theme = collection('theme', 'Theme', ['Mode 1']);
+  const [primitives, theme] = primitivesEtTheme();
   const { exporte, feuille } = await feuilleExportee({
     collections: [primitives, theme],
     variables: [
@@ -463,8 +459,7 @@ test('une cible d’opacité absente de l’export donne null, et le constat nom
 });
 
 test('une couleur liée absente et une opacité liée présente donnent null et un constat', async () => {
-  const primitives = collection('primitives', 'Primitives', ['Mode 1']);
-  const theme = collection('theme', 'Theme', ['Mode 1']);
+  const [primitives, theme] = primitivesEtTheme();
   const { exporte, feuille } = await feuilleExportee({
     collections: [primitives, theme],
     variables: [
@@ -548,14 +543,6 @@ test('une opacité liée qui boucle donne null sans boucler', async () => {
 
 test('les fichiers de couleurs composées passent la CLI et Style Dictionary sans défaut', async () => {
   for (const fichier of [themeAvecOpaciteParModes(['Light', 'Dark']), themeAvecOpaciteParModes(['Base', 'Accent'], 'Accent')]) {
-    const exporte = await exporterLeFichier({ fichier });
-    assert.deepEqual(exporte.warnings, []);
-
-    const document = JSON.parse(exporte.content);
-    assert.deepEqual(await refusDeLaCli(document), []);
-
-    const { css, erreur } = await cssDeStyleDictionary(exporte.content);
-    assert.equal(erreur, null);
-    assert.deepEqual(defautsDuCss(css!, document), []);
+    await passeLaCliEtStyleDictionary(await exporterLeFichier({ fichier }));
   }
 });
