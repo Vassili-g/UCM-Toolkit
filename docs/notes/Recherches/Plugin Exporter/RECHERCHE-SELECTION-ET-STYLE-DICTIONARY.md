@@ -703,7 +703,7 @@ clair ou sombre sont perdues.
 | D3 | Une couleur composée de Figma (couleur liée ou brute, opacité liée ou en nombre de 0 à 100) s'écrit en couleur finale dans `$value` : l'alpha de la couleur littérale au bout de la chaîne, multiplié par chaque opacité rencontrée. Ses références et son opacité vont dans `$extensions["com.ucm.aliasOpacity"]`, par nom de mode (livré : lot A). Un lecteur qui ignore l'extension rend la bonne couleur | Aucune : forme nouvelle |
 | D4 | L'Exporter ne lit pas les styles Figma. Une typographie, une ombre ou un dégradé sort en tokens séparés, et le consommateur les recompose | La question J9 |
 | D5 | L'export ne produit aucune combinaison de modes. Chaque token porte les seuls modes de sa collection | Une part du lot 8 |
-| D6 | La forge ne change pas : le repository intermédiaire est sur un GitLab interne, et le plugin n'y accède pas pour l'instant | La question J1 |
+| D6 | La forge ne change pas. Le plugin publie vers le repository rebond sur GitLab, par une demande de fusion. Le job de ce repository convertit `tokens.json`, pousse le résultat vers le GitLab interne du consommateur, puis supprime `tokens.json` | La question J1 |
 | D7 | Le partage du travail suit une règle : ce qui sert à tout repository va chez nous (choix des collections, résolution des alias écartés, données justes), ce qui est propre à une chaîne va chez le consommateur (lecture de `tokens.json` par son étape vers le thème MUI, recomposition des typographies, ombres et dégradés, ses noms). L'Exporter et la CLI ne reproduisent pas le format intermédiaire du consommateur | Le lot 8 et la question Q10 |
 
 D2 répond à deux besoins. Le consommateur ne veut pas que ses primitives
