@@ -95,6 +95,28 @@ Dans le variant Success, `ScaleWrap` et `Step` sont liés aux tokens `Info/Scale
 - [x] 15 Revue de Codex des lots 1 à 13, de bout en bout jusqu'à l'écriture. C24 se taisait quand le premier mode d'un alias intermédiaire visait le rôle, même si un autre mode visait `background`. Le contrôle suit désormais chaque mode. C63 proposait sur un token distant une correction que l'écriture sautait (« le composant a changé »). Sa carte À faire renvoie désormais au fichier de sa library, sans correction ni question. Les parcours C20, C22, C63 et C86 ont chacun un test qui va jusqu'à l'écriture.
 - [x] 16 Retour du mainteneur du 3 décembre sur StressTest. La carte C22 montrait seulement le renommage « Info → Success ». Elle dit désormais « Le variant `Success` utilise les tokens du variant `Info` », et pour C16 « L’état `hover` utilise les tokens de l’état `default` ». Le token qu'une correction visible relie ne reçoit plus la carte « n’est lié à aucun layer ». « Ne plus proposer » sur la correction rend cette carte.
 - [x] 17 Le token inutilisé d’une library (C32 `distant`) a une carte qui renvoie au fichier de cette library : « Liez-le, ou supprimez-le dans le fichier de la library … ». Le mode Tokens ne peut pas relever ce token, parce que depuis le fichier de la library l’API de Figma ne voit pas les layers des autres fichiers.
+- [ ] 18 Couleurs composées, signalées par P23 le 3 décembre. Figma range une couleur composée sous la forme `{ color, opacity }`. `color` est un alias ou une couleur brute, et `opacity` un alias vers une variable FLOAT ou un nombre de 0 à 100. Au moins l'un des deux est un alias. Architect lit une opacité de 0 à 1 et une couleur toujours aliasée. Une opacité de 70 devient donc une valeur `non-prise-en-charge`, et les contrôles du kit ne voient plus l'alias. Le socle porte la lecture de la forme (`couleurComposee`, `plugin-socle/src/composant/variables.ts`), et chaque lot l'emploie. Les lots attendent que P23 commite cette fonction.
+  - [ ] 18.0 Synchronisation. P23 commite `couleurComposee` (socle) et l'extension `com.ucm.aliasOpacity` de FORMAT.md. P22 garde `kit/src/format` et le socle pour 10.4q. Les lots 18.1 à 18.4 touchent `kit/src/controles`, Architect et Palettes. Le seul fichier qu'ils partagent avec P22 est `kit/src/format/tokens.ts` (une constante), et P22 est prévenue avant ce changement. Les tests nomment des fichiers inventés, jamais le fichier client.
+  - [ ] 18.1 Lecture d'Architect. Ce lot touche plusieurs fichiers.
+    - `src/lecture.ts` `convertirValeur` lit les trois formes par `couleurComposee`.
+    - `src/modele.ts` `ValeurSource` : l'alias porte `opacite` (fraction de 0 à 1) ou `opaciteAlias` (identifiant de la variable FLOAT). Une couleur brute peut porter `opaciteAlias`.
+    - `src/resolution.ts` suit `opaciteAlias`, divise sa valeur par 100 et multiplie l'alpha. Une cible d'opacité qui ne se lit pas rend la chaîne `non-pris-en-charge`, sans valeur inventée.
+    - `src/copie.ts`, `src/ui/chaine.ts`, `src/ui/valeurs.ts` et `src/ui/textes/arbre.ts` montrent l'opacité liée par le nom de sa variable, à côté du pourcentage.
+    - `SPEC.md` §Résolution : trois formes, opacité de 0 à 100.
+    - Tests : les trois formes, l'opacité 70, l'alias d'opacité, une cible illisible.
+  - [ ] 18.2 Catalogue et contrôles du kit. Ce lot touche plusieurs fichiers.
+    - `kit/src/controles/catalogue.ts` : une valeur de mode porte `opacite?: { fraction } | { alias }`, à côté de `alias` ou de `valeur`.
+    - `src/catalogue.ts` (Architect) `valeurDuCatalogue` la transmet, et `resoudre` (fonds d'élévation) l'applique.
+    - `kit/src/controles/accessibilite.ts` `resoudreLaCouleur` applique l'opacité le long de la chaîne, pour la mesure de contraste.
+    - `kit/src/controles/projection-dtcg.ts` lit `com.ucm.aliasOpacity` de `tokens.json`. `reference` donne l'alias, et `opacity` ou `opacityReference` donne l'opacité. `ucm check` voit ainsi l'alias que l'Exporter publie. La constante `EXTENSION_ALIAS_OPACITE_TOKENS` passe de `plugin-exporter/src/tokens/exportTokens.ts` à `kit/src/format/tokens.ts`, l'Exporter l'importe, et l'exception D-29 de `tests/reglesUniques.test.ts` disparaît.
+    - `src/sandbox/projectionsDesControles.ts` : les gabarits couvrent `valeurs.*.opacite`.
+    - Tests : C24 et C17 voient l'alias d'une couleur composée, et le contraste d'une couleur à 70 % diffère de la couleur pleine.
+  - [ ] 18.3 Écriture d'Architect. Ce lot touche plusieurs fichiers.
+    - `src/ecriture/structure.ts` : `aliasExact` et `contientUnAlias` reconnaissent la couleur composée. Une correction `alias-de-mode` réécrit `color` et garde `opacity`. L'annulation (lignes 625 et 634) restaure la valeur d'avant entière, opacité comprise.
+    - `src/ecriture/variables.ts` `aliasVise`, `src/nomenclature/lectureFigma.ts` `cibleAlias` : la cible de `color`.
+    - Tests : un C63 sur une couleur composée rejoue Appliquer jusqu'à `src/ecriture/` et garde l'opacité, et l'annulation rend la valeur d'avant.
+  - [ ] 18.4 Palettes. `src/lectureDesVariables.ts` lit la cible de `color` par `couleurComposee`. `src/ecriture/restaurationDesVariables.ts` garde une copie profonde de la couleur composée. Tests de lecture et de restauration.
+  - [ ] 18.5 Versions, `npm run vues`, inventaire, et publication avec la fin de P36.
 
 ## Vérifications de livraison
 
