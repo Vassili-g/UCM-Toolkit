@@ -25,6 +25,7 @@ const SOURCES = {
     etats: {
       'u1-sans-composant': 'plugin-architect/dist/galerie-etroite/sombre',
       't-cochage-commun': 'plugin-architect/dist/galerie-constats/sombre',
+      'bascule-tokens': 'plugin-architect/dist/galerie/sombre',
     },
   },
 };
