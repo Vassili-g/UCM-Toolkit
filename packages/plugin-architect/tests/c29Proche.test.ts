@@ -89,7 +89,7 @@ test('la carte d’une question proche : titre, un bouton par candidat avec son 
   assert.equal(carte.meta, 'Lier change le rendu de ce layer.');
   assert.equal(carte.proche, true);
   const correction = { id: constat.id, sorte: 'liaison', cible: {}, avant: null, apres: { cle: 'r14', nom: 'alert/size/radius' }, aRelire: { regle: '', avant: null, valeur: 13 } } as const;
-  assert.equal(carte.reponseEnTexte(correction), '« fond » sera lié à size/radius. Sa valeur passe de 13 px à 14 px.');
+  assert.equal(carte.reponseEnTexte(correction), '« fond » sera lié à `size/radius`. Sa valeur passe de 13 px à 14 px.');
 });
 
 test('le titre d’une question proche dit la famille du champ lu', () => {

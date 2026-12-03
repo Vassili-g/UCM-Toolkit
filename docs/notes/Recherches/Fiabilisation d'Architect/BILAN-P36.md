@@ -89,6 +89,7 @@ Dans le variant Success, `ScaleWrap` et `Step` sont liés aux tokens `Info/Scale
 - [x] 10 C24 : un layer `Divider` ou `Ring` accepte un token d'un autre nom de rôle quand ce token vise, dans chaque mode, la variable du thème de ce rôle (`Page/divider`). Sur StressTest, `Info/Divider/Color/background` vise `Neutral/Page/divider` : le mainteneur veut que C24 se taise. (10be2f18)
 - [x] 8 Rejouer le rapport du 2 décembre sur le banc (`_local/recettes/stresstest-2026-12-02.json`), monter les versions, cocher ce plan. Le banc rend 90 constats sans écart aux 8 attentes : 21 C42 réels au lieu de 65, 5 C22 corrigés vers Success/ScaleWrap, aucun C24. La capture précède le lot 6 : elle n'a pas chargé Layout, donc le rejeu ne nomme pas les remplaçants de C20.
 - [x] 11 La carte d'alias C20 du mode Tokens montre la valeur en pixels de l'avant et de l'après, à droite de chaque chemin. (159287e4)
+- [x] 12 Un chemin de variable ou de token s'affiche avec le même élément partout dans une phrase. « Viser `Layout/Sizing/5` pour `…/Size/gap` » montrait le premier chemin en texte brut. Un test refuse un chemin inséré dans un gabarit sans son balisage.
 
 ## Vérifications de livraison
 

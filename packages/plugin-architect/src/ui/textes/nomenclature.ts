@@ -405,7 +405,7 @@ export const TEXTES = {
   } satisfies Record<IndiceDePaire, string>,
   indiceDeFaute: INDICE_DE_FAUTE,
   indiceDeMotsColles: 'Mots collés',
-  lesDeuxVisent: (cible: string): string => `Les deux visent ${cible}.`,
+  lesDeuxVisent: (cible: string): string => `Les deux visent \`${cible}\`.`,
   /** « 1 variable ; contrasthovered est employé dans 14 variables » : le nombre du terme, puis celui de la référence. */
   detailDuTerme: (nombre: number, reference: { readonly mot: string; readonly nombre: number } | null): string => {
     const lesVariables = (valeur: number): string => nombreDeNoms(valeur, 0);

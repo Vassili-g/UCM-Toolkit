@@ -51,7 +51,7 @@ export const TEXTES_STRUCTURE = {
   creerSaPalette: 'Créez sa palette avec UCM Palettes',
   utiliserLaPalette: (nom: string): string => `Utiliser la palette ${nom}`,
   creerLeLien: { debut: 'Créer ', dans: ' dans ' },
-  viserLaVariable: (cible: string, mode: string): { readonly debut: string; readonly fin: string } => ({ debut: `Viser ${cible} pour `, fin: ` en ${mode}` }),
+  viserLaVariable: (cible: string, variable: string, mode: string): string => `Viser \`${cible}\` pour \`${variable}\` en ${mode}`,
   // Phrases des constats
   aliasSupprime: 'Cette variable vise une variable introuvable.',
   libraryInactive: 'Sa cible est dans une library non activée.',
@@ -135,7 +135,7 @@ export const TEXTES_STRUCTURE = {
   et: ' et ',
   ouvrirLaFiche: 'Ouvrir la fiche',
   // Corrections de modes
-  viserLaRampe: (mode: string): string => `Viser la rampe ${mode} pour `,
+  viserLaRampe: (mode: string, variable: string): string => `Viser la rampe ${mode} pour \`${variable}\``,
   attendLeCran: (mode: string, cran: string): string => `En ${mode}, UCM attend la nuance ${cran} de la rampe ${mode}.`,
   // Corrections de variables manquantes
   creerDansPalettes: (nombre: number): { readonly debut: string; readonly fin: string } => ({ debut: 'Créer ', fin: ` dans ${nombre} ${nombre > 1 ? 'palettes' : 'palette'} de theme` }),
@@ -144,7 +144,7 @@ export const TEXTES_STRUCTURE = {
   viseLesCouleurs: (light: number | string, dark: number | string): string => `En Light elle vise ${light}, en Dark ${dark}.`,
   viseUnCran: (mode: string, cran: number | string): string => `En ${mode} elle vise ${typeof cran === 'number' ? 'la nuance ' : ''}${cran}.`,
   absente: 'absente',
-  cibleDuMode: (mode: string, cible: string): string => `${mode} : ${cible}`,
+  cibleDuMode: (mode: string, cible: string): string => `${mode} : \`${cible}\``,
   scopesDeLaVariable: (liste: string): string => `Scopes : ${liste}`,
   // Corrections de crans
   viserLeCran: (cran: number | string, mode: string): { readonly debut: string; readonly fin: string } => ({ debut: `Viser ${typeof cran === 'number' ? 'la nuance ' : ''}${cran} pour `, fin: ` en ${mode}` }),

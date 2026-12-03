@@ -35,7 +35,7 @@ test('la question C86 sur un layer « ou » le met entre guillemets, dans le tit
   assert.equal(carte.titreEnTexte, 'Lier le layer « ou » à Info/Color/text ?');
   assert.ok(carte.titre.some((morceau) => typeof morceau === 'object' && 'olive' in morceau && morceau.olive === '« ou »'));
   assert.match(carte.meta, /^Layer « ou » lié à /);
-  assert.equal(carte.reponseEnTexte({ apres: { nom: 'Boite/Info/Color/text' } } as never), '« ou » sera lié à Info/Color/text.');
+  assert.equal(carte.reponseEnTexte({ apres: { nom: 'Boite/Info/Color/text' } } as never), '« ou » sera lié à `Info/Color/text`.');
 });
 
 test('la question C29 proche sur un layer « ou » met le nom entre guillemets dans le titre', () => {

@@ -50,6 +50,6 @@ test('C20 réunit les alias qui demandent la même correction de collection et g
   assert.match(groupe.phrase, /2 alias.+Primitives/);
   assert.deepEqual(groupe.faits, [{
     libelle: 'Alias à modifier',
-    lignes: ['Panel/Size/width → dimension/40 (3 layers concernés)', 'Panel/Size/height → dimension/20'],
+    lignes: ['`Panel/Size/width` → `dimension/40` (3 layers concernés)', '`Panel/Size/height` → `dimension/20`'],
   }]);
 });

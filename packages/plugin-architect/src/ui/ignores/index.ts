@@ -102,7 +102,7 @@ export function monterAFaire(options: OptionsDeAFaire): AFaire {
         lignes.className = 'mesures';
         for (const texte of fait.lignes) {
           const ligneDeMode = document.createElement('span');
-          ligneDeMode.textContent = texte;
+          poserLeTexteEnrichi(ligneDeMode, texte);
           lignes.append(ligneDeMode);
         }
         valeur.append(lignes);

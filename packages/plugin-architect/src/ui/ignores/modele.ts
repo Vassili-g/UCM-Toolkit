@@ -1,7 +1,7 @@
 /**
  * Ce que l'onglet À faire dans Figma montre d'un constat : l'intertitre de sa famille, sa phrase, son lieu et où le régler. Le calcul ne
- * touche pas au DOM. Chaque texte est une chaîne où les mots entre accents graves sont cités en code ; `morceauxDuTexte` y reconnaît
- * aussi les paires de Figma (`Severity=info, Variant=standard`) et les chemins de token (`colors/info/filled/border`). La phrase ne
+ * touche pas au DOM. Chaque texte est une chaîne où les mots entre accents graves sont cités en code, sauf un chemin (il porte une barre
+ * oblique), qui prend la puce de chemin ; `morceauxDuTexte` y reconnaît aussi les paires de Figma (`Severity=info, Variant=standard`) et les chemins de token (`colors/info/filled/border`). La phrase ne
  * nomme pas le variant du constat : la ligne de lieu donne leur nombre, puis les puces des seules paires qu'ils partagent.
  *
  * Les codes du kit dont les faits donnent une phrase précise ont leur phrase ici. Un constat du moteur de l'exporteur dit lui-même ce
@@ -109,12 +109,12 @@ type Contenu = Omit<CarteDAFaire, 'constat' | 'groupe' | 'aSelectionner' | 'sect
 const PAIRES = '[A-Z][A-Za-z0-9]*=[\\w-]+';
 const MOTIF = new RegExp(`(${PAIRES}(?:, ${PAIRES})*)|((?<![\\w=])[a-z0-9-]+(?:/[a-z0-9,.{}-]+)+)`, 'g');
 
-/** Découpe un texte : les accents graves citent un mot, puis les variants et les chemins se reconnaissent dans le reste. */
+/** Découpe un texte : les accents graves citent un mot, ou un chemin quand il porte une barre oblique ; les variants et les chemins nus se reconnaissent dans le reste. */
 export function morceauxDuTexte(texte: string): MorceauDeTexte[] {
   const morceaux: MorceauDeTexte[] = [];
   texte.split('`').forEach((partie, rang) => {
     if (rang % 2 === 1) {
-      morceaux.push({ code: partie });
+      morceaux.push(partie.includes('/') ? { chemin: partie } : { code: partie });
       return;
     }
     let curseur = 0;
