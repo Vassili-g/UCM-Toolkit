@@ -119,7 +119,16 @@ function visibles(tous: readonly Constat[], ignores: readonly string[], proposit
   const retirees = new Set(propositions);
   const gardes = tous.filter((constat) => !ignores.includes(constat.id)).map((constat) => retirees.has(constat.id)
     ? { ...constat, correction: undefined, question: undefined } : constat);
-  return rattacherLeContrasteAuxLibrariesAnciennes(gardes);
+  return sansLesTokensQueRelieUneCorrection(rattacherLeContrasteAuxLibrariesAnciennes(gardes));
+}
+
+/**
+ * Le token inutilisé (C32) qu'une correction visible relie ne se montre pas : la carte de la correction dit déjà l'oubli, depuis le
+ * layer. La correction retirée par « Ne plus proposer », ou son constat ignoré, rend la carte du token.
+ */
+export function sansLesTokensQueRelieUneCorrection(constats: readonly Constat[]): Constat[] {
+  const relies = new Set(constats.flatMap(({ correction }) => (correction?.sorte === 'liaison' ? [correction.apres.nom, ...(correction.apres.cle ? [`cle:${correction.apres.cle}`] : [])] : [])));
+  return constats.filter(({ code, id, faits }) => !(code === 'C32' && faits.motif === 'inutilise' && (relies.has(`cle:${id.slice('C32:'.length)}`) || relies.has(String(faits.token)))));
 }
 
 /** Vrai tant que le résultat final manque, provisoire reçu ou non. Une analyse périmée ne calcule plus pour l'interface : son final sera refusé, Analyser redevient possible. */

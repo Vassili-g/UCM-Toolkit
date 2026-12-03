@@ -5,7 +5,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Constat } from '@ucm-kit/core/controles';
-import { separerLesIgnores } from '../src/ecriture/ignores';
+import { recevoirUneAnalyse } from '../src/ui/composant/analyse';
+import { etatInitial } from '../src/ui/etat';
 import { cartesDeCorrections } from '../src/ui/corrections/modele';
 
 const NOM_INFO = 'Boite/Info/Cadre/Size/height';
@@ -25,14 +26,23 @@ function c22(layer: string): Constat {
 const inutilise: Constat = { id: 'C32:success', code: 'C32', type: 'verifier', famille: 'tokens', variants: [], layers: [], faits: { token: NOM_SUCCESS, motif: 'inutilise' } };
 const autreInutilise: Constat = { id: 'C32:tag', code: 'C32', type: 'verifier', famille: 'tokens', variants: [], layers: [], faits: { token: 'Boite/Info/Tag/Color/text', motif: 'inutilise' } };
 
+const IDENTITE = { sujet: 'Boite', generation: 1 };
+
+/** Le panneau reçoit tous les constats et calcule lui-même les visibles, comme après le message `analyse` du sandbox. */
+function visiblesDuPanneau(tous: Constat[], propositions: string[] = []): string[] {
+  const etat = etatInitial();
+  recevoirUneAnalyse(etat, { type: 'analyse-commencee', analyse: IDENTITE });
+  recevoirUneAnalyse(etat, { type: 'analyse', analyse: IDENTITE, statut: 'complete', constats: tous, lecture: null, variants: [], sansTokens: false } as never);
+  if (propositions.length > 0) recevoirUneAnalyse(etat, { type: 'ignores', analyse: IDENTITE, constats: [], propositions } as never);
+  return etat.analyse!.constats.map(({ id }) => id);
+}
+
 test('le token que la correction relie ne reçoit pas de carte de token inutilisé, les autres la gardent', () => {
-  const { visibles } = separerLesIgnores([c22('cadre'), inutilise, autreInutilise], []);
-  assert.deepEqual(visibles.map(({ id }) => id), ['C22:v-success:cadre:height', 'C32:tag']);
+  assert.deepEqual(visiblesDuPanneau([c22('cadre'), inutilise, autreInutilise]), ['C22:v-success:cadre:height', 'C32:tag']);
 });
 
 test('« Ne plus proposer » sur la correction rend la carte du token inutilisé', () => {
-  const { visibles } = separerLesIgnores([c22('cadre'), inutilise], ['proposition:C22:v-success:cadre:height']);
-  assert.deepEqual(visibles.map(({ id }) => id), ['C22:v-success:cadre:height', 'C32:success']);
+  assert.deepEqual(visiblesDuPanneau([c22('cadre'), inutilise], ['C22:v-success:cadre:height']), ['C22:v-success:cadre:height', 'C32:success']);
 });
 
 const texte = (morceaux: readonly unknown[]): string => morceaux.map((m) => (typeof m === 'string' ? m : (m as { chemin?: string }).chemin ?? '')).join('');
