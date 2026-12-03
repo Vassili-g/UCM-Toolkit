@@ -82,14 +82,14 @@ test('un texte à police manquante sans style produit un constat de typographie'
   assert.match(JSON.stringify(sortie.warnings), /Police absente/);
 });
 
-test('hasMissingFont seul produit un constat de police absente', { todo: 'Q7, perte de police à décider' }, async () => {
+test('hasMissingFont ne produit aucun constat quand le style se lit : rien ne manque au développeur', async () => {
   const doc = composantDuBanc(['texte']);
   const texte = doc.noeuds.find((n) => n.type === 'TEXT' && n.props.textStyleId)!;
   texte.props.hasMissingFont = false;
   const avant = await exporterLeDocument(doc);
   texte.props.hasMissingFont = true;
   const apres = await exporterLeDocument(doc);
-  assert.notDeepEqual(apres.sortie.warnings, avant.sortie.warnings);
+  assert.deepEqual(apres.sortie.warnings, avant.sortie.warnings);
 });
 
 test('un composant supprimé produit un refus nommé', { todo: 'Q2, refus à décider' }, async () => {
