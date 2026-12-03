@@ -234,16 +234,20 @@ test('textAlignHorizontal, textAlignVertical, textCase, textDecoration et textTr
 });
 
 test('listSpacing, hangingList et hangingPunctuation avertissent hors de leur valeur par défaut', () => {
-  const espacement = avertissementsDe(texteParDefaut({ listSpacing: 8 }));
+  // L'espacement et le retrait des listes n'ont d'effet que sur un texte qui contient une liste.
+  const liste = { getStyledTextSegments: () => [{ listOptions: { type: 'ORDERED' } }] };
+  const avecListe = (reglage: Record<string, unknown>) => avertissementsDe(texteParDefaut({ ...liste, ...reglage })).filter((m) => !m.includes('numbered list'));
+  assert.deepEqual(avertissementsDe(texteParDefaut({ listSpacing: 8, hangingList: true })), []);
+  const espacement = avecListe({ listSpacing: 8 });
   assert.equal(espacement.length, 1);
   assert.ok(espacement[0].includes('list spacing'));
   // « mixed » avertit comme une valeur non nulle.
   assert.equal(
-    avertissementsDe(texteParDefaut({ listSpacing: Symbol('figma.mixed') })).length,
+    avecListe({ listSpacing: Symbol('figma.mixed') }).length,
     1,
   );
 
-  const puces = avertissementsDe(texteParDefaut({ hangingList: true }));
+  const puces = avecListe({ hangingList: true });
   assert.equal(puces.length, 1);
   assert.ok(puces[0].includes('hanging lists'));
 

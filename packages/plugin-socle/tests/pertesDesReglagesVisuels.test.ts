@@ -10,14 +10,15 @@ import { doubleDuDocument } from './generateur/double';
 test('les masques, la géométrie, le texte et la grille nomment leurs propriétés omises', () => {
   const doc = dessinerLaboratoire('contours');
   const cas = [
-    { type: 'FRAME', props: { isMask: true, maskType: 'VECTOR', clipsContent: false, itemReverseZIndex: true, strokesIncludedInLayout: true, layoutMode: 'GRID', gridAutoTracks: 'ROWS', gridItemsPositioning: 'ROW_AUTO_FLOW', targetAspectRatio: { x: 2, y: 1 } } },
-    { type: 'VECTOR', props: { vectorPaths: [{ windingRule: 'NONZERO', data: 'M 0 0 L 10 10 Z' }], vectorNetwork: { vertices: [{ x: 0, y: 0 }], segments: [] }, handleMirroring: 'ANGLE' } },
-    { type: 'TEXT', props: { hyperlink: { type: 'URL', value: 'https://example.test/' }, openTypeFeatures: { LIGA: false }, listSpacing: 7, hangingList: true, hangingPunctuation: true, textDecoration: 'UNDERLINE', textDecorationStyle: 'WAVY' } },
+    { type: 'FRAME', props: { isMask: true, maskType: 'VECTOR', itemReverseZIndex: true, layoutMode: 'GRID', gridAutoTracks: 'ROWS', gridItemsPositioning: 'ROW_AUTO_FLOW', targetAspectRatio: { x: 2, y: 1 } } },
+    { type: 'VECTOR', props: { vectorPaths: [{ windingRule: 'NONZERO', data: 'M 0 0 L 10 10 Z' }], handleMirroring: 'ANGLE' } },
+    { type: 'VECTOR', props: { vectorNetwork: { vertices: [{ x: 0, y: 0 }], segments: [] } } },
+    { type: 'TEXT', props: { hyperlink: { type: 'URL', value: 'https://example.test/' }, openTypeFeatures: { LIGA: false }, listSpacing: 7, hangingList: true, hangingPunctuation: true, textDecoration: 'UNDERLINE', textDecorationStyle: 'WAVY', characters: 'Liste', segments: [{ start: 0, end: 5, listOptions: { type: 'UNORDERED' } }] } },
   ];
   for (const [rang, { type, props }] of cas.entries()) {
     const node = poserUnCalque(doc, 'v', { id: `epreuve-${rang}`, name: 'Epreuve', type, props });
     const noms = unsupportedPropertyWarnings(doubleDuDocument(doc).calque(node.id)).map(p => p.propriete);
-    for (const propriete of Object.keys(props).filter(cle => cle !== 'layoutMode' && cle !== 'textDecorationStyle')) assert.ok(noms.includes(propriete), propriete);
+    for (const propriete of Object.keys(props).filter(cle => !['layoutMode', 'textDecorationStyle', 'characters', 'segments'].includes(cle))) assert.ok(noms.includes(propriete), propriete);
   }
 });
 

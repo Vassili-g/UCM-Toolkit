@@ -334,7 +334,7 @@ Au réexport, `meta.diagnostics` porte en plus des pertes de la 14.0 :
   `numberOfFixedChildren` ;
 - le `SLOT` d'une pièce que l'hôte remplit dans une occurrence ;
 - les réglages sans champ que FORMAT.md liste sous « Ce que Figma porte et
-  qu'aucun champ du schéma n'écrit » : masque, découpage désactivé, ordre de
+  qu'aucun champ du schéma n'écrit » : masque, découpage qui coupe un enfant, ordre de
   peinture, géométrie d'un tracé, arc, lien de texte, pistes et placement
   automatiques d'une grille, proportions imposées, chacun nommé par sa
   propriété ;
