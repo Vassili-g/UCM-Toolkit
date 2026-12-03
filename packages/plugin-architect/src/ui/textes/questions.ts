@@ -1,4 +1,5 @@
 /** Les textes des questions du panneau des constats : la carte d'une question et la ligne d'une réponse. */
+import { nomDeLayer } from './commun';
 
 export const TEXTES_QUESTIONS = {
   questionsDuComposant: {
@@ -10,7 +11,7 @@ export const TEXTES_QUESTIONS = {
     fill: 'fill',
     texte: 'texte',
     stroke: 'stroke',
-    layerSuivi: (layer: string): string => `layer ${layer}. `,
+    layerSuivi: (layer: string): string => `layer ${nomDeLayer(layer)}. `,
     lieAuRepos: 'Lié aujourd’hui au token du repos.',
     lierAuTokenDEtat: (etat: string): string => `Lier au token ${etat}`,
     renommer: 'Renommer ',
@@ -22,19 +23,19 @@ export const TEXTES_QUESTIONS = {
     lierA: (fin: string): string => `Lier à …/${fin}`,
     renommerEn: (nom: string): string => `Renommer en ${nom}`,
     plusTard: 'Plus tard',
-    sansVariable: (layer: string): string => `layer ${layer} sans variable. `,
-    liePar: (layer: string, token: string): string => `layer ${layer} lié à ${token}. `,
+    sansVariable: (layer: string): string => `layer ${nomDeLayer(layer)} sans variable. `,
+    liePar: (layer: string, token: string): string => `layer ${nomDeLayer(layer)} lié à ${token}. `,
     convientAussi: (autres: number): string => (autres > 1 ? ' conviennent aussi.' : ' convient aussi.'),
     lesTokensEmploient: (valeur: string): string => `Les tokens emploient ${valeur}. `,
     nVariants: (n: number): string => (n > 1 ? `${n} variants. ` : '1 variant. '),
     codeADevoirModifier: 'Les développeurs devront modifier leur code.',
-    seraLie: (layer: string, token: string): string => `${layer} sera lié à ${token}.`,
+    seraLie: (layer: string, token: string): string => `${nomDeLayer(layer)} sera lié à ${token}.`,
     seraRenomme: (avant: string, apres: string): string => `${avant} sera renommé en ${apres}.`,
     leDeLayer: (propriete: string): string => `Le ${propriete} de `,
     vautSansToken: (valeur: number, famille: string): string => ` vaut ${valeur} px. Aucun token ${famille} ne vaut cette valeur.`,
     adopter: (cible: number, signe: string, ecart: number): string => `Adopter ${cible} px (${signe}${ecart} px)`,
     lierChangeLeRendu: 'Lier change le rendu de ce layer.',
-    valeurChange: (layer: string, token: string, valeur: number, cible: number): string => `${layer} sera lié à ${token}. Sa valeur passe de ${valeur} px à ${cible} px.`,
+    valeurChange: (layer: string, token: string, valeur: number, cible: number): string => `${nomDeLayer(layer)} sera lié à ${token}. Sa valeur passe de ${valeur} px à ${cible} px.`,
     repondrePourLes: (variants: number): string => `Répondre pour les ${variants} variants`,
     appliquerAvecLesCorrections: 'Appliquez-le avec les corrections de cette section.',
     annulerLaReponse: 'Annuler la réponse',

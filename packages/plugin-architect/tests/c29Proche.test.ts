@@ -82,14 +82,14 @@ test('la carte d’une question proche : titre, un bouton par candidat avec son 
   const [constat] = c29(lu, catalogue(rayon('r12', 12), rayon('r14', 14)));
   const carte = carteDeQuestion(constat, contexteUi(lu));
   assert.ok(carte);
-  assert.equal(carte.titreEnTexte, 'Le radius de fond vaut 13 px. Aucun token radius ne vaut cette valeur.');
+  assert.equal(carte.titreEnTexte, 'Le radius de « fond » vaut 13 px. Aucun token radius ne vaut cette valeur.');
   assert.deepEqual([carte.principal, ...carte.autres].map(({ libelle, token }) => [libelle, token]), [
     ['Adopter 12 px (−1 px)', 'size/radius'], ['Adopter 14 px (+1 px)', 'size/radius'],
   ]);
   assert.equal(carte.meta, 'Lier change le rendu de ce layer.');
   assert.equal(carte.proche, true);
   const correction = { id: constat.id, sorte: 'liaison', cible: {}, avant: null, apres: { cle: 'r14', nom: 'alert/size/radius' }, aRelire: { regle: '', avant: null, valeur: 13 } } as const;
-  assert.equal(carte.reponseEnTexte(correction), 'fond sera lié à size/radius. Sa valeur passe de 13 px à 14 px.');
+  assert.equal(carte.reponseEnTexte(correction), '« fond » sera lié à size/radius. Sa valeur passe de 13 px à 14 px.');
 });
 
 test('le titre d’une question proche dit la famille du champ lu', () => {
@@ -97,7 +97,7 @@ test('le titre d’une question proche dit la famille du champ lu', () => {
   lu.variants[0].layers[0].valeursEnDur = [{ champ: 'paddingLeft', valeur: 13 }];
   const sizing: CatalogueDeReference['variables'][number] = { ...rayon('s14', 14), nom: 'alert/size/padding-left' };
   const [constat] = c29(lu, catalogue(sizing));
-  assert.equal(carteDeQuestion(constat, contexteUi(lu))?.titreEnTexte, 'Le padding left de fond vaut 13 px. Aucun token sizing ne vaut cette valeur.');
+  assert.equal(carteDeQuestion(constat, contexteUi(lu))?.titreEnTexte, 'Le padding left de « fond » vaut 13 px. Aucun token sizing ne vaut cette valeur.');
 });
 
 test('deux questions identiques de deux variants forment un groupe de deux, et un clic envoie deux réponses', () => {

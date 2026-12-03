@@ -165,9 +165,9 @@ const duComposant = (code: string, faits: Constat['faits'], plus: Partial<Consta
 
 test('E5.1 : un layer masqué le dit avant la phrase du constat, par lui-même ou par son ancêtre', () => {
   const seul = carteDAFaire(duComposant('C25', { calque: 'label', champ: 'fills', masque: 'layer' }), contexte);
-  assert.ok(seul.phrase.startsWith('Le layer label est masqué. '), seul.phrase);
+  assert.ok(seul.phrase.startsWith('Le layer « label » est masqué. '), seul.phrase);
   const sous = carteDAFaire(duComposant('C29', { calque: 'label', champ: 'width', valeur: 12, masque: 'ancetre', ancetre: 'Icon wrapper' }), contexte);
-  assert.ok(sous.phrase.startsWith('Le layer label est dans Icon wrapper, qui est masqué. '), sous.phrase);
+  assert.ok(sous.phrase.startsWith('Le layer « label » est dans « Icon wrapper », qui est masqué. '), sous.phrase);
   assert.ok(!carteDAFaire(duComposant('C25', { calque: 'label', champ: 'fills' }), contexte).phrase.includes('masqué'));
 });
 
@@ -176,12 +176,12 @@ test('E5.1 : la carte d’une question et celle d’une correction disent aussi 
     question: { id: 'q1', candidats: [{ cle: 'k1', nom: 'button/colors/default/foreground' }, { cle: 'k2', nom: 'button/colors/default/text' }] },
   });
   const carte = carteDeQuestion(question, { composant: 'Button', variants: contexte.variants, layers: contexte.layers });
-  assert.ok(carte?.meta.includes('Le layer label est dans Icon wrapper, qui est masqué.'), carte?.meta);
+  assert.ok(carte?.meta.includes('Le layer « label » est dans « Icon wrapper », qui est masqué.'), carte?.meta);
 });
 
 test('E5.3 : un layer dont le nom annonce un rôle dit pourquoi le token ne convient pas', () => {
   const carte = carteDAFaire(duComposant('C17', { token: 'Button/colors/default/background', role: 'background', attendu: 'divider', champ: 'fills' }, { layers: ['l2'] }), contexte);
-  assert.equal(carte.phrase, 'Le layer Divider porte le nom d’un divider.');
+  assert.equal(carte.phrase, 'Le layer « Divider » porte le nom d’un divider.');
   assert.equal(carte.statut, 'Renommez le layer dans Figma s’il n’est pas un divider');
   const autre = carteDAFaire(duComposant('C17', { token: 'Button/colors/default/divider', role: 'divider', attendu: 'background', champ: 'fills' }), contexte);
   assert.doesNotMatch(autre.phrase, /porte le nom/, 'un layer qui n’annonce aucun rôle garde la phrase des rôles');
@@ -189,10 +189,10 @@ test('E5.3 : un layer dont le nom annonce un rôle dit pourquoi le token ne conv
 
 test('E5.4 : deux layers du même nom sous un parent : Architect ne sait pas lequel lier', () => {
   const carte = carteDAFaire(duComposant('C24', { modele: 'Size=Medium', calque: 'label', champ: 'fills', homonymes: 2, parent: 'Content' }, { question: { id: 'q', candidats: [] } }), contexte);
-  assert.equal(carte.phrase, 'Deux layers s’appellent label sous Content. Architect ne sait pas lequel lier.');
+  assert.equal(carte.phrase, 'Deux layers s’appellent « label » sous « Content ». Architect ne sait pas lequel lier.');
   assert.equal(carte.statut, 'Renommez l’un des deux dans Figma');
   const sansParent = carteDAFaire(duComposant('C24', { modele: 'Size=Medium', calque: 'label', champ: 'fills', homonymes: 2 }, { question: { id: 'q', candidats: [] } }), contexte);
-  assert.equal(sansParent.phrase, 'Deux layers s’appellent label. Architect ne sait pas lequel lier.');
+  assert.equal(sansParent.phrase, 'Deux layers s’appellent « label ». Architect ne sait pas lequel lier.');
 });
 
 test('E5.7 : la carte d’une liaison à plusieurs segments faux dit que la correction règle les autres', () => {

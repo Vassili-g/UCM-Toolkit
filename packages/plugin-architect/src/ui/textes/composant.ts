@@ -1,6 +1,7 @@
 /** Les textes de la vue Composant : les mots et les glyphes de MAQUETTE-VUE-COMPOSANT.html. Les sortes d'objet sont des signes du socle, pas des glyphes. */
 import type { Nature } from '../../composant';
 import { glypheDe } from 'ucm-plugin-socle/src/ui/Signe';
+import { nomDeLayer } from './commun';
 
 /** « 42 s », « 2 min 22 s », « 3 min » ; sous la seconde, « moins d’une seconde ». */
 export function dureeLisible(ms: number): string {
@@ -23,12 +24,12 @@ export const TEXTES_COMPOSANT = {
   carteDuComposant: {
     /** La phrase du masquage d'un constat (`faits.masque` vaut `layer` ou `ancetre`) ; vide quand le layer est visible. */
     masquage: (layer: string, masque: string | null, ancetre: string | null): string => {
-      if (masque === 'layer') return `Le layer ${layer} est masqué.`;
-      return masque === 'ancetre' && ancetre !== null ? `Le layer ${layer} est dans ${ancetre}, qui est masqué.` : '';
+      if (masque === 'layer') return `Le layer ${nomDeLayer(layer)} est masqué.`;
+      return masque === 'ancetre' && ancetre !== null ? `Le layer ${nomDeLayer(layer)} est dans ${nomDeLayer(ancetre)}, qui est masqué.` : '';
     },
-    nomDeLayerDUnRole: (layer: string, role: string): string => `Le layer ${layer} porte le nom d’un ${role}.`,
+    nomDeLayerDUnRole: (layer: string, role: string): string => `Le layer ${nomDeLayer(layer)} porte le nom d’un ${role}.`,
     nomDeLayerDUnRoleStatut: (role: string): string => `Renommez le layer dans Figma s’il n’est pas un ${role}`,
-    homonymes: (nom: string, parent: string | null): string => `Deux layers s’appellent ${nom}${parent === null ? '' : ` sous ${parent}`}. Architect ne sait pas lequel lier.`,
+    homonymes: (nom: string, parent: string | null): string => `Deux layers s’appellent ${nomDeLayer(nom)}${parent === null ? '' : ` sous ${nomDeLayer(parent)}`}. Architect ne sait pas lequel lier.`,
     homonymesStatut: 'Renommez l’un des deux dans Figma',
     /** « La correction règle aussi State=disabled et rôle border. » ; `ecarts` est la liste que le kit joint par des virgules. */
     reglesAussi: (ecarts: string): string => `La correction règle aussi ${liste(ecarts.split(', ').filter((ecart) => ecart !== ''))}.`,

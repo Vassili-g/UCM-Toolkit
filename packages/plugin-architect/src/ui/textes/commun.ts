@@ -2,6 +2,9 @@
 
 export const NOM_DU_PRODUIT = 'UCM Architect';
 
+/** Le nom d'un layer dans une phrase, une ligne de lieu ou un titre : « ou ». Sans guillemets, un layer nommé « ou » se lit comme un mot de la phrase. Même forme que les messages du socle (`layer « icon »`). */
+export const nomDeLayer = (nom: string): string => `« ${nom} »`;
+
 export const TEXTES_COMMUN = {
   marque: 'UCM',
   produit: NOM_DU_PRODUIT,
