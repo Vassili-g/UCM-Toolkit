@@ -16,12 +16,74 @@ import { carteDAFaire, type ContexteDAFaire } from '../src/ui/ignores/modele';
 import { analyserDocument } from './generateur/analyserDocument';
 import { lireLeReleve } from '../src/releveDuComposant';
 import { atelierDeCalques, collectionFigma, portDeTest, variableFigma } from './figmaDeTest';
+import { peinturesDeLInstance, type LecteurDePeintures } from '../src/peinturesDesInstances';
 
 const alias = (id: string) => ({ type: 'VARIABLE_ALIAS', id });
 const boite = { x: 0, y: 0, width: 24, height: 24 };
 const lie = (variable: string) => [{ type: 'SOLID', color: { r: 0, g: 0, b: 0 }, boundVariables: { color: alias(variable) } }];
 const GRIS = { type: 'SOLID', color: { r: 0.5, g: 0.5, b: 0.5 } };
 const enDur = () => [{ ...GRIS }];
+
+function lecteurDirect(): LecteurDePeintures {
+  return {
+    cooperation: { cederSiBesoin: async () => {} } as LecteurDePeintures['cooperation'],
+    lire: (noeud, champ) => Reflect.get(noeud, champ), pairesRestantes: 100,
+    maitre: async (noeud) => {
+      const maitre = await (Reflect.get(noeud, 'getMainComponentAsync')?.() ?? null);
+      return maitre ? { natif: maitre } : { motif: 'maître absent' };
+    },
+    enfants: (noeud) => Reflect.get(noeud, 'children') ?? [],
+    peinturesDuCalque: async (noeud) => ({
+      fills: ((Reflect.get(noeud, 'fills') as any[]) ?? []).map((p: any, indice: number) => ({
+        peinture: { champ: 'fills', indice, type: p.type, visible: true, opacite: 1, blendMode: 'NORMAL', couleur: { ...p.color, a: 1 } }, liaison: null,
+      })), strokes: [],
+    }),
+  };
+}
+
+test('lecture directe, une peinture surchargée garde le calque et la peinture du maître', async () => {
+  const d = dessin();
+  const maitre = d.composant('maitre', 'Signe', enDur());
+  const instance = d.instance('pose', maitre, [d.trace('trace-pose', [{ ...GRIS, color: { r: 1, g: 0, b: 0 } }])]);
+  const manquees: any[] = [];
+  const peintures = await peinturesDeLInstance('pose', instance, maitre, lecteurDirect(), manquees);
+  assert.equal(peintures.length, 1);
+  assert.equal(peintures[0].calque.id, 'trace-pose');
+  assert.equal(peintures[0].posee.peinture.couleur?.r, 1);
+  assert.equal(peintures[0].attendue?.peinture.couleur?.r, 0.5);
+  assert.deepEqual(manquees, []);
+});
+
+test('lecture directe, une pièce imbriquée masquée ne produit aucune peinture', async () => {
+  const d = dessin();
+  const maitre = d.composant('maitre', 'Signe', enDur());
+  const interieur = d.instance('interieur', maitre, [d.trace('trace-pose', [{ ...GRIS, color: { r: 1, g: 0, b: 0 } }])], { visible: false });
+  const attendu = d.piece(d.instance('modele', maitre, [d.trace('trace-modele', enDur())]));
+  const pose = d.instance('pose', attendu, [interieur]);
+  assert.deepEqual(await peinturesDeLInstance('pose', pose, attendu, lecteurDirect(), []), []);
+});
+
+test('lecture directe, un maître imbriqué absent laisse une lecture manquée', async () => {
+  const d = dessin();
+  const maitre = d.composant('maitre', 'Signe', enDur());
+  const attendu = d.piece(d.instance('modele', maitre, [d.trace('trace-modele', enDur())]));
+  const detachee = d.atelier.calque('detachee', 'INSTANCE', { getMainComponentAsync: async () => null }, [d.trace('trace-pose', enDur())]);
+  const pose = d.instance('pose', attendu, [detachee]);
+  const manquees: any[] = [];
+  assert.deepEqual(await peinturesDeLInstance('pose', pose, attendu, lecteurDirect(), manquees), []);
+  assert.deepEqual(manquees, [{ layer: 'detachee', champ: 'instanceDe', motif: 'maître absent' }]);
+});
+
+test('lecture directe, un budget épuisé retire aussi les peintures déjà comparées', async () => {
+  const d = dessin();
+  const maitre = d.composant('maitre', 'Signe', enDur());
+  const pose = d.instance('pose', maitre, [d.trace('trace-pose', [{ ...GRIS, color: { r: 1, g: 0, b: 0 } }])], { fills: enDur() });
+  const lecteur = lecteurDirect();
+  lecteur.pairesRestantes = 1;
+  const manquees: any[] = [];
+  assert.deepEqual(await peinturesDeLInstance('pose', pose, maitre, lecteur, manquees), []);
+  assert.equal(manquees.length, 1);
+});
 
 function dessin(options: { reglesDeIcone?: boolean } = {}) {
   const atelier = atelierDeCalques({ recherches: true });
