@@ -20,7 +20,7 @@ Le quota de Codex s'épuise plus vite que celui de Claude. Mesure du 1er décemb
 
 - Un prompt par lot, dans `_local/<sujet>/codex/PROMPT-<lot>.md`, ignoré par Git. Un lot de taille d'une case du plan ; un lot de deux paquets reste admis.
 - Claude lance une session `codex exec` neuve par lot : outil MCP `codex_send` (TeamClaude), sans `thread_id`, `cwd` = racine du dépôt. Le mainteneur a accordé l'accès complet (`sandbox: danger-full-access`) pour que Codex lance ses tests. Modèle `gpt-6.1-sol`, effort `medium` ; `high` seulement pour un lot que Claude juge à plusieurs lecteurs d'une règle. Jamais le mode Fast.
-- Avant de lancer : `codex_get_quotas`. Fenêtre de 5 h sous 30 % ou semaine sous 5 % : aucun lot nouveau. Semaine épuisée : une remise gratuite (`codex_use_reset`), seulement à cette condition.
+- Avant de lancer : `codex_get_quotas`. Fenêtre de 5 h sous 30 % ou semaine sous 5 % : aucun lot nouveau, sauf si la fenêtre de 5 h se remet à zéro dans moins de 30 minutes (`resets_at`) et que la semaine garde 5 % ou plus : le reste de la fenêtre serait perdu, donc le lancer. Semaine épuisée : une remise gratuite (`codex_use_reset`), seulement à cette condition.
 - Codex ne commite pas. Il rend la liste des chemins du lot et le message de commit ; Claude relit le diff, fait lancer la vérification complète par un `verificateur`, commite par ces chemins et coche la case.
 - Claude suit le lot par `codex_job_status` et `codex_read_thread`, et inscrit au journal du sujet le coût du lot (jetons d'entrée, en cache, de sortie, rendus par `codex_job_status`).
 - Une question en cours de lot passe par `_local/<sujet>/codex/QUESTIONS.txt` et `REPONSES.txt` (Codex écrit le premier, relit le second après chaque étape, n'écrit jamais dans le second).
