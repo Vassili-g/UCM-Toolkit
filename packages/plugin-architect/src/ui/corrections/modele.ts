@@ -238,9 +238,7 @@ function carteDe(cle: string, genre: Genre, section: SectionDeCorrections, ligne
     const unique = segmentUnique(premiere.avant, premiere.apres);
     // Un layer lié au token d'une autre valeur que celle de son variant : le renommage `Info → Success` ne disait pas pourquoi.
     if (unique && constats.length > 0 && constats.every(({ code }) => code === 'C16' || code === 'C22')) {
-      const layers = Math.max(identifiantsDeLayers.length, 1);
-      phrase = morceauxCites(T.lierAuxTokensDuVariant(unique[2], layers));
-      meta = [...morceauxCites(T.visentAujourdhui(unique[1], layers)), ...meta];
+      phrase = morceauxCites(T.utiliseLesTokensDe(unique[2], unique[1], constats.every(({ code }) => code === 'C16')));
     } else jetons = unique ? [unique[1], unique[2]] : null;
   } else if (genre === 'texte') {
     phrase = [T.lierLeTexte];
