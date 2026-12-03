@@ -51,3 +51,21 @@ test('une largeur variable réelle reste une perte', () => {
   const points = { widthProfile: 'UNIFORM', variableWidthPoints: [{ position: 0, width: 2 }] };
   assert.deepEqual(champsDe(calque({ variableWidthStrokeProperties: points })), ['variableWidthStrokeProperties']);
 });
+
+// Relevé sur une capture du fichier StressTest : 822 cadres sans découpage, 306 textes sans liste à
+// `listSpacing` 1, 249 cadres à `strokesIncludedInLayout` sans contour. Aucun ne perd quoi que ce soit.
+test('les réglages courants d’un fichier réel sans effet sur le rendu ne rendent aucune perte', () => {
+  assert.deepEqual(champsDe(calque({ clipsContent: false, children: [{ x: 40, y: 0, width: 20, height: 20 }], width: 32, height: 32 })), []);
+  assert.deepEqual(champsDe(calque({ strokesIncludedInLayout: true, strokes: [] })), []);
+  assert.deepEqual(champsDe(calque({ strokesIncludedInLayout: true, strokes: [{ type: 'SOLID', visible: false }] })), []);
+  assert.deepEqual(champsDe(calque({ type: 'TEXT', listSpacing: 1, hangingList: true, characters: 'Libellé', getStyledTextSegments: () => [{ start: 0, end: 7, listOptions: { type: 'NONE' } }] })), []);
+  assert.deepEqual(champsDe(calque({ type: 'VECTOR', vectorPaths: [{ windingRule: 'NONZERO', data: 'M 0 0 L 1 1' }], vectorNetwork: { vertices: [{ x: 0, y: 0 }], segments: [] } })), ['vectorPaths']);
+});
+
+test('un découpage qui coupe un enfant, un contour compté dans le flux et une liste espacée rendent leur perte', () => {
+  // L'icône sort de 4 px du bas de son cadre de 32 px, comme sur la capture.
+  assert.deepEqual(champsDe(calque({ clipsContent: true, width: 32, height: 32, children: [{ x: 2, y: 16, width: 20, height: 20 }] })), ['clipsContent']);
+  assert.deepEqual(champsDe(calque({ clipsContent: true, width: 32, height: 32, children: [{ x: 2, y: 16, width: 20, height: 20, visible: false }] })), []);
+  assert.deepEqual(champsDe(calque({ strokesIncludedInLayout: true })), ['strokesIncludedInLayout']);
+  assert.ok(champsDe(calque({ type: 'TEXT', listSpacing: 4, characters: 'Un', getStyledTextSegments: () => [{ start: 0, end: 2, listOptions: { type: 'UNORDERED' } }] })).includes('listSpacing'));
+});

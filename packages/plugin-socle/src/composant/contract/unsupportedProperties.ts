@@ -98,6 +98,23 @@ type TexteDePerte = {
   cisaillement?: { manque: string; geste: string };
 };
 
+/** Vrai si un enfant visible sort des bornes du cadre, d'au moins un centième de pixel. */
+function unEnfantDeborde(n: FigmaPropertyBag): boolean {
+  const largeur = n.width, hauteur = n.height;
+  if (typeof largeur !== 'number' || typeof hauteur !== 'number' || !Array.isArray(n.children)) return false;
+  return (n.children as FigmaPropertyBag[]).some((enfant) => {
+    const { x, y, width, height } = enfant;
+    if (enfant.visible === false || typeof x !== 'number' || typeof y !== 'number' || typeof width !== 'number' || typeof height !== 'number') return false;
+    return x < -0.01 || y < -0.01 || x + width > largeur + 0.01 || y + height > hauteur + 0.01;
+  });
+}
+
+/** Vrai si le calque peint un contour visible d'épaisseur non nulle. */
+function contourVisible(n: FigmaPropertyBag): boolean {
+  const visible = Array.isArray(n.strokes) && (n.strokes as Array<{ visible?: boolean }>).some((p) => p.visible !== false);
+  return visible && !(typeof n.strokeWeight === 'number' && n.strokeWeight <= 0);
+}
+
 /** Vrai si l'arc s'écarte de l'ellipse pleine. */
 function arcReglé(valeur: unknown): boolean {
   if (!valeur || typeof valeur !== 'object') return false;
@@ -111,12 +128,14 @@ function arcReglé(valeur: unknown): boolean {
  */
 const REGLAGES_SANS_CHAMP = [
   { propriete: 'maskType', champ: 'mask type', manque: 'le type du masque', actif: (v: unknown, n: FigmaPropertyBag) => n.isMask === true && v !== undefined && v !== 'ALPHA' },
-  { propriete: 'clipsContent', champ: 'clip content', manque: 'le débordement visible du cadre', actif: (v: unknown) => v === false },
+  // Sans découpage, le contenu déborde comme en CSS par défaut : seul un découpage qui coupe un enfant se perd.
+  { propriete: 'clipsContent', champ: 'clip content', manque: 'le découpage du contenu qui dépasse du cadre', actif: (v: unknown, n: FigmaPropertyBag) => v === true && unEnfantDeborde(n) },
   { propriete: 'itemReverseZIndex', champ: 'reverse z-index', manque: 'l’ordre de peinture inversé des enfants', actif: (v: unknown) => v === true },
-  { propriete: 'strokesIncludedInLayout', champ: 'stroke layout', manque: 'la place du stroke dans le calcul du flux', actif: (v: unknown) => v === true },
+  { propriete: 'strokesIncludedInLayout', champ: 'stroke layout', manque: 'la place du stroke dans le calcul du flux', actif: (v: unknown, n: FigmaPropertyBag) => v === true && contourVisible(n) },
   { propriete: 'booleanOperation', champ: 'boolean operation', manque: 'l’opération booléenne du dessin', actif: (v: unknown) => typeof v === 'string' },
   { propriete: 'vectorPaths', champ: 'vector paths', manque: 'les tracés du dessin', actif: (v: unknown, n: FigmaPropertyBag) => n.type !== 'TEXT_PATH' && Array.isArray(v) && v.length > 0 },
-  { propriete: 'vectorNetwork', champ: 'vector network', manque: 'le réseau de tracés du dessin', actif: (v: unknown) => !!v && typeof v === 'object' && ((v as { vertices?: unknown[] }).vertices?.length ?? 0) > 0 },
+  // Le réseau et les tracés décrivent le même dessin : une seule perte, celle des tracés quand ils sont lus.
+  { propriete: 'vectorNetwork', champ: 'vector network', manque: 'le réseau de tracés du dessin', actif: (v: unknown, n: FigmaPropertyBag) => !!v && typeof v === 'object' && ((v as { vertices?: unknown[] }).vertices?.length ?? 0) > 0 && !(Array.isArray(n.vectorPaths) && n.vectorPaths.length > 0) },
   { propriete: 'handleMirroring', champ: 'handle mirroring', manque: 'la symétrie des poignées du tracé', actif: (v: unknown) => typeof v === 'string' && v !== 'NONE' },
   { propriete: 'pointCount', champ: 'point count', manque: 'les pointes du dessin', actif: (v: unknown) => typeof v === 'number' },
   { propriete: 'innerRadius', champ: 'inner radius', manque: 'le rayon intérieur du dessin', actif: (v: unknown) => typeof v === 'number' },
@@ -810,9 +829,11 @@ function proprietesDeTexteNonPortees(
     });
   }
 
+  // Sans liste, Figma garde un espacement de liste qui n'espace rien.
+  const avecListe = typesDeListe.has('UNORDERED') || typesDeListe.has('ORDERED');
   // « mixed » : l'espacement change d'une liste à l'autre dans le même calque.
-  if (estMixed(values.listSpacing)
-    || (typeof values.listSpacing === 'number' && values.listSpacing > 0)) {
+  if (avecListe && estMixed(values.listSpacing)
+    || (avecListe && typeof values.listSpacing === 'number' && values.listSpacing > 0)) {
     relevees.push({
       propriete: 'listSpacing',
       champ: 'list spacing',
@@ -821,7 +842,7 @@ function proprietesDeTexteNonPortees(
     });
   }
 
-  if (values.hangingList === true) {
+  if (avecListe && values.hangingList === true) {
     relevees.push({
       propriete: 'hangingList',
       champ: 'hanging lists',

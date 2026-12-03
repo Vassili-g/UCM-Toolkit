@@ -11,7 +11,7 @@ import { exporterLeDocument } from './aides/documentDuBanc';
 
 const DONNEES: Record<string, { type?: string; valeur: unknown; autres?: Record<string, unknown>; parent?: Record<string, unknown>; liaisons?: string[] }> = {
   isMask: { valeur: true }, maskType: { valeur: 'VECTOR', autres: { isMask: true } },
-  clipsContent: { valeur: false }, blendMode: { valeur: 'MULTIPLY' }, itemReverseZIndex: { valeur: true }, strokesIncludedInLayout: { valeur: true },
+  clipsContent: { valeur: true, autres: { width: 4, height: 4 } }, blendMode: { valeur: 'MULTIPLY' }, itemReverseZIndex: { valeur: true }, strokesIncludedInLayout: { valeur: true },
   strokeCap: { type: 'VECTOR', valeur: 'ROUND' }, strokeJoin: { type: 'VECTOR', valeur: 'BEVEL' }, strokeMiterLimit: { type: 'VECTOR', valeur: 6 },
   dashPattern: { valeur: [3, 5] }, cornerSmoothing: { valeur: 0.4 },
   booleanOperation: { type: 'BOOLEAN_OPERATION', valeur: 'SUBTRACT' },
@@ -20,7 +20,9 @@ const DONNEES: Record<string, { type?: string; valeur: unknown; autres?: Record<
   handleMirroring: { type: 'VECTOR', valeur: 'ANGLE' }, pointCount: { type: 'POLYGON', valeur: 5 }, innerRadius: { type: 'STAR', valeur: 0.3 },
   arcData: { type: 'ELLIPSE', valeur: { startingAngle: 0, endingAngle: Math.PI, innerRadius: 0.5 } },
   openTypeFeatures: { type: 'TEXT', valeur: { LIGA: false } }, hyperlink: { type: 'TEXT', valeur: { type: 'URL', value: 'https://example.test/' } },
-  listSpacing: { type: 'TEXT', valeur: 7 }, hangingPunctuation: { type: 'TEXT', valeur: true }, hangingList: { type: 'TEXT', valeur: true },
+  listSpacing: { type: 'TEXT', valeur: 7, autres: { segments: [{ start: 0, end: 13, listOptions: { type: 'UNORDERED' } }] } },
+  hangingPunctuation: { type: 'TEXT', valeur: true },
+  hangingList: { type: 'TEXT', valeur: true, autres: { segments: [{ start: 0, end: 13, listOptions: { type: 'UNORDERED' } }] } },
   textDecorationStyle: { type: 'TEXT', valeur: 'WAVY', autres: { textDecoration: 'UNDERLINE' } },
   textDecorationOffset: { type: 'TEXT', valeur: { unit: 'PIXELS', value: 3 }, autres: { textDecoration: 'UNDERLINE' } },
   textDecorationThickness: { type: 'TEXT', valeur: { unit: 'PIXELS', value: 2 }, autres: { textDecoration: 'UNDERLINE' } },

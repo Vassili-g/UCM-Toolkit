@@ -354,8 +354,9 @@ qu'aucun design ait changé.
 Ce relevé appartient à l'extraction, jamais à un balayage à part : le moteur
 n'avertit que sur ce qu'il publie, et les entrailles d'une icône ou les calques
 d'une dépendance ne regardent pas ce contrat-ci. Aucune valeur au défaut de
-Figma ne produit de message : un `clip content` activé ne manque à personne, et
-un rapport que le designer cesse de lire ne protège plus rien. C'est la seule
+Figma, ni aucune valeur sans effet sur le rendu, ne produit de message. Un cadre
+sans découpage rend comme le CSS par défaut, et un découpage ne manque que s'il
+coupe un enfant visible. Un rapport que le designer cesse de lire ne protège plus rien. C'est la seule
 réserve, et elle se lit sur la valeur, jamais sur l'usage supposé du calque. Les
 tracés internes d’une icône restent hors de la portée du relevé. Le seuil de
 neutralité de la rotation est un centième de degré, très en dessous du premier

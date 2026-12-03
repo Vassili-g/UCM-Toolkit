@@ -943,13 +943,14 @@ rien en silence.
   image) en `fill` ou en `stroke`, l'opacité ou le blend mode d'une couleur unie
   liée, que le contrat publie pleine et normale, plusieurs peintures « mixed » sur un même
   calque, un **blend mode** non neutre, un **pointillé**, et pour un texte :
-  une liste à puces ou numérotée, `listSpacing` et `hangingList` (le contrat ne
-  décrit aucune liste), `hangingPunctuation`, un réglage du soulignement ou
+  une liste à puces ou numérotée, et sur un texte qui contient une liste
+  `listSpacing` et `hangingList` (le contrat ne décrit aucune liste), `hangingPunctuation`, un réglage du soulignement ou
   d'`openTypeFeatures` que CSS ne rend pas sans déclaration, et une troncature
   sans `maxLines` ;
 - sur chaque calque publié encore, un réglage sans champ dont la valeur
-  s'écarte de celle que Figma rend sans réglage : `maskType`, `clipsContent`
-  désactivé, `itemReverseZIndex`, `strokesIncludedInLayout`, la géométrie d'un
+  change le rendu : `maskType`, un découpage (`clipsContent`) qui coupe un
+  enfant visible, `itemReverseZIndex`, `strokesIncludedInLayout` avec un
+  contour visible, la géométrie d'un
   tracé hors d'une icône (`booleanOperation`, `vectorPaths`, `vectorNetwork`,
   `handleMirroring`, `pointCount`, `innerRadius`), l'arc d'une ellipse qui
   n'est pas pleine (`arcData`), un lien de texte (`hyperlink`),
