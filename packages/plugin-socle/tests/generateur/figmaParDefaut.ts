@@ -62,6 +62,8 @@ export function champsDeFigma(n: Noeud, dansUnComposant: boolean, mixte: symbol)
     ...(TEXTES.has(n.type) ? DES_TEXTES : {}),
     ...(n.type === 'TEXT' ? { listSpacing: 1 } : {}),
     ...(n.type === 'VECTOR' ? { constraints: { horizontal: 'SCALE', vertical: 'SCALE' } } : {}),
+    // La bordure en tirets que Figma pose sur un component set : 8 sets sur 8 dans la capture réelle du 2 décembre.
+    ...(n.type === 'COMPONENT_SET' ? { dashPattern: [10, 5] } : {}),
     ...(n.type === 'INSTANCE' ? DES_INSTANCES : {}),
     componentPropertyReferences: dansUnComposant ? {} : null,
     strokeAlign: alignementDuContour(n.type),

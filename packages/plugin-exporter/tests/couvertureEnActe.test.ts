@@ -38,6 +38,7 @@ const DONNEES: Record<string, { type?: string; valeur: unknown; autres?: Record<
   layoutMode: { valeur: 'VERTICAL' }, layoutWrap: { valeur: 'WRAP' },
   layoutGrow: { valeur: 1, autres: { layoutSizingHorizontal: 'FILL' } }, layoutAlign: { valeur: 'CENTER' },
   layoutSizingHorizontal: { valeur: 'FILL' }, layoutSizingVertical: { valeur: 'FILL' },
+  textAutoResize: { type: 'TEXT', valeur: 'NONE', liaisons: ['width', 'height'] },
   itemSpacing: { valeur: 31, liaisons: ['itemSpacing'] }, counterAxisSpacing: { valeur: 31, autres: { layoutWrap: 'WRAP' }, liaisons: ['counterAxisSpacing'] },
   paddingLeft: { valeur: 31, liaisons: ['paddingLeft', 'paddingRight'] }, paddingRight: { valeur: 31, liaisons: ['paddingLeft', 'paddingRight'] },
   paddingTop: { valeur: 31, liaisons: ['paddingTop', 'paddingBottom'] }, paddingBottom: { valeur: 31, liaisons: ['paddingTop', 'paddingBottom'] },
@@ -87,12 +88,40 @@ const DONNEES: Record<string, { type?: string; valeur: unknown; autres?: Record<
   fillStyleId: { valeur: 'style-peinture' }, strokeStyleId: { valeur: 'style-peinture' }, backgroundStyleId: { valeur: 'style-peinture' },
   effects: { valeur: 'effet' }, effectStyleId: { valeur: 'style-effet' },
 };
+
+for (const [propriete, valeur, autres, perdue] of [
+  ['textAlignHorizontal', 'CENTER', {}, true], ['textAlignHorizontal', 'LEFT', {}, false],
+  ['textAlignVertical', 'CENTER', {}, true], ['textAlignVertical', 'TOP', {}, false],
+  ['maxLines', 2, { textTruncation: 'ENDING' }, true], ['maxLines', 2, { textTruncation: 'DISABLED' }, false],
+] as const) test(`un texte sans style portable relève ${propriete}=${valeur} (${JSON.stringify(autres)})`, async () => {
+  const doc = dessinerLaboratoire('contours');
+  poserUnCalque(doc, 'v', { id: 'texte-sans-style-portable', type: 'TEXT', name: 'Texte sans style portable',
+    props: { characters: 'Exemple', textStyleId: 'style-vide', [propriete]: valeur, ...autres } });
+  doc.styles.push({ id: 'style-vide', name: 'Style vide', type: 'TEXT', props: { fontName: { family: 'Inter', style: 'Regular' }, fontSize: 14, fontWeight: 400 } });
+  const { contrat } = await exporterLeDocument(doc);
+  assert.equal((contrat.meta.diagnostics ?? []).some((d: any) => d.figma?.property === propriete), perdue);
+  assert.ok(!Object.values<any>(contrat.textStyles ?? {}).some(s => s.figmaName === 'Style vide'));
+});
+
+test('une occurrence sans style portable nomme maxLines quand elle active une limite héritée inactive', async () => {
+  const doc = dessinerLaboratoire('contours');
+  poserUnCalque(doc, 'cellule-0', { id: 'texte-limite', type: 'TEXT', name: 'Texte limité', props: { characters: 'Exemple', textStyleId: 'style-vide', maxLines: 2, textTruncation: 'DISABLED' } });
+  doc.styles.push({ id: 'style-vide', name: 'Style vide', type: 'TEXT', props: { fontName: { family: 'Inter', style: 'Regular' }, fontSize: 14 } });
+  const poses = doc.noeuds.filter(n => n.main === 'cellule-0');
+  for (const n of poses) echanger(doc, n.id, 'cellule-0');
+  calqueDe(doc, idDeCopie(poses[0].id, 'texte-limite')).props.textTruncation = 'ENDING';
+  const { contrat } = await exporterLeDocument(doc);
+  const pertes = contrat.meta.diagnostics.filter((d: any) => d.contractPath === 'variants[0].pieces[0]').map((d: any) => d.figma?.property);
+  assert.ok(pertes.includes('maxLines'));
+  assert.ok(pertes.includes('textTruncation'));
+});
 const PORTABLES: Record<string, [string, unknown]> = {
   rotation: ['rotation', '-23deg'], primaryAxisAlignItems: ['justifyContent', 'center'], counterAxisAlignItems: ['alignItems', 'center'],
   width: ['size', 'jeton'], height: ['size', 'jeton'], opacity: ['opacity', 'jeton'],
   ...Object.fromEntries(['minWidth', 'maxWidth', 'minHeight', 'maxHeight'].map(cle => [cle, [`bounds.${cle}`, 'jeton']])),
   layoutMode: ['layout', 'flex-column'], layoutWrap: ['wrap', true], layoutGrow: ['flexGrow', 1], layoutAlign: ['alignSelf', 'center'],
   layoutSizingHorizontal: ['flexGrow', 1], layoutSizingVertical: ['alignSelf', 'stretch'],
+  textAutoResize: ['size', 'jeton'],
   itemSpacing: ['gap', 'jeton'], counterAxisSpacing: ['rowGap', 'jeton'],
   paddingLeft: ['padding.x', 'jeton'], paddingRight: ['padding.x', 'jeton'], paddingTop: ['padding.y', 'jeton'], paddingBottom: ['padding.y', 'jeton'],
   cornerRadius: ['radius', 'jeton'],
@@ -123,7 +152,7 @@ const AUTRES_JUGES: Record<string, string> = {
   mainComponent: 'qualiteDesProps.test.ts', exposedInstances: 'qualiteDesProps.test.ts', isExposedInstance: 'qualiteDesProps.test.ts',
   overrides: 'les valeurs effectives des renvois dans bancDesPieces.test.ts',
   explicitVariableModes: 'constatsDuDessin.test.ts', scaleFactor: 'transformations.test.ts', layoutGrids: 'grillesDeMiseEnPage.test.ts',
-  textAutoResize: 'Q5 (dimensionnement effectif non calculé par le double)', gridStyleId: 'Q6 (grille effective lue par layoutGrids)',
+  gridStyleId: 'grille effective lue par layoutGrids',
 };
 
 test('chaque propriété de nœud portable ou perdue a une épreuve, un juge de relation ou un doute nommé', () => {
@@ -175,7 +204,7 @@ for (const [propriete, cas] of Object.entries(DONNEES)) for (const lieu of ['hô
       const node = calqueDe(doc, cible);
       node.props.textStyleId = 'style-epreuve';
       doc.styles.push({ id: 'style-epreuve', name: 'Style inventé', type: 'TEXT', props: { fontName: { family: 'Inter', style: 'Regular' }, fontSize: 14, fontWeight: 400, lineHeight: { unit: 'AUTO' }, letterSpacing: { unit: 'PIXELS', value: 0 }, paragraphSpacing: 0, paragraphIndent: 0, textCase: 'ORIGINAL', textDecoration: 'NONE', ...node.props } });
-      doc.styles.at(-1)!.props.boundVariables = { fontSize: { type: 'VARIABLE_ALIAS', id: variable.id }, ...node.props.boundVariables };
+      if (!['textAlignHorizontal', 'textAlignVertical', 'textTruncation', 'maxLines'].includes(propriete)) doc.styles.at(-1)!.props.boundVariables = { fontSize: { type: 'VARIABLE_ALIAS', id: variable.id }, ...node.props.boundVariables };
     }
     const { contrat } = await exporterLeDocument(doc);
     const v = lieu === 'hôte' ? contrat.variants[0] : lieu === 'non posée' ? contrat.pieces.Cellule.variants[1] : contrat.variants[0].pieces[0];

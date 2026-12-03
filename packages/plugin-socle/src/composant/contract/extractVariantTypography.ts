@@ -30,7 +30,7 @@ import {
   tronqueSansMaxLines,
   usageDuCalque,
 } from './textRendering';
-import { estMixed, valeursParPlage } from './unsupportedProperties';
+import { estMixed, valeursParPlage, signalerUsagesSansStylePortable } from './unsupportedProperties';
 
 type TextStyleLoader = (id: string) => Promise<BaseStyle | null>;
 
@@ -314,6 +314,7 @@ export async function extractVariantTypography(
   pathNotices: string[] = warnings,
 ): Promise<{
   textStyles: Record<string, TextStyleDefinition>;
+  usagesNonPortes: Map<string, string[]>;
   /** Usages exacts par node, même si deux variants partagent leurs coordonnées. */
   typographyByComponent: Map<ComponentNode, TextStyleUse[]>;
 }> {
@@ -322,6 +323,7 @@ export async function extractVariantTypography(
   // fixerait le prototype au lieu d'occuper une clé. Même structure que sa jumelle
   // `styleIdByKey`, qui arbitre déjà les homonymes.
   const textStyles = new Map<string, TextStyleDefinition>();
+  const usagesNonPortes = new Map<string, string[]>();
   const styleIdByKey = new Map<string, string>();
   const styleCache = new Map<string, Promise<LoadedStyle | null>>();
   const typographyByComponent = new Map<ComponentNode, TextStyleUse[]>();
@@ -351,7 +353,10 @@ export async function extractVariantTypography(
         if (styleId) styleCache.set(styleId, pending);
       }
       const loaded = await pending;
-      if (!loaded) continue;
+      if (!loaded) {
+        usagesNonPortes.set(textNode.id, signalerUsagesSansStylePortable(textNode, warnings));
+        continue;
+      }
 
       const existingId = styleIdByKey.get(loaded.key);
       if (existingId && existingId !== loaded.id) {
@@ -384,6 +389,7 @@ export async function extractVariantTypography(
 
   return {
     textStyles: Object.fromEntries(textStyles),
+    usagesNonPortes,
     typographyByComponent,
   };
 }

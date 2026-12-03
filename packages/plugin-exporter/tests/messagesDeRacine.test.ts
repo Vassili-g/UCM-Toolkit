@@ -183,11 +183,9 @@ const PROPRIETES_SANS_CHAMP: Array<[string, Record<string, unknown>, {
       + 'puis réexportez.',
   }],
   ['stroke', { strokes: [{ type: 'IMAGE', visible: true }] }, {
-    titre: 'stroke : dégradé ou image non pris en charge.',
-    impact: 'Le contrat ne transmettra pas les strokes en dégradé ou en image.',
-    action: 'Si ce rendu est nécessaire, signalez cette limite au mainteneur du plugin. '
-      + 'Sinon, remplacez les strokes concernés par des couleurs unies reliées à des variables, '
-      + 'puis réexportez.',
+    titre: 'strokes.IMAGE : ce réglage n’est pas pris en charge par l’export.',
+    impact: 'Le développeur n’aura pas la peinture IMAGE du stroke.',
+    action: 'Signalez cette limite au mainteneur du plugin, puis réexportez.',
   }],
   ['blend mode', { blendMode: 'MULTIPLY' }, {
     titre: 'blend mode : ce blend mode n’est pas pris en charge.',

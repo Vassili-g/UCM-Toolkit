@@ -107,6 +107,15 @@ export type PeintureLue = {
   readonly color?: CouleurLue;
   readonly boundVariables?: { readonly color?: AliasDeVariable };
   readonly gradientStops?: readonly ArretDeDegradeLu[];
+  readonly reglages?: Readonly<Record<string, unknown>>;
+};
+
+/** Sous-champs acquis des peintures sans représentation générale dans le contrat. */
+export const CHAMPS_DES_PEINTURES_NON_PORTEES: Readonly<Record<string, readonly string[]>> = {
+  IMAGE: ['scaleMode', 'imageHash', 'imageTransform', 'scalingFactor', 'rotation', 'filters'],
+  VIDEO: ['scaleMode', 'videoHash', 'videoTransform', 'scalingFactor', 'rotation', 'filters'],
+  PATTERN: ['sourceNodeId', 'tileType', 'scalingFactor', 'spacing', 'horizontalAlignment'],
+  SHADER: [],
 };
 
 export type EffetLu = {

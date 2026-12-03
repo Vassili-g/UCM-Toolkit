@@ -133,6 +133,17 @@ test('les sous-champs des grilles ne se rendent pas seuls, sans retirer les prop
     assert.equal(entree?.classe, 'sans-objet');
     assert.match(entree?.raison ?? '', /enfant contraint/);
   }
-  const voisins = ['layoutGrids', 'gridStyleId', 'gridAutoTracks', 'gridItemsPositioning', 'counterAxisAlignContent', 'targetAspectRatio'];
+  const voisins = ['layoutGrids', 'gridAutoTracks', 'gridItemsPositioning', 'counterAxisAlignContent', 'targetAspectRatio'];
   for (const propriete of voisins) assert.ok(TABLE.some((e) => e.classe === 'perte' && e.proprietes !== '*' && e.proprietes.includes(propriete)), propriete);
+});
+
+
+test('gridStyleId est une donnée indirecte dont layoutGrids porte l’effet', async () => {
+  const entree = TABLE.find(e => e.types === 'noeuds' && e.proprietes !== '*' && e.proprietes.includes('gridStyleId'));
+  assert.equal(entree?.classe, 'sans-objet');
+  assert.match(entree?.raison ?? '', /layoutGrids/);
+  const doc = dessiner([]);
+  calqueDe(doc, 'cellule-0').props.gridStyleId = 'style-grille-invente';
+  const { contrat } = await assemblerEnVerifiant(doc, 'identifiant de grille seul');
+  assert.ok(!(contrat.meta.diagnostics ?? []).some((d: ContractDiagnostic) => d.figma?.property === 'gridStyleId'));
 });

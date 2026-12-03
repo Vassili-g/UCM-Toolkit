@@ -349,6 +349,8 @@ Au réexport, `meta.diagnostics` porte en plus des pertes de la 14.0 :
   peinture, géométrie d'un tracé, arc, lien de texte, pistes et placement
   automatiques d'une grille, proportions imposées, chacun nommé par sa
   propriété ;
+- les alignements et la troncature active d’un texte sans style portable, chacun nommé par son champ API ;
+- les types `IMAGE`, `VIDEO` et `PATTERN` et leurs sous-champs omis, hors valeurs au défaut documenté ; un shader nomme seulement `SHADER` ;
 - les pertes d'une pièce, rangées à l'adresse de la pièce.
 
 La couleur d'aperçu d'une pièce ne se publie pas : seule l'occurrence qui la

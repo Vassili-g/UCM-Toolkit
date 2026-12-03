@@ -24,6 +24,18 @@ const premier = (doc: DocumentGenere, filtre: (n: Noeud) => boolean): Noeud => {
   return trouve;
 };
 
+for (const [mode, largeur, hauteur] of [
+  ['WIDTH_AND_HEIGHT', 'HUG', 'HUG'], ['HEIGHT', 'FILL', 'HUG'],
+  ['NONE', 'FIXED', 'FIXED'], ['TRUNCATE', 'FIXED', 'FIXED'],
+] as const) test(`textAutoResize ${mode} règle les deux menus de dimensionnement`, () => {
+  const doc = documentComplet();
+  const texte = premier(doc, n => n.type === 'TEXT');
+  Object.assign(texte.props, { textAutoResize: mode, layoutSizingHorizontal: 'FILL', layoutSizingVertical: 'FILL' });
+  const n = doubleDuDocument(doc).calque(texte.id);
+  assert.equal(n.layoutSizingHorizontal, largeur);
+  assert.equal(n.layoutSizingVertical, hauteur);
+});
+
 test('un texte sans liste rend listSpacing à 1', () => {
   const doc = documentComplet();
   const texte = premier(doc, (n) => n.type === 'TEXT');
@@ -36,6 +48,13 @@ test('un tracé sans contrainte déclarée rend SCALE sur les deux axes', () => 
   const trace = premier(doc, (n) => n.type === 'VECTOR');
   delete trace.props.constraints;
   assert.deepEqual(doubleDuDocument(doc).calque(trace.id).constraints, { horizontal: 'SCALE', vertical: 'SCALE' });
+});
+
+test('un component set rend la bordure en tirets de Figma', () => {
+  const doc = documentComplet();
+  const jeu = premier(doc, (n) => n.type === 'COMPONENT_SET');
+  delete jeu.props.dashPattern;
+  assert.deepEqual(doubleDuDocument(doc).calque(jeu.id).dashPattern, [10, 5]);
 });
 
 test('chaque calque porte les champs que Figma rend toujours, à leur valeur de Figma quand le dessin ne les règle pas', () => {
