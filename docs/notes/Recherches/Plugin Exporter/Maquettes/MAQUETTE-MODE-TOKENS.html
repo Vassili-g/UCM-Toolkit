@@ -21,7 +21,8 @@
   code { font-size: 12.5px; background: #ecece8; padding: 1px 4px; border-radius: 3px; }
   a { color: #1a5fb4; }
   .colonnes { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; margin-top: 16px; }
-  .colonne { flex: 0 0 auto; width: 382px; max-width: 100%; }
+  .colonne { flex: 0 0 auto; width: 402px; max-width: 100%; }
+  .colonne.actuelle { width: 382px; }
   .colonne.large { width: 502px; }
   .colonne h3 { font-size: 13px; margin: 0 0 8px; color: var(--second); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
   .cadre { border: 1px solid #111; border-radius: 8px; overflow: hidden; background: #2c2c2c; }
@@ -33,6 +34,7 @@
   th { text-align: left; color: var(--second); font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--bordure); }
   td { padding: 8px 10px; border-bottom: 1px solid var(--bordure); vertical-align: top; }
   td:first-child { font-weight: 700; white-space: nowrap; }
+  td p { margin: 0 0 6px; }
   .etat { display: inline-block; padding: 0 6px; border-radius: 4px; font-size: 12px; font-weight: 600; white-space: nowrap; }
   .etat.decide { background: #dff3e4; color: #1e6b37; }
   .etat.ouvert { background: #fff1d6; color: #8a5a00; }
@@ -44,20 +46,20 @@
 <p class="intro">Piste P23. Le dossier <a href="../RECHERCHE-SELECTION-ET-STYLE-DICTIONARY.md">RECHERCHE-SELECTION-ET-STYLE-DICTIONARY.md</a> porte les décisions D1 à D7 et les lots.
   Cette maquette dessine l'interface des deux modes et les comportements qu'ils partagent avec UCM Architect.</p>
 <p class="intro">Les écrans « Aujourd'hui » sont des états réels des galeries sombres d'UCM Exporter et d'UCM Architect, figés par <code>extraire-galerie.mjs</code>.
-  Les écrans « Proposé » emploient la feuille d'Architect et ses classes : barre, bascule, cartes cochables, pied d'action, alertes du socle.
-  La fenêtre fait 380 px, la largeur actuelle de l'Exporter. Les noms de collections et de variables sont inventés.</p>
+  Les écrans « Proposé » emploient la feuille d'Architect et ses classes. La fenêtre proposée fait 400 × 600 px ; chaque écran défile comme le plugin.
+  Les noms de collections et de variables sont inventés. Les textes d'interface sont provisoires : Codex les rédigera.</p>
 
 <h2>1. Aujourd'hui</h2>
 <p>L'Exporter montre deux cartes l'une sous l'autre. Chacune a son bouton d'analyse, puis son bouton de publication. Architect sépare les deux sujets par une bascule, et range ses corrections en cartes cochées avec un pied d'action.</p>
 <div class="colonnes">
-  <div class="colonne">
+  <div class="colonne actuelle">
     <h3>Exporter, un composant sélectionné</h3>
     <div class="cadre" id="ex-composant"></div>
     <ol class="legende">
       <li><b class="num">1</b><span>Les tokens se lisent seulement après un clic sur « Analyser les tokens du fichier ». La carte ne dit pas quelles collections partiront.</span></li>
     </ol>
   </div>
-  <div class="colonne">
+  <div class="colonne actuelle">
     <h3>Exporter, tokens analysés</h3>
     <div class="cadre" id="ex-tokens"></div>
     <ol class="legende">
@@ -69,63 +71,88 @@
     <div class="cadre" id="ar-constats"></div>
     <ol class="legende">
       <li><b class="num">3</b><span>La carte cochable reprise pour les collections : case, nom, ligne grise de détail, chevron.</span></li>
-      <li><b class="num">4</b><span>Le pied d'action repris : une phrase qui dit ce que le geste fera, puis le bouton principal.</span></li>
+      <li><b class="num">4</b><span>Le pied d'action d'Architect.</span></li>
     </ol>
   </div>
 </div>
 
 <h2>2. Mode Tokens proposé</h2>
-<p>Le plugin lit les variables dès l'ouverture. Chaque collection est une carte cochée. Le pied dit ce qui partira et où.</p>
+<p>Le plugin lit les variables dès l'ouverture. Chaque collection est une carte cochée. Le pied de publication reste fixe en bas de la fenêtre.</p>
 <div class="colonnes">
   <div class="colonne">
     <h3>À l'ouverture</h3>
     <div class="cadre" id="t-ouverture"></div>
     <ol class="legende">
-      <li><b class="num">1</b><span>La bascule d'Architect, Tokens puis Composant. Actualiser relit les variables, car Figma ne prévient pas un plugin quand une variable change.</span></li>
+      <li><b class="num">1</b><span>La bascule d'Architect, Tokens puis Composant. Actualiser relit les variables : Figma ne prévient pas un plugin quand une variable change.</span></li>
       <li><b class="num">2</b><span>Un constat sur tout le fichier se lit en tête, dans l'alerte du socle.</span></li>
-      <li><b class="num">3</b><span>Une carte par collection, cochée. Sa ligne grise donne le nombre de variables et les modes.</span></li>
-      <li><b class="num">4</b><span>Une collection décochée lors d'une publication précédente reste décochée.</span></li>
+      <li><b class="num">3</b><span>Ce qui change depuis la dernière publication, replié. L'écran suivant le déplie.</span></li>
+      <li><b class="num">4</b><span>Une carte par collection, cochée. Sa ligne grise donne le nombre de variables et les modes.</span></li>
       <li><b class="num">5</b><span>Un constat propre à une collection se compte sur sa carte, de la couleur de son type.</span></li>
-      <li><b class="num">6</b><span>Une library citée par le fichier n'a pas de case. Ses variables ne partent pas : les tokens qui les citent reçoivent leur valeur (D2).</span></li>
-      <li><b class="num">7</b><span>Le pied dit combien de variables partent, et ce qui change depuis la dernière publication. Le nom du repository ouvre la configuration, à la place de la pastille de connexion.</span></li>
+      <li><b class="num">6</b><span>Une collection décochée garde son choix d'une ouverture à l'autre (Q4).</span></li>
+      <li><b class="num">7</b><span>Une library citée par le fichier a sa carte, cochable comme une collection (Q7).</span></li>
+      <li><b class="num">8</b><span>Le pied de publication, fixe : ce qui part, la destination, le bouton. La destination ouvre la configuration.</span></li>
+    </ol>
+  </div>
+  <div class="colonne">
+    <h3>Changements dépliés</h3>
+    <div class="cadre" id="t-changements"></div>
+    <ol class="legende">
+      <li><b class="num">9</b><span>La bande d'Architect, avec son nombre. Elle suit les cases : décocher une collection ajoute ses variables aux retirées.</span></li>
+      <li><b class="num">10</b><span>Une ligne par variable : le chemin gris, le nom en clair, l'ancienne valeur puis la nouvelle. Un mode est nommé quand la valeur change dans ce mode seul.</span></li>
+      <li><b class="num">11</b><span>Au-delà de cinq lignes, un lien déplie le reste. Sans publication précédente lisible, la bande n'apparaît pas.</span></li>
     </ol>
   </div>
   <div class="colonne">
     <h3>Une collection dépliée</h3>
     <div class="cadre" id="t-depliee"></div>
     <ol class="legende">
-      <li><b class="num">8</b><span>Le chevron déplie la carte. La case de la collection passe à moitié cochée quand une partie est décochée.</span></li>
-      <li><b class="num">9</b><span>Les groupes du premier niveau, chacun avec sa case et son nombre de variables.</span></li>
-      <li><b class="num">10</b><span>Les modes. Le mode par défaut garde sa case cochée et grisée : il porte la valeur de chaque token.</span></li>
-      <li><b class="num">11</b><span>Décocher un groupe que d'autres variables citent : la carte dit ce que ces variables deviennent. Rien ne casse dans le fichier publié.</span></li>
+      <li><b class="num">12</b><span>Le chevron déplie la carte. La case de la collection passe à moitié cochée quand une partie est décochée.</span></li>
+      <li><b class="num">13</b><span>Les dossiers du premier niveau, chacun avec sa case et son nombre de variables (Q3).</span></li>
+      <li><b class="num">14</b><span>Les modes. Le mode par défaut garde sa case cochée et grisée : il porte la valeur de chaque token.</span></li>
+      <li><b class="num">15</b><span>Décocher un dossier que d'autres variables emploient : la carte dit que ces variables gardent leur valeur.</span></li>
     </ol>
   </div>
   <div class="colonne">
     <h3>Après la publication</h3>
     <div class="cadre" id="t-publie"></div>
     <ol class="legende">
-      <li><b class="num">12</b><span>Le pied garde sa place et porte le résultat : la pull request, avec le lien pour l'ouvrir. Sans repository, le bouton devient « Télécharger » et le pied nomme le fichier.</span></li>
+      <li><b class="num">16</b><span>Le pied porte le résultat en une ligne verte, et un bouton ouvre la pull request. Une case changée rend le bouton Publier.</span></li>
+    </ol>
+  </div>
+  <div class="colonne">
+    <h3>Sans repository configuré</h3>
+    <div class="cadre" id="t-local"></div>
+    <ol class="legende">
+      <li><b class="num">17</b><span>La destination devient le fichier téléchargé, et le bouton « Télécharger ».</span></li>
     </ol>
   </div>
 </div>
 
 <h2>3. Mode Composant proposé</h2>
-<p>Le mode Composant prend la même barre, la même alerte et le même pied. L'analyse part quand le designer sélectionne un composant.</p>
+<p>Le designer sélectionne un composant ou un component set dans Figma. L'analyse se lance seule, sans clic. La barre, l'alerte et le pied sont ceux du mode Tokens.</p>
 <div class="colonnes">
   <div class="colonne">
-    <h3>Aucun composant sélectionné</h3>
+    <h3>Aucune sélection</h3>
     <div class="cadre" id="c-vide"></div>
     <ol class="legende">
-      <li><b class="num">1</b><span>L'état vide d'Architect. Le pied n'a pas de bouton tant qu'il n'y a rien à publier.</span></li>
+      <li><b class="num">1</b><span>Le plugin s'ouvre en Tokens quand rien n'est sélectionné. En Composant sans sélection, l'écran dit quoi sélectionner. Il n'a pas de pied.</span></li>
+    </ol>
+  </div>
+  <div class="colonne">
+    <h3>Analyse en cours</h3>
+    <div class="cadre" id="c-cours"></div>
+    <ol class="legende">
+      <li><b class="num">2</b><span>Dès la sélection, le composant est nommé et une barre de progression avance. Une autre sélection arrête l'analyse et en lance une nouvelle.</span></li>
+      <li><b class="num">3</b><span>Le bouton Publier attend la fin de l'analyse.</span></li>
     </ol>
   </div>
   <div class="colonne">
     <h3>Composant analysé</h3>
     <div class="cadre" id="c-analyse"></div>
     <ol class="legende">
-      <li><b class="num">2</b><span>Le nom du composant et son détail, comme aujourd'hui dans la carte.</span></li>
-      <li><b class="num">3</b><span>Les constats du compte rendu prennent l'alerte du socle. Leurs sections restent celles d'aujourd'hui.</span></li>
-      <li><b class="num">4</b><span>Le pied nomme le fichier écrit et le repository. Le bouton « Analyser le composant » disparaît.</span></li>
+      <li><b class="num">4</b><span>Actualiser relance l'analyse après une modification du composant dans Figma.</span></li>
+      <li><b class="num">5</b><span>Les constats prennent l'alerte du socle, dans les sections d'aujourd'hui.</span></li>
+      <li><b class="num">6</b><span>Le même pied : le fichier du contrat, la destination, Publier.</span></li>
     </ol>
   </div>
 </div>
@@ -134,15 +161,15 @@
 <table>
   <thead><tr><th>Moment</th><th>Aujourd'hui</th><th>Proposé, dans les deux modes</th></tr></thead>
   <tbody>
-    <tr><td>Ouverture</td><td>Une page, deux cartes, aucune lecture</td><td>Composant si la sélection porte un composant, Tokens sinon, comme Architect. Le mode affiché lit tout de suite</td></tr>
-    <tr><td>Analyse</td><td>Un bouton par carte</td><td>Tokens : à l'ouverture, puis par Actualiser. Composant : à chaque sélection d'un composant, puis par Actualiser</td></tr>
-    <tr><td>Choix des collections</td><td>Aucun : tout part</td><td>Rangé à chaque case cochée, sans bouton. Voir la question Q4 pour l'endroit</td></tr>
+    <tr><td>Ouverture</td><td>Une page, deux cartes, aucune lecture</td><td>Composant si la sélection porte un composant ou un component set, Tokens sinon, comme Architect. Le mode affiché lit tout de suite</td></tr>
+    <tr><td>Analyse</td><td>Un bouton par carte</td><td>Tokens : à l'ouverture, puis par Actualiser. Composant : à chaque sélection d'un composant ou d'un component set, puis par Actualiser</td></tr>
+    <tr><td>Choix des collections</td><td>Aucun : tout part</td><td>Rangé à chaque case cochée, sans bouton (Q4)</td></tr>
     <tr><td>Changement de sélection</td><td>La carte du composant suit</td><td>Le mode ne change pas. En Composant, la nouvelle sélection relance l'analyse</td></tr>
-    <tr><td>Changement d'une variable dans Figma</td><td>Rien</td><td>Rien : Figma n'envoie aucun signal. Le designer clique Actualiser. La publication relit le fichier avant d'écrire</td></tr>
+    <tr><td>Changement d'une variable dans Figma</td><td>Rien</td><td>Figma n'envoie aucun signal. Le designer clique Actualiser. La publication relit le fichier avant d'écrire</td></tr>
     <tr><td>Pendant une publication</td><td>L'autre carte est inerte</td><td>La bascule reste active. Le bouton du pied se grise et dit « Publication… »</td></tr>
-    <tr><td>Destination</td><td>Pastille « connecté » sous le titre</td><td>Le nom du repository dans la phrase du pied. Un clic ouvre la configuration</td></tr>
+    <tr><td>Destination</td><td>Pastille « connecté » sous le titre</td><td>Dans le pied, à gauche du bouton. Un clic ouvre la configuration</td></tr>
     <tr><td>« Gérer les tokens » désactivé</td><td>La carte des tokens disparaît</td><td>La bascule disparaît et l'Exporter reste en Composant</td></tr>
-    <tr><td>Durée et version du schéma</td><td>Pied de page dépliable</td><td>Inchangées, dans la ligne grise sous le pied d'action</td></tr>
+    <tr><td>Durée et version du schéma</td><td>Pied de page dépliable</td><td>Dans la configuration : le pied ne porte que la publication</td></tr>
   </tbody>
 </table>
 
@@ -152,8 +179,8 @@
   <thead><tr><th>Fonction</th><th>Qui la propose</th><th>Choix</th><th>Raison</th></tr></thead>
   <tbody>
     <tr><td>Choix des collections et des modes</td><td>Figma, Supernova, Tokens Studio, GitFig, Token Spark</td><td>Retenue</td><td>La demande du consommateur (D1)</td></tr>
-    <tr><td>Choix des groupes</td><td>Tokens Studio, GitFig</td><td>Retenue, premier niveau</td><td>La carte dépliée de la demande ; la liste d'exclusion du développeur dira s'il faut plus (Q3)</td></tr>
-    <tr><td>Ce qui change avant l'envoi</td><td>Tokens Studio, VarVar, GitFig, Token Spark</td><td>Retenue, en nombres</td><td>Le plugin lit déjà le fichier du repository. Le designer voit qu'un export ne change rien, ou combien il change (Q5)</td></tr>
+    <tr><td>Choix des dossiers</td><td>Tokens Studio, GitFig</td><td>Retenue, premier niveau</td><td>La carte dépliée de la demande ; la liste d'exclusion du développeur dira s'il faut plus (Q3)</td></tr>
+    <tr><td>Ce qui change avant l'envoi</td><td>Tokens Studio, VarVar, GitFig, Token Spark</td><td>Retenue, en liste</td><td>Le plugin lit déjà le fichier du repository. Le designer voit chaque valeur qui change avant de publier</td></tr>
     <tr><td>Pull request, jamais d'écriture directe</td><td>Token Spark, Sync to GitHub, GitFig, TokensBruecke</td><td>Déjà là</td><td>L'Exporter ouvre une demande de fusion et ne fusionne jamais</td></tr>
     <tr><td>Accès et réglages mémorisés</td><td>Tokens Studio, Token Spark, Sync to GitHub, GitFig</td><td>Déjà là, plus le choix des collections</td><td>La configuration garde déjà le repository et le jeton</td></tr>
     <tr><td>Types que la sortie ignore</td><td>Sync to GitHub, Supernova</td><td>Sans objet</td><td>Le format publie les quatre types de variables de Figma</td></tr>
@@ -162,7 +189,7 @@
     <tr><td>Onglet du JSON publié</td><td>Tokens Studio</td><td>Écartée</td><td>Un texte technique pour un designer débutant ; la pull request le montre au développeur</td></tr>
     <tr><td>Message de commit à saisir</td><td>Tokens Studio</td><td>Écartée</td><td>Le plugin écrit le message de la demande de fusion</td></tr>
     <tr><td>Historique et Annuler</td><td>GitFig</td><td>Écartée</td><td>La demande de fusion se ferme sans rien écrire sur la branche</td></tr>
-    <tr><td>Profils partagés dans le fichier Figma</td><td>TokensBruecke</td><td>Écartée</td><td>L'Exporter ne modifie jamais le document hors de la création des règles d'usage ; Q4 propose le repository comme lieu partagé</td></tr>
+    <tr><td>Profils partagés dans le fichier Figma</td><td>TokensBruecke</td><td>En question</td><td>Q4, option (c)</td></tr>
     <tr><td>Statut de la CI dans le plugin</td><td>Sync to GitHub</td><td>Écartée pour ce lot</td><td>Une autre piste : elle demande de lire les pipelines de deux forges</td></tr>
   </tbody>
 </table>
@@ -173,10 +200,11 @@
   <tbody>
     <tr><td>Bascule Tokens | Composant</td><td><code>plugin-architect/src/ui/barre.ts</code></td><td>Un composant du socle, employé par les deux plugins (lot 1)</td></tr>
     <tr><td>Carte cochable dépliable</td><td>Classes <code>.carte</code>, <code>.tete</code>, <code>.case</code>, <code>.pile</code>, <code>.droite</code> d'Architect</td><td>Un composant du socle, avec l'état à moitié coché et les rangées <code>.rang</code></td></tr>
-    <tr><td>Pied d'action</td><td><code>.corrections-pied</code> d'Architect</td><td>Un composant du socle : phrase, action secondaire, bouton principal, résultat avec lien</td></tr>
+    <tr><td>Bande de section</td><td><code>.bande-element</code> d'Architect</td><td>Un composant du socle, pour les changements de l'Exporter</td></tr>
+    <tr><td>Pied de publication</td><td><code>.corrections-pied</code> d'Architect, défilant</td><td>Un composant du socle, fixe : ce qui part, destination, bouton, résultat. Architect pourra le prendre pour Appliquer</td></tr>
     <tr><td>Alerte</td><td>Socle, sans l'Exporter</td><td>L'Exporter passe ses constats à <code>creerAlerte</code></td></tr>
     <tr><td>État vide</td><td><code>.vc-vide</code> d'Architect</td><td>Un composant du socle</td></tr>
-    <tr><td>Ligne grise du bas</td><td><code>.vc-pied</code> d'Architect, <code>.app-footer</code> de l'Exporter</td><td>Une seule forme du socle</td></tr>
+    <tr><td>Barre de progression</td><td><code>.progression-analyse</code> d'Architect, un <code>progress</code> peu visible sur fond sombre</td><td>Un composant du socle, dessiné comme dans la maquette, pour les deux plugins</td></tr>
   </tbody>
 </table>
 
@@ -184,15 +212,27 @@
 <table>
   <thead><tr><th>N°</th><th>Question</th><th>Proposition</th><th>État</th></tr></thead>
   <tbody>
-    <tr><td>D-a</td><td>Bascule, cartes cochées par collection, choix rangé sans bouton, bouton d'export en bas, lecture à l'ouverture</td><td>Demandés par le mainteneur</td><td><span class="etat decide">Décidé</span></td></tr>
-    <tr><td>Q1</td><td>La largeur de la fenêtre. (a) 380 px pour les deux modes, comme aujourd'hui. (b) 500 px, la largeur du mode Composant d'Architect</td><td>(a). Les cartes tiennent à 380 px, et la phrase du pied tient en deux lignes</td><td><span class="etat ouvert">Ouvert</span></td></tr>
-    <tr><td>Q2</td><td>Le thème sombre forcé, comme Architect (Q3 du dossier)</td><td>Oui : la maquette est dessinée en sombre</td><td><span class="etat ouvert">Ouvert</span></td></tr>
-    <tr><td>Q3</td><td>Ce que le designer décoche dans une carte dépliée. (a) Les groupes du premier niveau et les modes. (b) Tout l'arbre des groupes. (c) Les modes seuls</td><td>(a). (b) attend la liste d'exclusion du développeur</td><td><span class="etat ouvert">Ouvert</span></td></tr>
-    <tr><td>Q4</td><td>L'endroit où le choix est rangé. (a) Sur le poste, par repository (D1). (b) Dans le fichier Figma. (c) Dans <code>tokens.json</code> du repository, par <code>com.ucm.selection</code>, relu à l'ouverture ; le poste garde le choix tant qu'il n'est pas publié</td><td>(c). Deux designers retrouvent le même choix, et l'Exporter n'écrit pas dans le fichier Figma. (b) enfreint cette règle</td><td><span class="etat ouvert">Ouvert</span></td></tr>
-    <tr><td>Q5</td><td>Ce qui change depuis la dernière publication. (a) Des nombres dans le pied. (b) Les nombres, plus une carte dépliable qui liste les chemins. (c) Rien</td><td>(a) d'abord. (b) si la recette montre que le designer veut la liste</td><td><span class="etat ouvert">Ouvert</span></td></tr>
-    <tr><td>Q6</td><td>L'analyse du composant. (a) À chaque sélection d'un composant. (b) Par un bouton Analyser, comme le mode Composant d'Architect</td><td>(a), avec la même règle que la lecture des tokens à l'ouverture. Une nouvelle sélection arrête l'analyse en cours</td><td><span class="etat ouvert">Ouvert</span></td></tr>
-    <tr><td>Q7</td><td>Une library citée. (a) Une carte sans case : les tokens reçoivent ses valeurs. (b) Une carte cochable qui publie aussi ses variables</td><td>(a). Le consommateur ne veut pas de primitives dans son fichier ; (b) pourra venir avec un autre client</td><td><span class="etat ouvert">Ouvert</span></td></tr>
-    <tr><td>Q8</td><td>La bascule et la règle des onglets (Q1 du dossier) : la bascule change la fenêtre entière, un choix segmenté ne devrait changer que l'affichage d'une vue</td><td>Garder la bascule d'Architect et écrire l'exception dans la règle des onglets</td><td><span class="etat ouvert">Ouvert</span></td></tr>
+    <tr><td>D-a</td><td>Bascule, cartes cochées par collection, choix rangé sans bouton, pied de publication fixe, lecture à l'ouverture. Textes d'interface rédigés par Codex</td><td>Demandés par le mainteneur</td><td><span class="etat decide">Décidé</span></td></tr>
+    <tr><td>Q1</td><td>La largeur de la fenêtre</td><td>400 px pour les deux modes</td><td><span class="etat decide">Décidé</span></td></tr>
+    <tr><td>Q2</td><td>Le thème sombre forcé, comme Architect</td><td>Oui</td><td><span class="etat decide">Décidé</span></td></tr>
+    <tr><td>Q3</td><td>
+      <p>Une collection range ses variables en dossiers : dans theme, <code>background/surface</code>, <code>chart/line/primary</code>. Quand le designer déplie la carte, jusqu'où descend-il pour décocher ?</p>
+      <p>(a) Les dossiers du premier niveau (background, chart) et les modes. (b) Aussi les dossiers plus profonds (chart/line, chart/bar), en arbre dépliable. (c) Les modes seuls : une collection part entière ou pas du tout.</p></td>
+      <td>(a). La carte reste courte. (b) si la liste d'exclusion du développeur cite des dossiers profonds</td><td><span class="etat ouvert">Ouvert</span></td></tr>
+    <tr><td>Q4</td><td>
+      <p>Où ranger le choix des cases, pour le retrouver à l'ouverture suivante ? Le repository intermédiaire du consommateur traite <code>tokens.json</code> puis le supprime : le fichier publié ne peut pas servir seul.</p>
+      <p>(a) Sur le poste, par repository : marche toujours, mais un collègue ou un autre poste repart de tout coché. (b) (a), puis <code>com.ucm.selection</code> du <code>tokens.json</code> du repository quand le poste n'a rien et que le fichier existe. (c) (b), plus une copie dans le fichier Figma, lue par tous ses designers ; l'Exporter écrirait alors dans le document, ce qu'il ne fait aujourd'hui que pour les règles d'usage, et un essai dans Figma doit dire si l'écriture crée une modification du fichier.</p></td>
+      <td>(b) d'abord : deux sources de secours, sans écriture dans Figma. (c) si l'essai montre que l'écriture reste invisible pour le designer</td><td><span class="etat ouvert">Ouvert</span></td></tr>
+    <tr><td>Q5</td><td>Ce qui change depuis la dernière publication</td><td>La liste dépliable de l'écran « Changements dépliés », sous la bande d'Architect</td><td><span class="etat decide">Décidé</span></td></tr>
+    <tr><td>Q6</td><td>Le lancement de l'analyse du composant</td><td>Seule, dès qu'un composant ou un component set est sélectionné. Sans sélection, l'écran vide dit quoi sélectionner</td><td><span class="etat decide">Décidé</span></td></tr>
+    <tr><td>Q7</td><td>
+      <p>Un fichier emploie souvent les variables d'une library : ses primitives, par exemple. Un projet UCM veut ces primitives dans <code>tokens.json</code>, avec des tokens qui les citent. Le consommateur actuel ne les veut pas, et attend des valeurs finales.</p>
+      <p>(a) La library a une carte cochable, comme une collection. Cochée, ses variables citées partent dans leur collection et les tokens les citent. Décochée, les tokens reçoivent leurs valeurs (D2). (b) Un réglage du repository dans la configuration. (c) Le choix suit le périmètre : Full UCM publie la library, agnostique donne les valeurs.</p></td>
+      <td>(a). Le même geste que pour une collection, et chaque repository garde son choix (Q4). Le plugin publie seulement les variables citées : lire toute une library demande d'importer chaque variable</td><td><span class="etat ouvert">Ouvert</span></td></tr>
+    <tr><td>Q8</td><td>
+      <p>Une règle du dépôt sépare deux dessins. Des onglets passent d'une vue à une autre. Un choix segmenté, deux boutons collés comme Soft | Vivid dans Palettes, change seulement l'affichage d'une même vue. La bascule Tokens | Composant d'Architect a le dessin d'un choix segmenté, mais elle change de vue.</p>
+      <p>(a) Garder le dessin d'Architect et écrire cette exception dans la règle. (b) Dessiner la bascule en onglets, dans les deux plugins.</p></td>
+      <td>(a). Tu as demandé la bascule d'Architect, et les deux plugins gardent le même dessin</td><td><span class="etat ouvert">Ouvert</span></td></tr>
   </tbody>
 </table>
 </main>
@@ -212,45 +252,67 @@ const STYLES = `
 
 /** Les ajouts du mode proposé, dans les rôles de la feuille d'Architect. */
 const STYLES_PROPOSES = `
-  .application { height: auto; min-height: 100vh; }
+  .application { height: 100vh; }
   .barre { height: 44px; padding: 0 16px; }
-  .vc-corps { overflow: visible; }
+  .vc { min-height: 0; }
+  .vc-corps { overflow: auto; }
   .page-ex { display: grid; gap: var(--espace-controle); padding: var(--espace-bloc) var(--espace-page) var(--espace-page); }
-  .page-ex .lu { color: var(--texte-second); }
   .tete-bouton .nom { font-weight: 600; }
+  .tete-bouton .nature { margin-left: 6px; color: var(--texte-second); font-weight: 400; }
   .carte.ecartee .nom, .carte.ecartee .meta { color: var(--texte-second); }
   .noms-corps .sous { margin: var(--espace-controle) 0 var(--espace-serre); color: var(--texte-second); font-size: 11px; }
   .rang .compte { margin-left: 6px; color: var(--texte-second); }
   .rang .case:disabled { opacity: .55; }
   .noms-corps .alerte { margin-top: var(--espace-controle); }
-  .corrections-pied { flex-wrap: wrap; }
-  .corrections-resume .depot { color: var(--texte-marque); font-weight: 600; text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; }
-  .corrections-resume .ecart { display: block; }
-  .vc-pied { justify-content: flex-start; }
+  .bande-element .signe-24 { font-weight: 700; }
+
+  /* Les changements depuis la dernière publication. */
+  .chg { display: grid; gap: 2px; padding: 0 2px; }
+  .chg-titre { display: flex; gap: 6px; margin: var(--espace-controle) 0 2px; font-weight: 600; }
+  .chg-titre .nombre { color: var(--texte-second); font-weight: 400; }
+  .chg-ligne { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 26px; border-bottom: 1px solid var(--filet); }
+  .chg-chemin { overflow: hidden; color: var(--texte-second); font-family: var(--police-code); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+  .chg-chemin b { color: var(--texte); font-weight: 600; }
+  .chg-mode { margin-left: 6px; padding: 0 5px; border-radius: 3px; background: var(--fond-note); color: var(--texte-second); font-family: inherit; font-size: 10px; }
+  .chg-valeurs { display: inline-flex; align-items: center; gap: 5px; font-family: var(--police-code); font-size: 11px; white-space: nowrap; }
+  .chg-valeurs .avant { color: var(--texte-second); text-decoration: line-through; }
+  .chg-valeurs .fleche { color: var(--texte-second); }
+  .pastille-couleur { display: inline-block; width: 11px; height: 11px; border-radius: 3px; border: 1px solid color-mix(in srgb, var(--texte) 22%, transparent); }
+  .chg .btn-texte { justify-self: start; margin-top: 4px; }
+
+  /* Le pied de publication : fixe, sur le fond des blocs. */
+  .pied-publication { display: grid; flex: none; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px;
+    padding: 12px 16px; border-top: 1px solid var(--bordure); background: var(--fond-bloc); }
+  .pub-quoi { font-size: 13px; font-weight: 600; }
+  .pub-quoi.tenu { display: inline-flex; align-items: center; gap: 6px; color: var(--texte-succes); }
+  .pub-depot { display: inline-flex; grid-column: 1; align-items: center; justify-self: start; gap: 5px; padding: 0; border: 0; background: none;
+    color: var(--texte-second); cursor: pointer; font: inherit; font-size: 11px; }
+  .pub-depot:hover { color: var(--texte); text-decoration: underline; }
+  .pied-publication .btn { grid-column: 2; grid-row: 1 / span 2; min-width: 104px; height: 32px; justify-content: center; }
+
   .sujet { display: grid; gap: 2px; }
   .sujet .nom-composant { font-size: 15px; font-weight: 600; }
-  .vc-vide { min-height: 360px; place-items: center; text-align: center; }
+  .progression { display: grid; gap: 6px; margin-top: 8px; }
+  .jauge { height: 4px; overflow: hidden; border-radius: 2px; background: var(--fond-note); }
+  .jauge > span { display: block; height: 100%; border-radius: 2px; background: var(--texte-marque); }
+  .pied-publication[data-repere]::after, .vc-vide[data-repere]::after { top: 4px; right: 4px; }
+  .vc-vide { min-height: 100%; place-items: center; padding: 0 40px; text-align: center; }
   .vc-vide svg { margin: 0 auto 8px; display: block; }
 `;
 
-/** Un écran dans un iframe ; `cible` recadre, `surPret` modifie le document une fois chargé. */
-function ecran(plugin, corps, hote, { surPret, cible, hauteur, ajout = '' } = {}) {
+/** Un écran dans un iframe ; `surPret` modifie le document une fois chargé, `voir` fait défiler le corps jusqu'à un élément. */
+function ecran(plugin, corps, hote, { surPret, hauteur, ajout = '', propose = plugin === 'architect', voir } = {}) {
   const iframe = document.createElement('iframe');
-  iframe.style.height = `${hauteur ?? 640}px`;
-  const feuille = `galerie/${plugin}.css`;
-  const ajouts = plugin === 'architect' && !cible ? STYLES_PROPOSES : '';
-  iframe.srcdoc = `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="${feuille}">
-    <style>${ajout}${STYLES}${ajouts}</style></head><body>${corps}</body></html>`;
+  iframe.style.height = `${hauteur ?? 600}px`;
+  iframe.srcdoc = `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="galerie/${plugin}.css">
+    <style>${ajout}${STYLES}${propose ? STYLES_PROPOSES : ''}</style></head><body>${corps}</body></html>`;
   iframe.addEventListener('load', () => {
     const doc = iframe.contentDocument;
     doc.querySelectorAll('[data-indetermine]').forEach((caseACocher) => { caseACocher.indeterminate = true; });
     if (surPret) surPret(doc);
-    if (cible) {
-      const fenetre = iframe.contentWindow;
-      const boite = doc.querySelector(cible).getBoundingClientRect();
-      fenetre.scrollTo(0, boite.top + fenetre.scrollY - 14);
-    } else if (!hauteur) {
-      iframe.style.height = `${Math.max(500, doc.documentElement.scrollHeight)}px`;
+    if (voir) {
+      const corpsDefilant = doc.querySelector('.vc-corps');
+      corpsDefilant.scrollTop += doc.querySelector(voir).getBoundingClientRect().top - corpsDefilant.getBoundingClientRect().top - 12;
     }
   }, { once: true });
   document.getElementById(hote).append(iframe);
@@ -266,7 +328,11 @@ const LOSANGE = extraire(VIDE, 'vc-vide');
 const ICONE = {
   corriger: '<span class="ico ton-corriger" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M6 .6l5.6 10.4H.4z" fill="currentColor"/><path d="M6 4.2v3.3" stroke-width="1.4" style="stroke:var(--texte-sur-ton);fill:none"/><circle cx="6" cy="9.1" r=".8" style="fill:var(--texte-sur-ton)"/></svg></span>',
   info: '<span class="ico ton-info" aria-hidden="true"><svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="5.6" fill="currentColor"/><path d="M6 5.2v3.6" stroke-width="1.5" style="stroke:var(--texte-sur-ton);fill:none"/><circle cx="6" cy="3.4" r=".85" style="fill:var(--texte-sur-ton)"/></svg></span>',
+  tenu: '<span class="ico ton-tenu" aria-hidden="true"><svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="5.6" fill="currentColor"/><path d="M3.4 6.1l1.8 1.8 3.5-3.7" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--texte-sur-ton);fill:none"/></svg></span>',
 };
+const DEPOT = '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12.5V3a1 1 0 0 1 1-1h8v9.5h-7.5a1.5 1.5 0 0 0 0 3H12.5"/></svg>';
+const FICHIER = '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 1.5h5l3 3v10H4z M9 1.5v3h3"/></svg>';
+const EXTERNE = '<svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h4v4M13 3 7.5 8.5M11 9.5V13H3V5h3.5"/></svg>';
 
 /* ---------- Aujourd'hui ---------- */
 ecran('exporter', G.exporter['composant-pret'].corps, 'ex-composant', {
@@ -282,7 +348,7 @@ ecran('exporter', G.exporter['tokens-sans-profil'].corps, 'ex-tokens', {
   const morceaux = [cartes[1].previousElementSibling, cartes[1], cartes[2], source.querySelector('.corrections-pied')];
   const corps = `<div class="liste" style="padding:16px">${morceaux.map((noeud) => noeud.outerHTML).join('')}</div>`;
   ecran('architect', corps, 'ar-constats', {
-    hauteur: 300,
+    hauteur: 300, propose: false,
     surPret: (doc) => {
       doc.querySelectorAll('.liste > .carte')[0].dataset.repere = '3';
       const pied = doc.querySelector('.corrections-pied');
@@ -295,138 +361,164 @@ ecran('exporter', G.exporter['tokens-sans-profil'].corps, 'ex-tokens', {
 }
 
 /* ---------- Pièces des écrans proposés ---------- */
-function barre(mode, { actualiser = true, repere } = {}) {
+const attribut = (repere) => (repere ? ` data-repere="${repere}"` : '');
+
+function barre(mode, { actualiser = true, repere, repereActualiser } = {}) {
   const presse = (m) => (m === mode ? 'true' : 'false');
   return `<header class="barre">
-    <div class="bascule" role="group" aria-label="Mode"${repere ? ` data-repere="${repere}"` : ''}>
+    <div class="bascule" role="group" aria-label="Mode"${attribut(repere)}>
       <button type="button" class="bascule-choix" aria-pressed="${presse('tokens')}">Tokens</button>
       <button type="button" class="bascule-choix" aria-pressed="${presse('composant')}">Composant</button>
     </div>
     <div class="barre-lecture">
-      ${actualiser ? '<button type="button" class="bouton-discret">Actualiser</button>' : ''}
+      ${actualiser ? `<button type="button" class="bouton-discret"${attribut(repereActualiser)}>Actualiser</button>` : ''}
       <button type="button" class="icon-button" aria-label="Configuration" title="Ouvrir la configuration">${ENGRENAGE}</button>
     </div>
   </header>`;
 }
 
-function carte({ nom, meta, coche = true, moitie = false, ecartee = false, droite = '', ouverte = false, corps = '', repere, repereTete }) {
-  const etat = coche ? ' checked' : '';
-  const indetermine = moitie ? ' data-indetermine' : '';
+function carte({ nom, nature = '', meta, coche = true, moitie = false, ecartee = false, droite = '', ouverte = false, corps = '', repere, repereTete }) {
   // La feuille tourne le chevron selon `aria-expanded` : à droite fermé, en bas ouvert.
-  const chevron = CHEVRON;
-  return `<div class="carte${ecartee ? ' ecartee' : ''}"${repere ? ` data-repere="${repere}"` : ''}>
-    <div class="tete"${repereTete ? ` data-repere="${repereTete}"` : ''}>
-      <input type="checkbox" class="case" aria-label="Exporter ${nom}"${etat}${indetermine}>
+  return `<div class="carte${ecartee ? ' ecartee' : ''}"${attribut(repere)}>
+    <div class="tete"${attribut(repereTete)}>
+      <input type="checkbox" class="case" aria-label="Exporter ${nom}"${coche ? ' checked' : ''}${moitie ? ' data-indetermine' : ''}>
       <button class="tete-bouton" type="button" aria-expanded="${ouverte}">
-        <div class="pile"><span class="nom">${nom}</span><span class="meta">${meta}</span></div>
-        <span class="droite">${droite}${chevron}</span>
+        <div class="pile"><span class="nom">${nom}${nature ? `<span class="nature">${nature}</span>` : ''}</span><span class="meta">${meta}</span></div>
+        <span class="droite">${droite}${CHEVRON}</span>
       </button>
     </div>${corps}
   </div>`;
 }
 
-function bibliotheque({ nom, meta, repere }) {
-  return `<div class="carte"${repere ? ` data-repere="${repere}"` : ''}>
-    <div class="tete sans-coche">
-      <div class="tete-bouton"><div class="pile"><span class="nom">${nom}</span><span class="meta">${meta}</span></div></div>
-    </div>
-  </div>`;
-}
-
 function alerte(type, titre, texte, repere) {
-  return `<div class="alerte ton-${type}" role="status"${repere ? ` data-repere="${repere}"` : ''}>${ICONE[type]}
+  return `<div class="alerte ton-${type}" role="status"${attribut(repere)}>${ICONE[type]}
     <div class="alerte-corps"><p class="alerte-titre">${titre}</p>${texte ? `<p>${texte}</p>` : ''}</div></div>`;
 }
 
-function pied({ phrase, bouton, secondaire = '', repere, desactive = false }) {
-  return `<div class="corrections-pied"${repere ? ` data-repere="${repere}"` : ''}>
-    <span class="corrections-resume">${phrase}</span>${secondaire}
-    ${bouton ? `<button type="button" class="btn btn-primary"${desactive ? ' disabled' : ''}><span>${bouton}</span></button>` : ''}
+/** Le pied de publication : ce qui part ou le résultat, la destination, le bouton. */
+function piedPublication({ quoi, tenu = false, depot = 'design-system-v3', icone = DEPOT, bouton = 'Publier', variante = 'primary', desactive = false, repere }) {
+  return `<div class="pied-publication"${attribut(repere)}>
+    <span class="pub-quoi${tenu ? ' tenu' : ''}">${tenu ? ICONE.tenu : ''}${quoi}</span>
+    <button type="button" class="pub-depot" title="Ouvrir la configuration">${icone}${depot}</button>
+    <button type="button" class="btn btn-${variante}"${desactive ? ' disabled' : ''}><span>${bouton}</span></button>
   </div>`;
 }
 
-const ligneGrise = (texte) => `<div class="vc-pied"><span>${texte}</span></div>`;
-
-function application(mode, contenu, { barreOptions, gris } = {}) {
+function application(mode, contenu, { barreOptions, pied = '' } = {}) {
   return `<main class="application">${barre(mode, barreOptions)}
-    <div class="vc"><div class="vc-corps">${contenu}</div>${ligneGrise(gris)}</div></main>`;
+    <div class="vc"><div class="vc-corps">${contenu}</div>${pied}</div></main>`;
 }
 
 /* ---------- Mode Tokens ---------- */
-const LIBRARY = bibliotheque({ nom: 'Socle partagé', meta: '62 variables citées · leurs valeurs partent avec les tokens', repere: '6' });
-const FICHIER = alerte('corriger', 'Le fichier n’a pas de profil de couleur.', 'Choisissez sRGB ou Display P3 dans le menu File color profile, puis actualisez.', '2');
+const couleur = (hexa) => `<span class="pastille-couleur" style="background:${hexa}"></span>${hexa}`;
+const ligne = (groupes, nom, avant, apres, mode) => `<div class="chg-ligne">
+    <span class="chg-chemin">${groupes}/<b>${nom}</b>${mode ? `<span class="chg-mode">${mode}</span>` : ''}</span>
+    <span class="chg-valeurs">${avant ? `<span class="avant">${avant}</span><span class="fleche">→</span>` : ''}${apres}</span>
+  </div>`;
+
+function changements({ nombre, ouverte = false, repere, repereLignes, repereSuite }) {
+  const liste = ouverte ? `<div class="chg">
+      <div class="chg-titre">Modifiées <span class="nombre">14</span></div>
+      <div${attribut(repereLignes)}>
+        ${ligne('theme/background', 'surface', couleur('#1F2430'), couleur('#222630'), 'Dark')}
+        ${ligne('theme/text', 'muted', couleur('#6B7280'), couleur('#64748B'))}
+        ${ligne('theme/border', 'subtle', couleur('#E5E7EB'), couleur('#E2E8F0'), 'Light')}
+        ${ligne('layout/spacing', 'lg', '24', '32', 'Desktop')}
+        ${ligne('components/button', 'radius', '6', '8')}
+      </div>
+      <button type="button" class="btn-texte"${attribut(repereSuite)}>9 autres</button>
+      <div class="chg-titre">Nouvelles <span class="nombre">3</span></div>
+      ${ligne('theme/focus', 'ring', '', couleur('#3B82F6'))}
+      ${ligne('theme/focus', 'ring-offset', '', '2')}
+      ${ligne('components/badge', 'padding-x', '', '6')}
+    </div>` : '';
+  return `<div class="section-element">
+    <button type="button" class="bande-element" aria-expanded="${ouverte}"${attribut(repere)}>
+      <span class="signe signe-24 signe-informe signe-teinte-tokens">±</span>
+      <span class="titre">Changements depuis la dernière publication</span>
+      <span class="nombre">${nombre}</span>
+      ${CHEVRON}
+    </button>${liste}
+  </div>`;
+}
+
+const ALERTE_FICHIER = (repere) => alerte('corriger', 'Le fichier n’a pas de profil de couleur.', 'Choisissez sRGB ou Display P3 dans le menu File color profile, puis actualisez.', repere);
 const COMPTE_COMPONENTS = '<span class="pastille-compte ton-corriger">1</span>';
 
-function cartesTokens({ themeOuverte = false, reperes = !themeOuverte } = {}) {
+function cartesTokens({ themeOuverte = false, reperes = false } = {}) {
   const corpsTheme = themeOuverte ? `<div class="noms-corps">
-      <p class="sous">Groupes</p>
-      <div data-repere="9">
+      <p class="sous">Dossiers</p>
+      <div data-repere="13">
         ${[['background', 32], ['text', 28], ['border', 18], ['icon', 21], ['chart', 30, false], ['focus', 4], ['shadow', 18]]
           .map(([nom, n, coche = true]) => `<label class="rang"><input type="checkbox" class="case"${coche ? ' checked' : ''}><span>${nom}<span class="compte">${n}</span></span></label>`).join('')}
       </div>
       <p class="sous">Modes</p>
-      <div data-repere="10">
+      <div data-repere="14">
         <label class="rang"><input type="checkbox" class="case" checked disabled><span>Light<span class="compte">par défaut</span></span></label>
         <label class="rang"><input type="checkbox" class="case" checked><span>Dark</span></label>
       </div>
-      ${alerte('info', '6 variables de components emploient chart.', 'Elles gardent leur couleur : le fichier publié les relie aux couleurs de primitives que chart désigne.', '11')}
+      ${alerte('info', '6 variables de components emploient chart.', 'Elles gardent leur couleur.', '15')}
     </div>` : '';
+  const r = (numero) => (reperes ? numero : undefined);
   return `
     <div class="intertitre"><h2>Collections</h2></div>
-    ${carte({ nom: 'primitives', meta: '96 variables · 1 mode', repere: reperes ? '3' : undefined })}
+    ${carte({ nom: 'primitives', meta: '96 variables · 1 mode', repere: r('4') })}
     ${carte({ nom: 'brands', meta: '44 variables · Marque A, Marque B' })}
-    ${carte({ nom: 'theme', meta: themeOuverte ? '121 variables sur 151 · Light, Dark' : '151 variables · Light, Dark', moitie: themeOuverte, ouverte: themeOuverte, corps: corpsTheme, repereTete: themeOuverte ? '8' : undefined })}
+    ${carte({ nom: 'theme', meta: themeOuverte ? '121 variables sur 151 · Light, Dark' : '151 variables · Light, Dark', moitie: themeOuverte, ouverte: themeOuverte, corps: corpsTheme, repereTete: themeOuverte ? '12' : undefined })}
     ${carte({ nom: 'layout', meta: '38 variables · Mobile, Tablette, Desktop' })}
-    ${carte({ nom: 'components', meta: '83 variables · 1 mode · 1 alias sans cible', droite: COMPTE_COMPONENTS, repere: reperes ? '5' : undefined })}
-    ${carte({ nom: 'brouillons', meta: '12 variables · non publiée', coche: false, ecartee: true, repere: reperes ? '4' : undefined })}
-    <div class="intertitre"><h2>Libraries citées</h2></div>
-    ${reperes ? LIBRARY : LIBRARY.replace(' data-repere="6"', '')}`;
+    ${carte({ nom: 'components', meta: '83 variables · 1 alias sans cible', droite: COMPTE_COMPONENTS, repere: r('5') })}
+    ${carte({ nom: 'brouillons', meta: '12 variables · non publiée', coche: false, ecartee: true, repere: r('6') })}
+    <div class="intertitre"><h2>Libraries</h2></div>
+    ${carte({ nom: 'Socle partagé', nature: 'library', meta: '62 variables citées · non publiée', coche: false, ecartee: true, repere: r('7') })}`;
 }
 
-const PIED_TOKENS = (repere) => pied({
-  repere,
-  phrase: 'Publier <b>412 variables</b> de 5 collections dans <span class="depot">design-system-v3</span>.<span class="ecart">14 changent depuis la dernière publication, 3 sont nouvelles.</span>',
-  bouton: 'Publier',
-});
+ecran('architect', application('tokens', `<div class="page-ex">
+    ${ALERTE_FICHIER('2')}
+    ${changements({ nombre: 17, repere: '3' })}
+    ${cartesTokens({ reperes: true })}
+  </div>`, { barreOptions: { repere: '1' }, pied: piedPublication({ quoi: '412 variables · 5 collections', repere: '8' }) }), 't-ouverture');
 
 ecran('architect', application('tokens', `<div class="page-ex">
-    ${FICHIER}
+    ${ALERTE_FICHIER()}
+    ${changements({ nombre: 17, ouverte: true, repere: '9', repereLignes: '10', repereSuite: '11' })}
     ${cartesTokens()}
-    ${PIED_TOKENS('7')}
-  </div>`, { barreOptions: { repere: '1' }, gris: '6 collections · 424 variables · Lu à 16:01 · Schéma de contrat 15.0' }), 't-ouverture');
+  </div>`, { pied: piedPublication({ quoi: '412 variables · 5 collections' }) }), 't-changements', { voir: '.section-element' });
 
 ecran('architect', application('tokens', `<div class="page-ex">
+    ${ALERTE_FICHIER()}
+    ${changements({ nombre: 47 })}
     ${cartesTokens({ themeOuverte: true })}
-    ${pied({
-      phrase: 'Publier <b>382 variables</b> de 5 collections dans <span class="depot">design-system-v3</span>.<span class="ecart">44 changent depuis la dernière publication, 30 sont retirées.</span>',
-      bouton: 'Publier',
-    })}
-  </div>`, { gris: '6 collections · 424 variables · Lu à 16:01 · Schéma de contrat 15.0' }), 't-depliee');
+  </div>`, { pied: piedPublication({ quoi: '382 variables · 5 collections' }) }), 't-depliee', { voir: '[data-repere="12"]' });
 
 ecran('architect', application('tokens', `<div class="page-ex">
-    ${cartesTokens({ reperes: false })}
-    ${pied({
-      repere: '12',
-      phrase: 'Pull request ouverte dans <span class="depot">design-system-v3</span> pour src/tokens/tokens.json. <button type="button" class="lien-externe">Ouvrir la pull request</button>',
-      bouton: 'Publier', desactive: true,
-    })}
-  </div>`, { gris: '6 collections · 424 variables · Lu à 16:01 · Schéma de contrat 15.0' }), 't-publie');
+    ${ALERTE_FICHIER()}
+    ${cartesTokens()}
+  </div>`, { pied: piedPublication({ quoi: 'Pull request ouverte', tenu: true, bouton: `Ouvrir ${EXTERNE}`, variante: 'secondary', repere: '16' }) }), 't-publie');
+
+ecran('architect', application('tokens', `<div class="page-ex">
+    ${ALERTE_FICHIER()}
+    ${cartesTokens()}
+  </div>`, { pied: piedPublication({ quoi: '412 variables · 5 collections', depot: 'tokens.json', icone: FICHIER, bouton: 'Télécharger', repere: '17' }) }), 't-local');
 
 /* ---------- Mode Composant ---------- */
-ecran('architect', application('composant', `<div class="vc-vide" data-repere="1"><div>${LOSANGE}<p>Sélectionnez un composant</p></div></div>`,
-  { barreOptions: { actualiser: false }, gris: 'Schéma de contrat 15.0' }), 'c-vide');
+ecran('architect', application('composant', `<div class="vc-vide" data-repere="1"><div>${LOSANGE}<p>Sélectionnez un composant ou un component set dans Figma.</p></div></div>`,
+  { barreOptions: { actualiser: false } }), 'c-vide');
+
+const SUJET = '<div class="sujet"><span class="nom-composant">Button / Primary</span><span class="meta">Component set, 12 variants</span></div>';
+const PIED_COMPOSANT = (options) => piedPublication({ quoi: 'Button.contract.json', ...options });
 
 ecran('architect', application('composant', `<div class="page-ex">
-    <div class="sujet" data-repere="2"><span class="nom-composant">Button / Primary</span><span class="meta">Component set, 12 variants</span></div>
+    <div data-repere="2">${SUJET}
+      <div class="progression"><div class="jauge"><span style="width:33%"></span></div><span class="meta">Lecture des variants, 4 sur 12</span></div>
+    </div>
+  </div>`, { barreOptions: { actualiser: false }, pied: PIED_COMPOSANT({ desactive: true, repere: '3' }) }), 'c-cours');
+
+ecran('architect', application('composant', `<div class="page-ex">
+    ${SUJET}
     <div class="intertitre"><h2>Composants imbriqués et icônes</h2></div>
     ${alerte('corriger', 'Layer « Icon slot » : il contient le composant « Icon », mais le contrat ne décrit ce calque nulle part.',
-      'Placez ce calque dans le cadre en auto layout qui porte le gap et le padding, puis actualisez.', '3')}
-    ${pied({
-      repere: '4',
-      phrase: 'Publier le contrat dans <span class="depot">design-system-v3</span> : src/components/Button/Button.contract.json.',
-      bouton: 'Publier',
-    })}
-  </div>`, { gris: 'Analyse en 1,2 s · Schéma de contrat 15.0' }), 'c-analyse');
+      'Placez ce calque dans le cadre en auto layout qui porte le gap et le padding, puis actualisez.', '5')}
+  </div>`, { barreOptions: { repereActualiser: '4' }, pied: PIED_COMPOSANT({ repere: '6' }) }), 'c-analyse');
 </script>
 </body>
 </html>
