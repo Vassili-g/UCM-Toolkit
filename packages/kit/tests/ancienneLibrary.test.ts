@@ -35,6 +35,33 @@ const releve = (layers: LayerLu[], variants = 1): ReleveDeComposant => ({
 const ANCIEN_NOM = 'Boite/Info/Base/Colors/Background';
 const NOUVEAU_NOM = 'Boite/Info/Base/Color/background';
 
+test('deux liaisons homonymes gardent leur collection, ancienne ou active', () => {
+  const r = releve([calque('l', [
+    liaison('fills', ANCIEN_NOM),
+    liaison('strokes', ANCIEN_NOM, {}, { collectionCle: ACTIVE }),
+  ])]);
+  const constats = controlerLesLibrariesAnciennes(r, catalogue(actives([active('nouvelle', NOUVEAU_NOM)])));
+  assert.equal(constats.length, 1);
+  assert.equal(constats[0].faits.champ, 'fills');
+  assert.equal(constats[0].correction?.apres.cle, 'nouvelle');
+});
+
+test('une collection sans clé reste inconnue même avec un nom homonyme actif', () => {
+  const r = releve([calque('l', [liaison('fills', ANCIEN_NOM, {}, { collectionCle: undefined })])]);
+  assert.deepEqual(controlerLesLibrariesAnciennes(r, catalogue(actives([active('nouvelle', NOUVEAU_NOM)]))), []);
+});
+
+test('deux libraries actives homonymes ne départagent pas leurs variables', () => {
+  const libraries: LibrariesActives = {
+    collections: [{ cle: ACTIVE, nom: 'Components', library: 'Library A', lue: true }, { cle: 'seconde', nom: 'Components', library: 'Library B', lue: true }],
+    variables: [active('premiere', NOUVEAU_NOM), { ...active('deuxieme', NOUVEAU_NOM), collection: 'seconde' }],
+  };
+  const [constat] = controlerLesLibrariesAnciennes(releve([calque('l', [liaison('fills', ANCIEN_NOM)])]), catalogue(libraries));
+  assert.equal(constat.correction, undefined);
+  assert.equal(constat.faits.motifRemplacement, 'plusieurs-candidats');
+  assert.equal(constat.faits.library, undefined);
+});
+
 test('une variable distante d’une collection hors des libraries actives donne C86, sans correction sans candidat', () => {
   const constats = controlerLesLibrariesAnciennes(releve([calque('l', [liaison('fills', ANCIEN_NOM)])]), catalogue(actives([active('k1', 'Boite/Autre/Nom')])));
   assert.equal(constats.length, 1);
