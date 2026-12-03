@@ -11,6 +11,7 @@ import { lesJumelles, lesPrefixes, lireLeSens, modesDuTheme, type SensLu } from 
 import { controlerLesModes } from './theme.js';
 import { estLaFamilleCouleur, segmentDAxe, tailleReconnue, tokensDuComposantParEtapes, type TokenDuComposant } from './nommage.js';
 import type { ReleveDeComposant } from './releve.js';
+import { estDistante, libraryDuToken } from './remplacantDAlias.js';
 
 /** Les règles de structure qui lisent un composant : valeurs vides, contournements du thème et variables d'une library qui n'est plus activée. */
 export function controlerLaStructure(releve: ReleveDeComposant, catalogue: CatalogueDeReference): Constat[] {
@@ -410,6 +411,14 @@ function* controlerLesContournements(releve: ReleveDeComposant, catalogue: Catal
     yield;
     const id = `C63:${variable.cle}:${mode.id}:theme`;
     const constat: Constat = { id, code: 'C63', type: 'corriger', famille: 'liaisons', variants: [], layers: [], faits: { variable: variable.nom, mode: mode.nom, cible: cible.nom } };
+    // Un token distant se corrige dans le fichier de sa library : l'écriture de ce fichier ne modifie que ses variables locales.
+    if (estDistante(catalogue, variable)) {
+      constat.faits.distant = 1;
+      const library = libraryDuToken(catalogue, variable);
+      if (library) constat.faits.library = library;
+      resultats.push(constat);
+      continue;
+    }
     const modeDuTheme = modeDuThemeReconnu(partieDeMode);
     const cran = nombreDuSegment(cible.nom.split('/').at(-1) ?? '');
     const { candidats: trouves, sens } = modeDuTheme && cran !== undefined

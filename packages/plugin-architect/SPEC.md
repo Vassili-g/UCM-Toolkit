@@ -760,7 +760,9 @@ plugin ne voit pas les usages des autres fichiers, et le critère de retrait att
 
 L'alias de mode que le C63 du mode Composant propose pour un token qui vise `brands` par un segment de mode
 s'écrit comme celui du mode Tokens, dans le journal de structure : sa carte nomme le token, le mode et la
-nouvelle cible, et sa case arrive décochée.
+nouvelle cible, et sa case arrive décochée. Un token distant ne reçoit ni correction ni question, car
+l'écriture ne modifie que les variables locales. Sa carte À faire renvoie au fichier de sa library, où
+l'analyse du composant propose la correction.
 
 ## Interface
 

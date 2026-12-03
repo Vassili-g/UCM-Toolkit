@@ -244,6 +244,14 @@ test('C63 theme vise la variable de la palette dont le cran de la table est celu
   assert.equal(resultat?.correction?.apres.cle, 'theme-secondary');
 });
 
+test('C63 theme d’un token distant ne propose ni correction ni question : le fichier de sa library la propose', () => {
+  const c = themeEtBrands([variable('theme-secondary', 'secondary/solid/default', 'theme')]);
+  const distant = { ...c, variables: c.variables.map((v) => (v.cle === 'secondary' ? { ...v, distante: true as const } : v)) };
+  const resultat = contournement(distant);
+  assert.deepEqual([resultat?.correction, resultat?.question, resultat?.faits.distant], [undefined, undefined, 1]);
+  assert.equal(contournement(c)?.correction?.apres.cle, 'theme-secondary');
+});
+
 test('C63 theme pose une question sans présélection quand plusieurs rôles de la palette visent le cran', () => {
   const resultat = contournement(themeEtBrands([
     variable('a', 'secondary/solid/default', 'theme'),

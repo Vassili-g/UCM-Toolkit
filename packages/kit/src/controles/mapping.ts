@@ -74,17 +74,24 @@ export function rolesAdmisDuLayer(layer: LayerLu, champ: string, plage?: unknown
  * couleur est celle du rôle que le layer désigne, même si le dernier segment du token en nomme un autre (`…/Divider/Color/background`).
  */
 function viseLeRoleDuTheme(catalogue: CatalogueDeReference, variable: VariableDuCatalogue, role: string): boolean {
-  const valeurs = Object.values(variable.valeurs ?? {});
-  return valeurs.length > 0 && valeurs.every((depart) => {
-    let valeur: (typeof valeurs)[number] | undefined = depart;
-    for (let profondeur = 0; profondeur < PROFONDEUR_D_ALIAS && valeur && 'alias' in valeur; profondeur++) {
+  const resultats = new Map<string, boolean>();
+  function tousLesModesVisentLeRole(courante: VariableDuCatalogue, profondeur: number): boolean {
+    if (profondeur >= PROFONDEUR_D_ALIAS) return false;
+    const cle = `${courante.cle}:${profondeur}`;
+    const connu = resultats.get(cle);
+    if (connu !== undefined) return connu;
+    const valeurs = Object.values(courante.valeurs ?? {});
+    const conforme = valeurs.length > 0 && valeurs.every((valeur) => {
+      if (!('alias' in valeur)) return false;
       const cible = variableDuCatalogue(catalogue, valeur.alias);
       if (cible === 'absente') return false;
       if (collectionParCle(catalogue, cible.collection)?.role === 'theme') return variableDuThemeReconnue(cible.nom)?.split('/').at(-1) === role;
-      valeur = Object.values(cible.valeurs ?? {})[0];
-    }
-    return false;
-  });
+      return tousLesModesVisentLeRole(cible, profondeur + 1);
+    });
+    resultats.set(cle, conforme);
+    return conforme;
+  }
+  return tousLesModesVisentLeRole(variable, 0);
 }
 
 /** Les formes que Figma dessine sans chemin libre : leur remplissage est une couleur d'aplat, ou d'ornement, jamais seulement un fond. */
