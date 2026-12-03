@@ -3,9 +3,11 @@
  * plugin (`plugin-architect/tests/generateur/analyserDocument.ts`) et se passe au tirage et à la réduction comme fonction de jugement.
  *
  * Les calques sortent de `atelierDeCalques({ recherches: true, permises: ['getSharedPluginData', 'getSharedPluginDataKeys', 'loadAsync', 'on', 'off'] })` : les enfants, les parents, `findAll`, `findOne`, `findChildren` et
- * `findAllWithCriteria` viennent de l'atelier, et `'findAll' in calque` répond vrai pour un calque à enfants. Le double n'ajoute que ce
- * que le document décrit : une lecture refusée lève à la lecture du champ, `defaultVariant` rend un calque, le maître d'une instance
- * se rend par `getMainComponentAsync`, et un maître absent du document donne `null`.
+ * `findAllWithCriteria` viennent de l'atelier, et `'findAll' in calque` répond vrai pour un calque à enfants. Le double rend ce que le
+ * document décrit : une lecture refusée lève à la lecture du champ, `defaultVariant` rend un calque, le maître d'une instance
+ * se rend par `getMainComponentAsync`, et un maître absent du document donne `null`. Il le rend dans la forme de Figma
+ * (`figmaParDefaut.ts`) : chaque champ que le modèle n'écrit pas prend la valeur que Figma rend, une liaison de rayon ou de contour se
+ * lit coin par coin et côté par côté, `variantProperties` vaut `null` hors d'un jeu, et `componentPropertyDefinitions` lève sur un variant.
  *
  * Une prop du modèle qui contient une référence `{ ref: id }` (`ref` de `modele.ts`) se lit comme le ou les calques désignés, les mêmes
  * objets que `calque(id)` : `exposedInstances` s'écrit ainsi. La conversion est paresseuse, une référence peut viser un calque
@@ -17,6 +19,7 @@
 import { CLE_ARCHITECTURE_DU_FICHIER, ESPACE_ARCHITECT, texteDeLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
 
 import { atelierDeCalques, collectionFigma, enLectureSeule, portDeTest, variableFigma } from './atelierDeCalques';
+import { champsDeFigma, liaisonsDeFigma, peintureDeFigma, STYLE_DE_TEXTE } from './figmaParDefaut';
 import { estMixte } from './modele';
 import type { DocumentGenere } from './types';
 
@@ -48,6 +51,11 @@ export function doubleDuDocument(doc: DocumentGenere) {
   const construits = new Map<string, any>();
   const refusee = (id: string, champ: string) => doc.refus?.lectures?.some((x) => x.noeud === id && x.champ === champ) ?? false;
   const resoudre = (v: any): any => estMixte(v) ? mixed : estUneReference(v) ? calque(v.ref) : Array.isArray(v) ? v.map(resoudre) : !!v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, resoudre(x)])) : v;
+  /** Un calque sous un composant ou une instance, ou un composant lui-même. */
+  const dansUnComposant = (n: { type: string; parent: string | null }): boolean => {
+    for (let x: any = n; x; x = x.parent ? donnees.get(x.parent) : undefined) if (['COMPONENT', 'COMPONENT_SET', 'INSTANCE'].includes(x.type)) return true;
+    return false;
+  };
   const calque = (id: string): any => {
     const connu = construits.get(id);
     if (connu) return connu;
@@ -57,7 +65,19 @@ export function doubleDuDocument(doc: DocumentGenere) {
     const champs: Record<string, any> = { ...n.props, name: n.name };
     delete champs.segments;
     if (n.type === 'COMPONENT') delete champs.exposedInstances;
-    champs.boundVariables = avecLesPeinturesLiees(n.props);
+    champs.boundVariables = liaisonsDeFigma(n.type, avecLesPeinturesLiees(n.props));
+    for (const champ of ['fills', 'strokes']) {
+      if (Array.isArray(n.props[champ]) && !contientUneValeurFigma(n.props[champ])) champs[champ] = n.props[champ].map(peintureDeFigma);
+    }
+    for (const [cle, valeur] of Object.entries(champsDeFigma(n, dansUnComposant(n), mixed))) {
+      Object.defineProperty(champs, cle, { enumerable: true, configurable: true, get: () => (valeur && typeof valeur === 'object' ? structuredClone(valeur) : valeur) });
+    }
+    const jeuDuMaitre = (id: string | undefined) => donnees.get(donnees.get(id ?? '')?.parent ?? '')?.type === 'COMPONENT_SET';
+    if (n.type === 'COMPONENT' && !jeuDuMaitre(n.id)) champs.variantProperties = null;
+    if (n.type === 'INSTANCE' && n.main && donnees.has(n.main) && !jeuDuMaitre(n.main)) champs.variantProperties = null;
+    if (n.type === 'COMPONENT' && jeuDuMaitre(n.id)) {
+      Object.defineProperty(champs, 'componentPropertyDefinitions', { enumerable: true, configurable: true, get: () => { throw new Error('in get_componentPropertyDefinitions: Can only get component property definitions of a component set or non-variant component'); } });
+    }
     if (n.type === 'TEXT' || n.type === 'TEXT_PATH') {
       champs.getStyledTextSegments = (demandes: string[]) => (n.props.segments ?? []).map((p: any) => Object.fromEntries(['start', 'end', ...demandes].map((k) => [k, resoudre(p[k])])));
     }
@@ -90,7 +110,7 @@ export function doubleDuDocument(doc: DocumentGenere) {
     return construit;
   };
   for (const n of doc.noeuds.filter((x) => x.parent === null)) calque(n.id);
-  for (const s of doc.styles) atelier.styleDeTexte(s.id, s.name, s.props.boundVariables ?? {}, { type: s.type, ...s.props });
+  for (const s of doc.styles) atelier.styleDeTexte(s.id, s.name, s.props.boundVariables ?? {}, { ...(s.type === 'TEXT' ? STYLE_DE_TEXTE : {}), type: s.type, ...s.props });
 
   const collections = doc.collections.map((c) => ({ ...collectionFigma(c.id, c.name, [], c.variableIds, c.remote), ...c }));
   const variables = doc.variables.map((v) => ({ ...variableFigma(v.id, v.variableCollectionId, v.name, v.resolvedType, v.valuesByMode, v.remote), ...v }));
