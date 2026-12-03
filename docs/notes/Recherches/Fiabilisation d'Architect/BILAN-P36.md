@@ -81,11 +81,14 @@ C86 compare les noms avec deux équivalences seulement, `colors` et `sizes`. Le 
 
 Dans le variant Success, `ScaleWrap` et `Step` sont liés aux tokens `Info/ScaleWrap/Size/*`. Le mainteneur confirme un oubli : les tokens `Success/ScaleWrap/Size/*` existent et ne servent nulle part. Une taille commune à toutes les variantes se range à la racine du composant, sans segment de variant.
 
-- [ ] 4 C42 : `transform3d` de type `NONE`, une timeline sans piste sur le layer et un stroke `UNIFORM` sans point sont neutres. Le double de `donneesTemporelles.test.ts` prend la forme réelle de Figma.
-- [ ] 5 C86 : la comparaison des noms lit les `toleres` du vocabulaire, segment par segment et sur le premier terme d'un segment composé. Sans candidat par le nom, le seul token inutilisé du même groupe et du même type, de la valeur que le layer rend, devient une question à un candidat, sans case cochée.
-- [ ] 6 C20 : le constat nomme le remplaçant quand il est unique. En mode Tokens, dans le fichier de la library, une règle du catalogue relève les tokens de `components` qui visent `primitives` et propose la correction `alias-de-mode`, cochée quand le remplaçant est unique.
-- [ ] 7 Nouveau constat : un layer lié au token d'une autre valeur de variant, quand le token de sa propre valeur existe. La correction relie le layer à ce token, cochée si les deux tokens rendent la même valeur dans chaque mode, en question à un candidat sinon.
-- [ ] 8 Rejouer le rapport du 2 décembre sur le banc (`_local/recettes/stresstest-2026-12-02.json`), monter les versions, cocher ce plan.
+- [x] 4 C42 : `transform3d` de type `NONE`, une timeline sans piste sur le layer et un stroke `UNIFORM` sans point sont neutres. Le double de `donneesTemporelles.test.ts` prend la forme réelle de Figma. (32ad7866)
+- [x] 5 C86 : la comparaison des noms lit les `toleres` du vocabulaire, segment par segment et sur le premier terme d'un segment composé. Sans candidat par le nom, le seul token inutilisé du même groupe et du même type, de la valeur que le layer rend, devient une question à un candidat, sans case cochée. (738bffe4)
+- [x] 6 C20 : le constat nomme le remplaçant quand il est unique. En mode Tokens, dans le fichier de la library, une règle du catalogue relève les tokens de `components` qui visent `primitives` et propose la correction `alias-de-mode`, cochée quand le remplaçant est unique. (10be2f18)
+- [x] 7 C15 et C22 lisent la valeur de variant d'un chemin groupé (`StressTest/Info/ScaleWrap/Size/gap`), que la grammaire ne lit pas : le layer de Success lié au token d'Info reçoit C22, dont la correction vise `StressTest/Success/ScaleWrap/Size/gap`. Elle arrive décochée, comme toute correction du mode composant : aucun nouveau code, et aucune question à part. C15 juge ce chemin seulement quand le token de la valeur du variant existe : Success et Warning partagent les autres tailles d'Info. Le token de Success, que la library inventorie sans valeurs lues, reste le candidat. (19bf30e3)
+- [x] 9 Textes d'Architect : un nom de layer s'écrit entre guillemets partout (« ou »), comme dans les messages du socle. Le titre garde sa couleur olive. Une seule aide de texte forme le nom, et un test refuse un nom de layer sans guillemets dans les textes. (95dfe530)
+- [x] 10 C24 : un layer `Divider` ou `Ring` accepte un token d'un autre nom de rôle quand ce token vise, dans chaque mode, la variable du thème de ce rôle (`Page/divider`). Sur StressTest, `Info/Divider/Color/background` vise `Neutral/Page/divider` : le mainteneur veut que C24 se taise. (10be2f18)
+- [x] 8 Rejouer le rapport du 2 décembre sur le banc (`_local/recettes/stresstest-2026-12-02.json`), monter les versions, cocher ce plan. Le banc rend 90 constats sans écart aux 8 attentes : 21 C42 réels au lieu de 65, 5 C22 corrigés vers Success/ScaleWrap, aucun C24. La capture précède le lot 6 : elle n'a pas chargé Layout, donc le rejeu ne nomme pas les remplaçants de C20.
+- [x] 11 La carte d'alias C20 du mode Tokens montre la valeur en pixels de l'avant et de l'après, à droite de chaque chemin. (159287e4)
 
 ## Vérifications de livraison
 
@@ -93,4 +96,4 @@ Les 42 tests ciblés du panneau passent. Le test du regroupement C20 vérifie qu
 
 La compilation du plugin et le contrôle des types passent. Les 406 tests ciblés passent. Les tests du vocabulaire, les cas générés d’Architect et les messages de C32 passent après la mise à jour de leurs attentes.
 
-Le kit passe en 0.18.19, la CLI en 0.4.21 et l’adaptateur en 0.3.21. Rien n’est publié.
+Le kit passe en 0.19.4, la CLI en 0.4.34 et l’adaptateur en 0.3.35. Rien n’est publié.

@@ -216,11 +216,12 @@ function* indexerLeReleve(releve: ReleveDeComposant, catalogue: CatalogueDeRefer
   };
 }
 
-/** Les variables de ce nom, dans la collection de la variable que la liaison lie, présentes, dans l'ordre du catalogue. */
+/** Les variables de ce nom, dans la collection de la variable que la liaison lie, présentes ou non chargées, dans l'ordre du catalogue. */
 function presentesDeLaCollection(index: IndexDeCorrection, nom: string, liaison: LiaisonLue): VariableDuCatalogue[] {
   const collection = index.cleDeCollection(liaison);
   if (collection === undefined) return [];
-  return (index.variablesParNom.get(nom) ?? []).filter((variable) => variable.collection === collection && variable.etat === 'presente');
+  // Une variable non chargée existe : la correction la relie par sa clé, sans lire ses valeurs (le token de Success qu'aucun layer ne lie encore).
+  return (index.variablesParNom.get(nom) ?? []).filter((variable) => variable.collection === collection && (variable.etat === 'presente' || variable.etat === 'non-chargee'));
 }
 
 /**
