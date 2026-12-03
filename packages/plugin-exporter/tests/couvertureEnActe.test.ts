@@ -216,7 +216,8 @@ for (const [propriete, cas] of Object.entries(DONNEES)) for (const lieu of ['hô
     const slot = arbre.children.find((n: any) => n.figmaLayer === 'Epreuve');
     const chemin = lieu === 'hôte' ? 'variants[0]' : lieu === 'non posée' ? 'pieces.Cellule.variants[1]' : 'variants[0].pieces[0]';
     const perte = (contrat.meta.diagnostics ?? []).some((d: any) => d.code === 'UCM_PORTABLE_PROJECTION_WARNING'
-      && (d.figma?.property === propriete || d.message.includes(propriete))
+      // Les cinq réglages du soulignement partagent une seule perte, `textDecoration`, que le texte au designer ne nomme pas par l'API.
+      && (d.figma?.property === (propriete.startsWith('textDecoration') ? 'textDecoration' : propriete) || d.message.includes(propriete))
       && couvreLeLieu({ porte: 'variant-ou-renvoi' } as PertePrevue, d, 'Epreuve#0', { cheminDuContrat: chemin, adresses: { 'Epreuve#0': [slot.slot] } }));
     const portable = PORTABLES[propriete];
     const vue: any = vueExacteDuVariant(contrat, v);

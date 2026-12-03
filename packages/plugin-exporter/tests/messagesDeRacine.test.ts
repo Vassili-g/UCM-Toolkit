@@ -183,8 +183,8 @@ const PROPRIETES_SANS_CHAMP: Array<[string, Record<string, unknown>, {
       + 'puis réexportez.',
   }],
   ['stroke', { strokes: [{ type: 'IMAGE', visible: true }] }, {
-    titre: 'strokes.IMAGE : ce réglage n’est pas pris en charge par l’export.',
-    impact: 'Le développeur n’aura pas la peinture IMAGE du stroke.',
+    titre: 'stroke : ce réglage n’est pas pris en charge par l’export.',
+    impact: 'Le développeur n’aura pas l’image de ce stroke.',
     action: 'Signalez cette limite au mainteneur du plugin, puis réexportez.',
   }],
   ['blend mode', { blendMode: 'MULTIPLY' }, {

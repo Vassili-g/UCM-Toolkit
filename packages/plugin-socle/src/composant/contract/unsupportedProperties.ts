@@ -158,17 +158,39 @@ const textesSansChamp = (manque: string): TexteDePerte => ({
   texteDePerte: `Le contrat omet ${manque}. Signalez cette limite au mainteneur du plugin.`,
 });
 
-// TODO(texte) Valider les pertes des types et des sous-champs de peinture.
-export const PERTES_DE_PEINTURE: Readonly<Record<string, TexteDePerte>> = Object.fromEntries(
-  ['fills', 'strokes'].flatMap(champ => Object.entries(CHAMPS_DES_PEINTURES_NON_PORTEES).flatMap(([type, reglages]) =>
-    ['', ...reglages, ...(type === 'SHADER' ? [] : ['opacity', 'blendMode'])].map(reglage => [
-      `${champ}.${type}${reglage ? `.${reglage}` : ''}`,
-      textesSansChamp(`la peinture ${type}${reglage ? ` et son réglage ${reglage}` : ''} du ${champ === 'fills' ? 'fill' : 'stroke'}`),
-    ]))),
-);
-
 /** L'identifiant du contenu d'une peinture : le type de la peinture le nomme, et sa valeur dit qu'une occurrence change d'image. */
 const CONTENUS_DE_PEINTURE = ['imageHash', 'videoHash', 'sourceNodeId'] as const;
+
+/** Le nom que le panneau Figma donne à chaque type de peinture non portée. */
+const SUJETS_DE_PEINTURE: Readonly<Record<string, string>> = { IMAGE: 'l’image', VIDEO: 'la vidéo', PATTERN: 'le pattern', SHADER: 'le shader' };
+
+/** Chaque réglage d'une peinture non portée, nommé par le panneau Figma. `sujet` vaut par exemple « l’image de ce fill ». */
+const REGLAGES_DE_PEINTURE: Readonly<Record<string, (sujet: string, type: string) => string>> = {
+  scaleMode: (sujet) => `le mode Fit, Crop ou Tile de ${sujet}`,
+  imageTransform: (sujet) => `le recadrage de ${sujet}`,
+  videoTransform: (sujet) => `le recadrage de ${sujet}`,
+  scalingFactor: (sujet, type) => (type === 'PATTERN' ? `la taille de ${sujet}` : `la taille des tuiles de ${sujet}`),
+  rotation: (sujet) => `la rotation de ${sujet}`,
+  filters: (sujet) => `les réglages Exposure, Contrast, Saturation, Temperature, Tint, Highlights et Shadows de ${sujet}`,
+  tileType: (sujet) => `la disposition des tuiles de ${sujet}`,
+  spacing: (sujet) => `l’espacement de ${sujet}`,
+  horizontalAlignment: (sujet) => `l’alignement de ${sujet}`,
+  opacity: (sujet) => `l’opacité de ${sujet}`,
+  blendMode: (sujet) => `le blend mode de ${sujet}`,
+};
+
+// TODO(texte) Valider les pertes des types et des réglages de peinture (proposition du 3 décembre).
+export const PERTES_DE_PEINTURE: Readonly<Record<string, TexteDePerte>> = Object.fromEntries(
+  ['fills', 'strokes'].flatMap(champ => Object.entries(CHAMPS_DES_PEINTURES_NON_PORTEES).flatMap(([type, reglages]) => {
+    const sujet = `${SUJETS_DE_PEINTURE[type]} de ce ${champ === 'fills' ? 'fill' : 'stroke'}`;
+    return ['', ...reglages, ...(type === 'SHADER' ? [] : ['opacity', 'blendMode'])]
+      .filter(reglage => !(CONTENUS_DE_PEINTURE as readonly string[]).includes(reglage))
+      .map(reglage => [
+        `${champ}.${type}${reglage ? `.${reglage}` : ''}`,
+        textesSansChamp(reglage ? REGLAGES_DE_PEINTURE[reglage](sujet, type) : sujet),
+      ]);
+  })),
+);
 
 const estIdentite = (m: unknown): boolean => Array.isArray(m)
   && [[1, 0, 0], [0, 1, 0]].every((ligne, i) => ligne.every((v, j) => Math.abs((m[i]?.[j] ?? NaN) - v) < 1e-9));
@@ -223,12 +245,12 @@ export const REGISTRE_DES_PERTES: Readonly<Record<string, TexteDePerte>> = {
   listSpacing: textesSansChamp('l’espacement des éléments de liste'),
   hangingList: textesSansChamp('les puces et les numéros hors de la boîte du texte'),
   hangingPunctuation: textesSansChamp('la ponctuation hors de la boîte du texte'),
-  // TODO(texte) Valider les pertes des champs d’usage sans style portable.
-  textAlignHorizontal: textesSansChamp('l’alignement horizontal du texte sans style portable'),
-  textAlignVertical: textesSansChamp('l’alignement vertical du texte sans style portable'),
-  maxLines: textesSansChamp('la limite du nombre de lignes du texte sans style portable'),
-  textTruncation: textesSansChamp('la troncature du texte sans style portable'),
-  textDecoration: textesSansChamp('les réglages du soulignement (textDecorationStyle, textDecorationOffset, textDecorationThickness, textDecorationColor, textDecorationSkipInk)'),
+  // TODO(texte) Valider les pertes des champs d’usage d’un texte sans text style publié.
+  textAlignHorizontal: textesSansChamp('l’alignement horizontal de ce texte'),
+  textAlignVertical: textesSansChamp('l’alignement vertical de ce texte'),
+  maxLines: textesSansChamp('le nombre maximal de lignes de ce texte'),
+  textTruncation: textesSansChamp('la troncature de ce texte'),
+  textDecoration: textesSansChamp('le style, l’épaisseur, le décalage, la couleur et le saut des jambages du soulignement'),
   counterAxisAlignContent: textesSansChamp('la répartition automatique des lignes du flux'),
   strokeCap: {
     manque: 'la forme des extrémités de son stroke, qui seront rendues droites',
@@ -502,7 +524,7 @@ function proprietesNonPortees(node: SceneNode): ProprieteNonPortee[] {
     // Le panneau nomme le champ comme Figma ; la perte publiée garde le nom API dans `propriete`.
     relevees.push({ propriete, champ: propriete.startsWith('fills') ? 'fill' : 'stroke', ...texte, pourLesVariants: {
       famille: 'non-exportes', propriete,
-      titre: `${propriete} : ce réglage n’est pas pris en charge par l’export.`,
+      titre: `${propriete.startsWith('fills') ? 'fill' : 'stroke'} : ce réglage n’est pas pris en charge par l’export.`,
       impact: `Le développeur n’aura pas ${texte.manque}.`,
       action: `${texte.geste}, puis réexportez.`,
     } });
@@ -818,6 +840,11 @@ export function valeursParPlage(
   return lues.etat === 'acquis' ? lues.valeur.map((plage) => plage.valeurs[champ]) : [];
 }
 
+/** Les intitulés du panneau Figma pour chaque champ d’usage d’un texte. */
+const LIBELLES_DES_USAGES: Readonly<Record<string, string>> = {
+  textAlignHorizontal: 'text align', textAlignVertical: 'vertical align', maxLines: 'max lines', textTruncation: 'truncate text',
+};
+
 /** Les champs d’usage actifs qu’aucun style publié ne peut porter. */
 export function signalerUsagesSansStylePortable(node: TextNode, warnings: string[]): string[] {
   const usage = usageDuCalque(node);
@@ -826,11 +853,12 @@ export function signalerUsagesSansStylePortable(node: TextNode, warnings: string
     ...(usage.alignContent ? ['textAlignVertical'] : []),
     ...(usage.lineClamp ? ['maxLines', 'textTruncation'] : []),
   ];
+  // TODO(texte) Valider le diagnostic d'un réglage de texte qu'aucun text style publié ne porte (proposition du 3 décembre).
   for (const propriete of proprietes) pousserLocalise(warnings, 'Layer', node, {
-    famille: 'non-exportes', propriete, champ: propriete,
-    manque: 'aucun style portable ne porte ce réglage.',
+    famille: 'non-exportes', propriete, champ: LIBELLES_DES_USAGES[propriete],
+    manque: 'le contrat ne publie aucun text style pour ce layer.',
     impact: `Le développeur n’aura pas ${REGISTRE_DES_PERTES[propriete].manque}.`,
-    action: 'Reliez une propriété du style de texte à une variable, puis réexportez.',
+    action: 'Appliquez à ce layer un text style relié à des variables, puis réexportez.',
   });
   return proprietes;
 }
