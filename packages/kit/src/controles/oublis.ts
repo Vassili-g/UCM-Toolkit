@@ -5,6 +5,7 @@ import type { CatalogueDeReference } from './catalogue.js';
 import type { Constat } from './constat.js';
 import { axesDesProprietes, axesDuReleve, axesDuReleveParEtapes, constatDuComposant, estUnePieceInterne, memeValeurDAxe, roleDesTokensPourLesValeurs, valeurDuTokenGroupe, tokensDuComposantParEtapes, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
 import type { ReleveDeComposant, VariantLu, WrapperLu } from './releve.js';
+import { estDistante, libraryDuToken } from './remplacantDAlias.js';
 
 function* tokenDuVariant(
   token: TokenDuComposant, variant: VariantLu,
@@ -454,6 +455,8 @@ export function* controlerOublisParEtapes(releve: ReleveDeComposant, catalogue: 
     if (!sansVariant && (illisibles.couleur || illisibles.autre) && (token.variable.type === 'COLOR' ? illisibles.couleur : illisibles.autre)) continue;
     constats.push(constatDuComposant('C32', 'tokens', 'verifier', token.variable.cle, {
       token: token.variable.nom, motif: sansVariant ? 'sans-variant' : 'inutilise',
+      // Un token inutilisé d'une library se supprime dans le fichier de cette library, que la carte nomme.
+      ...(!sansVariant && estDistante(catalogue, token.variable) ? { distant: 1, ...(libraryDuToken(catalogue, token.variable) ? { library: libraryDuToken(catalogue, token.variable)! } : {}) } : {}),
     }));
   }
 

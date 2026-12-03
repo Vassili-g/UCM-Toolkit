@@ -141,6 +141,7 @@ export const TEXTES_IGNORES = {
     tokenSansVariantStatut: 'Créez le variant, ou supprimez les tokens',
     tokenInutilise: (token: string): string => `Le token \`${token}\` n’est lié à aucun layer.`,
     tokenInutiliseStatut: 'Liez-le, ou supprimez-le',
+    tokenInutiliseDistantStatut: (library: string | null): string => `Liez-le, ou supprimez-le dans le fichier de ${library === null ? 'sa library' : `la library ${library}`}`,
     variantSansToken: (variant: string, famille: string): string => `${variant} n’a aucun token de ${famille}.`,
     variantSansTokenStatut: 'Créez le token, ou ignorez ce constat',
     // C83 : un composant imbriqué porte un axe que l'hôte n'a pas, et son instance n'est exposée dans aucun variant.

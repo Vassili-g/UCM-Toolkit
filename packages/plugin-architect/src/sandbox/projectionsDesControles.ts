@@ -82,7 +82,8 @@ export const GABARITS: Readonly<Record<NomDeFamille, Gabarit>> = {
     ...sous('releve.wrappers.*', 'id', 'cle', 'nom', 'expose'),
     ...sous('releve.wrappers.*.proprietes.*', 'nom', 'type', 'valeurs'),
     'releve.wrappers.*.variants.*.valeurs', ...sous('releve.wrappers.*.variants.*.liaisons.*', 'variable.cle', 'champ', 'illisible'),
-    ...COLLECTIONS, 'catalogue.collections.*.etat', ...sous('catalogue.variables.*', 'cle', 'nom', 'collection', 'type'),
+    // C32 : un token inutilisé d'une library nomme cette library, lue dans les libraries activées.
+    ...COLLECTIONS, 'catalogue.collections.*.etat', 'catalogue.librariesActives', ...sous('catalogue.variables.*', 'cle', 'nom', 'collection', 'type', 'distante'),
   ],
   'controle-accessibilite': [
     'niveau', 'releve.lecture.variantsNonLus', ...sous('releve.lecture.manquees.*', 'layer', 'champ'), ...PROPRIETES,
