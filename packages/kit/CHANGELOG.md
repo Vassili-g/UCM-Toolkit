@@ -5,6 +5,14 @@ Ce journal note chaque changement de `@ucm-kit/core/modules`, la seule porte du 
 Une entrée a un genre (`ajout`, `déprécié` ou `rupture`), nomme les noms touchés entre accents graves, dit le geste à faire dans un module, et se termine par « Décidé par ... ». Les règles sont dans `invariants/versionnage.md`.
 
 
+## 0.19.3
+
+### ajout
+
+- Le lecteur contrôle les adresses des échantillons des variantes de pièce dans leur propre vue. Il contrôle aussi les arguments des dépendances dans les écarts de pièce. Geste dans un module : aucun.
+
+Décidé par le mainteneur.
+
 ## 0.19.2
 
 ### ajout
