@@ -18,7 +18,7 @@ Ce plan suit la piste P30 de `docs/notes/Recherches/Evolutions globales/pistes.j
 - [x] 1.4 Écrire les lots d'implémentation des étapes 2, 4, 5 et 8 et leurs cas de test. (45d2fd4b)
 - [ ] 1.4b Réviser les sous-lots d'après la [solution révisée](../Construction%20des%20composants/SOLUTION-REVISEE.md) et la section 5 de l'[analyse des pistes](../Construction%20des%20composants/ANALYSE-DES-PISTES.md) : reporter 2.1g et 2.2b à l'étape 8, 2.3b et 2.6c après le pilote, 4.3b au passage en masse ; couper 2.3c et 2.3d ; écrire la description du pilote à la main. Dépend de : 1.5.
 - [ ] 1.5 (mainteneur). Valider la priorité par l'usage (essai P1 de la solution révisée) : corriger la portée et le rôle dans `_local/recreation-composants/occurrences/PRIORITE.md`, marquer chaque composant de la traîne et chaque page Figma sans composant, et répondre à Q19 à Q21, Q23 et Q24 de la recherche de P31.
-- [ ] 1.6 Relever les écrans où chaque composant paraît, par un graphe d'imports depuis les routes des deux applications, et l'ajouter au calcul de la priorité.
+- [x] 1.6 Relever les écrans où chaque composant paraît, par un graphe d'imports depuis les routes des deux applications, et l'ajouter au calcul de la priorité. Script local `occurrences/ecrans.cjs` : la portée de `priorite.cjs` devient mesurée, et `PORTEE_CORRIGEE` la remplace pour un nom.
 
 ## Étape 2. Relevé
 
@@ -322,7 +322,7 @@ Ce plan suit la piste P30 de `docs/notes/Recherches/Evolutions globales/pistes.j
 
 ## Étape 6. Pilote
 
-- [ ] 6.0a Plugin jetable de duplication dans `_local/` : il clone la variante dessinée en dur sur chaque combinaison retenue et la nomme, sans rien lier.
+- [x] 6.0a Plugin jetable de duplication dans `_local/` : il clone la variante dessinée en dur sur chaque combinaison retenue et la nomme, sans rien lier. Plugin local `_local/recreation-composants/dupliquer-variantes/`, 13 tests de sa logique ; jamais lancé dans Figma.
 - [ ] 6.0b (mainteneur). Essai P2 de la solution révisée : sur Button et Input, dupliquer par le plugin jetable, préparer et lier par Architect après les gains de précision de P31, en chronométrant la duplication et le nommage à part. Le chrono décide la case 4.1 de P31. Dépend de : 6.0a.
 - [ ] 6.0c (mainteneur). Essai P3 : copier une variante du Button de la library Figma actuelle comme départ du modèle, et chronométrer contre un dessin de zéro.
 - [ ] 6.0d Essai P4 : importer une story du Button en mode local comme départ du modèle, que le mainteneur corrige en chronométrant (réponse à Q17 de la recherche de P31).

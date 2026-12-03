@@ -20,9 +20,12 @@ Mesures locales, qui portent des noms du client et restent hors du dépôt. `_lo
 | Occurrences JSX des composants de la bibliothèque | `node _local/recreation-composants/occurrences/occurrences.cjs` | `OCCURRENCES.md` |
 | Les mêmes, avec Ant Design posé en direct | `node _local/recreation-composants/occurrences/occurrences-avec-antd.cjs` | `OCCURRENCES-AVEC-ANTD.md` |
 | Library Figma contre code | `node _local/recreation-composants/occurrences/figma-contre-code.cjs` | `FIGMA-CONTRE-CODE.md` |
-| Priorité pondérée | `node _local/recreation-composants/occurrences/priorite.cjs` | `PRIORITE.md` |
+| Écrans où chaque composant paraît, par le graphe des imports depuis les routes | `node _local/recreation-composants/occurrences/ecrans.cjs` | `ECRANS.md` |
+| Priorité pondérée, avec la portée mesurée par les écrans | `node _local/recreation-composants/occurrences/priorite.cjs` | `PRIORITE.md` |
 | Icônes employées, par style | `node _local/p32/releve-icones/releve.cjs depots`, puis `agreger.cjs` | `_local/p32/releve-icones/RELEVE.md` |
 | Préparation sur une capture | depuis `packages/plugin-architect` : `npx tsx ../../_local/recettes/mesure-dur.ts <capture.json>` | section 6 bis de la recherche |
+
+Le plugin jetable de l'essai P2 est dans `_local/recreation-composants/dupliquer-variantes/`, avec son mode d'emploi dans `LISEZMOI.txt`.
 
 Le chrono du pilote (essais P2 à P4) se note dans le registre de P30 quand il existera, et dans `_local/recreation-composants/chronos.md` d'ici là.
 
