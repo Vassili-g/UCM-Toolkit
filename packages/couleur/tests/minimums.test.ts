@@ -70,7 +70,7 @@ function constatsManquent(texte: Rgb8, fond: Rgb8): boolean {
     rendering: { roles: {}, keyRoles: {} },
     stateModel: { axis: 'state', states: {}, precedence: [] },
     variantViews: { vue: { structure: 'arbre', paintPlacements: 'peintures' } },
-    viewStructures: { arbre: { children: [] } },
+    viewStructures: { arbre: { children: [{ slot: 'label' }] } },
     viewPaintPlacements: { peintures: { fills: { background: [[]], foreground: [['label']] }, strokes: {} } },
     variants: [{
       values: { state: 'default' },
