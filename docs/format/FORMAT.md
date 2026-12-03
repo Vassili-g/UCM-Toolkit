@@ -220,7 +220,7 @@ publique du propriétaire ciblé) et la surface exposée suivent la section
 - *Convention State* : un axe `State`, `States`, `État` ou `Etat` décrit des états d'interaction
   dérivés du runtime (hover, focus…), pas des choix d'API, il est donc **exclu
   des props**. Un axe `Status` nomme un résultat (succès, erreur), pas un état d'interaction : il reste une prop enum ; seule sa valeur `Disable` (orthographes `Disable` ou `Disabled`
-  acceptées) devient `disabled: boolean`. Exclu des props ne veut pas dire
+  acceptées) devient `disabled: boolean`. Un axe `State` dont une valeur désigne la désactivation (`Disable` ou `Disabled`) publie de la même façon `props.disabled` (boolean, défaut `false`, vrai quand la valeur par défaut de l'axe est cette valeur), tandis que l'axe reste exclu des props. Exclu des props ne veut pas dire
   absent du contrat : `stateModel` le publie avec toutes ses valeurs, et il
   indexe les arbres de variantes. Sa documentation `@prop` est donc rangée là, et
   non dans `props`. La convention porte sur un **axe**, donc sur
@@ -237,7 +237,7 @@ publique du propriétaire ciblé) et la surface exposée suivent la section
 
 `figmaVariantLabels` publie les étiquettes Figma des axes (`axes`) et de leurs valeurs (`values`) ; il est absent quand chaque variant porte son nom.
 
-**Slots, valeurs préférées et liaisons natives.** Une prop `slot` ou `instance-swap` publie `preferredValues` quand Figma en déclare : les composants recommandés, chacun avec son `type` (`COMPONENT` ou `COMPONENT_SET`) et sa clé de publication `key`. Une prop `slot` publie aussi `settings` quand le composant en déclare : `minChildren` et `maxChildren` (un nombre, ou `null` pour une borne absente), `allowPreferredValuesOnly`, `stretchChildOnInsert` et `displayEmptyByDefault` (des booléens). Un champ absent n'est pas déclaré dans Figma. Les `settings` d'un slot et les `preferredValues` d'un `slot` ou d'un `instance-swap` rapportent les réglages de la maquette. Ils ne lient pas le code : aucune borne ni liste ne s'impose à l'exécution.
+**Slots, valeurs préférées et liaisons natives.** Une prop `slot` ou `instance-swap` publie `preferredValues` quand Figma en déclare : les composants recommandés, chacun avec son `type` (`COMPONENT` ou `COMPONENT_SET`) et sa clé de publication `key`. Une prop `slot` publie aussi `settings` quand le composant en déclare : `minChildren` et `maxChildren` (un nombre, ou `null` pour une borne absente), `allowPreferredValuesOnly`, `stretchChildOnInsert` et `displayEmptyByDefault` (des booléens). Un champ absent n'est pas déclaré dans Figma. Les `settings` d'un slot et les `preferredValues` d'un `slot` ou d'un `instance-swap` rapportent les réglages de la maquette. Ils ne lient pas le code : aucune borne ni liste ne s'impose à l'exécution. Les `preferredValues` n'entrent pas dans le graphe de composition (`composes`) : un cycle de valeurs préférées n'est pas un cycle de composition, et rien ne le refuse.
 
 Chaque définition de `propertyBindingDefinitions` porte `figmaPropName`, le nom technique complet de la prop dans Figma (`iconLeft#12:3`), et `target`, la cible native : `visible`, `characters` ou `mainComponent`. Chaque entrée de `variants[].bindings` désigne sa définition par `definition`, la clé de ce catalogue. Une définition publie aussi `nodeSuffix`, la fin d'identifiant commune à toutes ses occurrences, point-virgule compris (`;3:429`). Les `nodeId` de `variants[].bindings` l'omettent, et la concaténation des deux champs redonne l'identifiant exact. `nodeSuffix` est absent quand la définition ne vise pas un calque d'instance, ou quand ses occurrences ne partagent pas la même fin.
 
@@ -260,7 +260,7 @@ dans le calque `prop` de la règle. Sans cette règle, l'axe ne publie aucun
 défaut. Ce que Figma appelle le `defaultValue` d'une variant property est le
 variant de **première position** du component set : rien dans l'éditeur ne
 l'affiche, et l'ordre d'un set se choisit pour la lisibilité. Le lire publierait
-un effet de bord de mise en page comme une décision de design.
+un effet de bord de mise en page comme une décision de design. Pour la même raison, `variants` suit l'ordre des calques du dessin et ne porte aucun sens : un lecteur n'en déduit ni défaut ni priorité.
 
 Un `default` publié doit rester dans les `values` de sa prop, et la combinaison
 formée par les défauts des axes doit correspondre à un variant publié. Les deux
@@ -587,7 +587,7 @@ aucun usage.
 
 ### 6. Structure
 
-`children` = enfants directs réels du node de layout :
+`children` = enfants directs réels du node de layout. Le slot d'un enfant se lit sur son contenu, à n'importe quelle profondeur : un enfant qui contient un texte prend `label`, même s'il contient aussi une icône ; sinon un enfant qui contient une icône désignée prend `icon` ; sinon il garde le nom de son calque. Une instance composée ou une pièce ne se lit pas ainsi et garde le nom de son calque.
 - calque **texte** → slot `label` (nom d'origine dans `figmaLayer`) ; son style
   est situé par la `typography` de sa vue (étape 5) ;
 - calque **graphique désigné par une règle `@icons`** → slot `icon`, `optional:

@@ -106,8 +106,9 @@ async function viderLeSlot(porteur: InstanceNode, nom: string): Promise<void> {
  * Charge les polices de tous les textes d'un node, et refuse une police absente
  * du poste.
  *
- * Une police absente rend `fontName` illisible et toute écriture impossible :
- * mieux vaut refuser avant d'avoir rien créé que s'arrêter au milieu.
+ * Une police absente du poste ne se charge pas : `loadFontAsync` échoue et
+ * toute écriture de texte est impossible. Mieux vaut refuser avant d'avoir rien
+ * créé que s'arrêter au milieu.
  */
 async function chargerLesPolices(node: SceneNode): Promise<void> {
   const textes = node.type === 'TEXT'
