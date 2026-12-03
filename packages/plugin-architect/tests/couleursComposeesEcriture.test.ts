@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { controlerLaStructure, type CatalogueDeReference, type ReleveDeComposant } from '@ucm-kit/core/controles';
+import { controlerLaStructure } from '@ucm-kit/core/controles';
 import { creerPortDeRegles } from '../src/ecriture/noms';
 import { lireLeJournalDeStructure, rangerLeJournalDeStructure, type PortDeRegles } from '../src/ecriture/journal';
 import { annulerLeDernierLotDeStructure, ecrireLaStructure, fusionnerLesVariables, type ApiDeStructure, type DemandeDeFusion } from '../src/ecriture/structure';
@@ -19,6 +19,7 @@ import type { Contexte } from '../src/sandbox/contexte';
 import { commencerUneAnalyse, reinitialiserLAnalyse, retenirLesCorrections } from '../src/sandbox/analyse';
 import { traiterAvec } from '../src/sandbox/corrections';
 import { atelierDEcriture, type VariableDEcriture } from './figmaDeTest';
+import { catalogueDeLaBoite, RELEVE_DE_LA_BOITE, TOKEN } from './outils/boiteC63';
 
 const alias = (id: string) => ({ type: 'VARIABLE_ALIAS', id });
 /** Écrit dans un mode d'une variable de l'atelier, comme le ferait le designer entre deux gestes. */
@@ -26,25 +27,9 @@ const poser = (variable: VariableDEcriture | undefined, mode: string, valeur: un
 
 // Le geste Appliquer, jusqu'à l'écriture
 
-const MODES = [{ id: 'light', nom: 'Light' }, { id: 'dark', nom: 'Dark' }];
-const TOKEN = 'Boite/color/secondary/contained/default/background';
-
 /** Le catalogue que l'analyse lit : le token vise `brands` en Dark, ce que le C63 corrige vers `theme`. */
-const catalogue: CatalogueDeReference = {
-  version: 1, library: null,
-  collections: (['components', 'brands', 'theme'] as const).map((role) => ({ cle: role, nom: role, role, modes: MODES, etat: 'lue' as const })),
-  variables: [
-    { cle: 'token', nom: TOKEN, collection: 'components', type: 'COLOR', etat: 'presente', valeurs: { dark: { alias: 'brand' } } },
-    { cle: 'brand', nom: 'secondary/light/700', collection: 'brands', type: 'COLOR', etat: 'presente' },
-    { cle: 'theme', nom: 'secondary/solid/default', collection: 'theme', type: 'COLOR', etat: 'presente' },
-  ],
-};
-
-const releve: ReleveDeComposant = { version: 1, jeu: { cle: 'boite', id: 'boite', nom: 'Boite' }, proprietes: [
-  { nom: 'Palette', type: 'VARIANT', valeurs: ['secondary'], defaut: 'secondary' },
-  { nom: 'Style', type: 'VARIANT', valeurs: ['contained'], defaut: 'contained' },
-  { nom: 'State', type: 'VARIANT', valeurs: ['default'], defaut: 'default' },
-], variants: [], lecture: { layersLus: 0, layersNonLus: 0, variantsNonLus: [], manquees: [] }, espaceDeCouleur: 'srgb' };
+const catalogue = catalogueDeLaBoite();
+const releve = RELEVE_DE_LA_BOITE;
 
 /** Le fichier : `token` porte `valeur` en Dark ; `brand`, `theme` et la variable d'opacité sont locales. */
 function fichier(valeur: unknown) {
