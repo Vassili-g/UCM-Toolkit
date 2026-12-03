@@ -1,7 +1,7 @@
 /**
  * Les corrections de structure : une carte par rôle de variable manquante, une par rôle et par mode de cran, une par correction de mode,
  * une par dossier de scopes, rangées dans le conteneur de leur catégorie (Variables manquantes, Crans, Modes, Scopes). Chaque ligne se
- * coche, et toutes arrivent décochées, y compris une ligne qu'une relecture ajoute : le module ne garde que les lignes cochées. Le
+ * coche. Seul un remplacement unique d'alias de composant arrive coché. Le module garde les choix du designer à la relecture. Le
  * pied commun (`tokens/cochage.ts`) compte les lignes cochées et envoie leurs identifiants, que le sandbox relit avant d'écrire.
  * « Tout cocher » et « Tout décocher » de chaque catégorie sont rendus ici, et le panneau les pose sous la bande de la section. Le
  * designer voit le scope tel que la fenêtre Edit variable de Figma le nomme.
@@ -356,6 +356,7 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
 
   return {
     poser(lecture) {
+      const precedents = new Set(ids);
       const variables = lecture?.variables ?? [];
       const crans = lecture?.crans ?? [];
       const modes = lecture?.modes ?? [];
@@ -363,6 +364,9 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
       const idsDe = (cartes: readonly { readonly lignes: readonly { readonly id: string }[] }[]): string[] => cartes.flatMap((carte) => carte.lignes.map(({ id }) => id));
       idsParCategorie = { manquantes: [...idsDe(variables), ...idsDe(modes.filter(({ groupe }) => groupe === 'manquantes'))], crans: [...idsDe(crans), ...idsDe(modes.filter(({ groupe }) => groupe === 'crans'))], modes: idsDe(modes.filter(({ groupe }) => !groupe)), scopes: idsDe(scopes) };
       ids = CATEGORIES.flatMap((categorie) => idsParCategorie[categorie]);
+      for (const carte of modes) {
+        if (carte.cocheeParDefaut) for (const ligne of carte.lignes) if (!precedents.has(ligne.id)) cochees.add(ligne.id);
+      }
       creations = new Map(variables.flatMap((carte) => carte.lignes.map((ligne) => [ligne.id, ligne.nom] as const)));
       designations = new Map([
         ...creations,

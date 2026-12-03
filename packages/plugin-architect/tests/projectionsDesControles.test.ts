@@ -255,7 +255,7 @@ const SCENARIOS: readonly Scenario[] = [
     },
   },
   {
-    nom: 'la valeur d’une variable de taille', projections: ['controle-accessibilite', 'controle-theme', 'controle-structure'], constatsAuMoins: [],
+    nom: 'la valeur d’une variable de taille', projections: ['controle-couches', 'controle-accessibilite', 'controle-theme', 'controle-structure'], constatsAuMoins: [],
     modifier: (donnees) => { variableDe(donnees, 'b-rayon').valeurs!.l = { valeur: 9 }; },
   },
   {
@@ -297,7 +297,7 @@ const SCENARIOS: readonly Scenario[] = [
     modifier: ({ releve }) => { for (const variant of releve.variants) variant.layers.find((layer) => layer.nom === 'Fleche')!.liaisons.find((liaison) => liaison.champ === 'fills')!.provenance = 'composant-principal'; },
   },
   {
-    nom: 'la valeur du token que C59 propose et que gardeLeDessin juge', projections: ['controle-accessibilite', 'controle-theme', 'controle-structure'], constatsAuMoins: ['controle-theme'], jeu: JEU_A_ICONES,
+    nom: 'la valeur du token que C59 propose et que gardeLeDessin juge', projections: ['controle-couches', 'controle-accessibilite', 'controle-theme', 'controle-structure'], constatsAuMoins: ['controle-theme'], jeu: JEU_A_ICONES,
     // Le thème pose les mêmes couleurs que surface/foreground dans les deux modes : la proposition garde le dessin, C59 passe de la question à la correction.
     modifier: (donnees) => { variableDe(donnees, 't-page-fg').valeurs = { l: { valeur: { r: 0.1, g: 0.1, b: 0.1, a: 1 } }, d: { valeur: { r: 0.9, g: 0.9, b: 0.9, a: 1 } } }; },
   },

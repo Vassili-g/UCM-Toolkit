@@ -113,9 +113,14 @@ export const TEXTES_IGNORES = {
     mauvaisesCibles: (nombre: number, couche: string): string => `${nombre} alias visent la collection \`${couche}\`.`,
     mauvaisesCiblesStatut: (admises: string): string => `Dans la fenêtre Variables, faites-les viser des tokens de ${admises}`,
     aliasAModifier: 'Alias à modifier',
-    ligneDAlias: (token: string, cible: string, layers: number): string =>
-      `${token} → ${cible}${layers > 1 ? ` (${layers} layers concernés)` : ''}`,
+    ligneDAlias: (token: string, cible: string, layers: number, remplacant: string | null = null): string =>
+      `${token} → ${cible}${remplacant === null ? '' : `, à remplacer par ${remplacant}`}${layers > 1 ? ` (${layers} layers concernés)` : ''}`,
     mauvaiseCibleStatut: (admises: string): string => `Dans la fenêtre Variables, faites-le viser un token de ${admises}`,
+    // Un token distant se corrige dans le fichier de sa library, en mode Tokens, qui propose le remplaçant.
+    aliasDistantsStatut: (library: string | null): string =>
+      `Ouvrez le fichier de ${library === null ? 'leur library' : `la library ${library}`} et lancez UCM Architect en mode Tokens : il propose le remplaçant de chaque alias.`,
+    aliasDistantStatut: (library: string | null): string =>
+      `Ouvrez le fichier de ${library === null ? 'sa library' : `la library ${library}`} et lancez UCM Architect en mode Tokens : il propose le remplaçant de cet alias.`,
     // C31, C32, C33 : un variant ou un token manque.
     variantAbsent: (paires: string): string => `${paires} n’existe pas.`,
     variantAbsentStatut: 'Créez le variant, ou ignorez ce constat',

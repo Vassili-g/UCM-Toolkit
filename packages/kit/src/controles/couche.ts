@@ -8,11 +8,13 @@
  * La typographie reste hors de cette règle : sa variable se juge sur sa collection, comme un token de `components`.
  */
 import { ciblesAdmises, natureDuChamp, type Collection, type NatureDeCible } from '../referentiel/architecture.js';
+import type { SegmentReconnu } from '../referentiel/grammaire.js';
 import { collectionDuChampDeTypographie } from '../referentiel/reference.js';
 import { collectionParCle, variableDuCatalogue, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
 import type { Constat } from './constat.js';
-import { constatDuComposant, estUnePieceInterne, tenueParLaDependance } from './nommage.js';
+import { constatDuComposant, estUnePieceInterne, tenueParLaDependance, tokensDuComposantParEtapes } from './nommage.js';
 import { constatsDeModele } from './propagation.js';
+import { cheminDuRemplacant, estDistante, libraryDuToken, remplacantDeLAlias } from './remplacantDAlias.js';
 import type { LayerLu, ReleveDeComposant } from './releve.js';
 import { contournementsDuTheme } from './structure.js';
 
@@ -49,6 +51,8 @@ export function* controlerCouchesParEtapes(releve: ReleveDeComposant, catalogue:
   const roleDe = (variable: VariableDuCatalogue) => collectionParCle(catalogue, variable.collection);
   // C63 `theme` accuse déjà l'alias d'un token vers un `brands` à segment de mode, et propose le cran du thème : C20 s'y tait. Lu au premier alias vers `brands`.
   let dejaAccuses: ReadonlySet<string> | undefined;
+  // La lecture des tokens du composant donne la propriété d'un token (`gap`, `padding-x`) ; lue au premier alias de dimension vers une primitive.
+  let lectures: ReadonlyMap<string, readonly SegmentReconnu[]> | undefined;
   for (const variant of releve.variants) {
     yield;
     for (const layer of variant.layers) {
@@ -77,7 +81,18 @@ export function* controlerCouchesParEtapes(releve: ReleveDeComposant, catalogue:
             dejaAccuses ??= new Set((yield* contournementsDuTheme(releve, catalogue)).map((entree) => `${entree.variable.cle}\u0000${entree.cible.cle}`));
             if (dejaAccuses.has(`${variable.cle}\u0000${cible.cle}`)) continue;
           }
-          const faits = { token: variable.nom, couche: couche.nom, nature, admises: admises.join(','), ...(cible ? { cible: cible.nom } : {}) };
+          const faits: Constat['faits'] = { token: variable.nom, couche: couche.nom, nature, admises: admises.join(','), ...(cible ? { cible: cible.nom } : {}) };
+          if (cible && nature === 'dimension') {
+            lectures ??= new Map((yield* tokensDuComposantParEtapes(releve, catalogue)).map((token) => [token.variable.cle, token.lecture]));
+            const remplacant = remplacantDeLAlias(catalogue, variable, cible, lectures.get(variable.cle));
+            if (remplacant) faits.remplacant = cheminDuRemplacant(catalogue, remplacant);
+          }
+          // Un token distant se corrige dans le fichier de sa library : le fichier du composant n'écrit pas une variable distante.
+          if (cible && estDistante(catalogue, variable)) {
+            faits.distant = 1;
+            const library = libraryDuToken(catalogue, variable);
+            if (library) faits.library = library;
+          }
           if (!cible) {
             constats.push(constatDuComposant('C20', 'liaisons', 'corriger', lieuDeBase, faits, [variant.id], [layer.id]));
             continue;
