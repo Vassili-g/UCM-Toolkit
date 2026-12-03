@@ -64,6 +64,7 @@ sert d'argumentaire pour garder `tokens.json` comme fichier livré.
 | Q10. Reproduire l'arborescence de l'exporteur Supernova | Répondue : non (D7) |
 | Q11. Chaîne d'alias qui traverse deux axes | Attendre un fichier réel qui en a besoin |
 | Q12. Échelle de l'opacité d'un alias dans Architect | Transmettre à la piste qui travaille sur Architect |
+| Q13. Ombres : lire les styles ou tokeniser | À trancher |
 
 ## 1. La bascule entre Composant et Tokens
 
@@ -497,6 +498,14 @@ pas cet alias. (a) Un lot à part après P23. (b) Le transmettre à la piste qui
 travaille sur Architect.
 Recommandation : (b), avec la fonction `aliasAvecOpacite` du socle comme
 unique lecture de la forme.
+
+**Q13. Les ombres : lire les styles Figma, ou les tokeniser.**
+Sur le fichier mesuré, les variables d'ombre ne portent que la géométrie (X, Y,
+flou, étalement) de quatre élévations. Elles n'ont ni couleur, ni alpha, ni
+seconde couche, alors qu'un style d'ombre en a deux. (a) L'Exporter lit les
+styles d'ombre, contrairement à D4. (b) Le designer ajoute à chaque ombre des
+variables de couleur, d'alpha et de couches, et le consommateur recompose.
+À trancher par le mainteneur.
 
 Réponses reçues. Q4 : le designer choisit les collections dans le plugin, le
 choix est rangé sur le poste par repository, et `com.ucm.selection` le montre
