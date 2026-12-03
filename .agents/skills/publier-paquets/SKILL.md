@@ -5,20 +5,20 @@ description: "Publier @ucm-kit/core, @ucm-kit/cli ou @ucm-kit/adapter-typescript
 
 # Publier les paquets
 
-- **Monter un numéro de version ne publie rien.** `publish.yml` se déclenche à la main, un paquet par exécution :
+- **Monter un numéro de version ne publie rien.** `publish.yml` se déclenche à la main. Par défaut, une exécution publie les trois paquets dans l'ordre noyau, CLI, adaptateur, et saute une version déjà servie :
 
 ```sh
-gh workflow run publish.yml -f paquet="@ucm-kit/core"
-gh workflow run publish.yml -f paquet="@ucm-kit/cli"
-gh workflow run publish.yml -f paquet="@ucm-kit/adapter-typescript"
+gh workflow run publish.yml -f paquet=tous
 ```
 
+- **Un paquet seul (`-f paquet="@ucm-kit/cli"`) sert à rattraper une exécution interrompue.** Mode seul : lancer le noyau d'abord.
+
 - **L'agent lance ces commandes lui-même.** Publier termine le geste qui monte un numéro. Rendre la main au mainteneur pour cette seule étape laisse le registre en retard sur les documents, qui épinglent déjà la version montée.
-- **Attendre la fin de chaque exécution avant la suivante :** `gh run watch <id>`.
-- **Le noyau part le premier.** `@ucm-kit/cli` et `@ucm-kit/adapter-typescript` épinglent `@ucm-kit/core` à l'exact ; l'ordre compte quand plusieurs paquets montent ensemble.
-- **Une exécution intermédiaire finit rouge, par construction.** `scripts/pins-servis.mjs` tourne après la publication et exige que toutes les versions épinglées par la documentation soient servies ; tant qu'un paquet de la série n'est pas parti, son pin manque. Seule la dernière exécution passe au vert.
+- **Suivre l'exécution :** `gh run watch <id>`, environ 10 minutes.
+- **Le noyau part le premier.** `@ucm-kit/cli` et `@ucm-kit/adapter-typescript` épinglent `@ucm-kit/core` à l'exact.
+- **En mode seul, une exécution intermédiaire finit rouge, par construction.** `scripts/pins-servis.mjs` exige que toute version épinglée par la documentation soit servie ; tant qu'un paquet de la série n'est pas parti, son pin manque.
 - **Le paquet publié se constate par `npm view <paquet>@<version> version`,** jamais par la couleur du run.
-- **Une version ne se publie qu'une fois.** Relancer sans monter le numéro rend 409, comportement voulu.
+- **Une version ne se publie qu'une fois.** Le workflow saute une version servie et l'écrit au journal ; il avertit quand il n'a rien publié.
 
 ## Quel chiffre monter
 

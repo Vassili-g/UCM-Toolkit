@@ -405,34 +405,35 @@ npm view @ucm-kit/adapter-typescript version
 ```
 
 La publication passe par un workflow GitHub, jamais par un jeton posé sur votre
-poste. Pour chaque paquet à publier :
+poste. Une exécution publie les trois paquets :
 
 ```sh
-gh workflow run publish.yml -f paquet=@ucm-kit/core
+gh workflow run publish.yml -f paquet=tous
 gh run watch "$(gh run list --workflow=publish.yml --limit 1 --json databaseId -q '.[0].databaseId')"
 ```
 
 Ou par l'interface : onglet **Actions** d'`UCM-Toolkit`, workflow **publish**,
-**Run workflow**, puis le paquet.
+**Run workflow**, puis « tous ».
 
-Le workflow rejoue les tests, nomme au journal ce que la recette seule couvre,
-publie, puis réinstalle le paquet depuis un dossier vide pour vérifier que le
+Le workflow rejoue les tests une fois. Il publie ensuite le noyau, la CLI et
+l'adaptateur, dans cet ordre, et saute une version que le registre sert déjà.
+Il réinstalle enfin chaque paquet depuis un dossier vide pour vérifier que le
 registre le sert vraiment.
-
-**Les deux premières publications finissent rouges quand les trois paquets
-montent ensemble.** La dernière étape exige que chaque version citée par la
-documentation soit servie par le registre ; elle ne peut donc passer qu'une fois
-le dernier paquet publié. Lisez l'étape qui a échoué avant de conclure : si
-c'est « Publier », rien n'est parti ; si c'est « Les pins de la documentation
-sont servis », le paquet est publié.
 
 **L'ordre compte : le noyau d'abord.** `@ucm-kit/cli` et
 `@ucm-kit/adapter-typescript` épinglent exactement une version de
 `@ucm-kit/core`. Publiés avant lui, ils installeraient une dépendance absente du
 registre.
 
-Une version publiée ne se reprend pas. Relancer le workflow sans monter un
-numéro rend une erreur 409, qui est le comportement voulu.
+Le choix d'un paquet seul sert à rattraper une exécution interrompue. Lancé
+ainsi pour un paquet qui n'est pas le dernier de la série, le workflow finit
+rouge sur sa dernière étape, qui exige que chaque version citée par la
+documentation soit servie. Lisez l'étape qui a échoué avant de conclure : si
+c'est « Publier », rien n'est parti ; si c'est « Les pins de la documentation
+sont servis », le paquet est publié.
+
+Une version publiée ne se reprend pas. Le workflow saute donc une version déjà
+servie, et avertit quand il n'a rien publié.
 
 **Si la publication échoue en `ENEEDAUTH`**, la cause n'est pas dans ce dépôt :
 c'est l'entrée d'éditeur de confiance du paquet, chez npm, qui manque ou qui est
