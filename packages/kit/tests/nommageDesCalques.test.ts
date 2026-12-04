@@ -78,3 +78,74 @@ test('C89 : le contenu par défaut d un SLOT de l hôte compte, le contenu posé
   assert.equal(constats.length, 1);
   assert.deepEqual(constats[0].layers, ['sf']);
 });
+
+const texte = (id: string, nom: string, over: Partial<LayerLu> = {}, autoRename: boolean | 'non lu' = true): LayerLu =>
+  layer(id, 'r', nom, 'TEXT', { texte: { style: null, plages: [], ...(autoRename === 'non lu' ? {} : { autoRename }) }, ...over });
+const c90 = (r: ReleveDeComposant) => controlerLeNommageDesCalques(r).filter((c) => c.code === 'C90');
+const c91 = (r: ReleveDeComposant) => controlerLeNommageDesCalques(r).filter((c) => c.code === 'C91');
+
+test('C90 : un texte à autoRename vrai piloté par une propriété donne un constat verifier avec sa référence', () => {
+  const v = variant('a', [racine(), texte('t', 'Label', { references: { characters: 'Label#1:2' } })]);
+  const constats = c90(releve([v]));
+  assert.equal(constats.length, 1);
+  assert.equal(constats[0].type, 'verifier');
+  assert.equal(constats[0].famille, 'export');
+  assert.equal(constats[0].faits.texte1, 'Label (Label#1:2)');
+  assert.equal(constats[0].faits.variants1, 'Size=a');
+  assert.deepEqual(constats[0].layers, ['t']);
+});
+
+test('C90 : sans références.characters, ou sans autoRename relevé, ou à autoRename faux, le texte reste silencieux', () => {
+  assert.equal(c90(releve([variant('a', [racine(), texte('t', 'Label')])])).length, 0);
+  assert.equal(c90(releve([variant('a', [racine(), texte('t', 'Label', { references: { characters: 'Label#1:2' } }, 'non lu')])])).length, 0);
+  assert.equal(c90(releve([variant('a', [racine(), texte('t', 'Label', { references: { characters: 'Label#1:2' } }, false)])])).length, 0);
+});
+
+test('C91 : une propriété qui pilote Title et Titre dans deux variants donne un constat avec les noms', () => {
+  const vs = [variant('a', [racine(), texte('t1', 'Title', { references: { characters: 'Title#3:4' } })]), variant('b', [racine(), texte('t2', 'Titre', { references: { characters: 'Title#3:4' } })])];
+  const constats = c91(releve(vs));
+  assert.equal(constats.length, 1);
+  assert.equal(constats[0].type, 'verifier');
+  assert.equal(constats[0].faits.reference1, 'Title#3:4');
+  assert.equal(constats[0].faits.noms1, 'Title (Size=a) ; Titre (Size=b)');
+  assert.deepEqual(constats[0].variants, ['a', 'b']);
+  assert.deepEqual(constats[0].layers.sort(), ['t1', 't2']);
+});
+
+test('C91 : deux textes intervertis, chacun gardant son nom et sa propre propriété, restent silencieux', () => {
+  const vs = [
+    variant('a', [racine(), texte('t1', 'Title', { references: { characters: 'Title#3:4' } }), texte('s1', 'Subtitle', { references: { characters: 'Sub#5:6' } })]),
+    variant('b', [racine(), texte('s2', 'Subtitle', { references: { characters: 'Sub#5:6' } }), texte('t2', 'Title', { references: { characters: 'Title#3:4' } })]),
+  ];
+  assert.equal(c91(releve(vs)).length, 0);
+});
+
+test('C91 : une instance d icône dont le composant change selon le variant reste silencieuse', () => {
+  const inst = (id: string, nom: string) => layer(id, 'r', nom, 'INSTANCE', { references: { mainComponent: 'Icon#7:8' } });
+  assert.equal(c91(releve([variant('a', [racine(), inst('i1', 'Star')]), variant('b', [racine(), inst('i2', 'Heart')])])).length, 0);
+});
+
+test('C91 : les variants d une pièce ne se comparent jamais à ceux de l hôte', () => {
+  const hote = variant('a', [racine(), texte('t1', 'Title', { references: { characters: 'Title#3:4' } })]);
+  const piece: WrapperLu = { id: 'p', cle: 'cp', nom: 'Header', proprietes: [], variants: [{ id: 'pv', nom: 'pv', valeurs: {}, liaisons: [], layers: [racine('pr'), layer('q', 'pr', 'Titre', 'TEXT', { references: { characters: 'Title#3:4' } })] }] };
+  assert.equal(c91(releve([hote], [piece])).length, 0);
+});
+
+test('C91 : une propriété qui pilote deux calques par variant reste silencieuse', () => {
+  const ref = { references: { visible: 'Show#9:9' } };
+  const vs = [
+    variant('a', [racine(), layer('x1', 'r', 'Title', 'FRAME', ref), layer('y1', 'r', 'Subtitle', 'FRAME', ref)]),
+    variant('b', [racine(), layer('x2', 'r', 'Heading', 'FRAME', ref), layer('y2', 'r', 'Caption', 'FRAME', ref)]),
+  ];
+  assert.equal(c91(releve(vs)).length, 0);
+});
+
+test('C91 : une propriété visible qui pilote Leading puis Start donne un constat', () => {
+  const vs = [
+    variant('a', [racine(), layer('x1', 'r', 'Leading', 'FRAME', { references: { visible: 'Show#9:9' } })]),
+    variant('b', [racine(), layer('x2', 'r', 'Start', 'FRAME', { references: { visible: 'Show#9:9' } })]),
+  ];
+  const constats = c91(releve(vs));
+  assert.equal(constats.length, 1);
+  assert.equal(constats[0].faits.noms1, 'Leading (Size=a) ; Start (Size=b)');
+});

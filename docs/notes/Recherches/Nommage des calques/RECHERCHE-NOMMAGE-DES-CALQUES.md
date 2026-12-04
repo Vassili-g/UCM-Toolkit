@@ -101,7 +101,7 @@ Type `verifier`.
 
 Deux calques de deux variants d'un même propriétaire sont le même calque quand une même propriété du composant les pilote : la même référence `characters`, `visible` ou d'échange d'instance. Ils reçoivent C91 quand leurs noms diffèrent. La propriété doit piloter exactement un calque dans chaque variant comparé ; si elle en pilote deux, comme un titre et un sous-titre, ses calques ne se comparent pas. La position dans l'arbre ne prouve rien : deux textes intervertis gardent la même forme, et une icône qui change selon le variant est un usage prévu (`semantics.ts:28`). Les instances ne sont pas jugées.
 
-Type `corriger`, car Figma perd les surcharges de ce calque au changement de variant. Un calque qu'aucune propriété ne pilote ne se compare pas.
+Type `verifier`. Figma perd les surcharges de ce calque au changement de variant, mais un même booléen peut piloter exprès `Icon left` dans un variant et `Icon right` dans un autre : le designer juge. Un calque qu'aucune propriété ne pilote ne se compare pas.
 
 ### Règles rejetées
 
