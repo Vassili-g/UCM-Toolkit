@@ -16,15 +16,34 @@ export interface CreationDeVariable {
 
 export interface Correction {
   id: string;
-  sorte: 'liaison' | 'nom-de-valeur' | 'regles' | 'scope' | 'alias-de-mode' | 'variable';
-  cible: { layer?: string; champ?: string; indice?: number; plage?: { debut: number; fin: number }; variable?: string; mode?: string };
+  sorte: 'liaison' | 'nom-de-valeur' | 'regles' | 'scope' | 'alias-de-mode' | 'variable' | 'nom-de-calque';
+  /** `layers` : pour `nom-de-calque`, les identifiants de tous les calques que la correction renomme (un calque d'un composant existe dans plusieurs variants) ; `layer` vaut le premier. */
+  cible: { layer?: string; layers?: readonly string[]; champ?: string; indice?: number; plage?: { debut: number; fin: number }; variable?: string; mode?: string };
   avant: string | null;
   /** `collection` et `valeur` : le nom de la collection du token et sa valeur en pixels, posés par C29 pour que la carte les montre. */
   apres: { cle?: string; nom: string; collection?: string; valeur?: number };
   /** `valeur` : la valeur numérique que l'analyse a lue sur le champ ; l'écriture saute la liaison si le champ en porte une autre. */
-  aRelire: { axes?: Record<string, string>; regle: string; avant: string | null; valeur?: number };
+  aRelire: {
+    axes?: Record<string, string>; regle: string; avant: string | null; valeur?: number;
+    /** `nom-de-calque` : la référence de propriété (`Label#234:0`) qui pilote chaque calque de la cible, quand la proposition en vient ; l'écriture relit chaque calque avant de le renommer. */
+    reference?: string;
+  };
   /** `variable` : la variable à créer. `cible` reste vide et `avant` vaut `null`. */
   creation?: CreationDeVariable;
+}
+
+/** Un calque à renommer, avec ses homologues des autres variants qu'un même nom couvre. */
+export interface CibleDeSaisie {
+  /** Les identifiants des calques que la saisie renomme ensemble. */
+  layers: readonly string[];
+  variants: readonly string[];
+  type: string;
+  /** Les noms que ces calques portent, sans doublon, dans l'ordre des calques. */
+  noms: readonly string[];
+  /** Ceux de `noms` qui ne sont pas des noms par défaut de Figma. */
+  presents: readonly string[];
+  /** Un nom que la règle suggère sans l'établir (le nom de la propriété d'un texte piloté par une propriété partagée) ; jamais retenu avant la réponse du designer. */
+  propose?: string;
 }
 
 export interface Question {
@@ -32,6 +51,11 @@ export interface Question {
   /** `valeur` : la valeur en pixels d'un candidat dont la valeur n'est pas celle lue (C29 proche). */
   candidats: { cle?: string; nom: string; valeur?: number }[];
   indice?: string;
+  /**
+   * Une question à champ libre : le designer écrit un nom pour chaque cible, que `validerUnNomDeCalque` contrôle ; `candidats` reste vide.
+   * Aucune cible n'arrive avec une réponse retenue.
+   */
+  saisie?: { cibles: CibleDeSaisie[] };
 }
 
 export interface Constat {
@@ -43,6 +67,11 @@ export interface Constat {
   layers: string[];
   faits: Record<string, string | number>;
   correction?: Correction;
+  /**
+   * Les corrections d'un constat qui porte plusieurs cibles (C89, C90) : une par cible dont la règle donne un seul nom, de sorte
+   * `nom-de-calque`. Les autres cibles sont dans `question.saisie`. `correction` reste vide pour ces constats.
+   */
+  corrections?: Correction[];
   question?: Question;
   limite?: true;
 }
