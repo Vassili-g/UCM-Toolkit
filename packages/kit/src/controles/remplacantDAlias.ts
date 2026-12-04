@@ -5,7 +5,8 @@
  * `layout` de la famille de sa propriété (`gap*` et `padding*` pour `sizing`, `radius*` pour `radius`, `border*` pour `stroke`) dont la valeur
  * résolue égale celle de la primitive. Un seul candidat fait le remplaçant ; zéro ou plusieurs n'en font aucun. `width` et `height` vont aussi vers
  * `sizing`. Une valeur hors de l'échelle de `sizing` leur reste propre, mais un token de `components` ne vise jamais une primitive : elle s'écrit en dur
- * dans le token (`valeurHorsEchelle`, par exemple `640`).
+ * dans le token (`valeurHorsEchelle`, par exemple `640`). Un token du cran final (`Composant/Size/sm`) est une longueur du composant : même famille
+ * et même valeur propre que `width` et `height` (`dimensionDuToken`).
  * Toute autre propriété n'a aucune famille de `layout`, donc aucun remplaçant.
  *
  * Une seule fonction calcule le remplaçant (`remplacantDeLAlias`). Deux lecteurs l'appellent : la carte C20 du fichier du composant
@@ -18,12 +19,25 @@ import { formeReconnue, termeReconnu } from '../referentiel/reconnaissance.js';
 import { candidatDeLongueur, classerLesCandidats, indexDeLongueurs } from './candidatsDeLongueur.js';
 import { cheminDansLaCollection, collectionParCle, variableDuCatalogue, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
 import type { Constat } from './constat.js';
-import { familleDeLaProprieteDeToken, TAILLES_LIBRES } from './corrections.js';
+import { familleDeLaProprieteDeToken, TAILLES_LIBRES, type FamilleDeLayout } from './corrections.js';
+import { estUneTailleDuComposant } from './nommage.js';
 import type { ReleveDeComposant } from './releve.js';
 
 /** La propriété du token : celle que la lecture du kit lui donne, sinon son dernier segment. */
 export function proprieteDuToken(nom: string, lecture?: readonly SegmentReconnu[]): string {
   return lecture?.find((segment) => segment.role === 'propriete')?.terme ?? nom.split('/').at(-1) ?? '';
+}
+
+/**
+ * Ce que le nom d'un token de `components` dit de sa dimension : la famille de `layout` dont il prend un remplaçant (`undefined` : aucune), et si sa
+ * valeur hors échelle lui reste propre (`libre`). Les quatre lecteurs de ce fichier passent ici, avec ou sans la lecture du composant.
+ * Une propriété explicite décide ; un token du cran final (`estUneTailleDuComposant`) est une longueur de `sizing`, libre comme `width` ; tout autre
+ * dernier segment (`dense`) ne désigne aucune famille.
+ */
+export function dimensionDuToken(nom: string, lecture?: readonly SegmentReconnu[]): { famille: FamilleDeLayout | undefined; libre: boolean } {
+  if (estUneTailleDuComposant(nom, lecture)) return { famille: 'sizing', libre: true };
+  const propriete = proprieteDuToken(nom, lecture);
+  return { famille: familleDeLaProprieteDeToken(propriete), libre: TAILLES_LIBRES.has(propriete.toLowerCase().split('-')[0]) };
 }
 
 /** La collection de library qui range la variable, quand l'inventaire des libraries activées la connaît. */
@@ -51,7 +65,7 @@ export function remplacantDeLAlias(
 ): VariableDuCatalogue | undefined {
   if (token.type !== 'FLOAT' || cible.type !== 'FLOAT') return undefined;
   if (collectionParCle(catalogue, token.collection)?.role !== 'components' || collectionParCle(catalogue, cible.collection)?.role !== 'primitives') return undefined;
-  const famille = familleDeLaProprieteDeToken(proprieteDuToken(token.nom, lecture));
+  const { famille } = dimensionDuToken(token.nom, lecture);
   if (famille === undefined) return undefined;
   const valeur = candidatDeLongueur(catalogue, cible).exacte;
   if (valeur === undefined) return undefined;
@@ -67,16 +81,16 @@ export function remplacantDeLAlias(
 export function valeurHorsEchelle(catalogue: CatalogueDeReference, token: VariableDuCatalogue, cible: VariableDuCatalogue, lecture?: readonly SegmentReconnu[]): number | undefined {
   if (token.type !== 'FLOAT' || cible.type !== 'FLOAT' || collectionParCle(catalogue, token.collection)?.role !== 'components') return undefined;
   if (collectionParCle(catalogue, cible.collection)?.role !== 'primitives') return undefined;
-  if (!TAILLES_LIBRES.has(proprieteDuToken(token.nom, lecture).toLowerCase().split('-')[0])) return undefined;
+  if (!dimensionDuToken(token.nom, lecture).libre) return undefined;
   const valeur = candidatDeLongueur(catalogue, cible).exacte;
   const echelle = indexDeLongueurs(catalogue).get('sizing') ?? [];
   if (valeur === undefined || echelle.length === 0) return undefined;
   return classerLesCandidats(echelle, valeur).exacts.length === 0 ? valeur : undefined;
 }
 
-/** Les propriétés qu'un token de dimension de `components` peut porter : celles du registre, et toute propriété d'une famille de `layout` (`gap-rows`). */
-const estUneProprieteDeDimension = (propriete: string): boolean =>
-  familleDeLaProprieteDeToken(propriete) !== undefined || termeReconnu(REGISTRE_PROPRIETES_COMPOSANT, propriete) !== undefined;
+/** Un token de dimension de `components` porte une propriété du registre, une propriété d'une famille de `layout` (`gap-rows`) ou le cran final d'une taille. */
+const estUneDimensionDeComposant = (nom: string): boolean =>
+  dimensionDuToken(nom).famille !== undefined || termeReconnu(REGISTRE_PROPRIETES_COMPOSANT, proprieteDuToken(nom)) !== undefined;
 
 /**
  * Les clés des variables de `layout` à charger pour que `remplacantDeLAlias` lise leurs valeurs : celles des familles de `layout` que demandent les tokens
@@ -93,7 +107,7 @@ export function clesDesVariablesDeLayoutDesAliasDeComposant(releve: ReleveDeComp
         vus.add(liaison.variable.cle);
         const variable = variableDuCatalogue(catalogue, liaison.variable.cle);
         if (variable === 'absente' || variable.type !== 'FLOAT' || collectionParCle(catalogue, variable.collection)?.role !== 'components') continue;
-        const famille = familleDeLaProprieteDeToken(proprieteDuToken(variable.nom));
+        const { famille } = dimensionDuToken(variable.nom);
         if (famille !== undefined) familles.add(famille);
       }
     }
@@ -117,7 +131,7 @@ export function controlerLesAliasDesComposants(catalogue: CatalogueDeReference):
   for (const variable of catalogue.variables) {
     if (variable.etat !== 'presente' || variable.type !== 'FLOAT' || estDistante(catalogue, variable)) continue;
     const collection = collectionParCle(catalogue, variable.collection);
-    if (collection?.role !== 'components' || !estUneProprieteDeDimension(proprieteDuToken(variable.nom))) continue;
+    if (collection?.role !== 'components' || !estUneDimensionDeComposant(variable.nom)) continue;
     for (const mode of collection.modes) {
       const valeur = variable.valeurs?.[mode.id];
       if (!valeur || !('alias' in valeur)) continue;

@@ -2,11 +2,13 @@
  * P39, lot 2.1 : `Composant/Size/<cran>` est une longueur du composant (forme `components:size-du-composant`), les écritures entières
  * des crans (`Extra-Large`) valent leur identifiant, et `base` (Tailwind) vaut Medium pour la comparaison avec un variant, sans C10 ni
  * renommage. Les composants sont inventés (`Jauge`, `Balise`).
+ * P39, lot 2.2 : les lecteurs du cran final (rôle d'un axe par la position, alias de layout, constats de taille), numérotés (L1) à (L11).
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  axesDuReleve, controlerLaTypographie, controlerMapping, controlerNommage, controlerOublis, proposerLesCorrections, tokensDuComposant,
+  axesDuReleve, clesDesVariablesDeLayoutDesAliasDeComposant, controlerCouches, controlerLaTypographie, controlerLesAliasDesComposants, controlerMapping,
+  controlerNommage, controlerOublis, proposerLaPropagation, proposerLesCorrections, tokensDuComposant,
   type CatalogueDeReference, type Constat, type LayerLu, type LiaisonLue, type ReleveDeComposant, type VariableDuCatalogue,
 } from '../src/controles/index.js';
 import { memeValeurDAxe } from '../src/controles/nommage.js';
@@ -239,4 +241,153 @@ test('(9) md et base valent tous deux Medium, sans renommage proposé', () => {
 test('(9) les axes d’un composant avec base lisent la taille', () => {
   const { r, c } = jauge(['sm', 'base', 'lg', 'xl']);
   assert.equal(axesDuReleve(r, c).taille?.nom, 'Size');
+});
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// P39, lot 2.2 : les lecteurs du cran final
+
+test('(L1) un axe Type à valeurs Compact et Comfortable, écrites en dernier segment, prend le rôle taille', () => {
+  const axes: Axe[] = [['Type', ['Compact', 'Comfortable']]];
+  const r = releve('Jauge', axes);
+  const c = catalogue(['Jauge/Size/Compact', 'Jauge/Size/Comfortable']);
+  assert.equal(axesDuReleve(r, c).taille?.nom, 'Type');
+  assert.equal(axesDuReleve(r, c).style, undefined);
+  assert.deepEqual(tokensDuComposant(r, c).map((token) => token.lecture.map((segment) => segment.role)), [ROLES, ROLES]);
+});
+
+test('(L1) la même lecture ne prend pas le dernier segment pour une taille hors de la forme du cran final', () => {
+  const r = releve('Jauge', [['Type', ['Compact', 'Comfortable']]]);
+  const c = catalogue(['Jauge/Color/Compact', 'Jauge/Color/Comfortable']);
+  assert.notEqual(axesDuReleve(r, c).taille?.nom, 'Type');
+});
+
+// Alias de layout : un token de `components` qui vise une primitive, la primitive de 16 et le cran Sizing/4 de layout.
+
+type Valeurs = NonNullable<VariableDuCatalogue['valeurs']>;
+const MODE = 'clair';
+const entree = (cle: string, nom: string, collection: string, valeurs?: Valeurs, plus: Partial<VariableDuCatalogue> = {}): VariableDuCatalogue =>
+  ({ cle, nom, collection, type: 'FLOAT', etat: 'presente', ...(valeurs ? { valeurs } : {}), ...plus });
+const primitive = (cle: string, nom: string, px: number) => entree(cle, nom, 'primitives', { [MODE]: { valeur: px } });
+const layout = (cle: string, nom: string, vise: string) => entree(cle, nom, 'layout', { [MODE]: { alias: vise } });
+const tokenVers = (nom: string, vise: string) => entree(`t:${nom}`, nom, 'components', { [MODE]: { alias: vise } });
+
+function catalogueDAlias(variables: VariableDuCatalogue[]): CatalogueDeReference {
+  return {
+    version: 1, library: null,
+    collections: (['components', 'primitives', 'layout'] as const).map((role) => ({ cle: role, nom: role, role, modes: [{ id: MODE, nom: 'Light' }], etat: 'lue' as const })),
+    variables,
+  };
+}
+
+/** 16 px dans Sizing/4, 4 px dans Sizing/1 et dans Radius/sm. */
+const echelle = (): VariableDuCatalogue[] => [
+  primitive('p16', 'Dimension/16', 16), primitive('p17', 'Dimension/17', 17), primitive('p4', 'Dimension/4', 4),
+  layout('s4', 'Sizing/4', 'p16'), layout('s1', 'Sizing/1', 'p4'), layout('r4', 'Radius/sm', 'p4'),
+];
+
+/** Une instance de `Jauge` dont la racine lie `champ` au token `nom` ; `valeurs` pilote l'axe Size, vide pour un composant sans axe. */
+function jaugeLiee(nom: string, champ: string, valeurs: readonly string[] = ['Small']): ReleveDeComposant {
+  return releve('Jauge', valeurs.length ? [['Size', valeurs]] : [], () => [layer('racine', 'Cadre', [liaison(`t:${nom}`, champ)])]);
+}
+const c20DeLAnalyse = (r: ReleveDeComposant, c: CatalogueDeReference): Constat[] => dugCode(controlerCouches(r, c), 'C20');
+
+test('(L2) Jauge/Size/sm aliasé vers une primitive de 16 reçoit Sizing/4, dans l’analyse, dans le mode Tokens et dans le chargement', () => {
+  const c = catalogueDAlias([...echelle(), tokenVers('Jauge/Size/sm', 'p16')]);
+  const [analyse] = c20DeLAnalyse(jaugeLiee('Jauge/Size/sm', 'width'), c);
+  assert.equal(analyse.faits.remplacant, 'Sizing/4');
+  assert.equal(analyse.faits.enDur, undefined);
+  const [modeTokens, ...autres] = controlerLesAliasDesComposants(c);
+  assert.equal(autres.length, 0);
+  assert.equal(modeTokens.faits.remplacant, 'Sizing/4');
+  assert.deepEqual([modeTokens.correction?.sorte, modeTokens.correction?.apres], ['alias-de-mode', { cle: 's4', nom: 'Sizing/4' }]);
+  const aCharger = catalogueDAlias([
+    entree('s4', 'Sizing/4', 'layout', undefined, { etat: 'non-chargee' }), entree('r4', 'Radius/sm', 'layout', undefined, { etat: 'non-chargee' }),
+    entree('t:Jauge/Size/sm', 'Jauge/Size/sm', 'components', undefined, { etat: 'non-chargee' }),
+  ]);
+  assert.deepEqual(clesDesVariablesDeLayoutDesAliasDeComposant(jaugeLiee('Jauge/Size/sm', 'width'), aCharger), ['s4']);
+});
+
+test('(L3) à 17 px, Jauge/Size/sm ne reçoit aucun alias et garde sa valeur propre, comme width et height', () => {
+  const c = catalogueDAlias([...echelle(), tokenVers('Jauge/Size/sm', 'p17')]);
+  const [analyse] = c20DeLAnalyse(jaugeLiee('Jauge/Size/sm', 'width'), c);
+  assert.deepEqual([analyse.faits.remplacant, analyse.faits.enDur], [undefined, 17]);
+  const [modeTokens] = controlerLesAliasDesComposants(c);
+  assert.deepEqual([modeTokens.faits.remplacant, modeTokens.faits.enDur], [undefined, 17]);
+  assert.deepEqual(modeTokens.correction?.apres, { nom: '17 px', valeur: 17 });
+});
+
+test('(L4) Balise/Size/radius garde l’alias de la famille radius, avec ou sans lecture', () => {
+  const c = catalogueDAlias([...echelle(), tokenVers('Balise/Size/radius', 'p4')]);
+  const r = releve('Balise', [['Size', ['Small', 'radius']]], () => [layer('racine', 'Cadre', [liaison('t:Balise/Size/radius', 'cornerRadius')])]);
+  assert.equal(c20DeLAnalyse(r, c)[0].faits.remplacant, 'Radius/sm');
+  assert.equal(controlerLesAliasDesComposants(c)[0].faits.remplacant, 'Radius/sm');
+});
+
+test('(L5) Balise/Size/dense sans axe ne reçoit rien : ni alias, ni valeur propre, ni constat du mode Tokens', () => {
+  const c = catalogueDAlias([...echelle(), tokenVers('Balise/Size/dense', 'p16')]);
+  const r = releve('Balise', [], () => [layer('racine', 'Cadre', [liaison('t:Balise/Size/dense', 'width')])]);
+  for (const constat of c20DeLAnalyse(r, c)) assert.deepEqual([constat.faits.remplacant, constat.faits.enDur], [undefined, undefined]);
+  assert.deepEqual(controlerLesAliasDesComposants(c), []);
+  assert.deepEqual(clesDesVariablesDeLayoutDesAliasDeComposant(r, catalogueDAlias([
+    entree('s4', 'Sizing/4', 'layout', undefined, { etat: 'non-chargee' }), entree('t:Balise/Size/dense', 'Balise/Size/dense', 'components', undefined, { etat: 'non-chargee' }),
+  ])), []);
+});
+
+// Constats de taille : les noms se lisent, les contrôles de taille s'appliquent.
+
+test('(L6) quatre variants dont seul Small lie largeur et hauteur rendent six C24 depuis Small, vers md, lg et xl', () => {
+  const noms = ['sm', 'md', 'lg', 'xl'].map((cran) => `Jauge/Size/${cran}`);
+  const r = releve('Jauge', [['Size', TAILLES]], (rang) => (rang === 0 ? [layer('racine', 'Cadre', ['width', 'height'].map((champ) => liaison(noms[0], champ)))] : [layer('racine', 'Cadre')]));
+  const c24 = proposerLaPropagation(r, catalogue(noms), 'v0');
+  assert.equal(c24.length, 6);
+  assert.deepEqual([...new Set(c24.map(({ correction }) => correction?.apres.nom))].sort(), ['Jauge/Size/lg', 'Jauge/Size/md', 'Jauge/Size/xl']);
+});
+
+test('(L7) des tokens qui valent 16 en Light et 24 en Dark rendent quatre C63 de taille selon le mode', () => {
+  const noms = ['sm', 'md', 'lg', 'xl'].map((cran) => `Jauge/Size/${cran}`);
+  const c = catalogue(noms);
+  c.collections[0].modes = [{ id: 'l', nom: 'Light' }, { id: 'd', nom: 'Dark' }];
+  c.variables = noms.map((nom) => ({ ...jeton(nom), valeurs: { l: { valeur: 16 }, d: { valeur: 24 } } }));
+  const r = releve('Jauge', [['Size', TAILLES]]);
+  const c63 = dugCode(proposerLesCorrections(r, c, []), 'C63').filter(({ faits }) => faits.genre === 'taille-selon-le-mode');
+  assert.deepEqual(c63.map(({ faits }) => faits.variable).sort(), [...noms].sort());
+});
+
+test('(L8) un cran sans token rend C7 et C33', () => {
+  const noms = ['sm', 'md', 'lg'].map((cran) => `Jauge/Size/${cran}`);
+  const r = releve('Jauge', [['Size', TAILLES]], (rang) => (rang < 3 ? [layer('racine', 'Cadre', ['width', 'height'].map((champ) => liaison(noms[rang], champ)))] : []));
+  const constats = constatsDe(r, catalogue(noms));
+  assert.deepEqual(dugCode(constats, 'C7').map(({ faits }) => [faits.axe, faits.valeur]), [['Size', 'Extra Large']]);
+  assert.deepEqual(dugCode(constats, 'C33').map(({ faits }) => [faits.variant, faits.famille]), [['Size=Extra Large', 'size']]);
+});
+
+test('(L9) des tokens sans liaison rendent C32 inutilise avec leurs identifiants', () => {
+  const noms = ['sm', 'md', 'lg', 'xl'].map((cran) => `Jauge/Size/${cran}`);
+  const c32 = dugCode(constatsDe(releve('Jauge', [['Size', TAILLES]]), catalogue(noms)), 'C32');
+  assert.deepEqual(c32.map(({ faits }) => [faits.token, faits.motif]).sort(), noms.map((nom) => [nom, 'inutilise']).sort());
+  assert.deepEqual(c32.map(({ id }) => id).sort(), noms.map((nom) => `C32:${nom}`).sort());
+});
+
+test('(L10) quatre instances d’icône dans un hôte gardent leurs quatre C66', () => {
+  const icone = (nom: string): LayerLu => ({
+    ...layer(nom, nom), type: 'INSTANCE', parent: 'racine',
+    instanceDe: { cle: 'lib', nom: 'carre-pointille', distante: true, pilotee: 'Glyph#1:2' },
+  });
+  const noms = ['Icon 1', 'Icon 2', 'Icon 3', 'Icon 4'];
+  const r = releve('Balise', [['Size', ['Small']]], () => [layer('racine', 'Cadre'), ...noms.map(icone)]);
+  const c66 = dugCode(controlerLaTypographie(r, catalogue([])), 'C66').filter(({ faits }) => faits.motif === 'autre-composant');
+  assert.deepEqual(c66.map(({ faits }) => faits.calque).sort(), noms);
+});
+
+test('(L11) aucun candidat C29 de largeur ou de hauteur n’apparaît, et le token du cran final n’est proposé ni pour un gap ni pour un radius', () => {
+  const noms = ['Jauge/Size/sm', 'Jauge/Size/gap'];
+  const r = releve('Jauge', [['Size', ['Small']]], () => [{
+    ...layer('racine', 'Cadre'), valeursEnDur: [{ champ: 'width', valeur: 16 }, { champ: 'height', valeur: 16 }, { champ: 'itemSpacing', valeur: 16 }, { champ: 'cornerRadius', valeur: 16 }],
+  }]);
+  const c = catalogue(noms);
+  c.variables = noms.map((nom) => ({ ...jeton(nom), valeurs: { l: { valeur: 16 } } }));
+  const c29 = dugCode(proposerLesCorrections(r, c, []), 'C29');
+  assert.deepEqual(c29.map(({ faits }) => faits.champ).sort(), ['cornerRadius', 'itemSpacing']);
+  const candidats = c29.flatMap(({ correction, question }) => [correction?.apres.nom, ...(question?.candidats.map(({ nom }) => nom) ?? [])]);
+  assert.deepEqual(candidats.filter((nom) => nom !== undefined), ['Jauge/Size/gap']);
 });

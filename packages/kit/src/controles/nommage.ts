@@ -144,9 +144,21 @@ function segmentsPourLaGrammaire(segments: readonly string[]): string[] {
 }
 
 /**
+ * Le token est une longueur du composant, de la forme `Composant/Size/<cran>`. Avec sa lecture, son dernier segment est une taille. Sans elle (mode
+ * Tokens, chargement des valeurs), la grammaire lit le nom seul : un suffixe qu'aucun registre ne reconnaît (`dense`) n'en fait pas une taille.
+ * Un terme de propriété à la place du cran (`Size/radius`) donne la forme de la propriété : une propriété explicite garde la priorité.
+ */
+export function estUneTailleDuComposant(nom: string, lecture?: readonly SegmentReconnu[]): boolean {
+  if (lecture?.length) return lecture.at(-1)?.role === 'taille' && lecture.length === 3;
+  const lu = reconnaitreLeChemin('components', segmentsPourLaGrammaire(nom.split('/')), { themes: 'chemin' });
+  return lu.conforme && lu.forme === 'components:size-du-composant';
+}
+
+/**
  * Le rôle que la position des tokens donne à des valeurs : celui, parmi les rôles libres, où la grammaire lit chacune de ces valeurs
  * dans au moins un token du jeu. `undefined` quand une valeur n'est écrite nulle part, ou que plusieurs rôles conviennent.
- * Une valeur ne compte qu'entre le deuxième segment et le dernier : le dernier segment est un rôle de couleur ou une propriété.
+ * Une valeur compte entre le deuxième segment et le dernier : le dernier segment est un rôle de couleur ou une propriété. Il compte aussi
+ * quand la grammaire y lit une taille (`Composant/Size/<cran>`), et pour le rôle taille seul.
  */
 function roleDeLaPosition(valeurs: readonly string[], contexte: ContexteDesAxes, pris: ReadonlyMap<AxeDuComposant, readonly string[]>): AxeDuComposant | undefined {
   const { catalogue, releve } = contexte;
@@ -163,7 +175,8 @@ function roleDeLaPosition(valeurs: readonly string[], contexte: ContexteDesAxes,
     const pourLaValeur = libres.filter((role) => tokens.some((segments) => {
       const grammaire = segmentsPourLaGrammaire(segments);
       return segments.some((segment, rang) => {
-        if (rang < 2 || rang >= segments.length - 1 || !formes.has(formeReconnue(segment))) return false;
+        // Le dernier segment ne désigne que la taille : la grammaire n'y lit sinon qu'un rôle de couleur ou une propriété.
+        if (rang < 2 || (rang >= segments.length - 1 && role !== 'taille') || !formes.has(formeReconnue(segment))) return false;
         const lu = reconnaitreLeChemin('components', grammaire, { themes: 'chemin', axes: { ...axesPris, [role]: ecrites } });
         if (lu.conforme) return lu.segments[rang].role === role;
         return lu.raison === 'ambigu' && lu.lectures.every((lecture) => lecture.segments[rang]?.role === role);
