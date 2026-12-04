@@ -10,12 +10,17 @@
  * du champ, du même groupe (le nom lu sans son dernier segment), liée nulle part dans le composant, vaut ce que le layer rend dans le mode
  * du variant. Une valeur du layer ou d'un candidat qui ne se lit pas ne pose aucune question.
  *
+ * Une épaisseur de contour lie souvent un nom ancien sans suffixe (`Stroke/Outline`) quand la référence UCM nomme `stroke/outline-weight` :
+ * sans candidat de même nom, la variable active qui porte le nom ancien suivi de `-weight` reçoit la correction si elle est la seule, si son nom
+ * est un chemin de `layout` dans la référence et si sa valeur égale celle du layer.
+ *
  * Le relevé ne dit pas le type de la variable liée : un champ de peinture reçoit une COLOR, un champ numérique une FLOAT, et Figma
  * refuse tout autre type sur ce champ. Un champ de texte à valeur textuelle ou à valeur composée (`fontFamily`, `lineHeight`)
  * n'a pas de type de candidat : son constat reste sans correction.
  */
 import { versOctet, versRgb8 } from '../emplois/couleur.js';
 import { natureDuChamp } from '../referentiel/architecture.js';
+import { ECHELLES_DE_REFERENCE } from '../referentiel/reference.js';
 import { IDENTIFIANT_DES_FORMES_TOLEREES } from '../referentiel/vocabulaire.js';
 import { couleurDeLiaison } from './accessibilite.js';
 import { candidatDeLongueur, EGALITE_EN_PIXELS } from './candidatsDeLongueur.js';
@@ -141,12 +146,13 @@ function couleurDuLayer(layer: LayerLu, liaison: LiaisonLue): { r: number; g: nu
 /** La longueur que le champ porte sur le layer, `undefined` pour un champ que le relevé ne lit pas ou une surcharge dont il ne lit que la bordure. */
 function longueurDuLayer(layer: LayerLu, liaison: LiaisonLue): number | undefined {
   const { champ } = liaison;
-  if (liaison.surcharge) return champ === 'strokeWeight' ? liaison.surcharge.strokeWeight : undefined;
+  if (liaison.surcharge) return champ.startsWith('stroke') && champ.endsWith('Weight') ? liaison.surcharge.strokeWeight : undefined;
   const rayons = layer.rayons;
   switch (champ) {
     case 'width': return layer.dimensions.largeur;
     case 'height': return layer.dimensions.hauteur;
-    case 'strokeWeight': return layer.strokeWeight;
+    // Figma lie les quatre côtés un par un ; le relevé ne garde `strokeWeight` que si les quatre côtés sont égaux.
+    case 'strokeWeight': case 'strokeTopWeight': case 'strokeRightWeight': case 'strokeBottomWeight': case 'strokeLeftWeight': return layer.strokeWeight;
     case 'topLeftRadius': return rayons?.[0];
     case 'topRightRadius': return rayons?.[1];
     case 'bottomRightRadius': return rayons?.[2];
@@ -180,6 +186,23 @@ function verdictDeLaValeur(catalogue: CatalogueDeReference, variant: VariantLu, 
   const proposee = mode === undefined ? undefined : candidatDeLongueur(catalogue, variable).parMode[mode];
   if (proposee === undefined) return 'illisible';
   return Math.abs(proposee - vue) <= EGALITE_EN_PIXELS + 1e-9 ? 'egale' : 'differe';
+}
+
+const SUFFIXE_DE_POIDS = '-weight';
+
+/** Les chemins de `layout` de la référence UCM, lus comme les noms de la library active. */
+const CHEMINS_DE_LAYOUT: ReadonlySet<string> = new Set(ECHELLES_DE_REFERENCE.layout.map((entree) => nomSansCasseNiFamille(entree.chemin)));
+
+/** Les variables actives du type du champ qui portent le nom ancien suivi de `-weight`, quand ce nom est un chemin de la référence. */
+function candidatsAuSuffixe(index: Index, ancienne: string, type: VariableDuCatalogue['type']): VariableActive[] {
+  const nom = `${nomSansCasseNiFamille(ancienne)}${SUFFIXE_DE_POIDS}`;
+  return CHEMINS_DE_LAYOUT.has(nom) ? (index.parNom.get(nom) ?? []).filter((candidat) => candidat.type === type) : [];
+}
+
+/** Le seul candidat au suffixe `-weight` dont la valeur égale celle du layer, sinon `null`. */
+function candidatAuSuffixe(index: Index, catalogue: CatalogueDeReference, variant: VariantLu, layer: LayerLu, liaison: LiaisonLue, type: VariableDuCatalogue['type']): VariableActive | null {
+  const seuls = candidatsAuSuffixe(index, liaison.variable.nom, type);
+  return seuls.length === 1 && verdictDeLaValeur(catalogue, variant, layer, liaison, seuls[0]) === 'egale' ? seuls[0] : null;
 }
 
 /**
@@ -219,6 +242,7 @@ export function clesDesCandidatsDeRepliDeLAncienneLibrary(releve: ReleveDeCompos
         if (doublonDePlage(layer, liaison, plageEntiere) || !estPoseeParLeLayer(liaison) || !variable.distante || !variable.collectionCle || index.cles.has(variable.collectionCle)) continue;
         const type = typeDuChamp(liaison.champ);
         if (type === null || (index.parNom.get(nomSansCasseNiFamille(variable.nom)) ?? []).some((candidat) => candidat.type === type)) continue;
+        for (const candidat of candidatsAuSuffixe(index, variable.nom, type)) cles.add(candidat.cle);
         for (const candidat of candidatsDuGroupe(index, utilisees ??= liaisonsDuReleve(releve), variable.nom, type)) cles.add(candidat.cle);
       }
     }
@@ -231,14 +255,17 @@ function lieuDeLiaison(variant: VariantLu, layer: LayerLu, liaison: LiaisonLue):
   return `${variant.id}:${layer.id}${liaison.surcharge ? `>${liaison.surcharge.id}` : ''}:${liaison.champ}:${liaison.indice ?? ''}:${plage}`;
 }
 
-function correctionDe(constat: Constat, variant: VariantLu, layer: LayerLu, liaison: LiaisonLue, cible: { cle: string; nom: string }): Correction {
+const REGLE_DU_MEME_NOM = 'La variable de même nom de la library active, sans tenir compte de la casse, du pluriel de Colors et Sizes ni des formes que le vocabulaire UCM tolère (Error pour Danger, Border-radius pour Radius).';
+const REGLE_DU_SUFFIXE = 'La variable de la library active qui porte le nom ancien suivi de -weight, chemin de la référence UCM, à la même valeur.';
+
+function correctionDe(constat: Constat, variant: VariantLu, layer: LayerLu, liaison: LiaisonLue, cible: { cle: string; nom: string }, regle = REGLE_DU_MEME_NOM): Correction {
   return {
     id: constat.id, sorte: 'liaison',
     // Une liaison posée par une surcharge s'écrit sur le layer de l'instance qu'elle peint, comme les autres corrections de liaison.
     cible: { layer: liaison.surcharge?.id ?? layer.id, champ: liaison.champ, ...(liaison.indice === undefined ? {} : { indice: liaison.indice }), ...(liaison.plage ? { plage: liaison.plage } : {}), variable: liaison.variable.cle },
     avant: liaison.variable.nom, apres: { cle: cible.cle, nom: cible.nom },
     // Aucune règle écrite à dire : l'écriture compare `avant` au nom de la variable encore liée.
-    aRelire: { axes: { ...variant.valeurs }, regle: 'La variable de même nom de la library active, sans tenir compte de la casse, du pluriel de Colors et Sizes ni des formes que le vocabulaire UCM tolère (Error pour Danger, Border-radius pour Radius).', avant: liaison.variable.nom },
+    aRelire: { axes: { ...variant.valeurs }, regle, avant: liaison.variable.nom },
   };
 }
 
@@ -281,7 +308,9 @@ export function* controlerLesLibrariesAnciennesParEtapes(releve: ReleveDeComposa
           }
           proposes = connus;
         }
-        const candidat = index.toutesLues && proposes.length === 1 ? proposes[0] : null;
+        const parNom = index.toutesLues && proposes.length === 1 ? proposes[0] : null;
+        const auSuffixe = index.toutesLues && proposes.length === 0 && type !== null ? candidatAuSuffixe(index, catalogue, variant, layer, liaison, type) : null;
+        const candidat = parNom ?? auSuffixe;
         const repli = !candidat && index.toutesLues && proposes.length === 0 && type !== null
           ? candidatDeRepli(index, utilisees ??= liaisonsDuReleve(releve), catalogue, variant, layer, liaison, type) : null;
         const library = candidat ? index.libraryDe.get(candidat.collection) ?? null : index.uniqueLibrary;
@@ -294,7 +323,7 @@ export function* controlerLesLibrariesAnciennesParEtapes(releve: ReleveDeComposa
           ...(library === null ? {} : { library }),
         };
         const constat = constatDuComposant('C86', 'liaisons', 'corriger', lieuDeLiaison(variant, layer, liaison), faits, [variant.id], [layer.id]);
-        constats.push(candidat ? { ...constat, correction: correctionDe(constat, variant, layer, liaison, candidat) }
+        constats.push(candidat ? { ...constat, correction: correctionDe(constat, variant, layer, liaison, candidat, auSuffixe ? REGLE_DU_SUFFIXE : REGLE_DU_MEME_NOM) }
           : repli ? { ...constat, question: { id: constat.id, candidats: [{ cle: repli.cle, nom: repli.nom }] } } : constat);
       }
     }
