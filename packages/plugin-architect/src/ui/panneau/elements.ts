@@ -101,6 +101,8 @@ export function elementDuConstat(constat: Constat): IdDElement {
 const estBloquant = (constat: Constat): boolean => constat.type === 'bloquant';
 /** Une information : ce que l'analyse n'a pas pu ou pas voulu mesurer. Aucun geste n'est attendu, aucune carte ne la porte. */
 export const estUneInformation = (constat: Pick<Constat, 'type'>): boolean => constat.type === 'info';
+/** Une information que le designer ne peut pas traiter : le panneau la masque, le rapport de débogage la garde (C67 : le kit ne lit pas les icônes permises, une icône hors liste reste légitime). */
+const estUneInformationMasquee = (constat: Constat): boolean => constat.code === 'C67' && constat.faits.cause === 'icones-permises-non-lues';
 /** Une entrée reste dans sa section sauf si tous ses constats sont Bloquant. */
 const garde = (constats: readonly Constat[]): boolean => !constats.every(estBloquant);
 
@@ -141,7 +143,7 @@ export function elementsDuPanneau(tous: readonly Constat[], contexte: ContexteDe
       aFaire: elements.flatMap((element) => element.aFaire.filter((carte) => !garde(carte.groupe))),
     },
     tenus: elements.filter((element) => element.points === 0 && element.id !== 'libraries').map((element) => element.id),
-    informations: tous.filter(estUneInformation),
+    informations: tous.filter((constat) => estUneInformation(constat) && !estUneInformationMasquee(constat)),
   };
 }
 

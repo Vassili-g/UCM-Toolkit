@@ -91,7 +91,6 @@ export const TEXTES_IGNORES = {
     fondDeRepli: 'Fond lu sur la page Figma : `elevation/raised` est introuvable.',
     pairesNonMesurees: (nonMesurees: string, total: string): string => `${nonMesurees} ${nonMesurees === '1' ? 'paire' : 'paires'} de couleurs non mesurée${nonMesurees === '1' ? '' : 's'} sur ${total}.`,
     iconeNonPilotee: (layer: string): string => `L’icône du layer \`${layer}\` n’est pilotée par aucune propriété : ses icônes ne sont pas contrôlées.`,
-    iconesPermisesNonLues: (propriete: string): string => `Les icônes permises par \`${propriete}\` n’ont pas pu être lues : ses icônes ne sont pas contrôlées.`,
     stylesMixtes: (layer: string): string => `Le layer ${nomDeLayer(layer)} porte plusieurs text styles.`,
     pieceInterne: 'Analysez le composant qui l’utilise pour juger ses tokens.',
     // Une propriété de variant à une seule valeur, ou au nom par défaut de Figma : le designer la retire, la renomme ou la complète.
