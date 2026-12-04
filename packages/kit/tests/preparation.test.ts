@@ -326,3 +326,10 @@ test('deux collections layout : les tailles de la seconde sont ignorées', () =>
 test('une collection par rôle ne signale rien', () => {
   assert.deepEqual(preparerLesTokens(alert(), catalogue(...complet('soft')), reponses).collectionsEnDouble, []);
 });
+
+test('la Préparation lit le type : un texte nommé Frame 12 ne reçoit pas de question de nom', () => {
+  const composant = alert();
+  composant.variants.forEach((variant) => { variant.layers[1].nom = 'Frame 12'; });
+  const resultat = preparerLesTokens(composant, catalogue(...complet('soft')), reponses);
+  assert.deepEqual(resultat.questions.filter(({ id }) => id.startsWith('nom:')), []);
+});
