@@ -349,6 +349,7 @@ export const EXCLUSIONS_DE_PISTES: Readonly<Record<string, string>> = {
   P35: 'Banc de test du moteur sur des kits publics, un outil du dépôt qui n\'est pas une brique de la chaîne.',
   P34: 'à montrer : le sceau de validation relie la carte UCM Architect à la carte UCM Exporter, qui refuse un composant sans sceau valide.',
   P37: 'Ajoute à UCM Architect des constats sur les noms de calques, sans brique nouvelle : la carte UCM Architect reste la même.',
+  P38: 'Ajoute à UCM Architect un constat sur la couleur des icônes posées, sans brique nouvelle : la carte UCM Architect reste la même.',
 };
 
 export const JAUGES: readonly Jauge[] = [
