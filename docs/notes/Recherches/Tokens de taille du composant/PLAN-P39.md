@@ -30,7 +30,7 @@ Ce plan suit la piste P39 de `docs/notes/Recherches/Evolutions globales/pistes.j
 
 ## Étape 3. Architect
 
-- [ ] 3.1 Lot 3, regroupement des C32 dans l'affichage. Agent : `implementeur`. Dépend de : 2.2.
+- [x] 3.1 Lot 3, regroupement des C32 dans l'affichage. Agent : `implementeur`. Dépend de : 2.2. (fb257591)
   - Objectif : les C32 de même famille de tokens (taille ou couleur) et de même motif s'affichent dans une seule carte (`packages/plugin-architect/src/ui/ignores/modele.ts`). La carte nomme chaque token du groupe. Un C32 qui porte une correction ou une question reste hors du groupe. Le filtre des ignorés s'applique avant le regroupement ; Ignorer et Ne plus ignorer parcourent les membres du groupe ; aucun identifiant de groupe n'est enregistré dans les données partagées.
   - Tests : (1) quatre C32 `nom-illisible` de taille donnent une carte qui nomme les quatre tokens ; (2) un C32 de couleur forme sa propre carte ; (3) avec un token ignoré, la carte nomme les trois autres ; (4) Ignorer sur la carte enregistre quatre identifiants individuels ; (5) un C32 avec correction reste seul.
   - Fin : `npm run test:paquet -- architect`, `npm run typecheck`.
@@ -38,7 +38,7 @@ Ce plan suit la piste P39 de `docs/notes/Recherches/Evolutions globales/pistes.j
   - Objectif : le panneau d'Architect (`packages/plugin-architect/src/ui/panneau/informations.ts`) n'affiche plus l'information C67 de cause `icones-permises-non-lues`. Le constat reste dans le rapport de débogage. La phrase `iconesPermisesNonLues` de `packages/plugin-architect/src/ui/textes/ignores.ts` part si plus rien ne la lit. Les autres causes de C67 restent affichées.
   - Tests : (1) un C67 `icones-permises-non-lues` ne donne aucune ligne d'information ; (2) un C67 `icone-non-pilotee` en donne toujours une ; (3) le rapport exporté garde le constat.
   - Fin : `npm run test:paquet -- architect`, `npm run typecheck`.
-- [ ] 3.2 Lot 4, texte de C32. Conversation principale, skill `rediger-diagnostics-ucm`. Dépend de : 3.1.
+- [x] 3.2 Lot 4, texte de C32. Conversation principale, skill `rediger-diagnostics-ucm`. Dépend de : 3.1. (fb257591)
   - Objectif : la phrase et le statut de C32 `nom-illisible` dans `packages/plugin-architect/src/ui/textes/ignores.ts`. La phrase nomme le ou les tokens. Le statut donne la forme attendue avec un exemple tiré du composant : pour une taille, `<Composant>/Size/<cran>`, `<Composant>/Size/<mesure>` ou `<Composant>/Size/<Taille>/<mesure>` ; pour une couleur, un nom qui finit par un rôle (`background`, `foreground`, `text`, `icon`, `border`).
   - Tests : (1) le texte d'un C32 de taille cite la forme et l'exemple ; (2) celui d'un C32 de couleur cite les rôles ; (3) `packages/plugin-architect/tests/textesDeLaMatriceEtDesIcones.test.ts` suit.
   - Fin : `npm run test:paquet -- architect`, `node scripts/controle-style.mjs` sur les textes.
