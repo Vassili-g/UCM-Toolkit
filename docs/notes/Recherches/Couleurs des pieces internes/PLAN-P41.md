@@ -22,7 +22,7 @@ Ce plan suit la piste P41 de `docs/notes/Recherches/Evolutions globales/pistes.j
 
 ## Étape 2. Kit et socle
 
-- [ ] 2.1 Lot 1, C66 ne compare plus la taille d'une icône à celle de l'hôte, et la carte « n'a pas de tokens » disparaît pour une pièce. Agent : `implementeur`. Dépend de : 1.3.
+- [x] 2.1 Lot 1, C66 ne compare plus la taille d'une icône à celle de l'hôte, et la carte « n'a pas de tokens » disparaît pour une pièce. Agent : `implementeur`. (41fe023f)
   - Objectif : la comparaison de taille sort de `controlerLesIcones` (`packages/kit/src/controles/typographie.ts`, vers la ligne 288), avec `tailleEcriteParLInstance` et les imports qui n'ont plus de lecteur. Le cas `taille-differente` de `packages/plugin-architect/src/ui/ignores/modele.ts`, les textes `iconeTailleDifferente` et `iconeTailleDifferenteStatut` de `packages/plugin-architect/src/ui/textes/ignores.ts` et la règle de taille du commentaire de C66 partent. Le sens de C66 (`packages/kit/src/controles/codes.ts`), l'invariant `packages/kit/invariants/referentiel.md` et `packages/kit/CARTE.md` suivent. `sansTokens` (`packages/plugin-architect/src/sandbox/analyse.ts`) rend faux pour une pièce interne avant de compter les tokens.
   - Oracles à mettre à jour (revue, constat 8) : `packages/kit/tests/icones-du-composant.test.ts`, `packages/kit/tests/stress/f5-variants/typo/operateursIcones.ts` (l'opérateur I2 garde sa mutation et attend zéro C66 taille), `packages/kit/tests/stress/f5-variants/interactions.ts` (couples I1+I2, I2+I3, V1+I2), `packages/kit/tests/stressTypographieOperateurs.test.ts`, `packages/plugin-architect/tests/releveDuComposant.test.ts` (la lecture de `instanceDe.valeurs` reste prouvée), `packages/plugin-architect/tests/textesDeLaMatriceEtDesIcones.test.ts`.
   - Tests : (1) une instance d'Icon à `Size=Medium` dans un variant `Size=Large` de `Pastille` ne rend aucun C66 ; (2) une icône liée hors des tokens de premier plan rend toujours C66 `couleur-hors-premier-plan` ; (3) une icône qui n'est pas une instance d'Icon rend toujours C66 `pas-une-instance` ; (4) `.enveloppePastille` analysée seule ne montre pas la carte « n'a pas de tokens ».
@@ -47,7 +47,7 @@ Ce plan suit la piste P41 de `docs/notes/Recherches/Evolutions globales/pistes.j
 
 ## Étape 3. UCM Architect
 
-- [ ] 3.1 Lot 4, retrouver l'hôte d'une pièce. Agent : `implementeur`. Dépend de : 1.3.
+- [x] 3.1 Lot 4, retrouver l'hôte d'une pièce. Agent : `implementeur`. (dd7e5048)
   - Objectif : un port de `packages/plugin-architect/src/sandbox/`, simulable dans les tests, appelle `getInstancesAsync` sur chaque variante de la pièce et remonte chaque instance jusqu'au composant qui la contient. Un `COMPONENT` sous un `COMPONENT_SET` désigne son jeu. Une instance ancêtre se résout par `getMainComponentAsync`. Une pièce propriétaire relance la recherche jusqu'aux composants publics, en gardant le chemin des pièces intermédiaires. Le port déduplique les hôtes, détecte les cycles, met en cache variantes et ancêtres pendant l'analyse, cède la main, s'annule et s'arrête à une borne avec un résultat incomplet. Il annonce la limite de `skipInvisibleInstanceChildren`.
   - Tests : hôte unique, deux hôtes, aucun hôte, composant autonome, instance posée sur une page, pièce imbriquée, occurrence masquée, cycle, lecture refusée, annulation, borne atteinte (résultat incomplet, jamais « aucun hôte »).
   - Fin : `npm run test:paquet -- architect`, `npm run typecheck`.
