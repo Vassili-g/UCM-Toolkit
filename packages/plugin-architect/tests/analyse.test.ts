@@ -1008,6 +1008,13 @@ test('sansTokens : faux quand le relevé n’est pas lu', async () => {
   assert.equal(deType(b, 'analyse')[0].sansTokens, false);
 });
 
+test('sansTokens : faux pour une pièce interne, qui n’a pas de tokens à elle', async () => {
+  const pieceSeule = banc();
+  await traiterAvec(lecteurs(complete(), '.enveloppePastille', catalogueVide))({ type: 'analyser' }, pieceSeule.contexte);
+  const [analyse] = deType(pieceSeule, 'analyse');
+  assert.equal(analyse.sansTokens, false);
+});
+
 test('une analyse lente d’Alert puis la sélection de Button : perime selection, la réponse porte l’ancienne identité', async () => {
   const b = banc();
   let ouvrir!: () => void;

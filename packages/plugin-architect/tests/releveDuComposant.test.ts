@@ -89,7 +89,7 @@ test('E9.12 : les effets et le mode de fusion refusés restent des lectures manq
   assert.ok(issue.releve.lecture.manquees.some(({ champ }) => champ === 'effects'));
 });
 
-test('C66 compare la taille de chaque instance à celle du variant hôte', async () => {
+test('le relevé lit la propriété Size de chaque instance, et C66 ne la compare pas à la taille du variant hôte', async () => {
   const a = atelierDeCalques();
   const maitre = a.calque('maitre', 'COMPONENT', { name: 'Size=Small', key: 'cle-small' });
   a.calque('jeu-icone', 'COMPONENT_SET', { name: 'Icon', key: 'cle-icon' }, [maitre]);
@@ -107,9 +107,7 @@ test('C66 compare la taille de chaque instance à celle du variant hôte', async
   if (issue.statut !== 'lu') return;
   assert.deepEqual(issue.releve.variants[0].layers.slice(1).map((layer) => layer.instanceDe?.valeurs), [{ Size: 'Small' }, { Size: 'Medium' }]);
   const constats = controlerLaTypographie(issue.releve, { version: 1, library: null, variables: [], collections: [] });
-  assert.deepEqual(constats.filter((constat) => constat.faits.motif === 'taille-differente').map(({ layers, faits }) => ({ layers, faits })), [
-    { layers: ['icone-Medium'], faits: { calque: 'Icon Medium', motif: 'taille-differente', valeur: 'Medium', taille: 'Small' } },
-  ]);
+  assert.deepEqual(constats.filter((constat) => constat.code === 'C66' && constat.faits.motif !== 'couleur-sans-variable'), []);
 });
 
 test('une taille d’instance illisible conserve son maître sans juger sa taille', async () => {

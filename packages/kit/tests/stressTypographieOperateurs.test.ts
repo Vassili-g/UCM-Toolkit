@@ -141,8 +141,7 @@ test('S3 : une taille ou une graisse liée hors de typography donne mauvaise-col
 test('I1 à I3 : l\'icône qui n\'est pas une instance d\'Icon, sa propriété Size et sa couleur donnent le motif de C66 qui les décrit', () => {
   assert.deepEqual(['I1-1', 'I1-2'].map((id) => cas(id).attendus), ['autre-composant', 'pas-une-instance'].map((motif) => [a66('Icon', motif, [premier])]));
   assert.deepEqual(['I1-3', 'I1-4'].map((id) => cas(id).attendus), [[], []], 'un frame et un composant principal ne sont pas des icônes');
-  assert.deepEqual(cas('I2-1').attendus, [a66('Icon', 'taille-differente', [premier], { detail: 'Medium' })]);
-  assert.deepEqual(['I2-2', 'I2-3', 'I2-4', 'I2-5', 'I2-6'].map((id) => cas(id).attendus), Array(5).fill([]), 'abréviation, Size non lue, 24, largeur et hauteur liées ou non');
+  assert.deepEqual(['I2-1', 'I2-2', 'I2-3', 'I2-4', 'I2-5', 'I2-6'].map((id) => cas(id).attendus), Array(6).fill([]), 'autre taille, abréviation, Size non lue, 24, largeur et hauteur liées ou non');
   assert.deepEqual(['I2-1', 'I2-2', 'I2-3', 'I2-4', 'I2-5', 'I2-6'].map((id) => cas(id).verdict), Array(6).fill('attendu'));
   assert.deepEqual(cas('I3-1').attendus, [a66('Icon', 'couleur-sans-variable', [premier])]);
   assert.deepEqual(cas('I3-2').attendus, [a66('Icon', 'couleur-hors-premier-plan', [premier], { detail: 'neutral/surface/border' })]);
@@ -269,12 +268,12 @@ test('les couples de F6 : deux constats distincts, mauvaise-collection seul, seu
   assert.deepEqual(interaction('S2+S1', 'P0').attendus, [a64('Label', 'style-different', [nomA], 'Label/Caption'), a64('Label', 'sans-style-ni-variables', [nomB])]);
   assert.deepEqual(interaction('S3+S3', 'P0').attendus, [a65('Label', 'mauvaise-collection', [nomA], 'fontSize', 'dimension/none')]);
   assert.deepEqual(interaction('S2+S2', 'P0').attendus, [a64('Label', 'style-different', [nomA], 'Label/Caption')]);
-  assert.deepEqual(interaction('I1+I2', 'P0').attendus, [a66('Icon', 'autre-composant', [nomA]), a66('Icon', 'taille-differente', [nomA], { detail: 'Medium' })]);
+  assert.deepEqual(interaction('I1+I2', 'P0').attendus, [a66('Icon', 'autre-composant', [nomA])]);
   assert.deepEqual(interaction('I1+I5', 'P0').attendus, [a66('Icon', 'autre-composant', [nomA]), a67('Icon', 'propriete-absente', [nomA], 'Missing#9:9')]);
   assert.deepEqual(interaction('S1+I6', 'P0').attendus, [a64('Silicone', 'sans-style-ni-variables', [nomA])]);
-  assert.deepEqual(interaction('I2+I3', 'P0').attendus, [a66('Icon', 'taille-differente', [nomA], { detail: 'Medium' })]);
+  assert.deepEqual(interaction('I2+I3', 'P0').attendus, []);
   const v1i2 = interaction('V1+I2', 'P0').attendus;
-  assert.ok(v1i2.some((attendu) => attendu.cle === c7('Style', 'Tonal').cle) && v1i2.some((attendu) => attendu.cle === a66('Icon', 'taille-differente', [nomA], { detail: 'Medium' }).cle), 'l\'union des deux oracles');
+  assert.ok(v1i2.some((attendu) => attendu.cle === c7('Style', 'Tonal').cle) && v1i2.every((attendu) => attendu.cle !== a66('Icon', 'taille-differente', [nomA], { detail: 'Medium' }).cle), 'l\'union des deux oracles');
   assert.deepEqual(interaction('S1+I6', 'p18').attendus.length, 1);
 });
 

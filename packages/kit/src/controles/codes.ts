@@ -62,7 +62,7 @@ export const CODES_DES_CONSTATS = [
   { code: 'C63', familles: ['liaisons', 'tailles', 'variants'], types: ['corriger', 'verifier', 'info'], sens: 'La structure d’une variable ou des axes de style s’écarte de la règle UCM.' },
   { code: 'C64', familles: ['typographie'], types: ['verifier', 'info'], sens: 'Le text style d’un layer diffère de celui des layers de même nom dans les autres variants.' },
   { code: 'C65', familles: ['typographie'], types: ['verifier'], sens: 'Un champ de typographie n’est pas lié à une variable de la collection typography, comme il l’est dans les autres variants.' },
-  { code: 'C66', familles: ['typographie'], types: ['verifier'], sens: 'Une icône n’est pas une instance du composant Icon, ou sa taille ou sa couleur diffère de ce que le variant prévoit.' },
+  { code: 'C66', familles: ['typographie'], types: ['verifier'], sens: 'Une icône n’est pas une instance du composant Icon, ou sa couleur diffère de ce que le variant prévoit.' },
   { code: 'C67', familles: ['regles'], types: ['verifier', 'info'], sens: 'La propriété d’échange d’instance qui pilote l’icône manque, ou ses icônes permises ne sont pas lues.' },
   { code: 'C80', familles: ['liaisons', 'tailles'], types: ['corriger'], sens: 'Un layer lie une couleur ou une taille directement à une variable qui n’est pas un token du composant.' },
   { code: 'C81', familles: ['liaisons', 'tailles'], types: ['corriger'], sens: 'Un variant lie des layers que d’autres variants gardent en dur.' },

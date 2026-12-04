@@ -351,8 +351,6 @@ export const TEXTES_IGNORES = {
     sansTextStyleStatut: 'Appliquez le text style dans Figma',
     iconePasUneInstance: 'L’icône n’est pas une instance du composant Icon.',
     iconePasUneInstanceStatut: 'Remplacez-la par une instance d’Icon',
-    iconeTailleDifferente: (valeur: string, taille: string): string => `La propriété Size de l’icône vaut ${valeur}. Le variant est en ${taille}.`,
-    iconeTailleDifferenteStatut: (taille: string): string => `Réglez Size sur ${taille}`,
     iconeSansCouleur: 'La couleur de l’icône n’a pas de token.',
     // `attendu` : les tokens que le variant prévoit, séparés par « ` ou ` » pour s’écrire entre accents graves.
     iconeCouleurAutreToken: (token: string, attendu: string): string => `La couleur de l’icône est liée à \`${token}\`. Le composant prévoit \`${attendu}\`.`,

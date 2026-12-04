@@ -1,6 +1,6 @@
 /**
  * Lot E8a : l'icône d'un composant est une instance d'`Icon`, son remplissage suit un token de premier plan du composant et sa
- * propriété `Size` suit la taille du variant (E8.1, Q-F6-1 option A) ; le trait d'une icône sans fill visible tient lieu de couleur
+ * propriété `Size` n'est plus comparée à la taille du variant (P41, décision 6) ; le trait d'une icône sans fill visible tient lieu de couleur
  * (E8.2, Q-F6-5) ; un slot sans mot d'icône n'est pas une icône (E8.5, Q-F6-4). Les variants s'écrivent en toutes lettres
  * (`Size=Small`), les tokens en abrégé (`sm`).
  */
@@ -46,12 +46,11 @@ interface OptionsDIcone {
   readonly peintures?: PeintureLue[];
   /** Les liaisons de l'icône du variant, par défaut le fill lié au token `icon` du variant. */
   readonly liaisons?: (palette: string, taille: string) => LiaisonLue[];
-  readonly sizeDeLInstance?: (taille: string) => string | undefined;
 }
 
 function icone(variant: readonly [string, string, string, string], options: OptionsDIcone): LayerLu {
   const [, taille, palette, abrege] = variant;
-  const valeur = options.sizeDeLInstance ? options.sizeDeLInstance(taille) : taille;
+  const valeur = taille;
   return {
     id: 'icone', nom: options.nom ?? 'Icon', type: options.type ?? 'INSTANCE', parent: 'r', visible: true, opacite: 1, dimensions: dims,
     peintures: options.peintures ?? [peinture('fills')], valeursEnDur: [],
@@ -94,18 +93,45 @@ test('E8.1 : une icône qui n\'est pas une instance d\'Icon est signalée, sans 
   assert.deepEqual(locale, [], 'une instance locale d\'Icon est une instance d\'Icon');
 });
 
-test('E8.1 : Size de l\'instance qui n\'est pas la taille du variant donne taille-differente, regroupée par couple de valeurs', () => {
-  const constats = c66(releve({ sizeDeLInstance: () => 'Medium' }));
-  assert.deepEqual(constats.map(({ faits, variants }) => [faits.motif, faits.valeur, faits.taille, variants]), [
-    ['taille-differente', 'Medium', 'Small', ['Color=Primary, Size=Small', 'Color=Danger, Size=Small']],
-  ]);
+/** `Pastille`, un composant inventé : un variant `Size=Large` dont l'icône écrit `Size=Medium` (P41, décision 6 : la propriété de l'instance n'est plus comparée). */
+function pastille(icone: Partial<LayerLu>): { releve: ReleveDeComposant; catalogue: CatalogueDeReference } {
+  const calque: LayerLu = {
+    id: 'icone', nom: 'Icon', type: 'INSTANCE', parent: 'r', visible: true, opacite: 1, dimensions: dims, peintures: [peinture('fills')], valeursEnDur: [],
+    liaisons: [liaison('fills', 'pastille/color/primary/lg/icon')],
+    instanceDe: { cle: 'lib', nom: 'Icon', distante: true, pilotee: null, valeurs: { Size: 'Medium' } },
+    ...icone,
+  };
+  const variant: VariantLu = {
+    id: 'v', nom: 'Size=Large', valeurs: { Size: 'Large' }, modesEffectifs: {},
+    layers: [{ id: 'r', nom: 'Root', type: 'FRAME', parent: null, visible: true, opacite: 1, dimensions: dims, peintures: [], liaisons: [], valeursEnDur: [] }, calque],
+  };
+  return {
+    releve: {
+      version: 1, jeu: { cle: 'p', id: '1', nom: 'Pastille' }, variants: [variant],
+      proprietes: [{ nom: 'Size', type: 'VARIANT', valeurs: ['Small', 'Large'], defaut: 'Small' }],
+      lecture: { layersLus: 0, layersNonLus: 0, variantsNonLus: [], manquees: [] }, espaceDeCouleur: 'srgb',
+    },
+    catalogue: {
+      version: 1, library: null,
+      collections: [{ cle: 'components', nom: 'components', role: 'components', modes: [], etat: 'lue' }],
+      variables: [jeton('pastille/color/primary/lg/icon'), jeton('pastille/color/primary/lg/background')],
+    },
+  };
+}
+
+test('P41 : Size de l\'instance d\'Icon différente de la taille du variant ne donne aucun C66', () => {
+  const { releve: r, catalogue: c } = pastille({});
+  assert.deepEqual(c66(r, c), []);
 });
 
-test('E8.1 : Size écrite par son abréviation, absente, ou qui ne dit pas une taille n\'est pas jugée', () => {
-  assert.deepEqual(c66(releve({ sizeDeLInstance: (taille) => (taille === 'Small' ? 'sm' : 'md') })), []);
-  assert.deepEqual(c66(releve({ sizeDeLInstance: () => undefined })), []);
-  assert.deepEqual(c66(releve({ sizeDeLInstance: () => '24' })), []);
-  assert.deepEqual(c66(releve({ sizeDeLInstance: () => 'Medium' }, VARIANTS, false)), [], 'sans axe de taille, rien ne se compare');
+test('P41 : sans taille comparée, une icône liée hors du premier plan reste signalée', () => {
+  const { releve: r, catalogue: c } = pastille({ liaisons: [liaison('fills', 'pastille/color/primary/lg/background')] });
+  assert.deepEqual(motifs(c66(r, c)), ['couleur-hors-premier-plan']);
+});
+
+test('P41 : une icône qui n\'est pas une instance d\'Icon reste signalée', () => {
+  const { releve: r, catalogue: c } = pastille({ type: 'VECTOR', instanceDe: undefined });
+  assert.deepEqual(motifs(c66(r, c)), ['pas-une-instance']);
 });
 
 test('E8.1 : largeur et hauteur ne se jugent plus : liées à layout ou libres, l\'icône n\'a aucun constat de taille', () => {

@@ -243,7 +243,7 @@ function couplesDeTypographie(profil: Profil): CasMixte[] {
       ...base, couple: 'I1+I2',
       description: `l'icône de ${A.nom} est une instance du composant Chevron (I1) et sa propriété Size n'est pas celle du variant (I2)`,
       degrader: (d) => { d.fixer(icone(d).instanceDe!, 'nom', 'Chevron'); d.fixer(icone(d).instanceDe!.valeurs!, 'Size', autreTailleDuPremierVariant(d)); },
-      attendus: (d) => [a66('Icon', 'autre-composant', [nomsDe(d, 0)]), a66('Icon', 'taille-differente', [nomsDe(d, 0)], { detail: autreTailleDuPremierVariant(d) })],
+      attendus: (d) => [a66('Icon', 'autre-composant', [nomsDe(d, 0)])],
     }),
     casDeCouple({
       ...base, couple: 'I1+I5',
@@ -269,7 +269,7 @@ function couplesDeTypographie(profil: Profil): CasMixte[] {
         const premierPlan = d.jetons({ nature: 'couleur', role: 'foreground', valeurs: d.releve.variants[0].valeurs })[0];
         d.inserer(layer.liaisons, liaisonVers(layer.id, 'strokes', variableParNom(d, premierPlan.nom), { indice: 0 }));
       },
-      attendus: (d) => [a66('Icon', 'taille-differente', [nomsDe(d, 0)], { detail: autreTailleDuPremierVariant(d) })],
+      attendus: () => [],
     }),
   ];
 }
@@ -286,7 +286,7 @@ function coupleMixte(profil: Profil): CasMixte {
       d.renommerLaValeur(style.propriete, valeur, MOT_NEUF.style);
       d.fixer(layerDe(d.releve.variants[0], 'Icon').instanceDe!.valeurs!, 'Size', autreTailleDuPremierVariant(d));
     },
-    attendus: (d) => [...attendusDuModele(d.composant, { roles: rolesDeLaBase(f6) }), a66('Icon', 'taille-differente', [d.releve.variants[0].nom], { detail: autreTailleDuPremierVariant(d) })],
+    attendus: (d) => [...attendusDuModele(d.composant, { roles: rolesDeLaBase(f6) })],
   });
 }
 

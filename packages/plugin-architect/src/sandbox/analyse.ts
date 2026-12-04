@@ -1983,7 +1983,7 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
     if (statut === 'annulee' && discrete) noterLaPrelecture('prelecturesAnnulees');
     phase('projection');
     const sansTokens = (lu: ReleveDeComposant | null): boolean => {
-      if (lu === null || catalogueLu === null) return false;
+      if (lu === null || catalogueLu === null || estUnePieceInterne(lu)) return false;
       const nombre = tokensDuComposant(lu, catalogueLu).length;
       compter('tokensDuComposant', nombre);
       return nombre === 0;
