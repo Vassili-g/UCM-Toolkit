@@ -11,7 +11,7 @@ Ce plan suit la piste P39 de `docs/notes/Recherches/Evolutions globales/pistes.j
 
 ## Étape 1. Conception
 
-- [ ] 1.1 Recherche, critique de Codex et décisions du mainteneur.
+- [x] 1.1 Recherche, critique de Codex et décisions du mainteneur. (d9df2376)
 
 ## Étape 2. Kit
 
