@@ -65,6 +65,8 @@ La [revue](./REVUE-CODEX.md) confirme les décisions et précise leur réalisati
 
 ## Questions au mainteneur
 
+Le mainteneur retient la recommandation de chaque question.
+
 - Q1. Une couleur en dur en anomalie se publie-t-elle dans le contrat ? Recommandation : non dans cette piste. C87 la signale dans Architect, l'Exporter garde son diagnostic de couleur non transmise, et une publication des peintures libres demande sa propre conception et une décision de compatibilité.
 - Q2. Quel fond pour une variante de pièce qu'aucune occurrence de l'hôte ne peut afficher ? Recommandation : le fond interne de la pièce quand il est opaque. Sinon, une information dit que le contraste n'est pas mesuré, sans emprunter le fond d'une variante voisine.
 - Q3. La mesure de toutes les variantes garde-t-elle l'exclusion des états désactivés ? Recommandation : oui, avec leur nombre parmi les mesures exclues, comme C53 aujourd'hui.
