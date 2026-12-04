@@ -26,6 +26,7 @@ import { couleurDeLiaison } from './accessibilite.js';
 import { candidatDeLongueur, EGALITE_EN_PIXELS } from './candidatsDeLongueur.js';
 import { collectionDuCatalogue, variableDuCatalogue, type CatalogueDeReference, type LibrariesActives, type VariableDuCatalogue } from './catalogue.js';
 import type { Constat, Correction } from './constat.js';
+import { liaisonSansEffet } from './liaisonsSansEffet.js';
 import { constatDuComposant, estUnePieceInterne } from './nommage.js';
 import type { LayerLu, LiaisonLue, ReleveDeComposant, VariantLu } from './releve.js';
 
@@ -240,6 +241,7 @@ export function clesDesCandidatsDeRepliDeLAncienneLibrary(releve: ReleveDeCompos
       for (const liaison of layer.liaisons) {
         const { variable } = liaison;
         if (doublonDePlage(layer, liaison, plageEntiere) || !estPoseeParLeLayer(liaison) || !variable.distante || !variable.collectionCle || index.cles.has(variable.collectionCle)) continue;
+        if (liaisonSansEffet(releve, layer, liaison)) continue;
         const type = typeDuChamp(liaison.champ);
         if (type === null || (index.parNom.get(nomSansCasseNiFamille(variable.nom)) ?? []).some((candidat) => candidat.type === type)) continue;
         for (const candidat of candidatsAuSuffixe(index, variable.nom, type)) cles.add(candidat.cle);
@@ -297,6 +299,8 @@ export function* controlerLesLibrariesAnciennesParEtapes(releve: ReleveDeComposa
         if (!estPoseeParLeLayer(liaison) || !variable.distante || !variable.collectionCle) continue;
         index ??= indexer(actives);
         if (index.cles.has(variable.collectionCle)) continue;
+        // C93 retire une épaisseur ou un rayon qui ne dessine rien : la library ancienne n'a rien à remplacer.
+        if (liaisonSansEffet(releve, layer, liaison)) continue;
         const type = typeDuChamp(liaison.champ);
         let proposes: VariableActive[] = [];
         if (type !== null) {

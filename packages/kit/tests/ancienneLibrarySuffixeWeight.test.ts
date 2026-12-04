@@ -1,4 +1,4 @@
-/** C86 : une épaisseur de contour liée côté par côté à un ancien nom reçoit la variable `-weight` de la référence UCM, à la même valeur seulement. */
+/** C86 (sous un contour visible : sans contour, C93 retire la liaison) : une épaisseur de contour liée côté par côté à un ancien nom reçoit la variable `-weight` de la référence UCM, à la même valeur seulement. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { controlerLesLibrariesAnciennes, clesDesCandidatsDeRepliDeLAncienneLibrary } from '../src/controles/ancienneLibrary.js';
@@ -23,7 +23,7 @@ const releve = (champs: string[], nom: string, epaisseur: number): ReleveDeCompo
   version: 1, jeu: { cle: 'k', id: '1', nom: 'Pastille' }, proprietes: [],
   variants: [{
     id: 'v0', nom: 'Size=0', valeurs: { Size: '0' }, modesEffectifs: {},
-    layers: [{ id: 'l', nom: 'fond', type: 'RECTANGLE', parent: 'racine', visible: true, opacite: 1, dimensions: dims, peintures: [], strokeWeight: epaisseur, liaisons: champs.map((c) => liaison(c, nom)), valeursEnDur: [] } as LayerLu],
+    layers: [{ id: 'l', nom: 'fond', type: 'RECTANGLE', parent: 'racine', visible: true, opacite: 1, dimensions: dims, peintures: [{ champ: 'strokes', indice: 0, type: 'SOLID', visible: true, opacite: 1, blendMode: 'NORMAL' }], strokeWeight: epaisseur, liaisons: champs.map((c) => liaison(c, nom)), valeursEnDur: [] } as LayerLu],
   } as VariantLu],
   lecture: { layersLus: 0, layersNonLus: 0, variantsNonLus: [], manquees: [] }, espaceDeCouleur: 'srgb',
 });

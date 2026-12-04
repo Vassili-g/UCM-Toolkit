@@ -422,7 +422,8 @@ export function ecritureSurLeMonde(monde: MondeEnEcriture): { readonly lot: (cor
 export const silenceDuKit: Adaptateur = (b, lecteurs) => {
   const premier = b.releve.variants[0];
   const racine = premier.layers[0];
-  const liaisons = racine.liaisons.filter((l) => l.champ !== 'strokes');
+  // Sans contour, l'épaisseur liée ne dessine rien : C93 la relèverait (`liaisonsSansEffet.ts`).
+  const liaisons = racine.liaisons.filter((l) => l.champ !== 'strokes' && l.champ !== 'strokeWeight');
   (b.releve as { proprietes: unknown }).proprietes = [];
   (b.releve as { variants: unknown }).variants = [{
     ...premier, valeurs: {}, layers: [{ ...racine, liaisons, peintures: racine.peintures.filter((p) => p.champ !== 'strokes'), valeursEnDur: [], texte: undefined }],

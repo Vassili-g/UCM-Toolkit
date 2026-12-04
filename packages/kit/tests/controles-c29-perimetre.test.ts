@@ -197,7 +197,9 @@ test('un padding de chaque côté se lie à padding-x ou au côté, jamais à l�
 });
 
 function releveDeTailles(valeurs: Record<string, string>, champ: string, valeur: number, nomDuLayer = 'racine'): ReleveDeComposant {
-  const lu = releve([layer('racine', null, { nom: nomDuLayer, valeursEnDur: [{ champ, valeur }] })]);
+  // Une épaisseur ne se voit que sous un contour visible : sans lui, C29 la laisse (`champSansEffet`).
+  const contour = champ === 'strokeWeight' ? [{ champ: 'strokes' as const, indice: 0, type: 'SOLID', visible: true, opacite: 1, blendMode: 'NORMAL' }] : [];
+  const lu = releve([layer('racine', null, { nom: nomDuLayer, peintures: contour, valeursEnDur: [{ champ, valeur }] })]);
   lu.proprietes = [{ nom: 'Size', type: 'VARIANT', valeurs: ['sm', 'lg'], defaut: 'sm' }];
   lu.variants[0].valeurs = valeurs;
   return lu;

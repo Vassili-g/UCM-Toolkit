@@ -227,8 +227,15 @@ export function atelierDEcriture(options: OptionsDeLEcriture = {}) {
           },
         });
       }
-      brut.setBoundVariable = (champ: string, variable: VariableDEcriture) => {
+      brut.setBoundVariable = (champ: string, variable: VariableDEcriture | null) => {
         if (options.refusees?.has(id)) throw new Error('Figma refuse');
+        // `null` retire la liaison du champ : la valeur du layer reste celle que la variable lui donnait.
+        if (variable === null) {
+          journal.push(`delier:${id}.${champ}`);
+          const { [champ]: _retiree, ...restantes } = brut.boundVariables as Record<string, unknown>;
+          brut.boundVariables = restantes;
+          return;
+        }
         journal.push(`lier:${id}.${champ}:${variable.key}`);
         brut.boundVariables = { ...(brut.boundVariables as object), [champ]: { type: 'VARIABLE_ALIAS', id: variable.id } };
       };
