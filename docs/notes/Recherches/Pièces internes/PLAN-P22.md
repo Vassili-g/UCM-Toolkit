@@ -51,7 +51,7 @@ Les cases gardent le numéro de la première version du plan, que d'autres docum
 - [x] 0.12 (mainteneur). D7 : pièce partagée (F5). (1bde2a76)
 - [x] 0.13 (mainteneur). D9 : noms tirés de la capture de Groupe (F41). Tranchée : noms inventés, historique purgé. (7e85538b)
 - [x] 0.14 (mainteneur). D10 : garder ou retirer l'essai R1 (F42). (1bde2a76)
-- [ ] 0.15 (mainteneur). D8 : écriture de « Relier le composant » dans le maître ou dans l'instance (F32). Le mainteneur répond par la règle de la décision Q-M de P31 : une pièce neutre, comme Icon, reçoit sa couleur en surcharge dans le composant qui l'intègre ; une pièce à couleur propre, comme le label d'un Input, garde ses tokens dans son maître, et le composé ne la surcharge pas. La case se coche du hash du commit qui reporte cette réponse.
+- [x] 0.15 (mainteneur, c44a3fa8). D8 : écriture de « Relier le composant » dans le maître ou dans l'instance (F32). Le mainteneur répond par la règle de la décision Q-M de P31 : une pièce neutre, comme Icon, reçoit sa couleur en surcharge dans le composant qui l'intègre ; une pièce à couleur propre, comme le label d'un Input, garde ses tokens dans son maître, et le composé ne la surcharge pas. La case se coche du hash du commit qui reporte cette réponse.
 
 ## Étape 1. Banc de test, essais et données
 
