@@ -51,12 +51,6 @@ test('E8.1 : une icône qui n’est pas une instance d’Icon, d’un autre comp
   }
 });
 
-test('E8.1 : la propriété Size de l’icône dit sa valeur et la taille du variant', () => {
-  const carte = carteDAFaire(constat({ code: 'C66', faits: { calque: 'Icon', motif: 'taille-differente', valeur: 'Medium', taille: 'Small' } }), contexte);
-  assert.equal(carte.phrase, 'La propriété Size de l’icône vaut Medium. Le variant est en Small.');
-  assert.equal(carte.statut, 'Réglez Size sur Small');
-});
-
 test('E8.1 : la couleur de l’icône nomme le token que le composant prévoit, ou deux tokens quand le variant en prévoit deux', () => {
   const lie = constat({ code: 'C66', faits: { calque: 'Icon', motif: 'couleur-hors-premier-plan', variable: 'neutral/surface/foreground', attendu: 'button/color/primary/sm/foreground' } });
   const carte = carteDAFaire(lie, contexte);

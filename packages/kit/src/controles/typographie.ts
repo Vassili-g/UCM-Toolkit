@@ -13,7 +13,7 @@ import { formeReconnue } from '../referentiel/reconnaissance.js';
 import type { CatalogueDeReference } from './catalogue.js';
 import { collectionDuCatalogue, variableDuCatalogue } from './catalogue.js';
 import type { Constat } from './constat.js';
-import { axesDuReleveParEtapes, estLaFamilleCouleur, memeValeurDAxe, roleDuToken, tailleReconnue, tokensDuComposantParEtapes, tokenVautPourLeLayer, type ProprieteDAxe, type TokenDuComposant } from './nommage.js';
+import { axesDuReleveParEtapes, estLaFamilleCouleur, roleDuToken, tokensDuComposantParEtapes, tokenVautPourLeLayer, type TokenDuComposant } from './nommage.js';
 import type { LayerLu, LiaisonLue, ReleveDeComposant, VariantLu } from './releve.js';
 import { identiteDuCalque, layersVisiblesDuVariant, peintureVisible } from './releve.js';
 
@@ -251,8 +251,8 @@ function* controlerLesLiaisonsDuGroupe(nom: string, liste: readonly Source[], ca
 /* ---------- C66 ---------- */
 
 /**
- * L'icône est une instance d'`Icon`, son remplissage suit un token de premier plan du composant, et sa propriété `Size` suit la taille
- * du variant (Q-F6-1, option A). Sa taille ne se lie plus à `layout` : l'instance la tient de `Size`. Dans le composant d'icône lui-même
+ * L'icône est une instance d'`Icon` et son remplissage suit un token de premier plan du composant. Sa taille ne se juge pas : la
+ * propriété `Size` de l'instance ne se compare pas à celle du variant (P41, décision 6). Dans le composant d'icône lui-même
  * (`motDIconeCertainDansLeNom` du jeu : `Icon`, pas `IconButton`), le glyphe est le dessin et ne peut pas être une instance d'Icon.
  */
 function* controlerLesIcones(icones: Map<string, Source[]>, releve: ReleveDeComposant, catalogue: CatalogueDeReference): Generator<void, Constat[]> {
@@ -285,11 +285,6 @@ function* controlerLesIcones(icones: Map<string, Source[]>, releve: ReleveDeComp
         ajouter(groupes, `C66:${nom}:${composant === undefined ? 'pas-une-instance' : `autre-composant:${composant}`}`, source,
           { calque: nom, motif: composant === undefined ? 'pas-une-instance' : 'autre-composant', ...(composant === undefined ? {} : { composant }) }, base);
       }
-      const taille = tailleEcriteParLInstance(layer, axes.taille);
-      const duVariant = axes.taille ? source.variant.valeurs[axes.taille.nom] : undefined;
-      if (taille !== undefined && duVariant !== undefined && !memeValeurDAxe('taille', taille, duVariant)) {
-        ajouter(groupes, `C66:${nom}:taille:${taille}:${duVariant}`, source, { calque: nom, motif: 'taille-differente', valeur: taille, taille: duVariant }, base);
-      }
       // Sans fill visible, le trait d'une icône à tracé tient lieu de couleur (Q-F6-5).
       const champ = tientLieuDeCouleur(layer) ? 'strokes' : 'fills';
       const couleurs = layer.liaisons.filter((l) => l.champ === champ);
@@ -316,17 +311,6 @@ function estUnTokenDePremierPlan(token: TokenDuComposant): boolean {
 /** Un layer sans fill visible dont un trait se voit : ce trait porte la couleur de l'icône. */
 function tientLieuDeCouleur(layer: LayerLu): boolean {
   return !layer.peintures.some((p) => p.champ === 'fills' && peintureVisible(p)) && layer.peintures.some((p) => p.champ === 'strokes' && peintureVisible(p));
-}
-
-/** La valeur de `Size` que l'instance écrit, quand le lecteur l'a lue et qu'elle dit une taille : un terme du registre ou une valeur de l'axe de taille. */
-function tailleEcriteParLInstance(layer: LayerLu, axeDeTaille: ProprieteDAxe | undefined): string | undefined {
-  const valeurs = layer.instanceDe?.valeurs;
-  if (!valeurs || !axeDeTaille) return undefined;
-  const nom = Object.keys(valeurs).find((propriete) => formeReconnue(propriete) === 'size');
-  const valeur = nom === undefined ? undefined : valeurs[nom];
-  if (valeur === undefined) return undefined;
-  const dit = tailleReconnue(valeur) !== undefined || (axeDeTaille.valeurs ?? []).some((autre) => memeValeurDAxe('taille', valeur, autre));
-  return dit ? valeur : undefined;
 }
 
 /**

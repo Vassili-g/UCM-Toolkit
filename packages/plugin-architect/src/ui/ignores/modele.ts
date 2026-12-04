@@ -555,8 +555,6 @@ function icone(constat: Constat, contexte: ContexteDAFaire): Contenu | null {
     case 'pas-une-instance':
     case 'autre-composant':
       return { phrase: T.iconePasUneInstance, lieu, statut: T.iconePasUneInstanceStatut };
-    case 'taille-differente':
-      return { phrase: T.iconeTailleDifferente(texte(faits.valeur) ?? '', texte(faits.taille) ?? ''), lieu, statut: T.iconeTailleDifferenteStatut(texte(faits.taille) ?? '') };
     case 'couleur-sans-variable':
       return { phrase: T.iconeSansCouleur, lieu, statut: attendu === '' ? T.iconeCouleurStatut : T.iconeCouleurAutreTokenStatut(attendu) };
     case 'couleur-hors-premier-plan':

@@ -60,8 +60,7 @@ function taillesDIcone(base: ComposantDeBase, numero: Numerotation): CasDeVarian
     zones: [zoneDe('Icon', premier)], degrader, attendus,
   });
   return [
-    cas('Size vaut une autre taille que celle du variant', (d) => d.fixer(icone(d).instanceDe!.valeurs!, 'Size', autreTailleDuPremierVariant(d)),
-      (d) => [a66('Icon', 'taille-differente', [premier.nom], { detail: autreTailleDuPremierVariant(d) })]),
+    cas('Size vaut une autre taille que celle du variant : aucune règle ne la compare (P41, décision 6)', (d) => d.fixer(icone(d).instanceDe!.valeurs!, 'Size', autreTailleDuPremierVariant(d)), () => []),
     cas("Size vaut l'abréviation de la taille du variant", (d) => d.fixer(icone(d).instanceDe!.valeurs!, 'Size', 'sm'), () => []),
     cas("Size n'a pas été lue", (d) => d.fixer(icone(d).instanceDe!, 'valeurs', undefined), () => []),
     cas('Size vaut 24, qui ne dit pas une taille', (d) => d.fixer(icone(d).instanceDe!.valeurs!, 'Size', '24'), () => []),
