@@ -26,11 +26,13 @@ import { CLE_ARCHITECTURE_DU_FICHIER, ESPACE_ARCHITECT, lireLArchitectureDuFichi
 import type { Annonce } from 'ucm-plugin-socle/src/composant/annonce';
 import type { ModeleDeRegles } from 'ucm-plugin-socle/src/composant/template/modele';
 
+import { ecrireLesNomsDeCalques, type ApiDeNomsDeCalques } from './noms-de-calques';
 import { ecrireLesNomsDeValeurs, type ApiDeNomsDeValeurs } from './noms-de-valeurs';
 import { ecrireLesRegles } from './regles';
 import type { PortDEcritureDesRegles, ReglesSautees } from './regles';
 
-export type MotifDeLiaisonSaute = 'objet-change' | 'fait-faux' | 'cible-introuvable' | 'erreur' | 'non-ucm';
+/** `sous-instance` et `maitre-distant` : un nom de calque ne s'écrit ni sous une instance ni dans un maître de library (`noms-de-calques.ts`). */
+export type MotifDeLiaisonSaute = 'objet-change' | 'fait-faux' | 'cible-introuvable' | 'erreur' | 'non-ucm' | 'sous-instance' | 'maitre-distant';
 
 export interface LiaisonSautee { readonly id: string; readonly motif: MotifDeLiaisonSaute }
 
@@ -261,6 +263,8 @@ export interface ResultatDUnLot {
   readonly sautees: ReadonlyArray<LiaisonSautee | ReglesSautees>;
   /** Voir `ResultatDEcritureDesRegles.peutAvoirEcrit` : aucune correction n'est écrite, mais l'analyse affichée ne vaut plus. */
   readonly peutAvoirEcrit?: true;
+  /** Le nombre de calques que les corrections `nom-de-calque` ont renommés ; absent hors de ces corrections. */
+  readonly calques?: number;
 }
 
 /** Ce que le lot reçoit en plus des corrections : de quoi écrire les règles. */
@@ -271,28 +275,31 @@ export interface OptionsDuLot {
 }
 
 /**
- * Écrit les corrections de sorte `liaison`, `delier`, `regles` puis `nom-de-valeur`, et
+ * Écrit les corrections de sorte `liaison`, `delier`, `regles`, `nom-de-valeur` puis `nom-de-calque`, et
  * pose un seul point d'annulation après toutes les écritures. Sans écriture,
- * aucun point. Les noms de valeurs passent en dernier : une liaison relit les
+ * aucun point. Les noms passent en dernier : une liaison relit les
  * valeurs du variant, que le renommage change.
  */
 export async function ecrireLeLot(corrections: readonly Correction[], options: OptionsDuLot = {}, api: ApiDeLiaisons = apiDeFigma()): Promise<ResultatDUnLot> {
-  // Hors UCM, Architect ne fait que naviguer : ni liaison, ni instance de règles.
-  if (lireLArchitectureDuFichier(api.root.getSharedPluginData(ESPACE_ARCHITECT, CLE_ARCHITECTURE_DU_FICHIER)) !== 'ucm') {
-    const visees = corrections.filter((correction) => correction.sorte === 'liaison' || correction.sorte === 'delier' || correction.sorte === 'regles' || correction.sorte === 'nom-de-valeur');
-    return { ecrites: [], sautees: visees.map(({ id }) => ({ id, motif: 'non-ucm' as const })) };
-  }
-  const liaisons = await ecrireLesLiaisons(corrections, api);
-  const deliees = await ecrireLesLiaisonsSansEffet(corrections, api);
-  const regles = await ecrireLesRegles(corrections, options.annoncer, options.modeles, options.portDeRegles);
-  const noms = await ecrireLesNomsDeValeurs(corrections, api as unknown as ApiDeNomsDeValeurs);
-  const ecrites = [...liaisons.ecrites, ...deliees.ecrites, ...regles.ecrites, ...noms.ecrites];
-  if (ecrites.length > 0) {
+  // Hors UCM, Architect ne fait que naviguer : ni liaison, ni instance de règles, ni nom de valeur. Seul le nom d'un calque s'écrit :
+  // il ne touche aucun token (recherche P37, section 6), et `ecrireLesNomsDeCalques` ne lit pas la déclaration du fichier.
+  const horsUcm = lireLArchitectureDuFichier(api.root.getSharedPluginData(ESPACE_ARCHITECT, CLE_ARCHITECTURE_DU_FICHIER)) !== 'ucm';
+  const visees = horsUcm ? corrections.filter((correction) => correction.sorte === 'liaison' || correction.sorte === 'delier' || correction.sorte === 'regles' || correction.sorte === 'nom-de-valeur') : [];
+  const liaisons = horsUcm ? { ecrites: [] as string[], sautees: [] as LiaisonSautee[] } : await ecrireLesLiaisons(corrections, api);
+  const deliees = horsUcm ? { ecrites: [] as string[], sautees: [] as LiaisonSautee[] } : await ecrireLesLiaisonsSansEffet(corrections, api);
+  const regles = horsUcm ? { ecrites: [] as string[], sautees: [] as ReglesSautees[], peutAvoirEcrit: undefined } : await ecrireLesRegles(corrections, options.annoncer, options.modeles, options.portDeRegles);
+  const noms = horsUcm ? { ecrites: [] as string[], sautees: [] as LiaisonSautee[] } : await ecrireLesNomsDeValeurs(corrections, api as unknown as ApiDeNomsDeValeurs);
+  const calques = await ecrireLesNomsDeCalques(corrections, api as unknown as ApiDeNomsDeCalques);
+  const ecrites = [...liaisons.ecrites, ...deliees.ecrites, ...regles.ecrites, ...noms.ecrites, ...calques.ecrites];
+  if (ecrites.length > 0 || calques.peutAvoirEcrit) {
     try {
       api.commitUndo();
     } catch {
       // Les écritures sont faites : un point d'annulation refusé ne les retire pas.
     }
   }
-  return { ecrites, sautees: [...liaisons.sautees, ...deliees.sautees, ...regles.sautees, ...noms.sautees], ...(regles.peutAvoirEcrit ? { peutAvoirEcrit: true as const } : {}) };
+  return {
+    ecrites, sautees: [...visees.map(({ id }) => ({ id, motif: 'non-ucm' as const })), ...liaisons.sautees, ...deliees.sautees, ...regles.sautees, ...noms.sautees, ...calques.sautees],
+    ...(regles.peutAvoirEcrit || calques.peutAvoirEcrit ? { peutAvoirEcrit: true as const } : {}), ...(calques.calques > 0 ? { calques: calques.calques } : {}),
+  };
 }

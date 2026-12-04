@@ -5,7 +5,7 @@
  * `appliquer-corrections` retrouve chaque identifiant dans l'analyse courante.
  * Une identité qui n'est plus la courante, ou une analyse périmée, n'écrit rien
  * et saute tout (`analyse-perimee`). Une correction de sorte `liaison` ou
- * `regles`, `nom-de-valeur` ou `delier` s'écrit (`ecriture/liaisons.ts`, `ecriture/noms-de-valeurs.ts`). Un `alias-de-mode` s'écrit seulement
+ * `regles`, `nom-de-valeur`, `nom-de-calque` ou `delier` s'écrit (`ecriture/liaisons.ts`, `ecriture/noms-de-valeurs.ts`, `ecriture/noms-de-calques.ts`). Un `alias-de-mode` s'écrit seulement
  * quand son constat est un C63 (`ecriture/structure.ts`, avec le journal de structure que l'Historique défait) ; les autres sortes
  * sont sautées (`non-pris-en-charge`). Une seule opération court à la
  * fois, analyse comprise : une demande reçue pendant ce temps rend `occupe`. Le
@@ -55,6 +55,8 @@ const RAISONS: Readonly<Record<string, string>> = {
   'fait-faux': 'ce que l’analyse avait lu n’est plus vrai',
   'cible-introuvable': 'la variable cible est introuvable',
   'non-ucm': 'le fichier ne déclare plus UCM',
+  'sous-instance': 'le layer est dans une instance',
+  'maitre-distant': 'le composant vient d’une library',
   'instance-remplie': 'l’instance de règles contient déjà des règles',
   erreur: 'Figma a refusé l’écriture',
 };
@@ -65,13 +67,14 @@ const pluriel = (nombre: number): string => (nombre > 1 ? 's' : '');
  * La ligne de réussite : ce qui est écrit, puis les corrections sautées et
  * pourquoi. `8 layers liés, 1 instance de règles créée` quand rien n'est sauté.
  */
-export function resumeDuLot(liaisons: number, regles: number, sautees: readonly { motif: string; instancesRestantes?: number }[], noms = 0, alias = 0, deliees = 0): string {
+export function resumeDuLot(liaisons: number, regles: number, sautees: readonly { motif: string; instancesRestantes?: number }[], noms = 0, alias = 0, deliees = 0, calques = 0): string {
   const ecrit = [
     liaisons > 0 ? `${liaisons} layer${pluriel(liaisons)} lié${pluriel(liaisons)}` : '',
     regles > 0 ? `${regles} instance${pluriel(regles)} de règles créée${pluriel(regles)}` : '',
     noms > 0 ? `${noms} valeur${pluriel(noms)} de variante renommée${pluriel(noms)}` : '',
     alias > 0 ? `${alias} correction${pluriel(alias)} de structure` : '',
     deliees > 0 ? `${deliees} liaison${pluriel(deliees)} sans effet retirée${pluriel(deliees)}` : '',
+    calques > 0 ? `${calques} layer${pluriel(calques)} renommé${pluriel(calques)}` : '',
   ].filter((morceau) => morceau !== '').join(', ');
   if (sautees.length === 0) return ecrit === '' ? 'Aucune correction écrite' : ecrit;
   const parMotif = new Map<string, number>();
@@ -132,7 +135,8 @@ async function appliquer(demande: Extract<DemandeDeCorrections, { type: 'appliqu
   }
   const ids = [...new Set(demande.ids)];
   const sautees: { id: string; motif: string; instancesRestantes?: number }[] = [];
-  const compte = { liaison: 0, regles: 0, 'nom-de-valeur': 0, 'alias-de-mode': 0, delier: 0 };
+  const compte = { liaison: 0, regles: 0, 'nom-de-valeur': 0, 'nom-de-calque': 0, 'alias-de-mode': 0, delier: 0 };
+  let calquesRenommes = 0;
   let ecrit = false;
   try {
     const connues = correctionsDeLAnalyse(demande.analyse);
@@ -146,7 +150,7 @@ async function appliquer(demande: Extract<DemandeDeCorrections, { type: 'appliqu
         const correction = connues.get(id);
         const constat = correction?.sorte === 'alias-de-mode' ? constatDeLAnalyse(demande.analyse, id) : null;
         if (!correction) sautees.push({ id, motif: 'correction-inconnue' });
-        else if (correction.sorte === 'liaison' || correction.sorte === 'delier' || correction.sorte === 'regles' || correction.sorte === 'nom-de-valeur') aEcrire.push(correction);
+        else if (correction.sorte === 'liaison' || correction.sorte === 'delier' || correction.sorte === 'regles' || correction.sorte === 'nom-de-valeur' || correction.sorte === 'nom-de-calque') aEcrire.push(correction);
         // Le C63 d'un token qui vise `brands` par un segment de mode : la correction est exacte (une cible, un sens établi) ; aucun autre alias ne s'écrit d'ici.
         else if (ecritures.structure && correction.sorte === 'alias-de-mode' && constat?.code === 'C63' && typeof constat.faits.variable === 'string') {
           alias.push(correction);
@@ -170,8 +174,9 @@ async function appliquer(demande: Extract<DemandeDeCorrections, { type: 'appliqu
           const lot = await ecritures.lot(aEcrire);
           for (const id of lot.ecrites) {
             const sorte = connues.get(id)?.sorte;
-            if (sorte === 'liaison' || sorte === 'delier' || sorte === 'regles' || sorte === 'nom-de-valeur') compte[sorte] += 1;
+            if (sorte === 'liaison' || sorte === 'delier' || sorte === 'regles' || sorte === 'nom-de-valeur' || sorte === 'nom-de-calque') compte[sorte] += 1;
           }
+          calquesRenommes += lot.calques ?? 0;
           ecrit = ecrit || lot.ecrites.length > 0 || lot.peutAvoirEcrit === true;
           sautees.push(...lot.sautees);
         } catch {
@@ -184,9 +189,9 @@ async function appliquer(demande: Extract<DemandeDeCorrections, { type: 'appliqu
     contexte.envoyer({
       type: 'corrections-appliquees',
       analyse: demande.analyse,
-      ecrites: compte.liaison + compte.delier + compte.regles + compte['nom-de-valeur'] + compte['alias-de-mode'],
+      ecrites: compte.liaison + compte.delier + compte.regles + compte['nom-de-valeur'] + compte['nom-de-calque'] + compte['alias-de-mode'],
       sautees,
-      resume: resumeDuLot(compte.liaison, compte.regles, sautees, compte['nom-de-valeur'], compte['alias-de-mode'], compte.delier),
+      resume: resumeDuLot(compte.liaison, compte.regles, sautees, compte['nom-de-valeur'], compte['alias-de-mode'], compte.delier, calquesRenommes),
     });
     if (ecrit) perimerApresUneEcriture(contexte);
   } finally {

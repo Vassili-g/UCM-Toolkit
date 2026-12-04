@@ -15,11 +15,11 @@ porte l'historique des décisions. Les invariants vérifiés sont dans
 La navigation lit seulement. L'arbre, la table, la fiche d'une variable et la
 vue composant ne changent rien au document.
 
-Le plugin écrit dans un fichier qui se déclare UCM, et seulement par un geste
+Le plugin écrit dans un fichier qui se déclare UCM, sauf le nom d'un calque du composant analysé (aucun token n'est écrit), et seulement par un geste
 du designer : Appliquer, Créer, une réponse, Ignorer, un choix de la
 Configuration, une annulation de l'Historique. Chaque écriture relit d'abord
 ce qu'elle va changer et saute ce qui a changé depuis l'analyse. Un fichier
-qui ne déclare plus UCM au moment d'écrire ne reçoit rien.
+qui ne déclare plus UCM au moment d'écrire ne reçoit rien, hors noms de calques.
 
 | Écriture | Geste | Annulation |
 |---|---|---|
@@ -29,6 +29,7 @@ qui ne déclare plus UCM au moment d'écrire ne reçoit rien.
 | Variables manquantes créées dans `theme`, `brands` et `utility` | Appliquer, section Variables manquantes de l'onglet Constats du mode Tokens | Historique de la Configuration |
 | Liaison d'une variable à un layer du composant analysé | Appliquer, panneau des constats | Ctrl+Z dans Figma |
 | Nom d'une valeur de variante, instance de règles du composant | Appliquer, panneau des constats | Ctrl+Z dans Figma |
+| Nom d'un calque du composant analysé | Appliquer, panneau des constats | Ctrl+Z dans Figma |
 | Constats et rôles ignorés, library choisie, déclaration UCM, clé du fichier des tokens | Ignorer, Configuration, ouverture du mode Tokens | Le geste inverse |
 
 Les écritures sur les variables entrent dans un journal rangé à la racine du
@@ -661,8 +662,10 @@ agnostique, C89 n'a que des questions. Chaque constat vaut dans les deux archite
 constat, sorte `nom-de-calque`) est retenue dans l'analyse sous son identifiant. Une cible sans nom unique est une question à champ
 libre (`question.saisie`), répondue par cible sous la clé `cleDeCible` : le sandbox valide le nom saisi par `validerUnNomDeCalque`
 avec le type de la cible, rend le refus (`vide`, `barre-oblique`, `nom-par-defaut`) sans rien retenir, ou retient la correction
-`nom-de-calque` de la cible. Rien n'arrive coché. L'écriture de ces corrections n'est pas faite : Appliquer les saute
-(`non-pris-en-charge`).
+`nom-de-calque` de la cible. Rien n'arrive coché. Appliquer écrit `name` sur chaque calque de `cible.layers`
+(`ecriture/noms-de-calques.ts`), jamais sous une instance ni dans un maître distant ; il relit chaque calque (il existe, la
+propriété de `aRelire.reference` le pilote encore, le premier porte encore `avant`) et saute la correction entière au premier
+écart. Un texte reçoit aussi `autoRename = false`. Le lot pose un seul point d'annulation.
 
 ## Préparation
 
