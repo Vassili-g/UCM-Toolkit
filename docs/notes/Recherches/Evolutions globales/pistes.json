@@ -1804,14 +1804,14 @@
       "sujet": "Plugin Architect",
       "recherche": "docs/notes/Recherches/Tokens de taille du composant/RECHERCHE-TOKENS-DE-TAILLE-DU-COMPOSANT.md",
       "plan": "docs/notes/Recherches/Tokens de taille du composant/PLAN-P39.md",
-      "resume": "Ce qu'il fait : le kit lit `Icon/Size/sm` comme la longueur du composant au cran `sm`, sans exiger un mot de mesure (`width`, `radius`) en dernier segment. `base` est admis comme écriture du cran Medium, comme dans Tailwind. Les formes actuelles restent valides (`Button/Size/Large/radius`). La carte de C32 donne la forme attendue avec un exemple, et regroupe les tokens de même cause. Où : la grammaire, le vocabulaire des tailles et leurs lecteurs dans `packages/kit/`, le texte et le regroupement de C32 dans `packages/plugin-architect/`. Pourquoi : la règle du mot de mesure n'a jamais été validée par le mainteneur, et Architect signale des noms justes.",
+      "resume": "Ce qu’il fait : le kit lit `Icon/Size/sm` comme la longueur du composant au cran `sm`, sans exiger un mot de mesure (`width`, `radius`) en dernier segment. Les formes existantes restent valides (`Button/Size/radius`, `Button/Size/Large/radius`). `base` vaut le cran Medium sans renommage, comme dans Tailwind, et `extra-small` et `extra-large` reçoivent C10 vers `xs` et `xl`. La carte de C32 réunit les tokens de même sorte et de même cause, et donne la forme attendue avec le nom du composant. C66 ne signale plus le glyphe du composant Icon lui-même, et le panneau masque l’information C67 « icônes permises non lues ». Où : la grammaire, le vocabulaire des tailles et leurs lecteurs dans `packages/kit/`, le regroupement et les textes de C32 et C67 dans `packages/plugin-architect/`. Pourquoi : la règle du mot de mesure n’a jamais été validée par le mainteneur, et Architect signalait des noms justes sur Icon.",
       "importance": "haute",
       "raisonImportance": "Architect rend quatre C32 faux sur le composant Icon, et un designer ne peut pas deviner la règle qu'on lui applique.",
       "prio": 1,
       "dependances": [],
       "complexite": "m",
       "raisonComplexite": "La forme se déclare en une ligne, mais une dizaine de lecteurs voient ensuite le cran (C10, C15, C21, C24, C33, C63, alias de layout, Nomenclature), et deux défauts existants deviennent visibles.",
-      "coutHumain": "Relancer l'analyse d'Icon après la publication et valider le texte de C32.",
+      "coutHumain": "Accepter la mise à jour de la library dans le fichier de test, relancer l’analyse d’Icon après la publication, et valider le texte de C32.",
       "porteur": "mainteneur",
       "promesse": "R",
       "points": [
@@ -1828,18 +1828,55 @@
         {
           "chemin": "packages/kit/src/referentiel/vocabulaire.ts",
           "action": "modifier",
-          "quoi": "Écritures entières des tailles et `base` pour Medium."
+          "quoi": "Écritures `extra-small` et `extra-large`, et `base` lu comme Medium (champ `lus`)."
         },
         {
-          "chemin": "packages/plugin-architect/src/ui/",
+          "chemin": "packages/kit/src/referentiel/reconnaissance.ts",
           "action": "modifier",
-          "quoi": "Texte et regroupement de C32."
+          "quoi": "`termeLu` : les écritures lues sans renommage."
+        },
+        {
+          "chemin": "packages/kit/src/controles/nommage.ts",
+          "action": "modifier",
+          "quoi": "`estUneTailleDuComposant`, et le rôle de l’axe lu au dernier segment."
+        },
+        {
+          "chemin": "packages/kit/src/controles/remplacantDAlias.ts",
+          "action": "modifier",
+          "quoi": "`dimensionDuToken` : le cran final vaut `sizing` pour les alias de layout."
+        },
+        {
+          "chemin": "packages/kit/src/controles/typographie.ts",
+          "action": "modifier",
+          "quoi": "C66 épargne le composant Icon lui-même."
+        },
+        {
+          "chemin": "packages/kit/src/controles/oublis.ts",
+          "action": "modifier",
+          "quoi": "C32 porte `couleur: 1` pour un token de couleur."
+        },
+        {
+          "chemin": "packages/plugin-architect/src/ui/ignores/modele.ts",
+          "action": "modifier",
+          "quoi": "Une carte pour les C32 de même sorte, de même motif et de même library."
+        },
+        {
+          "chemin": "packages/plugin-architect/src/ui/textes/ignores.ts",
+          "action": "modifier",
+          "quoi": "Texte de C32 avec la forme attendue, et pluriel des cartes regroupées."
+        },
+        {
+          "chemin": "packages/plugin-architect/src/ui/panneau/elements.ts",
+          "action": "modifier",
+          "quoi": "L’information C67 « icônes permises non lues » est masquée."
         }
       ],
       "criteresDeFin": [
         "Un composant dont les variants Small, Medium, Large et Extra Large lient `Composant/Size/sm`, `base`, `lg` et `xl` ne reçoit aucun C32.",
-        "`Button/Size/radius` et `Button/Size/Large/radius` gardent leur lecture, même quand une valeur de variant s'appelle `radius`.",
-        "La carte de C32 nomme chaque token du groupe et donne la forme attendue avec un exemple."
+        "`Button/Size/radius` et `Button/Size/Large/radius` gardent leur lecture, même quand une valeur de variant s’appelle `radius`.",
+        "La carte de C32 nomme chaque token du groupe et donne la forme attendue avec le nom du composant.",
+        "Le composant Icon, dont le calque `glyph` est une instance pilotée par `Glyph`, ne reçoit aucun C66 `autre-composant`.",
+        "Le panneau n’affiche plus l’information C67 « icônes permises non lues », que le rapport de débogage garde."
       ],
       "risques": [
         "Un nom auquel manque sa mesure par erreur (`Button/Size/Large`) devient lisible et n'est plus signalé.",
