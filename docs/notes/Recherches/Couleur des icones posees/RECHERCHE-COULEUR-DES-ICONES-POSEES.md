@@ -44,6 +44,7 @@ Décisions prises pour le plan, sans attendre le mainteneur :
 
 - Une icône voulue de couleur fixe, que le kit prend pour une icône certaine, recevrait C92. Le designer l'ignore par le panneau des ignorés.
 - Une capture ancienne n'a pas les peintures inchangées. Elle rend un relevé sans C92, et aucun faux constat.
+- Une pièce interne analysée seule (`.sizeWrapperButton`) est l'hôte de son instance d'Icon. Son glyphe garde `Icon/Color/icon`, puisque c'est l'hôte extérieur qui le recolore, et C92 sort à tort. C87 juge déjà ces couleurs depuis l'hôte (`verdictDeLaCouleur`). La piste de la session « ucm-toolkit-d2 » porte la règle « pièce interne analysée seule : C85 seul », avec une garde en tête de C49, C66, C67, C88, C92 et C89 à C91, et un test par code. P38 ne change pas C92 de son côté.
 
 ## Questions au mainteneur
 
