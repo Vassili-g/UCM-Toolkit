@@ -1792,6 +1792,55 @@
         "Une icône à couleur voulue fixe (un logo, un drapeau) serait signalée si le kit la prend pour une icône.",
         "Garder les peintures inchangées peut épuiser les budgets du relevé sur un gros composant."
       ]
+    },
+    {
+      "id": "P39",
+      "titre": "UCM Architect lit un token de taille de composant qui finit par son cran, et dit au designer la forme attendue",
+      "titreCourt": "Tokens de taille du composant",
+      "sujet": "Plugin Architect",
+      "recherche": "docs/notes/Recherches/Tokens de taille du composant/RECHERCHE-TOKENS-DE-TAILLE-DU-COMPOSANT.md",
+      "plan": "docs/notes/Recherches/Tokens de taille du composant/PLAN-P39.md",
+      "resume": "Ce qu'il fait : le kit lit `Icon/Size/sm` comme la longueur du composant au cran `sm`, sans exiger un mot de mesure (`width`, `radius`) en dernier segment. `base` est admis comme écriture du cran Medium, comme dans Tailwind. Les formes actuelles restent valides (`Button/Size/Large/radius`). La carte de C32 donne la forme attendue avec un exemple, et regroupe les tokens de même cause. Où : la grammaire, le vocabulaire des tailles et leurs lecteurs dans `packages/kit/`, le texte et le regroupement de C32 dans `packages/plugin-architect/`. Pourquoi : la règle du mot de mesure n'a jamais été validée par le mainteneur, et Architect signale des noms justes.",
+      "importance": "haute",
+      "raisonImportance": "Architect rend quatre C32 faux sur le composant Icon, et un designer ne peut pas deviner la règle qu'on lui applique.",
+      "prio": 1,
+      "dependances": [],
+      "complexite": "m",
+      "raisonComplexite": "La forme se déclare en une ligne, mais une dizaine de lecteurs voient ensuite le cran (C10, C15, C21, C24, C33, C63, alias de layout, Nomenclature), et deux défauts existants deviennent visibles.",
+      "coutHumain": "Relancer l'analyse d'Icon après la publication et valider le texte de C32.",
+      "porteur": "mainteneur",
+      "promesse": "R",
+      "points": [
+        {
+          "chemin": "docs/notes/Recherches/ (dossier de la piste)",
+          "action": "créer",
+          "quoi": "Recherche, critique de Codex et plan."
+        },
+        {
+          "chemin": "packages/kit/src/referentiel/architecture.ts",
+          "action": "modifier",
+          "quoi": "Forme `components:size-du-composant` qui réserve les mots de mesure."
+        },
+        {
+          "chemin": "packages/kit/src/referentiel/vocabulaire.ts",
+          "action": "modifier",
+          "quoi": "Écritures entières des tailles et `base` pour Medium."
+        },
+        {
+          "chemin": "packages/plugin-architect/src/ui/",
+          "action": "modifier",
+          "quoi": "Texte et regroupement de C32."
+        }
+      ],
+      "criteresDeFin": [
+        "Un composant dont les variants Small, Medium, Large et Extra Large lient `Composant/Size/sm`, `base`, `lg` et `xl` ne reçoit aucun C32.",
+        "`Button/Size/radius` et `Button/Size/Large/radius` gardent leur lecture, même quand une valeur de variant s'appelle `radius`.",
+        "La carte de C32 nomme chaque token du groupe et donne la forme attendue avec un exemple."
+      ],
+      "risques": [
+        "Un nom auquel manque sa mesure par erreur (`Button/Size/Large`) devient lisible et n'est plus signalé.",
+        "Des constats aujourd'hui muets apparaissent sur des fichiers existants (C24, C63, C33), car leurs tokens deviennent lisibles."
+      ]
     }
   ]
 }
