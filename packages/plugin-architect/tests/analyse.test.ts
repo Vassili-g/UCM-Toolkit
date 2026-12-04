@@ -490,13 +490,16 @@ test('annuler pendant les couleurs C25 abandonne le catalogue restant', async ()
     })),
   };
   let horloge = 0;
+  let provisoire = false;
   const traiter = traiterAvec({
     ...lecteurs(complete(), 'Alert', catalogue),
     releve: async () => ({ statut: 'lu', releve }),
   }, {
     horloge: () => horloge += 2, budgetDeCalculMs: 1,
     respirer: async () => {
-      if (typesLus > 0) await traiter({ type: 'annuler-analyse', analyse: analyseCourante()! }, b.contexte);
+      // C32 lit le type de chaque token avant le provisoire : seules les lectures qui suivent le provisoire sont celles de C25.
+      if (!provisoire && deType(b, 'analyse-provisoire').length > 0) { provisoire = true; typesLus = 0; }
+      if (provisoire && typesLus > 0) await traiter({ type: 'annuler-analyse', analyse: analyseCourante()! }, b.contexte);
     },
   });
   await traiter({ type: 'analyser' }, b.contexte);
