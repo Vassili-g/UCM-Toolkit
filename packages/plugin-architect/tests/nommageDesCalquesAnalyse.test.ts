@@ -113,15 +113,19 @@ test('un nom que la règle @icons cite n’est proposé à aucune cible et le co
   assert.equal(c89.question, undefined);
 });
 
-test('Appliquer reçoit une correction nom-de-calque cochée : elle reste sautée, sans erreur ni écriture', async () => {
+test('Appliquer envoie une correction nom-de-calque cochée au lot d’écriture et compte les layers renommés', async () => {
   const { analyse, contexte, envoyes, constat } = await analyser();
-  const id = constat('C90').corrections![0].id;
-  const ecrites: string[][] = [];
-  await traiterLesCorrections({ async lot(corrections) { ecrites.push(corrections.map(({ id: ecrite }) => ecrite)); return { ecrites: [], sautees: [] }; }, async selectionner() {} })({ type: 'appliquer-corrections', analyse, ids: [id] }, contexte);
-  assert.deepEqual(ecrites, []);
+  const correction = constat('C90').corrections![0];
+  const recues: string[][] = [];
+  await traiterLesCorrections({
+    async lot(corrections) { recues.push(corrections.map(({ id: ecrite }) => ecrite)); return { ecrites: [correction.id], sautees: [], calques: 2 }; },
+    async selectionner() {},
+  })({ type: 'appliquer-corrections', analyse, ids: [correction.id] }, contexte);
+  assert.deepEqual(recues, [[correction.id]]);
   const bilan = envoyes.find((message): message is Extract<PluginMessage, { type: 'corrections-appliquees' }> => message.type === 'corrections-appliquees');
-  assert.deepEqual(bilan?.sautees, [{ id, motif: 'non-pris-en-charge' }]);
-  assert.equal(bilan?.ecrites, 0);
+  assert.deepEqual(bilan?.sautees, []);
+  assert.equal(bilan?.ecrites, 1);
+  assert.equal(bilan?.resume, '2 layers renommés');
 });
 
 /** La réponse du sandbox à `repondre` pour la cible `rang` du constat C89. */
