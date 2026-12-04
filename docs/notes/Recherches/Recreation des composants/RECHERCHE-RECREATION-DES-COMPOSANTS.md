@@ -110,6 +110,21 @@ Comme le composant est reconçu, une capture du rendu actuel ne sert que de réf
 
 Le [plugin Font Awesome](https://docs.fontawesome.com/desktop/add-icons/figma-plugin) insère des SVG sans composant. Des composants d'icônes se génèrent par script depuis les SVG du paquet npm Pro.
 
+## 6. Éléments d'illustration dans un maître
+
+Un maître montre parfois un élément que le code ne doit pas reproduire tel quel. L'Exporter publie tout calque visible du maître : le développeur le construit donc. Avant de dessiner un tel élément, le ranger dans l'un des quatre cas.
+
+| Cas | Exemples | Où il va |
+|---|---|---|
+| Contenu d'exemple | libellé, avatar, lignes d'une liste, données d'un tableau | propriété `TEXT`, `SLOT` natif ou `INSTANCE_SWAP` ; le format les publie comme valeurs d'exemple, que le code remplace |
+| Comportement dessiné | curseur de survol, menu ouvert pour montrer l'état, poignée de glissement | un état ou une propriété du composant, pas un calque fixe |
+| Annotation | flèches, cotes, notes | cadre de documentation hors du maître, ou annotations de Figma ; l'Exporter ne les lit pas |
+| Rendu fourni par la plateforme | barre de scroll native, flèche d'un `select` natif, caret de saisie | aucune place aujourd'hui |
+
+Le quatrième cas demande un marqueur, que le format n'a pas : un préfixe de calque, comme `.` et `_` pour les pièces internes ([composition.ts](../../../../packages/kit/src/referentiel/composition.ts)), ou une règle de `.componentRules`. Le calque marqué sortirait du contrat, et l'Exporter publierait à sa place ce que la plateforme fournit. Un calque masqué sort déjà du contrat ([FORMAT.md, section 2](../../../format/FORMAT.md#2-tokens-de-variantes)), mais il disparaît aussi du dessin.
+
+Pour la barre de scroll, le cadre porte « Clip content » et le défilement du prototype (`overflowDirection` dans l'API Plugin). L'Exporter ne lit pas `overflowDirection`, et FORMAT.md n'a aucun champ `overflow` de cadre : un découpage qui coupe un enfant visible reçoit seulement une perte. Le premier composant qui rencontre le quatrième cas ouvre une recherche sur le marqueur, puis une piste de la Roadmap.
+
 ## Questions au mainteneur
 
 Les numéros suivent ceux de la première série. Les questions tranchées sont dans la section 3.
