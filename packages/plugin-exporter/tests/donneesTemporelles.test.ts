@@ -91,7 +91,8 @@ test('une interaction qui sort du jeu de variantes garde sa perte', async () => 
   const autres: Array<[string, unknown[]]> = [
     ['une autre frame', interaction({ type: 'NODE', navigation: 'NAVIGATE', destinationId: 'cellule-1' })],
     ['une variante d’un autre jeu', interaction(versUneVariante('v'))],
-    ['une destination absente', interaction(versUneVariante(null as unknown as string))],
+    ['un cadre d’une autre page', interaction(versUneVariante('cadre-ailleurs'))],
+    ['une destination sans identifiant', interaction(versUneVariante(null as unknown as string))],
     ['un lien', interaction({ type: 'URL', url: 'https://exemple.test' })],
     ['un retour', interaction({ type: 'BACK' })],
     ['une liste mixte', [...interaction(versUneVariante('cellule-1')), ...interaction({ type: 'URL', url: 'https://exemple.test' })]],
@@ -99,9 +100,28 @@ test('une interaction qui sort du jeu de variantes garde sa perte', async () => 
     ['aucune action', interaction()],
   ];
   for (const [cas, reactions] of autres) {
-    const { contrat15 } = await assemblerEnVerifiant(dessiner({ reactions }), cas);
+    const doc = dessiner({ reactions });
+    poserUnCalque(doc, 'cellule-0', { id: 'cadre-ailleurs', name: 'Ailleurs', type: 'FRAME', props: {} });
+    poserUnCalque(doc, 'cellule-0', { id: 'v', name: 'V', type: 'FRAME', props: {} });
+    const { contrat15 } = await assemblerEnVerifiant(doc, cas);
     assert.equal(pertesDe(contrat15, 'reactions').length, 1, cas);
   }
+});
+
+test('une interaction vers une destination disparue du fichier ne perd rien', async () => {
+  for (const reactions of [interaction(versUneVariante('3:231')), interaction(versUneVariante('3:231'), versUneVariante('cellule-1'))]) {
+    const { contrat15 } = await assemblerEnVerifiant(dessiner({ reactions }), 'destination disparue');
+    assert.deepEqual(pertesDe(contrat15, 'reactions'), []);
+  }
+});
+
+test('une destination disparue mêlée à un cadre existant, ou une recherche refusée, garde la perte', async () => {
+  const mixte = dessiner({ reactions: interaction(versUneVariante('3:231'), versUneVariante('cadre-ailleurs')) });
+  poserUnCalque(mixte, 'cellule-0', { id: 'cadre-ailleurs', name: 'Ailleurs', type: 'FRAME', props: {} });
+  assert.equal(pertesDe((await assemblerEnVerifiant(mixte, 'mélange')).contrat15, 'reactions').length, 1);
+  const refusee = dessiner({ reactions: interaction(versUneVariante('3:231')) });
+  refusee.refus = { recherches: ['3:231'] };
+  assert.equal(pertesDe((await assemblerEnVerifiant(refusee, 'recherche refusée')).contrat15, 'reactions').length, 1);
 });
 
 test('une interaction de variante sous une instance garde sa perte', async () => {
