@@ -38,7 +38,7 @@ export const PROPRIETES_DE_NOEUD: readonly string[] = [
   'characters', 'textStyleId', 'fontName', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'textCase', 'textDecoration', 'textDecorationColor',
   'textDecorationOffset', 'textDecorationSkipInk', 'textDecorationStyle', 'textDecorationThickness', 'textWrapStyle', 'leadingTrim',
   'textAlignHorizontal', 'textAlignVertical', 'textAutoResize', 'textTruncation', 'maxLines', 'openTypeFeatures', 'listSpacing',
-  'hangingList', 'hangingPunctuation', 'paragraphIndent', 'paragraphSpacing', 'hasMissingFont',
+  'hangingList', 'hangingPunctuation', 'paragraphIndent', 'paragraphSpacing', 'hasMissingFont', 'autoRename',
   'variantProperties', 'componentProperties', 'componentPropertyDefinitions', 'componentPropertyReferences', 'overrides', 'exposedInstances', 'isExposedInstance', 'preferredValues', 'slotSettings',
   // Ce que la table de couverture de l'API de Figma (`plugin-socle/tests/couvertureFigma.table.ts`) classe portable, perte ou
   // prototype : le contrat 15.0 les publie ou signale leur perte, donc la capture doit les porter. `capture.test.ts` calcule la différence.
