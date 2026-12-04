@@ -11,6 +11,8 @@ import { SIGNES } from '@ucm-kit/core/referentiel';
 import type { CarteDeCorrections } from '../src/ui/corrections/modele';
 import { ELEMENTS_DU_PANNEAU, SIGNE_DE_L_ELEMENT, elementDuConstat, elementsDuPanneau, estUneInformation, sansLesBloquants, type IdDElement } from '../src/ui/panneau/elements';
 import { ligneDInformation } from '../src/ui/panneau/informations';
+import { contenuDuRapport } from '../src/ui/analyse/rapport';
+import type { AnalyseRecue } from '../src/ui/composant/analyse';
 
 const { constatsAlert, alertCorrections } = require('../galerie/etats/corrections.cjs') as { constatsAlert: Constat[]; alertCorrections: { sujet: { nom: string; variants: Array<{ id: string; nom: string }> }; calques: Array<{ id: string; nom: string }> } };
 
@@ -258,8 +260,23 @@ test('C49 borne : les paires non mesurées sur le total, même au-delà de 2^53'
 test('C67 : une icône que les règles ne contrôlent pas', () => {
   const nonPilotee = information({ id: 'C67:a', code: 'C67', famille: 'regles', variants: ['v:1'], layers: ['l:icon'], faits: { calque: 'icon', cause: 'icone-non-pilotee' } });
   assert.equal(ligneDInformation(nonPilotee, contexteDeLigne).phrase, 'L’icône du layer `icon` n’est pilotée par aucune propriété : ses icônes ne sont pas contrôlées.');
-  const nonLues = information({ id: 'C67:b', code: 'C67', famille: 'regles', variants: ['v:1'], layers: ['l:icon'], faits: { calque: 'icon', cause: 'icones-permises-non-lues', propriete: 'icon' } });
-  assert.equal(ligneDInformation(nonLues, contexteDeLigne).phrase, 'Les icônes permises par `icon` n’ont pas pu être lues : ses icônes ne sont pas contrôlées.');
+});
+
+const nonLues = information({ id: 'C67:b', code: 'C67', famille: 'regles', variants: ['v:1'], layers: ['l:icon'], faits: { calque: 'icon', cause: 'icones-permises-non-lues', propriete: 'icon' } });
+
+test('C67 icones-permises-non-lues ne donne aucune ligne d’information dans le panneau', () => {
+  assert.deepEqual(elementsDuPanneau([nonLues], contexte).informations, []);
+});
+
+test('C67 icone-non-pilotee donne toujours une ligne d’information', () => {
+  const nonPilotee = information({ id: 'C67:a', code: 'C67', famille: 'regles', variants: ['v:1'], layers: ['l:icon'], faits: { calque: 'icon', cause: 'icone-non-pilotee' } });
+  assert.deepEqual(elementsDuPanneau([nonPilotee, nonLues], contexte).informations.map((constat) => constat.id), ['C67:a']);
+});
+
+test('le rapport exporté garde le C67 icones-permises-non-lues', () => {
+  const analyse = { statut: 'complete', recueA: 1, ignores: [], constats: [], tous: [nonLues] } as unknown as AnalyseRecue;
+  const rapport = JSON.parse(contenuDuRapport({ id: 'x', nom: 'X' }, analyse, '{}', new Date(0)));
+  assert.deepEqual(rapport.analyse.constats.map((constat: Constat) => constat.id), ['C67:b']);
 });
 
 test('le fond lu sur la page Figma est une information qui nomme elevation/raised', () => {
