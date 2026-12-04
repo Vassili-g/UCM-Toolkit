@@ -277,3 +277,67 @@ test("une couleur hexadécimale ou sans alpha n'est pas mesurée : valeurDuToken
     assert.deepEqual(constatsDesContrastes(bouton([{ texte: "texte" }]), document), [], forme);
   }
 });
+
+/* P40, lot 2.1 : une paire que le thème garantit se juge au seuil de sa garantie. Composant inventé : Pastille. */
+
+/** Le plus clair des gris sombres dont le rapport sur le gris `fond` (en octets) atteint `cible`. */
+function octetAuRapport(fond, cible) {
+  for (let octet = fond; octet >= 0; octet--) if (contraste([octet, octet, octet], [fond, fond, fond]) >= cible) return octet;
+  throw new Error("rapport hors de portée");
+}
+const grisDuTheme = (octet) => ({ $type: "color", $value: srgb(`#${octet.toString(16).padStart(2, "0").repeat(3)}`) });
+
+/** Un `tokens.json` dont la collection `theme` porte le premier plan, deux fonds et `page/foreground` ; la pastille les vise par alias. */
+function tokensDeLaPastille(octetDuPremier) {
+  return {
+    theme: {
+      surface: { foreground: grisDuTheme(octetDuPremier), pressed: grisDuTheme(230), hover: grisDuTheme(230) },
+      page: { foreground: grisDuTheme(octetDuPremier) },
+    },
+    composants: {
+      pastille: {
+        "fond-appui": alias("theme.surface.pressed"),
+        "fond-survol": alias("theme.surface.hover"),
+        texte: alias("theme.surface.foreground"),
+        "texte-page": alias("theme.page.foreground"),
+      },
+    },
+  };
+}
+
+/** Une pastille : un fond à la racine et un libellé dans le slot `label`. */
+function pastille(fond, texte) {
+  return {
+    ...bouton([{ texte: "texte" }]),
+    variants: [{
+      values: { state: "default" }, view: "vue",
+      tokens: { background: `{composants.pastille.${fond}}`, foreground: `{composants.pastille.${texte}}` },
+    }],
+  };
+}
+
+test("P40 : surface/foreground sur surface/pressed à 3,8:1 ne donne aucun constat, sur survol ou avec page/foreground il en donne un à 4,5:1", () => {
+  const octet = octetAuRapport(230, 3.82);
+  const document = tokensDeLaPastille(octet);
+  assert.deepEqual(constatsDesContrastes(pastille("fond-appui", "texte"), document), []);
+  const surLeSurvol = constatsDesContrastes(pastille("fond-survol", "texte"), document);
+  assert.equal(surLeSurvol.length, 1, "surface/foreground sur surface/hover est garanti à 4,5:1");
+  assert.equal(surLeSurvol[0].seuil, 4.5);
+  const pageSurAppui = constatsDesContrastes(pastille("fond-appui", "texte-page"), document);
+  assert.equal(pageSurAppui.length, 1, "page/foreground sur surface/pressed n'est dans aucune garantie");
+  assert.equal(pageSurAppui[0].seuil, 4.5);
+});
+
+test("P40 : surface/foreground sur surface/pressed à 2,9:1 donne un constat au seuil de 3:1", () => {
+  const [constat, ...autres] = constatsDesContrastes(pastille("fond-appui", "texte"), tokensDeLaPastille(octetAuRapport(230, 2.9)));
+  assert.deepEqual(autres, []);
+  assert.equal(constat.seuil, 3);
+  assert.match(sectionContrastes([{ fichier: "P.contract.json", contrastes: [constat] }]).join("\n"), /sous 3:1\./);
+});
+
+test("P40 : sans collection lue comme theme, la même paire garde le seuil 4,5:1 du rôle", () => {
+  const document = JSON.parse(JSON.stringify(tokensDeLaPastille(octetAuRapport(230, 3.82)))
+    .replaceAll('"theme"', '"base"').replaceAll("{theme.", "{base."));
+  const [constat] = constatsDesContrastes(pastille("fond-appui", "texte"), document);
+  assert.equal(constat.seuil, 4.5);
+});

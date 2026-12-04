@@ -13,13 +13,18 @@
  * `@ucm-kit/core/emplois`, comme dans UCM Palettes. Un variant désactivé ne se
  * mesure pas, comme dans C53 : `ecritureDeLaDesactivation` le reconnaît.
  *
+ * Une paire que le thème garantit se juge au seuil de sa garantie : un texte ou une icône liés à une variable du thème, sur un fond lié à
+ * une variable du thème, tiennent le seuil de la garantie qui contient cette paire (`seuilDuTexteGaranti`), jamais plus que le seuil de
+ * leur rôle. Le lecteur relie un chemin du contrat à une variable du thème en suivant ses alias jusqu'à une racine que
+ * `collectionUcmReconnue` lit comme `theme`, puis par `variableDuThemeReconnue`. Une paire sans cette chaîne garde le seuil de son rôle.
+ *
  * Limite : le contrat ne dit pas si un texte est en grand corps, où le seuil
  * descend à 3:1. Un texte en grand corps peut donc être signalé à tort ; un
  * faux signal reste une information. Le diagnostic ne bloque jamais la fusion.
  */
-import { atteintLeSeuil, composer, contraste, couleurDansLeGamut, ecrireContraste, ecrireSeuil, OPAQUE, PROFONDEUR_D_ALIAS, versRgb8 } from "@ucm-kit/core/emplois";
+import { atteintLeSeuil, composer, contraste, couleurDansLeGamut, ecrireContraste, ecrireSeuil, OPAQUE, PROFONDEUR_D_ALIAS, seuilDuTexteGaranti, versRgb8 } from "@ucm-kit/core/emplois";
 import { ecritureDeLaDesactivation, natureDuRoleDuContrat, valeurDuToken } from "@ucm-kit/core/format";
-import { SEUILS_PAR_ROLE, SEUILS_PAR_USAGE, SEUIL_GRAND_TEXTE_AA } from "@ucm-kit/core/referentiel";
+import { collectionUcmReconnue, SEUILS_PAR_ROLE, SEUILS_PAR_USAGE, SEUIL_GRAND_TEXTE_AA, variableDuThemeReconnue } from "@ucm-kit/core/referentiel";
 
 import { libelleNombre, rendreDiagnostic } from "./diagnostic-markdown.mjs";
 import { axesDeTokens, conesDesAxes, valeurDansLeContexte } from "./modes-tokens.mjs";
@@ -128,17 +133,44 @@ const nomDuContexte = (contexte) => Object.entries(contexte)
   .join(", ") || "contexte par défaut";
 
 /**
+ * La variable du thème qu'un chemin atteint dans un contexte, alias suivis jusqu'à `PROFONDEUR_D_ALIAS` renvois ; `null` quand la chaîne
+ * ne rejoint aucune racine lue comme `theme`, ou que son nom n'est pas une variable du thème.
+ */
+function variableDuThemeAtteinte(document, chemin, contexte) {
+  let courant = chemin;
+  for (let renvois = 0; renvois <= PROFONDEUR_D_ALIAS; renvois++) {
+    const [racine, ...nom] = courant.split(".");
+    if (collectionUcmReconnue(racine) === "theme") return variableDuThemeReconnue(nom.join("/")) ?? null;
+    const alias = cheminDeReference(valeurDansLeContexte(document, courant, contexte));
+    if (alias === null) return null;
+    courant = alias;
+  }
+  return null;
+}
+
+/** Le seuil d'un texte ou d'une icône opaque, `seuil` au plus, quand le thème garantit la paire que ses alias atteignent dans ce contexte. */
+function seuilDeLaPaire(document, couleur, fond, contexte, seuil) {
+  const premier = variableDuThemeAtteinte(document, couleur, contexte);
+  const surLeFond = premier === null ? null : variableDuThemeAtteinte(document, fond, contexte);
+  if (premier === null || surLeFond === null) return seuil;
+  const garantie = seuilDuTexteGaranti(premier, { variable: surLeFond });
+  return garantie === null ? seuil : Math.min(seuil, SEUILS_PAR_USAGE[garantie]);
+}
+
+/**
  * Le contraste d'une couleur sur son fond dans chaque contexte. `valeur` vaut `null` pour une couleur non jugée, et `ecarts` dit
  * lesquelles des deux couleurs sont écartées, avec leur cause. Une couleur translucide se compose sur son fond ; un fond
- * translucide n'a rien dessous à composer et ne se juge pas.
+ * translucide n'a rien dessous à composer et ne se juge pas. `seuil` est celui du rôle ; il baisse au seuil de la garantie du thème quand
+ * `seuil` est celui du texte et que la paire est garantie.
  */
-function mesurer(document, couleur, fond) {
+function mesurer(document, couleur, fond, seuil) {
   return contextesDeMesure(document, [couleur, fond]).map((contexte) => {
     const lues = [couleur, fond].map((chemin) => ({ chemin, lue: couleurDansLeContexte(document, chemin, contexte) }));
     const ecarts = lues.filter(({ lue }) => lue?.ecart).map(({ chemin, lue }) => ({ chemin, cause: lue.ecart }));
     const [premierPlan, base] = lues.map(({ lue }) => lue?.couleur);
     const composee = premierPlan && base && base.a >= OPAQUE ? composer([premierPlan], base) : null;
-    return { contexte: nomDuContexte(contexte), valeur: composee ? contraste(versRgb8(composee), versRgb8(base)) : null, ecarts };
+    const garanti = seuil === SEUILS_PAR_USAGE.texte && premierPlan?.a >= OPAQUE ? seuilDeLaPaire(document, couleur, fond, contexte, seuil) : seuil;
+    return { contexte: nomDuContexte(contexte), valeur: composee ? contraste(versRgb8(composee), versRgb8(base)) : null, ecarts, seuil: garanti };
   });
 }
 
@@ -206,9 +238,9 @@ export function constatsDesContrastes(contrat, document) {
       const fond = fondDe(couleur.chemins, couleur.role, fonds);
       if (fond.nature !== "cle") continue;
       const fondDeLaCouleur = fonds.find((candidat) => candidat.cle === fond.cle);
-      const mesures = mesurer(document, couleur.lu.chemin, fondDeLaCouleur.lu.chemin);
+      const mesures = mesurer(document, couleur.lu.chemin, fondDeLaCouleur.lu.chemin, seuil);
       for (const { chemin, cause } of mesures.flatMap(({ ecarts }) => ecarts)) nonVerifiees.set(JSON.stringify([chemin, cause]), { nature: "non-verifiee", chemin, cause });
-      const sousLeSeuil = mesures.filter(({ valeur }) => valeur !== null && !atteintLeSeuil(valeur, seuil));
+      const sousLeSeuil = mesures.filter((mesure) => mesure.valeur !== null && !atteintLeSeuil(mesure.valeur, mesure.seuil));
       if (sousLeSeuil.length === 0) continue;
       constats.push({
         nature: "contraste",
@@ -219,8 +251,8 @@ export function constatsDesContrastes(contrat, document) {
         reference: couleur.reference,
         vise: couleur.lu.vise,
         fond: fondDeLaCouleur.clePubliee ?? fond.cle,
-        seuil,
-        mesures: sousLeSeuil,
+        seuil: sousLeSeuil[0].seuil,
+        mesures: sousLeSeuil.map(({ seuil: _, ...mesure }) => mesure),
       });
     }
   }
