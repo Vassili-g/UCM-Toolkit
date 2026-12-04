@@ -51,7 +51,7 @@ Les cases gardent le numéro de la première version du plan, que d'autres docum
 - [x] 0.12 (mainteneur). D7 : pièce partagée (F5). (733c30ee)
 - [x] 0.13 (mainteneur). D9 : noms tirés de la capture de Groupe (F41). Tranchée : noms inventés, historique purgé. (32df302d)
 - [x] 0.14 (mainteneur). D10 : garder ou retirer l'essai R1 (F42). (733c30ee)
-- [ ] 0.15 (attend P31). D8 : écriture de « Relier le composant » dans le maître ou dans l'instance (F32), après la maquette de P31 (case 2.1 de son plan).
+- [ ] 0.15 (mainteneur). D8 : écriture de « Relier le composant » dans le maître ou dans l'instance (F32). Le mainteneur répond par la règle de la décision Q-M de P31 : une pièce neutre, comme Icon, reçoit sa couleur en surcharge dans le composant qui l'intègre ; une pièce à couleur propre, comme le label d'un Input, garde ses tokens dans son maître, et le composé ne la surcharge pas. La case se coche du hash du commit qui reporte cette réponse.
 
 ## Étape 1. Banc de test, essais et données
 
@@ -367,8 +367,8 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
   - Tests d'abord : une icône dont la liaison a sauté dans une pièce reçoit le constat ; une icône échangée sans repeint n'en reçoit aucun.
   - Commandes : `npm run test --workspace @ucm-kit/core`, `npm run test:paquet -- architect`.
   - Dépend de : 0.11, 8.1. Agent : `implementeur-exigeant`.
-- [ ] 8.4 (attend P31). Les emplacements de pièce entrent dans « Relier le composant », et la liaison s'écrit selon 0.15.
-- [ ] 8.5 (attend P31). Les constats de 8.2 et 8.3 valent dans un fichier libre, avec le dossier que le designer désigne.
+- [ ] 8.4 (attend P31). Les emplacements de pièce entrent dans « Relier le composant », et la liaison s'écrit selon 0.15. Le lot A de P31 (case 3.2a de son plan) livre cette case, qui se coche de son hash.
+- [ ] 8.5 (attend P31). Les constats de 8.2 et 8.3 valent dans un fichier libre, avec le dossier que le designer désigne. La case part avec le mode agnostique dans l'étape 5 du plan de P31 (P31b), après la première vague de P30, et se coche du hash de son lot.
 
 ## Étape 9. Documents
 

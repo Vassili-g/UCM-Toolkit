@@ -1,8 +1,8 @@
 # Conception des gains de précision de « Relier le composant »
 
-Cette note répond à la case 1.2 du [plan de P31](./PLAN-P31.md). Elle décrit ce que la Préparation et les corrections de liaison d'Architect gagnent en précision, d'après la mesure de la section 6 bis de la [recherche](./RECHERCHE-CONSTRUCTION-DES-COMPOSANTS.md) et la [solution révisée](./SOLUTION-REVISEE.md) (décision Q22). La construction des variantes en sort : elle attend l'essai P2 (case 4.1). La maquette est la case 2.1, la validation la case 1.3.
+Cette note répond à la case 1.2 du [plan de P31](./PLAN-P31.md). Elle décrit ce que la Préparation et les corrections de liaison d'Architect gagnent en précision, d'après la mesure de la section 6 bis de la [recherche](./RECHERCHE-CONSTRUCTION-DES-COMPOSANTS.md) et la [solution révisée](./SOLUTION-REVISEE.md) (décision Q22). La validation est la case 1.3.
 
-Trois écrans changent : la grille des dossiers par case dans la liste de la Préparation (section 2), la carte d'un composant sans tokens (section 6) et le réglage de l'étape 1 dans la Configuration (section 7). Les autres gains n'ont pas d'écran.
+P31 livre ces gains sans nouvel écran, dans la liste actuelle de la Préparation (décision Q-A) : ce sont les lots A à D de la case 3.2 du plan. La grille Variant × State, P-b comme proposition, la carte sans tokens, le mode agnostique et le gabarit de réponses partent dans l'étape 5 du plan (P31b), après la première vague de P30. La construction des variantes attend la case 4.1.
 
 ## 1. Ce qui est déjà livré et ce qui reste
 
@@ -10,55 +10,64 @@ Trois écrans changent : la grille des dossiers par case dans la liste de la Pr�
 |---|---|---|
 | P-a. Couleurs peintes dans une instance | Livré par la case 8.3 de P22 (205b199c). | `packages/kit/src/controles/corrections.ts`, `couche.ts` |
 | P-c. Layer lié au token d'un autre composant | Livré : C19, et la case 8.3 de P22 pour l'icône dont la liaison a sauté. | `packages/kit/src/controles/mapping.ts` |
-| Question de dossier par case | À faire. La question porte sur une valeur de style (`dossier:<style>`). | `packages/kit/src/controles/preparation.ts` |
-| Focus et rôle `ring` | À faire. La Préparation ne lit pas `ETAT_DU_FOND`, et `roleDeTheme` rend `border` pour un anneau. | Idem, et `packages/kit/src/emplois/dossiers.ts` |
-| Recherche du thème sans casse | À faire. `variableParCheminComplet` compare les chemins à la casse près. | `packages/kit/src/controles/catalogue.ts` |
-| P-b. Token voisin | À faire. | `packages/kit/src/controles/propagation.ts` |
-| P-d. Carte des composants sans tokens | À faire. `sansTokens` rend un booléen, sans dire où Architect a cherché. | `packages/plugin-architect/src/sandbox/analyse.ts` |
-| P-e. Départage silencieux et nom de layer | À faire. | `packages/kit/src/controles/preparation.ts` |
-| Étape 1 en agnostique | À faire. | section 7 |
+| Emplacements internes et leur écriture | Lot A (section 8). | `packages/kit/src/controles/preparation.ts`, `releve.ts`, `packages/plugin-architect/src/preparations.ts`, `src/sandbox/preparation.ts`, `src/ecriture/liaisons.ts` |
+| Question de dossier par case | Lot C (section 2). | `packages/kit/src/controles/preparation.ts` |
+| Focus et rôle `ring` | Lot B (section 3). | Idem, et `packages/kit/src/emplois/dossiers.ts` |
+| Recherche du thème sans casse | Lot B (section 4). | `packages/kit/src/controles/catalogue.ts` |
+| Candidats par clé, collection en double, P-e | Lot B (section 5). | `packages/plugin-architect/src/sandbox/preparation.ts`, `packages/kit/src/controles/propagation.ts` |
+| P-b. Token voisin | Calcul des candidats au lot B ; usage comme proposition dans P31b. | `packages/kit/src/controles/propagation.ts` |
+| P-d. Carte des composants sans tokens | P31b. | `packages/plugin-architect/src/sandbox/analyse.ts` |
+| Étape 1 en agnostique | P31b. | section 7 |
 
-Les gains des sections 2 à 5 ne lisent que le relevé et le catalogue. Ils valent donc en full UCM et, une fois l'étape 1 remplie, en agnostique.
+Les gains des sections 2 à 5 ne lisent que le relevé et le catalogue. Ils valent donc en full UCM et, une fois l'étape 1 livrée par P31b, en agnostique.
 
-## 2. La question de dossier par case
+## 2. La question de dossier par case (lot C)
 
 Aujourd'hui, chaque valeur de style pose une question de dossier (`solid`, `surface` ou `page`). La mesure montre qu'aucune réponse unique ne convient à Outlined : `page` donne les 12 contours de Default et de Focus et laisse en dur les 12 fonds de Hover et de Pressed, `solid` fait l'inverse.
 
-La question porte désormais sur la case, c'est-à-dire la paire valeur de style et valeur d'état. Sa clé devient `dossier:<style>:<état>`. Un composant sans axe d'état garde la clé `dossier:<style>`. Le Button compte 15 cases pour 90 variants : 15 réponses au plus.
+La question porte désormais sur la case, le couple valeur de style et valeur d'état. Sa clé est un tuple, jamais une concaténation : le style `A:B` dans l'état `C` et le style `A` dans l'état `B:C` donnent deux clés (X22). Un composant sans axe d'état garde la clé de sa valeur de style. Le Button compte 15 cases pour 90 variants : 15 réponses au plus.
 
-- Une réponse rangée sous l'ancienne clé `dossier:<style>` vaut pour chaque case de sa ligne qui n'a pas sa propre réponse. C'est le sens qu'elle avait quand le designer l'a donnée.
+- Les questions de case entrent dans la liste actuelle de la Préparation, sans grille ni geste de copie.
+- La réponse donnée pour une valeur de style vaut pour chaque case de sa ligne qui n'a pas sa propre réponse.
 - Une case dont aucun variant ne garde de couleur en dur ne pose pas de question.
-- L'écran montre une grille par composant : une ligne par valeur de style, une colonne par état. Une case sans question reste grise. Un geste du designer copie la réponse d'une case vers les cases vides de sa ligne. Il copie la réponse du designer, jamais une proposition d'Architect.
+- L'aperçu de chaque case se calcule à son ouverture : la limite de 40 plans ne coupe donc aucune case sans le dire (X23).
+- Un état sans fin de nom (Selected, Checked, Active) pose une question. Ses choix sont les variables de fond du dossier répondu, sans présélection (Z6).
+- Un axe de sélection croisé avec l'état (coché et survolé) est un axe distinct du style. Chacune de ses valeurs reçoit sa question, et deux variants qui ne diffèrent que par lui ne prennent jamais la même cible sans réponse (F2).
+- Une réponse de dossier vaut comme fin de chemin, résolue dans chaque palette. Une réponse par clé de variable ne vaut que pour un emplacement dont la palette est fixée (W7).
 
-La forme `ucm-preparation` ne change pas : les réponses sont déjà des paires clé et texte.
+Le mainteneur répond depuis la table des dossiers par style et par état de son fichier local de système ; Architect ne lit pas ce fichier (F6).
 
-## 3. Le Focus et l'anneau
+La forme `ucm-preparation` ne porte aucune réponse : elle range les variables et leurs cibles une fois chaque question tranchée (`texteDeLaPreparation`, `packages/plugin-architect/src/preparations.ts`). La réponse de ligne vaut donc dans la Préparation en cours (Z8).
+
+## 3. Le Focus et l'anneau (lot B)
 
 Le kit écrit déjà la règle du Focus dans `ETAT_DU_FOND` (`packages/kit/src/emplois/dossiers.ts`) : le fond garde l'état `default`, et l'anneau prend la variable `ring`. La Préparation ne la lit pas. La mesure compte 36 couleurs de Focus laissées en dur et 12 anneaux qui visent `border`.
 
-- Un fond de Focus vise `theme/<palette>/<dossier>/default`.
-- Un layer que `estUnAnneau` (`packages/kit/src/referentiel/layers.ts`) reconnaît reçoit le rôle `ring` et vise `theme/<palette>/ring`, quel que soit le dossier.
-- Un état sans règle écrite (Selected) reste une question. Ses choix sont les cibles des cases voisines de la même ligne, sans présélection.
+- Un fond de Focus vise `theme/<palette>/<dossier>/default`, si Q25 est validée.
+- Le rôle `ring` se donne par peinture. Seul le contour d'un layer que `estUnAnneau` (`packages/kit/src/referentiel/layers.ts`) reconnaît le reçoit, car le référentiel réserve `ring` aux contours (`SUPPORT_DES_VARIABLES`). Un fond du même layer garde son rôle.
+- La cible garde l'intensité de la palette : l'anneau d'une palette de statut vise `theme/<statut>/<intensité>/ring`, celui d'une palette de marque `theme/<palette>/ring` (X10).
 
-Le rôle `ring` retire aussi une question de nom. Sur le Button, le contour de `.sizeWrapperButton` et celui de `.Ring` portaient tous deux le rôle `border`, et la Préparation demandait un nom pour les distinguer. Avec `ring`, chacun a son rôle.
+Le rôle `ring` retire aussi une question de nom. Sur le Button, le contour du wrapper de taille et celui de l'anneau portaient tous deux le rôle `border`, et la Préparation demandait un nom pour les distinguer. Avec `ring`, chacun a son rôle.
 
-## 4. La recherche du thème sans casse
+## 4. La recherche du thème sans casse (lot B)
 
 Le thème de la capture écrit `Primary/Solid/default`. La Préparation cherche `primary/solid/default` et ne le trouve pas : 90 couleurs restent en dur, contre 36 avec un thème en minuscules.
 
-La recherche d'une cible dans le thème compare les chemins sans la casse. La cible retenue garde le nom réel de la variable, si bien que les relectures exactes de `packages/plugin-architect/src/sandbox/preparation.ts` la retrouvent. Deux variables qui ne diffèrent que par la casse donnent une question qui les liste. La même règle vaut pour la variable du composant déjà existante (ligne 441 de `preparation.ts`), sans quoi la Préparation créerait une seconde variable qui ne diffère que par la casse.
+La recherche d'une cible dans le thème compare les chemins sans la casse. La cible retenue garde le nom réel de la variable, si bien que les relectures exactes de `packages/plugin-architect/src/sandbox/preparation.ts` la retrouvent. Deux variables qui ne diffèrent que par la casse donnent une question qui les liste. La même règle vaut pour la variable du composant déjà existante, sans quoi la Préparation créerait une seconde variable qui ne diffère que par la casse.
 
 `variableParCheminComplet` n'a que ces quatre lecteurs, tous dans la Préparation. Le lot change la fonction elle-même plutôt que d'ajouter une seconde recherche.
 
-## 5. Le token voisin et les départages
+## 5. Les candidats et les départages (lot B)
 
-### P-b, le token voisin
+### Candidats par clé
 
-La propagation d'un variant modèle (C24, `nomVise` dans `propagation.ts`) remplace dans le nom du token les segments qu'elle lit comme des axes. Elle échoue quand le token écrit une valeur autrement que le variant, par exemple `on` pour `Active=True`.
+Le catalogue range les variables par clé, avec la liste des clés de chaque chemin, de la lecture jusqu'à la correction (X7, X8). Deux variables de même chemin donnent une question. Une collection en double de même rôle dans la library lue bloque la Préparation, au lieu de l'alerte actuelle (X4). Un emplacement s'apparie par son chemin structurel et son rôle, avec la fonction de `propagation.ts`, et une question si l'appariement change (X11).
 
-Le token voisin se tente quand `nomVise` n'a aucun candidat, avant la question. Architect prend les tokens du composant déjà posés sur les autres layers du même variant, et remplace leur dernier segment par le rôle du layer à relier. Il ne lit aucun axe dans le nom. La règle d'exactitude reste celle de C24 : un seul candidat donne une correction marquée « par le token voisin », plusieurs candidats donnent une question qui les liste, et deux voisins qui mènent à deux tokens différents donnent une question qui montre les deux.
+### Grammaire et token voisin
 
-En agnostique, sans aucune liaison de départ, il n'y a pas de voisin. C'est la question Q26.
+La propagation d'un variant modèle (C24, `nomVise` dans `propagation.ts`) remplace dans le nom du token les segments qu'elle lit comme des axes. Elle échoue quand le token écrit une valeur autrement que le variant, par exemple `on` pour `Active=True`. Le token voisin prend les tokens du composant déjà posés sur les autres layers du même variant, et remplace leur dernier segment par le rôle du layer à relier.
+
+Le lot B calcule les candidats des deux règles et les compare par clé avant toute correction (X21, W9). Une même clé sous deux écritures donne une correction. Deux clés différentes donnent une question qui montre les deux. L'usage du voisin comme proposition, quand la grammaire n'a aucun candidat, part dans P31b : un composant dessiné en dur n'a aucun voisin lié (X9).
 
 ### P-e, les départages et le nom de layer
 
@@ -68,57 +77,47 @@ En agnostique, sans aucune liaison de départ, il n'y a pas de voisin. C'est la 
 
 ## 6. La carte d'un composant sans tokens (P-d)
 
-Aujourd'hui, la carte dit « n'a pas de tokens. Ses couleurs sont en dur » dès qu'aucune collection n'a le rôle `components`. Dans un fichier non UCM, la phrase est fausse : les tokens existent dans une collection qu'Architect ne lit pas comme `components`.
-
-`sansTokens` rend désormais la raison et les collections lues.
-
-| Raison | Texte proposé pour la maquette | Bouton |
-|---|---|---|
-| Aucune collection n'a le rôle `components` (fichier non UCM, étape 1 non remplie) | « Architect a cherché dans 4 collections : Theme, Layout, Primitives, Brand. Aucune n'est désignée pour les composants. » | « Désigner la collection », qui ouvre la Configuration |
-| La collection `components` existe et ne porte aucun token de ce composant | « La collection Components ne porte aucun token Button. » | Préparer, comme aujourd'hui |
-| La collection désignée a disparu ou changé de clé | « La collection désignée pour les composants n'existe plus dans ce fichier. » | « Désigner la collection » |
-
-Le bouton n'écrit rien. La carte garde sa forme actuelle (`creerLaCarteSansTokens`, `packages/plugin-architect/src/ui/ignores/index.ts`). Les textes définitifs passent par la skill `rediger-diagnostics-ucm`.
+P-d part dans l'étape 5 du plan (P31b). Sa conception se lit dans cette note au commit d5850931.
 
 ## 7. L'étape 1 en agnostique
 
-Décisions Q6 et Q8 de la recherche : Architect prend un mode agnostique, relie les tokens existants et n'en crée aucun.
+Le réglage de la collection et du dossier des composants part dans l'étape 5 du plan (P31b), avec la case 8.5 de P22, qui l'attend. Sa conception se lit dans cette note au commit d5850931.
 
-Dans un fichier non UCM, `collectionsDeReference` (`packages/kit/src/controles/catalogue.ts`) ne donne aucun rôle. Le designer désigne donc une fois où sont les tokens de ses composants. Le réglage vit dans la Configuration, sous l'interrupteur « Ce fichier suit l'architecture UCM ». Il compte deux listes, lues dans le fichier et dans la library choisie : la collection, puis le dossier. Le titre proposé est « Où sont les tokens de vos composants ? ». Rien n'est présélectionné. Une suggestion paraît seulement quand une collection et un seul de ses dossiers s'appellent `components`, à la casse près, et elle demande un clic.
+## 8. Les emplacements des pièces (lot A)
 
-| Élément | Changement | Fichier |
-|---|---|---|
-| Donnée rangée | Une clé de plus dans `CLES_D_ARCHITECT`, au nœud racine, comme la library choisie : clé de la collection, chemin du dossier, nom lu pour l'affichage. | `packages/kit/src/referentiel/produits.ts`, `packages/plugin-architect/src/ecriture/configuration.ts` |
-| Forme et version | Une version, jugée dans l'ordre format, version, champs. Le kit change de version. | `packages/kit/src/protocoles/donnee.ts` |
-| Message et sandbox | Un message de Configuration de plus. | `packages/plugin-architect/src/messages/configuration.ts`, `packages/plugin-architect/src/sandbox/configuration.ts` |
-| Rôle `components` | La collection désignée reçoit le rôle, et le catalogue ne garde que les variables du dossier désigné. | `collectionsDeReference`, `catalogueDuFichier` (`packages/plugin-architect/src/catalogue.ts`) |
-| Refus de `hors-ucm` | La liaison et les corrections n'arrêtent plus un fichier qui a rempli l'étape 1. La création de variables reste refusée. | `packages/plugin-architect/src/sandbox/preparation.ts`, `packages/plugin-architect/src/ecriture/liaisons.ts` |
-| Onglet Analyse | Rouvert dans un fichier non déclaré, avec les seuls contrôles qui ne lisent pas la nomenclature : liaisons, contraste résolu, accessibilité. | `packages/plugin-architect/src/ui/vues/horsUcm.ts` |
+### Lecture
 
-Architect ne choisit jamais une autre collection à la place du designer. La case 8.5 de P22 (constats de pièces dans un fichier libre) attend ce réglage.
+Un même index des emplacements de l'hôte, de ses instances et des wrappers propres à l'hôte sert la Préparation, les mesures de taille, l'appariement et le retour de préparation (W6). Aujourd'hui, chacun de ces quatre lecteurs ne parcourt que les layers du variant.
 
-En agnostique, la Préparation ne crée rien. Les sections 2 à 4 servent donc la liaison aux tokens existants, et une couleur sans token reste « à relier », avec le nombre de tokens qui manquent dans la collection désignée.
+- L'inventaire des emplacements peints est distinct de la sélection de C49 (`dansInstances`, faite pour le contraste des textes et des icônes) : un fond de pièce sans texte ni icône y entre (W2).
+- La liste ne filtre pas sur « changé au maître », qui ne sert qu'au constat C88 (Z1). Sur le Button en dur, ce filtre cache 108 des 270 emplacements.
+- La cible d'un emplacement interne prend les valeurs que l'occurrence cite (`instanceDe.valeurs`) pour les axes de la pièce, et celles du variant hôte pour les autres. Une cible qui n'en découle pas devient une question (W3, F9).
+- La Préparation relève la hauteur et la largeur fixes d'un cadre (R2).
+- Les instances non lues au plafond s'affichent, et la préparation ne se dit pas complète (W4).
 
-## 8. Où s'écrit la liaison d'une pièce
+### Écriture
 
-La case 0.15 de P22 (D8, F32) attend cette réponse, et la case 8.4 en dépend. Proposition : la liaison d'un emplacement de pièce s'écrit toujours dans l'instance, par une surcharge, jamais dans le maître de la pièce.
+Le mainteneur a tranché (Q-M) : la règle dépend de la sorte de pièce. D8 de P22 se clôt sur elle (case 0.15).
 
-- Le maître d'une pièce peut servir plusieurs hôtes. Un token du Button posé dans le maître changerait les autres hôtes.
-- Un layer ne se lie qu'aux tokens de son composant. Le maître de la pièce porterait un token du Button.
-- Une écriture dans l'instance reste dans les variants du composant ouvert, et un seul point d'annulation défait le lot.
-- Le designer procède ainsi : 612 des 764 liaisons du Button relié sont posées dans des instances.
+- Une pièce neutre, comme Icon, reçoit sa couleur en surcharge dans l'instance que le composant pose. Son maître ne change pas.
+- Une pièce à couleur propre, comme le label d'un Input, garde ses propres tokens dans son maître. Le composé ne la surcharge pas.
+- Un wrapper de taille reçoit une écriture dans son maître seulement s'il est déclaré propre à l'hôte. Sinon, la Préparation pose une question (W1) : un wrapper partagé recevrait dans son maître les tokens du premier composant préparé. La taille va dans un wrapper quand l'hôte a déjà beaucoup de variantes (décision Q-L).
 
-Le dépôt n'a jamais écrit une liaison sur un layer d'instance. Le lot vérifie que `packages/plugin-architect/src/ecriture/liaisons.ts` écrit sur le layer que la surcharge vise, et le test rejoue Appliquer jusqu'à `src/ecriture`. C'est la question Q27.
+La case 3.1 écrit comment la Préparation reconnaît la sorte d'une pièce ; un cas qu'elle ne range pas devient une question.
+
+Le dépôt n'a jamais écrit une liaison sur un layer d'instance. Le lot vérifie que `packages/plugin-architect/src/ecriture/liaisons.ts` écrit sur le layer que la surcharge vise, et le test rejoue Appliquer jusqu'à `src/ecriture`. Après Appliquer, la liste attendue des emplacements reliés se compare au relevé suivant, et une liaison disparue se signale (W5) : Figma retire une surcharge à la réinitialisation, et l'échange d'instance ne garde les surcharges que selon ses propres règles.
 
 ## 9. Le critère de fin
 
-Le script de mesure de la recherche (`_local/recettes/mesure-dur.ts`), sur la capture du Button dessiné en dur, sert de critère.
+La capture du Button dessiné en dur (`_local/recettes/mesure-dur.ts`) et des doubles inventés servent de critère. Chacun porte une liste attendue des emplacements et de leurs cibles par clé, avec les partages de tokens permis (X12).
 
-- Aucune des 360 couleurs ne reste invisible, et les 270 couleurs d'instance reçoivent une ligne.
+- Zéro liaison fausse et zéro emplacement invisible : les 360 couleurs ont une ligne, dont les 270 d'instance.
 - Aucun anneau ne vise `border`, et aucune couleur de Focus ne reste en dur faute de règle.
 - Le thème en `Primary/Solid/default` donne les mêmes cibles qu'un thème en minuscules.
 - Une même mesure prend un seul nom de variable sur tout le jeu.
-- Le nombre de variables proposées se rapproche des 192 du designer (62 aujourd'hui). Le chiffre se mesure au lot.
+- Les doubles couvrent plusieurs tailles, deux marques, un alias absent dans un mode et un maître partagé entre deux composants.
+
+Le nombre de variables proposées reste une mesure : 62 aujourd'hui contre 192 chez le designer, et chaque écart se justifie. Le script lit le premier mode d'un alias et fabrique les imports : il ne prouve ni les autres marques ni l'écriture, que la recette de la case 3.3 essaie.
 
 ## 10. Questions
 
@@ -128,4 +127,5 @@ Ces questions entrent dans la section « Questions au mainteneur » de la [reche
 |---|---|---|---|
 | Q25 | Le fond de Focus et l'anneau prennent-ils la cible d'`ETAT_DU_FOND` sans question ? | 3 | Oui : la règle est écrite dans le kit et donne un seul candidat. |
 | Q26 | Dans un fichier non UCM sans aucune liaison, Architect lit-il les valeurs d'axe dans le chemin des tokens du composant ? | 5 | Oui, avec une seule règle : le token dont chaque segment, hors le rôle, vaut une valeur d'axe du variant, sans casse. Un seul candidat donne une ligne non cochée ; sinon une question. |
-| Q27 | La liaison d'une pièce s'écrit-elle toujours dans l'instance (D8, F32) ? | 8 | Oui. L'écriture dans le maître reste au designer, dans le fichier de la pièce. |
+
+Q27, l'écriture de la liaison d'une pièce, est tranchée par la décision Q-M (section 8).

@@ -27,7 +27,9 @@ Mesures locales, qui portent des noms du client et restent hors du dépôt. `_lo
 
 Le plugin jetable de l'essai P2 est dans `_local/recreation-composants/dupliquer-variantes/`, avec son mode d'emploi dans `LISEZMOI.txt`.
 
-Le chrono du pilote (essais P2 à P4) se note dans le registre de P30 quand il existera, et dans `_local/recreation-composants/chronos.md` d'ici là.
+Les rapports des six tours de critique croisée de P30 et de P31, leurs mesures et la proposition consolidée (`PROPOSITION-TOUR-5.md`) sont dans `_local/recreation-composants/critiques/`.
+
+Le chrono du pilote (essais P2, E1, E2, E4 et E5, case 6.2 de P30) se note en dix postes dans le registre de P30 quand il existera, et dans `_local/recreation-composants/chronos.md` d'ici là.
 
 ## 1. Ce qui change
 
@@ -67,7 +69,7 @@ Deux mesures manquent pour affiner l'ordre : les props et valeurs réellement em
 
 ## 3. L'outillage retenu
 
-1. Les gains de précision de « Relier le composant », sans maquette (décision Q7) : P-a à P-e, la question par case Variant × State dans la liste de la Préparation, la règle `ring`, la recherche du thème sans casse, et l'écriture d'une liaison dans une surcharge d'instance (cases 8.3 et 8.4 de P22).
+1. Les gains de précision de « Relier le composant », sans nouvel écran (décisions Q7 et Q-A) : les lots A à C de P31, soit les emplacements internes et leur écriture, la sûreté des cibles avec la règle `ring` et le thème sans casse, et la question par case dans la liste de la Préparation. P-b comme proposition, P-d et le mode agnostique viennent après la première vague (P31b).
 2. Un plugin jetable dans `_local/` clone la variante dessinée en dur sur chaque combinaison retenue et la nomme, sans rien lier. Il se supprime à la fin du chantier, comme le veut la décision « Outillage » de P30.
 3. La Préparation actuelle crée les variables et lie, avec les règles du kit réparées au geste 1.
 4. Avant la première publication d'un composant, refaire son jeu revient à le supprimer et à recloner. Aucune instance n'existe encore hors du fichier.
@@ -76,14 +78,18 @@ La description du composant s'écrit à la main pour le pilote. Le script qui la
 
 ## 4. Les essais, dans l'ordre
 
+La conception pèse environ un tiers du temps d'un composant, et la liaison environ 12 % une fois les lots de P31 livrés, sur une vague de 30 composants. Ces parts sont des estimations sans mesure : `_local/recreation-composants/chronos.md` n'a encore aucune ligne.
+
 | Essai | Coût | Critère | Décision |
 |---|---|---|---|
 | P1. Valider la priorité | mainteneur 1 à 2 h | Il corrige la portée et le rôle dans `PRIORITE.md`, marque chaque composant de la traîne « reporté », « fusionné avec » ou « à l'application », et chaque page Figma sans composant « hors périmètre » ou « candidate ». | Le périmètre et l'ordre de la première vague sont fixés. |
-| P2. Plugin jetable sur Button et Input | agent une demi-journée, mainteneur 1 h | Après le geste 1, le mainteneur dessine une variante en dur, clone, prépare et lie. Il chronomètre la duplication et le nommage, part (b), à part du reste. | Si la part (b) dépasse 4,5 h par composant lourd, la construction dans Architect revient en question. Sinon, elle se ferme. |
-| P3. Copier une variante de la library actuelle | mainteneur 30 min | Sur Button : copier une variante, la remettre aux décisions du cahier, chronométrer contre un dessin de zéro. | Réussite : la copie devient le départ du modèle pour les composants du cœur qui ont une page Figma. |
-| P4. Importer une story | agent 1 h, mainteneur 30 min | Une story importée en mode local donne un modèle que le designer corrige en moins de la moitié du temps d'un dessin, sans vecteur d'icône. | Réussite : départ possible pour les composants à garder au plus près de l'existant. |
+| E1. Plugin jetable sur Tag | mainteneur 20 min | Le plugin clone et nomme les variantes de Tag dans Figma, où il n'a jamais tourné. | Le plugin sert au pilote, ou se corrige avant. |
+| E2. Préparation de Tag aux valeurs de l'échelle | mainteneur 10 min | Tag se dessine aux valeurs de l'échelle, avec une hauteur fixe de cadre. Une liste attendue des dimensions et de leurs liaisons se compare au relevé après Lier et au contrat exporté (R2). | Les échelles de `layout` et de `typography` couvrent le dessin, ou leur manque se voit avant le pilote. |
+| E4. Button depuis le gabarit | mainteneur 30 min | Le Button se dessine depuis le gabarit de sa sorte, avec le poste de la variante modèle chronométré. | Le gabarit sert à chaque composant de sa sorte. |
+| E5. Publication en une visite | mainteneur 10 min | Tag et Button se préparent, puis leurs variables se créent et se publient en une seule visite au fichier des tokens. | La vague publie par lots de 3 à 5 composants. |
+| P2. Plugin jetable sur Button et Input | agent une demi-journée, mainteneur 1 h | Après les lots A à D de P31, le mainteneur dessine une variante en dur, clone, prépare et lie, en chronométrant les dix postes. | La case 4.1 de P31 juge la construction dans Architect sur le gain évitable cumulé des dix postes (X17, W8). |
 
-P3 et P4 sont indépendants de P2. Aucun ne demande de maquette.
+E2 attend la création des variables de `layout` et de `typography` (décision Q-H de P30). L'essai E3 est retiré par la décision Q-L de P31. Les essais P3 et P4 sont retirés : partir de la library actuelle ou du rendu du code ancre le dessin sur l'existant. Aucun essai ne demande de maquette.
 
 ## 5. L'estimation révisée
 
@@ -98,20 +104,17 @@ Les nombres suivent le jeu médian de la critique (section 3.3), qui reste une e
 
 ## 6. Ce que la révision change dans les plans
 
-Ces changements attendent la réponse du mainteneur aux questions Q19 à Q24 de la [recherche de P31](./RECHERCHE-CONSTRUCTION-DES-COMPOSANTS.md) ; aucun plan n'est modifié.
-
-- `PLAN-P31.md` : l'étape 2 ne maquette que la question par case dans la liste de la Préparation. L'étape 3 écrit les lots du geste 1. La vue Construction et la construction des variantes sortent du plan, sauf décision issue de P2.
-- `PLAN-P30.md` : une case de priorité par l'usage précède l'étape 2, avec P1 comme geste du mainteneur. Le relevé des écrans entre dans l'étape 2. La description du pilote s'écrit à la main. Les sous-lots que l'analyse et la critique reportent ou coupent le sont.
+Les plans portent ces changements, avec ceux de la critique croisée : cases 1.4b, 1.5 et 6.0 à 7.1 de [PLAN-P30.md](../Recreation%20des%20composants/PLAN-P30.md), étapes 3 à 5 de [PLAN-P31.md](./PLAN-P31.md).
 
 ## 7. Ce que deviennent les verdicts de l'analyse
 
 | Piste | Verdict de l'analyse | Verdict révisé |
 |---|---|---|
-| M1, vue Construction | retenue | reportée, dépend de P2 |
+| M1, vue Construction | retenue | reportée, case 4.1 de P31 |
 | N2, variantes en instances d'une pièce | à essayer | rejetée pour cette version |
-| Construction dans Architect (voie B) | retenue | reportée, dépend de P2 |
+| Construction dans Architect (voie B) | retenue | reportée, case 4.1 de P31 |
 | A4, mise à jour | rejetée | sans objet tant que la construction est reportée |
 | A1, description tirée du relevé | retenue | à la main pour le pilote, par script au passage en masse |
-| N3, import d'un rendu | rejetée | à essayer (P4) |
-| N6, partir de la library actuelle | rejetée | à essayer comme geste du designer (P3) |
+| N3, import d'un rendu | rejetée | rejetée, essai P4 retiré |
+| N6, partir de la library actuelle | rejetée | rejetée, essai P3 retiré |
 | Prioriser par l'usage | absente | retenue, en tête |

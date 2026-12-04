@@ -17,7 +17,30 @@ Ce plan suit la piste P30 de `docs/notes/Recherches/Evolutions globales/pistes.j
 - [x] 1.3 Vérifier dans les dépôts les points « à vérifier » de la carte (passe 4). (bb910029)
 - [x] 1.4 Écrire les lots d'implémentation des étapes 2, 4, 5 et 8 et leurs cas de test. (45d2fd4b)
 - [ ] 1.4b Réviser les sous-lots d'après la [solution révisée](../Construction%20des%20composants/SOLUTION-REVISEE.md) et la section 5 de l'[analyse des pistes](../Construction%20des%20composants/ANALYSE-DES-PISTES.md) : reporter 2.1g et 2.2b à l'étape 8, 2.3b et 2.6c après le pilote, 4.3b au passage en masse ; couper 2.3c et 2.3d ; écrire la description du pilote à la main. Dépend de : 1.5.
-- [ ] 1.5 (mainteneur). Valider la priorité par l'usage (essai P1 de la solution révisée) : corriger la portée et le rôle dans `_local/recreation-composants/occurrences/PRIORITE.md`, marquer chaque composant de la traîne et chaque page Figma sans composant, et répondre à Q19 à Q21, Q23 et Q24 de la recherche de P31.
+  - Révisions de la critique croisée de P30 et P31, une par ligne, avec l'identifiant de la remarque (rapports dans `_local/recreation-composants/critiques/`) et les décisions du mainteneur de la recherche :
+    - 2.1c compte un `styled` exporté comme composant, résout `& any` et porte l'origine de chaque ligne, v1, v2, antd ou application (V12, V17, V20).
+    - 2.1d lit les fonctions qui rendent un objet de tokens d'Ant Design depuis un état React, les props transitoires et les fonctions de style par appel (O1, V16).
+    - 2.1e ne prépare aucun alias de composant par marque : l'échange de rôle propre à une marque est abandonné, et la v3 rend le même rôle dans les deux marques (Q-F).
+    - 2.1f lit les conditions de rendu JSX et part du relevé de P32 pour les icônes (V5, V15).
+    - 2.1h est coupé (V8).
+    - La fiche est une fiche par composant v3, aux lignes d'origines multiples (O3, V17). Les fiches d'Ant Design et d'application viennent de 2.3a et des usages (O5).
+    - 2.2 rend les usages en tuples résolus avec les défauts, l'absence d'une prop optionnelle et les appels opaques élargis (O2, Y1, V2, V28).
+    - 2.6b chronomètre dix postes, conception et dessin séparés (D2, X17).
+    - 4.2 et 4.3 jouent les interactions réelles par élément, sans `parameters.pseudo` (O1, V9), avec des données qui ouvrent chaque branche (Y1). Ils relèvent les variables CSS, le `fill` SVG, les pseudo-éléments, les `svg` internes et les animations avant la stabilité (chemin B de `CODEX-TOUR-2.md`).
+    - 5.1a et 5.1b se fondent en un lot. Un script pré-remplit les égalités exactes entre la v1, la v2, Ant Design et les frères d'un même dossier ; le mainteneur tranche le reste dans le registre, avec le défaut v3 de chaque axe sur la même ligne (Q-C). L'écart à la valeur du système se mesure après le choix du rôle, sans proposition par distance (O8).
+    - Les valeurs que seul le rendu porte (taille et padding posés par Ant Design, `style` en ligne) ont leur ligne de couverture (V13).
+    - 5.2b range la couverture sous une clé unique (propriétaire, emplacement et champ, rôle ou prop, condition), avec le chemin d'occurrence pour une pièce ou une dépendance, pour les états, les valeurs et les icônes, lignes du code et du rendu comprises (V3, V13, Y4, R1). Elle enregistre la correspondance entre l'emplacement source et le slot cible (R1), porte les défauts (Y2) et traduit `:active` selon la fiche (O19).
+    - 5.3a compare les tuples, les états par propriétaire, les icônes et le token décidé contre la vue du contrat (V14), sur les sorties de l'Exporter épinglé (O17). `coverage.portable: partial` bloque sauf exclusion décidée (Y3, O14), et un séparateur manquant bloque quand le contour extérieur de même rôle reste (R1).
+    - 5.3b se relance à chaque calcul du registre, sans empreinte ni coche (V4, V26).
+    - Le texte passe par les styles de texte Figma tokenisés de la library, sans composant Text, et la mise en page reste en utilitaires de code, hors contrat (Q-E).
+    - Progress et Tooltip ont leur fiche et leur cahier de composants à part, que l'Alert et le Tag posent (Q-J).
+    - 8.1b écrit un fichier de code par composant, à côté du contrat, qui porte l'API sans rendu, les blocs accessibilité, responsive, textes et exports, et les décisions sur les props héritées (O4, O9, V10).
+    - 8.1c fait échouer une pièce non comparée (Y5), exige une assertion par test cité (Y9) et un appel sans props (Y2).
+    - Un outil écrit les règles `@default` décidées, jamais la main (V18 ; Q-K, tranchée par C8).
+    - 8.2a décide le sort d'une prop d'Ant Design héritée une fois par nom de prop, dans la table globale des traductions (V27), avec une exception par composant possible (Q-D).
+    - 8.3 garde les codemods ; leur périmètre se décide en 6.4.
+    - Les graphiques, les motifs de trait et le cadrage d'une image arrivent après la première vague, et leur piste s'écrit avant le passage en masse. L'API des 24 composants qui n'ont que des comptages d'usage se relève avant la reconstruction en masse (`CODEX-TOUR-4.md`).
+- [ ] 1.5 (mainteneur). Valider la priorité par l'usage (essai P1 de la solution révisée) : corriger la portée et le rôle dans `_local/recreation-composants/occurrences/PRIORITE.md`, marquer chaque composant de la traîne et chaque page Figma sans composant, et répondre à Q19 à Q21 et Q23 de la recherche de P31. Q24 tombe avec le retrait de l'essai P3.
 - [x] 1.6 Relever les écrans où chaque composant paraît, par un graphe d'imports depuis les routes des deux applications, et l'ajouter au calcul de la priorité. Script local `occurrences/ecrans.cjs` : la portée de `priorite.cjs` devient mesurée, et `PORTEE_CORRIGEE` la remplace pour un nom.
 
 ## Étape 2. Relevé
@@ -174,7 +197,7 @@ Ce plan suit la piste P30 de `docs/notes/Recherches/Evolutions globales/pistes.j
 
 ## Étape 3. Marques
 
-- [ ] 3.1 (mainteneur, attend 1.2). Poser les marques actives dans intencial-library, en trois gestes : UCM Palettes calcule et écrit les primitives de chaque marque, seul périmètre que `CONCEPT.md` lui donne ; Architect pose les alias de `brands` ; le mainteneur valide l'écart de rendu de chaque marque (M3 de la carte). Dépend de la réponse à M8 (P28 contre P30).
+- [ ] 3.1 (mainteneur, attend 1.2). Poser les marques actives dans intencial-library, en trois gestes : UCM Palettes calcule et écrit les primitives de chaque marque, seul périmètre que `CONCEPT.md` lui donne ; Architect pose les alias de `brands` ; le mainteneur valide l'écart de rendu de chaque marque sur une planche (M3 de la carte, Q-I). Le fichier de P30 lie le thème écrit par le kit (M8, Q-G).
 
 ## Étape 4. Banc de rendu
 
@@ -323,17 +346,23 @@ Ce plan suit la piste P30 de `docs/notes/Recherches/Evolutions globales/pistes.j
 ## Étape 6. Pilote
 
 - [x] 6.0a Plugin jetable de duplication dans `_local/` : il clone la variante dessinée en dur sur chaque combinaison retenue et la nomme, sans rien lier. Plugin local `_local/recreation-composants/dupliquer-variantes/`, 13 tests de sa logique ; jamais lancé dans Figma.
-- [ ] 6.0b (attend P31, mainteneur). Essai P2 de la solution révisée : sur Button et Input, dupliquer par le plugin jetable, préparer et lier par Architect après les gains de précision de P31, en chronométrant la duplication et le nommage à part. Le chrono décide la case 4.1 de P31. L'essai attend, dans l'ordre, P31 1.3 et 2.2, la décision 0.15 de P22, les lots de liaison de P31 avec l'écriture dans l'instance (P22 8.4), puis leur recette minimale dans Figma. Dépend de : 6.0a.
-- [ ] 6.0c (mainteneur). Essai P3 : copier une variante du Button de la library Figma actuelle comme départ du modèle, et chronométrer contre un dessin de zéro.
-- [ ] 6.0d (mainteneur). Essai P4 : importer une story du Button en mode local comme départ du modèle, que le mainteneur corrige en chronométrant (réponse à Q17 de la recherche de P31). L'import demande le Storybook de la v2 (4.1c) et la réponse à Q52 (abonnement de story.to.design). Dépend de : 4.1.
-- [ ] 6.1 (mainteneur). Valider le cahier de Tag, Button et Alert. Dépend de : 5.2, 3.1.
-- [ ] 6.2 (mainteneur). Reconcevoir Tag, Button et Alert dans Figma et les exporter dans intencial-library ; chronométrer la part répétitive du travail sur le Button (Q50). Les icônes viennent de P32, et la liaison de P31 s'essaie sur le Button. Q62 se tranche avant le dessin du menu du Button : les parties de la primitive retenue fixent la structure d'un composant à calque. L'export attend la forme du mode Composant que P23 fixe pour l'Exporter, ou une version épinglée de l'Exporter. Dépend de : 6.1.
+- [ ] 6.0b (attend P31, mainteneur). Essai P2 de la solution révisée : sur Button et Input, dupliquer par le plugin jetable, préparer et lier par Architect après les lots A à D de P31, en chronométrant les dix postes. Le chrono décide la case 4.1 de P31. L'essai attend, dans l'ordre, la case 1.3 de P31, ses lots A à D, dont l'écriture dans l'instance (case 8.4 de P22), puis leur recette minimale dans Figma. Dépend de : 6.0a.
+- [ ] 6.0e Préparer la planche HTML du système dans `_local/recreation-composants/`, aux tokens du kit (feuille de `ucm tokens css`) : Button, Input, Select, Tag et Checkbox côte à côte dans leurs tailles, leurs états, leurs styles et les deux marques, avec deux ou trois options par décision encore ouverte (D13, D20). Le kit tranche déjà la grille de 4, les rayons, les 15 styles de texte, les dossiers du thème, l'anneau de 2 + 2 px et les contrastes C49 à C53. Agent.
+- [ ] 6.0f (mainteneur). Prendre les décisions de système sur la planche, dix au plus, et les écrire dans `_local/recreation-composants/SYSTEME.md` (section A.2 de `_local/recreation-composants/critiques/PROPOSITION-TOUR-5.md`). Le fichier tient aussi la table des dossiers par style et par état, d'où le mainteneur répond aux questions de la Préparation, l'axe de sélection croisé avec l'état (F2) et la table globale des traductions de props (V27, Q-D). Dépend de : 6.0e.
+- [ ] 6.0g (mainteneur). Créer à la main, avant tout dessin, les variables de `layout` et de `typography` du kit et les styles de texte tokenisés dans le fichier des tokens, en 45 minutes environ (Q-H, Q-E, M7 de la carte).
+- [ ] 6.0h (mainteneur). Dessiner un gabarit Figma par sorte de composant : ossature de layers, nommage, cadre `Ring` de l'hôte plutôt qu'une pièce (D6), icônes en instances d'Icon, et taille dans un wrapper propre à l'hôte quand l'hôte a déjà beaucoup de variantes (Q-L). L'essai E3 est retiré par Q-L. Dépend de : 6.0f, 6.0g.
+- [ ] 6.0i (mainteneur). Essai E1 : lancer le plugin jetable de 6.0a sur Tag, 20 minutes. Dépend de : 6.0a.
+- [ ] 6.0j (mainteneur). Essai E2 : dessiner Tag aux valeurs de l'échelle, avec une hauteur fixe de cadre, lancer la Préparation, puis comparer une liste attendue des dimensions et de leurs liaisons au relevé après Lier et au contrat exporté, 10 minutes (R2). Tant que le lot A de P31 ne relève pas la hauteur fixe, sa liaison se compte comme un geste à la main. Dépend de : 6.0g.
+- [ ] 6.0k (mainteneur). Essai E4 : dessiner le Button depuis le gabarit, en chronométrant le poste de la variante modèle, 30 minutes. Dépend de : 6.0h.
+- [ ] 6.0l (mainteneur). Essai E5 : préparer Tag et Button, puis créer leurs variables et publier en une seule visite au fichier des tokens, 10 minutes (D14). Dépend de : 6.0j, 6.0k.
+- [ ] 6.1 (mainteneur). Valider le cahier de Progress, Tooltip, Tag, Button et Alert. Dépend de : 5.2, 3.1, 6.0f, 6.0h.
+- [ ] 6.2 (mainteneur). Reconcevoir dans Figma, des pièces vers les composés, Progress et Tooltip, dessinés comme composants à part (Q-J), puis Tag, Button et Alert, qui les posent, et les exporter dans intencial-library. Chronométrer chaque composant en dix postes, conception et dessin séparés, dans `_local/recreation-composants/chronos.md` (Q50, D2, X17). Après chaque lot de créations ou de changements d'alias, l'action « Exporter les tokens » livre `tokens.json` au dépôt avant le contrôle 5.3 et la reconstruction, et `ucm check` vérifie les références des contrats (R3). Les icônes viennent de P32, et la liaison de P31 s'essaie sur le Button. Q62 se tranche avant le dessin du menu du Button : les parties de la primitive retenue fixent la structure d'un composant à calque. L'export attend la forme du mode Composant que P23 fixe pour l'Exporter, ou une version épinglée de l'Exporter. Dépend de : 6.1, 6.0i, 6.0j, 6.0k, 6.0l.
 - [ ] 6.3 Passer le contrôle de couverture sur les trois contrats, corriger la méthode, et décider la déclinaison par script (Q30). Dépend de : 6.2, 5.3.
 - [ ] 6.4 Rejouer la critique de la carte (passes 3 et 5) et réviser le plan avant le passage en masse. Dépend de : 6.3.
 
 ## Étape 7. Passage en masse
 
-- [ ] 7.1 (attend P22). Relever, cahier, reconcevoir, exporter et contrôler chaque composant retenu, dans l'ordre du graphe de composition.
+- [ ] 7.1 (attend P22). Relever, cahier, reconcevoir, exporter et contrôler chaque composant retenu, dans l'ordre du graphe de composition : les pièces et les dépendances avant les composés qui les posent (D8). Les variables se créent et se publient par lots de 3 à 5 composants, et chaque lot finit par l'export des tokens (D14, R3).
 
 ## Étape 8. Code et migration
 
@@ -416,3 +445,4 @@ Ce plan suit la piste P30 de `docs/notes/Recherches/Evolutions globales/pistes.j
   - Commandes : C avec `tests/recreationListeAppels.test.ts`.
   - Fin : les dix cas passent.
   - Dépend de : 2.2, 8.3, Q64. Agent : `implementeur`.
+- [ ] 8.5 Relecture du code v3 de chaque composant par les développeurs, dans la demande de fusion d'intencial-library de la case 8.1 (O16, V29). Dépend de : 8.1.
