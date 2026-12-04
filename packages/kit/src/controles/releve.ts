@@ -66,6 +66,11 @@ export interface PeintureDInstance {
   indice: number;
   posee: PeintureEtLiaison;
   attendue: PeintureEtLiaison | null;
+  /**
+   * Vrai quand l'emplacement garde la peinture du maître : `etatDeLaPeintureDInstance` le dit `inchangee`. Absent : l'emplacement est changé.
+   * Seul C92 lit les emplacements inchangés, et seulement ceux d'une icône certaine.
+   */
+  inchangee?: true;
 }
 
 export interface LayerLu {

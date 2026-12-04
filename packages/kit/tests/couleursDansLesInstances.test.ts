@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  constatsDesCouleursDInstance, peintureDInstanceChangee,
+  constatsDesCouleursDInstance, etatDeLaPeintureDInstance, peintureDInstanceChangee,
   type LayerLu, type LiaisonLue, type PeintureDInstance, type PeintureLue, type ReleveDeComposant, type VariantLu,
 } from '../src/controles/index.js';
 
@@ -135,4 +135,95 @@ test('8.3 : deux instances et deux variants de même couleur gardent chacun leur
 test('F17 : sans dossier désigné, aucun constat ; un relevé sans la lecture ne donne rien', () => {
   assert.deepEqual(constatsDesCouleursDInstance(releve({ piece: [layer('signe', [entree()])] }), undefined), []);
   assert.deepEqual(constatsDesCouleursDInstance(releve({ piece: [layer('signe', [])] }), 'components'), []);
+});
+
+// P38, 2.1 : une icône certaine prend un token de l'hôte même quand elle ne change rien (règle Q-M) ; sinon C92.
+const duBalise = liaison('balise', 'components', 'Balise-action/color/foreground');
+
+function releveDe(hote: string, dans: { hote?: LayerLu[]; piece?: LayerLu[] }): ReleveDeComposant {
+  const base = releve(dans);
+  return { ...base, jeu: { ...base.jeu, nom: hote } };
+}
+
+const inchangee = (posee: PeintureDInstance['posee'] = { peinture: gris, liaison: duMaitre }): PeintureDInstance =>
+  entree({ posee, attendue: { peinture: gris, liaison: duMaitre }, inchangee: true });
+
+const icone = (peintures: PeintureDInstance[]): LayerLu => layer('icone', peintures);
+const pastille = (peintures: PeintureDInstance[]): LayerLu =>
+  layer('pastille', peintures, { instanceDe: { cle: 'pastille', nom: 'Pastille', distante: false, pilotee: null } });
+
+test('P38 2.1 : une icône inchangée liée au token de son maître reçoit un C92 qui nomme l’instance, le calque et le token', () => {
+  const constats = constatsDesCouleursDInstance(releveDe('BaliseAction', { hote: [icone([inchangee()])] }), 'components');
+  assert.equal(constats.length, 1);
+  const [constat] = constats;
+  assert.equal(constat.code, 'C92');
+  assert.equal(constat.id, 'C92:v0:icone:I1;signe;trace:fills:0');
+  assert.equal(constat.famille, 'liaisons');
+  assert.equal(constat.type, 'corriger');
+  assert.deepEqual(constat.variants, ['v0']);
+  assert.deepEqual(constat.layers, ['icone']);
+  assert.deepEqual(constat.faits, {
+    hote: 'BaliseAction', variante: 'Format=v0', instance: 'Signe icone', composant: 'Icon', calque: 'Trace', champ: 'fills', indice: 0,
+    origine: 'autre-composant', token: 'components.icon.color.icon',
+  });
+});
+
+test('P38 2.1 : une icône inchangée liée à un token de l’hôte ne reçoit rien', () => {
+  assert.deepEqual(constatsDesCouleursDInstance(releveDe('BaliseAction', { hote: [icone([inchangee({ peinture: gris, liaison: duBalise })])] }), 'components'), []);
+});
+
+test('P38 2.1 : une icône inchangée sans liaison reçoit un C92 d’origine en-dur, sans token', () => {
+  const emplacement = entree({ posee: { peinture: gris, liaison: null }, attendue: { peinture: gris, liaison: null }, inchangee: true });
+  const [constat] = constatsDesCouleursDInstance(releveDe('BaliseAction', { hote: [icone([emplacement])] }), 'components');
+  assert.equal(constat.code, 'C92');
+  assert.equal(constat.faits.origine, 'en-dur');
+  assert.equal(constat.faits.token, undefined);
+});
+
+test('P38 2.1 : l’instance inchangée d’un composant qui n’est pas une icône ne reçoit rien', () => {
+  assert.deepEqual(constatsDesCouleursDInstance(releveDe('BaliseAction', { hote: [pastille([inchangee()])] }), 'components'), []);
+});
+
+test('P38 2.1 : le maître d’Icon analysé seul ne reçoit rien : son token est celui de l’hôte', () => {
+  assert.deepEqual(constatsDesCouleursDInstance(releveDe('Icon', { hote: [icone([inchangee()])] }), 'components'), []);
+});
+
+test('P38 2.1 : un emplacement changé donne C88 et jamais C92', () => {
+  const constats = constatsDesCouleursDInstance(releveDe('BaliseAction', { hote: [icone([entree()])] }), 'components');
+  assert.deepEqual(constats.map(({ code }) => code), ['C88']);
+});
+
+test('P38 2.1 : sans dossier désigné, aucun C92', () => {
+  assert.deepEqual(constatsDesCouleursDInstance(releveDe('BaliseAction', { hote: [icone([inchangee()])] }), undefined), []);
+});
+
+test('P38 2.1 : une icône d’une pièce reçoit un C92 sans variant', () => {
+  const [constat] = constatsDesCouleursDInstance(releveDe('BaliseAction', { piece: [icone([inchangee()])] }), 'components');
+  assert.equal(constat.code, 'C92');
+  assert.deepEqual(constat.variants, []);
+  assert.equal(constat.faits.piece, '.Cellule');
+});
+
+test('P38 2.1 : l’état d’un emplacement est changee, inchangee ou inconnue', () => {
+  assert.equal(etatDeLaPeintureDInstance({ peinture: gris, liaison: null }, { peinture: gris, liaison: duMaitre }), 'changee');
+  assert.equal(etatDeLaPeintureDInstance({ peinture: gris, liaison: duMaitre }, { peinture: rouge, liaison: duMaitre }), 'inchangee');
+  assert.equal(etatDeLaPeintureDInstance({ peinture: gris, liaison: { ...duMaitre, illisible: true } }, { peinture: gris, liaison: duMaitre }), 'inconnue');
+  assert.equal(etatDeLaPeintureDInstance({ peinture: { ...gris, visible: false }, liaison: null }, null), 'inconnue');
+});
+
+// Glyphe échangé : le maître du nouveau composant est peint en noir libre, l'emplacement est donc `changee` pour une liaison oubliée.
+test('P38 2.1 : une icône au glyphe échangé dont le tracé garde le token de son composant reçoit C92, jamais C88', () => {
+  const emplacement = entree({ posee: { peinture: gris, liaison: duMaitre }, attendue: { peinture: { ...gris, couleur: { r: 0, g: 0, b: 0, a: 1 } }, liaison: null } });
+  assert.equal(peintureDInstanceChangee(emplacement.posee, emplacement.attendue), true);
+  const constats = constatsDesCouleursDInstance(releveDe('BaliseAction', { hote: [icone([emplacement])] }), 'components');
+  assert.deepEqual(constats.map(({ code }) => code), ['C92']);
+  assert.equal(constats[0].faits.token, 'components.icon.color.icon');
+});
+
+test('P38 2.1 : le même tracé lié au token d’un autre composant reste un C88', () => {
+  const dUnePastille = liaison('pastille', 'components', 'Pastille/color/foreground');
+  const emplacement = entree({ posee: { peinture: gris, liaison: dUnePastille }, attendue: { peinture: gris, liaison: null } });
+  const constats = constatsDesCouleursDInstance(releveDe('BaliseAction', { hote: [icone([emplacement])] }), 'components');
+  assert.deepEqual(constats.map(({ code }) => code), ['C88']);
+  assert.equal(constats[0].faits.origine, 'autre-composant');
 });
