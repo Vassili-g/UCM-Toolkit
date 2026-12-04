@@ -6,7 +6,7 @@ Ce plan suit la piste P38 de `docs/notes/Recherches/Evolutions globales/pistes.j
 
 - Les tests emploient des composants inventés (`BaliseAction`, `Pastille`).
 - Chaque lot de code commence par ses tests rouges, et en donne le nombre avant le code.
-- Le lot 2.1 change le contenu publiable du kit : il monte le chiffre du bas de sa version, avec `packages/kit/CHANGELOG.md`, les pins de la CLI et de l'adaptateur et les tests de la racine. La publication attend la case 4.3.
+- Le lot 2.1 change le contenu publiable du kit : il monte le chiffre du bas de sa version, avec `packages/kit/CHANGELOG.md`, les pins de la CLI et de l'adaptateur et les tests de la racine. La publication attend la case 4.3, commune avec P37, P39 et P40.
 - P37 modifie en même temps `packages/kit/src/controles/releve.ts`, `packages/kit/src/controles/codes.ts`, `packages/plugin-architect/src/releveDuComposant.ts` et la version du kit. Un lot qui touche ces fichiers commence par `git status` et attend que P37 ait commité les siens. Les commits se font par chemins explicites.
 - Le renommage de `Icon/Color/inherit` en `Icon/Color/icon` dans Figma reste au mainteneur, hors du plan.
 
@@ -23,19 +23,19 @@ Ce plan suit la piste P38 de `docs/notes/Recherches/Evolutions globales/pistes.j
 
 ## Étape 3. Architect
 
-- [ ] 3.1 Lot 2, relevé des peintures inchangées des icônes. Agent : `implementeur`. Dépend de : 2.1.
+- [x] 3.1 Lot 2, relevé des peintures inchangées des icônes. Agent : `implementeur`. Dépend de : 2.1. (c1d77390)
   - Objectif : `peinturesDeLInstance` (`packages/plugin-architect/src/peinturesDesInstances.ts`) reçoit une option qui garde aussi les emplacements inchangés, marqués `inchangee`, selon la fonction d'état du kit. `lireLeLayer` (`packages/plugin-architect/src/releveDuComposant.ts`) passe l'option quand `estUneIconeCertaine(layer)` est vrai, après avoir posé `layer.instanceDe`. Aucune règle de comparaison ne s'écrit dans Architect. Le gabarit de `packages/plugin-architect/src/sandbox/projectionsDesControles.ts` couvre le nouveau champ. `analyse.ts` joint les C92 aux contrôles, comme les C88 (`packages/plugin-architect/src/couleursDesPieces.ts`).
   - Tests : (1) une instance d'icône dont le tracé reste à la couleur du maître garde l'emplacement `inchangee` ; (2) une instance d'un composant qui n'est pas une icône ne garde que les emplacements changés ; (3) le budget de paires ne change pas entre les deux cas ; (4) une analyse de bout en bout d'un hôte inventé rend le C92 (`tests/analyse.test.ts`) ; (5) une capture ancienne sans `inchangee` se charge et ne rend aucun C92.
   - Fin : `npm run test:paquet -- architect`, `npm run typecheck`.
-- [ ] 3.2 Lot 3, texte et sélection du constat. Conversation principale, skill `rediger-diagnostics-ucm`. Dépend de : 3.1.
+- [x] 3.2 Lot 3, texte et sélection du constat. Conversation principale, skill `rediger-diagnostics-ucm`. Dépend de : 3.1. (c1d77390)
   - Objectif : la phrase et le statut de C92 dans `packages/plugin-architect/src/ui/textes/ignores.ts`, et la sélection du calque dans `packages/plugin-architect/src/ui/ignores/modele.ts`, sur le modèle de C88. La phrase dit le fait (l'icône garde la couleur de son composant), le statut le geste (la relier à un token de l'hôte).
   - Tests : (1) le texte de C92 nomme l'instance, le variant et le token du maître ; (2) le bouton de sélection vise le calque peint.
   - Fin : `npm run test:paquet -- architect`, `node scripts/controle-style.mjs` sur les textes.
 
 ## Étape 4. Clôture
 
-- [ ] 4.1 Documents. Conversation principale. Dépend de : 3.2.
+- [x] 4.1 Documents. Conversation principale. Dépend de : 3.2. (c1d77390)
   - `packages/plugin-architect/invariants/explorateur.md` : le relevé garde les peintures inchangées des icônes, et le kit les juge par C92. `packages/plugin-architect/SPEC.md` et les cartes des deux paquets suivent. Puis `npm run agents:diff`.
-- [ ] 4.2 Vérification complète par un `verificateur` : `npm test`, `npm run typecheck`, `npm run build`. Puis `npm run build:plugin -- architect`. Dépend de : 4.1.
-- [ ] 4.3 Publication de `@ucm-kit/core`, de la CLI et de l'adaptateur, selon la skill `publier-paquets`. Dépend de : 4.2.
+- [x] 4.2 Vérification complète par un `verificateur` : `npm test`, `npm run typecheck`, `npm run build`. Puis `npm run build:plugin -- architect`. Dépend de : 4.1. Fait le 2026-12-04 sur c1d77390 : `npm run build` et `npm run build:plugin -- architect` passent ; adapter, cli, couleur, exporter, palettes et socle passent ; les échecs restants du kit et d'Architect viennent des lots non commités de P39 (`vocabulaire.ts`) et de P40 (`garanties.ts`, gabarit de `controle-theme`), aucun ne touche C88 ni C92.
+- [ ] 4.3 Publication de `@ucm-kit/core`, de la CLI et de l'adaptateur, selon la skill `publier-paquets`, commune avec P37, P39 et P40 : la dernière de ces pistes dont le code est fini publie pour toutes, depuis un arbre sans modification non commitée dans les paquets. C92 n'est lu que par Architect, qui embarque le kit local à son build : P38 ne publie pas seule. Dépend de : 4.2.
 - [ ] 4.4 (mainteneur) Relancer l'analyse d'un composant qui pose Icon, après le renommage de la variable. Une icône laissée grise reçoit C92 ; une icône recolorée n'en reçoit pas. Dépend de : 4.2.
