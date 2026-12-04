@@ -1,6 +1,6 @@
 /** Porte des faits et des résultats portables des contrôles de composants. */
-export type { ReleveDeComposant, VariantLu, LayerLu, PeintureLue, LiaisonLue, WrapperLu, PeintureDInstance, PeintureEtLiaison } from './releve.js';
-export { calquesDuReleve, lectureManquee, layersVisiblesDuVariant, peintureVisible } from './releve.js';
+export type { CalquesPropres, ReleveDeComposant, VariantLu, LayerLu, PeintureLue, LiaisonLue, WrapperLu, PeintureDInstance, PeintureEtLiaison } from './releve.js';
+export { calquesDuReleve, calquesPropresDuReleve, lectureManquee, layersVisiblesDuVariant, peintureVisible } from './releve.js';
 export type { CatalogueDeReference, CollectionDuCatalogue, CouleurResolue, LibrariesActives, OpaciteDeValeur, ValeurDeMode, VariableDuCatalogue } from './catalogue.js';
 export { cheminComplet, cheminDansLaCollection, cheminDeLaVariable, collectionsDeReference, fractionDeLOpacite, nomDansFigma, variableDuCatalogue, variableParCheminComplet, collectionDuCatalogue } from './catalogue.js';
 export type { Constat, Correction, CreationDeVariable, Question } from './constat.js';
@@ -16,6 +16,7 @@ export { PROFONDEUR_D_ALIAS } from '../emplois/couleur.js';
 export { controlerLaTypographie, controlerLaTypographieParEtapes } from './typographie.js';
 export { axeDePropriete, estUnInterrupteur, nomDAxeEnAnglais, axesDesProprietes, axesDuReleve, axesDuReleveParEtapes, rolesDesProprietes, tokensDuComposant, tokensDuComposantParEtapes, segmentDAxe, controlerNommage, controlerNommageParEtapes, estDuComposant, estUnTokenDuComposantHote, estUnePieceInterne } from './nommage.js';
 export type { AxeDuComposant, TokenDuComposant } from './nommage.js';
+export { controlerLeNommageDesCalques } from './nommageDesCalques.js';
 export { controlerMapping, controlerMappingParEtapes } from './mapping.js';
 export { controlerCouches, controlerCouchesParEtapes } from './couche.js';
 export { clesDesVariablesDeLayoutDesAliasDeComposant, controlerLesAliasDesComposants, remplacantDeLAlias } from './remplacantDAlias.js';

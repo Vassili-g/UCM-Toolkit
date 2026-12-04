@@ -56,7 +56,7 @@ export function nomParDefautDeFigma(nom: string, type: string): boolean {
   });
 }
 
-/** Ce que la lecture d'un dessin demande d'un layer : le relevé (`LayerLu`) le donne. L'auto layout se passe à part, le relevé ne le lit pas. */
+/** Ce que la lecture d'un dessin demande d'un layer : le relevé (`LayerLu`) le donne. L'auto layout se passe à part : `LayerLu.autoLayout` le porte. */
 export interface LayerPourLeDessin {
   readonly id: string;
   readonly type: string;
@@ -67,10 +67,10 @@ export interface LayerPourLeDessin {
 const TRACES = new Set(['VECTOR', 'BOOLEAN_OPERATION', 'STAR', 'POLYGON', 'LINE', 'ELLIPSE']);
 
 /** Un dessin : un groupe, une opération booléenne ou un cadre sans auto layout, dont les descendants visibles sont des tracés ou ces mêmes conteneurs. */
-function estUnDessin(
-  conteneur: LayerPourLeDessin,
-  enfantsDe: ReadonlyMap<string, readonly LayerPourLeDessin[]>,
-  avecAutoLayout: (layer: LayerPourLeDessin) => boolean,
+function estUnDessin<T extends LayerPourLeDessin>(
+  conteneur: T,
+  enfantsDe: ReadonlyMap<string, readonly T[]>,
+  avecAutoLayout: (layer: T) => boolean,
 ): boolean {
   const ouvre = conteneur.type === 'GROUP' || conteneur.type === 'BOOLEAN_OPERATION' || (conteneur.type === 'FRAME' && !avecAutoLayout(conteneur));
   if (!ouvre) return false;
@@ -82,14 +82,14 @@ function estUnDessin(
  * Un tracé (`VECTOR`, `BOOLEAN_OPERATION`, `STAR`, `POLYGON`, `LINE`, `ELLIPSE`) est dans un dessin quand l'un de ses ancêtres en est un.
  * `layers` est le propriétaire entier : l'ancêtre sans parent dans la liste est le calque de l'hôte, exclu. Un `RECTANGLE` n'est jamais un tracé.
  */
-export function estUnTraceDeDessin(
-  layer: LayerPourLeDessin,
-  layers: readonly LayerPourLeDessin[],
-  avecAutoLayout: (layer: LayerPourLeDessin) => boolean,
+export function estUnTraceDeDessin<T extends LayerPourLeDessin>(
+  layer: T,
+  layers: readonly T[],
+  avecAutoLayout: (layer: T) => boolean,
 ): boolean {
   if (!TRACES.has(layer.type)) return false;
   const parId = new Map(layers.map((autre) => [autre.id, autre]));
-  const enfantsDe = new Map<string, LayerPourLeDessin[]>();
+  const enfantsDe = new Map<string, T[]>();
   for (const autre of layers) if (autre.parent !== null) enfantsDe.set(autre.parent, [...(enfantsDe.get(autre.parent) ?? []), autre]);
   const vus = new Set<string>();
   for (let ancetre = layer.parent === null ? undefined : parId.get(layer.parent); ancetre !== undefined && !vus.has(ancetre.id); ancetre = ancetre.parent === null ? undefined : parId.get(ancetre.parent)) {
@@ -98,6 +98,20 @@ export function estUnTraceDeDessin(
     if (estUnDessin(ancetre, enfantsDe, avecAutoLayout)) return true;
   }
   return false;
+}
+
+/**
+ * Un variant dont tous les descendants visibles de la racine sont des tracés, ou des groupes et des cadres sans auto layout qui n'en
+ * contiennent que, est un dessin entier : un composant d'icône. C89 ne juge pas ses tracés, que la racine seule ne couvre pas
+ * (`estUnTraceDeDessin` exclut la racine). `layers` est le variant entier, racine comprise ; sans descendant visible, ce n'est pas un dessin.
+ */
+export function estUnVariantDeDessin<T extends LayerPourLeDessin>(layers: readonly T[], avecAutoLayout: (layer: T) => boolean): boolean {
+  const enfantsDe = new Map<string, T[]>();
+  for (const autre of layers) if (autre.parent !== null) enfantsDe.set(autre.parent, [...(enfantsDe.get(autre.parent) ?? []), autre]);
+  const racine = layers.find((autre) => autre.parent === null);
+  if (racine === undefined) return false;
+  const visibles = (enfantsDe.get(racine.id) ?? []).filter((enfant) => enfant.visible);
+  return layers.some((autre) => autre.visible && TRACES.has(autre.type)) && visibles.every((enfant) => TRACES.has(enfant.type) || estUnDessin(enfant, enfantsDe, avecAutoLayout));
 }
 
 const NOMS_MEMORISES_MAX = 20_000;

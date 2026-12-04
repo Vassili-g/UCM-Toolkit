@@ -59,7 +59,7 @@ export const EXCLUSIONS: Readonly<Record<string, GroupeExclu[]>> = {
     },
     {
       motif: "Fonction de la grammaire des noms ou du kit de règles, appelée par Architect ; la page montre ses constats par les codes.",
-      noms: ["assembler", "calqueDuTag", "categorieDuSegment", "cheminConforme", "cleDeRegleDuTerme", "commencerLexique", "decouperSegment", "detecterLesConventions", "detecterLesQuestions", "detecterParEtapes", "ecritureDuVariant", "estLAxeDEtats", "estUnAnneau", "estUnNomDAnneau", "estUnNomDeSeparateur", "estUnTraceDeDessin", "estUnTraceDeLIcone", "estUneDependance", "estUneIcone", "estUneIconeCertaine", "estUneIconeCertaineParSurcharge", "estUneIconeJugee", "estUneIconeMesuree", "estUneIconeMesureeParSurcharge", "estUneInstanceDIconeCertaine", "motDIconeCertainDansLeNom", "estUneInstanceDIcone", "estUneInstanceVierge", "formeDuChemin", "formeReconnue", "formesReconnues", "indexerVocabulaire", "leNomDuLayerDitLeRole", "libelleDuTerme", "lireLArchitectureDuFichier", "motDIconeDansLeNom", "motsAvecCasse", "natureDuChamp", "naturesDesNoms", "naturesDesNomsParEtapes", "nomCompacte", "normaliserLeLexique", "normaliserLesNoms", "nomParDefautDeFigma", "normaliserParEtapes", "porteLeMarqueur", "porteeDeLaGrammaire", "porteesTouchees", "reconnaitreLeChemin", "roleQueLeLayerDesigne", "segmentDeToken", "sorteDeLImbrique", "termePourCategorie", "termeReconnu", "termeRetenu", "texteDeLArchitectureDuFichier", "validerLeKitDeRegles"],
+      noms: ["assembler", "calqueDuTag", "categorieDuSegment", "cheminConforme", "cleDeRegleDuTerme", "commencerLexique", "decouperSegment", "detecterLesConventions", "detecterLesQuestions", "detecterParEtapes", "ecritureDuVariant", "estLAxeDEtats", "estUnAnneau", "estUnNomDAnneau", "estUnNomDeSeparateur", "estUnTraceDeDessin", "estUnVariantDeDessin", "estUnTraceDeLIcone", "estUneDependance", "estUneIcone", "estUneIconeCertaine", "estUneIconeCertaineParSurcharge", "estUneIconeJugee", "estUneIconeMesuree", "estUneIconeMesureeParSurcharge", "estUneInstanceDIconeCertaine", "motDIconeCertainDansLeNom", "estUneInstanceDIcone", "estUneInstanceVierge", "formeDuChemin", "formeReconnue", "formesReconnues", "indexerVocabulaire", "leNomDuLayerDitLeRole", "libelleDuTerme", "lireLArchitectureDuFichier", "motDIconeDansLeNom", "motsAvecCasse", "natureDuChamp", "naturesDesNoms", "naturesDesNomsParEtapes", "nomCompacte", "normaliserLeLexique", "normaliserLesNoms", "nomParDefautDeFigma", "normaliserParEtapes", "porteLeMarqueur", "porteeDeLaGrammaire", "porteesTouchees", "reconnaitreLeChemin", "roleQueLeLayerDesigne", "segmentDeToken", "sorteDeLImbrique", "termePourCategorie", "termeReconnu", "termeRetenu", "texteDeLArchitectureDuFichier", "validerLeKitDeRegles"],
     },
   ],
   "export ./emplois": [
@@ -79,7 +79,7 @@ export const EXCLUSIONS: Readonly<Record<string, GroupeExclu[]>> = {
   "export ./controles": [
     {
       motif: "Fonction d'un contrôle d'Architect ; la page montre ses constats par leurs codes de constat.",
-      noms: ["controlerCouches", "controlerCouchesParEtapes", "controlerLesAliasDesComposants", "controlerLAccessibilite", "controlerLAccessibiliteParEtapes", "controlerLIntegriteUcm", "corrigerLaQuestionDeLien", "controlerLaStructure", "controlerLaStructureParEtapes", "controlerLaTypographie", "controlerLaTypographieParEtapes", "controlerLeCatalogue", "controlerLeTheme", "controlerLeThemeParEtapes", "controlerLesAliasesManquants", "controlerLesModes", "controlerMapping", "controlerMappingParEtapes", "controlerNommage", "controlerNommageParEtapes", "controlerOublis", "controlerOublisParEtapes"],
+      noms: ["controlerCouches", "controlerLeNommageDesCalques", "controlerCouchesParEtapes", "controlerLesAliasDesComposants", "controlerLAccessibilite", "controlerLAccessibiliteParEtapes", "controlerLIntegriteUcm", "corrigerLaQuestionDeLien", "controlerLaStructure", "controlerLaStructureParEtapes", "controlerLaTypographie", "controlerLaTypographieParEtapes", "controlerLeCatalogue", "controlerLeTheme", "controlerLeThemeParEtapes", "controlerLesAliasesManquants", "controlerLesModes", "controlerMapping", "controlerMappingParEtapes", "controlerNommage", "controlerNommageParEtapes", "controlerOublis", "controlerOublisParEtapes"],
     },
     {
       motif: "Aide de lecture du modèle de composant ou des variables, appelée par les contrôles.",
@@ -87,7 +87,7 @@ export const EXCLUSIONS: Readonly<Record<string, GroupeExclu[]>> = {
     },
     {
       motif: "Aide de lecture des layers du relevé, appelée par le catalogue et la prélecture d'Architect.",
-      noms: ["calquesDuReleve"],
+      noms: ["calquesDuReleve", "calquesPropresDuReleve", "etatDeLaPeintureDInstance"],
     },
     {
       motif: "Jugement des couleurs du maître d'une pièce, appelé par l'analyse d'Architect et par l'Exporter ; la page montre ses constats par leur code C87.",

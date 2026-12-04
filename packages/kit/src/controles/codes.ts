@@ -73,6 +73,7 @@ export const CODES_DES_CONSTATS = [
   { code: 'C86', familles: ['liaisons'], types: ['corriger'], sens: 'Un layer est lié à une variable distante dont la collection n’appartient à aucune library activée dans le fichier.' },
   { code: 'C87', familles: ['liaisons'], types: ['corriger'], sens: 'Une couleur du maître d’une pièce, que chaque occurrence qui la montre ne remplace pas, reste sans token du composant hôte.' },
   { code: 'C88', familles: ['liaisons'], types: ['corriger'], sens: 'Une instance de pièce ou de dépendance porte une couleur que son composant ne lui donne pas : peinte à la main ou liée hors des tokens du composant hôte.' },
+  { code: 'C89', familles: ['export'], types: ['corriger'], sens: 'Un calque propre au composant garde le nom par défaut de Figma, que le contrat publie comme clé.' },
   { code: 'C92', familles: ['liaisons'], types: ['corriger'], sens: 'Une icône posée dans un composant garde la couleur de son composant : un token de ce composant, ou la peinture en dur de son maître, au lieu d’un token de l’hôte.' },
 ] as const satisfies readonly EntreeDuCatalogue[];
 
