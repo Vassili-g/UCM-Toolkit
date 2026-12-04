@@ -12,7 +12,7 @@ Ce plan suit la piste P38 de `docs/notes/Recherches/Evolutions globales/pistes.j
 
 ## Étape 1. Conception
 
-- [ ] 1.1 Recherche, critique de Codex sur `inherit` et décisions du mainteneur.
+- [x] 1.1 Recherche, critique de Codex sur `inherit` et décisions du mainteneur. (1bb6c15a)
 
 ## Étape 2. Kit
 

@@ -1,5 +1,5 @@
 /**
- * Le catalogue des codes de constat : la seule liste des `C7` à `C88` que les contrôles du kit et ceux d'UCM Architect rendent.
+ * Le catalogue des codes de constat : la seule liste des `C7` à `C92` que les contrôles du kit et ceux d'UCM Architect rendent.
  *
  * Chaque code y figure une fois. `Constat.code` ne prend que ces valeurs : un code absent d'ici ne compile pas, et
  * `tests/codesDesConstats.test.ts` relève les codes écrits dans `packages/kit/src/` et `packages/plugin-architect/src/` pour exiger
@@ -73,6 +73,7 @@ export const CODES_DES_CONSTATS = [
   { code: 'C86', familles: ['liaisons'], types: ['corriger'], sens: 'Un layer est lié à une variable distante dont la collection n’appartient à aucune library activée dans le fichier.' },
   { code: 'C87', familles: ['liaisons'], types: ['corriger'], sens: 'Une couleur du maître d’une pièce, que chaque occurrence qui la montre ne remplace pas, reste sans token du composant hôte.' },
   { code: 'C88', familles: ['liaisons'], types: ['corriger'], sens: 'Une instance de pièce ou de dépendance porte une couleur que son composant ne lui donne pas : peinte à la main ou liée hors des tokens du composant hôte.' },
+  { code: 'C92', familles: ['liaisons'], types: ['corriger'], sens: 'Une icône posée dans un composant garde la couleur de son composant : un token de ce composant, ou la peinture en dur de son maître, au lieu d’un token de l’hôte.' },
 ] as const satisfies readonly EntreeDuCatalogue[];
 
 export type CodeDeConstat = (typeof CODES_DES_CONSTATS)[number]['code'];

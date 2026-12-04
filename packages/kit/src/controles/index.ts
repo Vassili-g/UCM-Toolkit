@@ -21,7 +21,7 @@ export { controlerCouches, controlerCouchesParEtapes } from './couche.js';
 export { clesDesVariablesDeLayoutDesAliasDeComposant, controlerLesAliasDesComposants, remplacantDeLAlias } from './remplacantDAlias.js';
 export type { CouleurDePieceJugee, OccurrenceAffichante, QuestionDeVerdict, VerdictDeCouleur } from './couleursDesPieces.js';
 export { constatsDesCouleursDesPieces, DOSSIER_DES_COMPOSANTS_UCM, verdictDeLaCouleur } from './couleursDesPieces.js';
-export { constatsDesCouleursDInstance, instanceAComparerAuMaitre, peintureDInstanceChangee } from './couleursDansLesInstances.js';
+export { constatsDesCouleursDInstance, etatDeLaPeintureDInstance, instanceAComparerAuMaitre, peintureDInstanceChangee } from './couleursDansLesInstances.js';
 export { controlerOublis, controlerOublisParEtapes, constatDePieceInterne, sansLaCascadeDesVariants } from './oublis.js';
 export { preparerLesTokens } from './preparation.js';
 export type { PreparationDesTokens, CollectionEnDouble, VariableAPreparer, ViseDePreparation, LieuDePreparation, ReponsesDePreparation, TailleSansCible, CouleurSansCible } from './preparation.js';
