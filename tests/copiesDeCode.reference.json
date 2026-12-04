@@ -927,15 +927,6 @@
     "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
-    "empreinte": "e6823b67ba75",
-    "fichiers": [
-      "packages/plugin-architect/tests/analyse.test.ts",
-      "packages/plugin-architect/tests/analyse.test.ts"
-    ],
-    "lignes": 8,
-    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
-  },
-  {
     "empreinte": "0a31c05a116a",
     "fichiers": [
       "packages/plugin-architect/tests/analyse.test.ts",
