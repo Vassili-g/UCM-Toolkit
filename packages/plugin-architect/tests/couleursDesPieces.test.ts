@@ -88,3 +88,21 @@ test('8.2 : une couleur liée à un style ou au token d’un autre composant dit
   assert.match(carteDAFaire(constatDeCarte({ origine: 'style' }), contexte).phrase, /le fill du layer « Halo » est lié à un style de couleur.$/);
   assert.match(carteDAFaire(constatDeCarte({ origine: 'autre-composant', token: 'components.autre.color.fond' }), contexte).phrase, /est lié à `components.autre.color.fond`, un token d’un autre composant.$/);
 });
+
+const constatDIcone = (faits: Constat['faits']): Constat => ({
+  id: 'C92:hote-0:icone-1:trace-1:fills:0', code: 'C92', type: 'corriger', famille: 'liaisons', variants: ['hote-0'], layers: ['icone-1'],
+  faits: { hote: 'Lanternon', variante: 'State=Default', instance: 'Icon', composant: 'Icon', calque: 'Vector', champ: 'fills', indice: 0, origine: 'autre-composant', token: 'components.icon.color.icon', ...faits },
+});
+
+test('P38 3.2 : la carte de C92 dit que l’icône garde la couleur de son composant, puis demande un token de l’hôte', () => {
+  const carte = carteDAFaire(constatDIcone({}), contexte);
+  assert.equal(carte.phrase, 'Dans la variante « State=Default », l’icône « Icon » garde la couleur de son composant. Le fill du layer « Vector » est lié à `components.icon.color.icon`.');
+  assert.equal(carte.statut, 'Reliez cette couleur à un token de « Lanternon »');
+  assert.deepEqual(carte.aSelectionner, ['icone-1']);
+});
+
+test('P38 3.2 : une icône peinte à la main, ou posée dans un composant interne, garde la même forme de phrase', () => {
+  const { token: _token, ...sansToken } = constatDIcone({}).faits;
+  assert.match(carteDAFaire({ ...constatDIcone({}), faits: { ...sansToken, origine: 'en-dur' } }, contexte).phrase, /Le fill du layer « Vector » a une couleur peinte à la main.$/);
+  assert.match(carteDAFaire(constatDIcone({ piece: '.Cellule', variante: 'Format=Long' }), contexte).phrase, /^Dans le composant interne « .Cellule », variante utilisée « Format=Long », l’icône « Icon »/);
+});

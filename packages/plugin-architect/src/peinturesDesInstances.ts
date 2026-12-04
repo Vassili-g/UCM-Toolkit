@@ -5,9 +5,12 @@
  * du composant placé, après échange de glyphe. Le relevé lit les deux peintures et leurs liaisons. `peintureDInstanceChangee` du kit retient les
  * emplacements changés ; `constatsDesCouleursDInstance` les juge. Aucune règle de comparaison ne vit ici.
  *
+ * Pour une icône certaine (P38, case 3.1), `garderInchangees` garde aussi les emplacements que `etatDeLaPeintureDInstance` dit inchangés, marqués
+ * `inchangee: true` : C92 juge une icône qui garde la couleur de son maître. Les budgets comptent les mêmes paires avec ou sans l'option.
+ *
  * Une lecture refusée, des enfants en nombre différent ou un budget épuisé laissent l'emplacement inconnu : aucun constat.
  */
-import { peintureDInstanceChangee, type PeintureDInstance, type PeintureEtLiaison } from '@ucm-kit/core/controles';
+import { etatDeLaPeintureDInstance, type PeintureDInstance, type PeintureEtLiaison } from '@ucm-kit/core/controles';
 import type { LecteurDeChamp } from 'ucm-plugin-socle/src/composant/analyse/acquisition';
 import { correspondancesDeLaDependance, type LecteursDeCorrespondance } from 'ucm-plugin-socle/src/composant/contract/extractSlotTokens';
 import { AnalyseAnnulee, type ContexteCooperatif } from 'ucm-plugin-socle/src/composant/contract/porteeDAnalyse';
@@ -43,7 +46,9 @@ const CHAMPS = ['fills', 'strokes'] as const;
  * Les emplacements d'une instance de pièce ou de dépendance, `instance` et `maitre` étant ses nœuds natifs, que l'hôte a peints autrement que
  * son composant placé. Tout ou rien : une instance dont la comparaison s'arrête ne rend aucun emplacement.
  */
-export async function peinturesDeLInstance(hote: string, instance: NoeudLu, maitre: NoeudLu, lecteur: LecteurDePeintures, manquees: Manquee[]): Promise<PeintureDInstance[]> {
+export async function peinturesDeLInstance(
+  hote: string, instance: NoeudLu, maitre: NoeudLu, lecteur: LecteurDePeintures, manquees: Manquee[], options: { garderInchangees?: boolean } = {},
+): Promise<PeintureDInstance[]> {
   const masque = (enfant: NoeudLu): boolean => {
     try { return lecteur.lire(enfant, 'visible') === false; } catch (erreur) {
       if (erreur instanceof AnalyseAnnulee) throw erreur;
@@ -82,8 +87,12 @@ export async function peinturesDeLInstance(hote: string, instance: NoeudLu, mait
     for (const champ of CHAMPS) {
       for (const lue of posee[champ]) {
         const prevue = attendue[champ].find(({ peinture }) => peinture.indice === lue.peinture.indice) ?? null;
-        if (!peintureDInstanceChangee(lue, prevue)) continue;
-        emplacements.push({ calque: { id: noeud.id, nom: lecteur.lire<string>(noeud, 'name'), type: noeud.type }, champ, indice: lue.peinture.indice, posee: lue, attendue: prevue });
+        const etat = etatDeLaPeintureDInstance(lue, prevue);
+        if (etat === 'inconnue' || (etat === 'inchangee' && !options.garderInchangees)) continue;
+        emplacements.push({
+          calque: { id: noeud.id, nom: lecteur.lire<string>(noeud, 'name'), type: noeud.type }, champ, indice: lue.peinture.indice, posee: lue, attendue: prevue,
+          ...(etat === 'inchangee' ? { inchangee: true as const } : {}),
+        });
       }
     }
   }

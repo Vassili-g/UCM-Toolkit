@@ -265,6 +265,13 @@ export const TEXTES_IGNORES = {
       return `Dans ${lieu}, le ${PROPRIETES_DE_FIGMA[champ] ?? champ} du layer ${nomDeLayer(layer)}, sous l’instance « ${instance} », ${etat}. ${composant === '' ? 'Le composant placé' : `« ${composant} »`} ne lui donne pas cette couleur.`;
     },
     couleurDInstanceStatut: (hote: string, composant: string): string => `Reliez cette couleur à un token de « ${hote} », ou rétablissez celle de ${composant === '' ? 'son composant' : `« ${composant} »`}`,
+    // C92 : une icône posée garde la couleur de son composant, que l'hôte devait remplacer (règle Q-M). La phrase dit le fait, le statut le geste.
+    couleurDIcone: (piece: string, variante: string, instance: string, champ: string, layer: string, token: string): string => {
+      const lieu = piece === '' ? `la variante « ${variante} »` : `le composant interne « ${piece} », variante utilisée « ${variante} »`;
+      const etat = token === '' ? 'a une couleur peinte à la main' : `est lié à \`${token}\``;
+      return `Dans ${lieu}, l’icône « ${instance} » garde la couleur de son composant. Le ${PROPRIETES_DE_FIGMA[champ] ?? champ} du layer ${nomDeLayer(layer)} ${etat}.`;
+    },
+    couleurDIconeStatut: (hote: string): string => `Reliez cette couleur à un token de « ${hote} »`,
     // C81 : un variant lie déjà des layers que d'autres variants gardent en dur. La carte propose de reprendre ses liaisons.
     modeleEnDur: (layers: number, sorte: 'couleurs' | 'tailles', variants: number): string =>
       `${layers} layer${layers > 1 ? 's' : ''} ${layers > 1 ? 'ont' : 'a'} ${sorte === 'tailles' ? 'une taille' : 'une couleur'} en dur dans ${variants} variant${variants > 1 ? 's' : ''}.`,
