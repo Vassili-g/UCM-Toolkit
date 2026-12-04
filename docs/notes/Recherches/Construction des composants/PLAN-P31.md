@@ -28,7 +28,7 @@ Deux décisions du mainteneur fixent le lot A. La taille va dans un wrapper quan
 
 Les identifiants entre parenthèses renvoient aux rapports de critique de `_local/recreation-composants/critiques/`.
 
-- [x] 3.1 Écrire les lots détaillés de 3.2 et leurs tests d'abord : fichiers, cas, commandes, agent. Le lot A appartient à P31, et la case 8.4 de P22 se coche du même hash (Z5). Dépend de : 1.3.
+- [x] 3.1 Écrire les lots détaillés de 3.2 et leurs tests d'abord : fichiers, cas, commandes, agent. Le lot A appartient à P31, et la case 8.4 de P22 se coche du même hash (Z5). Dépend de : 1.3. (5d22b528)
 
 Les sous-lots ci-dessous sont des appels d'agent séparés. Leurs numéros décimaux sont lisibles par `NUMERO_DE_LOT` dans `docs/inventaire/plans.ts`. Les lettres A à D nomment les groupes. Un sous-lot commence après le commit de ses dépendances. Chaque agent lance `npm run agents:lire -- <chemins du lot>` avant d'écrire, puis met à jour les domiciles que `npm run agents:diff` désigne. Les fichiers de code et de test cités existent, sauf les créations annoncées. Les fonctions locales restent dans leur module, ou deviennent une lecture commune si plusieurs lecteurs en ont besoin.
 
