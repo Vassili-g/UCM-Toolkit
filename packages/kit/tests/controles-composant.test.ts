@@ -673,7 +673,7 @@ test('les oublis par étapes conservent les identifiants, faits et ordre de C31 
     },
     {
       id: 'C32:v1', code: 'C32', type: 'verifier', famille: 'tokens', variants: [], layers: [],
-      faits: { token: 'button/size/sm/gap', motif: 'inutilise' },
+      faits: { token: 'button/size/sm/gap', motif: 'inutilise', couleur: 1 },
     },
     {
       id: 'C33:hover:color', code: 'C33', type: 'verifier', famille: 'variants', variants: ['hover'], layers: [],

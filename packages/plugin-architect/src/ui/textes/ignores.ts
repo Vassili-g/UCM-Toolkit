@@ -67,6 +67,12 @@ const CHAMPS_DE_CONTRASTE: Readonly<Record<string, string>> = { fills: 'fill', s
 /** Le rôle que les tokens donnent à une position, en mots simples et après « à la place » (C84) : « le style » s'élide en « du style ». */
 const ROLES_DES_AXES: Readonly<Record<string, string>> = { palette: 'de la couleur', style: 'du style', taille: 'de la taille', etat: 'de l’état' };
 
+/** Des tokens cités dans une phrase : `a`, `b` et `c`. */
+const tokensEnPhrase = (tokens: readonly string[]): string => {
+  const cites = tokens.map((token) => `\`${token}\``);
+  return cites.length < 2 ? cites.join('') : `${cites.slice(0, -1).join(', ')} et ${cites.at(-1)}`;
+};
+
 export const TEXTES_IGNORES = {
   // La section Informations : ce que l'analyse n'a pas mesuré. Ses lignes ne sont pas des constats.
   informationsDuPanneau: {
@@ -136,9 +142,19 @@ export const TEXTES_IGNORES = {
       `${variants} variants donnent ${combinaisons} combinaisons. Le plugin ne cherche pas les variants absents au-delà de 4 096 combinaisons.`,
     variantsAbsentsRestants: (nombre: number): string => (nombre === 1 ? 'Et 1 autre variant absent' : `Et ${nombre} autres variants absents`),
     tokenIllisible: (token: string): string => `Le plugin ne lit pas le nom du token \`${token}\`.`,
-    tokenIllisibleStatut: 'Vérifiez que le nom identifie la famille du token et, s’il en dépend, une valeur de variant déclarée',
+    // La forme attendue, avec un exemple tiré du composant : un token de couleur finit par un rôle, un token de taille suit l'une des trois formes (P39).
+    tokenIllisibleStatut: (composant: string, couleur: boolean, plusieurs: boolean): string => (couleur
+      ? `Terminez ${plusieurs ? 'leur' : 'son'} nom par un rôle, comme \`${composant}/Color/background\`, \`${composant}/Color/text\` ou \`${composant}/Color/icon\``
+      : `Renommez-${plusieurs ? 'les' : 'le'} selon l’une de ces formes : \`${composant}/Size/sm\`, \`${composant}/Size/radius\` ou \`${composant}/Size/Large/radius\``),
     tokenSansVariant: (token: string): string => `Les tokens prévoient \`${token}\`. Le variant n’existe pas.`,
     tokenSansVariantStatut: 'Créez le variant, ou supprimez les tokens',
+    // Une carte qui réunit plusieurs C32 de même sorte de token et de même motif nomme chaque token (P39, case 3.1).
+    tokensIllisibles: (tokens: readonly string[]): string => `Le plugin ne lit pas le nom des tokens ${tokensEnPhrase(tokens)}.`,
+    tokensSansVariant: (tokens: readonly string[]): string => `Les tokens prévoient ${tokensEnPhrase(tokens)}. Ces variants n’existent pas.`,
+    tokensSansVariantStatut: 'Créez les variants, ou supprimez les tokens',
+    tokensInutilises: (tokens: readonly string[]): string => `Les tokens ${tokensEnPhrase(tokens)} ne sont liés à aucun layer.`,
+    tokensInutilisesStatut: 'Liez-les, ou supprimez-les',
+    tokensInutilisesDistantsStatut: (library: string | null): string => `Liez-les, ou supprimez-les dans le fichier de ${library === null ? 'leur library' : `la library ${library}`}`,
     tokenInutilise: (token: string): string => `Le token \`${token}\` n’est lié à aucun layer.`,
     tokenInutiliseStatut: 'Liez-le, ou supprimez-le',
     tokenInutiliseDistantStatut: (library: string | null): string => `Liez-le, ou supprimez-le dans le fichier de ${library === null ? 'sa library' : `la library ${library}`}`,

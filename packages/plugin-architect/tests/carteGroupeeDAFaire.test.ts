@@ -161,3 +161,47 @@ test('une carte de groupe ignorée se rend d’un clic : Ne plus ignorer rend to
   comme(muettes[0].querySelector('.btn-texte')).clic();
   assert.deepEqual(banc.nePlusIgnores.map(({ id }) => id), [gauche1.id, gauche2.id]);
 });
+
+// Case 3.1 de P39 : les C32 de même famille de tokens et de même motif forment une seule carte qui nomme chaque token.
+const CONTEXTE_JAUGE: ContexteDAFaire = { composant: 'Jauge', variants: VARIANTS, layers: new Map() };
+const c32 = (token: string, faits: Constat['faits'] = {}): Constat => ({ id: `C32:${token}`, code: 'C32', type: 'verifier', famille: 'tokens', variants: [], layers: [], faits: { token, motif: 'nom-illisible', ...faits } });
+const taillesIllisibles = ['Jauge/Size/xx', 'Jauge/Size/yy', 'Jauge/Size/zz', 'Jauge/Size/ww'].map((nom) => c32(nom));
+
+test('quatre C32 nom-illisible de taille donnent une carte qui nomme les quatre tokens', () => {
+  const cartes32 = cartesDAFaire(taillesIllisibles, CONTEXTE_JAUGE);
+  assert.equal(cartes32.length, 1);
+  assert.deepEqual(cartes32[0].groupe.map(({ id }) => id), taillesIllisibles.map(({ id }) => id));
+  assert.equal(cartes32[0].phrase, 'Le plugin ne lit pas le nom des tokens `Size/xx`, `Size/yy`, `Size/zz` et `Size/ww`.');
+  assert.equal(cartes32[0].statut, 'Renommez-les selon l’une de ces formes : `Jauge/Size/sm`, `Jauge/Size/radius` ou `Jauge/Size/Large/radius`');
+});
+
+test('un C32 de couleur forme sa propre carte, et un autre motif aussi', () => {
+  const couleur = c32('Jauge/Color/xx', { couleur: 1 });
+  const inutilise = c32('Jauge/Size/vv', { motif: 'inutilise' });
+  const cartes32 = cartesDAFaire([...taillesIllisibles, couleur, inutilise], CONTEXTE_JAUGE);
+  assert.deepEqual(cartes32.map((carte) => carte.groupe.length), [4, 1, 1]);
+  assert.ok(cartes32[1].phrase.includes('Color/xx'));
+});
+
+test('avec un token ignoré, la carte nomme les trois autres', () => {
+  const banc = monter(taillesIllisibles.slice(1), [taillesIllisibles[0]]);
+  const [carte] = cartes(banc);
+  const phrase = carte.textContent ?? '';
+  assert.ok(!phrase.includes('Size/xx'));
+  for (const nom of ['Size/yy', 'Size/zz', 'Size/ww']) assert.ok(phrase.includes(nom), nom);
+});
+
+test('Ignorer sur la carte regroupée enregistre quatre identifiants individuels', () => {
+  const banc = monter(taillesIllisibles);
+  assert.equal(cartes(banc).length, 1);
+  comme(cartes(banc)[0].querySelector('.bloc-bouton')).clic();
+  comme(cartes(banc)[0].querySelector('.constat-actions .btn-texte')).clic();
+  assert.deepEqual(banc.ignores.map(({ id }) => id), taillesIllisibles.map(({ id }) => id));
+});
+
+test('un C32 qui porte une correction ou une question reste seul', () => {
+  const avecCorrection: Constat = { ...c32('Jauge/Size/cc'), correction: { id: 'cor', sorte: 'liaison', cible: { layer: 'x', champ: 'fills' }, avant: null, apres: { nom: 'n' }, aRelire: { regle: 'r', avant: null } } as Constat['correction'] };
+  const avecQuestion: Constat = { ...c32('Jauge/Size/dd'), question: { id: 'q', candidats: [{ id: 'a' }] } as unknown as Constat['question'] };
+  const groupes = regrouperLesConstats([taillesIllisibles[0], taillesIllisibles[1], avecCorrection, avecQuestion], CONTEXTE_JAUGE);
+  assert.deepEqual(groupes.map((groupe) => groupe.length), [2, 1, 1]);
+});
