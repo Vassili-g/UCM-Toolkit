@@ -199,6 +199,43 @@ export function* calquesDuReleve(releve: ReleveDeComposant): Generator<LayerLu> 
   }
 }
 
+/** Un propriétaire de calques, l'hôte ou le maître local d'une pièce, avec les calques que ses variants dessinent eux-mêmes. */
+export interface CalquesPropres {
+  /** Le nom du composant hôte, ou celui de la pièce. */
+  proprietaire: string;
+  variants: { id: string; nom: string; layers: LayerLu[]; tous: LayerLu[] }[];
+}
+
+/**
+ * La portée commune des contrôles de calques (P37) : par propriétaire, l'hôte puis chaque pièce, les calques de ses variants, masqués
+ * compris, sans la racine du variant, sans `dansInstances` et sans ce qui est posé sous une instance, qui reste un calque propre.
+ * Un maître de pièce présent plusieurs fois dans `wrappers` rend un seul propriétaire. `tous` garde le variant entier, racine comprise.
+ */
+export function calquesPropresDuReleve(releve: ReleveDeComposant): CalquesPropres[] {
+  const propres = (layers: readonly LayerLu[]): LayerLu[] => {
+    const parId = new Map(layers.map((l) => [l.id, l]));
+    const sousUneInstance = (layer: LayerLu): boolean => {
+      const vus = new Set<string>();
+      for (let a = layer.parent === null ? undefined : parId.get(layer.parent); a !== undefined && !vus.has(a.id); a = a.parent === null ? undefined : parId.get(a.parent)) {
+        if (a.type === 'INSTANCE') return true;
+        vus.add(a.id);
+      }
+      return false;
+    };
+    return layers.filter((l) => l.parent !== null && !sousUneInstance(l));
+  };
+  const lire = (variants: readonly { id: string; nom: string; layers?: LayerLu[] }[]): CalquesPropres['variants'] =>
+    variants.map((v) => ({ id: v.id, nom: v.nom, layers: propres(v.layers ?? []), tous: v.layers ?? [] }));
+  const proprietaires: CalquesPropres[] = [{ proprietaire: releve.jeu.nom, variants: lire(releve.variants) }];
+  const vues = new Set<string>();
+  for (const piece of releve.wrappers ?? []) {
+    if (vues.has(piece.id)) continue;
+    vues.add(piece.id);
+    proprietaires.push({ proprietaire: piece.nom, variants: lire(piece.variants) });
+  }
+  return proprietaires;
+}
+
 /** Une peinture se voit quand elle n'est pas masquée et que son opacité n'est pas nulle. */
 export function peintureVisible(p: { readonly visible?: boolean; readonly opacity?: number; readonly opacite?: number }): boolean {
   return p.visible !== false && (p.opacity ?? p.opacite ?? 1) > 0;
