@@ -43,10 +43,15 @@ Ce plan suit la piste P40 de `docs/notes/Recherches/Evolutions globales/pistes.j
   - Objectif : la phrase et le statut de la carte des liaisons sans effet, des cartes groupées de C80 et C86, et de C53 au pluriel, dans `packages/plugin-architect/src/ui/textes/`.
   - Fin : `npm run test:paquet -- architect`, `node scripts/controle-style.mjs` sur les textes.
 
+- [ ] 3.3 Lot 6, aucune règle réclamée pour la taille d'une icône exposée. Agent : `implementeur`. Dépend de : 1.1.
+  - Objectif : dernière décision de la recherche, section 2. Une propriété publiée depuis l'axe `Size` d'une instance exposée qu'`estUneIconeCertaine` reconnaît ne reçoit ni C45 `sans-regle` (`constatsDeRegles`, `packages/plugin-architect/src/regles.ts`), ni correction « ajouter », ni cible dans les règles manquantes (`reglesManquantes`). La reconnaissance se fait une fois, là où la surface publiée garde le chemin de slot de chaque propriété (`packages/plugin-socle/src/composant/contract/propertySurface.ts`) ; `regles.ts` lit ce marquage sans recopier la règle. Une autre propriété d'une icône exposée (son `Glyph`) et l'axe `Size` d'une pièce exposée restent jugés comme avant. Le contrat publie toujours la propriété : le format ne change pas. Le lot met à jour les documents qui décrivent C45 (`packages/plugin-architect/SPEC.md`, la carte du paquet), puis lance `npm run agents:diff`.
+  - Tests : (1) un hôte `Balise` dont la pièce exposée pose deux icônes exposées à `Size` ne rend aucun C45 pour `iconLeftSize` ni `iconRightSize` ; (2) le bloc de règles créé ne contient pas ces propriétés ; (3) l'échange de glyphe de la même icône reste réclamé s'il n'a pas de règle ; (4) l'axe `Size` d'une pièce exposée (`sizewrapperbuttonSize`) reste réclamé.
+  - Fin : `npm run test:paquet -- architect`, `npm run test:paquet -- socle`, `npm run typecheck`.
+
 ## Étape 4. Clôture
 
 - [x] 4.1 Documents. Conversation principale. Dépend de : 3.2. (3be281e8, faa53edc)
   - Les invariants des contrôles du kit (C49, C80, C86, C29, le nouveau code), `packages/kit/CARTE.md`, `packages/plugin-architect/SPEC.md` et le socle suivent. Puis `npm run agents:diff`.
-- [ ] 4.2 Vérification complète par un `verificateur` : `npm test`, `npm run typecheck`, `npm run build`, `npm run vues`. Puis `npm run build:plugin -- architect` et `npm run build:plugin -- exporter`. Dépend de : 4.1.
+- [ ] 4.2 Vérification complète par un `verificateur` : `npm test`, `npm run typecheck`, `npm run build`, `npm run vues`. Puis `npm run build:plugin -- architect` et `npm run build:plugin -- exporter`. Dépend de : 4.1, 3.3.
 - [ ] 4.3 Publication de `@ucm-kit/core`, de la CLI et de l'adaptateur, selon la skill `publier-paquets`. Dépend de : 4.2.
-- [ ] 4.4 (mainteneur) Relancer l'analyse de Button et appliquer les corrections. Une carte retire les liaisons sans effet des 48 variants ; `Stroke/Outline` se relie à `Stroke/outline-weight` ; aucun C49 sur Text/Pressed ; aucun C42. Dépend de : 4.2.
+- [ ] 4.4 (mainteneur) Relancer l'analyse de Button et appliquer les corrections. Une carte retire les liaisons sans effet des 48 variants ; `Stroke/Outline` se relie à `Stroke/outline-weight` ; aucun C49 sur Text/Pressed ; aucun C42 (l'interaction vers `3:231` a été supprimée par le mainteneur) ; aucun C45 sur `iconLeftSize` ni `iconRightSize`. Dépend de : 4.2.

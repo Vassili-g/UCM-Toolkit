@@ -61,3 +61,4 @@ Le variant Primary/Contained/Hover porte une interaction « On click, Change to 
 | Interaction vers un calque supprimé | L'export ne la signale pas ; Architect ne montre aucune carte |
 | C53 | La phrase dit le nombre de variants exclus, au pluriel |
 | Recopies sans divergence de l'audit | Hors de cette piste |
+| Taille d'une icône exposée (rapport du 4 décembre à 17:09) | C45 ne réclame plus de règle pour la propriété publiée depuis l'axe `Size` d'une instance d'Icon exposée. Dans `.sizeWrapperButton`, `Icon-Left` et `Icon-Right` sont exposées ; leur axe devient `iconLeftSize` et `iconRightSize` (`cleDUneProprieteExposee`, `packages/plugin-socle/src/composant/contract/propertySurface.ts`), des noms que le designer n'a jamais écrits. La taille de l'icône suit déjà celle du composant (P39) |
