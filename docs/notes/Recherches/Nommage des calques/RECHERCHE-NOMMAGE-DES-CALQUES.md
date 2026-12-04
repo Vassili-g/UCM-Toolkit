@@ -51,6 +51,10 @@ Ces mesures fixent quatre décisions. Les composants soignés n'ont aucun nom pa
 
 La capture ne relève pas `autoRename`, et aucune de ses références de propriété ne porte `characters` sur ces textes. C90 se mesure donc sur une nouvelle capture, prise après le lot qui ajoute ces champs.
 
+La nouvelle capture du 4 décembre (`_local/p37/captures/`) donne trois faits. La library ne déclare aucune propriété `TEXT` : ses composants n'ont que des propriétés `VARIANT`, `BOOLEAN` et `SLOT`, et aucun calque ne porte de référence `characters`. Les 16 textes d'Alert suivent leur contenu, mais ce contenu (`Titre`, `Description`) est un nom juste, le même dans les 8 variants. Les 30 composants d'icône sont chacun un seul tracé `Vector` sous la racine. C91, apparié par les 279 et 360 références `visible`, ne trouve aucun écart.
+
+C90 reste donc muet sur cette library et vise les fichiers tiers de P30, qui pilotent souvent leurs textes par une propriété. Un texte qui suit son contenu sans propriété n'est pas un défaut : Alert le montre.
+
 ## 5. Règles retenues
 
 Les trois règles valent en mode agnostique comme en Full UCM, car le nom part dans le contrat dans les deux cas. Chacune repose sur une donnée exacte, sans deviner le sens d'un calque. La critique de Codex (`_local/p37/codex/CRITIQUE-P37.md`) a retiré l'appariement par position et précisé la portée.
@@ -81,7 +85,7 @@ Un nom est par défaut quand il est vide, ou quand il égale le mot de Figma pou
 
 Le type décide. Une frame nommée `Text` ou `Image` garde son nom (28 frames `Text` dans la capture de Button). Une instance n'est jamais jugée : son nom suit celui de son composant. Un texte relève de C90.
 
-Le moteur publie aussi les calques profonds comme slots imbriqués (`extractLayout.ts:630`). C89 juge donc tous les calques de la portée, à une exception : un tracé dans un dessin. Un dessin est un groupe, une opération booléenne ou un cadre sans auto layout dont les descendants visibles sont tous des tracés (`VECTOR`, `BOOLEAN_OPERATION`, `STAR`, `POLYGON`, `LINE`, `ELLIPSE`). Cette définition vit dans `layers.ts`.
+Le moteur publie aussi les calques profonds comme slots imbriqués (`extractLayout.ts:630`). C89 juge donc tous les calques de la portée, à une exception : un tracé dans un dessin. Un dessin est un groupe, une opération booléenne ou un cadre sans auto layout dont les descendants visibles sont tous des tracés (`VECTOR`, `BOOLEAN_OPERATION`, `STAR`, `POLYGON`, `LINE`, `ELLIPSE`). Un propriétaire dont tous les descendants visibles sont des tracés est lui-même un dessin, comme un composant d'icône : C89 ne juge pas ses tracés. Cette définition vit dans `layers.ts`.
 
 Type `corriger`. Un seul constat par propriétaire liste les calques, chacun avec ses variants. Un nom par défaut choisi exprès reste un nom sans sens pour le code ; il reçoit le même constat.
 
