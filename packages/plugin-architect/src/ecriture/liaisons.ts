@@ -1,7 +1,8 @@
 /**
  * Écrit les corrections de sorte `liaison` : lier un champ, une peinture ou une
  * plage de texte d'un layer à une variable, et pose le point d'annulation d'un
- * lot.
+ * lot. Écrit aussi celles de sorte `delier` (C93) : retirer la liaison d'une
+ * épaisseur de contour ou d'un rayon qui ne dessine rien (`ecrireLesLiaisonsSansEffet`).
  *
  * Le fichier doit toujours déclarer UCM, relu une fois au début du lot, sinon
  * rien n'est écrit (`non-ucm`). Chaque correction relit ensuite ce que
@@ -59,7 +60,7 @@ export interface ApiDeLiaisons {
   readonly root: { getSharedPluginData(espace: string, cle: string): string };
   getNodeByIdAsync(id: string): Promise<LayerEcrivable | null>;
   readonly variables: {
-    getVariableByIdAsync(id: string): Promise<{ readonly name: string } | null>;
+    getVariableByIdAsync(id: string): Promise<{ readonly name: string; readonly key?: string } | null>;
     getLocalVariablesAsync(): Promise<ReadonlyArray<{ readonly key: string }>>;
     importVariableByKeyAsync(cle: string): Promise<object>;
     setBoundVariableForPaint(peinture: unknown, champ: 'color', variable: object): unknown;
@@ -214,6 +215,46 @@ function ecrire(api: ApiDeLiaisons, layer: LayerEcrivable, cible: Cible, variabl
   }
 }
 
+/** Les champs numériques que `delier` écrit : le layer porte une valeur, et la liaison retirée la laisse telle quelle. */
+const estUnNombre = (valeur: unknown): valeur is number => typeof valeur === 'number';
+
+/**
+ * Applique les corrections de sorte `delier` (C93), une à la fois : la variable encore liée au champ doit être celle de `cible.variable`
+ * (sinon `objet-change`), la liaison se retire, puis la valeur de `apres.valeur` s'écrit quand la correction en porte une (un rayon revient
+ * à 0). Une épaisseur garde la valeur que la variable lui donnait. Sans point d'annulation.
+ */
+export async function ecrireLesLiaisonsSansEffet(corrections: readonly Correction[], api: ApiDeLiaisons = apiDeFigma()): Promise<ResultatDEcritureDesLiaisons> {
+  const ecrites: string[] = [];
+  const sautees: LiaisonSautee[] = [];
+  const aEcrire = corrections.filter((correction) => correction.sorte === 'delier');
+  if (aEcrire.length === 0) return { ecrites, sautees };
+  if (lireLArchitectureDuFichier(api.root.getSharedPluginData(ESPACE_ARCHITECT, CLE_ARCHITECTURE_DU_FICHIER)) !== 'ucm') {
+    return { ecrites, sautees: aEcrire.map(({ id }) => ({ id, motif: 'non-ucm' })) };
+  }
+  for (const correction of aEcrire) {
+    const saute = (motif: MotifDeLiaisonSaute): void => { sautees.push({ id: correction.id, motif }); };
+    try {
+      const { layer: identifiant, champ, variable } = correction.cible;
+      const layer = identifiant ? await api.getNodeByIdAsync(identifiant).catch(() => null) : null;
+      if (!layer || layer.removed || !champ || !variable) { saute('objet-change'); continue; }
+      const { axes } = correction.aRelire;
+      if (axes && !axesEgaux(axes, valeursDuVariant(layer))) { saute('objet-change'); continue; }
+      const lue = (layer as unknown as Record<string, unknown>)[champ];
+      if (!estUnNombre(lue) || !layer.setBoundVariable) { saute('fait-faux'); continue; }
+      const alias = estUnObjet(layer.boundVariables) ? layer.boundVariables[champ] : undefined;
+      const liee = estUnObjet(alias) && alias.type === 'VARIABLE_ALIAS' && typeof alias.id === 'string' ? await api.variables.getVariableByIdAsync(alias.id).catch(() => null) : null;
+      // La variable encore liée n'est pas celle que l'analyse a lue : un autre rendu dépend de ce champ.
+      if (liee?.key !== variable) { saute('objet-change'); continue; }
+      layer.setBoundVariable(champ, null);
+      if (correction.apres.valeur !== undefined) (layer as unknown as Record<string, unknown>)[champ] = correction.apres.valeur;
+      ecrites.push(correction.id);
+    } catch {
+      saute('erreur');
+    }
+  }
+  return { ecrites, sautees };
+}
+
 /** Le résultat d'un lot : liaisons et règles ensemble. */
 export interface ResultatDUnLot {
   readonly ecrites: string[];
@@ -230,7 +271,7 @@ export interface OptionsDuLot {
 }
 
 /**
- * Écrit les corrections de sorte `liaison`, `regles` puis `nom-de-valeur`, et
+ * Écrit les corrections de sorte `liaison`, `delier`, `regles` puis `nom-de-valeur`, et
  * pose un seul point d'annulation après toutes les écritures. Sans écriture,
  * aucun point. Les noms de valeurs passent en dernier : une liaison relit les
  * valeurs du variant, que le renommage change.
@@ -238,13 +279,14 @@ export interface OptionsDuLot {
 export async function ecrireLeLot(corrections: readonly Correction[], options: OptionsDuLot = {}, api: ApiDeLiaisons = apiDeFigma()): Promise<ResultatDUnLot> {
   // Hors UCM, Architect ne fait que naviguer : ni liaison, ni instance de règles.
   if (lireLArchitectureDuFichier(api.root.getSharedPluginData(ESPACE_ARCHITECT, CLE_ARCHITECTURE_DU_FICHIER)) !== 'ucm') {
-    const visees = corrections.filter((correction) => correction.sorte === 'liaison' || correction.sorte === 'regles' || correction.sorte === 'nom-de-valeur');
+    const visees = corrections.filter((correction) => correction.sorte === 'liaison' || correction.sorte === 'delier' || correction.sorte === 'regles' || correction.sorte === 'nom-de-valeur');
     return { ecrites: [], sautees: visees.map(({ id }) => ({ id, motif: 'non-ucm' as const })) };
   }
   const liaisons = await ecrireLesLiaisons(corrections, api);
+  const deliees = await ecrireLesLiaisonsSansEffet(corrections, api);
   const regles = await ecrireLesRegles(corrections, options.annoncer, options.modeles, options.portDeRegles);
   const noms = await ecrireLesNomsDeValeurs(corrections, api as unknown as ApiDeNomsDeValeurs);
-  const ecrites = [...liaisons.ecrites, ...regles.ecrites, ...noms.ecrites];
+  const ecrites = [...liaisons.ecrites, ...deliees.ecrites, ...regles.ecrites, ...noms.ecrites];
   if (ecrites.length > 0) {
     try {
       api.commitUndo();
@@ -252,5 +294,5 @@ export async function ecrireLeLot(corrections: readonly Correction[], options: O
       // Les écritures sont faites : un point d'annulation refusé ne les retire pas.
     }
   }
-  return { ecrites, sautees: [...liaisons.sautees, ...regles.sautees, ...noms.sautees], ...(regles.peutAvoirEcrit ? { peutAvoirEcrit: true as const } : {}) };
+  return { ecrites, sautees: [...liaisons.sautees, ...deliees.sautees, ...regles.sautees, ...noms.sautees], ...(regles.peutAvoirEcrit ? { peutAvoirEcrit: true as const } : {}) };
 }

@@ -12,6 +12,7 @@ import type { SegmentReconnu } from '../referentiel/grammaire.js';
 import { collectionDuChampDeTypographie } from '../referentiel/reference.js';
 import { collectionParCle, variableDuCatalogue, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
 import type { Constat } from './constat.js';
+import { constatsDesLiaisonsSansEffetParEtapes, liaisonSansEffet } from './liaisonsSansEffet.js';
 import { constatDuComposant, estUnePieceInterne, tenueParLaDependance, tokensDuComposantParEtapes } from './nommage.js';
 import { constatsDeModele } from './propagation.js';
 import { cheminDuRemplacant, estDistante, libraryDuToken, remplacantDeLAlias, valeurHorsEchelle } from './remplacantDAlias.js';
@@ -67,6 +68,8 @@ export function* controlerCouchesParEtapes(releve: ReleveDeComposant, catalogue:
         const nature = natureDuChamp(liaison.champ, variable.type);
         const lieuDeBase = `${variant.id}:${layer.id}${liaison.surcharge ? `>${liaison.surcharge.id}` : ''}:${liaison.champ}:${liaison.indice ?? ''}`;
         if (collection.role !== 'components' && nature !== 'typographie' && (variable.type === 'COLOR' || variable.type === 'FLOAT')) {
+          // Une épaisseur ou un rayon qui ne dessine rien se retire (C93) : le token qu'il lie ne change aucun rendu.
+          if (liaisonSansEffet(releve, layer, liaison)) continue;
           const faits = { token: variable.nom, couche: collection.nom, champ: liaison.champ, calque: (liaison.surcharge ?? layer).nom };
           constats.push(constatDuComposant('C80', nature === 'couleur' ? 'liaisons' : 'tailles', 'corriger', lieuDeBase, faits, [variant.id], [layer.id]));
           continue;
@@ -124,6 +127,8 @@ export function* controlerCouchesParEtapes(releve: ReleveDeComposant, catalogue:
     constat.layers = [...layers];
     if (calques.size > 1) constat.faits.nombreDeCalques = calques.size;
   }
+  const sansEffet = yield* constatsDesLiaisonsSansEffetParEtapes(releve);
+  constats.push(...sansEffet);
   constats.push(...constatsDeModele(releve, catalogue));
   return constats;
 }

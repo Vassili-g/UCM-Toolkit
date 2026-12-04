@@ -26,7 +26,7 @@
  * `fills.gradientStops[1].color` et l'indice 0. Une liaison de texte garde sa
  * plage et figure à la fois dans `layer.liaisons` et dans `texte.plages`.
  */
-import { instanceAComparerAuMaitre, layersVisiblesDuVariant, peintureVisible, type LayerLu, type LiaisonLue, type PeintureLue, type ReleveDeComposant, type VariantLu, type WrapperLu } from '@ucm-kit/core/controles';
+import { epaisseurSeVoit, instanceAComparerAuMaitre, layersVisiblesDuVariant, peintureVisible, type LayerLu, type LiaisonLue, type PeintureLue, type ReleveDeComposant, type VariantLu, type WrapperLu } from '@ucm-kit/core/controles';
 import { estUneDependance, estUneIconeCertaine, estUneIconeJugee, estUnTraceDeLIcone } from '@ucm-kit/core/referentiel';
 import { copierLaMiseEnPage, copierLesPeinturesParEtapes, lectureNative, lireLesPeinturesParEtapes, lireLesSegmentsCooperatif, lireLesSegmentsParEtapes, type ChampDeMiseEnPage, type ChampsDeMiseEnPage, type EtatDesSegments, type LecteurDeChamp, type PlageLue } from 'ucm-plugin-socle/src/composant/analyse/acquisition';
 import { champDe, type ChampDeSegment, type EtatEcrit, type MaitreLu, type ModeDeCollectionLu, type PeintureLue as PeintureCopiee, type TableDesChamps } from 'ucm-plugin-socle/src/composant/analyse/faits';
@@ -170,7 +170,7 @@ function poserLesRayons(noeud: NoeudLu, layer: LayerLu, manquees: Manquee[]): Ra
 }
 
 /** Les champs numériques qu'aucune variable ne lie sur ce layer ; lit aussi ses rayons de coin, liés ou non, dans `layer.rayons`. */
-async function valeursEnDur(noeud: NoeudLu, liaisons: readonly LiaisonLue[], dimensions: LayerLu['dimensions'] | null, epaisseur: number | undefined, contours: EtatEcrit<readonly PeintureCopiee[]>, layer: LayerLu, manquees: Manquee[], cooperation: ContexteCooperatif): Promise<LayerLu['valeursEnDur']> {
+async function valeursEnDur(noeud: NoeudLu, liaisons: readonly LiaisonLue[], dimensions: LayerLu['dimensions'] | null, epaisseur: number | undefined, layer: LayerLu, manquees: Manquee[], cooperation: ContexteCooperatif): Promise<LayerLu['valeursEnDur']> {
   const liees = new Set<string>();
   for (const liaison of liaisons) {
     await cooperation.cederSiBesoin();
@@ -192,16 +192,8 @@ async function valeursEnDur(noeud: NoeudLu, liaisons: readonly LiaisonLue[], dim
   const rayons = poserLesRayons(noeud, layer, manquees);
   if (rayons.commun !== undefined) ajouter('cornerRadius', rayons.commun, ...RAYONS);
   else for (const [rang, coin] of RAYONS.entries()) ajouter(coin, rayons.coins[rang], 'cornerRadius');
-  // Figma donne une épaisseur (1 par défaut) à tout layer, même sans contour : sans contour visible, elle ne se voit pas.
-  let contourVisible = false;
-  if (contours.etat === 'acquis') for (const peinture of contours.valeur) {
-    await cooperation.cederSiBesoin();
-    if (peintureVisible(peinture)) {
-      contourVisible = true;
-      break;
-    }
-  }
-  if (contourVisible) ajouter('strokeWeight', epaisseur, 'strokeTopWeight', 'strokeRightWeight', 'strokeBottomWeight', 'strokeLeftWeight');
+  // Figma donne une épaisseur (1 par défaut) à tout layer, même sans contour : sans contour visible, elle ne se voit pas. Le kit juge (`epaisseurSeVoit`).
+  if (epaisseurSeVoit(layer)) ajouter('strokeWeight', epaisseur, 'strokeTopWeight', 'strokeRightWeight', 'strokeBottomWeight', 'strokeLeftWeight');
   if (dimensions) {
     if (!liee('width')) valeurs.push({ champ: 'width', valeur: dimensions.largeur });
     if (!liee('height')) valeurs.push({ champ: 'height', valeur: dimensions.hauteur });
@@ -770,14 +762,26 @@ async function lireLeLayer(port: PortDuComposant, lecteur: Lecteur, etape: Etape
   try {
     const effets = champLu(noeud, 'effects', lecteur.lire);
     layer.flouArrierePlan = false;
+    // Un champ que le nœud n'expose pas n'a aucun effet ; une valeur d'une autre forme n'est pas lue, et le kit la compte comme un effet.
+    if (effets === undefined || Array.isArray(effets)) layer.effetVisible = false;
     if (Array.isArray(effets)) for (const effet of effets) {
       await lecteur.cooperation.cederSiBesoin();
-      if (estUnObjet(effet) && effet.type === 'BACKGROUND_BLUR' && effet.visible !== false) layer.flouArrierePlan = true;
+      if (!estUnObjet(effet) || effet.visible === false) continue;
+      layer.effetVisible = true;
+      if (effet.type === 'BACKGROUND_BLUR') layer.flouArrierePlan = true;
     }
   } catch (erreur) {
     if (erreur instanceof AnalyseAnnulee) throw erreur;
     delete layer.flouArrierePlan;
+    delete layer.effetVisible;
     manquees.push({ layer: id, champ: 'effects', motif: messageDErreur(erreur) });
+  }
+  try {
+    const decoupe = champLu(noeud, 'clipsContent', lecteur.lire);
+    if (typeof decoupe === 'boolean') layer.decoupe = decoupe;
+  } catch (erreur) {
+    if (erreur instanceof AnalyseAnnulee) throw erreur;
+    manquees.push({ layer: id, champ: 'clipsContent', motif: messageDErreur(erreur) });
   }
   const strokes = await lireLesPeinturesParEtapes(noeud, 'strokes', lecteur.cooperation, compterLaLecture, lecteur.lire);
   for (const peinture of await peinturesDe('strokes', strokes, noeud.id, manquees, lecteur.cooperation)) {
@@ -845,7 +849,7 @@ async function lireLeLayer(port: PortDuComposant, lecteur: Lecteur, etape: Etape
     if (FORMES_A_RAYONS.has(type)) poserLesRayons(noeud, layer, manquees);
   } else {
     await marquerLesLiaisonsDeStyle(noeud, layer, lecteur, manquees);
-    layer.valeursEnDur = await valeursEnDur(noeud, layer.liaisons, dimensions, epaisseur, strokes, layer, manquees, lecteur.cooperation);
+    layer.valeursEnDur = await valeursEnDur(noeud, layer.liaisons, dimensions, epaisseur, layer, manquees, lecteur.cooperation);
   }
   if (segments) layer.texte = await texteDe(lecteur, noeud, layer.liaisons, manquees, segments);
   // Un calque lu sous une instance appartient à la dépendance ou à la pièce posée : le nommage ne le juge pas au titre de l'hôte.

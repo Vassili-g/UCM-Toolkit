@@ -83,6 +83,13 @@ export interface LayerLu {
   /** Absents d'un relevé ancien qui ne lisait pas ces propriétés du layer. */
   blendMode?: string;
   flouArrierePlan?: boolean;
+  /**
+   * Vrai quand le layer porte au moins un effet non masqué (ombre, flou), faux quand `effects` ne contient aucun effet visible. Absent :
+   * non lu, donc compté comme un effet. Aucun contrôle ne conclut « sans effet » sur une valeur non lue (C93).
+   */
+  effetVisible?: boolean;
+  /** La valeur de `clipsContent` : le layer découpe ce qui dépasse. Absente : non lue, ce qui compte comme une découpe (C93). */
+  decoupe?: boolean;
   dimensions: { x: number; y: number; largeur: number; hauteur: number };
   /**
    * Les rayons des coins, en pixels : haut gauche, haut droit, bas droit, bas gauche, liés ou non à une variable. Absents : le

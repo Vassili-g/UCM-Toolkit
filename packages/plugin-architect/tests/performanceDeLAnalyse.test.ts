@@ -61,7 +61,7 @@ test('une variable partagée par 90 layers se lit une fois, et les autres faits 
   const autresFaits = {
     ...releve,
     variants: releve.variants.map((variant) => ({
-      ...variant, layers: variant.layers.map(({ blendMode, flouArrierePlan, ...layer }) => layer),
+      ...variant, layers: variant.layers.map(({ blendMode, flouArrierePlan, effetVisible, decoupe, ...layer }) => layer),
     })),
   };
   assert.equal(createHash('sha256').update(JSON.stringify(autresFaits)).digest('hex'), EMPREINTE_DU_RELEVE);

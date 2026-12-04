@@ -8,6 +8,7 @@ import type { Constat, Correction } from './constat.js';
 import { axesDuReleve, axesDuReleveParEtapes, estLaFamilleCouleur, etatReconnu, memeValeurDAxe, rangDuSegmentDAxe, roleDuToken, segmentDAxe, segmentEcritPourLaValeur, tokenVautPourLeLayer, tokensDuComposant, tokensDuComposantParEtapes, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
 import { rolesAdmisDuLayer } from './mapping.js';
 import { gardeLeDessin } from './gardeDuDessin.js';
+import { champSansEffet, epaisseurSeVoit, familleDeChampSansEffet, lecturesDesPeintures } from './liaisonsSansEffet.js';
 import { lectureManquee, peintureVisible, type LayerLu, type LiaisonLue, type PeintureLue, type ReleveDeComposant, type VariantLu } from './releve.js';
 
 /**
@@ -316,7 +317,7 @@ function* peinturesSansLiaison(releve: ReleveDeComposant, layer: LayerLu): Gener
  * C29 ne juge que les longueurs que le designer a écrites. La largeur et la hauteur du relevé viennent de la boîte calculée
  * (hug, fill) : rien ne prouve qu'une taille soit fixée, donc aucune n'est jugée. Un zéro n'est pas une taille à lier, et une valeur
  * d'instance vient de son maître. Un layer masqué ou sous un ancêtre masqué est jugé comme un autre, et le constat le dit (Q-F3-1).
- * Un champ dont la lecture a échoué n'est pas un constat.
+ * Un champ dont la lecture a échoué n'est pas un constat. Une épaisseur sans contour visible lu et un rayon qui ne dessine rien n'en sont pas non plus (`liaisonsSansEffet.ts`).
  */
 function constatsDeValeursEnDur(releve: ReleveDeComposant): Constat[] {
   const calcul = constatsDeValeursEnDurParEtapes(releve);
@@ -335,6 +336,7 @@ function* constatsDeValeursEnDurParEtapes(releve: ReleveDeComposant): Generator<
       for (const valeur of layer.valeursEnDur) {
         yield;
         if (!familleLayoutCompatible(valeur.champ) || valeur.valeur === 0 || lectureManquee(releve, layer.id, valeur.champ)) continue;
+        if (familleDeChampSansEffet(valeur.champ) === 'epaisseur' ? !epaisseurSeVoit(layer) : champSansEffet(layer, valeur.champ, lecturesDesPeintures(releve.lecture.manquees, layer.id))) continue;
         resultat.push({
           id: `C29:${variant.id}:${layer.id}:${valeur.champ}:${valeur.valeur}`, code: 'C29', type: 'corriger', famille: 'tailles',
           variants: [variant.id], layers: [layer.id], faits: { calque: layer.nom, champ: valeur.champ, valeur: valeur.valeur, ...faitsDeMasquage(masques.get(layer.id)) },

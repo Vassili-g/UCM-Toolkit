@@ -20,6 +20,7 @@ export { controlerLeNommageDesCalques, validerUnNomDeCalque } from './nommageDes
 export type { OptionsDuNommageDesCalques, RefusDeNom, VerdictDeNom } from './nommageDesCalques.js';
 export { controlerMapping, controlerMappingParEtapes } from './mapping.js';
 export { controlerCouches, controlerCouchesParEtapes } from './couche.js';
+export { epaisseurSeVoit, familleDeChampSansEffet, type FamilleDeChampSansEffet } from './liaisonsSansEffet.js';
 export { clesDesVariablesDeLayoutDesAliasDeComposant, controlerLesAliasDesComposants, remplacantDeLAlias } from './remplacantDAlias.js';
 export type { CouleurDePieceJugee, OccurrenceAffichante, QuestionDeVerdict, VerdictDeCouleur } from './couleursDesPieces.js';
 export { constatsDesCouleursDesPieces, DOSSIER_DES_COMPOSANTS_UCM, verdictDeLaCouleur } from './couleursDesPieces.js';

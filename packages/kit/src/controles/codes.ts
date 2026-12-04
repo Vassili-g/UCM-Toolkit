@@ -1,5 +1,5 @@
 /**
- * Le catalogue des codes de constat : la seule liste des `C7` à `C92` que les contrôles du kit et ceux d'UCM Architect rendent.
+ * Le catalogue des codes de constat : la seule liste des `C7` à `C93` que les contrôles du kit et ceux d'UCM Architect rendent.
  *
  * Chaque code y figure une fois. `Constat.code` ne prend que ces valeurs : un code absent d'ici ne compile pas, et
  * `tests/codesDesConstats.test.ts` relève les codes écrits dans `packages/kit/src/` et `packages/plugin-architect/src/` pour exiger
@@ -77,6 +77,7 @@ export const CODES_DES_CONSTATS = [
   { code: 'C90', familles: ['export'], types: ['verifier'], sens: 'Un texte propre au composant, que pilote une propriété, est renommé par Figma d’après son contenu : sa clé dans le contrat change avec le texte.' },
   { code: 'C91', familles: ['export'], types: ['verifier'], sens: 'Une même propriété pilote, dans chaque variant, un calque propre sous un nom différent : le contrat publie autant de clés que de noms.' },
   { code: 'C92', familles: ['liaisons'], types: ['corriger'], sens: 'Une icône posée dans un composant garde la couleur de son composant : un token de ce composant, ou la peinture en dur de son maître, au lieu d’un token de l’hôte.' },
+  { code: 'C93', familles: ['liaisons'], types: ['corriger'], sens: 'Une épaisseur de contour ou un rayon lié à une variable ne dessine rien : le layer n’a ni contour, ni remplissage, ni effet visible, ni découpe qui s’en servent.' },
 ] as const satisfies readonly EntreeDuCatalogue[];
 
 export type CodeDeConstat = (typeof CODES_DES_CONSTATS)[number]['code'];

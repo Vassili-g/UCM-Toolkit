@@ -16,7 +16,8 @@ export interface CreationDeVariable {
 
 export interface Correction {
   id: string;
-  sorte: 'liaison' | 'nom-de-valeur' | 'regles' | 'scope' | 'alias-de-mode' | 'variable' | 'nom-de-calque';
+  /** `delier` : retire la liaison d'une épaisseur de contour ou d'un rayon qui ne dessine rien (C93). `cible.variable` est la clé de la variable liée, `avant` son nom, `apres.nom` reste vide et `apres.valeur` la valeur à écrire une fois la liaison retirée (0 pour un rayon, absente pour une épaisseur). */
+  sorte: 'liaison' | 'nom-de-valeur' | 'regles' | 'scope' | 'alias-de-mode' | 'variable' | 'nom-de-calque' | 'delier';
   /** `layers` : pour `nom-de-calque`, les identifiants de tous les calques que la correction renomme (un calque d'un composant existe dans plusieurs variants) ; `layer` vaut le premier. */
   cible: { layer?: string; layers?: readonly string[]; champ?: string; indice?: number; plage?: { debut: number; fin: number }; variable?: string; mode?: string };
   avant: string | null;

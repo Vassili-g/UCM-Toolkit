@@ -572,7 +572,12 @@ forme que le vocabulaire du kit tolère lue comme son identifiant (`colors` lu
 aussi en tête d'un segment composé : `border-radius-tag` lu `radius-tag`). Un
 synonyme non écrit ou une distance entre chaînes ferait lier une autre
 variable qu'une renommée : sans cette égalité, le constat reste sans
-correction. Sans candidat par le nom, une question à un candidat se pose
+correction. Sans candidat par le nom, la correction relie une épaisseur de
+contour à l'unique variable active qui porte le nom ancien suivi de `-weight`
+(`Stroke/Outline` relié à `stroke/outline-weight`), quand ce nom est un chemin
+de la référence UCM et que sa valeur égale celle du layer. Figma lie les quatre
+côtés d'un contour un par un : ils se lisent par l'épaisseur du layer quand
+ils sont égaux. Sinon, une question à un candidat se pose
 quand une seule variable active du même type et du même groupe (le nom lu sans
 son dernier segment), liée nulle part dans le composant, vaut la valeur que le
 layer rend dans le mode du variant ; une valeur illisible ne pose aucune

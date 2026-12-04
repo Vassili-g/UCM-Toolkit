@@ -15,12 +15,16 @@ function releve(variantValeurs: Record<string, string>, layer: VariantLu['layers
 const GRIS = { r: 0.2, g: 0.2, b: 0.2, a: 1 };
 const COULEUR_DU_TOKEN = { Light: { valeur: GRIS } };
 
-function layer(options: { name?: string; type?: string; token?: string; champ?: string; painted?: boolean; value?: number } = {}): LayerLu {
+/** `contour` : le layer porte un contour visible, sans quoi une épaisseur ne se voit pas et C29 la laisse (`champSansEffet`). */
+function layer(options: { name?: string; type?: string; token?: string; champ?: string; painted?: boolean; contour?: boolean; value?: number } = {}): LayerLu {
   const champ = options.champ ?? 'fills';
   return {
     id: 'layer-1', nom: options.name ?? 'container', type: options.type ?? 'FRAME', parent: null, visible: true, opacite: 1,
     dimensions: { x: 0, y: 0, largeur: 20, hauteur: 20 },
-    peintures: options.painted ? [{ champ: champ as 'fills' | 'strokes', indice: 0, type: 'SOLID', visible: true, opacite: 1, blendMode: 'NORMAL', couleur: GRIS }] : [],
+    peintures: [
+      ...(options.painted ? [{ champ: champ as 'fills' | 'strokes', indice: 0, type: 'SOLID', visible: true, opacite: 1, blendMode: 'NORMAL', couleur: GRIS }] : []),
+      ...(options.contour ? [{ champ: 'strokes' as const, indice: 0, type: 'SOLID', visible: true, opacite: 1, blendMode: 'NORMAL', couleur: GRIS }] : []),
+    ],
     valeursEnDur: options.value === undefined ? [] : [{ champ, valeur: options.value }],
     liaisons: options.token ? [{ champ, indice: 0, porteur: 'layer-1', variable: { id: 'old', cle: 'old', nom: options.token, collection: 'components', distante: false } }] : [],
   };
@@ -281,7 +285,7 @@ const flottant = (cle: string, nom: string, valeurs: Record<string, { valeur: nu
 const c29DuCatalogue = (r: ReleveDeComposant, c: CatalogueDeReference) => proposerLesCorrections(r, c, []).find(({ code }) => code === 'C29');
 
 test('C29 propose alert/size/border-width quand ce token du composant vaut la valeur lue', () => {
-  const r = releve({ LegacyMode: 'classic' }, layer({ champ: 'strokeWeight', value: 1 }));
+  const r = releve({ LegacyMode: 'classic' }, layer({ champ: 'strokeWeight', value: 1, contour: true }));
   const c = catalogue([
     flottant('bw', 'alert/size/border-width', { Light: { valeur: 1 } }),
     flottant('layout-1', 'layout/stroke/1', { Light: { valeur: 1 } }, 'layout'),
@@ -315,7 +319,7 @@ test('C29 sans token exact du composant ne propose rien : ni correction ni quest
 });
 
 test('C29 avec deux tokens du composant exacts pose une question et ne corrige pas', () => {
-  const r = releve({ LegacyMode: 'classic' }, layer({ name: 'container', champ: 'strokeWeight', value: 1 }));
+  const r = releve({ LegacyMode: 'classic' }, layer({ name: 'container', champ: 'strokeWeight', value: 1, contour: true }));
   const multiple = catalogue([
     flottant('bw', 'alert/size/border-width', { Light: { valeur: 1 } }),
     flottant('bw-container', 'alert/size/container/border-width', { Light: { valeur: 1 } }),
@@ -326,7 +330,7 @@ test('C29 avec deux tokens du composant exacts pose une question et ne corrige p
 });
 
 test('C29 suit l’alias d’un token du composant vers layout pour trouver sa valeur', () => {
-  const r = releve({ LegacyMode: 'classic' }, layer({ champ: 'strokeWeight', value: 1 }));
+  const r = releve({ LegacyMode: 'classic' }, layer({ champ: 'strokeWeight', value: 1, contour: true }));
   const c = catalogue([
     flottant('layout-1', 'layout/stroke/1', { Light: { valeur: 1 } }, 'layout'),
     flottant('bw', 'alert/size/border-width', { Light: { alias: 'layout-1' } }),

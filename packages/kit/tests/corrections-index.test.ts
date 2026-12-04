@@ -34,7 +34,8 @@ export function fixture(): { releve: ReleveDeComposant; catalogue: CatalogueDeRe
       layer(id(3), 'frame-3', 'FRAME', { valeursEnDur: dur('gap', 4) }),
       layer(id(4), 'frame-4', 'FRAME', { valeursEnDur: dur('paddingLeft', 15) }),
       layer(doublon ? 'doublon' : id(5), 'frame-5', 'FRAME', { valeursEnDur: dur('cornerRadius', 12) }),
-      layer(id(6), 'frame-6', 'FRAME', { valeursEnDur: dur('strokeWeight', 1) }),
+      // Un contour visible, en dégradé pour qu'aucune liaison de couleur ne lui soit demandée : sans contour, l'épaisseur ne se voit pas et C29 la laisse.
+      layer(id(6), 'frame-6', 'FRAME', { peintures: [{ ...peinture, champ: 'strokes' as const, type: 'GRADIENT_LINEAR' }], valeursEnDur: dur('strokeWeight', 1) }),
       layer(id(7), 'frame-7', 'FRAME', { valeursEnDur: dur('itemSpacing', 40) }),
       layer(id(8), 'frame-8', 'FRAME'),
       layer(id(9), 'frame-9', 'FRAME', { visible: i % 2 === 0, valeursEnDur: dur('gap', 4) }),

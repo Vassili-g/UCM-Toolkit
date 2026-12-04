@@ -299,11 +299,14 @@ function button(texteClair = false): Monde {
 //   Aucun C49 : le label `Suivant` et les flèches `arrow-left-long` vivent sous l'instance du wrapper ; le relevé les lit et C49 les mesure (D31),
 //         noir sur blanc dans chaque état, ce qui passe. Le test suivant les fait échouer pour le montrer.
 //   Aucun C42, C45 ni C19 : les règles de Button couvrent ses booléens propres `iconLeft`, `iconRight`, `label` et `@icons` pour les deux flèches. L'axe Size de la pièce non exposée ne fait pas partie de cette API.
+//   C93 : les 6 variants Contained (2 couleurs x 3 états) lient l'épaisseur du contour de l'enveloppe à `border-width`, sans contour visible :
+//         la liaison ne dessine rien. Un variant Outlined a son contour et garde sa liaison.
 const ATTENDUS_DE_BUTTON: readonly Attendu[] = [
   ['C43', 'corriger', 'regles', 'regles:C43'],
   ['C83', 'verifier', 'variants', '.sizeWrapperButton:Size'],
   ['C53', 'info', 'contraste', '4 variants'],
   ['C50', 'info', 'contraste', 'fond-de-repli'],
+  ...COULEURS.flatMap((couleur) => ETATS.map((etat): Attendu => ['C93', 'corriger', 'liaisons', `C93:variant-${couleur}-Contained-${etat}:enveloppe-${couleur}-Contained-${etat}:strokeWeight`])),
 ];
 
 test('D15 : Button rend les constats que ses décisions attendent, et aucun C24', async () => {

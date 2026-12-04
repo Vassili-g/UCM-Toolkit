@@ -71,8 +71,9 @@ export const GABARITS: Readonly<Record<NomDeFamille, Gabarit>> = {
   'controle-couches': [
     'releve.jeu.nom', ...sous('releve.lecture.manquees.*', 'layer', 'champ'), ...PROPRIETES,
     ...sous('releve.variants.*', 'id', 'nom', 'valeurs'),
-    ...sous(LAYERS, 'id', 'nom', 'parent', 'sorte', 'instanceDe.nom', 'peintures.*.champ', 'peintures.*.indice'),
-    ...sous(LIAISONS_DU_LAYER, 'champ', 'indice', 'plage', 'provenance', 'surcharge.id', 'surcharge.nom', 'variable.cle', 'variable.nom'),
+    // C93 et le tri de C80 : ce que `liaisonSansEffet` lit du dessin du layer (contour, remplissage, effet, découpe) et des peintures non lues.
+    ...sous(LAYERS, 'id', 'nom', 'parent', 'sorte', 'instanceDe.nom', 'peintures.*.champ', 'peintures.*.indice', 'peintures.*.visible', 'peintures.*.opacite', 'peintures.*.opacity', 'effetVisible', 'decoupe'),
+    ...sous(LIAISONS_DU_LAYER, 'champ', 'indice', 'plage', 'provenance', 'illisible', 'surcharge.id', 'surcharge.nom', 'variable.cle', 'variable.nom'),
     // C20 : le remplaçant d'un alias lit la valeur de la primitive visée et de chaque variable de layout, et les libraries activées pour dire si le token est distant.
     ...COLLECTIONS, 'catalogue.collections.*.modes', 'catalogue.librariesActives', ...sous('catalogue.variables.*', 'cle', 'nom', 'collection', 'type', 'etat', 'distante', 'valeurs'),
   ],
@@ -119,7 +120,9 @@ export const GABARITS: Readonly<Record<NomDeFamille, Gabarit>> = {
     'releve.jeu.nom', ...PROPRIETES,
     // C86 : les liaisons que chaque layer pose, et les libraries activées.
     ...sous('releve.variants.*', 'id', 'valeurs'),
-    ...sous(LAYERS, 'id', 'nom', 'texte.plages.*.debut', 'texte.plages.*.fin'),
+    // `liaisonSansEffet` : C86 ne juge pas une épaisseur ou un rayon qui ne dessine rien, que C93 retire.
+    ...sous(LAYERS, 'id', 'nom', 'texte.plages.*.debut', 'texte.plages.*.fin', 'peintures.*.champ', 'peintures.*.visible', 'peintures.*.opacite', 'peintures.*.opacity', 'effetVisible', 'decoupe'),
+    ...sous('releve.lecture.manquees.*', 'layer', 'champ'),
     ...sous(LIAISONS_DU_LAYER, 'champ', 'indice', 'plage', 'provenance', 'illisible', 'surcharge.id', 'surcharge.nom', 'variable.cle', 'variable.nom', 'variable.distante', 'variable.collectionCle'),
     'catalogue.librariesActives',
     ...sous('catalogue.collections.*', 'cle', 'nom', 'role', 'etat', 'modes'),
