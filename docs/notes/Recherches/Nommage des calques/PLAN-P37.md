@@ -13,7 +13,7 @@ Ce plan suit la piste P37 de `docs/notes/Recherches/Evolutions globales/pistes.j
 ## Étape 1. Conception
 
 - [x] 1.1 Recherche, mesure sur deux captures et décisions du mainteneur sur Q1 et Q2. (544b4c1f, 86332e59)
-- [ ] 1.2 Critique de Codex (`_local/p37/codex/CRITIQUE-P37.md`), corrections de la recherche et plan en sous-lots.
+- [x] 1.2 Critique de Codex (`_local/p37/codex/CRITIQUE-P37.md`), corrections de la recherche et plan en sous-lots. (88324372)
 
 ## Étape 2. Kit
 
