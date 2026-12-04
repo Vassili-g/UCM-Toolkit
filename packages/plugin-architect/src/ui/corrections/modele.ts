@@ -112,7 +112,7 @@ export interface ContexteDeCartes {
   readonly liaisons?: ContexteDAFaire['liaisons'];
 }
 
-type Genre = 'modele' | 'regles' | 'nom' | 'tailles' | 'texte' | 'jetons' | 'lier' | 'alias' | 'library';
+type Genre = 'modele' | 'regles' | 'nom' | 'calque' | 'tailles' | 'texte' | 'jetons' | 'lier' | 'alias' | 'library';
 
 const segments = (nom: string): string[] => nom.split('/');
 
@@ -148,6 +148,8 @@ function genreDe(constat: Constat, correction: Correction, contexte: ContexteDeC
   if (texte(constat.faits.modele) !== null) return { cle: `modele:${constat.faits.modele}:${sorteDuModele(constat) ?? ''}`, genre: 'modele', section: 'liaisons' };
   if (correction.sorte === 'regles' && correction.apres.nom === 'ajouter') return { cle: `regles:ajouter:${correction.cible.layer ?? ''}`, genre: 'regles', section: 'regles' };
   if (correction.sorte === 'regles') return { cle: `regles:${correction.id}`, genre: 'regles', section: 'regles' };
+  // Un layer à renommer : une carte par correction, car chacune a son nom et ses variants.
+  if (correction.sorte === 'nom-de-calque') return { cle: `calque:${correction.id}`, genre: 'calque', section: 'noms' };
   if (correction.sorte === 'nom-de-valeur') return { cle: `nom:${correction.cible.champ ?? ''}:${correction.avant ?? ''}:${correction.apres.nom}`, genre: 'nom', section: 'noms' };
   // Un alias de mode change la cible d'un token du composant (C63) : il n'a pas de layer, sa carte nomme le token.
   if (correction.sorte === 'alias-de-mode') return { cle: `alias:${correction.apres.nom}`, genre: 'alias', section: 'liaisons' };
@@ -168,6 +170,11 @@ function proprieteDeLaLigne(constat: Constat): string {
 function ligneDe(constat: Constat, correction: Correction, contexte: ContexteDeCartes): LigneDeCarte {
   if (correction.sorte === 'regles' && correction.apres.nom === 'ajouter') {
     return { id: correction.id, constat, correction, avant: T.aucuneRegle, absence: true, variant: [], apres: proprieteDeLaLigne(constat), marquesAvant: [], marquesApres: [] };
+  }
+  if (correction.sorte === 'nom-de-calque') {
+    // Le nom d'un layer ne porte pas de barre oblique : il ne se coupe pas en segments.
+    const avant = correction.avant === null || correction.avant === '' ? T.sansNom : correction.avant;
+    return { id: correction.id, constat, correction, avant, variant: [], apres: correction.apres.nom, marquesAvant: [0], marquesApres: [0] };
   }
   const apres = sansPrefixe(correction.apres.nom, contexte.composant);
   const apresSegments = segments(apres);
@@ -260,6 +267,10 @@ function carteDe(cle: string, genre: Genre, section: SectionDeCorrections, ligne
     const questions = contexte.constats.filter((constat) => constat.question !== undefined && constat.faits.modele === modele && (sorte === null || sorteDuModele(constat) === sorte)).length;
     phrase = [T.copier, { variant: modele }];
     meta = [T.copieMeta(nomsDeVariants.length, lignes.length, questions)];
+  } else if (genre === 'calque') {
+    phrase = [T.renommerLeLayer(premiere.correction.avant ?? '', premiere.correction.apres.nom)];
+    const variants = premiere.correction.cible.layers?.length ?? 1;
+    meta = variants > 1 ? [T.variantsDuLayer(variants)] : [];
   } else if (genre === 'nom') {
     phrase = [T.renommer, premiere.avant, T.en, premiere.apres];
     meta = [premiere.correction.cible.champ ?? ''];
@@ -295,19 +306,20 @@ function carteDe(cle: string, genre: Genre, section: SectionDeCorrections, ligne
     ...(proprietes.length > 0 ? [{ etiquette: T.propriete, valeur: proprietes.join(', ') }] : []),
     ...(regles.length > 0 ? [{ etiquette: T.regle, valeur: regles.join(' ') }] : []),
   ];
-  return { cle, section, jetons, phrase, meta, lignes, layers: genre === 'regles' ? [] : uniques(constats.flatMap(layersASelectionner)), constats, faits, origine: genre === 'modele' ? 'modele' : 'constats', attente: [], ...(groupes ? { groupes } : {}), ...(genre === 'library' ? { uneLigne: true as const } : {}) };
+  return { cle, section, jetons, phrase, meta, lignes, layers: genre === 'regles' ? [] : genre === 'calque' ? uniques(lignes.flatMap((ligne) => ligne.correction.cible.layers ?? [])) : uniques(constats.flatMap(layersASelectionner)), constats, faits, origine: genre === 'modele' ? 'modele' : 'constats', attente: [], ...(groupes ? { groupes } : {}), ...(genre === 'library' ? { uneLigne: true as const } : {}) };
 }
 
 /** Les cartes des corrections des constats, par intertitre puis dans l'ordre des constats. */
 export function cartesDeCorrections(constats: readonly Constat[], contexte: ContexteDeCartes): CarteDeCorrections[] {
   const groupes = new Map<string, { genre: Genre; section: SectionDeCorrections; lignes: LigneDeCarte[] }>();
   for (const constat of constats) {
-    const { correction } = constat;
-    if (!correction) continue;
-    const { cle, genre, section } = genreDe(constat, correction, contexte);
-    const groupe = groupes.get(cle) ?? { genre, section, lignes: [] };
-    groupe.lignes.push(ligneDe(constat, correction, contexte));
-    groupes.set(cle, groupe);
+    // Un constat à plusieurs cibles (C89, C90) porte une correction par cible, en plus de l'éventuelle correction seule.
+    for (const correction of [...(constat.correction ? [constat.correction] : []), ...(constat.corrections ?? [])]) {
+      const { cle, genre, section } = genreDe(constat, correction, contexte);
+      const groupe = groupes.get(cle) ?? { genre, section, lignes: [] };
+      groupe.lignes.push(ligneDe(constat, correction, contexte));
+      groupes.set(cle, groupe);
+    }
   }
   const cartes = [...groupes].map(([cle, groupe]) => carteDe(cle, groupe.genre, groupe.section, groupe.lignes, contexte));
   return SECTIONS.flatMap((section) => cartes.filter((carte) => carte.section === section));

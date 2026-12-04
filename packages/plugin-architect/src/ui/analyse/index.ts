@@ -17,6 +17,7 @@ import { createButton } from 'ucm-plugin-socle/src/ui/Button';
 
 import { champDe, natureDe, type LectureDeComposant } from '../../composant';
 import type { Constat } from '../../messages/commun';
+import { cleDeCible } from '../../messages/questions';
 import type { Application } from '../application';
 import { analyseApplicable, calculEnCours, demandeDAnalyseEnCours, analyseDuComposant, aDesLiaisonsPreparees, aPreparer, libraryAChoisir, type AnalyseRecue } from '../composant/analyse';
 import { monterLesCorrections, noteDeLEcriture, resultatDuLotEcrit } from '../corrections';
@@ -250,7 +251,12 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
     const ecrites = new Set(analyse.appliquees);
     return analyse.constats
       .map((constat) => {
-        const reponse = constat.question === undefined ? undefined : analyse.repondues[constat.question.id];
+        const { question } = constat;
+        if (question === undefined) return constat;
+        // Une question à champ libre garde une réponse par cible : chacune est une correction de plus du constat.
+        const saisies = (question.saisie?.cibles ?? []).flatMap((_, rang) => analyse.repondues[cleDeCible(question.id, rang)] ?? []);
+        if (saisies.length > 0) return { ...constat, corrections: [...(constat.corrections ?? []), ...saisies] };
+        const reponse = analyse.repondues[question.id];
         return reponse === undefined ? constat : { ...constat, correction: reponse };
       })
       .filter((constat) => constat.correction === undefined || !ecrites.has(constat.correction.id));

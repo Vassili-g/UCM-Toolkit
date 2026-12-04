@@ -57,6 +57,10 @@ export const TEXTES_CORRECTIONS = {
     lierLeLayer: (layer: string | undefined): string => `Lier ${layer === undefined ? 'le layer' : nomDeLayer(layer)} à `,
     creerLesRegles: (composant: string): string => `Créer l’instance de règles ${de(composant)}`,
     renommer: 'Renommer la valeur ',
+    // Un layer dont le nom change : « Renommer « Frame 12 » en « badge » », et le nombre de variants quand plusieurs layers portent ce nom.
+    renommerLeLayer: (avant: string, apres: string): string => `Renommer ${nomDeLayer(avant === '' ? '(sans nom)' : avant)} en ${nomDeLayer(apres)}`,
+    variantsDuLayer: (variants: number): string => `${variants} variants`,
+    sansNom: '(sans nom)',
     en: ' en ',
     copier: 'Copier les liaisons de ',
     copieMeta: (variants: number, liaisons: number, questions: number): string => `${variants} variants, ${liaisons} liaisons exactes, ${questions} cas dans Questions`,

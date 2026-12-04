@@ -213,7 +213,7 @@ const COMPOSANTS: Composant[] = (() => {
     { nom: 'Chip', axes: { State: ['Default'] }, couches: (b, _v, s) => [b.text('Label', 'foreground', s), icone(b, s, 'xmark', true)] },
     { nom: 'Avatar', axes: { Content: ['Image', 'Initials'], State: ['Default'] }, couches: (b, v, s) => (v.Content === 'Image' ? [image(b, 'Photo', 'ELLIPSE')] : [b.text('Initials', 'foreground', s)]) },
     { nom: 'Tooltip', axes: { State: ['Default'] }, couches: (b, _v, s) => [b.text('Label', 'foreground', s), forme(b, s, 'Pointer', 'VECTOR', 'background')] },
-    { nom: 'Card', axes: { State: ['Default'] }, couches: (b, _v, s) => [image(b, 'Image'), b.text('Title', 'foreground', s), forme(b, s, 'Divider', 'RECTANGLE', 'divider')] },
+    { nom: 'Card', axes: { State: ['Default'] }, couches: (b, _v, s) => [image(b, 'Cover'), b.text('Title', 'foreground', s), forme(b, s, 'Divider', 'RECTANGLE', 'divider')] },
     { nom: 'Dialog', axes: { State: ['Default'] }, couches: (b, _v, s) => [forme(b, s, 'Scrim', 'RECTANGLE', 'background'), b.text('Title', 'foreground', s), icone(b, s, 'xmark')] },
     { nom: 'Progress', axes: { State: ['Default'] }, couches: (b, _v, s) => [forme(b, s, 'Track', 'RECTANGLE', 'background'), forme(b, s, 'Value')] },
     { nom: 'Slider', axes: { State: ['Default'] }, couches: (b, _v, s) => [forme(b, s, 'Track', 'RECTANGLE', 'background'), forme(b, s, 'Range'), forme(b, s, 'Thumb', 'ELLIPSE')] },

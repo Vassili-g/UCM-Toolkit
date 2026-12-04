@@ -29,7 +29,7 @@ import { natureDe, type Nature } from '../../composant';
 import type { Constat, Correction } from '../../messages/commun';
 import { cartesDeCorrections, type CarteDeCorrections, type ContexteDeCartes } from '../corrections/modele';
 import { carteDAFaire, estAFaire, regrouperLesConstats, type CarteDAFaire } from '../ignores/modele';
-import { carteDeQuestion, estUneQuestion, regrouperLesCartes, type GroupeDeQuestions } from '../questions/modele';
+import { cartesDeQuestion, estUneQuestion, regrouperLesCartes, type GroupeDeQuestions } from '../questions/modele';
 import { ELEMENTS_DU_PANNEAU, type IdDElement } from '../textes/elements';
 
 export { ELEMENTS_DU_PANNEAU, type IdDElement };
@@ -113,7 +113,7 @@ export function elementsDuPanneau(tous: readonly Constat[], contexte: ContexteDe
   const constats = tous.filter((constat) => !estUneInformation(constat));
   const corrections: Array<Entree & { carte: CarteDeCorrections }> = cartesDeCorrections(constats, { ...contexte, constats }).map((carte) => ({ carte, constats: carte.constats }));
   const repondue = (constat: Constat): boolean => constat.question !== undefined && reponses[constat.question.id] !== undefined;
-  const cartesDeQuestions = constats.filter((constat) => estUneQuestion(constat) || repondue(constat)).flatMap((constat) => carteDeQuestion(constat, contexte) ?? []);
+  const cartesDeQuestions = constats.filter((constat) => estUneQuestion(constat) || repondue(constat)).flatMap((constat) => cartesDeQuestion(constat, contexte));
   const questions: Array<Entree & { groupe: GroupeDeQuestions }> = regrouperLesCartes(cartesDeQuestions, reponses).map((groupe) => ({ groupe, constats: groupe.cartes.map((carte) => carte.constat) }));
   const aFaire: Array<Entree & { carte: CarteDAFaire }> = regrouperLesConstats(constats.filter(estAFaire), contexte).map((groupe) => ({ carte: carteDAFaire(groupe[0], contexte, groupe), constats: groupe }));
 

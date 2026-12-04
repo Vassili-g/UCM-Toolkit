@@ -389,6 +389,12 @@ function precise(constat: Constat, contexte: ContexteDAFaire, groupe: readonly C
       };
     case 'C66':
       return icone(constat, contexte);
+    case 'C89':
+      return nomParDefaut(constat, contexte);
+    case 'C90':
+      return texteQuiSuitSonContenu(constat, contexte);
+    case 'C91':
+      return layerSousPlusieursNoms(constat, contexte);
     case 'C87': {
       const hote = texte(faits.hote) ?? contexte.composant;
       return {
@@ -414,6 +420,87 @@ function precise(constat: Constat, contexte: ContexteDAFaire, groupe: readonly C
     default:
       return liaisonOuNom(constat, contexte);
   }
+}
+
+/** Un fait que le kit écrit « Nom (Suffixe) » : le nom, et ce que la parenthèse porte (le type du layer, la référence de la propriété, les variants). */
+function nomEtSuffixe(valeur: string | number | undefined): { readonly nom: string; readonly suffixe: string } | null {
+  const lu = texte(valeur);
+  const trouve = lu === null ? null : /^([\s\S]*) \(([^()]*)\)$/.exec(lu);
+  return trouve === null ? null : { nom: trouve[1], suffixe: trouve[2] };
+}
+
+/** Les faits `calque1`, `calque2`… d'un constat, du rang 1 au nombre que `faits[compte]` annonce. */
+const lignesDeNom = (constat: Constat, compte: string, prefixe: string): Array<{ readonly nom: string; readonly suffixe: string }> =>
+  Array.from({ length: nombre(constat.faits[compte]) ?? 0 }, (_, rang) => nomEtSuffixe(constat.faits[`${prefixe}${rang + 1}`])).flatMap((ligne) => ligne ?? []);
+
+/** Le composant interne dont le constat parle, ou `null` quand c'est l'hôte : la phrase le dit alors en tête. */
+function composantInterne(constat: Constat, contexte: ContexteDAFaire): string | null {
+  const proprietaire = texte(constat.faits.proprietaire);
+  return proprietaire !== null && proprietaire !== contexte.composant ? proprietaire : null;
+}
+
+const dansLInterne = (interne: string | null, phrase: string): string => (interne === null ? phrase : T.dansLeComposantInterne(interne, phrase));
+
+/** Une carte qui porte une proposition (une correction ou une question) dit ce que le renommage change dans le contrat. */
+const avecLaNote = (constat: Constat, statut: string): string =>
+  (constat.corrections !== undefined && constat.corrections.length > 0) || constat.question?.saisie !== undefined ? `${statut}. ${T.noteDeRenommage}` : statut;
+
+/** C89 : des layers gardent le nom que Figma leur a donné ; les règles `@icons` qui citent un layer le disent. */
+function nomParDefaut(constat: Constat, contexte: ContexteDAFaire): Contenu | null {
+  const noms = lignesDeNom(constat, 'calques', 'calque').map(({ nom }) => nom);
+  if (noms.length === 0) return null;
+  const icones = (texte(constat.faits.reglesIcones) ?? '').split(', ').filter((nom) => nom !== '');
+  const phrase = dansLInterne(composantInterne(constat, contexte), T.nomParDefaut(noms));
+  return {
+    phrase: icones.length === 0 ? phrase : `${phrase} ${T.reglesIcones(icones)}`,
+    lieu: lieuDe(constat, contexte, { sansLayer: true }),
+    statut: avecLaNote(constat, T.nomParDefautStatut(noms.length)),
+  };
+}
+
+/** C90 : des textes prennent le nom de leur contenu ; la propriété s'écrit sans son suffixe `#…`. */
+function texteQuiSuitSonContenu(constat: Constat, contexte: ContexteDAFaire): Contenu | null {
+  const textes = lignesDeNom(constat, 'textes', 'texte').map(({ nom, suffixe }) => ({ nom, propriete: suffixe.replace(/#[^#]*$/, '') }));
+  if (textes.length === 0) return null;
+  return {
+    phrase: dansLInterne(composantInterne(constat, contexte), T.texteQuiSuitSonContenu(textes)),
+    lieu: lieuDe(constat, contexte, { sansLayer: true }),
+    statut: avecLaNote(constat, T.texteQuiSuitSonContenuStatut(textes.length)),
+  };
+}
+
+/** Le nombre de variants qu'une liste « a, b, c » de noms de variants porte ; les noms contiennent eux-mêmes des virgules, d'où la recherche par nom connu. `null` quand un nom reste. */
+function compterLesVariants(liste: string, connus: readonly string[]): number | null {
+  let reste = `, ${liste}`;
+  let compte = 0;
+  for (const nom of [...connus].sort((a, b) => b.length - a.length)) {
+    const jeton = `, ${nom}`;
+    for (let debut = reste.indexOf(jeton); debut >= 0; debut = reste.indexOf(jeton, debut + 1)) {
+      const fin = debut + jeton.length;
+      if (fin !== reste.length && reste[fin] !== ',') continue;
+      reste = `${reste.slice(0, debut)}${reste.slice(fin)}`;
+      compte += 1;
+      break;
+    }
+  }
+  return reste === '' && compte > 0 ? compte : null;
+}
+
+/** C91 : une phrase par propriété qui pilote, sous des noms différents, le même layer dans plusieurs variants. */
+function layerSousPlusieursNoms(constat: Constat, contexte: ContexteDAFaire): Contenu | null {
+  const connus = contexte.variants.map(({ nom }) => nom);
+  const phrases = Array.from({ length: nombre(constat.faits.references) ?? 0 }, (_, rang) => {
+    const propriete = (texte(constat.faits[`reference${rang + 1}`]) ?? '').replace(/#[^#]*$/, '');
+    const noms = (texte(constat.faits[`noms${rang + 1}`]) ?? '').split(' ; ').flatMap((entree) => nomEtSuffixe(entree) ?? [])
+      .map(({ nom, suffixe }) => ({ nom, variants: compterLesVariants(suffixe, connus) }));
+    return propriete === '' || noms.length === 0 ? [] : [T.layerSousPlusieursNoms(propriete, noms)];
+  }).flat();
+  if (phrases.length === 0) return null;
+  return {
+    phrase: dansLInterne(composantInterne(constat, contexte), phrases.join(' ')),
+    lieu: lieuDe(constat, contexte, { sansLayer: true }),
+    statut: avecLaNote(constat, T.layerSousPlusieursNomsStatut),
+  };
 }
 
 /** Les lignes que le kit range dans `faits.lignes` (texte JSON) ; vide quand le fait manque ou n'est pas lisible. */
@@ -667,8 +754,8 @@ export function carteDAFaire(constat: Constat, contexte: ContexteDAFaire, groupe
   return { constat, groupe, aSelectionner, section, phrase, lieu: lieuDe(vu, contexte, { variantsDansLaPhrase: nomme, apres: elements === null ? [] : [elements] }), statut: texte(faits.action), faits: [] };
 }
 
-/** Les constats à faire dans Figma : ni correction, ni question à trancher. Une question sans candidat ne se répond pas : elle reste ici. */
-export const estAFaire = (constat: Constat): boolean => constat.correction === undefined && (constat.question === undefined || constat.question.candidats.length === 0);
+/** Les constats à faire dans Figma : ni correction, ni question à trancher. Une question sans candidat ne se répond pas : elle reste ici, sauf la question à saisie, où le designer écrit un nom. */
+export const estAFaire = (constat: Constat): boolean => constat.correction === undefined && (constat.question === undefined || (constat.question.candidats.length === 0 && constat.question.saisie === undefined));
 
 /**
  * La clé de groupe d'un constat C17 ou C24 sans correction ni question (D6) : le même code, le même champ peint, le même rôle lu, le même
@@ -681,6 +768,12 @@ function cleDeGroupe(constat: Constat, contexte: ContexteDAFaire): string | null
     const { cible, couche, admises } = constat.faits;
     if (typeof cible === 'string' && cible && typeof couche === 'string' && couche && typeof admises === 'string' && admises) {
       return JSON.stringify([constat.code, couche, admises.split(',').sort()]);
+    }
+  }
+  if (constat.code === 'C32' && estAFaire(constat) && constat.limite !== true) {
+    const { token, motif, distant, library } = constat.faits;
+    if (typeof token === 'string' && token && (motif === 'nom-illisible' || motif === 'sans-variant' || motif === 'inutilise')) {
+      return JSON.stringify([constat.code, constat.faits.couleur === 1 ? 'couleur' : 'taille', motif, distant ?? null, texte(library)]);
     }
   }
   if (constat.code === 'C86' && estAFaire(constat)) return JSON.stringify([constat.code, texte(constat.faits.ancienne), texte(constat.faits.library), cheminDuCalque(constat, contexte)]);
@@ -712,9 +805,3 @@ export function cartesDAFaire(constats: readonly Constat[], contexte: ContexteDA
   const cartes = regrouperLesConstats(constats, contexte).map((groupe) => carteDAFaire(groupe[0], contexte, groupe));
   return SECTIONS_D_A_FAIRE.flatMap((section) => cartes.filter((carte) => carte.section === section));
 }
-  if (constat.code === 'C32' && estAFaire(constat) && constat.limite !== true) {
-    const { token, motif, distant, library } = constat.faits;
-    if (typeof token === 'string' && token && (motif === 'nom-illisible' || motif === 'sans-variant' || motif === 'inutilise')) {
-      return JSON.stringify([constat.code, constat.faits.couleur === 1 ? 'couleur' : 'taille', motif, distant ?? null, texte(library)]);
-    }
-  }
