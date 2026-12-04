@@ -77,7 +77,9 @@ export const TEXTES_IGNORES = {
   // La section Informations : ce que l'analyse n'a pas mesuré. Ses lignes ne sont pas des constats.
   informationsDuPanneau: {
     titre: 'Informations',
-    variantsExclus: (variant: string): string => `Le variant ${variant} est désactivé : le contraste et la taille de la cible ne sont pas contrôlés.`,
+    variantsExclus: (variant: string, nombre: number): string => nombre > 1
+      ? `Les ${nombre} variants ${variant} sont désactivés : le contraste et la taille de leur cible ne sont pas contrôlés.`
+      : `Le variant ${variant} est désactivé : le contraste et la taille de la cible ne sont pas contrôlés.`,
     contrasteNonMesure: (champ: string, layer: string | null, cause: string): string =>
       `Contraste non mesuré : le ${CHAMPS_DE_CONTRASTE[champ] ?? 'fill'}${layer === null ? '' : ` du layer \`${layer}\``} ${CAUSES_DE_LIMITE[cause] ?? 'n’a pas pu être lu'}.`,
     contrasteBloqueParVariable: (variable: string, raison: string, modes: string | null, mesures: number): string => {
@@ -257,6 +259,9 @@ export const TEXTES_IGNORES = {
     // C80 : une couleur ou une taille liée à une variable qui n'est pas un token du composant.
     liaisonHorsDuComposant: (propriete: string, layer: string, token: string, couche: string): string =>
       `Le ${propriete} du layer ${nomDeLayer(layer)} est lié à \`${token}\`, un token de ${couche}.`,
+    // C80 groupé : la carte réunit les quatre coins d'un radius, ou les quatre côtés d'un stroke weight.
+    liaisonHorsDuComposantFamille: (famille: string, layer: string, token: string, couche: string): string =>
+      `Le ${famille === 'epaisseur' ? 'stroke weight de chaque côté' : 'radius de chaque coin'} du layer ${nomDeLayer(layer)} est lié à \`${token}\`, un token de ${couche}.`,
     liaisonHorsDuComposantStatut: 'Liez-le à un token du composant',
     // C87 : une couleur du maître d'une pièce que les occurrences ne remplacent pas. La phrase dit le fait, le statut le geste.
     couleurDePiece: (piece: string, hote: string, variante: string, champ: string, layer: string, origine: string, token: string): string => {

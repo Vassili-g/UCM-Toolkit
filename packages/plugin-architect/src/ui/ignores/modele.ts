@@ -16,6 +16,7 @@
  * deux couleurs hexadécimales, le fond déjà composé) et `rapports` (les autres modes mesurés, un texte JSON de paires
  * `[étiquette du mode, rapport]`). Sans eux la mesure s'écrit sans échantillon, et les autres modes se réduisent à leur nombre.
  */
+import { familleDeChampSansEffet } from '@ucm-kit/core/controles';
 import { ecrireContraste, ecrireSeuil } from '@ucm-kit/core/emplois';
 
 import type { Constat } from '../../messages/commun';
@@ -643,7 +644,9 @@ function liaisonOuNom(constat: Constat, contexte: ContexteDAFaire): Contenu | nu
     }
     case 'C80':
       return {
-        phrase: T.liaisonHorsDuComposant(T.proprieteDeFigma(texte(faits.champ) ?? ''), calqueDe(constat, contexte) ?? '', texte(faits.token) ?? '', texte(faits.couche) ?? ''),
+        phrase: texte(faits.familleDuGroupe) !== null
+          ? T.liaisonHorsDuComposantFamille(texte(faits.familleDuGroupe) ?? '', calqueDe(constat, contexte) ?? '', texte(faits.token) ?? '', texte(faits.couche) ?? '')
+          : T.liaisonHorsDuComposant(T.proprieteDeFigma(texte(faits.champ) ?? ''), calqueDe(constat, contexte) ?? '', texte(faits.token) ?? '', texte(faits.couche) ?? ''),
         lieu: sansLayer, statut: T.liaisonHorsDuComposantStatut,
       };
     case 'C86': {
@@ -728,11 +731,14 @@ function constatDuGroupe(groupe: readonly Constat[]): Constat {
   const [premier] = groupe;
   if (groupe.length === 1) return premier;
   const tokens = new Set(groupe.map((constat) => texte(constat.faits.token) ?? ''));
+  const champs = new Set(groupe.map((constat) => texte(constat.faits.champ) ?? ''));
+  // Un groupe C80 qui mêle plusieurs champs d'une famille nomme la famille, pas un seul coin.
+  const famille: Constat['faits'] = premier.code === 'C80' && champs.size > 1 ? { familleDuGroupe: familleDuChamp(texte(premier.faits.champ) ?? '') } : {};
   return {
     ...premier,
     variants: [...new Set(groupe.flatMap((constat) => constat.variants))],
     layers: [...new Set(groupe.flatMap((constat) => constat.layers))],
-    faits: tokens.size > 1 ? { ...premier.faits, tokensDuGroupe: tokens.size } : premier.faits,
+    faits: { ...premier.faits, ...(tokens.size > 1 ? { tokensDuGroupe: tokens.size } : {}), ...famille },
   };
 }
 
@@ -757,11 +763,21 @@ export function carteDAFaire(constat: Constat, contexte: ContexteDAFaire, groupe
 /** Les constats à faire dans Figma : ni correction, ni question à trancher. Une question sans candidat ne se répond pas : elle reste ici, sauf la question à saisie, où le designer écrit un nom. */
 export const estAFaire = (constat: Constat): boolean => constat.correction === undefined && (constat.question === undefined || (constat.question.candidats.length === 0 && constat.question.saisie === undefined));
 
+/** Un rayon (`cornerRadius` et ses quatre coins) ou une épaisseur de contour (`strokeWeight` et ses quatre côtés), lus par le kit ; tout autre champ est sa propre famille. */
+const familleDuChamp = (champ: string): string => familleDeChampSansEffet(champ) ?? champ;
+
+/** Le chemin du calque pour une clé de groupe : la racine d'un variant porte le nom de son variant (voir `lieuDe`), donc elle compte pour un seul chemin. */
+function cheminDuGroupe(constat: Constat, contexte: ContexteDAFaire): string | null {
+  const chemin = cheminDuCalque(constat, contexte);
+  return chemin !== null && nomsDesVariants(constat, contexte).includes(chemin) ? 'racine' : chemin;
+}
+
 /**
  * La clé de groupe d'un constat C17 ou C24 sans correction ni question (D6) : le même code, le même champ peint, le même rôle lu, le même
  * rôle attendu et le même chemin de calque. C32 sans correction ni question se groupe par sorte de token (couleur, que le kit marque `couleur: 1`, ou taille), motif, et library d'un token distant. `null` pour tout autre constat, qui garde sa carte. Un constat qui nomme un modèle ou des
  * homonymes a sa phrase propre et ne se groupe pas. Un C86 sans correction se groupe par ancienne variable, library nommée et chemin de
- * calque : la même liaison dans chaque variant fait une carte. C20 réunit les alias qui visent la même collection et admettent les mêmes cibles.
+ * calque : la même liaison dans chaque variant fait une carte. C80 sans correction se groupe par token lié, famille de champ (rayon, épaisseur du
+ * contour) et chemin de calque. Pour C80 et C86, la racine d'un variant compte pour un seul chemin. C20 réunit les alias qui visent la même collection et admettent les mêmes cibles.
  */
 function cleDeGroupe(constat: Constat, contexte: ContexteDAFaire): string | null {
   if (constat.code === 'C20' && estAFaire(constat) && constat.limite !== true) {
@@ -776,7 +792,8 @@ function cleDeGroupe(constat: Constat, contexte: ContexteDAFaire): string | null
       return JSON.stringify([constat.code, constat.faits.couleur === 1 ? 'couleur' : 'taille', motif, distant ?? null, texte(library)]);
     }
   }
-  if (constat.code === 'C86' && estAFaire(constat)) return JSON.stringify([constat.code, texte(constat.faits.ancienne), texte(constat.faits.library), cheminDuCalque(constat, contexte)]);
+  if (constat.code === 'C86' && estAFaire(constat)) return JSON.stringify([constat.code, texte(constat.faits.ancienne), texte(constat.faits.library), cheminDuGroupe(constat, contexte)]);
+  if (constat.code === 'C80' && estAFaire(constat)) return JSON.stringify([constat.code, texte(constat.faits.token), familleDuChamp(texte(constat.faits.champ) ?? ''), cheminDuGroupe(constat, contexte)]);
   if ((constat.code !== 'C17' && constat.code !== 'C24') || !estAFaire(constat) || constat.limite === true) return null;
   const { faits } = constat;
   if (faits.modele !== undefined || faits.homonymes !== undefined) return null;

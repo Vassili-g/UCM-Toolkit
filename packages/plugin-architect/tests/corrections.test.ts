@@ -95,6 +95,18 @@ test('une correction nom-de-valeur entre dans le lot et se compte dans le résum
   assert.equal(rendu.resume, '1 valeur de variante renommée');
 });
 
+test('une correction delier (C93) entre dans le lot et se compte à part des liaisons posées', async () => {
+  const b = banc();
+  const e = ecritures();
+  const analyse = analyseAvec(b, correction('d1', 'delier'), correction('d2', 'delier'), correction('l1', 'liaison'));
+  await traiterAvec(e.doubles)({ type: 'appliquer-corrections', analyse, ids: ['d1', 'd2', 'l1'] }, b.contexte);
+  assert.deepEqual(e.lots, [['d1', 'd2', 'l1']]);
+  const [rendu] = deType(b.envoyes, 'corrections-appliquees');
+  assert.equal(rendu.ecrites, 3);
+  assert.equal(rendu.resume, '1 layer lié, 2 liaisons sans effet retirées');
+  assert.equal(resumeDuLot(0, 0, [], 0, 0, 1), '1 liaison sans effet retirée');
+});
+
 test('les sautées du lot sont rendues avec leur motif, comptées dans le résumé', async () => {
   const b = banc();
   const e = ecritures({ refusees: { l2: 'objet-change', l3: 'fait-faux' } });

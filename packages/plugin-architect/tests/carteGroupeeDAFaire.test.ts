@@ -205,3 +205,52 @@ test('un C32 qui porte une correction ou une question reste seul', () => {
   const groupes = regrouperLesConstats([taillesIllisibles[0], taillesIllisibles[1], avecCorrection, avecQuestion], CONTEXTE_JAUGE);
   assert.deepEqual(groupes.map((groupe) => groupe.length), [2, 1, 1]);
 });
+
+// Lot 3.1 de P40 : la racine d'un variant porte le nom du variant ; ses coins et ses variants ne font pas une carte chacun.
+const VARIANTS_PASTILLE = Array.from({ length: 48 }, (_, rang) => ({ id: `v:${rang}`, nom: `Size=${rang}, State=Default` }));
+const CONTEXTE_PASTILLE: ContexteDAFaire = { composant: 'Pastille', variants: VARIANTS_PASTILLE, layers: new Map([['racine', 'racine'], ['icone', 'icone'], ['fond', 'fond']]) };
+const COINS = ['topLeftRadius', 'topRightRadius', 'bottomRightRadius', 'bottomLeftRadius'];
+const c80 = (variant: { id: string; nom: string }, champ: string, calque: string, token = 'Radius/md', layer = 'racine'): Constat => ({
+  id: `C80:${variant.id}:${layer}:${champ}`, code: 'C80', type: 'corriger', famille: 'tailles', variants: [variant.id], layers: [layer],
+  faits: { token, couche: 'layout', champ, calque },
+});
+const c86 = (variant: { id: string; nom: string }, calque: string): Constat => ({
+  id: `C86:${variant.id}`, code: 'C86', type: 'corriger', famille: 'liaisons', variants: [variant.id], layers: ['racine'],
+  faits: { ancienne: 'Old/Radius', library: 'Ancienne', calque },
+});
+
+test('192 C80 des quatre coins de la racine de 48 variants donnent une carte', () => {
+  const constats = VARIANTS_PASTILLE.flatMap((variant) => COINS.map((champ) => c80(variant, champ, variant.nom)));
+  assert.equal(constats.length, 192);
+  const cartes80 = cartesDAFaire(constats, CONTEXTE_PASTILLE);
+  assert.equal(cartes80.length, 1);
+  assert.equal(cartes80[0].groupe.length, 192);
+  assert.match(cartes80[0].phrase, /^Le radius de chaque coin du layer/);
+  assert.doesNotMatch(cartes80[0].phrase, /topLeft|coin supérieur/i);
+});
+
+test('48 C86 de racine, même ancienne variable et même library, donnent une carte', () => {
+  const constats = VARIANTS_PASTILLE.map((variant) => c86(variant, variant.nom));
+  assert.equal(cartesDAFaire(constats, CONTEXTE_PASTILLE).length, 1);
+});
+
+test('un C80 sur deux calques non racines donne deux cartes', () => {
+  const [v] = VARIANTS_PASTILLE;
+  const constats = [c80(v, 'cornerRadius', 'icone', 'Radius/md', 'icone'), c80(v, 'cornerRadius', 'fond', 'Radius/md', 'fond')];
+  assert.equal(cartesDAFaire(constats, CONTEXTE_PASTILLE).length, 2);
+});
+
+test('un C80 de rayon et un C80 d’épaisseur sur le même calque donnent deux cartes', () => {
+  const [v] = VARIANTS_PASTILLE;
+  const constats = [c80(v, 'cornerRadius', v.nom), c80(v, 'strokeTopWeight', v.nom)];
+  assert.equal(cartesDAFaire(constats, CONTEXTE_PASTILLE).length, 2);
+});
+
+test('Ignorer sur une carte C80 groupée enregistre chaque identifiant du groupe', () => {
+  const constats = VARIANTS.flatMap((variant) => COINS.map((champ) => c80(variant, champ, variant.nom)));
+  const banc = monter(constats);
+  assert.equal(cartes(banc).length, 1);
+  comme(cartes(banc)[0].querySelector('.bloc-bouton')).clic();
+  comme(cartes(banc)[0].querySelector('.constat-actions .btn-texte')).clic();
+  assert.deepEqual(banc.ignores.map(({ id }) => id), constats.map(({ id }) => id));
+});

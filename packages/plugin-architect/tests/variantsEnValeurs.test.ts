@@ -107,7 +107,7 @@ test('C45 : une règle sans propriété nomme la règle et le composant', () => 
 test('les variants exclus du contraste n’ont plus de lieu « Tous les variants désactivés »', () => {
   const carte = ligneDInformation(constat('x', 'C53', 'contraste', { variantsExclus: 2 }, ['v1', 'v3'], { type: 'info' }), CONTEXTE_A_FAIRE);
   assert.deepEqual(carte.lieu, ['2 variants', { puces: [['State', 'Default']] }]);
-  assert.equal(JSON.stringify(carte).includes('désactivés'), false);
+  assert.equal(JSON.stringify(carte).includes('Tous les variants désactivés'), false);
 });
 
 test('un constat sans variant garde « Tous les variants » en lieu', () => {

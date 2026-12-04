@@ -161,6 +161,23 @@ const analyseAncienneLibrarySansCorrection = { ...analyseAncienneLibrary, consta
   c86('icone-0', 0, ICON, 'icon', VARIABLE_SANS_CANDIDAT, false),
   c86('icone-1', 1, `${variantsAlert[1].id}:icon`, 'icon', VARIABLE_SANS_CANDIDAT, false),
 ] };
+/**
+ * C93 : la racine de deux variants d'Alert garde un radius lié à `radius/md` et un stroke weight lié à `stroke/ring-weight`, sans fill,
+ * stroke, effet ni découpe visibles. Les quatre liaisons font une carte, cochée d'avance.
+ */
+const c93 = (rang, champ, variable, rayon) => {
+  const layer = variantsAlert[rang].id;
+  const id = `C93:${layer}:${layer}:${champ}`;
+  return {
+    id, code: 'C93', type: 'corriger', famille: 'liaisons', variants: [layer], layers: [layer],
+    faits: { calque: variantsAlert[rang].nom, champ, variable, nature: rayon ? 'rayon' : 'epaisseur' },
+    correction: { id, sorte: 'delier', cible: { layer, champ, variable: `cle-${variable}` }, avant: variable, apres: { nom: '', ...(rayon ? { valeur: 0 } : {}) }, aRelire: { axes: {}, regle: 'Une épaisseur de contour ou un rayon sans contour, remplissage, effet ni découpe visibles ne dessine rien : la liaison se retire, et un rayon revient à 0.', avant: variable } },
+  };
+};
+const analyseLiaisonsSansEffet = { type: 'analyse', analyse: IDENTITE, statut: 'complete', lecture: null, variants: variantsAlert, constats: [
+  c93(0, 'cornerRadius', 'radius/md', true), c93(0, 'strokeWeight', 'stroke/ring-weight', false),
+  c93(1, 'cornerRadius', 'radius/md', true), c93(1, 'strokeWeight', 'stroke/ring-weight', false),
+] };
 const panneauAncienneLibrary = (analyse) => [preferences(), etroite, choisir(alertCorrections), composant(alertCorrections), apercu(alertCorrections), { message: analyse }, { message: aucunIgnore }, { clic: '.bouton-panneau' }];
 
 const ETATS = [
@@ -173,6 +190,11 @@ const ETATS = [
     id: 'c-ancienne-library-sans-correction', titre: 'Variables d’une ancienne library, sans correction', quand: 'Alert est analysé : un layer lie, dans deux variants, une variable d’une library qui n’est plus activée ; aucune variable de la library active ne porte ce nom ; le designer ouvre le panneau.',
     regarder: 'Le sommaire : Tout et Variables d’une ancienne library, 1 point ; une seule carte À corriger, sans case, pour les deux variants : « alert/Colors/Info/Standard/Icon vient d’une library qui n’est plus activée. Aucune variable de Library Neuve ne porte ce nom. Reliez ce layer à la bonne variable dans Figma. » ; la ligne grise nomme les deux variants puis le layer icon ; la ligne d’actions propose Sélectionner et Ignorer.',
     existe: true, atteinte: panneauAncienneLibrary(analyseAncienneLibrarySansCorrection),
+  },
+  {
+    id: 'c-liaisons-sans-effet', titre: 'Liaisons qui ne dessinent rien', quand: 'Alert est analysé : la racine de deux variants lie un radius et un stroke weight, sans fill, stroke, effet ni découpe visibles ; le designer ouvre le panneau.',
+    regarder: 'Une seule carte « Retirer 4 liaisons qui ne dessinent rien », dépliée, sa case cochée ; une seule ligne de diff ; la ligne grise nomme les deux variants ; le pied compte les corrections cochées et Appliquer tout est actif.',
+    existe: true, atteinte: panneauAncienneLibrary(analyseLiaisonsSansEffet),
   },
   {
     id: 'c-corrections', titre: 'Corrections du composant', quand: 'Alert est analysé : 24 constats, dont 9 portent une correction ; le designer ouvre le panneau.',
@@ -264,4 +286,4 @@ const ETATS = [
   },
 ].map((etat) => ({ ...etat, disposition: 'etroite' }));
 
-module.exports = { ETATS, alertCorrections, alertModele, analyseModele, analyseAvantLeModele, modelePropose, constatsCarteDuModele, modeleProposeApresLaCarte, constatsAlert, analyseCorrections, aucunIgnore, panneauOuvert, appliquer, lot, perime, lesIds, nomDeVariant, CONTAINER, ICON, MESSAGE, analyseAncienneLibrary, analyseAncienneLibrarySansCorrection };
+module.exports = { ETATS, alertCorrections, alertModele, analyseModele, analyseAvantLeModele, modelePropose, constatsCarteDuModele, modeleProposeApresLaCarte, constatsAlert, analyseCorrections, aucunIgnore, panneauOuvert, appliquer, lot, perime, lesIds, nomDeVariant, CONTAINER, ICON, MESSAGE, analyseAncienneLibrary, analyseAncienneLibrarySansCorrection, analyseLiaisonsSansEffet };

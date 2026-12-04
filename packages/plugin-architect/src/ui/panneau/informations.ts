@@ -49,7 +49,7 @@ export function ligneDInformation(constat: Constat, contexte: ContexteDAFaire): 
   const { faits } = constat;
   const calque = texte(faits.calque);
   const sansLayer = (phrase: string): LigneDInformation => ({ constat, phrase, lieu: lieuDe(constat, contexte, { sansLayer: true }) });
-  if (constat.code === 'C53') return sansLayer(T.variantsExclus(texte(faits.ecriture) ?? etatExclu(constat, contexte)));
+  if (constat.code === 'C53') return sansLayer(T.variantsExclus(texte(faits.ecriture) ?? etatExclu(constat, contexte), typeof faits.variantsExclus === 'number' ? faits.variantsExclus : 1));
   // Les deux informations de C31 portent `faits.genre` : un variant absent (type `verifier`) y porte ses paires, dont un axe pourrait s'appeler `genre`.
   if (constat.code === 'C31' && faits.genre === 'au-dela-de-la-borne') return sansLayer(TA.variantsAuDelaDeLaBorne(Number(faits.variants), Number(faits.combinaisons)));
   if (constat.code === 'C31' && faits.genre === 'et-autres') return sansLayer(TA.variantsAbsentsRestants(Number(faits.autres)));
