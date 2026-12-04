@@ -111,8 +111,8 @@ couleur, forme, espacement, taille, texte.
   Sous « Tout », les points Bloquant viennent en tête, puis une section par
   élément, puis les éléments tenus, réduits à leur coche ; les variables d'une
   ancienne library n'ont jamais de section tenue. Une section s'ouvre
-  jusqu'à cinq points. Elle range ses cartes de corrections, toutes cochées,
-  puis ses questions, puis ses constats à faire dans Figma. Appliquer, sur une
+  jusqu'à cinq points. Elle range ses cartes de corrections, décochées sauf
+  celle des liaisons sans effet (C93), puis ses questions, puis ses constats à faire dans Figma. Appliquer, sur une
   carte, écrit les lignes cochées de cette carte ; Appliquer tout, dans le
   pied, écrit toutes les lignes cochées, un seul lot que Ctrl+Z défait dans
   Figma. Le bouton
