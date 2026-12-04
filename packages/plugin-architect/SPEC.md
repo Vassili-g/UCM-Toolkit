@@ -292,7 +292,7 @@ fois, analyse ou écriture : une seconde demande reçoit `occupe`, sauf quand l'
 en cours est une analyse déjà périmée : son calcul est annulé et la nouvelle demande est servie.
 Un `occupe` qui porte `demande` ne change pas l'écriture affichée.
 
-Le relevé lit `variantProperties` de chaque instance dans `instanceDe.valeurs` pour comparer sa taille à celle du variant hôte. Une lecture refusée garde le maître de l'instance et ajoute une manquée `variantProperties`, sans juger sa taille.
+Le relevé copie `variantProperties` de chaque instance dans `instanceDe.valeurs`. Aucun contrôle ne compare plus la taille d'une instance à celle du variant hôte (P41, décision 6). Une lecture refusée garde le maître de l'instance et ajoute une manquée `variantProperties`.
 
 Une analyse crée un seul contexte coopératif (`creerContexteCooperatif` du
 socle) : horloge, pause, budget de 25 ms et jeton d'annulation. Le relevé, le
