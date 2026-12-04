@@ -8,6 +8,8 @@ export type Terme = {
   readonly libelle: Langues;
   readonly definition: Langues;
   readonly toleres?: readonly string[];
+  /** Écritures que la comparaison lit comme ce terme (`termeLu`), que le renommage laisse en l'état : `base` pour Medium. */
+  readonly lus?: readonly string[];
   readonly identifiantParCategorie?: Readonly<Partial<Record<CategorieDeNom, string>>>;
 };
 

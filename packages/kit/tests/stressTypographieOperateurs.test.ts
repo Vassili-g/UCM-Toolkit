@@ -196,6 +196,7 @@ test('les 180 faux positifs : 60 profils, 88 valeurs attestées, 9 valeurs limit
 test('FP2 : l\'oracle d\'une valeur attestée vient des registres, pas du corpus', () => {
   const fp2 = (valeur: string, categorie = ''): CasDeVariants => FP.find((entree) => entree.operateur === 'FP2' && entree.entree.description.includes(`l'unique valeur ${valeur} (${categorie}`))!;
   assert.deepEqual(fp2('XXL').attendus, [c10('XXL', '2xl')], 'XXL est une forme tolérée de 2xl');
+  assert.deepEqual(fp2('Extra Large').attendus, [c10('Extra Large', 'xl')], 'Extra Large est une forme tolérée de xl');
   assert.deepEqual(fp2('Rest').attendus, [c8('Rest', 'default')]);
   assert.deepEqual(fp2('Hovered').attendus, [c8('Hovered', 'hover')]);
   assert.deepEqual(fp2('Disable').attendus, [c8('Disable', 'disabled')]);
@@ -206,7 +207,7 @@ test('FP2 : l\'oracle d\'une valeur attestée vient des registres, pas du corpus
   assert.deepEqual([fp2('Critical').verdict, fp2('Critical').attendus], ['attendu', [c8('Critical', 'danger'), variantCorrige('C8', 'Color', 'Critical', 'Danger')]]);
   assert.deepEqual([fp2('Error', 'palette').verdict, fp2('Error', 'palette').attendus.map((attendu) => attendu.cle)], ['attendu', ['Error>danger', 'variant|Color=Error>Danger']]);
   assert.deepEqual([fp2('Error', 'etat').verdict, fp2('Error', 'etat').attendus], ['attendu', []], 'Error est un état sans forme tolérée');
-  assert.equal(FP.filter((entree) => entree.operateur === 'FP2' && entree.attendus.length > 0).length, 21);
+  assert.equal(FP.filter((entree) => entree.operateur === 'FP2' && entree.attendus.length > 0).length, 22);
 });
 
 test('FP3 et FP4 : quatre valeurs à point ou à barre écrites avec un tiret (Q-F5-10), 23 composants de F6 sans constat attendu', () => {

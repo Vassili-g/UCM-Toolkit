@@ -250,6 +250,14 @@ export const FORMES_DES_CHEMINS: Readonly<Record<Collection, readonly FormeDeChe
         position(REGISTRE_PROPRIETES_COMPOSANT, 'propriete'),
       ],
     },
+    {
+      // `Composant/Size/<cran>` : une longueur du composant. La taille refuse les mots de mesure, pour que `Button/Size/radius` reste la propriété `radius`.
+      id: 'components:size-du-composant',
+      positions: [
+        position(REGISTRE_COMPOSANTS, 'composant'), position(FAMILLES_COMPOSANT, 'famille', ['size']),
+        position(REGISTRE_TAILLES, 'taille', undefined, REGISTRE_PROPRIETES_COMPOSANT.termes.flatMap((terme) => [terme.id, ...(terme.toleres ?? [])])),
+      ],
+    },
   ],
   brands: [
     forme('brands', [position(FAMILLES_BRANDS, 'famille', ['identity']), paletteDeMarque]),

@@ -174,21 +174,22 @@ export const REGISTRE_AXES_ETAT: Registre = {
 export const STATE_AXIS_NAMES: readonly string[] = REGISTRE_AXES_ETAT.termes.flatMap((terme) => [terme.id, ...(terme.toleres ?? [])]);
 
 /** Les dossiers gardent les tailles en mots entiers ; les variables emploient les abréviations. */
-const TAILLES_RETENUES: readonly (readonly [string, readonly string[]])[] = [
+const TAILLES_RETENUES: readonly (readonly [string, readonly string[]] | readonly [string, readonly string[], readonly string[]])[] = [
   ['9xs', []], ['8xs', []], ['7xs', []], ['6xs', []], ['5xs', []],
-  ['4xs', []], ['3xs', []], ['2xs', []], ['xs', ['tiny']], ['sm', ['small']], ['md', ['medium']], ['lg', ['large', 'big']],
-  ['xl', ['huge']], ['2xl', ['xxl']], ['3xl', ['xxxl']], ['4xl', []],
+  ['4xs', []], ['3xs', []], ['2xs', []], ['xs', ['tiny', 'extra-small']], ['sm', ['small']], ['md', ['medium'], ['base']], ['lg', ['large', 'big']],
+  ['xl', ['huge', 'extra-large']], ['2xl', ['xxl']], ['3xl', ['xxxl']], ['4xl', []],
   ['5xl', []], ['6xl', []], ['7xl', []], ['8xl', []], ['9xl', []],
 ];
 
 export const REGISTRE_TAILLES: Registre = {
   id: 'tailles', extensible: true,
-  termes: TAILLES_RETENUES.map(([taille, toleres]) => {
+  termes: TAILLES_RETENUES.map(([taille, toleres, lus]) => {
     const echelle = ECHELLES_DE_TAILLES.find(([court]) => court === taille);
     return {
       id: taille,
       ...(echelle ? { identifiantParCategorie: { groupes: echelle[1] } } : {}),
       ...(toleres.length ? { toleres } : {}),
+      ...(lus?.length ? { lus } : {}),
       libelle: { fr: taille, en: taille },
       definition: { fr: `Valeur de taille ${taille}.`, en: `Size value ${taille}.` },
     };

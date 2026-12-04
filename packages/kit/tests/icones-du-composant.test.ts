@@ -181,3 +181,19 @@ test('E8.5 : un slot d\'échange d\'instance sans mot d\'icône n\'est pas une i
   r.variants[0].layers.splice(1, 1, slot('Avatar', 'Icon#2:3'));
   assert.ok(controlerLaTypographie(r, catalogue()).some((c) => c.code === 'C67'), 'la propriété dit icône : le slot en est une');
 });
+
+/** P39, lot 2.3 : le glyphe du composant d'icône lui-même n'est pas une instance d'Icon, et ne peut pas l'être. */
+const dansLeJeu = (nom: string, r: ReleveDeComposant): ReleveDeComposant => ({ ...r, jeu: { ...r.jeu, nom } });
+const glyphe = { nom: 'glyph', instanceDe: { cle: 'lib', nom: 'carre-pointille', distante: true, pilotee: 'Glyph#1:2' } } as const;
+const motifsDInstance = (constats: readonly Constat[]): unknown[] => motifs(constats).filter((motif) => motif === 'autre-composant' || motif === 'pas-une-instance');
+
+test('P39 2.3 : dans le composant Icon, le glyphe piloté par Glyph ne donne ni autre-composant ni pas-une-instance', () => {
+  assert.deepEqual(motifsDInstance(c66(dansLeJeu('Icon', releve(glyphe)))), []);
+  assert.deepEqual(motifsDInstance(c66(dansLeJeu('Icon', releve({ nom: 'glyph', type: 'VECTOR', sansInstance: true })))), []);
+});
+
+test('P39 2.3 : un hôte qui pose le même glyphe, Balise ou IconButton, reçoit toujours autre-composant', () => {
+  for (const hote of ['Balise', 'IconButton']) {
+    assert.deepEqual(motifsDInstance(c66(dansLeJeu(hote, releve(glyphe)))), ['autre-composant'], hote);
+  }
+});

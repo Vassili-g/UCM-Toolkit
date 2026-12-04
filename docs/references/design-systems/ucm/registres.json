@@ -186,7 +186,8 @@
    {
     "id": "xs",
     "toleres": [
-     "tiny"
+     "tiny",
+     "extra-small"
     ]
    },
    {
@@ -220,7 +221,8 @@
    {
     "id": "xl",
     "toleres": [
-     "huge"
+     "huge",
+     "extra-large"
     ]
    },
    {

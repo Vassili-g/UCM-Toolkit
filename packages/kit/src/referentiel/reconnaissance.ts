@@ -73,6 +73,26 @@ export function termeReconnu(registre: Registre, segment: string): Terme | undef
   return indexDuRegistre(registre).parForme.get(forme);
 }
 
+const indexDesLusParRegistre = new WeakMap<Registre, Map<string, Terme>>();
+
+/**
+ * `termeReconnu`, puis les écritures que le terme déclare lues sans être tolérées (`lus` : `base` vaut Medium). Les lecteurs qui comparent un
+ * token à une valeur de variant, et la grammaire, l'appellent ; le renommage et les contrôles d'écriture (C10, C8) gardent `termeReconnu`,
+ * donc une écriture lue ne reçoit ni proposition de renommage ni constat.
+ */
+export function termeLu(registre: Registre, segment: string): Terme | undefined {
+  const reconnu = termeReconnu(registre, segment);
+  if (reconnu) return reconnu;
+  const forme = formeReconnue(segment);
+  if (!forme) return undefined;
+  let index = indexDesLusParRegistre.get(registre);
+  if (!index) {
+    index = new Map(registre.termes.flatMap((terme) => (terme.lus ?? []).map((ecrit) => [formeReconnue(ecrit), terme] as const)));
+    indexDesLusParRegistre.set(registre, index);
+  }
+  return index.get(forme);
+}
+
 /**
  * Vrai quand le nom d'une propriété de variant est l'axe d'états (`State`, `States`, `État`, `Etat`) ; `Status` nomme un résultat et n'en est pas (E16.4).
  * Vit ici et non dans `vocabulaire.ts` : `vocabulaire.ts` importerait ce module, dont la chaîne revient à `architecture.ts`, qui lit `vocabulaire.ts` au chargement.

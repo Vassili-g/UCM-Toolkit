@@ -327,7 +327,7 @@ const fichierDesTermes: Fichier = {
   collections: [['c1', 'components']],
   variables: variables(
     ['a', 'button/press/gap'], ['b', 'button/pressed/gap'], ['c', 'button/disable/gap'], ['d', 'button/outline/space'],
-    ['e', 'button/hover/space'], ['f', 'button/extra-small/space'],
+    ['e', 'button/hover/space'], ['f', 'button/tres-fin/space'],
   ),
 };
 
@@ -345,7 +345,7 @@ test('la liste des termes dit le type, le statut, l’origine et ce que chaque t
   assert.deepEqual(parMot.get('disabled'), { mot: 'disabled', place: 'variables', forme: 'disabled', type: 'sans-regle', nature: null, origine: 'ucm', statut: 'ecart', remplace: [], avec: null, nombre: 0, trouve: null });
   assert.deepEqual(parMot.get('gap'), { mot: 'gap', place: 'variables', forme: 'gap', type: 'a-trancher', nature: null, origine: null, statut: 'a-trancher', remplace: [], avec: 'space', nombre: 3, trouve: null });
   assert.deepEqual(parMot.get('button'), { mot: 'button', place: 'groupes', forme: 'button', type: 'composant', nature: 'composant', origine: null, statut: 'sans-regle', remplace: [], avec: null, nombre: 6, trouve: null });
-  assert.equal(parMot.has('extra-small'), false);
+  assert.equal(parMot.has('tres-fin'), false);
   assert.equal(parMot.has('hover'), true);
   const { comptes } = premiers(projection);
   for (const type of TYPES_DE_TERMES) assert.equal(comptes.types[type], liste.filter((terme) => terme.type === type).length, type);
@@ -371,15 +371,15 @@ test('un terme réglé est « remplace » quand le fichier emploie une variante,
 });
 
 test('la recherche trouve une référence par une de ses variantes et le dit', () => {
-  const projection = projeter(calculer(fichierDesTermes, { termes: [{ terme: ['extra', 'small'], remplace: [['xs']] }] }));
-  const parVariante = aplatir(premiers(projection, { recherche: 'XS' }));
-  assert.deepEqual(parVariante.map((terme) => [terme.mot, terme.trouve]), [['extra-small', 'xs']]);
+  const projection = projeter(calculer(fichierDesTermes, { termes: [{ terme: ['tres', 'fin'], remplace: [['tf']] }] }));
+  const parVariante = aplatir(premiers(projection, { recherche: 'TF' }));
+  assert.deepEqual(parVariante.map((terme) => [terme.mot, terme.trouve]), [['tres-fin', 'tf']]);
   assert.ok(parVariante[0].remplace.includes(parVariante[0].trouve!), 'trouve est un élément de remplace');
-  const parMot = aplatir(premiers(projection, { recherche: 'extra-s' }));
-  assert.deepEqual(parMot.map((terme) => [terme.mot, terme.trouve]), [['extra-small', null]]);
+  const parMot = aplatir(premiers(projection, { recherche: 'tres-f' }));
+  assert.deepEqual(parMot.map((terme) => [terme.mot, terme.trouve]), [['tres-fin', null]]);
   assert.equal(aplatir(premiers(projection)).every((terme) => terme.trouve === null), true);
-  assert.equal(premiers(projection, { recherche: 'xs', types: ['sans-regle'] }).sections.length, 0);
-  assert.equal(premiers(projection, { recherche: 'xs', types: ['remplace', 'conforme'] }).sections[0].total, 1);
+  assert.equal(premiers(projection, { recherche: 'tf', types: ['sans-regle'] }).sections.length, 0);
+  assert.equal(premiers(projection, { recherche: 'tf', types: ['remplace', 'conforme'] }).sections[0].total, 1);
 });
 
 test('la recherche lit aussi la forme que le fichier donne à la variante', () => {
@@ -530,10 +530,10 @@ test('la fiche d’un terme du fichier donne sa règle, ses jugements et sa ques
 });
 
 test('un terme de plusieurs mots se compte par la suite de ses mots', () => {
-  const projection = projeter(calculer(fichierDesTermes, { termes: [{ terme: ['extra', 'small'], remplace: [['xs']] }] }));
-  assert.equal(projection.fiche('extra-small').emploi.nombre, 1);
-  const terme = aplatir(premiers(projection, { recherche: 'extra-small' }))[0];
-  assert.deepEqual(terme, { mot: 'extra-small', place: 'groupes', forme: 'extra-small', type: 'conforme', nature: null, origine: 'personnalise', statut: 'regle', remplace: [], avec: null, nombre: 1, trouve: null });
+  const projection = projeter(calculer(fichierDesTermes, { termes: [{ terme: ['tres', 'fin'], remplace: [['tf']] }] }));
+  assert.equal(projection.fiche('tres-fin').emploi.nombre, 1);
+  const terme = aplatir(premiers(projection, { recherche: 'tres-fin' }))[0];
+  assert.deepEqual(terme, { mot: 'tres-fin', place: 'groupes', forme: 'tres-fin', type: 'conforme', nature: null, origine: 'personnalise', statut: 'regle', remplace: [], avec: null, nombre: 1, trouve: null });
 });
 
 // Les conflits et les effets

@@ -1,7 +1,7 @@
 /** Comparaison des axes du composant avec les noms de ses variables de référence. */
 import { estUneDependance, sorteDeLImbrique } from '../referentiel/composition.js';
 import { reconnaitreLeChemin, type SegmentReconnu } from '../referentiel/grammaire.js';
-import { estLAxeDEtats, formeReconnue, termeReconnu } from '../referentiel/reconnaissance.js';
+import { estLAxeDEtats, formeReconnue, termeLu, termeReconnu } from '../referentiel/reconnaissance.js';
 import type { NomANormaliser } from '../referentiel/conventions.js';
 import { categorieDuSegment, ecritureDuVariant, segmentDeToken, type RoleDeValeur } from '../referentiel/ecriture-des-mots.js';
 import { variableDuThemeReconnue } from '../referentiel/theme.js';
@@ -463,15 +463,15 @@ export function registreDeLAxe(axe: AxeDuComposant): Registre | undefined {
 const roleDeValeur = (axe: AxeDuComposant): RoleDeValeur | undefined => (axe === 'style' ? undefined : axe);
 
 /**
- * Égalité de forme, puis le segment que le token écrit pour la valeur (`16/9` donne `16-9`, `Small` donne `sm`), puis même terme reconnu
- * des deux côtés ; deux valeurs inconnues ne sont pas égales.
+ * Égalité de forme, puis le segment que le token écrit pour la valeur (`16/9` donne `16-9`, `Small` donne `sm`), puis même terme lu
+ * des deux côtés (`termeLu` : `Extra Large` et `xl`, `base` et `Medium`) ; deux valeurs inconnues ne sont pas égales.
  */
 export function memeValeurDAxe(axe: AxeDuComposant, segment: string, valeur: string): boolean {
   if (formeReconnue(segment) === formeReconnue(valeur)) return true;
   if (formeReconnue(segmentDeToken(valeur, roleDeValeur(axe))) === formeReconnue(segment)) return true;
   const registre = registreDeLAxe(axe);
-  const terme = registre && termeReconnu(registre, segment)?.id;
-  return !!terme && terme === termeReconnu(registre, valeur)?.id;
+  const terme = registre && termeLu(registre, segment)?.id;
+  return !!terme && terme === termeLu(registre, valeur)?.id;
 }
 
 /** L'identifiant du terme d'état que la valeur écrit (`Hovered` donne `hover`), ou `undefined` si elle n'en écrit aucun. */
