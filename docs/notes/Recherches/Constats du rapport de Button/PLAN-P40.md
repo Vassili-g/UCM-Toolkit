@@ -12,7 +12,7 @@ Ce plan suit la piste P40 de `docs/notes/Recherches/Evolutions globales/pistes.j
 
 ## Étape 1. Conception
 
-- [x] 1.1 Diagnostic du rapport, audit des lecteurs du kit et décisions du mainteneur.
+- [x] 1.1 Diagnostic du rapport, audit des lecteurs du kit et décisions du mainteneur. (6aeb070d)
 
 ## Étape 2. Kit et socle
 
@@ -20,7 +20,7 @@ Ce plan suit la piste P40 de `docs/notes/Recherches/Evolutions globales/pistes.j
   - Objectif : `packages/kit/src/emplois/garanties.ts` exporte une fonction qui rend le seuil (`texte` ou `nonTexte`) de la garantie qui contient une paire, formée d'une variable du thème au premier plan et d'un fond (variable du thème, page ou carte). Elle rend `null` pour une paire qu'aucune garantie ne contient. Trois lecteurs l'appellent à la place de leur seuil par type de calque, au niveau AA seulement : `estGaranti` et la mesure de C49 dans `packages/kit/src/controles/accessibilite.ts`, qui retrouvent la variable du thème du fond peint par `variableDuThemeAtteinte` ; `seuilDuCalque` dans `packages/kit/src/controles/gardeDuDessin.ts` ; `packages/kit/src/lecteurs/diagnostic-contrastes.mjs` pour `ucm check`. Une paire hors garantie garde le seuil WCAG actuel. Une icône suit la garantie de sa paire, comme un texte. Le lot relit aussi `VARIABLES_GARANTIES` de `packages/couleur/src/garantie.ts` et `PLAGE_DU_TEXTE_DES_BOUTONS` de `packages/plugin-palettes/src/ui/configuration.ts` contre les décisions qui les fondent, et rend une ligne par point : voulu, ou divergence à ajouter au lot.
   - Tests : (1) `surface/foreground` sur `surface/pressed` à 3,82 ne rend aucun C49, en texte comme en icône ; (2) la même paire à 2,9 rend C49 avec le seuil 3 ; (3) `surface/foreground` sur `surface/hover` à 4,2 rend C49 avec le seuil 4,5 ; (4) une paire hors garantie (`page/foreground` sur `surface/pressed`) garde 4,5 ; (5) une proposition C59 vers `surface/foreground` sur `surface/pressed` à 3,82 reste une correction, pas une question ; (6) `ucm check` ne rend aucun constat de contraste sur un contrat qui lie cette paire à 3,82 ; (7) au niveau AAA, la paire garde le seuil WCAG.
   - Fin : `npm run test --workspace @ucm-kit/core`, `npm run test:paquet -- cli`, `node scripts/run-tests.cjs`, `npm run typecheck`.
-- [ ] 2.2 Lot 2, interaction vers un calque absent. Agent : `implementeur`. Dépend de : 1.1.
+- [x] 2.2 Lot 2, interaction vers un calque absent. Agent : `implementeur`. Dépend de : 1.1. (166abbbc)
   - Objectif : `changeSeulementDeVariante` (`packages/plugin-socle/src/composant/contract/unsupportedProperties.ts`) exempte aussi une action `CHANGE_TO` dont la destination n'existe plus dans le fichier. Le socle le vérifie par la lecture de Figma, jamais par la seule absence du jeu : une destination qui existe hors du jeu reste une perte. Une lecture refusée garde la perte.
   - Tests : (1) une interaction vers une destination absente ne rend aucun point d'export ; (2) une interaction vers un cadre d'une autre page rend le point actuel ; (3) une interaction vers un variant du jeu reste exemptée ; (4) une lecture refusée rend le point actuel.
   - Fin : `npm run test:paquet -- socle`, `npm run test:paquet -- exporter`, `npm run test:paquet -- architect`, `npm run typecheck`.
