@@ -351,6 +351,7 @@ export const EXCLUSIONS_DE_PISTES: Readonly<Record<string, string>> = {
   P37: 'Ajoute à UCM Architect des constats sur les noms de calques, sans brique nouvelle : la carte UCM Architect reste la même.',
   P38: 'Ajoute à UCM Architect un constat sur la couleur des icônes posées, sans brique nouvelle : la carte UCM Architect reste la même.',
   P39: 'Corrige la lecture des noms de tokens de taille par le kit et le texte de C32, sans brique nouvelle : la carte UCM Architect reste la même.',
+  P40: 'Corrige les constats d\'UCM Architect sur le rapport de Button, sans brique nouvelle : la carte UCM Architect reste la même.',
 };
 
 export const JAUGES: readonly Jauge[] = [
