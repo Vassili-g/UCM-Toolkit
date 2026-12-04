@@ -243,7 +243,7 @@ du relevé du fichier, et fonctionne dans un fichier sans variable locale.
 | Style de texte | Un calque de texte qui porte un style donne une ligne par style. Les variables du style ne font pas de liaison du calque |
 | Nature | Couleur, forme, espacement, taille, texte, d'après la propriété liée ; toute autre propriété va dans « Autre » |
 | Portée | Un calque sélectionné sous le sujet déjà lu restreint la vue à ce calque et à ses descendants, sans relecture |
-| Valeur sans token | Peinture unie visible, rayon, épaisseur d'un contour visible, écart et marges d'un auto-layout, taille d'un texte sans style, quand aucune variable ne lie la propriété |
+| Valeur sans token | Peinture unie visible, rayon d'un layer qui dessine (remplissage, contour, effet ou découpe visibles), épaisseur d'un contour visible, écart et marges d'un auto-layout, taille d'un texte sans style, quand aucune variable ne lie la propriété |
 | Panneau des constats | Une analyse porte son identité (jeu, génération) ; l'interface ignore un message d'une autre identité. Après une écriture, un changement du jeu analysé (un Ctrl+Z en est un) ou la sélection d'un autre jeu, l'analyse est périmée : le panneau garde son sommaire, ses sections et ses cartes sous la note « Les constats datent d'avant le changement. Cliquez Actualiser pour relire. », et tous les gestes d'écriture et d'Ignorer restent inactifs jusqu'à Actualiser ou Analyser. Une analyse partielle, annulée ou arrêtée ne conclut jamais « aucun constat ». La bannière d'une analyse partielle liste une ligne par cause et ne dit jamais « N lus sur N » ; elle ne montre aucune section tenue. Le bouton Sélectionner d'une carte sélectionne ses layers dans Figma, ou le calque qu'une surcharge peint, et centre la vue dessus, seul geste du plugin qui change la sélection ; ouvrir une carte ne la change pas. Les constats de rôle d'un même calque dans plusieurs variants forment une carte, dont le lieu nomme le calque par son chemin (`arrow-left-long › Vector`). Un constat `info` (variants désactivés, contraste non mesuré avec sa cause, fond lu sur la page Figma, borne des paires, icône non contrôlée) n'est pas une carte : la dernière section du panneau, repliée à l'arrivée, le range en une ligne qui ne compte pas parmi les constats |
 
 Au-delà de 12 lignes dans la portée, chaque section s'ouvre repliée sur un
@@ -557,6 +557,24 @@ de quoi rejouer l'analyse hors de Figma. Rien ne part du poste, mais le fichier
 contient des noms et des valeurs du document : le designer le joint lui-même
 à un signalement. Le sandbox le lit sans rien écrire (`preparer-le-rapport`).
 Le mode Tokens a le même geste, au pied de ses onglets. Le sandbox rend le journal de ses phases (`preparer-le-rapport-de-tokens`) : pour chaque passage, la phase, son début et sa fin (millisecondes depuis 1970), le numéro de la demande et les appels à l'API Figma. Les phases sont les appels locaux, les cibles et les imports, l'inventaire, le lexique, les renommages, les questions, le bilan, les contrôles de structure (`controler-le-catalogue` et `controler-l-integrite`, avec `voie` et, après un Worker tenté, `repli` ; menés par le Worker, ils notent aussi `worker-transfert`, `worker-demarrage` à la première requête, qui mesure l'attente du démarrage restante au moment où elle arrive, souvent nulle puisque le Worker naît au montage de l'écran et `worker-retour`, jamais `worker-calcul`), avec pour le calcul des noms le nombre de cessions, l'attente des pauses et la tranche synchrone la plus longue. Quand un Worker de l'interface a mené le calcul des noms, le journal porte à la place du lexique, des renommages, des questions et du bilan les phases `worker-transfert`, `worker-demarrage`, `worker-calcul` et `worker-retour`, et le passage `calcul-des-noms` porte `voie: worker`, pour le bilan comme pour le recalcul qui suit un geste ; une lecture, une simulation, la préparation d'un geste ou la liste des renommages que le Worker a menée note la seule phase `worker-calcul`, avec `voie: worker` ; quand le sandbox a calculé, il porte `voie: sandbox` et, si le Worker avait été tenté, `repli` (`indisponible`, `demarrage`, `echec`, `delai`). Une phase englobante (`englobante: true`) ne s'additionne pas à ses sous-phases. Le panneau y ajoute la durée du rendu, la taille des messages `releve` et `structure`, et les repères de l'actualisation : départ, réception et rendu du relevé, de la structure et des noms, affichage complet. Ce fichier ne porte aucun nom de variable. Sans réponse du sandbox, le lien revient à son libellé avec la ligne « Le rapport n’a pas pu être préparé. » : après 20 s pour le mode Tokens, après 120 s pour le mode Composant. Un `code.js` plus ancien que `ui.html` ignore `preparer-le-rapport-de-tokens` sans répondre ; `npm run build:plugin -- architect` reconstruit les deux.
+
+**Liaisons sans effet (C93).** Un variant dupliqué garde souvent un rayon ou
+une épaisseur de contour lié sur un layer qui ne les dessine pas. Le relevé lit
+les effets visibles (`effetVisible`) et la découpe (`clipsContent`, `decoupe`)
+de chaque layer, et le kit (`liaisonsSansEffet.ts`) seul dit qu'une liaison est
+sans effet : une épaisseur sans contour visible, un rayon sans remplissage,
+contour, effet ni découpe visibles. Une valeur non lue n'est jamais sans effet.
+C93 porte une correction `delier`. C80, C86 et C29 ne jugent pas ces liaisons.
+Les corrections `delier` d'un composant font une carte à une ligne, cochée
+d'avance ; un décochage tient tant que l'analyse ne change pas. L'écriture
+vérifie que la variable encore liée est celle de l'analyse (`objet-change`
+sinon), retire la liaison, puis remet un rayon à 0 ; une épaisseur garde sa
+valeur.
+
+Une carte À corriger de C80 réunit les coins d'un rayon, ou les côtés d'une
+épaisseur, liés au même token sur le même layer. Pour C80 et C86, la racine de
+chaque variant compte comme un seul layer : une liaison répétée dans tous les
+variants fait une carte.
 
 **Variables d'une ancienne library (C86).** Un composant dont les layers lient
 des variables d'une library qui n'est plus activée ne suit plus la library

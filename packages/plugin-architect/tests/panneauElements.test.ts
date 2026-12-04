@@ -215,8 +215,16 @@ test('des informations seules ne font aucun point : tous les éléments sont ten
 
 test('C53 : le contraste non mesuré sur l’état exclu, avec sa ligne de lieu', () => {
   const ligne = ligneDInformation(constatBrut({ id: 'C53', code: 'C53', type: 'info', famille: 'contraste', variants: ['v:2', 'v:3'], faits: { variantsExclus: 2 } }), contexteDeLigne);
-  assert.equal(ligne.phrase, 'Le variant Disabled est désactivé : le contraste et la taille de la cible ne sont pas contrôlés.');
+  assert.equal(ligne.phrase, 'Les 2 variants Disabled sont désactivés : le contraste et la taille de leur cible ne sont pas contrôlés.');
   assert.deepEqual(ligne.lieu, ['2 variants', { puces: [['State', 'Disabled']] }]);
+});
+
+test('C53 : 18 variants exclus se comptent dans la phrase ; un seul ou aucun nombre garde le singulier', () => {
+  const ligne = (faits: Constat['faits']) => ligneDInformation(constatBrut({ id: 'C53', code: 'C53', type: 'info', famille: 'contraste', variants: ['v:2'], faits }), contexteDeLigne).phrase;
+  assert.equal(ligne({ variantsExclus: 18, ecriture: 'Disabled' }), 'Les 18 variants Disabled sont désactivés : le contraste et la taille de leur cible ne sont pas contrôlés.');
+  assert.equal(ligne({ variantsExclus: 1, ecriture: 'Disabled' }), 'Le variant Disabled est désactivé : le contraste et la taille de la cible ne sont pas contrôlés.');
+  assert.equal(ligne({ ecriture: 'Disabled' }), 'Le variant Disabled est désactivé : le contraste et la taille de la cible ne sont pas contrôlés.');
+  assert.equal(ligne({ variantsExclus: '18', ecriture: 'Disabled' }), 'Le variant Disabled est désactivé : le contraste et la taille de la cible ne sont pas contrôlés.');
 });
 
 test('C53 : le variant désactivé s’écrit comme le kit le donne, axe booléen compris', () => {

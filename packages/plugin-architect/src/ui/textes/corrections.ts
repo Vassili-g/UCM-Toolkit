@@ -55,6 +55,8 @@ export const TEXTES_CORRECTIONS = {
     lier: (cible: string): string => `Lier \`${cible}\` à `,
     lierLeComposant: (composant: string): string => `Lier ${composant} à `,
     lierLeLayer: (layer: string | undefined): string => `Lier ${layer === undefined ? 'le layer' : nomDeLayer(layer)} à `,
+    // C93 : un radius ou un stroke weight lié sur un layer qui ne les dessine pas. Appliquer retire la liaison, et un radius revient à 0.
+    retirerLesLiaisonsSansEffet: (nombre: number): string => (nombre === 1 ? 'Retirer 1 liaison qui ne dessine rien' : `Retirer ${nombre} liaisons qui ne dessinent rien`),
     creerLesRegles: (composant: string): string => `Créer l’instance de règles ${de(composant)}`,
     renommer: 'Renommer la valeur ',
     // Un layer dont le nom change : « Renommer « Frame 12 » en « badge » », et le nombre de variants quand plusieurs layers portent ce nom.

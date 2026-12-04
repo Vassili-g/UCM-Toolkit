@@ -153,12 +153,14 @@ const dans = (noeuds: Node[]): DocumentFragment => {
   return morceau;
 };
 
-const ecritLaLigne = (ligne: LigneDeCarte): boolean => ligne.correction.sorte === 'liaison' || ligne.correction.sorte === 'regles' || ligne.correction.sorte === 'nom-de-valeur' || ligne.correction.sorte === 'alias-de-mode';
+const ecritLaLigne = (ligne: LigneDeCarte): boolean => ligne.correction.sorte === 'liaison' || ligne.correction.sorte === 'delier' || ligne.correction.sorte === 'regles' || ligne.correction.sorte === 'nom-de-valeur' || ligne.correction.sorte === 'alias-de-mode';
 
 export function monterLesCorrections(options: OptionsDesCorrections): Corrections {
   let entree: EntreeDesCorrections | null = null;
   let identite = '';
   const cochees = new Set<string>();
+  /** Les lignes déjà posées de l'analyse : une ligne `delier` arrive cochée à sa première pose, et un décochage tient ensuite. */
+  const posees = new Set<string>();
   const ouvertes = new Map<string, boolean>();
   let cible: string | null = null;
   let derniereAVenir = '';
@@ -510,11 +512,16 @@ export function monterLesCorrections(options: OptionsDesCorrections): Correction
       if (nouvelle !== identite) {
         identite = nouvelle;
         cochees.clear();
+        posees.clear();
         ouvertes.clear();
         cible = null;
       }
       const presentes = new Set(suivante.cartes.flatMap((carte) => carte.lignes.map((ligne) => ligne.id)));
       for (const id of cochees) if (!presentes.has(id)) cochees.delete(id);
+      for (const ligne of suivante.cartes.flatMap((carte) => carte.lignes)) {
+        if (!posees.has(ligne.id) && ligne.correction.sorte === 'delier') cochees.add(ligne.id);
+        posees.add(ligne.id);
+      }
       entree = suivante;
       annoncerLaVue();
     },
