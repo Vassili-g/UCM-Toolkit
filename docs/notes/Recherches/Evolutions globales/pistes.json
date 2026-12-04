@@ -1748,6 +1748,50 @@
         "prio": 1,
         "raison": "Passe avant la recréation des composants de P30, qui reprend des fichiers tiers aux noms par défaut."
       }
+    },
+    {
+      "id": "P38",
+      "titre": "UCM Architect signale une icône posée dans un composant qui garde la couleur d'aperçu de son maître",
+      "titreCourt": "Couleur d'icône héritée",
+      "sujet": "Plugin Architect",
+      "recherche": "docs/notes/Recherches/Couleur des icones posees/RECHERCHE-COULEUR-DES-ICONES-POSEES.md",
+      "plan": "docs/notes/Recherches/Couleur des icones posees/PLAN-P38.md",
+      "resume": "Ce qu'il fait : le maître d'Icon porte une couleur d'aperçu, son propre token (`icon/color/icon`), pour que le designer voie l'icône dans Figma. La règle Q-M veut que chaque composant qui pose une icône la recolore avec un de ses tokens. Architect signale l'icône restée à la couleur du maître, sans marque à poser par le designer : le kit reconnaît l'icône par sa définition unique (`estUneIconeCertaine`). Où : la règle et le contrôle dans `packages/kit/`, le relevé des peintures inchangées et le texte du constat dans `packages/plugin-architect/`. Pourquoi : aujourd'hui l'oubli est invisible, et le développeur code une icône grise dans un Button.",
+      "importance": "haute",
+      "raisonImportance": "Une icône restée grise dans un composant passe tous les contrôles et arrive dans le code.",
+      "prio": 2,
+      "dependances": [],
+      "complexite": "m",
+      "raisonComplexite": "Le relevé d'Architect écarte aujourd'hui les peintures inchangées d'une instance ; il faut les garder pour les icônes, dans les budgets du relevé, puis juger leur liaison et écrire un texte au designer.",
+      "coutHumain": "Renommer `Icon/Color/inherit` en `Icon/Color/icon` dans Figma, valider le texte du constat, puis relancer l'analyse d'un composant qui pose Icon.",
+      "porteur": "mainteneur",
+      "promesse": "R",
+      "points": [
+        {
+          "chemin": "docs/notes/Recherches/ (dossier de la piste)",
+          "action": "créer",
+          "quoi": "Recherche, critique de Codex et plan."
+        },
+        {
+          "chemin": "packages/kit/src/controles/couleursDansLesInstances.ts",
+          "action": "modifier",
+          "quoi": "Juger aussi la peinture inchangée d'une icône posée dans un hôte."
+        },
+        {
+          "chemin": "packages/plugin-architect/src/peinturesDesInstances.ts",
+          "action": "modifier",
+          "quoi": "Garder les peintures inchangées des icônes dans le relevé."
+        }
+      ],
+      "criteresDeFin": [
+        "Une icône posée dans un composant, dont la couleur reste liée au token du maître d'Icon, reçoit un constat qui nomme le calque et le token attendu de l'hôte.",
+        "Une icône recolorée avec un token de l'hôte ne reçoit aucun constat.",
+        "Le maître d'Icon analysé seul ne reçoit aucun constat sur son propre token."
+      ],
+      "risques": [
+        "Une icône à couleur voulue fixe (un logo, un drapeau) serait signalée si le kit la prend pour une icône.",
+        "Garder les peintures inchangées peut épuiser les budgets du relevé sur un gros composant."
+      ]
     }
   ]
 }
