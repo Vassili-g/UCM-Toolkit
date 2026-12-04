@@ -38,6 +38,15 @@ Codex a sondé le plan sur des relevés fabriqués, sources du kit modifiées en
 
 Risque accepté : un nom auquel manque sa mesure par erreur (`Button/Size/Large` au lieu de `Button/Size/Large/radius`) devient lisible et n'est plus signalé.
 
+## 4. Second rapport d'Icon
+
+Le mainteneur a ajouté la propriété d'échange `Glyph` au calque `glyph`, posé les règles d'usage et renommé la variable de couleur dans la library. Le second rapport garde les quatre C32 de taille et rend deux constats nouveaux. Le rejeu des deux captures par `packages/plugin-architect/scripts/recette.ts`, avec le même code, montre que la différence vient du fichier.
+
+- C43 et les deux C42 ont disparu. Le bloc de règles existe, et le calque `glyph` est maintenant une icône certaine (`estUneIconeCertaine`, propriété d'échange au nom d'icône) dont l'intérieur n'est plus publié.
+- Le C32 de couleur a disparu. La library porte déjà `Icon/Color/icon` sous la même clé ; la copie importée dans le fichier garde l'ancien nom tant que la mise à jour n'est pas acceptée.
+- C67 (info) dit qu'Architect ne lit pas les icônes permises de `Glyph`. Le fait est juste, mais le designer ne peut rien en faire. Lire les valeurs préférées n'apporterait presque rien : le contrat les publie comme une recommandation, une icône hors liste reste légitime, et P32 fera de la library d'icônes synchronisée la source des icônes employées. Le mainteneur décide de masquer cette information dans le panneau ; elle reste dans le rapport de débogage.
+- C66 `autre-composant` accuse le calque `glyph` de ne pas être une instance du composant Icon. C'est faux : dans le composant Icon lui-même, le glyphe est le dessin de la library, il ne peut pas être une instance d'Icon. `controlerLesIcones` (`packages/kit/src/controles/typographie.ts`) ne distingue pas le composant analysé. `motDIconeCertainDansLeNom` reconnaît `Icon` et refuse `IconButton` : elle désigne le composant d'icône sans toucher aux hôtes.
+
 ## Questions au mainteneur
 
 Aucune.

@@ -61,3 +61,4 @@ Aucune documentation ne dit que la clé d'un composant reste stable après une t
 ## Questions au mainteneur
 
 - Q4. Quel style d'icônes la library garde-t-elle : plein (solid), contour (regular) ou contour fin (light) ? Le relevé de la case 2.1 donne 93 % des usages au contour (section 4). Recommandation : garder le contour (Regular).
+- Q5. Le plugin remplit-il les valeurs préférées de la propriété d'échange `Glyph` d'`Icon` avec les composants d'icônes qu'il synchronise ? Le contrat publie ces valeurs (`preferredValues`, `docs/format/FORMAT.md`), et C67 d'Architect pourrait alors les contrôler ; tenues à la main, elles formeraient une seconde liste des icônes employées. P39 masque en attendant l'information C67 « icônes permises non lues ». Recommandation : oui, si le plugin écrit déjà dans le fichier des composants d'icônes.
