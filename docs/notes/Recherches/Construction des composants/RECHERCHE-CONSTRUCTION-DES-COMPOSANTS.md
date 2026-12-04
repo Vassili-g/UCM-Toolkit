@@ -194,6 +194,8 @@ Ce mode change quatre textes : `CONCEPT.md` et `README.md` (« seul l'Exporter o
 | Emplacements internes (Q-B) | P31 prend le lot des emplacements internes, le lot A. La case 8.4 de P22 se coche du hash du lot A, la case 0.15 se ferme par la règle de Q-M, et la case 8.5 part dans P31b. |
 | Place de la taille (Q-L) | La taille va dans un sous-composant (wrapper) quand l'hôte a déjà beaucoup de variantes : le Button a 90 variantes de type et de couleur, et trois tailles en donneraient 270. L'essai E3 est retiré. Le wrapper reste dans le lot A, qui écrit dans son maître seulement s'il est propre à l'hôte, et pose une question sinon (W1). |
 | Liaison d'une pièce (Q-M) | La règle dépend de la sorte de pièce. Une pièce neutre, comme Icon, reçoit sa couleur en surcharge dans le composant qui l'intègre. Une pièce à couleur propre, comme le label d'un Input, garde ses propres tokens dans son maître, et le composé ne la surcharge pas. D8 de P22 se clôt sur cette règle, et Q27 avec elle. |
+| Focus et anneau (Q25) | Le fond de Focus et l'anneau prennent la cible d'`ETAT_DU_FOND` sans question. La règle est écrite dans le kit et donne un seul candidat. La ligne reste visible dans la Préparation, et le designer peut la décocher. |
+| Fichier non UCM (Q26) | Dans un fichier non UCM sans aucune liaison, Architect ne déduit aucune liaison du nom des tokens. Le designer relie lui-même chaque variante. |
 
 ## Questions au mainteneur
 
@@ -210,8 +212,5 @@ Les questions Q19 à Q21, Q23 et Q24 viennent de la [solution révisée](./SOLUT
 - Q23. Les 7 composants que l'application importe d'Ant Design en direct (Tooltip, Form, Select, Drawer, le chargement, Tabs, Descriptions) entrent-ils dans la v3 ? Je recommande oui pour ceux du cœur, après P1 : ils ont un rôle de saisie ou d'interaction, et les laisser à Ant Design garde deux apparences dans l'application.
 - Q24. Le designer peut-il copier une variante de la library Figma actuelle comme départ du modèle d'un composant qui y a une page (essai P3) ? Je recommande oui, comme geste du designer : la décision S15 de P30 interdit une mise en correspondance par un outil, pas une copie faite à la main.
 
-Les questions Q25 à Q27 viennent de la [note de conception des gains de précision](./CONCEPTION-RELIER.md). Q25 et Q26 se tranchent à la case 1.3 du plan ; Q27 est tranchée par la décision Q-M.
-
-- Q25. Le fond de Focus et l'anneau prennent-ils la cible d'`ETAT_DU_FOND` (`packages/kit/src/emplois/dossiers.ts`) sans question ? Je recommande oui : la règle est écrite dans le kit et donne un seul candidat.
-- Q26. Dans un fichier non UCM sans aucune liaison, Architect lit-il les valeurs d'axe dans le chemin des tokens du composant ? Je recommande oui, avec une seule règle : le token dont chaque segment, hors le rôle, vaut une valeur d'axe du variant, sans casse. Un seul candidat donne une ligne non cochée ; sinon une question.
+Les questions Q25 à Q27 viennent de la [note de conception des gains de précision](./CONCEPTION-RELIER.md). Q25 et Q26 sont tranchées dans le tableau des décisions ; Q27 est tranchée par la décision Q-M.
 - Q27. La liaison d'un emplacement de pièce s'écrit-elle toujours dans l'instance, jamais dans le maître (D8 et F32 de P22) ? Je recommande oui : le maître peut servir plusieurs hôtes, et 612 des 764 liaisons du Button relié sont posées dans des instances. Tranchée par la décision Q-M, qui distingue la pièce neutre de la pièce à couleur propre.

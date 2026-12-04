@@ -43,7 +43,7 @@ La forme `ucm-preparation` ne porte aucune réponse : elle range les variables e
 
 Le kit écrit déjà la règle du Focus dans `ETAT_DU_FOND` (`packages/kit/src/emplois/dossiers.ts`) : le fond garde l'état `default`, et l'anneau prend la variable `ring`. La Préparation ne la lit pas. La mesure compte 36 couleurs de Focus laissées en dur et 12 anneaux qui visent `border`.
 
-- Un fond de Focus vise `theme/<palette>/<dossier>/default`, si Q25 est validée.
+- Un fond de Focus vise `theme/<palette>/<dossier>/default`, sans question (décision Q25). La ligne reste visible dans la liste de la Préparation, et le designer peut la décocher.
 - Le rôle `ring` se donne par peinture. Seul le contour d'un layer que `estUnAnneau` (`packages/kit/src/referentiel/layers.ts`) reconnaît le reçoit, car le référentiel réserve `ring` aux contours (`SUPPORT_DES_VARIABLES`). Un fond du même layer garde son rôle.
 - La cible garde l'intensité de la palette : l'anneau d'une palette de statut vise `theme/<statut>/<intensité>/ring`, celui d'une palette de marque `theme/<palette>/ring` (X10).
 
@@ -121,11 +121,11 @@ Le nombre de variables proposées reste une mesure : 62 aujourd'hui contre 192 c
 
 ## 10. Questions
 
-Ces questions entrent dans la section « Questions au mainteneur » de la [recherche](./RECHERCHE-CONSTRUCTION-DES-COMPOSANTS.md) et se tranchent à la case 1.3.
+Le mainteneur a tranché Q25 et Q26 à la case 1.3. Les décisions se lisent dans la [recherche](./RECHERCHE-CONSTRUCTION-DES-COMPOSANTS.md).
 
-| Question | Sujet | Section | Recommandation |
+| Question | Sujet | Section | Décision |
 |---|---|---|---|
-| Q25 | Le fond de Focus et l'anneau prennent-ils la cible d'`ETAT_DU_FOND` sans question ? | 3 | Oui : la règle est écrite dans le kit et donne un seul candidat. |
-| Q26 | Dans un fichier non UCM sans aucune liaison, Architect lit-il les valeurs d'axe dans le chemin des tokens du composant ? | 5 | Oui, avec une seule règle : le token dont chaque segment, hors le rôle, vaut une valeur d'axe du variant, sans casse. Un seul candidat donne une ligne non cochée ; sinon une question. |
+| Q25 | Le fond de Focus et l'anneau prennent-ils la cible d'`ETAT_DU_FOND` sans question ? | 3 | Oui. La règle est écrite dans le kit et donne un seul candidat. |
+| Q26 | Dans un fichier non UCM sans aucune liaison, Architect lit-il les valeurs d'axe dans le chemin des tokens du composant ? | 5 | Non. Dans un fichier non UCM, Architect ne déduit aucune liaison du nom des tokens, et le designer relie lui-même chaque variante. |
 
 Q27, l'écriture de la liaison d'une pièce, est tranchée par la décision Q-M (section 8).
