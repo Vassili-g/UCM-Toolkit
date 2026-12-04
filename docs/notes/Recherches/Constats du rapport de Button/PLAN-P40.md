@@ -35,11 +35,11 @@ Ce plan suit la piste P40 de `docs/notes/Recherches/Evolutions globales/pistes.j
 
 ## Étape 3. Architect
 
-- [ ] 3.1 Lot 5, cartes. Agent : `implementeur`. Dépend de : 2.3, 2.4, et des commits de P38 et P39 sur `ignores.ts` et `modele.ts`.
+- [x] 3.1 Lot 5, cartes. Agent : `implementeur`. Dépend de : 2.3, 2.4, et des commits de P38 et P39 sur `ignores.ts` et `modele.ts`. (3be281e8)
   - Objectif : dans `packages/plugin-architect/src/ui/ignores/modele.ts`, les constats du nouveau code forment une seule carte par composant ; C80 se groupe par token, famille de champ (les quatre coins comptent comme un rayon, les quatre côtés comme une épaisseur) et chemin de calque ; C86 et C80 comptent le calque racine de chaque variant comme un seul chemin. Les corrections `delier` ont leur clé et leur section dans `packages/plugin-architect/src/ui/corrections/modele.ts`. C53 reçoit le nombre de variants exclus. Les textes restent provisoires.
   - Tests : (1) 48 racines sans dessin donnent une carte ; (2) 192 C80 de quatre coins sur 48 variants donnent une carte ; (3) 48 C86 de racine donnent une carte ; (4) un C80 sur deux calques différents donne deux cartes ; (5) Ignorer sur une carte groupée enregistre chaque identifiant.
   - Fin : `npm run test:paquet -- architect`, `npm run typecheck`.
-- [ ] 3.2 Textes. Conversation principale, skill `rediger-diagnostics-ucm`. Dépend de : 3.1.
+- [x] 3.2 Textes. Conversation principale, skill `rediger-diagnostics-ucm`. Dépend de : 3.1. (3be281e8)
   - Objectif : la phrase et le statut de la carte des liaisons sans effet, des cartes groupées de C80 et C86, et de C53 au pluriel, dans `packages/plugin-architect/src/ui/textes/`.
   - Fin : `npm run test:paquet -- architect`, `node scripts/controle-style.mjs` sur les textes.
 
