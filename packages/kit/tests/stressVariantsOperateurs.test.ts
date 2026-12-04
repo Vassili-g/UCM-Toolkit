@@ -159,10 +159,10 @@ test('V4 : une forme tolérée donne C8 ou C10 avec le terme canonique, la forme
 
 test('V5 : une taille attestée donne C10 pour le variant (Q-F5-6), un token qui n’est pas l’identifiant garde C9', () => {
   const variant = (valeur: string, mot: string) => variantCorrige('C10', 'Size', valeur, mot);
-  // `s`, `m`, `l`, `middle` et `extra-large` ne sont pas des termes du registre des tailles pour un token : C9 les compare au variant.
+  // `s`, `m`, `l` et `middle` ne sont pas des termes du registre des tailles pour un token : C9 les compare au variant. `extra-large` est une forme tolérée de `xl`.
   assert.deepEqual(duOperateur('V5').map((entree) => entree.attendus), [
     [c9('s', 'S'), variant('S', 'Small')], [c9('m', 'M'), variant('M', 'Medium')], [c9('l', 'L'), variant('L', 'Large')],
-    [variant('XL', 'Extra Large')], [c9('extra-large', 'Extra Large')], [c9('middle', 'Middle'), variant('Middle', 'Medium')],
+    [variant('XL', 'Extra Large')], [c10('extra-large', 'xl')], [c9('middle', 'Middle'), variant('Middle', 'Medium')],
   ]);
   assert.ok(duOperateur('V5').every((entree) => entree.verdict === 'attendu'));
 });

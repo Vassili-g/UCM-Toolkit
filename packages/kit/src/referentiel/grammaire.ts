@@ -7,7 +7,7 @@ import {
   REGISTRE_MESURES_LAYOUT,
   type Collection, type ContexteDuChemin, type FormeDeChemin, type IdentifiantDeForme, type PositionDeChemin, type RoleDeSegment,
 } from './architecture.js';
-import { formeReconnue, termeReconnu } from './reconnaissance.js';
+import { formeReconnue, termeLu, termeReconnu } from './reconnaissance.js';
 
 export interface SegmentReconnu {
   /** Le segment tel qu'il est écrit. */
@@ -15,7 +15,7 @@ export interface SegmentReconnu {
   readonly role: RoleDeSegment;
   /** L'identifiant du registre de la position. */
   readonly registre: string;
-  /** L'identifiant du terme que `termeReconnu` trouve ; absent pour un nom extensible ou une mesure numérique hors registre. */
+  /** L'identifiant du terme que `termeReconnu` trouve (`termeLu` pour une taille) ; absent pour un nom extensible ou une mesure numérique hors registre. */
   readonly terme?: string;
 }
 
@@ -39,7 +39,8 @@ function segmentALaPosition(position: PositionDeChemin, segment: string, context
   const forme = formeReconnue(segment);
   if (position.exclues?.some((exclue) => formeReconnue(exclue) === forme)) return undefined;
   if (position.valeurs && !position.valeurs.some((valeur) => formeReconnue(valeur) === forme)) return undefined;
-  const terme = termeReconnu(position.registre, segment);
+  // Une taille se lit aussi par ses écritures lues (`base` vaut Medium) : le registre des tailles les déclare.
+  const terme = position.role === 'taille' ? termeLu(position.registre, segment) : termeReconnu(position.registre, segment);
   const valeursDeLAxe = position.role === 'palette' || position.role === 'style' || position.role === 'taille' || position.role === 'etat'
     ? contexte?.axes?.[position.role] : undefined;
   const dansLAxe = valeursDeLAxe?.some((valeur) => formeReconnue(valeur) === forme) ?? false;

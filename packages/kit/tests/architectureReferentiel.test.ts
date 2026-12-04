@@ -64,7 +64,7 @@ test('chaque chemin de l’instantané hors components respecte une forme du ré
       assert.ok(cheminConforme(collection as Collection, segments.map((segment) => retenus.get(segment) ?? segment)), chemin);
     }
   }
-  assert.deepEqual(FORMES_DES_CHEMINS.components.map((forme) => forme.id), ['components:color', 'components:size']);
+  assert.deepEqual(FORMES_DES_CHEMINS.components.map((forme) => forme.id), ['components:color', 'components:size', 'components:size-du-composant']);
 });
 
 test('les positions extensibles acceptent d’autres palettes, marques et tailles', () => {

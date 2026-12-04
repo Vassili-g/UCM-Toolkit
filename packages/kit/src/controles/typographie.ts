@@ -8,7 +8,7 @@
  */
 import { CHAMPS_DE_TYPOGRAPHIE } from '../referentiel/architecture.js';
 import { collectionDuChampDeTypographie } from '../referentiel/reference.js';
-import { estUneIconeCertaine, estUneInstanceDIcone } from '../referentiel/layers.js';
+import { estUneIconeCertaine, estUneInstanceDIcone, motDIconeCertainDansLeNom } from '../referentiel/layers.js';
 import { formeReconnue } from '../referentiel/reconnaissance.js';
 import type { CatalogueDeReference } from './catalogue.js';
 import { collectionDuCatalogue, variableDuCatalogue } from './catalogue.js';
@@ -252,7 +252,8 @@ function* controlerLesLiaisonsDuGroupe(nom: string, liste: readonly Source[], ca
 
 /**
  * L'icône est une instance d'`Icon`, son remplissage suit un token de premier plan du composant, et sa propriété `Size` suit la taille
- * du variant (Q-F6-1, option A). Sa taille ne se lie plus à `layout` : l'instance la tient de `Size`.
+ * du variant (Q-F6-1, option A). Sa taille ne se lie plus à `layout` : l'instance la tient de `Size`. Dans le composant d'icône lui-même
+ * (`motDIconeCertainDansLeNom` du jeu : `Icon`, pas `IconButton`), le glyphe est le dessin et ne peut pas être une instance d'Icon.
  */
 function* controlerLesIcones(icones: Map<string, Source[]>, releve: ReleveDeComposant, catalogue: CatalogueDeReference): Generator<void, Constat[]> {
   const groupes = new Map<string, Constat>();
@@ -262,6 +263,7 @@ function* controlerLesIcones(icones: Map<string, Source[]>, releve: ReleveDeComp
   const tokens = yield* tokensDuComposantParEtapes(releve, catalogue);
   const parCle = new Map(tokens.map((token) => [token.variable.cle, token]));
   const candidats = new Map<string, string>();
+  const composantDIcone = motDIconeCertainDansLeNom(releve.jeu.nom);
   /** Les tokens de premier plan qui valent pour ce layer de ce variant, par nom et séparés par une virgule. */
   const attenduPour = (source: Source): string => {
     const cle = `${source.variant.id}|${formeReconnue(source.layer.nom)}`;
@@ -278,7 +280,7 @@ function* controlerLesIcones(icones: Map<string, Source[]>, releve: ReleveDeComp
     for (const source of liste) {
       yield;
       const { layer } = source;
-      if (!estUneInstanceDIcone(layer)) {
+      if (!composantDIcone && !estUneInstanceDIcone(layer)) {
         const composant = layer.instanceDe?.nom;
         ajouter(groupes, `C66:${nom}:${composant === undefined ? 'pas-une-instance' : `autre-composant:${composant}`}`, source,
           { calque: nom, motif: composant === undefined ? 'pas-une-instance' : 'autre-composant', ...(composant === undefined ? {} : { composant }) }, base);
