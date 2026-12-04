@@ -1841,6 +1841,61 @@
         "Un nom auquel manque sa mesure par erreur (`Button/Size/Large`) devient lisible et n'est plus signalé.",
         "Des constats aujourd'hui muets apparaissent sur des fichiers existants (C24, C63, C33), car leurs tokens deviennent lisibles."
       ]
+    },
+    {
+      "id": "P40",
+      "titre": "Les constats d'UCM Architect sur Button deviennent justes, groupés et corrigeables sans erreur",
+      "titreCourt": "Constats du rapport de Button",
+      "sujet": "Plugin Architect",
+      "recherche": "docs/notes/Recherches/Constats du rapport de Button/RECHERCHE-CONSTATS-DU-RAPPORT-DE-BUTTON.md",
+      "plan": "docs/notes/Recherches/Constats du rapport de Button/PLAN-P40.md",
+      "resume": "Ce qu'il fait : le kit lit le seuil d'une paire de variables du thème dans `GARANTIES`, pour C49, la garde des propositions et `ucm check`. Une liaison sans effet (épaisseur sans contour visible, rayon sur un calque qui ne dessine rien) se retire par une correction automatique, et C80, C86 et C29 ne la jugent plus. C86 lit l'épaisseur côté par côté et relie seul un nom ancien à son chemin de la référence UCM à suffixe `-weight`. L'export n'accuse plus une interaction vers un calque supprimé. Les cartes C80 et C86 se groupent, et C53 dit le nombre de variants exclus. Où : `packages/kit/src/controles/`, `packages/kit/src/emplois/garanties.ts`, `packages/kit/src/lecteurs/`, `packages/plugin-socle/src/composant/contract/`, le relevé, l'écriture et l'interface de `packages/plugin-architect/`. Pourquoi : sur le rapport de Button du 4 décembre, 384 constats sur 509 accusent des liaisons qui ne dessinent rien, et deux constats contredisent une règle du kit.",
+      "importance": "haute",
+      "raisonImportance": "Le rapport de Button montre environ 246 cartes, dont la plupart demandent un geste faux ou inutile au designer.",
+      "prio": 1,
+      "dependances": [],
+      "complexite": "m",
+      "raisonComplexite": "Cinq lots indépendants, mais le seuil d'une paire a trois lecteurs et la correction `delier` demande une nouvelle écriture dans Figma.",
+      "coutHumain": "Relancer l'analyse de Button après la publication et appliquer les corrections proposées.",
+      "porteur": "mainteneur",
+      "promesse": "R",
+      "points": [
+        {
+          "chemin": "docs/notes/Recherches/ (dossier de la piste)",
+          "action": "créer",
+          "quoi": "Diagnostic du rapport de Button et plan."
+        },
+        {
+          "chemin": "packages/kit/src/emplois/garanties.ts",
+          "action": "modifier",
+          "quoi": "Seuil d'une paire de variables du thème."
+        },
+        {
+          "chemin": "packages/kit/src/controles/",
+          "action": "modifier",
+          "quoi": "Liaisons sans effet, correction `delier`, C86 côté par côté et suffixe `-weight`, lecteurs du seuil de paire."
+        },
+        {
+          "chemin": "packages/plugin-socle/src/composant/contract/unsupportedProperties.ts",
+          "action": "modifier",
+          "quoi": "Interaction vers un calque absent."
+        },
+        {
+          "chemin": "packages/plugin-architect/src/",
+          "action": "modifier",
+          "quoi": "Relevé des effets et de la découpe, écriture `delier`, regroupement C80 et C86, texte de C53."
+        }
+      ],
+      "criteresDeFin": [
+        "Sur la capture de Button du 4 décembre, aucun C80 ni C86 sur la racine des 48 variants ; une seule carte propose de retirer leurs liaisons sans effet.",
+        "`Stroke/Outline` lié côté par côté reçoit la correction automatique vers `Stroke/outline-weight` quand les deux valent 1 px.",
+        "Le texte `surface/foreground` sur `surface/pressed` à 3,82 ne rend ni C49, ni question C59, ni constat de `ucm check`.",
+        "L'interaction « Change to » du variant Hover vers un calque supprimé ne rend aucun C42."
+      ],
+      "risques": [
+        "Une instance qui ajoute un remplissage à la racine verrait son rayon passer de 6 à 0 après la correction `delier`.",
+        "Un seuil de paire plus bas fait disparaître des C49 que des fichiers existants montraient."
+      ]
     }
   ]
 }
