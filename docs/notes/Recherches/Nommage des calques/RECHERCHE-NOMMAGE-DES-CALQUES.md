@@ -1,20 +1,20 @@
 # Nommage des calques
 
-UCM Architect rendra trois constats sur les noms de calques. C89 signale un calque qui garde le nom par défaut de Figma. C90 signale un texte lié à une propriété `TEXT` dont le nom suit le contenu. C91 signale un même calque nommé autrement d'un variant à l'autre. Architect propose un nom seulement quand une donnée du fichier en donne un seul. Sinon il pose une question et le designer écrit le nom. Les autres règles de « bon nom » étudiées sont rejetées : elles signaleraient des noms justes.
+UCM Architect rendra trois constats sur les noms de calques. C89 signale un calque qui garde le nom par défaut de Figma. C90 signale un texte lié à une propriété `TEXT` dont le nom suit le contenu. C91 signale un même calque, piloté par une même propriété, nommé autrement d'un variant à l'autre. Architect propose un nom seulement quand une donnée du fichier en donne un seul. Sinon il pose une question et le designer écrit le nom. Toute proposition arrive décochée. Les autres règles de « bon nom » étudiées sont rejetées : elles signaleraient des noms justes.
 
 Piste P37. Le document s'appuie sur le code du dépôt, deux recherches web (marché, API de Figma) et deux captures réelles de `_local/p22/`.
 
 ## 1. Ce que le nom d'un calque fait aujourd'hui
 
-Le nom d'un enfant direct du calque de layout devient une clé de slot du contrat. `baseSlotName` le passe dans `normalizeName` (minuscules, espaces en `-`, `/` en `.` puis en `-`), et rend `unnamed` pour un nom vide ([slotNames.ts:67-70](../../../../packages/plugin-socle/src/composant/contract/slotNames.ts)). Un calque `Frame 12` publie donc le slot `frame-12`.
+Le nom d'un calque publié devient une clé de slot du contrat, à chaque niveau (`extractLayout.ts:630`). `baseSlotName` le passe dans `normalizeName` (minuscules, espaces en `-`, `/` en `.` puis en `-`), et rend `unnamed` pour un nom vide ([slotNames.ts:67-70](../../../../packages/plugin-socle/src/composant/contract/slotNames.ts)). Un calque `Frame 12` publie donc le slot `frame-12`.
 
-Deux exceptions retirent le nom du contrat. Un enfant qui contient un texte s'appelle `label`, et une icône visée par une règle `@icons` s'appelle `icon` ([semantics.ts:35-38](../../../../packages/plugin-socle/src/composant/contract/semantics.ts)). Les calques plus profonds n'ont pas de slot.
+Deux exceptions retirent le nom de la clé de slot, sans le retirer du contrat (`figmaLayer` le garde). Un calque qui contient un texte s'appelle `label`, et une icône visée par une règle `@icons` s'appelle `icon` ([semantics.ts:35-38](../../../../packages/plugin-socle/src/composant/contract/semantics.ts)). Une règle `@icons` retrouve son calque par son nom exact (`slotNames.ts:32`).
 
 Le nom part aussi ailleurs dans le contrat. Une liaison de propriété porte `figmaPath`, le chemin des noms jusqu'au calque : `["Suivant"]` pour un texte nommé par son contenu ([FORMAT.md:1547](../../../format/FORMAT.md)). Deux frères de même nom reçoivent `-2`, `-3`, et un écart de pièce qui les traverse rend la perte `UCM_PIECE_APPARIEMENT_AMBIGU` ([FORMAT.md:185](../../../format/FORMAT.md)).
 
 Le kit reconnaît plusieurs calques par leur nom. `layers.ts` lit `Ring`, `Divider` et les mots d'icône, que C17, C49, C50, C66 et C67 utilisent. `tokenVautPourLeLayer` exige que le segment d'élément d'un token de composant égale le nom du calque ([nommage.ts:437](../../../../packages/kit/src/controles/nommage.ts)), ce que C25 et C66 lisent. C64 compare les calques de même nom entre variants.
 
-Un seul endroit reconnaît un nom par défaut. La Préparation des tokens pose la question « Le layer Frame 12 : quel nom ? » pour un calque qui va recevoir un token ([preparation.ts:91](../../../../packages/kit/src/controles/preparation.ts)). Sa regex exige un numéro et ignore le type du calque. Architect n'écrit aujourd'hui le nom d'aucun calque ; il renomme seulement des variables, des collections et des variants, avec un journal et un point d'annulation ([noms.ts](../../../../packages/plugin-architect/src/ecriture/noms.ts)).
+Un seul endroit reconnaît un nom par défaut. La Préparation des tokens pose la question « Le layer Frame 12 : quel nom ? » pour un calque qui va recevoir un token ([preparation.ts:91](../../../../packages/kit/src/controles/preparation.ts)). Sa regex exige un numéro et ignore le type du calque. Architect n'écrit aujourd'hui le nom d'aucun calque ; il renomme des variables et des collections avec un journal ([noms.ts](../../../../packages/plugin-architect/src/ecriture/noms.ts)), et des valeurs de variant avec un point d'annulation défait par Ctrl+Z ([noms-de-valeurs.ts](../../../../packages/plugin-architect/src/ecriture/noms-de-valeurs.ts)).
 
 ## 2. Ce que Figma garantit
 
@@ -49,15 +49,21 @@ Deux captures du mainteneur ont été relues : Button (90 variants, `_local/p22/
 
 Ces mesures fixent quatre décisions. Les composants soignés n'ont aucun nom par défaut : une règle fermée ne fera pas de faux constat chez eux, et son utilité vise les composants neufs ou repris (P28, P30). Le contenu des icônes doit sortir du contrôle. Les frères homonymes sont surtout des répétitions voulues. L'appariement par position se trompe dès qu'un variant ajoute un calque (le Ring du focus) : il n'est sûr que sur des arbres identiques.
 
-La capture ne relève ni `autoRename` ni, sur ces nœuds, la liaison d'un texte à une propriété. Le lot 0 ajoute ces champs avant de mesurer C90.
+La capture ne relève pas `autoRename`, et aucune de ses références de propriété ne porte `characters` sur ces textes. C90 se mesure donc sur une nouvelle capture, prise après le lot qui ajoute ces champs.
 
 ## 5. Règles retenues
 
-Les trois règles valent en mode agnostique comme en Full UCM, car le nom part dans le contrat dans les deux cas. Chacune repose sur une donnée exacte, sans deviner le sens d'un calque.
+Les trois règles valent en mode agnostique comme en Full UCM, car le nom part dans le contrat dans les deux cas. Chacune repose sur une donnée exacte, sans deviner le sens d'un calque. La critique de Codex (`_local/p37/codex/CRITIQUE-P37.md`) a retiré l'appariement par position et précisé la portée.
+
+### Portée commune
+
+Chaque règle juge les calques propres d'un propriétaire : l'hôte, ou le maître local d'une pièce interne que l'hôte pose. Les variants se comparent à l'intérieur d'un seul propriétaire, et un maître atteint par plusieurs occurrences se juge une fois. Un maître distant se juge sans écriture.
+
+Les calques masqués comptent. Le contenu par défaut d'un `SLOT` de l'hôte compte, et le contenu qu'un hôte met dans le `SLOT` d'une pièce sort, comme dans `exportableNodes.ts`. Les racines de variant et les descendants d'une dépendance sortent : la dépendance se juge dans son propre composant. Les calques propres se lisent à part de `dansInstances`, que le relevé réunit pour d'autres usages.
 
 ### C89. Le calque garde le nom par défaut de Figma
 
-Un nom est par défaut quand il est vide, ou quand il égale le mot de Figma pour son type, suivi ou non d'un espace et d'un nombre. La casse et les espaces de bord ne comptent pas.
+Un nom est par défaut quand il est vide, ou quand il égale le mot de Figma pour son type, suivi ou non d'un espace et d'un nombre. La casse et les espaces de bord ne comptent pas. Le kit liste les mots anglais seulement (décision Q1).
 
 | Type | Mots |
 |---|---|
@@ -75,23 +81,23 @@ Un nom est par défaut quand il est vide, ou quand il égale le mot de Figma pou
 
 Le type décide. Une frame nommée `Text` ou `Image` garde son nom (28 frames `Text` dans la capture de Button). Une instance n'est jamais jugée : son nom suit celui de son composant. Un texte relève de C90.
 
-La règle juge les calques propres de chaque variant, masqués compris, et ceux des pièces internes que le composant pose, car leurs noms partent dans le contrat de l'hôte. Elle s'arrête à l'instance d'une dépendance, que son propre composant juge. Une forme (`RECTANGLE`, `ELLIPSE`, `LINE`, `POLYGON`, `STAR`, `VECTOR`, `BOOLEAN_OPERATION`) n'est jugée que si elle est un enfant direct du layout ou si elle porte une liaison de variable. Le `Vector` d'un dessin n'a ni slot ni token.
+Le moteur publie aussi les calques profonds comme slots imbriqués (`extractLayout.ts:630`). C89 juge donc tous les calques de la portée, à une exception : un tracé dans un dessin. Un dessin est un groupe, une opération booléenne ou un cadre sans auto layout dont les descendants visibles sont tous des tracés (`VECTOR`, `BOOLEAN_OPERATION`, `STAR`, `POLYGON`, `LINE`, `ELLIPSE`). Cette définition vit dans `layers.ts`.
 
-Type `corriger`. Un seul constat par composant liste les calques, chacun avec ses variants.
+Type `corriger`. Un seul constat par propriétaire liste les calques, chacun avec ses variants. Un nom par défaut choisi exprès reste un nom sans sens pour le code ; il reçoit le même constat.
 
 ### C90. Le nom d'un texte lié à une propriété suit son contenu
 
-Un texte dont `autoRename` vaut `true` et que pilote une propriété `TEXT` du composant reçoit C90. Son nom change avec le texte d'exemple, et `figmaPath`, Code Connect et la conservation des surcharges en dépendent.
+Un texte dont `autoRename` vaut `true` et que pilote une propriété `TEXT` du propriétaire reçoit C90. Son nom change avec le texte d'exemple, et `figmaPath`, Code Connect et la conservation des surcharges en dépendent. Un texte sans propriété n'est pas signalé : un tiers des textes des deux fichiers suit son contenu.
 
-Un texte sans propriété n'est pas signalé. Un tiers des textes des deux fichiers suit son contenu ; les signaler tous noierait les autres constats.
+Le relevé du kit ne porte aujourd'hui ni `autoRename` ni la propriété qui pilote `characters` (`releve.ts:102`). Le lot 1 les ajoute. Une donnée absente laisse C90 sans verdict, et `autoRename` ne se déduit jamais de l'égalité entre nom et contenu.
 
 Type `verifier`.
 
 ### C91. Le même calque porte deux noms selon le variant
 
-Architect compare les variants dont les arbres sont identiques : mêmes types et même nombre d'enfants à chaque position, une instance comptant pour une feuille. À la même position, deux noms différents donnent C91. Des variants d'arbres différents ne se comparent pas : la mesure montre que la position ne suffit plus à apparier.
+Deux calques de deux variants d'un même propriétaire sont le même calque quand une même propriété du composant les pilote : la même référence `characters`, `visible` ou d'échange d'instance. Ils reçoivent C91 quand leurs noms diffèrent. La position dans l'arbre ne prouve rien : deux textes intervertis gardent la même forme, et une icône qui change selon le variant est un usage prévu (`semantics.ts:28`). Les instances ne sont pas jugées.
 
-Type `corriger`, car Figma perd les surcharges de ce calque au changement de variant.
+Type `corriger`, car Figma perd les surcharges de ce calque au changement de variant. Un calque qu'aucune propriété ne pilote ne se compare pas.
 
 ### Règles rejetées
 
@@ -102,41 +108,41 @@ Type `corriger`, car Figma perd les surcharges de ce calque au changement de var
 | Casse ou langue imposée | Le marché n'a aucune convention commune, et `normalizeName` met déjà le slot en minuscules. |
 | Liste de mots trop vagues (`Container`, `Wrapper`, `Content`) | Material 3 et Southleft les emploient comme noms justes. |
 | Nom court ou « peu informatif » | Aucune règle écrite ne départage ; le constat serait un avis. |
-| Nom d'un tracé dans un dessin | Il n'atteint aucune clé du contrat. |
+| Nom d'un tracé dans un dessin | Le dessin se lit comme un tout ; ses tracés ne nomment rien pour le code. |
 | Nom qui contredit le kit (`Icon` sur une frame) | Une frame `Icon` qui contient l'icône est une pratique courante ; C17 juge déjà le rôle d'un token face au calque. |
+| Appariement des calques par position entre variants | Deux textes intervertis gardent la même forme ; le constat accuserait un composant juste. |
 
 ## 6. Proposer un nom
 
-Architect propose un nom seulement quand une règle écrite donne un candidat unique, comme pour les autres corrections du kit.
+Architect propose un nom seulement quand une règle écrite donne un candidat unique pour chaque cible.
 
 - C89 : en Full UCM, si tous les tokens de composant liés au calque portent le même segment d'élément, ce segment est le nom. C'est le nom que `tokenVautPourLeLayer` attend déjà.
-- C90 : le nom de la propriété `TEXT`, sans son suffixe `#…` (`Label#234:0` donne `Label`).
+- C90 : le nom de la propriété `TEXT`, sans son suffixe `#…` (`Label#234:0` donne `Label`). Si la même propriété pilote plusieurs textes, ou si un frère porte déjà ce nom, la question montre toutes les cibles et n'en coche aucune.
 - C91 : aucun candidat n'est exact. La question liste les noms présents qui ne sont pas des noms par défaut, sans en cocher aucun.
 
-Sans candidat, Architect pose une question avec un champ libre, et sélectionne le calque dans le canevas. Il ne devine rien d'après le contenu, la position ou le type : le marché ne publie aucune précision pour ces méthodes, et Architect ne peut pas appeler de modèle.
+La proposition se calcule pour chaque cible, sur ses propres données. Un nom ne s'étend aux autres variants que sur les calques que la même propriété pilote et dont les données donnent le même nom. Architect relit ces données avant d'écrire.
 
-Le renommage écrit `node.name` sur le calque du variant, et sur le calque de même position des autres variants quand leurs arbres sont identiques. Il passe par le journal et le point d'annulation des renommages existants. Il n'écrit rien dans une instance.
+Sans candidat, Architect pose une question avec un champ libre, et sélectionne le calque dans le canevas. La réponse porte l'identifiant de chaque cible. Le kit ajoute une sorte de correction `nom-de-calque` et valide la saisie. Architect ne devine rien d'après le contenu, la position ou le type : le marché ne publie aucune précision pour ces méthodes, et Architect ne peut pas appeler de modèle.
 
-Un composant jamais publié reçoit les propositions exactes cochées. Un composant publié les reçoit décochées, avec une phrase qui dit que les instances perdent leurs surcharges sur ce calque. Le statut se lit par `getPublishStatusAsync`, à vérifier au lot 0. Un renommage change aussi la clé du contrat ; la demande de fusion du prochain export le montre.
+Toutes les propositions arrivent décochées. Le statut de publication de Figma ne dit rien d'un contrat déjà diffusé ni d'un branchement Code Connect, et les copies de travail paraissent non publiées (`imbriques.ts:53`). Le texte du constat dit qu'un renommage change la clé du contrat et que les instances perdent leurs surcharges sur ce calque.
 
-La Préparation lira la même définition du nom par défaut. Sa réponse doit renommer le calque. Sinon le token créé porte l'élément `container` sur un calque resté `Frame 12`, et `tokenVautPourLeLayer` le refuse. Le lot 0 vérifie ce défaut par un test.
+Un calque dont une règle `@icons` du composant cite le nom ne reçoit aucune proposition. Le constat dit de renommer le calque et la règle ensemble. Une règle qui ne retrouverait plus son calque perdrait l'icône au prochain export (`extractIconLayers.ts:99`).
+
+Le renommage écrit `node.name` dans le fichier du composant, sur le calque local de chaque cible, jamais dans une instance. Il suit le modèle des écritures sur le composant de `packages/plugin-architect/SPEC.md` : un seul point d'annulation par lot, défait par Ctrl+Z. Le renommage d'un texte met `autoRename` à `false` ; la recette vérifie que Ctrl+Z le rétablit. Le renommage vaut aussi dans un fichier agnostique, car il n'écrit aucun token.
+
+La Préparation lira la même définition du nom par défaut. Sa réponse renomme aussi le calque, dans le fichier des composants, avant de ranger la préparation. Sinon le token créé porte l'élément `container` sur un calque resté `Frame 12`, et `tokenVautPourLeLayer` écarte ce candidat de C25 et C66. La preuve de Codex (`_local/p37/codex/preuves.ts`) confirme ce défaut.
 
 ## 7. Robustesse
 
-- Une seule définition. `nomParDefautDeFigma(nom, type)` vit dans [layers.ts](../../../../packages/kit/src/referentiel/layers.ts) ; la Préparation et C89 la lisent. La regex de `preparation.ts` disparaît.
-- Précision. C89 et C90 lisent des faits fermés (type, mot, `autoRename`, liaison de propriété). C91 ne compare que des arbres identiques. Le critère de fin exige zéro constat sur les captures de Button et de StressTest, plus des cas fabriqués par le générateur de composants pour chaque règle.
-- Rappel. C89 manque un nom par défaut traduit, si Figma en produit. C91 manque les variants d'arbres différents. Ces manques sont acceptés : un constat manqué coûte moins qu'un constat faux.
-- Agnostique. Les trois règles valent sans architecture UCM. Seule la proposition par segment d'élément demande les tokens de composant.
+- Une seule définition. `nomParDefautDeFigma(nom, type)` et la définition du dessin vivent dans [layers.ts](../../../../packages/kit/src/referentiel/layers.ts) ; la Préparation et C89 les lisent. La regex de `preparation.ts` disparaît.
+- Précision. C89 et C90 lisent des faits fermés (type, mot, `autoRename`, référence de propriété). C91 apparie par une propriété commune, jamais par la position. Le critère de fin exige zéro constat sur les captures de Button et de StressTest, et des cas fabriqués qui doivent rester silencieux : textes intervertis, icônes qui changent, frame `Text`, tracés d'un dessin.
+- Rappel. C89 manque un nom par défaut traduit, si Figma en produit. C91 manque les calques qu'aucune propriété ne pilote. Ces manques sont acceptés : un constat manqué coûte moins qu'un constat faux.
+- Agnostique. Les trois règles et le renommage valent sans architecture UCM. Seule la proposition par segment d'élément demande les tokens de composant.
 - Exporter. Il ne change pas : P33 lui retire le jugement, et `unnamed` reste le repli du contrat.
 
-## 8. Lots envisagés
+## 8. Lots
 
-1. Lot 0, vérifications : test du défaut de la Préparation, lecture de `getPublishStatusAsync`, `autoRename` et liaison de propriété ajoutés à la capture d'Architect, mesure de C90 sur les deux captures.
-2. Lot 1, kit : `nomParDefautDeFigma` dans `layers.ts`, lu par la Préparation.
-3. Lot 2, kit : C89, C90 et C91 au catalogue `codes.ts` et dans les contrôles, avec les cas du générateur et les deux captures.
-4. Lot 3, Architect : textes des constats (skill `rediger-diagnostics-ucm`) et questions de nom.
-5. Lot 4, Architect : écriture des renommages, cochés selon le statut de publication, testée jusqu'à `src/ecriture`.
-6. Lot 5, recette Figma par le mainteneur : renommage d'un calque surchargé sur un composant publié, analyse d'un composant construit avec des noms par défaut.
+Le plan [PLAN-P37.md](./PLAN-P37.md) découpe le travail en sous-lots.
 
 ## Décisions du mainteneur
 
@@ -144,5 +150,10 @@ La Préparation lira la même définition du nom par défaut. Sa réponse doit r
 |---|---|
 | Noms par défaut traduits (Q1) | Le kit liste les mots anglais seulement. Aucun mot français n'est ajouté. |
 | Prio de P37 (Q2) | P37 passe avant la recréation des composants de P30, qui reprend des fichiers tiers aux noms par défaut. |
+| Identité d'un calque pour C91 (Q1 de la critique, tranché par l'agent) | C91 apparie deux calques par une propriété commune, jamais par la position. |
+| Nom choisi exprès qui égale le mot de Figma (Q2 de la critique, tranché par l'agent) | Il reçoit C89 en `corriger`, car il reste sans sens pour le code. |
+| Renommage dans un fichier agnostique (Q3 de la critique, tranché par l'agent) | Il est permis, car il n'écrit aucun token. |
+| Propositions cochées (Q4 de la critique, tranché par l'agent) | Toutes arrivent décochées, et Architect ne lit pas le statut de publication. |
+| Portée de C90 et C91 (Q5 de la critique, tranché par l'agent) | La portée commune de la section 5 vaut pour les trois règles. |
 
 ## Questions au mainteneur
