@@ -40,7 +40,7 @@ Ce plan suit la piste P37 de `docs/notes/Recherches/Evolutions globales/pistes.j
 
 ## Étape 3. Architect
 
-- [ ] 3.1 Lot 3a, constats et questions dans le panneau. Agent : `implementeur`, textes par Claude avec la skill `rediger-diagnostics-ucm`. Dépend de : 2.3.
+- [x] 3.1 Lot 3a, constats et questions dans le panneau. Agent : `implementeur`, textes par Claude avec la skill `rediger-diagnostics-ucm`. Dépend de : 2.3. (8c4440f9)
   - Objectif : `packages/plugin-architect/src/sandbox/analyse.ts` rend C89, C90 et C91. Le panneau les montre avec leurs calques et sélectionne le calque visé. `packages/plugin-architect/src/sandbox/questions.ts` accepte une réponse saisie, rangée par cible. La galerie des états montre un composant aux trois constats, en sombre.
   - Tests : (1) une analyse d'un composant inventé aux noms par défaut rend un C89 et ses lignes ; (2) une réponse saisie à une question de nom arrive jusqu'à la correction ; (3) une question sans candidat accepte la saisie au lieu de la rejeter.
 - [ ] 3.2 Lot 3b, écriture des renommages. Agent : `implementeur-exigeant` (écriture dans le document, plusieurs cibles par lot). Dépend de : 3.1.
