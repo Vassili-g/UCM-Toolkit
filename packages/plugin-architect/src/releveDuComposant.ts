@@ -27,7 +27,7 @@
  * plage et figure à la fois dans `layer.liaisons` et dans `texte.plages`.
  */
 import { instanceAComparerAuMaitre, layersVisiblesDuVariant, peintureVisible, type LayerLu, type LiaisonLue, type PeintureLue, type ReleveDeComposant, type VariantLu, type WrapperLu } from '@ucm-kit/core/controles';
-import { estUneDependance, estUneIconeJugee, estUnTraceDeLIcone } from '@ucm-kit/core/referentiel';
+import { estUneDependance, estUneIconeCertaine, estUneIconeJugee, estUnTraceDeLIcone } from '@ucm-kit/core/referentiel';
 import { copierLaMiseEnPage, copierLesPeinturesParEtapes, lectureNative, lireLesPeinturesParEtapes, lireLesSegmentsCooperatif, lireLesSegmentsParEtapes, type ChampDeMiseEnPage, type ChampsDeMiseEnPage, type EtatDesSegments, type LecteurDeChamp, type PlageLue } from 'ucm-plugin-socle/src/composant/analyse/acquisition';
 import { champDe, type ChampDeSegment, type EtatEcrit, type MaitreLu, type ModeDeCollectionLu, type PeintureLue as PeintureCopiee, type TableDesChamps } from 'ucm-plugin-socle/src/composant/analyse/faits';
 import { creerMemoireDeRessources, type MemoireDeRessources } from 'ucm-plugin-socle/src/composant/analyse/ressources';
@@ -831,7 +831,7 @@ async function lireLeLayer(port: PortDuComposant, lecteur: Lecteur, etape: Etape
         layer.instanceDe = instance.instanceDe;
         await marquerLImbrique(layer, instance.instanceDe.nom, instance.natif, lecteur, manquees);
         if (instanceAComparerAuMaitre(layer.sorte)) {
-          const emplacements = await peinturesDeLInstance(id, noeud, instance.natif, lecteur, manquees);
+          const emplacements = await peinturesDeLInstance(id, noeud, instance.natif, lecteur, manquees, { garderInchangees: estUneIconeCertaine(layer) });
           if (emplacements.length > 0) layer.peinturesDInstance = emplacements;
         }
         if (lecteur.maitresDeWrappersLus.has(instance.natif.id)) noterLExposition(noeud, instance.natif, lecteur, manquees);

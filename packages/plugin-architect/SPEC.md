@@ -605,13 +605,26 @@ relevé compare chaque calque de l'instance au calque de même position dans le
 maître du composant placé ([FORMAT.md](../../docs/format/FORMAT.md#pièces-internes-150)). Un glyphe échangé se compare au
 maître de son nouveau composant, jamais à celui qu'il remplace : l'échange seul
 ne change donc aucune couleur. Un calque que le composant placé tient avec la
-même variable, ou avec la même couleur libre, ne reçoit rien. Dans un fichier
+même variable, ou avec la même couleur libre, ne reçoit rien, sauf dans une
+icône (C92, ci-dessous). Dans un fichier
 UCM, le constat C88 vise une couleur peinte à la main, qu'une liaison retirée ou
 une autre couleur a remplacée, ou liée à une variable qui n'est pas un token de
 l'hôte. Il porte le layer de l'instance, le layer peint, le champ et l'indice, et
 n'a ni correction ni blocage de l'export. Une surcharge liée que C80, C19 ou
 C20 jugent déjà n'a pas de second constat. Une peinture que le relevé n'a pas
 lue, ou des calques en nombre différent, ne donnent aucun constat.
+
+**Couleur d'une icône posée (C92).** Une icône est une pièce neutre : le
+composant qui la pose la recolore avec un de ses tokens (règle Q-M de P31). Le
+maître d'Icon garde une couleur d'aperçu, son propre token, pour que le
+designer voie l'icône. Le kit reconnaît l'icône par `estUneIconeCertaine`, sans
+marque à poser. Pour une telle instance, le relevé garde aussi les calques
+restés à la couleur du maître. Dans un fichier UCM, C92 vise un calque d'icône
+lié à un token du composant de l'icône, glyphe échangé ou non, ou resté peint à
+la main comme son maître. Une liaison à un token de l'hôte ne reçoit rien, et
+le maître d'Icon analysé seul non plus. C92 n'a ni correction ni blocage de
+l'export : plusieurs tokens de l'hôte peuvent convenir. Le contrat d'Icon garde
+sa couleur d'aperçu comme repli réel.
 
 ## Préparation
 

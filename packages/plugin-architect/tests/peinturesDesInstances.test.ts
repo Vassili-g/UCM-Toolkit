@@ -85,6 +85,33 @@ test('lecture directe, un budget épuisé retire aussi les peintures déjà comp
   assert.equal(manquees.length, 1);
 });
 
+test('lecture directe, avec l’option, une icône qui garde la couleur du maître garde l’emplacement marqué inchangé', async () => {
+  const d = dessin();
+  const maitre = d.composant('maitre', 'Icon', lie('icon-token'));
+  const pose = d.instance('pose', maitre, [d.trace('trace-pose', lie('icon-token'))]);
+  const emplacements = await peinturesDeLInstance('pose', pose, maitre, lecteurDirect(), [], { garderInchangees: true });
+  assert.deepEqual(emplacements.map(({ calque, inchangee }) => [calque.id, inchangee]), [['trace-pose', true]]);
+});
+
+test('lecture directe, sans l’option, la même instance ne garde aucun emplacement', async () => {
+  const d = dessin();
+  const maitre = d.composant('maitre', 'Icon', lie('icon-token'));
+  const pose = d.instance('pose', maitre, [d.trace('trace-pose', lie('icon-token'))]);
+  assert.deepEqual(await peinturesDeLInstance('pose', pose, maitre, lecteurDirect(), []), []);
+});
+
+test('lecture directe, l’option ne change pas le nombre de paires consommées', async () => {
+  const d = dessin();
+  const maitre = d.composant('maitre', 'Icon', lie('icon-token'));
+  const pose = d.instance('pose', maitre, [d.trace('trace-pose', lie('icon-token'))]);
+  const sans = lecteurDirect();
+  const avec = lecteurDirect();
+  await peinturesDeLInstance('pose', pose, maitre, sans, []);
+  await peinturesDeLInstance('pose', pose, maitre, avec, [], { garderInchangees: true });
+  assert.equal(avec.pairesRestantes, sans.pairesRestantes);
+  assert.ok(avec.pairesRestantes < 100);
+});
+
 function dessin(options: { reglesDeIcone?: boolean } = {}) {
   const atelier = atelierDeCalques({ recherches: true });
   const couleur = { r: 0, g: 0, b: 0, a: 1 };
@@ -100,11 +127,11 @@ function dessin(options: { reglesDeIcone?: boolean } = {}) {
   const instance = (id: string, maitre: NoeudLu, enfants: NoeudLu[] = [], champs: Record<string, unknown> = {}) =>
     atelier.calque(id, 'INSTANCE', { name: id, overrides: [], absoluteBoundingBox: boite, getMainComponentAsync: async () => maitre, ...champs }, enfants);
   const piece = (signe: NoeudLu) => atelier.calque('cellule', 'COMPONENT', { name: '.Cellule', key: 'cle-cellule', absoluteBoundingBox: boite }, [signe]);
-  const hote = (enfants: NoeudLu[]) => atelier.calque('hote', 'COMPONENT_SET', { name: 'Hote', key: 'cle-hote' }, [
+  const hote = (enfants: NoeudLu[], nom = 'Hote') => atelier.calque('hote', 'COMPONENT_SET', { name: nom, key: 'cle-hote' }, [
     atelier.calque('hote-0', 'COMPONENT', { name: 'State=Default', absoluteBoundingBox: boite }, enfants),
   ]);
   const relever = async (jeu: NoeudLu): Promise<ReleveDeComposant> => {
-    const issue = await lireLeReleve(port, jeu, { champs: creerMemoireDeChamps(), reglesTrouvees: (maitre) => options.reglesDeIcone === false ? false : ['Icon', 'Etoile', 'Lune'].includes(maitre.name) });
+    const issue = await lireLeReleve(port, jeu, { champs: creerMemoireDeChamps(), reglesTrouvees: (maitre) => options.reglesDeIcone === false ? false : ['Icon', 'Etoile', 'Lune', 'Pastille'].includes(maitre.name) });
     assert.equal(issue.statut, 'lu');
     if (issue.statut !== 'lu') throw new Error('relevé attendu');
     return issue.releve;
@@ -185,7 +212,7 @@ test('T83-5 fills et strokes, deux indices et le calque racine de l’instance g
   ]);
   const signe = d.instance('signe-h', maitre, [d.trace('trace-h', [...lie('icon-token'), ...enDur()])], { fills: enDur(), strokes: lie('icon-token') });
   const releve = await d.relever(d.hote([signe]));
-  const emplacements = layerDe(releve, 'hote', 'signe-h').peinturesDInstance ?? [];
+  const emplacements = (layerDe(releve, 'hote', 'signe-h').peinturesDInstance ?? []).filter(({ inchangee }) => !inchangee);
   assert.deepEqual(emplacements.map(({ calque, champ, indice }) => [calque.id, champ, indice]), [['signe-h', 'fills', 0], ['trace-h', 'fills', 1]]);
 });
 
@@ -196,8 +223,9 @@ test('T83-6 une peinture que le maître tient avec la même liaison, ou libre de
   const releve = await d.relever(d.hote([
     d.instance('libre-h', libre, [d.trace('libre-trace', enDur())]), d.instance('lie-h', lie1, [d.trace('lie-trace', lie('icon-token'))]),
   ]));
-  assert.equal(layerDe(releve, 'hote', 'libre-h').peinturesDInstance, undefined);
-  assert.equal(layerDe(releve, 'hote', 'lie-h').peinturesDInstance, undefined);
+  const changes = (id: string) => (layerDe(releve, 'hote', id).peinturesDInstance ?? []).filter(({ inchangee }) => !inchangee);
+  assert.deepEqual(changes('libre-h'), []);
+  assert.deepEqual(changes('lie-h'), []);
 });
 
 test('T83-7 une peinture illisible ou des enfants en nombre différent ne fabriquent aucun emplacement, la lecture est consignée', async () => {
@@ -223,6 +251,28 @@ test('T83-9 une liaison posée au token de l’hôte reste un emplacement relev�
   const icone = d.composant('icon-main', 'Icon', lie('icon-token'));
   const releve = await d.relever(d.hote([d.instance('signe-h', icone, [d.trace('trace-h', lie('hote-token'))])]));
   assert.equal(layerDe(releve, 'hote', 'signe-h').peinturesDInstance?.length, 1);
+  assert.deepEqual(constatsDesCouleursDInstance(releve, 'components'), []);
+});
+
+test('C92 : une icône posée dans BaliseAction qui garde la liaison de son maître est jugée ; une Pastille qui n’est pas une icône ne l’est pas', async () => {
+  const d = dessin();
+  const icone = d.composant('icon-main', 'Icon', lie('icon-token'));
+  const pastille = d.composant('pastille-main', 'Pastille', lie('icon-token'));
+  const releve = await d.relever(d.hote([
+    d.instance('icone-h', icone, [d.trace('trace-icone', lie('icon-token'))]), d.instance('pastille-h', pastille, [d.trace('trace-pastille', lie('icon-token'))]),
+  ], 'BaliseAction'));
+  assert.deepEqual(layerDe(releve, 'hote', 'icone-h').peinturesDInstance?.map(({ calque, inchangee }) => [calque.id, inchangee]), [['trace-icone', true]]);
+  assert.equal(layerDe(releve, 'hote', 'pastille-h').peinturesDInstance, undefined);
+  assert.deepEqual(constatsDesCouleursDInstance(releve, 'components').map(({ code, layers }) => [code, layers]), [['C92', ['icone-h']]]);
+});
+
+test('C92 : un relevé ancien, dont les emplacements n’ont pas `inchangee`, ne rend aucun constat', async () => {
+  const d = dessin();
+  const icone = d.composant('icon-main', 'Icon', lie('icon-token'));
+  const releve = await d.relever(d.hote([d.instance('icone-h', icone, [d.trace('trace-icone', lie('icon-token'))])], 'BaliseAction'));
+  const emplacements = layerDe(releve, 'hote', 'icone-h').peinturesDInstance ?? [];
+  assert.equal(emplacements.length, 1);
+  for (const emplacement of emplacements) delete emplacement.inchangee;
   assert.deepEqual(constatsDesCouleursDInstance(releve, 'components'), []);
 });
 
