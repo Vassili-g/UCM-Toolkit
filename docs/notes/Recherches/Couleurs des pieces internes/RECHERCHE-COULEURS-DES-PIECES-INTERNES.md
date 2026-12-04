@@ -47,6 +47,23 @@ La décision D8 sépare deux sortes de pièces. Une pièce neutre reçoit ses co
 - P38 laisse C92 à cette piste.
 - P39 et P40 laissent `typographie.ts` et `accessibilite.ts` libres. P40 tient `ancienneLibrary.ts`, `couche.ts`, `corrections.ts`, `releve.ts`, `constat.ts`, `releveDuComposant.ts` et `ecriture/liaisons.ts`.
 
+## 6. Ce que la revue critique de Codex change
+
+La [revue](./REVUE-CODEX.md) confirme les décisions et précise leur réalisation.
+
+- Le trou des couleurs en dur est prouvé. Un fond en dur, lu et laissé visible par l'occurrence, rend 0 C87 au lieu de 1 (`_local/p41/codex/preuve-en-dur.test.ts`). Le jugement du socle ne parcourt que les tokens, et C87 exige une liaison : les deux se corrigent ensemble.
+- Le jugement perd l'indice des peintures empilées. Deux fills d'un calque liés au même token reçoivent un seul verdict.
+- Le nom de l'hôte ne suffit pas au verdict. Il faut les occurrences affichantes, leurs repeints, les axes exposés et les états, que le socle calcule déjà. La pièce réemploie donc l'analyse de l'hôte, sans recopier ce calcul.
+- Le contexte d'hôte reste séparé de l'identité de la pièce. Renommer la pièce avec le nom de l'hôte désactiverait les gardes existantes.
+- La recherche inverse passe par `getInstancesAsync` et `getMainComponentAsync`. Une recherche bornée, refusée ou interrompue ne prouve pas l'absence d'hôte.
+- L'hôte choisi entre dans l'identité de l'analyse, sinon une reprise rendrait le verdict d'un autre hôte.
+- C50 `sans-anneau`, C52, C30 et C34 restent justes sur une pièce seule (3 tests de `_local/p41/codex/gardes.test.ts`). La garde vise seulement les mesures de couleur.
+- Le contrat 15.0 ne publie que des couleurs liées. Une anomalie en dur ne peut pas se publier « comme une couleur réelle » sans changer le format.
+- Le texte de C87 dit « variante utilisée » pour une variante qu'aucune instance ne pose.
+
 ## Questions au mainteneur
 
-Aucune question ouverte. La revue de Codex suit dans [REVUE-CODEX.md](./REVUE-CODEX.md).
+- Q1. Une couleur en dur en anomalie se publie-t-elle dans le contrat ? Recommandation : non dans cette piste. C87 la signale dans Architect, l'Exporter garde son diagnostic de couleur non transmise, et une publication des peintures libres demande sa propre conception et une décision de compatibilité.
+- Q2. Quel fond pour une variante de pièce qu'aucune occurrence de l'hôte ne peut afficher ? Recommandation : le fond interne de la pièce quand il est opaque. Sinon, une information dit que le contraste n'est pas mesuré, sans emprunter le fond d'une variante voisine.
+- Q3. La mesure de toutes les variantes garde-t-elle l'exclusion des états désactivés ? Recommandation : oui, avec leur nombre parmi les mesures exclues, comme C53 aujourd'hui.
+- Q4. Le texte de C85 « Analysez le composant qui l'utilise » change selon l'issue de la recherche. Recommandation : Codex rédige les textes au lot 3.5, sur les propositions de la revue, et tu les valides.
