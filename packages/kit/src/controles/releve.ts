@@ -103,8 +103,14 @@ export interface LayerLu {
     style: string | null;
     /** Le texte porte plusieurs text styles : `style` vaut alors `null`, sans que le texte soit sans style. Absent : le lecteur ne l'a pas lu. */
     stylesMixtes?: boolean;
+    /** La valeur de `TextNode.autoRename` : vrai quand Figma renomme le calque d'après son texte. Absent : le lecteur ne l'a pas lue. */
+    autoRename?: boolean;
     plages: { debut: number; fin: number; fontSize: number; fontWeight: number; peintures: PeintureLue[]; liaisons: LiaisonLue[] }[];
   };
+  /** La copie de `componentPropertyReferences` du calque, références complètes avec leur suffixe `#…`. Absente : non lue, refusée ou vide. */
+  references?: { characters?: string; visible?: string; mainComponent?: string };
+  /** Vrai quand `layoutMode` vaut autre chose que `NONE`, faux quand il vaut `NONE`. Absent : non lu, ou sans objet pour ce type de calque. */
+  autoLayout?: boolean;
   /** Posée sur le layer d'une instance de composant imbriqué ; les liaisons de ses descendants se jugent avec la sorte de l'instance la plus proche. */
   sorte?: SorteDImbrique;
   /**

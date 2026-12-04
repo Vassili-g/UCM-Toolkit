@@ -702,6 +702,44 @@ const estUneLiaisonDeCouleur = ({ propriete }: { propriete: string }): boolean =
 /** Les formes dont la boîte est la forme peinte : seules elles portent des rayons de coin dont la preuve du fond a besoin. */
 const FORMES_A_RAYONS = new Set(['RECTANGLE', 'FRAME', 'COMPONENT', 'INSTANCE']);
 
+const REFERENCES_DE_PROPRIETE = ['characters', 'visible', 'mainComponent'] as const;
+
+/**
+ * Ce que le nommage lit du calque : les références de propriété (`references`), l'auto layout (`autoLayout`) et `autoRename` d'un texte.
+ * Une lecture refusée est consignée dans `manquees` et laisse le champ absent ; un champ que Figma ne rend pas pour ce type reste absent.
+ */
+async function proprietesDeNommage(noeud: NoeudLu, layer: LayerLu, lecteur: Lecteur, manquees: Manquee[]): Promise<void> {
+  try {
+    const lues = champLu(noeud, 'componentPropertyReferences', lecteur.lire);
+    if (estUnObjet(lues)) {
+      const references: NonNullable<LayerLu['references']> = {};
+      for (const cle of REFERENCES_DE_PROPRIETE) {
+        await lecteur.cooperation.cederSiBesoin();
+        const reference = lues[cle];
+        if (typeof reference === 'string') references[cle] = reference;
+      }
+      if (Object.keys(references).length > 0) layer.references = references;
+    }
+  } catch (erreur) {
+    if (erreur instanceof AnalyseAnnulee) throw erreur;
+    manquees.push({ layer: layer.id, champ: 'componentPropertyReferences', motif: messageDErreur(erreur) });
+  }
+  const mode = champDe(miseEnPage(noeud, ['layoutMode'], lecteur.lire), 'layoutMode');
+  if (mode.etat === 'acquis' && typeof mode.valeur === 'string') layer.autoLayout = mode.valeur !== 'NONE';
+  else if (mode.etat === 'refuse' && mode.raison === 'leve') manquees.push({ layer: layer.id, champ: 'layoutMode', motif: mode.message ?? 'lecture refusée' });
+}
+
+/** `TextNode.autoRename` : absent quand Figma ne rend pas un booléen, consigné quand la lecture lève. */
+function autoRenameDuTexte(noeud: NoeudLu, texte: NonNullable<LayerLu['texte']>, lecteur: Lecteur, manquees: Manquee[]): void {
+  try {
+    const lu = champLu(noeud, 'autoRename', lecteur.lire);
+    if (typeof lu === 'boolean') texte.autoRename = lu;
+  } catch (erreur) {
+    if (erreur instanceof AnalyseAnnulee) throw erreur;
+    manquees.push({ layer: noeud.id, champ: 'autoRename', motif: messageDErreur(erreur) });
+  }
+}
+
 async function lireLeLayer(port: PortDuComposant, lecteur: Lecteur, etape: Etape, manquees: Manquee[], dansInstance?: DansUneInstance): Promise<LayerLu> {
   const { noeud, parent, frontiere } = etape;
   const dimensions = dimensionsDe(noeud, manquees);
@@ -810,6 +848,11 @@ async function lireLeLayer(port: PortDuComposant, lecteur: Lecteur, etape: Etape
     layer.valeursEnDur = await valeursEnDur(noeud, layer.liaisons, dimensions, epaisseur, strokes, layer, manquees, lecteur.cooperation);
   }
   if (segments) layer.texte = await texteDe(lecteur, noeud, layer.liaisons, manquees, segments);
+  // Un calque lu sous une instance appartient à la dépendance ou à la pièce posée : le nommage ne le juge pas au titre de l'hôte.
+  if (!dansInstance) {
+    await proprietesDeNommage(noeud, layer, lecteur, manquees);
+    if (layer.texte) autoRenameDuTexte(noeud, layer.texte, lecteur, manquees);
+  }
   return layer;
 }
 

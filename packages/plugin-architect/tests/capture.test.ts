@@ -132,6 +132,22 @@ test('le détecteur de complétude signale un nom hors liste', async () => {
   assert.deepEqual(lus, ['champInconnuDeLaListe']);
 });
 
+test('autoRename entre dans la capture ; une capture ancienne qui ne le porte pas se charge et rend un relevé sans ce champ', async () => {
+  assert.ok(PROPRIETES_DE_NOEUD.includes('autoRename'));
+  const monde = fabriquerLeMonde();
+  const texteDuMonde = monde.jeu.children?.[0].children?.find((enfant) => enfant.id === 'texte');
+  assert.ok(texteDuMonde, 'le monde fabriqué a un texte sous son premier variant');
+  Object.defineProperty(texteDuMonde, 'autoRename', { value: true, enumerable: true, configurable: true });
+  const capture = JSON.parse(JSON.stringify(await capturerLeComposant(monde.figma as unknown as PluginAPI, { jeu: monde.jeu, page: monde.page }))) as CaptureArchitect;
+  assert.equal(capture.noeuds.texte.proprietes.autoRename, true, 'la capture relève autoRename');
+  const autoRenameDuTexte = async (donnees: CaptureArchitect) => (await analyserSur(doubleDepuisCapture(donnees).figma)).releve?.variants[0].layers.find(({ id }) => id === 'texte')?.texte;
+  assert.equal((await autoRenameDuTexte(capture))?.autoRename, true);
+  delete capture.noeuds.texte.proprietes.autoRename;
+  const ancien = await autoRenameDuTexte(capture);
+  assert.ok(ancien, 'la capture ancienne se charge');
+  assert.equal('autoRename' in ancien, false);
+});
+
 test('le double compte chaque lecture par nœud et par champ', async () => {
   const { capture } = await capturerLeMonde();
   const lectures: string[] = [];
