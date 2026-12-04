@@ -37,7 +37,7 @@ Deux composants de test servent de référence :
 | Q5 | Les dépendances posées dans une pièce ? | Rangées dans l'entrée de la pièce | Forte |
 | Choix 5 | Garder les deux préfixes `.` et `_` ? | Oui | Forte |
 | Parité | Comparer le code d'une pièce ? | Seulement si le code déclare `<Pièce>Props` | Forte |
-| D8 | Où « Relier le composant » écrit-il la liaison d'une pièce ? | Couleur réelle dans le maître, couleur d'aperçu dans l'instance | Moyenne, attend la maquette de P31 |
+| D8 | Où « Relier le composant » écrit-il la liaison d'une pièce ? | Selon la sorte de pièce : une pièce neutre en surcharge dans l'instance, une pièce à couleur propre dans son maître (décision Q-M de P31) | Tranchée par le mainteneur |
 | D10 | Garder l'essai R1 dans Figma ? | Non, les captures l'ont établi | Forte |
 | 2.3c | Que conseiller quand un même token de contour a deux épaisseurs ? | Seulement « reliez-les à deux variables différentes » | Forte |
 
@@ -157,7 +157,7 @@ Pourquoi : exiger un export du type contredirait une pratique courante (les modu
 
 Réponse : une couleur réelle se relie dans le maître de la pièce, une couleur d'aperçu dans chaque instance posée. C'est ce que font déjà le Groupe (dans le maître) et le Button (dans les instances).
 
-À trancher avec la maquette de P31 (case 2.1 de son plan), qui montrera le geste.
+Le mainteneur tranche par la décision Q-M de P31 : la règle dépend de la sorte de pièce. Une pièce neutre, comme `Icon`, reçoit sa couleur en surcharge dans le composant qui l'intègre. Une pièce à couleur propre, comme le label d'un Input, garde ses propres tokens dans son maître, et le composé ne la surcharge pas. Le lot A de P31 écrit selon cette règle.
 
 Faille : F32.
 
@@ -179,7 +179,7 @@ Le mainteneur valide la réponse recommandée de Choix 1, Choix 3, D2, D3, D4, D
 
 D1 est tranchée par l'[étude de D1](./ETUDE-D1-WRAPPER-ET-PIECE.md). Le mainteneur retient l'option E, la description fidèle sans classement, et ses cinq réponses recommandées (E1 à E7, avec L6). Toute instance préfixée qui n'est pas une dépendance est une pièce, et la sorte `wrapper-de-dimensions` disparaît. L'exposition ne classe rien : elle remplit l'API de l'hôte, qui contient exactement les propriétés que Figma montre sur l'hôte. Le critère de l'exposition est refusé, parce qu'un designer peut oublier la case. La taille de `.sizeWrapperButton` se choisit sur une instance de Button (Small, Medium, Large), sans valeur libre, et le Button règle le texte et les couleurs du wrapper.
 
-Q5 est validée : `Icon` est une dépendance de la pièce `.sizeWrapperButton`, et se range dans l'entrée de la pièce. D5 est validée, avec la précision E5 de l'étude : les props d'une pièce exposée se documentent dans le bloc de l'hôte, et une pièce dont tous les choix sont exposés n'a pas de bloc à elle. D8 attend la maquette de P31.
+Q5 est validée : `Icon` est une dépendance de la pièce `.sizeWrapperButton`, et se range dans l'entrée de la pièce. D5 est validée, avec la précision E5 de l'étude : les props d'une pièce exposée se documentent dans le bloc de l'hôte, et une pièce dont tous les choix sont exposés n'a pas de bloc à elle. D8 est tranchée par la décision Q-M de P31 (section 4).
 
 ## 6. Après la séance
 

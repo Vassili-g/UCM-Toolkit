@@ -30,6 +30,7 @@ La carte se rejoue après le pilote, avant le passage en masse, et à chaque fai
 | 3 | 29 cases vides, 17 liaisons manquantes, 12 erreurs ou points mélangés ; tous intégrés ci-dessous. Le mainteneur a ensuite resserré la migration sur ce que le chantier livre aux développeurs, et le registre sur la recréation dans Figma. |
 | 4 | 25 points « à vérifier » relus dans les dépôts et les réglages de la bibliothèque UCM : 7 décidés, 7 à trancher, 4 à outiller, 7 qui attendent une personne (S16, M2, M9, M10, B1, F11, A2), avec leur question. Trois faits corrigent la carte : une marque change aussi des rôles de couleur (U6), la liste des marques vit dans le code (M2), et un jeu de règles de branche existe déjà (X3). |
 | 5 | À faire : une critique de saturation sur cette version. |
+| Critique croisée | Six tours d'Opus et de Codex sur les plans de P30 et de P31. Le dernier verdict dit « il ne reste que du mineur ». Les rapports et la proposition consolidée sont dans `_local/recreation-composants/critiques/`, et les décisions du mainteneur dans les deux recherches. |
 
 ## 2. Versions, périmètre et sources
 
@@ -85,12 +86,12 @@ La carte se rejoue après le pilote, avant le passage en masse, et à chaque fai
 
 - M1. Les marques deviennent des modes de l'axe des marques, calculés par UCM Palettes avant tout composant. Décidé.
 - M2. Les développeurs confirment qu'il ne reste que deux marques à gérer, ce qui concorde avec les deux noms des branches vivantes de l'application principale. Leur liste vit dans le code, pas dans les données : une table de domaines vers un nom de thème, que l'API ne renvoie pas. Les 14 thèmes de la v1 et les 8 de la v2 ne passent pas tous dans la v3. Décidé.
-- M3. Les couleurs calculées par Palettes diffèrent de celles du code, et le rendu change sur chaque marque. Qui valide cet écart, marque par marque ? À trancher.
+- M3. Les couleurs calculées par Palettes diffèrent de celles du code, et le rendu change sur chaque marque. Le mainteneur valide l'écart de chaque marque sur une planche, avant la case 6.1 du plan (Q-I). Décidé.
 - M4. Le relevé distingue une couleur qui change avec la marque d'une couleur fixe, en croisant les valeurs relevées avec les thèmes. À outiller.
 - M5. Les espacements, rayons et ombres hors de la grille UCM prennent la valeur la plus proche, avec l'écart affiché, et le designer tranche. À outiller.
 - M6. La règle « aucune supposition de mapping » vaut pour les corrections automatiques d'Architect. Une proposition que le designer tranche ne la viole pas. À confirmer par le mainteneur.
-- M7. Depuis P21, le kit définit les variables attendues de `brands`, `utility` et `theme`, et des échelles de départ pour `layout` et `typography`. Architect crée les variables et les liens manquants de `theme`, `brands` et `utility`, et Palettes écrit les couleurs primitives. Aucun outil n'écrit `layout` ni `typography` : qui crée les espacements et les polices du chantier ? À trancher.
-- M8. P28 garde les noms et les alias d'un design system existant. P30 recrée l'architecture UCM. Le calcul des marques en 2.1 suit P30, pas le mode agnostique de P28. À trancher.
+- M7. Depuis P21, le kit définit les variables attendues de `brands`, `utility` et `theme`, et des échelles de départ pour `layout` et `typography`. Architect crée les variables et les liens manquants de `theme`, `brands` et `utility`, et Palettes écrit les couleurs primitives. Aucun outil n'écrit `layout` ni `typography`. Le mainteneur crée leurs variables à la main, en 45 minutes environ, avant l'essai E2 (Q-H, case 6.0g du plan). Décidé.
+- M8. P28 garde les noms et les alias d'un design system existant. P30 recrée l'architecture UCM. Le fichier de P30 lie le thème écrit par le kit, et le calcul des marques suit P30, pas le mode agnostique de P28 (Q-G). Décidé.
 - M9. Les polices diffèrent entre la v1 et la v2, et passent aux tokens de typographie UCM. La v2 embarque deux familles, dont une dans une seule story ; la v1 en ajoute trois, dont deux commerciales employées par une dizaine de thèmes. La v3 n'emploie que des polices libres, et le mainteneur choisit celle de chaque marque plus tard. Les thèmes de la v1 aux polices commerciales changent donc de famille. Décidé.
 - M10. La licence FontAwesome Pro couvre intencial-library, son Storybook et des composants d'icônes dans Figma, d'après le mainteneur. La v2 déclare la version 7 et la v1 la version 6, et l'installation demande un jeton de l'organisation. Relié à P32. Décidé.
 - M11. Ni la source ni l'application n'ont de bascule entre clair et sombre. La v3 livre-t-elle un mode sombre ? À trancher.
@@ -133,7 +134,7 @@ La carte se rejoue après le pilote, avant le passage en masse, et à chaque fai
 - F6. P31 construit les variants, les variables et les liaisons à partir d'une variante dessinée, et s'essaie sur le Button du pilote. Décidé, et cité par la case 6.2 du plan.
 - F7. P32 livre les composants d'icônes que `Icon` échange. Décidé, et cité par la case 6.2 du plan.
 - F8. Une icône passée en prop par une application peut être n'importe quel nœud. `Icon` accepte un nœud, et le contrat le dit. Aucun contrat réel ne publie encore `SLOT` ni un échange d'instance natif (VALIDATIONS-MVP.md). À trancher.
-- F9. Dans la v2, Alert pose une barre de progression pour son état de chargement, Button un menu déroulant (conteneur, ligne, séparateur, avec leurs états) et Tag une infobulle. Dans la library Figma actuelle, aucun des trois jeux ne pose de pièce interne. Le menu du Button est le seul candidat : pièce interne, composé ou composant séparé, le designer tranche au pilote. À trancher.
+- F9. Dans la v2, Alert pose une barre de progression pour son état de chargement, Button un menu déroulant (conteneur, ligne, séparateur, avec leurs états) et Tag une infobulle. Dans la library Figma actuelle, aucun des trois jeux ne pose de pièce interne. La barre et l'infobulle se dessinent comme composants à part, Progress et Tooltip, que l'Alert et le Tag posent (Q-J). Le menu du Button suit Q62, tranchée avant son dessin (case 6.2 du plan). Décidé.
 - F10. Une variante supprimée ou renommée après coup perd sa clé et détache ses instances. Le jeu de variants d'une pièce se fixe avant le dessin des composés. Décidé.
 - F11. Le nombre de variants d'un composant croisé sur tous ses axes peut dépasser ce que Figma, Architect ou l'export tiennent. Le code n'a aucun plafond : l'Exporter tronque le texte d'une demande de fusion au lieu d'échouer, et Architect a analysé un jeu de 90 variants. Le Button actuel de la library Figma en compte 150, et le produit de ses axes dans la v2 dépasse 300 avec les états. Seul l'export du Button du pilote le mesure. À vérifier.
 - F12. Architect peut refuser un dessin proche de l'existant mais hors de la nomenclature. Le circuit d'un tel écart passe par le cahier. À trancher.
@@ -219,7 +220,7 @@ Le chantier ne fait pas la migration. Il livre aux développeurs de quoi la rend
 - X7. P11 compare deux révisions d'un contrat, ce qui sert à N3 et à E10, pas à S9.
 - X8. P6 est livré. P26, le plugin ESLint d'intencial-library, n'a qu'une recherche et dépend de P18 ; il bloquera une valeur hors tokens dans le code reconstruit. Le plan ne dit pas s'il précède 8.1 : sans lui, le code reconstruit n'a aucune règle contre les valeurs en dur. À trancher.
 - X9. P21 (architecture de référence complète du kit) est livré : voir M7 pour ce qui reste. Décidé.
-- X10. P28 et la case 2.1 diffèrent (M8).
+- X10. P28 et la case 2.1 diffèrent ; M8 tranche pour P30. Décidé.
 - X11. P23 (remplacement de Supernova) dépend de P19. Aucune source ni application ne lit Supernova ni Style Dictionary : leurs noms n'apparaissent sur aucune branche relevée, et les thèmes sont des fichiers écrits à la main. Décidé.
 - X12. P13 (Code Connect et MCP) pourrait relier la v3 à Figma pour les développeurs. Mineur.
 - X13. Un contrôle d'Architect lit-il la liste de couverture et signale-t-il dans Figma une variante manquante avant l'export ? À trancher (Q46).

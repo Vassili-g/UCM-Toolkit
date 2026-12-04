@@ -54,6 +54,13 @@ Trois faits fixent la méthode.
 | Candidats et registre | Le mainteneur tranche la liste des candidats. Une page de registre locale, servie par une commande, montre chaque composant et chaque candidat avec tout ce qu'il faut pour le dessiner dans Figma, et le mainteneur y note son avancement. |
 | Relevé de la library Figma actuelle | Par un petit plugin de relevé que le mainteneur lance, comme pour P28. |
 | Comportements | Seul un comportement qui change le rendu entre dans le dessin et dans le contrat. Un comportement sans effet visuel n'est pas recréé dans Figma ; le relevé du code l'écrit dans un fichier de comportements, à côté du contrat dans intencial-library. |
+| Système avant le pilote | Les décisions de système se prennent une fois, avant le pilote, sur une planche HTML aux tokens du kit, et s'écrivent dans un fichier local. Chaque sorte de composant a un gabarit Figma. La vague va des pièces vers les composés, et le chrono compte dix postes. |
+| Variables de `layout` et de `typography` (Q-H) | Le mainteneur les crée à la main, en 45 minutes environ, avant l'essai E2. |
+| Texte et mise en page (Q-E) | Le texte passe par des styles de texte Figma tokenisés dans la library, comme dans la library de test du Playground, et non par un composant Text : un composant est moins stable dans Figma. La mise en page reste en utilitaires de code, hors contrat. |
+| Valeurs de plusieurs origines (Q-C) | Un script pré-remplit les égalités exactes entre origines ; le mainteneur tranche le reste dans le registre, avec le défaut v3 de chaque axe sur la même ligne. |
+| Props héritées d'Ant Design (Q-D) | Le sort d'une prop héritée se décide une fois par nom de prop, dans une table globale. Une exception par composant reste possible. |
+| Rôle de couleur propre à une marque (Q-F) | L'échange de rôle propre à une marque est abandonné : la v3 rend le même rôle dans les deux marques. La première vague ne demande donc aucun alias de composant par marque au kit. |
+| Barre de l'Alert et infobulle du Tag (Q-J) | Progress et Tooltip se dessinent comme composants à part, que l'Alert et le Tag posent. |
 
 ## 4. Méthode
 
