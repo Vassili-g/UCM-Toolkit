@@ -142,7 +142,7 @@ La carte se rejoue après le pilote, avant le passage en masse, et à chaque fai
 ## 9. Export et contrôle de couverture
 
 - E1. UCM Exporter ouvre une demande de fusion par artefact dans intencial-library, et ne fusionne jamais. Des dizaines de composants donnent des dizaines de demandes. Les protections de branche manquent aujourd'hui, donc une demande rouge reste fusionnable (VALIDATIONS-MVP.md). P17 (verrou de fusion) y répond. Qui relit, dans quel ordre ? À trancher.
-- E2. intencial-library n'a aucun contrat : P1 en demande trois au moins, et le pilote les fournit. Le verdict de P19, épinglé dans son CI, n'a jamais tourné sur une demande de composant. Le contrat est en version 14.0 ; P22 vise la 15.0 et garde la 14.0 en borne basse de lecture, donc les contrats du pilote restent lisibles. Décidé.
+- E2. intencial-library n'a aucun contrat : P1 en demande trois au moins, et le pilote les fournit. Le verdict de P19, épinglé dans son CI, n'a jamais tourné sur une demande de composant. Le contrat est en version 15.0 depuis P22, qui garde la 14.0 en borne basse de lecture. Décidé.
 - E3. Le contrôle compare le contrat exporté au relevé et à la liste de couverture. Une prop, une valeur, un état ou une icône employés et absents sans justification bloquent. À outiller (case 5.3).
 - E4. `ucm deroger` couvre une liste fermée de genres d'écart de parité et de règles du linter. Aucun ne désigne une prop ou un état du code source absent du contrat : un écart de couverture se justifie dans la liste de couverture (K6), pas par ce fichier. À outiller.
 - E5. Le contrat n'a de champ ni pour l'accessibilité, ni pour les animations, ni pour le responsive. Ce qui manque au format sort du contrôle, sauf si le fichier de comportements le porte. À trancher.

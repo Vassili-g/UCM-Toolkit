@@ -33,7 +33,7 @@ Ce plan suit la piste P30 de `docs/notes/Recherches/Evolutions globales/pistes.j
     - Une source par élément : `tests/copiesDeCode.test.ts` lit `scripts/`. Un lot importe la fonction d'un autre module au lieu de la recopier.
     - Style : les commentaires et les messages suivent `tests/styleDocumentaire.test.ts`. Un texte lu par le designer s'écrit dans la conversation principale avec la skill `rediger-diagnostics-ucm` ; l'implémenteur pose `TODO(texte)` et le signale.
     - Aucun lot ne lance `npm test` ni `test:ui`. La commande C de chaque lot est `npx tsx --test tests/<test du lot>.test.ts`, puis `npx tsx --test tests/cartes.test.ts tests/domiciles.test.ts tests/copiesDeCode.test.ts tests/styleDocumentaire.test.ts tests/confidentialiteDuDepot.test.ts`, puis `npx tsc --noEmit -p tsconfig.json`.
-  - Dépend de : 1.4.
+  - Dépend de : 1.4b, qui révise ces sous-lots d'après la solution révisée et la critique de décembre.
   - [ ] 2.1a Contrôle de confidentialité du dépôt (P1).
     - Objectif : un test racine refuse tout fichier suivi qui contient un nom de la liste locale des noms du client. Il passe avant tout autre script, parce que les fixtures et les commentaires des lots suivants sont les premiers fichiers à risque.
     - Fichiers : `tests/confidentialiteDuDepot.test.ts` et sa ligne dans `CARTE.md`. La liste vit dans `_local/recreation-composants/noms-du-client.txt`, un nom par ligne, `#` pour un commentaire. La conversation principale l'écrit ; l'implémenteur ne la lit pas.
@@ -174,7 +174,7 @@ Ce plan suit la piste P30 de `docs/notes/Recherches/Evolutions globales/pistes.j
 
 ## Étape 3. Marques
 
-- [ ] 3.1 (mainteneur, attend 1.2). Calculer dans UCM Palettes les palettes des marques actives, et les écrire comme modes de l'axe des marques d'intencial-library.
+- [ ] 3.1 (mainteneur, attend 1.2). Poser les marques actives dans intencial-library, en trois gestes : UCM Palettes calcule et écrit les primitives de chaque marque, seul périmètre que `CONCEPT.md` lui donne ; Architect pose les alias de `brands` ; le mainteneur valide l'écart de rendu de chaque marque (M3 de la carte). Dépend de la réponse à M8 (P28 contre P30).
 
 ## Étape 4. Banc de rendu
 
@@ -323,13 +323,13 @@ Ce plan suit la piste P30 de `docs/notes/Recherches/Evolutions globales/pistes.j
 ## Étape 6. Pilote
 
 - [x] 6.0a Plugin jetable de duplication dans `_local/` : il clone la variante dessinée en dur sur chaque combinaison retenue et la nomme, sans rien lier. Plugin local `_local/recreation-composants/dupliquer-variantes/`, 13 tests de sa logique ; jamais lancé dans Figma.
-- [ ] 6.0b (mainteneur). Essai P2 de la solution révisée : sur Button et Input, dupliquer par le plugin jetable, préparer et lier par Architect après les gains de précision de P31, en chronométrant la duplication et le nommage à part. Le chrono décide la case 4.1 de P31. Dépend de : 6.0a.
+- [ ] 6.0b (attend P31, mainteneur). Essai P2 de la solution révisée : sur Button et Input, dupliquer par le plugin jetable, préparer et lier par Architect après les gains de précision de P31, en chronométrant la duplication et le nommage à part. Le chrono décide la case 4.1 de P31. L'essai attend, dans l'ordre, P31 1.3 et 2.2, la décision 0.15 de P22, les lots de liaison de P31 avec l'écriture dans l'instance (P22 8.4), puis leur recette minimale dans Figma. Dépend de : 6.0a.
 - [ ] 6.0c (mainteneur). Essai P3 : copier une variante du Button de la library Figma actuelle comme départ du modèle, et chronométrer contre un dessin de zéro.
-- [ ] 6.0d Essai P4 : importer une story du Button en mode local comme départ du modèle, que le mainteneur corrige en chronométrant (réponse à Q17 de la recherche de P31).
-- [ ] 6.1 (mainteneur). Valider le cahier de Tag, Button et Alert.
-- [ ] 6.2 (mainteneur). Reconcevoir Tag, Button et Alert dans Figma et les exporter dans intencial-library ; chronométrer la part répétitive du travail sur le Button (Q50). Les icônes viennent de P32, et la liaison de P31 s'essaie sur le Button.
-- [ ] 6.3 Passer le contrôle de couverture sur les trois contrats, corriger la méthode, et décider la déclinaison par script (Q30).
-- [ ] 6.4 Rejouer la critique de la carte (passes 3 et 5) et réviser le plan avant le passage en masse.
+- [ ] 6.0d (mainteneur). Essai P4 : importer une story du Button en mode local comme départ du modèle, que le mainteneur corrige en chronométrant (réponse à Q17 de la recherche de P31). L'import demande le Storybook de la v2 (4.1c) et la réponse à Q52 (abonnement de story.to.design). Dépend de : 4.1.
+- [ ] 6.1 (mainteneur). Valider le cahier de Tag, Button et Alert. Dépend de : 5.2, 3.1.
+- [ ] 6.2 (mainteneur). Reconcevoir Tag, Button et Alert dans Figma et les exporter dans intencial-library ; chronométrer la part répétitive du travail sur le Button (Q50). Les icônes viennent de P32, et la liaison de P31 s'essaie sur le Button. Q62 se tranche avant le dessin du menu du Button : les parties de la primitive retenue fixent la structure d'un composant à calque. L'export attend la forme du mode Composant que P23 fixe pour l'Exporter, ou une version épinglée de l'Exporter. Dépend de : 6.1.
+- [ ] 6.3 Passer le contrôle de couverture sur les trois contrats, corriger la méthode, et décider la déclinaison par script (Q30). Dépend de : 6.2, 5.3.
+- [ ] 6.4 Rejouer la critique de la carte (passes 3 et 5) et réviser le plan avant le passage en masse. Dépend de : 6.3.
 
 ## Étape 7. Passage en masse
 
