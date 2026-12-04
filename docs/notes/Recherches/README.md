@@ -36,6 +36,7 @@ produit, partir des références de [docs/README.md](../../README.md) et du code
 | [Couleur des icones posees][couleur-des-icones-posees] | Signaler une icône posée dans un composant qui garde la couleur d'aperçu du maître d'Icon. | Recherche en cours. |
 | [Tokens de taille du composant][tokens-de-taille-du-composant] | Lire un token de taille qui finit par son cran, et dire la forme attendue dans C32 | Recherche en cours. |
 | [Constats du rapport de Button][constats-du-rapport-de-button] | Diagnostic du rapport d'UCM Architect sur Button du 4 décembre et plan des corrections du kit. | Recherche en cours. |
+| [Couleurs des pieces internes][couleurs-des-pieces-internes] | Juger les couleurs d'une pièce interne depuis son hôte, même analysée seule. | Recherche en cours. |
 
 La [spécification de Palettes][spec-palettes] demeure la référence de son
 comportement, même si elle est encore rangée dans le dossier de recherche.
@@ -154,6 +155,7 @@ Leurs recettes Figma reportées restent dans leurs plans.
 [couleur-des-icones-posees]: ./Couleur%20des%20icones%20posees/RECHERCHE-COULEUR-DES-ICONES-POSEES.md
 [tokens-de-taille-du-composant]: ./Tokens%20de%20taille%20du%20composant/RECHERCHE-TOKENS-DE-TAILLE-DU-COMPOSANT.md
 [constats-du-rapport-de-button]: ./Constats%20du%20rapport%20de%20Button/RECHERCHE-CONSTATS-DU-RAPPORT-DE-BUTTON.md
+[couleurs-des-pieces-internes]: ./Couleurs%20des%20pieces%20internes/RECHERCHE-COULEURS-DES-PIECES-INTERNES.md
 [fiabilisation-d'architect]: https://github.com/Vassili-g/UCM-Toolkit/blob/748dd836/docs/notes/Recherches/Fiabilisation%20d'Architect/RECHERCHE-FIABILISATION-D'ARCHITECT.md
 [recette-qualite-archive]: https://github.com/Vassili-g/UCM-Toolkit/blob/202f46e/docs/notes/Recherches/Plugin%20Palettes/Recette%20CRITIQUE%20de%20qualit%C3%A9/PLAN-IMPLEMENTATION.md
 [recette-moteur-archive]: https://github.com/Vassili-g/UCM-Toolkit/blob/202f46e/docs/notes/Recherches/Plugin%20Palettes/Recette%20moteur%20palettes/README.md
