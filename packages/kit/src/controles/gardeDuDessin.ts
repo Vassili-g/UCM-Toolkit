@@ -7,7 +7,7 @@ import { composer, versOctet, versRgb8, type Rgba } from '../emplois/couleur.js'
 import { SEUILS_PAR_ROLE } from '../referentiel/contraste.js';
 import { estUneIconeMesureeParSurcharge } from '../referentiel/layers.js';
 import { collectionDuCatalogue, variableDuCatalogue, type CatalogueDeReference, type CollectionDuCatalogue, type VariableDuCatalogue } from './catalogue.js';
-import { combinaisonDuLayer, couleurDeLiaison, fondEffectif, fondsPeintsSous, pileDePeintures, seuilDeLaPlage, SEUILS_D_ACCESSIBILITE, type Combinaison } from './accessibilite.js';
+import { combinaisonDuLayer, couleurDeLiaison, fondEffectif, fondsPeintsSous, pileDePeintures, seuilDeLaPaireGarantie, seuilDeLaPlage, SEUILS_D_ACCESSIBILITE, type Combinaison } from './accessibilite.js';
 import { liaisonsPropres, type LayerLu, type LiaisonLue, type PeintureLue, type VariantLu } from './releve.js';
 
 /**
@@ -111,7 +111,17 @@ function contrasteTenu(catalogue: CatalogueDeReference, proposition: Proposition
   if ('limite' in pile || pile.couches.length === 0) return 'inconnu';
   const premier = composer(pile.couches, fond as Rgba);
   if (!premier) return 'inconnu';
-  return atteintLeSeuil(contraste(versRgb8(premier), versRgb8(fond)), seuilDuCalque(layer, plage, liaison?.surcharge)) ? 'garde' : 'change';
+  const seuil = seuilDuCalque(layer, plage, liaison?.surcharge);
+  // Un texte ou une icône que le thème garantit sur ce fond se juge au seuil de sa garantie, comme dans la mesure de C49.
+  const garanti = estUnTexteOuUneIcone(layer, liaison?.surcharge)
+    ? seuilDeLaPaireGarantie(catalogue, variant, { cle: candidat.cle, vue, pile }, { layer, produit }, seuil)
+    : seuil;
+  return atteintLeSeuil(contraste(versRgb8(premier), versRgb8(fond)), garanti) ? 'garde' : 'change';
+}
+
+/** Le calque est un texte ou une icône mesurée : les seuls dont le thème garantit le contraste sur un fond lié. */
+function estUnTexteOuUneIcone(layer: LayerLu, surcharge?: LiaisonLue['surcharge']): boolean {
+  return (surcharge ?? layer).type === 'TEXT' || estUneIconeMesureeParSurcharge(layer, surcharge);
 }
 
 /** Le seuil du calque que la proposition peint : celui de la surcharge quand la liaison en est une, sinon celui du layer. */

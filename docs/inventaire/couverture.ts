@@ -55,7 +55,7 @@ export const EXCLUSIONS: Readonly<Record<string, GroupeExclu[]>> = {
     },
     {
       motif: "Fonction de lecture du thème ou de ses variables, appelée par les outils ; la page montre la table qu'elle lit.",
-      noms: ["ciblesAdmises", "collectionUcmReconnue", "cranDeLaVariable", "cransRequis", "estNeutre", "etatDuFond", "garantieJugeable", "glypheDuSigne", "libellesDesVariables", "modeDuThemeReconnu", "rangDuCranLeger", "sensDeLaPalette", "sensDuTheme", "texteDesBoutonsDuSens", "variableDuThemeReconnue", "variablePresente", "variablesAEtats", "variablesDuCran", "variablesDuDossier"],
+      noms: ["ciblesAdmises", "collectionUcmReconnue", "cranDeLaVariable", "cransRequis", "estNeutre", "etatDuFond", "garantieJugeable", "glypheDuSigne", "seuilDeLaGarantie", "seuilDuTexteGaranti", "libellesDesVariables", "modeDuThemeReconnu", "rangDuCranLeger", "sensDeLaPalette", "sensDuTheme", "texteDesBoutonsDuSens", "variableDuThemeReconnue", "variablePresente", "variablesAEtats", "variablesDuCran", "variablesDuDossier"],
     },
     {
       motif: "Fonction de la grammaire des noms ou du kit de règles, appelée par Architect ; la page montre ses constats par les codes.",
@@ -73,7 +73,7 @@ export const EXCLUSIONS: Readonly<Record<string, GroupeExclu[]>> = {
     },
     {
       motif: "Fonction de lecture du thème ou de ses variables, appelée par les outils ; la page montre la table qu'elle lit.",
-      noms: ["cranDeLaVariable", "cransRequis", "etatDuFond", "garantieJugeable", "rangDuCranLeger", "sensDeLaPalette", "sensDuTheme", "texteDesBoutonsDuSens", "variablePresente", "variablesAEtats", "variablesDuCran", "variablesDuDossier"],
+      noms: ["cranDeLaVariable", "cransRequis", "etatDuFond", "garantieJugeable", "rangDuCranLeger", "seuilDeLaGarantie", "seuilDuTexteGaranti", "sensDeLaPalette", "sensDuTheme", "texteDesBoutonsDuSens", "variablePresente", "variablesAEtats", "variablesDuCran", "variablesDuDossier"],
     },
   ],
   "export ./controles": [

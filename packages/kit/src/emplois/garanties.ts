@@ -52,3 +52,25 @@ export function garantieJugeable(garantie: Garantie, crans: readonly number[], m
   if (!variablePresente(garantie.premier.variable, crans, mode, sens)) return false;
   return garantie.fonds.every((fond) => 'fondDeLaPage' in fond || 'fondDeLaCarte' in fond || variablePresente(fond.variable, crans, mode, sens));
 }
+
+/**
+ * Le seuil de la garantie qui contient la paire (variable du thème au premier plan, fond), `null` quand aucune ne la contient. Une
+ * paire figure dans une seule garantie : la 8 est la seule à juger `surface/foreground` sur `surface/pressed`, au seuil non-texte
+ * (décision du mainteneur, « L'appui jugé à 3:1 »). Les lecteurs de contraste du kit lisent ce seuil ici, jamais dans une copie.
+ */
+export function seuilDeLaGarantie(
+  premier: string, fond: { readonly variable: string } | { readonly fondDeLaPage: true } | { readonly fondDeLaCarte: true },
+): 'texte' | 'nonTexte' | null {
+  const correspond = (membre: FondDeGarantie): boolean => ('variable' in fond
+    ? 'variable' in membre && membre.variable === fond.variable
+    : 'fondDeLaPage' in fond ? 'fondDeLaPage' in membre : 'fondDeLaCarte' in membre);
+  return GARANTIES.find((garantie) => garantie.premier.variable === premier && garantie.fonds.some(correspond))?.seuil ?? null;
+}
+
+/**
+ * Le seuil qu'un texte ou une icône de couleur `premier` doit tenir sur `fond`, ou `null`. Seule une variable qui porte du texte
+ * (celle d'une garantie au seuil du texte) donne un seuil : `solid/default` sur la page garantit 3:1 à un aplat, jamais à un texte.
+ */
+export function seuilDuTexteGaranti(premier: string, fond: Parameters<typeof seuilDeLaGarantie>[1]): 'texte' | 'nonTexte' | null {
+  return GARANTIES.some((garantie) => garantie.seuil === 'texte' && garantie.premier.variable === premier) ? seuilDeLaGarantie(premier, fond) : null;
+}

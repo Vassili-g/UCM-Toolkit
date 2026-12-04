@@ -5,7 +5,7 @@
  * dessin ne prouve pas la cible réelle. Un fond ou une couleur que le relevé
  * ne permet pas de calculer rend une limite, jamais un verdict.
  */
-import { GARANTIES } from '../emplois/garanties.js';
+import { seuilDeLaGarantie, seuilDuTexteGaranti } from '../emplois/garanties.js';
 import { atteintLeSeuil, contraste, contrasteTronque } from '../emplois/contraste.js';
 import { composer, couleurDansLeGamut, composanteDansLeGamut, hexaDeFigma, OPAQUE, PROFONDEUR_D_ALIAS, versRgb8, type Rgba } from '../emplois/couleur.js';
 import { SEUILS_PAR_ROLE, SEUILS_PAR_USAGE, SEUIL_GRAND_TEXTE_AA, SEUIL_TEXTE_AAA } from '../referentiel/contraste.js';
@@ -1132,7 +1132,7 @@ function fondsDeMesure(
 }
 
 /** La variable du thème que l'alias du premier plan atteint, dans le mode de la combinaison. */
-function variableDuThemeAtteinte(
+export function variableDuThemeAtteinte(
   catalogue: CatalogueDeReference, variant: VariantLu, combinaison: Combinaison, cle: string,
 ): string | null {
   for (let profondeur = 0; profondeur <= PROFONDEUR_D_ALIAS; profondeur++) {
@@ -1159,10 +1159,53 @@ function estGaranti(variableDuTheme: string | null, fond: NomDeFond, usage: Cibl
   const texte = usage === 'texte' || usage === 'grand-texte';
   if (texte && niveau !== 'AA') return false;
   // Une icône se juge au seuil du texte : le thème garantit « texte et icônes » sur les mêmes variables.
-  const seuilDeLaGarantie = texte || usage === 'icone' ? 'texte' : 'nonTexte';
-  return GARANTIES.some((g) => g.premier.variable === variableDuTheme
-    && g.seuil === seuilDeLaGarantie
-    && g.fonds.some((f) => (fond === 'page' ? 'fondDeLaPage' in f : 'fondDeLaCarte' in f)));
+  const seuilAttendu = texte || usage === 'icone' ? 'texte' : 'nonTexte';
+  return seuilDeLaGarantie(variableDuTheme, fond === 'page' ? { fondDeLaPage: true } : { fondDeLaCarte: true }) === seuilAttendu;
+}
+
+/** La variable du thème que peint le fond d'un layer : seulement quand un seul calque, opaque et lié par un seul remplissage, fait le fond. */
+export function variableDuThemeDuFond(variant: VariantLu, layer: LayerLu, catalogue: CatalogueDeReference, combinaison: Combinaison): string | null {
+  for (const etape of etapesDuFond(variant, layer)) {
+    // Un ancêtre couvre le layer par construction ; un frère dit ce que sa forme couvre. Aucune sonde `in` sur un LayerLu : la projection des contrôles la compterait comme une lecture.
+    const entrees: readonly { readonly layer: LayerLu; readonly couvre: FondPeint['couvre'] }[] = 'ancetre' in etape
+      ? (etape.ancetre.visible ? [{ layer: etape.ancetre, couvre: 'tout' }] : []) : etape.freres;
+    for (const { layer: calque, couvre } of entrees) {
+      if (couvre !== 'tout') return null;
+      if (limiteDuLayer(calque)) return null;
+      const fills = calque.peintures.filter((p) => p.champ === 'fills');
+      const vue = combinaisonDuLayer(variant, calque, combinaison, catalogue);
+      const pile = pileDetaillee(fills, liaisonsPropres(calque), opaciteEffective(variant, calque), catalogue, variant, vue);
+      if ('limite' in pile) return null;
+      if (pile.couches.length === 0) continue;
+      const liaisons = liaisonsPropres(calque).filter((l) => l.champ === 'fills');
+      if (pile.couches.length !== 1 || pile.couches[0].a < OPAQUE || fills.length !== 1 || liaisons.length !== 1) return null;
+      return variableDuThemeAtteinte(catalogue, variant, vue, liaisons[0].variable.cle);
+    }
+  }
+  return null;
+}
+
+/**
+ * Le seuil d'un texte ou d'une icône de couleur `cleDuPremier` sur le fond donné : celui de la garantie du thème qui contient la paire
+ * (`seuilDuTexteGaranti`), sans jamais dépasser `seuil`, celui du WCAG. Une paire hors garantie, un premier plan translucide ou lié
+ * deux fois, un fond qui n'est pas peint par un seul calque lié au thème gardent `seuil`. Le niveau AA seul s'y prête : l'appelant
+ * n'y recourt pas au niveau AAA. `pile` est celle du premier plan, `vue` ses modes, `produit` ceux du fond.
+ */
+export function seuilDeLaPaireGarantie(
+  catalogue: CatalogueDeReference, variant: VariantLu, premier: { cle: string; vue: Combinaison; pile: Pile },
+  fond: { nom: 'page' | 'carte' } | { layer: LayerLu; produit: Combinaison }, seuil: number,
+): number {
+  if (!('couches' in premier.pile) || premier.pile.couches.length !== 1 || premier.pile.couches[0].a < OPAQUE) return seuil;
+  const variableDuPremier = variableDuThemeAtteinte(catalogue, variant, premier.vue, premier.cle);
+  if (!variableDuPremier) return seuil;
+  let membre: Parameters<typeof seuilDeLaGarantie>[1] | null;
+  if ('nom' in fond) membre = fond.nom === 'page' ? { fondDeLaPage: true } : { fondDeLaCarte: true };
+  else {
+    const variableDuFond = variableDuThemeDuFond(variant, fond.layer, catalogue, fond.produit);
+    membre = variableDuFond ? { variable: variableDuFond } : null;
+  }
+  const garantie = membre ? seuilDuTexteGaranti(variableDuPremier, membre) : null;
+  return garantie === null ? seuil : Math.min(seuil, garantie === 'texte' ? SEUILS_D_ACCESSIBILITE.texte.AA : SEUILS_D_ACCESSIBILITE.nonTexte);
 }
 
 /* ---------- C49 et C50 ---------- */
@@ -1274,6 +1317,26 @@ function sansLeTheme(combinaisons: Combinaison[]): Combinaison[] {
   return gardees;
 }
 
+/** L'unique liaison du champ mesuré, `null` quand la cible en a deux ou aucune. */
+function liaisonUnique(cible: Cible): LiaisonLue | null {
+  const liaisons = cible.liaisons.filter((liaison) => liaison.champ === cible.champ);
+  return liaisons.length === 1 ? liaisons[0] : null;
+}
+
+/**
+ * Le seuil d'une mesure : celui de la cible, sauf pour un texte ou une icône que le thème garantit sur ce fond, au niveau AA. La page
+ * Figma n'est jamais garantie (Q-F7-7).
+ */
+function seuilDeLaMesure(
+  cible: Cible, niveau: NiveauWcag, catalogue: CatalogueDeReference, variant: VariantLu, produit: Combinaison, vue: Combinaison,
+  fond: FondDeMesure, pile: { couches: Rgba[] },
+): number {
+  const liaison = liaisonUnique(cible);
+  if (niveau !== 'AA' || !liaison || fond.nom === 'page-figma' || cible.usage === 'stroke' || cible.usage === 'anneau') return cible.seuil;
+  const surLeFond = fond.nom === undefined ? { layer: cible.layer, produit } : { nom: fond.nom };
+  return seuilDeLaPaireGarantie(catalogue, variant, { cle: liaison.variable.cle, vue, pile }, surLeFond, cible.seuil);
+}
+
 function* mesurerLeVariant(
   variant: VariantLu, cibles: readonly Cible[], toutes: Combinaison[], catalogue: CatalogueDeReference, niveau: NiveauWcag,
   groupes: Map<string, GroupeMesure>, limites: Map<string, Constat>, limitesParVariable: Map<string, LimiteParVariable>,
@@ -1282,7 +1345,7 @@ function* mesurerLeVariant(
     yield;
     // Les modes du thème n'entrent dans la mesure d'une cible que si le repli la mesure ; sinon ils ne changent rien à ce qu'elle lit.
     const combinaisons = !toutes[0]?.sansTheme || leRepliSertA(variant, cible, catalogue) ? toutes : sansLeTheme(toutes);
-    type Mesure = { pire: { rapport: number; etiquette: string; premierPlan: string; fond: string; combinaison: Combinaison } | null; echecs: number; rapports: [string, number][] };
+    type Mesure = { pire: { rapport: number; seuil: number; etiquette: string; premierPlan: string; fond: string; combinaison: Combinaison } | null; echecs: number; rapports: [string, number][] };
     const mesures = new Map<NomDeFond | '', Mesure>();
     const causes = new Map<string, LimiteDetaillee>();
     const retenirLaLimite = (obstacle: LimiteDetaillee): void => {
@@ -1312,10 +1375,11 @@ function* mesurerLeVariant(
         const mesure = mesures.get(fond.nom ?? '') ?? { pire: null, echecs: 0, rapports: [] };
         mesures.set(fond.nom ?? '', mesure);
         mesure.rapports.push([combinaison.etiquette, contrasteTronque(rapport)]);
-        if (atteintLeSeuil(rapport, cible.seuil)) continue;
+        const seuil = seuilDeLaMesure(cible, niveau, catalogue, variant, choix, combinaison, fond, pile);
+        if (atteintLeSeuil(rapport, seuil)) continue;
         mesure.echecs++;
         if (!mesure.pire || rapport < mesure.pire.rapport) {
-          mesure.pire = { rapport, etiquette: combinaison.etiquette, premierPlan: hexaDeFigma(premier), fond: hexaDeFigma(fond.couleur), combinaison };
+          mesure.pire = { rapport, seuil, etiquette: combinaison.etiquette, premierPlan: hexaDeFigma(premier), fond: hexaDeFigma(fond.couleur), combinaison };
         }
       }
     }
@@ -1426,13 +1490,13 @@ function surUnFondNomme(
 }
 
 function faitsDeContraste(
-  cible: Cible, niveau: NiveauWcag, pire: { rapport: number; etiquette: string; premierPlan: string; fond: string },
+  cible: Cible, niveau: NiveauWcag, pire: { rapport: number; seuil: number; etiquette: string; premierPlan: string; fond: string },
   echecs: number, rapports: [string, number][], sur: Record<string, string> = {},
 ): Constat['faits'] {
   return {
     ...sur,
     usage: cible.usage, champ: cible.champ, calque: cible.layer.nom, rapport: contrasteTronque(pire.rapport),
-    seuil: cible.seuil, niveau, mode: pire.etiquette, autresModes: echecs - 1,
+    seuil: pire.seuil, niveau, mode: pire.etiquette, autresModes: echecs - 1,
     premierPlan: pire.premierPlan, fond: pire.fond, rapports: JSON.stringify(rapports),
   };
 }
