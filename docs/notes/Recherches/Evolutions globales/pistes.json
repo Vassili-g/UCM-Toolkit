@@ -1945,6 +1945,59 @@
         "prio": 0,
         "raison": "À corriger avant P22 : le mainteneur veut des constats d'UCM Architect justes avant de reprendre les pièces internes."
       }
+    },
+    {
+      "id": "P41",
+      "titre": "UCM Architect juge les couleurs d'une pièce interne depuis son hôte, même quand le designer analyse la pièce seule",
+      "titreCourt": "Couleurs des pièces internes",
+      "sujet": "Plugin Architect",
+      "recherche": "docs/notes/Recherches/Couleurs des pieces internes/RECHERCHE-COULEURS-DES-PIECES-INTERNES.md",
+      "resume": "Ce qu'il fait : analysée seule, une pièce interne retrouve dans le fichier les composants qui la posent, et Architect juge ses couleurs avec les tokens de cet hôte, sur toutes ses variantes, contraste compris. Une couleur en dur de la pièce que l'hôte ne remplace pas reçoit C87, comme une couleur liée hors des tokens de l'hôte. Les contrôles de couleur sans hôte se taisent, la carte « n'a pas de tokens » disparaît pour une pièce, et C66 ne compare plus la taille d'une icône à celle de son hôte. Où : `packages/kit/src/controles/` (C49, C66, C67, C87, C88, C92), le jugement des couleurs de `packages/plugin-socle/src/composant/contract/`, la recherche de l'hôte et la carte dans `packages/plugin-architect/`. Pourquoi : le rapport de `.sizeWrapperButton` montre neuf constats faux sur une pièce seule, et une couleur en dur oubliée par l'hôte part dans le contrat sans alerte.",
+      "importance": "haute",
+      "raisonImportance": "Le designer ne peut pas vérifier les couleurs d'une pièce sans relire tout l'hôte, et Architect lui rend des constats faux sur la pièce seule.",
+      "prio": 1,
+      "dependances": [],
+      "complexite": "m",
+      "raisonComplexite": "La règle D2 a deux lecteurs (Exporter et Architect), la recherche de l'hôte est une lecture nouvelle dans Figma, et cinq contrôles reçoivent la même garde.",
+      "coutHumain": "Relancer l'analyse de `.sizeWrapperButton` et de Button après la publication, et valider le texte du nouveau cas de C87.",
+      "porteur": "mainteneur",
+      "promesse": "R",
+      "points": [
+        {
+          "chemin": "docs/notes/Recherches/ (dossier de la piste)",
+          "action": "créer",
+          "quoi": "Recherche, revue de Codex et plan."
+        },
+        {
+          "chemin": "packages/kit/src/controles/",
+          "action": "modifier",
+          "quoi": "Garde de pièce interne dans C49, C66, C67, C88, C92 ; C87 sur une couleur en dur ; retrait de C66 `taille-differente`."
+        },
+        {
+          "chemin": "packages/plugin-socle/src/composant/contract/jugementDesCouleurs.ts",
+          "action": "modifier",
+          "quoi": "Le verdict D2 juge aussi une couleur en dur."
+        },
+        {
+          "chemin": "packages/plugin-architect/src/",
+          "action": "modifier",
+          "quoi": "Recherche de l'hôte d'une pièce, analyse de la pièce dans le contexte de l'hôte, carte « n'a pas de tokens » et textes."
+        }
+      ],
+      "criteresDeFin": [
+        "L'analyse de `.sizeWrapperButton` seule ne rend ni C49, ni C66, ni carte « n'a pas de tokens », et dit qu'elle juge ses couleurs depuis Button.",
+        "Une couleur en dur d'une pièce, qu'une occurrence de l'hôte ne remplace pas, reçoit C87 dans l'analyse de l'hôte et dans celle de la pièce.",
+        "Une pièce à couleurs réelles, liées aux tokens de son hôte, ne reçoit aucun constat de couleur, et son contraste est mesuré sur toutes ses variantes.",
+        "Une icône Medium dans un variant Large ne rend aucun C66."
+      ],
+      "risques": [
+        "Des C87 nouveaux apparaissent sur des fichiers existants, là où l'hôte laissait une couleur en dur.",
+        "La recherche des instances d'une pièce allonge l'analyse sur un gros fichier."
+      ],
+      "prioDuMainteneur": {
+        "prio": 0,
+        "raison": "À corriger avant P22 : le mainteneur veut des constats d'UCM Architect justes avant de reprendre les pièces internes."
+      }
     }
   ]
 }

@@ -1,0 +1,52 @@
+# Couleurs des pieces internes
+
+Piste P41. UCM Architect juge les couleurs d'une pièce interne depuis le composant qui la pose, même quand le designer analyse la pièce seule.
+
+## 1. Le constat de départ
+
+Le mainteneur a analysé seule la pièce `.sizeWrapperButton` de Button (fichier « UCM Tests - Composants »). La pièce a l'axe `Size` et les booléens `Label`, `Icon-Left` et `Icon-Right`. Ses couleurs sont des gris en dur ou des variables hors du composant, et Button les remplace dans chaque variant. Architect a rendu dix constats et une carte :
+
+- C85, information « pièce interne » : juste.
+- La carte « .sizeWrapperButton n'a pas de tokens. Ses couleurs sont en dur ». `sansTokens` (`packages/plugin-architect/src/sandbox/analyse.ts`) compte les tokens au nom du sujet. Une pièce n'en a jamais, puisque ses couleurs réelles se lient aux tokens de l'hôte.
+- C49, information : le contraste de `Suivant` n'est pas mesurable, car `Neutral/500` est illisible. La couleur est un aperçu que Button remplace, et le rapport de Button mesure `Suivant` à 3,82.
+- C66 `couleur-hors-premier-plan`, deux fois : les icônes restent liées à `Icon/Color/icon`, la couleur propre d'Icon. Button la remplace.
+- C66 `taille-differente`, quatre fois : la propriété `Size` d'Icon vaut Medium dans les variants Large et Small.
+- C67 `icone-non-pilotee`, deux fois : aucune propriété d'échange d'instance de la pièce ne pilote ses icônes. `Icon-Left` et `Icon-Right` sont des booléens de visibilité.
+
+## 2. Les deux sortes de pièces
+
+La décision D2 de P22 ([DECISIONS-P22.md](../Pièces%20internes/DECISIONS-P22.md)) juge chaque couleur d'une pièce par emplacement, depuis l'hôte. `verdictDeLaCouleur` (`packages/kit/src/controles/couleursDesPieces.ts`) en est la seule source :
+
+- réelle : la couleur est liée à un token de l'hôte (`estUnTokenDuComposantHote`) ;
+- aperçu : chaque occurrence qui peut montrer la variante la repeint ;
+- anomalie : tout autre cas, qui reçoit C87.
+
+La décision D8 sépare deux sortes de pièces. Une pièce neutre reçoit ses couleurs de l'hôte en surcharge : c'est `.sizeWrapperButton`. Une pièce à couleur propre porte elle-même les axes qui changent sa couleur et lie son maître aux tokens de l'hôte : c'est `.Segment` dans `Groupe`, où l'hôte ne montre que 10 des 90 variantes de la pièce.
+
+## 3. Décisions du mainteneur
+
+1. Analysée seule, une pièce retrouve dans le fichier les composants qui la posent. Architect juge ses couleurs avec les tokens de cet hôte, selon D2. Une pièce interne n'est pas publiée, donc toutes ses instances sont dans le fichier. Un seul hôte : Architect le nomme en tête de l'analyse. Plusieurs hôtes : le designer choisit l'hôte de référence. Aucun hôte : Architect dit que les couleurs ne se jugent pas encore. Cette décision modifie D22, qui disait qu'une pièce seule n'a pas de propriétaire de tokens.
+2. Le contraste d'une pièce se mesure sur toutes ses variantes, avec les tokens de l'hôte, et non seulement sur les variantes que l'hôte pose.
+3. Une couleur en dur d'une pièce que l'hôte ne remplace pas reçoit C87. Aujourd'hui, le verdict D2 ne juge que les couleurs liées à un token (`packages/plugin-socle/src/composant/contract/jugementDesCouleurs.ts`), et C87 ne parcourt que les liaisons. Un test prouve d'abord le trou. Codex rédige le texte du nouveau cas.
+4. Sans hôte retrouvé, les contrôles de couleur se taisent sur une pièce seule : C49, C50 mesuré, C66 couleur, C88, C92, et C87 sur une sous-pièce. C67 reste affiché, car il porte sur le choix de l'icône.
+5. La carte « n'a pas de tokens » disparaît pour une pièce.
+6. C66 ne compare plus la propriété `Size` d'une icône à la taille du variant de l'hôte. La règle venait de la proposition de Q-F6-1 (lot E8.1 de la Fiabilisation), acceptée en bloc, et deux échelles de composants différents ne se correspondent pas.
+7. Le mainteneur ne veut pas adapter UCM à un composant hors UCM. `Groupe` sert de cas d'étude, pas de modèle de nommage.
+
+## 4. Ce que la première revue de Codex a établi
+
+- Une liaison à la collection `components` ne prouve pas qu'une couleur appartient à l'hôte. `Icon/Color/icon` est rangé dans `Components` et appartient à Icon.
+- Trier les couleurs d'une pièce seule d'après leur liaison efface le verdict « anomalie » de D2. Sans hôte, le verdict reste indéterminé.
+- C49 mesure les variantes de l'hôte et les calques visibles sous ses instances, pas toutes les variantes de la pièce (`packages/kit/src/controles/accessibilite.ts`).
+- L'assemblage d'Architect appelle encore `constatsDesPieces` et `constatsDesInstances` quand le sujet est une pièce.
+- Le commentaire de C85 (`packages/kit/src/controles/oublis.ts`) dit « le seul constat » d'une pièce seule, alors que le rapport en contient dix.
+
+## 5. Coordination
+
+- P37 ajoute la garde de pièce interne en tête de son contrôle des noms de calques (C89 à C91).
+- P38 laisse C92 à cette piste.
+- P39 et P40 laissent `typographie.ts` et `accessibilite.ts` libres. P40 tient `ancienneLibrary.ts`, `couche.ts`, `corrections.ts`, `releve.ts`, `constat.ts`, `releveDuComposant.ts` et `ecriture/liaisons.ts`.
+
+## Questions au mainteneur
+
+Aucune question ouverte. La revue de Codex suit dans [REVUE-CODEX.md](./REVUE-CODEX.md).
