@@ -32,6 +32,7 @@ produit, partir des références de [docs/README.md](../../README.md) et du code
 | [Synchronisation des icones][synchronisation-des-icones] | Tenir à jour dans Figma les icônes FontAwesome que le code emploie. | Recherche en cours. |
 | [Exporter sans controles][exporter-sans-controles] | Contrôles de l'Exporter à retirer, à garder ou à déplacer dans Architect. | Recherche en cours. |
 | [Corpus de composants][corpus-de-composants] | Kits Figma publics capturés et rejoués comme banc de test du moteur. | Recherche en cours. |
+| [Nommage des calques][nommage-des-calques] | Signaler les calques sans nom ou mal nommés d'un composant. | Recherche en cours. |
 
 La [spécification de Palettes][spec-palettes] demeure la référence de son
 comportement, même si elle est encore rangée dans le dossier de recherche.
@@ -146,6 +147,7 @@ Leurs recettes Figma reportées restent dans leurs plans.
 [synchronisation-des-icones]: ./Synchronisation%20des%20icones/RECHERCHE-SYNCHRONISATION-DES-ICONES.md
 [exporter-sans-controles]: ./Exporter%20sans%20controles/RECHERCHE-EXPORTER-SANS-CONTROLES.md
 [corpus-de-composants]: ./Corpus%20de%20composants/RECHERCHE-CORPUS-DE-COMPOSANTS.md
+[nommage-des-calques]: ./Nommage%20des%20calques/RECHERCHE-NOMMAGE-DES-CALQUES.md
 [fiabilisation-d'architect]: https://github.com/Vassili-g/UCM-Toolkit/blob/748dd836/docs/notes/Recherches/Fiabilisation%20d'Architect/RECHERCHE-FIABILISATION-D'ARCHITECT.md
 [recette-qualite-archive]: https://github.com/Vassili-g/UCM-Toolkit/blob/202f46e/docs/notes/Recherches/Plugin%20Palettes/Recette%20CRITIQUE%20de%20qualit%C3%A9/PLAN-IMPLEMENTATION.md
 [recette-moteur-archive]: https://github.com/Vassili-g/UCM-Toolkit/blob/202f46e/docs/notes/Recherches/Plugin%20Palettes/Recette%20moteur%20palettes/README.md

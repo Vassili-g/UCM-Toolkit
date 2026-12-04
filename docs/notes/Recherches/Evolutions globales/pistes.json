@@ -1700,6 +1700,49 @@
         "prio": 1,
         "raison": "Demandé par le mainteneur après des constats faux sur `StressTest`."
       }
+    },
+    {
+      "id": "P37",
+      "titre": "UCM Architect signale les calques d'un composant qui gardent le nom par défaut de Figma ou qui sont mal nommés",
+      "titreCourt": "Nommage des calques",
+      "sujet": "Plugin Architect",
+      "recherche": "docs/notes/Recherches/Nommage des calques/RECHERCHE-NOMMAGE-DES-CALQUES.md",
+      "resume": "Ce qu'il fait : UCM Architect relève chaque calque du composant qui garde le nom que Figma lui donne (`Frame 12`, `Rectangle 3`, `Group 5`) ou dont le nom enfreint une règle écrite du kit, et dit au designer quel calque renommer. La recherche décide des règles, de leur précision, de ce que le kit permet de proposer comme nom, et du geste : signaler seulement, ou proposer un nom que le designer coche. Où : les règles dans `packages/kit/`, le constat et son texte dans `packages/plugin-architect/`. Pourquoi : le nom d'un calque devient une clé du contrat exporté (slot, chemin), et plusieurs contrôles du kit reconnaissent un calque par son nom ; un nom par défaut publie une clé sans sens et fausse ces contrôles.",
+      "importance": "haute",
+      "raisonImportance": "Un calque `Frame 12` publie la clé `frame-12` dans le contrat, et le développeur la reçoit comme nom de slot.",
+      "prio": 2,
+      "dependances": [],
+      "complexite": "m",
+      "raisonComplexite": "Le nom par défaut se reconnaît par une règle fermée ; un nom « mal choisi » demande des règles que le kit n'a pas encore, et un renommage proposé doit rester exact pour ne rien deviner.",
+      "coutHumain": "Valider les règles et les textes du constat, puis renommer les calques signalés sur un composant réel.",
+      "porteur": "mainteneur",
+      "promesse": "R",
+      "points": [
+        {
+          "chemin": "docs/notes/Recherches/ (dossier de la piste)",
+          "action": "créer",
+          "quoi": "Règles de nommage, précision, geste proposé et plan."
+        },
+        {
+          "chemin": "packages/kit/src/referentiel/layers.ts",
+          "action": "modifier",
+          "quoi": "Définition du nom par défaut de Figma et des noms de calques attendus."
+        },
+        {
+          "chemin": "packages/plugin-architect/",
+          "action": "modifier",
+          "quoi": "Constat des calques à renommer, et renommage proposé si la recherche le retient."
+        }
+      ],
+      "criteresDeFin": [
+        "Chaque calque d'un composant qui garde un nom par défaut de Figma reçoit un constat qui le nomme.",
+        "Un calque mal nommé selon une règle écrite du kit reçoit un constat qui cite la règle.",
+        "Aucun calque bien nommé ne reçoit de constat sur le corpus de captures du dépôt."
+      ],
+      "risques": [
+        "Une règle de « bon nom » trop stricte signale des noms justes et fait douter des constats justes.",
+        "Un renommage appliqué sans relecture peut changer une clé du contrat déjà publiée."
+      ]
     }
   ]
 }
