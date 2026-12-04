@@ -17,7 +17,7 @@ Ce plan suit la piste P37 de `docs/notes/Recherches/Evolutions globales/pistes.j
 
 ## Étape 2. Kit
 
-- [ ] 2.1 Lot 1a, définitions du référentiel. Agent : `implementeur`. Dépend de : 1.2.
+- [x] 2.1 Lot 1a, définitions du référentiel. Agent : `implementeur`. Dépend de : 1.2. (748dddac)
   - Objectif : `nomParDefautDeFigma(nom, type)` et `estUnTraceDeDessin` dans `packages/kit/src/referentiel/layers.ts`, selon la table et la définition du dessin de la section 5 de la recherche. La Préparation lit `nomParDefautDeFigma`, et la regex `NOM_PAR_DEFAUT` de `packages/kit/src/controles/preparation.ts` disparaît.
   - Tests : (1) chaque mot de la table, avec et sans numéro, en minuscules et entouré d'espaces, est par défaut pour son type ; (2) un nom vide est par défaut pour tout type ; (3) une frame `Text` ou `Image`, un texte `Frame 2` et une instance `Frame 3` ne le sont pas ; (4) un `VECTOR` dans un groupe de tracés est dans un dessin, un `VECTOR` frère d'un texte ne l'est pas, un `RECTANGLE` n'est jamais un tracé ; (5) la Préparation pose toujours la question `nom:Frame 12` pour une frame et ne la pose plus pour un texte nommé `Frame 12`.
   - Fin : `npm run test --workspace @ucm-kit/core`, tests de la racine, `npm run typecheck`.
