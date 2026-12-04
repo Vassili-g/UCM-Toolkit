@@ -1745,8 +1745,8 @@
         "Un renommage appliqué sans relecture peut changer une clé du contrat déjà publiée."
       ],
       "prioDuMainteneur": {
-        "prio": 1,
-        "raison": "Passe avant la recréation des composants de P30, qui reprend des fichiers tiers aux noms par défaut."
+        "prio": 0,
+        "raison": "À corriger avant P22 : le mainteneur veut des constats d'UCM Architect justes avant de reprendre les pièces internes."
       }
     },
     {
@@ -1791,7 +1791,11 @@
       "risques": [
         "Une icône à couleur voulue fixe (un logo, un drapeau) serait signalée si le kit la prend pour une icône.",
         "Garder les peintures inchangées peut épuiser les budgets du relevé sur un gros composant."
-      ]
+      ],
+      "prioDuMainteneur": {
+        "prio": 0,
+        "raison": "À corriger avant P22 : le mainteneur veut des constats d'UCM Architect justes avant de reprendre les pièces internes."
+      }
     },
     {
       "id": "P39",
@@ -1840,7 +1844,11 @@
       "risques": [
         "Un nom auquel manque sa mesure par erreur (`Button/Size/Large`) devient lisible et n'est plus signalé.",
         "Des constats aujourd'hui muets apparaissent sur des fichiers existants (C24, C63, C33), car leurs tokens deviennent lisibles."
-      ]
+      ],
+      "prioDuMainteneur": {
+        "prio": 0,
+        "raison": "À corriger avant P22 : le mainteneur veut des constats d'UCM Architect justes avant de reprendre les pièces internes."
+      }
     },
     {
       "id": "P40",
@@ -1895,7 +1903,11 @@
       "risques": [
         "Une instance qui ajoute un remplissage à la racine verrait son rayon passer de 6 à 0 après la correction `delier`.",
         "Un seuil de paire plus bas fait disparaître des C49 que des fichiers existants montraient."
-      ]
+      ],
+      "prioDuMainteneur": {
+        "prio": 0,
+        "raison": "À corriger avant P22 : le mainteneur veut des constats d'UCM Architect justes avant de reprendre les pièces internes."
+      }
     }
   ]
 }
