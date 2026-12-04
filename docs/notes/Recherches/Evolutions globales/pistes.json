@@ -1746,7 +1746,7 @@
       ],
       "prioDuMainteneur": {
         "prio": 0,
-        "raison": "À corriger avant P22 : le mainteneur veut des constats d'UCM Architect justes avant de reprendre les pièces internes."
+        "raison": "À corriger avant P22, et avant la recréation des composants de P30, qui reprend des fichiers tiers aux noms par défaut : le mainteneur veut des constats d'UCM Architect justes avant de reprendre les pièces internes."
       }
     },
     {
