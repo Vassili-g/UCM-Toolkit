@@ -24,7 +24,7 @@ export interface Spec {
 export interface DocumentGenere {
  version:1; id:string; graine:number; spec:Spec; noeuds:Noeud[]; variables:Variable[]; collections:Collection[]; styles:Style[];
  page:string; selection:string[]; oracle:CarteOracle;
- refus?:{variables?:string[];collections?:string[];lectures?:{noeud:string;champ:string}[]};
+ refus?:{variables?:string[];collections?:string[];lectures?:{noeud:string;champ:string}[];recherches?:string[]};
  famille?:'juste'|'defaut'|'transformation'|'abstention';
  operation?:string;
 }

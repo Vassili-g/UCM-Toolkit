@@ -142,7 +142,10 @@ export function doubleDuDocument(doc: DocumentGenere) {
     skipInvisibleInstanceChildren: false,
     variables: lecteurs,
     fileKey: 'prototype',
-    getNodeByIdAsync: async (id: string) => (donnees.has(id) ? calque(id) : null),
+    getNodeByIdAsync: async (id: string) => {
+      if (doc.refus?.recherches?.includes(id)) throw new Error(`Recherche refusée ${id}`);
+      return donnees.has(id) ? calque(id) : null;
+    },
     getStyleByIdAsync: p.getStyleByIdAsync,
     clientStorage: { getAsync: async () => undefined },
     teamLibrary: { getAvailableLibraryVariableCollectionsAsync: async () => [] },

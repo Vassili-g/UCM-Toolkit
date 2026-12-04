@@ -56,7 +56,7 @@ import { componentOwner, ownerComponentName } from './composedComponents';
 import { localisationsDe, partiesDe, phraseDe, pointDe, reporterLocalisations, sujetSansNode } from './localisation';
 import { enfantsDe, champDuNoeud, respirerSiBesoin } from './porteeDAnalyse';
 import { estUneInstanceExposee } from './propertySurface';
-import { donnees3dEtTemporellesNonPortees, grillesDesContraintes, reglagesVisuelsNonPortes } from './unsupportedProperties';
+import { destinationsDisparues, donnees3dEtTemporellesNonPortees, grillesDesContraintes, reglagesVisuelsNonPortes } from './unsupportedProperties';
 import { layoutConstraints } from './flexLayout';
 import { signature } from './compactVariants';
 
@@ -447,7 +447,7 @@ async function pertesDeReglagesNonPortes(
     // La racine d'une pièce posée dans l'occurrence a son propre renvoi, qui relève ses réglages : une seule perte, à ce renvoi.
     if (!chemins.has(node.id) || posees.has(node.id)) continue;
     const grilles = grillesDesContraintes(node);
-    const propres = [...donnees3dEtTemporellesNonPortees(node), ...reglagesVisuelsNonPortes(node)];
+    const propres = [...donnees3dEtTemporellesNonPortees(node, await destinationsDisparues(node)), ...reglagesVisuelsNonPortes(node)];
     const usages = usagesNonPortes.get(node.id) ?? [];
     if (!grilles && propres.length === 0 && usages.length === 0) continue;
     const original = await calqueDeLaVariante(instance, maitre, node);
@@ -463,7 +463,7 @@ async function pertesDeReglagesNonPortes(
       pertes.push({ propriete: 'layoutGrids', nodeId: node.id, calque: node.name, ...(slotPath ? { slotPath } : {}) });
     }
     if (propres.length === 0) continue;
-    const heritees = new Map(original ? [...donnees3dEtTemporellesNonPortees(original), ...reglagesVisuelsNonPortes(original)]
+    const heritees = new Map(original ? [...donnees3dEtTemporellesNonPortees(original, await destinationsDisparues(original)), ...reglagesVisuelsNonPortes(original)]
       .filter((donnee) => !donnee.lectureRefusee).map(({ propriete, valeur }) => [propriete, signature(valeur)]) : []);
     for (const donnee of propres) {
       const { propriete, valeur } = donnee;

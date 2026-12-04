@@ -45,7 +45,7 @@ import {
   publishedSlots,
   publishesChildren,
 } from './structureTree';
-import { unsupportedPropertyWarnings } from './unsupportedProperties';
+import { destinationsDisparues, unsupportedPropertyWarnings } from './unsupportedProperties';
 import { porteDesEffets } from './effectStyles';
 import type { EffectCarrier } from './effectStyles';
 import {
@@ -142,9 +142,9 @@ function autoLayoutDirection(node: SceneNode): LayoutDirection | null {
  * parcours crierait sur les entrailles des icônes et sur les calques d'une
  * dépendance, que ce contrat-ci ne décrit pas.
  */
-function warnUnsupportedProperties(node: SceneNode, warnings: string[]): void {
+async function warnUnsupportedProperties(node: SceneNode, warnings: string[]): Promise<void> {
   const racine = estUneRacineDeVariant(warnings, node);
-  for (const point of unsupportedPropertyWarnings(node, racine)) {
+  for (const point of unsupportedPropertyWarnings(node, racine, await destinationsDisparues(node))) {
     pousserNote(warnings, point, sujet('Layer', node));
   }
 }
@@ -528,7 +528,7 @@ async function describeNode(
   // Un calque qui est une dépendance porte les propriétés de son propre
   // contrat : c'est à lui de s'en plaindre, pas à celui-ci.
   if (!estUneDependance) {
-    warnUnsupportedProperties(child, warnings);
+    await warnUnsupportedProperties(child, warnings);
     if (effectCarriers && porteDesEffets(child)) {
       effectCarriers.push({ node: child, slotPath: [...path] });
     }
@@ -779,7 +779,7 @@ export async function extractLayout(
 ): Promise<LayoutStructure> {
   warnIntermediateBounds(component, layoutNode, warnings);
   warnUntokenizedFreeSize(component, warnings);
-  warnUnsupportedProperties(layoutNode, warnings);
+  await warnUnsupportedProperties(layoutNode, warnings);
   if (effectCarriers && porteDesEffets(layoutNode)) {
     effectCarriers.push({ node: layoutNode, slotPath: [] });
   }
