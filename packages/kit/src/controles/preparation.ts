@@ -5,6 +5,7 @@
 import { hexaDeFigma } from '../emplois/couleur.js';
 import { cranDeLaVariable, DOSSIERS, ETATS, VARIABLES_DU_THEME, type VariableDuTheme } from '../emplois/dossiers.js';
 import { REGISTRE_PALETTES_COMPOSANT, type Collection } from '../referentiel/architecture.js';
+import { nomParDefautDeFigma } from '../referentiel/layers.js';
 import { formeReconnue, termeReconnu } from '../referentiel/reconnaissance.js';
 import { MODES, PROFILS, REGISTRE_ETATS, REGISTRE_ROLES, REGISTRE_STATUTS, REGISTRE_TAILLES } from '../referentiel/vocabulaire.js';
 import { cheminComplet, cheminDansLaCollection, variableParCheminComplet, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
@@ -88,7 +89,6 @@ export interface PreparationDesTokens {
   collectionsEnDouble?: CollectionEnDouble[];
 }
 
-const NOM_PAR_DEFAUT = /^(frame|group|rectangle|ellipse|vector|line|polygon|star|component|instance|section|boolean|union|subtract|intersect|exclude|image)\s*\d+$/i;
 const TYPES_VECTORIELS = new Set(['VECTOR', 'BOOLEAN_OPERATION', 'STAR', 'POLYGON', 'LINE']);
 const FAMILLES_DE_TAILLE = { sizing: 'sizing', radius: 'radius', stroke: 'stroke', icon: 'icon' } as const;
 
@@ -265,7 +265,7 @@ export function preparerLesTokens(
   const aNommer = new Set<string>();
   const nomsDupliquesDansUnRole = new Set<string>();
   for (const trouvaille of trouvailles) {
-    if (NOM_PAR_DEFAUT.test(trouvaille.layer.nom)) aNommer.add(cleDeLayer(trouvaille.variant, trouvaille.layer));
+    if (nomParDefautDeFigma(trouvaille.layer.nom, trouvaille.layer.type)) aNommer.add(cleDeLayer(trouvaille.variant, trouvaille.layer));
   }
   for (const variant of releve.variants) {
     const parRole = new Map<Role, Map<string, string>>();
@@ -293,7 +293,7 @@ export function preparerLesTokens(
     if (!aNommer.has(cleDeLayer(variant, layer))) return {};
     const id = identiteAmbigue.has(layer.nom) ? `nom:${layer.nom}:${variant.id}:${layer.id}` : `nom:${layer.nom}`;
     if (reponses[id]) return { element: segmentDe(reponses[id]) };
-    const propre = NOM_PAR_DEFAUT.test(layer.nom) ? [] : [{ nom: segmentDe(layer.nom) }];
+    const propre = nomParDefautDeFigma(layer.nom, layer.type) ? [] : [{ nom: segmentDe(layer.nom) }];
     ajouterQuestion(questions, { id, candidats: propre, indice: `Le layer ${layer.nom} : quel nom ?` });
     return { element: segmentDe(layer.nom), attend: id };
   };

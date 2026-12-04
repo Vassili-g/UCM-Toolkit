@@ -28,6 +28,78 @@ export interface LayerPourLesDefinitions {
   readonly instanceDe?: { readonly nom: string; readonly pilotee: string | null; readonly dessin?: boolean; readonly visibilitePar?: string | null };
 }
 
+/**
+ * Les noms que Figma donne à un calque neuf, par type, en anglais seulement (décision Q1 de P37). Un type absent de la table (`TEXT`,
+ * `INSTANCE`, `COMPONENT`) n'a aucun mot : son nom suit son contenu ou son composant, et seul un nom vide est par défaut.
+ */
+export const MOTS_PAR_DEFAUT_DE_FIGMA: Readonly<Record<string, readonly string[]>> = {
+  FRAME: ['Frame'],
+  GROUP: ['Group'],
+  SECTION: ['Section'],
+  SLOT: ['Slot'],
+  RECTANGLE: ['Rectangle', 'Image'],
+  ELLIPSE: ['Ellipse'],
+  LINE: ['Line', 'Arrow'],
+  POLYGON: ['Polygon'],
+  STAR: ['Star'],
+  VECTOR: ['Vector', 'Arrow'],
+  BOOLEAN_OPERATION: ['Union', 'Subtract', 'Intersect', 'Exclude', 'Boolean'],
+};
+
+/** Le nom est vide, ou égal à un mot de Figma pour ce type, suivi ou non d'un nombre entier ; la casse et les espaces de bord ne comptent pas. */
+export function nomParDefautDeFigma(nom: string, type: string): boolean {
+  const propre = nom.trim().toLowerCase();
+  if (propre === '') return true;
+  return (MOTS_PAR_DEFAUT_DE_FIGMA[type] ?? []).some((mot) => {
+    const debut = mot.toLowerCase();
+    return propre.startsWith(debut) && /^\s*\d*$/.test(propre.slice(debut.length));
+  });
+}
+
+/** Ce que la lecture d'un dessin demande d'un layer : le relevé (`LayerLu`) le donne. L'auto layout se passe à part, le relevé ne le lit pas. */
+export interface LayerPourLeDessin {
+  readonly id: string;
+  readonly type: string;
+  readonly parent: string | null;
+  readonly visible: boolean;
+}
+
+const TRACES = new Set(['VECTOR', 'BOOLEAN_OPERATION', 'STAR', 'POLYGON', 'LINE', 'ELLIPSE']);
+
+/** Un dessin : un groupe, une opération booléenne ou un cadre sans auto layout, dont les descendants visibles sont des tracés ou ces mêmes conteneurs. */
+function estUnDessin(
+  conteneur: LayerPourLeDessin,
+  enfantsDe: ReadonlyMap<string, readonly LayerPourLeDessin[]>,
+  avecAutoLayout: (layer: LayerPourLeDessin) => boolean,
+): boolean {
+  const ouvre = conteneur.type === 'GROUP' || conteneur.type === 'BOOLEAN_OPERATION' || (conteneur.type === 'FRAME' && !avecAutoLayout(conteneur));
+  if (!ouvre) return false;
+  return (enfantsDe.get(conteneur.id) ?? []).filter((enfant) => enfant.visible)
+    .every((enfant) => TRACES.has(enfant.type) || estUnDessin(enfant, enfantsDe, avecAutoLayout));
+}
+
+/**
+ * Un tracé (`VECTOR`, `BOOLEAN_OPERATION`, `STAR`, `POLYGON`, `LINE`, `ELLIPSE`) est dans un dessin quand l'un de ses ancêtres en est un.
+ * `layers` est le propriétaire entier : l'ancêtre sans parent dans la liste est le calque de l'hôte, exclu. Un `RECTANGLE` n'est jamais un tracé.
+ */
+export function estUnTraceDeDessin(
+  layer: LayerPourLeDessin,
+  layers: readonly LayerPourLeDessin[],
+  avecAutoLayout: (layer: LayerPourLeDessin) => boolean,
+): boolean {
+  if (!TRACES.has(layer.type)) return false;
+  const parId = new Map(layers.map((autre) => [autre.id, autre]));
+  const enfantsDe = new Map<string, LayerPourLeDessin[]>();
+  for (const autre of layers) if (autre.parent !== null) enfantsDe.set(autre.parent, [...(enfantsDe.get(autre.parent) ?? []), autre]);
+  const vus = new Set<string>();
+  for (let ancetre = layer.parent === null ? undefined : parId.get(layer.parent); ancetre !== undefined && !vus.has(ancetre.id); ancetre = ancetre.parent === null ? undefined : parId.get(ancetre.parent)) {
+    vus.add(ancetre.id);
+    if (ancetre.parent === null || !parId.has(ancetre.parent)) break;
+    if (estUnDessin(ancetre, enfantsDe, avecAutoLayout)) return true;
+  }
+  return false;
+}
+
 const NOMS_MEMORISES_MAX = 20_000;
 const sansAccent = (texte: string): string => texte.normalize('NFD').replace(/\p{M}/gu, '');
 const MOTS = new Set(MOTS_D_ICONE.map((mot) => sansAccent(mot)));
