@@ -17,7 +17,7 @@ Ce plan suit la piste P41 de `docs/notes/Recherches/Evolutions globales/pistes.j
 
 - [x] 1.1 Recherche, constats de `.sizeWrapperButton`, décisions du mainteneur et première revue de Codex. (45ad5d69)
 - [x] 1.2 Revue critique de Codex, effort high, écrite dans [REVUE-CODEX.md](./REVUE-CODEX.md). Prompt : `_local/p41/codex/PROMPT-revue.md`. (b4490798)
-- [ ] 1.3 Intégrer la revue dans la recherche et dans ce plan. Conversation principale. Dépend de : 1.2.
+- [x] 1.3 Intégrer la revue dans la recherche et dans ce plan. Conversation principale. (9c3edf08)
 - [ ] 1.4 (mainteneur) Répondre aux questions Q1 à Q4 de la recherche, section 6. Dépend de : 1.3.
 
 ## Étape 2. Kit et socle
