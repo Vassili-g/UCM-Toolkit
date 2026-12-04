@@ -634,6 +634,18 @@ le maître d'Icon analysé seul non plus. C92 n'a ni correction ni blocage de
 l'export : plusieurs tokens de l'hôte peuvent convenir. Le contrat d'Icon garde
 sa couleur d'aperçu comme repli réel.
 
+**Noms de layers (C89, C90, C91).** Le nom d'un layer devient une clé du contrat
+([recherche P37](../../docs/notes/Recherches/Nommage%20des%20calques/RECHERCHE-NOMMAGE-DES-CALQUES.md)). L'analyse appelle
+`controlerLeNommageDesCalques` du kit avec les corrections, après la lecture des règles : le relevé de règles donne
+`iconesCitees`, les noms de layer que les règles `@icons` de la page citent, et ces layers ne reçoivent aucune proposition. Le
+catalogue ne se passe qu'en architecture UCM, où le segment d'élément commun aux tokens liés au layer est proposé comme nom ; en
+agnostique, C89 n'a que des questions. Chaque constat vaut dans les deux architectures. Une correction exacte (`corrections` du
+constat, sorte `nom-de-calque`) est retenue dans l'analyse sous son identifiant. Une cible sans nom unique est une question à champ
+libre (`question.saisie`), répondue par cible sous la clé `cleDeCible` : le sandbox valide le nom saisi par `validerUnNomDeCalque`
+avec le type de la cible, rend le refus (`vide`, `barre-oblique`, `nom-par-defaut`) sans rien retenir, ou retient la correction
+`nom-de-calque` de la cible. Rien n'arrive coché. L'écriture de ces corrections n'est pas faite : Appliquer les saute
+(`non-pris-en-charge`).
+
 ## Préparation
 
 Une préparation propose les variables `components` qu'un composant devrait

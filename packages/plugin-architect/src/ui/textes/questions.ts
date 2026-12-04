@@ -42,5 +42,16 @@ export const TEXTES_QUESTIONS = {
     repondre: (reponse: string, titre: string): string => `${reponse} : ${titre}`,
     annulerLaReponseDe: (titre: string): string => `Annuler la réponse à ${titre}`,
     plusTardPour: (titre: string): string => `Plus tard : ${titre}`,
+    // C89, C90, C91 : le designer écrit le nom d'un layer.
+    nommerLeLayer: 'Nommer le layer ',
+    nommerLeLayerDesVariants: 'Donner un seul nom à ce layer',
+    champDeNom: 'Nouveau nom',
+    nomSuggere: (nom: string): string => `Nom suggéré ${nomDeLayer(nom)}.`,
+    nomsActuels: (noms: readonly string[]): string => `Noms actuels ${noms.map(nomDeLayer).join(', ')}.`,
+    refusDeNom: {
+      vide: 'Écrivez un nom.',
+      'barre-oblique': 'Un nom de layer ne contient pas de « / ».',
+      'nom-par-defaut': 'Ce nom est celui que Figma donne par défaut. Écrivez un nom qui dit le rôle du layer.',
+    } as Readonly<Record<'vide' | 'barre-oblique' | 'nom-par-defaut', string>>,
   },
 };

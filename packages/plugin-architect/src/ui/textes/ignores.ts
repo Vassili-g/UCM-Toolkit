@@ -354,5 +354,29 @@ export const TEXTES_IGNORES = {
     iconeCouleurAutreTokenStatut: (attendu: string): string => `Liez-la à \`${attendu}\``,
     iconeCouleurHorsPremierPlan: (token: string): string => `La couleur de l’icône est liée à \`${token}\`, qui n’est pas un foreground.`,
     iconeCouleurStatut: 'Liez-la à un token icon ou foreground',
+    // C89, C90, C91 : le nom d'un layer, que le contrat publie comme clé.
+    noteDeRenommage: 'Le nouveau nom devient celui du layer dans le contrat. Les instances déjà posées perdent les changements faits sur ce layer.',
+    /** Une phrase sur un composant interne : elle dit lequel, puis reprend sa propre phrase en minuscule. */
+    dansLeComposantInterne: (composant: string, phrase: string): string => `Dans le composant interne ${nomDeLayer(composant)}, ${phrase.charAt(0).toLowerCase()}${phrase.slice(1)}`,
+    nomParDefaut: (noms: readonly string[]): string => (noms.length === 1
+      ? `Le layer ${nomDeLayer(noms[0])} garde le nom que Figma lui a donné.`
+      : `${noms.length} layers gardent le nom que Figma leur a donné : ${noms.map(nomDeLayer).join(', ')}.`),
+    nomParDefautStatut: (layers: number): string => (layers === 1 ? 'Renommez-le d’après son rôle' : 'Renommez-les d’après leur rôle'),
+    reglesIcones: (noms: readonly string[]): string => (noms.length === 1
+      ? `Une règle @icons cite le layer ${nomDeLayer(noms[0])}. Renommez le layer et la règle ensemble.`
+      : `Des règles @icons citent les layers ${noms.map(nomDeLayer).join(', ')}. Renommez chaque layer avec sa règle.`),
+    texteQuiSuitSonContenu: (textes: ReadonlyArray<{ readonly nom: string; readonly propriete: string }>): string => (textes.length === 1
+      ? `Le layer texte ${nomDeLayer(textes[0].nom)} prend le nom de son texte, que la propriété ${nomDeLayer(textes[0].propriete)} change.`
+      : `${textes.length} layers texte prennent le nom de leur texte, que des propriétés changent : ${textes.map(({ nom }) => nomDeLayer(nom)).join(', ')}.`),
+    texteQuiSuitSonContenuStatut: (textes: number): string => (textes === 1 ? 'Donnez-lui un nom fixe' : 'Donnez-leur un nom fixe'),
+    /** Les variants de chaque nom sont comptés ; sans compte lisible, la phrase donne les noms seuls. */
+    layerSousPlusieursNoms: (propriete: string, noms: ReadonlyArray<{ readonly nom: string; readonly variants: number | null }>): string => {
+      const comptes = noms.every(({ variants }) => variants !== null && variants > 0);
+      const parts = noms.map(({ nom, variants }) => (comptes ? `${nomDeLayer(nom)} dans ${variants} variant${(variants ?? 0) > 1 ? 's' : ''}` : nomDeLayer(nom)));
+      const suite = parts.length < 2 ? '' : `${parts.slice(1, -1).map((part) => `, ${part}`).join('')} et ${parts[parts.length - 1]}`;
+      const [premier] = noms;
+      return `La propriété ${nomDeLayer(propriete)} pilote le layer ${nomDeLayer(premier.nom)}${comptes ? ` dans ${premier.variants} variant${(premier.variants ?? 0) > 1 ? 's' : ''}` : ''}${suite}.`;
+    },
+    layerSousPlusieursNomsStatut: 'Vérifiez qu’il s’agit du même layer, puis donnez-lui un seul nom',
   },
 };

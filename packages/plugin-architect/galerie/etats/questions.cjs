@@ -61,6 +61,34 @@ const constatsDeQuestions = [...corrections, questionDeTitre, questionDeNom, ...
 const analyseDeQuestions = { type: 'analyse', analyse: IDENTITE, statut: 'complete', constats: constatsDeQuestions, lecture: null, variants: require('../composant/donnees.cjs').analyseAlert.variants };
 const ignoresDeQuestions = { type: 'ignores', analyse: IDENTITE, constats: [ignore.id] };
 
+/**
+ * Le nommage des calques (P37), sur un composant inventé : C89 pose une question à champ libre par frame, C90 propose une correction
+ * exacte (le texte prend le nom de sa propriété), C91 demande un seul nom pour une icône nommée autrement d'un variant à l'autre.
+ * Les clés de cible sont celles que `cleDeCible` écrit.
+ */
+const INFO = nom('info', 'standard');
+const SUCCES = nom('success', 'standard');
+const cibleDeNom = (layers, noms, extra = {}) => ({ layers, variants: [INFO], type: 'FRAME', noms, presents: [], ...extra });
+const nomDeCalque = (id, avant, apres, layers) => ({
+  id, sorte: 'nom-de-calque', cible: { layer: layers[0], layers }, avant, apres: { nom: apres }, aRelire: { regle: 'Le designer a écrit ce nom pour ce layer.', avant },
+});
+const nommageC89 = constat('C89:Alert', 'C89', 'corriger', 'export', {
+  proprietaire: 'Alert', calques: 2, calque1: 'Frame 12 (FRAME)', variants1: INFO, calque2: 'Group 2 (GROUP)', variants2: SUCCES,
+}, [INFO, SUCCES], ['alert:l:gauche', 'alert:l:haut'], {
+  question: { id: 'C89:Alert', candidats: [], saisie: { cibles: [cibleDeNom(['alert:l:gauche'], ['Frame 12']), cibleDeNom(['alert:l:haut'], ['Group 2'], { type: 'GROUP', variants: [SUCCES] })] } },
+});
+const nommageC90 = constat('C90:Alert', 'C90', 'verifier', 'export', {
+  proprietaire: 'Alert', textes: 1, texte1: 'Click me (Label#234:0)', variants1: `${INFO}, ${SUCCES}`,
+}, [INFO, SUCCES], ['alert:l:title'], { corrections: [nomDeCalque('C90:Alert:alert:l:title', 'Click me', 'Label', ['alert:l:title'])] });
+const nommageC91 = constat('C91:Alert', 'C91', 'verifier', 'export', {
+  proprietaire: 'Alert', references: 1, reference1: 'Show icon#9:0', noms1: `Icon left (${INFO}) ; Icon (${SUCCES})`,
+}, [INFO, SUCCES], ['alert:l:centre'], {
+  question: { id: 'C91:Alert', candidats: [], saisie: { cibles: [cibleDeNom(['alert:l:centre'], ['Icon left', 'Icon'], { presents: ['Icon left', 'Icon'], variants: [INFO, SUCCES] })] } },
+});
+const analyseDeNommage = { type: 'analyse', analyse: IDENTITE, statut: 'complete', constats: [nommageC89, nommageC90, nommageC91], lecture: null, variants: require('../composant/donnees.cjs').analyseAlert.variants };
+const puceTokens = { clic: '.puce-element[data-element="tokens"]' };
+const cibleRepondue = { message: { type: 'question-repondue', analyse: IDENTITE, question: 'C89:Alert:cible:0', correction: nomDeCalque('C89:Alert:cible:0', 'Frame 12', 'badge', ['alert:l:gauche']) } };
+
 const ouvrirLePanneau = [preferences(), etroite, choisir(alertCorrections), composant(alertCorrections), apercu(alertCorrections), { message: analyseDeQuestions }, { message: ignoresDeQuestions }, { clic: '.bouton-panneau' }];
 const puceCouleurs = { clic: '.puce-element[data-element="couleurs"]' };
 const repondue = { message: { type: 'question-repondue', analyse: IDENTITE, question: 'q:C15:title', correction: correctionDeTitre } };
@@ -90,6 +118,21 @@ const ETATS = [
     id: 'q-annulee', titre: 'Réponse annulée', quand: 'Le designer annule sa réponse ; le sandbox retire la correction.',
     regarder: 'La carte de la question revient avec ses boutons ; Corrections perd la carte que la réponse avait tirée.',
     existe: true, atteinte: [...ouvrirLePanneau, puceCouleurs, { clic: '.question .btn-secondary' }, repondue, { clic: '.constat-actions .btn-texte:last-child' }, { message: { type: 'question-repondue', analyse: IDENTITE, question: 'q:C15:title', correction: null } }],
+  },
+  {
+    id: 'c-nommage-des-calques', titre: 'Nommage des calques', quand: 'Un composant inventé garde deux frames aux noms par défaut, un texte qui suit son contenu et une icône nommée autrement d’un variant à l’autre ; le designer choisit la puce Tokens.',
+    regarder: 'Une carte à champ libre par frame (« Nommer le layer « Frame 12 » », champ vide, Renommer inactif) ; une carte pour l’icône aux deux noms, avec « Noms actuels » ; la correction « Renommer « Click me » en « Label » » arrive décochée, avec la carte de son constat sous elle ; Sélectionner vise les layers de la cible.',
+    existe: true, atteinte: [...ouvrirLePanneau.slice(0, 5), { message: analyseDeNommage }, { clic: '.bouton-panneau' }, puceTokens],
+  },
+  {
+    id: 'q-nommage-refuse', titre: 'Nom de layer refusé', quand: 'Le designer écrit « Frame 3 » pour la première frame ; le sandbox refuse le nom que Figma donne par défaut.',
+    regarder: 'La carte de la première frame reste à trancher et dit « Ce nom est celui que Figma donne par défaut. Écrivez un nom qui dit le rôle du layer. » ; la seconde carte n’a pas bougé ; Corrections ne gagne aucune carte.',
+    existe: true, atteinte: [...ouvrirLePanneau.slice(0, 5), { message: analyseDeNommage }, { clic: '.bouton-panneau' }, puceTokens, { message: { type: 'question-repondue', analyse: IDENTITE, question: 'C89:Alert:cible:0', correction: null, refus: 'nom-par-defaut' } }],
+  },
+  {
+    id: 'c-nommage-repondu', titre: 'Nom de layer saisi', quand: 'Le designer écrit « badge » pour la première frame ; le sandbox rend la correction exacte.',
+    regarder: 'La carte de la frame devient une ligne verte avec Annuler la réponse ; Corrections gagne la carte « Renommer « Frame 12 » en « badge » », décochée ; la seconde frame garde son champ.',
+    existe: true, atteinte: [...ouvrirLePanneau.slice(0, 5), { message: analyseDeNommage }, { clic: '.bouton-panneau' }, puceTokens, cibleRepondue],
   },
   {
     id: 'q-perimee', titre: 'Questions d’une analyse périmée', quand: 'Le designer change la sélection dans Figma : l’analyse est périmée.',

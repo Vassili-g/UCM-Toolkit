@@ -1492,8 +1492,8 @@ test('chaque contrôle du kit ouvre son étape et porte l’avance de son seul c
       const etapes = avec.mesure!.etapes.filter(({ nom }) => nom.startsWith('controle-'));
       assert.deepEqual(etapes.map(({ nom }) => nom), [...attendu.map(([nom]) => nom), 'controle-fusion']);
       assert.deepEqual(etapes.slice(0, -1).map(({ nom, ms }) => [nom, ms]), attendu.map(([nom, ms]) => [nom, ms]));
-      // La fusion lit `releve.variants` une fois, pour les identifiants de variants du moteur ; C88 (8.3) la lit une seconde fois dans un fichier UCM, le seul où il juge.
-      assert.equal(etapes.at(-1)!.ms, architecture === 'ucm' ? 14 : 7);
+      // La fusion lit `releve.variants` une fois, pour les identifiants de variants du moteur ; C88 (8.3) la lit une seconde fois dans un fichier UCM, le seul où il juge ; le nommage des calques (C89 à C91) lit le relevé et, en fichier UCM, le catalogue pour les noms d'élément.
+      assert.equal(etapes.at(-1)!.ms, architecture === 'ucm' ? 32 : 14);
       assert.ok(new Set(attendu.map(([, ms]) => ms)).size > 1 && attendu.some(([, ms]) => ms > 0), 'la fixture distingue les contrôles');
       // Le moteur court pendant le catalogue et les contrôles (16.9) : sa phase s'ouvre à la première cession, que le budget place.
       const phases = avec.mesure!.phases!.map(({ nom }) => nom);

@@ -11,10 +11,15 @@
  * candidats, une question inconnue ou une analyse périmée rend `correction:
  * null`. `annuler-reponse` retire la correction. Rien ne s'écrit dans le
  * document ici. Une identité qui n'est pas la courante est ignorée.
+ *
+ * Une question à champ libre (`question.saisie`, C89 à C91) n'a pas de candidat : le designer écrit un nom pour chaque cible, et
+ * `question` porte alors la clé de la cible (`cleDeCible`). Le nom passe par `validerUnNomDeCalque` avec le type de la cible ; un refus
+ * rend `correction: null` et sa raison (`refus`), sans rien retenir. Un nom admis devient une correction `nom-de-calque`, retenue sous
+ * cette clé, de la forme de celles du kit (`cible.layers` : tous les calques de la cible).
  */
-import type { Constat, Correction, ReleveDeComposant } from '@ucm-kit/core/controles';
+import { validerUnNomDeCalque, type Constat, type Correction, type LayerLu, type RefusDeNom, type ReleveDeComposant } from '@ucm-kit/core/controles';
 
-import type { DemandeDeQuestions } from '../messages/questions';
+import { lireLaCleDeCible, type DemandeDeQuestions } from '../messages/questions';
 import { analyseCourante, analyseFinalisee, constatDeLaQuestion, fixerUneCorrection, releveDeLAnalyse } from './analyse';
 import type { Traiter } from './contexte';
 
@@ -89,16 +94,60 @@ function correctionDeLaReponse(constat: Constat, reponse: string, releve: Releve
   };
 }
 
+/** Les calques du relevé par identifiant : ceux de l'hôte et ceux des pièces dont il pose le maître. */
+function calquesDuReleve(releve: ReleveDeComposant): Map<string, LayerLu> {
+  const calques = new Map<string, LayerLu>();
+  const variants = [...releve.variants, ...(releve.wrappers ?? []).flatMap((piece) => piece.variants)];
+  for (const variant of variants) for (const layer of variant.layers ?? []) calques.set(layer.id, layer);
+  return calques;
+}
+
+/**
+ * La référence de propriété qui pilote la cible, que l'écriture relira avant de renommer : celle de la ligne pour C91, la propriété de texte
+ * pour C90, la première référence du calque pour C89 (l'ordre du kit).
+ */
+function referenceDeLaCible(constat: Constat, rang: number, layer: LayerLu): string | undefined {
+  if (constat.code === 'C91') return chaine(constat.faits[`reference${rang + 1}`]);
+  if (constat.code === 'C90') return layer.references?.characters;
+  return layer.references?.visible ?? layer.references?.characters ?? layer.references?.mainComponent;
+}
+
+/** Ce que la saisie `reponse` donne pour la cible `rang` : la correction `nom-de-calque`, la raison du refus, ou rien quand la cible n'existe plus. */
+function correctionDeLaSaisie(constat: Constat, rang: number, cle: string, reponse: string, releve: ReleveDeComposant | null): { correction: Correction | null; refus?: RefusDeNom } {
+  const cible = constat.question?.saisie?.cibles[rang];
+  if (!cible || !releve) return { correction: null };
+  const calques = calquesDuReleve(releve);
+  if (cible.layers.length === 0 || cible.layers.some((id) => !calques.has(id))) return { correction: null };
+  const verdict = validerUnNomDeCalque(reponse, cible.type);
+  if (!verdict.valide) return { correction: null, refus: verdict.raison };
+  const avant = cible.noms[0] ?? '';
+  const reference = referenceDeLaCible(constat, rang, calques.get(cible.layers[0])!);
+  return {
+    correction: {
+      id: cle, sorte: 'nom-de-calque', cible: { layer: cible.layers[0], layers: cible.layers }, avant, apres: { nom: verdict.nom },
+      aRelire: { regle: 'Le designer a écrit ce nom pour ce layer.', avant, ...(reference === undefined ? {} : { reference }) },
+    },
+  };
+}
+
 export const traiter: Traiter<DemandeDeQuestions> = async (demande, contexte) => {
   const courante = analyseCourante();
   if (!courante || courante.sujet !== demande.analyse.sujet || courante.generation !== demande.analyse.generation) return;
   if (!analyseFinalisee(demande.analyse)) return;
-  const constat = constatDeLaQuestion(demande.analyse, demande.question);
-  const repondu = (correction: Correction | null): void => contexte.envoyer({ type: 'question-repondue', analyse: demande.analyse, question: demande.question, correction });
+  const cible = lireLaCleDeCible(demande.question);
+  const constat = constatDeLaQuestion(demande.analyse, cible?.question ?? demande.question);
+  const repondu = (correction: Correction | null, refus?: RefusDeNom): void => contexte.envoyer({
+    type: 'question-repondue', analyse: demande.analyse, question: demande.question, correction, ...(refus === undefined ? {} : { refus }),
+  });
   if (!constat) return repondu(null);
   if (demande.type === 'annuler-reponse') {
     fixerUneCorrection(demande.analyse, demande.question, null);
     return repondu(null);
+  }
+  if (cible !== null && constat.question?.saisie) {
+    const saisie = correctionDeLaSaisie(constat, cible.rang, demande.question, demande.reponse, releveDeLAnalyse(demande.analyse));
+    if (saisie.refus === undefined) fixerUneCorrection(demande.analyse, demande.question, saisie.correction);
+    return repondu(saisie.correction, saisie.refus);
   }
   const correction = correctionDeLaReponse(constat, demande.reponse, releveDeLAnalyse(demande.analyse));
   fixerUneCorrection(demande.analyse, demande.question, correction);

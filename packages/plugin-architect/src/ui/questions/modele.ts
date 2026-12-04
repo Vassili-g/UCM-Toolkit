@@ -7,10 +7,17 @@
  * Une valeur de longueur sans token exact (C29 proche) a sa forme : le titre dit la valeur lue sans citer de candidat, chaque candidat a un
  * bouton de même poids qui dit l'écart, et les questions identiques de plusieurs variants se montrent en un groupe.
  *
+ * Une question à champ libre (`question.saisie`, C89 à C91) n'a ni candidat ni bouton de réponse : une carte par cible, avec un champ où le
+ * designer écrit le nom du layer. Chaque carte porte la clé de sa cible (`cleDeCible`) pour identifiant, et `saisie` dit ce que le champ
+ * montre. Aucune réponse n'est retenue d'avance : la suggestion de la règle se lit dans la ligne grise, le champ reste vide.
+ *
  * Une liaison d'état (C16, un layer de State=hover lié au token du repos) a sa forme : le titre cite l'état et le token d'état, l'effet
  * met en couleur le segment qui change, et l'indice du moteur (ce que font les autres variants du même état) suit la ligne grise.
  */
+import type { CibleDeSaisie } from '@ucm-kit/core/controles';
+
 import type { Constat, Correction } from '../../messages/commun';
+import { cleDeCible } from '../../messages/questions';
 import { lieuDesVariants, type MorceauDeLieu } from '../composant/variants';
 import { TEXTES } from '../textes';
 import { nomDeLayer } from '../textes/commun';
@@ -55,6 +62,10 @@ export interface CarteDeQuestion {
   readonly proche: boolean;
   /** Ce que deux cartes partagent pour se montrer en une seule ; `null` quand la carte reste seule. */
   readonly groupe: string | null;
+  /** Présent pour une cible de question à champ libre : la carte montre un champ au lieu des boutons de candidats. */
+  readonly saisie?: { readonly type: string };
+  /** Les layers que Sélectionner vise, quand ce ne sont pas ceux du constat : ceux de la cible. */
+  readonly layers?: readonly string[];
 }
 
 export interface ContexteDeQuestions {
@@ -233,6 +244,35 @@ function questionProche(constat: Constat, id: string, candidats: readonly Candid
   };
 }
 
+/** La carte d'une cible de question à champ libre : le titre, la ligne grise (suggestion, noms actuels, effet du renommage) et le champ. */
+function carteDeSaisie(constat: Constat, rang: number, cible: CibleDeSaisie, contexte: ContexteDeQuestions): CarteDeQuestion {
+  const id = cleDeCible(constat.question?.id ?? constat.id, rang);
+  const noms = cible.variants.map((variant) => contexte.variants.find((candidat) => candidat.id === variant)?.nom ?? variant);
+  const nom = cible.noms.length === 1 ? cible.noms[0] : null;
+  return {
+    id, constat, origine: null, lieu: noms.length === 0 ? [] : lieuDesVariants(noms), indice: null,
+    titre: nom === null ? [T.nommerLeLayerDesVariants] : [T.nommerLeLayer, { olive: nomDeLayer(nom) }],
+    titreEnTexte: nom === null ? T.nommerLeLayerDesVariants : `${T.nommerLeLayer}${nomDeLayer(nom)}`,
+    meta: [
+      cible.propose === undefined ? '' : T.nomSuggere(cible.propose),
+      cible.presents.length === 0 ? '' : T.nomsActuels(cible.presents),
+      TEXTES.aFaireDuComposant.noteDeRenommage,
+    ].filter((phrase) => phrase !== '').join(' '),
+    ancien: [], nouveau: [],
+    principal: { libelle: T.boutonRenommer, reponse: '' }, autres: [],
+    reponseEnTexte: (correction) => T.seraRenomme(correction.avant ?? nom ?? '', correction.apres.nom),
+    proche: false, groupe: null, saisie: { type: cible.type }, layers: cible.layers,
+  };
+}
+
+/** Les cartes d'un constat : une par cible pour une question à champ libre, une seule pour les autres, aucune sans proposition à faire. */
+export function cartesDeQuestion(constat: Constat, contexte: ContexteDeQuestions): CarteDeQuestion[] {
+  const cibles = constat.question?.saisie?.cibles;
+  if (cibles !== undefined) return cibles.map((cible, rang) => carteDeSaisie(constat, rang, cible, contexte));
+  const carte = carteDeQuestion(constat, contexte);
+  return carte === null ? [] : [carte];
+}
+
 /** La carte d'une question du moteur, ou `null` quand elle n'a pas de candidat à proposer. */
 export function carteDeQuestion(constat: Constat, contexte: ContexteDeQuestions): CarteDeQuestion | null {
   const { question } = constat;
@@ -275,5 +315,5 @@ export function regrouperLesCartes(cartes: readonly CarteDeQuestion[], repondues
 export const reponsesDuGroupe = (groupe: GroupeDeQuestions, reponse: string): ReadonlyArray<{ readonly question: string; readonly reponse: string }> =>
   groupe.cartes.map((carte) => ({ question: carte.id, reponse }));
 
-/** Les constats qui posent une question : ceux qui n'ont pas de correction, et dont la question a un candidat. */
-export const estUneQuestion = (constat: Constat): boolean => constat.question !== undefined && constat.correction === undefined && constat.question.candidats.length > 0;
+/** Les constats qui posent une question : ceux qui n'ont pas de correction, et dont la question a un candidat ou un champ libre. */
+export const estUneQuestion = (constat: Constat): boolean => constat.question !== undefined && constat.correction === undefined && (constat.question.candidats.length > 0 || constat.question.saisie !== undefined);

@@ -6,9 +6,12 @@
  * proposer » retire la question dans le fichier (le constat reste, À faire dans Figma), « Plus tard » range la carte en fin de liste
  * jusqu'à la prochaine analyse. Les questions identiques de plusieurs variants se montrent en une carte, qui
  * envoie une réponse par question du groupe. Une question qui vise des layers porte un bouton Sélectionner, dans sa ligne d'actions.
+ * Une cible de question à champ libre (C89 à C91) a un champ et un bouton Renommer au lieu des candidats : le nom saisi part tel quel, le sandbox
+ * le valide, et son refus se lit sous la carte, qui garde le nom écrit.
  * Le panneau choisit les groupes à montrer ; ce module les dessine.
  */
 import { createButton } from 'ucm-plugin-socle/src/ui/Button';
+import { creerAlerte } from 'ucm-plugin-socle/src/ui/Alerte';
 import { creerResultat } from 'ucm-plugin-socle/src/ui/Changement';
 import { creerCheminEnPhrase, creerVariantEnPhrase } from 'ucm-plugin-socle/src/ui/Chemin';
 
@@ -102,6 +105,8 @@ export function monterLesQuestions(options: OptionsDesQuestions): Questions {
   let identite = '';
   let analyse: AnalyseRecue | null = null;
   const plusTard = new Set<string>();
+  /** Le nom écrit dans le champ de chaque cible, retenu tant que l'analyse est la même : un refus ou un redessin ne le vide pas. */
+  const saisies = new Map<string, string>();
 
   /** Une réponse au groupe : une demande `repondre` par question qu'il réunit. */
   const repondreAuGroupe = (groupe: GroupeDeQuestions, reponse: string): void => {
@@ -119,6 +124,32 @@ export function monterLesQuestions(options: OptionsDesQuestions): Questions {
     nom.append(creerCheminEnPhrase(proposition.token ?? ''));
     ensemble.append(bouton, nom);
     return ensemble;
+  }
+
+  /** Le champ d'une cible de question à champ libre et son bouton : rien n'est écrit d'avance, le bouton attend un nom. */
+  function champDeNom(carte: CarteDeQuestion, inactif: boolean): HTMLElement[] {
+    const champ = document.createElement('input');
+    champ.type = 'text';
+    champ.className = 'input';
+    champ.setAttribute('aria-label', T.repondre(T.champDeNom, carte.titreEnTexte));
+    champ.setAttribute('placeholder', T.champDeNom);
+    champ.value = saisies.get(carte.id) ?? '';
+    champ.disabled = inactif;
+    const renommer = createButton({ label: carte.principal.libelle, variant: 'secondary', compact: true, disabled: inactif || champ.value.trim() === '', onClick: () => envoyer() });
+    renommer.setAttribute('aria-label', T.repondre(carte.principal.libelle, carte.titreEnTexte));
+    function envoyer(): void {
+      if (!inactif && champ.value.trim() !== '') options.repondre(carte.id, champ.value);
+    }
+    champ.addEventListener('input', () => {
+      saisies.set(carte.id, champ.value);
+      renommer.disabled = inactif || champ.value.trim() === '';
+    });
+    champ.addEventListener('keydown', (evenement) => {
+      if (evenement.key !== 'Enter' || renommer.disabled) return;
+      evenement.preventDefault();
+      envoyer();
+    });
+    return [champ, renommer];
   }
 
   function creerLaCarte(groupe: GroupeDeQuestions, inactif: boolean): HTMLElement {
@@ -159,7 +190,9 @@ export function monterLesQuestions(options: OptionsDesQuestions): Questions {
 
     const gauche = document.createElement('span');
     gauche.className = 'question-actions';
-    if (carte.proche) {
+    if (carte.saisie !== undefined) {
+      gauche.append(...champDeNom(carte, inactif));
+    } else if (carte.proche) {
       gauche.append(...[carte.principal, ...carte.autres].map((proposition) => boutonDeProche(proposition, carte, groupe, inactif)));
     } else {
       const principal = createButton({ label: carte.principal.libelle, variant: 'secondary', compact: true, disabled: inactif, onClick: () => repondreAuGroupe(groupe, carte.principal.reponse) });
@@ -169,7 +202,7 @@ export function monterLesQuestions(options: OptionsDesQuestions): Questions {
     const droite = document.createElement('span');
     droite.className = 'question-actions';
     const bouton = creerBoutonSelectionner({
-      layers: [...new Set(groupe.cartes.flatMap((membre) => layersASelectionner(membre.constat)))],
+      layers: [...new Set(groupe.cartes.flatMap((membre) => membre.layers ?? layersASelectionner(membre.constat)))],
       selectionnes: options.selectionnes?.() ?? [],
       phrase: carte.titreEnTexte,
       inactif,
@@ -196,6 +229,8 @@ export function monterLesQuestions(options: OptionsDesQuestions): Questions {
       element.append(nombreDeVariants);
     }
     if (carte.ancien.length > 0 || carte.nouveau.length > 0) element.append(effet);
+    const refus = analyse?.refus?.[carte.id];
+    if (carte.saisie !== undefined && refus !== undefined) element.append(creerAlerte('corriger', { texte: T.refusDeNom[refus] }));
     element.append(pied);
     return element;
   }
@@ -217,6 +252,7 @@ export function monterLesQuestions(options: OptionsDesQuestions): Questions {
       if (nouvelle !== identite) {
         identite = nouvelle;
         plusTard.clear();
+        saisies.clear();
       }
       analyse = suivante;
     },

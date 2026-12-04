@@ -42,7 +42,7 @@
  * événement du document la lève.
  */
 import {
-  calquesDuReleve, controlerCouchesParEtapes, controlerLAccessibiliteParEtapes, controlerLaStructureParEtapes, controlerLaTypographieParEtapes, controlerLeThemeParEtapes, controlerMappingParEtapes, controlerNommageParEtapes, controlerOublisParEtapes, estUnePieceInterne, sansLaCascadeDesVariants, clesDesCandidatsDeRepliDeLAncienneLibrary, clesDesTokensDeCouleurAttendus, clesDesVariablesDeLayoutDesAliasDeComposant, clesDesTokensDeTailleAttendus, proposerLesCorrectionsParEtapes, tokensDuComposant,
+  calquesDuReleve, controlerCouchesParEtapes, controlerLAccessibiliteParEtapes, controlerLeNommageDesCalques, controlerLaStructureParEtapes, controlerLaTypographieParEtapes, controlerLeThemeParEtapes, controlerMappingParEtapes, controlerNommageParEtapes, controlerOublisParEtapes, estUnePieceInterne, sansLaCascadeDesVariants, clesDesCandidatsDeRepliDeLAncienneLibrary, clesDesTokensDeCouleurAttendus, clesDesVariablesDeLayoutDesAliasDeComposant, clesDesTokensDeTailleAttendus, proposerLesCorrectionsParEtapes, tokensDuComposant,
   type CatalogueDeReference, type Constat, type Correction, type CouleurDePieceJugee, type LiaisonLue, type LibrariesActives, type ReleveDeComposant,
 } from '@ucm-kit/core/controles';
 import { lireLesLibraries, type LectureDesLibraries, type PortDeBibliotheque } from 'ucm-plugin-socle/src/bibliotheque';
@@ -731,6 +731,10 @@ export function surInterruptionDePage(page: string, raison: RaisonDInterruption,
 
 const memeIdentite = (a: IdentiteDAnalyse, b: IdentiteDAnalyse): boolean => a.sujet === b.sujet && a.generation === b.generation;
 
+/** Les corrections qu'un constat porte, par identifiant : la correction seule, puis celles d'un constat à plusieurs cibles (C89, C90). */
+const correctionsDuConstat = (constat: Constat): Array<readonly [string, Correction]> =>
+  [...(constat.correction ? [constat.correction] : []), ...(constat.corrections ?? [])].map((correction) => [correction.id, correction] as const);
+
 /**
  * Retient les corrections des constats que l'analyse `identite` vient de rendre ;
  * une autre analyse courante les ignore. `tous` ajoute les constats écartés
@@ -740,7 +744,7 @@ export function retenirLesCorrections(identite: IdentiteDAnalyse, constats: read
   if (!courante || !memeIdentite(courante.identite, identite)) return;
   courante.finalisee = true;
   courante.catalogue = catalogue;
-  courante.corrections = new Map(constats.flatMap((constat) => (constat.correction ? [[constat.correction.id, constat.correction] as const] : [])));
+  courante.corrections = new Map(constats.flatMap(correctionsDuConstat));
   courante.constats = new Map(tous.map((constat) => [constat.id, constat] as const));
   courante.releve = releve;
 }
@@ -757,7 +761,7 @@ export function catalogueDeLAnalyse(identite: IdentiteDAnalyse): CatalogueDeRefe
  */
 export function retenirLaPropagation(identite: IdentiteDAnalyse, constats: readonly Constat[]): boolean {
   if (!courante || !courante.finalisee || courante.perimee || !memeIdentite(courante.identite, identite)) return false;
-  courante.corrections = new Map([...courante.corrections, ...constats.flatMap((constat) => (constat.correction ? [[constat.correction.id, constat.correction] as const] : []))]);
+  courante.corrections = new Map([...courante.corrections, ...constats.flatMap(correctionsDuConstat)]);
   courante.constats = new Map([...courante.constats, ...constats.map((constat) => [constat.id, constat] as const)]);
   return true;
 }
@@ -1730,6 +1734,14 @@ async function controlesDuKit(
   return { constats: sansLaCascadeDesVariants(constats), parFamille };
 }
 
+/**
+ * Les constats de nom de calque (C89, C90, C91). Ils se jugent après la lecture des règles : une règle `@icons` qui cite un calque l'écarte des
+ * propositions. Le catalogue ne se passe qu'en architecture UCM : sans lui, aucun nom d'élément n'est proposé.
+ */
+function constatsDuNommageDesCalques(releve: ReleveDeComposant, catalogue: CatalogueDeReference, regles: ReleveDesRegles | null, architectureUcm: boolean): Constat[] {
+  return controlerLeNommageDesCalques(releve, { ...(architectureUcm ? { catalogue } : {}), nomsDesIcones: regles?.iconesCitees ?? [] });
+}
+
 /** Bornes du nombre d'étapes enchaînées entre deux lectures de l'horloge. */
 const ETAPES_MAX_ENTRE_DEUX_LECTURES = 4096;
 
@@ -2268,7 +2280,7 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
       const variantsDuReleve = releve.variants;
       const information = informationDuPremierVariant({ variants: variantsDuReleve });
       const duMoteur = constatsDuMoteur(moteur, new Set(variantsDuReleve.map((variant) => variant.id)));
-      const brut = mesurerLeCalcul(() => [...controles, ...(estUnePieceInterne(releve) ? [] : constatsDeRegles(reglesLues, moteur.internesAPoser)), ...(estUnePieceInterne(releve) ? sansLesPointsDUnProprietaire(duMoteur) : duMoteur), ...constatsDesPieces(releve, moteur.couleursDesPieces, architectureUcm), ...constatsDesInstances(releve, architectureUcm), ...(information ? [information] : [])], 'controles', true);
+      const brut = mesurerLeCalcul(() => [...controles, ...constatsDuNommageDesCalques(releve, catalogue, reglesLues, architectureUcm), ...(estUnePieceInterne(releve) ? [] : constatsDeRegles(reglesLues, moteur.internesAPoser)), ...(estUnePieceInterne(releve) ? sansLesPointsDUnProprietaire(duMoteur) : duMoteur), ...constatsDesPieces(releve, moteur.couleursDesPieces, architectureUcm), ...constatsDesInstances(releve, architectureUcm), ...(information ? [information] : [])], 'controles', true);
       phase('corrections');
       await cooperation.cederSiBesoin();
       // C25 et C29 naissent des corrections : le doublon du moteur se retire après elles.

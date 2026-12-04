@@ -5,7 +5,7 @@
  * son identité (sujet, génération) : le message d'une autre identité est
  * ignoré, sauf celui qui ouvre une analyse.
  */
-import type { ReleveDeComposant } from '@ucm-kit/core/controles';
+import type { RefusDeNom, ReleveDeComposant } from '@ucm-kit/core/controles';
 import { TYPES_D_ALERTE, type TypeDAlerte } from '@ucm-kit/core/referentiel';
 
 import type { LectureDeComposant } from '../../composant';
@@ -47,6 +47,8 @@ export interface AnalyseRecue {
   readonly propositions?: readonly string[];
   /** Les corrections que les réponses du designer ont tirées, par identifiant de question. */
   readonly repondues: Readonly<Record<string, Correction>>;
+  /** Le refus du sandbox pour la dernière saisie de chaque cible de question à champ libre, par clé de cible ; absent d'une cible sans refus. */
+  readonly refus?: Readonly<Record<string, RefusDeNom>>;
   readonly variants: ReadonlyArray<{ readonly id: string; readonly nom: string }>;
   readonly lecture: ReleveDeComposant['lecture'] | null;
   /** Pourquoi le statut est `partielle` ; vide quand l'analyse est complète. */
@@ -194,7 +196,10 @@ export function recevoirUneAnalyse(etat: Etat, message: MessageRecuDeLAnalyse): 
       const repondues: Record<string, Correction> = { ...courante.repondues };
       if (message.correction === null) delete repondues[message.question];
       else repondues[message.question] = message.correction;
-      etat.analyse = { ...courante, repondues };
+      const refus: Record<string, RefusDeNom> = { ...courante.refus };
+      if (message.refus === undefined) delete refus[message.question];
+      else refus[message.question] = message.refus;
+      etat.analyse = { ...courante, repondues, refus };
       return;
     }
     case 'modele-propose': {
