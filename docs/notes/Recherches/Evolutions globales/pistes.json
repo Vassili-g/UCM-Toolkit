@@ -1742,7 +1742,11 @@
       "risques": [
         "Une règle de « bon nom » trop stricte signale des noms justes et fait douter des constats justes.",
         "Un renommage appliqué sans relecture peut changer une clé du contrat déjà publiée."
-      ]
+      ],
+      "prioDuMainteneur": {
+        "prio": 1,
+        "raison": "Passe avant la recréation des composants de P30, qui reprend des fichiers tiers aux noms par défaut."
+      }
     }
   ]
 }

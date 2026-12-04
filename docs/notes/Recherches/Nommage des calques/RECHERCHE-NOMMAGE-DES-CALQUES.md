@@ -136,14 +136,13 @@ La Préparation lira la même définition du nom par défaut. Sa réponse doit r
 3. Lot 2, kit : C89, C90 et C91 au catalogue `codes.ts` et dans les contrôles, avec les cas du générateur et les deux captures.
 4. Lot 3, Architect : textes des constats (skill `rediger-diagnostics-ucm`) et questions de nom.
 5. Lot 4, Architect : écriture des renommages, cochés selon le statut de publication, testée jusqu'à `src/ecriture`.
-6. Lot 5, recette Figma par le mainteneur : noms par défaut dans une interface en français, renommage d'un calque surchargé sur un composant publié, analyse d'un composant construit avec des noms par défaut.
+6. Lot 5, recette Figma par le mainteneur : renommage d'un calque surchargé sur un composant publié, analyse d'un composant construit avec des noms par défaut.
+
+## Décisions du mainteneur
+
+| Question | Décision |
+|---|---|
+| Noms par défaut traduits (Q1) | Le kit liste les mots anglais seulement. Aucun mot français n'est ajouté. |
+| Prio de P37 (Q2) | P37 passe avant la recréation des composants de P30, qui reprend des fichiers tiers aux noms par défaut. |
 
 ## Questions au mainteneur
-
-**Q1. Les noms par défaut dans une interface Figma traduite.**
-(a) Le kit liste les mots anglais, et la recette du lot 5 vérifie l'interface française. (b) Ajouter dès maintenant des mots français (`Cadre`, `Groupe`) sans preuve que Figma les produit.
-Recommandation : (a). Les deux captures, faites par un designer francophone, portent `Section 1` et `Frame`, et un mot ajouté sans preuve peut signaler un nom choisi.
-
-**Q2. La prio de P37.**
-(a) Prio 2, après P22, P30 et P31. (b) Plus tôt, avant la recréation des composants de P30.
-Recommandation : (b) si P30 recrée des composants depuis des fichiers tiers, car ce sont eux qui portent des noms par défaut ; sinon (a).
