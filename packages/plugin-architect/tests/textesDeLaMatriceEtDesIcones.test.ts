@@ -31,10 +31,16 @@ test('E7.5 : un variant absent dont un axe s’appelle genre garde sa phrase de 
   assert.equal(carteDAFaire(absent, contexte).phrase, 'genre=Outline, Size=Small n’existe pas.');
 });
 
-test('E7.6 : un token au nom illisible demande de vérifier la famille et la valeur de variant', () => {
-  const carte = carteDAFaire(constat({ code: 'C32', famille: 'tokens', faits: { token: 'button/color/primary/sm/glow', motif: 'nom-illisible' } }), contexte);
+test('P39 : un token de couleur au nom illisible demande un nom qui finit par un rôle, avec un exemple du composant', () => {
+  const carte = carteDAFaire(constat({ code: 'C32', famille: 'tokens', faits: { token: 'button/color/primary/sm/glow', motif: 'nom-illisible', couleur: 1 } }), contexte);
   assert.equal(carte.phrase, 'Le plugin ne lit pas le nom du token `color/primary/sm/glow`.');
-  assert.equal(carte.statut, 'Vérifiez que le nom identifie la famille du token et, s’il en dépend, une valeur de variant déclarée');
+  assert.equal(carte.statut, 'Terminez son nom par un rôle, comme `Button/Color/background`, `Button/Color/text` ou `Button/Color/icon`');
+});
+
+test('P39 : un token de taille au nom illisible donne les trois formes, avec le nom du composant', () => {
+  const carte = carteDAFaire(constat({ code: 'C32', famille: 'tokens', faits: { token: 'Button/Size/label/sm', motif: 'nom-illisible' } }), contexte);
+  assert.equal(carte.phrase, 'Le plugin ne lit pas le nom du token `Size/label/sm`.');
+  assert.equal(carte.statut, 'Renommez-le selon l’une de ces formes : `Button/Size/sm`, `Button/Size/radius` ou `Button/Size/Large/radius`');
 });
 
 test('E8.1 : une icône qui n’est pas une instance d’Icon, d’un autre composant ou sans instance, reçoit la même phrase', () => {

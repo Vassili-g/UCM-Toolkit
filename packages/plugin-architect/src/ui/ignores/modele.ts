@@ -344,7 +344,14 @@ function precise(constat: Constat, contexte: ContexteDAFaire, groupe: readonly C
       return { phrase: T.variantAbsent(Object.entries(faits).map(([propriete, valeur]) => `${propriete}=${valeur}`).join(', ')), lieu: T.sectionVariants, statut: T.variantAbsentStatut };
     case 'C32': {
       const token = sansPrefixe(texte(faits.token) ?? '', contexte.composant);
-      if (faits.motif === 'nom-illisible') return { phrase: T.tokenIllisible(token), lieu: T.sectionTokens, statut: T.tokenIllisibleStatut };
+      const tokens = [...new Set(groupe.map((membre) => sansPrefixe(texte(membre.faits.token) ?? '', contexte.composant)))];
+      const statutIllisible = T.tokenIllisibleStatut(contexte.composant, faits.couleur === 1, tokens.length > 1);
+      if (tokens.length > 1) {
+        const statut = faits.motif === 'nom-illisible' ? statutIllisible : faits.motif === 'sans-variant' ? T.tokensSansVariantStatut : faits.distant === undefined ? T.tokensInutilisesStatut : T.tokensInutilisesDistantsStatut(texte(faits.library));
+        const phrase = faits.motif === 'nom-illisible' ? T.tokensIllisibles(tokens) : faits.motif === 'sans-variant' ? T.tokensSansVariant(tokens) : T.tokensInutilises(tokens);
+        return { phrase, lieu: T.sectionTokens, statut };
+      }
+      if (faits.motif === 'nom-illisible') return { phrase: T.tokenIllisible(token), lieu: T.sectionTokens, statut: statutIllisible };
       return faits.motif === 'sans-variant'
         ? { phrase: T.tokenSansVariant(token), lieu: T.sectionTokens, statut: T.tokenSansVariantStatut }
         : { phrase: T.tokenInutilise(token), lieu: T.sectionTokens, statut: faits.distant === undefined ? T.tokenInutiliseStatut : T.tokenInutiliseDistantStatut(texte(faits.library)) };
@@ -665,7 +672,7 @@ export const estAFaire = (constat: Constat): boolean => constat.correction === u
 
 /**
  * La clé de groupe d'un constat C17 ou C24 sans correction ni question (D6) : le même code, le même champ peint, le même rôle lu, le même
- * rôle attendu et le même chemin de calque. `null` pour tout autre constat, qui garde sa carte. Un constat qui nomme un modèle ou des
+ * rôle attendu et le même chemin de calque. C32 sans correction ni question se groupe par sorte de token (couleur, que le kit marque `couleur: 1`, ou taille), motif, et library d'un token distant. `null` pour tout autre constat, qui garde sa carte. Un constat qui nomme un modèle ou des
  * homonymes a sa phrase propre et ne se groupe pas. Un C86 sans correction se groupe par ancienne variable, library nommée et chemin de
  * calque : la même liaison dans chaque variant fait une carte. C20 réunit les alias qui visent la même collection et admettent les mêmes cibles.
  */
@@ -705,3 +712,9 @@ export function cartesDAFaire(constats: readonly Constat[], contexte: ContexteDA
   const cartes = regrouperLesConstats(constats, contexte).map((groupe) => carteDAFaire(groupe[0], contexte, groupe));
   return SECTIONS_D_A_FAIRE.flatMap((section) => cartes.filter((carte) => carte.section === section));
 }
+  if (constat.code === 'C32' && estAFaire(constat) && constat.limite !== true) {
+    const { token, motif, distant, library } = constat.faits;
+    if (typeof token === 'string' && token && (motif === 'nom-illisible' || motif === 'sans-variant' || motif === 'inutilise')) {
+      return JSON.stringify([constat.code, constat.faits.couleur === 1 ? 'couleur' : 'taille', motif, distant ?? null, texte(library)]);
+    }
+  }

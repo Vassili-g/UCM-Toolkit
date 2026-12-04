@@ -326,6 +326,9 @@ export function sansLaCascadeDesVariants(constats: readonly Constat[]): Constat[
   return constats.filter(({ code, faits }) => !CODES_DE_LA_CASCADE.includes(code) && !(code === 'C32' && faits.motif === 'sans-variant'));
 }
 
+/** C32 porte `couleur: 1` pour un token de couleur, pour qu'Architect groupe ses cartes sans relire le nom ; les autres faits restent les mêmes. */
+const couleurDuToken = (token: TokenDuComposant): { couleur?: 1 } => (token.variable.type === 'COLOR' ? { couleur: 1 } : {});
+
 export function controlerOublis(releve: ReleveDeComposant, catalogue: CatalogueDeReference): Constat[] {
   const calcul = controlerOublisParEtapes(releve, catalogue);
   let etape = calcul.next();
@@ -429,7 +432,7 @@ export function* controlerOublisParEtapes(releve: ReleveDeComposant, catalogue: 
       }
     }
     if (!lecture) {
-      constats.push(constatDuComposant('C32', 'tokens', 'verifier', token.variable.cle, { token: token.variable.nom, motif: 'nom-illisible' }));
+      constats.push(constatDuComposant('C32', 'tokens', 'verifier', token.variable.cle, { token: token.variable.nom, motif: 'nom-illisible', ...couleurDuToken(token) }));
       continue;
     }
     const { sansVariant, wrappers: wrappersDuToken } = lecture;
@@ -454,7 +457,7 @@ export function* controlerOublisParEtapes(releve: ReleveDeComposant, catalogue: 
     if (!sansVariant && liee) continue;
     if (!sansVariant && (illisibles.couleur || illisibles.autre) && (token.variable.type === 'COLOR' ? illisibles.couleur : illisibles.autre)) continue;
     constats.push(constatDuComposant('C32', 'tokens', 'verifier', token.variable.cle, {
-      token: token.variable.nom, motif: sansVariant ? 'sans-variant' : 'inutilise',
+      token: token.variable.nom, motif: sansVariant ? 'sans-variant' : 'inutilise', ...couleurDuToken(token),
       // Un token inutilisé d'une library se supprime dans le fichier de cette library, que la carte nomme.
       ...(!sansVariant && estDistante(catalogue, token.variable) ? { distant: 1, ...(libraryDuToken(catalogue, token.variable) ? { library: libraryDuToken(catalogue, token.variable)! } : {}) } : {}),
     }));

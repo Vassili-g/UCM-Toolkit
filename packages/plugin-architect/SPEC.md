@@ -521,7 +521,10 @@ la valeur lue d'au plus `min(2, 0,1 × max(|v|, 1))` px. Elle propose la
 plus proche en dessous et la plus proche au-dessus, jamais pour une valeur 0 ;
 à égalité de distance sur un côté, tous les tokens à égalité sont proposés,
 dans l'ordre des noms. Un token écrit `sizes` pour `size`, ou `border-radius`
-pour `radius`, se lit comme les autres et reçoit C8. Un token de taille dont la
+pour `radius`, se lit comme les autres et reçoit C8. Un token `Composant/Size/<cran>`
+(`Icon/Size/sm`) est une longueur du composant : C29 ne le propose jamais pour un
+`gap` ou un `radius`, et C20 lui cherche un remplaçant dans `sizing`, comme pour
+`width`. `base` s'y lit comme le cran Medium. Un token de taille dont la
 valeur diffère entre Light et Dark donne un C63 `taille-selon-le-mode`, sans
 correction ni question : le designer choisit la valeur à garder.
 Un token proche change le rendu : ce n'est pas une correction, rien n'est coché,
