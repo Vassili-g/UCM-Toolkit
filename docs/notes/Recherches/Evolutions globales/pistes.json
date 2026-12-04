@@ -1952,6 +1952,7 @@
       "titreCourt": "Couleurs des pièces internes",
       "sujet": "Plugin Architect",
       "recherche": "docs/notes/Recherches/Couleurs des pieces internes/RECHERCHE-COULEURS-DES-PIECES-INTERNES.md",
+      "plan": "docs/notes/Recherches/Couleurs des pieces internes/PLAN-P41.md",
       "resume": "Ce qu'il fait : analysée seule, une pièce interne retrouve dans le fichier les composants qui la posent, et Architect juge ses couleurs avec les tokens de cet hôte, sur toutes ses variantes, contraste compris. Une couleur en dur de la pièce que l'hôte ne remplace pas reçoit C87, comme une couleur liée hors des tokens de l'hôte. Les contrôles de couleur sans hôte se taisent, la carte « n'a pas de tokens » disparaît pour une pièce, et C66 ne compare plus la taille d'une icône à celle de son hôte. Où : `packages/kit/src/controles/` (C49, C66, C67, C87, C88, C92), le jugement des couleurs de `packages/plugin-socle/src/composant/contract/`, la recherche de l'hôte et la carte dans `packages/plugin-architect/`. Pourquoi : le rapport de `.sizeWrapperButton` montre neuf constats faux sur une pièce seule, et une couleur en dur oubliée par l'hôte part dans le contrat sans alerte.",
       "importance": "haute",
       "raisonImportance": "Le designer ne peut pas vérifier les couleurs d'une pièce sans relire tout l'hôte, et Architect lui rend des constats faux sur la pièce seule.",
