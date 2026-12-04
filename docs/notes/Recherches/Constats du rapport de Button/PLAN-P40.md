@@ -45,7 +45,7 @@ Ce plan suit la piste P40 de `docs/notes/Recherches/Evolutions globales/pistes.j
 
 ## Étape 4. Clôture
 
-- [ ] 4.1 Documents. Conversation principale. Dépend de : 3.2.
+- [x] 4.1 Documents. Conversation principale. Dépend de : 3.2. (3be281e8, faa53edc)
   - Les invariants des contrôles du kit (C49, C80, C86, C29, le nouveau code), `packages/kit/CARTE.md`, `packages/plugin-architect/SPEC.md` et le socle suivent. Puis `npm run agents:diff`.
 - [ ] 4.2 Vérification complète par un `verificateur` : `npm test`, `npm run typecheck`, `npm run build`, `npm run vues`. Puis `npm run build:plugin -- architect` et `npm run build:plugin -- exporter`. Dépend de : 4.1.
 - [ ] 4.3 Publication de `@ucm-kit/core`, de la CLI et de l'adaptateur, selon la skill `publier-paquets`. Dépend de : 4.2.
