@@ -10,8 +10,9 @@ import { formeReconnue, termeReconnu } from '../referentiel/reconnaissance.js';
 import { MODES, PROFILS, REGISTRE_ETATS, REGISTRE_ROLES, REGISTRE_STATUTS, REGISTRE_TAILLES } from '../referentiel/vocabulaire.js';
 import { cheminComplet, cheminDansLaCollection, variableParCheminComplet, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
 import { classerLesCandidats, indexDeLongueurs } from './candidatsDeLongueur.js';
-import type { Question } from './constat.js';
+import type { Correction, Question } from './constat.js';
 import { axesDuReleve, rolesDesProprietes, type AxeDuComposant, type ProprieteDAxe } from './nommage.js';
+import { validerUnNomDeCalque, type RefusDeNom } from './nommageDesCalques.js';
 import { liaisonsPropres, type LayerLu, type PeintureLue, type ReleveDeComposant, type VariantLu } from './releve.js';
 
 /** Les réponses du designer, par identifiant de question : le nom d'un candidat, ou un texte libre pour un nom de layer ou de palette. */
@@ -87,6 +88,20 @@ export interface PreparationDesTokens {
   couleursSansCible?: CouleurSansCible[];
   /** Une entrée par collection ignorée de `theme` et de `layout`. Toujours rendu par `preparerLesTokens`. */
   collectionsEnDouble?: CollectionEnDouble[];
+  /**
+   * Un renommage de calque (`nom-de-calque`) par question `nom:` répondue : le calque porte alors le nom choisi, que lit le segment d'élément du
+   * token (`tokenVautPourLeLayer`). `cible.layers` liste tous les calques que la question couvre, un par variant. Toujours rendu par `preparerLesTokens`.
+   */
+  renommages?: Correction[];
+  /** Les réponses `nom:` que `validerUnNomDeCalque` refuse, ou qu'un frère du même parent porte déjà : la question reste ouverte. Toujours rendu par `preparerLesTokens`. */
+  nomsRefuses?: NomRefuse[];
+}
+
+export interface NomRefuse {
+  /** L'identifiant de la question `nom:…`. */
+  question: string;
+  /** `frere` : un autre calque du même parent, dans un variant que la question couvre, porte déjà ce nom ou le reçoit d'une autre question. */
+  raison: RefusDeNom | 'frere';
 }
 
 const TYPES_VECTORIELS = new Set(['VECTOR', 'BOOLEAN_OPERATION', 'STAR', 'POLYGON', 'LINE']);
@@ -289,10 +304,51 @@ export function preparerLesTokens(
   }
   const identiteAmbigue = new Set([...homonymes].flatMap(([nom, parVariant]) =>
     [...parVariant.values()].some((layers) => layers.size > 1) ? [nom] : []));
+  const idDeNom = (variant: VariantLu, layer: LayerLu): string =>
+    (identiteAmbigue.has(layer.nom) ? `nom:${layer.nom}:${variant.id}:${layer.id}` : `nom:${layer.nom}`);
+  // Les calques que chaque question de nom couvre : un par variant quand le nom est partagé, un seul quand il est ambigu.
+  const couverts = new Map<string, { variant: VariantLu; layer: LayerLu }[]>();
+  const vus = new Set<string>();
+  for (const { variant, layer } of trouvailles) {
+    const cle = cleDeLayer(variant, layer);
+    if (!aNommer.has(cle) || vus.has(cle)) continue;
+    vus.add(cle);
+    const id = idDeNom(variant, layer);
+    couverts.set(id, [...(couverts.get(id) ?? []), { variant, layer }]);
+  }
+  // Une réponse se valide comme une saisie de C89, puis ne doit prendre le nom d'aucun frère : le calque est renommé avant d'être rangé.
+  const nomsChoisis = new Map<string, string>();
+  const renommages: Correction[] = [];
+  const nomsRefuses: NomRefuse[] = [];
+  const memeNom = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
+  const prises = new Set<string>();
+  const cleDeFrere = (variant: VariantLu, layer: LayerLu, nom: string): string => `${variant.id} ${layer.parent} ${nom.trim().toLowerCase()}`;
+  for (const [id, entrees] of couverts) {
+    const saisie = reponses[id];
+    if (!saisie) continue;
+    const verdicts = entrees.map(({ layer }) => validerUnNomDeCalque(saisie, layer.type));
+    const refus = verdicts.find((verdict) => !verdict.valide);
+    if (refus && !refus.valide) { nomsRefuses.push({ question: id, raison: refus.raison }); continue; }
+    const nom = verdicts[0].valide ? verdicts[0].nom : saisie;
+    const aRenommer = entrees.filter(({ layer }) => layer.nom !== nom);
+    const prisParUnFrere = aRenommer.some(({ variant, layer }) => prises.has(cleDeFrere(variant, layer, nom))
+      || variant.layers.some((autre) => autre.id !== layer.id && autre.parent === layer.parent && memeNom(autre.nom, nom)));
+    if (prisParUnFrere) { nomsRefuses.push({ question: id, raison: 'frere' }); continue; }
+    for (const { variant, layer } of aRenommer) prises.add(cleDeFrere(variant, layer, nom));
+    nomsChoisis.set(id, nom);
+    if (aRenommer.length === 0) continue;
+    const layers = aRenommer.map(({ layer }) => layer.id);
+    const avant = aRenommer[0].layer.nom;
+    renommages.push({
+      id: `preparation:${id}`, sorte: 'nom-de-calque', cible: { layer: layers[0], layers }, avant, apres: { nom },
+      aRelire: { regle: 'Le designer a nommé ce calque en répondant à la préparation.', avant },
+    });
+  }
   const elementDe = (variant: VariantLu, layer: LayerLu): { element?: string; attend?: string } => {
     if (!aNommer.has(cleDeLayer(variant, layer))) return {};
-    const id = identiteAmbigue.has(layer.nom) ? `nom:${layer.nom}:${variant.id}:${layer.id}` : `nom:${layer.nom}`;
-    if (reponses[id]) return { element: segmentDe(reponses[id]) };
+    const id = idDeNom(variant, layer);
+    const choisi = nomsChoisis.get(id);
+    if (choisi !== undefined) return { element: segmentDe(choisi) };
     const propre = nomParDefautDeFigma(layer.nom, layer.type) ? [] : [{ nom: segmentDe(layer.nom) }];
     ajouterQuestion(questions, { id, candidats: propre, indice: `Le layer ${layer.nom} : quel nom ?` });
     return { element: segmentDe(layer.nom), attend: id };
@@ -461,5 +517,5 @@ export function preparerLesTokens(
     }
     variables.push({ nom, type, vise, statut, attend, concerne });
   }
-  return { variables, questions: [...questions.values()], sansCible, couleursSansCible, collectionsEnDouble };
+  return { variables, questions: [...questions.values()], sansCible, couleursSansCible, collectionsEnDouble, renommages, nomsRefuses };
 }

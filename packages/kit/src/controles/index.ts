@@ -27,7 +27,7 @@ export { constatsDesCouleursDesPieces, DOSSIER_DES_COMPOSANTS_UCM, verdictDeLaCo
 export { constatsDesCouleursDInstance, etatDeLaPeintureDInstance, instanceAComparerAuMaitre, peintureDInstanceChangee } from './couleursDansLesInstances.js';
 export { controlerOublis, controlerOublisParEtapes, constatDePieceInterne, sansLaCascadeDesVariants } from './oublis.js';
 export { preparerLesTokens } from './preparation.js';
-export type { PreparationDesTokens, CollectionEnDouble, VariableAPreparer, ViseDePreparation, LieuDePreparation, ReponsesDePreparation, TailleSansCible, CouleurSansCible } from './preparation.js';
+export type { PreparationDesTokens, CollectionEnDouble, VariableAPreparer, ViseDePreparation, LieuDePreparation, ReponsesDePreparation, TailleSansCible, CouleurSansCible, NomRefuse } from './preparation.js';
 export { clesDesTokensDeCouleurAttendus, clesDesTokensDeTailleAttendus, proposerLesCorrections, proposerLesCorrectionsParEtapes } from './corrections.js';
 export { clesDesCandidatsDeRepliDeLAncienneLibrary } from './ancienneLibrary.js';
 export { candidatsDeModele, constatsDeModele, proposerLaPropagation, type CandidatDeModele, type SorteDeModele } from './propagation.js';

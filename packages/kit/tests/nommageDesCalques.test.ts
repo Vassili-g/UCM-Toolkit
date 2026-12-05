@@ -149,3 +149,14 @@ test('C91 : une propriété visible qui pilote Leading puis Start donne un const
   assert.equal(constats.length, 1);
   assert.equal(constats[0].faits.noms1, 'Leading (Size=a) ; Start (Size=b)');
 });
+
+test('D22 : une pièce interne analysée seule ne rend aucun C89, C90 ni C91', () => {
+  const calques = [racine(), layer('f', 'r', 'Frame 12', 'FRAME'), layer('t', 'r', 'Title', 'TEXT', { references: { characters: 'Title#3:4' }, texte: { style: null, plages: [], autoRename: true } })];
+  const variants = [variant('a', calques), variant('b', [racine(), layer('t2', 'r', 'Titre', 'TEXT', { references: { characters: 'Title#3:4' } })])];
+  const hote = { ...releve(variants), jeu: { cle: 'k', id: '1', nom: 'x-button' } };
+  assert.ok(controlerLeNommageDesCalques(hote).some((c) => c.code === 'C89'));
+  for (const nom of ['.Ring', '_Ring']) {
+    const piece = { ...hote, jeu: { ...hote.jeu, nom } };
+    assert.deepEqual(controlerLeNommageDesCalques(piece).filter((c) => ['C89', 'C90', 'C91'].includes(c.code)), [], nom);
+  }
+});

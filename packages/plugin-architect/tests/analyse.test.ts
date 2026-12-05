@@ -872,6 +872,7 @@ test('chaque demande d’écriture forgée pendant le provisoire est refusée sa
     catalogue: async () => catalogue,
     publiees: async () => new Map(),
     creer: async () => { effets.creations += 1; return { refus: null, collections: [], etats: {}, echecs: [], divergentes: [], creees: 0, remplacees: 0, gardees: 0, sautees: 0, journal: true }; },
+    renommer: async () => ({ ecrites: [], sautees: [] }),
     fichier: () => ({ nom: 'Composants', cle: 'abc' }),
     identifiant: () => 'prep-2',
     maintenant: () => '2026-10-23T10:00:00.000Z',

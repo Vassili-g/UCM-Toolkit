@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { preparerLesTokens, type CatalogueDeReference, type LayerLu, type ReleveDeComposant } from '../src/controles/index.js';
+import { tokenVautPourLeLayer, type TokenDuComposant } from '../src/controles/nommage.js';
 
 type EntreeDeVariable = { nom: string; collection: 'theme' | 'layout' | 'components'; type?: 'COLOR' | 'FLOAT'; valeur?: number; alias?: string };
 
@@ -332,4 +333,83 @@ test('la Préparation lit le type : un texte nommé Frame 12 ne reçoit pas de q
   composant.variants.forEach((variant) => { variant.layers[1].nom = 'Frame 12'; });
   const resultat = preparerLesTokens(composant, catalogue(...complet('soft')), reponses);
   assert.deepEqual(resultat.questions.filter(({ id }) => id.startsWith('nom:')), []);
+});
+
+// P37, lot 3c : la réponse à une question de nom renomme le calque, pour que le token et le calque portent le même élément.
+const deuxVariants = (nom = 'Frame 12'): ReleveDeComposant => {
+  const composant = alert({ palettes: ['danger', 'success'] });
+  composant.variants.forEach((variant) => { variant.layers[0].nom = nom; });
+  return composant;
+};
+const catalogueDeDeux = () => catalogue(...theme('soft'), ...themeDuStatut('success', 'soft'), ...sizing(['2', 8]));
+
+test('une réponse de nom renomme, en une correction, le calque de chaque variant que la question couvre', () => {
+  const sans = preparerLesTokens(deuxVariants(), catalogueDeDeux(), reponses);
+  assert.deepEqual(sans.renommages, []);
+  const repondu = preparerLesTokens(deuxVariants(), catalogueDeDeux(), { ...reponses, 'nom:Frame 12': '  badge ' });
+  assert.deepEqual(repondu.nomsRefuses, []);
+  assert.equal(repondu.renommages?.length, 1);
+  const [correction] = repondu.renommages!;
+  assert.equal(correction.sorte, 'nom-de-calque');
+  assert.deepEqual(correction.cible, { layer: 'danger:f', layers: ['danger:f', 'success:f'] });
+  assert.equal(correction.avant, 'Frame 12');
+  assert.deepEqual(correction.apres, { nom: 'badge' });
+  assert.equal(correction.aRelire.avant, 'Frame 12');
+});
+
+test('un nom ambigu se renomme calque par calque, un nom déjà celui du calque n’écrit rien', () => {
+  const composant = alert({ palettes: ['danger'] });
+  composant.variants[0].layers.push(layer('danger:b1', 'badge', 'FRAME', { peintures: fond() }), layer('danger:b2', 'badge', 'FRAME', { peintures: fond() }));
+  const ids = ['nom:badge:danger:danger:b1', 'nom:badge:danger:danger:b2'];
+  const resultat = preparerLesTokens(composant, catalogue(...complet('soft')), { ...reponses, [ids[0]]: 'badge', [ids[1]]: 'pastille' });
+  assert.deepEqual(resultat.renommages?.map(({ cible, apres }) => [cible.layers, apres.nom]), [[['danger:b2'], 'pastille']]);
+});
+
+test('une saisie vide, avec une barre ou au nom par défaut est refusée : la question reste ouverte et rien ne se renomme', () => {
+  const refus = (saisie: string) => preparerLesTokens(deuxVariants(), catalogueDeDeux(), { ...reponses, 'nom:Frame 12': saisie });
+  for (const [saisie, raison] of [['   ', 'vide'], ['a/b', 'barre-oblique'], ['Frame 3', 'nom-par-defaut']] as const) {
+    const plan = refus(saisie);
+    assert.deepEqual(plan.nomsRefuses, [{ question: 'nom:Frame 12', raison }], saisie);
+    assert.deepEqual(plan.renommages, [], saisie);
+    assert.deepEqual(plan.questions.map(({ id }) => id), ['nom:Frame 12'], saisie);
+    assert.ok(plan.variables.some(({ attend }) => attend.includes('nom:Frame 12')), saisie);
+  }
+});
+
+test('un nom que porte déjà un frère du même parent est refusé', () => {
+  const composant = deuxVariants();
+  composant.variants.forEach((variant) => variant.layers.push(layer(`${variant.id}:s`, 'Badge', 'FRAME')));
+  const plan = preparerLesTokens(composant, catalogueDeDeux(), { ...reponses, 'nom:Frame 12': 'badge' });
+  assert.deepEqual(plan.nomsRefuses, [{ question: 'nom:Frame 12', raison: 'frere' }]);
+  assert.deepEqual(plan.renommages, []);
+});
+
+test('deux questions qui prennent le même nom dans un variant : la seconde est refusée', () => {
+  const composant = alert({ palettes: ['danger'] });
+  composant.variants[0].layers.push(layer('danger:b1', 'Frame 7', 'FRAME', { peintures: fond() }));
+  const plan = preparerLesTokens(composant, catalogue(...complet('soft')), { ...reponses, 'nom:Frame 7': 'badge' });
+  assert.deepEqual(plan.renommages?.map(({ cible }) => cible.layers), [['danger:b1']]);
+  assert.deepEqual(plan.nomsRefuses, []);
+  composant.variants[0].layers[0].nom = 'Frame 12';
+  const deux = preparerLesTokens(composant, catalogue(...complet('soft')), { ...reponses, 'nom:Frame 7': 'badge', 'nom:Frame 12': 'badge' });
+  assert.deepEqual(deux.nomsRefuses, [{ question: 'nom:Frame 7', raison: 'frere' }]);
+  assert.equal(deux.renommages?.length, 1);
+});
+
+test('le token créé porte l’élément choisi et le calque renommé le porte aussi : C25 et C66 gardent le candidat', () => {
+  const composant = alert({ nomDuFond: 'Frame 12' });
+  const plan = preparerLesTokens(composant, catalogue(...complet('soft')), { ...reponses, 'nom:Frame 12': 'container' });
+  assert.equal(plan.questions.length, 0);
+  assert.equal(plan.variables[0].nom, 'components/alert/color/container/danger/soft/background');
+  const token = { lecture: [{ role: 'element', segment: 'container' }], segments: [] } as unknown as TokenDuComposant;
+  const calque = composant.variants[0].layers[0];
+  // Avant l'écriture : le calque garde son nom par défaut, le candidat est écarté.
+  assert.equal(tokenVautPourLeLayer(token, {}, { valeurs: {} }, calque.nom), false);
+  // Après : la correction donne au calque le nom du token.
+  const [renommage] = plan.renommages!;
+  assert.deepEqual(renommage.cible.layers, [calque.id]);
+  assert.equal(tokenVautPourLeLayer(token, {}, { valeurs: {} }, renommage.apres.nom), true);
+  // Le nom d'un autre élément n'est plus un candidat du calque renommé.
+  const autre = { lecture: [{ role: 'element', segment: 'badge' }], segments: [] } as unknown as TokenDuComposant;
+  assert.equal(tokenVautPourLeLayer(autre, {}, { valeurs: {} }, renommage.apres.nom), false);
 });

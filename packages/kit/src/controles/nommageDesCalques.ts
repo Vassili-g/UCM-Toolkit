@@ -11,7 +11,7 @@
  * pour l'hôte ; les tokens d'une pièce ne se lisent pas ici. C90 : le nom de la propriété sans son suffixe `#…` ; une propriété
  * qui pilote plusieurs textes d'un variant, ou un frère déjà nommé ainsi, donne une question. C91 : jamais de candidat. Un nom que
  * deux frères d'un variant recevraient ne se propose à aucun. Un calque qu'une règle `@icons` cite ne reçoit rien, et `faits.reglesIcones`
- * le dit : le relevé ne porte pas ces règles, l'appelant passe leurs noms (`nomsDesIcones`).
+ * le dit : le relevé ne porte pas ces règles, l'appelant passe leurs noms (`nomsDesIcones`). Une pièce interne analysée seule ne rend aucun de ces constats.
  *
  * C90 (`verifier`) : un texte propre dont `autoRename` est lu vrai et que pilote une propriété (`references.characters`) : Figma
  * renomme le calque d'après le contenu, donc la clé publiée change avec le texte. Un champ absent veut dire « non lu » ; l'égalité
@@ -24,7 +24,7 @@ import { estUnTraceDeDessin, estUnVariantDeDessin, nomParDefautDeFigma } from '.
 import { formeReconnue } from '../referentiel/reconnaissance.js';
 import type { CatalogueDeReference } from './catalogue.js';
 import type { CibleDeSaisie, Constat, Correction } from './constat.js';
-import { constatDuComposant, tokensDuComposant, type TokenDuComposant } from './nommage.js';
+import { constatDuComposant, estUnePieceInterne, tokensDuComposant, type TokenDuComposant } from './nommage.js';
 import { calquesPropresDuReleve, liaisonsPropres, type LayerLu, type ReleveDeComposant } from './releve.js';
 
 const CHAMPS_DE_REFERENCE = ['characters', 'visible', 'mainComponent'] as const;
@@ -148,6 +148,8 @@ function segmentDElementCommun(layer: LayerLu, parCle: ReadonlyMap<string, Token
 const nomDeLaPropriete = (reference: string): string => reference.replace(/#[^#]*$/, '');
 
 export function controlerLeNommageDesCalques(releve: ReleveDeComposant, options: OptionsDuNommageDesCalques = {}): Constat[] {
+  // Une pièce interne analysée seule ne rend que C85 : ses calques se jugent dans l'hôte qui la pose (D22).
+  if (estUnePieceInterne(releve)) return [];
   const constats: Constat[] = [];
   const iconesCitees = new Set(options.nomsDesIcones ?? []);
   const parCle = options.catalogue ? new Map(tokensDuComposant(releve, options.catalogue).map((token) => [token.variable.cle, token])) : undefined;

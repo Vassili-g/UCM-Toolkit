@@ -38,6 +38,7 @@ function banc(options: { declaration?: boolean; catalogue?: CatalogueDeReference
     catalogue: async () => (options.catalogue === undefined ? catalogue() : options.catalogue),
     publiees: async () => (options.publiees === undefined ? new Map([[FOND, 'cle-1']]) : options.publiees),
     creer: async (preparation, opts) => { appels.push(preparation); return (options.creer ?? (async () => resultat()))(preparation, opts); },
+    renommer: async () => ({ ecrites: [], sautees: [] }),
     fichier: () => ({ nom: 'Composants', cle: 'abc' }),
     identifiant: () => `prep-${++rang}`,
     maintenant: () => '2026-10-23T10:00:00.000Z',

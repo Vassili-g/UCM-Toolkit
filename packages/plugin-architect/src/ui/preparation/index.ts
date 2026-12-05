@@ -1,7 +1,7 @@
 import type { CollectionEnDouble, PreparationDesTokens, Question } from '@ucm-kit/core/controles';
 import { creerAlerte } from 'ucm-plugin-socle/src/ui/Alerte';
 import { createButton } from 'ucm-plugin-socle/src/ui/Button';
-import type { ApercusDePreparation, MessageDePreparation, PreparationVue } from '../../messages/preparation';
+import type { ApercusDePreparation, MessageDePreparation, PreparationVue, RenommagesDePreparation } from '../../messages/preparation';
 import { deLAnalyseCourante } from '../composant/analyse';
 import type { Etat } from '../etat';
 import { TEXTES } from '../textes';
@@ -88,6 +88,8 @@ export function monterPreparation(etat: Etat): Preparation {
   let apercus: ApercusDePreparation = {};
   let mesures: Readonly<Record<string, number>> = {};
   let rangee: PreparationVue | null = null;
+  /** Ce que le dernier rangement a écrit sur les calques ; absent quand aucune réponse de nom n'en demandait. */
+  let renommages: RenommagesDePreparation | null = null;
   let refus: string | null = null;
   let reponses: Record<string, string> = {};
   let enCours = false;
@@ -196,6 +198,11 @@ export function monterPreparation(etat: Etat): Preparation {
           } });
           champ.addEventListener('keydown', (evenement) => { if (evenement.key === 'Enter') retenir.click(); });
           rangeeDeSaisie.append(champ, retenir); bloc.append(rangeeDeSaisie);
+          const refusee = plan.nomsRefuses?.find((nom) => nom.question === question.id);
+          if (refusee) {
+            const alerte = creerAlerte('corriger', { texte: refusee.raison === 'frere' ? T.preparationNomFrere : TEXTES.questionsDuComposant.refusDeNom[refusee.raison] });
+            alerte.dataset.preparationNomRefuse = refusee.raison; bloc.append(alerte);
+          }
         }
         for (const candidat of question.candidats) {
           const choix = document.createElement('label'); choix.className = 'prep-option option-prep';
@@ -317,6 +324,10 @@ export function monterPreparation(etat: Etat): Preparation {
       const abandonner = bouton(T.preparationAbandonner, () => versSandbox({ type: 'abandonner-preparation', preparation: rangee!.id }), 'prep-abandonner'); abandonner.className = 'btn-texte prep-abandonner';
       const resume = creerAlerte('tenu', { titre: T.preparationPreparees(total, nomRangee), texte: T.preparationAutreFichier, meta: T.preparationResumeRangee, actions: [copier, abandonner] });
       panneau.append(resume);
+      if (renommages && renommages.sautes.length > 0) {
+        const sautes = creerAlerte('verifier', { texte: T.preparationRenommesSautes(renommages.sautes.length) });
+        sautes.dataset.preparationRenommagesSautes = 'oui'; panneau.append(sautes);
+      }
       voile.hidden = true;
       preparer.hidden = true;
       return;
@@ -334,14 +345,14 @@ export function monterPreparation(etat: Etat): Preparation {
       const boiteDuPanneau = document.querySelector('.arch-laterale')?.getBoundingClientRect();
       feuille.style.left = `${Math.max(12, (boiteDuPanneau?.left ?? 0) + 12)}px`;
       voile.dataset.ouverte = 'oui'; voile.hidden = false; panneau.hidden = true;
-      plan = null; apercus = {}; mesures = {}; rangee = null; refus = null; reponses = {}; modeColle = false; enCours = false;
+      plan = null; apercus = {}; mesures = {}; rangee = null; renommages = null; refus = null; reponses = {}; modeColle = false; enCours = false;
       versSandbox({ type: 'lire-preparations' });
       demander();
     },
     ouvrirPourColler() {
       panneau.classList.remove('prep-rangee', 'prep-sans-cibles', 'prep-autre', 'prep-liaisons');
       voile.hidden = true; voile.dataset.ouverte = 'oui';
-      plan = null; apercus = {}; mesures = {}; rangee = null; refus = null; reponses = {}; modeColle = true; enCours = false;
+      plan = null; apercus = {}; mesures = {}; rangee = null; renommages = null; refus = null; reponses = {}; modeColle = true; enCours = false;
       rendre();
     },
     retirerLesLiaisons() {
@@ -364,7 +375,7 @@ export function monterPreparation(etat: Etat): Preparation {
           }));
         } else rendre();
       } else if (message.type === 'preparations') {
-        rangee = message.preparations.find((item) => item.id === message.nouvelle) ?? message.preparations[0] ?? null; enCours = false; rendre();
+        rangee = message.preparations.find((item) => item.id === message.nouvelle) ?? message.preparations[0] ?? null; renommages = message.renommages ?? null; enCours = false; rendre();
       } else if (message.type === 'preparation-texte') {
         void copierTexte(message.texte).then((issue) => {
           if (issue === 'refusee') {
