@@ -633,6 +633,7 @@ mêmes C87 ; avec plusieurs, le designer choisit l'hôte, et le panneau le nomme
 en tête. Sans hôte, ou si la recherche s'arrête avant la fin (borne de 1 000
 instances, annulation, lecture refusée), le panneau le dit et la pièce ne reçoit
 aucun C87.
+La recherche a trois limites de lecture, que le panneau n'avale jamais : une instance sous un calque masqué n'est pas lue (`figma.skipInvisibleInstanceChildren`), donc une occurrence masquée peut manquer ; deux pièces qui se posent l'une l'autre sont ignorées au cycle ; une instance posée sur une page, sans composant ancêtre, ne désigne aucun hôte. Une recherche complète sans hôte est « aucun » ; une recherche arrêtée est « incomplète », jamais « aucun ». Sans hôte établi, la pièce garde les contrôles qui jugent son dessin (C30, C34, C51, C52, C67, `pas-une-instance` et `autre-composant` de C66, C49 d'un texte sous 12 px) et perd ceux qui exigent les tokens de son propriétaire : le contraste, C66 de couleur, C87 sur une sous-pièce, C88 et C92.
 Avec un hôte établi, le contraste (C49, C50) se mesure sur toutes les variantes de la pièce, y compris celles que l'hôte ne pose jamais.
 Pour chaque variante, une vue reçoit les couleurs du maître ; une occurrence qui peut la montrer y pose ce qu'elle repeint à la place du
 gris d'aperçu, et deux occurrences qui repeignent autrement donnent deux mesures, dont la pire se rend (`faits.occurrence` nomme l'instance).

@@ -163,7 +163,8 @@ Aucun champ nouveau. D2 décide quelles valeurs entrent dans les champs existant
 |---|---|---|
 | lié à un token du composant hôte | réelle | `pieces.<P>.variants[].tokens` ou `.strokes`, placée par la vue de la variante |
 | non lié à un token du composant, remplacé par chaque occurrence qui peut montrer la variante, au moins une occurrence la montrant | aperçu | nulle part, sans message |
-| tout autre cas | anomalie | publiée comme une couleur réelle ; le constat relève d'Architect seul, sans diagnostic de perte |
+| tout autre cas, pour une couleur liée | anomalie | publiée comme une couleur réelle ; le constat relève d'Architect seul, sans diagnostic de perte |
+| peinture libre (sans variable) | réelle, d'aperçu ou anomalie, par le même verdict | nulle part ; l'anomalie reçoit C87 d'origine `en-dur` dans Architect, et l'Exporter garde son diagnostic de couleur non transmise (P41, Q1) |
 
 Le jugement porte sur l'emplacement (chemin du calque dans la pièce, champ, indice de la peinture), sur toutes les variantes du set (F14, F15). Une occurrence peut montrer une variante quand elle la cite, ou quand elle l'atteint par l'axe d'états de la pièce ou par un axe exposé (§2.12, étape 6). Elle remplace l’emplacement quand sa propre feuille y peint une autre valeur, et la convention d’UCM étend cette valeur imposée à toutes les variantes que l’occurrence atteint (§2.12, étape 5). Une occurrence qui atteint la variante sans peindre l’emplacement laisse voir la couleur du maître : l’emplacement n’est pas d’aperçu, et la variante publie sa couleur (A21). « Token du composant » a une seule définition dans le kit (F13). Dans un fichier libre sans dossier désigné, seul le remplacement compte : un emplacement remplacé partout est d'aperçu, les autres se publient comme en 14.0 (F17).
 

@@ -963,15 +963,6 @@
     "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
-    "empreinte": "0947917a7851",
-    "fichiers": [
-      "packages/plugin-architect/tests/chasseComposants.test.ts",
-      "packages/plugin-architect/tests/generateur/analyserDocument.ts"
-    ],
-    "lignes": 7,
-    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
-  },
-  {
     "empreinte": "7f15c3d73af1",
     "fichiers": [
       "packages/plugin-architect/tests/controlesDeStructureBranches.test.ts",
