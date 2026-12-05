@@ -61,6 +61,16 @@ export interface HoteDeLaPiece {
 
 export type RaisonDIncomplet = 'borne' | 'annulation' | 'lecture';
 
+/**
+ * Ce que la recherche a lu : de quoi suivre, dans le journal des changements, ce dont le verdict dépend (P41, lot 3.3). Les nœuds sont les
+ * hôtes trouvés, les pièces intermédiaires et les instances qui posent la pièce ; une page est `null` quand la remontée n'atteint aucune page.
+ * Une instance créée plus tard ne se voit pas dans ce suivi : la recherche, relancée à chaque demande, la trouve.
+ */
+export interface LecturesDeLaRecherche {
+  readonly noeuds: readonly string[];
+  readonly pages: ReadonlyArray<string | null>;
+}
+
 export interface HotesDeLaPiece {
   readonly statut: 'unique' | 'plusieurs' | 'aucun' | 'incomplet';
   /** Les hôtes trouvés ; sur `incomplet`, ceux que la recherche a atteints avant de s'arrêter. */
@@ -73,6 +83,8 @@ export interface HotesDeLaPiece {
   /** Le port ignore les instances sous un calque masqué : une occurrence masquée peut manquer. */
   readonly instancesMasqueesIgnorees: boolean;
   readonly instancesLues: number;
+  /** Les nœuds et les pages que la recherche a lus, y compris ceux atteints avant un arrêt. */
+  readonly lues: LecturesDeLaRecherche;
 }
 
 class Arret extends Error {
@@ -105,6 +117,8 @@ export async function hotesDeLaPiece(piece: NoeudHote, port: PortDesHotes, optio
   const ancetres = new Map<string, NoeudHote | null>();
   let lues = 0;
   let cycle = false;
+  const noeudsLus = new Set<string>();
+  const pagesLues = new Set<string | null>();
 
   const coder = (noeud: NoeudHote): NoeudHote => {
     if (noeud.type !== 'COMPONENT') return noeud;
@@ -135,6 +149,17 @@ export async function hotesDeLaPiece(piece: NoeudHote, port: PortDesHotes, optio
     return resultat;
   }
 
+  /** La page qui contient `noeud`, `null` quand la remontée n'en atteint aucune. */
+  const pageDe = (noeud: NoeudHote): string | null => {
+    for (let n: NoeudHote | null = noeud, i = 0; n && i < 1000; n = port.parentDe(n), i++) if (n.type === 'PAGE') return n.id;
+    return null;
+  };
+  const lire = (noeud: NoeudHote): void => {
+    if (noeudsLus.has(noeud.id)) return;
+    noeudsLus.add(noeud.id);
+    pagesLues.add(pageDe(noeud));
+  };
+
   const masquee = (instance: NoeudHote): boolean => {
     for (let n: NoeudHote | null = instance; n; n = port.parentDe(n)) if (n.visible === false) return true;
     return false;
@@ -159,11 +184,14 @@ export async function hotesDeLaPiece(piece: NoeudHote, port: PortDesHotes, optio
           if (estUnePiece(ancetre)) {
             if (dejaVues.has(ancetre.id)) { cycle = true; continue; }
             dejaVues.add(ancetre.id);
+            lire(ancetre);
             file.push({ piece: ancetre, chemin: [...chemin, ancetre.name] });
             continue;
           }
           const hote = hotes.get(ancetre.id) ?? { id: ancetre.id, nom: ancetre.name, occurrences: [] };
           hotes.set(ancetre.id, hote);
+          lire(ancetre);
+          lire(instance);
           hote.occurrences.push({ instance: instance.id, variante: variante.name, chemin, masquee: masquee(instance) });
         }
       }
@@ -172,15 +200,16 @@ export async function hotesDeLaPiece(piece: NoeudHote, port: PortDesHotes, optio
 
   const trouves = (): HoteDeLaPiece[] => [...hotes.values()];
   const base = { cycle, instancesMasqueesIgnorees: port.instancesMasqueesIgnorees === true };
+  const lecturesFaites = (): LecturesDeLaRecherche => ({ noeuds: [...noeudsLus], pages: [...pagesLues] });
   try {
     await chercher();
   } catch (erreur) {
     const arret = erreur instanceof Arret ? erreur : new Arret('lecture', erreur instanceof Error ? erreur.message : String(erreur));
-    return { ...base, cycle, statut: 'incomplet', hotes: trouves(), raison: arret.raison, ...(arret.raison === 'lecture' ? { erreur: arret.message } : {}), instancesLues: lues };
+    return { ...base, cycle, statut: 'incomplet', hotes: trouves(), raison: arret.raison, ...(arret.raison === 'lecture' ? { erreur: arret.message } : {}), instancesLues: lues, lues: lecturesFaites() };
   }
   const liste = trouves();
   const statut = liste.length === 0 ? 'aucun' : liste.length === 1 ? 'unique' : 'plusieurs';
-  return { ...base, cycle, statut, hotes: liste, instancesLues: lues };
+  return { ...base, cycle, statut, hotes: liste, instancesLues: lues, lues: lecturesFaites() };
 }
 
 /** Ce que la recherche lit d'un nœud de Figma : les champs de `NoeudHote`, ses parents et ses deux lectures asynchrones. */

@@ -210,3 +210,28 @@ test('une pièce donnée en composant autonome se lit comme un jeu à une varian
   const r = await hotesDeLaPiece(seule, port(tout(page)));
   assert.equal(r.statut, 'unique');
 });
+
+test('P41 3.3 : la recherche rend les nœuds et les pages qu’elle a lus', async () => {
+  const { page, pastille } = decor();
+  const autrePage = noeud('PAGE', 'Autre');
+  const enveloppe = noeud('COMPONENT', '.enveloppePastille', autrePage);
+  poser(pastille.children![0], enveloppe);
+  const groupe = noeud('COMPONENT', 'Groupe', page);
+  const hotePose = poser(enveloppe, noeud('FRAME', 'ligne', groupe));
+  const r = await hotesDeLaPiece(pastille, port([...tout(page), ...tout(autrePage)]));
+  assert.deepEqual([...r.lues.noeuds].sort(), [enveloppe.id, groupe.id, hotePose.id].sort(), 'l’hôte, la pièce intermédiaire et l’instance qui pose l’hôte');
+  assert.deepEqual([...r.lues.pages].sort(), [autrePage.id, page.id].sort());
+});
+
+test('P41 3.3 : une recherche arrêtée garde ce qu’elle a lu avant l’arrêt, et une page inconnue reste `null`', async () => {
+  const hors = noeud('COMPONENT_SET', '.Pastille');
+  noeud('COMPONENT', 'Size=sm', hors);
+  const groupe = noeud('COMPONENT', 'Groupe');
+  poser(hors.children![0], groupe);
+  const r = await hotesDeLaPiece(hors, port([hors, ...hors.children!, groupe, ...(groupe.children ?? [])]));
+  assert.equal(r.statut, 'unique');
+  assert.deepEqual(r.lues.pages, [null]);
+  const refusee = await hotesDeLaPiece(hors, port([hors], { refuse: true }));
+  assert.equal(refusee.statut, 'incomplet');
+  assert.deepEqual(refusee.lues.noeuds, []);
+});

@@ -101,7 +101,7 @@ interface AnalyseCourante {
   /** Les sujets que la sélection peut désigner sans périmer l'analyse : le jeu et ses variants. */
   readonly admis: ReadonlySet<string>;
   /** Ce que la surveillance couvre : les trous de lecture du jeu et les pages non écoutées. */
-  readonly couverture: Couverture;
+  couverture: Couverture;
   /** Le curseur du journal à l'ouverture de l'écoute de la demande : `depuis(curseur)` rend ce qui a changé depuis. */
   readonly curseur: number;
   /** Le parent de chaque sommet de l'inventaire, tel que la topologie l'a lu : de quoi situer une suppression ou un déplacement. */
@@ -113,6 +113,11 @@ interface AnalyseCourante {
    * sujet. Connus après la lecture des dépendances (`suivreLesMaitres`), vides avant.
    */
   maitres: ReadonlySet<string>;
+  /**
+   * Les nœuds que la recherche d'hôtes d'une pièce a lus (hôtes, pièces intermédiaires, instances qui posent la pièce) : ils entrent dans
+   * `maitres`, qu'une relecture des dépendances ne doit pas écraser (`suivreLesHotes`, P41 lot 3.3).
+   */
+  hotes: ReadonlySet<string>;
   /** Les corrections des constats rendus, par identifiant : l'écriture n'écrit que celles-là. */
   corrections: ReadonlyMap<string, Correction>;
   /** Tous les constats de l'analyse, ignorés compris, par identifiant : Ignorer et les questions les retrouvent ici. */
@@ -692,7 +697,7 @@ export function commencerUneAnalyse(sujet: string, noeuds: Iterable<string>, con
   const nonEcoutees = contexte.surveillerLeDocument(page) ?? [];
   const pages = new Set<string>();
   for (const candidate of [page, contexte.figma.currentPage]) if (typeof candidate?.id === 'string') pages.add(candidate.id);
-  courante = { identite, noeuds: tous, admis: admis ? new Set(admis) : tous, couverture: avecLesPagesNonEcoutees(couverture, nonEcoutees), curseur, parents, pages, maitres: new Set(), corrections: new Map(), constats: new Map(), releve: null, catalogue: null, finalisee: false, perimee: false, silencieuse: false };
+  courante = { identite, noeuds: tous, admis: admis ? new Set(admis) : tous, couverture: avecLesPagesNonEcoutees(couverture, nonEcoutees), curseur, parents, pages, maitres: new Set(), hotes: new Set(), corrections: new Map(), constats: new Map(), releve: null, catalogue: null, finalisee: false, perimee: false, silencieuse: false };
   return identite;
 }
 
@@ -914,11 +919,30 @@ function jugerLesNoeuds(changements: readonly ChangementRecu[], contexte: Contex
  */
 function suivreLesMaitres(identite: IdentiteDAnalyse, noeuds: ReadonlySet<string>, contexte: Contexte): void {
   if (!courante || !memeIdentite(courante.identite, identite) || noeuds.size === 0) return;
-  courante.maitres = noeuds;
-  if (courante.perimee || !journal) return;
+  courante.maitres = new Set([...noeuds, ...courante.hotes]);
+  rejugerLeJournal(contexte);
+}
+
+/** Les changements déjà au journal depuis le curseur de l'analyse courante se rejugent contre ce qu'elle suit désormais. */
+function rejugerLeJournal(contexte: Contexte): void {
+  if (!courante || courante.perimee || !journal) return;
   const { curseur, admis, parents, pages, couverture, maitres } = courante;
   const raisons = raisonsDInvalidation({ curseur, noeuds: courante.noeuds, admis, parents, pages, couverture, maitres }, curseur, journal);
   if (raisons.includes('sujet-touche') || raisons.includes('portee-inconnue')) perimer('document', contexte);
+}
+
+/**
+ * La recherche d'hôtes d'une pièce a lu ces nœuds et ces pages (P41, lot 3.3) : le verdict de l'analyse dépend de leurs repeints. Les
+ * nœuds se suivent comme des maîtres locaux, avec leurs descendants. Une page que l'écoute de l'analyse ne couvre pas, ou qu'aucune
+ * remontée ne situe, est un trou de couverture : l'entrée est à relire et ne se reprend jamais sur la foi du journal.
+ */
+function suivreLesHotes(identite: IdentiteDAnalyse, lues: { readonly noeuds: readonly string[]; readonly pages: ReadonlyArray<string | null> }, contexte: Contexte): void {
+  if (!courante || !memeIdentite(courante.identite, identite)) return;
+  courante.hotes = new Set(lues.noeuds);
+  courante.maitres = new Set([...courante.maitres, ...courante.hotes]);
+  const nonEcoutees = [...new Set(lues.pages.map((page) => page ?? 'page-inconnue'))].filter((page) => !courante?.pages.has(page));
+  if (nonEcoutees.length > 0) courante.couverture = avecLesPagesNonEcoutees(courante.couverture, nonEcoutees);
+  rejugerLeJournal(contexte);
 }
 
 /** Périme l'analyse courante pour un changement de style : elle ne sait pas quels styles elle a lus. */
@@ -1994,6 +2018,7 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
     if (!lire) return null;
     const masquees = contexteDeLAnalyse.figma.skipInvisibleInstanceChildren === true;
     const trouves = await attendrePourLaMesure(() => lire(sujetAnalyse, contexteDeLAnalyse, jetonDeLAnalyse).catch((erreur: unknown) => rechercheRefusee(erreur, masquees)), 'attente', 'hotes');
+    if (identite) suivreLesHotes(identite, trouves.lues, contexteDeLAnalyse);
     const choix = demande.hote ?? hotesChoisis.get(sujetAnalyse.cle);
     const retenus = etablirLeContexte(trouves, choix, architectureUcm);
     if (retenus.resume.statut === 'choisi' && choix !== undefined) hotesChoisis.set(sujetAnalyse.cle, choix);

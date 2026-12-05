@@ -50,5 +50,5 @@ export function etablirLeContexte(trouves: HotesDeLaPiece, choisi: string | unde
 
 /** Une recherche dont la lecture a levé : jamais « aucun hôte ». */
 export function rechercheRefusee(erreur: unknown, instancesMasqueesIgnorees: boolean): HotesDeLaPiece {
-  return { statut: 'incomplet', hotes: [], raison: 'lecture', erreur: erreur instanceof Error ? erreur.message : String(erreur), cycle: false, instancesMasqueesIgnorees, instancesLues: 0 };
+  return { statut: 'incomplet', hotes: [], raison: 'lecture', erreur: erreur instanceof Error ? erreur.message : String(erreur), cycle: false, instancesMasqueesIgnorees, instancesLues: 0, lues: { noeuds: [], pages: [] } };
 }
