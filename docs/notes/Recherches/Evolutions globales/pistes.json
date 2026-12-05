@@ -1999,6 +1999,37 @@
         "prio": 0,
         "raison": "À corriger avant P22 : le mainteneur veut des constats d'UCM Architect justes avant de reprendre les pièces internes."
       }
+    },
+    {
+      "id": "P42",
+      "titre": "UCM Architect et les autres plugins UCM mentionnent dans leurs constats une variante, un composant, un layer et un token avec un même langage visuel, porté par le kit",
+      "titreCourt": "Langage visuel des mentions",
+      "sujet": "Plugin Architect",
+      "recherche": "docs/notes/Recherches/Langage visuel des mentions/RECHERCHE-LANGAGE-VISUEL-DES-MENTIONS.md",
+      "resume": "Ce qu'il fait : une carte de constat ou de correction cite une variante comme « la variante Primary, Contained, Default du Button », un layer avec le composant qui le porte (« Vector » d'Icon), et un token, chacun avec une forme visuelle reconnaissable et la même dans tous les plugins. Où : les formes et leur rendu dans le kit, lus par Architect, Palettes et l'Exporter. Pourquoi : la ligne « 1 variant » suivie d'étiquettes Primary, Contained, Default ne se lit pas comme une variante, et un layer « Vector » cité sans son composant n'a pas de contexte.",
+      "importance": "haute",
+      "raisonImportance": "Le designer ne comprend pas à quoi se rapporte une carte, donc il n'ose pas l'appliquer.",
+      "prio": 2,
+      "dependances": [],
+      "complexite": "m",
+      "raisonComplexite": "Chaque carte de chaque plugin construit aujourd'hui sa mention à la main ; une forme commune demande un modèle de mention dans le kit et la reprise de tous les générateurs de texte.",
+      "coutHumain": "Choisir une proposition dans la maquette, puis valider les cartes reprises.",
+      "porteur": "mainteneur",
+      "promesse": "R",
+      "points": [
+        {
+          "chemin": "docs/notes/Recherches/ (dossier de la piste)",
+          "action": "créer",
+          "quoi": "Maquette des propositions sur la galerie réelle, puis plan."
+        }
+      ],
+      "criteresDeFin": [
+        "Chaque carte qui cite une variante la nomme avec le composant et les valeurs de ses axes, dans la forme commune.",
+        "Chaque layer cité nomme le composant qui le porte quand ce n’est pas le composant analysé."
+      ],
+      "risques": [
+        "Une forme trop chargée alourdit des cartes déjà longues."
+      ]
     }
   ]
 }

@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="fr" class="figma-dark">
+<head>
+<meta charset="utf-8">
+<title>P42, langage visuel des mentions : propositions</title>
+<!-- Feuilles réelles d'UCM Architect, dans l'ordre de scripts/build-ui.cjs. La maquette ne redéfinit aucune de leurs classes : ses ajouts sont préfixés « mention » et « m- ». -->
+<link rel="stylesheet" href="../../../../packages/plugin-architect/src/ui/roles.css">
+<link rel="stylesheet" href="../../../../packages/plugin-socle/src/ui/socle.css">
+<link rel="stylesheet" href="../../../../packages/plugin-socle/src/ui/langage.css">
+<link rel="stylesheet" href="../../../../packages/plugin-architect/src/ui/styles/commun.css">
+<link rel="stylesheet" href="../../../../packages/plugin-architect/src/ui/styles/structure.css">
+<link rel="stylesheet" href="../../../../packages/plugin-architect/src/ui/styles/composant.css">
+<link rel="stylesheet" href="../../../../packages/plugin-architect/src/ui/styles/corrections.css">
+<link rel="stylesheet" href="../../../../packages/plugin-architect/src/ui/styles/ignores.css">
+<style>
+  /* Mise en page de la maquette (hors plugin). La fenêtre d'Architect ne défile pas (commun.css) ; la page de la maquette défile. */
+  html { overflow: auto !important; height: auto !important; }
+  body.m-page { overflow: visible !important; height: auto !important; }
+  body.m-page { margin: 0; padding: 32px 40px 80px; background: #161616; color: var(--texte, #eee); font: 12px/1.45 Inter, system-ui, sans-serif; }
+  .m-page h1 { font-size: 20px; margin: 0 0 6px; }
+  .m-page h2 { font-size: 15px; margin: 40px 0 4px; border-top: 1px solid #333; padding-top: 24px; }
+  .m-page h3 { font-size: 12px; margin: 18px 0 6px; color: var(--texte-second, #aaa); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  .m-intro { max-width: 760px; color: var(--texte-second, #bbb); }
+  .m-rangee { display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-start; }
+  .m-cadre { width: 520px; background: var(--fond, #2c2c2c); border-radius: 8px; padding: 10px; box-shadow: 0 0 0 1px #3a3a3a; display: flex; flex-direction: column; gap: 8px; }
+  .m-legende { width: 340px; color: var(--texte-second, #bbb); }
+  .m-legende ol { margin: 4px 0 0; padding-left: 20px; }
+  .m-legende li { margin-bottom: 6px; }
+  .m-repere { outline: 1px dashed #f5a35c; outline-offset: 2px; position: relative; }
+  .m-num { display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; background: #f5a35c; color: #1a1a1a; font-size: 10px; font-weight: 700; margin-left: 4px; vertical-align: middle; }
+  .m-encadre { max-width: 760px; background: #202020; border-left: 3px solid var(--ton-info, #7cb7ff); padding: 10px 14px; margin: 14px 0; border-radius: 4px; }
+  .m-encadre code, .m-page td code { font-family: var(--police-chemin, monospace); font-size: 11px; }
+  .m-page table { border-collapse: collapse; max-width: 900px; margin-top: 8px; }
+  .m-page th, .m-page td { border: 1px solid #3a3a3a; padding: 6px 10px; text-align: left; vertical-align: top; }
+  .m-page th { background: #222; }
+  .m-reco { color: var(--ton-tenu, #7fdc9c); font-weight: 600; }
+
+  /* ===== Proposition des formes de mention (à porter dans langage.css si retenues) ===== */
+  .mention { display: inline-flex; align-items: center; gap: 0; vertical-align: baseline; border-radius: 4px; font-size: 11px; line-height: 18px; white-space: nowrap; max-width: 100%; }
+  .mention > * { padding: 0 6px; }
+  .mention > * + * { border-left: 1px solid color-mix(in srgb, currentColor 25%, transparent); }
+  .mention-icone { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+  .mention-icone svg { width: 11px; height: 11px; flex: none; }
+  .mention-valeur { font-family: var(--police-chemin, monospace); font-weight: 600; }
+  .mention-propriete { opacity: .6; font-weight: 400; }
+  /* Composant et variante : la teinte des variants du langage. */
+  .mention-composant, .mention-variante { color: var(--teinte-variants, #d6b4fe); background: color-mix(in srgb, var(--teinte-variants, #d6b4fe) 14%, transparent); }
+  /* Layer : neutre, comme un nom de calque dans le panneau Layers de Figma. */
+  .mention-layer { color: var(--texte, #eee); background: var(--fond-survol, #383838); }
+  .mention-layer .m-porteur { color: var(--teinte-variants, #d6b4fe); }
+  .mention-layer .m-sep { opacity: .5; padding: 0 2px; border: 0; }
+  /* Mode d'une collection. */
+  .mention-mode { color: var(--texte-terme-figma, #cdd8f5); background: color-mix(in srgb, var(--texte-terme-figma, #cdd8f5) 12%, transparent); }
+  .mention-nombre { color: var(--teinte-variants, #d6b4fe); background: color-mix(in srgb, var(--teinte-variants, #d6b4fe) 14%, transparent); cursor: pointer; }
+
+  /* Proposition B : mots repérés, sans pastille. */
+  .m-mot-variante { color: var(--teinte-variants, #d6b4fe); font-weight: 600; }
+  .m-mot-layer { font-weight: 600; }
+  .m-mot-porteur { color: var(--teinte-variants, #d6b4fe); }
+
+  /* Proposition C : ligne de lieu en tête de carte. */
+  .m-lieu { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; font-size: 11px; color: var(--texte-second, #aaa); }
+  .m-lieu svg { width: 11px; height: 11px; }
+  .m-lieu .m-cran { display: inline-flex; align-items: center; gap: 4px; }
+  .m-lieu .m-cran-composant { color: var(--teinte-variants, #d6b4fe); font-weight: 600; }
+  .m-lieu .m-chevron { opacity: .5; }
+</style>
+</head>
+<body class="m-page">
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <!-- Icônes reprises du panneau Layers de Figma : le designer les connaît déjà. -->
+  <symbol id="i-composant" viewBox="0 0 12 12"><path fill="currentColor" d="M6 .6 7.7 2.3 6 4 4.3 2.3zM6 8l1.7 1.7L6 11.4 4.3 9.7zM2.3 4.3 4 6 2.3 7.7.6 6zm7.4 0L11.4 6 9.7 7.7 8 6z"/></symbol>
+  <symbol id="i-instance" viewBox="0 0 12 12"><path fill="none" stroke="currentColor" stroke-width="1.2" d="M6 1.2 10.8 6 6 10.8 1.2 6z"/></symbol>
+  <symbol id="i-vector" viewBox="0 0 12 12"><path fill="none" stroke="currentColor" stroke-width="1.1" d="M2 10 4.6 3.2 6 1.4l1.4 1.8L10 10M4.6 3.2h2.8M6 1.4V6"/></symbol>
+  <symbol id="i-frame" viewBox="0 0 12 12"><path fill="none" stroke="currentColor" stroke-width="1.1" d="M3.5 1v10M8.5 1v10M1 3.5h10M1 8.5h10"/></symbol>
+  <symbol id="i-mode" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.6" fill="none" stroke="currentColor" stroke-width="1.1"/><path fill="currentColor" d="M6 1.4a4.6 4.6 0 0 1 0 9.2z"/></symbol>
+</svg>
+
+<h1>P42, langage visuel des mentions</h1>
+<p class="m-intro">Trois propositions pour citer une variante, un composant, un layer et un mode dans une carte d'UCM Architect. Chacune est appliquée aux trois cartes du rapport du Button du 5 décembre. Les cartes utilisent les feuilles réelles du plugin (sombre). Les formes retenues iront dans le kit, puis dans <code>langage.css</code>, pour tous les plugins.</p>
+
+<!-- ====================================================== -->
+<h2>Aujourd'hui</h2>
+<div class="m-rangee">
+  <div class="m-cadre">
+    <div class="bloc">
+      <div class="bloc-tete avec-action">
+        <input type="checkbox" class="case" checked>
+        <div class="bloc-bouton"><div class="bloc-pile">
+          <span class="bloc-ligne"><span class="bloc-phrase">Lier « Vector » à <span class="ch ch-inline"><span class="ch-groupe">Color/Primary/Contained/Default/</span><span class="ch-variable">foreground</span></span></span></span>
+          <span class="meta m-repere">1 variant <span class="puces"><span class="puce-valeur">Primary</span> <span class="puce-valeur">Contained</span> <span class="puce-valeur">Default</span></span>, layer « Vector »<span class="m-num">1</span></span>
+        </div></div>
+        <button class="btn btn-secondary btn-compact appliquer-carte">Appliquer</button>
+        <button class="bloc-replier" aria-label="Replier"><svg class="chevron-svg ouvert" viewBox="0 0 12 12" width="12" height="12"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></button>
+      </div>
+    </div>
+    <div class="alerte ton-verifier" role="status">
+      <span class="ico ton-verifier" aria-hidden="true"><svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="5.1" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 4.7a1.6 1.6 0 1 1 2.3 1.4c-.5.3-.8.6-.8 1.1" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="6" cy="8.9" r=".75" fill="currentColor"/></svg></span>
+      <div class="alerte-corps">
+        <div class="alerte-titre m-repere">L’icône manque de contraste en Mode 1, Light, Mode 1, Mode 1.<span class="m-num">2</span></div>
+        <div class="alerte-meta">36 variants, layer « Vector »</div>
+        <div class="alerte-texte">Réglez la palette dans UCM Palettes</div>
+      </div>
+    </div>
+    <div class="alerte ton-verifier" role="status">
+      <span class="ico ton-verifier" aria-hidden="true"><svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="5.1" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 4.7a1.6 1.6 0 1 1 2.3 1.4c-.5.3-.8.6-.8 1.1" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="6" cy="8.9" r=".75" fill="currentColor"/></svg></span>
+      <div class="alerte-corps">
+        <div class="alerte-titre m-repere">Layer « Color=Primary, Variant=Contained, State=Hover », Interactions : ce réglage n’est pas pris en charge par l’export.<span class="m-num">3</span></div>
+        <div class="alerte-texte">Retirez les interactions dans « Prototype », « Interactions », si elles ne sont pas nécessaires…</div>
+      </div>
+    </div>
+  </div>
+  <div class="m-legende">
+    <ol>
+      <li>Les étiquettes Primary, Contained, Default ne se lisent pas comme une variante du Button. « Vector » est le tracé du composant Icon, et la carte ne le dit pas.</li>
+      <li>« Mode 1 » trois fois : les collections à un seul mode sont citées. Le designer ne sait ni où regarder ni quoi faire. Une enquête est en cours sur ce constat (cause, et lien avec la carte « Lier »).</li>
+      <li>Une variante est appelée « Layer ». Le Button n'a plus d'interactions, donc ce constat est faux ; sa correction est en cours. Il sert ici seulement d'exemple de mention.</li>
+    </ol>
+  </div>
+</div>
+
+<!-- ====================================================== -->
+<h2>Proposition A, pastilles d'objet <span class="m-reco">(recommandée)</span></h2>
+<p class="m-intro">Chaque objet cité est une pastille avec l'icône que Figma lui donne dans le panneau Layers. Le composant et la variante prennent la teinte des variants du langage. Le layer reste neutre et nomme son composant porteur quand ce n'est pas le composant analysé. Le token garde son chemin gris actuel.</p>
+<div class="m-rangee">
+  <div class="m-cadre">
+    <div class="bloc">
+      <div class="bloc-tete avec-action">
+        <input type="checkbox" class="case" checked>
+        <div class="bloc-bouton"><div class="bloc-pile">
+          <span class="bloc-ligne"><span class="bloc-phrase">Lier <span class="mention mention-layer m-repere"><span class="mention-icone"><span class="m-porteur"><svg><use href="#i-instance"/></svg>Icon</span><span class="m-sep">›</span><svg><use href="#i-vector"/></svg>Vector</span></span><span class="m-num">1</span> à <span class="ch ch-inline"><span class="ch-groupe">Color/Primary/Contained/Default/</span><span class="ch-variable">foreground</span></span></span></span>
+          <span class="meta">Dans <span class="mention mention-variante m-repere" title="Color=Primary, Variant=Contained, State=Default"><span class="mention-icone"><svg><use href="#i-composant"/></svg>Button</span><span class="mention-valeur">Primary</span><span class="mention-valeur">Contained</span><span class="mention-valeur">Default</span></span><span class="m-num">2</span></span>
+        </div></div>
+        <button class="btn btn-secondary btn-compact appliquer-carte">Appliquer</button>
+        <button class="bloc-replier" aria-label="Replier"><svg class="chevron-svg ouvert" viewBox="0 0 12 12" width="12" height="12"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></button>
+      </div>
+    </div>
+    <div class="alerte ton-verifier" role="status">
+      <span class="ico ton-verifier" aria-hidden="true"><svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="5.1" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 4.7a1.6 1.6 0 1 1 2.3 1.4c-.5.3-.8.6-.8 1.1" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="6" cy="8.9" r=".75" fill="currentColor"/></svg></span>
+      <div class="alerte-corps">
+        <div class="alerte-titre">L’icône <span class="mention mention-layer"><span class="mention-icone"><span class="m-porteur"><svg><use href="#i-instance"/></svg>Icon</span><span class="m-sep">›</span><svg><use href="#i-vector"/></svg>Vector</span></span> manque de contraste sur son fond en <span class="mention mention-mode m-repere"><span class="mention-icone"><svg><use href="#i-mode"/></svg>Light</span></span><span class="m-num">3</span>.</div>
+        <div class="alerte-meta">Dans <span class="mention mention-nombre m-repere"><span class="mention-icone"><svg><use href="#i-composant"/></svg>Button</span><span>36 variantes</span></span><span class="m-num">4</span></div>
+        <div class="alerte-texte">Réglez la palette dans UCM Palettes.</div>
+      </div>
+    </div>
+    <div class="alerte ton-verifier" role="status">
+      <span class="ico ton-verifier" aria-hidden="true"><svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="5.1" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 4.7a1.6 1.6 0 1 1 2.3 1.4c-.5.3-.8.6-.8 1.1" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="6" cy="8.9" r=".75" fill="currentColor"/></svg></span>
+      <div class="alerte-corps">
+        <div class="alerte-titre"><span class="mention mention-variante" title="Color=Primary, Variant=Contained, State=Hover"><span class="mention-icone"><svg><use href="#i-composant"/></svg>Button</span><span class="mention-valeur">Primary</span><span class="mention-valeur">Contained</span><span class="mention-valeur">Hover</span></span> a des interactions : l’export ne les prend pas en charge.</div>
+        <div class="alerte-texte">Retirez-les dans « Prototype », « Interactions », si elles ne servent pas.</div>
+      </div>
+    </div>
+  </div>
+  <div class="m-legende">
+    <ol>
+      <li>Layer : icône du composant porteur (losange d'instance) et son nom, puis l'icône du type de layer (tracé) et son nom. Le designer sait que « Vector » est le tracé d'Icon. Pour un layer du composant analysé, seul le layer s'affiche.</li>
+      <li>Variante : l'icône de composant et « Button », puis les valeurs de ses axes, séparées par un trait fin. La paire exacte de Figma (<code>Color=Primary, …</code>) s'affiche au survol. Le nom d'une propriété reste dans la valeur quand deux propriétés partagent cette valeur (règle actuelle des puces).</li>
+      <li>Mode : seuls les modes qui changent le résultat sont cités. Une collection à un seul mode (« Mode 1 ») ne l'est jamais.</li>
+      <li>Plusieurs variantes : « Button » et le nombre. Un clic déplie la liste des variantes, chacune en pastille de variante.</li>
+    </ol>
+  </div>
+</div>
+
+<!-- ====================================================== -->
+<h2>Proposition B, mots repérés</h2>
+<p class="m-intro">Pas de pastille : la phrase nomme les objets en toutes lettres, et seuls leurs noms prennent une couleur. Plus légère, mais un nom long (variante à quatre axes) se perd dans la phrase.</p>
+<div class="m-rangee">
+  <div class="m-cadre">
+    <div class="bloc">
+      <div class="bloc-tete avec-action">
+        <input type="checkbox" class="case" checked>
+        <div class="bloc-bouton"><div class="bloc-pile">
+          <span class="bloc-ligne"><span class="bloc-phrase">Lier le layer <span class="m-mot-layer">Vector</span> de l'icône <span class="m-mot-porteur">Icon</span> à <span class="ch ch-inline"><span class="ch-groupe">Color/Primary/Contained/Default/</span><span class="ch-variable">foreground</span></span></span></span>
+          <span class="meta">Dans la variante <span class="m-mot-variante">Primary, Contained, Default</span> du <span class="m-mot-variante">Button</span></span>
+        </div></div>
+        <button class="btn btn-secondary btn-compact appliquer-carte">Appliquer</button>
+        <button class="bloc-replier" aria-label="Replier"><svg class="chevron-svg ouvert" viewBox="0 0 12 12" width="12" height="12"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></button>
+      </div>
+    </div>
+    <div class="alerte ton-verifier" role="status">
+      <span class="ico ton-verifier" aria-hidden="true"><svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="5.1" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 4.7a1.6 1.6 0 1 1 2.3 1.4c-.5.3-.8.6-.8 1.1" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="6" cy="8.9" r=".75" fill="currentColor"/></svg></span>
+      <div class="alerte-corps">
+        <div class="alerte-titre">L’icône <span class="m-mot-porteur">Icon</span> manque de contraste sur son fond en mode <span class="m-mot-layer">Light</span>.</div>
+        <div class="alerte-meta">Dans 36 variantes du <span class="m-mot-variante">Button</span></div>
+        <div class="alerte-texte">Réglez la palette dans UCM Palettes.</div>
+      </div>
+    </div>
+    <div class="alerte ton-verifier" role="status">
+      <span class="ico ton-verifier" aria-hidden="true"><svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="5.1" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 4.7a1.6 1.6 0 1 1 2.3 1.4c-.5.3-.8.6-.8 1.1" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="6" cy="8.9" r=".75" fill="currentColor"/></svg></span>
+      <div class="alerte-corps">
+        <div class="alerte-titre">La variante <span class="m-mot-variante">Primary, Contained, Hover</span> du <span class="m-mot-variante">Button</span> a des interactions : l’export ne les prend pas en charge.</div>
+      </div>
+    </div>
+  </div>
+  <div class="m-legende"><p>Lisible en phrase, sans nouvelle forme à apprendre. En revanche, rien ne distingue d'un coup d'œil une variante d'un layer, et le survol de la paire Figma n'a pas de cible claire.</p></div>
+</div>
+
+<!-- ====================================================== -->
+<h2>Proposition C, ligne de lieu</h2>
+<p class="m-intro">Chaque carte commence par une ligne de lieu, comme le fil du panneau Layers : composant, variante, pièce, layer. La phrase de la carte ne dit plus que l'action.</p>
+<div class="m-rangee">
+  <div class="m-cadre">
+    <div class="bloc">
+      <div class="bloc-tete avec-action">
+        <input type="checkbox" class="case" checked>
+        <div class="bloc-bouton"><div class="bloc-pile">
+          <span class="m-lieu"><span class="m-cran m-cran-composant"><svg><use href="#i-composant"/></svg>Button</span><span class="m-chevron">›</span><span class="m-cran">Primary, Contained, Default</span><span class="m-chevron">›</span><span class="m-cran"><svg><use href="#i-instance"/></svg>Icon</span><span class="m-chevron">›</span><span class="m-cran"><svg><use href="#i-vector"/></svg>Vector</span></span>
+          <span class="bloc-ligne"><span class="bloc-phrase">Lier à <span class="ch ch-inline"><span class="ch-groupe">Color/Primary/Contained/Default/</span><span class="ch-variable">foreground</span></span></span></span>
+        </div></div>
+        <button class="btn btn-secondary btn-compact appliquer-carte">Appliquer</button>
+        <button class="bloc-replier" aria-label="Replier"><svg class="chevron-svg ouvert" viewBox="0 0 12 12" width="12" height="12"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></button>
+      </div>
+    </div>
+    <div class="alerte ton-verifier" role="status">
+      <span class="ico ton-verifier" aria-hidden="true"><svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="5.1" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 4.7a1.6 1.6 0 1 1 2.3 1.4c-.5.3-.8.6-.8 1.1" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="6" cy="8.9" r=".75" fill="currentColor"/></svg></span>
+      <div class="alerte-corps">
+        <span class="m-lieu"><span class="m-cran m-cran-composant"><svg><use href="#i-composant"/></svg>Button</span><span class="m-chevron">›</span><span class="m-cran">36 variantes</span><span class="m-chevron">›</span><span class="m-cran"><svg><use href="#i-instance"/></svg>Icon</span><span class="m-chevron">›</span><span class="m-cran"><svg><use href="#i-vector"/></svg>Vector</span></span>
+        <div class="alerte-titre">Contraste trop faible sur le fond, en mode Light.</div>
+        <div class="alerte-texte">Réglez la palette dans UCM Palettes.</div>
+      </div>
+    </div>
+  </div>
+  <div class="m-legende"><p>Très claire sur le « où ». Mais elle ajoute une ligne à chaque carte, alors que les cartes sont déjà longues, et la phrase seule (« Lier à … ») ne se comprend plus sans la ligne au-dessus.</p></div>
+</div>
+
+<!-- ====================================================== -->
+<h2>Ce que porte le kit</h2>
+<div class="m-encadre">
+  <p>Le kit décrit chaque mention, une seule fois, et chaque plugin la dessine avec la même fonction du socle.</p>
+  <p><code>Mention</code> (kit) : <code>{ sorte: 'composant' | 'variante' | 'variantes' | 'layer' | 'mode' | 'token', … }</code>. Une variante porte le composant et ses paires Figma. Un layer porte son type et son composant porteur quand ce n'est pas le composant analysé. Un mode porte sa collection, et une collection à un seul mode ne produit aucune mention.</p>
+  <p>Les textes destinés au designer rendent des morceaux <code>{ texte } | { mention }</code> au lieu de chaînes. Le socle dessine une mention par <code>creerMention</code> et les classes <code>.mention-*</code> de <code>langage.css</code>. Architect, Palettes et l'Exporter lisent la même forme : une carte ne fabrique plus « 1 variant » ni « layer « … » » à la main.</p>
+  <p>Un test du kit refuse un texte de constat qui cite un variant ou un layer en chaîne brute.</p>
+</div>
+
+<!-- ====================================================== -->
+<h2>Questions</h2>
+<table>
+  <tr><th>#</th><th>Question</th><th>Recommandation</th></tr>
+  <tr><td>Q1</td><td>Quelle proposition retenir ?</td><td>A, pastilles d'objet : on distingue d'un coup d'œil variante, layer et mode, sans ligne de plus.</td></tr>
+  <tr><td>Q2</td><td>Les icônes du panneau Layers de Figma (losange de composant, losange d'instance, type de layer) vous conviennent-elles, ou voulez-vous une icône propre à UCM ?</td><td>Celles de Figma : le designer les connaît déjà.</td></tr>
+  <tr><td>Q3</td><td>Variante écrite « variante » (français) ou « variant » (terme Figma, comme aujourd'hui) ?</td><td>« variante » dans les phrases, comme vous l'écrivez ; la paire Figma exacte au survol.</td></tr>
+  <tr><td>Q4</td><td>Pour une carte qui touche 36 variantes, la pastille « Button, 36 variantes » se déplie au clic. Ou faut-il lister les valeurs communes (ex. « Contained, toutes les couleurs ») ?</td><td>Le nombre, dépliable : la liste des valeurs communes devient vite illisible.</td></tr>
+  <tr><td>Q5</td><td>Un layer du composant analysé (pas d'une pièce) : afficher aussi « Button › » devant, ou seulement le layer ?</td><td>Seulement le layer : le composant analysé est déjà le titre du panneau.</td></tr>
+</table>
+
+</body>
+</html>
