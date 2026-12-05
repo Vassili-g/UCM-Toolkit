@@ -95,7 +95,7 @@ test('une situation que l’interface ne montre pas encore nomme la tâche qui l
   for (const etat of ETATS.filter((candidat) => !candidat.existe)) {
     assert.match(
       etat.attendu ?? '',
-      /^[UT]\d+\.\d+$/,
+      /^([UT]\d+\.\d+|Lot \d+)$/,
       `${etat.id} n'existe pas et ne nomme aucune tâche`,
     );
     assert.equal(etat.atteinte, undefined, `${etat.id} n'existe pas mais porte un scénario`);

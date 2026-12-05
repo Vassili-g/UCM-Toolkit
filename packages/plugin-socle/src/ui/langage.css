@@ -45,6 +45,8 @@
   --teinte-variants: #d6b4fe;
   --teinte-regles: #f2dab0;
   --teinte-a11y: #f9a8d4;
+  /* Une pièce interne d'un composant : un lilas qui ne dessine qu'un contour, jamais un fond. */
+  --teinte-piece: #b9b2e8;
   /* La part de la teinte dans le fond de la tuile. */
   --part-de-teinte: 28%;
   --teinte-couleurs: conic-gradient(from 200deg, #ff8fb8, #ffd27a, #8be39a, #7cc4ff, #b9a0ff, #ff8fb8);
@@ -238,3 +240,64 @@
 .signe-contour { background: transparent; border: 3px solid var(--signe-valeur); }
 /* Une variable à créer, sans couleur à montrer : la tuile n'est qu'un cadre en pointillés. */
 .signe-absent { background: transparent; outline: 1px dashed color-mix(in srgb, currentColor 70%, transparent); outline-offset: -1px; }
+
+/* ---------- Les mentions ----------
+   Citer un composant, une variante, une pièce, une dépendance, un layer ou un mode dans une phrase. Un élément en ligne : il garde la
+   ligne de base, la taille et la graisse de la phrase. Un segment ne se coupe pas ; le <wbr> entre deux segments permet de passer à
+   la ligne entre deux valeurs, et un panneau de 340 px coupe donc la mention là, jamais au milieu d'un mot. */
+.mention { display: inline; font: inherit; line-height: inherit; }
+.mention-seg {
+  display: inline;
+  padding: 1px 5px;
+  white-space: nowrap;
+  background: var(--fond-de-mention);
+  color: var(--encre-de-mention);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.mention-seg:first-of-type { border-radius: 4px 0 0 4px; padding-left: 4px; }
+.mention-seg:last-of-type { border-radius: 0 4px 4px 0; }
+.mention-seg:only-of-type { border-radius: 4px; }
+.mention-seg ~ .mention-seg { box-shadow: inset 1px 0 0 color-mix(in srgb, var(--encre-de-mention) 28%, transparent); }
+.mention-signe { display: inline-block; width: 11px; height: 11px; margin-right: 4px; vertical-align: middle; position: relative; top: -1px; }
+.mention-signe svg { display: block; width: 11px; height: 11px; }
+.mention-nom { font-weight: 600; }
+.mention-propriete { opacity: 0.65; font-weight: 400; }
+.mention-sep, .mention-ellipse { opacity: 0.55; padding: 0 3px; }
+.mention-compte { opacity: 0.9; }
+/* Le chevron du segment qui déplie : à droite replié, vers le bas ouvert, par `aria-expanded` de la racine (socle.css). */
+.mention-deplier { display: inline-block; margin-left: 4px; vertical-align: middle; }
+.mention-deplier .chevron-svg { width: 10px; height: 10px; color: inherit; }
+
+/* Les rôles : le composant analysé et ses variantes, une pièce interne, une dépendance d'une library, un layer, un mode. */
+.mention-sujet { --fond-de-mention: color-mix(in srgb, var(--teinte-variants) 16%, transparent); --encre-de-mention: var(--teinte-variants); }
+.mention-piece { --fond-de-mention: transparent; --encre-de-mention: var(--teinte-piece); }
+.mention-dependance { --fond-de-mention: color-mix(in srgb, var(--texte) 10%, transparent); --encre-de-mention: var(--texte-second); }
+.mention-layer { --fond-de-mention: color-mix(in srgb, var(--texte) 10%, transparent); --encre-de-mention: var(--texte); }
+.mention-mode { --fond-de-mention: color-mix(in srgb, var(--texte-terme-figma) 12%, transparent); --encre-de-mention: var(--texte-terme-figma); }
+/* Une pièce interne : le lilas au contour, sans fond. */
+.mention-piece .mention-seg { background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--teinte-piece) 55%, transparent); }
+
+/* Un layer tient dans une seule pastille, que la ligne coupe après un séparateur. Chaque porteur garde l'encre de son rôle. */
+.mention-layer .mention-seg { white-space: normal; }
+.mention-layer .mention-porteur-sujet,
+.mention-layer .mention-porteur-piece,
+.mention-layer .mention-porteur-dependance,
+.mention-layer .mention-fin,
+.mention-layer .mention-sep,
+.mention-layer .mention-ellipse { white-space: nowrap; }
+.mention-layer .mention-porteur-sujet { color: var(--teinte-variants); }
+.mention-layer .mention-porteur-piece { color: var(--teinte-piece); }
+.mention-layer .mention-porteur-dependance { color: var(--texte-second); }
+
+/* Plusieurs variantes : la mention est un bouton. */
+button.mention { all: unset; display: inline; cursor: pointer; font: inherit; line-height: inherit; }
+button.mention:hover .mention-seg { filter: brightness(1.2); }
+button.mention:focus-visible .mention-seg { outline: 1px solid var(--encre-de-mention); }
+
+/* La liste dépliée : un frère de la phrase, une variante par ligne. */
+.mention-liste { display: grid; justify-items: start; gap: 4px; margin-top: 4px; }
+.mention-liste[hidden] { display: none; }
+.mention-liste .btn-texte { justify-self: start; }
+.mention-autres { padding: 0 var(--espace-serre); border: 0; background: none; color: var(--texte-second); cursor: pointer; font: inherit; font-weight: 600; }
+.mention-autres:hover { color: var(--texte); }
