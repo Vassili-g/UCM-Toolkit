@@ -520,8 +520,8 @@ function corrigerRole(constat: Constat, releve: ReleveDeComposant, catalogue: Ca
  * couleurs, dont le rôle est l'un de `roles`, dont chaque segment d'axe vaut celui du variant et dont l'élément éventuel nomme le layer.
  * Sans regarder si les valeurs sont chargées : `clesDesTokensDeCouleurAttendus` en charge les valeurs avant le jugement.
  */
-function* candidatsDeCouleur(
-  axes: ReturnType<typeof axesDuReleve>, tokens: ReturnType<typeof tokensDuComposant>, variant: VariantLu, layer: LayerLu, roles: readonly string[],
+export function* candidatsDeCouleur(
+  axes: ReturnType<typeof axesDuReleve>, tokens: ReturnType<typeof tokensDuComposant>, variant: Pick<VariantLu, 'valeurs'>, layer: Pick<LayerLu, 'nom'>, roles: readonly string[],
 ): Generator<void, VariableDuCatalogue[]> {
   const candidats: VariableDuCatalogue[] = [];
   let parcourus = 0;
