@@ -8,7 +8,7 @@
 import type { SettingsInput, SettingsValidation } from './config';
 import type { NomDeForge } from './forges/termes';
 import type { EtatConnexion, EtatDeCarte, EtatDuDepot, ResumeDepot } from './connexion';
-import type { Cible } from './cible';
+import type { Cible, MorceauDeTexte } from './cible';
 import type { CodeVerdict } from './prevol';
 import type { Offre } from 'ucm-plugin-socle/src/composant/template/sources';
 import type { TraceDeMesure } from 'ucm-plugin-socle/src/composant/contract/mesure';
@@ -151,9 +151,9 @@ export type PluginMessage =
       type: 'cible';
       selectionId?: string;
       cible: Cible | null;
-      /** « Component set · 12 variants », composé par `detailDeCible`. */
+      /** Le genre, « Component set », composé par `detailDeCible` ; les variantes se citent par `cible.mention`. */
       detail: string | null;
-      raison: string | null;
+      raison: MorceauDeTexte[] | null;
       /**
        * Ce que le document permet de créer pour ce composant, `null` quand il
        * n'y a rien à proposer. Facultatif : le premier message d'une sélection

@@ -439,26 +439,62 @@ function vingtAvertissements() {
 }
 
 /**
- * Les mentions (P42, lot 2) : une par sorte et par rôle, dans la phrase d'une carte, à 520 px et à 340 px. Aucune carte de l'Exporter ne
- * cite encore une mention par `creerMention` du socle : le lot 5 (mentions de l'Exporter) les y pose, et chaque état nomme ce lot. Il les
- * rend atteignables avec des mentions construites par les fonctions du kit (`mentionDeVariantes`, `mentionDeLayer`, `mentionDeMode`,
- * `mentionDeComposantImbrique`) sur les composants inventés `Pastille`, `.enveloppePastille`, `Pictogramme`, `Trait` et `Etiquette`.
+ * Les mentions (P42, lot 5) : les cartes de l'Exporter citent une variante, des variantes, une pièce ou un layer par `creerMention` du
+ * socle. Chaque état envoie le message de cible que le sandbox écrirait (`etatDeCible`) pour un composant inventé : `Pastille`
+ * (quatre propriétés), `.enveloppePastille`, `Pictogramme`, `Trait` et `Etiquette` (Type et Size à `Default`). La galerie a une seule
+ * largeur, 380 px : elle montre déjà la coupure d'un panneau étroit, et aucun état ne la double. Aucune carte de l'Exporter ne cite un
+ * mode ni une dépendance seule : ces deux mentions n'ont pas d'état ici.
  */
-const REGARDER_UNE_MENTION = 'La pastille suit le rôle : violet pour le composant et ses variantes, contour lilas sans fond pour la pièce, gris pour la dépendance et le layer, bleu pâle pour le mode. Le signe du kit précède le nom.';
-const etatDeMention = (id, titre, quand, regarder = REGARDER_UNE_MENTION) => ({ id, titre, quand, regarder, existe: false, attendu: 'Lot 5' });
+const REGARDER_UNE_MENTION = 'La pastille suit le rôle : violet pour le composant et ses variantes, contour lilas sans fond pour la pièce, gris pour le layer. Le signe du kit précède le nom.';
+const etatDeMention = (id, titre, quand, regarder, atteinte) => ({ id, titre, quand, regarder: regarder ?? REGARDER_UNE_MENTION, existe: true, atteinte });
+
+const variantePropriete = (nom, valeurs) => ({ nom, type: 'VARIANT', valeurs, defaut: valeurs[0] });
+const produitDesPropietes = (proprietes) => proprietes.reduce(
+  (acc, p) => acc.flatMap((valeurs) => p.valeurs.map((v) => ({ ...valeurs, [p.nom]: v }))), [{}]);
+const PROPRIETES_PASTILLE = [
+  variantePropriete('Teinte', ['Primaire', 'Neutre', 'Danger']),
+  variantePropriete('Forme', ['Ronde', 'Carree']),
+  variantePropriete('Etat', ['Repos', 'Survol', 'Inactif']),
+  variantePropriete('Taille', ['Petite', 'Moyenne', 'Grande']),
+];
+const PROPRIETES_ETIQUETTE = [variantePropriete('Type', ['Default', 'Info']), variantePropriete('Size', ['Default', 'Large'])];
+/** Dix-huit variantes de Pastille, toutes rondes : la valeur commune passe devant le nombre. */
+const JEU_PASTILLE = {
+  proprietes: PROPRIETES_PASTILLE,
+  variants: produitDesPropietes(PROPRIETES_PASTILLE).filter((v) => v.Forme === 'Ronde' && v.Taille !== 'Grande').map((valeurs) => ({ valeurs })),
+};
+const JEU_ETIQUETTE = { proprietes: PROPRIETES_ETIQUETTE, variants: produitDesPropietes(PROPRIETES_ETIQUETTE).map((valeurs) => ({ valeurs })) };
+const VARIANTE_PASTILLE = { Teinte: 'Primaire', Forme: 'Ronde', Etat: 'Repos', Taille: 'Petite' };
+
+/** La carte du composant, devant la sélection que le sandbox lirait. */
+const selectionCitee = (...selection) => [...ouverture('connecte'), cible(selection)];
+const CLIC_SUR_LES_VARIANTES = '.carte-composant .cible-nom .mention';
+
 const ETATS_DES_MENTIONS = [
-  etatDeMention('m-composant', 'Mention, composant analysé', 'Une carte cite « Pastille » sans variante, à 520 px.'),
-  etatDeMention('m-variante', 'Mention, une variante', 'Une carte cite une variante de Pastille (quatre propriétés), à 520 px.', 'Une pastille par valeur, dans l’ordre des propriétés du jeu ; la paire Figma complète s’affiche au survol. Le clic ne fait rien.'),
-  etatDeMention('m-variante-etroite', 'Mention, une variante, panneau de 340 px', 'La même phrase dans un panneau de 340 px.', 'La mention passe à la ligne entre deux pastilles, jamais au milieu d’une valeur.'),
-  etatDeMention('m-variante-prefixe', 'Mention, valeur partagée par deux propriétés', 'Une carte cite une variante d’Etiquette dont Type et Size valent Default.', 'Les deux valeurs s’écrivent Type=Default et Size=Default ; jamais « Default » seul.'),
-  etatDeMention('m-variantes-repliee', 'Mention, plusieurs variantes, repliée', 'Une carte cite 18 variantes de Pastille qui partagent « Ronde ».', 'Le nombre porte un chevron qui pointe à droite ; aucune liste n’est visible.'),
-  etatDeMention('m-variantes-depliee', 'Mention, plusieurs variantes, dépliée', 'Le designer clique sur « 18 variantes ».', 'Le chevron pointe vers le bas ; la liste montre trois variantes, puis « Voir les 15 autres ».'),
-  etatDeMention('m-piece', 'Mention, pièce interne', 'Une carte cite la pièce « .enveloppePastille ».', 'Un contour lilas sans fond, le signe d’une instance.'),
-  etatDeMention('m-dependance', 'Mention, dépendance', 'Une carte cite la dépendance « Pictogramme ».', 'Une pastille grise, le signe d’une instance.'),
-  etatDeMention('m-layer-deux-porteurs', 'Mention, layer à deux porteurs', 'Une carte cite « Trait » dans « Pictogramme » dans « .enveloppePastille », à 520 px.', 'Chaque porteur garde l’encre de son rôle, lilas puis gris ; un « › » suit chacun, dont le dernier devant le nom.'),
-  etatDeMention('m-layer-deux-porteurs-etroit', 'Mention, layer à deux porteurs, panneau de 340 px', 'La même phrase dans un panneau de 340 px.', 'La ligne se coupe après un « › », jamais dans un porteur ni dans le nom.'),
-  etatDeMention('m-layer-abrege', 'Mention, layer aux porteurs abrégés', 'Une carte cite « Trait » dans quatre porteurs imbriqués.', 'Le premier porteur, « … », le dernier ; le chemin complet s’affiche au survol.'),
-  etatDeMention('m-mode', 'Mention, mode', 'Une carte cite le mode « Dark » de la collection Theme, à 520 px.', 'Une pastille bleu pâle ; la collection s’affiche au survol.'),
+  etatDeMention('m-composant', 'Mention, composant analysé', 'Le designer sélectionne le composant « Pastille », sans propriété de variant.',
+    'La carte cite le composant par une pastille violette, le signe du composant devant le nom.',
+    selectionCitee({ type: 'COMPONENT', name: 'Pastille' })),
+  etatDeMention('m-variante', 'Mention, une variante', 'Le designer sélectionne une variante de Pastille, qui a quatre propriétés.',
+    'Une pastille par valeur, dans l’ordre des propriétés du jeu ; la paire Figma complète s’affiche au survol. Le clic ne fait rien.',
+    selectionCitee({ type: 'COMPONENT', name: 'Pastille', jeu: JEU_PASTILLE, variante: VARIANTE_PASTILLE })),
+  etatDeMention('m-variante-prefixe', 'Mention, valeur partagée par deux propriétés', 'Le designer sélectionne la variante d’Etiquette dont Type et Size valent Default.',
+    'Les deux valeurs s’écrivent Type=Default et Size=Default ; jamais « Default » seul.',
+    selectionCitee({ type: 'COMPONENT', name: 'Etiquette', jeu: JEU_ETIQUETTE, variante: { Type: 'Default', Size: 'Default' } })),
+  etatDeMention('m-variantes-repliee', 'Mention, plusieurs variantes, repliée', 'Le designer sélectionne l’ensemble Pastille, qui compte 18 variantes rondes.',
+    'Le nombre porte un chevron qui pointe à droite ; aucune liste n’est visible.',
+    selectionCitee({ type: 'COMPONENT_SET', name: 'Pastille', jeu: JEU_PASTILLE })),
+  etatDeMention('m-variantes-depliee', 'Mention, plusieurs variantes, dépliée', 'Le designer clique « 18 variantes » dans la carte de Pastille.',
+    'Le chevron pointe vers le bas ; la liste montre trois variantes, puis « Voir les 15 autres ».',
+    [...selectionCitee({ type: 'COMPONENT_SET', name: 'Pastille', jeu: JEU_PASTILLE }), { clic: CLIC_SUR_LES_VARIANTES }]),
+  etatDeMention('m-piece', 'Mention, pièce interne', 'Le designer sélectionne la pièce « .enveloppePastille ».',
+    'Un contour lilas sans fond, le signe d’une instance.',
+    selectionCitee({ type: 'COMPONENT', name: '.enveloppePastille' })),
+  etatDeMention('m-layer-deux-porteurs', 'Mention, layer à deux porteurs', 'Le designer sélectionne « Trait », dans « Pictogramme », dans « .enveloppePastille ».',
+    'La phrase « n’est pas un composant principal » cite le layer. Chaque porteur garde l’encre de son rôle, lilas puis gris ; un « › » suit chacun, dont le dernier devant le nom ; la ligne se coupe après un « › », jamais dans un porteur ni dans le nom.',
+    selectionCitee({ type: 'VECTOR', name: 'Trait', porteurs: ['.enveloppePastille', 'Pictogramme'] })),
+  etatDeMention('m-layer-abrege', 'Mention, layer aux porteurs abrégés', 'Le designer sélectionne « Trait », dans quatre instances imbriquées.',
+    'Le premier porteur, « … », le dernier ; le chemin complet s’affiche au survol.',
+    selectionCitee({ type: 'VECTOR', name: 'Trait', porteurs: ['.enveloppePastille', 'Cadre', 'Gabarit', 'Pictogramme'] })),
 ];
 
 /**

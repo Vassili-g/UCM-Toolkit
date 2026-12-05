@@ -118,6 +118,7 @@ Plugin UCM Palettes : ucm-palettes-plugin, privé.
 - styles.css : règles propres à Palettes ; le build place le `socle.css` de plugin-socle avant elles
 - pont.ts : seule porte d'envoi de l'interface vers le sandbox, symétrique de `versUi` dans `code.ts`
 - annulation.ts : annulation dans la session : ouverture de chaque palette, pile des recettes rangées et rétablissement, en valeurs seules
+- mentionsDesCalques.ts : les calques d'un constat, dessinés par la mention de layer du socle
 - constats.ts : messages de l'interface, un bloc par message (trois parties, mesures, détail replié, liens vers les réglages), groupés par sévérité
 - modeleDesGaranties.ts : ce que la carte « Garanties de contraste » montre : G1 à G9 rangées dans les six colonnes de fonds, sans DOM ni texte
 - paletteReglee.ts : la palette figée posée sur les réglages que la reprise a trouvés

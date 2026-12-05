@@ -206,7 +206,7 @@ test('[PLA-03] D-H : un calque ajouté par le designer arrête le redessin avant
   const { figma, cadre, note, fleche } = await cadreAnnote();
   const avant = figma.journal.length;
   const issue = await dessiner(figma, [BLEU, AMBRE]);
-  assert.deepEqual(issue, { issue: 'etrangers', cadres: [{ palette: BLEU.id, calques: [{ id: note.id, nom: 'Note' }, { id: fleche.id, nom: 'Flèche' }] }] });
+  assert.deepEqual(issue, { issue: 'etrangers', cadres: [{ palette: BLEU.id, calques: [{ id: note.id, nom: 'Note', type: 'FRAME' }, { id: fleche.id, nom: 'Flèche', type: 'FRAME' }] }] });
   assert.deepEqual(creations({ journal: figma.journal.slice(avant) } as FauxFigma), []);
   assert.equal(cadre.removed, false);
 });
@@ -223,7 +223,7 @@ test('D-H : les calques confirmés disparaissent au redessin ; un calque ajouté
   autre.name = 'Commentaire';
   neuf.appendChild(autre);
   const issue = await dessinerLaPlanche(figma.api(), { recette: RECETTE, profil: 'SRGB', palettes: [BLEU], etrangersConfirmes: [note.id, fleche.id] });
-  assert.deepEqual(issue, { issue: 'etrangers', cadres: [{ palette: BLEU.id, calques: [{ id: autre.id, nom: 'Commentaire' }] }] });
+  assert.deepEqual(issue, { issue: 'etrangers', cadres: [{ palette: BLEU.id, calques: [{ id: autre.id, nom: 'Commentaire', type: 'FRAME' }] }] });
 });
 
 test('L6.14 : le dessin relit la couleur de chaque pastille posée, égale au modèle en sRGB comme en Display P3', async () => {

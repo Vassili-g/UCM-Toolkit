@@ -796,6 +796,19 @@ const ETATS = [
     ],
   },
   {
+    id: 'calques-etrangers-en-mentions',
+    titre: 'Calques ajoutés dans un cadre, cités par des mentions',
+    quand: 'Le designer a posé un texte « Note » et un tracé « Flèche » dans le cadre de Bleu, puis clique « Générer sur Figma ».',
+    regarder: 'Le message dit combien de calques la mise à jour supprimera, puis cite chacun par une mention de layer grise : le signe de son type devant son nom, un signe de texte pour « Note », un signe de tracé pour « Flèche ». Aucun nom n’est écrit entre guillemets dans la phrase.',
+    existe: true,
+    atteinte: [
+      etatDuFichier(rangee([BLEU])),
+      ouvrirLaPlanche,
+      ...dessinerLaPalette,
+      { message: { type: 'dessin', demande: 3, resultat: { issue: 'etrangers', cadres: [{ palette: BLEU.id, calques: [{ id: '12:40', nom: 'Note', type: 'TEXT' }, { id: '12:41', nom: 'Flèche', type: 'VECTOR' }] }] } } },
+    ],
+  },
+  {
     id: 'planche-sans-palette',
     titre: 'Onglet Gestion sans palette',
     quand: 'Le designer ouvre l’onglet Gestion d’un fichier sans palette.',

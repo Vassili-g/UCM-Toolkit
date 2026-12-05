@@ -118,7 +118,7 @@ function ouvrir() {
   };
   const modules: Record<string, unknown> = {
     '@ucm-kit/core/format': format, '@ucm-kit/core/referentiel': referentiel, './config': config, './connexion': connexion,
-    './cible': cible, './fenetre': fenetre, './prevol': prevol,
+    './cible': cible, './selection': { lireLaSelection: async (selection: { type: string; name: string }[]) => selection.map(({ type, name }) => ({ type, name })) }, './fenetre': fenetre, './prevol': prevol,
     'ucm-plugin-socle/src/composant/contract/extractRules': {
       extractRules: async () => ({ releve: releve.actuel, aRediger: regles.aRediger }),
       hasUsableRules: () => regles.exploitables,
