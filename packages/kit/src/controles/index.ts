@@ -23,6 +23,8 @@ export { controlerCouches, controlerCouchesParEtapes } from './couche.js';
 export { epaisseurSeVoit, familleDeChampSansEffet, type FamilleDeChampSansEffet } from './liaisonsSansEffet.js';
 export { clesDesVariablesDeLayoutDesAliasDeComposant, controlerLesAliasDesComposants, remplacantDeLAlias } from './remplacantDAlias.js';
 export type { CouleurDePieceJugee, OccurrenceAffichante, QuestionDeVerdict, VerdictDeCouleur } from './couleursDesPieces.js';
+export type { ContexteDHote, ContexteEtabli, ContexteSansHote, CorrespondanceDuMaitre, HoteDuContexte, LimitesDeLectureDuContexte, OccurrenceDuContexte, StatutDuContexteDHote } from './contexteDHote.js';
+export { contexteEtabli, couleursDeLaPieceSansHote, proprietaireDesTokens } from './contexteDHote.js';
 export { constatsDesCouleursDesPieces, DOSSIER_DES_COMPOSANTS_UCM, verdictDeLaCouleur } from './couleursDesPieces.js';
 export { constatsDesCouleursDInstance, etatDeLaPeintureDInstance, instanceAComparerAuMaitre, peintureDInstanceChangee } from './couleursDansLesInstances.js';
 export { controlerOublis, controlerOublisParEtapes, constatDePieceInterne, sansLaCascadeDesVariants } from './oublis.js';

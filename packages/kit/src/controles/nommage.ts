@@ -544,7 +544,15 @@ export function tenueParLaDependance(layer: Pick<LayerLu, 'sorte' | 'instanceDe'
 /**
  * Le sujet est une pièce interne (D22) : `sorteDeLImbrique` la reconnaît à son préfixe, sans règles ni dimensions liées. Une pièce
  * interne n'a ni contrat ni collection, et ses tokens sont ceux du composant qui l'utilise : analysée seule, elle n'a pas de propriétaire
- * de tokens, donc les contrôles du nommage, du mapping, des couches et des oublis se taisent.
+ * de tokens.
+ *
+ * Deux règles en découlent, que les contrôles tiennent chacun à leur tête :
+ * - le nommage, le mapping, les couches, les oublis, C86 et C93 se taisent toujours sur une pièce, avec ou sans hôte ; les oublis rendent
+ *   C85 à leur place ;
+ * - les branches de couleur (mesure de C49 et de C50, C66 `couleur-sans-variable` et `couleur-hors-premier-plan`, C87 sur une sous-pièce,
+ *   C88, C92) se taisent tant qu'aucun contexte d'hôte n'est établi (`contexteEtabli`), et jugent avec les tokens de l'hôte ensuite.
+ *   Restent actifs sans contexte : C49 d'un texte sous 12 px, C50 `sans-anneau`, C51, C52, C30, C34, C66 `pas-une-instance` et
+ *   `autre-composant`, et C67.
  */
 export function estUnePieceInterne(releve: Pick<ReleveDeComposant, 'jeu'>): boolean {
   return sorteDeLImbrique({ nom: releve.jeu.nom, reglesTrouvees: false }) === 'piece-interne';

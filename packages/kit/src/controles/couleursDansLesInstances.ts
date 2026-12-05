@@ -15,6 +15,7 @@ import { joinTokenPath } from '../format/chemins-de-tokens.js';
 import type { SorteDImbrique } from '../referentiel/composition.js';
 import type { Constat } from './constat.js';
 import { estUneIconeCertaine } from '../referentiel/layers.js';
+import { couleursDeLaPieceSansHote, proprietaireDesTokens, type ContexteDHote } from './contexteDHote.js';
 import { estDansLeDossier } from './couleursDesPieces.js';
 import { estUnTokenDuComposantHote } from './nommage.js';
 import { peintureVisible, type LayerLu, type PeintureDInstance, type PeintureEtLiaison, type PeintureLue, type ReleveDeComposant, type VariantLu } from './releve.js';
@@ -59,9 +60,13 @@ function dejaJugee(layer: LayerLu, { calque, champ, indice }: PeintureDInstance)
 /**
  * Les constats C88 d'un relevé, et C92 pour une icône certaine qui garde la couleur de son maître : un par variant, layer d'instance, calque peint, champ et indice. Le propriétaire des tokens est l'hôte, pour
  * les layers de ses variants comme pour ceux de ses pièces. Une pièce n'a pas de variant dans le constat, comme C87.
+ *
+ * Un relevé de pièce interne analysée seule n'a pas de propriétaire : sans contexte d'hôte établi, aucun constat. Avec lui, le
+ * propriétaire est l'hôte du contexte, non le nom de la pièce (P41, lot 2.2).
  */
-export function constatsDesCouleursDInstance(releve: ReleveDeComposant, dossier: string | undefined): Constat[] {
-  if (dossier === undefined) return [];
+export function constatsDesCouleursDInstance(releve: ReleveDeComposant, dossier: string | undefined, hote?: ContexteDHote): Constat[] {
+  if (dossier === undefined || couleursDeLaPieceSansHote(releve, hote)) return [];
+  const proprietaire = proprietaireDesTokens(releve, hote);
   const constats: Constat[] = [];
   const juger = (variant: VariantLu | NonNullable<ReleveDeComposant['wrappers']>[number]['variants'][number], piece: string | null): void => {
     for (const layer of variant.layers ?? []) {
@@ -71,14 +76,14 @@ export function constatsDesCouleursDInstance(releve: ReleveDeComposant, dossier:
         if (!changee && !(emplacement.inchangee && icone)) continue;
         const { liaison } = emplacement.posee;
         const token = liaison ? joinTokenPath(liaison.variable.collection, liaison.variable.nom) : null;
-        if (token !== null && (estUnTokenDuComposantHote(token, releve.jeu.nom, dossier) || dejaJugee(layer, emplacement))) continue;
+        if (token !== null && (estUnTokenDuComposantHote(token, proprietaire, dossier) || dejaJugee(layer, emplacement))) continue;
         const code = changee && !(icone && token !== null && layer.instanceDe && estUnTokenDuComposantHote(token, layer.instanceDe.nom, dossier)) ? 'C88' : 'C92';
         const origine = token === null ? 'en-dur' : estDansLeDossier(token, dossier) ? 'autre-composant' : 'hors-composant';
         constats.push({
           id: `${code}:${variant.id}:${layer.id}:${emplacement.calque.id}:${emplacement.champ}:${emplacement.indice}`,
           code, type: 'corriger', famille: 'liaisons', variants: piece === null ? [variant.id] : [], layers: [layer.id],
           faits: {
-            ...(piece === null ? {} : { piece }), hote: releve.jeu.nom, variante: variant.nom, instance: layer.nom,
+            ...(piece === null ? {} : { piece }), hote: proprietaire, variante: variant.nom, instance: layer.nom,
             ...(layer.instanceDe ? { composant: layer.instanceDe.nom } : {}),
             calque: emplacement.calque.nom, champ: emplacement.champ, indice: emplacement.indice, origine, ...(token === null ? {} : { token }),
           },

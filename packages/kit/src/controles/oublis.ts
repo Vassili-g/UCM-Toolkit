@@ -337,8 +337,9 @@ export function controlerOublis(releve: ReleveDeComposant, catalogue: CatalogueD
 }
 
 /**
- * C85 (D22) : le seul constat d'une pièce interne analysée seule. Il remplace les contrôles qui supposent un propriétaire de tokens ou de
- * règles ; `composant` nomme la pièce.
+ * C85 (D22) : le constat d'une pièce interne analysée seule, rendu à la place des contrôles qui supposent un propriétaire de tokens ou
+ * de règles (nommage, mapping, couches, oublis). Il se rend aussi quand un hôte est établi : seules les branches de couleur lisent le
+ * contexte d'hôte (`estUnePieceInterne`). `composant` nomme la pièce.
  */
 export function constatDePieceInterne(releve: Pick<ReleveDeComposant, 'jeu'>): Constat {
   return constatDuComposant('C85', 'tokens', 'info', releve.jeu.cle, { composant: releve.jeu.nom });

@@ -17,6 +17,7 @@ import { estLAxeDEtats, termeReconnu } from '../referentiel/reconnaissance.js';
 import { variableDuThemeReconnue } from '../referentiel/theme.js';
 import { ETATS_FRANCAIS_INTERACTIFS, REGISTRE_ROLES } from '../referentiel/vocabulaire.js';
 import { etatReconnu } from './nommage.js';
+import { couleursDeLaPieceSansHote, type ContexteDHote } from './contexteDHote.js';
 import { ecritureDeLaDesactivation } from '../format/names.js';
 import type { Constat } from './constat.js';
 import { layersVisiblesDuVariant, lectureManquee, liaisonsPropres, peintureVisible, type LayerLu, type LiaisonLue, type PeintureLue, type ReleveDeComposant, type VariantLu } from './releve.js';
@@ -132,7 +133,7 @@ function limiteDuLayer(layer: LayerLu): Cause | null {
 export function controlerLAccessibilite(
   releve: ReleveDeComposant,
   catalogue: CatalogueDeReference,
-  options: { niveau: NiveauWcag },
+  options: { niveau: NiveauWcag; hote?: ContexteDHote },
 ): Constat[] {
   const calcul = controlerLAccessibiliteParEtapes(releve, catalogue, options);
   let etape = calcul.next();
@@ -144,7 +145,7 @@ export function controlerLAccessibilite(
 export function* controlerLAccessibiliteParEtapes(
   releve: ReleveDeComposant,
   catalogue: CatalogueDeReference,
-  options: { niveau: NiveauWcag },
+  options: { niveau: NiveauWcag; hote?: ContexteDHote },
 ): Generator<void, Constat[]> {
   const constats: Constat[] = [];
   const limites = new Map<string, Constat>();
@@ -178,7 +179,9 @@ export function* controlerLAccessibiliteParEtapes(
   let variantsNonMesures = 0;
   for (const variant of mesures) {
     yield;
-    const cibles = yield* ciblesDeContraste(variant, options.niveau, catalogue, releve);
+    const cibles = yield* ciblesDeContraste(variant, options.niveau, catalogue, releve, options.hote);
+    // Sans cible, le produit des modes ne mesure rien : une pièce sans hôte n'en tire ni mesure ni C49:borne.
+    if (cibles.length === 0 && couleursDeLaPieceSansHote(releve, options.hote)) continue;
     const { prises, total } = yield* combinaisonsDeModes(variant, catalogue, Math.max(0, reste), cibles);
     reste -= prises.length;
     mesureesTotal += prises.length;
@@ -1239,10 +1242,14 @@ function estUneIconeEnInstance(variant: VariantLu, layer: LayerLu): boolean {
 
 /**
  * Cède par layer visible et par plage de texte ; la liste rendue est celle de la voie synchrone. Un layer d'opacité effective nulle
- * et une plage vide n'ont rien à mesurer.
+ * et une plage vide n'ont rien à mesurer. Une pièce interne sans hôte établi n'a aucune cible : ses fonds et ses tokens sont ceux d'un
+ * composant que l'analyse ne connaît pas (P41, lot 2.2). C49 d'un texte sous 12 px, C50 `sans-anneau`, C51 et C52 ne passent pas par là.
  */
-function* ciblesDeContraste(variant: VariantLu, niveau: NiveauWcag, catalogue: CatalogueDeReference, releve: Pick<ReleveDeComposant, 'lecture'>): Generator<void, Cible[]> {
+function* ciblesDeContraste(
+  variant: VariantLu, niveau: NiveauWcag, catalogue: CatalogueDeReference, releve: Pick<ReleveDeComposant, 'lecture' | 'jeu'>, hote?: ContexteDHote,
+): Generator<void, Cible[]> {
   const cibles: Cible[] = [];
+  if (couleursDeLaPieceSansHote(releve, hote)) return cibles;
   const ceDeLHote = layersVisibles(variant);
   const sousLesInstances = new Set(calquesDInstanceVisibles(variant));
   // Les calques lus sous une instance suivent ceux de l'hôte : une limite de fond partagée garde le code de la première cible (D31).

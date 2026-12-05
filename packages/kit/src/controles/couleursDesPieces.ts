@@ -16,7 +16,8 @@
 import { joinTokenPath } from '../format/chemins-de-tokens.js';
 import type { COLLECTIONS } from '../referentiel/architecture.js';
 import type { Constat } from './constat.js';
-import { estUnePieceInterne, estUnTokenDuComposantHote } from './nommage.js';
+import { couleursDeLaPieceSansHote, proprietaireDesTokens, type ContexteDHote } from './contexteDHote.js';
+import { estUnTokenDuComposantHote } from './nommage.js';
 import type { LayerLu, LiaisonLue, ReleveDeComposant } from './releve.js';
 
 /** Le dossier des composants d'un fichier qui suit l'architecture UCM : la collection `components`. */
@@ -91,10 +92,12 @@ function origineDe(liaison: LiaisonLue, token: string, dossier: string): 'style'
  * à condition que le relevé n'y lise aucune liaison au même champ et au même indice (le relevé et le jugement divergeraient).
  *
  * Une pièce interne analysée seule (D22) n'a pas de propriétaire de tokens : ses sous-pièces se jugeraient sur le nom de la pièce, qui
- * n'est pas celui du composant dont elles prennent les tokens. Aucun constat tant qu'Architect ne connaît pas l'hôte (P41, lot 2.2).
+ * n'est pas celui du composant dont elles prennent les tokens. Sans contexte d'hôte établi (`contexteEtabli`), aucun constat ; avec lui,
+ * `faits.hote` nomme l'hôte du contexte (P41, lot 2.2).
  */
-export function constatsDesCouleursDesPieces(releve: ReleveDeComposant, couleurs: readonly CouleurDePieceJugee[], dossier: string | undefined): Constat[] {
-  if (dossier === undefined || estUnePieceInterne(releve)) return [];
+export function constatsDesCouleursDesPieces(releve: ReleveDeComposant, couleurs: readonly CouleurDePieceJugee[], dossier: string | undefined, hote?: ContexteDHote): Constat[] {
+  if (dossier === undefined || couleursDeLaPieceSansHote(releve, hote)) return [];
+  const proprietaire = proprietaireDesTokens(releve, hote);
   const constats = new Map<string, Constat>();
   for (const couleur of couleurs) {
     if (couleur.verdict !== 'anomalie') continue;
@@ -111,7 +114,7 @@ export function constatsDesCouleursDesPieces(releve: ReleveDeComposant, couleurs
         if (!constats.has(identifiant)) {
           constats.set(identifiant, {
             id: identifiant, code: 'C87', type: 'corriger', famille: 'liaisons', variants: [], layers: [layer.id],
-            faits: { piece: piece.nom, hote: releve.jeu.nom, variante: variante.nom, calque: layer.nom, champ: couleur.champ, indice: couleur.indice, origine: 'en-dur' },
+            faits: { piece: piece.nom, hote: proprietaire, variante: variante.nom, calque: layer.nom, champ: couleur.champ, indice: couleur.indice, origine: 'en-dur' },
           });
         }
         continue;
@@ -124,7 +127,7 @@ export function constatsDesCouleursDesPieces(releve: ReleveDeComposant, couleurs
         constats.set(identifiant, {
           id: identifiant, code: 'C87', type: 'corriger', famille: 'liaisons', variants: [], layers: [layer.id],
           faits: {
-            piece: piece.nom, hote: releve.jeu.nom, variante: variante.nom, calque: layer.nom, champ: couleur.champ, indice: liaison.indice,
+            piece: piece.nom, hote: proprietaire, variante: variante.nom, calque: layer.nom, champ: couleur.champ, indice: liaison.indice,
             token: couleur.token, origine: origineDe(liaison, couleur.token, dossier),
           },
         });
