@@ -16,7 +16,7 @@
  * deux couleurs hexadécimales, le fond déjà composé) et `rapports` (les autres modes mesurés, un texte JSON de paires
  * `[étiquette du mode, rapport]`). Sans eux la mesure s'écrit sans échantillon, et les autres modes se réduisent à leur nombre.
  */
-import { familleDeChampSansEffet } from '@ucm-kit/core/controles';
+import { familleDeChampSansEffet, proprietesDeComposantDuChamp } from '@ucm-kit/core/controles';
 import { ecrireContraste, ecrireSeuil } from '@ucm-kit/core/emplois';
 
 import type { Constat } from '../../messages/commun';
@@ -200,16 +200,46 @@ function modesEnPhrase(etiquette: string | null): string | null {
   return etiquette.split(', ').map((partie) => (partie.includes(' en ') ? partie.slice(partie.indexOf(' en ') + 4) : partie)).join(', ');
 }
 
-/** Les autres modes mesurés, une ligne chacun : « intencial en Light : 7,1:1 ». Vide quand le fait manque ou n'est pas lisible. */
-function lignesDesAutresModes(valeur: string | null): string[] {
+/** Les couples [étiquette, rapport] du fait `rapports`, vide quand il manque ou n'est pas lisible. */
+function rapportsMesures(valeur: string | null): [string, number][] {
   if (valeur === null) return [];
   try {
     const paires: unknown = JSON.parse(valeur);
     if (!Array.isArray(paires)) return [];
-    return paires.flatMap((paire: unknown) => (Array.isArray(paire) && typeof paire[0] === 'string' && typeof paire[1] === 'number' ? [T.modeEtRapport(paire[0], rapportEnTexte(paire[1]))] : []));
+    return paires.flatMap((paire: unknown): [string, number][] => (Array.isArray(paire) && typeof paire[0] === 'string' && typeof paire[1] === 'number' ? [[paire[0], paire[1]]] : []));
   } catch {
     return [];
   }
+}
+
+/**
+ * Réduit une étiquette de mesure (« Components en Mode 1, Theme en Light ») aux collections dont le mode change d'une mesure à l'autre
+ * (« Theme en Light »). Le kit n'écrit déjà que celles-là (`combinaisonsDeModes`) ; cette lecture tient aussi pour des étiquettes qui
+ * garderaient une collection à mode constant. Sans deux mesures de même forme à comparer, l'étiquette reste telle quelle.
+ */
+function modesQuiVarient(etiquettes: readonly string[]): (etiquette: string) => string {
+  const decoupees = etiquettes.map((etiquette) => etiquette.split(', '));
+  const taille = decoupees[0]?.length ?? 0;
+  if (decoupees.length < 2 || !decoupees.every((parties) => parties.length === taille)) return (etiquette) => etiquette;
+  const gardees = decoupees[0].map((_, rang) => decoupees.some((parties) => parties[rang] !== decoupees[0][rang]));
+  if (!gardees.includes(true)) return (etiquette) => etiquette;
+  return (etiquette) => {
+    const parties = etiquette.split(', ');
+    return parties.length === taille ? parties.filter((_, rang) => gardees[rang]).join(', ') : etiquette;
+  };
+}
+
+/** Le mode du constat et ses autres mesures, réduits aux collections qui varient. */
+function modesDuConstat(faits: Constat['faits']): { mode: string | null; rapports: [string, number][] } {
+  const rapports = rapportsMesures(texte(faits.rapports));
+  const mode = texte(faits.mode);
+  const reduire = modesQuiVarient(rapports.map(([etiquette]) => etiquette));
+  return { mode: mode === null ? null : reduire(mode), rapports: rapports.map(([etiquette, rapport]) => [reduire(etiquette), rapport]) };
+}
+
+/** Les autres modes mesurés, une ligne chacun : « intencial en Light : 7,1:1 ». Vide quand le fait manque ou n'est pas lisible. */
+function lignesDesAutresModes(rapports: readonly [string, number][]): string[] {
+  return rapports.filter(([etiquette]) => etiquette !== '').map(([etiquette, rapport]) => T.modeEtRapport(etiquette, rapportEnTexte(rapport)));
 }
 
 /**
@@ -219,7 +249,8 @@ function lignesDesAutresModes(valeur: string | null): string[] {
 function contrasteSurUnFond(constat: Constat, contexte: ContexteDAFaire, fond: string, usage: string, mesure: { rapport: string; seuil: string }): Contenu {
   const { faits } = constat;
   const variable = texte(faits.variableDuTheme);
-  const base = T.contrasteSurUnFond(fond, usage, mesure.rapport, mesure.seuil, modesEnPhrase(texte(faits.mode)));
+  const { mode, rapports } = modesDuConstat(faits);
+  const base = T.contrasteSurUnFond(fond, usage, mesure.rapport, mesure.seuil, modesEnPhrase(mode));
   let garantie: string;
   let statut: string;
   if (fond === 'page-figma') {
@@ -238,8 +269,8 @@ function contrasteSurUnFond(constat: Constat, contexte: ContexteDAFaire, fond: s
   const premierPlan = texte(faits.premierPlan);
   const couleurDuFond = texte(faits.fond);
   const echantillon = premierPlan !== null && couleurDuFond !== null ? { premierPlan, fond: couleurDuFond } : null;
-  const detail: FaitDeCarte[] = usage === 'stroke' || usage === 'anneau' ? [] : [{ libelle: T.mesure, mesure: { ...mesure, modes: texte(faits.mode) ?? '', echantillon } }];
-  const lignes = lignesDesAutresModes(texte(faits.rapports));
+  const detail: FaitDeCarte[] = usage === 'stroke' || usage === 'anneau' ? [] : [{ libelle: T.mesure, mesure: { ...mesure, modes: mode ?? '', echantillon } }];
+  const lignes = lignesDesAutresModes(rapports);
   if (detail.length > 0 && lignes.length > 0) detail.push({ libelle: T.autresModes, lignes });
   return { phrase: `${base} ${garantie}`, lieu: lieuDe(constat, contexte), statut, faits: detail };
 }
@@ -256,7 +287,8 @@ function contraste(constat: Constat, contexte: ContexteDAFaire): Contenu {
   const mesure = rapport !== null && seuil !== null ? { rapport: rapportEnTexte(rapport), seuil: ecrireSeuil(seuil) } : null;
   const fondNomme = texte(faits.fondNomme);
   if (fondNomme !== null && mesure !== null) return contrasteSurUnFond(constat, contexte, fondNomme, usage, mesure);
-  const phrase = T.manqueDeContraste(usage, modesEnPhrase(texte(faits.mode)));
+  const { mode, rapports } = modesDuConstat(faits);
+  const phrase = T.manqueDeContraste(usage, modesEnPhrase(mode));
   if (usage === 'stroke' || usage === 'anneau') {
     const calque = texte(faits.calque) ?? 'ring';
     return {
@@ -268,8 +300,8 @@ function contraste(constat: Constat, contexte: ContexteDAFaire): Contenu {
   const premierPlan = texte(faits.premierPlan);
   const fond = texte(faits.fond);
   const echantillon = premierPlan !== null && fond !== null ? { premierPlan, fond } : null;
-  const detail: FaitDeCarte[] = mesure === null ? [] : [{ libelle: T.mesure, mesure: { ...mesure, modes: texte(faits.mode) ?? '', echantillon } }];
-  const lignes = lignesDesAutresModes(texte(faits.rapports));
+  const detail: FaitDeCarte[] = mesure === null ? [] : [{ libelle: T.mesure, mesure: { ...mesure, modes: mode ?? '', echantillon } }];
+  const lignes = lignesDesAutresModes(rapports);
   const autres = nombre(faits.autresModes);
   if (mesure !== null && lignes.length > 0) detail.push({ libelle: T.autresModes, lignes });
   else if (mesure !== null && autres !== null && autres > 0) detail.push({ libelle: T.autresModes, texte: T.sousLeSeuil(autres) });
@@ -664,19 +696,28 @@ function liaisonOuNom(constat: Constat, contexte: ContexteDAFaire): Contenu | nu
         lieu: sansLayer, statut: illisible ? T.tailleSansVariableIllisibleStatut : T.tailleSansVariableStatut,
       };
     }
-    case 'C80':
-      return {
-        phrase: texte(faits.familleDuGroupe) !== null
-          ? T.liaisonHorsDuComposantFamille(texte(faits.familleDuGroupe) ?? '', calqueDe(constat, contexte) ?? '', texte(faits.token) ?? '', texte(faits.couche) ?? '')
-          : T.liaisonHorsDuComposant(T.proprieteDeFigma(texte(faits.champ) ?? ''), calqueDe(constat, contexte) ?? '', texte(faits.token) ?? '', texte(faits.couche) ?? ''),
-        lieu: sansLayer, statut: T.liaisonHorsDuComposantStatut,
-      };
+    case 'C80': {
+      const champ = texte(faits.champ) ?? '';
+      const famille = texte(faits.familleDuGroupe);
+      const propriete = famille !== null ? (famille === 'epaisseur' ? 'stroke weight' : 'radius') : T.proprieteDeFigma(champ);
+      const layer = calqueDe(constat, contexte) ?? '';
+      const phrase = famille !== null
+        ? T.liaisonHorsDuComposantFamille(famille, layer, texte(faits.token) ?? '', texte(faits.couche) ?? '', contexte.composant)
+        : T.liaisonHorsDuComposant(propriete, layer, texte(faits.token) ?? '', texte(faits.couche) ?? '', contexte.composant);
+      // Une taille que la préparation sait créer : le token manque au composant. Une couleur, ou une taille sans propriété de token, se lie à la main.
+      const statut = proprietesDeComposantDuChamp(champ).length > 0 ? T.liaisonHorsDuComposantSansTokenStatut(contexte.composant, propriete) : T.liaisonHorsDuComposantStatut;
+      return { phrase, lieu: sansLayer, statut };
+    }
     case 'C86': {
       const ancienne = token(faits.ancienne);
       const motif = texte(faits.motifRemplacement);
-      const phrase = motif ? TL.sansRemplacementUnique(ancienne, motif) : TL.sansCorrection(ancienne, texte(faits.library));
+      const sort = texte(faits.cleCible) !== null;
+      const phrase = sort ? TL.remplacantHorsDuComposant(ancienne, token(faits.cibleNom), texte(faits.couche) ?? '', contexte.composant)
+        : motif ? TL.sansRemplacementUnique(ancienne, motif) : TL.sansCorrection(ancienne, texte(faits.library));
       const mesures = nombre(faits.mesuresDeContraste);
-      return { phrase: mesures ? `${phrase} ${TL.mesuresBloquees(mesures)}` : phrase, lieu: surLeLayer, statut: null };
+      const propriete = T.proprieteDeFigma(texte(faits.champ) ?? '');
+      const statut = !sort ? null : proprietesDeComposantDuChamp(texte(faits.champ) ?? '').length > 0 ? T.liaisonHorsDuComposantSansTokenStatut(contexte.composant, propriete) : T.liaisonHorsDuComposantStatut;
+      return { phrase: mesures ? `${phrase} ${TL.mesuresBloquees(mesures)}` : phrase, lieu: surLeLayer, statut };
     }
     case 'C43':
       if (faits.seulementInternes === 1) return { phrase: T.internesSansRegles(Number(faits.internes), texte(faits.nomsInternes) ?? ''), lieu: TEXTES.variants.tous, statut: T.internesSansReglesStatut(Number(faits.internes)) };

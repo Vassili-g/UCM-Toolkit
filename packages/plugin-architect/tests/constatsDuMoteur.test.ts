@@ -252,3 +252,12 @@ test('analyse.ts applique ce filtre à la seule pièce interne', () => {
   const source = readFileSync(new URL('../src/sandbox/analyse.ts', import.meta.url), 'utf8');
   assert.match(source, /estUnePieceInterne\(releve\) \? sansLesPointsDUnProprietaire\(duMoteur\) : duMoteur/);
 });
+
+test('le C42 d’une interaction porte la destination et ce que Figma en rend dans ses faits', () => {
+  const destinations = [{ id: '3:231', rendu: 'presente' as const, type: 'FRAME', nom: 'Écran 2', parent: 'Page 1' }];
+  const [constat] = constatsDuMoteur(moteurAvec([point('non-exportes', 'Layer « Hover » : ce réglage n’est pas pris en charge par l’export.', { destinations })]));
+  assert.equal(constat.code, 'C42');
+  assert.deepEqual(JSON.parse(String(constat.faits.destinations)), destinations);
+  const [sans] = constatsDuMoteur(moteurAvec([point('non-exportes', 'Layer « Hover » : autre réglage.')]));
+  assert.equal('destinations' in sans.faits, false);
+});

@@ -75,23 +75,36 @@ test('la phrase d’un constat ne nomme plus le variant : la ligne de lieu le do
   assert.deepEqual(petit.lieu, ['1 variant', { puces: [['State', 'Default'], ['Size', 'Large']] }, ', ', 'layer « label »']);
 });
 
-const SUR_UN_FOND = { usage: 'stroke', champ: 'strokes', calque: 'container', rapport: 2.7, seuil: 3, mode: 'components en Mode 1, theme en Dark' };
+test('R-2 : la phrase de contraste ne nomme que la collection dont le mode varie, même si l’étiquette en cite d’autres', () => {
+  const clair = 'Components en Mode 1, Theme en Light, Utility en Mode 1';
+  const sombre = 'Components en Mode 1, Theme en Dark, Utility en Mode 1';
+  const rapports = JSON.stringify([[clair, 1.4], [sombre, 9.71]]);
+  const faits = { usage: 'icone', champ: 'fills', calque: 'Vector', rapport: 1.4, seuil: 4.5, mode: clair, rapports };
+  const carte = carteDAFaire(constat('i', 'C49', 'contraste', faits, ['v1']), CONTEXTE_A_FAIRE);
+  assert.equal(carte.phrase, 'L’icône manque de contraste en Light.');
+  const mesure = carte.faits?.find((fait) => fait.libelle === 'Mesure');
+  assert.equal(mesure && 'mesure' in mesure ? mesure.mesure.modes : null, 'Theme en Light');
+  const autres = carte.faits?.find((fait) => fait.libelle === 'Autres modes');
+  assert.deepEqual(autres && 'lignes' in autres ? autres.lignes : null, ['Theme en Light : 1,40:1', 'Theme en Dark : 9,71:1']);
+});
+
+const SUR_UN_FOND = { usage: 'stroke', champ: 'strokes', calque: 'container', rapport: 2.7, seuil: 3, mode: 'theme en Dark' };
 
 test('un échec sur la page dont la variable est garantie nomme le fond, le mode, la mesure et la garantie', () => {
   const carte = carteDAFaire(constat('g', 'C50', 'contraste', { ...SUR_UN_FOND, fondNomme: 'page', variableDuTheme: 'page/border', garanti: 'oui' }, ['v1'], { type: 'corriger' }), CONTEXTE_A_FAIRE);
-  assert.equal(carte.phrase, 'Sur la page, `elevation/page`, le stroke a un contraste de 2,70:1 en Mode 1, Dark, sous le seuil de 3:1. UCM Palettes garantit ce contraste pour `page/border`.');
+  assert.equal(carte.phrase, 'Sur la page, `elevation/page`, le stroke a un contraste de 2,70:1 en Dark, sous le seuil de 3:1. UCM Palettes garantit ce contraste pour `page/border`.');
   assert.equal(carte.statut, 'Vérifiez la palette dans UCM Palettes, ou le token lié');
 });
 
 test('un échec sur une carte non garantie demande de vérifier la pose du composant', () => {
   const carte = carteDAFaire(constat('n', 'C50', 'contraste', { ...SUR_UN_FOND, rapport: 2.4, fondNomme: 'carte', variableDuTheme: 'page/border', garanti: 'non' }, ['v1'], { type: 'verifier' }), CONTEXTE_A_FAIRE);
-  assert.equal(carte.phrase, 'Sur une carte, `elevation/raised`, le stroke a un contraste de 2,40:1 en Mode 1, Dark, sous le seuil de 3:1. UCM Palettes ne garantit pas ce contraste sur une carte.');
+  assert.equal(carte.phrase, 'Sur une carte, `elevation/raised`, le stroke a un contraste de 2,40:1 en Dark, sous le seuil de 3:1. UCM Palettes ne garantit pas ce contraste sur une carte.');
   assert.equal(carte.statut, 'Vérifiez si Button se pose sur une carte');
 });
 
 test('la page Figma et une variable hors du thème disent qu’aucune garantie ne s’applique', () => {
   const figma = carteDAFaire(constat('f', 'C50', 'contraste', { ...SUR_UN_FOND, fondNomme: 'page-figma', variableDuTheme: '', garanti: 'non' }, ['v1'], { type: 'verifier' }), CONTEXTE_A_FAIRE);
-  assert.equal(figma.phrase, 'Sur le fond de la page Figma, le stroke a un contraste de 2,70:1 en Mode 1, Dark, sous le seuil de 3:1. Aucune garantie d’UCM Palettes ne s’applique au fond de la page Figma.');
+  assert.equal(figma.phrase, 'Sur le fond de la page Figma, le stroke a un contraste de 2,70:1 en Dark, sous le seuil de 3:1. Aucune garantie d’UCM Palettes ne s’applique au fond de la page Figma.');
   const horsTheme = carteDAFaire(constat('h', 'C50', 'contraste', { ...SUR_UN_FOND, fondNomme: 'page', variableDuTheme: '', garanti: 'non' }, ['v1'], { type: 'verifier' }), CONTEXTE_A_FAIRE);
   assert.match(horsTheme.phrase, /^Sur la page, `elevation\/page`, le stroke .* Aucune garantie d’UCM Palettes ne s’applique : la couleur liée n’est pas une variable du thème UCM\.$/);
 });

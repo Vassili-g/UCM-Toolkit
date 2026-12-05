@@ -21,13 +21,16 @@ const racine = path.resolve(__dirname, '..');
  *
  * `docs/notes/Archives/` porte les recherches closes, en attente de
  * suppression : les documents gardés y renvoient par un lien vers un commit.
+ *
+ * `_local/` est ignoré par Git : ses copies de travail (dont des extraits de
+ * `HEAD` faits par `git archive`) ne sont publiées nulle part.
  */
 function fichiersMarkdown(dossier: string): string[] {
   const trouves: string[] = [];
   const dansTests = path.basename(dossier) === 'tests';
   const dansNotes = path.basename(dossier) === 'notes';
   for (const entree of fs.readdirSync(dossier, { withFileTypes: true })) {
-    if (entree.name === 'node_modules' || entree.name === '.git') continue;
+    if (entree.name === 'node_modules' || entree.name === '.git' || entree.name === '_local') continue;
     if (entree.name === 'fixtures' && dansTests) continue;
     if (entree.name === 'Archives' && dansNotes) continue;
     const complet = path.join(dossier, entree.name);

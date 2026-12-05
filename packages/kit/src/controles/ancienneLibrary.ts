@@ -17,6 +17,10 @@
  * Le relevé ne dit pas le type de la variable liée : un champ de peinture reçoit une COLOR, un champ numérique une FLOAT, et Figma
  * refuse tout autre type sur ce champ. Un champ de texte à valeur textuelle ou à valeur composée (`fontFamily`, `lineHeight`)
  * n'a pas de type de candidat : son constat reste sans correction.
+ *
+ * Un layer de composant ne se lie qu'aux tokens de son composant : un remplaçant qui vit dans une collection reconnue autre que `components`
+ * (`layout`, le thème) n'est jamais proposé, sinon C80 accuserait aussitôt la liaison corrigée. Le constat garde alors la clé et le nom du
+ * remplaçant (`cleCible`, `cibleNom`, `couche`) : `proposerLesCorrections` cherche le token du composant, et la préparation crée le token qui l'aliase.
  */
 import { versOctet, versRgb8 } from '../emplois/couleur.js';
 import { natureDuChamp } from '../referentiel/architecture.js';
@@ -24,7 +28,7 @@ import { ECHELLES_DE_REFERENCE } from '../referentiel/reference.js';
 import { IDENTIFIANT_DES_FORMES_TOLEREES } from '../referentiel/vocabulaire.js';
 import { couleurDeLiaison } from './accessibilite.js';
 import { candidatDeLongueur, EGALITE_EN_PIXELS } from './candidatsDeLongueur.js';
-import { collectionDuCatalogue, variableDuCatalogue, type CatalogueDeReference, type LibrariesActives, type VariableDuCatalogue } from './catalogue.js';
+import { collectionDuCatalogue, collectionParCle, variableDuCatalogue, type CatalogueDeReference, type LibrariesActives, type VariableDuCatalogue } from './catalogue.js';
 import type { Constat, Correction } from './constat.js';
 import { liaisonSansEffet } from './liaisonsSansEffet.js';
 import { constatDuComposant, estUnePieceInterne } from './nommage.js';
@@ -145,7 +149,7 @@ function couleurDuLayer(layer: LayerLu, liaison: LiaisonLue): { r: number; g: nu
 }
 
 /** La longueur que le champ porte sur le layer, `undefined` pour un champ que le relevé ne lit pas ou une surcharge dont il ne lit que la bordure. */
-function longueurDuLayer(layer: LayerLu, liaison: LiaisonLue): number | undefined {
+export function longueurDuLayer(layer: LayerLu, liaison: LiaisonLue): number | undefined {
   const { champ } = liaison;
   if (liaison.surcharge) return champ.startsWith('stroke') && champ.endsWith('Weight') ? liaison.surcharge.strokeWeight : undefined;
   const rayons = layer.rayons;
@@ -252,6 +256,12 @@ export function clesDesCandidatsDeRepliDeLAncienneLibrary(releve: ReleveDeCompos
   return [...cles];
 }
 
+/** Ce remplaçant vit-il hors de `components` ? Une collection que le catalogue ne reconnaît pas (fichier libre) ne retient rien. */
+function sortDuComposant(catalogue: CatalogueDeReference, candidat: VariableActive, champ: string): boolean {
+  const role = collectionParCle(catalogue, candidat.collection)?.role;
+  return role !== undefined && role !== null && role !== 'components' && natureDuChamp(champ, candidat.type) !== 'typographie';
+}
+
 function lieuDeLiaison(variant: VariantLu, layer: LayerLu, liaison: LiaisonLue): string {
   const plage = liaison.plage ? `${liaison.plage.debut}-${liaison.plage.fin}` : '';
   return `${variant.id}:${layer.id}${liaison.surcharge ? `>${liaison.surcharge.id}` : ''}:${liaison.champ}:${liaison.indice ?? ''}:${plage}`;
@@ -314,13 +324,20 @@ export function* controlerLesLibrariesAnciennesParEtapes(releve: ReleveDeComposa
         }
         const parNom = index.toutesLues && proposes.length === 1 ? proposes[0] : null;
         const auSuffixe = index.toutesLues && proposes.length === 0 && type !== null ? candidatAuSuffixe(index, catalogue, variant, layer, liaison, type) : null;
-        const candidat = parNom ?? auSuffixe;
-        const repli = !candidat && index.toutesLues && proposes.length === 0 && type !== null
+        const trouve = parNom ?? auSuffixe;
+        const repliTrouve = !trouve && index.toutesLues && proposes.length === 0 && type !== null
           ? candidatDeRepli(index, utilisees ??= liaisonsDuReleve(releve), catalogue, variant, layer, liaison, type) : null;
-        const library = candidat ? index.libraryDe.get(candidat.collection) ?? null : index.uniqueLibrary;
+        // Un remplaçant hors de `components` n'est ni corrigé ni posé en question.
+        const horsDuComposant = trouve ?? repliTrouve;
+        const sort = horsDuComposant !== null && sortDuComposant(catalogue, horsDuComposant, liaison.champ);
+        const candidat = sort ? null : trouve;
+        const repli = sort ? null : repliTrouve;
+        const retenu = candidat ?? (sort ? horsDuComposant : null);
+        const library = retenu ? index.libraryDe.get(retenu.collection) ?? null : index.uniqueLibrary;
         const faits: Constat['faits'] = {
           ancienne: variable.nom, cleVariable: variable.cle, champ: liaison.champ, calque: (liaison.surcharge ?? layer).nom,
-          ...(!candidat ? { motifRemplacement: !index.toutesLues ? 'inventaire-incomplet' : proposes.length > 1 ? 'plusieurs-candidats' : repli ? 'un-candidat-du-groupe' : 'aucun-candidat' } : {}),
+          ...(sort && horsDuComposant ? { motifRemplacement: 'hors-du-composant', cleCible: horsDuComposant.cle, cibleNom: horsDuComposant.nom, couche: collectionParCle(catalogue, horsDuComposant.collection)?.nom ?? '' } : {}),
+          ...(!candidat && !sort ? { motifRemplacement: !index.toutesLues ? 'inventaire-incomplet' : proposes.length > 1 ? 'plusieurs-candidats' : repli ? 'un-candidat-du-groupe' : 'aucun-candidat' } : {}),
           ...(liaison.indice === undefined ? {} : { indice: liaison.indice }),
           ...(liaison.plage ? { plageDebut: liaison.plage.debut, plageFin: liaison.plage.fin } : {}),
           ...(liaison.surcharge ? { surcharge: liaison.surcharge.id } : {}),

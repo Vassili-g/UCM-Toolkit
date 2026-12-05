@@ -515,10 +515,23 @@ function* combinaisonsDeModes(
     colonnes.push({ collection, modes });
     total = multiplier(total, modes.length);
   }
-  const prises: Combinaison[] = [];
   const rangs = colonnes.map(() => 0);
   const voulues = total.length === 1 ? Math.min(total[0], limite) : limite;
+  const choisies: number[][] = [];
   for (let n = 0; n < voulues; n++) {
+    yield;
+    choisies.push([...rangs]);
+    for (let i = colonnes.length - 1; i >= 0; i--) {
+      rangs[i] += 1;
+      if (rangs[i] < colonnes[i].modes.length) break;
+      rangs[i] = 0;
+    }
+  }
+  // Seule une collection dont le mode change d'une combinaison mesurée à l'autre s'écrit dans l'étiquette : « Mode 1, Light, Mode 1 »
+  // où trois collections n'ont qu'un mode ne dit rien au designer.
+  const varie = colonnes.map((_, i) => choisies.some((rang) => rang[i] !== choisies[0][i]));
+  const prises: Combinaison[] = [];
+  for (const rang of choisies) {
     yield;
     const modes = new Map<string, string>();
     const etiquettes: string[] = [];
@@ -526,20 +539,16 @@ function* combinaisonsDeModes(
     const sansThemeModes: string[] = [];
     for (let i = 0; i < colonnes.length; i++) {
       const { collection } = colonnes[i];
-      const mode = colonnes[i].modes[rangs[i]];
+      const mode = colonnes[i].modes[rang[i]];
       modes.set(collection.cle, mode.id);
-      etiquettes.push(`${collection.nom} en ${mode.nom}`);
-      if (collection !== themeDuRepli) { sansTheme.push(etiquettes[i]); sansThemeModes.push(mode.id); }
+      const etiquette = `${collection.nom} en ${mode.nom}`;
+      if (varie[i]) etiquettes.push(etiquette);
+      if (collection !== themeDuRepli) { if (varie[i]) sansTheme.push(etiquette); sansThemeModes.push(mode.id); }
     }
     prises.push({
       modes, etiquette: etiquettes.join(', '),
       ...(themeDuRepli ? { sansTheme: { etiquette: sansTheme.join(', '), cle: sansThemeModes.join(SEPARATEUR) } } : {}),
     });
-    for (let i = colonnes.length - 1; i >= 0; i--) {
-      rangs[i] += 1;
-      if (rangs[i] < colonnes[i].modes.length) break;
-      rangs[i] = 0;
-    }
   }
   return { prises, total };
 }

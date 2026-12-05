@@ -287,7 +287,7 @@ test('les couches par étapes conservent l’ordre des liaisons et des cibles di
   const attendu = [
     {
       id: 'C80:direct:layer-direct:fills:0', code: 'C80', type: 'corriger', famille: 'liaisons', variants: ['direct'], layers: ['layer-direct'],
-      faits: { token: 'primitive', couche: 'primitives', champ: 'fills', calque: 'container' },
+      faits: { token: 'primitive', couche: 'primitives', champ: 'fills', calque: 'container', indice: 0 },
     },
     {
       id: 'C20:alias:v1:v2:couleur:theme', code: 'C20', type: 'corriger', famille: 'liaisons', variants: ['alias'], layers: ['layer-alias'],
@@ -374,7 +374,7 @@ test('C80 signale une couleur liée directement à theme ou à une primitive, en
   const versTheme = controlerCouches(r, catalogueEtendu({ nom: 'primary/solid/background', collection: 'theme' }));
   assert.deepEqual(codes(versTheme), ['C80']);
   assert.equal(versTheme[0].famille, 'liaisons');
-  assert.deepEqual(versTheme[0].faits, { token: 'primary/solid/background', couche: 'theme', champ: 'fills', calque: 'container' });
+  assert.deepEqual(versTheme[0].faits, { token: 'primary/solid/background', couche: 'theme', champ: 'fills', calque: 'container', indice: 0 });
   assert.deepEqual(codes(controlerCouches(r, catalogueEtendu({ nom: 'color/blue/500', collection: 'primitives' }))), ['C80']);
   // Une couleur de strokes suit la même règle.
   r.variants = [variante('default', {}, 'v0', { champ: 'strokes' })];

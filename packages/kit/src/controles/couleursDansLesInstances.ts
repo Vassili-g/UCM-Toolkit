@@ -135,6 +135,17 @@ export function constatsDesCouleursDInstance(
   return constats;
 }
 
+/**
+ * Retire le C49 d'une icône dont chaque layer porte un C92 avec correction (R-3). La couleur que le C49 mesure est celle de l'aperçu de
+ * l'icône, que la liaison de C92 remplace par le premier plan de l'hôte : après Appliquer, la relecture mesure ce premier plan et rend un
+ * C49 s'il échoue encore. Un C49 dont un layer n'a pas de C92 corrigeable garde tous ses layers, parce que son rapport est le pire du groupe.
+ */
+export function sansLeContrasteDesIconesCorrigees(constats: readonly Constat[]): Constat[] {
+  const corriges = new Set(constats.flatMap((constat) => (constat.code === 'C92' && constat.correction && typeof constat.faits.surcharge === 'string' ? [constat.faits.surcharge] : [])));
+  if (corriges.size === 0) return [...constats];
+  return constats.filter((constat) => !(constat.code === 'C49' && constat.faits.usage === 'icone' && constat.layers.length > 0 && constat.layers.every((layer) => corriges.has(layer))));
+}
+
 /** Un variant de l'hôte ou d'une de ses pièces : ce que le jugement et la recherche du token lisent. */
 type VariantDeLHote = VariantLu | NonNullable<ReleveDeComposant['wrappers']>[number]['variants'][number];
 

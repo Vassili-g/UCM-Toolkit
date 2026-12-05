@@ -213,6 +213,8 @@ function mesuresDuPlan(releve: Releve, plan: PreparationDesTokens): Record<strin
       ?.layers.find((layer) => layer.id === lieu.layer)?.valeursEnDur.find((dure) => dure.champ === lieu.champ)?.valeur);
     const [premiere] = valeurs;
     if (premiere !== undefined && valeurs.every((valeur) => valeur === premiere)) mesures[variable.nom] = premiere;
+    // Une taille déjà liée hors du composant n'a pas de valeur en dur : sa mesure est celle de la variable que le token aliase.
+    else if (valeurs.every((valeur) => valeur === undefined) && variable.vise?.valeur !== undefined) mesures[variable.nom] = variable.vise.valeur;
   }
   return mesures;
 }

@@ -95,7 +95,7 @@ const avecLesFaits = (constat: Constat, layer: string, meta: string): string => 
 /** La famille de layout dont C29 cherche un token, d'après le champ lu : la règle du kit (`familleLayoutCompatible`). */
 function familleDeLayout(champ: string): string {
   if (/radius/i.test(champ)) return 'radius';
-  if (/^(strokeWeight|borderWidth)$/i.test(champ)) return 'stroke';
+  if (/^(strokeWeight|borderWidth|stroke(Top|Right|Bottom|Left)Weight)$/i.test(champ)) return 'stroke';
   return 'sizing';
 }
 
