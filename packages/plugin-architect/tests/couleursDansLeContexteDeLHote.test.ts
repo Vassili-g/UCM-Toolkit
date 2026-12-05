@@ -90,7 +90,10 @@ test('P41 3.2 (3) : le calque que le jugement de l’hôte cite perd son C66 de 
   const avecHote = await analyserDocument(dessinDeLaPiece('icones-bouton', 'cellule-0'), { hotes: true });
   const couleurs = codes(avecHote.constats, 'C66').filter(({ faits }) => String(faits.motif).startsWith('couleur'));
   assert.deepEqual(couleurs.map(({ layers }) => layers), [['icone-gauche']]);
-  assert.deepEqual(codes(avecHote.constats, 'C49', 'C50', 'C87'), []);
+  // Aucune mesure ni C87 ; la pièce au fond transparent dit seulement, en information, qu'aucun fond de l'hôte n'est lu (lot 3.4).
+  const restants = codes(avecHote.constats, 'C49', 'C50', 'C87');
+  assert.deepEqual(restants.map(({ id }) => id), ['C49:couverture:.Cellule:fond-externe-absent']);
+  assert.equal(restants[0].type, 'info');
 });
 
 const constatDeCouleur = (calque: string, motif = 'couleur-sans-variable'): Constat => ({

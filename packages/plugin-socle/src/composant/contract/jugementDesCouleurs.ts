@@ -74,6 +74,32 @@ export type JugementDesCouleurs = {
   feuilles: Map<ComponentNode, VariantTokenLeaves>;
   /** Les calques dont chaque peinture libre est jugée d'aperçu, `nodeId|champ` : leur perte de couleur non transmise ne se publie pas. */
   apercusEnDur: Set<string>;
+  /** Les occurrences de pièce de l'hôte, avec ce que chacune repeint : Architect en tire le contraste de toutes les variantes de la pièce. */
+  occurrences: OccurrenceJugee[];
+  /** Le chemin publié de chaque calque, par variante des pièces citées (`nodeId` de la variante) : il relie un repeint au calque du maître. */
+  cheminsParVariante: Map<string, PublishedNodePaths>;
+};
+
+/** Un emplacement de peinture d'un calque publié : le chemin, le champ et le rang dans la pile du champ. */
+export type EmplacementDePeinture = { chemin: string[]; champ: Champ; indice: number };
+
+/**
+ * Une occurrence de pièce et ce qu'elle repeint (P41, lot 3.4). `signature` est celle de `releveDesPeintures` : `lie:<id de la variable>`,
+ * `libre:r,g,b@opacité`, `type:<type>`, ou `retiree` pour une peinture que l'occurrence a retirée ou masquée. Seuls les emplacements où la
+ * peinture de l'occurrence diffère de celle de la variante qu'elle cite s'y trouvent ; la convention d'UCM les étend à toutes ses `atteintes`.
+ */
+export type OccurrenceJugee = {
+  /** Clé de l'entrée de `pieces`. */
+  piece: string;
+  /** Identifiant de l'instance posée. */
+  instance: string;
+  /** `nodeId` de la variante que l'instance cite. */
+  variant: string;
+  /** Les `nodeId` des variantes que l'occurrence peut montrer, celle qu'elle cite comprise. */
+  atteintes: string[];
+  repeints: Array<EmplacementDePeinture & { signature: string }>;
+  /** Les emplacements dont l'occurrence n'a pas lu le champ en entier. */
+  incertains: EmplacementDePeinture[];
 };
 
 /** Une occurrence de pièce, avec le propriétaire qui la pose. */
@@ -177,7 +203,18 @@ type Jugee = {
   repeints: ReadonlyMap<string, ReadonlySet<string>>;
   /** Les emplacements de peinture libre dont l'occurrence n'a pas lu le champ : aucun verdict ne se prouve. */
   incertains: ReadonlySet<string>;
+  /** Les peintures que l'occurrence pose à un emplacement indexé (`cleDeLaPeinture`) : la signature, ou `RETIREE`. */
+  poses: ReadonlyMap<string, string>;
 };
+
+/** L'emplacement qu'une clé de `cleDeLaPeinture` désigne. */
+function emplacementDeLaCle(cle: string): EmplacementDePeinture {
+  const sansSuffixe = cle.slice(0, -'|libre'.length);
+  const rangDeLIndice = sansSuffixe.lastIndexOf('|');
+  const jusquAuChamp = sansSuffixe.slice(0, rangDeLIndice);
+  const rangDuChamp = jusquAuChamp.lastIndexOf('|');
+  return { chemin: JSON.parse(jusquAuChamp.slice(0, rangDuChamp)) as string[], champ: jusquAuChamp.slice(rangDuChamp + 1) as Champ, indice: Number(sansSuffixe.slice(rangDeLIndice + 1)) };
+}
 
 function jugerUneOccurrence(occurrence: Occurrence): Jugee {
   const { renvoi, cible } = occurrence;
@@ -191,6 +228,7 @@ function jugerUneOccurrence(occurrence: Occurrence): Jugee {
     if (!memeEnsemble(maitre.get(cle) ?? new Set(), pose)) repeints.set(cle, pose);
   }
   const incertains = new Set<string>();
+  const poses = new Map<string, string>();
   const feuilleDuMaitre = citee ? extracted.vuesParVariant.get(citee)?.feuille : undefined;
   if (feuilleDuMaitre) {
     const cheminsDuMaitre = extracted.cheminsParVariant.get(citee as ComponentNode) ?? new Map();
@@ -200,10 +238,10 @@ function jugerUneOccurrence(occurrence: Occurrence): Jugee {
       const champ = cle.split('|').slice(0, -2).join('|');
       if (!dePose.lus.has(champ)) { incertains.add(cle); continue; }
       const pose = dePose.piles.get(cle) ?? RETIREE;
-      if ((duMaitre.piles.get(cle) ?? RETIREE) !== pose) repeints.set(cle, new Set([pose]));
+      if ((duMaitre.piles.get(cle) ?? RETIREE) !== pose) { repeints.set(cle, new Set([pose])); poses.set(cle, pose); }
     }
   }
-  return { occurrence, atteintes: variantesAtteintes(occurrence), repeints, incertains };
+  return { occurrence, atteintes: variantesAtteintes(occurrence), repeints, incertains, poses };
 }
 
 /**
@@ -285,5 +323,17 @@ export function jugerLesCouleursDesPieces(hote: Analyse, options: OptionsDeJugem
     }
   }
   const apercusEnDur = new Set([...peintures].filter(([, { libres, apercus }]) => libres === apercus).map(([cle]) => cle));
-  return { couleurs, feuilles, apercusEnDur };
+  const occurrencesJugees: OccurrenceJugee[] = [...parCible.values()].flat().map(({ occurrence, atteintes, incertains, poses }) => ({
+    piece: occurrence.renvoi.piece, instance: occurrence.renvoi.nodeId, variant: occurrence.renvoi.variant, atteintes: [...atteintes],
+    repeints: [...poses].map(([cle, signature]) => ({ ...emplacementDeLaCle(cle), signature })),
+    incertains: [...incertains].map(emplacementDeLaCle),
+  }));
+  const cheminsParVariante = new Map<string, PublishedNodePaths>();
+  for (const piece of parCible.keys()) {
+    for (const { component } of piece.pourLaPublication.matrix.variants) {
+      const chemins = piece.pourLaPublication.extracted.cheminsParVariant.get(component);
+      if (chemins) cheminsParVariante.set(component.id, chemins);
+    }
+  }
+  return { couleurs, feuilles, apercusEnDur, occurrences: occurrencesJugees, cheminsParVariante };
 }

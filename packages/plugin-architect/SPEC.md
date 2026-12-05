@@ -633,6 +633,13 @@ mêmes C87 ; avec plusieurs, le designer choisit l'hôte, et le panneau le nomme
 en tête. Sans hôte, ou si la recherche s'arrête avant la fin (borne de 1 000
 instances, annulation, lecture refusée), le panneau le dit et la pièce ne reçoit
 aucun C87.
+Avec un hôte établi, le contraste (C49, C50) se mesure sur toutes les variantes de la pièce, y compris celles que l'hôte ne pose jamais.
+Pour chaque variante, une vue reçoit les couleurs du maître ; une occurrence qui peut la montrer y pose ce qu'elle repeint à la place du
+gris d'aperçu, et deux occurrences qui repeignent autrement donnent deux mesures, dont la pire se rend (`faits.occurrence` nomme l'instance).
+Le fond du maître se mesure d'abord ; la page et la carte du thème ne le remplacent pas. Un aperçu dont aucun repeint n'est prouvé, une
+peinture libre que l'hôte ne juge pas et un fond transparent que l'analyse ne complète pas (l'hôte autour de l'occurrence n'est pas encore
+lu) ne se mesurent pas : la section Informations dit, par variante et par cause, combien de cibles n'ont pas été mesurées. Les variantes
+désactivées restent exclues (C53 les compte), et les 5 000 combinaisons de modes se partagent entre toutes les vues.
 Une occurrence qui atteint la variante sans repeindre l'emplacement laisse voir
 la couleur du maître : l'emplacement garde son constat. La carte nomme la
 pièce, la variante, le layer et le champ, puis demande de relier la couleur à un

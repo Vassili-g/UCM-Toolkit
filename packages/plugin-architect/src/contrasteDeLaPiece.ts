@@ -1,0 +1,71 @@
+/**
+ * Ce que l'analyse de l'hôte dit des repeints de ses occurrences, au format que le contraste du kit lit (P41, lot 3.4).
+ *
+ * Le jugement est celui du socle (`jugerLesCouleursDesPieces`) : il relève les occurrences de la pièce, les variantes que chacune atteint
+ * et les emplacements qu'elle repeint, par chemin publié. Ce fichier traduit ces emplacements en identifiants de calques des variantes de
+ * la pièce, et la signature d'une peinture en la peinture qu'elle désigne ; il ne juge aucune couleur ni aucun contraste. Une variable
+ * liée se retrouve par son identifiant Figma, car le catalogue range les variables par clé.
+ *
+ * L'hôte autour de l'occurrence (`fond`) n'est pas lu ici : sans lui, un fond interne transparent reste indéterminé.
+ */
+import { DOSSIER_DES_COMPOSANTS_UCM, type EmplacementIncertain, type OccurrenceDeContraste, type PoseDeLOccurrence, type RepeintDeLOccurrence } from '@ucm-kit/core/controles';
+import type { ResultatInterne } from 'ucm-plugin-socle/src/composant/analyse/resultat';
+import { jugerLesCouleursDesPieces } from 'ucm-plugin-socle/src/composant/contract/jugementDesCouleurs';
+
+/** La clé du catalogue d'une variable désignée par son identifiant Figma ; `undefined` quand la lecture échoue. */
+export type ResolutionDeVariable = (identifiant: string) => Promise<string | undefined>;
+
+/** La peinture qu'une signature de `releveDesPeintures` désigne. Une variable que la lecture ne retrouve pas reste d'un type que le moteur ne mesure pas. */
+function poseDe(signature: string, cles: ReadonlyMap<string, string | undefined>): PoseDeLOccurrence {
+  if (signature === 'retiree') return { genre: 'retiree' };
+  if (signature.startsWith('lie:')) {
+    const cle = cles.get(signature.slice('lie:'.length));
+    return cle === undefined ? { genre: 'autre', type: 'VARIABLE_ILLISIBLE' } : { genre: 'liee', variable: cle };
+  }
+  const libre = /^libre:([^,]+),([^,]+),([^@]+)@(.+)$/.exec(signature);
+  if (libre) return { genre: 'libre', couleur: { r: Number(libre[1]), g: Number(libre[2]), b: Number(libre[3]) }, opacite: Number(libre[4]) };
+  return { genre: 'autre', type: signature.startsWith('type:') ? signature.slice('type:'.length) : signature };
+}
+
+/**
+ * Les occurrences de la pièce dans `interneDeLHote`, restreintes aux variantes `variantes` (identifiants des variantes de son maître) :
+ * leurs variantes atteintes, leurs repeints et leurs emplacements illisibles, aux identifiants des calques du maître. Un résultat sans
+ * pièce, comme celui d'un double de test, n'en a aucune.
+ */
+export async function occurrencesDeContraste(
+  interneDeLHote: Pick<ResultatInterne, 'pourLaPublication'>, variantes: ReadonlySet<string>, resoudre: ResolutionDeVariable,
+): Promise<OccurrenceDeContraste[]> {
+  if (!interneDeLHote.pourLaPublication?.pieces?.size) return [];
+  const jugement = jugerLesCouleursDesPieces(interneDeLHote as ResultatInterne, { dossierDesComposants: DOSSIER_DES_COMPOSANTS_UCM });
+  const concernees = jugement.occurrences.filter(({ atteintes }) => atteintes.some((id) => variantes.has(id)));
+  const identifiants = new Set(concernees.flatMap(({ repeints }) => repeints.map(({ signature }) => signature).filter((signature) => signature.startsWith('lie:')).map((signature) => signature.slice('lie:'.length))));
+  const cles = new Map<string, string | undefined>();
+  for (const identifiant of identifiants) cles.set(identifiant, await resoudre(identifiant).catch((): undefined => undefined));
+
+  // Le chemin publié d'un calque désigne, dans chaque variante, un seul calque : on le retrouve par son chemin.
+  const calquesParChemin = new Map<string, Map<string, string[]>>();
+  const calquesDe = (variante: string, chemin: readonly string[]): string[] => {
+    let index = calquesParChemin.get(variante);
+    if (!index) {
+      index = new Map();
+      for (const [id, publie] of jugement.cheminsParVariante.get(variante) ?? []) index.set(JSON.stringify(publie), [...(index.get(JSON.stringify(publie)) ?? []), id]);
+      calquesParChemin.set(variante, index);
+    }
+    return index.get(JSON.stringify(chemin)) ?? [];
+  };
+
+  return concernees.map(({ instance, atteintes, repeints, incertains }): OccurrenceDeContraste => {
+    const gardees = atteintes.filter((id) => variantes.has(id));
+    const poses: RepeintDeLOccurrence[] = [];
+    const inconnus: EmplacementIncertain[] = [];
+    for (const variante of gardees) {
+      for (const { chemin, champ, indice, signature } of repeints) {
+        for (const calque of calquesDe(variante, chemin)) poses.push({ variante, calque, champ, indice, pose: poseDe(signature, cles) });
+      }
+      for (const { chemin, champ, indice } of incertains) {
+        for (const calque of calquesDe(variante, chemin)) inconnus.push({ variante, calque, champ, indice });
+      }
+    }
+    return { instance, atteintes: gardees, repeints: poses, incertains: inconnus };
+  });
+}

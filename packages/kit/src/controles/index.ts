@@ -7,9 +7,10 @@ export type { CibleDeSaisie, Constat, Correction, CreationDeVariable, Question }
 export type { TypeDAlerte } from '../referentiel/signaux.js';
 export type { CodeDeConstat } from './codes.js';
 export { CODES_DES_CONSTATS } from './codes.js';
-export type { NiveauWcag } from './accessibilite.js';
+export type { NiveauWcag, VueDeContraste } from './accessibilite.js';
+export type { CouleursDeLaPiece, EmplacementIncertain, FondDeLOccurrence, OccurrenceDeContraste, PoseDeLOccurrence, RepeintDeLOccurrence } from './contrasteDesPieces.js';
 export {
-  controlerLAccessibilite, controlerLAccessibiliteParEtapes, BORNE_DE_COMBINAISONS, SEUILS_D_ACCESSIBILITE,
+  controlerLAccessibilite, controlerLAccessibiliteParEtapes, controlerLeContrasteDeLaPiece, controlerLeContrasteDeLaPieceParEtapes, BORNE_DE_COMBINAISONS, SEUILS_D_ACCESSIBILITE,
   CIBLE_MINIMALE_PX, CIBLE_TACTILE_PX, TEXTE_MINIMAL_PX,
 } from './accessibilite.js';
 export { PROFONDEUR_D_ALIAS } from '../emplois/couleur.js';
