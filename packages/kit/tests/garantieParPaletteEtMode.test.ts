@@ -72,7 +72,7 @@ test('garde : la proposition de lier Jaune/Surface/foreground sur Rouge/Surface/
 test('modes : un texte qui force Dark sur un fond resté en Light, paire de deux modes, garde le seuil 4,5', () => {
   const o = grisAuRapport(FOND, 3.82);
   const cat = catalogue('Jaune/Surface/foreground', 'Jaune/Surface/pressed', { premier: o, fond: FOND });
-  // Light : texte noir (21:1 sur le fond Light) ; Dark : texte au gris o. Le fond vaut FOND dans les deux modes.
+  // Light : texte noir (21:1 sur le fond Light) ; Dark : texte au gris o. Le fond vaut `FOND` dans les deux modes.
   (cat.variables[0] as any).valeurs = { l: { valeur: gris(0) }, d: { valeur: gris(o) } };
   (cat.variables[1] as any).valeurs = { l: { valeur: gris(FOND) }, d: { valeur: gris(255) } };
   const t = texte();

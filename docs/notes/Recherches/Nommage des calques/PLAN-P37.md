@@ -53,7 +53,7 @@ Ce plan suit la piste P37 de `docs/notes/Recherches/Evolutions globales/pistes.j
 ## Étape 4. Mesure, recette et publication
 
 - [ ] 4.2b Passe de vérification croisée : des chasseurs Opus et Codex explorent chaque zone critique de la piste, en tours alternés, jusqu'à un tour sans faille prouvée. Chaque faille est corrigée avec un test de régression. Dépend de : 3.3.
-  - [ ] 4.2b1 Tour 1 (Opus) : 9 failles prouvées sur le nommage des calques et la Préparation, plus 2 sur leur écriture depuis le panneau (Appliquer n'envoyait pas le renommage ; « Ne plus proposer » le laissait applicable). Corrigées, à commiter.
+  - [x] 4.2b1 Tour 1 (Opus) : 9 failles prouvées sur le nommage des calques et la Préparation, plus 2 sur leur écriture depuis le panneau (Appliquer n'envoyait pas le renommage ; « Ne plus proposer » le laissait applicable). Corrigées. (b2130fd1)
   - [ ] 4.2b2 Tour 2, moteurs inversés : Opus là où Codex a chassé, Codex là où Opus a chassé.
 - [ ] 4.1 Reconstruire Architect par `npm run build:plugin -- architect`, puis (mainteneur) reprendre la capture du Button et de StressTest. Dépend de : 3.3.
 - [ ] 4.2 Mesurer C89, C90 et C91 sur les deux nouvelles captures. Chaque constat rendu se justifie, ou devient un test rouge et sa correction. Dépend de : 4.1.
