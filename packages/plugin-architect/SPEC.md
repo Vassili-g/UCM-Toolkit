@@ -625,8 +625,14 @@ variante, layer, champ et indice, sans correction et sans blocage de l'export.
 Une peinture libre du maître (un fill ou un stroke sans variable) se juge de
 même, à son indice dans la pile du champ : si chaque occurrence qui montre la
 variante la remplace, elle est d'aperçu ; sinon elle reçoit un C87 d'origine
-`en-dur`, sans token dans ses faits. Une pièce interne analysée seule ne reçoit
-aucun C87 tant que son hôte n'est pas connu.
+`en-dur`, sans token dans ses faits. Une pièce interne analysée seule se juge
+depuis son hôte : Architect cherche les composants qui la posent (les instances
+de chaque variante, remontées jusqu'au premier composant ancêtre). Avec un hôte,
+elle reçoit les verdicts de l'analyse de l'hôte pour ses variantes, donc les
+mêmes C87 ; avec plusieurs, le designer choisit l'hôte, et le panneau le nomme
+en tête. Sans hôte, ou si la recherche s'arrête avant la fin (borne de 1 000
+instances, annulation, lecture refusée), le panneau le dit et la pièce ne reçoit
+aucun C87.
 Une occurrence qui atteint la variante sans repeindre l'emplacement laisse voir
 la couleur du maître : l'emplacement garde son constat. La carte nomme la
 pièce, la variante, le layer et le champ, puis demande de relier la couleur à un

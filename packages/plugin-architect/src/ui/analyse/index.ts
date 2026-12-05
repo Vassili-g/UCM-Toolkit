@@ -34,6 +34,7 @@ import { TEXTES } from '../textes';
 import { telecharger } from '../telechargement';
 import type { VueComposant } from '../vues/composant';
 import { estHorsUcm } from '../vues/horsUcm';
+import { creerLAlerteDeLHote } from './hote';
 import { contenuDuRapport, nomDuRapport } from './rapport';
 
 const T = TEXTES.panneauDesConstats;
@@ -420,6 +421,9 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
     return { points, enfants: [...(sommaireHote.hasChildNodes() ? [sommaireHote] : []), listeHote] };
   }
 
+  /** L'alerte du composant qui pose la pièce interne ; son choix relance l'analyse avec l'hôte désigné. */
+  const alerteDeLHote = (analyse: AnalyseRecue): HTMLElement[] => (analyse.hotes ? [creerLAlerteDeLHote(analyse.hotes, (hote) => app.analyser('analyser', hote))] : []);
+
   function enfants(): HTMLElement[] {
     const { lecture } = etat.composant;
     const brute = etat.analyse;
@@ -444,7 +448,7 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
       const { libelle, barre, annuler } = progressionDe(brute.progression);
       const { points, enfants: elements } = montrerLesElements(lecture, brute);
       const etatDeLAnalyse = points > 0 ? `${libelle}, ${TEXTES.elementsDuPanneau.points(points)}` : libelle;
-      return [resume(lecture, etatDeLAnalyse, brute.variants.length), barre, annuler, creerAlerte('verifier', { texte: T.provisoire }), ...elements];
+      return [resume(lecture, etatDeLAnalyse, brute.variants.length), ...alerteDeLHote(brute), barre, annuler, creerAlerte('verifier', { texte: T.provisoire }), ...elements];
     }
     if ((brute && calculEnCours(brute)) || demandeDAnalyseEnCours(etat) !== null) {
       const { libelle, barre, annuler } = progressionDe(brute && calculEnCours(brute) ? brute.progression : null);
@@ -477,9 +481,9 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
     if (analyse.statut === 'partielle') {
       if (!analyse.perimee) alertes.push(alerteDeLaPartielle(analyse.causes));
     } else if (analyse.constats.length === 0 && ignoresDe(analyse).length === 0 && !aPreparer(analyse) && !aDesLiaisonsPreparees(analyse) && !analyse.perimee && analyse.ecriture === null) {
-      return [resume(lecture, P.analyseA(heure(analyse.recueA), analyse.dureeMs), analyse.variants.length), ...declarationIncertaine, creerAlerte('tenu', { titre: T.aucunTitre(lecture.sujet.nom, variants), meta: T.aucunMeta })];
+      return [resume(lecture, P.analyseA(heure(analyse.recueA), analyse.dureeMs), analyse.variants.length), ...alerteDeLHote(analyse), ...declarationIncertaine, creerAlerte('tenu', { titre: T.aucunTitre(lecture.sujet.nom, variants), meta: T.aucunMeta })];
     }
-    alertes.push(...declarationIncertaine);
+    alertes.push(...alerteDeLHote(analyse), ...declarationIncertaine);
     if (analyse.perimee) alertes.push(creerAlerte('info', { titre: T.perimeTitre, texte: `${T.perimeMeta} ${T.perimeTexte}` }));
     // Le refus d'un Actualiser pendant l'écriture : l'écriture affichée ne change pas, le panneau dit seulement pourquoi rien n'est parti.
     if (analyse.refusPendantEcriture && analyse.ecriture !== null) alertes.push(creerAlerte('info', { titre: T.occupeTitre, texte: T.occupeTexte }));

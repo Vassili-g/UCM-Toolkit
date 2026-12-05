@@ -10,7 +10,7 @@ import { TYPES_D_ALERTE, type TypeDAlerte } from '@ucm-kit/core/referentiel';
 
 import type { LectureDeComposant } from '../../composant';
 import type { PluginMessage } from '../../messages';
-import type { CauseDePartielle, CauseDePeremption, ProgressionDAnalyse, RenduDAnalyse } from '../../messages/analyse';
+import type { CauseDePartielle, CauseDePeremption, HotesDeLAnalyse, ProgressionDAnalyse, RenduDAnalyse } from '../../messages/analyse';
 import type { Constat, Correction, IdentiteDAnalyse } from '../../messages/commun';
 import type { PreparationVue } from '../../messages/preparation';
 import type { LiaisonEnAttente } from '../../preparations';
@@ -55,6 +55,8 @@ export interface AnalyseRecue {
   readonly causes: readonly CauseDePartielle[];
   /** Le composant n'a aucun token `components` : le panneau propose de les préparer. */
   readonly sansTokens: boolean;
+  /** La recherche du composant qui pose une pièce interne analysée seule (P41) ; absent d'un autre composant. */
+  readonly hotes?: HotesDeLAnalyse;
   /** Les variants lus sur le total, pendant l'analyse. */
   readonly progression: ({ readonly lus: number; readonly total: number } & Partial<ProgressionDAnalyse>) | null;
   /** Un changement du document ou de la sélection a rendu ces constats périmés ; l'interface les garde. */
@@ -158,7 +160,7 @@ export function recevoirUneAnalyse(etat: Etat, message: MessageRecuDeLAnalyse): 
     const ignores = provisoire ? message.ignores : [];
     etat.analyse = {
       identite: message.analyse, statut: provisoire ? 'provisoire' : message.statut, constats: visibles(message.constats, ignores), tous: message.constats, ignores, repondues: {}, variants: message.variants,
-      lecture: message.lecture, causes: provisoire ? [] : message.causes ?? [], sansTokens: provisoire ? false : message.sansTokens, progression: null, perimee: false, cause: null, ecriture: null, refusPendantEcriture: false, lot: null, appliquees: [], liaisons: null, liaisonsDemandees: false, recueA: Date.now(),
+      lecture: message.lecture, causes: provisoire ? [] : message.causes ?? [], sansTokens: provisoire ? false : message.sansTokens, ...(message.hotes ? { hotes: message.hotes } : {}), progression: null, perimee: false, cause: null, ecriture: null, refusPendantEcriture: false, lot: null, appliquees: [], liaisons: null, liaisonsDemandees: false, recueA: Date.now(),
       ...(dureeMs !== undefined ? { dureeMs } : {}),
       ...(etat.composant?.selection ? { selection: etat.composant.selection.id } : {}),
     };
@@ -173,7 +175,7 @@ export function recevoirUneAnalyse(etat: Etat, message: MessageRecuDeLAnalyse): 
     case 'analyse-provisoire':
       // Un seul provisoire par analyse : un second, un tardif après le final et celui d'une analyse périmée sont refusés.
       if (courante.statut !== 'en-cours' || courante.perimee) return;
-      etat.analyse = { ...courante, statut: 'provisoire', constats: visibles(message.constats, message.ignores), tous: message.constats, ignores: message.ignores, variants: message.variants, lecture: message.lecture };
+      etat.analyse = { ...courante, statut: 'provisoire', constats: visibles(message.constats, message.ignores), tous: message.constats, ignores: message.ignores, variants: message.variants, lecture: message.lecture, ...(message.hotes ? { hotes: message.hotes } : {}) };
       return;
     case 'analyse':
       // Une analyse déjà finie ou périmée ne reprend pas un final tardif de la même identité : les constats reçus restent, non applicables.
@@ -181,7 +183,7 @@ export function recevoirUneAnalyse(etat: Etat, message: MessageRecuDeLAnalyse): 
       // Le sandbox garde périmée l'analyse qu'un `perime` a atteinte : le message final ne la rend pas applicable.
       etat.analyse = {
         ...courante, statut: message.statut, constats: visibles(message.constats, courante.ignores, courante.propositions), tous: message.constats, variants: message.variants,
-        lecture: message.lecture, causes: message.causes ?? [], sansTokens: message.sansTokens, progression: null, recueA: Date.now(),
+        lecture: message.lecture, causes: message.causes ?? [], sansTokens: message.sansTokens, ...(message.hotes ? { hotes: message.hotes } : {}), progression: null, recueA: Date.now(),
         ...(dureeMs !== undefined ? { dureeMs } : {}),
       };
       return;

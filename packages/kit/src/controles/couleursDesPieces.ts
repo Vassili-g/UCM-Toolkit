@@ -16,8 +16,8 @@
 import { joinTokenPath } from '../format/chemins-de-tokens.js';
 import type { COLLECTIONS } from '../referentiel/architecture.js';
 import type { Constat } from './constat.js';
-import { couleursDeLaPieceSansHote, proprietaireDesTokens, type ContexteDHote } from './contexteDHote.js';
-import { estUnTokenDuComposantHote } from './nommage.js';
+import { contexteEtabli, couleursDeLaPieceSansHote, proprietaireDesTokens, type ContexteDHote } from './contexteDHote.js';
+import { estUnePieceInterne, estUnTokenDuComposantHote } from './nommage.js';
 import type { LayerLu, LiaisonLue, ReleveDeComposant } from './releve.js';
 
 /** Le dossier des composants d'un fichier qui suit l'architecture UCM : la collection `components`. */
@@ -93,15 +93,20 @@ function origineDe(liaison: LiaisonLue, token: string, dossier: string): 'style'
  *
  * Une pièce interne analysée seule (D22) n'a pas de propriétaire de tokens : ses sous-pièces se jugeraient sur le nom de la pièce, qui
  * n'est pas celui du composant dont elles prennent les tokens. Sans contexte d'hôte établi (`contexteEtabli`), aucun constat ; avec lui,
- * `faits.hote` nomme l'hôte du contexte (P41, lot 2.2).
+ * `faits.hote` nomme l'hôte du contexte (P41, lot 2.2). La pièce analysée seule porte ses propres variantes dans `releve.variants`, pas dans
+ * `releve.wrappers` : avec un contexte établi, elles se cherchent d'abord, avant celles de ses sous-pièces (P41, lot 3.2).
  */
 export function constatsDesCouleursDesPieces(releve: ReleveDeComposant, couleurs: readonly CouleurDePieceJugee[], dossier: string | undefined, hote?: ContexteDHote): Constat[] {
   if (dossier === undefined || couleursDeLaPieceSansHote(releve, hote)) return [];
   const proprietaire = proprietaireDesTokens(releve, hote);
   const constats = new Map<string, Constat>();
+  const pieces: ReadonlyArray<{ readonly nom: string; readonly variants: ReadonlyArray<{ readonly id: string; readonly nom: string; readonly layers?: readonly LayerLu[] }> }> = [
+    ...(estUnePieceInterne(releve) && contexteEtabli(hote) ? [{ nom: releve.jeu.nom, variants: releve.variants }] : []),
+    ...(releve.wrappers ?? []),
+  ];
   for (const couleur of couleurs) {
     if (couleur.verdict !== 'anomalie') continue;
-    const piece = (releve.wrappers ?? []).find((wrapper) => wrapper.variants.some(({ id }) => id === couleur.variant));
+    const piece = pieces.find((candidate) => candidate.variants.some(({ id }) => id === couleur.variant));
     const variante = piece?.variants.find(({ id }) => id === couleur.variant);
     if (!piece || !variante) continue;
     const layers = new Map<string, LayerLu>((variante.layers ?? []).map((layer) => [layer.id, layer]));

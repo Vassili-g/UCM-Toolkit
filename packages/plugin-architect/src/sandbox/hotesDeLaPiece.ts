@@ -41,7 +41,11 @@ export interface PortDesHotes {
 
 export interface OccurrenceDeLaPiece {
   readonly instance: string;
-  /** La variante de la pièce que l'instance cite : celle de la pièce analysée, ou d'une pièce du chemin. */
+  /**
+   * La variante que l'instance cite : celle de la pièce analysée quand `chemin` est vide, celle de la dernière pièce du chemin sinon. Le
+   * jugement des couleurs ne lit pas ce champ : il vient de l'analyse de l'hôte, qui relève les variantes que chaque occurrence atteint
+   * (P41, lot 3.2). Un consommateur de la variante d'une occurrence vérifie d'abord que `chemin` est vide.
+   */
   readonly variante: string;
   /** Les pièces entre la pièce analysée et l'hôte, la plus proche de la pièce analysée d'abord. */
   readonly chemin: readonly string[];
@@ -177,4 +181,33 @@ export async function hotesDeLaPiece(piece: NoeudHote, port: PortDesHotes, optio
   const liste = trouves();
   const statut = liste.length === 0 ? 'aucun' : liste.length === 1 ? 'unique' : 'plusieurs';
   return { ...base, cycle, statut, hotes: liste, instancesLues: lues };
+}
+
+/** Ce que la recherche lit d'un nœud de Figma : les champs de `NoeudHote`, ses parents et ses deux lectures asynchrones. */
+interface NoeudDeFigma extends NoeudHote {
+  readonly parent?: NoeudDeFigma | null;
+  getInstancesAsync?(): Promise<readonly NoeudDeFigma[]>;
+  getMainComponentAsync?(): Promise<NoeudDeFigma | null>;
+}
+
+/**
+ * Le port de `figma` : `getInstancesAsync` du composant, `parent` du nœud, `getMainComponentAsync` de l'instance, une pause qui rend la
+ * main au moteur de Figma et le jeton de l'analyse. Un nœud sans l'une des lectures lève : la recherche rend alors `incomplet`.
+ */
+export function portDesHotesDeFigma(figma: Pick<PluginAPI, 'skipInvisibleInstanceChildren'>, jeton: { readonly leve: boolean }): PortDesHotes {
+  return {
+    async instancesDe(composant) {
+      const lire = (composant as NoeudDeFigma).getInstancesAsync;
+      if (typeof lire !== 'function') throw new Error(`Les instances du composant ${composant.id} ne se lisent pas.`);
+      return lire.call(composant);
+    },
+    parentDe: (noeud) => (noeud as NoeudDeFigma).parent ?? null,
+    async principalDe(instance) {
+      const lire = (instance as NoeudDeFigma).getMainComponentAsync;
+      return typeof lire === 'function' ? lire.call(instance) : null;
+    },
+    pause: () => new Promise((resolve) => setTimeout(resolve, 0)),
+    annule: () => jeton.leve,
+    instancesMasqueesIgnorees: figma.skipInvisibleInstanceChildren === true,
+  };
 }

@@ -10,7 +10,7 @@
  * même si la fixture ne l'atteint pas. Un champ lu et absent d'un gabarit fait reprendre à tort un résultat périmé ;
  * `tests/projectionsDesControles.test.ts` l'attrape par l'enregistrement des accès et par des perturbations.
  */
-import type { CatalogueDeReference, ReleveDeComposant } from '@ucm-kit/core/controles';
+import type { CatalogueDeReference, ContexteDHote, ReleveDeComposant } from '@ucm-kit/core/controles';
 
 import type { NiveauDAccessibilite } from '../messages/configuration';
 
@@ -29,6 +29,8 @@ export const FAMILLES_UCM: readonly NomDeFamille[] = ['controle-theme', 'control
 /** Ce que le jugement lit en plus du relevé et du catalogue. */
 export interface ParametresDesControles {
   readonly niveau: NiveauDAccessibilite;
+  /** Le contexte d'hôte d'une pièce interne analysée seule (P41, lot 3.2) : la typographie le lit pour C66 de couleur. */
+  readonly hote?: ContexteDHote;
 }
 
 /** Les champs `champs` sous `racine`, un chemin chacun. */
@@ -103,7 +105,8 @@ export const GABARITS: Readonly<Record<NomDeFamille, Gabarit>> = {
     'catalogue.fondsDElevation', 'catalogue.fondDeLaPageFigma',
   ],
   'controle-typographie': [
-    'releve.jeu.nom', ...PROPRIETES, ...sous('releve.variants.*', 'id', 'nom', 'valeurs'),
+    // Le contexte d'hôte : statut, hôte et dossier décident de C66 de couleur d'une pièce.
+    'releve.jeu.nom', 'hote.statut', 'hote.hote', 'hote.dossier', ...PROPRIETES, ...sous('releve.variants.*', 'id', 'nom', 'valeurs'),
     ...sous(LAYERS, 'id', 'nom', 'type', 'parent', 'visible', 'peintures.*.champ', 'peintures.*.visible', 'peintures.*.opacite', 'peintures.*.opacity', 'instanceDe.nom', 'instanceDe.distante', 'instanceDe.pilotee', 'instanceDe.valeurs', 'instanceDe.dessin', 'instanceDe.visibilitePar', 'texte.style', 'texte.stylesMixtes'),
     ...liaisons(['champ', 'illisible', 'provenance', 'variable.cle', 'variable.nom', 'variable.collection'], ['champ', 'illisible', 'provenance', 'variable.cle', 'variable.nom', 'variable.collection']),
     ...COLLECTIONS, ...sous('catalogue.variables.*', 'cle', 'nom', 'collection', 'type', 'etat'),
@@ -186,7 +189,7 @@ export function projeter(source: unknown, gabarit: Gabarit): unknown {
 }
 
 function entreesDe(famille: NomDeFamille, releve: ReleveDeComposant, catalogue: CatalogueDeReference, parametres: ParametresDesControles): unknown {
-  return projeter({ releve, catalogue, niveau: parametres.niveau }, GABARITS[famille]);
+  return projeter({ releve, catalogue, niveau: parametres.niveau, hote: parametres.hote }, GABARITS[famille]);
 }
 
 export const entreesDeNommage = (releve: ReleveDeComposant, catalogue: CatalogueDeReference, parametres: ParametresDesControles) => entreesDe('controle-nommage', releve, catalogue, parametres);

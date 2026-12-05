@@ -7,7 +7,7 @@
  *
  * Le dossier des composants est celui d'un fichier UCM. Un fichier libre n'a pas de dossier désigné (F17) : Architect n'y signale rien.
  */
-import { constatsDesCouleursDesPieces, constatsDesCouleursDInstance, DOSSIER_DES_COMPOSANTS_UCM, type CouleurDePieceJugee, type Constat, type ReleveDeComposant } from '@ucm-kit/core/controles';
+import { constatsDesCouleursDesPieces, constatsDesCouleursDInstance, DOSSIER_DES_COMPOSANTS_UCM, type ContexteDHote, type CouleurDePieceJugee, type Constat, type ReleveDeComposant } from '@ucm-kit/core/controles';
 import type { ResultatInterne } from 'ucm-plugin-socle/src/composant/analyse/resultat';
 import { jugerLesCouleursDesPieces } from 'ucm-plugin-socle/src/composant/contract/jugementDesCouleurs';
 
@@ -16,18 +16,50 @@ import { jugerLesCouleursDesPieces } from 'ucm-plugin-socle/src/composant/contra
  * aucun constat : la session ne retient que les anomalies. Un résultat sans pièce, comme celui d'un double de test, n'en a aucune.
  */
 export function anomaliesDesPieces(interne: Pick<ResultatInterne, 'pourLaPublication'>): CouleurDePieceJugee[] {
+  return couleursDesPieces(interne).filter(({ verdict }) => verdict === 'anomalie');
+}
+
+/** Tous les verdicts des couleurs des pièces que l'hôte pose, réelles, d'aperçu et en anomalie. */
+function couleursDesPieces(interne: Pick<ResultatInterne, 'pourLaPublication'>): CouleurDePieceJugee[] {
   if (!interne.pourLaPublication?.pieces?.size) return [];
   return jugerLesCouleursDesPieces(interne as ResultatInterne, { dossierDesComposants: DOSSIER_DES_COMPOSANTS_UCM }).couleurs
-    .filter(({ verdict }) => verdict === 'anomalie')
     .map(({ variant, noeuds, champ, token, verdict, enDur, indice }) => ({ variant, noeuds, champ, token, verdict, ...(enDur ? { enDur, indice } : {}) }));
 }
 
-/** Les constats C87 d'une analyse : aucun dans un fichier qui ne suit pas l'architecture UCM. */
-export function constatsDesPieces(releve: ReleveDeComposant, anomalies: readonly CouleurDePieceJugee[] | undefined, architectureUcm: boolean): Constat[] {
-  return constatsDesCouleursDesPieces(releve, anomalies ?? [], architectureUcm ? DOSSIER_DES_COMPOSANTS_UCM : undefined);
+/**
+ * Les verdicts des couleurs d'une pièce analysée seule : ceux que l'analyse de l'hôte rend pour les variantes de la pièce, `variantes`
+ * étant les identifiants des variantes du maître. C'est le jugement du socle sur l'hôte, sans second calcul : la pièce et son hôte
+ * rendent les mêmes verdicts.
+ */
+export function couleursDeLaPiece(interneDeLHote: Pick<ResultatInterne, 'pourLaPublication'>, variantes: ReadonlySet<string>): CouleurDePieceJugee[] {
+  return couleursDesPieces(interneDeLHote).filter(({ variant }) => variantes.has(variant));
+}
+
+/** Les constats C87 d'une analyse : aucun dans un fichier qui ne suit pas l'architecture UCM. `hote` est le contexte d'une pièce analysée seule. */
+export function constatsDesPieces(releve: ReleveDeComposant, anomalies: readonly CouleurDePieceJugee[] | undefined, architectureUcm: boolean, hote?: ContexteDHote): Constat[] {
+  return constatsDesCouleursDesPieces(releve, anomalies ?? [], architectureUcm ? DOSSIER_DES_COMPOSANTS_UCM : undefined, hote);
 }
 
 /** Les constats C88 d'une analyse (8.3) : les couleurs que l'hôte change dans une instance de pièce ou de dépendance, aucun hors d'un fichier UCM. */
-export function constatsDesInstances(releve: ReleveDeComposant, architectureUcm: boolean): Constat[] {
-  return constatsDesCouleursDInstance(releve, architectureUcm ? DOSSIER_DES_COMPOSANTS_UCM : undefined);
+export function constatsDesInstances(releve: ReleveDeComposant, architectureUcm: boolean, hote?: ContexteDHote): Constat[] {
+  return constatsDesCouleursDInstance(releve, architectureUcm ? DOSSIER_DES_COMPOSANTS_UCM : undefined, hote);
+}
+
+/** Un identifiant de calque lu sous une instance : `I<instance>;<calque>`, comme Figma nomme les calques d'une instance. */
+const estSousLeCalque = (noeud: string, calque: string): boolean => noeud === calque || noeud.startsWith(`${calque};`) || noeud.startsWith(`I${calque};`);
+
+/**
+ * Retire d'une pièce analysée seule les constats C66 de couleur que le jugement de l'hôte remplace. C66 juge la liaison du maître de la
+ * pièce, qui n'est pas ce que l'hôte affiche : un calque que le jugement cite est réel (token de l'hôte), d'aperçu (chaque occurrence le
+ * repeint) ou en anomalie (C87 le dit). Un calque que le jugement ne cite pas garde son constat.
+ */
+export function sansLesCouleursJugeesParLHote(constats: readonly Constat[], couleurs: readonly CouleurDePieceJugee[], releve: Pick<ReleveDeComposant, 'variants'>): Constat[] {
+  if (couleurs.length === 0) return [...constats];
+  // Un constat de typographie nomme les variantes par leur nom, le jugement par leur identifiant.
+  const estJuge = (nomDeVariante: string, calque: string): boolean => releve.variants.some(({ id, nom }) => nom === nomDeVariante
+    && couleurs.some(({ variant, noeuds }) => variant === id && noeuds.some((noeud) => estSousLeCalque(noeud, calque))));
+  return constats.filter((constat) => {
+    if (constat.code !== 'C66' || !String(constat.faits.motif ?? '').startsWith('couleur') || constat.layers.length === 0) return true;
+    return !constat.layers.every((calque) => constat.variants.some((variante) => estJuge(variante, calque)));
+  });
 }

@@ -7,7 +7,7 @@ const { preferences, etroite, choisir, sansSelection, composant, apercu } = requ
 const { alertCorrections, constatsAlert, panneauOuvert, perime } = require('./corrections.cjs');
 
 const variants = analyseAlert.variants;
-const lu = (statut, constats, lecture = null, lus = variants, causes = undefined) => ({ message: { type: 'analyse', analyse: IDENTITE, statut, constats, lecture, variants: lus, ...(causes ? { causes } : {}) } });
+const lu = (statut, constats, lecture = null, lus = variants, causes = undefined, hotes = undefined) => ({ message: { type: 'analyse', analyse: IDENTITE, statut, constats, lecture, variants: lus, ...(causes ? { causes } : {}), ...(hotes ? { hotes } : {}) } });
 const OUVRIR = { clic: '.bouton-panneau' };
 const COMMENCEE = { message: { type: 'analyse-commencee', analyse: IDENTITE } };
 const enCours = (progression, variantsLus = 0, variantsTotal = 0) => ({ message: { type: 'analyse-en-cours', analyse: IDENTITE, variantsLus, variantsTotal, progression } });
@@ -148,6 +148,26 @@ const ETATS = [
     id: 'analyse-perimee-selection', titre: 'Analyse périmée par une autre sélection', quand: 'Le designer sélectionne un autre jeu de variants dans Figma.',
     regarder: 'L’alerte « Le composant a changé depuis l’analyse » ; les constats gardés ; rien ne se relance.',
     existe: true, atteinte: [...panneauOuvert, perime('selection')],
+  },
+  {
+    id: 'analyse-hote-unique', titre: 'Composant interne posé par un seul composant', quand: 'Le designer analyse seul un composant interne ; un seul composant le pose.',
+    regarder: 'Sous le résumé, une alerte d’information nomme ce composant : « Les couleurs de ce composant interne se jugent depuis « Alert », qui le pose. » ; aucun bouton.',
+    existe: true, atteinte: [...alertAnalyse, OUVRIR, lu('complete', constatsPartiels, null, variants, undefined, { statut: 'unique', hote: { id: 'jeu-alert', nom: 'Alert' }, choix: [{ id: 'jeu-alert', nom: 'Alert' }], instancesMasqueesIgnorees: false })],
+  },
+  {
+    id: 'analyse-hote-a-choisir', titre: 'Composant interne posé par plusieurs composants', quand: 'Le designer analyse seul un composant interne ; deux composants le posent et aucun n’est choisi.',
+    regarder: 'Une alerte « À vérifier » demande de choisir le composant de référence, avec un bouton « Juger depuis « Alert » » et un bouton « Juger depuis « Banner » » ; aucune couleur n’est jugée.',
+    existe: true, atteinte: [...alertAnalyse, OUVRIR, lu('complete', constatsPartiels, null, variants, undefined, { statut: 'plusieurs', choix: [{ id: 'jeu-alert', nom: 'Alert' }, { id: 'jeu-banner', nom: 'Banner' }], instancesMasqueesIgnorees: false })],
+  },
+  {
+    id: 'analyse-hote-aucun', titre: 'Composant interne que personne ne pose', quand: 'Le designer analyse seul un composant interne ; la recherche est complète et aucun composant ne le pose.',
+    regarder: 'Une alerte « À vérifier » dit qu’aucun composant ne pose ce composant interne et que ses couleurs ne sont pas jugées ; aucun bouton.',
+    existe: true, atteinte: [...alertAnalyse, OUVRIR, lu('complete', constatsPartiels, null, variants, undefined, { statut: 'aucun', instancesMasqueesIgnorees: false })],
+  },
+  {
+    id: 'analyse-hote-interrompu', titre: 'Recherche du composant qui pose la pièce interrompue', quand: 'Le designer analyse seul un composant interne ; la recherche s’arrête à sa borne et Figma ignore les composants cachés.',
+    regarder: 'Une alerte « À vérifier » dit que la recherche s’est arrêtée avant la fin et que les couleurs ne sont pas jugées, puis la limite sur les composants cachés ; jamais « aucun composant ne pose ».',
+    existe: true, atteinte: [...alertAnalyse, OUVRIR, lu('complete', constatsPartiels, null, variants, undefined, { statut: 'incomplet', raison: 'borne', instancesMasqueesIgnorees: true })],
   },
 ].map((etat) => ({ ...etat, disposition: 'etroite' }));
 
