@@ -963,12 +963,12 @@
     "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
-    "empreinte": "409515232d60",
+    "empreinte": "0947917a7851",
     "fichiers": [
       "packages/plugin-architect/tests/chasseComposants.test.ts",
       "packages/plugin-architect/tests/generateur/analyserDocument.ts"
     ],
-    "lignes": 10,
+    "lignes": 7,
     "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
