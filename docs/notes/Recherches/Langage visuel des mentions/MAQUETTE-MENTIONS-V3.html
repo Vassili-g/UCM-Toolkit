@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="fr" class="figma-dark">
+<head>
+<meta charset="utf-8">
+<title>P42, langage visuel des mentions : modèle et maquette v3</title>
+<!-- Feuilles réelles d'UCM Architect, dans l'ordre de scripts/build-ui.cjs. Signes du kit (SIGNES, svgDuSigne) recopiés à la génération. Ajouts préfixés « mention » et « m- ». -->
+<link rel="stylesheet" href="../../../../packages/plugin-architect/src/ui/roles.css">
+<link rel="stylesheet" href="../../../../packages/plugin-socle/src/ui/socle.css">
+<link rel="stylesheet" href="../../../../packages/plugin-socle/src/ui/langage.css">
+<link rel="stylesheet" href="../../../../packages/plugin-architect/src/ui/styles/commun.css">
+<link rel="stylesheet" href="../../../../packages/plugin-architect/src/ui/styles/arbre.css">
+<link rel="stylesheet" href="../../../../packages/plugin-architect/src/ui/styles/fiche.css">
+<link rel="stylesheet" href="../../../../packages/plugin-architect/src/ui/styles/composant.css">
+<link rel="stylesheet" href="../../../../packages/plugin-architect/src/ui/styles/nomenclature.css">
+<link rel="stylesheet" href="../../../../packages/plugin-architect/src/ui/styles/structure.css">
+<link rel="stylesheet" href="../../../../packages/plugin-architect/src/ui/styles/bibliotheque.css">
+<link rel="stylesheet" href="../../../../packages/plugin-architect/src/ui/styles/analyse.css">
+<link rel="stylesheet" href="../../../../packages/plugin-architect/src/ui/styles/corrections.css">
+<link rel="stylesheet" href="../../../../packages/plugin-architect/src/ui/styles/questions.css">
+<link rel="stylesheet" href="../../../../packages/plugin-architect/src/ui/styles/ignores.css">
+<link rel="stylesheet" href="../../../../packages/plugin-architect/src/ui/styles/preparation.css">
+<style>
+  html { overflow: auto !important; height: auto !important; }
+  body.m-page { overflow: visible !important; height: auto !important; margin: 0; padding: 32px 40px 80px; background: #161616; color: var(--texte, #eee); font: 12px/1.45 Inter, system-ui, sans-serif; }
+  .m-page h1 { font-size: 20px; margin: 0 0 6px; }
+  .m-page h2 { font-size: 15px; margin: 40px 0 4px; border-top: 1px solid #333; padding-top: 24px; }
+  .m-page h3 { font-size: 12px; margin: 16px 0 6px; }
+  .m-intro { max-width: 820px; color: var(--texte-second, #bbb); }
+  .m-rangee { display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-start; margin-top: 10px; }
+  .m-cadre { width: 520px; background: var(--fond, #2c2c2c); border-radius: 8px; padding: 10px; box-shadow: 0 0 0 1px #3a3a3a; display: flex; flex-direction: column; gap: 8px; }
+  .m-cadre.m-etroit { width: 340px; }
+  .m-titre-cadre { font-size: 11px; color: var(--texte-second, #aaa); margin: 0 0 2px 2px; }
+  .m-legende { width: 360px; color: var(--texte-second, #bbb); }
+  .m-legende ol { margin: 4px 0 0; padding-left: 20px; }
+  .m-legende li { margin-bottom: 6px; }
+  .m-num { display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; background: #f5a35c; color: #1a1a1a; font-size: 10px; font-weight: 700; margin-left: 4px; vertical-align: middle; }
+  .m-encadre { max-width: 820px; background: #202020; border-left: 3px solid var(--ton-info, #7cb7ff); padding: 10px 14px; margin: 14px 0; border-radius: 4px; }
+  .m-encadre p { margin: 0 0 8px; }
+  .m-page code { font-family: var(--police-chemin, monospace); font-size: 11px; }
+  .m-page table { border-collapse: collapse; max-width: 980px; margin-top: 8px; }
+  .m-page th, .m-page td { border: 1px solid #3a3a3a; padding: 6px 10px; text-align: left; vertical-align: top; }
+  .m-page th { background: #222; }
+  .m-colonne { display: flex; flex-direction: column; gap: 20px; }
+  .m-phrase { font-size: 12px; line-height: 1.45; padding: 8px 10px; background: var(--fond, #2c2c2c); border-radius: 6px; width: 500px; }
+
+  /* ===== Proposition : la mention, à porter dans langage.css =====
+     Élément en ligne : il garde la ligne de base, la taille et la graisse de la phrase. Ses segments ne se coupent pas ;
+     <wbr> entre deux segments permet de passer à la ligne entre deux valeurs. */
+  .mention { display: inline; font: inherit; line-height: inherit; }
+  .bloc-pile .bloc-ligne, .bloc-pile .meta { white-space: normal; min-width: 0; }
+  .mention-seg { display: inline; padding: 1px 5px; white-space: nowrap; background: var(--fond-de-mention); color: var(--encre-de-mention); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  .mention-seg:first-of-type { border-radius: 4px 0 0 4px; padding-left: 4px; }
+  .mention-seg:last-of-type { border-radius: 0 4px 4px 0; }
+  .mention-seg:only-of-type { border-radius: 4px; }
+  .mention-seg ~ .mention-seg { box-shadow: inset 1px 0 0 color-mix(in srgb, var(--encre-de-mention) 28%, transparent); }
+  .mention-signe { display: inline-block; width: 11px; height: 11px; margin-right: 4px; vertical-align: middle; position: relative; top: -1px; }
+  .mention-signe svg { display: block; width: 11px; height: 11px; }
+  .mention-nom { font-weight: 600; }
+  .mention-propriete { opacity: .65; font-weight: 400; }
+  .mention-sep { opacity: .55; padding: 0 3px; }
+  .mention-compte { opacity: .9; }
+  /* Rôles : le composant analysé et ses variantes ; une pièce interne ; une dépendance d'une library ; un layer ; un mode. */
+  .mention-sujet { --fond-de-mention: color-mix(in srgb, var(--teinte-variants, #d6b4fe) 16%, transparent); --encre-de-mention: var(--teinte-variants, #d6b4fe); }
+  .mention-piece { --fond-de-mention: color-mix(in srgb, var(--teinte-piece) 15%, transparent); --encre-de-mention: var(--teinte-piece); }
+  .mention-dependance { --fond-de-mention: color-mix(in srgb, var(--texte, #eee) 10%, transparent); --encre-de-mention: var(--texte-second, #c8c8c8); }
+  .mention-layer { --fond-de-mention: color-mix(in srgb, var(--texte, #eee) 10%, transparent); --encre-de-mention: var(--texte, #eee); }
+  .mention-mode { --fond-de-mention: color-mix(in srgb, var(--texte-terme-figma, #cdd8f5) 12%, transparent); --encre-de-mention: var(--texte-terme-figma, #cdd8f5); }
+  /* Dans la chaîne d'un layer, chaque porteur garde l'encre de son rôle. */
+  .mention-layer .m-porteur-sujet { color: var(--teinte-variants, #d6b4fe); }
+  .mention-layer .m-porteur-piece { color: var(--teinte-piece); }
+  .mention-layer .m-porteur-dependance { color: var(--texte-second, #c8c8c8); }
+  /* Deux options pour la teinte d'une pièce interne. */
+  .m-option-turquoise { --teinte-piece: #6fd6cf; }
+  .m-option-lilas { --teinte-piece: #b9b2e8; }
+  .m-option-lilas .mention-piece .mention-seg { background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--teinte-piece) 55%, transparent); }
+  button.mention { all: unset; display: inline; cursor: pointer; font: inherit; line-height: inherit; }
+  button.mention:hover .mention-seg { filter: brightness(1.2); }
+  button.mention:focus-visible .mention-seg { outline: 1px solid var(--encre-de-mention); }
+  .mention-deplier { display: inline-block; margin-left: 4px; transition: transform .12s; }
+  button.mention[aria-expanded="true"] .mention-deplier { transform: rotate(90deg); }
+  .m-liste { display: none; gap: 4px; margin-top: 4px; }
+  .m-liste.ouverte { display: grid; }
+  .mention-layer .mention-seg { white-space: normal; }
+  .mention-layer .m-porteur-sujet, .mention-layer .m-porteur-piece, .mention-layer .m-porteur-dependance, .mention-layer .m-fin, .mention-layer .mention-sep { white-space: nowrap; }
+  .m-liste-carte { padding: 0 10px 10px 32px; }
+</style>
+</head>
+<body class="m-page m-option-turquoise">
+
+<h1>P42, langage visuel des mentions : modèle et maquette v3</h1>
+<p class="m-intro">Un seul modèle pour tout ce qu'une carte cite : composant, variante, pièce interne, dépendance, layer, mode et token. Le kit calcule chaque mention, le socle la dessine, et un test refuse une mention écrite à la main. Tous les cas ci-dessous viennent d'un seul jeu, le Button du rapport, pour que les règles se lisent de façon constante.</p>
+
+<h2>1. Le modèle</h2>
+<table>
+  <tr><th>Sorte</th><th>Forme</th><th>Règle</th></tr>
+  <tr><td>Composant analysé</td><td><span class="mention mention-sujet"><span class="mention-seg"><span class="mention-signe"><svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8 10.1 3.9 8 6 5.9 3.9zM8 10l2.1 2.1L8 14.2l-2.1-2.1zM3.9 5.9 6 8l-2.1 2.1L1.8 8zM12.1 5.9 14.2 8l-2.1 2.1L10 8z"/></svg></span><span class="mention-nom">Button</span></span></span></td><td>Violet, la teinte des variants. C'est le sujet de l'analyse.</td></tr>
+  <tr><td>Une variante</td><td><span class="mention mention-sujet" title="Color=Primary, Variant=Contained, State=Default, Size=Medium"><span class="mention-seg"><span class="mention-signe"><svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.3 13.7 8 8 13.7 2.3 8z" fill="currentColor"/></svg></span><span class="mention-nom">Button</span></span><wbr><span class="mention-seg">Primary</span><wbr><span class="mention-seg">Contained</span><wbr><span class="mention-seg">Default</span><wbr><span class="mention-seg">Medium</span></span></td><td>Les valeurs dans l'ordre des propriétés du jeu. La paire Figma au survol.</td></tr>
+  <tr><td>Plusieurs variantes</td><td><button class="mention mention-sujet" aria-expanded="false"><span class="mention-seg"><span class="mention-signe"><svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.3 13.7 8 8 13.7 2.3 8z" fill="currentColor"/></svg></span><span class="mention-nom">Button</span></span><wbr><span class="mention-seg">Outlined</span><wbr><span class="mention-seg mention-compte">18 variantes<span class="mention-deplier">›</span></span></button></td><td>Seules les valeurs communes à toutes, puis le nombre. Un clic déplie la liste. Sans valeur commune : « toutes les variantes » ou le nombre seul.</td></tr>
+  <tr><td>Pièce interne</td><td><span class="mention mention-piece"><span class="mention-seg"><span class="mention-signe"><svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.3 13.7 8 8 13.7 2.3 8z"/></svg></span><span class="mention-nom">.sizeWrapperButton</span></span></span></td><td>Sa propre teinte (section 2). Reconnue par le kit (<code>estUnePieceInterne</code>).</td></tr>
+  <tr><td>Dépendance</td><td><span class="mention mention-dependance"><span class="mention-seg"><span class="mention-signe"><svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.3 13.7 8 8 13.7 2.3 8z"/></svg></span><span class="mention-nom">Icon</span></span></span></td><td>Gris : un composant d'une library, qui garde ses propres règles.</td></tr>
+  <tr><td>Layer</td><td><span class="mention mention-layer"><span class="mention-seg"><span class="m-porteur-dependance"><span class="mention-signe"><svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.3 13.7 8 8 13.7 2.3 8z"/></svg></span>Icon</span><span class="mention-sep">›</span><wbr><span class="m-fin"><span class="mention-signe"><svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2 12.5 9 8 14 3.5 9z"/><circle cx="8" cy="9" r="1.2"/><path d="M8 2v5.8"/></svg></span><span class="mention-nom">Vector</span></span></span></span></td><td>Son signe de type et son nom, précédés de la pièce ou de la dépendance qui le porte, dans l'encre de son rôle. Un layer du composant analysé n'a pas de porteur. Au-delà de deux porteurs, ceux du milieu deviennent « … » et le chemin complet passe au survol.</td></tr>
+  <tr><td>Mode</td><td><span class="mention mention-mode" title="Collection Theme"><span class="mention-seg"><span class="mention-signe"><svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.6"/><path d="M8 2.4a5.6 5.6 0 0 0 0 11.2z" fill="currentColor" stroke="none"/></svg></span>Light</span></span></td><td>Seulement les collections dont le mode change le résultat. Une collection à un seul mode (« Mode 1 ») n'est jamais citée. La collection au survol.</td></tr>
+  <tr><td>Token</td><td><span class="ch ch-inline"><span class="ch-groupe">Button/Size/Medium/</span><span class="ch-variable">radius</span></span></td><td>Forme actuelle, inchangée : chemin gris, variable plus claire.</td></tr>
+</table>
+
+<h3>La règle du préfixe de propriété</h3>
+<p class="m-intro">Le nom d'une propriété reste devant une valeur quand cette valeur existe dans deux propriétés du <em>jeu</em>. La règle se calcule une fois par jeu, donc une valeur s'écrit de la même façon dans toutes les cartes. Le Button du rapport n'a aucune valeur partagée : aucun préfixe. Un Tag dont Type et Size ont tous deux « Default » écrit toujours <span class="mention mention-sujet"><span class="mention-seg"><span class="mention-signe"><svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.3 13.7 8 8 13.7 2.3 8z" fill="currentColor"/></svg></span><span class="mention-nom">Tag</span></span><wbr><span class="mention-seg"><span class="mention-propriete">Type=</span>Default</span><wbr><span class="mention-seg"><span class="mention-propriete">Size=</span>Default</span></span>, et jamais « Default » seul. La maquette v2 mêlait deux jeux : c'était faux.</p>
+
+<h2>2. Une couleur par rôle</h2>
+<p class="m-intro">Le violet reste au composant analysé et à ses variantes. Une pièce interne prend une autre teinte, et une dépendance reste grise. Les tons de sévérité (rouge, orange, jaune, bleu, vert) et le rose et l'olive des chemins occupent déjà le reste du cercle : deux options pour la pièce.</p>
+<div class="m-rangee">
+  <div class="m-phrase m-option-turquoise"><b>Option 1, turquoise.</b><br>Le stroke weight de <span class="mention mention-layer"><span class="mention-seg"><span class="m-porteur-piece"><span class="mention-signe"><svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.3 13.7 8 8 13.7 2.3 8z"/></svg></span>.sizeWrapperButton</span></span></span> dans <span class="mention mention-sujet"><span class="mention-seg"><span class="mention-signe"><svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.3 13.7 8 8 13.7 2.3 8z" fill="currentColor"/></svg></span><span class="mention-nom">Button</span></span><wbr><span class="mention-seg">Outlined</span></span>, à côté de <span class="mention mention-dependance"><span class="mention-seg"><span class="mention-signe"><svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.3 13.7 8 8 13.7 2.3 8z"/></svg></span><span class="mention-nom">Icon</span></span></span>.<br><span class="meta">Teinte distincte du violet, assez loin du vert « Tenu » et du bleu « Information » par sa saturation.</span></div>
+  <div class="m-phrase m-option-lilas"><b>Option 2, lilas au contour.</b><br>Le stroke weight de <span class="mention mention-piece"><span class="mention-seg"><span class="mention-signe"><svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.3 13.7 8 8 13.7 2.3 8z"/></svg></span><span class="mention-nom">.sizeWrapperButton</span></span></span> dans <span class="mention mention-sujet"><span class="mention-seg"><span class="mention-signe"><svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.3 13.7 8 8 13.7 2.3 8z" fill="currentColor"/></svg></span><span class="mention-nom">Button</span></span><wbr><span class="mention-seg">Outlined</span></span>, à côté de <span class="mention mention-dependance"><span class="mention-seg"><span class="mention-signe"><svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.3 13.7 8 8 13.7 2.3 8z"/></svg></span><span class="mention-nom">Icon</span></span></span>.<br><span class="meta">Même famille que le Button (la pièce en fait partie), distinguée par un contour sans fond. Aucune couleur nouvelle.</span></div>
+</div>
+
+<h2>3. Les cartes du rapport, réécrites</h2>
+<div class="m-rangee">
+  <div class="m-cadre">
+    <p class="m-titre-cadre">Panneau Corrections et Constats, 520 px</p>
+    <!-- Carte A : C92, layer d'une dépendance. -->
+    <div class="bloc">
+      <div class="bloc-tete avec-action">
+        <input type="checkbox" class="case" checked>
+        <div class="bloc-bouton"><div class="bloc-pile">
+          <span class="bloc-ligne"><span class="bloc-phrase">Lier <span class="mention mention-layer"><span class="mention-seg"><span class="m-porteur-dependance"><span class="mention-signe"><svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.3 13.7 8 8 13.7 2.3 8z"/></svg></span>Icon</span><span class="mention-sep">›</span><wbr><span class="m-fin"><span class="mention-signe"><svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2 12.5 9 8 14 3.5 9z"/><circle cx="8" cy="9" r="1.2"/><path d="M8 2v5.8"/></svg></span><span class="mention-nom">Vector</span></span></span></span> au <span class="ch ch-inline"><span class="ch-variable">foreground</span></span> de sa variante<span class="m-num">1</span></span></span>
+          <span class="meta"><button class="mention mention-sujet" aria-expanded="false" data-liste="l1"><span class="mention-seg"><span class="mention-signe"><svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.3 13.7 8 8 13.7 2.3 8z" fill="currentColor"/></svg></span><span class="mention-nom">Button</span></span><wbr><span class="mention-seg mention-compte">90 variantes<span class="mention-deplier">›</span></span></button></span>
+        </div></div>
+        <button class="btn btn-secondary btn-compact appliquer-carte">Appliquer</button>
+        <button class="bloc-replier" aria-label="Déplier"><svg class="chevron-svg" viewBox="0 0 12 12" width="12" height="12"><path d="M4.5 3 7.5 6 4.5 9" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></button>
+      </div>
+          <div class="meta m-liste m-liste-carte" id="l1">
+            <span><span class="mention mention-sujet"><span class="mention-seg"><span class="mention-signe"><svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.3 13.7 8 8 13.7 2.3 8z" fill="currentColor"/></svg></span>Primary</span><wbr><span class="mention-seg">Contained</span><wbr><span class="mention-seg">Default</span><wbr><span class="mention-seg">Medium</span></span></span>
+            <span><span class="mention mention-sujet"><span class="mention-seg"><span class="mention-signe"><svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.3 13.7 8 8 13.7 2.3 8z" fill="currentColor"/></svg></span>Primary</span><wbr><span class="mention-seg">Contained</span><wbr><span class="mention-seg">Hover</span><wbr><span class="mention-seg">Medium</span></span></span>
+            <span><span class="mention mention-sujet"><span class="mention-seg"><span class="mention-signe"><svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.3 13.7 8 8 13.7 2.3 8z" fill="currentColor"/></svg></span>Primary</span><wbr><span class="mention-seg">Outlined</span><wbr><span class="mention-seg">Default</span><wbr><span class="mention-seg">Medium</span></span></span>
+            <span><button class="btn-texte">Voir les 87 autres</button></span>
+          </div>
+    </div>
+
+    <!-- Carte B : C80, layer d'une pièce interne, valeurs communes, trois issues. -->
+    <div class="alerte ton-corriger" role="status">
+      <span class="ico ton-corriger" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M6 1.3 11 10.4H1z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M6 4.8v2.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="6" cy="8.8" r=".75" fill="currentColor"/></svg></span>
+      <div class="alerte-corps">
+        <p class="alerte-titre">Le stroke weight de <span class="mention mention-layer"><span class="mention-seg"><span class="m-porteur-piece"><span class="mention-signe"><svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.3 13.7 8 8 13.7 2.3 8z"/></svg></span>.sizeWrapperButton</span></span></span> est lié à <span class="ch ch-inline"><span class="ch-groupe">Stroke/</span><span class="ch-variable">outline-weight</span></span>, un token de Layout.<span class="m-num">2</span></p>
+        <p class="alerte-meta"><button class="mention mention-sujet" aria-expanded="false"><span class="mention-seg"><span class="mention-signe"><svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.3 13.7 8 8 13.7 2.3 8z" fill="currentColor"/></svg></span><span class="mention-nom">Button</span></span><wbr><span class="mention-seg">Outlined</span><wbr><span class="mention-seg mention-compte">18 variantes<span class="mention-deplier">›</span></span></button></p>
+        <p>Button n'a pas de token pour ce stroke weight. Créez-le, puis liez-le.</p>
+        <div class="alerte-actions"><button class="btn btn-secondary btn-compact">Préparer les tokens</button></div>
+      </div>
+    </div>
+
+    <!-- Carte C : C49, layer du composant analysé, mode qui varie seul. -->
+    <div class="alerte ton-verifier" role="status">
+      <span class="ico ton-verifier" aria-hidden="true"><svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="5.1" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 4.7a1.6 1.6 0 1 1 2.3 1.4c-.5.3-.8.6-.8 1.1" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="6" cy="8.9" r=".75" fill="currentColor"/></svg></span>
+      <div class="alerte-corps">
+        <p class="alerte-titre">Le texte <span class="mention mention-layer"><span class="mention-seg"><span class="mention-signe"><svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 4.5V3h9v1.5M8 3v10M6.3 13h3.4"/></svg></span><span class="mention-nom">Label</span></span></span> manque de contraste sur son fond en <span class="mention mention-mode" title="Collection Theme"><span class="mention-seg"><span class="mention-signe"><svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.6"/><path d="M8 2.4a5.6 5.6 0 0 0 0 11.2z" fill="currentColor" stroke="none"/></svg></span>Dark</span></span>.<span class="m-num">3</span></p>
+        <p class="alerte-meta">3,1:1 mesuré, il faut 4,5:1. <button class="mention mention-sujet" aria-expanded="false"><span class="mention-seg"><span class="mention-signe"><svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.3 13.7 8 8 13.7 2.3 8z" fill="currentColor"/></svg></span><span class="mention-nom">Button</span></span><wbr><span class="mention-seg">Neutral</span><wbr><span class="mention-seg">Text</span><wbr><span class="mention-seg mention-compte">5 variantes<span class="mention-deplier">›</span></span></button></p>
+        <p>Réglez la palette dans UCM Palettes.</p>
+      </div>
+    </div>
+
+    <!-- Carte D : C42, variante sujet, destination nommée. -->
+    <div class="alerte ton-verifier" role="status">
+      <span class="ico ton-verifier" aria-hidden="true"><svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="5.1" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 4.7a1.6 1.6 0 1 1 2.3 1.4c-.5.3-.8.6-.8 1.1" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="6" cy="8.9" r=".75" fill="currentColor"/></svg></span>
+      <div class="alerte-corps">
+        <p class="alerte-titre"><span class="mention mention-sujet" title="Color=Primary, Variant=Contained, State=Hover, Size=Medium"><span class="mention-seg"><span class="mention-signe"><svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.3 13.7 8 8 13.7 2.3 8z" fill="currentColor"/></svg></span><span class="mention-nom">Button</span></span><wbr><span class="mention-seg">Primary</span><wbr><span class="mention-seg">Contained</span><wbr><span class="mention-seg">Hover</span><wbr><span class="mention-seg">Medium</span></span> a une interaction vers un layer supprimé.<span class="m-num">4</span></p>
+        <p>Retirez-la dans « Prototype », « Interactions ».</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="m-colonne">
+    <div class="m-cadre m-etroit">
+      <p class="m-titre-cadre">Panneau étroit, 340 px</p>
+      <div class="bloc">
+        <div class="bloc-tete avec-action">
+          <input type="checkbox" class="case" checked>
+          <div class="bloc-bouton"><div class="bloc-pile">
+            <span class="bloc-ligne"><span class="bloc-phrase">Lier <span class="mention mention-layer"><span class="mention-seg"><span class="m-porteur-piece"><span class="mention-signe"><svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.3 13.7 8 8 13.7 2.3 8z"/></svg></span>.sizeWrapperButton</span><span class="mention-sep">›</span><wbr><span class="m-porteur-dependance"><span class="mention-signe"><svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.3 13.7 8 8 13.7 2.3 8z"/></svg></span>Icon</span><span class="mention-sep">›</span><wbr><span class="m-fin"><span class="mention-signe"><svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2 12.5 9 8 14 3.5 9z"/><circle cx="8" cy="9" r="1.2"/><path d="M8 2v5.8"/></svg></span><span class="mention-nom">Vector</span></span></span></span> au <span class="ch ch-inline"><span class="ch-variable">foreground</span></span><span class="m-num">5</span></span></span>
+            <span class="meta"><span class="mention mention-sujet" title="Color=Secondary, Variant=Outlined, State=Disabled, Size=Large"><span class="mention-seg"><span class="mention-signe"><svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.3 13.7 8 8 13.7 2.3 8z" fill="currentColor"/></svg></span><span class="mention-nom">Button</span></span><wbr><span class="mention-seg">Secondary</span><wbr><span class="mention-seg">Outlined</span><wbr><span class="mention-seg">Disabled</span><wbr><span class="mention-seg">Large</span></span></span>
+          </div></div>
+          <button class="btn btn-secondary btn-compact appliquer-carte">Appliquer</button>
+          <button class="bloc-replier" aria-label="Déplier"><svg class="chevron-svg" viewBox="0 0 12 12" width="12" height="12"><path d="M4.5 3 7.5 6 4.5 9" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></button>
+        </div>
+      </div>
+      <div class="alerte ton-corriger" role="status">
+        <span class="ico ton-corriger" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M6 1.3 11 10.4H1z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M6 4.8v2.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="6" cy="8.8" r=".75" fill="currentColor"/></svg></span>
+        <div class="alerte-corps">
+          <p class="alerte-titre">Le layer <span class="mention mention-layer"><span class="mention-seg"><span class="mention-signe"><svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2v12M11 2v12M2 5h12M2 11h12"/></svg></span><span class="mention-nom">Frame 12</span></span></span> garde le nom donné par Figma.<span class="m-num">6</span></p>
+          <p class="alerte-meta"><span class="mention mention-sujet"><span class="mention-seg"><span class="mention-signe"><svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.3 13.7 8 8 13.7 2.3 8z" fill="currentColor"/></svg></span><span class="mention-nom">Button</span></span><wbr><span class="mention-seg">toutes les variantes</span></span></p>
+        </div>
+      </div>
+    </div>
+    <div class="m-legende">
+      <ol>
+        <li>Layer d'une dépendance : « Icon » en gris, puis le tracé. Les 90 variantes n'ont aucune valeur commune : le nombre seul. Un clic sur la mention déplie la liste (essayez) ; trois variantes, puis « Voir les 87 autres ».</li>
+        <li>Layer d'une pièce interne, dans la teinte de la pièce. « Outlined » est la seule valeur commune aux 18 variantes. Aucun token Button ne convient : la carte le dit et mène à la Préparation (lot R en cours).</li>
+        <li>Layer du composant analysé : sans porteur. Seul le mode de Theme change le résultat : « Dark » seul, la collection au survol.</li>
+        <li>Une variante sujet de la phrase : la même mention, en tête.</li>
+        <li>Deux porteurs : la pièce, puis la dépendance qu'elle pose, chacun dans l'encre de son rôle. Le panneau étroit fait passer la mention à la ligne entre deux segments.</li>
+        <li>Aucune valeur commune et toutes les variantes concernées : « toutes les variantes », rien à déplier.</li>
+      </ol>
+    </div>
+  </div>
+</div>
+
+<h2>4. Ce qui rend la règle constante</h2>
+<div class="m-encadre">
+  <p><b>Une source dans le kit.</b> <code>referentiel/mentions.ts</code> construit chaque mention à partir du relevé : <code>mentionDeVariantes(jeu, variants)</code> calcule les valeurs communes dans l'ordre des propriétés, le nombre et le préfixe (une fois par jeu) ; <code>mentionDeLayer(releve, layer)</code> calcule le type, la chaîne de porteurs et leur rôle par <code>sorteDeLImbrique</code> et <code>estUnePieceInterne</code> ; <code>mentionDeMode(combinaison)</code> retire les collections qui ne changent pas le résultat. Fonctions pures, testées sur des jeux fabriqués.</p>
+  <p><b>Des textes en morceaux.</b> Les textes destinés au designer rendent <code>{ texte } | { mention }</code>. Aucun texte ne met en forme un variant, un layer ou un mode en chaîne.</p>
+  <p><b>Un seul rendu.</b> <code>creerMention</code> du socle dessine toute mention, avec les signes du kit et les classes <code>.mention-*</code> de <code>langage.css</code>. Architect, Palettes et l'Exporter l'appellent ; aucun plugin ne redéfinit ces classes (règle déjà écrite dans <code>langage.css</code>).</p>
+  <p><b>Des tests qui refusent l'écart.</b> <code>loiDesMentions.test.ts</code> refuse dans <code>packages/plugin-*/src</code> tout appel à <code>nomDeLayer</code>, <code>creerPuces</code> ou <code>creerVariantEnPhrase</code> hors du socle, toute chaîne « Prop=Valeur » ou « N variants » écrite dans un texte, et toute couleur de mention hors de <code>langage.css</code>. La galerie a un état par sorte et par rôle, comparé à chaque build.</p>
+  <p><b>Une règle écrite.</b> CONTRIBUTING, « Messages destinés au designer », et un invariant du kit renvoient à <code>mentions.ts</code>. La règle des puces actuelle (lignes 209 à 213) y est remplacée.</p>
+</div>
+
+<h2>5. Questions</h2>
+<table>
+  <tr><th>#</th><th>Question</th><th>Recommandation</th></tr>
+  <tr><td>Q1</td><td>Teinte d'une pièce interne : option 1 (turquoise) ou option 2 (lilas au contour) ?</td><td>Option 2 : la pièce fait partie du Button, et aucune couleur nouvelle n'entre dans un langage déjà chargé.</td></tr>
+  <tr><td>Q2</td><td>Une dépendance (Icon, Badge) en gris vous convient-elle ?</td><td>Oui : elle garde ses propres règles, le designer ne la corrige pas ici.</td></tr>
+  <tr><td>Q3</td><td>Plusieurs variantes : valeurs communes puis nombre (« Outlined, 18 variantes »). D'accord ?</td><td>Oui : le designer voit tout de suite quelles variantes sont touchées.</td></tr>
+  <tr><td>Q4</td><td>Une variante seule : rien au clic (paire Figma au survol), et « Sélectionner » reste dans la carte. D'accord ?</td><td>Oui : un seul geste par mention, déplier une liste.</td></tr>
+  <tr><td>Q5</td><td>« variante » (français) dans les phrases ?</td><td>Oui, comme vous l'écrivez ; la paire Figma au survol.</td></tr>
+  <tr><td>Q6</td><td>Le signe <code>vector</code> du kit (une plume) vous convient-il, ou faut-il le changer dans le kit ?</td><td>Le changer pour une courbe et ses deux points, plus proche de Figma, dans le kit pour tous les plugins.</td></tr>
+</table>
+
+<script>
+  document.querySelectorAll('button.mention[data-liste]').forEach((bouton) => {
+    bouton.addEventListener('click', () => {
+      const liste = document.getElementById(bouton.dataset.liste);
+      const ouverte = bouton.getAttribute('aria-expanded') !== 'true';
+      bouton.setAttribute('aria-expanded', String(ouverte));
+      liste.classList.toggle('ouverte', ouverte);
+    });
+  });
+</script>
+</body>
+</html>
