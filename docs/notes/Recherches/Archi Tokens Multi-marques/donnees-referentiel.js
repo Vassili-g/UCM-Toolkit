@@ -1044,9 +1044,9 @@ window.REFERENTIEL = {
     {
      "id": "vector",
      "libelle": "vector",
-     "sens": "Un tracé vectoriel.",
-     "emploi": "Un tracé vectoriel. Pour la couleur d’une icône, prendre `usage-icone`.",
-     "trace": "<path d=\"M8 2 12.5 9 8 14 3.5 9z\"/><circle cx=\"8\" cy=\"9\" r=\"1.2\"/><path d=\"M8 2v5.8\"/>",
+     "sens": "Un tracé vectoriel : une courbe de Bézier et ses deux points d’ancrage, comme l’outil Plume de Figma.",
+     "emploi": "Un tracé vectoriel : une courbe et ses deux points. Pour la couleur d’une icône, prendre `usage-icone`.",
+     "trace": "<path d=\"M3.5 11C3.5 5 12.5 11 12.5 5\"/><rect x=\"2\" y=\"11\" width=\"3\" height=\"3\"/><rect x=\"11\" y=\"2\" width=\"3\" height=\"3\"/>",
      "grille": 16
     },
     {

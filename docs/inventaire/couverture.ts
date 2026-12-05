@@ -61,6 +61,10 @@ export const EXCLUSIONS: Readonly<Record<string, GroupeExclu[]>> = {
       motif: "Fonction de la grammaire des noms ou du kit de règles, appelée par Architect ; la page montre ses constats par les codes.",
       noms: ["assembler", "calqueDuTag", "categorieDuSegment", "cheminConforme", "citeParUneRegleDIcone", "cleDeRegleDuTerme", "commencerLexique", "decouperSegment", "detecterLesConventions", "detecterLesQuestions", "detecterParEtapes", "ecritureDuVariant", "estLAxeDEtats", "estUnAnneau", "estUnNomDAnneau", "estUnNomDeSeparateur", "estUnTraceDeDessin", "estUnTypeDeTrace", "estUnVariantDeDessin", "estUnTraceDeLIcone", "estUneDependance", "estUneIcone", "estUneIconeCertaine", "estUneIconeCertaineParSurcharge", "estUneIconeJugee", "estUneIconeMesuree", "estUneIconeMesureeParSurcharge", "estUneInstanceDIconeCertaine", "motDIconeCertainDansLeNom", "estUneInstanceDIcone", "estUneInstanceVierge", "formeDuChemin", "formeReconnue", "formesReconnues", "indexerVocabulaire", "leNomDuLayerDitLeRole", "libelleDuTerme", "lireLArchitectureDuFichier", "motDIconeDansLeNom", "motsAvecCasse", "natureDuChamp", "naturesDesNoms", "naturesDesNomsParEtapes", "nomCompacte", "normaliserLeLexique", "normaliserLesNoms", "nomParDefautDeFigma", "normaliserParEtapes", "porteLeMarqueur", "porteeDeLaGrammaire", "porteesTouchees", "reconnaitreLeChemin", "roleQueLeLayerDesigne", "segmentDeToken", "sorteDeLImbrique", "termePourCategorie", "termeReconnu", "termeRetenu", "texteDeLArchitectureDuFichier", "validerLeKitDeRegles"],
     },
+    {
+      motif: "Règle des mentions que le rendu des cartes des plugins lit ; la page montre les cartes, pas la construction d'une mention.",
+      noms: ["SIGNES_DES_TYPES_DE_LAYER", "VARIANTES_MONTREES_AVANT_LE_RESTE", "mentionDeComposantImbrique", "mentionDeLayer", "mentionDeMode", "mentionDeVariantes", "signeDuTypeDeLayer", "valeursAPrefixer"],
+    },
   ],
   "export ./emplois": [
     {
