@@ -47,6 +47,6 @@ Ce plan suit la piste P39 de `docs/notes/Recherches/Evolutions globales/pistes.j
 
 - [x] 4.1 Documents. Conversation principale. Dépend de : 3.2. (fb257591)
   - `packages/kit/invariants/referentiel.md` : la forme du cran final, `base`, les écritures entières, la réserve des mots de mesure, et la règle de C32 `nom-illisible`. `packages/kit/CARTE.md` et `packages/plugin-architect/SPEC.md` suivent. Puis `npm run agents:diff`.
-- [ ] 4.2 Vérification complète par un `verificateur` : `npm test`, `npm run typecheck`, `npm run build`, `npm run vues`. Puis `npm run build:plugin -- architect`. Dépend de : 4.1.
+- [x] 4.2 Vérification complète par un `verificateur` : `npm test`, `npm run typecheck`, `npm run build`, `npm run vues`. Puis `npm run build:plugin -- architect`. Dépend de : 4.1. (74e25004)
 - [ ] 4.3 Publication de `@ucm-kit/core`, de la CLI et de l'adaptateur, selon la skill `publier-paquets`. Dépend de : 4.2.
 - [ ] 4.4 (mainteneur) Relancer l'analyse d'Icon. Aucun C32 sur `Icon/Size/sm`, `base`, `lg` et `xl`. Dépend de : 4.2.
