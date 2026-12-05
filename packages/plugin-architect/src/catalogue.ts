@@ -67,9 +67,15 @@ export async function lireLeCatalogueDeLibrary(figma: PortDeBibliotheque, librar
  * en variable `inaccessible`, sans collection, sous l'identifiant que l'alias porte et avec le type de la variable qui la vise
  * (Figma n'aliase qu'entre deux variables du même type). Seule une cible `supprimee` reste hors du catalogue, où le kit lit une
  * suppression. Sans `manquees`, toute cible hors du lot passe pour supprimée : l'appelant qui a lu des cibles les passe.
+ * Une collection dont un membre manque aux variables lues porte `lectureEnPartie` : le kit n'y prouve pas qu'une valeur est hors échelle.
  */
 export function catalogueDuFichier(releve: Pick<Releve, 'collections' | 'variables'> & { readonly manquees?: readonly LectureManquee[] }, architecture: 'ucm' | 'libre'): CatalogueDeReference {
-  const brutes = releve.collections.map((c) => ({ cle: c.id, nom: c.nom, modes: c.modes.map((m) => ({ id: m.id, nom: m.nom })), etat: 'lue' as const }));
+  const lues = new Set(releve.variables.map((v) => v.id));
+  // Un membre que la lecture n'a pas rendu (refusé, ou d'une collection distante dont seules les cibles d'alias se lisent) marque la collection lue en partie.
+  const brutes = releve.collections.map((c) => ({
+    cle: c.id, nom: c.nom, modes: c.modes.map((m) => ({ id: m.id, nom: m.nom })), etat: 'lue' as const,
+    ...(c.variables.some((id) => !lues.has(id)) ? { lectureEnPartie: true as const } : {}),
+  }));
   const cles = new Map(releve.variables.map((v) => [v.id, v.cle ?? v.id] as const));
   const variables: VariableDuCatalogue[] = releve.variables.map((v) => ({
     cle: v.cle ?? v.id,
@@ -215,8 +221,9 @@ export async function chargerLesValeurs(
     if (!collection) {
       const lueDeFigma = await port.getVariableCollectionByIdAsync?.(lue.collection).catch(() => null) ?? null;
       if (!lueDeFigma) continue;
+      // Seule la cible d'un alias de cette collection est lue : ses autres variables manquent au catalogue.
       [collection] = collectionsDeReference([{
-        cle: lueDeFigma.key || lueDeFigma.id, nom: lueDeFigma.name, modes: lueDeFigma.modes.map((m) => ({ id: m.modeId, nom: m.name })), etat: 'lue',
+        cle: lueDeFigma.key || lueDeFigma.id, nom: lueDeFigma.name, modes: lueDeFigma.modes.map((m) => ({ id: m.modeId, nom: m.name })), etat: 'lue', lectureEnPartie: true,
       }], 'ucm');
       ajoutees.set(lue.collection, collection);
     }

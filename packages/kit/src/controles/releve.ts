@@ -215,8 +215,13 @@ export function* calquesDuReleve(releve: ReleveDeComposant): Generator<LayerLu> 
 export interface CalquesPropres {
   /** Le nom du composant hôte, ou celui de la pièce. Deux pièces distinctes peuvent le partager : `identifiant` les distingue. */
   proprietaire: string;
-  /** La clé du propriétaire dans l'identifiant de ses constats : le nom de l'hôte, l'identifiant du maître de la pièce. Deux propriétaires n'en partagent pas. */
+  /**
+   * La clé du propriétaire dans l'identifiant de ses constats : le nom de l'hôte, l'identifiant du maître de la pièce. Deux propriétaires n'en
+   * partagent pas : le nom de l'hôte qui serait l'identifiant d'une pièce reçoit le préfixe `hote:`.
+   */
   identifiant: string;
+  /** L'identifiant du maître de la pièce (`WrapperLu.id`) ; absent pour l'hôte. C'est la clé des lectures par pièce, que `identifiant` ne porte pas toujours seul. */
+  idDeLaPiece?: string;
   variants: { id: string; nom: string; layers: LayerLu[]; tous: LayerLu[] }[];
 }
 
@@ -240,12 +245,16 @@ export function calquesPropresDuReleve(releve: ReleveDeComposant): CalquesPropre
   };
   const lire = (variants: readonly { id: string; nom: string; layers?: LayerLu[] }[]): CalquesPropres['variants'] =>
     variants.map((v) => ({ id: v.id, nom: v.nom, layers: propres(v.layers ?? []), tous: v.layers ?? [] }));
-  const proprietaires: CalquesPropres[] = [{ proprietaire: releve.jeu.nom, identifiant: releve.jeu.nom, variants: lire(releve.variants) }];
+  // Le nom d'un composant est libre, l'identifiant d'une pièce vient de Figma : un hôte nommé comme une pièce prend un préfixe jusqu'à ne plus la rencontrer.
+  const idsDesPieces = new Set((releve.wrappers ?? []).map((piece) => piece.id));
+  let identifiantDeLHote = releve.jeu.nom;
+  while (idsDesPieces.has(identifiantDeLHote)) identifiantDeLHote = `hote:${identifiantDeLHote}`;
+  const proprietaires: CalquesPropres[] = [{ proprietaire: releve.jeu.nom, identifiant: identifiantDeLHote, variants: lire(releve.variants) }];
   const vues = new Set<string>();
   for (const piece of releve.wrappers ?? []) {
     if (vues.has(piece.id)) continue;
     vues.add(piece.id);
-    proprietaires.push({ proprietaire: piece.nom, identifiant: piece.id, variants: lire(piece.variants) });
+    proprietaires.push({ proprietaire: piece.nom, identifiant: piece.id, idDeLaPiece: piece.id, variants: lire(piece.variants) });
   }
   return proprietaires;
 }
@@ -258,6 +267,15 @@ export function peintureVisible(p: { readonly visible?: boolean; readonly opacit
 /** Les liaisons que le layer porte sur ses propres champs : sans celles qu'une surcharge pose dans son instance. */
 export function liaisonsPropres(layer: Pick<LayerLu, 'liaisons'>): LiaisonLue[] {
   return layer.liaisons.filter((liaison) => !liaison.surcharge);
+}
+
+/**
+ * Le relevé a lu tous les variants et tous les calques du jeu. Un relevé borné (`variantsNonLus` ou `layersNonLus` non vides) ne décrit qu'une
+ * partie du composant : un contrôle qui juge un calque par ses homologues d'autres variants, ou qui écrit sur eux, ne peut pas conclure. Seule
+ * définition du kit, lue par les oublis, le nommage des calques et la Préparation.
+ */
+export function lectureComplete(releve: Pick<ReleveDeComposant, 'lecture'>): boolean {
+  return releve.lecture.variantsNonLus.length === 0 && releve.lecture.layersNonLus === 0;
 }
 
 /** Une lecture a échoué sur ce champ de ce layer : ce qu'il porte dans le relevé n'est pas un fait. */

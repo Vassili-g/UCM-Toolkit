@@ -95,37 +95,39 @@ export type PeintureReleveeDUnCalque = {
   readonly libre: boolean;
   /** Ce qui distingue deux peintures : la variable liée et l'opacité, la couleur et l'opacité d'une peinture libre, ou le type d'une autre. */
   readonly signature: string;
+  /** L'identifiant Figma de la variable liée. */
+  readonly variable?: string;
+  /**
+   * Ce que le jugement compare, dans l'espace de noms de la feuille : le token publié d'une liaison que le parcours a résolue, la signature
+   * d'une peinture libre. Pour une peinture que la dépendance garde de son maître (`heritee`), l'identifiant de sa variable : le relevé ne
+   * la résout pas, car une lecture de plus ajouterait des diagnostics au contrat. Absent quand rien ne se juge (liaison illisible, peinture
+   * masquée ou d'un autre type).
+   */
+  readonly jeton?: string;
+  /** Une peinture que la dépendance garde de son maître : ni liaison ni couleur libre n'y diffèrent de son composant. Une icône posée garde ainsi sa couleur. */
+  readonly heritee?: true;
 };
 
 /**
- * Les peintures d'un variant ou d'une occurrence, liées ou libres. `lus` nomme les champs lus en entier (`nodeId|champ`) : un champ
- * absent de `lus` est inconnu, et se distingue d'un champ lu et vide, dont les peintures ont été retirées.
+ * Les peintures d'un variant ou d'une occurrence, liées ou libres, calques des dépendances compris. `lus` nomme les champs lus en entier
+ * (`nodeId|champ`) : un champ absent de `lus` est inconnu, et se distingue d'un champ lu et vide, dont les peintures ont été retirées.
  */
 export type ReleveDesPeintures = {
   readonly lus: ReadonlySet<string>;
   readonly peintures: readonly PeintureReleveeDUnCalque[];
+  /**
+   * Les calques d'une dépendance, par identifiant : l'instance de la dépendance, à qui la feuille publiée rattache leurs couleurs, et la
+   * position du calque dans cette instance (`suffixe`, vide pour l'instance elle-même). Le chemin publié d'un tel calque est celui de
+   * l'instance : le suffixe le distingue des autres calques de la dépendance.
+   */
+  readonly dependances: ReadonlyMap<string, { readonly instance: string; readonly suffixe: string }>;
 };
 
 const releves = new WeakMap<VariantTokenLeaves, ReleveDesPeintures>();
 
-/** Une liaison qu'une dépendance garde de son maître : l'identifiant de la variable, et les instances de dépendance qui la gardent. */
-export type CouleurTenue = { readonly variable: string; readonly nodeIds: string[] };
-
-const tenues = new WeakMap<VariantTokenLeaves, CouleurTenue[]>();
-
-/**
- * Les couleurs qu'une dépendance garde de son propre composant (la liaison de son maître, que l'instance n'a pas changée) : elles n'entrent
- * pas dans la feuille, que le contrat limite à ce que le composant pose. Seul le jugement des pièces les lit, pour dire qu'une occurrence les
- * repeint (P41, E-5). La variable se désigne par son identifiant Figma, sans résolution : une lecture de plus ajouterait des diagnostics au
- * contrat. Vide pour une feuille construite à la main.
- */
-export function couleursTenuesDeLaFeuille(feuille: VariantTokenLeaves): readonly CouleurTenue[] {
-  return tenues.get(feuille) ?? [];
-}
-
 /** Le relevé des peintures du parcours qui a produit cette feuille ; vide pour une feuille construite à la main. */
 export function releveDesPeintures(feuille: VariantTokenLeaves): ReleveDesPeintures {
-  return releves.get(feuille) ?? { lus: new Set(), peintures: [] };
+  return releves.get(feuille) ?? { lus: new Set(), peintures: [], dependances: new Map() };
 }
 
 const arrondi = (valeur: number): number => Math.round(valeur * 10000) / 10000;
@@ -370,6 +372,7 @@ export async function getSlotTokens(
   const pending: Array<{
     node: SceneNode;
     field: (typeof BOUND_FIELDS)[number];
+    alias: VariableAlias;
     promise: Promise<string | null>;
     stroke: Promise<{ width: StrokeWidth | null; align: StrokeAlignment | null }> | null;
   }> = [];
@@ -385,9 +388,11 @@ export async function getSlotTokens(
     champsLus.add(`${node.id}|${field}`);
     liste.forEach((paint, indice) => {
       const alias = aliasDuPaint(paint);
+      const signature = signatureDeLaPeinture(paint, alias);
+      const libre = peint(paint) && !alias;
       peinturesVues.push({
-        nodeId: node.id, champ: field, indice, visible: peint(paint), libre: peint(paint) && !alias,
-        signature: signatureDeLaPeinture(paint, alias),
+        nodeId: node.id, champ: field, indice, visible: peint(paint), libre, signature,
+        ...(alias ? { variable: alias.id } : {}), ...(libre ? { jeton: signature } : {}),
       });
     });
   };
@@ -417,6 +422,7 @@ export async function getSlotTokens(
         pending.push({
           node,
           field,
+          alias,
           promise: resolver.resolve(alias, { nodeName: node.name, nodeId: node.id, field: fieldLabel(field) }),
           stroke,
         });
@@ -439,6 +445,14 @@ export async function getSlotTokens(
     token: await binding.promise,
     strokeStyle: binding.stroke ? await binding.stroke : null,
   })));
+
+  // Le token que la résolution a rendu à chaque liaison relevée : le jugement des pièces compare des tokens publiés, jamais des identifiants.
+  const jetons = new Map<string, string>();
+  for (const { node, field, alias, token } of resolved) if (token && typeof node.id === 'string') jetons.set(`${node.id}|${field}|${alias.id}`, token);
+  const peintures = peinturesVues.map((peinture) => {
+    const jeton = peinture.variable === undefined || !peinture.visible ? undefined : jetons.get(`${peinture.nodeId}|${peinture.champ}|${peinture.variable}`);
+    return jeton === undefined ? peinture : { ...peinture, jeton };
+  });
 
   let nonLues = 0;
   for (const binding of resolved) {
@@ -582,7 +596,7 @@ export async function getSlotTokens(
 
   const feuille = { paints, strokes };
   observations.set(feuille, { libres: libresVus, nonLues, visibles: visiblesVus });
-  releves.set(feuille, { lus: champsLus, peintures: peinturesVues });
+  releves.set(feuille, { lus: champsLus, peintures, dependances: new Map() });
   return feuille;
 }
 
@@ -604,6 +618,17 @@ const TRACES = new Set(['VECTOR', 'BOOLEAN_OPERATION', 'STAR', 'LINE', 'POLYGON'
 
 const memesIdentifiants = (gauche: readonly VariableAlias[], droite: readonly VariableAlias[]): boolean =>
   gauche.length === droite.length && gauche.every((alias, rang) => alias.id === droite[rang].id);
+
+/**
+ * La position d'un calque dans l'instance qui le contient : son identifiant sans celui de l'instance (`I<instance>;<calque>`), vide pour
+ * l'instance elle-même. Elle est la même dans le maître d'une variante et dans chaque occurrence, où l'identifiant du calque copié porte
+ * en plus l'instance qui pose la pièce. Un identifiant étranger à l'instance reste entier.
+ */
+function suffixeDansLInstance(id: string, instance: string): string {
+  if (id === instance) return '';
+  const prefixe = [`${instance};`, `I${instance};`].find((candidat) => id.startsWith(candidat));
+  return prefixe === undefined ? id : id.slice(prefixe.length);
+}
 
 /** Un calque d'une instance et le calque qu'il doit tenir : l'attendu, dans le maître du composant placé. */
 export interface Correspondance<N> {
@@ -674,8 +699,12 @@ export async function couleursDesDependances(
   maitres: ReadonlyMap<string, ComponentNode>,
 ): Promise<{ feuille: VariantTokenLeaves; pertes: PerteDePeinture[] }> {
   const paints: VariantColor[] = [];
-  const gardees: CouleurTenue[] = [];
   const pertes: PerteDePeinture[] = [];
+  const lus = new Set<string>();
+  const peintures: PeintureReleveeDUnCalque[] = [];
+  const calques = new Map<string, { instance: string; suffixe: string }>();
+  // Le token que la résolution rend à une liaison que la dépendance change : seule cette liaison se publie, donc se résout.
+  const tokensResolus = new Map<string, string>();
   const dependances = composed.size === 0
     ? []
     : getAllNodes(racine, [], composed).filter((noeud) => noeud !== racine && noeud.type === 'INSTANCE' && composed.has(noeud.id) && !estUnArret(composed, noeud.id) && !isStaticallyHidden(noeud));
@@ -711,10 +740,24 @@ export async function couleursDesDependances(
         const posee = lirePeintures(noeud, champ);
         const attendue = lirePeintures(contrepartie, champ);
         const differe = !memesIdentifiants(posee.aliases, attendue.aliases) || posee.libres !== attendue.libres;
-        if (!differe) {
-          if (champ === 'fills' && posee.libres === 0) garderLesLiaisons(gardees, posee.aliases, dependance);
-          continue;
+        // Le relevé garde chaque peinture lue du calque, changée ou non : le jugement des pièces les compare à celles de chaque occurrence.
+        if (posee.lues) {
+          lus.add(`${noeud.id}|${champ}`);
+          calques.set(noeud.id, { instance: dependance.id, suffixe: suffixeDansLInstance(noeud.id, dependance.id) });
+          posee.lues.forEach((paint, indice) => {
+            const alias = aliasDuPaint(paint);
+            const visible = peint(paint);
+            const signature = signatureDeLaPeinture(paint, alias);
+            const libre = visible && !alias;
+            peintures.push({
+              nodeId: noeud.id, champ, indice, visible, libre, signature,
+              ...(alias ? { variable: alias.id } : {}),
+              ...(!differe ? { heritee: true as const } : {}),
+              ...(!differe && visible ? { jeton: alias ? alias.id : signature } : {}),
+            });
+          });
         }
+        if (!differe) continue;
         if (champ === 'strokes') {
           if (posee.aliases.length > 0 || posee.libres > 0) perdre(noeud, champ);
           continue;
@@ -723,6 +766,7 @@ export async function couleursDesDependances(
         for (const alias of posee.aliases) {
           const token = await resolver.resolve(alias, { nodeName: noeud.name, nodeId: noeud.id, field: fieldLabel(champ) });
           if (!token) continue;
+          tokensResolus.set(`${noeud.id}|${champ}|${alias.id}`, token);
           const connue = paints.find((couleur) => couleur.token === token);
           if (connue) {
             if (!connue.nodeIds?.includes(dependance.id)) connue.nodeIds = [...(connue.nodeIds ?? []), dependance.id];
@@ -734,30 +778,30 @@ export async function couleursDesDependances(
     }
   }
   const feuille: VariantTokenLeaves = { paints, strokes: [] };
-  if (gardees.length > 0) tenues.set(feuille, gardees);
+  const relevees = peintures.map((peinture) => {
+    const jeton = peinture.heritee || peinture.variable === undefined || !peinture.visible ? undefined : tokensResolus.get(`${peinture.nodeId}|${peinture.champ}|${peinture.variable}`);
+    return jeton === undefined ? peinture : { ...peinture, jeton };
+  });
+  if (relevees.length > 0 || lus.size > 0) releves.set(feuille, { lus, peintures: relevees, dependances: calques });
   return { feuille, pertes };
 }
 
-/** Range les liaisons qu'une dépendance garde de son maître, rattachées à l'instance de la dépendance comme les couleurs posées. */
-function garderLesLiaisons(gardees: CouleurTenue[], aliases: readonly VariableAlias[], dependance: SceneNode): void {
-  for (const { id } of aliases) {
-    const connue = gardees.find(({ variable }) => variable === id);
-    if (!connue) gardees.push({ variable: id, nodeIds: [dependance.id] });
-    else if (!connue.nodeIds.includes(dependance.id)) connue.nodeIds.push(dependance.id);
-  }
-}
-
-/** Une feuille où les couleurs de dépendance s'ajoutent à celles du composant ; la feuille d'origine reste intacte. */
+/**
+ * Une feuille où les couleurs de dépendance s'ajoutent à celles du composant ; la feuille d'origine reste intacte. Le relevé des peintures
+ * réunit celui du composant et celui des dépendances : une peinture se retrouve à son calque, champ et indice, une seule fois.
+ */
 export function joindreLesCouleursDesDependances(feuille: VariantTokenLeaves, supplement: VariantTokenLeaves): VariantTokenLeaves {
-  const gardees = [...(tenues.get(feuille) ?? []), ...(tenues.get(supplement) ?? [])].map(({ variable, nodeIds }) => ({ variable, nodeIds: [...nodeIds] }));
-  if (supplement.paints.length === 0) {
-    if (gardees.length > 0) tenues.set(feuille, gardees);
-    return feuille;
-  }
-  const jointe = joindre(feuille, supplement);
-  const relevee = releves.get(feuille);
-  if (relevee) releves.set(jointe, relevee);
-  if (gardees.length > 0) tenues.set(jointe, gardees);
+  const jointe = supplement.paints.length === 0 ? feuille : joindre(feuille, supplement);
+  const base = releves.get(feuille);
+  const plus = releves.get(supplement);
+  if (plus) {
+    const vues = new Set((base?.peintures ?? []).map(({ nodeId, champ, indice }) => `${nodeId}|${champ}|${indice}`));
+    releves.set(jointe, {
+      lus: new Set([...(base?.lus ?? []), ...plus.lus]),
+      peintures: [...(base?.peintures ?? []), ...plus.peintures.filter(({ nodeId, champ, indice }) => !vues.has(`${nodeId}|${champ}|${indice}`))],
+      dependances: new Map([...(base?.dependances ?? []), ...plus.dependances]),
+    });
+  } else if (base && jointe !== feuille) releves.set(jointe, base);
   return jointe;
 }
 

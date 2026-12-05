@@ -28,7 +28,7 @@
 import { natureDe, type Nature } from '../../composant';
 import type { Constat, Correction } from '../../messages/commun';
 import { cartesDeCorrections, type CarteDeCorrections, type ContexteDeCartes } from '../corrections/modele';
-import { carteDAFaire, estAFaire, regrouperLesConstats, type CarteDAFaire } from '../ignores/modele';
+import { carteDAFaire, correctionsDuConstat, estAFaire, regrouperLesConstats, type CarteDAFaire } from '../ignores/modele';
 import { cartesDeQuestion, estUneQuestion, regrouperLesCartes, type GroupeDeQuestions } from '../questions/modele';
 import { ELEMENTS_DU_PANNEAU, type IdDElement } from '../textes/elements';
 
@@ -93,7 +93,7 @@ const ELEMENT_DE_LA_NATURE: Readonly<Record<Nature, IdDElement | null>> = {
 export function elementDuConstat(constat: Constat): IdDElement {
   if (constat.famille === 'contraste') return 'a11y';
   if (constat.code === 'C86') return 'libraries';
-  const champ = constat.correction?.cible.champ ?? constat.faits.champ;
+  const champ = correctionsDuConstat(constat)[0]?.cible.champ ?? constat.faits.champ;
   const parChamp = typeof champ === 'string' && champ !== '' ? ELEMENT_DE_LA_NATURE[natureDe(champ, '').nature] : null;
   return parChamp ?? ELEMENT_DE_LA_FAMILLE[constat.famille];
 }

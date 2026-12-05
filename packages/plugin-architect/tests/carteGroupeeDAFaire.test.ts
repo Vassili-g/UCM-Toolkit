@@ -165,7 +165,7 @@ test('une carte de groupe ignorée se rend d’un clic : Ne plus ignorer rend to
 // Case 3.1 de P39 : les C32 de même famille de tokens et de même motif forment une seule carte qui nomme chaque token.
 const CONTEXTE_JAUGE: ContexteDAFaire = { composant: 'Jauge', variants: VARIANTS, layers: new Map() };
 const c32 = (token: string, faits: Constat['faits'] = {}): Constat => ({ id: `C32:${token}`, code: 'C32', type: 'verifier', famille: 'tokens', variants: [], layers: [], faits: { token, motif: 'nom-illisible', ...faits } });
-const taillesIllisibles = ['Jauge/Size/xx', 'Jauge/Size/yy', 'Jauge/Size/zz', 'Jauge/Size/ww'].map((nom) => c32(nom));
+const taillesIllisibles = ['Jauge/Size/xx', 'Jauge/Size/yy', 'Jauge/Size/zz', 'Jauge/Size/ww'].map((nom) => c32(nom, { taille: 1 }));
 
 test('quatre C32 nom-illisible de taille donnent une carte qui nomme les quatre tokens', () => {
   const cartes32 = cartesDAFaire(taillesIllisibles, CONTEXTE_JAUGE);

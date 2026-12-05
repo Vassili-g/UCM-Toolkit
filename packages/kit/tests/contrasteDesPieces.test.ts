@@ -12,63 +12,10 @@ import {
   type OccurrenceDeContraste, type PeintureLue, type ReleveDeComposant, type VariantLu,
 } from '../src/controles/index.js';
 
-const gris = (v: number) => ({ r: v, g: v, b: v, a: 1 });
-const solide = (champ: 'fills' | 'strokes', v: number, indice = 0): PeintureLue =>
-  ({ champ, indice, type: 'SOLID', visible: true, opacite: 1, blendMode: 'NORMAL', couleur: gris(v) });
-const dims = (largeur = 120, hauteur = 40) => ({ x: 0, y: 0, largeur, hauteur });
-const lien = (champ: string, nom: string, porteur: string, indice = 0): LiaisonLue =>
-  ({ champ, indice, porteur, variable: { id: nom, cle: nom, nom, collection: 'components', distante: false } });
-
-const MODE = { id: 'm', nom: 'Light' };
-const variable = (nom: string, v: number) => ({ cle: nom, nom, collection: 'components', type: 'COLOR' as const, etat: 'presente' as const, valeurs: { m: { valeur: gris(v) } } });
-const catalogue = (variables: Array<[string, number]>, modes = [MODE]): CatalogueDeReference => ({
-  version: 1, library: null,
-  collections: [{ cle: 'components', nom: 'components', role: 'components', modes, etat: 'lue' }],
-  variables: variables.map(([nom, v]) => variable(nom, v)),
-});
-const CATALOGUE = catalogue([
-  ['groupe/color/fond', 1], ['groupe/color/sombre', 0.1],
-  ['groupe/color/default/foreground', 0.445], ['groupe/color/hover/foreground', 0.56], ['groupe/color/clair/foreground', 0.44],
-  ['groupe/color/trace', 0.7],
-]);
-/** Le catalogue d'un thème qui offre une page et une carte : un repli que la pièce n'emprunte pas. */
-const AVEC_REPLI: CatalogueDeReference = {
-  ...CATALOGUE,
-  collections: [...CATALOGUE.collections, { cle: 'theme', nom: 'theme', role: 'theme', modes: [{ id: 'light', nom: 'Light' }], etat: 'lue' }],
-  fondsDElevation: { light: { page: { r: 1, g: 1, b: 1, a: 1 }, carte: { r: 1, g: 1, b: 1, a: 1 } } },
-};
-
-const hote = (statut: 'unique' | 'choisi' = 'unique'): ContexteDHote => ({
-  statut, hote: { id: 'jeu-groupe', nom: 'Groupe' }, dossier: 'components', occurrences: [], correspondances: [],
-  limites: { cycle: false, instancesMasqueesIgnorees: false, instancesLues: 1 },
-});
-
-/** Le calque racine d'une variante : opaque (fond lié) ou transparent. */
-const racine = (id: string, fond: string | null): LayerLu => ({
-  id, nom: 'Racine', type: 'FRAME', parent: null, visible: true, opacite: 1, dimensions: dims(),
-  peintures: fond ? [solide('fills', 1)] : [], liaisons: fond ? [lien('fills', fond, id)] : [], valeursEnDur: [],
-});
-const etiquette = (id: string, parent: string, token: string | null, v: number): LayerLu => ({
-  id, nom: 'Label', type: 'TEXT', parent, visible: true, opacite: 1, dimensions: dims(40, 16), peintures: [], liaisons: [], valeursEnDur: [],
-  texte: { style: null, plages: [{ debut: 0, fin: 5, fontSize: 14, fontWeight: 400, peintures: [solide('fills', v)], liaisons: token ? [lien('fills', token, id)] : [] }] },
-});
-const variante = (id: string, etat: string, layers: LayerLu[]): VariantLu => ({ id, nom: `State=${etat}`, valeurs: { State: etat }, layers, modesEffectifs: {} });
-const piece = (nom: string, variants: VariantLu[]): ReleveDeComposant => ({
-  version: 1, jeu: { cle: `cle-${nom}`, id: `id-${nom}`, nom },
-  proprietes: [{ nom: 'State', type: 'VARIANT', valeurs: variants.map((v) => v.valeurs.State), defaut: 'Default' }],
-  variants, lecture: { layersLus: 4, layersNonLus: 0, variantsNonLus: [], manquees: [] }, espaceDeCouleur: 'srgb',
-});
+import { gris, solide, dims, lien, MODE, variable, catalogue, CATALOGUE, AVEC_REPLI, hote, racine, etiquette, variante, piece, occurrence, couleurs, contraste, c49, couverture } from './outils/contrasteDesPieces.js';
 
 const reelle = (variant: string, noeud: string, token: string): CouleurDePieceJugee =>
   ({ variant, noeuds: [noeud], champ: 'fills', token, verdict: 'reelle' });
-const occurrence = (instance: string, atteintes: string[], plus: Partial<OccurrenceDeContraste> = {}): OccurrenceDeContraste =>
-  ({ instance, atteintes, repeints: [], incertains: [], ...plus });
-const couleurs = (verdicts: CouleurDePieceJugee[], occurrences: OccurrenceDeContraste[]): CouleursDeLaPiece => ({ verdicts, occurrences });
-
-const contraste = (releve: ReleveDeComposant, ctx: CouleursDeLaPiece | undefined, catalogueDuTest = CATALOGUE, contexte: ContexteDHote | null = hote()) =>
-  controlerLeContrasteDeLaPiece(releve, catalogueDuTest, { niveau: 'AA', ...(contexte ? { hote: contexte } : {}), ...(ctx ? { couleurs: ctx } : {}) });
-const c49 = (constats: ReturnType<typeof contraste>) => constats.filter(({ code, limite }) => code === 'C49' && !limite);
-const couverture = (constats: ReturnType<typeof contraste>) => constats.filter(({ id }) => id.includes(':couverture:'));
 
 /** `.Segment` : une variante Default posée par `Groupe`, une variante Hover que `Groupe` ne pose jamais ; les couleurs sont celles de l'hôte. */
 function segment(foregroundHover: string): { releve: ReleveDeComposant; verdicts: CouleurDePieceJugee[] } {
@@ -345,4 +292,20 @@ test('P41 3.4 (F-5) : une couleur d’aperçu sous une instance ne se mesure pas
   const constats = contraste(piece('.Segment', [v]), couleurs(verdicts, [occurrence('i', ['v'])]));
   assert.deepEqual(c49(constats), []);
   assert.deepEqual(couverture(constats).map(({ faits }) => faits.cause), ['apercu-sans-repeint']);
+});
+
+test('T2 K : deux fills d’un calque liés au même token se jugent à leur indice, l’aperçu repeint ne couvre pas le fill réel', () => {
+  const texte: LayerLu = {
+    id: 'tp', nom: 'Label', type: 'TEXT', parent: 'rp', visible: true, opacite: 1, dimensions: dims(40, 16), peintures: [], liaisons: [], valeursEnDur: [],
+    texte: { style: null, plages: [{ debut: 0, fin: 5, fontSize: 14, fontWeight: 400, peintures: [solide('fills', 0.7, 0), solide('fills', 0.3, 1)],
+      liaisons: [lien('fills', 'groupe/color/trace', 'tp', 0), lien('fills', 'groupe/color/trace', 'tp', 1)] }] },
+  };
+  const releve = piece('.enveloppePastille', [variante('vp', 'Default', [racine('rp', 'groupe/color/fond'), texte])]);
+  const jugee = (indice: number, verdict: CouleurDePieceJugee['verdict']): CouleurDePieceJugee => ({ variant: 'vp', noeuds: ['tp'], champ: 'fills', token: 'components.groupe.color.trace', verdict, indice });
+  // Chaque occurrence repeint le fill 0 (l'aperçu) ; le fill 1 est la couleur réelle que rien ne repeint.
+  const repeint = occurrence('i1', ['vp'], { repeints: [{ variante: 'vp', calque: 'tp', champ: 'fills', indice: 0, pose: { genre: 'libre', couleur: { r: 0, g: 0, b: 0 }, opacite: 1 } }] });
+  for (const verdicts of [[jugee(0, 'apercu'), jugee(1, 'reelle')], [jugee(1, 'reelle'), jugee(0, 'apercu')]]) {
+    const constats = contraste(releve, couleurs(verdicts, [repeint]));
+    assert.deepEqual(couverture(constats).map(({ faits }) => faits.cause), [], 'le fill réel n’est pas un aperçu sans repeint');
+  }
 });

@@ -8,6 +8,7 @@ import { longueurDuLayer } from './ancienneLibrary.js';
 import type { Constat, Correction } from './constat.js';
 import { axesDuReleve, axesDuReleveParEtapes, estLaFamilleCouleur, estUnePieceInterne, etatReconnu, memeValeurDAxe, rangDuSegmentDAxe, roleDuToken, segmentDAxe, segmentEcritPourLaValeur, tokenVautPourLeLayer, tokensDuComposant, tokensDuComposantParEtapes, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
 import { rolesAdmisDuLayer } from './mapping.js';
+import type { NiveauWcag } from './accessibilite.js';
 import { gardeLeDessin } from './gardeDuDessin.js';
 import { contexteEtabli, type ContexteDHote } from './contexteDHote.js';
 import type { CouleurDePieceJugee } from './couleursDesPieces.js';
@@ -20,8 +21,8 @@ import { lectureManquee, peintureVisible, type LayerLu, type LiaisonLue, type Pe
  * (palette et état, palette et rôle) reçoit une seule carte, qui vise le token corrigeant tous les segments (Q-F3-12) ; un C21 ou un C59 sur la
  * même liaison se taisent quand cette carte propose le token (Q-F3-16).
  */
-export function proposerLesCorrections(releve: ReleveDeComposant, catalogue: CatalogueDeReference, constats: readonly Constat[], pieceSeule?: ContexteDUnePieceSeule): Constat[] {
-  const calcul = proposerLesCorrectionsParEtapes(releve, catalogue, constats, pieceSeule);
+export function proposerLesCorrections(releve: ReleveDeComposant, catalogue: CatalogueDeReference, constats: readonly Constat[], pieceSeule?: ContexteDUnePieceSeule, niveau: NiveauWcag = 'AA'): Constat[] {
+  const calcul = proposerLesCorrectionsParEtapes(releve, catalogue, constats, pieceSeule, niveau);
   let etape = calcul.next();
   while (!etape.done) etape = calcul.next();
   return etape.value;
@@ -38,8 +39,8 @@ export interface ContexteDUnePieceSeule {
 }
 
 /** La voie coopérative reprend exactement le calcul de la voie synchrone : une étape par entrée d'index et par constat enrichi. */
-export function* proposerLesCorrectionsParEtapes(releve: ReleveDeComposant, catalogue: CatalogueDeReference, constats: readonly Constat[], pieceSeule?: ContexteDUnePieceSeule): Generator<void, Constat[]> {
-  const index = yield* indexerLeReleve(releve, catalogue);
+export function* proposerLesCorrectionsParEtapes(releve: ReleveDeComposant, catalogue: CatalogueDeReference, constats: readonly Constat[], pieceSeule?: ContexteDUnePieceSeule, niveau: NiveauWcag = 'AA'): Generator<void, Constat[]> {
+  const index = yield* indexerLeReleve(releve, catalogue, niveau);
   const nouveaux: Constat[] = [];
   for (const constat of constats) {
     if (constat.code === 'C15') nouveaux.push(constatDerive(constat, 'C22'));
@@ -185,6 +186,8 @@ function constatDerive(source: Constat, code: 'C22' | 'C24'): Constat {
  * relevé et du catalogue. Le relevé et le catalogue ne changent pas pendant l'appel.
  */
 interface IndexDeCorrection {
+  /** Le niveau d'accessibilité de l'analyse : une proposition de couleur ne descend jamais sous lui (`gardeLeDessin`). */
+  readonly niveau: NiveauWcag;
   readonly layers: ReadonlyMap<string, readonly LayerLu[]>;
   readonly variants: ReadonlyMap<string, { variant: VariantLu; rang: number }>;
   readonly variablesParNom: ReadonlyMap<string, readonly VariableDuCatalogue[]>;
@@ -199,7 +202,7 @@ interface IndexDeCorrection {
   tokensDeTailleLus(): boolean;
 }
 
-function* indexerLeReleve(releve: ReleveDeComposant, catalogue: CatalogueDeReference): Generator<void, IndexDeCorrection> {
+function* indexerLeReleve(releve: ReleveDeComposant, catalogue: CatalogueDeReference, niveau: NiveauWcag): Generator<void, IndexDeCorrection> {
   const layers = new Map<string, LayerLu[]>();
   const variants = new Map<string, { variant: VariantLu; rang: number }>();
   for (const [rang, variant] of releve.variants.entries()) {
@@ -222,7 +225,7 @@ function* indexerLeReleve(releve: ReleveDeComposant, catalogue: CatalogueDeRefer
   let axes: ReturnType<typeof axesDuReleve> | undefined;
   let lus: boolean | undefined;
   return {
-    layers, variants, variablesParNom, candidatsDeCouleur: new Map(),
+    niveau, layers, variants, variablesParNom, candidatsDeCouleur: new Map(),
     cleDeCollection: (liaison) => {
       const variable = variableDuCatalogue(catalogue, liaison.variable.cle);
       return variable === 'absente' ? undefined : variable.collection;
@@ -248,7 +251,8 @@ function presentesDeLaCollection(index: IndexDeCorrection, nom: string, liaison:
  * peinture vient de son composant principal (Q-F3-2), la peinture d'opacité nulle et le champ dont la lecture a échoué (N-12).
  *
  * Une peinture libre qu'un C87 `en-dur` vise déjà (même variante, calque, champ et indice) n'a pas de second constat : C87 dit la
- * couleur que l'hôte laisse voir. Avec `pieceSeule`, voir `ContexteDUnePieceSeule`.
+ * couleur que l'hôte laisse voir. La plage d'un texte uniforme, dont la peinture est celle du calque, suit la même règle ; une plage qui
+ * diffère du calque garde son C25. Avec `pieceSeule`, voir `ContexteDUnePieceSeule`.
  */
 function* constatsManquantsParEtapes(releve: ReleveDeComposant, constats: readonly Constat[], pieceSeule: ContexteDUnePieceSeule | undefined): Generator<void, Constat[]> {
   const resultat: Constat[] = [];
@@ -263,8 +267,11 @@ function* constatsManquantsParEtapes(releve: ReleveDeComposant, constats: readon
       if (layer.type === 'INSTANCE' && layer.parent !== null) continue;
       const peintures = yield* peinturesSansLiaison(releve, layer);
       for (const { peinture, plage } of peintures) {
-        if (!plage && dejaDitsParC87.has(`C87:${variant.id}:${layer.id}:${peinture.champ}:${peinture.indice}`)) continue;
-        if (!plage && verdicts.some((couleur) => couleur.enDur && couleur.verdict === 'apercu' && couleur.variant === variant.id
+        // Une plage dont la peinture est celle du calque entier (texte uniforme) est cette peinture : C87 et le verdict de l'hôte la couvrent.
+        // Une plage qui diffère du calque (texte mixte) n'a pas de verdict, et garde son C25.
+        const couverte = !plage || layer.peintures.some((entiere) => entiere.champ === peinture.champ && entiere.indice === peinture.indice && memePeinture(entiere, peinture));
+        if (couverte && dejaDitsParC87.has(`C87:${variant.id}:${layer.id}:${peinture.champ}:${peinture.indice}`)) continue;
+        if (couverte && verdicts.some((couleur) => couleur.enDur && couleur.verdict === 'apercu' && couleur.variant === variant.id
           && couleur.champ === peinture.champ && couleur.indice === peinture.indice && couleur.noeuds.includes(layer.id))) continue;
         const lieu = plage ? `p${plage.debut}-${plage.fin}` : String(peinture.indice);
         resultat.push({
@@ -307,6 +314,11 @@ function faitsDeMasquage(masquage: Masquage | undefined): Record<string, string>
   if (!masquage) return {};
   return masquage.par === 'layer' ? { masque: 'layer' } : { masque: 'ancetre', ancetre: masquage.ancetre };
 }
+
+/** Deux peintures de même type, opacité et couleur : la plage d'un texte uniforme porte la peinture du calque. */
+const memePeinture = (gauche: PeintureLue, droite: PeintureLue): boolean =>
+  gauche.type === droite.type && gauche.opacite === droite.opacite
+  && gauche.couleur?.r === droite.couleur?.r && gauche.couleur?.g === droite.couleur?.g && gauche.couleur?.b === droite.couleur?.b && gauche.couleur?.a === droite.couleur?.a;
 
 interface PeintureASuivre { peinture: PeintureLue; plage?: { debut: number; fin: number } }
 
@@ -649,7 +661,7 @@ function* corrigerLiaisonManquante(constat: Constat, releve: ReleveDeComposant, 
     return { question: { id: constat.id, candidats: choix } };
   }
   // D19 : un token qui change la couleur du calque est une question, jamais une correction.
-  if (gardeLeDessin(catalogue, { variant, layer, champ, ...(plage ? { plage } : { indice: indice ?? 0 }), candidat: candidats[0] }) !== 'garde') {
+  if (gardeLeDessin(catalogue, { variant, layer, champ, ...(plage ? { plage } : { indice: indice ?? 0 }), candidat: candidats[0] }, index.niveau) !== 'garde') {
     return { question: { id: constat.id, candidats: [{ cle: candidats[0].cle, nom: candidats[0].nom }] } };
   }
   return { correction: {
@@ -745,7 +757,7 @@ function* corrigerParUnTokenDuComposant(constat: Constat, catalogue: CatalogueDe
     if (!roles) return undefined;
     const candidats = yield* candidatsDeCouleurDuLayer(index, variant, layer, roles);
     if (candidats.length === 0) return undefined;
-    if (candidats.length === 1 && gardeLeDessin(catalogue, { variant, layer, champ, ...(plage ? { plage } : { indice: liaison.indice ?? 0 }), liaison, candidat: candidats[0] }) === 'garde') {
+    if (candidats.length === 1 && gardeLeDessin(catalogue, { variant, layer, champ, ...(plage ? { plage } : { indice: liaison.indice ?? 0 }), liaison, candidat: candidats[0] }, index.niveau) === 'garde') {
       return { correction: correctionDeLiaison(constat, layer, liaison, candidats[0], `Une peinture visible reçoit un token components dont le rôle est ${roles.join(' ou ')}.`, variant.valeurs) };
     }
     // D19 : un token qui change la couleur du calque est une question, jamais une correction.

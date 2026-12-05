@@ -57,10 +57,10 @@ const carteC20 = (id: string, faits: Constat['faits']): Constat => ({ id, code: 
 const FAITS = { token: 'Tag/Size/gap', couche: 'primitives', nature: 'dimension', admises: 'theme,layout,typography', cible: 'Dimension/20' };
 
 test('la carte C20 du composant nomme le remplaçant et renvoie à la library d’un token distant', () => {
-  const distant = carteDAFaire(carteC20('C20:a', { ...FAITS, remplacant: 'Sizing/5', distant: 1, library: 'Atlas' }), contexte);
+  const distant = carteDAFaire(carteC20('C20:a', { ...FAITS, remplacant: 'Sizing/5', distant: 1, modeTokens: 1, library: 'Atlas' }), contexte);
   assert.deepEqual(distant.faits, [{ libelle: 'Alias à modifier', lignes: ['`Tag/Size/gap` → `Dimension/20`, à remplacer par `Sizing/5`'] }]);
   assert.equal(distant.statut, 'Ouvrez le fichier de la library Atlas et lancez UCM Architect en mode Tokens : il propose le remplaçant de cet alias.');
-  const sansLibrary = carteDAFaire(carteC20('C20:a', { ...FAITS, remplacant: 'Sizing/5', distant: 1 }), contexte);
+  const sansLibrary = carteDAFaire(carteC20('C20:a', { ...FAITS, remplacant: 'Sizing/5', distant: 1, modeTokens: 1 }), contexte);
   assert.equal(sansLibrary.statut, 'Ouvrez le fichier de sa library et lancez UCM Architect en mode Tokens : il propose le remplaçant de cet alias.');
   const local = carteDAFaire(carteC20('C20:a', { ...FAITS, remplacant: 'Sizing/5' }), contexte);
   assert.equal(local.statut, 'Dans la fenêtre Variables, faites-le viser un token de theme, layout ou typography');
@@ -69,8 +69,8 @@ test('la carte C20 du composant nomme le remplaçant et renvoie à la library d�
 });
 
 test('la carte groupée C20 écrit « à remplacer par » sur la ligne qui a un remplaçant et renvoie à la library', () => {
-  const gap = carteC20('C20:a', { ...FAITS, remplacant: 'Sizing/5', distant: 1, library: 'Atlas', nombreDeCalques: 2 });
-  const rayon = carteC20('C20:b', { ...FAITS, token: 'Tag/Size/radius', cible: 'Dimension/4', remplacant: 'Radius/sm', distant: 1, library: 'Atlas' });
+  const gap = carteC20('C20:a', { ...FAITS, remplacant: 'Sizing/5', distant: 1, modeTokens: 1, library: 'Atlas', nombreDeCalques: 2 });
+  const rayon = carteC20('C20:b', { ...FAITS, token: 'Tag/Size/radius', cible: 'Dimension/4', remplacant: 'Radius/sm', distant: 1, modeTokens: 1, library: 'Atlas' });
   const [carte] = cartesDAFaire([gap, rayon], contexte);
   assert.deepEqual(carte.faits, [{ libelle: 'Alias à modifier', lignes: [
     '`Tag/Size/gap` → `Dimension/20`, à remplacer par `Sizing/5` (2 layers concernés)', '`Tag/Size/radius` → `Dimension/4`, à remplacer par `Radius/sm`',

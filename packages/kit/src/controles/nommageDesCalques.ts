@@ -13,7 +13,7 @@
  * qui pilote plusieurs textes d'un variant, ou un frère déjà nommé ainsi, donne une question. C91 : jamais de candidat. Un nom que
  * deux frères d'un variant recevraient ne se propose à aucun, que les deux le reçoivent d'un même constat ou de C89 et de C90. Un calque
  * qu'une règle `@icons` cite (`citeParUneRegleDIcone`) ne reçoit rien, ni proposition ni saisie, et `faits.reglesIcones` le dit : le relevé
- * ne porte pas ces règles, l'appelant passe leurs noms (`nomsDesIcones`). Quand les règles ne sont pas lues (`'inconnus'`), tout calque qu'une
+ * ne porte pas ces règles, l'appelant passe leurs noms (`nomsDesIcones` pour l'hôte, `nomsDesIconesDesPieces` pour chaque pièce, dont les calques ont aussi les noms de l'hôte). Quand les règles ne sont pas lues (`'inconnus'`), tout calque qu'une
  * règle pourrait viser est traité de même, et `faits.reglesIconesNonLues` le dit. Une pièce interne analysée seule ne rend aucun de ces constats.
  * Les faits écrivent le nom et son complément à part (`calque1` et `type1`, `texte1` et `reference1`, `nom1-1` et `variants1-1`) : un nom peut finir par une parenthèse.
  *
@@ -23,13 +23,17 @@
  * `mainComponent`, comparée entière, suffixe `#…` compris) qui pilote exactement un calque propre hors instance dans chaque variant
  * où elle apparaît, dans au moins deux variants, sous des noms différents. Jamais d'appariement par position. Un constat par
  * propriétaire pour chacun ; les variants d'une pièce ne se comparent pas à ceux de l'hôte.
+ *
+ * Une lecture partielle ne prouve rien : une référence de propriété que le relevé n'a pas lue retire C91 du propriétaire et force la saisie de C90 ; un relevé
+ * borné (`lectureComplete` faux) garde chaque constat, sans correction ni saisie, avec `faits.lectureIncomplete` : renommer les homologues lus laisserait
+ * l'ancien nom aux variants non lus, donc deux clés pour un même calque.
  */
 import { citeParUneRegleDIcone, estUnTraceDeDessin, estUnTypeDeTrace, estUnVariantDeDessin, nomParDefautDeFigma, type NomsDesIcones } from '../referentiel/layers.js';
 import { formeReconnue } from '../referentiel/reconnaissance.js';
 import type { CatalogueDeReference } from './catalogue.js';
 import type { CibleDeSaisie, Constat, Correction } from './constat.js';
 import { constatDuComposant, estUnePieceInterne, tokensDuComposant, type TokenDuComposant } from './nommage.js';
-import { calquesPropresDuReleve, liaisonsPropres, type CalquesPropres, type LayerLu, type ReleveDeComposant } from './releve.js';
+import { calquesPropresDuReleve, lectureComplete, lectureManquee, liaisonsPropres, type CalquesPropres, type LayerLu, type ReleveDeComposant } from './releve.js';
 
 const CHAMPS_DE_REFERENCE = ['characters', 'visible', 'mainComponent'] as const;
 
@@ -40,6 +44,12 @@ export interface OptionsDuNommageDesCalques {
   readonly catalogue?: CatalogueDeReference;
   /** Les noms de calque que les règles `@icons` du composant citent ; `'inconnus'` quand les règles ne sont pas lues (`citeParUneRegleDIcone`). Absent : aucune règle. */
   readonly nomsDesIcones?: NomsDesIcones;
+  /**
+   * Les noms que les règles `@icons` de chaque pièce citent, par identifiant du maître de la pièce (`CalquesPropres.idDeLaPiece`). Les calques d'une
+   * pièce sont protégés par ces noms et par ceux de l'hôte. Une pièce sans entrée, ou à `'inconnus'`, n'a pas eu ses règles lues : tous ses calques
+   * qu'une règle pourrait viser sont protégés. Absent : les pièces ne sont protégées que par les noms de l'hôte.
+   */
+  readonly nomsDesIconesDesPieces?: ReadonlyMap<string, NomsDesIcones>;
 }
 
 export type RefusDeNom = 'vide' | 'barre-oblique' | 'nom-par-defaut';
@@ -82,13 +92,14 @@ function sansDoublonDeVariant(entrees: EntreeDeCible[]): EntreeDeCible[][] {
   return new Set(ids).size === ids.length ? [entrees] : entrees.map((entree) => [entree]);
 }
 
-function cibleDeSaisie(entrees: readonly EntreeDeCible[], propose: string | undefined): CibleDeSaisie {
+function cibleDeSaisie(entrees: readonly EntreeDeCible[], propose: string | undefined, reference?: string): CibleDeSaisie {
   const type = entrees[0].layer.type;
   const noms = unique(entrees.map(({ layer }) => layer.nom));
   return {
     layers: entrees.map(({ layer }) => layer.id), variants: unique(entrees.map(({ variant }) => variant.id)), type, noms,
     presents: noms.filter((nom) => !nomParDefautDeFigma(nom, type)),
     ...(propose === undefined ? {} : { propose }),
+    ...(reference === undefined ? {} : { reference }),
   };
 }
 
@@ -165,7 +176,10 @@ interface LectureDuProprietaire {
   readonly layersC91: Set<string>;
 }
 
-function lireLeProprietaire({ identifiant, proprietaire, variants }: CalquesPropres): LectureDuProprietaire {
+function lireLeProprietaire(releve: ReleveDeComposant, { identifiant, proprietaire, variants }: CalquesPropres): LectureDuProprietaire {
+  // Une référence de propriété que Figma a refusé de lire ne dit pas que le calque n'est piloté par aucune propriété : il peut l'être par celle
+  // d'un autre calque. Ni « un seul calque par variant » (C91), ni « un seul texte par variant » (C90) ne sont alors prouvés pour ce propriétaire.
+  const referencesIncertaines = variants.some((variant) => variant.layers.some((layer) => layer.type !== 'INSTANCE' && lectureManquee(releve, layer.id, 'componentPropertyReferences')));
   const autoRenomme = new Map<string, { nom: string; reference: string; variants: string[] }>();
   const variantsC90 = new Set<string>();
   const layersC90 = new Set<string>();
@@ -217,7 +231,7 @@ function lireLeProprietaire({ identifiant, proprietaire, variants }: CalquesProp
     for (const entree of textesC90) {
       const reference = entree.layer.references!.characters!;
       // Une propriété qui pilote deux textes d'un variant en nomme deux : leurs calques se rangent par nom, et la saisie tranche.
-      const pluriel = [...(textesParVariant.get(reference)?.values() ?? [])].some((nombre) => nombre > 1);
+      const pluriel = referencesIncertaines || [...(textesParVariant.get(reference)?.values() ?? [])].some((nombre) => nombre > 1);
       const cle = `${reference}|${pluriel ? entree.layer.nom : ''}`;
       const rangee = parReference.get(cle) ?? { entrees: [], pluriel };
       rangee.entrees.push(entree);
@@ -236,7 +250,7 @@ function lireLeProprietaire({ identifiant, proprietaire, variants }: CalquesProp
   const variantsC91 = new Set<string>();
   const layersC91 = new Set<string>();
   for (const [reference, parVariant] of pilotes) {
-    if (parVariant.size < 2 || [...parVariant.values()].some((liste) => liste.length !== 1)) continue;
+    if (referencesIncertaines || parVariant.size < 2 || [...parVariant.values()].some((liste) => liste.length !== 1)) continue;
     const noms = new Map<string, string[]>();
     for (const [, [{ variant, layer }]] of parVariant) {
       noms.set(layer.nom, [...(noms.get(layer.nom) ?? []), variant]);
@@ -265,10 +279,19 @@ export function controlerLeNommageDesCalques(releve: ReleveDeComposant, options:
   const icones: ReadonlySet<string> | 'inconnus' = options.nomsDesIcones === 'inconnus' ? 'inconnus' : new Set(options.nomsDesIcones ?? []);
   const parCle = options.catalogue ? new Map(tokensDuComposant(releve, options.catalogue).map((token) => [token.variable.cle, token])) : undefined;
   const proprietaires = calquesPropresDuReleve(releve);
-  const lectures = new Map(proprietaires.map((proprietaire) => [proprietaire.identifiant, lireLeProprietaire(proprietaire)]));
+  const lectures = new Map(proprietaires.map((proprietaire) => [proprietaire.identifiant, lireLeProprietaire(releve, proprietaire)]));
+  // Un relevé borné ne montre qu'une partie des variants : renommer les homologues lus laisserait l'ancien nom aux autres, donc deux clés pour un même calque.
+  const complete = lectureComplete(releve);
+  const sansProposition = (constat: Constat): Constat => (complete ? constat : { ...constat, faits: { ...constat.faits, lectureIncomplete: 1 } });
+  const iconesDe = (idDeLaPiece: string | undefined): ReadonlySet<string> | 'inconnus' => {
+    if (idDeLaPiece === undefined || options.nomsDesIconesDesPieces === undefined) return icones;
+    const siennes = options.nomsDesIconesDesPieces.get(idDeLaPiece);
+    return icones === 'inconnus' || siennes === undefined || siennes === 'inconnus' ? 'inconnus' : new Set([...icones, ...siennes]);
+  };
   // Un nom que deux frères d'un variant recevraient ne se propose à aucun, quel que soit le constat qui le propose : la table des noms reçus est celle du propriétaire.
   const recusDuProprietaire = new Map<string, Map<string, number>>();
-  proprietaires.forEach(({ identifiant, proprietaire, variants }, rang) => {
+  proprietaires.forEach(({ identifiant, proprietaire, variants, idDeLaPiece }, rang) => {
+    const iciIcones = iconesDe(idDeLaPiece);
     const lignes = new Map<string, { nom: string; type: string; variants: string[] }>();
     const variantsTouches = new Set<string>();
     const layersTouches = new Set<string>();
@@ -285,7 +308,7 @@ export function controlerLeNommageDesCalques(releve: ReleveDeComposant, options:
         lignes.set(cle, ligne);
         variantsTouches.add(variant.id);
         layersTouches.add(layer.id);
-        if (citeParUneRegleDIcone(layer, icones)) cites.push(layer);
+        if (citeParUneRegleDIcone(layer, iciIcones)) cites.push(layer);
         else proposables.push({ variant, layer });
       }
     }
@@ -299,7 +322,7 @@ export function controlerLeNommageDesCalques(releve: ReleveDeComposant, options:
       faits[`type${numero}`] = ligne.type;
       faits[`variants${numero}`] = ligne.variants.join(', ');
     }
-    direLesReglesDIcones(faits, nomsCites(cites, icones), icones);
+    direLesReglesDIcones(faits, nomsCites(cites, iciIcones), iciIcones);
     const constat = constatDuComposant('C89', 'export', 'corriger', identifiant, faits, [...variantsTouches], [...layersTouches]);
     const candidats = new Map<EntreeDeCible, string | undefined>(proposables.map((entree) => [entree, rang === 0 && parCle ? segmentDElementCommun(entree.layer, parCle) : undefined]));
     const parPropriete = new Map<string, EntreeDeCible[]>();
@@ -319,11 +342,12 @@ export function controlerLeNommageDesCalques(releve: ReleveDeComposant, options:
     groupes.sort((a, b) => rangs.get(a.entrees[0])! - rangs.get(b.entrees[0])!);
     const recus = nomsRecus(groupes, lecture.c90?.groupes ?? []);
     recusDuProprietaire.set(identifiant, recus);
-    constats.push(avecLesPropositions(constat, trancher(constat.id, groupes, recus)));
+    constats.push(complete ? avecLesPropositions(constat, trancher(constat.id, groupes, recus)) : sansProposition(constat));
   });
-  for (const { identifiant, proprietaire } of proprietaires) {
+  for (const { identifiant, proprietaire, idDeLaPiece } of proprietaires) {
+    const iciIcones = iconesDe(idDeLaPiece);
     const { c90, lignesC91, variantsC91, layersC91 } = lectures.get(identifiant)!;
-    if (c90) constats.push(avecLesPropositions(c90.constat, trancher(c90.constat.id, c90.groupes, recusDuProprietaire.get(identifiant) ?? nomsRecus(c90.groupes))));
+    if (c90) constats.push(complete ? avecLesPropositions(c90.constat, trancher(c90.constat.id, c90.groupes, recusDuProprietaire.get(identifiant) ?? nomsRecus(c90.groupes))) : sansProposition(c90.constat));
     if (lignesC91.length === 0) continue;
     const faits: Constat['faits'] = { proprietaire, references: lignesC91.length };
     lignesC91.forEach((ligne, i) => {
@@ -335,11 +359,11 @@ export function controlerLeNommageDesCalques(releve: ReleveDeComposant, options:
       });
     });
     // Une cible dont un calque est cité par une règle `@icons` ne reçoit pas la saisie : le renommage s'écrirait sur tous ses calques.
-    const saisies = lignesC91.filter((ligne) => !ligne.cible.some(({ layer }) => citeParUneRegleDIcone(layer, icones)));
-    direLesReglesDIcones(faits, nomsCites(lignesC91.flatMap(({ cible }) => cible.map(({ layer }) => layer)), icones), icones);
-    const constat = constatDuComposant('C91', 'export', 'verifier', identifiant, faits, [...variantsC91], [...layersC91]);
-    // Aucun candidat n'est exact : la question liste seulement les noms présents.
-    if (saisies.length > 0) constat.question = { id: constat.id, candidats: [], saisie: { cibles: saisies.map((ligne) => cibleDeSaisie(ligne.cible, undefined)) } };
+    const saisies = complete ? lignesC91.filter((ligne) => !ligne.cible.some(({ layer }) => citeParUneRegleDIcone(layer, iciIcones))) : [];
+    direLesReglesDIcones(faits, nomsCites(lignesC91.flatMap(({ cible }) => cible.map(({ layer }) => layer)), iciIcones), iciIcones);
+    const constat = sansProposition(constatDuComposant('C91', 'export', 'verifier', identifiant, faits, [...variantsC91], [...layersC91]));
+    // Aucun candidat n'est exact : la question liste seulement les noms présents. Chaque cible garde sa référence : le rang d'une cible filtrée n'est plus celui de sa ligne.
+    if (saisies.length > 0) constat.question = { id: constat.id, candidats: [], saisie: { cibles: saisies.map((ligne) => cibleDeSaisie(ligne.cible, undefined, ligne.reference)) } };
     constats.push(constat);
   }
   return constats;

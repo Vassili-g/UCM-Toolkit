@@ -22,6 +22,20 @@ export function portDesHotesDuDocument(doc: DocumentGenere, reglages: { annule?:
     async instancesDe(composant) { return doc.noeuds.filter((n) => n.type === 'INSTANCE' && n.main === composant.id).map((n) => noeud(n.id)); },
     parentDe: (n) => { const parent = noeuds.get(n.id)?.parent; return parent ? noeud(parent) : null; },
     async principalDe(instance) { const main = noeuds.get(instance.id)?.main; return main && noeuds.has(main) ? noeud(main) : null; },
+    async sourceDe(n, instance) {
+      const main = noeuds.get(noeuds.get(instance.id)?.main ?? '');
+      const cherche = (id: string): string | null => {
+        for (const enfant of noeuds.get(id)?.children ?? []) {
+          const lu = noeuds.get(enfant);
+          if (lu?.type === 'INSTANCE' && lu.main === noeuds.get(n.id)?.main) return enfant;
+          const dedans = cherche(enfant);
+          if (dedans) return dedans;
+        }
+        return null;
+      };
+      const trouve = main ? cherche(main.id) : null;
+      return trouve ? noeud(trouve) : null;
+    },
     async pause() {},
     annule: reglages.annule ?? (() => false),
   };

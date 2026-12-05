@@ -113,7 +113,8 @@ export const GABARITS: Readonly<Record<NomDeFamille, Gabarit>> = {
     ...COLLECTIONS, ...sous('catalogue.variables.*', 'cle', 'nom', 'collection', 'type', 'etat'),
   ],
   'controle-theme': [
-    'releve.jeu.nom', 'releve.variants.*.id',
+    // C59 juge sa proposition au niveau de l'analyse (D-T2-3).
+    'niveau', 'releve.jeu.nom', 'releve.variants.*.id',
     // La preuve du fond que C59 partage avec C49 mémorise ses fonds par variant, avec les calques lus sous les instances : leur nombre, pas leur contenu.
     `${SOUS_LES_INSTANCES}.*.id`,
     ...sous(LAYERS, 'id', 'nom', 'type', 'sorte', 'parent', 'visible', 'opacite', 'dimensions.x', 'dimensions.y', 'dimensions.largeur', 'dimensions.hauteur', 'rayons', 'rayonsIllisibles', 'blendMode', 'flouArrierePlan', 'modesExplicites', 'instanceDe', 'peintures.*.champ', 'peintures.*.visible', 'peintures.*.opacite', 'peintures.*.opacity', 'peintures.*.indice', 'peintures.*.type', 'peintures.*.couleur', 'peintures.*.blendMode'),

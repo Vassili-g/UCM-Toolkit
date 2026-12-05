@@ -98,18 +98,24 @@ test('P41 3.2 (3) : seul un verdict d’aperçu retire le C66 de couleur d’un 
 const constatDeCouleur = (calque: string, motif = 'couleur-sans-variable'): Constat => ({
   id: `C66:${calque}:${motif}`, code: 'C66', type: 'verifier', famille: 'typographie', variants: ['Default'], layers: [calque], faits: { calque, motif },
 });
-const releveDeTest = { variants: [{ id: 'maitre-1', nom: 'Default' }] } as Pick<ReleveDeComposant, 'variants'>;
-const jugee = (noeud: string, verdict: CouleurDePieceJugee['verdict']): CouleurDePieceJugee => ({ variant: 'maitre-1', noeuds: [noeud], champ: 'fills', token: 'components.lanternon.depart', verdict });
+/** Un calque dont chaque peinture visible est une peinture libre : C66 `couleur-sans-variable` la juge à son champ et à son indice. */
+const calqueDeTest = (id: string, indices: readonly number[] = [0]) => ({
+  id, peintures: indices.map((indice) => ({ champ: 'fills', indice, type: 'SOLID', visible: true, opacite: 1 })), liaisons: [],
+});
+const releveDeTest = { variants: [{ id: 'maitre-1', nom: 'Default', layers: ['apercu', 'reel', 'anomalie', 'imbrique', 'inconnu', 'deux'].map((id) => calqueDeTest(id, id === 'deux' ? [0, 1] : [0])) }] } as unknown as Pick<ReleveDeComposant, 'variants'>;
+const jugee = (noeud: string, verdict: CouleurDePieceJugee['verdict'], indice = 0): CouleurDePieceJugee => ({ variant: 'maitre-1', noeuds: [noeud], champ: 'fills', token: 'components.lanternon.depart', verdict, enDur: true, indice });
 
 test('P41 3.2 (3) : seul un verdict d’aperçu remplace C66 de couleur ; ni un verdict réel ou en anomalie, ni un autre motif, ni un calque non cité', () => {
   const constats = [constatDeCouleur('apercu'), constatDeCouleur('reel'), constatDeCouleur('anomalie'), constatDeCouleur('imbrique'), constatDeCouleur('inconnu'), constatDeCouleur('apercu', 'autre-composant')]
     .map((constat) => (constat.faits.motif === 'autre-composant' ? { ...constat, id: 'C66:apercu:autre' } : constat));
   const couleurs = [jugee('apercu', 'apercu'), jugee('reel', 'reelle'), jugee('anomalie', 'anomalie'), jugee('Iimbrique;trace', 'apercu')];
   const gardes = sansLesCouleursJugeesParLHote(constats, couleurs, releveDeTest).map(({ id }) => id);
-  assert.deepEqual(gardes, ['C66:reel:couleur-sans-variable', 'C66:anomalie:couleur-sans-variable', 'C66:inconnu:couleur-sans-variable', 'C66:apercu:autre']);
+  // Le verdict d'un tracé sous le calque `imbrique` ne dit rien de la peinture du calque lui-même : C66 la juge à sa propre adresse.
+  assert.deepEqual(gardes, ['C66:reel:couleur-sans-variable', 'C66:anomalie:couleur-sans-variable', 'C66:imbrique:couleur-sans-variable', 'C66:inconnu:couleur-sans-variable', 'C66:apercu:autre']);
   assert.equal(sansLesCouleursJugeesParLHote(constats, [], releveDeTest).length, constats.length, 'sans verdict, rien ne se retire');
-  const melange = [jugee('apercu', 'apercu'), jugee('apercu', 'reelle')];
-  assert.equal(sansLesCouleursJugeesParLHote([constatDeCouleur('apercu')], melange, releveDeTest).length, 1, 'un calque dont un verdict n’est pas un aperçu garde C66');
+  const melange = [jugee('deux', 'apercu', 0), jugee('deux', 'reelle', 1)];
+  assert.equal(sansLesCouleursJugeesParLHote([constatDeCouleur('deux')], melange, releveDeTest).length, 1, 'un calque dont une peinture n’est pas un aperçu garde C66');
+  assert.equal(sansLesCouleursJugeesParLHote([constatDeCouleur('deux')], [jugee('deux', 'apercu', 0), jugee('deux', 'apercu', 1)], releveDeTest).length, 0, 'chaque peinture d’aperçu : C66 se retire');
 });
 
 test('P41 3.2 (4) : une couleur liée à un token de l’hôte ne rend pas de C87 sur la pièce', async () => {

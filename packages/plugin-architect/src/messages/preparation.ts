@@ -70,11 +70,12 @@ export type MessageDePreparation =
   /**
    * Le plan de l'analyse `analyse` ; `plan` vaut `null` quand `refus` le dit. `questions-ouvertes` rend le plan avec ses questions.
    * `apercus` montre la cible de chaque réponse possible ; `mesures` donne, par nom de variable `FLOAT`, la valeur en dur en pixels
-   * que ses layers portent, quand elle est la même partout.
+   * que ses layers portent, quand elle est la même partout. `renommages` dit ce que la demande a écrit sur les calques avant que le rangement
+   * échoue (`rangement-impossible`) : le refus ne défait pas ces renommages, seul Ctrl+Z dans Figma le fait.
    */
   | {
     type: 'plan-de-preparation'; analyse: IdentiteDAnalyse; plan: PreparationDesTokens | null; refus: MotifDeRefusDePreparation | null;
-    apercus: ApercusDePreparation; mesures: Readonly<Record<string, number>>;
+    apercus: ApercusDePreparation; mesures: Readonly<Record<string, number>>; renommages?: RenommagesDePreparation;
   }
   /**
    * Les préparations rangées, les plus récentes d'abord. `nouvelle` est l'identifiant de celle que ce message vient de ranger ;

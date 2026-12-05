@@ -9,6 +9,8 @@ interface Faux extends NoeudHote {
   children?: Faux[];
   visible?: boolean;
   principal?: Faux;
+  /** Le calque du maître que cette instance copie, quand le test le décide ; sinon une instance du même composant sous le maître. */
+  source?: Faux | null;
 }
 
 let compteur = 0;
@@ -36,6 +38,19 @@ function port(tous: Faux[], r: Reglages = {}): PortDesHotes {
     },
     parentDe: (n) => (n as Faux).parent,
     async principalDe(i) { return r.refuserPrincipal ? null : ((i as Faux).principal ?? null); },
+    async sourceDe(n, instance) {
+      const f = n as Faux;
+      if (f.source !== undefined) return f.source;
+      const cherche = (parent: Faux | undefined): Faux | null => {
+        for (const enfant of parent?.children ?? []) {
+          if (enfant.type === 'INSTANCE' && enfant.principal === f.principal) return enfant;
+          const dedans = cherche(enfant);
+          if (dedans) return dedans;
+        }
+        return null;
+      };
+      return cherche((instance as Faux).principal);
+    },
     async pause() { nb[0]++; },
     annule: r.annule ?? (() => false),
     instancesMasqueesIgnorees: r.masquees,
@@ -288,4 +303,50 @@ test('P41 3.2 (F-8) : une annulation levée pendant la lecture du maître d’un
   const r = await hotesDeLaPiece(solo, { ...base, async principalDe(i) { annule = true; return base.principalDe(i); } });
   assert.equal(r.statut, 'incomplet');
   assert.equal(r.raison, 'annulation');
+});
+
+/** `Cadre` pose une `Etoile` dans son emplacement ; la pièce `.Pastille` n'est jamais dans sa définition. */
+function decorDEchange() {
+  const page = noeud('PAGE', 'Page');
+  const pastille = jeu('.Pastille', ['Size=sm'], page);
+  const etoile = noeud('COMPONENT', 'Etoile', page);
+  const cadre = noeud('COMPONENT', 'Cadre', page);
+  const emplacement = poser(etoile, cadre);
+  return { page, pastille, cadre, emplacement };
+}
+
+test('P41 (F-T2-3) : la pièce échangée dans une instance de Cadre posée sur une page n’a aucun hôte', async () => {
+  const { page, pastille, cadre, emplacement } = decorDEchange();
+  const exemple = poser(cadre, noeud('FRAME', 'Documentation', page));
+  poser(pastille.children![0], exemple, { source: emplacement });
+  const r = await hotesDeLaPiece(pastille, port(tout(page)));
+  assert.ok(!r.hotes.some(({ id }) => id === cadre.id), 'Cadre ne pose pas la pièce : sa définition pose une Etoile');
+  assert.equal(r.statut, 'aucun');
+});
+
+test('P41 (F-T2-3) : la pièce échangée dans une instance de Cadre que Groupe pose a pour hôte Groupe', async () => {
+  const { page, pastille, cadre, emplacement } = decorDEchange();
+  const groupe = noeud('COMPONENT', 'Groupe', page);
+  poser(pastille.children![0], poser(cadre, groupe), { source: emplacement });
+  const r = await hotesDeLaPiece(pastille, port(tout(page)));
+  assert.deepEqual(r.hotes.map(({ nom }) => nom), ['Groupe']);
+});
+
+test('P41 (F-T2-3) : le contenu d’un slot, sans calque source, appartient à celui qui pose l’instance', async () => {
+  const { page, pastille, cadre } = decorDEchange();
+  const groupe = noeud('COMPONENT', 'Groupe', page);
+  poser(pastille.children![0], poser(cadre, groupe), { source: null });
+  const r = await hotesDeLaPiece(pastille, port(tout(page)));
+  assert.deepEqual(r.hotes.map(({ nom }) => nom), ['Groupe']);
+});
+
+test('P41 (F-T2-3) : une pièce que la définition du maître pose reste rattachée à ce maître, quel que soit l’ordre de lecture', async () => {
+  const { page, pastille } = decor();
+  const cadre = noeud('COMPONENT', 'Cadre', page);
+  poser(pastille.children![0], cadre);
+  const groupe = noeud('COMPONENT', 'Groupe', page);
+  const dansGroupe = poser(cadre, groupe);
+  poser(pastille.children![0], dansGroupe);
+  const r = await hotesDeLaPiece(pastille, port(tout(page)));
+  assert.deepEqual(r.hotes.map(({ nom }) => nom), ['Cadre']);
 });

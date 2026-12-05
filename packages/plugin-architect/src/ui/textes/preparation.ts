@@ -24,6 +24,11 @@ export const TEXTES_PREPARATION = {
   preparationNomRegleIcone: 'Une règle @icons cite ce layer. Renommez le layer et la règle ensemble.',
   preparationNomReglesInconnues: 'Les règles @icons n’ont pas pu être lues : ce layer pourrait être cité par l’une d’elles. Relancez l’analyse.',
   preparationRenommesSautes: (nombre: number) => `${nombre === 1 ? '1 layer n’a pas été renommé' : `${nombre} layers n’ont pas été renommés`}. Renommez-${nombre === 1 ? 'le' : 'les'} dans Figma avec le nom de ${nombre === 1 ? 'ses' : 'leurs'} tokens.`,
+  preparationNomLectureIncomplete: 'Le composant est trop gros pour être lu en entier : renommer ce layer ne changerait que les variants lus. Réduisez le composant, puis relancez l’analyse.',
+  /** Le rangement a échoué après les renommages : le fichier a changé, et seul Ctrl+Z le défait. `incertain` : l’erreur a interrompu l’écriture, on ignore combien de layers ont changé. */
+  preparationRenommesSansRangement: (nombre: number, incertain: boolean) => (incertain
+    ? 'Figma a pu renommer des layers avant l’erreur. Faites Ctrl+Z dans Figma pour défaire ces renommages.'
+    : `${nombre === 1 ? '1 layer a été renommé' : `${nombre} layers ont été renommés`} dans le fichier, mais la préparation n’est pas rangée. Faites Ctrl+Z dans Figma pour défaire ${nombre === 1 ? 'ce renommage' : 'ces renommages'}.`),
   preparationNomLibelle: 'Nom de l’élément',
   preparationNomBouton: 'Retenir ce nom',
   preparationTableTitre: (nombre: number) => `${nombre} variables`,

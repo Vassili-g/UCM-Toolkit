@@ -13,16 +13,21 @@
  * valeur de `aRelire.valeur` quand elle est donnée (`fait-faux`), la peinture
  * de l'indice existe (`objet-change`) et est unie (`fait-faux`), la variable
  * cible se trouve (`cible-introuvable`). Une écriture de Figma qui lève saute la correction
- * (`erreur`) ; les autres s'écrivent.
+ * (`erreur`) ; les autres s'écrivent. Une correction `delier` relit en plus le dessin du layer (`champSansEffetDuLayerVivant`) après sa dernière
+ * attente : un layer qui dessine désormais avec le champ garde sa liaison (`objet-change`).
  *
  * La variable cible se cherche d'abord parmi les variables locales, puis
  * s'importe par sa clé (`importVariableByKeyAsync`) : une fois par clé et par
  * lot. Seul ce fichier importe une variable pendant une écriture.
  *
  * `ecrireLesLiaisons` ne pose aucun point d'annulation ; `ecrireLeLot` en pose un
- * seul, après les liaisons et les règles, pour qu'un Ctrl+Z défasse le lot.
+ * seul, après les liaisons et les règles, pour qu'un Ctrl+Z défasse le lot. Il en pose un aussi quand une écriture interrompue a pu laisser
+ * une mutation (`peutAvoirEcrit`), et aucun quand l'interruption établit qu'il ne reste rien.
+ *
+ * Une liaison relit le layer, puis attend la variable cible (recherche locale ou import), puis relit le layer une dernière fois sans rien
+ * attendre avant d'écrire : un remplissage ajouté ou une liaison posée par le designer pendant l'import ne s'efface pas.
  */
-import type { Correction } from '@ucm-kit/core/controles';
+import { champSansEffetDuLayerVivant, type Correction, type DessinVivant } from '@ucm-kit/core/controles';
 import { CLE_ARCHITECTURE_DU_FICHIER, ESPACE_ARCHITECT, lireLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
 import type { Annonce } from 'ucm-plugin-socle/src/composant/annonce';
 import type { ModeleDeRegles } from 'ucm-plugin-socle/src/composant/template/modele';
@@ -161,6 +166,36 @@ async function relire(api: ApiDeLiaisons, correction: Correction): Promise<{ lay
 }
 
 /**
+ * Le point d'annulation que l'orchestrateur du lot pose quand des écritures de structure n'ont pas été fermées par `ecrireLeLot`.
+ * Un refus de Figma ne retire pas les écritures déjà faites.
+ */
+export function poserLePointDAnnulation(api: Pick<ApiDeLiaisons, 'commitUndo'> = apiDeFigma()): void {
+  try {
+    api.commitUndo();
+  } catch {
+    // Les écritures sont faites : un point d'annulation refusé ne les retire pas.
+  }
+}
+
+/** L'identifiant de la variable qu'une liaison lit, `null` sans liaison. */
+const identifiantDeLaLiaison = (alias: unknown): string | null => (estUnObjet(alias) && alias.type === 'VARIABLE_ALIAS' && typeof alias.id === 'string' ? alias.id : null);
+
+/**
+ * Relit de façon synchrone ce que `relire` a validé : le layer existe, son variant et sa cible sont ceux que `relire` a vus, et la liaison
+ * du champ est encore celle dont `relire` a contrôlé le nom. Rend la cible fraîche, avec le tableau de peintures actuel, ou le motif du saut.
+ */
+function relireSansAttendre(layer: LayerEcrivable, correction: Correction, lue: Cible): Cible | MotifDeLiaisonSaute {
+  if (layer.removed) return 'objet-change';
+  const { axes } = correction.aRelire;
+  if (axes && !axesEgaux(axes, valeursDuVariant(layer))) return 'objet-change';
+  const fraiche = lireLaCible(layer, correction.cible);
+  if ('saute' in fraiche) return fraiche.saute;
+  if (fraiche.cible.genre === 'nombre' && correction.aRelire.valeur !== undefined && fraiche.cible.valeur !== correction.aRelire.valeur) return 'fait-faux';
+  if (identifiantDeLaLiaison(fraiche.cible.liaison) !== identifiantDeLaLiaison(lue.liaison)) return 'fait-faux';
+  return fraiche.cible;
+}
+
+/**
  * Applique les corrections de sorte `liaison`, une à la fois, sans point
  * d'annulation. Les autres sortes sont ignorées.
  */
@@ -195,7 +230,11 @@ export async function ecrireLesLiaisons(corrections: readonly Correction[], api:
       if (!cibles.has(cle)) cibles.set(cle, chercher(cle));
       const variable = await cibles.get(cle);
       if (!variable) { saute('cible-introuvable'); continue; }
-      ecrire(api, relu.layer, relu.cible, variable);
+      // L'import et la lecture de la variable liée ont attendu Figma : le designer a pu changer le layer. La dernière relecture se fait
+      // sans attente, et c'est elle, non la première, qui fournit le tableau de peintures à réécrire.
+      const derniere = relireSansAttendre(relu.layer, correction, relu.cible);
+      if (typeof derniere === 'string') { saute(derniere); continue; }
+      ecrire(api, relu.layer, derniere, variable);
       ecrites.push(correction.id);
     } catch {
       saute('erreur');
@@ -252,6 +291,12 @@ export async function ecrireLesLiaisonsSansEffet(corrections: readonly Correctio
       const liee = estUnObjet(alias) && alias.type === 'VARIABLE_ALIAS' && typeof alias.id === 'string' ? await api.variables.getVariableByIdAsync(alias.id).catch(() => null) : null;
       // La variable encore liée n'est pas celle que l'analyse a lue : un autre rendu dépend de ce champ.
       if (liee?.key !== variable) { saute('objet-change'); continue; }
+      // La lecture de la variable liée a attendu Figma : le designer a pu rendre le dessin visible, ou changer la liaison. La dernière relecture
+      // et les écritures se suivent sans attente. Un layer que le dessin ne dit plus « sans effet » garde sa liaison et son rayon (D-T2-2).
+      if (layer.removed || (axes && !axesEgaux(axes, valeursDuVariant(layer)))) { saute('objet-change'); continue; }
+      const aliasFrais = estUnObjet(layer.boundVariables) ? layer.boundVariables[champ] : undefined;
+      if (identifiantDeLaLiaison(aliasFrais) !== identifiantDeLaLiaison(alias) || !estUnNombre((layer as unknown as Record<string, unknown>)[champ])) { saute('objet-change'); continue; }
+      if (!champSansEffetDuLayerVivant(layer as unknown as DessinVivant, champ)) { saute('objet-change'); continue; }
       layer.setBoundVariable(champ, null);
       if (correction.apres.valeur !== undefined) (layer as unknown as Record<string, unknown>)[champ] = correction.apres.valeur;
       ecrites.push(correction.id);
@@ -296,7 +341,8 @@ export async function ecrireLeLot(corrections: readonly Correction[], options: O
   const noms = horsUcm ? { ecrites: [] as string[], sautees: [] as LiaisonSautee[] } : await ecrireLesNomsDeValeurs(corrections, api as unknown as ApiDeNomsDeValeurs);
   const calques = await ecrireLesNomsDeCalques(corrections, api as unknown as ApiDeNomsDeCalques);
   const ecrites = [...liaisons.ecrites, ...deliees.ecrites, ...regles.ecrites, ...noms.ecrites, ...calques.ecrites];
-  if (ecrites.length > 0 || calques.peutAvoirEcrit) {
+  // Une création de règles interrompue qui a pu laisser un bloc, ou un renommage interrompu, ferme aussi son lot : sans point, le reste partagerait la frontière de l'écriture suivante.
+  if (ecrites.length > 0 || calques.peutAvoirEcrit || regles.peutAvoirEcrit) {
     try {
       api.commitUndo();
     } catch {

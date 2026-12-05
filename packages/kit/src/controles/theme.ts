@@ -6,7 +6,7 @@ import { GARANTIES } from '../emplois/garanties.js';
 import { modeDuThemeReconnu, variableDuThemeReconnue } from '../referentiel/theme.js';
 import { cheminDansLaCollection, collectionParCle, variableParCle, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
 import type { Constat, Correction, Question } from './constat.js';
-import { fondsPeintsSousParEtapes } from './accessibilite.js';
+import { fondsPeintsSousParEtapes, type NiveauWcag } from './accessibilite.js';
 import { gardeLeDessin } from './gardeDuDessin.js';
 import { estDuComposant, estUnePieceInterne, tenueParLaDependance } from './nommage.js';
 import { lesJumelles, lesPrefixes, lireLeSens, type ModeLu, type SensLu } from './integrite.js';
@@ -21,15 +21,15 @@ import type { LayerLu, LiaisonLue, ReleveDeComposant, VariantLu } from './releve
  * Une pièce interne ne reçoit pas C59, avec ou sans hôte établi : le fond de surface d'une pièce neutre est celui de l'hôte, autour de
  * l'occurrence, et la pièce analysée seule n'en lit aucun. Tant que C59 ne lit pas le fond de l'hôte, il se tait sur elle (P41, E-2).
  */
-export function controlerLeTheme(releve: ReleveDeComposant, catalogue: CatalogueDeReference): Constat[] {
-  const calcul = controlerLeThemeParEtapes(releve, catalogue);
+export function controlerLeTheme(releve: ReleveDeComposant, catalogue: CatalogueDeReference, niveau: NiveauWcag = 'AA'): Constat[] {
+  const calcul = controlerLeThemeParEtapes(releve, catalogue, niveau);
   let etape = calcul.next();
   while (!etape.done) etape = calcul.next();
   return etape.value;
 }
 
 /** Cède dans les liaisons, les fonds ancêtres et les candidats ; C60 reste dans `controlerLesModes`. */
-export function* controlerLeThemeParEtapes(releve: ReleveDeComposant, catalogue: CatalogueDeReference): Generator<void, Constat[]> {
+export function* controlerLeThemeParEtapes(releve: ReleveDeComposant, catalogue: CatalogueDeReference, niveau: NiveauWcag = 'AA'): Generator<void, Constat[]> {
   const resultats: Constat[] = [];
   if (estUnePieceInterne(releve)) return resultats;
   for (const variant of releve.variants) {
@@ -73,7 +73,7 @@ export function* controlerLeThemeParEtapes(releve: ReleveDeComposant, catalogue:
         // D19 : la proposition qui change la couleur du texte sans garder son contraste est une question.
         const garde = candidats.length === 1 && gardeLeDessin(catalogue, {
           variant, layer, champ: liaison.champ === 'strokes' ? 'strokes' : 'fills', ...(liaison.plage ? { plage: liaison.plage } : {}), ...(liaison.indice === undefined ? {} : { indice: liaison.indice }), liaison, candidat: candidats[0],
-        }) === 'garde';
+        }, niveau) === 'garde';
         if (garde) constat.correction = correctionDeLiaison(constat, layer, liaison, variable, candidats[0], 'Un texte lié à surface/foreground doit être posé sur un fond de surface visible.');
         else {
           const choix: { cle: string; nom: string }[] = [];

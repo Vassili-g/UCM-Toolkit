@@ -221,7 +221,7 @@ function mesuresDuPlan(releve: Releve, plan: PreparationDesTokens): Record<strin
 
 async function preparer(demande: Extract<DemandeDePreparation, { type: 'preparer' }>, acces: Acces, contexte: Contexte): Promise<void> {
   const { analyse } = demande;
-  const rendre = (plan: MessagePlan['plan'], refus: MessagePlan['refus'], detail: Pick<MessagePlan, 'apercus' | 'mesures'> = { apercus: {}, mesures: {} }): void =>
+  const rendre = (plan: MessagePlan['plan'], refus: MessagePlan['refus'], detail: Pick<MessagePlan, 'apercus' | 'mesures'> & Pick<Partial<MessagePlan>, 'renommages'> = { apercus: {}, mesures: {} }): void =>
     contexte.envoyer({ type: 'plan-de-preparation', analyse, plan, refus, ...detail });
   const releve = correctionsDeLAnalyse(analyse) === null ? null : releveDeLAnalyse(analyse);
   if (!releve) return rendre(null, 'analyse-perimee');
@@ -268,7 +268,8 @@ async function preparer(demande: Extract<DemandeDePreparation, { type: 'preparer
       ecrit = true;
       bilan = { calques: 0, sautes: renommages.map((correction) => ({ avant: correction.avant ?? '', apres: correction.apres.nom, motif: 'erreur' })) };
     }
-    if (!await rangerUnePreparation(stockageDe(contexte), preparation)) return rendre(plan, 'rangement-impossible', detail());
+    // Les calques sont déjà renommés : le refus le dit, sinon le designer croit que rien n'a eu lieu et ne défait pas ces renommages.
+    if (!await rangerUnePreparation(stockageDe(contexte), preparation)) return rendre(plan, 'rangement-impossible', { ...detail(), renommages: bilan });
     await envoyerLesPreparations(contexte, preparation.id, bilan);
   } finally {
     place.liberer();

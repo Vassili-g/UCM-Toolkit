@@ -182,9 +182,13 @@ export function indexDeLongueurs(catalogue: CatalogueDeReference): IndexDeLongue
 /**
  * Une famille de `layout` est lisible en entier : chacune de ses variables `FLOAT` est chargée et chaque mode de chacune se résout en nombre.
  * Une échelle dont un cran ne se lit pas ne prouve pas qu'une valeur lui est étrangère. Une famille sans variable n'est pas lisible.
+ * Une collection `layout` inaccessible ou lue en partie (`lectureEnPartie`) peut porter un cran que le catalogue n'a pas : la famille n'est
+ * alors pas lue en entier, même si chaque variable présente se résout.
  */
 export function familleLueEnEntier(catalogue: CatalogueDeReference, famille: string): boolean {
-  const cles = new Set(catalogue.collections.filter((collection) => collection.role === 'layout').map((collection) => collection.cle));
+  const layout = catalogue.collections.filter((collection) => collection.role === 'layout');
+  if (layout.some((collection) => collection.etat === 'inaccessible' || collection.lectureEnPartie)) return false;
+  const cles = new Set(layout.map((collection) => collection.cle));
   const duGroupe = catalogue.variables.filter((variable) => variable.type === 'FLOAT' && cles.has(variable.collection)
     && formeReconnue(cheminDansLaCollection(variable, catalogue)[0] ?? '') === famille);
   if (duGroupe.length === 0 || duGroupe.some((variable) => variable.etat !== 'presente')) return false;

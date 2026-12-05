@@ -180,6 +180,12 @@ export function monterPreparation(etat: Etat): Preparation {
     coller.hidden = plan !== null || refus !== null || rangee !== null || modeColle;
     if (refus) {
       const message = document.createElement('p'); message.textContent = T.preparationRefus[refus as keyof typeof T.preparationRefus] ?? T.preparationRefus.inconnu; corps.append(message);
+      // Un refus de rangement qui suit des renommages ne les défait pas : le panneau le dit, sinon le designer ne sait pas que le fichier a changé.
+      const incertain = (renommages?.calques ?? 0) === 0 && (renommages?.sautes.some((saute) => saute.motif === 'erreur') ?? false);
+      if (renommages && (renommages.calques > 0 || incertain)) {
+        const alerte = creerAlerte('verifier', { texte: T.preparationRenommesSansRangement(renommages.calques, incertain) });
+        alerte.dataset.preparationRenommagesSansRangement = 'oui'; corps.append(alerte);
+      }
     }
     if (plan) {
       for (const double of plan.collectionsEnDouble ?? []) corps.append(alerteDeCollectionEnDouble(double));
@@ -201,7 +207,8 @@ export function monterPreparation(etat: Etat): Preparation {
           const refusee = plan.nomsRefuses?.find((nom) => nom.question === question.id);
           if (refusee) {
             const texteDuRefus = refusee.raison === 'frere' ? T.preparationNomFrere : refusee.raison === 'regle-icone' ? T.preparationNomRegleIcone
-              : refusee.raison === 'regles-inconnues' ? T.preparationNomReglesInconnues : TEXTES.questionsDuComposant.refusDeNom[refusee.raison];
+              : refusee.raison === 'regles-inconnues' ? T.preparationNomReglesInconnues
+                : refusee.raison === 'lecture-incomplete' ? T.preparationNomLectureIncomplete : TEXTES.questionsDuComposant.refusDeNom[refusee.raison];
             const alerte = creerAlerte('corriger', { texte: texteDuRefus });
             alerte.dataset.preparationNomRefuse = refusee.raison; bloc.append(alerte);
           }
@@ -367,7 +374,7 @@ export function monterPreparation(etat: Etat): Preparation {
       // Une lecture que le designer n'a pas demandée ne rouvre pas le panneau : le mode Tokens lit les préparations dès l'ouverture du plugin.
       if (message.type === 'preparations' && message.nouvelle === undefined && voile.dataset.ouverte === undefined) return;
       if (message.type === 'plan-de-preparation') {
-        plan = message.plan; refus = message.refus; enCours = false; apercus = message.apercus; mesures = message.mesures;
+        plan = message.plan; refus = message.refus; enCours = false; apercus = message.apercus; mesures = message.mesures; renommages = message.renommages ?? null;
         if (message.refus === 'sans-cibles') { voile.hidden = true; panneau.hidden = false; panneau.classList.add('prep-sans-cibles'); panneau.replaceChildren();
           // Ce refus tombe avant le calcul du plan : il ne dit pas combien de variables attendent.
           const composant = etat.composant.lecture?.sujet.nom;

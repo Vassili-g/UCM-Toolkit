@@ -215,8 +215,10 @@ const nomDuVariant = (variant) => Object.entries(variant?.values ?? {}).map(([ax
 /**
  * Les constats d'un contrat : chaque couleur sous le seuil de son rôle contre
  * son fond, dans au moins un contexte. Un constat porte le variant, la clé, son
- * rôle et sa référence, ce qu'elle vise, la clé du fond, le seuil, et les
- * contextes où elle passe sous le seuil avec leur contraste. Une couleur sans
+ * rôle et sa référence, ce qu'elle vise, la clé du fond, et les contextes où
+ * elle passe sous le seuil avec leur contraste et le seuil de ce contexte (la
+ * garantie du thème baisse le seuil d'un contexte, pas des autres). Le seuil du
+ * constat est le plus grand des seuils de ses mesures. Une couleur sans
  * fond `background` dans le variant, ou dont un contexte ne se juge pas, ne
  * donne aucun constat pour ce contexte. Une couleur écartée donne en plus un
  * constat de nature `non-verifiee`, une fois par chemin et par cause.
@@ -255,8 +257,8 @@ export function constatsDesContrastes(contrat, document) {
         reference: couleur.reference,
         vise: couleur.lu.vise,
         fond: fondDeLaCouleur.clePubliee ?? fond.cle,
-        seuil: sousLeSeuil[0].seuil,
-        mesures: sousLeSeuil.map(({ seuil: _, ...mesure }) => mesure),
+        seuil: Math.max(...sousLeSeuil.map((mesure) => mesure.seuil)),
+        mesures: sousLeSeuil,
       });
     }
   }
@@ -268,10 +270,14 @@ const contrasteEcrit = (valeur) => `${ecrireContraste(valeur)}:1`;
 
 /** La phrase d'un constat, pour le designer. */
 function phraseDuConstat(fichier, constat) {
-  const mesures = constat.mesures.map(({ contexte, valeur }) => `${contrasteEcrit(valeur)} (${contexte})`).join(", ");
+  const seuils = new Set(constat.mesures.map((mesure) => mesure.seuil ?? constat.seuil));
+  const parMesure = seuils.size > 1;
+  const mesures = constat.mesures
+    .map(({ contexte, valeur, seuil }) => `${contrasteEcrit(valeur)} (${contexte}${parMesure ? `, sous ${ecrireSeuil(seuil)}` : ""})`)
+    .join(", ");
   const vise = constat.vise ? `, qui vise \`${constat.vise}\`` : "";
   const adresse = constat.slotPath ? `, pièce à l'adresse \`${JSON.stringify(constat.slotPath)}\`` : "";
-  return `**\`${fichier}\`**, ${constat.variant}${adresse}, clé \`${constat.cle}\`${vise} : ${mesures} sur le fond \`${constat.fond}\`, sous ${ecrireSeuil(constat.seuil)}.`;
+  return `**\`${fichier}\`**, ${constat.variant}${adresse}, clé \`${constat.cle}\`${vise} : ${mesures} sur le fond \`${constat.fond}\`${parMesure ? "" : `, sous ${ecrireSeuil(constat.seuil)}`}.`;
 }
 
 /** Les constats de contraste d'un bilan, sans les lignes « non vérifiée ». */

@@ -46,7 +46,7 @@ function atelierDeLaJauge(lieeA: VariableDEcriture) {
   const a = atelierDEcriture({ lisibles: [rayon, autre] });
   // La racine est un variant du jeu : l'écriture relit ses valeurs (`Focus=Off`) comme l'analyse les a lues.
   const jeu = a.layer('1:0', 'COMPONENT_SET', {});
-  const racine = a.layer('1:1', 'COMPONENT', { name: 'Focus=Off', cornerRadius: 6, boundVariables: { cornerRadius: alias(lieeA) } }, jeu);
+  const racine = a.layer('1:1', 'COMPONENT', { name: 'Focus=Off', cornerRadius: 6, fills: [], strokes: [], effects: [], clipsContent: false, boundVariables: { cornerRadius: alias(lieeA) } }, jeu);
   return { ...a, racine, api: a.api as unknown as ApiDeLiaisons };
 }
 

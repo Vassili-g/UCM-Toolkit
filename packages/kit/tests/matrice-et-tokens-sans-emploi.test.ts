@@ -182,7 +182,7 @@ test('P36 : un token inutilisé d’une library porte distant et le nom de sa li
   const { releve: r, catalogue: c } = bouton(tousLies(), variablesAvecLesDeuxTokens());
   const avecLibrary: CatalogueDeReference = { ...c, librariesActives: { collections: [{ cle: 'components', nom: 'components', library: 'Atlas', lue: true }], variables: [] } };
   const faitsDe = (catalogueLu: CatalogueDeReference): Constat['faits'][] => controlerOublis(r, catalogueLu).filter(({ code }) => code === 'C32').map(({ faits }) => faits);
-  const couleur = (token: string) => (token === TOKEN_SANS_LAYER ? { couleur: 1 } : {});
+  const couleur = (token: string) => (token === TOKEN_SANS_LAYER ? { couleur: 1 } : { taille: 1 });
   assert.deepEqual(faitsDe(avecLibrary), [TOKEN_SANS_LAYER, TOKEN_DE_TAILLE].map((token) => ({ token, motif: 'inutilise', ...couleur(token), distant: 1, library: 'Atlas' })));
   assert.deepEqual(faitsDe(c), [TOKEN_SANS_LAYER, TOKEN_DE_TAILLE].map((token) => ({ token, motif: 'inutilise', ...couleur(token) })));
   const marquees: CatalogueDeReference = { ...c, variables: c.variables.map((variable) => ({ ...variable, distante: true as const })) };

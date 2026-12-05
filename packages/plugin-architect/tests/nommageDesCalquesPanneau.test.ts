@@ -51,7 +51,8 @@ test('une question à saisie est une question à laquelle répondre, jamais un c
   assert.equal(estUneQuestion(c89), true);
   assert.equal(estAFaire(c89), false);
   assert.equal(estAFaire(c91), false);
-  assert.equal(estAFaire(c90), true, 'C90 n’a que des corrections exactes : sa carte reste à faire dans Figma');
+  assert.equal(estAFaire(c90), false, 'C90 porte ses corrections exactes dans corrections[] : sa proposition est un point de Corrections, pas aussi de À faire');
+  assert.equal(estAFaire({ ...c90, corrections: undefined }), true, 'sans sa proposition (Ne plus proposer), il reste à faire dans Figma');
 });
 
 test('une carte de question par cible, rangée par la clé de la cible, avec le titre, la suggestion et les noms actuels', () => {
@@ -173,10 +174,10 @@ test('une réponse admise remplace la carte par sa ligne et devient une carte de
   assert.ok(cases.every((candidat) => !candidat.checked), 'aucune correction ne démarre cochée');
 });
 
-test('les corrections exactes du kit arrivent décochées dans Corrections, et la carte de leur constat reste à faire', () => {
+test('les corrections exactes du kit arrivent décochées dans Corrections, sans seconde carte À faire pour le même constat', () => {
   const banc = monterLePanneauDeNommage([c90]);
   assert.ok(banc.racine.textContent.includes('Renommer « Click me » en « Label »'));
-  assert.ok(banc.racine.textContent.includes('Le layer texte « Click me » prend le nom de son texte'));
+  assert.ok(!banc.racine.textContent.includes('Le layer texte « Click me » prend le nom de son texte'), 'la proposition fait un seul point');
   const cases = banc.racine.querySelectorAll('input').filter((candidat) => candidat.type === 'checkbox');
   assert.ok(cases.length > 0 && cases.every((candidat) => !candidat.checked));
 });

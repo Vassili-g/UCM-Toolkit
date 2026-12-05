@@ -17,7 +17,7 @@
  * rend `correction: null` et sa raison (`refus`), sans rien retenir. Un nom admis devient une correction `nom-de-calque`, retenue sous
  * cette clé, de la forme de celles du kit (`cible.layers` : tous les calques de la cible).
  */
-import { correctionDeCouleurDIcone, emplacementDUnC92, validerUnNomDeCalque, type Constat, type Correction, type LayerLu, type RefusDeNom, type ReleveDeComposant } from '@ucm-kit/core/controles';
+import { correctionDeCouleurDIcone, emplacementDUnC92, lectureComplete, validerUnNomDeCalque, type CibleDeSaisie, type Constat, type Correction, type LayerLu, type RefusDeNom, type ReleveDeComposant } from '@ucm-kit/core/controles';
 
 import { lireLaCleDeCible, type DemandeDeQuestions } from '../messages/questions';
 import { analyseCourante, analyseFinalisee, constatDeLaQuestion, fixerUneCorrection, releveDeLAnalyse } from './analyse';
@@ -108,11 +108,11 @@ function calquesDuReleve(releve: ReleveDeComposant): Map<string, LayerLu> {
 }
 
 /**
- * La référence de propriété qui pilote la cible, que l'écriture relira avant de renommer : celle de la ligne pour C91, la propriété de texte
- * pour C90, la première référence du calque pour C89 (l'ordre du kit).
+ * La référence de propriété qui pilote la cible, que l'écriture relira avant de renommer : celle que la cible porte pour C91, la propriété de texte
+ * pour C90, la première référence du calque pour C89 (l'ordre du kit). Celle de C91 vient de la cible : sa ligne de faits n'a plus le rang de la cible quand une cible @icons est retirée.
  */
-function referenceDeLaCible(constat: Constat, rang: number, layer: LayerLu): string | undefined {
-  if (constat.code === 'C91') return chaine(constat.faits[`reference${rang + 1}`]);
+function referenceDeLaCible(constat: Constat, cible: CibleDeSaisie, layer: LayerLu): string | undefined {
+  if (constat.code === 'C91') return cible.reference;
   if (constat.code === 'C90') return layer.references?.characters;
   return layer.references?.visible ?? layer.references?.characters ?? layer.references?.mainComponent;
 }
@@ -121,6 +121,8 @@ function referenceDeLaCible(constat: Constat, rang: number, layer: LayerLu): str
 function correctionDeLaSaisie(constat: Constat, rang: number, cle: string, reponse: string, releve: ReleveDeComposant | null): { correction: Correction | null; refus?: RefusDeNom } {
   const cible = constat.question?.saisie?.cibles[rang];
   if (!cible || !releve) return { correction: null };
+  // Un relevé borné ne porte qu'une partie des variants : le nom ne s'écrirait que sur les homologues lus.
+  if (!lectureComplete(releve)) return { correction: null };
   const calques = calquesDuReleve(releve);
   if (cible.layers.length === 0 || cible.layers.some((id) => !calques.has(id))) return { correction: null };
   // Le nom s'écrit sur chaque calque de la cible : il doit valoir pour le type de chacun (« Rectangle » est un nom par défaut du rectangle, pas de la frame).
@@ -130,7 +132,7 @@ function correctionDeLaSaisie(constat: Constat, rang: number, cle: string, repon
   const verdict = verdicts[0];
   if (!verdict.valide) return { correction: null, refus: verdict.raison };
   const avant = cible.noms[0] ?? '';
-  const reference = referenceDeLaCible(constat, rang, calques.get(cible.layers[0])!);
+  const reference = referenceDeLaCible(constat, cible, calques.get(cible.layers[0])!);
   return {
     correction: {
       id: cle, sorte: 'nom-de-calque', cible: { layer: cible.layers[0], layers: cible.layers }, avant, apres: { nom: verdict.nom },
