@@ -4,7 +4,9 @@
  * Le relevé d'Architect apparie chaque calque de l'instance à son calque dans le maître du composant placé, après échange de glyphe
  * (`correspondancesDeLaDependance` du socle), et garde les emplacements que `peintureDInstanceChangee` juge changés. Le kit juge ensuite
  * la peinture posée : en dur, ou liée hors des tokens du composant hôte, elle reçoit un constat C88 ; liée à un token de l'hôte, non.
- * Une peinture inchangée ne reçoit rien, sauf dans une icône certaine, qui prend un token de l'hôte (règle Q-M, P38), sinon C92. Le glyphe
+ * Une peinture inchangée ne reçoit rien, sauf dans une icône certaine, qui prend un token de l'hôte (règle Q-M, P38), sinon C92. Le relevé
+ * garde aussi l'emplacement inchangé d'un tracé d'icône sous une pièce posée (P41, décision 8) : le layer est alors l'instance de la pièce,
+ * non l'icône, et le tracé reçoit C92 comme une icône posée dans le variant. Le glyphe
  * échangé se compare à un maître peint en noir libre : le tracé qui garde le token du composant posé (`instanceDe.nom`, le nom du jeu) est
  * changé pour le relevé, mais reçoit C92 comme avec le glyphe par défaut. Le token d'un autre composant reste un C88.
  *
@@ -13,14 +15,15 @@
  *
  * Avec un catalogue, chaque C92 reçoit le token de l'hôte du variant (P41, décision 9) : une correction de liaison quand un seul token
  * convient, sinon une question. Les candidats sont ceux de `candidatsDeCouleur` (rôle, valeurs d'axe, élément). Le rôle `icon` passe
- * avant `foreground`. Un `foreground` ne se corrige que si chaque texte visible du variant l'emploie aussi : une icône qui prend un token
- * que le texte voisin n'a pas changerait la relation entre eux, et le designer choisit.
+ * avant `foreground`. Un `foreground` ne se corrige que si chaque texte visible de la même occurrence l'emploie aussi : une icône qui prend
+ * un token que le texte voisin n'a pas changerait la relation entre eux, et le designer choisit. L'occurrence d'un tracé sous une pièce
+ * posée est cette instance (les calques lus sous elle, `dansInstances`) ; celle d'une icône posée dans le variant est le variant.
  */
 import { joinTokenPath } from '../format/chemins-de-tokens.js';
 import type { SorteDImbrique } from '../referentiel/composition.js';
 import type { CatalogueDeReference, VariableDuCatalogue } from './catalogue.js';
 import type { Constat, Correction, Question } from './constat.js';
-import { estUneIconeCertaine } from '../referentiel/layers.js';
+import { estUneIconeCertaine, estUnTraceDeLIcone } from '../referentiel/layers.js';
 import { couleursDeLaPieceSansHote, proprietaireDesTokens, type ContexteDHote } from './contexteDHote.js';
 import { candidatsDeCouleur } from './corrections.js';
 import { estDansLeDossier } from './couleursDesPieces.js';
@@ -32,6 +35,11 @@ import {
 /** Une instance de pièce ou de dépendance voit ses couleurs comparées au maître du composant placé ; un détail garde les siennes sans que l'hôte en réponde. */
 export function instanceAComparerAuMaitre(sorte: SorteDImbrique | undefined): boolean {
   return sorte === 'dependance' || sorte === 'piece-interne';
+}
+
+/** Une pièce posée : ses tracés d'icône gardent leur peinture inchangée dans le relevé, et reçoivent C92 (P41, décision 8). Une dépendance garde ses couleurs. */
+function instanceEstUnePieceInterne(sorte: SorteDImbrique | undefined): boolean {
+  return sorte === 'piece-interne';
 }
 
 const memeCouleur = (gauche: PeintureLue, droite: PeintureLue): boolean =>
@@ -83,7 +91,10 @@ export function constatsDesCouleursDInstance(releve: ReleveDeComposant, dossier:
       for (const emplacement of layer.peinturesDInstance ?? []) {
         const changee = peintureDInstanceChangee(emplacement.posee, emplacement.attendue);
         const icone = estUneIconeCertaine(layer);
-        if (!changee && !(emplacement.inchangee && icone)) continue;
+        // Sous une pièce posée, le relevé ne garde l'emplacement inchangé que d'un tracé d'icône : le kit le juge comme une icône. Une dépendance
+        // qui n'est pas une icône garde ses couleurs.
+        const traceSousUnePiece = emplacement.inchangee === true && !icone && instanceEstUnePieceInterne(layer.sorte) && estUnTraceDeLIcone(emplacement.calque, true);
+        if (!changee && !(emplacement.inchangee && (icone || traceSousUnePiece))) continue;
         const { liaison } = emplacement.posee;
         const token = liaison ? joinTokenPath(liaison.variable.collection, liaison.variable.nom) : null;
         if (token !== null && (estUnTokenDuComposantHote(token, proprietaire, dossier) || dejaJugee(layer, emplacement))) continue;
@@ -95,7 +106,7 @@ export function constatsDesCouleursDInstance(releve: ReleveDeComposant, dossier:
           code, type: 'corriger', famille: 'liaisons', variants: piece === null ? [variant.id] : [], layers: [layer.id],
           faits: {
             ...(piece === null ? {} : { piece }), hote: proprietaire, variante: variant.nom, instance: layer.nom,
-            ...(layer.instanceDe ? { composant: layer.instanceDe.nom } : {}),
+            ...(layer.instanceDe ? { composant: layer.instanceDe.nom } : {}), ...(traceSousUnePiece ? { sousInstance: 1 } : {}),
             calque: emplacement.calque.nom, champ: emplacement.champ, indice: emplacement.indice, origine, ...(token === null ? {} : { token }),
           },
           ...(code === 'C92' && proposeur ? proposeur(id, variant, layer, emplacement, piece) : {}),
@@ -132,6 +143,20 @@ function texteSuitLeToken(texte: LayerLu, candidat: VariableDuCatalogue): boolea
   return suit(texte.peintures, texte.liaisons, false) && (texte.texte?.plages ?? []).every((plage) => suit(plage.peintures, plage.liaisons, true));
 }
 
+/** Les textes des calques lus sous une instance : ceux dont la chaîne de parents mène au layer de l'instance. Un calque dont le parent manque n'en descend pas. */
+function textesSousLInstance(calques: readonly LayerLu[], instance: string): LayerLu[] {
+  const parId = new Map(calques.map((calque) => [calque.id, calque]));
+  const descend = (calque: LayerLu): boolean => {
+    const vus = new Set<string>();
+    for (let courant: LayerLu | undefined = calque; courant && !vus.has(courant.id); courant = courant.parent === null ? undefined : parId.get(courant.parent)) {
+      if (courant.parent === instance) return true;
+      vus.add(courant.id);
+    }
+    return false;
+  };
+  return calques.filter((calque) => calque.type === 'TEXT' && calque.visible && descend(calque));
+}
+
 /**
  * Le token de l'hôte que C92 propose pour une icône posée. Les candidats se cherchent dans l'hôte (le propriétaire des tokens), avec les
  * valeurs d'axe du variant jugé et le nom du layer qui porte l'instance. La correction vise le calque exact de C92 par son identifiant
@@ -142,7 +167,7 @@ function proposeurDuTokenDeLHote(releve: ReleveDeComposant, proprietaire: string
   const axes = axesDuReleve(deLHote, catalogue);
   const tokens = tokensDuComposant(deLHote, catalogue);
   const candidatsParVariant = new Map<string, readonly (readonly VariableDuCatalogue[])[]>();
-  const textesParVariant = new Map<string, LayerLu[]>();
+  const textesParOccurrence = new Map<string, LayerLu[]>();
   const candidatsDe = (variant: VariantDeLHote, layer: LayerLu, piece: string | null): readonly (readonly VariableDuCatalogue[])[] => {
     const cle = `${piece ?? ''}\u0000${variant.id}\u0000${layer.nom}`;
     let connus = candidatsParVariant.get(cle);
@@ -152,12 +177,18 @@ function proposeurDuTokenDeLHote(releve: ReleveDeComposant, proprietaire: string
     }
     return connus;
   };
-  const textesDe = (variant: VariantDeLHote, piece: string | null): LayerLu[] => {
-    const cle = `${piece ?? ''}\u0000${variant.id}`;
-    let textes = textesParVariant.get(cle);
+  /**
+   * Les textes visibles de l'occurrence de l'icône. `sousInstance` : l'identifiant du layer de la pièce posée qui porte le tracé, dont les
+   * textes sont les calques lus sous elle ; `null` pour une icône posée dans le variant, dont les textes sont ceux des layers du variant.
+   */
+  const textesDe = (variant: VariantDeLHote, piece: string | null, sousInstance: string | null): LayerLu[] => {
+    const cle = `${piece ?? ''}\u0000${variant.id}\u0000${sousInstance ?? ''}`;
+    let textes = textesParOccurrence.get(cle);
     if (!textes) {
-      textes = layersVisiblesDuVariant({ ...variant, layers: variant.layers ?? [], modesEffectifs: variant.modesEffectifs ?? {} }).filter((layer) => layer.type === 'TEXT');
-      textesParVariant.set(cle, textes);
+      textes = sousInstance === null
+        ? layersVisiblesDuVariant({ ...variant, layers: variant.layers ?? [], modesEffectifs: variant.modesEffectifs ?? {} }).filter((layer) => layer.type === 'TEXT')
+        : textesSousLInstance(variant.dansInstances ?? [], sousInstance);
+      textesParOccurrence.set(cle, textes);
     }
     return textes;
   };
@@ -168,7 +199,8 @@ function proposeurDuTokenDeLHote(releve: ReleveDeComposant, proprietaire: string
     const question = (): { question: Question } => ({ question: { id, candidats: candidats.map(({ cle, nom }) => ({ cle, nom })) } });
     if (candidats.length !== 1) return question();
     const [candidat] = candidats;
-    if (role === 'foreground' && !textesDe(variant, piece).every((texte) => texteSuitLeToken(texte, candidat))) return question();
+    const sousInstance = emplacement.inchangee === true && !estUneIconeCertaine(layer) ? layer.id : null;
+    if (role === 'foreground' && !textesDe(variant, piece, sousInstance).every((texte) => texteSuitLeToken(texte, candidat))) return question();
     const { liaison } = emplacement.posee;
     const avant = liaison ? liaison.variable.nom : null;
     return { correction: {

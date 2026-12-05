@@ -7,7 +7,7 @@
  *
  * Le dossier des composants est celui d'un fichier UCM. Un fichier libre n'a pas de dossier désigné (F17) : Architect n'y signale rien.
  */
-import { constatsDesCouleursDesPieces, constatsDesCouleursDInstance, DOSSIER_DES_COMPOSANTS_UCM, type ContexteDHote, type CouleurDePieceJugee, type Constat, type ReleveDeComposant } from '@ucm-kit/core/controles';
+import { constatsDesCouleursDesPieces, constatsDesCouleursDInstance, DOSSIER_DES_COMPOSANTS_UCM, type CatalogueDeReference, type ContexteDHote, type CouleurDePieceJugee, type Constat, type ReleveDeComposant } from '@ucm-kit/core/controles';
 import type { ResultatInterne } from 'ucm-plugin-socle/src/composant/analyse/resultat';
 import { jugerLesCouleursDesPieces } from 'ucm-plugin-socle/src/composant/contract/jugementDesCouleurs';
 
@@ -40,9 +40,12 @@ export function constatsDesPieces(releve: ReleveDeComposant, anomalies: readonly
   return constatsDesCouleursDesPieces(releve, anomalies ?? [], architectureUcm ? DOSSIER_DES_COMPOSANTS_UCM : undefined, hote);
 }
 
-/** Les constats C88 d'une analyse (8.3) : les couleurs que l'hôte change dans une instance de pièce ou de dépendance, aucun hors d'un fichier UCM. */
-export function constatsDesInstances(releve: ReleveDeComposant, architectureUcm: boolean, hote?: ContexteDHote): Constat[] {
-  return constatsDesCouleursDInstance(releve, architectureUcm ? DOSSIER_DES_COMPOSANTS_UCM : undefined, hote);
+/**
+ * Les constats C88 et C92 d'une analyse (8.3) : les couleurs que l'hôte change dans une instance de pièce ou de dépendance, et les icônes qui
+ * gardent celle de leur composant, aucun hors d'un fichier UCM. Avec le catalogue, chaque C92 reçoit le token de l'hôte du variant.
+ */
+export function constatsDesInstances(releve: ReleveDeComposant, architectureUcm: boolean, hote?: ContexteDHote, catalogue?: CatalogueDeReference): Constat[] {
+  return constatsDesCouleursDInstance(releve, architectureUcm ? DOSSIER_DES_COMPOSANTS_UCM : undefined, hote, catalogue);
 }
 
 /** Un identifiant de calque lu sous une instance : `I<instance>;<calque>`, comme Figma nomme les calques d'une instance. */

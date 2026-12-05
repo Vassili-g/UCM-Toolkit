@@ -413,8 +413,10 @@ function precise(constat: Constat, contexte: ContexteDAFaire, groupe: readonly C
     }
     case 'C92': {
       const hote = texte(faits.hote) ?? contexte.composant;
+      // Une carte réunit les variantes où la même icône garde la couleur de son composant : elle en dit le nombre, non le nom de la première.
+      const variantes = new Set(groupe.map(({ faits: dUn }) => texte(dUn.variante) ?? '')).size;
       return {
-        phrase: T.couleurDIcone(texte(faits.piece) ?? '', texte(faits.variante) ?? '', texte(faits.instance) ?? '', texte(faits.champ) ?? 'fills', texte(faits.calque) ?? '', texte(faits.token) ?? ''),
+        phrase: T.couleurDIcone(texte(faits.piece) ?? '', texte(faits.variante) ?? '', texte(faits.instance) ?? '', texte(faits.champ) ?? 'fills', texte(faits.calque) ?? '', texte(faits.token) ?? '', nombre(faits.sousInstance) === 1, variantes),
         lieu: '', statut: T.couleurDIconeStatut(hote),
       };
     }
@@ -775,7 +777,8 @@ function cheminDuGroupe(constat: Constat, contexte: ContexteDAFaire): string | n
  * rôle attendu et le même chemin de calque. C32 sans correction ni question se groupe par sorte de token (couleur, que le kit marque `couleur: 1`, ou taille), motif, et library d'un token distant. `null` pour tout autre constat, qui garde sa carte. Un constat qui nomme un modèle ou des
  * homonymes a sa phrase propre et ne se groupe pas. Un C86 sans correction se groupe par ancienne variable, library nommée et chemin de
  * calque : la même liaison dans chaque variant fait une carte. C80 sans correction se groupe par token lié, famille de champ (rayon, épaisseur du
- * contour) et chemin de calque. Pour C80 et C86, la racine d'un variant compte pour un seul chemin. C20 réunit les alias qui visent la même collection et admettent les mêmes cibles.
+ * contour) et chemin de calque. Pour C80 et C86, la racine d'un variant compte pour un seul chemin. C92 sans correction ni question se groupe par pièce,
+ * token lié, champ peint et chemin du calque (l'instance, puis le calque). C20 réunit les alias qui visent la même collection et admettent les mêmes cibles.
  */
 function cleDeGroupe(constat: Constat, contexte: ContexteDAFaire): string | null {
   if (constat.code === 'C20' && estAFaire(constat) && constat.limite !== true) {
@@ -792,6 +795,11 @@ function cleDeGroupe(constat: Constat, contexte: ContexteDAFaire): string | null
   }
   if (constat.code === 'C86' && estAFaire(constat)) return JSON.stringify([constat.code, texte(constat.faits.ancienne), texte(constat.faits.library), cheminDuGroupe(constat, contexte)]);
   if (constat.code === 'C80' && estAFaire(constat)) return JSON.stringify([constat.code, texte(constat.faits.token), familleDuChamp(texte(constat.faits.champ) ?? ''), cheminDuGroupe(constat, contexte)]);
+  // C92 sans correction ni question se groupe par pièce, token lié, champ peint et chemin du calque (l'instance, puis le calque) : la même icône dans chaque variant fait une carte.
+  if (constat.code === 'C92' && estAFaire(constat)) {
+    const { faits } = constat;
+    return JSON.stringify([constat.code, texte(faits.piece), texte(faits.token), texte(faits.origine), texte(faits.champ), texte(faits.indice), texte(faits.instance), texte(faits.calque), texte(faits.sousInstance)]);
+  }
   if ((constat.code !== 'C17' && constat.code !== 'C24') || !estAFaire(constat) || constat.limite === true) return null;
   const { faits } = constat;
   if (faits.modele !== undefined || faits.homonymes !== undefined) return null;

@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { constatsDesCouleursDInstance, type LayerLu, type ReleveDeComposant } from '@ucm-kit/core/controles';
+import { constatsDesCouleursDInstance, type CatalogueDeReference, type Constat as ConstatDuKit, type LayerLu, type ReleveDeComposant, type VariantLu } from '@ucm-kit/core/controles';
 import { creerMemoireDeChamps } from 'ucm-plugin-socle/src/composant/analyse/inventaires';
 import { calqueDe, idDeCopie } from '../../plugin-socle/tests/generateur/capacites';
 import { dessinerLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
@@ -15,7 +15,9 @@ import type { NoeudLu } from '../src/consommateurs';
 import { carteDAFaire, type ContexteDAFaire } from '../src/ui/ignores/modele';
 import { analyserDocument } from './generateur/analyserDocument';
 import { lireLeReleve } from '../src/releveDuComposant';
-import { atelierDeCalques, collectionFigma, portDeTest, variableFigma } from './figmaDeTest';
+import { atelierDeCalques, atelierDEcriture, collectionFigma, portDeTest, variableFigma } from './figmaDeTest';
+import { ecrireLeLot, type ApiDeLiaisons } from '../src/ecriture/liaisons';
+import { cartesDeCorrections } from '../src/ui/corrections/modele';
 import { peinturesDeLInstance, type LecteurDePeintures } from '../src/peinturesDesInstances';
 
 const alias = (id: string) => ({ type: 'VARIABLE_ALIAS', id });
@@ -115,11 +117,12 @@ test('lecture directe, l’option ne change pas le nombre de paires consommées'
 function dessin(options: { reglesDeIcone?: boolean } = {}) {
   const atelier = atelierDeCalques({ recherches: true });
   const couleur = { r: 0, g: 0, b: 0, a: 1 };
-  const variables = portDeTest([collectionFigma('c', 'components', ['Valeur'], ['etoile-token', 'lune-token', 'icon-token', 'hote-token'])], [
+  const variables = portDeTest([collectionFigma('c', 'components', ['Valeur'], ['etoile-token', 'lune-token', 'icon-token', 'hote-token', 'fg-token'])], [
     variableFigma('etoile-token', 'c', 'Etoile/color/icon', 'COLOR', { 'c:Valeur': couleur }),
     variableFigma('lune-token', 'c', 'Lune/color/icon', 'COLOR', { 'c:Valeur': couleur }),
     variableFigma('icon-token', 'c', 'Icon/color/icon', 'COLOR', { 'c:Valeur': couleur }),
     variableFigma('hote-token', 'c', 'Hote/color/signe', 'COLOR', { 'c:Valeur': couleur }),
+    variableFigma('fg-token', 'c', 'Pastille/color/foreground', 'COLOR', { 'c:Valeur': couleur }),
   ]);
   const port = atelier.port(variables.port);
   const trace = (id: string, fills: unknown, champs: Record<string, unknown> = {}) => atelier.calque(id, 'VECTOR', { name: 'Trace', fills, absoluteBoundingBox: boite, ...champs });
@@ -158,9 +161,10 @@ test('T83-1 une icône dont la liaison a sauté dans une pièce garde l’emplac
   assert.deepEqual([emplacements[0].champ, emplacements[0].indice], ['fills', 0]);
   assert.equal(emplacements[0].posee.liaison, null);
   assert.equal(emplacements[0].attendue?.liaison?.variable.id, 'icon-token');
-  assert.equal(layerDe(releve, 'hote', 'pose').peinturesDInstance, undefined, 'l’hôte garde la couleur que le maître de la pièce a posée');
+  // L'hôte garde la couleur en dur que le maître de la pièce a posée : le tracé de l'icône garde son emplacement inchangé, que C92 juge (P41, décision 8).
+  assert.deepEqual(layerDe(releve, 'hote', 'pose').peinturesDInstance?.map(({ calque, inchangee }) => [calque.id, inchangee]), [['trace-h', true]]);
   const constats = constatsDesCouleursDInstance(releve, 'components');
-  assert.deepEqual(constats.map(({ code, layers, faits }) => [code, layers, faits.piece, faits.calque, faits.origine]), [['C88', ['signe'], '.Cellule', 'Trace', 'en-dur']]);
+  assert.deepEqual(constats.map(({ code, layers, faits }) => [code, layers, faits.piece, faits.calque, faits.origine]), [['C92', ['pose'], undefined, 'Trace', 'en-dur'], ['C88', ['signe'], '.Cellule', 'Trace', 'en-dur']]);
 });
 
 test('T83-2 un glyphe échangé sans repeint garde la couleur de son nouveau maître : aucun emplacement', async () => {
@@ -314,4 +318,135 @@ test('T83-12 la carte de C88 nomme la variante, le layer, l’instance et le com
   assert.deepEqual(carte.aSelectionner, ['icone-droite']);
   assert.match(carteDAFaire({ ...constat, faits: { ...faits, piece: undefined, origine: 'autre-composant', token: 'components.autre.color.fond' } } as unknown as Constat, contexte).phrase, /^Dans la variante « Format=Long », le fill du layer « Tracé », sous l’instance « icone-droite », est lié à `components.autre.color.fond`, un token d’un autre composant\./);
   assert.match(carteDAFaire({ ...constat, faits: { ...faits, origine: 'hors-composant', token: 'theme.color.primary' } } as Constat, contexte).phrase, /est lié à `theme.color.primary`, qui n’est pas un token de « Lanternon »\./);
+});
+
+/**
+ * P41, lot 3.6 (décision 8) : les tracés d'icône sous une pièce posée gardent leur peinture inchangée et reçoivent C92. L'hôte `Pastille`
+ * pose `.enveloppePastille`, qui pose une icône `Icon` et un texte. Aucun nom du cas d'étude n'entre ici.
+ */
+const FOREGROUND = 'Pastille/color/foreground';
+const CATALOGUE: CatalogueDeReference = {
+  version: 1, library: null,
+  collections: [{ cle: 'components', nom: 'components', role: 'components', modes: [{ id: 'm', nom: 'Light' }], etat: 'lue' }],
+  variables: [['cle-icon-token', 'Icon/color/icon'], ['cle-fg-token', FOREGROUND]].map(([cle, nom]) => ({ cle, nom, collection: 'components', type: 'COLOR' as const, etat: 'presente' as const })),
+};
+
+function pastille(d: ReturnType<typeof dessin>, enveloppeNeutre = true) {
+  const icone = d.composant('icon-main', 'Icon', lie('icon-token'));
+  const texte = (id: string) => d.atelier.calque(id, 'TEXT', { name: 'Label', characters: 'Ok', fills: lie('fg-token'), absoluteBoundingBox: boite });
+  const enveloppe = d.atelier.calque('enveloppe', 'COMPONENT', { name: enveloppeNeutre ? '.enveloppePastille' : 'Pastille', key: 'cle-enveloppe', absoluteBoundingBox: boite }, [
+    d.instance('signe-m', icone, [d.trace('trace-m', lie('icon-token'))]), texte('libelle-m'),
+  ]);
+  const pose = d.instance('pose', enveloppe, [d.instance('signe-p', icone, [d.trace('trace-p', lie('icon-token'))]), texte('libelle-p')]);
+  return { pose, enveloppe, icone };
+}
+
+test('P41 3.6 (1) : une icône dans la pièce posée par l’hôte garde son emplacement inchangé et reçoit C92', async () => {
+  const d = dessin();
+  const releve = await d.relever(d.hote([pastille(d).pose], 'Pastille'));
+  const emplacements = layerDe(releve, 'hote', 'pose').peinturesDInstance ?? [];
+  assert.deepEqual(emplacements.map(({ calque, champ, indice, inchangee }) => [calque.id, calque.type, champ, indice, inchangee]), [['trace-p', 'VECTOR', 'fills', 0, true]]);
+  const constats = constatsDesCouleursDInstance(releve, 'components');
+  // Le maître de la pièce a le même défaut dans son propre variant : son icône directe reçoit C92 comme avant.
+  assert.deepEqual(constats.map(({ code, layers, faits }) => [code, layers, faits.instance, faits.calque, faits.origine]), [['C92', ['pose'], 'pose', 'Trace', 'autre-composant'], ['C92', ['signe-m'], 'signe-m', 'Trace', 'autre-composant']]);
+});
+
+test('P41 3.6 (2) : un texte inchangé de la même pièce n’est pas gardé, et la comparaison consomme les mêmes paires', async () => {
+  const d = dessin();
+  const { pose, enveloppe } = pastille(d);
+  const lecteur = lecteurDirect();
+  const avec = await peinturesDeLInstance('pose', pose, enveloppe, lecteur, [], { iconesImbriquees: async (instance) => instance.id === 'signe-p' });
+  assert.deepEqual(avec.map(({ calque }) => calque.id), ['trace-p']);
+  const sans = lecteurDirect();
+  assert.deepEqual(await peinturesDeLInstance('pose', pose, enveloppe, sans, []), []);
+  assert.equal(lecteur.pairesRestantes, sans.pairesRestantes);
+});
+
+test('P41 3.6 (2) : une dépendance qui garde ses couleurs (Pastille posée dans Hote) ne garde pas les tracés inchangés de son icône', async () => {
+  const d = dessin();
+  const releve = await d.relever(d.hote([pastille(d, false).pose], 'Hote'));
+  assert.equal(layerDe(releve, 'hote', 'pose').sorte, 'dependance');
+  assert.equal(layerDe(releve, 'hote', 'pose').peinturesDInstance, undefined);
+  assert.deepEqual(constatsDesCouleursDInstance(releve, 'components'), []);
+});
+
+test('P41 3.6 (3) : une icône posée directement dans le variant rend C92 comme avant', async () => {
+  const d = dessin();
+  const { icone } = pastille(d);
+  const releve = await d.relever(d.hote([d.instance('icone-h', icone, [d.trace('trace-h', lie('icon-token'))])], 'Pastille'));
+  assert.deepEqual(layerDe(releve, 'hote', 'icone-h').peinturesDInstance?.map(({ calque, inchangee }) => [calque.id, inchangee]), [['trace-h', true]]);
+  assert.deepEqual(constatsDesCouleursDInstance(releve, 'components').map(({ code, layers }) => [code, layers]), [['C92', ['icone-h']]]);
+});
+
+/** Le fichier d'écriture du test : le variant de l'hôte, l'instance de la pièce, l'icône et son tracé, que `liee` lie à la variable de l'icône. */
+function fichierEcrit(liee: string) {
+  const a = atelierDEcriture({
+    lisibles: [{ id: 'V:icone', key: 'Icon/color/icon', name: 'Icon/color/icon' }, { id: 'V:autre', key: 'autre', name: 'Autre/color/icon' }],
+    importables: [{ id: 'V:fg', key: 'cle-fg-token', name: FOREGROUND }],
+  });
+  const jeu = a.jeuDeVariants('jeu', ['State=Default']);
+  const variant = (jeu.children as Record<string, unknown>[])[0];
+  const pose = a.layer('pose', 'INSTANCE', {}, variant);
+  const signe = a.layer('signe-p', 'INSTANCE', {}, pose);
+  const trace = a.layer('trace-p', 'VECTOR', { fills: [{ type: 'SOLID', color: { r: 0, g: 0, b: 0 }, boundVariables: { color: { type: 'VARIABLE_ALIAS', id: liee } } }] }, signe);
+  return { a, trace };
+}
+
+async function correctionDeLaTrace(): Promise<ConstatDuKit> {
+  const d = dessin();
+  const releve = await d.relever(d.hote([pastille(d).pose], 'Pastille'));
+  const constat = constatsDesCouleursDInstance(releve, 'components', undefined, CATALOGUE).find(({ layers }) => layers[0] === 'pose');
+  assert.ok(constat, 'la pièce posée reçoit C92');
+  return constat;
+}
+
+test('P41 3.6 (4) : Appliquer lie le tracé imbriqué au foreground de l’hôte, du relevé jusqu’à l’écriture', async () => {
+  const constat = await correctionDeLaTrace();
+  assert.equal(constat.question, undefined);
+  assert.deepEqual([constat.correction?.cible.layer, constat.correction?.avant, constat.correction?.apres.nom], ['trace-p', 'Icon/color/icon', FOREGROUND]);
+  const { a, trace } = fichierEcrit('V:icone');
+  const resultat = await ecrireLeLot([constat.correction!], {}, a.api as unknown as ApiDeLiaisons);
+  assert.deepEqual([resultat.ecrites, resultat.sautees], [[constat.correction!.id], []]);
+  assert.deepEqual((trace.fills as Array<{ boundVariables: { color: { id: string } } }>)[0].boundVariables.color.id, 'V:fg');
+  assert.deepEqual(a.journal, ['locales', 'import:cle-fg-token', 'peinture:cle-fg-token', 'fills:trace-p', 'commitUndo']);
+});
+
+test('P41 3.6 (5) : une liaison changée depuis l’analyse n’est pas écrite', async () => {
+  const constat = await correctionDeLaTrace();
+  const { a, trace } = fichierEcrit('V:autre');
+  const resultat = await ecrireLeLot([constat.correction!], {}, a.api as unknown as ApiDeLiaisons);
+  assert.deepEqual([resultat.ecrites, resultat.sautees], [[], [{ id: constat.correction!.id, motif: 'fait-faux' }]]);
+  assert.equal((trace.fills as Array<{ boundVariables: { color: { id: string } } }>)[0].boundVariables.color.id, 'V:autre');
+  assert.deepEqual(a.journal, [], 'rien ne s’écrit : ni import, ni peinture, ni point d’annulation');
+});
+
+/** 90 variants de l'hôte qui posent chacun une pièce portant deux icônes : le relevé que les lots précédents laissaient sans C92. */
+function releveDeQuatreVingtDixVariants(): ReleveDeComposant {
+  const gris = { champ: 'fills' as const, indice: 0, type: 'SOLID', visible: true, opacite: 1, blendMode: 'NORMAL', couleur: { r: 0.5, g: 0.5, b: 0.5, a: 1 } };
+  const lien = { champ: 'fills' as const, indice: 0, porteur: 'p', variable: { id: 'icon', cle: 'Icon/color/icon', nom: 'Icon/color/icon', collection: 'components', distante: false } };
+  const variants: VariantLu[] = Array.from({ length: 90 }, (_, rang) => ({
+    id: `v${rang}`, nom: `State=S${rang}`, valeurs: { State: `S${rang}` }, modesEffectifs: {},
+    layers: [{
+      id: `pose-${rang}`, nom: 'pose', type: 'INSTANCE', parent: null, visible: true, opacite: 1, dimensions: { x: 0, y: 0, largeur: 24, hauteur: 24 }, peintures: [], liaisons: [], valeursEnDur: [],
+      sorte: 'piece-interne', instanceDe: { cle: 'enveloppe', nom: '.enveloppePastille', distante: false, pilotee: null },
+      peinturesDInstance: ['gauche', 'droite'].map((cote) => ({
+        calque: { id: `I${rang};${cote};trace`, nom: 'Trace', type: 'VECTOR' }, champ: 'fills' as const, indice: 0, posee: { peinture: gris, liaison: lien }, attendue: { peinture: gris, liaison: lien }, inchangee: true as const,
+      })),
+    }],
+  }));
+  return {
+    version: 1, jeu: { cle: 'pastille', id: 'jeu', nom: 'Pastille' },
+    proprietes: [{ nom: 'State', type: 'VARIANT', valeurs: variants.map(({ valeurs }) => valeurs.State), defaut: 'S0' }],
+    variants, lecture: { layersLus: 90, layersNonLus: 0, variantsNonLus: [], manquees: [] }, espaceDeCouleur: 'srgb',
+  };
+}
+
+test('P41 3.6 (6) : 90 variants de Pastille à deux icônes donnent une seule carte de 180 corrections, décochées par défaut', () => {
+  const releve = releveDeQuatreVingtDixVariants();
+  const constats = constatsDesCouleursDInstance(releve, 'components', undefined, CATALOGUE);
+  assert.equal(constats.length, 180);
+  assert.ok(constats.every(({ code, correction }) => code === 'C92' && correction?.apres.nom === FOREGROUND));
+  const cartes = cartesDeCorrections(constats, { composant: 'Pastille', variants: releve.variants, layers: new Map(), constats });
+  assert.equal(cartes.length, 1);
+  assert.equal(cartes[0].lignes.length, 180);
 });
