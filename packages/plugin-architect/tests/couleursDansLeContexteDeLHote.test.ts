@@ -144,7 +144,7 @@ test('P41 3.2 (5) : le provisoire d’une pièce à hôte attend les verdicts av
 });
 
 test('P41 3.2 : une recherche interrompue ne rend jamais « aucun hôte », et les gardes du lot 2 s’appliquent', async () => {
-  const interrompue = async (): Promise<HotesDeLaPiece> => ({ statut: 'incomplet', hotes: [], raison: 'borne', cycle: false, instancesMasqueesIgnorees: true, instancesLues: 1000 });
+  const interrompue = async (): Promise<HotesDeLaPiece> => ({ statut: 'incomplet', hotes: [], raison: 'borne', cycle: false, instancesMasqueesIgnorees: true, instancesLues: 1000, lues: { noeuds: [], pages: [] } });
   const messages: MessageDeTest[] = [];
   const resultat = await analyserDocument(dessinDeLaPiece('apercu-sans-instance', 'cellule'), { lecteurDHotes: interrompue, messages });
   assert.deepEqual(constatsDeCouleur(resultat.constats), []);
