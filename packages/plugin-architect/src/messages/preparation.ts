@@ -2,8 +2,8 @@
  * Les messages de la préparation des tokens : le plan du mode Composant, le texte d'une préparation, la création des variables
  * dans le fichier des tokens et le retour au composant.
  *
- * `preparer` calcule le plan à chaque réponse du designer ; avec `ranger: true` et aucune question ouverte, il range la préparation
- * et répond `preparations` avec `nouvelle`. Un refus est un code que l'interface écrit : le sandbox ne dit rien en phrases.
+ * `preparer` calcule le plan à chaque réponse du designer ; avec `ranger: true` et aucune question ouverte, il renomme d'abord les calques
+ * que les réponses de nom ont choisis, puis range la préparation et répond `preparations` avec `nouvelle` et `renommages`. Un refus est un code que l'interface écrit : le sandbox ne dit rien en phrases.
  */
 import type { Correction, PreparationDesTokens, ViseDePreparation } from '@ucm-kit/core/controles';
 
@@ -53,6 +53,16 @@ export interface CibleApercue {
 /** Par identifiant de question puis par nom de candidat : une cible par rôle, la première du plan. Absent quand la réponse ne tranche rien. */
 export type ApercusDePreparation = Readonly<Record<string, Readonly<Record<string, readonly CibleApercue[]>>>>;
 
+/**
+ * Ce que le rangement a fait des réponses de nom : les calques renommés dans le fichier des composants, et chaque renommage sauté avec
+ * son motif (`sous-instance`, `maitre-distant`, `objet-change`, `erreur`). Un renommage sauté laisse le calque à son nom d'avant, que
+ * l'élément du token ne reprend pas.
+ */
+export interface RenommagesDePreparation {
+  readonly calques: number;
+  readonly sautes: readonly { readonly avant: string; readonly apres: string; readonly motif: string }[];
+}
+
 export type MotifDeRefusDePreparation = 'hors-ucm' | 'analyse-perimee' | 'sans-cibles' | 'library-illisible' | 'questions-ouvertes' | 'rien-a-preparer' | 'rangement-impossible' | 'occupe';
 export type MotifDeRefusDeLiaison = 'introuvable' | 'analyse-perimee' | 'autre-composant' | 'hors-ucm' | 'library-illisible';
 
@@ -66,8 +76,11 @@ export type MessageDePreparation =
     type: 'plan-de-preparation'; analyse: IdentiteDAnalyse; plan: PreparationDesTokens | null; refus: MotifDeRefusDePreparation | null;
     apercus: ApercusDePreparation; mesures: Readonly<Record<string, number>>;
   }
-  /** Les préparations rangées, les plus récentes d'abord. `nouvelle` est l'identifiant de celle que ce message vient de ranger. */
-  | { type: 'preparations'; preparations: readonly PreparationVue[]; nouvelle?: string }
+  /**
+   * Les préparations rangées, les plus récentes d'abord. `nouvelle` est l'identifiant de celle que ce message vient de ranger ;
+   * `renommages` dit ce que ce rangement a écrit sur les calques, et manque quand aucune réponse de nom n'en demandait.
+   */
+  | { type: 'preparations'; preparations: readonly PreparationVue[]; nouvelle?: string; renommages?: RenommagesDePreparation }
   | { type: 'preparation-texte'; preparation: string; texte: string }
   /** `champ` est le chemin du champ faux (`variables[3].cibles`) quand `motif` vaut `champ-faux`. */
   | { type: 'texte-refuse'; motif: MotifDeTexteRefuse; champ?: string }

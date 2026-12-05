@@ -6,6 +6,10 @@
  * `ranger` et aucune question ouverte, il range la préparation dans `figma.clientStorage` (`preparations.ts`). Une analyse périmée
  * ou remplacée ne produit rien (`analyse-perimee`). Hors UCM, rien ne se prépare, ne se crée ni ne se lie.
  *
+ * Avec `ranger`, les réponses `nom:…` de la préparation renomment les calques qu'elles couvrent, dans le fichier ouvert, par `acces.renommer`
+ * (`ecrireLeLot`, un seul point d'annulation), sous la place d'écriture : `occupe` sinon. Un renommage sauté (sous une instance, maître distant)
+ * n'empêche pas le rangement ; `renommages` du message `preparations` le dit. L'écriture périme l'analyse.
+ *
  * `creer-variables` écrit par `ecriture/variables.ts`, sous la place d'écriture : une autre opération en cours rend `occupe`. Après
  * une écriture, l'analyse éventuelle est périmée. `lier-preparation` ne s'ouvre que sur le composant dont la clé de jeu est celle
  * de la préparation (`autre-composant` sinon) ; il retient les liaisons dans l'analyse, et `appliquer-corrections` les écrit par
@@ -13,16 +17,17 @@
  */
 import {
   cheminComplet, cheminDeLaVariable, collectionDuCatalogue, estDuComposant, preparerLesTokens, PROFONDEUR_D_ALIAS, variableDuCatalogue, variableParCheminComplet,
-  type CatalogueDeReference, type LieuDePreparation, type PreparationDesTokens, type ReponsesDePreparation, type VariableDuCatalogue,
+  type CatalogueDeReference, type Correction, type LieuDePreparation, type PreparationDesTokens, type ReponsesDePreparation, type VariableDuCatalogue,
 } from '@ucm-kit/core/controles';
 import { modeDuThemeReconnu } from '@ucm-kit/core/referentiel';
 import { lireLesLibraries, type PortDeBibliotheque } from 'ucm-plugin-socle/src/bibliotheque';
 
 import { catalogueDuFichier, chargerLesValeurs, lireLeCatalogueDeLibrary } from '../catalogue';
 import { lireLaLibraryRangee } from '../ecriture/configuration';
+import { ecrireLeLot, type ResultatDUnLot } from '../ecriture/liaisons';
 import { creerLesVariables, type OptionsDeCreation, type ResultatDeCreation } from '../ecriture/variables';
 import { idsDesLocales, lireLesVariables } from '../lecture';
-import type { ApercusDePreparation, CibleApercue, DemandeDePreparation, MessageDePreparation, PreparationVue } from '../messages/preparation';
+import type { ApercusDePreparation, CibleApercue, DemandeDePreparation, MessageDePreparation, PreparationVue, RenommagesDePreparation } from '../messages/preparation';
 import { hexaDeCouleur } from '../modele';
 import {
   COUCHE_DES_COMPOSANTS, COUCHE_DES_COULEURS, COUCHE_DES_TAILLES, identifiantDePreparation, liaisonsDeLaPreparation, lireLeTexte, lireLesPreparations, preparationDuPlan, rangerUnePreparation,
@@ -53,6 +58,8 @@ export interface Acces {
   /** La clé de chaque variable de `components` que la library publiée porte, par chemin complet (`components/Button/…`) ; `null` quand la library ne se lit pas. */
   publiees(contexte: Contexte): Promise<ReadonlyMap<string, string> | null>;
   creer(preparation: PreparationRangee, options: OptionsDeCreation): Promise<ResultatDeCreation>;
+  /** Écrit les renommages de calques que les réponses de nom demandent, en un seul lot et sous un seul point d'annulation. */
+  renommer(corrections: readonly Correction[]): Promise<ResultatDUnLot>;
   /** Le fichier ouvert : son nom et sa clé servie par Figma, `null` quand elle ne l'est pas. */
   fichier(contexte: Contexte): { nom: string; cle: string | null };
   identifiant(): string;
@@ -118,6 +125,7 @@ const ACCES_DE_FIGMA: Acces = {
     return variablesPubliees(nommes);
   },
   creer: (preparation, options) => creerLesVariables(preparation, options),
+  renommer: (corrections) => ecrireLeLot(corrections),
   fichier: ({ figma }) => ({ nom: figma.root.name, cle: typeof figma.fileKey === 'string' && figma.fileKey !== '' ? figma.fileKey : null }),
   identifiant: () => identifiantDePreparation(),
   maintenant: () => new Date().toISOString(),
@@ -133,9 +141,9 @@ export function vueDeLaPreparation(preparation: PreparationRangee): PreparationV
   };
 }
 
-async function envoyerLesPreparations(contexte: Contexte, nouvelle?: string): Promise<void> {
+async function envoyerLesPreparations(contexte: Contexte, nouvelle?: string, renommages?: RenommagesDePreparation): Promise<void> {
   const preparations = (await lireLesPreparations(stockageDe(contexte))).map(vueDeLaPreparation);
-  contexte.envoyer({ type: 'preparations', preparations, ...(nouvelle === undefined ? {} : { nouvelle }) });
+  contexte.envoyer({ type: 'preparations', preparations, ...(nouvelle === undefined ? {} : { nouvelle }), ...(renommages === undefined ? {} : { renommages }) });
 }
 
 /** Le nombre de plans que le sandbox recalcule pour les aperçus : au-delà, les questions suivantes n'en ont pas. */
@@ -231,8 +239,37 @@ async function preparer(demande: Extract<DemandeDePreparation, { type: 'preparer
   const modes = catalogue.collections.find((collection) => collection.role === COUCHE_DES_COMPOSANTS)?.modes.map((mode) => mode.nom) ?? [];
   const preparation = preparationDuPlan(plan, { id: acces.identifiant(), creeLe: acces.maintenant(), source, modes });
   if (!preparation) return rendre(plan, plan.variables.length === 0 ? 'rien-a-preparer' : 'questions-ouvertes', detail());
-  if (!await rangerUnePreparation(stockageDe(contexte), preparation)) return rendre(plan, 'rangement-impossible', detail());
-  await envoyerLesPreparations(contexte, preparation.id);
+  // Les réponses de nom renomment les calques avant le rangement : le token créé et le calque portent alors le même élément.
+  const renommages = plan.renommages ?? [];
+  if (renommages.length === 0) {
+    if (!await rangerUnePreparation(stockageDe(contexte), preparation)) return rendre(plan, 'rangement-impossible', detail());
+    await envoyerLesPreparations(contexte, preparation.id);
+    return;
+  }
+  const place = await prendreLaPlaceDUneEcriture(analyse);
+  if ('occupe' in place) return rendre(plan, 'occupe', detail());
+  let ecrit = false;
+  try {
+    let bilan: RenommagesDePreparation;
+    try {
+      const lot = await acces.renommer(renommages);
+      ecrit = lot.ecrites.length > 0 || lot.peutAvoirEcrit === true;
+      const motifs = new Map(lot.sautees.map(({ id, motif }) => [id, motif as string]));
+      bilan = {
+        calques: lot.calques ?? 0,
+        sautes: renommages.filter(({ id }) => motifs.has(id)).map((correction) => ({ avant: correction.avant ?? '', apres: correction.apres.nom, motif: motifs.get(correction.id)! })),
+      };
+    } catch {
+      // Le lot a pu écrire avant de lever : l'analyse se périme, et la reprise relit le fichier.
+      ecrit = true;
+      bilan = { calques: 0, sautes: renommages.map((correction) => ({ avant: correction.avant ?? '', apres: correction.apres.nom, motif: 'erreur' })) };
+    }
+    if (!await rangerUnePreparation(stockageDe(contexte), preparation)) return rendre(plan, 'rangement-impossible', detail());
+    await envoyerLesPreparations(contexte, preparation.id, bilan);
+  } finally {
+    place.liberer();
+    if (ecrit) perimerApresUneEcriture(contexte);
+  }
 }
 
 async function lireUnTexte(texte: string, contexte: Contexte): Promise<void> {

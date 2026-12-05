@@ -29,7 +29,7 @@ qui ne déclare plus UCM au moment d'écrire ne reçoit rien, hors noms de calqu
 | Variables manquantes créées dans `theme`, `brands` et `utility` | Appliquer, section Variables manquantes de l'onglet Constats du mode Tokens | Historique de la Configuration |
 | Liaison d'une variable à un layer du composant analysé | Appliquer, panneau des constats | Ctrl+Z dans Figma |
 | Nom d'une valeur de variante, instance de règles du composant | Appliquer, panneau des constats | Ctrl+Z dans Figma |
-| Nom d'un calque du composant analysé | Appliquer, panneau des constats | Ctrl+Z dans Figma |
+| Nom d'un calque du composant analysé | Appliquer, panneau des constats ; Préparer, pour une réponse de nom | Ctrl+Z dans Figma |
 | Constats et rôles ignorés, library choisie, déclaration UCM, clé du fichier des tokens | Ignorer, Configuration, ouverture du mode Tokens | Le geste inverse |
 
 Les écritures sur les variables entrent dans un journal rangé à la racine du
@@ -622,6 +622,11 @@ Une couleur liée à un token du composant hôte est réelle. Une couleur que
 chaque occurrence qui montre la variante repeint est d'aperçu, et n'a aucun
 constat. Les autres, dans un fichier UCM, reçoivent un constat C87 : un par
 variante, layer, champ et indice, sans correction et sans blocage de l'export.
+Une peinture libre du maître (un fill ou un stroke sans variable) se juge de
+même, à son indice dans la pile du champ : si chaque occurrence qui montre la
+variante la remplace, elle est d'aperçu ; sinon elle reçoit un C87 d'origine
+`en-dur`, sans token dans ses faits. Une pièce interne analysée seule ne reçoit
+aucun C87 tant que son hôte n'est pas connu.
 Une occurrence qui atteint la variante sans repeindre l'emplacement laisse voir
 la couleur du maître : l'emplacement garde son constat. La carte nomme la
 pièce, la variante, le layer et le champ, puis demande de relier la couleur à un
@@ -673,6 +678,13 @@ avec le type de la cible, rend le refus (`vide`, `barre-oblique`, `nom-par-defau
 propriété de `aRelire.reference` le pilote encore, le premier porte encore `avant`) et saute la correction entière au premier
 écart. Un texte reçoit aussi `autoRename = false`. Le lot pose un seul point d'annulation.
 
+La Préparation écrit le même renommage. Une question `nom:` répondue renomme chaque calque qu'elle couvre (un par variant) par une
+correction `nom-de-calque` du plan (`renommages`), pour que le token créé et le calque portent le même élément : sans cela, C25 et C66
+écartent le candidat. Préparer valide la réponse (`validerUnNomDeCalque`, aucun frère du même parent ne porte le nom) : une réponse refusée
+laisse la question ouverte (`nomsRefuses`). Au rangement, `ecrireLeLot` renomme avant que la préparation soit rangée, sous la place d'écriture
+(`occupe` sinon), et périme l'analyse. Un renommage sauté (sous une instance, maître distant) n'empêche pas le rangement : le message
+`preparations` le dit dans `renommages.sautes`.
+
 ## Préparation
 
 Une préparation propose les variables `components` qu'un composant devrait
@@ -684,7 +696,7 @@ tokens sont deux fichiers : la préparation passe de l'un à l'autre par
 | Étape | Fichier | Ce qui se passe |
 |---|---|---|
 | Préparer | Composants | Les questions (dossier d'une valeur de style, intensité, nom d'un élément, icône, choix entre plusieurs tokens de même valeur) se tranchent ; Préparer reste inactif tant qu'une question reste. Une taille sans token de `layout` qui la vaille exactement, ou une couleur dont aucun token du thème n'est la cible, ne pose pas de question : elle reste en dur (`sansCible`, `couleursSansCible`) et la feuille le dit. Une question de nom sans candidat (layer au nom par défaut) se répond par une saisie |
-| Ranger | Composants | La préparation se range sous `CLE_DES_PREPARATIONS`, ou se copie en texte |
+| Ranger | Composants | Les calques que les réponses de nom ont choisis sont d'abord renommés (un seul lot, un point d'annulation), puis la préparation se range sous `CLE_DES_PREPARATIONS`, ou se copie en texte |
 | Créer | Tokens | Seules les variables manquantes de `components` se créent, par le journal de structure |
 | Lier | Composants | Les variables publiées reviennent au composant en corrections de liaison |
 
