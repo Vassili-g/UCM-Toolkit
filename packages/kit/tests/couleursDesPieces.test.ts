@@ -51,3 +51,55 @@ test('un rôle inconnu du token ne change pas la propriété de sa couleur', () 
   assert.equal(verdictDeLaCouleur({ ...question, token: 'theme.color.inconnu' }), 'anomalie');
   assert.equal(verdictDeLaCouleur({ ...question, token: 'theme.color.inconnu', dossier: undefined }), 'reelle');
 });
+
+/** Le même banc, où le Halo de la pièce garde une couleur peinte à la main : aucune liaison, un jugement d'origine `en-dur`. */
+function bancEnDur(): { releve: ReleveDeComposant; couleur: CouleurDePieceJugee } {
+  const { releve } = banc();
+  releve.wrappers![0].variants[0].layers![0].liaisons = [];
+  return { releve, couleur: { variant: 'v', noeuds: ['fond'], champ: 'fills', token: 'libre:0.5,0.5,0.5@1', verdict: 'anomalie', enDur: true, indice: 0 } };
+}
+
+test('P41 2.3 : une peinture en dur jugée en anomalie reçoit C87 d’origine en-dur, sans liaison, et le constat ne publie pas la signature', () => {
+  const { releve, couleur } = bancEnDur();
+  const constats = constatsDesCouleursDesPieces(releve, [couleur, structuredClone(couleur)], 'components');
+  assert.equal(constats.length, 1, 'la même peinture répétée par plusieurs occurrences ne donne qu’un constat');
+  assert.equal(constats[0].id, 'C87:v:fond:fills:0');
+  assert.deepEqual(constats[0].layers, ['fond']);
+  assert.deepEqual(constats[0].faits, { piece: '.Volet', hote: 'Hublot', variante: '.Volet', calque: 'Fond', champ: 'fills', indice: 0, origine: 'en-dur' });
+});
+
+test('P41 2.3 : une peinture en dur de deux indices donne deux constats, un contour son propre emplacement', () => {
+  const { releve, couleur } = bancEnDur();
+  const constats = constatsDesCouleursDesPieces(releve, [couleur, { ...couleur, indice: 1 }, { ...couleur, champ: 'strokes' }], 'components');
+  assert.deepEqual(constats.map(({ faits }) => [faits.champ, faits.indice]), [['fills', 0], ['fills', 1], ['strokes', 0]]);
+});
+
+test('P41 2.3 : une peinture en dur d’aperçu ou réelle ne reçoit aucun constat', () => {
+  const { releve, couleur } = bancEnDur();
+  assert.deepEqual(constatsDesCouleursDesPieces(releve, [{ ...couleur, verdict: 'apercu' }, { ...couleur, verdict: 'reelle' }], 'components'), []);
+});
+
+test('P41 2.3 : une peinture en dur sans indice, sur un calque inconnu ou sous une liaison du relevé au même emplacement ne fabrique aucun constat', () => {
+  const { releve, couleur } = bancEnDur();
+  const { indice: _indice, ...sansIndice } = couleur;
+  assert.deepEqual(constatsDesCouleursDesPieces(releve, [sansIndice], 'components'), []);
+  assert.deepEqual(constatsDesCouleursDesPieces(releve, [{ ...couleur, noeuds: ['inconnu'] }], 'components'), []);
+  const liee = banc().releve;
+  assert.deepEqual(constatsDesCouleursDesPieces(liee, [couleur], 'components'), [], 'le relevé lit une liaison à ce champ et à cet indice');
+});
+
+test('P41 2.3 : sans dossier désigné, une peinture en dur ne reçoit aucun constat (F17)', () => {
+  const { releve, couleur } = bancEnDur();
+  assert.deepEqual(constatsDesCouleursDesPieces(releve, [couleur], undefined), []);
+});
+
+test('P41 2.3 : une pièce interne analysée seule ne reçoit aucun C87 sur ses sous-pièces, liées ou en dur', () => {
+  const { releve, couleur } = bancEnDur();
+  releve.jeu.nom = '.enveloppeHublot';
+  assert.deepEqual(constatsDesCouleursDesPieces(releve, [couleur], 'components'), []);
+  const liee = banc();
+  liee.releve.jeu.nom = '.enveloppeHublot';
+  assert.deepEqual(constatsDesCouleursDesPieces(liee.releve, [liee.couleur], 'components'), []);
+  liee.releve.jeu.nom = 'Hublot';
+  assert.equal(constatsDesCouleursDesPieces(liee.releve, [liee.couleur], 'components').length, 1, 'le même relevé sous le nom de son hôte garde son constat');
+});

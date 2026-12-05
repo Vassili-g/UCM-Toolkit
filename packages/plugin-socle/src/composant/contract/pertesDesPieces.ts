@@ -54,6 +54,8 @@ export type EntreesDesPertes = {
   proprietaires: readonly ProprietaireDePertes[];
   /** Les tokens que le jugement des couleurs tient pour d'aperçu, par clé de pièce. */
   tokensDApercu: ReadonlyMap<string, ReadonlySet<string>>;
+  /** Les calques de pièce dont chaque peinture libre est d'aperçu, `nodeId|champ` : leur perte de couleur non transmise ne se publie pas. */
+  apercusEnDur: ReadonlySet<string>;
 };
 
 /** Un constat de l'hôte ou d'une pièce, avant son rangement. */
@@ -153,6 +155,7 @@ function dansUnePieceDe(piecesPosees: readonly string[]): (id: string) => boolea
 function releverLesConstats(
   proprietaire: ProprietaireDePertes,
   tokensDApercu: ReadonlySet<string>,
+  apercusEnDur: ReadonlySet<string>,
 ): Constat15[] {
   const { analyse, cle } = proprietaire;
   const { matrix, extracted, composed } = analyse.pourLaPublication;
@@ -183,6 +186,7 @@ function releverLesConstats(
     const propres = ids.filter((id) => !dansUnePiece(id) && !instanceDePiece(id));
     // Un constat dont tous les calques sont dans une pièce appartient à cette pièce, qui l'a relevé sur son propre dessin.
     if (ids.length > 0 && propres.length === 0) continue;
+    if (point?.peintureLibre !== undefined && ids.length > 0 && ids.every((id) => apercusEnDur.has(`${id}|${point.peintureLibre}`))) continue;
     if (point?.conflitDeRole !== undefined) {
       // Le constat sans calque se refait par propriétaire ; celui d'une couleur d'aperçu n'existe pas en 15.0 (D2).
       if (ids.length === 0 || tokensDApercu.has(point.conflitDeRole)) continue;
@@ -252,12 +256,13 @@ function diagnosticsDuProprietaire(
   proprietaire: ProprietaireDePertes,
   contrat: Contract,
   tokensDApercu: ReadonlySet<string>,
+  apercusEnDur: ReadonlySet<string>,
 ): ContractDiagnostic[] {
   const { cle } = proprietaire;
   const base = cle === undefined ? '' : `pieces.${cle}.`;
   const variants: ContractVariant[] = cle === undefined ? contrat.variants : contrat.pieces?.[cle]?.variants ?? [];
   const diagnostics: ContractDiagnostic[] = [];
-  for (const entree of rangerLesConstats(releverLesConstats(proprietaire, tokensDApercu))) {
+  for (const entree of rangerLesConstats(releverLesConstats(proprietaire, tokensDApercu, apercusEnDur))) {
     if (!estUneClasse(entree)) {
       const propre = entree.contractPath ? `${base}${entree.contractPath}` : cle === undefined ? undefined : `pieces.${cle}`;
       diagnostics.push(entree.code === NOTE
@@ -479,10 +484,10 @@ function pertesDesCouleursDOmbre(contrat: Contract, proprietaires: readonly Prop
  * des sélections. `partiel` dit que `meta.coverage.portable` vaut `partial` : une perte au moins, une note d'export ne compte pas.
  */
 export function pertesDuContrat(entrees: EntreesDesPertes): { diagnostics: ContractDiagnostic[]; partiel: boolean } {
-  const { contrat, proprietaires, tokensDApercu } = entrees;
+  const { contrat, proprietaires, tokensDApercu, apercusEnDur } = entrees;
   const diagnostics: ContractDiagnostic[] = [];
   for (const proprietaire of proprietaires) {
-    diagnostics.push(...diagnosticsDuProprietaire(proprietaire, contrat, tokensDApercu.get(proprietaire.cle ?? '') ?? new Set()));
+    diagnostics.push(...diagnosticsDuProprietaire(proprietaire, contrat, tokensDApercu.get(proprietaire.cle ?? '') ?? new Set(), apercusEnDur));
   }
   diagnostics.push(...pertesDesCouleursDOmbre(contrat, proprietaires));
   diagnostics.push(...pertesDesRenvois(contrat, proprietaires));

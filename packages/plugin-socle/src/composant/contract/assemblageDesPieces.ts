@@ -329,10 +329,10 @@ export async function assemblerEn15(
   }
 
   // Une couleur d'aperçu ne se publie nulle part : les clés se décident sur les feuilles jugées (D2, §2.7).
-  const { feuilles: feuillesJugees, couleurs: couleursJugees } = jugerLesCouleursDesPieces(hote, options);
+  const { feuilles: feuillesJugees, couleurs: couleursJugees, apercusEnDur } = jugerLesCouleursDesPieces(hote, options);
   const tokensDApercu = new Map<string, Set<string>>();
-  for (const { piece, token, verdict } of couleursJugees) {
-    if (verdict === 'apercu') tokensDApercu.set(piece, (tokensDApercu.get(piece) ?? new Set()).add(token));
+  for (const { piece, token, verdict, enDur } of couleursJugees) {
+    if (verdict === 'apercu' && !enDur) tokensDApercu.set(piece, (tokensDApercu.get(piece) ?? new Set()).add(token));
   }
   const proprietaires: Proprietaire[] = [];
   for (const analyse of analyses) {
@@ -425,7 +425,7 @@ export async function assemblerEn15(
   } as Contract, CATALOGUES_DE_VUES));
   // Les pertes se décident sur le contrat assemblé : le regroupement lit ses vues, et les pertes d'état attendent le verdict du kit.
   const sources: ProprietaireDePertes[] = proprietaires.map(({ cle, analyse, conflitsDeRole }) => ({ ...(cle === undefined ? {} : { cle }), analyse, conflitsDeRole }));
-  const { diagnostics, partiel } = pertesDuContrat({ contrat, proprietaires: sources, tokensDApercu });
+  const { diagnostics, partiel } = pertesDuContrat({ contrat, proprietaires: sources, tokensDApercu, apercusEnDur });
   if (diagnostics.length > 0) contrat.meta.diagnostics = diagnostics;
   contrat.meta.coverage = { portable: partiel ? 'partial' : 'complete' };
   return contrat;

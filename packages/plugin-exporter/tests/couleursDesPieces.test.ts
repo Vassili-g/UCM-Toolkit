@@ -18,6 +18,8 @@ import { jugerLesCouleursDesPieces } from 'ucm-plugin-socle/src/composant/contra
 import type { Verdict } from 'ucm-plugin-socle/src/composant/contract/jugementDesCouleurs';
 import { dessinerLaboratoire, type DessinLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
 import type { DocumentGenere } from '../../plugin-socle/tests/generateur/types';
+import { enDur, repeindre } from '../../plugin-socle/tests/generateur/enDur';
+import { peinturesLibresDe } from '../../plugin-socle/tests/generateur/verite';
 import { assemblerLeDocument } from './aides/documentDuBanc';
 
 const GRIS = '{primitives.grey.300}';
@@ -185,4 +187,39 @@ test('la publication relue après l’assemblage et son jugement est identique �
       assert.equal('pieces' in contrat, true, dessin);
     }
   }
+});
+
+// ---- Une peinture en dur ne se publie jamais (Q1 de P41) -----------------------------------------------------------------------
+
+const BLEU = (r: number) => ({ type: 'SOLID', visible: true, opacity: 1, color: { r, g: 0.5, b: 0.5 } });
+
+test('un fond en dur remplacé par chaque occurrence reste absent des feuilles et des diagnostics', async () => {
+  const doc = enDur(dessinerLaboratoire('apercus-remplaces'), 'fills', [BLEU(0.5)], ['halo-0', 'halo-1', 'halo-2']);
+  repeindre(doc, 'pose', 'fills', [BLEU(0.1)]);
+  repeindre(doc, 'pose-bis', 'fills', [BLEU(0.2)], 'halo-1');
+  const { contrat15, interne } = await assemblerLeDocument(doc, DOSSIER);
+  estValide(contrat15, 'apercus-remplaces en dur');
+  const jugees = jugerLesCouleursDesPieces(interne, DOSSIER).couleurs.filter(({ enDur: libre }) => libre);
+  assert.deepEqual(jugees.map(({ verdict }) => verdict), ['apercu', 'apercu', 'apercu']);
+  assert.deepEqual(contrat15.meta.diagnostics.filter(({ message }: { message: string }) => /sans variable|fill|couleur/i.test(message)), [], 'aucun diagnostic de couleur non transmise');
+});
+
+test('un fond en dur que l’hôte ne remplace pas n’entre pas dans le contrat : le jugement le signale à Architect seul', async () => {
+  const doc = enDur(dessinerLaboratoire('apercu-sans-instance'), 'fills', [BLEU(0.5)]);
+  repeindre(doc, 'pose', 'fills', [BLEU(0.1)]);
+  repeindre(doc, 'pose-bis', 'fills', [BLEU(0.2)]);
+  const { contrat15, interne } = await assemblerLeDocument(doc, DOSSIER);
+  estValide(contrat15, 'apercu-sans-instance en dur');
+  assert.deepEqual(jugerLesCouleursDesPieces(interne, DOSSIER).couleurs.filter(({ enDur: libre }) => libre).map(({ variant, verdict }) => [variant, verdict]).sort(), [['cellule-0', 'apercu'], ['cellule-1', 'anomalie']]);
+  assert.equal(dansLEntree(contrat15).some((reference) => reference.includes('libre')), false);
+  assert.ok(contrat15.meta.diagnostics.some(({ message }: { message: string }) => /relié à aucune variable/.test(message)), 'la couleur non transmise de la variante en anomalie garde son diagnostic');
+});
+
+test('l’oracle du banc voit chaque peinture libre, et le jugement en rend une par emplacement', async () => {
+  const doc = enDur(dessinerLaboratoire('apercu-sans-instance'), 'fills', [BLEU(0.5), BLEU(0.3)]);
+  const { interne } = await assemblerLeDocument(doc, DOSSIER);
+  const attendues = ['cellule-0', 'cellule-1'].flatMap((variant) => peinturesLibresDe(doc, variant).filter(({ identite }) => identite.startsWith('Halo')).map(({ champ, indice }) => `${variant}|${champ}|${indice}`));
+  assert.deepEqual(attendues, ['cellule-0|fills|0', 'cellule-0|fills|1', 'cellule-1|fills|0', 'cellule-1|fills|1']);
+  const jugees = jugerLesCouleursDesPieces(interne, DOSSIER).couleurs.filter(({ enDur: libre }) => libre);
+  assert.deepEqual(jugees.map(({ variant, champ, indice }) => `${variant}|${champ}|${indice}`).sort(), attendues);
 });

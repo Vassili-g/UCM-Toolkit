@@ -19,7 +19,7 @@ export function anomaliesDesPieces(interne: Pick<ResultatInterne, 'pourLaPublica
   if (!interne.pourLaPublication?.pieces?.size) return [];
   return jugerLesCouleursDesPieces(interne as ResultatInterne, { dossierDesComposants: DOSSIER_DES_COMPOSANTS_UCM }).couleurs
     .filter(({ verdict }) => verdict === 'anomalie')
-    .map(({ variant, noeuds, champ, token, verdict }) => ({ variant, noeuds, champ, token, verdict }));
+    .map(({ variant, noeuds, champ, token, verdict, enDur, indice }) => ({ variant, noeuds, champ, token, verdict, ...(enDur ? { enDur, indice } : {}) }));
 }
 
 /** Les constats C87 d'une analyse : aucun dans un fichier qui ne suit pas l'architecture UCM. */

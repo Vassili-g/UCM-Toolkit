@@ -8,6 +8,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { dessinerLaboratoire, type DessinLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
+import { enDur, repeindre } from '../../plugin-socle/tests/generateur/enDur';
 import type { DocumentGenere } from '../../plugin-socle/tests/generateur/types';
 import type { Constat } from '../src/messages/commun';
 import { anomaliesDesPieces, constatsDesPieces } from '../src/couleursDesPieces';
@@ -68,6 +69,28 @@ test('F17 : un fichier qui ne suit pas l’architecture UCM n’a aucun C87, et 
   assert.deepEqual(constatsDesPieces(releve, anomalies, false), []);
   assert.deepEqual(constatsDesPieces(releve, undefined, true), []);
   assert.deepEqual(anomaliesDesPieces({ pourLaPublication: undefined } as never), []);
+});
+
+const GRIS_EN_DUR = { type: 'SOLID', visible: true, opacity: 1, color: { r: 0.5, g: 0.5, b: 0.5 } };
+
+test('P41 2.3 : un fond en dur que l’occurrence laisse visible reçoit C87, sans liaison (preuve du trou)', async () => {
+  const doc = enDur(tokensDeLHote(dessinerLaboratoire('apercu-poses-separees')), 'fills', [GRIS_EN_DUR], ['halo-1']);
+  const resultat = await analyserDocument(doc);
+  assert.equal(resultat.statut, 'complete');
+  const constats = (resultat.constats as ConstatDeTest[]).filter(({ code, layers }) => code === 'C87' && layers.includes('halo-1'));
+  assert.equal(constats.length, 1, 'le fond en dur non remplacé doit recevoir C87');
+  assert.equal(constats[0].faits.origine, 'en-dur');
+  assert.equal(constats[0].faits.champ, 'fills');
+  assert.equal(constats[0].faits.indice, 0);
+});
+
+test('P41 2.3 : le même fond en dur, repeint par chaque occurrence, ne reçoit aucun constat', async () => {
+  const doc = enDur(tokensDeLHote(dessinerLaboratoire('apercus-remplaces')), 'fills', [GRIS_EN_DUR], ['halo-0', 'halo-1', 'halo-2']);
+  repeindre(doc, 'pose', 'fills', [{ ...GRIS_EN_DUR, color: { r: 0.1, g: 0.5, b: 0.5 } }]);
+  repeindre(doc, 'pose-bis', 'fills', [{ ...GRIS_EN_DUR, color: { r: 0.2, g: 0.5, b: 0.5 } }], 'halo-1');
+  const resultat = await analyserDocument(doc);
+  assert.equal(resultat.statut, 'complete');
+  assert.deepEqual((resultat.constats as ConstatDeTest[]).filter(({ code }) => code === 'C87'), []);
 });
 
 const contexte: ContexteDAFaire = { composant: 'Lanternon', variants: [{ id: 'hote-0', nom: 'State=Default' }], layers: new Map() };

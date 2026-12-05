@@ -21,7 +21,7 @@ for (const cible of ['aucune', 'propre-piece', 'autre-jeu'] as const) {
         cle: Object.entries((contrat as Contract).pieces ?? {}).find(([, entree]) => entree.nodeId === analyse.pourLaPublication.componentSet.id)![0],
         analyse, conflitsDeRole: [],
       }))];
-      const resultat = pertesDuContrat({ contrat, proprietaires, tokensDApercu: new Map() });
+      const resultat = pertesDuContrat({ contrat, proprietaires, tokensDApercu: new Map(), apercusEnDur: new Set() });
       const reactions = resultat.diagnostics.filter((d) => d.figma?.property === 'reactions');
       // Une seule perte, au renvoi imbriqué : le renvoi parent ne relève pas la racine d'une pièce qu'il pose (défaut H1 de 10.4h).
       assert.deepEqual(reactions.map((d) => d.contractPath), cible === 'aucune' ? [] : ['variants[0].pieces[0].pieces[0]']);

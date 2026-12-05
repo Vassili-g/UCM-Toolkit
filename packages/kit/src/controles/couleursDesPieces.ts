@@ -16,7 +16,7 @@
 import { joinTokenPath } from '../format/chemins-de-tokens.js';
 import type { COLLECTIONS } from '../referentiel/architecture.js';
 import type { Constat } from './constat.js';
-import { estUnTokenDuComposantHote } from './nommage.js';
+import { estUnePieceInterne, estUnTokenDuComposantHote } from './nommage.js';
 import type { LayerLu, LiaisonLue, ReleveDeComposant } from './releve.js';
 
 /** Le dossier des composants d'un fichier qui suit l'architecture UCM : la collection `components`. */
@@ -64,6 +64,10 @@ export interface CouleurDePieceJugee {
   /** Nom nu du token, sans accolades. */
   readonly token: string;
   readonly verdict: VerdictDeCouleur;
+  /** Une peinture libre du maître (un SOLID visible sans variable) : `token` est alors la signature de sa couleur, que le constat ne publie pas. */
+  readonly enDur?: true;
+  /** Rang de la peinture libre dans `fills` ou `strokes` du calque. Présent avec `enDur`. */
+  readonly indice?: number;
 }
 
 /** Vrai quand le chemin du token est dans le dossier des composants (`components.autre.color.fond`). */
@@ -82,9 +86,15 @@ function origineDe(liaison: LiaisonLue, token: string, dossier: string): 'style'
  * Les constats C87 d'une pièce : un par variante, calque, champ et indice dont la couleur est jugée en anomalie. Le calque se retrouve
  * par son identifiant dans le maître relevé de la pièce, l'indice par la liaison dont le token est celui du verdict. Un calque ou une
  * liaison que le relevé n'a pas lus ne fabrique aucun constat. Sans dossier désigné, aucun constat : seul le remplacement compte (F17).
+ *
+ * Une peinture libre (`enDur`) n'a pas de liaison : le jugement donne son indice, et le constat d'origine `en-dur` se pose sur le calque
+ * à condition que le relevé n'y lise aucune liaison au même champ et au même indice (le relevé et le jugement divergeraient).
+ *
+ * Une pièce interne analysée seule (D22) n'a pas de propriétaire de tokens : ses sous-pièces se jugeraient sur le nom de la pièce, qui
+ * n'est pas celui du composant dont elles prennent les tokens. Aucun constat tant qu'Architect ne connaît pas l'hôte (P41, lot 2.2).
  */
 export function constatsDesCouleursDesPieces(releve: ReleveDeComposant, couleurs: readonly CouleurDePieceJugee[], dossier: string | undefined): Constat[] {
-  if (dossier === undefined) return [];
+  if (dossier === undefined || estUnePieceInterne(releve)) return [];
   const constats = new Map<string, Constat>();
   for (const couleur of couleurs) {
     if (couleur.verdict !== 'anomalie') continue;
@@ -95,6 +105,17 @@ export function constatsDesCouleursDesPieces(releve: ReleveDeComposant, couleurs
     for (const noeud of couleur.noeuds) {
       const layer = layers.get(noeud);
       if (!layer) continue;
+      if (couleur.enDur) {
+        if (couleur.indice === undefined || layer.liaisons.some(({ champ, indice, surcharge }) => !surcharge && champ === couleur.champ && indice === couleur.indice)) continue;
+        const identifiant = `C87:${variante.id}:${layer.id}:${couleur.champ}:${couleur.indice}`;
+        if (!constats.has(identifiant)) {
+          constats.set(identifiant, {
+            id: identifiant, code: 'C87', type: 'corriger', famille: 'liaisons', variants: [], layers: [layer.id],
+            faits: { piece: piece.nom, hote: releve.jeu.nom, variante: variante.nom, calque: layer.nom, champ: couleur.champ, indice: couleur.indice, origine: 'en-dur' },
+          });
+        }
+        continue;
+      }
       for (const liaison of layer.liaisons) {
         if (liaison.surcharge || liaison.champ !== couleur.champ || liaison.illisible || liaison.indice === undefined) continue;
         if (joinTokenPath(liaison.variable.collection, liaison.variable.nom) !== couleur.token) continue;
