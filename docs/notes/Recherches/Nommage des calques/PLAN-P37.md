@@ -46,7 +46,7 @@ Ce plan suit la piste P37 de `docs/notes/Recherches/Evolutions globales/pistes.j
 - [x] 3.2 Lot 3b, écriture des renommages. Agent : `implementeur-exigeant` (écriture dans le document, plusieurs cibles par lot). Dépend de : 3.1. (e580f220)
   - Objectif : `packages/plugin-architect/src/ecriture/` écrit `node.name` sur le calque local de chaque cible cochée, jamais dans une instance ni dans un maître distant. Il relit les données de chaque cible avant d'écrire, et pose un seul point d'annulation par lot, comme les écritures sur le composant. `packages/plugin-architect/SPEC.md` ajoute la ligne « Nom d'un calque du composant analysé » à sa table des écritures, défaite par Ctrl+Z.
   - Tests : (1) Appliquer rejoué jusqu'à `src/ecriture` renomme les trois calques cochés et laisse les autres ; (2) un maître distant est refusé et le constat le dit ; (3) une cible dont la propriété a changé depuis l'analyse n'est pas renommée ; (4) le moteur du socle exporte le composant avant et après, et seule la clé du calque renommé change, et l'icône d'une règle `@icons` reste trouvée.
-- [ ] 3.3 Lot 3c, renommage par la Préparation. Agent : `implementeur-exigeant`. Dépend de : 3.2.
+- [x] 3.3 Lot 3c, renommage par la Préparation. Agent : `implementeur-exigeant`. Dépend de : 3.2. (b8b18b2d)
   - Objectif : la réponse à une question `nom:…` de la Préparation renomme le calque dans le fichier des composants avant de ranger la préparation. Le nom choisi reste relié aux identifiants visés.
   - Tests : (1) le parcours Préparer, Ranger, Créer, Lier, puis une nouvelle analyse, où le calque porte le nom choisi, et `tokenVautPourLeLayer` garde le candidat de C25 ; (2) la preuve de `_local/p37/codex/preuves.ts` devient un test du kit qui passe.
 
