@@ -39,7 +39,7 @@ const catalogue: CatalogueDeReference = {
 };
 
 const neuve: VariableDEcriture = { id: 'VariableID:k-outline/9:9', key: 'k-outline', name: 'Stroke/outline-weight', remote: true };
-const ancienne: VariableDEcriture = { id: 'VariableID:cle-vieux-contour/1:3', key: 'cle-vieux-contour', name: 'Stroke/Outline', remote: true };
+const ancienne: VariableDEcriture = { id: 'VariableID:cle-vieux-contour/1:3', key: 'cle-VariableID:cle-vieux-contour/1:3', name: 'Stroke/Outline', remote: true };
 
 test('Appliquer relie les quatre côtés du contour à stroke/outline-weight', async () => {
   const releve = await releveDePastille({});

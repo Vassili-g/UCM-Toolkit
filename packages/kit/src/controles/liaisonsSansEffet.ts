@@ -63,6 +63,15 @@ export function liaisonSansEffet(releve: Pick<ReleveDeComposant, 'lecture'>, lay
   return champSansEffet(layer, liaison.champ, lecturesDesPeintures(releve.lecture.manquees, layer.id));
 }
 
+/**
+ * Vrai quand C93 retire cette liaison : la garde que lisent les autres contrôles qui proposeraient une correction du même champ. Une
+ * liaison à retirer ne sert pas de modèle à la propagation (C81, C24) et ne reçoit pas la correction de mapping (C15, C16, C17, C19) :
+ * deux corrections contraires sur un même champ, ou la copie d'un reste de duplication sur tout le jeu.
+ */
+export function liaisonARetirer(releve: ReleveDeComposant, layer: LayerLu, liaison: LiaisonLue): boolean {
+  return !estUnePieceInterne(releve) && liaison.variable.cle !== '' && liaisonSansEffet(releve, layer, liaison);
+}
+
 const REGLE = 'Une épaisseur de contour ou un rayon sans contour, remplissage, effet ni découpe visibles ne dessine rien : la liaison se retire, et un rayon revient à 0.';
 
 /** Les constats C93 d'un relevé : un par liaison sans effet, avec la correction `delier`. Cède après chaque liaison lue. */
@@ -73,7 +82,7 @@ export function* constatsDesLiaisonsSansEffetParEtapes(releve: ReleveDeComposant
     for (const layer of variant.layers) {
       for (const liaison of layer.liaisons) {
         yield;
-        if (liaison.variable.cle === '' || !liaisonSansEffet(releve, layer, liaison)) continue;
+        if (!liaisonARetirer(releve, layer, liaison)) continue;
         const rayon = familleDeChampSansEffet(liaison.champ) === 'rayon';
         const constat = constatDuComposant('C93', 'liaisons', 'corriger', `${variant.id}:${layer.id}:${liaison.champ}`, {
           calque: layer.nom, champ: liaison.champ, variable: liaison.variable.nom, nature: rayon ? 'rayon' : 'epaisseur',

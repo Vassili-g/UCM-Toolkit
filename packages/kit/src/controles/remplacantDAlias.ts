@@ -16,11 +16,11 @@
 import { ciblesAdmises, REGISTRE_PROPRIETES_COMPOSANT } from '../referentiel/architecture.js';
 import type { SegmentReconnu } from '../referentiel/grammaire.js';
 import { formeReconnue, termeReconnu } from '../referentiel/reconnaissance.js';
-import { candidatDeLongueur, classerLesCandidats, indexDeLongueurs } from './candidatsDeLongueur.js';
+import { candidatDeLongueur, classerLesCandidats, familleLueEnEntier, indexDeLongueurs } from './candidatsDeLongueur.js';
 import { cheminDansLaCollection, collectionParCle, variableDuCatalogue, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
 import type { Constat } from './constat.js';
 import { familleDeLaProprieteDeToken, TAILLES_LIBRES, type FamilleDeLayout } from './corrections.js';
-import { estUneTailleDuComposant } from './nommage.js';
+import { estUneTailleDuComposant, tokensDuComposant } from './nommage.js';
 import type { ReleveDeComposant } from './releve.js';
 
 /** La propriété du token : celle que la lecture du kit lui donne, sinon son dernier segment. */
@@ -75,8 +75,8 @@ export function remplacantDeLAlias(
 
 /**
  * La valeur en pixels de la primitive que vise `token`, quand `token` est un `width` ou un `height` de `components` et qu'aucun cran de `sizing` ne porte
- * cette valeur : une taille propre au composant, que le token écrit en dur au lieu de viser la primitive. Une échelle de `sizing` vide ou illisible ne
- * prouve rien : `undefined`.
+ * cette valeur : une taille propre au composant, que le token écrit en dur au lieu de viser la primitive. Une échelle de `sizing` vide, partiellement chargée
+ * ou dont un cran ne se résout pas ne prouve rien : `undefined` (`familleLueEnEntier`).
  */
 export function valeurHorsEchelle(catalogue: CatalogueDeReference, token: VariableDuCatalogue, cible: VariableDuCatalogue, lecture?: readonly SegmentReconnu[]): number | undefined {
   if (token.type !== 'FLOAT' || cible.type !== 'FLOAT' || collectionParCle(catalogue, token.collection)?.role !== 'components') return undefined;
@@ -84,7 +84,7 @@ export function valeurHorsEchelle(catalogue: CatalogueDeReference, token: Variab
   if (!dimensionDuToken(token.nom, lecture).libre) return undefined;
   const valeur = candidatDeLongueur(catalogue, cible).exacte;
   const echelle = indexDeLongueurs(catalogue).get('sizing') ?? [];
-  if (valeur === undefined || echelle.length === 0) return undefined;
+  if (valeur === undefined || echelle.length === 0 || !familleLueEnEntier(catalogue, 'sizing')) return undefined;
   return classerLesCandidats(echelle, valeur).exacts.length === 0 ? valeur : undefined;
 }
 
@@ -100,6 +100,8 @@ const estUneDimensionDeComposant = (nom: string): boolean =>
 export function clesDesVariablesDeLayoutDesAliasDeComposant(releve: ReleveDeComposant, catalogue: CatalogueDeReference): string[] {
   const familles = new Set<string>();
   const vus = new Set<string>();
+  // La famille d'un cran personnalisé (`Jauge/Size/Compact`) ne se lit que dans la lecture du composant : `dimensionDuToken` reste la seule source.
+  const lectures = new Map(tokensDuComposant(releve, catalogue).map((token) => [token.variable.cle, token.lecture]));
   for (const variant of releve.variants) {
     for (const layer of variant.layers) {
       for (const liaison of layer.liaisons) {
@@ -107,7 +109,7 @@ export function clesDesVariablesDeLayoutDesAliasDeComposant(releve: ReleveDeComp
         vus.add(liaison.variable.cle);
         const variable = variableDuCatalogue(catalogue, liaison.variable.cle);
         if (variable === 'absente' || variable.type !== 'FLOAT' || collectionParCle(catalogue, variable.collection)?.role !== 'components') continue;
-        const { famille } = dimensionDuToken(variable.nom);
+        const { famille } = dimensionDuToken(variable.nom, lectures.get(variable.cle));
         if (famille !== undefined) familles.add(famille);
       }
     }

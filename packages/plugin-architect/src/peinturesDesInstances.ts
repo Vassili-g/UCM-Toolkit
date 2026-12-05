@@ -6,8 +6,11 @@
  * emplacements changés ; `constatsDesCouleursDInstance` les juge. Aucune règle de comparaison ne vit ici.
  *
  * Pour une icône certaine (P38, case 3.1), `garderInchangees` garde aussi les emplacements que `etatDeLaPeintureDInstance` dit inchangés, marqués
- * `inchangee: true` : C92 juge une icône qui garde la couleur de son maître. Pour une pièce posée (P41, décision 8), `iconesImbriquees` garde
+ * `inchangee: true` : C92 juge une icône qui garde la couleur de son maître. Pour une pièce posée (P41, décision 8), `imbriques` garde
  * l'emplacement inchangé de chaque tracé qui descend d'une icône de la pièce, et d'eux seuls : C87 juge les autres couleurs de la pièce.
+ * Chaque emplacement d'un tel tracé, changé ou non, porte le nom du composant de l'icône (`icone`) : après un échange de glyphe, C92 reconnaît
+ * ainsi le token de l'icône sur la peinture changée comme sur l'inchangée. Une dépendance qui n'est pas une icône (Badge, Avatar) possède ses
+ * couleurs : sous elle, les peintures inchangées ne se gardent plus, même au fond d'une icône ; les peintures changées restent lues.
  * Les budgets comptent les mêmes paires avec ou sans option.
  *
  * Une lecture refusée, des enfants en nombre différent ou un budget épuisé laissent l'emplacement inconnu : aucun constat.
@@ -45,11 +48,14 @@ export const PAIRES_PAR_RELEVE = 10_000;
 
 const CHAMPS = ['fills', 'strokes'] as const;
 
+/** Ce qu'une instance posée sous la pièce est pour C92 : une icône (le nom de son composant), une dépendance qui garde ses couleurs, ou ni l'une ni l'autre. */
+export type ImbriqueDeLaPiece = { readonly icone: string } | 'frontiere' | null;
+
 export interface OptionsDesPeintures {
   /** Garde l'emplacement inchangé de tout calque de l'instance : celle-ci est elle-même une icône. */
   readonly garderInchangees?: boolean;
-  /** Vrai quand cette instance, posée sous la pièce, est une icône : ses tracés gardent leur emplacement inchangé. Appelée une fois par instance. */
-  readonly iconesImbriquees?: (instance: NoeudLu) => Promise<boolean>;
+  /** Classe une instance posée sous la pièce : les tracés d'une icône gardent leur emplacement inchangé. Appelée une fois par instance. */
+  readonly imbriques?: (instance: NoeudLu) => Promise<ImbriqueDeLaPiece>;
 }
 
 /**
@@ -73,7 +79,7 @@ export async function peinturesDeLInstance(
   };
   // Le parcours lit les enfants d'un calque avant de rendre les siens : le parent d'un calque est connu quand le calque se compare.
   const parentDe = new Map<string, string>();
-  const dansUneIcone = new Map<string, boolean>();
+  const dansUneIcone = new Map<string, { readonly icone: string | null; readonly frontiere: boolean }>();
   const lecteurs: LecteursDeCorrespondance<NoeudLu> = {
     enfants: (noeud) => {
       const enfants = lecteur.enfants(noeud, manquees);
@@ -99,9 +105,17 @@ export async function peinturesDeLInstance(
     comparees += 1;
     lecteur.pairesRestantes -= 1;
     const parent = parentDe.get(noeud.id);
-    const sousUneIcone = parent !== undefined && dansUneIcone.get(parent) === true;
-    dansUneIcone.set(noeud.id, sousUneIcone || (options.iconesImbriquees !== undefined && noeud.type === 'INSTANCE' && noeud.id !== instance.id && await options.iconesImbriquees(noeud)));
-    const garder = options.garderInchangees === true || (sousUneIcone && estUnTraceDeLIcone(noeud, true));
+    const dessus = parent === undefined ? undefined : dansUneIcone.get(parent);
+    let situation = { icone: dessus?.icone ?? null, frontiere: dessus?.frontiere ?? false };
+    // Une dépendance qui possède ses couleurs ferme la recherche : les icônes qu'elle contient sont les siennes. Une icône déjà reconnue au-dessus reste la plus proche.
+    if (options.imbriques !== undefined && noeud.type === 'INSTANCE' && noeud.id !== instance.id && situation.icone === null && !situation.frontiere) {
+      const classe = await options.imbriques(noeud);
+      situation = classe === 'frontiere' ? { icone: null, frontiere: true } : classe === null ? situation : { icone: classe.icone, frontiere: false };
+    }
+    dansUneIcone.set(noeud.id, situation);
+    const iconeDuTrace = dessus?.icone ?? null;
+    const trace = iconeDuTrace !== null && estUnTraceDeLIcone(noeud, true);
+    const garder = options.garderInchangees === true || trace;
     const posee = await lecteur.peinturesDuCalque(noeud, manquees);
     const attendue = posee ? await lecteur.peinturesDuCalque(contrepartie, manquees) : null;
     if (!posee || !attendue) continue;
@@ -113,6 +127,7 @@ export async function peinturesDeLInstance(
         emplacements.push({
           calque: { id: noeud.id, nom: lecteur.lire<string>(noeud, 'name'), type: noeud.type }, champ, indice: lue.peinture.indice, posee: lue, attendue: prevue,
           ...(etat === 'inchangee' ? { inchangee: true as const } : {}),
+          ...(trace && iconeDuTrace !== null ? { icone: iconeDuTrace } : {}),
         });
       }
     }

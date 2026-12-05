@@ -413,3 +413,41 @@ test('le token créé porte l’élément choisi et le calque renommé le porte 
   const autre = { lecture: [{ role: 'element', segment: 'badge' }], segments: [] } as unknown as TokenDuComposant;
   assert.equal(tokenVautPourLeLayer(autre, {}, { valeurs: {} }, renommage.apres.nom), false);
 });
+
+// Régressions de la passe de vérification du paquet A (tour 1) ; noms inventés.
+
+test('A-6 : choisir le candidat qui garde le nom du calque ne renomme pas le calque', () => {
+  const composant = alert({ nomDuFond: 'Fond' });
+  composant.variants[0].layers.push(layer('danger:z', 'Zone Gauche', 'FRAME', { parent: 'danger:f', peintures: fond() }));
+  const jetons = catalogue(...complet('soft'));
+  const ouvert = preparerLesTokens(composant, jetons, reponses);
+  assert.deepEqual(ouvert.questions.find(({ id }) => id === 'nom:Zone Gauche')?.candidats, [{ nom: 'zone-gauche' }], 'la question offre le nom du calque comme candidat');
+  const garde = preparerLesTokens(composant, jetons, { ...reponses, 'nom:Fond': 'fond', 'nom:Zone Gauche': 'zone-gauche' });
+  assert.deepEqual(garde.renommages, []);
+  assert.deepEqual(garde.nomsRefuses, []);
+  assert.deepEqual(garde.questions, [], 'garder le nom répond à la question');
+  const autre = preparerLesTokens(composant, jetons, { ...reponses, 'nom:Fond': 'carte', 'nom:Zone Gauche': 'zone-gauche' });
+  assert.deepEqual(autre.renommages?.map(({ cible, avant, apres }) => [cible.layers, avant, apres.nom]), [[['danger:f'], 'Fond', 'carte']]);
+});
+
+test('A-7 : un calque qu une règle @icons cite n est pas renommé par une réponse, qui est refusée', () => {
+  const composant = alert({ nomDuFond: 'Frame 12' });
+  const jetons = catalogue(...complet('soft'));
+  const citee = preparerLesTokens(composant, jetons, { ...reponses, 'nom:Frame 12': 'badge' }, { nomsDesIcones: ['Frame 12'] });
+  assert.deepEqual(citee.nomsRefuses, [{ question: 'nom:Frame 12', raison: 'regle-icone' }]);
+  assert.deepEqual(citee.renommages, []);
+  assert.deepEqual(citee.questions.map(({ id }) => id), ['nom:Frame 12'], 'la question reste ouverte');
+  const inconnues = preparerLesTokens(composant, jetons, { ...reponses, 'nom:Frame 12': 'badge' }, { nomsDesIcones: 'inconnus' });
+  assert.deepEqual(inconnues.nomsRefuses, [{ question: 'nom:Frame 12', raison: 'regles-inconnues' }]);
+  assert.deepEqual(inconnues.renommages, []);
+  const autre = preparerLesTokens(composant, jetons, { ...reponses, 'nom:Frame 12': 'badge' }, { nomsDesIcones: ['Icon'] });
+  assert.deepEqual(autre.nomsRefuses, []);
+  assert.equal(autre.renommages?.length, 1);
+});
+
+test('A-7 : un calque cité garde son nom quand la réponse ne change pas sa forme reconnue', () => {
+  const composant = alert({ nomDuFond: 'Fond' });
+  const plan = preparerLesTokens(composant, catalogue(...complet('soft')), { ...reponses, 'nom:Fond': 'fond' }, { nomsDesIcones: ['Fond'] });
+  assert.deepEqual(plan.nomsRefuses, []);
+  assert.deepEqual(plan.renommages, []);
+});

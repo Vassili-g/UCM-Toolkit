@@ -115,14 +115,14 @@ test('8.2 : une couleur liée à un style ou au token d’un autre composant dit
 
 const constatDIcone = (faits: Constat['faits']): Constat => ({
   id: 'C92:hote-0:icone-1:trace-1:fills:0', code: 'C92', type: 'corriger', famille: 'liaisons', variants: ['hote-0'], layers: ['icone-1'],
-  faits: { hote: 'Lanternon', variante: 'State=Default', instance: 'Icon', composant: 'Icon', calque: 'Vector', champ: 'fills', indice: 0, origine: 'autre-composant', token: 'components.icon.color.icon', ...faits },
+  faits: { hote: 'Lanternon', variante: 'State=Default', instance: 'Icon', composant: 'Icon', calque: 'Vector', surcharge: 'trace-1', champ: 'fills', indice: 0, origine: 'autre-composant', token: 'components.icon.color.icon', ...faits },
 });
 
 test('P38 3.2 : la carte de C92 dit que l’icône garde la couleur de son composant, puis demande un token de l’hôte', () => {
   const carte = carteDAFaire(constatDIcone({}), contexte);
   assert.equal(carte.phrase, 'Dans la variante « State=Default », l’icône « Icon » garde la couleur de son composant. Le remplissage du layer « Vector » est lié à `components.icon.color.icon`.');
   assert.equal(carte.statut, 'Reliez cette couleur à un token de « Lanternon »');
-  assert.deepEqual(carte.aSelectionner, ['icone-1']);
+  assert.deepEqual(carte.aSelectionner, ['trace-1'], 'Sélectionner vise le calque peint, non l’instance (P38, lot 3.2)');
 });
 
 test('P38 3.2 : une icône peinte à la main, ou posée dans un composant interne, garde la même forme de phrase', () => {
@@ -134,6 +134,7 @@ test('P38 3.2 : une icône peinte à la main, ou posée dans un composant intern
 test('P41 3.6 : les C92 sans correction ni question d’une même icône dans 90 variants font une carte, et un tracé sous une pièce le dit', () => {
   const constats = Array.from({ length: 90 }, (_, rang): Constat => ({
     ...constatDIcone({ instance: 'pose', variante: `State=S${rang}`, sousInstance: 1 }), id: `C92:v${rang}:pose:trace:fills:0`, variants: [`v${rang}`], layers: [`pose-${rang}`],
+    faits: { ...constatDIcone({ instance: 'pose', variante: `State=S${rang}`, sousInstance: 1 }).faits, surcharge: `trace-${rang}` },
   }));
   const autre: Constat = { ...constatDIcone({ instance: 'pose', calque: 'Autre tracé' }), id: 'C92:v0:pose:autre:fills:0' };
   const cartes = cartesDAFaire([...constats, autre], contexte);
@@ -156,7 +157,7 @@ test('P41 3.5 : C92 sous une pièce nomme son layer et le contour du tracé', ()
   const carte = carteDAFaire(constatDIcone({ sousInstance: 1, instance: 'Enveloppe', champ: 'strokes', token: '' }), contexte);
   assert.equal(carte.phrase, 'Dans la variante « State=Default », le layer « Enveloppe » contient une icône qui garde la couleur de son composant. Le contour du layer « Vector » a une couleur peinte à la main.');
   assert.equal(carte.statut, 'Reliez cette couleur à un token de « Lanternon »');
-  assert.deepEqual(carte.aSelectionner, ['icone-1']);
+  assert.deepEqual(carte.aSelectionner, ['trace-1']);
 });
 
 test('P41 3.5 : plusieurs tokens pour C92 posent la question de la couleur du tracé', () => {

@@ -63,11 +63,12 @@ export const GABARITS: Readonly<Record<NomDeFamille, Gabarit>> = {
     ...sous('releve.variants.*', 'id', 'valeurs'),
     ...COLLECTIONS, ...sous('catalogue.variables.*', 'cle', 'nom', 'collection'),
   ],
+  // `liaisonARetirer` (C93) lit les peintures, l'effet, la découpe, les lectures manquées et l'état illisible de chaque liaison.
   'controle-mapping': [
-    'releve.jeu.nom', ...PROPRIETES,
+    'releve.jeu.nom', ...sous('releve.lecture.manquees.*', 'layer', 'champ'), ...PROPRIETES,
     ...sous('releve.variants.*', 'id', 'valeurs'),
-    ...sous(LAYERS, 'id', 'nom', 'type', 'parent', 'sorte', 'instanceDe.nom', 'instanceDe.pilotee', 'instanceDe.dessin', 'instanceDe.visibilitePar', 'peintures.*.champ', 'peintures.*.visible', 'peintures.*.opacite', 'peintures.*.opacity'),
-    ...sous(LIAISONS_DU_LAYER, 'champ', 'indice', 'plage', 'provenance', 'surcharge', 'variable.cle', 'variable.nom'),
+    ...sous(LAYERS, 'id', 'nom', 'type', 'parent', 'sorte', 'instanceDe.nom', 'instanceDe.pilotee', 'instanceDe.dessin', 'instanceDe.visibilitePar', 'peintures.*.champ', 'peintures.*.visible', 'peintures.*.opacite', 'peintures.*.opacity', 'effetVisible', 'decoupe'),
+    ...sous(LIAISONS_DU_LAYER, 'champ', 'indice', 'plage', 'provenance', 'surcharge', 'illisible', 'variable.cle', 'variable.nom'),
     ...COLLECTIONS, 'catalogue.collections.*.etat', ...sous('catalogue.variables.*', 'cle', 'nom', 'collection', 'etat', 'scopes', ALIAS, OPACITE),
   ],
   'controle-couches': [
@@ -106,7 +107,7 @@ export const GABARITS: Readonly<Record<NomDeFamille, Gabarit>> = {
   ],
   'controle-typographie': [
     // Le contexte d'hôte : statut, hôte et dossier décident de C66 de couleur d'une pièce.
-    'releve.jeu.nom', 'hote.statut', 'hote.hote', 'hote.dossier', ...PROPRIETES, ...sous('releve.variants.*', 'id', 'nom', 'valeurs'),
+    'releve.jeu.nom', 'hote.statut', 'hote.hote', 'hote.dossier', ...sous('releve.lecture.manquees.*', 'layer', 'champ'), ...PROPRIETES, ...sous('releve.variants.*', 'id', 'nom', 'valeurs'),
     ...sous(LAYERS, 'id', 'nom', 'type', 'parent', 'visible', 'peintures.*.champ', 'peintures.*.visible', 'peintures.*.opacite', 'peintures.*.opacity', 'instanceDe.nom', 'instanceDe.distante', 'instanceDe.pilotee', 'instanceDe.valeurs', 'instanceDe.dessin', 'instanceDe.visibilitePar', 'texte.style', 'texte.stylesMixtes'),
     ...liaisons(['champ', 'illisible', 'provenance', 'variable.cle', 'variable.nom', 'variable.collection'], ['champ', 'illisible', 'provenance', 'variable.cle', 'variable.nom', 'variable.collection']),
     ...COLLECTIONS, ...sous('catalogue.variables.*', 'cle', 'nom', 'collection', 'type', 'etat'),

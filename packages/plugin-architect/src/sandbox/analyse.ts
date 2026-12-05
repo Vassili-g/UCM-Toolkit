@@ -45,6 +45,7 @@ import {
   calquesDuReleve, controlerCouchesParEtapes, controlerLAccessibiliteParEtapes, controlerLeContrasteDeLaPieceParEtapes, controlerLeNommageDesCalques, controlerLaStructureParEtapes, controlerLaTypographieParEtapes, controlerLeThemeParEtapes, controlerMappingParEtapes, controlerNommageParEtapes, controlerOublisParEtapes, estUnePieceInterne, sansLaCascadeDesVariants, clesDesCandidatsDeRepliDeLAncienneLibrary, clesDesTokensDeCouleurAttendus, clesDesVariablesDeLayoutDesAliasDeComposant, clesDesTokensDeTailleAttendus, proposerLesCorrectionsParEtapes, tokensDuComposant,
   type CatalogueDeReference, type Constat, type ContexteDHote, type Correction, type CouleurDePieceJugee, type OccurrenceDeContraste, type LiaisonLue, type LibrariesActives, type ReleveDeComposant,
 } from '@ucm-kit/core/controles';
+import type { NomsDesIcones } from '@ucm-kit/core/referentiel';
 import { lireLesLibraries, type LectureDesLibraries, type PortDeBibliotheque } from 'ucm-plugin-socle/src/bibliotheque';
 import { acquis, doitEtreRelue, type Couverture, type FaitDeRessource, type MaitreLu } from 'ucm-plugin-socle/src/composant/analyse/faits';
 import { porteeDesChangements, porteeDesChangementsDeStyle, relecturesObligatoires, type AnciensParents, type ChangementDeStyleRecu, type ChangementRecu } from 'ucm-plugin-socle/src/composant/analyse/couverture';
@@ -119,6 +120,11 @@ interface AnalyseCourante {
    * `maitres`, qu'une relecture des dépendances ne doit pas écraser (`suivreLesHotes`, P41 lot 3.3).
    */
   hotes: ReadonlySet<string>;
+  /**
+   * Vrai dès que la recherche d'hôtes d'une pièce a servi à l'analyse, même sans hôte trouvé : un composant ou une instance créés ensuite
+   * peuvent ajouter un hôte que ce suivi ne nomme pas (`jugerLesHotes`).
+   */
+  rechercheDHotes?: true;
   /** Les corrections des constats rendus, par identifiant : l'écriture n'écrit que celles-là. */
   corrections: ReadonlyMap<string, Correction>;
   /** Tous les constats de l'analyse, ignorés compris, par identifiant : Ignorer et les questions les retrouvent ici. */
@@ -126,6 +132,8 @@ interface AnalyseCourante {
   releve: ReleveDeComposant | null;
   /** Le catalogue de l'analyse : la propagation depuis un modèle y cherche les variables visées. */
   catalogue: CatalogueDeReference | null;
+  /** Les noms de calque que les règles `@icons` citent, ou `'inconnus'` quand elles n'ont pas été lues : la Préparation ne renomme aucun calque cité (`citeParUneRegleDIcone`). */
+  nomsDesIcones: NomsDesIcones;
   /** Vrai dès que le résultat final complet ou partiel a retenu ses corrections ; ni le provisoire, ni une fin annulée ou arrêtée n'y suffisent. */
   finalisee: boolean;
   perimee: boolean;
@@ -151,6 +159,11 @@ export type MoteurRetenu = Omit<ResultatInterne, 'pourLaPublication' | 'rules'> 
   rules: Omit<ExtractedRules, 'releve'> & { releve: RelevesDeSourceRetenu };
   /** Les couleurs des pièces jugées en anomalie (8.2) : le jugement lit `pourLaPublication`, que la session ne garde pas. Absent d'un double de test. */
   couleursDesPieces?: readonly CouleurDePieceJugee[];
+  /**
+   * Les verdicts d'aperçu des couleurs que les pièces de l'hôte tiennent de leurs icônes (D2) : chaque occurrence les repeint, et C92 n'a rien à
+   * en dire. Même source que le jugement d'une pièce analysée seule ; absent d'un double de test.
+   */
+  apercusDesPieces?: readonly CouleurDePieceJugee[];
   /**
    * Les noms des composants internes de l'hôte qui recevront un bloc de règles (`internesAPoser`, même définition que l'écriture) :
    * le calcul lit `pourLaPublication`. Absent d'un double de test. `moteur` n'entre dans aucune comparaison de
@@ -407,6 +420,9 @@ export function sessionDesAnalyses(): SessionDAnalyse<SortiesDeSession, Requetes
   return session;
 }
 
+/** Toutes les variantes : le filtre de `couleursDeLaPiece` quand le jugement de l'hôte se garde en entier, pour les pièces qu'il pose. */
+const TOUTES_LES_VARIANTES: ReadonlySet<string> = { has: () => true } as unknown as ReadonlySet<string>;
+
 /**
  * Le résultat du moteur sans `pourLaPublication` et sans les nœuds Figma que `rules.releve` porte. Les doubles de test
  * du moteur n'ont pas de `rules` : ils passent tels quels.
@@ -416,8 +432,9 @@ function sansPublication(interne: ResultatInterne): MoteurRetenu {
   if (!rules) return reste as MoteurRetenu;
   const { releve } = rules;
   const couleursDesPieces = anomaliesDesPieces(interne);
+  const apercusDesPieces = couleursDeLaPiece(interne, TOUTES_LES_VARIANTES).filter(({ verdict }) => verdict === 'apercu');
   const internes = internesAPoser(interne);
-  return { ...reste, ...(couleursDesPieces.length > 0 ? { couleursDesPieces } : {}), ...(internes ? { internesAPoser: internes } : {}), rules: { ...rules, releve: { conteneurDuComposant: releve.conteneurDuComposant, conteneurVierge: idDuNoeud(releve.conteneurVierge), maitreLocal: idDuNoeud(releve.maitreLocal), instanceSource: idDuNoeud(releve.instanceSource) } } };
+  return { ...reste, ...(couleursDesPieces.length > 0 ? { couleursDesPieces } : {}), ...(apercusDesPieces.length > 0 ? { apercusDesPieces } : {}), ...(internes ? { internesAPoser: internes } : {}), rules: { ...rules, releve: { conteneurDuComposant: releve.conteneurDuComposant, conteneurVierge: idDuNoeud(releve.conteneurVierge), maitreLocal: idDuNoeud(releve.maitreLocal), instanceSource: idDuNoeud(releve.instanceSource) } } };
 }
 
 export type RevisionDAnalyse = RevisionDeTravail<SortiesDeSession, RequetesDeSession>;
@@ -703,7 +720,7 @@ export function commencerUneAnalyse(sujet: string, noeuds: Iterable<string>, con
   const nonEcoutees = contexte.surveillerLeDocument(page) ?? [];
   const pages = new Set<string>();
   for (const candidate of [page, contexte.figma.currentPage]) if (typeof candidate?.id === 'string') pages.add(candidate.id);
-  courante = { identite, noeuds: tous, admis: admis ? new Set(admis) : tous, couverture: avecLesPagesNonEcoutees(couverture, nonEcoutees), curseur, parents, pages, maitres: new Set(), hotes: new Set(), corrections: new Map(), constats: new Map(), releve: null, catalogue: null, finalisee: false, perimee: false, silencieuse: false };
+  courante = { identite, noeuds: tous, admis: admis ? new Set(admis) : tous, couverture: avecLesPagesNonEcoutees(couverture, nonEcoutees), curseur, parents, pages, maitres: new Set(), hotes: new Set(), corrections: new Map(), constats: new Map(), releve: null, catalogue: null, nomsDesIcones: [], finalisee: false, perimee: false, silencieuse: false };
   return identite;
 }
 
@@ -760,10 +777,11 @@ const correctionsDuConstat = (constat: Constat): Array<readonly [string, Correct
  * une autre analyse courante les ignore. `tous` ajoute les constats écartés
  * (ignorés), `releve` sert à bâtir la correction qu'une réponse tire.
  */
-export function retenirLesCorrections(identite: IdentiteDAnalyse, constats: readonly Constat[], releve: ReleveDeComposant | null = null, tous: readonly Constat[] = constats, catalogue: CatalogueDeReference | null = null): void {
+export function retenirLesCorrections(identite: IdentiteDAnalyse, constats: readonly Constat[], releve: ReleveDeComposant | null = null, tous: readonly Constat[] = constats, catalogue: CatalogueDeReference | null = null, nomsDesIcones: NomsDesIcones = []): void {
   if (!courante || !memeIdentite(courante.identite, identite)) return;
   courante.finalisee = true;
   courante.catalogue = catalogue;
+  courante.nomsDesIcones = nomsDesIcones;
   courante.corrections = new Map(constats.flatMap(correctionsDuConstat));
   courante.constats = new Map(tous.map((constat) => [constat.id, constat] as const));
   courante.releve = releve;
@@ -772,6 +790,11 @@ export function retenirLesCorrections(identite: IdentiteDAnalyse, constats: read
 /** Le catalogue de l'analyse `identite`, `null` quand elle n'est plus la courante ou n'en a pas lu. */
 export function catalogueDeLAnalyse(identite: IdentiteDAnalyse): CatalogueDeReference | null {
   return courante && courante.finalisee && memeIdentite(courante.identite, identite) ? courante.catalogue : null;
+}
+
+/** Les noms de calque que les règles `@icons` de l'analyse `identite` citent, `'inconnus'` quand elles n'ont pas été lues ; `[]` quand cette identité n'est plus la courante. */
+export function nomsDesIconesDeLAnalyse(identite: IdentiteDAnalyse): NomsDesIcones {
+  return courante && courante.finalisee && memeIdentite(courante.identite, identite) ? courante.nomsDesIcones : [];
 }
 
 /**
@@ -945,10 +968,37 @@ function rejugerLeJournal(contexte: Contexte): void {
 function suivreLesHotes(identite: IdentiteDAnalyse, lues: { readonly noeuds: readonly string[]; readonly pages: ReadonlyArray<string | null> }, contexte: Contexte): void {
   if (!courante || !memeIdentite(courante.identite, identite)) return;
   courante.hotes = new Set(lues.noeuds);
+  courante.rechercheDHotes = true;
   courante.maitres = new Set([...courante.maitres, ...courante.hotes]);
   const nonEcoutees = [...new Set(lues.pages.map((page) => page ?? 'page-inconnue'))].filter((page) => !courante?.pages.has(page));
   if (nonEcoutees.length > 0) courante.couverture = avecLesPagesNonEcoutees(courante.couverture, nonEcoutees);
   rejugerLeJournal(contexte);
+}
+
+/** Les types dont la création ou le déplacement ne peut pas poser d'instance : une forme ou un texte ne contient rien. */
+const TYPES_SANS_INSTANCE: ReadonlySet<string> = new Set(['TEXT', 'RECTANGLE', 'ELLIPSE', 'VECTOR', 'LINE', 'STAR', 'POLYGON', 'SLICE']);
+
+/**
+ * Un nœud créé ou déplacé qui peut contenir une instance, ou en être une. Le type d'un nœud supprimé ou illisible reste inconnu, et inconnu
+ * compte comme un nœud qui peut contenir une instance.
+ */
+function peutPoserUneInstance(changement: ChangementRecu): boolean {
+  if (changement.type !== 'CREATE' && !(changement.type === 'PROPERTY_CHANGE' && changement.properties?.includes('parent'))) return false;
+  try {
+    const type = (changement.node as { readonly type?: unknown } | undefined)?.type;
+    return typeof type !== 'string' || !TYPES_SANS_INSTANCE.has(type);
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * La recherche d'hôtes de l'analyse courante est relancée à chaque demande, mais elle ne nomme pas une instance créée depuis : un composant
+ * ou une instance ajoutés peuvent poser la pièce dans un hôte qu'elle ne suit pas. L'analyse affichée se périme alors (P41, lot 3.3).
+ */
+function jugerLesHotes(changements: readonly ChangementRecu[], contexte: Contexte): void {
+  if (!courante || courante.perimee || !courante.rechercheDHotes) return;
+  if (changements.some(peutPoserUneInstance)) perimer('document', contexte);
 }
 
 /** Périme l'analyse courante pour un changement de style : elle ne sait pas quels styles elle a lus. */
@@ -967,6 +1017,7 @@ export function surChangementDuDocument(recus: Iterable<string | ChangementRecu>
   const changements = [...recus].map(enChangement);
   // La décision lit les parents d'avant ces changements : elle précède leur inscription.
   jugerLesNoeuds(changements, contexte, parentsVusParLeJournal());
+  jugerLesHotes(changements, contexte);
   journal?.enregistrer(changements.map((changement) => ({ nature: 'noeud', ...changement })));
   if (changementsEnAttente) changementsEnAttente.noeuds.push(...changements);
 }
@@ -1835,8 +1886,16 @@ async function jugerDepuisLHote(
  * Les constats de nom de calque (C89, C90, C91). Ils se jugent après la lecture des règles : une règle `@icons` qui cite un calque l'écarte des
  * propositions. Le catalogue ne se passe qu'en architecture UCM : sans lui, aucun nom d'élément n'est proposé.
  */
-function constatsDuNommageDesCalques(releve: ReleveDeComposant, catalogue: CatalogueDeReference, regles: ReleveDesRegles | null, architectureUcm: boolean): Constat[] {
-  return controlerLeNommageDesCalques(releve, { ...(architectureUcm ? { catalogue } : {}), nomsDesIcones: regles?.iconesCitees ?? [] });
+function constatsDuNommageDesCalques(releve: ReleveDeComposant, catalogue: CatalogueDeReference, nomsDesIcones: NomsDesIcones, architectureUcm: boolean): Constat[] {
+  return controlerLeNommageDesCalques(releve, { ...(architectureUcm ? { catalogue } : {}), nomsDesIcones });
+}
+
+/**
+ * Les noms que les règles `@icons` citent. Les règles sont inconnues quand le moteur est partiel (elles ne se lisent pas) ou que leur lecture
+ * a été refusée : tout calque qu'une règle pourrait viser reste alors sans proposition de nom, car le renommer ferait perdre l'icône à l'export.
+ */
+function nomsDesIconesCites(regles: ReleveDesRegles | null, couverture: MoteurRetenu['couverture'], lecturesRefusees: readonly string[]): NomsDesIcones {
+  return couverture.etat !== 'complete' || lecturesRefusees.includes('regles') ? 'inconnus' : regles?.iconesCitees ?? [];
 }
 
 /** Bornes du nombre d'étapes enchaînées entre deux lectures de l'horloge. */
@@ -2040,6 +2099,8 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
   let phaseCourante: PhaseDAnalyse = 'sujet';
   const phase = (nom: PhaseDAnalyse): void => { phaseCourante = nom; etape(nom); courant.progresser?.(nom); };
   const lecturesRefusees: string[] = [];
+  // Les noms des règles `@icons` : posés avec les règles, retenus avec les corrections pour la Préparation.
+  let nomsDesIcones: NomsDesIcones = [];
   // La recherche d'hôtes d'une pièce interne (P41, lot 3.2) : posée avant les contrôles, dite dans chaque message de résultat.
   let hotes: HotesRetenus | null = null;
   const lancerLaRechercheDHotes = async (sujetAnalyse: SujetAAnalyser, architectureUcm: boolean, contexteDeLAnalyse: Contexte, jetonDeLAnalyse: JetonDAnnulation): Promise<HotesRetenus | null> => {
@@ -2099,7 +2160,7 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
       compter('tokensDuComposant', nombre);
       return nombre === 0;
     };
-    if (statut === 'complete' || statut === 'partielle') mesurerLeCalcul(() => retenirLesCorrections(identite as IdentiteDAnalyse, constats, releve, tous, catalogueLu), 'projection');
+    if (statut === 'complete' || statut === 'partielle') mesurerLeCalcul(() => retenirLesCorrections(identite as IdentiteDAnalyse, constats, releve, tous, catalogueLu, nomsDesIcones), 'projection');
     const sortie = mesurerLeCalcul(() => ({
       constats: tous,
       lecture: releve?.lecture ?? null,
@@ -2296,7 +2357,7 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
     if (declarationIncertaine) lecturesRefusees.push('declaration');
     const architectureUcm = declaration === 'ucm' || declarationIncertaine;
     actuelles.set('architectureUcm', architectureUcm);
-    // Une lecture des règles qui lève ne coûte que C43 et C45 : le reste de l'analyse reste vrai.
+    // Une lecture des règles qui lève ne coûte que C43, C45 et les noms que C89 à C91 proposent (`nomsDesIconesCites`) : le reste de l'analyse reste vrai.
     const lireLesReglesDe: RelireLesRegles = (surface) => attendrePourLaMesure(async () => {
       if (!lecteurs.regles) return { regles: null, refusee: false };
       try {
@@ -2414,6 +2475,7 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
     actuelles.set('contrasteDeLaPiece', contrasteJuge);
     const contexteDHote = hotes?.contexte;
     const modeles = reglesLues;
+    nomsDesIcones = nomsDesIconesCites(reglesLues, moteur.couverture, lecturesRefusees);
     retenir(() => retenirLesModeles(modeles));
     const tous = await requete('corrections', async () => {
       etape('controle-fusion');
@@ -2428,11 +2490,11 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
       const contrasteDeLaPiece = estUnePiece && couleursJugees && occurrencesJugees && contexteDHote
         ? await calculerParEtapes(controlerLeContrasteDeLaPieceParEtapes(releve, catalogue, { niveau, hote: contexteDHote, couleurs: { verdicts: couleursJugees, occurrences: occurrencesJugees } }), cooperation)
         : [];
-      const brut = mesurerLeCalcul(() => [...duKit, ...contrasteDeLaPiece, ...constatsDuNommageDesCalques(releve, catalogue, reglesLues, architectureUcm), ...(estUnePiece ? [] : constatsDeRegles(reglesLues, moteur.internesAPoser)), ...(estUnePieceInterne(releve) ? sansLesPointsDUnProprietaire(duMoteur) : duMoteur), ...constatsDesPieces(releve, anomalies, architectureUcm, contexteDHote), ...constatsDesInstances(releve, architectureUcm, contexteDHote, catalogue), ...(information ? [information] : [])], 'controles', true);
+      const brut = mesurerLeCalcul(() => [...duKit, ...contrasteDeLaPiece, ...constatsDuNommageDesCalques(releve, catalogue, nomsDesIcones, architectureUcm), ...(estUnePiece ? [] : constatsDeRegles(reglesLues, moteur.internesAPoser)), ...(estUnePieceInterne(releve) ? sansLesPointsDUnProprietaire(duMoteur) : duMoteur), ...constatsDesPieces(releve, anomalies, architectureUcm, contexteDHote), ...constatsDesInstances(releve, architectureUcm, contexteDHote, catalogue, estUnePiece ? couleursJugees : moteur.apercusDesPieces), ...(information ? [information] : [])], 'controles', true);
       phase('corrections');
       await cooperation.cederSiBesoin();
       // C25 et C29 naissent des corrections : le doublon du moteur se retire après elles.
-      return sansLesDoublonsDuMoteur(await calculerParEtapes(proposerLesCorrectionsParEtapes(releve, catalogue, brut), cooperation, 'corrections'));
+      return sansLesDoublonsDuMoteur(await calculerParEtapes(proposerLesCorrectionsParEtapes(releve, catalogue, brut, estUnePiece ? { hote: contexteDHote, couleurs: couleursJugees } : undefined), cooperation, 'corrections'));
     });
     if (jeton.leve) return rendre('annulee', [], null);
     await cooperation.cederSiBesoin();

@@ -279,15 +279,6 @@
     "raison": "Les lanceurs gardent les extensions, le nom et le refus propres Ã  chaque paquet sans dÃ©pendre du socle privÃ© des plugins."
   },
   {
-    "empreinte": "6c7bab3dd494",
-    "fichiers": [
-      "packages/kit/src/controles/corrections.ts",
-      "packages/kit/src/controles/corrections.ts"
-    ],
-    "lignes": 6,
-    "raison": "Squelette de parcours coopératif (boucles variant, layer, liaison et yield) dont les corps divergent : aucune règle recopiée, un générateur partagé alourdirait le pas-à-pas des contrôles."
-  },
-  {
     "empreinte": "f7ee8d071bfc",
     "fichiers": [
       "packages/kit/src/controles/couche.ts",

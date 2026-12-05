@@ -4,7 +4,8 @@
  * premier ancêtre `COMPONENT` ou `COMPONENT_SET` ; un `COMPONENT` sous un jeu désigne son jeu. Une instance ancêtre se résout par son
  * maître, car une instance imbriquée appartient au composant qui définit cette instance, non à celui qui la pose. Une instance sans
  * ancêtre composant (posée sur une page) ne désigne aucun hôte. Un ancêtre qui est lui-même une pièce relance la recherche depuis
- * elle, en gardant le chemin des pièces traversées.
+ * elle, en gardant le chemin des pièces traversées. Une pièce déjà parcourue ne se relance pas ; seul le retour sur une pièce du chemin
+ * en cours est un cycle.
  *
  * Un résultat `aucun` affirme une recherche complète. Une borne, une annulation ou une lecture refusée donnent `incomplet`, jamais
  * `aucun`. `figma.skipInvisibleInstanceChildren` fait taire les instances sous un calque masqué : le port le signale et le résultat
@@ -114,6 +115,8 @@ export async function hotesDeLaPiece(piece: NoeudHote, port: PortDesHotes, optio
   const lot = options.lot ?? LOT_D_INSTANCES;
   const hotes = new Map<string, { id: string; nom: string; occurrences: OccurrenceDeLaPiece[] }>();
   const dejaVues = new Set<string>([piece.id]);
+  /** Les identifiants des pièces du chemin qui mène à chaque pièce de la file, elle comprise. */
+  const cheminsDesPieces = new Map<string, ReadonlySet<string>>([[piece.id, new Set([piece.id])]]);
   const ancetres = new Map<string, NoeudHote | null>();
   let lues = 0;
   let cycle = false;
@@ -170,20 +173,26 @@ export async function hotesDeLaPiece(piece: NoeudHote, port: PortDesHotes, optio
     const variantesLues = new Map<string, readonly NoeudHote[]>();
     for (let tete = 0; tete < file.length; tete++) {
       const { piece: courante, chemin } = file[tete];
+      const parcourues = cheminsDesPieces.get(courante.id) ?? new Set([courante.id]);
       if (!variantesLues.has(courante.id)) variantesLues.set(courante.id, variantesDe(courante));
       for (const variante of variantesLues.get(courante.id) ?? []) {
         if (port.annule()) throw new Arret('annulation');
         const instances = await port.instancesDe(variante);
+        // Une annulation levée pendant cette lecture ne laisse pas la recherche conclure : une liste vide ne dirait pas « aucun hôte ».
+        if (port.annule()) throw new Arret('annulation');
         for (const instance of instances) {
           if (port.annule()) throw new Arret('annulation');
           if (lues >= borne) throw new Arret('borne');
           lues++;
           if (lues % lot === 0) await port.pause();
           const ancetre = await ancetreDe(instance);
+          if (port.annule()) throw new Arret('annulation');
           if (!ancetre) continue;
           if (estUnePiece(ancetre)) {
-            if (dejaVues.has(ancetre.id)) { cycle = true; continue; }
+            if (parcourues.has(ancetre.id)) { cycle = true; continue; }
+            if (dejaVues.has(ancetre.id)) continue;
             dejaVues.add(ancetre.id);
+            cheminsDesPieces.set(ancetre.id, new Set([...parcourues, ancetre.id]));
             lire(ancetre);
             file.push({ piece: ancetre, chemin: [...chemin, ancetre.name] });
             continue;

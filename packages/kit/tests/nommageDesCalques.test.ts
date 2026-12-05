@@ -1,7 +1,8 @@
 /** C89 : un calque propre qui garde le nom par défaut de Figma, jugé sur des composants inventés. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { controlerLeNommageDesCalques, type LayerLu, type ReleveDeComposant, type VariantLu, type WrapperLu } from '../src/controles/index';
+import { citeParUneRegleDIcone } from '../src/referentiel/layers';
+import { controlerLeNommageDesCalques, type CatalogueDeReference, type LayerLu, type ReleveDeComposant, type VariantLu, type WrapperLu } from '../src/controles/index';
 
 const dims = { x: 0, y: 0, largeur: 100, hauteur: 48 };
 const layer = (id: string, parent: string | null, nom: string, type: string, over: Partial<LayerLu> = {}): LayerLu => ({
@@ -24,8 +25,10 @@ test('C89 : une frame et un rectangle profonds donnent un seul constat qui les l
   assert.equal(constats[0].famille, 'export');
   assert.deepEqual(constats[0].layers.sort(), ['f', 'x']);
   assert.deepEqual(constats[0].variants, ['a']);
-  assert.equal(constats[0].faits.calque1, 'Frame 12 (FRAME)');
-  assert.equal(constats[0].faits.calque2, 'Rectangle 3 (RECTANGLE)');
+  assert.equal(constats[0].faits.calque1, 'Frame 12');
+  assert.equal(constats[0].faits.type1, 'FRAME');
+  assert.equal(constats[0].faits.calque2, 'Rectangle 3');
+  assert.equal(constats[0].faits.type2, 'RECTANGLE');
 });
 
 test('C89 : un calque masqué compte', () => {
@@ -83,6 +86,7 @@ const texte = (id: string, nom: string, over: Partial<LayerLu> = {}, autoRename:
   layer(id, 'r', nom, 'TEXT', { texte: { style: null, plages: [], ...(autoRename === 'non lu' ? {} : { autoRename }) }, ...over });
 const c90 = (r: ReleveDeComposant) => controlerLeNommageDesCalques(r).filter((c) => c.code === 'C90');
 const c91 = (r: ReleveDeComposant) => controlerLeNommageDesCalques(r).filter((c) => c.code === 'C91');
+const c91Avec = (r: ReleveDeComposant, options: Parameters<typeof controlerLeNommageDesCalques>[1]) => controlerLeNommageDesCalques(r, options).filter((c) => c.code === 'C91');
 
 test('C90 : un texte à autoRename vrai piloté par une propriété donne un constat verifier avec sa référence', () => {
   const v = variant('a', [racine(), texte('t', 'Label', { references: { characters: 'Label#1:2' } })]);
@@ -90,7 +94,8 @@ test('C90 : un texte à autoRename vrai piloté par une propriété donne un con
   assert.equal(constats.length, 1);
   assert.equal(constats[0].type, 'verifier');
   assert.equal(constats[0].famille, 'export');
-  assert.equal(constats[0].faits.texte1, 'Label (Label#1:2)');
+  assert.equal(constats[0].faits.texte1, 'Label');
+  assert.equal(constats[0].faits.reference1, 'Label#1:2');
   assert.equal(constats[0].faits.variants1, 'Size=a');
   assert.deepEqual(constats[0].layers, ['t']);
 });
@@ -107,7 +112,8 @@ test('C91 : une propriété qui pilote Title et Titre dans deux variants donne u
   assert.equal(constats.length, 1);
   assert.equal(constats[0].type, 'verifier');
   assert.equal(constats[0].faits.reference1, 'Title#3:4');
-  assert.equal(constats[0].faits.noms1, 'Title (Size=a) ; Titre (Size=b)');
+  assert.equal(constats[0].faits.noms1, 2);
+  assert.deepEqual([constats[0].faits['nom1-1'], constats[0].faits['variants1-1'], constats[0].faits['nom1-2'], constats[0].faits['variants1-2']], ['Title', 'Size=a', 'Titre', 'Size=b']);
   assert.deepEqual(constats[0].variants, ['a', 'b']);
   assert.deepEqual(constats[0].layers.sort(), ['t1', 't2']);
 });
@@ -147,7 +153,7 @@ test('C91 : une propriété visible qui pilote Leading puis Start donne un const
   ];
   const constats = c91(releve(vs));
   assert.equal(constats.length, 1);
-  assert.equal(constats[0].faits.noms1, 'Leading (Size=a) ; Start (Size=b)');
+  assert.deepEqual([constats[0].faits['nom1-1'], constats[0].faits['nom1-2']], ['Leading', 'Start']);
 });
 
 test('D22 : une pièce interne analysée seule ne rend aucun C89, C90 ni C91', () => {
@@ -159,4 +165,93 @@ test('D22 : une pièce interne analysée seule ne rend aucun C89, C90 ni C91', (
     const piece = { ...hote, jeu: { ...hote.jeu, nom } };
     assert.deepEqual(controlerLeNommageDesCalques(piece).filter((c) => ['C89', 'C90', 'C91'].includes(c.code)), [], nom);
   }
+});
+
+// Régressions de la passe de vérification du paquet A (tour 1) ; noms inventés.
+
+test('A-1 : C89 et C90 ne proposent pas le même nom exact à deux frères d un variant', () => {
+  const NOM = 'x-button/color/badge/info/background';
+  const catalogue: CatalogueDeReference = {
+    version: 1, library: null, collections: [{ cle: 'components', nom: 'components', role: 'components', modes: [{ id: 'light', nom: 'Light' }], etat: 'lue' }],
+    variables: [{ cle: 'k0', nom: NOM, collection: 'components', type: 'COLOR' as const, etat: 'presente' as const }],
+  };
+  const lien = { champ: 'fills', indice: 0, porteur: 'x', variable: { id: 'k0', cle: 'k0', nom: NOM, collection: 'components', distante: false } };
+  const v = variant('a', [
+    racine(), layer('f', 'r', 'Frame 12', 'FRAME', { liaisons: [lien] }),
+    texte('t', 'Nouveau', { references: { characters: 'Badge#1:0' } }),
+  ]);
+  const constats = controlerLeNommageDesCalques(releve([v]), { catalogue }).filter((c) => c.code === 'C89' || c.code === 'C90');
+  assert.deepEqual(constats.map((c) => c.code), ['C89', 'C90']);
+  assert.deepEqual(constats.flatMap((c) => c.corrections ?? []), [], 'le nom que deux frères recevraient ne devient une correction dans aucun constat');
+  assert.deepEqual(constats.map((c) => c.question?.saisie?.cibles.map(({ layers }) => layers)), [[['f']], [['t']]]);
+});
+
+test('A-1 : un nom reçu par un seul des deux constats reste une correction exacte', () => {
+  const v = variant('a', [racine(), layer('f', 'r', 'Frame 12', 'FRAME', { references: { visible: 'Show#1:1' } }), texte('t', 'Nouveau', { references: { characters: 'Badge#1:0' } })]);
+  const constats = controlerLeNommageDesCalques(releve([v]));
+  assert.deepEqual(constats.find((c) => c.code === 'C90')?.corrections?.map(({ apres }) => apres.nom), ['Badge']);
+});
+
+test('A-2 : règles inconnues, aucun calque qu une règle peut viser ne reçoit de proposition ni de saisie, et le constat le dit', () => {
+  const v = variant('a', [racine(), layer('f', 'r', 'Frame 7', 'FRAME'), layer('t', 'r', '', 'TEXT')]);
+  const [inconnues] = controlerLeNommageDesCalques(releve([v]), { nomsDesIcones: 'inconnus' }).filter((c) => c.code === 'C89');
+  assert.deepEqual(inconnues.question?.saisie?.cibles.map(({ layers }) => layers), [['t']], 'le texte, que aucune règle ne cite, reçoit la saisie');
+  assert.equal(inconnues.corrections, undefined);
+  assert.equal(inconnues.faits.reglesIconesNonLues, 'Frame 7');
+  assert.equal(inconnues.faits.reglesIcones, undefined);
+  const [aucune] = controlerLeNommageDesCalques(releve([v]), { nomsDesIcones: [] }).filter((c) => c.code === 'C89');
+  assert.deepEqual(aucune.question?.saisie?.cibles.map(({ layers }) => layers), [['f'], ['t']], 'aucune règle : la frame et le texte reçoivent la saisie');
+  assert.equal(aucune.faits.reglesIconesNonLues, undefined);
+});
+
+test('A-3 : une cible de C91 qu une règle @icons cite ne reçoit pas de saisie, et le constat le dit', () => {
+  const ref = { references: { visible: 'Afficher#3:0' } };
+  const vs = [variant('a', [racine(), layer('ga', 'r', 'Glyphe gauche', 'FRAME', ref)]), variant('b', [racine(), layer('gb', 'r', 'Glyphe droite', 'FRAME', ref)])];
+  const [cite] = c91Avec(releve(vs), { nomsDesIcones: ['Glyphe gauche'] });
+  assert.equal(cite.question, undefined);
+  assert.equal(cite.faits.reglesIcones, 'Glyphe gauche');
+  const [libre] = c91Avec(releve(vs), { nomsDesIcones: ['Autre'] });
+  assert.deepEqual(libre.question?.saisie?.cibles.map(({ layers }) => layers), [['ga', 'gb']]);
+  assert.equal(libre.faits.reglesIcones, undefined);
+  const [inconnues] = c91Avec(releve(vs), { nomsDesIcones: 'inconnus' });
+  assert.equal(inconnues.question, undefined);
+  assert.equal(inconnues.faits.reglesIconesNonLues, 'Glyphe gauche, Glyphe droite');
+});
+
+test('A-3 : citeParUneRegleDIcone exclut le texte et les composants, et suit le nom exact', () => {
+  const noms = new Set(['Frame 7']);
+  assert.equal(citeParUneRegleDIcone({ nom: 'Frame 7', type: 'FRAME' }, noms), true);
+  assert.equal(citeParUneRegleDIcone({ nom: 'frame 7', type: 'FRAME' }, noms), false);
+  for (const type of ['TEXT', 'COMPONENT', 'COMPONENT_SET']) assert.equal(citeParUneRegleDIcone({ nom: 'Frame 7', type }, noms), false, type);
+  assert.equal(citeParUneRegleDIcone({ nom: 'Autre', type: 'FRAME' }, 'inconnus'), true);
+  assert.equal(citeParUneRegleDIcone({ nom: 'Autre', type: 'TEXT' }, 'inconnus'), false);
+});
+
+test('A-5 : un rectangle masqué sous la racine d un composant d icône est jugé, ses tracés non', () => {
+  const v = variant('a', [
+    layer('r', null, 'Etoile', 'COMPONENT', { autoLayout: false }), layer('v', 'r', 'Vector', 'VECTOR'),
+    layer('rect', 'r', 'Rectangle 4', 'RECTANGLE', { visible: false }), layer('v2', 'r', 'Vector 2', 'VECTOR'),
+  ]);
+  const constats = c89(releve([v]));
+  assert.equal(constats.length, 1);
+  assert.deepEqual(constats[0].layers, ['rect']);
+});
+
+test('A-8 : deux pièces distinctes de même nom rendent deux C89 d identifiants différents', () => {
+  const piece = (id: string, nomDuCadre: string): WrapperLu => ({ id, cle: `cle-${id}`, nom: '.Puce', proprietes: [], variants: [{ id: `${id}-v`, nom: 'Default', valeurs: {}, liaisons: [], layers: [racine(`${id}-r`), layer(`${id}-cadre`, `${id}-r`, nomDuCadre, 'FRAME')] }] });
+  const constats = c89(releve([variant('a', [racine()])], [piece('p1', 'Frame 3'), piece('p2', 'Frame 8')]));
+  assert.equal(constats.length, 2);
+  assert.equal(new Set(constats.map((c) => c.id)).size, 2);
+  assert.deepEqual(constats.map((c) => c.question?.id), constats.map((c) => c.id), 'la clé de la question suit l identifiant du constat');
+});
+
+test('A-8 : l identifiant des constats de l hôte reste C89:<nom du composant>', () => {
+  assert.equal(c89(releve([variant('a', [racine(), layer('f', 'r', 'Frame 12', 'FRAME')])]))[0].id, 'C89:x-button');
+});
+
+test('A-9 : un nom ou une propriété qui finit par une parenthèse se lit tel quel dans les faits', () => {
+  const v = variant('a', [racine(), texte('t', 'Libellé (court)', { references: { characters: 'Libellé (court)#4:0' } })]);
+  const [constat] = c90(releve([v]));
+  assert.equal(constat.faits.texte1, 'Libellé (court)');
+  assert.equal(constat.faits.reference1, 'Libellé (court)#4:0');
 });

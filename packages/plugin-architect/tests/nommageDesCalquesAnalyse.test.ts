@@ -79,10 +79,12 @@ for (const architecture of ['absente', 'ucm'] as const) {
     assert.equal(c89.famille, 'export');
     assert.equal(c89.faits.proprietaire, 'x-badge');
     assert.equal(c89.faits.calques, 1);
-    assert.equal(c89.faits.calque1, 'Frame 12 (FRAME)');
+    assert.equal(c89.faits.calque1, 'Frame 12');
+    assert.equal(c89.faits.type1, 'FRAME');
     assert.equal(c89.faits.variants1, 'Size=sm, Size=lg');
     assert.deepEqual([...c89.layers].sort(), ['v1-frame', 'v2-frame']);
-    assert.equal(constat('C90').faits.texte1, 'Click me (Label#234:0)');
+    assert.equal(constat('C90').faits.texte1, 'Click me');
+    assert.equal(constat('C90').faits.reference1, 'Label#234:0');
     assert.equal(constat('C91').faits.reference1, 'Show icon#9:0');
   });
 }

@@ -4,12 +4,13 @@
  * Elle ne recopie que les tokens du composant dont le nom se lit (Q-F3-6), sur une peinture ou un champ nu : une liaison déjà posée
  * ne se réécrit pas. Un layer qui n'existe que dans un variant ne donne rien (Q-F3-7) ; deux layers homonymes sous un même parent
  * donnent une question, `faits.homonymes` en dit le nombre et `faits.parent` nomme leur parent lu. Une liaison n'est exacte que si le nom visé a un seul candidat au
- * catalogue ; sinon le constat porte une question sans réponse cochée.
+ * catalogue ; sinon le constat porte une question sans réponse cochée. Une liaison que C93 retire (`liaisonARetirer`) ne sert pas de modèle.
  */
 import { natureDuChamp } from '../referentiel/architecture.js';
 import type { CatalogueDeReference, VariableDuCatalogue } from './catalogue.js';
 import type { Constat, Correction } from './constat.js';
 import { axesDuReleve, constatDuComposant, segmentEcritPourLaValeur, tokensDuComposant, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
+import { liaisonARetirer } from './liaisonsSansEffet.js';
 import { identiteDuCalque, lectureManquee, liaisonsPropres, type LayerLu, type LiaisonLue, type ReleveDeComposant, type VariantLu } from './releve.js';
 
 const cleDuChemin = (layer: LayerLu, variant: VariantLu): string => JSON.stringify(identiteDuCalque(variant, layer).chemin);
@@ -52,6 +53,7 @@ function propositions(releve: ReleveDeComposant, catalogue: CatalogueDeReference
   const trouvees: Proposition[] = [];
   for (const layer of modele.layers) {
     for (const liaison of liaisonsPropres(layer)) {
+      if (liaisonARetirer(releve, layer, liaison)) continue;
       const source = catalogue.variables.find(({ cle }) => cle === liaison.variable.cle);
       if (!source || source.etat !== 'presente') continue;
       const token = tokens.find((entree) => entree.variable.cle === source.cle);

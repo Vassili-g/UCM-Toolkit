@@ -21,7 +21,7 @@ import type { PointACorriger } from './localisation';
 import { champDuNoeud } from './porteeDAnalyse';
 import type { ContractProp } from '@ucm-kit/core/format';
 import { joindreNodeIds } from '@ucm-kit/core/lecteurs/navigateur';
-import { estUneIconeCertaine } from '@ucm-kit/core/referentiel';
+import { estUneIconeCertaine, formeReconnue, NOMS_D_AXES } from '@ucm-kit/core/referentiel';
 import type { LayerPourLesDefinitions } from '@ucm-kit/core/referentiel';
 import { semanticEnumName } from '../analyse/proprietesEtEtats';
 
@@ -326,6 +326,14 @@ function pousserUnePerte(canal: string[], point: PointACorriger): string {
 }
 
 /**
+ * Un axe est la taille de l'icône quand son nom est celui d'un axe de taille (`Size`, `NOMS_D_AXES.taille`), quelle que soit l'écriture
+ * de ses valeurs (`16`, `24`) ; un nom que le registre ne connaît pas se lit à ses valeurs, toutes des tailles (`semanticEnumName`).
+ */
+function estUnAxeDeTaille(figmaName: string, valeurs: readonly string[]): boolean {
+  return NOMS_D_AXES.taille.includes(formeReconnue(figmaName.replace(/#.*$/, ''))) || semanticEnumName([...valeurs]) === 'size';
+}
+
+/**
  * L'instance exposée est une icône que le référentiel reconnaît (`estUneIconeCertaine`), lue comme le fait l'analyse d'Architect : le nom du
  * calque, le composant posé, la propriété d'échange d'instance et celle qui pilote la visibilité.
  */
@@ -406,7 +414,7 @@ export function poserLesProprietesExposees(
       cles.set(handleDe(occurrence, cle), finale);
       // La taille d'une icône exposée suit celle du composant : aucune règle d'usage ne la réclame. Une taille que la pièce de l'occurrence
       // marquait déjà reste marquée chez son exposant.
-      const estUneTaille = (prop.type === 'enum' && semanticEnumName([...prop.values]) === 'size' && estUneIconeExposee(occurrence, instanceDeReference))
+      const estUneTaille = (prop.type === 'enum' && estUnAxeDeTaille(figmaName, prop.values) && estUneIconeExposee(occurrence, instanceDeReference))
         || occurrence.modele.taillesDIcones.has(cle);
       if (estUneTaille) taillesDIcones.add(finale);
       for (const [variantId, instance] of occurrence.parVariant) {

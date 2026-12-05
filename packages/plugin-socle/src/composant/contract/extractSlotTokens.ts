@@ -108,6 +108,21 @@ export type ReleveDesPeintures = {
 
 const releves = new WeakMap<VariantTokenLeaves, ReleveDesPeintures>();
 
+/** Une liaison qu'une dépendance garde de son maître : l'identifiant de la variable, et les instances de dépendance qui la gardent. */
+export type CouleurTenue = { readonly variable: string; readonly nodeIds: string[] };
+
+const tenues = new WeakMap<VariantTokenLeaves, CouleurTenue[]>();
+
+/**
+ * Les couleurs qu'une dépendance garde de son propre composant (la liaison de son maître, que l'instance n'a pas changée) : elles n'entrent
+ * pas dans la feuille, que le contrat limite à ce que le composant pose. Seul le jugement des pièces les lit, pour dire qu'une occurrence les
+ * repeint (P41, E-5). La variable se désigne par son identifiant Figma, sans résolution : une lecture de plus ajouterait des diagnostics au
+ * contrat. Vide pour une feuille construite à la main.
+ */
+export function couleursTenuesDeLaFeuille(feuille: VariantTokenLeaves): readonly CouleurTenue[] {
+  return tenues.get(feuille) ?? [];
+}
+
 /** Le relevé des peintures du parcours qui a produit cette feuille ; vide pour une feuille construite à la main. */
 export function releveDesPeintures(feuille: VariantTokenLeaves): ReleveDesPeintures {
   return releves.get(feuille) ?? { lus: new Set(), peintures: [] };
@@ -659,6 +674,7 @@ export async function couleursDesDependances(
   maitres: ReadonlyMap<string, ComponentNode>,
 ): Promise<{ feuille: VariantTokenLeaves; pertes: PerteDePeinture[] }> {
   const paints: VariantColor[] = [];
+  const gardees: CouleurTenue[] = [];
   const pertes: PerteDePeinture[] = [];
   const dependances = composed.size === 0
     ? []
@@ -695,7 +711,10 @@ export async function couleursDesDependances(
         const posee = lirePeintures(noeud, champ);
         const attendue = lirePeintures(contrepartie, champ);
         const differe = !memesIdentifiants(posee.aliases, attendue.aliases) || posee.libres !== attendue.libres;
-        if (!differe) continue;
+        if (!differe) {
+          if (champ === 'fills' && posee.libres === 0) garderLesLiaisons(gardees, posee.aliases, dependance);
+          continue;
+        }
         if (champ === 'strokes') {
           if (posee.aliases.length > 0 || posee.libres > 0) perdre(noeud, champ);
           continue;
@@ -714,15 +733,31 @@ export async function couleursDesDependances(
       }
     }
   }
-  return { feuille: { paints, strokes: [] }, pertes };
+  const feuille: VariantTokenLeaves = { paints, strokes: [] };
+  if (gardees.length > 0) tenues.set(feuille, gardees);
+  return { feuille, pertes };
+}
+
+/** Range les liaisons qu'une dépendance garde de son maître, rattachées à l'instance de la dépendance comme les couleurs posées. */
+function garderLesLiaisons(gardees: CouleurTenue[], aliases: readonly VariableAlias[], dependance: SceneNode): void {
+  for (const { id } of aliases) {
+    const connue = gardees.find(({ variable }) => variable === id);
+    if (!connue) gardees.push({ variable: id, nodeIds: [dependance.id] });
+    else if (!connue.nodeIds.includes(dependance.id)) connue.nodeIds.push(dependance.id);
+  }
 }
 
 /** Une feuille où les couleurs de dépendance s'ajoutent à celles du composant ; la feuille d'origine reste intacte. */
 export function joindreLesCouleursDesDependances(feuille: VariantTokenLeaves, supplement: VariantTokenLeaves): VariantTokenLeaves {
-  if (supplement.paints.length === 0) return feuille;
+  const gardees = [...(tenues.get(feuille) ?? []), ...(tenues.get(supplement) ?? [])].map(({ variable, nodeIds }) => ({ variable, nodeIds: [...nodeIds] }));
+  if (supplement.paints.length === 0) {
+    if (gardees.length > 0) tenues.set(feuille, gardees);
+    return feuille;
+  }
   const jointe = joindre(feuille, supplement);
   const relevee = releves.get(feuille);
   if (relevee) releves.set(jointe, relevee);
+  if (gardees.length > 0) tenues.set(jointe, gardees);
   return jointe;
 }
 

@@ -28,6 +28,9 @@
  * Sans dossier désigné (fichier libre, F17), aucun token n'est du composant et une anomalie ne se distingue pas d'une couleur réelle :
  * seul le remplacement compte, les autres emplacements se publient telles quelles. Une peinture libre n'y reçoit aucun jugement.
  *
+ * Une icône posée garde la couleur de son composant, et une occurrence peut la repeindre. Son verdict (`tenues`) suit la même règle, à
+ * l'emplacement de l'instance de l'icône, hors de la feuille, de `couleurs` et du contrat.
+ *
  * `assemblageDesPieces.ts` appelle ce jugement.
  */
 import { aplatir } from './renvoisDesPieces';
@@ -35,7 +38,7 @@ import { verdictDeLaCouleur, type VerdictDeCouleur } from '@ucm-kit/core/control
 import { axesAtteignables } from '@ucm-kit/core/lecteurs/navigateur';
 import type { ResultatInterne } from '../analyse/resultat';
 import type { PublishedNodePaths } from './extractLayout';
-import { releveDesPeintures, type ReleveDesPeintures, type VariantColor, type VariantStrokeColor, type VariantTokenLeaves } from './extractSlotTokens';
+import { couleursTenuesDeLaFeuille, releveDesPeintures, type ReleveDesPeintures, type VariantColor, type VariantStrokeColor, type VariantTokenLeaves } from './extractSlotTokens';
 import type { RenvoiDePiece } from './renvoisDesPieces';
 
 type Analyse = ResultatInterne;
@@ -70,6 +73,12 @@ export type JugementDUneCouleur = {
 
 export type JugementDesCouleurs = {
   couleurs: JugementDUneCouleur[];
+  /**
+   * Les couleurs qu'une dépendance garde de son composant (une icône posée garde la sienne), jugées à l'emplacement de l'instance de la
+   * dépendance par le même `verdictDeLaCouleur`. Le contrat ne les publie pas, et `couleurs` ne les contient pas : leur `token` est
+   * l'identifiant Figma de la variable, que personne ne résout. Un verdict `apercu` dit que chaque occurrence repeint l'icône.
+   */
+  tenues: JugementDUneCouleur[];
   /** Les feuilles des variantes de chaque pièce citée, sans les couleurs d'aperçu. Une variante intacte garde sa feuille d'origine. */
   feuilles: Map<ComponentNode, VariantTokenLeaves>;
   /** Les calques dont chaque peinture libre est jugée d'aperçu, `nodeId|champ` : leur perte de couleur non transmise ne se publie pas. */
@@ -261,6 +270,7 @@ export function jugerLesCouleursDesPieces(hote: Analyse, options: OptionsDeJugem
   }
 
   const couleurs: JugementDUneCouleur[] = [];
+  const tenues: JugementDUneCouleur[] = [];
   const feuilles = new Map<ComponentNode, VariantTokenLeaves>();
   const peintures = new Map<string, { libres: number; apercus: number }>();
   for (const [piece, jugees] of parCible) {
@@ -315,6 +325,16 @@ export function jugerLesCouleursDesPieces(hote: Analyse, options: OptionsDeJugem
           if (rendu === 'apercu') calque.apercus += 1;
         }
       }
+      for (const { variable, nodeIds } of couleursTenuesDeLaFeuille(feuille)) {
+        for (const id of nodeIds) {
+          const chemin = chemins.get(id);
+          if (!chemin) continue;
+          const connu = tenues.find((jugement) => jugement.variant === component.id && jugement.token === variable && jugement.champ === 'fills' && JSON.stringify(jugement.chemin) === JSON.stringify(chemin));
+          if (connu) { if (!connu.noeuds.includes(id)) connu.noeuds.push(id); continue; }
+          const rendu = verdictDeLaCouleur({ token: variable, hote: nomDeLHote, dossier: dossierDesComposants, emplacement: cleDe(chemin, 'fills'), affichantes: montrent });
+          tenues.push({ piece: cle, variant: component.id, chemin: [...chemin], champ: 'fills', token: variable, verdict: rendu, noeuds: [id] });
+        }
+      }
       const paints = garder('fills', feuille.paints);
       const strokes = garder('strokes', feuille.strokes);
       const intacte = paints.length === feuille.paints.length && strokes.length === feuille.strokes.length
@@ -335,5 +355,5 @@ export function jugerLesCouleursDesPieces(hote: Analyse, options: OptionsDeJugem
       if (chemins) cheminsParVariante.set(component.id, chemins);
     }
   }
-  return { couleurs, feuilles, apercusEnDur, occurrences: occurrencesJugees, cheminsParVariante };
+  return { couleurs, tenues, feuilles, apercusEnDur, occurrences: occurrencesJugees, cheminsParVariante };
 }

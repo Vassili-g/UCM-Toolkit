@@ -1,5 +1,13 @@
 /** Les messages des corrections : l'écriture d'un lot sur le composant et la sélection des calques d'un constat. */
-import type { Constat, IdentiteDAnalyse } from './commun';
+import type { Constat, Correction, IdentiteDAnalyse } from './commun';
+
+/**
+ * Les sortes de correction que le plugin écrit : l'interface n'envoie que celles-ci, le sandbox n'écrit que celles-ci. Un `alias-de-mode`
+ * ne s'écrit que pour un C63 (`sandbox/corrections.ts`). Une sorte ajoutée ici part au sandbox avec la même liste.
+ */
+export const SORTES_ECRITES = ['liaison', 'delier', 'regles', 'nom-de-valeur', 'nom-de-calque', 'alias-de-mode'] as const satisfies readonly Correction['sorte'][];
+export type SorteEcrite = (typeof SORTES_ECRITES)[number];
+export const estEcrite = (sorte: Correction['sorte']): sorte is SorteEcrite => (SORTES_ECRITES as readonly string[]).includes(sorte);
 
 export type DemandeDeCorrections =
   | { type: 'appliquer-corrections'; analyse: IdentiteDAnalyse; ids: readonly string[] }

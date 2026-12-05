@@ -200,7 +200,9 @@ export function monterPreparation(etat: Etat): Preparation {
           rangeeDeSaisie.append(champ, retenir); bloc.append(rangeeDeSaisie);
           const refusee = plan.nomsRefuses?.find((nom) => nom.question === question.id);
           if (refusee) {
-            const alerte = creerAlerte('corriger', { texte: refusee.raison === 'frere' ? T.preparationNomFrere : TEXTES.questionsDuComposant.refusDeNom[refusee.raison] });
+            const texteDuRefus = refusee.raison === 'frere' ? T.preparationNomFrere : refusee.raison === 'regle-icone' ? T.preparationNomRegleIcone
+              : refusee.raison === 'regles-inconnues' ? T.preparationNomReglesInconnues : TEXTES.questionsDuComposant.refusDeNom[refusee.raison];
+            const alerte = creerAlerte('corriger', { texte: texteDuRefus });
             alerte.dataset.preparationNomRefuse = refusee.raison; bloc.append(alerte);
           }
         }

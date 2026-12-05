@@ -110,7 +110,7 @@ for (const [nom, calque] of [['texte', texte], ['icône', icone]] as const) {
 
 test('P40 : une variable qui ne porte pas de texte garde le seuil WCAG pour un texte, même garantie à 3:1 sur la page', () => {
   assert.equal(seuilDeLaGarantie('solid/default', { fondDeLaPage: true }), 'nonTexte');
-  assert.equal(seuilDuTexteGaranti('solid/default', { fondDeLaPage: true }), null);
+  assert.equal(seuilDuTexteGaranti({ variable: 'solid/default', palette: 'p', mode: 'm' }, { fondDeLaPage: true }), null);
 });
 
 test('P40 : un texte opaque posé par deux liaisons ou d’opacité inférieure à 1 garde le seuil WCAG', () => {

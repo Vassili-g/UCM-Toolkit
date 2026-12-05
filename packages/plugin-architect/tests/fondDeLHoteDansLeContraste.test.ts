@@ -162,3 +162,24 @@ test('P41 3.4 : une lecture de l’hôte manquée, bornée ou absente ne prouve 
   assert.equal(fondsDesOccurrences(releveDeLHote(variants, { layersNonLus: 'inconnu' }))('i-a'), undefined);
   assert.equal(fondsDesOccurrences(releveDeLHote(variants, { variantsNonLus: ['b'] }))('i-b'), undefined, 'un variant non lu');
 });
+
+// --- Tour 1 de la passe de vérification, paquet F : faille F-5 --------------------------------------------------------------------------
+
+test('P41 3.4 (F-5) : le repeint d’un tracé ne repeint pas les calques qui partagent son chemin publié', async () => {
+  const doc = dessinerLaboratoire('icones-bouton');
+  for (const variable of doc.variables) variable.name = variable.name.replace(/^Laboratoire\//, 'Lanternon/');
+  doc.noeuds.find((n) => n.id === 'signe')!.name = 'Icon';
+  for (const n of doc.noeuds) if (n.type === 'TEXT' && n.props.characters === 'Signe') n.props.characters = 'SansRegles';
+  // Le maître et ses occurrences posent un fond blanc libre ; les tracés sont gris (0,56) dans le maître et noirs dans les occurrences.
+  for (const n of doc.noeuds) {
+    if (['cellule-0', 'pose', 'pose-bis'].includes(n.id)) { n.props.fills = [solide(1)]; n.props.boundVariables = {}; }
+    if (n.type === 'VECTOR') { n.props.fills = [solide(n.id.startsWith('Ipose') ? 0 : 0.56)]; n.props.boundVariables = {}; }
+  }
+  doc.selection = ['cellule-0'];
+  const piece = await analyserDocument(doc, { hotes: true });
+  doc.selection = ['jeu'];
+  const hote = await analyserDocument(doc, { hotes: true });
+  const mesuresDe = (constats: readonly ConstatDeTest[]): ConstatDeTest[] => constats.filter(({ code, id }) => code === 'C49' && !id.includes(':couverture:') && !id.endsWith(':borne'));
+  assert.deepEqual(mesuresDe(hote.constats as ConstatDeTest[]), [], 'depuis l’hôte, le noir sur blanc passe');
+  assert.deepEqual(mesuresDe(piece.constats as ConstatDeTest[]), [], 'depuis la pièce, les mêmes occurrences passent aussi : aucun fond noir fabriqué');
+});

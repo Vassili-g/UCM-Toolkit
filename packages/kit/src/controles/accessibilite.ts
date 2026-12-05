@@ -5,7 +5,7 @@
  * dessin ne prouve pas la cible réelle. Un fond ou une couleur que le relevé
  * ne permet pas de calculer rend une limite, jamais un verdict.
  */
-import { seuilDeLaGarantie, seuilDuTexteGaranti } from '../emplois/garanties.js';
+import { seuilDeLaGarantie, seuilDuTexteGaranti, type MembreDeLaPaire } from '../emplois/garanties.js';
 import { atteintLeSeuil, contraste, contrasteTronque } from '../emplois/contraste.js';
 import { composer, couleurDansLeGamut, composanteDansLeGamut, hexaDeFigma, OPAQUE, PROFONDEUR_D_ALIAS, versRgb8, type Rgba } from '../emplois/couleur.js';
 import { SEUILS_PAR_ROLE, SEUILS_PAR_USAGE, SEUIL_GRAND_TEXTE_AA, SEUIL_TEXTE_AAA } from '../referentiel/contraste.js';
@@ -14,7 +14,7 @@ import { RECOMMANDATIONS } from '../referentiel/recommandations.js';
 import type { CatalogueDeReference, CollectionDuCatalogue, CouleurResolue, VariableDuCatalogue } from './catalogue.js';
 import { collectionDuCatalogue, fractionDeLOpacite, variableDuCatalogue } from './catalogue.js';
 import { estLAxeDEtats, termeReconnu } from '../referentiel/reconnaissance.js';
-import { variableDuThemeReconnue } from '../referentiel/theme.js';
+import { paletteDuTheme, variableDuThemeReconnue } from '../referentiel/theme.js';
 import { ETATS_FRANCAIS_INTERACTIFS, REGISTRE_ROLES } from '../referentiel/vocabulaire.js';
 import { estUnePieceInterne, etatReconnu } from './nommage.js';
 import { contexteEtabli, couleursDeLaPieceSansHote, type ContexteDHote } from './contexteDHote.js';
@@ -157,6 +157,11 @@ export interface VueDeContraste {
   readonly sansFondExterne?: boolean;
   /** Les layers dont la couleur n'est pas prouvée, avec la cause : leurs cibles rendent une limite. */
   readonly limites?: ReadonlyMap<string, Cause>;
+  /**
+   * Parmi eux, les layers dont les remplissages ne sont pas prouvés : ils peuvent faire fond à un autre layer. La preuve du fond s'arrête
+   * sur eux avec leur cause, sauf quand une couche opaque prouvée, plus proche du layer mesuré, l'a déjà couverte.
+   */
+  readonly fondsInconnus?: ReadonlyMap<string, Cause>;
   /** L'instance de l'hôte dont la vue est celle ; elle nomme la mesure. */
   readonly occurrence?: string;
 }
@@ -231,16 +236,16 @@ function* contrasteDesVues(
     if (vue.limites && vue.limites.size > 0) {
       cibles = cibles.map((cible) => (vue.limites!.has(cible.layer.id) && !cible.limiteLue ? { ...cible, limiteLue: { limite: vue.limites!.get(cible.layer.id)! } } : cible));
     }
-    // Sans cible, le produit des modes ne mesure rien : une pièce sans hôte n'en tire ni mesure ni C49:borne.
-    if (cibles.length === 0 && couleursDeLaPieceSansHote(releve, hote)) continue;
-    const { prises, total } = yield* combinaisonsDeModes(variant, catalogue, Math.max(0, reste), cibles, sansRepli);
+    // Sans cible, le produit des modes ne mesure rien : la vue ne consomme aucune combinaison de la borne et ne rend pas C49:borne.
+    if (cibles.length === 0) continue;
+    const { prises, total } = yield* combinaisonsDeModes(variant, catalogue, Math.max(0, reste), cibles, sansRepli, vue.fondsInconnus);
     reste -= prises.length;
     mesureesTotal += prises.length;
     const sansMesure = retirer(total, prises.length);
     if (!estNul(sansMesure)) variantsNonMesures.add(variant.id);
     nonMesurees = additionner(nonMesurees, sansMesure);
     if (prises.length > 0) {
-      yield* mesurerLeVariant(variant, cibles, prises, catalogue, niveau, groupes, limites, limitesParVariable, { sansRepli, couverture, occurrence: vue.occurrence, sansFondExterne: vue.sansFondExterne });
+      yield* mesurerLeVariant(variant, cibles, prises, catalogue, niveau, groupes, limites, limitesParVariable, { sansRepli, couverture, occurrence: vue.occurrence, sansFondExterne: vue.sansFondExterne, fondsInconnus: vue.fondsInconnus });
     }
   }
   for (const { constat, modes, fonds, mesures, variants, calques } of limitesParVariable.values()) {
@@ -450,10 +455,10 @@ function collectionInerte(collection: CollectionDuCatalogue, variables: readonly
 }
 
 /** Un fond de page ou d'élévation du thème sert à mesurer une cible dont les ancêtres ne portent aucun fond opaque. */
-function leRepliSertA(variant: VariantLu, cible: Cible, catalogue: CatalogueDeReference, sansRepli = false): boolean {
+function leRepliSertA(variant: VariantLu, cible: Cible, catalogue: CatalogueDeReference, sansRepli = false, fondsInconnus?: ReadonlyMap<string, Cause>): boolean {
   if (sansRepli || !catalogue.fondsDElevation || Object.keys(catalogue.fondsDElevation).length === 0) return false;
   // Chaque calque du fond se lit dans ses propres modes forcés, comme la mesure (D18).
-  const fond = fondEffectif(variant, cible.layer, catalogue, { modes: new Map(), etiquette: '' });
+  const fond = fondDetaille(variant, cible.layer, catalogue, { modes: new Map(), etiquette: '' }, fondsInconnus);
   return 'limite' in fond && fond.limite === 'fond-indetermine' && !fond.sansRepli;
 }
 
@@ -475,7 +480,7 @@ function modeEffectif(variant: VariantLu, collection: CollectionDuCatalogue): st
  * Le total est un `Compte` exact : un produit peut dépasser les entiers qu'un flottant représente.
  */
 function* combinaisonsDeModes(
-  variant: VariantLu, catalogue: CatalogueDeReference, limite: number, cibles: readonly Cible[], sansRepli = false,
+  variant: VariantLu, catalogue: CatalogueDeReference, limite: number, cibles: readonly Cible[], sansRepli = false, fondsInconnus?: ReadonlyMap<string, Cause>,
 ): Generator<void, { prises: Combinaison[]; total: Compte }> {
   const atteintes = new Map<string, CollectionDuCatalogue>();
   const variables = new Map<string, VariableDuCatalogue[]>();
@@ -499,7 +504,7 @@ function* combinaisonsDeModes(
   for (const [cle, collection] of atteintes) if (collectionInerte(collection, variables.get(cle) ?? [])) atteintes.delete(cle);
   // Dès que le repli sert, les modes du thème entrent dans le produit, même si aucune couleur ne les atteint (Q-F7-6).
   const theme = catalogue.collections.find((c) => c.role === 'theme' && c.etat === 'lue');
-  const themeDuRepli = theme && !atteintes.has(theme.cle) && cibles.some((cible) => !cible.limiteLue && leRepliSertA(variant, cible, catalogue, sansRepli)) ? theme : null;
+  const themeDuRepli = theme && !atteintes.has(theme.cle) && cibles.some((cible) => !cible.limiteLue && leRepliSertA(variant, cible, catalogue, sansRepli, fondsInconnus)) ? theme : null;
   if (themeDuRepli) atteintes.set(themeDuRepli.cle, themeDuRepli);
   const colonnes: { collection: CollectionDuCatalogue; modes: CollectionDuCatalogue['modes'] }[] = [];
   let total = compte(1);
@@ -1103,8 +1108,10 @@ export function fondEffectif(
 }
 
 function fondDetaille(
-  variant: VariantLu, layer: LayerLu, catalogue: CatalogueDeReference, combinaison: Combinaison,
+  variant: VariantLu, layer: LayerLu, catalogue: CatalogueDeReference, combinaison: Combinaison, fondsInconnus?: ReadonlyMap<string, Cause>,
 ): Rgba | LimiteDeFond {
+  // Les fonds inconnus sont ceux d'une vue : la mémoire du variant, qu'une autre vue peut partager, ne les garde pas.
+  if (fondsInconnus && fondsInconnus.size > 0) return calculerLeFond(variant, layer, catalogue, combinaison, fondsInconnus);
   const memoire = memoireDuVariant(variant);
   if (fondsPeintsDesFreres(variant, layer).length > 0 || unAncetreAUnFrerePlusBas(variant, layer.parent || '')) return Object.freeze(calculerLeFond(variant, layer, catalogue, combinaison));
   const fonds = fondsDuVariant(memoire, catalogue);
@@ -1124,9 +1131,9 @@ function fondDetaille(
 }
 
 function calculerLeFond(
-  variant: VariantLu, layer: LayerLu, catalogue: CatalogueDeReference, combinaison: Combinaison,
+  variant: VariantLu, layer: LayerLu, catalogue: CatalogueDeReference, combinaison: Combinaison, fondsInconnus?: ReadonlyMap<string, Cause>,
 ): Rgba | LimiteDeFond {
-  const pile = couchesDuFond(variant, layer, catalogue, combinaison);
+  const pile = couchesDuFond(variant, layer, catalogue, combinaison, fondsInconnus);
   if ('limite' in pile) return pile;
   return composer(pile.couches, null) ?? { limite: 'fond-indetermine', detail: { raison: 'fond-sans-opacite' } };
 }
@@ -1135,13 +1142,16 @@ function calculerLeFond(
  * Les couches sous un layer, de la plus haute à la première opaque comprise, sur les étapes de `etapesDuFond` : ses frères de fond, du
  * plus proche au plus bas, puis ses ancêtres, chacun suivi de ses propres frères de fond (D30). Un frère qui ne couvre pas la boîte
  * (`partie` ou `inconnue`) laisse le fond indéterminé, et la page du thème ne le remplace pas. `combinaison` est celle du variant :
- * chaque calque qui fait fond la lit dans ses propres modes forcés.
+ * chaque calque qui fait fond la lit dans ses propres modes forcés. Un calque de `fondsInconnus` (la vue ne prouve pas ses remplissages)
+ * arrête la pile avec sa cause : seule une couche opaque prouvée, déjà posée, le couvre.
  */
 function couchesDuFond(
-  variant: VariantLu, layer: LayerLu, catalogue: CatalogueDeReference, combinaison: Combinaison,
+  variant: VariantLu, layer: LayerLu, catalogue: CatalogueDeReference, combinaison: Combinaison, fondsInconnus?: ReadonlyMap<string, Cause>,
 ): { couches: Rgba[] } | LimiteDeFond {
   const couches: Rgba[] = [];
   const peindre = (calque: LayerLu): LimiteDeFond | 'opaque' | null => {
+    const inconnu = fondsInconnus?.get(calque.id);
+    if (inconnu) return { limite: inconnu };
     const limite = limiteDuLayer(calque);
     if (limite) return { limite };
     const fills = calque.peintures.filter((p) => p.champ === 'fills');
@@ -1206,28 +1216,34 @@ function fondsDeRepli(catalogue: CatalogueDeReference, variant: VariantLu, combi
  * du variant : chaque calque du fond la lit dans ses propres modes forcés, et le repli dans ceux du layer mesuré.
  */
 function fondsDeMesure(
-  variant: VariantLu, layer: LayerLu, catalogue: CatalogueDeReference, combinaison: Combinaison, sansRepli = false,
+  variant: VariantLu, layer: LayerLu, catalogue: CatalogueDeReference, combinaison: Combinaison, sansRepli = false, fondsInconnus?: ReadonlyMap<string, Cause>,
 ): { fonds: FondDeMesure[] } | LimiteDetaillee {
-  const fond = fondDetaille(variant, layer, catalogue, combinaison);
+  const fond = fondDetaille(variant, layer, catalogue, combinaison, fondsInconnus);
   if (!('limite' in fond)) return { fonds: [{ couleur: fond }] };
   if (fond.limite !== 'fond-indetermine' || fond.sansRepli || sansRepli) return fond;
   const bases = fondsDeRepli(catalogue, variant, combinaisonDuLayer(variant, layer, combinaison, catalogue));
   if (!bases) return fond;
   if ('limite' in bases) return bases;
-  const pile = couchesDuFond(variant, layer, catalogue, combinaison);
+  const pile = couchesDuFond(variant, layer, catalogue, combinaison, fondsInconnus);
   const couches = 'couches' in pile ? pile.couches : [];
   return { fonds: bases.map((base) => ({ nom: base.nom, couleur: composer(couches, base.couleur) ?? base.couleur })) };
 }
 
-/** La variable du thème que l'alias du premier plan atteint, dans le mode de la combinaison. */
+/**
+ * La variable du thème que l'alias du premier plan atteint, avec sa palette et le mode du thème que la combinaison lui donne : une
+ * garantie ne vaut que pour deux membres de la même palette et du même mode (`seuilDuTexteGaranti`).
+ */
 export function variableDuThemeAtteinte(
   catalogue: CatalogueDeReference, variant: VariantLu, combinaison: Combinaison, cle: string,
-): string | null {
+): MembreDeLaPaire | null {
   for (let profondeur = 0; profondeur <= PROFONDEUR_D_ALIAS; profondeur++) {
     const variable = variableDuCatalogue(catalogue, cle);
     if (variable === 'absente') return null;
     const collection = collectionDuCatalogue(catalogue, variable.collection);
-    if (collection !== 'absente' && collection.role === 'theme') return variableDuThemeReconnue(variable.nom) ?? null;
+    if (collection !== 'absente' && collection.role === 'theme') {
+      const reconnue = variableDuThemeReconnue(variable.nom);
+      return reconnue ? { variable: reconnue, palette: paletteDuTheme(variable.nom) ?? '', mode: modeDeLaCollection(variant, combinaison, collection) ?? '' } : null;
+    }
     if (collection === 'absente') return null;
     const mode = modeDeLaCollection(variant, combinaison, collection);
     const valeur = mode !== undefined ? variable.valeurs?.[mode] : undefined;
@@ -1242,17 +1258,17 @@ export function variableDuThemeAtteinte(
  * et ce fond. Les garanties du thème se jugent au niveau AA : un texte demandé en AAA n'est pas couvert. La page Figma n'est jamais
  * garantie (Q-F7-7).
  */
-function estGaranti(variableDuTheme: string | null, fond: NomDeFond, usage: Cible['usage'], niveau: NiveauWcag): boolean {
+function estGaranti(variableDuTheme: MembreDeLaPaire | null, fond: NomDeFond, usage: Cible['usage'], niveau: NiveauWcag): boolean {
   if (!variableDuTheme || fond === 'page-figma') return false;
   const texte = usage === 'texte' || usage === 'grand-texte';
   if (texte && niveau !== 'AA') return false;
   // Une icône se juge au seuil du texte : le thème garantit « texte et icônes » sur les mêmes variables.
   const seuilAttendu = texte || usage === 'icone' ? 'texte' : 'nonTexte';
-  return seuilDeLaGarantie(variableDuTheme, fond === 'page' ? { fondDeLaPage: true } : { fondDeLaCarte: true }) === seuilAttendu;
+  return seuilDeLaGarantie(variableDuTheme.variable, fond === 'page' ? { fondDeLaPage: true } : { fondDeLaCarte: true }) === seuilAttendu;
 }
 
 /** La variable du thème que peint le fond d'un layer : seulement quand un seul calque, opaque et lié par un seul remplissage, fait le fond. */
-export function variableDuThemeDuFond(variant: VariantLu, layer: LayerLu, catalogue: CatalogueDeReference, combinaison: Combinaison): string | null {
+export function variableDuThemeDuFond(variant: VariantLu, layer: LayerLu, catalogue: CatalogueDeReference, combinaison: Combinaison): MembreDeLaPaire | null {
   for (const etape of etapesDuFond(variant, layer)) {
     // Un ancêtre couvre le layer par construction ; un frère dit ce que sa forme couvre. Aucune sonde `in` sur un LayerLu : la projection des contrôles la compterait comme une lecture.
     const entrees: readonly { readonly layer: LayerLu; readonly couvre: FondPeint['couvre'] }[] = 'ancetre' in etape
@@ -1286,12 +1302,9 @@ export function seuilDeLaPaireGarantie(
   if (!('couches' in premier.pile) || premier.pile.couches.length !== 1 || premier.pile.couches[0].a < OPAQUE) return seuil;
   const variableDuPremier = variableDuThemeAtteinte(catalogue, variant, premier.vue, premier.cle);
   if (!variableDuPremier) return seuil;
-  let membre: Parameters<typeof seuilDeLaGarantie>[1] | null;
-  if ('nom' in fond) membre = fond.nom === 'page' ? { fondDeLaPage: true } : { fondDeLaCarte: true };
-  else {
-    const variableDuFond = variableDuThemeDuFond(variant, fond.layer, catalogue, fond.produit);
-    membre = variableDuFond ? { variable: variableDuFond } : null;
-  }
+  const membre = 'nom' in fond
+    ? (fond.nom === 'page' ? { fondDeLaPage: true as const } : { fondDeLaCarte: true as const })
+    : variableDuThemeDuFond(variant, fond.layer, catalogue, fond.produit);
   const garantie = membre ? seuilDuTexteGaranti(variableDuPremier, membre) : null;
   return garantie === null ? seuil : Math.min(seuil, garantie === 'texte' ? SEUILS_D_ACCESSIBILITE.texte.AA : SEUILS_D_ACCESSIBILITE.nonTexte);
 }
@@ -1432,13 +1445,13 @@ function seuilDeLaMesure(
 function* mesurerLeVariant(
   variant: VariantLu, cibles: readonly Cible[], toutes: Combinaison[], catalogue: CatalogueDeReference, niveau: NiveauWcag,
   groupes: Map<string, GroupeMesure>, limites: Map<string, Constat>, limitesParVariable: Map<string, LimiteParVariable>,
-  options: { sansRepli?: boolean; couverture?: Couverture; occurrence?: string; sansFondExterne?: boolean } = {},
+  options: { sansRepli?: boolean; couverture?: Couverture; occurrence?: string; sansFondExterne?: boolean; fondsInconnus?: ReadonlyMap<string, Cause> } = {},
 ): Generator<void, void> {
-  const { sansRepli = false, couverture, occurrence, sansFondExterne = false } = options;
+  const { sansRepli = false, couverture, occurrence, sansFondExterne = false, fondsInconnus } = options;
   for (const cible of cibles) {
     yield;
     // Les modes du thème n'entrent dans la mesure d'une cible que si le repli la mesure ; sinon ils ne changent rien à ce qu'elle lit.
-    const combinaisons = !toutes[0]?.sansTheme || leRepliSertA(variant, cible, catalogue, sansRepli) ? toutes : sansLeTheme(toutes);
+    const combinaisons = !toutes[0]?.sansTheme || leRepliSertA(variant, cible, catalogue, sansRepli, fondsInconnus) ? toutes : sansLeTheme(toutes);
     type Mesure = { pire: { rapport: number; seuil: number; etiquette: string; premierPlan: string; fond: string; combinaison: Combinaison } | null; echecs: number; rapports: [string, number][] };
     const mesures = new Map<NomDeFond | '', Mesure>();
     const causes = new Map<string, LimiteDetaillee>();
@@ -1455,7 +1468,7 @@ function* mesurerLeVariant(
       if (limite) { retenirLaLimite({ limite }); continue; }
       // Le layer mesure sa couleur dans les modes qu'il force, l'étiquette reste celle de la combinaison (D18) ; son fond lit la combinaison du variant.
       const combinaison = combinaisonDuLayer(variant, cible.layer, choix, catalogue);
-      const choisis = fondsDeMesure(variant, cible.layer, catalogue, choix, sansRepli);
+      const choisis = fondsDeMesure(variant, cible.layer, catalogue, choix, sansRepli, fondsInconnus);
       if ('limite' in choisis) { retenirLaLimite(choisis); continue; }
       const pile = pileDetaillee(cible.peintures, cible.liaisons, opaciteEffective(variant, cible.layer), catalogue, variant, combinaison);
       if ('limite' in pile) { retenirLaLimite(pile); continue; }
@@ -1582,7 +1595,7 @@ function leRemplissageAtteintLeSeuil(
 function surUnFondNomme(
   cible: Cible, fond: NomDeFond, niveau: NiveauWcag, catalogue: CatalogueDeReference, variant: VariantLu, combinaison: Combinaison,
 ): { type: 'corriger' | 'verifier'; faits: Record<string, string> } {
-  let variableDuTheme: string | null = null;
+  let variableDuTheme: MembreDeLaPaire | null = null;
   for (const liaison of cible.liaisons) {
     if (liaison.champ !== cible.champ) continue;
     variableDuTheme = variableDuThemeAtteinte(catalogue, variant, combinaison, liaison.variable.cle);
@@ -1591,7 +1604,7 @@ function surUnFondNomme(
   const garanti = estGaranti(variableDuTheme, fond, cible.usage, niveau);
   return {
     type: garanti ? 'corriger' : 'verifier',
-    faits: { fondNomme: fond, variableDuTheme: variableDuTheme ?? '', garanti: garanti ? 'oui' : 'non' },
+    faits: { fondNomme: fond, variableDuTheme: variableDuTheme?.variable ?? '', garanti: garanti ? 'oui' : 'non' },
   };
 }
 

@@ -11,6 +11,7 @@
  * attribuer à une icône un slot que le contrat ne contient pas.
  */
 import { normalizeName } from '@ucm-kit/core/format';
+import { citeParUneRegleDIcone } from '@ucm-kit/core/referentiel';
 import { getAllNodes, getAllNodesParEtapes } from './exportableNodes';
 import type { ComposedInstances } from './exportableNodes';
 import { estUnePieceInterne } from './imbriques';
@@ -27,13 +28,11 @@ export type SlotAssignment = {
 /**
  * Vrai si ce node est un calque graphique visé par une règle `@icons`.
  * Un texte ou un composant ne peut pas l'être : la règle désigne le dessin à
- * rendre, jamais le calque qui l'entoure.
+ * rendre, jamais le calque qui l'entoure. La définition est celle du kit
+ * (`citeParUneRegleDIcone`), que C89, C90, C91 et la Préparation lisent aussi.
  */
 export function isIconLayer(node: SceneNode, iconNames: ReadonlySet<string>): boolean {
-  return iconNames.has(champDuNoeud<string>(node, 'name'))
-    && node.type !== 'TEXT'
-    && node.type !== 'COMPONENT'
-    && node.type !== 'COMPONENT_SET';
+  return citeParUneRegleDIcone({ nom: champDuNoeud<string>(node, 'name'), type: node.type }, iconNames);
 }
 
 /**

@@ -8,7 +8,8 @@
  * rien n'est écrit (`non-ucm`). Chaque correction relit ensuite ce que
  * l'analyse avait lu : le layer existe (`objet-change`), les valeurs de son
  * variant sont celles de `aRelire.axes` (`objet-change`), la liaison du champ
- * porte le nom de `aRelire.avant` (`fait-faux`), un champ numérique garde la
+ * porte le nom de `aRelire.avant` et, quand la correction donne `cible.variable`, la clé de cette variable (`fait-faux` : une autre variable
+ * de même nom, liée depuis l'analyse, ou une clé qui ne se lit pas, n'est pas celle que l'analyse a lue), un champ numérique garde la
  * valeur de `aRelire.valeur` quand elle est donnée (`fait-faux`), la peinture
  * de l'indice existe (`objet-change`) et est unie (`fait-faux`), la variable
  * cible se trouve (`cible-introuvable`). Une écriture de Figma qui lève saute la correction
@@ -93,11 +94,12 @@ function axesEgaux(axes: Readonly<Record<string, string>>, valeurs: Record<strin
   return cles.length === Object.keys(valeurs).length && cles.every((cle) => valeurs[cle] === axes[cle]);
 }
 
-/** Le nom de la variable que lie `alias` ; `null` sans liaison, `undefined` quand la variable liée ne se lit pas. */
-async function nomLie(api: ApiDeLiaisons, alias: unknown): Promise<string | null | undefined> {
+/** La variable que lie `alias`, par son nom et sa clé ; `null` sans liaison, `undefined` quand la variable liée ne se lit pas. */
+async function variableLiee(api: ApiDeLiaisons, alias: unknown): Promise<{ readonly nom: string; readonly cle: string | undefined } | null | undefined> {
   if (!estUnObjet(alias) || alias.type !== 'VARIABLE_ALIAS' || typeof alias.id !== 'string') return null;
   try {
-    return (await api.variables.getVariableByIdAsync(alias.id))?.name;
+    const lue = await api.variables.getVariableByIdAsync(alias.id);
+    return lue ? { nom: lue.name, cle: lue.key } : undefined;
   } catch {
     return undefined;
   }
@@ -151,7 +153,10 @@ async function relire(api: ApiDeLiaisons, correction: Correction): Promise<{ lay
   if ('saute' in lue) return lue.saute;
   // La valeur que l'analyse a lue a changé : lier un token choisi pour elle changerait un autre rendu.
   if (lue.cible.genre === 'nombre' && correction.aRelire.valeur !== undefined && lue.cible.valeur !== correction.aRelire.valeur) return 'fait-faux';
-  if ((await nomLie(api, lue.cible.liaison)) !== correction.aRelire.avant) return 'fait-faux';
+  const liee = await variableLiee(api, lue.cible.liaison);
+  if ((liee === null ? null : liee?.nom) !== correction.aRelire.avant) return 'fait-faux';
+  // Le nom ne suffit pas : une autre variable de même nom (autre library) liée depuis l'analyse serait écrasée.
+  if (correction.cible.variable !== undefined && liee && liee.cle !== correction.cible.variable) return 'fait-faux';
   return { layer, cible: lue.cible };
 }
 

@@ -5,7 +5,7 @@
  * son identité (sujet, génération) : le message d'une autre identité est
  * ignoré, sauf celui qui ouvre une analyse.
  */
-import type { RefusDeNom, ReleveDeComposant } from '@ucm-kit/core/controles';
+import { sansLaProposition, type RefusDeNom, type ReleveDeComposant } from '@ucm-kit/core/controles';
 import { TYPES_D_ALERTE, type TypeDAlerte } from '@ucm-kit/core/referentiel';
 
 import type { LectureDeComposant } from '../../composant';
@@ -122,7 +122,7 @@ export function rattacherLeContrasteAuxLibrariesAnciennes(constats: readonly Con
 function visibles(tous: readonly Constat[], ignores: readonly string[], propositions: readonly string[] = []): Constat[] {
   const retirees = new Set(propositions);
   const gardes = tous.filter((constat) => !ignores.includes(constat.id)).map((constat) => retirees.has(constat.id)
-    ? { ...constat, correction: undefined, question: undefined } : constat);
+    ? sansLaProposition(constat) : constat);
   return sansLesTokensQueRelieUneCorrection(rattacherLeContrasteAuxLibrariesAnciennes(gardes));
 }
 

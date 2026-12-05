@@ -355,7 +355,7 @@ test('P41 3.6 (2) : un texte inchangé de la même pièce n’est pas gardé, et
   const d = dessin();
   const { pose, enveloppe } = pastille(d);
   const lecteur = lecteurDirect();
-  const avec = await peinturesDeLInstance('pose', pose, enveloppe, lecteur, [], { iconesImbriquees: async (instance) => instance.id === 'signe-p' });
+  const avec = await peinturesDeLInstance('pose', pose, enveloppe, lecteur, [], { imbriques: async (instance) => (instance.id === 'signe-p' ? { icone: 'Icon' } : null) });
   assert.deepEqual(avec.map(({ calque }) => calque.id), ['trace-p']);
   const sans = lecteurDirect();
   assert.deepEqual(await peinturesDeLInstance('pose', pose, enveloppe, sans, []), []);
@@ -381,7 +381,7 @@ test('P41 3.6 (3) : une icône posée directement dans le variant rend C92 comme
 /** Le fichier d'écriture du test : le variant de l'hôte, l'instance de la pièce, l'icône et son tracé, que `liee` lie à la variable de l'icône. */
 function fichierEcrit(liee: string) {
   const a = atelierDEcriture({
-    lisibles: [{ id: 'V:icone', key: 'Icon/color/icon', name: 'Icon/color/icon' }, { id: 'V:autre', key: 'autre', name: 'Autre/color/icon' }],
+    lisibles: [{ id: 'V:icone', key: 'cle-icon-token', name: 'Icon/color/icon' }, { id: 'V:autre', key: 'cle-autre-token', name: 'Autre/color/icon' }],
     importables: [{ id: 'V:fg', key: 'cle-fg-token', name: FOREGROUND }],
   });
   const jeu = a.jeuDeVariants('jeu', ['State=Default']);

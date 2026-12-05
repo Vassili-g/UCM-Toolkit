@@ -15,6 +15,7 @@ import { creerCheminEnPhrase, creerSegmentAncien, creerSegmentNouveau, creerVari
 import { creerRenommage } from 'ucm-plugin-socle/src/ui/Jeton';
 
 import type { Constat } from '../../messages/commun';
+import { estEcrite } from '../../messages/corrections';
 import { analyseApplicable, type AnalyseRecue } from '../composant/analyse';
 import { creerPuces, pairesDuNom, type VariantDuJeu } from '../composant/variants';
 import { TEXTES } from '../textes';
@@ -153,7 +154,7 @@ const dans = (noeuds: Node[]): DocumentFragment => {
   return morceau;
 };
 
-const ecritLaLigne = (ligne: LigneDeCarte): boolean => ligne.correction.sorte === 'liaison' || ligne.correction.sorte === 'delier' || ligne.correction.sorte === 'regles' || ligne.correction.sorte === 'nom-de-valeur' || ligne.correction.sorte === 'alias-de-mode';
+const ecritLaLigne = (ligne: LigneDeCarte): boolean => estEcrite(ligne.correction.sorte);
 
 export function monterLesCorrections(options: OptionsDesCorrections): Corrections {
   let entree: EntreeDesCorrections | null = null;

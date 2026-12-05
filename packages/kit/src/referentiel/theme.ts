@@ -77,16 +77,34 @@ function formeDuSegment(segment: string, index?: IndexDuVocabulaire): string {
   return motsDuSegment(segment, index).map((mot) => mot.toLowerCase()).join('-');
 }
 
+/** Les segments du nom, normalisés, et le nombre de segments que la fin du nom prête à la variable de dossier reconnue. */
+function lireLeNomDuTheme(nom: string, index?: IndexDuVocabulaire): { variable: VariableDuTheme; segments: string[]; longueur: number } | undefined {
+  const segments = nom.split('/').map((segment) => formeDuSegment(segment, index));
+  for (const variable of VARIABLES_DU_THEME) {
+    const fin = variable.split('/').map((segment) => formeReconnue(segment));
+    if (fin.length <= segments.length && fin.every((segment, rang) => segment === segments[segments.length - fin.length + rang])) {
+      return { variable, segments, longueur: fin.length };
+    }
+  }
+  return undefined;
+}
+
 /**
  * La variable de dossier qu'un nom de `theme` porte par sa fin, quelle que soit l'écriture :
  * `Primary/Solid/default` porte `solid/default`. `undefined` pour `identity` et tout nom inconnu.
  */
 export function variableDuThemeReconnue(nom: string, index?: IndexDuVocabulaire): VariableDuTheme | undefined {
-  const segments = nom.split('/').map((segment) => formeDuSegment(segment, index));
-  return VARIABLES_DU_THEME.find((variable) => {
-    const fin = variable.split('/').map((segment) => formeReconnue(segment));
-    return fin.length <= segments.length && fin.every((segment, rang) => segment === segments[segments.length - fin.length + rang]);
-  });
+  return lireLeNomDuTheme(nom, index)?.variable;
+}
+
+/**
+ * La palette d'une variable du thème : les segments qui précèdent sa variable de dossier, normalisés (`Jaune/Surface/foreground` :
+ * `jaune`). Chaîne vide quand le nom ne porte que la variable. `undefined` pour un nom qui n'en porte aucune. Une garantie du thème se
+ * juge dans une seule palette : deux membres de palettes différentes ne sont dans aucune garantie.
+ */
+export function paletteDuTheme(nom: string, index?: IndexDuVocabulaire): string | undefined {
+  const lu = lireLeNomDuTheme(nom, index);
+  return lu ? lu.segments.slice(0, lu.segments.length - lu.longueur).join('/') : undefined;
 }
 
 /** Le mode du thème qu'un nom de mode désigne, quelle que soit l'écriture ; `undefined` sinon. */

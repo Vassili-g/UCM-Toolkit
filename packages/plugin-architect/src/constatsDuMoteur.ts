@@ -159,6 +159,9 @@ function champsDuPoint(titre: string): Set<string> {
  *
  * - Un point C30 tombe quand un C25 ou un C29 porte le même layer (la racine d'un variant comprise) et le même champ (Q-F3-17). Le kit compte même si le designer a
  *   ignoré son constat : Ignorer ne fait pas revenir le doublon (Q-F89-12), car la clé suffit.
+ * - Un point C30 de couleur tombe quand chaque calque qu'il nomme est la copie (`I…;<identifiant>`, dans une occurrence) d'un calque que C87 `en-dur`
+ *   vise au même champ : lier le maître à un token de l'hôte corrige les deux, et C87 le dit (P41, E-4). La perte « couleur non transmise »
+ *   reste dans l'Exporter.
  * - Un point C44 qui dit qu'aucune instance de règles n'écrit le composant, qu'un conteneur ne nomme personne, ou qu'aucune règle d'usage
  *   n'est déclarée, tombe quand C43 le dit (Q-09, D23). Sans C43, il reste : il porte alors le geste.
  * - Un point C44 « Règle @prop « X » : aucune propriété de variante » tombe quand un C45 `renommee` ou `sans-propriete` nomme la même
@@ -167,6 +170,7 @@ function champsDuPoint(titre: string): Set<string> {
 export function sansLesDoublonsDuMoteur(constats: readonly Constat[]): Constat[] {
   const c43 = constats.some((constat) => constat.code === 'C43');
   const jugesParLeKit = constats.filter((constat) => constat.code === 'C25' || constat.code === 'C29');
+  const peinturesLibresDites = constats.filter((constat) => constat.code === 'C87' && constat.faits.origine === 'en-dur');
   const reglesDitesParC45 = new Set(constats.flatMap((constat) => {
     if (constat.code !== 'C45' || (constat.faits.ecart !== 'renommee' && constat.faits.ecart !== 'sans-propriete')) return [];
     return [cleDeRegle(String(constat.faits.regle ?? ''))];
@@ -182,6 +186,9 @@ export function sansLesDoublonsDuMoteur(constats: readonly Constat[]): Constat[]
     const champs = champsDuPoint(String(constat.faits.titre ?? constat.faits.message ?? ''));
     // La racine d'un variant est un layer pour le kit et un variant pour le moteur : le point la nomme dans `variants`.
     const memeCalque = (kit: Constat): boolean => kit.layers.some((layer) => constat.layers.includes(layer) || constat.variants.includes(layer));
+    // Une copie du calque dans une occurrence se nomme `I<instance>;<identifiant du calque du maître>`.
+    const copieDUnePeintureLibre = (kit: Constat): boolean => constat.layers.length > 0 && constat.layers.every((layer) => layer.includes(';') && kit.layers.includes(layer.slice(layer.lastIndexOf(';') + 1)));
+    if (peinturesLibresDites.some((kit) => champs.has(String(kit.faits.champ)) && copieDUnePeintureLibre(kit))) return false;
     return !jugesParLeKit.some((kit) => champs.has(String(kit.faits.champ)) && memeCalque(kit));
   });
 }
