@@ -286,10 +286,13 @@ export const TEXTES_IGNORES = {
     },
     couleurDInstanceStatut: (hote: string, composant: string): string => `Reliez cette couleur à un token de « ${hote} », ou rétablissez celle de ${composant === '' ? 'son composant' : `« ${composant} »`}`,
     // C92 : une icône posée garde la couleur de son composant, que l'hôte devait remplacer (règle Q-M). La phrase dit le fait, le statut le geste.
-    couleurDIcone: (piece: string, variante: string, instance: string, champ: string, layer: string, token: string): string => {
-      const lieu = piece === '' ? `la variante « ${variante} »` : `le composant interne « ${piece} », variante utilisée « ${variante} »`;
+    // Texte provisoire du lot 3.6 pour un tracé d'icône sous une pièce posée (`sousInstance`) et pour une carte qui réunit plusieurs variantes ; le lot 3.5 le remplace.
+    couleurDIcone: (piece: string, variante: string, instance: string, champ: string, layer: string, token: string, sousInstance = false, variantes = 1): string => {
+      const quand = variantes > 1 ? `${variantes} variantes` : `la variante « ${variante} »`;
+      const lieu = piece === '' ? quand : `le composant interne « ${piece} », ${variantes > 1 ? quand : `variante utilisée « ${variante} »`}`;
+      const sujet = sousInstance ? `l’instance « ${instance} » contient une icône qui garde la couleur de son composant` : `l’icône « ${instance} » garde la couleur de son composant`;
       const etat = token === '' ? 'a une couleur peinte à la main' : `est lié à \`${token}\``;
-      return `Dans ${lieu}, l’icône « ${instance} » garde la couleur de son composant. Le ${PROPRIETES_DE_FIGMA[champ] ?? champ} du layer ${nomDeLayer(layer)} ${etat}.`;
+      return `Dans ${lieu}, ${sujet}. Le ${PROPRIETES_DE_FIGMA[champ] ?? champ} du layer ${nomDeLayer(layer)} ${etat}.`;
     },
     couleurDIconeStatut: (hote: string): string => `Reliez cette couleur à un token de « ${hote} »`,
     // C81 : un variant lie déjà des layers que d'autres variants gardent en dur. La carte propose de reprendre ses liaisons.

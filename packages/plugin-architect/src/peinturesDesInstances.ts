@@ -6,11 +6,14 @@
  * emplacements changés ; `constatsDesCouleursDInstance` les juge. Aucune règle de comparaison ne vit ici.
  *
  * Pour une icône certaine (P38, case 3.1), `garderInchangees` garde aussi les emplacements que `etatDeLaPeintureDInstance` dit inchangés, marqués
- * `inchangee: true` : C92 juge une icône qui garde la couleur de son maître. Les budgets comptent les mêmes paires avec ou sans l'option.
+ * `inchangee: true` : C92 juge une icône qui garde la couleur de son maître. Pour une pièce posée (P41, décision 8), `iconesImbriquees` garde
+ * l'emplacement inchangé de chaque tracé qui descend d'une icône de la pièce, et d'eux seuls : C87 juge les autres couleurs de la pièce.
+ * Les budgets comptent les mêmes paires avec ou sans option.
  *
  * Une lecture refusée, des enfants en nombre différent ou un budget épuisé laissent l'emplacement inconnu : aucun constat.
  */
 import { etatDeLaPeintureDInstance, type PeintureDInstance, type PeintureEtLiaison } from '@ucm-kit/core/controles';
+import { estUnTraceDeLIcone } from '@ucm-kit/core/referentiel';
 import type { LecteurDeChamp } from 'ucm-plugin-socle/src/composant/analyse/acquisition';
 import { correspondancesDeLaDependance, type LecteursDeCorrespondance } from 'ucm-plugin-socle/src/composant/contract/extractSlotTokens';
 import { AnalyseAnnulee, type ContexteCooperatif } from 'ucm-plugin-socle/src/composant/contract/porteeDAnalyse';
@@ -42,12 +45,19 @@ export const PAIRES_PAR_RELEVE = 10_000;
 
 const CHAMPS = ['fills', 'strokes'] as const;
 
+export interface OptionsDesPeintures {
+  /** Garde l'emplacement inchangé de tout calque de l'instance : celle-ci est elle-même une icône. */
+  readonly garderInchangees?: boolean;
+  /** Vrai quand cette instance, posée sous la pièce, est une icône : ses tracés gardent leur emplacement inchangé. Appelée une fois par instance. */
+  readonly iconesImbriquees?: (instance: NoeudLu) => Promise<boolean>;
+}
+
 /**
  * Les emplacements d'une instance de pièce ou de dépendance, `instance` et `maitre` étant ses nœuds natifs, que l'hôte a peints autrement que
  * son composant placé. Tout ou rien : une instance dont la comparaison s'arrête ne rend aucun emplacement.
  */
 export async function peinturesDeLInstance(
-  hote: string, instance: NoeudLu, maitre: NoeudLu, lecteur: LecteurDePeintures, manquees: Manquee[], options: { garderInchangees?: boolean } = {},
+  hote: string, instance: NoeudLu, maitre: NoeudLu, lecteur: LecteurDePeintures, manquees: Manquee[], options: OptionsDesPeintures = {},
 ): Promise<PeintureDInstance[]> {
   const masque = (enfant: NoeudLu): boolean => {
     try { return lecteur.lire(enfant, 'visible') === false; } catch (erreur) {
@@ -61,8 +71,15 @@ export async function peinturesDeLInstance(
     if (consigner) manquees.push({ layer: noeud.id, champ: 'instanceDe', motif: lu.motif });
     return null;
   };
+  // Le parcours lit les enfants d'un calque avant de rendre les siens : le parent d'un calque est connu quand le calque se compare.
+  const parentDe = new Map<string, string>();
+  const dansUneIcone = new Map<string, boolean>();
   const lecteurs: LecteursDeCorrespondance<NoeudLu> = {
-    enfants: (noeud) => lecteur.enfants(noeud, manquees),
+    enfants: (noeud) => {
+      const enfants = lecteur.enfants(noeud, manquees);
+      for (const enfant of enfants) parentDe.set(enfant.id, noeud.id);
+      return enfants;
+    },
     maitreDeLInstance: (enfant) => maitreDe(enfant, true),
     maitreDeLaContrepartie: (enfant) => maitreDe(enfant, false),
     ignore: masque,
@@ -81,6 +98,10 @@ export async function peinturesDeLInstance(
     }
     comparees += 1;
     lecteur.pairesRestantes -= 1;
+    const parent = parentDe.get(noeud.id);
+    const sousUneIcone = parent !== undefined && dansUneIcone.get(parent) === true;
+    dansUneIcone.set(noeud.id, sousUneIcone || (options.iconesImbriquees !== undefined && noeud.type === 'INSTANCE' && noeud.id !== instance.id && await options.iconesImbriquees(noeud)));
+    const garder = options.garderInchangees === true || (sousUneIcone && estUnTraceDeLIcone(noeud, true));
     const posee = await lecteur.peinturesDuCalque(noeud, manquees);
     const attendue = posee ? await lecteur.peinturesDuCalque(contrepartie, manquees) : null;
     if (!posee || !attendue) continue;
@@ -88,7 +109,7 @@ export async function peinturesDeLInstance(
       for (const lue of posee[champ]) {
         const prevue = attendue[champ].find(({ peinture }) => peinture.indice === lue.peinture.indice) ?? null;
         const etat = etatDeLaPeintureDInstance(lue, prevue);
-        if (etat === 'inconnue' || (etat === 'inchangee' && !options.garderInchangees)) continue;
+        if (etat === 'inconnue' || (etat === 'inchangee' && !garder)) continue;
         emplacements.push({
           calque: { id: noeud.id, nom: lecteur.lire<string>(noeud, 'name'), type: noeud.type }, champ, indice: lue.peinture.indice, posee: lue, attendue: prevue,
           ...(etat === 'inchangee' ? { inchangee: true as const } : {}),

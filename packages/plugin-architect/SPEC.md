@@ -663,12 +663,21 @@ composant qui la pose la recolore avec un de ses tokens (règle Q-M de P31). Le
 maître d'Icon garde une couleur d'aperçu, son propre token, pour que le
 designer voie l'icône. Le kit reconnaît l'icône par `estUneIconeCertaine`, sans
 marque à poser. Pour une telle instance, le relevé garde aussi les calques
-restés à la couleur du maître. Dans un fichier UCM, C92 vise un calque d'icône
+restés à la couleur du maître. Sous une pièce posée (`.enveloppePastille`), le
+relevé garde de même les tracés qui descendent d'une icône de la pièce, et eux
+seuls : C87 juge les autres couleurs de la pièce, et une dépendance qui n'est
+pas une icône garde les siennes. Dans un fichier UCM, C92 vise un calque d'icône
 lié à un token du composant de l'icône, glyphe échangé ou non, ou resté peint à
 la main comme son maître. Une liaison à un token de l'hôte ne reçoit rien, et
-le maître d'Icon analysé seul non plus. C92 n'a ni correction ni blocage de
-l'export : plusieurs tokens de l'hôte peuvent convenir. Le contrat d'Icon garde
-sa couleur d'aperçu comme repli réel.
+le maître d'Icon analysé seul non plus. C92 ne bloque pas l'export. Avec le
+catalogue, il propose une correction de liaison vers le token de l'hôte du
+variant (rôle `icon`, sinon `foreground`) quand ce token est unique. Pour un
+`foreground`, un texte visible de la même occurrence, lié à un autre token,
+transforme la correction en question ; l'occurrence d'un tracé sous une pièce
+est cette instance, et un texte d'une autre instance ne compte pas. Appliquer
+relit la liaison du tracé imbriqué et saute la correction si elle a changé. La
+carte réunit les icônes qui portent le même token, le même champ et le même
+chemin de calque. Le contrat d'Icon garde sa couleur d'aperçu comme repli réel.
 
 **Noms de layers (C89, C90, C91).** Le nom d'un layer devient une clé du contrat
 ([recherche P37](../../docs/notes/Recherches/Nommage%20des%20calques/RECHERCHE-NOMMAGE-DES-CALQUES.md)). L'analyse appelle

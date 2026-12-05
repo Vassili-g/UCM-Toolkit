@@ -153,3 +153,78 @@ test('C88 ne reçoit ni correction ni question', () => {
   assert.equal(constat.correction, undefined);
   assert.equal(constat.question, undefined);
 });
+
+/**
+ * P41, lot 3.6 : le texte qui compte pour un `foreground` est celui de la même occurrence que l'icône. Une icône dans une pièce posée a
+ * pour occurrence les calques lus sous cette instance (`dansInstances`) ; une icône posée dans le variant a pour occurrence les calques
+ * du variant. Un texte d'une autre occurrence, lié à un autre token, ne change pas la proposition.
+ */
+const trace = (plus: Partial<PeintureDInstance> = {}): PeintureDInstance => emplacement({ calque: { id: 'I10:5;12:1;12:2', nom: 'Vector', type: 'VECTOR' }, ...plus });
+
+/** Une pièce posée dans le variant : son instance porte les tracés d'icône que le maître de la pièce garde. */
+const instanceDePiece = (id: string, emplacements: PeintureDInstance[] = [trace()]): LayerLu => ({
+  id, nom: `Pose ${id}`, type: 'INSTANCE', parent: 'r', visible: true, opacite: 1, dimensions: { x: 0, y: 0, largeur: 40, hauteur: 24 }, peintures: [], liaisons: [], valeursEnDur: [],
+  sorte: 'piece-interne', instanceDe: { cle: 'enveloppe', nom: '.enveloppePastille', distante: false, pilotee: null }, peinturesDInstance: emplacements,
+});
+
+const texteSous = (id: string, parent: string, token: string | null): LayerLu => ({ ...texte(token), id, parent });
+
+function pieceAvecOccurrences(layers: LayerLu[], dansInstances: LayerLu[]): ReleveDeComposant {
+  const releve = piece(layers, 'Pastille');
+  releve.variants[0].dansInstances = dansInstances;
+  return releve;
+}
+
+test('C92 : un tracé d’icône sous une pièce posée reçoit C92 et sa correction vers le foreground de l’hôte', () => {
+  const [constat, ...autres] = proposer(pieceAvecOccurrences([instanceDePiece('p1')], [texteSous('t1', 'p1', FOREGROUND)]), catalogue(FOREGROUND), null);
+  assert.equal(autres.length, 0);
+  assert.equal(constat.code, 'C92');
+  assert.deepEqual(constat.layers, ['p1']);
+  assert.equal(constat.faits.sousInstance, 1, 'le constat dit que le layer est l’instance de la pièce, non l’icône');
+  assert.equal(proposer(piece([icone()], 'Pastille'), catalogue(FOREGROUND), null)[0].faits.sousInstance, undefined);
+  assert.equal(constat.correction?.cible.layer, 'I10:5;12:1;12:2');
+  assert.equal(constat.correction?.apres.nom, FOREGROUND);
+});
+
+test('C92 : un tracé inchangé sous une pièce posée qui n’est pas un tracé ne reçoit rien', () => {
+  const texteInchange = trace({ calque: { id: 'I10:5;12:3', nom: 'Label', type: 'TEXT' } });
+  assert.deepEqual(proposer(piece([instanceDePiece('p1', [texteInchange])], 'Pastille'), catalogue(FOREGROUND), null), []);
+});
+
+test('C92 : un texte d’aide hors de l’occurrence, lié à un autre token, ne bloque pas la correction', () => {
+  const layers = [instanceDePiece('p1'), instanceDePiece('p2', [])];
+  const dans = [texteSous('t1', 'p1', FOREGROUND), texteSous('aide', 'p2', AUTRE)];
+  const [constat] = proposer(pieceAvecOccurrences([...layers, texte(AUTRE)], dans), catalogue(FOREGROUND, AUTRE), null);
+  assert.equal(constat.question, undefined);
+  assert.equal(constat.correction?.apres.nom, FOREGROUND);
+});
+
+test('C92 : un texte de l’occurrence lié à un autre token donne une question, même nichée sous un cadre', () => {
+  const cadre: LayerLu = { id: 'cadre', nom: 'Cadre', type: 'FRAME', parent: 'p1', visible: true, opacite: 1, dimensions: { x: 0, y: 0, largeur: 40, hauteur: 16 }, peintures: [], liaisons: [], valeursEnDur: [] };
+  const dans = [cadre, texteSous('t1', 'cadre', AUTRE)];
+  const [constat] = proposer(pieceAvecOccurrences([instanceDePiece('p1')], dans), catalogue(FOREGROUND, AUTRE), null);
+  assert.equal(constat.correction, undefined);
+  assert.deepEqual(constat.question, { id: constat.id, candidats: [{ cle: FOREGROUND, nom: FOREGROUND }] });
+});
+
+test('C92 : pour une icône posée dans le variant, un texte lu sous une pièce n’est pas de son occurrence', () => {
+  const dans = [texteSous('t1', 'p1', AUTRE)];
+  const [constat] = proposer(pieceAvecOccurrences([icone(), instanceDePiece('p1', [])], dans), catalogue(FOREGROUND, AUTRE), null);
+  assert.equal(constat.correction?.apres.nom, FOREGROUND);
+});
+
+test('C92 : une pièce posée sans calque lu sous elle n’a pas de texte, la correction se propose', () => {
+  const [constat] = proposer(piece([instanceDePiece('p1')], 'Pastille'), catalogue(FOREGROUND), null);
+  assert.equal(constat.correction?.apres.nom, FOREGROUND);
+});
+
+test('C92 : la correction d’un tracé sous une pièce garde le chemin Figma complet, et le token d’icône passe avant', () => {
+  const [constat] = proposer(pieceAvecOccurrences([instanceDePiece('p1')], [texteSous('t1', 'p1', AUTRE)]), catalogue(FOREGROUND, ICONE, AUTRE), null);
+  assert.equal(constat.correction?.apres.nom, ICONE);
+  assert.equal(constat.correction?.cible.layer, 'I10:5;12:1;12:2');
+});
+
+test('C92 : un tracé inchangé sous une dépendance qui n’est pas une icône ne reçoit rien, elle garde ses couleurs', () => {
+  const badge: LayerLu = { ...instanceDePiece('p1'), sorte: 'dependance', instanceDe: { cle: 'badge', nom: 'Badge', distante: false, pilotee: null } };
+  assert.deepEqual(proposer(piece([badge], 'Pastille'), catalogue(FOREGROUND), null), []);
+});

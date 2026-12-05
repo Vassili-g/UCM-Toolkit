@@ -12,7 +12,7 @@ import { enDur, repeindre } from '../../plugin-socle/tests/generateur/enDur';
 import type { DocumentGenere } from '../../plugin-socle/tests/generateur/types';
 import type { Constat } from '../src/messages/commun';
 import { anomaliesDesPieces, constatsDesPieces } from '../src/couleursDesPieces';
-import { carteDAFaire, type ContexteDAFaire } from '../src/ui/ignores/modele';
+import { carteDAFaire, cartesDAFaire, type ContexteDAFaire } from '../src/ui/ignores/modele';
 import { analyserDocument } from './generateur/analyserDocument';
 
 type ConstatDeTest = { code: string; id: string; type: string; layers: string[]; faits: Record<string, string | number>; correction?: unknown };
@@ -128,4 +128,18 @@ test('P38 3.2 : une icône peinte à la main, ou posée dans un composant intern
   const { token: _token, ...sansToken } = constatDIcone({}).faits;
   assert.match(carteDAFaire({ ...constatDIcone({}), faits: { ...sansToken, origine: 'en-dur' } }, contexte).phrase, /Le fill du layer « Vector » a une couleur peinte à la main.$/);
   assert.match(carteDAFaire(constatDIcone({ piece: '.Cellule', variante: 'Format=Long' }), contexte).phrase, /^Dans le composant interne « .Cellule », variante utilisée « Format=Long », l’icône « Icon »/);
+});
+
+test('P41 3.6 : les C92 sans correction ni question d’une même icône dans 90 variants font une carte, et un tracé sous une pièce le dit', () => {
+  const constats = Array.from({ length: 90 }, (_, rang): Constat => ({
+    ...constatDIcone({ instance: 'pose', variante: `State=S${rang}`, sousInstance: 1 }), id: `C92:v${rang}:pose:trace:fills:0`, variants: [`v${rang}`], layers: [`pose-${rang}`],
+  }));
+  const autre: Constat = { ...constatDIcone({ instance: 'pose', calque: 'Autre tracé' }), id: 'C92:v0:pose:autre:fills:0' };
+  const cartes = cartesDAFaire([...constats, autre], contexte);
+  assert.equal(cartes.length, 2);
+  assert.equal(cartes[0].groupe.length, 90);
+  assert.equal(cartes[0].aSelectionner.length, 90);
+  assert.equal(cartes[0].phrase, 'Dans 90 variantes, l’instance « pose » contient une icône qui garde la couleur de son composant. Le fill du layer « Vector » est lié à `components.icon.color.icon`.');
+  assert.equal(cartes[1].groupe.length, 1);
+  assert.match(cartes[1].phrase, /^Dans la variante « State=Default », l’icône « pose » garde la couleur de son composant\./);
 });

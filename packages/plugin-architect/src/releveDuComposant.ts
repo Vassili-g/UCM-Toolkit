@@ -835,7 +835,9 @@ async function lireLeLayer(port: PortDuComposant, lecteur: Lecteur, etape: Etape
         layer.instanceDe = instance.instanceDe;
         await marquerLImbrique(layer, instance.instanceDe.nom, instance.natif, lecteur, manquees);
         if (instanceAComparerAuMaitre(layer.sorte)) {
-          const emplacements = await peinturesDeLInstance(id, noeud, instance.natif, lecteur, manquees, { garderInchangees: estUneIconeCertaine(layer) });
+          // Les instances comparées sont des dépendances ou des pièces. Sous une pièce posée, les tracés des icônes gardent aussi leur peinture inchangée : C92 les juge (P41, décision 8).
+          const iconesImbriquees = !estUneDependance(layer.sorte) ? (interieure: NoeudLu) => estUneInstanceDIcone(interieure, lecteur) : undefined;
+          const emplacements = await peinturesDeLInstance(id, noeud, instance.natif, lecteur, manquees, { garderInchangees: estUneIconeCertaine(layer), ...(iconesImbriquees ? { iconesImbriquees } : {}) });
           if (emplacements.length > 0) layer.peinturesDInstance = emplacements;
         }
         if (lecteur.maitresDeWrappersLus.has(instance.natif.id)) noterLExposition(noeud, instance.natif, lecteur, manquees);
@@ -858,6 +860,20 @@ async function lireLeLayer(port: PortDuComposant, lecteur: Lecteur, etape: Etape
     if (layer.texte) autoRenameDuTexte(noeud, layer.texte, lecteur, manquees);
   }
   return layer;
+}
+
+/**
+ * Vrai quand une instance sous une pièce posée est une icône certaine : le critère de `estUneIconeCertaine`, sur les faits que le relevé lit
+ * d'une instance. Le parcours des correspondances consigne déjà un maître illisible : cette lecture n'ajoute aucune manquée.
+ */
+async function estUneInstanceDIcone(noeud: NoeudLu, lecteur: Lecteur): Promise<boolean> {
+  try {
+    const lue = await instanceDe(noeud, lecteur, []);
+    return lue !== undefined && estUneIconeCertaine({ nom: lecteur.lire<string>(noeud, 'name'), type: noeud.type, instanceDe: lue.instanceDe });
+  } catch (erreur) {
+    if (erreur instanceof AnalyseAnnulee) throw erreur;
+    return false;
+  }
 }
 
 /** Au plus ce nombre de calques se visite sous une instance ; au-delà, l'instance n'est pas lue et la manquée le dit. */
