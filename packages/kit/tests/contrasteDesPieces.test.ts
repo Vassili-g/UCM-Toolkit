@@ -182,6 +182,15 @@ test('P41 3.4 : la couleur d’aperçu ne se mesure jamais, la couleur que l’o
   assert.deepEqual(c49(contraste(releve, couleurs(verdicts, [retiree]))), [], 'un texte sans peinture n’a rien à mesurer');
 });
 
+test('P41 3.4 : une peinture liée que l’occurrence pose avec une opacité se mesure avec cette opacité', () => {
+  const { releve, verdicts } = enveloppe('groupe/color/fond');
+  const lieeAuClair = { genre: 'liee' as const, variable: 'groupe/color/clair/foreground' };
+  assert.deepEqual(c49(contraste(releve, couleurs(verdicts, [occurrence('i1', ['vp'], { repeints: repeintDuTexte(lieeAuClair) })]))), [], 'à pleine opacité, 4,95 passe');
+  const [constat] = c49(contraste(releve, couleurs(verdicts, [occurrence('i2', ['vp'], { repeints: repeintDuTexte({ ...lieeAuClair, opacite: 0.5 }) })])));
+  assert.ok(constat, 'le même token à 50 % d’opacité sur le fond blanc passe sous 4,5');
+  assert.ok(Number(constat.faits.rapport) < 4.5);
+});
+
 test('P41 3.4 : un aperçu sans repeint prouvé ne se mesure pas et rend sa couverture', () => {
   const { releve, verdicts } = enveloppe('groupe/color/fond');
   const sansRepeint = contraste(releve, couleurs(verdicts, []));

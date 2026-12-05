@@ -84,7 +84,7 @@ export type JugementDesCouleurs = {
 export type EmplacementDePeinture = { chemin: string[]; champ: Champ; indice: number };
 
 /**
- * Une occurrence de pièce et ce qu'elle repeint (P41, lot 3.4). `signature` est celle de `releveDesPeintures` : `lie:<id de la variable>`,
+ * Une occurrence de pièce et ce qu'elle repeint (P41, lot 3.4). `signature` est celle de `releveDesPeintures` : `lie:<id de la variable>@opacité`,
  * `libre:r,g,b@opacité`, `type:<type>`, ou `retiree` pour une peinture que l'occurrence a retirée ou masquée. Seuls les emplacements où la
  * peinture de l'occurrence diffère de celle de la variante qu'elle cite s'y trouvent ; la convention d'UCM les étend à toutes ses `atteintes`.
  */

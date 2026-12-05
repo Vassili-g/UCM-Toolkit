@@ -5,6 +5,8 @@ import { jugerLesCouleursDesPieces } from '../src/composant/contract/jugementDes
 import { analyserLeDessin } from './generateur/analyse';
 import { dessinerLaboratoire } from './generateur/dessinsLaboratoires';
 import { calqueDe } from './generateur/capacites';
+import { alias } from './generateur/modele';
+import { repeindre } from './generateur/enDur';
 
 for (const invisible of ['visible', 'opacity'] as const) {
   test(`une peinture sans rendu (${invisible}) ne reçoit aucun jugement`, async () => {
@@ -41,4 +43,16 @@ test('un fond générique repeint à chaque occurrence reste dans les renvois', 
   const jugement = jugerLesCouleursDesPieces(interne, { dossierDesComposants: 'components' });
   assert.ok(jugement.couleurs.some((c) => c.verdict === 'apercu'));
   assert.deepEqual(renvois.map((r) => r.feuille), avant);
+});
+
+test('P41 3.4 : une occurrence qui ne change que l’opacité d’une peinture liée la repeint', async () => {
+  const doc = dessinerLaboratoire('apercu-sans-instance');
+  const liee = (opacity: number) => ({ type: 'SOLID', visible: true, opacity, blendMode: 'NORMAL', boundVariables: { color: alias('gris') } });
+  repeindre(doc, 'pose', 'fills', [liee(1)], 'halo-0');
+  repeindre(doc, 'pose-bis', 'fills', [liee(0.5)], 'halo-0');
+  const { interne } = await analyserLeDessin(doc);
+  const { occurrences } = jugerLesCouleursDesPieces(interne, { dossierDesComposants: 'components' });
+  const signatures = (instance: string) => occurrences.find((occurrence) => occurrence.instance === instance)?.repeints.map(({ signature }) => signature);
+  assert.deepEqual(signatures('pose'), [], 'la même variable à la même opacité ne repeint rien');
+  assert.deepEqual(signatures('pose-bis'), ['lie:gris@0.5'], 'la même variable à une autre opacité repeint, et la signature porte l’opacité');
 });

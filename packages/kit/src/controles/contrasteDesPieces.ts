@@ -22,7 +22,7 @@ import { peintureVisible, type LayerLu, type LiaisonLue, type PeintureLue, type 
 export type PoseDeLOccurrence =
   | { readonly genre: 'retiree' }
   | { readonly genre: 'libre'; readonly couleur: { readonly r: number; readonly g: number; readonly b: number }; readonly opacite: number }
-  | { readonly genre: 'liee'; readonly variable: string }
+  | { readonly genre: 'liee'; readonly variable: string; /** L'opacité de la peinture liée ; absente : 1. */ readonly opacite?: number }
   | { readonly genre: 'autre'; readonly type: string };
 
 /** Un emplacement du maître d'une variante de la pièce, par identifiant de calque, champ et indice, avec la peinture que l'occurrence y pose. */
@@ -102,7 +102,7 @@ function peintureRepeinte(ancienne: PeintureLue | undefined, champ: Champ, indic
   switch (pose.genre) {
     case 'retiree': return { ...base, visible: false };
     case 'libre': return { ...base, type: 'SOLID', visible: true, opacite: pose.opacite, blendMode: 'NORMAL', couleur: { ...pose.couleur, a: 1 } };
-    case 'liee': return { champ, indice, type: 'SOLID', visible: true, opacite: 1, blendMode: 'NORMAL' };
+    case 'liee': return { champ, indice, type: 'SOLID', visible: true, opacite: pose.opacite ?? 1, blendMode: 'NORMAL' };
     case 'autre': return { champ, indice, type: pose.type, visible: true, opacite: 1, blendMode: 'NORMAL' };
   }
 }
