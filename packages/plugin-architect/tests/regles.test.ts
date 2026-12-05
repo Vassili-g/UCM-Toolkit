@@ -178,3 +178,55 @@ test('retenirLesModeles : le modèle réduit à la propriété, sous l’identif
   assert.deepEqual(cibles(retenus.get('regles:ajouter:1:2:dismissible')!, 'boolean'), ['dismissible']);
   assert.equal(retenus.get('regles:ajouter:1:2:state')!.sections[0].elements.every((e) => e.genre === 'regle'), true);
 });
+
+// La taille d'une icône exposée suit celle du composant : le moteur la marque (`taillesDIconesExposees`), le contrat la publie, aucune règle ne la réclame.
+const enumDe = (...values: string[]) => ({ type: 'enum', values, default: values[0] });
+const contratBalise = {
+  props: {
+    label: { type: 'string', default: '' },
+    iconLeftGlyph: enumDe('etoile', 'lune'), iconLeftSize: enumDe('sm', 'md'),
+    iconRightGlyph: enumDe('etoile', 'lune'), iconRightSize: enumDe('sm', 'md'),
+    sizewrapperbaliseSize: enumDe('sm', 'md'),
+  },
+} as unknown as ContratLu;
+
+function releveDeBalise(taillesDIconesExposees: string[], presentes: string[] = []): ReleveDesRegles {
+  const surface = surfaceDesRegles(new Set(['label']), { props: contratBalise.props as never, imbriques: { auParent: [], sansRegles: [], sansPorteur: [] }, taillesDIconesExposees });
+  const modele = modeleDeRegles('Balise', restreindreAuParent(contratBalise, surface!));
+  return {
+    composant: { id: '1:2', nom: 'Balise' }, instancePresente: true, modele, proprietes: proprietesDuModele(modele), publiees: Object.keys(contratBalise.props!),
+    documentees: [], presentes, manquantes: reglesManquantes(modele, new Set(presentes.map(cibleCompacte))),
+  };
+}
+
+const reclamees = (constats: ReturnType<typeof constatsDeRegles>) => constats.filter((c) => c.faits.ecart === 'sans-regle').map((c) => c.faits.propriete);
+
+test('C45 : la taille d’une icône exposée n’est réclamée ni pour la gauche ni pour la droite', () => {
+  const reclame = reclamees(constatsDeRegles(releveDeBalise(['iconLeftSize', 'iconRightSize'])));
+  assert.ok(!reclame.includes('iconLeftSize') && !reclame.includes('iconRightSize'), `réclamées : ${reclame.join(', ')}`);
+});
+
+test('le bloc de règles et les règles manquantes ne contiennent pas la taille d’une icône exposée', () => {
+  const sans = releveDeBalise(['iconLeftSize', 'iconRightSize']);
+  assert.ok(!sans.proprietes.includes('iconLeftSize') && !sans.proprietes.includes('iconRightSize'));
+  const cibleDe = (releve: ReleveDesRegles) => [...cibles(releve.manquantes, 'prop'), ...cibles(releve.manquantes, 'boolean')].join(' ');
+  assert.doesNotMatch(cibleDe(sans), /iconleftsize|iconrightsize/i);
+  assert.match(cibleDe(releveDeBalise([])), /iconleftsize/i, 'sans marquage, la règle reste réclamée');
+});
+
+test('C45 : l’échange de glyphe d’une icône exposée reste réclamé sans règle', () => {
+  const constats = constatsDeRegles(releveDeBalise(['iconLeftSize', 'iconRightSize']));
+  const reclame = reclamees(constats);
+  assert.ok(reclame.includes('iconLeftGlyph') && reclame.includes('iconRightGlyph'));
+  assert.ok(constats.find((c) => c.faits.propriete === 'iconLeftGlyph')?.correction, 'la correction « ajouter » reste proposée');
+});
+
+test('C45 : l’axe Size d’une pièce exposée reste réclamé', () => {
+  assert.ok(reclamees(constatsDeRegles(releveDeBalise(['iconLeftSize', 'iconRightSize']))).includes('sizewrapperbaliseSize'));
+});
+
+test('une règle écrite pour la taille d’une icône exposée vise une propriété réelle', () => {
+  const releve = releveDeBalise(['iconLeftSize', 'iconRightSize']);
+  const constats = constatsDeRegles({ ...releve, documentees: ['iconLeftSize'], presentes: ['iconleftsize.sm', 'iconleftsize.md'] });
+  assert.ok(!constats.some((c) => c.faits.ecart === 'sans-propriete'));
+});

@@ -155,6 +155,11 @@ export type ResultatInterne = {
   props: Record<string, ContractProp>;
   stateModel: StateModel | null;
   imbriques: ReleveDesImbriques;
+  /**
+   * Les clés de `props` qui publient la taille d'une icône exposée. Le contrat les publie ; les règles d'usage n'en réclament aucune,
+   * la taille d'une icône suivant celle du composant. Vide avant la fin de `calculerLAnalyse`.
+   */
+  taillesDIconesExposees: readonly string[];
   /** Les règles telles que l'étape `regles` les a lues. */
   rules: ExtractedRules;
   couverture: CouvertureDeLAnalyse;
@@ -875,6 +880,7 @@ async function calculerUnProprietaire(
     props,
     stateModel,
     imbriques,
+    taillesDIconesExposees: [],
     rules,
     couverture: couvertureDe(bornee?.bilan),
     pourLaPublication: {
@@ -994,9 +1000,10 @@ async function calculerUnProprietaire(
 
       Object.assign(resultat.pourLaPublication, { propertyBindings, appliedByVariant, liaisonsExposees,
         proprietesExposees: exposees.posees, liaisonsDesPieces: { restantes: propertyBindings, passees: [] }, icons, iconesEn15 });
+      resultat.taillesDIconesExposees = [...exposees.taillesDIcones];
       Object.assign(resultat, joindreLesCanaux({ composant: componentSet, imbriques, warnings,
         avertissementsDeStructure: extracted.warnings, projectionWarnings }));
-      return modeleDeLaSurface(propertyModel, props, exposees.posees);
+      return modeleDeLaSurface(propertyModel, props, exposees.posees, exposees.taillesDIcones);
     },
   });
   return resultat;
