@@ -19,8 +19,14 @@
  * qu'elle cite : la convention d'UCM étend cette valeur imposée à toutes les variantes qu'elle atteint (§2.12, étape 5). Une occurrence
  * qui atteint la variante sans repeindre l'emplacement laisse voir la couleur du maître : la variante publie sa couleur (A21).
  *
+ * Une peinture libre (un SOLID visible sans variable) du maître se juge de la même façon, à son indice dans la pile du champ : son « token »
+ * est la signature de sa couleur (`releveDesPeintures`). Une occurrence la remplace quand sa pile porte à cet indice une autre peinture,
+ * ou aucune peinture visible. Un champ que l'occurrence n'a pas lu en entier laisse l'emplacement sans verdict. Le contrat ne publie
+ * jamais une peinture libre (Q1 de P41) : l'aperçu comme l'anomalie y restent absents, et l'Exporter garde son diagnostic de couleur
+ * non transmise.
+ *
  * Sans dossier désigné (fichier libre, F17), aucun token n'est du composant et une anomalie ne se distingue pas d'une couleur réelle :
- * seul le remplacement compte, les autres emplacements se publient telles quelles.
+ * seul le remplacement compte, les autres emplacements se publient telles quelles. Une peinture libre n'y reçoit aucun jugement.
  *
  * `assemblageDesPieces.ts` appelle ce jugement.
  */
@@ -29,7 +35,7 @@ import { verdictDeLaCouleur, type VerdictDeCouleur } from '@ucm-kit/core/control
 import { axesAtteignables } from '@ucm-kit/core/lecteurs/navigateur';
 import type { ResultatInterne } from '../analyse/resultat';
 import type { PublishedNodePaths } from './extractLayout';
-import type { VariantColor, VariantStrokeColor, VariantTokenLeaves } from './extractSlotTokens';
+import { releveDesPeintures, type ReleveDesPeintures, type VariantColor, type VariantStrokeColor, type VariantTokenLeaves } from './extractSlotTokens';
 import type { RenvoiDePiece } from './renvoisDesPieces';
 
 type Analyse = ResultatInterne;
@@ -51,8 +57,12 @@ export type JugementDUneCouleur = {
   /** Chemin du calque publié qui porte la peinture. */
   chemin: string[];
   champ: Champ;
-  /** Nom nu du token, sans accolades. */
+  /** Nom nu du token, sans accolades. Pour une peinture libre, la signature de sa couleur (`libre:r,g,b@opacité`). */
   token: string;
+  /** Une peinture libre du maître, sans variable : seule elle porte `indice`. */
+  enDur?: true;
+  /** Rang de la peinture libre dans `fills` ou `strokes` du calque. */
+  indice?: number;
   verdict: Verdict;
   /** Les identifiants des calques de la variante qui portent la couleur à ce chemin : Architect les retrouve dans son relevé. */
   noeuds: string[];
@@ -62,6 +72,8 @@ export type JugementDesCouleurs = {
   couleurs: JugementDUneCouleur[];
   /** Les feuilles des variantes de chaque pièce citée, sans les couleurs d'aperçu. Une variante intacte garde sa feuille d'origine. */
   feuilles: Map<ComponentNode, VariantTokenLeaves>;
+  /** Les calques dont chaque peinture libre est jugée d'aperçu, `nodeId|champ` : leur perte de couleur non transmise ne se publie pas. */
+  apercusEnDur: Set<string>;
 };
 
 /** Une occurrence de pièce, avec le propriétaire qui la pose. */
@@ -91,6 +103,27 @@ function emplacementsDe(feuille: VariantTokenLeaves, chemins: PublishedNodePaths
   }
   return emplacements;
 }
+
+const cleDeLaPeinture = (chemin: readonly string[], champ: Champ, indice: number): string => `${cleDe(chemin, champ)}|${indice}|libre`;
+
+/** Les peintures d'une feuille par emplacement : la signature de chaque peinture visible, et les champs que la lecture a rendus en entier. */
+function pilesDe(releve: ReleveDesPeintures, chemins: PublishedNodePaths): { piles: Map<string, string>; lus: Set<string> } {
+  const piles = new Map<string, string>();
+  const lus = new Set<string>();
+  for (const cle of releve.lus) {
+    const [id, champ] = cle.split('|');
+    const chemin = chemins.get(id);
+    if (chemin) lus.add(cleDe(chemin, champ as Champ));
+  }
+  for (const { nodeId, champ, indice, visible, signature } of releve.peintures) {
+    const chemin = chemins.get(nodeId);
+    if (chemin) piles.set(cleDeLaPeinture(chemin, champ, indice), visible ? signature : RETIREE);
+  }
+  return { piles, lus };
+}
+
+/** La peinture que l'occurrence a retirée ou masquée : distincte d'un champ qu'elle n'a pas lu. */
+const RETIREE = 'retiree';
 
 const memeEnsemble = (gauche: ReadonlySet<string>, droite: ReadonlySet<string>): boolean => gauche.size === droite.size && [...gauche].every((token) => droite.has(token));
 
@@ -142,6 +175,8 @@ type Jugee = {
   atteintes: ReadonlySet<string>;
   /** Les emplacements où la feuille de l'occurrence diffère de celle de la variante citée, avec les tokens que l'occurrence y pose. */
   repeints: ReadonlyMap<string, ReadonlySet<string>>;
+  /** Les emplacements de peinture libre dont l'occurrence n'a pas lu le champ : aucun verdict ne se prouve. */
+  incertains: ReadonlySet<string>;
 };
 
 function jugerUneOccurrence(occurrence: Occurrence): Jugee {
@@ -155,7 +190,20 @@ function jugerUneOccurrence(occurrence: Occurrence): Jugee {
     const pose = posee.get(cle) ?? new Set<string>();
     if (!memeEnsemble(maitre.get(cle) ?? new Set(), pose)) repeints.set(cle, pose);
   }
-  return { occurrence, atteintes: variantesAtteintes(occurrence), repeints };
+  const incertains = new Set<string>();
+  const feuilleDuMaitre = citee ? extracted.vuesParVariant.get(citee)?.feuille : undefined;
+  if (feuilleDuMaitre) {
+    const cheminsDuMaitre = extracted.cheminsParVariant.get(citee as ComponentNode) ?? new Map();
+    const duMaitre = pilesDe(releveDesPeintures(feuilleDuMaitre), cheminsDuMaitre);
+    const dePose = pilesDe(releveDesPeintures(renvoi.feuille), renvoi.chemins);
+    for (const cle of new Set([...duMaitre.piles.keys(), ...dePose.piles.keys()])) {
+      const champ = cle.split('|').slice(0, -2).join('|');
+      if (!dePose.lus.has(champ)) { incertains.add(cle); continue; }
+      const pose = dePose.piles.get(cle) ?? RETIREE;
+      if ((duMaitre.piles.get(cle) ?? RETIREE) !== pose) repeints.set(cle, new Set([pose]));
+    }
+  }
+  return { occurrence, atteintes: variantesAtteintes(occurrence), repeints, incertains };
 }
 
 /**
@@ -176,6 +224,7 @@ export function jugerLesCouleursDesPieces(hote: Analyse, options: OptionsDeJugem
 
   const couleurs: JugementDUneCouleur[] = [];
   const feuilles = new Map<ComponentNode, VariantTokenLeaves>();
+  const peintures = new Map<string, { libres: number; apercus: number }>();
   for (const [piece, jugees] of parCible) {
     const { matrix, extracted } = piece.pourLaPublication;
     const cle = cles.get(piece) as string;
@@ -207,6 +256,27 @@ export function jugerLesCouleursDesPieces(hote: Analyse, options: OptionsDeJugem
         if (gardes.length === couleur.nodeIds.length) return [couleur];
         return gardes.length === 0 ? [] : [{ ...couleur, nodeIds: gardes }];
       });
+      if (dossierDesComposants !== undefined) {
+        const relevee = pilesDe(releveDesPeintures(feuille), chemins);
+        const libres = releveDesPeintures(feuille).peintures.filter(({ libre }) => libre);
+        for (const { nodeId, champ, indice, signature } of libres) {
+          const chemin = chemins.get(nodeId);
+          if (!chemin || !relevee.lus.has(cleDe(chemin, champ))) continue;
+          const emplacement = cleDeLaPeinture(chemin, champ, indice);
+          const calque = peintures.get(`${nodeId}|${champ}`) ?? { libres: 0, apercus: 0 };
+          peintures.set(`${nodeId}|${champ}`, calque);
+          calque.libres += 1;
+          if (montrent.some(({ incertains }) => incertains.has(emplacement))) continue;
+          const clef = `${emplacement}|${signature}`;
+          const connu = jugements.get(clef);
+          if (connu) { if (!connu.noeuds.includes(nodeId)) connu.noeuds.push(nodeId); if (connu.verdict === 'apercu') calque.apercus += 1; continue; }
+          const rendu = verdictDeLaCouleur({ token: signature, hote: nomDeLHote, dossier: dossierDesComposants, emplacement, affichantes: montrent });
+          const jugement: JugementDUneCouleur = { piece: cle, variant: component.id, chemin: [...chemin], champ, token: signature, enDur: true, indice, verdict: rendu, noeuds: [nodeId] };
+          jugements.set(clef, jugement);
+          couleurs.push(jugement);
+          if (rendu === 'apercu') calque.apercus += 1;
+        }
+      }
       const paints = garder('fills', feuille.paints);
       const strokes = garder('strokes', feuille.strokes);
       const intacte = paints.length === feuille.paints.length && strokes.length === feuille.strokes.length
@@ -214,5 +284,6 @@ export function jugerLesCouleursDesPieces(hote: Analyse, options: OptionsDeJugem
       feuilles.set(component, intacte ? feuille : { paints, strokes });
     }
   }
-  return { couleurs, feuilles };
+  const apercusEnDur = new Set([...peintures].filter(([, { libres, apercus }]) => libres === apercus).map(([cle]) => cle));
+  return { couleurs, feuilles, apercusEnDur };
 }

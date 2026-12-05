@@ -115,6 +115,8 @@ export type PointACorriger = {
   readonly propriete?: string;
   /** Le token dont ce constat dit le rôle contradictoire. La 15.0 ne publie pas ce constat quand la couleur est d'aperçu (D2). */
   readonly conflitDeRole?: string;
+  /** Le champ dont une peinture libre (sans variable) motive ce constat. La 15.0 ne le publie pas quand le jugement des couleurs tient chaque peinture libre du calque pour d'aperçu (D2). */
+  readonly peintureLibre?: 'fills' | 'strokes';
   /** Le nom Figma du style d'effets dont une ombre n'a pas de couleur liée : la 15.0 publie cette perte au chemin de la couleur dans `effectStyles`. */
   readonly styleDEffetsSansCouleur?: string;
   /**
@@ -140,12 +142,7 @@ export type Constat = {
   readonly manque: string;
   readonly impact: string;
   readonly action: string;
-  readonly contractPath?: string;
-  readonly propriete?: string;
-  readonly conflitDeRole?: string;
-  readonly styleDEffetsSansCouleur?: string;
-  readonly effetsOmis?: readonly EffetOmis[];
-};
+} & Pick<PointACorriger, 'contractPath' | 'propriete' | 'conflitDeRole' | 'peintureLibre' | 'styleDEffetsSansCouleur' | 'effetsOmis'>;
 
 /** La phrase compacte, dérivée des parties. Unique autorité sur cette jonction. */
 export function phraseDe(point: PointACorriger): string {
@@ -339,6 +336,7 @@ export function pointDe(sujetTexte: string, constat: Constat): PointACorriger {
     ...(constat.contractPath ? { contractPath: constat.contractPath } : {}),
     ...(constat.propriete ? { propriete: constat.propriete } : {}),
     ...(constat.conflitDeRole ? { conflitDeRole: constat.conflitDeRole } : {}),
+    ...(constat.peintureLibre ? { peintureLibre: constat.peintureLibre } : {}),
     ...(constat.styleDEffetsSansCouleur ? { styleDEffetsSansCouleur: constat.styleDEffetsSansCouleur } : {}),
     ...(constat.effetsOmis && constat.effetsOmis.length > 0 ? { effetsOmis: constat.effetsOmis } : {}),
   };

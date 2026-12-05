@@ -84,6 +84,44 @@ export type ObservationDeFeuille = {
 
 const observations = new WeakMap<VariantTokenLeaves, ObservationDeFeuille>();
 
+/** Une peinture de calque, à son indice dans la pile du champ. Le contrat ne publie pas les peintures libres : seul le jugement des pièces les lit. */
+export type PeintureReleveeDUnCalque = {
+  readonly nodeId: string;
+  readonly champ: (typeof BOUND_FIELDS)[number];
+  /** Rang dans `fills` ou `strokes` du calque, peintures masquées comprises. */
+  readonly indice: number;
+  readonly visible: boolean;
+  /** Une peinture libre est un SOLID visible sans variable. */
+  readonly libre: boolean;
+  /** Ce qui distingue deux peintures : la variable liée, la couleur et l'opacité d'une peinture libre, ou le type d'une autre. */
+  readonly signature: string;
+};
+
+/**
+ * Les peintures d'un variant ou d'une occurrence, liées ou libres. `lus` nomme les champs lus en entier (`nodeId|champ`) : un champ
+ * absent de `lus` est inconnu, et se distingue d'un champ lu et vide, dont les peintures ont été retirées.
+ */
+export type ReleveDesPeintures = {
+  readonly lus: ReadonlySet<string>;
+  readonly peintures: readonly PeintureReleveeDUnCalque[];
+};
+
+const releves = new WeakMap<VariantTokenLeaves, ReleveDesPeintures>();
+
+/** Le relevé des peintures du parcours qui a produit cette feuille ; vide pour une feuille construite à la main. */
+export function releveDesPeintures(feuille: VariantTokenLeaves): ReleveDesPeintures {
+  return releves.get(feuille) ?? { lus: new Set(), peintures: [] };
+}
+
+const arrondi = (valeur: number): number => Math.round(valeur * 10000) / 10000;
+
+function signatureDeLaPeinture(paint: PeintureLue, alias: VariableAlias | null): string {
+  if (alias) return `lie:${alias.id}`;
+  if (paint.type !== 'SOLID' || !paint.color) return `type:${paint.type}`;
+  const { r, g, b } = paint.color;
+  return `libre:${arrondi(r)},${arrondi(g)},${arrondi(b)}@${arrondi(paint.opacity ?? 1)}`;
+}
+
 /** Les comptes du parcours qui a produit cette feuille ; vides pour une feuille construite à la main. */
 export function observationDeLaFeuille(feuille: VariantTokenLeaves): ObservationDeFeuille {
   return observations.get(feuille) ?? { libres: 0, nonLues: 0, visibles: 0 };
@@ -188,6 +226,9 @@ function peint(paint: PeintureLue): boolean {
   return paint.type === 'SOLID' && peintureVisible(paint);
 }
 
+/** Un contour d'épaisseur nulle ne trace rien. */
+const contourSansEpaisseur = (node: SceneNode): boolean => champDuNoeud(node, 'strokeWeight') === 0;
+
 /** La variable qu'une peinture porte elle-même, ou `null`. */
 function aliasDuPaint(paint: PeintureLue): VariableAlias | null {
   return (paint.boundVariables?.color as VariableAlias | undefined) ?? null;
@@ -217,7 +258,7 @@ function aliasDuPaint(paint: PeintureLue): VariableAlias | null {
 function lirePeintures(
   node: SceneNode,
   field: (typeof BOUND_FIELDS)[number],
-): { aliases: VariableAlias[]; libres: number; visibles: number } {
+): { aliases: VariableAlias[]; libres: number; visibles: number; lues?: readonly PeintureLue[] } {
   const duNode = variableAliases(getBinding(node, field));
   const values = node as unknown as Record<string, unknown>;
   const lues = peinturesDuNoeud(node, field);
@@ -228,7 +269,7 @@ function lirePeintures(
   const liste = lues.valeur;
   // Un contour d'épaisseur nulle ne trace rien. Ce qu'il publie ne change pas
   // pour autant : la réserve porte sur le geste demandé, pas sur le relevé.
-  if (field === 'strokes' && champDuNoeud(node, 'strokeWeight') === 0) return { aliases: duNode, libres: 0, visibles: 0 };
+  if (field === 'strokes' && contourSansEpaisseur(node)) return { aliases: duNode, libres: 0, visibles: 0 };
   // Le node connaît une liaison qu'aucune peinture ne déclare : la lecture
   // exacte est incomplète, et seul le repli garantit qu'aucune ne se perd.
   if (liste.filter((paint) => aliasDuPaint(paint)).length < duNode.length) {
@@ -244,7 +285,7 @@ function lirePeintures(
     if (alias) aliases.push(alias);
     else libres += 1;
   }
-  return { aliases, libres, visibles };
+  return { aliases, libres, visibles, lues: liste };
 }
 
 /**
@@ -283,6 +324,7 @@ function warnPeinturesLibres(
   }
   pousserLocalise(warnings, 'Layer', node, {
     famille: 'variables',
+    peintureLibre: field,
     manque: `${plusieurs ? `${libres} ${nom} ne sont reliés` : `son ${nom} n’est relié`} `
       + `à aucune variable Figma.`,
     impact: `Le contrat ne publie que les couleurs liées : le développeur rendra ce layer `
@@ -308,6 +350,8 @@ export async function getSlotTokens(
 ): Promise<VariantTokenLeaves> {
   let libresVus = 0;
   let visiblesVus = 0;
+  const peinturesVues: PeintureReleveeDUnCalque[] = [];
+  const champsLus = new Set<string>();
   const pending: Array<{
     node: SceneNode;
     field: (typeof BOUND_FIELDS)[number];
@@ -319,6 +363,20 @@ export async function getSlotTokens(
     Promise<{ width: StrokeWidth | null; align: StrokeAlignment | null }>
   >();
 
+  // `lirePeintures` ne rend la liste que d'une lecture exacte : une lecture partielle (liste du node plus riche que ses peintures,
+  // valeur mixte, contour sans épaisseur) laisse le champ hors de `lus`. Le relevé ne relit pas le champ.
+  const relever = (node: SceneNode, field: (typeof BOUND_FIELDS)[number], liste: readonly PeintureLue[] | undefined) => {
+    if (typeof node.id !== 'string' || liste === undefined) return;
+    champsLus.add(`${node.id}|${field}`);
+    liste.forEach((paint, indice) => {
+      const alias = aliasDuPaint(paint);
+      peinturesVues.push({
+        nodeId: node.id, champ: field, indice, visible: peint(paint), libre: peint(paint) && !alias,
+        signature: signatureDeLaPeinture(paint, alias),
+      });
+    });
+  };
+
   for (const node of getAllNodes(component, warnings, composed)) {
     // `getAllNodes` conserve l'instance d'un composant unifié pour que la
     // structure puisse la décrire comme un slot. Ses couleurs, elles, ne sont
@@ -327,10 +385,11 @@ export async function getSlotTokens(
     //, le contrat annoncerait une couleur qu'aucun de ses calques ne peint.
     if (composed.has(node.id)) continue;
     for (const field of BOUND_FIELDS) {
-      const { aliases, libres, visibles } = lirePeintures(node, field);
+      const { aliases, libres, visibles, lues } = lirePeintures(node, field);
       libresVus += libres;
       visiblesVus += visibles;
       warnPeinturesLibres(node, field, libres, warnings);
+      relever(node, field, lues);
       for (const alias of aliases) {
         let stroke = field === 'strokes' ? strokeStyles.get(node) ?? null : null;
         if (field === 'strokes' && !stroke) {
@@ -508,6 +567,7 @@ export async function getSlotTokens(
 
   const feuille = { paints, strokes };
   observations.set(feuille, { libres: libresVus, nonLues, visibles: visiblesVus });
+  releves.set(feuille, { lus: champsLus, peintures: peinturesVues });
   return feuille;
 }
 
@@ -660,6 +720,13 @@ export async function couleursDesDependances(
 /** Une feuille où les couleurs de dépendance s'ajoutent à celles du composant ; la feuille d'origine reste intacte. */
 export function joindreLesCouleursDesDependances(feuille: VariantTokenLeaves, supplement: VariantTokenLeaves): VariantTokenLeaves {
   if (supplement.paints.length === 0) return feuille;
+  const jointe = joindre(feuille, supplement);
+  const relevee = releves.get(feuille);
+  if (relevee) releves.set(jointe, relevee);
+  return jointe;
+}
+
+function joindre(feuille: VariantTokenLeaves, supplement: VariantTokenLeaves): VariantTokenLeaves {
   const paints = feuille.paints.map((couleur) => ({ ...couleur, ...(couleur.nodeIds ? { nodeIds: [...couleur.nodeIds] } : {}) }));
   for (const couleur of supplement.paints) {
     const connue = paints.find((candidate) => candidate.token === couleur.token);

@@ -241,6 +241,35 @@ function dessinerLaVue(doc: DocumentGenere, racineId: string, options: OptionsDe
   return { calques, noeuds };
 }
 
+/**
+ * Une peinture libre du dessin : un SOLID visible sans variable. `rendu.ts` l'ignore, car le contrat ne la publie pas ; l'oracle la garde
+ * à part, avec son emplacement (identité du calque, champ, rang dans la pile), pour qu'une comparaison ne réussisse pas après la
+ * disparition d'une couleur (P41, lot 2.3). `signature` est celle du moteur : couleur et opacité arrondies.
+ */
+export interface PeintureLibre {
+  identite: string;
+  champ: 'fills' | 'strokes';
+  indice: number;
+  signature: string;
+}
+
+const arrondi = (valeur: number): number => Math.round(valeur * 10000) / 10000;
+
+/** Les peintures libres que la vue sous `racineId` montre, un calque masqué ou sans trait (contour d'épaisseur nulle) n'en ayant aucune. */
+export function peinturesLibresDe(doc: DocumentGenere, racineId: string): PeintureLibre[] {
+  const libres: PeintureLibre[] = [];
+  for (const [identite, noeud] of Object.entries(dessinerLaVue(doc, racineId).noeuds)) {
+    for (const champ of ['fills', 'strokes'] as const) {
+      if (champ === 'strokes' && noeud.props.strokeWeight === 0) continue;
+      (noeud.props[champ] ?? []).forEach((p: any, indice: number) => {
+        if (p.type !== 'SOLID' || p.visible === false || (p.opacity ?? 1) <= 0 || p.boundVariables?.color?.id) return;
+        libres.push({ identite, champ, indice, signature: `libre:${arrondi(p.color.r)},${arrondi(p.color.g)},${arrondi(p.color.b)}@${arrondi(p.opacity ?? 1)}` });
+      });
+    }
+  }
+  return libres;
+}
+
 /** Un champ du dessin que l'hôte impose à un calque de l'occurrence : l'identité du calque dans la variante citée et la valeur posée. */
 interface Impose {
   /** Les noms des calques depuis la racine de la pièce. */
