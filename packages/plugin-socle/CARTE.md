@@ -100,7 +100,7 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 - composedComponents.ts : dépendances entre composants
 - nodeBindings.ts : groupes complets de liaisons Figma et publication des espacements et du rayon résolus
 - propertyBindings.ts : component properties situées dans chaque variant, avec celles qui viennent d'une instance exposée
-- propertySurface.ts : surface publique : props propres, props des instances exposées (`estUneInstanceExposee`, seule lecture du drapeau `isExposedInstance` ; un Component n'a pas `exposedInstances`), sur plusieurs niveaux (`finirLesSurfaces` finit chaque surface après celles de ses pièces exposées et refuse un cycle), clés (`cleDUneProprieteExposee` pour toute prop exposée) et pertes
+- propertySurface.ts : surface publique : props propres, props des instances exposées (`estUneInstanceExposee`, seule lecture du drapeau `isExposedInstance` ; un Component n'a pas `exposedInstances`), sur plusieurs niveaux (`finirLesSurfaces` finit chaque surface après celles de ses pièces exposées et refuse un cycle), clés (`cleDUneProprieteExposee` pour toute prop exposée), marque de la taille d'une icône exposée (`taillesDIcones`, que `estUneIconeCertaine` décide, lue par les règles d'usage d'Architect) et pertes
 
 ## src/composant/template/
 - modele.ts : du contrat au modèle des règles à poser, sans Figma ; `piecesAPoser` désigne les composants internes à choix sans bloc, avec le modèle de chacun et le texte repris de l'hôte

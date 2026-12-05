@@ -21,9 +21,17 @@ import type { PointACorriger } from './localisation';
 import { champDuNoeud } from './porteeDAnalyse';
 import type { ContractProp } from '@ucm-kit/core/format';
 import { joindreNodeIds } from '@ucm-kit/core/lecteurs/navigateur';
+import { estUneIconeCertaine } from '@ucm-kit/core/referentiel';
+import type { LayerPourLesDefinitions } from '@ucm-kit/core/referentiel';
+import { semanticEnumName } from '../analyse/proprietesEtEtats';
 
 type OrigineDeProp = { cle: string; figmaName: string; instanceId?: string };
-export type ModeleDeSurface = { props: Record<string, ContractProp>; origines: OrigineDeProp[] };
+export type ModeleDeSurface = {
+  props: Record<string, ContractProp>;
+  origines: OrigineDeProp[];
+  /** Les clés de `props` qui publient la taille d'une icône exposée (`taillesDIcones`) ; vide pour un composant qui n'expose rien. */
+  taillesDIcones: ReadonlySet<string>;
+};
 
 export type SurfaceEnAttente = {
   variants: readonly ComponentNode[];
@@ -57,7 +65,7 @@ export async function finirLesSurfaces(
 }
 
 /** Garde les origines techniques sans transmettre les règles d'usage du propriétaire. */
-export function modeleDeLaSurface(direct: ContractPropertyModel, props: Record<string, ContractProp>, exposees: readonly PropExposee[]): ModeleDeSurface {
+export function modeleDeLaSurface(direct: ContractPropertyModel, props: Record<string, ContractProp>, exposees: readonly PropExposee[], taillesDIcones: ReadonlySet<string> = new Set()): ModeleDeSurface {
   const origines: OrigineDeProp[] = [...direct.publicPropertyKeyByFigmaName].map(([figmaName, cle]) => ({ cle, figmaName }));
   for (const exposee of exposees) origines.push({ cle: exposee.cle, figmaName: exposee.figmaName, instanceId: exposee.instanceDeValeurId ?? exposee.instanceId });
   const definitions = copie(props);
@@ -66,7 +74,7 @@ export function modeleDeLaSurface(direct: ContractPropertyModel, props: Record<s
     if ('descriptions' in prop) delete prop.descriptions;
     if (prop.type === 'enum') delete prop.default;
   }
-  return { props: definitions, origines };
+  return { props: definitions, origines, taillesDIcones };
 }
 
 /** Modèle du composant exporté et projection de ses props. */
@@ -101,6 +109,8 @@ export type OccurrenceExposee = {
   id: string;
   /** Nom du calque dans le premier variant où elle est exposée. */
   calque: string;
+  /** Le nom du composant (ou du jeu) que l'instance pose : celui que `estUneIconeCertaine` lit. */
+  composant: string;
   modele: ModeleDeSurface;
   /** L'instance exposée, par id de variant. */
   parVariant: Map<string, InstanceNode>;
@@ -218,7 +228,7 @@ export function lireLesExpositions(
   for (const variant of variants) {
     const exposees = instancesExposeesDuVariant(variant);
     const ordre = exposees.length > 1 ? ordreDesInstances(variant) : new Map<string, number>();
-    const lues: Array<{ instance: InstanceNode; proprietaire: string; identite: string }> = [];
+    const lues: Array<{ instance: InstanceNode; proprietaire: string; nomDuProprietaire: string; identite: string }> = [];
     for (const instance of [...exposees].sort((a, b) => (ordre.get(a.id) ?? Infinity) - (ordre.get(b.id) ?? Infinity))) {
       const maitre = maitres.get(instance.id);
       const proprietaire = maitre ? componentOwner(maitre) : null;
@@ -230,7 +240,7 @@ export function lireLesExpositions(
         const direct = extractContractPropertyModel(definitions, []);
         modeles.set(proprietaire.id, surfaces.get(proprietaire.id) ?? modeleDeLaSurface(direct, direct.props, []));
       }
-      lues.push({ instance, proprietaire: proprietaire.id, identite: identiteDe(instance, proprietaire.id, variant) });
+      lues.push({ instance, proprietaire: proprietaire.id, nomDuProprietaire: proprietaire.name, identite: identiteDe(instance, proprietaire.id, variant) });
     }
 
     const prises = new Set<OccurrenceExposee>();
@@ -239,6 +249,7 @@ export function lireLesExpositions(
       const occurrence: OccurrenceExposee = {
         id: `occurrence-${occurrences.length}`,
         calque: lue.instance.name,
+        composant: lue.nomDuProprietaire,
         get modele() { return surfaces.get(lue.proprietaire) ?? modeles.get(lue.proprietaire) as ModeleDeSurface; },
         parVariant: new Map([[variant.id, lue.instance]]),
         ambigus: new Set(),
@@ -314,6 +325,25 @@ function pousserUnePerte(canal: string[], point: PointACorriger): string {
   return noterSansNode(canal, message, 'agrege-sur-la-matrice');
 }
 
+/**
+ * L'instance exposée est une icône que le référentiel reconnaît (`estUneIconeCertaine`), lue comme le fait l'analyse d'Architect : le nom du
+ * calque, le composant posé, la propriété d'échange d'instance et celle qui pilote la visibilité.
+ */
+function estUneIconeExposee(occurrence: OccurrenceExposee, instance: InstanceNode | undefined): boolean {
+  let references: Record<string, unknown> = {};
+  try { references = (instance ? champDuNoeud<Record<string, unknown> | undefined>(instance, 'componentPropertyReferences') : undefined) ?? {}; } catch { references = {}; }
+  const layer: LayerPourLesDefinitions = {
+    nom: occurrence.calque,
+    type: 'INSTANCE',
+    instanceDe: {
+      nom: occurrence.composant,
+      pilotee: typeof references.mainComponent === 'string' ? references.mainComponent : null,
+      visibilitePar: typeof references.visible === 'string' ? references.visible : null,
+    },
+  };
+  return estUneIconeCertaine(layer);
+}
+
 const entre = (noms: readonly string[]) => noms.map((nom) => `« ${nom} »`);
 
 /**
@@ -348,8 +378,9 @@ export function poserLesProprietesExposees(
   warnings: string[],
   // Les dépendances du relevé 14.0 : la source d'une instance exposée qui en est une nomme son contrat (`source.component`, §2.5).
   dependances: ReadonlyMap<string, { component: string }> = new Map(),
-): { cles: Map<string, string>; pertes: string[]; posees: PropExposee[] } {
+): { cles: Map<string, string>; pertes: string[]; posees: PropExposee[]; taillesDIcones: Set<string> } {
   const cles = new Map<string, string>();
+  const taillesDIcones = new Set<string>();
   const posees: PropExposee[] = [];
   const pertes: string[] = [];
   const prises = new Set(Object.keys(props));
@@ -373,6 +404,11 @@ export function poserLesProprietesExposees(
       prises.add(finale);
       definePropOn(props, finale, { ...copie(prop), source: { slotPath: [...slotPath], prop: cle, ...(component ? { component } : {}) } } as ContractProp);
       cles.set(handleDe(occurrence, cle), finale);
+      // La taille d'une icône exposée suit celle du composant : aucune règle d'usage ne la réclame. Une taille que la pièce de l'occurrence
+      // marquait déjà reste marquée chez son exposant.
+      const estUneTaille = (prop.type === 'enum' && semanticEnumName([...prop.values]) === 'size' && estUneIconeExposee(occurrence, instanceDeReference))
+        || occurrence.modele.taillesDIcones.has(cle);
+      if (estUneTaille) taillesDIcones.add(finale);
       for (const [variantId, instance] of occurrence.parVariant) {
         for (const origine of occurrence.modele.origines.filter((candidate) => candidate.cle === cle)) {
           posees.push({ cle: finale, figmaName, instanceId: instance.id, variantId,
@@ -414,7 +450,7 @@ export function poserLesProprietesExposees(
       }
     }
   }
-  return { cles, pertes, posees };
+  return { cles, pertes, posees, taillesDIcones };
 }
 
 /** Remplace les clés provisoires des liaisons et des valeurs appliquées ; une clé sans prop publiée disparaît. */

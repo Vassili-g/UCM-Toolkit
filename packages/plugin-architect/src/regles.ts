@@ -362,7 +362,7 @@ function pageDe(node: BaseNode): PageNode {
 }
 
 /** Ce que la lecture des règles prend du résultat interne du moteur. */
-export type SurfaceDuMoteur = Pick<ResultatInterne, 'props' | 'stateModel' | 'imbriques'>;
+export type SurfaceDuMoteur = Pick<ResultatInterne, 'props' | 'stateModel' | 'imbriques'> & Partial<Pick<ResultatInterne, 'taillesDIconesExposees'>>;
 
 /**
  * Les `props` et le `stateModel` tels que le contrat publié les écrit : le
@@ -380,13 +380,17 @@ export function contratDesReglesDe(surface: Pick<SurfaceDuMoteur, 'props' | 'sta
  * interne est déjà cette surface fusionnée, et le contrat publie ces props :
  * les en retirer ferait signaler (C45) des règles qui visent des propriétés
  * réelles. `null` quand les déclarations du jeu ne se lisent pas.
+ *
+ * La taille d'une icône exposée (`taillesDIconesExposees`, marquée par le moteur) n'entre pas dans cette surface : le modèle n'en écrit
+ * aucune règle. Elle reste dans `publiees` de `lireLesRegles`, donc une règle écrite pour elle vise une propriété réelle.
  */
 export function surfaceDesRegles(
   declarees: ReadonlySet<string> | null,
-  surfaceDuMoteur: Pick<SurfaceDuMoteur, 'props' | 'imbriques'>,
+  surfaceDuMoteur: Pick<SurfaceDuMoteur, 'props' | 'imbriques' | 'taillesDIconesExposees'>,
 ): ReadonlySet<string> | null {
   if (!declarees) return null;
-  return new Set([...declarees, ...surfaceDuMoteur.imbriques.auParent, ...Object.keys(surfaceDuMoteur.props)]);
+  const ecartees = new Set(surfaceDuMoteur.taillesDIconesExposees ?? []);
+  return new Set([...declarees, ...surfaceDuMoteur.imbriques.auParent, ...Object.keys(surfaceDuMoteur.props)].filter((cle) => !ecartees.has(cle)));
 }
 
 /** Les cibles des règles que l'instance porte, rédigées ou non, compactées par `cibleCompacte`. */
@@ -418,7 +422,10 @@ export async function lireLesRegles(
   const contrat = contratDesReglesDe(surfaceDuMoteur);
   const declarees = clesDeclarees(composant);
   const surface = surfaceDesRegles(declarees, surfaceDuMoteur);
-  const modele = modeleDeRegles(composant.name, surface ? restreindreAuParent(contrat, surface) : contrat);
+  const ecartees = new Set(surfaceDuMoteur.taillesDIconesExposees ?? []);
+  const modele = modeleDeRegles(composant.name, surface || ecartees.size > 0
+    ? restreindreAuParent(contrat, surface ?? new Set(Object.keys(surfaceDuMoteur.props).filter((cle) => !ecartees.has(cle))))
+    : contrat);
   const instancePresente = lues.releve.conteneurDuComposant;
   // Les cibles `axe.valeur` des règles `@prop`, normalisées comme le contrat. Une règle non rédigée garde la cible écrite : elle se normalise ici.
   const ecrites = [

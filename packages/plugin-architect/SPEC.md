@@ -448,6 +448,12 @@ créée restée en place, une instance collée touchée ou une erreur dont le
 nettoyage est inconnu périme l’analyse. Le message demande de supprimer les
 instances créées restées en place.
 
+La taille d'une icône exposée ne demande pas de règle : l'axe `Size` d'une
+instance qu'`estUneIconeCertaine` reconnaît suit celui du composant. Le moteur
+marque cette prop (`taillesDIconesExposees`), le contrat la publie toujours, et
+ni C45 `sans-regle`, ni la correction « ajouter », ni le modèle des règles ne la
+comptent. Son échange de glyphe et l'axe `Size` d'une pièce exposée restent jugés.
+
 Quand l'instance existe, C45
 propose d'ajouter les règles `@prop` et `@boolean` manquantes, y compris les
 valeurs absentes d'un axe déjà documenté. La section du même tag se reconstruit
