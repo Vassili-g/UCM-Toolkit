@@ -319,6 +319,17 @@ export const TEXTES_IGNORES = {
     couleurDIconeStatut: (hote: string): string => `Reliez cette couleur à un token de « ${hote} »`,
     couleurDIconeQuestion: (hote: string): string => `Quel token de « ${hote} » doit donner sa couleur à cette icône ?`,
     couleurDIconeSansCandidat: (hote: string): string => `Le plugin ne trouve aucun token de « ${hote} » pour cette icône. Quel token doit lui donner sa couleur ?`,
+    // C93 : un radius ou un stroke weight lié ne dessine rien. La carte d'À faire n'existe qu'après « Ne plus proposer » sur la correction « Retirer les liaisons » : une carte par composant, qui dit le nombre et le geste. Provisoire : à relire par le mainteneur.
+    liaisonsSansEffet: (nombre: number, natures: ReadonlySet<string>, layer: string, variable: string): string => {
+      if (nombre === 1) {
+        return `Le ${natures.has('rayon') ? 'radius' : 'stroke weight'} du layer ${nomDeLayer(layer)} est lié à \`${variable}\`, mais le layer ne le dessine pas.`;
+      }
+      const quoi = [...(natures.has('rayon') ? ['de radius'] : []), ...(natures.has('epaisseur') ? ['de stroke weight'] : [])].join(' et ');
+      return `${nombre} liaisons ${quoi} ne dessinent rien : le layer n’a ni stroke, ni remplissage, ni effet visible, ni découpe qui s’en servent.`;
+    },
+    liaisonsSansEffetStatut: (nombre: number): string => (nombre === 1
+      ? 'Retirez cette liaison dans Figma, ou gardez-la pour un état à venir'
+      : 'Retirez ces liaisons dans Figma, ou gardez-les pour un état à venir'),
     // C81 : un variant lie déjà des layers que d'autres variants gardent en dur. La carte propose de reprendre ses liaisons.
     modeleEnDur: (layers: number, sorte: 'couleurs' | 'tailles', variants: number): string =>
       `${layers} layer${layers > 1 ? 's' : ''} ${layers > 1 ? 'ont' : 'a'} ${sorte === 'tailles' ? 'une taille' : 'une couleur'} en dur dans ${variants} variant${variants > 1 ? 's' : ''}.`,
@@ -395,6 +406,10 @@ export const TEXTES_IGNORES = {
     reglesIcones: (noms: readonly string[]): string => (noms.length === 1
       ? `Une règle @icons cite le layer ${nomDeLayer(noms[0])}. Renommez le layer et la règle ensemble.`
       : `Des règles @icons citent les layers ${noms.map(nomDeLayer).join(', ')}. Renommez chaque layer avec sa règle.`),
+    // Provisoire (P37, vérification tour 1) : à relire par le mainteneur.
+    reglesIconesNonLues: (noms: readonly string[]): string => (noms.length === 1
+      ? `Les règles @icons n’ont pas pu être lues : le layer ${nomDeLayer(noms[0])} pourrait être cité par l’une d’elles, donc aucun nom n’est proposé.`
+      : `Les règles @icons n’ont pas pu être lues : les layers ${noms.map(nomDeLayer).join(', ')} pourraient être cités par l’une d’elles, donc aucun nom n’est proposé.`),
     texteQuiSuitSonContenu: (textes: ReadonlyArray<{ readonly nom: string; readonly propriete: string }>): string => (textes.length === 1
       ? `Le layer texte ${nomDeLayer(textes[0].nom)} prend le nom de son texte, que la propriété ${nomDeLayer(textes[0].propriete)} change.`
       : `${textes.length} layers texte prennent le nom de leur texte, que des propriétés changent : ${textes.map(({ nom }) => nomDeLayer(nom)).join(', ')}.`),

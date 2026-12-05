@@ -17,7 +17,7 @@
  */
 import {
   cheminComplet, cheminDeLaVariable, collectionDuCatalogue, estDuComposant, preparerLesTokens, PROFONDEUR_D_ALIAS, variableDuCatalogue, variableParCheminComplet,
-  type CatalogueDeReference, type Correction, type LieuDePreparation, type PreparationDesTokens, type ReponsesDePreparation, type VariableDuCatalogue,
+  type CatalogueDeReference, type Correction, type LieuDePreparation, type OptionsDeLaPreparation, type PreparationDesTokens, type ReponsesDePreparation, type VariableDuCatalogue,
 } from '@ucm-kit/core/controles';
 import { modeDuThemeReconnu } from '@ucm-kit/core/referentiel';
 import { lireLesLibraries, type PortDeBibliotheque } from 'ucm-plugin-socle/src/bibliotheque';
@@ -35,7 +35,7 @@ import {
   type PortDeStockage, type PreparationRangee, type SourceDePreparation,
 } from '../preparations';
 import {
-  correctionsDeLAnalyse, fixerUneCorrection, perimerApresUneEcriture, prendreLaPlaceDUneEcriture, releveDeLAnalyse,
+  correctionsDeLAnalyse, fixerUneCorrection, nomsDesIconesDeLAnalyse, perimerApresUneEcriture, prendreLaPlaceDUneEcriture, releveDeLAnalyse,
 } from './analyse';
 import { liaisonsRetenues } from './bibliotheque';
 import { lireLaDeclaration } from './commun';
@@ -173,7 +173,7 @@ function couleurDeLaCible(catalogue: CatalogueDeReference, nom: string): string 
  * Pour chaque question et chaque candidat, ce que viseraient les variables qui attendent la question et n'ont encore aucune cible :
  * le plan est recalculé avec cette seule réponse de plus. Une variable qui attend encore une autre question ne montre rien.
  */
-function apercusDuPlan(releve: Releve, catalogue: CatalogueDeReference, reponses: ReponsesDePreparation, plan: PreparationDesTokens): ApercusDePreparation {
+function apercusDuPlan(releve: Releve, catalogue: CatalogueDeReference, reponses: ReponsesDePreparation, plan: PreparationDesTokens, options: OptionsDeLaPreparation): ApercusDePreparation {
   const apercus: Record<string, Record<string, CibleApercue[]>> = {};
   let restants = PLANS_D_APERCU_MAX;
   for (const question of plan.questions) {
@@ -184,7 +184,7 @@ function apercusDuPlan(releve: Releve, catalogue: CatalogueDeReference, reponses
     for (const candidat of question.candidats) {
       if (restants === 0) return apercus;
       restants -= 1;
-      const suppose = preparerLesTokens(releve, catalogue, { ...reponses, [question.id]: candidat.nom });
+      const suppose = preparerLesTokens(releve, catalogue, { ...reponses, [question.id]: candidat.nom }, options);
       const roles = new Set<string>();
       const cibles: CibleApercue[] = [];
       for (const variable of suppose.variables) {
@@ -231,8 +231,10 @@ async function preparer(demande: Extract<DemandeDePreparation, { type: 'preparer
   if (!catalogue) return rendre(null, 'library-illisible');
   if (!catalogue.collections.some((collection) => collection.role === COUCHE_DES_COULEURS)) return rendre(null, 'sans-cibles');
 
-  const plan = preparerLesTokens(releve, catalogue, demande.reponses);
-  const detail = (): Pick<MessagePlan, 'apercus' | 'mesures'> => ({ apercus: apercusDuPlan(releve, catalogue, demande.reponses, plan), mesures: mesuresDuPlan(releve, plan) });
+  // Les règles `@icons` de l'analyse : un calque qu'une règle cite ne se renomme pas, même par une réponse de nom.
+  const options: OptionsDeLaPreparation = { nomsDesIcones: nomsDesIconesDeLAnalyse(analyse) };
+  const plan = preparerLesTokens(releve, catalogue, demande.reponses, options);
+  const detail = (): Pick<MessagePlan, 'apercus' | 'mesures'> => ({ apercus: apercusDuPlan(releve, catalogue, demande.reponses, plan, options), mesures: mesuresDuPlan(releve, plan) });
   if (demande.ranger !== true) return rendre(plan, null, detail());
   const fichier = acces.fichier(contexte);
   const source: SourceDePreparation = { fichier: fichier.nom, cleDuFichier: fichier.cle, jeu: { cle: analyse.sujet, nom: releve.jeu.nom } };

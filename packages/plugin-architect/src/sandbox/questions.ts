@@ -13,11 +13,11 @@
  * document ici. Une identité qui n'est pas la courante est ignorée.
  *
  * Une question à champ libre (`question.saisie`, C89 à C91) n'a pas de candidat : le designer écrit un nom pour chaque cible, et
- * `question` porte alors la clé de la cible (`cleDeCible`). Le nom passe par `validerUnNomDeCalque` avec le type de la cible ; un refus
+ * `question` porte alors la clé de la cible (`cleDeCible`). Le nom passe par `validerUnNomDeCalque` avec le type de chaque calque de la cible ; un refus
  * rend `correction: null` et sa raison (`refus`), sans rien retenir. Un nom admis devient une correction `nom-de-calque`, retenue sous
  * cette clé, de la forme de celles du kit (`cible.layers` : tous les calques de la cible).
  */
-import { validerUnNomDeCalque, type Constat, type Correction, type LayerLu, type RefusDeNom, type ReleveDeComposant } from '@ucm-kit/core/controles';
+import { correctionDeCouleurDIcone, emplacementDUnC92, validerUnNomDeCalque, type Constat, type Correction, type LayerLu, type RefusDeNom, type ReleveDeComposant } from '@ucm-kit/core/controles';
 
 import { lireLaCleDeCible, type DemandeDeQuestions } from '../messages/questions';
 import { analyseCourante, analyseFinalisee, constatDeLaQuestion, fixerUneCorrection, releveDeLAnalyse } from './analyse';
@@ -48,12 +48,17 @@ function correctionDeLaReponse(constat: Constat, reponse: string, releve: Releve
       aRelire: { regle: 'Le designer a choisi cette valeur parmi les candidats du moteur.', avant: ancienne },
     };
   }
+  const apres = { ...(candidat.cle === undefined ? {} : { cle: candidat.cle }), nom: candidat.nom };
+  const regle = 'Le designer a choisi ce token parmi les candidats du moteur.';
+  // C92 décrit son emplacement dans le relevé (le calque peint, y compris sous une pièce, dont le constat n'a pas de variant) : la réponse construit la correction de la proposition du kit.
+  if (constat.code === 'C92') {
+    const emplacement = emplacementDUnC92(releve, constat);
+    return emplacement && apres.cle !== undefined ? correctionDeCouleurDIcone(emplacement, constat.question?.id ?? constat.id, { cle: apres.cle, nom: apres.nom }, regle) : null;
+  }
   if (constat.layers.length !== 1 || constat.variants.length === 0) return null;
   const variant = releve.variants.find(({ id }) => id === constat.variants[0]);
   const layer = variant?.layers.find(({ id }) => id === constat.layers[0]);
   if (!variant || !layer) return null;
-  const apres = { ...(candidat.cle === undefined ? {} : { cle: candidat.cle }), nom: candidat.nom };
-  const regle = 'Le designer a choisi ce token parmi les candidats du moteur.';
   const token = chaine(constat.faits.token) ?? (constat.code === 'C59' ? chaine(constat.faits.variable) : undefined)
     ?? (constat.code === 'C86' ? chaine(constat.faits.ancienne) : undefined);
   if (token) {
@@ -118,7 +123,11 @@ function correctionDeLaSaisie(constat: Constat, rang: number, cle: string, repon
   if (!cible || !releve) return { correction: null };
   const calques = calquesDuReleve(releve);
   if (cible.layers.length === 0 || cible.layers.some((id) => !calques.has(id))) return { correction: null };
-  const verdict = validerUnNomDeCalque(reponse, cible.type);
+  // Le nom s'écrit sur chaque calque de la cible : il doit valoir pour le type de chacun (« Rectangle » est un nom par défaut du rectangle, pas de la frame).
+  const verdicts = cible.layers.map((id) => validerUnNomDeCalque(reponse, calques.get(id)!.type));
+  const refuse = verdicts.find((entree) => !entree.valide);
+  if (refuse && !refuse.valide) return { correction: null, refus: refuse.raison };
+  const verdict = verdicts[0];
   if (!verdict.valide) return { correction: null, refus: verdict.raison };
   const avant = cible.noms[0] ?? '';
   const reference = referenceDeLaCible(constat, rang, calques.get(cible.layers[0])!);

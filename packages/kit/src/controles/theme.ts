@@ -8,7 +8,7 @@ import { cheminDansLaCollection, collectionParCle, variableParCle, type Catalogu
 import type { Constat, Correction, Question } from './constat.js';
 import { fondsPeintsSousParEtapes } from './accessibilite.js';
 import { gardeLeDessin } from './gardeDuDessin.js';
-import { estDuComposant, tenueParLaDependance } from './nommage.js';
+import { estDuComposant, estUnePieceInterne, tenueParLaDependance } from './nommage.js';
 import { lesJumelles, lesPrefixes, lireLeSens, type ModeLu, type SensLu } from './integrite.js';
 import type { LayerLu, LiaisonLue, ReleveDeComposant, VariantLu } from './releve.js';
 
@@ -17,6 +17,9 @@ import type { LayerLu, LiaisonLue, ReleveDeComposant, VariantLu } from './releve
  * `components` : C59 suit son alias jusqu'au thème, et sa correction vise le token du même composant qui vise `page/foreground`, s'il est
  * unique. Une liaison directe à `theme` n'a que C80 ; une liaison que l'instance tient de son composant principal n'est pas jugée.
  * Les alias de mode sont dans `controlerLesModes`.
+ *
+ * Une pièce interne ne reçoit pas C59, avec ou sans hôte établi : le fond de surface d'une pièce neutre est celui de l'hôte, autour de
+ * l'occurrence, et la pièce analysée seule n'en lit aucun. Tant que C59 ne lit pas le fond de l'hôte, il se tait sur elle (P41, E-2).
  */
 export function controlerLeTheme(releve: ReleveDeComposant, catalogue: CatalogueDeReference): Constat[] {
   const calcul = controlerLeThemeParEtapes(releve, catalogue);
@@ -28,6 +31,7 @@ export function controlerLeTheme(releve: ReleveDeComposant, catalogue: Catalogue
 /** Cède dans les liaisons, les fonds ancêtres et les candidats ; C60 reste dans `controlerLesModes`. */
 export function* controlerLeThemeParEtapes(releve: ReleveDeComposant, catalogue: CatalogueDeReference): Generator<void, Constat[]> {
   const resultats: Constat[] = [];
+  if (estUnePieceInterne(releve)) return resultats;
   for (const variant of releve.variants) {
     yield;
     const vus = new Set<string>();

@@ -71,6 +71,11 @@ export interface PeintureDInstance {
    * Seul C92 lit les emplacements inchangés, et seulement ceux d'une icône certaine.
    */
   inchangee?: true;
+  /**
+   * Le nom du composant de l'icône (le nom du jeu) quand le calque est un tracé sous une icône posée dans une pièce : le relevé le garde pour
+   * l'emplacement changé comme pour l'inchangé, et C92 le lit pour reconnaître le token de l'icône après un échange de glyphe.
+   */
+  icone?: string;
 }
 
 export interface LayerLu {
@@ -208,8 +213,10 @@ export function* calquesDuReleve(releve: ReleveDeComposant): Generator<LayerLu> 
 
 /** Un propriétaire de calques, l'hôte ou le maître local d'une pièce, avec les calques que ses variants dessinent eux-mêmes. */
 export interface CalquesPropres {
-  /** Le nom du composant hôte, ou celui de la pièce. */
+  /** Le nom du composant hôte, ou celui de la pièce. Deux pièces distinctes peuvent le partager : `identifiant` les distingue. */
   proprietaire: string;
+  /** La clé du propriétaire dans l'identifiant de ses constats : le nom de l'hôte, l'identifiant du maître de la pièce. Deux propriétaires n'en partagent pas. */
+  identifiant: string;
   variants: { id: string; nom: string; layers: LayerLu[]; tous: LayerLu[] }[];
 }
 
@@ -233,12 +240,12 @@ export function calquesPropresDuReleve(releve: ReleveDeComposant): CalquesPropre
   };
   const lire = (variants: readonly { id: string; nom: string; layers?: LayerLu[] }[]): CalquesPropres['variants'] =>
     variants.map((v) => ({ id: v.id, nom: v.nom, layers: propres(v.layers ?? []), tous: v.layers ?? [] }));
-  const proprietaires: CalquesPropres[] = [{ proprietaire: releve.jeu.nom, variants: lire(releve.variants) }];
+  const proprietaires: CalquesPropres[] = [{ proprietaire: releve.jeu.nom, identifiant: releve.jeu.nom, variants: lire(releve.variants) }];
   const vues = new Set<string>();
   for (const piece of releve.wrappers ?? []) {
     if (vues.has(piece.id)) continue;
     vues.add(piece.id);
-    proprietaires.push({ proprietaire: piece.nom, variants: lire(piece.variants) });
+    proprietaires.push({ proprietaire: piece.nom, identifiant: piece.id, variants: lire(piece.variants) });
   }
   return proprietaires;
 }

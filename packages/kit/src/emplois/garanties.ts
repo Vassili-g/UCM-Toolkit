@@ -56,7 +56,8 @@ export function garantieJugeable(garantie: Garantie, crans: readonly number[], m
 /**
  * Le seuil de la garantie qui contient la paire (variable du thème au premier plan, fond), `null` quand aucune ne la contient. Une
  * paire figure dans une seule garantie : la 8 est la seule à juger `surface/foreground` sur `surface/pressed`, au seuil non-texte
- * (décision du mainteneur, « L'appui jugé à 3:1 »). Les lecteurs de contraste du kit lisent ce seuil ici, jamais dans une copie.
+ * (décision du mainteneur, « L'appui jugé à 3:1 »). Elle ne juge que des noms de dossier : la palette et le mode d'une paire se jugent
+ * dans `seuilDuTexteGaranti`.
  */
 export function seuilDeLaGarantie(
   premier: string, fond: { readonly variable: string } | { readonly fondDeLaPage: true } | { readonly fondDeLaCarte: true },
@@ -67,10 +68,23 @@ export function seuilDeLaGarantie(
   return GARANTIES.find((garantie) => garantie.premier.variable === premier && garantie.fonds.some(correspond))?.seuil ?? null;
 }
 
+/** Un membre d'une paire : sa variable de dossier (`surface/pressed`), la palette qui la porte et le mode du thème où sa couleur se mesure. */
+export interface MembreDeLaPaire {
+  readonly variable: string;
+  readonly palette: string;
+  readonly mode: string;
+}
+
 /**
  * Le seuil qu'un texte ou une icône de couleur `premier` doit tenir sur `fond`, ou `null`. Seule une variable qui porte du texte
  * (celle d'une garantie au seuil du texte) donne un seuil : `solid/default` sur la page garantit 3:1 à un aplat, jamais à un texte.
+ * Une garantie se juge dans une palette et dans un mode : un fond du thème d'une autre palette ou d'un autre mode que `premier`
+ * n'est dans aucune garantie. La page et la carte ne portent ni palette ni mode. C49, C59 (`gardeLeDessin`) et `ucm check` lisent ce seuil ici.
  */
-export function seuilDuTexteGaranti(premier: string, fond: Parameters<typeof seuilDeLaGarantie>[1]): 'texte' | 'nonTexte' | null {
-  return GARANTIES.some((garantie) => garantie.seuil === 'texte' && garantie.premier.variable === premier) ? seuilDeLaGarantie(premier, fond) : null;
+export function seuilDuTexteGaranti(
+  premier: MembreDeLaPaire, fond: MembreDeLaPaire | { readonly fondDeLaPage: true } | { readonly fondDeLaCarte: true },
+): 'texte' | 'nonTexte' | null {
+  if (!GARANTIES.some((garantie) => garantie.seuil === 'texte' && garantie.premier.variable === premier.variable)) return null;
+  if ('palette' in fond && (fond.palette !== premier.palette || fond.mode !== premier.mode)) return null;
+  return seuilDeLaGarantie(premier.variable, fond);
 }

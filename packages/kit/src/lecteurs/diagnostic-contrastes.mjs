@@ -16,7 +16,7 @@
  * Une paire que le thème garantit se juge au seuil de sa garantie : un texte ou une icône liés à une variable du thème, sur un fond lié à
  * une variable du thème, tiennent le seuil de la garantie qui contient cette paire (`seuilDuTexteGaranti`), jamais plus que le seuil de
  * leur rôle. Le lecteur relie un chemin du contrat à une variable du thème en suivant ses alias jusqu'à une racine que
- * `collectionUcmReconnue` lit comme `theme`, puis par `variableDuThemeReconnue`. Une paire sans cette chaîne garde le seuil de son rôle.
+ * `collectionUcmReconnue` lit comme `theme`, puis par `variableDuThemeReconnue` et `paletteDuTheme`. Une paire sans cette chaîne, ou de deux palettes, garde le seuil de son rôle.
  *
  * Limite : le contrat ne dit pas si un texte est en grand corps, où le seuil
  * descend à 3:1. Un texte en grand corps peut donc être signalé à tort ; un
@@ -24,7 +24,7 @@
  */
 import { atteintLeSeuil, composer, contraste, couleurDansLeGamut, ecrireContraste, ecrireSeuil, OPAQUE, PROFONDEUR_D_ALIAS, seuilDuTexteGaranti, versRgb8 } from "@ucm-kit/core/emplois";
 import { ecritureDeLaDesactivation, natureDuRoleDuContrat, valeurDuToken } from "@ucm-kit/core/format";
-import { collectionUcmReconnue, SEUILS_PAR_ROLE, SEUILS_PAR_USAGE, SEUIL_GRAND_TEXTE_AA, variableDuThemeReconnue } from "@ucm-kit/core/referentiel";
+import { collectionUcmReconnue, SEUILS_PAR_ROLE, SEUILS_PAR_USAGE, SEUIL_GRAND_TEXTE_AA, paletteDuTheme, variableDuThemeReconnue } from "@ucm-kit/core/referentiel";
 
 import { libelleNombre, rendreDiagnostic } from "./diagnostic-markdown.mjs";
 import { axesDeTokens, conesDesAxes, valeurDansLeContexte } from "./modes-tokens.mjs";
@@ -133,14 +133,18 @@ const nomDuContexte = (contexte) => Object.entries(contexte)
   .join(", ") || "contexte par défaut";
 
 /**
- * La variable du thème qu'un chemin atteint dans un contexte, alias suivis jusqu'à `PROFONDEUR_D_ALIAS` renvois ; `null` quand la chaîne
- * ne rejoint aucune racine lue comme `theme`, ou que son nom n'est pas une variable du thème.
+ * La variable du thème qu'un chemin atteint dans un contexte, avec sa palette, alias suivis jusqu'à `PROFONDEUR_D_ALIAS` renvois ;
+ * `null` quand la chaîne ne rejoint aucune racine lue comme `theme`, ou que son nom n'est pas une variable du thème. Le mode est celui
+ * du contexte, le même pour les deux couleurs d'une paire.
  */
 function variableDuThemeAtteinte(document, chemin, contexte) {
   let courant = chemin;
   for (let renvois = 0; renvois <= PROFONDEUR_D_ALIAS; renvois++) {
     const [racine, ...nom] = courant.split(".");
-    if (collectionUcmReconnue(racine) === "theme") return variableDuThemeReconnue(nom.join("/")) ?? null;
+    if (collectionUcmReconnue(racine) === "theme") {
+      const variable = variableDuThemeReconnue(nom.join("/"));
+      return variable ? { variable, palette: paletteDuTheme(nom.join("/")) ?? "", mode: nomDuContexte(contexte) } : null;
+    }
     const alias = cheminDeReference(valeurDansLeContexte(document, courant, contexte));
     if (alias === null) return null;
     courant = alias;
@@ -153,7 +157,7 @@ function seuilDeLaPaire(document, couleur, fond, contexte, seuil) {
   const premier = variableDuThemeAtteinte(document, couleur, contexte);
   const surLeFond = premier === null ? null : variableDuThemeAtteinte(document, fond, contexte);
   if (premier === null || surLeFond === null) return seuil;
-  const garantie = seuilDuTexteGaranti(premier, { variable: surLeFond });
+  const garantie = seuilDuTexteGaranti(premier, surLeFond);
   return garantie === null ? seuil : Math.min(seuil, SEUILS_PAR_USAGE[garantie]);
 }
 

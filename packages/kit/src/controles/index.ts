@@ -4,6 +4,7 @@ export { calquesDuReleve, calquesPropresDuReleve, lectureManquee, layersVisibles
 export type { CatalogueDeReference, CollectionDuCatalogue, CouleurResolue, LibrariesActives, OpaciteDeValeur, ValeurDeMode, VariableDuCatalogue } from './catalogue.js';
 export { cheminComplet, cheminDansLaCollection, cheminDeLaVariable, collectionsDeReference, fractionDeLOpacite, nomDansFigma, variableDuCatalogue, variableParCheminComplet, collectionDuCatalogue } from './catalogue.js';
 export type { CibleDeSaisie, Constat, Correction, CreationDeVariable, Question } from './constat.js';
+export { constatPorteUneProposition, sansLaProposition } from './constat.js';
 export type { TypeDAlerte } from '../referentiel/signaux.js';
 export type { CodeDeConstat } from './codes.js';
 export { CODES_DES_CONSTATS } from './codes.js';
@@ -27,10 +28,10 @@ export type { CouleurDePieceJugee, OccurrenceAffichante, QuestionDeVerdict, Verd
 export type { ContexteDHote, ContexteEtabli, ContexteSansHote, CorrespondanceDuMaitre, HoteDuContexte, LimitesDeLectureDuContexte, OccurrenceDuContexte, StatutDuContexteDHote } from './contexteDHote.js';
 export { contexteEtabli, couleursDeLaPieceSansHote, proprietaireDesTokens } from './contexteDHote.js';
 export { constatsDesCouleursDesPieces, DOSSIER_DES_COMPOSANTS_UCM, verdictDeLaCouleur } from './couleursDesPieces.js';
-export { constatsDesCouleursDInstance, etatDeLaPeintureDInstance, instanceAComparerAuMaitre, peintureDInstanceChangee } from './couleursDansLesInstances.js';
+export { constatsDesCouleursDInstance, correctionDeCouleurDIcone, emplacementDUnC92, etatDeLaPeintureDInstance, instanceAComparerAuMaitre, peintureDInstanceChangee } from './couleursDansLesInstances.js';
 export { controlerOublis, controlerOublisParEtapes, constatDePieceInterne, sansLaCascadeDesVariants } from './oublis.js';
 export { preparerLesTokens } from './preparation.js';
-export type { PreparationDesTokens, CollectionEnDouble, VariableAPreparer, ViseDePreparation, LieuDePreparation, ReponsesDePreparation, TailleSansCible, CouleurSansCible, NomRefuse } from './preparation.js';
+export type { PreparationDesTokens, CollectionEnDouble, VariableAPreparer, ViseDePreparation, LieuDePreparation, ReponsesDePreparation, TailleSansCible, CouleurSansCible, NomRefuse, OptionsDeLaPreparation } from './preparation.js';
 export { clesDesTokensDeCouleurAttendus, clesDesTokensDeTailleAttendus, proposerLesCorrections, proposerLesCorrectionsParEtapes } from './corrections.js';
 export { clesDesCandidatsDeRepliDeLAncienneLibrary } from './ancienneLibrary.js';
 export { candidatsDeModele, constatsDeModele, proposerLaPropagation, type CandidatDeModele, type SorteDeModele } from './propagation.js';

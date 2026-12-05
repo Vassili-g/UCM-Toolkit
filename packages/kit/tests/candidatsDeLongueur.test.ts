@@ -211,7 +211,10 @@ function valeursDeReference(
   for (const [mode, entree] of Object.entries(variable.valeurs ?? {})) {
     if ('valeur' in entree) { resultat[mode] = typeof entree.valeur === 'number' ? entree.valeur : undefined; continue; }
     const cible = cat.variables.find((v) => v.cle === entree.alias) ?? cat.variables.find((v) => v.nom === entree.alias);
-    resultat[mode] = communeDeReference(cible === undefined ? undefined : valeursDeReference(cible, cat, profondeur + 1, suivis));
+    const valeursCibles = cible === undefined ? undefined : valeursDeReference(cible, cat, profondeur + 1, suivis);
+    // Un alias se lit dans son mode source quand la collection visée a un mode de même identifiant où la cible a une valeur (P39, passe de vérification).
+    const modeCible = cible === undefined ? undefined : cat.collections.find((c) => c.cle === cible.collection)?.modes.find((m) => m.id === mode);
+    resultat[mode] = modeCible && valeursCibles && modeCible.id in valeursCibles ? valeursCibles[modeCible.id] : communeDeReference(valeursCibles);
   }
   return resultat;
 }

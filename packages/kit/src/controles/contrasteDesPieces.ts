@@ -75,10 +75,13 @@ export interface CouleursDeLaPiece {
 type Champ = 'fills' | 'strokes';
 const cleDe = (calque: string, champ: Champ, indice: number): string => `${calque}|${champ}|${indice}`;
 
+/** Les calques d'une variante : les siens et ceux que le relevé a lus sous ses instances, que le contraste mesure aussi (icônes). */
+const calquesDeLaVariante = (variant: VariantLu): readonly LayerLu[] => (variant.dansInstances ? [...variant.layers, ...variant.dansInstances] : variant.layers);
+
 /** Les verdicts des peintures d'une variante, par calque, champ et indice. Une liaison se retrouve par son token, comme le fait C87. */
 function verdictsDeLaVariante(variant: VariantLu, verdicts: readonly CouleurDePieceJugee[]): Map<string, CouleurDePieceJugee['verdict']> {
   const rendus = new Map<string, CouleurDePieceJugee['verdict']>();
-  const calques = new Map(variant.layers.map((layer) => [layer.id, layer]));
+  const calques = new Map(calquesDeLaVariante(variant).map((layer) => [layer.id, layer]));
   for (const couleur of verdicts) {
     if (couleur.variant !== variant.id) continue;
     for (const noeud of couleur.noeuds) {
@@ -139,42 +142,72 @@ function layerRepeint(layer: LayerLu, poses: ReadonlyMap<string, PoseDeLOccurren
   return { ...layer, peintures: propres.peintures, liaisons: propres.liaisons, ...(layer.texte && plages ? { texte: { ...layer.texte, plages } } : {}) };
 }
 
-/** Les causes qui interdisent de mesurer un layer de la vue : une peinture visible dont rien ne prouve la couleur affichée. */
-function limitesDeLaVue(variant: VariantLu, verdicts: ReadonlyMap<string, CouleurDePieceJugee['verdict']>, poses: ReadonlyMap<string, PoseDeLOccurrence>, incertains: ReadonlySet<string>): Map<string, Cause> {
+/**
+ * Les causes qui interdisent de mesurer un layer de la vue : une peinture visible dont rien ne prouve la couleur affichée. `fonds` ne garde
+ * que les layers dont ce sont les remplissages qui sont inconnus : ils peuvent faire fond à un autre layer, et la preuve du fond s'arrête
+ * sur eux tant qu'aucune couche opaque prouvée ne les couvre.
+ */
+function limitesDeLaVue(
+  variant: VariantLu, verdicts: ReadonlyMap<string, CouleurDePieceJugee['verdict']>, poses: ReadonlyMap<string, PoseDeLOccurrence>, incertains: ReadonlySet<string>,
+): { limites: Map<string, Cause>; fonds: Map<string, Cause> } {
   const limites = new Map<string, Cause>();
-  for (const layer of variant.layers) {
+  const fonds = new Map<string, Cause>();
+  for (const layer of calquesDeLaVariante(variant)) {
     for (const champ of ['fills', 'strokes'] as const) {
-      if (incertains.has(`${layer.id}|${champ}`)) { limites.set(layer.id, 'apercu-sans-repeint'); break; }
+      if (!incertains.has(`${layer.id}|${champ}`)) continue;
+      limites.set(layer.id, 'apercu-sans-repeint');
+      if (champ === 'fills') fonds.set(layer.id, 'apercu-sans-repeint');
     }
-    if (limites.has(layer.id)) continue;
-    const listes = layer.texte ? layer.texte.plages.map((plage) => ({ peintures: plage.peintures, liaisons: plage.liaisons })) : [];
-    listes.push({ peintures: layer.peintures, liaisons: layer.liaisons });
-    for (const { peintures, liaisons } of listes) {
+    const dejaLimite = limites.has(layer.id);
+    const listes = layer.texte ? layer.texte.plages.map((plage) => ({ peintures: plage.peintures, liaisons: plage.liaisons, propre: false })) : [];
+    listes.push({ peintures: layer.peintures, liaisons: layer.liaisons, propre: true });
+    for (const { peintures, liaisons, propre } of listes) {
       for (const peinture of peintures) {
         if (!peintureVisible(peinture) || poses.has(cleDe(layer.id, peinture.champ, peinture.indice))) continue;
         const verdict = verdicts.get(cleDe(layer.id, peinture.champ, peinture.indice));
         const lie = liaisons.some((liaison) => !liaison.surcharge && liaison.champ === peinture.champ && (liaison.indice ?? 0) === peinture.indice);
-        if (verdict === 'apercu') limites.set(layer.id, 'apercu-sans-repeint');
-        else if (verdict === undefined && !lie) limites.set(layer.id, 'couleur-non-jugee');
+        const cause: Cause | null = verdict === 'apercu' ? 'apercu-sans-repeint' : verdict === undefined && !lie ? 'couleur-non-jugee' : null;
+        if (!cause) continue;
+        if (!dejaLimite) limites.set(layer.id, cause);
+        if (propre && peinture.champ === 'fills' && !fonds.has(layer.id)) fonds.set(layer.id, cause);
       }
     }
   }
-  return limites;
+  return { limites, fonds };
 }
 
-/** La variante de la pièce greffée dans le variant de l'hôte, au lieu de l'instance. `null` quand l'instance ou la racine de la variante manque. */
+/** Deux tailles d'une même occurrence et de son maître se confondent à cette tolérance ; elle est celle des boîtes du moteur (`accessibilite.ts`). */
+const TOLERANCE_DE_TAILLE = 0.01;
+
+/**
+ * La variante de la pièce greffée dans le variant de l'hôte, au lieu de l'instance. `null` quand l'instance ou la racine de la variante manque,
+ * ou quand rien ne prouve où l'occurrence pose les calques du maître : une boîte non lue, ou une occurrence d'une autre taille que son maître,
+ * dont les contraintes déplacent les descendants.
+ *
+ * Les boîtes du relevé sont absolues sur la page du variant : les descendants du maître passent du repère de sa page à celui de l'occurrence,
+ * par la translation qui amène la racine du maître sur l'instance. L'instance est la racine greffée : son opacité et sa visibilité sont celles
+ * que Figma rend, déjà reprises du maître ou surchargées, et ne se composent pas avec celles du maître.
+ */
 function greffer(vue: VariantLu, fond: FondDeLOccurrence): { variant: VariantLu; layers: Set<string> } | null {
   const instance = fond.layers.find((layer) => layer.id === fond.instance);
   const racine = vue.layers.find((layer) => layer.parent === null);
   if (!instance || !racine) return null;
+  const maitre = racine.dimensions;
+  const posee = instance.dimensions;
+  if (![maitre.x, maitre.y, maitre.largeur, maitre.hauteur, posee.x, posee.y, posee.largeur, posee.hauteur].every(Number.isFinite)) return null;
+  if (Math.abs(maitre.largeur - posee.largeur) > TOLERANCE_DE_TAILLE || Math.abs(maitre.hauteur - posee.hauteur) > TOLERANCE_DE_TAILLE) return null;
+  const dx = posee.x - maitre.x;
+  const dy = posee.y - maitre.y;
+  const deplacer = (layer: LayerLu): LayerLu => (dx === 0 && dy === 0 ? layer : { ...layer, dimensions: { ...layer.dimensions, x: layer.dimensions.x + dx, y: layer.dimensions.y + dy } });
   const greffe: LayerLu = {
-    ...racine, parent: instance.parent, dimensions: { ...racine.dimensions, x: instance.dimensions.x, y: instance.dimensions.y },
-    opacite: racine.opacite * instance.opacite, visible: racine.visible && instance.visible,
+    ...racine, parent: instance.parent, dimensions: { ...maitre, x: posee.x, y: posee.y },
+    opacite: instance.opacite, visible: instance.visible,
     ...(instance.modesExplicites || racine.modesExplicites ? { modesExplicites: { ...instance.modesExplicites, ...racine.modesExplicites } } : {}),
   };
-  const layers = fond.layers.flatMap((layer) => (layer.id === instance.id ? [greffe, ...vue.layers.filter((propre) => propre !== racine)] : [layer]));
+  const descendants = vue.layers.filter((propre) => propre !== racine).map(deplacer);
+  const layers = fond.layers.flatMap((layer) => (layer.id === instance.id ? [greffe, ...descendants] : [layer]));
   const ids = new Set([...vue.layers, ...(vue.dansInstances ?? [])].map((layer) => layer.id));
-  return { variant: { ...vue, layers, modesEffectifs: { ...fond.modesEffectifs } }, layers: ids };
+  return { variant: { ...vue, layers, ...(vue.dansInstances ? { dansInstances: vue.dansInstances.map(deplacer) } : {}), modesEffectifs: { ...fond.modesEffectifs } }, layers: ids };
 }
 
 /**
@@ -193,14 +226,17 @@ export function* vuesDeLaPiece(variants: readonly VariantLu[], couleurs: Couleur
       const incertains = new Set<string>();
       for (const repeint of occurrence?.repeints ?? []) if (repeint.variante === variant.id) poses.set(cleDe(repeint.calque, repeint.champ, repeint.indice), repeint.pose);
       for (const incertain of occurrence?.incertains ?? []) if (incertain.variante === variant.id) incertains.add(`${incertain.calque}|${incertain.champ}`);
-      const reposees: VariantLu = poses.size === 0 ? variant : { ...variant, layers: variant.layers.map((layer) => layerRepeint(layer, poses)) };
-      const limites = limitesDeLaVue(reposees, verdicts, poses, incertains);
+      const reposees: VariantLu = poses.size === 0
+        ? variant
+        : { ...variant, layers: variant.layers.map((layer) => layerRepeint(layer, poses)), ...(variant.dansInstances ? { dansInstances: variant.dansInstances.map((layer) => layerRepeint(layer, poses)) } : {}) };
+      const { limites, fonds } = limitesDeLaVue(reposees, verdicts, poses, incertains);
       const greffe = occurrence?.fond ? greffer(reposees, occurrence.fond) : null;
       const vue: VueDeContraste = {
         variant: greffe?.variant ?? reposees,
         ...(greffe ? { layers: greffe.layers } : {}),
         ...(greffe ? {} : { sansRepli: true, sansFondExterne: true }),
         ...(limites.size > 0 ? { limites } : {}),
+        ...(fonds.size > 0 ? { fondsInconnus: fonds } : {}),
         ...(occurrence ? { occurrence: occurrence.instance } : {}),
       };
       const signature = JSON.stringify([[...poses], [...limites], greffe ? occurrence?.instance : null]);

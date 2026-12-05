@@ -20,6 +20,9 @@ export const TEXTES_PREPARATION = {
   preparationNoteDossier: (palette: string) => `Exemple sur la palette ${palette}, en Light.`,
   preparationNoteNom: 'Le layer prendra ce nom. Les tokens reprendront ce nom.',
   preparationNomFrere: 'Un autre layer du même niveau porte déjà ce nom.',
+  // Provisoire (P37, vérification tour 1) : à relire par le mainteneur.
+  preparationNomRegleIcone: 'Une règle @icons cite ce layer. Renommez le layer et la règle ensemble.',
+  preparationNomReglesInconnues: 'Les règles @icons n’ont pas pu être lues : ce layer pourrait être cité par l’une d’elles. Relancez l’analyse.',
   preparationRenommesSautes: (nombre: number) => `${nombre === 1 ? '1 layer n’a pas été renommé' : `${nombre} layers n’ont pas été renommés`}. Renommez-${nombre === 1 ? 'le' : 'les'} dans Figma avec le nom de ${nombre === 1 ? 'ses' : 'leurs'} tokens.`,
   preparationNomLibelle: 'Nom de l’élément',
   preparationNomBouton: 'Retenir ce nom',

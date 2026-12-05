@@ -5,7 +5,7 @@
 import { hexaDeFigma } from '../emplois/couleur.js';
 import { cranDeLaVariable, DOSSIERS, ETATS, VARIABLES_DU_THEME, type VariableDuTheme } from '../emplois/dossiers.js';
 import { REGISTRE_PALETTES_COMPOSANT, type Collection } from '../referentiel/architecture.js';
-import { nomParDefautDeFigma } from '../referentiel/layers.js';
+import { citeParUneRegleDIcone, nomParDefautDeFigma, type NomsDesIcones } from '../referentiel/layers.js';
 import { formeReconnue, termeReconnu } from '../referentiel/reconnaissance.js';
 import { MODES, PROFILS, REGISTRE_ETATS, REGISTRE_ROLES, REGISTRE_STATUTS, REGISTRE_TAILLES } from '../referentiel/vocabulaire.js';
 import { cheminComplet, cheminDansLaCollection, variableParCheminComplet, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
@@ -100,8 +100,16 @@ export interface PreparationDesTokens {
 export interface NomRefuse {
   /** L'identifiant de la question `nom:…`. */
   question: string;
-  /** `frere` : un autre calque du même parent, dans un variant que la question couvre, porte déjà ce nom ou le reçoit d'une autre question. */
-  raison: RefusDeNom | 'frere';
+  /**
+   * `frere` : un autre calque du même parent, dans un variant que la question couvre, porte déjà ce nom ou le reçoit d'une autre question.
+   * `regle-icone` : une règle `@icons` cite un calque que la réponse renommerait. `regles-inconnues` : les règles ne sont pas lues, le calque pourrait être cité.
+   */
+  raison: RefusDeNom | 'frere' | 'regle-icone' | 'regles-inconnues';
+}
+
+export interface OptionsDeLaPreparation {
+  /** Les noms de calque que les règles `@icons` du composant citent, ou `'inconnus'` (`citeParUneRegleDIcone`). Absent : aucune règle. */
+  readonly nomsDesIcones?: NomsDesIcones;
 }
 
 const TYPES_VECTORIELS = new Set(['VECTOR', 'BOOLEAN_OPERATION', 'STAR', 'POLYGON', 'LINE']);
@@ -147,7 +155,7 @@ function roleDeTheme(role: Role): 'background' | 'foreground' | 'border' {
 }
 
 export function preparerLesTokens(
-  releve: ReleveDeComposant, catalogue: CatalogueDeReference, reponses: ReponsesDePreparation = {},
+  releve: ReleveDeComposant, catalogue: CatalogueDeReference, reponses: ReponsesDePreparation = {}, options: OptionsDeLaPreparation = {},
 ): PreparationDesTokens {
   const questions = new Map<string, Question>();
   const brouillons: Brouillon[] = [];
@@ -317,6 +325,8 @@ export function preparerLesTokens(
     couverts.set(id, [...(couverts.get(id) ?? []), { variant, layer }]);
   }
   // Une réponse se valide comme une saisie de C89, puis ne doit prendre le nom d'aucun frère : le calque est renommé avant d'être rangé.
+  // Un calque ne se renomme que si le nom choisi change sa forme reconnue (`tokenVautPourLeLayer` compare par forme), et jamais s'il est cité par une règle `@icons`.
+  const icones: ReadonlySet<string> | 'inconnus' = options.nomsDesIcones === 'inconnus' ? 'inconnus' : new Set(options.nomsDesIcones ?? []);
   const nomsChoisis = new Map<string, string>();
   const renommages: Correction[] = [];
   const nomsRefuses: NomRefuse[] = [];
@@ -330,7 +340,11 @@ export function preparerLesTokens(
     const refus = verdicts.find((verdict) => !verdict.valide);
     if (refus && !refus.valide) { nomsRefuses.push({ question: id, raison: refus.raison }); continue; }
     const nom = verdicts[0].valide ? verdicts[0].nom : saisie;
-    const aRenommer = entrees.filter(({ layer }) => layer.nom !== nom);
+    const aRenommer = entrees.filter(({ layer }) => formeReconnue(layer.nom) !== formeReconnue(nom));
+    if (aRenommer.some(({ layer }) => citeParUneRegleDIcone(layer, icones))) {
+      nomsRefuses.push({ question: id, raison: icones === 'inconnus' ? 'regles-inconnues' : 'regle-icone' });
+      continue;
+    }
     const prisParUnFrere = aRenommer.some(({ variant, layer }) => prises.has(cleDeFrere(variant, layer, nom))
       || variant.layers.some((autre) => autre.id !== layer.id && autre.parent === layer.parent && memeNom(autre.nom, nom)));
     if (prisParUnFrere) { nomsRefuses.push({ question: id, raison: 'frere' }); continue; }

@@ -164,7 +164,7 @@ test('P38 2.1 : une icône inchangée liée au token de son maître reçoit un C
   assert.deepEqual(constat.layers, ['icone']);
   assert.deepEqual(constat.faits, {
     hote: 'BaliseAction', variante: 'Format=v0', instance: 'Signe icone', composant: 'Icon', calque: 'Trace', champ: 'fills', indice: 0,
-    origine: 'autre-composant', token: 'components.icon.color.icon',
+    origine: 'autre-composant', token: 'components.icon.color.icon', surcharge: 'I1;signe;trace',
   });
 });
 

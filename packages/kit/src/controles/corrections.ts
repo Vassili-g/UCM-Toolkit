@@ -5,9 +5,11 @@ import { modeDuThemeReconnu } from '../referentiel/theme.js';
 import { collectionParCle, variableDuCatalogue, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
 import { candidatDeLongueurParEtapes, classerLesCandidatsParEtapes, EGALITE_EN_PIXELS, type CandidatDeLongueur } from './candidatsDeLongueur.js';
 import type { Constat, Correction } from './constat.js';
-import { axesDuReleve, axesDuReleveParEtapes, estLaFamilleCouleur, etatReconnu, memeValeurDAxe, rangDuSegmentDAxe, roleDuToken, segmentDAxe, segmentEcritPourLaValeur, tokenVautPourLeLayer, tokensDuComposant, tokensDuComposantParEtapes, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
+import { axesDuReleve, axesDuReleveParEtapes, estLaFamilleCouleur, estUnePieceInterne, etatReconnu, memeValeurDAxe, rangDuSegmentDAxe, roleDuToken, segmentDAxe, segmentEcritPourLaValeur, tokenVautPourLeLayer, tokensDuComposant, tokensDuComposantParEtapes, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
 import { rolesAdmisDuLayer } from './mapping.js';
 import { gardeLeDessin } from './gardeDuDessin.js';
+import { contexteEtabli, type ContexteDHote } from './contexteDHote.js';
+import type { CouleurDePieceJugee } from './couleursDesPieces.js';
 import { champSansEffet, epaisseurSeVoit, familleDeChampSansEffet, lecturesDesPeintures } from './liaisonsSansEffet.js';
 import { lectureManquee, peintureVisible, type LayerLu, type LiaisonLue, type PeintureLue, type ReleveDeComposant, type VariantLu } from './releve.js';
 
@@ -17,15 +19,25 @@ import { lectureManquee, peintureVisible, type LayerLu, type LiaisonLue, type Pe
  * (palette et état, palette et rôle) reçoit une seule carte, qui vise le token corrigeant tous les segments (Q-F3-12) ; un C21 ou un C59 sur la
  * même liaison se taisent quand cette carte propose le token (Q-F3-16).
  */
-export function proposerLesCorrections(releve: ReleveDeComposant, catalogue: CatalogueDeReference, constats: readonly Constat[]): Constat[] {
-  const calcul = proposerLesCorrectionsParEtapes(releve, catalogue, constats);
+export function proposerLesCorrections(releve: ReleveDeComposant, catalogue: CatalogueDeReference, constats: readonly Constat[], pieceSeule?: ContexteDUnePieceSeule): Constat[] {
+  const calcul = proposerLesCorrectionsParEtapes(releve, catalogue, constats, pieceSeule);
   let etape = calcul.next();
   while (!etape.done) etape = calcul.next();
   return etape.value;
 }
 
+/**
+ * Ce que C25 lit d'une pièce interne analysée seule (P41, E-3) : le contexte d'hôte et les verdicts que l'analyse de l'hôte rend pour ses
+ * variantes. Sans ce paramètre, C25 juge une pièce comme tout composant ; avec lui, une peinture libre de la pièce est celle que l'hôte
+ * affiche : sans hôte établi ou sans verdicts, C25 se tait, et un verdict `apercu` (chaque occurrence repeint la peinture) n'a aucun constat.
+ */
+export interface ContexteDUnePieceSeule {
+  readonly hote?: ContexteDHote;
+  readonly couleurs?: readonly CouleurDePieceJugee[];
+}
+
 /** La voie coopérative reprend exactement le calcul de la voie synchrone : une étape par entrée d'index et par constat enrichi. */
-export function* proposerLesCorrectionsParEtapes(releve: ReleveDeComposant, catalogue: CatalogueDeReference, constats: readonly Constat[]): Generator<void, Constat[]> {
+export function* proposerLesCorrectionsParEtapes(releve: ReleveDeComposant, catalogue: CatalogueDeReference, constats: readonly Constat[], pieceSeule?: ContexteDUnePieceSeule): Generator<void, Constat[]> {
   const index = yield* indexerLeReleve(releve, catalogue);
   const nouveaux: Constat[] = [];
   for (const constat of constats) {
@@ -34,7 +46,7 @@ export function* proposerLesCorrectionsParEtapes(releve: ReleveDeComposant, cata
     yield;
   }
   const gardes = constats.filter((constat) => constat.code !== 'C15' && constat.code !== 'C17');
-  nouveaux.push(...(yield* constatsManquantsParEtapes(releve)), ...(yield* constatsDeValeursEnDurParEtapes(releve)));
+  nouveaux.push(...(yield* constatsManquantsParEtapes(releve, constats, pieceSeule)), ...(yield* constatsDeValeursEnDurParEtapes(releve)));
   const enrichis: Constat[] = [];
   const aEnrichir = [...gardes.filter((entree) => entree.code === 'C16'), ...nouveaux];
   const compagnons = ecartsDeLaMemeLiaison(aEnrichir);
@@ -229,9 +241,16 @@ function presentesDeLaCollection(index: IndexDeCorrection, nom: string, liaison:
  * C25 juge toute peinture unie visible d'un layer qu'aucune liaison ne lie, quel que soit son type, y compris sur un layer masqué ou
  * sous un ancêtre masqué (Q-F3-1) : le constat dit alors que le layer est masqué. Il saute le fond d'une instance imbriquée, dont la
  * peinture vient de son composant principal (Q-F3-2), la peinture d'opacité nulle et le champ dont la lecture a échoué (N-12).
+ *
+ * Une peinture libre qu'un C87 `en-dur` vise déjà (même variante, calque, champ et indice) n'a pas de second constat : C87 dit la
+ * couleur que l'hôte laisse voir. Avec `pieceSeule`, voir `ContexteDUnePieceSeule`.
  */
-function* constatsManquantsParEtapes(releve: ReleveDeComposant): Generator<void, Constat[]> {
+function* constatsManquantsParEtapes(releve: ReleveDeComposant, constats: readonly Constat[], pieceSeule: ContexteDUnePieceSeule | undefined): Generator<void, Constat[]> {
   const resultat: Constat[] = [];
+  const jugeParLHote = pieceSeule !== undefined && estUnePieceInterne(releve);
+  if (jugeParLHote && (!contexteEtabli(pieceSeule?.hote) || pieceSeule?.couleurs === undefined)) return resultat;
+  const verdicts = jugeParLHote ? pieceSeule?.couleurs ?? [] : [];
+  const dejaDitsParC87 = new Set(constats.filter((constat) => constat.code === 'C87' && constat.faits.origine === 'en-dur').map(({ id }) => id));
   for (const variant of releve.variants) {
     const masques = masquesDuVariant(variant);
     for (const layer of variant.layers) {
@@ -239,6 +258,9 @@ function* constatsManquantsParEtapes(releve: ReleveDeComposant): Generator<void,
       if (layer.type === 'INSTANCE' && layer.parent !== null) continue;
       const peintures = yield* peinturesSansLiaison(releve, layer);
       for (const { peinture, plage } of peintures) {
+        if (!plage && dejaDitsParC87.has(`C87:${variant.id}:${layer.id}:${peinture.champ}:${peinture.indice}`)) continue;
+        if (!plage && verdicts.some((couleur) => couleur.enDur && couleur.verdict === 'apercu' && couleur.variant === variant.id
+          && couleur.champ === peinture.champ && couleur.indice === peinture.indice && couleur.noeuds.includes(layer.id))) continue;
         const lieu = plage ? `p${plage.debut}-${plage.fin}` : String(peinture.indice);
         resultat.push({
           id: `C25:${variant.id}:${layer.id}:${peinture.champ}:${lieu}`, code: 'C25', type: 'corriger', famille: 'liaisons',
@@ -551,7 +573,8 @@ export function clesDesTokensDeCouleurAttendus(releve: ReleveDeComposant, catalo
 }
 
 function* clesDesTokensDeCouleurParEtapes(releve: ReleveDeComposant, catalogue: CatalogueDeReference): Generator<void, string[]> {
-  const constats = yield* constatsManquantsParEtapes(releve);
+  // Un sur-ensemble des C25 que l'analyse retient : les clés se chargent avant les verdicts de l'hôte, qui n'en retirent que.
+  const constats = yield* constatsManquantsParEtapes(releve, [], undefined);
   if (constats.length === 0) return [];
   const variants = new Map(releve.variants.map((variant) => [variant.id, variant] as const));
   const layers = new Map(releve.variants.flatMap((variant) => variant.layers).map((layer) => [layer.id, layer] as const));

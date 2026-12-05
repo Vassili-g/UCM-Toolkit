@@ -449,7 +449,7 @@ nettoyage est inconnu périme l’analyse. Le message demande de supprimer les
 instances créées restées en place.
 
 La taille d'une icône exposée ne demande pas de règle : l'axe `Size` d'une
-instance qu'`estUneIconeCertaine` reconnaît suit celui du composant. Le moteur
+instance qu'`estUneIconeCertaine` reconnaît suit celui du composant ; l'axe se reconnaît à son nom, que ses valeurs soient `Small` ou `16`. Le moteur
 marque cette prop (`taillesDIconesExposees`), le contrat la publie toujours, et
 ni C45 `sans-regle`, ni la correction « ajouter », ni le modèle des règles ne la
 comptent. Son échange de glyphe et l'axe `Size` d'une pièce exposée restent jugés.
@@ -675,28 +675,37 @@ marque à poser. Pour une telle instance, le relevé garde aussi les calques
 restés à la couleur du maître. Sous une pièce posée (`.enveloppePastille`), le
 relevé garde de même les tracés qui descendent d'une icône de la pièce, et eux
 seuls : C87 juge les autres couleurs de la pièce, et une dépendance qui n'est
-pas une icône garde les siennes. Dans un fichier UCM, C92 vise un calque d'icône
+pas une icône (Badge, Avatar) garde les siennes : la recherche s'arrête à elle,
+même pour l'icône qu'elle contient. Ces tracés portent le nom du composant de
+l'icône, que la peinture soit changée ou non : après un échange de glyphe, le
+token du composant de l'icône reste un C92. Dans un fichier UCM, C92 vise un calque d'icône
 lié à un token du composant de l'icône, glyphe échangé ou non, ou resté peint à
 la main comme son maître. Une liaison à un token de l'hôte ne reçoit rien, et
-le maître d'Icon analysé seul non plus. C92 ne bloque pas l'export. Avec le
+le maître d'Icon analysé seul non plus. Le maître d'une pièce garde son aperçu
+sans C92 quand le jugement de l'hôte (D2) dit que chaque occurrence repeint
+l'icône. C92 ne bloque pas l'export. Avec le
 catalogue, il propose une correction de liaison vers le token de l'hôte du
 variant (rôle `icon`, sinon `foreground`) quand ce token est unique. Pour un
 `foreground`, un texte visible de la même occurrence, lié à un autre token,
 transforme la correction en question ; l'occurrence d'un tracé sous une pièce
 est cette instance, et un texte d'une autre instance ne compte pas. Appliquer
-relit la liaison du tracé imbriqué et saute la correction si elle a changé. La
-carte réunit les icônes qui portent le même token, le même champ et le même
+relit la liaison du tracé imbriqué et saute la correction si le nom ou la clé de la
+variable liée a changé. La réponse à une question construit la même correction que
+la proposition. Le constat nomme le calque peint (`faits.surcharge`) : Sélectionner
+vise le tracé, non l'instance. La carte réunit les icônes qui portent le même token, le même champ et le même
 chemin de calque. Le contrat d'Icon garde sa couleur d'aperçu comme repli réel.
 
 **Noms de layers (C89, C90, C91).** Le nom d'un layer devient une clé du contrat
 ([recherche P37](../../docs/notes/Recherches/Nommage%20des%20calques/RECHERCHE-NOMMAGE-DES-CALQUES.md)). L'analyse appelle
 `controlerLeNommageDesCalques` du kit avec les corrections, après la lecture des règles : le relevé de règles donne
-`iconesCitees`, les noms de layer que les règles `@icons` de la page citent, et ces layers ne reçoivent aucune proposition. Le
+`iconesCitees`, les noms de layer que les règles `@icons` de la page citent, et ces layers ne reçoivent aucune proposition. Quand
+les règles ne sont pas lues (moteur partiel, lecture refusée), l'analyse passe `'inconnus'` : aucun layer qu'une règle peut viser ne
+reçoit de proposition, et le constat le dit (`reglesIconesNonLues`). L'analyse retient ces noms pour la Préparation. Le
 catalogue ne se passe qu'en architecture UCM, où le segment d'élément commun aux tokens liés au layer est proposé comme nom ; en
 agnostique, C89 n'a que des questions. Chaque constat vaut dans les deux architectures. Une correction exacte (`corrections` du
 constat, sorte `nom-de-calque`) est retenue dans l'analyse sous son identifiant. Une cible sans nom unique est une question à champ
 libre (`question.saisie`), répondue par cible sous la clé `cleDeCible` : le sandbox valide le nom saisi par `validerUnNomDeCalque`
-avec le type de la cible, rend le refus (`vide`, `barre-oblique`, `nom-par-defaut`) sans rien retenir, ou retient la correction
+avec le type de chaque calque de la cible, rend le refus (`vide`, `barre-oblique`, `nom-par-defaut`) sans rien retenir, ou retient la correction
 `nom-de-calque` de la cible. Rien n'arrive coché. Appliquer écrit `name` sur chaque calque de `cible.layers`
 (`ecriture/noms-de-calques.ts`), jamais sous une instance ni dans un maître distant ; il relit chaque calque (il existe, la
 propriété de `aRelire.reference` le pilote encore, le premier porte encore `avant`) et saute la correction entière au premier
@@ -705,7 +714,8 @@ propriété de `aRelire.reference` le pilote encore, le premier porte encore `av
 La Préparation écrit le même renommage. Une question `nom:` répondue renomme chaque calque qu'elle couvre (un par variant) par une
 correction `nom-de-calque` du plan (`renommages`), pour que le token créé et le calque portent le même élément : sans cela, C25 et C66
 écartent le candidat. Préparer valide la réponse (`validerUnNomDeCalque`, aucun frère du même parent ne porte le nom) : une réponse refusée
-laisse la question ouverte (`nomsRefuses`). Au rangement, `ecrireLeLot` renomme avant que la préparation soit rangée, sous la place d'écriture
+laisse la question ouverte (`nomsRefuses`). Un calque ne se renomme que si le nom choisi change sa forme reconnue, et jamais s'il est cité
+par une règle `@icons` de l'analyse (refus `regle-icone`, ou `regles-inconnues` quand les règles ne sont pas lues). Au rangement, `ecrireLeLot` renomme avant que la préparation soit rangée, sous la place d'écriture
 (`occupe` sinon), et périme l'analyse. Un renommage sauté (sous une instance, maître distant) n'empêche pas le rangement : le message
 `preparations` le dit dans `renommages.sautes`.
 

@@ -20,10 +20,11 @@
  */
 import { proposerLaPropagation, type Correction } from '@ucm-kit/core/controles';
 
-import { ecrireLeLot, type ResultatDUnLot } from '../ecriture/liaisons';
+import { ecrireLeLot, type MotifDeLiaisonSaute, type ResultatDUnLot } from '../ecriture/liaisons';
+import type { MotifDeReglesSaute } from '../ecriture/regles';
 import { selectionnerLesLayers } from '../ecriture/selection';
-import { ecrireLaStructure, type ResultatDEcritureDeStructure } from '../ecriture/structure';
-import type { DemandeDeCorrections } from '../messages/corrections';
+import { ecrireLaStructure, type MotifDeStructureSaute, type ResultatDEcritureDeStructure } from '../ecriture/structure';
+import { estEcrite, SORTES_ECRITES, type DemandeDeCorrections, type SorteEcrite } from '../messages/corrections';
 import {
   analyseCourante, catalogueDeLAnalyse, constatDeLAnalyse, correctionsDeLAnalyse, perimerApresUneEcriture, prendreLaPlaceDUneEcriture, releveDeLAnalyse, retenirLaPropagation,
 } from './analyse';
@@ -46,8 +47,11 @@ const ECRITURES_DE_FIGMA: Ecritures = {
   selectionner: (layers) => selectionnerLesLayers(layers, retenirLaSelectionDuPlugin),
 };
 
-/** Pourquoi une correction est sautée, au bout de « car ». */
-const RAISONS: Readonly<Record<string, string>> = {
+/** Tout motif qu'une correction sautée peut porter, sauf `conteneur-reste`, que `resumeDuLot` dit à part. Un motif ajouté sans raison ne compile plus. */
+type MotifAvecRaison = Exclude<MotifDeLiaisonSaute | MotifDeReglesSaute | MotifDeStructureSaute, 'conteneur-reste'> | 'analyse-perimee' | 'correction-inconnue' | 'non-pris-en-charge';
+
+/** Pourquoi une correction est sautée, au bout de « car ». Les trois derniers motifs de structure sont des textes provisoires. */
+const RAISONS: Readonly<Record<MotifAvecRaison, string>> = {
   'analyse-perimee': 'l’analyse est périmée',
   'correction-inconnue': 'l’analyse ne la contient plus',
   'non-pris-en-charge': 'ce genre de correction n’est pas encore pris en charge',
@@ -59,6 +63,9 @@ const RAISONS: Readonly<Record<string, string>> = {
   'maitre-distant': 'le composant vient d’une library',
   'instance-remplie': 'l’instance de règles contient déjà des règles',
   erreur: 'Figma a refusé l’écriture',
+  'journal-impossible': 'l’Historique ne peut pas garder de quoi annuler ce changement',
+  'deja-la': 'la variable existe déjà',
+  'existe-divergente': 'une variable de même nom existe avec d’autres valeurs',
 };
 
 const pluriel = (nombre: number): string => (nombre > 1 ? 's' : '');
@@ -79,7 +86,7 @@ export function resumeDuLot(liaisons: number, regles: number, sautees: readonly 
   if (sautees.length === 0) return ecrit === '' ? 'Aucune correction écrite' : ecrit;
   const parMotif = new Map<string, number>();
   for (const { motif } of sautees) if (motif !== 'conteneur-reste') parMotif.set(motif, (parMotif.get(motif) ?? 0) + 1);
-  const raisons = [...parMotif].map(([motif, nombre]) => `${nombre} car ${RAISONS[motif] ?? motif}`).join(', ');
+  const raisons = [...parMotif].map(([motif, nombre]) => `${nombre} car ${RAISONS[motif as MotifAvecRaison] ?? motif}`).join(', ');
   const restes = sautees.filter(({ motif }) => motif === 'conteneur-reste');
   const nombre = restes.reduce((somme, reste) => somme + (reste.instancesRestantes ?? 1), 0);
   const interruption = nombre === 0 ? '' : nombre === 1
@@ -135,7 +142,7 @@ async function appliquer(demande: Extract<DemandeDeCorrections, { type: 'appliqu
   }
   const ids = [...new Set(demande.ids)];
   const sautees: { id: string; motif: string; instancesRestantes?: number }[] = [];
-  const compte = { liaison: 0, regles: 0, 'nom-de-valeur': 0, 'nom-de-calque': 0, 'alias-de-mode': 0, delier: 0 };
+  const compte = Object.fromEntries(SORTES_ECRITES.map((sorte) => [sorte, 0])) as Record<SorteEcrite, number>;
   let calquesRenommes = 0;
   let ecrit = false;
   try {
@@ -150,7 +157,7 @@ async function appliquer(demande: Extract<DemandeDeCorrections, { type: 'appliqu
         const correction = connues.get(id);
         const constat = correction?.sorte === 'alias-de-mode' ? constatDeLAnalyse(demande.analyse, id) : null;
         if (!correction) sautees.push({ id, motif: 'correction-inconnue' });
-        else if (correction.sorte === 'liaison' || correction.sorte === 'delier' || correction.sorte === 'regles' || correction.sorte === 'nom-de-valeur' || correction.sorte === 'nom-de-calque') aEcrire.push(correction);
+        else if (correction.sorte !== 'alias-de-mode' && estEcrite(correction.sorte)) aEcrire.push(correction);
         // Le C63 d'un token qui vise `brands` par un segment de mode : la correction est exacte (une cible, un sens établi) ; aucun autre alias ne s'écrit d'ici.
         else if (ecritures.structure && correction.sorte === 'alias-de-mode' && constat?.code === 'C63' && typeof constat.faits.variable === 'string') {
           alias.push(correction);
@@ -174,7 +181,7 @@ async function appliquer(demande: Extract<DemandeDeCorrections, { type: 'appliqu
           const lot = await ecritures.lot(aEcrire);
           for (const id of lot.ecrites) {
             const sorte = connues.get(id)?.sorte;
-            if (sorte === 'liaison' || sorte === 'delier' || sorte === 'regles' || sorte === 'nom-de-valeur' || sorte === 'nom-de-calque') compte[sorte] += 1;
+            if (sorte !== undefined && estEcrite(sorte)) compte[sorte] += 1;
           }
           calquesRenommes += lot.calques ?? 0;
           ecrit = ecrit || lot.ecrites.length > 0 || lot.peutAvoirEcrit === true;

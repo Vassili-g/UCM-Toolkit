@@ -19,10 +19,13 @@ export function anomaliesDesPieces(interne: Pick<ResultatInterne, 'pourLaPublica
   return couleursDesPieces(interne).filter(({ verdict }) => verdict === 'anomalie');
 }
 
-/** Tous les verdicts des couleurs des pièces que l'hôte pose, réelles, d'aperçu et en anomalie. */
+/** Tous les verdicts des couleurs des pièces que l'hôte pose, réelles, d'aperçu et en anomalie, et les aperçus d'icône tenus de leur dépendance. */
 function couleursDesPieces(interne: Pick<ResultatInterne, 'pourLaPublication'>): CouleurDePieceJugee[] {
   if (!interne.pourLaPublication?.pieces?.size) return [];
-  return jugerLesCouleursDesPieces(interne as ResultatInterne, { dossierDesComposants: DOSSIER_DES_COMPOSANTS_UCM }).couleurs
+  const { couleurs, tenues } = jugerLesCouleursDesPieces(interne as ResultatInterne, { dossierDesComposants: DOSSIER_DES_COMPOSANTS_UCM });
+  // Une couleur qu'une icône tient de sa dépendance n'a de verdict que repeinte partout : réelle ou en anomalie, elle n'est pas jugée ici
+  // (C92 la dit), et un verdict en anomalie ferait un C87.
+  return [...couleurs, ...tenues.filter(({ verdict }) => verdict === 'apercu')]
     .map(({ variant, noeuds, champ, token, verdict, enDur, indice }) => ({ variant, noeuds, champ, token, verdict, ...(enDur ? { enDur, indice } : {}) }));
 }
 
@@ -42,10 +45,11 @@ export function constatsDesPieces(releve: ReleveDeComposant, anomalies: readonly
 
 /**
  * Les constats C88 et C92 d'une analyse (8.3) : les couleurs que l'hôte change dans une instance de pièce ou de dépendance, et les icônes qui
- * gardent celle de leur composant, aucun hors d'un fichier UCM. Avec le catalogue, chaque C92 reçoit le token de l'hôte du variant.
+ * gardent celle de leur composant, aucun hors d'un fichier UCM. Avec le catalogue, chaque C92 reçoit le token de l'hôte du variant. Les `verdicts` sont ceux de l'hôte sur les
+ * variantes de pièce : une couleur d'icône repeinte par chaque occurrence (verdict `apercu`) n'a pas de C92.
  */
-export function constatsDesInstances(releve: ReleveDeComposant, architectureUcm: boolean, hote?: ContexteDHote, catalogue?: CatalogueDeReference): Constat[] {
-  return constatsDesCouleursDInstance(releve, architectureUcm ? DOSSIER_DES_COMPOSANTS_UCM : undefined, hote, catalogue);
+export function constatsDesInstances(releve: ReleveDeComposant, architectureUcm: boolean, hote?: ContexteDHote, catalogue?: CatalogueDeReference, verdicts?: readonly CouleurDePieceJugee[]): Constat[] {
+  return constatsDesCouleursDInstance(releve, architectureUcm ? DOSSIER_DES_COMPOSANTS_UCM : undefined, hote, catalogue, verdicts);
 }
 
 /** Un identifiant de calque lu sous une instance : `I<instance>;<calque>`, comme Figma nomme les calques d'une instance. */
@@ -53,16 +57,20 @@ const estSousLeCalque = (noeud: string, calque: string): boolean => noeud === ca
 
 /**
  * Retire d'une pièce analysée seule les constats C66 de couleur que le jugement de l'hôte remplace. C66 juge la liaison du maître de la
- * pièce, qui n'est pas ce que l'hôte affiche : un calque que le jugement cite est réel (token de l'hôte), d'aperçu (chaque occurrence le
- * repeint) ou en anomalie (C87 le dit). Un calque que le jugement ne cite pas garde son constat.
+ * pièce ; l'hôte n'affiche pas cette liaison quand chaque occurrence repeint le calque, et seul ce cas est un verdict d'aperçu. Un calque
+ * dont chaque verdict cité vaut `apercu` perd son C66. Un verdict `reelle` (le token est celui de l'hôte, la couleur part en production),
+ * un verdict `anomalie` ou un calque que le jugement ne cite pas gardent leur constat : C66 juge alors la liaison que l'hôte affiche.
  */
 export function sansLesCouleursJugeesParLHote(constats: readonly Constat[], couleurs: readonly CouleurDePieceJugee[], releve: Pick<ReleveDeComposant, 'variants'>): Constat[] {
   if (couleurs.length === 0) return [...constats];
   // Un constat de typographie nomme les variantes par leur nom, le jugement par leur identifiant.
-  const estJuge = (nomDeVariante: string, calque: string): boolean => releve.variants.some(({ id, nom }) => nom === nomDeVariante
-    && couleurs.some(({ variant, noeuds }) => variant === id && noeuds.some((noeud) => estSousLeCalque(noeud, calque))));
+  const estUnApercu = (nomDeVariante: string, calque: string): boolean => releve.variants.some(({ id, nom }) => {
+    if (nom !== nomDeVariante) return false;
+    const citees = couleurs.filter(({ variant, noeuds }) => variant === id && noeuds.some((noeud) => estSousLeCalque(noeud, calque)));
+    return citees.length > 0 && citees.every(({ verdict }) => verdict === 'apercu');
+  });
   return constats.filter((constat) => {
     if (constat.code !== 'C66' || !String(constat.faits.motif ?? '').startsWith('couleur') || constat.layers.length === 0) return true;
-    return !constat.layers.every((calque) => constat.variants.some((variante) => estJuge(variante, calque)));
+    return !constat.layers.every((calque) => constat.variants.some((variante) => estUnApercu(variante, calque)));
   });
 }

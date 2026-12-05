@@ -55,11 +55,11 @@ export const EXCLUSIONS: Readonly<Record<string, GroupeExclu[]>> = {
     },
     {
       motif: "Fonction de lecture du thème ou de ses variables, appelée par les outils ; la page montre la table qu'elle lit.",
-      noms: ["ciblesAdmises", "collectionUcmReconnue", "cranDeLaVariable", "cransRequis", "estNeutre", "etatDuFond", "garantieJugeable", "glypheDuSigne", "seuilDeLaGarantie", "seuilDuTexteGaranti", "libellesDesVariables", "modeDuThemeReconnu", "rangDuCranLeger", "sensDeLaPalette", "sensDuTheme", "texteDesBoutonsDuSens", "variableDuThemeReconnue", "variablePresente", "variablesAEtats", "variablesDuCran", "variablesDuDossier"],
+      noms: ["ciblesAdmises", "collectionUcmReconnue", "cranDeLaVariable", "cransRequis", "estNeutre", "etatDuFond", "garantieJugeable", "glypheDuSigne", "seuilDeLaGarantie", "seuilDuTexteGaranti", "libellesDesVariables", "modeDuThemeReconnu", "paletteDuTheme", "rangDuCranLeger", "sensDeLaPalette", "sensDuTheme", "texteDesBoutonsDuSens", "variableDuThemeReconnue", "variablePresente", "variablesAEtats", "variablesDuCran", "variablesDuDossier"],
     },
     {
       motif: "Fonction de la grammaire des noms ou du kit de règles, appelée par Architect ; la page montre ses constats par les codes.",
-      noms: ["assembler", "calqueDuTag", "categorieDuSegment", "cheminConforme", "cleDeRegleDuTerme", "commencerLexique", "decouperSegment", "detecterLesConventions", "detecterLesQuestions", "detecterParEtapes", "ecritureDuVariant", "estLAxeDEtats", "estUnAnneau", "estUnNomDAnneau", "estUnNomDeSeparateur", "estUnTraceDeDessin", "estUnVariantDeDessin", "estUnTraceDeLIcone", "estUneDependance", "estUneIcone", "estUneIconeCertaine", "estUneIconeCertaineParSurcharge", "estUneIconeJugee", "estUneIconeMesuree", "estUneIconeMesureeParSurcharge", "estUneInstanceDIconeCertaine", "motDIconeCertainDansLeNom", "estUneInstanceDIcone", "estUneInstanceVierge", "formeDuChemin", "formeReconnue", "formesReconnues", "indexerVocabulaire", "leNomDuLayerDitLeRole", "libelleDuTerme", "lireLArchitectureDuFichier", "motDIconeDansLeNom", "motsAvecCasse", "natureDuChamp", "naturesDesNoms", "naturesDesNomsParEtapes", "nomCompacte", "normaliserLeLexique", "normaliserLesNoms", "nomParDefautDeFigma", "normaliserParEtapes", "porteLeMarqueur", "porteeDeLaGrammaire", "porteesTouchees", "reconnaitreLeChemin", "roleQueLeLayerDesigne", "segmentDeToken", "sorteDeLImbrique", "termePourCategorie", "termeReconnu", "termeRetenu", "texteDeLArchitectureDuFichier", "validerLeKitDeRegles"],
+      noms: ["assembler", "calqueDuTag", "categorieDuSegment", "cheminConforme", "citeParUneRegleDIcone", "cleDeRegleDuTerme", "commencerLexique", "decouperSegment", "detecterLesConventions", "detecterLesQuestions", "detecterParEtapes", "ecritureDuVariant", "estLAxeDEtats", "estUnAnneau", "estUnNomDAnneau", "estUnNomDeSeparateur", "estUnTraceDeDessin", "estUnTypeDeTrace", "estUnVariantDeDessin", "estUnTraceDeLIcone", "estUneDependance", "estUneIcone", "estUneIconeCertaine", "estUneIconeCertaineParSurcharge", "estUneIconeJugee", "estUneIconeMesuree", "estUneIconeMesureeParSurcharge", "estUneInstanceDIconeCertaine", "motDIconeCertainDansLeNom", "estUneInstanceDIcone", "estUneInstanceVierge", "formeDuChemin", "formeReconnue", "formesReconnues", "indexerVocabulaire", "leNomDuLayerDitLeRole", "libelleDuTerme", "lireLArchitectureDuFichier", "motDIconeDansLeNom", "motsAvecCasse", "natureDuChamp", "naturesDesNoms", "naturesDesNomsParEtapes", "nomCompacte", "normaliserLeLexique", "normaliserLesNoms", "nomParDefautDeFigma", "normaliserParEtapes", "porteLeMarqueur", "porteeDeLaGrammaire", "porteesTouchees", "reconnaitreLeChemin", "roleQueLeLayerDesigne", "segmentDeToken", "sorteDeLImbrique", "termePourCategorie", "termeReconnu", "termeRetenu", "texteDeLArchitectureDuFichier", "validerLeKitDeRegles"],
     },
   ],
   "export ./emplois": [
@@ -95,7 +95,11 @@ export const EXCLUSIONS: Readonly<Record<string, GroupeExclu[]>> = {
     },
     {
       motif: "Jugement des couleurs qu'une instance de pièce ou de dépendance porte, appelé par l'analyse d'Architect ; la page montre ses constats par leur code C88.",
-      noms: ["constatsDesCouleursDInstance", "peintureDInstanceChangee", "instanceAComparerAuMaitre"],
+      noms: ["constatsDesCouleursDInstance", "peintureDInstanceChangee", "instanceAComparerAuMaitre", "correctionDeCouleurDIcone", "emplacementDUnC92"],
+    },
+    {
+      motif: "Lecture d'une proposition de correction portée par un constat, appelée par les lecteurs des constats ; la page montre les constats par leurs codes.",
+      noms: ["constatPorteUneProposition", "sansLaProposition"],
     },
     {
       motif: "Conversion d'un `tokens.json` en catalogue, appelée par `ucm check` avant les contrôles que la page montre par leurs codes.",

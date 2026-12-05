@@ -7,6 +7,7 @@ import { cheminDansLaCollection, collectionParCle, variableParCle, type Catalogu
 import type { CodeDeConstat } from './codes.js';
 import type { Constat, Correction, Question } from './constat.js';
 import { controlerLesLibrariesAnciennesParEtapes } from './ancienneLibrary.js';
+import { modeDeLaCible } from './candidatsDeLongueur.js';
 import { lesJumelles, lesPrefixes, lireLeSens, modesDuTheme, type SensLu } from './integrite.js';
 import { controlerLesModes } from './theme.js';
 import { constatDuComposant, estLaFamilleCouleur, segmentDAxe, tailleReconnue, tokensDuComposantParEtapes, type TokenDuComposant } from './nommage.js';
@@ -318,8 +319,7 @@ function valeurDeLEchelle(catalogue: CatalogueDeReference, variable: VariableDuC
     if ('valeur' in valeur) return typeof valeur.valeur === 'number' && Number.isFinite(valeur.valeur) ? valeur.valeur : undefined;
     const cible = variableParCle(catalogue, valeur.alias);
     if (!cible || cible.etat !== 'presente' || cible.type !== 'FLOAT') return undefined;
-    const modes = collectionParCle(catalogue, cible.collection)?.modes ?? [];
-    const memeMode = modes.find((mode) => mode.id === id) ?? modes.find((mode) => formeReconnue(mode.nom) === formeReconnue(nomCourant)) ?? modes[0];
+    const memeMode = modeDeLaCible(catalogue, cible, id, nomCourant) ?? collectionParCle(catalogue, cible.collection)?.modes[0];
     if (!memeMode) return undefined;
     courante = cible;
     id = memeMode.id;

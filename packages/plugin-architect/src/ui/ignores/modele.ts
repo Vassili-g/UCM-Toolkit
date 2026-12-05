@@ -156,8 +156,8 @@ function calqueDe(constat: Constat, contexte: ContexteDAFaire): string | null {
 }
 
 /**
- * Le calque que peint une surcharge (`faits.surcharge`) : c'est lui que Sélectionner vise, pas le layer lu, qui peut être l'instance
- * entière. Sans surcharge, le layer du constat.
+ * Le calque que peint une surcharge (`faits.surcharge`, aussi celui que C92 peint) : c'est lui que Sélectionner vise, pas le layer lu, qui
+ * peut être l'instance entière. Sans surcharge, le layer du constat.
  */
 export function layersASelectionner(constat: Constat): readonly string[] {
   const peint = texte(constat.faits.surcharge);
@@ -421,21 +421,28 @@ function precise(constat: Constat, contexte: ContexteDAFaire, groupe: readonly C
         lieu: '', statut: T.couleurDIconeStatut(hote),
       };
     }
+    case 'C93': {
+      // Une carte réunit toutes les liaisons sans effet du composant : elle en dit le nombre, et le layer seulement quand il n'y en a qu'une.
+      const natures = new Set(groupe.map(({ faits: dUn }) => texte(dUn.nature) ?? ''));
+      return {
+        phrase: T.liaisonsSansEffet(groupe.length, natures, texte(faits.calque) ?? '', texte(faits.variable) ?? ''),
+        lieu: lieuDe(constat, contexte, { sansLayer: true }), statut: T.liaisonsSansEffetStatut(groupe.length),
+      };
+    }
     default:
       return liaisonOuNom(constat, contexte);
   }
 }
 
-/** Un fait que le kit écrit « Nom (Suffixe) » : le nom, et ce que la parenthèse porte (le type du layer, la référence de la propriété, les variants). */
-function nomEtSuffixe(valeur: string | number | undefined): { readonly nom: string; readonly suffixe: string } | null {
-  const lu = texte(valeur);
-  const trouve = lu === null ? null : /^([\s\S]*) \(([^()]*)\)$/.exec(lu);
-  return trouve === null ? null : { nom: trouve[1], suffixe: trouve[2] };
-}
-
-/** Les faits `calque1`, `calque2`… d'un constat, du rang 1 au nombre que `faits[compte]` annonce. */
-const lignesDeNom = (constat: Constat, compte: string, prefixe: string): Array<{ readonly nom: string; readonly suffixe: string }> =>
-  Array.from({ length: nombre(constat.faits[compte]) ?? 0 }, (_, rang) => nomEtSuffixe(constat.faits[`${prefixe}${rang + 1}`])).flatMap((ligne) => ligne ?? []);
+/**
+ * Les faits `calque1`, `calque2`… d'un constat, du rang 1 au nombre que `faits[compte]` annonce, chacun avec son complément (`type1`, `reference1`).
+ * Le kit écrit le nom et son complément dans deux faits : un nom peut finir par une parenthèse.
+ */
+const lignesDeNom = (constat: Constat, compte: string, prefixe: string, complement: string): Array<{ readonly nom: string; readonly suffixe: string }> =>
+  Array.from({ length: nombre(constat.faits[compte]) ?? 0 }, (_, rang) => {
+    const nom = texte(constat.faits[`${prefixe}${rang + 1}`]);
+    return nom === null ? [] : [{ nom, suffixe: texte(constat.faits[`${complement}${rang + 1}`]) ?? '' }];
+  }).flat();
 
 /** Le composant interne dont le constat parle, ou `null` quand c'est l'hôte : la phrase le dit alors en tête. */
 function composantInterne(constat: Constat, contexte: ContexteDAFaire): string | null {
@@ -449,14 +456,26 @@ const dansLInterne = (interne: string | null, phrase: string): string => (intern
 const avecLaNote = (constat: Constat, statut: string): string =>
   (constat.corrections !== undefined && constat.corrections.length > 0) || constat.question?.saisie !== undefined ? `${statut}. ${T.noteDeRenommage}` : statut;
 
+/** La phrase qui dit pourquoi des layers ne reçoivent aucune proposition : une règle `@icons` les cite, ou les règles n'ont pas été lues. Vide sinon. */
+function phraseDesReglesDIcones(constat: Constat): string {
+  const liste = (fait: string): string[] => (texte(constat.faits[fait]) ?? '').split(', ').filter((nom) => nom !== '');
+  const citees = liste('reglesIcones');
+  const nonLues = liste('reglesIconesNonLues');
+  return [...(citees.length > 0 ? [T.reglesIcones(citees)] : []), ...(nonLues.length > 0 ? [T.reglesIconesNonLues(nonLues)] : [])].join(' ');
+}
+
+const avecLesReglesDIcones = (constat: Constat, phrase: string): string => {
+  const regles = phraseDesReglesDIcones(constat);
+  return regles === '' ? phrase : `${phrase} ${regles}`;
+};
+
 /** C89 : des layers gardent le nom que Figma leur a donné ; les règles `@icons` qui citent un layer le disent. */
 function nomParDefaut(constat: Constat, contexte: ContexteDAFaire): Contenu | null {
-  const noms = lignesDeNom(constat, 'calques', 'calque').map(({ nom }) => nom);
+  const noms = lignesDeNom(constat, 'calques', 'calque', 'type').map(({ nom }) => nom);
   if (noms.length === 0) return null;
-  const icones = (texte(constat.faits.reglesIcones) ?? '').split(', ').filter((nom) => nom !== '');
   const phrase = dansLInterne(composantInterne(constat, contexte), T.nomParDefaut(noms));
   return {
-    phrase: icones.length === 0 ? phrase : `${phrase} ${T.reglesIcones(icones)}`,
+    phrase: avecLesReglesDIcones(constat, phrase),
     lieu: lieuDe(constat, contexte, { sansLayer: true }),
     statut: avecLaNote(constat, T.nomParDefautStatut(noms.length)),
   };
@@ -464,7 +483,7 @@ function nomParDefaut(constat: Constat, contexte: ContexteDAFaire): Contenu | nu
 
 /** C90 : des textes prennent le nom de leur contenu ; la propriété s'écrit sans son suffixe `#…`. */
 function texteQuiSuitSonContenu(constat: Constat, contexte: ContexteDAFaire): Contenu | null {
-  const textes = lignesDeNom(constat, 'textes', 'texte').map(({ nom, suffixe }) => ({ nom, propriete: suffixe.replace(/#[^#]*$/, '') }));
+  const textes = lignesDeNom(constat, 'textes', 'texte', 'reference').map(({ nom, suffixe }) => ({ nom, propriete: suffixe.replace(/#[^#]*$/, '') }));
   if (textes.length === 0) return null;
   return {
     phrase: dansLInterne(composantInterne(constat, contexte), T.texteQuiSuitSonContenu(textes)),
@@ -495,13 +514,15 @@ function layerSousPlusieursNoms(constat: Constat, contexte: ContexteDAFaire): Co
   const connus = contexte.variants.map(({ nom }) => nom);
   const phrases = Array.from({ length: nombre(constat.faits.references) ?? 0 }, (_, rang) => {
     const propriete = (texte(constat.faits[`reference${rang + 1}`]) ?? '').replace(/#[^#]*$/, '');
-    const noms = (texte(constat.faits[`noms${rang + 1}`]) ?? '').split(' ; ').flatMap((entree) => nomEtSuffixe(entree) ?? [])
-      .map(({ nom, suffixe }) => ({ nom, variants: compterLesVariants(suffixe, connus) }));
+    const noms = Array.from({ length: nombre(constat.faits[`noms${rang + 1}`]) ?? 0 }, (_, j) => {
+      const nom = texte(constat.faits[`nom${rang + 1}-${j + 1}`]);
+      return nom === null ? [] : [{ nom, variants: compterLesVariants(texte(constat.faits[`variants${rang + 1}-${j + 1}`]) ?? '', connus) }];
+    }).flat();
     return propriete === '' || noms.length === 0 ? [] : [T.layerSousPlusieursNoms(propriete, noms)];
   }).flat();
   if (phrases.length === 0) return null;
   return {
-    phrase: dansLInterne(composantInterne(constat, contexte), phrases.join(' ')),
+    phrase: avecLesReglesDIcones(constat, dansLInterne(composantInterne(constat, contexte), phrases.join(' '))),
     lieu: lieuDe(constat, contexte, { sansLayer: true }),
     statut: avecLaNote(constat, T.layerSousPlusieursNomsStatut),
   };
@@ -782,6 +803,8 @@ function cheminDuGroupe(constat: Constat, contexte: ContexteDAFaire): string | n
  * token lié, champ peint et chemin du calque (l'instance, puis le calque). C20 réunit les alias qui visent la même collection et admettent les mêmes cibles.
  */
 function cleDeGroupe(constat: Constat, contexte: ContexteDAFaire): string | null {
+  // C93, à faire (« Ne plus proposer » sur la correction) ou ignoré : une seule carte par composant, comme sa carte de corrections.
+  if (constat.code === 'C93') return JSON.stringify([constat.code]);
   if (constat.code === 'C20' && estAFaire(constat) && constat.limite !== true) {
     const { cible, couche, admises } = constat.faits;
     if (typeof cible === 'string' && cible && typeof couche === 'string' && couche && typeof admises === 'string' && admises) {

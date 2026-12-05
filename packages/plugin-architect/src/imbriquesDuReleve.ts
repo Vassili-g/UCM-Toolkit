@@ -9,7 +9,7 @@
  * dans l'hôte, `<calque du maître>` dans le maître, et `I<calque>;<sous-calque>` sous une instance du maître.
  */
 import type { LayerLu, LiaisonLue, ReleveDeComposant } from '@ucm-kit/core/controles';
-import { sorteDeLImbrique } from '@ucm-kit/core/referentiel';
+import { estUneDependance, sorteDeLImbrique } from '@ucm-kit/core/referentiel';
 import { compter } from 'ucm-plugin-socle/src/composant/contract/mesure';
 import { componentOwner } from 'ucm-plugin-socle/src/composant/contract/composedComponents';
 import type { LecteurDeChamp } from 'ucm-plugin-socle/src/composant/analyse/acquisition';
@@ -128,6 +128,14 @@ function noterLeJeuDuWrapper(layer: LayerLu, maitre: NoeudLu, lecteur: LecteurDe
     if (erreur instanceof AnalyseAnnulee) throw erreur;
     manquees.push({ layer: layer.id, champ: 'wrapper', motif: erreur instanceof Error ? erreur.message : String(erreur) });
   }
+}
+
+/**
+ * Vrai quand le composant `nom`, posé par l'instance de maître `maitre`, est une dépendance : la même décision que `marquerLImbrique`
+ * (`sorteDeLImbrique`), sans marquer de layer. Lève quand la page du maître ne se lit pas.
+ */
+export function estUneDependanceDeLImbrique(nom: string, maitre: NoeudLu, lecteur: Pick<LecteurDesImbriques, 'reglesTrouvees'>): boolean {
+  return estUneDependance(sorteDeLImbrique({ nom, reglesTrouvees: lecteur.reglesTrouvees(maitre) }));
 }
 
 /**

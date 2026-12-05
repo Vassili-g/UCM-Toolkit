@@ -1537,7 +1537,9 @@ test('msTokensDeTailleCatalogue vaut l’avance simulée de l’appel qui attend
       }] }],
       lecture: { layersLus: 1, layersNonLus: 0, variantsNonLus: [], manquees: [] }, espaceDeCouleur: 'srgb',
     } as unknown as ReleveDeComposant;
-    Object.defineProperty(releve, 'jeu', { get() { lecturesDuJeu += 1; horloge.instant += 5; return jeu; } });
+    // Seules les lectures du jeu faites sous `clesDesTokensDeTailleAttendus` comptent : C20 (`clesDesVariablesDeLayoutDesAliasDeComposant`) calcule aussi
+    // `tokensDuComposant`, donc lit le jeu et avance l'horloge, hors du sous-compteur mesuré.
+    Object.defineProperty(releve, 'jeu', { get() { horloge.instant += 5; if (new Error().stack?.includes('clesDesTokensDeTailleAttendus')) lecturesDuJeu += 1; return jeu; } });
     const bibliotheque = [{ key: 'cc', name: 'components', libraryName: 'Intencial', variables: [{ key: 'v-pad', name: 'alert/size/padding-left', resolvedType: 'FLOAT' }, { key: 'v-rayon', name: 'alert/size/radius', resolvedType: 'FLOAT' }] }];
     const teamLibrary = {
       async getAvailableLibraryVariableCollectionsAsync() { return bibliotheque.map(({ key, name, libraryName }) => ({ key, name, libraryName })); },

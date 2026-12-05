@@ -76,3 +76,9 @@ export interface Constat {
   question?: Question;
   limite?: true;
 }
+
+/** Vrai quand le constat porte une proposition : une correction, des corrections de renommage ou une question. « Ne plus proposer » n'a d'objet que pour lui. */
+export const constatPorteUneProposition = (constat: Constat): boolean => constat.correction !== undefined || (constat.corrections?.length ?? 0) > 0 || constat.question !== undefined;
+
+/** Le constat sans sa proposition (`correction`, `corrections` et `question`), tel que « Ne plus proposer » le laisse : il reste à faire dans Figma. */
+export const sansLaProposition = (constat: Constat): Constat => ({ ...constat, correction: undefined, corrections: undefined, question: undefined });

@@ -55,7 +55,8 @@ export async function occurrencesDeContraste(
   const cles = new Map<string, string | undefined>();
   for (const identifiant of identifiants) cles.set(identifiant, await resoudre(identifiant).catch((): undefined => undefined));
 
-  // Le chemin publié d'un calque désigne, dans chaque variante, un seul calque : on le retrouve par son chemin.
+  // Le chemin publié d'un calque le retrouve dans la variante, mais plusieurs calques peuvent le partager : une instance d'icône et ce qu'elle
+  // contient n'ont qu'un chemin. Les calques d'un chemin se rendent dans l'ordre de la lecture du maître, un parent avant ses enfants.
   const calquesParChemin = new Map<string, Map<string, string[]>>();
   const calquesDe = (variante: string, chemin: readonly string[]): string[] => {
     let index = calquesParChemin.get(variante);
@@ -66,6 +67,23 @@ export async function occurrencesDeContraste(
     }
     return index.get(JSON.stringify(chemin)) ?? [];
   };
+  // Les calques du maître qui portent une couleur à ce chemin et ce champ : le jugement les nomme avec chaque couleur qu'il juge.
+  const porteurs = new Map<string, Set<string>>();
+  for (const { variant, chemin, champ, noeuds } of [...jugement.couleurs, ...jugement.tenues]) {
+    const cle = JSON.stringify([variant, chemin, champ]);
+    porteurs.set(cle, new Set([...(porteurs.get(cle) ?? []), ...noeuds]));
+  }
+  /**
+   * Le ou les calques que le repeint d'un emplacement atteint. Un chemin partagé ne distribue pas la peinture à tous ses calques : elle va à
+   * ceux qui portent une couleur dans le maître, sinon au dernier, le plus profond. L'instance qui contient l'icône n'en prend pas la couleur.
+   */
+  const calquesPeints = (variante: string, chemin: readonly string[], champ: string): string[] => {
+    const membres = calquesDe(variante, chemin);
+    if (membres.length <= 1) return membres;
+    const qui = porteurs.get(JSON.stringify([variante, chemin, champ]));
+    const portent = membres.filter((id) => qui?.has(id));
+    return portent.length > 0 ? portent : [membres[membres.length - 1]];
+  };
 
   return concernees.map(({ instance, atteintes, repeints, incertains }): OccurrenceDeContraste => {
     const gardees = atteintes.filter((id) => variantes.has(id));
@@ -73,10 +91,10 @@ export async function occurrencesDeContraste(
     const inconnus: EmplacementIncertain[] = [];
     for (const variante of gardees) {
       for (const { chemin, champ, indice, signature } of repeints) {
-        for (const calque of calquesDe(variante, chemin)) poses.push({ variante, calque, champ, indice, pose: poseDe(signature, cles) });
+        for (const calque of calquesPeints(variante, chemin, champ)) poses.push({ variante, calque, champ, indice, pose: poseDe(signature, cles) });
       }
       for (const { chemin, champ, indice } of incertains) {
-        for (const calque of calquesDe(variante, chemin)) inconnus.push({ variante, calque, champ, indice });
+        for (const calque of calquesPeints(variante, chemin, champ)) inconnus.push({ variante, calque, champ, indice });
       }
     }
     return { instance, atteintes: gardees, repeints: poses, incertains: inconnus };

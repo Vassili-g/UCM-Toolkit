@@ -16,7 +16,7 @@ import type { Constat } from './constat.js';
 import { couleursDeLaPieceSansHote, proprietaireDesTokens, type ContexteDHote } from './contexteDHote.js';
 import { axesDuReleveParEtapes, estLaFamilleCouleur, roleDuToken, tokensDuComposantParEtapes, tokenVautPourLeLayer, type TokenDuComposant } from './nommage.js';
 import type { LayerLu, LiaisonLue, ReleveDeComposant, VariantLu } from './releve.js';
-import { identiteDuCalque, layersVisiblesDuVariant, peintureVisible } from './releve.js';
+import { identiteDuCalque, layersVisiblesDuVariant, lectureManquee, peintureVisible } from './releve.js';
 
 /** Au moins deux autres variants, pour qu'un « autre » ne soit pas simplement l'unique voisin. */
 const AUTRES_MINIMUM = 2;
@@ -307,6 +307,9 @@ function* lecteurDeLaCouleurDesIcones(
   };
   return (source, nom) => {
     const { layer } = source;
+    // Des fills illisibles ne prouvent aucune absence de couleur ; le trait ne se juge qu'après une absence de fill visible prouvée et une lecture du trait réussie.
+    if (lectureManquee(releve, layer.id, 'fills')) return;
+    if (!layer.peintures.some((p) => p.champ === 'fills' && peintureVisible(p)) && lectureManquee(releve, layer.id, 'strokes')) return;
     // Sans fill visible, le trait d'une icône à tracé tient lieu de couleur (Q-F6-5).
     const champ = tientLieuDeCouleur(layer) ? 'strokes' : 'fills';
     const couleurs = layer.liaisons.filter((l) => l.champ === champ);

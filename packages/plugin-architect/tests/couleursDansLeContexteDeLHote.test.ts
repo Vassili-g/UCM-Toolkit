@@ -83,13 +83,14 @@ test('P41 3.2 (3) : les gris d’aperçu repeints ne rendent ni C49, ni C66, ni 
   assert.deepEqual(constatsDeCouleur(resultat.constats), []);
 });
 
-test('P41 3.2 (3) : le calque que le jugement de l’hôte cite perd son C66 de couleur, les autres le gardent', async () => {
-  // `icone-droite` est repeinte dans le maître de la pièce avec un token de l’hôte : le jugement la cite. `icone-gauche` n’y est pas citée.
+test('P41 3.2 (3) : seul un verdict d’aperçu retire le C66 de couleur d’un calque ; les autres le gardent', async () => {
+  // `icone-droite` est repeinte dans le maître de la pièce avec un token de l’hôte : son verdict est réel, et l’hôte affiche cette liaison,
+  // que C66 juge comme sur l’hôte (E-1). `icone-gauche` n’est repeinte par aucune occurrence : aucun verdict d’aperçu non plus.
   const sansHote = await analyserDocument(dessinDeLaPiece('icones-bouton', 'cellule-0'));
   assert.deepEqual(codes(sansHote.constats, 'C66').filter(({ faits }) => String(faits.motif).startsWith('couleur')), [], 'sans hôte, aucun C66 de couleur');
   const avecHote = await analyserDocument(dessinDeLaPiece('icones-bouton', 'cellule-0'), { hotes: true });
   const couleurs = codes(avecHote.constats, 'C66').filter(({ faits }) => String(faits.motif).startsWith('couleur'));
-  assert.deepEqual(couleurs.map(({ layers }) => layers), [['icone-gauche']]);
+  assert.deepEqual(couleurs.map(({ layers }) => layers), [['icone-gauche'], ['icone-droite']]);
   // Aucune mesure ni C87 : l'hôte est lu, et sa chaîne de fonds transparente laisse le moteur au fond de repli qu'il applique à tout composant (lot 3.4).
   assert.deepEqual(codes(avecHote.constats, 'C49', 'C50', 'C87'), []);
 });
@@ -100,13 +101,15 @@ const constatDeCouleur = (calque: string, motif = 'couleur-sans-variable'): Cons
 const releveDeTest = { variants: [{ id: 'maitre-1', nom: 'Default' }] } as Pick<ReleveDeComposant, 'variants'>;
 const jugee = (noeud: string, verdict: CouleurDePieceJugee['verdict']): CouleurDePieceJugee => ({ variant: 'maitre-1', noeuds: [noeud], champ: 'fills', token: 'components.lanternon.depart', verdict });
 
-test('P41 3.2 (3) : un verdict d’aperçu, réel ou en anomalie remplace C66 de couleur ; ni C66 d’un autre motif ni un calque non cité', () => {
+test('P41 3.2 (3) : seul un verdict d’aperçu remplace C66 de couleur ; ni un verdict réel ou en anomalie, ni un autre motif, ni un calque non cité', () => {
   const constats = [constatDeCouleur('apercu'), constatDeCouleur('reel'), constatDeCouleur('anomalie'), constatDeCouleur('imbrique'), constatDeCouleur('inconnu'), constatDeCouleur('apercu', 'autre-composant')]
     .map((constat) => (constat.faits.motif === 'autre-composant' ? { ...constat, id: 'C66:apercu:autre' } : constat));
   const couleurs = [jugee('apercu', 'apercu'), jugee('reel', 'reelle'), jugee('anomalie', 'anomalie'), jugee('Iimbrique;trace', 'apercu')];
   const gardes = sansLesCouleursJugeesParLHote(constats, couleurs, releveDeTest).map(({ id }) => id);
-  assert.deepEqual(gardes, ['C66:inconnu:couleur-sans-variable', 'C66:apercu:autre']);
+  assert.deepEqual(gardes, ['C66:reel:couleur-sans-variable', 'C66:anomalie:couleur-sans-variable', 'C66:inconnu:couleur-sans-variable', 'C66:apercu:autre']);
   assert.equal(sansLesCouleursJugeesParLHote(constats, [], releveDeTest).length, constats.length, 'sans verdict, rien ne se retire');
+  const melange = [jugee('apercu', 'apercu'), jugee('apercu', 'reelle')];
+  assert.equal(sansLesCouleursJugeesParLHote([constatDeCouleur('apercu')], melange, releveDeTest).length, 1, 'un calque dont un verdict n’est pas un aperçu garde C66');
 });
 
 test('P41 3.2 (4) : une couleur liée à un token de l’hôte ne rend pas de C87 sur la pièce', async () => {
@@ -141,7 +144,7 @@ test('P41 3.2 (5) : le provisoire d’une pièce à hôte attend les verdicts av
   const provisoire = messages.find(({ type }) => type === 'analyse-provisoire') as MessageDeTest;
   assert.deepEqual(codes(provisoire.constats ?? [], 'C66').filter(({ faits }) => String(faits.motif).startsWith('couleur')), []);
   assert.equal(provisoire.hotes?.statut, 'unique');
-  assert.equal(codes(finale(messages).constats ?? [], 'C66').filter(({ faits }) => String(faits.motif).startsWith('couleur')).length, 1);
+  assert.equal(codes(finale(messages).constats ?? [], 'C66').filter(({ faits }) => String(faits.motif).startsWith('couleur')).length, 2);
 });
 
 test('P41 3.2 : une recherche interrompue ne rend jamais « aucun hôte », et les gardes du lot 2 s’appliquent', async () => {

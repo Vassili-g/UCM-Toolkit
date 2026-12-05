@@ -4,7 +4,7 @@
  * l'index, qui se construit une fois par catalogue et suppose le catalogue figé après sa lecture.
  */
 import { formeReconnue } from '../referentiel/reconnaissance.js';
-import { cheminDansLaCollection, variableDuCatalogue, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
+import { cheminDansLaCollection, collectionParCle, variableDuCatalogue, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
 
 /** Au-delà, une chaîne d'alias est lue comme sans valeur. */
 const PROFONDEUR_MAX = 5;
@@ -78,6 +78,15 @@ export const EGALITE_EN_PIXELS = 1e-6;
 const TOLERANCE = 1e-9;
 const memeLongueur = (a: number, b: number): boolean => Math.abs(a - b) <= EGALITE_EN_PIXELS + TOLERANCE;
 
+/**
+ * Le mode de la collection de `cible` qui répond au mode source d'un alias : le mode de même identifiant (même collection), sinon celui de même nom.
+ * `undefined` quand aucun ne répond : l'appelant choisit alors (`valeurDeLEchelle` prend le premier mode, comme la fenêtre Variables de Figma).
+ */
+export function modeDeLaCible(catalogue: CatalogueDeReference, cible: VariableDuCatalogue, idDuMode: string, nomDuMode: string): { id: string; nom: string } | undefined {
+  const modes = collectionParCle(catalogue, cible.collection)?.modes ?? [];
+  return modes.find((mode) => mode.id === idDuMode) ?? modes.find((mode) => formeReconnue(mode.nom) === formeReconnue(nomDuMode));
+}
+
 const croise = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean => {
   for (const cle of a) if (b.has(cle)) return true;
   return false;
@@ -110,7 +119,10 @@ function* valeursParMode(
     if ('valeur' in entree) { resultat[mode] = typeof entree.valeur === 'number' ? entree.valeur : undefined; continue; }
     const cible = variableDuCatalogue(catalogue, entree.alias);
     const valeursCibles = cible === undefined || cible === 'absente' ? undefined : yield* valeursParMode(cible, catalogue, profondeur + 1, suivis, parcours);
-    resultat[mode] = yield* valeurCommune(valeursCibles);
+    // Un alias se lit dans son mode source quand la collection visée a un mode qui lui répond ; sinon (ou si la cible n'a aucune valeur dans ce mode) la cible doit valoir pareil dans tous ses modes.
+    const nomDuMode = collectionParCle(catalogue, variable.collection)?.modes.find((candidat) => candidat.id === mode)?.nom ?? mode;
+    const modeCible = cible === undefined || cible === 'absente' ? undefined : modeDeLaCible(catalogue, cible, mode, nomDuMode);
+    resultat[mode] = modeCible && valeursCibles && modeCible.id in valeursCibles ? valeursCibles[modeCible.id] : yield* valeurCommune(valeursCibles);
   }
   if (appelant) {
     for (const cle of parcours.visitees) appelant.visitees.add(cle);
@@ -165,6 +177,21 @@ export function indexDeLongueurs(catalogue: CatalogueDeReference): IndexDeLongue
   }
   indexParCatalogue.set(catalogue, index);
   return index;
+}
+
+/**
+ * Une famille de `layout` est lisible en entier : chacune de ses variables `FLOAT` est chargée et chaque mode de chacune se résout en nombre.
+ * Une échelle dont un cran ne se lit pas ne prouve pas qu'une valeur lui est étrangère. Une famille sans variable n'est pas lisible.
+ */
+export function familleLueEnEntier(catalogue: CatalogueDeReference, famille: string): boolean {
+  const cles = new Set(catalogue.collections.filter((collection) => collection.role === 'layout').map((collection) => collection.cle));
+  const duGroupe = catalogue.variables.filter((variable) => variable.type === 'FLOAT' && cles.has(variable.collection)
+    && formeReconnue(cheminDansLaCollection(variable, catalogue)[0] ?? '') === famille);
+  if (duGroupe.length === 0 || duGroupe.some((variable) => variable.etat !== 'presente')) return false;
+  return (indexDeLongueurs(catalogue).get(famille) ?? []).every(({ parMode }) => {
+    const valeurs = Object.values(parMode);
+    return valeurs.length > 0 && valeurs.every((valeur) => valeur !== undefined);
+  });
 }
 
 /** Un token proche change le rendu : l'écart doit rester petit, en pixels et relativement à la valeur lue. */

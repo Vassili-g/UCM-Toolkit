@@ -5,6 +5,7 @@ import { variableDuThemeReconnue } from '../referentiel/theme.js';
 import { PROFONDEUR_D_ALIAS } from '../emplois/couleur.js';
 import { collectionParCle, variableDuCatalogue, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
 import type { Constat } from './constat.js';
+import { liaisonARetirer } from './liaisonsSansEffet.js';
 import { axesDuReleveParEtapes, constatDuComposant, estDuComposant, estUnePieceInterne, tenueParLaDependance, memeValeurDAxe, roleDuToken, segmentDAxe, tokensDuComposantParEtapes, valeurDuTokenGroupe, type AxeDuComposant, type ProprieteDAxe, type TokenDuComposant } from './nommage.js';
 import { identiteDuCalque, peintureVisible, type LayerLu, type LiaisonLue, type ReleveDeComposant, type VariantLu } from './releve.js';
 
@@ -258,7 +259,10 @@ export function* controlerMappingParEtapes(releve: ReleveDeComposant, catalogue:
     const token = tokens.get(variable.cle);
     // Une variable non chargée ou inaccessible, ou dans une collection inaccessible, ne se lit pas : C15, C16 et C17 ne l'accusent pas (N-21).
     const lisible = variable.etat === 'presente' && collectionParCle(catalogue, variable.collection)?.etat !== 'inaccessible';
-    if (token && lisible) {
+    // Une liaison que C93 retire ne se relie pas : deux corrections contraires viseraient le même champ.
+    if (liaisonARetirer(releve, layer, liaison)) {
+      // C18 seul se juge encore : il ne corrige rien.
+    } else if (token && lisible) {
       for (const [axe, propriete] of Object.entries(axes) as [AxeDuComposant, NonNullable<typeof axes[AxeDuComposant]>][]) {
         yield;
         const dansLeToken = segmentDAxe(token, axe, axes);

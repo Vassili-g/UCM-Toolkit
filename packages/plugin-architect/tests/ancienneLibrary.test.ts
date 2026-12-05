@@ -88,7 +88,7 @@ test('une library active sans la variable : le constat reste, sans correction', 
   assert.equal(constat.faits.library, 'Library Neuve');
 });
 
-const ancienne: VariableDEcriture = { id: 'VariableID:cle-ancienne-fond/1:3', key: 'cle-ancienne-fond', name: ANCIEN_NOM, remote: true };
+const ancienne: VariableDEcriture = { id: 'VariableID:cle-ancienne-fond/1:3', key: 'cle-VariableID:cle-ancienne-fond/1:3', name: ANCIEN_NOM, remote: true };
 const neuve: VariableDEcriture = { id: 'VariableID:k-neuve/9:9', key: 'k-neuve', name: NOUVEAU_NOM, remote: true };
 
 test('l’écriture importe la variable de la library active par sa clé, relie le même champ et pose un seul point d’annulation', async () => {

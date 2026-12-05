@@ -235,3 +235,57 @@ test('P41 3.3 : une recherche arrêtée garde ce qu’elle a lu avant l’arrêt
   assert.equal(refusee.statut, 'incomplet');
   assert.deepEqual(refusee.lues.noeuds, []);
 });
+
+// --- Tour 1 de la passe de vérification, paquet F : failles F-1 et F-8 ----------------------------------------------------------------
+
+test('P41 3.2 (F-1) : deux occurrences de la pièce dans une même pièce intermédiaire ne font pas un cycle', async () => {
+  const { page, pastille } = decor();
+  const enveloppe = noeud('COMPONENT', '.Enveloppe', page);
+  poser(pastille.children![0], enveloppe);
+  poser(pastille.children![0], enveloppe);
+  const groupe = noeud('COMPONENT', 'Groupe', page);
+  poser(enveloppe, groupe);
+  const r = await hotesDeLaPiece(pastille, port(tout(page)));
+  assert.equal(r.statut, 'unique');
+  assert.equal(r.cycle, false);
+});
+
+test('P41 3.2 (F-1) : une pièce que deux chemins atteignent n’est ni relancée ni prise pour un cycle', async () => {
+  const { page, pastille } = decor();
+  const a = noeud('COMPONENT', '.A', page);
+  const b = noeud('COMPONENT', '.B', page);
+  const fin = noeud('COMPONENT', '.Fin', page);
+  poser(pastille.children![0], a);
+  poser(pastille.children![0], b);
+  poser(a, fin);
+  poser(b, fin);
+  const groupe = noeud('COMPONENT', 'Groupe', page);
+  poser(fin, groupe);
+  const r = await hotesDeLaPiece(pastille, port(tout(page)));
+  assert.equal(r.cycle, false);
+  assert.equal(r.statut, 'unique');
+  assert.equal(r.hotes[0].occurrences.length, 1, 'l’occurrence de l’hôte se compte une fois');
+});
+
+test('P41 3.2 (F-8) : une annulation levée pendant la dernière lecture ne rend jamais « aucun »', async () => {
+  const page = noeud('PAGE', 'Page');
+  const solo = noeud('COMPONENT', '.Solo', page);
+  let annule = false;
+  const base = port(tout(page), { annule: () => annule });
+  const r = await hotesDeLaPiece(solo, { ...base, async instancesDe() { annule = true; return []; } });
+  assert.equal(r.statut, 'incomplet');
+  assert.equal(r.raison, 'annulation');
+});
+
+test('P41 3.2 (F-8) : une annulation levée pendant la lecture du maître d’un ancêtre ne conclut pas la recherche', async () => {
+  const page = noeud('PAGE', 'Page');
+  const solo = noeud('COMPONENT', '.Solo', page);
+  const groupe = noeud('COMPONENT', 'Groupe', page);
+  const posee = noeud('INSTANCE', 'Groupe', page, { principal: groupe });
+  poser(solo, posee);
+  let annule = false;
+  const base = port(tout(page), { annule: () => annule });
+  const r = await hotesDeLaPiece(solo, { ...base, async principalDe(i) { annule = true; return base.principalDe(i); } });
+  assert.equal(r.statut, 'incomplet');
+  assert.equal(r.raison, 'annulation');
+});

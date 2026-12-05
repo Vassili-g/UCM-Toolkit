@@ -245,3 +245,104 @@ test('P41 3.4 : la voie par étapes rend les mêmes constats, et le contrôle g�
   assert.deepEqual(etape.value, contraste(releve, ctx));
   assert.deepEqual(controlerLAccessibilite(releve, CATALOGUE, { niveau: 'AA' }).filter(({ code, limite }) => code === 'C49' && !limite), [], 'le contrôle général se tait sans hôte');
 });
+
+// --- Tour 1 de la passe de vérification, paquet F : failles F-2, F-3, F-4 et F-7 ----------------------------------------------------------
+
+test('P41 3.4 (F-2) : un fond que l’occurrence peut avoir repeint ne mesure pas le texte qu’il porte', () => {
+  const r = racine('r', 'groupe/color/fond');
+  const t = etiquette('t', 'r', 'groupe/color/hover/foreground', 0.56);
+  const releve = piece('.Segment', [variante('v', 'Hover', [r, t])]);
+  const verdicts = [reelle('v', 'r', 'components.groupe.color.fond'), reelle('v', 't', 'components.groupe.color.hover.foreground')];
+  const incertain = { variante: 'v', calque: 'r', champ: 'fills' as const, indice: 0 };
+  assert.equal(c49(contraste(releve, couleurs(verdicts, [occurrence('i', ['v'])]))).length, 1, 'le fond blanc lu et non repeint donne 3,23');
+  const constats = contraste(releve, couleurs(verdicts, [occurrence('i', ['v'], { incertains: [incertain] })]));
+  assert.deepEqual(c49(constats), [], 'le fond que l’occurrence a pu repeindre n’est pas un fond prouvé');
+  assert.deepEqual(couverture(constats).map(({ faits }) => faits.cause), ['apercu-sans-repeint']);
+});
+
+test('P41 3.4 (F-2) : un fond opaque prouvé au-dessus du fond incertain suffit à mesurer', () => {
+  const r = racine('r', null);
+  const fond = { ...racine('c', 'groupe/color/fond'), nom: 'Fond', parent: 'r' };
+  const t = etiquette('t', 'c', 'groupe/color/hover/foreground', 0.56);
+  const releve = piece('.Segment', [variante('v', 'Hover', [r, fond, t])]);
+  const verdicts = [reelle('v', 'c', 'components.groupe.color.fond'), reelle('v', 't', 'components.groupe.color.hover.foreground')];
+  const incertain = { variante: 'v', calque: 'r', champ: 'fills' as const, indice: 0 };
+  const constats = contraste(releve, couleurs(verdicts, [occurrence('i', ['v'], { incertains: [incertain] })]));
+  assert.equal(c49(constats).length, 1, 'le fond opaque du cadre couvre ce que la racine peut avoir repeint');
+  assert.deepEqual(couverture(constats), []);
+});
+
+test('P41 3.4 (F-3) : la greffe place les descendants du maître dans le repère de l’occurrence', () => {
+  // Le maître vit en (1000, 1000) sur sa page ; l'occurrence est en (10, 10) sur un fond sombre local de l'hôte.
+  const r = racine('r', null);
+  r.dimensions = { x: 1000, y: 1000, largeur: 120, hauteur: 40 };
+  const t = etiquette('t', 'r', 'groupe/color/clair/foreground', 0.44);
+  t.dimensions = { x: 1010, y: 1010, largeur: 40, hauteur: 16 };
+  const releve = piece('.Segment', [variante('v', 'Default', [r, t])]);
+  const cadre = { ...racine('h', 'groupe/color/fond'), dimensions: { x: 0, y: 0, largeur: 300, hauteur: 100 } };
+  const sombre = { ...racine('f', 'groupe/color/sombre'), nom: 'Fond local', type: 'RECTANGLE', parent: 'h', dimensions: { x: 10, y: 10, largeur: 120, hauteur: 40 } };
+  const instance = { ...racine('i', null), type: 'INSTANCE', parent: 'h', dimensions: { x: 10, y: 10, largeur: 120, hauteur: 40 } };
+  const ctx = couleurs([reelle('v', 't', 'components.groupe.color.clair.foreground')], [occurrence('i', ['v'], { fond: { instance: 'i', layers: [cadre, sombre, instance], modesEffectifs: {} } })]);
+  const [mesure] = c49(contraste(releve, ctx));
+  assert.ok(mesure, 'le texte à 4,95 sur blanc tombe à 3,51 sur le fond sombre local, que la boîte du maître non déplacée ne touchait pas');
+});
+
+test('P41 3.4 (F-3) : une occurrence d’une autre taille que son maître ne prouve aucune boîte, le fond externe reste absent', () => {
+  const r = racine('r', null);
+  const t = etiquette('t', 'r', 'groupe/color/clair/foreground', 0.44);
+  const releve = piece('.Segment', [variante('v', 'Default', [r, t])]);
+  const instance = { ...racine('i', null), type: 'INSTANCE', parent: 'h', dimensions: { x: 10, y: 10, largeur: 300, hauteur: 40 } };
+  const sombre = { ...racine('f', 'groupe/color/sombre'), nom: 'Fond local', type: 'RECTANGLE', parent: 'h', dimensions: { x: 10, y: 10, largeur: 300, hauteur: 40 } };
+  const cadre = { ...racine('h', 'groupe/color/fond'), dimensions: { x: 0, y: 0, largeur: 400, hauteur: 100 } };
+  const ctx = couleurs([reelle('v', 't', 'components.groupe.color.clair.foreground')], [occurrence('i', ['v'], { fond: { instance: 'i', layers: [cadre, sombre, instance], modesEffectifs: {} } })]);
+  const constats = contraste(releve, ctx);
+  assert.deepEqual(c49(constats), []);
+  assert.deepEqual(couverture(constats).map(({ faits }) => faits.cause), ['fond-externe-absent']);
+});
+
+test('P41 3.4 (F-4) : l’opacité de l’instance remplace celle du maître, sans s’y multiplier', () => {
+  const r = { ...racine('r', null), opacite: 0.6 };
+  const t = etiquette('t', 'r', null, 0);
+  const releve = piece('.Segment', [variante('v', 'Default', [r, t])]);
+  const cadre = racine('h', 'groupe/color/fond');
+  const instance = { ...racine('i', null), type: 'INSTANCE', parent: 'h', opacite: 0.6 };
+  const noirLibre = { variant: 'v', noeuds: ['t'], champ: 'fills' as const, token: 'libre:0,0,0@1', verdict: 'anomalie' as const, enDur: true as const, indice: 0 };
+  const ctx = couleurs([noirLibre], [occurrence('i', ['v'], { fond: { instance: 'i', layers: [cadre, instance], modesEffectifs: {} } })]);
+  assert.deepEqual(c49(contraste(releve, ctx)), [], 'le noir à 60 % sur blanc passe AA : 60 % une fois, non 36 %');
+});
+
+test('P41 3.4 (F-7) : une vue sans cible ne consomme aucune combinaison de la borne', () => {
+  const modes = Array.from({ length: 5 }, (_, i) => ({ id: `m${i}`, nom: `Mode ${i}` }));
+  const multi = catalogue([], modes);
+  multi.variables = [variable('groupe/color/fond', 1), variable('groupe/color/hover/foreground', 0.56)].map((v) => ({
+    ...v, valeurs: Object.fromEntries(modes.map(({ id }, rang) => [id, { valeur: gris(v.nom.endsWith('fond') ? 1 - rang * 0.001 : 0.56) }])),
+  }));
+  const vides = Array.from({ length: 1000 }, (_, i) => variante(`e${i}`, `Vide${i}`, [racine(`re${i}`, 'groupe/color/fond')]));
+  const porteuse = variante('p', 'Hover', [racine('rp', 'groupe/color/fond'), etiquette('tp', 'rp', 'groupe/color/hover/foreground', 0.56)]);
+  const verdicts = [reelle('p', 'rp', 'components.groupe.color.fond'), reelle('p', 'tp', 'components.groupe.color.hover.foreground')];
+  const constats = contraste(piece('.Segment', [...vides, porteuse]), couleurs(verdicts, []), multi);
+  assert.equal(c49(constats).length, 1, 'la seule variante qui porte un texte se mesure');
+  assert.equal(constats.find(({ id }) => id === 'C49:borne'), undefined, 'les 1 000 vues vides n’atteignent pas la borne de 5 000 combinaisons');
+});
+
+test('P41 3.4 (F-5) : le repeint d’un calque lu sous une instance de la pièce remplace sa couleur mesurée', () => {
+  const r = racine('r', 'groupe/color/fond');
+  const sub = { ...racine('sub', null), type: 'INSTANCE', parent: 'r' };
+  const t = etiquette('t', 'sub', 'groupe/color/hover/foreground', 0.56);
+  const v = { ...variante('v', 'Default', [r, sub]), dansInstances: [t] };
+  const verdicts = [reelle('v', 'r', 'components.groupe.color.fond'), reelle('v', 't', 'components.groupe.color.hover.foreground')];
+  assert.equal(c49(contraste(piece('.Segment', [v]), couleurs(verdicts, [occurrence('i', ['v'])]))).length, 1, 'sans repeint, 3,23 sur blanc');
+  const repeint = [{ variante: 'v', calque: 't', champ: 'fills' as const, indice: 0, pose: { genre: 'liee' as const, variable: 'groupe/color/sombre' } }];
+  assert.deepEqual(c49(contraste(piece('.Segment', [v]), couleurs(verdicts, [occurrence('i', ['v'], { repeints: repeint })]))), [], 'le gris sombre posé par l’occurrence passe');
+});
+
+test('P41 3.4 (F-5) : une couleur d’aperçu sous une instance ne se mesure pas sans repeint prouvé', () => {
+  const r = racine('r', 'groupe/color/fond');
+  const sub = { ...racine('sub', null), type: 'INSTANCE', parent: 'r' };
+  const t = etiquette('t', 'sub', null, 0.7);
+  const v = { ...variante('v', 'Default', [r, sub]), dansInstances: [t] };
+  const verdicts = [reelle('v', 'r', 'components.groupe.color.fond'), { variant: 'v', noeuds: ['t'], champ: 'fills' as const, token: 'libre:0.7,0.7,0.7@1', verdict: 'apercu' as const, enDur: true as const, indice: 0 }];
+  const constats = contraste(piece('.Segment', [v]), couleurs(verdicts, [occurrence('i', ['v'])]));
+  assert.deepEqual(c49(constats), []);
+  assert.deepEqual(couverture(constats).map(({ faits }) => faits.cause), ['apercu-sans-repeint']);
+});

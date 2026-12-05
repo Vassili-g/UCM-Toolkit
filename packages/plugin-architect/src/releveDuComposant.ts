@@ -38,9 +38,9 @@ import { AnalyseAnnulee, creerContexteCooperatif, type ContexteCooperatif, type 
 
 import { cleDeCollectionDeBibliotheque } from './lecture';
 import { liaisonsDuNoeudCooperatives, liaisonsDuStyle, type NoeudLu, type SegmentsPartages, type StyleLu } from './consommateurs';
-import { decouper, LiaisonsDesMaitres, marquerLImbrique } from './imbriquesDuReleve';
+import { decouper, estUneDependanceDeLImbrique, LiaisonsDesMaitres, marquerLImbrique } from './imbriquesDuReleve';
 import { liaisonsDesSurcharges, type PortDuComposant } from './lectureDuComposant';
-import { PAIRES_PAR_RELEVE, peinturesDeLInstance, type LecteurDePeintures, type PeinturesDuCalque } from './peinturesDesInstances';
+import { PAIRES_PAR_RELEVE, peinturesDeLInstance, type ImbriqueDeLaPiece, type LecteurDePeintures, type PeinturesDuCalque } from './peinturesDesInstances';
 import type { EspaceDuReleve } from './modele';
 
 type LiaisonDeStyle = { propriete: string; variable: string };
@@ -836,8 +836,8 @@ async function lireLeLayer(port: PortDuComposant, lecteur: Lecteur, etape: Etape
         await marquerLImbrique(layer, instance.instanceDe.nom, instance.natif, lecteur, manquees);
         if (instanceAComparerAuMaitre(layer.sorte)) {
           // Les instances comparées sont des dépendances ou des pièces. Sous une pièce posée, les tracés des icônes gardent aussi leur peinture inchangée : C92 les juge (P41, décision 8).
-          const iconesImbriquees = !estUneDependance(layer.sorte) ? (interieure: NoeudLu) => estUneInstanceDIcone(interieure, lecteur) : undefined;
-          const emplacements = await peinturesDeLInstance(id, noeud, instance.natif, lecteur, manquees, { garderInchangees: estUneIconeCertaine(layer), ...(iconesImbriquees ? { iconesImbriquees } : {}) });
+          const imbriques = !estUneDependance(layer.sorte) ? (interieure: NoeudLu) => classerUnImbrique(interieure, lecteur) : undefined;
+          const emplacements = await peinturesDeLInstance(id, noeud, instance.natif, lecteur, manquees, { garderInchangees: estUneIconeCertaine(layer), ...(imbriques ? { imbriques } : {}) });
           if (emplacements.length > 0) layer.peinturesDInstance = emplacements;
         }
         if (lecteur.maitresDeWrappersLus.has(instance.natif.id)) noterLExposition(noeud, instance.natif, lecteur, manquees);
@@ -863,16 +863,20 @@ async function lireLeLayer(port: PortDuComposant, lecteur: Lecteur, etape: Etape
 }
 
 /**
- * Vrai quand une instance sous une pièce posée est une icône certaine : le critère de `estUneIconeCertaine`, sur les faits que le relevé lit
- * d'une instance. Le parcours des correspondances consigne déjà un maître illisible : cette lecture n'ajoute aucune manquée.
+ * Ce qu'une instance sous une pièce posée est pour C92 : une icône certaine (le critère de `estUneIconeCertaine`, sur les faits que le relevé
+ * lit d'une instance), avec le nom de son composant ; une dépendance qui n'est pas une icône (`sorteDeLImbrique`, comme `marquerLImbrique`), qui
+ * garde ses couleurs ; ou ni l'une ni l'autre. Le parcours des correspondances consigne déjà un maître illisible : cette lecture n'ajoute
+ * aucune manquée. Une sorte qui ne se décide pas (page du maître illisible) n'est pas une frontière.
  */
-async function estUneInstanceDIcone(noeud: NoeudLu, lecteur: Lecteur): Promise<boolean> {
+async function classerUnImbrique(noeud: NoeudLu, lecteur: Lecteur): Promise<ImbriqueDeLaPiece> {
   try {
     const lue = await instanceDe(noeud, lecteur, []);
-    return lue !== undefined && estUneIconeCertaine({ nom: lecteur.lire<string>(noeud, 'name'), type: noeud.type, instanceDe: lue.instanceDe });
+    if (lue === undefined) return null;
+    if (estUneIconeCertaine({ nom: lecteur.lire<string>(noeud, 'name'), type: noeud.type, instanceDe: lue.instanceDe })) return { icone: lue.instanceDe.nom };
+    return estUneDependanceDeLImbrique(lue.instanceDe.nom, lue.natif, lecteur) ? 'frontiere' : null;
   } catch (erreur) {
     if (erreur instanceof AnalyseAnnulee) throw erreur;
-    return false;
+    return null;
   }
 }
 

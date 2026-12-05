@@ -158,3 +158,32 @@ test('P41 3.3 (4) : un hôte sur une page que le plugin n’écoute pas rend l�
   assert.equal(etat.etat, 'a-relire');
   assert.ok(etat.etat === 'a-relire' && etat.raisons.includes('couverture-incomplete'));
 });
+
+// --- Tour 1 de la passe de vérification, paquet F : faille F-6 --------------------------------------------------------------------------
+
+/** L'analyse de `cellule-0` sous un hôte unique, dans un fichier où `Lanternon` est le seul à poser la pièce. */
+async function analyseSousUnHoteUnique(): Promise<{ doc: DocumentGenere; page: string }> {
+  const doc = dessinDeLaPiece('partage', 'cellule-0');
+  doc.noeuds = doc.noeuds.filter((n) => n.id !== 'autre-pose');
+  for (const n of doc.noeuds) n.children = n.children.filter((id) => id !== 'autre-pose');
+  const messages: MessageDeTest[] = [];
+  await analyserDocument(doc, { hotes: true, messages });
+  assert.equal(finale(messages).hotes?.statut, 'unique');
+  return { doc, page: doc.noeuds.find((n) => n.type === 'PAGE')!.id };
+}
+
+test('P41 3.3 (F-6) : une instance créée dans un autre composant périme l’analyse affichée d’une pièce', async () => {
+  const { page } = await analyseSousUnHoteUnique();
+  const { contexte, perimes } = contexteDesEvenements();
+  const cree: NoeudDEvenement = { id: 'autre-pose', parent: { id: 'autre-hote', parent: { id: page, parent: null } } };
+  surChangementDuDocument([{ type: 'CREATE', id: 'autre-pose', node: cree }], contexte);
+  assert.equal(perimes.length, 1, 'un nouvel hôte peut changer le choix : l’interface apprend que l’analyse est périmée');
+});
+
+test('P41 3.3 (F-6) : un texte ou une forme créés ailleurs sur la page ne périment pas l’analyse d’une pièce', async () => {
+  const { page } = await analyseSousUnHoteUnique();
+  const { contexte, perimes } = contexteDesEvenements();
+  const texte = { id: 'note', type: 'TEXT', parent: { id: page, parent: null } } as NoeudDEvenement;
+  surChangementDuDocument([{ type: 'CREATE', id: 'note', node: texte }], contexte);
+  assert.deepEqual(perimes, []);
+});

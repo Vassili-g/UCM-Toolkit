@@ -9,7 +9,7 @@
  * fichier » : C82 n'en cite plus aucune palette). Un fichier qui ne déclare pas UCM ne reçoit rien. Un
  * constat `limite` ne s'ignore pas : une limite de lecture ne se range pas.
  */
-import type { Constat } from '@ucm-kit/core/controles';
+import { constatPorteUneProposition, sansLaProposition, type Constat } from '@ucm-kit/core/controles';
 import { VARIABLES_DU_THEME, type VariableDuTheme } from '@ucm-kit/core/emplois';
 import { CLE_ARCHITECTURE_DU_FICHIER, CLES_D_ARCHITECT, ESPACE_ARCHITECT, lireLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
 
@@ -57,7 +57,7 @@ export function rolesIgnoresDe(cles: readonly string[]): VariableDuTheme[] {
 
 /**
  * Écarte des constats ceux dont l'identifiant est rangé, et retire leur
- * correction et leur question à ceux dont la proposition l'est.
+ * proposition (correction, corrections de renommage et question) à ceux dont la proposition l'est.
  */
 export function separerLesIgnores(constats: readonly Constat[], cles: readonly string[]): { visibles: Constat[]; ignores: string[] } {
   const rangees = new Set(cles);
@@ -65,7 +65,7 @@ export function separerLesIgnores(constats: readonly Constat[], cles: readonly s
   const ignores: string[] = [];
   for (const constat of constats) {
     if (rangees.has(constat.id)) ignores.push(constat.id);
-    else if (rangees.has(cleDeLaProposition(constat.id))) visibles.push({ ...constat, correction: undefined, question: undefined });
+    else if (rangees.has(cleDeLaProposition(constat.id))) visibles.push(sansLaProposition(constat));
     else visibles.push(constat);
   }
   return { visibles, ignores };
@@ -87,7 +87,7 @@ export function ignorerUnConstat(api: PortDIgnores, constat: Constat, portee: 'c
   const refus = (motif: 'non-ucm' | 'limite' | 'sans-proposition'): ResultatDIgnorer => ({ ecrit: false, cles: rangees, motif });
   if (!estUcm(api)) return refus('non-ucm');
   if (constat.limite) return refus('limite');
-  if (portee === 'proposition' && !constat.correction && !constat.question) return refus('sans-proposition');
+  if (portee === 'proposition' && !constatPorteUneProposition(constat)) return refus('sans-proposition');
   const cle = portee === 'constat' ? constat.id : cleDeLaProposition(constat.id);
   return ranger(api, rangees.includes(cle) ? rangees : [...rangees, cle]);
 }

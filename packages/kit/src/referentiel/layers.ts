@@ -66,6 +66,9 @@ export interface LayerPourLeDessin {
 
 const TRACES = new Set(['VECTOR', 'BOOLEAN_OPERATION', 'STAR', 'POLYGON', 'LINE', 'ELLIPSE']);
 
+/** Vrai pour un type de tracé (`VECTOR`, `BOOLEAN_OPERATION`, `STAR`, `POLYGON`, `LINE`, `ELLIPSE`) ; un `RECTANGLE` n'en est jamais un. */
+export const estUnTypeDeTrace = (type: string): boolean => TRACES.has(type);
+
 /** Un dessin : un groupe, une opération booléenne ou un cadre sans auto layout, dont les descendants visibles sont des tracés ou ces mêmes conteneurs. */
 function estUnDessin<T extends LayerPourLeDessin>(
   conteneur: T,
@@ -102,8 +105,9 @@ export function estUnTraceDeDessin<T extends LayerPourLeDessin>(
 
 /**
  * Un variant dont tous les descendants visibles de la racine sont des tracés, ou des groupes et des cadres sans auto layout qui n'en
- * contiennent que, est un dessin entier : un composant d'icône. C89 ne juge pas ses tracés, que la racine seule ne couvre pas
- * (`estUnTraceDeDessin` exclut la racine). `layers` est le variant entier, racine comprise ; sans descendant visible, ce n'est pas un dessin.
+ * contiennent que, est un dessin entier : un composant d'icône. C89 ne juge pas ses tracés (`estUnTypeDeTrace`), que la racine seule ne
+ * couvre pas (`estUnTraceDeDessin` exclut la racine) ; les autres calques du variant, masqués compris, restent jugés. `layers` est le
+ * variant entier, racine comprise ; sans descendant visible, ce n'est pas un dessin.
  */
 export function estUnVariantDeDessin<T extends LayerPourLeDessin>(layers: readonly T[], avecAutoLayout: (layer: T) => boolean): boolean {
   const enfantsDe = new Map<string, T[]>();
@@ -178,6 +182,22 @@ function estUneInstanceDeDessin(layer: LayerPourLesDefinitions): boolean {
 function estUneInstanceMontreeParUneIcone(layer: LayerPourLesDefinitions): boolean {
   const propriete = layer.instanceDe?.visibilitePar;
   return typeof propriete === 'string' && motDIconeDansLeNom(propriete.split('#')[0]);
+}
+
+/**
+ * Les noms de calque que les règles `@icons` du composant citent. `'inconnus'` : les règles ne sont pas lues (lecture refusée, moteur
+ * partiel), tout calque qu'une règle pourrait viser est alors traité comme cité. Une liste vide dit qu'aucune règle ne cite de calque.
+ */
+export type NomsDesIcones = readonly string[] | 'inconnus';
+
+/**
+ * Le calque qu'une règle `@icons` cite : son nom est un nom de la règle, et un texte ou un composant ne peut pas l'être, car la règle
+ * désigne le dessin à rendre. Seule définition du kit, lue par C89, C90, C91, la Préparation et `isIconLayer` du socle : un calque cité
+ * ne se renomme pas, l'export perdrait l'icône. Avec `'inconnus'`, tout calque d'un type que la règle peut viser est cité.
+ */
+export function citeParUneRegleDIcone(layer: Pick<LayerPourLesDefinitions, 'nom' | 'type'>, noms: ReadonlySet<string> | 'inconnus'): boolean {
+  if (layer.type === 'TEXT' || layer.type === 'COMPONENT' || layer.type === 'COMPONENT_SET') return false;
+  return noms === 'inconnus' || noms.has(layer.nom);
 }
 
 /**

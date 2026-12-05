@@ -28,19 +28,19 @@ const cible = (layers: string[], noms: string[], extra: Record<string, unknown> 
 /** C89 : deux frames aux noms par défaut, une question à saisie par frame. */
 const c89: Constat = {
   id: 'C89:Alert', code: 'C89', type: 'corriger', famille: 'export', variants: [premier.id, second.id], layers: ['alert:l:title', 'alert:l:icon'],
-  faits: { proprietaire: 'Alert', calques: 2, calque1: 'Frame 12 (FRAME)', variants1: premier.nom, calque2: 'Group 2 (GROUP)', variants2: second.nom },
+  faits: { proprietaire: 'Alert', calques: 2, calque1: 'Frame 12', type1: 'FRAME', variants1: premier.nom, calque2: 'Group 2', type2: 'GROUP', variants2: second.nom },
   question: { id: 'C89:Alert', candidats: [], saisie: { cibles: [cible(['alert:l:title'], ['Frame 12']), { ...cible(['alert:l:icon'], ['Group 2']), type: 'GROUP', variants: [second.id] }] } },
 };
 /** C90 : une correction exacte, aucune question. */
 const c90: Constat = {
   id: 'C90:Alert', code: 'C90', type: 'verifier', famille: 'export', variants: [premier.id, second.id], layers: ['alert:l:message'],
-  faits: { proprietaire: 'Alert', textes: 1, texte1: 'Click me (Label#234:0)', variants1: `${premier.nom}, ${second.nom}` },
+  faits: { proprietaire: 'Alert', textes: 1, texte1: 'Click me', reference1: 'Label#234:0', variants1: `${premier.nom}, ${second.nom}` },
   corrections: [correction('C90:Alert:alert:l:message', 'Click me', 'Label', ['alert:l:message', 'alert:l:message-2'])],
 };
 /** C91 : un seul layer pilote par une propriété, deux noms. */
 const c91: Constat = {
   id: 'C91:Alert', code: 'C91', type: 'verifier', famille: 'export', variants: [premier.id, second.id], layers: ['alert:l:close'],
-  faits: { proprietaire: 'Alert', references: 1, reference1: 'Show icon#9:0', noms1: `Icon left (${premier.nom}) ; Icon (${second.nom})` },
+  faits: { proprietaire: 'Alert', references: 1, reference1: 'Show icon#9:0', noms1: 2, 'nom1-1': 'Icon left', 'variants1-1': premier.nom, 'nom1-2': 'Icon', 'variants1-2': second.nom },
   question: { id: 'C91:Alert', candidats: [], saisie: { cibles: [cible(['alert:l:close'], ['Icon left', 'Icon'], { presents: ['Icon left', 'Icon'], variants: [premier.id, second.id] })] } },
 };
 
@@ -83,11 +83,11 @@ test('la carte d’un C90 à faire dit le texte qui suit son contenu, la propri�
 test('la carte de C89 écrit un layer, plusieurs layers, et un composant interne', () => {
   const contexte = { composant: 'Alert', variants, layers: new Map<string, string>() };
   const sansQuestion = { ...c89, question: undefined };
-  assert.equal(carteDAFaire({ ...sansQuestion, faits: { proprietaire: 'Alert', calques: 1, calque1: 'Frame 12 (FRAME)' } }, contexte).phrase, 'Le layer « Frame 12 » garde le nom que Figma lui a donné.');
+  assert.equal(carteDAFaire({ ...sansQuestion, faits: { proprietaire: 'Alert', calques: 1, calque1: 'Frame 12', type1: 'FRAME' } }, contexte).phrase, 'Le layer « Frame 12 » garde le nom que Figma lui a donné.');
   assert.equal(carteDAFaire(sansQuestion, contexte).phrase, '2 layers gardent le nom que Figma leur a donné : « Frame 12 », « Group 2 ».');
-  assert.equal(carteDAFaire({ ...sansQuestion, faits: { proprietaire: 'Badge', calques: 1, calque1: 'Frame 12 (FRAME)' } }, contexte).phrase,
+  assert.equal(carteDAFaire({ ...sansQuestion, faits: { proprietaire: 'Badge', calques: 1, calque1: 'Frame 12', type1: 'FRAME' } }, contexte).phrase,
     'Dans le composant interne « Badge », le layer « Frame 12 » garde le nom que Figma lui a donné.');
-  const icones = carteDAFaire({ ...sansQuestion, faits: { proprietaire: 'Alert', calques: 1, calque1: 'Icon (FRAME)', reglesIcones: 'Icon, Arrow' } }, contexte);
+  const icones = carteDAFaire({ ...sansQuestion, faits: { proprietaire: 'Alert', calques: 1, calque1: 'Icon', type1: 'FRAME', reglesIcones: 'Icon, Arrow' } }, contexte);
   assert.ok(icones.phrase.endsWith('Des règles @icons citent les layers « Icon », « Arrow ». Renommez chaque layer avec sa règle.'));
   assert.equal(icones.statut, 'Renommez-le d’après son rôle');
 });

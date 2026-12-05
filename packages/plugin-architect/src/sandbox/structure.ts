@@ -41,7 +41,7 @@
  * rendue dit ce qui est resté. Le message `structure` porte `ignores` : les constats écartés pour leur palette et les rôles écartés.
  */
 import { VARIABLES_DU_THEME, type VariableDuTheme } from '@ucm-kit/core/emplois';
-import { corrigerLaQuestionDeLien } from '@ucm-kit/core/controles';
+import { corrigerLaQuestionDeLien, sansLaProposition } from '@ucm-kit/core/controles';
 import type { CatalogueDeReference, Constat, Correction } from '@ucm-kit/core/controles';
 import { CLE_ECRITURE, lireEcriture, lireEntree, type EcritureChoisie } from '@ucm-kit/core/protocoles';
 import { ESPACE_ARCHITECT } from '@ucm-kit/core/referentiel';
@@ -217,7 +217,7 @@ function rendre(numero: number, contexte: Contexte, tous: readonly Constat[], cl
   const separes = separerLesIgnores(tous, cles);
   const constats = separes.visibles;
   const ignores: IgnoresDeStructure = {
-    constats: tous.filter(({ id }) => separes.ignores.includes(id)).map((constat) => ({ ...constat, correction: undefined, question: undefined })),
+    constats: tous.filter(({ id }) => separes.ignores.includes(id)).map(sansLaProposition),
     roles: [...roles],
   };
   const corrections = constats.flatMap((constat) => (constat.correction ? [constat.correction] : []));
