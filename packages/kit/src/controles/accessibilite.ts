@@ -16,8 +16,9 @@ import { collectionDuCatalogue, fractionDeLOpacite, variableDuCatalogue } from '
 import { estLAxeDEtats, termeReconnu } from '../referentiel/reconnaissance.js';
 import { variableDuThemeReconnue } from '../referentiel/theme.js';
 import { ETATS_FRANCAIS_INTERACTIFS, REGISTRE_ROLES } from '../referentiel/vocabulaire.js';
-import { etatReconnu } from './nommage.js';
-import { couleursDeLaPieceSansHote, type ContexteDHote } from './contexteDHote.js';
+import { estUnePieceInterne, etatReconnu } from './nommage.js';
+import { contexteEtabli, couleursDeLaPieceSansHote, type ContexteDHote } from './contexteDHote.js';
+import { vuesDeLaPiece, type CouleursDeLaPiece } from './contrasteDesPieces.js';
 import { ecritureDeLaDesactivation } from '../format/names.js';
 import type { Constat } from './constat.js';
 import { layersVisiblesDuVariant, lectureManquee, liaisonsPropres, peintureVisible, type LayerLu, type LiaisonLue, type PeintureLue, type ReleveDeComposant, type VariantLu } from './releve.js';
@@ -99,7 +100,8 @@ export const CIBLE_MINIMALE_PX = 24;
 export const CIBLE_TACTILE_PX = 44;
 export const TEXTE_MINIMAL_PX = 12;
 
-export type Cause = 'fond-indetermine' | 'degrade' | 'image' | 'peinture-superposee' | 'mode-de-fusion' | 'flou-arriere-plan' | 'mode-illisible' | 'couleur-absente' | 'fond-de-repli' | 'couleur-hors-gamut' | 'calques-non-lus';
+export type Cause = 'fond-indetermine' | 'degrade' | 'image' | 'peinture-superposee' | 'mode-de-fusion' | 'flou-arriere-plan' | 'mode-illisible' | 'couleur-absente' | 'fond-de-repli' | 'couleur-hors-gamut' | 'calques-non-lus'
+  | 'apercu-sans-repeint' | 'couleur-non-jugee' | 'fond-externe-absent';
 /**
  * Une combinaison de modes. `sansTheme` n'existe que si les modes du thème sont entrés dans le produit pour le seul repli : la même
  * combinaison sans eux, pour une cible qui ne se mesure pas sur le repli.
@@ -141,6 +143,27 @@ export function controlerLAccessibilite(
   return etape.value;
 }
 
+/**
+ * Ce que le contraste mesure : un variant, ou la vue reconstruite d'un variant de pièce (P41, lot 3.4, `contrasteDesPieces.ts`). Une vue
+ * porte le même `id` et le même `nom` que sa variante : les constats la nomment comme elle.
+ */
+export interface VueDeContraste {
+  readonly variant: VariantLu;
+  /** Les layers dont les cibles se mesurent ; absent : tous. Une vue greffée dans l'hôte ne mesure que ceux de la pièce. */
+  readonly layers?: ReadonlySet<string>;
+  /** Vrai : ni la page ni la carte du thème ne remplacent un fond que la vue ne prouve pas. */
+  readonly sansRepli?: boolean;
+  /** Vrai : le fond de la vue est celui de la pièce seule, sans les couches de l'hôte. */
+  readonly sansFondExterne?: boolean;
+  /** Les layers dont la couleur n'est pas prouvée, avec la cause : leurs cibles rendent une limite. */
+  readonly limites?: ReadonlyMap<string, Cause>;
+  /** L'instance de l'hôte dont la vue est celle ; elle nomme la mesure. */
+  readonly occurrence?: string;
+}
+
+/** Ce que la mesure n'a pas pu couvrir, par variante, code et cause : le nombre de cibles et leurs calques. */
+type Couverture = Map<string, { code: 'C49' | 'C50'; variante: string; cause: Cause; cibles: number; calques: Set<string>; raison?: string }>;
+
 /** Le même calcul, découpé : une étape par variant, par cible et par combinaison de modes. */
 export function* controlerLAccessibiliteParEtapes(
   releve: ReleveDeComposant,
@@ -148,9 +171,26 @@ export function* controlerLAccessibiliteParEtapes(
   options: { niveau: NiveauWcag; hote?: ContexteDHote },
 ): Generator<void, Constat[]> {
   const constats: Constat[] = [];
-  const limites = new Map<string, Constat>();
-  const limitesParVariable = new Map<string, LimiteParVariable>();
-  const groupes = new Map<string, GroupeMesure>();
+  const { desactives, mesures, ecriture } = variantsDuContraste(releve);
+
+  // C53 exclut le contraste, les cibles et l'anneau ; le texte sous 12 px se juge encore (Q-F7-10).
+  if (desactives.length > 0) {
+    constats.push({
+      id: 'C53', code: 'C53', type: 'info', famille: 'contraste',
+      variants: desactives.map((v) => v.nom), layers: [], faits: { variantsExclus: desactives.length, ecriture },
+    });
+  }
+
+  const nonLus = new Set(releve.lecture.variantsNonLus);
+  constats.push(...yield* contrasteDesVues(mesures.map((variant) => ({ variant })), releve, catalogue, options.niveau, options.hote));
+  constats.push(...yield* controlerLesCibles(mesures, estInteractif(releve), releve));
+  constats.push(...yield* controlerLeTexteMinimal(releve.variants.filter((v) => !nonLus.has(v.nom)), releve));
+  constats.push(...yield* controlerLAnneau(mesures, catalogue, releve));
+  return constats;
+}
+
+/** Les variants que le contraste mesure, ceux qu'il exclut parce qu'ils sont désactivés, et l'écriture la plus répandue de la désactivation. */
+function variantsDuContraste(releve: ReleveDeComposant): { desactives: VariantLu[]; mesures: VariantLu[]; ecriture: string } {
   const desactives: VariantLu[] = [];
   const mesures: VariantLu[] = [];
   const ecritures = new Map<string, number>();
@@ -164,31 +204,44 @@ export function* controlerLAccessibiliteParEtapes(
   }
   // Plusieurs écritures de la désactivation : la plus répandue, puis l'ordre alphabétique, pour que l'ordre des variants ne change pas le fait.
   const ecriture = [...ecritures].sort(([a, x], [b, y]) => y - x || (a < b ? -1 : a > b ? 1 : 0))[0]?.[0] ?? '';
+  return { desactives, mesures, ecriture };
+}
 
-  // C53 exclut le contraste, les cibles et l'anneau ; le texte sous 12 px se juge encore (Q-F7-10).
-  if (desactives.length > 0) {
-    constats.push({
-      id: 'C53', code: 'C53', type: 'info', famille: 'contraste',
-      variants: desactives.map((v) => v.nom), layers: [], faits: { variantsExclus: desactives.length, ecriture },
-    });
-  }
-
+/**
+ * C49 et C50 mesurés sur des vues, sous la borne de combinaisons qu'elles se partagent. `couverture` est fournie pour une pièce : les
+ * limites par calque n'y sont pas rendues, la couverture les compte par variante et par cause.
+ */
+function* contrasteDesVues(
+  vues: readonly VueDeContraste[], releve: ReleveDeComposant, catalogue: CatalogueDeReference, niveau: NiveauWcag, hote?: ContexteDHote, couverture?: Couverture,
+): Generator<void, Constat[]> {
+  const limites = new Map<string, Constat>();
+  const limitesParVariable = new Map<string, LimiteParVariable>();
+  const groupes = new Map<string, GroupeMesure>();
   let reste = BORNE_DE_COMBINAISONS;
   let nonMesurees = compte(0);
   let mesureesTotal = 0;
-  let variantsNonMesures = 0;
-  for (const variant of mesures) {
+  const variantsNonMesures = new Set<string>();
+  for (const vue of vues) {
     yield;
-    const cibles = yield* ciblesDeContraste(variant, options.niveau, catalogue, releve, options.hote);
+    const { variant } = vue;
+    const sansRepli = vue.sansRepli === true;
+    let cibles = yield* ciblesDeContraste(variant, niveau, catalogue, releve, hote);
+    if (vue.layers) cibles = cibles.filter((cible) => vue.layers!.has(cible.layer.id));
+    // Un layer dont la couleur n'est pas prouvée ne se mesure pas : sa cible rend la limite de sa cause.
+    if (vue.limites && vue.limites.size > 0) {
+      cibles = cibles.map((cible) => (vue.limites!.has(cible.layer.id) && !cible.limiteLue ? { ...cible, limiteLue: { limite: vue.limites!.get(cible.layer.id)! } } : cible));
+    }
     // Sans cible, le produit des modes ne mesure rien : une pièce sans hôte n'en tire ni mesure ni C49:borne.
-    if (cibles.length === 0 && couleursDeLaPieceSansHote(releve, options.hote)) continue;
-    const { prises, total } = yield* combinaisonsDeModes(variant, catalogue, Math.max(0, reste), cibles);
+    if (cibles.length === 0 && couleursDeLaPieceSansHote(releve, hote)) continue;
+    const { prises, total } = yield* combinaisonsDeModes(variant, catalogue, Math.max(0, reste), cibles, sansRepli);
     reste -= prises.length;
     mesureesTotal += prises.length;
     const sansMesure = retirer(total, prises.length);
-    if (!estNul(sansMesure)) variantsNonMesures++;
+    if (!estNul(sansMesure)) variantsNonMesures.add(variant.id);
     nonMesurees = additionner(nonMesurees, sansMesure);
-    if (prises.length > 0) yield* mesurerLeVariant(variant, cibles, prises, catalogue, options.niveau, groupes, limites, limitesParVariable);
+    if (prises.length > 0) {
+      yield* mesurerLeVariant(variant, cibles, prises, catalogue, niveau, groupes, limites, limitesParVariable, { sansRepli, couverture, occurrence: vue.occurrence, sansFondExterne: vue.sansFondExterne });
+    }
   }
   for (const { constat, modes, fonds, mesures, variants, calques } of limitesParVariable.values()) {
     yield;
@@ -199,18 +252,50 @@ export function* controlerLAccessibiliteParEtapes(
     if (fonds.size === 1 && !fonds.has('')) constat.faits.calqueDeFond = [...fonds][0];
     if (mesures.size > 1) constat.faits.nombreDeMesures = mesures.size;
   }
-  constats.push(...[...groupes.values()].map((g) => g.constat), ...limites.values());
+  const constats = [...[...groupes.values()].map((g) => g.constat), ...(couverture ? [] : limites.values())];
   if (!estNul(nonMesurees)) {
     constats.push({
       id: 'C49:borne', code: 'C49', type: 'info', famille: 'contraste', variants: [], layers: [], limite: true,
-      faits: { borne: BORNE_DE_COMBINAISONS, combinaisonsMesurees: mesureesTotal, combinaisonsNonMesurees: compteEnFait(nonMesurees), variantsNonMesures },
+      faits: { borne: BORNE_DE_COMBINAISONS, combinaisonsMesurees: mesureesTotal, combinaisonsNonMesurees: compteEnFait(nonMesurees), variantsNonMesures: variantsNonMesures.size },
     });
   }
-
-  constats.push(...yield* controlerLesCibles(mesures, estInteractif(releve), releve));
-  constats.push(...yield* controlerLeTexteMinimal(releve.variants.filter((v) => !nonLus.has(v.nom)), releve));
-  constats.push(...yield* controlerLAnneau(mesures, catalogue, releve));
   return constats;
+}
+
+/**
+ * C49 et C50 d'une pièce interne sur toutes ses variantes (P41, lot 3.4). Rend les mesures sur les vues que `couleurs` autorise et la
+ * couverture de ce qu'elles n'ont pas pu mesurer, rien sans hôte établi ni jugement de l'hôte. Les variantes désactivées n'y sont pas
+ * mesurées : C53 les compte déjà dans `controlerLAccessibilite`. Les autres contrôles d'accessibilité restent ceux de cette fonction.
+ */
+export function* controlerLeContrasteDeLaPieceParEtapes(
+  releve: ReleveDeComposant, catalogue: CatalogueDeReference,
+  options: { niveau: NiveauWcag; hote?: ContexteDHote; couleurs?: CouleursDeLaPiece },
+): Generator<void, Constat[]> {
+  const { hote, couleurs } = options;
+  if (!estUnePieceInterne(releve) || !contexteEtabli(hote) || !couleurs) return [];
+  const { mesures } = variantsDuContraste(releve);
+  const vues = yield* vuesDeLaPiece(mesures, couleurs);
+  const couverture: Couverture = new Map();
+  const constats = yield* contrasteDesVues(vues, releve, catalogue, options.niveau, hote, couverture);
+  return [...constats, ...constatsDeCouverture(couverture)];
+}
+
+export function controlerLeContrasteDeLaPiece(
+  releve: ReleveDeComposant, catalogue: CatalogueDeReference,
+  options: { niveau: NiveauWcag; hote?: ContexteDHote; couleurs?: CouleursDeLaPiece },
+): Constat[] {
+  const calcul = controlerLeContrasteDeLaPieceParEtapes(releve, catalogue, options);
+  let etape = calcul.next();
+  while (!etape.done) etape = calcul.next();
+  return etape.value;
+}
+
+/** Un constat d'information par variante, code et cause : le nombre de cibles que la mesure n'a pas couvertes et leurs calques. */
+function constatsDeCouverture(couverture: Couverture): Constat[] {
+  return [...couverture.values()].map(({ code, variante, cause, cibles, calques, raison }): Constat => ({
+    id: `${code}:couverture:${variante}:${cause}`, code, type: 'info', famille: 'contraste', variants: [variante], layers: [], limite: true,
+    faits: { cause, variante, cibles, calques: [...calques].join(' / '), ...(raison ? { raison } : {}) },
+  }));
 }
 
 function etatDuVariant(variant: VariantLu): string | null {
@@ -365,8 +450,8 @@ function collectionInerte(collection: CollectionDuCatalogue, variables: readonly
 }
 
 /** Un fond de page ou d'élévation du thème sert à mesurer une cible dont les ancêtres ne portent aucun fond opaque. */
-function leRepliSertA(variant: VariantLu, cible: Cible, catalogue: CatalogueDeReference): boolean {
-  if (!catalogue.fondsDElevation || Object.keys(catalogue.fondsDElevation).length === 0) return false;
+function leRepliSertA(variant: VariantLu, cible: Cible, catalogue: CatalogueDeReference, sansRepli = false): boolean {
+  if (sansRepli || !catalogue.fondsDElevation || Object.keys(catalogue.fondsDElevation).length === 0) return false;
   // Chaque calque du fond se lit dans ses propres modes forcés, comme la mesure (D18).
   const fond = fondEffectif(variant, cible.layer, catalogue, { modes: new Map(), etiquette: '' });
   return 'limite' in fond && fond.limite === 'fond-indetermine' && !fond.sansRepli;
@@ -390,7 +475,7 @@ function modeEffectif(variant: VariantLu, collection: CollectionDuCatalogue): st
  * Le total est un `Compte` exact : un produit peut dépasser les entiers qu'un flottant représente.
  */
 function* combinaisonsDeModes(
-  variant: VariantLu, catalogue: CatalogueDeReference, limite: number, cibles: readonly Cible[],
+  variant: VariantLu, catalogue: CatalogueDeReference, limite: number, cibles: readonly Cible[], sansRepli = false,
 ): Generator<void, { prises: Combinaison[]; total: Compte }> {
   const atteintes = new Map<string, CollectionDuCatalogue>();
   const variables = new Map<string, VariableDuCatalogue[]>();
@@ -414,7 +499,7 @@ function* combinaisonsDeModes(
   for (const [cle, collection] of atteintes) if (collectionInerte(collection, variables.get(cle) ?? [])) atteintes.delete(cle);
   // Dès que le repli sert, les modes du thème entrent dans le produit, même si aucune couleur ne les atteint (Q-F7-6).
   const theme = catalogue.collections.find((c) => c.role === 'theme' && c.etat === 'lue');
-  const themeDuRepli = theme && !atteintes.has(theme.cle) && cibles.some((cible) => !cible.limiteLue && leRepliSertA(variant, cible, catalogue)) ? theme : null;
+  const themeDuRepli = theme && !atteintes.has(theme.cle) && cibles.some((cible) => !cible.limiteLue && leRepliSertA(variant, cible, catalogue, sansRepli)) ? theme : null;
   if (themeDuRepli) atteintes.set(themeDuRepli.cle, themeDuRepli);
   const colonnes: { collection: CollectionDuCatalogue; modes: CollectionDuCatalogue['modes'] }[] = [];
   let total = compte(1);
@@ -1121,11 +1206,11 @@ function fondsDeRepli(catalogue: CatalogueDeReference, variant: VariantLu, combi
  * du variant : chaque calque du fond la lit dans ses propres modes forcés, et le repli dans ceux du layer mesuré.
  */
 function fondsDeMesure(
-  variant: VariantLu, layer: LayerLu, catalogue: CatalogueDeReference, combinaison: Combinaison,
+  variant: VariantLu, layer: LayerLu, catalogue: CatalogueDeReference, combinaison: Combinaison, sansRepli = false,
 ): { fonds: FondDeMesure[] } | LimiteDetaillee {
   const fond = fondDetaille(variant, layer, catalogue, combinaison);
   if (!('limite' in fond)) return { fonds: [{ couleur: fond }] };
-  if (fond.limite !== 'fond-indetermine' || fond.sansRepli) return fond;
+  if (fond.limite !== 'fond-indetermine' || fond.sansRepli || sansRepli) return fond;
   const bases = fondsDeRepli(catalogue, variant, combinaisonDuLayer(variant, layer, combinaison, catalogue));
   if (!bases) return fond;
   if ('limite' in bases) return bases;
@@ -1347,11 +1432,13 @@ function seuilDeLaMesure(
 function* mesurerLeVariant(
   variant: VariantLu, cibles: readonly Cible[], toutes: Combinaison[], catalogue: CatalogueDeReference, niveau: NiveauWcag,
   groupes: Map<string, GroupeMesure>, limites: Map<string, Constat>, limitesParVariable: Map<string, LimiteParVariable>,
+  options: { sansRepli?: boolean; couverture?: Couverture; occurrence?: string; sansFondExterne?: boolean } = {},
 ): Generator<void, void> {
+  const { sansRepli = false, couverture, occurrence, sansFondExterne = false } = options;
   for (const cible of cibles) {
     yield;
     // Les modes du thème n'entrent dans la mesure d'une cible que si le repli la mesure ; sinon ils ne changent rien à ce qu'elle lit.
-    const combinaisons = !toutes[0]?.sansTheme || leRepliSertA(variant, cible, catalogue) ? toutes : sansLeTheme(toutes);
+    const combinaisons = !toutes[0]?.sansTheme || leRepliSertA(variant, cible, catalogue, sansRepli) ? toutes : sansLeTheme(toutes);
     type Mesure = { pire: { rapport: number; seuil: number; etiquette: string; premierPlan: string; fond: string; combinaison: Combinaison } | null; echecs: number; rapports: [string, number][] };
     const mesures = new Map<NomDeFond | '', Mesure>();
     const causes = new Map<string, LimiteDetaillee>();
@@ -1368,7 +1455,7 @@ function* mesurerLeVariant(
       if (limite) { retenirLaLimite({ limite }); continue; }
       // Le layer mesure sa couleur dans les modes qu'il force, l'étiquette reste celle de la combinaison (D18) ; son fond lit la combinaison du variant.
       const combinaison = combinaisonDuLayer(variant, cible.layer, choix, catalogue);
-      const choisis = fondsDeMesure(variant, cible.layer, catalogue, choix);
+      const choisis = fondsDeMesure(variant, cible.layer, catalogue, choix, sansRepli);
       if ('limite' in choisis) { retenirLaLimite(choisis); continue; }
       const pile = pileDetaillee(cible.peintures, cible.liaisons, opaciteEffective(variant, cible.layer), catalogue, variant, combinaison);
       if ('limite' in pile) { retenirLaLimite(pile); continue; }
@@ -1388,6 +1475,17 @@ function* mesurerLeVariant(
         if (!mesure.pire || rapport < mesure.pire.rapport) {
           mesure.pire = { rapport, seuil, etiquette: combinaison.etiquette, premierPlan: hexaDeFigma(premier), fond: hexaDeFigma(fond.couleur), combinaison };
         }
+      }
+    }
+    if (couverture) {
+      for (const { limite: cause, detail } of causes.values()) {
+        // Un fond transparent que ni la pièce ni l'hôte ne complètent : la couche manquante est celle de l'hôte, non un défaut de la pièce.
+        const causeDite: Cause = sansFondExterne && cause === 'fond-indetermine' && detail?.raison === 'fond-sans-opacite' ? 'fond-externe-absent' : cause;
+        const cle = `${cible.code}|${variant.nom}|${causeDite}`;
+        const connue = couverture.get(cle) ?? { code: cible.code, variante: variant.nom, cause: causeDite, cibles: 0, calques: new Set<string>(), ...(detail?.raison ? { raison: detail.raison } : {}) };
+        connue.cibles += 1;
+        connue.calques.add(cible.layer.nom);
+        couverture.set(cle, connue);
       }
     }
     if (enRepli) {
@@ -1445,12 +1543,13 @@ function* mesurerLeVariant(
       const cle = `${base}${nom ? `:${nom}` : ''}`;
       const existant = groupes.get(cle);
       const sur = nom ? surUnFondNomme(cible, nom, niveau, catalogue, variant, pire.combinaison) : null;
+      const faitsSur = occurrence ? { ...(sur?.faits ?? {}), occurrence } : sur?.faits;
       if (existant) {
         if (!existant.constat.variants.includes(variant.nom)) existant.constat.variants.push(variant.nom);
         if (!existant.constat.layers.includes(cible.layer.id)) existant.constat.layers.push(cible.layer.id);
         if (pire.rapport >= existant.pire) continue;
         existant.pire = pire.rapport;
-        existant.constat.faits = faitsDeContraste(cible, niveau, pire, echecs, rapports, sur?.faits);
+        existant.constat.faits = faitsDeContraste(cible, niveau, pire, echecs, rapports, faitsSur);
         existant.constat.type = sur?.type ?? 'corriger';
         continue;
       }
@@ -1458,7 +1557,7 @@ function* mesurerLeVariant(
         pire: pire.rapport,
         constat: {
           id: cle, code: cible.code, type: sur?.type ?? 'corriger', famille: 'contraste', variants: [variant.nom], layers: [cible.layer.id],
-          faits: faitsDeContraste(cible, niveau, pire, echecs, rapports, sur?.faits),
+          faits: faitsDeContraste(cible, niveau, pire, echecs, rapports, faitsSur),
         },
       });
     }

@@ -42,8 +42,8 @@
  * événement du document la lève.
  */
 import {
-  calquesDuReleve, controlerCouchesParEtapes, controlerLAccessibiliteParEtapes, controlerLeNommageDesCalques, controlerLaStructureParEtapes, controlerLaTypographieParEtapes, controlerLeThemeParEtapes, controlerMappingParEtapes, controlerNommageParEtapes, controlerOublisParEtapes, estUnePieceInterne, sansLaCascadeDesVariants, clesDesCandidatsDeRepliDeLAncienneLibrary, clesDesTokensDeCouleurAttendus, clesDesVariablesDeLayoutDesAliasDeComposant, clesDesTokensDeTailleAttendus, proposerLesCorrectionsParEtapes, tokensDuComposant,
-  type CatalogueDeReference, type Constat, type ContexteDHote, type Correction, type CouleurDePieceJugee, type LiaisonLue, type LibrariesActives, type ReleveDeComposant,
+  calquesDuReleve, controlerCouchesParEtapes, controlerLAccessibiliteParEtapes, controlerLeContrasteDeLaPieceParEtapes, controlerLeNommageDesCalques, controlerLaStructureParEtapes, controlerLaTypographieParEtapes, controlerLeThemeParEtapes, controlerMappingParEtapes, controlerNommageParEtapes, controlerOublisParEtapes, estUnePieceInterne, sansLaCascadeDesVariants, clesDesCandidatsDeRepliDeLAncienneLibrary, clesDesTokensDeCouleurAttendus, clesDesVariablesDeLayoutDesAliasDeComposant, clesDesTokensDeTailleAttendus, proposerLesCorrectionsParEtapes, tokensDuComposant,
+  type CatalogueDeReference, type Constat, type ContexteDHote, type Correction, type CouleurDePieceJugee, type OccurrenceDeContraste, type LiaisonLue, type LibrariesActives, type ReleveDeComposant,
 } from '@ucm-kit/core/controles';
 import { lireLesLibraries, type LectureDesLibraries, type PortDeBibliotheque } from 'ucm-plugin-socle/src/bibliotheque';
 import { acquis, doitEtreRelue, type Couverture, type FaitDeRessource, type MaitreLu } from 'ucm-plugin-socle/src/composant/analyse/faits';
@@ -64,6 +64,7 @@ import { analyserLeComposant, type ResultatSansPublication } from 'ucm-plugin-so
 import { estContracte, nomsDeLaPage, nomsGardesDeLaPage } from 'ucm-plugin-socle/src/composant/contract/composedComponents';
 import { extractRules, type ExtractedRules } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import type { ResultatInterne } from 'ucm-plugin-socle/src/composant/analyse/resultat';
+import { occurrencesDeContraste } from '../contrasteDeLaPiece';
 import { anomaliesDesPieces, constatsDesInstances, constatsDesPieces, couleursDeLaPiece, sansLesCouleursJugeesParLHote } from '../couleursDesPieces';
 import { ouvrirLaMesure, fermerLaMesure, etape, compter, retenirLeMaximum, attendrePourLaMesure, mesurerLeCalcul, mesurerSousCompteur, type Compteur, type TraceDeMesure } from 'ucm-plugin-socle/src/composant/contract/mesure';
 import { AnalyseAnnulee, creerContexteCooperatif, verifierLAnnulation, type ContexteCooperatif, type JetonDAnnulation, type OptionsDeCooperation } from 'ucm-plugin-socle/src/composant/contract/porteeDAnalyse';
@@ -271,6 +272,11 @@ export interface SortiesDeSession {
   readonly hote?: ContexteDHote;
   /** Les verdicts de l'hôte sur les couleurs de la pièce ; absents sans hôte établi ou quand le jugement de l'hôte n'a pas abouti. */
   readonly couleursDeLaPiece?: readonly CouleurDePieceJugee[];
+  /**
+   * Ce que le contraste de toutes les variantes d'une pièce lit en plus des verdicts (P41, lot 3.4) : les occurrences de la pièce dans l'hôte
+   * et ce qu'elles repeignent, et le niveau, que seul ce contraste lit parmi les entrées des corrections.
+   */
+  readonly contrasteDeLaPiece?: { readonly niveau: NiveauDAccessibilite; readonly occurrences: readonly OccurrenceDeContraste[] };
 }
 
 type NomDeRequete = NomDeFamille | 'corrections' | 'projection';
@@ -313,7 +319,7 @@ const ENTREES_DES_REQUETES: Readonly<Record<NomDeRequete, readonly NomDEntree[]>
   'controle-typographie': ['releve', 'catalogue', 'hote'],
   'controle-theme': ['releve', 'catalogue'],
   'controle-structure': ['releve', 'catalogue'],
-  corrections: ['releve', 'catalogue', 'moteur', 'regles', 'controles', 'architectureUcm', 'hote', 'couleursDeLaPiece'],
+  corrections: ['releve', 'catalogue', 'moteur', 'regles', 'controles', 'architectureUcm', 'hote', 'couleursDeLaPiece', 'contrasteDeLaPiece'],
   projection: ['corrections', 'ignores'],
 };
 
@@ -1788,14 +1794,18 @@ const sansLesCouleursDeLaPieceAJuger = (constats: readonly Constat[]): Constat[]
  */
 async function jugerDepuisLHote(
   idDeLHote: string, releve: ReleveDeComposant, lecteurs: Lecteurs, contexte: Contexte, jeton: JetonDAnnulation, cooperation: ContexteCooperatif, inventaires: InventairesDeLaDemande,
-): Promise<CouleurDePieceJugee[] | undefined> {
+): Promise<{ couleurs: CouleurDePieceJugee[]; occurrences: OccurrenceDeContraste[] } | undefined> {
   try {
     const noeud = await contexte.figma.getNodeByIdAsync(idDeLHote);
     if (!noeud) return undefined;
     const resultat = await lecteurs.moteur({ cle: idDeLHote, noeud: noeud as unknown as NoeudLu, noeuds: [] }, jeton, contexte, undefined, cooperation, inventaires);
     if (resultat.etat !== 'calculee' || resultat.interne.couverture.etat !== 'complete') return undefined;
     const variantes = new Set([...releve.variants.map(({ id }) => id), ...(releve.wrappers ?? []).flatMap(({ variants }) => variants.map(({ id }) => id))]);
-    return couleursDeLaPiece(resultat.interne, variantes);
+    const resoudre = async (identifiant: string): Promise<string | undefined> => {
+      const variable = await contexte.figma.variables.getVariableByIdAsync(identifiant);
+      return variable ? variable.key || variable.id : undefined;
+    };
+    return { couleurs: couleursDeLaPiece(resultat.interne, variantes), occurrences: await occurrencesDeContraste(resultat.interne, variantes, resoudre) };
   } catch (erreur) {
     if (erreur instanceof AnalyseAnnulee || jeton.leve) throw erreur;
     return undefined;
@@ -2369,8 +2379,11 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
     actuelles.set('regles', reglesLues);
     // Les verdicts de l'hôte sur les couleurs de la pièce : le jugement du socle sur l'analyse de l'hôte, sans second calcul.
     let couleursJugees: readonly CouleurDePieceJugee[] | undefined;
+    let occurrencesJugees: readonly OccurrenceDeContraste[] | undefined;
     if (hotes?.hote) {
-      couleursJugees = await jugerDepuisLHote(hotes.hote.id, releve, lecteurs, contexte, jeton, cooperation, inventaires);
+      const jugement = await jugerDepuisLHote(hotes.hote.id, releve, lecteurs, contexte, jeton, cooperation, inventaires);
+      couleursJugees = jugement?.couleurs;
+      occurrencesJugees = jugement?.occurrences;
       if (jeton.leve) return rendre('annulee', [], null);
       // Un hôte que le moteur n'a pas lu en entier ne dit pas ce qu'il repeint : la pièce n'a alors aucun hôte établi.
       if (couleursJugees === undefined) {
@@ -2378,6 +2391,8 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
       }
     }
     actuelles.set('couleursDeLaPiece', couleursJugees);
+    const contrasteJuge = occurrencesJugees ? { niveau, occurrences: occurrencesJugees } : undefined;
+    actuelles.set('contrasteDeLaPiece', contrasteJuge);
     const contexteDHote = hotes?.contexte;
     const modeles = reglesLues;
     retenir(() => retenirLesModeles(modeles));
@@ -2390,7 +2405,11 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
       // Les anomalies d'une pièce analysée seule sont celles de son hôte : celles du moteur jugeraient ses sous-pièces sur le nom de la pièce.
       const anomalies = estUnePiece ? (couleursJugees ?? []).filter(({ verdict }) => verdict === 'anomalie') : moteur.couleursDesPieces;
       const duKit = estUnePiece ? (couleursJugees ? sansLesCouleursJugeesParLHote(controles, couleursJugees, releve) : sansLesCouleursDeLaPieceAJuger(controles)) : controles;
-      const brut = mesurerLeCalcul(() => [...duKit, ...constatsDuNommageDesCalques(releve, catalogue, reglesLues, architectureUcm), ...(estUnePiece ? [] : constatsDeRegles(reglesLues, moteur.internesAPoser)), ...(estUnePieceInterne(releve) ? sansLesPointsDUnProprietaire(duMoteur) : duMoteur), ...constatsDesPieces(releve, anomalies, architectureUcm, contexteDHote), ...constatsDesInstances(releve, architectureUcm, contexteDHote), ...(information ? [information] : [])], 'controles', true);
+      // Le contraste d'une pièce se mesure après le jugement de l'hôte : ses couleurs d'aperçu ne se mesurent jamais, seules celles que les occurrences posent.
+      const contrasteDeLaPiece = estUnePiece && couleursJugees && occurrencesJugees && contexteDHote
+        ? await calculerParEtapes(controlerLeContrasteDeLaPieceParEtapes(releve, catalogue, { niveau, hote: contexteDHote, couleurs: { verdicts: couleursJugees, occurrences: occurrencesJugees } }), cooperation)
+        : [];
+      const brut = mesurerLeCalcul(() => [...duKit, ...contrasteDeLaPiece, ...constatsDuNommageDesCalques(releve, catalogue, reglesLues, architectureUcm), ...(estUnePiece ? [] : constatsDeRegles(reglesLues, moteur.internesAPoser)), ...(estUnePieceInterne(releve) ? sansLesPointsDUnProprietaire(duMoteur) : duMoteur), ...constatsDesPieces(releve, anomalies, architectureUcm, contexteDHote), ...constatsDesInstances(releve, architectureUcm, contexteDHote, catalogue), ...(information ? [information] : [])], 'controles', true);
       phase('corrections');
       await cooperation.cederSiBesoin();
       // C25 et C29 naissent des corrections : le doublon du moteur se retire après elles.
@@ -2418,7 +2437,7 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
     // La promotion précède l'envoi du résultat : la trace qu'il porte se ferme à l'envoi et doit déjà compter ce que la session retient.
     if (revision) {
       const entreeAvant = session.entree(identite.sujet);
-      promouvoirLaRevision(revision, identite, statutDeLaSession, { releve, catalogue, moteur, regles: reglesLues, dependances: dependances ?? null, niveau, architectureUcm, ignores: rangees, lecturesRefusees, ...(contexteDesFamilles ? { hote: contexteDesFamilles } : {}), ...(couleursJugees ? { couleursDeLaPiece: couleursJugees } : {}) }, {
+      promouvoirLaRevision(revision, identite, statutDeLaSession, { releve, catalogue, moteur, regles: reglesLues, dependances: dependances ?? null, niveau, architectureUcm, ignores: rangees, lecturesRefusees, ...(contexteDesFamilles ? { hote: contexteDesFamilles } : {}), ...(couleursJugees ? { couleursDeLaPiece: couleursJugees } : {}), ...(contrasteJuge ? { contrasteDeLaPiece: contrasteJuge } : {}) }, {
         ...Object.fromEntries(Object.entries(parFamille).map(([nom, resultat]) => [nom, { resultat, entrees: ENTREES_DES_REQUETES[nom as NomDeFamille] }])) as Record<NomDeFamille, RequeteRetenue<readonly Constat[], NomDEntree>>,
         corrections: { resultat: tous, entrees: ENTREES_DES_REQUETES.corrections },
         projection: { resultat: { visibles, ignores }, entrees: ENTREES_DES_REQUETES.projection },
