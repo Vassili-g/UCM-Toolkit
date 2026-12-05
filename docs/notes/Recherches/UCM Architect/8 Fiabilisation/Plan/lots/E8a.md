@@ -11,7 +11,7 @@ Ajoutez les régressions voisines de chaque autorité modifiée.
 
 - [x] E8.1 Icône (Q-F6-1, option A). C66 contrôle que l'icône est une instance d'`Icon`, que son remplissage suit le token de premier
   plan du composant (`button/color/primary/solid/foreground`), et que sa propriété `Size` suit la taille du variant. Les textes « Liez-la
-  à une taille de layout/icon » changent.
+  à une taille de layout/icon » changent. La comparaison de `Size` à la taille du variant est retirée depuis P41, lot 2.1 (41fe023f, kit 0.19.28) : deux échelles de composants différents ne se correspondent pas.
 - [x] E8.2 Les `strokes` d'une icône à tracé tiennent lieu de couleur sans fill visible. C17 y admet `icon` ou `foreground` (Q-F6-5).
 - [x] E8.5 Un slot sans mot d'icône n'est pas une icône, et C67 ne le compte pas (Q-F6-4).
 - [ ] E8.6 Monter la version du kit.
@@ -52,7 +52,7 @@ Fichiers :
 - `packages/kit/src/controles/typographie.ts` (C66) :
   - L'icône doit être une instance d'`Icon` (`estUneInstanceDIcone`). Motifs : `pas-une-instance` (aucune instance), `autre-composant` (instance d'un autre composant, `faits.composant`). `instance-locale` disparaît : une instance locale d'`Icon` est une instance d'`Icon`.
   - Le fill doit suivre un token de premier plan du composant : COLOR, famille `color`, rôle `icon` ou `foreground`. Motifs `couleur-sans-variable` et `couleur-hors-premier-plan`, qui portent `faits.attendu` : les tokens que le variant prévoit (`tokenVautPourLeLayer`), séparés par une virgule. Le constat regroupe les variants et supprime `attendu` quand ils n'attendent pas tous les mêmes tokens.
-  - `Size` de l'instance doit valoir la taille du variant : motif `taille-differente` (`faits.valeur`, `faits.taille`). Le kit lit la valeur dans le nouveau fait `LayerLu.instanceDe.valeurs`. Elle n'est jugée que si le fait existe, que le jeu a un axe de taille et que la valeur dit une taille (terme du registre ou valeur de l'axe) ; `sm` pour `Small` est accepté. Largeur et hauteur ne se jugent plus (`taille-sans-variable` et `taille-hors-icone` disparaissent).
+  - Retiré par P41, lot 2.1 (41fe023f) : motif `taille-differente`, `tailleEcriteParLInstance` et ses textes n'existent plus ; `Size` n'est plus jugée. Texte d'origine : `Size` de l'instance doit valoir la taille du variant, motif `taille-differente` (`faits.valeur`, `faits.taille`). Le kit lit la valeur dans le nouveau fait `LayerLu.instanceDe.valeurs`. Elle n'est jugée que si le fait existe, que le jeu a un axe de taille et que la valeur dit une taille (terme du registre ou valeur de l'axe) ; `sm` pour `Small` est accepté. Largeur et hauteur ne se jugent plus (`taille-sans-variable` et `taille-hors-icone` disparaissent).
   - Sans fill visible, les `strokes` visibles tiennent lieu de couleur et se jugent comme le fill (E8.2).
 - `packages/kit/src/controles/mapping.ts` : `rolesAdmisDuLayer` admet `icon` ou `foreground` pour les `strokes` d'une icône sans fill visible, `border` ou `foreground` sinon (E8.2, C17). `roleDuToken` remplace l'expression propre à C17 et à C25.
 - `packages/kit/src/controles/nommage.ts` : `roleDuToken` et `tokenVautPourLeLayer`, tirés de C25 (`corrections.ts`), qui les emploie maintenant ; C66 s'en sert pour les tokens attendus.
