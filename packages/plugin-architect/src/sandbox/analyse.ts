@@ -64,7 +64,7 @@ import { analyserLeComposant, type ResultatSansPublication } from 'ucm-plugin-so
 import { estContracte, nomsDeLaPage, nomsGardesDeLaPage } from 'ucm-plugin-socle/src/composant/contract/composedComponents';
 import { extractRules, type ExtractedRules } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import type { ResultatInterne } from 'ucm-plugin-socle/src/composant/analyse/resultat';
-import { occurrencesDeContraste } from '../contrasteDeLaPiece';
+import { avecLeFondDeLHote, fondsDesOccurrences, occurrencesDeContraste } from '../contrasteDeLaPiece';
 import { anomaliesDesPieces, constatsDesInstances, constatsDesPieces, couleursDeLaPiece, sansLesCouleursJugeesParLHote } from '../couleursDesPieces';
 import { ouvrirLaMesure, fermerLaMesure, etape, compter, retenirLeMaximum, attendrePourLaMesure, mesurerLeCalcul, mesurerSousCompteur, type Compteur, type TraceDeMesure } from 'ucm-plugin-socle/src/composant/contract/mesure';
 import { AnalyseAnnulee, creerContexteCooperatif, verifierLAnnulation, type ContexteCooperatif, type JetonDAnnulation, type OptionsDeCooperation } from 'ucm-plugin-socle/src/composant/contract/porteeDAnalyse';
@@ -1788,6 +1788,24 @@ const estUnC66DeCouleur = ({ code, faits }: Constat): boolean => code === 'C66' 
 const sansLesCouleursDeLaPieceAJuger = (constats: readonly Constat[]): Constat[] => constats.filter((constat) => !estUnC66DeCouleur(constat));
 
 /**
+ * Le fond que l'hôte pose autour de chacune de ses instances (P41, lot 3.4) : le relevé de l'hôte, lu comme celui de tout composant,
+ * par les mémoires de la demande. Une lecture qui lève ou ne rend pas de relevé ne donne aucun fond : la mesure reste indéterminée
+ * (`fond-externe-absent`). L'hôte lu et ses variants descendent de l'hôte que `suivreLesHotes` suit déjà : un fond modifié périme l'analyse.
+ */
+async function fondsDeLHote(
+  noeud: unknown, lecteurs: Lecteurs, contexte: Contexte, jeton: JetonDAnnulation, cooperation: ContexteCooperatif, inventaires: InventairesDeLaDemande,
+): Promise<ReturnType<typeof fondsDesOccurrences>> {
+  try {
+    const { id } = noeud as { id: string };
+    const lu = await lecteurs.releve({ cle: id, noeud: noeud as NoeudLu, noeuds: [] }, jeton, contexte, undefined, cooperation, inventaires);
+    if (lu.statut === 'lu') return fondsDesOccurrences(lu.releve);
+  } catch (erreur) {
+    if (erreur instanceof AnalyseAnnulee || jeton.leve) throw erreur;
+  }
+  return () => undefined;
+}
+
+/**
  * Les verdicts de l'hôte sur les couleurs de la pièce `releve` : le moteur analyse l'hôte comme un composant, `jugerLesCouleursDesPieces`
  * en juge les pièces, et seuls les verdicts des variantes de la pièce et de ses sous-pièces sont gardés. `undefined` quand le nœud de
  * l'hôte ne se lit pas ou que son analyse n'est pas complète : aucun verdict ne se déduit d'une lecture partielle.
@@ -1805,7 +1823,8 @@ async function jugerDepuisLHote(
       const variable = await contexte.figma.variables.getVariableByIdAsync(identifiant);
       return variable ? variable.key || variable.id : undefined;
     };
-    return { couleurs: couleursDeLaPiece(resultat.interne, variantes), occurrences: await occurrencesDeContraste(resultat.interne, variantes, resoudre) };
+    const occurrences = await occurrencesDeContraste(resultat.interne, variantes, resoudre);
+    return { couleurs: couleursDeLaPiece(resultat.interne, variantes), occurrences: occurrences.length > 0 ? avecLeFondDeLHote(occurrences, await fondsDeLHote(noeud, lecteurs, contexte, jeton, cooperation, inventaires)) : occurrences };
   } catch (erreur) {
     if (erreur instanceof AnalyseAnnulee || jeton.leve) throw erreur;
     return undefined;

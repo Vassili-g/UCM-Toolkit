@@ -14,7 +14,9 @@ import { lecteurDHotesDuDocument } from '../outils/hotesDuDocument';
  * `garderLaSession` : la session et le choix d'hôte d'une analyse précédente restent. `hotes` : le port de la recherche d'hôtes lit le document décrit (le double de Figma n'a pas `getInstancesAsync`). `hote` : l'hôte que
  * le designer choisit. `messages` reçoit tous les messages du sandbox, provisoire compris.
  */
-export interface OptionsDAnalyse { readonly garderLaSession?: boolean; readonly hotes?: boolean; readonly lecteurDHotes?: Lecteurs['hotes']; readonly hote?: string; readonly messages?: any[] }
+export interface OptionsDAnalyse { readonly garderLaSession?: boolean; readonly hotes?: boolean; readonly lecteurDHotes?: Lecteurs['hotes']; readonly hote?: string; readonly messages?: any[];
+  /** L'identifiant d'un nœud dont la lecture du relevé lève : le relevé de l'hôte d'une pièce, que l'analyse lit pour le fond de ses occurrences. */
+  readonly refuserLeReleveDe?: string }
 
 /** L'analyse complète du document : le dernier message `analyse`, avec le relevé et le catalogue que les lecteurs ont lus. */
 export async function analyserDocument(doc: DocumentGenere, options: OptionsDAnalyse = {}): Promise<ResultatDAnalyse> {
@@ -32,8 +34,10 @@ export async function analyserDocument(doc: DocumentGenere, options: OptionsDAna
       ...LECTEURS_DE_FIGMA,
       ...(options.lecteurDHotes ? { hotes: options.lecteurDHotes } : options.hotes ? { hotes: lecteurDHotesDuDocument(doc) } : {}),
       releve: async (...args: Parameters<typeof LECTEURS_DE_FIGMA.releve>) => {
+        if (args[0].cle === options.refuserLeReleveDe) throw new Error('Lecture refusée par Figma.');
         const r = await LECTEURS_DE_FIGMA.releve(...args);
-        if (r.statut === 'lu') releve = r.releve;
+        // Le relevé du sujet se lit en premier : celui de l'hôte, lu ensuite pour le fond des occurrences, ne le remplace pas.
+        if (r.statut === 'lu' && releve === undefined) releve = r.releve;
         return r;
       },
       catalogue: async (...args: Parameters<typeof LECTEURS_DE_FIGMA.catalogue>) => {

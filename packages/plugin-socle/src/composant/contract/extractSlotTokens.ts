@@ -93,7 +93,7 @@ export type PeintureReleveeDUnCalque = {
   readonly visible: boolean;
   /** Une peinture libre est un SOLID visible sans variable. */
   readonly libre: boolean;
-  /** Ce qui distingue deux peintures : la variable liée, la couleur et l'opacité d'une peinture libre, ou le type d'une autre. */
+  /** Ce qui distingue deux peintures : la variable liée et l'opacité, la couleur et l'opacité d'une peinture libre, ou le type d'une autre. */
   readonly signature: string;
 };
 
@@ -116,7 +116,7 @@ export function releveDesPeintures(feuille: VariantTokenLeaves): ReleveDesPeintu
 const arrondi = (valeur: number): number => Math.round(valeur * 10000) / 10000;
 
 function signatureDeLaPeinture(paint: PeintureLue, alias: VariableAlias | null): string {
-  if (alias) return `lie:${alias.id}`;
+  if (alias) return `lie:${alias.id}@${arrondi(paint.opacity ?? 1)}`;
   if (paint.type !== 'SOLID' || !paint.color) return `type:${paint.type}`;
   const { r, g, b } = paint.color;
   return `libre:${arrondi(r)},${arrondi(g)},${arrondi(b)}@${arrondi(paint.opacity ?? 1)}`;
