@@ -28,4 +28,5 @@ export * from './signes.js';
 export * from './layers.js';
 export * from './questions.js';
 export * from './composition.js';
+export * from './mentions.js';
 export type { ReleveDeComposant, CatalogueDeReference, Constat } from '../controles/index.js';
