@@ -52,10 +52,10 @@ Le nom d'une propriété précède une valeur quand cette valeur existe dans deu
   - Objectif : `ignores/`, `questions/`, `preparation/creation.ts`, `table.ts` et leurs textes passent à `creerMention`. Les phrases écrivent « variante ».
   - Fin : `npm run test:paquet -- architect`, `npm run typecheck`.
 
-## Étape 5. Exporter et Palettes
+## Étape 5. Exporter, et un constat de Palettes
 
-- [ ] 5.1 Lot 5, mentions de l'Exporter et de Palettes. Agent : `implementeur`. Dépend de : 3.1.
-  - Objectif : `packages/plugin-exporter/src/ui/components/CarteComposant.ts` cite variantes et layers par `creerMention`. Le lot relève les mentions de Palettes (`packages/plugin-palettes/src/i18n/fr.ts`) et reprend celles qui citent une variante, un layer ou un mode.
+- [ ] 5.1 Lot 5, mentions de l'Exporter et calques étrangers de Palettes. Agent : `implementeur`. Dépend de : 3.1.
+  - Objectif : `packages/plugin-exporter/src/ui/components/CarteComposant.ts` cite variantes et layers par `creerMention`. Palettes ne cite ni variante ni layer de composant, et sa « variante » (Soft, Vivid) n'est pas celle d'un jeu. Seul `constatDesCalquesEtrangers` (`packages/plugin-palettes/src/i18n/fr.ts`) cite des calques ajoutés dans un cadre généré : il les cite par la mention de layer.
   - Fin : `npm run test:paquet -- exporter`, `npm run test:paquet -- palettes`, `npm run typecheck`.
 
 ## Étape 6. Règle tenue par les tests
