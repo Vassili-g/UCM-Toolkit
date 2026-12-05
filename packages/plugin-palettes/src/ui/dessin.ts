@@ -121,7 +121,7 @@ function construireVues(i18n: Localisation) {
 
   /** La confirmation qui nomme les calques étrangers de chaque cadre, et ses deux gestes (D-H). */
   function confirmationDesEtrangers(
-    cadres: readonly { readonly palette: string; readonly calques: readonly { readonly nom: string }[] }[],
+    cadres: readonly { readonly palette: string; readonly calques: readonly { readonly nom: string; readonly type: string }[] }[],
     noms: { readonly [id: string]: string },
     gestes: GestesDuResultat,
   ): HTMLDivElement {
@@ -134,7 +134,7 @@ function construireVues(i18n: Localisation) {
       createButton({ label: TEXTES_DU_DESSIN.annuler, variant: 'secondary', onClick: () => gestes.renoncer() }),
     );
     bloc.append(
-      ...cadres.map(({ palette, calques }) => blocDeConstat(constatDesCalquesEtrangers(noms[palette] ?? palette, calques.map(({ nom }) => nom)), 'alerte')),
+      ...cadres.map(({ palette, calques }) => blocDeConstat(constatDesCalquesEtrangers(noms[palette] ?? palette, calques.map(({ nom, type }) => ({ nom, type }))), 'alerte')),
       lignes,
     );
     return bloc;

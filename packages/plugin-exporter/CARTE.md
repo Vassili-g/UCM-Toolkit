@@ -34,7 +34,8 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 - fenetre.ts : bornes et clé de la fenêtre ; le socle la lit et la range
 - connexion.ts : ce que vaut la connexion au dépôt, et le geste qu'elle demande
 - prevol.ts : ce que l'analyse conclut avant d'écrire, et l'action qu'elle propose
-- cible.ts : ce sur quoi l'export porte, et pourquoi il ne porte pas
+- cible.ts : ce sur quoi l'export porte, et pourquoi il ne porte pas ; cite variantes et layers par les mentions du kit
+- selection.ts : ce que la carte cite de la sélection : jeu et variants, variante choisie, composants qui portent un layer
 - depot.ts : où écrire, immobilité, collision et corps de la demande
 - messages.ts : les deux sens de la frontière sandbox ↔ UI
 - ui/ : interface du plugin

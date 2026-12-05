@@ -37,7 +37,7 @@ Le nom d'une propriété précède une valeur quand cette valeur existe dans deu
 
 ## Étape 3. Socle
 
-- [ ] 3.1 Lot 2, rendu unique des mentions. Agent : `implementeur-exigeant`. Dépend de : 2.1.
+- [x] 3.1 Lot 2, rendu unique des mentions. (caf52f63) Agent : `implementeur-exigeant`. Dépend de : 2.1.
   - Objectif : `packages/plugin-socle/src/ui/Mention.ts` exporte `creerMention(mention)`, qui dessine les segments, les signes du kit, le survol et la liste dépliable de la maquette v3. `packages/plugin-socle/src/ui/langage.css` reçoit les classes `.mention-*` et la teinte de la pièce. La galerie de chaque plugin qui affiche des cartes reçoit un état par sorte et par rôle, panneau étroit compris.
   - Tests : la structure DOM de chaque sorte, le préfixe d'`Etiquette`, le dépliage et `aria-expanded`, et la coupure entre deux segments.
   - Fin : `npm run test:paquet -- socle`, `npm run typecheck`.

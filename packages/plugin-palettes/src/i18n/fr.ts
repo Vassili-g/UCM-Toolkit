@@ -1152,11 +1152,18 @@ export const TEXTES_DU_BILAN_DES_PALETTES = {
     `${NOM_DU_MODE[mode]} · ${LIBELLE_DE_LA_VARIABLE[variable]}, ${contrasteEcrit(contraste)}`,
   procheDe: (nom: string) => (/^[aeiouyh]/i.test(nom.normalize('NFD')) ? `trop proche d’${nom}` : `trop proche de ${nom}`),
 } as const;
+/** Un calque que le message cite : son nom et son type Figma. */
+export interface CalqueCite {
+  readonly nom: string;
+  readonly type: string;
+}
 /** Un message en trois parties. */
 export interface Constat {
   readonly ou: string;
   readonly quoi: string;
   readonly geste: string;
+  /** Les calques que le message cite : l'interface les dessine par la mention de layer du socle, sans porteur. */
+  readonly calques?: readonly CalqueCite[];
 }
 
 /** Un nombre écrit à la française : virgule décimale. */
@@ -1539,14 +1546,15 @@ export function dessinSurUneAutreRecette(): Constat {
 
 const citer = (noms: readonly string[]): string => noms.map((nom) => `« ${nom} »`).join(', ');
 
-/** Les calques qu'une mise à jour retirerait, à confirmer avant la génération ([PLA-03], D-H). */
-export function constatDesCalquesEtrangers(nom: string, calques: readonly string[]): Constat {
+/** Les calques qu'une mise à jour retirerait, à confirmer avant la génération ([PLA-03], D-H). Le message les cite par `calques`, dessinés en mentions de layer. */
+export function constatDesCalquesEtrangers(nom: string, calques: readonly { readonly nom: string; readonly type: string }[]): Constat {
   const seul = calques.length === 1;
   return {
     ou: `Contenu ajouté dans le cadre de « ${nom} »`,
     quoi: seul
-      ? `La mise à jour supprimera le calque ${citer(calques)} que vous avez ajouté dans ce cadre.`
-      : `La mise à jour supprimera les ${calques.length} calques que vous avez ajoutés dans ce cadre : ${citer(calques)}.`,
+      ? 'La mise à jour supprimera le calque que vous avez ajouté dans ce cadre :'
+      : `La mise à jour supprimera les ${calques.length} calques que vous avez ajoutés dans ce cadre :`,
+    calques,
     geste: seul
       ? 'Sortez ce calque du cadre pour le garder, ou confirmez sa suppression.'
       : 'Sortez ces calques du cadre pour les garder, ou confirmez leur suppression.',

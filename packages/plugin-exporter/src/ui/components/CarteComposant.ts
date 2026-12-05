@@ -7,6 +7,7 @@ import { MAITRES_DU_KIT_DE_REGLES } from '@ucm-kit/core/referentiel';
 import { createButton } from 'ucm-plugin-socle/src/ui/Button';
 import type { CarteCommandeUi, OptionsCarteConcrete } from './CarteCommande';
 import { createCarteCommande } from './CarteCommande';
+import { ecrireLaCible, ecrireLesMorceaux } from './citations';
 
 /** Le message de cible, dépouillé de son enveloppe. */
 type MessageCible = Extract<PluginMessage, { type: 'cible' }>;
@@ -35,7 +36,7 @@ const LIEN_DU_KIT = 'https://www.figma.com/community/file/1684536749543631522';
 
 function memeCible(avant: Cible | null, apres: Cible | null): boolean {
   if (!avant || !apres) return avant === apres;
-  return avant.nom === apres.nom && avant.genre === apres.genre && avant.variants === apres.variants;
+  return avant.nom === apres.nom && avant.genre === apres.genre && JSON.stringify(avant.mention) === JSON.stringify(apres.mention);
 }
 
 /** Réinitialise tout résultat dès que l'identité de la sélection change. */
@@ -105,6 +106,9 @@ export function createCarteComposant({
   const detail = document.createElement('div');
   detail.className = 'cible-detail';
 
+  /** La liste des variantes que la mention du nom déplie : un frère du nom, posé seulement quand la mention en a une. */
+  let listeDesVariantes: HTMLElement | null = null;
+
   const avertissement = document.createElement('p');
   avertissement.className = 'cible-avertissement';
   avertissement.hidden = true;
@@ -146,8 +150,20 @@ export function createCarteComposant({
       cibleAffichee = cible;
 
       carte.element.dataset.state = cible ? 'prete' : 'vide';
-      nom.textContent = cible ? cible.nom : 'Aucun composant sélectionné';
-      detail.textContent = cible ? message.detail ?? '' : raison ?? '';
+      if (cible) {
+        // Le second message d'une même sélection ne redessine pas la mention : une liste dépliée reste dépliée.
+        if (change || !nom.firstChild) {
+          listeDesVariantes?.remove();
+          listeDesVariantes = ecrireLaCible(nom, cible.mention);
+          if (listeDesVariantes) nom.after(listeDesVariantes);
+        }
+        detail.textContent = message.detail ?? '';
+      } else {
+        listeDesVariantes?.remove();
+        listeDesVariantes = null;
+        nom.textContent = 'Aucun composant sélectionné';
+        ecrireLesMorceaux(detail, raison ?? []);
+      }
       avertissement.textContent = texte ?? '';
       avertissement.hidden = !texte;
       carte.analyser.hidden = !cible;

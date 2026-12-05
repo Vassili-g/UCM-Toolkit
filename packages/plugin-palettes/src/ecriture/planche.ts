@@ -52,6 +52,8 @@ export type FigmaDuDessin = Pick<PluginAPI, 'root' | 'createPage' | 'createFrame
 export interface CalqueEtranger {
   readonly id: string;
   readonly nom: string;
+  /** Le type du calque dans Figma : la mention du constat en tire son signe. */
+  readonly type: string;
 }
 
 /** Une couleur relue sur une pastille posée, en hexa sRGB, que l'interface compare à son aperçu. */
@@ -190,7 +192,7 @@ export function calquesEtrangers(cadre: FrameNode): CalqueEtranger[] {
   const trouves: CalqueEtranger[] = [];
   const parcourir = (parent: ChildrenMixin): void => {
     for (const enfant of parent.children) {
-      if (enfant.getSharedPluginData(ESPACE_PARTAGE, CLE_DU_MARQUEUR) !== '1') trouves.push({ id: enfant.id, nom: enfant.name });
+      if (enfant.getSharedPluginData(ESPACE_PARTAGE, CLE_DU_MARQUEUR) !== '1') trouves.push({ id: enfant.id, nom: enfant.name, type: enfant.type });
       else if ('children' in enfant) parcourir(enfant);
     }
   };

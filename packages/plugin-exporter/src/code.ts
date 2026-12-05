@@ -71,6 +71,7 @@ import {
   TOKENS_DESACTIVES,
 } from './connexion';
 import { etatDeCible, detailDeCible } from './cible';
+import { lireLaSelection } from './selection';
 import type { CauseConnexion, CauseDeRepli, PrecisionConnexion } from './connexion';
 
 import { TAILLE_PAR_DEFAUT, creerRedimensionnement, lireTaille } from './fenetre';
@@ -426,13 +427,9 @@ function offreSelonLeDocument(offre: Offre | null): Offre | null {
 async function reportSelectionState(): Promise<void> {
   const token = (selectionToken += 1);
   const selection = figma.currentPage.selection;
-  const etat = etatDeCible(
-    selection.map((layer) => ({
-      type: layer.type,
-      name: layer.name,
-      variants: layer.type === 'COMPONENT_SET' ? layer.children.length : undefined,
-    })),
-  );
+  const lue = await lireLaSelection(selection);
+  if (token !== selectionToken) return;
+  const etat = etatDeCible(lue);
 
   const selectionId = selection.map((node) => node.id).join(',');
   versUi({

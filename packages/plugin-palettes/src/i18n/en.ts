@@ -9,6 +9,7 @@
  */
 import { MINIMUMS_ADMIS, SEUIL_TEXTE_AAA, SEUILS_PAR_USAGE, TYPES_D_ALERTE, glypheDuSigne, libellesDesVariables, MODES as MODES_DU_REFERENTIEL, type VariableLibellee } from '@ucm-kit/core/referentiel';
 import type { ChampDePalette } from '../importation';
+import type { Constat } from './fr';
 import type { IssueDeLaPage } from '../ecriture/planche';
 import type { EtatDuCadre } from '../planche/fraicheur';
 import {
@@ -1149,12 +1150,8 @@ export const TEXTES_DU_BILAN_DES_PALETTES = {
     `${NOM_DU_MODE[mode]} · ${LIBELLE_DE_LA_VARIABLE[variable]}, ${contrasteEcrit(contraste)}`,
   procheDe: (nom: string) => `too close to ${nom}`,
 } as const;
-/** Un message en trois parties. */
-export interface Constat {
-  readonly ou: string;
-  readonly quoi: string;
-  readonly geste: string;
-}
+/** Un message en trois parties : la forme est celle du catalogue français, une seule définition pour les deux langues. */
+export type { Constat };
 
 /** Un nombre écrit à la française : virgule décimale. */
 function nombre(valeur: string | number | undefined): string {
@@ -1540,14 +1537,15 @@ export function dessinSurUneAutreRecette(): Constat {
 
 const citer = (noms: readonly string[]): string => noms.map((nom) => `“${nom}”`).join(', ');
 
-/** Les calques qu'une mise à jour retirerait, à confirmer avant la génération ([PLA-03], D-H). */
-export function constatDesCalquesEtrangers(nom: string, calques: readonly string[]): Constat {
+/** Les calques qu'une mise à jour retirerait, à confirmer avant la génération ([PLA-03], D-H). Le message les cite par `calques`, dessinés en mentions de layer. */
+export function constatDesCalquesEtrangers(nom: string, calques: readonly { readonly nom: string; readonly type: string }[]): Constat {
   const seul = calques.length === 1;
   return {
     ou: `Content added to the frame for “${nom}”`,
     quoi: seul
-      ? `Updating will delete the layer ${citer(calques)} that you added to this frame.`
-      : `Updating will delete the ${calques.length} layers you added to this frame: ${citer(calques)}.`,
+      ? 'Updating will delete the layer that you added to this frame:'
+      : `Updating will delete the ${calques.length} layers you added to this frame:`,
+    calques,
     geste: seul
       ? "Move this layer out of the frame to keep it, or confirm its deletion."
       : "Move these layers out of the frame to keep them, or confirm their deletion.",

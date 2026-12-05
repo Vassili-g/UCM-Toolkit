@@ -580,6 +580,13 @@
   overflow-wrap: anywhere;
 }
 
+/* Les mentions de layer d'un constat se rangent en ligne et passent à la ligne entre deux mentions. */
+.constat-calques {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
 /* Le geste garde la couleur de lecture ; son rang vient de sa position, la dernière. */
 .constat-geste {
   color: inherit;

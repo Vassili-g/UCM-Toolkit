@@ -1944,15 +1944,6 @@
     "raison": "Les catalogues anglais et franÃ§ais gardent leurs clÃ©s et leurs phrases dans deux langues autonomes."
   },
   {
-    "empreinte": "aaca4a79b94c",
-    "fichiers": [
-      "packages/plugin-palettes/src/i18n/en.ts",
-      "packages/plugin-palettes/src/i18n/fr.ts"
-    ],
-    "lignes": 6,
-    "raison": "Les catalogues anglais et franÃ§ais gardent leurs clÃ©s et leurs phrases dans deux langues autonomes."
-  },
-  {
     "empreinte": "b087999f415b",
     "fichiers": [
       "packages/plugin-palettes/src/i18n/en.ts",

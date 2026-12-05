@@ -7,7 +7,8 @@
 import type { Severite } from 'ucm-couleur';
 
 import type { CibleDAction } from '../presentation';
-import { memoriserVues, type Localisation, type Texte } from './localisation';
+import { lireTexte, memoriserVues, type Localisation, type Texte } from './localisation';
+import { mentionsDesCalques } from './mentionsDesCalques';
 import { type ConstatIllustre } from './textes';
 
 /** Ce qu'un bloc peut offrir en plus de ses trois parties. */
@@ -50,6 +51,9 @@ function construireVues(i18n: Localisation) {
     const quoi = paragraphe(constat.quoi);
     quoi.className = 'constat-quoi';
     bloc.append(ou, quoi);
+    if (constat.calques && constat.calques.length > 0) {
+      bloc.append(mentionsDesCalques(constat.calques.map((cite) => ({ nom: lireTexte(cite.nom), type: lireTexte(cite.type) }))));
+    }
     if (constat.mesures && constat.mesures.length > 0) {
       const liste = document.createElement('ul');
       liste.className = 'constat-mesures';

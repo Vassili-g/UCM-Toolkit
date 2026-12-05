@@ -15,46 +15,10 @@ import {
 import type { LayerLu, ReleveDeComposant } from '@ucm-kit/core/controles';
 import { creerListeDeMention, creerMention } from '../src/ui/Mention';
 
-/** Un nœud réduit : de quoi lire les classes, les attributs, les enfants et le texte, et rejouer un clic, sans navigateur. */
-class Noeud {
-  classes = new Set<string>();
-  enfants: Noeud[] = [];
-  attributs = new Map<string, string>();
-  ecouteurs = new Map<string, (() => void)[]>();
-  texte = '';
-  hidden = false;
-  id = '';
-  type = '';
-  parent: Noeud | null = null;
-  readonly classList = {
-    add: (...noms: string[]) => noms.forEach((nom) => this.classes.add(nom)),
-    contains: (nom: string) => this.classes.has(nom),
-  };
-  constructor(readonly balise: string) {}
-  get className(): string { return [...this.classes].join(' '); }
-  set className(valeur: string) { this.classes = new Set(valeur.split(/\s+/).filter(Boolean)); }
-  get textContent(): string { return this.texte + this.enfants.map((enfant) => enfant.textContent).join(''); }
-  set textContent(valeur: string) { this.texte = valeur; this.enfants = []; }
-  append(...noeuds: Noeud[]): void { for (const noeud of noeuds) { noeud.parent = this; this.enfants.push(noeud); } }
-  appendChild(noeud: Noeud): Noeud { this.append(noeud); return noeud; }
-  remove(): void { if (this.parent) this.parent.enfants = this.parent.enfants.filter((enfant) => enfant !== this); }
-  setAttribute(nom: string, valeur: string): void { this.attributs.set(nom, valeur); }
-  getAttribute(nom: string): string | null { return this.attributs.get(nom) ?? null; }
-  addEventListener(type: string, ecouteur: () => void): void { this.ecouteurs.set(type, [...(this.ecouteurs.get(type) ?? []), ecouteur]); }
-  click(): void { for (const ecouteur of this.ecouteurs.get('click') ?? []) ecouteur(); }
-}
-
-Object.defineProperty(globalThis, 'document', {
-  configurable: true,
-  value: { createElement: (balise: string) => new Noeud(balise), createElementNS: (_espace: string, balise: string) => new Noeud(balise),
-    createTextNode: (texte: string) => Object.assign(new Noeud('#texte'), { texte }),
-  },
-});
+import { avecClasse, descendants, Noeud } from './aides/noeudsDeMention';
 
 const noeud = (element: unknown): Noeud => element as Noeud;
 const classesDe = (element: unknown): string[] => [...noeud(element).classes].sort();
-const descendants = (racine: Noeud): Noeud[] => racine.enfants.flatMap((enfant) => [enfant, ...descendants(enfant)]);
-const avecClasse = (racine: Noeud, classe: string): Noeud[] => descendants(racine).filter((enfant) => enfant.classes.has(classe));
 /** Les segments d'une mention : les `mention-seg` de ses enfants directs. */
 const segmentsDe = (racine: Noeud): Noeud[] => racine.enfants.filter((enfant) => enfant.classes.has('mention-seg'));
 const balises = (racine: Noeud): string[] => racine.enfants.map((enfant) => (enfant.classes.has('mention-seg') ? 'seg' : enfant.balise));
