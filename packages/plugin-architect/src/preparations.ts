@@ -39,6 +39,8 @@ export interface LayerPrepare {
   readonly variant: string;
   readonly champ: string;
   readonly indice?: number;
+  /** La clé de la variable que le layer lie déjà hors du composant (C80, C86) : la liaison au nouveau token la remplace. */
+  readonly liee?: string;
 }
 
 export interface VariablePreparee {
@@ -103,7 +105,8 @@ function lireLesLayers(brut: unknown, champ: string): LayerPrepare[] | string {
     const layer: unknown = brut[rang];
     if (!estObjet(layer) || !estTexte(layer.id) || !estTexte(layer.variant) || !estTexte(layer.champ)) return `${champ}[${rang}]`;
     if (layer.indice !== undefined && !(Number.isInteger(layer.indice) && (layer.indice as number) >= 0)) return `${champ}[${rang}].indice`;
-    layers.push({ id: layer.id, variant: layer.variant, champ: layer.champ, ...(layer.indice === undefined ? {} : { indice: layer.indice as number }) });
+    if (layer.liee !== undefined && !estTexte(layer.liee)) return `${champ}[${rang}].liee`;
+    layers.push({ id: layer.id, variant: layer.variant, champ: layer.champ, ...(layer.indice === undefined ? {} : { indice: layer.indice as number }), ...(layer.liee === undefined ? {} : { liee: layer.liee as string }) });
   }
   return layers;
 }
@@ -184,7 +187,7 @@ export function preparationDuPlan(
     nom: variable.nom,
     type: variable.type,
     cibles: Object.fromEntries(modes.map((mode) => [mode, variable.vise!.nom])),
-    layers: variable.concerne.map((lieu) => ({ id: lieu.layer, variant: lieu.variant, champ: lieu.champ, ...(lieu.indice === undefined ? {} : { indice: lieu.indice }) })),
+    layers: variable.concerne.map((lieu) => ({ id: lieu.layer, variant: lieu.variant, champ: lieu.champ, ...(lieu.indice === undefined ? {} : { indice: lieu.indice }), ...(lieu.liee === undefined ? {} : { liee: lieu.liee }) })),
   }));
   return { id: contexte.id, source: contexte.source, creeLe: contexte.creeLe, variables, regles: [] };
 }
@@ -298,7 +301,15 @@ export function liaisonsDeLaPreparation(preparation: PreparationRangee, releve: 
       const layer = variant?.layers.find((candidat) => candidat.id === lieu.id);
       if (!variant || !layer) { ecartees += 1; continue; }
       const cibles: Correction['cible'][] = [];
-      if (lieu.champ === 'fills' || lieu.champ === 'strokes') {
+      let avant: string | null = null;
+      if (lieu.liee !== undefined) {
+        // Une taille que le layer lie déjà hors du composant (C80, C86) : la liaison au token préparé remplace celle-là. Déjà remplacée, elle n'est plus proposée.
+        const liaison = layer.liaisons.find((candidate) => !candidate.plage && candidate.champ === lieu.champ && candidate.variable.cle === lieu.liee);
+        if (liaison) {
+          cibles.push({ layer: liaison.surcharge?.id ?? layer.id, champ: lieu.champ, variable: liaison.variable.cle });
+          avant = liaison.variable.nom;
+        }
+      } else if (lieu.champ === 'fills' || lieu.champ === 'strokes') {
         const aLier = (peinture: { champ: string; indice: number; type: string; visible: boolean }): boolean =>
           peinture.champ === lieu.champ && peinture.visible && peinture.type === 'SOLID' && (lieu.indice === undefined || peinture.indice === lieu.indice);
         if (layer.type === 'TEXT' && lieu.champ === 'fills') {
@@ -327,8 +338,8 @@ export function liaisonsDeLaPreparation(preparation: PreparationRangee, releve: 
         }
         const suite = `${cible.champ}${cible.indice === undefined ? '' : `:${cible.indice}`}${cible.plage ? `:${cible.plage.debut}-${cible.plage.fin}` : ''}`;
         corrections.push({
-          id: `preparation:${preparation.id}:${layer.id}:${suite}`, sorte: 'liaison', cible, avant: null, apres: { cle, nom: variable.nom },
-          aRelire: { axes: variant.valeurs, regle: REGLE_DE_LIAISON, avant: null },
+          id: `preparation:${preparation.id}:${layer.id}:${suite}`, sorte: 'liaison', cible, avant, apres: { cle, nom: variable.nom },
+          aRelire: { axes: variant.valeurs, regle: REGLE_DE_LIAISON, avant },
         });
       }
     }

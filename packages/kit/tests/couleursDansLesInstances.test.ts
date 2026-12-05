@@ -5,7 +5,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  constatsDesCouleursDInstance, etatDeLaPeintureDInstance, peintureDInstanceChangee,
+  constatsDesCouleursDInstance, etatDeLaPeintureDInstance, peintureDInstanceChangee, sansLeContrasteDesIconesCorrigees,
+  type Constat,
   type LayerLu, type LiaisonLue, type PeintureDInstance, type PeintureLue, type ReleveDeComposant, type VariantLu,
 } from '../src/controles/index.js';
 
@@ -226,4 +227,19 @@ test('P38 2.1 : le même tracé lié au token d’un autre composant reste un C8
   const constats = constatsDesCouleursDInstance(releveDe('BaliseAction', { hote: [icone([emplacement])] }), 'components');
   assert.deepEqual(constats.map(({ code }) => code), ['C88']);
   assert.equal(constats[0].faits.origine, 'autre-composant');
+});
+
+const c49Icone = (layers: string[]): Constat => ({ id: 'C49:Vector:icone', code: 'C49', type: 'corriger', famille: 'contraste', variants: ['v0'], layers, faits: { usage: 'icone', calque: 'Vector' } });
+const c92 = (surcharge: string, avecCorrection: boolean): Constat => ({
+  id: `C92:${surcharge}`, code: 'C92', type: 'corriger', famille: 'liaisons', variants: ['v0'], layers: ['icone'], faits: { surcharge },
+  ...(avecCorrection ? { correction: { regle: 'r', ecritures: [] } as unknown as Constat['correction'] } : {}),
+});
+
+test('R-3 : le C49 d’une icône dont chaque layer porte un C92 corrigeable se retire, les autres restent', () => {
+  const texte: Constat = { ...c49Icone(['a']), id: 'C49:Label:texte', faits: { usage: 'texte', calque: 'Label' } };
+  const sans = (constats: Constat[]) => sansLeContrasteDesIconesCorrigees(constats).map((constat) => constat.id);
+  assert.deepEqual(sans([c49Icone(['a', 'b']), c92('a', true), c92('b', true), texte]), ['C92:a', 'C92:b', 'C49:Label:texte'], 'tous les layers sont corrigés');
+  assert.deepEqual(sans([c49Icone(['a', 'b']), c92('a', true), c92('b', false)]), ['C49:Vector:icone', 'C92:a', 'C92:b'], 'un C92 sans correction ne couvre rien');
+  assert.deepEqual(sans([c49Icone(['a', 'b']), c92('a', true)]), ['C49:Vector:icone', 'C92:a'], 'un layer non couvert garde le constat entier : son rapport est le pire du groupe');
+  assert.deepEqual(sans([c49Icone(['a']), texte]), ['C49:Vector:icone', 'C49:Label:texte'], 'sans C92, rien ne change');
 });

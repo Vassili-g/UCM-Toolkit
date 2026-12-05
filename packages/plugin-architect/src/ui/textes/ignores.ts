@@ -56,7 +56,8 @@ const GARANTIE_PAR_FOND: Readonly<Record<string, string>> = { page: 'sur la page
 const PROPRIETES_DE_FIGMA: Readonly<Record<string, string>> = {
   fills: 'fill', strokes: 'stroke', paddingLeft: 'padding left', paddingRight: 'padding right', paddingTop: 'padding top',
   paddingBottom: 'padding bottom', itemSpacing: 'gap', counterAxisSpacing: 'gap', cornerRadius: 'radius', topLeftRadius: 'top left radius',
-  topRightRadius: 'top right radius', bottomLeftRadius: 'bottom left radius', bottomRightRadius: 'bottom right radius', strokeWeight: 'stroke weight', width: 'width',
+  topRightRadius: 'top right radius', bottomLeftRadius: 'bottom left radius', bottomRightRadius: 'bottom right radius', strokeWeight: 'stroke weight', strokeTopWeight: 'stroke weight', strokeRightWeight: 'stroke weight',
+  strokeBottomWeight: 'stroke weight', strokeLeftWeight: 'stroke weight', width: 'width',
   height: 'height', minWidth: 'min width', maxWidth: 'max width', minHeight: 'min height', maxHeight: 'max height',
   fontSize: 'font size', fontWeight: 'font weight', fontFamily: 'font family', lineHeight: 'line height', letterSpacing: 'letter spacing',
 };
@@ -278,13 +279,14 @@ export const TEXTES_IGNORES = {
     tailleSansVariableStatut: 'Créez un token du composant qui vaut cette valeur, puis liez-le',
     tailleSansVariableIllisible: (propriete: string, layer: string, valeur: number): string => `Le ${propriete} du layer ${nomDeLayer(layer)} vaut ${valeur} px, sans variable. Les tokens du composant n’ont pas pu être lus.`,
     tailleSansVariableIllisibleStatut: 'Vérifiez la library de tokens dans la Configuration',
-    // C80 : une couleur ou une taille liée à une variable qui n'est pas un token du composant.
-    liaisonHorsDuComposant: (propriete: string, layer: string, token: string, couche: string): string =>
-      `Le ${propriete} du layer ${nomDeLayer(layer)} est lié à \`${token}\`, un token de ${couche}.`,
-    // C80 groupé : la carte réunit les quatre coins d'un radius, ou les quatre côtés d'un stroke weight.
-    liaisonHorsDuComposantFamille: (famille: string, layer: string, token: string, couche: string): string =>
-      `Le ${famille === 'epaisseur' ? 'stroke weight de chaque côté' : 'radius de chaque coin'} du layer ${nomDeLayer(layer)} est lié à \`${token}\`, un token de ${couche}.`,
+    // C80 : une couleur ou une taille liée à une variable qui n'est pas un token du composant. Provisoire : à relire par le mainteneur.
+    liaisonHorsDuComposant: (propriete: string, layer: string, token: string, couche: string, composant: string): string =>
+      `Le ${propriete} du layer ${nomDeLayer(layer)} est lié à \`${token}\`, un token de ${couche}. ${composant} ne doit se lier qu’à ses propres tokens.`,
+    // C80 groupé : la carte réunit les quatre coins d'un radius, ou les quatre côtés d'un stroke weight, que le designer lit comme une seule propriété.
+    liaisonHorsDuComposantFamille: (famille: string, layer: string, token: string, couche: string, composant: string): string =>
+      `Le ${famille === 'epaisseur' ? 'stroke weight' : 'radius de chaque coin'} du layer ${nomDeLayer(layer)} est lié à \`${token}\`, un token de ${couche}. ${composant} ne doit se lier qu’à ses propres tokens.`,
     liaisonHorsDuComposantStatut: 'Liez-le à un token du composant',
+    liaisonHorsDuComposantSansTokenStatut: (composant: string, propriete: string): string => `Créez un token ${composant} pour ce ${propriete}, puis liez-le`,
     // C87 : une couleur du maître d'une pièce que les occurrences ne remplacent pas. La phrase dit le fait, le statut le geste.
     couleurDePiece: (piece: string, hote: string, variante: string, champ: string, layer: string, origine: string, token: string): string => {
       const quoi = `le ${CHAMPS_DE_COULEUR_D_INSTANCE[champ] ?? champ}`;

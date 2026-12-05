@@ -13,6 +13,9 @@ export const TEXTES_LIBRARIES = {
           : 'Le plugin n’a trouvé aucun remplacement de même nom et de même type.';
       return `\`${variable}\` vient d’une library qui n’est plus activée. ${cause} Reliez ce layer à la bonne variable dans Figma.`;
     },
+    /** Le remplaçant de même nom est un token d'une autre collection que `components` : le composant ne s'y lie pas. Provisoire : à relire par le mainteneur. */
+    remplacantHorsDuComposant: (variable: string, remplacant: string, couche: string, composant: string): string =>
+      `\`${variable}\` vient d’une library qui n’est plus activée. Son remplaçant, \`${remplacant}\`, est un token de ${couche}. ${composant} ne doit se lier qu’à ses propres tokens.`,
     /** La carte sans correction. Sans nom de library active (aucune, ou plusieurs), la deuxième phrase vaut pour toutes. */
     sansCorrection: (variable: string, library: string | null): string =>
       `\`${variable}\` vient d’une library qui n’est plus activée.${library === null ? ' Aucune library activée ne porte une variable de ce nom.' : ` Aucune variable de ${library} ne porte ce nom.`} Reliez ce layer à la bonne variable dans Figma.`,

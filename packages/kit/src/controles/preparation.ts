@@ -8,10 +8,12 @@ import { REGISTRE_PALETTES_COMPOSANT, type Collection } from '../referentiel/arc
 import { citeParUneRegleDIcone, nomParDefautDeFigma, type NomsDesIcones } from '../referentiel/layers.js';
 import { formeReconnue, termeReconnu } from '../referentiel/reconnaissance.js';
 import { MODES, PROFILS, REGISTRE_ETATS, REGISTRE_ROLES, REGISTRE_STATUTS, REGISTRE_TAILLES } from '../referentiel/vocabulaire.js';
-import { cheminComplet, cheminDansLaCollection, variableParCheminComplet, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
-import { classerLesCandidats, indexDeLongueurs } from './candidatsDeLongueur.js';
+import { cheminComplet, cheminDansLaCollection, collectionParCle, variableDuCatalogue, variableParCheminComplet, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
+import { candidatDeLongueur, classerLesCandidats, EGALITE_EN_PIXELS, indexDeLongueurs } from './candidatsDeLongueur.js';
+import { controlerLesLibrariesAnciennes, longueurDuLayer } from './ancienneLibrary.js';
+import { liaisonHorsDuComposant } from './couche.js';
 import type { Correction, Question } from './constat.js';
-import { axesDuReleve, rolesDesProprietes, type AxeDuComposant, type ProprieteDAxe } from './nommage.js';
+import { axesDuReleve, estUnePieceInterne, rolesDesProprietes, type AxeDuComposant, type ProprieteDAxe } from './nommage.js';
 import { validerUnNomDeCalque, type RefusDeNom } from './nommageDesCalques.js';
 import { liaisonsPropres, type LayerLu, type PeintureLue, type ReleveDeComposant, type VariantLu } from './releve.js';
 
@@ -27,7 +29,11 @@ export interface ViseDePreparation {
   valeur?: number;
 }
 
-export interface LieuDePreparation { variant: string; layer: string; champ: string; indice?: number }
+export interface LieuDePreparation {
+  variant: string; layer: string; champ: string; indice?: number;
+  /** La clé de la variable que le layer lie déjà (C80, C86) : la liaison au nouveau token la remplace. Absente pour une valeur en dur. */
+  liee?: string;
+}
 
 export interface VariableAPreparer {
   /** Le chemin complet, `components/composant/famille/…` : Figma écrit la variable sans `components/`. Provisoire tant que `attend` cite une question de nom. */
@@ -224,7 +230,15 @@ export function preparerLesTokens(
   // Relevé des couleurs en dur, par layer.
   interface Trouvaille { variant: VariantLu; layer: LayerLu; peinture: PeintureLue; role: Role; unite: string; attend: string[] }
   const trouvailles: Trouvaille[] = [];
-  const tailles: { variant: VariantLu; layer: LayerLu; champ: string; valeur: number; attend: string[] }[] = [];
+  /** `cible` : la variable que le token de `components` aliase quand le layer lie déjà une variable hors du composant ; `liee` : la clé de cette liaison. */
+  const tailles: { variant: VariantLu; layer: LayerLu; champ: string; valeur: number; attend: string[]; cible?: VariableDuCatalogue; liee?: string }[] = [];
+  const CHAMPS_DE_TAILLE_LIES = ['paddingLeft', 'paddingRight', 'paddingTop', 'paddingBottom', 'itemSpacing', 'cornerRadius', 'strokeWeight', 'strokeTopWeight', 'strokeRightWeight', 'strokeBottomWeight', 'strokeLeftWeight'];
+  const pieceSeule = estUnePieceInterne(releve);
+  // C86 dont le remplaçant de même nom est hors de `components` : le token du composant aliase ce remplaçant, et remplace la variable de l'ancienne library.
+  const remplacants = new Map<string, string>();
+  for (const constat of pieceSeule ? [] : controlerLesLibrariesAnciennes(releve, catalogue)) {
+    if (typeof constat.faits.cleCible === 'string' && typeof constat.faits.cleVariable === 'string') remplacants.set(`${constat.variants[0]}\u0000${constat.layers[0]}\u0000${constat.faits.champ}\u0000${constat.faits.cleVariable}`, constat.faits.cleCible);
+  }
 
   for (const variant of releve.variants) {
     const parId = new Map(variant.layers.map((layer) => [layer.id, layer]));
@@ -266,6 +280,20 @@ export function preparerLesTokens(
         if (valeur !== 0 && ['paddingLeft', 'paddingRight', 'paddingTop', 'paddingBottom', 'itemSpacing', 'cornerRadius', 'strokeWeight'].includes(champ)) {
           tailles.push({ variant, layer, champ, valeur, attend: [] });
         }
+      }
+      // Une taille liée hors de `components` (C80) ou à un ancien remplaçant qui en sort (C86) : un token du composant aliase la variable de `layout`.
+      for (const liaison of pieceSeule ? [] : layer.liaisons) {
+        if (!CHAMPS_DE_TAILLE_LIES.includes(liaison.champ) || liaison.plage) continue;
+        const hors = liaisonHorsDuComposant(releve, catalogue, layer, liaison);
+        const remplacant = remplacants.get(`${variant.id}\u0000${layer.id}\u0000${liaison.champ}\u0000${liaison.variable.cle}`);
+        const cible = hors ? (hors.sansEffet || hors.nature !== 'dimension' || hors.variable.type !== 'FLOAT' ? undefined : hors.variable)
+          : remplacant === undefined ? undefined : variableDuCatalogue(catalogue, remplacant);
+        if (!cible || cible === 'absente' || cible.type !== 'FLOAT') continue;
+        const exacte = candidatDeLongueur(catalogue, cible).exacte;
+        const rendue = hors ? exacte : longueurDuLayer(layer, liaison);
+        // Un remplaçant qui ne vaut pas ce que le layer rend changerait le rendu : aucun token n'est préparé.
+        if (exacte === undefined || rendue === undefined || rendue === 0 || Math.abs(exacte - rendue) > EGALITE_EN_PIXELS) continue;
+        tailles.push({ variant, layer, champ: liaison.champ, valeur: exacte, attend: [], cible, liee: liaison.variable.cle });
       }
       // Icône : l'instance pilotée par une propriété INSTANCE_SWAP, sinon une question.
       if (layer.instanceDe && layer.valeursEnDur.some(({ champ }) => champ === 'width') && !liaisonsPropres(layer).some(({ champ }) => champ === 'width')) {
@@ -436,19 +464,22 @@ export function preparerLesTokens(
 
   // Tailles : le champ donne la famille, la valeur donne le seul token qui la vaut.
   const COTES = { paddingLeft: ['padding', 'left', 'paddingRight', 'x'], paddingRight: ['padding', 'right', 'paddingLeft', 'x'], paddingTop: ['padding', 'top', 'paddingBottom', 'y'], paddingBottom: ['padding', 'bottom', 'paddingTop', 'y'] } as const;
-  for (const { variant, layer, champ, valeur } of tailles) {
+  for (const { variant, layer, champ, valeur, cible, liee } of tailles) {
     let propriete: string;
     let famille: Famille;
     if (champ in COTES) {
       const [base, cote, oppose, axe] = COTES[champ as keyof typeof COTES];
-      const symetrique = layer.valeursEnDur.some((autre) => autre.champ === oppose && autre.valeur === valeur);
+      const symetrique = cible
+        ? layer.liaisons.some((autre) => autre.champ === oppose && autre.variable.cle === liee)
+        : layer.valeursEnDur.some((autre) => autre.champ === oppose && autre.valeur === valeur);
       propriete = symetrique ? `${base}-${axe}` : `${base}-${cote}`;
       famille = 'sizing';
     } else if (champ === 'itemSpacing') { propriete = 'gap'; famille = 'sizing'; }
     else if (champ === 'cornerRadius') { propriete = 'radius'; famille = 'radius'; }
-    else if (champ === 'strokeWeight') { propriete = 'border-width'; famille = 'stroke'; }
+    else if (champ === 'strokeWeight' || /^stroke(Top|Right|Bottom|Left)Weight$/.test(champ)) { propriete = 'border-width'; famille = 'stroke'; }
     else { propriete = 'icon-size'; famille = 'icon'; }
-    const candidats = classerLesCandidats((indexDeLongueurs(catalogue).get(FAMILLES_DE_TAILLE[famille]) ?? []).filter((candidat) => candidat.variable.collection === layout?.cle), valeur).exacts;
+    // Une liaison à reprendre vise exactement la variable liée : l'alias n'est pas cherché par la valeur.
+    const candidats = cible ? [cible] : classerLesCandidats((indexDeLongueurs(catalogue).get(FAMILLES_DE_TAILLE[famille]) ?? []).filter((candidat) => candidat.variable.collection === layout?.cle), valeur).exacts;
     // Sans token exact, le lieu ne pose aucune question de nom : il reste en dur.
     const element = candidats.length > 0 ? elementDe(variant, layer) : { element: aNommer.has(cleDeLayer(variant, layer)) ? segmentDe(layer.nom) : undefined, attend: undefined };
     const taille = valeurDeVariant(variant, axes.taille);
@@ -457,11 +488,11 @@ export function preparerLesTokens(
       ...(taille ? [termeReconnu(REGISTRE_TAILLES, taille)?.id ?? segmentDe(taille)] : []), propriete,
     ].join('/');
     const champDuLieu = champ === 'icon-width' ? 'width' : champ;
-    const lieu = { variant: variant.id, layer: layer.id, champ: champDuLieu };
+    const lieu = { variant: variant.id, layer: layer.id, champ: champDuLieu, ...(liee === undefined ? {} : { liee }) };
     if (candidats.length === 0) { sansCible.push({ nom, champ: champDuLieu, famille: FAMILLES_DE_TAILLE[famille], valeur, lieu }); continue; }
     brouillons.push({
       nom, type: 'FLOAT', choix: candidats.map((variable) => {
-        const chemin = cheminComplet(variable.nom, layout!);
+        const chemin = cheminComplet(variable.nom, (cible ? collectionParCle(catalogue, variable.collection) : undefined) ?? layout!);
         return { nom: chemin, vise: { nom: chemin, valeur } };
       }),
       attend: element.attend ? [element.attend] : [], concerne: lieu,

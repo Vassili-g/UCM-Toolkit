@@ -1233,6 +1233,29 @@ test('E9.6 : une cible mesurée sur un fond opaque n’hérite pas des modes du 
   assert.equal(mesures[0].faits.mode, '', 'le texte sur fond opaque ne dépend d’aucun mode');
 });
 
+test('R-2 : seules les collections dont le mode varie entre les modes mesurés sont nommées', () => {
+  const unMode = [{ id: 'x', nom: 'Mode 1' }];
+  const catalogue: CatalogueDeReference = {
+    ...catalogueVide,
+    collections: [
+      { cle: 'prims', nom: 'Primitives', role: null, etat: 'lue', modes: unMode },
+      { cle: 'ck', nom: 'Theme', role: null, etat: 'lue', modes: [{ id: 'l', nom: 'Light' }, { id: 'd', nom: 'Dark' }] },
+      { cle: 'util', nom: 'Utility', role: null, etat: 'lue', modes: unMode },
+    ],
+    variables: [
+      { cle: 'w', nom: 'w', collection: 'prims', type: 'COLOR', etat: 'presente', valeurs: { x: { valeur: gris(0.8) } } },
+      { cle: 'u', nom: 'u', collection: 'util', type: 'COLOR', etat: 'presente', valeurs: { x: { alias: 'w' } } },
+      { cle: 'v', nom: 'v', collection: 'ck', type: 'COLOR', etat: 'presente', valeurs: { l: { alias: 'u' }, d: { valeur: gris(0.9) } } },
+    ],
+  };
+  const t = texte([solide('fills', gris(0.9))]);
+  t.texte!.plages[0].liaisons = [{ champ: 'fills', indice: 0, porteur: 't', variable: { id: 'v', cle: 'v', nom: 'v', collection: 'ck', distante: false } }];
+  const [c49] = parCode(cc(releve([variant('a', [racine(), t])]), 'AA', catalogue), 'C49');
+  assert.match(String(c49.faits.mode), /^Theme en (Light|Dark)$/, 'trois collections à un seul mode ne sont pas nommées');
+  const rapports = JSON.parse(String(c49.faits.rapports)) as [string, number][];
+  assert.deepEqual(rapports.map(([etiquette]) => etiquette).sort(), ['Theme en Dark', 'Theme en Light']);
+});
+
 test('E9.6 : au-delà de la borne, le constat dit le nombre de variants non mesurés', () => {
   const { cat, t } = fixtureDeModes([10, 10, 20]);
   const variants = [0, 1, 2].map((i) => variant(`v${i}`, [racine(), { ...t, id: `t${i}` }]));

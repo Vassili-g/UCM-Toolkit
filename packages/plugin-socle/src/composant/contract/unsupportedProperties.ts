@@ -35,7 +35,7 @@ import { estPlaceParSesContraintes, layoutConstraints } from './flexLayout';
 import { espacementDesLignesAutomatique } from './nodeBindings';
 import { usageDuCalque } from './textRendering';
 import { pointDe, sujet, pousserLocalise } from './localisation';
-import type { PointACorriger } from './localisation';
+import type { DestinationLue, PointACorriger } from './localisation';
 import { champDuNoeud, peinturesDuNoeud, plagesDuNoeud } from './porteeDAnalyse';
 
 /** `boundVariables` et les propriétés visuelles ne sont pas typées champ par champ. */
@@ -91,6 +91,8 @@ type ProprieteNonPortee = {
   /** La propriété de l'API Figma que le constat nomme : la forme 15.0 la publie dans `figma.property`. */
   propriete?: string;
   lectureRefusee?: true;
+  /** Les destinations que Figma rend pour les interactions de ce calque : le constat les cite dans ses faits. */
+  destinations?: readonly DestinationLue[];
 };
 
 type TexteDePerte = {
@@ -450,7 +452,7 @@ const FUSIONS_NEUTRES: ReadonlySet<unknown> = new Set(['PASS_THROUGH', 'NORMAL']
  * Fonction pure : elle ne lit que le node et ne connaît ni la matrice, ni le
  * contrat en cours. C'est ce qui la rend vérifiable sans le runtime Figma.
  */
-function proprietesNonPortees(node: SceneNode, destinationsAbsentes: ReadonlySet<string> = new Set()): ProprieteNonPortee[] {
+function proprietesNonPortees(node: SceneNode, destinations: DestinationsLues = new Map()): ProprieteNonPortee[] {
   const values = asPropertyBag(node);
   const relevees: ProprieteNonPortee[] = [];
 
@@ -606,8 +608,8 @@ function proprietesNonPortees(node: SceneNode, destinationsAbsentes: ReadonlySet
   }
 
   relevees.push(...transformationsNonPortees(node, values));
-  for (const { propriete, champ, manque, geste, lectureRefusee } of donnees3dEtTemporellesNonPortees(node, destinationsAbsentes)) {
-    relevees.push({ propriete, champ, manque, geste, ...(lectureRefusee ? { lectureRefusee } : {}) });
+  for (const { propriete, champ, manque, geste, lectureRefusee, destinations: lues } of donnees3dEtTemporellesNonPortees(node, destinations)) {
+    relevees.push({ propriete, champ, manque, geste, ...(lectureRefusee ? { lectureRefusee } : {}), ...(lues ? { destinations: lues } : {}) });
   }
   if (grillesDesContraintes(node)) {
     relevees.push({
@@ -666,29 +668,45 @@ function variantesDuJeuDe(node: SceneNode): ReadonlySet<string> | null {
  * Une entrée de `reactions` dont chaque action change seulement de variante vers une variante du même jeu (composant interactif) :
  * `stateModel` publie déjà ces états, le contrat ne perd rien. Une action vers une autre frame, une URL, un overlay, une variable
  * ou une variante d'un autre jeu, ou une entrée illisible, n'est pas neutre. Une destination que Figma ne trouve plus (variant
- * supprimé) est neutre aussi : l'interaction ne mène nulle part. `destinationsAbsentes` vient de `destinationsDisparues`, qui lit
+ * supprimé, que Figma ne trouve plus ou rend `removed`) est neutre aussi : l'interaction ne mène nulle part. `destinations` vient de `destinationsDisparues`, qui lit
  * Figma en amont pour que ce calcul reste synchrone.
  */
-function changeSeulementDeVariante(node: SceneNode, entree: unknown, destinationsAbsentes: ReadonlySet<string>): boolean {
+function changeSeulementDeVariante(node: SceneNode, entree: unknown, destinations: DestinationsLues): boolean {
   const { actions, action } = (entree ?? {}) as { actions?: unknown; action?: unknown };
   const liste = Array.isArray(actions) ? actions : action ? [action] : [];
   if (liste.length === 0) return false;
   const variantes = variantesDuJeuDe(node);
   return liste.every((a: { type?: unknown; navigation?: unknown; destinationId?: unknown } | null) =>
     a?.type === 'NODE' && a.navigation === 'CHANGE_TO' && typeof a.destinationId === 'string'
-    && ((variantes?.has(a.destinationId) ?? false) || destinationsAbsentes.has(a.destinationId)));
+    && ((variantes?.has(a.destinationId) ?? false) || estDisparue(destinations.get(a.destinationId))));
+}
+
+/** Les destinations consultées d'un calque, par identifiant. */
+export type DestinationsLues = ReadonlyMap<string, DestinationLue>;
+
+/** Une destination qui ne mène nulle part : Figma ne la trouve plus, ou la rend supprimée. */
+const estDisparue = (lue: DestinationLue | undefined): boolean => lue?.rendu === 'absente' || lue?.rendu === 'supprimee';
+
+const texteDe = (valeur: unknown): string | undefined => typeof valeur === 'string' && valeur !== '' ? valeur : undefined;
+
+function lectureDeLaDestination(id: string, noeud: unknown): DestinationLue {
+  if (noeud === null || noeud === undefined) return { id, rendu: 'absente' };
+  const { type, name, parent, removed } = noeud as { type?: unknown; name?: unknown; parent?: { name?: unknown } | null; removed?: unknown };
+  const detail = { ...(texteDe(type) ? { type: texteDe(type) } : {}), ...(texteDe(name) ? { nom: texteDe(name) } : {}), ...(texteDe(parent?.name) ? { parent: texteDe(parent?.name) } : {}) };
+  return { id, rendu: removed === true ? 'supprimee' : 'presente', ...detail };
 }
 
 /**
- * Les destinations `CHANGE_TO` des interactions de ce calque que Figma ne trouve plus dans le fichier. Seule une réponse `null` de
- * `figma.getNodeByIdAsync` compte : une destination qui existe (même hors du jeu), une lecture refusée ou une réaction illisible
- * ne rendent rien, donc la perte reste. L'appelant passe le résultat au calcul synchrone des pertes.
+ * Ce que Figma rend pour chaque destination `CHANGE_TO` des interactions de ce calque qui n'est pas une variante de son jeu. Une
+ * destination que Figma ne trouve plus (réponse `null`) ou rend `removed` ne mène nulle part : l'interaction ne perd rien. Une
+ * destination qui existe (même hors du jeu), une lecture refusée ou une réaction illisible gardent la perte, et le constat nomme ce que
+ * Figma en rend. L'appelant passe le résultat au calcul synchrone des pertes.
  */
-export async function destinationsDisparues(node: SceneNode): Promise<ReadonlySet<string>> {
-  const absentes = new Set<string>();
+export async function destinationsDisparues(node: SceneNode): Promise<DestinationsLues> {
+  const lues = new Map<string, DestinationLue>();
   let reactions: unknown;
-  try { reactions = champDuNoeud(node as SceneNode & Donnees3dDuNoeud, 'reactions'); } catch { return absentes; }
-  if (!Array.isArray(reactions)) return absentes;
+  try { reactions = champDuNoeud(node as SceneNode & Donnees3dDuNoeud, 'reactions'); } catch { return lues; }
+  if (!Array.isArray(reactions)) return lues;
   const variantes = variantesDuJeuDe(node);
   const ids = new Set<string>();
   for (const entree of reactions) {
@@ -699,9 +717,9 @@ export async function destinationsDisparues(node: SceneNode): Promise<ReadonlySe
     }
   }
   await Promise.all([...ids].map(async (id) => {
-    try { if (await figma.getNodeByIdAsync(id) === null) absentes.add(id); } catch { /* lecture refusée : la perte reste */ }
+    try { lues.set(id, lectureDeLaDestination(id, await figma.getNodeByIdAsync(id))); } catch { lues.set(id, { id, rendu: 'illisible' }); }
   }));
-  return absentes;
+  return lues;
 }
 
 /** Les propriétés dont une occurrence porte seulement l'écart à sa variante citée. */
@@ -752,10 +770,12 @@ function aUneAnimation(node: SceneNode): boolean {
 
 type DonneeNonPortee = {
   propriete: string; valeur?: unknown; champ: string; manque: string; geste: string; lectureRefusee?: true;
+  /** Pour `reactions` : ce que Figma rend de chaque destination `CHANGE_TO` consultée. */
+  destinations?: readonly DestinationLue[];
 };
 
 /** Les données omises présentes sur ce calque ; un getter refusé donne une perte de lecture, sans valeur inventée. */
-export function donnees3dEtTemporellesNonPortees(node: SceneNode, destinationsAbsentes: ReadonlySet<string> = new Set()): DonneeNonPortee[] {
+export function donnees3dEtTemporellesNonPortees(node: SceneNode, destinations: DestinationsLues = new Map()): DonneeNonPortee[] {
   return CHAMPS_3D_ET_TEMPORELS.flatMap<DonneeNonPortee>((propriete) => {
     const reglage = REGLAGES_3D_ET_TEMPORELS[propriete];
     let valeur: unknown;
@@ -771,11 +791,16 @@ export function donnees3dEtTemporellesNonPortees(node: SceneNode, destinationsAb
       : propriete === 'scene3d' ? estPresent(valeur)
       : propriete === 'animations' || propriete === 'manualKeyframeTracks' ? contientUneLiaison(valeur)
       : propriete === 'timelines' ? Array.isArray(valeur) && valeur.length > 0 && aUneAnimation(node)
-      : propriete === 'reactions' ? Array.isArray(valeur) && !valeur.every((entree) => changeSeulementDeVariante(node, entree, destinationsAbsentes))
+      : propriete === 'reactions' ? Array.isArray(valeur) && !valeur.every((entree) => changeSeulementDeVariante(node, entree, destinations))
       : propriete === 'numberOfFixedChildren' ? typeof valeur === 'number' && valeur > 0
       : typeof valeur === 'string' && valeur !== 'NONE';
     if (!active) return [];
-    return [{ propriete, valeur, ...reglage, geste: `${reglage.geste}, ou signalez cette limite au mainteneur du plugin` }];
+    const lues = propriete === 'reactions' ? [...destinations.values()] : [];
+    const nommees = lues.flatMap((lue) => lue.rendu === 'presente' && lue.nom ? [`« ${lue.nom} »`] : []);
+    const manque = nommees.length === 0 ? reglage.manque
+      : `les interactions de ce layer vers ${nommees.length === 1 ? 'le layer' : 'les layers'} ${nommees.join(', ')}, rendu sans leur comportement`;
+    return [{ propriete, valeur, ...reglage, manque, ...(lues.length > 0 ? { destinations: lues } : {}),
+      geste: `${reglage.geste}, ou signalez cette limite au mainteneur du plugin` }];
   });
 }
 
@@ -1028,9 +1053,9 @@ function proprietesDeTexteNonPortees(
 export function unsupportedPropertyWarnings(
   node: SceneNode,
   racineDeVariant = false,
-  destinationsAbsentes: ReadonlySet<string> = new Set(),
+  destinations: DestinationsLues = new Map(),
 ): Array<PointACorriger & { lectureRefusee?: true }> {
-  return proprietesNonPortees(node, destinationsAbsentes).map(({ champ, manque, geste, pourLesVariants, propriete, lectureRefusee }) => {
+  return proprietesNonPortees(node, destinations).map(({ champ, manque, geste, pourLesVariants, propriete, lectureRefusee, destinations: lues }) => {
     if (racineDeVariant && pourLesVariants) return propriete ? { ...pourLesVariants, propriete } : pourLesVariants;
     const point = pointDe(sujet('Layer', node).texte, {
       famille: 'non-exportes',
@@ -1039,6 +1064,7 @@ export function unsupportedPropertyWarnings(
       manque: lectureRefusee ? 'ce réglage est illisible dans Figma.' : 'ce réglage n’est pas pris en charge par l’export.',
       impact: `Le développeur n’aura pas ${manque}.`,
       action: `${geste}, puis réexportez.`,
+      ...(lues && lues.length > 0 ? { destinations: lues } : {}),
     });
     return lectureRefusee ? { ...point, lectureRefusee } : point;
   });

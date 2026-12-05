@@ -19,6 +19,10 @@ const CHAMPS: Readonly<Record<string, string>> = {
   counterAxisSpacing: 'Gap',
   cornerRadius: 'Radius',
   strokeWeight: 'Stroke weight',
+  strokeTopWeight: 'Stroke weight',
+  strokeRightWeight: 'Stroke weight',
+  strokeBottomWeight: 'Stroke weight',
+  strokeLeftWeight: 'Stroke weight',
   width: 'Width',
   height: 'Height',
 };
@@ -33,6 +37,10 @@ const CHAMPS_DE_LA_CARTE: Readonly<Record<string, string>> = {
   counterAxisSpacing: 'gap',
   cornerRadius: 'radius',
   strokeWeight: 'stroke weight',
+  strokeTopWeight: 'stroke weight',
+  strokeRightWeight: 'stroke weight',
+  strokeBottomWeight: 'stroke weight',
+  strokeLeftWeight: 'stroke weight',
   width: 'width',
   height: 'height',
 };

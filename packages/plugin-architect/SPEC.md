@@ -578,6 +578,12 @@ vérifie que la variable encore liée est celle de l'analyse (`objet-change`
 sinon), retire la liaison, puis remet un rayon à 0 ; une épaisseur garde sa
 valeur.
 
+C80 reçoit une correction quand un seul token du composant a la propriété et la
+valeur du champ lié, une question sans réponse cochée quand plusieurs
+conviennent, et sinon la carte « créer le token » : la Préparation crée alors un
+token du composant qui aliase la variable liée (un par taille quand le jeu a un
+axe Size). Un layer de composant ne se lie jamais à un token de `layout`.
+
 Une carte À corriger de C80 réunit les coins d'un rayon, ou les côtés d'une
 épaisseur, liés au même token sur le même layer. Pour C80 et C86, la racine de
 chaque variant compte comme un seul layer : une liaison répétée dans tous les

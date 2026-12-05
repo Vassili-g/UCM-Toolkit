@@ -122,7 +122,7 @@ export function constatsDuMoteur(moteur: Pick<ResultatInterne, 'warnings' | 'par
   const rangDe = (base: string, phrase: string): number => [...(jumelles.get(base) ?? [])].sort().indexOf(phrase) + 1;
   return entrees.map(({ phrase, point, regle, noeuds, code, base }): Constat => {
     const faits: Record<string, string | number> = point
-      ? { titre: point.titre, impact: point.impact, action: point.action, geste: point.famille, ...(point.calque ? { calque: point.calque } : {}), ...(point.elements?.length ? { elements: point.elements.join(', ') } : {}) }
+      ? { titre: point.titre, impact: point.impact, action: point.action, geste: point.famille, ...(point.calque ? { calque: point.calque } : {}), ...(point.elements?.length ? { elements: point.elements.join(', ') } : {}), ...(point.destinations?.length ? { destinations: JSON.stringify(point.destinations) } : {}) }
       : { message: phrase };
     const rang = rangDe(base, phrase);
     return {

@@ -10,13 +10,13 @@
 import { ciblesAdmises, natureDuChamp, type Collection, type NatureDeCible } from '../referentiel/architecture.js';
 import type { SegmentReconnu } from '../referentiel/grammaire.js';
 import { collectionDuChampDeTypographie } from '../referentiel/reference.js';
-import { collectionParCle, variableDuCatalogue, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
+import { collectionParCle, variableDuCatalogue, type CatalogueDeReference, type CollectionDuCatalogue, type VariableDuCatalogue } from './catalogue.js';
 import type { Constat } from './constat.js';
 import { constatsDesLiaisonsSansEffetParEtapes, liaisonSansEffet } from './liaisonsSansEffet.js';
 import { constatDuComposant, estUnePieceInterne, tenueParLaDependance, tokensDuComposantParEtapes } from './nommage.js';
 import { constatsDeModele } from './propagation.js';
 import { cheminDuRemplacant, estDistante, libraryDuToken, remplacantDeLAlias, valeurHorsEchelle } from './remplacantDAlias.js';
-import type { LayerLu, ReleveDeComposant } from './releve.js';
+import type { LayerLu, LiaisonLue, ReleveDeComposant } from './releve.js';
 import { contournementsDuTheme } from './structure.js';
 
 /** Les cibles distinctes des alias d'une variable, dans tous ses modes ; une cible absente du catalogue n'est pas jugée. */
@@ -35,6 +35,24 @@ function* ciblesDesAlias(catalogue: CatalogueDeReference, variable: VariableDuCa
 function admisesPourLeChamp(nature: NatureDeCible, champ: string): readonly Collection[] {
   const attendue = nature === 'typographie' ? collectionDuChampDeTypographie(champ) : 'typography';
   return attendue === 'typography' ? ciblesAdmises('components', nature) : [attendue];
+}
+
+/**
+ * Une liaison qui saute le token du composant : une couleur ou une taille liée directement à une variable d'une collection reconnue qui n'est pas
+ * `components` (C80). Les corrections de C80 et de C86 et la préparation des tokens la lisent par cette fonction, pour qu'une seule règle dise ce qui
+ * sort du composant. `sansEffet` : une épaisseur ou un rayon qui ne dessine rien, que C93 retire.
+ */
+export function liaisonHorsDuComposant(
+  releve: ReleveDeComposant, catalogue: CatalogueDeReference, layer: LayerLu, liaison: LiaisonLue,
+): { variable: VariableDuCatalogue; collection: CollectionDuCatalogue; nature: NatureDeCible; sansEffet: boolean } | undefined {
+  if (liaison.provenance === 'composant-principal' || liaison.provenance === 'style') return undefined;
+  const variable = variableDuCatalogue(catalogue, liaison.variable.cle);
+  if (variable === 'absente' || tenueParLaDependance(layer, liaison, variable.nom)) return undefined;
+  const collection = collectionParCle(catalogue, variable.collection);
+  if (!collection?.role || collection.role === 'components') return undefined;
+  const nature = natureDuChamp(liaison.champ, variable.type);
+  if (nature === 'typographie' || (variable.type !== 'COLOR' && variable.type !== 'FLOAT')) return undefined;
+  return { variable, collection, nature, sansEffet: liaisonSansEffet(releve, layer, liaison) };
 }
 
 export function controlerCouches(releve: ReleveDeComposant, catalogue: CatalogueDeReference): Constat[] {
@@ -67,10 +85,16 @@ export function* controlerCouchesParEtapes(releve: ReleveDeComposant, catalogue:
         if (!collection?.role) continue;
         const nature = natureDuChamp(liaison.champ, variable.type);
         const lieuDeBase = `${variant.id}:${layer.id}${liaison.surcharge ? `>${liaison.surcharge.id}` : ''}:${liaison.champ}:${liaison.indice ?? ''}`;
-        if (collection.role !== 'components' && nature !== 'typographie' && (variable.type === 'COLOR' || variable.type === 'FLOAT')) {
+        if (liaisonHorsDuComposant(releve, catalogue, layer, liaison)) {
           // Une épaisseur ou un rayon qui ne dessine rien se retire (C93) : le token qu'il lie ne change aucun rendu.
           if (liaisonSansEffet(releve, layer, liaison)) continue;
-          const faits = { token: variable.nom, couche: collection.nom, champ: liaison.champ, calque: (liaison.surcharge ?? layer).nom };
+          // La correction retrouve la liaison par son indice, sa plage et sa surcharge : ces faits la désignent exactement.
+          const faits = {
+            token: variable.nom, couche: collection.nom, champ: liaison.champ, calque: (liaison.surcharge ?? layer).nom,
+            ...(liaison.indice === undefined ? {} : { indice: liaison.indice }),
+            ...(liaison.plage ? { plageDebut: liaison.plage.debut, plageFin: liaison.plage.fin } : {}),
+            ...(liaison.surcharge ? { surcharge: liaison.surcharge.id } : {}),
+          };
           constats.push(constatDuComposant('C80', nature === 'couleur' ? 'liaisons' : 'tailles', 'corriger', lieuDeBase, faits, [variant.id], [layer.id]));
           continue;
         }

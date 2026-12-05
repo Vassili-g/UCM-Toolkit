@@ -124,6 +124,19 @@ export type PointACorriger = {
    * chacun porte. La forme 15.0 publie une perte par champ (`pertesDesPieces.ts`), à l'adresse des calques que le message localise.
    */
   readonly effetsOmis?: readonly EffetOmis[];
+  /** Pour une interaction non portée : ce que Figma rend de chaque destination `CHANGE_TO` hors du jeu (`DestinationLue`). Le constat de l'analyse les cite dans ses faits. */
+  readonly destinations?: readonly DestinationLue[];
+};
+
+/** Ce que Figma rend pour la destination d'une interaction `CHANGE_TO`, hors des variantes du jeu du calque. */
+export type DestinationLue = {
+  readonly id: string;
+  /** `absente` : Figma rend `null` ; `supprimee` : il rend un nœud `removed` ; `presente` : un calque vivant ; `illisible` : la recherche est refusée. */
+  readonly rendu: 'absente' | 'supprimee' | 'presente' | 'illisible';
+  readonly type?: string;
+  readonly nom?: string;
+  /** Le nom du parent du nœud rendu. */
+  readonly parent?: string;
 };
 
 /** Un effet que le contrat n'écrit pas : son type dans l'API de Figma, et les champs qu'il porte. */
@@ -142,7 +155,7 @@ export type Constat = {
   readonly manque: string;
   readonly impact: string;
   readonly action: string;
-} & Pick<PointACorriger, 'contractPath' | 'propriete' | 'conflitDeRole' | 'peintureLibre' | 'styleDEffetsSansCouleur' | 'effetsOmis'>;
+} & Pick<PointACorriger, 'contractPath' | 'propriete' | 'conflitDeRole' | 'peintureLibre' | 'styleDEffetsSansCouleur' | 'effetsOmis' | 'destinations'>;
 
 /** La phrase compacte, dérivée des parties. Unique autorité sur cette jonction. */
 export function phraseDe(point: PointACorriger): string {
@@ -339,6 +352,7 @@ export function pointDe(sujetTexte: string, constat: Constat): PointACorriger {
     ...(constat.peintureLibre ? { peintureLibre: constat.peintureLibre } : {}),
     ...(constat.styleDEffetsSansCouleur ? { styleDEffetsSansCouleur: constat.styleDEffetsSansCouleur } : {}),
     ...(constat.effetsOmis && constat.effetsOmis.length > 0 ? { effetsOmis: constat.effetsOmis } : {}),
+    ...(constat.destinations && constat.destinations.length > 0 ? { destinations: constat.destinations } : {}),
   };
 }
 
