@@ -80,7 +80,8 @@ export interface Application {
   /** Relit les variables du fichier. `auDemarrage` : la lecture de l'ouverture, qui ne montre pas de chargement dans l'onglet Constats mais en montre la durée. */
   actualiser(auDemarrage?: boolean): void;
   /** Lance l'analyse du composant sélectionné ; `actualiser` dit au sandbox de ne reprendre aucun résultat précédent. */
-  analyser(intention?: IntentionDAnalyse): void;
+  /** `hote` : l'hôte que le designer choisit pour juger une pièce interne posée par plusieurs composants. */
+  analyser(intention?: IntentionDAnalyse, hote?: string): void;
   annulerAnalyse(): void;
   /** Écrit dans Figma les corrections cochées ; `liaisons` compte celles qui lient un layer, pour la ligne d'écriture en cours. Sans effet pendant une écriture ou sur une analyse périmée. */
   appliquer(ids: readonly string[], liaisons: number): void;
@@ -251,7 +252,7 @@ export function creerApplication(etat: Etat, branchements: () => Branchements): 
       branchements().actualiser?.(auDemarrage);
       app.rendre(['barre', 'pied', 'table']);
     },
-    analyser(intention = 'analyser') {
+    analyser(intention = 'analyser', hote) {
       if (demandeDAnalyseEnCours(etat) !== null) return;
       // La première analyse d'un composant ouvre le panneau des constats ; Actualiser et une nouvelle analyse du même composant le laissent tel quel.
       const premiere = etat.analyse === null || !selectionSurLAnalyse(etat.analyse, etat.composant.selection?.id ?? null);
@@ -260,7 +261,7 @@ export function creerApplication(etat: Etat, branchements: () => Branchements): 
       const mesurer = (globalThis as typeof globalThis & { UCM_ARCHITECT_MESURER?: boolean }).UCM_ARCHITECT_MESURER === true;
       noterLaDemandeDAnalyse(etat, demande, mesurer);
       const capturer = (globalThis as typeof globalThis & { UCM_ARCHITECT_CAPTURER?: boolean }).UCM_ARCHITECT_CAPTURER === true;
-      versSandbox({ type: 'analyser', demande, intention, ...(mesurer ? { mesurer: true } : {}), ...(capturer ? { capturer: true } : {}) });
+      versSandbox({ type: 'analyser', demande, intention, ...(hote !== undefined ? { hote } : {}), ...(mesurer ? { mesurer: true } : {}), ...(capturer ? { capturer: true } : {}) });
       app.rendre(['vue', 'barre']);
     },
     annulerAnalyse() {

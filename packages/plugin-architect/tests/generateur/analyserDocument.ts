@@ -7,15 +7,22 @@ import { oublierLIndexDuDocument } from 'ucm-plugin-socle/src/composant/contract
 
 import { doubleDuDocument, type ResultatDAnalyse } from '../../../plugin-socle/tests/generateur/double';
 import type { DocumentGenere } from '../../../plugin-socle/tests/generateur/types';
-import { LECTEURS_DE_FIGMA, reinitialiserLAnalyse, traiterAvec } from '../../src/sandbox/analyse';
+import { LECTEURS_DE_FIGMA, reinitialiserLAnalyse, traiterAvec, type Lecteurs } from '../../src/sandbox/analyse';
+import { lecteurDHotesDuDocument } from '../outils/hotesDuDocument';
+
+/**
+ * `garderLaSession` : la session et le choix d'hôte d'une analyse précédente restent. `hotes` : le port de la recherche d'hôtes lit le document décrit (le double de Figma n'a pas `getInstancesAsync`). `hote` : l'hôte que
+ * le designer choisit. `messages` reçoit tous les messages du sandbox, provisoire compris.
+ */
+export interface OptionsDAnalyse { readonly garderLaSession?: boolean; readonly hotes?: boolean; readonly lecteurDHotes?: Lecteurs['hotes']; readonly hote?: string; readonly messages?: any[] }
 
 /** L'analyse complète du document : le dernier message `analyse`, avec le relevé et le catalogue que les lecteurs ont lus. */
-export async function analyserDocument(doc: DocumentGenere): Promise<ResultatDAnalyse> {
+export async function analyserDocument(doc: DocumentGenere, options: OptionsDAnalyse = {}): Promise<ResultatDAnalyse> {
   const { figma, journal } = doubleDuDocument(doc);
   const globale = globalThis as { figma?: unknown };
   const precedent = globale.figma;
   globale.figma = figma;
-  reinitialiserLAnalyse();
+  if (!options.garderLaSession) reinitialiserLAnalyse();
   oublierLIndexDuDocument();
   const messages: any[] = [];
   let releve: any;
@@ -23,6 +30,7 @@ export async function analyserDocument(doc: DocumentGenere): Promise<ResultatDAn
   try {
     const traiter = traiterAvec({
       ...LECTEURS_DE_FIGMA,
+      ...(options.lecteurDHotes ? { hotes: options.lecteurDHotes } : options.hotes ? { hotes: lecteurDHotesDuDocument(doc) } : {}),
       releve: async (...args: Parameters<typeof LECTEURS_DE_FIGMA.releve>) => {
         const r = await LECTEURS_DE_FIGMA.releve(...args);
         if (r.statut === 'lu') releve = r.releve;
@@ -34,7 +42,8 @@ export async function analyserDocument(doc: DocumentGenere): Promise<ResultatDAn
       },
     });
     const debut = performance.now();
-    await traiter({ type: 'analyser', demande: 1 }, { figma, envoyer: (m: any) => messages.push(m), surveillerLeDocument: () => [] } as any);
+    await traiter({ type: 'analyser', demande: 1, ...(options.hote !== undefined ? { hote: options.hote } : {}) }, { figma, envoyer: (m: any) => messages.push(m), surveillerLeDocument: () => [] } as any);
+    options.messages?.push(...messages);
     const final = messages.find((m) => m.type === 'analyse');
     if (!final) throw new Error(`Analyse sans final ${JSON.stringify(messages)}`);
     return { statut: final.statut, constats: final.constats, releve, catalogue, lecture: final.lecture, causes: final.causes, dureeMs: performance.now() - debut, journal };

@@ -70,5 +70,22 @@ export const TEXTES_ANALYSE = {
     perimeTitre: TEXTE_DE_L_ANALYSE_PERIMEE,
     perimeTexte: 'Cliquez Actualiser pour relire.',
     perimeMeta: 'Les constats datent d’avant le changement.',
+    /**
+     * Le composant qui pose un composant interne analysé seul (P41, lot 3.2). Phrases provisoires : le lot 3.5 écrit les textes définitifs.
+     * Les couleurs du composant interne se jugent avec les tokens de ce composant.
+     */
+    hoteDeLaPiece: {
+      unique: (nom: string): string => `Les couleurs de ce composant interne se jugent depuis « ${nom} », qui le pose.`,
+      choisi: (nom: string): string => `Les couleurs de ce composant interne se jugent depuis « ${nom} », le composant que vous avez choisi.`,
+      plusieurs: 'Plusieurs composants posent ce composant interne. Choisissez celui qui sert de référence pour ses couleurs.',
+      choisirUn: (nom: string): string => `Juger depuis « ${nom} »`,
+      aucun: 'Aucun composant ne pose ce composant interne : ses couleurs ne sont pas jugées.',
+      incomplet: {
+        borne: 'La recherche du composant qui pose ce composant interne s’est arrêtée avant la fin : ses couleurs ne sont pas jugées.',
+        annulation: 'La recherche du composant qui pose ce composant interne a été annulée : ses couleurs ne sont pas jugées.',
+        lecture: 'Figma a refusé une lecture pendant la recherche du composant qui pose ce composant interne : ses couleurs ne sont pas jugées.',
+      },
+      masquees: 'Figma ignore les composants cachés dans une instance : une occurrence cachée peut manquer.',
+    },
   },
 };

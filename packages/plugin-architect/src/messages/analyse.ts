@@ -49,8 +49,23 @@ export type IntentionDAnalyse = 'analyser' | 'actualiser';
  */
 export type OrigineDAnalyse = 'prelecture';
 
+/**
+ * Où en est la recherche du composant qui pose une pièce interne analysée seule (P41). `unique` et `choisi` désignent l'hôte dont les
+ * tokens jugent les couleurs ; `plusieurs` attend le choix du designer parmi `choix` ; `aucun` dit une recherche complète sans hôte ;
+ * `incomplet` dit une recherche interrompue (`raison`), jamais « aucun ». `choix` liste tous les hôtes trouvés.
+ */
+export interface HotesDeLAnalyse {
+  readonly statut: 'unique' | 'choisi' | 'plusieurs' | 'aucun' | 'incomplet';
+  readonly hote?: { readonly id: string; readonly nom: string };
+  readonly choix?: readonly { readonly id: string; readonly nom: string }[];
+  readonly raison?: 'borne' | 'annulation' | 'lecture';
+  /** Figma ignore les instances sous un calque masqué : une occurrence masquée peut manquer. */
+  readonly instancesMasqueesIgnorees: boolean;
+}
+
 export type DemandeDAnalyse =
-  | { type: 'analyser'; demande?: number; intention?: IntentionDAnalyse; origine?: OrigineDAnalyse; mesurer?: boolean; capturer?: boolean }
+  /** `hote` : l'identifiant de l'hôte que le designer choisit pour juger une pièce posée par plusieurs composants. */
+  | { type: 'analyser'; demande?: number; intention?: IntentionDAnalyse; origine?: OrigineDAnalyse; mesurer?: boolean; capturer?: boolean; hote?: string }
   | { type: 'annuler-analyse'; analyse?: IdentiteDAnalyse; demande?: number }
   | { type: 'analyse-rendue'; demande: number; analyse: IdentiteDAnalyse; rendu: RenduDAnalyse; depuisClicMs: number; receptionAuRenduMs: number };
 
@@ -61,12 +76,16 @@ export type MessageDAnalyse =
    * Les premiers constats, publiés une fois par analyse avant la fin du calcul. Ce n'est pas un statut de `analyse` : il ne porte ni
    * `statut`, ni `sansTokens`, ni correction, et l'interface ne le prend jamais pour un résultat final.
    */
-  | { type: 'analyse-provisoire'; analyse: IdentiteDAnalyse; demande?: number; constats: readonly Constat[]; ignores: readonly string[]; lecture: ReleveDeComposant['lecture']; variants: readonly { id: string; nom: string }[] }
+  | { type: 'analyse-provisoire'; analyse: IdentiteDAnalyse; demande?: number; constats: readonly Constat[]; ignores: readonly string[]; lecture: ReleveDeComposant['lecture']; variants: readonly { id: string; nom: string }[];
+      /** La recherche d'hôtes d'une pièce interne ; absent d'un composant qui n'est pas une pièce. */
+      hotes?: HotesDeLAnalyse }
   | { type: 'analyse'; analyse: IdentiteDAnalyse; statut: StatutDAnalyse; constats: readonly Constat[]; lecture: ReleveDeComposant['lecture'] | null; variants: readonly { id: string; nom: string }[];
       /** Vrai quand le relevé et le catalogue sont lus et que la collection `components` n'a aucune variable du jeu. */
       sansTokens: boolean;
       /** Pourquoi le statut est `partielle`, dans l'ordre où l'interface les dit ; absent ou vide quand l'analyse est complète. */
-      causes?: readonly CauseDePartielle[]; demande?: number; progression?: ProgressionDAnalyse; mesure?: TraceDeMesure }
+      causes?: readonly CauseDePartielle[]; demande?: number; progression?: ProgressionDAnalyse; mesure?: TraceDeMesure;
+      /** La recherche d'hôtes d'une pièce interne ; absent d'un composant qui n'est pas une pièce. */
+      hotes?: HotesDeLAnalyse }
   | { type: 'perime'; analyse: IdentiteDAnalyse; cause: CauseDePeremption }
   | { type: 'occupe'; analyse: IdentiteDAnalyse; demande?: number }
   /** Plusieurs libraries portent des variables et aucune n'est choisie : l'analyse demandée ne part pas, l'écran demande le choix. */

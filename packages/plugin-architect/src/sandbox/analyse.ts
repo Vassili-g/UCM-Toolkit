@@ -43,7 +43,7 @@
  */
 import {
   calquesDuReleve, controlerCouchesParEtapes, controlerLAccessibiliteParEtapes, controlerLeNommageDesCalques, controlerLaStructureParEtapes, controlerLaTypographieParEtapes, controlerLeThemeParEtapes, controlerMappingParEtapes, controlerNommageParEtapes, controlerOublisParEtapes, estUnePieceInterne, sansLaCascadeDesVariants, clesDesCandidatsDeRepliDeLAncienneLibrary, clesDesTokensDeCouleurAttendus, clesDesVariablesDeLayoutDesAliasDeComposant, clesDesTokensDeTailleAttendus, proposerLesCorrectionsParEtapes, tokensDuComposant,
-  type CatalogueDeReference, type Constat, type Correction, type CouleurDePieceJugee, type LiaisonLue, type LibrariesActives, type ReleveDeComposant,
+  type CatalogueDeReference, type Constat, type ContexteDHote, type Correction, type CouleurDePieceJugee, type LiaisonLue, type LibrariesActives, type ReleveDeComposant,
 } from '@ucm-kit/core/controles';
 import { lireLesLibraries, type LectureDesLibraries, type PortDeBibliotheque } from 'ucm-plugin-socle/src/bibliotheque';
 import { acquis, doitEtreRelue, type Couverture, type FaitDeRessource, type MaitreLu } from 'ucm-plugin-socle/src/composant/analyse/faits';
@@ -64,7 +64,7 @@ import { analyserLeComposant, type ResultatSansPublication } from 'ucm-plugin-so
 import { estContracte, nomsDeLaPage, nomsGardesDeLaPage } from 'ucm-plugin-socle/src/composant/contract/composedComponents';
 import { extractRules, type ExtractedRules } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import type { ResultatInterne } from 'ucm-plugin-socle/src/composant/analyse/resultat';
-import { anomaliesDesPieces, constatsDesInstances, constatsDesPieces } from '../couleursDesPieces';
+import { anomaliesDesPieces, constatsDesInstances, constatsDesPieces, couleursDeLaPiece, sansLesCouleursJugeesParLHote } from '../couleursDesPieces';
 import { ouvrirLaMesure, fermerLaMesure, etape, compter, retenirLeMaximum, attendrePourLaMesure, mesurerLeCalcul, mesurerSousCompteur, type Compteur, type TraceDeMesure } from 'ucm-plugin-socle/src/composant/contract/mesure';
 import { AnalyseAnnulee, creerContexteCooperatif, verifierLAnnulation, type ContexteCooperatif, type JetonDAnnulation, type OptionsDeCooperation } from 'ucm-plugin-socle/src/composant/contract/porteeDAnalyse';
 
@@ -77,13 +77,15 @@ import { lireLaLibraryRangee } from '../ecriture/configuration';
 import { lireLesIgnores, propositionsRetirees, separerLesIgnores } from '../ecriture/ignores';
 import type { PluginMessage } from '../messages';
 import type { NiveauDAccessibilite } from '../messages/configuration';
-import type { CauseDePartielle, CauseDePeremption, DemandeDAnalyse, IntentionDAnalyse, StatutDAnalyse, PhaseDAnalyse, ProgressionDAnalyse } from '../messages/analyse';
+import type { CauseDePartielle, CauseDePeremption, DemandeDAnalyse, HotesDeLAnalyse, IntentionDAnalyse, StatutDAnalyse, PhaseDAnalyse, ProgressionDAnalyse } from '../messages/analyse';
 import type { IdentiteDAnalyse, OrigineDeSelection } from '../messages/commun';
 import { constatsDeRegles, internesAPoser, lireLesRegles, retenirLesModeles, type ReleveDesRegles } from '../regles';
 import { lireLeReleve, type IssueDuReleve } from '../releveDuComposant';
 import { lireLesLibrariesAuClic } from './anticipation';
 import { capturerSiDemande, PROPRIETES_DE_STYLE } from './capture';
 import { lireLaDeclaration } from './commun';
+import { etablirLeContexte, rechercheRefusee, type HotesRetenus } from './contexteDeLaPiece';
+import { hotesDeLaPiece, portDesHotesDeFigma, type HotesDeLaPiece, type NoeudHote } from './hotesDeLaPiece';
 import { liaisonsRetenues, retenirLesLiaisons } from './bibliotheque';
 import { FAMILLES_DE_CONTROLES, FAMILLES_UCM, PROJECTIONS, type NomDeFamille } from './projectionsDesControles';
 import { libraryDeReference, lireLeNiveau } from './configuration';
@@ -127,6 +129,9 @@ interface AnalyseCourante {
 
 let generation = 0;
 let courante: AnalyseCourante | null = null;
+
+/** L'hôte que le designer a choisi pour juger une pièce posée par plusieurs composants, par clé de la pièce : l'analyse suivante le garde tant que l'hôte pose encore la pièce. */
+const hotesChoisis = new Map<string, string>();
 
 /**
  * Le relevé des règles tel que la session le retient : les nœuds Figma de `ReleveDeSource` (conteneur vierge, maître local,
@@ -257,6 +262,10 @@ export interface SortiesDeSession {
   readonly ignores: readonly string[];
   /** Les lecteurs (`regles`, `niveau`, `ignores`, `dependances`) dont la lecture a levé et dont la sortie est une valeur par défaut. */
   readonly lecturesRefusees: readonly string[];
+  /** Le contexte d'hôte d'une pièce interne analysée seule (P41, lot 3.2) ; absent d'un autre composant et d'une recherche qui attend le choix de l'hôte. */
+  readonly hote?: ContexteDHote;
+  /** Les verdicts de l'hôte sur les couleurs de la pièce ; absents sans hôte établi ou quand le jugement de l'hôte n'a pas abouti. */
+  readonly couleursDeLaPiece?: readonly CouleurDePieceJugee[];
 }
 
 type NomDeRequete = NomDeFamille | 'corrections' | 'projection';
@@ -296,10 +305,10 @@ const ENTREES_DES_REQUETES: Readonly<Record<NomDeRequete, readonly NomDEntree[]>
   'controle-couches': ['releve', 'catalogue'],
   'controle-oublis': ['releve', 'catalogue'],
   'controle-accessibilite': ['releve', 'catalogue', 'niveau'],
-  'controle-typographie': ['releve', 'catalogue'],
+  'controle-typographie': ['releve', 'catalogue', 'hote'],
   'controle-theme': ['releve', 'catalogue'],
   'controle-structure': ['releve', 'catalogue'],
-  corrections: ['releve', 'catalogue', 'moteur', 'regles', 'controles', 'architectureUcm'],
+  corrections: ['releve', 'catalogue', 'moteur', 'regles', 'controles', 'architectureUcm', 'hote', 'couleursDeLaPiece'],
   projection: ['corrections', 'ignores'],
 };
 
@@ -333,12 +342,12 @@ export function creerLesRequetes(entree: EntreeDeSessionDAnalyse | null, actuell
     }
     return issue;
   };
-  const entreesIdentiques = (): boolean => egale('releve') && egale('catalogue') && egale('niveau');
+  const entreesIdentiques = (): boolean => egale('releve') && egale('catalogue') && egale('niveau') && egale('hote');
   const projectionInchangee = (nom: NomDeFamille, retenu: EntreeDeSessionDAnalyse): boolean => {
     if (entreesIdentiques()) return true;
     if (!actuelles.has('releve') || !actuelles.has('catalogue') || !actuelles.has('niveau')) return false;
-    const fraiche = PROJECTIONS[nom](actuelles.get('releve') as ReleveDeComposant, actuelles.get('catalogue') as CatalogueDeReference, { niveau: actuelles.get('niveau') as NiveauDAccessibilite });
-    const gardee = PROJECTIONS[nom](retenu.sorties.releve, retenu.sorties.catalogue, { niveau: retenu.sorties.niveau });
+    const fraiche = PROJECTIONS[nom](actuelles.get('releve') as ReleveDeComposant, actuelles.get('catalogue') as CatalogueDeReference, { niveau: actuelles.get('niveau') as NiveauDAccessibilite, hote: actuelles.get('hote') as ContexteDHote | undefined });
+    const gardee = PROJECTIONS[nom](retenu.sorties.releve, retenu.sorties.catalogue, { niveau: retenu.sorties.niveau, hote: retenu.sorties.hote });
     return egalesExactement(fraiche, gardee);
   };
   const famille = async (nom: NomDeFamille, calculer: () => Promise<Constat[]>): Promise<readonly Constat[]> => {
@@ -1005,6 +1014,11 @@ export interface Lecteurs {
   regles?(sujet: SujetAAnalyser, interne: SurfaceDuMoteurRetenu, contexte: Contexte, inventaires?: InventairesDeLaDemande): Promise<ReleveDesRegles>;
   /** Ce que le moteur lit hors du relevé et du catalogue, lu avant lui. Sans ce lecteur, aucune demande ne valide ni ne reprend une entrée de session. */
   dependances?(sujet: SujetAAnalyser, contexte: Contexte, inventaires?: InventairesDeLaDemande, cooperation?: ContexteCooperatif): Promise<DependancesDuMoteur>;
+  /**
+   * Les composants qui posent une pièce interne (P41, lot 3.2). Sans ce lecteur, une pièce analysée seule n'a aucun contexte d'hôte :
+   * ses contrôles de couleur se taisent. Une lecture qui lève rend une recherche `incomplet`, jamais « aucun hôte ».
+   */
+  hotes?(sujet: SujetAAnalyser, contexte: Contexte, jeton: JetonDAnnulation): Promise<HotesDeLaPiece>;
   /** Le niveau d'accessibilité rangé ; AA sans lecteur. */
   niveau?(contexte: Contexte): Promise<NiveauDAccessibilite>;
   /** Les clés d'Ignorer rangées dans le document ; aucune sans lecteur. */
@@ -1619,6 +1633,7 @@ export const LECTEURS_DE_FIGMA: Lecteurs = {
   ignores: async ({ figma }) => lireLesIgnores(figma, true),
   regles: (sujet, interne, _contexte, inventaires) => lireLesRegles(sujet.noeud as unknown as ComponentSetNode, interne, inventaires),
   dependances: dependancesDeFigma,
+  hotes: (sujet, { figma }, jeton) => hotesDeLaPiece(sujet.noeud as unknown as NoeudHote, portDesHotesDeFigma(figma, jeton)),
   moteur: async (sujet, jeton, { figma }, progresser, cooperation, inventaires) => {
     const resultat = await analyserLeComposant(async (texte) => {
       progresser?.(texte.includes('variables') ? 'structure' : 'imbriques');
@@ -1708,15 +1723,17 @@ const messageDErreur = (erreur: unknown): string => (erreur instanceof Error ? e
  */
 async function controlesDuKit(
   releve: ReleveDeComposant, catalogue: CatalogueDeReference, niveau: NiveauDAccessibilite, architectureUcm: boolean, cooperation: ContexteCooperatif,
-  famille: (nom: NomDeFamille, calculer: () => Promise<Constat[]>) => Promise<readonly Constat[]>,
+  famille: (nom: NomDeFamille, calculer: () => Promise<Constat[]>) => Promise<readonly Constat[]>, hote?: ContexteDHote,
 ): Promise<{ constats: Constat[]; parFamille: Partial<Record<NomDeFamille, readonly Constat[]>> }> {
   const calculs: Record<NomDeFamille, () => Generator<void, Constat[]>> = {
     'controle-nommage': () => controlerNommageParEtapes(releve, catalogue),
     'controle-mapping': () => controlerMappingParEtapes(releve, catalogue),
     'controle-couches': () => controlerCouchesParEtapes(releve, catalogue),
     'controle-oublis': () => controlerOublisParEtapes(releve, catalogue),
+    // Sans contexte d'hôte : C49 et C50 mesureraient les couleurs d'aperçu de la pièce et leurs fonds, que l'hôte repeint. La mesure de
+    // toutes les variantes, sur les couleurs réelles, est le lot 3.4 ; d'ici là une pièce n'a ni C49 ni C50 de couleur.
     'controle-accessibilite': () => controlerLAccessibiliteParEtapes(releve, catalogue, { niveau }),
-    'controle-typographie': () => controlerLaTypographieParEtapes(releve, catalogue),
+    'controle-typographie': () => controlerLaTypographieParEtapes(releve, catalogue, hote),
     'controle-theme': () => controlerLeThemeParEtapes(releve, catalogue),
     'controle-structure': () => controlerLaStructureParEtapes(releve, catalogue),
   };
@@ -1732,6 +1749,33 @@ async function controlesDuKit(
   }
   // D10 : le seul endroit où les constats des familles se rassemblent. `parFamille` garde les résultats bruts, la reprise d'une famille les compare.
   return { constats: sansLaCascadeDesVariants(constats), parFamille };
+}
+
+/** Les C66 de couleur (`couleur-sans-variable`, `couleur-hors-premier-plan`) : sur une pièce, ils attendent les verdicts de l'hôte. */
+const estUnC66DeCouleur = ({ code, faits }: Constat): boolean => code === 'C66' && String(faits.motif ?? '').startsWith('couleur');
+
+/** Les constats sans les C66 de couleur d'une pièce dont les verdicts ne sont pas connus : provisoire, ou jugement de l'hôte qui n'a pas abouti. */
+const sansLesCouleursDeLaPieceAJuger = (constats: readonly Constat[]): Constat[] => constats.filter((constat) => !estUnC66DeCouleur(constat));
+
+/**
+ * Les verdicts de l'hôte sur les couleurs de la pièce `releve` : le moteur analyse l'hôte comme un composant, `jugerLesCouleursDesPieces`
+ * en juge les pièces, et seuls les verdicts des variantes de la pièce et de ses sous-pièces sont gardés. `undefined` quand le nœud de
+ * l'hôte ne se lit pas ou que son analyse n'est pas complète : aucun verdict ne se déduit d'une lecture partielle.
+ */
+async function jugerDepuisLHote(
+  idDeLHote: string, releve: ReleveDeComposant, lecteurs: Lecteurs, contexte: Contexte, jeton: JetonDAnnulation, cooperation: ContexteCooperatif, inventaires: InventairesDeLaDemande,
+): Promise<CouleurDePieceJugee[] | undefined> {
+  try {
+    const noeud = await contexte.figma.getNodeByIdAsync(idDeLHote);
+    if (!noeud) return undefined;
+    const resultat = await lecteurs.moteur({ cle: idDeLHote, noeud: noeud as unknown as NoeudLu, noeuds: [] }, jeton, contexte, undefined, cooperation, inventaires);
+    if (resultat.etat !== 'calculee' || resultat.interne.couverture.etat !== 'complete') return undefined;
+    const variantes = new Set([...releve.variants.map(({ id }) => id), ...(releve.wrappers ?? []).flatMap(({ variants }) => variants.map(({ id }) => id))]);
+    return couleursDeLaPiece(resultat.interne, variantes);
+  } catch (erreur) {
+    if (erreur instanceof AnalyseAnnulee || jeton.leve) throw erreur;
+    return undefined;
+  }
 }
 
 /**
@@ -1943,6 +1987,19 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
   let phaseCourante: PhaseDAnalyse = 'sujet';
   const phase = (nom: PhaseDAnalyse): void => { phaseCourante = nom; etape(nom); courant.progresser?.(nom); };
   const lecturesRefusees: string[] = [];
+  // La recherche d'hôtes d'une pièce interne (P41, lot 3.2) : posée avant les contrôles, dite dans chaque message de résultat.
+  let hotes: HotesRetenus | null = null;
+  const lancerLaRechercheDHotes = async (sujetAnalyse: SujetAAnalyser, architectureUcm: boolean, contexteDeLAnalyse: Contexte, jetonDeLAnalyse: JetonDAnnulation): Promise<HotesRetenus | null> => {
+    const lire = lecteurs.hotes;
+    if (!lire) return null;
+    const masquees = contexteDeLAnalyse.figma.skipInvisibleInstanceChildren === true;
+    const trouves = await attendrePourLaMesure(() => lire(sujetAnalyse, contexteDeLAnalyse, jetonDeLAnalyse).catch((erreur: unknown) => rechercheRefusee(erreur, masquees)), 'attente', 'hotes');
+    const choix = demande.hote ?? hotesChoisis.get(sujetAnalyse.cle);
+    const retenus = etablirLeContexte(trouves, choix, architectureUcm);
+    if (retenus.resume.statut === 'choisi' && choix !== undefined) hotesChoisis.set(sujetAnalyse.cle, choix);
+    else hotesChoisis.delete(sujetAnalyse.cle);
+    return retenus;
+  };
   // Les lectures lancées avant d'être attendues : leur issue se range sans rejet, et l'analyse les reprend à leur place d'avant.
   const anticipees = new Set<Promise<unknown>>();
   const anticiper = <T>(travail: () => Promise<T>): Promise<Anticipe<T>> => {
@@ -1994,6 +2051,7 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
       lecture: releve?.lecture ?? null,
       variants: releve?.variants.map(({ id, nom }) => ({ id, nom })) ?? [],
       sansTokens: sansTokens(releve),
+      ...(hotes ? { hotes: hotes.resume } : {}),
     }), 'projection');
     const contenu = mesureOuverte ? JSON.stringify(sortie) : '';
     if (mesureOuverte) compter('tailleSortieArchitect', contenu.length);
@@ -2227,10 +2285,18 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
     // Les requêtes pures se reprennent de l'entrée promue du sujet, quel que soit son état : leurs entrées se comparent aux
     // valeurs lues par cette demande, jamais à celles de l'entrée. Actualiser ne reprend rien. Les contrôles précèdent donc la
     // lecture des dépendances, et le provisoire part avec les familles reprises.
+    // Une pièce interne analysée seule se juge depuis son hôte : la recherche précède les contrôles de couleur.
+    if (estUnePieceInterne(releve)) {
+      hotes = await lancerLaRechercheDHotes(sujet, architectureUcm, contexte, jeton);
+      if (jeton.leve) return rendre('annulee', [], null);
+    }
+    // Le contexte que les familles ont reçu : l'entrée de session le garde, même si le jugement de l'hôte échoue ensuite.
+    const contexteDesFamilles = hotes?.contexte;
+    actuelles.set('hote', contexteDesFamilles);
     const { famille, requete } = creerLesRequetes(reutilisationPermise(demande) ? session.entree(sujet.cle) : null, actuelles);
     // Les contrôles du kit passent avant le moteur : leurs constats partent en provisoire, sans correction, pendant que le moteur lit les composants imbriqués.
     phase('controles');
-    const { constats: controles, parFamille } = await controlesDuKit(releve, catalogue, niveau, architectureUcm, cooperation, famille);
+    const { constats: controles, parFamille } = await controlesDuKit(releve, catalogue, niveau, architectureUcm, cooperation, famille, hotes?.contexte);
     actuelles.set('controles', controles);
     if (jeton.leve) return rendre('annulee', [], null);
     // Les ignorés se lisent avant le premier envoi : le provisoire dit déjà lesquels ne comptent pas. Son étape garde leur coût hors du dernier contrôle.
@@ -2246,9 +2312,12 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
     if (jeton.leve) return rendre('annulee', [], null);
     const envoyee = demande.demande === undefined ? undefined : mesuresEnvoyees.get(demande.demande);
     if (envoyee && controles.length) envoyee.envois['premiers-constats'] = Date.now();
+    // Le provisoire précède le jugement de l'hôte : un C66 de couleur d'une pièce attend les verdicts qui retirent les aperçus repeints.
+    const provisoires = hotes?.hote ? sansLesCouleursDeLaPieceAJuger(controles) : controles;
     emettre({
       type: 'analyse-provisoire', analyse: identite, ...(demande.demande !== undefined ? { demande: demande.demande } : {}),
-      constats: controles, ignores: separerLesIgnores(controles, rangees).ignores, lecture: releve.lecture, variants: releve.variants.map(({ id, nom }) => ({ id, nom })),
+      constats: provisoires, ignores: separerLesIgnores(provisoires, rangees).ignores, lecture: releve.lecture, variants: releve.variants.map(({ id, nom }) => ({ id, nom })),
+      ...(hotes ? { hotes: hotes.resume } : {}),
     });
     await cooperation.cederSiBesoin();
     if (jeton.leve) return rendre('annulee', [], null);
@@ -2273,6 +2342,18 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
     }
     actuelles.set('moteur', moteur);
     actuelles.set('regles', reglesLues);
+    // Les verdicts de l'hôte sur les couleurs de la pièce : le jugement du socle sur l'analyse de l'hôte, sans second calcul.
+    let couleursJugees: readonly CouleurDePieceJugee[] | undefined;
+    if (hotes?.hote) {
+      couleursJugees = await jugerDepuisLHote(hotes.hote.id, releve, lecteurs, contexte, jeton, cooperation, inventaires);
+      if (jeton.leve) return rendre('annulee', [], null);
+      // Un hôte que le moteur n'a pas lu en entier ne dit pas ce qu'il repeint : la pièce n'a alors aucun hôte établi.
+      if (couleursJugees === undefined) {
+        hotes = etablirLeContexte(rechercheRefusee(new Error(`L'hôte ${hotes.hote.nom} n'a pas pu être analysé en entier.`), hotes.resume.instancesMasqueesIgnorees), undefined, architectureUcm);
+      }
+    }
+    actuelles.set('couleursDeLaPiece', couleursJugees);
+    const contexteDHote = hotes?.contexte;
     const modeles = reglesLues;
     retenir(() => retenirLesModeles(modeles));
     const tous = await requete('corrections', async () => {
@@ -2280,7 +2361,11 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
       const variantsDuReleve = releve.variants;
       const information = informationDuPremierVariant({ variants: variantsDuReleve });
       const duMoteur = constatsDuMoteur(moteur, new Set(variantsDuReleve.map((variant) => variant.id)));
-      const brut = mesurerLeCalcul(() => [...controles, ...constatsDuNommageDesCalques(releve, catalogue, reglesLues, architectureUcm), ...(estUnePieceInterne(releve) ? [] : constatsDeRegles(reglesLues, moteur.internesAPoser)), ...(estUnePieceInterne(releve) ? sansLesPointsDUnProprietaire(duMoteur) : duMoteur), ...constatsDesPieces(releve, moteur.couleursDesPieces, architectureUcm), ...constatsDesInstances(releve, architectureUcm), ...(information ? [information] : [])], 'controles', true);
+      const estUnePiece = estUnePieceInterne(releve);
+      // Les anomalies d'une pièce analysée seule sont celles de son hôte : celles du moteur jugeraient ses sous-pièces sur le nom de la pièce.
+      const anomalies = estUnePiece ? (couleursJugees ?? []).filter(({ verdict }) => verdict === 'anomalie') : moteur.couleursDesPieces;
+      const duKit = estUnePiece ? (couleursJugees ? sansLesCouleursJugeesParLHote(controles, couleursJugees, releve) : sansLesCouleursDeLaPieceAJuger(controles)) : controles;
+      const brut = mesurerLeCalcul(() => [...duKit, ...constatsDuNommageDesCalques(releve, catalogue, reglesLues, architectureUcm), ...(estUnePiece ? [] : constatsDeRegles(reglesLues, moteur.internesAPoser)), ...(estUnePieceInterne(releve) ? sansLesPointsDUnProprietaire(duMoteur) : duMoteur), ...constatsDesPieces(releve, anomalies, architectureUcm, contexteDHote), ...constatsDesInstances(releve, architectureUcm, contexteDHote), ...(information ? [information] : [])], 'controles', true);
       phase('corrections');
       await cooperation.cederSiBesoin();
       // C25 et C29 naissent des corrections : le doublon du moteur se retire après elles.
@@ -2308,7 +2393,7 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
     // La promotion précède l'envoi du résultat : la trace qu'il porte se ferme à l'envoi et doit déjà compter ce que la session retient.
     if (revision) {
       const entreeAvant = session.entree(identite.sujet);
-      promouvoirLaRevision(revision, identite, statutDeLaSession, { releve, catalogue, moteur, regles: reglesLues, dependances: dependances ?? null, niveau, architectureUcm, ignores: rangees, lecturesRefusees }, {
+      promouvoirLaRevision(revision, identite, statutDeLaSession, { releve, catalogue, moteur, regles: reglesLues, dependances: dependances ?? null, niveau, architectureUcm, ignores: rangees, lecturesRefusees, ...(contexteDesFamilles ? { hote: contexteDesFamilles } : {}), ...(couleursJugees ? { couleursDeLaPiece: couleursJugees } : {}) }, {
         ...Object.fromEntries(Object.entries(parFamille).map(([nom, resultat]) => [nom, { resultat, entrees: ENTREES_DES_REQUETES[nom as NomDeFamille] }])) as Record<NomDeFamille, RequeteRetenue<readonly Constat[], NomDEntree>>,
         corrections: { resultat: tous, entrees: ENTREES_DES_REQUETES.corrections },
         projection: { resultat: { visibles, ignores }, entrees: ENTREES_DES_REQUETES.projection },
@@ -2415,6 +2500,7 @@ export const traiter = traiterAvec(LECTEURS_DE_FIGMA);
  */
 export function fermerLaSession(): void {
   if (operation) operation.jeton.leve = true;
+  hotesChoisis.clear();
   entreeDeLaPrelecture = null;
   bilanDeLaPrelecture.clear();
   courante = null;
@@ -2426,6 +2512,7 @@ export function fermerLaSession(): void {
 /** Pour les tests : oublie l'opération en cours et l'analyse courante. */
 export function reinitialiserLAnalyse(): void {
   operation = null;
+  hotesChoisis.clear();
   generation = 0;
   entreeDeLaPrelecture = null;
   bilanDeLaPrelecture.clear();

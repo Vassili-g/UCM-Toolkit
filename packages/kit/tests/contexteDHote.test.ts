@@ -182,6 +182,24 @@ test('C87 : une sous-pièce d’une pièce seule ne reçoit aucun C87 sans conte
   assert.equal(avec[0].faits.hote, 'Pastille');
 });
 
+test('C87 (P41, lot 3.2) : les variantes de la pièce seule se cherchent dans `releve.variants`, avec un hôte établi seulement', () => {
+  const variantes: VariantLu[] = [{
+    id: 'sv', nom: 'Format=Long', valeurs: {}, modesEffectifs: {},
+    layers: [{
+      id: 'fond', nom: 'Fond', type: 'FRAME', parent: null, visible: true, opacite: 1, dimensions: dims(24, 24), peintures: [], valeursEnDur: [],
+      liaisons: [{ champ: 'fills', indice: 0, porteur: 'fond', variable: { id: 'g', cle: 'g', nom: 'gris/300', collection: 'primitives', distante: false } }],
+    }],
+  }];
+  const seule = { ...piece('.enveloppePastille'), variants: variantes, wrappers: [] };
+  const couleur: CouleurDePieceJugee = { variant: 'sv', noeuds: ['fond'], champ: 'fills', token: 'primitives.gris.300', verdict: 'anomalie' };
+  assert.deepEqual(constatsDesCouleursDesPieces(seule, [couleur], 'components'), []);
+  const [constat] = constatsDesCouleursDesPieces(seule, [couleur], 'components', contexte());
+  assert.deepEqual(constat.faits, { piece: '.enveloppePastille', hote: 'Pastille', variante: 'Format=Long', calque: 'Fond', champ: 'fills', indice: 0, token: 'primitives.gris.300', origine: 'sans-token' });
+  assert.deepEqual(constatsDesCouleursDesPieces(seule, [couleur], 'components', sansHote('incomplet')), []);
+  // Un composant qui n'est pas une pièce garde ses seules sous-pièces.
+  assert.deepEqual(constatsDesCouleursDesPieces({ ...seule, jeu: { ...seule.jeu, nom: 'Pastille' } }, [couleur], 'components', contexte()), []);
+});
+
 test('le contexte d’hôte : établi pour un hôte unique ou choisi, jamais pour aucun hôte ni pour une recherche incomplète', () => {
   assert.equal(contexteEtabli(contexte('unique')), true);
   assert.equal(contexteEtabli(contexte('choisi')), true);
