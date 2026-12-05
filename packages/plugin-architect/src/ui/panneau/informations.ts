@@ -65,6 +65,11 @@ export function ligneDInformation(constat: Constat, contexte: ContexteDAFaire): 
     const cause = texte(faits.cause);
     const raison = texte(faits.raison) ?? '';
     const champ = texte(faits.champ) ?? 'fills';
+    if (faits.variante !== undefined && faits.cibles !== undefined && cause !== null) {
+      return sansLayer(T.contrasteNonMesureDansLaVariante(
+        texte(faits.variante) ?? '', Number(faits.cibles), (texte(faits.calques) ?? '').split(' / ').filter(Boolean), cause, raison,
+      ));
+    }
     if (cause === 'mode-illisible') {
       const variable = texte(faits.variable);
       const variableLiee = texte(faits.variableLiee);

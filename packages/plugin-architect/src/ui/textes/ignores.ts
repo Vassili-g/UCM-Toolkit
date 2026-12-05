@@ -14,6 +14,9 @@ const CAUSES_DE_LIMITE: Readonly<Record<string, string>> = {
   'couleur-absente': 'n’a pas de couleur',
   'fond-indetermine': 'est posé sur un fond que le plugin ne détermine pas',
   'calques-non-lus': 'contient des layers que le plugin n’a pas lus',
+  'apercu-sans-repeint': 'garde une couleur d’aperçu dont le remplacement n’est pas connu',
+  'couleur-non-jugee': 'a une couleur que le plugin n’a pas pu vérifier',
+  'fond-externe-absent': 'est posé sur un fond que le plugin n’a pas lu autour du composant interne',
 };
 
 const RAISONS_DE_VARIABLE: Readonly<Record<string, string>> = {
@@ -64,6 +67,11 @@ const NOMS_DE_LAYER_EN_PHRASE: Readonly<Record<string, string>> = { label: 'libe
 /** Le champ peint d'un contraste non mesuré, dans une phrase. */
 const CHAMPS_DE_CONTRASTE: Readonly<Record<string, string>> = { fills: 'fill', strokes: 'stroke' };
 
+const CHAMPS_DE_COULEUR_D_INSTANCE: Readonly<Record<string, string>> = {
+  fills: 'remplissage',
+  strokes: 'contour',
+};
+
 /** Le rôle que les tokens donnent à une position, en mots simples et après « à la place » (C84) : « le style » s'élide en « du style ». */
 const ROLES_DES_AXES: Readonly<Record<string, string>> = { palette: 'de la couleur', style: 'du style', taille: 'de la taille', etat: 'de l’état' };
 
@@ -82,6 +90,20 @@ export const TEXTES_IGNORES = {
       : `Le variant ${variant} est désactivé : le contraste et la taille de la cible ne sont pas contrôlés.`,
     contrasteNonMesure: (champ: string, layer: string | null, cause: string): string =>
       `Contraste non mesuré : le ${CHAMPS_DE_CONTRASTE[champ] ?? 'fill'}${layer === null ? '' : ` du layer \`${layer}\``} ${CAUSES_DE_LIMITE[cause] ?? 'n’a pas pu être lu'}.`,
+    contrasteNonMesureDansLaVariante: (variante: string, cibles: number, calques: readonly string[], cause: string, raison: string): string => {
+      const debut = `Dans la variante « ${variante} », le contraste de ${cibles} ${cibles === 1 ? 'élément' : 'éléments'} n’est pas mesuré.`;
+      const noms = calques.map(nomDeLayer);
+      const layers = noms.length === 0 ? '' : noms.length === 1
+        ? ` Le layer concerné est ${noms[0]}.`
+        : ` Les layers concernés sont ${noms.slice(0, -1).join(', ')} et ${noms.at(-1)}.`;
+      const explication = cause === 'apercu-sans-repeint' ? 'Le plugin ne connaît pas la couleur qui remplace celle de l’aperçu.'
+        : cause === 'couleur-non-jugee' ? 'Le plugin n’a pas pu vérifier les couleurs.'
+          : cause === 'fond-externe-absent' ? 'Le plugin n’a pas lu le fond autour du composant interne.'
+            : raison === 'fond-sans-opacite' ? 'Le plugin n’a pas trouvé de fond opaque.'
+              : RAISONS_DE_FOND[raison] ? `Le fond ${RAISONS_DE_FOND[raison]}.`
+                : `Le remplissage ${CAUSES_DE_LIMITE[cause] ?? 'n’a pas pu être lu'}.`;
+      return `${debut}${layers} ${explication}`;
+    },
     contrasteBloqueParVariable: (variable: string, raison: string, modes: string | null, mesures: number): string => {
       const debut = mesures === 1 ? 'Une mesure de contraste est bloquée.' : `${mesures} mesures de contraste sont bloquées.`;
       const mode = modes === null ? '' : ` (${modes})`;
@@ -100,7 +122,7 @@ export const TEXTES_IGNORES = {
     pairesNonMesurees: (nonMesurees: string, total: string): string => `${nonMesurees} ${nonMesurees === '1' ? 'paire' : 'paires'} de couleurs non mesurée${nonMesurees === '1' ? '' : 's'} sur ${total}.`,
     iconeNonPilotee: (layer: string): string => `L’icône du layer \`${layer}\` n’est pilotée par aucune propriété : ses icônes ne sont pas contrôlées.`,
     stylesMixtes: (layer: string): string => `Le layer ${nomDeLayer(layer)} porte plusieurs text styles.`,
-    pieceInterne: 'Analysez le composant qui l’utilise pour juger ses tokens.',
+    pieceInterne: 'Les couleurs de ce composant interne ne sont pas vérifiées tant que le composant qui l’utilise n’est pas choisi.',
     // Une propriété de variant à une seule valeur, ou au nom par défaut de Figma : le designer la retire, la renomme ou la complète.
     proprieteParDefaut: (propriete: string, valeur: string | null, nomParDefaut: boolean): string => [
       nomParDefaut ? `La propriété \`${propriete}\` garde le nom que Figma lui donne par défaut.` : null,
@@ -265,18 +287,19 @@ export const TEXTES_IGNORES = {
     liaisonHorsDuComposantStatut: 'Liez-le à un token du composant',
     // C87 : une couleur du maître d'une pièce que les occurrences ne remplacent pas. La phrase dit le fait, le statut le geste.
     couleurDePiece: (piece: string, hote: string, variante: string, champ: string, layer: string, origine: string, token: string): string => {
-      const quoi = `le ${PROPRIETES_DE_FIGMA[champ] ?? champ}`;
+      const quoi = `le ${CHAMPS_DE_COULEUR_D_INSTANCE[champ] ?? champ}`;
+      if (origine === 'en-dur') return `Dans la variante « ${variante} » du composant interne « ${piece} », ${quoi} du layer ${nomDeLayer(layer)} n’est lié à aucune variable. Le composant « ${hote} » ne remplace pas cette couleur.`;
       const fait = origine === 'style'
         ? `${quoi} du layer ${nomDeLayer(layer)} est lié à un style de couleur.`
         : origine === 'autre-composant'
           ? `${quoi} du layer ${nomDeLayer(layer)} est lié à \`${token}\`, un token d’un autre composant.`
           : `${quoi} du layer ${nomDeLayer(layer)} garde une couleur qui n’est pas liée à un token de « ${hote} ».`;
-      return `Une couleur du composant interne « ${piece} » reste sans token du composant contenant « ${hote} ». Dans la variante utilisée « ${variante} », ${fait}`;
+      return `Une couleur du composant interne « ${piece} » reste sans token du composant contenant « ${hote} ». Dans la variante « ${variante} », ${fait}`;
     },
     couleurDePieceStatut: (hote: string): string => `Reliez cette couleur à un token de « ${hote} », ou remplacez-la dans chaque instance qui affiche cette variante`,
     // C88 : une couleur qu'une instance de pièce ou de dépendance porte et que son composant ne lui donne pas. La phrase dit le fait, le statut le geste.
     couleurDInstance: (piece: string, variante: string, composant: string, instance: string, champ: string, layer: string, origine: string, token: string, hote: string): string => {
-      const lieu = piece === '' ? `la variante « ${variante} »` : `le composant interne « ${piece} », variante utilisée « ${variante} »`;
+      const lieu = piece === '' ? `la variante « ${variante} »` : `le composant interne « ${piece} », variante « ${variante} »`;
       const etat = origine === 'autre-composant'
         ? `est lié à \`${token}\`, un token d’un autre composant`
         : origine === 'hors-composant'
@@ -286,15 +309,16 @@ export const TEXTES_IGNORES = {
     },
     couleurDInstanceStatut: (hote: string, composant: string): string => `Reliez cette couleur à un token de « ${hote} », ou rétablissez celle de ${composant === '' ? 'son composant' : `« ${composant} »`}`,
     // C92 : une icône posée garde la couleur de son composant, que l'hôte devait remplacer (règle Q-M). La phrase dit le fait, le statut le geste.
-    // Texte provisoire du lot 3.6 pour un tracé d'icône sous une pièce posée (`sousInstance`) et pour une carte qui réunit plusieurs variantes ; le lot 3.5 le remplace.
     couleurDIcone: (piece: string, variante: string, instance: string, champ: string, layer: string, token: string, sousInstance = false, variantes = 1): string => {
       const quand = variantes > 1 ? `${variantes} variantes` : `la variante « ${variante} »`;
-      const lieu = piece === '' ? quand : `le composant interne « ${piece} », ${variantes > 1 ? quand : `variante utilisée « ${variante} »`}`;
-      const sujet = sousInstance ? `l’instance « ${instance} » contient une icône qui garde la couleur de son composant` : `l’icône « ${instance} » garde la couleur de son composant`;
+      const lieu = piece === '' ? quand : `${quand} du composant interne « ${piece} »`;
+      const sujet = sousInstance ? `le layer ${nomDeLayer(instance)} contient une icône qui garde la couleur de son composant` : `l’icône « ${instance} » garde la couleur de son composant`;
       const etat = token === '' ? 'a une couleur peinte à la main' : `est lié à \`${token}\``;
-      return `Dans ${lieu}, ${sujet}. Le ${PROPRIETES_DE_FIGMA[champ] ?? champ} du layer ${nomDeLayer(layer)} ${etat}.`;
+      return `Dans ${lieu}, ${sujet}. Le ${CHAMPS_DE_COULEUR_D_INSTANCE[champ] ?? champ} du layer ${nomDeLayer(layer)} ${etat}.`;
     },
     couleurDIconeStatut: (hote: string): string => `Reliez cette couleur à un token de « ${hote} »`,
+    couleurDIconeQuestion: (hote: string): string => `Quel token de « ${hote} » doit donner sa couleur à cette icône ?`,
+    couleurDIconeSansCandidat: (hote: string): string => `Le plugin ne trouve aucun token de « ${hote} » pour cette icône. Quel token doit lui donner sa couleur ?`,
     // C81 : un variant lie déjà des layers que d'autres variants gardent en dur. La carte propose de reprendre ses liaisons.
     modeleEnDur: (layers: number, sorte: 'couleurs' | 'tailles', variants: number): string =>
       `${layers} layer${layers > 1 ? 's' : ''} ${layers > 1 ? 'ont' : 'a'} ${sorte === 'tailles' ? 'une taille' : 'une couleur'} en dur dans ${variants} variant${variants > 1 ? 's' : ''}.`,
