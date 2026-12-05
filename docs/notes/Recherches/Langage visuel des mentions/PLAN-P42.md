@@ -30,7 +30,7 @@ Le nom d'une propriété précède une valeur quand cette valeur existe dans deu
 
 ## Étape 2. Kit
 
-- [ ] 2.1 Lot 1, modèle des mentions dans le kit. Agent : `implementeur-exigeant`.
+- [x] 2.1 Lot 1, modèle des mentions dans le kit. (cdf7899c) Agent : `implementeur-exigeant`.
   - Objectif : `packages/kit/src/referentiel/mentions.ts` définit le type `Mention` (sortes du tableau ci-dessus) et trois fonctions pures. `mentionDeVariantes(jeu, variants)` rend les valeurs communes dans l'ordre des propriétés, le nombre, et le préfixe calculé une fois par jeu. `mentionDeLayer(releve, layer)` rend le type du layer, la chaîne des porteurs et leur rôle. `mentionDeMode(combinaison)` retire les collections à un seul mode et celles dont le mode ne change pas le résultat. L'index du référentiel les exporte. Le signe `vector` de `packages/kit/src/referentiel/signes.ts` devient une courbe et ses deux points (Q6).
   - Tests : (1) une variante de `Pastille` rend ses quatre valeurs sans préfixe ; (2) une variante d'`Etiquette` rend `Type=Default` et `Size=Default` ; (3) dix-huit variantes de `Pastille` qui partagent une valeur rendent cette valeur et 18 ; (4) toutes les variantes sans valeur commune rendent « toutes » ; (5) `Trait` dans `Pictogramme` dans `.enveloppePastille` rend deux porteurs, pièce puis dépendance ; (6) quatre porteurs rendent le premier, « … » et le dernier ; (7) une combinaison à trois collections à un mode et une collection Theme rend le seul mode de Theme.
   - Fin : `npm run test --workspace @ucm-kit/core`, `npm run typecheck`.
