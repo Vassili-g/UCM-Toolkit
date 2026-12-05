@@ -192,11 +192,13 @@ function questionDeLiaison(constat: Constat, id: string, candidats: readonly { r
   // C86 : le layer porte souvent un nom de texte (« ou ») ; le titre dit « le layer » pour qu'il ne se lise pas comme un mot de la phrase.
   const lieu = `${lie === null ? T.sansVariable(layer) : T.liePar(layer, sansPrefixe(lie, contexte.composant))}${constat.code === 'C86' ? T.seuleDuGroupe : ''}`;
   const lier = constat.code === 'C86' ? T.lierLeLayer : T.lier;
+  const titreDIcone = constat.code === 'C92' ? TEXTES.aFaireDuComposant.couleurDIconeQuestion(texte(constat.faits.hote) ?? contexte.composant) : null;
   return {
     id, constat, origine: null, lieu: noms.length === 0 ? [] : lieuDesVariants(noms), indice: null,
-    titre: [lier, { olive: nomDeLayer(layer) }, T.a, { chemin: nom, vus: [layer] }, T.finDeLaQuestion],
-    titreEnTexte: `${lier}${nomDeLayer(layer)}${T.a}${nom}${T.finDeLaQuestion}`,
-    meta: avecLesFaits(constat, layer, `${noms.length === 0 ? `${lieu.charAt(0).toUpperCase()}${lieu.slice(1)}` : lieu}${suite}`),
+    titre: titreDIcone === null ? [lier, { olive: nomDeLayer(layer) }, T.a, { chemin: nom, vus: [layer] }, T.finDeLaQuestion] : [titreDIcone],
+    titreEnTexte: titreDIcone ?? `${lier}${nomDeLayer(layer)}${T.a}${nom}${T.finDeLaQuestion}`,
+    meta: titreDIcone === null ? avecLesFaits(constat, layer, `${noms.length === 0 ? `${lieu.charAt(0).toUpperCase()}${lieu.slice(1)}` : lieu}${suite}`)
+      : TEXTES.aFaireDuComposant.couleurDIcone(texte(constat.faits.piece) ?? '', texte(constat.faits.variante) ?? '', texte(constat.faits.instance) ?? '', texte(constat.faits.champ) ?? 'fills', texte(constat.faits.calque) ?? '', texte(constat.faits.token) ?? '', nombre(constat.faits.sousInstance) === 1),
     ancien: [lie !== null ? sansPrefixe(lie, contexte.composant) : `${nomDeLayer(layer)}, ${TEXTES.correctionsDuComposant.enDur(texte(constat.faits.champ) ?? 'fills')}`],
     nouveau: effetDuChemin(nom, layer),
     principal: { libelle: T.boutonLier, reponse: reponseDe(premier) },

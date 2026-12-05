@@ -70,3 +70,23 @@ test('E8.3 : un texte à plusieurs text styles dit son layer dans la section Inf
   const info = constat({ code: 'C64', type: 'info', faits: { calque: 'Label', motif: 'styles-mixtes' } });
   assert.equal(ligneDInformation(info, contexte).phrase, 'Le layer « Label » porte plusieurs text styles.');
 });
+
+
+test('P41 3.5 : chaque limite de couverture nomme sa variante, ses éléments et ses layers', () => {
+  const causes = {
+    'apercu-sans-repeint': 'Le plugin ne connaît pas la couleur qui remplace celle de l’aperçu.',
+    'couleur-non-jugee': 'Le plugin n’a pas pu vérifier les couleurs.',
+    'fond-externe-absent': 'Le plugin n’a pas lu le fond autour du composant interne.',
+  };
+  for (const code of ['C49', 'C50'] as const) {
+    for (const [cause, explication] of Object.entries(causes)) {
+      const info = constat({ id: `${code}:couverture:State=Hover:${cause}`, code, type: 'info', famille: 'contraste', layers: [], faits: { cause, variante: 'State=Hover', cibles: 2, calques: 'Libellé / Signe' } });
+      assert.equal(ligneDInformation(info, contexte).phrase, `Dans la variante « State=Hover », le contraste de 2 éléments n’est pas mesuré. Les layers concernés sont « Libellé » et « Signe ». ${explication}`);
+    }
+  }
+});
+
+test('P41 3.5 : une limite de couverture conserve la raison du fond et le singulier', () => {
+  const info = constat({ id: 'C49:couverture:State=Hover:fond-indetermine', code: 'C49', type: 'info', famille: 'contraste', layers: [], faits: { cause: 'fond-indetermine', variante: 'State=Hover', cibles: 1, calques: 'Libellé', raison: 'fond-sans-opacite' } });
+  assert.equal(ligneDInformation(info, contexte).phrase, 'Dans la variante « State=Hover », le contraste de 1 élément n’est pas mesuré. Le layer concerné est « Libellé ». Le plugin n’a pas trouvé de fond opaque.');
+});

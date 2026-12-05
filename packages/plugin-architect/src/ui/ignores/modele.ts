@@ -416,7 +416,8 @@ function precise(constat: Constat, contexte: ContexteDAFaire, groupe: readonly C
       // Une carte réunit les variantes où la même icône garde la couleur de son composant : elle en dit le nombre, non le nom de la première.
       const variantes = new Set(groupe.map(({ faits: dUn }) => texte(dUn.variante) ?? '')).size;
       return {
-        phrase: T.couleurDIcone(texte(faits.piece) ?? '', texte(faits.variante) ?? '', texte(faits.instance) ?? '', texte(faits.champ) ?? 'fills', texte(faits.calque) ?? '', texte(faits.token) ?? '', nombre(faits.sousInstance) === 1, variantes),
+        phrase: T.couleurDIcone(texte(faits.piece) ?? '', texte(faits.variante) ?? '', texte(faits.instance) ?? '', texte(faits.champ) ?? 'fills', texte(faits.calque) ?? '', texte(faits.token) ?? '', nombre(faits.sousInstance) === 1, variantes)
+          + (constat.question?.candidats.length === 0 ? ` ${T.couleurDIconeSansCandidat(hote)}` : ''),
         lieu: '', statut: T.couleurDIconeStatut(hote),
       };
     }

@@ -6,7 +6,7 @@
  * layer, « fond de cadre » et « fond de forme » pour fill, « contour » pour
  * stroke, « bibliothèque » pour library.
  *
- * `EXCEPTIONS` liste les occurrences d'avant la loi, par fichier, entrée et mot.
+ * `EXCEPTIONS` liste les occurrences d'avant la loi et les termes demandés par le mainteneur, par fichier, entrée et mot.
  * Les lots d'interface la vident : une exception qui ne correspond plus à rien
  * est refusée à son tour, pour que la liste ne garde pas d'entrée morte.
  *
@@ -24,7 +24,7 @@ const CATALOGUES = path.join(racine, 'src', 'ui', 'textes');
 
 import { fautes, GLYPHE, type Exception } from '../../plugin-socle/tests/aides/loiDuVocabulaire';
 
-/** Les occurrences d'avant la loi. Chaque lot d'interface retire celles de ses écrans. */
+/** Les occurrences d'avant la loi et les termes demandés par le mainteneur. */
 const EXCEPTIONS: readonly Exception[] = [
   { fichier: 'arbre.ts', entree: "perimetre", mot: GLYPHE },
   { fichier: 'arbre.ts', entree: "'calque-explicite'", mot: "calque" },
@@ -32,6 +32,8 @@ const EXCEPTIONS: readonly Exception[] = [
   { fichier: 'arbre.ts', entree: "'calque-herite'", mot: "calque" },
   // Identifiant de la cause de limite du kit (`calques-non-lus`), pas un texte affiché.
   { fichier: 'ignores.ts', entree: "'calques-non-lus'", mot: "calques" },
+  // P41, lot 3.5 : le mainteneur demande « remplissage » et « contour » pour les couleurs des pièces et des icônes.
+  { fichier: 'ignores.ts', entree: 'strokes', mot: 'contour' },
   { fichier: 'arbre.ts', entree: "'calque-herite'", mot: "calque" },
   { fichier: 'fiche.ts', entree: "modeEtOrigine", mot: GLYPHE },
   { fichier: 'fiche.ts', entree: "action", mot: "bibliothèque" },

@@ -62,7 +62,7 @@ test('D22 : la carte d’information de C85 donne la phrase de la note, sans sta
   const [c85] = controlerOublis(await relever('.sizeWrapperButton'), catalogue);
   const contexte: ContexteDAFaire = { composant: '.sizeWrapperButton', variants: [], layers: new Map() };
   const ligne = ligneDInformation(c85 as Constat, contexte);
-  assert.equal(ligne.phrase, 'Analysez le composant qui l’utilise pour juger ses tokens.');
+  assert.equal(ligne.phrase, 'Les couleurs de ce composant interne ne sont pas vérifiées tant que le composant qui l’utilise n’est pas choisi.');
 });
 
 // ---------------------------------------------------------------------------------------------------------------------------
