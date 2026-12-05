@@ -125,6 +125,11 @@ interface AnalyseCourante {
    * peuvent ajouter un hôte que ce suivi ne nomme pas (`jugerLesHotes`).
    */
   rechercheDHotes?: true;
+  /**
+   * Vrai dès qu'un nœud pouvant poser une instance a été créé ou déplacé depuis le début de la demande, avant que la recherche d'hôtes ait rendu son
+   * résultat : cette recherche a pu le lire ou non, et `suivreLesHotes` périme l'analyse plutôt que de le deviner.
+   */
+  posePossibleAvantLaRecherche?: true;
   /** Les corrections des constats rendus, par identifiant : l'écriture n'écrit que celles-là. */
   corrections: ReadonlyMap<string, Correction>;
   /** Tous les constats de l'analyse, ignorés compris, par identifiant : Ignorer et les questions les retrouvent ici. */
@@ -319,8 +324,8 @@ export type EntreeDeSessionDAnalyse = EntreeDeSession<SortiesDeSession, Requetes
  * état de module, l'heure ni un ordre d'itération rempli ailleurs : les mémoires du kit sont des `WeakMap` par catalogue ou
  * relevé, qui ne changent pas un résultat.
  * - une famille de contrôles : le relevé et le catalogue, dont elle ne lit qu'une part (`projectionsDesControles.ts`) ; le
- *   niveau d'accessibilité pour l'accessibilité ;
- * - `corrections` : les constats du moteur et des règles s'ajoutent aux contrôles, d'où `moteur` et `regles` ;
+ *   niveau d'accessibilité pour l'accessibilité et le thème (C59 juge sa proposition à ce niveau) ;
+ * - `corrections` : les constats du moteur et des règles s'ajoutent aux contrôles, d'où `moteur` et `regles` ; le `niveau` fixe le seuil que C25 et C59 gardent ;
  * - `projection` : les ignorés rangés écartent des constats des corrections.
  */
 const ENTREES_DES_REQUETES: Readonly<Record<NomDeRequete, readonly NomDEntree[]>> = {
@@ -330,9 +335,9 @@ const ENTREES_DES_REQUETES: Readonly<Record<NomDeRequete, readonly NomDEntree[]>
   'controle-oublis': ['releve', 'catalogue'],
   'controle-accessibilite': ['releve', 'catalogue', 'niveau'],
   'controle-typographie': ['releve', 'catalogue', 'hote'],
-  'controle-theme': ['releve', 'catalogue'],
+  'controle-theme': ['releve', 'catalogue', 'niveau'],
   'controle-structure': ['releve', 'catalogue'],
-  corrections: ['releve', 'catalogue', 'moteur', 'regles', 'controles', 'architectureUcm', 'hote', 'couleursDeLaPiece', 'contrasteDeLaPiece'],
+  corrections: ['releve', 'catalogue', 'niveau', 'moteur', 'regles', 'controles', 'architectureUcm', 'hote', 'couleursDeLaPiece', 'contrasteDeLaPiece'],
   projection: ['corrections', 'ignores'],
 };
 
@@ -969,6 +974,8 @@ function suivreLesHotes(identite: IdentiteDAnalyse, lues: { readonly noeuds: rea
   if (!courante || !memeIdentite(courante.identite, identite)) return;
   courante.hotes = new Set(lues.noeuds);
   courante.rechercheDHotes = true;
+  // Un nœud posé pendant la recherche n'est dans aucune liste de `lues` : seul son événement le dit.
+  if (courante.posePossibleAvantLaRecherche) return perimer('document', contexte);
   courante.maitres = new Set([...courante.maitres, ...courante.hotes]);
   const nonEcoutees = [...new Set(lues.pages.map((page) => page ?? 'page-inconnue'))].filter((page) => !courante?.pages.has(page));
   if (nonEcoutees.length > 0) courante.couverture = avecLesPagesNonEcoutees(courante.couverture, nonEcoutees);
@@ -997,8 +1004,9 @@ function peutPoserUneInstance(changement: ChangementRecu): boolean {
  * ou une instance ajoutés peuvent poser la pièce dans un hôte qu'elle ne suit pas. L'analyse affichée se périme alors (P41, lot 3.3).
  */
 function jugerLesHotes(changements: readonly ChangementRecu[], contexte: Contexte): void {
-  if (!courante || courante.perimee || !courante.rechercheDHotes) return;
-  if (changements.some(peutPoserUneInstance)) perimer('document', contexte);
+  if (!courante || courante.perimee || !changements.some(peutPoserUneInstance)) return;
+  if (courante.rechercheDHotes) perimer('document', contexte);
+  else courante.posePossibleAvantLaRecherche = true;
 }
 
 /** Périme l'analyse courante pour un changement de style : elle ne sait pas quels styles elle a lus. */
@@ -1815,7 +1823,7 @@ async function controlesDuKit(
     // toutes les variantes, sur les couleurs réelles, est le lot 3.4 ; d'ici là une pièce n'a ni C49 ni C50 de couleur.
     'controle-accessibilite': () => controlerLAccessibiliteParEtapes(releve, catalogue, { niveau }),
     'controle-typographie': () => controlerLaTypographieParEtapes(releve, catalogue, hote),
-    'controle-theme': () => controlerLeThemeParEtapes(releve, catalogue),
+    'controle-theme': () => controlerLeThemeParEtapes(releve, catalogue, niveau),
     'controle-structure': () => controlerLaStructureParEtapes(releve, catalogue),
   };
   const constats: Constat[] = [];
@@ -1884,10 +1892,12 @@ async function jugerDepuisLHote(
 
 /**
  * Les constats de nom de calque (C89, C90, C91). Ils se jugent après la lecture des règles : une règle `@icons` qui cite un calque l'écarte des
- * propositions. Le catalogue ne se passe qu'en architecture UCM : sans lui, aucun nom d'élément n'est proposé.
+ * propositions. Le catalogue ne se passe qu'en architecture UCM : sans lui, aucun nom d'élément n'est proposé. Les règles d'une pièce
+ * protègent ses propres calques (`iconesDesPieces`, lues par le moteur) : sans elles, le renommage d'un calque qu'elles citent ferait
+ * perdre l'icône de la pièce à l'export de l'hôte.
  */
-function constatsDuNommageDesCalques(releve: ReleveDeComposant, catalogue: CatalogueDeReference, nomsDesIcones: NomsDesIcones, architectureUcm: boolean): Constat[] {
-  return controlerLeNommageDesCalques(releve, { ...(architectureUcm ? { catalogue } : {}), nomsDesIcones });
+function constatsDuNommageDesCalques(releve: ReleveDeComposant, catalogue: CatalogueDeReference, nomsDesIcones: NomsDesIcones, architectureUcm: boolean, nomsDesIconesDesPieces?: ReadonlyMap<string, NomsDesIcones>): Constat[] {
+  return controlerLeNommageDesCalques(releve, { ...(architectureUcm ? { catalogue } : {}), nomsDesIcones, ...(nomsDesIconesDesPieces ? { nomsDesIconesDesPieces } : {}) });
 }
 
 /**
@@ -2490,11 +2500,11 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
       const contrasteDeLaPiece = estUnePiece && couleursJugees && occurrencesJugees && contexteDHote
         ? await calculerParEtapes(controlerLeContrasteDeLaPieceParEtapes(releve, catalogue, { niveau, hote: contexteDHote, couleurs: { verdicts: couleursJugees, occurrences: occurrencesJugees } }), cooperation)
         : [];
-      const brut = mesurerLeCalcul(() => [...duKit, ...contrasteDeLaPiece, ...constatsDuNommageDesCalques(releve, catalogue, nomsDesIcones, architectureUcm), ...(estUnePiece ? [] : constatsDeRegles(reglesLues, moteur.internesAPoser)), ...(estUnePieceInterne(releve) ? sansLesPointsDUnProprietaire(duMoteur) : duMoteur), ...constatsDesPieces(releve, anomalies, architectureUcm, contexteDHote), ...constatsDesInstances(releve, architectureUcm, contexteDHote, catalogue, estUnePiece ? couleursJugees : moteur.apercusDesPieces), ...(information ? [information] : [])], 'controles', true);
+      const brut = mesurerLeCalcul(() => [...duKit, ...contrasteDeLaPiece, ...constatsDuNommageDesCalques(releve, catalogue, nomsDesIcones, architectureUcm, moteur.iconesDesPieces && new Map([...moteur.iconesDesPieces].map(([id, noms]) => [id, [...noms]] as const))), ...(estUnePiece ? [] : constatsDeRegles(reglesLues, moteur.internesAPoser)), ...(estUnePieceInterne(releve) ? sansLesPointsDUnProprietaire(duMoteur) : duMoteur), ...constatsDesPieces(releve, anomalies, architectureUcm, contexteDHote), ...constatsDesInstances(releve, architectureUcm, contexteDHote, catalogue, estUnePiece ? couleursJugees : moteur.apercusDesPieces), ...(information ? [information] : [])], 'controles', true);
       phase('corrections');
       await cooperation.cederSiBesoin();
       // C25 et C29 naissent des corrections : le doublon du moteur se retire après elles. Un C49 d'icône sous un C92 corrigeable mesure l'aperçu de l'icône : il se retire aussi.
-      return sansLeContrasteDesIconesCorrigees(sansLesDoublonsDuMoteur(await calculerParEtapes(proposerLesCorrectionsParEtapes(releve, catalogue, brut, estUnePiece ? { hote: contexteDHote, couleurs: couleursJugees } : undefined), cooperation, 'corrections')));
+      return sansLeContrasteDesIconesCorrigees(sansLesDoublonsDuMoteur(await calculerParEtapes(proposerLesCorrectionsParEtapes(releve, catalogue, brut, estUnePiece ? { hote: contexteDHote, couleurs: couleursJugees } : undefined, niveau), cooperation, 'corrections')));
     });
     if (jeton.leve) return rendre('annulee', [], null);
     await cooperation.cederSiBesoin();

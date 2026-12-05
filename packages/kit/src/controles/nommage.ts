@@ -144,6 +144,16 @@ function segmentsPourLaGrammaire(segments: readonly string[]): string[] {
 }
 
 /**
+ * La propriété d'un token comme la grammaire la lit sans la lecture du composant : son dernier segment, sous la forme que
+ * `segmentsPourLaGrammaire` lui donne (`border-radius` sous la famille `Size` donne `radius`). Le mode Tokens et l'analyse partagent ainsi
+ * une reconnaissance de la propriété explicite.
+ */
+export function proprieteDuNom(nom: string): string {
+  const segments = nom.split('/');
+  return (segments.length > 2 ? segmentsPourLaGrammaire(segments) : segments).at(-1) ?? '';
+}
+
+/**
  * Le token est une longueur du composant, de la forme `Composant/Size/<cran>`. Avec sa lecture, son dernier segment est une taille. Sans elle (mode
  * Tokens, chargement des valeurs), la grammaire lit le nom seul : un suffixe qu'aucun registre ne reconnaît (`dense`) n'en fait pas une taille.
  * Un terme de propriété à la place du cran (`Size/radius`) donne la forme de la propriété : une propriété explicite garde la priorité.

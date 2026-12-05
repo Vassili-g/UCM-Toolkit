@@ -5,7 +5,8 @@
  * Une épaisseur ne se voit que sous un contour visible. Un rayon ne se voit que sous un remplissage visible, un contour visible, un effet
  * visible ou une découpe du contenu. Une valeur non lue (peintures illisibles, effets ou découpe absents du relevé) n'est jamais « sans
  * effet » : le kit ne conclut qu'à partir de ce que le relevé a lu. Cette règle est la seule : C80, C86 et C93 appellent `champSansEffet` ;
- * C29 et la garde de l'épaisseur du relevé d'Architect, qui ne jugent que ce qui se voit, appellent `epaisseurSeVoit`.
+ * C29 et la garde de l'épaisseur du relevé d'Architect, qui ne jugent que ce qui se voit, appellent `epaisseurSeVoit`. L'écriture de C93 juge le
+ * layer vivant de Figma par la même règle (`champSansEffetDuLayerVivant`) juste avant de retirer la liaison : le dessin a pu changer depuis l'analyse.
  */
 import type { Constat } from './constat.js';
 import { constatDuComposant, estUnePieceInterne } from './nommage.js';
@@ -44,6 +45,44 @@ export function champSansEffet(layer: DessinDuLayer, champ: string, lues: Peintu
   if (famille === 'epaisseur') return lues('strokes');
   if (visible('fills') || layer.effetVisible !== false || layer.decoupe !== false) return false;
   return lues('fills') && lues('strokes');
+}
+
+/** Les champs qu'un layer vivant de Figma expose du dessin, tels que Figma les rend : le relevé les lit de la même façon. */
+export interface DessinVivant {
+  readonly fills?: unknown;
+  readonly strokes?: unknown;
+  readonly effects?: unknown;
+  readonly clipsContent?: unknown;
+}
+
+const estUnObjet = (valeur: unknown): valeur is Record<string, unknown> => typeof valeur === 'object' && valeur !== null;
+
+/**
+ * `champSansEffet` sur un layer vivant : les mêmes lectures que le relevé d'Architect. Un champ que le layer n'expose pas n'a aucune
+ * peinture ni aucun effet ; une valeur d'une autre forme (peintures mixtes) ou une découpe qui n'est pas un booléen ne se lit pas, et le
+ * layer n'est alors jamais « sans effet ». Un accesseur qui lève rend le layer non lu, donc non « sans effet ».
+ */
+export function champSansEffetDuLayerVivant(layer: DessinVivant, champ: string): boolean {
+  try {
+    const peintures: Pick<PeintureLue, 'champ' | 'visible' | 'opacite'>[] = [];
+    const lues = new Set<'fills' | 'strokes'>();
+    for (const nom of ['fills', 'strokes'] as const) {
+      const liste = layer[nom];
+      if (liste !== undefined && !Array.isArray(liste)) continue;
+      lues.add(nom);
+      for (const peinture of liste ?? []) if (estUnObjet(peinture)) peintures.push({ champ: nom, visible: peinture.visible !== false, opacite: typeof peinture.opacity === 'number' ? peinture.opacity : 1 });
+    }
+    const effets = layer.effects;
+    const decoupe = layer.clipsContent;
+    const dessin: DessinDuLayer = {
+      peintures,
+      ...(effets === undefined || Array.isArray(effets) ? { effetVisible: (Array.isArray(effets) ? effets : []).some((effet) => estUnObjet(effet) && effet.visible !== false) } : {}),
+      ...(typeof decoupe === 'boolean' ? { decoupe } : {}),
+    };
+    return champSansEffet(dessin, champ, (lu) => lues.has(lu));
+  } catch {
+    return false;
+  }
 }
 
 /**

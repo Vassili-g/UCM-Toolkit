@@ -21,8 +21,8 @@
  * posée est cette instance (les calques lus sous elle, `dansInstances`) ; celle d'une icône posée dans le variant est le variant.
  *
  * Le calque peint est un fait du constat (`faits.surcharge`) : Sélectionner vise le tracé, non l'instance. Les verdicts de l'hôte (`apercus`)
- * font taire le C92 d'une icône dont chaque occurrence repeint l'aperçu (D2) : le maître de la pièce garde le token d'aperçu de l'icône, que
- * l'hôte n'affiche jamais. La réponse du designer à une question C92 se construit avec `emplacementDUnC92` et `correctionDeCouleurDIcone`,
+ * font taire le C92 d'une peinture d'icône que chaque occurrence repeint (D2), à l'adresse du calque peint, du champ et de l'indice : le
+ * maître de la pièce garde la couleur d'aperçu de l'icône, que l'hôte n'affiche jamais. La réponse du designer à une question C92 se construit avec `emplacementDUnC92` et `correctionDeCouleurDIcone`,
  * comme la proposition.
  */
 import { joinTokenPath } from '../format/chemins-de-tokens.js';
@@ -87,8 +87,8 @@ function dejaJugee(layer: LayerLu, { calque, champ, indice }: PeintureDInstance)
  * Un relevé de pièce interne analysée seule n'a pas de propriétaire : sans contexte d'hôte établi, aucun constat. Avec lui, le
  * propriétaire est l'hôte du contexte, non le nom de la pièce (P41, lot 2.2).
  *
- * `verdicts` sont ceux que le jugement de l'hôte rend pour les variantes de pièce : une couleur qu'une icône tient de son composant, avec un
- * verdict `apercu`, est repeinte par chaque occurrence, et son C92 se tait.
+ * `verdicts` sont ceux que le jugement de l'hôte rend pour les variantes de pièce : une peinture qu'une icône tient de son composant, liée ou
+ * libre, avec un verdict `apercu` à l'adresse du calque peint (calque, champ, indice), est repeinte par chaque occurrence, et son C92 se tait.
  */
 export function constatsDesCouleursDInstance(
   releve: ReleveDeComposant, dossier: string | undefined, hote?: ContexteDHote, catalogue?: CatalogueDeReference, verdicts: readonly CouleurDePieceJugee[] = [],
@@ -96,7 +96,8 @@ export function constatsDesCouleursDInstance(
   if (dossier === undefined || couleursDeLaPieceSansHote(releve, hote)) return [];
   const proprietaire = proprietaireDesTokens(releve, hote);
   const proposeur = catalogue ? proposeurDuTokenDeLHote(releve, proprietaire, catalogue) : undefined;
-  const apercus = new Set(verdicts.filter(({ verdict }) => verdict === 'apercu').flatMap(({ variant, noeuds, champ, token }) => noeuds.map((noeud) => JSON.stringify([variant, noeud, champ, token]))));
+  // Un aperçu se désigne par le calque peint, le champ et l'indice : un autre tracé de la même icône, ou une autre peinture du même calque, garde son C92.
+  const apercus = new Set(verdicts.flatMap(({ verdict, variant, noeuds, champ, indice }) => (verdict === 'apercu' && indice !== undefined ? noeuds.map((noeud) => JSON.stringify([variant, noeud, champ, indice])) : [])));
   const constats: Constat[] = [];
   const juger = (variant: VariantDeLHote, piece: string | null): void => {
     for (const layer of variant.layers ?? []) {
@@ -113,7 +114,7 @@ export function constatsDesCouleursDInstance(
         const token = liaison ? joinTokenPath(liaison.variable.collection, liaison.variable.nom) : null;
         if (token !== null && (estUnTokenDuComposantHote(token, proprietaire, dossier) || dejaJugee(layer, emplacement))) continue;
         const code = changee && !(token !== null && composantDeLIcone !== undefined && estUnTokenDuComposantHote(token, composantDeLIcone, dossier)) ? 'C88' : 'C92';
-        if (code === 'C92' && liaison && apercus.has(JSON.stringify([variant.id, layer.id, emplacement.champ, liaison.variable.id]))) continue;
+        if (code === 'C92' && apercus.has(JSON.stringify([variant.id, emplacement.calque.id, emplacement.champ, emplacement.indice]))) continue;
         const origine = token === null ? 'en-dur' : estDansLeDossier(token, dossier) ? 'autre-composant' : 'hors-composant';
         const id = identifiantDeLEmplacement(code, variant, layer, emplacement);
         constats.push({

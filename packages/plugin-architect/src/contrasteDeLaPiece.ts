@@ -2,7 +2,7 @@
  * Ce que l'analyse de l'hôte dit des repeints de ses occurrences, au format que le contraste du kit lit (P41, lot 3.4).
  *
  * Le jugement est celui du socle (`jugerLesCouleursDesPieces`) : il relève les occurrences de la pièce, les variantes que chacune atteint
- * et les emplacements qu'elle repeint, par chemin publié. Ce fichier traduit ces emplacements en identifiants de calques des variantes de
+ * et les adresses qu'elle repeint (calque, champ, indice). Ce fichier traduit ces adresses en identifiants de calques des variantes de
  * la pièce, et la signature d'une peinture en la peinture qu'elle désigne ; il ne juge aucune couleur ni aucun contraste. Une variable
  * liée se retrouve par son identifiant Figma, car le catalogue range les variables par clé.
  *
@@ -15,7 +15,7 @@ import {
   type RepeintDeLOccurrence,
 } from '@ucm-kit/core/controles';
 import type { ResultatInterne } from 'ucm-plugin-socle/src/composant/analyse/resultat';
-import { jugerLesCouleursDesPieces } from 'ucm-plugin-socle/src/composant/contract/jugementDesCouleurs';
+import { cleDuCalque, jugerLesCouleursDesPieces } from 'ucm-plugin-socle/src/composant/contract/jugementDesCouleurs';
 
 /** La clé du catalogue d'une variable désignée par son identifiant Figma ; `undefined` quand la lecture échoue. */
 export type ResolutionDeVariable = (identifiant: string) => Promise<string | undefined>;
@@ -55,46 +55,20 @@ export async function occurrencesDeContraste(
   const cles = new Map<string, string | undefined>();
   for (const identifiant of identifiants) cles.set(identifiant, await resoudre(identifiant).catch((): undefined => undefined));
 
-  // Le chemin publié d'un calque le retrouve dans la variante, mais plusieurs calques peuvent le partager : une instance d'icône et ce qu'elle
-  // contient n'ont qu'un chemin. Les calques d'un chemin se rendent dans l'ordre de la lecture du maître, un parent avant ses enfants.
-  const calquesParChemin = new Map<string, Map<string, string[]>>();
-  const calquesDe = (variante: string, chemin: readonly string[]): string[] => {
-    let index = calquesParChemin.get(variante);
-    if (!index) {
-      index = new Map();
-      for (const [id, publie] of jugement.cheminsParVariante.get(variante) ?? []) index.set(JSON.stringify(publie), [...(index.get(JSON.stringify(publie)) ?? []), id]);
-      calquesParChemin.set(variante, index);
-    }
-    return index.get(JSON.stringify(chemin)) ?? [];
-  };
-  // Les calques du maître qui portent une couleur à ce chemin et ce champ : le jugement les nomme avec chaque couleur qu'il juge.
-  const porteurs = new Map<string, Set<string>>();
-  for (const { variant, chemin, champ, noeuds } of [...jugement.couleurs, ...jugement.tenues]) {
-    const cle = JSON.stringify([variant, chemin, champ]);
-    porteurs.set(cle, new Set([...(porteurs.get(cle) ?? []), ...noeuds]));
-  }
-  /**
-   * Le ou les calques que le repeint d'un emplacement atteint. Un chemin partagé ne distribue pas la peinture à tous ses calques : elle va à
-   * ceux qui portent une couleur dans le maître, sinon au dernier, le plus profond. L'instance qui contient l'icône n'en prend pas la couleur.
-   */
-  const calquesPeints = (variante: string, chemin: readonly string[], champ: string): string[] => {
-    const membres = calquesDe(variante, chemin);
-    if (membres.length <= 1) return membres;
-    const qui = porteurs.get(JSON.stringify([variante, chemin, champ]));
-    const portent = membres.filter((id) => qui?.has(id));
-    return portent.length > 0 ? portent : [membres[membres.length - 1]];
-  };
+  // Le calque d'une adresse se retrouve dans la variante par son chemin publié et sa position dans ce chemin : une instance d'icône et ce qu'elle
+  // contient partagent un chemin, mais jamais une adresse. Aucune peinture ne se distribue à un calque voisin.
+  const calquesDe = (variante: string, chemin: readonly string[], suffixe: string): string[] => jugement.calquesParAdresse.get(variante)?.get(cleDuCalque(chemin, suffixe)) ?? [];
 
   return concernees.map(({ instance, atteintes, repeints, incertains }): OccurrenceDeContraste => {
     const gardees = atteintes.filter((id) => variantes.has(id));
     const poses: RepeintDeLOccurrence[] = [];
     const inconnus: EmplacementIncertain[] = [];
     for (const variante of gardees) {
-      for (const { chemin, champ, indice, signature } of repeints) {
-        for (const calque of calquesPeints(variante, chemin, champ)) poses.push({ variante, calque, champ, indice, pose: poseDe(signature, cles) });
+      for (const { chemin, suffixe, champ, indice, signature } of repeints) {
+        for (const calque of calquesDe(variante, chemin, suffixe)) poses.push({ variante, calque, champ, indice, pose: poseDe(signature, cles) });
       }
-      for (const { chemin, champ, indice } of incertains) {
-        for (const calque of calquesPeints(variante, chemin, champ)) inconnus.push({ variante, calque, champ, indice });
+      for (const { chemin, suffixe, champ, indice } of incertains) {
+        for (const calque of calquesDe(variante, chemin, suffixe)) inconnus.push({ variante, calque, champ, indice });
       }
     }
     return { instance, atteintes: gardees, repeints: poses, incertains: inconnus };

@@ -59,7 +59,7 @@ test('E-1 : un verdict réel garde C66 hors premier plan sur la pièce seule ; u
   const token = `components.${FOND.replace(/\//g, '.')}`;
   const reelle = verdictDeLaCouleur({ token, hote: 'Pastille', dossier: 'components', emplacement: 'x', affichantes: [] });
   assert.equal(reelle, 'reelle');
-  const jugees = (verdict: CouleurDePieceJugee['verdict']): CouleurDePieceJugee[] => [{ variant: 'v1', noeuds: ['Iicone;trace'], champ: 'fills', token, verdict }];
+  const jugees = (verdict: CouleurDePieceJugee['verdict']): CouleurDePieceJugee[] => [{ variant: 'v1', noeuds: ['icone'], champ: 'fills', token, verdict, indice: 0 }];
   assert.equal(horsPremierPlan(sansLesCouleursJugeesParLHote(duKit, jugees(reelle), piece)).length, 1, 'verdict réel : C66 reste');
   assert.equal(horsPremierPlan(sansLesCouleursJugeesParLHote(duKit, jugees('apercu'), piece)).length, 0, 'verdict d’aperçu : C66 se retire');
 });

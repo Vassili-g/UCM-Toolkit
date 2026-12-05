@@ -55,5 +55,5 @@ test('la carte C20 du fichier du composant nomme la valeur à écrire, et renvoi
   const local = carteDAFaire(carte({}), contexte);
   assert.deepEqual(local.faits, [{ libelle: 'Alias à modifier', lignes: ['`Panneau/Size/height` → `Dimension/640`, à remplacer par la valeur 640 px'] }]);
   assert.equal(local.statut, 'Dans la fenêtre Variables, écrivez 640 px dans ce token, au lieu de viser une primitive');
-  assert.match(carteDAFaire(carte({ distant: 1, library: 'Atlas' }), contexte).statut ?? '', /mode Tokens/);
+  assert.match(carteDAFaire(carte({ distant: 1, modeTokens: 1, library: 'Atlas' }), contexte).statut ?? '', /mode Tokens/);
 });

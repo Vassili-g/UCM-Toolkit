@@ -689,11 +689,23 @@ const estDisparue = (lue: DestinationLue | undefined): boolean => lue?.rendu ===
 
 const texteDe = (valeur: unknown): string | undefined => typeof valeur === 'string' && valeur !== '' ? valeur : undefined;
 
+/** Un détail que Figma refuse de lire reste absent du constat, sans changer l'existence de la destination ni la rendre illisible. */
+function detailLu<T>(lire: () => T): T | undefined {
+  try { return lire(); } catch { return undefined; }
+}
+
+/**
+ * Une destination `removed` est supprimée sans lire autre chose : Figma lève à la lecture de son `type` et de son `name`. Une destination
+ * vivante garde les détails que Figma veut bien rendre. Un `removed` illisible lève, et `destinationsDisparues` note la destination `illisible`.
+ */
 function lectureDeLaDestination(id: string, noeud: unknown): DestinationLue {
   if (noeud === null || noeud === undefined) return { id, rendu: 'absente' };
-  const { type, name, parent, removed } = noeud as { type?: unknown; name?: unknown; parent?: { name?: unknown } | null; removed?: unknown };
-  const detail = { ...(texteDe(type) ? { type: texteDe(type) } : {}), ...(texteDe(name) ? { nom: texteDe(name) } : {}), ...(texteDe(parent?.name) ? { parent: texteDe(parent?.name) } : {}) };
-  return { id, rendu: removed === true ? 'supprimee' : 'presente', ...detail };
+  const lu = noeud as { type?: unknown; name?: unknown; parent?: { name?: unknown } | null; removed?: unknown };
+  if (lu.removed === true) return { id, rendu: 'supprimee' };
+  const type = texteDe(detailLu(() => lu.type));
+  const nom = texteDe(detailLu(() => lu.name));
+  const parent = texteDe(detailLu(() => lu.parent?.name));
+  return { id, rendu: 'presente', ...(type ? { type } : {}), ...(nom ? { nom } : {}), ...(parent ? { parent } : {}) };
 }
 
 /**

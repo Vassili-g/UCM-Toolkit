@@ -45,6 +45,8 @@ export interface CibleDeSaisie {
   presents: readonly string[];
   /** Un nom que la règle suggère sans l'établir (le nom de la propriété d'un texte piloté par une propriété partagée) ; jamais retenu avant la réponse du designer. */
   propose?: string;
+  /** La référence de propriété qui pilote ces calques (C91) : l'écriture la relit avant de renommer. Le rang de la cible ne la retrouve pas, une cible retirée décale les suivantes. */
+  reference?: string;
 }
 
 export interface Question {

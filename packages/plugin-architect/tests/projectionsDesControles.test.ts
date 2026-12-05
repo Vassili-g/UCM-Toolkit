@@ -273,7 +273,7 @@ const SCENARIOS: readonly Scenario[] = [
     modifier: (donnees) => { variableDe(donnees, 'b-fond-hover').nom = 'Button/color/primary/contained/pressed/background'; },
   },
   {
-    nom: 'le niveau d’accessibilité', projections: ['controle-accessibilite'], constatsAuMoins: ['controle-accessibilite'],
+    nom: 'le niveau d’accessibilité', projections: ['controle-accessibilite', 'controle-theme'], constatsAuMoins: ['controle-accessibilite'],
     modifier: (_donnees, niveau) => { niveau.valeur = 'AA'; },
   },
   {
@@ -392,7 +392,7 @@ test('la reprise suit la projection : un nom de calque rejoue six familles, un t
   const nom = await famillesRejouees(entree, SCENARIOS[3].modifier);
   assert.deepEqual(nom.rejouees, ['controle-mapping', 'controle-couches', 'controle-oublis', 'controle-accessibilite', 'controle-typographie', 'controle-theme', 'controle-structure']);
   const niveau = await famillesRejouees(entree, SCENARIOS[9].modifier);
-  assert.deepEqual(niveau.rejouees, ['controle-accessibilite', 'controle-structure']);
+  assert.deepEqual(niveau.rejouees, ['controle-accessibilite', 'controle-theme', 'controle-structure']);
 });
 
 test('sans changement, toute famille que l’entrée a jugée est reprise ; sans entrée, toutes se calculent', async () => {

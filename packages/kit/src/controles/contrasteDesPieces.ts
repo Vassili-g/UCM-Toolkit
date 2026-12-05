@@ -78,7 +78,7 @@ const cleDe = (calque: string, champ: Champ, indice: number): string => `${calqu
 /** Les calques d'une variante : les siens et ceux que le relevé a lus sous ses instances, que le contraste mesure aussi (icônes). */
 const calquesDeLaVariante = (variant: VariantLu): readonly LayerLu[] => (variant.dansInstances ? [...variant.layers, ...variant.dansInstances] : variant.layers);
 
-/** Les verdicts des peintures d'une variante, par calque, champ et indice. Une liaison se retrouve par son token, comme le fait C87. */
+/** Les verdicts des peintures d'une variante, par calque, champ et indice. Une liaison se retrouve par son token et, quand le verdict porte `indice`, par son rang : deux peintures du même token ne se confondent pas, comme pour C87 et C92. */
 function verdictsDeLaVariante(variant: VariantLu, verdicts: readonly CouleurDePieceJugee[]): Map<string, CouleurDePieceJugee['verdict']> {
   const rendus = new Map<string, CouleurDePieceJugee['verdict']>();
   const calques = new Map(calquesDeLaVariante(variant).map((layer) => [layer.id, layer]));
@@ -93,6 +93,7 @@ function verdictsDeLaVariante(variant: VariantLu, verdicts: readonly CouleurDePi
       }
       for (const liaison of [...layer.liaisons, ...(layer.texte?.plages ?? []).flatMap((plage) => plage.liaisons)]) {
         if (liaison.surcharge || liaison.champ !== couleur.champ || liaison.illisible) continue;
+        if (couleur.indice !== undefined && (liaison.indice ?? 0) !== couleur.indice) continue;
         if (joinTokenPath(liaison.variable.collection, liaison.variable.nom) === couleur.token) rendus.set(cleDe(noeud, couleur.champ, liaison.indice ?? 0), couleur.verdict);
       }
     }
@@ -186,7 +187,7 @@ const TOLERANCE_DE_TAILLE = 0.01;
  *
  * Les boîtes du relevé sont absolues sur la page du variant : les descendants du maître passent du repère de sa page à celui de l'occurrence,
  * par la translation qui amène la racine du maître sur l'instance. L'instance est la racine greffée : son opacité et sa visibilité sont celles
- * que Figma rend, déjà reprises du maître ou surchargées, et ne se composent pas avec celles du maître.
+ * que Figma rend, déjà reprises du maître ou surchargées, et ne se composent pas avec celles du maître. Les modes explicites de l'instance l'emportent sur ceux du maître : Figma rend l'occurrence dans les modes de l'instance, qu'elle hérite du maître ou les surcharge.
  */
 function greffer(vue: VariantLu, fond: FondDeLOccurrence): { variant: VariantLu; layers: Set<string> } | null {
   const instance = fond.layers.find((layer) => layer.id === fond.instance);
@@ -202,7 +203,7 @@ function greffer(vue: VariantLu, fond: FondDeLOccurrence): { variant: VariantLu;
   const greffe: LayerLu = {
     ...racine, parent: instance.parent, dimensions: { ...maitre, x: posee.x, y: posee.y },
     opacite: instance.opacite, visible: instance.visible,
-    ...(instance.modesExplicites || racine.modesExplicites ? { modesExplicites: { ...instance.modesExplicites, ...racine.modesExplicites } } : {}),
+    ...(instance.modesExplicites || racine.modesExplicites ? { modesExplicites: { ...racine.modesExplicites, ...instance.modesExplicites } } : {}),
   };
   const descendants = vue.layers.filter((propre) => propre !== racine).map(deplacer);
   const layers = fond.layers.flatMap((layer) => (layer.id === instance.id ? [greffe, ...descendants] : [layer]));
@@ -239,7 +240,7 @@ export function* vuesDeLaPiece(variants: readonly VariantLu[], couleurs: Couleur
         ...(fonds.size > 0 ? { fondsInconnus: fonds } : {}),
         ...(occurrence ? { occurrence: occurrence.instance } : {}),
       };
-      const signature = JSON.stringify([[...poses], [...limites], greffe ? occurrence?.instance : null]);
+      const signature = JSON.stringify([[...poses], [...limites], [...fonds], greffe ? occurrence?.instance : null]);
       if (!parSignature.has(signature)) parSignature.set(signature, vue);
     }
     vues.push(...parSignature.values());

@@ -3,8 +3,8 @@ import { natureDuChamp } from '../referentiel/architecture.js';
 import { formeReconnue } from '../referentiel/reconnaissance.js';
 import type { CatalogueDeReference } from './catalogue.js';
 import type { Constat } from './constat.js';
-import { axesDesProprietes, axesDuReleve, axesDuReleveParEtapes, constatDuComposant, estUnePieceInterne, memeValeurDAxe, roleDesTokensPourLesValeurs, valeurDuTokenGroupe, tokensDuComposantParEtapes, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
-import type { ReleveDeComposant, VariantLu, WrapperLu } from './releve.js';
+import { axesDesProprietes, axesDuReleve, axesDuReleveParEtapes, constatDuComposant, estLaFamilleTaille, estUnePieceInterne, memeValeurDAxe, roleDesTokensPourLesValeurs, valeurDuTokenGroupe, tokensDuComposantParEtapes, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
+import { lectureComplete, type ReleveDeComposant, type VariantLu, type WrapperLu } from './releve.js';
 import { estDistante, libraryDuToken } from './remplacantDAlias.js';
 
 function* tokenDuVariant(
@@ -326,8 +326,14 @@ export function sansLaCascadeDesVariants(constats: readonly Constat[]): Constat[
   return constats.filter(({ code, faits }) => !CODES_DE_LA_CASCADE.includes(code) && !(code === 'C32' && faits.motif === 'sans-variant'));
 }
 
-/** C32 porte `couleur: 1` pour un token de couleur, pour qu'Architect groupe ses cartes sans relire le nom ; les autres faits restent les mêmes. */
-const couleurDuToken = (token: TokenDuComposant): { couleur?: 1 } => (token.variable.type === 'COLOR' ? { couleur: 1 } : {});
+/**
+ * C32 porte la sorte du token, pour qu'Architect groupe ses cartes sans relire le nom : `couleur: 1` pour un token `COLOR`, `taille: 1` pour un
+ * `FLOAT` que la famille `Size` du composant range (deuxième segment), rien pour tout autre token (un libellé, une opacité) que `components` ne range pas.
+ */
+const sorteDuToken = (token: TokenDuComposant): { couleur?: 1; taille?: 1 } => {
+  if (token.variable.type === 'COLOR') return { couleur: 1 };
+  return token.variable.type === 'FLOAT' && estLaFamilleTaille(token.variable.nom.split('/')[1] ?? '') ? { taille: 1 } : {};
+};
 
 export function controlerOublis(releve: ReleveDeComposant, catalogue: CatalogueDeReference): Constat[] {
   const calcul = controlerOublisParEtapes(releve, catalogue);
@@ -349,8 +355,7 @@ export function constatDePieceInterne(releve: Pick<ReleveDeComposant, 'jeu'>): C
 export function* controlerOublisParEtapes(releve: ReleveDeComposant, catalogue: CatalogueDeReference): Generator<void, Constat[]> {
   if (estUnePieceInterne(releve)) return [constatDePieceInterne(releve)];
   const constats: Constat[] = [];
-  const lectureComplete = releve.lecture.variantsNonLus.length === 0 && releve.lecture.layersNonLus === 0;
-  if (!lectureComplete) return constats;
+  if (!lectureComplete(releve)) return constats;
   const axes = yield* axesDuReleveParEtapes(releve, catalogue);
   const tokens = yield* tokensDuComposantParEtapes(releve, catalogue);
   let collection: CatalogueDeReference['collections'][number] | undefined;
@@ -433,7 +438,7 @@ export function* controlerOublisParEtapes(releve: ReleveDeComposant, catalogue: 
       }
     }
     if (!lecture) {
-      constats.push(constatDuComposant('C32', 'tokens', 'verifier', token.variable.cle, { token: token.variable.nom, motif: 'nom-illisible', ...couleurDuToken(token) }));
+      constats.push(constatDuComposant('C32', 'tokens', 'verifier', token.variable.cle, { token: token.variable.nom, motif: 'nom-illisible', ...sorteDuToken(token) }));
       continue;
     }
     const { sansVariant, wrappers: wrappersDuToken } = lecture;
@@ -458,7 +463,7 @@ export function* controlerOublisParEtapes(releve: ReleveDeComposant, catalogue: 
     if (!sansVariant && liee) continue;
     if (!sansVariant && (illisibles.couleur || illisibles.autre) && (token.variable.type === 'COLOR' ? illisibles.couleur : illisibles.autre)) continue;
     constats.push(constatDuComposant('C32', 'tokens', 'verifier', token.variable.cle, {
-      token: token.variable.nom, motif: sansVariant ? 'sans-variant' : 'inutilise', ...couleurDuToken(token),
+      token: token.variable.nom, motif: sansVariant ? 'sans-variant' : 'inutilise', ...sorteDuToken(token),
       // Un token inutilisé d'une library se supprime dans le fichier de cette library, que la carte nomme.
       ...(!sansVariant && estDistante(catalogue, token.variable) ? { distant: 1, ...(libraryDuToken(catalogue, token.variable) ? { library: libraryDuToken(catalogue, token.variable)! } : {}) } : {}),
     }));

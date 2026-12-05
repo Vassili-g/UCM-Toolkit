@@ -26,7 +26,7 @@ import { versOctet, versRgb8 } from '../emplois/couleur.js';
 import { natureDuChamp } from '../referentiel/architecture.js';
 import { ECHELLES_DE_REFERENCE } from '../referentiel/reference.js';
 import { IDENTIFIANT_DES_FORMES_TOLEREES } from '../referentiel/vocabulaire.js';
-import { couleurDeLiaison } from './accessibilite.js';
+import { combinaisonDuLayer, couleurDeLiaison } from './accessibilite.js';
 import { candidatDeLongueur, EGALITE_EN_PIXELS } from './candidatsDeLongueur.js';
 import { collectionDuCatalogue, collectionParCle, variableDuCatalogue, type CatalogueDeReference, type LibrariesActives, type VariableDuCatalogue } from './catalogue.js';
 import type { Constat, Correction } from './constat.js';
@@ -173,13 +173,17 @@ export function longueurDuLayer(layer: LayerLu, liaison: LiaisonLue): number | u
 
 type Verdict = 'egale' | 'differe' | 'illisible';
 
-/** Ce candidat vaut-il ce que le layer rend ? Le mode d'une collection est celui du variant, sinon le premier, comme la mesure du contraste. */
+/**
+ * Ce candidat vaut-il ce que le layer rend ? Le mode d'une collection est celui que le layer subit (`combinaisonDuLayer` : les modes qu'il
+ * pose ou que ses ancêtres posent), sinon celui du variant, sinon le premier, comme la mesure du contraste.
+ */
 function verdictDeLaValeur(catalogue: CatalogueDeReference, variant: VariantLu, layer: LayerLu, liaison: LiaisonLue, candidat: VariableActive): Verdict {
   const variable = variableDuCatalogue(catalogue, candidat.cle);
   if (variable === 'absente' || variable.etat !== 'presente' || variable.valeurs === undefined) return 'illisible';
+  const combinaison = combinaisonDuLayer(variant, layer, { modes: new Map(), etiquette: '' }, catalogue);
   if (candidat.type === 'COLOR') {
     const vue = couleurDuLayer(layer, liaison);
-    const proposee = couleurDeLiaison(catalogue, variant, { modes: new Map(), etiquette: '' }, candidat.cle);
+    const proposee = couleurDeLiaison(catalogue, variant, combinaison, candidat.cle);
     if (!vue || proposee === 'mode-illisible') return 'illisible';
     return memeCouleur(vue, proposee) ? 'egale' : 'differe';
   }
@@ -187,7 +191,7 @@ function verdictDeLaValeur(catalogue: CatalogueDeReference, variant: VariantLu, 
   const collection = collectionDuCatalogue(catalogue, variable.collection);
   if (vue === undefined || collection === 'absente') return 'illisible';
   const brut = variant.modesEffectifs[collection.cle] ?? variant.modesEffectifs[collection.nom];
-  const mode = collection.modes.find((entree) => entree.id === brut || entree.nom === brut)?.id ?? collection.modes[0]?.id;
+  const mode = combinaison.modes.get(collection.cle) ?? collection.modes.find((entree) => entree.id === brut || entree.nom === brut)?.id ?? collection.modes[0]?.id;
   const proposee = mode === undefined ? undefined : candidatDeLongueur(catalogue, variable).parMode[mode];
   if (proposee === undefined) return 'illisible';
   return Math.abs(proposee - vue) <= EGALITE_EN_PIXELS + 1e-9 ? 'egale' : 'differe';

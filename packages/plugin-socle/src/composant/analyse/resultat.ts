@@ -162,6 +162,11 @@ export type ResultatInterne = {
   taillesDIconesExposees: readonly string[];
   /** Les règles telles que l'étape `regles` les a lues. */
   rules: ExtractedRules;
+  /**
+   * Les noms d'icône que les règles de chaque pièce posée déclarent, par identifiant du propriétaire de la pièce (le jeu de variants ou le
+   * composant seul, comme `WrapperLu.id`). Une pièce sans entrée n'a pas eu ses règles lues. Absent d'un double de test.
+   */
+  iconesDesPieces?: ReadonlyMap<string, ReadonlySet<string>>;
   couverture: CouvertureDeLAnalyse;
   pourLaPublication: PourLaPublication;
 };
@@ -797,6 +802,7 @@ async function calculerUnProprietaire(
   const index = await contexte.index;
   const resolver = new VariableNameResolver({ index, warnings, ressources: inventaires?.ressources ?? ressourcesDesVariables() });
 
+  const iconesDesPieces = await nomsDIconesDesPieces(composed, mainByInstanceId, inventaires);
   const extracted = await extractStructure(
     matrix,
     matrixWarnings,
@@ -808,7 +814,7 @@ async function calculerUnProprietaire(
     imbriques,
     annoncer,
     mainByInstanceId,
-    await nomsDIconesDesPieces(composed, mainByInstanceId, inventaires),
+    iconesDesPieces,
   );
   markProjectionWarningsSince(warningCursor);
   warnings.push(...extracted.notices);
@@ -882,6 +888,7 @@ async function calculerUnProprietaire(
     imbriques,
     taillesDIconesExposees: [],
     rules,
+    iconesDesPieces,
     couverture: couvertureDe(bornee?.bilan),
     pourLaPublication: {
       pieces: new Map(),

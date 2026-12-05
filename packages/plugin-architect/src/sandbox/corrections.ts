@@ -11,6 +11,10 @@
  * fois, analyse comprise : une demande reçue pendant ce temps rend `occupe`. Le
  * lot écrit, `corrections-appliquees` part, puis l'analyse est périmée.
  *
+ * Un clic sur Appliquer pose un seul point d'annulation, après toutes les écritures : celui du lot de liaisons, de règles et de noms
+ * (`ecrireLeLot`), ou, quand le lot n'en pose pas (rien écrit, ou lot sans écriture après des alias de structure), celui de
+ * l'orchestrateur (`Ecritures.pointDAnnulation`). L'écriture de structure ne pose pas le sien (`sansPointDAnnulation`).
+ *
  * `servir-de-modele` rend `modele-propose` : les constats C24 de `proposerLaPropagation`
  * du kit, dont les corrections sont retenues dans l'analyse courante pour
  * `appliquer-corrections`, et `retires`, les C81 de ce modèle. Le variant vient
@@ -20,10 +24,10 @@
  */
 import { proposerLaPropagation, type Correction } from '@ucm-kit/core/controles';
 
-import { ecrireLeLot, type MotifDeLiaisonSaute, type ResultatDUnLot } from '../ecriture/liaisons';
+import { ecrireLeLot, poserLePointDAnnulation, type ApiDeLiaisons, type MotifDeLiaisonSaute, type ResultatDUnLot } from '../ecriture/liaisons';
 import type { MotifDeReglesSaute } from '../ecriture/regles';
 import { selectionnerLesLayers } from '../ecriture/selection';
-import { ecrireLaStructure, type MotifDeStructureSaute, type ResultatDEcritureDeStructure } from '../ecriture/structure';
+import { ecrireLaStructure, type MotifDeStructureSaute, type OptionsDeStructure, type ResultatDEcritureDeStructure } from '../ecriture/structure';
 import { estEcrite, SORTES_ECRITES, type DemandeDeCorrections, type SorteEcrite } from '../messages/corrections';
 import {
   analyseCourante, catalogueDeLAnalyse, constatDeLAnalyse, correctionsDeLAnalyse, perimerApresUneEcriture, prendreLaPlaceDUneEcriture, releveDeLAnalyse, retenirLaPropagation,
@@ -38,14 +42,28 @@ export interface Ecritures {
   lot(corrections: readonly Correction[]): Promise<ResultatDUnLot>;
   /** Les alias de mode : `nomsLus` donne le nom que l'analyse a lu sur la variable de chaque correction. Absent, ils sont sautés `non-pris-en-charge`. */
   structure?(corrections: readonly Correction[], nomsLus: ReadonlyMap<string, string>): Promise<ResultatDEcritureDeStructure>;
+  /** Pose le point d'annulation du clic, quand les écritures de structure en laissent le soin à l'orchestrateur. Absent, aucun point n'est posé. */
+  pointDAnnulation?(): void;
   selectionner(layers: readonly string[]): Promise<unknown>;
 }
 
-const ECRITURES_DE_FIGMA: Ecritures = {
-  lot: (corrections) => ecrireLeLot(corrections),
-  structure: (corrections, nomsLus) => ecrireLaStructure(corrections, { nomsLus }),
-  selectionner: (layers) => selectionnerLesLayers(layers, retenirLaSelectionDuPlugin),
-};
+/** Ce que les tests remplacent dans les écritures de Figma : l'API des liaisons, qui porte aussi le point d'annulation, et celle de la structure. */
+export interface PortsDesEcritures {
+  readonly liaisons?: ApiDeLiaisons;
+  readonly structure?: Pick<OptionsDeStructure, 'api' | 'stockage' | 'heure' | 'lot'>;
+}
+
+/** Les écritures de Figma du domaine. La structure laisse son point d'annulation à l'orchestrateur : un clic, un point. */
+export function ecrituresDeFigma(ports: PortsDesEcritures = {}): Ecritures {
+  return {
+    lot: (corrections) => ecrireLeLot(corrections, {}, ports.liaisons),
+    structure: (corrections, nomsLus) => ecrireLaStructure(corrections, { ...ports.structure, nomsLus, sansPointDAnnulation: true }),
+    pointDAnnulation: () => poserLePointDAnnulation(ports.liaisons),
+    selectionner: (layers) => selectionnerLesLayers(layers, retenirLaSelectionDuPlugin),
+  };
+}
+
+const ECRITURES_DE_FIGMA: Ecritures = ecrituresDeFigma();
 
 /** Tout motif qu'une correction sautée peut porter, sauf `conteneur-reste`, que `resumeDuLot` dit à part. Un motif ajouté sans raison ne compile plus. */
 type MotifAvecRaison = Exclude<MotifDeLiaisonSaute | MotifDeReglesSaute | MotifDeStructureSaute, 'conteneur-reste'> | 'analyse-perimee' | 'correction-inconnue' | 'non-pris-en-charge';
@@ -145,6 +163,8 @@ async function appliquer(demande: Extract<DemandeDeCorrections, { type: 'appliqu
   const compte = Object.fromEntries(SORTES_ECRITES.map((sorte) => [sorte, 0])) as Record<SorteEcrite, number>;
   let calquesRenommes = 0;
   let ecrit = false;
+  // Des écritures de structure sont faites et aucun point ne les ferme encore : le lot de liaisons le posera, sinon l'orchestrateur.
+  let pointAPoser = false;
   try {
     const connues = correctionsDeLAnalyse(demande.analyse);
     if (connues === null) {
@@ -169,10 +189,12 @@ async function appliquer(demande: Extract<DemandeDeCorrections, { type: 'appliqu
           const lot = await ecritures.structure(alias, nomsLus);
           compte['alias-de-mode'] += lot.ecrites.length;
           ecrit = lot.ecrites.length > 0;
+          pointAPoser = ecrit;
           sautees.push(...lot.sautees);
         } catch {
           // Le lot a pu écrire avant de lever : l'analyse se périme dans tous les cas.
           ecrit = true;
+          pointAPoser = true;
           sautees.push(...alias.map(({ id }) => ({ id, motif: 'erreur' })));
         }
       }
@@ -184,12 +206,23 @@ async function appliquer(demande: Extract<DemandeDeCorrections, { type: 'appliqu
             if (sorte !== undefined && estEcrite(sorte)) compte[sorte] += 1;
           }
           calquesRenommes += lot.calques ?? 0;
-          ecrit = ecrit || lot.ecrites.length > 0 || lot.peutAvoirEcrit === true;
+          const lotAFerme = lot.ecrites.length > 0 || lot.peutAvoirEcrit === true;
+          ecrit = ecrit || lotAFerme;
+          // `ecrireLeLot` pose son point dans ces deux cas, après les alias déjà écrits : un seul Ctrl+Z défait tout.
+          if (lotAFerme) pointAPoser = false;
           sautees.push(...lot.sautees);
         } catch {
-          // Le lot a pu écrire avant de lever : l'analyse se périme dans tous les cas.
+          // Le lot a pu écrire avant de lever : l'analyse se périme dans tous les cas, et son point n'est pas posé.
           ecrit = true;
+          pointAPoser = true;
           sautees.push(...aEcrire.map(({ id }) => ({ id, motif: 'erreur' })));
+        }
+      }
+      if (pointAPoser) {
+        try {
+          ecritures.pointDAnnulation?.();
+        } catch {
+          // Les écritures sont faites : un point d'annulation refusé ne les retire pas.
         }
       }
     }

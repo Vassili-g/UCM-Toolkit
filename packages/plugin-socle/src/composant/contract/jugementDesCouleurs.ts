@@ -2,43 +2,42 @@
  * Le jugement des couleurs d'une pièce (forme 15.0, §2.7, décision D2 ; F13 à F15, F17, F18).
  *
  * Une pièce se décrit en entier dans le contrat de l'hôte, mais ses couleurs ne sont pas toutes à elle : le maître d'une pièce porte
- * souvent des couleurs d'aperçu (un gris posé pour dessiner), que chaque occurrence repeint. Le jugement porte sur l'emplacement d'une
- * couleur dans une variante : le chemin du calque publié, le champ (`fills` ou `strokes`) et le token. La feuille d'une variante n'ordonne
- * pas les peintures empilées sur un calque, donc l'indice d'une peinture se lit par son token.
+ * souvent des couleurs d'aperçu (un gris posé pour dessiner), que chaque occurrence repeint. Le jugement porte sur l'adresse d'une
+ * peinture : le calque (son chemin publié, et sa position dans ce chemin quand une instance et son contenu en partagent un), le champ
+ * (`fills` ou `strokes`) et l'indice dans la pile du champ. Les liaisons, les peintures libres et les couleurs qu'une icône garde de sa
+ * dépendance se jugent à la même adresse ; aucune ne se range par instance ni par chemin seul (T2, B2-1, E-1, E-3, E-5, F-T2-1).
  *
  * - réelle : le token est du composant hôte (`estUnTokenDuComposantHote`, dossier des composants désigné) ;
- * - aperçu : le token n'est pas du composant, au moins une occurrence peut montrer la variante, et chacune repeint l'emplacement ;
+ * - aperçu : le token n'est pas du composant, au moins une occurrence peut montrer la variante, et chacune repeint l'adresse ;
  * - anomalie : tout autre cas. Une anomalie se publie comme une couleur réelle, sans diagnostic : seul Architect la signale (case 8.2,
  *   C87).
  *
- * Le verdict d'un emplacement est celui du kit (`verdictDeLaCouleur`) : ce fichier relève les occurrences, leurs variantes atteintes et
- * leurs repeints, et Architect appelle ce même jugement sur l'analyse qu'il retient (`sandbox/analyse.ts`).
+ * Le verdict d'une adresse est celui du kit (`verdictDeLaCouleur`) : ce fichier relève les occurrences, leurs variantes atteintes et
+ * leurs repeints, et Architect appelle ce même jugement sur l'analyse qu'il retient (`sandbox/analyse.ts`). Il lit le relevé des
+ * peintures de chaque feuille (`releveDesPeintures`), jamais la feuille, qui n'ordonne pas les peintures empilées d'un calque.
  *
  * Une occurrence peut montrer une variante quand elle la cite, ou quand elle l'atteint par l'axe d'états de la pièce ou par un axe que
- * son propriétaire expose à ce slot (§2.12, étape 6). Elle repeint un emplacement quand sa feuille y diffère de celle de la variante
+ * son propriétaire expose à ce slot (§2.12, étape 6). Elle repeint une adresse quand sa peinture y diffère de celle de la variante
  * qu'elle cite : la convention d'UCM étend cette valeur imposée à toutes les variantes qu'elle atteint (§2.12, étape 5). Une occurrence
- * qui atteint la variante sans repeindre l'emplacement laisse voir la couleur du maître : la variante publie sa couleur (A21).
+ * qui atteint la variante sans repeindre l'adresse laisse voir la couleur du maître : la variante publie sa couleur (A21). Une adresse
+ * dont l'occurrence n'a pas lu le champ en entier reste sans verdict.
  *
- * Une peinture libre (un SOLID visible sans variable) du maître se juge de la même façon, à son indice dans la pile du champ : son « token »
- * est la signature de sa couleur (`releveDesPeintures`). Une occurrence la remplace quand sa pile porte à cet indice une autre peinture,
- * ou aucune peinture visible. Un champ que l'occurrence n'a pas lu en entier laisse l'emplacement sans verdict. Le contrat ne publie
- * jamais une peinture libre (Q1 de P41) : l'aperçu comme l'anomalie y restent absents, et l'Exporter garde son diagnostic de couleur
- * non transmise.
- *
- * Sans dossier désigné (fichier libre, F17), aucun token n'est du composant et une anomalie ne se distingue pas d'une couleur réelle :
- * seul le remplacement compte, les autres emplacements se publient telles quelles. Une peinture libre n'y reçoit aucun jugement.
+ * Une peinture libre (un SOLID visible sans variable) se juge de la même façon : son « token » est la signature de sa couleur
+ * (`releveDesPeintures`). Le contrat ne publie jamais une peinture libre (Q1 de P41) : l'aperçu comme l'anomalie y restent absents, et
+ * l'Exporter garde son diagnostic de couleur non transmise. Sans dossier désigné (fichier libre, F17), aucun token n'est du composant et
+ * une anomalie ne se distingue pas d'une couleur réelle : seul le remplacement compte, et une peinture libre n'y reçoit aucun jugement.
  *
  * Une icône posée garde la couleur de son composant, et une occurrence peut la repeindre. Son verdict (`tenues`) suit la même règle, à
- * l'emplacement de l'instance de l'icône, hors de la feuille, de `couleurs` et du contrat.
+ * l'adresse du calque de l'icône qui porte la peinture, hors de la feuille, de `couleurs` et du contrat. Une couleur que la pièce pose
+ * elle-même dans l'icône se juge dans `couleurs`, au calque que la feuille publiée désigne (l'instance de l'icône).
  *
  * `assemblageDesPieces.ts` appelle ce jugement.
  */
-import { aplatir } from './renvoisDesPieces';
 import { verdictDeLaCouleur, type VerdictDeCouleur } from '@ucm-kit/core/controles';
 import { axesAtteignables } from '@ucm-kit/core/lecteurs/navigateur';
 import type { ResultatInterne } from '../analyse/resultat';
 import type { PublishedNodePaths } from './extractLayout';
-import { couleursTenuesDeLaFeuille, releveDesPeintures, type ReleveDesPeintures, type VariantColor, type VariantStrokeColor, type VariantTokenLeaves } from './extractSlotTokens';
+import { releveDesPeintures, type PeintureReleveeDUnCalque, type ReleveDesPeintures, type VariantColor, type VariantTokenLeaves } from './extractSlotTokens';
 import type { RenvoiDePiece } from './renvoisDesPieces';
 
 type Analyse = ResultatInterne;
@@ -51,7 +50,7 @@ export type OptionsDeJugement = {
   dossierDesComposants?: string;
 };
 
-/** Le verdict d'une couleur d'une variante de pièce, à un emplacement. */
+/** Le verdict d'une couleur d'une variante de pièce, à une adresse de peinture. */
 export type JugementDUneCouleur = {
   /** Clé de l'entrée de `pieces`. */
   piece: string;
@@ -60,23 +59,26 @@ export type JugementDUneCouleur = {
   /** Chemin du calque publié qui porte la peinture. */
   chemin: string[];
   champ: Champ;
-  /** Nom nu du token, sans accolades. Pour une peinture libre, la signature de sa couleur (`libre:r,g,b@opacité`). */
+  /** Nom nu du token, sans accolades. Pour une peinture libre, la signature de sa couleur (`libre:r,g,b@opacité`) ; pour une couleur tenue, l'identifiant Figma de sa variable. */
   token: string;
-  /** Une peinture libre du maître, sans variable : seule elle porte `indice`. */
+  /** Une peinture libre, sans variable. */
   enDur?: true;
-  /** Rang de la peinture libre dans `fills` ou `strokes` du calque. */
+  /**
+   * Rang de la peinture dans `fills` ou `strokes` de son calque. Absent d'une couleur que la pièce pose dans une dépendance : son verdict
+   * réunit les peintures d'un même token sous l'instance de la dépendance.
+   */
   indice?: number;
   verdict: Verdict;
-  /** Les identifiants des calques de la variante qui portent la couleur à ce chemin : Architect les retrouve dans son relevé. */
+  /** L'identifiant du calque de la variante qui porte la couleur, ou de l'instance de dépendance à qui la feuille la rattache : Architect le retrouve dans son relevé. */
   noeuds: string[];
 };
 
 export type JugementDesCouleurs = {
   couleurs: JugementDUneCouleur[];
   /**
-   * Les couleurs qu'une dépendance garde de son composant (une icône posée garde la sienne), jugées à l'emplacement de l'instance de la
-   * dépendance par le même `verdictDeLaCouleur`. Le contrat ne les publie pas, et `couleurs` ne les contient pas : leur `token` est
-   * l'identifiant Figma de la variable, que personne ne résout. Un verdict `apercu` dit que chaque occurrence repeint l'icône.
+   * Les couleurs qu'une dépendance garde de son composant (une icône posée garde la sienne), jugées à l'adresse du calque de l'icône qui les
+   * porte par le même `verdictDeLaCouleur`. Le contrat ne les publie pas, et `couleurs` ne les contient pas : leur `token` est l'identifiant
+   * Figma de la variable, que personne ne résout. Un verdict `apercu` dit que chaque occurrence repeint cette peinture.
    */
   tenues: JugementDUneCouleur[];
   /** Les feuilles des variantes de chaque pièce citée, sans les couleurs d'aperçu. Une variante intacte garde sa feuille d'origine. */
@@ -85,16 +87,19 @@ export type JugementDesCouleurs = {
   apercusEnDur: Set<string>;
   /** Les occurrences de pièce de l'hôte, avec ce que chacune repeint : Architect en tire le contraste de toutes les variantes de la pièce. */
   occurrences: OccurrenceJugee[];
-  /** Le chemin publié de chaque calque, par variante des pièces citées (`nodeId` de la variante) : il relie un repeint au calque du maître. */
-  cheminsParVariante: Map<string, PublishedNodePaths>;
+  /**
+   * Les calques de chaque variante des pièces citées (`nodeId` de la variante) par adresse de calque (`cleDuCalque`) : un repeint de
+   * l'occurrence se relie au calque du maître sans passer par un chemin que plusieurs calques partagent.
+   */
+  calquesParAdresse: Map<string, Map<string, string[]>>;
 };
 
-/** Un emplacement de peinture d'un calque publié : le chemin, le champ et le rang dans la pile du champ. */
-export type EmplacementDePeinture = { chemin: string[]; champ: Champ; indice: number };
+/** Le calque d'une peinture, son champ et son rang dans la pile du champ. `suffixe` sépare les calques qui partagent un chemin publié (voir `suffixesDe`). */
+export type EmplacementDePeinture = { chemin: string[]; suffixe: string; champ: Champ; indice: number };
 
 /**
  * Une occurrence de pièce et ce qu'elle repeint (P41, lot 3.4). `signature` est celle de `releveDesPeintures` : `lie:<id de la variable>@opacité`,
- * `libre:r,g,b@opacité`, `type:<type>`, ou `retiree` pour une peinture que l'occurrence a retirée ou masquée. Seuls les emplacements où la
+ * `libre:r,g,b@opacité`, `type:<type>`, ou `retiree` pour une peinture que l'occurrence a retirée ou masquée. Seules les adresses où la
  * peinture de l'occurrence diffère de celle de la variante qu'elle cite s'y trouvent ; la convention d'UCM les étend à toutes ses `atteintes`.
  */
 export type OccurrenceJugee = {
@@ -107,60 +112,85 @@ export type OccurrenceJugee = {
   /** Les `nodeId` des variantes que l'occurrence peut montrer, celle qu'elle cite comprise. */
   atteintes: string[];
   repeints: Array<EmplacementDePeinture & { signature: string }>;
-  /** Les emplacements dont l'occurrence n'a pas lu le champ en entier. */
+  /** Les adresses dont l'occurrence ou le maître n'a pas lu le champ en entier. */
   incertains: EmplacementDePeinture[];
 };
 
 /** Une occurrence de pièce, avec le propriétaire qui la pose. */
 type Occurrence = { renvoi: RenvoiDePiece; proprietaire: Analyse; cible: Analyse };
 
-/** Les tokens qu'une feuille pose à chaque emplacement (chemin et champ). */
-type Emplacements = Map<string, Set<string>>;
+/** La clé d'un calque de variante : son chemin publié et sa position dans ce chemin. */
+export const cleDuCalque = (chemin: readonly string[], suffixe: string): string => JSON.stringify([chemin, suffixe]);
+const cleDuChamp = (chemin: readonly string[], suffixe: string, champ: Champ): string => JSON.stringify([chemin, suffixe, champ]);
+const cleDeLAdresse = (chemin: readonly string[], suffixe: string, champ: Champ, indice: number): string => JSON.stringify([chemin, suffixe, champ, indice]);
 
-const cleDe = (chemin: readonly string[], champ: Champ): string => `${JSON.stringify(chemin)}|${champ}`;
+function adresseDeLaCle(cle: string): EmplacementDePeinture {
+  const [chemin, suffixe, champ, indice] = JSON.parse(cle) as [string[], string, Champ, number];
+  return { chemin, suffixe, champ, indice };
+}
 
-const COTES: ReadonlyArray<readonly [Champ, (feuille: VariantTokenLeaves) => ReadonlyArray<VariantColor | VariantStrokeColor>]> = [
-  ['fills', (feuille) => feuille.paints],
-  ['strokes', (feuille) => feuille.strokes],
-];
+const champDeLAdresse = (cle: string): string => {
+  const { chemin, suffixe, champ } = adresseDeLaCle(cle);
+  return cleDuChamp(chemin, suffixe, champ);
+};
 
-function emplacementsDe(feuille: VariantTokenLeaves, chemins: PublishedNodePaths): Emplacements {
-  const emplacements: Emplacements = new Map();
-  for (const [champ, couleursDe] of COTES) {
-    for (const couleur of couleursDe(feuille)) {
-      for (const id of couleur.nodeIds ?? []) {
-        const chemin = chemins.get(id);
-        if (!chemin) continue;
-        const cle = cleDe(chemin, champ);
-        emplacements.set(cle, (emplacements.get(cle) ?? new Set()).add(couleur.token));
-      }
+/**
+ * La position de chaque calque dans son chemin publié. Une instance et ce qu'elle contient n'ont qu'un chemin : le propriétaire du chemin
+ * (le calque le plus court, dont les autres portent l'identifiant en préfixe, `I<id>;<calque>`) a le suffixe vide, et chaque calque qu'il
+ * contient a pour suffixe son identifiant dans l'instance. Le suffixe est le même dans le maître d'une variante et dans chaque occurrence,
+ * où l'identifiant d'un calque copié vaut `I<instance>;<identifiant dans le maître>`. Un calque qui ne porte pas le propriétaire en préfixe
+ * garde son identifiant entier. Il ne se retrouve dans aucune occurrence, donc aucun verdict ne s'y prouve.
+ */
+export function suffixesDe(chemins: PublishedNodePaths): Map<string, string> {
+  const groupes = new Map<string, string[]>();
+  for (const [id, chemin] of chemins) {
+    const cle = JSON.stringify(chemin);
+    groupes.set(cle, [...(groupes.get(cle) ?? []), id]);
+  }
+  const suffixes = new Map<string, string>();
+  for (const ids of groupes.values()) {
+    if (ids.length === 1) { suffixes.set(ids[0], ''); continue; }
+    const proprietaire = ids.reduce((court, id) => (id.length < court.length ? id : court));
+    for (const id of ids) {
+      const prefixe = [`${proprietaire};`, `I${proprietaire};`].find((candidat) => id.startsWith(candidat));
+      suffixes.set(id, id === proprietaire ? '' : prefixe === undefined ? id : id.slice(prefixe.length));
     }
   }
-  return emplacements;
+  return suffixes;
 }
 
-const cleDeLaPeinture = (chemin: readonly string[], champ: Champ, indice: number): string => `${cleDe(chemin, champ)}|${indice}|libre`;
-
-/** Les peintures d'une feuille par emplacement : la signature de chaque peinture visible, et les champs que la lecture a rendus en entier. */
-function pilesDe(releve: ReleveDesPeintures, chemins: PublishedNodePaths): { piles: Map<string, string>; lus: Set<string> } {
-  const piles = new Map<string, string>();
-  const lus = new Set<string>();
-  for (const cle of releve.lus) {
-    const [id, champ] = cle.split('|');
-    const chemin = chemins.get(id);
-    if (chemin) lus.add(cleDe(chemin, champ as Champ));
-  }
-  for (const { nodeId, champ, indice, visible, signature } of releve.peintures) {
-    const chemin = chemins.get(nodeId);
-    if (chemin) piles.set(cleDeLaPeinture(chemin, champ, indice), visible ? signature : RETIREE);
-  }
-  return { piles, lus };
-}
+/** La peinture qu'une adresse porte dans une feuille : sa signature (`RETIREE` si masquée) et ce que le jugement compare. */
+type PeintureDeLAdresse = { signature: string; jeton?: string };
 
 /** La peinture que l'occurrence a retirée ou masquée : distincte d'un champ qu'elle n'a pas lu. */
 const RETIREE = 'retiree';
 
-const memeEnsemble = (gauche: ReadonlySet<string>, droite: ReadonlySet<string>): boolean => gauche.size === droite.size && [...gauche].every((token) => droite.has(token));
+/**
+ * Le calque d'une adresse : son chemin publié et sa position dans ce chemin. Un calque d'une dépendance porte le chemin de l'instance de la
+ * dépendance (les chemins publiés ne descendent pas dessous) et la position que le relevé lui a donnée ; les autres, celle que `suffixesDe` leur donne.
+ */
+function calqueDe(id: string, releve: ReleveDesPeintures, chemins: PublishedNodePaths, suffixes: ReadonlyMap<string, string>): { chemin: string[]; suffixe: string } | undefined {
+  const dependance = releve.dependances.get(id);
+  const chemin = chemins.get(dependance?.instance ?? id);
+  return chemin ? { chemin, suffixe: dependance?.suffixe ?? suffixes.get(id) ?? '' } : undefined;
+}
+
+/** Les peintures d'une feuille par adresse, et les champs que la lecture a rendus en entier. */
+function pilesDe(releve: ReleveDesPeintures, chemins: PublishedNodePaths, suffixes: ReadonlyMap<string, string>): { piles: Map<string, PeintureDeLAdresse>; lus: Set<string> } {
+  const piles = new Map<string, PeintureDeLAdresse>();
+  const lus = new Set<string>();
+  for (const cle of releve.lus) {
+    const separateur = cle.lastIndexOf('|');
+    const calque = calqueDe(cle.slice(0, separateur), releve, chemins, suffixes);
+    if (calque) lus.add(cleDuChamp(calque.chemin, calque.suffixe, cle.slice(separateur + 1) as Champ));
+  }
+  for (const { nodeId, champ, indice, visible, signature, jeton } of releve.peintures) {
+    const calque = calqueDe(nodeId, releve, chemins, suffixes);
+    if (!calque) continue;
+    piles.set(cleDeLAdresse(calque.chemin, calque.suffixe, champ, indice), visible ? { signature, ...(jeton === undefined ? {} : { jeton }) } : { signature: RETIREE });
+  }
+  return { piles, lus };
+}
 
 /** Les occurrences de pièce de toutes les analyses, avec leur propriétaire : l'analyse du variant qui pose le slot, ou celle de la pièce qui contient le renvoi. */
 function occurrencesDe(analyses: readonly Analyse[], hote: Analyse): Occurrence[] {
@@ -208,50 +238,42 @@ export function variantesAtteintes(occurrence: Occurrence): Set<string> {
 type Jugee = {
   occurrence: Occurrence;
   atteintes: ReadonlySet<string>;
-  /** Les emplacements où la feuille de l'occurrence diffère de celle de la variante citée, avec les tokens que l'occurrence y pose. */
+  /** Les adresses où la peinture de l'occurrence diffère de celle de la variante citée, avec ce que l'occurrence y pose (token, ou signature sans token). */
   repeints: ReadonlyMap<string, ReadonlySet<string>>;
-  /** Les emplacements de peinture libre dont l'occurrence n'a pas lu le champ : aucun verdict ne se prouve. */
+  /** Les adresses dont l'occurrence ou le maître n'a pas lu le champ : aucun verdict ne se prouve. */
   incertains: ReadonlySet<string>;
-  /** Les peintures que l'occurrence pose à un emplacement indexé (`cleDeLaPeinture`) : la signature, ou `RETIREE`. */
+  /** Les peintures que l'occurrence pose à une adresse repeinte : la signature, ou `RETIREE`. */
   poses: ReadonlyMap<string, string>;
 };
-
-/** L'emplacement qu'une clé de `cleDeLaPeinture` désigne. */
-function emplacementDeLaCle(cle: string): EmplacementDePeinture {
-  const sansSuffixe = cle.slice(0, -'|libre'.length);
-  const rangDeLIndice = sansSuffixe.lastIndexOf('|');
-  const jusquAuChamp = sansSuffixe.slice(0, rangDeLIndice);
-  const rangDuChamp = jusquAuChamp.lastIndexOf('|');
-  return { chemin: JSON.parse(jusquAuChamp.slice(0, rangDuChamp)) as string[], champ: jusquAuChamp.slice(rangDuChamp + 1) as Champ, indice: Number(sansSuffixe.slice(rangDeLIndice + 1)) };
-}
 
 function jugerUneOccurrence(occurrence: Occurrence): Jugee {
   const { renvoi, cible } = occurrence;
   const { matrix, extracted } = cible.pourLaPublication;
   const citee = matrix.variants.find(({ component }) => component.id === renvoi.variant)?.component;
-  const maitre = citee ? emplacementsDe(extracted.vuesParVariant.get(citee)?.feuille ?? { paints: [], strokes: [] }, extracted.cheminsParVariant.get(citee) ?? new Map()) : new Map();
-  const posee = emplacementsDe(renvoi.feuille, renvoi.chemins);
   const repeints = new Map<string, ReadonlySet<string>>();
-  for (const cle of new Set([...maitre.keys(), ...posee.keys()])) {
-    const pose = posee.get(cle) ?? new Set<string>();
-    if (!memeEnsemble(maitre.get(cle) ?? new Set(), pose)) repeints.set(cle, pose);
-  }
   const incertains = new Set<string>();
   const poses = new Map<string, string>();
   const feuilleDuMaitre = citee ? extracted.vuesParVariant.get(citee)?.feuille : undefined;
   if (feuilleDuMaitre) {
     const cheminsDuMaitre = extracted.cheminsParVariant.get(citee as ComponentNode) ?? new Map();
-    const duMaitre = pilesDe(releveDesPeintures(feuilleDuMaitre), cheminsDuMaitre);
-    const dePose = pilesDe(releveDesPeintures(renvoi.feuille), renvoi.chemins);
+    const duMaitre = pilesDe(releveDesPeintures(feuilleDuMaitre), cheminsDuMaitre, suffixesDe(cheminsDuMaitre));
+    const dePose = pilesDe(releveDesPeintures(renvoi.feuille), renvoi.chemins, suffixesDe(renvoi.chemins));
     for (const cle of new Set([...duMaitre.piles.keys(), ...dePose.piles.keys()])) {
-      const champ = cle.split('|').slice(0, -2).join('|');
-      if (!dePose.lus.has(champ)) { incertains.add(cle); continue; }
-      const pose = dePose.piles.get(cle) ?? RETIREE;
-      if ((duMaitre.piles.get(cle) ?? RETIREE) !== pose) { repeints.set(cle, new Set([pose])); poses.set(cle, pose); }
+      const champ = champDeLAdresse(cle);
+      if (!dePose.lus.has(champ) || !duMaitre.lus.has(champ)) { incertains.add(cle); continue; }
+      const pose = dePose.piles.get(cle);
+      const signature = pose?.signature ?? RETIREE;
+      if ((duMaitre.piles.get(cle)?.signature ?? RETIREE) !== signature) { repeints.set(cle, new Set([pose?.jeton ?? signature])); poses.set(cle, signature); }
     }
   }
   return { occurrence, atteintes: variantesAtteintes(occurrence), repeints, incertains, poses };
 }
+
+/** Une peinture du relevé que le jugement peut rendre : visible, avec un token à comparer. */
+const estJugeable = (peinture: PeintureReleveeDUnCalque): peinture is PeintureReleveeDUnCalque & { jeton: string } => peinture.visible && peinture.jeton !== undefined;
+
+/** Réunit des verdicts d'un même token sous un calque : aperçu seulement si chacun l'est, anomalie si l'un l'est, réelle sinon. */
+const verdictReuni = (verdicts: readonly Verdict[]): Verdict => (verdicts.every((verdict) => verdict === 'apercu') ? 'apercu' : verdicts.includes('anomalie') ? 'anomalie' : 'reelle');
 
 /**
  * Juge les couleurs de chaque pièce que l'hôte pose, sur toutes les variantes de son set, et rend les feuilles sans les couleurs
@@ -273,6 +295,7 @@ export function jugerLesCouleursDesPieces(hote: Analyse, options: OptionsDeJugem
   const tenues: JugementDUneCouleur[] = [];
   const feuilles = new Map<ComponentNode, VariantTokenLeaves>();
   const peintures = new Map<string, { libres: number; apercus: number }>();
+  const calquesParAdresse = new Map<string, Map<string, string[]>>();
   for (const [piece, jugees] of parCible) {
     const { matrix, extracted } = piece.pourLaPublication;
     const cle = cles.get(piece) as string;
@@ -280,61 +303,65 @@ export function jugerLesCouleursDesPieces(hote: Analyse, options: OptionsDeJugem
       const feuille = extracted.vuesParVariant.get(component)?.feuille;
       const chemins = extracted.cheminsParVariant.get(component);
       if (!feuille || !chemins) continue;
-      const montrent = jugees.filter(({ atteintes }) => atteintes.has(component.id));
-      const jugements = new Map<string, JugementDUneCouleur>();
-      const verdict = (chemin: readonly string[], champ: Champ, token: string, noeud: string): Verdict => {
-        const clef = `${cleDe(chemin, champ)}|${token}`;
-        const connu = jugements.get(clef);
-        if (connu) {
-          if (!connu.noeuds.includes(noeud)) connu.noeuds.push(noeud);
-          return connu.verdict;
-        }
-        const rendu = verdictDeLaCouleur({ token, hote: nomDeLHote, dossier: dossierDesComposants, emplacement: cleDe(chemin, champ), affichantes: montrent });
-        const jugement: JugementDUneCouleur = { piece: cle, variant: component.id, chemin: [...chemin], champ, token, verdict: rendu, noeuds: [noeud] };
-        jugements.set(clef, jugement);
-        couleurs.push(jugement);
-        return rendu;
+      const suffixes = suffixesDe(chemins);
+      const releve = releveDesPeintures(feuille);
+      const calques = new Map<string, string[]>();
+      const ranger = (id: string): void => {
+        const calque = calqueDe(id, releve, chemins, suffixes);
+        if (!calque) return;
+        const cleDuLieu = cleDuCalque(calque.chemin, calque.suffixe);
+        const ids = calques.get(cleDuLieu) ?? [];
+        if (!ids.includes(id)) calques.set(cleDuLieu, [...ids, id]);
       };
+      for (const id of chemins.keys()) ranger(id);
+      for (const id of releve.dependances.keys()) ranger(id);
+      calquesParAdresse.set(component.id, calques);
+      const montrent = jugees.filter(({ atteintes }) => atteintes.has(component.id));
+      // Les verdicts de chaque couleur de la feuille, par calque que la feuille désigne, champ et token : un calque garde la couleur
+      // tant qu'une de ses peintures la laisse réelle ou en anomalie.
+      const verdictsDeLaFeuille = new Map<string, Verdict[]>();
+      const dependances = new Map<string, { instance: string; chemin: string[]; champ: Champ; token: string; verdicts: Verdict[] }>();
+      for (const peinture of releve.peintures) {
+        if (!estJugeable(peinture) || !releve.lus.has(`${peinture.nodeId}|${peinture.champ}`)) continue;
+        const calque = calqueDe(peinture.nodeId, releve, chemins, suffixes);
+        if (!calque) continue;
+        const { nodeId, champ, indice, jeton, libre } = peinture;
+        const dependance = releve.dependances.get(nodeId);
+        // Un fichier libre n'a pas de dossier : une peinture libre n'y reçoit aucun jugement (F17).
+        if (libre && dossierDesComposants === undefined) continue;
+        const adresse = cleDeLAdresse(calque.chemin, calque.suffixe, champ, indice);
+        // Seule une peinture libre d'un calque du composant compte pour `apercusEnDur` : le diagnostic d'une peinture libre ne vise que ces calques.
+        const compte = libre && dependance === undefined ? peintures.get(`${nodeId}|${champ}`) ?? { libres: 0, apercus: 0 } : undefined;
+        if (compte) { peintures.set(`${nodeId}|${champ}`, compte); compte.libres += 1; }
+        if (montrent.some(({ incertains }) => incertains.has(adresse))) continue;
+        const verdict = verdictDeLaCouleur({ token: jeton, hote: nomDeLHote, dossier: dossierDesComposants, emplacement: adresse, affichantes: montrent });
+        if (compte && verdict === 'apercu') compte.apercus += 1;
+        const rendu = { piece: cle, variant: component.id, chemin: [...calque.chemin], champ, token: jeton, ...(libre ? { enDur: true as const } : {}), indice, verdict, noeuds: [nodeId] };
+        if (peinture.heritee) { tenues.push(rendu); continue; }
+        if (dependance !== undefined) {
+          // Une couleur que la pièce pose dans la dépendance : la feuille la publie sous l'instance, et un seul verdict réunit ses peintures.
+          const clef = `${dependance.instance}|${champ}|${jeton}`;
+          const connu = dependances.get(clef) ?? { instance: dependance.instance, chemin: [...calque.chemin], champ, token: jeton, verdicts: [] };
+          connu.verdicts.push(verdict);
+          dependances.set(clef, connu);
+          verdictsDeLaFeuille.set(clef, [...(verdictsDeLaFeuille.get(clef) ?? []), verdict]);
+          continue;
+        }
+        couleurs.push(rendu);
+        if (!libre) verdictsDeLaFeuille.set(`${nodeId}|${champ}|${jeton}`, [...(verdictsDeLaFeuille.get(`${nodeId}|${champ}|${jeton}`) ?? []), verdict]);
+      }
+      for (const { instance, chemin, champ, token, verdicts } of dependances.values()) {
+        couleurs.push({ piece: cle, variant: component.id, chemin, champ, token, verdict: verdictReuni(verdicts), noeuds: [instance] });
+      }
       const garder = <T extends VariantColor>(champ: Champ, liste: readonly T[]): T[] => liste.flatMap((couleur) => {
         if (!couleur.nodeIds) return [couleur];
         const gardes = couleur.nodeIds.filter((id) => {
-          const chemin = chemins.get(id);
-          return !chemin || verdict(chemin, champ, couleur.token, id) !== 'apercu';
+          const verdicts = verdictsDeLaFeuille.get(`${id}|${champ}|${couleur.token}`);
+          return verdicts === undefined || verdicts.some((verdict) => verdict !== 'apercu');
         });
         if (gardes.length === couleur.nodeIds.length) return [couleur];
         return gardes.length === 0 ? [] : [{ ...couleur, nodeIds: gardes }];
       });
-      if (dossierDesComposants !== undefined) {
-        const relevee = pilesDe(releveDesPeintures(feuille), chemins);
-        const libres = releveDesPeintures(feuille).peintures.filter(({ libre }) => libre);
-        for (const { nodeId, champ, indice, signature } of libres) {
-          const chemin = chemins.get(nodeId);
-          if (!chemin || !relevee.lus.has(cleDe(chemin, champ))) continue;
-          const emplacement = cleDeLaPeinture(chemin, champ, indice);
-          const calque = peintures.get(`${nodeId}|${champ}`) ?? { libres: 0, apercus: 0 };
-          peintures.set(`${nodeId}|${champ}`, calque);
-          calque.libres += 1;
-          if (montrent.some(({ incertains }) => incertains.has(emplacement))) continue;
-          const clef = `${emplacement}|${signature}`;
-          const connu = jugements.get(clef);
-          if (connu) { if (!connu.noeuds.includes(nodeId)) connu.noeuds.push(nodeId); if (connu.verdict === 'apercu') calque.apercus += 1; continue; }
-          const rendu = verdictDeLaCouleur({ token: signature, hote: nomDeLHote, dossier: dossierDesComposants, emplacement, affichantes: montrent });
-          const jugement: JugementDUneCouleur = { piece: cle, variant: component.id, chemin: [...chemin], champ, token: signature, enDur: true, indice, verdict: rendu, noeuds: [nodeId] };
-          jugements.set(clef, jugement);
-          couleurs.push(jugement);
-          if (rendu === 'apercu') calque.apercus += 1;
-        }
-      }
-      for (const { variable, nodeIds } of couleursTenuesDeLaFeuille(feuille)) {
-        for (const id of nodeIds) {
-          const chemin = chemins.get(id);
-          if (!chemin) continue;
-          const connu = tenues.find((jugement) => jugement.variant === component.id && jugement.token === variable && jugement.champ === 'fills' && JSON.stringify(jugement.chemin) === JSON.stringify(chemin));
-          if (connu) { if (!connu.noeuds.includes(id)) connu.noeuds.push(id); continue; }
-          const rendu = verdictDeLaCouleur({ token: variable, hote: nomDeLHote, dossier: dossierDesComposants, emplacement: cleDe(chemin, 'fills'), affichantes: montrent });
-          tenues.push({ piece: cle, variant: component.id, chemin: [...chemin], champ: 'fills', token: variable, verdict: rendu, noeuds: [id] });
-        }
-      }
       const paints = garder('fills', feuille.paints);
       const strokes = garder('strokes', feuille.strokes);
       const intacte = paints.length === feuille.paints.length && strokes.length === feuille.strokes.length
@@ -345,15 +372,8 @@ export function jugerLesCouleursDesPieces(hote: Analyse, options: OptionsDeJugem
   const apercusEnDur = new Set([...peintures].filter(([, { libres, apercus }]) => libres === apercus).map(([cle]) => cle));
   const occurrencesJugees: OccurrenceJugee[] = [...parCible.values()].flat().map(({ occurrence, atteintes, incertains, poses }) => ({
     piece: occurrence.renvoi.piece, instance: occurrence.renvoi.nodeId, variant: occurrence.renvoi.variant, atteintes: [...atteintes],
-    repeints: [...poses].map(([cle, signature]) => ({ ...emplacementDeLaCle(cle), signature })),
-    incertains: [...incertains].map(emplacementDeLaCle),
+    repeints: [...poses].map(([cle, signature]) => ({ ...adresseDeLaCle(cle), signature })),
+    incertains: [...incertains].map(adresseDeLaCle),
   }));
-  const cheminsParVariante = new Map<string, PublishedNodePaths>();
-  for (const piece of parCible.keys()) {
-    for (const { component } of piece.pourLaPublication.matrix.variants) {
-      const chemins = piece.pourLaPublication.extracted.cheminsParVariant.get(component);
-      if (chemins) cheminsParVariante.set(component.id, chemins);
-    }
-  }
-  return { couleurs, tenues, feuilles, apercusEnDur, occurrences: occurrencesJugees, cheminsParVariante };
+  return { couleurs, tenues, feuilles, apercusEnDur, occurrences: occurrencesJugees, calquesParAdresse };
 }

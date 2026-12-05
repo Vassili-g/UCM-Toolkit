@@ -94,7 +94,7 @@ Les questions précèdent les autres cartes. Une catégorie vide est tenue seule
 Les lecteurs de `src/ui/structure/lecture.ts` gardent le classement des faits. `alias-supprime` et `library-inactive` vont dans Alias.
 Une correction `alias-de-mode` va dans Crans quand son constat porte le genre `cran` ou `lien-a-corriger`, dans Variables manquantes pour `lien-manquant`, sinon dans Modes. Une correction `scope` va dans Scopes.
 Le code C63 seul ne détermine aucune catégorie.
-C20 (genre `alias-de-composant`) juge un token de dimension de `components`, local au fichier, dont l'alias d'un mode vise une collection que son rôle n'admet pas, par `controlerLesAliasDesComposants` : `controlerLeCatalogueEtLIntegrite` l'appelle, `controlerLeCatalogue` non, donc `ucm check` ne le juge pas. Le remplaçant est l'unique token de `layout` de la famille de la propriété du token (`gap*`, `padding*`, `width` et `height` pour `sizing`, `radius*`, `border*` pour `stroke`) dont la valeur égale celle de la primitive visée ; toute autre propriété n'a aucune famille. Un `width` ou un `height` dont aucun cran de `sizing` ne porte la valeur garde cette valeur : la correction `alias-de-mode`, sans `apres.cle`, l'écrit en dur dans le mode (`apres.valeur`, ligne de journal `valeur-de-mode`), car un token de `components` ne vise jamais une primitive. Avec un remplaçant, la correction `alias-de-mode` va dans Modes et arrive cochée, car la règle est écrite, le candidat unique et le rendu inchangé ; sans remplaçant, le constat va dans Modes et dit de viser un token de `theme`, `layout` ou `typography`. Dans le fichier d'un composant, la carte C20 d'un token distant nomme le remplaçant (`faits.remplacant`) et renvoie au mode Tokens du fichier de la library, car une variable distante ne s'écrit pas ; l'analyse charge pour cela les valeurs des variables de `layout` des familles que les tokens liés demandent.
+C20 (genre `alias-de-composant`) juge un token de dimension de `components`, local au fichier, dont l'alias d'un mode vise une collection que son rôle n'admet pas, par `controlerLesAliasDesComposants` : `controlerLeCatalogueEtLIntegrite` l'appelle, `controlerLeCatalogue` non, donc `ucm check` ne le juge pas. Le remplaçant est l'unique token de `layout` de la famille de la propriété du token (`gap*`, `padding*`, `width` et `height` pour `sizing`, `radius*`, `border*` pour `stroke`) dont la valeur égale celle de la primitive visée ; toute autre propriété n'a aucune famille. Un `width` ou un `height` dont aucun cran de `sizing` ne porte la valeur garde cette valeur : la correction `alias-de-mode`, sans `apres.cle`, l'écrit en dur dans le mode (`apres.valeur`, ligne de journal `valeur-de-mode`), car un token de `components` ne vise jamais une primitive. Avec un remplaçant, la correction `alias-de-mode` va dans Modes et arrive cochée, car la règle est écrite, le candidat unique et le rendu inchangé ; sans remplaçant, le constat va dans Modes et dit de viser un token de `theme`, `layout` ou `typography`. Une échelle de `sizing` que la lecture a rendue en partie (un cran refusé par Figma, une collection `layout` distante dont seules les cibles d'alias se lisent : `lectureEnPartie` sur la collection du catalogue) ne prouve pas qu'une valeur lui est étrangère, donc aucune valeur ne s'écrit en dur. Dans le fichier d'un composant, la carte C20 d'un token distant nomme le remplaçant (`faits.remplacant`) ; elle renvoie au mode Tokens du fichier de la library seulement quand le kit pose `faits.modeTokens` (le mode Tokens lit le nom sans les axes : un cran personnalisé comme `Composant/Size/Compact` n'y reçoit aucune proposition), sinon elle donne le geste dans la fenêtre Variables, car une variable distante ne s'écrit pas ; l'analyse charge pour cela les valeurs des variables de `layout` des familles que les tokens liés demandent.
 Les genres de structure que le kit rend sans correction ont leur carte : `variable-inconnue` va dans Variables manquantes, `rampe-autre-palette` et `sens-partage` dans Crans, `branche-de-mode` dans Modes, `role-en-double` dans Valeurs, `cible-inaccessible` dans Alias, `theme-en-double` dans Rangement. Les constats `couche` d'une même collection et d'une même couche visée forment une seule carte, qui compte les variables et les modes et déplie la liste des variables. `theme-non-reconnu` est une information en tête du mode Tokens, hors des cartes et de leurs nombres. Une question de structure montre ses réponses sans en cocher aucune ; la question du texte des boutons décrit le rendu, texte noir ou texte blanc, jamais le sens de la palette.
 
 Toutes les cases de l'onglet arrivent décochées, sauf le remplacement unique d'un alias C20 : un seul pied compte les noms cochés de Noms et les corrections de structure cochées. Appliquer écrit d'abord les renommages, puis les corrections de structure par identifiant de variable, que le sandbox relit avant d'écrire. Un échec des renommages arrête les corrections. Quand des renommages sont écrits et qu'aucune correction n'est cochée, Appliquer relit la structure après le `bilan` des renommages ; un refus, une erreur ou un abandon ne relit rien. Avant d'écrire une correction de scope ou d'alias de mode, le sandbox vérifie que la variable porte encore le nom lu avec le constat ; sinon il saute la correction en `objet-change`, et la relecture la propose de nouveau si elle tient. Chaque section qui a des cases porte « Tout cocher » et « Tout décocher » ; le pied porte « Tout cocher » global.
@@ -575,8 +575,11 @@ C93 porte une correction `delier`. C80, C86 et C29 ne jugent pas ces liaisons.
 Les corrections `delier` d'un composant font une carte à une ligne, cochée
 d'avance ; un décochage tient tant que l'analyse ne change pas. L'écriture
 vérifie que la variable encore liée est celle de l'analyse (`objet-change`
-sinon), retire la liaison, puis remet un rayon à 0 ; une épaisseur garde sa
-valeur.
+sinon), relit le dessin du layer sans attente après la dernière lecture de
+Figma (`champSansEffetDuLayerVivant` : un remplissage, un contour, un effet ou
+une découpe devenus visibles, ou illisibles, sautent la correction en
+`objet-change`), retire la liaison, puis remet un rayon à 0 ; une épaisseur
+garde sa valeur.
 
 C80 reçoit une correction quand un seul token du composant a la propriété et la
 valeur du champ lié, une question sans réponse cochée quand plusieurs
@@ -585,9 +588,14 @@ token du composant qui aliase la variable liée (un par taille quand le jeu a un
 axe Size). Un layer de composant ne se lie jamais à un token de `layout`.
 
 Une carte À corriger de C80 réunit les coins d'un rayon, ou les côtés d'une
-épaisseur, liés au même token sur le même layer. Pour C80 et C86, la racine de
-chaque variant compte comme un seul layer : une liaison répétée dans tous les
-variants fait une carte.
+épaisseur, liés au même token sur le même layer. Elle dit « chaque coin » ou
+l'épaisseur entière seulement quand chaque layer du groupe a ses quatre coins ou
+ses quatre côtés liés ; sinon elle nomme les coins ou les côtés liés, car les
+autres sont en dur. Pour C80 et C86, la racine de chaque variant compte comme un
+seul layer : une liaison répétée dans tous les variants fait une carte. Une
+carte de C86 réunit les liaisons d'une même variable : deux variables de même
+nom et de clés différentes font deux cartes, chacune avec ses mesures de
+contraste.
 
 **Variables d'une ancienne library (C86).** Un composant dont les layers lient
 des variables d'une library qui n'est plus activée ne suit plus la library
@@ -611,7 +619,7 @@ côtés d'un contour un par un : ils se lisent par l'épaisseur du layer quand
 ils sont égaux. Sinon, une question à un candidat se pose
 quand une seule variable active du même type et du même groupe (le nom lu sans
 son dernier segment), liée nulle part dans le composant, vaut la valeur que le
-layer rend dans le mode du variant ; une valeur illisible ne pose aucune
+layer rend dans le mode qu'il subit (ceux qu'il force, sinon ceux du variant) ; une valeur illisible ne pose aucune
 question. Le designer répond, rien n'est coché d'avance. Sinon le constat demande de relier dans Figma. La correction
 arrive décochée, et l'écriture est celle des autres liaisons : import par clé,
 un point d'annulation par lot. Le constat a sa section, « Variables d'une
@@ -704,7 +712,7 @@ chemin de calque. Le contrat d'Icon garde sa couleur d'aperçu comme repli réel
 **Noms de layers (C89, C90, C91).** Le nom d'un layer devient une clé du contrat
 ([recherche P37](../../docs/notes/Recherches/Nommage%20des%20calques/RECHERCHE-NOMMAGE-DES-CALQUES.md)). L'analyse appelle
 `controlerLeNommageDesCalques` du kit avec les corrections, après la lecture des règles : le relevé de règles donne
-`iconesCitees`, les noms de layer que les règles `@icons` de la page citent, et ces layers ne reçoivent aucune proposition. Quand
+`iconesCitees`, les noms de layer que les règles `@icons` de la page citent, et ces layers ne reçoivent aucune proposition ; les calques d'une pièce posée sont aussi protégés par les règles de cette pièce (`iconesDesPieces` du moteur, une pièce sans entrée valant `'inconnus'`). Quand
 les règles ne sont pas lues (moteur partiel, lecture refusée), l'analyse passe `'inconnus'` : aucun layer qu'une règle peut viser ne
 reçoit de proposition, et le constat le dit (`reglesIconesNonLues`). L'analyse retient ces noms pour la Préparation. Le
 catalogue ne se passe qu'en architecture UCM, où le segment d'élément commun aux tokens liés au layer est proposé comme nom ; en
@@ -715,15 +723,15 @@ avec le type de chaque calque de la cible, rend le refus (`vide`, `barre-oblique
 `nom-de-calque` de la cible. Rien n'arrive coché. Appliquer écrit `name` sur chaque calque de `cible.layers`
 (`ecriture/noms-de-calques.ts`), jamais sous une instance ni dans un maître distant ; il relit chaque calque (il existe, la
 propriété de `aRelire.reference` le pilote encore, le premier porte encore `avant`) et saute la correction entière au premier
-écart. Un texte reçoit aussi `autoRename = false`. Le lot pose un seul point d'annulation.
+écart. Un texte reçoit aussi `autoRename = false`. Le lot pose un seul point d'annulation. Sur un relevé borné (variants ou calques non lus), les constats gardent leur carte sans correction ni question, avec le fait `lectureIncomplete` : un renommage ne couvrirait que les variants lus, et la carte doit dire de relire après avoir réduit le composant.
 
 La Préparation écrit le même renommage. Une question `nom:` répondue renomme chaque calque qu'elle couvre (un par variant) par une
 correction `nom-de-calque` du plan (`renommages`), pour que le token créé et le calque portent le même élément : sans cela, C25 et C66
 écartent le candidat. Préparer valide la réponse (`validerUnNomDeCalque`, aucun frère du même parent ne porte le nom) : une réponse refusée
 laisse la question ouverte (`nomsRefuses`). Un calque ne se renomme que si le nom choisi change sa forme reconnue, et jamais s'il est cité
-par une règle `@icons` de l'analyse (refus `regle-icone`, ou `regles-inconnues` quand les règles ne sont pas lues). Au rangement, `ecrireLeLot` renomme avant que la préparation soit rangée, sous la place d'écriture
+par une règle `@icons` de l'analyse (refus `regle-icone`, ou `regles-inconnues` quand les règles ne sont pas lues), ni sur un relevé borné (refus `lecture-incomplete`). Au rangement, `ecrireLeLot` renomme avant que la préparation soit rangée, sous la place d'écriture
 (`occupe` sinon), et périme l'analyse. Un renommage sauté (sous une instance, maître distant) n'empêche pas le rangement : le message
-`preparations` le dit dans `renommages.sautes`.
+`preparations` le dit dans `renommages.sautes`. Un rangement que `clientStorage` refuse après les renommages rend `rangement-impossible` avec le même `renommages` : le panneau dit que des layers ont changé de nom et que Ctrl+Z dans Figma les défait.
 
 ## Préparation
 

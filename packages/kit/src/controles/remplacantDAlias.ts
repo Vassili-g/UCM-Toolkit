@@ -20,12 +20,12 @@ import { candidatDeLongueur, classerLesCandidats, familleLueEnEntier, indexDeLon
 import { cheminDansLaCollection, collectionParCle, variableDuCatalogue, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
 import type { Constat } from './constat.js';
 import { familleDeLaProprieteDeToken, TAILLES_LIBRES, type FamilleDeLayout } from './corrections.js';
-import { estUneTailleDuComposant, tokensDuComposant } from './nommage.js';
+import { estUneTailleDuComposant, proprieteDuNom, tokensDuComposant } from './nommage.js';
 import type { ReleveDeComposant } from './releve.js';
 
-/** La propriété du token : celle que la lecture du kit lui donne, sinon son dernier segment. */
+/** La propriété du token : celle que la lecture du kit lui donne, sinon son dernier segment tel que la grammaire le lit (`proprieteDuNom`). */
 export function proprieteDuToken(nom: string, lecture?: readonly SegmentReconnu[]): string {
-  return lecture?.find((segment) => segment.role === 'propriete')?.terme ?? nom.split('/').at(-1) ?? '';
+  return lecture?.find((segment) => segment.role === 'propriete')?.terme ?? proprieteDuNom(nom);
 }
 
 /**
@@ -91,6 +91,21 @@ export function valeurHorsEchelle(catalogue: CatalogueDeReference, token: Variab
 /** Un token de dimension de `components` porte une propriété du registre, une propriété d'une famille de `layout` (`gap-rows`) ou le cran final d'une taille. */
 const estUneDimensionDeComposant = (nom: string): boolean =>
   dimensionDuToken(nom).famille !== undefined || termeReconnu(REGISTRE_PROPRIETES_COMPOSANT, proprieteDuToken(nom)) !== undefined;
+
+/**
+ * Vrai quand le mode Tokens d'Architect, qui lit le nom du token sans les axes du composant, proposera la même correction que la carte du
+ * fichier du composant : le token passe sa garde (`estUneDimensionDeComposant`) et son remplaçant ou sa valeur en dur sans lecture sont ceux
+ * que la carte nomme. Un cran personnalisé (`Composant/Size/Compact`) ne se lit qu'avec les axes : la carte garde son remplaçant, mais le
+ * mode Tokens n'en propose aucun.
+ */
+export function leModeTokensCorrigera(
+  catalogue: CatalogueDeReference, token: VariableDuCatalogue, cible: VariableDuCatalogue, remplacant: VariableDuCatalogue | undefined, enDur: number | undefined,
+): boolean {
+  if (!estUneDimensionDeComposant(token.nom)) return false;
+  const sansLecture = remplacantDeLAlias(catalogue, token, cible);
+  if (sansLecture) return sansLecture.cle === remplacant?.cle;
+  return enDur !== undefined && valeurHorsEchelle(catalogue, token, cible) === enDur;
+}
 
 /**
  * Les clés des variables de `layout` à charger pour que `remplacantDeLAlias` lise leurs valeurs : celles des familles de `layout` que demandent les tokens

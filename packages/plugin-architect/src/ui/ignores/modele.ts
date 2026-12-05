@@ -19,7 +19,7 @@
 import { familleDeChampSansEffet, proprietesDeComposantDuChamp } from '@ucm-kit/core/controles';
 import { ecrireContraste, ecrireSeuil } from '@ucm-kit/core/emplois';
 
-import type { Constat } from '../../messages/commun';
+import type { Constat, Correction } from '../../messages/commun';
 import { lieuDesVariants, pairesCommunes, pairesDuNom, paireDeFigma, type MorceauDeLieu } from '../composant/variants';
 import { carteDeQuestion } from '../questions/modele';
 import { TEXTES } from '../textes';
@@ -350,8 +350,10 @@ function precise(constat: Constat, contexte: ContexteDAFaire, groupe: readonly C
       const [token, couche, cible] = [texte(faits.token) ?? '', texte(faits.couche) ?? '', texte(faits.cible)];
       const liste = (texte(faits.admises) ?? '').split(',').filter(Boolean);
       const admises = liste.length > 1 ? `${liste.slice(0, -1).join(', ')} ou ${liste[liste.length - 1]}` : liste.join('');
-      // Un token distant ne se corrige pas dans ce fichier : la carte renvoie au mode Tokens de la library, qui propose le remplaçant de chaque alias.
-      const aCorrigerDansLaLibrary = groupe.every(({ faits }) => faits.distant !== undefined && (texte(faits.remplacant) !== null || nombre(faits.enDur) !== null));
+      // Un token distant ne se corrige pas dans ce fichier : la carte renvoie au mode Tokens de la library seulement quand le kit dit qu'il
+      // corrigera ce token (`modeTokens`). Sinon (cran personnalisé, que le mode Tokens lit sans les axes du composant), elle garde le
+      // remplaçant nommé et donne le geste dans la fenêtre Variables.
+      const aCorrigerDansLaLibrary = groupe.every(({ faits }) => faits.distant !== undefined && faits.modeTokens === 1 && (texte(faits.remplacant) !== null || nombre(faits.enDur) !== null));
       const libraries = [...new Set(groupe.map(({ faits }) => texte(faits.library)))];
       const library = libraries.length === 1 ? libraries[0] : null;
       if (cible && groupe.length > 1) {
@@ -378,7 +380,7 @@ function precise(constat: Constat, contexte: ContexteDAFaire, groupe: readonly C
     case 'C32': {
       const token = sansPrefixe(texte(faits.token) ?? '', contexte.composant);
       const tokens = [...new Set(groupe.map((membre) => sansPrefixe(texte(membre.faits.token) ?? '', contexte.composant)))];
-      const statutIllisible = T.tokenIllisibleStatut(contexte.composant, faits.couleur === 1, tokens.length > 1);
+      const statutIllisible = T.tokenIllisibleStatut(contexte.composant, sorteDuToken(faits), tokens.length > 1);
       if (tokens.length > 1) {
         const statut = faits.motif === 'nom-illisible' ? statutIllisible : faits.motif === 'sans-variant' ? T.tokensSansVariantStatut : faits.distant === undefined ? T.tokensInutilisesStatut : T.tokensInutilisesDistantsStatut(texte(faits.library));
         const phrase = faits.motif === 'nom-illisible' ? T.tokensIllisibles(tokens) : faits.motif === 'sans-variant' ? T.tokensSansVariant(tokens) : T.tokensInutilises(tokens);
@@ -488,12 +490,16 @@ const dansLInterne = (interne: string | null, phrase: string): string => (intern
 const avecLaNote = (constat: Constat, statut: string): string =>
   (constat.corrections !== undefined && constat.corrections.length > 0) || constat.question?.saisie !== undefined ? `${statut}. ${T.noteDeRenommage}` : statut;
 
-/** La phrase qui dit pourquoi des layers ne reçoivent aucune proposition : une règle `@icons` les cite, ou les règles n'ont pas été lues. Vide sinon. */
+/** La phrase qui dit pourquoi des layers ne reçoivent aucune proposition : une règle `@icons` les cite, les règles n'ont pas été lues, ou le composant n'a pas été lu en entier. Vide sinon. */
 function phraseDesReglesDIcones(constat: Constat): string {
   const liste = (fait: string): string[] => (texte(constat.faits[fait]) ?? '').split(', ').filter((nom) => nom !== '');
   const citees = liste('reglesIcones');
   const nonLues = liste('reglesIconesNonLues');
-  return [...(citees.length > 0 ? [T.reglesIcones(citees)] : []), ...(nonLues.length > 0 ? [T.reglesIconesNonLues(nonLues)] : [])].join(' ');
+  return [
+    ...(citees.length > 0 ? [T.reglesIcones(citees)] : []), ...(nonLues.length > 0 ? [T.reglesIconesNonLues(nonLues)] : []),
+    // Le relevé n'a pas lu tout le composant : aucun nom n'est proposé, car il ne s'écrirait que sur les variants lus.
+    ...(constat.faits.lectureIncomplete === 1 ? [T.lectureIncomplete] : []),
+  ].join(' ');
 }
 
 const avecLesReglesDIcones = (constat: Constat, phrase: string): string => {
@@ -518,7 +524,7 @@ function texteQuiSuitSonContenu(constat: Constat, contexte: ContexteDAFaire): Co
   const textes = lignesDeNom(constat, 'textes', 'texte', 'reference').map(({ nom, suffixe }) => ({ nom, propriete: suffixe.replace(/#[^#]*$/, '') }));
   if (textes.length === 0) return null;
   return {
-    phrase: dansLInterne(composantInterne(constat, contexte), T.texteQuiSuitSonContenu(textes)),
+    phrase: avecLesReglesDIcones(constat, dansLInterne(composantInterne(constat, contexte), T.texteQuiSuitSonContenu(textes))),
     lieu: lieuDe(constat, contexte, { sansLayer: true }),
     statut: avecLaNote(constat, T.texteQuiSuitSonContenuStatut(textes.length)),
   };
@@ -699,11 +705,14 @@ function liaisonOuNom(constat: Constat, contexte: ContexteDAFaire): Contenu | nu
     case 'C80': {
       const champ = texte(faits.champ) ?? '';
       const famille = texte(faits.familleDuGroupe);
+      const lies = (texte(faits.champsDuGroupe) ?? '').split(',').filter(Boolean);
       const propriete = famille !== null ? (famille === 'epaisseur' ? 'stroke weight' : 'radius') : T.proprieteDeFigma(champ);
       const layer = calqueDe(constat, contexte) ?? '';
-      const phrase = famille !== null
-        ? T.liaisonHorsDuComposantFamille(famille, layer, texte(faits.token) ?? '', texte(faits.couche) ?? '', contexte.composant)
-        : T.liaisonHorsDuComposant(propriete, layer, texte(faits.token) ?? '', texte(faits.couche) ?? '', contexte.composant);
+      const phrase = famille !== null && lies.length > 0
+        ? T.liaisonHorsDuComposantChamps(propriete, lies, layer, texte(faits.token) ?? '', texte(faits.couche) ?? '', contexte.composant)
+        : famille !== null
+          ? T.liaisonHorsDuComposantFamille(famille, layer, texte(faits.token) ?? '', texte(faits.couche) ?? '', contexte.composant)
+          : T.liaisonHorsDuComposant(propriete, layer, texte(faits.token) ?? '', texte(faits.couche) ?? '', contexte.composant);
       // Une taille que la préparation sait créer : le token manque au composant. Une couleur, ou une taille sans propriété de token, se lie à la main.
       const statut = proprietesDeComposantDuChamp(champ).length > 0 ? T.liaisonHorsDuComposantSansTokenStatut(contexte.composant, propriete) : T.liaisonHorsDuComposantStatut;
       return { phrase, lieu: sansLayer, statut };
@@ -789,14 +798,31 @@ function structure(constat: Constat, contexte: ContexteDAFaire): Contenu | null 
   }
 }
 
+/** Le champ de la famille qui couvre à lui seul tous les coins ou tous les côtés. */
+const CHAMP_UNIFORME = ['cornerRadius', 'strokeWeight'];
+
+/**
+ * Vrai quand chaque calque du groupe C80, dans chaque variant, a ses quatre coins ou ses quatre côtés liés : seul ce cas permet de dire « chaque coin ».
+ * Un calque couvert par son champ uniforme (`cornerRadius`, `strokeWeight`) compte pour les quatre.
+ */
+function laFamilleEstEntiere(groupe: readonly Constat[]): boolean {
+  const parCalque = new Map<string, Set<string>>();
+  for (const { variants, layers, faits } of groupe) {
+    const calque = JSON.stringify([variants, layers, texte(faits.surcharge)]);
+    parCalque.set(calque, (parCalque.get(calque) ?? new Set<string>()).add(texte(faits.champ) ?? ''));
+  }
+  return [...parCalque.values()].every((champs) => [...champs].some((champ) => CHAMP_UNIFORME.includes(champ)) || champs.size === 4);
+}
+
 /** Le constat qui représente un groupe (D6) : les variants et les layers de tous, et un fait qui dit que leurs tokens diffèrent. */
 function constatDuGroupe(groupe: readonly Constat[]): Constat {
   const [premier] = groupe;
   if (groupe.length === 1) return premier;
   const tokens = new Set(groupe.map((constat) => texte(constat.faits.token) ?? ''));
-  const champs = new Set(groupe.map((constat) => texte(constat.faits.champ) ?? ''));
-  // Un groupe C80 qui mêle plusieurs champs d'une famille nomme la famille, pas un seul coin.
-  const famille: Constat['faits'] = premier.code === 'C80' && champs.size > 1 ? { familleDuGroupe: familleDuChamp(texte(premier.faits.champ) ?? '') } : {};
+  const champs = [...new Set(groupe.map((constat) => texte(constat.faits.champ) ?? ''))];
+  // Un groupe C80 qui mêle plusieurs champs d'une famille nomme la famille quand chaque calque a tous ses coins (ou côtés) liés, sinon les champs liés.
+  const famille: Constat['faits'] = premier.code !== 'C80' || champs.length < 2 ? {}
+    : laFamilleEstEntiere(groupe) ? { familleDuGroupe: familleDuChamp(champs[0]) } : { familleDuGroupe: familleDuChamp(champs[0]), champsDuGroupe: champs.join(',') };
   return {
     ...premier,
     variants: [...new Set(groupe.flatMap((constat) => constat.variants))],
@@ -823,8 +849,14 @@ export function carteDAFaire(constat: Constat, contexte: ContexteDAFaire, groupe
   return { constat, groupe, aSelectionner, section, phrase, lieu: lieuDe(vu, contexte, { variantsDansLaPhrase: nomme, apres: elements === null ? [] : [elements] }), statut: texte(faits.action), faits: [] };
 }
 
-/** Les constats à faire dans Figma : ni correction, ni question à trancher. Une question sans candidat ne se répond pas : elle reste ici, sauf la question à saisie, où le designer écrit un nom. */
-export const estAFaire = (constat: Constat): boolean => constat.correction === undefined && (constat.question === undefined || (constat.question.candidats.length === 0 && constat.question.saisie === undefined));
+/**
+ * Les corrections qu'un constat porte : la correction seule, puis celles d'un constat à plusieurs cibles (C89, C90) ou les réponses à saisie
+ * que le panneau y range. Tout lecteur des corrections d'un constat passe par cette aide : lire `correction` seul oublie `corrections`.
+ */
+export const correctionsDuConstat = (constat: Pick<Constat, 'correction' | 'corrections'>): readonly Correction[] => [...(constat.correction ? [constat.correction] : []), ...(constat.corrections ?? [])];
+
+/** Les constats à faire dans Figma : ni correction (seule ou multiple), ni question à trancher. Une question sans candidat ne se répond pas : elle reste ici, sauf la question à saisie, où le designer écrit un nom. */
+export const estAFaire = (constat: Constat): boolean => correctionsDuConstat(constat).length === 0 && (constat.question === undefined || (constat.question.candidats.length === 0 && constat.question.saisie === undefined));
 
 /** Un rayon (`cornerRadius` et ses quatre coins) ou une épaisseur de contour (`strokeWeight` et ses quatre côtés), lus par le kit ; tout autre champ est sa propre famille. */
 const familleDuChamp = (champ: string): string => familleDeChampSansEffet(champ) ?? champ;
@@ -835,10 +867,13 @@ function cheminDuGroupe(constat: Constat, contexte: ContexteDAFaire): string | n
   return chemin !== null && nomsDesVariants(constat, contexte).includes(chemin) ? 'racine' : chemin;
 }
 
+/** La sorte d'un token de C32 : `couleur` et `taille` viennent du kit ; tout autre token (un libellé, une opacité) est `autre`, que `components` ne range pas. */
+const sorteDuToken = (faits: Constat['faits']): 'couleur' | 'taille' | 'autre' => (faits.couleur === 1 ? 'couleur' : faits.taille === 1 ? 'taille' : 'autre');
+
 /**
  * La clé de groupe d'un constat C17 ou C24 sans correction ni question (D6) : le même code, le même champ peint, le même rôle lu, le même
- * rôle attendu et le même chemin de calque. C32 sans correction ni question se groupe par sorte de token (couleur, que le kit marque `couleur: 1`, ou taille), motif, et library d'un token distant. `null` pour tout autre constat, qui garde sa carte. Un constat qui nomme un modèle ou des
- * homonymes a sa phrase propre et ne se groupe pas. Un C86 sans correction se groupe par ancienne variable, library nommée et chemin de
+ * rôle attendu et le même chemin de calque. C32 sans correction ni question se groupe par sorte de token (couleur, que le kit marque `couleur: 1`, taille, que le kit marque `taille: 1`, ou autre), motif, et library d'un token distant. `null` pour tout autre constat, qui garde sa carte. Un constat qui nomme un modèle ou des
+ * homonymes a sa phrase propre et ne se groupe pas. Un C86 sans correction se groupe par ancienne variable, sa clé (deux variables de même nom portent chacune leurs mesures de contraste), library nommée et chemin de
  * calque : la même liaison dans chaque variant fait une carte. C80 sans correction se groupe par token lié, famille de champ (rayon, épaisseur du
  * contour) et chemin de calque. Pour C80 et C86, la racine d'un variant compte pour un seul chemin. C92 sans correction ni question se groupe par pièce,
  * token lié, champ peint et chemin du calque (l'instance, puis le calque). C20 réunit les alias qui visent la même collection et admettent les mêmes cibles.
@@ -855,10 +890,10 @@ function cleDeGroupe(constat: Constat, contexte: ContexteDAFaire): string | null
   if (constat.code === 'C32' && estAFaire(constat) && constat.limite !== true) {
     const { token, motif, distant, library } = constat.faits;
     if (typeof token === 'string' && token && (motif === 'nom-illisible' || motif === 'sans-variant' || motif === 'inutilise')) {
-      return JSON.stringify([constat.code, constat.faits.couleur === 1 ? 'couleur' : 'taille', motif, distant ?? null, texte(library)]);
+      return JSON.stringify([constat.code, sorteDuToken(constat.faits), motif, distant ?? null, texte(library)]);
     }
   }
-  if (constat.code === 'C86' && estAFaire(constat)) return JSON.stringify([constat.code, texte(constat.faits.ancienne), texte(constat.faits.library), cheminDuGroupe(constat, contexte)]);
+  if (constat.code === 'C86' && estAFaire(constat)) return JSON.stringify([constat.code, texte(constat.faits.ancienne), texte(constat.faits.cleVariable), texte(constat.faits.library), cheminDuGroupe(constat, contexte)]);
   if (constat.code === 'C80' && estAFaire(constat)) return JSON.stringify([constat.code, texte(constat.faits.token), familleDuChamp(texte(constat.faits.champ) ?? ''), cheminDuGroupe(constat, contexte)]);
   // C92 sans correction ni question se groupe par pièce, token lié, champ peint et chemin du calque (l'instance, puis le calque) : la même icône dans chaque variant fait une carte.
   if (constat.code === 'C92' && estAFaire(constat)) {

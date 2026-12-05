@@ -25,7 +25,7 @@ import { carteDesLiaisonsPreparees } from '../corrections/liaisons';
 import type { CarteDeCorrections, ContexteDeCartes } from '../corrections/modele';
 import type { ElementChoisi } from '../etat';
 import { monterAFaire } from '../ignores';
-import type { LiaisonDuVariantAffiche } from '../ignores/modele';
+import { correctionsDuConstat, type LiaisonDuVariantAffiche } from '../ignores/modele';
 import { elementDuConstat, elementsDuPanneau, estUneInformation, sansLesBloquants, type ElementDuPanneau, type IdDElement, type PanneauParElements } from '../panneau/elements';
 import { ligneDInformation } from '../panneau/informations';
 import { creerEnTeteDesBloquants, creerLigneDInformation, creerSection, creerSectionInformations, creerSectionTenue, creerSommaire } from '../panneau/rendu';
@@ -246,21 +246,29 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
 
   /**
    * Les constats que le panneau range : une question répondue porte déjà sa correction, et une correction écrite n'est plus un point.
-   * La ligne de réponse de la question reste (`reponses`) pour que le designer puisse l'annuler.
+   * La ligne de réponse de la question reste (`reponses`) pour que le designer puisse l'annuler. Une correction écrite quitte le constat,
+   * qu'elle soit seule (`correction`) ou l'une de `corrections` : le constat part avec sa dernière correction, sauf s'il garde une cible
+   * à saisie sans réponse.
    */
   function constatsAMontrer(analyse: AnalyseRecue): Constat[] {
     const ecrites = new Set(analyse.appliquees);
-    return analyse.constats
-      .map((constat) => {
-        const { question } = constat;
-        if (question === undefined) return constat;
+    return analyse.constats.flatMap((constat) => {
+      const { question } = constat;
+      let vu = constat;
+      if (question !== undefined) {
         // Une question à champ libre garde une réponse par cible : chacune est une correction de plus du constat.
         const saisies = (question.saisie?.cibles ?? []).flatMap((_, rang) => analyse.repondues[cleDeCible(question.id, rang)] ?? []);
-        if (saisies.length > 0) return { ...constat, corrections: [...(constat.corrections ?? []), ...saisies] };
         const reponse = analyse.repondues[question.id];
-        return reponse === undefined ? constat : { ...constat, correction: reponse };
-      })
-      .filter((constat) => constat.correction === undefined || !ecrites.has(constat.correction.id));
+        if (saisies.length > 0) vu = { ...constat, corrections: [...(constat.corrections ?? []), ...saisies] };
+        else if (reponse !== undefined) vu = { ...constat, correction: reponse };
+      }
+      const propositions = correctionsDuConstat(vu);
+      const restantes = propositions.filter(({ id }) => !ecrites.has(id));
+      if (restantes.length === propositions.length) return [vu];
+      const sansReponse = (question?.saisie?.cibles ?? []).some((_, rang) => analyse.repondues[cleDeCible(question!.id, rang)] === undefined);
+      if (restantes.length === 0 && !sansReponse) return [];
+      return [{ ...vu, correction: undefined, corrections: restantes }];
+    });
   }
 
   /** Range l'analyse par élément, remet les modules à jour, puis dessine. Rend le nombre de points. */

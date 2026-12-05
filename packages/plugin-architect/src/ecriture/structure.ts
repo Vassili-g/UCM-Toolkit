@@ -122,6 +122,12 @@ export interface OptionsDeStructure {
    * exigé : une correction absente de la table, ou dont la variable porte un autre nom, saute en `objet-change`.
    */
   readonly nomsLus?: ReadonlyMap<string, string>;
+  /**
+   * L'appelant pose lui-même le point d'annulation : `ecrireLaStructure` ne le pose pas. Un lot qui écrit aussi des liaisons ou des règles
+   * (Appliquer du panneau Composant) le met ainsi après toutes ses écritures, pour qu'un seul Ctrl+Z les défasse. Le journal de structure
+   * ne change pas. Les autres appelants (mode Tokens) gardent le point d'`ecrireLaStructure`.
+   */
+  readonly sansPointDAnnulation?: true;
 }
 
 const apiDeFigma = (): ApiDeStructure => figma as unknown as ApiDeStructure;
@@ -272,8 +278,8 @@ async function planifier(
 }
 
 /**
- * Applique les corrections de sorte `scope`, `alias-de-mode` et `variable`, une à la fois, avec le journal et un seul point d'annulation.
- * Les autres sortes sont ignorées.
+ * Applique les corrections de sorte `scope`, `alias-de-mode` et `variable`, une à la fois, avec le journal et un seul point d'annulation
+ * (sauf `sansPointDAnnulation`, où l'appelant le pose). Les autres sortes sont ignorées.
  */
 export function ecrireLaStructure(corrections: readonly Correction[], options: OptionsDeStructure = {}): Promise<ResultatDEcritureDeStructure> {
   return pendantUneEcriture(() => ecrireLesCorrections(corrections, options));
@@ -354,10 +360,12 @@ async function ecrireLesCorrections(corrections: readonly Correction[], options:
   const reecrit = identiques ? undefined : rangerLeJournalDeStructure(stockage, { heure, lignes: faites }, nouveauLot());
   const sansAnnulation = identiques || reecrit ? [] : faites.flatMap((ligne) => (ligne.sorte === 'creation' ? [ligne.nom] : []));
   nettoyerLeJournalDeStructure(stockage, (reecrit ?? prevu).cles);
-  try {
-    api.commitUndo();
-  } catch {
-    // Les écritures sont faites : un point d'annulation refusé ne les retire pas.
+  if (!options.sansPointDAnnulation) {
+    try {
+      api.commitUndo();
+    } catch {
+      // Les écritures sont faites : un point d'annulation refusé ne les retire pas.
+    }
   }
   return { ecrites, sautees, sansAnnulation };
 }

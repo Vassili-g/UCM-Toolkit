@@ -15,7 +15,7 @@ import { liaisonHorsDuComposant } from './couche.js';
 import type { Correction, Question } from './constat.js';
 import { axesDuReleve, estUnePieceInterne, rolesDesProprietes, type AxeDuComposant, type ProprieteDAxe } from './nommage.js';
 import { validerUnNomDeCalque, type RefusDeNom } from './nommageDesCalques.js';
-import { liaisonsPropres, type LayerLu, type PeintureLue, type ReleveDeComposant, type VariantLu } from './releve.js';
+import { lectureComplete, liaisonsPropres, type LayerLu, type PeintureLue, type ReleveDeComposant, type VariantLu } from './releve.js';
 
 /** Les réponses du designer, par identifiant de question : le nom d'un candidat, ou un texte libre pour un nom de layer ou de palette. */
 export type ReponsesDePreparation = Readonly<Record<string, string>>;
@@ -109,8 +109,9 @@ export interface NomRefuse {
   /**
    * `frere` : un autre calque du même parent, dans un variant que la question couvre, porte déjà ce nom ou le reçoit d'une autre question.
    * `regle-icone` : une règle `@icons` cite un calque que la réponse renommerait. `regles-inconnues` : les règles ne sont pas lues, le calque pourrait être cité.
+   * `lecture-incomplete` : le relevé n'a pas lu tous les variants (`lectureComplete`), le renommage ne couvrirait qu'une partie des homologues du calque.
    */
-  raison: RefusDeNom | 'frere' | 'regle-icone' | 'regles-inconnues';
+  raison: RefusDeNom | 'frere' | 'regle-icone' | 'regles-inconnues' | 'lecture-incomplete';
 }
 
 export interface OptionsDeLaPreparation {
@@ -369,6 +370,7 @@ export function preparerLesTokens(
     if (refus && !refus.valide) { nomsRefuses.push({ question: id, raison: refus.raison }); continue; }
     const nom = verdicts[0].valide ? verdicts[0].nom : saisie;
     const aRenommer = entrees.filter(({ layer }) => formeReconnue(layer.nom) !== formeReconnue(nom));
+    if (aRenommer.length > 0 && !lectureComplete(releve)) { nomsRefuses.push({ question: id, raison: 'lecture-incomplete' }); continue; }
     if (aRenommer.some(({ layer }) => citeParUneRegleDIcone(layer, icones))) {
       nomsRefuses.push({ question: id, raison: icones === 'inconnus' ? 'regles-inconnues' : 'regle-icone' });
       continue;

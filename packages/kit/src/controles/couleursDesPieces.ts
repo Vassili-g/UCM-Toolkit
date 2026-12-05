@@ -59,7 +59,7 @@ export function verdictDeLaCouleur({ token, hote, dossier, emplacement, affichan
 export interface CouleurDePieceJugee {
   /** `nodeId` de la variante du maître de la pièce. */
   readonly variant: string;
-  /** Les identifiants des calques de cette variante qui portent la couleur à ce chemin. */
+  /** Les identifiants des calques de cette variante qui portent la couleur, ou l'instance de dépendance à qui la feuille la rattache. */
   readonly noeuds: readonly string[];
   readonly champ: 'fills' | 'strokes';
   /** Nom nu du token, sans accolades. */
@@ -67,7 +67,10 @@ export interface CouleurDePieceJugee {
   readonly verdict: VerdictDeCouleur;
   /** Une peinture libre du maître (un SOLID visible sans variable) : `token` est alors la signature de sa couleur, que le constat ne publie pas. */
   readonly enDur?: true;
-  /** Rang de la peinture libre dans `fills` ou `strokes` du calque. Présent avec `enDur`. */
+  /**
+   * Rang de la peinture dans `fills` ou `strokes` de son calque : le verdict est celui de cette peinture, jamais celui d'une autre du même
+   * token. Absent d'une couleur que la pièce pose dans une dépendance, que le jugement réunit sous l'instance : C87 la retrouve alors par son token.
+   */
   readonly indice?: number;
 }
 
@@ -89,7 +92,8 @@ function origineDe(liaison: LiaisonLue, token: string, dossier: string): 'style'
  * liaison que le relevé n'a pas lus ne fabrique aucun constat. Sans dossier désigné, aucun constat : seul le remplacement compte (F17).
  *
  * Une peinture libre (`enDur`) n'a pas de liaison : le jugement donne son indice, et le constat d'origine `en-dur` se pose sur le calque
- * à condition que le relevé n'y lise aucune liaison au même champ et au même indice (le relevé et le jugement divergeraient).
+ * à condition que le relevé n'y lise aucune liaison au même champ et au même indice (le relevé et le jugement divergeraient). Une liaison
+ * jugée à son indice (`indice`) ne vise que la liaison de ce rang : deux peintures du même token, dont une seule est un aperçu, ne se confondent pas.
  *
  * Une pièce interne analysée seule (D22) n'a pas de propriétaire de tokens : ses sous-pièces se jugeraient sur le nom de la pièce, qui
  * n'est pas celui du composant dont elles prennent les tokens. Sans contexte d'hôte établi (`contexteEtabli`), aucun constat ; avec lui,
@@ -126,6 +130,7 @@ export function constatsDesCouleursDesPieces(releve: ReleveDeComposant, couleurs
       }
       for (const liaison of layer.liaisons) {
         if (liaison.surcharge || liaison.champ !== couleur.champ || liaison.illisible || liaison.indice === undefined) continue;
+        if (couleur.indice !== undefined && liaison.indice !== couleur.indice) continue;
         if (joinTokenPath(liaison.variable.collection, liaison.variable.nom) !== couleur.token) continue;
         const identifiant = `C87:${variante.id}:${layer.id}:${couleur.champ}:${liaison.indice}`;
         if (constats.has(identifiant)) continue;

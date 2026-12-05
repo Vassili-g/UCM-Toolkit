@@ -81,13 +81,16 @@ test('C92 : la correction d’une réponse a la forme de la proposition du kit, 
 test('C92 : un aperçu que chaque occurrence repeint se tait sur le maître de la pièce, seul ce verdict le tait', () => {
   const maitre = instance({ id: 'icone-m', peinturesDInstance: [emplacement({ calque: { id: 'trace-m', nom: 'Vector', type: 'VECTOR' } })] });
   const r = releve([], [pieceDuMaitre([maitre])]);
-  const verdict = (plus: Partial<CouleurDePieceJugee>): CouleurDePieceJugee => ({ variant: 'piece', noeuds: ['icone-m'], champ: 'fills', token: `id-${APERCU}`, verdict: 'apercu', ...plus });
+  // Le verdict vise le calque peint (`trace-m`), le champ et l'indice, non l'instance de l'icône ni le token (T2, B2-1).
+  const verdict = (plus: Partial<CouleurDePieceJugee>): CouleurDePieceJugee => ({ variant: 'piece', noeuds: ['trace-m'], champ: 'fills', token: `id-${APERCU}`, verdict: 'apercu', indice: 0, ...plus });
   assert.equal(constatsDesCouleursDInstance(r, 'components', undefined, catalogue).length, 1, 'sans verdict, l’aperçu du maître est dit');
   assert.deepEqual(constatsDesCouleursDInstance(r, 'components', undefined, catalogue, [verdict({})]), []);
   assert.equal(constatsDesCouleursDInstance(r, 'components', undefined, catalogue, [verdict({ verdict: 'anomalie' })]).length, 1, 'une anomalie ne tait rien');
   assert.equal(constatsDesCouleursDInstance(r, 'components', undefined, catalogue, [verdict({ verdict: 'reelle' })]).length, 1);
-  assert.equal(constatsDesCouleursDInstance(r, 'components', undefined, catalogue, [verdict({ token: 'id-autre' })]).length, 1, 'un autre token');
-  assert.equal(constatsDesCouleursDInstance(r, 'components', undefined, catalogue, [verdict({ noeuds: ['autre-icone'] })]).length, 1, 'une autre icône');
+  assert.equal(constatsDesCouleursDInstance(r, 'components', undefined, catalogue, [verdict({ indice: 1 })]).length, 1, 'une autre peinture du même calque');
+  assert.equal(constatsDesCouleursDInstance(r, 'components', undefined, catalogue, [verdict({ champ: 'strokes' })]).length, 1, 'un autre champ');
+  assert.equal(constatsDesCouleursDInstance(r, 'components', undefined, catalogue, [verdict({ noeuds: ['icone-m'] })]).length, 1, 'l’instance de l’icône n’est pas le calque peint');
+  assert.equal(constatsDesCouleursDInstance(r, 'components', undefined, catalogue, [verdict({ noeuds: ['autre-trace'] })]).length, 1, 'un autre tracé');
   assert.equal(constatsDesCouleursDInstance(r, 'components', undefined, catalogue, [verdict({ variant: 'autre-variante' })]).length, 1, 'une autre variante');
 });
 

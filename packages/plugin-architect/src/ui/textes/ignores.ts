@@ -62,6 +62,12 @@ const PROPRIETES_DE_FIGMA: Readonly<Record<string, string>> = {
   fontSize: 'font size', fontWeight: 'font weight', fontFamily: 'font family', lineHeight: 'line height', letterSpacing: 'letter spacing',
 };
 
+/** Le coin ou le côté qu'un champ de rayon ou d'épaisseur de contour désigne, quand une carte ne nomme qu'une partie d'entre eux. */
+const PARTIES_DE_FIGMA: Readonly<Record<string, string>> = {
+  topLeftRadius: 'coin haut gauche', topRightRadius: 'coin haut droit', bottomRightRadius: 'coin bas droit', bottomLeftRadius: 'coin bas gauche', cornerRadius: 'tous les coins',
+  strokeTopWeight: 'côté haut', strokeRightWeight: 'côté droit', strokeBottomWeight: 'côté bas', strokeLeftWeight: 'côté gauche', strokeWeight: 'tous les côtés',
+};
+
 /** Le nom d'un layer dans une phrase : le layer `label` s'appelle « libellé » dans la maquette. */
 const NOMS_DE_LAYER_EN_PHRASE: Readonly<Record<string, string>> = { label: 'libellé' };
 
@@ -168,9 +174,12 @@ export const TEXTES_IGNORES = {
     variantsAbsentsRestants: (nombre: number): string => (nombre === 1 ? 'Et 1 autre variant absent' : `Et ${nombre} autres variants absents`),
     tokenIllisible: (token: string): string => `Le plugin ne lit pas le nom du token \`${token}\`.`,
     // La forme attendue, avec un exemple tiré du composant : un token de couleur finit par un rôle, un token de taille suit l'une des trois formes (P39).
-    tokenIllisibleStatut: (composant: string, couleur: boolean, plusieurs: boolean): string => (couleur
-      ? `Terminez ${plusieurs ? 'leur' : 'son'} nom par un rôle, comme \`${composant}/Color/background\`, \`${composant}/Color/text\` ou \`${composant}/Color/icon\``
-      : `Renommez-${plusieurs ? 'les' : 'le'} selon l’une de ces formes : \`${composant}/Size/sm\`, \`${composant}/Size/radius\` ou \`${composant}/Size/Large/radius\``),
+    // Un token ni couleur ni taille (un libellé, une opacité) n'a aucune forme : `components` ne range que des couleurs et des tailles.
+    tokenIllisibleStatut: (composant: string, sorte: 'couleur' | 'taille' | 'autre', plusieurs: boolean): string => {
+      if (sorte === 'couleur') return `Terminez ${plusieurs ? 'leur' : 'son'} nom par un rôle, comme \`${composant}/Color/background\`, \`${composant}/Color/text\` ou \`${composant}/Color/icon\``;
+      if (sorte === 'taille') return `Renommez-${plusieurs ? 'les' : 'le'} selon l’une de ces formes : \`${composant}/Size/sm\`, \`${composant}/Size/radius\` ou \`${composant}/Size/Large/radius\``;
+      return `La collection components ne range que des couleurs et des tailles. Retirez-${plusieurs ? 'les' : 'le'} de cette collection, ou ignorez ce constat`;
+    },
     tokenSansVariant: (token: string): string => `Les tokens prévoient \`${token}\`. Le variant n’existe pas.`,
     tokenSansVariantStatut: 'Créez le variant, ou supprimez les tokens',
     // Une carte qui réunit plusieurs C32 de même sorte de token et de même motif nomme chaque token (P39, case 3.1).
@@ -285,6 +294,9 @@ export const TEXTES_IGNORES = {
     // C80 groupé : la carte réunit les quatre coins d'un radius, ou les quatre côtés d'un stroke weight, que le designer lit comme une seule propriété.
     liaisonHorsDuComposantFamille: (famille: string, layer: string, token: string, couche: string, composant: string): string =>
       `Le ${famille === 'epaisseur' ? 'stroke weight' : 'radius de chaque coin'} du layer ${nomDeLayer(layer)} est lié à \`${token}\`, un token de ${couche}. ${composant} ne doit se lier qu’à ses propres tokens.`,
+    // C80 groupé sur une partie seulement des coins ou des côtés : la carte nomme ceux qui portent la liaison, les autres sont en dur.
+    liaisonHorsDuComposantChamps: (propriete: string, champs: readonly string[], layer: string, token: string, couche: string, composant: string): string =>
+      `Le ${propriete} (${champs.map((champ) => PARTIES_DE_FIGMA[champ] ?? champ).join(', ')}) du layer ${nomDeLayer(layer)} est lié à \`${token}\`, un token de ${couche}. ${composant} ne doit se lier qu’à ses propres tokens.`,
     liaisonHorsDuComposantStatut: 'Liez-le à un token du composant',
     liaisonHorsDuComposantSansTokenStatut: (composant: string, propriete: string): string => `Créez un token ${composant} pour ce ${propriete}, puis liez-le`,
     // C87 : une couleur du maître d'une pièce que les occurrences ne remplacent pas. La phrase dit le fait, le statut le geste.
@@ -412,6 +424,7 @@ export const TEXTES_IGNORES = {
     reglesIconesNonLues: (noms: readonly string[]): string => (noms.length === 1
       ? `Les règles @icons n’ont pas pu être lues : le layer ${nomDeLayer(noms[0])} pourrait être cité par l’une d’elles, donc aucun nom n’est proposé.`
       : `Les règles @icons n’ont pas pu être lues : les layers ${noms.map(nomDeLayer).join(', ')} pourraient être cités par l’une d’elles, donc aucun nom n’est proposé.`),
+    lectureIncomplete: 'Le composant est trop gros pour être lu en entier, donc aucun nom n’est proposé : il ne changerait que les variants lus. Réduisez le composant, puis relancez l’analyse.',
     texteQuiSuitSonContenu: (textes: ReadonlyArray<{ readonly nom: string; readonly propriete: string }>): string => (textes.length === 1
       ? `Le layer texte ${nomDeLayer(textes[0].nom)} prend le nom de son texte, que la propriété ${nomDeLayer(textes[0].propriete)} change.`
       : `${textes.length} layers texte prennent le nom de leur texte, que des propriétés changent : ${textes.map(({ nom }) => nomDeLayer(nom)).join(', ')}.`),

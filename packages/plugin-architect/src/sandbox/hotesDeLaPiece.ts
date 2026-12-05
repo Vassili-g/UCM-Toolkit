@@ -2,7 +2,10 @@
  * Les composants hôtes d'une pièce interne : ceux qui la posent. Une pièce (nom préfixé `.` ou `_`) n'est pas publiée, donc toutes
  * ses instances sont dans le fichier. Chaque variante lit ses instances (`getInstancesAsync`), puis chaque instance remonte jusqu'au
  * premier ancêtre `COMPONENT` ou `COMPONENT_SET` ; un `COMPONENT` sous un jeu désigne son jeu. Une instance ancêtre se résout par son
- * maître, car une instance imbriquée appartient au composant qui définit cette instance, non à celui qui la pose. Une instance sans
+ * maître, car une instance imbriquée appartient au composant qui définit cette instance, non à celui qui la pose. Cette règle ne vaut
+ * que si la définition du maître pose elle-même une instance du même jeu à cet endroit. Un échange (la source instancie un autre jeu) ou
+ * un slot (aucune source) est une surcharge de l'instance : elle appartient à celui qui définit l'instance, et la recherche continue
+ * vers l'ancêtre suivant. Une instance sans
  * ancêtre composant (posée sur une page) ne désigne aucun hôte. Un ancêtre qui est lui-même une pièce relance la recherche depuis
  * elle, en gardant le chemin des pièces traversées. Une pièce déjà parcourue ne se relance pas ; seul le retour sur une pièce du chemin
  * en cours est un cycle.
@@ -33,6 +36,11 @@ export interface PortDesHotes {
   instancesDe(composant: NoeudHote): Promise<readonly NoeudHote[]>;
   parentDe(noeud: NoeudHote): NoeudHote | null;
   principalDe(instance: NoeudHote): Promise<NoeudHote | null>;
+  /**
+   * Le calque du maître de `instance` que `noeud`, un descendant de `instance`, copie ; `null` quand il n'en copie aucun (contenu d'un
+   * slot, calque ajouté dans l'instance). Dans Figma, l'identifiant d'un calque copié vaut `I<instance>;<identifiant dans le maître>`.
+   */
+  sourceDe(noeud: NoeudHote, instance: NoeudHote): Promise<NoeudHote | null>;
   /** Rend la main au moteur de Figma. */
   pause(): Promise<void>;
   annule(): boolean;
@@ -137,19 +145,31 @@ export async function hotesDeLaPiece(piece: NoeudHote, port: PortDesHotes, optio
     if (ancetres.has(instance.id)) return ancetres.get(instance.id) ?? null;
     const chemin: NoeudHote[] = [instance];
     let resultat: NoeudHote | null = null;
+    let parInstance = false;
     for (let courant = port.parentDe(instance); courant; courant = port.parentDe(courant)) {
-      if (ancetres.has(courant.id)) { resultat = ancetres.get(courant.id) ?? null; break; }
-      if (courant.type === 'COMPONENT' || courant.type === 'COMPONENT_SET') { resultat = coder(courant); break; }
       if (courant.type === 'INSTANCE') {
         const principal = await port.principalDe(courant);
         if (!principal) throw new Arret('lecture', `Le composant principal de l'instance ${courant.id} est illisible.`);
-        resultat = coder(principal);
+        parInstance = true;
+        if (await poseeParLeMaitre(instance, courant)) { resultat = coder(principal); break; }
+        resultat = await ancetreDe(courant);
         break;
       }
+      if (ancetres.has(courant.id)) { resultat = ancetres.get(courant.id) ?? null; break; }
+      if (courant.type === 'COMPONENT' || courant.type === 'COMPONENT_SET') { resultat = coder(courant); break; }
       chemin.push(courant);
     }
-    for (const noeud of chemin) ancetres.set(noeud.id, resultat);
+    // Sous une instance, la réponse dépend du calque source de chaque instance : seul l'instance elle-même se range.
+    for (const noeud of parInstance ? [instance] : chemin) ancetres.set(noeud.id, resultat);
     return resultat;
+  }
+
+  /** La définition du maître de `hote` pose-t-elle, à la place de `instance`, une instance du même jeu ? */
+  async function poseeParLeMaitre(instance: NoeudHote, hote: NoeudHote): Promise<boolean> {
+    const source = await port.sourceDe(instance, hote);
+    if (!source || source.type !== 'INSTANCE') return false;
+    const [cherchee, copiee] = [await port.principalDe(instance), await port.principalDe(source)];
+    return cherchee !== null && copiee !== null && coder(cherchee).id === coder(copiee).id;
   }
 
   /** La page qui contient `noeud`, `null` quand la remontée n'en atteint aucune. */
@@ -228,11 +248,19 @@ interface NoeudDeFigma extends NoeudHote {
   getMainComponentAsync?(): Promise<NoeudDeFigma | null>;
 }
 
+/** L'identifiant, dans le maître de `instance`, du calque que `noeud` copie, ou `null` : `I<instance>;<identifiant>` devient `<identifiant>`. */
+export function identifiantDeLaSource(noeud: string, instance: string): string | null {
+  const prefixe = `${instance.startsWith('I') ? instance : `I${instance}`};`;
+  if (!noeud.startsWith(prefixe) || noeud.length === prefixe.length) return null;
+  const reste = noeud.slice(prefixe.length);
+  return reste.includes(';') ? `I${reste}` : reste;
+}
+
 /**
  * Le port de `figma` : `getInstancesAsync` du composant, `parent` du nœud, `getMainComponentAsync` de l'instance, une pause qui rend la
  * main au moteur de Figma et le jeton de l'analyse. Un nœud sans l'une des lectures lève : la recherche rend alors `incomplet`.
  */
-export function portDesHotesDeFigma(figma: Pick<PluginAPI, 'skipInvisibleInstanceChildren'>, jeton: { readonly leve: boolean }): PortDesHotes {
+export function portDesHotesDeFigma(figma: Pick<PluginAPI, 'skipInvisibleInstanceChildren'> & Partial<Pick<PluginAPI, 'getNodeByIdAsync'>>, jeton: { readonly leve: boolean }): PortDesHotes {
   return {
     async instancesDe(composant) {
       const lire = (composant as NoeudDeFigma).getInstancesAsync;
@@ -243,6 +271,12 @@ export function portDesHotesDeFigma(figma: Pick<PluginAPI, 'skipInvisibleInstanc
     async principalDe(instance) {
       const lire = (instance as NoeudDeFigma).getMainComponentAsync;
       return typeof lire === 'function' ? lire.call(instance) : null;
+    },
+    async sourceDe(noeud, instance) {
+      const identifiant = identifiantDeLaSource(noeud.id, instance.id);
+      if (identifiant === null) return null;
+      if (typeof figma.getNodeByIdAsync !== 'function') throw new Error(`Le calque source ${identifiant} ne se lit pas.`);
+      return (await figma.getNodeByIdAsync(identifiant)) as NoeudHote | null;
     },
     pause: () => new Promise((resolve) => setTimeout(resolve, 0)),
     annule: () => jeton.leve,

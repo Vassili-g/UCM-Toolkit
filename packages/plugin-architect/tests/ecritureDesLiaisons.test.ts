@@ -204,13 +204,13 @@ test('un lot : liaisons et règles écrites, puis un seul commitUndo, après tou
   assert.ok(a.journal.includes('regles'));
 });
 
-test('10.4d : une écriture de règles qui lève sans rien écrire laisse le lot sans point d’annulation et dit que le document a pu changer', async () => {
+test('10.4d : une écriture de règles qui lève sans trace dit que le document a pu changer et pose le point d’annulation du lot', async () => {
   const a = atelier();
   const regles = correctionDeCreation;
   const port = portDeCreation(async () => { throw new Error('Figma refuse'); });
   const rendu = await ecrireLeLot([regles], { modeles: new Map([[regles.id, modele]]), portDeRegles: port }, a.api);
   assert.deepEqual(rendu, { ecrites: [], sautees: [{ id: regles.id, motif: 'conteneur-reste' }], peutAvoirEcrit: true });
-  assert.equal(a.journal.filter((ligne) => ligne === 'commitUndo').length, 0);
+  assert.equal(a.journal.filter((ligne) => ligne === 'commitUndo').length, 1, 'un bloc a pu être créé avant le refus : le lot ferme sa frontière d’annulation');
 });
 
 test('un lot dans un fichier qui ne déclare plus UCM n’écrit ni liaison ni instance de règles', async () => {

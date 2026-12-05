@@ -1,6 +1,6 @@
 /** Porte des faits et des résultats portables des contrôles de composants. */
 export type { CalquesPropres, ReleveDeComposant, VariantLu, LayerLu, PeintureLue, LiaisonLue, WrapperLu, PeintureDInstance, PeintureEtLiaison } from './releve.js';
-export { calquesDuReleve, calquesPropresDuReleve, lectureManquee, layersVisiblesDuVariant, peintureVisible } from './releve.js';
+export { calquesDuReleve, calquesPropresDuReleve, lectureComplete, lectureManquee, layersVisiblesDuVariant, peintureVisible } from './releve.js';
 export type { CatalogueDeReference, CollectionDuCatalogue, CouleurResolue, LibrariesActives, OpaciteDeValeur, ValeurDeMode, VariableDuCatalogue } from './catalogue.js';
 export { cheminComplet, cheminDansLaCollection, cheminDeLaVariable, collectionsDeReference, fractionDeLOpacite, nomDansFigma, variableDuCatalogue, variableParCheminComplet, collectionDuCatalogue } from './catalogue.js';
 export type { CibleDeSaisie, Constat, Correction, CreationDeVariable, Question } from './constat.js';
@@ -22,7 +22,7 @@ export { controlerLeNommageDesCalques, validerUnNomDeCalque } from './nommageDes
 export type { OptionsDuNommageDesCalques, RefusDeNom, VerdictDeNom } from './nommageDesCalques.js';
 export { controlerMapping, controlerMappingParEtapes } from './mapping.js';
 export { controlerCouches, controlerCouchesParEtapes } from './couche.js';
-export { epaisseurSeVoit, familleDeChampSansEffet, type FamilleDeChampSansEffet } from './liaisonsSansEffet.js';
+export { champSansEffetDuLayerVivant, epaisseurSeVoit, familleDeChampSansEffet, type DessinVivant, type FamilleDeChampSansEffet } from './liaisonsSansEffet.js';
 export { clesDesVariablesDeLayoutDesAliasDeComposant, controlerLesAliasDesComposants, remplacantDeLAlias } from './remplacantDAlias.js';
 export type { CouleurDePieceJugee, OccurrenceAffichante, QuestionDeVerdict, VerdictDeCouleur } from './couleursDesPieces.js';
 export type { ContexteDHote, ContexteEtabli, ContexteSansHote, CorrespondanceDuMaitre, HoteDuContexte, LimitesDeLectureDuContexte, OccurrenceDuContexte, StatutDuContexteDHote } from './contexteDHote.js';

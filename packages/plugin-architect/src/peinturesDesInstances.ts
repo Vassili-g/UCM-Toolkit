@@ -13,6 +13,9 @@
  * couleurs : sous elle, les peintures inchangées ne se gardent plus, même au fond d'une icône ; les peintures changées restent lues.
  * Les budgets comptent les mêmes paires avec ou sans option.
  *
+ * Une instance de pièce se parcourt sous ses layers masqués (`imbriques` fourni) : C88 et C92 jugent un layer que l'hôte éteint comme un layer
+ * visible, par le même parcours ; une icône masquée garde C92. Une dépendance ne descend pas sous un layer masqué.
+ *
  * Une lecture refusée, des enfants en nombre différent ou un budget épuisé laissent l'emplacement inconnu : aucun constat.
  */
 import { etatDeLaPeintureDInstance, type PeintureDInstance, type PeintureEtLiaison } from '@ucm-kit/core/controles';
@@ -88,7 +91,8 @@ export async function peinturesDeLInstance(
     },
     maitreDeLInstance: (enfant) => maitreDe(enfant, true),
     maitreDeLaContrepartie: (enfant) => maitreDe(enfant, false),
-    ignore: masque,
+    // Un layer masqué d'une pièce se parcourt comme un layer visible : l'hôte peut le montrer par un booléen, et une icône masquée garde C92.
+    ignore: (enfant) => options.imbriques === undefined && masque(enfant),
   };
   const emplacements: PeintureDInstance[] = [];
   let comparees = 0;

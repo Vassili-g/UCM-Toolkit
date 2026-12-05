@@ -34,7 +34,7 @@ test('Appliquer les corrections cochées d’une racine sans effet retire la lia
   assert.deepEqual(corrections.map((c) => c.sorte), ['delier']);
   const a = atelierDEcriture({ locales: [{ id: 'V:s', key: 'k-small', name: 'jauge/size/small/radius' }, { id: 'V:l', key: 'k-large', name: TOKEN_LARGE }] });
   const jeu = a.layer('jauge-set', 'COMPONENT_SET', {});
-  const racineFigma = a.layer('r0', 'COMPONENT', { name: 'Size=Small', cornerRadius: 6, boundVariables: { cornerRadius: { type: 'VARIABLE_ALIAS', id: 'V:l' } } }, jeu);
+  const racineFigma = a.layer('r0', 'COMPONENT', { name: 'Size=Small', cornerRadius: 6, fills: [], strokes: [], effects: [], clipsContent: false, boundVariables: { cornerRadius: { type: 'VARIABLE_ALIAS', id: 'V:l' } } }, jeu);
   const rendu = await ecrireLeLot(corrections, {}, a.api as unknown as ApiDeLiaisons);
   assert.deepEqual({ liees: racineFigma.boundVariables, rayon: racineFigma.cornerRadius, sautees: rendu.sautees.map((s: any) => s.motif) },
     { liees: {}, rayon: 0, sautees: [] });

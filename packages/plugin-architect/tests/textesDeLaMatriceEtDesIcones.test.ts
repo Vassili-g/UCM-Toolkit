@@ -38,7 +38,7 @@ test('P39 : un token de couleur au nom illisible demande un nom qui finit par un
 });
 
 test('P39 : un token de taille au nom illisible donne les trois formes, avec le nom du composant', () => {
-  const carte = carteDAFaire(constat({ code: 'C32', famille: 'tokens', faits: { token: 'Button/Size/label/sm', motif: 'nom-illisible' } }), contexte);
+  const carte = carteDAFaire(constat({ code: 'C32', famille: 'tokens', faits: { token: 'Button/Size/label/sm', motif: 'nom-illisible', taille: 1 } }), contexte);
   assert.equal(carte.phrase, 'Le plugin ne lit pas le nom du token `Size/label/sm`.');
   assert.equal(carte.statut, 'Renommez-le selon l’une de ces formes : `Button/Size/sm`, `Button/Size/radius` ou `Button/Size/Large/radius`');
 });

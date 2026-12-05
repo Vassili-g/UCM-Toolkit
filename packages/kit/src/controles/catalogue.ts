@@ -9,6 +9,12 @@ export interface CollectionDuCatalogue {
   role: Collection | null;
   modes: { id: string; nom: string }[];
   etat: 'lue' | 'inaccessible';
+  /**
+   * Posé par la lecture : un membre de la collection manque aux variables du catalogue (Figma a refusé sa lecture, ou la collection est
+   * distante et la lecture n'a demandé que les cibles d'alias). Une collection `layout` ainsi marquée ne prouve pas qu'une valeur est hors
+   * de son échelle (`familleLueEnEntier`).
+   */
+  lectureEnPartie?: true;
 }
 
 export interface VariableDuCatalogue {

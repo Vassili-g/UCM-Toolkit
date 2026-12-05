@@ -398,14 +398,14 @@ test('Analyser deux fois sans changement ne rejoue aucune des huit requêtes (si
   assert.equal(JSON.stringify(seconde.affiche), JSON.stringify(actualisee.affiche));
 });
 
-test('le niveau AA puis AAA rejoue l’accessibilité, qui le lit, et pas les autres familles ni les requêtes dont les entrées restent égales', async () => {
+test('le niveau AA puis AAA rejoue l’accessibilité et les corrections, qui le lisent, et pas les autres familles ni la projection dont les entrées restent égales', async () => {
   const fichier = fichierDeDepart();
   const appels = { moteur: 0 };
   await mesuree(fichier, appels, 'analyser');
   fichier.niveau = 'AAA';
   const analysee = await mesuree(fichier, appels, 'analyser');
   assert.equal(appels.moteur, 1, 'le moteur est repris');
-  assert.deepEqual(analysee.reprises, { non: 7, rejouees: 1 }, 'l’accessibilité rejoue ; son résultat est égal, les corrections et la projection se reprennent');
+  assert.deepEqual(analysee.reprises, { non: 6, rejouees: 2 }, 'l’accessibilité et les corrections rejouent (C25 juge sa proposition au niveau, D-T2-3) ; leurs résultats sont égaux, la projection se reprend');
   const actualisee = await mesuree(fichier, appels, 'actualiser');
   assert.equal(JSON.stringify(analysee.affiche), JSON.stringify(actualisee.affiche));
 });
