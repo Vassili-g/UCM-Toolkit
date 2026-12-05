@@ -2006,6 +2006,7 @@
       "titreCourt": "Langage visuel des mentions",
       "sujet": "Plugin Architect",
       "recherche": "docs/notes/Recherches/Langage visuel des mentions/RECHERCHE-LANGAGE-VISUEL-DES-MENTIONS.md",
+      "plan": "docs/notes/Recherches/Langage visuel des mentions/PLAN-P42.md",
       "resume": "Ce qu'il fait : une carte de constat ou de correction cite une variante comme « la variante Primary, Contained, Default du Button », un layer avec le composant qui le porte (« Vector » d'Icon), et un token, chacun avec une forme visuelle reconnaissable et la même dans tous les plugins. Où : les formes et leur rendu dans le kit, lus par Architect, Palettes et l'Exporter. Pourquoi : la ligne « 1 variant » suivie d'étiquettes Primary, Contained, Default ne se lit pas comme une variante, et un layer « Vector » cité sans son composant n'a pas de contexte.",
       "importance": "haute",
       "raisonImportance": "Le designer ne comprend pas à quoi se rapporte une carte, donc il n'ose pas l'appliquer.",
@@ -2013,7 +2014,7 @@
       "dependances": [],
       "complexite": "m",
       "raisonComplexite": "Chaque carte de chaque plugin construit aujourd'hui sa mention à la main ; une forme commune demande un modèle de mention dans le kit et la reprise de tous les générateurs de texte.",
-      "coutHumain": "Choisir une proposition dans la maquette, puis valider les cartes reprises.",
+      "coutHumain": "Valider les cartes reprises dans Figma sur Button.",
       "porteur": "mainteneur",
       "promesse": "R",
       "points": [
