@@ -13,6 +13,7 @@ import { formeReconnue } from '../referentiel/reconnaissance.js';
 import type { CatalogueDeReference } from './catalogue.js';
 import { collectionDuCatalogue, variableDuCatalogue } from './catalogue.js';
 import type { Constat } from './constat.js';
+import { couleursDeLaPieceSansHote, proprietaireDesTokens, type ContexteDHote } from './contexteDHote.js';
 import { axesDuReleveParEtapes, estLaFamilleCouleur, roleDuToken, tokensDuComposantParEtapes, tokenVautPourLeLayer, type TokenDuComposant } from './nommage.js';
 import type { LayerLu, LiaisonLue, ReleveDeComposant, VariantLu } from './releve.js';
 import { identiteDuCalque, layersVisiblesDuVariant, peintureVisible } from './releve.js';
@@ -24,21 +25,21 @@ const ROLES_DE_PREMIER_PLAN: readonly string[] = ['icon', 'foreground'];
 
 type Source = { variant: VariantLu; layer: LayerLu };
 
-export function controlerLaTypographie(releve: ReleveDeComposant, catalogue: CatalogueDeReference): Constat[] {
-  const calcul = controlerLaTypographieParEtapes(releve, catalogue);
+export function controlerLaTypographie(releve: ReleveDeComposant, catalogue: CatalogueDeReference, hote?: ContexteDHote): Constat[] {
+  const calcul = controlerLaTypographieParEtapes(releve, catalogue, hote);
   let etape = calcul.next();
   while (!etape.done) etape = calcul.next();
   return etape.value;
 }
 
-export function* controlerLaTypographieParEtapes(releve: ReleveDeComposant, catalogue: CatalogueDeReference): Generator<void, Constat[]> {
+export function* controlerLaTypographieParEtapes(releve: ReleveDeComposant, catalogue: CatalogueDeReference, hote?: ContexteDHote): Generator<void, Constat[]> {
   const variants = releve.variants;
   const constats: Constat[] = [];
   const textes = yield* sources(variants, (l) => l.type === 'TEXT');
   const icones = yield* sources(variants, estUneIconeCertaine);
   constats.push(...(yield* controlerLesTextes(textes, releve, catalogue)));
   constats.push(...(yield* controlerLesLiaisonsDeTexte(textes, catalogue)));
-  constats.push(...(yield* controlerLesIcones(icones, releve, catalogue)));
+  constats.push(...(yield* controlerLesIcones(icones, releve, catalogue, hote)));
   constats.push(...(yield* controlerLesReglesIcones(icones, releve)));
   return constats;
 }
@@ -254,16 +255,44 @@ function* controlerLesLiaisonsDuGroupe(nom: string, liste: readonly Source[], ca
  * L'icône est une instance d'`Icon` et son remplissage suit un token de premier plan du composant. Sa taille ne se juge pas : la
  * propriété `Size` de l'instance ne se compare pas à celle du variant (P41, décision 6). Dans le composant d'icône lui-même
  * (`motDIconeCertainDansLeNom` du jeu : `Icon`, pas `IconButton`), le glyphe est le dessin et ne peut pas être une instance d'Icon.
+ * La couleur se juge dans `couleurDeLIcone`, que le contexte d'hôte garde.
  */
-function* controlerLesIcones(icones: Map<string, Source[]>, releve: ReleveDeComposant, catalogue: CatalogueDeReference): Generator<void, Constat[]> {
+function* controlerLesIcones(icones: Map<string, Source[]>, releve: ReleveDeComposant, catalogue: CatalogueDeReference, hote?: ContexteDHote): Generator<void, Constat[]> {
   const groupes = new Map<string, Constat>();
   const base = { code: 'C66', type: 'verifier', famille: 'typographie' } as const;
   if (icones.size === 0) return [];
+  const couleur = yield* lecteurDeLaCouleurDesIcones(releve, catalogue, groupes, hote);
+  const composantDIcone = motDIconeCertainDansLeNom(releve.jeu.nom);
+  for (const [nom, liste] of icones) {
+    for (const source of liste) {
+      yield;
+      const { layer } = source;
+      if (!composantDIcone && !estUneInstanceDIcone(layer)) {
+        const composant = layer.instanceDe?.nom;
+        ajouter(groupes, `C66:${nom}:${composant === undefined ? 'pas-une-instance' : `autre-composant:${composant}`}`, source,
+          { calque: nom, motif: composant === undefined ? 'pas-une-instance' : 'autre-composant', ...(composant === undefined ? {} : { composant }) }, base);
+      }
+      couleur?.(source, nom);
+    }
+  }
+  return [...groupes.values()];
+}
+
+/**
+ * C66 `couleur-sans-variable` et `couleur-hors-premier-plan` : la branche couleur de `controlerLesIcones`. Une pièce interne sans hôte
+ * établi n'a pas de tokens de premier plan à comparer : la garde rend `null` avant de charger axes et tokens, et seuls `pas-une-instance`
+ * et `autre-composant` se jugent (P41, lot 2.2). Le propriétaire des tokens est l'hôte du contexte pour une pièce.
+ */
+function* lecteurDeLaCouleurDesIcones(
+  releve: ReleveDeComposant, catalogue: CatalogueDeReference, groupes: Map<string, Constat>, hote?: ContexteDHote,
+): Generator<void, ((source: Source, nom: string) => void) | null> {
+  if (couleursDeLaPieceSansHote(releve, hote)) return null;
+  const base = { code: 'C66', type: 'verifier', famille: 'typographie' } as const;
+  const proprietaire = proprietaireDesTokens(releve, hote);
   const axes = yield* axesDuReleveParEtapes(releve, catalogue);
-  const tokens = yield* tokensDuComposantParEtapes(releve, catalogue);
+  const tokens = yield* tokensDuComposantParEtapes(proprietaire === releve.jeu.nom ? releve : { ...releve, jeu: { ...releve.jeu, nom: proprietaire } }, catalogue);
   const parCle = new Map(tokens.map((token) => [token.variable.cle, token]));
   const candidats = new Map<string, string>();
-  const composantDIcone = motDIconeCertainDansLeNom(releve.jeu.nom);
   /** Les tokens de premier plan qui valent pour ce layer de ce variant, par nom et séparés par une virgule. */
   const attenduPour = (source: Source): string => {
     const cle = `${source.variant.id}|${formeReconnue(source.layer.nom)}`;
@@ -276,30 +305,21 @@ function* controlerLesIcones(icones: Map<string, Source[]>, releve: ReleveDeComp
     }
     return noms;
   };
-  for (const [nom, liste] of icones) {
-    for (const source of liste) {
-      yield;
-      const { layer } = source;
-      if (!composantDIcone && !estUneInstanceDIcone(layer)) {
-        const composant = layer.instanceDe?.nom;
-        ajouter(groupes, `C66:${nom}:${composant === undefined ? 'pas-une-instance' : `autre-composant:${composant}`}`, source,
-          { calque: nom, motif: composant === undefined ? 'pas-une-instance' : 'autre-composant', ...(composant === undefined ? {} : { composant }) }, base);
-      }
-      // Sans fill visible, le trait d'une icône à tracé tient lieu de couleur (Q-F6-5).
-      const champ = tientLieuDeCouleur(layer) ? 'strokes' : 'fills';
-      const couleurs = layer.liaisons.filter((l) => l.champ === champ);
-      const attendu = attenduPour(source);
-      if (couleurs.length === 0) {
-        ajouter(groupes, `C66:${nom}:couleur-sans-variable`, source, { calque: nom, motif: 'couleur-sans-variable', ...(attendu ? { attendu } : {}) }, base);
-      }
-      for (const liaison of couleurs) {
-        if (estUnPremierPlan(catalogue, parCle, liaison) !== false) continue;
-        ajouter(groupes, `C66:${nom}:couleur:${liaison.variable.nom}`, source,
-          { calque: nom, motif: 'couleur-hors-premier-plan', variable: liaison.variable.nom, ...(attendu ? { attendu } : {}) }, base);
-      }
+  return (source, nom) => {
+    const { layer } = source;
+    // Sans fill visible, le trait d'une icône à tracé tient lieu de couleur (Q-F6-5).
+    const champ = tientLieuDeCouleur(layer) ? 'strokes' : 'fills';
+    const couleurs = layer.liaisons.filter((l) => l.champ === champ);
+    const attendu = attenduPour(source);
+    if (couleurs.length === 0) {
+      ajouter(groupes, `C66:${nom}:couleur-sans-variable`, source, { calque: nom, motif: 'couleur-sans-variable', ...(attendu ? { attendu } : {}) }, base);
     }
-  }
-  return [...groupes.values()];
+    for (const liaison of couleurs) {
+      if (estUnPremierPlan(catalogue, parCle, liaison) !== false) continue;
+      ajouter(groupes, `C66:${nom}:couleur:${liaison.variable.nom}`, source,
+        { calque: nom, motif: 'couleur-hors-premier-plan', variable: liaison.variable.nom, ...(attendu ? { attendu } : {}) }, base);
+    }
+  };
 }
 
 function estUnTokenDePremierPlan(token: TokenDuComposant): boolean {

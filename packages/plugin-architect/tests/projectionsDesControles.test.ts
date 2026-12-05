@@ -33,7 +33,7 @@ const GENERATEURS: Record<NomDeFamille, (releve: ReleveDeComposant, catalogue: C
   'controle-couches': controlerCouchesParEtapes,
   'controle-oublis': controlerOublisParEtapes,
   'controle-accessibilite': (releve, catalogue, niveau) => controlerLAccessibiliteParEtapes(releve, catalogue, { niveau }),
-  'controle-typographie': controlerLaTypographieParEtapes,
+  'controle-typographie': (releve, catalogue) => controlerLaTypographieParEtapes(releve, catalogue),
   'controle-theme': controlerLeThemeParEtapes,
   'controle-structure': controlerLaStructureParEtapes,
 };

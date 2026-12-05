@@ -89,7 +89,8 @@ export const GABARITS: Readonly<Record<NomDeFamille, Gabarit>> = {
     ...COLLECTIONS, 'catalogue.collections.*.etat', 'catalogue.librariesActives', ...sous('catalogue.variables.*', 'cle', 'nom', 'collection', 'type', 'distante'),
   ],
   'controle-accessibilite': [
-    'niveau', 'releve.lecture.variantsNonLus', ...sous('releve.lecture.manquees.*', 'layer', 'champ'), ...PROPRIETES,
+    // `releve.jeu.nom` : une pièce interne sans hôte établi n'a aucune cible de contraste (P41, lot 2.2).
+    'niveau', 'releve.jeu.nom', 'releve.lecture.variantsNonLus', ...sous('releve.lecture.manquees.*', 'layer', 'champ'), ...PROPRIETES,
     ...sous('releve.variants.*', 'id', 'nom', 'valeurs', 'modesEffectifs'),
     ...sous(LAYERS, ...CHAMPS_DE_CALQUE_MESURE),
     ...liaisons(['champ', 'indice', 'surcharge.id', 'surcharge.peintures', 'surcharge.strokeWeight', 'illisible', 'variable.cle', 'variable.nom'], ['champ', 'indice', 'illisible', 'variable.cle', 'variable.nom']),

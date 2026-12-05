@@ -1,6 +1,7 @@
 /**
  * D22 (recette du Button, C7) : une pièce interne analysée seule n'a pas de propriétaire de tokens. Les contrôles qui en supposent un
- * se taisent et C85 le dit une fois ; le même composant sous un nom d'hôte garde ses constats.
+ * se taisent et C85 le dit une fois ; le même composant sous un nom d'hôte garde ses constats. Un contexte d'hôte établi n'y change
+ * rien : il n'ouvre que les branches de couleur (`contexteDHote.test.ts`).
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
