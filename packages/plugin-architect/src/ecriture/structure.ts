@@ -207,6 +207,10 @@ function relireSansAttendre(plan: Plan, locales: readonly VariableEcrivable[], c
   if (!variable || variable.remote || variable.name !== ligne.nom) return 'objet-change';
   if (ligne.sorte === 'scopes') return memeEnsemble(variable.scopes, ligne.avant) ? plan : 'fait-faux';
   if (ligne.sorte === 'alias-de-mode' || ligne.sorte === 'valeur-de-mode') {
+    if (ligne.sorte === 'alias-de-mode') {
+      const cible = trouverLaVariable(locales, ligne.apres);
+      if (!cible || cible.remote) return 'cible-introuvable';
+    }
     const identique = ligne.avant === null
       ? !(ligne.mode in variable.valuesByMode)
       : porte(variable.valuesByMode[ligne.mode], ligne.avant, ligne.opacite);
@@ -291,7 +295,7 @@ async function planifier(
   return {
     correction,
     ecrire: (fraiches) => {
-      const alias = api.variables.createVariableAlias(cible);
+      const alias = api.variables.createVariableAlias(trouverLaVariable(fraiches, ligne.apres)!);
       trouverLaVariable(fraiches, ligne.variable)!.setValueForMode(mode, opacite === undefined ? alias : { color: alias, opacity: opaciteDeFigma(opacite) });
       return ligne;
     },

@@ -34,7 +34,7 @@ import {
   MARQUEUR_A_COMPLETER,
   porteLeMarqueur,
 } from '@ucm-kit/core/referentiel';
-import { completerLaSection, nombreDeRegles } from './modele';
+import { cibleCompacte, completerLaSection, nombreDeRegles, reglesManquantes } from './modele';
 import type { ElementDeModele, ModeleDeRegles, SectionDeModele } from './modele';
 import type { SourcesDeCreation } from './sources';
 import type { RuleTag } from '../contract/extractRules';
@@ -375,9 +375,17 @@ function retirerLesEnAttente(enAttente: Set<SceneNode>): void {
 
 /** Ce que le geste interrompu n'a pas retiré du document. */
 export class CreationInterrompue extends Error {
-  constructor(message: string, readonly instancesRestantes: number, readonly instancesColleesTouchees: number) {
+  constructor(message: string, readonly instancesRestantes: number, readonly instancesColleesTouchees: number, readonly cause?: unknown) {
     super(message);
     this.name = 'CreationInterrompue';
+  }
+}
+
+/** Une cible modifiée pendant la préparation ne reçoit pas les règles préparées. */
+export class ObjetChange extends Error {
+  constructor() {
+    super('objet-change');
+    this.name = 'ObjetChange';
   }
 }
 
@@ -427,7 +435,7 @@ async function defaire(
   }
   return new CreationInterrompue(phrases.length === 0
     ? `${cause} Rien n’a été laissé dans le document.`
-    : `${cause} ${phrases.join(' ')}`, restes, touches.length);
+    : `${cause} ${phrases.join(' ')}`, restes, touches.length, erreur);
 }
 
 /** Charge les polices du maître et de chaque variante à copier, une fois par maître : la même vérification avant toute écriture. */
@@ -512,7 +520,7 @@ export async function creerLesReglesEnUnGeste(
         for (const section of pretes[rang]) { section.remove(); enAttente.delete(section); }
         continue;
       }
-      if (vierge && (vierge.removed || signatureDuConteneur(vierge) !== vierges[rang])) throw new Error('objet-change');
+      if (vierge && (vierge.removed || signatureDuConteneur(vierge) !== vierges[rang])) throw new ObjetChange();
       const conteneur = vierge ?? sources.maitre.createInstance();
       if (remplissait) touches.push(conteneur);
       else crees.push(conteneur);
@@ -655,7 +663,7 @@ async function rangerLaSection(
   sources: SourcesDeCreation,
   enAttente: Set<SceneNode>,
   rangees: string[],
-  signature: { valeur: string },
+  signature: { valeur: string; ecrit: boolean },
   valider?: () => void,
 ): Promise<void> {
   const { existante, index } = await placeDeLaSection(
@@ -665,10 +673,11 @@ async function rangerLaSection(
   const slot = slotDe(vivant, SLOT_DES_SECTIONS);
   if (!slot) throw new Error('Sections-Wrapper absent');
   valider?.();
-  if (vivant.removed || signatureDuConteneur(vivant) !== signature.valeur) throw new Error('objet-change');
+  if (vivant.removed || signatureDuConteneur(vivant) !== signature.valeur) throw new ObjetChange();
   const remplace = prete.remplace && existante >= 0;
   const place = remplace ? existante : index;
   slot.insertChild(place, prete.instance);
+  signature.ecrit = true;
   enAttente.delete(prete.instance);
 
   const enfants = slotDe(vivant, SLOT_DES_SECTIONS)!.children;
@@ -682,7 +691,7 @@ async function rangerLaSection(
     if (!maitre || maitre.id !== sources.sections.get(prete.tag)?.id) {
       throw new Error(`La section « @${prete.tag} » n’a pas pu être remplacée par sa version complétée.`);
     }
-    if (relu.removed || signatureDuConteneur(relu) !== apresInsertion) throw new Error('objet-change');
+    if (relu.removed || signatureDuConteneur(relu) !== apresInsertion) throw new ObjetChange();
     slotDe(relu, SLOT_DES_SECTIONS)!.children[place + 1].remove();
     rangees.pop();
   }
@@ -717,23 +726,26 @@ export async function ajouterLesRegles(
   const enAttente = new Set<SceneNode>();
   const rangees: string[] = [];
   const vivant = await frais(conteneur);
-  const signature = { valeur: signatureDuConteneur(vivant) };
+  const signature = { valeur: signatureDuConteneur(vivant), ecrit: false };
   try {
     const aPreparer: Array<{ section: SectionDeModele; remplace: boolean; ajoutees: number }> = [];
     for (const manquante of manquantes.sections) {
       const enfants = (await slotFrais(conteneur, SLOT_DES_SECTIONS)).children;
       const { existante } = await placeDeLaSection(enfants, manquante.tag, sources);
-      const ajoutees = manquante.elements.filter((element) => element.genre === 'regle').length;
+      const relus = existante >= 0 ? await relireLaSection(conteneur, existante, manquante.tag) : [];
+      const presentes = new Set(relus.flatMap((element) =>
+        element.genre === 'regle' && element.cible !== undefined ? [cibleCompacte(element.cible)] : []));
+      const modeleRelu = reglesManquantes({ nom: manquantes.nom, sections: [manquante] }, presentes);
+      const ajoutees = nombreDeRegles(modeleRelu);
+      if (ajoutees === 0) continue;
+      const section = modeleRelu.sections[0];
       aPreparer.push(existante >= 0
         ? {
-            section: completerLaSection(
-              await relireLaSection(conteneur, existante, manquante.tag),
-              manquante,
-            ),
+            section: completerLaSection(relus, section),
             remplace: true,
             ajoutees,
           }
-        : { section: manquante, remplace: false, ajoutees });
+        : { section, remplace: false, ajoutees });
     }
 
     const pretes: SectionPrete[] = [];
@@ -747,9 +759,12 @@ export async function ajouterLesRegles(
     for (const prete of pretes) {
       await rangerLaSection(prete, conteneur, sources, enAttente, rangees, signature, valider);
     }
-    return { conteneur, regles: nombreDeRegles(manquantes) };
+    valider?.();
+    if (vivant.removed || signatureDuConteneur(vivant) !== signature.valeur) throw new ObjetChange();
+    return { conteneur, regles: posees };
   } catch (erreur) {
     retirerLesEnAttente(enAttente);
+    if (erreur instanceof ObjetChange && !signature.ecrit) throw erreur;
     for (const id of rangees) {
       try {
         (await figma.getNodeByIdAsync(id))?.remove();
