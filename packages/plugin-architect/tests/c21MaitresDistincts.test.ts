@@ -9,8 +9,11 @@ import { dessinerLaboratoire } from '../../plugin-socle/tests/generateur/dessins
 import { alias } from '../../plugin-socle/tests/generateur/modele';
 import { analyserDocument } from './generateur/analyserDocument';
 
-/** `libre` : l'icône a deux tracés « Trait », et le premier n'est pas lié dans cette taille ; `null` : un seul tracé, d'une autre couleur dans la dernière taille. */
-function document(distincts: boolean, libre: number | null = null) {
+/**
+ * `libre` : l'icône a deux tracés « Trait », et le premier n'est pas lié dans cette taille ; `null` : un seul tracé, d'une autre couleur dans la
+ * dernière taille. `masque` : le maître de la dernière taille a un « Trait » masqué de plus en tête (T7-1).
+ */
+function document(distincts: boolean, libre: number | null = null, masque = false) {
   const doc = dessinerLaboratoire('icones-bouton');
   const tailles = ['Small', 'Medium', 'Large'];
   for (const [id, nom] of [['couleur-principale', 'principal'], ['couleur-secondaire', 'secondaire']]) doc.variables.push({
@@ -21,6 +24,7 @@ function document(distincts: boolean, libre: number | null = null) {
   ajouterUnJeu(doc, { id: 'medaillon', nom: 'Medaillon', variantes: tailles.map((t, i) => ({ id: `m-${i}`, valeurs: { Size: t } })) });
   ajouterUnJeu(doc, { id: 'chevron', nom: 'ChevronIcon', variantes: tailles.map((t, i) => ({ id: `ch-${i}`, valeurs: { Size: t } })) });
   const traits = libre === null ? ['trait'] : ['trait-1', 'trait-2'];
+  if (masque) poserUnCalque(doc, 'ch-2', { id: 'cache-2', type: 'VECTOR', name: 'Trait', props: { visible: false } });
   for (const i of [0, 1, 2]) for (const trait of traits) poserUnCalque(doc, `ch-${i}`, { id: `${trait}-${i}`, type: 'VECTOR', name: 'Trait', props: { fills: [peinture('couleur-principale')] } });
   for (const i of [0, 1, 2]) {
     const maitre = distincts ? i : 0;
@@ -54,4 +58,11 @@ test('le premier tracé libre dans une taille ne fait pas de C21 sur le second, 
     assert.equal(r.statut, 'complete');
     assert.deepEqual(r.constats.filter((c: any) => c.code === 'C21').map((c: any) => c.variants), [], `maîtres ${distincts ? 'distincts' : 'communs'}`);
   }
+});
+
+test('un « Trait » masqué de plus dans le maître d’une seule taille ne décale pas les rangs : aucun C21 (T7-1)', async () => {
+  // libre hors des tailles : les deux tracés sont liés pareil dans les trois tailles.
+  const r: any = await analyserDocument(document(true, -1, true));
+  assert.equal(r.statut, 'complete');
+  assert.deepEqual(r.constats.filter((c: any) => c.code === 'C21').map((c: any) => c.variants), []);
 });

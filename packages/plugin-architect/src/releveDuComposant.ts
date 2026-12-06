@@ -609,8 +609,10 @@ async function instancesEntre(lu: NoeudLu, porteur: NoeudLu, lecteur: Lecteur, m
 }
 
 /**
- * Le rang de chaque calque de l'instance parmi ceux qui ont le même chemin (`cheminDuCalquePeint`), dans l'ordre du dessin, masqués et non
- * liés compris : C21 range la liaison d'un tracé homonyme par cette place, la même d'une taille à l'autre. La visite s'arrête quand les
+ * Le rang de chaque calque de l'instance parmi les calques visibles qui ont le même chemin (`cheminDuCalquePeint`), dans l'ordre du dessin,
+ * non liés compris : C21 range la liaison d'un tracé homonyme par cette place, la même d'une taille à l'autre. Un calque masqué, et ce qu'il
+ * contient, ne décale aucun rang : le maître d'une seule taille peut en porter un de plus (T7-1). Limite : un tracé visible non lié de plus
+ * dans un seul maître décale encore ses homonymes suivants. La visite s'arrête quand les
  * calques demandés ont leur rang. `null` quand l'instance dépasse `CALQUES_VISITES_PAR_INSTANCE` calques ou qu'une lecture échoue : la
  * liaison n'a alors pas de rang, et le kit compte les homonymes liés du layer.
  */
@@ -636,6 +638,10 @@ async function rangsDesHomonymes(instance: NoeudLu, demandes: ReadonlySet<string
       compter('proprietesDuReleve');
       const chemin = cheminDuCalquePeint(instances, nom);
       const rang = vus.get(chemin) ?? 0;
+      if (lecteur.lire<boolean | undefined>(noeud, 'visible') === false) {
+        if (demandes.has(noeud.id)) rangs.set(noeud.id, rang);
+        continue;
+      }
       vus.set(chemin, rang + 1);
       if (demandes.has(noeud.id)) rangs.set(noeud.id, rang);
       empiler(noeud, noeud.type === 'INSTANCE' ? [...instances, { nom }] : instances);
