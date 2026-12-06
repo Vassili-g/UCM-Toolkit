@@ -25,6 +25,8 @@
  * reconstruit : ses règles se relisent (cible et description, telles qu'écrites),
  * une section neuve les reçoit avec les manquantes hors de l'arbre, puis prend
  * la place de l'ancienne d'un seul geste, comme à la création.
+ * Une signature des identités, de l'ordre et des textes protège cette relecture
+ * pendant la préparation. Les gardes de l'appelant précèdent les écritures sans attente.
  */
 import {
   CALQUES_DU_KIT_DE_REGLES,
@@ -171,9 +173,30 @@ async function ecrireDans(
 /**
  * Écrit le nom d'un composant dans le calque `component-name` d'un conteneur dont le nom est vide ou resté marqué, sans toucher aux
  * règles qu'il porte. Le conteneur revendique alors ce composant.
+ * Rend `false` si son nom a changé pendant le chargement des polices.
  */
-export async function nommerLeConteneur(conteneur: InstanceNode, nom: string): Promise<void> {
-  await ecrireDans(conteneur, CALQUES_DU_KIT_DE_REGLES.nomDuComposant, nom);
+export async function nommerLeConteneur(conteneur: InstanceNode, nom: string, valider?: () => void): Promise<boolean> {
+  const initial = calqueTexte(await frais(conteneur), CALQUES_DU_KIT_DE_REGLES.nomDuComposant);
+  if (!initial || (initial.characters.trim() !== '' && !porteLeMarqueur(initial.characters))) return false;
+  const avant = initial.characters;
+  await chargerLesPolices(initial);
+  const vivant = await frais(conteneur);
+  const calque = calqueTexte(vivant, CALQUES_DU_KIT_DE_REGLES.nomDuComposant);
+  valider?.();
+  if (vivant.removed || !calque || calque.characters !== avant) return false;
+  ecrireSansAttendre(vivant, CALQUES_DU_KIT_DE_REGLES.nomDuComposant, nom);
+  return true;
+}
+
+/** Les polices sont chargées avant la validation qui précède cet appel. */
+function ecrireSansAttendre(porteur: InstanceNode, nom: string, texte: string): void {
+  for (let essai = 0; essai < 2; essai += 1) {
+    const calque = calqueTexte(porteur, nom);
+    if (!calque) throw new Error(`« ${porteur.name} » ne porte pas de layer « ${nom} ».`);
+    calque.characters = texte;
+    if (calqueTexte(porteur, nom)?.characters === texte) return;
+  }
+  throw new Error(`Le layer « ${nom} » n’a pas gardé le texte écrit.`);
 }
 
 /** Le maître d'un élément du modèle, ou `null` pour un séparateur sans catalogue. */
@@ -423,6 +446,8 @@ export type CibleDeCreation = {
   composant: ComponentNode | ComponentSetNode;
   modele: ModeleDeRegles;
   sources: SourcesDeCreation;
+  /** Relit la cible après la préparation, sans attente avant la pose. */
+  valider?: () => boolean | void;
 };
 
 /** Ce que le geste laisse au designer. */
@@ -457,6 +482,7 @@ export async function creerLesReglesEnUnGeste(
   const enAttente = new Set<SceneNode>();
   const crees: InstanceNode[] = [];
   const touches: InstanceNode[] = [];
+  const vierges = cibles.map(({ sources }) => sources.aRemplir ? signatureDuConteneur(sources.aRemplir) : null);
   try {
     annoncer('Vérification des polices…');
     await chargerLesPolicesDesSources(cibles.map(({ sources }) => sources));
@@ -476,23 +502,34 @@ export async function creerLesReglesEnUnGeste(
     const ordre = cibles.map((_, rang) => rang)
       .sort((a, b) => Number(cibles[a].sources.aRemplir !== null) - Number(cibles[b].sources.aRemplir !== null));
     const conteneurs = new Array<InstanceNode>(cibles.length);
+    let regles = 0;
     for (const rang of ordre) {
-      const { composant, modele, sources } = cibles[rang];
+      const { composant, modele, sources, valider } = cibles[rang];
       const remplissait = sources.aRemplir !== null;
-      const conteneur = sources.aRemplir ?? sources.maitre.createInstance();
+      const vierge = sources.aRemplir ? await frais(sources.aRemplir) : null;
+      if (vierge) await chargerLesPolices(vierge);
+      if (valider?.() === false) {
+        for (const section of pretes[rang]) { section.remove(); enAttente.delete(section); }
+        continue;
+      }
+      if (vierge && (vierge.removed || signatureDuConteneur(vierge) !== vierges[rang])) throw new Error('objet-change');
+      const conteneur = vierge ?? sources.maitre.createInstance();
       if (remplissait) touches.push(conteneur);
       else crees.push(conteneur);
-      await viderLeSlot(conteneur, SLOT_DES_SECTIONS);
+      const slot = slotDe(conteneur, SLOT_DES_SECTIONS);
+      if (!slot) throw new Error('Sections-Wrapper absent');
+      for (const enfant of [...slot.children]) enfant.remove();
       for (const instance of pretes[rang]) {
-        (await slotFrais(conteneur, SLOT_DES_SECTIONS)).appendChild(instance);
+        slotDe(conteneur, SLOT_DES_SECTIONS)!.appendChild(instance);
         enAttente.delete(instance);
-        etirer(await slotFrais(conteneur, SLOT_DES_SECTIONS));
+        etirer(slotDe(conteneur, SLOT_DES_SECTIONS)!);
       }
-      await ecrireDans(conteneur, CALQUES_DU_KIT_DE_REGLES.nomDuComposant, modele.nom);
+      ecrireSansAttendre(conteneur, CALQUES_DU_KIT_DE_REGLES.nomDuComposant, modele.nom);
       if (!remplissait) placer(conteneur, composant);
       conteneurs[rang] = conteneur;
+      regles += nombreDeRegles(modele);
     }
-    return { conteneurs, regles: total };
+    return { conteneurs: conteneurs.filter(Boolean), regles };
   } catch (erreur) {
     throw await defaire(crees, touches, enAttente, erreur);
   }
@@ -504,8 +541,9 @@ export async function creerLesRegles(
   modele: ModeleDeRegles,
   sources: SourcesDeCreation,
   annoncer: Annonce,
+  valider?: () => void,
 ): Promise<ResultatDeCreation> {
-  const { conteneurs, regles } = await creerLesReglesEnUnGeste([{ composant, modele, sources }], annoncer);
+  const { conteneurs, regles } = await creerLesReglesEnUnGeste([{ composant, modele, sources, valider }], annoncer);
   return { conteneur: conteneurs[0], regles };
 }
 
@@ -598,6 +636,15 @@ function tagDeLaRegle(regle: InstanceNode, parDefaut: RuleTag): RuleTag {
 /** Une section prête, hors de l'arbre : elle remplace l'ancienne section du tag, ou s'ajoute. */
 type SectionPrete = { tag: RuleTag; instance: InstanceNode; remplace: boolean };
 
+/** Identités, ordre et textes relus sans attente avant chaque remplacement. */
+function signatureDuConteneur(conteneur: InstanceNode): string {
+  const lire = (node: SceneNode): unknown => [node.id, node.type, node.name,
+    node.type === 'TEXT' ? node.characters : null,
+    node.type === 'INSTANCE' ? node.variantProperties : null,
+    'children' in node ? node.children.map(lire) : null];
+  return JSON.stringify(lire(conteneur));
+}
+
 /**
  * Range une section prête dans le slot du conteneur. Une section qui en remplace
  * une prend son index, et l'ancienne ne part qu'une fois la neuve rangée.
@@ -608,30 +655,40 @@ async function rangerLaSection(
   sources: SourcesDeCreation,
   enAttente: Set<SceneNode>,
   rangees: string[],
+  signature: { valeur: string },
+  valider?: () => void,
 ): Promise<void> {
   const { existante, index } = await placeDeLaSection(
     (await slotFrais(conteneur, SLOT_DES_SECTIONS)).children, prete.tag, sources,
   );
+  const vivant = await frais(conteneur);
+  const slot = slotDe(vivant, SLOT_DES_SECTIONS);
+  if (!slot) throw new Error('Sections-Wrapper absent');
+  valider?.();
+  if (vivant.removed || signatureDuConteneur(vivant) !== signature.valeur) throw new Error('objet-change');
   const remplace = prete.remplace && existante >= 0;
   const place = remplace ? existante : index;
-  (await slotFrais(conteneur, SLOT_DES_SECTIONS)).insertChild(place, prete.instance);
+  slot.insertChild(place, prete.instance);
   enAttente.delete(prete.instance);
 
-  const enfants = (await slotFrais(conteneur, SLOT_DES_SECTIONS)).children;
+  const enfants = slotDe(vivant, SLOT_DES_SECTIONS)!.children;
   rangees.push(enfants[place].id);
   if (remplace) {
     const ancienne = enfants[place + 1];
-    const maitre = ancienne?.type === 'INSTANCE'
-      ? await ancienne.getMainComponentAsync().catch(() => null)
-      : null;
+    const apresInsertion = signatureDuConteneur(vivant);
+    const maitre = ancienne?.type === 'INSTANCE' ? await ancienne.getMainComponentAsync().catch(() => null) : null;
+    const relu = await frais(conteneur);
+    valider?.();
     if (!maitre || maitre.id !== sources.sections.get(prete.tag)?.id) {
       throw new Error(`La section « @${prete.tag} » n’a pas pu être remplacée par sa version complétée.`);
     }
-    ancienne.remove();
+    if (relu.removed || signatureDuConteneur(relu) !== apresInsertion) throw new Error('objet-change');
+    slotDe(relu, SLOT_DES_SECTIONS)!.children[place + 1].remove();
     rangees.pop();
   }
-  const rangee = (await slotFrais(conteneur, SLOT_DES_SECTIONS)).children[place];
+  const rangee = slotDe(vivant, SLOT_DES_SECTIONS)!.children[place];
   if ('layoutSizingHorizontal' in rangee) rangee.layoutSizingHorizontal = 'FILL';
+  signature.valeur = signatureDuConteneur(vivant);
 }
 
 /**
@@ -652,12 +709,15 @@ export async function ajouterLesRegles(
   manquantes: ModeleDeRegles,
   sources: SourcesDeCreation,
   annoncer: Annonce,
+  valider?: () => void,
 ): Promise<ResultatDeCreation> {
   annoncer('Vérification des polices…');
   await chargerLesPolicesDesSources([sources]);
 
   const enAttente = new Set<SceneNode>();
   const rangees: string[] = [];
+  const vivant = await frais(conteneur);
+  const signature = { valeur: signatureDuConteneur(vivant) };
   try {
     const aPreparer: Array<{ section: SectionDeModele; remplace: boolean; ajoutees: number }> = [];
     for (const manquante of manquantes.sections) {
@@ -685,7 +745,7 @@ export async function ajouterLesRegles(
       posees += ajoutees;
     }
     for (const prete of pretes) {
-      await rangerLaSection(prete, conteneur, sources, enAttente, rangees);
+      await rangerLaSection(prete, conteneur, sources, enAttente, rangees, signature, valider);
     }
     return { conteneur, regles: nombreDeRegles(manquantes) };
   } catch (erreur) {

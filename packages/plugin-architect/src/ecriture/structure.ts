@@ -3,13 +3,13 @@
  * vide), la cible d'alias d'un mode (sorte `alias-de-mode`) et la création d'alias dans `theme`, `brands` et `utility` (sorte `variable`). Défait
  * aussi, par le journal de structure, ce que ces écritures et les créations de variables ont fait.
  *
- * Le fichier doit toujours déclarer UCM, relu au début du lot, sinon rien n'est écrit (`non-ucm`). Chaque correction relit ensuite ce
+ * Le fichier doit toujours déclarer UCM, relu au début du lot et avant chaque écriture, sinon rien n'est écrit (`non-ucm`). Chaque correction relit ensuite ce
  * que l'analyse avait lu : la variable existe (`objet-change`), elle porte encore le nom que l'analyse a lu (`objet-change` ; l'appelant
  * donne ces noms dans `nomsLus`, et sans lui le nom de l'analyse n'est pas vérifié), ses scopes ou l'alias du mode sont ceux de `aRelire.avant`
  * (`fait-faux`), la variable visée se trouve parmi les variables locales (`cible-introuvable`). Un renommage entre la lecture et
  * l'écriture saute donc la correction : les scopes et la cible de l'alias viennent du rôle de l'ancien nom, et la relecture qui suit
  * propose la correction de nouveau si elle tient encore. Une écriture de Figma qui lève saute la correction (`erreur`) ; les autres
- * s'écrivent. Un lot avec un alias relit les variables locales après les attentes de planification. Chaque plan de scope ou d'alias vérifie sans
+ * s'écrivent. Un lot avec un alias ou une création relit les collections et les variables locales après les attentes de planification. Chaque plan de scope ou d'alias vérifie sans
  * attente le nom et l'état d'avant, opacité comprise (`objet-change` pour l'objet ou le nom, `fait-faux` pour la valeur), puis écrit.
  *
  * Une création relit la collection (locale, de rôle `theme`, `brands` ou `utility`, qui porte les modes visés : `objet-change` sinon) puis le nom. Une
@@ -42,7 +42,7 @@ import { CIBLES_DES_COLLECTIONS, CLE_ARCHITECTURE_DU_FICHIER, COLLECTIONS_SANS_P
 import { COUCHE_DES_COULEURS } from '../preparations';
 import { pendantUneEcriture } from '../sandbox/acquisition';
 import {
-  CLE_JOURNAL_DE_STRUCTURE, identifiantDeLot, lireLeJournalDeStructure, nettoyerLeJournalDeStructure, rangerLeJournalDeStructure, retirer,
+  CLE_JOURNAL_DE_STRUCTURE, estLeJournalDeStructureCourant, identifiantDeLot, lireLeJournalDeStructure, nettoyerLeJournalDeStructure, rangerLeJournalDeStructure, retirer,
   type LigneDeStructure, type OpaciteDeJournal, type PortDeRegles,
 } from './journal';
 import { creerPortDeRegles } from './noms';
@@ -196,19 +196,23 @@ interface Plan {
 }
 
 /** La dernière relecture suit les attentes de Figma ; la validation et l'écriture du plan ne se séparent par aucune attente. */
-function relireSansAttendre(plan: Plan, locales: readonly VariableEcrivable[]): MotifDeStructureSaute | null {
+function relireSansAttendre(plan: Plan, locales: readonly VariableEcrivable[], collections: readonly CollectionEcrivable[], api: ApiDeStructure): Plan | MotifDeStructureSaute {
+  if (lireLArchitectureDuFichier(api.root.getSharedPluginData(ESPACE_ARCHITECT, CLE_ARCHITECTURE_DU_FICHIER)) !== 'ucm') return 'non-ucm';
   const { ligne } = plan;
-  if (ligne.sorte === 'creation') return null;
+  if (ligne.sorte === 'creation') {
+    const relu = planifierUneCreation(api, collections, locales, plan.correction);
+    return typeof relu === 'string' ? relu : { ...relu, ids: plan.ids };
+  }
   const variable = trouverLaVariable(locales, ligne.variable);
   if (!variable || variable.remote || variable.name !== ligne.nom) return 'objet-change';
-  if (ligne.sorte === 'scopes') return memeEnsemble(variable.scopes, ligne.avant) ? null : 'fait-faux';
+  if (ligne.sorte === 'scopes') return memeEnsemble(variable.scopes, ligne.avant) ? plan : 'fait-faux';
   if (ligne.sorte === 'alias-de-mode' || ligne.sorte === 'valeur-de-mode') {
     const identique = ligne.avant === null
       ? !(ligne.mode in variable.valuesByMode)
       : porte(variable.valuesByMode[ligne.mode], ligne.avant, ligne.opacite);
-    return identique ? null : 'fait-faux';
+    return identique ? plan : 'fait-faux';
   }
-  return null;
+  return plan;
 }
 
 function planifierUneCreation(
@@ -318,9 +322,10 @@ async function ecrireLesCorrections(corrections: readonly Correction[], options:
 
   const plans: Plan[] = [];
   let locales: readonly VariableEcrivable[];
+  let collections: readonly CollectionEcrivable[] = [];
   try {
     locales = await api.variables.getLocalVariablesAsync();
-    const collections = aEcrire.some(({ sorte }) => sorte === 'variable' || sorte === 'alias-de-mode') ? await api.variables.getLocalVariableCollectionsAsync() : [];
+    collections = aEcrire.some(({ sorte }) => sorte === 'variable' || sorte === 'alias-de-mode') ? await api.variables.getLocalVariableCollectionsAsync() : [];
     // Deux réponses de marque peuvent créer le même nom, chacune dans un mode : une seule variable reçoit les alias cochés.
     const creations = new Map<string, Correction[]>();
     for (const correction of aEcrire) {
@@ -358,7 +363,8 @@ async function ecrireLesCorrections(corrections: readonly Correction[], options:
   if (plans.length === 0) return { ecrites, sautees, sansAnnulation: [] };
 
   try {
-    if (plans.some(({ ligne }) => ligne.sorte === 'alias-de-mode' || ligne.sorte === 'valeur-de-mode')) locales = await api.variables.getLocalVariablesAsync();
+    if (aEcrire.some(({ sorte }) => sorte === 'variable' || sorte === 'alias-de-mode')) collections = await api.variables.getLocalVariableCollectionsAsync();
+    if (plans.some(({ ligne }) => ligne.sorte === 'alias-de-mode' || ligne.sorte === 'valeur-de-mode' || ligne.sorte === 'creation')) locales = await api.variables.getLocalVariablesAsync();
   } catch {
     return { ecrites, sautees: [...sautees, ...plans.flatMap(({ correction, ids }) => (ids ?? [correction.id]).map((id) => ({ id, motif: 'erreur' as const })))], sansAnnulation: [] };
   }
@@ -368,12 +374,12 @@ async function ecrireLesCorrections(corrections: readonly Correction[], options:
   const faites: LigneDeStructure[] = [];
   for (const plan of plans) {
     try {
-      const motif = relireSansAttendre(plan, locales);
-      if (motif !== null) {
-        sautees.push(...(plan.ids ?? [plan.correction.id]).map((id) => ({ id, motif })));
+      const relu = relireSansAttendre(plan, locales, collections, api);
+      if (typeof relu === 'string') {
+        sautees.push(...(plan.ids ?? [plan.correction.id]).map((id) => ({ id, motif: relu })));
         continue;
       }
-      const ligne = plan.ecrire(locales);
+      const ligne = relu.ecrire(locales);
       ecrites.push(...(plan.ids ?? [plan.correction.id]));
       faites.push(ligne);
     } catch {
@@ -542,7 +548,11 @@ async function fusionner(demande: DemandeDeFusion, options: OptionsDeStructure):
   const heure = (options.heure ?? heureActuelle)();
 
   let locales: readonly VariableEcrivable[];
-  try { locales = await api.variables.getLocalVariablesAsync(); } catch { return sans('erreur'); }
+  try {
+    await api.loadAllPagesAsync();
+    locales = await api.variables.getLocalVariablesAsync();
+  } catch { return sans('erreur'); }
+  if (lireLArchitectureDuFichier(api.root.getSharedPluginData(ESPACE_ARCHITECT, CLE_ARCHITECTURE_DU_FICHIER)) !== 'ucm') return sans('non-ucm');
   const garde = trouverLaVariable(locales, demande.garde.cle);
   const retirees = demande.autres.map(({ cle }) => trouverLaVariable(locales, cle));
   if (!garde || garde.remote || demande.autres.length === 0 || retirees.some((variable) => !variable || variable.remote)) return sans('objet-change');
@@ -557,7 +567,6 @@ async function fusionner(demande: DemandeDeFusion, options: OptionsDeStructure):
 
   let noeuds: readonly NoeudDUsage[];
   try {
-    await api.loadAllPagesAsync();
     noeuds = api.root.findAll((noeud) => [...ids].some((id) => estLieA(noeud, id)));
   } catch { return sans('erreur'); }
 
@@ -669,8 +678,7 @@ export interface ResultatDeLAnnulationDeStructure {
 type SortDeLaLigne = 'defaite' | 'retablie' | MotifDAnnulationSaute;
 
 /** Vrai quand un layer du fichier est lié à la variable `id`. Lève si le fichier ne se parcourt pas. */
-async function unLayerLieA(api: ApiDeStructure, id: string): Promise<boolean> {
-  await api.loadAllPagesAsync();
+function unLayerLieA(api: ApiDeStructure, id: string): boolean {
   return api.root.findAll((noeud) => {
     if (contientUnAlias(noeud.boundVariables, id) || contientUnAlias(noeud.fills, id) || contientUnAlias(noeud.strokes, id) || contientUnAlias(noeud.effects, id)) return true;
     if (noeud.type !== 'TEXT' || typeof noeud.getStyledTextSegments !== 'function') return false;
@@ -678,11 +686,17 @@ async function unLayerLieA(api: ApiDeStructure, id: string): Promise<boolean> {
   }).length > 0;
 }
 
-async function defaireLaLigne(api: ApiDeStructure, ligne: LigneDeStructure): Promise<SortDeLaLigne> {
+async function defaireLaLigne(api: ApiDeStructure, ligne: LigneDeStructure, journalCourant: () => boolean): Promise<SortDeLaLigne> {
+  if (ligne.sorte === 'creation') {
+    try { await api.loadAllPagesAsync(); } catch { return 'usage-illisible'; }
+    if (!journalCourant()) return 'objet-change';
+  }
+  const noeud = ligne.sorte === 'lien-de-layer' ? await api.getNodeByIdAsync?.(ligne.variable) : undefined;
+  if (!journalCourant()) return 'objet-change';
   const locales = await api.variables.getLocalVariablesAsync();
+  if (!journalCourant() || lireLArchitectureDuFichier(api.root.getSharedPluginData(ESPACE_ARCHITECT, CLE_ARCHITECTURE_DU_FICHIER)) !== 'ucm') return 'objet-change';
   const variable = locales.find((candidate) => candidate.id === ligne.variable);
   if (ligne.sorte === 'lien-de-layer') {
-    const noeud = await api.getNodeByIdAsync?.(ligne.variable);
     const avant = locales.find((candidate) => candidate.id === ligne.avant);
     if (!noeud || !avant) return 'objet-change';
     if (emplacementsLies(noeud, ligne.avant).includes(ligne.emplacement)) return 'retablie';
@@ -701,7 +715,7 @@ async function defaireLaLigne(api: ApiDeStructure, ligne: LigneDeStructure): Pro
     if (variable.remote || variable.name !== ligne.nom || variable.variableCollectionId !== ligne.collection) return 'objet-change';
     if (locales.some((autre) => autre.id !== variable.id && Object.values(autre.valuesByMode).some((valeur) => contientUnAlias(valeur, variable.id)))) return 'usage-ajoute';
     try {
-      if (await unLayerLieA(api, variable.id)) return 'usage-ajoute';
+      if (unLayerLieA(api, variable.id)) return 'usage-ajoute';
     } catch {
       return 'usage-illisible';
     }
@@ -753,6 +767,8 @@ export function annulerLeDernierLotDeStructure(options: OptionsDeStructure = {})
 async function defaireLeDernierLot(options: OptionsDeStructure): Promise<ResultatDeLAnnulationDeStructure> {
   const api = options.api ?? apiDeFigma();
   const stockage = options.stockage ?? creerPortDeRegles(figma);
+  const reference = stockage.lire(CLE_JOURNAL_DE_STRUCTURE);
+  const journalCourant = (): boolean => estLeJournalDeStructureCourant(stockage, reference);
   const journal = lireLeJournalDeStructure(stockage);
   if (!journal) return { journal: stockage.lire(CLE_JOURNAL_DE_STRUCTURE) ? 'illisible' : 'absent', defaites: 0, sautees: [], restantes: 0, limiteDesUsages: false };
 
@@ -761,7 +777,7 @@ async function defaireLeDernierLot(options: OptionsDeStructure): Promise<Resulta
   let defaites = 0;
   for (const ligne of [...journal.lignes].reverse()) {
     let sort: SortDeLaLigne;
-    try { sort = await defaireLaLigne(api, ligne); } catch { sort = 'erreur'; }
+    try { sort = await defaireLaLigne(api, ligne, journalCourant); } catch { sort = 'erreur'; }
     if (sort === 'defaite') defaites += 1;
     else if (sort !== 'retablie') {
       sautees.push({ variable: ligne.sorte === 'lien-de-layer' && ligne.nom !== '' ? ligne.nom : ligne.variable, sorte: ligne.sorte, motif: sort });
@@ -769,9 +785,9 @@ async function defaireLeDernierLot(options: OptionsDeStructure): Promise<Resulta
     }
   }
   if (restantes.length === 0) {
-    nettoyerLeJournalDeStructure(stockage, new Set());
+    nettoyerLeJournalDeStructure(stockage, new Set(), reference);
   } else if (restantes.length !== journal.lignes.length) {
-    const lot = rangerLeJournalDeStructure(stockage, { heure: journal.heure, lignes: restantes }, (options.lot ?? identifiantDeLot)());
+    const lot = rangerLeJournalDeStructure(stockage, { heure: journal.heure, lignes: restantes }, (options.lot ?? identifiantDeLot)(), reference);
     if (lot) nettoyerLeJournalDeStructure(stockage, lot.cles);
   }
   if (defaites > 0) {
