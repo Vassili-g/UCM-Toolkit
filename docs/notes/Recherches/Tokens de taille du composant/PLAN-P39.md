@@ -52,4 +52,4 @@ Ce plan suit la piste P39 de `docs/notes/Recherches/Evolutions globales/pistes.j
   - [x] 4.2b1 Tour 1 (Codex) : 4 failles prouvées (cran personnalisé non chargé, alias selon le mode, échelle illisible écrite en dur, C66 sur des fills illisibles). Corrigées. (b2130fd1)
   - [ ] 4.2b2 Tour 2, moteurs inversés : Opus là où Codex a chassé, Codex là où Opus a chassé.
 - [ ] 4.3 Publication de `@ucm-kit/core`, de la CLI et de l'adaptateur, selon la skill `publier-paquets`. Dépend de : 4.2b.
-- [ ] 4.4 (mainteneur) Relancer l'analyse d'Icon. Aucun C32 sur `Icon/Size/sm`, `base`, `lg` et `xl`. Dépend de : 4.2.
+- [x] 4.4 (mainteneur) Relancer l'analyse d'Icon. Aucun C32 sur `Icon/Size/sm`, `base`, `lg` et `xl`. Dépend de : 4.2. Recette considérée faite par le mainteneur (6 décembre).
