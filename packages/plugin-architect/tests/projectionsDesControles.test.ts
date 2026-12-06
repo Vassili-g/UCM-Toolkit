@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  controlerCouchesParEtapes, controlerLAccessibiliteParEtapes, controlerLaStructureParEtapes, controlerLaTypographieParEtapes, controlerLeThemeParEtapes,
+  controlerCouches, controlerLaStructure, controlerCouchesParEtapes, controlerLAccessibiliteParEtapes, controlerLaStructureParEtapes, controlerLaTypographieParEtapes, controlerLeThemeParEtapes,
   controlerMappingParEtapes, controlerNommageParEtapes, controlerOublisParEtapes,
   type CatalogueDeReference, type Constat, type ReleveDeComposant,
 } from '@ucm-kit/core/controles';
@@ -24,6 +24,7 @@ import { enregistrerLesAcces, type Chemin } from './aides/accesEnregistres';
 import { catalogueRiche, releveRiche, releveRicheAvecWrapper } from './aides/donneesRiches';
 import type { LayerLu } from '@ucm-kit/core/controles';
 import { catalogueDe, fichierDeDepart, releveDe } from './aides/fichierDeSession';
+import { jauge } from '../../kit/tests/outils/jaugeDeTest';
 
 type Niveau = 'AA' | 'AAA';
 
@@ -221,14 +222,14 @@ const variableDe = (donnees: Donnees, cle: string) => donnees.catalogue.variable
 
 const SCENARIOS: readonly Scenario[] = [
   {
-    nom: 'la peinture d’un calque', projections: ['controle-accessibilite', 'controle-theme'], constatsAuMoins: ['controle-accessibilite'],
+    nom: 'la peinture d’un calque', projections: ['controle-accessibilite', 'controle-theme', 'controle-structure'], constatsAuMoins: ['controle-accessibilite'],
     modifier: ({ releve }) => {
       // Le constat retient le pire cas de tous les variants : il faut les peindre tous.
       for (const variant of releve.variants) variant.layers.find((layer) => layer.nom === 'Label')!.texte!.plages[1].peintures[0].couleur = { r: 0.9, g: 0.9, b: 0.9, a: 1 };
     },
   },
   {
-    nom: 'la taille d’un texte', projections: ['controle-accessibilite', 'controle-theme'], constatsAuMoins: ['controle-accessibilite'],
+    nom: 'la taille d’un texte', projections: ['controle-accessibilite', 'controle-theme', 'controle-structure'], constatsAuMoins: ['controle-accessibilite'],
     modifier: (donnees) => { premierLayer(donnees, 'Label').texte!.plages[0].fontSize = 8; },
   },
   {
@@ -400,3 +401,175 @@ test('sans changement, toute famille que l’entrée a jugée est reprise ; sans
   assert.deepEqual((await famillesRejouees(entree, () => {})).rejouees, ['controle-structure'], 'la structure n’est pas dans l’entrée : elle se calcule');
   assert.deepEqual((await famillesRejouees(null, () => {})).reprises, []);
 });
+
+
+{
+const releve = jauge('Jauge/Size/sm');
+function catalogue(partielle: boolean): any {
+  return { version: 1, library: null,
+    collections: ['components', 'primitives', 'layout'].map(role => ({ cle: role, nom: role, role, etat: 'lue', modes: [{ id: 'm', nom: 'Light' }], ...(role === 'layout' && partielle ? { lectureEnPartie: true } : {}) })),
+    variables: [
+      { cle: 't', nom: 'Jauge/Size/sm', collection: 'components', type: 'FLOAT', etat: 'presente', valeurs: { m: { alias: 'p' } } },
+      { cle: 'p', nom: 'Dimension/17', collection: 'primitives', type: 'FLOAT', etat: 'presente', valeurs: { m: { valeur: 17 } } },
+      { cle: 's4', nom: 'Sizing/4', collection: 'layout', type: 'FLOAT', etat: 'presente', valeurs: { m: { valeur: 16 } } },
+    ],
+  };
+}
+const ancien = catalogue(false);
+const resultats = controlerCouches(releve, ancien);
+const entree: any = { sorties: { releve, catalogue: ancien, niveau: 'AA' }, requetes: { 'controle-couches': { resultat: resultats } } };
+async function reprendre(frais: any) {
+  const { famille } = creerLesRequetes(entree, new Map<any, unknown>([['releve', releve], ['catalogue', frais], ['niveau', 'AA']]));
+  return famille('controle-couches', async () => controlerCouches(releve, frais));
+}
+test('témoin : une échelle toujours complète garde le conseil en dur à 17 px', async () => {
+  assert.equal((await reprendre(catalogue(false))).find(c => c.code === 'C20')?.faits.enDur, 17);
+});
+test('R3-4 : la reprise retire le conseil en dur lorsque layout devient partiel', async () => {
+  const frais = catalogue(true);
+  assert.equal(controlerCouches(releve, frais).find(c => c.code === 'C20')?.faits.enDur, undefined, 'le contrôle frais respecte la garde');
+  const repris = (await reprendre(frais)).find(c => c.code === 'C20');
+
+  assert.equal(repris?.faits.enDur, undefined, 'la session ne doit pas conserver le conseil en dur calculé sur une échelle complète');
+});
+
+for (const etat of ['partielle', 'inaccessible'] as const) {
+  const neuf = (): Donnees => {
+    const c = catalogue(etat === 'partielle');
+    if (etat === 'inaccessible') c.collections.find((collection: { role: string }) => collection.role === 'layout').etat = 'inaccessible';
+    return { releve, catalogue: c };
+  };
+  test(`R3-4 : reprise et calcul frais sur une collection ${etat}`, async () => {
+    const c = neuf().catalogue;
+    assert.deepEqual(await reprendre(c), controlerCouches(releve, c));
+  });
+  test(`R3-4 : accès et perturbations sur une collection ${etat}`, () => {
+    const jeu = { nom: etat, neuf };
+    assert.deepEqual(accesHorsGabarit('controle-couches', GABARITS['controle-couches'], neuf()), []);
+    assert.deepEqual(perturbationsQuiChangentLaSortie('controle-couches', GABARITS['controle-couches'], jeu).changees, []);
+    assert.deepEqual(feuillesCouvertesSansEffet(GABARITS['controle-couches'], jeu), []);
+  });
+}
+}
+{
+const catalogue: any = { version: 1, library: null,
+  collections: [{ cle: 'active', nom: 'Components', role: 'components', etat: 'lue', modes: [{ id: 'm1', nom: 'Fin' }, { id: 'm2', nom: 'Epais' }] }],
+  variables: [{ cle: 'neuve', nom: 'Medaille/Size/base/border-width', collection: 'active', type: 'FLOAT', etat: 'presente', valeurs: { m1: { valeur: 1 }, m2: { valeur: 4 } } }],
+  librariesActives: { collections: [{ cle: 'active', nom: 'Components', library: 'Atelier Medaille', lue: true }], variables: [{ cle: 'neuve', nom: 'Medaille/Size/base/border-width', type: 'FLOAT', collection: 'active' }] },
+};
+function releve(force: boolean): any {
+  return { version: 1, jeu: { id: 'jeu', cle: 'jeu', nom: 'Medaille' }, proprietes: [], espaceDeCouleur: 'srgb',
+    lecture: { layersLus: 3, layersNonLus: 0, variantsNonLus: [], manquees: [] },
+    variants: [{ id: 'v', nom: 'Etat=Base', valeurs: { Etat: 'Base' }, modesEffectifs: { Components: 'Fin' }, layers: [
+      { id: 'racine', nom: 'Root', type: 'COMPONENT', parent: null, visible: true, opacite: 1, dimensions: { x: 0, y: 0, largeur: 40, hauteur: 40 }, peintures: [], liaisons: [], valeursEnDur: [] },
+      { id: 'cadre', nom: 'Cadre', type: 'FRAME', parent: 'racine', visible: true, opacite: 1, dimensions: { x: 0, y: 0, largeur: 40, hauteur: 40 }, peintures: [], liaisons: [], valeursEnDur: [] },
+      { id: 'trait', nom: 'Bordure', type: 'RECTANGLE', parent: 'cadre', visible: true, opacite: 1, dimensions: { x: 0, y: 0, largeur: 40, hauteur: 40 },
+        peintures: [{ champ: 'strokes', indice: 0, type: 'SOLID', visible: true, opacite: 1, blendMode: 'NORMAL', couleur: { r: 0, g: 0, b: 0, a: 1 } }], strokeWeight: 1, valeursEnDur: [], ...(force ? { modesExplicites: { Components: 'Epais' } } : {}),
+        liaisons: [{ champ: 'strokeTopWeight', porteur: 'trait', variable: { id: 'ancienne', cle: 'ancienne', nom: 'Medaille/Size/base/trait', collection: 'Components', collectionCle: 'obsolete', distante: true } }] },
+    ] }],
+  };
+}
+const avant = releve(false);
+const resultats = controlerLaStructure(avant, catalogue);
+async function reprendre(frais: any) {
+  const entree: any = { sorties: { releve: avant, catalogue, niveau: 'AA' }, requetes: { 'controle-structure': { resultat: resultats } } };
+  return creerLesRequetes(entree, new Map<any, unknown>([['releve', frais], ['catalogue', catalogue], ['niveau', 'AA']])).famille('controle-structure', async () => controlerLaStructure(frais, catalogue));
+}
+test('témoin : le mode Fin propose toujours le candidat à 1 px', async () => {
+  assert.equal((await reprendre(releve(false))).find(c => c.code === 'C86')?.question?.candidats[0].cle, 'neuve');
+});
+test('R3-6 : un mode forcé à Epais retire aussi le candidat pendant une reprise de session', async () => {
+  const frais = releve(true);
+  assert.equal(controlerLaStructure(frais, catalogue).find(c => c.code === 'C86')?.question, undefined, 'la correction D-T2-1 marche sur un calcul frais');
+  const c86 = (await reprendre(frais)).find(c => c.code === 'C86');
+
+  assert.equal(c86?.question, undefined, 'le candidat vaut maintenant 4 px pour un trait de 1 px');
+});
+
+for (const champ of ['width', 'height', 'strokeTopWeight', 'cornerRadius', 'fontSize', 'fontWeight', 'fills', 'surcharge-couleur', 'surcharge-epaisseur', 'plage-couleur', 'usage-sous-instance', 'parent'] as const) {
+  const neuf = (): Donnees => {
+    const r = releve(false);
+    const c = structuredClone(catalogue);
+    const layer = r.variants[0].layers[2];
+    const liaison = layer.liaisons[0];
+    const couleur = champ === 'fills' || champ === 'surcharge-couleur' || champ === 'plage-couleur';
+    liaison.champ = couleur ? 'fills' : champ === 'surcharge-epaisseur' || champ === 'usage-sous-instance' || champ === 'parent' ? 'strokeTopWeight' : champ;
+    layer.dimensions.largeur = 1;
+    layer.dimensions.hauteur = 1;
+    layer.rayons = [1, 1, 1, 1];
+    layer.texte = { plages: [{ debut: 0, fin: 3, fontSize: 1, fontWeight: 1, peintures: [], liaisons: [] }] };
+    if (couleur) {
+      const noire = { champ: 'fills', indice: 0, type: 'SOLID', visible: true, opacite: 1, blendMode: 'NORMAL', couleur: { r: 0, g: 0, b: 0, a: 1 } };
+      layer.peintures.push(noire);
+      for (const variable of [c.variables[0], c.librariesActives.variables[0]]) variable.type = 'COLOR';
+      c.variables[0].valeurs = { m1: { valeur: noire.couleur }, m2: { valeur: noire.couleur } };
+      if (champ === 'surcharge-couleur') liaison.surcharge = { id: 'copie', nom: 'Copie', peintures: [noire] };
+      if (champ === 'plage-couleur') {
+        liaison.plage = { debut: 0, fin: 3 };
+        layer.texte.plages[0].peintures = [noire];
+      }
+    }
+    if (champ === 'surcharge-epaisseur') liaison.surcharge = { id: 'copie', nom: 'Copie', strokeWeight: 1, peintures: layer.peintures };
+    if (champ === 'usage-sous-instance') r.variants[0].dansInstances = [{ ...structuredClone(layer), id: 'interieur', liaisons: [] }];
+    if (champ === 'parent') {
+      r.variants[0].layers[1].modesExplicites = { Components: 'Epais' };
+      layer.parent = 'racine';
+    }
+    return { releve: r, catalogue: c };
+  };
+  test(`R3-6 : accès et perturbations de la valeur ${champ}`, () => {
+    const jeu = { nom: champ, neuf };
+    assert.ok(lancer('controle-structure', neuf().releve, neuf().catalogue).find(c => c.code === 'C86')?.question);
+    assert.deepEqual(accesHorsGabarit('controle-structure', GABARITS['controle-structure'], neuf()), []);
+    assert.deepEqual(perturbationsQuiChangentLaSortie('controle-structure', GABARITS['controle-structure'], jeu).changees, []);
+    assert.deepEqual(feuillesCouvertesSansEffet(GABARITS['controle-structure'], jeu), []);
+  });
+  test(`R3-6 : reprise après changement de ${champ}`, async () => {
+    const avant = neuf();
+    const apres = neuf();
+    const layer = apres.releve.variants[0].layers[2];
+    const liaison = layer.liaisons[0];
+    switch (champ) {
+      case 'width': layer.dimensions.largeur = 3; break;
+      case 'height': layer.dimensions.hauteur = 3; break;
+      case 'strokeTopWeight': layer.strokeWeight = 3; break;
+      case 'cornerRadius': layer.rayons = [3, 3, 3, 3]; break;
+      case 'fontSize': case 'fontWeight': layer.texte!.plages[0][champ] = 3; break;
+      case 'fills': layer.peintures.find(p => p.champ === 'fills')!.couleur = { r: 1, g: 1, b: 1, a: 1 }; break;
+      case 'surcharge-couleur': liaison.surcharge!.peintures![0].couleur = { r: 1, g: 1, b: 1, a: 1 }; break;
+      case 'surcharge-epaisseur': liaison.surcharge!.strokeWeight = 3; break;
+      case 'plage-couleur': layer.texte!.plages[0].peintures[0].couleur = { r: 1, g: 1, b: 1, a: 1 }; break;
+      case 'usage-sous-instance': apres.releve.variants[0].dansInstances![0].liaisons.push({ ...liaison, variable: { ...liaison.variable, cle: 'neuve' } }); break;
+      case 'parent': layer.parent = 'cadre'; break;
+    }
+    const frais = lancer('controle-structure', apres.releve, apres.catalogue);
+    assert.equal(frais.find(c => c.code === 'C86')?.question, undefined);
+    const resultat = lancer('controle-structure', avant.releve, avant.catalogue);
+    assert.ok(resultat.find(c => c.code === 'C86')?.question);
+    const entree = { sorties: { ...avant, niveau: 'AA' }, requetes: { 'controle-structure': { resultat } } } as unknown as EntreeDeSessionDAnalyse;
+    const actuelles = new Map<any, unknown>([['releve', apres.releve], ['catalogue', apres.catalogue], ['niveau', 'AA']]);
+    const repris = await creerLesRequetes(entree, actuelles).famille('controle-structure', async () => frais);
+    assert.deepEqual(repris, frais);
+  });
+}
+
+for (const endroit of ['variant', 'ancetre', 'calque'] as const) {
+  const neuf = (): Donnees => {
+    const r = releve(false);
+    if (endroit === 'variant') r.variants[0].modesEffectifs.Components = 'Epais';
+    else r.variants[0].layers[endroit === 'ancetre' ? 1 : 2].modesExplicites = { Components: 'Epais' };
+    return { releve: r, catalogue };
+  };
+  test(`R3-6 : reprise et calcul frais après un mode forcé sur ${endroit}`, async () => {
+    const r = neuf().releve;
+    assert.equal(controlerLaStructure(r, catalogue).find(c => c.code === 'C86')?.question, undefined);
+    assert.deepEqual(await reprendre(r), controlerLaStructure(r, catalogue));
+  });
+  test(`R3-6 : accès et perturbations avec un mode sur ${endroit}`, () => {
+    const jeu = { nom: endroit, neuf };
+    assert.deepEqual(accesHorsGabarit('controle-structure', GABARITS['controle-structure'], neuf()), []);
+    assert.deepEqual(perturbationsQuiChangentLaSortie('controle-structure', GABARITS['controle-structure'], jeu).changees, []);
+    assert.deepEqual(feuillesCouvertesSansEffet(GABARITS['controle-structure'], jeu), []);
+  });
+}
+}

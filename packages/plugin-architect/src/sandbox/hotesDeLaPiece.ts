@@ -152,10 +152,9 @@ export async function hotesDeLaPiece(piece: NoeudHote, port: PortDesHotes, optio
         if (!principal) throw new Arret('lecture', `Le composant principal de l'instance ${courant.id} est illisible.`);
         parInstance = true;
         if (await poseeParLeMaitre(instance, courant)) { resultat = coder(principal); break; }
-        resultat = await ancetreDe(courant);
-        break;
+        continue;
       }
-      if (ancetres.has(courant.id)) { resultat = ancetres.get(courant.id) ?? null; break; }
+      if (!parInstance && ancetres.has(courant.id)) { resultat = ancetres.get(courant.id) ?? null; break; }
       if (courant.type === 'COMPONENT' || courant.type === 'COMPONENT_SET') { resultat = coder(courant); break; }
       chemin.push(courant);
     }

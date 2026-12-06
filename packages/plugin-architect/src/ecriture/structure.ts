@@ -5,11 +5,12 @@
  *
  * Le fichier doit toujours déclarer UCM, relu au début du lot, sinon rien n'est écrit (`non-ucm`). Chaque correction relit ensuite ce
  * que l'analyse avait lu : la variable existe (`objet-change`), elle porte encore le nom que l'analyse a lu (`objet-change` ; l'appelant
- * donne ces noms dans `nomsLus`, et sans lui le nom n'est pas vérifié), ses scopes ou l'alias du mode sont ceux de `aRelire.avant`
+ * donne ces noms dans `nomsLus`, et sans lui le nom de l'analyse n'est pas vérifié), ses scopes ou l'alias du mode sont ceux de `aRelire.avant`
  * (`fait-faux`), la variable visée se trouve parmi les variables locales (`cible-introuvable`). Un renommage entre la lecture et
  * l'écriture saute donc la correction : les scopes et la cible de l'alias viennent du rôle de l'ancien nom, et la relecture qui suit
  * propose la correction de nouveau si elle tient encore. Une écriture de Figma qui lève saute la correction (`erreur`) ; les autres
- * s'écrivent.
+ * s'écrivent. Un lot avec un alias relit les variables locales après les attentes de planification. Chaque plan de scope ou d'alias vérifie sans
+ * attente le nom et l'état d'avant, opacité comprise (`objet-change` pour l'objet ou le nom, `fait-faux` pour la valeur), puis écrit.
  *
  * Une création relit la collection (locale, de rôle `theme`, `brands` ou `utility`, qui porte les modes visés : `objet-change` sinon) puis le nom. Une
  * variable de ce nom qui est une couleur et vise déjà les mêmes cibles dans chaque mode saute la correction en `deja-la` ; une
@@ -189,9 +190,25 @@ interface Plan {
   readonly correction: Correction;
   readonly ids?: readonly string[];
   /** Écrit, et rend la ligne du journal avec les identifiants réels : `ligne` elle-même quand rien n'était à découvrir. */
-  readonly ecrire: () => LigneDeStructure;
+  readonly ecrire: (locales: readonly VariableEcrivable[]) => LigneDeStructure;
   /** La ligne prévue, rangée avant la première écriture. */
   readonly ligne: LigneDeStructure;
+}
+
+/** La dernière relecture suit les attentes de Figma ; la validation et l'écriture du plan ne se séparent par aucune attente. */
+function relireSansAttendre(plan: Plan, locales: readonly VariableEcrivable[]): MotifDeStructureSaute | null {
+  const { ligne } = plan;
+  if (ligne.sorte === 'creation') return null;
+  const variable = trouverLaVariable(locales, ligne.variable);
+  if (!variable || variable.remote || variable.name !== ligne.nom) return 'objet-change';
+  if (ligne.sorte === 'scopes') return memeEnsemble(variable.scopes, ligne.avant) ? null : 'fait-faux';
+  if (ligne.sorte === 'alias-de-mode' || ligne.sorte === 'valeur-de-mode') {
+    const identique = ligne.avant === null
+      ? !(ligne.mode in variable.valuesByMode)
+      : porte(variable.valuesByMode[ligne.mode], ligne.avant, ligne.opacite);
+    return identique ? null : 'fait-faux';
+  }
+  return null;
 }
 
 function planifierUneCreation(
@@ -238,12 +255,13 @@ async function planifier(
   const variable = trouverLaVariable(locales, correction.cible.variable);
   if (!variable || variable.remote) return 'objet-change';
   if (nomsLus && nomsLus.get(correction.id) !== variable.name) return 'objet-change';
+  const nom = variable.name;
   if (correction.sorte === 'scope') {
     const lus = [...variable.scopes];
     if (!memeEnsemble(lus, listeDeScopes(correction.aRelire.avant ?? ''))) return 'fait-faux';
     const apres = listeDeScopes(correction.apres.nom);
     const ligne: LigneDeStructure = { sorte: 'scopes', variable: variable.id, nom: variable.name, avant: lus, apres };
-    return { correction, ecrire: () => { variable.scopes = [...apres]; return ligne; }, ligne };
+    return { correction, ecrire: (fraiches) => { trouverLaVariable(fraiches, ligne.variable)!.scopes = [...apres]; return ligne; }, ligne };
   }
   const mode = correction.cible.mode;
   if (!mode || (!(mode in variable.valuesByMode) && !collections.find(({ id }) => id === variable.variableCollectionId)?.modes.some(({ modeId }) => modeId === mode))) return 'objet-change';
@@ -260,17 +278,17 @@ async function planifier(
   // Sans variable cible, la correction pose la valeur `apres.valeur` en dur à la place de l'alias.
   const enDur = correction.apres.cle === undefined ? correction.apres.valeur : undefined;
   if (enDur !== undefined && avant !== null && Number.isFinite(enDur)) {
-    const ligne: LigneDeStructure = { sorte: 'valeur-de-mode', variable: variable.id, nom: variable.name, mode, avant, apres: enDur, ...avecOpacite };
-    return { correction, ecrire: () => { variable.setValueForMode(mode, enDur); return ligne; }, ligne };
+    const ligne: LigneDeStructure = { sorte: 'valeur-de-mode', variable: variable.id, nom, mode, avant, apres: enDur, ...avecOpacite };
+    return { correction, ecrire: (fraiches) => { trouverLaVariable(fraiches, ligne.variable)!.setValueForMode(mode, enDur); return ligne; }, ligne };
   }
   const cible = trouverLaVariable(locales, correction.apres.cle);
   if (!cible) return 'cible-introuvable';
-  const ligne: LigneDeStructure = { sorte: 'alias-de-mode', variable: variable.id, nom: variable.name, mode, avant, apres: cible.id, ...avecOpacite };
+  const ligne: LigneDeStructure = { sorte: 'alias-de-mode', variable: variable.id, nom, mode, avant, apres: cible.id, ...avecOpacite };
   return {
     correction,
-    ecrire: () => {
+    ecrire: (fraiches) => {
       const alias = api.variables.createVariableAlias(cible);
-      variable.setValueForMode(mode, opacite === undefined ? alias : { color: alias, opacity: opaciteDeFigma(opacite) });
+      trouverLaVariable(fraiches, ligne.variable)!.setValueForMode(mode, opacite === undefined ? alias : { color: alias, opacity: opaciteDeFigma(opacite) });
       return ligne;
     },
     ligne,
@@ -299,8 +317,9 @@ async function ecrireLesCorrections(corrections: readonly Correction[], options:
   const heure = (options.heure ?? heureActuelle)();
 
   const plans: Plan[] = [];
+  let locales: readonly VariableEcrivable[];
   try {
-    const locales = await api.variables.getLocalVariablesAsync();
+    locales = await api.variables.getLocalVariablesAsync();
     const collections = aEcrire.some(({ sorte }) => sorte === 'variable' || sorte === 'alias-de-mode') ? await api.variables.getLocalVariableCollectionsAsync() : [];
     // Deux réponses de marque peuvent créer le même nom, chacune dans un mode : une seule variable reçoit les alias cochés.
     const creations = new Map<string, Correction[]>();
@@ -338,13 +357,23 @@ async function ecrireLesCorrections(corrections: readonly Correction[], options:
   }
   if (plans.length === 0) return { ecrites, sautees, sansAnnulation: [] };
 
+  try {
+    if (plans.some(({ ligne }) => ligne.sorte === 'alias-de-mode' || ligne.sorte === 'valeur-de-mode')) locales = await api.variables.getLocalVariablesAsync();
+  } catch {
+    return { ecrites, sautees: [...sautees, ...plans.flatMap(({ correction, ids }) => (ids ?? [correction.id]).map((id) => ({ id, motif: 'erreur' as const })))], sansAnnulation: [] };
+  }
   const prevu = rangerLeJournalDeStructure(stockage, { heure, lignes: plans.map(({ ligne }) => ligne) }, nouveauLot());
   if (!prevu) return { ecrites, sautees: [...sautees, ...plans.flatMap(({ correction, ids }) => (ids ?? [correction.id]).map((id) => ({ id, motif: 'journal-impossible' as const })))], sansAnnulation: [] };
 
   const faites: LigneDeStructure[] = [];
   for (const plan of plans) {
     try {
-      const ligne = plan.ecrire();
+      const motif = relireSansAttendre(plan, locales);
+      if (motif !== null) {
+        sautees.push(...(plan.ids ?? [plan.correction.id]).map((id) => ({ id, motif })));
+        continue;
+      }
+      const ligne = plan.ecrire(locales);
       ecrites.push(...(plan.ids ?? [plan.correction.id]));
       faites.push(ligne);
     } catch {

@@ -38,16 +38,26 @@ function lancerLesTests({ racine, extensions, nom }) {
     process.exit(1);
   }
 
-  const result = spawnSync('npx', ['tsx', '--test', ...files], {
-    cwd: racine,
-    stdio: 'inherit',
-    shell: process.platform === 'win32',
-  });
+  const { commande, args } = commandeDesTests(racine, files);
+  const result = spawnSync(commande, args, { cwd: racine, stdio: 'inherit' });
 
   process.exit(result.status ?? 1);
 }
 
-module.exports = { lancerLesTests, decouvrirLesTests };
+/**
+ * Node lance le binaire de tsx sans shell. Sous Windows, `npx` demandait
+ * `cmd.exe`, qui coupe une ligne au-delà de 8 191 caractères : les 250 fichiers
+ * d'Architect l'ont dépassée. Sans shell, la limite de
+ * Windows passe à 32 767 caractères.
+ */
+function commandeDesTests(racine, files) {
+  const manifeste = require.resolve('tsx/package.json', { paths: [racine] });
+  const { bin } = require(manifeste);
+  const cli = path.resolve(path.dirname(manifeste), typeof bin === 'string' ? bin : bin.tsx);
+  return { commande: process.execPath, args: [cli, '--test', ...files] };
+}
+
+module.exports = { lancerLesTests, decouvrirLesTests, commandeDesTests };
 
 if (require.main === module) {
   lancerLesTests({ racine: path.resolve(__dirname, '..'), extensions: ['.test.ts', '.test.mjs'], nom: 'le socle' });
