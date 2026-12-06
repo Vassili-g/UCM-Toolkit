@@ -91,6 +91,8 @@ export const TEXTES_IGNORES = {
   // La section Informations : ce que l'analyse n'a pas mesuré. Ses lignes ne sont pas des constats.
   informationsDuPanneau: {
     titre: 'Informations',
+    cibleInaccessible: (collection: string, cibles: number, alias: number): string => `${alias} alias ${alias === 1 ? 'vise' : 'visent'} ${cibles} variable${cibles === 1 ? '' : 's'} inaccessible${cibles === 1 ? '' : 's'} de la collection \`${collection}\`.`,
+    premierVariantHorsBudget: (layers: number, budget: number): string => `La première variante contient ${layers} layers, au-delà de la limite de lecture de ${budget} layers. Architect la lit quand même en entier.`,
     variantsExclus: (variant: string, nombre: number, mention?: string): string => mention !== undefined
       ? `${mention} ${nombre > 1 ? 'sont désactivées' : 'est désactivée'}. Le contraste et la taille de leur cible ne sont pas contrôlés.`
       : nombre > 1

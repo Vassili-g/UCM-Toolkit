@@ -401,6 +401,10 @@ function precise(constat: Constat, contexte: ContexteDAFaire, groupe: readonly C
   const { faits } = constat;
   const noms = nomsDesVariants(constat, contexte);
   switch (constat.code) {
+    case 'C42':
+      return faits.genre === 'premier-variant-hors-budget'
+        ? { phrase: TEXTES.informationsDuPanneau.premierVariantHorsBudget(Number(faits.layers), Number(faits.budget)), lieu: lieuDe(constat, contexte), statut: null }
+        : null;
     case 'C20': {
       const [token, couche, cible] = [texte(faits.token) ?? '', texte(faits.couche) ?? '', texte(faits.cible)];
       const liste = (texte(faits.admises) ?? '').split(',').filter(Boolean);
@@ -829,6 +833,8 @@ function structure(constat: Constat, contexte: ContexteDAFaire): Contenu | null 
   const variable = texte(faits.variable) ?? '';
   const mode = modeCite(contexte, texte(faits.mode) ?? '');
   switch (faits.genre) {
+    case 'cible-inaccessible':
+      return { phrase: TEXTES.informationsDuPanneau.cibleInaccessible(texte(faits.collection) ?? '', Number(faits.cibles), Number(faits.alias)), lieu: T.sectionTokens, statut: null };
     case 'alias-supprime':
       return { phrase: T.aliasSupprime(variable), lieu: T.sectionTokens, statut: TEXTES.autreCible };
     case 'library-inactive':
