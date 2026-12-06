@@ -1956,7 +1956,7 @@ function reprendre<T>(anticipe: Anticipe<T>): T {
 
 /**
  * L'information d'un premier variant plus gros que le budget : il se lit sans borne, tous les suivants sont jugés sur ce qui reste. Le
- * code C42 sert de réserve à la famille `export` ; `limite` la tient hors d'Ignorer. Aucun texte du designer n'est encore écrit pour elle.
+ * code C42 sert de réserve à la famille `export` ; `limite` la tient hors d'Ignorer.
  */
 export function informationDuPremierVariant(releve: Pick<ReleveDeComposant, 'variants'>): Constat | null {
   const [premier] = releve.variants;

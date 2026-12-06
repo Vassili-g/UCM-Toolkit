@@ -76,6 +76,8 @@ function contenuDInformation(constat: Constat, contexte: ContexteDAFaire, citer:
   if (constat.code === 'C31' && faits.genre === 'au-dela-de-la-borne') return sansLayer(TA.variantsAuDelaDeLaBorne(Number(faits.variants), Number(faits.combinaisons)));
   if (constat.code === 'C31' && faits.genre === 'et-autres') return sansLayer(TA.variantsAbsentsRestants(Number(faits.autres)));
   if (constat.code === 'C85') return sansLayer(T.pieceInterne);
+  if (constat.code === 'C42' && faits.genre === 'premier-variant-hors-budget') return sansLayer(T.premierVariantHorsBudget(Number(faits.layers), Number(faits.budget)));
+  if (constat.code === 'C63' && faits.genre === 'cible-inaccessible') return sansLayer(T.cibleInaccessible(texte(faits.collection) ?? '', Number(faits.cibles), Number(faits.alias)));
   if (constat.code === 'C63' && faits.genre === 'propriete-par-defaut') {
     return { constat, phrase: T.proprieteParDefaut(texte(faits.propriete) ?? '', texte(faits.valeur), faits.nomParDefaut !== undefined), lieu: [] };
   }
