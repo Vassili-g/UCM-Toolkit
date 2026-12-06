@@ -29,7 +29,8 @@
  *
  * Une icône posée garde la couleur de son composant, et une occurrence peut la repeindre. Son verdict (`tenues`) suit la même règle, à
  * l'adresse du calque de l'icône qui porte la peinture, hors de la feuille, de `couleurs` et du contrat. Une couleur que la pièce pose
- * elle-même dans l'icône se juge dans `couleurs`, au calque que la feuille publiée désigne (l'instance de l'icône).
+ * elle-même dans l'icône garde son adresse dans `couleursParAdresse` pour Architect. `couleurs` réunit ces verdicts sous l'instance de
+ * l'icône pour la feuille publiée.
  *
  * `assemblageDesPieces.ts` appelle ce jugement.
  */
@@ -64,17 +65,20 @@ export type JugementDUneCouleur = {
   /** Une peinture libre, sans variable. */
   enDur?: true;
   /**
-   * Rang de la peinture dans `fills` ou `strokes` de son calque. Absent d'une couleur que la pièce pose dans une dépendance : son verdict
-   * réunit les peintures d'un même token sous l'instance de la dépendance.
+   * Rang de la peinture dans `fills` ou `strokes` de son calque. Absent seulement de la vue de publication d'une couleur posée dans une
+   * dépendance : cette vue réunit les peintures d'un même token sous l'instance de la dépendance.
    */
   indice?: number;
   verdict: Verdict;
-  /** L'identifiant du calque de la variante qui porte la couleur, ou de l'instance de dépendance à qui la feuille la rattache : Architect le retrouve dans son relevé. */
+  /** L'identifiant du calque peint dans `couleursParAdresse` et `tenues`, ou de l'instance de dépendance dans la vue de publication `couleurs`. */
   noeuds: string[];
 };
 
 export type JugementDesCouleurs = {
+  /** Les verdicts pour la publication, réunis par instance, champ et token dans une dépendance. */
   couleurs: JugementDUneCouleur[];
+  /** Les mêmes verdicts pour Architect, par calque peint, champ et indice, sans les couleurs héritées rangées dans `tenues`. */
+  couleursParAdresse: JugementDUneCouleur[];
   /**
    * Les couleurs qu'une dépendance garde de son composant (une icône posée garde la sienne), jugées à l'adresse du calque de l'icône qui les
    * porte par le même `verdictDeLaCouleur`. Le contrat ne les publie pas, et `couleurs` ne les contient pas : leur `token` est l'identifiant
@@ -292,6 +296,7 @@ export function jugerLesCouleursDesPieces(hote: Analyse, options: OptionsDeJugem
   }
 
   const couleurs: JugementDUneCouleur[] = [];
+  const couleursParAdresse: JugementDUneCouleur[] = [];
   const tenues: JugementDUneCouleur[] = [];
   const feuilles = new Map<ComponentNode, VariantTokenLeaves>();
   const peintures = new Map<string, { libres: number; apercus: number }>();
@@ -338,6 +343,7 @@ export function jugerLesCouleursDesPieces(hote: Analyse, options: OptionsDeJugem
         if (compte && verdict === 'apercu') compte.apercus += 1;
         const rendu = { piece: cle, variant: component.id, chemin: [...calque.chemin], champ, token: jeton, ...(libre ? { enDur: true as const } : {}), indice, verdict, noeuds: [nodeId] };
         if (peinture.heritee) { tenues.push(rendu); continue; }
+        couleursParAdresse.push(rendu);
         if (dependance !== undefined) {
           // Une couleur que la pièce pose dans la dépendance : la feuille la publie sous l'instance, et un seul verdict réunit ses peintures.
           const clef = `${dependance.instance}|${champ}|${jeton}`;
@@ -375,5 +381,5 @@ export function jugerLesCouleursDesPieces(hote: Analyse, options: OptionsDeJugem
     repeints: [...poses].map(([cle, signature]) => ({ ...adresseDeLaCle(cle), signature })),
     incertains: [...incertains].map(adresseDeLaCle),
   }));
-  return { couleurs, tenues, feuilles, apercusEnDur, occurrences: occurrencesJugees, calquesParAdresse };
+  return { couleurs, couleursParAdresse, tenues, feuilles, apercusEnDur, occurrences: occurrencesJugees, calquesParAdresse };
 }

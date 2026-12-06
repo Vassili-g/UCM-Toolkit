@@ -7,7 +7,8 @@
  * `aRelire.reference` existe, une des références de propriété du calque (`characters`, `visible`, `mainComponent`) est encore celle-là
  * (`objet-change`). Le nom du premier calque doit encore être `avant` (`objet-change`) : la correction ne dit pas si les autres
  * calques portaient le même nom, leur nom ne se vérifie donc pas. Un seul calque qui échoue à la relecture saute la correction
- * entière : renommer une partie des variants ferait deux clés pour un même calque.
+ * entière : renommer une partie des variants ferait deux clés pour un même calque. La validation de tous les calques suit leur
+ * collecte asynchrone et précède les écritures sans attente.
  *
  * Le fichier n'a pas à déclarer UCM : un nom de calque n'écrit aucun token, et la déclaration n'est pas lue (recherche P37, section 6).
  *
@@ -65,7 +66,16 @@ async function relire(api: ApiDeNomsDeCalques, correction: Correction): Promise<
   const calques: CalqueRenommable[] = [];
   for (const identifiant of identifiants) {
     const calque = await api.getNodeByIdAsync(identifiant).catch(() => null);
-    if (!calque || calque.removed) return 'objet-change';
+    if (!calque) return 'objet-change';
+    calques.push(calque);
+  }
+  return calques;
+}
+
+/** Les homologues peuvent changer pendant la lecture du suivant : toute la cible se valide après la dernière attente. */
+function relireSansAttendre(calques: readonly CalqueRenommable[], correction: Correction): MotifDeLiaisonSaute | null {
+  for (const calque of calques) {
+    if (calque.removed) return 'objet-change';
     const lieu = lieuInterdit(calque);
     if (lieu !== null) return lieu;
     const { reference } = correction.aRelire;
@@ -73,10 +83,9 @@ async function relire(api: ApiDeNomsDeCalques, correction: Correction): Promise<
       const references = calque.componentPropertyReferences;
       if (!references || !CHAMPS_DE_REFERENCE.some((champ) => references[champ] === reference)) return 'objet-change';
     }
-    calques.push(calque);
   }
   if (correction.avant !== null && calques[0].name !== correction.avant) return 'objet-change';
-  return calques;
+  return null;
 }
 
 /** Applique les corrections de sorte `nom-de-calque`, une à la fois, sans point d'annulation. Les autres sortes sont ignorées. */
@@ -92,6 +101,8 @@ export async function ecrireLesNomsDeCalques(corrections: readonly Correction[],
     try {
       const relus = await relire(api, correction);
       if (typeof relus === 'string') { sautees.push({ id: correction.id, motif: relus }); continue; }
+      const motif = relireSansAttendre(relus, correction);
+      if (motif !== null) { sautees.push({ id: correction.id, motif }); continue; }
       for (const calque of relus) {
         calque.name = correction.apres.nom;
         ecrits += 1;

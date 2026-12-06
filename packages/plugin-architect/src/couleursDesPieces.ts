@@ -7,7 +7,7 @@
  *
  * Le dossier des composants est celui d'un fichier UCM. Un fichier libre n'a pas de dossier désigné (F17) : Architect n'y signale rien.
  */
-import { constatsDesCouleursDesPieces, constatsDesCouleursDInstance, DOSSIER_DES_COMPOSANTS_UCM, peintureVisible, type CatalogueDeReference, type ContexteDHote, type CouleurDePieceJugee, type Constat, type ReleveDeComposant } from '@ucm-kit/core/controles';
+import { constatsDesCouleursDesPieces, constatsDesCouleursDInstance, DOSSIER_DES_COMPOSANTS_UCM, peintureVisible, type CatalogueDeReference, type ContexteDHote, type CouleurDePieceJugee, type Constat, type LayerLu, type PeintureDInstance, type ReleveDeComposant } from '@ucm-kit/core/controles';
 import type { ResultatInterne } from 'ucm-plugin-socle/src/composant/analyse/resultat';
 import { jugerLesCouleursDesPieces } from 'ucm-plugin-socle/src/composant/contract/jugementDesCouleurs';
 
@@ -22,10 +22,10 @@ export function anomaliesDesPieces(interne: Pick<ResultatInterne, 'pourLaPublica
 /** Tous les verdicts des couleurs des pièces que l'hôte pose, réelles, d'aperçu et en anomalie, et les aperçus d'icône tenus de leur dépendance. */
 function couleursDesPieces(interne: Pick<ResultatInterne, 'pourLaPublication'>): CouleurDePieceJugee[] {
   if (!interne.pourLaPublication?.pieces?.size) return [];
-  const { couleurs, tenues } = jugerLesCouleursDesPieces(interne as ResultatInterne, { dossierDesComposants: DOSSIER_DES_COMPOSANTS_UCM });
+  const { couleursParAdresse, tenues } = jugerLesCouleursDesPieces(interne as ResultatInterne, { dossierDesComposants: DOSSIER_DES_COMPOSANTS_UCM });
   // Une couleur qu'une icône tient de sa dépendance n'a de verdict que repeinte partout : réelle ou en anomalie, elle n'est pas jugée ici
   // (C92 la dit), et un verdict en anomalie ferait un C87.
-  return [...couleurs, ...tenues.filter(({ verdict }) => verdict === 'apercu')]
+  return [...couleursParAdresse, ...tenues.filter(({ verdict }) => verdict === 'apercu')]
     .map(({ variant, noeuds, champ, token, verdict, enDur, indice }) => ({ variant, noeuds, champ, token, verdict, ...(enDur ? { enDur } : {}), ...(indice === undefined ? {} : { indice }) }));
 }
 
@@ -38,9 +38,31 @@ export function couleursDeLaPiece(interneDeLHote: Pick<ResultatInterne, 'pourLaP
   return couleursDesPieces(interneDeLHote).filter(({ variant }) => variantes.has(variant));
 }
 
+/** Le relevé range les peintures des descendants sous leur instance. C87 cherche le calque peint par son identifiant. */
+function avecLesCalquesPeints(layers: readonly LayerLu[]): LayerLu[] {
+  const connus = new Set(layers.map(({ id }) => id));
+  return layers.flatMap((layer) => {
+    const parCalque = new Map<string, PeintureDInstance[]>();
+    for (const emplacement of layer.peinturesDInstance ?? []) {
+      if (connus.has(emplacement.calque.id)) continue;
+      parCalque.set(emplacement.calque.id, [...(parCalque.get(emplacement.calque.id) ?? []), emplacement]);
+    }
+    return [layer, ...[...parCalque.values()].map((emplacements): LayerLu => ({
+      ...layer, ...emplacements[0].calque, parent: layer.id,
+      peintures: emplacements.map(({ posee }) => posee.peinture),
+      liaisons: emplacements.flatMap(({ posee }) => posee.liaison ? [posee.liaison] : []),
+    }))];
+  });
+}
+
 /** Les constats C87 d'une analyse : aucun dans un fichier qui ne suit pas l'architecture UCM. `hote` est le contexte d'une pièce analysée seule. */
 export function constatsDesPieces(releve: ReleveDeComposant, anomalies: readonly CouleurDePieceJugee[] | undefined, architectureUcm: boolean, hote?: ContexteDHote): Constat[] {
-  return constatsDesCouleursDesPieces(releve, anomalies ?? [], architectureUcm ? DOSSIER_DES_COMPOSANTS_UCM : undefined, hote);
+  const projete = architectureUcm && anomalies?.length ? {
+    ...releve,
+    variants: releve.variants.map((variant) => ({ ...variant, layers: avecLesCalquesPeints(variant.layers) })),
+    wrappers: releve.wrappers?.map((piece) => ({ ...piece, variants: piece.variants.map((variant) => ({ ...variant, layers: avecLesCalquesPeints(variant.layers ?? []) })) })),
+  } : releve;
+  return constatsDesCouleursDesPieces(projete, anomalies ?? [], architectureUcm ? DOSSIER_DES_COMPOSANTS_UCM : undefined, hote);
 }
 
 /**

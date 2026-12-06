@@ -1,6 +1,6 @@
 /**
  * Ce que chaque famille de contrôles du kit lit du relevé et du catalogue. La reprise d'une famille compare cette part
- * des données, pas les données entières : une peinture changée ne rejoue ni le nommage ni la structure.
+ * des données, pas les données entières : une peinture changée ne rejoue pas le nommage.
  *
  * Un gabarit liste des chemins ; `*` désigne tout indice de liste ou toute clé d'objet. Un chemin qui s'arrête garde tout
  * ce qu'il porte dessous. La projection garde la forme de ce qu'elle traverse (longueur des listes, clés des objets
@@ -78,7 +78,7 @@ export const GABARITS: Readonly<Record<NomDeFamille, Gabarit>> = {
     ...sous(LAYERS, 'id', 'nom', 'parent', 'sorte', 'instanceDe.nom', 'peintures.*.champ', 'peintures.*.indice', 'peintures.*.visible', 'peintures.*.opacite', 'peintures.*.opacity', 'effetVisible', 'decoupe'),
     ...sous(LIAISONS_DU_LAYER, 'champ', 'indice', 'plage', 'provenance', 'illisible', 'surcharge.id', 'surcharge.nom', 'variable.cle', 'variable.nom'),
     // C20 : le remplaçant d'un alias lit la valeur de la primitive visée et de chaque variable de layout, et les libraries activées pour dire si le token est distant.
-    ...COLLECTIONS, 'catalogue.collections.*.modes', 'catalogue.librariesActives', ...sous('catalogue.variables.*', 'cle', 'nom', 'collection', 'type', 'etat', 'distante', 'valeurs'),
+    ...COLLECTIONS, ...sous('catalogue.collections.*', 'modes', 'etat', 'lectureEnPartie'), 'catalogue.librariesActives', ...sous('catalogue.variables.*', 'cle', 'nom', 'collection', 'type', 'etat', 'distante', 'valeurs'),
   ],
   'controle-oublis': [
     'releve.jeu.nom', 'releve.jeu.cle', 'releve.lecture.variantsNonLus', 'releve.lecture.layersNonLus', ...PROPRIETES,
@@ -123,13 +123,15 @@ export const GABARITS: Readonly<Record<NomDeFamille, Gabarit>> = {
     ...COLLECTIONS, 'catalogue.collections.*.etat', 'catalogue.collections.*.modes', ...sous('catalogue.variables.*', 'cle', 'nom', 'collection', 'etat', ALIAS, OPACITE, 'valeurs.*.valeur'),
   ],
   'controle-structure': [
-    'releve.jeu.nom', ...PROPRIETES,
+    'releve.jeu.nom', 'releve.jeu.cle', ...PROPRIETES,
     // C86 : les liaisons que chaque layer pose, et les libraries activées.
-    ...sous('releve.variants.*', 'id', 'valeurs'),
+    ...sous('releve.variants.*', 'id', 'valeurs', 'modesEffectifs'),
     // `liaisonSansEffet` : C86 ne juge pas une épaisseur ou un rayon qui ne dessine rien, que C93 retire.
-    ...sous(LAYERS, 'id', 'nom', 'texte.plages.*.debut', 'texte.plages.*.fin', 'peintures.*.champ', 'peintures.*.visible', 'peintures.*.opacite', 'peintures.*.opacity', 'effetVisible', 'decoupe'),
+    ...sous(LAYERS, 'id', 'nom', 'parent', 'modesExplicites', 'dimensions.largeur', 'dimensions.hauteur', 'strokeWeight', 'rayons', 'texte.plages.*.debut', 'texte.plages.*.fin', 'texte.plages.*.fontSize', 'texte.plages.*.fontWeight', 'texte.plages.*.peintures', 'peintures', 'effetVisible', 'decoupe'),
+    ...sous(SOUS_LES_INSTANCES, 'id', 'parent', 'modesExplicites', 'liaisons.*.variable.cle', 'texte.plages.*.liaisons.*.variable.cle'),
+    `${LAYERS}.texte.plages.*.liaisons.*.variable.cle`,
     ...sous('releve.lecture.manquees.*', 'layer', 'champ'),
-    ...sous(LIAISONS_DU_LAYER, 'champ', 'indice', 'plage', 'provenance', 'illisible', 'surcharge.id', 'surcharge.nom', 'variable.cle', 'variable.nom', 'variable.distante', 'variable.collectionCle'),
+    ...sous(LIAISONS_DU_LAYER, 'champ', 'indice', 'plage', 'porteur', 'provenance', 'illisible', 'surcharge.id', 'surcharge.nom', 'surcharge.peintures', 'surcharge.strokeWeight', 'variable.id', 'variable.cle', 'variable.nom', 'variable.distante', 'variable.collectionCle'),
     'catalogue.librariesActives',
     ...sous('catalogue.collections.*', 'cle', 'nom', 'role', 'etat', 'modes'),
     ...sous('catalogue.variables.*', 'cle', 'nom', 'collection', 'etat', 'distante', 'valeurs'),
