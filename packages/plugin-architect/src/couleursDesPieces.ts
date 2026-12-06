@@ -7,7 +7,7 @@
  *
  * Le dossier des composants est celui d'un fichier UCM. Un fichier libre n'a pas de dossier désigné (F17) : Architect n'y signale rien.
  */
-import { constatsDesCouleursDesPieces, constatsDesCouleursDInstance, DOSSIER_DES_COMPOSANTS_UCM, peintureVisible, type CatalogueDeReference, type ContexteDHote, type CouleurDePieceJugee, type Constat, type LayerLu, type PeintureDInstance, type ReleveDeComposant } from '@ucm-kit/core/controles';
+import { constatsDesCouleursDesPieces, constatsDesCouleursDInstance, DOSSIER_DES_COMPOSANTS_UCM, emplacementDUneIcone, peintureVisible, type CatalogueDeReference, type ContexteDHote, type CouleurDePieceJugee, type Constat, type LayerLu, type PeintureDInstance, type ReleveDeComposant } from '@ucm-kit/core/controles';
 import type { ResultatInterne } from 'ucm-plugin-socle/src/composant/analyse/resultat';
 import { jugerLesCouleursDesPieces } from 'ucm-plugin-socle/src/composant/contract/jugementDesCouleurs';
 
@@ -38,13 +38,16 @@ export function couleursDeLaPiece(interneDeLHote: Pick<ResultatInterne, 'pourLaP
   return couleursDesPieces(interneDeLHote).filter(({ variant }) => variantes.has(variant));
 }
 
-/** Le relevé range les peintures des descendants sous leur instance. C87 cherche le calque peint par son identifiant. */
+/**
+ * Le relevé range les peintures des descendants sous leur instance. C87 cherche le calque peint par son identifiant. Un emplacement d'icône
+ * n'est pas projeté : le kit le juge en C88 ou C92 (`emplacementDUneIcone`), et C87 doublerait sa carte.
+ */
 function avecLesCalquesPeints(layers: readonly LayerLu[]): LayerLu[] {
   const connus = new Set(layers.map(({ id }) => id));
   return layers.flatMap((layer) => {
     const parCalque = new Map<string, PeintureDInstance[]>();
     for (const emplacement of layer.peinturesDInstance ?? []) {
-      if (connus.has(emplacement.calque.id)) continue;
+      if (connus.has(emplacement.calque.id) || emplacementDUneIcone(layer, emplacement)) continue;
       parCalque.set(emplacement.calque.id, [...(parCalque.get(emplacement.calque.id) ?? []), emplacement]);
     }
     return [layer, ...[...parCalque.values()].map((emplacements): LayerLu => ({

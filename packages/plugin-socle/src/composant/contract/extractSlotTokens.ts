@@ -6,7 +6,7 @@
  * autorité, et la décide sur toute la matrice, une clé lue variant par variant
  * changerait d'un état à l'autre.
  */
-import { peintureVisible } from '@ucm-kit/core/controles';
+import { etatDeLaPeintureDInstance, peintureVisible, type PeintureEtLiaison } from '@ucm-kit/core/controles';
 import { toRef } from '@ucm-kit/core/format';
 import type { PeintureLue } from '../analyse/faits';
 import { variableAliases } from '../variables';
@@ -249,6 +249,21 @@ const contourSansEpaisseur = (node: SceneNode): boolean => champDuNoeud(node, 's
 /** La variable qu'une peinture porte elle-même, ou `null`. */
 function aliasDuPaint(paint: PeintureLue): VariableAlias | null {
   return (paint.boundVariables?.color as VariableAlias | undefined) ?? null;
+}
+
+/**
+ * Une peinture lue sous la forme que le kit compare : `etatDeLaPeintureDInstance` est la seule règle qui dit qu'une peinture d'instance
+ * garde celle de son maître, pour le socle comme pour le relevé d'Architect. Seules la variable et la couleur comptent pour elle.
+ */
+function peintureDuKit(paint: PeintureLue, champ: (typeof BOUND_FIELDS)[number], indice: number, porteur: string): PeintureEtLiaison {
+  const alias = aliasDuPaint(paint);
+  return {
+    peinture: {
+      champ, indice, type: paint.type, visible: paint.visible !== false, opacite: paint.opacity ?? 1, blendMode: paint.blendMode ?? 'NORMAL',
+      ...(paint.color ? { couleur: { r: paint.color.r, g: paint.color.g, b: paint.color.b, a: paint.color.a ?? 1 } } : {}),
+    },
+    liaison: alias ? { champ, indice, porteur, variable: { id: alias.id, cle: '', nom: '', collection: '', distante: false } } : null,
+  };
 }
 
 /**
@@ -749,11 +764,17 @@ export async function couleursDesDependances(
             const visible = peint(paint);
             const signature = signatureDeLaPeinture(paint, alias);
             const libre = visible && !alias;
+            // Une peinture est tenue de sa dépendance quand celle du maître, au même indice, est la même : le champ entier peut différer
+            // sans que cette peinture ait changé. Sans lecture du maître, le champ entier décide.
+            const duMaitre = attendue.lues?.[indice];
+            const heritee = duMaitre
+              ? etatDeLaPeintureDInstance(peintureDuKit(paint, champ, indice, noeud.id), peintureDuKit(duMaitre, champ, indice, contrepartie.id)) !== 'changee'
+              : !differe;
             peintures.push({
               nodeId: noeud.id, champ, indice, visible, libre, signature,
               ...(alias ? { variable: alias.id } : {}),
-              ...(!differe ? { heritee: true as const } : {}),
-              ...(!differe && visible ? { jeton: alias ? alias.id : signature } : {}),
+              ...(heritee ? { heritee: true as const } : {}),
+              ...(heritee && visible ? { jeton: alias ? alias.id : signature } : {}),
             });
           });
         }

@@ -61,7 +61,8 @@ export const GABARITS: Readonly<Record<NomDeFamille, Gabarit>> = {
   'controle-nommage': [
     'releve.jeu.nom', 'releve.jeu.cle', ...PROPRIETES,
     ...sous('releve.variants.*', 'id', 'valeurs'),
-    ...COLLECTIONS, ...sous('catalogue.variables.*', 'cle', 'nom', 'collection'),
+    // C63 compare le dossier du thème que l'alias vise au style du token.
+    ...COLLECTIONS, ...sous('catalogue.variables.*', 'cle', 'nom', 'collection', 'type', ALIAS),
   ],
   // `liaisonARetirer` (C93) lit les peintures, l'effet, la découpe, les lectures manquées et l'état illisible de chaque liaison.
   'controle-mapping': [
@@ -69,7 +70,7 @@ export const GABARITS: Readonly<Record<NomDeFamille, Gabarit>> = {
     ...sous('releve.variants.*', 'id', 'valeurs'),
     ...sous(LAYERS, 'id', 'nom', 'type', 'parent', 'sorte', 'instanceDe.nom', 'instanceDe.pilotee', 'instanceDe.dessin', 'instanceDe.visibilitePar', 'peintures.*.champ', 'peintures.*.visible', 'peintures.*.opacite', 'peintures.*.opacity', 'effetVisible', 'decoupe'),
     ...sous(LIAISONS_DU_LAYER, 'champ', 'indice', 'plage', 'provenance', 'surcharge', 'illisible', 'variable.cle', 'variable.nom'),
-    ...COLLECTIONS, 'catalogue.collections.*.etat', ...sous('catalogue.variables.*', 'cle', 'nom', 'collection', 'etat', 'scopes', ALIAS, OPACITE),
+    ...COLLECTIONS, 'catalogue.collections.*.etat', ...sous('catalogue.variables.*', 'cle', 'nom', 'collection', 'type', 'etat', 'scopes', ALIAS, OPACITE),
   ],
   'controle-couches': [
     'releve.jeu.nom', ...sous('releve.lecture.manquees.*', 'layer', 'champ'), ...PROPRIETES,
@@ -102,7 +103,7 @@ export const GABARITS: Readonly<Record<NomDeFamille, Gabarit>> = {
     ...sous(`${SOUS_LES_INSTANCES}.liaisons.*`, 'champ', 'indice', 'illisible', 'variable.cle', 'variable.nom'),
     ...sous(`${SOUS_LES_INSTANCES}.texte.plages.*`, ...CHAMPS_DE_PLAGE_MESUREE),
     ...sous(`${SOUS_LES_INSTANCES}.texte.plages.*.liaisons.*`, 'champ', 'indice', 'illisible', 'variable.cle', 'variable.nom'),
-    ...sous('catalogue.collections.*', 'cle', 'nom', 'role', 'etat', 'modes'), ...sous('catalogue.variables.*', 'cle', 'nom', 'collection', 'etat', 'valeurs'),
+    ...sous('catalogue.collections.*', 'cle', 'nom', 'role', 'etat', 'modes'), ...sous('catalogue.variables.*', 'cle', 'nom', 'collection', 'type', 'etat', 'valeurs'),
     'catalogue.fondsDElevation', 'catalogue.fondDeLaPageFigma',
   ],
   'controle-typographie': [

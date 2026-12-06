@@ -166,6 +166,27 @@ function* porteLesValeursDeSonVariant(
   return lus > 0;
 }
 
+/**
+ * La place du calque qu'une liaison de surcharge peint, dans l'instance de son layer : la partie de `surcharge.id` qui suit l'identifiant
+ * du layer (`I<instance>;<id dans le maître>`), la même d'un variant à l'autre. Sans cet identifiant, le chemin du calque dans l'instance
+ * avec son rang parmi ses homonymes, comme `identiteDuCalque` (D16) : deux tracés que Figma nomme « Vector » ne se confondent pas.
+ */
+function placeDeLaSurcharge(layer: LayerLu, liaison: LiaisonLue): string {
+  const surcharge = liaison.surcharge;
+  if (!surcharge) return '';
+  const prefixe = `I${layer.id};`;
+  if (surcharge.id.startsWith(prefixe) && surcharge.id.length > prefixe.length) return surcharge.id.slice(prefixe.length);
+  const chemin = (autre: NonNullable<LiaisonLue['surcharge']>): string => JSON.stringify([...(autre.instances ?? []).map((instance) => formeReconnue(instance.nom)), formeReconnue(autre.nom)]);
+  const cible = chemin(surcharge);
+  const homonymes = new Set<string>();
+  for (const autre of layer.liaisons) {
+    if (!autre.surcharge || chemin(autre.surcharge) !== cible) continue;
+    if (autre.surcharge.id === surcharge.id) break;
+    homonymes.add(autre.surcharge.id);
+  }
+  return `${cible}#${homonymes.size}`;
+}
+
 function* ecartsDeFratrie(releve: ReleveDeComposant, catalogue: CatalogueDeReference): Generator<void, Constat[]> {
   const axes = yield* axesDuReleveParEtapes(releve, catalogue);
   const tokens = new Map((yield* tokensDuComposantParEtapes(releve, catalogue)).map((token) => [token.variable.cle, token]));
@@ -176,8 +197,8 @@ function* ecartsDeFratrie(releve: ReleveDeComposant, catalogue: CatalogueDeRefer
     const { variant, layer, liaison } = lue;
     const variable = variableDuCatalogue(catalogue, liaison.variable.cle);
     if (variable === 'absente') continue;
-    // La place du layer dans son variant (D16), puis le layer intérieur qu'une liaison d'instance peint.
-    const cle = `${identiteDuCalque(variant, layer).cle}:${liaison.surcharge ? formeReconnue(liaison.surcharge.nom) : ''}:${liaison.champ}:${liaison.indice ?? ''}:${liaison.plage?.debut ?? ''}`;
+    // La place du layer dans son variant (D16), puis la place du calque intérieur qu'une liaison d'instance peint.
+    const cle = `${identiteDuCalque(variant, layer).cle}:${placeDeLaSurcharge(layer, liaison)}:${liaison.champ}:${liaison.indice ?? ''}:${liaison.plage?.debut ?? ''}`;
     const groupe = groupes.get(cle) ?? [];
     const signe = yield* signature(variable, catalogue);
     groupe.push({ variant, layer, liaison, signe });
@@ -215,7 +236,7 @@ function* ecartsDeFratrie(releve: ReleveDeComposant, catalogue: CatalogueDeRefer
       if (entree.signe === majoritaires[0][0]) continue;
       const variable = variableDuCatalogue(catalogue, entree.liaison.variable.cle);
       if (variable !== 'absente' && (yield* porteLesValeursDeSonVariant(entree.variant, variable, axes, tokens))) continue;
-      constats.push(constatDuComposant('C21', 'liaisons', 'verifier', `${entree.variant.id}:${entree.layer.id}:${entree.liaison.surcharge?.id ?? ''}:${entree.liaison.champ}`, {
+      constats.push(constatDuComposant('C21', 'liaisons', 'verifier', `${entree.variant.id}:${entree.layer.id}:${entree.liaison.surcharge?.id ?? ''}:${entree.liaison.champ}:${entree.liaison.indice ?? ''}:${entree.liaison.plage?.debut ?? ''}`, {
         nom: entree.liaison.variable.nom, majorite: majoritaires[0][0], autres: majoritaires[0][1], exemple, champ: entree.liaison.champ,
         ...(entree.liaison.surcharge ? { surcharge: entree.liaison.surcharge.id } : {}),
       }, [entree.variant.id], [entree.layer.id]));
