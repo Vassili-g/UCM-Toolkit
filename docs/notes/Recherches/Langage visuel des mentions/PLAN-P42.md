@@ -66,6 +66,6 @@ Le nom d'une propriété précède une valeur quand cette valeur existe dans deu
 
 ## Étape 7. Fin
 
-- [ ] 7.1 Vérification complète, page locale de tous les constats d'Architect pour la relecture du mainteneur (la relecture de la galerie par captures est retirée à sa demande, 6 décembre), `npm run build:plugin` pour Architect, Exporter et Palettes. Agent : `verificateur`. Dépend de : 6.1.
+- [x] 7.1 Vérification complète, page locale de tous les constats d'Architect pour la relecture du mainteneur (la relecture de la galerie par captures est retirée à sa demande, 6 décembre), `npm run build:plugin` pour Architect, Exporter et Palettes. Agent : `verificateur`. Dépend de : 6.1. Fait à fd5ba328 : toutes les suites vertes, trois plugins construits, page des constats livrée (_local/p42/catalogue/constats.html).
 - [x] 7.2 (mainteneur) Recette dans Figma sur Button. Recette considérée faite par le mainteneur (6 décembre).
 - [ ] 7.3 Publication du kit, de la CLI et de l'adaptateur. Dépend de : 7.1.

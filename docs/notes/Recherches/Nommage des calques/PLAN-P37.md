@@ -52,9 +52,9 @@ Ce plan suit la piste P37 de `docs/notes/Recherches/Evolutions globales/pistes.j
 
 ## Étape 4. Mesure, recette et publication
 
-- [ ] 4.2b Passe de vérification croisée : des chasseurs Opus et Codex explorent chaque zone critique de la piste, en tours alternés, jusqu'à un tour sans faille prouvée. Chaque faille est corrigée avec un test de régression. Dépend de : 3.3.
+- [x] 4.2b Passe de vérification croisée : des chasseurs Opus et Codex explorent chaque zone critique de la piste, en tours alternés, jusqu'à un tour sans faille prouvée. Chaque faille est corrigée avec un test de régression. Dépend de : 3.3. Tours 1 à 7 faits ; le tour 7 ne trouve aucune faille bloquante (fd5ba328).
   - [x] 4.2b1 Tour 1 (Opus) : 9 failles prouvées sur le nommage des calques et la Préparation, plus 2 sur leur écriture depuis le panneau (Appliquer n'envoyait pas le renommage ; « Ne plus proposer » le laissait applicable). Corrigées. (b2130fd1)
-  - [ ] 4.2b2 Tour 2, moteurs inversés : Opus là où Codex a chassé, Codex là où Opus a chassé.
+  - [x] 4.2b2 Tour 2, moteurs inversés : Opus là où Codex a chassé, Codex là où Opus a chassé. Puis tours 3 à 7 ciblés par famille de défaut (ccd62464, 70ac519e, e0df2238, 3e8e6b50, 014a8a60, fd5ba328).
 - [x] 4.1 Reconstruire Architect par `npm run build:plugin -- architect`, puis (mainteneur) reprendre la capture du Button et de StressTest. Dépend de : 3.3. Recette considérée faite par le mainteneur (6 décembre).
 - [x] 4.2 Mesurer C89, C90 et C91 sur les deux nouvelles captures. Chaque constat rendu se justifie, ou devient un test rouge et sa correction. Dépend de : 4.1. Recette considérée faite par le mainteneur (6 décembre).
 - [x] 4.3 (mainteneur). Recette dans Figma : analyser un composant construit avec des noms par défaut, appliquer des renommages, vérifier que Ctrl+Z rétablit les noms et `autoRename`, puis renommer un calque surchargé dans une instance d'un autre fichier après publication de la library et noter ce que l'instance garde. Dépend de : 4.2. Recette considérée faite par le mainteneur (6 décembre).
