@@ -48,7 +48,7 @@ Le nom d'une propriété précède une valeur quand cette valeur existe dans deu
   - Objectif : les textes destinés au designer rendent `{ texte } | { mention }`, généralisation de `MorceauDeTexte` (`packages/plugin-architect/src/ui/ignores/modele.ts`). `packages/plugin-architect/src/ui/structure/carte.ts`, `structure/corrections.ts`, `corrections/index.ts` et `textes/corrections.ts` appellent `creerMention` à la place de `creerPuces`, `creerVariantEnPhrase`, `creerCheminEnPhrase` et `nomDeLayer` pour un variant, un layer ou un mode. Le message de contraste cite son mode par `mentionDeMode`.
   - Tests : les quatre cartes de la maquette v3 (C92, C80, C49, C42) rendues sur `Pastille`, et une carte C49 sur quatre collections dont trois à un mode qui ne cite qu'un mode.
   - Fin : `npm run test:paquet -- architect`, `npm run typecheck`.
-- [ ] 4.2 Lot 4, ignorés, questions, préparation et table. Agent : `implementeur`. Dépend de : 4.1.
+- [x] 4.2 Lot 4, ignorés, questions, préparation et table. (b0d4bff7) Agent : `implementeur`. Dépend de : 4.1.
   - Objectif : `ignores/`, `questions/`, `preparation/creation.ts`, `table.ts` et leurs textes passent à `creerMention`. Les phrases écrivent « variante ».
   - Fin : `npm run test:paquet -- architect`, `npm run typecheck`.
 
@@ -60,12 +60,12 @@ Le nom d'une propriété précède une valeur quand cette valeur existe dans deu
 
 ## Étape 6. Règle tenue par les tests
 
-- [ ] 6.1 Lot 6, loi des mentions. Agent : `implementeur`. Dépend de : 4.2, 5.1.
+- [x] 6.1 Lot 6, loi des mentions. (b0d4bff7) Agent : `implementeur`. Dépend de : 4.2, 5.1.
   - Objectif : `tests/loiDesMentions.test.ts` refuse dans `packages/plugin-*/src` tout appel à `nomDeLayer`, `creerPuces` ou `creerVariantEnPhrase`, toute chaîne « Prop=Valeur » ou « N variants » écrite dans un texte, et toute couleur de mention hors de `langage.css`. Les fonctions remplacées partent. `CONTRIBUTING.md` (« Messages destinés au designer ») et un invariant du kit renvoient à `mentions.ts` ; la règle actuelle des puces y est remplacée.
   - Fin : `npm test`, `npm run typecheck`, `npm run agents:diff`.
 
 ## Étape 7. Fin
 
-- [ ] 7.1 Vérification complète, galerie relue par captures, `npm run build:plugin` pour Architect, Exporter et Palettes. Agent : `verificateur`. Dépend de : 6.1.
+- [ ] 7.1 Vérification complète, page locale de tous les constats d'Architect pour la relecture du mainteneur (la relecture de la galerie par captures est retirée à sa demande, 6 décembre), `npm run build:plugin` pour Architect, Exporter et Palettes. Agent : `verificateur`. Dépend de : 6.1.
 - [ ] 7.2 (mainteneur) Recette dans Figma sur Button.
 - [ ] 7.3 Publication du kit, de la CLI et de l'adaptateur. Dépend de : 7.1.
