@@ -1,3 +1,4 @@
+import { texteDesMorceaux } from './fixturesDePastille';
 /**
  * Le layer de Success lié au token d'Info (C22) : la carte dit le variant que le layer doit suivre, et le token de Success qu'elle relie
  * ne reçoit pas en plus une carte de token inutilisé (C32). Retirer la correction rend cette carte.
@@ -45,14 +46,14 @@ test('« Ne plus proposer » sur la correction rend la carte du token inutilisé
   assert.deepEqual(visiblesDuPanneau([c22('cadre'), inutilise], ['C22:v-success:cadre:height']), ['C22:v-success:cadre:height', 'C32:success']);
 });
 
-const texte = (morceaux: readonly unknown[]): string => morceaux.map((m) => (typeof m === 'string' ? m : (m as { chemin?: string }).chemin ?? '')).join('');
+const texte = texteDesMorceaux;
 
 test('la carte dit le variant que les layers suivent, au lieu du renommage Info → Success', () => {
   const contexte = { composant: 'Boite', variants: [{ id: 'v-success', nom: 'Variant=Success' }], layers: new Map([['cadre', 'Cadre'], ['pas', 'Pas']]), constats: [] };
   const [carte] = cartesDeCorrections([c22('cadre'), c22('pas')], contexte);
   assert.equal(carte.jetons, null);
-  assert.equal(texte(carte.phrase), 'Le variant Success utilise les tokens du variant Info');
+  assert.equal(texte(carte.phrase), 'La variante Boite Success utilise les tokens de la variante Boite Info');
   const etat = { ...c22('cadre'), code: 'C16' as const };
   const [deLEtat] = cartesDeCorrections([etat], contexte);
-  assert.equal(texte(deLEtat.phrase), 'L’état Success utilise les tokens de l’état Info');
+  assert.equal(texte(deLEtat.phrase), 'L’état Boite Success utilise les tokens de l’état Boite Info');
 });

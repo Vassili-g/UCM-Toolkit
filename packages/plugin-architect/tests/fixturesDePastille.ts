@@ -6,6 +6,15 @@
 import type { Constat, Correction, LayerLu, ReleveDeComposant } from '@ucm-kit/core/controles';
 
 import { avecLesMentionsDeLayers } from '../src/mentionsDesConstats';
+import { texteDeLaMention } from '../src/ui/mentions';
+import type { Mention } from '@ucm-kit/core/referentiel';
+
+/** Le texte accessible des morceaux d'une carte, mentions comprises. */
+export const texteDesMorceaux = (morceaux: readonly unknown[]): string => morceaux.map((morceau) => {
+  if (typeof morceau === 'string') return morceau;
+  const m = morceau as { mention?: Mention; chemin?: string; code?: string; variant?: string };
+  return m.mention ? texteDeLaMention(m.mention) : m.chemin ?? m.code ?? m.variant ?? '';
+}).join('');
 
 const TEINTES = ['Primaire', 'Neutre', 'Danger'];
 const FORMES = ['Ronde', 'Carree'];

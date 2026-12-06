@@ -2,7 +2,7 @@
  * Ce que l'onglet À faire dans Figma montre d'un constat : l'intertitre de sa famille, sa phrase, son lieu et où le régler. Le calcul ne
  * touche pas au DOM. Chaque texte est une chaîne où les mots entre accents graves sont cités en code, sauf un chemin (il porte une barre
  * oblique), qui prend la puce de chemin ; `morceauxDuTexte` y reconnaît aussi les paires de Figma (`Severity=info, Variant=standard`) et les chemins de token (`colors/info/filled/border`). La phrase ne
- * nomme pas le variant du constat : la ligne de lieu donne leur nombre, puis les puces des seules paires qu'ils partagent.
+ * cite les variantes par leur mention, dans la phrase ou la ligne de lieu.
  *
  * Les codes du kit dont les faits donnent une phrase précise ont leur phrase ici. Un constat du moteur de l'exporteur dit lui-même ce
  * qu'il y a à faire (`titre`, `action`, `calque`, `elements`) ; un autre garde une phrase générique.
@@ -18,12 +18,12 @@
  */
 import { familleDeChampSansEffet, proprietesDeComposantDuChamp } from '@ucm-kit/core/controles';
 import { ecrireContraste, ecrireSeuil } from '@ucm-kit/core/emplois';
-import type { Mention } from '@ucm-kit/core/referentiel';
+import { mentionDeComposantImbrique, sorteDeLImbrique, type Mention } from '@ucm-kit/core/referentiel';
 
 import type { Constat, Correction } from '../../messages/commun';
 import { lireLaMentionDuLayer } from '../../mentionsDesConstats';
-import { lieuDesVariants, pairesCommunes, pairesDuNom, paireDeFigma, type MorceauDeLieu } from '../composant/variants';
-import { mentionDesModes, mentionDesVariants, texteDeLaMention } from '../mentions';
+import { type MorceauDeLieu } from '../composant/variants';
+import { mentionDesModes, mentionDesVariants, mentionDUneVariante, mentionDuLayerNomme, texteDeLaMention } from '../mentions';
 import { carteDeQuestion } from '../questions/modele';
 import { TEXTES } from '../textes';
 import { citationDeMention, MOTIF_DE_CITATION } from '../textes/commun';
@@ -57,6 +57,8 @@ const SECTION_DE_LA_FAMILLE: Readonly<Record<Constat['famille'], SectionDAFaire>
 export type MorceauDeTexte = string | { readonly code: string } | { readonly variant: string } | { readonly chemin: string } | { readonly mention: Mention };
 
 export interface ContexteDAFaire {
+  /** Le registre de citations de la carte courante, absent hors de son calcul. */
+  readonly citer?: (mention: Mention) => string;
   readonly composant: string;
   readonly variants: ReadonlyArray<{ readonly id: string; readonly nom: string }>;
   /** Le nom d'un layer par son identifiant. */
@@ -106,13 +108,14 @@ export interface CarteDAFaire {
   /** La ligne grise sous la phrase ; vide quand le constat ne désigne aucun lieu. */
   readonly lieu: readonly MorceauDeLieu[];
   readonly statut: string | null;
+  readonly morceauxDuStatut?: readonly MorceauDeTexte[];
   readonly faits: readonly FaitDeCarte[];
   /** Présent pour C81 : la carte propose les liaisons d'un variant modèle au lieu de décrire un geste dans Figma. */
   readonly modele?: ModeleDeCarte;
 }
 
 /** `phrase` écrit `citationDeMention(rang)` là où la mention de ce rang, dans `mentions`, se pose. */
-type Contenu = Omit<CarteDAFaire, 'constat' | 'groupe' | 'aSelectionner' | 'section' | 'faits' | 'lieu' | 'morceaux'> & { readonly lieu: string | readonly MorceauDeLieu[]; readonly faits?: readonly FaitDeCarte[]; readonly mentions?: readonly Mention[] };
+type Contenu = Omit<CarteDAFaire, 'constat' | 'groupe' | 'aSelectionner' | 'section' | 'faits' | 'lieu' | 'morceaux'> & { readonly lieu: string | readonly MorceauDeLieu[]; readonly faits?: readonly FaitDeCarte[] };
 
 const PAIRES = '[A-Z][A-Za-z0-9]*=[\\w-]+';
 const MOTIF = new RegExp(`(${PAIRES}(?:, ${PAIRES})*)|((?<![\\w=])[a-z0-9-]+(?:/[a-z0-9,.{}-]+)+)`, 'g');
@@ -153,7 +156,7 @@ export function morceauxAvecMentions(phrase: string, mentions: readonly Mention[
 }
 
 /** La phrase sans mise en forme, pour les noms accessibles et les tests : chaque mention y est son texte. */
-const phraseAplatie = (phrase: string, mentions: readonly Mention[]): string =>
+export const phraseAplatie = (phrase: string, mentions: readonly Mention[]): string =>
   phrase.replace(MOTIF_DE_CITATION, (_, rang: string) => (mentions[Number(rang)] === undefined ? '' : texteDeLaMention(mentions[Number(rang)])));
 
 const texte = (valeur: string | number | undefined): string | null => (typeof valeur === 'string' && valeur !== '' ? valeur : typeof valeur === 'number' ? String(valeur) : null);
@@ -167,19 +170,27 @@ export function nomsDesVariants(constat: Constat, contexte: ContexteDAFaire): st
   return constat.variants.map((variant) => contexte.variants.find((candidat) => candidat.id === variant)?.nom ?? variant);
 }
 
-/** Le variant est lui-même le sujet de la phrase : le nom d'un seul, les paires que plusieurs partagent, ou leur nombre. */
-function variantsNommes(noms: readonly string[]): string {
-  if (noms.length === 1) return noms[0];
-  const communes = pairesCommunes(noms);
-  return communes.length > 0 ? communes.map(([propriete, valeur]) => paireDeFigma(propriete, valeur)).join(', ') : TEXTES.variants.nombre(noms.length);
-}
-
 function calqueDe(constat: Constat, contexte: ContexteDAFaire): string | null {
   const nomme = texte(constat.faits.calque);
   if (nomme !== null) return nomme;
   const noms = [...new Set(constat.layers.map((layer) => contexte.layers.get(layer)).filter((nom): nom is string => nom !== undefined))];
   return noms.length === 1 ? noms[0] : null;
 }
+
+/** Le modèle réserve une place dans la phrase ; le rendu pose la mention du kit. */
+const citer = (contexte: ContexteDAFaire, mention: Mention): string => contexte.citer?.(mention) ?? texteDeLaMention(mention);
+function layerCite(constat: Constat, contexte: ContexteDAFaire, nom?: string, type?: string): string {
+  const mention = nom === undefined || nom === calqueDe(constat, contexte) ? lireLaMentionDuLayer(constat.faits) : null;
+  const nomConnu = nom ?? calqueDe(constat, contexte) ?? '';
+  const variante = contexte.variants.some((v) => v.nom === nomConnu) ? mentionDUneVariante(contexte.composant, contexte.variants, nomConnu) : null;
+  return citer(contexte, variante ?? mention ?? mentionDuLayerNomme(nomConnu, type));
+}
+function varianteCitee(contexte: ContexteDAFaire, nom: string): string {
+  const mention = mentionDUneVariante(contexte.composant, contexte.variants, nom);
+  return mention === null ? nom : citer(contexte, mention);
+}
+const modeCite = (contexte: ContexteDAFaire, nom: string): string => { const mention = mentionDesModes(nom); return mention === null ? nom : citer(contexte, mention); };
+const pieceCitee = (contexte: ContexteDAFaire, nom: string): string => nom === '' ? '' : citer(contexte, mentionDeComposantImbrique(nom, sorteDeLImbrique({ nom, reglesTrouvees: false })));
 
 /**
  * Le calque que peint une surcharge (`faits.surcharge`, aussi celui que C92 peint) : c'est lui que Sélectionner vise, pas le layer lu, qui
@@ -209,13 +220,13 @@ export function lieuDe(constat: Constat, contexte: ContexteDAFaire, options: { r
   const noms = nomsDesVariants(constat, contexte);
   if (options.variantsDansLaPhrase !== true) {
     const variantes = mentionDesVariants(contexte.composant, contexte.variants, noms);
-    parties.push(variantes === null ? lieuDesVariants(noms) : [{ mention: variantes }]);
+    parties.push(variantes === null ? [] : [{ mention: variantes }]);
   }
   const calque = options.sansLayer === true ? null : cheminDuCalque(constat, contexte);
   // Le layer racine d'un variant porte le nom du variant : le répéter n'apprend rien.
   if (calque !== null && !noms.includes(calque)) {
     const mentionDuLayer = lireLaMentionDuLayer(constat.faits);
-    parties.push(mentionDuLayer === null ? [T.layer(calque, parties.length === 0)] : [{ mention: mentionDuLayer }]);
+    parties.push([{ mention: mentionDuLayer ?? mentionDuLayerNomme(calque) }]);
   }
   parties.push(...(options.apres ?? []).map((partie) => [partie]));
   return parties.flatMap((partie, rang) => (rang === 0 ? partie : [', ', ...partie]));
@@ -271,12 +282,12 @@ function modesDuConstat(faits: Constat['faits']): { mode: string | null; rapport
 }
 
 /** Les modes d'un constat de contraste cités par la mention du kit : la phrase écrit la citation, la carte pose la mention. Sans mode qui varie, rien à citer. */
-function modesCites(faits: Constat['faits']): { readonly modes: string | null; readonly mentions: readonly Mention[] } {
+function modesCites(faits: Constat['faits'], contexte: ContexteDAFaire): string | null {
   const mode = texte(faits.mode);
   const mesures = rapportsMesures(texte(faits.rapports)).map(([etiquette]) => etiquette);
   // Un relevé ancien peut garder une collection à mode constant : `modesQuiVarient` la retire, comme pour les lignes de mesure.
   const mention = mentionDesModes(mode === null ? null : modesQuiVarient([mode, ...mesures])(mode));
-  return mention === null ? { modes: null, mentions: [] } : { modes: citationDeMention(0), mentions: [mention] };
+  return mention === null ? null : citer(contexte, mention);
 }
 
 /** Les autres modes mesurés, une ligne chacun : « intencial en Light : 7,1:1 ». Vide quand le fait manque ou n'est pas lisible. */
@@ -292,8 +303,8 @@ function contrasteSurUnFond(constat: Constat, contexte: ContexteDAFaire, fond: s
   const { faits } = constat;
   const variable = texte(faits.variableDuTheme);
   const { mode, rapports } = modesDuConstat(faits);
-  const cites = modesCites(faits);
-  const base = T.contrasteSurUnFond(fond, usage, mesure.rapport, mesure.seuil, cites.modes);
+  const cites = modesCites(faits, contexte);
+  const base = T.contrasteSurUnFond(fond, usage, mesure.rapport, mesure.seuil, cites);
   let garantie: string;
   let statut: string;
   if (fond === 'page-figma') {
@@ -315,7 +326,7 @@ function contrasteSurUnFond(constat: Constat, contexte: ContexteDAFaire, fond: s
   const detail: FaitDeCarte[] = usage === 'stroke' || usage === 'anneau' ? [] : [{ libelle: T.mesure, mesure: { ...mesure, modes: mode ?? '', echantillon } }];
   const lignes = lignesDesAutresModes(rapports);
   if (detail.length > 0 && lignes.length > 0) detail.push({ libelle: T.autresModes, lignes });
-  return { phrase: `${base} ${garantie}`, mentions: cites.mentions, lieu: lieuDe(constat, contexte), statut, faits: detail };
+  return { phrase: `${base} ${garantie}`, lieu: lieuDe(constat, contexte), statut, faits: detail };
 }
 
 function contraste(constat: Constat, contexte: ContexteDAFaire): Contenu {
@@ -331,13 +342,12 @@ function contraste(constat: Constat, contexte: ContexteDAFaire): Contenu {
   const fondNomme = texte(faits.fondNomme);
   if (fondNomme !== null && mesure !== null) return contrasteSurUnFond(constat, contexte, fondNomme, usage, mesure);
   const { mode, rapports } = modesDuConstat(faits);
-  const cites = modesCites(faits);
-  const phrase = T.manqueDeContraste(usage, cites.modes);
+  const cites = modesCites(faits, contexte);
+  const phrase = T.manqueDeContraste(usage, cites);
   if (usage === 'stroke' || usage === 'anneau') {
     const calque = texte(faits.calque) ?? 'ring';
     return {
       phrase,
-      mentions: cites.mentions,
       lieu: lieuDe(constat, contexte, { sansLayer: mesure !== null, apres: mesure === null ? [] : [T.auLieuDe(mesure.rapport, mesure.seuil)] }),
       statut: usage === 'anneau' ? T.manqueDeContrasteDeLAnneauStatut(calque) : T.manqueDeContrasteDuStrokeStatut,
     };
@@ -350,7 +360,7 @@ function contraste(constat: Constat, contexte: ContexteDAFaire): Contenu {
   const autres = nombre(faits.autresModes);
   if (mesure !== null && lignes.length > 0) detail.push({ libelle: T.autresModes, lignes });
   else if (mesure !== null && autres !== null && autres > 0) detail.push({ libelle: T.autresModes, texte: T.sousLeSeuil(autres) });
-  return { phrase, mentions: cites.mentions, lieu: lieuDe(constat, contexte), statut: T.manqueDeContrasteStatut, faits: detail };
+  return { phrase, lieu: lieuDe(constat, contexte), statut: T.manqueDeContrasteStatut, faits: detail };
 }
 
 /** Ce que l'accessibilité dit d'autre qu'un rapport : le texte sous 12 px (C49), l'anneau (C51) et la cible (C52). */
@@ -361,7 +371,7 @@ function accessibilite(constat: Constat, contexte: ContexteDAFaire): Contenu | n
     case 'C49':
       if (faits.fontSize === undefined) return null;
       return {
-        phrase: T.texteTropPetit(texte(faits.calque) ?? '', nombre(faits.fontSize) ?? 0, nombre(faits.seuil) ?? 12),
+        phrase: T.texteTropPetit(layerCite(constat, contexte), nombre(faits.fontSize) ?? 0, nombre(faits.seuil) ?? 12),
         lieu: lieuDe(constat, contexte),
         statut: T.recommandation,
       };
@@ -421,7 +431,7 @@ function precise(constat: Constat, contexte: ContexteDAFaire, groupe: readonly C
         : { phrase: T.mauvaiseCouche(token, couche), lieu, statut: T.mauvaiseCoucheStatut(admises) };
     }
     case 'C31':
-      return { phrase: T.variantAbsent(Object.entries(faits).map(([propriete, valeur]) => `${propriete}=${valeur}`).join(', ')), lieu: T.sectionVariants, statut: T.variantAbsentStatut };
+      return { phrase: T.variantAbsent(varianteCitee(contexte, Object.entries(faits).filter(([propriete]) => propriete !== 'mentionDuLayer').map(([propriete, valeur]) => `${propriete}=${valeur}`).join(', '))), lieu: T.sectionVariants, statut: T.variantAbsentStatut };
     case 'C32': {
       const token = sansPrefixe(texte(faits.token) ?? '', contexte.composant);
       const tokens = [...new Set(groupe.map((membre) => sansPrefixe(texte(membre.faits.token) ?? '', contexte.composant)))];
@@ -437,7 +447,7 @@ function precise(constat: Constat, contexte: ContexteDAFaire, groupe: readonly C
         : { phrase: T.tokenInutilise(token), lieu: T.sectionTokens, statut: faits.distant === undefined ? T.tokenInutiliseStatut : T.tokenInutiliseDistantStatut(texte(faits.library)) };
     }
     case 'C33':
-      return { phrase: T.variantSansToken(texte(faits.variant) ?? variantsNommes(noms), texte(faits.famille) ?? ''), lieu: T.sectionTokens, statut: T.variantSansTokenStatut };
+      return { phrase: T.variantSansToken(texte(faits.variant) !== null ? varianteCitee(contexte, texte(faits.variant)!) : (() => { const mention = mentionDesVariants(contexte.composant, contexte.variants, noms); return mention === null ? '' : citer(contexte, mention); })(), texte(faits.famille) ?? ''), lieu: T.sectionTokens, statut: T.variantSansTokenStatut };
     case 'C83': {
       const wrapper = texte(faits.wrapper);
       if (wrapper === null) return null;
@@ -463,7 +473,7 @@ function precise(constat: Constat, contexte: ContexteDAFaire, groupe: readonly C
       return modeleDeLiaisons(constat, contexte);
     case 'C64':
       return {
-        phrase: T.sansTextStyle(calqueDe(constat, contexte) ?? ''),
+        phrase: T.sansTextStyle(layerCite(constat, contexte)),
         lieu: lieuDe(constat, contexte, { apres: texte(faits.styleAttendu) === null ? [] : [T.styleAttendu(texte(faits.styleAttendu) ?? '')] }),
         statut: T.sansTextStyleStatut,
       };
@@ -478,7 +488,7 @@ function precise(constat: Constat, contexte: ContexteDAFaire, groupe: readonly C
     case 'C87': {
       const hote = texte(faits.hote) ?? contexte.composant;
       return {
-        phrase: T.couleurDePiece(texte(faits.piece) ?? '', hote, texte(faits.variante) ?? '', texte(faits.champ) ?? 'fills', texte(faits.calque) ?? '', texte(faits.origine) ?? 'sans-token', texte(faits.token) ?? ''),
+        phrase: T.couleurDePiece(pieceCitee(contexte, texte(faits.piece) ?? ''), hote, varianteCitee(contexte, texte(faits.variante) ?? ''), texte(faits.champ) ?? 'fills', layerCite(constat, contexte), texte(faits.origine) ?? 'sans-token', texte(faits.token) ?? ''),
         lieu: '', statut: T.couleurDePieceStatut(hote),
       };
     }
@@ -486,7 +496,7 @@ function precise(constat: Constat, contexte: ContexteDAFaire, groupe: readonly C
       const hote = texte(faits.hote) ?? contexte.composant;
       const composant = texte(faits.composant) ?? '';
       return {
-        phrase: T.couleurDInstance(texte(faits.piece) ?? '', texte(faits.variante) ?? '', composant, texte(faits.instance) ?? '', texte(faits.champ) ?? 'fills', texte(faits.calque) ?? '', texte(faits.origine) ?? 'en-dur', texte(faits.token) ?? '', hote),
+        phrase: T.couleurDInstance(pieceCitee(contexte, texte(faits.piece) ?? ''), varianteCitee(contexte, texte(faits.variante) ?? ''), composant, layerCite(constat, contexte, texte(faits.instance) ?? '', 'INSTANCE'), texte(faits.champ) ?? 'fills', layerCite(constat, contexte), texte(faits.origine) ?? 'en-dur', texte(faits.token) ?? '', hote),
         lieu: '', statut: T.couleurDInstanceStatut(hote, composant),
       };
     }
@@ -495,7 +505,7 @@ function precise(constat: Constat, contexte: ContexteDAFaire, groupe: readonly C
       // Une carte réunit les variantes où la même icône garde la couleur de son composant : elle en dit le nombre, non le nom de la première.
       const variantes = new Set(groupe.map(({ faits: dUn }) => texte(dUn.variante) ?? '')).size;
       return {
-        phrase: T.couleurDIcone(texte(faits.piece) ?? '', texte(faits.variante) ?? '', texte(faits.instance) ?? '', texte(faits.champ) ?? 'fills', texte(faits.calque) ?? '', texte(faits.token) ?? '', nombre(faits.sousInstance) === 1, variantes)
+        phrase: T.couleurDIcone(pieceCitee(contexte, texte(faits.piece) ?? ''), varianteCitee(contexte, texte(faits.variante) ?? ''), layerCite(constat, contexte, texte(faits.instance) ?? '', 'INSTANCE'), texte(faits.champ) ?? 'fills', layerCite(constat, contexte), texte(faits.token) ?? '', nombre(faits.sousInstance) === 1, variantes)
           + (constat.question?.candidats.length === 0 ? ` ${T.couleurDIconeSansCandidat(hote)}` : ''),
         lieu: '', statut: T.couleurDIconeStatut(hote),
       };
@@ -529,17 +539,17 @@ function composantInterne(constat: Constat, contexte: ContexteDAFaire): string |
   return proprietaire !== null && proprietaire !== contexte.composant ? proprietaire : null;
 }
 
-const dansLInterne = (interne: string | null, phrase: string): string => (interne === null ? phrase : T.dansLeComposantInterne(interne, phrase));
+const dansLInterne = (interne: string | null, phrase: string, contexte: ContexteDAFaire): string => (interne === null ? phrase : T.dansLeComposantInterne(pieceCitee(contexte, interne), phrase));
 
 /** Une carte qui porte une proposition (une correction ou une question) dit ce que le renommage change dans le contrat. */
 const avecLaNote = (constat: Constat, statut: string): string =>
   (constat.corrections !== undefined && constat.corrections.length > 0) || constat.question?.saisie !== undefined ? `${statut}. ${T.noteDeRenommage}` : statut;
 
 /** La phrase qui dit pourquoi des layers ne reçoivent aucune proposition : une règle `@icons` les cite, les règles n'ont pas été lues, ou le composant n'a pas été lu en entier. Vide sinon. */
-function phraseDesReglesDIcones(constat: Constat): string {
+function phraseDesReglesDIcones(constat: Constat, contexte: ContexteDAFaire): string {
   const liste = (fait: string): string[] => (texte(constat.faits[fait]) ?? '').split(', ').filter((nom) => nom !== '');
-  const citees = liste('reglesIcones');
-  const nonLues = liste('reglesIconesNonLues');
+  const citees = liste('reglesIcones').map((nom) => layerCite(constat, contexte, nom));
+  const nonLues = liste('reglesIconesNonLues').map((nom) => layerCite(constat, contexte, nom));
   return [
     ...(citees.length > 0 ? [T.reglesIcones(citees)] : []), ...(nonLues.length > 0 ? [T.reglesIconesNonLues(nonLues)] : []),
     // Le relevé n'a pas lu tout le composant : aucun nom n'est proposé, car il ne s'écrirait que sur les variants lus.
@@ -547,8 +557,8 @@ function phraseDesReglesDIcones(constat: Constat): string {
   ].join(' ');
 }
 
-const avecLesReglesDIcones = (constat: Constat, phrase: string): string => {
-  const regles = phraseDesReglesDIcones(constat);
+const avecLesReglesDIcones = (constat: Constat, phrase: string, contexte: ContexteDAFaire): string => {
+  const regles = phraseDesReglesDIcones(constat, contexte);
   return regles === '' ? phrase : `${phrase} ${regles}`;
 };
 
@@ -556,9 +566,9 @@ const avecLesReglesDIcones = (constat: Constat, phrase: string): string => {
 function nomParDefaut(constat: Constat, contexte: ContexteDAFaire): Contenu | null {
   const noms = lignesDeNom(constat, 'calques', 'calque', 'type').map(({ nom }) => nom);
   if (noms.length === 0) return null;
-  const phrase = dansLInterne(composantInterne(constat, contexte), T.nomParDefaut(noms));
+  const phrase = dansLInterne(composantInterne(constat, contexte), T.nomParDefaut(noms.map((nom) => layerCite(constat, contexte, nom))), contexte);
   return {
-    phrase: avecLesReglesDIcones(constat, phrase),
+    phrase: avecLesReglesDIcones(constat, phrase, contexte),
     lieu: lieuDe(constat, contexte, { sansLayer: true }),
     statut: avecLaNote(constat, T.nomParDefautStatut(noms.length)),
   };
@@ -566,30 +576,30 @@ function nomParDefaut(constat: Constat, contexte: ContexteDAFaire): Contenu | nu
 
 /** C90 : des textes prennent le nom de leur contenu ; la propriété s'écrit sans son suffixe `#…`. */
 function texteQuiSuitSonContenu(constat: Constat, contexte: ContexteDAFaire): Contenu | null {
-  const textes = lignesDeNom(constat, 'textes', 'texte', 'reference').map(({ nom, suffixe }) => ({ nom, propriete: suffixe.replace(/#[^#]*$/, '') }));
+  const textes = lignesDeNom(constat, 'textes', 'texte', 'reference').map(({ nom, suffixe }) => ({ nom: layerCite(constat, contexte, nom, 'TEXT'), propriete: suffixe.replace(/#[^#]*$/, '') }));
   if (textes.length === 0) return null;
   return {
-    phrase: avecLesReglesDIcones(constat, dansLInterne(composantInterne(constat, contexte), T.texteQuiSuitSonContenu(textes))),
+    phrase: avecLesReglesDIcones(constat, dansLInterne(composantInterne(constat, contexte), T.texteQuiSuitSonContenu(textes), contexte), contexte),
     lieu: lieuDe(constat, contexte, { sansLayer: true }),
     statut: avecLaNote(constat, T.texteQuiSuitSonContenuStatut(textes.length)),
   };
 }
 
 /** Le nombre de variants qu'une liste « a, b, c » de noms de variants porte ; les noms contiennent eux-mêmes des virgules, d'où la recherche par nom connu. `null` quand un nom reste. */
-function compterLesVariants(liste: string, connus: readonly string[]): number | null {
+function variantesDeLaListe(liste: string, connus: readonly string[]): string[] | null {
   let reste = `, ${liste}`;
-  let compte = 0;
+  const trouvees: string[] = [];
   for (const nom of [...connus].sort((a, b) => b.length - a.length)) {
     const jeton = `, ${nom}`;
     for (let debut = reste.indexOf(jeton); debut >= 0; debut = reste.indexOf(jeton, debut + 1)) {
       const fin = debut + jeton.length;
       if (fin !== reste.length && reste[fin] !== ',') continue;
       reste = `${reste.slice(0, debut)}${reste.slice(fin)}`;
-      compte += 1;
+      trouvees.push(nom);
       break;
     }
   }
-  return reste === '' && compte > 0 ? compte : null;
+  return reste === '' && trouvees.length > 0 ? trouvees : null;
 }
 
 /** C91 : une phrase par propriété qui pilote, sous des noms différents, le même layer dans plusieurs variants. */
@@ -599,13 +609,16 @@ function layerSousPlusieursNoms(constat: Constat, contexte: ContexteDAFaire): Co
     const propriete = (texte(constat.faits[`reference${rang + 1}`]) ?? '').replace(/#[^#]*$/, '');
     const noms = Array.from({ length: nombre(constat.faits[`noms${rang + 1}`]) ?? 0 }, (_, j) => {
       const nom = texte(constat.faits[`nom${rang + 1}-${j + 1}`]);
-      return nom === null ? [] : [{ nom, variants: compterLesVariants(texte(constat.faits[`variants${rang + 1}-${j + 1}`]) ?? '', connus) }];
+      if (nom === null) return [];
+      const variantes = variantesDeLaListe(texte(constat.faits[`variants${rang + 1}-${j + 1}`]) ?? '', connus);
+      const mention = variantes === null ? null : mentionDesVariants(contexte.composant, contexte.variants, variantes);
+      return [{ nom: layerCite(constat, contexte, nom), variants: mention === null ? null : citer(contexte, mention) }];
     }).flat();
     return propriete === '' || noms.length === 0 ? [] : [T.layerSousPlusieursNoms(propriete, noms)];
   }).flat();
   if (phrases.length === 0) return null;
   return {
-    phrase: avecLesReglesDIcones(constat, dansLInterne(composantInterne(constat, contexte), phrases.join(' '))),
+    phrase: avecLesReglesDIcones(constat, dansLInterne(composantInterne(constat, contexte), phrases.join(' '), contexte), contexte),
     lieu: lieuDe(constat, contexte, { sansLayer: true }),
     statut: avecLaNote(constat, T.layerSousPlusieursNomsStatut),
   };
@@ -628,7 +641,7 @@ function lignesDuKit(valeur: string | number | undefined, composant: string): Li
 
 /**
  * C81 : un variant lie déjà des layers que d'autres variants gardent en dur. `faits.modele` est l'identifiant de ce variant ; la ligne
- * de lieu le montre en puces. La liste vient de `faits.lignes`. Un relevé ancien n'en porte pas : la liste se tire alors des liaisons
+ * de lieu porte sa mention. La liste vient de `faits.lignes`. Un relevé ancien n'en porte pas : la liste se tire alors des liaisons
  * du variant que la vue lit, et reste vide si le modèle n'est pas celui-là.
  */
 function modeleDeLiaisons(constat: Constat, contexte: ContexteDAFaire): Contenu {
@@ -637,15 +650,16 @@ function modeleDeLiaisons(constat: Constat, contexte: ContexteDAFaire): Contenu 
   const layers = nombre(faits.layers) ?? constat.layers.length;
   const variant = texte(faits.modele) ?? constat.variants[0] ?? '';
   const nom = contexte.variants.find((candidat) => candidat.id === variant)?.nom ?? variant;
-  const paires = pairesDuNom(nom);
+  const modeleCite = mentionDUneVariante(contexte.composant, contexte.variants, nom);
+  const variantesCitees = constat.variants.length === 0 || (nombre(faits.variants) !== null && nombre(faits.variants) !== constat.variants.length) ? null : mentionDesVariants(contexte.composant, contexte.variants, nomsDesVariants(constat, contexte));
   const liaisons = contexte.liaisons ?? [];
   const duKit = lignesDuKit(faits.lignes, contexte.composant);
   const duVariantLu = constat.layers.flatMap((layer) => liaisons
     .filter((liaison) => liaison.sorte === sorte && liaison.layer === layer)
     .map((liaison) => ({ layer: contexte.layers.get(layer) ?? layer, champ: T.proprieteDeFigma(liaison.champ), token: sansPrefixe(liaison.token, contexte.composant) })));
   return {
-    phrase: T.modeleEnDur(layers, sorte, nombre(faits.variants) ?? 0),
-    lieu: [T.modeleLie(layers), paires.length > 0 ? { puces: paires } : `\`${nom}\``],
+    phrase: T.modeleEnDur(layers, sorte, variantesCitees === null ? nombre(faits.variants) ?? 0 : citer(contexte, variantesCitees)),
+    lieu: [T.modeleLie(layers), ...(modeleCite === null ? [] : [{ mention: modeleCite }])],
     statut: null,
     modele: { variant, lignes: duKit.length > 0 ? duKit : duVariantLu },
   };
@@ -688,7 +702,7 @@ function liaisonOuNom(constat: Constat, contexte: ContexteDAFaire): Contenu | nu
   const nombreDeTokens = nombre(faits.tokens) ?? 1;
   switch (constat.code) {
     case 'C7':
-      return { phrase: T.valeurSansToken(`${texte(faits.axe) ?? ''}=${texte(faits.valeur) ?? ''}`), lieu: T.sectionTokens, statut: T.valeurSansTokenStatut };
+      return { phrase: T.valeurSansToken(varianteCitee(contexte, `${texte(faits.axe) ?? ''}=${texte(faits.valeur) ?? ''}`)), lieu: T.sectionTokens, statut: T.valeurSansTokenStatut };
     case 'C8':
     case 'C10':
       // Le côté variant : le kit nomme la valeur du jeu (`faits.valeur`) et son écriture UCM, sans token ni segment.
@@ -709,7 +723,7 @@ function liaisonOuNom(constat: Constat, contexte: ContexteDAFaire): Contenu | nu
     case 'C22': {
       const axe = texte(faits.axe) ?? '';
       return {
-        phrase: T.autreValeur(champPeint(faits), token(faits.token), `${axe}=${texte(faits.segment) ?? ''}`, `${axe}=${texte(faits.valeur) ?? ''}`),
+        phrase: T.autreValeur(champPeint(faits), token(faits.token), varianteCitee(contexte, `${axe}=${texte(faits.segment) ?? ''}`), varianteCitee(contexte, `${axe}=${texte(faits.valeur) ?? ''}`)),
         lieu: surLeLayer, statut: T.autreValeurStatut,
       };
     }
@@ -717,13 +731,13 @@ function liaisonOuNom(constat: Constat, contexte: ContexteDAFaire): Contenu | nu
     case 'C24': {
       // Deux layers du même nom sous un même parent : le kit ne sait pas lequel lier (E5.4).
       if (faits.modele !== undefined && nombre(faits.homonymes) !== null) {
-        return { phrase: TC.homonymes(texte(faits.calque) ?? '', texte(faits.parent)), lieu: lieuDe(constat, contexte, { sansLayer: true }), statut: TC.homonymesStatut };
+        return { phrase: TC.homonymes(layerCite(constat, contexte), texte(faits.parent) === null ? null : layerCite(constat, contexte, texte(faits.parent)!)), lieu: lieuDe(constat, contexte, { sansLayer: true }), statut: TC.homonymesStatut };
       }
-      if (faits.modele !== undefined) return { phrase: T.sansModele(texte(faits.modele) ?? ''), lieu: surLeLayer, statut: T.sansModeleStatut };
+      if (faits.modele !== undefined) return { phrase: T.sansModele(varianteCitee(contexte, texte(faits.modele) ?? '')), lieu: surLeLayer, statut: T.sansModeleStatut };
       const attendu = texte(faits.attendu) ?? '';
       // Le nom du layer annonce un autre rôle (`Divider`, `Ring`) : seul un renommage dans Figma peut changer la réponse (E5.3).
       if (attendu === 'divider' || attendu === 'ring') {
-        return { phrase: TC.nomDeLayerDUnRole(calqueDe(constat, contexte) ?? '', attendu), lieu: sansLayer, statut: TC.nomDeLayerDUnRoleStatut(attendu) };
+        return { phrase: TC.nomDeLayerDUnRole(layerCite(constat, contexte), attendu), lieu: sansLayer, statut: TC.nomDeLayerDUnRoleStatut(attendu) };
       }
       // Les constats d'une carte de groupe (D6) ne partagent pas leur token : la phrase dit le rôle seul.
       if (nombre(faits.tokensDuGroupe) !== null) {
@@ -738,12 +752,12 @@ function liaisonOuNom(constat: Constat, contexte: ContexteDAFaire): Contenu | nu
     case 'C21':
       return { phrase: T.horsDeLaMajorite(token(faits.nom), nombre(faits.autres) ?? 0, token(faits.exemple)), lieu: surLeLayer, statut: T.horsDeLaMajoriteStatut };
     case 'C25':
-      return { phrase: T.peintureSansToken(champPeint(faits), calqueDe(constat, contexte) ?? ''), lieu: sansLayer, statut: T.peintureSansTokenStatut };
+      return { phrase: T.peintureSansToken(champPeint(faits), layerCite(constat, contexte)), lieu: sansLayer, statut: T.peintureSansTokenStatut };
     case 'C29': {
       const illisible = faits.recherche === 'incomplete';
       const phrase = illisible ? T.tailleSansVariableIllisible : T.tailleSansVariable;
       return {
-        phrase: phrase(T.proprieteDeFigma(texte(faits.champ) ?? ''), calqueDe(constat, contexte) ?? '', nombre(faits.valeur) ?? 0),
+        phrase: phrase(T.proprieteDeFigma(texte(faits.champ) ?? ''), layerCite(constat, contexte), nombre(faits.valeur) ?? 0),
         lieu: sansLayer, statut: illisible ? T.tailleSansVariableIllisibleStatut : T.tailleSansVariableStatut,
       };
     }
@@ -752,9 +766,8 @@ function liaisonOuNom(constat: Constat, contexte: ContexteDAFaire): Contenu | nu
       const famille = texte(faits.familleDuGroupe);
       const lies = (texte(faits.champsDuGroupe) ?? '').split(',').filter(Boolean);
       const propriete = famille !== null ? (famille === 'epaisseur' ? 'stroke weight' : 'radius') : T.proprieteDeFigma(champ);
-      // Le layer se cite par la mention que le sandbox a calculée ; sans elle, par son nom.
-      const mentionDuLayer = lireLaMentionDuLayer(faits);
-      const layer = mentionDuLayer === null ? calqueDe(constat, contexte) ?? '' : citationDeMention(0);
+      // Sans mention du sandbox, le kit cite le nom connu.
+      const layer = layerCite(constat, contexte);
       const phrase = famille !== null && lies.length > 0
         ? T.liaisonHorsDuComposantChamps(propriete, lies, layer, texte(faits.token) ?? '', texte(faits.couche) ?? '', contexte.composant)
         : famille !== null
@@ -762,7 +775,7 @@ function liaisonOuNom(constat: Constat, contexte: ContexteDAFaire): Contenu | nu
           : T.liaisonHorsDuComposant(propriete, layer, texte(faits.token) ?? '', texte(faits.couche) ?? '', contexte.composant);
       // Une taille que la préparation sait créer : le token manque au composant. Une couleur, ou une taille sans propriété de token, se lie à la main.
       const statut = proprietesDeComposantDuChamp(champ).length > 0 ? T.liaisonHorsDuComposantSansTokenStatut(contexte.composant, propriete) : T.liaisonHorsDuComposantStatut;
-      return { phrase, mentions: mentionDuLayer === null ? [] : [mentionDuLayer], lieu: sansLayer, statut };
+      return { phrase, lieu: sansLayer, statut };
     }
     case 'C86': {
       const ancienne = token(faits.ancienne);
@@ -791,14 +804,14 @@ function liaisonOuNom(constat: Constat, contexte: ContexteDAFaire): Contenu | nu
       }
       return { phrase: T.proprieteSansRegle(texte(faits.propriete) ?? ''), lieu: TEXTES.variants.tous, statut: T.proprieteSansRegleStatut };
     case 'C59':
-      return { phrase: T.texteSansSurface(calqueDe(constat, contexte) ?? '', token(faits.variable)), lieu: sansLayer, statut: T.texteSansSurfaceStatut };
+      return { phrase: T.texteSansSurface(layerCite(constat, contexte), token(faits.variable)), lieu: sansLayer, statut: T.texteSansSurfaceStatut };
     case 'C60':
-      return { phrase: T.aliasDUnAutreMode(texte(faits.variable) ?? '', texte(faits.mode) ?? '', texte(faits.cible) ?? ''), lieu: T.sectionTokens, statut: T.aliasDUnAutreModeStatut };
+      return { phrase: T.aliasDUnAutreMode(texte(faits.variable) ?? '', modeCite(contexte, texte(faits.mode) ?? ''), texte(faits.cible) ?? ''), lieu: T.sectionTokens, statut: T.aliasDUnAutreModeStatut };
     case 'C63':
       return structure(constat, contexte);
     case 'C65': {
       const propriete = T.proprieteDeFigma(texte(faits.champ) ?? '');
-      const layer = calqueDe(constat, contexte) ?? '';
+      const layer = layerCite(constat, contexte);
       return faits.motif === 'mauvaise-collection'
         ? { phrase: T.typoHorsCollection(layer, propriete, texte(faits.collection) ?? ''), lieu: sansLayer, statut: T.typoHorsCollectionStatut }
         : { phrase: T.typoSansLiaison(layer, propriete), lieu: sansLayer, statut: T.typoSansLiaisonStatut };
@@ -814,7 +827,7 @@ function liaisonOuNom(constat: Constat, contexte: ContexteDAFaire): Contenu | nu
 function structure(constat: Constat, contexte: ContexteDAFaire): Contenu | null {
   const { faits } = constat;
   const variable = texte(faits.variable) ?? '';
-  const mode = texte(faits.mode) ?? '';
+  const mode = modeCite(contexte, texte(faits.mode) ?? '');
   switch (faits.genre) {
     case 'alias-supprime':
       return { phrase: T.aliasSupprime(variable), lieu: T.sectionTokens, statut: TEXTES.autreCible };
@@ -883,25 +896,29 @@ export function carteDAFaire(constat: Constat, contexte: ContexteDAFaire, groupe
   const section = SECTION_DE_LA_FAMILLE[constat.famille];
   const vu = constatDuGroupe(groupe);
   const aSelectionner = [...new Set(groupe.flatMap(layersASelectionner))];
+  const mentions: Mention[] = [];
+  contexte = { ...contexte, citer: (mention) => { mentions.push(mention); return citationDeMention(mentions.length - 1); } };
   const exacte = precise(vu, contexte, groupe);
   // Un layer masqué le dit avant le reste (Q-F3-1) : le designer ne cherche pas un layer qu'il ne voit pas.
-  const masque = TC.masquage(calqueDe(vu, contexte) ?? '', texte(vu.faits.masque), texte(vu.faits.ancetre));
+  const masque = TC.masquage(layerCite(vu, contexte), texte(vu.faits.masque), texte(vu.faits.ancetre) === null ? null : layerCite(vu, contexte, texte(vu.faits.ancetre)!));
   if (exacte) {
-    const { mentions = [], ...contenu } = exacte;
+    const contenu = exacte;
     const phrase = masque === '' ? exacte.phrase : `${masque} ${exacte.phrase}`;
     return {
       constat, groupe, aSelectionner, section, faits: [], ...contenu, phrase: phraseAplatie(phrase, mentions),
       ...(mentions.length > 0 ? { morceaux: morceauxAvecMentions(phrase, mentions) } : {}),
+      ...(exacte.statut === null ? {} : { statut: phraseAplatie(exacte.statut, mentions), morceauxDuStatut: morceauxAvecMentions(exacte.statut, mentions) }),
       lieu: typeof exacte.lieu === 'string' ? (exacte.lieu === '' ? [] : [exacte.lieu]) : exacte.lieu,
     };
   }
   const { faits } = vu;
   // Un constat ignoré qui porte une question (C12, C13) n'a pas de phrase propre : il garde le titre de sa question.
+  const question = carteDeQuestion(vu, contexte);
   const phrase = texte(faits.titre) ?? texte(faits.message) ?? carteDeQuestion(vu, contexte)?.titreEnTexte ?? T.sansPhrase(vu.code);
   const elements = texte(faits.elements);
   const noms = nomsDesVariants(vu, contexte);
   const nomme = noms.length > 0 && noms.every((nom) => phrase.includes(nom));
-  return { constat, groupe, aSelectionner, section, phrase, lieu: lieuDe(vu, contexte, { variantsDansLaPhrase: nomme, apres: elements === null ? [] : [elements] }), statut: texte(faits.action), faits: [] };
+  return { constat, groupe, aSelectionner, section, phrase, ...(texte(faits.titre) === null && texte(faits.message) === null && question ? { morceaux: question.titre.map((m) => typeof m === 'string' || 'mention' in m ? m : 'chemin' in m ? { chemin: m.chemin } : { code: 'retire' in m ? m.retire : m.retenu }) } : {}), lieu: lieuDe(vu, contexte, { variantsDansLaPhrase: nomme, apres: elements === null ? [] : [elements] }), statut: texte(faits.action), faits: [] };
 }
 
 /**

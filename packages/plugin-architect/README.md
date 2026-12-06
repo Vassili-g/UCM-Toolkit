@@ -92,8 +92,9 @@ couleur, forme, espacement, taille, texte.
 - **Variants.** Après une analyse, un jeu de variants montre sous l'aperçu une
   ligne par propriété : une puce pour la valeur affichée et pour chaque valeur
   qui porte un constat, « +N » pour les autres. Une puce relit le variant qui
-  garde le plus de valeurs affichées. Partout, un variant s'écrit en puces de
-  valeur ; la paire exacte de Figma s'affiche au survol.
+  garde le plus de valeurs affichées. Les cartes citent une variante par une
+  mention du kit. Plusieurs variantes montrent leurs valeurs communes puis
+  leur nombre. Un clic déplie leur liste. La paire exacte de Figma s'affiche au survol.
 - **Barre.** Elle n'a ni logo ni nom. Analyser est grisé tant que Figma ne
   sélectionne aucun composant, et sa bulle le dit. Configuration s'ouvre dans
   le mode actif : à la place de la vue, ou du panneau quand il est ouvert. Le

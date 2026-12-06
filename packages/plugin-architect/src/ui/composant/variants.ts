@@ -1,6 +1,5 @@
 /**
- * La section Variants de la vue Composant, sous l'aperçu, et la puce de valeur
- * que tous les écrans emploient pour montrer un variant. La section a une ligne
+ * La section Variants de la vue Composant, sous l'aperçu. La section a une ligne
  * par property de Figma ; une puce par valeur qui porte un constat, plus la
  * valeur choisie ; les autres valeurs se replient sous « +N ». Une puce choisit
  * le variant affiché.
@@ -9,10 +8,6 @@
  * (`Severity=info, Variant=standard`), dans l'ordre où le jeu les range. Le
  * nombre d'une puce compte les constats dont un variant porte la valeur, et son
  * type est celui du plus grave.
- *
- * Ailleurs qu'en section, un variant se montre par ses valeurs seules, la paire
- * exacte de Figma en `title`. La property reste dans la puce quand une autre
- * property du jeu porte la même valeur : `Default` de `State` et de `Size`.
  */
 import { creerIcone, poserTon } from 'ucm-plugin-socle/src/ui/Alerte';
 import type { Mention, TypeDAlerte } from '@ucm-kit/core/referentiel';
@@ -103,61 +98,6 @@ export type MorceauDeLieu = string | { readonly puces: readonly PaireDeVariant[]
 
 /** La paire écrite comme Figma la nomme, pour la chercher dans Figma. */
 export const paireDeFigma = (propriete: string, valeur: string): string => `${propriete}=${valeur}`;
-
-const partagees = new WeakMap<readonly VariantDuJeu[], ReadonlySet<string>>();
-
-/** Les valeurs que portent au moins deux properties du jeu : seule la valeur ne dirait plus de quelle property il s'agit. */
-function valeursPartagees(jeu: readonly VariantDuJeu[]): ReadonlySet<string> {
-  const connues = partagees.get(jeu);
-  if (connues) return connues;
-  const proprietesParValeur = new Map<string, Set<string>>();
-  for (const variant of jeu) {
-    for (const [propriete, valeur] of pairesDuNom(variant.nom)) proprietesParValeur.set(valeur, (proprietesParValeur.get(valeur) ?? new Set()).add(propriete));
-  }
-  const resultat = new Set([...proprietesParValeur].filter(([, proprietes]) => proprietes.size > 1).map(([valeur]) => valeur));
-  partagees.set(jeu, resultat);
-  return resultat;
-}
-
-/**
- * La puce d'une paire hors de la section : la valeur seule, la paire exacte de Figma en `title`. La property s'y ajoute, en gris, quand
- * une autre property du jeu porte la même valeur. C'est la seule façon dont un écran montre une paire de variant.
- */
-export function creerPuceDeValeur(propriete: string, valeur: string, jeu: readonly VariantDuJeu[]): HTMLElement {
-  const puce = document.createElement('span');
-  puce.className = 'puce-valeur';
-  puce.title = paireDeFigma(propriete, valeur);
-  if (valeursPartagees(jeu).has(valeur)) {
-    const nom = document.createElement('span');
-    nom.className = 'puce-propriete';
-    nom.textContent = `${propriete}=`;
-    puce.append(nom);
-  }
-  puce.append(valeur);
-  return puce;
-}
-
-/** Les puces de ces paires, côte à côte. */
-export function creerPuces(paires: readonly PaireDeVariant[], jeu: readonly VariantDuJeu[]): HTMLElement {
-  const groupe = document.createElement('span');
-  groupe.className = 'puces';
-  groupe.append(...paires.map(([propriete, valeur]) => creerPuceDeValeur(propriete, valeur, jeu)));
-  return groupe;
-}
-
-/** Les paires que tous ces variants partagent, dans l'ordre du premier. */
-export function pairesCommunes(noms: readonly string[]): PaireDeVariant[] {
-  const listes = noms.map((nom) => pairesDuNom(nom));
-  if (listes.length === 0) return [];
-  return listes[0].filter(([propriete, valeur]) => listes.every((liste) => liste.some(([autre, contenu]) => autre === propriete && contenu === valeur)));
-}
-
-/** Le lieu de ces variants : leur nombre, puis les puces des seules paires qu'ils partagent ; « Tous les variants » quand le constat n'en nomme aucun. */
-export function lieuDesVariants(noms: readonly string[]): MorceauDeLieu[] {
-  if (noms.length === 0) return [T.tous];
-  const communes = pairesCommunes(noms);
-  return communes.length === 0 ? [T.nombre(noms.length)] : [T.nombre(noms.length), { puces: communes }];
-}
 
 export interface OptionsDeLaSection {
   readonly variants: readonly VariantDuJeu[];

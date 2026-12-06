@@ -158,12 +158,12 @@ export function monterPreparation(etat: Etat): Preparation {
     const section = document.createElement('section'); section.className = 'prep-section fiche-bloc';
     const tete = document.createElement('div'); tete.className = 'fiche-bloc-tete';
     const h = document.createElement('h3');
-    const variante = /^([^\s=:]+=\S+)(.*)$/.exec(titreSection);
-    if (variante) {
-      const terme = document.createElement('span'); terme.className = 'prep-variant'; terme.textContent = variante[1];
-      h.append(terme, document.createTextNode(variante[2]));
-    } else h.textContent = titreSection;
-    tete.append(h); section.append(tete);
+    const listes: HTMLElement[] = [];
+    poserLeTexteEnrichi(h, titreSection, {
+      composant: etat.composant.lecture?.sujet.nom ?? '',
+      variants: etat.analyse?.variants ?? [], listes,
+    });
+    tete.append(h); section.append(tete, ...listes);
     if (note) { const aide = document.createElement('p'); aide.className = 'meta'; aide.textContent = note; section.append(aide); }
     return section;
   };

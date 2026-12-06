@@ -13,13 +13,14 @@
 import { createButton } from 'ucm-plugin-socle/src/ui/Button';
 import { creerAlerte } from 'ucm-plugin-socle/src/ui/Alerte';
 import { creerResultat } from 'ucm-plugin-socle/src/ui/Changement';
-import { creerCheminEnPhrase, creerVariantEnPhrase } from 'ucm-plugin-socle/src/ui/Chemin';
+import { creerCheminEnPhrase } from 'ucm-plugin-socle/src/ui/Chemin';
 
 import type { Constat } from '../../messages/commun';
 import { analyseApplicable, type AnalyseRecue } from '../composant/analyse';
-import { layersASelectionner } from '../ignores/modele';
+import { morceauxAvecMentions, layersASelectionner, type MorceauDeTexte } from '../ignores/modele';
 import { poserLeLieuEnrichi, poserLeTexteEnrichi } from '../ignores/texte';
 import { creerBoutonSelectionner } from '../structure/carte';
+import { mentionDesVariants, poserUneMention } from '../mentions';
 import { TEXTES } from '../textes';
 import { reponsesDuGroupe, type CarteDeQuestion, type GroupeDeQuestions, type MorceauDEffet, type MorceauDeTitre, type ReponseProposee } from './modele';
 import { glypheDe } from 'ucm-plugin-socle/src/ui/Signe';
@@ -58,24 +59,20 @@ function motCite(texte: string, classe: 'mot-retire' | 'mot-retenu'): HTMLElemen
   return code;
 }
 
-function poserLeTitre(parent: HTMLElement, titre: readonly MorceauDeTitre[]): void {
+function poserLeTitre(parent: HTMLElement, titre: readonly MorceauDeTitre[], listes: HTMLElement[]): void {
   for (const morceau of titre) {
     if (typeof morceau === 'string') parent.append(morceau);
-    else if ('olive' in morceau) {
-      const layer = document.createElement('span');
-      layer.className = 'ch ch-variable-vu';
-      layer.textContent = morceau.olive;
-      parent.append(layer);
-    } else if ('variant' in morceau) parent.append(creerVariantEnPhrase(morceau.variant));
+    else if ('mention' in morceau) poserUneMention(parent, morceau.mention, listes);
     else if ('chemin' in morceau) parent.append(creerCheminEnPhrase(morceau.chemin, { vus: morceau.vus }));
     else if ('retire' in morceau) parent.append(motCite(morceau.retire, 'mot-retire'));
     else parent.append(motCite(morceau.retenu, 'mot-retenu'));
   }
 }
 
-function poserLEffet(ligne: HTMLElement, morceaux: readonly MorceauDEffet[]): void {
+function poserLEffet(ligne: HTMLElement, morceaux: readonly MorceauDEffet[], listes: HTMLElement[]): void {
   for (const morceau of morceaux) {
     if (typeof morceau === 'string') ligne.append(morceau);
+    else if ('mention' in morceau) poserUneMention(ligne, morceau.mention, listes);
     else {
       const segment = document.createElement('span');
       if ('ancien' in morceau) {
@@ -154,13 +151,14 @@ export function monterLesQuestions(options: OptionsDesQuestions): Questions {
 
   function creerLaCarte(groupe: GroupeDeQuestions, inactif: boolean): HTMLElement {
     const { carte } = groupe;
+    const listes: HTMLElement[] = [];
     const element = document.createElement('div');
     element.className = 'carte question question-proposition';
     const entete = document.createElement('div');
     entete.className = 'question-entete';
     const titre = document.createElement('span');
     titre.className = 'question-titre';
-    poserLeTitre(titre, carte.titre);
+    poserLeTitre(titre, carte.titre, listes);
     entete.append(titre);
     if (carte.origine !== null) {
       const origine = document.createElement('span');
@@ -170,22 +168,22 @@ export function monterLesQuestions(options: OptionsDesQuestions): Questions {
     }
     const meta = document.createElement('span');
     meta.className = 'meta';
-    poserLeLieuEnrichi(meta, carte.lieu, analyse?.variants ?? []);
+    poserLeLieuEnrichi(meta, carte.lieu, analyse?.variants ?? [], listes);
     if (carte.lieu.length > 0 && carte.meta !== '') meta.append(', ');
-    poserLeTexteEnrichi(meta, carte.meta);
+    poserLeTexteEnrichi(meta, carte.morceauxDeMeta ?? carte.meta, { composant: carte.composant, variants: analyse?.variants, listes });
     if (carte.indice !== null) meta.append(` ${carte.indice}`);
     const effet = document.createElement('div');
     effet.className = 'renommage';
     const ancien = document.createElement('span');
     ancien.className = 'ancien';
-    poserLEffet(ancien, carte.ancien);
+    poserLEffet(ancien, carte.ancien, listes);
     const fleche = document.createElement('span');
     fleche.className = 'fleche';
     fleche.setAttribute('aria-hidden', 'true');
     fleche.textContent = glypheDe('avant-apres');
     const nouveau = document.createElement('span');
     nouveau.className = 'nouveau';
-    poserLEffet(nouveau, carte.nouveau);
+    poserLEffet(nouveau, carte.nouveau, listes);
     effet.append(document.createElement('span'), ancien, fleche, nouveau);
 
     const gauche = document.createElement('span');
@@ -225,24 +223,27 @@ export function monterLesQuestions(options: OptionsDesQuestions): Questions {
     if (groupe.cartes.length > 1) {
       const nombreDeVariants = document.createElement('span');
       nombreDeVariants.className = 'meta question-groupe';
-      nombreDeVariants.textContent = T.repondrePourLes(groupe.cartes.length);
+      const noms = [...new Set(groupe.cartes.flatMap((membre) => membre.constat.variants))].map((id) => analyse?.variants.find((v) => v.id === id)?.nom ?? id);
+      const mention = mentionDesVariants(carte.composant ?? '', analyse?.variants ?? [], noms);
+      if (mention === null) nombreDeVariants.textContent = T.repondrePourLes(groupe.cartes.length);
+      else { nombreDeVariants.append(T.repondrePour); poserUneMention(nombreDeVariants, mention, listes); }
       element.append(nombreDeVariants);
     }
     if (carte.ancien.length > 0 || carte.nouveau.length > 0) element.append(effet);
     const refus = analyse?.refus?.[carte.id];
     if (carte.saisie !== undefined && refus !== undefined) element.append(creerAlerte('corriger', { texte: T.refusDeNom[refus] }));
-    element.append(pied);
+    element.append(...listes, pied);
     return element;
   }
 
   /** La ligne verte d'une réponse, puis son geste : annuler. */
-  function creerLaReponse(groupe: GroupeDeQuestions, texte: string, inactif: boolean): HTMLElement[] {
+  function creerLaReponse(groupe: GroupeDeQuestions, texte: string | readonly MorceauDeTexte[], inactif: boolean): HTMLElement[] {
     const { carte } = groupe;
     const actions = document.createElement('div');
     actions.className = 'constat-actions';
     actions.append(boutonTexte(T.annulerLaReponse, T.annulerLaReponseDe(carte.titreEnTexte), () => { for (const membre of groupe.cartes) options.annuler(membre.id); }, inactif));
     const phrase = document.createDocumentFragment();
-    poserLeTexteEnrichi(phrase, texte);
+    poserLeTexteEnrichi(phrase, typeof texte === 'string' ? morceauxAvecMentions(texte, carte.mentions ?? []) : texte, { composant: carte.composant, variants: analyse?.variants });
     return [creerResultat(phrase, T.appliquerAvecLesCorrections), actions];
   }
 
@@ -263,7 +264,7 @@ export function monterLesQuestions(options: OptionsDesQuestions): Questions {
       const reportee = ({ carte }: GroupeDeQuestions): boolean => repondues[carte.id] === undefined && plusTard.has(carte.id);
       return [...groupes.filter((candidat) => !reportee(candidat)), ...groupes.filter(reportee)].flatMap((groupe) => {
         const reponse = repondues[groupe.carte.id];
-        return reponse !== undefined ? creerLaReponse(groupe, groupe.carte.reponseEnTexte(reponse), perimee) : [creerLaCarte(groupe, perimee)];
+        return reponse !== undefined ? creerLaReponse(groupe, groupe.carte.reponseEnMorceaux?.(reponse) ?? groupe.carte.reponseEnTexte(reponse), perimee) : [creerLaCarte(groupe, perimee)];
       });
     },
   };

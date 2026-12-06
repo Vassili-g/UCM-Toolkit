@@ -202,20 +202,21 @@ export interface OptionsDeLaLigneDInformation {
 }
 
 /** Une ligne d'information : la phrase, la ligne de lieu à droite, Sélectionner dessous quand elle vise des layers. Ni liseré, ni sévérité, ni chevron. */
-export function creerLigneDInformation({ constat, phrase, lieu }: LigneDInformation, { variants, selectionnes, inactif, selectionner }: OptionsDeLaLigneDInformation): HTMLElement {
+export function creerLigneDInformation({ constat, phrase, morceaux, composant, lieu }: LigneDInformation, { variants, selectionnes, inactif, selectionner }: OptionsDeLaLigneDInformation): HTMLElement {
   const ligne = document.createElement('div');
   ligne.className = 'info-ligne';
   const texte = document.createElement('span');
   texte.className = 'info-texte';
-  poserLeTexteEnrichi(texte, phrase);
+  const listes: HTMLElement[] = [];
+  poserLeTexteEnrichi(texte, morceaux ?? phrase, { composant, variants, listes });
   ligne.append(texte);
   if (lieu.length > 0) {
     const endroit = document.createElement('span');
     endroit.className = 'info-lieu';
-    const listes: HTMLElement[] = [];
     poserLeLieuEnrichi(endroit, lieu, variants, listes);
-    ligne.append(endroit, ...listes);
+    ligne.append(endroit);
   }
+  ligne.append(...listes);
   const actions = creerLigneDActions([creerBoutonSelectionner({ layers: constat.layers, selectionnes, phrase: phrase.replace(/`/g, ''), inactif, selectionner })]);
   if (actions) {
     actions.classList.add('info-actions');

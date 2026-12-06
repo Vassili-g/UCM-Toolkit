@@ -43,5 +43,5 @@ test('les C93 ignorés font une seule carte dans la liste des ignorés, comme da
 test('une seule liaison sans effet nomme son layer et sa variable', () => {
   const [seul] = constats;
   const [carte] = cartesDAFaire([{ ...seul, faits: { ...seul.faits, calque: 'Frame' } }], contexte);
-  assert.match(carte.phrase, /^Le radius du layer « Frame » est lié à `Radius\/md`/);
+  assert.match(carte.phrase, /^Le radius du layer Frame est lié à `Radius\/md`/);
 });

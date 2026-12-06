@@ -5,7 +5,7 @@ import test from 'node:test';
 import { TYPES_D_ALERTE } from '@ucm-kit/core/referentiel';
 import { creerAlerte, creerGravite, creerIcone, creerLienExterne, creerPastilleDeCompte, libelleDuType, marquerDuTon } from '../src/ui/Alerte';
 import { creerColonnes, creerLigneDeDiff, creerResultat, marquerCarteCiblee } from '../src/ui/Changement';
-import { creerChemin, creerCheminEnPhrase, creerPastilleDeCouleur, creerVariantEnPhrase } from '../src/ui/Chemin';
+import { creerChemin, creerCheminEnPhrase, creerPastilleDeCouleur } from '../src/ui/Chemin';
 import { creerPuceFiltre, creerRechercheActive } from '../src/ui/Filtre';
 import { creerJeton, creerRenommage } from '../src/ui/Jeton';
 import { creerPoigneeDeSeparation } from '../src/ui/PoigneeDeSeparation';
@@ -56,11 +56,8 @@ test('un segment qui arrive est vert, et cliquable quand il ouvre une carte', ()
   assert.deepEqual(classesDe(arrivee), ['ch-ajout', 'ch-lien', 'survol']);
 });
 
-test('un chemin ou un variant cité dans une phrase prend un fond discret', () => {
+test('un chemin cité dans une phrase prend un fond discret', () => {
   assert.deepEqual(classesDe(creerCheminEnPhrase('brands/info/light/700')), ['ch', 'ch-inline']);
-  const variant = noeud(creerVariantEnPhrase('Severity=warning', 'Variant=standard'));
-  assert.deepEqual(classesDe(variant), ['ch', 'ch-inline', 'ch-variant']);
-  assert.equal(variant.textContent, 'Severity=warning, Variant=standard');
 });
 
 test('un jeton prend le ton de ce qu’il dit, et un renommage va du terme qui part au terme qui arrive', () => {

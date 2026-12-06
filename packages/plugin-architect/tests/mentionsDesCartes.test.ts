@@ -73,8 +73,8 @@ function carteDeCorrections(c: Constat): ElementDeTest {
 }
 
 const sansPropValeur = (texte: string): void => {
-  assert.equal(/[A-Z][A-Za-z]*=\S/.test(texte), false, `aucune chaîne « Prop=Valeur » hors des mentions : ${texte}`);
-  assert.equal(/\b\d+ variants?\b/.test(texte), false, `aucune chaîne « N variants » hors des mentions : ${texte}`);
+  assert.equal(/[A-Z][A-Za-z]*=\S/.test(texte), false, `aucune chaîne Prop=Valeur hors des mentions : ${texte}`);
+  assert.equal(/\b\d+ variantes?\b/.test(texte), false, `aucune chaîne N variantes hors des mentions : ${texte}`);
 };
 
 test('le sandbox range la mention du layer dans le constat : porteurs de la pièce et de la dépendance, aucun pour un layer du composant', () => {
@@ -172,10 +172,10 @@ test('la carte À faire garde le texte seul de sa phrase pour les noms accessibl
   assert.equal(phrase.includes('\u0001'), false);
 });
 
-test('sans mention dans le constat, la carte cite le layer par son nom, comme avant', () => {
+test('sans mention dans le constat, le kit cite le layer par son nom', () => {
   const { phrase, morceaux } = carteDAFaire(C80, contexteAFaire);
-  assert.equal(phrase.startsWith('Le stroke weight du layer « Contour » est lié à'), true);
-  assert.equal(morceaux, undefined);
+  assert.equal(phrase.startsWith('Le stroke weight de Contour est lié à'), true);
+  assert.ok(morceaux?.some((m) => typeof m !== 'string' && 'mention' in m && m.mention.sorte === 'layer'));
 });
 
 function carteAFaireDe(c: Constat, composant: string, desVariants: readonly { id: string; nom: string }[]): ElementDeTest {
@@ -194,7 +194,7 @@ test('un constat sur un composant sans variants cite le composant seul, qu’il 
   const composant = comme(lieu.querySelector('.mention-sujet'));
   assert.equal(composant.tagName, 'SPAN');
   assert.deepEqual(composant.querySelectorAll('.mention-seg').map(texteDe), ['Pastille']);
-  assert.equal(carte.textContent.includes('Tous les variants'), false);
+  assert.equal(carte.textContent.includes('Toutes les variantes'), false);
 });
 
 test('un constat sans variante sur un jeu de variants cite « toutes les variantes »', () => {

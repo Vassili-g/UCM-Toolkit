@@ -1,3 +1,4 @@
+import { texteDesMorceaux } from './fixturesDePastille';
 /** Le panneau montre C89, C90 et C91 : une question à champ libre par cible, les corrections exactes décochées, et la réponse saisie qui rejoint Corrections. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -58,25 +59,25 @@ test('une question à saisie est une question à laquelle répondre, jamais un c
 test('une carte de question par cible, rangée par la clé de la cible, avec le titre, la suggestion et les noms actuels', () => {
   const cartes = cartesDeQuestion(c89, contexteDeQuestions);
   assert.deepEqual(cartes.map(({ id }) => id), [cle(c89, 0), cle(c89, 1)]);
-  assert.equal(cartes[0].titreEnTexte, 'Nommer le layer « Frame 12 »');
-  assert.deepEqual(cartesDeQuestion(c91, contexteDeQuestions).map(({ meta }) => meta.includes('Noms actuels « Icon left », « Icon ».')), [true]);
+  assert.equal(cartes[0].titreEnTexte, 'Nommer le layer Frame 12');
+  assert.deepEqual(cartesDeQuestion(c91, contexteDeQuestions).map(({ meta }) => meta.includes('Noms actuels Icon left, Icon.')), [true]);
   const suggeree = cartesDeQuestion({ ...c89, question: { id: 'C89:Alert', candidats: [], saisie: { cibles: [cible(['x'], ['Text 1'], { propose: 'Label' })] } } }, contexteDeQuestions);
-  assert.ok(suggeree[0].meta.includes('Nom suggéré « Label »'));
+  assert.ok(suggeree[0].meta.includes('Nom suggéré Label'));
   assert.ok(suggeree[0].meta.includes('Le nouveau nom devient celui du layer dans le contrat.'));
 });
 
 test('une correction exacte de C89, C90 ou C91 fait une carte de Corrections, avec sa ligne Renommer', () => {
   const cartes = cartesDeCorrections([c90], { composant: 'Alert', variants, layers: new Map(), constats: [c90] });
   assert.equal(cartes.length, 1);
-  assert.equal(cartes[0].phrase.join(''), 'Renommer « Click me » en « Label »');
+  assert.equal(texteDesMorceaux(cartes[0].phrase), 'Renommer Click me en Label');
   assert.deepEqual(cartes[0].layers, ['alert:l:message', 'alert:l:message-2']);
-  assert.ok(cartes[0].meta.join('').includes('2 variants'));
+  assert.ok(texteDesMorceaux(cartes[0].meta).includes('2 variantes'));
   assert.equal(cartes[0].lignes[0].correction.sorte, 'nom-de-calque');
 });
 
 test('la carte d’un C90 à faire dit le texte qui suit son contenu, la propriété sans son suffixe et la note du nouveau nom', () => {
   const carte = carteDAFaire(c90, { composant: 'Alert', variants, layers: new Map() });
-  assert.equal(carte.phrase, 'Le layer texte « Click me » prend le nom de son texte, que la propriété « Label » change.');
+  assert.equal(carte.phrase, 'Le layer texte Click me prend le nom de son texte, que la propriété Label change.');
   assert.ok(carte.statut?.startsWith('Donnez-lui un nom fixe'));
   assert.ok(carte.statut?.includes('Le nouveau nom devient celui du layer dans le contrat. Les instances déjà posées perdent les changements faits sur ce layer.'));
 });
@@ -84,18 +85,18 @@ test('la carte d’un C90 à faire dit le texte qui suit son contenu, la propri�
 test('la carte de C89 écrit un layer, plusieurs layers, et un composant interne', () => {
   const contexte = { composant: 'Alert', variants, layers: new Map<string, string>() };
   const sansQuestion = { ...c89, question: undefined };
-  assert.equal(carteDAFaire({ ...sansQuestion, faits: { proprietaire: 'Alert', calques: 1, calque1: 'Frame 12', type1: 'FRAME' } }, contexte).phrase, 'Le layer « Frame 12 » garde le nom que Figma lui a donné.');
-  assert.equal(carteDAFaire(sansQuestion, contexte).phrase, '2 layers gardent le nom que Figma leur a donné : « Frame 12 », « Group 2 ».');
+  assert.equal(carteDAFaire({ ...sansQuestion, faits: { proprietaire: 'Alert', calques: 1, calque1: 'Frame 12', type1: 'FRAME' } }, contexte).phrase, 'Le layer Frame 12 garde le nom que Figma lui a donné.');
+  assert.equal(carteDAFaire(sansQuestion, contexte).phrase, '2 layers gardent le nom que Figma leur a donné : Frame 12, Group 2.');
   assert.equal(carteDAFaire({ ...sansQuestion, faits: { proprietaire: 'Badge', calques: 1, calque1: 'Frame 12', type1: 'FRAME' } }, contexte).phrase,
-    'Dans le composant interne « Badge », le layer « Frame 12 » garde le nom que Figma lui a donné.');
+    'Dans le composant interne Badge, le layer Frame 12 garde le nom que Figma lui a donné.');
   const icones = carteDAFaire({ ...sansQuestion, faits: { proprietaire: 'Alert', calques: 1, calque1: 'Icon', type1: 'FRAME', reglesIcones: 'Icon, Arrow' } }, contexte);
-  assert.ok(icones.phrase.endsWith('Des règles @icons citent les layers « Icon », « Arrow ». Renommez chaque layer avec sa règle.'));
+  assert.ok(icones.phrase.endsWith('Des règles @icons citent les layers Icon, Arrow. Renommez chaque layer avec sa règle.'));
   assert.equal(icones.statut, 'Renommez-le d’après son rôle');
 });
 
 test('la carte de C91 compte les variants de chaque nom', () => {
   const carte = carteDAFaire({ ...c91, question: undefined }, { composant: 'Alert', variants, layers: new Map() });
-  assert.equal(carte.phrase, 'La propriété « Show icon » pilote le layer « Icon left » dans 1 variant et « Icon » dans 1 variant.');
+  assert.equal(carte.phrase, 'La propriété Show icon pilote le layer Icon left dans Alert info standard et Icon dans Alert info outlined.');
   assert.equal(carte.statut, 'Vérifiez qu’il s’agit du même layer, puis donnez-lui un seul nom');
 });
 
@@ -168,7 +169,7 @@ test('une réponse admise remplace la carte par sa ligne et devient une carte de
   const banc = monterLePanneauDeNommage([c89]);
   banc.recevoir({ type: 'question-repondue', analyse: identite, question: cle(c89, 0), correction: correction(cle(c89, 0), 'Frame 12', 'badge', ['alert:l:title']) });
   assert.equal(champs(banc.racine).length, 1, 'la cible répondue n’a plus de champ');
-  assert.ok(banc.racine.textContent.includes('Renommer « Frame 12 » en « badge »'));
+  assert.ok(banc.racine.textContent.includes('Renommer Frame 12 en badge'));
   const cases = banc.racine.querySelectorAll('input').filter((candidat) => candidat.type === 'checkbox');
   assert.ok(cases.length > 0);
   assert.ok(cases.every((candidat) => !candidat.checked), 'aucune correction ne démarre cochée');
@@ -176,8 +177,8 @@ test('une réponse admise remplace la carte par sa ligne et devient une carte de
 
 test('les corrections exactes du kit arrivent décochées dans Corrections, sans seconde carte À faire pour le même constat', () => {
   const banc = monterLePanneauDeNommage([c90]);
-  assert.ok(banc.racine.textContent.includes('Renommer « Click me » en « Label »'));
-  assert.ok(!banc.racine.textContent.includes('Le layer texte « Click me » prend le nom de son texte'), 'la proposition fait un seul point');
+  assert.ok(banc.racine.textContent.includes('Renommer Click me en Label'));
+  assert.ok(!banc.racine.textContent.includes('Le layer texte Click me prend le nom de son texte'), 'la proposition fait un seul point');
   const cases = banc.racine.querySelectorAll('input').filter((candidat) => candidat.type === 'checkbox');
   assert.ok(cases.length > 0 && cases.every((candidat) => !candidat.checked));
 });

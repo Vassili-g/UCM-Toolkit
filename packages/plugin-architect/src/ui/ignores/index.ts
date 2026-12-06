@@ -13,10 +13,12 @@ import { creerCheminEnPhrase } from 'ucm-plugin-socle/src/ui/Chemin';
 
 import type { Constat } from '../../messages/commun';
 import { analyseApplicable, type AnalyseRecue } from '../composant/analyse';
-import { creerBoutonSelectionner, creerCarte, creerIntertitre, creerLigneDActions, creerMotCite } from '../structure/carte';
+import { creerBoutonSelectionner, creerCarte, creerIntertitre, creerLigneDActions } from '../structure/carte';
 import { TEXTES } from '../textes';
 import { TEXTES_PREPARATION } from '../textes/preparation';
-import { cartesDAFaire, type CarteDAFaire, type ContexteDAFaire, type FaitDeCarte, type MesureDeCarte, type ModeleDeCarte } from './modele';
+import { cartesDAFaire, morceauxAvecMentions, type CarteDAFaire, type ContexteDAFaire, type FaitDeCarte, type MesureDeCarte, type ModeleDeCarte } from './modele';
+import { mentionDesVariants, mentionDuLayerNomme, poserUneMention } from '../mentions';
+import { citationDeMention } from '../textes/commun';
 import { poserLeLieuEnrichi, poserLeTexteEnrichi, type OptionsDeTexte } from './texte';
 
 const T = TEXTES.aFaireDuComposant;
@@ -132,7 +134,8 @@ export function monterAFaire(options: OptionsDeAFaire): AFaire {
     liste.append(creerColonnes(T.modeleLayer, T.modeleToken, { avecCase: false }));
     for (const ligne of modele.lignes) {
       const layer = document.createDocumentFragment();
-      layer.append(creerMotCite(ligne.layer), ` ${ligne.champ}`);
+      poserUneMention(layer, mentionDuLayerNomme(ligne.layer), []);
+      layer.append(` ${ligne.champ}`);
       liste.append(creerLigneDeDiff(layer, creerCheminEnPhrase(ligne.token), { coche: null }));
     }
     return liste;
@@ -148,7 +151,7 @@ export function monterAFaire(options: OptionsDeAFaire): AFaire {
     if (carte.statut !== null) {
       const statut = document.createElement('span');
       statut.className = 'constat-statut';
-      poserLeTexteEnrichi(statut, carte.statut, duComposant(listes));
+      poserLeTexteEnrichi(statut, carte.morceauxDuStatut ?? carte.statut, duComposant(listes));
       meta.push(...(meta.length > 0 ? [document.createElement('br')] : []), statut);
     }
     let corps: HTMLElement | null = null;
@@ -199,7 +202,8 @@ export function monterAFaire(options: OptionsDeAFaire): AFaire {
 
   function creerLaCarteIgnoree(carte: CarteDAFaire, inactif: boolean): HTMLElement {
     const meta = [T.ignoreDansCeFichier, boutonTexte(T.nePlusIgnorer, T.nePlusIgnorerCeConstat(carte.phrase.replace(/`/g, '')), () => { for (const membre of carte.groupe) options.nePlusIgnorer(membre); }, inactif)];
-    const { element } = creerCarte({ tete: [entete(carte)], meta, corps: null, deplie: false });
+    const listes: HTMLElement[] = [];
+    const { element } = creerCarte({ tete: [entete(carte, listes)], meta, listes, corps: null, deplie: false });
     element.classList.add('bloc-constat', 'muette');
     return element;
   }
@@ -212,13 +216,15 @@ export function monterAFaire(options: OptionsDeAFaire): AFaire {
     const entetePhrase = document.createElement('span');
     entetePhrase.className = 'constat-entete';
     entetePhrase.append(creerGravite('corriger'), phrase);
-    const [resume, prochaineEtape] = TEXTES_PREPARATION.preparationAlerteMeta(analyse.variants.length, analyse.lecture?.layersLus ?? contexte.layers.size, contexte.composant);
+    const variantes = mentionDesVariants(contexte.composant, contexte.variants, []);
+    const listes: HTMLElement[] = [];
+    const [resume, prochaineEtape] = TEXTES_PREPARATION.preparationAlerteMeta(variantes === null ? analyse.variants.length : citationDeMention(0), analyse.lecture?.layersLus ?? contexte.layers.size, contexte.composant);
     const lieu = document.createElement('span');
     lieu.className = 'constat-lieu';
-    lieu.textContent = resume;
+    poserLeTexteEnrichi(lieu, variantes === null ? resume : morceauxAvecMentions(resume, [variantes]), duComposant(listes));
     const suite = document.createElement('span');
     suite.textContent = prochaineEtape;
-    const { element } = creerCarte({ tete: [entetePhrase], meta: [lieu, suite], corps: null, deplie: false });
+    const { element } = creerCarte({ tete: [entetePhrase], meta: [lieu, suite], listes, corps: null, deplie: false });
     element.classList.add('bloc-constat');
     element.querySelector('.bloc-pile > .meta')?.classList.add('prep-meta');
     marquerDuTon(element, 'corriger');

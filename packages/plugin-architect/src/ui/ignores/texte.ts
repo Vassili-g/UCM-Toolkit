@@ -1,7 +1,7 @@
 /** Un texte de l'onglet À faire ou Questions posé dans un élément : les mots cités en code, les variants et les chemins de token en phrase, les mentions du kit. */
-import { creerCheminEnPhrase, creerVariantEnPhrase } from 'ucm-plugin-socle/src/ui/Chemin';
+import { creerCheminEnPhrase } from 'ucm-plugin-socle/src/ui/Chemin';
 
-import { creerPuces, type MorceauDeLieu, type VariantDuJeu } from '../composant/variants';
+import { type MorceauDeLieu, type VariantDuJeu } from '../composant/variants';
 import { mentionDUneVariante, poserUneMention } from '../mentions';
 import { morceauxDuTexte, type MorceauDeTexte } from './modele';
 
@@ -24,8 +24,8 @@ export function poserLeTexteEnrichi(parent: Element | DocumentFragment, texte: s
       parent.append(code);
     } else if ('mention' in morceau) poserUneMention(parent, morceau.mention, listes);
     else if ('variant' in morceau) {
-      const mention = options.composant !== undefined && options.variants !== undefined ? mentionDUneVariante(options.composant, options.variants, morceau.variant) : null;
-      if (mention === null) parent.append(creerVariantEnPhrase(morceau.variant));
+      const mention = mentionDUneVariante(options.composant ?? '', options.variants ?? [], morceau.variant);
+      if (mention === null) parent.append(morceau.variant);
       else poserUneMention(parent, mention, listes);
     } else parent.append(creerCheminEnPhrase(morceau.chemin));
   }
@@ -36,6 +36,10 @@ export function poserLeLieuEnrichi(parent: Element | DocumentFragment, morceaux:
   for (const morceau of morceaux) {
     if (typeof morceau === 'string') poserLeTexteEnrichi(parent, morceau);
     else if ('mention' in morceau) poserUneMention(parent, morceau.mention, listes);
-    else parent.append(creerPuces(morceau.puces, jeu));
+    else {
+      const nom = morceau.puces.map(([propriete, valeur]) => `${propriete}=${valeur}`).join(', ');
+      const mention = mentionDUneVariante('', jeu, nom);
+      if (mention !== null) poserUneMention(parent, mention, listes);
+    }
   }
 }

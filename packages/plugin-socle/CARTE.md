@@ -110,7 +110,7 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 ## src/ui/
 - socle.css : échelle de texte, trame, rôles de couleur et replis sombres, avant la feuille de chaque plugin
 - langage.css : le langage visuel commun, après `socle.css` : rôles `--ton-*`, `--teinte-*` et de place, classes de chemin, jeton, alerte, changement, filtre, signe ; sa loi est dans `lois/styles.ts`
-- Chemin.ts : chemin de token, chemin ou variant dans une phrase, segment qui part ou arrive, pastille de couleur
+- Chemin.ts : chemin de token, chemin dans une phrase, segment qui part ou arrive, pastille de couleur
 - Mention.ts : `creerMention` dessine une mention du kit (rôle, segments, signes, survol) ; `creerListeDeMention` rend la liste que déplie le bouton d'une mention à plusieurs variantes ; classes `mention-*` de `langage.css`
 - Jeton.ts : jeton d'un renommage, flèche, mot de place
 - Terme.ts : terme de Figma cité dans une phrase, comme un scope (`terme-figma`)

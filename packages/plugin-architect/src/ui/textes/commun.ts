@@ -2,9 +2,6 @@
 
 export const NOM_DU_PRODUIT = 'UCM Architect';
 
-/** Le nom d'un layer dans une phrase, une ligne de lieu ou un titre : « ou ». Sans guillemets, un layer nommé « ou » se lit comme un mot de la phrase. Même forme que les messages du socle (`layer « icon »`). */
-export const nomDeLayer = (nom: string): string => `« ${nom} »`;
-
 const DEBUT_DE_CITATION = '\u0001';
 const FIN_DE_CITATION = '\u0002';
 
@@ -17,8 +14,8 @@ export const citationDeMention = (rang: number): string => `${DEBUT_DE_CITATION}
 /** Les citations de mention d'un texte, avec leur rang, dans l'ordre. */
 export const MOTIF_DE_CITATION = new RegExp(`${DEBUT_DE_CITATION}(\\d+)${FIN_DE_CITATION}`, 'g');
 
-/** « du layer « X » », ou « de » suivi de la mention quand le layer en est une. */
-export const duLayerCite = (layer: string): string => (layer.includes(DEBUT_DE_CITATION) ? `de ${layer}` : `du layer ${nomDeLayer(layer)}`);
+/** Le texte reçoit la citation déjà formée par le modèle. */
+export const duLayerCite = (layer: string): string => `de ${layer}`;
 
 export const TEXTES_COMMUN = {
   marque: 'UCM',

@@ -9,8 +9,12 @@
  * seule valeur ou au nom par défaut de Figma (C63). Un autre constat `info` garde la phrase qu'il porte, ou une phrase générique.
  */
 import type { Constat } from '../../messages/commun';
-import { lieuDe, nomsDesVariants, type ContexteDAFaire } from '../ignores/modele';
+import { lieuDe, nomsDesVariants, morceauxAvecMentions, phraseAplatie, type MorceauDeTexte, type ContexteDAFaire } from '../ignores/modele';
 import type { MorceauDeLieu } from '../composant/variants';
+import type { Mention } from '@ucm-kit/core/referentiel';
+import { lireLaMentionDuLayer } from '../../mentionsDesConstats';
+import { mentionDesModes, mentionDesVariants, mentionDUneVariante, mentionDuLayerNomme } from '../mentions';
+import { citationDeMention } from '../textes/commun';
 import { TEXTES } from '../textes';
 
 const T = TEXTES.informationsDuPanneau;
@@ -19,6 +23,8 @@ const TA = TEXTES.aFaireDuComposant;
 export interface LigneDInformation {
   readonly constat: Constat;
   readonly phrase: string;
+  readonly morceaux?: readonly MorceauDeTexte[];
+  readonly composant?: string;
   /** La ligne de lieu ; vide quand l'information ne désigne aucun variant ni layer. */
   readonly lieu: readonly MorceauDeLieu[];
 }
@@ -46,10 +52,26 @@ function total(mesurees: string | number | undefined, nonMesurees: string): stri
 }
 
 export function ligneDInformation(constat: Constat, contexte: ContexteDAFaire): LigneDInformation {
+  const mentions: Mention[] = [];
+  const citer = (mention: Mention): string => { mentions.push(mention); return citationDeMention(mentions.length - 1); };
+  const ligne = contenuDInformation(constat, contexte, citer);
+  return { ...ligne, composant: contexte.composant, phrase: phraseAplatie(ligne.phrase, mentions), morceaux: morceauxAvecMentions(ligne.phrase, mentions) };
+}
+
+function contenuDInformation(constat: Constat, contexte: ContexteDAFaire, citer: (mention: Mention) => string): LigneDInformation {
   const { faits } = constat;
-  const calque = texte(faits.calque);
+  const layer = (nom: string): string => citer(lireLaMentionDuLayer(faits)?.segments.at(-1)?.texte === nom ? lireLaMentionDuLayer(faits)! : mentionDuLayerNomme(nom));
+  const variante = (nom: string): string => { const mention = mentionDUneVariante(contexte.composant, contexte.variants, nom); return mention === null ? nom : citer(mention); };
+  const modes = (nom: string | null): string | null => { const mention = mentionDesModes(nom); return mention === null ? null : citer(mention); };
+  const calque = texte(faits.calque) === null ? null : layer(texte(faits.calque)!);
   const sansLayer = (phrase: string): LigneDInformation => ({ constat, phrase, lieu: lieuDe(constat, contexte, { sansLayer: true }) });
-  if (constat.code === 'C53') return sansLayer(T.variantsExclus(texte(faits.ecriture) ?? etatExclu(constat, contexte), typeof faits.variantsExclus === 'number' ? faits.variantsExclus : 1));
+  if (constat.code === 'C53') {
+    const nombre = typeof faits.variantsExclus === 'number' ? faits.variantsExclus : 1;
+    const ecriture = texte(faits.ecriture) ?? etatExclu(constat, contexte);
+    const paire = mentionDUneVariante(contexte.composant, contexte.variants, ecriture);
+    const mention = paire ?? (constat.variants.length === nombre ? mentionDesVariants(contexte.composant, contexte.variants, nomsDesVariants(constat, contexte)) : null);
+    return sansLayer(T.variantsExclus(ecriture, nombre, mention === null ? undefined : citer(mention)));
+  }
   // Les deux informations de C31 portent `faits.genre` : un variant absent (type `verifier`) y porte ses paires, dont un axe pourrait s'appeler `genre`.
   if (constat.code === 'C31' && faits.genre === 'au-dela-de-la-borne') return sansLayer(TA.variantsAuDelaDeLaBorne(Number(faits.variants), Number(faits.combinaisons)));
   if (constat.code === 'C31' && faits.genre === 'et-autres') return sansLayer(TA.variantsAbsentsRestants(Number(faits.autres)));
@@ -67,19 +89,19 @@ export function ligneDInformation(constat: Constat, contexte: ContexteDAFaire): 
     const champ = texte(faits.champ) ?? 'fills';
     if (faits.variante !== undefined && faits.cibles !== undefined && cause !== null) {
       return sansLayer(T.contrasteNonMesureDansLaVariante(
-        texte(faits.variante) ?? '', Number(faits.cibles), (texte(faits.calques) ?? '').split(' / ').filter(Boolean), cause, raison,
+        variante(texte(faits.variante) ?? ''), Number(faits.cibles), (texte(faits.calques) ?? '').split(' / ').filter(Boolean).map(layer), cause, raison,
       ));
     }
     if (cause === 'mode-illisible') {
       const variable = texte(faits.variable);
       const variableLiee = texte(faits.variableLiee);
       if (variable !== null) return sansLayer(T.contrasteBloqueParVariable(
-        variable, raison, texte(faits.modesVariable) ?? texte(faits.modeVariable), Number(faits.nombreDeMesures ?? 1),
+        variable, raison, modes(texte(faits.modesVariable) ?? texte(faits.modeVariable)), Number(faits.nombreDeMesures ?? 1),
       ));
       if (variableLiee !== null) return sansLayer(T.contrasteBloqueParAlias(variableLiee));
     }
     if (cause === 'fond-indetermine') {
-      const phrase = T.contrasteBloqueParFond(champ, calque, raison, texte(faits.calqueDeFond));
+      const phrase = T.contrasteBloqueParFond(champ, calque, raison, texte(faits.calqueDeFond) === null ? null : layer(texte(faits.calqueDeFond)!));
       if (phrase !== null) return sansLayer(phrase);
     }
     if (cause !== null) return sansLayer(T.contrasteNonMesure(champ, calque, cause));

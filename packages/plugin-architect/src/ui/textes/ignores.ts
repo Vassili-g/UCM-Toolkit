@@ -1,5 +1,5 @@
 /** Les textes des constats à faire dans Figma du panneau des constats : la phrase de chaque constat, et les constats ignorés. */
-import { duLayerCite, nomDeLayer } from './commun';
+import { duLayerCite } from './commun';
 
 /** Les causes d'une limite de lecture du contraste, dite au présent après le sujet : « Le fill est un dégradé. » */
 const CAUSES_DE_LIMITE: Readonly<Record<string, string>> = {
@@ -69,7 +69,6 @@ const PARTIES_DE_FIGMA: Readonly<Record<string, string>> = {
 };
 
 /** Le nom d'un layer dans une phrase : le layer `label` s'appelle « libellé » dans la maquette. */
-const NOMS_DE_LAYER_EN_PHRASE: Readonly<Record<string, string>> = { label: 'libellé' };
 
 /** Le champ peint d'un contraste non mesuré, dans une phrase. */
 const CHAMPS_DE_CONTRASTE: Readonly<Record<string, string>> = { fills: 'fill', strokes: 'stroke' };
@@ -92,14 +91,16 @@ export const TEXTES_IGNORES = {
   // La section Informations : ce que l'analyse n'a pas mesuré. Ses lignes ne sont pas des constats.
   informationsDuPanneau: {
     titre: 'Informations',
-    variantsExclus: (variant: string, nombre: number): string => nombre > 1
-      ? `Les ${nombre} variants ${variant} sont désactivés : le contraste et la taille de leur cible ne sont pas contrôlés.`
-      : `Le variant ${variant} est désactivé : le contraste et la taille de la cible ne sont pas contrôlés.`,
+    variantsExclus: (variant: string, nombre: number, mention?: string): string => mention !== undefined
+      ? `${mention} ${nombre > 1 ? 'sont désactivées' : 'est désactivée'}. Le contraste et la taille de leur cible ne sont pas contrôlés.`
+      : nombre > 1
+      ? `Les ${nombre} variantes ${variant} sont désactivées : le contraste et la taille de leur cible ne sont pas contrôlés.`
+      : `La variante ${variant} est désactivée : le contraste et la taille de la cible ne sont pas contrôlés.`,
     contrasteNonMesure: (champ: string, layer: string | null, cause: string): string =>
-      `Contraste non mesuré : le ${CHAMPS_DE_CONTRASTE[champ] ?? 'fill'}${layer === null ? '' : ` du layer \`${layer}\``} ${CAUSES_DE_LIMITE[cause] ?? 'n’a pas pu être lu'}.`,
+      `Contraste non mesuré : le ${CHAMPS_DE_CONTRASTE[champ] ?? 'fill'}${layer === null ? '' : ` du layer ${layer}`} ${CAUSES_DE_LIMITE[cause] ?? 'n’a pas pu être lu'}.`,
     contrasteNonMesureDansLaVariante: (variante: string, cibles: number, calques: readonly string[], cause: string, raison: string): string => {
-      const debut = `Dans la variante « ${variante} », le contraste de ${cibles} ${cibles === 1 ? 'élément' : 'éléments'} n’est pas mesuré.`;
-      const noms = calques.map(nomDeLayer);
+      const debut = `Dans la variante ${variante}, le contraste de ${cibles} ${cibles === 1 ? 'élément' : 'éléments'} n’est pas mesuré.`;
+      const noms = calques;
       const layers = noms.length === 0 ? '' : noms.length === 1
         ? ` Le layer concerné est ${noms[0]}.`
         : ` Les layers concernés sont ${noms.slice(0, -1).join(', ')} et ${noms.at(-1)}.`;
@@ -119,16 +120,16 @@ export const TEXTES_IGNORES = {
     contrasteBloqueParAlias: (variable: string): string =>
       `Contraste non mesuré. L’alias de \`${variable}\` mène à une variable illisible. Vérifiez la cible dans Figma.`,
     contrasteBloqueParFond: (champ: string, layer: string | null, raison: string, fond: string | null): string | null => {
-      const cible = layer === null ? '' : ` de \`${layer}\``;
+      const cible = layer === null ? '' : ` de ${layer}`;
       const debut = `Le contraste du ${CHAMPS_DE_CONTRASTE[champ] ?? 'fill'}${cible} reste inconnu.`;
       if (raison === 'fond-sans-opacite') return `${debut} Le plugin n’a pas trouvé de fond opaque. Vérifiez le contraste dans Figma sur le fond de destination.`;
       const obstacle = RAISONS_DE_FOND[raison];
-      return fond !== null && obstacle ? `${debut} Le layer de fond \`${fond}\` ${obstacle}. Vérifiez le contraste dans Figma.` : null;
+      return fond !== null && obstacle ? `${debut} Le layer de fond ${fond} ${obstacle}. Vérifiez le contraste dans Figma.` : null;
     },
     fondDeRepli: 'Fond lu sur la page Figma : `elevation/raised` est introuvable.',
     pairesNonMesurees: (nonMesurees: string, total: string): string => `${nonMesurees} ${nonMesurees === '1' ? 'paire' : 'paires'} de couleurs non mesurée${nonMesurees === '1' ? '' : 's'} sur ${total}.`,
-    iconeNonPilotee: (layer: string): string => `L’icône du layer \`${layer}\` n’est pilotée par aucune propriété : ses icônes ne sont pas contrôlées.`,
-    stylesMixtes: (layer: string): string => `Le layer ${nomDeLayer(layer)} porte plusieurs text styles.`,
+    iconeNonPilotee: (layer: string): string => `L’icône du layer ${layer} n’est pilotée par aucune propriété : ses icônes ne sont pas contrôlées.`,
+    stylesMixtes: (layer: string): string => `Le layer ${layer} porte plusieurs text styles.`,
     pieceInterne: 'Les couleurs de ce composant interne ne sont pas vérifiées tant que le composant qui l’utilise n’est pas choisi.',
     // Une propriété de variant à une seule valeur, ou au nom par défaut de Figma : le designer la retire, la renomme ou la complète.
     proprieteParDefaut: (propriete: string, valeur: string | null, nomParDefaut: boolean): string => [
@@ -145,7 +146,7 @@ export const TEXTES_IGNORES = {
     ignorerCeConstat: (phrase: string): string => `Ignorer : ${phrase}`,
     nePlusIgnorerCeConstat: (phrase: string): string => `Ne plus ignorer : ${phrase}`,
     sansPhrase: (code: string): string => `Constat ${code}.`,
-    layer: (nom: string, enTete: boolean): string => `${enTete ? 'Layer' : 'layer'} ${nomDeLayer(nom)}`,
+    layer: (nom: string, enTete: boolean): string => `${enTete ? 'Layer' : 'layer'} ${nom}`,
     sectionVariants: 'Section Variants',
     sectionTokens: 'Tokens du composant',
     // C20 : le layer est lié hors de `components`, ou le token de `components` qu'il porte vise une collection interdite.
@@ -168,10 +169,10 @@ export const TEXTES_IGNORES = {
       `Ouvrez le fichier de ${library === null ? 'sa library' : `la library ${library}`} et lancez UCM Architect en mode Tokens : il propose le remplaçant de cet alias.`,
     // C31, C32, C33 : un variant ou un token manque.
     variantAbsent: (paires: string): string => `${paires} n’existe pas.`,
-    variantAbsentStatut: 'Créez le variant, ou ignorez ce constat',
+    variantAbsentStatut: 'Créez la variante, ou ignorez ce constat',
     variantsAuDelaDeLaBorne: (variants: number, combinaisons: number): string =>
-      `${variants} variants donnent ${combinaisons} combinaisons. Le plugin ne cherche pas les variants absents au-delà de 4 096 combinaisons.`,
-    variantsAbsentsRestants: (nombre: number): string => (nombre === 1 ? 'Et 1 autre variant absent' : `Et ${nombre} autres variants absents`),
+      `${variants} variantes donnent ${combinaisons} combinaisons. Le plugin ne cherche pas les variantes absentes au-delà de 4 096 combinaisons.`,
+    variantsAbsentsRestants: (nombre: number): string => (nombre === 1 ? 'Et 1 autre variante absente' : `Et ${nombre} autres variantes absentes`),
     tokenIllisible: (token: string): string => `Le plugin ne lit pas le nom du token \`${token}\`.`,
     // La forme attendue, avec un exemple tiré du composant : un token de couleur finit par un rôle, un token de taille suit l'une des trois formes (P39).
     // Un token ni couleur ni taille (un libellé, une opacité) n'a aucune forme : `components` ne range que des couleurs et des tailles.
@@ -180,12 +181,12 @@ export const TEXTES_IGNORES = {
       if (sorte === 'taille') return `Renommez-${plusieurs ? 'les' : 'le'} selon l’une de ces formes : \`${composant}/Size/sm\`, \`${composant}/Size/radius\` ou \`${composant}/Size/Large/radius\``;
       return `La collection components ne range que des couleurs et des tailles. Retirez-${plusieurs ? 'les' : 'le'} de cette collection, ou ignorez ce constat`;
     },
-    tokenSansVariant: (token: string): string => `Les tokens prévoient \`${token}\`. Le variant n’existe pas.`,
-    tokenSansVariantStatut: 'Créez le variant, ou supprimez les tokens',
+    tokenSansVariant: (token: string): string => `Les tokens prévoient \`${token}\`. La variante n’existe pas.`,
+    tokenSansVariantStatut: 'Créez la variante, ou supprimez les tokens',
     // Une carte qui réunit plusieurs C32 de même sorte de token et de même motif nomme chaque token (P39, case 3.1).
     tokensIllisibles: (tokens: readonly string[]): string => `Le plugin ne lit pas le nom des tokens ${tokensEnPhrase(tokens)}.`,
-    tokensSansVariant: (tokens: readonly string[]): string => `Les tokens prévoient ${tokensEnPhrase(tokens)}. Ces variants n’existent pas.`,
-    tokensSansVariantStatut: 'Créez les variants, ou supprimez les tokens',
+    tokensSansVariant: (tokens: readonly string[]): string => `Les tokens prévoient ${tokensEnPhrase(tokens)}. Ces variantes n’existent pas.`,
+    tokensSansVariantStatut: 'Créez les variantes, ou supprimez les tokens',
     tokensInutilises: (tokens: readonly string[]): string => `Les tokens ${tokensEnPhrase(tokens)} ne sont liés à aucun layer.`,
     tokensInutilisesStatut: 'Liez-les, ou supprimez-les',
     tokensInutilisesDistantsStatut: (library: string | null): string => `Liez-les, ou supprimez-les dans le fichier de ${library === null ? 'leur library' : `la library ${library}`}`,
@@ -205,8 +206,8 @@ export const TEXTES_IGNORES = {
     // C84 : la moitié au moins des tokens de couleur ne correspond à aucun variant ; une lecture fausse des axes en est la cause probable.
     couleursSansVariant: (n: number, total: number, axe: string | null, role: string | null): string => {
       const phrase = n > 1
-        ? `${n} tokens de couleur sur ${total} ne correspondent à aucun variant.`
-        : `${n} token de couleur sur ${total} ne correspond à aucun variant.`;
+        ? `${n} tokens de couleur sur ${total} ne correspondent à aucune variante.`
+        : `${n} token de couleur sur ${total} ne correspond à aucune variante.`;
       return axe === null || role === null ? phrase : `${phrase} Les valeurs de \`${axe}\` sont écrites dans les tokens à la place ${ROLES_DES_AXES[role] ?? `de ${role}`}.`;
     },
     couleursSansVariantStatut: 'Vérifiez le nom des propriétés et des tokens',
@@ -237,15 +238,15 @@ export const TEXTES_IGNORES = {
     echantillon: 'Aa',
     auLieuDe: (rapport: string, seuil: string): string => `${rapport} au lieu de ${seuil}`,
     seuilEtModes: (seuil: string, modes: string): string => (modes === '' ? `seuil ${seuil}` : `seuil ${seuil}, ${modes}`),
-    sansAnneau: (pluriel: boolean): string => (pluriel ? 'Les variants n’ont pas d’anneau visible.' : 'Le variant n’a pas d’anneau visible.'),
+    sansAnneau: (pluriel: boolean): string => (pluriel ? 'Les variantes n’ont pas d’anneau visible.' : 'La variante n’a pas d’anneau visible.'),
     sansAnneauStatut: 'Ajoutez l’anneau dans Figma',
     // C49, C51, C52 : l'accessibilité, hors rapport.
     recommandation: 'Recommandation',
-    texteTropPetit: (layer: string, taille: number, seuil: number): string => `Le ${NOMS_DE_LAYER_EN_PHRASE[layer] ?? `layer ${nomDeLayer(layer)}`} a un font size de ${taille} px. UCM recommande au moins ${seuil} px.`,
+    texteTropPetit: (layer: string, taille: number, seuil: number): string => `Le layer ${layer} a un font size de ${taille} px. UCM recommande au moins ${seuil} px.`,
     anneauTropFin: (poids: number, espace: number, trait: number): string => `L’anneau a un stroke weight de ${poids} px. UCM recommande ${espace} px d’écart et ${trait} px de trait.`,
     zoneTropPetite: (largeur: number, hauteur: number, seuil: number): string => `La zone cliquable mesure ${largeur} × ${hauteur} px. Elle doit mesurer au moins ${seuil} × ${seuil} px.`,
     zoneTropPetiteStatut: 'Agrandissez la zone dans Figma',
-    cibleTactile: (taille: number, enHauteur: boolean, seuil: number, pluriel: boolean): string => `${pluriel ? 'Les variants mesurent' : 'Le variant mesure'} ${taille} px de ${enHauteur ? 'haut' : 'large'}. UCM recommande ${seuil} px pour le tactile.`,
+    cibleTactile: (taille: number, enHauteur: boolean, seuil: number, pluriel: boolean): string => `${pluriel ? 'Les variantes mesurent' : 'La variante mesure'} ${taille} px de ${enHauteur ? 'haut' : 'large'}. UCM recommande ${seuil} px pour le tactile.`,
     noteDeMesure: 'Ces mesures portent sur le dessin du composant dans Figma.',
     noteDeMesureAvecLimite: 'Ces mesures portent sur le dessin du composant dans Figma. Elles ne prouvent pas la conformité de l’interface livrée.',
     proprieteDeFigma: (champ: string): string => PROPRIETES_DE_FIGMA[champ] ?? champ,
@@ -257,21 +258,21 @@ export const TEXTES_IGNORES = {
       : `\`${token}\` écrit \`${segment}\`. UCM écrit \`${attendu}\`.`),
     formeTolereeStatut: (nombre: number): string => (nombre > 1 ? 'Renommez-les dans le fichier des tokens' : 'Renommez-le dans le fichier des tokens'),
     ecritureDuVariant: (token: string, segment: string, valeur: string, nombre: number): string => (nombre > 1
-      ? `${nombre} tokens écrivent \`${segment}\`, comme \`${token}\`. Le variant écrit \`${valeur}\`.`
-      : `\`${token}\` écrit \`${segment}\`. Le variant écrit \`${valeur}\`.`),
-    ecritureDuVariantStatut: 'Écrivez la valeur de la même façon dans le token et dans le variant',
+      ? `${nombre} tokens écrivent \`${segment}\`, comme \`${token}\`. La variante écrit \`${valeur}\`.`
+      : `\`${token}\` écrit \`${segment}\`. La variante écrit \`${valeur}\`.`),
+    ecritureDuVariantStatut: 'Écrivez la valeur de la même façon dans le token et dans la variante',
     // C15, C16, C22 : une liaison qui ne suit pas la valeur du variant.
     autreValeur: (champ: string, token: string, paireDuToken: string, paireDuVariant: string): string =>
-      `Le ${champ} est lié à \`${token}\`, prévu pour ${paireDuToken}. Ce variant est ${paireDuVariant}.`,
-    autreValeurStatut: 'Créez le token de ce variant, puis liez-le',
+      `Le ${champ} est lié à \`${token}\`, prévu pour ${paireDuToken}. Cette variante est ${paireDuVariant}.`,
+    autreValeurStatut: 'Créez le token de cette variante, puis liez-le',
     // C17, C24 : un rôle qui ne convient pas au layer.
     autreRole: (champ: string, token: string, role: string, attendu: string): string =>
       `Le ${champ} est lié à \`${token}\`, un token ${role}. Un ${champ} de ce layer attend un token ${attendu}.`,
     // La carte réunit des constats dont les tokens diffèrent (un par variant) : elle ne nomme aucun token.
     autreRoleDuGroupe: (champ: string, role: string, attendu: string): string =>
-      `Dans ces variants, le ${champ} est lié à un token ${role}. Un ${champ} de ce layer attend un token ${attendu}.`,
+      `Dans ces variantes, le ${champ} est lié à un token ${role}. Un ${champ} de ce layer attend un token ${attendu}.`,
     autreRoleStatut: (attendu: string): string => `Créez le token ${attendu}, puis liez-le`,
-    sansModele: (modele: string): string => `Le variant modèle ${modele} lie ce layer à un token que ce variant n’a pas.`,
+    sansModele: (modele: string): string => `La variante modèle ${modele} lie ce layer à un token que cette variante n’a pas.`,
     sansModeleStatut: 'Créez le token, puis liez-le',
     // C18, C19, C21 : une liaison permise, mais douteuse.
     scopeAbsent: (token: string, scope: string): string => `\`${token}\` n’a pas le scope ${scope}.`,
@@ -279,14 +280,14 @@ export const TEXTES_IGNORES = {
     autreComposant: (token: string): string => `Ce layer est lié à \`${token}\`, un token d’un autre composant.`,
     autreComposantStatut: (composant: string): string => `Liez-le à un token de ${composant}`,
     horsDeLaMajorite: (token: string, autres: number, exemple: string): string =>
-      `Ce layer est lié à \`${token}\`. Dans ${autres} autres variants, il est lié à un token comme \`${exemple}\`.`,
+      `Ce layer est lié à \`${token}\`. Dans ${autres} autres variantes, il est lié à un token comme \`${exemple}\`.`,
     horsDeLaMajoriteStatut: 'Vérifiez la liaison, ou ignorez ce constat',
     // C25, C29 : une valeur sans variable, sans candidat unique.
-    peintureSansToken: (champ: string, layer: string): string => `Le ${champ} du layer ${nomDeLayer(layer)} n’est lié à aucun token.`,
+    peintureSansToken: (champ: string, layer: string): string => `Le ${champ} du layer ${layer} n’est lié à aucun token.`,
     peintureSansTokenStatut: 'Liez-le à un token du composant',
-    tailleSansVariable: (propriete: string, layer: string, valeur: number): string => `Le ${propriete} du layer ${nomDeLayer(layer)} vaut ${valeur} px, sans variable.`,
+    tailleSansVariable: (propriete: string, layer: string, valeur: number): string => `Le ${propriete} du layer ${layer} vaut ${valeur} px, sans variable.`,
     tailleSansVariableStatut: 'Créez un token du composant qui vaut cette valeur, puis liez-le',
-    tailleSansVariableIllisible: (propriete: string, layer: string, valeur: number): string => `Le ${propriete} du layer ${nomDeLayer(layer)} vaut ${valeur} px, sans variable. Les tokens du composant n’ont pas pu être lus.`,
+    tailleSansVariableIllisible: (propriete: string, layer: string, valeur: number): string => `Le ${propriete} du layer ${layer} vaut ${valeur} px, sans variable. Les tokens du composant n’ont pas pu être lus.`,
     tailleSansVariableIllisibleStatut: 'Vérifiez la library de tokens dans la Configuration',
     // C80 : une couleur ou une taille liée à une variable qui n'est pas un token du composant. Provisoire : à relire par le mainteneur.
     liaisonHorsDuComposant: (propriete: string, layer: string, token: string, couche: string, composant: string): string =>
@@ -302,33 +303,33 @@ export const TEXTES_IGNORES = {
     // C87 : une couleur du maître d'une pièce que les occurrences ne remplacent pas. La phrase dit le fait, le statut le geste.
     couleurDePiece: (piece: string, hote: string, variante: string, champ: string, layer: string, origine: string, token: string): string => {
       const quoi = `le ${CHAMPS_DE_COULEUR_D_INSTANCE[champ] ?? champ}`;
-      if (origine === 'en-dur') return `Dans la variante « ${variante} » du composant interne « ${piece} », ${quoi} du layer ${nomDeLayer(layer)} n’est lié à aucune variable. Le composant « ${hote} » ne remplace pas cette couleur.`;
+      if (origine === 'en-dur') return `Dans la variante ${variante} du composant interne ${piece}, ${quoi} du layer ${layer} n’est lié à aucune variable. Le composant « ${hote} » ne remplace pas cette couleur.`;
       const fait = origine === 'style'
-        ? `${quoi} du layer ${nomDeLayer(layer)} est lié à un style de couleur.`
+        ? `${quoi} du layer ${layer} est lié à un style de couleur.`
         : origine === 'autre-composant'
-          ? `${quoi} du layer ${nomDeLayer(layer)} est lié à \`${token}\`, un token d’un autre composant.`
-          : `${quoi} du layer ${nomDeLayer(layer)} garde une couleur qui n’est pas liée à un token de « ${hote} ».`;
-      return `Une couleur du composant interne « ${piece} » reste sans token du composant contenant « ${hote} ». Dans la variante « ${variante} », ${fait}`;
+          ? `${quoi} du layer ${layer} est lié à \`${token}\`, un token d’un autre composant.`
+          : `${quoi} du layer ${layer} garde une couleur qui n’est pas liée à un token de « ${hote} ».`;
+      return `Une couleur du composant interne ${piece} reste sans token du composant contenant « ${hote} ». Dans la variante ${variante}, ${fait}`;
     },
     couleurDePieceStatut: (hote: string): string => `Reliez cette couleur à un token de « ${hote} », ou remplacez-la dans chaque instance qui affiche cette variante`,
     // C88 : une couleur qu'une instance de pièce ou de dépendance porte et que son composant ne lui donne pas. La phrase dit le fait, le statut le geste.
     couleurDInstance: (piece: string, variante: string, composant: string, instance: string, champ: string, layer: string, origine: string, token: string, hote: string): string => {
-      const lieu = piece === '' ? `la variante « ${variante} »` : `le composant interne « ${piece} », variante « ${variante} »`;
+      const lieu = piece === '' ? `la variante ${variante}` : `le composant interne ${piece}, variante ${variante}`;
       const etat = origine === 'autre-composant'
         ? `est lié à \`${token}\`, un token d’un autre composant`
         : origine === 'hors-composant'
           ? `est lié à \`${token}\`, qui n’est pas un token de « ${hote} »`
           : 'a une couleur peinte à la main';
-      return `Dans ${lieu}, le ${PROPRIETES_DE_FIGMA[champ] ?? champ} du layer ${nomDeLayer(layer)}, sous l’instance « ${instance} », ${etat}. ${composant === '' ? 'Le composant placé' : `« ${composant} »`} ne lui donne pas cette couleur.`;
+      return `Dans ${lieu}, le ${PROPRIETES_DE_FIGMA[champ] ?? champ} du layer ${layer}, sous l’instance ${instance}, ${etat}. ${composant === '' ? 'Le composant placé' : `« ${composant} »`} ne lui donne pas cette couleur.`;
     },
     couleurDInstanceStatut: (hote: string, composant: string): string => `Reliez cette couleur à un token de « ${hote} », ou rétablissez celle de ${composant === '' ? 'son composant' : `« ${composant} »`}`,
     // C92 : une icône posée garde la couleur de son composant, que l'hôte devait remplacer (règle Q-M). La phrase dit le fait, le statut le geste.
     couleurDIcone: (piece: string, variante: string, instance: string, champ: string, layer: string, token: string, sousInstance = false, variantes = 1): string => {
-      const quand = variantes > 1 ? `${variantes} variantes` : `la variante « ${variante} »`;
-      const lieu = piece === '' ? quand : `${quand} du composant interne « ${piece} »`;
-      const sujet = sousInstance ? `le layer ${nomDeLayer(instance)} contient une icône qui garde la couleur de son composant` : `l’icône « ${instance} » garde la couleur de son composant`;
+      const quand = variantes > 1 ? `${variantes} variantes` : `la variante ${variante}`;
+      const lieu = piece === '' ? quand : `${quand} du composant interne ${piece}`;
+      const sujet = sousInstance ? `le layer ${instance} contient une icône qui garde la couleur de son composant` : `l’icône ${instance} garde la couleur de son composant`;
       const etat = token === '' ? 'a une couleur peinte à la main' : `est lié à \`${token}\``;
-      return `Dans ${lieu}, ${sujet}. Le ${CHAMPS_DE_COULEUR_D_INSTANCE[champ] ?? champ} du layer ${nomDeLayer(layer)} ${etat}.`;
+      return `Dans ${lieu}, ${sujet}. Le ${CHAMPS_DE_COULEUR_D_INSTANCE[champ] ?? champ} du layer ${layer} ${etat}.`;
     },
     couleurDIconeStatut: (hote: string): string => `Reliez cette couleur à un token de « ${hote} »`,
     couleurDIconeQuestion: (hote: string): string => `Quel token de « ${hote} » doit donner sa couleur à cette icône ?`,
@@ -336,7 +337,7 @@ export const TEXTES_IGNORES = {
     // C93 : un radius ou un stroke weight lié ne dessine rien. La carte d'À faire n'existe qu'après « Ne plus proposer » sur la correction « Retirer les liaisons » : une carte par composant, qui dit le nombre et le geste. Provisoire : à relire par le mainteneur.
     liaisonsSansEffet: (nombre: number, natures: ReadonlySet<string>, layer: string, variable: string): string => {
       if (nombre === 1) {
-        return `Le ${natures.has('rayon') ? 'radius' : 'stroke weight'} du layer ${nomDeLayer(layer)} est lié à \`${variable}\`, mais le layer ne le dessine pas.`;
+        return `Le ${natures.has('rayon') ? 'radius' : 'stroke weight'} du layer ${layer} est lié à \`${variable}\`, mais le layer ne le dessine pas.`;
       }
       const quoi = [...(natures.has('rayon') ? ['de radius'] : []), ...(natures.has('epaisseur') ? ['de stroke weight'] : [])].join(' et ');
       return `${nombre} liaisons ${quoi} ne dessinent rien : le layer n’a ni stroke, ni remplissage, ni effet visible, ni découpe qui s’en servent.`;
@@ -345,9 +346,9 @@ export const TEXTES_IGNORES = {
       ? 'Retirez cette liaison dans Figma, ou gardez-la pour un état à venir'
       : 'Retirez ces liaisons dans Figma, ou gardez-les pour un état à venir'),
     // C81 : un variant lie déjà des layers que d'autres variants gardent en dur. La carte propose de reprendre ses liaisons.
-    modeleEnDur: (layers: number, sorte: 'couleurs' | 'tailles', variants: number): string =>
-      `${layers} layer${layers > 1 ? 's' : ''} ${layers > 1 ? 'ont' : 'a'} ${sorte === 'tailles' ? 'une taille' : 'une couleur'} en dur dans ${variants} variant${variants > 1 ? 's' : ''}.`,
-    modeleLie: (layers: number): string => (layers > 1 ? 'Un variant les lie déjà : ' : 'Un variant le lie déjà : '),
+    modeleEnDur: (layers: number, sorte: 'couleurs' | 'tailles', variants: number | string): string =>
+      `${layers} layer${layers > 1 ? 's' : ''} ${layers > 1 ? 'ont' : 'a'} ${sorte === 'tailles' ? 'une taille' : 'une couleur'} en dur dans ${typeof variants === 'number' ? `${variants} variante${variants > 1 ? 's' : ''}` : variants}.`,
+    modeleLie: (layers: number): string => (layers > 1 ? 'Une variante les lie déjà : ' : 'Une variante le lie déjà : '),
     proposerLesLiaisons: 'Proposer les liaisons',
     proposerLesLiaisonsDe: (phrase: string): string => `Proposer les liaisons : ${phrase}`,
     modeleLayer: 'Layer',
@@ -367,7 +368,7 @@ export const TEXTES_IGNORES = {
     valeursSansRegleStatut: (valeurs: string): string => (valeurs.includes(',') ? 'Ajoutez leurs règles @prop' : 'Ajoutez sa règle @prop'),
     regleSansPropriete: (regle: string, composant: string): string => `La règle \`${regle}\` ne correspond à aucune propriété de ${composant}.`,
     regleSansProprieteStatut: 'Donnez-lui le nom exact de la propriété, ou supprimez-la',
-    regleSurUnAxe: (regle: string): string => `\`${regle}\` est un axe de variants. Une règle @boolean ne le pilote pas.`,
+    regleSurUnAxe: (regle: string): string => `\`${regle}\` est un axe de variantes. Une règle @boolean ne le pilote pas.`,
     regleSurUnAxeStatut: 'Écrivez une règle @prop pour chacune de ses valeurs',
     reglesSansNom: 'Une règle de l’instance de règles ne nomme aucune propriété.',
     regleRenommee: (regle: string, propriete: string): string => `La règle \`${regle}\` ressemble à la propriété \`${propriete}\`.`,
@@ -377,7 +378,7 @@ export const TEXTES_IGNORES = {
     valeurInconnue: (regle: string, propriete: string): string => `La règle \`${regle}\` vise une valeur que \`${propriete}\` n’a pas.`,
     valeurInconnueStatut: 'Corrigez la valeur, ou supprimez la règle',
     // C59, C60, C63 : le thème et la structure des variables.
-    texteSansSurface: (layer: string, token: string): string => `Le layer ${nomDeLayer(layer)} est lié à \`${token}\`, mais aucune surface n’est posée dessous.`,
+    texteSansSurface: (layer: string, token: string): string => `Le layer ${layer} est lié à \`${token}\`, mais aucune surface n’est posée dessous.`,
     texteSansSurfaceStatut: 'Posez-le sur une surface, ou liez-le à un foreground de page',
     aliasDUnAutreMode: (token: string, mode: string, cible: string): string => `En ${mode}, \`${token}\` vise \`${cible}\`, un token d’un autre mode.`,
     aliasDUnAutreModeStatut: 'Choisissez une autre cible dans la fenêtre Variables',
@@ -391,14 +392,14 @@ export const TEXTES_IGNORES = {
     contournementDistantStatut: (library: string | null): string =>
       `Ouvrez le fichier de ${library === null ? 'sa library' : `la library ${library}`} et lancez UCM Architect sur ce composant : il propose la correction de cet alias.`,
     // C65, C67 : la typographie et les règles d'icônes.
-    typoHorsCollection: (layer: string, propriete: string, collection: string): string => `Le ${propriete} du layer ${nomDeLayer(layer)} vise la collection ${collection}.`,
+    typoHorsCollection: (layer: string, propriete: string, collection: string): string => `Le ${propriete} du layer ${layer} vise la collection ${collection}.`,
     typoHorsCollectionStatut: 'Liez-le à une variable de typography',
-    typoSansLiaison: (layer: string, propriete: string): string => `Le ${propriete} du layer ${nomDeLayer(layer)} n’a pas de variable, contrairement aux autres variants.`,
+    typoSansLiaison: (layer: string, propriete: string): string => `Le ${propriete} du layer ${layer} n’a pas de variable, contrairement aux autres variantes.`,
     typoSansLiaisonStatut: 'Liez-le à une variable de typography',
     iconeSansProperty: (propriete: string): string => `L’icône est pilotée par \`${propriete}\`, que le composant ne déclare pas.`,
     iconeSansPropertyStatut: 'Ajoutez la propriété Instance swap au composant',
     // C64, C66 : le texte et les icônes.
-    sansTextStyle: (layer: string): string => `Le layer ${nomDeLayer(layer)} n’a pas le text style des autres variants.`,
+    sansTextStyle: (layer: string): string => `Le layer ${layer} n’a pas le text style des autres variantes.`,
     styleAttendu: (style: string): string => `${style} attendu`,
     sansTextStyleStatut: 'Appliquez le text style dans Figma',
     iconePasUneInstance: 'L’icône n’est pas une instance du composant Icon.',
@@ -412,30 +413,30 @@ export const TEXTES_IGNORES = {
     // C89, C90, C91 : le nom d'un layer, que le contrat publie comme clé.
     noteDeRenommage: 'Le nouveau nom devient celui du layer dans le contrat. Les instances déjà posées perdent les changements faits sur ce layer.',
     /** Une phrase sur un composant interne : elle dit lequel, puis reprend sa propre phrase en minuscule. */
-    dansLeComposantInterne: (composant: string, phrase: string): string => `Dans le composant interne ${nomDeLayer(composant)}, ${phrase.charAt(0).toLowerCase()}${phrase.slice(1)}`,
+    dansLeComposantInterne: (composant: string, phrase: string): string => `Dans le composant interne ${composant}, ${phrase.charAt(0).toLowerCase()}${phrase.slice(1)}`,
     nomParDefaut: (noms: readonly string[]): string => (noms.length === 1
-      ? `Le layer ${nomDeLayer(noms[0])} garde le nom que Figma lui a donné.`
-      : `${noms.length} layers gardent le nom que Figma leur a donné : ${noms.map(nomDeLayer).join(', ')}.`),
+      ? `Le layer ${noms[0]} garde le nom que Figma lui a donné.`
+      : `${noms.length} layers gardent le nom que Figma leur a donné : ${noms.join(', ')}.`),
     nomParDefautStatut: (layers: number): string => (layers === 1 ? 'Renommez-le d’après son rôle' : 'Renommez-les d’après leur rôle'),
     reglesIcones: (noms: readonly string[]): string => (noms.length === 1
-      ? `Une règle @icons cite le layer ${nomDeLayer(noms[0])}. Renommez le layer et la règle ensemble.`
-      : `Des règles @icons citent les layers ${noms.map(nomDeLayer).join(', ')}. Renommez chaque layer avec sa règle.`),
+      ? `Une règle @icons cite le layer ${noms[0]}. Renommez le layer et la règle ensemble.`
+      : `Des règles @icons citent les layers ${noms.join(', ')}. Renommez chaque layer avec sa règle.`),
     // Provisoire (P37, vérification tour 1) : à relire par le mainteneur.
     reglesIconesNonLues: (noms: readonly string[]): string => (noms.length === 1
-      ? `Les règles @icons n’ont pas pu être lues : le layer ${nomDeLayer(noms[0])} pourrait être cité par l’une d’elles, donc aucun nom n’est proposé.`
-      : `Les règles @icons n’ont pas pu être lues : les layers ${noms.map(nomDeLayer).join(', ')} pourraient être cités par l’une d’elles, donc aucun nom n’est proposé.`),
-    lectureIncomplete: 'Le composant est trop gros pour être lu en entier, donc aucun nom n’est proposé : il ne changerait que les variants lus. Réduisez le composant, puis relancez l’analyse.',
+      ? `Les règles @icons n’ont pas pu être lues : le layer ${noms[0]} pourrait être cité par l’une d’elles, donc aucun nom n’est proposé.`
+      : `Les règles @icons n’ont pas pu être lues : les layers ${noms.join(', ')} pourraient être cités par l’une d’elles, donc aucun nom n’est proposé.`),
+    lectureIncomplete: 'Le composant est trop gros pour être lu en entier, donc aucun nom n’est proposé : il ne changerait que les variantes lues. Réduisez le composant, puis relancez l’analyse.',
     texteQuiSuitSonContenu: (textes: ReadonlyArray<{ readonly nom: string; readonly propriete: string }>): string => (textes.length === 1
-      ? `Le layer texte ${nomDeLayer(textes[0].nom)} prend le nom de son texte, que la propriété ${nomDeLayer(textes[0].propriete)} change.`
-      : `${textes.length} layers texte prennent le nom de leur texte, que des propriétés changent : ${textes.map(({ nom }) => nomDeLayer(nom)).join(', ')}.`),
+      ? `Le layer texte ${textes[0].nom} prend le nom de son texte, que la propriété ${textes[0].propriete} change.`
+      : `${textes.length} layers texte prennent le nom de leur texte, que des propriétés changent : ${textes.map(({ nom }) => nom).join(', ')}.`),
     texteQuiSuitSonContenuStatut: (textes: number): string => (textes === 1 ? 'Donnez-lui un nom fixe' : 'Donnez-leur un nom fixe'),
     /** Les variants de chaque nom sont comptés ; sans compte lisible, la phrase donne les noms seuls. */
-    layerSousPlusieursNoms: (propriete: string, noms: ReadonlyArray<{ readonly nom: string; readonly variants: number | null }>): string => {
-      const comptes = noms.every(({ variants }) => variants !== null && variants > 0);
-      const parts = noms.map(({ nom, variants }) => (comptes ? `${nomDeLayer(nom)} dans ${variants} variant${(variants ?? 0) > 1 ? 's' : ''}` : nomDeLayer(nom)));
+    layerSousPlusieursNoms: (propriete: string, noms: ReadonlyArray<{ readonly nom: string; readonly variants: number | string | null }>): string => {
+      const comptes = noms.every(({ variants }) => typeof variants === 'string' || (variants !== null && variants > 0));
+      const parts = noms.map(({ nom, variants }) => (comptes ? `${nom} dans ${typeof variants === 'string' ? variants : `${variants} variante${(variants ?? 0) > 1 ? 's' : ''}`}` : nom));
       const suite = parts.length < 2 ? '' : `${parts.slice(1, -1).map((part) => `, ${part}`).join('')} et ${parts[parts.length - 1]}`;
       const [premier] = noms;
-      return `La propriété ${nomDeLayer(propriete)} pilote le layer ${nomDeLayer(premier.nom)}${comptes ? ` dans ${premier.variants} variant${(premier.variants ?? 0) > 1 ? 's' : ''}` : ''}${suite}.`;
+      return `La propriété ${propriete} pilote le layer ${premier.nom}${comptes ? ` dans ${typeof premier.variants === 'string' ? premier.variants : `${premier.variants} variante${(premier.variants ?? 0) > 1 ? 's' : ''}`}` : ''}${suite}.`;
     },
     layerSousPlusieursNomsStatut: 'Vérifiez qu’il s’agit du même layer, puis donnez-lui un seul nom',
   },

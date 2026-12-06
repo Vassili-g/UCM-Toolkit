@@ -726,20 +726,7 @@
   cursor: pointer;
 }
 
-/* La puce d'une paire de variant hors de la section : la valeur seule, la property en gris quand une autre property porte la même valeur. */
-.puces {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-left: 4px;
-  vertical-align: baseline;
-}
-
-/* Sous la valeur en dur d'une ligne avant / après, les puces s'alignent à gauche. */
-.diff .puces {
-  margin-left: 0;
-}
-
+/* La puce d'une valeur : la valeur seule. */
 .puce-valeur {
   display: inline-flex;
   align-items: baseline;
@@ -752,11 +739,6 @@
   font-weight: 600;
   line-height: 18px;
   white-space: nowrap;
-}
-
-.puce-propriete {
-  color: var(--texte-second);
-  font-weight: 400;
 }
 
 /* Ce qui manque aujourd'hui, comme « aucune règle » : la police du texte, pas celle des chemins. */

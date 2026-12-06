@@ -42,10 +42,12 @@ test('P41 3.2 (1) : les verdicts de la pièce sont les mêmes depuis l’hôte e
   const depuisLHote = await analyserDocument(tokensDeLHote(dessinerLaboratoire('apercu-sans-instance')), { hotes: true });
   const seule: MessageDeTest[] = [];
   const depuisLaPiece = await analyserDocument(dessinDeLaPiece('apercu-sans-instance', 'cellule'), { hotes: true, messages: seule });
+  // La pièce porte le layer dans l'analyse de l'hôte, pas dans la pièce seule : la mention du layer est la seule différence voulue.
+  const sansMention = (constats: readonly ConstatDeTest[]): ConstatDeTest[] => constats.map(({ faits: { mentionDuLayer: _mention, ...faits }, ...reste }) => ({ ...reste, faits }));
   const attendu = codes(depuisLHote.constats, 'C87');
   assert.equal(attendu.length, 1);
   assert.equal(depuisLaPiece.statut, 'complete');
-  assert.deepEqual(codes(depuisLaPiece.constats, 'C87'), attendu);
+  assert.deepEqual(sansMention(codes(depuisLaPiece.constats, 'C87')), sansMention(attendu));
   assert.deepEqual(finale(seule).hotes, { statut: 'unique', hote: { id: 'jeu', nom: 'Lanternon' }, choix: [{ id: 'jeu', nom: 'Lanternon' }], instancesMasqueesIgnorees: false });
 });
 

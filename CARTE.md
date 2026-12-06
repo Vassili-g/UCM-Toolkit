@@ -93,6 +93,7 @@ Définitions des sous-agents de la conversation principale.
 - publish.yml : publie sans jeton
 
 ## tests/
+- loiDesMentions.test.ts : anciennes aides, paires et comptes de variantes écrits en dur, styles de mention hors du langage du socle ; exceptions justifiées sans entrée morte
 Les tests du monorepo lui-même.
 
 - docLinks.test.ts : liens et ancres de la documentation

@@ -63,7 +63,7 @@ test('un fichier qui nomme une sorte ou compte les dimensions liées appelle sor
 
 test('le relevé des imbriqués appelle sorteDeLImbrique, et lui seul', () => {
   const appelants = sources().filter(({ code }) => /\bsorteDeLImbrique\(/.test(code)).map(({ fichier }) => fichier);
-  assert.deepEqual(appelants.sort(), ['imbriquesDuReleve.ts']);
+  assert.deepEqual(appelants.sort(), ['imbriquesDuReleve.ts', 'ui/ignores/modele.ts', 'ui/questions/modele.ts']);
 });
 
 test('la liste des dimensions de layout vient de nodeBindings, pas d’une copie de BINDING_PATTERNS', () => {

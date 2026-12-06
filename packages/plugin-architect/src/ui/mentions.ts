@@ -8,7 +8,7 @@
  * du jeu se lisent dans cet ordre, comme la section Variants de la vue Composant. Le layer d'un constat n'est pas relu ici : le sandbox
  * calcule sa mention (`mentionsDesConstats.ts`).
  */
-import { mentionDeMode, mentionDeVariantes, type JeuDeMention, type Mention, type ModeDeCombinaison, type VariantDeMention } from '@ucm-kit/core/referentiel';
+import { mentionDeLayer, mentionDeMode, mentionDeVariantes, type JeuDeMention, type Mention, type ModeDeCombinaison, type VariantDeMention } from '@ucm-kit/core/referentiel';
 import { creerListeDeMention, creerMention } from 'ucm-plugin-socle/src/ui/Mention';
 
 import { pairesDuNom, type VariantDuJeu } from './composant/variants';
@@ -66,9 +66,20 @@ export function mentionDesVariants(composant: string, variants: readonly Variant
 
 /** La mention d'une variante écrite comme Figma la nomme (`Teinte=Primaire, Forme=Ronde`), ou `null` quand le jeu ne la lit pas. */
 export function mentionDUneVariante(composant: string, variants: readonly VariantDuJeu[], nom: string): Mention | null {
-  const jeu = jeuDeMention(composant, variants);
   const variant = variantDeNom(nom);
+  if (variant === null) return null;
+  const connu = jeuDeMention(composant, variants);
+  const jeu = connu !== null && Object.entries(variant.valeurs).every(([nom, valeur]) => connu.proprietes.some((p) => p.nom === nom && p.valeurs?.includes(valeur)))
+    ? connu : jeuDeMention(composant, [...variants, { id: 'citation', nom }]);
   return jeu === null || variant === null ? null : mentionDeVariantes(jeu, [variant]);
+}
+
+/** Sans relevé dans l'interface, le kit cite le nom et le type connus, sans inventer de porteur. Un type inconnu (vide) ne pose aucun signe. */
+export function mentionDuLayerNomme(nom: string, type = ''): Mention {
+  return mentionDeLayer({ variants: [] }, {
+    id: 'citation', nom, type, parent: null, visible: true, opacite: 1,
+    dimensions: { x: 0, y: 0, largeur: 0, hauteur: 0 }, peintures: [], liaisons: [], valeursEnDur: [],
+  });
 }
 
 /** Les collections et les modes d'une étiquette de mesure : « Components en Mode 1, Theme en Dark ». Sans « en », le mode seul. */

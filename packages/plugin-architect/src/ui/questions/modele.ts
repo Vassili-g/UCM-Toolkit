@@ -18,18 +18,22 @@ import type { CibleDeSaisie } from '@ucm-kit/core/controles';
 
 import type { Constat, Correction } from '../../messages/commun';
 import { cleDeCible } from '../../messages/questions';
-import { lieuDesVariants, type MorceauDeLieu } from '../composant/variants';
+import { type MorceauDeLieu } from '../composant/variants';
 import { TEXTES } from '../textes';
-import { nomDeLayer } from '../textes/commun';
+import { mentionDeComposantImbrique, sorteDeLImbrique, type Mention } from '@ucm-kit/core/referentiel';
+import { lireLaMentionDuLayer } from '../../mentionsDesConstats';
+import { mentionDesVariants, mentionDUneVariante, mentionDuLayerNomme, texteDeLaMention } from '../mentions';
+import { morceauxAvecMentions, phraseAplatie, type MorceauDeTexte } from '../ignores/modele';
+import { citationDeMention } from '../textes/commun';
 import { glypheDe } from 'ucm-plugin-socle/src/ui/Signe';
 
 const T = TEXTES.questionsDuComposant;
 
-/** Un titre : du texte, le layer en olive, un chemin dont un terme est vu, un terme qui part ou un terme qui reste. */
-export type MorceauDeTitre = string | { readonly olive: string } | { readonly variant: string } | { readonly chemin: string; readonly vus: readonly string[] } | { readonly retire: string } | { readonly retenu: string };
+/** Un titre : du texte, une mention, un chemin dont un terme est vu, un terme qui part ou un terme qui reste. */
+export type MorceauDeTitre = string | { readonly mention: Mention } | { readonly chemin: string; readonly vus: readonly string[] } | { readonly retire: string } | { readonly retenu: string };
 
 /** Un nom sur une ligne de l'effet : du texte, avec ce qui part ou ce qui arrive. */
-export type MorceauDEffet = string | { readonly ancien: string } | { readonly nouveau: string };
+export type MorceauDEffet = string | { readonly mention: Mention } | { readonly ancien: string } | { readonly nouveau: string };
 
 export interface ReponseProposee {
   readonly libelle: string;
@@ -43,13 +47,16 @@ export interface CarteDeQuestion {
   /** L'identifiant de la question, que `repondre` et `annuler-reponse` portent. */
   readonly id: string;
   readonly constat: Constat;
+  readonly composant?: string;
   readonly titre: readonly MorceauDeTitre[];
   /** Le titre en texte, pour le nom accessible des boutons. */
   readonly titreEnTexte: string;
   readonly origine: string | null;
-  /** Les variants de la question : leur nombre, puis les puces des paires qu'ils partagent ; vide quand la question ne nomme aucun variant. Ils précèdent `meta`. */
+  /** Les mentions des variantes de la question précèdent `meta` ; vide quand elle ne nomme aucune variante. */
   readonly lieu: readonly MorceauDeLieu[];
   readonly meta: string;
+  readonly mentions?: readonly Mention[];
+  readonly morceauxDeMeta?: readonly MorceauDeTexte[];
   /** Ce que le moteur a compté chez les autres variants ; posé en texte simple après la ligne grise. */
   readonly indice: string | null;
   readonly ancien: readonly MorceauDEffet[];
@@ -58,6 +65,7 @@ export interface CarteDeQuestion {
   readonly autres: readonly ReponseProposee[];
   /** La ligne que la réponse tire : « title sera lié à colors/info/standard/title. » */
   readonly reponseEnTexte: (correction: Correction) => string;
+  readonly reponseEnMorceaux?: (correction: Correction) => readonly MorceauDeTexte[];
   /** Un token proche : aucun bouton n'est mis en avant, et la carte n'a pas de ligne d'effet. */
   readonly proche: boolean;
   /** Ce que deux cartes partagent pour se montrer en une seule ; `null` quand la carte reste seule. */
@@ -74,6 +82,15 @@ export interface ContexteDeQuestions {
   readonly layers: ReadonlyMap<string, string>;
 }
 
+const layerDe = (constat: Constat, nom: string, type?: string): Mention => {
+  const mention = lireLaMentionDuLayer(constat.faits);
+  return mention?.segments.at(-1)?.texte === nom ? mention : mentionDuLayerNomme(nom, type);
+};
+const lieuDeVariantes = (contexte: ContexteDeQuestions, noms: readonly string[]): MorceauDeLieu[] => {
+  const mention = mentionDesVariants(contexte.composant, contexte.variants, noms);
+  return mention === null ? [] : [{ mention }];
+};
+
 const texte = (valeur: string | number | undefined): string | null => (typeof valeur === 'string' && valeur !== '' ? valeur : null);
 const nombre = (valeur: string | number | undefined): number | null => (typeof valeur === 'number' && Number.isFinite(valeur) ? valeur : null);
 
@@ -81,14 +98,14 @@ const nombre = (valeur: string | number | undefined): number | null => (typeof v
  * Ce que la carte ajoute à sa ligne grise quand le constat le dit : le layer est masqué (Q-F3-1), et la réponse règle d'autres segments
  * de la même liaison (`autresEcarts`, Q-F3-16). Vide sinon.
  */
-function faitsAjoutes(constat: Constat, layer: string): string {
-  const masque = TEXTES.carteDuComposant.masquage(layer, texte(constat.faits.masque), texte(constat.faits.ancetre));
+function faitsAjoutes(constat: Constat, layer: string, citer: (mention: Mention) => string): string {
+  const masque = TEXTES.carteDuComposant.masquage(layer, texte(constat.faits.masque), texte(constat.faits.ancetre) === null ? null : citer(mentionDuLayerNomme(texte(constat.faits.ancetre)!)));
   const autres = texte(constat.faits.autresEcarts);
   return [masque, autres === null ? '' : TEXTES.carteDuComposant.reglesAussi(autres)].filter((phrase) => phrase !== '').join(' ');
 }
 
-const avecLesFaits = (constat: Constat, layer: string, meta: string): string => {
-  const ajoutes = faitsAjoutes(constat, layer);
+const avecLesFaits = (constat: Constat, layer: string, meta: string, citer: (mention: Mention) => string): string => {
+  const ajoutes = faitsAjoutes(constat, layer, citer);
   return ajoutes === '' ? meta : `${meta} ${ajoutes}`;
 };
 
@@ -135,6 +152,8 @@ function effetDuSegment(nom: string, segment: string, arrivee: boolean): Morceau
 }
 
 function questionDEtat(constat: Constat, id: string, candidats: readonly { readonly cle?: string; readonly nom: string }[], indice: string, contexte: ContexteDeQuestions): CarteDeQuestion | null {
+  const mentions: Mention[] = [];
+  const citer = (mention: Mention): string => { mentions.push(mention); return citationDeMention(mentions.length - 1); };
   const axe = texte(constat.faits.axe);
   const etat = texte(constat.faits.valeur);
   const actuel = texte(constat.faits.token);
@@ -145,34 +164,36 @@ function questionDEtat(constat: Constat, id: string, candidats: readonly { reado
   const champ = constat.faits.plageDebut !== undefined ? T.texte : constat.faits.champ === 'strokes' ? T.stroke : T.fill;
   const noms = constat.variants.map((variant) => contexte.variants.find((candidat) => candidat.id === variant)?.nom ?? variant);
   const variant = `${axe}=${etat}`;
+  const mentionDeLEtat = mentionDUneVariante(contexte.composant, contexte.variants, variant);
   return {
-    id, constat, origine: null, lieu: noms.length === 0 ? [] : lieuDesVariants(noms),
-    titre: [T.lierLe(champ), { variant }, T.a, { chemin: premier.nom, vus: [etat] }, T.finDeLaQuestion],
+    id, constat, mentions, origine: null, lieu: noms.length === 0 ? [] : lieuDeVariantes(contexte, noms),
+    titre: [T.lierLe(champ), ...(mentionDeLEtat === null ? [] : [{ mention: mentionDeLEtat }]), T.a, { chemin: premier.nom, vus: [etat] }, T.finDeLaQuestion],
     titreEnTexte: `${T.lierLe(champ)}${variant}${T.a}${premier.nom}${T.finDeLaQuestion}`,
-    meta: avecLesFaits(constat, layer, `${T.layerSuivi(layer)}${T.lieAuRepos}`),
+    meta: avecLesFaits(constat, citer(layerDe(constat, layer)), `${T.layerSuivi(citer(layerDe(constat, layer)))}${T.lieAuRepos}`, citer),
     indice,
     ancien: effetDuSegment(actuel, segment, false),
     nouveau: effetDuSegment(premier.nom, etat, true),
     principal: { libelle: T.lierAuTokenDEtat(etat), reponse: reponseDe(premier) },
     autres: candidats.slice(1).map((candidat) => ({ libelle: T.lierA(sansPrefixe(candidat.nom, contexte.composant).split('/').slice(-1)[0]), reponse: reponseDe(candidat) })),
-    reponseEnTexte: (correction) => T.seraLie(layer, correction.apres.nom),
+    reponseEnTexte: (correction) => T.seraLie(citer(layerDe(constat, layer)), correction.apres.nom),
     proche: false, groupe: null,
   };
 }
 
-function questionDeNom(constat: Constat, id: string, candidats: readonly { readonly cle?: string; readonly nom: string }[]): CarteDeQuestion | null {
+function questionDeNom(constat: Constat, id: string, candidats: readonly { readonly cle?: string; readonly nom: string }[], contexte: ContexteDeQuestions): CarteDeQuestion | null {
   const propriete = texte(constat.faits.propriete);
   const avant = texte(constat.faits.avant);
   if (propriete === null || avant === null || candidats.length === 0) return null;
   const premier = candidats[0];
-  const variants = constat.variants.length;
+  const noms = constat.variants.map((id) => contexte.variants.find((v) => v.id === id)?.nom ?? id);
+  const layer = lireLaMentionDuLayer(constat.faits);
   return {
-    id, constat, origine: propriete, lieu: [], indice: null,
-    titre: [T.renommer, { retire: avant }, T.en, { retenu: premier.nom }, T.finDeLaQuestion],
-    titreEnTexte: `${T.renommer}${avant}${T.en}${premier.nom}${T.finDeLaQuestion}`,
-    meta: `${T.lesTokensEmploient(premier.nom)}${T.nVariants(variants)}${T.codeADevoirModifier}`,
-    ancien: [`${propriete}=`, { ancien: avant }],
-    nouveau: [`${propriete}=`, { nouveau: premier.nom }],
+    id, constat, origine: propriete, lieu: lieuDeVariantes(contexte, noms), indice: null,
+    titre: [T.renommer, { retire: avant }, T.en, { retenu: premier.nom }, ...(layer === null ? [] : [T.pourLeLayer, { mention: layer }]), T.finDeLaQuestion],
+    titreEnTexte: `${T.renommer}${avant}${T.en}${premier.nom}${layer === null ? '' : `${T.pourLeLayer}${texteDeLaMention(layer)}`}${T.finDeLaQuestion}`,
+    meta: `${T.lesTokensEmploient(premier.nom)}${T.codeADevoirModifier}`,
+    ancien: [{ ancien: avant }],
+    nouveau: [{ nouveau: premier.nom }],
     principal: { libelle: T.boutonRenommer, reponse: reponseDe(premier) },
     autres: candidats.slice(1).map((candidat) => ({ libelle: T.renommerEn(candidat.nom), reponse: reponseDe(candidat) })),
     reponseEnTexte: (correction) => T.seraRenomme(correction.avant ?? avant, correction.apres.nom),
@@ -181,6 +202,8 @@ function questionDeNom(constat: Constat, id: string, candidats: readonly { reado
 }
 
 function questionDeLiaison(constat: Constat, id: string, candidats: readonly { readonly cle?: string; readonly nom: string }[], contexte: ContexteDeQuestions): CarteDeQuestion | null {
+  const mentions: Mention[] = [];
+  const citer = (mention: Mention): string => { mentions.push(mention); return citationDeMention(mentions.length - 1); };
   if (candidats.length === 0) return null;
   const layer = (constat.layers.length === 1 ? texte(constat.faits.calque) : null) ?? contexte.layers.get(constat.layers[0] ?? '') ?? texte(constat.faits.calque) ?? 'layer';
   const premier = candidats[0];
@@ -190,20 +213,24 @@ function questionDeLiaison(constat: Constat, id: string, candidats: readonly { r
   const autres = candidats.slice(1);
   const suite = autres.length === 0 ? '' : `${autres.map((candidat) => `\`${sansPrefixe(candidat.nom, contexte.composant)}\``).join(', ')}${T.convientAussi(autres.length)}`;
   // C86 : le layer porte souvent un nom de texte (« ou ») ; le titre dit « le layer » pour qu'il ne se lise pas comme un mot de la phrase.
-  const lieu = `${lie === null ? T.sansVariable(layer) : T.liePar(layer, sansPrefixe(lie, contexte.composant))}${constat.code === 'C86' ? T.seuleDuGroupe : ''}`;
+  const lieu = `${lie === null ? T.sansVariable(citer(layerDe(constat, layer))) : T.liePar(citer(layerDe(constat, layer)), sansPrefixe(lie, contexte.composant))}${constat.code === 'C86' ? T.seuleDuGroupe : ''}`;
   const lier = constat.code === 'C86' ? T.lierLeLayer : T.lier;
   const titreDIcone = constat.code === 'C92' ? TEXTES.aFaireDuComposant.couleurDIconeQuestion(texte(constat.faits.hote) ?? contexte.composant) : null;
+  const piece = texte(constat.faits.piece) ?? '';
+  const pieceCitee = piece === '' ? '' : citer(mentionDeComposantImbrique(piece, sorteDeLImbrique({ nom: piece, reglesTrouvees: false })));
+  const variante = mentionDUneVariante(contexte.composant, contexte.variants, texte(constat.faits.variante) ?? '');
+  const varianteCitee = variante === null ? '' : citer(variante);
   return {
-    id, constat, origine: null, lieu: noms.length === 0 ? [] : lieuDesVariants(noms), indice: null,
-    titre: titreDIcone === null ? [lier, { olive: nomDeLayer(layer) }, T.a, { chemin: nom, vus: [layer] }, T.finDeLaQuestion] : [titreDIcone],
-    titreEnTexte: titreDIcone ?? `${lier}${nomDeLayer(layer)}${T.a}${nom}${T.finDeLaQuestion}`,
-    meta: titreDIcone === null ? avecLesFaits(constat, layer, `${noms.length === 0 ? `${lieu.charAt(0).toUpperCase()}${lieu.slice(1)}` : lieu}${suite}`)
-      : TEXTES.aFaireDuComposant.couleurDIcone(texte(constat.faits.piece) ?? '', texte(constat.faits.variante) ?? '', texte(constat.faits.instance) ?? '', texte(constat.faits.champ) ?? 'fills', texte(constat.faits.calque) ?? '', texte(constat.faits.token) ?? '', nombre(constat.faits.sousInstance) === 1),
-    ancien: [lie !== null ? sansPrefixe(lie, contexte.composant) : `${nomDeLayer(layer)}, ${TEXTES.correctionsDuComposant.enDur(texte(constat.faits.champ) ?? 'fills')}`],
+    id, constat, mentions, origine: null, lieu: noms.length === 0 ? [] : lieuDeVariantes(contexte, noms), indice: null,
+    titre: titreDIcone === null ? [lier, { mention: layerDe(constat, layer) }, T.a, { chemin: nom, vus: [layer] }, T.finDeLaQuestion] : [titreDIcone],
+    titreEnTexte: titreDIcone ?? `${lier}${texteDeLaMention(layerDe(constat, layer))}${T.a}${nom}${T.finDeLaQuestion}`,
+    meta: titreDIcone === null ? avecLesFaits(constat, citer(layerDe(constat, layer)), `${noms.length === 0 ? `${lieu.charAt(0).toUpperCase()}${lieu.slice(1)}` : lieu}${suite}`, citer)
+      : TEXTES.aFaireDuComposant.couleurDIcone(pieceCitee, varianteCitee, citer(mentionDuLayerNomme(texte(constat.faits.instance) ?? '', 'INSTANCE')), texte(constat.faits.champ) ?? 'fills', citer(layerDe(constat, layer)), texte(constat.faits.token) ?? '', nombre(constat.faits.sousInstance) === 1),
+    ancien: lie !== null ? [sansPrefixe(lie, contexte.composant)] : [{ mention: layerDe(constat, layer) }, `, ${TEXTES.correctionsDuComposant.enDur(texte(constat.faits.champ) ?? 'fills')}`],
     nouveau: effetDuChemin(nom, layer),
     principal: { libelle: T.boutonLier, reponse: reponseDe(premier) },
     autres: autres.map((candidat) => ({ libelle: T.lierA(sansPrefixe(candidat.nom, contexte.composant).split('/').slice(-1)[0]), reponse: reponseDe(candidat) })),
-    reponseEnTexte: (correction) => T.seraLie(layer, sansPrefixe(correction.apres.nom, contexte.composant)),
+    reponseEnTexte: (correction) => T.seraLie(citer(layerDe(constat, layer)), sansPrefixe(correction.apres.nom, contexte.composant)),
     proche: false, groupe: null,
   };
 }
@@ -215,6 +242,8 @@ type CandidatDeQuestion = { readonly cle?: string; readonly nom: string; readonl
  * dit la valeur adoptée. Deux cartes qui ont même layer, même champ, même valeur et mêmes candidats partagent un groupe.
  */
 function questionProche(constat: Constat, id: string, candidats: readonly CandidatDeQuestion[], contexte: ContexteDeQuestions): CarteDeQuestion | null {
+  const mentions: Mention[] = [];
+  const citer = (mention: Mention): string => { mentions.push(mention); return citationDeMention(mentions.length - 1); };
   const champ = texte(constat.faits.champ);
   const valeur = nombre(constat.faits.valeur);
   const cibles = candidats.map((candidat) => nombre(candidat.valeur));
@@ -230,16 +259,16 @@ function questionProche(constat: Constat, id: string, candidats: readonly Candid
     };
   });
   return {
-    id, constat, origine: null, lieu: [], indice: null,
-    titre: [T.leDeLayer(propriete), { olive: nomDeLayer(layer) }, T.vautSansToken(valeur, famille)],
-    titreEnTexte: `${T.leDeLayer(propriete)}${nomDeLayer(layer)}${T.vautSansToken(valeur, famille)}`,
-    meta: avecLesFaits(constat, layer, T.lierChangeLeRendu),
+    id, constat, mentions, origine: null, lieu: [], indice: null,
+    titre: [T.leDeLayer(propriete), { mention: layerDe(constat, layer) }, T.vautSansToken(valeur, famille)],
+    titreEnTexte: `${T.leDeLayer(propriete)}${texteDeLaMention(layerDe(constat, layer))}${T.vautSansToken(valeur, famille)}`,
+    meta: avecLesFaits(constat, citer(layerDe(constat, layer)), T.lierChangeLeRendu, citer),
     ancien: [], nouveau: [],
     principal: propositions[0], autres: propositions.slice(1),
     reponseEnTexte: (correction) => {
       const rang = candidats.findIndex((candidat) => (candidat.cle !== undefined ? candidat.cle === correction.apres.cle : candidat.nom === correction.apres.nom));
       const token = sansPrefixe(correction.apres.nom, contexte.composant);
-      return rang < 0 ? T.seraLie(layer, token) : T.valeurChange(layer, token, valeur, cibles[rang] as number);
+      return rang < 0 ? T.seraLie(citer(layerDe(constat, layer)), token) : T.valeurChange(citer(layerDe(constat, layer)), token, valeur, cibles[rang] as number);
     },
     proche: true,
     groupe: JSON.stringify([layer, champ, valeur, candidats.map((candidat) => [reponseDe(candidat), candidat.valeur])]),
@@ -248,29 +277,37 @@ function questionProche(constat: Constat, id: string, candidats: readonly Candid
 
 /** La carte d'une cible de question à champ libre : le titre, la ligne grise (suggestion, noms actuels, effet du renommage) et le champ. */
 function carteDeSaisie(constat: Constat, rang: number, cible: CibleDeSaisie, contexte: ContexteDeQuestions): CarteDeQuestion {
+  const mentions: Mention[] = [];
+  const citer = (mention: Mention): string => { mentions.push(mention); return citationDeMention(mentions.length - 1); };
   const id = cleDeCible(constat.question?.id ?? constat.id, rang);
   const noms = cible.variants.map((variant) => contexte.variants.find((candidat) => candidat.id === variant)?.nom ?? variant);
   const nom = cible.noms.length === 1 ? cible.noms[0] : null;
   return {
-    id, constat, origine: null, lieu: noms.length === 0 ? [] : lieuDesVariants(noms), indice: null,
-    titre: nom === null ? [T.nommerLeLayerDesVariants] : [T.nommerLeLayer, { olive: nomDeLayer(nom) }],
-    titreEnTexte: nom === null ? T.nommerLeLayerDesVariants : `${T.nommerLeLayer}${nomDeLayer(nom)}`,
+    id, constat, mentions, origine: null, lieu: noms.length === 0 ? [] : lieuDeVariantes(contexte, noms), indice: null,
+    titre: nom === null ? [T.nommerLeLayerDesVariants] : [T.nommerLeLayer, { mention: layerDe(constat, nom, cible.type) }],
+    titreEnTexte: nom === null ? T.nommerLeLayerDesVariants : `${T.nommerLeLayer}${texteDeLaMention(layerDe(constat, nom, cible.type))}`,
     meta: [
-      cible.propose === undefined ? '' : T.nomSuggere(cible.propose),
-      cible.presents.length === 0 ? '' : T.nomsActuels(cible.presents),
+      cible.propose === undefined ? '' : T.nomSuggere(citer(mentionDuLayerNomme(cible.propose, cible.type))),
+      cible.presents.length === 0 ? '' : T.nomsActuels(cible.presents.map((nom) => citer(mentionDuLayerNomme(nom, cible.type)))),
       TEXTES.aFaireDuComposant.noteDeRenommage,
     ].filter((phrase) => phrase !== '').join(' '),
     ancien: [], nouveau: [],
     principal: { libelle: T.boutonRenommer, reponse: '' }, autres: [],
-    reponseEnTexte: (correction) => T.seraRenomme(correction.avant ?? nom ?? '', correction.apres.nom),
+    reponseEnTexte: (correction) => T.layerSeraRenomme(citer(mentionDuLayerNomme(correction.avant ?? nom ?? '', cible.type)), citer(mentionDuLayerNomme(correction.apres.nom, cible.type))),
     proche: false, groupe: null, saisie: { type: cible.type }, layers: cible.layers,
   };
+}
+
+function finirLaCarte(carte: CarteDeQuestion | null, composant: string): CarteDeQuestion | null {
+  if (carte === null) return null;
+  const titreEnTexte = carte.titre.map((m) => typeof m === 'string' ? m : 'mention' in m ? texteDeLaMention(m.mention) : 'chemin' in m ? m.chemin : 'retire' in m ? m.retire : m.retenu).join('');
+  return { ...carte, composant, titreEnTexte, reponseEnTexte: (correction) => phraseAplatie(carte.reponseEnTexte(correction), carte.mentions ?? []), reponseEnMorceaux: (correction) => morceauxAvecMentions(carte.reponseEnTexte(correction), carte.mentions ?? []), meta: phraseAplatie(carte.meta, carte.mentions ?? []), morceauxDeMeta: morceauxAvecMentions(carte.meta, carte.mentions ?? []) };
 }
 
 /** Les cartes d'un constat : une par cible pour une question à champ libre, une seule pour les autres, aucune sans proposition à faire. */
 export function cartesDeQuestion(constat: Constat, contexte: ContexteDeQuestions): CarteDeQuestion[] {
   const cibles = constat.question?.saisie?.cibles;
-  if (cibles !== undefined) return cibles.map((cible, rang) => carteDeSaisie(constat, rang, cible, contexte));
+  if (cibles !== undefined) return cibles.map((cible, rang) => finirLaCarte(carteDeSaisie(constat, rang, cible, contexte), contexte.composant)!);
   const carte = carteDeQuestion(constat, contexte);
   return carte === null ? [] : [carte];
 }
@@ -279,16 +316,16 @@ export function cartesDeQuestion(constat: Constat, contexte: ContexteDeQuestions
 export function carteDeQuestion(constat: Constat, contexte: ContexteDeQuestions): CarteDeQuestion | null {
   const { question } = constat;
   if (!question) return null;
-  if (constat.code === 'C12' || constat.code === 'C13') return questionDeNom(constat, question.id, question.candidats);
+  if (constat.code === 'C12' || constat.code === 'C13') return finirLaCarte(questionDeNom(constat, question.id, question.candidats, contexte), contexte.composant);
   if (constat.code === 'C16' && question.indice !== undefined) {
     const etat = questionDEtat(constat, question.id, question.candidats, question.indice, contexte);
-    if (etat) return etat;
+    if (etat) return finirLaCarte(etat, contexte.composant);
   }
   if (constat.code === 'C29' && constat.faits.proche === 1) {
     const proche = questionProche(constat, question.id, question.candidats, contexte);
-    if (proche) return proche;
+    if (proche) return finirLaCarte(proche, contexte.composant);
   }
-  return questionDeLiaison(constat, question.id, question.candidats, contexte);
+  return finirLaCarte(questionDeLiaison(constat, question.id, question.candidats, contexte), contexte.composant);
 }
 
 /** Des cartes que la liste montre en une : une par variant dans le kit, une seule à l'écran. */

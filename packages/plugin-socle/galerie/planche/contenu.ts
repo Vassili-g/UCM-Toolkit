@@ -7,13 +7,28 @@
  */
 import { creerAlerte, creerGravite, creerLienExterne, creerPastilleDeCompte, marquerDuTon } from '../../src/ui/Alerte';
 import { creerColonnes, creerLigneDeDiff, creerResultat, marquerCarteCiblee } from '../../src/ui/Changement';
-import { creerChemin, creerCheminEnPhrase, creerCheminLigne, creerSegmentAncien, creerSegmentNouveau, creerVariantEnPhrase } from '../../src/ui/Chemin';
+import { creerChemin, creerCheminEnPhrase, creerCheminLigne, creerSegmentAncien, creerSegmentNouveau } from '../../src/ui/Chemin';
+import { mentionDeVariantes, type JeuDeMention } from '@ucm-kit/core/referentiel';
+import { creerMention } from '../../src/ui/Mention';
 import { createButton as creerButton } from '../../src/ui/Button';
 import { creerChevron } from '../../src/ui/Chevron';
 import { creerPuceFiltre, creerRechercheActive } from '../../src/ui/Filtre';
 import { creerRenommage } from '../../src/ui/Jeton';
 
 type Partie = string | Node;
+
+const VARIANTES = [
+  { valeurs: { Severity: 'warning', Variant: 'standard' } },
+  { valeurs: { Severity: 'warning', Variant: 'filled' } },
+];
+const JEU: JeuDeMention = {
+  jeu: { nom: 'Pastille' },
+  proprietes: [
+    { nom: 'Severity', type: 'VARIANT', valeurs: ['warning'], defaut: 'warning' },
+    { nom: 'Variant', type: 'VARIANT', valeurs: ['standard', 'filled'], defaut: 'standard' },
+  ],
+  variants: VARIANTES,
+};
 
 function paragraphe(...parties: Partie[]): HTMLParagraphElement {
   const element = document.createElement('p');
@@ -96,7 +111,7 @@ function constat(): HTMLDivElement {
   titre.className = 'constat-titre';
   const phrase = document.createElement('span');
   phrase.className = 'phrase-regle';
-  phrase.append(creerVariantEnPhrase('Severity=warning', 'Variant=filled'), ' n’existe pas.');
+  phrase.append(creerMention(mentionDeVariantes(JEU, [VARIANTES[1]])), ' n’existe pas.');
   titre.append(creerGravite('verifier'), phrase);
   const meta = document.createElement('span');
   meta.className = 'meta';
@@ -150,7 +165,7 @@ export function montrerLaPlanche(hote: HTMLElement): void {
     intertitre('Chemins'),
     paragraphe('Un chemin seul dans sa colonne : ', creerChemin('theme/primary/surface/default')),
     paragraphe('Un chemin dans une phrase : la variable ', creerCheminEnPhrase('theme/info/soft/page/foreground'), ' vise ', creerCheminEnPhrase('brands/info/light/700'), '.'),
-    paragraphe('Un variant dans une phrase : le texte de ', creerVariantEnPhrase('Severity=warning', 'Variant=standard'), ' manque de contraste.'),
+    paragraphe('Une variante dans une phrase : le texte de ', creerMention(mentionDeVariantes(JEU, [VARIANTES[0]])), ' manque de contraste.'),
     paragraphe('Un groupe mis en avant : ', creerChemin('Modal/backgrond/default', { vus: ['backgrond'] })),
     paragraphe('Une variable mise en avant : ', creerChemin('Card/bg/default', { vus: ['default'] })),
     paragraphe('Un renommage dans une liste : ', creerChemin('Button/background/hover', { ajouts: ['background'], lien: true })),

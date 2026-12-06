@@ -20,6 +20,7 @@
  * `tete` nomme le groupe ouvert. L'entrée la place au-dessus des onglets :
  * elle se lit dans chaque vue, et se met à jour même quand la table est cachée.
  */
+import { mentionDesModes, poserUneMention, texteDeLaMention } from './mentions';
 import { creerChemin, creerCheminEnPhrase } from 'ucm-plugin-socle/src/ui/Chemin';
 import { familles, modesDeFamille } from '../indexation';
 import { TYPES_DE_VARIABLE, type CollectionRelevee, type VariableRelevee } from '../modele';
@@ -138,13 +139,18 @@ export function creerTable(app: Application): Composant & { readonly tete: HTMLE
   const valeurDeLaRecherche = valeurCherchee(app);
 
   /** L'en-tête d'une colonne et sa poignée. `cle` désigne une colonne de valeur ; sans elle, `colonne` est le nom ou le type. */
-  function cellule(texte: string, colonne: keyof typeof COLONNES, cle?: string): HTMLDivElement {
+  function cellule(texte: string, colonne: keyof typeof COLONNES, cle?: string, mode?: string): HTMLDivElement {
     const element = document.createElement('div');
     element.className = 'cellule-entete';
     element.setAttribute('role', 'columnheader');
     const libelle = document.createElement('span');
     libelle.className = 'cellule-entete-nom';
-    libelle.textContent = texte;
+    const mention = mode === undefined ? null : mentionDesModes(mode);
+    if (mention === null) libelle.textContent = texte;
+    else {
+      poserUneMention(libelle, mention, []);
+      if (texte !== mode) libelle.append(texte.slice(mode!.length));
+    }
     const poignee = creerPoignee({
       etiquette: TEXTES.largeurDe(texte),
       infobulle: TEXTES.largeurAide,
@@ -191,10 +197,10 @@ export function creerTable(app: Application): Composant & { readonly tete: HTMLE
    * L'en-tête de la colonne unique. Une recherche dont tous les résultats sont d'une collection à un seul mode le nomme, puisque la
    * valeur est celle de ce mode ; sinon la colonne suit le contexte actif.
    */
-  function titreDeLaColonneUnique(recherche: boolean, trouvees: readonly VariableRelevee[]): string {
+  function titreDeLaColonneUnique(recherche: boolean, trouvees: readonly VariableRelevee[]): { texte: string; mode?: string } {
     const collections = new Set(trouvees.map((variable) => variable.collection));
     const collection = recherche && collections.size === 1 ? app.etat.index?.collections.get([...collections][0]) : undefined;
-    return collection && collection.modes.length === 1 ? TEXTES.defautDeFamille(collection.modes[0].nom) : TEXTES.colonneContexte;
+    return collection && collection.modes.length === 1 ? { texte: TEXTES.defautDeFamille(collection.modes[0].nom), mode: collection.modes[0].nom } : { texte: TEXTES.colonneContexte };
   }
 
   function rendreLigne(rang: number): HTMLElement {
@@ -287,7 +293,8 @@ export function creerTable(app: Application): Composant & { readonly tete: HTMLE
       for (const { mode } of choix) {
         const option = document.createElement('option');
         option.value = mode.id;
-        option.textContent = mode.nom;
+        const mention = mentionDesModes(mode.nom);
+        option.textContent = mention === null ? mode.nom : texteDeLaMention(mention);
         option.selected = mode.id === actuel;
         menu.append(option);
       }
@@ -334,12 +341,13 @@ export function creerTable(app: Application): Composant & { readonly tete: HTMLE
 
       colonnesDeValeur = modesDeLaCollection.length === 0 ? [COLONNE_DU_CONTEXTE] : modesDeLaCollection.map((mode) => `${collection?.id}:${mode.id}`);
       poserColonnes();
+      const unique = titreDeLaColonneUnique(recherche, lignes);
       entete.replaceChildren(
         cellule(TEXTES.colonneNom, 'nom'),
         cellule(TEXTES.colonneType, 'type'),
         ...(modesDeLaCollection.length === 0
-          ? [cellule(titreDeLaColonneUnique(recherche, lignes), 'valeur', COLONNE_DU_CONTEXTE)]
-          : modesDeLaCollection.map((mode, rang) => cellule(mode.id === collection?.modeParDefaut ? TEXTES.defautDeFamille(mode.nom) : mode.nom, 'valeur', colonnesDeValeur[rang]))),
+          ? [cellule(unique.texte, 'valeur', COLONNE_DU_CONTEXTE, unique.mode)]
+          : modesDeLaCollection.map((mode, rang) => cellule(mode.id === collection?.modeParDefaut ? TEXTES.defautDeFamille(mode.nom) : mode.nom, 'valeur', colonnesDeValeur[rang], mode.nom))),
       );
 
       const cle = JSON.stringify([position.collection, position.groupe, position.recherche, position.filtres, modesDeLaCollection.length, etat.preferences.vueCompacte, etat.releve?.revision]);

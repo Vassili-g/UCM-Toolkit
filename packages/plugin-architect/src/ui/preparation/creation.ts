@@ -3,6 +3,7 @@
  * les variables, puis le résultat en tête de Corrections. L'écriture se fait dans le sandbox (`creer-variables`) ; l'interface ne
  * garde que la préparation à l'écran et les réponses du designer.
  */
+import { mentionDesModes, poserUneMention } from '../mentions';
 import { creerAlerte } from 'ucm-plugin-socle/src/ui/Alerte';
 import { createButton } from 'ucm-plugin-socle/src/ui/Button';
 import { creerChemin, creerCheminEnPhrase } from 'ucm-plugin-socle/src/ui/Chemin';
@@ -43,10 +44,10 @@ const aCreer = (preparation: PreparationVue): readonly VariableVue[] => preparat
 const dejaPresentes = (preparation: PreparationVue): readonly VariableVue[] => preparation.variables.filter((variable) => variable.etat === 'existe-identique' || variable.etat === 'existe-divergente');
 
 /** Les cibles distinctes d'une variable, une par ligne ; le mode précède la cible quand elles diffèrent. */
-function ciblesDe(variable: VariableVue): readonly string[] {
+function ciblesDe(variable: VariableVue): readonly { mode: string | null; cible: string }[] {
   const parMode = Object.entries(variable.cibles);
   const distinctes = new Set(parMode.map(([, cible]) => cible));
-  return distinctes.size <= 1 ? [...distinctes] : parMode.map(([mode, cible]) => `${mode} : ${cible}`);
+  return distinctes.size <= 1 ? [...distinctes].map((cible) => ({ mode: null, cible })) : parMode.map(([mode, cible]) => ({ mode, cible }));
 }
 
 export function monterCreation({ coquille, envoyer, nomDuFichier, surCreation }: OptionsDeCreation): Creation {
@@ -74,8 +75,10 @@ export function monterCreation({ coquille, envoyer, nomDuFichier, surCreation }:
     const nom = el('span', 'chemin');
     nom.append(creerChemin(variable.nom));
     const vise = el('span', 'chemin-apres');
-    ciblesDe(variable).forEach((cible, rang) => {
+    ciblesDe(variable).forEach(({ mode, cible }, rang) => {
       if (rang > 0) vise.append(el('br'));
+      const mention = mentionDesModes(mode);
+      if (mention !== null) { poserUneMention(vise, mention, []); vise.append(' : '); }
       vise.append(creerChemin(cible));
     });
     ligne.append(nom, vise);
@@ -89,11 +92,15 @@ export function monterCreation({ coquille, envoyer, nomDuFichier, surCreation }:
     const nom = el('span', 'chemin');
     nom.append(creerChemin(variable.nom));
     const vise = el('span', 'chemin-apres');
-    const [cible = ''] = ciblesDe(variable);
+    const [{ mode = null, cible = '' } = {}] = ciblesDe(variable);
+    const cibleEnPhrase = document.createDocumentFragment();
+    const mention = mentionDesModes(mode);
+    if (mention !== null) { poserUneMention(cibleEnPhrase, mention, []); cibleEnPhrase.append(' : '); }
+    cibleEnPhrase.append(creerCheminEnPhrase(cible));
     if (variable.etat === 'existe-identique') {
-      vise.append(el('span', 'meta', T.preparationCreationExistanteVise), document.createTextNode(' '), creerCheminEnPhrase(cible), el('br'), el('span', 'meta', T.preparationCreationGardee));
+      vise.append(el('span', 'meta', T.preparationCreationExistanteVise), document.createTextNode(' '), cibleEnPhrase, el('br'), el('span', 'meta', T.preparationCreationGardee));
     } else {
-      vise.append(el('span', 'meta', T.preparationExistanteAutre), document.createTextNode(' '), creerCheminEnPhrase(cible), el('br'));
+      vise.append(el('span', 'meta', T.preparationExistanteAutre), document.createTextNode(' '), cibleEnPhrase, el('br'));
       for (const [choix, libelle] of [['garder', T.preparationGarder], ['remplacer', T.preparationRemplacer]] as const) {
         const etiquette = el('label', 'meta');
         const radio = el('input');

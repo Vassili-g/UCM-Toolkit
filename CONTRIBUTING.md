@@ -207,10 +207,10 @@ pas « marges intérieures ».
 Cette règle vaut pour l’interface de chaque plugin, pas seulement pour les
 messages de l’export. Un réglage de variable garde son nom Figma : un scope
 reste un scope, jamais une « portée ». Dans un message de l’export, un variant
-s’écrit comme Figma le nomme : `Severity=info, Variant=standard`. Dans UCM
-Architect, il s’écrit en puces de valeur : `info` `standard`. La paire exacte
-de Figma s’affiche au survol. La propriété reste dans la puce quand deux
-propriétés du jeu partagent la valeur.
+s’écrit comme Figma le nomme : `Severity=info, Variant=standard`.
+Les mentions suivent [la règle du kit](./packages/kit/invariants/referentiel.md),
+définie dans `packages/kit/src/referentiel/mentions.ts`.
+`tests/loiDesMentions.test.ts` contrôle les sources des plugins.
 
 Les termes du modèle UCM restent aussi tels quels : `solid`, `surface`, `page`,
 `soft`, `vivid`, `background`, `foreground`. Une description en français peut
