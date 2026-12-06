@@ -18,11 +18,15 @@
  */
 import { familleDeChampSansEffet, proprietesDeComposantDuChamp } from '@ucm-kit/core/controles';
 import { ecrireContraste, ecrireSeuil } from '@ucm-kit/core/emplois';
+import type { Mention } from '@ucm-kit/core/referentiel';
 
 import type { Constat, Correction } from '../../messages/commun';
+import { lireLaMentionDuLayer } from '../../mentionsDesConstats';
 import { lieuDesVariants, pairesCommunes, pairesDuNom, paireDeFigma, type MorceauDeLieu } from '../composant/variants';
+import { mentionDesModes, mentionDesVariants, texteDeLaMention } from '../mentions';
 import { carteDeQuestion } from '../questions/modele';
 import { TEXTES } from '../textes';
+import { citationDeMention, MOTIF_DE_CITATION } from '../textes/commun';
 
 const T = TEXTES.aFaireDuComposant;
 const TC = TEXTES.carteDuComposant;
@@ -49,8 +53,8 @@ const SECTION_DE_LA_FAMILLE: Readonly<Record<Constat['famille'], SectionDAFaire>
   typographie: 'typographie', visibilite: 'visibilite', export: 'visibilite',
 };
 
-/** Du texte, un mot cité, un variant écrit comme Figma le nomme ou un chemin de token. */
-export type MorceauDeTexte = string | { readonly code: string } | { readonly variant: string } | { readonly chemin: string };
+/** Du texte, un mot cité, un variant écrit comme Figma le nomme, un chemin de token, ou une mention (layer, mode, variantes) que le socle dessine. */
+export type MorceauDeTexte = string | { readonly code: string } | { readonly variant: string } | { readonly chemin: string } | { readonly mention: Mention };
 
 export interface ContexteDAFaire {
   readonly composant: string;
@@ -97,6 +101,8 @@ export interface CarteDAFaire {
   readonly aSelectionner: readonly string[];
   readonly section: SectionDAFaire;
   readonly phrase: string;
+  /** La phrase en morceaux quand elle cite une mention ; absent sinon, et `phrase` se découpe par `morceauxDuTexte`. `phrase` en garde le texte seul. */
+  readonly morceaux?: readonly MorceauDeTexte[];
   /** La ligne grise sous la phrase ; vide quand le constat ne désigne aucun lieu. */
   readonly lieu: readonly MorceauDeLieu[];
   readonly statut: string | null;
@@ -105,7 +111,8 @@ export interface CarteDAFaire {
   readonly modele?: ModeleDeCarte;
 }
 
-type Contenu = Omit<CarteDAFaire, 'constat' | 'groupe' | 'aSelectionner' | 'section' | 'faits' | 'lieu'> & { readonly lieu: string | readonly MorceauDeLieu[]; readonly faits?: readonly FaitDeCarte[] };
+/** `phrase` écrit `citationDeMention(rang)` là où la mention de ce rang, dans `mentions`, se pose. */
+type Contenu = Omit<CarteDAFaire, 'constat' | 'groupe' | 'aSelectionner' | 'section' | 'faits' | 'lieu' | 'morceaux'> & { readonly lieu: string | readonly MorceauDeLieu[]; readonly faits?: readonly FaitDeCarte[]; readonly mentions?: readonly Mention[] };
 
 const PAIRES = '[A-Z][A-Za-z0-9]*=[\\w-]+';
 const MOTIF = new RegExp(`(${PAIRES}(?:, ${PAIRES})*)|((?<![\\w=])[a-z0-9-]+(?:/[a-z0-9,.{}-]+)+)`, 'g');
@@ -129,6 +136,25 @@ export function morceauxDuTexte(texte: string): MorceauDeTexte[] {
   });
   return morceaux.filter((morceau) => morceau !== '');
 }
+
+/** Découpe une phrase où `citationDeMention(rang)` marque la place d'une mention de `mentions` ; le reste passe par `morceauxDuTexte`. */
+export function morceauxAvecMentions(phrase: string, mentions: readonly Mention[]): MorceauDeTexte[] {
+  const morceaux: MorceauDeTexte[] = [];
+  let curseur = 0;
+  for (const trouvee of phrase.matchAll(MOTIF_DE_CITATION)) {
+    const debut = trouvee.index ?? 0;
+    morceaux.push(...morceauxDuTexte(phrase.slice(curseur, debut)));
+    const mention = mentions[Number(trouvee[1])];
+    if (mention !== undefined) morceaux.push({ mention });
+    curseur = debut + trouvee[0].length;
+  }
+  morceaux.push(...morceauxDuTexte(phrase.slice(curseur)));
+  return morceaux;
+}
+
+/** La phrase sans mise en forme, pour les noms accessibles et les tests : chaque mention y est son texte. */
+const phraseAplatie = (phrase: string, mentions: readonly Mention[]): string =>
+  phrase.replace(MOTIF_DE_CITATION, (_, rang: string) => (mentions[Number(rang)] === undefined ? '' : texteDeLaMention(mentions[Number(rang)])));
 
 const texte = (valeur: string | number | undefined): string | null => (typeof valeur === 'string' && valeur !== '' ? valeur : typeof valeur === 'number' ? String(valeur) : null);
 
@@ -181,10 +207,16 @@ export function cheminDuCalque(constat: Constat, contexte: ContexteDAFaire): str
 export function lieuDe(constat: Constat, contexte: ContexteDAFaire, options: { readonly variantsDansLaPhrase?: boolean; readonly apres?: readonly string[]; readonly sansLayer?: boolean } = {}): MorceauDeLieu[] {
   const parties: MorceauDeLieu[][] = [];
   const noms = nomsDesVariants(constat, contexte);
-  if (options.variantsDansLaPhrase !== true) parties.push(lieuDesVariants(noms));
+  if (options.variantsDansLaPhrase !== true) {
+    const variantes = mentionDesVariants(contexte.composant, contexte.variants, noms);
+    parties.push(variantes === null ? lieuDesVariants(noms) : [{ mention: variantes }]);
+  }
   const calque = options.sansLayer === true ? null : cheminDuCalque(constat, contexte);
   // Le layer racine d'un variant porte le nom du variant : le répéter n'apprend rien.
-  if (calque !== null && !noms.includes(calque)) parties.push([T.layer(calque, parties.length === 0)]);
+  if (calque !== null && !noms.includes(calque)) {
+    const mentionDuLayer = lireLaMentionDuLayer(constat.faits);
+    parties.push(mentionDuLayer === null ? [T.layer(calque, parties.length === 0)] : [{ mention: mentionDuLayer }]);
+  }
   parties.push(...(options.apres ?? []).map((partie) => [partie]));
   return parties.flatMap((partie, rang) => (rang === 0 ? partie : [', ', ...partie]));
 }
@@ -233,8 +265,18 @@ function modesQuiVarient(etiquettes: readonly string[]): (etiquette: string) => 
 function modesDuConstat(faits: Constat['faits']): { mode: string | null; rapports: [string, number][] } {
   const rapports = rapportsMesures(texte(faits.rapports));
   const mode = texte(faits.mode);
-  const reduire = modesQuiVarient(rapports.map(([etiquette]) => etiquette));
+  // Le mode du constat compte parmi les mesures qu'on compare : une seule autre mesure suffit à voir quelle collection varie.
+  const reduire = modesQuiVarient([...(mode === null ? [] : [mode]), ...rapports.map(([etiquette]) => etiquette)]);
   return { mode: mode === null ? null : reduire(mode), rapports: rapports.map(([etiquette, rapport]) => [reduire(etiquette), rapport]) };
+}
+
+/** Les modes d'un constat de contraste cités par la mention du kit : la phrase écrit la citation, la carte pose la mention. Sans mode qui varie, rien à citer. */
+function modesCites(faits: Constat['faits']): { readonly modes: string | null; readonly mentions: readonly Mention[] } {
+  const mode = texte(faits.mode);
+  const mesures = rapportsMesures(texte(faits.rapports)).map(([etiquette]) => etiquette);
+  // Un relevé ancien peut garder une collection à mode constant : `modesQuiVarient` la retire, comme pour les lignes de mesure.
+  const mention = mentionDesModes(mode === null ? null : modesQuiVarient([mode, ...mesures])(mode));
+  return mention === null ? { modes: null, mentions: [] } : { modes: citationDeMention(0), mentions: [mention] };
 }
 
 /** Les autres modes mesurés, une ligne chacun : « intencial en Light : 7,1:1 ». Vide quand le fait manque ou n'est pas lisible. */
@@ -250,7 +292,8 @@ function contrasteSurUnFond(constat: Constat, contexte: ContexteDAFaire, fond: s
   const { faits } = constat;
   const variable = texte(faits.variableDuTheme);
   const { mode, rapports } = modesDuConstat(faits);
-  const base = T.contrasteSurUnFond(fond, usage, mesure.rapport, mesure.seuil, modesEnPhrase(mode));
+  const cites = modesCites(faits);
+  const base = T.contrasteSurUnFond(fond, usage, mesure.rapport, mesure.seuil, cites.modes);
   let garantie: string;
   let statut: string;
   if (fond === 'page-figma') {
@@ -272,7 +315,7 @@ function contrasteSurUnFond(constat: Constat, contexte: ContexteDAFaire, fond: s
   const detail: FaitDeCarte[] = usage === 'stroke' || usage === 'anneau' ? [] : [{ libelle: T.mesure, mesure: { ...mesure, modes: mode ?? '', echantillon } }];
   const lignes = lignesDesAutresModes(rapports);
   if (detail.length > 0 && lignes.length > 0) detail.push({ libelle: T.autresModes, lignes });
-  return { phrase: `${base} ${garantie}`, lieu: lieuDe(constat, contexte), statut, faits: detail };
+  return { phrase: `${base} ${garantie}`, mentions: cites.mentions, lieu: lieuDe(constat, contexte), statut, faits: detail };
 }
 
 function contraste(constat: Constat, contexte: ContexteDAFaire): Contenu {
@@ -288,11 +331,13 @@ function contraste(constat: Constat, contexte: ContexteDAFaire): Contenu {
   const fondNomme = texte(faits.fondNomme);
   if (fondNomme !== null && mesure !== null) return contrasteSurUnFond(constat, contexte, fondNomme, usage, mesure);
   const { mode, rapports } = modesDuConstat(faits);
-  const phrase = T.manqueDeContraste(usage, modesEnPhrase(mode));
+  const cites = modesCites(faits);
+  const phrase = T.manqueDeContraste(usage, cites.modes);
   if (usage === 'stroke' || usage === 'anneau') {
     const calque = texte(faits.calque) ?? 'ring';
     return {
       phrase,
+      mentions: cites.mentions,
       lieu: lieuDe(constat, contexte, { sansLayer: mesure !== null, apres: mesure === null ? [] : [T.auLieuDe(mesure.rapport, mesure.seuil)] }),
       statut: usage === 'anneau' ? T.manqueDeContrasteDeLAnneauStatut(calque) : T.manqueDeContrasteDuStrokeStatut,
     };
@@ -305,7 +350,7 @@ function contraste(constat: Constat, contexte: ContexteDAFaire): Contenu {
   const autres = nombre(faits.autresModes);
   if (mesure !== null && lignes.length > 0) detail.push({ libelle: T.autresModes, lignes });
   else if (mesure !== null && autres !== null && autres > 0) detail.push({ libelle: T.autresModes, texte: T.sousLeSeuil(autres) });
-  return { phrase, lieu: lieuDe(constat, contexte), statut: T.manqueDeContrasteStatut, faits: detail };
+  return { phrase, mentions: cites.mentions, lieu: lieuDe(constat, contexte), statut: T.manqueDeContrasteStatut, faits: detail };
 }
 
 /** Ce que l'accessibilité dit d'autre qu'un rapport : le texte sous 12 px (C49), l'anneau (C51) et la cible (C52). */
@@ -707,7 +752,9 @@ function liaisonOuNom(constat: Constat, contexte: ContexteDAFaire): Contenu | nu
       const famille = texte(faits.familleDuGroupe);
       const lies = (texte(faits.champsDuGroupe) ?? '').split(',').filter(Boolean);
       const propriete = famille !== null ? (famille === 'epaisseur' ? 'stroke weight' : 'radius') : T.proprieteDeFigma(champ);
-      const layer = calqueDe(constat, contexte) ?? '';
+      // Le layer se cite par la mention que le sandbox a calculée ; sans elle, par son nom.
+      const mentionDuLayer = lireLaMentionDuLayer(faits);
+      const layer = mentionDuLayer === null ? calqueDe(constat, contexte) ?? '' : citationDeMention(0);
       const phrase = famille !== null && lies.length > 0
         ? T.liaisonHorsDuComposantChamps(propriete, lies, layer, texte(faits.token) ?? '', texte(faits.couche) ?? '', contexte.composant)
         : famille !== null
@@ -715,7 +762,7 @@ function liaisonOuNom(constat: Constat, contexte: ContexteDAFaire): Contenu | nu
           : T.liaisonHorsDuComposant(propriete, layer, texte(faits.token) ?? '', texte(faits.couche) ?? '', contexte.composant);
       // Une taille que la préparation sait créer : le token manque au composant. Une couleur, ou une taille sans propriété de token, se lie à la main.
       const statut = proprietesDeComposantDuChamp(champ).length > 0 ? T.liaisonHorsDuComposantSansTokenStatut(contexte.composant, propriete) : T.liaisonHorsDuComposantStatut;
-      return { phrase, lieu: sansLayer, statut };
+      return { phrase, mentions: mentionDuLayer === null ? [] : [mentionDuLayer], lieu: sansLayer, statut };
     }
     case 'C86': {
       const ancienne = token(faits.ancienne);
@@ -839,7 +886,15 @@ export function carteDAFaire(constat: Constat, contexte: ContexteDAFaire, groupe
   const exacte = precise(vu, contexte, groupe);
   // Un layer masqué le dit avant le reste (Q-F3-1) : le designer ne cherche pas un layer qu'il ne voit pas.
   const masque = TC.masquage(calqueDe(vu, contexte) ?? '', texte(vu.faits.masque), texte(vu.faits.ancetre));
-  if (exacte) return { constat, groupe, aSelectionner, section, faits: [], ...exacte, phrase: masque === '' ? exacte.phrase : `${masque} ${exacte.phrase}`, lieu: typeof exacte.lieu === 'string' ? (exacte.lieu === '' ? [] : [exacte.lieu]) : exacte.lieu };
+  if (exacte) {
+    const { mentions = [], ...contenu } = exacte;
+    const phrase = masque === '' ? exacte.phrase : `${masque} ${exacte.phrase}`;
+    return {
+      constat, groupe, aSelectionner, section, faits: [], ...contenu, phrase: phraseAplatie(phrase, mentions),
+      ...(mentions.length > 0 ? { morceaux: morceauxAvecMentions(phrase, mentions) } : {}),
+      lieu: typeof exacte.lieu === 'string' ? (exacte.lieu === '' ? [] : [exacte.lieu]) : exacte.lieu,
+    };
+  }
   const { faits } = vu;
   // Un constat ignoré qui porte une question (C12, C13) n'a pas de phrase propre : il garde le titre de sa question.
   const phrase = texte(faits.titre) ?? texte(faits.message) ?? carteDeQuestion(vu, contexte)?.titreEnTexte ?? T.sansPhrase(vu.code);

@@ -15,7 +15,7 @@
  * property du jeu porte la même valeur : `Default` de `State` et de `Size`.
  */
 import { creerIcone, poserTon } from 'ucm-plugin-socle/src/ui/Alerte';
-import type { TypeDAlerte } from '@ucm-kit/core/referentiel';
+import type { Mention, TypeDAlerte } from '@ucm-kit/core/referentiel';
 
 import type { Constat } from '../../messages/commun';
 import { TEXTES } from '../textes';
@@ -98,8 +98,8 @@ export function variantApresLeChoix(variants: readonly VariantDuJeu[], affiche: 
 /** Une paire de Figma : la property, puis sa valeur. */
 export type PaireDeVariant = readonly [string, string];
 
-/** Un morceau d'une ligne de lieu : du texte, ou les puces de ces paires. */
-export type MorceauDeLieu = string | { readonly puces: readonly PaireDeVariant[] };
+/** Un morceau d'une ligne de lieu : du texte, les puces de ces paires, ou une mention (variantes, layer) que `creerMention` du socle dessine. */
+export type MorceauDeLieu = string | { readonly puces: readonly PaireDeVariant[] } | { readonly mention: Mention };
 
 /** La paire écrite comme Figma la nomme, pour la chercher dans Figma. */
 export const paireDeFigma = (propriete: string, valeur: string): string => `${propriete}=${valeur}`;

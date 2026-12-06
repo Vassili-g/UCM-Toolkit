@@ -63,6 +63,8 @@ export const TEXTES_CORRECTIONS = {
     lier: (cible: string): string => `Lier \`${cible}\` à `,
     lierLeComposant: (composant: string): string => `Lier ${composant} à `,
     lierLeLayer: (layer: string | undefined): string => `Lier ${layer === undefined ? 'le layer' : nomDeLayer(layer)} à `,
+    // Le layer cité par sa mention : « Lier » + mention + « à », ou « Lier le radius de » + mention.
+    lierLeLayerCite: { debut: 'Lier ', fin: ' à ', tailleDe: (famille: string): string => `Lier le ${famille} de ` },
     // C93 : un radius ou un stroke weight lié sur un layer qui ne les dessine pas. Appliquer retire la liaison, et un radius revient à 0.
     retirerLesLiaisonsSansEffet: (nombre: number): string => (nombre === 1 ? 'Retirer 1 liaison qui ne dessine rien' : `Retirer ${nombre} liaisons qui ne dessinent rien`),
     creerLesRegles: (composant: string): string => `Créer l’instance de règles ${de(composant)}`,

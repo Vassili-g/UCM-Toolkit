@@ -16,6 +16,9 @@
  *
  * Un état qui porte `cadre: 'constats'` va dans la galerie de 680 px, la largeur du cadre « Proposé » de la section 1 de la maquette de
  * la fiabilisation. Elle montre la barre latérale seule, comme un cadre `seul`.
+ *
+ * Un état qui porte `cadre: 'panneau-520'` ou `'panneau-340'` va dans la galerie dont la fenêtre laisse au panneau des constats cette largeur : la
+ * vue garde ses 500 px et la poignée 7, soit 1027 et 847 px. La maquette des mentions (P42) mesure ses cartes à ces deux largeurs.
  */
 const fs = require('fs');
 const path = require('path');
@@ -25,11 +28,15 @@ const { ETATS } = require('./etats.cjs');
 const racine = path.resolve(__dirname, '..');
 const constats = ETATS.filter((etat) => etat.cadre === 'constats');
 const larges = ETATS.filter((etat) => etat.disposition !== 'etroite' && etat.cadre === undefined);
-const etroits = ETATS.filter((etat) => etat.disposition === 'etroite');
+const etroits = ETATS.filter((etat) => etat.disposition === 'etroite' && etat.cadre === undefined);
+const panneaux520 = ETATS.filter((etat) => etat.cadre === 'panneau-520');
+const panneaux340 = ETATS.filter((etat) => etat.cadre === 'panneau-340');
 const GALERIES = [
   { racine, etats: larges, largeur: 1360, hauteur: 800 },
   { racine, etats: larges, largeur: 560, hauteur: 480, dossier: 'galerie-minimale' },
   { racine, etats: etroits, largeur: 500, hauteur: 760, dossier: 'galerie-etroite' },
+  { racine, etats: panneaux520, largeur: 1027, hauteur: 760, dossier: 'galerie-panneau-520' },
+  { racine, etats: panneaux340, largeur: 847, hauteur: 760, dossier: 'galerie-panneau-340' },
   { racine, etats: constats, largeur: 680, hauteur: 1400, dossier: 'galerie-constats', seul: true },
 ];
 

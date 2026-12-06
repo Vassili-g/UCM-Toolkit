@@ -41,7 +41,8 @@ const gauche1 = constatDIcone('arrow-left-long', V1, 1);
 const gauche2 = constatDIcone('arrow-left-long', V2, 2);
 const droite1 = constatDIcone('arrow-right-long', V1, 3);
 
-const textesDuLieu = (lieu: readonly unknown[]): string => lieu.filter((morceau): morceau is string => typeof morceau === 'string').join('');
+/** Le lieu en texte : ses morceaux, et le texte de chaque mention (« TileLink Default 2 variantes »). */
+const textesDuLieu = (lieu: readonly unknown[]): string => lieu.map((morceau) => (typeof morceau === 'string' ? morceau : (morceau as { mention?: { segments: { texte: string }[] } }).mention?.segments.map(({ texte }) => texte).join(' ') ?? '')).join('');
 
 test('deux constats C24 de deux variants pour la même icône forment une seule carte, une autre icône garde la sienne', () => {
   const groupes = regrouperLesConstats([gauche1, droite1, gauche2], contexte);
@@ -54,7 +55,7 @@ test('deux constats C24 de deux variants pour la même icône forment une seule 
 
 test('la carte d’un groupe compte les variants et ne nomme aucun token quand ils diffèrent', () => {
   const [carte] = cartesDAFaire([gauche1, gauche2], contexte);
-  assert.match(textesDuLieu(carte.lieu), /^2 variants/);
+  assert.match(textesDuLieu(carte.lieu), /2 variantes/);
   assert.doesNotMatch(carte.phrase, /Color\/\d/);
   assert.match(carte.phrase, /fill/);
   assert.equal(carte.statut, 'Créez le token background, puis liez-le');
@@ -64,7 +65,7 @@ test('un groupe dont tous les constats ont le même token garde la phrase d’un
   const memeToken = constatDIcone('arrow-left-long', V2, 1);
   const [carte] = cartesDAFaire([gauche1, memeToken], contexte);
   assert.equal(carte.phrase, 'Le fill est lié à `Color/1/foreground`, un token foreground. Un fill de ce layer attend un token background.');
-  assert.match(textesDuLieu(carte.lieu), /^2 variants/);
+  assert.match(textesDuLieu(carte.lieu), /2 variantes/);
 });
 
 test('le champ, le rôle attendu, le rôle lu et le chemin séparent les groupes ; un constat avec correction ou un modèle reste seul', () => {
