@@ -9,7 +9,8 @@
  * elle-même :
  *
  * - **On n'avertit que sur ce qu'on publie.** Les appels vivent dans
- *   l'extraction, sur les calques qui reçoivent réellement un slot. Balayer
+ *   l'extraction, sur les calques qui reçoivent réellement un slot et sur les
+ *   peintures que l'hôte ajoute ou change dans une dépendance. Balayer
  *   tout le sous-arbre ferait crier sur les entrailles de chaque icône, que le
  *   contrat n'a jamais prétendu décrire.
  * - **Aucune valeur neutre n'avertit.** Une propriété au défaut de Figma ne
@@ -20,7 +21,7 @@
  * Ces deux garde-fous se répondent, et c'est ce qui a longtemps laissé passer
  * `isMask`. Le silence lui avait été accordé au nom du second (le masque
  * interne d'une icône) mais ces calques-là relèvent du premier : ils ne sont
- * jamais publiés, donc jamais soumis à ce relevé. Le silence ne protégeait aucun
+ * jamais publiés, donc seuls leurs repeints par l'hôte sont soumis à ce relevé. Le silence ne protégeait aucun
  * design correct, et coûtait un découpage à chaque design qui l'employait pour
  * de bon.
  *
@@ -446,6 +447,43 @@ const REGLAGES_DE_CONTOUR: readonly ReglageDeContour[] = [
 /** Les modes de fusion que Figma considère comme neutres. */
 const FUSIONS_NEUTRES: ReadonlySet<unknown> = new Set(['PASS_THROUGH', 'NORMAL']);
 
+/** Le texte commun de la perte d'une peinture non unie, sur un calque publié ou repeint dans une dépendance. */
+function proprietesDesPeinturesNonUnies(champ: 'fills' | 'strokes', peintures: readonly PeintureLue[]): ProprieteNonPortee[] {
+  const libelle = champ === 'fills' ? 'fill' : 'stroke';
+  const nonSolides = peintures.filter((paint) => peintureVisible(paint) && paint.type !== 'SOLID' && !(paint.type in CHAMPS_DES_PEINTURES_NON_PORTEES));
+  if (nonSolides.length === 0) return [];
+  return [{
+    champ: libelle,
+    manque: `le ${libelle} de ce layer : le contrat ne cite qu’une couleur unie reliée à une variable, jamais un dégradé ni une image`,
+    geste: `Remplacez ce ${libelle} par une couleur unie reliée à une variable si sa couleur doit être transmise au développeur, ou signalez cette limite au mainteneur du plugin`,
+    pourLesVariants: {
+      famille: 'non-exportes',
+      titre: `${libelle} : dégradé ou image non pris en charge.`,
+      impact: `Le contrat ne transmettra pas les ${libelle}s en dégradé ou en image.`,
+      action: 'Si ce rendu est nécessaire, signalez cette limite au mainteneur du plugin. '
+        + `Sinon, remplacez les ${libelle}s concernés par des couleurs unies reliées à des `
+        + 'variables, puis réexportez.',
+    },
+  }];
+}
+
+/** Les pertes d'une image, d'une vidéo, d'un motif ou d'un shader, et de leurs réglages : le texte est commun au calque publié et à celui d'une dépendance. */
+function proprietesDesPeinturesAReglages(
+  node: SceneNode,
+  lues: Partial<Record<'fills' | 'strokes', readonly PeintureLue[] | null>>,
+): ProprieteNonPortee[] {
+  return reglagesDesPeinturesNonPortees(node, lues).map(({ propriete }) => {
+    const texte = PERTES_DE_PEINTURE[propriete];
+    // Le panneau nomme le champ comme Figma ; la perte publiée garde le nom API dans `propriete`.
+    return { propriete, champ: propriete.startsWith('fills') ? 'fill' : 'stroke', ...texte, pourLesVariants: {
+      famille: 'non-exportes', propriete,
+      titre: `${propriete.startsWith('fills') ? 'fill' : 'stroke'} : ce réglage n’est pas pris en charge par l’export.`,
+      impact: `Le développeur n’aura pas ${texte.manque}.`,
+      action: `${texte.geste}, puis réexportez.`,
+    } };
+  });
+}
+
 /**
  * Relève, sur un calque publié, ce que le schéma ne sait pas porter.
  *
@@ -504,33 +542,10 @@ function proprietesNonPortees(node: SceneNode, destinations: DestinationsLues = 
         },
       });
     }
-    const nonSolides = peintures.filter((paint) => paint.type !== 'SOLID' && !(paint.type in CHAMPS_DES_PEINTURES_NON_PORTEES));
-    if (nonSolides.length === 0) continue;
-    relevees.push({
-      champ: libelle,
-      manque: `le ${libelle} de ce layer : le contrat ne cite qu’une couleur unie reliée à une variable, jamais un dégradé ni une image`,
-      geste: `Remplacez ce ${libelle} par une couleur unie reliée à une variable si sa couleur doit être transmise au développeur, ou signalez cette limite au mainteneur du plugin`,
-      pourLesVariants: {
-        famille: 'non-exportes',
-        titre: `${libelle} : dégradé ou image non pris en charge.`,
-        impact: `Le contrat ne transmettra pas les ${libelle}s en dégradé ou en image.`,
-        action: 'Si ce rendu est nécessaire, signalez cette limite au mainteneur du plugin. '
-          + `Sinon, remplacez les ${libelle}s concernés par des couleurs unies reliées à des `
-          + 'variables, puis réexportez.',
-      },
-    });
+    relevees.push(...proprietesDesPeinturesNonUnies(champ, peintures));
   }
 
-  for (const { propriete } of reglagesDesPeinturesNonPortees(node, lues)) {
-    const texte = PERTES_DE_PEINTURE[propriete];
-    // Le panneau nomme le champ comme Figma ; la perte publiée garde le nom API dans `propriete`.
-    relevees.push({ propriete, champ: propriete.startsWith('fills') ? 'fill' : 'stroke', ...texte, pourLesVariants: {
-      famille: 'non-exportes', propriete,
-      titre: `${propriete.startsWith('fills') ? 'fill' : 'stroke'} : ce réglage n’est pas pris en charge par l’export.`,
-      impact: `Le développeur n’aura pas ${texte.manque}.`,
-      action: `${texte.geste}, puis réexportez.`,
-    } });
-  }
+  relevees.push(...proprietesDesPeinturesAReglages(node, lues));
 
   if (!FUSIONS_NEUTRES.has(values.blendMode) && values.blendMode !== undefined) {
     relevees.push({
@@ -1067,17 +1082,30 @@ export function unsupportedPropertyWarnings(
   racineDeVariant = false,
   destinations: DestinationsLues = new Map(),
 ): Array<PointACorriger & { lectureRefusee?: true }> {
-  return proprietesNonPortees(node, destinations).map(({ champ, manque, geste, pourLesVariants, propriete, lectureRefusee, destinations: lues }) => {
-    if (racineDeVariant && pourLesVariants) return propriete ? { ...pourLesVariants, propriete } : pourLesVariants;
-    const point = pointDe(sujet('Layer', node).texte, {
-      famille: 'non-exportes',
-      ...(propriete ? { propriete } : {}),
-      champ,
-      manque: lectureRefusee ? 'ce réglage est illisible dans Figma.' : 'ce réglage n’est pas pris en charge par l’export.',
-      impact: `Le développeur n’aura pas ${manque}.`,
-      action: `${geste}, puis réexportez.`,
-      ...(lues && lues.length > 0 ? { destinations: lues } : {}),
-    });
-    return lectureRefusee ? { ...point, lectureRefusee } : point;
+  return proprietesNonPortees(node, destinations).map((relevee) => avertissementDePropriete(node, relevee, racineDeVariant));
+}
+
+function avertissementDePropriete(node: SceneNode, relevee: ProprieteNonPortee, racineDeVariant = false): PointACorriger & { lectureRefusee?: true } {
+  const { champ, manque, geste, pourLesVariants, propriete, lectureRefusee, destinations: lues } = relevee;
+  if (racineDeVariant && pourLesVariants) return propriete ? { ...pourLesVariants, propriete } : pourLesVariants;
+  const point = pointDe(sujet('Layer', node).texte, {
+    famille: 'non-exportes',
+    ...(propriete ? { propriete } : {}),
+    champ,
+    manque: lectureRefusee ? 'ce réglage est illisible dans Figma.' : 'ce réglage n’est pas pris en charge par l’export.',
+    impact: `Le développeur n’aura pas ${manque}.`,
+    action: `${geste}, puis réexportez.`,
+    ...(lues && lues.length > 0 ? { destinations: lues } : {}),
   });
+  return lectureRefusee ? { ...point, lectureRefusee } : point;
+}
+
+/**
+ * Les avertissements existants des peintures non unies que l'hôte ajoute ou change dans une dépendance : un dégradé comme sur un calque
+ * publié, une image, une vidéo, un motif ou un shader par les règles de leurs réglages. Une peinture masquée ou d'opacité nulle n'en donne aucun.
+ */
+export function avertissementsDesPeinturesNonUnies(node: SceneNode, champ: 'fills' | 'strokes', peintures: readonly PeintureLue[]): PointACorriger[] {
+  const visibles = peintures.filter((paint) => peintureVisible(paint));
+  const lues = { fills: champ === 'fills' ? visibles : [], strokes: champ === 'strokes' ? visibles : [] };
+  return [...proprietesDesPeinturesNonUnies(champ, peintures), ...proprietesDesPeinturesAReglages(node, lues)].map((relevee) => avertissementDePropriete(node, relevee));
 }

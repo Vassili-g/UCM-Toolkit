@@ -107,6 +107,8 @@ export type PeintureLue = {
   readonly color?: CouleurLue;
   readonly boundVariables?: { readonly color?: AliasDeVariable };
   readonly gradientStops?: readonly ArretDeDegradeLu[];
+  /** Dégradé seulement : la matrice 2 par 3 qui place et oriente le dégradé. */
+  readonly gradientTransform?: readonly (readonly number[])[];
   readonly reglages?: Readonly<Record<string, unknown>>;
 };
 

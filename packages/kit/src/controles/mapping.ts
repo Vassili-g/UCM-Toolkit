@@ -166,18 +166,23 @@ function* porteLesValeursDeSonVariant(
   return lus > 0;
 }
 
+/** Le chemin d'un calque peint sous une instance : les noms des instances entre elle et lui, puis son nom, comme `identiteDuCalque` (D16). */
+export function cheminDuCalquePeint(instances: readonly { nom: string }[], nom: string): string {
+  return JSON.stringify([...instances.map((instance) => formeReconnue(instance.nom)), formeReconnue(nom)]);
+}
+
 /**
- * La place du calque qu'une liaison de surcharge peint, dans l'instance de son layer : la partie de `surcharge.id` qui suit l'identifiant
- * du layer (`I<instance>;<id dans le maître>`), la même d'un variant à l'autre. Sans cet identifiant, le chemin du calque dans l'instance
- * avec son rang parmi ses homonymes, comme `identiteDuCalque` (D16) : deux tracés que Figma nomme « Vector » ne se confondent pas.
+ * La place du calque peint est son chemin et son rang parmi ses homonymes dans l'instance, comme `identiteDuCalque` (D16).
+ * Le rang vient du relevé de l'instance (`surcharge.rang`) : un homonyme sans liaison dans un variant ne décale pas les suivants.
+ * Un relevé sans rang (fabriqué, ou une instance que la lecture n'a pas parcourue) compte les homonymes déjà liés du layer ;
+ * les identifiants natifs distinguent alors les calques du même maître, et diffèrent entre maîtres homologues.
  */
 function placeDeLaSurcharge(layer: LayerLu, liaison: LiaisonLue): string {
   const surcharge = liaison.surcharge;
   if (!surcharge) return '';
-  const prefixe = `I${layer.id};`;
-  if (surcharge.id.startsWith(prefixe) && surcharge.id.length > prefixe.length) return surcharge.id.slice(prefixe.length);
-  const chemin = (autre: NonNullable<LiaisonLue['surcharge']>): string => JSON.stringify([...(autre.instances ?? []).map((instance) => formeReconnue(instance.nom)), formeReconnue(autre.nom)]);
+  const chemin = (autre: NonNullable<LiaisonLue['surcharge']>): string => cheminDuCalquePeint(autre.instances ?? [], autre.nom);
   const cible = chemin(surcharge);
+  if (surcharge.rang !== undefined) return `${cible}#${surcharge.rang}`;
   const homonymes = new Set<string>();
   for (const autre of layer.liaisons) {
     if (!autre.surcharge || chemin(autre.surcharge) !== cible) continue;

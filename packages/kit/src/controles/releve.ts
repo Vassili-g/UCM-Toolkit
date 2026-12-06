@@ -24,6 +24,8 @@ export interface LiaisonLue {
     id: string; nom: string; type: string;
     /** Les instances entre le layer lu et le calque peint, de la plus externe à la plus interne, sans l'un ni l'autre. Absentes : le relevé ne les a pas lues. */
     instances?: LayerPourLesDefinitions[];
+    /** Le rang du calque peint parmi les calques de l'instance qui ont le même chemin (noms des instances entre elle et lui, puis son nom), dans l'ordre du dessin, masqués et non liés compris. Absent : l'instance n'a pas été parcourue. */
+    rang?: number;
     /**
      * Les peintures (`fills`, `strokes`) du calque que la surcharge lie : le relevé ne descend pas sous la frontière de l'instance, et
      * C50 comme le contraste jugent ce qui s'y dessine. Absentes : non lues, ce qui ne dit pas « sans peinture ».

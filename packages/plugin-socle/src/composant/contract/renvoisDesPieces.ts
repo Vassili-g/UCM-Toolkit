@@ -572,7 +572,7 @@ async function releverUneOccurrence(
     return !declareParLHote && (!surLaRacine || point?.famille === 'non-exportes');
   }));
   retirerLesConstatsAbsents(contexte.canal);
-  const dependances = await couleursDesDependances(instance, contexte.resolver, composed, contexte.maitres);
+  const dependances = await couleursDesDependances(instance, contexte.resolver, composed, contexte.maitres, contexte.canal);
   // Les constats de couleur passent au canal de l'hôte ; ils jugent aussi la largeur d'un contour que l'occurrence change.
   const constatsDeCouleur: string[] = [];
   const feuille = joindreLesCouleursDesDependances(await getSlotTokens(instance, contexte.resolver, constatsDeCouleur, composed, contexte.iconNames), dependances.feuille);

@@ -4,47 +4,10 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {
-  controlerMapping,
-  type CatalogueDeReference, type LayerLu, type LiaisonLue, type ReleveDeComposant, type VariableDuCatalogue, type VariantLu,
-} from '../src/controles/index.js';
+import { controlerMapping } from '../src/controles/index.js';
+import { catalogueDeLIcone as catalogue, releveDeLIcone } from './aides/c21Fixtures.js';
 
-const liaison = (instance: string, interne: string, nom: string, token: string): LiaisonLue => ({
-  champ: 'fills', indice: 0, porteur: instance,
-  variable: { id: `id:${token}`, cle: token, nom: token, collection: 'components', distante: false },
-  surcharge: { id: `I${instance};${interne}`, nom, type: 'VECTOR' },
-});
-
-function releve(nomDuSecond: string): ReleveDeComposant {
-  const variants: VariantLu[] = ['Small', 'Medium', 'Large'].map((taille, i) => {
-    const racine: LayerLu = { id: `v${i}`, nom: `Size=${taille}`, type: 'COMPONENT', parent: null, visible: true, opacite: 1, dimensions: { x: 0, y: 0, largeur: 100, hauteur: 40 }, peintures: [], valeursEnDur: [], liaisons: [] };
-    const icone: LayerLu = {
-      id: `icone-${i}`, nom: 'Icon', type: 'INSTANCE', parent: `v${i}`, visible: true, opacite: 1, dimensions: { x: 0, y: 0, largeur: 16, hauteur: 16 },
-      peintures: [], valeursEnDur: [],
-      liaisons: [liaison(`icone-${i}`, '10:1', 'Vector', 'button/icon/primary'), liaison(`icone-${i}`, '10:2', nomDuSecond, 'button/icon/accent')],
-      instanceDe: { cle: 'duo', nom: 'Duotone', distante: false, pilotee: null },
-    };
-    return { id: `v${i}`, nom: `Size=${taille}`, valeurs: { Size: taille }, layers: [racine, icone], modesEffectifs: {} };
-  });
-  return {
-    version: 1, jeu: { cle: 'button', id: 'jeu', nom: 'Button' },
-    proprietes: [{ nom: 'Size', type: 'VARIANT', valeurs: ['Small', 'Medium', 'Large'], defaut: 'Small' }], variants,
-    lecture: { layersLus: 6, layersNonLus: 0, variantsNonLus: [], manquees: [] }, espaceDeCouleur: 'srgb',
-  } as ReleveDeComposant;
-}
-
-const catalogue: CatalogueDeReference = {
-  version: 1, library: null,
-  collections: [
-    { cle: 'components', nom: 'components', role: 'components', modes: [], etat: 'lue' },
-    { cle: 'theme', nom: 'theme', role: 'theme', modes: [], etat: 'lue' },
-  ],
-  variables: [
-    ...['theme/primary', 'theme/accent'].map((nom): VariableDuCatalogue => ({ cle: nom, nom, collection: 'theme', type: 'COLOR', etat: 'presente' })),
-    { cle: 'button/icon/primary', nom: 'button/icon/primary', collection: 'components', type: 'COLOR', etat: 'presente', valeurs: { light: { alias: 'theme/primary' } } },
-    { cle: 'button/icon/accent', nom: 'button/icon/accent', collection: 'components', type: 'COLOR', etat: 'presente', valeurs: { light: { alias: 'theme/accent' } } },
-  ],
-} as CatalogueDeReference;
+const releve = (nomDuSecond: string) => releveDeLIcone({ nomDuSecond });
 
 const c21 = (nomDuSecond: string) => controlerMapping(releve(nomDuSecond), catalogue).filter((constat) => constat.code === 'C21').map(({ id }) => id);
 

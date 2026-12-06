@@ -162,6 +162,7 @@ function* copierUnePeinture(brute: unknown): Generator<void, PeintureLue | null>
     ...(type === 'SOLID' && estUnObjet(brute.color) ? { color: copierLaCouleur(brute.color) } : {}),
     ...(alias ? { boundVariables: { color: alias } } : {}),
     ...(arrets ? { gradientStops: arrets } : {}),
+    ...(arrets && Array.isArray(brute.gradientTransform) ? { gradientTransform: copier(brute.gradientTransform) as readonly (readonly number[])[] } : {}),
     ...(Object.keys(reglages).length ? { reglages } : {}),
   };
 }
@@ -181,8 +182,8 @@ function* copierParEtapes(valeur: unknown): Generator<void, EtatEcrit<readonly P
 
 /**
  * Copie la valeur d'un champ de peintures déjà lue : le type, `visible`, `opacity`, `blendMode`, la couleur des SOLID,
- * l'alias de `boundVariables.color` (le premier, Figma n'en donne qu'un par peinture) et les arrêts de dégradé avec leur
- * alias, et les réglages des images, vidéos et motifs. `undefined` : le nœud n'expose pas le champ (`absent`). Une valeur qui n'est pas une liste, dont `figma.mixed`,
+ * l'alias de `boundVariables.color` (le premier, Figma n'en donne qu'un par peinture), les arrêts de dégradé avec leur
+ * alias et sa transformation, et les réglages des images, vidéos et motifs. `undefined` : le nœud n'expose pas le champ (`absent`). Une valeur qui n'est pas une liste, dont `figma.mixed`,
  * et une liste qui porte une entrée d'une autre forme que celle de Figma sont mixtes.
  */
 export function copierLesPeintures(valeur: unknown): EtatEcrit<readonly PeintureLue[]> {
@@ -223,8 +224,8 @@ export async function lireLesPeinturesParEtapes(noeud: object, champ: ChampDePei
 
 /**
  * Une plage de `getStyledTextSegments` telle que Figma la rend : `debut` et `fin` (exclue), et la valeur lue de chaque
- * champ demandé, sans copie. La copie d'une peinture (`PeintureLue`) perd `gradientTransform` : deux
- * plages que Figma garde séparées pour cela se confondraient dans une copie, d'où la comparaison sur la valeur lue.
+ * champ demandé, sans copie. Deux plages que Figma garde séparées pour un détail que la copie d'une peinture (`PeintureLue`) ne
+ * garde pas se confondraient dans une copie, d'où la comparaison sur la valeur lue.
  */
 export interface PlageLue {
   readonly debut: number;
