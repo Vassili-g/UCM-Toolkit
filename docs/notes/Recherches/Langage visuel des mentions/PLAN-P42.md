@@ -44,7 +44,7 @@ Le nom d'une propriété précède une valeur quand cette valeur existe dans deu
 
 ## Étape 4. UCM Architect
 
-- [ ] 4.1 Lot 3, textes en morceaux et cartes de corrections et de constats. Agent : `implementeur-exigeant`. Dépend de : 3.1 et la case 4.2b de P37 à P41.
+- [x] 4.1 Lot 3, textes en morceaux et cartes de corrections et de constats. (e74dd2fa) Agent : `implementeur-exigeant`. Dépend de : 3.1 et la case 4.2b de P37 à P41.
   - Objectif : les textes destinés au designer rendent `{ texte } | { mention }`, généralisation de `MorceauDeTexte` (`packages/plugin-architect/src/ui/ignores/modele.ts`). `packages/plugin-architect/src/ui/structure/carte.ts`, `structure/corrections.ts`, `corrections/index.ts` et `textes/corrections.ts` appellent `creerMention` à la place de `creerPuces`, `creerVariantEnPhrase`, `creerCheminEnPhrase` et `nomDeLayer` pour un variant, un layer ou un mode. Le message de contraste cite son mode par `mentionDeMode`.
   - Tests : les quatre cartes de la maquette v3 (C92, C80, C49, C42) rendues sur `Pastille`, et une carte C49 sur quatre collections dont trois à un mode qui ne cite qu'un mode.
   - Fin : `npm run test:paquet -- architect`, `npm run typecheck`.
@@ -54,7 +54,7 @@ Le nom d'une propriété précède une valeur quand cette valeur existe dans deu
 
 ## Étape 5. Exporter, et un constat de Palettes
 
-- [ ] 5.1 Lot 5, mentions de l'Exporter et calques étrangers de Palettes. Agent : `implementeur`. Dépend de : 3.1.
+- [x] 5.1 Lot 5, mentions de l'Exporter et calques étrangers de Palettes. (bc680e3c) Agent : `implementeur`. Dépend de : 3.1.
   - Objectif : `packages/plugin-exporter/src/ui/components/CarteComposant.ts` cite variantes et layers par `creerMention`. Palettes ne cite ni variante ni layer de composant, et sa « variante » (Soft, Vivid) n'est pas celle d'un jeu. Seul `constatDesCalquesEtrangers` (`packages/plugin-palettes/src/i18n/fr.ts`) cite des calques ajoutés dans un cadre généré : il les cite par la mention de layer.
   - Fin : `npm run test:paquet -- exporter`, `npm run test:paquet -- palettes`, `npm run typecheck`.
 
