@@ -705,7 +705,8 @@ test('ouverte, la section montre une ligne par information : phrase, lieu, sans 
   for (const ligne of toutes) {
     assert.equal(ligne.classes.has('bloc'), false);
     assert.equal(ligne.querySelector('.ico'), null);
-    assert.equal(ligne.querySelector('.chevron-svg'), null);
+    // Le chevron d'une mention à plusieurs variantes déplie sa liste : la ligne elle-même n'en porte aucun.
+    assert.equal(ligne.querySelectorAll('.chevron-svg').length, ligne.querySelectorAll('.mention .chevron-svg').length);
     assert.equal(ligne.querySelector('.bloc-replier'), null);
   }
 });

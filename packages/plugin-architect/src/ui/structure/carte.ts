@@ -6,12 +6,18 @@ import { createButton } from 'ucm-plugin-socle/src/ui/Button';
 import { creerChevron } from 'ucm-plugin-socle/src/ui/Chevron';
 import { creerCheminEnPhrase } from 'ucm-plugin-socle/src/ui/Chemin';
 import { creerSigne } from 'ucm-plugin-socle/src/ui/Signe';
+import type { Mention } from '@ucm-kit/core/referentiel';
+import { poserUneMention } from '../mentions';
 import { TEXTES } from '../textes';
 import type { Morceau } from './lecture';
 
-/** Du texte et des chemins en phrase, dans un seul conteneur. */
-export function poserLesMorceaux(parent: Node, morceaux: readonly Morceau[]): void {
-  for (const morceau of morceaux) parent.appendChild(typeof morceau === 'string' ? document.createTextNode(morceau) : creerCheminEnPhrase(morceau.chemin));
+/** Du texte, des chemins et des mentions en phrase, dans un seul conteneur ; la liste d'une mention à plusieurs variantes rejoint `listes`. */
+export function poserLesMorceaux(parent: Element | DocumentFragment, morceaux: readonly (Morceau | { readonly mention: Mention })[], listes: HTMLElement[] = []): void {
+  for (const morceau of morceaux) {
+    if (typeof morceau === 'string') parent.appendChild(document.createTextNode(morceau));
+    else if ('mention' in morceau) poserUneMention(parent, morceau.mention, listes);
+    else parent.appendChild(creerCheminEnPhrase(morceau.chemin));
+  }
 }
 
 /** Un mot cité dans une phrase : le nom d'un dossier, en police de code. */
@@ -85,20 +91,32 @@ export interface OptionsDeCarte {
    */
   readonly action?: HTMLElement;
   readonly nomDuChevron?: string;
+  /** Les listes dépliables des mentions de la tête, posées sous elle : une mention à plusieurs variantes est un bouton, et sa liste est en frère de la phrase. */
+  readonly listes?: readonly HTMLElement[];
 }
 
 export interface Carte {
   readonly element: HTMLElement;
 }
 
-export function creerCarte({ tete, meta, caseACocher, corps, deplie, auBasculement, action, nomDuChevron }: OptionsDeCarte): Carte {
+/** Un bouton dans la tête (une mention à plusieurs variantes) interdit de faire de la tête un bouton : un bouton n'en contient pas un autre. */
+function contientUnBouton(noeud: string | Node): boolean {
+  if (typeof noeud === 'string') return false;
+  const element = noeud as Partial<Element>;
+  return element.tagName === 'BUTTON' || (typeof element.querySelector === 'function' && element.querySelector('button') !== null);
+}
+
+export function creerCarte({ tete, meta, caseACocher, corps, deplie, auBasculement, action, nomDuChevron, listes = [] }: OptionsDeCarte): Carte {
   const element = document.createElement('div');
   element.className = 'bloc';
   const entete = document.createElement('div');
   entete.className = 'bloc-tete';
   if (!caseACocher) entete.classList.add('sans-coche');
   const peutSeDeplier = corps !== null;
-  const bouton = document.createElement(peutSeDeplier ? 'button' : 'div');
+  const boutonsDansLaTete = [...tete, ...(meta ?? [])].some(contientUnBouton);
+  // Le chevron est un bouton à part quand la carte porte une action, ou que sa tête porte un bouton : la tête n'est alors plus cliquable, sauf à côté d'eux.
+  const chevronAPart = action !== undefined || boutonsDansLaTete;
+  const bouton = document.createElement(peutSeDeplier && !boutonsDansLaTete ? 'button' : 'div');
   bouton.className = 'bloc-bouton';
   if (bouton instanceof HTMLButtonElement) bouton.type = 'button';
   const pile = document.createElement('div');
@@ -115,24 +133,25 @@ export function creerCarte({ tete, meta, caseACocher, corps, deplie, auBasculeme
   }
   const droite = document.createElement('span');
   droite.className = 'bloc-droite';
-  if (peutSeDeplier && !action) droite.append(creerChevron());
+  if (peutSeDeplier && !chevronAPart) droite.append(creerChevron());
   bouton.append(pile);
-  if (!action) bouton.append(droite);
+  if (!chevronAPart) bouton.append(droite);
   entete.append(...(caseACocher ? [caseACocher] : []), bouton);
   let replier: HTMLButtonElement | null = null;
-  if (action) {
-    entete.classList.add('avec-action');
-    entete.append(action);
+  if (chevronAPart) {
+    if (action) entete.classList.add('avec-action');
+    else if (peutSeDeplier) entete.classList.add('avec-chevron');
+    if (action) entete.append(action);
     if (peutSeDeplier) {
       replier = document.createElement('button');
       replier.type = 'button';
       replier.className = 'bloc-replier';
-      if (nomDuChevron) replier.setAttribute('aria-label', nomDuChevron);
+      replier.setAttribute('aria-label', nomDuChevron ?? TEXTES.elementsDuPanneau.deplierLaCarte);
       replier.append(creerChevron());
       entete.append(replier);
     }
   }
-  element.append(entete);
+  element.append(entete, ...listes);
 
   if (corps) {
     corps.classList.add('bloc-corps');
@@ -146,7 +165,11 @@ export function creerCarte({ tete, meta, caseACocher, corps, deplie, auBasculeme
       regler(corps.hidden);
       auBasculement?.(!corps.hidden);
     };
-    bouton.addEventListener('click', basculer);
+    // Une tête qui n'est pas un bouton se déplie au clic hors de ses boutons ; le chevron à part reste le geste au clavier.
+    bouton.addEventListener('click', (evenement) => {
+      if (boutonsDansLaTete && (evenement.target as Partial<Element> | null)?.closest?.('button') != null) return;
+      basculer();
+    });
     replier?.addEventListener('click', basculer);
     element.append(corps);
   }

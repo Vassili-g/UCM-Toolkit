@@ -1,0 +1,106 @@
+/**
+ * Ce que les cartes d'Architect donnent aux mentions du kit, et ce qu'elles posent du rendu du socle. La règle d'une mention (valeurs
+ * communes, préfixe de propriété, porteurs, modes) est dans `mentions.ts` du kit, le dessin dans `creerMention` du socle : ce fichier
+ * seulement construit l'entrée des fonctions du kit à partir de ce que l'interface connaît, et place la liste dépliable d'une mention
+ * à plusieurs variantes en frère de la phrase qui la porte.
+ *
+ * L'interface connaît les variants par leur nom (`Teinte=Primaire, Forme=Ronde`), dans l'ordre où le sandbox les rend : les propriétés
+ * du jeu se lisent dans cet ordre, comme la section Variants de la vue Composant. Le layer d'un constat n'est pas relu ici : le sandbox
+ * calcule sa mention (`mentionsDesConstats.ts`).
+ */
+import { mentionDeMode, mentionDeVariantes, type JeuDeMention, type Mention, type ModeDeCombinaison, type VariantDeMention } from '@ucm-kit/core/referentiel';
+import { creerListeDeMention, creerMention } from 'ucm-plugin-socle/src/ui/Mention';
+
+import { pairesDuNom, type VariantDuJeu } from './composant/variants';
+
+const jeux = new WeakMap<readonly VariantDuJeu[], Map<string, JeuDeMention | null>>();
+
+/**
+ * Le jeu de variants d'un composant, tiré des noms de ses variants. `null` quand aucun nom n'a la forme `Propriété=valeur` : le composant
+ * n'a pas de variants à citer. Les propriétés suivent l'ordre où leurs valeurs apparaissent.
+ */
+export function jeuDeMention(composant: string, variants: readonly VariantDuJeu[]): JeuDeMention | null {
+  const parComposant = jeux.get(variants) ?? new Map<string, JeuDeMention | null>();
+  jeux.set(variants, parComposant);
+  if (parComposant.has(composant)) return parComposant.get(composant) ?? null;
+  const proprietes = new Map<string, string[]>();
+  const tous: VariantDeMention[] = [];
+  for (const variant of variants) {
+    const paires = pairesDuNom(variant.nom);
+    if (paires.length === 0) continue;
+    for (const [nom, valeur] of paires) {
+      const valeurs = proprietes.get(nom) ?? [];
+      if (!valeurs.includes(valeur)) valeurs.push(valeur);
+      proprietes.set(nom, valeurs);
+    }
+    tous.push({ valeurs: Object.fromEntries(paires) });
+  }
+  const jeu: JeuDeMention | null = proprietes.size === 0 ? null : {
+    jeu: { nom: composant },
+    proprietes: [...proprietes].map(([nom, valeurs]) => ({ nom, type: 'VARIANT' as const, valeurs, defaut: valeurs[0] })),
+    variants: tous,
+  };
+  parComposant.set(composant, jeu);
+  return jeu;
+}
+
+/** La variante qu'un nom de variant désigne : ses paires, dans le jeu. */
+function variantDeNom(nom: string): VariantDeMention | null {
+  const paires = pairesDuNom(nom);
+  return paires.length === 0 ? null : { valeurs: Object.fromEntries(paires) };
+}
+
+/**
+ * La mention de ces variants d'un composant. Sans nom, tout le jeu : le constat vise chaque variante, ou le composant seul quand il n'a pas
+ * de variants. `null` quand le jeu n'a pas de variants lisibles et qu'un nom autre que celui du composant est donné, ou qu'aucun nom ne se lit :
+ * l'appelant garde alors le texte qu'il écrivait.
+ */
+export function mentionDesVariants(composant: string, variants: readonly VariantDuJeu[], noms: readonly string[]): Mention | null {
+  const jeu = jeuDeMention(composant, variants);
+  // Un composant sans variants n'a que lui-même pour variante : un constat sans variante, ou qui nomme le composant, le vise seul, et le kit le cite par son nom.
+  if (jeu === null) return noms.every((nom) => nom === composant) ? mentionDeVariantes({ jeu: { nom: composant }, proprietes: [], variants: [] }, []) : null;
+  if (noms.length === 0) return mentionDeVariantes(jeu, jeu.variants);
+  const citees = noms.flatMap((nom) => { const variant = variantDeNom(nom); return variant === null ? [] : [variant]; });
+  return citees.length === 0 ? null : mentionDeVariantes(jeu, citees);
+}
+
+/** La mention d'une variante écrite comme Figma la nomme (`Teinte=Primaire, Forme=Ronde`), ou `null` quand le jeu ne la lit pas. */
+export function mentionDUneVariante(composant: string, variants: readonly VariantDuJeu[], nom: string): Mention | null {
+  const jeu = jeuDeMention(composant, variants);
+  const variant = variantDeNom(nom);
+  return jeu === null || variant === null ? null : mentionDeVariantes(jeu, [variant]);
+}
+
+/** Les collections et les modes d'une étiquette de mesure : « Components en Mode 1, Theme en Dark ». Sans « en », le mode seul. */
+export function modesDeLEtiquette(etiquette: string): { collection: string; mode: string }[] {
+  return etiquette.split(', ').filter((partie) => partie !== '').map((partie) => {
+    const rang = partie.indexOf(' en ');
+    return rang < 0 ? { collection: '', mode: partie } : { collection: partie.slice(0, rang), mode: partie.slice(rang + 4) };
+  });
+}
+
+/**
+ * La mention des modes d'une mesure. Le kit n'écrit dans l'étiquette que les collections dont le mode change d'une combinaison mesurée
+ * à l'autre (`combinaisonsDeModes` de `controles/accessibilite.ts`) : chaque collection de l'étiquette compte donc plusieurs modes et
+ * change le résultat. L'interface ne refait pas ce tri.
+ */
+export function mentionDesModes(etiquette: string | null): Mention | null {
+  if (etiquette === null) return null;
+  const combinaison: ModeDeCombinaison[] = modesDeLEtiquette(etiquette)
+    .map(({ collection, mode }) => ({ collection, mode, modesDeLaCollection: 2, changeLeResultat: true }));
+  return mentionDeMode(combinaison);
+}
+
+/** Le texte d'une mention pour un nom accessible : ses segments, séparés d'une espace. */
+export const texteDeLaMention = (mention: Mention): string => mention.segments.map(({ texte }) => texte).join(' ');
+
+/**
+ * Pose une mention dans `parent`. Une mention à plusieurs variantes est un bouton dont la liste se pose ailleurs, en frère de la phrase :
+ * la liste rejoint `listes`, que l'appelant place après la ligne qui porte la mention.
+ */
+export function poserUneMention(parent: Element | DocumentFragment, mention: Mention, listes: HTMLElement[]): void {
+  const element = creerMention(mention);
+  parent.append(element);
+  const liste = creerListeDeMention(mention, element);
+  if (liste) listes.push(liste);
+}

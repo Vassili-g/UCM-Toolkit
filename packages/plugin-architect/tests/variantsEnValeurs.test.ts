@@ -20,6 +20,9 @@ import { ligneDInformation } from '../src/ui/panneau/informations';
 import { monterLesQuestions } from '../src/ui/questions';
 import { carteDeQuestion, type ContexteDeQuestions } from '../src/ui/questions/modele';
 
+/** Un lieu lu en morceaux : le texte tel quel, et les segments de chaque mention du kit. */
+const enSegments = (lieu: readonly unknown[]): unknown[] => lieu.map((morceau) => (typeof morceau === 'string' ? morceau : (morceau as { mention?: { segments: { texte: string }[] } }).mention?.segments.map(({ texte }) => texte) ?? morceau));
+
 /** Un jeu où `Default` est une valeur de State et de Size. */
 const JEU = [
   { id: 'v1', nom: 'State=Default, Size=Default' },
@@ -66,13 +69,13 @@ const CONTEXTE_A_FAIRE: ContexteDAFaire = { composant: 'Button', variants: JEU, 
 test('la phrase d’un constat ne nomme plus le variant : la ligne de lieu le donne', () => {
   const contraste = carteDAFaire(constat('c', 'C49', 'contraste', { usage: 'texte', champ: 'fills', calque: 'label', rapport: 3.9, seuil: 4.5, mode: 'intencial en Dark' }, ['v1', 'v2']), CONTEXTE_A_FAIRE);
   assert.equal(contraste.phrase, 'Le texte manque de contraste en Dark.');
-  assert.deepEqual(contraste.lieu, ['2 variants', { puces: [['Size', 'Default']] }, ', ', 'layer « label »']);
+  assert.deepEqual(enSegments(contraste.lieu), [['Button', 'Size=Default', '2 variantes'], ', ', 'layer « label »']);
 
   const petit = carteDAFaire(constat('p', 'C49', 'contraste', { calque: 'label', fontSize: 11, seuil: 12 }, ['v3']), CONTEXTE_A_FAIRE);
   assert.equal(petit.phrase, 'Le libellé a un font size de 11 px. UCM recommande au moins 12 px.');
   const nomCommun = carteDAFaire(constat('o', 'C49', 'contraste', { calque: 'ou', fontSize: 10, seuil: 12 }, ['v3']), CONTEXTE_A_FAIRE);
   assert.equal(nomCommun.phrase, 'Le layer « ou » a un font size de 10 px. UCM recommande au moins 12 px.');
-  assert.deepEqual(petit.lieu, ['1 variant', { puces: [['State', 'Default'], ['Size', 'Large']] }, ', ', 'layer « label »']);
+  assert.deepEqual(enSegments(petit.lieu), [['Button', 'State=Default', 'Large'], ', ', 'layer « label »']);
 });
 
 test('R-2 : la phrase de contraste ne nomme que la collection dont le mode varie, même si l’étiquette en cite d’autres', () => {
@@ -119,7 +122,7 @@ test('C45 : une règle sans propriété nomme la règle et le composant', () => 
 
 test('les variants exclus du contraste n’ont plus de lieu « Tous les variants désactivés »', () => {
   const carte = ligneDInformation(constat('x', 'C53', 'contraste', { variantsExclus: 2 }, ['v1', 'v3'], { type: 'info' }), CONTEXTE_A_FAIRE);
-  assert.deepEqual(carte.lieu, ['2 variants', { puces: [['State', 'Default']] }]);
+  assert.deepEqual(enSegments(carte.lieu), [['Button', 'State=Default', '2 variantes']]);
   assert.equal(JSON.stringify(carte).includes('Tous les variants désactivés'), false);
 });
 
@@ -148,7 +151,7 @@ test('la ligne qui lie une couleur en dur dit d’abord la valeur en dur, puis l
   const cartes = cartesDeCorrections(constats, contexte);
   assert.equal(cartes.length, 1);
   assert.deepEqual(cartes[0].lignes[0].variant, [['State', 'Default'], ['Size', 'Default']]);
-  assert.deepEqual(cartes[0].meta.slice(0, 2), ['1 variant', { puces: [['State', 'Default'], ['Size', 'Default']] }]);
+  assert.deepEqual(enSegments(cartes[0].meta.slice(0, 2)), [['Button', 'State=Default', 'Size=Default'], ', ']);
 
   const corrections = monterLesCorrections({ appliquer() {}, selectionner() {}, ignorer() {}, ignorerLesConstats() {}, auChangement() {}, redessiner() {} });
   const analyse = { identite: { sujet: 'Button', generation: 1 }, statut: 'complete', perimee: false, ecriture: null } as never;
@@ -157,7 +160,7 @@ test('la ligne qui lie une couleur en dur dit d’abord la valeur en dur, puis l
   const [carte] = corrections.cartes(cartes).map(comme);
   const avant = comme(carte.querySelector('.diff .chemin'));
   assert.equal(comme(avant.childNodes[0]).textContent, 'couleur en dur');
-  assert.deepEqual(textes(avant.querySelectorAll('.puce-valeur')), ['State=Default', 'Size=Default']);
+  assert.deepEqual(textes(avant.querySelectorAll('.mention-seg')), ['Button', 'State=Default', 'Size=Default']);
   assert.equal(carte.querySelector('.ch-variant'), null);
 });
 

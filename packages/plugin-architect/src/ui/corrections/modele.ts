@@ -9,9 +9,13 @@
  * Les noms de variables s'affichent sans le préfixe du composant
  * (`alert/colors/...` devient `colors/...`), comme la vue Composant les montre.
  */
+import type { Mention } from '@ucm-kit/core/referentiel';
+
 import { natureDe } from '../../composant';
+import { lireLaMentionDuLayer } from '../../mentionsDesConstats';
 import type { Constat, Correction } from '../../messages/commun';
 import { layersASelectionner, type ContexteDAFaire } from '../ignores/modele';
+import { mentionDesVariants } from '../mentions';
 import { TEXTES } from '../textes';
 import { lieuDesVariants, pairesDuNom, type MorceauDeLieu, type PaireDeVariant } from '../composant/variants';
 
@@ -226,6 +230,14 @@ function nomDuLayer(constat: Constat | null, layer: string, contexte: ContexteDe
   return (constat !== null && constat.layers.length === 1 ? texte(constat.faits.calque) : null) ?? contexte.layers.get(layer) ?? null;
 }
 
+/** La mention du layer que toutes les lignes de la carte visent, quand le sandbox l'a calculée pour chacune et que c'est la même. */
+function mentionDuLayerDesLignes(lignes: readonly LigneDeCarte[]): Mention | null {
+  const mentions = lignes.map((ligne) => (ligne.constat === null ? null : lireLaMentionDuLayer(ligne.constat.faits)));
+  const [premiere] = mentions;
+  if (premiere === null || premiere === undefined) return null;
+  return mentions.every((mention) => mention !== null && JSON.stringify(mention) === JSON.stringify(premiere)) ? premiere : null;
+}
+
 function carteDe(cle: string, genre: Genre, section: SectionDeCorrections, lignes: readonly LigneDeCarte[], contexte: ContexteDeCartes): CarteDeCorrections {
   const constats = uniques(lignes.flatMap((ligne) => (ligne.constat === null ? [] : [ligne.constat])));
   const nomsDeVariants = uniques(constats.flatMap((constat) => constat.variants.map((id) => contexte.variants.find((variant) => variant.id === id)?.nom ?? id)));
@@ -235,7 +247,9 @@ function carteDe(cle: string, genre: Genre, section: SectionDeCorrections, ligne
     const nom = layer === undefined ? null : nomDuLayer(ligne.constat, layer, contexte);
     return nom === null ? [] : [nom];
   }));
-  const variantsDeLaMeta: Morceau[] = lieuDesVariants(nomsDeVariants);
+  const variantes = mentionDesVariants(contexte.composant, contexte.variants, nomsDeVariants);
+  const variantsDeLaMeta: Morceau[] = variantes === null ? lieuDesVariants(nomsDeVariants) : [{ mention: variantes }];
+  const layerCite = mentionDuLayerDesLignes(lignes);
   const premiere = lignes[0];
   const faitsPremiers = premiere.constat?.faits ?? {};
   let phrase: readonly Morceau[] = [];
@@ -253,7 +267,10 @@ function carteDe(cle: string, genre: Genre, section: SectionDeCorrections, ligne
     phrase = [T.lierLeTexte];
   } else if (genre === 'tailles') {
     groupes = groupesDeTaille(lignes, contexte);
-    phrase = [T.lierLaTaille(T.famille(premiere.correction.cible.champ ?? ''), uniques(groupes.map((groupe) => groupe.layer)), contexte.composant)];
+    const famille = T.famille(premiere.correction.cible.champ ?? '');
+    phrase = layerCite !== null && groupes.length === 1 ? [T.lierLeLayerCite.tailleDe(famille), { mention: layerCite }]
+      : [T.lierLaTaille(famille, uniques(groupes.map((groupe) => groupe.layer)), contexte.composant)];
+    if (layerCite !== null && groupes.length === 1) meta = [...variantsDeLaMeta];
   } else if (genre === 'regles' && premiere.correction.apres.nom === 'ajouter') {
     phrase = [T.ajouterLesRegles(contexte.composant)];
     meta = [T.reglesAjouteesMeta(constats.reduce((somme, constat) => somme + Number(constat.faits.regles ?? 0), 0))];
@@ -286,6 +303,10 @@ function carteDe(cle: string, genre: Genre, section: SectionDeCorrections, ligne
     const variable = texte(faitsPremiers.variable);
     phrase = [...(variable === null ? [T.lierLeComposant(contexte.composant)] : morceauxCites(T.lier(variable))), { chemin: premiere.apres }];
     meta = [TEXTES.enMode(texte(faitsPremiers.mode) ?? '')];
+  } else if (layerCite !== null) {
+    // Le layer se cite par sa mention, dans la phrase : la ligne grise ne le répète pas.
+    phrase = [T.lierLeLayerCite.debut, { mention: layerCite }, T.lierLeLayerCite.fin, { chemin: premiere.apres }];
+    meta = [...variantsDeLaMeta];
   } else {
     phrase = [T.lierLeLayer(noms[0]), { chemin: premiere.apres }];
   }

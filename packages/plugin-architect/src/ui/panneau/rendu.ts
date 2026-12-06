@@ -212,8 +212,9 @@ export function creerLigneDInformation({ constat, phrase, lieu }: LigneDInformat
   if (lieu.length > 0) {
     const endroit = document.createElement('span');
     endroit.className = 'info-lieu';
-    poserLeLieuEnrichi(endroit, lieu, variants);
-    ligne.append(endroit);
+    const listes: HTMLElement[] = [];
+    poserLeLieuEnrichi(endroit, lieu, variants, listes);
+    ligne.append(endroit, ...listes);
   }
   const actions = creerLigneDActions([creerBoutonSelectionner({ layers: constat.layers, selectionnes, phrase: phrase.replace(/`/g, ''), inactif, selectionner })]);
   if (actions) {

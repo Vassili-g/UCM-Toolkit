@@ -1,5 +1,5 @@
 /** Les textes des constats à faire dans Figma du panneau des constats : la phrase de chaque constat, et les constats ignorés. */
-import { nomDeLayer } from './commun';
+import { duLayerCite, nomDeLayer } from './commun';
 
 /** Les causes d'une limite de lecture du contraste, dite au présent après le sujet : « Le fill est un dégradé. » */
 const CAUSES_DE_LIMITE: Readonly<Record<string, string>> = {
@@ -290,13 +290,13 @@ export const TEXTES_IGNORES = {
     tailleSansVariableIllisibleStatut: 'Vérifiez la library de tokens dans la Configuration',
     // C80 : une couleur ou une taille liée à une variable qui n'est pas un token du composant. Provisoire : à relire par le mainteneur.
     liaisonHorsDuComposant: (propriete: string, layer: string, token: string, couche: string, composant: string): string =>
-      `Le ${propriete} du layer ${nomDeLayer(layer)} est lié à \`${token}\`, un token de ${couche}. ${composant} ne doit se lier qu’à ses propres tokens.`,
+      `Le ${propriete} ${duLayerCite(layer)} est lié à \`${token}\`, un token de ${couche}. ${composant} ne doit se lier qu’à ses propres tokens.`,
     // C80 groupé : la carte réunit les quatre coins d'un radius, ou les quatre côtés d'un stroke weight, que le designer lit comme une seule propriété.
     liaisonHorsDuComposantFamille: (famille: string, layer: string, token: string, couche: string, composant: string): string =>
-      `Le ${famille === 'epaisseur' ? 'stroke weight' : 'radius de chaque coin'} du layer ${nomDeLayer(layer)} est lié à \`${token}\`, un token de ${couche}. ${composant} ne doit se lier qu’à ses propres tokens.`,
+      `Le ${famille === 'epaisseur' ? 'stroke weight' : 'radius de chaque coin'} ${duLayerCite(layer)} est lié à \`${token}\`, un token de ${couche}. ${composant} ne doit se lier qu’à ses propres tokens.`,
     // C80 groupé sur une partie seulement des coins ou des côtés : la carte nomme ceux qui portent la liaison, les autres sont en dur.
     liaisonHorsDuComposantChamps: (propriete: string, champs: readonly string[], layer: string, token: string, couche: string, composant: string): string =>
-      `Le ${propriete} (${champs.map((champ) => PARTIES_DE_FIGMA[champ] ?? champ).join(', ')}) du layer ${nomDeLayer(layer)} est lié à \`${token}\`, un token de ${couche}. ${composant} ne doit se lier qu’à ses propres tokens.`,
+      `Le ${propriete} (${champs.map((champ) => PARTIES_DE_FIGMA[champ] ?? champ).join(', ')}) ${duLayerCite(layer)} est lié à \`${token}\`, un token de ${couche}. ${composant} ne doit se lier qu’à ses propres tokens.`,
     liaisonHorsDuComposantStatut: 'Liez-le à un token du composant',
     liaisonHorsDuComposantSansTokenStatut: (composant: string, propriete: string): string => `Créez un token ${composant} pour ce ${propriete}, puis liez-le`,
     // C87 : une couleur du maître d'une pièce que les occurrences ne remplacent pas. La phrase dit le fait, le statut le geste.

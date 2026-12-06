@@ -73,6 +73,7 @@ import { AnalyseAnnulee, creerContexteCooperatif, verifierLAnnulation, type Cont
 import { avecLesFondsDElevation, catalogueDuFichier, chargerLesValeurs, clesDesFondsDElevation, fondDeLaPageFigma, lireLeCatalogueDeLibrary, type OptionsDeCatalogue } from '../catalogue';
 import type { NoeudLu } from '../consommateurs';
 import { constatsDuMoteur, sansLesDoublonsDuMoteur, sansLesPointsDUnProprietaire } from '../constatsDuMoteur';
+import { avecLesMentionsDeLayers } from '../mentionsDesConstats';
 import { enregistrerLesImports, idsDesLocales, lireLesVariables } from '../lecture';
 import { sujetDe, type PortDuComposant } from '../lectureDuComposant';
 import { lireLaLibraryRangee } from '../ecriture/configuration';
@@ -2504,7 +2505,8 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
       phase('corrections');
       await cooperation.cederSiBesoin();
       // C25 et C29 naissent des corrections : le doublon du moteur se retire après elles. Un C49 d'icône sous un C92 corrigeable mesure l'aperçu de l'icône : il se retire aussi.
-      return sansLeContrasteDesIconesCorrigees(sansLesDoublonsDuMoteur(await calculerParEtapes(proposerLesCorrectionsParEtapes(releve, catalogue, brut, estUnePiece ? { hote: contexteDHote, couleurs: couleursJugees } : undefined, niveau), cooperation, 'corrections')));
+      // Les constats qui citent un layer portent sa mention, calculée ici où le relevé existe : l'interface n'a pas ses parents.
+      return avecLesMentionsDeLayers(releve, sansLeContrasteDesIconesCorrigees(sansLesDoublonsDuMoteur(await calculerParEtapes(proposerLesCorrectionsParEtapes(releve, catalogue, brut, estUnePiece ? { hote: contexteDHote, couleurs: couleursJugees } : undefined, niveau), cooperation, 'corrections'))));
     });
     if (jeton.leve) return rendre('annulee', [], null);
     await cooperation.cederSiBesoin();

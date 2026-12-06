@@ -216,7 +216,7 @@ npm run mesure --workspace ucm-architect-plugin
 `test:ui` reconstruit l'interface et la galerie, puis demande le Chromium de
 `npx playwright install chromium`. La galerie s'écrit dans `dist/galerie/` à
 1200 × 800, dans `dist/galerie-minimale/` à 560 × 480, et dans
-`dist/galerie-etroite/` à 364 × 724 pour la vue composant. `mesure`
+`dist/galerie-etroite/` à 364 × 724 pour la vue composant. Les mentions des cartes ont leurs galeries, `dist/galerie-panneau-520/` à 1027 × 760 et `dist/galerie-panneau-340/` à 847 × 760, où le panneau des constats garde 520 et 340 px. `mesure`
 imprime les durées du noyau et du premier rendu sur 10 000 variables.
 
 Pour mesurer une analyse de composant dans Figma, exécutez

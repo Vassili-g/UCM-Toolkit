@@ -110,9 +110,9 @@ test('au passage au final, les constats du provisoire gardent leurs identifiants
   assert.equal(analyseApplicable(etat.analyse), true);
 });
 
-/** Tout ce qui écrit ou écarte, hors repli et dépliage. */
+/** Tout ce qui écrit ou écarte, hors repli et dépliage (le bouton d'une mention déplie une liste de variantes, et « Voir les autres » en montre la suite). */
 const actions = (racine: readonly ElementDeTest[]): ElementDeTest[] => racine.flatMap((element) => [...element.querySelectorAll('input'), ...element.querySelectorAll('button')])
-  .filter((action) => !action.classes.has('bloc-bouton') && !action.classes.has('bloc-replier'));
+  .filter((action) => !action.classes.has('bloc-bouton') && !action.classes.has('bloc-replier') && !action.classes.has('mention') && !action.classes.has('mention-autres'));
 
 function monterLesModules(phase: Phase) {
   const { analyse } = analyseEn(phase);

@@ -17,7 +17,7 @@ import { creerBoutonSelectionner, creerCarte, creerIntertitre, creerLigneDAction
 import { TEXTES } from '../textes';
 import { TEXTES_PREPARATION } from '../textes/preparation';
 import { cartesDAFaire, type CarteDAFaire, type ContexteDAFaire, type FaitDeCarte, type MesureDeCarte, type ModeleDeCarte } from './modele';
-import { poserLeLieuEnrichi, poserLeTexteEnrichi } from './texte';
+import { poserLeLieuEnrichi, poserLeTexteEnrichi, type OptionsDeTexte } from './texte';
 
 const T = TEXTES.aFaireDuComposant;
 
@@ -113,12 +113,15 @@ export function monterAFaire(options: OptionsDeAFaire): AFaire {
     return liste;
   }
 
-  function entete(carte: CarteDAFaire): HTMLElement {
+  /** Ce que les textes savent du composant : une paire de variant qu'ils citent devient une mention, une liste dépliable rejoint `listes`. */
+  const duComposant = (listes?: HTMLElement[]): OptionsDeTexte => ({ composant: entree?.contexte.composant, variants: entree?.contexte.variants, listes });
+
+  function entete(carte: CarteDAFaire, listes?: HTMLElement[]): HTMLElement {
     const ligne = document.createElement('span');
     ligne.className = 'constat-entete';
     const phrase = document.createElement('span');
     phrase.className = 'bloc-phrase';
-    poserLeTexteEnrichi(phrase, carte.phrase);
+    poserLeTexteEnrichi(phrase, carte.morceaux ?? carte.phrase, duComposant(listes));
     ligne.append(creerGravite(carte.constat.type), phrase);
     return ligne;
   }
@@ -137,14 +140,15 @@ export function monterAFaire(options: OptionsDeAFaire): AFaire {
 
   function creerLaCarte(carte: CarteDAFaire, inactif: boolean): HTMLElement {
     const { constat, modele } = carte;
+    const listes: HTMLElement[] = [];
     const lieu = document.createElement('span');
     lieu.className = 'constat-lieu';
-    poserLeLieuEnrichi(lieu, carte.lieu, entree?.contexte.variants ?? []);
+    poserLeLieuEnrichi(lieu, carte.lieu, entree?.contexte.variants ?? [], listes);
     const meta: Node[] = carte.lieu.length === 0 ? [] : [lieu];
     if (carte.statut !== null) {
       const statut = document.createElement('span');
       statut.className = 'constat-statut';
-      poserLeTexteEnrichi(statut, carte.statut);
+      poserLeTexteEnrichi(statut, carte.statut, duComposant(listes));
       meta.push(...(meta.length > 0 ? [document.createElement('br')] : []), statut);
     }
     let corps: HTMLElement | null = null;
@@ -160,8 +164,9 @@ export function monterAFaire(options: OptionsDeAFaire): AFaire {
       corps.append(actions);
     }
     const { element } = creerCarte({
-      tete: [entete(carte)],
+      tete: [entete(carte, listes)],
       meta,
+      listes,
       corps,
       deplie: ouvertes.has(constat.id),
       auBasculement: (ouvert) => {

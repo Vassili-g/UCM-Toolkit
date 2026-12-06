@@ -50,7 +50,9 @@ test('la question C29 proche sur un layer « ou » met le nom entre guillemets d
 test('la carte du texte trop petit et sa ligne de lieu nomment le layer entre guillemets', () => {
   const carte = carteDAFaire(constat('C49', { calque: 'ou', fontSize: 10, seuil: 12 }), CONTEXTE_A_FAIRE);
   assert.equal(carte.phrase, 'Le layer « ou » a un font size de 10 px. UCM recommande au moins 12 px.');
-  assert.deepEqual(carte.lieu, ['Tous les variants', ', ', 'layer « ou »']);
+  const [composant, ...reste] = carte.lieu;
+  assert.equal(typeof composant === 'object' && 'mention' in composant && composant.mention.sorte, 'composant', 'sans variants, le lieu cite le composant');
+  assert.deepEqual(reste, [', ', 'layer « ou »']);
 });
 
 test('un libellé traduit en mot courant reste sans guillemets', () => {
