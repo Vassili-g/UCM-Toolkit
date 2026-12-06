@@ -51,5 +51,5 @@ Ce plan suit la piste P39 de `docs/notes/Recherches/Evolutions globales/pistes.j
 - [x] 4.2b Passe de vérification croisée : des chasseurs Opus et Codex explorent chaque zone critique de la piste, en tours alternés, jusqu'à un tour sans faille prouvée. Chaque faille est corrigée avec un test de régression. Dépend de : 4.2. Tours 1 à 7 faits ; le tour 7 ne trouve aucune faille bloquante (fd5ba328).
   - [x] 4.2b1 Tour 1 (Codex) : 4 failles prouvées (cran personnalisé non chargé, alias selon le mode, échelle illisible écrite en dur, C66 sur des fills illisibles). Corrigées. (b2130fd1)
   - [x] 4.2b2 Tour 2, moteurs inversés : Opus là où Codex a chassé, Codex là où Opus a chassé. Puis tours 3 à 7 ciblés par famille de défaut (ccd62464, 70ac519e, e0df2238, 3e8e6b50, 014a8a60, fd5ba328).
-- [ ] 4.3 Publication de `@ucm-kit/core`, de la CLI et de l'adaptateur, selon la skill `publier-paquets`. Dépend de : 4.2b.
+- [x] 4.3 Publication de `@ucm-kit/core`, de la CLI et de l'adaptateur, selon la skill `publier-paquets`. Dépend de : 4.2b. Publication commune de P37 à P42 : core 0.19.42, cli 0.4.72, adapter 0.3.74 (run 47683531662, à 6617d064).
 - [x] 4.4 (mainteneur) Relancer l'analyse d'Icon. Aucun C32 sur `Icon/Size/sm`, `base`, `lg` et `xl`. Dépend de : 4.2. Recette considérée faite par le mainteneur (6 décembre).
