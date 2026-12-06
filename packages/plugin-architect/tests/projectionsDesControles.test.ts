@@ -260,7 +260,7 @@ const SCENARIOS: readonly Scenario[] = [
     modifier: (donnees) => { variableDe(donnees, 'b-rayon').valeurs!.l = { valeur: 9 }; },
   },
   {
-    nom: 'l’alias d’une variable liée', projections: ['controle-mapping', 'controle-couches', 'controle-accessibilite', 'controle-theme', 'controle-structure'], constatsAuMoins: ['controle-accessibilite'],
+    nom: 'l’alias d’une variable liée', projections: ['controle-nommage', 'controle-mapping', 'controle-couches', 'controle-accessibilite', 'controle-theme', 'controle-structure'], constatsAuMoins: ['controle-accessibilite'],
     modifier: (donnees) => { variableDe(donnees, 'b-fond').valeurs!.l = { alias: 't-secondary' }; },
   },
   {

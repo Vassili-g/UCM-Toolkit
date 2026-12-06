@@ -75,6 +75,23 @@ export function etatDeLaPeintureDInstance(posee: PeintureEtLiaison, attendue: Pe
   return 'inchangee';
 }
 
+/**
+ * Sous une pièce posée, le relevé garde le tracé d'une icône, changé ou non, avec le nom du composant de l'icône : le kit le juge comme
+ * une icône. Un relevé sans ce nom ne garde que l'emplacement inchangé. Une dépendance qui n'est pas une icône garde ses couleurs.
+ */
+function estUnTraceSousUnePiece(layer: LayerLu, emplacement: PeintureDInstance): boolean {
+  return !estUneIconeCertaine(layer) && instanceEstUnePieceInterne(layer.sorte) && (emplacement.inchangee === true || emplacement.icone !== undefined)
+    && estUnTraceDeLIcone(emplacement.calque, true);
+}
+
+/**
+ * Vrai quand l'emplacement d'une instance appartient à une icône : le layer est une icône certaine, ou le calque est le tracé d'une icône
+ * posée dans une pièce. C88 et C92 le jugent, jamais C87 : un tracé d'icône ne reçoit pas deux cartes pour la même peinture.
+ */
+export function emplacementDUneIcone(layer: LayerLu, emplacement: PeintureDInstance): boolean {
+  return estUneIconeCertaine(layer) || estUnTraceSousUnePiece(layer, emplacement);
+}
+
 /** Une surcharge liée que `couche.ts` et `mapping.ts` jugent déjà : même calque, même champ, même indice. */
 function dejaJugee(layer: LayerLu, { calque, champ, indice }: PeintureDInstance): boolean {
   return layer.liaisons.some((liaison) => (liaison.surcharge?.id ?? layer.id) === calque.id && liaison.champ === champ && liaison.indice === indice);
@@ -104,10 +121,7 @@ export function constatsDesCouleursDInstance(
       for (const emplacement of layer.peinturesDInstance ?? []) {
         const changee = peintureDInstanceChangee(emplacement.posee, emplacement.attendue);
         const icone = estUneIconeCertaine(layer);
-        // Sous une pièce posée, le relevé garde le tracé d'une icône, changé ou non, avec le nom du composant de l'icône : le kit le juge comme
-        // une icône. Un relevé sans ce nom ne garde que l'emplacement inchangé. Une dépendance qui n'est pas une icône garde ses couleurs.
-        const traceSousUnePiece = !icone && instanceEstUnePieceInterne(layer.sorte) && (emplacement.inchangee === true || emplacement.icone !== undefined)
-          && estUnTraceDeLIcone(emplacement.calque, true);
+        const traceSousUnePiece = estUnTraceSousUnePiece(layer, emplacement);
         const composantDeLIcone = icone ? layer.instanceDe?.nom : traceSousUnePiece ? emplacement.icone : undefined;
         if (!changee && !(emplacement.inchangee && (icone || traceSousUnePiece))) continue;
         const { liaison } = emplacement.posee;

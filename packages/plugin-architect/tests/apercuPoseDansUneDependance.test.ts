@@ -65,7 +65,7 @@ function deuxCalques(): DocumentGenere {
   return doc;
 }
 
-test('C87 vise le tracé affiché et épargne le fond repeint de la même instance, avec le même token', async () => {
+test('le tracé affiché reçoit C92 seul, sans C87, et le fond repeint de la même instance n’a aucun constat, avec le même token', async () => {
   const doc = deuxCalques();
   const { interne } = await analyserLeDessin(doc);
   const verdicts = couleursDeLaPiece(interne, VARIANTES).filter(({ noeuds }) => noeuds.includes('icone-gauche') || noeuds.includes(TRACE));
@@ -74,8 +74,10 @@ test('C87 vise le tracé affiché et épargne le fond repeint de la même instan
     { noeuds: [TRACE], indice: 0, verdict: 'anomalie' },
   ]);
   const constats = await analyserLaPiece(doc);
-  const c87 = constats.filter((c) => c.code === 'C87' && (c.layers.includes('icone-gauche') || c.layers.includes(TRACE)));
-  assert.deepEqual(c87.map(({ layers, faits }) => ({ layers, indice: faits.indice })), [{ layers: [TRACE], indice: 0 }]);
+  // Un tracé d'icône est jugé par C92 : C87 en ferait une seconde carte pour la même peinture (T4-A-2).
+  const cartes = constats.filter((c) => (c.code === 'C87' || c.code === 'C92') && c.id.includes(TRACE));
+  assert.deepEqual(cartes.map(({ code, faits }) => ({ code, indice: faits.indice })), [{ code: 'C92', indice: 0 }]);
+  assert.deepEqual(constats.filter((c) => c.code === 'C87' && c.layers.includes('icone-gauche')), []);
 });
 
 test('C92 conserve le tracé hérité quand seul le fond de la même icône est un aperçu', async () => {

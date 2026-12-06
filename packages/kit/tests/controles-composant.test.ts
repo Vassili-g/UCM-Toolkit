@@ -265,7 +265,7 @@ test('le mapping par étapes conserve les écarts ordonnés puis la fratrie', ()
     faits: { token: 'alert/color/success/foreground', role: 'foreground', attendu: 'background', champ: 'fills', chemin: 'container', indice: 0 },
   });
   attendu.push({
-    id: 'C21:c:layer-c::fills', code: 'C21', type: 'verifier', famille: 'liaisons', variants: ['c'], layers: ['layer-c'],
+    id: 'C21:c:layer-c::fills:0:', code: 'C21', type: 'verifier', famille: 'liaisons', variants: ['c'], layers: ['layer-c'],
     faits: { nom: 'v1', majorite: 'theme:background', autres: 2, exemple: 'v0', champ: 'fills' },
   });
   const calcul = controlerMappingParEtapes(r, c);
