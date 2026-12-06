@@ -20,7 +20,7 @@ export { axeDePropriete, estUnInterrupteur, nomDAxeEnAnglais, axesDesProprietes,
 export type { AxeDuComposant, TokenDuComposant } from './nommage.js';
 export { controlerLeNommageDesCalques, validerUnNomDeCalque } from './nommageDesCalques.js';
 export type { OptionsDuNommageDesCalques, RefusDeNom, VerdictDeNom } from './nommageDesCalques.js';
-export { controlerMapping, controlerMappingParEtapes } from './mapping.js';
+export { cheminDuCalquePeint, controlerMapping, controlerMappingParEtapes } from './mapping.js';
 export { controlerCouches, controlerCouchesParEtapes } from './couche.js';
 export { champSansEffetDuLayerVivant, epaisseurSeVoit, familleDeChampSansEffet, type DessinVivant, type FamilleDeChampSansEffet } from './liaisonsSansEffet.js';
 export { clesDesVariablesDeLayoutDesAliasDeComposant, controlerLesAliasDesComposants, remplacantDeLAlias } from './remplacantDAlias.js';

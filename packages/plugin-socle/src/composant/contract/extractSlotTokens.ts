@@ -9,6 +9,7 @@
 import { etatDeLaPeintureDInstance, peintureVisible, type PeintureEtLiaison } from '@ucm-kit/core/controles';
 import { toRef } from '@ucm-kit/core/format';
 import type { PeintureLue } from '../analyse/faits';
+import { egalesExactement } from '../analyse/validation';
 import { variableAliases } from '../variables';
 import type { TokenResolver } from '../variables';
 import { tokenKey } from './colorKeys';
@@ -25,9 +26,9 @@ import {
 import { paintSiteRole, roleKind } from './semantics';
 import { isIconLayer } from './slotNames';
 import type { StrokeAlignment, StrokeWidth } from '@ucm-kit/core/format';
-import { estUneRacineDeVariant, phraseDe, pointDe, pousserLocalise, pousserPourLesVariants, sujetSansNode } from './localisation';
+import { estUneRacineDeVariant, phraseDe, pointDe, pousserLocalise, pousserNote, pousserPourLesVariants, sujet, sujetSansNode } from './localisation';
 import { enfantsDe, maitreDansLIndex, champDuNoeud, peinturesDuNoeud } from './porteeDAnalyse';
-import { REGISTRE_DES_PERTES } from './unsupportedProperties';
+import { avertissementsDesPeinturesNonUnies, REGISTRE_DES_PERTES } from './unsupportedProperties';
 export type { TokenResolver } from '../variables';
 
 const BOUND_FIELDS = ['fills', 'strokes'] as const;
@@ -406,7 +407,7 @@ export async function getSlotTokens(
       const signature = signatureDeLaPeinture(paint, alias);
       const libre = peint(paint) && !alias;
       peinturesVues.push({
-        nodeId: node.id, champ: field, indice, visible: peint(paint), libre, signature,
+        nodeId: node.id, champ: field, indice, visible: peintureVisible(paint), libre, signature,
         ...(alias ? { variable: alias.id } : {}), ...(libre ? { jeton: signature } : {}),
       });
     });
@@ -712,6 +713,7 @@ export async function couleursDesDependances(
   resolver: TokenResolver,
   composed: ComposedInstances,
   maitres: ReadonlyMap<string, ComponentNode>,
+  warnings: string[] = [],
 ): Promise<{ feuille: VariantTokenLeaves; pertes: PerteDePeinture[] }> {
   const paints: VariantColor[] = [];
   const pertes: PerteDePeinture[] = [];
@@ -761,15 +763,15 @@ export async function couleursDesDependances(
           calques.set(noeud.id, { instance: dependance.id, suffixe: suffixeDansLInstance(noeud.id, dependance.id) });
           posee.lues.forEach((paint, indice) => {
             const alias = aliasDuPaint(paint);
-            const visible = peint(paint);
+            const visible = peintureVisible(paint);
             const signature = signatureDeLaPeinture(paint, alias);
-            const libre = visible && !alias;
+            const libre = peint(paint) && !alias;
             // Une peinture est tenue de sa dépendance quand celle du maître, au même indice, est la même : le champ entier peut différer
             // sans que cette peinture ait changé. Sans lecture du maître, le champ entier décide.
             const duMaitre = attendue.lues?.[indice];
             const heritee = duMaitre
-              ? etatDeLaPeintureDInstance(peintureDuKit(paint, champ, indice, noeud.id), peintureDuKit(duMaitre, champ, indice, contrepartie.id)) !== 'changee'
-              : !differe;
+              ? etatDeLaPeintureDInstance(peintureDuKit(paint, champ, indice, noeud.id), peintureDuKit(duMaitre, champ, indice, contrepartie.id)) === 'inchangee'
+              : paint.type === 'SOLID' && !differe;
             peintures.push({
               nodeId: noeud.id, champ, indice, visible, libre, signature,
               ...(alias ? { variable: alias.id } : {}),
@@ -777,6 +779,11 @@ export async function couleursDesDependances(
               ...(heritee && visible ? { jeton: alias ? alias.id : signature } : {}),
             });
           });
+        }
+        const nonUnies = (posee.lues ?? []).filter((paint, indice) => paint.type !== 'SOLID' && !egalesExactement(paint, attendue.lues?.[indice]));
+        for (const point of avertissementsDesPeinturesNonUnies(noeud, champ, nonUnies)) {
+          const message = pousserNote(warnings, point, sujet('Layer', noeud));
+          pertes.push({ code: 'UCM_PORTABLE_PROJECTION_WARNING', severity: 'warning', message, dependance: nom, calque: dependance.name, nodeId: dependance.id });
         }
         if (!differe) continue;
         if (champ === 'strokes') {

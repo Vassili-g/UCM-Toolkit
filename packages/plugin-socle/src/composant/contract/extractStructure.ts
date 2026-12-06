@@ -388,7 +388,7 @@ export async function extractStructure(
   const vuesParVariant = new Map<ComponentNode, VueDeVariante>();
   for (const { entry, placed } of exactLayouts) {
     await respirerSiBesoin();
-    const dependances = await couleursDesDependances(entry.component, resolver, composed, maitres);
+    const dependances = await couleursDesDependances(entry.component, resolver, composed, maitres, warnings);
     vuesParVariant.set(entry.component, {
       feuille: joindreLesCouleursDesDependances(feuillesParComposant.get(entry.component) ?? { paints: [], strokes: [] }, dependances.feuille),
       placed,

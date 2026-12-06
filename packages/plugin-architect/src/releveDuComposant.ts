@@ -26,7 +26,7 @@
  * `fills.gradientStops[1].color` et l'indice 0. Une liaison de texte garde sa
  * plage et figure à la fois dans `layer.liaisons` et dans `texte.plages`.
  */
-import { epaisseurSeVoit, instanceAComparerAuMaitre, layersVisiblesDuVariant, peintureVisible, type LayerLu, type LiaisonLue, type PeintureLue, type ReleveDeComposant, type VariantLu, type WrapperLu } from '@ucm-kit/core/controles';
+import { cheminDuCalquePeint, epaisseurSeVoit, instanceAComparerAuMaitre, layersVisiblesDuVariant, peintureVisible, type LayerLu, type LiaisonLue, type PeintureLue, type ReleveDeComposant, type VariantLu, type WrapperLu } from '@ucm-kit/core/controles';
 import { estUneDependance, estUneIconeCertaine, estUneIconeJugee, estUnTraceDeLIcone } from '@ucm-kit/core/referentiel';
 import { copierLaMiseEnPage, copierLesPeinturesParEtapes, lectureNative, lireLesPeinturesParEtapes, lireLesSegmentsCooperatif, lireLesSegmentsParEtapes, type ChampDeMiseEnPage, type ChampsDeMiseEnPage, type EtatDesSegments, type LecteurDeChamp, type PlageLue } from 'ucm-plugin-socle/src/composant/analyse/acquisition';
 import { champDe, type ChampDeSegment, type EtatEcrit, type MaitreLu, type ModeDeCollectionLu, type PeintureLue as PeintureCopiee, type TableDesChamps } from 'ucm-plugin-socle/src/composant/analyse/faits';
@@ -609,6 +609,45 @@ async function instancesEntre(lu: NoeudLu, porteur: NoeudLu, lecteur: Lecteur, m
 }
 
 /**
+ * Le rang de chaque calque de l'instance parmi ceux qui ont le même chemin (`cheminDuCalquePeint`), dans l'ordre du dessin, masqués et non
+ * liés compris : C21 range la liaison d'un tracé homonyme par cette place, la même d'une taille à l'autre. La visite s'arrête quand les
+ * calques demandés ont leur rang. `null` quand l'instance dépasse `CALQUES_VISITES_PAR_INSTANCE` calques ou qu'une lecture échoue : la
+ * liaison n'a alors pas de rang, et le kit compte les homonymes liés du layer.
+ */
+async function rangsDesHomonymes(instance: NoeudLu, demandes: ReadonlySet<string>, lecteur: Lecteur): Promise<Map<string, number> | null> {
+  const rangs = new Map<string, number>();
+  const vus = new Map<string, number>();
+  const aVisiter: { noeud: NoeudLu; instances: readonly { nom: string }[] }[] = [];
+  const empiler = (parent: NoeudLu, instances: readonly { nom: string }[]): void => {
+    if (!TYPES_A_ENFANTS.has(parent.type)) return;
+    const enfants = lecteur.lire<readonly NoeudLu[] | undefined>(parent, 'children') ?? [];
+    compter('proprietesDuReleve');
+    for (let rang = enfants.length - 1; rang >= 0; rang -= 1) aVisiter.push({ noeud: enfants[rang], instances });
+  };
+  try {
+    empiler(instance, []);
+    let visites = 0;
+    while (aVisiter.length > 0 && rangs.size < demandes.size) {
+      await lecteur.cooperation.cederSiBesoin();
+      const { noeud, instances } = aVisiter.pop() as (typeof aVisiter)[number];
+      if (visites >= CALQUES_VISITES_PAR_INSTANCE) return null;
+      visites += 1;
+      const nom = lecteur.lire<string>(noeud, 'name');
+      compter('proprietesDuReleve');
+      const chemin = cheminDuCalquePeint(instances, nom);
+      const rang = vus.get(chemin) ?? 0;
+      vus.set(chemin, rang + 1);
+      if (demandes.has(noeud.id)) rangs.set(noeud.id, rang);
+      empiler(noeud, noeud.type === 'INSTANCE' ? [...instances, { nom }] : instances);
+    }
+  } catch (erreur) {
+    if (erreur instanceof AnalyseAnnulee) throw erreur;
+    return null;
+  }
+  return rangs.size < demandes.size ? null : rangs;
+}
+
+/**
  * La peinture visible du calque que la surcharge lie : ses `fills` et `strokes` (type, visibilité, opacité) et son épaisseur de
  * contour. Un champ dont la lecture lève ou rend une valeur mixte est consigné dans `manquees` sur le calque peint, jamais sur l'hôte, et les
  * peintures restent absentes : non lues, elles ne disent pas que le calque ne peint rien.
@@ -802,7 +841,10 @@ async function lireLeLayer(port: PortDuComposant, lecteur: Lecteur, etape: Etape
       const lues: LiaisonLue[] = [];
       const chaines = new Map<string, InstancesDeSurcharge>();
       const peintesParCalque = new Map<string, { peintures?: PeintureLue[]; strokeWeight?: number }>();
-      for (const { propriete, variable, porteur } of await liaisonsDesSurcharges(port, noeud, true, lecteur.cooperation)) {
+      const deSurcharge = await liaisonsDesSurcharges(port, noeud, true, lecteur.cooperation);
+      const demandes = new Set(deSurcharge.filter(({ porteur }) => porteur.id !== noeud.id).map(({ porteur }) => porteur.id));
+      const rangs = demandes.size > 0 ? await rangsDesHomonymes(noeud, demandes, lecteur) : null;
+      for (const { propriete, variable, porteur } of deSurcharge) {
         await lecteur.cooperation.cederSiBesoin();
         let surcharge = {};
         if (porteur.id !== noeud.id) {
@@ -816,7 +858,7 @@ async function lireLeLayer(port: PortDuComposant, lecteur: Lecteur, etape: Etape
             peinte = await peinturesDeLaSurcharge(porteur, lecteur, manquees);
             peintesParCalque.set(porteur.id, peinte);
           }
-          surcharge = { surcharge: { id: porteur.id, nom: porteur.name, type: porteur.type, instances, ...peinte } };
+          surcharge = { surcharge: { id: porteur.id, nom: porteur.name, type: porteur.type, instances, ...(rangs?.has(porteur.id) ? { rang: rangs.get(porteur.id) } : {}), ...peinte } };
         }
         lues.push(...(await lecteur.liaisons([{ propriete, variable }], noeud.id)).map((liaison) => ({ ...liaison, ...surcharge })));
       }

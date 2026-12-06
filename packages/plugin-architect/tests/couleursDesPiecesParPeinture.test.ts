@@ -5,41 +5,13 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { surcharger } from '../../plugin-socle/tests/generateur/capacites';
-import { dessinerLaboratoire, peintureLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
-import { alias } from '../../plugin-socle/tests/generateur/modele';
 import { DOSSIER_DES_COMPOSANTS_UCM, type CouleurDePieceJugee, type LayerLu, type ReleveDeComposant } from '@ucm-kit/core/controles';
 import { constatsDesPieces } from '../src/couleursDesPieces';
 import { analyserLeDessin } from '../../plugin-socle/tests/generateur/analyse';
 import { jugerLesCouleursDesPieces } from '../../plugin-socle/src/composant/contract/jugementDesCouleurs';
 import { analyserDocument } from './generateur/analyserDocument';
 
-const TRACE = 'Iicone-gauche;glyphe-0;lune-trace';
-const peinture = (id: string) => ({ type: 'SOLID', visible: true, opacity: 1, blendMode: 'NORMAL', color: { r: 0.4, g: 0.4, b: 0.4 }, boundVariables: { color: alias(id) } });
-
-/**
- * `tracePiece` : les peintures du tracé dans le maître de la pièce et ses copies d'occurrence. Le maître Lune garde `[propre, second]`
- * quand `deuxPeintures`, `[propre]` sinon. Chaque occurrence repeint le fond de l'icône gauche, jamais le tracé. `type` : celui du tracé.
- */
-/* eslint-disable @typescript-eslint/no-explicit-any */
-function dessin(tracePiece: readonly string[], deuxPeintures: boolean, type = 'VECTOR'): any {
-  const doc: any = dessinerLaboratoire('icones-bouton');
-  for (const v of doc.variables) v.name = v.name.replace(/^Laboratoire\//, 'Lanternon/');
-  for (const id of ['propre', 'apercu', 'second']) doc.variables.push({ id, key: `cle-${id}`, name: `Signe/color/${id}`, variableCollectionId: 'c', resolvedType: 'COLOR', scopes: ['ALL_FILLS'], valuesByMode: { 'c:Valeur': { r: 0.4, g: 0.4, b: 0.4, a: 1 } } });
-  for (const n of doc.noeuds) {
-    if (!/(^|;)(signe-[01]|icone-gauche|icone-droite)$/.test(n.id)) continue;
-    n.props.fills = [peinture(/(^|;)icone-gauche$/.test(n.id) ? 'apercu' : 'propre')];
-    n.props.boundVariables = {};
-  }
-  for (const i of ['pose', 'pose-bis']) surcharger(doc, i, `I${i};icone-gauche`, 'fills', [peintureLaboratoire('impose')]);
-  for (const n of doc.noeuds) if (/(^|;)lune-trace$/.test(n.id)) {
-    const dansLaPiece = n.id === TRACE || /^Ipose(-bis)?;icone-gauche;glyphe-0;lune-trace$/.test(n.id);
-    n.type = type;
-    n.props.fills = (dansLaPiece ? tracePiece : deuxPeintures ? ['propre', 'second'] : ['propre']).map(peinture);
-    n.props.boundVariables = {};
-  }
-  return doc;
-}
+import { dessin, TRACE } from '../../plugin-socle/tests/dessinDuTraceDeDependance';
 
 async function cartesParPeinture(doc: any, selection: string): Promise<Record<string, string[]>> {
   doc.selection = [selection];
