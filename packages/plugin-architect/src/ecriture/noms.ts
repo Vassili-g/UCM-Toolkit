@@ -476,12 +476,17 @@ function defaireLeLot(options: OptionsDAnnulation): ResultatEcriture {
 export function creerPortEcriture(api: PluginAPI): PortEcriture {
   return { ouvrir: async () => {
     const lesCollections = await api.variables.getLocalVariableCollectionsAsync();
+    const ids = new Set(lesCollections.map((objet) => objet.id));
     const lesVariables = await api.variables.getLocalVariablesAsync();
-    // Plus d'attente après ces deux lectures : l'inventaire et les objets décrivent le même état.
-    const collections = new Map(lesCollections.map((objet) => [objet.id, objet]));
+    const collectionsRelues = await api.variables.getLocalVariableCollectionsAsync();
+    if (collectionsRelues.length !== ids.size || collectionsRelues.some((objet) => !ids.has(objet.id))) {
+      throw new Error('Collections modifiées pendant la lecture');
+    }
+    // Plus d'attente après la relecture : l'inventaire et les objets décrivent le même état.
+    const collections = new Map(collectionsRelues.map((objet) => [objet.id, objet]));
     const variables = new Map(lesVariables.map((objet) => [objet.id, objet]));
     return {
-      inventaire: inventaireDeLectures(lesCollections, lesVariables, lecteurDeVariablesFigma(api, lesVariables)),
+      inventaire: inventaireDeLectures(collectionsRelues, lesVariables, lecteurDeVariablesFigma(api, lesVariables)),
       collection: (id) => collections.get(id) ?? null,
       variable: (id) => variables.get(id) ?? null,
       commitUndo: () => api.commitUndo(),

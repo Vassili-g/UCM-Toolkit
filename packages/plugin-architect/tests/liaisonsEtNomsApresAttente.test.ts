@@ -1,0 +1,78 @@
+/** Les gardes des liaisons et des noms de valeurs après les lectures de Figma. */
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { Correction } from '@ucm-kit/core/controles';
+import { texteDeLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
+import { ecrireLesLiaisons, ecrireLesLiaisonsSansEffet, type ApiDeLiaisons } from '../src/ecriture/liaisons';
+import { ecrireLesNomsDeValeurs, type ApiDeNomsDeValeurs } from '../src/ecriture/noms-de-valeurs';
+import { atelierDEcriture } from './figmaDeTest';
+
+const alias = (id: string) => ({ type: 'VARIABLE_ALIAS', id });
+
+for (const changement of ['aucun', 'nom', 'cle', 'declaration'] as const) {
+  test(`la liaison revalide la variable liée après import (${changement})`, async () => {
+    const ancienne = { id: 'ancienne', key: 'k-ancienne', name: 'Rosace/Size/sm/padding-x' };
+    const cible = { id: 'cible', key: 'k-cible', name: 'Rosace/Size/md/padding-x' };
+    const a = atelierDEcriture({ importables: [cible] });
+    const layer = a.layer('layer', 'FRAME', { paddingLeft: 8, boundVariables: { paddingLeft: alias(ancienne.id) } });
+    let declaration = texteDeLArchitectureDuFichier(true);
+    const correction: Correction = {
+      id: 'liaison', sorte: 'liaison', cible: { layer: 'layer', champ: 'paddingLeft', variable: ancienne.key },
+      avant: ancienne.name, apres: { cle: cible.key, nom: cible.name }, aRelire: { regle: 'liaisons', avant: ancienne.name },
+    };
+    const api = {
+      ...a.api, root: { getSharedPluginData: () => declaration },
+      variables: { ...a.api.variables, getVariableByIdAsync: async () => ancienne,
+        importVariableByKeyAsync: async (cle: string) => {
+          await Promise.resolve();
+          if (changement === 'nom') ancienne.name = cible.name;
+          if (changement === 'cle') ancienne.key = 'k-autre';
+          if (changement === 'declaration') declaration = texteDeLArchitectureDuFichier(false);
+          return a.api.variables.importVariableByKeyAsync(cle);
+        },
+      },
+    } as unknown as ApiDeLiaisons;
+    const resultat = await ecrireLesLiaisons([correction], api);
+    assert.deepEqual(resultat, changement === 'aucun'
+      ? { ecrites: ['liaison'], sautees: [] }
+      : { ecrites: [], sautees: [{ id: 'liaison', motif: changement === 'declaration' ? 'non-ucm' : 'fait-faux' }] });
+    assert.deepEqual(layer.boundVariables, { paddingLeft: alias(changement === 'aucun' ? cible.id : ancienne.id) });
+  });
+}
+
+for (const route of ['delier', 'nom-de-valeur'] as const) {
+  for (const retrait of [false, true]) {
+    test(`${route} revalide la déclaration après lecture (retrait ${retrait})`, async () => {
+      const rayon = { id: 'rayon', key: 'k-rayon', name: 'Radius/md' };
+      const a = atelierDEcriture({ lisibles: [rayon] });
+      const layer = a.layer('layer', 'FRAME', { cornerRadius: 6, fills: [], strokes: [], effects: [], clipsContent: false, boundVariables: { cornerRadius: alias(rayon.id) } });
+      const jeu = { type: 'COMPONENT_SET', children: [{ name: 'Size=small' }] };
+      let declaration = texteDeLArchitectureDuFichier(true);
+      const changer = () => { if (retrait) declaration = texteDeLArchitectureDuFichier(false); };
+      const api = {
+        ...a.api, root: { getSharedPluginData: () => declaration },
+        getNodeByIdAsync: async (id: string) => {
+          await Promise.resolve();
+          if (route === 'nom-de-valeur') { changer(); return jeu; }
+          return a.api.getNodeByIdAsync(id);
+        },
+        variables: { ...a.api.variables, getVariableByIdAsync: async (id: string) => {
+          await Promise.resolve(); changer(); return a.api.variables.getVariableByIdAsync(id);
+        } },
+      };
+      const correction: Correction = route === 'delier'
+        ? { id: 'correction', sorte: route, cible: { layer: 'layer', champ: 'cornerRadius', variable: rayon.key }, avant: rayon.name, apres: { nom: '', valeur: 0 }, aRelire: { regle: 'sans effet', avant: rayon.name } }
+        : { id: 'correction', sorte: route, cible: { layer: 'jeu', champ: 'Size' }, avant: 'small', apres: { nom: 'sm' }, aRelire: { regle: 'nom', avant: 'small' } };
+      const resultat = route === 'delier'
+        ? await ecrireLesLiaisonsSansEffet([correction], api as unknown as ApiDeLiaisons)
+        : await ecrireLesNomsDeValeurs([correction], api as unknown as ApiDeNomsDeValeurs);
+      assert.deepEqual(resultat, retrait
+        ? { ecrites: [], sautees: [{ id: 'correction', motif: 'non-ucm' }] }
+        : { ecrites: ['correction'], sautees: [] });
+      if (route === 'delier') {
+        assert.equal(layer.cornerRadius, retrait ? 6 : 0);
+        assert.deepEqual(layer.boundVariables, retrait ? { cornerRadius: alias(rayon.id) } : {});
+      } else assert.equal(jeu.children[0].name, retrait ? 'Size=small' : 'Size=sm');
+    });
+  }
+}

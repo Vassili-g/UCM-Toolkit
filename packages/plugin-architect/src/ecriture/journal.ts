@@ -194,10 +194,16 @@ export function effacerLeJournalDeStructure(clesExistantes: Iterable<string>, ga
 }
 
 /** Range un lot du journal de structure, sans effacer le précédent : l'appelant nettoie avec `nettoyerLeJournalDeStructure` quand l'écriture est faite. */
-export const rangerLeJournalDeStructure = (stockage: PortDeRegles, journal: JournalDeStructure, lot: string): LotRange | undefined =>
-  rangerUnLot(stockage, preparerLeJournalDeStructure(journal, lot));
+export const rangerLeJournalDeStructure = (stockage: PortDeRegles, journal: JournalDeStructure, lot: string, referenceAttendue?: string): LotRange | undefined =>
+  estLeJournalDeStructureCourant(stockage, referenceAttendue) ? rangerUnLot(stockage, preparerLeJournalDeStructure(journal, lot)) : undefined;
 
-export const nettoyerLeJournalDeStructure = (stockage: PortDeRegles, garder: ReadonlySet<string>): void => nettoyer(stockage, garder, effacerLeJournalDeStructure);
+/** Une annulation ne modifie que le lot capturé avant ses attentes. */
+export const estLeJournalDeStructureCourant = (stockage: PortDeRegles, referenceAttendue?: string): boolean =>
+  referenceAttendue === undefined || stockage.lire(CLE_JOURNAL_DE_STRUCTURE) === referenceAttendue;
+
+export const nettoyerLeJournalDeStructure = (stockage: PortDeRegles, garder: ReadonlySet<string>, referenceAttendue?: string): void => {
+  if (estLeJournalDeStructureCourant(stockage, referenceAttendue)) nettoyer(stockage, garder, effacerLeJournalDeStructure);
+};
 
 export interface OptionsDuJournal {
   /** Heure du journal ; l'heure courante par défaut. */

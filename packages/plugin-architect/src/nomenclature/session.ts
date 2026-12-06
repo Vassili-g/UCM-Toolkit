@@ -469,6 +469,11 @@ export function creerSession(options: OptionsDeSession): Session {
     if (reglesFuturesDuStockage(port.regles).length > 0) throw new ErreurDeProtocole('regles-futures');
     const courant = lireLeStockage(port.regles);
     const preparation = await preparerAuDehors(passage, travail, courant) ?? preparerLeGeste(moteur, travail, await exiger(passage), courant);
+    if (reglesFuturesDuStockage(port.regles).length > 0) throw new ErreurDeProtocole('regles-futures');
+    const relu = lireLeStockage(port.regles);
+    if (relu.size !== courant.size || [...courant].some(([cle, texte]) => relu.get(cle) !== texte)) {
+      throw new ErreurDeProtocole('regles-modifiees');
+    }
     if (preparation.sorte === 'refus') {
       envoyer({ type: 'refus', demande: passage.demande.demande, conflits: preparation.conflits });
       return;

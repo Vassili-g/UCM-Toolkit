@@ -6,7 +6,8 @@
  * dans cet ordre : le format, la version (une version supérieure est refusée comme `future`), puis chaque champ. Un champ de plus
  * que ceux de la forme est ignoré ; `indice` est facultatif dans un layer, et le texte ne le porte que s'il existe.
  *
- * Le rangement est une liste sous `CLE_DES_PREPARATIONS`, relue et réécrite entière, sans verrou : le dernier écrit l'emporte.
+ * Le rangement est une liste sous `CLE_DES_PREPARATIONS`, relue et réécrite entière. Les mutations d'un même port passent
+ * dans une file ; entre plusieurs instances du plugin, le dernier écrit l'emporte.
  * Une préparation se retrouve par son `id`. Les états des variables (`etats`) sont ceux du dernier essai de création : ils ne
  * font pas partie du texte échangé, et le fichier des tokens reste la seule vérité d'une reprise.
  */
@@ -224,8 +225,16 @@ export async function lireLesPreparations(stockage: PortDeStockage): Promise<Pre
   return liste.sort((a, b) => Date.parse(b.creeLe) - Date.parse(a.creeLe));
 }
 
-/** Réécrit la liste entière. `false` quand le stockage refuse : la liste d'avant reste. */
-export async function ecrireLesPreparations(stockage: PortDeStockage, liste: readonly PreparationRangee[]): Promise<boolean> {
+const mutations = new WeakMap<PortDeStockage, Promise<boolean>>();
+
+function mettreEnFile(stockage: PortDeStockage, mutation: () => Promise<boolean>): Promise<boolean> {
+  const precedente = mutations.get(stockage) ?? Promise.resolve(true);
+  const suivante = precedente.then(mutation, mutation);
+  mutations.set(stockage, suivante);
+  return suivante;
+}
+
+async function ecrireLaListe(stockage: PortDeStockage, liste: readonly PreparationRangee[]): Promise<boolean> {
   try {
     await stockage.setAsync(CLE_DES_PREPARATIONS, liste.map((preparation) => ({ ...preparation })));
     return true;
@@ -234,17 +243,36 @@ export async function ecrireLesPreparations(stockage: PortDeStockage, liste: rea
   }
 }
 
+/** Réécrit la liste entière après les mutations en cours. `false` quand le stockage refuse. */
+export function ecrireLesPreparations(stockage: PortDeStockage, liste: readonly PreparationRangee[]): Promise<boolean> {
+  return mettreEnFile(stockage, () => ecrireLaListe(stockage, liste));
+}
+
 /** Range une préparation : celle de même `id` est remplacée, les autres restent. */
-export async function rangerUnePreparation(stockage: PortDeStockage, preparation: PreparationRangee): Promise<boolean> {
-  const liste = await lireLesPreparations(stockage);
-  return ecrireLesPreparations(stockage, [preparation, ...liste.filter((autre) => autre.id !== preparation.id)]);
+export function rangerUnePreparation(stockage: PortDeStockage, preparation: PreparationRangee): Promise<boolean> {
+  return mettreEnFile(stockage, async () => {
+    const liste = await lireLesPreparations(stockage);
+    return ecrireLaListe(stockage, [preparation, ...liste.filter((autre) => autre.id !== preparation.id)]);
+  });
+}
+
+/** Range les états seulement si la préparation relue est encore celle de la création. */
+export function rangerLesEtatsDePreparation(stockage: PortDeStockage, avant: PreparationRangee, etats: PreparationRangee['etats']): Promise<boolean> {
+  return mettreEnFile(stockage, async () => {
+    const liste = await lireLesPreparations(stockage);
+    const courante = liste.find((preparation) => preparation.id === avant.id);
+    if (!courante || JSON.stringify(courante) !== JSON.stringify(avant)) return false;
+    return ecrireLaListe(stockage, liste.map((preparation) => preparation.id === avant.id ? { ...preparation, etats } : preparation));
+  });
 }
 
 /** Retire la préparation `id` ; `false` quand elle n'est pas rangée ou que le stockage refuse. */
-export async function retirerUnePreparation(stockage: PortDeStockage, id: string): Promise<boolean> {
-  const liste = await lireLesPreparations(stockage);
-  if (!liste.some((preparation) => preparation.id === id)) return false;
-  return ecrireLesPreparations(stockage, liste.filter((preparation) => preparation.id !== id));
+export function retirerUnePreparation(stockage: PortDeStockage, id: string): Promise<boolean> {
+  return mettreEnFile(stockage, async () => {
+    const liste = await lireLesPreparations(stockage);
+    if (!liste.some((preparation) => preparation.id === id)) return false;
+    return ecrireLaListe(stockage, liste.filter((preparation) => preparation.id !== id));
+  });
 }
 
 export async function trouverUnePreparation(stockage: PortDeStockage, id: string): Promise<PreparationRangee | null> {

@@ -4,7 +4,7 @@
  * lot. Écrit aussi celles de sorte `delier` (C93) : retirer la liaison d'une
  * épaisseur de contour ou d'un rayon qui ne dessine rien (`ecrireLesLiaisonsSansEffet`).
  *
- * Le fichier doit toujours déclarer UCM, relu une fois au début du lot, sinon
+ * Le fichier doit toujours déclarer UCM, relu au début du lot et après la dernière attente de chaque correction, sinon
  * rien n'est écrit (`non-ucm`). Chaque correction relit ensuite ce que
  * l'analyse avait lu : le layer existe (`objet-change`), les valeurs de son
  * variant sont celles de `aRelire.axes` (`objet-change`), la liaison du champ
@@ -26,6 +26,7 @@
  *
  * Une liaison relit le layer, puis attend la variable cible (recherche locale ou import), puis relit le layer une dernière fois sans rien
  * attendre avant d'écrire : un remplissage ajouté ou une liaison posée par le designer pendant l'import ne s'efface pas.
+ * L'objet de la variable liée reste disponible pour relire son nom et sa clé après l'import.
  */
 import { champSansEffetDuLayerVivant, type Correction, type DessinVivant } from '@ucm-kit/core/controles';
 import { CLE_ARCHITECTURE_DU_FICHIER, ESPACE_ARCHITECT, lireLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
@@ -99,15 +100,23 @@ function axesEgaux(axes: Readonly<Record<string, string>>, valeurs: Record<strin
   return cles.length === Object.keys(valeurs).length && cles.every((cle) => valeurs[cle] === axes[cle]);
 }
 
-/** La variable que lie `alias`, par son nom et sa clé ; `null` sans liaison, `undefined` quand la variable liée ne se lit pas. */
-async function variableLiee(api: ApiDeLiaisons, alias: unknown): Promise<{ readonly nom: string; readonly cle: string | undefined } | null | undefined> {
+type VariableLiee = { readonly name: string; readonly key?: string };
+
+/** L'objet vivant de la variable que lie `alias` ; `null` sans liaison, `undefined` quand la variable liée ne se lit pas. */
+async function variableLiee(api: ApiDeLiaisons, alias: unknown): Promise<VariableLiee | null | undefined> {
   if (!estUnObjet(alias) || alias.type !== 'VARIABLE_ALIAS' || typeof alias.id !== 'string') return null;
   try {
     const lue = await api.variables.getVariableByIdAsync(alias.id);
-    return lue ? { nom: lue.name, cle: lue.key } : undefined;
+    return lue ?? undefined;
   } catch {
     return undefined;
   }
+}
+
+/** Une autre variable de même nom, ou une clé illisible, ne remplace pas celle que l'analyse a lue. */
+function liaisonConforme(liee: VariableLiee | null | undefined, correction: Correction): boolean {
+  return (liee === null ? null : liee?.name) === correction.aRelire.avant
+    && (correction.cible.variable === undefined || !liee || liee.key === correction.cible.variable);
 }
 
 /** Ce qu'une correction cible, relu dans le document : une valeur numérique, une peinture ou une plage de texte. */
@@ -148,7 +157,7 @@ function lireLaCible(layer: LayerEcrivable, cible: Correction['cible']): Lecture
 }
 
 /** Le layer et la cible relus, ou le motif de l'écart entre la correction et le document. */
-async function relire(api: ApiDeLiaisons, correction: Correction): Promise<{ layer: LayerEcrivable; cible: Cible } | MotifDeLiaisonSaute> {
+async function relire(api: ApiDeLiaisons, correction: Correction): Promise<{ layer: LayerEcrivable; cible: Cible; liee: VariableLiee | null | undefined } | MotifDeLiaisonSaute> {
   const identifiant = correction.cible.layer;
   const layer = identifiant ? await api.getNodeByIdAsync(identifiant).catch(() => null) : null;
   if (!layer || layer.removed) return 'objet-change';
@@ -159,10 +168,8 @@ async function relire(api: ApiDeLiaisons, correction: Correction): Promise<{ lay
   // La valeur que l'analyse a lue a changé : lier un token choisi pour elle changerait un autre rendu.
   if (lue.cible.genre === 'nombre' && correction.aRelire.valeur !== undefined && lue.cible.valeur !== correction.aRelire.valeur) return 'fait-faux';
   const liee = await variableLiee(api, lue.cible.liaison);
-  if ((liee === null ? null : liee?.nom) !== correction.aRelire.avant) return 'fait-faux';
-  // Le nom ne suffit pas : une autre variable de même nom (autre library) liée depuis l'analyse serait écrasée.
-  if (correction.cible.variable !== undefined && liee && liee.cle !== correction.cible.variable) return 'fait-faux';
-  return { layer, cible: lue.cible };
+  if (!liaisonConforme(liee, correction)) return 'fait-faux';
+  return { layer, cible: lue.cible, liee };
 }
 
 /**
@@ -182,9 +189,11 @@ const identifiantDeLaLiaison = (alias: unknown): string | null => (estUnObjet(al
 
 /**
  * Relit de façon synchrone ce que `relire` a validé : le layer existe, son variant et sa cible sont ceux que `relire` a vus, et la liaison
- * du champ est encore celle dont `relire` a contrôlé le nom. Rend la cible fraîche, avec le tableau de peintures actuel, ou le motif du saut.
+ * du champ est encore celle dont `relire` a contrôlé le nom et la clé. Relit ces deux champs sur la variable conservée.
+ * Rend la cible fraîche, avec le tableau de peintures actuel, ou le motif du saut.
  */
-function relireSansAttendre(layer: LayerEcrivable, correction: Correction, lue: Cible): Cible | MotifDeLiaisonSaute {
+function relireSansAttendre(api: ApiDeLiaisons, layer: LayerEcrivable, correction: Correction, lue: Cible, liee: VariableLiee | null | undefined): Cible | MotifDeLiaisonSaute {
+  if (lireLArchitectureDuFichier(api.root.getSharedPluginData(ESPACE_ARCHITECT, CLE_ARCHITECTURE_DU_FICHIER)) !== 'ucm') return 'non-ucm';
   if (layer.removed) return 'objet-change';
   const { axes } = correction.aRelire;
   if (axes && !axesEgaux(axes, valeursDuVariant(layer))) return 'objet-change';
@@ -192,6 +201,7 @@ function relireSansAttendre(layer: LayerEcrivable, correction: Correction, lue: 
   if ('saute' in fraiche) return fraiche.saute;
   if (fraiche.cible.genre === 'nombre' && correction.aRelire.valeur !== undefined && fraiche.cible.valeur !== correction.aRelire.valeur) return 'fait-faux';
   if (identifiantDeLaLiaison(fraiche.cible.liaison) !== identifiantDeLaLiaison(lue.liaison)) return 'fait-faux';
+  if (!liaisonConforme(liee, correction)) return 'fait-faux';
   return fraiche.cible;
 }
 
@@ -232,7 +242,7 @@ export async function ecrireLesLiaisons(corrections: readonly Correction[], api:
       if (!variable) { saute('cible-introuvable'); continue; }
       // L'import et la lecture de la variable liée ont attendu Figma : le designer a pu changer le layer. La dernière relecture se fait
       // sans attente, et c'est elle, non la première, qui fournit le tableau de peintures à réécrire.
-      const derniere = relireSansAttendre(relu.layer, correction, relu.cible);
+      const derniere = relireSansAttendre(api, relu.layer, correction, relu.cible, relu.liee);
       if (typeof derniere === 'string') { saute(derniere); continue; }
       ecrire(api, relu.layer, derniere, variable);
       ecrites.push(correction.id);
@@ -293,6 +303,7 @@ export async function ecrireLesLiaisonsSansEffet(corrections: readonly Correctio
       if (liee?.key !== variable) { saute('objet-change'); continue; }
       // La lecture de la variable liée a attendu Figma : le designer a pu rendre le dessin visible, ou changer la liaison. La dernière relecture
       // et les écritures se suivent sans attente. Un layer que le dessin ne dit plus « sans effet » garde sa liaison et son rayon (D-T2-2).
+      if (lireLArchitectureDuFichier(api.root.getSharedPluginData(ESPACE_ARCHITECT, CLE_ARCHITECTURE_DU_FICHIER)) !== 'ucm') { saute('non-ucm'); continue; }
       if (layer.removed || (axes && !axesEgaux(axes, valeursDuVariant(layer)))) { saute('objet-change'); continue; }
       const aliasFrais = estUnObjet(layer.boundVariables) ? layer.boundVariables[champ] : undefined;
       if (identifiantDeLaLiaison(aliasFrais) !== identifiantDeLaLiaison(alias) || !estUnNombre((layer as unknown as Record<string, unknown>)[champ])) { saute('objet-change'); continue; }

@@ -31,7 +31,7 @@ import type { ApercusDePreparation, CibleApercue, DemandeDePreparation, MessageD
 import { hexaDeCouleur } from '../modele';
 import {
   COUCHE_DES_COMPOSANTS, COUCHE_DES_COULEURS, COUCHE_DES_TAILLES, identifiantDePreparation, liaisonsDeLaPreparation, lireLeTexte, lireLesPreparations, preparationDuPlan, rangerUnePreparation,
-  reglesRecuesDeLaPreparation, retirerUnePreparation, texteDeLaPreparation, trouverUnePreparation,
+  rangerLesEtatsDePreparation, reglesRecuesDeLaPreparation, retirerUnePreparation, texteDeLaPreparation, trouverUnePreparation,
   type PortDeStockage, type PreparationRangee, type SourceDePreparation,
 } from '../preparations';
 import {
@@ -312,7 +312,7 @@ async function creer(demande: Extract<DemandeDePreparation, { type: 'creer-varia
       return;
     }
     ecrit = resultat.creees + resultat.remplacees > 0;
-    if (resultat.refus === null) await rangerUnePreparation(stockageDe(contexte), { ...preparation, etats: resultat.etats });
+    if (resultat.refus === null) await rangerLesEtatsDePreparation(stockageDe(contexte), preparation, resultat.etats);
     rendre({
       creees: resultat.creees, gardees: resultat.gardees, sautees: resultat.sautees, remplacees: resultat.remplacees,
       divergentes: resultat.divergentes, echecs: resultat.echecs, journal: resultat.journal, refus: resultat.refus, collections: resultat.collections,

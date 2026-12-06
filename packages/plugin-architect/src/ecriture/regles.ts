@@ -25,9 +25,11 @@
  * Une instance collée touchée périme aussi l'analyse.
  *
  * Aucun `commitUndo` ici : le lot appelant pose le point d'annulation.
+ * Le socle rappelle la garde synchrone après sa préparation. La déclaration
+ * retirée saute `non-ucm`, une cible modifiée saute `objet-change`.
  */
 import type { Correction } from '@ucm-kit/core/controles';
-import { CALQUES_DU_KIT_DE_REGLES, nomCompacte } from '@ucm-kit/core/referentiel';
+import { CALQUES_DU_KIT_DE_REGLES, CLE_ARCHITECTURE_DU_FICHIER, ESPACE_ARCHITECT, lireLArchitectureDuFichier, nomCompacte } from '@ucm-kit/core/referentiel';
 import { extractRules, orphelinsDeLaPage, porteLeNom, rulesContainerOwner } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import type { ReleveDeSource } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import type { Annonce } from 'ucm-plugin-socle/src/composant/annonce';
@@ -42,7 +44,7 @@ import type { ResolutionDeSources } from 'ucm-plugin-socle/src/composant/templat
 import { ciblesPresentes, modelesDeLAnalyse } from '../regles';
 import type { OperationDeRegles } from '../regles';
 
-export type MotifDeReglesSaute = 'objet-change' | 'instance-remplie' | 'erreur' | 'conteneur-reste';
+export type MotifDeReglesSaute = 'objet-change' | 'instance-remplie' | 'erreur' | 'conteneur-reste' | 'non-ucm';
 
 export interface ReglesSautees { readonly id: string; readonly motif: MotifDeReglesSaute; readonly instancesRestantes?: number }
 
@@ -60,6 +62,7 @@ type Composant = ComponentNode | ComponentSetNode;
 
 /** Ce que l'écriture demande à Figma : les doubles des tests le remplacent. */
 export interface PortDEcritureDesRegles {
+  architectureUcm?(): boolean;
   composant(id: string): Promise<Composant | null>;
   /** Le relevé de la page du composant, complété de la source du document. */
   releve(composant: Composant): Promise<ReleveDeSource>;
@@ -81,7 +84,7 @@ export interface PortDEcritureDesRegles {
    * Écrit le nom du composant dans l'unique conteneur au nom vide ou marqué de sa page, sans toucher à ses règles ; `false` quand la
    * page n'en porte plus un seul. Absent d'un double de test : aucun conteneur à nommer.
    */
-  nommerLOrphelin?(composant: Composant): Promise<boolean>;
+  nommerLOrphelin?(composant: Composant, valider?: () => void): Promise<boolean>;
 }
 
 function pageDe(node: BaseNode): PageNode {
@@ -91,6 +94,7 @@ function pageDe(node: BaseNode): PageNode {
 }
 
 const PORT_DE_FIGMA: PortDEcritureDesRegles = {
+  architectureUcm: architectureUcmDeFigma,
   async composant(id) {
     const node = await figma.getNodeByIdAsync(id).catch(() => null);
     if (!node || node.removed) return null;
@@ -108,17 +112,7 @@ const PORT_DE_FIGMA: PortDEcritureDesRegles = {
   // Le critère est celui d'`extractRules` : le calque de nom, dans l'ordre des
   // instances de la page, donc la première instance qu'il lit.
   async conteneur(composant) {
-    const page = pageDe(composant);
-    const proprietaire = nomCompacte(composant.name);
-    const porteurs = new Set<string>();
-    for (const texte of page.findAllWithCriteria({ types: ['TEXT'] })) {
-      if (!porteLeNom(texte, CALQUES_DU_KIT_DE_REGLES.nomDuComposant)) continue;
-      for (let parent = texte.parent; parent && parent !== page; parent = parent.parent) {
-        if (parent.type === 'INSTANCE') porteurs.add(parent.id);
-      }
-    }
-    const instances = page.findAllWithCriteria({ types: ['INSTANCE'] }) as InstanceNode[];
-    return instances.find((instance) => porteurs.has(instance.id) && rulesContainerOwner(instance) === proprietaire) ?? null;
+    return conteneurSansAttendre(composant);
   },
   resoudre: resoudreLesSources,
   creer: creerLesRegles,
@@ -128,13 +122,45 @@ const PORT_DE_FIGMA: PortDEcritureDesRegles = {
     return analyse.etat === 'calculee' ? piecesAPoser(analyse.interne) : [];
   },
   creerEnUnGeste: creerLesReglesEnUnGeste,
-  async nommerLOrphelin(composant) {
+  async nommerLOrphelin(composant, valider) {
     const orphelins = orphelinsDeLaPage(pageDe(composant));
     if (orphelins.length !== 1) return false;
-    await nommerLeConteneur(orphelins[0], composant.name);
-    return true;
+    return nommerLeConteneur(orphelins[0], composant.name, () => {
+      valider?.();
+      const courants = orphelinsDeLaPage(pageDe(composant));
+      if (courants.length !== 1 || courants[0].id !== orphelins[0].id || conteneurSansAttendre(composant)) throw new Error('objet-change');
+    });
   },
 };
+
+function architectureUcmDeFigma(): boolean {
+  return lireLArchitectureDuFichier(figma.root.getSharedPluginData(ESPACE_ARCHITECT, CLE_ARCHITECTURE_DU_FICHIER)) === 'ucm';
+}
+
+/** Même propriétaire que la lecture des règles, sans lecture asynchrone avant la pose. */
+function conteneurSansAttendre(composant: Composant): InstanceNode | null {
+  const page = pageDe(composant);
+  const porteurs = new Set<string>();
+  for (const texte of page.findAll((node) => node.type === 'TEXT')) {
+    if (!porteLeNom(texte, CALQUES_DU_KIT_DE_REGLES.nomDuComposant)) continue;
+    for (let parent = texte.parent; parent && parent !== page; parent = parent.parent) {
+      if (parent.type === 'INSTANCE') porteurs.add(parent.id);
+    }
+  }
+  return page.findAll((node) => node.type === 'INSTANCE').find((node) =>
+    porteurs.has(node.id) && rulesContainerOwner(node as InstanceNode) === nomCompacte(composant.name)) as InstanceNode | undefined ?? null;
+}
+
+function estUcm(port: PortDEcritureDesRegles): boolean {
+  // Les ports de test sans document fournissent seulement les opérations qu'ils éprouvent.
+  return port.architectureUcm?.() ?? (typeof figma === 'undefined' ? true : architectureUcmDeFigma());
+}
+
+function relireSansAttendre(composant: Composant, nom: string, port: PortDEcritureDesRegles): MotifDeReglesSaute | null {
+  if (!estUcm(port)) return 'non-ucm';
+  if (composant.removed || composant.name !== nom) return 'objet-change';
+  return null;
+}
 
 /** Les modèles réunis en une section `prop` puis une section `boolean`, séparateurs laissés à `reglesManquantes`. */
 function fusionner(modeles: readonly ModeleDeRegles[]): ModeleDeRegles {
@@ -166,6 +192,7 @@ export async function ecrireLesRegles(
     if (correction.sorte !== 'regles') continue;
     const saute = (motif: MotifDeReglesSaute): void => { sautees.push({ id: correction.id, motif }); };
     let ecritureLancee = false;
+    let refusFinal: MotifDeReglesSaute | null = null;
     const operation = correction.apres.nom as OperationDeRegles;
     if (operation === 'ajouter') {
       const layer = correction.cible.layer ?? '';
@@ -173,8 +200,14 @@ export async function ecrireLesRegles(
       continue;
     }
     try {
+      if (!estUcm(port)) { saute('non-ucm'); continue; }
       const composant = correction.cible.layer ? await port.composant(correction.cible.layer) : null;
       if (!composant) { saute('objet-change'); continue; }
+      const nom = composant.name;
+      const valider = (): void => {
+        refusFinal = relireSansAttendre(composant, nom, port);
+        if (refusFinal) throw new Error(refusFinal);
+      };
       const releve = await port.releve(composant);
       const seulementInternes = operation === 'creer-internes';
       if (operation !== 'creer' && operation !== 'remplir' && !seulementInternes) {
@@ -185,7 +218,7 @@ export async function ecrireLesRegles(
       // `remplir` écrit le nom dans le conteneur que l'analyse a vu au nom vide ou marqué, sans toucher à ses règles ; un conteneur que
       // rien d'autre n'occupe reçoit en plus le modèle, comme `creer`. Si la page n'en porte plus un seul, rien ne s'écrit.
       if (operation === 'remplir' && !releve.conteneurVierge) {
-        if (await port.nommerLOrphelin?.(composant)) ecrites.push(correction.id); else saute('objet-change');
+        if (await port.nommerLOrphelin?.(composant, valider)) ecrites.push(correction.id); else saute('objet-change');
         continue;
       }
       const modele = modeles.get(correction.id);
@@ -199,17 +232,31 @@ export async function ecrireLesRegles(
         if (sourcesDeLaCible) cibles.push({ composant: piece.composant, modele: piece.modele, sources: sourcesDeLaCible });
       }
       if (cibles.length === 0 || (seulementInternes && !port.creerEnUnGeste)) { saute('objet-change'); continue; }
+      for (const cible of cibles) {
+        const nomCible = cible.composant.name;
+        cible.valider = () => {
+          valider();
+          const changement = relireSansAttendre(cible.composant, nomCible, port)
+            ?? (cible.composant.parent && conteneurSansAttendre(cible.composant) ? 'objet-change' : null);
+          if (cible.composant !== composant && changement === 'objet-change') return false;
+          refusFinal = changement;
+          if (refusFinal) throw new Error(refusFinal);
+        };
+      }
       ecritureLancee = true;
-      if ((seulementInternes || cibles.length > 1) && port.creerEnUnGeste) await port.creerEnUnGeste(cibles, annoncer);
-      else await port.creer(cibles[0].composant, cibles[0].modele, cibles[0].sources, annoncer);
+      if ((seulementInternes || cibles.length > 1) && port.creerEnUnGeste) {
+        const resultat = await port.creerEnUnGeste(cibles, annoncer);
+        if (resultat.conteneurs.length === 0) { saute('objet-change'); continue; }
+      } else await port.creer(cibles[0].composant, cibles[0].modele, cibles[0].sources, annoncer, cibles[0].valider);
       ecrites.push(correction.id);
     } catch (erreur) {
+      if (erreur instanceof Error && erreur.message === 'objet-change') refusFinal = 'objet-change';
       const interruption = erreur instanceof CreationInterrompue ? erreur : null;
       if (ecritureLancee && (!interruption || interruption.instancesRestantes > 0)) {
         sautees.push({ id: correction.id, motif: 'conteneur-reste', ...(interruption ? { instancesRestantes: interruption.instancesRestantes } : {}) });
         peutAvoirEcrit = true;
       } else {
-        saute('erreur');
+        saute(refusFinal ?? 'erreur');
         if (ecritureLancee && interruption && interruption.instancesColleesTouchees > 0) peutAvoirEcrit = true;
       }
     }
@@ -231,10 +278,13 @@ async function ajouterAuComposant(
   sautees: ReglesSautees[],
 ): Promise<boolean> {
   let ecritureLancee = false;
+  let refusFinal: MotifDeReglesSaute | null = null;
   const sauteTout = (motif: MotifDeReglesSaute): void => { for (const { id } of groupe) sautees.push({ id, motif }); };
   try {
+    if (!estUcm(port)) { sauteTout('non-ucm'); return false; }
     const composant = layer ? await port.composant(layer) : null;
     if (!composant) { sauteTout('objet-change'); return false; }
+    const nom = composant.name;
     const releve = await port.releve(composant);
     const conteneur = await port.conteneur(composant);
     if (!conteneur) { sauteTout('objet-change'); return false; }
@@ -251,13 +301,17 @@ async function ajouterAuComposant(
       const { sources } = await port.resoudre(releve);
       if (!sources) { sauteTout('erreur'); return false; }
       ecritureLancee = true;
-      await port.ajouter(conteneur, reglesManquantes(fusionner(retenus), presentes), sources, annoncer);
+      await port.ajouter(conteneur, reglesManquantes(fusionner(retenus), presentes), sources, annoncer, () => {
+        refusFinal = relireSansAttendre(composant, nom, port);
+        if (!refusFinal && composant.parent && conteneurSansAttendre(composant)?.id !== conteneur.id) refusFinal = 'objet-change';
+        if (refusFinal) throw new Error(refusFinal);
+      });
     }
     for (const { id } of aSauter) sautees.push({ id, motif: 'objet-change' });
     for (const { id } of aPoser) ecrites.push(id);
     return false;
   } catch {
-    sauteTout('erreur');
-    return ecritureLancee;
+    sauteTout(refusFinal ?? 'erreur');
+    return ecritureLancee && !refusFinal;
   }
 }

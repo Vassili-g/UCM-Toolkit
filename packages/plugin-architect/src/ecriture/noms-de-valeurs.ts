@@ -4,7 +4,7 @@
  *
  * La correction vise le jeu de variants (`cible.layer`), la propriété
  * (`cible.champ`), l'ancienne valeur (`avant`, redite par `aRelire.avant`) et la
- * nouvelle (`apres.nom`). Le fichier doit toujours déclarer UCM (`non-ucm`).
+ * nouvelle (`apres.nom`). Le fichier doit toujours déclarer UCM (`non-ucm`), relu après la dernière attente.
  * Avant d'écrire, le jeu est relu : il existe et la propriété et l'ancienne
  * valeur s'y trouvent encore (`objet-change`). Une nouvelle valeur déjà
  * présente dans la propriété ne s'écrit jamais : deux variants prendraient le
@@ -80,6 +80,9 @@ export async function ecrireLesNomsDeValeurs(corrections: readonly Correction[],
     try {
       const identifiant = correction.cible.layer;
       const jeu = identifiant ? await api.getNodeByIdAsync(identifiant).catch(() => null) : null;
+      if (lireLArchitectureDuFichier(api.root.getSharedPluginData(ESPACE_ARCHITECT, CLE_ARCHITECTURE_DU_FICHIER)) !== 'ucm') {
+        sautees.push({ id: correction.id, motif: 'non-ucm' }); continue;
+      }
       const prevus = renommages(jeu, correction);
       if (typeof prevus === 'string') { sautees.push({ id: correction.id, motif: prevus }); continue; }
       for (const { variant, nom } of prevus) variant.name = nom;
