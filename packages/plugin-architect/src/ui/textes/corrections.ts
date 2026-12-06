@@ -1,6 +1,5 @@
 /** Les textes des corrections du panneau des constats : cartes, faits relus, pied et écriture en cours. */
 import { de } from './analyse';
-import { nomDeLayer } from './commun';
 
 const pluriel = (n: number): string => (n > 1 ? 's' : '');
 
@@ -51,18 +50,18 @@ const dontDans = (cachees: { readonly dans: number; readonly element: string } |
 export const TEXTES_CORRECTIONS = {
   correctionsDuComposant: {
     lierLeTexte: 'Lier le texte aux tokens sans fond',
-    lierLaTaille: (famille: string, layers: readonly string[], composant: string): string => `Lier le ${famille} ${layers.length === 0 ? de(composant) : layers.length === 1 ? de(nomDeLayer(layers[0])) : layers.length === 2 ? `de ${liste(layers.map(nomDeLayer))}` : `de ${layers.length} layers`}`,
+    lierLaTaille: (famille: string, layers: readonly string[], composant: string): string => `Lier le ${famille} ${layers.length === 0 ? de(composant) : layers.length === 1 ? de(layers[0]) : layers.length === 2 ? `de ${liste(layers)}` : `de ${layers.length} layers`}`,
     enDurEnPixels: (valeur: number): string => `${valeur} px en dur`,
     enPixels: (valeur: number): string => `${valeur} px`,
     existe: 'existe',
     fois: (fois: number): string => `×${fois}`,
     lierLesLayers: (composant: string): string => `Lier les layers de ${composant} à leurs tokens`,
-    utiliseLesTokensDe: (valeur: string, autre: string, etat: boolean): string => (etat ? `L’état \`${valeur}\` utilise les tokens de l’état \`${autre}\`` : `Le variant \`${valeur}\` utilise les tokens du variant \`${autre}\``),
-    layerNomme: (nom: string): string => `Layer ${nomDeLayer(nom)}`,
+    utiliseLesTokensDe: (valeur: string, autre: string, etat: boolean): string => (etat ? `L’état ${valeur} utilise les tokens de l’état ${autre}` : `La variante ${valeur} utilise les tokens de la variante ${autre}`),
+    layerNomme: (nom: string): string => `Layer ${nom}`,
     variablesEnAttente: (nombre: number): string => (nombre === 1 ? '1 variable pas encore publiée.' : `${nombre} variables pas encore publiées.`),
     lier: (cible: string): string => `Lier \`${cible}\` à `,
     lierLeComposant: (composant: string): string => `Lier ${composant} à `,
-    lierLeLayer: (layer: string | undefined): string => `Lier ${layer === undefined ? 'le layer' : nomDeLayer(layer)} à `,
+    lierLeLayer: (layer: string | undefined): string => `Lier ${layer === undefined ? 'le layer' : layer} à `,
     // Le layer cité par sa mention : « Lier » + mention + « à », ou « Lier le radius de » + mention.
     lierLeLayerCite: { debut: 'Lier ', fin: ' à ', tailleDe: (famille: string): string => `Lier le ${famille} de ` },
     // C93 : un radius ou un stroke weight lié sur un layer qui ne les dessine pas. Appliquer retire la liaison, et un radius revient à 0.
@@ -70,12 +69,17 @@ export const TEXTES_CORRECTIONS = {
     creerLesRegles: (composant: string): string => `Créer l’instance de règles ${de(composant)}`,
     renommer: 'Renommer la valeur ',
     // Un layer dont le nom change : « Renommer « Frame 12 » en « badge » », et le nombre de variants quand plusieurs layers portent ce nom.
-    renommerLeLayer: (avant: string, apres: string): string => `Renommer ${nomDeLayer(avant === '' ? '(sans nom)' : avant)} en ${nomDeLayer(apres)}`,
-    variantsDuLayer: (variants: number): string => `${variants} variants`,
+    // Suivi de la mention du layer, de `en`, puis de la mention du nouveau nom.
+    renommerLeLayer: 'Renommer ',
+    variantsDuLayer: (variants: number): string => `${variants} variantes`,
     sansNom: '(sans nom)',
     en: ' en ',
     copier: 'Copier les liaisons de ',
-    copieMeta: (variants: number, liaisons: number, questions: number): string => `${variants} variants, ${liaisons} liaisons exactes, ${questions} cas dans Questions`,
+    // La ligne grise d'un alias de mode : « En » puis la mention du mode.
+    enLeMode: 'En ',
+    // La fin de la ligne grise d'une copie, après les mentions des variantes.
+    liaisonsEtQuestions: (liaisons: number, questions: number): string => `, ${liaisons} liaisons exactes, ${questions} cas dans Questions`,
+    copieMeta: (variants: number, liaisons: number, questions: number): string => `${variants} variantes, ${liaisons} liaisons exactes, ${questions} cas dans Questions`,
     reglesMeta: (regles: number, proprietes: string, internes: { readonly nombre: number; readonly noms: string } | null = null): string => {
       const debut = `${regles} règle${pluriel(regles)}${proprietes === '' ? '' : ` : ${proprietes}`}. Posée${pluriel(regles)} à côté du composant.`;
       if (internes === null) return `${debut} Ses composants internes qui laissent un choix reçoivent aussi leurs règles, sur leur page.`;
@@ -86,14 +90,14 @@ export const TEXTES_CORRECTIONS = {
     reglesAjouteesMeta: (regles: number): string => `${regles} règle${pluriel(regles)} marquée${pluriel(regles)} [À compléter]. Rédigez-les ensuite dans Figma.`,
     valeursDeLaPropriete: (propriete: string, valeurs: string): string => `${propriete} : ${valeurs}`,
     aucuneRegle: 'aucune règle',
-    layers: (noms: readonly string[], inconnus: number): string => (noms.length === 0 ? `${inconnus} layer${pluriel(inconnus)}` : `layer${pluriel(noms.length)} ${liste(noms.map(nomDeLayer))}`),
+    layers: (noms: readonly string[], inconnus: number): string => (noms.length === 0 ? `${inconnus} layer${pluriel(inconnus)}` : `layer${pluriel(noms.length)} ${liste(noms)}`),
     champDeLaCarte: (champ: string): string => CHAMPS_DE_LA_CARTE[champ] ?? champ,
     champDeFigma: (champ: string): string => CHAMPS[champ] ?? champ,
     famille: (champ: string): string => (/padding/i.test(champ) ? 'padding' : /spacing|gap/i.test(champ) ? 'gap' : /radius/i.test(champ) ? 'radius' : /stroke|borderWidth/i.test(champ) ? 'stroke weight' : /width/i.test(champ) ? 'width' : /height/i.test(champ) ? 'height' : 'taille'),
     enDur: (champ: string): string => (champ === 'fills' || champ === 'strokes' ? 'couleur en dur' : 'valeur en dur'),
     propriete: 'Propriété',
     regle: 'Règle',
-    duLayer: (champ: string, layer: string): string => `${champ} du layer ${nomDeLayer(layer)}`,
+    duLayer: (champ: string, layer: string): string => `${champ} du layer ${layer}`,
     nePlusProposer: (layers: number): string => (layers === 0 ? 'Ne plus proposer' : layers > 1 ? `Ne plus proposer pour ces ${layers} layers` : 'Ne plus proposer pour ce layer'),
     pied: (cartes: number, layers: number, instances: number, valeurs: number, cachees: { readonly dans: number; readonly element: string } | null = null): { readonly gras: string; readonly suite: string } => ({
       gras: `${cartes} correction${pluriel(cartes)}`,

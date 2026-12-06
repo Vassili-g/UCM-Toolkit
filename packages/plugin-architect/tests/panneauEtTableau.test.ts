@@ -30,7 +30,7 @@ test('une identité nouvelle part non périmée', () => {
 
 test('les phases de progression reprennent les textes de la maquette avec ou sans compte', () => {
   const textes = TEXTES_ANALYSE.panneauDesConstats;
-  assert.equal(textes.compteDeLecture(textes.phases.releve, 5, 11), 'Lecture des variants : 5 sur 11');
+  assert.equal(textes.compteDeLecture(textes.phases.releve, 5, 11), 'Lecture des variantes : 5 sur 11');
   assert.equal(textes.phases.catalogue, 'Lecture de la library');
   assert.equal(textes.phases.imbriques, 'Lecture des composants imbriqués');
   assert.equal(textes.phases.structure, 'Lecture de la structure');

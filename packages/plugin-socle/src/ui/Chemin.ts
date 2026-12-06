@@ -1,5 +1,5 @@
 /**
- * Les signaux de chemin : un chemin de token, un variant cité dans une phrase,
+ * Les signaux de chemin : un chemin de token,
  * un segment qui part ou qui arrive, la pastille d'une couleur. Un chemin reste
  * gris tant que l'écran n'a rien à en montrer ; seul un terme désigné prend une
  * couleur. Les classes viennent de `langage.css`.
@@ -62,14 +62,6 @@ export function creerChemin(nom: string, options: OptionsDeChemin = {}): HTMLSpa
 /** Un chemin cité au milieu d'un texte. */
 export function creerCheminEnPhrase(nom: string, options: OptionsDeChemin = {}): HTMLSpanElement {
   return creerChemin(nom, { ...options, enPhrase: true });
-}
-
-/** Un variant écrit comme Figma le nomme (`Severity=info, Variant=standard`), cité dans une phrase. */
-export function creerVariantEnPhrase(...paires: readonly string[]): HTMLSpanElement {
-  const element = document.createElement('span');
-  element.className = 'ch ch-inline ch-variant';
-  element.textContent = paires.join(', ');
-  return element;
 }
 
 /** Un chemin écrit dans une cellule, en police de code, dont des segments peuvent partir ou arriver. */

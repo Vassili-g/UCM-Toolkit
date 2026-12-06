@@ -1,10 +1,7 @@
 /**
- * Un nom de layer s'écrit « ou » dans tout texte d'Architect : sans guillemets, un layer nommé « ou » se lit comme un mot de la phrase.
- * Le premier test lit des cartes réelles, le second refuse un gabarit de `src/ui/textes/` qui insère le nom sans l'aide `nomDeLayer`.
+ * Les mentions distinguent le nom « ou » des mots de la phrase.
  */
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import test from 'node:test';
 
 import type { Constat } from '../src/messages/commun';
@@ -14,7 +11,8 @@ poserLeDom();
 
 import { carteDAFaire, type ContexteDAFaire } from '../src/ui/ignores/modele';
 import { carteDeQuestion } from '../src/ui/questions/modele';
-import { nomDeLayer } from '../src/ui/textes/commun';
+import { TEXTES } from '../src/ui/textes';
+import { texteDeLaMention } from '../src/ui/mentions';
 
 const constat = (code: Constat['code'], faits: Constat['faits'], reste: Partial<Constat> = {}): Constat =>
   ({ id: code, code, type: 'verifier', famille: 'contraste', variants: [], layers: ['L1'], faits, ...reste } as Constat);
@@ -22,20 +20,16 @@ const constat = (code: Constat['code'], faits: Constat['faits'], reste: Partial<
 const CONTEXTE_DE_QUESTIONS = { composant: 'Boite', layers: new Map([['L1', 'ou']]), variants: [] } as never;
 const CONTEXTE_A_FAIRE: ContexteDAFaire = { composant: 'Button', variants: [], layers: new Map([['L1', 'ou']]) };
 
-test('l’aide écrit le nom entre guillemets français', () => {
-  assert.equal(nomDeLayer('ou'), '« ou »');
-});
-
-test('la question C86 sur un layer « ou » le met entre guillemets, dans le titre, l’olive, le nom accessible et la ligne grise', () => {
+test('la question C86 pose ou en mention dans son titre et sa ligne grise', () => {
   const carte = carteDeQuestion(
     constat('C86', { calque: 'ou', ancienne: 'Boite/Info/Colors/Text', token: 'Boite/Info/Colors/Text' }, { famille: 'structure', question: { id: 'q', candidats: [{ cle: 'k', nom: 'Boite/Info/Color/text' }] } } as never),
     CONTEXTE_DE_QUESTIONS,
   );
   assert.ok(carte);
-  assert.equal(carte.titreEnTexte, 'Lier le layer « ou » à Info/Color/text ?');
-  assert.ok(carte.titre.some((morceau) => typeof morceau === 'object' && 'olive' in morceau && morceau.olive === '« ou »'));
-  assert.match(carte.meta, /^Layer « ou » lié à /);
-  assert.equal(carte.reponseEnTexte({ apres: { nom: 'Boite/Info/Color/text' } } as never), '« ou » sera lié à `Info/Color/text`.');
+  assert.equal(carte.titreEnTexte, 'Lier le layer ou à Info/Color/text ?');
+  assert.ok(carte.titre.some((morceau) => typeof morceau === 'object' && 'mention' in morceau && morceau.mention.sorte === 'layer' && texteDeLaMention(morceau.mention) === 'ou'));
+  assert.match(carte.meta, /^Layer ou lié à /);
+  assert.equal(carte.reponseEnTexte({ apres: { nom: 'Boite/Info/Color/text' } } as never), 'ou sera lié à `Info/Color/text`.');
 });
 
 test('la question C29 proche sur un layer « ou » met le nom entre guillemets dans le titre', () => {
@@ -44,31 +38,26 @@ test('la question C29 proche sur un layer « ou » met le nom entre guillemets d
     CONTEXTE_DE_QUESTIONS,
   );
   assert.ok(carte);
-  assert.match(carte.titreEnTexte, /^Le width de « ou » vaut 10 px/);
+  assert.match(carte.titreEnTexte, /^Le width de ou vaut 10 px/);
 });
 
 test('la carte du texte trop petit et sa ligne de lieu nomment le layer entre guillemets', () => {
   const carte = carteDAFaire(constat('C49', { calque: 'ou', fontSize: 10, seuil: 12 }), CONTEXTE_A_FAIRE);
-  assert.equal(carte.phrase, 'Le layer « ou » a un font size de 10 px. UCM recommande au moins 12 px.');
+  assert.equal(carte.phrase, 'Le layer ou a un font size de 10 px. UCM recommande au moins 12 px.');
   const [composant, ...reste] = carte.lieu;
   assert.equal(typeof composant === 'object' && 'mention' in composant && composant.mention.sorte, 'composant', 'sans variants, le lieu cite le composant');
-  assert.deepEqual(reste, [', ', 'layer « ou »']);
+  assert.equal(reste[0], ', ');
+  assert.ok(typeof reste[1] === 'object' && 'mention' in reste[1] && reste[1].mention.sorte === 'layer');
 });
 
-test('un libellé traduit en mot courant reste sans guillemets', () => {
+test('le layer label conserve son nom dans la mention', () => {
   const carte = carteDAFaire(constat('C49', { calque: 'label', fontSize: 10, seuil: 12 }), CONTEXTE_A_FAIRE);
-  assert.match(carte.phrase, /^Le libellé a un font size/);
+  assert.match(carte.phrase, /^Le layer label a un font size/);
 });
 
-test('aucun gabarit de src/ui/textes n’insère un nom de layer sans l’aide nomDeLayer', () => {
-  const dossier = join(import.meta.dirname ?? __dirname, '..', 'src', 'ui', 'textes');
-  const fautes: string[] = [];
-  for (const fichier of readdirSync(dossier).filter((nom) => nom.endsWith('.ts'))) {
-    readFileSync(join(dossier, fichier), 'utf8').split(/\r?\n/).forEach((ligne, rang) => {
-      if (/\b[Ll]ayer\s+\$\{(?!nomDeLayer\()|\b[Ll]ayer\s+«\s*\$\{/.test(ligne)) {
-        fautes.push(`${fichier}:${rang + 1} insère un nom de layer sans l’aide : écrire \`layer \${nomDeLayer(nom)}\` (src/ui/textes/commun.ts).`);
-      }
-    });
-  }
-  assert.deepEqual(fautes, []);
+test('les gabarits de layers prennent la citation déjà formée', () => {
+  const citation = '\u00010\u0002';
+  assert.equal(TEXTES.questionsDuComposant.sansVariable(citation), `layer ${citation} sans variable. `);
+  assert.equal(TEXTES.carteDuComposant.masquage(citation, 'layer', null), `Le layer ${citation} est masqué.`);
+  assert.equal(TEXTES.aFaireDuComposant.peintureSansToken('fill', citation), `Le fill du layer ${citation} n’est lié à aucun token.`);
 });

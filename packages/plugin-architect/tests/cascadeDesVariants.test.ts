@@ -20,20 +20,20 @@ const constat = (faits: Constat['faits']): Constat => ({ id: 'C84:alert', code: 
 
 test('D10 : la carte dit combien de tokens de couleur ne correspondent à aucun variant, et demande de vérifier les noms', () => {
   const carte = carteDAFaire(constat({ n: 32, total: 48 }), contexte);
-  assert.equal(carte.phrase, '32 tokens de couleur sur 48 ne correspondent à aucun variant.');
+  assert.equal(carte.phrase, '32 tokens de couleur sur 48 ne correspondent à aucune variante.');
   assert.equal(carte.statut, 'Vérifiez le nom des propriétés et des tokens');
 });
 
 test('D10 : avec un axe, la phrase ajoute le rôle que les tokens donnent à ses valeurs, en mots simples', () => {
   const dit = (role: string): string => carteDAFaire(constat({ n: 32, total: 32, axe: 'Style', role }), contexte).phrase;
-  assert.equal(dit('palette'), '32 tokens de couleur sur 32 ne correspondent à aucun variant. Les valeurs de `Style` sont écrites dans les tokens à la place de la couleur.');
+  assert.equal(dit('palette'), '32 tokens de couleur sur 32 ne correspondent à aucune variante. Les valeurs de `Style` sont écrites dans les tokens à la place de la couleur.');
   assert.ok(dit('style').endsWith('à la place du style.'));
   assert.ok(dit('taille').endsWith('à la place de la taille.'));
   assert.ok(dit('etat').endsWith('à la place de l’état.'));
 });
 
 test('D10 : sans axe, la phrase n’ajoute rien', () => {
-  assert.equal(carteDAFaire(constat({ n: 4, total: 8 }), contexte).phrase, '4 tokens de couleur sur 8 ne correspondent à aucun variant.');
+  assert.equal(carteDAFaire(constat({ n: 4, total: 8 }), contexte).phrase, '4 tokens de couleur sur 8 ne correspondent à aucune variante.');
 });
 
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -84,6 +84,6 @@ test('D10 : l’analyse d’Alert rend un C84 et aucun C7, C13, C32 sans-variant
   for (const analyse of analyses) {
     const constats: readonly Constat[] = analyse.constats;
     assert.equal(constats.filter(({ code }) => code === 'C84').length, 1, analyse.type);
-    assert.deepEqual(constats.filter(({ code, faits }) => ['C7', 'C13', 'C33'].includes(code) || (code === 'C32' && faits.motif === 'sans-variant')), [], analyse.type);
+    assert.deepEqual(constats.filter(({ code, faits }) => ['C7', 'C13', 'C33'].includes(code) || (code === 'C32' && faits.motif === 'sans-variante')), [], analyse.type);
   }
 });

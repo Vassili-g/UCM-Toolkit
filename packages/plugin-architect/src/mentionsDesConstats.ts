@@ -2,10 +2,9 @@
  * La mention du layer qu'un constat vise, calculée là où le relevé existe : le sandbox. L'interface n'a ni les parents d'un layer
  * ni la sorte de ses porteurs, et ne les relit pas. `mentionDeLayer` du kit est l'unique règle (porteurs, rôles, abréviation) ;
  * ce fichier choisit le layer et range la mention en JSON dans le fait `mentionDuLayer`, comme les autres faits structurés
- * (`lignes`, `rapports`, `destinations`). Un constat qui n'a pas ce fait garde l'ancienne citation du layer par son nom.
+ * (`lignes`, `rapports`, `destinations`). Sans ce fait, l'interface construit une mention du nom connu.
  *
- * Les codes qui citent un layer dans leur phrase de carte : C49 et C50 (contraste), C80 (liaison hors du composant), C92 (icône
- * posée). Pour C92, le layer cité est le calque peint sous l'instance (`faits.surcharge`), porté par la dépendance que le constat
+ * Chaque constat dont `layers[0]` appartient au relevé reçoit sa mention. Pour C92, le layer cité est le calque peint sous l'instance (`faits.surcharge`), porté par la dépendance que le constat
  * vise (`layers[0]`). Le relevé décrit ce calque par l'emplacement de la peinture. Un layer posé sous l'instance le temps du calcul
  * le rend à `mentionDeLayer`, sans rien changer au relevé de l'analyse.
  */
@@ -13,8 +12,6 @@ import type { Constat, LayerLu, ReleveDeComposant } from '@ucm-kit/core/controle
 import { mentionDeLayer, type Mention } from '@ucm-kit/core/referentiel';
 
 export const FAIT_DE_LA_MENTION_DU_LAYER = 'mentionDuLayer';
-
-const CODES_A_MENTIONNER: ReadonlySet<string> = new Set(['C49', 'C50', 'C80', 'C92']);
 
 /** Tous les layers que le relevé garde, par identifiant : les variants, ce qui est lu sous leurs instances, et ceux des pièces. */
 function indexDesLayers(releve: ReleveDeComposant): Map<string, LayerLu> {
@@ -61,10 +58,8 @@ function mentionDuConstat(releve: ReleveDeComposant, index: ReadonlyMap<string, 
 
 /** Les constats, ceux que cite un layer portant en plus sa mention. Les autres, et les layers que le relevé ne connaît pas, restent tels quels. */
 export function avecLesMentionsDeLayers(releve: ReleveDeComposant, constats: readonly Constat[]): Constat[] {
-  if (!constats.some(({ code }) => CODES_A_MENTIONNER.has(code))) return [...constats];
   const index = indexDesLayers(releve);
   return constats.map((constat) => {
-    if (!CODES_A_MENTIONNER.has(constat.code)) return constat;
     const mention = mentionDuConstat(releve, index, constat);
     return mention === null ? constat : { ...constat, faits: { ...constat.faits, [FAIT_DE_LA_MENTION_DU_LAYER]: JSON.stringify(mention) } };
   });

@@ -367,7 +367,9 @@ test('E4.5 : la carte de l’alias de mode nomme le token, le mode et la nouvell
   assert.equal(cartes.length, 1);
   const [carte] = cartes;
   assert.deepEqual(carte.phrase, ['Lier ', { chemin: 'Button/color/background' }, ' à ', { chemin: 'primary/surface/default' }]);
-  assert.deepEqual(carte.meta.filter((morceau) => typeof morceau === 'string'), ['En Dark']);
+  assert.deepEqual(carte.meta.filter((morceau) => typeof morceau === 'string'), ['En ']);
+  const mode = carte.meta.find((morceau) => typeof morceau !== 'string' && 'mention' in morceau);
+  assert.deepEqual(mode && typeof mode !== 'string' && 'mention' in mode ? mode.mention.segments.map(({ texte }) => texte) : null, ['Dark'], 'le mode se cite par sa mention');
   assert.equal(carte.lignes[0].avant, 'brands/primary/dark/300');
   assert.equal(carte.lignes[0].apres, 'primary/surface/default');
   assert.notEqual(carte.phrase[0], 'Lier le layer à ', 'pas de layer à lier');

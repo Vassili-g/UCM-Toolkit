@@ -14,10 +14,11 @@ import type { Mention } from '@ucm-kit/core/referentiel';
 import { natureDe } from '../../composant';
 import { lireLaMentionDuLayer } from '../../mentionsDesConstats';
 import type { Constat, Correction } from '../../messages/commun';
-import { layersASelectionner, type ContexteDAFaire } from '../ignores/modele';
-import { mentionDesVariants } from '../mentions';
+import { layersASelectionner, morceauxAvecMentions, phraseAplatie, type MorceauDeTexte, type ContexteDAFaire } from '../ignores/modele';
+import { mentionDesVariants, mentionDesModes, mentionDUneVariante, mentionDuLayerNomme } from '../mentions';
+import { citationDeMention } from '../textes/commun';
 import { TEXTES } from '../textes';
-import { lieuDesVariants, pairesDuNom, type MorceauDeLieu, type PaireDeVariant } from '../composant/variants';
+import { pairesDuNom, type MorceauDeLieu, type PaireDeVariant } from '../composant/variants';
 
 const T = TEXTES.correctionsDuComposant;
 
@@ -25,7 +26,7 @@ const T = TEXTES.correctionsDuComposant;
 const morceauxCites = (texte: string): Morceau[] => texte.split('`').map((partie, rang): Morceau => (rang % 2 === 1 ? { chemin: partie } : partie)).filter((partie) => partie !== '');
 
 /** Du texte, un variant écrit comme Figma le nomme, un chemin dans une phrase, ou les puces des paires d'un lieu. */
-export type Morceau = MorceauDeLieu | { readonly variant: string } | { readonly chemin: string };
+export type Morceau = MorceauDeLieu | MorceauDeTexte;
 
 export type SectionDeCorrections = 'liaisons' | 'tailles' | 'regles' | 'noms';
 
@@ -94,7 +95,7 @@ export interface CarteDeCorrections {
   /** Les constats de la carte : « Ne plus proposer » range leur proposition. */
   readonly constats: readonly Constat[];
   /** Ce que la carte ciblée relit : la propriété et la règle. */
-  readonly faits: ReadonlyArray<{ readonly etiquette: string; readonly valeur: string }>;
+  readonly faits: ReadonlyArray<{ readonly etiquette: string; readonly valeur: string; readonly morceaux?: readonly Morceau[] }>;
   /** Les liaisons sans case, sous les lignes cochables ; vide hors d'une carte de préparation. */
   readonly attente: readonly LigneEnAttente[];
   /** Les lignes d'une carte de tailles, une par layer et par valeur ; absent hors d'une carte de tailles. */
@@ -247,29 +248,37 @@ function carteDe(cle: string, genre: Genre, section: SectionDeCorrections, ligne
     const nom = layer === undefined ? null : nomDuLayer(ligne.constat, layer, contexte);
     return nom === null ? [] : [nom];
   }));
+  const mentions: Mention[] = [];
+  const citer = (mention: Mention): string => { mentions.push(mention); return citationDeMention(mentions.length - 1); };
   const variantes = mentionDesVariants(contexte.composant, contexte.variants, nomsDeVariants);
-  const variantsDeLaMeta: Morceau[] = variantes === null ? lieuDesVariants(nomsDeVariants) : [{ mention: variantes }];
-  const layerCite = mentionDuLayerDesLignes(lignes);
+  const variantsDeLaMeta: Morceau[] = variantes === null ? [] : [{ mention: variantes }];
+  const layerCite = mentionDuLayerDesLignes(lignes) ?? (noms.length === 1 ? mentionDuLayerNomme(noms[0]) : null);
   const premiere = lignes[0];
   const faitsPremiers = premiere.constat?.faits ?? {};
   let phrase: readonly Morceau[] = [];
   let jetons: [string, string] | null = null;
-  let meta: Morceau[] = [...variantsDeLaMeta, ', ', T.layers(noms, identifiantsDeLayers.length)];
+  let meta: Morceau[] = [...variantsDeLaMeta, ', ', ...(noms.length === 0 ? [T.layers([], identifiantsDeLayers.length)] : noms.flatMap((nom, rang): Morceau[] => [...(rang === 0 ? [] : [', ']), { mention: mentionDuLayerNomme(nom) }]))];
   let groupes: GroupeDeTaille[] | undefined;
 
   if (genre === 'jetons') {
     const unique = segmentUnique(premiere.avant, premiere.apres);
     // Un layer lié au token d'une autre valeur que celle de son variant : le renommage `Info → Success` ne disait pas pourquoi.
     if (unique && constats.length > 0 && constats.every(({ code }) => code === 'C16' || code === 'C22')) {
-      phrase = morceauxCites(T.utiliseLesTokensDe(unique[2], unique[1], constats.every(({ code }) => code === 'C16')));
+      const axe = texte(faitsPremiers.axe);
+      const cite = (valeur: string): string => {
+        const mention = axe === null ? null : mentionDUneVariante(contexte.composant, contexte.variants, `${axe}=${valeur}`);
+        return mention === null ? valeur : citer(mention);
+      };
+      phrase = morceauxAvecMentions(T.utiliseLesTokensDe(cite(unique[2]), cite(unique[1]), constats.every(({ code }) => code === 'C16')), mentions);
     } else jetons = unique ? [unique[1], unique[2]] : null;
   } else if (genre === 'texte') {
     phrase = [T.lierLeTexte];
   } else if (genre === 'tailles') {
     groupes = groupesDeTaille(lignes, contexte);
     const famille = T.famille(premiere.correction.cible.champ ?? '');
+    const nomsDeLaTaille = uniques(groupes.map((groupe) => groupe.layer));
     phrase = layerCite !== null && groupes.length === 1 ? [T.lierLeLayerCite.tailleDe(famille), { mention: layerCite }]
-      : [T.lierLaTaille(famille, uniques(groupes.map((groupe) => groupe.layer)), contexte.composant)];
+      : [T.lierLeLayerCite.tailleDe(famille), ...nomsDeLaTaille.flatMap((nom, rang): Morceau[] => [...(rang === 0 ? [] : [rang === nomsDeLaTaille.length - 1 ? ' et ' : ', ']), { mention: mentionDuLayerNomme(nom) }])];
     if (layerCite !== null && groupes.length === 1) meta = [...variantsDeLaMeta];
   } else if (genre === 'regles' && premiere.correction.apres.nom === 'ajouter') {
     phrase = [T.ajouterLesRegles(contexte.composant)];
@@ -284,12 +293,14 @@ function carteDe(cle: string, genre: Genre, section: SectionDeCorrections, ligne
     const modele = String(faitsPremiers.modele);
     const sorte = constats[0] === undefined ? null : sorteDuModele(constats[0]);
     const questions = contexte.constats.filter((constat) => constat.question !== undefined && constat.faits.modele === modele && (sorte === null || sorteDuModele(constat) === sorte)).length;
-    phrase = [T.copier, { variant: modele }];
-    meta = [T.copieMeta(nomsDeVariants.length, lignes.length, questions)];
+    const nomDuModele = contexte.variants.find((v) => v.id === modele)?.nom ?? modele;
+    const mention = mentionDUneVariante(contexte.composant, contexte.variants, nomDuModele);
+    phrase = [T.copier, ...(mention === null ? [] : [{ mention }])];
+    meta = [...variantsDeLaMeta, T.liaisonsEtQuestions(lignes.length, questions)];
   } else if (genre === 'calque') {
-    phrase = [T.renommerLeLayer(premiere.correction.avant ?? '', premiere.correction.apres.nom)];
+    phrase = [T.renommerLeLayer, { mention: mentionDuLayerNomme(premiere.correction.avant || T.sansNom) }, T.en, { mention: mentionDuLayerNomme(premiere.correction.apres.nom) }];
     const variants = premiere.correction.cible.layers?.length ?? 1;
-    meta = variants > 1 ? [T.variantsDuLayer(variants)] : [];
+    meta = variants > 1 ? variantsDeLaMeta : [];
   } else if (genre === 'nom') {
     phrase = [T.renommer, premiere.avant, T.en, premiere.apres];
     meta = [premiere.correction.cible.champ ?? ''];
@@ -302,33 +313,34 @@ function carteDe(cle: string, genre: Genre, section: SectionDeCorrections, ligne
   } else if (genre === 'alias') {
     const variable = texte(faitsPremiers.variable);
     phrase = [...(variable === null ? [T.lierLeComposant(contexte.composant)] : morceauxCites(T.lier(variable))), { chemin: premiere.apres }];
-    meta = [TEXTES.enMode(texte(faitsPremiers.mode) ?? '')];
+    const mention = mentionDesModes(texte(faitsPremiers.mode));
+    meta = mention === null ? [] : [T.enLeMode, { mention }];
   } else if (layerCite !== null) {
     // Le layer se cite par sa mention, dans la phrase : la ligne grise ne le répète pas.
     phrase = [T.lierLeLayerCite.debut, { mention: layerCite }, T.lierLeLayerCite.fin, { chemin: premiere.apres }];
     meta = [...variantsDeLaMeta];
   } else {
-    phrase = [T.lierLeLayer(noms[0]), { chemin: premiere.apres }];
+    phrase = [T.lierLeLayerCite.debut, { mention: mentionDuLayerNomme(noms[0] ?? contexte.composant) }, T.lierLeLayerCite.fin, { chemin: premiere.apres }];
   }
 
   // Le layer masqué et les segments que la même correction règle aussi s'ajoutent à la ligne grise (Q-F3-1, Q-F3-16).
   for (const ligne of lignes) {
     const layer = ligne.correction.cible.layer;
     const nom = layer === undefined ? null : nomDuLayer(ligne.constat, layer, contexte);
-    const masque = ligne.constat === null ? '' : TEXTES.carteDuComposant.masquage(nom ?? '', texte(ligne.constat.faits.masque), texte(ligne.constat.faits.ancetre));
+    const masque = ligne.constat === null ? '' : TEXTES.carteDuComposant.masquage(citer(lireLaMentionDuLayer(ligne.constat.faits) ?? mentionDuLayerNomme(nom ?? '')), texte(ligne.constat.faits.masque), texte(ligne.constat.faits.ancetre) === null ? null : citer(mentionDuLayerNomme(texte(ligne.constat.faits.ancetre)!)));
     const autres = ligne.constat === null ? null : texte(ligne.constat.faits.autresEcarts);
-    for (const phrase of [masque, autres === null ? '' : TEXTES.carteDuComposant.reglesAussi(autres)]) if (phrase !== '' && !meta.includes(` ${phrase}`)) meta.push(` ${phrase}`);
+    for (const phrase of [masque, autres === null ? '' : TEXTES.carteDuComposant.reglesAussi(autres)]) if (phrase !== '' && !meta.includes(` ${phrase}`)) meta.push(' ', ...morceauxAvecMentions(phrase, mentions));
   }
 
   const proprietes = uniques(lignes.flatMap((ligne) => {
     const layer = ligne.correction.cible.layer;
     const nom = layer === undefined ? null : nomDuLayer(ligne.constat, layer, contexte);
     const champ = T.champDeFigma(ligne.correction.cible.champ ?? '');
-    return ligne.correction.cible.champ === undefined ? [] : [nom === null ? champ : T.duLayer(champ, nom)];
+    return ligne.correction.cible.champ === undefined ? [] : [nom === null ? champ : T.duLayer(champ, citer(ligne.constat === null ? mentionDuLayerNomme(nom) : lireLaMentionDuLayer(ligne.constat.faits) ?? mentionDuLayerNomme(nom)))];
   }));
   const regles = uniques(lignes.map((ligne) => ligne.correction.aRelire.regle).filter((regle) => regle !== ''));
   const faits = [
-    ...(proprietes.length > 0 ? [{ etiquette: T.propriete, valeur: proprietes.join(', ') }] : []),
+    ...(proprietes.length > 0 ? [{ etiquette: T.propriete, valeur: phraseAplatie(proprietes.join(', '), mentions), morceaux: morceauxAvecMentions(proprietes.join(', '), mentions) }] : []),
     ...(regles.length > 0 ? [{ etiquette: T.regle, valeur: regles.join(' ') }] : []),
   ];
   return { cle, section, jetons, phrase, meta, lignes, layers: genre === 'regles' ? [] : genre === 'calque' ? uniques(lignes.flatMap((ligne) => ligne.correction.cible.layers ?? [])) : uniques(constats.flatMap(layersASelectionner)), constats, faits, origine: genre === 'modele' ? 'modele' : 'constats', attente: [], ...(groupes ? { groupes } : {}), ...(genre === 'library' || genre === 'delier' ? { uneLigne: true as const } : {}) };

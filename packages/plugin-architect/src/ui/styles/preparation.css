@@ -34,7 +34,6 @@
 .prep-section[data-preparation-question^="nom:"] .prep-option:has(input[value="badge"]) .titre { position: relative; top: 1px; }
 .prep-section[data-preparation-question^="nom:"] .prep-option:has(input[value="Autre nom…"]) .titre { position: relative; top: 3px; }
 .prep-section h3 { width: max-content; font-size: 12px; font-weight: 600; line-height: 16px; }
-.prep-section h3 .prep-variant { color: inherit; font-family: "JetBrains Mono", Consolas, monospace; font-size: 11px; font-weight: 400; padding: 1px 5px; border-radius: 3px; background: var(--laterale-survol); }
 .prep-option, .option-prep { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 2px 8px; padding: 8px 10px; border: 1px solid var(--laterale-bordure); border-radius: var(--rayon); font-size: 11px; line-height: 16px; }
 .prep-option + .prep-option { margin-top: 6px; }
 .prep-option.prise { border-color: var(--laterale-texte); }

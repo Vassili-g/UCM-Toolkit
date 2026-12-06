@@ -11,14 +11,15 @@
 import { createButton } from 'ucm-plugin-socle/src/ui/Button';
 import { creerAlerte } from 'ucm-plugin-socle/src/ui/Alerte';
 import { creerColonnes, creerLigneDeDiff, creerResultat } from 'ucm-plugin-socle/src/ui/Changement';
-import { creerCheminEnPhrase, creerSegmentAncien, creerSegmentNouveau, creerVariantEnPhrase } from 'ucm-plugin-socle/src/ui/Chemin';
+import { creerCheminEnPhrase, creerSegmentAncien, creerSegmentNouveau } from 'ucm-plugin-socle/src/ui/Chemin';
 import { creerRenommage } from 'ucm-plugin-socle/src/ui/Jeton';
 
 import type { Constat } from '../../messages/commun';
 import { estEcrite } from '../../messages/corrections';
 import { analyseApplicable, type AnalyseRecue } from '../composant/analyse';
-import { creerPuces, paireDeFigma, type VariantDuJeu } from '../composant/variants';
-import { mentionDUneVariante, poserUneMention, texteDeLaMention } from '../mentions';
+import { paireDeFigma, type VariantDuJeu } from '../composant/variants';
+import { mentionDUneVariante, mentionDuLayerNomme, poserUneMention, texteDeLaMention } from '../mentions';
+import { poserLeTexteEnrichi } from '../ignores/texte';
 import { TEXTES } from '../textes';
 import { TEXTES_PREPARATION } from '../textes/preparation';
 import { creerBoutonSelectionner, creerCarte } from '../structure/carte';
@@ -94,11 +95,17 @@ export function noteDeLEcriture(analyse: AnalyseRecue): HTMLElement {
   return element;
 }
 
+const dansLaMentionDuLayer = (nom: string): DocumentFragment => {
+  const fragment = document.createDocumentFragment();
+  poserUneMention(fragment, mentionDuLayerNomme(nom), []);
+  return fragment;
+};
+
 /** Les morceaux de texte qui se suivent ne font qu'un nœud de texte : la ligne grise d'une carte se lit comme une phrase. */
-function poserLesMorceaux(parent: Element | DocumentFragment, morceaux: readonly Morceau[], jeu: readonly VariantDuJeu[], listes: HTMLElement[]): void {
+function poserLesMorceaux(parent: Element | DocumentFragment, morceaux: readonly Morceau[], jeu: readonly VariantDuJeu[], listes: HTMLElement[], composant: string): void {
   let texte = '';
   const vider = (): void => {
-    if (texte !== '') parent.append(texte);
+    if (texte !== '') poserLeTexteEnrichi(parent, texte, { composant, variants: jeu, listes });
     texte = '';
   };
   for (const morceau of morceaux) {
@@ -107,17 +114,26 @@ function poserLesMorceaux(parent: Element | DocumentFragment, morceaux: readonly
       continue;
     }
     vider();
-    if ('puces' in morceau) parent.append(creerPuces(morceau.puces, jeu));
+    if ('puces' in morceau) {
+      const nom = morceau.puces.map(([propriete, valeur]) => paireDeFigma(propriete, valeur)).join(', ');
+      const mention = mentionDUneVariante('', jeu, nom);
+      if (mention !== null) poserUneMention(parent, mention, listes);
+    }
     else if ('mention' in morceau) poserUneMention(parent, morceau.mention, listes);
-    else if ('variant' in morceau) parent.append(creerVariantEnPhrase(morceau.variant));
-    else parent.append(creerCheminEnPhrase(morceau.chemin));
+    else if ('variant' in morceau) {
+      const mention = mentionDUneVariante(composant, jeu, morceau.variant);
+      if (mention === null) parent.append(morceau.variant);
+      else poserUneMention(parent, mention, listes);
+    }
+    else if ('chemin' in morceau) parent.append(creerCheminEnPhrase(morceau.chemin));
+    else poserLeTexteEnrichi(parent, [morceau]);
   }
   vider();
 }
 
 /** La phrase d'une carte en texte brut, pour le nom accessible de ses boutons. */
 function texteDeLaPhrase(morceaux: readonly Morceau[]): string {
-  return morceaux.map((morceau) => (typeof morceau === 'string' ? morceau : 'variant' in morceau ? morceau.variant : 'chemin' in morceau ? morceau.chemin : 'mention' in morceau ? texteDeLaMention(morceau.mention) : '')).join('');
+  return morceaux.map((morceau) => (typeof morceau === 'string' ? morceau : 'variant' in morceau ? morceau.variant : 'chemin' in morceau ? morceau.chemin : 'mention' in morceau ? texteDeLaMention(morceau.mention) : 'code' in morceau ? morceau.code : '')).join('');
 }
 
 /** Un chemin écrit en texte, dont les segments marqués prennent la couleur de leur colonne. */
@@ -250,13 +266,13 @@ export function monterLesCorrections(options: OptionsDesCorrections): Correction
     if (carte.faits.length > 0) {
       const faits = document.createElement('div');
       faits.className = 'constat-faits';
-      for (const { etiquette, valeur } of carte.faits) {
+      for (const { etiquette, valeur, morceaux } of carte.faits) {
         const ligne = document.createElement('div');
         ligne.className = 'constat-fait';
         const nom = document.createElement('span');
         nom.textContent = etiquette;
         const contenu = document.createElement('span');
-        contenu.textContent = valeur;
+        poserLesMorceaux(contenu, morceaux ?? [valeur], jeuDuComposant(), [], composantDeLEntree());
         ligne.append(nom, contenu);
         faits.append(ligne);
       }
@@ -306,11 +322,11 @@ export function monterLesCorrections(options: OptionsDesCorrections): Correction
   /** Une liaison dont la variable n'est pas publiée : le layer et le variant comme Figma les nomme, aucune case, et pourquoi sous le chemin. */
   function creerLaLigneEnAttente(entree: LigneEnAttente): HTMLElement {
     const avant = document.createDocumentFragment();
-    if (entree.layer !== null) avant.append(T.layerNomme(entree.layer));
+    if (entree.layer !== null) poserUneMention(avant, mentionDuLayerNomme(entree.layer), []);
     if (entree.layer !== null && entree.variant !== null) avant.append(document.createElement('br'));
     if (entree.variant !== null) {
       const mention = mentionDUneVariante(composantDeLEntree(), jeuDuComposant(), entree.variant);
-      if (mention === null) avant.append(creerVariantEnPhrase(entree.variant));
+      if (mention === null) avant.append(entree.variant);
       else poserUneMention(avant, mention, []);
     }
     if (entree.layer === null && entree.variant === null) avant.append(T.layers([], 1));
@@ -351,7 +367,7 @@ export function monterLesCorrections(options: OptionsDesCorrections): Correction
       return element;
     };
     const avant = deuxEtages(
-      [document.createTextNode(groupe.layer), morceau('fois', T.fois(groupe.fois))],
+      [dansLaMentionDuLayer(groupe.layer), morceau('fois', T.fois(groupe.fois))],
       [morceau('en-dur', groupe.valeur === null ? T.enDur(groupe.champ) : T.enDurEnPixels(groupe.valeur))],
     );
     const apres = deuxEtages(
@@ -388,16 +404,18 @@ export function monterLesCorrections(options: OptionsDesCorrections): Correction
     const lignesMontrees = carte.groupes ? [] : carte.uneLigne ? carte.lignes.slice(0, 1) : carte.lignes;
     const idsDeLaLigne = (ligne: LigneDeCarte): readonly string[] => (carte.uneLigne ? carte.lignes.map((entree) => entree.id) : [ligne.id]);
     for (const ligne of lignesMontrees) {
-      const avant = ligne.absence ? dans([puceDAbsence(ligne.avant)]) : dans(cheminAvecSegments(ligne.avant, ligne.marquesAvant, 'ancien'));
+      const nomDeCalque = ligne.correction.sorte === 'nom-de-calque';
+      const avant = nomDeCalque ? dansLaMentionDuLayer(ligne.avant) : ligne.absence ? dans([puceDAbsence(ligne.avant)]) : dans(cheminAvecSegments(ligne.avant, ligne.marquesAvant, 'ancien'));
       if (ligne.variant.length > 0) {
         avant.append(document.createElement('br'));
         const nom = ligne.variant.map(([propriete, valeur]) => paireDeFigma(propriete, valeur)).join(', ');
         const mention = mentionDUneVariante(composantDeLEntree(), jeuDuComposant(), nom);
-        if (mention === null) avant.append(creerVariantEnPhrase(nom));
+        if (mention === null) avant.append(nom);
         else poserUneMention(avant, mention, []);
       }
       const ids = idsDeLaLigne(ligne);
-      const diff = creerLigneDeDiff(avant, dans(cheminAvecSegments(ligne.apres, ligne.marquesApres, 'nouveau', preparation)), { coche: ids.every((id) => cochees.has(id)) });
+      const apres = nomDeCalque ? dansLaMentionDuLayer(ligne.apres) : dans(cheminAvecSegments(ligne.apres, ligne.marquesApres, 'nouveau', preparation));
+      const diff = creerLigneDeDiff(avant, apres, { coche: ids.every((id) => cochees.has(id)) });
       if (preparation) diff.classList.add('preparation-liaison');
       const caseACocher = diff.querySelector('input') as HTMLInputElement;
       caseACocher.setAttribute('aria-label', TEXTES.caseDeCorrection(ligne.apres));
@@ -430,12 +448,12 @@ export function monterLesCorrections(options: OptionsDesCorrections): Correction
     else {
       const phrase = document.createElement('span');
       phrase.className = 'bloc-phrase';
-      poserLesMorceaux(phrase, carte.phrase, jeuDuComposant(), listes);
+      poserLesMorceaux(phrase, carte.phrase, jeuDuComposant(), listes, composantDeLEntree());
       tete = [phrase];
     }
     const meta: Node[] = [];
     const conteneur = document.createDocumentFragment();
-    poserLesMorceaux(conteneur, carte.meta, jeuDuComposant(), listes);
+    poserLesMorceaux(conteneur, carte.meta, jeuDuComposant(), listes, composantDeLEntree());
     meta.push(...Array.from(conteneur.childNodes));
 
     const ids = carte.lignes.map((ligne) => ligne.id);

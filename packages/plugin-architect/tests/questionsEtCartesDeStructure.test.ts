@@ -1,3 +1,4 @@
+import { texteDesMorceaux } from './fixturesDePastille';
 /**
  * Lot E4a : la question du texte des boutons décrit le rendu (E4.1), la carte groupée des couches et l'information du thème non reconnu
  * (E4.6), et les textes des genres de structure et de composant qui n'avaient que le repli `sansPhrase` (E4.8).
@@ -21,7 +22,10 @@ const SANS_NOMS: Noms = { nom: () => null, cle: () => null };
 const gestes: GestesDIgnorer = { ignorerPourLaPalette() {}, ignorerDansLeFichier() {}, nePlusIgnorerLeConstat() {}, nePlusIgnorerLeRole() {} };
 
 const c82 = (id: string, faits: Constat['faits'], plus: Partial<Constat> = {}): Constat => ({ id, code: 'C82', type: 'verifier', famille: 'liaisons', variants: [], layers: [], faits, ...plus });
-const texte = (morceaux: readonly (string | { chemin: string })[]): string => morceaux.map((morceau) => (typeof morceau === 'string' ? morceau : `\`${morceau.chemin}\``)).join('');
+const texte = (morceaux: readonly unknown[]): string => morceaux.map((m) => {
+  const chemin = typeof m === 'object' && m !== null && 'chemin' in m ? (m as { chemin: string }).chemin : null;
+  return chemin === null ? texteDesMorceaux([m]) : `\`${chemin}\``;
+}).join('');
 const unique = (constats: readonly Constat[]): ConstatAFaire => lireLesConstats(constats, SANS_NOMS)[0];
 
 function monter(constats: readonly ConstatAFaire[]): Record<(typeof GROUPES)[number], HTMLElement> {
@@ -41,7 +45,7 @@ test('E4.1 : le texte des boutons à contre-sens propose « Garder le texte noir
   const lu = unique([c82(id, { genre: 'cran', variable: 'primary/solid/foreground', mode: 'light', avant: 'black', attendu: 'white' }, { question: { id, candidats: [blanc, noir] } })]);
   assert.equal(texte(lu.phrase), 'Texte sur les boutons primary');
   assert.deepEqual(lu.choix.map(({ libelle }) => libelle), ['Garder le texte noir sur les boutons', 'Passer au texte blanc']);
-  assert.deepEqual(lu.faits, [], 'les candidats ne sont plus un fait « En Light »');
+  assert.deepEqual(lu.faits, [], 'les candidats ne sont plus un fait En Light');
   assert.doesNotMatch(texte(lu.phrase), /sens (normal|inverse)/);
 });
 
@@ -165,9 +169,9 @@ const duComposant = (code: string, faits: Constat['faits'], plus: Partial<Consta
 
 test('E5.1 : un layer masqué le dit avant la phrase du constat, par lui-même ou par son ancêtre', () => {
   const seul = carteDAFaire(duComposant('C25', { calque: 'label', champ: 'fills', masque: 'layer' }), contexte);
-  assert.ok(seul.phrase.startsWith('Le layer « label » est masqué. '), seul.phrase);
+  assert.ok(seul.phrase.startsWith('Le layer label est masqué. '), seul.phrase);
   const sous = carteDAFaire(duComposant('C29', { calque: 'label', champ: 'width', valeur: 12, masque: 'ancetre', ancetre: 'Icon wrapper' }), contexte);
-  assert.ok(sous.phrase.startsWith('Le layer « label » est dans « Icon wrapper », qui est masqué. '), sous.phrase);
+  assert.ok(sous.phrase.startsWith('Le layer label est dans Icon wrapper, qui est masqué. '), sous.phrase);
   assert.ok(!carteDAFaire(duComposant('C25', { calque: 'label', champ: 'fills' }), contexte).phrase.includes('masqué'));
 });
 
@@ -176,12 +180,12 @@ test('E5.1 : la carte d’une question et celle d’une correction disent aussi 
     question: { id: 'q1', candidats: [{ cle: 'k1', nom: 'button/colors/default/foreground' }, { cle: 'k2', nom: 'button/colors/default/text' }] },
   });
   const carte = carteDeQuestion(question, { composant: 'Button', variants: contexte.variants, layers: contexte.layers });
-  assert.ok(carte?.meta.includes('Le layer « label » est dans « Icon wrapper », qui est masqué.'), carte?.meta);
+  assert.ok(carte?.meta.includes('Le layer label est dans Icon wrapper, qui est masqué.'), carte?.meta);
 });
 
 test('E5.3 : un layer dont le nom annonce un rôle dit pourquoi le token ne convient pas', () => {
   const carte = carteDAFaire(duComposant('C17', { token: 'Button/colors/default/background', role: 'background', attendu: 'divider', champ: 'fills' }, { layers: ['l2'] }), contexte);
-  assert.equal(carte.phrase, 'Le layer « Divider » porte le nom d’un divider.');
+  assert.equal(carte.phrase, 'Le layer Divider porte le nom d’un divider.');
   assert.equal(carte.statut, 'Renommez le layer dans Figma s’il n’est pas un divider');
   const autre = carteDAFaire(duComposant('C17', { token: 'Button/colors/default/divider', role: 'divider', attendu: 'background', champ: 'fills' }), contexte);
   assert.doesNotMatch(autre.phrase, /porte le nom/, 'un layer qui n’annonce aucun rôle garde la phrase des rôles');
@@ -189,10 +193,10 @@ test('E5.3 : un layer dont le nom annonce un rôle dit pourquoi le token ne conv
 
 test('E5.4 : deux layers du même nom sous un parent : Architect ne sait pas lequel lier', () => {
   const carte = carteDAFaire(duComposant('C24', { modele: 'Size=Medium', calque: 'label', champ: 'fills', homonymes: 2, parent: 'Content' }, { question: { id: 'q', candidats: [] } }), contexte);
-  assert.equal(carte.phrase, 'Deux layers s’appellent « label » sous « Content ». Architect ne sait pas lequel lier.');
+  assert.equal(carte.phrase, 'Deux layers s’appellent label sous Content. Architect ne sait pas lequel lier.');
   assert.equal(carte.statut, 'Renommez l’un des deux dans Figma');
   const sansParent = carteDAFaire(duComposant('C24', { modele: 'Size=Medium', calque: 'label', champ: 'fills', homonymes: 2 }, { question: { id: 'q', candidats: [] } }), contexte);
-  assert.equal(sansParent.phrase, 'Deux layers s’appellent « label ». Architect ne sait pas lequel lier.');
+  assert.equal(sansParent.phrase, 'Deux layers s’appellent label. Architect ne sait pas lequel lier.');
 });
 
 test('E5.7 : la carte d’une liaison à plusieurs segments faux dit que la correction règle les autres', () => {
@@ -205,7 +209,7 @@ test('E5.7 : la carte d’une liaison à plusieurs segments faux dit que la corr
     correction: { id: 'c1', sorte: 'liaison', cible: { layer: 'l1', champ: 'fills' }, avant: 'button/colors/default/foreground', apres: { cle: 'k', nom: 'button/colors/disabled/border' }, aRelire: { regle: 'r', avant: 'button/colors/default/foreground' } },
   });
   const [ficheDeCorrection] = cartesDeCorrections([avecCorrection], { composant: 'Button', variants: contexte.variants, layers: contexte.layers, constats: [avecCorrection] });
-  assert.ok(ficheDeCorrection.meta.includes(' La correction règle aussi State=disabled.'));
+  assert.ok(texteDesMorceaux(ficheDeCorrection.meta).includes(' La correction règle aussi State=disabled.'));
 });
 
 test('E6.3 : un token de taille qui change selon le mode dit ses deux valeurs', () => {

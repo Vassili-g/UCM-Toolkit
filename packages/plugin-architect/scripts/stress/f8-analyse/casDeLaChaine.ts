@@ -492,7 +492,7 @@ function seriesF9D1(cas: CasDeChaine[]): void {
   ecran('pas encore analysé', 'P13', { flux: async () => {} }, async (c, j) => {
     const vue = c.vue();
     const barre = await c.barre();
-    dit(j, alertesDe(vue), /Analyser lit les \d+ variants/, 'ce qu’Analyser va lire', 'muet');
+    dit(j, alertesDe(vue), /Analyser lit les \d+ variantes/, 'ce qu’Analyser va lire', 'muet');
     nonDit(j, alertesDe(vue), AUCUN_CONSTAT, '« Aucun constat »');
     j.verifier(!barre.analyserInactif && vue.sections.length === 0, 'Analyser est actif et aucune carte n’est dessinée', 'Analyser inactif ou cartes dessinées', 'muet');
   });

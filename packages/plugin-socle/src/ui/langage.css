@@ -74,9 +74,8 @@
 .ch-lien { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
 .ch-lien.survol { text-decoration-style: solid; }
 .ch-titre { font-size: 13px; }
-/* Un chemin ou un variant cité dans une phrase : un fond discret le sépare du texte. */
+/* Un chemin cité dans une phrase : un fond discret le sépare du texte. */
 .ch-inline { padding: 1px 5px; border-radius: 3px; background: var(--fond-survol); white-space: normal; }
-.ch-variant { color: var(--texte); }
 /* Un chemin écrit dans une cellule : la police de code, sans fond. */
 .chemin-ligne { font-family: var(--police-chemin); font-size: 11px; font-weight: 400; color: inherit; background: none; padding: 0; overflow-wrap: anywhere; }
 .puce-couleur { display: inline-block; width: 12px; height: 12px; border-radius: 3px; box-shadow: inset 0 0 0 1px var(--bordure); flex: 0 0 auto; }

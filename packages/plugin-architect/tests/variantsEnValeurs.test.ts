@@ -1,7 +1,5 @@
 /**
- * Les variants en valeurs seules : la puce de valeur et sa property quand une autre property porte la même valeur, la ligne de lieu des
- * constats (nombre de variants, puces des seules paires partagées), la section Variants sans ligne « Affiché », sans Tableau et sans
- * bouton de copie, et le variant en puces sous la valeur en dur d'une ligne avant / après.
+ * Les mentions dans les lignes de lieu et les corrections, et la section Variants sans ligne « Affiché », sans Tableau et sans bouton de copie.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -12,7 +10,7 @@ import { poserLeDom, comme, textes } from './domDeTest';
 poserLeDom();
 
 // Les modules de l'interface lisent `document` à l'appel, pas à l'import : ils se chargent après `poserLeDom`.
-import { creerPuceDeValeur, creerPuces, creerSectionVariants, lieuDesVariants, pairesCommunes } from '../src/ui/composant/variants';
+import { creerSectionVariants } from '../src/ui/composant/variants';
 import { monterLesCorrections } from '../src/ui/corrections';
 import { cartesDeCorrections, type ContexteDeCartes } from '../src/ui/corrections/modele';
 import { carteDAFaire, type ContexteDAFaire } from '../src/ui/ignores/modele';
@@ -33,49 +31,18 @@ const JEU = [
 const constat = (id: string, code: Constat['code'], famille: Constat['famille'], faits: Constat['faits'], variants: string[], reste: Partial<Constat> = {}): Constat =>
   ({ id, code, type: 'verifier', famille, variants, layers: [], faits, ...reste });
 
-test('la puce montre la valeur seule et la paire exacte de Figma en title', () => {
-  const puce = comme(creerPuceDeValeur('State', 'Hover', JEU));
-  assert.equal(puce.textContent, 'Hover');
-  assert.equal(puce.title, 'State=Hover');
-  assert.equal(puce.querySelector('.puce-propriete'), null);
-});
-
-test('la property reste dans la puce quand une autre property du jeu porte la même valeur', () => {
-  const etat = comme(creerPuceDeValeur('State', 'Default', JEU));
-  const taille = comme(creerPuceDeValeur('Size', 'Default', JEU));
-  assert.equal(etat.textContent, 'State=Default');
-  assert.equal(taille.textContent, 'Size=Default');
-  assert.equal(comme(etat.querySelector('.puce-propriete')).textContent, 'State=');
-  assert.equal(etat.title, 'State=Default');
-  // Une valeur qu'une seule property porte reste seule, même dans un jeu qui en partage d'autres.
-  assert.equal(comme(creerPuceDeValeur('Size', 'Large', JEU)).textContent, 'Large');
-});
-
-test('les puces d’un groupe suivent l’ordre des paires', () => {
-  const groupe = comme(creerPuces([['State', 'Default'], ['Size', 'Large']], JEU));
-  assert.deepEqual(textes(groupe.querySelectorAll('.puce-valeur')), ['State=Default', 'Large']);
-});
-
-test('le lieu donne le nombre de variants, puis les puces des seules paires qu’ils partagent', () => {
-  assert.deepEqual(lieuDesVariants([]), ['Tous les variants']);
-  assert.deepEqual(lieuDesVariants(['State=Focus, Size=S']), ['1 variant', { puces: [['State', 'Focus'], ['Size', 'S']] }]);
-  assert.deepEqual(lieuDesVariants(['State=Focus, Size=S', 'State=Focus, Size=M']), ['2 variants', { puces: [['State', 'Focus']] }]);
-  assert.deepEqual(lieuDesVariants(['State=Focus, Size=S', 'State=Hover, Size=M']), ['2 variants']);
-  assert.deepEqual(pairesCommunes(['A=1, B=2', 'B=2, A=1']), [['A', '1'], ['B', '2']]);
-});
-
 const CONTEXTE_A_FAIRE: ContexteDAFaire = { composant: 'Button', variants: JEU, layers: new Map() };
 
 test('la phrase d’un constat ne nomme plus le variant : la ligne de lieu le donne', () => {
   const contraste = carteDAFaire(constat('c', 'C49', 'contraste', { usage: 'texte', champ: 'fills', calque: 'label', rapport: 3.9, seuil: 4.5, mode: 'intencial en Dark' }, ['v1', 'v2']), CONTEXTE_A_FAIRE);
   assert.equal(contraste.phrase, 'Le texte manque de contraste en Dark.');
-  assert.deepEqual(enSegments(contraste.lieu), [['Button', 'Size=Default', '2 variantes'], ', ', 'layer « label »']);
+  assert.deepEqual(enSegments(contraste.lieu), [['Button', 'Size=Default', '2 variantes'], ', ', ['label']]);
 
   const petit = carteDAFaire(constat('p', 'C49', 'contraste', { calque: 'label', fontSize: 11, seuil: 12 }, ['v3']), CONTEXTE_A_FAIRE);
-  assert.equal(petit.phrase, 'Le libellé a un font size de 11 px. UCM recommande au moins 12 px.');
+  assert.equal(petit.phrase, 'Le layer label a un font size de 11 px. UCM recommande au moins 12 px.');
   const nomCommun = carteDAFaire(constat('o', 'C49', 'contraste', { calque: 'ou', fontSize: 10, seuil: 12 }, ['v3']), CONTEXTE_A_FAIRE);
-  assert.equal(nomCommun.phrase, 'Le layer « ou » a un font size de 10 px. UCM recommande au moins 12 px.');
-  assert.deepEqual(enSegments(petit.lieu), [['Button', 'State=Default', 'Large'], ', ', 'layer « label »']);
+  assert.equal(nomCommun.phrase, 'Le layer ou a un font size de 10 px. UCM recommande au moins 12 px.');
+  assert.deepEqual(enSegments(petit.lieu), [['Button', 'State=Default', 'Large'], ', ', ['label']]);
 });
 
 test('R-2 : la phrase de contraste ne nomme que la collection dont le mode varie, même si l’étiquette en cite d’autres', () => {
@@ -123,22 +90,22 @@ test('C45 : une règle sans propriété nomme la règle et le composant', () => 
 test('les variants exclus du contraste n’ont plus de lieu « Tous les variants désactivés »', () => {
   const carte = ligneDInformation(constat('x', 'C53', 'contraste', { variantsExclus: 2 }, ['v1', 'v3'], { type: 'info' }), CONTEXTE_A_FAIRE);
   assert.deepEqual(enSegments(carte.lieu), [['Button', 'State=Default', '2 variantes']]);
-  assert.equal(JSON.stringify(carte).includes('Tous les variants désactivés'), false);
+  assert.equal(JSON.stringify(carte).includes('Toutes les variantes désactivés'), false);
 });
 
 test('un constat sans variant garde « Tous les variants » en lieu', () => {
   const carte = carteDAFaire(constat('r', 'C43', 'regles', {}, []), CONTEXTE_A_FAIRE);
-  assert.deepEqual(carte.lieu, ['Tous les variants']);
+  assert.deepEqual(carte.lieu, ['Toutes les variantes']);
 });
 
 test('la section Variants n’a ni ligne Affiché, ni bouton Tableau, ni bouton de copie ; chaque puce porte sa paire en title', () => {
   const section = comme(creerSectionVariants({
     variants: JEU, constats: [], affiche: JEU[0].nom, depliees: new Set(['State', 'Size']), choisir() {}, deplier() {},
   }));
-  assert.equal(section.querySelector('.variants-pied'), null);
-  assert.equal(section.querySelector('.variants-affiche'), null);
-  assert.equal(section.querySelector('.variants-tableau'), null);
-  assert.equal(section.querySelector('.tableau-variants'), null);
+  assert.equal(section.querySelector('.variantes-pied'), null);
+  assert.equal(section.querySelector('.variantes-affiche'), null);
+  assert.equal(section.querySelector('.variantes-tableau'), null);
+  assert.equal(section.querySelector('.tableau-variantes'), null);
   assert.equal(section.querySelector('[data-action="copier-les-liaisons"]'), null);
   assert.deepEqual(section.querySelectorAll('.valeur-axe').map((puce) => puce.title), ['State=Default', 'State=Hover', 'Size=Default', 'Size=Large']);
   assert.deepEqual(section.querySelectorAll('.valeur-axe').map((puce) => puce.textContent), ['Default', 'Hover', 'Default', 'Large']);
@@ -161,7 +128,7 @@ test('la ligne qui lie une couleur en dur dit d’abord la valeur en dur, puis l
   const avant = comme(carte.querySelector('.diff .chemin'));
   assert.equal(comme(avant.childNodes[0]).textContent, 'couleur en dur');
   assert.deepEqual(textes(avant.querySelectorAll('.mention-seg')), ['Button', 'State=Default', 'Size=Default']);
-  assert.equal(carte.querySelector('.ch-variant'), null);
+  assert.equal(carte.querySelector('.ch-variante'), null);
 });
 
 test('la ligne d’une correction de plusieurs variants ne montre pas de puces sous la valeur en dur', () => {
@@ -178,12 +145,12 @@ test('la ligne de lieu d’une question donne le nombre de variants et leurs puc
   });
   const carte = carteDeQuestion(question, contexte);
   assert.ok(carte);
-  assert.deepEqual(carte.lieu, ['2 variants', { puces: [['State', 'Default']] }]);
-  assert.equal(carte.meta, 'layer « label » sans variable. ');
+  assert.deepEqual(enSegments(carte.lieu), [['Button', 'State=Default', '2 variantes']]);
+  assert.equal(carte.meta, 'layer label sans variable. ');
 
   const questions = monterLesQuestions({ repondre() {}, annuler() {}, ignorer() {}, nePlusProposer() {}, selectionner() {}, redessiner() {} });
   questions.poser({ identite: { sujet: 'Button', generation: 1 }, statut: 'complete', perimee: false, repondues: {}, variants: JEU } as never);
   const [element] = questions.cartes([{ carte, cartes: [carte] }]).map(comme);
-  assert.equal(comme(element.querySelector('.meta')).textContent, '2 variantsState=Default, layer « label » sans variable. ');
-  assert.deepEqual(textes(element.querySelectorAll('.meta .puce-valeur')), ['State=Default']);
+  assert.equal(comme(element.querySelector('.meta')).textContent, 'ButtonState=Default2 variantes, layer label sans variable. ');
+  assert.deepEqual(textes(element.querySelectorAll('.meta .mention-sujet .mention-seg')), ['Button', 'State=Default', '2 variantes']);
 });

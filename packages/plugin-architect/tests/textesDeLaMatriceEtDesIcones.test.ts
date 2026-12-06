@@ -17,18 +17,18 @@ const constat = (plus: Partial<Constat> & Pick<Constat, 'code' | 'faits'>): Cons
 
 test('E7.5 : au-delà de la borne, l’information donne le nombre de variants et le total de combinaisons', () => {
   const borne = constat({ code: 'C31', type: 'info', famille: 'variants', faits: { genre: 'au-dela-de-la-borne', variants: 800, combinaisons: 4352 } });
-  assert.equal(ligneDInformation(borne, contexte).phrase, '800 variants donnent 4352 combinaisons. Le plugin ne cherche pas les variants absents au-delà de 4 096 combinaisons.');
+  assert.equal(ligneDInformation(borne, contexte).phrase, '800 variantes donnent 4352 combinaisons. Le plugin ne cherche pas les variantes absentes au-delà de 4 096 combinaisons.');
 });
 
 test('E7.5 : après les 200 premiers constats, une ligne compte les variants absents restants', () => {
   const ligne = (autres: number) => ligneDInformation(constat({ code: 'C31', type: 'info', famille: 'variants', faits: { genre: 'et-autres', autres } }), contexte).phrase;
-  assert.equal(ligne(1), 'Et 1 autre variant absent');
-  assert.equal(ligne(3896), 'Et 3896 autres variants absents');
+  assert.equal(ligne(1), 'Et 1 autre variante absente');
+  assert.equal(ligne(3896), 'Et 3896 autres variantes absentes');
 });
 
 test('E7.5 : un variant absent dont un axe s’appelle genre garde sa phrase de variant absent', () => {
   const absent = constat({ code: 'C31', famille: 'variants', faits: { genre: 'Outline', Size: 'Small' } });
-  assert.equal(carteDAFaire(absent, contexte).phrase, 'genre=Outline, Size=Small n’existe pas.');
+  assert.equal(carteDAFaire(absent, contexte).phrase, 'Button Small Outline n’existe pas.');
 });
 
 test('P39 : un token de couleur au nom illisible demande un nom qui finit par un rôle, avec un exemple du composant', () => {
@@ -68,7 +68,7 @@ test('E8.1 : sans token prévu par le variant, la couleur de l’icône garde le
 
 test('E8.3 : un texte à plusieurs text styles dit son layer dans la section Informations', () => {
   const info = constat({ code: 'C64', type: 'info', faits: { calque: 'Label', motif: 'styles-mixtes' } });
-  assert.equal(ligneDInformation(info, contexte).phrase, 'Le layer « Label » porte plusieurs text styles.');
+  assert.equal(ligneDInformation(info, contexte).phrase, 'Le layer Label porte plusieurs text styles.');
 });
 
 
@@ -81,12 +81,12 @@ test('P41 3.5 : chaque limite de couverture nomme sa variante, ses éléments et
   for (const code of ['C49', 'C50'] as const) {
     for (const [cause, explication] of Object.entries(causes)) {
       const info = constat({ id: `${code}:couverture:State=Hover:${cause}`, code, type: 'info', famille: 'contraste', layers: [], faits: { cause, variante: 'State=Hover', cibles: 2, calques: 'Libellé / Signe' } });
-      assert.equal(ligneDInformation(info, contexte).phrase, `Dans la variante « State=Hover », le contraste de 2 éléments n’est pas mesuré. Les layers concernés sont « Libellé » et « Signe ». ${explication}`);
+      assert.equal(ligneDInformation(info, contexte).phrase, `Dans la variante Button Hover, le contraste de 2 éléments n’est pas mesuré. Les layers concernés sont Libellé et Signe. ${explication}`);
     }
   }
 });
 
 test('P41 3.5 : une limite de couverture conserve la raison du fond et le singulier', () => {
   const info = constat({ id: 'C49:couverture:State=Hover:fond-indetermine', code: 'C49', type: 'info', famille: 'contraste', layers: [], faits: { cause: 'fond-indetermine', variante: 'State=Hover', cibles: 1, calques: 'Libellé', raison: 'fond-sans-opacite' } });
-  assert.equal(ligneDInformation(info, contexte).phrase, 'Dans la variante « State=Hover », le contraste de 1 élément n’est pas mesuré. Le layer concerné est « Libellé ». Le plugin n’a pas trouvé de fond opaque.');
+  assert.equal(ligneDInformation(info, contexte).phrase, 'Dans la variante Button Hover, le contraste de 1 élément n’est pas mesuré. Le layer concerné est Libellé. Le plugin n’a pas trouvé de fond opaque.');
 });

@@ -9,7 +9,7 @@ export const TEXTES_PREPARATION = {
   preparationOuvrirBouton: 'Préparer les tokens',
   preparationAlerteTitre: 'À corriger',
   preparationAlerteTexte: (nom: string) => `${nom} n’a pas de tokens. Ses couleurs sont en dur.`,
-  preparationAlerteMeta: (variants: number, layers: number, nom: string) => [`${variants} variants, ${layers} layers`, `Préparez les tokens de ${nom}`] as const,
+  preparationAlerteMeta: (variants: number | string, layers: number, nom: string) => [`${typeof variants === 'number' ? `${variants} variante${variants > 1 ? 's' : ''}` : variants}, ${layers} layers`, `Préparez les tokens de ${nom}`] as const,
   preparationFermer: 'Fermer',
   preparationSymboleFermer: glypheDe('fermer'),
   preparationTitre: (nom: string) => `Préparer les tokens de ${nom}`,
@@ -24,7 +24,7 @@ export const TEXTES_PREPARATION = {
   preparationNomRegleIcone: 'Une règle @icons cite ce layer. Renommez le layer et la règle ensemble.',
   preparationNomReglesInconnues: 'Les règles @icons n’ont pas pu être lues : ce layer pourrait être cité par l’une d’elles. Relancez l’analyse.',
   preparationRenommesSautes: (nombre: number) => `${nombre === 1 ? '1 layer n’a pas été renommé' : `${nombre} layers n’ont pas été renommés`}. Renommez-${nombre === 1 ? 'le' : 'les'} dans Figma avec le nom de ${nombre === 1 ? 'ses' : 'leurs'} tokens.`,
-  preparationNomLectureIncomplete: 'Le composant est trop gros pour être lu en entier : renommer ce layer ne changerait que les variants lus. Réduisez le composant, puis relancez l’analyse.',
+  preparationNomLectureIncomplete: 'Le composant est trop gros pour être lu en entier : renommer ce layer ne changerait que les variantes lus. Réduisez le composant, puis relancez l’analyse.',
   /** Le rangement a échoué après les renommages : le fichier a changé, et seul Ctrl+Z le défait. `incertain` : l’erreur a interrompu l’écriture, on ignore combien de layers ont changé. */
   preparationRenommesSansRangement: (nombre: number, incertain: boolean) => (incertain
     ? 'Figma a pu renommer des layers avant l’erreur. Faites Ctrl+Z dans Figma pour défaire ces renommages.'

@@ -215,21 +215,21 @@ test('des informations seules ne font aucun point : tous les éléments sont ten
 
 test('C53 : le contraste non mesuré sur l’état exclu, avec sa ligne de lieu', () => {
   const ligne = ligneDInformation(constatBrut({ id: 'C53', code: 'C53', type: 'info', famille: 'contraste', variants: ['v:2', 'v:3'], faits: { variantsExclus: 2 } }), contexteDeLigne);
-  assert.equal(ligne.phrase, 'Les 2 variants Disabled sont désactivés : le contraste et la taille de leur cible ne sont pas contrôlés.');
+  assert.equal(ligne.phrase, 'Button Disabled 2 variantes sont désactivées. Le contraste et la taille de leur cible ne sont pas contrôlés.');
   assert.deepEqual(ligne.lieu.map((morceau) => (typeof morceau === 'string' ? morceau : 'mention' in morceau ? morceau.mention.segments.map(({ texte }) => texte) : morceau)), [['Button', 'Disabled', '2 variantes']]);
 });
 
 test('C53 : 18 variants exclus se comptent dans la phrase ; un seul ou aucun nombre garde le singulier', () => {
   const ligne = (faits: Constat['faits']) => ligneDInformation(constatBrut({ id: 'C53', code: 'C53', type: 'info', famille: 'contraste', variants: ['v:2'], faits }), contexteDeLigne).phrase;
-  assert.equal(ligne({ variantsExclus: 18, ecriture: 'Disabled' }), 'Les 18 variants Disabled sont désactivés : le contraste et la taille de leur cible ne sont pas contrôlés.');
-  assert.equal(ligne({ variantsExclus: 1, ecriture: 'Disabled' }), 'Le variant Disabled est désactivé : le contraste et la taille de la cible ne sont pas contrôlés.');
-  assert.equal(ligne({ ecriture: 'Disabled' }), 'Le variant Disabled est désactivé : le contraste et la taille de la cible ne sont pas contrôlés.');
-  assert.equal(ligne({ variantsExclus: '18', ecriture: 'Disabled' }), 'Le variant Disabled est désactivé : le contraste et la taille de la cible ne sont pas contrôlés.');
+  assert.equal(ligne({ variantsExclus: 18, ecriture: 'Disabled' }), 'Les 18 variantes Disabled sont désactivées : le contraste et la taille de leur cible ne sont pas contrôlés.');
+  assert.equal(ligne({ variantsExclus: 1, ecriture: 'Disabled' }), 'Button Disabled Small est désactivée. Le contraste et la taille de leur cible ne sont pas contrôlés.');
+  assert.equal(ligne({ ecriture: 'Disabled' }), 'Button Disabled Small est désactivée. Le contraste et la taille de leur cible ne sont pas contrôlés.');
+  assert.equal(ligne({ variantsExclus: '18', ecriture: 'Disabled' }), 'Button Disabled Small est désactivée. Le contraste et la taille de leur cible ne sont pas contrôlés.');
 });
 
 test('C53 : le variant désactivé s’écrit comme le kit le donne, axe booléen compris', () => {
   const ligne = ligneDInformation(constatBrut({ id: 'C53', code: 'C53', type: 'info', famille: 'contraste', variants: ['v:2'], faits: { variantsExclus: 1, ecriture: 'Disabled=True' } }), contexteDeLigne);
-  assert.equal(ligne.phrase, 'Le variant Disabled=True est désactivé : le contraste et la taille de la cible ne sont pas contrôlés.');
+  assert.equal(ligne.phrase, 'Button True est désactivée. Le contraste et la taille de leur cible ne sont pas contrôlés.');
 });
 
 test('C49 : une valeur hors des limites d’une couleur se dit comme `ucm check` la dit', () => {
@@ -242,14 +242,14 @@ test('C49 : une valeur hors des limites d’une couleur se dit comme `ucm check`
 
 test('C49 et C50 avec limite : « Contraste non mesuré : » suivi de la cause', () => {
   const limite = (cause: string, champ: string, code: 'C49' | 'C50' = 'C49'): string => ligneDInformation(information({ id: `${code}:${cause}`, code, variants: ['v:1'], layers: ['l:icon'], faits: { cause, champ, usage: 'texte', calque: 'icon' } }), contexteDeLigne).phrase;
-  assert.equal(limite('degrade', 'fills'), 'Contraste non mesuré : le fill du layer `icon` est un dégradé.');
-  assert.equal(limite('image', 'strokes', 'C50'), 'Contraste non mesuré : le stroke du layer `icon` est une image.');
-  assert.equal(limite('peinture-superposee', 'fills'), 'Contraste non mesuré : le fill du layer `icon` superpose plusieurs remplissages.');
-  assert.equal(limite('mode-de-fusion', 'fills'), 'Contraste non mesuré : le fill du layer `icon` a un mode de fusion.');
-  assert.equal(limite('flou-arriere-plan', 'fills'), 'Contraste non mesuré : le fill du layer `icon` est posé sur un flou d’arrière-plan.');
-  assert.equal(limite('fond-indetermine', 'strokes', 'C50'), 'Contraste non mesuré : le stroke du layer `icon` est posé sur un fond que le plugin ne détermine pas.');
-  assert.equal(limite('inconnue', 'fills'), 'Contraste non mesuré : le fill du layer `icon` n’a pas pu être lu.');
-  assert.equal(limite('couleur-hors-gamut', 'fills'), "Contraste non mesuré : le fill du layer `icon` a une valeur hors des limites d'une couleur.");
+  assert.equal(limite('degrade', 'fills'), 'Contraste non mesuré : le fill du layer icon est un dégradé.');
+  assert.equal(limite('image', 'strokes', 'C50'), 'Contraste non mesuré : le stroke du layer icon est une image.');
+  assert.equal(limite('peinture-superposee', 'fills'), 'Contraste non mesuré : le fill du layer icon superpose plusieurs remplissages.');
+  assert.equal(limite('mode-de-fusion', 'fills'), 'Contraste non mesuré : le fill du layer icon a un mode de fusion.');
+  assert.equal(limite('flou-arriere-plan', 'fills'), 'Contraste non mesuré : le fill du layer icon est posé sur un flou d’arrière-plan.');
+  assert.equal(limite('fond-indetermine', 'strokes', 'C50'), 'Contraste non mesuré : le stroke du layer icon est posé sur un fond que le plugin ne détermine pas.');
+  assert.equal(limite('inconnue', 'fills'), 'Contraste non mesuré : le fill du layer icon n’a pas pu être lu.');
+  assert.equal(limite('couleur-hors-gamut', 'fills'), "Contraste non mesuré : le fill du layer icon a une valeur hors des limites d'une couleur.");
   // Le layer est dans la phrase : la ligne de lieu ne le répète pas.
   const lieu = ligneDInformation(information({ id: 'x', code: 'C49', variants: ['v:1'], layers: ['l:icon'], faits: { cause: 'degrade', champ: 'fills', calque: 'icon' } }), contexteDeLigne).lieu;
   assert.equal(JSON.stringify(lieu).includes('layer'), false);
@@ -267,7 +267,7 @@ test('C49 borne : les paires non mesurées sur le total, même au-delà de 2^53'
 
 test('C67 : une icône que les règles ne contrôlent pas', () => {
   const nonPilotee = information({ id: 'C67:a', code: 'C67', famille: 'regles', variants: ['v:1'], layers: ['l:icon'], faits: { calque: 'icon', cause: 'icone-non-pilotee' } });
-  assert.equal(ligneDInformation(nonPilotee, contexteDeLigne).phrase, 'L’icône du layer `icon` n’est pilotée par aucune propriété : ses icônes ne sont pas contrôlées.');
+  assert.equal(ligneDInformation(nonPilotee, contexteDeLigne).phrase, 'L’icône du layer icon n’est pilotée par aucune propriété : ses icônes ne sont pas contrôlées.');
 });
 
 const nonLues = information({ id: 'C67:b', code: 'C67', famille: 'regles', variants: ['v:1'], layers: ['l:icon'], faits: { calque: 'icon', cause: 'icones-permises-non-lues', propriete: 'icon' } });

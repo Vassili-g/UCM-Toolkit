@@ -1,7 +1,6 @@
 /** Les textes de la vue Composant : les mots et les glyphes de MAQUETTE-VUE-COMPOSANT.html. Les sortes d'objet sont des signes du socle, pas des glyphes. */
 import type { Nature } from '../../composant';
 import { glypheDe } from 'ucm-plugin-socle/src/ui/Signe';
-import { nomDeLayer } from './commun';
 
 /** « 42 s », « 2 min 22 s », « 3 min » ; sous la seconde, « moins d’une seconde ». */
 export function dureeLisible(ms: number): string {
@@ -24,12 +23,12 @@ export const TEXTES_COMPOSANT = {
   carteDuComposant: {
     /** La phrase du masquage d'un constat (`faits.masque` vaut `layer` ou `ancetre`) ; vide quand le layer est visible. */
     masquage: (layer: string, masque: string | null, ancetre: string | null): string => {
-      if (masque === 'layer') return `Le layer ${nomDeLayer(layer)} est masqué.`;
-      return masque === 'ancetre' && ancetre !== null ? `Le layer ${nomDeLayer(layer)} est dans ${nomDeLayer(ancetre)}, qui est masqué.` : '';
+      if (masque === 'layer') return `Le layer ${layer} est masqué.`;
+      return masque === 'ancetre' && ancetre !== null ? `Le layer ${layer} est dans ${ancetre}, qui est masqué.` : '';
     },
-    nomDeLayerDUnRole: (layer: string, role: string): string => `Le layer ${nomDeLayer(layer)} porte le nom d’un ${role}.`,
+    nomDeLayerDUnRole: (layer: string, role: string): string => `Le layer ${layer} porte le nom d’un ${role}.`,
     nomDeLayerDUnRoleStatut: (role: string): string => `Renommez le layer dans Figma s’il n’est pas un ${role}`,
-    homonymes: (nom: string, parent: string | null): string => `Deux layers s’appellent ${nomDeLayer(nom)}${parent === null ? '' : ` sous ${nomDeLayer(parent)}`}. Architect ne sait pas lequel lier.`,
+    homonymes: (nom: string, parent: string | null): string => `Deux layers s’appellent ${nom}${parent === null ? '' : ` sous ${parent}`}. Architect ne sait pas lequel lier.`,
     homonymesStatut: 'Renommez l’un des deux dans Figma',
     /** « La correction règle aussi State=disabled et rôle border. » ; `ecarts` est la liste que le kit joint par des virgules. */
     reglesAussi: (ecarts: string): string => `La correction règle aussi ${liste(ecarts.split(', ').filter((ecart) => ecart !== ''))}.`,
@@ -45,7 +44,7 @@ export const TEXTES_COMPOSANT = {
   composant: {
     vide: 'Sélectionnez un composant',
     lecture: 'Lecture du composant…',
-    lectureDuVariant: 'Lecture du variant',
+    lectureDuVariant: 'Lecture de la variante',
     lectureEchouee: (message: string) => `La lecture du composant a échoué : ${message}. Sélectionnez-le de nouveau dans Figma.`,
     filDAriane: 'Fil d’Ariane',
     apercu: 'Aperçu du composant lu',
@@ -81,15 +80,15 @@ export const TEXTES_COMPOSANT = {
     titre: 'Variants',
     autres: (nombre: number) => `${glypheDe('ajouter')}${nombre}`,
     nonLu: 'non lu',
-    tous: 'Tous les variants',
-    nombre: (n: number) => `${n} variant${n > 1 ? 's' : ''}`,
+    tous: 'Toutes les variantes',
+    nombre: (n: number) => `${n} variante${n > 1 ? 's' : ''}`,
   },
   panneau: {
-    resume: (variants: number, etat: string) => `${variants} variant${variants > 1 ? 's' : ''}, ${etat}`,
+    resume: (variants: number, etat: string) => `${variants} variante${variants > 1 ? 's' : ''}, ${etat}`,
     pasAnalyse: 'pas encore analysé',
     enCours: 'analyse en cours',
     analyseA: (heure: string, dureeMs?: number) => `analysé à ${heure}${dureeMs === undefined ? '' : ` en ${dureeLisible(dureeMs)}`}`,
-    avantAnalyse: (variants: number, nom: string) => `Analyser lit les ${variants} variants d’${nom}, leurs liaisons et leurs règles.`,
+    avantAnalyse: (variants: number, nom: string) => `Analyser lit les ${variants} variantes d’${nom}, leurs liaisons et leurs règles.`,
     duree: 'L’analyse dure quelques secondes.',
   },
 };

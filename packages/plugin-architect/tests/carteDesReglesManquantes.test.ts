@@ -54,6 +54,6 @@ test('E10a : chaque écart d’une règle a sa propre phrase, et aucun ne dit qu
   assert.equal(renommee.phrase, 'La règle `show_icn` ressemble à la propriété `show_icon`.');
   assert.equal(renommee.statut, 'Renommez la règle en show_icon');
   assert.equal(lire({ propriete: 'Size', regle: 'size.xxl', ecart: 'valeur-inconnue' }).phrase, 'La règle `size.xxl` vise une valeur que `Size` n’a pas.');
-  assert.equal(lire({ regle: 'Size', ecart: 'sans-propriete', surUnAxe: 1 }).phrase, '`Size` est un axe de variants. Une règle @boolean ne le pilote pas.');
+  assert.equal(lire({ regle: 'Size', ecart: 'sans-propriete', surUnAxe: 1 }).phrase, '`Size` est un axe de variantes. Une règle @boolean ne le pilote pas.');
   assert.equal(lire({ regle: '', ecart: 'sans-propriete', regles: 2 }).phrase, 'Une règle de l’instance de règles ne nomme aucune propriété.');
 });

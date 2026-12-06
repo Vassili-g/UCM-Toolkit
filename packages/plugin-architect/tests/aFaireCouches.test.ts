@@ -29,7 +29,10 @@ test('un layer lié hors de components demande un token de components', () => {
   const carte = carteDAFaire(c20({ token: 'color/blue/500', couche: 'primitives', nature: 'couleur', admises: 'theme' }, 'l2'), contexte);
   assert.equal(carte.phrase, 'Ce layer est lié à `color/blue/500`, de la collection `primitives`.');
   assert.equal(carte.statut, 'Liez-le à un token de components, ou de theme');
-  assert.deepEqual(carte.lieu, [MENTION_DU_VARIANT, ', ', 'layer « icon »']);
+  assert.deepEqual(carte.lieu.slice(0, 2), [MENTION_DU_VARIANT, ', ']);
+  const layer = carte.lieu[2];
+  assert.equal(typeof layer === 'object' && 'mention' in layer && layer.mention.sorte, 'layer');
+  assert.deepEqual(typeof layer === 'object' && 'mention' in layer ? layer.mention.segments.map((s) => s.texte) : [], ['icon']);
 });
 
 test('le layer racine d’un variant ne répète pas son nom dans le lieu', () => {

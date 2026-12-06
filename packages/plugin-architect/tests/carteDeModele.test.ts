@@ -64,15 +64,15 @@ const ouverte = (banc: Banc, id: string): string | null => comme(section(banc, i
 
 test('la carte C81 des couleurs est dans Couleurs, celle des tailles dans Tailles et forme, chacune avec sa phrase', () => {
   const banc = monter();
-  assert.equal(comme(carteDe(banc, 'couleurs').querySelector('.bloc-phrase')).textContent, '3 layers ont une couleur en dur dans 10 variants.');
-  assert.equal(comme(carteDe(banc, 'tailles').querySelector('.bloc-phrase')).textContent, '1 layer a une taille en dur dans 10 variants.');
+  assert.equal(comme(carteDe(banc, 'couleurs').querySelector('.bloc-phrase')).textContent, '3 layers ont une couleur en dur dans 10 variantes.');
+  assert.equal(comme(carteDe(banc, 'tailles').querySelector('.bloc-phrase')).textContent, '1 layer a une taille en dur dans 10 variantes.');
   assert.equal(banc.racine.querySelectorAll('.bloc-constat').length, 2);
 });
 
 test('la phrase se met au pluriel avec le nombre de layers et de variants', () => {
   const unique: Constat = { ...COULEURS, faits: { ...COULEURS.faits, layers: 1, variants: 1 } };
   const phrase = comme(carteDe(monter([unique]), 'couleurs').querySelector('.bloc-phrase')).textContent;
-  assert.equal(phrase, '1 layer a une couleur en dur dans 1 variant.');
+  assert.equal(phrase, '1 layer a une couleur en dur dans Alertinfostandard.');
 });
 
 test('la carte est À corriger, avec le chevron en haut à droite', () => {
@@ -84,13 +84,13 @@ test('la carte est À corriger, avec le chevron en haut à droite', () => {
 test('la ligne de lieu dit « Un variant les lie déjà : » et montre les puces du modèle, retrouvé par son identifiant', () => {
   const carte = carteDe(monter(), 'couleurs');
   const lieu = comme(carte.querySelector('.constat-lieu'));
-  assert.ok(lieu.textContent.startsWith('Un variant les lie déjà : '));
-  const puces = lieu.querySelectorAll('.puce-valeur');
-  assert.deepEqual(puces.map((puce) => puce.title), ['Severity=info', 'Variant=standard']);
+  assert.ok(lieu.textContent.startsWith('Une variante les lie déjà : '));
+  const puces = lieu.querySelectorAll('.mention-sujet .mention-seg').slice(1);
+  assert.equal(lieu.querySelector('.mention-sujet')?.getAttribute('title'), 'Severity=info, Variant=standard');
   assert.deepEqual(puces.map((puce) => puce.textContent), ['info', 'standard']);
   // Un seul layer : « le lie ».
   const seul = carteDe(monter([TAILLES]), 'tailles');
-  assert.ok(comme(seul.querySelector('.constat-lieu')).textContent.startsWith('Un variant le lie déjà : '));
+  assert.ok(comme(seul.querySelector('.constat-lieu')).textContent.startsWith('Une variante le lie déjà : '));
 });
 
 test('la ligne d’actions porte « Proposer les liaisons », puis Sélectionner ; aucune phrase d’action ne la précède', () => {

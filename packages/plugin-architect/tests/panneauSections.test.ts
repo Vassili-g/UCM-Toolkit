@@ -538,7 +538,7 @@ test('le final partielle après le provisoire montre la bannière de ses causes 
 });
 
 const LIGNES_DES_CAUSES = {
-  variants: ['Le moteur a lu 54 variants sur 90.', { cause: 'variants', lus: 54, total: 90 }],
+  variants: ['Le moteur a lu 54 variantes sur 90.', { cause: 'variants', lus: 54, total: 90 }],
   layers: ['Le moteur a lu 2 000 layers sur 2 640.', { cause: 'layers', lus: 2000, total: 2640 }],
   moteurSansTotal: ['Le moteur n’a pas lu tout le composant.', { cause: 'layers', lus: 2000, total: null }],
   lectures: ['3 lectures ont échoué.', { cause: 'lectures', nombre: 3 }],
@@ -564,7 +564,7 @@ test('une analyse partielle cumule une ligne par cause, dans l’ordre du messag
   const banc = monter(constatsAlert, { statut: 'partielle', causes });
   assert.deepEqual(textes(banc.racine.querySelectorAll('ul.causes li')), [LIGNES_DES_CAUSES.variants[0], LIGNES_DES_CAUSES.lectures[0], LIGNES_DES_CAUSES.regles[0], LIGNES_DES_CAUSES.niveau[0], LIGNES_DES_CAUSES.ignores[0]]);
   const egal = monter(constatsAlert, { statut: 'partielle', causes: [{ cause: 'variants', lus: 90, total: 90 }, { cause: 'layers', lus: 300, total: 300 }] });
-  assert.deepEqual(textes(egal.racine.querySelectorAll('ul.causes li')), ['Le moteur n’a pas lu tous les variants.', 'Le moteur n’a pas lu tout le composant.']);
+  assert.deepEqual(textes(egal.racine.querySelectorAll('ul.causes li')), ['Le moteur n’a pas lu toutes les variantes.', 'Le moteur n’a pas lu tout le composant.']);
 });
 
 test('une analyse partielle sans constat ne dit pas « aucun constat » et ne montre aucune section tenue', () => {
@@ -697,7 +697,7 @@ test('ouverte, la section montre une ligne par information : phrase, lieu, sans 
   assert.equal(bande(sectionDesInformations(banc)).getAttribute('aria-expanded'), 'true');
   const toutes = lignes(banc);
   assert.equal(toutes.length, 3);
-  assert.match(toutes[0].textContent, /^Le variant Disabled est désactivé : le contraste et la taille de la cible ne sont pas contrôlés\./);
+  assert.match(toutes[0].textContent, /^Alertinfostandard est désactivée\. Le contraste et la taille de leur cible ne sont pas contrôlés\./);
   assert.match(toutes[1].textContent, new RegExp(`^Contraste non mesuré : le fill du layer ${LAYER.nom} est un dégradé\.`));
   assert.match(toutes[2].textContent, /^12 paires de couleurs non mesurées sur 5012\.$/);
   assert.ok(toutes[0].querySelector('.info-lieu'));

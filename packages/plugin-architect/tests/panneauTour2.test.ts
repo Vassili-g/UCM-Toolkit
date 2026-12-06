@@ -72,15 +72,15 @@ function panneauApresEcriture(constat: Constat, ecrites: readonly string[], repo
 
 test('G-T2-1 : la carte d’une correction de corrections[] disparaît du panneau quand elle est écrite', () => {
   const { avant, apres } = panneauApresEcriture(c90([unTexte]), [unTexte.id]);
-  assert.ok(avant.includes('Renommer « Bonjour » en « Label »'));
-  assert.ok(!apres.includes('Renommer « Bonjour » en « Label »'), 'la carte de renommage déjà appliquée est encore proposée');
+  assert.ok(avant.includes('Renommer Bonjour en Label'));
+  assert.ok(!apres.includes('Renommer Bonjour en Label'), 'la carte de renommage déjà appliquée est encore proposée');
 });
 
 test('G-T2-1 : écrire une correction de corrections[] garde les autres du constat', () => {
   const autre = renommage('autre', 'Salut', 'Titre');
   const { apres } = panneauApresEcriture(c90([unTexte, autre]), [unTexte.id]);
-  assert.ok(!apres.includes('Renommer « Bonjour » en « Label »'));
-  assert.ok(apres.includes('Renommer « Salut » en « Titre »'));
+  assert.ok(!apres.includes('Renommer Bonjour en Label'));
+  assert.ok(apres.includes('Renommer Salut en Titre'));
 });
 
 /** C89 : deux cibles à saisie, dont la première a reçu une réponse. */
@@ -94,9 +94,9 @@ const c89: Constat = {
 test('G-T2-1 : une réponse à saisie écrite disparaît, la cible sans réponse reste une question', () => {
   const reponse = renommage(cleDeCible('C89:Medaille', 0), 'Frame 1', 'badge');
   const { avant, apres } = panneauApresEcriture(c89, [reponse.id], { [reponse.id]: reponse });
-  assert.ok(avant.includes('Renommer « Frame 1 » en « badge »'));
-  assert.ok(!apres.includes('Renommer « Frame 1 » en « badge »'), 'la réponse écrite ne doit plus se proposer');
-  assert.ok(apres.includes('Nommer le layer « Frame 2 »'), 'la cible sans réponse reste à trancher');
+  assert.ok(avant.includes('Renommer Frame 1 en badge'));
+  assert.ok(!apres.includes('Renommer Frame 1 en badge'), 'la réponse écrite ne doit plus se proposer');
+  assert.ok(apres.includes('Nommer le layer Frame 2'), 'la cible sans réponse reste à trancher');
 });
 
 // G-T2-2 : C86 groupée
