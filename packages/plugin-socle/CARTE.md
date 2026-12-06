@@ -105,7 +105,7 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 ## src/composant/template/
 - modele.ts : du contrat au modèle des règles à poser, sans Figma ; `piecesAPoser` désigne les composants internes à choix sans bloc, avec le modèle de chacun et le texte repris de l'hôte
 - sources.ts : ce que le document offre, et les maîtres à copier ; `sourcesDeLaPiece` donne ceux d'une pièce et son conteneur vierge
-- ecriture.ts : le seul fichier qui écrive dans le document ; `creerLesReglesEnUnGeste` pose plusieurs blocs d'un coup, avec ou sans celui de l'hôte, `creerLesRegles` en est le cas d'une cible ; un geste interrompu lève `CreationInterrompue`, qui compte les instances créées restées et les instances collées touchées
+- ecriture.ts : le seul fichier qui écrive dans le document ; `creerLesReglesEnUnGeste` pose plusieurs blocs d'un coup, avec ou sans celui de l'hôte, `creerLesRegles` en est le cas d'une cible ; un geste interrompu lève `CreationInterrompue`, qui compte les instances créées restées et les instances collées touchées et garde la cause ; `ObjetChange` signale une signature modifiée pendant la préparation
 
 ## src/ui/
 - socle.css : échelle de texte, trame, rôles de couleur et replis sombres, avant la feuille de chaque plugin

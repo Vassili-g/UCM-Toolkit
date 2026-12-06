@@ -478,15 +478,20 @@ export function creerPortEcriture(api: PluginAPI): PortEcriture {
     const lesCollections = await api.variables.getLocalVariableCollectionsAsync();
     const ids = new Set(lesCollections.map((objet) => objet.id));
     const lesVariables = await api.variables.getLocalVariablesAsync();
+    const idsVariables = new Set(lesVariables.map((objet) => objet.id));
     const collectionsRelues = await api.variables.getLocalVariableCollectionsAsync();
+    const variablesRelues = await api.variables.getLocalVariablesAsync();
     if (collectionsRelues.length !== ids.size || collectionsRelues.some((objet) => !ids.has(objet.id))) {
       throw new Error('Collections modifiées pendant la lecture');
     }
+    if (variablesRelues.length !== idsVariables.size || variablesRelues.some((objet) => !idsVariables.has(objet.id))) {
+      throw new Error('Variables modifiées pendant la lecture');
+    }
     // Plus d'attente après la relecture : l'inventaire et les objets décrivent le même état.
     const collections = new Map(collectionsRelues.map((objet) => [objet.id, objet]));
-    const variables = new Map(lesVariables.map((objet) => [objet.id, objet]));
+    const variables = new Map(variablesRelues.map((objet) => [objet.id, objet]));
     return {
-      inventaire: inventaireDeLectures(collectionsRelues, lesVariables, lecteurDeVariablesFigma(api, lesVariables)),
+      inventaire: inventaireDeLectures(collectionsRelues, variablesRelues, lecteurDeVariablesFigma(api, variablesRelues)),
       collection: (id) => collections.get(id) ?? null,
       variable: (id) => variables.get(id) ?? null,
       commitUndo: () => api.commitUndo(),

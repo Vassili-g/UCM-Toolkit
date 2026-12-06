@@ -175,6 +175,7 @@ async function creerLesVariablesDeLaPreparation(preparation: PreparationRangee, 
   } catch {
     return refus('lecture');
   }
+  if (lireLArchitectureDuFichier(api.root.getSharedPluginData(ESPACE_ARCHITECT, CLE_ARCHITECTURE_DU_FICHIER)) !== 'ucm') return refus('hors-ucm');
   const roleDe = new Map(collections.map((collection) => [collection.id, collectionUcmReconnue(collection.name)] as const));
   if (!collections.some((collection) => roleDe.get(collection.id) === COUCHE_DES_COULEURS)) return refus('sans-cibles');
   const candidates = collections.filter((collection) => roleDe.get(collection.id) === COUCHE_DES_COMPOSANTS);

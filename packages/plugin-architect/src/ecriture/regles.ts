@@ -34,7 +34,7 @@ import { extractRules, orphelinsDeLaPage, porteLeNom, rulesContainerOwner } from
 import type { ReleveDeSource } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import type { Annonce } from 'ucm-plugin-socle/src/composant/annonce';
 import { analyserLeComposant } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
-import { ajouterLesRegles, CreationInterrompue, creerLesRegles, creerLesReglesEnUnGeste, nommerLeConteneur } from 'ucm-plugin-socle/src/composant/template/ecriture';
+import { ajouterLesRegles, CreationInterrompue, creerLesRegles, creerLesReglesEnUnGeste, nommerLeConteneur, ObjetChange } from 'ucm-plugin-socle/src/composant/template/ecriture';
 import type { CibleDeCreation } from 'ucm-plugin-socle/src/composant/template/ecriture';
 import { nombreDeRegles, piecesAPoser, reglesManquantes } from 'ucm-plugin-socle/src/composant/template/modele';
 import type { ModeleDeRegles, PieceAPoser, SectionDeModele } from 'ucm-plugin-socle/src/composant/template/modele';
@@ -252,6 +252,7 @@ export async function ecrireLesRegles(
     } catch (erreur) {
       if (erreur instanceof Error && erreur.message === 'objet-change') refusFinal = 'objet-change';
       const interruption = erreur instanceof CreationInterrompue ? erreur : null;
+      if (interruption?.cause instanceof ObjetChange) refusFinal = 'objet-change';
       if (ecritureLancee && (!interruption || interruption.instancesRestantes > 0)) {
         sautees.push({ id: correction.id, motif: 'conteneur-reste', ...(interruption ? { instancesRestantes: interruption.instancesRestantes } : {}) });
         peutAvoirEcrit = true;
@@ -310,7 +311,8 @@ async function ajouterAuComposant(
     for (const { id } of aSauter) sautees.push({ id, motif: 'objet-change' });
     for (const { id } of aPoser) ecrites.push(id);
     return false;
-  } catch {
+  } catch (erreur) {
+    if (erreur instanceof ObjetChange) refusFinal = 'objet-change';
     sauteTout(refusFinal ?? 'erreur');
     return ecritureLancee && !refusFinal;
   }

@@ -3,6 +3,26 @@ import { CALQUES_DU_KIT_DE_REGLES } from '@ucm-kit/core/referentiel';
 
 export { CALQUES_DU_KIT_DE_REGLES };
 
+/** Place le composant inventé et son bloc sur la même page. */
+export function pageDesRegles() {
+  const a = atelierDesRegles();
+  const page = a.node('PAGE', 'Documentation');
+  const composant = a.node('COMPONENT_SET', 'Banniere', [], { absoluteBoundingBox: null });
+  page.appendChild(composant);
+  page.appendChild(a.conteneur);
+  return { ...a, page, composant };
+}
+
+/** Pose une règle Size et rend les objets que les attentes peuvent modifier. */
+export function poserUneSection(a: ReturnType<typeof atelierDesRegles>) {
+  const section = a.section.createInstance();
+  const regle = a.regle.createInstance();
+  section.findOne((n: any) => n.type === 'SLOT').appendChild(regle);
+  a.conteneur.findOne((n: any) => n.type === 'SLOT').appendChild(section);
+  const description = regle.findOne((n: any) => n.name === CALQUES_DU_KIT_DE_REGLES.contenu);
+  return { section, regle, description };
+}
+
 export function atelierDesRegles() {
 
   const registre = new Map<string, any>();
