@@ -191,6 +191,7 @@ let destinationCourante: string | null = null;
 let gestionDesTokens: boolean | null = null;
 /** Le numéro de la dernière analyse ou publication demandée. */
 let operationLancee = 0;
+let composantId: string | undefined;
 
 /**
  * Un résultat s'affiche s'il vient de la dernière opération et de la
@@ -229,15 +230,14 @@ function demanderAnalyse(
   occuper(true);
   carte.ecrireNote('loading', 'Traitement en cours…');
   operationLancee += 1;
-  versSandbox({ type, operation: operationLancee });
+  versSandbox({ type, operation: operationLancee, ...(type === 'analyser-composant' ? { composantId } : {}) });
 }
 
 /**
  * La création des règles, seule demande qui écrive dans le document.
  *
  * `reinitialiser()` efface ici le résultat de l'analyse précédente, qui portait
- * sur un composant sans ses règles, et rend « Analyser le composant » de
- * nouveau disponible. Il ne s'appelle jamais au succès : il effacerait la note
+ * sur un composant sans ses règles. Il ne s'appelle jamais au succès : il effacerait la note
  * qui dit combien de règles ont été posées.
  */
 function demanderCreation() {
@@ -258,7 +258,7 @@ function demanderPublication(carte: CarteCommandeUi) {
   operationEnCours = 'publication';
   occuper(true);
   operationLancee += 1;
-  versSandbox({ type: 'publier', genre: carte === composant ? 'component' : 'tokens', operation: operationLancee });
+  versSandbox({ type: 'publier', genre: carte === composant ? 'component' : 'tokens', operation: operationLancee, ...(carte === composant ? { composantId } : {}) });
 }
 
 travail.append(vueTokens, vueComposant);
@@ -305,6 +305,7 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
   }
 
   if (message.type === 'cible') {
+    composantId = message.selectionId;
     nomDuComposant = message.cible?.nom ?? null;
     composant.afficher(message);
   }
@@ -356,7 +357,18 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
   }
 
   if (message.type === 'status') {
+    if (message.state === 'loading' && message.composantId !== undefined) {
+      composantId = message.composantId;
+      operationLancee = message.operation ?? operationLancee;
+      active = composant;
+      composant.reinitialiser();
+      oublier('composant');
+      operationEnCours = 'analyse';
+    }
     const actuel = resultatActuel(message);
+    if (actuel && message.state !== 'loading' && active === composant && (operationEnCours === 'analyse' || operationEnCours === 'creation')) {
+      composant.marquerAnalysee();
+    }
     if (actuel && message.state === 'success' && operationEnCours === 'publication') {
       const mode = modeDeLaCarte(active);
       suivi[mode].resultat = { texte: message.text, url: suivi[mode].demande };

@@ -4,13 +4,15 @@
  * Rôle : afficher l'UI, écouter ses demandes d'export, lancer le bon
  * handler et lui renvoyer le fichier produit ou l'erreur.
  */
-import { IndexModifie, oublierLaPage } from 'ucm-plugin-socle/src/composant/contract/composedComponents';
+import { componentOwner, IndexModifie, oublierLaPage } from 'ucm-plugin-socle/src/composant/contract/composedComponents';
 import { MARQUEUR_A_COMPLETER } from '@ucm-kit/core/referentiel';
 import { extractRules, hasUsableRules } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import { pointsDesImbriques } from 'ucm-plugin-socle/src/composant/contract/imbriques';
 import type { PointACorriger } from 'ucm-plugin-socle/src/composant/contract/localisation';
 import type { ExtractedRules, ReleveDeSource } from 'ucm-plugin-socle/src/composant/contract/extractRules';
-import { ETAPES_DE_L_ANALYSE, analyserLeComposant, exporterLeContratSelectionne, getSelectedComponent } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
+import { ETAPES_DE_L_ANALYSE, analyserLeComposant, getSelectedComponent } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
+import type { ResultatDAnalyse } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
+import { refusDePieceSeule } from 'ucm-plugin-socle/src/composant/contract/refusDePublication';
 import {
   abandonnerLaMesure, avancementCourant, compter, etape, fermerLaMesure, ouvrirLaMesure,
   retenirLeMaximum,
@@ -426,62 +428,91 @@ function offreSelonLeDocument(offre: Offre | null): Offre | null {
  * Les règles enrichissent la documentation ; elles ne conditionnent pas la capture.
  */
 async function reportSelectionState(): Promise<void> {
-  const token = (selectionToken += 1);
+  if (mode !== 'composant') return;
+  const sujet = sujetDeSelection();
+  if (sujet && sujet.id !== sujetAffiche?.composant.id) programmerAnalyse(sujet);
+  if (sujetAffiche) {
+    await afficherLeSujet(sujetAffiche.composant);
+    return;
+  }
+  if (sujet) return;
+  const etat = etatDeCible(await lireLaSelection(figma.currentPage.selection));
+  versUi({ type: 'cible', ...etat, detail: detailDeCible(etat.cible), offre: null, avertissement: null });
+}
+
+function sujetDeSelection(): ComponentNode | ComponentSetNode | null {
   const selection = figma.currentPage.selection;
-  const lue = await lireLaSelection(selection);
+  if (selection.length !== 1) return null;
+  const [node] = selection;
+  if (node.type === 'COMPONENT_SET') return node;
+  return node.type === 'COMPONENT' ? componentOwner(node) : null;
+}
+
+async function afficherLeSujet(component: ComponentNode | ComponentSetNode): Promise<void> {
+  const token = (selectionToken += 1);
+  const lue = await lireLaSelection([component]);
   if (token !== selectionToken) return;
   const etat = etatDeCible(lue);
-
-  const selectionId = selection.map((node) => node.id).join(',');
+  const selectionId = component.id;
   versUi({
     type: 'cible', ...etat, selectionId, detail: detailDeCible(etat.cible),
     offre: null, avertissement: null,
   });
   if (!etat.cible) return;
 
-  const component = selection[0] as ComponentNode | ComponentSetNode;
-  const rules = await extractRules(component);
+  const rules = await extractRules(component, sujetAffiche?.page ?? figma.currentPage);
 
   // La sélection a pu changer pendant la lecture asynchrone : on abandonne alors.
   if (token !== selectionToken) return;
-  // Un variant se documente avec son component set, jamais séparément : lui
-  // offrir ses propres règles poserait un second conteneur pour le même
-  // composant. Un parent absent n'est pas une faute : le sandbox rend `null`
-  // pour un node détaché.
-  const estUnVariant = component.parent?.type === 'COMPONENT_SET';
-  const offre = estUnVariant ? null : offreSelonLeDocument(offreDeCreation(rules.releve));
+  const offre = offreSelonLeDocument(offreDeCreation(rules.releve));
   const exploitables = hasUsableRules(rules);
   const avertissement = exploitables ? null : avertissementDesRegles(rules, component.name);
   if (!exploitables || offre !== null) {
     versUi({ type: 'cible', ...etat, selectionId, detail: detailDeCible(etat.cible), offre, avertissement });
   }
-  if (estUnVariant || !rules.releve.conteneurDuComposant) return;
-
-  // L'hôte documenté : seule une analyse sait si un composant interne manque de son instance. Elle part après l'état de la
-  // sélection, qui ne l'attend pas ; un second message ajoute l'offre.
-  const analyse = await analyserLeComposant(() => {}, { composant: component, page: figma.currentPage, publier: false });
-  if (token !== selectionToken) return;
-  if (analyse.etat === 'annulee' || piecesAPoser(analyse.interne).length === 0) return;
+  if (!rules.releve.conteneurDuComposant || !analyseDuSujet || piecesAPoser(analyseDuSujet).length === 0) return;
   versUi({ type: 'cible', ...etat, selectionId, detail: detailDeCible(etat.cible), offre: 'creer-internes', avertissement });
 }
 
 /** Immobilité exigée avant d'analyser une sélection. */
 const SELECTION_DEBOUNCE_MS = 200;
 let selectionTimer: number | null = null;
+let sujetAffiche: { composant: ComponentNode | ComponentSetNode; page: PageNode } | null = null;
+let analyseDuSujet: Extract<ResultatDAnalyse, { etat: 'complete' }>['interne'] | null = null;
+let selectionEnAttente: { composant: ComponentNode | ComponentSetNode; page: PageNode; prete: boolean } | null = null;
+let derniereOperation = 0;
 
-figma.on('selectionchange', () => {
-  const identite = figma.currentPage.selection.map((node) => node.id).join(',');
-  if (identite !== selectionCourante) {
-    selectionCourante = identite;
-    selectionToken += 1;
-    analysesGardees.delete('component');
-    if (operationEnCours === 'component' && !publicationEnCours) annulation ??= 'demandee';
-  }
+function programmerAnalyse(composant: ComponentNode | ComponentSetNode): void {
+  if (selectionEnAttente?.composant.id === composant.id) return;
   if (selectionTimer !== null) clearTimeout(selectionTimer);
+  selectionEnAttente = { composant, page: figma.currentPage, prete: false };
+  if (!publicationEnCours) {
+    analysesGardees.delete('component');
+    if (operationEnCours === 'component') annulation ??= 'demandee';
+  }
   selectionTimer = setTimeout(() => {
     selectionTimer = null;
-    void reportSelectionState().catch(signalerEchec);
+    if (selectionEnAttente) selectionEnAttente.prete = true;
+    void analyserLaSelectionEnAttente().catch(signalerEchec);
   }, SELECTION_DEBOUNCE_MS);
+}
+
+async function analyserLaSelectionEnAttente(): Promise<void> {
+  if (mode !== 'composant' || operationEnCours !== null || !selectionEnAttente?.prete) return;
+  const sujet = selectionEnAttente;
+  selectionEnAttente = null;
+  await analyserComposant(sujet, ++derniereOperation);
+}
+
+figma.on('selectionchange', () => {
+  if (mode !== 'composant') return;
+  const sujet = sujetDeSelection();
+  if (!sujet) return;
+  if (sujet.id === sujetAffiche?.composant.id) {
+    selectionEnAttente = null;
+    return;
+  }
+  programmerAnalyse(sujet);
 });
 
 /**
@@ -498,10 +529,10 @@ type AnalyseGardee = {
   avertissements: number;
   /** La clé lue au pré-vol : une publication vers une autre destination est refusée. */
   destination: string;
+  composantId?: string;
 };
 
 const analysesGardees = new Map<ArtifactKind, AnalyseGardee>();
-let selectionCourante = figma.currentPage.selection.map((node) => node.id).join(',');
 let operationEnCours: ArtifactKind | 'regles' | null = null;
 let publicationEnCours = false;
 let mode = modeDOuverture(figma.currentPage.selection);
@@ -510,11 +541,13 @@ versUi({ type: 'mode', mode });
 function changerMode(nouveauMode: Mode): void {
   if (nouveauMode !== mode) {
     mode = nouveauMode;
+    selectionEnAttente = null;
     if ((operationEnCours === 'component' || operationEnCours === 'tokens') && !publicationEnCours) {
       annulation ??= 'demandee';
     }
   }
   versUi({ type: 'mode', mode });
+  if (mode === 'composant') void reportSelectionState().catch(signalerEchec);
 }
 
 /** La destination de l'analyse en cours, `null` hors analyse. */
@@ -751,6 +784,29 @@ function postVerdict(
  * l'interface écarte ceux d'une destination qu'elle n'affiche plus. Relue après
  * l'extraction, une destination différente annule l'analyse.
  */
+async function analyserComposant(
+  sujet: { composant: ComponentNode | ComponentSetNode; page: PageNode },
+  operation: number,
+): Promise<void> {
+  if (operationEnCours === null) {
+    sujetAffiche = sujet;
+    analyseDuSujet = null;
+    selectionEnAttente = null;
+  }
+  await analyser('Analyse du composant…', 'Contrat généré', 'component', operation, async (annoncer, options) => {
+    await afficherLeSujet(sujet.composant);
+    verifierAnnulation();
+    const refus = refusDePieceSeule(sujet.composant.name);
+    if (refus) throw new Error(refus);
+    const analyse = await analyserLeComposant(annoncer, { ...options, ...sujet });
+    verifierAnnulation();
+    if (analyse.etat === 'annulee') throw new ExportAnnule();
+    analyseDuSujet = analyse.interne;
+    await afficherLeSujet(sujet.composant);
+    return analyse.export;
+  }, sujet.composant.id);
+}
+
 async function analyser(
   loadingText: string,
   succes: string,
@@ -762,6 +818,7 @@ async function analyser(
     warningCount: number;
     warnings?: string[];
   }>,
+  composantId?: string,
 ): Promise<void> {
   if (operationEnCours !== null) {
     postStatus('error', OPERATION_DEJA_EN_COURS, { operation });
@@ -789,7 +846,7 @@ async function analyser(
       postStatus('error', TOKENS_DESACTIVES, provenance);
       return;
     }
-    postStatus('loading', loadingText, provenance);
+    versUi({ type: 'status', state: 'loading', text: loadingText, ...provenance, ...(composantId ? { composantId } : {}) });
     const result = await handler((texte) => {
       verifierAnnulation();
       versUi({ type: 'phase', texte, ...provenance });
@@ -830,6 +887,7 @@ async function analyser(
       // moteur les écrit dans la même liste.
       avertissements: result.warningCount,
       destination: provenance.destination,
+      ...(composantId ? { composantId } : {}),
     };
     analyseProduite = analyse;
 
@@ -916,6 +974,7 @@ async function analyser(
     } else {
       abandonnerLaMesure();
     }
+    void analyserLaSelectionEnAttente().catch(signalerEchec);
   }
 }
 
@@ -948,13 +1007,13 @@ async function annoncerLAnnulation(provenance: Provenance): Promise<void> {
  * La publication garde la destination qu'elle a lue à son départ. Ses
  * résultats la portent : après une bascule, l'interface les écarte et se libère.
  */
-async function publier(genre: ArtifactKind, operation: number): Promise<void> {
+async function publier(genre: ArtifactKind, operation: number, composantId?: string): Promise<void> {
   if (operationEnCours !== null) {
     postStatus('error', OPERATION_DEJA_EN_COURS, { operation });
     return;
   }
   const analyse = analysesGardees.get(genre);
-  if (!analyse) {
+  if (!analyse || (genre === 'component' && composantId !== undefined && analyse.composantId !== composantId)) {
     postStatus('error', 'Aucune analyse disponible. Relancez l’analyse avant de publier.', { operation });
     return;
   }
@@ -1061,6 +1120,7 @@ async function publier(genre: ArtifactKind, operation: number): Promise<void> {
   } finally {
     operationEnCours = null;
     publicationEnCours = false;
+    void analyserLaSelectionEnAttente().catch(signalerEchec);
   }
 }
 
@@ -1095,9 +1155,8 @@ async function publier(genre: ArtifactKind, operation: number): Promise<void> {
 function clesDeclareesPar(
   composant: ComponentNode | ComponentSetNode,
 ): ReadonlySet<string> | null {
-  const porteur = composant.type === 'COMPONENT' && composant.parent?.type === 'COMPONENT_SET'
-    ? composant.parent
-    : composant;
+  const porteur = composant.type === 'COMPONENT' ? componentOwner(composant) : composant;
+  if (!porteur) return null;
   try {
     const { props } = extractContractPropertyModel(porteur.componentPropertyDefinitions, []);
     return new Set(Object.keys(props));
@@ -1118,6 +1177,7 @@ async function creerRegles(operation: number): Promise<void> {
     postStatus('loading', 'Création des règles d’usage…', provenance);
     const composant = getSelectedComponent();
     const page = figma.currentPage;
+    sujetAffiche ??= { composant: composant.type === 'COMPONENT' ? componentOwner(composant) ?? composant : composant, page };
     annoncer('Lecture de la page…');
     const releve = await avecLaSourceDuDocument((await extractRules(composant, page)).releve);
     const { sources, refus } = await resoudreLesSources(releve);
@@ -1159,6 +1219,7 @@ async function creerRegles(operation: number): Promise<void> {
     // Le contrat suivant ne dira plus la même chose : garder l'analyse d'avant
     // ferait publier un contrat sans les règles qu'on vient de poser.
     analysesGardees.delete('component');
+    analyseDuSujet = null;
     if (figma.currentPage !== page) await figma.setCurrentPageAsync(page);
     page.selection = [composant];
     // Le cadrage ne montre que des nodes de la page courante : les blocs des
@@ -1243,6 +1304,7 @@ function pageDe(node: BaseNode): PageNode | null {
 }
 
 async function traiterMessage(message: UiRequest): Promise<void> {
+  if ('operation' in message) derniereOperation = Math.max(derniereOperation, message.operation);
   if (message.type === 'mode') {
     if (message.mode === 'tokens' || message.mode === 'composant') changerMode(message.mode);
     return;
@@ -1411,7 +1473,7 @@ async function traiterMessage(message: UiRequest): Promise<void> {
   }
 
   if (message.type === 'publier') {
-    await publier(message.genre, message.operation);
+    await publier(message.genre, message.operation, message.composantId);
     return;
   }
 
@@ -1421,7 +1483,13 @@ async function traiterMessage(message: UiRequest): Promise<void> {
   }
 
   if (message.type === 'analyser-composant') {
-    await analyser('Analyse du composant…', 'Contrat généré', 'component', message.operation, exporterLeContratSelectionne);
+    const sujet = message.composantId
+      ? sujetAffiche?.composant.id === message.composantId ? sujetAffiche : null
+      : sujetAffiche ?? (() => {
+        const composant = sujetDeSelection();
+        return composant ? { composant, page: figma.currentPage } : null;
+      })();
+    if (sujet) await analyserComposant(sujet, message.operation);
     return;
   }
 

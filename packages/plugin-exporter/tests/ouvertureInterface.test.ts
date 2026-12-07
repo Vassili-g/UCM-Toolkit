@@ -12,12 +12,28 @@ const source = ts.transpileModule(readFileSync(join(__dirname, '../src/ui/index.
 
 for (const immediat of [false, true]) {
   test(`le premier rendu attend mode, reçu ${immediat ? 'en réponse immédiate à ui-ready' : 'après ui-ready'}`, () => {
-    const app = { className: '', enfants: [] as unknown[], append(...elements: unknown[]) { this.enfants.push(...elements); } };
+    const app = { className: '', enfants: [] as unknown[], append(...elements: unknown[]) { this.enfants.push(...elements); }, setAttribute() {} };
     const element = () => ({ hidden: false, append() {}, setAttribute() {} });
-    const carte = () => ({ element: element(), estAnalysee: () => false });
+    const notes: string[] = [];
+    const carte = () => {
+      let analysee = false;
+      return {
+        element: element(), estAnalysee: () => analysee,
+        marquerAnalysee() { analysee = true; },
+        reinitialiser() { analysee = false; },
+        afficher() {}, marquerOccupee() {},
+        ecrireNote(_etat: string, texte: string) { notes.push(texte); },
+      };
+    };
+    let actualiser = () => {};
+    let publier = () => {};
+    let actualisationVisible = false;
     const envois: unknown[] = [];
     const modules: Record<string, unknown> = {
-      './components/Barre': { createBarre: () => ({ element: element(), mettreAJour() {} }) },
+      './components/Barre': { createBarre: (options: { onActualiser: () => void }) => {
+        actualiser = options.onActualiser;
+        return { element: element(), mettreAJour(etat: { actualiser: boolean }) { actualisationVisible = etat.actualiser; } };
+      } },
       'ucm-plugin-socle/src/ui/EnTete': {},
       './components/ConfigurationPage': { createConfigurationPage: () => ({ element: element(), afficherVersion() {} }) },
       './components/CarteComposant': { createCarteComposant: carte },
@@ -25,7 +41,10 @@ for (const immediat of [false, true]) {
       '@ucm-kit/core/format': { CONFIGURATION_PAR_DEFAUT: { tokens: 'tokens.json' } },
       'ucm-plugin-socle/src/composant/contract/nomDuContrat': { componentContractFilename: (nom: string) => `${nom}.contract.json` },
       './components/PiedDePublication': {
-        createPiedDePublication: () => ({ element: element(), mettreAJour() {}, bouton: () => null }),
+        createPiedDePublication: (options: { onPublier: () => void }) => {
+          publier = options.onPublier;
+          return { element: element(), mettreAJour() {}, bouton: () => null };
+        },
       },
       './textes': { TEXTES: { enTete: { configuration: 'Configuration' } } },
       'ucm-plugin-socle/src/ui/ResizeGrip': { createResizeGrip: element },
@@ -55,5 +74,19 @@ for (const immediat of [false, true]) {
     assert.equal(app.enfants.length, 5);
     recevoir('composant');
     assert.equal(app.enfants.length, 5);
+    const message = (pluginMessage: unknown) => contexte.onmessage!({ data: { pluginMessage } });
+    message({ type: 'status', state: 'loading', text: 'Analyse du composant…', composantId: 'balise-action', operation: 7 });
+    message({ type: 'cible', selectionId: 'balise-action', cible: { nom: 'BaliseAction' } });
+    assert.equal(actualisationVisible, false);
+    message({ type: 'verdict', texte: 'Contrat prêt', etat: 'success', action: 'Télécharger', operation: 7 });
+    assert.ok(notes.includes('Contrat prêt'));
+    assert.equal(actualisationVisible, true);
+    publier();
+    assert.deepEqual(JSON.parse(JSON.stringify(envois.at(-1))), { type: 'publier', genre: 'component', composantId: 'balise-action', operation: 8 });
+    message({ type: 'status', state: 'success', text: 'Téléchargement terminé', operation: 8 });
+    actualiser();
+    assert.deepEqual(JSON.parse(JSON.stringify(envois.at(-1))), { type: 'analyser-composant', composantId: 'balise-action', operation: 9 });
+    message({ type: 'status', state: 'error', text: 'Lecture interrompue', operation: 9 });
+    assert.equal(actualisationVisible, true);
   });
 }
