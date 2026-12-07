@@ -4,6 +4,7 @@ Ce plan suit la piste P34 de `docs/notes/Recherches/Evolutions globales/pistes.j
 
 ## Règle du plan
 
+- Le sceau sert seulement le mode full UCM. Le signal est la déclaration du fichier lue par `lireLArchitectureDuFichier` du kit (`packages/kit/src/referentiel/produits.ts`) : seule la valeur `ucm` fait poser, montrer ou exiger un sceau. Un fichier `libre` ou sans déclaration ne voit aucun sceau, aucun état « sans sceau » ni aucun renvoi vers Architect, dans Architect comme dans l'Exporter. Chaque lot de code teste ce cas.
 - L'empreinte est celle du contrat publié, sans `meta` ni diagnostics (décision 1). Les deux plugins la calculent par la même fonction du kit, sur le contrat que la même fonction du socle assemble. Aucune règle de projection ne s'écrit dans un plugin.
 - Les tests emploient des composants inventés (`BaliseAction`, `Pastille`, la pièce `.anneau`).
 - Chaque lot de code commence par ses tests rouges, et en donne le nombre avant le code.
@@ -34,14 +35,14 @@ Ce plan suit la piste P34 de `docs/notes/Recherches/Evolutions globales/pistes.j
   - Tests : (1) une analyse sans constat ouvert pose le sceau, dont l'empreinte égale celle du contrat ; (2) un constat `verifier` ouvert retient la pose ; (3) Ignorer le dernier constat ouvert pose le sceau, avec l'ignoré dans `ignores` ; (4) une correction écrite, puis la réanalyse, pose le sceau ; (5) une seconde analyse identique n'écrit rien ; (6) une écriture refusée rend « sceau non posé » ; (7) un fichier `libre` ou sans déclaration ne reçoit aucun sceau ; (8) une pièce interne ne reçoit aucun sceau.
   - Fin : `npm run test:paquet -- architect`, `npm run typecheck`.
 - [ ] 3.3 État du sceau dans l'interface d'Architect. Conversation principale, skill `rediger-diagnostics-ucm`, puis `implementeur`. Dépend de : 3.2.
-  - Objectif : le bilan du composant dit que le composant est validé pour l'export, ou pourquoi le sceau n'est pas posé (constat ouvert, écriture refusée). Un état de galerie par cas.
+  - Objectif : le bilan du composant dit que le composant est validé pour l'export, ou pourquoi le sceau n'est pas posé (constat ouvert, écriture refusée). Dans un fichier `libre` ou sans déclaration, le bilan ne parle pas du sceau. Un état de galerie par cas, dont le fichier `libre`.
   - Fin : `npm run test:paquet -- architect`, `npm run fidelite --workspace ucm-architect-plugin` sans écart nouveau face à `_local/p23/fidelite-base-67328f94.log`.
 
 ## Étape 4. Exporter
 
 - [ ] 4.1 Refus d'un composant sans sceau valide. Agent : `implementeur-exigeant`. Dépend de : 2.1, 3.1, et la case 4.3 de P23.
   - Objectif : l'Exporter lit la déclaration par le lecteur du kit (`ESPACE_ARCHITECT`, `CLE_ARCHITECTURE_DU_FICHIER`). En `ucm`, il exige un sceau valide ; sans déclaration ou en `libre`, il n'exige rien (décision 7) ; une déclaration illisible ou future refuse, avec son explication. À l'analyse, il calcule l'empreinte du contrat qu'il assemble et rend le verdict du sceau. Au lancement de Publier et du téléchargement local (décision 9), il relit le sceau, recalcule l'empreinte sur la même acquisition que le contrat publié, et refuse si le verdict n'est pas `valide`. Le refus est un état distinct des avertissements de `verdictDePrevol` (`packages/plugin-exporter/src/prevol.ts`). L'Exporter n'écrit rien dans le document. Le texte du refus est provisoire jusqu'à la case 7.1 de P23.
-  - Tests, dans `packages/plugin-exporter/tests/code.test.ts`, du message `publier` au contenu passé à `Forge.publier` ou au message `download` : (1) un composant scellé publie ; (2) une retouche qui change le contrat après la pose refuse Publier et le téléchargement ; (3) une retouche sans effet sur le contrat publie ; (4) un ignoré retiré après la pose refuse ; (5) un fichier sans déclaration publie sans sceau ; (6) une déclaration future refuse ; (7) une retouche entre l'analyse et Publier refuse ; (8) l'Exporter n'appelle jamais `setSharedPluginData`.
+  - Tests, dans `packages/plugin-exporter/tests/code.test.ts`, du message `publier` au contenu passé à `Forge.publier` ou au message `download` : (1) un composant scellé publie ; (2) une retouche qui change le contrat après la pose refuse Publier et le téléchargement ; (3) une retouche sans effet sur le contrat publie ; (4) un ignoré retiré après la pose refuse ; (5) un fichier sans déclaration, puis un fichier `libre`, publient sans sceau, sans calcul d'empreinte et sans état « sans sceau » envoyé à l'interface ; (6) une déclaration future refuse ; (7) une retouche entre l'analyse et Publier refuse ; (8) l'Exporter n'appelle jamais `setSharedPluginData`.
   - Fin : `npm run test:paquet -- exporter`, `npm run typecheck`.
 
 ## Étape 5. Documents, publication et recette
