@@ -69,6 +69,18 @@ export type TokensExport = {
   parties: ReadonlyMap<string, PointACorriger>;
 };
 
+export type LectureDesVariables = {
+  collections: VariableCollection[];
+  variables: Variable[];
+  liaisonsDesTextStyles: LiaisonsDeTextStyles;
+  stylesDeTexteIllisibles: boolean;
+  document: Pick<DocumentNode, 'documentColorProfile' | 'name'>;
+  variablesDistantes: Variable[];
+  collectionsDistantes: VariableCollection[];
+  variablesIllisibles: ReadonlySet<string>;
+  collectionsDistantesIllisibles: ReadonlySet<string>;
+};
+
 /** Erreur « métier » : son message est affiché tel quel à l'utilisateur. */
 export class TokensExportError extends Error {
   constructor(message: string) {
@@ -1099,23 +1111,9 @@ const CHAMPS_DE_CHAINE = new Set(['fontStyle', 'fontWeight']);
  * sont pas dans cet export : son absence ici ne prouve donc rien contre une
  * variable locale, et laisse seulement la famille sans preuve.
  */
-async function liaisonsDesTextStyles(warnings: string[]): Promise<LiaisonsDeTextStyles> {
+function liaisonsDesTextStyles(styles: TextStyle[]): LiaisonsDeTextStyles {
   const parFontFamily = new Set<string>();
   const parAutreChampDeChaine = new Set<string>();
-
-  let styles: TextStyle[];
-  try {
-    styles = await figma.getLocalTextStylesAsync();
-  } catch {
-    pousserSansNode(warnings, `Fichier « ${figma.root.name} »`, {
-      famille: 'fichier',
-      manque: 'ses styles de texte n’ont pas pu être lus.',
-      impact: 'Les variables de police risquent de ne pas être reconnues comme des familles typographiques.',
-      action: 'Relancez l’analyse ; si l’erreur persiste, signalez-la au mainteneur du '
-        + 'plugin.',
-    });
-    return { parFontFamily, parAutreChampDeChaine };
-  }
 
   for (const style of styles) {
     for (const [champ, liaison] of Object.entries(style.boundVariables ?? {})) {
@@ -1126,6 +1124,82 @@ async function liaisonsDesTextStyles(warnings: string[]): Promise<LiaisonsDeText
     }
   }
   return { parFontFamily, parAutreChampDeChaine };
+}
+
+export async function lireLesVariables(): Promise<LectureDesVariables> {
+  const collections = await figma.variables.getLocalVariableCollectionsAsync();
+  const variables = await figma.variables.getLocalVariablesAsync();
+  const document = { name: figma.root.name, documentColorProfile: figma.root.documentColorProfile };
+  let styles: TextStyle[] = [];
+  let stylesDeTexteIllisibles = false;
+  try {
+    styles = await figma.getLocalTextStylesAsync();
+  } catch {
+    stylesDeTexteIllisibles = true;
+  }
+
+  const variablesDistantes: Variable[] = [];
+  const collectionsDistantes: VariableCollection[] = [];
+  const variablesIllisibles = new Set<string>();
+  const collectionsDistantesIllisibles = new Set<string>();
+  const variablesConnues = new Set(variables.map((variable) => variable.id));
+  const collectionsConnues = new Set(collections.map((collection) => collection.id));
+  const cibles = new Set<string>();
+  const releverLesValeurs = (valeurs: Record<string, VariableValue>) => {
+    for (const valeur of Object.values(valeurs)) {
+      for (const alias of aliasCites(valeur)) cibles.add(alias.id);
+    }
+  };
+  const releverLesSurcharges = (collection: VariableCollection) => {
+    if (!estUneExtension(collection)) return;
+    for (const valeurs of Object.values(commeExtension(collection).variableOverrides)) {
+      releverLesValeurs(valeurs);
+    }
+  };
+  for (const variable of variables) releverLesValeurs(variable.valuesByMode);
+  for (const collection of collections) releverLesSurcharges(collection);
+
+  // Le Set reçoit aussi les cibles des variables distantes en cours de lecture.
+  // Chaque identifiant n'est demandé qu'une fois, même dans une chaîne cyclique.
+  for (const id of cibles) {
+    if (variablesConnues.has(id)) continue;
+    let variable: Variable | null = null;
+    try {
+      variable = await figma.variables.getVariableByIdAsync(id);
+    } catch {
+      // Une cible illisible garde son identifiant pour le jugement du choix exporté.
+    }
+    if (!variable) {
+      variablesIllisibles.add(id);
+      continue;
+    }
+    variablesConnues.add(variable.id);
+    variablesDistantes.push(variable);
+    releverLesValeurs(variable.valuesByMode);
+
+    const collectionId = variable.variableCollectionId;
+    if (collectionsConnues.has(collectionId) || collectionsDistantesIllisibles.has(collectionId)) continue;
+    let collection: VariableCollection | null = null;
+    try {
+      collection = await figma.variables.getVariableCollectionByIdAsync(collectionId);
+    } catch {
+      // Le futur refus reste borné aux valeurs exportées qui atteignent cette collection.
+    }
+    if (!collection) {
+      collectionsDistantesIllisibles.add(collectionId);
+      continue;
+    }
+    collectionsConnues.add(collection.id);
+    collectionsDistantes.push(collection);
+    releverLesSurcharges(collection);
+  }
+
+  return {
+    collections, variables, document,
+    liaisonsDesTextStyles: liaisonsDesTextStyles(styles),
+    stylesDeTexteIllisibles,
+    variablesDistantes, collectionsDistantes, variablesIllisibles, collectionsDistantesIllisibles,
+  };
 }
 
 /**
@@ -1344,9 +1418,14 @@ function constatsDesFamilles(
 /** Exporte toutes les variables locales en DTCG sans aplatir leurs alias. */
 export async function handleExportTokens(annoncer: Annonce = () => {}): Promise<TokensExport> {
   annoncer('Lecture des variables du fichier…');
-  const collections = await figma.variables.getLocalVariableCollectionsAsync();
-  const variables = await figma.variables.getLocalVariablesAsync();
+  const lecture = await lireLesVariables();
   annoncer('Écriture du fichier de tokens…');
+  return construireLesTokens(lecture);
+}
+
+export function construireLesTokens(lecture: LectureDesVariables, _choix?: undefined): TokensExport {
+  // Les lectures distantes restent hors des index jusqu'à l'export filtré.
+  const { collections, variables, document } = lecture;
 
   if (variables.length === 0) {
     throw new TokensExportError('Ce fichier ne contient aucune variable locale. Ouvrez le fichier qui contient vos variables, puis relancez l’analyse.');
@@ -1369,7 +1448,7 @@ export async function handleExportTokens(annoncer: Annonce = () => {}): Promise<
   ]) {
     warnings.push(noterLesParties(warnings, point));
   }
-  avertissementDeProfil(figma.root, warnings);
+  avertissementDeProfil(document, warnings);
 
   // Les easings sans courbe sortent de l'index avant les deux décisions de
   // type et avant l'arbre : un alias qui vise l'une d'elles trouve alors une
@@ -1381,10 +1460,19 @@ export async function handleExportTokens(annoncer: Annonce = () => {}): Promise<
   );
 
   const graisses = graissesNumeriques({ collectionById, variableById, pathById });
+  if (lecture.stylesDeTexteIllisibles) {
+    pousserSansNode(warnings, `Fichier « ${document.name} »`, {
+      famille: 'fichier',
+      manque: 'ses styles de texte n’ont pas pu être lus.',
+      impact: 'Les variables de police risquent de ne pas être reconnues comme des familles typographiques.',
+      action: 'Relancez l’analyse ; si l’erreur persiste, signalez-la au mainteneur du '
+        + 'plugin.',
+    });
+  }
   const familles = famillesDeTokens(
     { collectionById, variableById, pathById },
     graisses,
-    await liaisonsDesTextStyles(warnings),
+    lecture.liaisonsDesTextStyles,
   );
   constatsDesFamilles(familles, variableById, warnings);
 
@@ -1392,7 +1480,7 @@ export async function handleExportTokens(annoncer: Annonce = () => {}): Promise<
     collectionById,
     variableById,
     pathById,
-    espace: espaceDuProfil(figma.root.documentColorProfile),
+    espace: espaceDuProfil(document.documentColorProfile),
     graisses,
     familles: familles.familles,
     axes,
@@ -1432,14 +1520,14 @@ export async function handleExportTokens(annoncer: Annonce = () => {}): Promise<
   if (feuillesAModes.length > 0) {
     racine[EXTENSION_AXES_TOKENS] = declarationDesAxes(collections, axes, feuillesAModes);
   }
-  const document = new Map<string, unknown>([
+  const fichier = new Map<string, unknown>([
     ['$extensions', racine],
     ...Object.entries(tree),
   ]);
 
   return {
     filename: 'tokens.json',
-    content: serializeJson(document),
+    content: serializeJson(fichier),
     warningCount: warnings.length,
     warnings,
     parties: partiesDe(warnings),
