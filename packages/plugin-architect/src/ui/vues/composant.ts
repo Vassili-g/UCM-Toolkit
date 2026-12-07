@@ -35,6 +35,7 @@ import {
   type Nature,
   type SectionDeComposant,
 } from '../../composant';
+import { creerEtatVide } from 'ucm-plugin-socle/src/ui/EtatVide';
 import { creerChevron } from 'ucm-plugin-socle/src/ui/Chevron';
 import { creerChemin } from 'ucm-plugin-socle/src/ui/Chemin';
 import { creerSigne, creerSvgDuSigne } from 'ucm-plugin-socle/src/ui/Signe';
@@ -271,17 +272,7 @@ export function creerVueComposant(app: Application): VueComposant {
 
   // Les éléments de la vue.
 
-  function vide(texte: string, avecPictogramme: boolean): HTMLElement {
-    const bloc = document.createElement('div');
-    bloc.className = 'vc-vide';
-    const centre = document.createElement('div');
-    if (avecPictogramme) centre.append(creerSvgDuSigne('vide', 44, { epaisseur: 0.5 }));
-    const phrase = document.createElement('p');
-    phrase.textContent = texte;
-    centre.append(phrase);
-    bloc.append(centre);
-    return bloc;
-  }
+  const vide = creerEtatVide;
 
   function filDAriane(lecture: LectureDeComposant, portee: string): HTMLElement | null {
     const racine = racineDe(lecture);

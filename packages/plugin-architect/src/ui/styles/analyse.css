@@ -3,12 +3,6 @@
  * sont celles de `composant.css` et du socle ; le sommaire, la bande, le signe, le chevron et l'icône d'un type viennent du socle.
  */
 
-.progression-analyse {
-  width: 100%;
-  height: 4px;
-  accent-color: var(--texte-second);
-}
-
 /* Les Bloquants, en tête de « Tout », hors des sections. */
 .en-tete-bloquants {
   display: grid;
