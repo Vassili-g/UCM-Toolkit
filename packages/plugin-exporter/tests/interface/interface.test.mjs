@@ -241,18 +241,18 @@ test('un point bloquant émis en dernier se lit en premier', async () => {
       operation: 1,
     });
     assert.deepEqual(
-      await page.locator('.compte-rendu .carte').evaluateAll(
+      await page.locator('.compte-rendu .exporter-carte-point').evaluateAll(
         (cartes) => cartes.map((carte) => carte.className),
       ),
-      ['carte carte-danger', 'carte carte-avertissement', 'carte carte-avertissement'],
+      ['exporter-carte-point carte-danger', 'exporter-carte-point carte-avertissement', 'exporter-carte-point carte-avertissement'],
     );
     // Le bloquant reste hors de toute section, et seul il porte une pastille.
     assert.equal(await page.locator('.section .carte-danger').count(), 0);
-    assert.deepEqual(await page.locator('.compte-rendu .pastille').allTextContents(), ['Bloquant']);
+    assert.deepEqual(await page.locator('.compte-rendu .exporter-pastille-point').allTextContents(), ['Bloquant']);
     // L'ordre d'arrivée survit entre eux : deux bloquants se suivent comme le
     // moteur les a écrits, et les avertissements gardent le leur.
     assert.match(
-      await page.locator('.compte-rendu .carte').nth(1).innerText(),
+      await page.locator('.compte-rendu .exporter-carte-point').nth(1).innerText(),
       /« Badge »/,
     );
   } finally {
@@ -974,7 +974,7 @@ test('le compte rendu ne porte aucun bouton de sélection global', async () => {
     await toutBascule(page).click();
     // Un bouton par carte, et aucun dans un en-tête, dans la ligne du total ni entre les cartes.
     assert.equal(await page.getByRole('button', { name: /Sélectionner/ }).count(), 7);
-    assert.equal(await page.locator('.carte-composant .carte .carte-lien').count(), 7);
+    assert.equal(await page.locator('.carte-composant .exporter-carte-point .carte-lien').count(), 7);
     assert.equal(await page.locator('.carte-composant .section-tete, .carte-composant .barre-du-total').getByRole('button', { name: /Sélectionner/ }).count(), 0);
     assert.equal(await page.locator('.carte-composant .section-corps > button, .carte-composant .sections > button').count(), 0);
   } finally {

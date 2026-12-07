@@ -4,6 +4,7 @@
  * boutons de configuration et de retour viennent du socle.
  */
 import { createBackButton, createSettingsButton } from 'ucm-plugin-socle/src/ui/EnTete';
+import { TEXTES } from '../textes';
 
 /** Ce qu'une page affiche dans l'en-tête : un titre, et un sous-titre optionnel. */
 export interface PageEnTete {
@@ -54,14 +55,14 @@ export function createHeader(
   connection.type = 'button';
   connection.className = 'connection-status';
   connection.dataset.state = 'disconnected';
-  connection.title = 'Ouvrir la configuration';
+  connection.title = TEXTES.enTete.ouvrirConfiguration;
   connection.setAttribute('aria-live', 'polite');
   connection.addEventListener('click', () => onConnection());
 
   const settingsButton = createSettingsButton(onSettings, {
-    etiquette: 'Configuration',
-    infobulle: 'Ouvrir la configuration',
-    texte: 'Configuration',
+    etiquette: TEXTES.enTete.configuration,
+    infobulle: TEXTES.enTete.ouvrirConfiguration,
+    texte: TEXTES.enTete.configuration,
   });
   const backButton = createBackButton(onBack);
 

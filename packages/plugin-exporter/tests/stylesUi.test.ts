@@ -22,6 +22,8 @@ import test from 'node:test';
 
 import {
   classesSansRegle,
+  classesPosees,
+  classesDuLangage,
   couleursHorsDesRoles,
   feuilleDuSocle,
   reglesMortes,
@@ -36,6 +38,7 @@ const dossierUi = path.join(racine, 'src/ui');
 function sourcesUi(): string {
   const fichiers = [
     path.join(dossierUi, 'index.ts'),
+    path.join(dossierUi, 'textes.ts'),
     ...fs
       .readdirSync(path.join(dossierUi, 'components'))
       .map((nom) => path.join(dossierUi, 'components', nom)),
@@ -80,4 +83,18 @@ test('toute classe stylisée est posée quelque part par l’interface', () => {
 test('la feuille n’écrit aucune couleur en dur hors de ses rôles', () => {
   const couleurs = couleursHorsDesRoles(ENTREES.feuille);
   assert.deepEqual(couleurs, [], `Couleurs en dur hors du bloc de rôles : ${couleurs.join(', ')}`);
+});
+
+test('les classes propres à l’Exporter restent hors du langage partagé', () => {
+  const propres = [path.join(dossierUi, 'index.ts'), ...fs.readdirSync(path.join(dossierUi, 'components'))
+    .map((nom) => path.join(dossierUi, 'components', nom))]
+    .map((fichier) => fs.readFileSync(fichier, 'utf8')).join('\n');
+  const reservees = new Set([
+    ...classesDuLangage(),
+    'bascule', 'bascule-choix', 'carte', 'pastille', 'tete', 'case', 'tete-bouton',
+    'pile', 'droite', 'rang', 'ecartee', 'bande-element', 'tenue', 'sommaire-elements',
+    'puce-element', 'vc-vide', 'jauge',
+  ]);
+  const collisions = [...classesPosees({ ...ENTREES, source: propres })].filter((classe) => reservees.has(classe));
+  assert.deepEqual(collisions, []);
 });

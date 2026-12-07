@@ -231,8 +231,8 @@ export function createCompteRendu(): CompteRenduUi {
     // des avertissements qui, eux, laissent le contrat exact.
     const grave = point.severite === 'danger';
     const carte = document.createElement('div');
-    carte.className = 'carte carte-avertissement';
-    if (grave) carte.className = 'carte carte-danger';
+    carte.className = 'exporter-carte-point carte-avertissement';
+    if (grave) carte.className = 'exporter-carte-point carte-danger';
 
     const titre = document.createElement('p');
     titre.className = 'carte-titre';
@@ -242,7 +242,7 @@ export function createCompteRendu(): CompteRenduUi {
     // porte une pastille, parce que sa sévérité diffère de celle de ses voisines.
     if (grave) {
       const pastille = document.createElement('span');
-      pastille.className = 'pastille pastille-danger';
+      pastille.className = 'exporter-pastille-point pastille-danger';
       pastille.textContent = 'Bloquant';
       carte.append(pastille);
     }
