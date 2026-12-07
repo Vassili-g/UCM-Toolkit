@@ -28,12 +28,6 @@ incomplètes.
   `src/contract/semantics.ts`.
 - Conserver les noms Figma d’origine lorsqu’une valeur est normalisée ou
   renommée.
-- Un élément a une seule source : importer la fonction de son propriétaire au
-  lieu de la recopier. `tests/copiesDeCode.test.ts` refuse une copie de code
-  nouvelle, et sa liste de référence `tests/copiesDeCode.reference.json` ne
-  fait que rétrécir. Une copie gardée volontairement porte sa `raison` dans
-  cette référence. La régénération conserve ce champ pour un bloc inchangé
-  ou sa réduction non ambiguë. Une entrée sans `raison` reste à examiner.
 
 Le code du kit s’écrit en français : noms, commentaires et messages. Le format
 publié (noms des champs du contrat) et le README de la CLI s’écrivent en
@@ -44,6 +38,34 @@ particularité de l’API Figma ou une limite ; ils ne paraphrasent pas le code.
 Chaque fichier décrit brièvement son rôle, et chaque fonction exportée non
 triviale précise son contrat. Les règles de [Rédiger un
 document](#rédiger-un-document) valent pour eux, et le même contrôle les lit.
+
+## Une seule source
+
+Chaque élément du toolkit a un seul propriétaire : fonction, constante, type,
+liste, règle CSS, texte, définition UCM. Cette règle guide chaque choix
+d’architecture.
+
+- Avant d’écrire, chercher par `rg` ce qui existe, dans cet ordre :
+  `packages/kit/src/`, `packages/plugin-socle/src/`, puis le paquet touché.
+  Ce qui existe s’importe.
+- Un équivalent presque juste s’étend chez son propriétaire. Il ne se recopie
+  pas pour être adapté.
+- Une règle lue par deux paquets va chez un propriétaire commun avant que le
+  second l’emploie. Elle va dans le kit si la CLI, l’adaptateur ou le format la
+  lisent, et dans le socle si seuls les plugins la lisent. Une définition UCM
+  va dans `packages/kit/src/referentiel/`.
+- Une expression répétée devient une fonction, même d’une ligne.
+  `tests/copiesDeCode.test.ts` refuse une copie de 6 lignes ou plus. En
+  dessous, la relecture la cherche.
+- Un document, un schéma ou une liste qui découle du code se génère, et un test
+  de fraîcheur le garde.
+- Le rapport d’un agent nomme ce qu’il a réutilisé, et chaque copie qu’il garde
+  avec sa raison.
+
+La liste de référence `tests/copiesDeCode.reference.json` ne fait que
+rétrécir. Une copie gardée volontairement porte sa `raison` dans cette
+référence. La régénération conserve ce champ pour un bloc inchangé ou sa
+réduction non ambiguë. Une entrée sans `raison` reste à examiner.
 
 ## Messages destinés au designer
 
