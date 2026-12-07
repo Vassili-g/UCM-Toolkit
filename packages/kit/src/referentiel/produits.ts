@@ -16,6 +16,7 @@ export const CLES_D_ARCHITECT = {
   niveauDeContraste: 'niveau-de-contraste',
   cleDuFichierDesTokens: 'cle-du-fichier-des-tokens',
   preparations: 'preparations',
+  sceauValidation: 'sceau-validation',
 } as const;
 
 /** L'adresse partagée survit à un changement d'identifiant du plugin Palettes. */
