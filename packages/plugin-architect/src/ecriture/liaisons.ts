@@ -29,7 +29,7 @@
  * L'objet de la variable liée reste disponible pour relire son nom et sa clé après l'import.
  */
 import { champSansEffetDuLayerVivant, type Correction, type DessinVivant } from '@ucm-kit/core/controles';
-import { CLE_ARCHITECTURE_DU_FICHIER, ESPACE_ARCHITECT, lireLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
+import { architectureDuDocument } from '@ucm-kit/core/referentiel';
 import type { Annonce } from 'ucm-plugin-socle/src/composant/annonce';
 import type { ModeleDeRegles } from 'ucm-plugin-socle/src/composant/template/modele';
 
@@ -193,7 +193,7 @@ const identifiantDeLaLiaison = (alias: unknown): string | null => (estUnObjet(al
  * Rend la cible fraîche, avec le tableau de peintures actuel, ou le motif du saut.
  */
 function relireSansAttendre(api: ApiDeLiaisons, layer: LayerEcrivable, correction: Correction, lue: Cible, liee: VariableLiee | null | undefined): Cible | MotifDeLiaisonSaute {
-  if (lireLArchitectureDuFichier(api.root.getSharedPluginData(ESPACE_ARCHITECT, CLE_ARCHITECTURE_DU_FICHIER)) !== 'ucm') return 'non-ucm';
+  if (architectureDuDocument(api.root) !== 'ucm') return 'non-ucm';
   if (layer.removed) return 'objet-change';
   const { axes } = correction.aRelire;
   if (axes && !axesEgaux(axes, valeursDuVariant(layer))) return 'objet-change';
@@ -214,7 +214,7 @@ export async function ecrireLesLiaisons(corrections: readonly Correction[], api:
   const sautees: LiaisonSautee[] = [];
   const aEcrire = corrections.filter((correction) => correction.sorte === 'liaison');
   if (aEcrire.length === 0) return { ecrites, sautees };
-  if (lireLArchitectureDuFichier(api.root.getSharedPluginData(ESPACE_ARCHITECT, CLE_ARCHITECTURE_DU_FICHIER)) !== 'ucm') {
+  if (architectureDuDocument(api.root) !== 'ucm') {
     return { ecrites, sautees: aEcrire.map(({ id }) => ({ id, motif: 'non-ucm' })) };
   }
 
@@ -284,7 +284,7 @@ export async function ecrireLesLiaisonsSansEffet(corrections: readonly Correctio
   const sautees: LiaisonSautee[] = [];
   const aEcrire = corrections.filter((correction) => correction.sorte === 'delier');
   if (aEcrire.length === 0) return { ecrites, sautees };
-  if (lireLArchitectureDuFichier(api.root.getSharedPluginData(ESPACE_ARCHITECT, CLE_ARCHITECTURE_DU_FICHIER)) !== 'ucm') {
+  if (architectureDuDocument(api.root) !== 'ucm') {
     return { ecrites, sautees: aEcrire.map(({ id }) => ({ id, motif: 'non-ucm' })) };
   }
   for (const correction of aEcrire) {
@@ -303,7 +303,7 @@ export async function ecrireLesLiaisonsSansEffet(corrections: readonly Correctio
       if (liee?.key !== variable) { saute('objet-change'); continue; }
       // La lecture de la variable liée a attendu Figma : le designer a pu rendre le dessin visible, ou changer la liaison. La dernière relecture
       // et les écritures se suivent sans attente. Un layer que le dessin ne dit plus « sans effet » garde sa liaison et son rayon (D-T2-2).
-      if (lireLArchitectureDuFichier(api.root.getSharedPluginData(ESPACE_ARCHITECT, CLE_ARCHITECTURE_DU_FICHIER)) !== 'ucm') { saute('non-ucm'); continue; }
+      if (architectureDuDocument(api.root) !== 'ucm') { saute('non-ucm'); continue; }
       if (layer.removed || (axes && !axesEgaux(axes, valeursDuVariant(layer)))) { saute('objet-change'); continue; }
       const aliasFrais = estUnObjet(layer.boundVariables) ? layer.boundVariables[champ] : undefined;
       if (identifiantDeLaLiaison(aliasFrais) !== identifiantDeLaLiaison(alias) || !estUnNombre((layer as unknown as Record<string, unknown>)[champ])) { saute('objet-change'); continue; }
@@ -344,7 +344,7 @@ export interface OptionsDuLot {
 export async function ecrireLeLot(corrections: readonly Correction[], options: OptionsDuLot = {}, api: ApiDeLiaisons = apiDeFigma()): Promise<ResultatDUnLot> {
   // Hors UCM, Architect ne fait que naviguer : ni liaison, ni instance de règles, ni nom de valeur. Seul le nom d'un calque s'écrit :
   // il ne touche aucun token (recherche P37, section 6), et `ecrireLesNomsDeCalques` ne lit pas la déclaration du fichier.
-  const horsUcm = lireLArchitectureDuFichier(api.root.getSharedPluginData(ESPACE_ARCHITECT, CLE_ARCHITECTURE_DU_FICHIER)) !== 'ucm';
+  const horsUcm = architectureDuDocument(api.root) !== 'ucm';
   const visees = horsUcm ? corrections.filter((correction) => correction.sorte === 'liaison' || correction.sorte === 'delier' || correction.sorte === 'regles' || correction.sorte === 'nom-de-valeur') : [];
   const liaisons = horsUcm ? { ecrites: [] as string[], sautees: [] as LiaisonSautee[] } : await ecrireLesLiaisons(corrections, api);
   const deliees = horsUcm ? { ecrites: [] as string[], sautees: [] as LiaisonSautee[] } : await ecrireLesLiaisonsSansEffet(corrections, api);

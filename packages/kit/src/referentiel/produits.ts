@@ -42,6 +42,16 @@ export function lireLArchitectureDuFichier(texte: string): ArchitectureDuFichier
   return declaration.ucm ? 'ucm' : 'libre';
 }
 
+/** La racine d'un document Figma, réduite à la lecture de ses données partagées. */
+export interface RacineDuDocument {
+  getSharedPluginData(espace: string, cle: string): string;
+}
+
+/** La déclaration que la racine du document porte, classée par `lireLArchitectureDuFichier`. */
+export function architectureDuDocument(racine: RacineDuDocument): ArchitectureDuFichier {
+  return lireLArchitectureDuFichier(racine.getSharedPluginData(ESPACE_ARCHITECT, CLE_ARCHITECTURE_DU_FICHIER));
+}
+
 export function texteDeLArchitectureDuFichier(ucm: boolean): string {
   return JSON.stringify({ version: 1, ucm });
 }

@@ -15,7 +15,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import type { ReleveDeComposant } from '@ucm-kit/core/controles';
-import { CLE_ARCHITECTURE_DU_FICHIER, ESPACE_ARCHITECT, lireLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
+import { architectureDuDocument, type RacineDuDocument } from '@ucm-kit/core/referentiel';
 import { analyserLeComposant } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
 
 import type { LectureDeComposant } from '../../../src/composant';
@@ -129,7 +129,7 @@ interface OptionsDeBanc {
 
 const architectureDe = (double: ReturnType<typeof doubleDepuisCapture>): string => {
   try {
-    return lireLArchitectureDuFichier((double.figma.root as unknown as { getSharedPluginData(espace: string, cle: string): string }).getSharedPluginData(ESPACE_ARCHITECT, CLE_ARCHITECTURE_DU_FICHIER));
+    return architectureDuDocument(double.figma.root as unknown as RacineDuDocument);
   } catch {
     return 'illisible';
   }

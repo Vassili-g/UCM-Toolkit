@@ -18,7 +18,7 @@
  * cette palette. Sans règles, les noms restent ceux du plan.
  */
 import { aUneIntensite, jsonCanonique, profilPorteur, validerRecette, type Recette, type Refus } from 'ucm-couleur';
-import { CLE_ARCHITECTURE_DU_FICHIER, CLES_PARTAGEES_DE_PALETTES, COUCHES_SANS_PALETTES, ESPACE_ARCHITECT, SEUIL_DE_PALETTE, collectionUcmReconnue, lireLArchitectureDuFichier, type ArchitectureDuFichier } from '@ucm-kit/core/referentiel';
+import { CLES_PARTAGEES_DE_PALETTES, COUCHES_SANS_PALETTES, SEUIL_DE_PALETTE, collectionUcmReconnue, type ArchitectureDuFichier, architectureDuDocument } from '@ucm-kit/core/referentiel';
 
 import { CLE_RECETTE, ESPACE_PARTAGE, empreinteDuTexte, lireEtat } from '../lecture';
 import { ajouter, nouvellePalette, reprendreDuFichier } from '../edition';
@@ -93,7 +93,7 @@ const messageDe = (erreur: unknown): string => (erreur instanceof Error ? erreur
 
 function architectureDuFichier(root: FigmaDesVariablesEcrites['root']): ArchitectureDuFichier {
   try {
-    return lireLArchitectureDuFichier(root.getSharedPluginData(ESPACE_ARCHITECT, CLE_ARCHITECTURE_DU_FICHIER));
+    return architectureDuDocument(root);
   } catch {
     return 'illisible';
   }

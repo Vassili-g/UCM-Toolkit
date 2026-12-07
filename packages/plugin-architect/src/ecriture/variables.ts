@@ -21,7 +21,7 @@
  * existent alors sans annulation possible.
  */
 import { cheminComplet, nomDansFigma } from '@ucm-kit/core/controles';
-import { CLE_ARCHITECTURE_DU_FICHIER, ESPACE_ARCHITECT, collectionUcmReconnue, lireLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
+import { collectionUcmReconnue, architectureDuDocument } from '@ucm-kit/core/referentiel';
 
 import { couleurComposee } from 'ucm-plugin-socle/src/composant/variables';
 
@@ -166,7 +166,7 @@ export function creerLesVariables(preparation: PreparationRangee, options: Optio
 
 async function creerLesVariablesDeLaPreparation(preparation: PreparationRangee, options: OptionsDeCreation): Promise<ResultatDeCreation> {
   const api = options.api ?? apiDeFigma();
-  if (lireLArchitectureDuFichier(api.root.getSharedPluginData(ESPACE_ARCHITECT, CLE_ARCHITECTURE_DU_FICHIER)) !== 'ucm') return refus('hors-ucm');
+  if (architectureDuDocument(api.root) !== 'ucm') return refus('hors-ucm');
   let collections: readonly CollectionEcrivable[];
   let locales: VariableCreable[];
   try {
@@ -175,7 +175,7 @@ async function creerLesVariablesDeLaPreparation(preparation: PreparationRangee, 
   } catch {
     return refus('lecture');
   }
-  if (lireLArchitectureDuFichier(api.root.getSharedPluginData(ESPACE_ARCHITECT, CLE_ARCHITECTURE_DU_FICHIER)) !== 'ucm') return refus('hors-ucm');
+  if (architectureDuDocument(api.root) !== 'ucm') return refus('hors-ucm');
   const roleDe = new Map(collections.map((collection) => [collection.id, collectionUcmReconnue(collection.name)] as const));
   if (!collections.some((collection) => roleDe.get(collection.id) === COUCHE_DES_COULEURS)) return refus('sans-cibles');
   const candidates = collections.filter((collection) => roleDe.get(collection.id) === COUCHE_DES_COMPOSANTS);
