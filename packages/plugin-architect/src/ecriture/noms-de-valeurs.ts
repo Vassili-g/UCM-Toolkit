@@ -14,7 +14,7 @@
  * restent jusqu'au Ctrl+Z du lot.
  */
 import type { Correction } from '@ucm-kit/core/controles';
-import { CLE_ARCHITECTURE_DU_FICHIER, ESPACE_ARCHITECT, lireLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
+import { architectureDuDocument } from '@ucm-kit/core/referentiel';
 
 import type { LiaisonSautee, MotifDeLiaisonSaute } from './liaisons';
 
@@ -73,14 +73,14 @@ export async function ecrireLesNomsDeValeurs(corrections: readonly Correction[],
   const sautees: LiaisonSautee[] = [];
   const aEcrire = corrections.filter((correction) => correction.sorte === 'nom-de-valeur');
   if (aEcrire.length === 0) return { ecrites, sautees };
-  if (lireLArchitectureDuFichier(api.root.getSharedPluginData(ESPACE_ARCHITECT, CLE_ARCHITECTURE_DU_FICHIER)) !== 'ucm') {
+  if (architectureDuDocument(api.root) !== 'ucm') {
     return { ecrites, sautees: aEcrire.map(({ id }) => ({ id, motif: 'non-ucm' })) };
   }
   for (const correction of aEcrire) {
     try {
       const identifiant = correction.cible.layer;
       const jeu = identifiant ? await api.getNodeByIdAsync(identifiant).catch(() => null) : null;
-      if (lireLArchitectureDuFichier(api.root.getSharedPluginData(ESPACE_ARCHITECT, CLE_ARCHITECTURE_DU_FICHIER)) !== 'ucm') {
+      if (architectureDuDocument(api.root) !== 'ucm') {
         sautees.push({ id: correction.id, motif: 'non-ucm' }); continue;
       }
       const prevus = renommages(jeu, correction);

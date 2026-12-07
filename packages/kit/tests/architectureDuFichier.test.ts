@@ -23,3 +23,17 @@ test('Nomenclature écrit la déclaration que Palettes lit', () => {
   assert.ok(produits.PRODUITS.find((p) => p.id === 'architect')?.ecrit.some((s) => s.destination === 'donnees-partagees-figma' && s.donnees.includes('architecture-du-fichier')));
   assert.ok(produits.PRODUITS.find((p) => p.id === 'palettes')?.lit.includes('architecture-du-fichier'));
 });
+
+test('la déclaration du document se lit à sa racine, dans l’espace d’Architect', () => {
+  const lues: string[] = [];
+  const racine = (texte: string) => ({
+    getSharedPluginData(espace: string, cle: string) {
+      lues.push(`${espace}/${cle}`);
+      return texte;
+    },
+  });
+  assert.equal(produits.architectureDuDocument(racine(produits.texteDeLArchitectureDuFichier(true))), 'ucm');
+  assert.equal(produits.architectureDuDocument(racine('')), 'absente');
+  assert.equal(produits.architectureDuDocument(racine('{"version":2}')), 'future');
+  assert.deepEqual(new Set(lues), new Set([`${produits.ESPACE_ARCHITECT}/${produits.CLE_ARCHITECTURE_DU_FICHIER}`]));
+});

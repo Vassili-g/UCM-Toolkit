@@ -152,7 +152,7 @@ Ce qui juge un contrat écrit ; `ajv` et `node:fs`.
 - vocabulaire-du-fichier.ts : index des termes UCM et des termes propres au fichier ; résout une cible personnalisée jusqu'à sa forme terminale, et un retour sur sa propre pile est un conflit `cycle`
 - regles.ts : tags des règles d'usage reconnues dans Figma (`TAGS_DES_REGLES`), sans leur contenu libre
 - kit-de-regles.ts : grammaire du kit de règles Figma : noms des trois maîtres, calques lus par chaque règle, marqueur des textes d'aide et validateur d'un relevé
-- produits.ts : responsabilités des produits UCM et adresses des données partagées dans Figma, que `protocoles/` republie
+- produits.ts : responsabilités des produits UCM et adresses des données partagées dans Figma, que `protocoles/` republie ; `architectureDuDocument` lit la déclaration d'architecture à la racine du document
 - recommandations.ts : conseils d'implémentation, sans champ normatif ; seuls l'index, les tests du kit et la vue illustrée les lisent
 - signaux.ts : sens des signaux communs aux interfaces UCM et aux rapports (`SIGNAUX_DU_LANGAGE`)
 

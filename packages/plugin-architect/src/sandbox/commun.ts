@@ -7,7 +7,7 @@
  * Tokens sinon. `clientStorage` reçoit la taille de chaque mode et les
  * préférences, jamais le document.
  */
-import { CLE_ARCHITECTURE_DU_FICHIER, ESPACE_ARCHITECT, lireLArchitectureDuFichier, type ArchitectureDuFichier } from '@ucm-kit/core/referentiel';
+import { type ArchitectureDuFichier, architectureDuDocument } from '@ucm-kit/core/referentiel';
 
 import { creerRedimensionnement, lireTaille, tailleValide, type Disposition } from '../fenetre';
 import { sujetDeLaSelection } from '../lectureDuComposant';
@@ -97,7 +97,7 @@ let derniereDeclaration: ArchitectureDuFichier | null = null;
 
 /** La déclaration UCM du fichier, relue à chaque appel. */
 export function lireLaDeclaration(figma: PluginAPI): ArchitectureDuFichier {
-  return lireLArchitectureDuFichier(figma.root.getSharedPluginData(ESPACE_ARCHITECT, CLE_ARCHITECTURE_DU_FICHIER));
+  return architectureDuDocument(figma.root);
 }
 
 /** Envoie la déclaration quand elle a changé depuis le dernier envoi ; `forcer` l'envoie toujours (ouverture). */

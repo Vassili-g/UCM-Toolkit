@@ -11,7 +11,7 @@
  */
 import { constatPorteUneProposition, sansLaProposition, type Constat } from '@ucm-kit/core/controles';
 import { VARIABLES_DU_THEME, type VariableDuTheme } from '@ucm-kit/core/emplois';
-import { CLE_ARCHITECTURE_DU_FICHIER, CLES_D_ARCHITECT, ESPACE_ARCHITECT, lireLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
+import { CLES_D_ARCHITECT, ESPACE_ARCHITECT, architectureDuDocument } from '@ucm-kit/core/referentiel';
 
 export interface PortDIgnores {
   readonly root: {
@@ -75,7 +75,7 @@ export type ResultatDIgnorer =
   | { readonly ecrit: true; readonly cles: string[] }
   | { readonly ecrit: false; readonly cles: string[]; readonly motif: 'non-ucm' | 'limite' | 'sans-proposition' | 'erreur' };
 
-const estUcm = (api: PortDIgnores): boolean => lireLArchitectureDuFichier(api.root.getSharedPluginData(ESPACE_ARCHITECT, CLE_ARCHITECTURE_DU_FICHIER)) === 'ucm';
+const estUcm = (api: PortDIgnores): boolean => architectureDuDocument(api.root) === 'ucm';
 
 /**
  * Range `constat` (portée `constat`) ou sa proposition (portée `proposition`).
