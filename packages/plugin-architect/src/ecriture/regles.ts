@@ -29,7 +29,7 @@
  * retirée saute `non-ucm`, une cible modifiée saute `objet-change`.
  */
 import type { Correction } from '@ucm-kit/core/controles';
-import { CALQUES_DU_KIT_DE_REGLES, nomCompacte, architectureDuDocument } from '@ucm-kit/core/referentiel';
+import { CALQUES_DU_KIT_DE_REGLES, nomCompacte, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
 import { extractRules, orphelinsDeLaPage, porteLeNom, rulesContainerOwner } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import type { ReleveDeSource } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import type { Annonce } from 'ucm-plugin-socle/src/composant/annonce';
@@ -134,7 +134,7 @@ const PORT_DE_FIGMA: PortDEcritureDesRegles = {
 };
 
 function architectureUcmDeFigma(): boolean {
-  return architectureDuDocument(figma.root) === 'ucm';
+  return documentEnUcmComplet(figma.root);
 }
 
 /** Même propriétaire que la lecture des règles, sans lecture asynchrone avant la pose. */

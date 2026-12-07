@@ -2,6 +2,7 @@
  * Réunit les messages des domaines en `UiRequest` (interface vers sandbox) et
  * `PluginMessage` (sandbox vers interface). Ajouter un domaine ajoute une
  * ligne à chacune des deux tables ci-dessous, et une à la table de `code.ts`.
+ * `sceau` n'a que des messages : il n'a ni demande, ni domaine de sandbox.
  *
  * `tests/galerie.test.ts` refuse un membre de `PluginMessage` sans état de
  * galerie où le regarder.
@@ -22,6 +23,7 @@ import type { DemandeDeQuestions, MessageDeQuestions } from './questions';
 import type { DemandeDeRecherche, MessageDeRecherche } from './recherche';
 import type { DemandeDeRapport, MessageDeRapport } from './rapport';
 import type { DemandeDeRegles, MessageDeRegles } from './regles';
+import type { MessageDuSceau } from './sceau';
 import type { DemandeDeStructure, MessageDeStructure } from './structure';
 
 export type { IdentiteDAnalyse, SujetSelectionne } from './commun';
@@ -66,6 +68,7 @@ export interface MessagesParDomaine {
   preparation: MessageDePreparation;
   configuration: MessageDeConfiguration;
   rapport: MessageDeRapport;
+  sceau: MessageDuSceau;
 }
 
 export type Domaine = keyof DemandesParDomaine;
@@ -74,4 +77,4 @@ export type Domaine = keyof DemandesParDomaine;
 export type UiRequest = DemandesParDomaine[Domaine];
 
 /** Ce que le sandbox envoie à l'interface. */
-export type PluginMessage = MessagesParDomaine[Domaine];
+export type PluginMessage = MessagesParDomaine[keyof MessagesParDomaine];

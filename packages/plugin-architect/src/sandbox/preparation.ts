@@ -19,7 +19,7 @@ import {
   cheminComplet, cheminDeLaVariable, collectionDuCatalogue, estDuComposant, preparerLesTokens, PROFONDEUR_D_ALIAS, variableDuCatalogue, variableParCheminComplet,
   type CatalogueDeReference, type Correction, type LieuDePreparation, type OptionsDeLaPreparation, type PreparationDesTokens, type ReponsesDePreparation, type VariableDuCatalogue,
 } from '@ucm-kit/core/controles';
-import { modeDuThemeReconnu } from '@ucm-kit/core/referentiel';
+import { modeDuThemeReconnu, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
 import { lireLesLibraries, type PortDeBibliotheque } from 'ucm-plugin-socle/src/bibliotheque';
 
 import { catalogueDuFichier, chargerLesValeurs, lireLeCatalogueDeLibrary } from '../catalogue';
@@ -38,7 +38,7 @@ import {
   correctionsDeLAnalyse, fixerUneCorrection, nomsDesIconesDeLAnalyse, perimerApresUneEcriture, prendreLaPlaceDUneEcriture, releveDeLAnalyse,
 } from './analyse';
 import { liaisonsRetenues } from './bibliotheque';
-import { lireLaDeclaration } from './commun';
+
 import { libraryDeReference } from './configuration';
 import type { Contexte, Traiter } from './contexte';
 import { portDeLecture } from './lectureDeFigma';
@@ -117,7 +117,7 @@ const ACCES_DE_FIGMA: Acces = {
     const locales = await port.getLocalVariablesAsync();
     const lues = await lireLesVariables(port, locales.map((variable) => variable.id), { annulee: () => false }, idsDesLocales(locales));
     if (!lues) return null;
-    return catalogueDuFichier({ collections: [...lues.collections.values()], variables: [...lues.variables.values()] }, lireLaDeclaration(figma) === 'ucm' ? 'ucm' : 'libre');
+    return catalogueDuFichier({ collections: [...lues.collections.values()], variables: [...lues.variables.values()] }, documentEnUcmComplet(figma.root) ? 'ucm' : 'libre');
   },
   async publiees(contexte) {
     const nommes = await libraryLue(contexte);
@@ -225,7 +225,7 @@ async function preparer(demande: Extract<DemandeDePreparation, { type: 'preparer
     contexte.envoyer({ type: 'plan-de-preparation', analyse, plan, refus, ...detail });
   const releve = correctionsDeLAnalyse(analyse) === null ? null : releveDeLAnalyse(analyse);
   if (!releve) return rendre(null, 'analyse-perimee');
-  if (lireLaDeclaration(contexte.figma) !== 'ucm') return rendre(null, 'hors-ucm');
+  if (!documentEnUcmComplet(contexte.figma.root)) return rendre(null, 'hors-ucm');
   let catalogue: CatalogueDeReference | null;
   try { catalogue = await acces.catalogue(contexte, releve); } catch { catalogue = null; }
   // Une lecture longue peut laisser passer une écriture ou une autre sélection : l'analyse est relue avant de répondre.
@@ -334,7 +334,7 @@ async function lier(demande: Extract<DemandeDePreparation, { type: 'lier-prepara
   const releve = correctionsDeLAnalyse(analyse) === null ? null : releveDeLAnalyse(analyse);
   if (!releve) return rendre('analyse-perimee');
   if (preparation.source.jeu.cle !== analyse.sujet) return rendre('autre-composant');
-  if (lireLaDeclaration(contexte.figma) !== 'ucm') return rendre('hors-ucm');
+  if (!documentEnUcmComplet(contexte.figma.root)) return rendre('hors-ucm');
   let publiees: ReadonlyMap<string, string> | null;
   try { publiees = await acces.publiees(contexte); } catch { publiees = null; }
   if (correctionsDeLAnalyse(analyse) === null) return rendre('analyse-perimee');

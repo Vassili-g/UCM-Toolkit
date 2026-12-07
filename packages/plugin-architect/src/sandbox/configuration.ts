@@ -10,7 +10,7 @@
  * quelque chose périme l'analyse. Un changement effectif de library ou de niveau la périme aussi et s'inscrit au journal
  * (origine `configuration`) ; un refus d'écriture ou une valeur identique ne change rien.
  */
-import { CLES_D_ARCHITECT, ESPACE_ARCHITECT } from '@ucm-kit/core/referentiel';
+import { CLES_D_ARCHITECT, ESPACE_ARCHITECT, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
 import { choisirLaLibrary, lireLesLibraries, type CollectionDeLibrary, type PortDeBibliotheque } from 'ucm-plugin-socle/src/bibliotheque';
 
 import { lireLaLibraryRangee, rangerLaLibrary } from '../ecriture/configuration';
@@ -18,7 +18,7 @@ import { creerPortDeRegles } from '../ecriture/noms';
 import { annulerLeDernierLotDeStructure, type ApiDeStructure } from '../ecriture/structure';
 import { perimerApresUneEcriture, prendreLaPlaceDUneEcriture } from './analyse';
 import { liaisonsRetenues } from './bibliotheque';
-import { lireLaDeclaration } from './commun';
+
 import type { DemandeDeConfiguration, LibraryConfiguree, NiveauDAccessibilite } from '../messages/configuration';
 import type { Contexte, Traiter } from './contexte';
 
@@ -66,7 +66,7 @@ async function lireLaConfiguration(contexte: Contexte): Promise<void> {
 async function annulerLaStructure(demande: number, contexte: Contexte): Promise<void> {
   const { figma } = contexte;
   const sans = { journal: 'absent' as const, defaites: 0, sautees: [], restantes: 0, limiteDesUsages: false };
-  if (lireLaDeclaration(figma) !== 'ucm') {
+  if (!documentEnUcmComplet(figma.root)) {
     contexte.envoyer({ type: 'structure-annulee', demande, refus: 'hors-ucm', ...sans });
     return;
   }

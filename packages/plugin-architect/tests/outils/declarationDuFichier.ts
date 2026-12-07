@@ -4,16 +4,19 @@
  */
 import { CLE_ARCHITECTURE_DU_FICHIER, ESPACE_ARCHITECT } from '@ucm-kit/core/referentiel';
 
-export function avecLaDeclaration<T extends { readonly root: unknown }>(figma: T, declaration: string): T {
+/** Le fichier range `texte` sous `cleRangee` de `ESPACE_ARCHITECT` à sa racine : la déclaration, ou les clés d'Ignorer. */
+export function avecLaDonneeDeLaRacine<T extends { readonly root: unknown }>(figma: T, cleRangee: string, texte: string): T {
   return new Proxy(figma, {
     get: (cible, cle, recepteur) => {
       const valeur = Reflect.get(cible, cle, recepteur);
       if (cle !== 'root') return valeur;
       return new Proxy(valeur as { getSharedPluginData(espace: string, cle: string): string }, {
         get: (racine, methode) => methode === 'getSharedPluginData'
-          ? (espace: string, nom: string) => (espace === ESPACE_ARCHITECT && nom === CLE_ARCHITECTURE_DU_FICHIER ? declaration : racine.getSharedPluginData(espace, nom))
+          ? (espace: string, nom: string) => (espace === ESPACE_ARCHITECT && nom === cleRangee ? texte : racine.getSharedPluginData(espace, nom))
           : Reflect.get(racine, methode),
       });
     },
   });
 }
+
+export const avecLaDeclaration = <T extends { readonly root: unknown }>(figma: T, declaration: string): T => avecLaDonneeDeLaRacine(figma, CLE_ARCHITECTURE_DU_FICHIER, declaration);

@@ -10,20 +10,10 @@ import { empreinteDuContrat } from '@ucm-kit/core/protocoles';
 import { texteDeLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
 import type { Contract } from '@ucm-kit/core/format';
 
-import { calqueDe } from '../../plugin-socle/tests/generateur/capacites';
 import { analyserLeDessin } from '../../plugin-socle/tests/generateur/analyse';
-import { dessinerLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
-import type { DocumentGenere } from '../../plugin-socle/tests/generateur/types';
 import { analyseCourante, analyseFinalisee, contratDeLAnalyse, sessionDesAnalyses } from '../src/sandbox/analyse';
 import { analyserDocument } from './generateur/analyserDocument';
-
-/** `BaliseAction`, deux variantes, qui pose deux fois la pièce `.anneau` (deux variantes aussi). */
-function baliseAction(): DocumentGenere {
-  const doc = dessinerLaboratoire('boite');
-  calqueDe(doc, 'jeu').name = 'BaliseAction';
-  calqueDe(doc, 'cellule').name = '.anneau';
-  return doc;
-}
+import { baliseAction } from './outils/baliseAction';
 
 /** La déclaration du fichier en full UCM : seule elle fait assembler le contrat. */
 const UCM = texteDeLArchitectureDuFichier(true);

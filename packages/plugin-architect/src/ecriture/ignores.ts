@@ -11,7 +11,7 @@
  */
 import { constatPorteUneProposition, sansLaProposition, type Constat } from '@ucm-kit/core/controles';
 import { VARIABLES_DU_THEME, type VariableDuTheme } from '@ucm-kit/core/emplois';
-import { CLES_D_ARCHITECT, ESPACE_ARCHITECT, architectureDuDocument } from '@ucm-kit/core/referentiel';
+import { CLES_D_ARCHITECT, ESPACE_ARCHITECT, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
 
 export interface PortDIgnores {
   readonly root: {
@@ -75,8 +75,6 @@ export type ResultatDIgnorer =
   | { readonly ecrit: true; readonly cles: string[] }
   | { readonly ecrit: false; readonly cles: string[]; readonly motif: 'non-ucm' | 'limite' | 'sans-proposition' | 'erreur' };
 
-const estUcm = (api: PortDIgnores): boolean => architectureDuDocument(api.root) === 'ucm';
-
 /**
  * Range `constat` (portée `constat`) ou sa proposition (portée `proposition`).
  * Rien n'est écrit pour un constat `limite`, pour une proposition qui n'existe
@@ -85,7 +83,7 @@ const estUcm = (api: PortDIgnores): boolean => architectureDuDocument(api.root) 
 export function ignorerUnConstat(api: PortDIgnores, constat: Constat, portee: 'constat' | 'proposition'): ResultatDIgnorer {
   const rangees = lireLesIgnores(api);
   const refus = (motif: 'non-ucm' | 'limite' | 'sans-proposition'): ResultatDIgnorer => ({ ecrit: false, cles: rangees, motif });
-  if (!estUcm(api)) return refus('non-ucm');
+  if (!documentEnUcmComplet(api.root)) return refus('non-ucm');
   if (constat.limite) return refus('limite');
   if (portee === 'proposition' && !constatPorteUneProposition(constat)) return refus('sans-proposition');
   const cle = portee === 'constat' ? constat.id : cleDeLaProposition(constat.id);
@@ -95,14 +93,14 @@ export function ignorerUnConstat(api: PortDIgnores, constat: Constat, portee: 'c
 /** Retire l'identifiant du constat et sa proposition des clés rangées : le constat revient à la prochaine analyse. */
 export function nePlusIgnorer(api: PortDIgnores, idDuConstat: string): ResultatDIgnorer {
   const rangees = lireLesIgnores(api);
-  if (!estUcm(api)) return { ecrit: false, cles: rangees, motif: 'non-ucm' };
+  if (!documentEnUcmComplet(api.root)) return { ecrit: false, cles: rangees, motif: 'non-ucm' };
   return ranger(api, rangees.filter((cle) => cle !== idDuConstat && cle !== cleDeLaProposition(idDuConstat)));
 }
 
 /** Range le rôle : C82 ne le cite plus, dans aucune palette. Rien n'est écrit hors UCM. */
 export function ignorerUnRole(api: PortDIgnores, role: VariableDuTheme): ResultatDIgnorer {
   const rangees = lireLesIgnores(api);
-  if (!estUcm(api)) return { ecrit: false, cles: rangees, motif: 'non-ucm' };
+  if (!documentEnUcmComplet(api.root)) return { ecrit: false, cles: rangees, motif: 'non-ucm' };
   const cle = cleDUnRoleIgnore(role);
   return ranger(api, rangees.includes(cle) ? rangees : [...rangees, cle]);
 }
@@ -110,7 +108,7 @@ export function ignorerUnRole(api: PortDIgnores, role: VariableDuTheme): Resulta
 /** Retire le rôle des clés rangées : C82 le cite de nouveau à la prochaine lecture. */
 export function retablirUnRole(api: PortDIgnores, role: VariableDuTheme): ResultatDIgnorer {
   const rangees = lireLesIgnores(api);
-  if (!estUcm(api)) return { ecrit: false, cles: rangees, motif: 'non-ucm' };
+  if (!documentEnUcmComplet(api.root)) return { ecrit: false, cles: rangees, motif: 'non-ucm' };
   const cle = cleDUnRoleIgnore(role);
   return ranger(api, rangees.filter((rangee) => rangee !== cle));
 }

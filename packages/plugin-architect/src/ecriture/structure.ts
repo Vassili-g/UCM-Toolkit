@@ -37,7 +37,7 @@
  * Seul `liaisons.ts` importe une variable : la variable visée d'un alias se cherche ici parmi les variables locales.
  */
 import type { Correction } from '@ucm-kit/core/controles';
-import { CIBLES_DES_COLLECTIONS, COLLECTIONS_SANS_PORTEE, ESPACE_ARCHITECT, collectionUcmReconnue, architectureDuDocument } from '@ucm-kit/core/referentiel';
+import { CIBLES_DES_COLLECTIONS, COLLECTIONS_SANS_PORTEE, ESPACE_ARCHITECT, collectionUcmReconnue, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
 
 import { COUCHE_DES_COULEURS } from '../preparations';
 import { pendantUneEcriture } from '../sandbox/acquisition';
@@ -197,7 +197,7 @@ interface Plan {
 
 /** La dernière relecture suit les attentes de Figma ; la validation et l'écriture du plan ne se séparent par aucune attente. */
 function relireSansAttendre(plan: Plan, locales: readonly VariableEcrivable[], collections: readonly CollectionEcrivable[], api: ApiDeStructure): Plan | MotifDeStructureSaute {
-  if (architectureDuDocument(api.root) !== 'ucm') return 'non-ucm';
+  if (!documentEnUcmComplet(api.root)) return 'non-ucm';
   const { ligne } = plan;
   if (ligne.sorte === 'creation') {
     const relu = planifierUneCreation(api, collections, locales, plan.correction);
@@ -317,7 +317,7 @@ async function ecrireLesCorrections(corrections: readonly Correction[], options:
   const ecrites: string[] = [];
   const sautees: StructureSautee[] = [];
   if (aEcrire.length === 0) return { ecrites, sautees, sansAnnulation: [] };
-  if (architectureDuDocument(api.root) !== 'ucm') {
+  if (!documentEnUcmComplet(api.root)) {
     return { ecrites, sautees: aEcrire.map(({ id }) => ({ id, motif: 'non-ucm' })), sansAnnulation: [] };
   }
   const stockage = options.stockage ?? creerPortDeRegles(figma);
@@ -546,7 +546,7 @@ export function fusionnerLesVariables(demande: DemandeDeFusion, options: Options
 async function fusionner(demande: DemandeDeFusion, options: OptionsDeStructure): Promise<ResultatDeFusion> {
   const api = options.api ?? apiDeFigma();
   const sans = (motif: MotifDeFusionSaute): ResultatDeFusion => ({ ecrite: false, motif, touchee: false, tokens: 0, layers: 0 });
-  if (architectureDuDocument(api.root) !== 'ucm') return sans('non-ucm');
+  if (!documentEnUcmComplet(api.root)) return sans('non-ucm');
   const stockage = options.stockage ?? creerPortDeRegles(figma);
   const nouveauLot = options.lot ?? identifiantDeLot;
   const heure = (options.heure ?? heureActuelle)();
@@ -556,7 +556,7 @@ async function fusionner(demande: DemandeDeFusion, options: OptionsDeStructure):
     await api.loadAllPagesAsync();
     locales = await api.variables.getLocalVariablesAsync();
   } catch { return sans('erreur'); }
-  if (architectureDuDocument(api.root) !== 'ucm') return sans('non-ucm');
+  if (!documentEnUcmComplet(api.root)) return sans('non-ucm');
   const garde = trouverLaVariable(locales, demande.garde.cle);
   const retirees = demande.autres.map(({ cle }) => trouverLaVariable(locales, cle));
   if (!garde || garde.remote || demande.autres.length === 0 || retirees.some((variable) => !variable || variable.remote)) return sans('objet-change');
@@ -698,7 +698,7 @@ async function defaireLaLigne(api: ApiDeStructure, ligne: LigneDeStructure, jour
   const noeud = ligne.sorte === 'lien-de-layer' ? await api.getNodeByIdAsync?.(ligne.variable) : undefined;
   if (!journalCourant()) return 'objet-change';
   const locales = await api.variables.getLocalVariablesAsync();
-  if (!journalCourant() || architectureDuDocument(api.root) !== 'ucm') return 'objet-change';
+  if (!journalCourant() || !documentEnUcmComplet(api.root)) return 'objet-change';
   const variable = locales.find((candidate) => candidate.id === ligne.variable);
   if (ligne.sorte === 'lien-de-layer') {
     const avant = locales.find((candidate) => candidate.id === ligne.avant);

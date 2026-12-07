@@ -41,6 +41,7 @@
  * `utilisable` pour le sujet. Un clic Analyser la prend au premier plan (`EtatDeLaPrelecture.adopter`) ; une écriture du plugin ou un
  * événement du document la lève.
  */
+import { documentEnUcmComplet } from '@ucm-kit/core/referentiel';
 import {
   calquesDuReleve, controlerCouchesParEtapes, controlerLAccessibiliteParEtapes, controlerLeContrasteDeLaPieceParEtapes, controlerLeNommageDesCalques, controlerLaStructureParEtapes, controlerLaTypographieParEtapes, controlerLeThemeParEtapes, controlerMappingParEtapes, controlerNommageParEtapes, controlerOublisParEtapes, estUnePieceInterne, sansLaCascadeDesVariants, sansLeContrasteDesIconesCorrigees, clesDesCandidatsDeRepliDeLAncienneLibrary, clesDesTokensDeCouleurAttendus, clesDesVariablesDeLayoutDesAliasDeComposant, clesDesTokensDeTailleAttendus, proposerLesCorrectionsParEtapes, tokensDuComposant,
   type CatalogueDeReference, type Constat, type ContexteDHote, type Correction, type CouleurDePieceJugee, type OccurrenceDeContraste, type LiaisonLue, type LibrariesActives, type ReleveDeComposant,
@@ -143,6 +144,8 @@ interface AnalyseCourante {
   nomsDesIcones: NomsDesIcones;
   /** Le contrat 15.0 que l'analyse a assemblé (P34), `null` quand elle n'en assemble aucun (voir `contratDeLAnalyse`). */
   contrat: Contract | null;
+  /** Où le sceau se pose et sous quel statut final l'analyse a rendu ses constats (`sujetDuSceau`) ; `null` tant que le résultat final manque. */
+  sceau: { readonly noeud: string; readonly statut: StatutDAnalyse } | null;
   /** Vrai dès que le résultat final complet ou partiel a retenu ses corrections ; ni le provisoire, ni une fin annulée ou arrêtée n'y suffisent. */
   finalisee: boolean;
   perimee: boolean;
@@ -734,7 +737,7 @@ export function commencerUneAnalyse(sujet: string, noeuds: Iterable<string>, con
   const nonEcoutees = contexte.surveillerLeDocument(page) ?? [];
   const pages = new Set<string>();
   for (const candidate of [page, contexte.figma.currentPage]) if (typeof candidate?.id === 'string') pages.add(candidate.id);
-  courante = { identite, noeuds: tous, admis: admis ? new Set(admis) : tous, couverture: avecLesPagesNonEcoutees(couverture, nonEcoutees), curseur, parents, pages, maitres: new Set(), hotes: new Set(), corrections: new Map(), constats: new Map(), releve: null, catalogue: null, nomsDesIcones: [], contrat: null, finalisee: false, perimee: false, silencieuse: false };
+  courante = { identite, noeuds: tous, admis: admis ? new Set(admis) : tous, couverture: avecLesPagesNonEcoutees(couverture, nonEcoutees), curseur, parents, pages, maitres: new Set(), hotes: new Set(), corrections: new Map(), constats: new Map(), releve: null, catalogue: null, nomsDesIcones: [], contrat: null, sceau: null, finalisee: false, perimee: false, silencieuse: false };
   return identite;
 }
 
@@ -791,10 +794,11 @@ const correctionsDuConstat = (constat: Constat): Array<readonly [string, Correct
  * une autre analyse courante les ignore. `tous` ajoute les constats écartés
  * (ignorés), `releve` sert à bâtir la correction qu'une réponse tire.
  */
-export function retenirLesCorrections(identite: IdentiteDAnalyse, constats: readonly Constat[], releve: ReleveDeComposant | null = null, tous: readonly Constat[] = constats, catalogue: CatalogueDeReference | null = null, nomsDesIcones: NomsDesIcones = [], contrat: Contract | null = null): void {
+export function retenirLesCorrections(identite: IdentiteDAnalyse, constats: readonly Constat[], releve: ReleveDeComposant | null = null, tous: readonly Constat[] = constats, catalogue: CatalogueDeReference | null = null, nomsDesIcones: NomsDesIcones = [], contrat: Contract | null = null, sceau: AnalyseCourante['sceau'] = null): void {
   if (!courante || !memeIdentite(courante.identite, identite)) return;
   courante.finalisee = true;
   courante.contrat = contrat;
+  courante.sceau = sceau;
   courante.catalogue = catalogue;
   courante.nomsDesIcones = nomsDesIcones;
   courante.corrections = new Map(constats.flatMap(correctionsDuConstat));
@@ -814,6 +818,20 @@ export function catalogueDeLAnalyse(identite: IdentiteDAnalyse): CatalogueDeRefe
  */
 export function contratDeLAnalyse(identite: IdentiteDAnalyse): Contract | null {
   return courante && courante.finalisee && memeIdentite(courante.identite, identite) ? courante.contrat : null;
+}
+
+/**
+ * Ce que la pose du sceau demande à l'analyse `identite` : l'identifiant du nœud qui le porte (le jeu de variants ou le composant autonome), le statut final de
+ * l'analyse, et si le sujet est une pièce interne, qui n'a pas de sceau. `null` quand cette identité n'est plus la courante ou que son résultat final manque.
+ */
+export function sujetDuSceau(identite: IdentiteDAnalyse): { readonly noeud: string; readonly statut: StatutDAnalyse; readonly pieceInterne: boolean } | null {
+  if (!courante || !courante.finalisee || !courante.sceau || !memeIdentite(courante.identite, identite)) return null;
+  return { ...courante.sceau, pieceInterne: courante.releve !== null && estUnePieceInterne(courante.releve) };
+}
+
+/** Tous les constats de l'analyse `identite`, ignorés compris ; vide quand cette identité n'est plus la courante. */
+export function constatsDeLAnalyse(identite: IdentiteDAnalyse): readonly Constat[] {
+  return courante && courante.finalisee && memeIdentite(courante.identite, identite) ? [...courante.constats.values()] : [];
 }
 
 /** Les noms de calque que les règles `@icons` de l'analyse `identite` citent, `'inconnus'` quand elles n'ont pas été lues ; `[]` quand cette identité n'est plus la courante. */
@@ -1278,7 +1296,7 @@ async function catalogueSansFonds(releve: ReleveDeComposant, jeton: JetonDAnnula
     sansImport: options.sansImport,
     importEvite: () => options.importsEvites?.(1),
   });
-  const architecture = lireLaDeclaration(figma) === 'ucm' ? 'ucm' : 'libre';
+  const architecture = documentEnUcmComplet(figma.root) ? 'ucm' : 'libre';
   return catalogueDuFichier({ collections: [...(lues?.collections.values() ?? [])], variables: [...(lues?.variables.values() ?? [])], manquees: [...(lues?.manquees.values() ?? [])] }, architecture);
 }
 
@@ -2157,6 +2175,7 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
   let revision: RevisionDAnalyse | null = null;
   let catalogueLu: CatalogueDeReference | null = null;
   let contratAssemble: Contract | null = null;
+  let noeudDuSujet: string | null = null;
   let catalogueResolu = false;
   let importsEvites = 0;
   // La library dont le catalogue s'est replié sur le fichier faute de la lire (`library` nul : aucune n'est nommée) ; `null` sans repli.
@@ -2191,7 +2210,7 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
       compter('tokensDuComposant', nombre);
       return nombre === 0;
     };
-    if (statut === 'complete' || statut === 'partielle') mesurerLeCalcul(() => retenirLesCorrections(identite as IdentiteDAnalyse, constats, releve, tous, catalogueLu, nomsDesIcones, contratAssemble), 'projection');
+    if (statut === 'complete' || statut === 'partielle') mesurerLeCalcul(() => retenirLesCorrections(identite as IdentiteDAnalyse, constats, releve, tous, catalogueLu, nomsDesIcones, contratAssemble, noeudDuSujet === null ? null : { noeud: noeudDuSujet, statut }), 'projection');
     const sortie = mesurerLeCalcul(() => ({
       constats: tous,
       lecture: releve?.lecture ?? null,
@@ -2283,6 +2302,7 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
     if (courant.jeton.leve) return rendre('annulee', [], null);
     if (!sujet || !sujet.noeud) return rendre('arretee', [bloquant('Aucun composant n’est sélectionné.')], null);
     const { jeton } = courant;
+    noeudDuSujet = sujet.noeud.id;
 
     phase('releve');
     lancerLesLibraries();

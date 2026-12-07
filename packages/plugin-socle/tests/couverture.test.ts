@@ -72,6 +72,13 @@ test('un identifiant suivi touche le sujet, quel que soit le type du changement'
   }
 });
 
+test('un changement des seules données de plugin, même sur le jeu suivi, reste hors du sujet', () => {
+  const sujet = suivis(['jeu', 'v1']);
+  assert.deepEqual(porteeDuChangement({ type: 'PROPERTY_CHANGE', id: 'jeu', properties: ['pluginData'], node: chaine('jeu') }, sujet), { portee: 'hors-sujet' });
+  assert.deepEqual(porteeDuChangement({ type: 'PROPERTY_CHANGE', id: 'jeu', properties: ['pluginData', 'name'], node: chaine('jeu') }, sujet), { portee: 'sujet' });
+  assert.deepEqual(porteeDuChangement({ type: 'PROPERTY_CHANGE', id: 'jeu', properties: [], node: chaine('jeu') }, sujet), { portee: 'sujet' });
+});
+
 test('un calque créé sous un variant touche le sujet par ses ancêtres', () => {
   const sujet = suivis(['jeu', 'v1']);
   const cree: ChangementRecu = { type: 'CREATE', id: 'nouveau', node: chaine('nouveau', 'cadre', 'v1', 'jeu', 'page') };

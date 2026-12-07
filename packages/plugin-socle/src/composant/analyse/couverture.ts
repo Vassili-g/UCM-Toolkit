@@ -158,6 +158,9 @@ function remonterLesAnciensParents(id: IdDeNoeud, suivis: SuivisDuSujet, anciens
   return 'apparu-sans-parent';
 }
 
+const seulementDesDonneesDePlugin = (changement: ChangementRecu): boolean =>
+  changement.type === 'PROPERTY_CHANGE' && (changement.properties?.length ?? 0) > 0 && changement.properties!.every((propriete) => propriete === 'pluginData');
+
 /** Remonte les parents du nœud. Un parent qui lève, ou un nœud supprimé en chemin, rend la portée inconnue. */
 function porteeParLesAncetres(noeud: NoeudDEvenement, suivis: SuivisDuSujet): PorteeDuChangement {
   try {
@@ -179,9 +182,12 @@ function porteeParLesAncetres(noeud: NoeudDEvenement, suivis: SuivisDuSujet): Po
  * le sujet, un nœud apparu depuis le curseur sans parent connu est de portée
  * inconnue. Sans eux, une suppression reste hors du sujet, sauf avec un maître
  * suivi : elle a pu en retirer un calque. Un journal débordé rend toute portée
- * inconnue.
+ * inconnue. Un changement des seules données de plugin reste hors du sujet :
+ * le moteur n'en lit aucune sur les nœuds, et le sceau qu'Architect pose sur le
+ * component set ne doit pas périmer l'analyse qui l'a posé (P34).
  */
 export function porteeDuChangement(changement: ChangementRecu, suivis: SuivisDuSujet, anciens?: AnciensParents): PorteeDuChangement {
+  if (seulementDesDonneesDePlugin(changement)) return HORS_SUJET;
   if (estSuivi(changement.id, suivis)) return SUJET;
   if (anciens?.deborde) return inconnue('journal-deborde');
   if (!TYPES_CONNUS.has(changement.type)) return inconnue('type-inconnu');
