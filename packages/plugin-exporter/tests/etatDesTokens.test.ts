@@ -8,27 +8,10 @@ import test from 'node:test';
 
 import { lireAvantEcriture } from '../src/depot';
 import type { RepositoryArtifact } from '../src/depot';
-import type { DemandeOuverte, FichierLu, Forge } from '../src/forges/forge';
-import { TERMES_GITLAB } from '../src/forges/termes';
 import { verdictDePrevol } from '../src/prevol';
+import { forgeEnMemoire } from './aides/forgeEnMemoire';
 
 const BRANCHE_TOKENS = 'ucm-exporter/export-tokens-20260916-100000';
-
-/** Une forge en mémoire : des fichiers par branche, et des demandes ouvertes. */
-function forgeEnMemoire(fichiers: Record<string, Record<string, string>>, demandes: DemandeOuverte[] = []): Forge {
-  return {
-    termes: TERMES_GITLAB,
-    baseBranch: 'main',
-    testerDepot: async () => undefined,
-    lireFichier: async (chemin: string, ref = 'main'): Promise<FichierLu | null> => {
-      const contenu = fichiers[ref]?.[chemin];
-      return contenu === undefined ? null : { contenu, version: { commitId: 'c', lastCommitId: 'l' } };
-    },
-    demandesOuvertes: async () => demandes,
-    publier: async () => 'https://gitlab.com/mon-groupe/design-system/-/merge_requests/1',
-    sansLienAutomatique: (texte: string) => texte,
-  };
-}
 
 const composant: RepositoryArtifact = {
   kind: 'component',
@@ -42,7 +25,7 @@ test('pour un composant, la lecture dit si les tokens sont fusionnés, en attent
   assert.equal(fusionnes.tokens, 'fusionnes');
 
   const enAttente = await lireAvantEcriture(
-    forgeEnMemoire({ main: {}, [BRANCHE_TOKENS]: { 'tokens.json': '{}' } }, [{ branche: BRANCHE_TOKENS, url: null }]),
+    forgeEnMemoire({ main: {}, [BRANCHE_TOKENS]: { 'tokens.json': '{}' } }, [{ branche: BRANCHE_TOKENS, url: null, creeeLe: null }]),
     composant,
     { avecTokens: true },
   );
@@ -93,7 +76,7 @@ test('une référence absente de la base mais présente dans une demande de toke
   const lecture = await lireAvantEcriture(
     forgeEnMemoire(
       { main: { 'tokens.json': jetons('a.b') }, [BRANCHE_TOKENS]: { 'tokens.json': jetons('a.b', 'c.d') } },
-      [{ branche: BRANCHE_TOKENS, url: null }],
+      [{ branche: BRANCHE_TOKENS, url: null, creeeLe: null }],
     ),
     contratCitant('a.b', 'c.d'),
     { avecTokens: true },
@@ -104,7 +87,7 @@ test('une référence absente de la base mais présente dans une demande de toke
 
 test('une référence absente partout, base et demande de tokens, refuse la publication', async () => {
   const lecture = await lireAvantEcriture(
-    forgeEnMemoire({ main: {}, [BRANCHE_TOKENS]: { 'tokens.json': jetons('a.b') } }, [{ branche: BRANCHE_TOKENS, url: null }]),
+    forgeEnMemoire({ main: {}, [BRANCHE_TOKENS]: { 'tokens.json': jetons('a.b') } }, [{ branche: BRANCHE_TOKENS, url: null, creeeLe: null }]),
     contratCitant('a.b', 'x.y'),
     { avecTokens: true },
   );

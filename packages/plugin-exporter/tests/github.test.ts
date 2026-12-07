@@ -239,7 +239,7 @@ test('publishArtifact ne crée aucune branche si le fichier est inchangé', asyn
   const result = await avecFetch(
     (url) => {
       calls.push(url);
-      return sansConfiguration(url) ?? fichier('{"same":true}\n');
+      return sansConfiguration(url) ?? sansExportEnVol(url) ?? fichier('{"same":true}\n');
     },
     () => publishArtifact(forge, {
       kind: 'tokens',
@@ -256,9 +256,10 @@ test('publishArtifact ne crée aucune branche si le fichier est inchangé', asyn
     ou: 'branche main',
     pullRequestUrl: null,
   });
-  // Deux appels et pas un de plus : la configuration du repository, puis le
-  // fichier lui-même. Aucune branche n'est créée.
-  assert.equal(calls.length, 2);
+  // Trois appels et pas un de plus : la configuration du repository, le
+  // fichier lui-même, puis les demandes ouvertes, car une demande plus récente
+  // et différente (M1) ferait publier. Aucune branche n'est créée.
+  assert.equal(calls.length, 3);
 });
 
 test('publishArtifact fonctionne dans un runtime Figma sans TextEncoder', async () => {
@@ -267,7 +268,7 @@ test('publishArtifact fonctionne dans un runtime Figma sans TextEncoder', async 
 
   try {
     const result = await avecFetch(
-      (url) => sansConfiguration(url) ?? fichier('{"same":true}\n'),
+      (url) => sansConfiguration(url) ?? sansExportEnVol(url) ?? fichier('{"same":true}\n'),
       () => publishArtifact(forge, {
         kind: 'tokens',
         filename: 'tokens.json',
@@ -295,6 +296,8 @@ test('publishArtifact compare aussi un fichier GitHub supérieur à 1 Mo via son
       calls.push(url);
       const absente = sansConfiguration(url);
       if (absente) return absente;
+      const sansDemande = sansExportEnVol(url);
+      if (sansDemande) return sansDemande;
       if (url.includes('/git/blobs/')) {
         return new Response(
           JSON.stringify({ content: encodeBase64(content), encoding: 'base64' }),
@@ -316,7 +319,7 @@ test('publishArtifact compare aussi un fichier GitHub supérieur à 1 Mo via son
     ou: 'branche main',
     pullRequestUrl: null,
   });
-  assert.match(calls[2], /\/git\/blobs\/large-sha$/);
+  assert.ok(calls.some((appel) => /\/git\/blobs\/large-sha$/.test(appel)));
 });
 
 test('publishArtifact ignore meta.exportedAt pour détecter un contrat inchangé', async () => {
@@ -331,7 +334,7 @@ test('publishArtifact ignore meta.exportedAt pour détecter un contrat inchangé
   const result = await avecFetch(
     (url) => {
       calls.push(url);
-      return sansConfiguration(url) ?? fichier(contractOnRepo);
+      return sansConfiguration(url) ?? sansExportEnVol(url) ?? fichier(contractOnRepo);
     },
     () => publishArtifact(forge, {
       kind: 'component',
@@ -349,7 +352,7 @@ test('publishArtifact ignore meta.exportedAt pour détecter un contrat inchangé
     ou: 'branche main',
     pullRequestUrl: null,
   });
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 3);
 });
 
 test('publishArtifact supprime la branche quand l’ouverture de la PR échoue', async () => {

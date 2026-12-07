@@ -143,7 +143,7 @@ export function forgeGithub(config: ConfigurationDeForge): Forge {
   async function demandesOuvertes(): Promise<DemandeOuverte[]> {
     const demandes: DemandeOuverte[] = [];
     for (let page = 1; ; page += 1) {
-      const ouvertes = await githubRequest<{ head: { ref: string }; html_url?: unknown }[]>(
+      const ouvertes = await githubRequest<{ head: { ref: string }; html_url?: unknown; created_at?: unknown }[]>(
         `/repos/${repository}/pulls?state=open&base=${encodeURIComponent(config.baseBranch)}&per_page=100${page === 1 ? '' : `&page=${page}`}`,
       );
       if (!ouvertes) break;
@@ -152,6 +152,7 @@ export function forgeGithub(config: ConfigurationDeForge): Forge {
         .map((pull) => ({
           branche: pull.head.ref,
           url: typeof pull.html_url === 'string' ? pull.html_url : null,
+          creeeLe: typeof pull.created_at === 'string' ? pull.created_at : null,
         })));
       if (ouvertes.length < 100) break;
     }

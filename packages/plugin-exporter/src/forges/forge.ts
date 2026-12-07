@@ -37,7 +37,8 @@ export type VersionDeFichier = Readonly<Record<string, string>>;
 export type FichierLu = { contenu: string; version: VersionDeFichier };
 
 /** Une demande ouverte vers la branche de base. `url` manque quand la forge ne l'a pas rendue. */
-export type DemandeOuverte = { branche: string; url: string | null };
+/** `creeeLe` : date de création de la demande, en ISO 8601, `null` quand la forge ne la rend pas. */
+export type DemandeOuverte = { branche: string; url: string | null; creeeLe: string | null };
 
 export type EcritureDemandee = {
   branche: string;

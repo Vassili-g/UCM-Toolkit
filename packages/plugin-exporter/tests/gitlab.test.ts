@@ -82,19 +82,19 @@ function ecritureReussie(appel: Appel): Response | null {
 
 test('un fichier inchangé sur la base ne crée ni commit ni merge request', async () => {
   const { resultat, appels } = await avecFetch(
-    ({ url }) => (estConfiguration(url) ? introuvable() : fichier('{"same":true}\n')),
+    ({ url }) => (estConfiguration(url) ? introuvable() : estListe(url) ? json([]) : fichier('{"same":true}\n')),
     () => publishArtifact(forge, { kind: 'tokens', filename: 'tokens.json', content: '{"same":true}\n', warnings: [] }),
   );
   assert.deepEqual(resultat, {
     status: 'unchanged', path: 'tokens.json', source: 'les valeurs par défaut', ou: 'branche main', pullRequestUrl: null,
   });
-  assert.equal(appels.length, 2);
+  assert.equal(appels.length, 3);
 });
 
 test('seul meta.exportedAt diffère : aucun export', async () => {
   const surLaBase = contratFigma('IconButton', '1:2');
   const { resultat } = await avecFetch(
-    ({ url }) => (estConfiguration(url) ? introuvable() : fichier(surLaBase)),
+    ({ url }) => (estConfiguration(url) ? introuvable() : estListe(url) ? json([]) : fichier(surLaBase)),
     () => publishArtifact(forge, composant(surLaBase.replace('2026-09-04', '2026-09-05'))),
   );
   assert.equal(resultat.status, 'unchanged');
