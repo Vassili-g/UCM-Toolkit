@@ -3,25 +3,21 @@
  * au DOM ni au sandbox.
  *
  * Une variable de library a pour identifiant sa clé publiée, et une collection la sienne : un alias de valeur importée porte
- * l'identifiant de sa cible (`VariableID:<clé>/<n>`), que `cleDeLaCible` ramène à cette clé pour que la cible se retrouve dans le relevé.
+ * l'identifiant de sa cible (`VariableID:<clé>/<n>`), que `cleDeBibliotheque` ramène à cette clé pour que la cible se retrouve dans le relevé.
  * Une library ne donne le nom d'un mode qu'à l'import et n'en donne ici que l'identifiant : les modes se nomment par leur rang.
  */
 import type { CollectionDeBibliotheque } from '../../messages/bibliotheque';
 import { ciblesDeLaValeur, FORMAT_DU_RELEVE, type CollectionRelevee, type LectureManquee, type Releve, type ValeurSource, type VariableRelevee } from '../../modele';
 import { TEXTES } from '../textes';
+import { cleDeBibliotheque } from 'ucm-plugin-socle/src/identifiantsDeLibrary';
 
 /** La valeur que l'import rend pour une clé : la variable lue, ou le motif pour lequel elle ne se lit pas. */
 export type ValeurImportee = VariableRelevee | { readonly illisible: string };
 
 export const estIllisible = (valeur: ValeurImportee): valeur is { readonly illisible: string } => 'illisible' in valeur;
 
-/** La clé publiée que porte l'identifiant d'une variable de library, `VariableID:<clé>/<node>` ; `null` pour tout autre identifiant. */
-export function cleDeLaCible(id: string): string | null {
-  return /^VariableID:([^/:]+)\//u.exec(id)?.[1] ?? null;
-}
-
 function versLaCle(valeur: ValeurSource): ValeurSource {
-  const versCle = (id: string): string => cleDeLaCible(id) ?? id;
+  const versCle = (id: string): string => cleDeBibliotheque(id) ?? id;
   if (valeur.nature === 'alias') return { ...valeur, cible: versCle(valeur.cible), ...(valeur.opaciteAlias === undefined ? {} : { opaciteAlias: versCle(valeur.opaciteAlias) }) };
   if (valeur.nature === 'couleur' && valeur.opaciteAlias !== undefined) return { ...valeur, opaciteAlias: versCle(valeur.opaciteAlias) };
   return valeur;
@@ -78,7 +74,7 @@ export function ciblesAImporter(valeurs: ReadonlyMap<string, ValeurImportee>, co
     if (estIllisible(importee)) continue;
     for (const valeur of Object.values(importee.valeurs)) {
       for (const cible of ciblesDeLaValeur(valeur)) {
-        const cle = cleDeLaCible(cible) ?? cible;
+        const cle = cleDeBibliotheque(cible) ?? cible;
         if (connues.has(cle) && !deja.has(cle)) cibles.add(cle);
       }
     }

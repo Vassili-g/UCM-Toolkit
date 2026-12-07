@@ -4,7 +4,7 @@ import test from 'node:test';
 
 import type { CollectionDeBibliotheque } from '../src/messages/bibliotheque';
 import type { VariableRelevee } from '../src/modele';
-import { ciblesAImporter, cleDeLaCible, releveDeLibrary, type ValeurImportee } from '../src/ui/bibliotheque/releve';
+import { ciblesAImporter, releveDeLibrary, type ValeurImportee } from '../src/ui/bibliotheque/releve';
 import { cleDeRegleRecue, estReglesRecues, ligneDeRegleRecue, sansDoublon } from '../src/ui/nomenclature/reglesRecues';
 
 const collections: CollectionDeBibliotheque[] = [
@@ -76,12 +76,6 @@ test('la variable d’opacité d’une valeur importée s’importe avec la cibl
   const releve = releveDeLibrary(entrees(valeurs));
   assert.deepEqual(releve.variables.find((variable) => variable.id === 'kt')?.valeurs.a, { nature: 'alias', cible: 'kb', opaciteAlias: 'ko' });
   assert.deepEqual(releve.variables.find((variable) => variable.id === 'kr')?.valeurs.a, { nature: 'couleur', couleur: { r: 0, g: 0, b: 0, a: 1 }, opaciteAlias: 'kp' });
-});
-
-test('la clé d’une cible se lit dans son identifiant de library, jamais dans un identifiant local', () => {
-  assert.equal(cleDeLaCible('VariableID:abc123/45:6'), 'abc123');
-  assert.equal(cleDeLaCible('VariableID:45:6'), null);
-  assert.equal(cleDeLaCible('kb'), null);
 });
 
 const outline = { ancien: 'outline', nouveau: 'outlined', composant: 'Alert', exemple: { ancien: 'alert/color/info/outline/border', nouveau: 'alert/color/info/outlined/border' } };

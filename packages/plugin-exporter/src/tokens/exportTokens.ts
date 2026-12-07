@@ -249,7 +249,7 @@ function maillonDAlias(raw: unknown): MaillonDAlias | null {
 }
 
 /** Les alias que la valeur cite : la couleur d'abord, puis l'opacité. */
-function aliasCites(raw: unknown): VariableAlias[] {
+export function aliasCites(raw: unknown): VariableAlias[] {
   const maillon = maillonDAlias(raw);
   if (!maillon) return [];
   return [
@@ -271,7 +271,7 @@ function variableDeLaChaine(id: string, vus: Set<string>, ctx: ExportContext): V
  * normalisé que `nom` (le mode que l'export décrit, gardé d'un bout à l'autre de
  * la chaîne), sinon dans son mode par défaut.
  */
-function valeurDansLeMode(variable: Variable, nom: string, ctx: ExportContext): unknown {
+export function valeurDansLeMode(variable: Variable, nom: string, ctx: Pick<ExportContext, 'collectionById'>): unknown {
   const collection = ctx.collectionById.get(variable.variableCollectionId);
   if (!collection) return undefined;
   const mode = collection.modes.find((candidat) => normalizeName(candidat.name) === nom)
@@ -673,11 +673,12 @@ const IMPACT_SANS_AXE = 'Le développeur ne pourra pas générer les modes de ce
  * sont ceux de sa collection racine : elle ne compte ni comme un axe, ni comme
  * des variables de plus.
  */
-function estUneExtension(collection: VariableCollection): boolean {
+export function estUneExtension(collection: VariableCollection): boolean {
   return collection.isExtension === true;
 }
 
-const commeExtension = (collection: VariableCollection) => collection as unknown as ExtendedVariableCollection;
+/** Lit les champs d'extension après le jugement d'estUneExtension. */
+export const commeExtension = (collection: VariableCollection) => collection as unknown as ExtendedVariableCollection;
 
 /** Le nom d'extension d'une collection étendue : son nom normalisé, en un seul segment. */
 const nomDExtension = (collection: VariableCollection | ExtendedVariableCollection) =>
@@ -1236,7 +1237,7 @@ function manqueDeCourbe(cause: CauseSansCourbe, mode: string): string {
  * feuille sort donc du fichier, comme une variable écartée pour collision, et
  * un alias qui la vise retombe sur la politique des cibles absentes.
  */
-function ecarterLesEasingsSansCourbe(
+export function ecarterLesEasingsSansCourbe(
   index: VariableIndex,
   ctx: Pick<ExportContext, 'collectionById' | 'variableById' | 'pathById'>,
   warnings: string[],
@@ -1282,14 +1283,13 @@ function ecarterLesEasingsSansCourbe(
  * Les surcharges d'une extension entrent au catalogue comme une variable de
  * plus, sous une clé propre à l'extension, dans la collection étendue.
  */
-function constaterLesAliasesManquants(
+export function releverLesAliasesManquants(
   collections: readonly VariableCollection[],
   collectionById: ReadonlyMap<string, VariableCollection>,
   publiees: Iterable<Variable>,
   axes: ReadonlyMap<string, AxeDeCollection>,
   easingsEcartees: ReadonlyMap<string, string>,
-  warnings: string[],
-): void {
+): { variable: Variable; cible: string; easingEcartee: string | undefined }[] {
   const entrees: VariableDuCatalogue[] = [];
   const variableDeLEntree = new Map<string, Variable>();
   /** L'identifiant de la cible d'un alias, par entrée et par nom de mode : le constat nomme l'un et l'autre. */
@@ -1357,6 +1357,7 @@ function constaterLesAliasesManquants(
   });
 
   const dits = new Set<string>();
+  const releve: ReturnType<typeof releverLesAliasesManquants> = [];
   for (const constat of constats) {
     const cle = String(constat.faits.cle);
     const variable = variableDeLEntree.get(cle);
@@ -1369,12 +1370,27 @@ function constaterLesAliasesManquants(
     const deja = `${variable.id}\u0000${ecartee === undefined ? '' : cible}`;
     if (dits.has(deja)) continue;
     dits.add(deja);
-    pousserSansNode(warnings, `Variable « ${variable.name} »`, ecartee !== undefined
+    releve.push({ variable, cible, easingEcartee: ecartee });
+  }
+  return releve;
+}
+
+/** Nomme chaque alias manquant relevé par le catalogue partagé avec la liste des collections. */
+function constaterLesAliasesManquants(
+  collections: readonly VariableCollection[],
+  collectionById: ReadonlyMap<string, VariableCollection>,
+  publiees: Iterable<Variable>,
+  axes: ReadonlyMap<string, AxeDeCollection>,
+  easingsEcartees: ReadonlyMap<string, string>,
+  warnings: string[],
+): void {
+  for (const { variable, easingEcartee } of releverLesAliasesManquants(collections, collectionById, publiees, axes, easingsEcartees)) {
+    pousserSansNode(warnings, `Variable « ${variable.name} »`, easingEcartee !== undefined
       ? {
         famille: 'fichier',
-        manque: `elle cite la variable « ${ecartee} », que le fichier de tokens ne publie pas.`,
+        manque: `elle cite la variable « ${easingEcartee} », que le fichier de tokens ne publie pas.`,
         impact: 'Le développeur n’aura pas sa valeur.',
-        action: `Choisissez Linear ou Custom bezier pour « ${ecartee} », puis réexportez.`,
+        action: `Choisissez Linear ou Custom bezier pour « ${easingEcartee} », puis réexportez.`,
       }
       : {
         famille: 'fichier',

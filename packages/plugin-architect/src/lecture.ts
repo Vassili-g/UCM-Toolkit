@@ -27,6 +27,7 @@
 import { couleurComposee } from 'ucm-plugin-socle/src/composant/variables';
 import { executerAuPlus, REQUETES_EN_VOL } from 'ucm-plugin-socle/src/composant/analyse/limiteur';
 import { attendrePourLaMesure } from 'ucm-plugin-socle/src/composant/contract/mesure';
+import { cleDeBibliotheque } from 'ucm-plugin-socle/src/identifiantsDeLibrary';
 
 import { ESPACE_ARCHITECT } from '@ucm-kit/core/referentiel';
 import { estCleDeNommage, lireReglesDeNommage } from '@ucm-kit/core/protocoles';
@@ -115,23 +116,6 @@ export function portSansImportParCle(port: PortDeLecture): PortDeLecture {
     getVariableCollectionByIdAsync: (id) => port.getVariableCollectionByIdAsync(id),
     importVariableByKeyAsync: () => Promise.reject(new Error('Cette lecture n’importe aucune variable de library.')),
   };
-}
-
-/**
- * La clé publiée que porte l'identifiant d'une variable de bibliothèque,
- * `VariableID:<clé>/<node>`. Un identifiant local, `VariableID:<node>`, n'en
- * porte pas.
- */
-export function cleDeBibliotheque(id: string): string | null {
-  return /^VariableID:([^/:]+)\//.exec(id)?.[1] ?? null;
-}
-
-/**
- * La clé publiée que porte l'identifiant d'une collection de library, `VariableCollectionId:<clé>/<node>`. Un identifiant local,
- * `VariableCollectionId:<node>`, n'en porte pas.
- */
-export function cleDeCollectionDeBibliotheque(id: string): string | null {
-  return /^VariableCollectionId:([^/:]+)\//.exec(id)?.[1] ?? null;
 }
 
 export type PhaseDeLecture = 'collections' | 'variables' | 'references';

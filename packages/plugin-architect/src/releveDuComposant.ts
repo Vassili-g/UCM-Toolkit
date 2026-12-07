@@ -34,9 +34,9 @@ import { creerMemoireDeRessources, type MemoireDeRessources } from 'ucm-plugin-s
 import { admettreDansLeBudget, BUDGET_DE_LAYERS_PAR_DEFAUT, creerBudgetDeLayers, parcourirLesLayers, type BudgetDeLayers, type EtapeDeLayer } from 'ucm-plugin-socle/src/composant/contract/budget';
 import { espacementSansEffet } from 'ucm-plugin-socle/src/composant/contract/nodeBindings';
 import { compter } from 'ucm-plugin-socle/src/composant/contract/mesure';
+import { cleDeCollectionDeBibliotheque } from 'ucm-plugin-socle/src/identifiantsDeLibrary';
 import { AnalyseAnnulee, creerContexteCooperatif, type ContexteCooperatif, type JetonDAnnulation } from 'ucm-plugin-socle/src/composant/contract/porteeDAnalyse';
 
-import { cleDeCollectionDeBibliotheque } from './lecture';
 import { liaisonsDuNoeudCooperatives, liaisonsDuStyle, type NoeudLu, type SegmentsPartages, type StyleLu } from './consommateurs';
 import { decouper, estUneDependanceDeLImbrique, LiaisonsDesMaitres, marquerLImbrique } from './imbriquesDuReleve';
 import { liaisonsDesSurcharges, type PortDuComposant } from './lectureDuComposant';
