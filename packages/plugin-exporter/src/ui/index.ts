@@ -3,10 +3,9 @@
  * Point d'entrée de l'interface UCM Contract Exporter.
  * Il assemble les vues et route les messages entre le DOM et le sandbox Figma.
  */
-import type { PluginMessage, Provenance } from '../messages';
+import type { Mode, PluginMessage, Provenance } from '../messages';
 import type { CarteCommandeUi } from './components/CarteCommande';
-import type { PageEnTete } from './components/Header';
-import { createHeader } from './components/Header';
+import { createBarre } from './components/Barre';
 import { montrerConfiguration, montrerTravail, type ElementsDeBascule } from 'ucm-plugin-socle/src/ui/EnTete';
 import { createConfigurationPage } from './components/ConfigurationPage';
 import type { OngletConfiguration } from './components/ConfigurationPage';
@@ -24,8 +23,9 @@ import { versSandbox } from './pont';
 const app = document.getElementById('app') as HTMLElement;
 app.className = 'container';
 
-const exportPage = document.createElement('div');
-exportPage.className = 'page-stack';
+/** Le contenu de l'écran de travail : la ligne de repli du dépôt, puis la vue du mode affiché. */
+const travail = document.createElement('div');
+travail.className = 'page-stack';
 
 const composant = createCarteComposant({
   onAnalyser: () => demanderAnalyse(composant, 'analyser-composant'),
@@ -38,11 +38,18 @@ const tokens = createCarteTokens({
   onPublier: () => demanderPublication(tokens),
 });
 
-/*
- * La carte des tokens attend le réglage : l'afficher par défaut la ferait
- * apparaître puis disparaître quand la gestion des tokens est désactivée.
- */
-tokens.element.hidden = true;
+const CARTES: Record<Mode, CarteCommandeUi> = { tokens, composant };
+
+/** Une vue par mode : une seule est visible, selon `modeAffiche()`. */
+function creerVue(mode: Mode, carte: CarteCommandeUi): HTMLDivElement {
+  const vue = document.createElement('div');
+  vue.className = 'page-stack';
+  vue.setAttribute('data-vue', mode);
+  vue.append(carte.element);
+  return vue;
+}
+const vueTokens = creerVue('tokens', tokens);
+const vueComposant = creerVue('composant', composant);
 
 const depotRepli = document.createElement('p');
 depotRepli.className = 'depot-repli';
@@ -52,50 +59,62 @@ const configurationPage = createConfigurationPage();
 const configPage = configurationPage.element;
 
 /**
- * Ce que l'en-tête annonce, par page.
- */
-const PAGES: Record<'export' | 'configuration', PageEnTete> = {
-  export: {
-    title: 'UCM Contract Exporter',
-
-  },
-  configuration: {
-    title: 'Configuration',
-  },
-};
-
-/**
- * Tous les états de la pastille concernent les dépôts : elle ouvre Dépôts.
- * L'engrenage rouvre le dernier onglet consulté pendant la session, Général au
+ * Les deux pages que la barre alterne. L'engrenage rouvre le dernier onglet consulté pendant la session, Général au
  * premier clic.
  */
 function showConfiguration(onglet: OngletConfiguration = configurationPage.ongletActif()) {
   configurationPage.ouvrirOnglet(onglet);
-  montrerConfiguration(bascule());
-  // Le statut de la carte du dépôt actif remplace la pastille sur cette page.
-  header.connection.hidden = true;
-  header.setPage(PAGES.configuration);
+  enConfiguration = true;
+  montrerConfiguration(navigation());
+  rafraichirLaBarre();
 }
 
 /** Les éléments que la bascule du socle montre ou masque. */
-function bascule(): ElementsDeBascule {
-  return { travail: exportPage, configuration: configPage, settingsButton: header.settingsButton, backButton: header.backButton };
+function navigation(): ElementsDeBascule {
+  return { travail, configuration: configPage, settingsButton: barre.settingsButton, backButton: barre.backButton };
 }
 
 function showExports() {
-  montrerTravail(bascule());
-  header.connection.hidden = false;
-  header.setPage(PAGES.export);
+  enConfiguration = false;
+  montrerTravail(navigation());
+  rafraichirLaBarre();
 }
 
-const header = createHeader(PAGES.export, {
-  onSettings: () => showConfiguration(),
-  onConnection: () => {
-    showConfiguration('depots');
-    configurationPage.montrerLActifEnEchec();
+const barre = createBarre({
+  onMode: (mode) => {
+    modeCourant = mode;
+    versSandbox({ type: 'mode', mode });
+    rafraichirLaBarre();
   },
+  onActualiser: () => {
+    const mode = modeAffiche();
+    demanderAnalyse(CARTES[mode], mode === 'tokens' ? 'analyser-tokens' : 'analyser-composant');
+  },
+  onSettings: () => showConfiguration(),
   onBack: showExports,
 });
+
+/** Le mode du dernier message `mode` ou du dernier clic sur la bascule. */
+let modeCourant: Mode = 'tokens';
+let enConfiguration = false;
+
+/** Sans gestion des tokens, le mode Tokens n'existe pas : le mode Composant s'affiche, quoi que dise `modeCourant`. */
+function modeAffiche(): Mode {
+  return gestionDesTokens === true ? modeCourant : 'composant';
+}
+
+/** Recalcule la barre et la vue visible ; elle se relit après chaque message et chaque geste. */
+function rafraichirLaBarre() {
+  const mode = modeAffiche();
+  vueTokens.hidden = mode !== 'tokens';
+  vueComposant.hidden = mode !== 'composant';
+  barre.mettreAJour({
+    mode,
+    bascule: gestionDesTokens === true,
+    actualiser: !occupee && CARTES[mode].estAnalysee(),
+    configuration: enConfiguration,
+  });
+}
 
 let active: CarteCommandeUi = composant;
 let occupee = false;
@@ -127,6 +146,7 @@ function occuper(valeur: boolean) {
   active.marquerOccupee(valeur);
   for (const carte of [composant, tokens]) carte.element.inert = valeur && carte !== active;
   app.setAttribute('aria-busy', String(valeur));
+  rafraichirLaBarre();
 }
 
 function demanderAnalyse(
@@ -167,12 +187,13 @@ function demanderPublication(carte: CarteCommandeUi) {
   versSandbox({ type: 'publier', genre: carte === composant ? 'component' : 'tokens', operation: operationLancee });
 }
 
-exportPage.append(composant.element, depotRepli, tokens.element);
+travail.append(depotRepli, vueTokens, vueComposant);
 
-function updateConnection({ state, pastille }: Extract<PluginMessage, { type: 'connection' }>) {
-  header.connection.dataset.state = state;
-  header.connection.textContent = pastille;
-}
+/**
+ * Le dernier état de connexion reçu. Aucun écran ne l'affiche depuis la disparition de la pastille : le pied de publication
+ * en lira la destination (lot 3.4).
+ */
+const connexion: { dernier: Extract<PluginMessage, { type: 'connection' }> | null } = { dernier: null };
 
 /**
  * Le pied de page porte la version de schéma que ce bundle produit, et la durée
@@ -186,9 +207,12 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
   const message = event.data.pluginMessage;
   if (!message) return;
 
-  if (message.type === 'mode' && !interfaceMontee) {
-    app.append(header.element, exportPage, configPage, piedDePage.element, createResizeGrip(versSandbox));
-    interfaceMontee = true;
+  if (message.type === 'mode') {
+    modeCourant = message.mode;
+    if (!interfaceMontee) {
+      app.append(barre.element, travail, configPage, piedDePage.element, createResizeGrip(versSandbox));
+      interfaceMontee = true;
+    }
   }
 
   if (message.type === 'settings') {
@@ -204,7 +228,6 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
     // premier `settings`, le résumé a pu arriver avant lui et reste.
     if (message.settings.tokens && gestionDesTokens === false) tokens.attendreLeResume();
     gestionDesTokens = message.settings.tokens;
-    tokens.element.hidden = !gestionDesTokens;
   }
 
   if (message.type === 'cible') {
@@ -233,7 +256,7 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
       const publier = active.proposerPublication(message.action);
       if (message.action) publier.focus();
 
-      if ('marquerAnalysee' in active) (active as { marquerAnalysee(): void }).marquerAnalysee();
+      active.marquerAnalysee();
     }
   }
 
@@ -244,7 +267,7 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
   if (message.type === 'depot-enregistre') configurationPage.recevoirEnregistrement(message);
   if (message.type === 'depot-teste') configurationPage.recevoirTest(message);
   if (message.type === 'depots-illisibles') configurationPage.signalerDepotsIllisibles(message);
-  if (message.type === 'connection') updateConnection(message);
+  if (message.type === 'connection') connexion.dernier = message;
 
   if (message.type === 'log' && resultatActuel(message)) active.compteRendu.ajouterPublication(message.text, message.level);
 
@@ -286,6 +309,8 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
   if (message.type === 'demande' && resultatActuel(message)) {
     active.compteRendu.ajouterLien(message.libelle, message.url);
   }
+
+  rafraichirLaBarre();
 };
 
 versSandbox({ type: 'ui-ready' });

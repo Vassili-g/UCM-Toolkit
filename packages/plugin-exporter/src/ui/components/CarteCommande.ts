@@ -27,6 +27,10 @@ export interface CarteCommandeUi {
   ecrireAvancement(fraction: number, fait?: number, total?: number, resteMs?: number): void;
   proposerPublication(action: string | null): BoutonUi;
   marquerOccupee(occupee: boolean): void;
+  /** Le verdict d'une analyse est arrivé ; `reinitialiser()` et `changerDeSujet()` l'effacent. */
+  marquerAnalysee(): void;
+  /** Vrai entre le verdict d'une analyse et la réinitialisation de la carte : la barre propose alors Actualiser. */
+  estAnalysee(): boolean;
   reinitialiser(): void;
   /** Comme `reinitialiser()`, et oublie les sections que le designer avait ouvertes ou repliées. */
   changerDeSujet(): void;
@@ -145,7 +149,10 @@ export function createCarteCommande({
     noteReste.hidden = !noteReste.textContent;
   }
 
+  let analysee = false;
+
   function reinitialiser() {
+    analysee = false;
     compteRendu.reinitialiser();
     publier.hidden = true;
     ecrireNote('', '');
@@ -169,6 +176,12 @@ export function createCarteCommande({
       analyser.disabled = occupee;
       if (occupee) publier.hidden = true;
     },
+
+    marquerAnalysee() {
+      analysee = true;
+    },
+
+    estAnalysee: () => analysee,
 
     reinitialiser,
 

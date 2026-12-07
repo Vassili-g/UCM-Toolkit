@@ -511,7 +511,7 @@ const ETATS = [
     id: 'bascule-de-mode',
     titre: 'Bascule de Tokens vers Composant',
     quand: 'Le sandbox annonce le mode Tokens, puis le mode Composant.',
-    regarder: 'Le premier message monte l’interface actuelle. Le second conserve les deux cartes pendant le lot 3.2.',
+    regarder: 'Le premier message monte la barre sur Tokens, avec la carte des tokens. Le second presse Composant dans la bascule et montre la carte du composant à la place.',
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
@@ -523,9 +523,9 @@ const ETATS = [
     id: 'selection-absente',
     titre: 'Aucune sélection',
     quand:
-      "À l'ouverture, rien de sélectionné dans Figma. Couvre aussi « connecté » : la pastille verte n'a pas d'autre écran.",
+      "À l'ouverture, rien de sélectionné dans Figma, le mode Composant affiché.",
     regarder:
-      "L'écran au repos : deux cartes, et AUCUN geste sur la première. Le bouton d'analyse n'est plus affiché puis grisé — la raison écrite à la place du nom se suffit.",
+      "La carte du composant au repos, et AUCUN geste sur elle. Le bouton d'analyse n'est plus affiché puis grisé — la raison écrite à la place du nom se suffit. Actualiser est absent de la barre.",
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
@@ -572,7 +572,7 @@ const ETATS = [
     titre: 'Composant prêt',
     quand: 'Un component ou component set sélectionné, règles lisibles.',
     regarder:
-      "Les deux cartes au repos : surtitre, sujet, geste. Aucune des deux ne porte de résultat tant que rien n'a tourné, et le geste de publication n'existe nulle part.",
+      "La carte du composant au repos : surtitre, sujet, geste. Elle ne porte aucun résultat tant que rien n'a tourné, le geste de publication n'existe nulle part, et Actualiser est absent de la barre.",
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
@@ -855,7 +855,7 @@ const ETATS = [
     quand:
       "Un export qui publie et laisse un geste à faire dans Figma. L'avertissement employé est parmi les plus longs que le moteur produise.",
     regarder:
-      "L'ordre de lecture d'une carte de commande : le geste, la publication, le verdict, puis le point à corriger. Tout est dans la carte du composant, et la carte des tokens, quand la gestion des tokens est activée, reste intacte en dessous.",
+      "L'ordre de lecture d'une carte de commande : le geste, la publication, le verdict, puis le point à corriger. Tout est dans la carte du composant. La barre propose Actualiser, puisqu'une analyse est terminée.",
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
@@ -872,7 +872,7 @@ const ETATS = [
     quand:
       'Une analyse qui relève trois strokes illisibles et un composant imbriqué sans règles. Le point bloquant arrive ici après les trois autres : l’interface le place en tête quel que soit son rang d’arrivée.',
     regarder:
-      'Le point bloquant EN PREMIER, alors qu’il est arrivé après les trois autres. C’est l’écran qui dit si la pastille et le fond suffisent à le détacher sans rien ajouter. Sous lui, la ligne du total dit « 3 points, 1 type » : le bloquant n’y est pas compté, il se lit avant. Les trois strokes tiennent dans une seule section, ouverte.',
+      'Le point bloquant EN PREMIER, alors qu’il est arrivé après les trois autres. C’est l’écran qui dit si la pastille du point et le fond suffisent à le détacher sans rien ajouter. Sous lui, la ligne du total dit « 3 points, 1 type » : le bloquant n’y est pas compté, il se lit avant. Les trois strokes tiennent dans une seule section, ouverte.',
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
@@ -995,7 +995,7 @@ const ETATS = [
     quand:
       "Une matrice de variants dont le layout n'est pas tokenisé. C'est le volume que le protocole de relecture exige de regarder.",
     regarder:
-      "Le compte rendu tient-il ? Cinq sections repliées DANS la carte du composant, chacune avec son compte et les calques qu'elle vise, sous la ligne « 20 points, 5 types » et son bouton « Tout déplier ». La carte des tokens, quand la gestion des tokens est activée, suit juste dessous. « Tout déplier » ouvre les vingt cartes : c'est le pire défilement.",
+      "Le compte rendu tient-il ? Cinq sections repliées DANS la carte du composant, chacune avec son compte et les calques qu'elle vise, sous la ligne « 20 points, 5 types » et son bouton « Tout déplier ». « Tout déplier » ouvre les vingt cartes : c'est le pire défilement.",
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
@@ -1155,9 +1155,9 @@ const ETATS = [
     forge: 'aucune',
     titre: 'Dépôt non configuré, au repos',
     quand:
-      "Premier lancement : aucun réglage de dépôt. Rien d'autre que la pastille rouge ne l'annonce.",
+      "Premier lancement : aucun réglage de dépôt.",
     regarder:
-      "La ligne ambre « Aucun dépôt enregistré » : le seul reste du bloc destination, et la seule chose qu'il disait que rien d'autre ne dit avant le clic. La pastille dit « aucun dépôt ».",
+      "La ligne ambre « Aucun dépôt enregistré » : le seul reste du bloc destination, et la seule chose qu'il disait que rien d'autre ne dit avant le clic. Aucune pastille de connexion n'existe plus ; le pied de publication portera cette information (3.4).",
     existe: true,
     atteinte: [
       ...ouverture('non-configure'),
@@ -1198,9 +1198,9 @@ const ETATS = [
     gestionDesTokens: false,
     titre: 'Gestion des tokens désactivée, écran de travail',
     quand:
-      "Le designer a désactivé « Gérer les tokens » dans l'onglet Général. Le sandbox ne lit pas les collections du fichier, et la carte des tokens n'apparaît pas.",
+      "Le designer a désactivé « Gérer les tokens » dans l'onglet Général. Le sandbox ne lit pas les collections du fichier, et la bascule de mode disparaît.",
     regarder:
-      "Une seule carte, celle du composant, et l'alerte de repli sous elle quand elle existe. La hauteur libérée revient au compte rendu du composant, et rien ne signale l'absence de la seconde carte.",
+      "La barre sans bascule, le mode Composant seul, et l'alerte de repli sous la carte du composant quand elle existe. La hauteur libérée revient au compte rendu du composant, et rien ne signale l'absence du mode Tokens.",
     existe: true,
     atteinte: [
       ...ouverture('connecte', null, TERMES_GITHUB, false),
@@ -1210,17 +1210,10 @@ const ETATS = [
   {
     id: 'connexion-en-cours',
     titre: 'Connexion en cours',
-    quand:
-      "`refreshConfiguration` teste la forge à l'ouverture. La pastille passe au gris le temps du GET.",
-    regarder:
-      "La pastille est au-dessus du titre du produit, et elle n'est pas cliquable alors qu'elle porte la seule information qui demande un geste.",
-    existe: true,
-    atteinte: [
-      { message: { type: 'schema-version', version: VERSION_CONTRAT } },
-      { message: { type: 'settings', settings: REGLAGES } },
-      { message: { type: 'connection', ...etatDeConnexion('verification', { termes: TERMES_GITHUB, nom: DEPOTS_PUBLICS.github.nom }) } },
-      SELECTION_VIDE,
-    ],
+    quand: "`refreshConfiguration` teste la forge à l'ouverture : la connexion se vérifie le temps du GET.",
+    regarder: null,
+    existe: false,
+    attendu: '3.4',
   },
   {
     id: 'config-depot-illisible',
@@ -1327,13 +1320,9 @@ const ETATS = [
     id: 'connexion-jeton-refuse',
     titre: 'Jeton refusé, sur l’écran de travail',
     quand: "GitHub répond 401 au test d'ouverture. Deux autres causes existent — droits manquants (403) et repository introuvable (404) — et se corrigent autrement.",
-    regarder:
-      "La pastille NOMME la cause au lieu de dire « non connecté », et c'est un bouton : le geste se fait là où elle mène.",
-    existe: true,
-    atteinte: [
-      ...ouverture('jeton-refuse'),
-      SELECTION_VIDE,
-    ],
+    regarder: null,
+    existe: false,
+    attendu: '3.4',
   },
   {
     id: 'gitlab-connecte',
@@ -1351,7 +1340,7 @@ const ETATS = [
     id: 'depots-aucun',
     forge: 'aucune',
     titre: 'Onglet Dépôts, aucun dépôt enregistré',
-    quand: "Premier lancement : la pastille mène à l'onglet Dépôts, vide.",
+    quand: "Premier lancement : l'engrenage mène à l'onglet Dépôts, vide.",
     regarder: "Le bouton « Ajouter un dépôt », puis la phrase « Ajoutez un dépôt pour publier vos exports. » : rien d'autre ne demande un geste.",
     existe: true,
     atteinte: [...ouverture('non-configure'), ...OUVRIR_DEPOTS],
@@ -1443,21 +1432,22 @@ const ETATS = [
   },
   {
     id: 'depots-actif-jeton-refuse',
-    titre: 'Dépôt actif en échec, arrivée par la pastille',
-    quand: "GitHub refuse le jeton du dépôt actif. Le designer clique sur la pastille « jeton refusé » de l'écran de travail.",
-    regarder: "La carte arrive dépliée : « Jeton refusé » en rouge à la place de « Connecté », et le geste en tête de la carte, au-dessus du champ qu'il désigne.",
+    titre: 'Dépôt actif en échec, carte dépliée',
+    quand: "GitHub refuse le jeton du dépôt actif. Le designer ouvre la configuration par l'engrenage, puis déplie la carte du dépôt.",
+    regarder: "La carte dépliée : « Jeton refusé » en rouge à la place de « Connecté », et le geste en tête de la carte, au-dessus du champ qu'il désigne. L'arrivée directe depuis le pied de publication vient avec le lot 3.4.",
     existe: true,
     atteinte: [
       ...ouverture('jeton-refuse'),
       carteTestee('github', 'jeton-refuse', { statut: 401 }),
       SELECTION_VIDE,
-      { clic: '.connection-status' },
+      ...OUVRIR_DEPOTS,
+      { clic: `${carte(1)} .carte-depot-nom` },
     ],
   },
   {
     id: 'gitlab-depots-actif-introuvable',
     forge: 'gitlab',
-    titre: 'Projet GitLab introuvable, arrivée par la pastille',
+    titre: 'Projet GitLab introuvable, carte dépliée',
     quand: 'GitLab répond 404 : adresse fautive, ou projet privé auquel le jeton n’a pas accès.',
     regarder: "Le geste dit que le projet peut être privé, et qu'une adresse fausse se corrige en supprimant ce dépôt puis en ajoutant la bonne : l'adresse ne se modifie plus.",
     existe: true,
@@ -1465,7 +1455,8 @@ const ETATS = [
       ...ouverture('depot-introuvable', TOKENS_PRESENTS, TERMES_GITLAB),
       carteTestee('gitlab', 'depot-introuvable', { statut: 404 }),
       SELECTION_VIDE,
-      { clic: '.connection-status' },
+      ...OUVRIR_DEPOTS,
+      { clic: `${carte(1)} .carte-depot-nom` },
     ],
   },
   {
@@ -1528,15 +1519,10 @@ const ETATS = [
   {
     id: 'travail-export-local',
     titre: 'Écran de travail en export local',
-    quand: "L'export local est activé : aucun test ne part vers la forge à l'ouverture.",
-    regarder:
-      "La pastille « Export en local » porte la couleur d'avertissement, et aucune ligne ne la répète sous la carte du composant. Un export local oublié se lit avant tout clic.",
-    existe: true,
-    atteinte: [
-      ...ouverture('connecte'),
-      ...exportLocal(['github'], 'github'),
-      SELECTION_PRETE,
-    ],
+    quand: "L'export local est activé : aucun test ne part vers la forge à l'ouverture. La destination du pied porte le nom du fichier.",
+    regarder: null,
+    existe: false,
+    attendu: '3.4',
   },
   {
     id: 'export-local-termine',
@@ -1632,7 +1618,7 @@ const ETATS = [
     gestionDesTokens: false,
     titre: 'Composant analysé, gestion des tokens désactivée',
     quand: "L'équipe publie ses contrats sans tokens : l'analyse ne lit pas l'état des tokens du projet GitLab.",
-    regarder: 'Le verdict propose la publication sans aucune consigne sur les tokens, et la carte des tokens est absente.',
+    regarder: 'Le verdict propose la publication sans aucune consigne sur les tokens, et la barre n’a pas de bascule.',
     existe: true,
     atteinte: [
       ...ouverture('connecte', null, TERMES_GITLAB, false),
@@ -1654,25 +1640,12 @@ const ETATS = [
   {
     id: 'pastille-nom-long',
     forge: 'gitlab',
-    titre: 'Pastille d’un projet au nom long, sans séparateur',
+    titre: 'Destination d’un projet au nom long, sans séparateur',
     quand:
       "Le projet GitLab actif vit sous deux sous-groupes, et le dernier segment de son adresse est un seul mot de plus de quarante caractères.",
-    regarder:
-      "À 320 px, la pastille passe à la ligne à l'intérieur du nom, sans déborder de la fenêtre ni tronquer le texte : ni points de suspension, ni barre de défilement horizontale.",
-    existe: true,
-    atteinte: [
-      { message: { type: 'schema-version', version: VERSION_CONTRAT } },
-      {
-        message: {
-          type: 'connection',
-          ...etatDeConnexion('jeton-refuse', {
-            termes: TERMES_GITLAB,
-            nom: nomDuDepot('mon-groupe/equipe-produit/designsystemmobileetwebdeuxmillevingtsix'),
-          }),
-        },
-      },
-      SELECTION_PRETE,
-    ],
+    regarder: null,
+    existe: false,
+    attendu: '3.4',
   },
   {
     id: 'gitlab-merge-request-creee',
@@ -1755,4 +1728,25 @@ function avecProvenance(etat) {
   return { ...etat, atteinte };
 }
 
-module.exports = { ETATS: ETATS.map(avecProvenance), VERSION_CONTRAT };
+/**
+ * L'écran de travail a deux vues, une par mode, et la barre ne montre que celle du mode annoncé. Un état joue le mode
+ * Composant, celui où le sandbox ouvre le plugin quand un composant est sélectionné, sauf s'il porte sur les tokens ou sur la
+ * configuration. Un état sans message `mode` en reçoit un en tête : sans lui, l'interface ne se monte pas.
+ */
+const RESTE_EN_MODE_TOKENS = new Set(['bascule-de-mode', 'fichier-sans-tokens', 'export-tokens-reussi', 'tokens-sans-profil', 'erreur-ui']);
+const MODE_COMPOSANT = { message: { type: 'mode', mode: 'composant' } };
+const MODE_TOKENS = { message: { type: 'mode', mode: 'tokens' } };
+
+function avecSonMode(etat) {
+  if (!etat.atteinte) return etat;
+  const rang = etat.atteinte.findIndex((etape) => etape.message?.type === 'mode');
+  const surLesTokens = RESTE_EN_MODE_TOKENS.has(etat.id)
+    || etat.atteinte.some((etape) => etape.clic?.includes('.carte-tokens') || etape.clic === '.icon-button' || etape.clic?.includes('#onglet'));
+  const mode = surLesTokens ? MODE_TOKENS : MODE_COMPOSANT;
+  const atteinte = [...etat.atteinte];
+  if (rang === -1) atteinte.unshift(mode);
+  else if (!surLesTokens) atteinte[rang] = mode;
+  return { ...etat, atteinte };
+}
+
+module.exports = { ETATS: ETATS.map(avecSonMode).map(avecProvenance), VERSION_CONTRAT };
