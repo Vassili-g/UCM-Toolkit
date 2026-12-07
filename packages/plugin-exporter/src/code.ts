@@ -56,7 +56,8 @@ import type { ContratLu } from 'ucm-plugin-socle/src/composant/template/modele';
 import { extractContractPropertyModel } from 'ucm-plugin-socle/src/composant/contract/parsers';
 import { creerLesReglesEnUnGeste } from 'ucm-plugin-socle/src/composant/template/ecriture';
 import type { CibleDeCreation } from 'ucm-plugin-socle/src/composant/template/ecriture';
-import type { PluginMessage, Provenance, UiRequest } from './messages';
+import type { Mode, PluginMessage, Provenance, UiRequest } from './messages';
+import { modeDOuverture } from './modeDOuverture';
 import type { Annonce } from 'ucm-plugin-socle/src/composant/annonce';
 import {
   etatDeCarte,
@@ -503,6 +504,19 @@ const analysesGardees = new Map<ArtifactKind, AnalyseGardee>();
 let selectionCourante = figma.currentPage.selection.map((node) => node.id).join(',');
 let operationEnCours: ArtifactKind | 'regles' | null = null;
 let publicationEnCours = false;
+let mode = modeDOuverture(figma.currentPage.selection);
+versUi({ type: 'mode', mode });
+
+function changerMode(nouveauMode: Mode): void {
+  if (nouveauMode !== mode) {
+    mode = nouveauMode;
+    if ((operationEnCours === 'component' || operationEnCours === 'tokens') && !publicationEnCours) {
+      annulation ??= 'demandee';
+    }
+  }
+  versUi({ type: 'mode', mode });
+}
+
 /** La destination de l'analyse en cours, `null` hors analyse. */
 let destinationDeLAnalyse: string | null = null;
 
@@ -1229,7 +1243,14 @@ function pageDe(node: BaseNode): PageNode | null {
 }
 
 async function traiterMessage(message: UiRequest): Promise<void> {
+  if (message.type === 'mode') {
+    if (message.mode === 'tokens' || message.mode === 'composant') changerMode(message.mode);
+    return;
+  }
+
   if (message.type === 'ui-ready') {
+    // L'iframe peut manquer le message envoyé au chargement du sandbox.
+    versUi({ type: 'mode', mode });
     // Figma peut servir un bundle plus ancien que celui du disque. Sans version
     // affichée, un export « sans changement » est indiscernable d'un plugin
     // périmé : on annonce d'emblée le schéma que ce code produit.
@@ -1252,6 +1273,7 @@ async function traiterMessage(message: UiRequest): Promise<void> {
       .then(() => reportSelectionState())
       .catch(signalerEchec);
     const gestionDesTokens = await parLaFile(lireGestionDesTokens);
+    if (!gestionDesTokens) changerMode('composant');
     await Promise.all([
       reportSelectionState(),
       refreshConfiguration(),
@@ -1270,6 +1292,7 @@ async function traiterMessage(message: UiRequest): Promise<void> {
       void refreshConfiguration().catch(() => undefined);
       throw erreur;
     }
+    if (!message.valeur) changerMode('composant');
     // La destination change : `annoncerReglages` annule une analyse en cours.
     await refreshConfiguration();
     if (message.valeur) await resumerLesTokens();

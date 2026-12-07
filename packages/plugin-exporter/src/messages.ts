@@ -21,6 +21,8 @@ export type { FamilleDePoint } from 'ucm-plugin-socle/src/composant/contract/fam
 /** Niveau d'une ligne de compte rendu : il décide de sa couleur et de son marqueur. */
 export type LogLevel = 'info' | 'success' | 'error';
 
+export type Mode = 'tokens' | 'composant';
+
 /**
  * D'où vient un résultat d'opération : la clé de destination que l'opération a
  * lue, et le numéro que l'interface a donné à sa demande. L'interface écarte un
@@ -62,6 +64,7 @@ export type UiRequest =
    * rien ; la publication consomme ce qu'elle a produit.
    */
   | { type: 'ui-ready' }
+  | { type: 'mode'; mode: Mode }
   | { type: 'analyser-composant' | 'analyser-tokens'; operation: number }
   | { type: 'publier'; genre: 'component' | 'tokens'; operation: number }
   /**
@@ -111,6 +114,7 @@ export type UiRequest =
 
 /** Ce que le sandbox dit à l'UI. */
 export type PluginMessage =
+  | { type: 'mode'; mode: Mode }
   /** Les réglages publics rechargés : aucun jeton ne traverse cette frontière. */
   | { type: 'settings'; settings: ReglagesPublics }
   /**
