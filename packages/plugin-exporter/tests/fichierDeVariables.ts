@@ -36,7 +36,7 @@ const bezier = (x1: number, y1: number, x2: number, y2: number) =>
 const easing = (type: MotionEasing['type']) => ({ type }) as MotionEasing;
 
 /** Un text style local, réduit à ce que l'export en lit. */
-function textStyle(
+export function textStyle(
   name: string,
   boundVariables: Partial<Record<VariableBindableTextField, VariableAlias>>,
 ): TextStyle {
@@ -105,6 +105,24 @@ export function variable(
   return {
     id, name, resolvedType, scopes, valuesByMode, variableCollectionId: proprietaire.id,
   } as unknown as Variable;
+}
+
+/** Une collection publiée dont la lecture ne l'importe pas dans le fichier local. */
+export function collectionDistante(id: string, name: string, modes: string[], key: string): VariableCollection {
+  return { ...collection(id, name, modes), remote: true, key } as VariableCollection;
+}
+
+/** Une variable publiée, avec sa clé commune à la library et à ses consommateurs. */
+export function variableDistante(
+  proprietaire: VariableCollection,
+  id: string,
+  name: string,
+  resolvedType: VariableResolvedDataType,
+  valeurs: Valeur[],
+  key: string,
+  scopes: VariableScope[] = ['ALL_SCOPES'],
+): Variable {
+  return { ...variable(proprietaire, id, name, resolvedType, valeurs, scopes), remote: true, key } as Variable;
 }
 
 /** Le fichier complet, reconstruit à chaque appel : un test peut le modifier sans toucher aux autres. */
