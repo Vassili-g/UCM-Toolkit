@@ -41,6 +41,9 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 - modeDOuverture.ts : mode initial selon les nœuds sélectionnés
 - ui/ : interface du plugin
 
+## src/ui/
+- textes.ts : catalogue des textes de l’en-tête et du pied de page
+
 ## src/tokens/
 - exportTokens.ts : export DTCG
 - familles.ts : type d'une famille STRING, décidé sur une composante d'alias

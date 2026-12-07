@@ -19,6 +19,7 @@ import { MOTS_DE_FORGE } from './motsDeForge';
 
 /** Les fichiers dont les chaînes atteignent l'écran du designer. */
 const SOURCES = [
+  '../src/ui/textes.ts',
   '../src/code.ts',
   '../src/connexion.ts',
   '../src/forges/termes.ts',

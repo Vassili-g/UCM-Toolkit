@@ -3,21 +3,7 @@
  * la dernière analyse, dépliable étape par étape.
  */
 import type { TraceDeMesure } from 'ucm-plugin-socle/src/composant/contract/mesure';
-
-/** Le libellé de chaque étape de la trace ; une étape inconnue garde son nom. */
-const LIBELLES_DES_ETAPES: Record<string, string> = {
-  regles: 'Règles d’usage',
-  variants: 'Variants',
-  index: 'Index des composants référencés',
-  composition: 'Composition',
-  wrapper: 'Wrapper',
-  variables: 'Variables',
-  structure: 'Structure',
-  echantillons: 'Échantillons',
-  compaction: 'Compaction',
-  serialisation: 'Sérialisation',
-  depot: 'Lecture du dépôt',
-};
+import { TEXTES } from '../textes';
 
 export interface PiedDePageUi {
   element: HTMLElement;
@@ -27,8 +13,7 @@ export interface PiedDePageUi {
 
 /** « 850 ms » sous la seconde, « 4,2 s » au-delà. */
 export function duree(ms: number): string {
-  if (ms < 1000) return `${Math.round(ms)} ms`;
-  return `${(ms / 1000).toFixed(1).replace('.', ',')} s`;
+  return TEXTES.pied.duree(ms);
 }
 
 /** Copie un texte sans l'API du presse-papiers, que l'iframe d'un plugin peut refuser. */
@@ -60,15 +45,15 @@ export function createPiedDePage(): PiedDePageUi {
   const copie = document.createElement('button');
   copie.type = 'button';
   copie.className = 'pied-copie';
-  copie.textContent = 'Copier la trace';
+  copie.textContent = TEXTES.pied.copierTrace;
   mesure.append(resume, etapes, copie);
 
   let traceAffichee = '';
   copie.addEventListener('click', () => {
     copier(traceAffichee);
-    copie.textContent = 'Trace copiée';
+    copie.textContent = TEXTES.pied.traceCopiee;
     setTimeout(() => {
-      copie.textContent = 'Copier la trace';
+      copie.textContent = TEXTES.pied.copierTrace;
     }, 1500);
   });
 
@@ -78,16 +63,16 @@ export function createPiedDePage(): PiedDePageUi {
     element: footer,
 
     afficherVersion(numero: string) {
-      version.textContent = `Schéma de contrat ${numero}`;
+      version.textContent = TEXTES.pied.version(numero);
       footer.hidden = false;
     },
 
     afficherMesure(trace: TraceDeMesure) {
       traceAffichee = JSON.stringify(trace, null, 2);
-      resume.textContent = `Analyse en ${duree(trace.totalMs)}`;
+      resume.textContent = TEXTES.pied.analyse(duree(trace.totalMs));
       etapes.replaceChildren(...trace.etapes.flatMap(({ nom, ms }) => {
         const terme = document.createElement('dt');
-        terme.textContent = LIBELLES_DES_ETAPES[nom] ?? nom;
+        terme.textContent = TEXTES.pied.etapes[nom] ?? nom;
         const valeur = document.createElement('dd');
         valeur.textContent = duree(ms);
         return [terme, valeur];

@@ -5,6 +5,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { TAILLE_MINIMALE, TAILLE_PAR_DEFAUT, tailleValide } from '../src/fenetre';
 
+test('la fenêtre s’ouvre à 400 × 600 sans taille rangée', () => {
+  assert.deepEqual(tailleValide(undefined), { largeur: 400, hauteur: 600 });
+});
+
+test('une largeur rangée de 320 est relevée à 400', () => {
+  assert.deepEqual(tailleValide({ largeur: 320, hauteur: 480 }), { largeur: 400, hauteur: 480 });
+});
+
 test('une taille confortable passe telle quelle', () => {
   assert.deepEqual(tailleValide({ largeur: 520, hauteur: 640 }), { largeur: 520, hauteur: 640 });
 });

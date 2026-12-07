@@ -7,10 +7,10 @@ import * as socle from 'ucm-plugin-socle/src/fenetre';
 export type { TailleFenetre } from 'ucm-plugin-socle/src/fenetre';
 
 /** La taille d'ouverture, tant que rien n'a été rangé. */
-export const TAILLE_PAR_DEFAUT = { largeur: 380, hauteur: 500 } as const;
+export const TAILLE_PAR_DEFAUT = { largeur: 400, hauteur: 600 } as const;
 
 /** En dessous, l'interface cesse d'être lisible : bien avant le 70 × 0 de Figma. */
-export const TAILLE_MINIMALE = { largeur: 320, hauteur: 320 } as const;
+export const TAILLE_MINIMALE = { largeur: 400, hauteur: 320 } as const;
 
 const BORNES: socle.BornesFenetre = { defaut: TAILLE_PAR_DEFAUT, minimale: TAILLE_MINIMALE, cle: 'tailleFenetre' };
 

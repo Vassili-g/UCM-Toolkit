@@ -444,7 +444,7 @@
  * le porte. Le rouge n'apparaît nulle part ici — il est réservé à
  * l'impossibilité d'exporter, qui vit dans le verdict.
  */
-.carte {
+.exporter-carte-point {
   display: grid;
   gap: var(--espace-serre);
   justify-items: start;
@@ -469,7 +469,7 @@
  * La pastille NOMME la sévérité, elle ne fait pas que la colorer : une puce ou
  * un fond seuls demandent au lecteur de connaître le code couleur.
  */
-.pastille {
+.exporter-pastille-point {
   padding: 0 var(--espace-serre);
   border-radius: var(--espace-serre);
   font-size: var(--corps);
