@@ -1,8 +1,12 @@
-/** Textes de l’en-tête et du pied de l’Exporter. */
+/** Textes de la barre et du pied de l’Exporter. */
 export const TEXTES = {
   enTete: {
     configuration: 'Configuration',
     ouvrirConfiguration: 'Ouvrir la configuration',
+    mode: 'Mode',
+    modeTokens: 'Tokens',
+    modeComposant: 'Composant',
+    actualiser: 'Actualiser',
   },
   pied: {
     copierTrace: 'Copier la trace',

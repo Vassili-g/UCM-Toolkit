@@ -15,7 +15,6 @@ type MessageCible = Extract<PluginMessage, { type: 'cible' }>;
 /** Ce que le routeur UI pilote sur la carte du composant. */
 export interface CarteComposantUi extends CarteCommandeUi {
   afficher(message: MessageCible): void;
-  marquerAnalysee(): void;
   /** La page que le parcours des règles charge, sur le nombre à charger. */
   suivreLaRecherche(rang: number, total: number): void;
 }
@@ -176,6 +175,7 @@ export function createCarteComposant({
 
     marquerAnalysee() {
       analysee = true;
+      carte.marquerAnalysee();
       rafraichirGeste();
     },
 

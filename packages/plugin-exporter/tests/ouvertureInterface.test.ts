@@ -13,11 +13,11 @@ const source = ts.transpileModule(readFileSync(join(__dirname, '../src/ui/index.
 for (const immediat of [false, true]) {
   test(`le premier rendu attend mode, reçu ${immediat ? 'en réponse immédiate à ui-ready' : 'après ui-ready'}`, () => {
     const app = { className: '', enfants: [] as unknown[], append(...elements: unknown[]) { this.enfants.push(...elements); } };
-    const element = () => ({ hidden: false, append() {} });
-    const carte = () => ({ element: element() });
+    const element = () => ({ hidden: false, append() {}, setAttribute() {} });
+    const carte = () => ({ element: element(), estAnalysee: () => false });
     const envois: unknown[] = [];
     const modules: Record<string, unknown> = {
-      './components/Header': { createHeader: () => ({ element: element() }) },
+      './components/Barre': { createBarre: () => ({ element: element(), mettreAJour() {} }) },
       'ucm-plugin-socle/src/ui/EnTete': {},
       './components/ConfigurationPage': { createConfigurationPage: () => ({ element: element() }) },
       './components/CarteComposant': { createCarteComposant: carte },
