@@ -21,7 +21,7 @@ import type { ResultatInterne } from '../analyse/resultat';
  * `nodeId` assurent alors la traçabilité ; une distribution privée peut encore
  * fournir le lien sans changer le format.
  */
-function buildMeta(
+export function buildMeta(
   componentSet: ComponentNode | ComponentSetNode,
 ): Omit<ContractMeta, 'diagnostics' | 'coverage'> {
   const fileKey = figma.fileKey ?? null;
