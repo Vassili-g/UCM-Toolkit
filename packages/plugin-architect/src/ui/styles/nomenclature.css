@@ -1246,11 +1246,6 @@
   font-family: var(--police-code);
 }
 
-.noms-zone-hors-champ {
-  position: fixed;
-  top: 0;
-  left: -9999px;
-}
 
 .fiche-conflit {
   border: 1px solid var(--texte-avertissement);

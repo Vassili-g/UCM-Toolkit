@@ -123,6 +123,7 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 - Bande.ts : `creerBande` (`.bande-element` : signe, titre, nombre, chevron sous `aria-expanded` ; variante `compacte` de 22 px), `creerBandeTenue` et `creerBandeEnCours` (groupes sans bouton), `creerPuce` (`.puce-element` à `aria-pressed`) et `creerGroupeDePuces` (`.sommaire-elements`, variante `compact`)
 - EtatVide.ts : `creerEtatVide` (`.vc-vide`, texte centré et pictogramme `vide` facultatif)
 - Jauge.ts : `creerJauge` (`.jauge`, `role="progressbar"` ; `valeur` de 0 à 1, `null` pour le mode indéterminé)
+- PressePapiers.ts : `copierTexte` et `copierAvecRepli`, la copie dans le presse-papiers de tous les plugins (`navigator.clipboard`, puis zone de texte et `execCommand`)
 - Filtre.ts : puce de filtre et recherche active
 - Signe.ts : la tuile d'un signe de `SIGNES` (kit) : taille 14, 16 ou 24 px, gris ou dans la teinte de sa famille, valeur de couleur de token dans la tuile ; `creerSvgDuSigne` pose le SVG d'un signe par `createElementNS`, `creerGlyphe` et `glypheDe` donnent les caractères des glyphes de la famille `interface`
 - PoigneeDeSeparation.ts : poignée entre deux vues

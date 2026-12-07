@@ -52,7 +52,7 @@ import { estUneInformation } from '../panneau/elements';
 import { creerSectionVariants } from '../composant/variants';
 import type { ApercuRecu } from '../etat';
 import { versSandbox } from '../pont';
-import { copierTexte } from '../pressePapiers';
+import { copierTexte } from 'ucm-plugin-socle/src/ui/PressePapiers';
 import { TEXTES } from '../textes';
 import { couleurCss } from '../valeurs';
 

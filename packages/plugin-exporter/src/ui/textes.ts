@@ -1,4 +1,4 @@
-/** Textes de la barre et du pied de l’Exporter. */
+/** Textes de la barre, du pied de publication et des informations de la configuration. */
 export const TEXTES = {
   enTete: {
     configuration: 'Configuration',
@@ -23,7 +23,7 @@ export const TEXTES = {
       cibleIllisible: 'Le composant sélectionné ne se lit pas.',
     },
   },
-  pied: {
+  informations: {
     copierTrace: 'Copier la trace',
     traceCopiee: 'Trace copiée',
     version: (numero: string) => `Schéma de contrat ${numero}`,

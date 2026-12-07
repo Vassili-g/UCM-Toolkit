@@ -8,7 +8,7 @@ import { TEXTES } from '../textes';
 import { TEXTES_PREPARATION as T } from '../textes/preparation';
 import { versSandbox } from '../pont';
 import { poserLeTexteEnrichi } from '../ignores/texte';
-import { copierTexte } from '../pressePapiers';
+import { copierTexte } from 'ucm-plugin-socle/src/ui/PressePapiers';
 
 export interface Preparation {
   readonly element: HTMLElement;

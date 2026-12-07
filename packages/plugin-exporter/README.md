@@ -161,8 +161,8 @@ designer ait besoin de lire.
 
 ## Mesurer une analyse
 
-Chaque analyse se mesure, sans build dédié. Après le verdict, le pied de page
-affiche « Analyse en 4,2 s » à côté de la version de schéma. Un clic déplie la
+Chaque analyse se mesure, sans build dédié. Après le verdict, l'onglet Général de la
+configuration affiche « Analyse en 4,2 s » sous la version de schéma. Un clic déplie la
 durée de chaque étape, et « Copier la trace » copie l'objet JSON complet. La
 même trace part dans la console du plugin
 (`Plugins > Development > Open console`), sur une ligne `[ucm:mesure]` :

@@ -38,7 +38,7 @@ const verdict = (entree) => ({ message: { type: 'verdict', ...verdictDePrevol({ 
 /**
  * La version de schéma est lue à sa source. Une capture qui afficherait un
  * numéro que le code ne produit plus enseignerait exactement le contraire de
- * ce que ce pied de page existe pour dire.
+ * ce que cette ligne de l'onglet Général existe pour dire.
  */
 const VERSION_CONTRAT = /CONTRACT_VERSION = '([^']+)'/.exec(
   fs.readFileSync(path.resolve(__dirname, '../../kit/src/format/version.ts'), 'utf8'),
@@ -810,9 +810,9 @@ const ETATS = [
     id: 'mesure-de-l-analyse',
     titre: 'Durée de la dernière analyse, dépliée',
     quand:
-      'Après le verdict d’une analyse, le pied de page porte sa durée ; un clic déplie le détail par étape.',
+      'Après le verdict d’une analyse, le designer ouvre la configuration : l’onglet Général porte la durée de l’analyse ; un clic déplie le détail par étape.',
     regarder:
-      'La durée suit la version de schéma sur la même ligne. Le détail aligne les durées à droite, et « Copier la trace » reste lisible sans être un bouton plein.',
+      'La durée suit la version de schéma, sous les interrupteurs. Le détail aligne les durées à droite, et « Copier la trace » reste lisible sans être un bouton plein.',
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
@@ -841,7 +841,8 @@ const ETATS = [
           },
         },
       },
-      { clic: '.pied-mesure > summary' },
+      { clic: '.icon-button' },
+      { clic: '.infos-mesure > summary' },
     ],
   },
   {
@@ -1277,7 +1278,7 @@ const ETATS = [
     quand:
       "Un fichier Figma créé avant la gestion des couleurs : son profil vaut LEGACY, et l'export publie ses couleurs en sRGB.",
     regarder:
-      'Un seul avertissement dans la carte des tokens, jamais un par couleur, et le format annoncé sous le résumé. Le geste nomme le menu File color profile, que le designer cherche tel quel dans Figma.',
+      'Un seul avertissement dans le compte rendu des tokens, jamais un par couleur. Le geste nomme le menu File color profile, que le designer cherche tel quel dans Figma.',
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
@@ -1328,6 +1329,22 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
+      { clic: '.icon-button' },
+    ],
+  },
+  {
+    id: 'general-format-tokens',
+    titre: 'Configuration, format de tokens lu',
+    quand: "Une analyse des tokens a produit un fichier : le sandbox annonce le format qu'il porte. Le designer ouvre ensuite la configuration.",
+    regarder:
+      "Sous les interrupteurs, la version du schéma puis le format de tokens lu. La carte des tokens ne le répète plus.",
+    existe: true,
+    atteinte: [
+      ...ouverture('connecte'),
+      SELECTION_VIDE,
+      { clic: '.carte-tokens .btn-secondary' },
+      { message: { type: 'status', state: 'loading', text: 'Lecture des variables…' } },
+      FORMAT_TOKENS,
       { clic: '.icon-button' },
     ],
   },

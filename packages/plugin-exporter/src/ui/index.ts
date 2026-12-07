@@ -13,7 +13,6 @@ import { createConfigurationPage } from './components/ConfigurationPage';
 import type { OngletConfiguration } from './components/ConfigurationPage';
 import { createCarteComposant } from './components/CarteComposant';
 import { createCarteTokens } from './components/CarteTokens';
-import { createPiedDePage } from './components/PiedDePage';
 import { createPiedDePublication, type DestinationDuPied, type EtatDuPied } from './components/PiedDePublication';
 import { TEXTES } from './textes';
 import { createResizeGrip } from 'ucm-plugin-socle/src/ui/ResizeGrip';
@@ -224,6 +223,7 @@ function demanderAnalyse(
   if (occupee) return;
   active = carte;
   carte.reinitialiser();
+  if (carte === tokens) configurationPage.effacerLeFormat();
   oublier(modeDeLaCarte(carte));
   operationEnCours = 'analyse';
   occuper(true);
@@ -269,12 +269,6 @@ travail.append(vueTokens, vueComposant);
  */
 const connexion: { dernier: Extract<PluginMessage, { type: 'connection' }> | null } = { dernier: null };
 
-/**
- * Le pied de page porte la version de schéma que ce bundle produit, et la durée
- * de la dernière analyse.
- */
-const piedDePage = createPiedDePage();
-
 let interfaceMontee = false;
 
 onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
@@ -284,7 +278,7 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
   if (message.type === 'mode') {
     modeCourant = message.mode;
     if (!interfaceMontee) {
-      app.append(barre.element, travail, configPage, pied.element, piedDePage.element, createResizeGrip(versSandbox));
+      app.append(barre.element, travail, configPage, pied.element, createResizeGrip(versSandbox));
       interfaceMontee = true;
     }
   }
@@ -296,13 +290,17 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
     if (destinationCourante !== null && destination !== destinationCourante) {
       composant.changerDeSujet();
       tokens.changerDeSujet();
+      configurationPage.effacerLeFormat();
       oublier('tokens');
       oublier('composant');
     }
     destinationCourante = destination;
     // Réactivée, la carte revient vide : le sandbox relit les collections. Au
     // premier `settings`, le résumé a pu arriver avant lui et reste.
-    if (message.settings.tokens && gestionDesTokens === false) tokens.attendreLeResume();
+    if (message.settings.tokens && gestionDesTokens === false) {
+      tokens.attendreLeResume();
+      configurationPage.effacerLeFormat();
+    }
     gestionDesTokens = message.settings.tokens;
   }
 
@@ -318,7 +316,7 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
     tokens.afficher(message);
   }
 
-  if (message.type === 'format-tokens') tokens.annoncerFormat(message.texte);
+  if (message.type === 'format-tokens') configurationPage.annoncerFormat(message.texte);
 
   if (message.type === 'phase' && resultatActuel(message)) active.ecrireNote('loading', message.texte);
 
@@ -326,7 +324,7 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
     active.ecrireAvancement(message.fraction, message.fait, message.total, message.resteMs);
   }
 
-  if (message.type === 'mesure') piedDePage.afficherMesure(message.trace);
+  if (message.type === 'mesure') configurationPage.afficherMesure(message.trace);
 
   if (message.type === 'verdict') {
     if (finDeLOperation(message)) occuper(false);
@@ -354,7 +352,7 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
   }
 
   if (message.type === 'schema-version') {
-    piedDePage.afficherVersion(message.version);
+    configurationPage.afficherVersion(message.version);
   }
 
   if (message.type === 'status') {

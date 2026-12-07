@@ -294,7 +294,3 @@ textarea {
   background: var(--fond-bloc);
 }
 
-.zone-hors-champ {
-  position: fixed;
-  left: -9999px;
-}

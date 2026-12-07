@@ -1,6 +1,7 @@
 
 import type { FamilleDePoint, LogLevel, PluginMessage } from '../../messages';
 import { FAMILLES_DE_POINT } from '../../messages';
+import { creerAlerte, libelleDuType, type TypeDAlerte } from 'ucm-plugin-socle/src/ui/Alerte';
 import { creerChevron } from 'ucm-plugin-socle/src/ui/Chevron';
 import { versSandbox } from '../pont';
 
@@ -161,12 +162,12 @@ export function createCompteRendu(): CompteRenduUi {
 
     const corps = document.createElement('div');
     corps.className = 'section-corps';
-    corps.id = `corps-${instance}-${famille}`;
+    corps.setAttribute('id', `corps-${instance}-${famille}`);
 
     const bascule = document.createElement('button');
     bascule.type = 'button';
     bascule.className = 'section-bascule';
-    bascule.setAttribute('aria-controls', corps.id);
+    bascule.setAttribute('aria-controls', corps.getAttribute('id') ?? '');
     bascule.append(creerChevron(), document.createTextNode(LIBELLES_DE_FAMILLE[famille]));
     bascule.addEventListener('click', () => {
       // Le clic fixe cette section, d'après ce que le designer voit.
@@ -203,19 +204,15 @@ export function createCompteRendu(): CompteRenduUi {
   }
 
   /**
-   * Une carte, pas un paragraphe technique.
+   * Une alerte du socle : l'icône et le mot du type, le titre qui nomme
+   * l'élément Figma et le manque, la liste, la conséquence pour le développeur,
+   * le geste à faire, puis le bouton vers les calques.
    *
-   * Quatre parties, dans l'ordre où on les lit : une pastille « Bloquant » sur
-   * la seule carte bloquante, un titre qui nomme l'élément Figma et le manque,
-   * la conséquence pour le développeur, puis le geste à faire. Les trois dernières viennent du
-   * moteur découpées ; rien n'est redécoupé ici, et rien n'est réécrit.
+   * Le type vient de `severite` : `danger` donne une alerte bloquante, le reste
+   * une alerte à vérifier. Les trois parties viennent du moteur découpées ;
+   * rien n'est redécoupé ici, et rien n'est réécrit.
    *
-   * **Elle n'empile pas les signaux.** La pastille et le fond discret portent la
-   * sévérité ; le poids et la position portent la hiérarchie. Le rouge n'entre
-   * pas dans cette carte : il est réservé à l'impossibilité d'exporter, qui vit
-   * dans le verdict de rang 1.
-   *
-   * **Le lien vers Figma est un bouton distinct.** Rendre toute la carte
+   * **Le lien vers Figma est un bouton distinct.** Rendre toute l'alerte
    * cliquable ferait d'un bloc de trois phrases une cible unique, dont rien ne
    * dit ce que le clic déclenche. Le bouton n'apparaît que si le moteur a passé
    * au moins un node : un message sans `nodeIds` nomme un text style, une
@@ -226,56 +223,28 @@ export function createCompteRendu(): CompteRenduUi {
    * mentirait au clavier comme au lecteur d'écran.
    */
   function creerDiagnostic(point: PointACorriger): HTMLDivElement {
-    // Un point `danger` dit que le contrat décrit déjà le composant de travers.
-    // Il se distingue au premier coup d'œil, la pile pouvant en porter un parmi
-    // des avertissements qui, eux, laissent le contrat exact.
-    const grave = point.severite === 'danger';
-    const carte = document.createElement('div');
-    carte.className = 'exporter-carte-point carte-avertissement';
-    if (grave) carte.className = 'exporter-carte-point carte-danger';
+    const type: TypeDAlerte = point.severite === 'danger' ? 'bloquant' : 'verifier';
 
-    const titre = document.createElement('p');
-    titre.className = 'carte-titre';
-    ecrireAvecGras(titre, point.titre);
+    // Le mot du type, tel que le socle le donne : le sens ne repose pas sur l'icône seule.
+    const mot = document.createElement('strong');
+    mot.textContent = libelleDuType(type);
+    const phrase = document.createElement('span');
+    ecrireAvecGras(phrase, point.titre);
+    const titre = document.createElement('span');
+    titre.append(mot, ' ', phrase);
 
-    // La section dit déjà qu'un point est à corriger : seule la carte bloquante
-    // porte une pastille, parce que sa sévérité diffère de celle de ses voisines.
-    if (grave) {
-      const pastille = document.createElement('span');
-      pastille.className = 'exporter-pastille-point pastille-danger';
-      pastille.textContent = 'Bloquant';
-      carte.append(pastille);
-    }
-    carte.append(titre);
-
-    // Une liste quand le moteur en a passé une : sept propriétés énumérées dans
-    // une phrase ne se relèvent plus une à une dans Figma. Le moteur décide ce
-    // qu'elle contient, et son titre l'annonce ; rien n'est découpé ici.
-    if (point.elements && point.elements.length > 0) {
-      const liste = document.createElement('ul');
-      liste.className = 'carte-liste';
-      for (const element of point.elements) {
-        const ligne = document.createElement('li');
-        ligne.textContent = element;
-        liste.appendChild(ligne);
-      }
-      carte.appendChild(liste);
-    }
-
+    let impact: HTMLSpanElement | undefined;
     if (point.impact) {
-      const impact = document.createElement('p');
-      impact.className = 'carte-impact';
+      impact = document.createElement('span');
       ecrireAvecGras(impact, point.impact);
-      carte.appendChild(impact);
     }
-
+    let action: HTMLSpanElement | undefined;
     if (point.action) {
-      const action = document.createElement('p');
-      action.className = 'carte-action';
+      action = document.createElement('span');
       ecrireAvecGras(action, point.action);
-      carte.appendChild(action);
     }
 
+    const actions: HTMLButtonElement[] = [];
     if (point.nodeIds && point.nodeIds.length > 0) {
       const nodeIds = point.nodeIds;
       const versLesCalques = document.createElement('button');
@@ -291,10 +260,30 @@ export function createCompteRendu(): CompteRenduUi {
       versLesCalques.addEventListener('click', () => {
         versSandbox({ type: 'montrer-les-calques', nodeIds });
       });
-      carte.appendChild(versLesCalques);
+      actions.push(versLesCalques);
     }
 
-    return carte;
+    const alerte = creerAlerte(type, { titre, texte: impact, meta: action, actions });
+
+    // Une liste quand le moteur en a passé une : sept propriétés énumérées dans
+    // une phrase ne se relèvent plus une à une dans Figma. Le moteur décide ce
+    // qu'elle contient, et son titre l'annonce ; rien n'est découpé ici. Le
+    // socle n'a pas d'emplacement de liste : elle se glisse sous le titre.
+    if (point.elements && point.elements.length > 0) {
+      const liste = document.createElement('ul');
+      liste.className = 'carte-liste';
+      for (const element of point.elements) {
+        const ligne = document.createElement('li');
+        ligne.textContent = element;
+        liste.appendChild(ligne);
+      }
+      const corps = alerte.querySelector('.alerte-corps');
+      const suite = corps?.children[1];
+      if (suite) suite.before(liste);
+      else corps?.append(liste);
+    }
+
+    return alerte;
   }
 
   function creerLignePublication(texte: string, niveau: LogLevel): HTMLParagraphElement {

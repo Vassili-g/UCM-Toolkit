@@ -22,7 +22,7 @@ import { carteDeConflit } from './questions';
 import type { ReglesMontees } from './regles';
 import { TEXTES } from '../textes/nomenclature';
 import { glypheDe } from 'ucm-plugin-socle/src/ui/Signe';
-import { copierAvecRepli, type IssueDeCopie } from '../pressePapiers';
+import { copierTexte } from 'ucm-plugin-socle/src/ui/PressePapiers';
 
 /** Le délai après lequel une saisie calme demande sa simulation. */
 const DELAI_DE_SIMULATION = 250;
@@ -166,27 +166,6 @@ export const texteDeLaProposition = (fiche: Pick<FicheVue, 'mot' | 'definition' 
 /** Les termes du référentiel UCM que la saisie de « Remplacer par… » propose. */
 export function termesDuReferentiel(): string[] {
   return [...new Set(REGISTRES.flatMap(({ termes }) => termes.map(({ id }) => id)))].filter((id) => /\p{L}/u.test(id)).sort();
-}
-
-/** `navigator.clipboard` est souvent refusé dans l'iframe d'un plugin Figma : une zone de texte sélectionnée et `execCommand('copy')` font le second essai. */
-function copierTexte(texte: string): Promise<IssueDeCopie> {
-  return copierAvecRepli(texte, () => {
-    const zone = document.createElement('textarea');
-    zone.value = texte;
-    zone.setAttribute('readonly', '');
-    zone.className = 'noms-zone-hors-champ';
-    document.body.append(zone);
-    zone.select();
-    let reussie = false;
-    try {
-      reussie = document.execCommand('copy');
-    } catch {
-      reussie = false;
-    }
-    // `replaceWith()` sans argument détache la zone : la loi d'écriture refuse tout `.remove(`.
-    zone.replaceWith();
-    return reussie ? 'copie' : 'refusee';
-  });
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(balise: K, classe = '', texte = ''): HTMLElementTagNameMap[K] {

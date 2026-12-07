@@ -10,8 +10,6 @@ type MessageTokens = Extract<PluginMessage, { type: 'tokens' }>;
 /** Ce que le routeur UI pilote sur la carte des tokens. */
 export interface CarteTokensUi extends CarteCommandeUi {
   afficher(message: MessageTokens): void;
-  /** Le module et la version du format que porte le fichier analysé. */
-  annoncerFormat(texte: string): void;
   /** Revient à l'état d'avant le résumé : aucun geste tant que le sandbox n'a pas compté. */
   attendreLeResume(): void;
 }
@@ -33,12 +31,7 @@ export function createCarteTokens({
   const EN_LECTURE = 'Lecture des variables du fichier…';
   resume.textContent = EN_LECTURE;
 
-  // Le format appartient au fichier qu'une analyse a produit : il disparaît
-  // quand la suivante commence.
-  const format = document.createElement('p');
-  format.className = 'tokens-format';
-  format.hidden = true;
-  carte.sujet.append(resume, format);
+  carte.sujet.append(resume);
 
   return {
     ...carte,
@@ -48,24 +41,8 @@ export function createCarteTokens({
       carte.analyser.hidden = !presents;
     },
 
-    annoncerFormat(texte: string) {
-      format.textContent = texte;
-      format.hidden = false;
-    },
-
-    reinitialiser() {
-      carte.reinitialiser();
-      format.hidden = true;
-    },
-
-    changerDeSujet() {
-      carte.changerDeSujet();
-      format.hidden = true;
-    },
-
     attendreLeResume() {
       carte.reinitialiser();
-      format.hidden = true;
       resume.textContent = EN_LECTURE;
       carte.analyser.hidden = true;
     },
