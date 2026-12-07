@@ -1,0 +1,213 @@
+/** Relevé pur des collections, de leurs dossiers et des cibles atteintes depuis les variables exportées. */
+import { cheminCitable, joinTokenPath, normalizeName, prefixeDeCollection } from '@ucm-kit/core/format';
+import { indexVariables } from 'ucm-plugin-socle/src/composant/variables';
+import { cleDeBibliotheque } from 'ucm-plugin-socle/src/identifiantsDeLibrary';
+import {
+  aliasCites, axesDesCollections, commeExtension, ecarterLesEasingsSansCourbe,
+  estUneExtension, releverLesAliasesManquants, valeurDansLeMode,
+} from './exportTokens';
+import type { LectureDesVariables } from './exportTokens';
+
+type OrigineLocale = { id: string; nom: string; collectionId: string; collectionNom: string };
+
+export type ConstatDeCollection = {
+  genre: 'alias-sans-cible' | 'variable-de-library-illisible' | 'collection-de-library-illisible';
+  cibleId: string;
+  bloquant: boolean;
+  variables: OrigineLocale[];
+};
+
+type DossierDeCollection = {
+  segment: string;
+  nom: string;
+  nombreDeVariables: number;
+  nombreDeVariablesQuiCitent: number;
+};
+
+type ExtensionRelevee = {
+  id: string;
+  nom: string;
+  parentId: string;
+  descendantes: ExtensionRelevee[];
+};
+
+export type ReleveDesCollections = {
+  collections: {
+    id: string;
+    key: string;
+    nom: string;
+    prefixe: string;
+    modes: VariableCollection['modes'];
+    modeParDefaut: string;
+    nombreDeVariables: number;
+    extensions: ExtensionRelevee[];
+    dossiers: DossierDeCollection[];
+  }[];
+  libraries: {
+    key: string;
+    nom: string;
+    modes: VariableCollection['modes'];
+    nombreDeVariables: number;
+  }[];
+  constats: ConstatDeCollection[];
+};
+
+function dossierDe(variable: Variable, collection: VariableCollection): Pick<DossierDeCollection, 'segment' | 'nom'> | undefined {
+  const prefixe = prefixeDeCollection(collection.name);
+  const chemin = joinTokenPath(collection.name, variable.name);
+  const relatif = prefixe && chemin.startsWith(`${prefixe}.`) ? chemin.slice(prefixe.length + 1) : chemin;
+  const segments = relatif.split('.');
+  if (segments.length < 2) return undefined;
+  const nomNormalise = cheminCitable(normalizeName(variable.name));
+  let sauter = prefixe && nomNormalise.startsWith(`${prefixe}.`) ? prefixe.split('.').length : 0;
+  for (const nom of variable.name.split('/')) {
+    const normalise = cheminCitable(normalizeName(nom));
+    if (!normalise) continue;
+    if (sauter > 0) {
+      sauter -= normalise.split('.').length;
+      continue;
+    }
+    return { segment: segments[0], nom };
+  }
+  return undefined;
+}
+
+function extensionsDe(parentId: string, etendues: ExtendedVariableCollection[], vus = new Set<string>()): ExtensionRelevee[] {
+  return etendues.filter((collection) => collection.parentVariableCollectionId === parentId && !vus.has(collection.id))
+    .map((collection) => ({
+      id: collection.id, nom: collection.name, parentId,
+      descendantes: extensionsDe(collection.id, etendues, new Set([...vus, collection.id])),
+    }));
+}
+
+/**
+ * Garde toutes les collections pour la liste. Les identifiants exportés bornent
+ * les constats et le nombre de variables distantes atteintes. Sans périmètre,
+ * chaque variable locale publiable sert d'origine. Le relevé n'écrit pas dans la lecture.
+ */
+export function releverLesCollections(
+  lecture: LectureDesVariables,
+  variablesExportees: ReadonlySet<string> = new Set(lecture.variables.map(({ id }) => id)),
+): ReleveDesCollections {
+  const locales = lecture.collections.filter((collection) => !estUneExtension(collection));
+  const etendues = lecture.collections.filter(estUneExtension).map(commeExtension);
+  const collections = new Map([...lecture.collections, ...lecture.collectionsDistantes].map((collection) => [collection.id, collection]));
+  const variables = new Map([...lecture.variables, ...lecture.variablesDistantes].map((variable) => [variable.id, variable]));
+  const collectionsLocales = new Map(lecture.collections.map((collection) => [collection.id, collection]));
+  const index = indexVariables(lecture.variables, collectionsLocales);
+  const easingsEcartees = ecarterLesEasingsSansCourbe(index, {
+    collectionById: collectionsLocales, variableById: variables, pathById: index.pathById,
+  }, []);
+  const { axes } = axesDesCollections(lecture.collections);
+  const origines = [...index.variableByPath.values()].filter(({ id }) => variablesExportees.has(id));
+  const constats: ConstatDeCollection[] = [];
+  const distantes = new Set(lecture.variablesDistantes.map(({ id }) => id));
+  const origineDe = (variable: Variable): OrigineLocale => ({
+    id: variable.id, nom: variable.name, collectionId: variable.variableCollectionId,
+    collectionNom: collections.get(variable.variableCollectionId)?.name ?? '',
+  });
+
+  for (const { variable, cible } of releverLesAliasesManquants(
+    lecture.collections, collectionsLocales, index.variableByPath.values(), axes, easingsEcartees,
+  )) {
+    if (!variablesExportees.has(variable.id) || distantes.has(cible) || cleDeBibliotheque(cible) !== null) continue;
+    constats.push({ genre: 'alias-sans-cible', cibleId: cible, bloquant: false, variables: [origineDe(variable)] });
+  }
+
+  const atteintes = new Set<string>();
+  const blocages = new Map<string, ConstatDeCollection>();
+  const bloquer = (genre: ConstatDeCollection['genre'], cibleId: string, origine: Variable) => {
+    const cle = `${genre}\u0000${cibleId}`;
+    let constat = blocages.get(cle);
+    if (!constat) {
+      constat = { genre, cibleId, bloquant: true, variables: [] };
+      blocages.set(cle, constat);
+    }
+    if (!constat.variables.some(({ id }) => id === origine.id)) constat.variables.push(origineDe(origine));
+  };
+
+  for (const origine of origines) {
+    const collection = collections.get(origine.variableCollectionId);
+    if (!collection) continue;
+    const enAttente: { id: string; mode: string }[] = [];
+    const ajouter = (valeur: unknown, mode: string) => {
+      for (const alias of aliasCites(valeur)) enAttente.push({ id: alias.id, mode });
+    };
+    for (const mode of collection.modes) ajouter(origine.valuesByMode[mode.modeId], normalizeName(mode.name));
+    for (const extension of axes.get(collection.id)?.extensions ?? []) {
+      for (const [modeId, valeur] of Object.entries(extension.collection.variableOverrides[origine.id] ?? {})) {
+        const mode = extension.modeRacine.get(modeId);
+        if (mode !== undefined) ajouter(valeur, mode);
+      }
+    }
+    const vus = new Set<string>();
+    for (let rang = 0; rang < enAttente.length; rang++) {
+      const { id, mode } = enAttente[rang];
+      const cle = `${id}\u0000${mode}`;
+      if (vus.has(cle)) continue;
+      vus.add(cle);
+      const variable = variables.get(id);
+      if (!variable) {
+        if (cleDeBibliotheque(id) !== null) bloquer('variable-de-library-illisible', id, origine);
+        continue;
+      }
+      if (distantes.has(id)) atteintes.add(id);
+      if (!collections.has(variable.variableCollectionId)) {
+        if (distantes.has(id)) bloquer('collection-de-library-illisible', variable.variableCollectionId, origine);
+        continue;
+      }
+      ajouter(valeurDansLeMode(variable, mode, { collectionById: collections }), mode);
+    }
+  }
+
+  const dossiersParVariable = new Map<string, Pick<DossierDeCollection, 'segment' | 'nom'>>();
+  for (const variable of variables.values()) {
+    const collection = collections.get(variable.variableCollectionId);
+    const dossier = collection && dossierDe(variable, collection);
+    if (dossier) dossiersParVariable.set(variable.id, dossier);
+  }
+  const citations = new Map<string, Set<string>>();
+  for (const variable of variables.values()) {
+    const valeurs = [...Object.values(variable.valuesByMode)];
+    for (const extension of etendues) valeurs.push(...Object.values(extension.variableOverrides[variable.id] ?? {}));
+    for (const valeur of valeurs) {
+      for (const alias of aliasCites(valeur)) {
+        const cible = variables.get(alias.id);
+        const dossier = dossiersParVariable.get(alias.id);
+        if (!cible || !dossier) continue;
+        if (cible.variableCollectionId === variable.variableCollectionId
+          && dossiersParVariable.get(variable.id)?.segment === dossier.segment) continue;
+        const cle = `${cible.variableCollectionId}\u0000${dossier.segment}`;
+        if (!citations.has(cle)) citations.set(cle, new Set());
+        citations.get(cle)!.add(variable.id);
+      }
+    }
+  }
+
+  return {
+    collections: locales.map((collection) => {
+      const membres = lecture.variables.filter((variable) => variable.variableCollectionId === collection.id);
+      const dossiers = new Map<string, DossierDeCollection>();
+      for (const variable of membres) {
+        const dossier = dossiersParVariable.get(variable.id);
+        if (!dossier) continue;
+        if (!dossiers.has(dossier.segment)) dossiers.set(dossier.segment, {
+          ...dossier, nombreDeVariables: 0,
+          nombreDeVariablesQuiCitent: citations.get(`${collection.id}\u0000${dossier.segment}`)?.size ?? 0,
+        });
+        dossiers.get(dossier.segment)!.nombreDeVariables++;
+      }
+      return {
+        id: collection.id, key: collection.key, nom: collection.name, prefixe: prefixeDeCollection(collection.name),
+        modes: collection.modes, modeParDefaut: collection.defaultModeId, nombreDeVariables: membres.length,
+        extensions: extensionsDe(collection.id, etendues.filter((candidate) => candidate.rootVariableCollectionId === collection.id)),
+        dossiers: [...dossiers.values()],
+      };
+    }),
+    libraries: lecture.collectionsDistantes.filter((collection) => !estUneExtension(collection)).map((collection) => ({
+      key: collection.key, nom: collection.name, modes: collection.modes,
+      nombreDeVariables: lecture.variablesDistantes.filter((variable) => variable.variableCollectionId === collection.id && atteintes.has(variable.id)).length,
+    })),
+    constats: [...constats, ...blocages.values()],
+  };
+}

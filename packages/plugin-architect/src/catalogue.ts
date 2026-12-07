@@ -8,7 +8,8 @@ import { hexaDeFigma } from '@ucm-kit/core/emplois';
 import { CIBLES_DES_COLLECTIONS, CIBLES_DES_COULEURS_DE_COMPOSANT, modeDuThemeReconnu, variableDuThemeReconnue, type Collection } from '@ucm-kit/core/referentiel';
 import { lireLesLibraries, type LectureDesLibraries, type PortDeBibliotheque } from 'ucm-plugin-socle/src/bibliotheque';
 import { executerAuPlus } from 'ucm-plugin-socle/src/composant/analyse/limiteur';
-import { cleDeBibliotheque, convertirVariable, importerLesValeurs, type PortDeLecture, type ValeurDeLibrary } from './lecture';
+import { cleDeBibliotheque } from 'ucm-plugin-socle/src/identifiantsDeLibrary';
+import { convertirVariable, importerLesValeurs, type PortDeLecture, type ValeurDeLibrary } from './lecture';
 import { ciblesDeLaValeur, type LectureManquee, type Releve, type ValeurSource, type VariableRelevee } from './modele';
 
 /** La couche qui lie le plus de couches : celle du composant. */

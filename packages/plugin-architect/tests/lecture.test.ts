@@ -6,7 +6,7 @@ import test from 'node:test';
 
 import { indexer } from '../src/indexation';
 import {
-  CONCURRENCE, IMPORTS_EN_VOL, PASSAGES_RETENUS, cleDeBibliotheque, compterLesAppelsDuPort, convertirValeur, importerLesValeurs, lireLeReleve, mesurerUnePhaseDeTokens,
+  CONCURRENCE, IMPORTS_EN_VOL, PASSAGES_RETENUS, compterLesAppelsDuPort, convertirValeur, importerLesValeurs, lireLeReleve, mesurerUnePhaseDeTokens,
   oublierLesPassagesDuModeTokens, passagesDuModeTokens,
 } from '../src/lecture';
 import type { CollectionFigma, PortDeLecture, VariableFigma } from '../src/lecture';
@@ -94,12 +94,6 @@ test('une cible que Figma ne rend pas est introuvable, une lecture qui lève est
   if (issue.statut !== 'lu') return;
   assert.deepEqual(issue.releve.manquees.map((manquee) => [manquee.id, manquee.issue, manquee.depuis]), [['absente', 'introuvable', 'a'], ['protegee', 'refusee', 'b']]);
   assert.match(issue.releve.manquees[1].message, /refusé/);
-});
-
-test('seul un identifiant de bibliothèque porte une clé', () => {
-  assert.equal(cleDeBibliotheque('VariableID:b528772e3235344399245a4c15577014785ba7b3/461:74'), 'b528772e3235344399245a4c15577014785ba7b3');
-  assert.equal(cleDeBibliotheque('VariableID:461:74'), null);
-  assert.equal(cleDeBibliotheque('absente'), null);
 });
 
 test('une cible de bibliothèque que Figma ne rend pas par identifiant s’importe par sa clé, une fois', async () => {

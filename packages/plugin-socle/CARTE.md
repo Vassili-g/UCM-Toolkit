@@ -39,6 +39,7 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 - fenetre.ts : taille bornée de la fenêtre, rangée dans clientStorage
 - inventaireDeNoms.ts : acquisition de l'inventaire depuis Figma : ports de lecture, lecture par lots, lecture du suivi de Palettes ; forme de l'inventaire et protection sont dans `@ucm-kit/core/nommage`
 - bibliotheque.ts : noms des variables des libraries activées (sans valeur), lus huit collections à la fois par `limiteur.ts`, et choix de la library la plus liée
+- identifiantsDeLibrary.ts : clé publiée lue dans l'identifiant d'une variable ou d'une collection de library
 - ui/ : bouton, onglets dont un peut être indisponible (désactivé, sauté par les flèches), interrupteur, chevron `Chevron.ts` (signe `chevron` du kit, SVG qui tourne par CSS), feuille modale, poignée de redimensionnement, bouton « Configuration » (engrenage puis libellé ; tracés `poignee` et `reglages` du kit), bascule de l'en-tête et composants du langage visuel (voir `## src/ui/`)
 
 ## src/composant/

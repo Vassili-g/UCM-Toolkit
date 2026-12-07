@@ -47,6 +47,7 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 - components/PiedDePublication.ts : le pied fixe, ce qui part, la destination (lien vers la configuration) et l'unique bouton d'action, avec ses états
 
 ## src/tokens/
+- collections.ts : relevé des collections, dossiers, libraries atteintes et constats bornés aux variables exportées
 - exportTokens.ts : export DTCG
 - familles.ts : type d'une famille STRING, décidé sur une composante d'alias
 - graisses.ts : type d'une graisse STRING, décidé sur tout le graphe d'alias
