@@ -36,7 +36,15 @@ Ce plan suit la piste P34 de `docs/notes/Recherches/Evolutions globales/pistes.j
   - Fin : `npm run test:paquet -- architect`, `npm run typecheck`.
 - [ ] 3.3 État du sceau dans l'interface d'Architect. Conversation principale, skill `rediger-diagnostics-ucm`, puis `implementeur`. Dépend de : 3.2.
   - Objectif : le bilan du composant dit que le composant est validé pour l'export, ou pourquoi le sceau n'est pas posé (constat ouvert, écriture refusée). Dans un fichier `libre` ou sans déclaration, le bilan ne parle pas du sceau. Un état de galerie par cas, dont le fichier `libre`.
+  - Textes validés par le mainteneur. Sceau posé ou déjà valide (alerte `tenu`) : « Validé pour l’export. » Constats ouverts (alerte `verifier`) : « Pas encore validé pour l’export. n constats restent ouverts. Corrigez-les ou ignorez-les. », au singulier « 1 constat reste ouvert. Corrigez-le ou ignorez-le. » Analyse partielle : « Pas validé pour l’export. L’analyse n’a pas tout lu. Relancez l’analyse. » Contrat non assemblé : « Pas validé pour l’export. Architect n’a pas pu décrire ce composant. Relancez l’analyse. S’il reste, signalez-le par Rapport. » Écriture refusée : « Pas validé pour l’export. Figma n’a pas laissé enregistrer la validation. Vérifiez que vous pouvez modifier ce fichier, puis relancez l’analyse. » La ligne se place sous le résumé du panneau d’analyse.
   - Fin : `npm run test:paquet -- architect`, `npm run fidelite --workspace ucm-architect-plugin` sans écart nouveau face à `_local/p23/fidelite-base-67328f94.log`.
+- [ ] 3.4 Marque du sceau visible dans Figma : recherche et maquette. Conversation principale, un `chercheur` par question. Dépend de : 3.2.
+  - Exigence du mainteneur : chaque composant d'un fichier `ucm` montre dans Figma son état de validation, lisible d'un coup d'œil par un designer, sans ouvrir de plugin. Les données partagées où vit le sceau ne se voient pas dans Figma.
+  - Questions : (1) les annotations (`node.annotations`, catégorie colorée par `figma.annotations.addAnnotationCategoryAsync`) s'écrivent-elles depuis un plugin en mode Design, se voient-elles sur le canevas en mode Design, et sur les instances ? (2) que montrent `setRelaunchData` et le panneau des propriétés ; (3) un calque témoin à côté du component set, posé comme l'instance des règles d'usage ; (4) comment chaque option dit qu'une retouche faite après la pose, plugin fermé, rend l'état incertain (la marque montre la date de la validation, l'Exporter juge sur l'empreinte) ; (5) ce que l'option écrit dans Figma et son point d'annulation.
+  - Ce que chaque option doit tenir : la marque n'entre pas dans le contrat, donc pas dans l'empreinte ; son écriture ne périme pas l'analyse (même règle que les données de plugin dans `porteeDuChangement`) ; elle n'existe que dans un fichier `ucm` ; une pièce interne n'en porte pas.
+  - Sortie : la recherche complète `RECHERCHE-SCEAU-DE-VALIDATION.md`, et une maquette HTML montre chaque option sur un composant dans Figma (validé, non validé, retouché depuis la validation), avec ses questions au mainteneur.
+- [ ] 3.5 Pose de la marque visible. Agent : `implementeur-exigeant`. Dépend de : 3.4 et la décision du mainteneur.
+  - Objectif et tests : écrits après la décision de 3.4. La case 5.4 ajoute le relevé de la marque dans Figma.
 
 ## Étape 4. Exporter
 
@@ -57,6 +65,6 @@ Ce plan suit la piste P34 de `docs/notes/Recherches/Evolutions globales/pistes.j
 ## Ordre et parallélisme
 
 1. 2.1 (kit) et 3.1 (Architect, socle) en parallèle : ils n'écrivent pas dans le même paquet.
-2. 3.2, puis 3.3, dans Architect.
+2. 3.2, puis 3.3, dans Architect. 3.4 en parallèle de 3.3 ; 3.5 après la décision du mainteneur sur 3.4.
 3. 4.1 dans la file de l'Exporter de P23, après la case 4.3 de P23.
 4. Étape 5.
