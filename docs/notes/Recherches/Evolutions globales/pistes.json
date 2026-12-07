@@ -2036,6 +2036,42 @@
       "risques": [
         "Une forme trop chargée alourdit des cartes déjà longues."
       ]
+    },
+    {
+      "id": "P43",
+      "titre": "UCM Architect, l'Exporter et Palettes affichent chaque constat dans une même carte, dont le contexte, la phrase, les valeurs et les actions ont toujours la même place, portée par le kit",
+      "titreCourt": "Lisibilité des constats",
+      "sujet": "Plugin Architect",
+      "recherche": "docs/notes/Recherches/Lisibilité des constats/RECHERCHE-LISIBILITE-DES-CONSTATS.md",
+      "resume": "Ce qu'il fait : une carte de constat dit toujours en tête où se trouve le problème (composant, variante, layer, ou collection et variable), puis le constat en une phrase, les valeurs actuelles et proposées, et les actions. Chaque objet cité (collection, scope, mode, valeur en dur, chemin de variable) a une seule forme visuelle. Les phrases des codes du catalogue sont réécrites par Codex. Une page générée montre une forme par code et genre, liée depuis l'inventaire. Où : le modèle de carte et les phrases du catalogue dans le kit, le rendu dans le socle, lus par Architect, l'Exporter et Palettes. Pourquoi : sur le catalogue des constats d'Architect, le mainteneur juge 130 formes et ne comprend pas le contexte de la plupart (« Pastille, container »), ni plusieurs phrases (« attend », « peint à la main », « sans alias »).",
+      "importance": "haute",
+      "raisonImportance": "Le designer ne comprend pas à quoi se rapporte un constat ni ce qu'il demande, donc il ne l'applique pas.",
+      "prio": 2,
+      "dependances": [
+        "P42"
+      ],
+      "complexite": "l",
+      "raisonComplexite": "Trois plugins construisent chacun leur carte et leurs phrases ; une carte commune demande un modèle dans le kit, un rendu dans le socle, la reprise des trois affichages et la réécriture d'environ 85 phrases.",
+      "coutHumain": "Valider les archétypes en maquettes statiques, relire le tableau des phrases réécrites par Codex.",
+      "porteur": "mainteneur",
+      "promesse": "R",
+      "points": [
+        {
+          "chemin": "docs/notes/Recherches/ (dossier de la piste)",
+          "action": "créer",
+          "quoi": "Généralisation des retours du mainteneur à tous les constats, archétypes, maquettes statiques, puis plan."
+        }
+      ],
+      "criteresDeFin": [
+        "Chaque constat des trois plugins s’affiche dans la carte commune, contexte en tête.",
+        "Chaque collection, scope, mode, valeur en dur et chemin de variable cité a une seule forme visuelle.",
+        "Les phrases des codes du catalogue ont une seule source, dans le kit.",
+        "Une page générée par npm run vues montre une forme par code et genre, liée depuis l’inventaire."
+      ],
+      "risques": [
+        "Les phrases du catalogue dans le kit demandent une publication du kit à chaque changement de texte.",
+        "Palettes a un contenu différent (mesures de contraste, sans layer) que la carte commune doit accueillir sans s’alourdir."
+      ]
     }
   ]
 }
