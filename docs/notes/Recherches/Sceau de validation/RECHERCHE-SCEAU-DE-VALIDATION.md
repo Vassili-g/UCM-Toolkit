@@ -215,7 +215,24 @@ Proposition technique, lui faire utiliser le lecteur du kit et la même adresse 
 La valeur `ucm` déclencherait l'exigence du sceau, et `libre` l'exemption déjà décidée.
 L'absence de déclaration et les deux états illisibles demandent une décision distincte (Q7).
 
-## Questions au mainteneur
+## Décisions du mainteneur
+
+La décision n répond à la question Qn de la section suivante.
+
+1. L'empreinte est celle du contrat publié, option A, sans `meta` et sans les diagnostics. Le sceau garantit que le développeur reçoit le contrat qu'Architect a validé. Une retouche sans effet sur le contrat ne retire pas le sceau. L'option C demanderait de déplacer le relevé d'Architect dans le socle pour le refaire à chaque export.
+2. Les valeurs des ressources restent hors de l'empreinte, puisque le contrat cite les tokens par leur référence. La version de l'empreinte et celle des règles de validation y entrent (décision 5).
+3. Le sceau se pose sur le component set entier, ou sur le composant autonome. Une pièce interne n'a pas de sceau : le contrat de l'hôte la décrit dans `pieces`, toutes ses variantes comprises ([FORMAT.md](../../../format/FORMAT.md), section 15.0). Une retouche d'une pièce qui change sa description retire donc le sceau de l'hôte. Une dépendance garde son propre contrat et son propre sceau ; l'hôte la cite par `composes`, et sa retouche ne retire que le sceau de la dépendance.
+4. Les ignorés sont figés dans le sceau. Un ignoré ajouté ou retiré invalide le sceau.
+5. Un sceau est périmé quand la version de l'empreinte ou celle des règles de validation change. Une version inconnue est refusée.
+6. Architect pose le sceau automatiquement, après une analyse complète sans constat ouvert, après la réanalyse qui suit une correction, et après Ignorer quand le dernier constat ouvert disparaît. Une validation identique garde sa date. Une écriture refusée s'affiche, et le sceau reste non posé.
+7. Un fichier sans déclaration est exempté, comme le périmètre libre d'Architect. Une déclaration illisible ou future est refusée, avec son explication.
+8. Une copie ou une branche garde le sceau quand le recalcul de l'empreinte est identique.
+9. Le refus couvre la publication vers un dépôt et le téléchargement local.
+10. Le sceau n'expire pas.
+
+Les cinq relevés Figma de la section « Survie du sceau dans Figma » ne retiennent aucun lot de code : un sceau perdu demande seulement une nouvelle validation.
+
+## Questions posées au mainteneur
 
 1. Quelle retouche doit invalider le sceau ? Les options sont A, B ou C, avec ou sans normalisation des positions. Je recommande C avec normalisation de la translation globale, inclusion des calques masqués relevés et frontières de dépendance explicites. A laisse passer des changements contrôlés par Architect. B seul ne couvre pas le contrat assemblé (S3 à S6, S18).
 2. Une modification des ressources doit-elle exiger une nouvelle validation ? Les options sont le seul composant, les ressources effectivement lues ou tout le catalogue du fichier. Je recommande les ressources et réglages effectivement lus, dont le niveau d'accessibilité et le contexte d'hôte. Le catalogue entier invaliderait aussi pour une ressource sans rapport avec le composant (S6).
