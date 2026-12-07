@@ -41,7 +41,6 @@ function memeCible(avant: Cible | null, apres: Cible | null): boolean {
 /** Réinitialise tout résultat dès que l'identité de la sélection change. */
 export function createCarteComposant({
   onAnalyser,
-  onPublier,
   onCreer,
 }: OptionsCarteComposant): CarteComposantUi {
   const carte = createCarteCommande({
@@ -49,7 +48,6 @@ export function createCarteComposant({
     libelleAnalyse: 'Analyser le composant',
     varianteAnalyse: 'primary',
     onAnalyser,
-    onPublier,
   });
   carte.element.className = 'carte-commande carte-composant';
 

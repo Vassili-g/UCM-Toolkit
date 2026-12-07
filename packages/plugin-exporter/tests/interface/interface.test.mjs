@@ -353,18 +353,16 @@ async function ouvrirDepots(page, envoyer, reglages) {
 const derniere = (page, type) => page.waitForFunction((attendu) => window.demandes.at(-1)?.type === attendu, type)
   .then(() => page.evaluate(() => window.demandes.at(-1)));
 
-test('en export local, la pastille avertit, aucune carte n’est connectée, et l’onglet Dépôts dit pourquoi', async () => {
+test('en export local, le pied nomme le fichier, aucune carte n’est connectée, et l’onglet Dépôts dit pourquoi', async () => {
   const { page, envoyer } = await ouvrir();
   try {
     const LOCAL = JSON.stringify(['local', true]);
     await envoyer({ ...DEUX(), settings: { ...DEUX().settings, destination: LOCAL, exportLocal: true } });
     await envoyer({ type: 'connection', state: 'local', pastille: 'Export en local', geste: null });
-    const pastille = page.locator('.connection-status');
-    assert.equal(await pastille.getAttribute('data-state'), 'local');
-    assert.notEqual(
-      await pastille.evaluate((element) => getComputedStyle(element).color),
-      await pastille.evaluate((element) => { element.dataset.state = 'disconnected'; const couleur = getComputedStyle(element).color; element.dataset.state = 'local'; return couleur; }),
-    );
+    await envoyer({ type: 'depot', resume: null, ligne: null, repli: 'debranche' });
+    const destination = page.locator('.pied-publication .pub-depot');
+    assert.equal(await destination.getAttribute('data-fichier'), 'oui');
+    assert.equal(await page.locator('.pied-publication .pub-repli').count(), 0, 'l’export local est un choix, pas une panne');
 
     await page.locator('.icon-button').first().click();
     const interrupteur = page.getByRole('switch', { name: 'Activer l’export local' });
@@ -692,7 +690,7 @@ test('les onglets de la configuration se parcourent au clavier, et chaque entré
     assert.deepEqual(await page.evaluate(() => window.demandes.at(-1)), { type: 'gerer-tokens', valeur: false });
 
     await page.getByRole('button', { name: 'Retour' }).click();
-    await page.locator('.connection-status').click();
+    await page.locator('.pied-publication .pub-depot').click();
     assert.equal(await depots.getAttribute('aria-selected'), 'true');
     await page.getByRole('button', { name: 'Retour' }).click();
     await page.locator('.icon-button').first().click();

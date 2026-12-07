@@ -273,6 +273,8 @@ const aCreer = (offre, nom = COMPOSANT_LONG, avertissement = SANS_REGLE_LISIBLE)
 
 /** Le clic qui écrit dans le document. Ses messages ne portent aucune destination. */
 const CLIC_CREATION = '.carte-composant .btn-secondary';
+/** Le seul bouton d'action du pied de publication, quand il est actif. */
+const CLIC_PUBLICATION = '.pied-publication .btn-primary:not(:disabled)';
 
 /*
  * Les textes de la création des règles, copiés de `src/composant/template/sources.ts`,
@@ -506,6 +508,15 @@ const ETATS_DES_MENTIONS = [
  * aujourd'hui. Elle reste dans l'inventaire, avec la tâche qui la créera :
  * c'est la moitié la plus utile de la liste, celle qu'on oublie sinon.
  */
+/** Les gestes qui mènent au pied d'un composant analysé. */
+const PIED_ANALYSE = [
+  ...ouverture('connecte'),
+  SELECTION_PRETE,
+  { clic: '.carte-composant .btn-primary' },
+  { message: { type: 'status', state: 'loading', text: 'Analyse du composant…' } },
+];
+const PIED_A_PUBLIER = verdict({ code: 'a-publier', genre: 'component', chemin: CHEMIN, source: SOURCE_CONFIG, avertissements: 0 });
+
 const ETATS = [
   {
     id: 'bascule-de-mode',
@@ -1211,9 +1222,13 @@ const ETATS = [
     id: 'connexion-en-cours',
     titre: 'Connexion en cours',
     quand: "`refreshConfiguration` teste la forge à l'ouverture : la connexion se vérifie le temps du GET.",
-    regarder: null,
-    existe: false,
-    attendu: '3.4',
+    regarder: "La destination du pied dit « Connexion… » avec le nom du dépôt. Le bouton reste grisé : aucune analyse n'a conclu.",
+    existe: true,
+    atteinte: [
+      ...ouverture('connecte'),
+      { message: { type: 'connection', ...etatDeConnexion('verification', { termes: TERMES_GITHUB, nom: DEPOTS_PUBLICS.github.nom }) } },
+      SELECTION_PRETE,
+    ],
   },
   {
     id: 'config-depot-illisible',
@@ -1320,9 +1335,13 @@ const ETATS = [
     id: 'connexion-jeton-refuse',
     titre: 'Jeton refusé, sur l’écran de travail',
     quand: "GitHub répond 401 au test d'ouverture. Deux autres causes existent — droits manquants (403) et repository introuvable (404) — et se corrigent autrement.",
-    regarder: null,
-    existe: false,
-    attendu: '3.4',
+    regarder: "La destination du pied nomme le dépôt et dit « Jeton refusé » : un clic l'ouvre dans la configuration, où la carte du dépôt en échec se déplie.",
+    existe: true,
+    atteinte: [
+      ...ouverture('connecte'),
+      { message: { type: 'connection', ...etatDeConnexion('jeton-refuse', { termes: TERMES_GITHUB, nom: DEPOTS_PUBLICS.github.nom }) } },
+      SELECTION_PRETE,
+    ],
   },
   {
     id: 'gitlab-connecte',
@@ -1520,9 +1539,13 @@ const ETATS = [
     id: 'travail-export-local',
     titre: 'Écran de travail en export local',
     quand: "L'export local est activé : aucun test ne part vers la forge à l'ouverture. La destination du pied porte le nom du fichier.",
-    regarder: null,
-    existe: false,
-    attendu: '3.4',
+    regarder: "La destination est le nom du fichier, sans ligne de raison : l'export local est un choix du designer. Le bouton dira « Télécharger » dès que l'analyse a conclu.",
+    existe: true,
+    atteinte: [
+      ...ouverture('connecte'),
+      ...exportLocal(['github'], 'github'),
+      SELECTION_PRETE,
+    ],
   },
   {
     id: 'export-local-termine',
@@ -1538,7 +1561,7 @@ const ETATS = [
       { clic: '.carte-composant .btn-primary' },
       { message: { type: 'status', state: 'loading', text: 'Analyse du composant…', destination: destinationDe('local') } },
       { message: { ...verdict({ code: 'sans-depot', genre: 'component', avertissements: 0, repli: 'debranche' }).message, destination: destinationDe('local') } },
-      { clic: '.carte-composant .btn-primary:not([hidden]):not(:disabled)' },
+      { clic: CLIC_PUBLICATION },
       { message: { type: 'log', text: TEXTES_DE_REPLI.debranche.journal, destination: destinationDe('local') } },
       { message: { type: 'download', filename: 'Button.contract.json', content: '{"contractVersion":"13.0"}', destination: destinationDe('local') } },
       { message: { type: 'status', state: 'success', text: 'Contrat généré. Téléchargement terminé.', destination: destinationDe('local') } },
@@ -1559,7 +1582,7 @@ const ETATS = [
       { clic: '.carte-composant .btn-primary' },
       { message: { type: 'status', state: 'loading', text: 'Analyse du composant…', destination: destinationDe('github') } },
       { message: { ...verdict({ code: 'a-publier', genre: 'component', chemin: CHEMIN, source: SOURCE_CONFIG, avertissements: 0 }).message, destination: destinationDe('github') } },
-      { clic: '.carte-composant .btn-primary:not([hidden]):not(:disabled)' },
+      { clic: CLIC_PUBLICATION },
       listeDe(['github', 'gitlab'], 'gitlab'),
       { message: { type: 'connection', ...etatDeConnexion('connecte', { termes: TERMES_GITLAB, nom: DEPOTS_PUBLICS.gitlab.nom }) } },
       {
@@ -1643,9 +1666,13 @@ const ETATS = [
     titre: 'Destination d’un projet au nom long, sans séparateur',
     quand:
       "Le projet GitLab actif vit sous deux sous-groupes, et le dernier segment de son adresse est un seul mot de plus de quarante caractères.",
-    regarder: null,
-    existe: false,
-    attendu: '3.4',
+    regarder: "La destination du pied passe à la ligne sans déborder, et le bouton garde sa place à droite.",
+    existe: true,
+    atteinte: [
+      ...ouverture('connecte', TOKENS_PRESENTS, TERMES_GITLAB),
+      { message: { type: 'connection', ...etatDeConnexion('connecte', { termes: TERMES_GITLAB, nom: 'designsystemtokensdelamarqueprincipaleexports' }) } },
+      SELECTION_PRETE,
+    ],
   },
   {
     id: 'gitlab-merge-request-creee',
@@ -1696,6 +1723,111 @@ const ETATS = [
       },
     ],
   },
+  {
+    id: 'pied-pret',
+    titre: 'Pied de publication, prêt',
+    quand: "L'analyse du composant est finie et le contenu diffère de la branche de base.",
+    regarder: "Le pied reste en bas : le fichier qui part, la destination qui ouvre la configuration, et un seul bouton principal. La carte ne porte plus de bouton de publication.",
+    existe: true,
+    atteinte: [
+      ...PIED_ANALYSE,
+      PIED_A_PUBLIER,
+    ],
+  },
+  {
+    id: 'pied-en-cours',
+    titre: 'Pied de publication, publication en cours',
+    quand: "Le designer clique Publier dans le pied.",
+    regarder: "Le bouton se grise et dit « Publication… ». La destination et le fichier restent lisibles.",
+    existe: true,
+    atteinte: [
+      ...PIED_ANALYSE,
+      PIED_A_PUBLIER,
+      { clic: CLIC_PUBLICATION },
+      { message: { type: 'phase', texte: PUBLICATION_GITHUB.enCours } },
+    ],
+  },
+  {
+    id: 'pied-rien-a-publier',
+    titre: 'Pied de publication, rien à publier',
+    quand: "Le contenu est identique à celui du dépôt.",
+    regarder: "La raison remplace le fichier, et le bouton est grisé.",
+    existe: true,
+    atteinte: [
+      ...PIED_ANALYSE,
+      verdict({ code: 'identique', genre: 'component', ou: 'la branche de base', avertissements: 0 }),
+    ],
+  },
+  {
+    id: 'pied-resultat',
+    titre: 'Pied de publication, résultat',
+    quand: "La pull request est créée.",
+    regarder: "La ligne verte remplace le fichier, et le bouton secondaire « Ouvrir » porte le signe d'un lien qui sort du plugin.",
+    existe: true,
+    atteinte: [
+      ...PIED_ANALYSE,
+      PIED_A_PUBLIER,
+      { clic: CLIC_PUBLICATION },
+      { message: { type: 'phase', texte: PUBLICATION_GITHUB.enCours } },
+      { message: { type: 'demande', url: URL_PR, libelle: PUBLICATION_GITHUB.lienVers(CHEMIN) } },
+      { message: { type: 'status', state: 'success', text: PUBLICATION_GITHUB.creee('Contrat généré') } },
+    ],
+  },
+  {
+    id: 'pied-repli-sans-depot',
+    forge: 'aucune',
+    titre: 'Pied de publication, export local par repli',
+    quand: "Aucun dépôt n'est enregistré : l'export est téléchargé sur le poste.",
+    regarder: "La destination est le nom du fichier, la raison du repli la suit, et le bouton dit « Télécharger le contrat ».",
+    existe: true,
+    atteinte: [
+      ...ouverture('non-configure'),
+      SELECTION_PRETE,
+      { clic: '.carte-composant .btn-primary' },
+      { message: { type: 'status', state: 'loading', text: 'Analyse du composant…' } },
+      verdict({ code: 'sans-depot', genre: 'component', avertissements: 0, repli: 'aucun-depot' }),
+    ],
+  },
+  {
+    id: 'pied-alerte-choix',
+    titre: 'Pied de publication, choix à vérifier',
+    quand: "Le choix est « tout coché » alors que la dernière publication écarte un élément du fichier (M2).",
+    regarder: null,
+    existe: false,
+    attendu: '5.5',
+  },
+  {
+    id: 'pied-aucune-collection',
+    titre: 'Pied de publication, aucune collection cochée',
+    quand: "Le designer a décoché toutes les collections.",
+    regarder: null,
+    existe: false,
+    attendu: '5.5',
+  },
+  {
+    id: 'pied-choix-non-lu',
+    titre: 'Pied de publication, choix non lu',
+    quand: "Le poste n'a pas de choix et le dépôt n'est pas lu : publier ferait partir tout coché sans l'alerte de M2.",
+    regarder: null,
+    existe: false,
+    attendu: '5.4',
+  },
+  {
+    id: 'pied-depot-non-lu',
+    titre: 'Pied de publication, dépôt non lu',
+    quand: "La forge ne répond pas ou refuse la lecture : la dernière publication reste inconnue.",
+    regarder: null,
+    existe: false,
+    attendu: '5.4',
+  },
+  {
+    id: 'pied-cible-illisible',
+    titre: 'Pied de publication, cible illisible',
+    quand: "La cible de la publication ne se lit plus au moment de publier.",
+    regarder: null,
+    existe: false,
+    attendu: '5.8',
+  },
   ...ETATS_DES_MENTIONS,
 ];
 
@@ -1717,7 +1849,7 @@ function avecProvenance(etat) {
   let operation = 0;
   let creation = false;
   const atteinte = etat.atteinte.map((etape) => {
-    if (etape.clic?.startsWith('.carte-')) {
+    if (etape.clic?.startsWith('.carte-') || etape.clic === CLIC_PUBLICATION) {
       operation += 1;
       creation = etape.clic === CLIC_CREATION;
     }

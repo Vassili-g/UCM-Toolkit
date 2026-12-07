@@ -170,3 +170,72 @@ test('aucune pastille de connexion n’est rendue, même après un message conne
   assert.equal(t.app.querySelector('.connection-status'), null);
   assert.ok(!textes(t.app.descendants()).some((texte) => texte === 'Connecté'));
 });
+
+const pied = (t: ReturnType<typeof monter>) => comme(t.app.querySelector('.pied-publication'));
+const boutonsDuPied = (t: ReturnType<typeof monter>) => pied(t).querySelectorAll('.btn').filter((bouton) => !bouton.hidden);
+
+test('le pied suit l’analyse et la publication du mode Tokens, avec un seul bouton', () => {
+  const t = monter('tokens');
+  t.recevoir(t.reglages(true));
+  t.recevoir({ type: 'connection', state: 'connected', pastille: 'design-system connecté', geste: null });
+  assert.equal(pied(t).hidden, true, 'sans collection, aucun pied');
+  t.recevoir({ type: 'tokens', resume: '3 collections, 128 variables', presents: true });
+  assert.equal(pied(t).hidden, false);
+  assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, '3 collections, 128 variables');
+  assert.equal(comme(pied(t).querySelector('.pub-depot')).textContent, 'design-system connecté');
+  assert.equal(boutonsDuPied(t).length, 1);
+  assert.equal(boutonsDuPied(t)[0].disabled, true, 'avant toute analyse');
+
+  comme(t.vue('tokens').querySelector('.carte-tokens .btn-secondary')).clic();
+  t.recevoir({ type: 'verdict', code: 'a-publier', etat: '', texte: 'Prêt', action: 'Publier les tokens', operation: 1 });
+  assert.equal(boutonsDuPied(t).length, 1);
+  assert.equal(boutonsDuPied(t)[0].textContent, 'Publier les tokens');
+  assert.equal(boutonsDuPied(t)[0].disabled, false);
+  assert.equal(t.vue('tokens').querySelectorAll('.btn-primary').length, 0, 'la carte ne porte plus de bouton de publication');
+
+  boutonsDuPied(t)[0].clic();
+  assert.deepEqual(t.envois.at(-1), { type: 'publier', genre: 'tokens', operation: 2 });
+  assert.equal(boutonsDuPied(t)[0].disabled, true);
+  assert.equal(boutonsDuPied(t)[0].textContent, TEXTES.publication.enCours);
+
+  t.recevoir({ type: 'demande', url: 'https://forge.exemple/demande/1', libelle: 'Ouvrir la demande', operation: 2 });
+  t.recevoir({ type: 'status', state: 'success', text: 'Demande créée', operation: 2 });
+  assert.ok(pied(t).querySelector('.resultat'));
+  assert.equal(boutonsDuPied(t).length, 1);
+  boutonsDuPied(t)[0].clic();
+  assert.deepEqual(t.envois.at(-1), { type: 'open-external', url: 'https://forge.exemple/demande/1' });
+});
+
+test('un verdict sans rien à publier grise le bouton du pied et le dit', () => {
+  const t = monter('composant');
+  t.recevoir(t.reglages(true));
+  t.recevoir(cibleComposant);
+  comme(t.vue('composant').querySelector('.carte-composant .btn-primary')).clic();
+  t.recevoir({ ...verdict, operation: 1 });
+  assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, TEXTES.publication.raisons.rienAPublier);
+  assert.equal(boutonsDuPied(t)[0].disabled, true);
+});
+
+test('en export local, la destination est le fichier, la raison du repli suit, et la ligne du haut a disparu', () => {
+  const t = monter('composant');
+  t.recevoir(t.reglages(true));
+  t.recevoir(cibleComposant);
+  t.recevoir({ type: 'depot', resume: null, ligne: 'Aucun dépôt actif. L’export sera téléchargé sur votre poste.', repli: 'aucun-actif' });
+  assert.equal(comme(pied(t).querySelector('.pub-depot')).textContent, 'Button.contract.json');
+  assert.equal(comme(pied(t).querySelector('.pub-repli')).textContent, 'Aucun dépôt actif. L’export sera téléchargé sur votre poste.');
+  assert.equal(t.vue('composant').querySelector('.depot-repli'), null);
+  assert.equal(t.vue('tokens').querySelector('.depot-repli'), null);
+  t.recevoir({ type: 'depot', resume: null, ligne: null, repli: 'debranche' });
+  assert.equal(pied(t).querySelector('.pub-repli'), null);
+});
+
+test('le lien de la destination ouvre la configuration', () => {
+  const t = monter('composant');
+  t.recevoir(t.reglages(true));
+  t.recevoir(cibleComposant);
+  t.recevoir({ type: 'connection', state: 'connected', pastille: 'design-system connecté', geste: null });
+  assert.equal(comme(t.barre().querySelector('.page-title')).hidden, true);
+  comme(pied(t).querySelector('.pub-depot')).clic();
+  assert.equal(comme(t.barre().querySelector('.page-title')).hidden, false, 'la page de configuration est ouverte');
+  assert.equal(pied(t).hidden, true, 'le pied ne suit pas dans la configuration');
+});

@@ -92,6 +92,80 @@
   color: var(--texte-avertissement);
 }
 
+/*
+ * Le pied de publication reste en bas de la fenêtre pendant que le contenu défile. Sa version de schéma, plus bas, ne
+ * pousse plus rien : le pied de publication prend l'espace libre.
+ */
+.pied-publication {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--espace-serre) var(--espace-bloc);
+  margin-top: auto;
+  padding: var(--espace-bloc);
+  border-top: 1px solid var(--bordure);
+  background: var(--fond-bloc);
+}
+
+.pied-publication ~ .app-footer {
+  margin-top: 0;
+}
+
+.pied-publication > .alerte,
+.pied-publication > .pub-repli {
+  grid-column: 1 / -1;
+}
+
+.pied-publication > .alerte {
+  grid-row: 1;
+}
+
+.pub-quoi {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.pub-depot {
+  grid-column: 1;
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--texte-second);
+  cursor: pointer;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.pub-depot:hover {
+  color: var(--texte);
+  text-decoration: underline;
+}
+
+.pub-depot:focus-visible {
+  outline: 2px solid var(--bordure-marque);
+  outline-offset: 2px;
+}
+
+.pub-repli {
+  color: var(--texte-avertissement);
+  overflow-wrap: anywhere;
+}
+
+.pied-publication > .btn {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  min-width: 104px;
+  justify-content: center;
+}
+
+.pied-publication[data-etat='alerte'] > .btn {
+  grid-row: 2 / span 2;
+}
+
 .depot-repli {
   color: var(--texte-avertissement);
   overflow-wrap: anywhere;

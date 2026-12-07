@@ -67,6 +67,7 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 - exportComponent.ts : orchestration : `calculerLAnalyse`, puis `publierLeContrat` sauf avec l'option `publier: false` ; une analyse partielle ne se publie pas (`PublicationPartielleRefusee`)
 - refusDePublication.ts : textes des refus de l'export (pièce sélectionnée seule, deux composants au même identifiant de code) ; `exporterLeContratSelectionne` de exportComponent.ts est la porte de l'Exporter, qui applique le premier
 - publication.ts : `publierLeContrat`, qui écrit le contrat 15.0 d'`assemblerEn15` depuis le résultat interne, le sérialise et rend le `ComponentExport`
+- nomDuContrat.ts : `componentContractFilename`, le nom du fichier d'un contrat, sans dépendance au moteur pour l'interface de l'Exporter
 - componentTree.ts : axes, matrice et faits des instances imbriquées ; `releverLesFaitsDUnImbrique` relève les `FaitsDImbrique` d'une instance, et la sorte se décide par `sorteDeLImbrique` du kit (loi : `tests/imbriquesParLeKit.test.ts`)
 - compactVariants.ts : catalogue par partie de vue, et liaisons exactes ; les tables se passent en paramètre, un propriétaire à la fois, et `finirLaCompaction` hisse `nodeSuffix` sur toutes les occurrences
 - elideNeutrals.ts : retrait des silences facultatifs ; entrées et adresses vides porteuses de sens, bornes de SLOT déclarées sans limite
