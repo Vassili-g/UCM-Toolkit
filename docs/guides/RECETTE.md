@@ -78,8 +78,8 @@ Le plugin est publié sur la Figma Community : il n'y a ni build local à faire,
 ni manifeste à importer. Si vous ne le voyez pas dans la liste, installez-le une
 fois depuis la Community, il y restera.
 
-**Le pied de page de la fenêtre porte la version de schéma que ce bundle
-produit.** Notez-la : elle seule distingue le plugin servi par la Community du
+**L'onglet Général de la configuration porte la version de schéma que ce
+bundle produit.** Notez-la : elle seule distingue le plugin servi par la Community du
 code de ce dépôt. Sans elle, un export « sans changement » ne se comprend pas.
 
 ---

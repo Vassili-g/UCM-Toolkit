@@ -19,7 +19,7 @@ for (const immediat of [false, true]) {
     const modules: Record<string, unknown> = {
       './components/Barre': { createBarre: () => ({ element: element(), mettreAJour() {} }) },
       'ucm-plugin-socle/src/ui/EnTete': {},
-      './components/ConfigurationPage': { createConfigurationPage: () => ({ element: element() }) },
+      './components/ConfigurationPage': { createConfigurationPage: () => ({ element: element(), afficherVersion() {} }) },
       './components/CarteComposant': { createCarteComposant: carte },
       './components/CarteTokens': { createCarteTokens: carte },
       '@ucm-kit/core/format': { CONFIGURATION_PAR_DEFAUT: { tokens: 'tokens.json' } },
@@ -28,7 +28,6 @@ for (const immediat of [false, true]) {
         createPiedDePublication: () => ({ element: element(), mettreAJour() {}, bouton: () => null }),
       },
       './textes': { TEXTES: { enTete: { configuration: 'Configuration' } } },
-      './components/PiedDePage': { createPiedDePage: () => ({ element: element(), afficherVersion() {} }) },
       'ucm-plugin-socle/src/ui/ResizeGrip': { createResizeGrip: element },
       './pont': { versSandbox: (message: unknown) => {
         envois.push(message);
@@ -53,8 +52,8 @@ for (const immediat of [false, true]) {
       assert.equal(app.enfants.length, 0);
       recevoir('tokens');
     }
-    assert.equal(app.enfants.length, 6);
+    assert.equal(app.enfants.length, 5);
     recevoir('composant');
-    assert.equal(app.enfants.length, 6);
+    assert.equal(app.enfants.length, 5);
   });
 }

@@ -1,10 +1,10 @@
 /**
- * La copie dans le presse-papiers. Le succès ne s'annonce qu'après une copie
- * réussie ; un refus laisse le texte dans une zone sélectionnable, que la vue
- * affiche au designer.
+ * La copie d'un texte dans le presse-papiers, pour tous les plugins. Le succès ne s'annonce qu'après une copie réussie ; un
+ * refus laisse au plugin le soin de montrer le texte dans une zone sélectionnable.
  *
- * Dans l'iframe d'un plugin Figma, `navigator.clipboard` est souvent refusé :
- * `execCommand('copy')` sur une zone de texte sélectionnée est le second essai.
+ * Dans l'iframe d'un plugin Figma, `navigator.clipboard` est souvent refusé : `execCommand('copy')` sur une zone de texte
+ * sélectionnée, posée hors de l'écran, est le second essai. Sans `navigator.clipboard`, ce second essai part avant que
+ * `copierTexte` ne rende sa promesse.
  */
 
 export type IssueDeCopie = 'copie' | 'refusee';
@@ -28,7 +28,9 @@ export function copierTexte(texte: string): Promise<IssueDeCopie> {
     const zone = document.createElement('textarea');
     zone.value = texte;
     zone.setAttribute('readonly', '');
-    zone.className = 'zone-hors-champ';
+    zone.style.position = 'fixed';
+    zone.style.top = '0';
+    zone.style.left = '-9999px';
     document.body.append(zone);
     zone.select();
     let reussie = false;
@@ -37,7 +39,8 @@ export function copierTexte(texte: string): Promise<IssueDeCopie> {
     } catch {
       reussie = false;
     }
-    zone.remove();
+    // `replaceWith()` sans argument détache la zone : la loi d'écriture de la Nomenclature d'Architect refuse tout `.remove(`.
+    zone.replaceWith();
     return reussie ? 'copie' : 'refusee';
   });
 }

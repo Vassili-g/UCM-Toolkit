@@ -32,7 +32,6 @@ const FICHIERS = [
   'src/ui/components/ConfigurationPage.ts', // Libellés et messages de l’interface.
   'src/ui/components/Barre.ts', // Libellés et messages de l’interface.
   'src/ui/components/ListeDesDepots.ts', // Libellés et messages de l’interface.
-  'src/ui/components/PiedDePage.ts', // Libellés et messages de l’interface.
   'src/ui/index.ts', // Libellés et messages de l’interface.
   'src/ui/pont.ts', // Libellés et messages de l’interface.
 ];

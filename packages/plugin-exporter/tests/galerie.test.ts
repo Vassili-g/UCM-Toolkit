@@ -284,3 +284,27 @@ test('chaque script de la galerie se compile', () => {
     assert.equal(resultat.status, 0, `${nom} ne compile pas :\n${resultat.stderr}`);
   }
 });
+
+/**
+ * La version, la durée et le format vivent dans l'onglet Général : la galerie ouvre la configuration avant de les regarder,
+ * et ne cherche plus le pied de page supprimé.
+ */
+test('les états de la durée et du format ouvrent la configuration après avoir joué leur message', () => {
+  const attendus: Array<[string, string]> = [
+    ['mesure-de-l-analyse', 'mesure'],
+    ['general-format-tokens', 'format-tokens'],
+  ];
+  for (const [id, message] of attendus) {
+    const etat = ETATS.find((candidat) => candidat.id === id);
+    assert.ok(etat, `${id} n'existe pas`);
+    const etapes = etat.atteinte ?? [];
+    const jeu = etapes.findIndex((etape) => etape.message?.type === message);
+    const ouverture = etapes.findIndex((etape) => etape.clic === '.icon-button');
+    assert.ok(jeu >= 0 && ouverture > jeu, `${id} ouvre la configuration avant de jouer ${message}`);
+  }
+  for (const etat of ETATS) {
+    for (const etape of etat.atteinte ?? []) {
+      assert.ok(!(etape.clic ?? '').includes('pied-mesure'), `${etat.id} clique le pied de page supprimé`);
+    }
+  }
+});

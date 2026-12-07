@@ -42,6 +42,7 @@ import {
 } from 'ucm-couleur';
 
 import { glypheDuSigne } from '@ucm-kit/core/referentiel';
+import { copierTexte } from 'ucm-plugin-socle/src/ui/PressePapiers';
 import type { AnalyseDePalette } from '../analyse';
 import {
   apercuEnBandes,
@@ -162,19 +163,6 @@ function construireVues(i18n: Localisation) {
     code.className = 'code-du-role';
     i18n.lier(code, 'textContent', texte);
     return code;
-  }
-
-  /** Copie un texte sans l'API du presse-papiers, que l'iframe d'un plugin peut refuser. */
-  function copier(texte: string): void {
-    const zone = document.createElement('textarea');
-    zone.value = texte;
-    zone.setAttribute('readonly', '');
-    zone.style.position = 'fixed';
-    zone.style.opacity = '0';
-    document.body.append(zone);
-    zone.select();
-    document.execCommand('copy');
-    zone.remove();
   }
 
   /** Deux choix désignent la même cellule : même nature, et pour une nuance même profil et même rang. */
@@ -427,7 +415,7 @@ const VARIABLE_DU_TEXTE_DES_BOUTONS = 'solid/foreground';
       }
       const copie = bouton('bouton-discret', TEXTES_DU_NUANCIER.copier);
       copie.addEventListener('click', () => {
-        copier(code);
+        void copierTexte(code);
         i18n.lier(copie, 'textContent', TEXTES_DU_NUANCIER.copie);
       });
       enTete.append(grande, nomme, copie);

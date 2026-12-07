@@ -792,15 +792,6 @@
     "raison": "Les renommages de Nomenclature et les effets des questions gardent leurs segments et leurs textes propres autour du mÃªme signe."
   },
   {
-    "empreinte": "186fc8a389bd",
-    "fichiers": [
-      "packages/plugin-architect/src/ui/nomenclature/feuilles.ts",
-      "packages/plugin-architect/src/ui/pressePapiers.ts"
-    ],
-    "lignes": 7,
-    "raison": "Les zones de copie gardent des classes et des mÃ©thodes de dÃ©tachement distinctes selon la loi dâ€™Ã©criture de Nomenclature."
-  },
-  {
     "empreinte": "064f0878811d",
     "fichiers": [
       "packages/plugin-architect/src/ui/structure/lecture.ts",
@@ -1239,15 +1230,6 @@
       "packages/plugin-palettes/src/ui/section.ts"
     ],
     "lignes": 6,
-    "raison": "Les composants des deux plugins gardent leurs domaines, leurs feuilles de style et leurs cadres de pied propres."
-  },
-  {
-    "empreinte": "50efffeb1b9d",
-    "fichiers": [
-      "packages/plugin-exporter/src/ui/components/PiedDePage.ts",
-      "packages/plugin-palettes/src/ui/nuancier.ts"
-    ],
-    "lignes": 10,
     "raison": "Les composants des deux plugins gardent leurs domaines, leurs feuilles de style et leurs cadres de pied propres."
   },
   {

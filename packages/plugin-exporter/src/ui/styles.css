@@ -54,8 +54,7 @@
   color: var(--texte-second);
 }
 
-.carte-tokens .tokens-resume,
-.carte-tokens .tokens-format {
+.carte-tokens .tokens-resume {
   color: var(--texte-second);
   overflow-wrap: anywhere;
 }
@@ -93,8 +92,7 @@
 }
 
 /*
- * Le pied de publication reste en bas de la fenêtre pendant que le contenu défile. Sa version de schéma, plus bas, ne
- * pousse plus rien : le pied de publication prend l'espace libre.
+ * Le pied de publication reste en bas de la fenêtre pendant que le contenu défile. Il prend l'espace libre sous le contenu.
  */
 .pied-publication {
   position: sticky;
@@ -108,10 +106,6 @@
   padding: var(--espace-bloc);
   border-top: 1px solid var(--bordure);
   background: var(--fond-bloc);
-}
-
-.pied-publication ~ .app-footer {
-  margin-top: 0;
 }
 
 .pied-publication > .alerte,
@@ -359,53 +353,45 @@
 }
 
 /*
- * Le pied de page porte la version de schéma. Il est discret par
- * construction : c'est une information de garde-fou, consultée quand un export
- * « sans changement » fait douter du bundle servi par Figma, pas une ligne à
- * lire à chaque ouverture.
+ * Les informations du plugin, au bas de l'onglet Général : la version de schéma, la durée de la dernière analyse et le
+ * format de tokens lu. Elles sont discrètes par construction : la version est un garde-fou, consultée quand un export
+ * « sans changement » fait douter du bundle servi par Figma, pas une ligne à lire à chaque ouverture.
  */
-.app-footer {
-  margin-top: auto;
+.infos-plugin {
+  display: grid;
+  gap: var(--espace-serre);
   color: var(--texte-second);
-  text-align: right;
 }
 
-/*
- * La durée de la dernière analyse suit la version, sur la même ligne. Son
- * détail se déplie dessous, une étape par ligne.
- */
-.pied-mesure {
-  display: inline;
+.infos-version,
+.infos-format {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
-.pied-mesure::before {
-  content: ' · ';
-}
-
-.pied-mesure > summary {
-  display: inline;
+/* Le détail de l'analyse se déplie dessous, une étape par ligne. */
+.infos-mesure > summary {
   cursor: pointer;
 }
 
-.pied-mesure[open] > summary {
+.infos-mesure[open] > summary {
   color: var(--texte);
 }
 
-.pied-etapes {
+.infos-etapes {
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 0 var(--espace-controle);
   margin: var(--espace-serre) 0;
-  text-align: left;
   font-variant-numeric: tabular-nums;
 }
 
-.pied-etapes dd {
+.infos-etapes dd {
   margin: 0;
   text-align: right;
 }
 
-.pied-copie {
+.infos-copie {
   padding: 0;
   border: 0;
   background: none;
@@ -459,83 +445,12 @@
 }
 
 /*
- * La carte d'un point à corriger.
- *
- * Elle porte quatre choses dans l'ordre où on les lit : la pastille, le titre,
- * la conséquence, le geste. La grille les espace d'un cran serré — ce sont les
- * parties d'UNE information, pas quatre entrées voisines.
- *
- * **Un seul signal par information.** Le fond et le liseré disent la sévérité ;
- * le poids et la position disent la hiérarchie. Le texte, lui, reste dans la
- * couleur de lecture ordinaire : le peindre en ambre à son tour ferait porter
- * deux fois le même signal et rendrait le titre moins lisible que le fond qui
- * le porte. Le rouge n'apparaît nulle part ici — il est réservé à
- * l'impossibilité d'exporter, qui vit dans le verdict.
- */
-.exporter-carte-point {
-  display: grid;
-  gap: var(--espace-serre);
-  justify-items: start;
-  padding: var(--espace-controle);
-  border-radius: 0 var(--rayon) var(--rayon) 0;
-  overflow-wrap: anywhere;
-}
-
-.carte-avertissement {
-  border-left: 2px solid var(--texte-avertissement);
-  background: var(--fond-avertissement);
-  color: var(--texte);
-}
-
-.carte-danger {
-  border-left: 2px solid var(--texte-danger);
-  background: var(--fond-danger);
-  color: var(--texte);
-}
-
-/*
- * La pastille NOMME la sévérité, elle ne fait pas que la colorer : une puce ou
- * un fond seuls demandent au lecteur de connaître le code couleur.
- */
-.exporter-pastille-point {
-  padding: 0 var(--espace-serre);
-  border-radius: var(--espace-serre);
-  font-size: var(--corps);
-  font-weight: 600;
-  line-height: var(--corps-interligne);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.pastille-danger {
-  color: var(--texte-danger);
-}
-
-.carte-titre {
-  font-weight: 600;
-}
-
-/*
  * Les éléments que le titre annonce. Ils gardent la couleur de lecture : ce
  * sont eux que le designer va chercher dans Figma, un par un.
  */
 .carte-liste {
   margin: var(--espace-serre) 0 0;
   padding-left: var(--espace-page);
-  color: var(--texte);
-}
-
-/* La conséquence est un CONTEXTE : elle se lit après le titre, pas avant. */
-.carte-impact {
-  color: var(--texte-second);
-}
-
-/*
- * Le geste est la seule ligne qui demande d'agir : il reste dans la couleur de
- * lecture, mais garde son rang par la position — dernier, juste avant le bouton
- * qui y mène.
- */
-.carte-action {
   color: var(--texte);
 }
 

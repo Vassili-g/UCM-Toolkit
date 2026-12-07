@@ -29,7 +29,7 @@ lecture de Figma.
   seconde. Il est activé par défaut et rangé sur le poste.
 - Stack : TypeScript, `@figma/plugin-typings`, build esbuild. L'UI expose le
   statut de la connexion, les commandes, la configuration, un compte rendu, un retour
-  en direct sur la sélection, et en pied de page la version de schéma que le
+  en direct sur la sélection, et dans l'onglet Général de la configuration la version de schéma que le
   bundle chargé produit. Figma peut servir un bundle plus ancien que celui du
   disque, et rien d'autre ne le dirait.
 
