@@ -1825,7 +1825,7 @@ async function ouvrirLaVerification(page) {
 const ouvrirLaCreation = (page) => page.getByRole('tab', { name: 'Création', exact: true }).click();
 
 /** La bascule Light/Dark de la ligne du titre de la palette, celle de l'onglet visible : Création et Vérification ont chacune la leur ([UI-23]). */
-const themeDuTitre = (page) => page.locator('.tete-de-la-palette .choix-d-affichage:visible .bascule');
+const themeDuTitre = (page) => page.locator('.tete-de-la-palette .choix-d-affichage:visible .groupe-de-segments');
 /** Choisit un thème dans la ligne du titre, par le nom de son segment : « Light » ou « Dark ». */
 const choisirLeTheme = (page, nom) => themeDuTitre(page).getByRole('button', { name: nom, exact: true }).click();
 /** Les segments de la bascule du titre avec leur état pressé. */
@@ -2338,7 +2338,7 @@ test('[UI-23] la bascule du titre n’a pas de cerne de marque : sa forme est ce
       return couleur;
     });
     const formeDe = (choix) => choix.evaluate((element) => {
-      const groupe = getComputedStyle(element.querySelector('.bascule'));
+      const groupe = getComputedStyle(element.querySelector('.groupe-de-segments'));
       const segments = [...element.querySelectorAll('.bascule-option')].map((segment) => getComputedStyle(segment));
       return {
         fondDuGroupe: groupe.backgroundColor,
@@ -2422,7 +2422,7 @@ test('[UI-23] à 500 px, en français et en anglais, la ligne du titre ne défil
           tete: element.getBoundingClientRect().toJSON(),
           contenu: element.scrollWidth - element.clientWidth,
           boites: [...element.children].map((enfant) => enfant.getBoundingClientRect().toJSON()),
-          bascule: element.querySelector('.bascule').getBoundingClientRect().toJSON(),
+          bascule: element.querySelector('.groupe-de-segments').getBoundingClientRect().toJSON(),
         }));
         const nom = `${langue}, ${panneau}`;
         assert.equal(boites.length, 2, `${nom} : le titre et la bascule`);
@@ -2442,7 +2442,7 @@ test('[UI-23] la barre de la palette n’a aucun bouton de thème et ne se colle
   const page = await ouvrirSur('alertes-seules', MINIMALE);
   try {
     const barre = page.locator('#panneau-creation .barre-de-palette');
-    assert.equal(await barre.locator('.bascule, .bascule-option, .choix-d-affichage').count(), 0);
+    assert.equal(await barre.locator('.groupe-de-segments, .bascule-option, .choix-d-affichage').count(), 0);
     assert.equal(await barre.getByRole('button', { name: /^(Light|Dark|Thème (Light|Dark))$/ }).count(), 0);
     assert.equal(await barre.evaluate((element) => getComputedStyle(element).position), 'static');
     assert.equal(await barre.evaluate((element) => element.closest('.choix-de-palette') !== null), true, 'la barre est dans le bloc du choix de palette');
@@ -2734,7 +2734,7 @@ test('[UI-23] page défilée de quelques pixels, puis la ligne du titre collée,
         else await page.getByRole('button', { name: 'Actions sur la palette' }).evaluate((bouton) => bouton.click());
         const [selecteurDeLaListe, cible] = liste === 'selecteur'
           ? ['.barre-de-palette .selecteur-liste', '#panneau-creation .tete-de-la-palette .titre-de-premier-rang']
-          : ['.menu-liste', '#panneau-creation .tete-de-la-palette .bascule'];
+          : ['.menu-liste', '#panneau-creation .tete-de-la-palette .groupe-de-segments'];
         await page.locator(selecteurDeLaListe).waitFor();
         const recouvre = await recouvrement(page, selecteurDeLaListe, cible);
         assert.ok(recouvre, `${nom} : la liste recouvre la ligne du titre, le test porte sur un recouvrement`);
@@ -2752,7 +2752,7 @@ test('l’en-tête de l’aperçu et celui de la carte des garanties n’ont auc
     const sansBoutonDeTheme = async (carte) => {
       const enTete = carte.locator('.carte-tete');
       assert.equal(await enTete.isVisible(), true);
-      assert.equal(await enTete.locator('.bascule, .bascule-option').count(), 0);
+      assert.equal(await enTete.locator('.groupe-de-segments, .bascule-option').count(), 0);
       assert.equal(await enTete.getByRole('button', { name: /^Thème (Light|Dark)$/ }).count(), 0);
     };
     // Harmonisation a aussi une carte « Aperçu » : celle de Création seulement.
@@ -5185,7 +5185,7 @@ test('[VER-01] une recette illisible n’a pas de rapport à exporter', async ()
 const fonds = (locator) => locator.evaluate((element) => {
   const fond = (noeud) => getComputedStyle(noeud).backgroundColor;
   const carte = element.closest('.carte');
-  return [fond(element), fond(element.closest('.bascule')), carte ? fond(carte) : null];
+  return [fond(element), fond(element.closest('.groupe-de-segments')), carte ? fond(carte) : null];
 });
 
 test('Y1.4 : le segment pressé des choix, aperçu Light et Dark, Écran et États, Soft et Vivid, a le même fond, distinct de son groupe et de sa carte, aux deux thèmes de Figma', async () => {

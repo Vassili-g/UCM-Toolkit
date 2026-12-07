@@ -166,7 +166,7 @@ function construireVues(i18n: Localisation) {
   /** Une bascule à boutons pressés : le thème des fiches. */
   function creerBascule<Valeur extends string>(etiquette: Texte, options: readonly (readonly [Valeur, Texte])[], surChoix: (valeur: Valeur) => void) {
     const element = document.createElement('div');
-    element.className = 'bascule';
+    element.className = 'groupe-de-segments';
     element.setAttribute('role', 'group');
     i18n.lier(element, 'aria-label', etiquette);
     const boutons = options.map(([valeur, libelle]) => {

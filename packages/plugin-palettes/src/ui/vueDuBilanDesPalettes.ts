@@ -74,7 +74,7 @@ function construireVues(i18n: Localisation) {
     const onglets = document.createElement('div');
     onglets.className = 'choix-d-affichage bilan-onglets';
     const bascule = document.createElement('div');
-    bascule.className = 'bascule';
+    bascule.className = 'groupe-de-segments';
     bascule.setAttribute('role', 'group');
     i18n.lier(bascule, 'aria-label', TEXTES_DU_BILAN_DES_PALETTES.onglets);
     onglets.append(bascule);

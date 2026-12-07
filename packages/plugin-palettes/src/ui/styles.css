@@ -438,7 +438,7 @@
  * vers le texte au thème sombre, assombri au thème clair. Le premier fond sert
  * au moteur qui ne lit pas `color-mix`.
  */
-.bascule {
+.groupe-de-segments {
   display: flex;
   gap: var(--espace-serre);
 }
@@ -3524,7 +3524,7 @@
   color: var(--texte-second);
 }
 
-.choix-d-affichage .bascule {
+.choix-d-affichage .groupe-de-segments {
   padding: 2px;
   border-radius: var(--rayon);
   background: var(--fond-bloc);

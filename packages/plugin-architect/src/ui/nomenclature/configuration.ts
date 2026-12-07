@@ -3,6 +3,7 @@
  * règles du fichier) et Historique (le dernier renommage et le dernier import avec leur annulation, dans
  * `historique.ts`). Elle se met à jour à chaque bilan, qu'elle soit ouverte ou non.
  */
+import { creerBascule } from 'ucm-plugin-socle/src/ui/Bascule';
 import { createButton } from 'ucm-plugin-socle/src/ui/Button';
 import { createOnglets } from 'ucm-plugin-socle/src/ui/Onglets';
 import { createInterrupteur } from 'ucm-plugin-socle/src/ui/Interrupteur';
@@ -251,23 +252,17 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
   const librarySection = section(creerIntertitre(TEXTES.libraryDeTokens), libraryReglage);
   libraryAide.hidden = true;
 
-  const niveauAa = document.createElement('button');
-  const niveauAaa = document.createElement('button');
-  const basculeNiveau = document.createElement('span');
-  basculeNiveau.className = 'bascule';
-  basculeNiveau.setAttribute('role', 'group');
-  basculeNiveau.setAttribute('aria-label', TEXTES.niveauDeContraste);
-  for (const [bouton, etiquette, niveau] of [[niveauAa, TEXTES.niveauAa, 'AA'], [niveauAaa, TEXTES.niveauAaa, 'AAA']] as const) {
-    bouton.type = 'button'; bouton.className = 'bascule-choix'; bouton.textContent = etiquette;
-    bouton.addEventListener('click', () => versSandbox({ type: 'ranger-niveau', niveau }));
-    basculeNiveau.append(bouton);
-  }
+  const basculeNiveau = creerBascule<'AA' | 'AAA'>({
+    etiquette: TEXTES.niveauDeContraste,
+    choix: [{ valeur: 'AA', libelle: TEXTES.niveauAa }, { valeur: 'AAA', libelle: TEXTES.niveauAaa }],
+    auClic: (niveau) => versSandbox({ type: 'ranger-niveau', niveau }),
+  });
   const niveauAide = document.createElement('p');
   niveauAide.className = 'field-help';
   niveauAide.textContent = TEXTES.seuilAa;
   const niveauLine = document.createElement('div'); niveauLine.className = 'reglage-ligne';
   const niveauLabel = document.createElement('span'); niveauLabel.className = 'field-label'; niveauLabel.textContent = TEXTES.niveauDeContraste;
-  niveauLine.append(niveauLabel, basculeNiveau);
+  niveauLine.append(niveauLabel, basculeNiveau.element);
   const niveauReglage = document.createElement('div'); niveauReglage.className = 'reglage'; niveauReglage.append(niveauLine, niveauAide);
   const niveauSection = section(creerIntertitre(TEXTES.accessibilite), niveauReglage);
 
@@ -431,8 +426,7 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
       librarySelect.value = message.library?.cle ?? '';
       libraryAide.textContent = message.library ? TEXTES.libraryChoisieParceQue(message.library.liaisons) : '';
       libraryAide.hidden = !message.library;
-      niveauAa.setAttribute('aria-pressed', String(message.niveau === 'AA'));
-      niveauAaa.setAttribute('aria-pressed', String(message.niveau === 'AAA'));
+      basculeNiveau.poser(message.niveau);
       return;
     }
     if (message.demande !== demandeStructureEnCours) return;

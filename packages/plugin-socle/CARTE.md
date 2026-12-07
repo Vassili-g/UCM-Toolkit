@@ -117,6 +117,7 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 - Terme.ts : terme de Figma cité dans une phrase, comme un scope (`terme-figma`)
 - Alerte.ts : les cinq types d'alerte, tirés de `TYPES_D_ALERTE` du kit : icône, gravité, alerte, liseré, pastille de compte, lien externe (signe `lien-externe`) ; `svgDeLAlerte` rend l'icône en texte sans DOM, et `texteDuType` lit le repli texte du kit
 - Changement.ts : colonnes et ligne de diff, ligne de réussite, carte ciblée
+- Bascule.ts : `creerBascule`, groupe de deux boutons à `aria-pressed` (`.bascule`, `.bascule-choix`), sans rappel sur le choix actif
 - Filtre.ts : puce de filtre et recherche active
 - Signe.ts : la tuile d'un signe de `SIGNES` (kit) : taille 14, 16 ou 24 px, gris ou dans la teinte de sa famille, valeur de couleur de token dans la tuile ; `creerSvgDuSigne` pose le SVG d'un signe par `createElementNS`, `creerGlyphe` et `glypheDe` donnent les caractères des glyphes de la famille `interface`
 - PoigneeDeSeparation.ts : poignée entre deux vues
