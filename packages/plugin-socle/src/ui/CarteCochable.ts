@@ -1,0 +1,161 @@
+/**
+ * La carte cochable : une case, une tête qui déplie un corps, et l'état écarté d'une carte que le designer a mise de côté.
+ * Les classes viennent de `langage.css` : `.carte > .tete > .case + .tete-bouton(.pile, .droite)`, puis `.noms-corps`. La case est
+ * sœur de la tête, jamais son enfant : un clic sur la case ne déplie pas la carte. Le chevron du socle ferme la droite de la tête
+ * et suit `aria-expanded` (à droite replié, en bas déplié). Une carte qui ne se déplie pas a une tête sans bouton ni chevron.
+ *
+ * `creerRangee` pose une rangée du corps : une case et son libellé, un nombre en gris, ou une case grisée dont la raison
+ * s'affiche au survol. L'espace coche la case qui a le focus par le comportement natif de la case : aucun écouteur ne le retient.
+ */
+import { creerChevron } from './Chevron';
+
+export type EtatDeCase = 'coche' | 'vide' | 'partiel';
+
+/** Une case à cocher nommée par `libelle` ; `auChangement` reçoit l'état que le clic ou l'espace vient de poser. */
+export function creerCaseACocher(libelle: string, auChangement: (coche: boolean) => void): HTMLInputElement {
+  const caseACocher = document.createElement('input');
+  caseACocher.type = 'checkbox';
+  caseACocher.className = 'case';
+  caseACocher.setAttribute('aria-label', libelle);
+  caseACocher.addEventListener('change', () => auChangement(caseACocher.checked));
+  return caseACocher;
+}
+
+export interface OptionsDeCarteCochable {
+  /** Le nom accessible de la case. */
+  readonly libelleDeLaCase: string;
+  /** Reçoit l'état que le designer vient de poser sur la case. */
+  readonly auChangement: (coche: boolean) => void;
+  /** Vrai : la tête est un bouton avec un chevron qui déplie le corps. Faux : une tête sans bouton, un corps qui reste replié. */
+  readonly depliable: boolean;
+  /** Le corps montré à la création, sans appeler `auDepliage`. */
+  readonly deplie?: boolean;
+  /** Reçoit le nouvel état à chaque dépliage ou repliage, par le clic sur la tête comme par `deplier`. */
+  readonly auDepliage?: (deplie: boolean) => void;
+  /** Ce que la pile de la tête montre : le nom, puis les lignes grises. */
+  readonly pile: readonly Node[];
+  /** Ce que la droite de la tête montre avant le chevron. */
+  readonly droite?: readonly Node[];
+}
+
+export interface CarteCochableUi {
+  readonly element: HTMLDivElement;
+  readonly tete: HTMLDivElement;
+  readonly caseACocher: HTMLInputElement;
+  /** Un `button` quand la carte se déplie, sinon un `div`. */
+  readonly bouton: HTMLElement;
+  readonly pile: HTMLElement;
+  readonly droite: HTMLElement;
+  /** Le corps dépliable, que l'appelant remplit. */
+  readonly corps: HTMLDivElement;
+  /** Pose la case sans appeler `auChangement`. */
+  poserLEtat(etat: EtatDeCase): void;
+  /** Pose ou retire `.ecartee`, la carte d'une collection que le designer a mise de côté. */
+  poserEcartee(ecartee: boolean): void;
+  /** Déplie ou replie le corps et appelle `auDepliage` ; sans effet sur une carte qui ne se déplie pas. */
+  deplier(deplie: boolean): void;
+}
+
+export function creerCarteCochable({ libelleDeLaCase, auChangement, depliable, deplie = false, auDepliage, pile: noeudsDeLaPile, droite: noeudsDeLaDroite = [] }: OptionsDeCarteCochable): CarteCochableUi {
+  const element = document.createElement('div');
+  element.className = 'carte';
+  const tete = document.createElement('div');
+  tete.className = 'tete';
+  const caseACocher = creerCaseACocher(libelleDeLaCase, auChangement);
+
+  const bouton = document.createElement(depliable ? 'button' : 'div');
+  bouton.className = 'tete-bouton';
+  if (bouton instanceof HTMLButtonElement) bouton.type = 'button';
+  const pile = document.createElement('div');
+  pile.className = 'pile';
+  pile.append(...noeudsDeLaPile);
+  const droite = document.createElement('span');
+  droite.className = 'droite';
+  droite.append(...noeudsDeLaDroite);
+  if (depliable) droite.append(creerChevron());
+  bouton.append(pile, droite);
+  tete.append(caseACocher, bouton);
+
+  const corps = document.createElement('div');
+  corps.className = 'noms-corps';
+  element.append(tete, corps);
+
+  function poserLeDepliage(ouvert: boolean): void {
+    corps.hidden = !ouvert;
+    if (depliable) bouton.setAttribute('aria-expanded', String(ouvert));
+  }
+  function deplier(ouvert: boolean): void {
+    if (!depliable) return;
+    auDepliage?.(ouvert);
+    poserLeDepliage(ouvert);
+  }
+  poserLeDepliage(depliable && deplie);
+  if (depliable) bouton.addEventListener('click', () => deplier(corps.hidden));
+
+  return {
+    element,
+    tete,
+    caseACocher,
+    bouton,
+    pile,
+    droite,
+    corps,
+    poserLEtat(etat) {
+      caseACocher.checked = etat === 'coche';
+      caseACocher.indeterminate = etat === 'partiel';
+    },
+    poserEcartee(ecartee) {
+      element.classList.toggle('ecartee', ecartee);
+    },
+    deplier,
+  };
+}
+
+export interface OptionsDeRangee {
+  readonly libelle: string;
+  /** Le nombre en gris, à droite du libellé : « 32 », « par défaut ». */
+  readonly nombre?: string;
+  readonly coche: boolean;
+  /** La raison qui verrouille la rangée : la case est grisée, ignore le clic et dit cette raison au survol. */
+  readonly verrouillee?: string;
+  /** Reçoit l'état que le designer vient de poser ; jamais appelé par une rangée verrouillée. */
+  readonly auChangement: (coche: boolean) => void;
+}
+
+export interface RangeeUi {
+  readonly element: HTMLLabelElement;
+  readonly caseACocher: HTMLInputElement;
+  /** Pose la case sans appeler `auChangement`. */
+  poser(coche: boolean): void;
+}
+
+export function creerRangee({ libelle, nombre, coche, verrouillee, auChangement }: OptionsDeRangee): RangeeUi {
+  const element = document.createElement('label');
+  element.className = 'rang';
+  const caseACocher = creerCaseACocher(libelle, (etat) => {
+    if (verrouillee === undefined) auChangement(etat);
+  });
+  caseACocher.checked = coche;
+  const texte = document.createElement('span');
+  texte.append(libelle);
+  if (nombre !== undefined) {
+    const compte = document.createElement('span');
+    compte.className = 'compte';
+    compte.textContent = nombre;
+    texte.append(compte);
+  }
+  if (verrouillee !== undefined) {
+    caseACocher.disabled = true;
+    // Une case désactivée ne reçoit pas le survol dans tous les moteurs : la raison se pose sur la rangée et sur la case.
+    element.title = verrouillee;
+    caseACocher.title = verrouillee;
+  }
+  element.append(caseACocher, texte);
+  return {
+    element,
+    caseACocher,
+    poser(etat) {
+      caseACocher.checked = etat;
+    },
+  };
+}

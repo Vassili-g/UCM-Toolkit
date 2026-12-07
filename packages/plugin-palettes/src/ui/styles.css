@@ -1141,7 +1141,7 @@
   left: -7px;
 }
 
-.reglette-course .reglette-bout.droite {
+.reglette-course .reglette-bout.bord-droit {
   right: -7px;
 }
 
@@ -1340,7 +1340,7 @@
  * tiers au fond de la page et pour un quart à la bordure des fiches. Le premier couple sert au
  * moteur qui ne lit pas `color-mix`.
  */
-.carte.carte-supprimee {
+.cadre-de-carte.carte-supprimee {
   border-color: var(--texte-avertissement);
   background: var(--fond-avertissement);
   border-color: color-mix(in srgb, var(--texte-avertissement) 25%, var(--bordure));
@@ -2278,7 +2278,7 @@
 }
 
 /* Pendant un glisser, la hauteur d'une carte est figée : ce qui la dépasse reste caché jusqu'à la fin ([UI-20]). */
-.harmonisation[data-en-geste] > .carte {
+.harmonisation[data-en-geste] > .cadre-de-carte {
   overflow: hidden;
 }
 
@@ -2603,7 +2603,7 @@
   padding: var(--espace-page) var(--espace-controle);
 }
 
-.carte {
+.cadre-de-carte {
   display: grid;
   min-width: 0;
   gap: var(--espace-controle);
@@ -2759,7 +2759,7 @@
 }
 
 /* Dépliée, l'en-tête ajoute 4 px sous lui : le contenu ne colle pas au titre. */
-.carte[data-ouverte='true'] > .carte-tete-repliable {
+.cadre-de-carte[data-ouverte='true'] > .carte-tete-repliable {
   margin-bottom: var(--espace-serre);
 }
 
@@ -2780,12 +2780,12 @@
   margin-left: auto;
 }
 
-.carte[data-ouverte='false'] .carte-choix {
+.cadre-de-carte[data-ouverte='false'] .carte-choix {
   display: none;
 }
 
-.carte[data-ouverte='true'][data-avec-choix] .carte-bascule .carte-resume,
-.carte[data-ouverte='true'][data-resume-replie] .carte-bascule .carte-resume {
+.cadre-de-carte[data-ouverte='true'][data-avec-choix] .carte-bascule .carte-resume,
+.cadre-de-carte[data-ouverte='true'][data-resume-replie] .carte-bascule .carte-resume {
   display: none;
 }
 

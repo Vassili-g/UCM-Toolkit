@@ -55,7 +55,7 @@ let compteur = 0;
 
 export function createCarte(options: OptionsDeCarte, i18n: Localisation): CarteUi {
   const element = document.createElement('section');
-  element.className = 'carte';
+  element.className = 'cadre-de-carte';
   const corps = document.createElement('div');
   corps.className = 'carte-corps';
   compteur += 1;

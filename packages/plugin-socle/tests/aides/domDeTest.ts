@@ -200,9 +200,9 @@ export class ElementDeTest extends NoeudDeTest {
   focus(): void {
     (globalThis as unknown as { document: { activeElement: ElementDeTest | null } }).document.activeElement = this;
   }
-  /** Un clic de souris sur l'élément ; une case à cocher change d'état d'abord, puis annonce `change`. */
+  /** Un clic de souris sur l'élément ; une case à cocher change d'état d'abord, puis annonce `change`. Un bouton ou une case désactivés l'ignorent. */
   clic(): void {
-    if (this.tagName === 'BUTTON' && this.disabled) return;
+    if ((this.tagName === 'BUTTON' || this.tagName === 'INPUT') && this.disabled) return;
     if (this.tagName === 'INPUT' && this.type === 'checkbox') {
       this.checked = !this.checked;
       this.dispatchEvent(new Event('change'));
@@ -244,6 +244,19 @@ export function poserLeDom(): void {
     },
   });
   Object.defineProperty(globalThis, 'HTMLButtonElement', { configurable: true, value: BoutonDeTest });
+}
+
+/**
+ * Une touche pressée sur l'élément qui a le focus : `keydown`, puis l'action native si aucun écouteur ne l'a retenue. L'espace coche une
+ * case et active un bouton, Entrée active un bouton ; une case ou un bouton désactivés n'ont pas le focus d'un clavier.
+ */
+export function appuyer(touche: string): void {
+  const actif = (globalThis as unknown as { document: { activeElement: ElementDeTest | null } }).document.activeElement;
+  if (!actif) return;
+  const evenement = Object.assign(new Event('keydown', { cancelable: true }), { key: touche });
+  if (!actif.dispatchEvent(evenement)) return;
+  const case_ = actif.tagName === 'INPUT' && actif.type === 'checkbox';
+  if ((case_ && touche === ' ') || (actif.tagName === 'BUTTON' && (touche === ' ' || touche === 'Enter'))) actif.clic();
 }
 
 /** Les textes des éléments qui correspondent, pour comparer à une liste. */

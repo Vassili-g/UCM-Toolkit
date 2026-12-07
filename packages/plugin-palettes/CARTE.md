@@ -79,7 +79,7 @@ Plugin UCM Palettes : ucm-palettes-plugin, privé.
 - ligneFixe.ts : un message sur une ligne de 24 px, présente même vide, avec l'alerte du socle de son ton, et sa bulle au clic
 - piedDeLaPalette.ts : pied de l'onglet Création, visible seulement en cas de garantie manquée ou d'alerte : bilan, « Vérifier », annonce en fin de geste ; compteur de l'onglet Vérification
 - champs.ts : libellé au-dessus de ses saisies, choix du modèle, deux cartes des intensités de la création, segments des intensités de la configuration et choix du profil porteur
-- carte.ts : une carte de la configuration, fixe ou repliable : glyphe, titre, sous-titre et résumé ; une carte repliable porte un en-tête de bouton de repli puis l'emplacement de ses choix, visible carte ouverte
+- carte.ts : une carte de la configuration, fixe ou repliable : glyphe, titre, sous-titre et résumé ; une carte repliable porte un en-tête de bouton de repli puis l'emplacement de ses choix, visible carte ouverte ; sa classe est `.cadre-de-carte`, `.carte` étant celle de la carte cochable du socle
 - glyphes.ts : glyphe de chaque carte titrée, aperçu compris : le pictogramme de la famille `pictogramme-palettes` du kit, dont chaque forme porte un rôle de couleur que la feuille peint
 - calculDesLimites.ts : limites dynamiques calculées par tranches entre les images, terminées au début d'un geste
 - localisation.ts : contexte de langue d'une interface : textes liés aux éléments, retraduits à la bascule

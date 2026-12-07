@@ -530,7 +530,7 @@ export function monterATrancher(coquille: Coquille): ATrancher {
     const element = document.createElement('div');
     element.className = 'carte';
     const tete = document.createElement('div');
-    tete.className = 'tete sans-coche';
+    tete.className = 'tete tete-sans-coche';
     const bouton = document.createElement('button');
     bouton.type = 'button';
     bouton.className = 'tete-bouton';
@@ -567,9 +567,9 @@ export function monterATrancher(coquille: Coquille): ATrancher {
 
   function creerSectionDesPistes(): HTMLElement {
     const element = document.createElement('div');
-    element.className = 'carte muette';
+    element.className = 'carte carte-muette';
     const tete = document.createElement('div');
-    tete.className = 'tete sans-coche';
+    tete.className = 'tete tete-sans-coche';
     const texte = document.createElement('span');
     texte.textContent = TEXTES.autresPistes(autresPistes);
     tete.append(texte);

@@ -160,7 +160,7 @@ function construireVues(i18n: Localisation) {
     const boutGauche = document.createElement('span');
     boutGauche.className = 'reglette-bout gauche';
     const boutDroit = document.createElement('span');
-    boutDroit.className = 'reglette-bout droite';
+    boutDroit.className = 'reglette-bout bord-droit';
     // La marque précède le pouce dans le DOM : le pouce passe dessus.
     course.append(interditBas, interditHaut, marque, pouce, legende, boutGauche, boutDroit);
     curseur.append(piste, course);

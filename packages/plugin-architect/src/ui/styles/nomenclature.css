@@ -287,63 +287,19 @@
   line-height: var(--libelle-interligne);
 }
 
-.carte {
-  border: 1px solid var(--bordure);
-  border-radius: var(--rayon);
-}
-
-.carte.muette {
+.carte-muette {
   border-style: dashed;
   color: var(--texte-second);
 }
 
-.tete {
-  display: grid;
-  grid-template-columns: 12px 1fr;
-  align-items: center;
-  gap: var(--espace-controle);
-  padding: var(--espace-controle) var(--espace-bloc);
-}
-
-.tete.sans-coche {
+.tete-sans-coche {
   grid-template-columns: 1fr;
 }
 
-.tete-bouton {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--espace-controle);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  text-align: left;
-}
-
-button.tete-bouton {
-  cursor: pointer;
-}
-
-.tete-bouton:focus-visible,
 .autres:focus-visible,
 .resultat-action:focus-visible {
   outline: 2px solid var(--bordure-marque);
   outline-offset: 2px;
-}
-
-.case {
-  width: 12px;
-  height: 12px;
-  margin: 0;
-  accent-color: var(--fond-marque);
-}
-
-.pile {
-  display: grid;
-  min-width: 0;
-  gap: var(--espace-serre);
 }
 
 .change {
@@ -379,13 +335,6 @@ button.tete-bouton {
 
 .meta {
   color: var(--texte-second);
-}
-
-.droite {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--espace-controle);
 }
 
 .noms-pastille {
@@ -436,12 +385,6 @@ button.tete-bouton {
   line-height: var(--libelle-interligne);
 }
 
-.noms-corps {
-  display: grid;
-  padding: var(--espace-serre) var(--espace-bloc) var(--espace-controle);
-  border-top: 1px solid var(--bordure);
-}
-
 .carte > .noms-corps:first-child {
   border-top: 0;
 }
@@ -469,14 +412,6 @@ button.tete-bouton {
 
 .noms-corps .historique-note {
   padding: var(--espace-serre) 0 var(--espace-controle);
-}
-
-.rang {
-  display: grid;
-  grid-template-columns: 12px 1fr;
-  align-items: center;
-  gap: var(--espace-controle);
-  padding: var(--espace-serre) 0;
 }
 
 .chemin {
