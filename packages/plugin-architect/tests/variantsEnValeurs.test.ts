@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { Constat } from '../src/messages/commun';
-import { poserLeDom, comme, textes } from './domDeTest';
+import { poserLeDom, comme, textes } from '../../plugin-socle/tests/aides/domDeTest';
 
 poserLeDom();
 

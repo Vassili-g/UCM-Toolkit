@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { LectureDeComposant } from '../src/composant';
-import { poserLeDom, comme, type ElementDeTest } from './domDeTest';
+import { poserLeDom, comme, type ElementDeTest } from '../../plugin-socle/tests/aides/domDeTest';
 import { composantSimple, couleur } from './fixtures';
 
 poserLeDom();

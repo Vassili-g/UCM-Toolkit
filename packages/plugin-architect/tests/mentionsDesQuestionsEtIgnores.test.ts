@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Constat } from '@ucm-kit/core/controles';
 import type { Mention } from '@ucm-kit/core/referentiel';
-import { poserLeDom, comme } from './domDeTest';
+import { poserLeDom, comme } from '../../plugin-socle/tests/aides/domDeTest';
 poserLeDom();
 import { avecLesMentionsDeLayers, lireLaMentionDuLayer } from '../src/mentionsDesConstats';
 import { cartesDeQuestion, carteDeQuestion } from '../src/ui/questions/modele';

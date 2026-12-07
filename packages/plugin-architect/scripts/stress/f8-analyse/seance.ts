@@ -569,7 +569,7 @@ let interfaceChargee: Promise<InterfaceChargee> | null = null;
 /** Les modules de l'interface lisent `document` à l'appel : ils se chargent après `poserLeDom`, et seulement quand un cas les demande. */
 export function chargerLInterface(): Promise<InterfaceChargee> {
   interfaceChargee ??= (async () => {
-    const dom = await import('../../../tests/domDeTest');
+    const dom = await import('../../../../plugin-socle/tests/aides/domDeTest');
     dom.poserLeDom();
     const [etat, analyse, barre, panneau, hors] = await Promise.all([
       import('../../../src/ui/etat'), import('../../../src/ui/composant/analyse'), import('../../../src/ui/barre'), import('../../../src/ui/analyse'), import('../../../src/ui/vues/horsUcm'),

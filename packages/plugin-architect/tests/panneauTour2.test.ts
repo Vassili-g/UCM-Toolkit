@@ -7,7 +7,7 @@ import test from 'node:test';
 
 import { controlerCouches, type CatalogueDeReference, type Constat, type Correction, type ReleveDeComposant } from '@ucm-kit/core/controles';
 
-import { poserLeDom, comme } from './domDeTest';
+import { poserLeDom, comme } from '../../plugin-socle/tests/aides/domDeTest';
 
 poserLeDom();
 

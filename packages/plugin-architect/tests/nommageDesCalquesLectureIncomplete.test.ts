@@ -4,7 +4,7 @@ import test from 'node:test';
 
 import type { Constat } from '@ucm-kit/core/controles';
 
-import { poserLeDom } from './domDeTest';
+import { poserLeDom } from '../../plugin-socle/tests/aides/domDeTest';
 
 poserLeDom();
 

@@ -11,7 +11,7 @@ import type { UiRequest } from '../src/messages';
 import type { Constat, Correction } from '../src/messages/commun';
 import type { Bilan, DemandeDeNomenclature, MessageDeNomenclature } from '../src/messages/nomenclature';
 
-import { poserLeDom, comme, type ElementDeTest } from './domDeTest';
+import { poserLeDom, comme, type ElementDeTest } from '../../plugin-socle/tests/aides/domDeTest';
 
 poserLeDom();
 

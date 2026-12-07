@@ -15,7 +15,7 @@ import type { Acces } from '../src/sandbox/structure';
 import { annulerLeDernierLotDeStructure } from '../src/ecriture/structure';
 import { lireLeJournalDeStructure } from '../src/ecriture/journal';
 import { MODE, variableDAlias as variable, catalogueDAlias, atelierDAlias, lireLaStructureDAlias, rendreLesAlias } from './aides/aliasDeComposant';
-import { poserLeDom, comme } from './domDeTest';
+import { poserLeDom, comme } from '../../plugin-socle/tests/aides/domDeTest';
 
 /** Un fichier de library : `Tag/Size/gap` et `Tag/Size/icon-size` visent la primitive de 20 px, que `Sizing/5` vaut aussi ; `icon-size` n'a aucune famille de layout. */
 function catalogue(): CatalogueDeReference {

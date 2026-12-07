@@ -12,7 +12,6 @@
 :root {
   --sombre-page: #141414;
   --sombre-fond: #222222;
-  --sombre-arbre: #1c1c1c;
   --sombre-survol: #2c2c2c;
   --sombre-bloc: #2c2c2c;
   --sombre-note: #303030;
@@ -28,7 +27,6 @@
   --sombre-danger-plein-survol: #c4381c;
   --sombre-bordure: #414141;
   --sombre-bordure-forte: #667080;
-  --sombre-filet: #373737;
   --sombre-rail: #505762;
   --sombre-noeud: #98a5bc;
   --sombre-focus: #91b8ff;

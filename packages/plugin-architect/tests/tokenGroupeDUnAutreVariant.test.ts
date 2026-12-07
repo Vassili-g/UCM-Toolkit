@@ -11,7 +11,7 @@ import { ecrireLeLot, type ApiDeLiaisons } from '../src/ecriture/liaisons';
 import { cartesDeCorrections } from '../src/ui/corrections/modele';
 import { monterLesCorrections } from '../src/ui/corrections';
 import { atelierDeCalques, atelierDEcriture, collectionFigma, portDeTest, variableFigma } from './figmaDeTest';
-import { poserLeDom, comme } from './domDeTest';
+import { poserLeDom, comme } from '../../plugin-socle/tests/aides/domDeTest';
 
 test('C22 relie par clé le token groupé de Success non chargé après le clic sur sa case et sur Appliquer', async () => {
   poserLeDom();

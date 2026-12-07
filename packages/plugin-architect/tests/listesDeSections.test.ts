@@ -10,7 +10,7 @@ import type { Constat, Correction } from '../src/messages/commun';
 import type { DemandeDeStructure } from '../src/messages/structure';
 import type { Bilan } from '../src/messages/nomenclature';
 
-import { comme, poserLeDom, type ElementDeTest } from './domDeTest';
+import { comme, poserLeDom, type ElementDeTest } from '../../plugin-socle/tests/aides/domDeTest';
 
 poserLeDom();
 

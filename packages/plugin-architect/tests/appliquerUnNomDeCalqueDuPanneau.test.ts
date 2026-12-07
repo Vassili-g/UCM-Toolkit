@@ -7,7 +7,7 @@ import test, { beforeEach } from 'node:test';
 
 import type { Constat, Correction } from '@ucm-kit/core/controles';
 
-import { poserLeDom, comme } from './domDeTest';
+import { poserLeDom, comme } from '../../plugin-socle/tests/aides/domDeTest';
 
 poserLeDom();
 

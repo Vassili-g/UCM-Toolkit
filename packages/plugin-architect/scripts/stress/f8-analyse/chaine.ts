@@ -2,7 +2,7 @@
  * La chaîne du stress test F8 et F9 jusqu'à l'écran (section 5.2 du plan, étapes 5 et 6). Une `Seance` (`seance.ts`) monte l'analyse de
  * `traiterAvec` sur des lecteurs doubles enveloppés par l'injecteur ; chaque message qu'elle envoie entre, au fil de l'eau, dans
  * `recevoirUneAnalyse` de `ui/composant/analyse.ts` ; le vrai panneau (`monterLePanneau`) se monte sur le faux DOM de
- * `tests/domDeTest.ts`, par l'`Ecran` de F3 et F4. Le module lit l'écran (`lireLEcran`) : alertes, boutons, sections, sections tenues,
+ * `plugin-socle/tests/aides/domDeTest.ts`, par l'`Ecran` de F3 et F4. Le module lit l'écran (`lireLEcran`) : alertes, boutons, sections, sections tenues,
  * cases, pied, sommaire, pastille. Les gestes du designer (Ignorer, Ne plus ignorer, Appliquer) repassent par le sandbox, comme
  * l'application les envoie.
  *
@@ -27,7 +27,7 @@ import { ciblesPresentes, lireLesRegles, modelesDeLAnalyse } from '../../../src/
 import { traiterAvec as traiterCorrections } from '../../../src/sandbox/corrections';
 import { rangementDeFigma, traiterAvec as traiterIgnores } from '../../../src/sandbox/ignores';
 import type { Etat } from '../../../src/ui/etat';
-import { comme } from '../../../tests/domDeTest';
+import { comme } from '../../../../plugin-socle/tests/aides/domDeTest';
 import { atelierDEcriture } from '../../../tests/figmaDeTest';
 import { Ecran, texteDe } from '../f3-composant/chaine';
 import { messageDe } from './cas';

@@ -13,7 +13,7 @@ import type { Constat as ConstatDeMessage, Correction as CorrectionDeMessage } f
 import type { DemandeDeStructure } from '../src/messages/structure';
 import type { Bilan } from '../src/messages/nomenclature';
 
-import { comme, poserLeDom } from './domDeTest';
+import { comme, poserLeDom } from '../../plugin-socle/tests/aides/domDeTest';
 
 poserLeDom();
 

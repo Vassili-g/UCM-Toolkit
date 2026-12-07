@@ -10,7 +10,7 @@ import { grouperLesCouches } from '@ucm-kit/core/controles';
 import type { Constat, Correction } from '../src/messages/commun';
 import type { Bilan } from '../src/messages/nomenclature';
 
-import { poserLeDom, comme, type ElementDeTest } from './domDeTest';
+import { poserLeDom, comme, type ElementDeTest } from '../../plugin-socle/tests/aides/domDeTest';
 
 poserLeDom();
 

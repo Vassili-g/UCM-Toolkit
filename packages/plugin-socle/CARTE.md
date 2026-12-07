@@ -7,6 +7,7 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 - lois/ : lois des styles, du gabarit, du manifest et de la galerie, que le test de chaque plugin appelle
 - tests/ : build, manifest, fenêtre, banc et loi des styles, pour un plugin quelconque
 - tests/aides/espionDeChamps.ts : journal des accès aux objets déclarés, avec format des arguments fourni par chaque plugin
+- tests/aides/domDeTest.ts : faux DOM sans navigateur (`poserLeDom`, `comme`, sélecteurs réduits, clic et coche) sur lequel les tests d'Architect montent leurs vues
 - tests/aides/loiDuVocabulaire.ts : règle commune aux lois de vocabulaire du socle, de l’Exporter et d’Architect, lecture des littéraux sans les commentaires ni les identifiants interpolés, exceptions comptées
 - tests/loiDuVocabulaire.test.ts : textes du moteur et de la création des règles, libellés des réglages dans les diagnostics publiés
 - tests/couvertureFigma.table.ts et couvertureFigma.test.ts : la table qui classe chaque propriété de l'API Plugin (34 types de nœud et leurs sous-structures) selon le §2.14 de la forme 15.0, et le test qui la compare aux typages installés de `@figma/plugin-typings` ; une propriété ajoutée ou retirée par une montée des typages le fait échouer
