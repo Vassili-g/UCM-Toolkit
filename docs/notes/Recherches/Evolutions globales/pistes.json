@@ -1612,7 +1612,8 @@
       "prioDuMainteneur": {
         "prio": 1,
         "raison": "Demandé par le mainteneur le 7 décembre : P34 complète P23 et P33. Le sceau remplace, dans le pied de publication du mode Composant, les contrôles que P33 retire."
-      }
+      },
+      "plan": "docs/notes/Recherches/Sceau de validation/PLAN-P34.md"
     },
     {
       "id": "P35",
