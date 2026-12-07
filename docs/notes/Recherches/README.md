@@ -38,6 +38,7 @@ produit, partir des références de [docs/README.md](../../README.md) et du code
 | [Constats du rapport de Button][constats-du-rapport-de-button] | Diagnostic du rapport d'UCM Architect sur Button du 4 décembre et plan des corrections du kit. | Recherche en cours. |
 | [Couleurs des pieces internes][couleurs-des-pieces-internes] | Juger les couleurs d'une pièce interne depuis son hôte, même analysée seule. | Recherche en cours. |
 | [Langage visuel des mentions][langage-visuel-des-mentions] | Forme commune, portée par le kit, des mentions de variante, composant, layer et token dans les constats des plugins | Recherche en cours. |
+| [Sceau de validation][sceau-de-validation] | Définir l'empreinte et le sceau qu'UCM Architect pose sur un composant validé, et que l'Exporter relit avant de publier. | Recherche en cours. |
 
 La [spécification de Palettes][spec-palettes] demeure la référence de son
 comportement, même si elle est encore rangée dans le dossier de recherche.
@@ -158,6 +159,7 @@ Leurs recettes Figma reportées restent dans leurs plans.
 [constats-du-rapport-de-button]: ./Constats%20du%20rapport%20de%20Button/RECHERCHE-CONSTATS-DU-RAPPORT-DE-BUTTON.md
 [couleurs-des-pieces-internes]: ./Couleurs%20des%20pieces%20internes/RECHERCHE-COULEURS-DES-PIECES-INTERNES.md
 [langage-visuel-des-mentions]: ./Langage%20visuel%20des%20mentions/RECHERCHE-LANGAGE-VISUEL-DES-MENTIONS.md
+[sceau-de-validation]: ./Sceau%20de%20validation/RECHERCHE-SCEAU-DE-VALIDATION.md
 [fiabilisation-d'architect]: https://github.com/Vassili-g/UCM-Toolkit/blob/748dd836/docs/notes/Recherches/Fiabilisation%20d'Architect/RECHERCHE-FIABILISATION-D'ARCHITECT.md
 [recette-qualite-archive]: https://github.com/Vassili-g/UCM-Toolkit/blob/202f46e/docs/notes/Recherches/Plugin%20Palettes/Recette%20CRITIQUE%20de%20qualit%C3%A9/PLAN-IMPLEMENTATION.md
 [recette-moteur-archive]: https://github.com/Vassili-g/UCM-Toolkit/blob/202f46e/docs/notes/Recherches/Plugin%20Palettes/Recette%20moteur%20palettes/README.md

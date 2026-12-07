@@ -22,6 +22,8 @@ Le consommateur qui motive P23 publie vers son dépôt rebond sur GitLab, par un
 | 9, publication | 8.1 à 8.6 |
 | Q5, Q9, Q10, changements depuis la dernière publication | 1.12, 5.2, 6.1, 6.2 |
 | Q6, analyse à la sélection | 4.1, 4.2 |
+| Décision 3 de P33, constats montrés par l'Exporter | 4.3 |
+| Sceau de P34 dans le pied | 4.4 |
 
 ## Règle du plan
 
@@ -33,7 +35,7 @@ Le consommateur qui motive P23 publie vers son dépôt rebond sur GitLab, par un
 - Chaque défaut reçoit un test qui échoue sans sa correction, écrit dans le lot qui le corrige. Une règle de publication se prouve par un test qui part du message `publier` et lit le contenu passé à `Forge.publier` sur une forge simulée, ou le contenu du message `download` en export local.
 - Entre deux lots, le plugin reste utilisable : une vue remplacée garde son ancien contenu, et un chemin remplacé garde son ancien fonctionnement, jusqu'au lot qui le remplace.
 - Une mesure de durée s'écrit dans le test sans en faire un échec, car elle dépend de la machine.
-- Aucun agent ne fait de geste dans Figma. Les gestes du mainteneur sont les cases 0.2, 0.4, 0.6, 8.4 et 8.5.
+- Aucun agent ne fait de geste dans Figma. Les gestes du mainteneur sont les cases 0.2, 0.4, 0.6, 8.4, 8.5 et 8.7.
 - Personne ne lance `test:ui`. Un `verificateur` lance `npm run test:paquet -- <paquet>`, `npm run typecheck` et `npm run build` après chaque lot, et la vérification complète avant chaque commit d'étape.
 - La conversation principale relit chaque diff, lance `npm run agents:diff`, relit les documents listés et commite par chemins explicites. Une autre session travaille dans l'Exporter pour P22. Avant chaque lot qui touche `packages/plugin-exporter/src/code.ts`, `messages.ts`, `depot.ts`, `config.ts` ou leurs tests, `git status` ne montre aucun de ces fichiers modifié par une autre session ; sinon le lot attend son commit.
 - Un lot qui change le contenu publiable du kit, de la CLI ou de l'adaptateur monte le numéro de version du paquet et les pins qui en dépendent, avec l'entrée du journal (`tests/versionSuitLeContenu.test.mjs`). Les paquets se publient une seule fois, à la case 8.3.
@@ -182,8 +184,12 @@ Chaque lot sort un composant d'Architect vers le socle et le fait employer par A
 
 - [ ] 4.1 Analyse lancée par la sélection d'un composant. Le gestionnaire `selectionchange` (`code.ts` ligne 474) annule aujourd'hui l'analyse en cours et efface l'analyse gardée à chaque changement de sélection. Il change ainsi, en mode Composant seulement : une sélection dont le sujet (M6) diffère du sujet affiché annule l'analyse en cours, efface `analysesGardees` pour `component` et lance l'analyse du nouveau sujet, après `SELECTION_DEBOUNCE_MS`. Une sélection vide, un calque, une page, le même composant ou plusieurs variants du sujet ne changent rien. Pendant une publication, la dernière sélection attend sa fin. En mode Tokens, une sélection ne lance rien ; passer en Composant analyse la sélection courante si son sujet diffère du sujet affiché. L'analyse lancée par la sélection est aussi celle de l'offre `creer-internes` (`reportSelectionState`, ligne 464) : une seule analyse sert les deux. Actualiser et Publier passent l'identifiant du sujet affiché, au lieu de relire la sélection (`exporterLeContratSelectionne`, ligne 1404). Le bouton « Analyser le composant » disparaît. Les tests de `code.test.ts` qui décrivent l'ancienne règle (lignes 314 et 487) sont réécrits. `SPEC.md` (lignes 72 à 74) suit. Tests : un composant, puis un calque (analyse gardée), puis un autre component set (analyse remplacée), puis le même (rien), puis tous ses variants (rien) ; Publier après un clic sur un calque publie le composant affiché ; une sélection pendant une publication est analysée après elle.
   - Dépend de : 3.2. Agent : `implementeur-exigeant`.
-- [ ] 4.2 Écrans du mode Composant. Avant toute analyse, `EtatVide` dit quoi sélectionner, sans pied. Pendant l'analyse : le nom du composant, `Jauge` alimentée par les messages `phase`, `avancement` et `recherche-regles` (`messages.ts` lignes 171, 201 et 208), le pied désactivé. Après : nom, détail, compte rendu (3.5), pied prêt. Les offres de création des règles d'usage (`creer-regles`, `creer-internes`) gardent leur forme dans la vue. États de galerie de chaque écran. Maquette : section 4, repères 1 à 6.
-  - Dépend de : 2.6, 3.4, 3.5, 4.1. Agent : `implementeur`.
+- [ ] 4.2 Écrans du mode Composant. Avant toute analyse, `EtatVide` dit quoi sélectionner, sans pied. Pendant l'analyse : le nom du composant, `Jauge` alimentée par les messages `phase`, `avancement` et `recherche-regles` (`messages.ts` lignes 171, 201 et 208), le pied désactivé. Après : nom, détail, compte rendu (3.5) réduit aux constats de 4.3, pied prêt. Les offres de création des règles d'usage (`creer-regles`, `creer-internes`) gardent leur forme dans la vue. États de galerie de chaque écran. Maquette : section 4, repères 1 à 6.
+  - Dépend de : 2.6, 3.4, 3.5, 4.1, 4.3. Agent : `implementeur`.
+- [ ] 4.3 Constats montrés par le mode Composant, décision 3 de P33. Le mode Composant ne montre que les constats du tableau « Constats à garder dans l'Exporter » de la [recherche de P33](../Exporter%20sans%20controles/RECHERCHE-EXPORTER-SANS-CONTROLES.md) : refus du dépôt, consigne des tokens à fusionner d'abord, avertissements de l'export des tokens. Les pertes du contrat et les constats sur le dessin ne partent plus vers l'interface ; ils restent dans `meta.diagnostics` du contrat et dans le corps de la demande de fusion (décision 1 de P33). Le filtre se fait dans le sandbox, au point où partent les messages `diagnostic`. `verdictDePrevol` (`prevol.ts` ligne 73) ne compte plus que les constats montrés. Le moteur de `packages/plugin-socle/src/composant/` ne change pas : Architect en lit les mêmes points. `SPEC.md` et `invariants/diagnostics.md` de l'Exporter disent que le jugement du composant appartient à Architect. Tests : un composant dont le moteur rend une perte du contrat et un constat sur le dessin, où aucun message `diagnostic` ne part, le verdict ne compte aucun point, et les deux points restent dans `meta.diagnostics` du contrat passé à `Forge.publier` ; une collision de contrats et une référence absente, qui restent montrées.
+  - Dépend de : 4.1. Agent : `implementeur-exigeant` (le compte rendu, le verdict, le contrat et la demande de fusion lisent les mêmes points).
+- [ ] 4.4 (attend P34). Sceau dans le pied du mode Composant. Le pied (3.4) gagne l'état désactivé « composant sans sceau valide », avec le renvoi vers UCM Architect, selon le plan de P34. Un fichier agnostique n'exige pas de sceau. Le texte est provisoire jusqu'à 7.1.
+  - Dépend de : 4.2. Agent : selon le plan de P34.
 
 ## Étape 5. Le mode Tokens
 
@@ -224,7 +230,7 @@ Chaque lot sort un composant d'Architect vers le socle et le fait employer par A
 ## Étape 7. Textes et galerie
 
 - [ ] 7.1 Textes de l'interface, rédigés par Codex. Codex réécrit chaque texte de `src/ui/textes.ts` ajouté ou changé par ce plan, et chaque texte de `_local/p23/TEXTES-HORS-CATALOGUE.txt`, puis relit les autres textes des écrans touchés, avec la skill `rediger-diagnostics-ucm` et le bloc « Écrire » d'`AGENTS.md`. Le prompt suit `rediger-prompt-codex` et liste les textes avec leur écran de la maquette. `textesAffiches.test.ts` passe. La conversation principale relit, lance `node scripts/controle-style.mjs` et commite.
-  - Dépend de : 4.2, 5.9, 6.4. Agent : Codex.
+  - Dépend de : 4.2, 4.4, 5.9, 6.4. Agent : Codex.
 - [ ] 7.2 États de la galerie, un par écran de la maquette. `plugin-exporter/galerie/etats.cjs` couvre : Tokens à l'ouverture, vers un dépôt et en export local ; collection dépliée avec ses verrous ; collection nouvelle ; choix différent du dépôt ; choix « tout coché » face à des exclusions ; aucune collection cochée ; dépôt non lu ; historique non lu ; choix « non lu » ; cible illisible ; changements (tout, retirées, rien à publier, identique au dernier envoi depuis ce poste, identique à la dernière publication fusionnée, comparés à l'historique) ; publication faite ; téléchargement fait ; Composant sans sélection, en cours, analysé, calque sélectionné après une analyse. `galerie.test.ts` passe.
   - Dépend de : 7.1. Agent : `implementeur`.
 - [ ] 7.3 Relecture des écrans contre la maquette. La conversation principale capture la galerie sombre (`npm run galerie:plugin -- exporter`) et compare chaque état à son écran de la maquette, repère par repère. Un écart se corrige dans le lot qui l'a produit.
@@ -238,10 +244,14 @@ Chaque lot sort un composant d'Architect vers le socle et le fait employer par A
   - Dépend de : 7.3, 8.1. Agent : `verificateur`.
 - [ ] 8.3 Publication des paquets. `@ucm-kit/core`, `@ucm-kit/cli` et `@ucm-kit/adapter-typescript`, skill `publier-paquets`, puis `npm run build:plugin -- exporter` et `npm run build:plugin -- architect`.
   - Dépend de : 8.2. Agent : la conversation principale.
-- [ ] 8.4 (mainteneur). Recette dans Figma sur le fichier du client. Vers le dépôt rebond, ou un dépôt de test sur gitlab.com configuré comme lui : collections décochées, collection dépliée, publication, fusion, suppression de `tokens.json` par le job ; puis une modification et un renommage dans Figma, et la liste des changements ; puis l'ouverture sur un second poste, ou après avoir vidé le stockage du plugin, où le choix et la liste des changements viennent de l'historique. Puis en export local : téléchargement et liste des changements. En Composant : sélection d'un calque, puis d'un variant, puis d'un autre composant. Relever la durée de lecture à l'ouverture.
+- [ ] 8.4 (mainteneur). Recette du mode Tokens dans Figma sur le fichier du client, sans attendre le mode Composant ni P34. Plugin construit par `npm run build:plugin -- exporter`. Vers le dépôt rebond, ou un dépôt de test sur gitlab.com configuré comme lui : collections décochées, collection dépliée, publication, fusion, suppression de `tokens.json` par le job ; puis une modification et un renommage dans Figma, et la liste des changements ; puis l'ouverture sur un second poste, ou après avoir vidé le stockage du plugin, où le choix et la liste des changements viennent de l'historique. Puis en export local : téléchargement et liste des changements. Relever la durée de lecture à l'ouverture.
+  - Dépend de : 5.8, 5.9, 6.2.
 - [ ] 8.5 (mainteneur). Remise au développeur de la chaîne. Lui donner `FORMAT.md` (partie 2) et un `tokens.json` réel issu de 8.4, avec les réponses à E3 à E5 : modes, références, objets DTCG, échelle de l'opacité, extensions `com.ucm.*` à ignorer.
-- [ ] 8.6 Archivage du sujet. Skill `archiver-un-sujet`, après 8.4 et 8.5.
-  - Dépend de : 8.3. Agent : la conversation principale.
+  - Dépend de : 1.11, 8.4.
+- [ ] 8.6 Archivage du sujet. Skill `archiver-un-sujet`, après 8.4, 8.5 et 8.7.
+  - Dépend de : 8.3, 8.7. Agent : la conversation principale.
+- [ ] 8.7 (mainteneur). Recette du mode Composant dans Figma. Sélection d'un calque, puis d'un variant, puis d'un autre composant ; un composant validé par Architect publie ; une retouche après la validation désactive Publier avec le renvoi vers Architect ; aucun constat sur le dessin ne s'affiche.
+  - Dépend de : 8.3.
 
 ## Ordre et parallélisme
 
@@ -250,4 +260,4 @@ Chaque lot sort un composant d'Architect vers le socle et le fait employer par A
 3. File du kit, en série : 1.1, 1.9, 6.3. L'étape 2, quand la file du kit ne travaille pas.
 4. Étapes 3, 4 et 5, en série dans l'Exporter.
 5. Étape 6 : 6.1, 6.2, 6.4, puis 6.5 et 6.6 en dernier.
-6. Étapes 7 et 8.
+6. Étapes 7 et 8. La recette du mode Tokens (8.4, 8.5) n'attend ni l'étape 7 ni P34 ; celle du mode Composant (8.7) suit la publication.
