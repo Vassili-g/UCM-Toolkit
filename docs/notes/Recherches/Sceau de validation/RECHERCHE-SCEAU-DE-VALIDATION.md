@@ -225,7 +225,7 @@ La décision n répond à la question Qn de la section suivante.
 4. Les ignorés sont figés dans le sceau. Un ignoré ajouté ou retiré invalide le sceau.
 5. Un sceau est périmé quand la version de l'empreinte ou celle des règles de validation change. Une version inconnue est refusée.
 6. Architect pose le sceau automatiquement, après une analyse complète sans constat ouvert, après la réanalyse qui suit une correction, et après Ignorer quand le dernier constat ouvert disparaît. Une validation identique garde sa date. Une écriture refusée s'affiche, et le sceau reste non posé.
-7. Un fichier sans déclaration est exempté, comme le périmètre libre d'Architect. Une déclaration illisible ou future est refusée, avec son explication.
+7. Un fichier sans déclaration est exempté, comme le périmètre libre d'Architect. Une déclaration illisible ou future est refusée, car le fichier peut être en full UCM. L'explication ne parle pas du sceau et demande d'ouvrir le fichier dans UCM Architect.
 8. Une copie ou une branche garde le sceau quand le recalcul de l'empreinte est identique.
 9. Le refus couvre la publication vers un dépôt et le téléchargement local.
 10. Le sceau n'expire pas.
