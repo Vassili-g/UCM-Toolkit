@@ -10,6 +10,7 @@
  */
 import { createButton } from 'ucm-plugin-socle/src/ui/Button';
 import { creerAlerte } from 'ucm-plugin-socle/src/ui/Alerte';
+import { creerCaseACocher } from 'ucm-plugin-socle/src/ui/CarteCochable';
 import { creerColonnes, creerLigneDeDiff, creerResultat } from 'ucm-plugin-socle/src/ui/Changement';
 import { creerCheminEnPhrase, creerSegmentAncien, creerSegmentNouveau } from 'ucm-plugin-socle/src/ui/Chemin';
 import { creerRenommage } from 'ucm-plugin-socle/src/ui/Jeton';
@@ -461,21 +462,17 @@ export function monterLesCorrections(options: OptionsDesCorrections): Correction
     let caseDeCarte: HTMLInputElement | undefined;
     let appliquerLaCarte: HTMLButtonElement | undefined;
     if (carte.lignes.length > 0) {
-      const element = document.createElement('input');
-      element.type = 'checkbox';
-      element.className = 'case';
-      element.setAttribute('aria-label', TEXTES.caseDeCarte(carte.lignes[0].apres));
-      const nombre = ids.filter((id) => cochees.has(id)).length;
-      element.checked = nombre === ids.length;
-      element.indeterminate = nombre > 0 && nombre < ids.length;
-      element.disabled = !applicable();
-      element.addEventListener('change', () => {
+      const element = creerCaseACocher(TEXTES.caseDeCarte(carte.lignes[0].apres), (coche) => {
         for (const id of ids) {
-          if (element.checked) cochees.add(id);
+          if (coche) cochees.add(id);
           else cochees.delete(id);
         }
         rafraichir();
       });
+      const nombre = ids.filter((id) => cochees.has(id)).length;
+      element.checked = nombre === ids.length;
+      element.indeterminate = nombre > 0 && nombre < ids.length;
+      element.disabled = !applicable();
       casesDeCartes.push({ element, ids });
       caseDeCarte = element;
       appliquerLaCarte = createButton({

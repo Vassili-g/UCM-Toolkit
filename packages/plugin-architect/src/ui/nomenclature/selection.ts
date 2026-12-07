@@ -7,9 +7,8 @@
  * s'il est inclus. Un groupe coché ne porte donc que des exclus, un groupe décoché
  * que des inclus : cocher ou décocher un groupe efface les uns et les autres.
  */
+import type { EtatDeCase } from 'ucm-plugin-socle/src/ui/CarteCochable';
 import type { GroupeVue, LigneVue, Selection } from '../../messages/nomenclature';
-
-export type EtatDeCase = 'coche' | 'partiel' | 'vide';
 
 interface TailleDeGroupe { readonly variables: number; readonly collections: number }
 
