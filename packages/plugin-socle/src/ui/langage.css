@@ -564,3 +564,53 @@ button.tete-bouton {
 .bande-element.compacte .titre {
   font-size: var(--libelle);
 }
+
+/* L'état vide d'une vue : le texte centré, le pictogramme au-dessus. */
+.vc-vide {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  padding: 0 16px;
+  color: var(--texte-second);
+  text-align: center;
+}
+
+.vc-vide svg {
+  display: block;
+  margin: 0 auto 14px;
+  opacity: 0.7;
+}
+
+.vc-vide p {
+  margin: 0;
+  font-size: 13px;
+}
+
+/* La jauge d'avancement : une piste de 4 px, le remplissage de la couleur de marque. Indéterminée, le remplissage va et vient. */
+.jauge {
+  width: 100%;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--bordure);
+}
+
+.jauge-remplissage {
+  height: 100%;
+  border-radius: 2px;
+  background: var(--texte-marque);
+}
+
+.jauge.indeterminee .jauge-remplissage {
+  width: 35%;
+  animation: jauge-indeterminee 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes jauge-indeterminee {
+  from { transform: translateX(0); }
+  to { transform: translateX(185%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jauge.indeterminee .jauge-remplissage { animation: none; width: 100%; opacity: 0.5; }
+}

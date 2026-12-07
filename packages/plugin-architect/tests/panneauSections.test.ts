@@ -485,7 +485,7 @@ test('pendant le provisoire, le panneau montre les constats avec la barre, Annul
   assert.ok(sections(banc).length > 0, 'les constats provisoires sont rangés par section');
   assert.equal(sections(banc).some((section) => bande(section).classes.has('tenue')), false, 'aucune section tenue');
   assert.equal(banc.racine.querySelector('.corrections-pied'), null, 'le pied des corrections est masqué');
-  assert.notEqual(banc.racine.querySelector('.progression-analyse'), null);
+  assert.equal(banc.racine.querySelector('.jauge')?.getAttribute('aria-valuenow'), '0.35', 'la jauge rend la fraction lue');
   assert.match(banc.racine.textContent, /Lecture des composants imbriqués, 19 points/);
   assert.match(banc.racine.textContent, /Annuler/);
   assert.match(banc.racine.textContent, /L’analyse des composants imbriqués est en cours\. D’autres points peuvent s’ajouter\./);
@@ -495,7 +495,7 @@ test('pendant le provisoire, le panneau montre les constats avec la barre, Annul
 test('au final, la mention, la barre, Annuler, les sections tenues et le pied reviennent ou disparaissent', () => {
   const banc = monter(constatsAlert, { statut: 'provisoire', progression: { lus: 11, total: 11, phase: 'imbriques', fraction: 0.35 } });
   banc.actualiser({ statut: 'complete', progression: null });
-  assert.equal(banc.racine.querySelector('.progression-analyse'), null);
+  assert.equal(banc.racine.querySelector('.jauge'), null);
   assert.doesNotMatch(banc.racine.textContent, /composants imbriqués est en cours/);
   assert.doesNotMatch(banc.racine.textContent, /Annuler/);
   assert.equal(sections(banc).some((section) => bande(section).classes.has('tenue')), true);
@@ -506,7 +506,7 @@ test('après Annuler pendant le provisoire, le panneau montre l’écran annulé
   const banc = monter(constatsAlert, { statut: 'provisoire', progression: { lus: 11, total: 11, phase: 'imbriques', fraction: 0.35 } });
   banc.actualiser({ statut: 'annulee', constats: [], tous: [], variants: [], progression: null });
   assert.equal(sections(banc).length, 0);
-  assert.equal(banc.racine.querySelector('.progression-analyse'), null);
+  assert.equal(banc.racine.querySelector('.jauge'), null);
   assert.match(banc.racine.textContent, /L’analyse a été annulée\./);
   assert.match(banc.racine.textContent, /Aucun constat n’a été rendu\./);
   assert.doesNotMatch(banc.racine.textContent, /composants imbriqués est en cours/);
@@ -517,7 +517,7 @@ test('après l’arrêt du moteur pendant le provisoire, le panneau montre l’�
   const bloquantDuMoteur = { id: 'C42:0', code: 'C42', type: 'bloquant', famille: 'export', variants: [], layers: [], faits: { message: 'boum' } } as Constat;
   banc.actualiser({ statut: 'arretee', constats: [bloquantDuMoteur], tous: [bloquantDuMoteur], variants: [], progression: null });
   assert.equal(sections(banc).length, 0);
-  assert.equal(banc.racine.querySelector('.progression-analyse'), null);
+  assert.equal(banc.racine.querySelector('.jauge'), null);
   assert.equal(banc.racine.querySelector('.corrections-pied'), null);
   assert.match(banc.racine.textContent, /L’analyse s’est arrêtée\./);
   assert.match(banc.racine.textContent, /Message de l’exporteur : boum/);
@@ -531,7 +531,7 @@ test('le final partielle après le provisoire montre la bannière de ses causes 
   assert.deepEqual(textes(banc.racine.querySelectorAll('ul.causes li')), ['Le moteur a lu 2 000 layers sur 2 640.']);
   assert.match(banc.racine.textContent, /Analyse partielle\./);
   assert.match(banc.racine.textContent, /Les constats portent sur la partie lue\./);
-  assert.equal(banc.racine.querySelector('.progression-analyse'), null);
+  assert.equal(banc.racine.querySelector('.jauge'), null);
   assert.doesNotMatch(banc.racine.textContent, /composants imbriqués est en cours/);
   assert.equal(sections(banc).some((section) => bande(section).classes.has('tenue')), false);
   assert.notEqual(banc.racine.querySelector('.corrections-pied'), null);
@@ -636,7 +636,7 @@ test('une péremption pendant le provisoire garde les constats consultables sous
   assert.ok(sections(banc).length > 0);
   assert.equal(sections(banc).some((section) => bande(section).classes.has('tenue')), false);
   assert.equal(banc.racine.querySelector('.corrections-pied'), null);
-  assert.equal(banc.racine.querySelector('.progression-analyse'), null);
+  assert.equal(banc.racine.querySelector('.jauge'), null);
   assert.match(banc.racine.textContent, /Le composant a changé depuis l’analyse\./);
   assert.match(banc.racine.textContent, /Cliquez Actualiser pour relire\./);
   assert.match(banc.racine.textContent, /19 points/);
@@ -648,7 +648,7 @@ test('une péremption pendant le provisoire garde les constats consultables sous
 test('une péremption pendant en-cours remplace la progression par l’alerte périmée', () => {
   const banc = monter([], { statut: 'en-cours', progression: { lus: 5, total: 11, phase: 'releve', fraction: 0.14 } });
   banc.actualiser({ perimee: true, cause: 'selection' });
-  assert.equal(banc.racine.querySelector('.progression-analyse'), null);
+  assert.equal(banc.racine.querySelector('.jauge'), null);
   assert.match(banc.racine.textContent, /Le composant a changé depuis l’analyse\./);
   assert.doesNotMatch(banc.racine.textContent, /Annuler|s’afficheront à la fin/);
 });

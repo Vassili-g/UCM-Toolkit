@@ -14,6 +14,7 @@
  */
 import { creerAlerte } from 'ucm-plugin-socle/src/ui/Alerte';
 import { createButton } from 'ucm-plugin-socle/src/ui/Button';
+import { creerJauge } from 'ucm-plugin-socle/src/ui/Jauge';
 
 import { champDe, natureDe, type LectureDeComposant } from '../../composant';
 import type { Constat } from '../../messages/commun';
@@ -443,11 +444,7 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
     const progressionDe = (enCours: AnalyseRecue['progression']): { readonly libelle: string; readonly barre: HTMLElement; readonly annuler: HTMLElement } => {
       const phase = enCours?.phase ? T.phases[enCours.phase] : enCours ? T.progression(enCours.lus, enCours.total) : P.enCours;
       const libelle = enCours?.fait !== undefined && enCours.total > 0 ? T.compteDeLecture(phase, enCours.fait, enCours.total) : phase;
-      const barre = document.createElement('progress');
-      barre.className = 'progression-analyse';
-      barre.max = 1;
-      barre.value = enCours?.fraction ?? 0;
-      barre.setAttribute('aria-label', libelle);
+      const barre = creerJauge({ valeur: enCours?.fraction ?? null, nomAccessible: libelle });
       return { libelle, barre, annuler: bouton(TEXTES.annuler, () => app.annulerAnalyse()) };
     };
 
