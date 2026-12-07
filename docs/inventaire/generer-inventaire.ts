@@ -485,7 +485,7 @@ async function couvertureDeLaPage(page: string, employes: ReadonlySet<string>): 
   const dossiersDeDocs = releves.dossiersDe('docs');
   univers['dossiers de docs/'] = { attendus: dossiersDeDocs, montres: dossiersDeDocs.filter((dossier) => page.includes(`docs/${dossier}`)), aCompleter: 'la section qui montre ce dossier dans docs/inventaire/gabarit.html, ou docs/inventaire/couverture.ts' };
   const recherches = releves.dossiersDe('docs/notes/Recherches');
-  univers['dossiers de docs/notes/Recherches/'] = { attendus: recherches, montres: recherches.filter((dossier) => page.includes(dossier)), aCompleter: "la section « Autres sources » de docs/inventaire/gabarit.html, ou docs/inventaire/couverture.ts" };
+  univers['dossiers de docs/notes/Recherches/'] = { attendus: recherches, montres: recherches.filter((dossier) => page.includes(dossier) || page.includes(`/${encodeURIComponent(dossier)}/`)), aCompleter: "la section « Autres sources » de docs/inventaire/gabarit.html, ou docs/inventaire/couverture.ts" };
   const skills = releves.dossiersDeSkills();
   univers.skills = { attendus: skills, montres: skills.filter((nom) => page.includes(`<code>${nom}</code>`)), aCompleter: "l'annexe « Outillage des agents du dépôt » (releves.ts, outillage), ou docs/inventaire/couverture.ts" };
   const commandes = (await releves.commandes()).map((commande) => commande.nom);

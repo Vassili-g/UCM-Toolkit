@@ -11,7 +11,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { casesParentesIncoherentes, etatDuPlan, lireLePlan } from '../docs/inventaire/plans';
+import { casesParentesIncoherentes, dateDuDernierLot, etatDuPlan, lireLePlan } from '../docs/inventaire/plans';
 
 const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RECHERCHES = 'docs/notes/Recherches';
@@ -187,6 +187,18 @@ function controlerParentes(plans: Plan[]): string[] {
     ? `${plan.chemin}, case ${numero} : cochée alors que ${total - faits} de ses ${total} sous-cases restent ouvertes ; décocher la case.`
     : `${plan.chemin}, case ${numero} : ses ${total} sous-cases sont cochées ; cocher la case, avec les hash de ses sous-cases.`)));
 }
+
+function dateDuCommit(hash: string): string | null {
+  const sortie = spawnSync('git', ['show', '-s', '--format=%cs', hash], { cwd: RACINE, encoding: 'utf8' });
+  return sortie.status === 0 ? sortie.stdout.trim() || null : null;
+}
+
+test('un plan de piste livré cite au moins un commit de ce dépôt : la Roadmap date la piste terminée', () => {
+  const sansDate = plansDesPistes(lirePistes())
+    .filter((plan) => etatDuPlan(lireLePlan(plan.texte)).livre && dateDuDernierLot(lireLePlan(plan.texte), dateDuCommit) === null)
+    .map((plan) => `${plan.chemin} : aucune case cochée ne cite un commit d'ici ; écrire le hash du lot dans sa case, « - [x] 2.1 (hash) … ».`);
+  assert.deepEqual(sansDate, []);
+});
 
 test('une case parente des plans de piste est cochée exactement quand toutes ses sous-cases le sont', () => {
   assert.deepEqual(controlerParentes(plansDesPistes(lirePistes())), []);

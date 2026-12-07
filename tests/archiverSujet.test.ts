@@ -22,15 +22,17 @@ function ecrire(racine: string, chemin: string, contenu: string): void {
   fs.writeFileSync(complet, contenu);
 }
 
-/** Un dépôt avec une piste P1 livrée (ou non), son dossier de trois fichiers et les citeurs donnés. */
-function depot(citeurs: Record<string, string>, livre = true): string {
+/** Un dépôt avec une piste P1 livrée (ou non), son dossier de trois fichiers et les citeurs donnés. La case 1 cite le premier commit du dépôt, sauf `sansHash`. */
+function depot(citeurs: Record<string, string>, livre = true, sansHash = false): string {
   const racine = fs.mkdtempSync(path.join(os.tmpdir(), 'archiver-'));
   execFileSync('git', ['init', '-q'], { cwd: racine });
+  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'racine'], { cwd: racine });
+  const hash = sansHash ? '' : ` (${execFileSync('git', ['rev-parse', '--short=8', 'HEAD'], { cwd: racine, encoding: 'utf8' }).trim()})`;
   const piste = { id: 'P1', recherche: `${DOSSIER}/RECHERCHE.md`, plan: `${DOSSIER}/PLAN.md` };
   const autre = { id: 'P2', recherche: 'docs/autre/R.md', plan: null, points: 'rien' };
   ecrire(racine, PISTES, JSON.stringify({ version: 1, pistes: [piste, autre] }, null, 2));
   ecrire(racine, `${DOSSIER}/RECHERCHE.md`, '# Recherche\n');
-  ecrire(racine, `${DOSSIER}/PLAN.md`, `# Plan\n\n- [x] 1 fait\n- [${livre ? 'x' : ' '}] 2 reste\n\n\`\`\`\n- [ ] ignoré\n\`\`\`\n`);
+  ecrire(racine, `${DOSSIER}/PLAN.md`, `# Plan\n\n- [x] 1${hash} fait\n- [${livre ? 'x' : ' '}] 2 reste\n\n\`\`\`\n- [ ] ignoré\n\`\`\`\n`);
   ecrire(racine, `${DOSSIER}/cite-par-code.md`, 'a\n');
   ecrire(racine, `${DOSSIER}/cite-par-document.md`, 'b\n');
   ecrire(racine, `${DOSSIER}/sans-citation.md`, 'c\n');
@@ -96,6 +98,10 @@ test("une piste non livrée, inconnue ou sans plan est refusée", () => {
   assert.throws(() => calculerArchivage(racine, 'P1'), /n'est pas livré/);
   assert.throws(() => calculerArchivage(racine, 'P9'), /inconnue/);
   assert.throws(() => calculerArchivage(racine, 'P2'), /pas de plan/);
+});
+
+test("un plan livré dont aucune case ne cite un commit est refusé : l'archive n'aurait pas de date", () => {
+  assert.throws(() => calculerArchivage(depot({}, true, true), 'P1'), /n'aurait pas de date/);
 });
 
 test("--figer réécrit un lien relatif avec son ancre et laisse un lien externe intact", () => {

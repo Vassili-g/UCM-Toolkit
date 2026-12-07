@@ -18,7 +18,7 @@ import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { dirname, join, resolve, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { etatDuPlan, lireLePlan } from "../docs/inventaire/plans.ts";
+import { dateDuDernierLot, etatDuPlan, lireLePlan } from "../docs/inventaire/plans.ts";
 
 const racineDuDepot = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -42,6 +42,15 @@ export function fichiersSuivis(racine) {
     maxBuffer: 256 * 1024 * 1024,
   });
   return sortie.split("\0").filter(Boolean);
+}
+
+/** La date ISO d'un commit, ou `null` si le commit n'existe pas ici. */
+function dateDuCommit(racine, hash) {
+  try {
+    return execFileSync("git", ["show", "-s", "--format=%cs", hash], { cwd: racine, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim() || null;
+  } catch {
+    return null;
+  }
 }
 
 /** Les écritures d'un chemin dans un lien : brute, espaces seuls encodés, encodée pour une URL. */
@@ -114,10 +123,17 @@ export function calculerArchivage(racine, id) {
   const piste = JSON.parse(lire(racine, FICHIER_PISTES)).pistes.find((p) => p.id === id);
   if (!piste) throw new Error(`Piste inconnue : ${id}.`);
   if (!piste.plan) throw new Error(`La piste ${id} n'a pas de plan : rien à archiver.`);
-  const etat = etatDuPlan(lireLePlan(lire(racine, piste.plan)));
+  const lots = lireLePlan(lire(racine, piste.plan));
+  const etat = etatDuPlan(lots);
   if (!etat.livre) {
     throw new Error(
       `Le plan de ${id} n'est pas livré (${etat.faits} case(s) cochée(s) sur ${etat.total}) : ${piste.plan}.`,
+    );
+  }
+  const date = dateDuDernierLot(lots, (hash) => dateDuCommit(racine, hash));
+  if (date === null) {
+    throw new Error(
+      `Le plan de ${id} ne cite aucun commit de ce dépôt dans ses cases : la piste archivée n'aurait pas de date. Écrire le hash de chaque lot dans sa case (« - [x] 2.1 (hash) … ») : ${piste.plan}.`,
     );
   }
 
