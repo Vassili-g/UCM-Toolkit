@@ -26,6 +26,13 @@ test('un hash de dépôt garde le nom du dépôt', () => {
   assert.deepEqual(lot.hashes, [{ depot: 'intencial-library', hash: '62d32976' }]);
 });
 
+test('une parenthèse de hash seuls, ailleurs dans la case, est lue ; une parenthèse mêlée de texte ne l’est pas', () => {
+  const [lot] = lireLePlan('- [x] 4.1 Documents. Dépend de : 3.2 (Q1). (3be281e8, faa53edc)');
+  assert.deepEqual(lot.hashes, [{ depot: null, hash: '3be281e8' }, { depot: null, hash: 'faa53edc' }]);
+  const [mele] = lireLePlan('- [x] 4.3 Publication (run 4768353166, core 0.19.42).');
+  assert.deepEqual(mele.hashes, []);
+});
+
 test("le texte de la parenthèse qui n'est pas une marque est ignoré", () => {
   const [lot] = lireLePlan('- [x] 8 (21b78694, publiés : core 0.17.1). Publication.');
   assert.deepEqual(lot.hashes, [{ depot: null, hash: '21b78694' }]);

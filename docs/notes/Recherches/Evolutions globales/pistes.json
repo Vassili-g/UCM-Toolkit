@@ -1559,7 +1559,11 @@
       ],
       "risques": [
         "En agnostique, rien n'oblige le designer à passer par Architect : un composant peut sortir sans aucun contrôle."
-      ]
+      ],
+      "prioDuMainteneur": {
+        "prio": 1,
+        "raison": "Demandé par le mainteneur le 7 décembre : P33 complète P23. Le mode Composant de l'Exporter que P23 refait ne montre que les constats que P33 garde."
+      }
     },
     {
       "id": "P34",
@@ -1608,7 +1612,11 @@
         "Une empreinte trop large invalide le sceau à chaque retouche sans effet, et le designer repasse par Architect pour rien.",
         "Une empreinte trop étroite laisse passer une modification que l'Exporter publie.",
         "Un point ignoré pour poser le sceau reste une perte du contrat : il doit rester dans `meta.diagnostics`."
-      ]
+      ],
+      "prioDuMainteneur": {
+        "prio": 1,
+        "raison": "Demandé par le mainteneur le 7 décembre : P34 complète P23 et P33. Le sceau remplace, dans le pied de publication du mode Composant, les contrôles que P33 retire."
+      }
     },
     {
       "id": "P35",

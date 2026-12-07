@@ -681,7 +681,8 @@ endroit.
 | Règle | Gardée par |
 |---|---|
 | Un sujet de recherche a son dossier dans `docs/notes/Recherches/`, créé par `npm run sujet -- "<Nom>" <Pn> "<utilité>"`, jamais dans `_local/`. | `tests/dossiersDeRecherche.test.ts`, `scripts/hook-documents.mjs` |
-| Une case de plan porte ses marques entre parenthèses après son numéro : `(hash)`, `(depot@hash)` pour un autre repository, `(mainteneur)` quand elle attend le mainteneur, `(attend Pn)` quand elle attend une autre piste. Un hash écrit en fin de case après « Commit », entre accents graves, vaut aussi. | `tests/plansDeRecherche.test.ts` |
+| Une case de plan porte ses marques entre parenthèses après son numéro : `(hash)`, `(depot@hash)` pour un autre repository, `(mainteneur)` quand elle attend le mainteneur, `(attend Pn)` quand elle attend une autre piste. Un hash écrit en fin de case après « Commit », entre accents graves, vaut aussi, comme une parenthèse qui ne contient que des hash, où qu'elle soit dans la case. | `tests/plansDeRecherche.test.ts` |
+| Un plan livré cite au moins un commit de ce dépôt dans une case cochée : sa date est celle du dernier. Sans elle, `npm run vues` et `npm run sujet:archiver` s'arrêtent. | `tests/plansDeRecherche.test.ts`, `tests/archiverSujet.test.ts`, `docs/inventaire/releves.ts` (`roadmap`) |
 | Le sujet d’une piste dit où vit la pièce. Une piste dont le titre ou le résumé nomme UCM Palettes, UCM Exporter ou UCM Architect a pour sujet « Plugin Palettes », « Plugin Exporter » ou « Plugin Architect », celui que le titre nomme d’abord. | `docs/inventaire/releves.ts` (`sujetDuPlugin`), `tests/inventaire.test.ts` |
 | Un agent ne change ni ne retire un `prioDuMainteneur` sans demande du mainteneur. | `tests/inventaire.test.ts` |
 | Une case à sous-cases est cochée exactement quand toutes ses sous-cases le sont. | `tests/plansDeRecherche.test.ts` |

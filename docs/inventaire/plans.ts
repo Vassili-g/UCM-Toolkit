@@ -86,6 +86,20 @@ function hashesDeLaFin(fin: string): HashDuLot[] {
   return hashes;
 }
 
+/** Les hash des parenthèses du texte de la case qui ne contiennent que des hash, comme « (e74dd2fa) » ou « (3be281e8, faa53edc) » en fin de case. */
+function hashesDesParentheses(reste: string): HashDuLot[] {
+  const hashes: HashDuLot[] = [];
+  for (const [, contenu] of reste.matchAll(/\(([^()]*)\)/g)) {
+    const morceaux = contenu.split(',').map((m) => m.trim());
+    if (!morceaux.every((m) => HASH.test(m) || HASH_DE_DEPOT.test(m))) continue;
+    for (const morceau of morceaux) {
+      const deDepot = HASH_DE_DEPOT.exec(morceau);
+      hashes.push(deDepot ? { depot: deDepot[1], hash: deDepot[2] } : { depot: null, hash: morceau });
+    }
+  }
+  return hashes;
+}
+
 export function lireLePlan(texte: string): Lot[] {
   const lots: Lot[] = [];
   let groupe = '';
@@ -114,6 +128,7 @@ export function lireLePlan(texte: string): Lot[] {
     const reste = parenthese ? parenthese[2] : (mot?.[2] ?? '');
     const commit = /Commit :\s*(.*)$/.exec(reste);
     if (commit) hashes.push(...hashesDeLaFin(commit[1]));
+    hashes.push(...hashesDesParentheses(commit ? reste.slice(0, commit.index) : reste));
     courant = {
       groupe,
       numero,

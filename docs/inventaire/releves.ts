@@ -1313,10 +1313,15 @@ export function roadmap(transverses: Regle[], racine: string = RACINE): { pistes
     .filter(({ termine }) => termine)
     .map(({ ecrite, lots }): Terminee => {
       const document = ecrite.plan ?? ecrite.recherche;
+      const date = lots === null ? null : dateDuDernierLot(lots, dateDuCommit);
+      // Une piste livrée ou archivée se date par le dernier commit de ses cases ; seule une piste écartée peut n'en avoir aucun.
+      if (date === null && ecrite.ecartee === undefined) {
+        AVEC_ECHEC(CHEMIN_DES_PISTES, `piste ${ecrite.id}, champ plan`, `${ecrite.plan ?? 'aucun plan'} : aucune case cochée ne cite un commit de ce dépôt, la piste terminée n'a pas de date ; écrire le hash du lot dans la case, « - [x] 2.1 (hash) … »`);
+      }
       return {
         id: ecrite.id,
         titreCourt: ecrite.titreCourt,
-        date: lots === null ? null : dateDuDernierLot(lots, dateDuCommit),
+        date,
         lien: document === undefined ? null : lienDuFichier(ecrite.archive ?? 'main', document),
         ecartee: ecrite.ecartee?.raison ?? null,
       };

@@ -398,8 +398,17 @@ test('une piste écartée sort dans TERMINEES avec sa raison, et les pistes qui 
 });
 
 test("le lien d'une piste terminée encode le chemin de son plan", () => {
-  const base = depot([ecrite('P1', { plan: 'Dossier avec espace/Plan é.md' })], { 'Dossier avec espace/Plan é.md': '- [x] 1. Fait.\n' });
+  const base = depot([ecrite('P1', { plan: 'Dossier avec espace/Plan é.md' })], { 'a.txt': 'a\n' });
+  ecrireDans(base, 'Dossier avec espace/Plan é.md', `- [x] 1 (${commiter(base, '2026-01-01')}). Fait.\n`);
   assert.equal(roadmap([], base).terminees[0].lien, `${DEPOT_SUR_GITHUB}/main/Dossier%20avec%20espace/Plan%20%C3%A9.md`);
+});
+
+test('une piste livrée dont aucune case ne cite un commit est refusée : la piste terminée aurait « date inconnue »', () => {
+  const base = depot([ecrite('P1', { plan: 'PLAN.md' })], { 'PLAN.md': '- [x] 1. Fait, sans hash.\n' });
+  assert.throws(() => roadmap([], base), /piste P1, champ plan.*n'a pas de date/);
+  const finDeCase = depot([ecrite('P1', { plan: 'PLAN.md' })], { 'a.txt': 'a\n' });
+  ecrireDans(finDeCase, 'PLAN.md', `- [x] 1 Fait. (${commiter(finDeCase, '2026-02-03')})\n`);
+  assert.equal(roadmap([], finDeCase).terminees[0].date, '2026-02-03');
 });
 
 test("l'état, l'avancement, les lots et les attentes se calculent depuis la recherche et le plan", () => {
