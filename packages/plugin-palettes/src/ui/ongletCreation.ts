@@ -544,7 +544,7 @@ function construireVues(i18n: Localisation) {
     const rampeDuFichier = rampeDeComparaison(TEXTES_DE_LA_REPRISE.fichier);
     const rampeDuPlugin = rampeDeComparaison(TEXTES_DE_LA_REPRISE.plugin);
     const basculeDeReprise = document.createElement('div');
-    basculeDeReprise.className = 'bascule bascule-de-base';
+    basculeDeReprise.className = 'groupe-de-segments bascule-de-base';
     basculeDeReprise.setAttribute('role', 'group');
     i18n.lier(basculeDeReprise, 'aria-label', TEXTES_DE_LA_REPRISE.choix);
     const choixDeReprise = ([['recalculees', TEXTES_DE_LA_REPRISE.recalculees], ['telles-quelles', TEXTES_DE_LA_REPRISE.tellesQuelles]] as const).map(([mode, libelle]) => {

@@ -102,7 +102,7 @@ function construireVues(i18n: Localisation) {
     texteDuLibelle.className = 'choix-libelle';
     i18n.lier(texteDuLibelle, 'textContent', libelle);
     const segments = document.createElement('div');
-    segments.className = 'bascule';
+    segments.className = 'groupe-de-segments';
     segments.setAttribute('role', 'group');
     i18n.lier(segments, 'aria-label', nom);
     const boutons = options.map((option) => {

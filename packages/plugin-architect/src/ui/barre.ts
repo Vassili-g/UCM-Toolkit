@@ -7,6 +7,7 @@
  * composant), le bouton Constats qui ouvre le panneau, et Configuration, ces
  * deux derniers sans leur mot. Configuration est une bascule.
  */
+import { creerBascule } from 'ucm-plugin-socle/src/ui/Bascule';
 import { creerPastilleDeCompte } from 'ucm-plugin-socle/src/ui/Alerte';
 import { createSettingsButton } from 'ucm-plugin-socle/src/ui/EnTete';
 import { creerSvgDuSigne } from 'ucm-plugin-socle/src/ui/Signe';
@@ -17,8 +18,6 @@ import { aDesLiaisonsPreparees, calculEnCours, aPreparer, libraryAChoisir, selec
 import { estUneInformation } from './panneau/elements';
 import { TEXTES } from './textes';
 import { estHorsUcm } from './vues/horsUcm';
-
-const DISPOSITIONS: readonly Disposition[] = ['large', 'etroite'];
 
 export function creerBarre(app: Application): Composant {
   const element = document.createElement('header');
@@ -35,21 +34,15 @@ export function creerBarre(app: Application): Composant {
   nom.textContent = TEXTES.produit;
   produit.append(logo, nom);
 
-  const bascule = document.createElement('div');
-  bascule.className = 'bascule';
-  bascule.setAttribute('role', 'group');
-  bascule.setAttribute('aria-label', TEXTES.modes.etiquette);
-  const choix = DISPOSITIONS.map((disposition) => {
-    const bouton = document.createElement('button');
-    bouton.type = 'button';
-    bouton.className = 'bascule-choix';
-    bouton.dataset.mode = disposition;
-    bouton.textContent = TEXTES.modes.noms[disposition];
-    bouton.title = TEXTES.modes.aides[disposition];
-    bouton.addEventListener('click', () => app.changerDisposition(disposition));
-    bascule.append(bouton);
-    return { disposition, bouton };
+  const bascule = creerBascule<Disposition>({
+    etiquette: TEXTES.modes.etiquette,
+    choix: [
+      { valeur: 'large', libelle: TEXTES.modes.noms.large, infobulle: TEXTES.modes.aides.large },
+      { valeur: 'etroite', libelle: TEXTES.modes.noms.etroite, infobulle: TEXTES.modes.aides.etroite },
+    ],
+    auClic: (disposition) => app.changerDisposition(disposition),
   });
+  for (const [disposition, bouton] of bascule.boutons) bouton.dataset.mode = disposition;
 
   const lecture = document.createElement('div');
   lecture.className = 'barre-lecture';
@@ -98,13 +91,13 @@ export function creerBarre(app: Application): Composant {
   constats.addEventListener('click', () => app.basculerLePanneau());
 
   lecture.append(actualiser, annuler, analyser, constats, configuration);
-  element.append(produit, bascule, lecture);
+  element.append(produit, bascule.element, lecture);
 
   return {
     element,
     mettreAJour() {
       const { etat } = app;
-      for (const { disposition, bouton } of choix) bouton.setAttribute('aria-pressed', String(etat.disposition === disposition));
+      bascule.poser(etat.disposition);
       const composant = etat.disposition === 'etroite';
       produit.hidden = composant;
       const enCours = etat.lecture.statut === 'en-cours';

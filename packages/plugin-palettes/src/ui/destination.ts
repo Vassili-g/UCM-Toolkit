@@ -82,7 +82,7 @@ function construireVues(i18n: Localisation) {
     champDuGroupe.element.append(groupe);
     const champDesThemes = champ(TEXTES_DE_LA_GESTION.themes, 'libelle-des-themes-des-tokens');
     const bascule = document.createElement('div');
-    bascule.className = 'bascule bascule-de-base';
+    bascule.className = 'groupe-de-segments bascule-de-base';
     bascule.setAttribute('role', 'group');
     bascule.setAttribute('aria-labelledby', champDesThemes.libelle.id);
     let themes: ThemesDeLaDestination = 'chemin';

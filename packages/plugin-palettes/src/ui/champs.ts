@@ -85,7 +85,7 @@ function construireVues(i18n: Localisation) {
   /** Les segments Auto, Soft et Vivid ([ENT-11]) ; un clic appelle `surChoix`, l'appelant pose l'état pressé. */
   function createChoixDeBase(surChoix: (choix: ChoixDeBase) => void): ChoixDeBaseUi {
     const segments = document.createElement('div');
-    segments.className = 'bascule bascule-de-base';
+    segments.className = 'groupe-de-segments bascule-de-base';
     segments.setAttribute('role', 'group');
     i18n.lier(segments, 'aria-label', TEXTES_DE_LA_BASE.libelle);
     const boutons = VALEURS_DE_BASE.map((valeur) => {
@@ -191,7 +191,7 @@ function construireVues(i18n: Localisation) {
   function createSegmentsDesIntensites(surChoix: (intensites: 1 | 2) => void, surBase: (choix: ChoixDeBase) => void): SegmentsDesIntensitesUi {
     const t = TEXTES_DES_INTENSITES_DE_PALETTE;
     const segments = document.createElement('div');
-    segments.className = 'bascule bascule-de-base';
+    segments.className = 'groupe-de-segments bascule-de-base';
     segments.setAttribute('role', 'group');
     i18n.lier(segments, 'aria-label', t.libelle);
     const boutons = ([1, 2] as const).map((nombre) => {
@@ -229,7 +229,7 @@ function construireVues(i18n: Localisation) {
    */
   function createChoixDuModele(surChoix: (choix: ChoixDuModele) => void): ChoixDuModeleUi {
     const segments = document.createElement('div');
-    segments.className = 'bascule bascule-de-base';
+    segments.className = 'groupe-de-segments bascule-de-base';
     segments.setAttribute('role', 'group');
     i18n.lier(segments, 'aria-label', TEXTES_DU_MODELE.libelle);
     const boutons = (['modele', 'libre'] as const).map((valeur) => {

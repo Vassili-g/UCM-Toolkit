@@ -307,3 +307,35 @@ button.mention:focus-visible .mention-seg { outline: 1px solid var(--encre-de-me
 .mention-liste .btn-texte { justify-self: start; }
 .mention-autres { padding: 0 var(--espace-serre); border: 0; background: none; color: var(--texte-second); cursor: pointer; font: inherit; font-weight: 600; }
 .mention-autres:hover { color: var(--texte); }
+
+/* La bascule : deux segments, celui du mode affiché en aplat. */
+.bascule {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+  background: var(--fond-arbre);
+}
+
+.bascule-choix {
+  height: 24px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: calc(var(--rayon) - 2px);
+  background: none;
+  color: var(--texte-second);
+  cursor: pointer;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.bascule-choix:hover:not([aria-pressed='true']) {
+  background: var(--fond-survol);
+  color: var(--texte);
+}
+
+.bascule-choix[aria-pressed='true'] {
+  background: var(--fond-selection);
+  color: var(--texte);
+}

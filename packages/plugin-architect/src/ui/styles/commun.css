@@ -126,38 +126,6 @@ textarea {
   font-weight: 600;
 }
 
-/* La bascule : deux segments, celui du mode affiché en aplat. */
-.bascule {
-  display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--bordure);
-  border-radius: var(--rayon);
-  background: var(--fond-arbre);
-}
-
-.bascule-choix {
-  height: 24px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: calc(var(--rayon) - 2px);
-  background: none;
-  color: var(--texte-second);
-  cursor: pointer;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.bascule-choix:hover:not([aria-pressed='true']) {
-  background: var(--fond-survol);
-  color: var(--texte);
-}
-
-.bascule-choix[aria-pressed='true'] {
-  background: var(--fond-selection);
-  color: var(--texte);
-}
-
 .barre-lecture {
   display: flex;
   gap: var(--espace-controle);

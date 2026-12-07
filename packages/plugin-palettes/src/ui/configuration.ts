@@ -275,7 +275,7 @@ function construireVues(i18n: Localisation) {
     /** Le texte des boutons d'un thème : libellé, code, puis les segments, une pastille de la couleur dans chacun (I9). */
     function choixDuTexte(mode: Mode): HTMLDivElement {
       const groupe = document.createElement('div');
-      groupe.className = 'bascule bascule-de-base';
+      groupe.className = 'groupe-de-segments bascule-de-base';
       groupe.setAttribute('role', 'group');
       i18n.lier(groupe, 'aria-label', TEXTES_DU_TEXTE_DES_BOUTONS.groupe(mode));
       segmentsDuTexte[mode] = (['blanc', 'noir'] as const).map((valeur) => {
@@ -421,7 +421,7 @@ function construireVues(i18n: Localisation) {
      * qu'il changerait, et ne se range qu'à sa confirmation.
      */
     const choixDuNombre = document.createElement('div');
-    choixDuNombre.className = 'bascule bascule-de-base bascule-du-prereglage';
+    choixDuNombre.className = 'groupe-de-segments bascule-de-base bascule-du-prereglage';
     choixDuNombre.setAttribute('role', 'group');
     i18n.lier(choixDuNombre, 'aria-label', TEXTES_DU_PREREGLAGE.libelle);
     const boutonsDuNombre = ([11, 13] as const).map((nombre) => {
