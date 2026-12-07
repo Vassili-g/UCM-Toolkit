@@ -99,6 +99,8 @@ const ETATS = [
     atteinte: [
       preferences(), releve(releveIntencial()), { message: structureAFaire(1) }, groupe('interface'), chevron('interface'), { message: messages.initial(true) }, { message: messages.bilan(1, renommagesInterface), attendre: '.liste' },
       ...pagesInterface({ fonds: 2, survols: 3, ecriture: 4, collection: 5, suiteEcriture: 7 }).slice(0, 4).map((message) => ({ message })),
+      // Toutes les cases arrivent décochées (C5) : la table ne montre un renommage que pour un nom coché.
+      { clic: '#panneau-a-appliquer .corrections-pied .cocher-global' },
       { clic: '.liste .tete-bouton' },
       { clic: '.autres' },
       { clic: '.table-ligne:nth-child(2) .ch-lien' },
