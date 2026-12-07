@@ -1,0 +1,97 @@
+/**
+ * La pose du sceau de validation (P34) : après une analyse, et après Ignorer ou Ne plus ignorer, Architect scelle le composant quand
+ * l'analyse est finalisée, non périmée, de statut final `complete`, sans constat visible `bloquant`, `corriger` ou `verifier`, et qu'elle
+ * a assemblé un contrat. Les constats visibles se recalculent avec les clés d'Ignorer rangées (celles que l'écriture vient de ranger, après
+ * Ignorer) : « Ne plus proposer » laisse le constat ouvert, donc retient le sceau. Une correction écrite périme l'analyse : la pose attend
+ * la réanalyse, aucune demande de correction n'appelle ce module. Le sceau garde les clés rangées telles quelles, sans projection.
+ *
+ * La pose prend la place d'écriture comme Ignorer ; une opération en cours ne la fait pas attendre, la prochaine analyse posera. Une
+ * prélecture, qui n'a rien montré au designer, et une capture n'écrivent rien. Le résultat part en message `sceau`, sauf pour une pièce
+ * interne, qui n'a pas de sceau, et hors d'un fichier déclaré `ucm`, où le sceau n'existe pas. Un nouveau constat ouvert ne retire pas
+ * un sceau posé : son empreinte ne vaut plus, et l'Exporter le refuse.
+ */
+import type { Constat } from '@ucm-kit/core/controles';
+
+import { lireLesIgnores, separerLesIgnores } from '../ecriture/ignores';
+import { poserLeSceau, type DecisionDeLaPose, type PortDuSceau, type ResultatDuSceau } from '../ecriture/sceau';
+import type { DemandeDAnalyse } from '../messages/analyse';
+import type { IdentiteDAnalyse } from '../messages/commun';
+import { analyseCourante, analyseFinaliseeNonPerimee, constatsDeLAnalyse, contratDeLAnalyse, prendreLaPlaceDUneEcriture, sujetDuSceau, traiter as traiterLAnalyseSansSceau } from './analyse';
+import type { Contexte, Traiter } from './contexte';
+
+/** Les types de constat qui retiennent le sceau : un écart établi, un fait à vérifier ou un blocage. */
+export const TYPES_QUI_RETIENNENT_LE_SCEAU: ReadonlySet<Constat['type']> = new Set(['bloquant', 'corriger', 'verifier']);
+
+/** Le rangement du sceau : le sandbox donne celui de Figma, les tests des doubles. */
+export interface Rangement {
+  /** Les clés d'Ignorer rangées ; `null` quand le fichier ne les rend pas. */
+  ignores(): readonly string[] | null;
+  poser(decision: DecisionDeLaPose, encore: () => boolean): Promise<ResultatDuSceau>;
+}
+
+export const rangementDuSceauDeFigma = (api: PortDuSceau, maintenant: () => string = () => new Date().toISOString()): Rangement => ({
+  ignores() {
+    try {
+      return lireLesIgnores(api, true);
+    } catch {
+      return null;
+    }
+  },
+  poser: (decision, encore) => poserLeSceau(api, decision, maintenant, encore),
+});
+
+const rangementDeFigma = ({ figma }: Contexte): Rangement => rangementDuSceauDeFigma(figma as unknown as PortDuSceau);
+
+/** Les constats qui restent ouverts une fois les clés d'Ignorer appliquées, et qui retiennent le sceau. */
+export const constatsQuiRetiennentLeSceau = (constats: readonly Constat[], cles: readonly string[]): Constat[] =>
+  separerLesIgnores(constats, cles).visibles.filter(({ type }) => TYPES_QUI_RETIENNENT_LE_SCEAU.has(type));
+
+/** `null` : rien à dire, une pièce interne ou une analyse qui n'est plus la courante. */
+function decider(identite: IdentiteDAnalyse, cles: readonly string[] | null): DecisionDeLaPose | null {
+  const sujet = sujetDuSceau(identite);
+  if (!sujet || sujet.pieceInterne) return null;
+  if (sujet.statut !== 'complete' || cles === null) return { pose: false, raison: 'analyse-partielle' };
+  if (constatsQuiRetiennentLeSceau(constatsDeLAnalyse(identite), cles).length > 0) return { pose: false, raison: 'constats-ouverts' };
+  const contrat = contratDeLAnalyse(identite);
+  if (!contrat) return { pose: false, raison: 'sans-contrat' };
+  return { pose: true, noeud: sujet.noeud, contrat, ignores: cles };
+}
+
+/**
+ * Pose le sceau de l'analyse `identite` et envoie le résultat. L'appelant tient la place d'écriture. `cles` : les clés d'Ignorer que
+ * l'écriture vient de ranger ; sans elles, le fichier les rend.
+ */
+export async function poserLeSceauDeLAnalyse(identite: IdentiteDAnalyse, contexte: Contexte, rangement: Rangement, cles?: readonly string[]): Promise<void> {
+  if (!analyseFinaliseeNonPerimee(identite)) return;
+  const decision = decider(identite, cles ?? rangement.ignores());
+  if (!decision) return;
+  const resultat = await rangement.poser(decision, () => analyseFinaliseeNonPerimee(identite));
+  if (resultat.etat === 'aucun') return;
+  contexte.envoyer(resultat.etat === 'non-pose'
+    ? { type: 'sceau', analyse: identite, etat: 'non-pose', raison: resultat.raison }
+    : { type: 'sceau', analyse: identite, etat: resultat.etat, date: resultat.sceau.date });
+}
+
+/** Comme `poserLeSceauDeLAnalyse`, sous la place d'écriture : une opération en cours la laisse sans effet. */
+export async function poserLeSceauSousVerrou(identite: IdentiteDAnalyse, contexte: Contexte, rangement: Rangement): Promise<void> {
+  if (!analyseFinaliseeNonPerimee(identite)) return;
+  const place = await prendreLaPlaceDUneEcriture(identite);
+  if ('occupe' in place) return;
+  try {
+    await poserLeSceauDeLAnalyse(identite, contexte, rangement);
+  } finally {
+    place.liberer();
+  }
+}
+
+/** Ajoute à un traitement de l'analyse la pose du sceau qui suit une demande d'Analyser ou d'Actualiser du designer. */
+export function avecLaPoseDuSceau(traiter: Traiter<DemandeDAnalyse>, rangement: (contexte: Contexte) => Rangement): Traiter<DemandeDAnalyse> {
+  return async (demande, contexte) => {
+    await traiter(demande, contexte);
+    if (demande.type !== 'analyser' || demande.origine === 'prelecture' || demande.capturer === true) return;
+    const identite = analyseCourante();
+    if (identite) await poserLeSceauSousVerrou(identite, contexte, rangement(contexte));
+  };
+}
+
+export const traiterLAnalyse = avecLaPoseDuSceau(traiterLAnalyseSansSceau, rangementDeFigma);

@@ -8,7 +8,9 @@ import { oublierLIndexDuDocument } from 'ucm-plugin-socle/src/composant/contract
 import { doubleDuDocument, type ResultatDAnalyse } from '../../../plugin-socle/tests/generateur/double';
 import type { DocumentGenere } from '../../../plugin-socle/tests/generateur/types';
 import { LECTEURS_DE_FIGMA, reinitialiserLAnalyse, traiterAvec, type Lecteurs } from '../../src/sandbox/analyse';
-import { avecLaDeclaration } from '../outils/declarationDuFichier';
+import { avecLaPoseDuSceau, type Rangement } from '../../src/sandbox/sceau';
+import { CLES_D_ARCHITECT } from '@ucm-kit/core/referentiel';
+import { avecLaDeclaration, avecLaDonneeDeLaRacine } from '../outils/declarationDuFichier';
 import { lecteurDHotesDuDocument } from '../outils/hotesDuDocument';
 
 /**
@@ -19,12 +21,19 @@ import { lecteurDHotesDuDocument } from '../outils/hotesDuDocument';
 export interface OptionsDAnalyse { readonly garderLaSession?: boolean; readonly hotes?: boolean; readonly lecteurDHotes?: Lecteurs['hotes']; readonly hote?: string; readonly messages?: any[];
   /** L'identifiant d'un nœud dont la lecture du relevé lève : le relevé de l'hôte d'une pièce, que l'analyse lit pour le fond de ses occurrences. */
   readonly refuserLeReleveDe?: string;
-  readonly declaration?: string }
+  readonly declaration?: string;
+  /** Les clés d'Ignorer que la racine du fichier range. */
+  readonly ignores?: readonly string[];
+  /** Le rangement du sceau : avec lui, l'analyse pose le sceau comme le fait le sandbox après une demande d'Analyser. */
+  readonly sceau?: (contexte: any) => Rangement;
+  /** Des lecteurs qui remplacent ceux de Figma : une lecture du fichier qui lève rend l'analyse partielle. */
+  readonly lecteurs?: Partial<Lecteurs> }
 
 /** L'analyse complète du document : le dernier message `analyse`, avec le relevé et le catalogue que les lecteurs ont lus. */
 export async function analyserDocument(doc: DocumentGenere, options: OptionsDAnalyse = {}): Promise<ResultatDAnalyse> {
   const { figma: monde, journal } = doubleDuDocument(doc);
-  const figma = options.declaration === undefined ? monde : avecLaDeclaration(monde, options.declaration);
+  const sansIgnores = options.declaration === undefined ? monde : avecLaDeclaration(monde, options.declaration);
+  const figma = options.ignores === undefined ? sansIgnores : avecLaDonneeDeLaRacine(sansIgnores, CLES_D_ARCHITECT.ignorer, JSON.stringify(options.ignores));
   const globale = globalThis as { figma?: unknown };
   const precedent = globale.figma;
   globale.figma = figma;
@@ -34,8 +43,9 @@ export async function analyserDocument(doc: DocumentGenere, options: OptionsDAna
   let releve: any;
   let catalogue: any;
   try {
-    const traiter = traiterAvec({
+    const analyser = traiterAvec({
       ...LECTEURS_DE_FIGMA,
+      ...options.lecteurs,
       ...(options.lecteurDHotes ? { hotes: options.lecteurDHotes } : options.hotes ? { hotes: lecteurDHotesDuDocument(doc) } : {}),
       releve: async (...args: Parameters<typeof LECTEURS_DE_FIGMA.releve>) => {
         if (args[0].cle === options.refuserLeReleveDe) throw new Error('Lecture refusée par Figma.');
@@ -49,6 +59,7 @@ export async function analyserDocument(doc: DocumentGenere, options: OptionsDAna
         return catalogue;
       },
     });
+    const traiter = options.sceau ? avecLaPoseDuSceau(analyser, options.sceau) : analyser;
     const debut = performance.now();
     await traiter({ type: 'analyser', demande: 1, ...(options.hote !== undefined ? { hote: options.hote } : {}) }, { figma, envoyer: (m: any) => messages.push(m), surveillerLeDocument: () => [] } as any);
     options.messages?.push(...messages);

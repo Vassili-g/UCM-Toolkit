@@ -37,3 +37,11 @@ test('la déclaration du document se lit à sa racine, dans l’espace d’Archi
   assert.equal(produits.architectureDuDocument(racine('{"version":2}')), 'future');
   assert.deepEqual(new Set(lues), new Set([`${produits.ESPACE_ARCHITECT}/${produits.CLE_ARCHITECTURE_DU_FICHIER}`]));
 });
+
+test('seul un document déclaré ucm est en UCM complet', () => {
+  const racine = (texte: string) => ({ getSharedPluginData: () => texte });
+  assert.equal(produits.documentEnUcmComplet(racine(produits.texteDeLArchitectureDuFichier(true))), true);
+  for (const texte of ['', produits.texteDeLArchitectureDuFichier(false), '{"version":2}', 'pas du JSON']) {
+    assert.equal(produits.documentEnUcmComplet(racine(texte)), false, texte);
+  }
+});

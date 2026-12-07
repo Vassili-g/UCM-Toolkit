@@ -44,7 +44,7 @@ import { VARIABLES_DU_THEME, type VariableDuTheme } from '@ucm-kit/core/emplois'
 import { corrigerLaQuestionDeLien, sansLaProposition } from '@ucm-kit/core/controles';
 import type { CatalogueDeReference, Constat, Correction } from '@ucm-kit/core/controles';
 import { CLE_ECRITURE, lireEcriture, lireEntree, type EcritureChoisie } from '@ucm-kit/core/protocoles';
-import { ESPACE_ARCHITECT } from '@ucm-kit/core/referentiel';
+import { ESPACE_ARCHITECT, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
 
 import { catalogueDuFichier, fondDeLaPageDuThemeClair } from '../catalogue';
 import { ignorerUnConstat, ignorerUnRole, lireLesIgnores, nePlusIgnorer, retablirUnRole, rolesIgnoresDe, separerLesIgnores, type PortDIgnores, type ResultatDIgnorer } from '../ecriture/ignores';
@@ -55,7 +55,7 @@ import { creerControlesDistants, type ControlesDistants } from '../nomenclature/
 import { fondClairDeLaRecetteDeFigma } from '../nomenclature/lectureFigma';
 import { fermerLaReprise, prendreLAcquisitionPourLaStructure, reperDesLectures, variablesDuCatalogue } from './acquisition';
 import { perimerApresUneEcriture, prendreLaPlaceDUneEcriture } from './analyse';
-import { lireLaDeclaration } from './commun';
+
 import type { Contexte, Traiter } from './contexte';
 import { portDeLecture } from './lectureDeFigma';
 import { portDuCalculDistant } from './nomenclature';
@@ -129,7 +129,7 @@ export const ACCES_DE_FIGMA: Acces = {
   async catalogue({ figma }, appels = {}, depuisLeReleve = false) {
     // La reprise se prend d'abord : une demande hors UCM la consomme aussi, elle ne reste pas pour la suivante.
     const acquisition = depuisLeReleve ? prendreLAcquisitionPourLaStructure() : null;
-    if (lireLaDeclaration(figma) !== 'ucm') return null;
+    if (!documentEnUcmComplet(figma.root)) return null;
     if (acquisition) return catalogueDuFichier(variablesDuCatalogue(acquisition), 'ucm');
     return catalogueParLesLectures(figma, appels);
   },
@@ -141,7 +141,7 @@ export const ACCES_DE_FIGMA: Acces = {
   ecrire: (corrections, nomsLus) => ecrireLaStructure(corrections, { nomsLus }),
   fusionner: (demande) => fusionnerLesVariables(demande),
   rangement: ({ figma }) => rangementDeFigma(figma as unknown as PortDIgnores),
-  horsUcm: ({ figma }) => lireLaDeclaration(figma) !== 'ucm',
+  horsUcm: ({ figma }) => !documentEnUcmComplet(figma.root),
   fondDeLaRecette: ({ figma }) => fondClairDeLaRecetteDeFigma(figma),
 };
 

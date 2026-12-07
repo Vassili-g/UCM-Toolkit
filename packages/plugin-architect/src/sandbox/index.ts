@@ -22,6 +22,7 @@ import * as questions from './questions';
 import * as rapport from './rapport';
 import * as recherche from './recherche';
 import * as regles from './regles';
+import { traiterLAnalyse } from './sceau';
 import * as structure from './structure';
 
 export interface DomaineDuSandbox {
@@ -31,7 +32,7 @@ export interface DomaineDuSandbox {
 
 export const DOMAINES: Readonly<Record<Domaine, DomaineDuSandbox>> = {
   commun, arbre, recherche, fiche, bibliotheque, nomenclature, structure, composant,
-  analyse, corrections, questions, ignores, accessibilite, regles, preparation, configuration, rapport,
+  analyse: { TYPES: analyse.TYPES, traiter: traiterLAnalyse }, corrections, questions, ignores, accessibilite, regles, preparation, configuration, rapport,
 };
 
 /** Chaque `type` de demande et le domaine qui le traite ; un `type` partagé par deux domaines est refusé à la construction. */

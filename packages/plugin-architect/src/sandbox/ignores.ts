@@ -8,14 +8,17 @@
  * rien et rend la liste telle qu'elle était. Le sandbox retire du lot
  * « Appliquer » la correction d'un constat écarté et la y remet avec lui ; la
  * réponse `ignores` sépare les constats ignorés des propositions retirées.
- * Écarter ne périme pas l'analyse ; une analyse périmée ne se laisse plus écarter.
+ * Écarter ne périme pas l'analyse ; une analyse périmée ne se laisse plus écarter. Une demande écrite
+ * relance la pose du sceau (`sandbox/sceau.ts`) avec les clés rangées.
  */
 import type { Constat } from '@ucm-kit/core/controles';
 
 import { constatsIgnores, ignorerUnConstat, nePlusIgnorer, propositionsRetirees, type PortDIgnores, type ResultatDIgnorer } from '../ecriture/ignores';
+import type { PortDuSceau } from '../ecriture/sceau';
 import type { DemandeDIgnores } from '../messages/ignores';
 import { analyseFinaliseeNonPerimee, analyseCourante, constatDeLAnalyse, fixerUneCorrection, prendreLaPlaceDUneEcriture } from './analyse';
 import type { Contexte, Traiter } from './contexte';
+import { poserLeSceauDeLAnalyse, rangementDuSceauDeFigma, type Rangement as RangementDuSceau } from './sceau';
 
 export const TYPES: readonly DemandeDIgnores['type'][] = ['ignorer', 'ne-plus-ignorer'];
 
@@ -30,7 +33,8 @@ export const rangementDeFigma = (api: PortDIgnores): Rangement => ({
   nePlusIgnorer: (id) => nePlusIgnorer(api, id),
 });
 
-export function traiterAvec(rangement: (contexte: Contexte) => Rangement): Traiter<DemandeDIgnores> {
+/** Après un Ignorer ou un Ne plus ignorer écrit, `sceau` pose le sceau si plus aucun constat ne reste ouvert (P34). */
+export function traiterAvec(rangement: (contexte: Contexte) => Rangement, sceau: (contexte: Contexte) => RangementDuSceau = ({ figma }) => rangementDuSceauDeFigma(figma as unknown as PortDuSceau)): Traiter<DemandeDIgnores> {
   return async (demande, contexte) => {
     const courante = analyseCourante();
     if (!courante || courante.sujet !== demande.analyse.sujet || courante.generation !== demande.analyse.generation) return;
@@ -51,6 +55,7 @@ export function traiterAvec(rangement: (contexte: Contexte) => Rangement): Trait
       }
       const propositions = propositionsRetirees(resultat.cles);
       contexte.envoyer({ type: 'ignores', analyse: demande.analyse, constats: constatsIgnores(resultat.cles), ...(propositions.length > 0 ? { propositions } : {}) });
+      if (resultat.ecrit) await poserLeSceauDeLAnalyse(demande.analyse, contexte, sceau(contexte), resultat.cles);
     } finally {
       place.liberer();
     }
