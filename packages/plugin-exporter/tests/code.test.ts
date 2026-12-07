@@ -59,7 +59,7 @@ const globalFigma = globalThis as unknown as { figma?: unknown };
 const figmaInitial = globalFigma.figma;
 afterEach(() => { globalFigma.figma = figmaInitial; });
 
-function ouvrir() {
+function ouvrir(selection = [selectionDe('a')]) {
   const messages: PluginMessage[] = [];
   /** Les traces que le routeur imprime dans la console. */
   const traces: string[] = [];
@@ -97,7 +97,7 @@ function ouvrir() {
     showUI() {}, notify() {}, openExternal() {},
     viewport: { scrollAndZoomIntoView(cibles: unknown[]) { appels.cadrages.push(cibles); } },
     currentPage: {
-      selection: [selectionDe('a')],
+      selection,
     },
     setCurrentPageAsync: async (page: { selection: ReturnType<typeof selectionDe>[] }) => { runtime.currentPage = page; },
     ui: { postMessage: (message: PluginMessage) => messages.push(message), resize() {}, onmessage: async (_message: UiRequest) => {} },
@@ -181,7 +181,11 @@ function ouvrir() {
   runInNewContext(source, {
     figma: runtime, __html__: '', exports: {}, Error,
     console: { log: (etiquette: string, trace: string) => { if (etiquette === '[ucm:mesure]') traces.push(trace); } },
-    require: (nom: string) => { assert.ok(nom in modules, nom); return modules[nom]; },
+    require: (nom: string) => {
+      if (nom === './modeDOuverture') return require('../src/modeDOuverture');
+      assert.ok(nom in modules, nom);
+      return modules[nom];
+    },
     setTimeout: (rappel: () => void) => { const id = temporisations.size + 1; temporisations.set(id, rappel); return id; },
     clearTimeout: (id: number) => temporisations.delete(id),
   });
@@ -198,6 +202,81 @@ function ouvrir() {
     },
   };
 }
+
+for (const [nom, selection, mode] of [
+  ['vide', [], 'tokens'],
+  ['composant', [selectionDe('a')], 'composant'],
+  ['component set', [{ ...selectionDe('jeu'), type: 'COMPONENT_SET' }], 'composant'],
+  ['variant', [selectionDe('variant', { type: 'COMPONENT_SET' })], 'composant'],
+  ['calque', [{ ...selectionDe('calque', { type: 'COMPONENT' }), type: 'FRAME' }], 'tokens'],
+] as const) {
+  test(`le mode d’ouverture sur ${nom} part avant ui-ready et revient quand l’interface est prête`, async () => {
+    const h = ouvrir([...selection]);
+    const initial = h.messages[0];
+    assert.ok(initial?.type === 'mode');
+    assert.equal(initial.mode, mode);
+    h.messages.length = 0;
+    await h.envoyer({ type: 'ui-ready' });
+    const repris = h.messages[0];
+    assert.ok(repris?.type === 'mode');
+    assert.equal(repris.mode, mode);
+  });
+}
+
+for (const genre of ['component', 'tokens'] as const) {
+  test(`la bascule de mode annule ${genre === 'component' ? 'l’analyse du composant' : 'la lecture des tokens'}`, async () => {
+    const h = ouvrir(genre === 'tokens' ? [] : undefined);
+    const attente = differe<ReturnType<typeof resultat>>();
+    h.exporte.traiter = () => attente.promesse;
+    const analyse = h.envoyer({ type: genre === 'component' ? 'analyser-composant' : 'analyser-tokens', operation: 1 });
+    await tourner();
+    await h.envoyer({ type: 'mode', mode: genre === 'component' ? 'tokens' : 'composant' });
+    attente.resoudre(resultat('interrompu.json'));
+    await analyse;
+    await h.envoyer({ type: 'publier', genre, operation: 2 });
+    assert.equal(h.messages.some(({ type }) => type === 'verdict' || type === 'download'), false);
+  });
+}
+
+test('un message du mode courant conserve l’analyse en cours', async () => {
+  const h = ouvrir();
+  const attente = differe<ReturnType<typeof resultat>>();
+  h.exporte.traiter = () => attente.promesse;
+  const analyse = h.envoyer({ type: 'analyser-composant', operation: 1 });
+  await tourner();
+  await h.envoyer({ type: 'mode', mode: 'composant' });
+  attente.resoudre(resultat('exemple.contract.json'));
+  await analyse;
+  assert.ok(h.messages.some(({ type }) => type === 'verdict'));
+});
+
+test('la bascule reste possible pendant une publication et la laisse finir', async () => {
+  const h = ouvrir([]);
+  h.connecter();
+  await h.envoyer({ type: 'analyser-tokens', operation: 1 });
+  const attente = differe<Awaited<ReturnType<typeof h.publication.traiter>>>();
+  h.publication.traiter = () => attente.promesse;
+  const publication = h.envoyer({ type: 'publier', genre: 'tokens', operation: 2 });
+  await tourner();
+  assert.equal(h.appels.publications, 1);
+  await h.envoyer({ type: 'mode', mode: 'composant' });
+  const bascule = h.messages.at(-1);
+  assert.ok(bascule?.type === 'mode');
+  assert.equal(bascule.mode, 'composant');
+  attente.resoudre({ status: 'created', path: 'tokens.json', pullRequestUrl: 'https://github.com/o/r/pull/1' });
+  await publication;
+  assert.ok(h.messages.some(({ type }) => type === 'demande'));
+  assert.equal(h.messages.some((message) => message.type === 'status' && message.state === 'error'), false);
+});
+
+test('désactiver les tokens depuis leur mode annonce le mode Composant', async () => {
+  const h = ouvrir([]);
+  await h.envoyer({ type: 'ui-ready' });
+  await h.envoyer({ type: 'gerer-tokens', valeur: false });
+  const modes = h.messages.filter((message) => message.type === 'mode');
+  assert.equal(modes.at(-1)?.mode, 'composant');
+  assert.equal([...h.stockage.keys()].some((cle) => /mode/i.test(cle)), false);
+});
 
 for (const attenteDe of ['depot', 'configuration'] as const) {
   test(`une annulation pendant la lecture ${attenteDe} ne remplace pas la trace précédente`, async () => {
@@ -544,8 +623,9 @@ test('un enregistrement à destination inchangée garde l’analyse', async () =
 
 test('les messages sans type ou inconnus restent sans effet', async () => {
   const h = ouvrir();
-  for (const message of [null, {}, { type: 'inconnu' }]) await h.envoyer(message as UiRequest);
-  assert.equal(h.messages.length, 0);
+  const avant = h.messages.length;
+  for (const message of [null, {}, { type: 'inconnu' }, { type: 'mode', mode: 'inconnu' }]) await h.envoyer(message as UiRequest);
+  assert.equal(h.messages.length, avant);
 });
 
 /**

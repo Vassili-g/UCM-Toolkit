@@ -206,6 +206,7 @@ const ouverture = (cause, tokens = TOKENS_PRESENTS, termes = TERMES_GITHUB, gest
   const sansDepot = cause === 'non-configure';
   const gitlab = termes === TERMES_GITLAB;
   return [
+    { message: { type: 'mode', mode: gestion ? 'tokens' : 'composant' } },
     { message: { type: 'schema-version', version: VERSION_CONTRAT } },
     { message: { type: 'settings', settings: reglagesDe(sansDepot ? 'aucune' : (gitlab ? 'gitlab' : 'github'), gestion) } },
     {
@@ -506,6 +507,18 @@ const ETATS_DES_MENTIONS = [
  * c'est la moitié la plus utile de la liste, celle qu'on oublie sinon.
  */
 const ETATS = [
+  {
+    id: 'bascule-de-mode',
+    titre: 'Bascule de Tokens vers Composant',
+    quand: 'Le sandbox annonce le mode Tokens, puis le mode Composant.',
+    regarder: 'Le premier message monte l’interface actuelle. Le second conserve les deux cartes pendant le lot 3.2.',
+    existe: true,
+    atteinte: [
+      ...ouverture('connecte'),
+      SELECTION_VIDE,
+      { message: { type: 'mode', mode: 'composant' } },
+    ],
+  },
   {
     id: 'selection-absente',
     titre: 'Aucune sélection',

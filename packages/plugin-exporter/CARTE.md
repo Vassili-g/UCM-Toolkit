@@ -38,6 +38,7 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 - selection.ts : ce que la carte cite de la sélection : jeu et variants, variante choisie, composants qui portent un layer
 - depot.ts : où écrire, immobilité, collision et corps de la demande
 - messages.ts : les deux sens de la frontière sandbox ↔ UI
+- modeDOuverture.ts : mode initial selon les nœuds sélectionnés
 - ui/ : interface du plugin
 
 ## src/tokens/

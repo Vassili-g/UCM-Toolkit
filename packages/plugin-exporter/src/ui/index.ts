@@ -180,12 +180,16 @@ function updateConnection({ state, pastille }: Extract<PluginMessage, { type: 'c
  */
 const piedDePage = createPiedDePage();
 
-app.append(header.element, exportPage, configPage, piedDePage.element, createResizeGrip(versSandbox));
-versSandbox({ type: 'ui-ready' });
+let interfaceMontee = false;
 
 onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
   const message = event.data.pluginMessage;
   if (!message) return;
+
+  if (message.type === 'mode' && !interfaceMontee) {
+    app.append(header.element, exportPage, configPage, piedDePage.element, createResizeGrip(versSandbox));
+    interfaceMontee = true;
+  }
 
   if (message.type === 'settings') {
     configurationPage.acceptRemoteSettings(message.settings);
@@ -283,6 +287,8 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
     active.compteRendu.ajouterLien(message.libelle, message.url);
   }
 };
+
+versSandbox({ type: 'ui-ready' });
 
 window.addEventListener('error', (event: ErrorEvent) => {
   occuper(false);

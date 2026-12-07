@@ -32,6 +32,14 @@ const { ETATS } = require_('../galerie/etats.cjs') as { ETATS: Etat[] };
 const racine = path.resolve(__dirname, '..');
 const lire = (relatif: string): string => fs.readFileSync(path.join(racine, relatif), 'utf8');
 
+test('la galerie joue le mode avant le premier affichage et une bascule de mode', () => {
+  const ouverture = ETATS.find(({ id }) => id === 'selection-absente')!;
+  assert.equal(ouverture.atteinte?.[0].message?.type, 'mode');
+  const bascule = ETATS.find(({ id }) => id === 'bascule-de-mode');
+  assert.ok(bascule?.existe);
+  assert.equal(bascule.atteinte?.filter(({ message }) => message?.type === 'mode').length, 2);
+});
+
 /**
  * Les commentaires sont retirés avant toute lecture de structure. Ceux de
  * `messages.ts` sont longs et écrits en français : le point-virgule d'une
