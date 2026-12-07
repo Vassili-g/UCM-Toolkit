@@ -162,7 +162,7 @@ Chaque lot sort un composant d'Architect vers le socle et le fait employer par A
   - Dépend de : 2.3. Agent : `implementeur`.
 - [x] 2.5 (cc2d351b) Bande de section et puces de filtre. `Bande.ts` crée `.bande-element` (signe, titre, nombre, chevron ; état `.tenue` sans chevron) et `.sommaire-elements` avec ses `.puce-element`, et une variante compacte de 22 px. Règles reprises de `styles/analyse.css` (lignes 73 à 116). Architect l'emploie dans `analyse/index.ts`. Test DOM : une puce active porte `aria-pressed="true"` ; la bande tenue n'a pas de bouton.
   - Dépend de : 2.1. Agent : `implementeur`.
-- [ ] 2.6 État vide et jauge. `EtatVide.ts` reprend `.vc-vide` (`styles/composant.css`, ligne 46). `Jauge.ts` remplace le `progress` de `.progression-analyse` (`styles/analyse.css`, ligne 14), peu visible sur fond sombre, par une piste et un remplissage de `--texte-marque`, avec un mode indéterminé. Architect les emploie dans `vues/composant.ts` et `analyse/index.ts` ; l'écart de fidélité de la jauge est attendu et noté dans le commit. Test DOM : la jauge porte `role="progressbar"`, `aria-valuenow` et `aria-valuemax`.
+- [x] 2.6 (ac136997) État vide et jauge. `EtatVide.ts` reprend `.vc-vide` (`styles/composant.css`, ligne 46). `Jauge.ts` remplace le `progress` de `.progression-analyse` (`styles/analyse.css`, ligne 14), peu visible sur fond sombre, par une piste et un remplissage de `--texte-marque`, avec un mode indéterminé. Architect les emploie dans `vues/composant.ts` et `analyse/index.ts` ; l'écart de fidélité de la jauge est attendu et noté dans le commit. Test DOM : la jauge porte `role="progressbar"`, `aria-valuenow` et `aria-valuemax`.
   - Dépend de : 2.1. Agent : `implementeur`.
 
 ## Étape 3. La coquille de l'Exporter
