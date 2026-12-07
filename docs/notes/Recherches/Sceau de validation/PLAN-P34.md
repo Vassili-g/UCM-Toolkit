@@ -26,7 +26,7 @@ Ce plan suit la piste P34 de `docs/notes/Recherches/Evolutions globales/pistes.j
 
 ## Étape 3. Architect
 
-- [ ] 3.1 Contrat assemblé en fin d'analyse. Agent : `implementeur-exigeant` (le contrat d'Architect et celui de l'Exporter doivent rester égaux). Dépend de : 1.1.
+- [x] 3.1 (eb6314e9) Contrat assemblé en fin d'analyse. Agent : `implementeur-exigeant` (le contrat d'Architect et celui de l'Exporter doivent rester égaux). Dépend de : 1.1.
   - Objectif : l'analyse d'Architect (`packages/plugin-architect/src/sandbox/analyse.ts`) assemble le contrat 15.0 du composant par la fonction du socle que l'Exporter appelle (`assemblerEn15`, `packages/plugin-socle/src/composant/contract/assemblageDesPieces.ts`), sur le résultat du moteur qu'elle calcule déjà, sans second parcours de Figma. Une pièce interne analysée seule n'assemble rien : le contrat de son hôte la décrit (décision 3).
   - Tests : (1) pour un `BaliseAction` inventé à deux variantes et une pièce `.anneau`, le contrat d'Architect égale celui que publie l'Exporter (`packages/plugin-exporter/tests/`), hors `meta` ; (2) une pièce analysée seule n'assemble aucun contrat ; (3) la durée de l'analyse s'écrit dans le test, sans en faire un échec.
   - Fin : `npm run test:paquet -- architect`, `npm run test:paquet -- socle`, `npm run typecheck`.
