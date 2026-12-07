@@ -339,3 +339,94 @@ button.mention:focus-visible .mention-seg { outline: 1px solid var(--encre-de-me
   background: var(--fond-selection);
   color: var(--texte);
 }
+
+/*
+ * La carte cochable : une case, une tête qui déplie un corps, des rangées cochables. Une carte écartée, celle d'une collection que
+ * le designer a mise de côté, passe ses textes en gris. Une carte qui ne se déplie pas a une tête sans bouton.
+ */
+.carte {
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+}
+
+.carte.ecartee .pile {
+  color: var(--texte-second);
+}
+
+.tete {
+  display: grid;
+  grid-template-columns: 12px 1fr;
+  align-items: center;
+  gap: var(--espace-controle);
+  padding: var(--espace-controle) var(--espace-bloc);
+}
+
+.tete-bouton {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-controle);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+
+button.tete-bouton {
+  cursor: pointer;
+}
+
+.tete-bouton:focus-visible {
+  outline: 2px solid var(--bordure-marque);
+  outline-offset: 2px;
+}
+
+.case {
+  width: 12px;
+  height: 12px;
+  margin: 0;
+  accent-color: var(--fond-marque);
+}
+
+.case:disabled {
+  opacity: 0.55;
+}
+
+.pile {
+  display: grid;
+  min-width: 0;
+  gap: var(--espace-serre);
+}
+
+.droite {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--espace-controle);
+}
+
+.noms-corps {
+  display: grid;
+  padding: var(--espace-serre) var(--espace-bloc) var(--espace-controle);
+  border-top: 1px solid var(--bordure);
+}
+
+.carte > .noms-corps:first-child {
+  border-top: 0;
+}
+
+/* Une rangée du corps : la case et son libellé, le nombre en gris à sa suite. */
+.rang {
+  display: grid;
+  grid-template-columns: 12px 1fr;
+  align-items: center;
+  gap: var(--espace-controle);
+  padding: var(--espace-serre) 0;
+}
+
+.rang .compte {
+  margin-left: 6px;
+  color: var(--texte-second);
+}

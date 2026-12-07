@@ -7,7 +7,7 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 - lois/ : lois des styles, du gabarit, du manifest et de la galerie, que le test de chaque plugin appelle
 - tests/ : build, manifest, fenêtre, banc et loi des styles, pour un plugin quelconque
 - tests/aides/espionDeChamps.ts : journal des accès aux objets déclarés, avec format des arguments fourni par chaque plugin
-- tests/aides/domDeTest.ts : faux DOM sans navigateur (`poserLeDom`, `comme`, sélecteurs réduits, clic et coche) sur lequel les tests d'Architect montent leurs vues
+- tests/aides/domDeTest.ts : faux DOM sans navigateur (`poserLeDom`, `comme`, sélecteurs réduits, clic, coche et touche `appuyer`) sur lequel les tests d'Architect montent leurs vues
 - tests/aides/loiDuVocabulaire.ts : règle commune aux lois de vocabulaire du socle, de l’Exporter et d’Architect, lecture des littéraux sans les commentaires ni les identifiants interpolés, exceptions comptées
 - tests/loiDuVocabulaire.test.ts : textes du moteur et de la création des règles, libellés des réglages dans les diagnostics publiés
 - tests/couvertureFigma.table.ts et couvertureFigma.test.ts : la table qui classe chaque propriété de l'API Plugin (34 types de nœud et leurs sous-structures) selon le §2.14 de la forme 15.0, et le test qui la compare aux typages installés de `@figma/plugin-typings` ; une propriété ajoutée ou retirée par une montée des typages le fait échouer
@@ -110,7 +110,7 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 
 ## src/ui/
 - socle.css : échelle de texte, trame, rôles de couleur et replis sombres, avant la feuille de chaque plugin
-- langage.css : le langage visuel commun, après `socle.css` : rôles `--ton-*`, `--teinte-*` et de place, classes de chemin, jeton, alerte, changement, filtre, signe ; sa loi est dans `lois/styles.ts`
+- langage.css : le langage visuel commun, après `socle.css` : rôles `--ton-*`, `--teinte-*` et de place, classes de chemin, jeton, alerte, changement, filtre, signe, bascule, carte cochable et ses rangées ; sa loi est dans `lois/styles.ts`
 - Chemin.ts : chemin de token, chemin dans une phrase, segment qui part ou arrive, pastille de couleur
 - Mention.ts : `creerMention` dessine une mention du kit (rôle, segments, signes, survol) ; `creerListeDeMention` rend la liste que déplie le bouton d'une mention à plusieurs variantes ; classes `mention-*` de `langage.css`
 - Jeton.ts : jeton d'un renommage, flèche, mot de place
@@ -118,6 +118,7 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 - Alerte.ts : les cinq types d'alerte, tirés de `TYPES_D_ALERTE` du kit : icône, gravité, alerte, liseré, pastille de compte, lien externe (signe `lien-externe`) ; `svgDeLAlerte` rend l'icône en texte sans DOM, et `texteDuType` lit le repli texte du kit
 - Changement.ts : colonnes et ligne de diff, ligne de réussite, carte ciblée
 - Bascule.ts : `creerBascule`, groupe de deux boutons à `aria-pressed` (`.bascule`, `.bascule-choix`), sans rappel sur le choix actif
+- CarteCochable.ts : `creerCarteCochable`, `.carte > .tete > .case + .tete-bouton(.pile, .droite)` suivi du corps `.noms-corps` (case sœur de la tête, chevron du socle, `.ecartee`, tête sans bouton quand la carte ne se déplie pas), `creerRangee` (case, libellé, nombre en gris, verrou avec sa raison) et `creerCaseACocher`
 - Filtre.ts : puce de filtre et recherche active
 - Signe.ts : la tuile d'un signe de `SIGNES` (kit) : taille 14, 16 ou 24 px, gris ou dans la teinte de sa famille, valeur de couleur de token dans la tuile ; `creerSvgDuSigne` pose le SVG d'un signe par `createElementNS`, `creerGlyphe` et `glypheDe` donnent les caractères des glyphes de la famille `interface`
 - PoigneeDeSeparation.ts : poignée entre deux vues

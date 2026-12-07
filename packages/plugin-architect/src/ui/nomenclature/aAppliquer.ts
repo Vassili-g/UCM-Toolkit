@@ -14,6 +14,7 @@
  */
 import { CONVENTIONS, REGISTRE_CASSES, REGISTRE_SEPARATEURS, libelleDuTerme, termeRetenu, type Convention } from '@ucm-kit/core/referentiel';
 import { createButton } from 'ucm-plugin-socle/src/ui/Button';
+import { creerCarteCochable, creerCaseACocher } from 'ucm-plugin-socle/src/ui/CarteCochable';
 import { creerChevron } from 'ucm-plugin-socle/src/ui/Chevron';
 import { createFeuille } from 'ucm-plugin-socle/src/ui/Feuille';
 import type { Bilan, BloqueVue, GroupeVue, LigneVue, MessageDeNomenclature, ProtectionVue, ResultatVue } from '../../messages/nomenclature';
@@ -226,15 +227,6 @@ function fabriquerLaLegende(): HTMLElement {
   apres.textContent = TEXTES.legendeApres;
   legende.append(document.createElement('span'), avant, apres);
   return legende;
-}
-
-function fabriquerCase(libelle: string, auChangement: (coche: boolean) => void): HTMLInputElement {
-  const caseACocher = document.createElement('input');
-  caseACocher.type = 'checkbox';
-  caseACocher.className = 'case';
-  caseACocher.setAttribute('aria-label', libelle);
-  caseACocher.addEventListener('change', () => auChangement(caseACocher.checked));
-  return caseACocher;
 }
 
 function fabriquerIntertitre(texte: string): HTMLElement {
@@ -518,34 +510,30 @@ export function monterAAppliquer(coquille: Coquille, { appartient }: OptionsDeCo
     let enChargement = false;
     let demandee: { readonly debut: number; readonly demande: number } | null = null;
 
-    const element = document.createElement('div');
-    element.className = 'carte';
-    const tete = document.createElement('div');
-    tete.className = 'tete';
-    const caseDuGroupe = fabriquerCase(TEXTES.renommerUnGroupe(groupe.avant, groupe.apres), () => {
-      modele = cocherGroupe(modele, cle, etatDuGroupe(modele, cle) !== 'coche');
-      synchroniser();
-    });
-
     const peutSeDeplier = groupe.apercu.length > 0 || nomsRestants(file) > 0;
-    const bouton = document.createElement(peutSeDeplier ? 'button' : 'div');
-    bouton.className = 'tete-bouton';
-    if (bouton instanceof HTMLButtonElement) bouton.type = 'button';
-    const pile = document.createElement('div');
-    pile.className = 'pile';
     const detail = document.createElement('span');
     detail.className = 'meta';
-    pile.append(fabriquerLaTete(groupe), detail);
-    const droite = document.createElement('span');
-    droite.className = 'droite';
-    if (groupe.regle.sorte === 'terme') droite.append(fabriquerOrigine(groupe.regle.origine === 'ucm' ? 'ucm' : 'personnalise'));
-    if (groupe.nouveau) droite.append(fabriquerPastille('nouveau'));
-    if (peutSeDeplier) droite.append(creerChevron());
-    bouton.append(pile, droite);
-    tete.append(caseDuGroupe, bouton);
-
-    const corps = document.createElement('div');
-    corps.className = 'noms-corps';
+    const aDroite: HTMLElement[] = [];
+    if (groupe.regle.sorte === 'terme') aDroite.push(fabriquerOrigine(groupe.regle.origine === 'ucm' ? 'ucm' : 'personnalise'));
+    if (groupe.nouveau) aDroite.push(fabriquerPastille('nouveau'));
+    const carteUi = creerCarteCochable({
+      libelleDeLaCase: TEXTES.renommerUnGroupe(groupe.avant, groupe.apres),
+      auChangement: () => {
+        modele = cocherGroupe(modele, cle, etatDuGroupe(modele, cle) !== 'coche');
+        synchroniser();
+      },
+      depliable: peutSeDeplier,
+      deplie: deplies.has(cle),
+      auDepliage: (deplie) => {
+        if (deplie) deplies.add(cle);
+        else deplies.delete(cle);
+      },
+      pile: [fabriquerLaTete(groupe), detail],
+      droite: aDroite,
+    });
+    const { element, bouton, corps } = carteUi;
+    // Une carte qui ne se déplie plus (ses noms ont disparu) quitte la liste des cartes dépliées.
+    if (!peutSeDeplier) deplies.delete(cle);
     const legende = fabriquerLaLegende();
     legende.hidden = groupe.apercu.length === 0;
     const ligneDesAutres = document.createElement('div');
@@ -560,7 +548,7 @@ export function monterAAppliquer(coquille: Coquille, { appartient }: OptionsDeCo
     corps.append(legende, ligneDesAutres);
 
     function ajouterUneLigne(ligne: LigneVue): void {
-      const caseACocher = fabriquerCase(ligne.ancien, (coche) => {
+      const caseACocher = creerCaseACocher(ligne.ancien, (coche) => {
         modele = cocherLigne(modele, ligne, cle, coche);
         synchroniser();
       });
@@ -573,15 +561,6 @@ export function monterAAppliquer(coquille: Coquille, { appartient }: OptionsDeCo
       chargees.push(ligne);
       ajouterUneLigne(ligne);
     }
-
-    function regler(deplie: boolean): void {
-      if (deplie) deplies.add(cle);
-      else deplies.delete(cle);
-      corps.hidden = !deplie;
-      if (peutSeDeplier) bouton.setAttribute('aria-expanded', String(deplie));
-    }
-    regler(peutSeDeplier && deplies.has(cle));
-    if (peutSeDeplier) bouton.addEventListener('click', () => regler(corps.hidden));
 
     function rafraichirLesAutres(): void {
       const nombre = nomsRestants(file);
@@ -614,8 +593,7 @@ export function monterAAppliquer(coquille: Coquille, { appartient }: OptionsDeCo
 
     function rafraichir(): void {
       const etat = etatDuGroupe(modele, cle);
-      caseDuGroupe.checked = etat === 'coche';
-      caseDuGroupe.indeterminate = etat === 'partiel';
+      carteUi.poserLEtat(etat);
       const suites = [
         ...(etat === 'partiel' ? [TEXTES.nomsCochesDansLeGroupe(nombreCocheDuGroupe(modele, cle), total)] : []),
         ...(etat === 'vide' ? [TEXTES.nomsNonCoches(total)] : []),
@@ -625,13 +603,12 @@ export function monterAAppliquer(coquille: Coquille, { appartient }: OptionsDeCo
     }
     rafraichirLesAutres();
 
-    element.append(tete, corps);
     return {
       groupe,
       element,
       deplier() {
         if (!peutSeDeplier) return;
-        regler(true);
+        carteUi.deplier(true);
         element.scrollIntoView({ block: 'nearest' });
         bouton.focus();
       },
@@ -685,9 +662,9 @@ export function monterAAppliquer(coquille: Coquille, { appartient }: OptionsDeCo
     if (bloques.length === 0 && protections.length === 0) return null;
     const { proteges, nonVerifiees } = totauxDeProtection(protections);
     const element = document.createElement('div');
-    element.className = 'carte muette';
+    element.className = 'carte carte-muette';
     const tete = document.createElement('div');
-    tete.className = 'tete sans-coche';
+    tete.className = 'tete tete-sans-coche';
     const bouton = document.createElement('button');
     bouton.type = 'button';
     bouton.className = 'tete-bouton';

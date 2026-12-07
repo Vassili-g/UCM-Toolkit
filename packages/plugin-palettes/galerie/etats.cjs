@@ -2169,7 +2169,7 @@ ETATS.push({
   atteinte: [
     etatDuFichier(rangee(VINGT_PALETTES_A_VERIFIER)), ONGLET_HARMONISATION,
     ...[6, 7, 16, 19].map(CASE_DE_HARMONISATION),
-    { clic: '#panneau-harmonisation .carte:has(.surface) .carte-choix .bascule-option:nth-child(2)' },
+    { clic: '#panneau-harmonisation .cadre-de-carte:has(.surface) .carte-choix .bascule-option:nth-child(2)' },
   ],
 });
 
@@ -2197,7 +2197,7 @@ ETATS.push({
   atteinte: [
     etatDuFichier(rangee(VINGT_PALETTES_A_VERIFIER)), ONGLET_HARMONISATION,
     { clic: `.paire[data-paire="${identifiantDuBilan(0)} ${identifiantDuBilan(18)}"] .bilan-verifier` },
-    { clic: '#panneau-harmonisation .carte:has(.plaque) > .carte-tete > .carte-bascule', attendre: '#panneau-harmonisation .carte:has(.plaque) circle[role="slider"]' },
+    { clic: '#panneau-harmonisation .cadre-de-carte:has(.plaque) > .carte-tete > .carte-bascule', attendre: '#panneau-harmonisation .cadre-de-carte:has(.plaque) circle[role="slider"]' },
   ],
 });
 

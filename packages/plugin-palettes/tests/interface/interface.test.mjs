@@ -153,7 +153,7 @@ const cochees = (page) => page.locator('#panneau-harmonisation .liste .case-a-co
 test('[UI-40] la carte des paires range les sept paires par score, avec leurs pastilles, leur constat et « Comparer »', async () => {
   const page = await ouvrirHarmonisationSurVingtPalettes();
   try {
-    const carte = page.locator('#panneau-harmonisation .carte[aria-label="Palettes trop proches"]');
+    const carte = page.locator('#panneau-harmonisation .cadre-de-carte[aria-label="Palettes trop proches"]');
     assert.equal(await carte.locator('.carte-resume').textContent(), '7 paires');
     assert.equal(await carte.locator('.carte-resume').isVisible(), false, 'ouverte, la carte ne montre pas son résumé');
     assert.equal(await carte.locator('.carte-sous-titre').textContent(), 'Difficiles à distinguer dans vos composants');
@@ -195,7 +195,7 @@ test('[UI-40] « Comparer » coche la paire seule, passe au thème du constat et
     assert.deepEqual(await panneau.locator('.tete-de-la-palette [aria-pressed="true"]').allTextContents(), ['Soft', 'Dark']);
     assert.equal(await panneau.locator('.liste-aide').textContent(), 'Cochez de 2 à 4 palettes pour les comparer et les régler.');
     assert.equal(await panneau.locator('.pied-de-carte .ligne-secondaire').textContent(), '2 cochées, 4 au plus');
-    assert.equal(await panneau.locator('.carte[aria-label="Vos palettes"] .carte-sous-titre').textContent(), 'Les nuances de 50 à 950, en Dark');
+    assert.equal(await panneau.locator('.cadre-de-carte[aria-label="Vos palettes"] .carte-sous-titre').textContent(), 'Les nuances de 50 à 950, en Dark');
     await panneau.getByRole('button', { name: 'Comparer Vert et Feuille', exact: true }).click();
     assert.deepEqual(await cochees(page), ['Vert', 'Feuille']);
     assert.deepEqual(await panneau.locator('.tete-de-la-palette [aria-pressed="true"]').allTextContents(), ['Soft', 'Dark']);
@@ -237,12 +237,12 @@ test('[UI-40] les deux cartes se replient et se traduisent', async () => {
   const page = await ouvrirHarmonisationSurVingtPalettes('en');
   try {
     const panneau = page.locator('#panneau-harmonisation');
-    const paires = panneau.locator('.carte[aria-label="Palettes too close"]');
+    const paires = panneau.locator('.cadre-de-carte[aria-label="Palettes too close"]');
     assert.equal(await paires.locator('.carte-sous-titre').textContent(), 'Hard to tell apart in your components');
     assert.equal(await paires.locator('.paire-texte b').first().textContent(), 'Vert and Feuille');
     assert.equal(await paires.locator('.paire-texte span').first().textContent(), 'Ramps too close · nearly identical');
     assert.equal(await paires.locator('.bilan-verifier').first().textContent(), 'Compare');
-    const liste = panneau.locator('.carte[aria-label="Your palettes"]');
+    const liste = panneau.locator('.cadre-de-carte[aria-label="Your palettes"]');
     assert.equal(await liste.locator('.carte-sous-titre').textContent(), 'Shades 50 to 950, in Light');
     assert.equal(await liste.locator('.liste-aide').textContent(), 'Check 2 to 4 palettes to compare and adjust them.');
     assert.equal(await liste.locator('.pied-de-carte .ligne-secondaire').textContent(), 'No palette checked');
@@ -266,7 +266,7 @@ function clarteOklab([r, g, b]) {
   return 0.2104542553 * Math.cbrt(l) + 0.793617785 * Math.cbrt(m) - 0.0040720468 * Math.cbrt(s);
 }
 const coche = (panneau, nom) => panneau.locator('.liste').getByRole('checkbox', { name: nom, exact: true }).click();
-const carteComparaison = (page, nom = 'Aperçu') => page.locator(`#panneau-harmonisation .carte[aria-label="${nom}"]`);
+const carteComparaison = (page, nom = 'Aperçu') => page.locator(`#panneau-harmonisation .cadre-de-carte[aria-label="${nom}"]`);
 
 test('[UI-41] la carte Comparaison paraît dès deux palettes cochées et peint les composants des rôles de la table du kit', async () => {
   const page = await ouvrirHarmonisationSurVingtPalettes();
@@ -448,7 +448,7 @@ test('[UI-41] la carte Comparaison se replie, se traduit et tient dans la fenêt
   } finally { await page.close(); }
 });
 
-const carteReglages = (page, nom = 'Réglages') => page.locator(`#panneau-harmonisation .carte[aria-label="${nom}"]`);
+const carteReglages = (page, nom = 'Réglages') => page.locator(`#panneau-harmonisation .cadre-de-carte[aria-label="${nom}"]`);
 const reglettesDe = (carte) => carte.locator('.reglette.reglage-de-la-palette');
 /** Le fichier de la galerie réduit à Bleu, Azur et Ardoise : Bleu et Azur forment la seule paire trop proche. */
 async function ouvrirHarmonisationSurTroisPalettes() {
@@ -718,7 +718,7 @@ test('[UI-42] la carte Réglages se traduit, se replie et tient dans la fenêtre
   } finally { await page.close(); }
 });
 
-const carteRoue = (page, nom = 'Roue des teintes') => page.locator(`#panneau-harmonisation .carte[aria-label="${nom}"]`);
+const carteRoue = (page, nom = 'Roue des teintes') => page.locator(`#panneau-harmonisation .cadre-de-carte[aria-label="${nom}"]`);
 const pointDeLaRoue = (page, nom, libelle = 'Teinte de') => carteRoue(page, libelle === 'Teinte de' ? 'Roue des teintes' : 'Hue wheel').getByRole('slider', { name: `${libelle} ${nom}`, exact: true });
 /** Déplie la carte « Roue des teintes », repliée à l'arrivée. */
 async function deplierLaRoue(page, nom = 'Roue des teintes') {
@@ -893,7 +893,7 @@ test('[UI-43] glisser Bleu hors de la zone éteint le constat et le compteur ; �
 const miseEnPage = (page) => page.evaluate(() => {
   const origine = document.querySelector('#panneau-harmonisation').getBoundingClientRect().top;
   const haut = (selecteur) => document.querySelector(selecteur).getBoundingClientRect().top - origine;
-  const cartes = [...document.querySelectorAll('#panneau-harmonisation > .carte')].filter((carte) => !carte.hidden);
+  const cartes = [...document.querySelectorAll('#panneau-harmonisation > .cadre-de-carte')].filter((carte) => !carte.hidden);
   return {
     roue: haut('#panneau-harmonisation .plaque'),
     reglette: haut('#panneau-harmonisation .reglage-de-la-palette'),
@@ -1299,7 +1299,7 @@ test('la bascule conserve les champs incomplets, les cartes ouvertes et les él�
     await champ.fill('0,');
     await page.evaluate(() => {
       window.champConserve = document.querySelector('input[data-mode="light"][data-rang="7"]');
-      window.cartesConservees = [...document.querySelectorAll('.carte')];
+      window.cartesConservees = [...document.querySelectorAll('.cadre-de-carte')];
       window.hautDuChampAvant = window.champConserve.getBoundingClientRect().top;
       document.querySelector('#langue-du-plugin').value = 'en';
       document.querySelector('#langue-du-plugin').dispatchEvent(new Event('change', { bubbles: true }));
@@ -1310,7 +1310,7 @@ test('la bascule conserve les champs incomplets, les cartes ouvertes et les él�
     // Les textes anglais n'ont pas la hauteur des textes français : la page garde le champ à la même place à l'écran, pas le même défilement.
     assert.equal(await page.evaluate(() => Math.abs(window.champConserve.getBoundingClientRect().top - window.hautDuChampAvant) <= 1), true);
     await page.getByRole('button', { name: 'Back to palettes' }).click();
-    assert.equal(await page.locator('.carte[aria-label="Color shift"]').getAttribute('data-ouverte'), 'true');
+    assert.equal(await page.locator('.cadre-de-carte[aria-label="Color shift"]').getAttribute('data-ouverte'), 'true');
     assert.equal(await page.locator('body').textContent().then((texte) => texte.includes('[object Object]')), false);
     assert.equal(await page.evaluate(() => window.demandes.filter((d) => ['ranger-recette', 'dessiner', 'retirer-cadre'].includes(d.type)).length), 0);
   } finally { await page.close(); }
@@ -1796,7 +1796,7 @@ async function ouvrirSur(id, viewport, { sansPalette = false } = {}) {
 }
 
 /** Une carte d'un onglet, par son titre ; l'onglet Création par défaut. */
-const carteDeLOnglet = (page, titre, panneau = '#panneau-creation') => page.locator(`${panneau} .carte[aria-label="${titre}"]`);
+const carteDeLOnglet = (page, titre, panneau = '#panneau-creation') => page.locator(`${panneau} .cadre-de-carte[aria-label="${titre}"]`);
 /** L'en-tête d'une carte repliable : le bouton qui la déplie ([UI-12]). */
 const bascule = (page, titre, panneau) => carteDeLOnglet(page, titre, panneau).locator('> .carte-tete > .carte-bascule');
 
@@ -1841,7 +1841,7 @@ const CARTE_DES_REGLAGES = 'Réglage global';
 const CARTE_DE_LA_DERIVE = 'Color shift';
 
 /** Une carte de la Configuration, par son titre ([ENT-12]) : le panneau masque l'onglet, qui a lui aussi une carte Intensités. */
-const reglage = (page, titre) => page.locator(`.carte[aria-label="${titre}"]:visible`);
+const reglage = (page, titre) => page.locator(`.cadre-de-carte[aria-label="${titre}"]:visible`);
 
 const dansLaFenetre = async (locator, hauteur = 520) => {
   const boite = await locator.boundingBox();
@@ -1961,7 +1961,7 @@ test('[UI-12] Création règle la palette, Vérification la juge : titre, config
     // La ligne du titre est un enfant direct de la vue, juste avant la configuration : collée en haut, elle ne tient que dans son parent.
     assert.equal(await configuration.evaluate((element) => element.previousElementSibling.className), 'tete-de-la-palette');
     assert.equal(await configuration.evaluate((element) => element.previousElementSibling.parentElement.classList.contains('vue-de-la-palette')), true);
-    assert.deepEqual(await configuration.locator('> .carte').evaluateAll((cartes) => cartes.map((carte) => [carte.getAttribute('aria-label'), carte.dataset.ouverte])), [
+    assert.deepEqual(await configuration.locator('> .cadre-de-carte').evaluateAll((cartes) => cartes.map((carte) => [carte.getAttribute('aria-label'), carte.dataset.ouverte])), [
       ['Configuration de la palette', 'true'],
       ['Aperçu', 'true'],
       [CARTE_DES_REGLAGES, 'false'],
@@ -2472,7 +2472,7 @@ const choixDeLEnTete = (page, panneau) => page.evaluate((panneauVise) => {
     const tete = choix.closest('.carte-tete');
     const dernier = [...emplacement.children].filter(visible).at(-1);
     return {
-      carte: choix.closest('.carte').getAttribute('aria-label'),
+      carte: choix.closest('.cadre-de-carte').getAttribute('aria-label'),
       libelle: choix.querySelector('.choix-libelle').textContent,
       dansLEmplacement: emplacement.classList.contains('carte-choix') && emplacement.parentElement === tete,
       horsDuBouton: choix.closest('.carte-bascule') === null,
@@ -2493,7 +2493,7 @@ test('[UI-12] [UI-14] dans Création, les choix du Réglage global, du Color shi
       ['Interface de test', 'Afficher'],
     ]);
     for (const releve of choix) {
-      const nom = `${releve.carte} · ${releve.libelle}`;
+      const nom = `${releve.cadre-de-carte} · ${releve.libelle}`;
       assert.equal(releve.dansLEmplacement, true, `${nom} : le choix est dans l’emplacement des choix de l’en-tête`);
       assert.equal(releve.horsDuBouton, true, `${nom} : le choix est hors du bouton de repli`);
       assert.ok(Math.abs(releve.ecartADroite) <= 1, `${nom} : le dernier choix est à ${releve.ecartADroite} px du bord droit de l’en-tête`);
@@ -2523,7 +2523,7 @@ const placeDesChoix = (page, panneau) => page.evaluate((panneauVise) => {
     const dernier = [...rangee.children].filter(visible).at(-1);
     const droiteDuCorps = corps.getBoundingClientRect().right - parseFloat(style.paddingRight) - parseFloat(style.borderRightWidth);
     return {
-      carte: choix.closest('.carte').getAttribute('aria-label'),
+      carte: choix.closest('.cadre-de-carte').getAttribute('aria-label'),
       libelle: choix.querySelector('.choix-libelle').textContent,
       dansUneRangee: rangee.classList.contains('rangee-des-choix'),
       premiere: rangee === corps.firstElementChild,
@@ -2649,7 +2649,7 @@ test('[UI-14] l’Interface de test range « Vue » (« View ») puis « Affiche
     const page = await ouvrirSurEn('palette-deux-intensites', PAR_DEFAUT, langue);
     try {
       await page.locator('#panneau-creation .carte-bascule[aria-expanded="false"]').last().click();
-      const emplacement = page.locator('#panneau-creation .carte[data-ouverte="true"] .carte-choix');
+      const emplacement = page.locator('#panneau-creation .cadre-de-carte[data-ouverte="true"] .carte-choix');
       assert.deepEqual(await emplacement.locator('.choix-libelle').allTextContents(), attendu.libelles, langue);
       assert.deepEqual(await emplacement.locator('.choix-de-la-vue .bascule-option').allTextContents(), attendu.segments, langue);
       assert.equal(await emplacement.getByRole('group', { name: attendu.nom }).count(), 1, `${langue} : le nom accessible de la vue`);
@@ -2675,7 +2675,7 @@ test('[UI-12] à 500 px, en français et en anglais, aucun défilement horizonta
           const choix = [...emplacement.children].filter((enfant) => enfant.getClientRects().length > 0).map((enfant) => enfant.getBoundingClientRect().toJSON());
           const titre = bouton?.getBoundingClientRect();
           return {
-            carte: emplacement.closest('.carte').getAttribute('aria-label'),
+            carte: emplacement.closest('.cadre-de-carte').getAttribute('aria-label'),
             deborde: emplacement.scrollWidth - emplacement.clientWidth,
             aGauche: boite.left - cadre.left,
             aDroite: cadre.right - boite.right,
@@ -3360,14 +3360,14 @@ test('[UI-04] la carte d’aperçu a un titre : glyphe, titre « Aperçu » et s
   for (const [langue, attendu] of [['fr', { titre: 'Aperçu', sousTitre: 'Les nuances sur le fond de la page' }], ['en', { titre: 'Preview', sousTitre: 'The shades on the page background' }]]) {
     const page = await ouvrirSurEn('alertes-seules', PAR_DEFAUT, langue);
     try {
-      const carte = page.locator(`#panneau-creation .carte[aria-label="${attendu.titre}"]`);
+      const carte = page.locator(`#panneau-creation .cadre-de-carte[aria-label="${attendu.titre}"]`);
       const apercu = await intituleDeLEnTete(carte);
       assert.equal(apercu.titre, attendu.titre, langue);
       assert.equal(apercu.sousTitre, attendu.sousTitre, langue);
       assert.equal(await carte.locator('.carte-tete > .glyphe[data-glyphe="apercu"]').count(), 1, `${langue} : le glyphe de l’aperçu est dans l’en-tête`);
       assert.equal(apercu.sousLeTitre, true, `${langue} : le sous-titre est sous le titre`);
 
-      const reglage = await intituleDeLEnTete(page.locator(`#panneau-creation .carte[aria-label="${langue === 'fr' ? 'Réglage global' : 'Global adjustment'}"]`));
+      const reglage = await intituleDeLEnTete(page.locator(`#panneau-creation .cadre-de-carte[aria-label="${langue === 'fr' ? 'Réglage global' : 'Global adjustment'}"]`));
       for (const cle of ['glyphe', 'typographieDuTitre', 'typographieDuSousTitre']) assert.deepEqual(apercu[cle], reglage[cle], `${langue} : ${cle} diffère du Réglage global`);
       // Le titre et le sous-titre partent du même retrait depuis le glyphe, à 1 px près ; le chevron du Réglage global précède son glyphe.
       apercu.retraits.forEach((retrait, rang) => assert.ok(Math.abs(retrait - reglage.retraits[rang]) <= 1, `${langue} : retrait ${rang} à ${retrait} px du glyphe, ${reglage.retraits[rang]} px dans le Réglage global`));
@@ -3392,7 +3392,7 @@ test('[UI-04] la carte d’aperçu a un titre : glyphe, titre « Aperçu » et s
 
 /** Le résumé de la carte de configuration, caché ou non, avec l'état de la carte et celui de son bouton. */
 const etatDeLaConfiguration = (page) => page.evaluate(() => {
-  const carte = document.querySelector('#panneau-creation .carte[aria-label="Configuration de la palette"]');
+  const carte = document.querySelector('#panneau-creation .cadre-de-carte[aria-label="Configuration de la palette"]');
   const resume = carte.querySelector('.carte-bascule .carte-resume');
   const bouton = carte.querySelector('.carte-bascule');
   return {
@@ -3526,7 +3526,7 @@ test('[UI-11] [VER-15] un message de Vérification qui mène à la référence d
     await page.locator('.messages-de-la-verification').getByRole('button', { name: 'Changer la couleur de référence' }).first().click();
     assert.equal(await page.locator('#onglet-creation').getAttribute('aria-selected'), 'true', 'le lien ramène à Création');
     assert.equal((await etatDeLaConfiguration(page)).ouverte, 'true', 'la carte est dépliée');
-    assert.equal(await page.evaluate(() => document.activeElement.matches('#panneau-creation .carte[aria-label="Configuration de la palette"] .champ-hexa')), true, 'le code de référence a le focus');
+    assert.equal(await page.evaluate(() => document.activeElement.matches('#panneau-creation .cadre-de-carte[aria-label="Configuration de la palette"] .champ-hexa')), true, 'le code de référence a le focus');
   } finally {
     await page.close();
   }
@@ -5184,7 +5184,7 @@ test('[VER-01] une recette illisible n’a pas de rapport à exporter', async ()
 /** Le fond calculé d'un segment pressé, celui du groupe de segments qui le porte, et celui de sa carte (`null` hors d'une carte, comme la ligne du titre). */
 const fonds = (locator) => locator.evaluate((element) => {
   const fond = (noeud) => getComputedStyle(noeud).backgroundColor;
-  const carte = element.closest('.carte');
+  const carte = element.closest('.cadre-de-carte');
   return [fond(element), fond(element.closest('.groupe-de-segments')), carte ? fond(carte) : null];
 });
 
@@ -6627,9 +6627,9 @@ test('[DER-12] dans le Color shift, le libellé « Régler » précède Soft et 
 test('le libellé du choix du profil se traduit : « Adjust » dans le Réglage global, « Show » dans les garanties', async () => {
   const page = await ouvrirSurEn('promesses-manquees', MINIMALE, 'en');
   try {
-    assert.equal(await page.locator('#panneau-creation .carte[aria-label="Global adjustment"] .choix-d-affichage .choix-libelle').textContent(), 'Adjust');
+    assert.equal(await page.locator('#panneau-creation .cadre-de-carte[aria-label="Global adjustment"] .choix-d-affichage .choix-libelle').textContent(), 'Adjust');
     await page.locator('#onglet-verification').click();
-    assert.equal(await page.locator('#panneau-verification .carte .choix-d-affichage .choix-libelle').textContent(), 'Show');
+    assert.equal(await page.locator('#panneau-verification .cadre-de-carte .choix-d-affichage .choix-libelle').textContent(), 'Show');
   } finally {
     await page.close();
   }
@@ -7132,7 +7132,7 @@ test('le glisser d’un curseur de la carte des réglages, sans capture, finit �
     await ui.locator('#onglet-creation').click();
     await ui.locator('#panneau-creation .nuancier-carte').first().click();
     await ui.locator('#panneau-creation .tete-de-la-palette .titre-de-premier-rang').waitFor();
-    const carte = ui.locator(`#panneau-creation .carte[aria-label="${CARTE_DES_REGLAGES}"]`);
+    const carte = ui.locator(`#panneau-creation .cadre-de-carte[aria-label="${CARTE_DES_REGLAGES}"]`);
     if ((await carte.getAttribute('data-ouverte')) !== 'true') await carte.locator('> .carte-tete > .carte-bascule').click();
     const curseur = ui.getByRole('slider', { name: 'Teinte de Soft' });
     await curseur.scrollIntoViewIfNeeded();
@@ -8608,7 +8608,7 @@ test('[MOT-17] [UI-20] en Dark inversé, la référence ajustée garde son ◆ a
   const page = await ouvrirSur('reference-ajustee-en-dark');
   try {
     const repere = page.locator('.repere-de-la-reference');
-    const hauteurs = () => repere.evaluate((ligne) => [ligne.getBoundingClientRect().height, ligne.closest('.carte').getBoundingClientRect().height]);
+    const hauteurs = () => repere.evaluate((ligne) => [ligne.getBoundingClientRect().height, ligne.closest('.cadre-de-carte').getBoundingClientRect().height]);
     await choisirLeTheme(page, 'Light');
     const enLight = await hauteurs();
     await choisirLeTheme(page, 'Dark');

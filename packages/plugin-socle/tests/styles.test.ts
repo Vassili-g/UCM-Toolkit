@@ -48,10 +48,11 @@ test('le langage définit les classes de chaque signal de la liste', () => {
     'jeton', 'jeton-retire', 'jeton-retenu', 'fleche', 'puce-couleur', 'alerte', 'ton-bloquant', 'ton-corriger', 'ton-verifier', 'ton-info', 'ton-tenu',
     'gravite', 'resultat', 'colonnes-tete', 'diff', 'carte-ciblee', 'puce-filtre', 'recherche-active', 'pastille-compte', 'arch-poignee',
     'signe', 'signe-14', 'signe-24', 'signe-informe', 'signe-teinte-couleurs', 'signe-valeur', 'signe-contour', 'signe-absent',
+    'carte', 'tete', 'tete-bouton', 'case', 'pile', 'droite', 'noms-corps', 'rang',
   ];
   assert.deepEqual(attendues.filter((classe) => !definies.has(classe)), []);
-  // Une classe que le langage ne fait que placer (`.diff .case`) reste à qui la définit.
-  assert.ok(!definies.has('case') && !definies.has('carte') && !definies.has('btn'));
+  // Une classe que le langage ne fait que placer (`.carte.ecartee .pile`, `.rang .compte`) reste à qui la définit.
+  assert.ok(!definies.has('ecartee') && !definies.has('compte') && !definies.has('btn'));
 });
 
 test('la loi refuse un sélecteur sans ancêtre qui nomme une classe du langage, et laisse passer celui qui la place', () => {
