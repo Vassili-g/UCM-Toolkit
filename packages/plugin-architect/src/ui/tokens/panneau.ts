@@ -14,10 +14,11 @@
  * gestes sont désactivés par les modules qui les montent (`surAttente`). Aucune catégorie ne se dit tenue avant la fin de l'analyse
  * complète. Une fois l'analyse finie, la ligne de durée du mode Composant (`.arch-resume`) paraît en tête (`poserLeResume`).
  */
+import { libelleDuType } from 'ucm-plugin-socle/src/ui/Alerte';
+import { creerBande, creerBandeEnCours, creerBandeTenue, creerGroupeDePuces, creerPuce } from 'ucm-plugin-socle/src/ui/Bande';
 import { creerSigne } from 'ucm-plugin-socle/src/ui/Signe';
 
 import type { Bilan } from '../../messages/nomenclature';
-import { creerBande, creerBandeEnCours, creerBandeTenue, creerGroupeDePuces, creerPuce } from '../panneau/rendu';
 import { TEXTES } from '../textes';
 import { TEXTES_TOKENS } from '../textes/tokens';
 import { rafraichirLesListesDe } from '../virtualisation';
@@ -332,7 +333,7 @@ export function monterLePanneauDesTokens({ racine, nomenclature, auChangement }:
     const section = document.createElement('div');
     section.className = 'section-element';
     section.dataset.element = vue.id;
-    section.append(creerBandeTenue(signeDe(vue, 24, false), vue.libelle));
+    section.append(creerBandeTenue(signeDe(vue, 24, false), vue.libelle, TEXTES.elementsDuPanneau.nomDeLaBandeTenue(vue.libelle, libelleDuType('tenu'))));
     // Les renommages viennent d'être écrits : leur ligne de résultat reste lisible sous la bande tenue.
     if (vue.id === 'noms' && aUnResultat(nomenclature.renommages)) {
       nomenclature.renommages.hidden = false;
