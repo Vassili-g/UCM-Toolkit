@@ -9,7 +9,8 @@ import { assemblerEn15 } from './assemblageDesPieces';
 import { etape } from './mesure';
 import { calculerParTranches } from './porteeDAnalyse';
 import { serializeJsonParEtapes } from './serializeJson';
-import { CONTRACT_VERSION, codeIdentifier } from '@ucm-kit/core/format';
+import { CONTRACT_VERSION } from '@ucm-kit/core/format';
+import { componentContractFilename } from './nomDuContrat';
 import type { Annonce } from '../annonce';
 import type { ContractMeta } from '@ucm-kit/core/format';
 import type { ResultatInterne } from '../analyse/resultat';
@@ -44,10 +45,7 @@ export function buildMeta(
   };
 }
 
-/** Le nom de fichier est l'identifiant de code canonique du composant. */
-export function componentContractFilename(name: string): string {
-  return `${codeIdentifier(name)}.contract.json`;
-}
+export { componentContractFilename };
 
 /**
  * Écrit le contrat du composant analysé : celui d'`assemblerEn15`, hôte et pièces. `annoncer` nomme les étapes

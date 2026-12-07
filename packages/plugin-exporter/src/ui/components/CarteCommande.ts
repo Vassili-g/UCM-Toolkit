@@ -13,7 +13,6 @@ export interface OptionsCarteCommande {
   libelleAnalyse: string;
   varianteAnalyse?: VarianteBouton;
   onAnalyser: () => void;
-  onPublier: () => void;
 }
 
 /** La coquille commune que les deux cartes concrètes étendent. */
@@ -25,7 +24,6 @@ export interface CarteCommandeUi {
   ecrireNote(etat: EtatNote, texte: string | null): void;
   /** Avance la barre d'une note en chargement ; sans effet dans un autre état. */
   ecrireAvancement(fraction: number, fait?: number, total?: number, resteMs?: number): void;
-  proposerPublication(action: string | null): BoutonUi;
   marquerOccupee(occupee: boolean): void;
   /** Le verdict d'une analyse est arrivé ; `reinitialiser()` et `changerDeSujet()` l'effacent. */
   marquerAnalysee(): void;
@@ -37,12 +35,11 @@ export interface CarteCommandeUi {
 }
 
 /**
- * Les deux gestes qu'une carte concrète reçoit. Son surtitre et son libellé
+ * Le geste qu'une carte concrète reçoit ; la publication est celle du pied. Son surtitre et son libellé
  * d'analyse sont déclarés par la carte elle-même.
  */
 export interface OptionsCarteConcrete {
   onAnalyser: () => void;
-  onPublier: () => void;
 }
 
 /**
@@ -65,7 +62,6 @@ export function createCarteCommande({
   libelleAnalyse,
   varianteAnalyse = 'primary',
   onAnalyser,
-  onPublier,
 }: OptionsCarteCommande): CarteCommandeUi {
 
   const section = document.createElement('section');
@@ -84,13 +80,6 @@ export function createCarteCommande({
     onClick: () => onAnalyser(),
   });
   analyser.hidden = true;
-
-  const publier = createButton({
-    label: 'Publier',
-    variant: 'primary',
-    onClick: () => onPublier(),
-  });
-  publier.hidden = true;
 
   const note = document.createElement('div');
   note.className = 'note';
@@ -124,7 +113,7 @@ export function createCarteCommande({
 
   const compteRendu = createCompteRendu();
 
-  section.append(titre, sujet, analyser, publier, note, compteRendu.element);
+  section.append(titre, sujet, analyser, note, compteRendu.element);
 
   function ecrireNote(etat: EtatNote, texte: string | null) {
     note.dataset.state = etat;
@@ -154,7 +143,6 @@ export function createCarteCommande({
   function reinitialiser() {
     analysee = false;
     compteRendu.reinitialiser();
-    publier.hidden = true;
     ecrireNote('', '');
   }
 
@@ -166,15 +154,8 @@ export function createCarteCommande({
     ecrireNote,
     ecrireAvancement,
 
-    proposerPublication(action: string | null) {
-      publier.hidden = !action;
-      if (action) publier.setLabel(action);
-      return publier;
-    },
-
     marquerOccupee(occupee: boolean) {
       analyser.disabled = occupee;
-      if (occupee) publier.hidden = true;
     },
 
     marquerAnalysee() {

@@ -8,6 +8,21 @@ export const TEXTES = {
     modeComposant: 'Composant',
     actualiser: 'Actualiser',
   },
+  publication: {
+    publier: 'Publier',
+    telecharger: 'Télécharger',
+    enCours: 'Publication…',
+    ouvrir: 'Ouvrir',
+    ouvrirConfiguration: 'Ouvrir la configuration',
+    alerteChoix: 'Le choix diffère de la dernière publication.',
+    raisons: {
+      rienAPublier: 'Rien de nouveau à publier',
+      aucuneCollection: 'Aucune collection cochée',
+      choixNonLu: 'Le choix de la dernière publication n’est pas lu. Actualisez.',
+      depotNonLu: 'Le dépôt n’est pas lu. Actualisez.',
+      cibleIllisible: 'Le composant sélectionné ne se lit pas.',
+    },
+  },
   pied: {
     copierTrace: 'Copier la trace',
     traceCopiee: 'Trace copiée',

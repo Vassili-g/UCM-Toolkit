@@ -22,6 +22,12 @@ for (const immediat of [false, true]) {
       './components/ConfigurationPage': { createConfigurationPage: () => ({ element: element() }) },
       './components/CarteComposant': { createCarteComposant: carte },
       './components/CarteTokens': { createCarteTokens: carte },
+      '@ucm-kit/core/format': { CONFIGURATION_PAR_DEFAUT: { tokens: 'tokens.json' } },
+      'ucm-plugin-socle/src/composant/contract/nomDuContrat': { componentContractFilename: (nom: string) => `${nom}.contract.json` },
+      './components/PiedDePublication': {
+        createPiedDePublication: () => ({ element: element(), mettreAJour() {}, bouton: () => null }),
+      },
+      './textes': { TEXTES: { enTete: { configuration: 'Configuration' } } },
       './components/PiedDePage': { createPiedDePage: () => ({ element: element(), afficherVersion() {} }) },
       'ucm-plugin-socle/src/ui/ResizeGrip': { createResizeGrip: element },
       './pont': { versSandbox: (message: unknown) => {
@@ -47,8 +53,8 @@ for (const immediat of [false, true]) {
       assert.equal(app.enfants.length, 0);
       recevoir('tokens');
     }
-    assert.equal(app.enfants.length, 5);
+    assert.equal(app.enfants.length, 6);
     recevoir('composant');
-    assert.equal(app.enfants.length, 5);
+    assert.equal(app.enfants.length, 6);
   });
 }

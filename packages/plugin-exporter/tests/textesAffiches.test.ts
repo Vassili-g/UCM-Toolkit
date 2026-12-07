@@ -27,6 +27,7 @@ const SOURCES = [
   '../../plugin-socle/src/composant/template/ecriture.ts',
   '../../plugin-socle/src/composant/template/sources.ts',
   '../src/ui/components/Barre.ts',
+  '../src/ui/components/PiedDePublication.ts',
   '../src/ui/components/CarteCommande.ts',
   '../src/ui/components/CarteComposant.ts',
   '../src/ui/components/ConfigurationPage.ts',

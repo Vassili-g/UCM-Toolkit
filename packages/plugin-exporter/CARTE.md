@@ -42,8 +42,9 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 - ui/ : interface du plugin
 
 ## src/ui/
-- textes.ts : catalogue des textes de la barre et du pied de page
+- textes.ts : catalogue des textes de la barre, du pied de publication et du pied de page
 - components/Barre.ts : la barre du haut, bascule de mode, Actualiser et Configuration
+- components/PiedDePublication.ts : le pied fixe, ce qui part, la destination (lien vers la configuration) et l'unique bouton d'action, avec ses états
 
 ## src/tokens/
 - exportTokens.ts : export DTCG

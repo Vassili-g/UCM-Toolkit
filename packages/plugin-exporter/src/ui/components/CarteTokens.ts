@@ -19,14 +19,12 @@ export interface CarteTokensUi extends CarteCommandeUi {
 /** N'autorise l'analyse que lorsque le fichier contient des variables. */
 export function createCarteTokens({
   onAnalyser,
-  onPublier,
 }: OptionsCarteConcrete): CarteTokensUi {
   const carte = createCarteCommande({
     surtitre: 'Tokens du fichier',
     libelleAnalyse: 'Analyser les tokens du fichier',
     varianteAnalyse: 'secondary',
     onAnalyser,
-    onPublier,
   });
   carte.element.className = 'carte-commande carte-tokens';
 

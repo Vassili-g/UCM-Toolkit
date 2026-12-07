@@ -831,7 +831,7 @@ absente par défaut. Activé, il retire la configuration de publication :
 `loadConfiguration()` n'en rend aucune, et `depotActif` reste écrit pour le
 rebranchement. Aucun test ne part à l'ouverture, et les exports sont
 téléchargés ; l'interface reçoit l'état `export local` comme tout état de
-connexion, et aucune pastille ne l'affiche avant le pied de publication. Seul l'enregistrement d'un dépôt lance
+connexion, et le pied de publication en montre la destination, sans pastille. Seul l'enregistrement d'un dépôt lance
 encore un test, dont le résultat ne met à jour que la carte de ce dépôt. Le
 premier dépôt d'une liste vide ne devient pas actif. Désactiver l'export local
 rend la destination au dernier dépôt actif et le teste ; « Se connecter » le
@@ -859,8 +859,8 @@ travailler.
 
 La barre donne accès à la page de configuration par une icône `gear` Font
 Awesome Free embarquée, sans libellé. Aucune pastille n'affiche l'état de la
-connexion : l'interface le reçoit et le garde, et le pied de publication le
-montrera. Le test lit le
+connexion : l'interface le reçoit, et le pied de publication en montre la
+destination. Le test lit le
 dépôt (`GET /repos/{owner}/{repo}` sur GitHub, `GET /projects/:id` sur GitLab),
 automatiquement à l'ouverture, hors export local, et après chaque sauvegarde. Un 401, un 403 et un
 404 donnent chacun leur cause et leur geste ; sur GitLab, le 404 dit que le

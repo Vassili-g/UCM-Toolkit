@@ -3,6 +3,8 @@
  * Point d'entrée de l'interface UCM Contract Exporter.
  * Il assemble les vues et route les messages entre le DOM et le sandbox Figma.
  */
+import { CONFIGURATION_PAR_DEFAUT } from '@ucm-kit/core/format';
+import { componentContractFilename } from 'ucm-plugin-socle/src/composant/contract/nomDuContrat';
 import type { Mode, PluginMessage, Provenance } from '../messages';
 import type { CarteCommandeUi } from './components/CarteCommande';
 import { createBarre } from './components/Barre';
@@ -12,6 +14,8 @@ import type { OngletConfiguration } from './components/ConfigurationPage';
 import { createCarteComposant } from './components/CarteComposant';
 import { createCarteTokens } from './components/CarteTokens';
 import { createPiedDePage } from './components/PiedDePage';
+import { createPiedDePublication, type DestinationDuPied, type EtatDuPied } from './components/PiedDePublication';
+import { TEXTES } from './textes';
 import { createResizeGrip } from 'ucm-plugin-socle/src/ui/ResizeGrip';
 import { versSandbox } from './pont';
 
@@ -23,19 +27,17 @@ import { versSandbox } from './pont';
 const app = document.getElementById('app') as HTMLElement;
 app.className = 'container';
 
-/** Le contenu de l'écran de travail : la ligne de repli du dépôt, puis la vue du mode affiché. */
+/** Le contenu de l'écran de travail : la vue du mode affiché. */
 const travail = document.createElement('div');
 travail.className = 'page-stack';
 
 const composant = createCarteComposant({
   onAnalyser: () => demanderAnalyse(composant, 'analyser-composant'),
-  onPublier: () => demanderPublication(composant),
   onCreer: () => demanderCreation(),
 });
 
 const tokens = createCarteTokens({
   onAnalyser: () => demanderAnalyse(tokens, 'analyser-tokens'),
-  onPublier: () => demanderPublication(tokens),
 });
 
 const CARTES: Record<Mode, CarteCommandeUi> = { tokens, composant };
@@ -50,10 +52,6 @@ function creerVue(mode: Mode, carte: CarteCommandeUi): HTMLDivElement {
 }
 const vueTokens = creerVue('tokens', tokens);
 const vueComposant = creerVue('composant', composant);
-
-const depotRepli = document.createElement('p');
-depotRepli.className = 'depot-repli';
-depotRepli.hidden = true;
 
 const configurationPage = createConfigurationPage();
 const configPage = configurationPage.element;
@@ -78,6 +76,74 @@ function showExports() {
   enConfiguration = false;
   montrerTravail(navigation());
   rafraichirLaBarre();
+}
+
+/** Ce que chaque mode a appris de sa dernière opération : le geste que le verdict propose, puis le résultat d'une publication. */
+interface SuiviDuMode {
+  /** Le libellé du verdict, `null` quand il n'y a rien à publier, `undefined` sans verdict. */
+  action: string | null | undefined;
+  /** La ligne de succès d'une publication et le lien de sa demande. */
+  resultat: { texte: string; url: string | null } | null;
+  /** Le lien de la demande, reçu avant la ligne de succès. */
+  demande: string | null;
+}
+const suivi: Record<Mode, SuiviDuMode> = {
+  tokens: { action: undefined, resultat: null, demande: null },
+  composant: { action: undefined, resultat: null, demande: null },
+};
+function oublier(mode: Mode) {
+  suivi[mode] = { action: undefined, resultat: null, demande: null };
+}
+const modeDeLaCarte = (carte: CarteCommandeUi): Mode => (carte === tokens ? 'tokens' : 'composant');
+
+/** Le résumé des collections, `null` quand le fichier n'en a pas. */
+let resumeDesTokens: string | null = null;
+/** Le nom du composant sélectionné, `null` sans composant exportable. */
+let nomDuComposant: string | null = null;
+/** Le dernier dépôt visé reçu ; son `repli` dit pourquoi l'export sera téléchargé. */
+let depotVise: Extract<PluginMessage, { type: 'depot' }> | null = null;
+/** L'opération en cours : seule une publication produit un résultat que le pied affiche. */
+let operationEnCours: 'analyse' | 'creation' | 'publication' | null = null;
+
+const pied = createPiedDePublication({
+  onPublier: () => demanderPublication(CARTES[modeAffiche()]),
+  onDestination: ouvrirLaDestination,
+  onOuvrir: (url) => versSandbox({ type: 'open-external', url }),
+});
+
+/** La destination ouvre la configuration, et déplie le dépôt actif quand sa connexion échoue. */
+function ouvrirLaDestination() {
+  const enEchec = connexion.dernier?.state === 'disconnected';
+  showConfiguration(enEchec ? 'depots' : undefined);
+  if (enEchec) configurationPage.montrerLActifEnEchec();
+}
+
+/** Où l'export du mode irait : l'état de la connexion, ou le nom du fichier téléchargé. */
+function destinationDuPied(mode: Mode): DestinationDuPied {
+  const repli = depotVise?.repli ?? null;
+  const local = depotVise !== null ? repli !== null : connexion.dernier?.state === 'local';
+  if (!local) return { libelle: connexion.dernier?.pastille || TEXTES.enTete.configuration };
+  const fichier = mode === 'tokens' ? CONFIGURATION_PAR_DEFAUT.tokens : componentContractFilename(nomDuComposant ?? '');
+  return { libelle: fichier, fichier: true, repli: repli === null ? null : depotVise?.ligne ?? null };
+}
+
+/** Ce que le pied montre : `null` sans sujet, ou sur la page de configuration. */
+function etatDuPied(): EtatDuPied | null {
+  if (enConfiguration) return null;
+  const mode = modeAffiche();
+  const carte = CARTES[mode];
+  if (mode === 'tokens' ? !resumeDesTokens : !nomDuComposant) return null;
+  const destination = destinationDuPied(mode);
+  const ceMode = active === carte;
+  const ici = { quoi: mode === 'tokens' ? resumeDesTokens! : componentContractFilename(nomDuComposant!), destination };
+  const { action, resultat } = suivi[mode];
+  if (occupee && ceMode && operationEnCours === 'publication') return { sorte: 'en-cours', ...ici };
+  if (resultat && !occupee) {
+    return { sorte: 'resultat', texte: resultat.texte, destination, ...(resultat.url ? { ouvrir: { url: resultat.url } } : {}) };
+  }
+  if (occupee || !carte.estAnalysee() || action === undefined) return { sorte: 'desactive', ...ici, raison: null };
+  if (action === null) return { sorte: 'desactive', ...ici, raison: 'rien-a-publier' };
+  return { sorte: 'pret', ...ici, libelle: action };
 }
 
 const barre = createBarre({
@@ -114,6 +180,7 @@ function rafraichirLaBarre() {
     actualiser: !occupee && CARTES[mode].estAnalysee(),
     configuration: enConfiguration,
   });
+  pied.mettreAJour(etatDuPied());
 }
 
 let active: CarteCommandeUi = composant;
@@ -143,6 +210,7 @@ function finDeLOperation({ operation }: Partial<Provenance>): boolean {
 
 function occuper(valeur: boolean) {
   occupee = valeur;
+  if (!valeur) operationEnCours = null;
   active.marquerOccupee(valeur);
   for (const carte of [composant, tokens]) carte.element.inert = valeur && carte !== active;
   app.setAttribute('aria-busy', String(valeur));
@@ -156,6 +224,8 @@ function demanderAnalyse(
   if (occupee) return;
   active = carte;
   carte.reinitialiser();
+  oublier(modeDeLaCarte(carte));
+  operationEnCours = 'analyse';
   occuper(true);
   carte.ecrireNote('loading', 'Traitement en cours…');
   operationLancee += 1;
@@ -174,6 +244,8 @@ function demanderCreation() {
   if (occupee) return;
   active = composant;
   composant.reinitialiser();
+  oublier('composant');
+  operationEnCours = 'creation';
   occuper(true);
   operationLancee += 1;
   versSandbox({ type: 'creer-regles', operation: operationLancee });
@@ -182,16 +254,18 @@ function demanderCreation() {
 function demanderPublication(carte: CarteCommandeUi) {
   if (occupee) return;
   active = carte;
+  oublier(modeDeLaCarte(carte));
+  operationEnCours = 'publication';
   occuper(true);
   operationLancee += 1;
   versSandbox({ type: 'publier', genre: carte === composant ? 'component' : 'tokens', operation: operationLancee });
 }
 
-travail.append(depotRepli, vueTokens, vueComposant);
+travail.append(vueTokens, vueComposant);
 
 /**
- * Le dernier état de connexion reçu. Aucun écran ne l'affiche depuis la disparition de la pastille : le pied de publication
- * en lira la destination (lot 3.4).
+ * Le dernier état de connexion reçu : le pied de publication en lit la destination, et la page de configuration reste
+ * ouverte sur le dépôt en échec.
  */
 const connexion: { dernier: Extract<PluginMessage, { type: 'connection' }> | null } = { dernier: null };
 
@@ -210,7 +284,7 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
   if (message.type === 'mode') {
     modeCourant = message.mode;
     if (!interfaceMontee) {
-      app.append(barre.element, travail, configPage, piedDePage.element, createResizeGrip(versSandbox));
+      app.append(barre.element, travail, configPage, pied.element, piedDePage.element, createResizeGrip(versSandbox));
       interfaceMontee = true;
     }
   }
@@ -222,6 +296,8 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
     if (destinationCourante !== null && destination !== destinationCourante) {
       composant.changerDeSujet();
       tokens.changerDeSujet();
+      oublier('tokens');
+      oublier('composant');
     }
     destinationCourante = destination;
     // Réactivée, la carte revient vide : le sandbox relit les collections. Au
@@ -231,13 +307,16 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
   }
 
   if (message.type === 'cible') {
-
+    nomDuComposant = message.cible?.nom ?? null;
     composant.afficher(message);
   }
 
   if (message.type === 'recherche-regles') composant.suivreLaRecherche(message.rang, message.total);
 
-  if (message.type === 'tokens') tokens.afficher(message);
+  if (message.type === 'tokens') {
+    resumeDesTokens = message.presents ? message.resume : null;
+    tokens.afficher(message);
+  }
 
   if (message.type === 'format-tokens') tokens.annoncerFormat(message.texte);
 
@@ -253,16 +332,15 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
     if (finDeLOperation(message)) occuper(false);
     if (resultatActuel(message)) {
       active.ecrireNote(message.etat, message.texte);
-      const publier = active.proposerPublication(message.action);
-      if (message.action) publier.focus();
-
+      suivi[modeDeLaCarte(active)] = { action: message.action, resultat: null, demande: null };
       active.marquerAnalysee();
+      rafraichirLaBarre();
+      if (message.action) pied.bouton()?.focus();
     }
   }
 
   if (message.type === 'depot') {
-    depotRepli.textContent = message.repli ? message.ligne ?? '' : '';
-    depotRepli.hidden = !depotRepli.textContent;
+    depotVise = message;
   }
   if (message.type === 'depot-enregistre') configurationPage.recevoirEnregistrement(message);
   if (message.type === 'depot-teste') configurationPage.recevoirTest(message);
@@ -281,6 +359,10 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
 
   if (message.type === 'status') {
     const actuel = resultatActuel(message);
+    if (actuel && message.state === 'success' && operationEnCours === 'publication') {
+      const mode = modeDeLaCarte(active);
+      suivi[mode].resultat = { texte: message.text, url: suivi[mode].demande };
+    }
     if (message.state === 'loading') {
       if (actuel) occuper(true);
     } else if (finDeLOperation(message)) {
@@ -308,6 +390,7 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
 
   if (message.type === 'demande' && resultatActuel(message)) {
     active.compteRendu.ajouterLien(message.libelle, message.url);
+    suivi[modeDeLaCarte(active)].demande = message.url;
   }
 
   rafraichirLaBarre();
