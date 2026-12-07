@@ -8,19 +8,23 @@ import { oublierLIndexDuDocument } from 'ucm-plugin-socle/src/composant/contract
 import { doubleDuDocument, type ResultatDAnalyse } from '../../../plugin-socle/tests/generateur/double';
 import type { DocumentGenere } from '../../../plugin-socle/tests/generateur/types';
 import { LECTEURS_DE_FIGMA, reinitialiserLAnalyse, traiterAvec, type Lecteurs } from '../../src/sandbox/analyse';
+import { avecLaDeclaration } from '../outils/declarationDuFichier';
 import { lecteurDHotesDuDocument } from '../outils/hotesDuDocument';
 
 /**
  * `garderLaSession` : la session et le choix d'hôte d'une analyse précédente restent. `hotes` : le port de la recherche d'hôtes lit le document décrit (le double de Figma n'a pas `getInstancesAsync`). `hote` : l'hôte que
- * le designer choisit. `messages` reçoit tous les messages du sandbox, provisoire compris.
+ * le designer choisit. `messages` reçoit tous les messages du sandbox, provisoire compris. `declaration` : le texte que le fichier range pour sa
+ * déclaration d'architecture (le double déclare `ucm`) ; `''` pour un fichier sans déclaration, `texteDeLArchitectureDuFichier(false)` pour un fichier libre.
  */
 export interface OptionsDAnalyse { readonly garderLaSession?: boolean; readonly hotes?: boolean; readonly lecteurDHotes?: Lecteurs['hotes']; readonly hote?: string; readonly messages?: any[];
   /** L'identifiant d'un nœud dont la lecture du relevé lève : le relevé de l'hôte d'une pièce, que l'analyse lit pour le fond de ses occurrences. */
-  readonly refuserLeReleveDe?: string }
+  readonly refuserLeReleveDe?: string;
+  readonly declaration?: string }
 
 /** L'analyse complète du document : le dernier message `analyse`, avec le relevé et le catalogue que les lecteurs ont lus. */
 export async function analyserDocument(doc: DocumentGenere, options: OptionsDAnalyse = {}): Promise<ResultatDAnalyse> {
-  const { figma, journal } = doubleDuDocument(doc);
+  const { figma: monde, journal } = doubleDuDocument(doc);
+  const figma = options.declaration === undefined ? monde : avecLaDeclaration(monde, options.declaration);
   const globale = globalThis as { figma?: unknown };
   const precedent = globale.figma;
   globale.figma = figma;
