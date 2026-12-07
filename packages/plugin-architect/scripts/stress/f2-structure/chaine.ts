@@ -1,7 +1,7 @@
 /**
  * La chaîne du stress test F2, du sandbox à l'écran : un catalogue fabriqué passe par `traiterAvec` de `sandbox/structure.ts` sur un
  * double d'`Acces`, ses messages `structure` entrent dans `monterStructure` (le vrai domaine de l'interface), et les constats et les
- * corrections se montent dans les conteneurs de l'onglet Constats, sur le faux DOM de `tests/domDeTest.ts`. Le harnais lit ensuite les cartes, les cases, le
+ * corrections se montent dans les conteneurs de l'onglet Constats, sur le faux DOM de `plugin-socle/tests/aides/domDeTest.ts`. Le harnais lit ensuite les cartes, les cases, le
  * pied et les boutons, applique des gestes (Appliquer, Ignorer, « Ne plus ignorer ») et lit les réponses du sandbox.
  *
  * Ce module ne contient aucun cas. Il fournit la chaîne (`lancerLaChaine`), l'écran (`Ecran`) et les contrôles des propriétés P9 à
@@ -26,7 +26,7 @@ import type { Contexte } from '../../../src/sandbox/contexte';
 import { traiterAvec, type Acces } from '../../../src/sandbox/structure';
 import { GROUPES, lireLesConstats, lireLesCorrections, lireLInformationDuTheme, type Noms } from '../../../src/ui/structure/lecture';
 import { TEXTES } from '../../../src/ui/textes';
-import { comme, ElementDeTest, poserLeDom } from '../../../tests/domDeTest';
+import { comme, ElementDeTest, poserLeDom } from '../../../../plugin-socle/tests/aides/domDeTest';
 import { verificationsDe } from '../verifications';
 import type { EcartDeVerification, VerificationComptee } from '../verifications';
 

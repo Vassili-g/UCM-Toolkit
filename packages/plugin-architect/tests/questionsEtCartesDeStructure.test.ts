@@ -8,7 +8,7 @@ import test from 'node:test';
 
 import type { Constat } from '../src/messages/commun';
 
-import { poserLeDom, comme } from './domDeTest';
+import { poserLeDom, comme } from '../../plugin-socle/tests/aides/domDeTest';
 
 poserLeDom();
 

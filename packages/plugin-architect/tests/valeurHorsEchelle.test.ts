@@ -11,7 +11,7 @@ import { lireLesCorrections, type Noms } from '../src/ui/structure/lecture';
 import { annulerLeDernierLotDeStructure } from '../src/ecriture/structure';
 import { lireLeJournalDeStructure } from '../src/ecriture/journal';
 import { MODE, variableDAlias as variable, catalogueDAlias, atelierDAlias, lireLaStructureDAlias, rendreLesAlias } from './aides/aliasDeComposant';
-import { poserLeDom, comme } from './domDeTest';
+import { poserLeDom, comme } from '../../plugin-socle/tests/aides/domDeTest';
 
 /** `Panneau/Size/height` vise la primitive de 640 px ; l'échelle de Sizing s'arrête à 20 px. */
 function catalogue(): CatalogueDeReference {

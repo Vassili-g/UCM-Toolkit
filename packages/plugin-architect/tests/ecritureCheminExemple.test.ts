@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { poserLeDom } from './domDeTest';
+import { poserLeDom } from '../../plugin-socle/tests/aides/domDeTest';
 
 poserLeDom();
 

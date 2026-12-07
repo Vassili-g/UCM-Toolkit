@@ -10,7 +10,7 @@ import test from 'node:test';
 import type { Constat } from '@ucm-kit/core/controles';
 import type { Mention } from '@ucm-kit/core/referentiel';
 
-import { poserLeDom, comme, type ElementDeTest, type NoeudDeTest } from './domDeTest';
+import { poserLeDom, comme, type ElementDeTest, type NoeudDeTest } from '../../plugin-socle/tests/aides/domDeTest';
 
 poserLeDom();
 

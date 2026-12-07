@@ -12,7 +12,7 @@ import { traiterAvec, oublierLaLectureGardee, type Acces } from '../src/sandbox/
 import type { Contexte } from '../src/sandbox/contexte';
 import type { PluginMessage } from '../src/messages';
 import { atelierDEcriture } from './figmaDeTest';
-import { poserLeDom, comme } from './domDeTest';
+import { poserLeDom, comme } from '../../plugin-socle/tests/aides/domDeTest';
 import { monterStructure } from '../src/ui/structure';
 import { monterLePanneauDesTokens } from '../src/ui/tokens/panneau';
 import { SANS_RENOMMAGES } from '../src/ui/tokens/cochage';

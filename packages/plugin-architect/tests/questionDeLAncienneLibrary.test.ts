@@ -15,7 +15,7 @@ import { monterLesQuestions } from '../src/ui/questions';
 import { traiterAvec as appliquerAvec } from '../src/sandbox/corrections';
 import { ecrireLeLot, type ApiDeLiaisons } from '../src/ecriture/liaisons';
 import { atelierDEcriture } from './figmaDeTest';
-import { poserLeDom, comme } from './domDeTest';
+import { poserLeDom, comme } from '../../plugin-socle/tests/aides/domDeTest';
 
 const ROUGE = { r: 1, g: 0, b: 0, a: 1 };
 const ancienne = { id: 'VariableID:old/1:1', cle: 'old', nom: 'Boite/Info/Colors/Text-color-Tag', collection: 'Components', distante: true, collectionCle: 'ancienne' };

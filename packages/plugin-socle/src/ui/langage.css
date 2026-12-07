@@ -57,6 +57,13 @@
   /* Une sélection bleue, adoucie : le fond d'une puce de filtre. */
   --fond-selection: color-mix(in srgb, var(--texte-marque) 18%, var(--fond));
   --police-chemin: "JetBrains Mono", Consolas, monospace;
+
+  /* Le fond d'un arbre, entre la page et les panneaux ; le filet qui sépare deux zones. */
+  --fond-arbre: #1c1c1c;
+  --filet: #373737;
+  /* Les noms de variable en chasse fixe, et le code de la nomenclature. */
+  --chasse-fixe: ui-monospace, SFMono-Regular, Consolas, monospace;
+  --police-code: "JetBrains Mono", Consolas, monospace;
 }
 /* roles:fin */
 

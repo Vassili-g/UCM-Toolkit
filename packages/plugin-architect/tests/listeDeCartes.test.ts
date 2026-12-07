@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { creerListeDeCartes } from '../src/ui/virtualisation';
-import { comme, type ElementDeTest, poserLeDom } from './domDeTest';
+import { comme, type ElementDeTest, poserLeDom } from '../../plugin-socle/tests/aides/domDeTest';
 
 interface EtatDeCarte {
   deplie: boolean;

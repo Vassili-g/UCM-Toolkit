@@ -13,7 +13,6 @@
   color-scheme: dark;
   --fond-page: var(--sombre-page);
   --fond: var(--sombre-fond);
-  --fond-arbre: var(--sombre-arbre);
   --fond-survol: var(--sombre-survol);
   --fond-bloc: var(--sombre-bloc);
   --fond-note: var(--sombre-note);
@@ -31,7 +30,6 @@
   --bordure-marque: var(--sombre-focus);
   --bordure-visee: var(--sombre-bordure-forte);
   --bordure-pastille: var(--sombre-pastille);
-  --filet: var(--sombre-filet);
   --filet-avertissement: var(--sombre-filet-avertissement);
   --rail: var(--sombre-rail);
   --noeud: var(--sombre-noeud);
@@ -60,7 +58,6 @@
   --titre-interligne: 28px;
   --petit: 11px;
   --hauteur-secondaire: 28px;
-  --chasse-fixe: ui-monospace, SFMono-Regular, Consolas, monospace;
 }
 
 /* La fenêtre ne défile pas : chaque zone défile seule. */

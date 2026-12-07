@@ -1,7 +1,7 @@
 /**
  * La chaîne du stress test F3 et F4, de l'analyse du sandbox à l'écran : un composant fabriqué passe par `traiterAvec` de
  * `sandbox/analyse.ts` sur des lecteurs doubles, ses messages entrent dans l'état de l'interface par `recevoirUneAnalyse`, et le vrai
- * panneau (`monterLePanneau`) se monte sur le faux DOM de `tests/domDeTest.ts`. Le harnais lit ensuite les cartes, les cases, le pied
+ * panneau (`monterLePanneau`) se monte sur le faux DOM de `plugin-socle/tests/aides/domDeTest.ts`. Le harnais lit ensuite les cartes, les cases, le pied
  * et les boutons, applique des gestes (cocher, ouvrir une section, appliquer) et lit les réponses du sandbox.
  *
  * Ce module ne contient aucun cas. Il fournit la chaîne (`lancerLaChaine`), l'écran (`Ecran`) et les contrôles des propriétés P11 à
@@ -30,7 +30,7 @@ import { etatInitial, type Etat } from '../../../src/ui/etat';
 import { carteDAFaire } from '../../../src/ui/ignores/modele';
 import { elementsDuPanneau, type PanneauParElements } from '../../../src/ui/panneau/elements';
 import { TEXTES } from '../../../src/ui/textes';
-import { comme, ElementDeTest, poserLeDom } from '../../../tests/domDeTest';
+import { comme, ElementDeTest, poserLeDom } from '../../../../plugin-socle/tests/aides/domDeTest';
 import { verificationsDe } from '../verifications';
 import type { EcartDeVerification, VerificationComptee } from '../verifications';
 import { CODES_DE_LA_PORTEE } from '../../../../kit/tests/stress/f3-composant/composantDeBase';

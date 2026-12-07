@@ -4,7 +4,7 @@ import test, { beforeEach, afterEach } from 'node:test';
 
 import type { Constat, ReleveDeComposant } from '@ucm-kit/core/controles';
 
-import { poserLeDom, comme, type ElementDeTest } from './domDeTest';
+import { poserLeDom, comme, type ElementDeTest } from '../../plugin-socle/tests/aides/domDeTest';
 import { atelierDEcriture } from './figmaDeTest';
 
 poserLeDom();

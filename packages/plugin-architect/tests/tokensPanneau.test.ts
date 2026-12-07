@@ -9,7 +9,7 @@ import test from 'node:test';
 import type { PluginMessage } from '../src/messages';
 import type { Releve } from '../src/modele';
 
-import { poserLeDom, comme, type ElementDeTest } from './domDeTest';
+import { poserLeDom, comme, type ElementDeTest } from '../../plugin-socle/tests/aides/domDeTest';
 
 poserLeDom();
 

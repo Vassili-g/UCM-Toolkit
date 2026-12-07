@@ -6,7 +6,7 @@ import type { CatalogueDeReference, Constat, ReleveDeComposant } from '@ucm-kit/
 import type { ResultatInterne } from 'ucm-plugin-socle/src/composant/analyse/resultat';
 import type { ResultatSansPublication } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
 
-import { poserLeDom, comme, type ElementDeTest } from './domDeTest';
+import { poserLeDom, comme, type ElementDeTest } from '../../plugin-socle/tests/aides/domDeTest';
 import { atelierDEcriture } from './figmaDeTest';
 
 poserLeDom();

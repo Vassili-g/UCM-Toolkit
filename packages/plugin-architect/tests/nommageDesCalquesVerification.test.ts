@@ -18,7 +18,7 @@ import { reinitialiserLAnalyse, traiterAvec as traiterLAnalyse, type Lecteurs, t
 import type { Contexte } from '../src/sandbox/contexte';
 import { traiterAvec as traiterLaPreparation, type Acces } from '../src/sandbox/preparation';
 import { traiter as traiterLesQuestions } from '../src/sandbox/questions';
-import { poserLeDom } from './domDeTest';
+import { poserLeDom } from '../../plugin-socle/tests/aides/domDeTest';
 import { atelierDEcriture } from './figmaDeTest';
 
 poserLeDom();
