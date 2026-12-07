@@ -11,12 +11,23 @@ import { createRequire } from 'node:module';
 import { MOTS_DE_FORGE } from './motsDeForge';
 
 type Etape = {
-  message?: { type: string; titre?: string; impact?: string; action?: string };
+  message?: { type: string; titre?: string; impact?: string; action?: string; composantId?: string; operation?: number };
   clic?: string;
   /** Une valeur tapée dans un champ, comme le designer la taperait. */
   saisie?: { dans: string; valeur: string };
   erreurUi?: string;
 };
+
+test('la galerie lance le composant par un message du sandbox', () => {
+  for (const etat of ETATS) {
+    assert.equal(etat.atteinte?.some((etape) => etape.clic === '.carte-composant .btn-primary') ?? false, false, etat.id);
+    for (const etape of etat.atteinte ?? []) {
+      if (etape.message?.composantId === undefined) continue;
+      assert.equal(etape.message.type, 'status', etat.id);
+      assert.ok((etape.message.operation ?? 0) > 0, etat.id);
+    }
+  }
+});
 type Etat = {
   id: string;
   titre: string;

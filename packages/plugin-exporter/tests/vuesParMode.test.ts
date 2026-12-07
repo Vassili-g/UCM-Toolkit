@@ -116,6 +116,14 @@ test('sans gestion des tokens, la bascule est absente et la vue Tokens reste mas
   assert.equal(comme(t.barre().querySelector('.bascule')).hidden, false);
 });
 
+test('la carte Composant ne rend aucun bouton Analyser le composant', () => {
+  const t = monter('composant');
+  t.recevoir(t.reglages(true));
+  t.recevoir(cibleComposant);
+  assert.equal(t.vue('composant').querySelector('.carte-composant .btn-primary'), null);
+  assert.equal(textes(t.vue('composant').querySelectorAll('button')).includes('Analyser le composant'), false);
+});
+
 test('Actualiser est absent avant toute analyse et pendant une analyse, présent après', () => {
   const t = monter('composant');
   t.recevoir(t.reglages(true));
@@ -124,14 +132,15 @@ test('Actualiser est absent avant toute analyse et pendant une analyse, présent
   assert.equal(actualiser().hidden, true, 'avant toute analyse');
   t.recevoir(cibleComposant);
   assert.equal(actualiser().hidden, true, 'composant sélectionné, jamais analysé');
-  comme(t.vue('composant').querySelector('.carte-composant .btn-primary')).clic();
-  assert.equal(t.envois.at(-1)?.type, 'analyser-composant');
+  t.recevoir({ type: 'status', state: 'loading', text: 'Analyse du composant…', composantId: '1:1', operation: 1 });
+  assert.equal(t.envois.some((message) => message.type === 'analyser-composant'), false);
   assert.equal(actualiser().hidden, true, 'pendant l’analyse');
   t.recevoir({ ...verdict, operation: 1 });
   assert.equal(actualiser().hidden, false, 'après l’analyse');
   const avant = t.envois.length;
   actualiser().clic();
   assert.equal(t.envois[avant]?.type, 'analyser-composant');
+  assert.equal(t.envois[avant]?.composantId, '1:1');
   assert.equal(actualiser().hidden, true, 'pendant la nouvelle analyse');
 });
 
@@ -210,7 +219,7 @@ test('un verdict sans rien à publier grise le bouton du pied et le dit', () => 
   const t = monter('composant');
   t.recevoir(t.reglages(true));
   t.recevoir(cibleComposant);
-  comme(t.vue('composant').querySelector('.carte-composant .btn-primary')).clic();
+  t.recevoir({ type: 'status', state: 'loading', text: 'Analyse du composant…', composantId: '1:1', operation: 1 });
   t.recevoir({ ...verdict, operation: 1 });
   assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, TEXTES.publication.raisons.rienAPublier);
   assert.equal(boutonsDuPied(t)[0].disabled, true);

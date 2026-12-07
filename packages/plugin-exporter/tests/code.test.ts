@@ -16,7 +16,8 @@ import * as sources from 'ucm-plugin-socle/src/composant/template/sources';
 import * as modele from 'ucm-plugin-socle/src/composant/template/modele';
 import * as imbriques from 'ucm-plugin-socle/src/composant/contract/imbriques';
 import * as mesure from 'ucm-plugin-socle/src/composant/contract/mesure';
-import { IndexModifie } from 'ucm-plugin-socle/src/composant/contract/composedComponents';
+import { componentOwner, IndexModifie } from 'ucm-plugin-socle/src/composant/contract/composedComponents';
+import * as refusDePublication from 'ucm-plugin-socle/src/composant/contract/refusDePublication';
 import * as termes from '../src/forges/termes';
 import type { ReleveDeSource } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import type { ModeleDeRegles } from 'ucm-plugin-socle/src/composant/template/modele';
@@ -65,6 +66,8 @@ function ouvrir(selection = [selectionDe('a')]) {
   const traces: string[] = [];
   const evenements = new Map<string, () => void>();
   const temporisations = new Map<number, () => void>();
+  const delais = new Map<number, number>();
+  let prochainTimer = 0;
   const stockage = new Map<string, unknown>();
   const appels = { analyses: 0, ecritures: 0, pagesOubliees: [] as unknown[], publications: 0, forges: 0, lectures: 0, connexions: 0, collections: 0, avecTokens: [] as boolean[], jetons: [] as string[], relevesDeProps: [] as string[][], modeles: [] as ModeleDeRegles[], cibles: [] as CibleVue[], cadrages: [] as unknown[][] };
   /** Le résultat interne de l'analyse : les composants internes que la création doit poser. */
@@ -125,8 +128,10 @@ function ouvrir(selection = [selectionDe('a')]) {
     },
     'ucm-plugin-socle/src/composant/contract/composedComponents': {
       IndexModifie,
+      componentOwner,
       oublierLaPage: (page: unknown) => { appels.pagesOubliees.push(page); },
     },
+    'ucm-plugin-socle/src/composant/contract/refusDePublication': refusDePublication,
     // Le vrai texte des points : la création le reprend du moteur.
     'ucm-plugin-socle/src/composant/contract/imbriques': imbriques,
     // Le vrai relevé lit les définitions Figma ; ici la clé publique vaut le
@@ -186,15 +191,27 @@ function ouvrir(selection = [selectionDe('a')]) {
       assert.ok(nom in modules, nom);
       return modules[nom];
     },
-    setTimeout: (rappel: () => void) => { const id = temporisations.size + 1; temporisations.set(id, rappel); return id; },
+    setTimeout: (rappel: () => void, delai: number) => { const id = ++prochainTimer; temporisations.set(id, rappel); delais.set(id, delai); return id; },
     clearTimeout: (id: number) => temporisations.delete(id),
   });
   return {
     messages, traces, appels, interne, exporte, publication, lecture, connexionDe, temporisations, resumeDesTokens, releve, regles, resolution, creation, runtime, stockage,
     envoyer: (message: UiRequest) => runtime.ui.onmessage(message),
+    selectionnerNoeuds(selection: ReturnType<typeof selectionDe>[]) {
+      runtime.currentPage.selection = selection;
+      evenements.get('selectionchange')!();
+    },
     selectionner(id: string, parent?: { type: string }) {
       runtime.currentPage.selection = [selectionDe(id, parent)];
       evenements.get('selectionchange')!();
+    },
+    async attendreLaSelection() {
+      for (const [id, rappel] of temporisations) {
+        if (delais.get(id) !== 200) continue;
+        temporisations.delete(id);
+        rappel();
+      }
+      await tourner();
     },
     connecter() {
       stockage.set('depots', [{ repoUrl: 'https://github.com/o/r', baseBranch: 'main', jeton: 'secret-test' }]);
@@ -260,7 +277,7 @@ test('la bascule reste possible pendant une publication et la laisse finir', asy
   await tourner();
   assert.equal(h.appels.publications, 1);
   await h.envoyer({ type: 'mode', mode: 'composant' });
-  const bascule = h.messages.at(-1);
+  const bascule = h.messages.filter((m) => m.type === 'mode').at(-1);
   assert.ok(bascule?.type === 'mode');
   assert.equal(bascule.mode, 'composant');
   attente.resoudre({ status: 'created', path: 'tokens.json', pullRequestUrl: 'https://github.com/o/r/pull/1' });
@@ -563,12 +580,133 @@ test('deux publications simultanées ne créent qu’une pull request', async ()
   assert.equal(h.appels.publications, 1);
 });
 
-test('une notification de sélection inchangée conserve le résultat', async () => {
+test('le même sujet et tous ses variants conservent le résultat', async () => {
   const h = ouvrir();
-  await h.envoyer({ type: 'analyser-composant', operation: 1 });
-  h.selectionner('a');
+  const jeu = { ...selectionDe('jeu'), type: 'COMPONENT_SET', name: 'BaliseAction' };
+  h.selectionnerNoeuds([jeu]);
+  assert.equal(h.appels.analyses, 0);
+  await h.attendreLaSelection();
+  assert.equal(h.appels.analyses, 1);
+  h.selectionnerNoeuds([jeu]);
+  await h.attendreLaSelection();
+  h.selectionnerNoeuds([selectionDe('v1', jeu), selectionDe('v2', jeu)]);
+  await h.attendreLaSelection();
+  assert.equal(h.appels.analyses, 1);
   await h.envoyer({ type: 'publier', genre: 'component', operation: 2 });
   assert.ok(h.messages.some(({ type }) => type === 'download'));
+});
+
+test('un composant puis un calque, une sélection vide ou une page gardent le sujet affiché', async () => {
+  const h = ouvrir();
+  h.selectionner('a');
+  await h.attendreLaSelection();
+  assert.equal(h.appels.analyses, 1);
+  for (const selection of [[{ ...selectionDe('calque'), type: 'FRAME' }], [], [{ ...selectionDe('page'), type: 'PAGE' }]]) {
+    h.selectionnerNoeuds(selection);
+    await h.attendreLaSelection();
+  }
+  assert.equal(h.appels.analyses, 1);
+  assert.equal(h.messages.filter((m) => m.type === 'cible').at(-1)?.selectionId, 'a');
+  await h.envoyer({ type: 'publier', genre: 'component', operation: 2 });
+  assert.ok(h.messages.some(({ type }) => type === 'download'));
+});
+
+test('un autre component set remplace une analyse en cours après le délai', async () => {
+  const h = ouvrir();
+  const attente = differe<ReturnType<typeof resultat>>();
+  const sujets: string[] = [];
+  h.exporte.traiter = async (_annoncer, options) => {
+    sujets.push(options!.composant!.id);
+    return sujets.length === 1 ? attente.promesse : resultat('pastille.contract.json');
+  };
+  h.selectionner('a');
+  await h.attendreLaSelection();
+  const jeu = { ...selectionDe('jeu'), type: 'COMPONENT_SET', name: 'Pastille' };
+  h.selectionnerNoeuds([jeu]);
+  await h.attendreLaSelection();
+  assert.equal(h.appels.analyses, 1);
+  attente.resoudre(resultat('balise-action.contract.json'));
+  await tourner();
+  assert.deepEqual(sujets, ['a', 'jeu']);
+  assert.equal(h.messages.filter((m) => m.type === 'verdict').length, 1);
+});
+
+test('Actualiser et Publier utilisent l’identifiant affiché après un clic sur un calque', async () => {
+  const h = ouvrir();
+  const page = h.runtime.currentPage;
+  h.exporte.traiter = async (_annoncer, options) => {
+    assert.equal(options!.page, page);
+    return resultat(`${options!.composant!.id}.contract.json`);
+  };
+  await h.envoyer({ type: 'analyser-composant', operation: 1 });
+  h.selectionnerNoeuds([{ ...selectionDe('calque'), type: 'FRAME' }]);
+  await h.attendreLaSelection();
+  h.runtime.currentPage = { selection: [] };
+  await h.envoyer({ type: 'analyser-composant', operation: 2, composantId: 'a' } as UiRequest);
+  await h.envoyer({ type: 'publier', genre: 'component', operation: 3, composantId: 'a' } as UiRequest);
+  const fichier = h.messages.find((m) => m.type === 'download');
+  assert.equal(fichier?.filename, 'a.contract.json');
+});
+
+test('Publier refuse un identifiant différent du sujet analysé', async () => {
+  const h = ouvrir();
+  await h.envoyer({ type: 'analyser-composant', operation: 1 });
+  await h.envoyer({ type: 'publier', genre: 'component', operation: 2, composantId: 'pastille' });
+  assert.equal(h.messages.some((m) => m.type === 'download'), false);
+  assert.match(statuts(h).at(-1) ?? '', /Aucune analyse disponible/);
+});
+
+test('la dernière sélection pendant la publication attend sa fin', async () => {
+  const h = ouvrir();
+  h.connecter();
+  await h.envoyer({ type: 'analyser-composant', operation: 1 });
+  const attente = differe<Awaited<ReturnType<typeof h.publication.traiter>>>();
+  h.publication.traiter = () => attente.promesse;
+  const publication = h.envoyer({ type: 'publier', genre: 'component', operation: 2 });
+  await tourner();
+  h.selectionner('b');
+  await h.attendreLaSelection();
+  h.selectionner('c');
+  await h.attendreLaSelection();
+  assert.equal(h.appels.analyses, 1);
+  attente.resoudre({ status: 'created', path: 'balise-action.contract.json', pullRequestUrl: 'https://github.com/o/r/pull/1' });
+  await publication;
+  await tourner();
+  assert.equal(h.appels.publications, 1);
+  assert.equal(h.appels.analyses, 2);
+  assert.equal(h.messages.filter((m) => m.type === 'cible').at(-1)?.selectionId, 'c');
+});
+
+test('Tokens ignore la sélection et Composant analyse seulement un nouveau sujet', async () => {
+  const h = ouvrir();
+  await h.envoyer({ type: 'analyser-composant', operation: 1 });
+  await h.envoyer({ type: 'mode', mode: 'tokens' });
+  h.selectionner('b');
+  await h.attendreLaSelection();
+  assert.equal(h.appels.analyses, 1);
+  await h.envoyer({ type: 'mode', mode: 'composant' });
+  await h.attendreLaSelection();
+  assert.equal(h.appels.analyses, 2);
+  await h.envoyer({ type: 'mode', mode: 'tokens' });
+  await h.envoyer({ type: 'mode', mode: 'composant' });
+  await h.attendreLaSelection();
+  assert.equal(h.appels.analyses, 2);
+});
+
+test('un variant analyse son component set et partage son analyse avec l’offre creer-internes', async () => {
+  const h = ouvrir();
+  const jeu = { ...selectionDe('jeu'), type: 'COMPONENT_SET', name: 'BaliseAction' };
+  const piece = pieceInterne('Pastille', 'Taille', ['S', 'L']);
+  h.releve.actuel.conteneurDuComposant = true;
+  h.interne.actuel.pourLaPublication.pieces.set(piece.composant.id, piece.analyse);
+  let sujet: unknown;
+  h.exporte.traiter = async (_annoncer, options) => { sujet = options!.composant; return resultat('balise-action.contract.json'); };
+  h.selectionnerNoeuds([selectionDe('v1', jeu)]);
+  await h.attendreLaSelection();
+  assert.equal(sujet, jeu);
+  assert.equal(h.appels.analyses, 1);
+  assert.equal(h.messages.filter((m) => m.type === 'cible').at(-1)?.offre, 'creer-internes');
+  assert.ok(h.messages.some((m) => m.type === 'verdict'));
 });
 
 test('une panne du moteur termine l’analyse et permet de recommencer', async () => {
@@ -1406,14 +1544,15 @@ test('le relevé de la page décide de l’offre que la carte du composant reço
     maitreLocal: null, instanceSource: { id: 'i' } as never,
   };
   await h.envoyer({ type: 'ui-ready' });
-  await tourner();
+  await h.attendreLaSelection();
 
   const cibles = h.messages.filter((message) => message.type === 'cible');
   assert.equal(cibles.at(-1)?.offre, 'creer');
 });
 
-test('un variant seul ne reçoit aucune offre, quoi que la page porte', async () => {
+test('un variant reçoit l’offre de son component set', async () => {
   const h = ouvrir();
+  const jeu = { ...selectionDe('jeu'), type: 'COMPONENT_SET', name: 'BaliseAction' };
   h.releve.actuel = {
     conteneurDuComposant: false, conteneurVierge: null,
     maitreLocal: null, instanceSource: { id: 'i' } as never,
@@ -1423,14 +1562,15 @@ test('un variant seul ne reçoit aucune offre, quoi que la page porte', async ()
       id: 'a', type: 'COMPONENT', name: 'Exemple',
       componentPropertyDefinitions: { severity: {} },
       findAll: () => [],
-      parent: { type: 'COMPONENT_SET' },
+      parent: jeu,
     },
   ];
   await h.envoyer({ type: 'ui-ready' });
-  await tourner();
+  await h.attendreLaSelection();
 
   const cibles = h.messages.filter((message) => message.type === 'cible');
-  for (const cible of cibles) assert.equal(cible.offre ?? null, null);
+  assert.equal(cibles.at(-1)?.selectionId, 'jeu');
+  assert.equal(cibles.at(-1)?.offre, 'creer');
 });
 
 /** Le dernier avertissement posé sous le nom du composant. */
@@ -1446,7 +1586,7 @@ test('des règles posées qui attendent leur texte ne se disent pas « aucune r�
   h.regles.exploitables = false;
   h.regles.aRediger = 22;
   await h.envoyer({ type: 'ui-ready' });
-  await tourner();
+  await h.attendreLaSelection();
 
   assert.equal(
     dernierAvertissement(h),
@@ -1460,7 +1600,7 @@ test('une seule règle à rédiger se dit au singulier', async () => {
   h.regles.exploitables = false;
   h.regles.aRediger = 1;
   await h.envoyer({ type: 'ui-ready' });
-  await tourner();
+  await h.attendreLaSelection();
 
   assert.equal(
     dernierAvertissement(h),
@@ -1473,7 +1613,7 @@ test('un composant sans règle à rédiger garde le constat de l’absence', asy
   const h = ouvrir();
   h.regles.exploitables = false;
   await h.envoyer({ type: 'ui-ready' });
-  await tourner();
+  await h.attendreLaSelection();
 
   // L'avertissement nomme le composant : la carte peut porter plusieurs
   // messages, et celui-ci dit lequel attend ses règles.
@@ -1741,6 +1881,7 @@ test('un hôte documenté offre seulement les règles des composants internes ma
   const coque = pieceInterne('.Coque', 'Size', ['S', 'L']);
   h.interne.actuel.pourLaPublication.pieces.set(coque.composant.id, coque.analyse);
   await h.envoyer({ type: 'ui-ready' });
+  await h.attendreLaSelection();
   assert.equal(h.messages.filter((m) => m.type === 'cible').at(-1)?.offre, 'creer-internes');
   await h.envoyer({ type: 'creer-regles', operation: 1 });
   assert.deepEqual(h.appels.cibles.map((cible) => cible.composant.name), ['.Coque']);
@@ -1757,6 +1898,7 @@ test('sans règles de l’hôte, les composants internes gardent le bouton de cr
   const coque = pieceInterne('.Coque', 'Size', ['S', 'L']);
   h.interne.actuel.pourLaPublication.pieces.set(coque.composant.id, coque.analyse);
   await h.envoyer({ type: 'ui-ready' });
+  await h.attendreLaSelection();
   assert.equal(h.messages.filter((m) => m.type === 'cible').at(-1)?.offre, 'creer');
 });
 

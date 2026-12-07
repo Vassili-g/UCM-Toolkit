@@ -69,9 +69,14 @@ L'hôte qui pose une pièce a, par variant, un seul arbre, arrêté à la pièce
 Le moteur juge les couleurs d'une pièce par emplacement avant de décider leurs clés : une couleur d'aperçu ne se publie nulle part
 ([FORMAT.md, 2. Tokens de variantes](../../docs/format/FORMAT.md#2-tokens-de-variantes)).
 
-Un changement des identifiants sélectionnés invalide le contrat conservé et
-annule son analyse en cours, même si le nouveau composant porte le même nom.
-La seconde notification d'une sélection inchangée conserve le résultat.
+En mode Composant, sélectionner un autre composant lance son analyse après
+200 ms. L’analyse remplace le contrat conservé. Un variant désigne son component set.
+Une sélection vide, un calque, une page, le même composant ou plusieurs de ses
+variants conservent le sujet affiché. Pendant une publication, la dernière
+sélection de composant attend sa fin. Le mode Tokens ignore la sélection.
+Passer en Composant analyse la sélection courante si son sujet diffère du sujet
+affiché. Actualiser et Publier transmettent l’identifiant du sujet affiché.
+L’offre de création des règles internes lit le résultat de cette même analyse.
 Une panne de configuration laisse téléchargeable le fichier déjà produit.
 
 L'analyse d'un composant compare chaque référence du contrat au `tokens.json`

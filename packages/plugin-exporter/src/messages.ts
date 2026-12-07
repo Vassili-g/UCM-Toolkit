@@ -65,8 +65,9 @@ export type UiRequest =
    */
   | { type: 'ui-ready' }
   | { type: 'mode'; mode: Mode }
-  | { type: 'analyser-composant' | 'analyser-tokens'; operation: number }
-  | { type: 'publier'; genre: 'component' | 'tokens'; operation: number }
+  | { type: 'analyser-composant'; operation: number; composantId?: string }
+  | { type: 'analyser-tokens'; operation: number }
+  | { type: 'publier'; genre: 'component' | 'tokens'; operation: number; composantId?: string }
   /**
    * Enregistre un dépôt nouveau (`id` nul), ou la branche et le jeton de
    * l'entrée `id`. `requete` et `carte` reviennent dans `depot-enregistre` :
@@ -182,7 +183,7 @@ export type PluginMessage =
    * L'état de l'action en cours, annoncé et repris dans le compte rendu. Sans
    * provenance, il vient du routeur, hors de toute opération.
    */
-  | ({ type: 'status'; state: 'loading' | 'success' | 'error'; text: string } & Partial<Provenance>)
+  | ({ type: 'status'; state: 'loading' | 'success' | 'error'; text: string; composantId?: string } & Partial<Provenance>)
   /** Le téléchargement part toujours ; sa ligne de compte rendu suit la provenance. */
   | ({ type: 'download'; filename: string; content: string } & Partial<Provenance>)
   /** Le lien de la demande ouverte ou déjà en vol, et son libellé dans les mots de la forge. */

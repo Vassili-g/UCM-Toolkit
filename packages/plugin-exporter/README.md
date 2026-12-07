@@ -49,7 +49,7 @@ tirets et les soulignés sont ignorés, et vous pouvez renommer l'instance comme
 voulez. Deux composants de la page dont les noms se confondent ainsi ne lisent
 aucun conteneur : l'export le signale, et vous renommez l'un des deux.
 
-Le bouton « Créer les règles d'usage », sous « Analyser le composant », fait ce
+Le bouton « Créer les règles d'usage », dans la vue du composant analysé, fait ce
 geste à votre place. Il part du maître de `.componentRules` qu'il retrouve
 depuis la page active, pose une règle par propriété du composant et écrit son
 nom dans `component-name`. Une instance vierge que vous avez collée est remplie
@@ -167,7 +167,7 @@ durée de chaque étape, et « Copier la trace » copie l'objet JSON complet. La
 même trace part dans la console du plugin
 (`Plugins > Development > Open console`), sur une ligne `[ucm:mesure]` :
 
-- `totalMs` : la durée de l'analyse, du clic au verdict, lecture du dépôt
+- `totalMs` : la durée de l'analyse, de la sélection au verdict, lecture du dépôt
   comprise ;
 - `etapes` : la durée de chaque étape, dans l'ordre : `regles`, `variants`,
   `index`, `composition`, `variables`, `structure`,

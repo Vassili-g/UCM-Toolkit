@@ -38,14 +38,14 @@ function memeCible(avant: Cible | null, apres: Cible | null): boolean {
   return avant.nom === apres.nom && avant.genre === apres.genre && JSON.stringify(avant.mention) === JSON.stringify(apres.mention);
 }
 
-/** Réinitialise tout résultat dès que l'identité de la sélection change. */
+/** Réinitialise le résultat quand le sujet affiché change. */
 export function createCarteComposant({
   onAnalyser,
   onCreer,
 }: OptionsCarteComposant): CarteComposantUi {
   const carte = createCarteCommande({
     surtitre: 'Composant',
-    libelleAnalyse: 'Analyser le composant',
+    libelleAnalyse: '',
     varianteAnalyse: 'primary',
     onAnalyser,
   });
@@ -96,6 +96,7 @@ export function createCarteComposant({
   sansSource.append(lienDuKit());
 
   carte.analyser.after(creer, recherche, sansSource);
+  carte.analyser.remove();
 
   const nom = document.createElement('div');
   nom.className = 'cible-nom';
@@ -163,7 +164,6 @@ export function createCarteComposant({
       }
       avertissement.textContent = texte ?? '';
       avertissement.hidden = !texte;
-      carte.analyser.hidden = !cible;
       offre = cible ? message.offre ?? null : null;
 
       if (change) analysee = false;

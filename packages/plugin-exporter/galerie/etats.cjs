@@ -239,7 +239,7 @@ const TOKENS_ABSENTS = tokensDuFichier({ collections: 0, variables: 0, modes: 0 
 function cible(selection, avertissement = null, offre = null) {
   const etat = etatDeCible(selection);
   return {
-    message: { type: 'cible', ...etat, detail: detailDeCible(etat.cible), offre, avertissement },
+    message: { type: 'cible', selectionId: etat.cible?.nom, ...etat, detail: detailDeCible(etat.cible), offre, avertissement },
   };
 }
 
@@ -512,8 +512,7 @@ const ETATS_DES_MENTIONS = [
 const PIED_ANALYSE = [
   ...ouverture('connecte'),
   SELECTION_PRETE,
-  { clic: '.carte-composant .btn-primary' },
-  { message: { type: 'status', state: 'loading', text: 'Analyse du composant…' } },
+  { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
 ];
 const PIED_A_PUBLIER = verdict({ code: 'a-publier', genre: 'component', chemin: CHEMIN, source: SOURCE_CONFIG, avertissements: 0 });
 
@@ -583,7 +582,7 @@ const ETATS = [
     titre: 'Composant prêt',
     quand: 'Un component ou component set sélectionné, règles lisibles.',
     regarder:
-      "La carte du composant au repos : surtitre, sujet, geste. Elle ne porte aucun résultat tant que rien n'a tourné, le geste de publication n'existe nulle part, et Actualiser est absent de la barre.",
+      "Le nom du composant est affiché avant le départ de l’analyse. Actualiser est absent de la barre.",
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
@@ -596,7 +595,7 @@ const ETATS = [
     quand:
       'Un component set sans conteneur de règles, sur une page qui porte une instance de « .componentRules » ou son maître.',
     regarder:
-      'Le second geste sous « Analyser le composant » : variante secondaire, et il ne repousse pas le nom hors de vue. Le nom du composant est le plus long qu’une bibliothèque produise.',
+      'Le bouton de création garde sa variante secondaire sous le nom du composant. Le nom du composant est le plus long qu’une bibliothèque produise.',
     existe: true,
     atteinte: [...ouverture('connecte'), aCreer('creer')],
   },
@@ -647,7 +646,7 @@ const ETATS = [
     titre: 'Création des règles en cours',
     quand: 'Après le clic sur « Créer les règles d’usage », pendant la pose des sections.',
     regarder:
-      'Les deux gestes sont inactifs et aucun bouton d’annulation n’apparaît : le retour arrière de la création est Ctrl+Z, pas un geste du plugin.',
+      'Le bouton de création est inactif. Le retour arrière de la création est Ctrl+Z.',
     existe: true,
     atteinte: [
       ...lancerLaCreation(),
@@ -659,7 +658,7 @@ const ETATS = [
     titre: 'Les règles sont posées',
     quand: 'Vingt-deux règles créées à droite du composant, toutes marquées « [À compléter] ».',
     regarder:
-      'La note du succès survit au relevé de sélection qui suit, et le bouton de création a disparu : le composant a désormais son conteneur. L’avertissement compte les règles qui attendent leur texte, au lieu de dire qu’aucune règle ne documente le composant. « Analyser le composant » est redevenu disponible.',
+      'La note du succès survit au relevé de sélection qui suit. Le bouton de création disparaît quand le composant a son conteneur. L’avertissement compte les règles qui attendent leur texte. Actualiser relance l’analyse.',
     existe: true,
     atteinte: [
       ...lancerLaCreation(),
@@ -744,15 +743,14 @@ const ETATS = [
     id: 'analyse-en-cours',
     titre: 'Analyse en cours',
     quand:
-      "Après le clic sur « Exporter le composant ». La carte se vide de son résultat précédent, la note dit « Traitement en cours… », puis le sandbox écrit « Analyse du composant… ».",
+      "La sélection du composant lance son analyse après 200 ms. Le sandbox écrit « Analyse du composant… ».",
     regarder:
-      "Ce que l'écran perd au clic : le nom du composant et l'état de la sélection. Rien ne dit sur quoi porte l'attente.",
+      "Le nom du composant reste affiché pendant l’analyse. Actualiser est absent de la barre.",
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
       SELECTION_PRETE,
-      { clic: '.carte-composant .btn-primary' },
-      { message: { type: 'status', state: 'loading', text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
     ],
   },
   {
@@ -766,8 +764,7 @@ const ETATS = [
     atteinte: [
       ...ouverture('connecte'),
       SELECTION_PRETE,
-      { clic: '.carte-composant .btn-primary' },
-      { message: { type: 'status', state: 'loading', text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
       { message: { type: 'phase', texte: 'Lecture des composants imbriqués…' } },
       { message: { type: 'avancement', fraction: 0.2 } },
     ],
@@ -783,8 +780,7 @@ const ETATS = [
     atteinte: [
       ...ouverture('connecte'),
       SELECTION_PRETE,
-      { clic: '.carte-composant .btn-primary' },
-      { message: { type: 'status', state: 'loading', text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
       { message: { type: 'phase', texte: 'Écriture du contrat…' } },
       { message: { type: 'avancement', fraction: 0.62, fait: 12, total: 40 } },
     ],
@@ -800,8 +796,7 @@ const ETATS = [
     atteinte: [
       ...ouverture('connecte'),
       SELECTION_PRETE,
-      { clic: '.carte-composant .btn-primary' },
-      { message: { type: 'status', state: 'loading', text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
       { message: { type: 'phase', texte: 'Lecture de chaque variant…' } },
       { message: { type: 'avancement', fraction: 0.48, fait: 64, total: 140, resteMs: 11200 } },
     ],
@@ -856,8 +851,7 @@ const ETATS = [
     atteinte: [
       ...ouverture('connecte'),
       SELECTION_PRETE,
-      { clic: '.carte-composant .btn-primary' },
-      { message: { type: 'status', state: 'loading', text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
       verdict({ code: 'a-publier', genre: 'component', chemin: CHEMIN, source: SOURCE_CONFIG, avertissements: 0 }),
     ],
   },
@@ -872,8 +866,7 @@ const ETATS = [
     atteinte: [
       ...ouverture('connecte'),
       SELECTION_PRETE,
-      { clic: '.carte-composant .btn-primary' },
-      { message: { type: 'status', state: 'loading', text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
       diagnostic(AVERTISSEMENT_COMPOSE),
       verdict({ code: 'a-publier', genre: 'component', chemin: CHEMIN, source: SOURCE_CONFIG, avertissements: 1 }),
     ],
@@ -889,8 +882,7 @@ const ETATS = [
     atteinte: [
       ...ouverture('connecte'),
       SELECTION_PRETE,
-      { clic: '.carte-composant .btn-primary' },
-      { message: { type: 'status', state: 'loading', text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
       diagnostic(AVERTISSEMENT_STROKE, ['12:360']),
       diagnostic({
         ...AVERTISSEMENT_STROKE,
@@ -917,8 +909,7 @@ const ETATS = [
     atteinte: [
       ...ouverture('connecte'),
       SELECTION_PRETE,
-      { clic: '.carte-composant .btn-primary' },
-      { message: { type: 'status', state: 'loading', text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
       diagnostic(AVERTISSEMENT_STROKE, ['12:345']),
       diagnostic(AVERTISSEMENT_SANS_TEXT_STYLE, ['12:346', '12:347', '12:348']),
       diagnostic(AVERTISSEMENT_TEXT_STYLE),
@@ -936,8 +927,7 @@ const ETATS = [
     atteinte: [
       ...ouverture('connecte'),
       SELECTION_PRETE,
-      { clic: '.carte-composant .btn-primary' },
-      { message: { type: 'status', state: 'loading', text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
       diagnostic(AVERTISSEMENT_BORNE_DES_VARIANTS, Array.from({ length: 140 }, (_, rang) => `20:${rang + 1}`)),
       diagnostic(AVERTISSEMENT_OMBRE_DES_VARIANTS, Array.from({ length: 28 }, (_, rang) => `21:${rang + 1}`)),
       diagnostic(AVERTISSEMENT_GAP_DES_VARIANTS, Array.from({ length: 140 }, (_, rang) => `22:${rang + 1}`)),
@@ -966,8 +956,7 @@ const ETATS = [
     atteinte: [
       ...ouverture('connecte'),
       cible([{ type: 'COMPONENT_SET', name: 'Stresstest', variants: 6 }]),
-      { clic: '.carte-composant .btn-primary' },
-      { message: { type: 'status', state: 'loading', text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
       { message: { type: 'phase', texte: 'Lecture des composants imbriqués…' } },
       verdict({
         code: 'a-publier',
@@ -989,8 +978,7 @@ const ETATS = [
     atteinte: [
       ...ouverture('connecte'),
       cible([{ type: 'COMPONENT_SET', name: 'Stresstest', variants: 0 }]),
-      { clic: '.carte-composant .btn-primary' },
-      { message: { type: 'status', state: 'loading', text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
       {
         message: {
           type: 'status',
@@ -1012,8 +1000,7 @@ const ETATS = [
     atteinte: [
       ...ouverture('connecte'),
       SELECTION_PRETE,
-      { clic: '.carte-composant .btn-primary' },
-      { message: { type: 'status', state: 'loading', text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
       ...vingtAvertissements(),
       verdict({ code: 'a-publier', genre: 'component', chemin: CHEMIN, source: SOURCE_CONFIG, avertissements: 20 }),
     ],
@@ -1029,8 +1016,7 @@ const ETATS = [
     atteinte: [
       ...ouverture('connecte'),
       SELECTION_PRETE,
-      { clic: '.carte-composant .btn-primary' },
-      { message: { type: 'status', state: 'loading', text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
       diagnostic(AVERTISSEMENT_STROKE, ['12:360']),
       diagnostic(AVERTISSEMENT_AUTO_LAYOUT, ['12:361']),
       diagnostic(AVERTISSEMENT_AUTO_LAYOUT, ['12:362']),
@@ -1054,8 +1040,7 @@ const ETATS = [
     atteinte: [
       ...ouverture('connecte'),
       SELECTION_PRETE,
-      { clic: '.carte-composant .btn-primary' },
-      { message: { type: 'status', state: 'loading', text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
       diagnostic(AVERTISSEMENT_STROKE, ['12:360']),
       diagnostic(AVERTISSEMENT_AUTO_LAYOUT, ['12:361']),
       diagnostic({ ...AVERTISSEMENT_AUTO_LAYOUT, calque: 'Icon slot', titre: AVERTISSEMENT_AUTO_LAYOUT.titre.replace('« Button / Primary »', '« Icon slot »') }, ['12:362']),
@@ -1075,8 +1060,7 @@ const ETATS = [
     atteinte: [
       ...ouverture('connecte'),
       SELECTION_PRETE,
-      { clic: '.carte-composant .btn-primary' },
-      { message: { type: 'status', state: 'loading', text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
       verdict({ code: 'identique', genre: 'component', ou: 'branche main', avertissements: 0 }),
     ],
   },
@@ -1091,8 +1075,7 @@ const ETATS = [
     atteinte: [
       ...ouverture('connecte'),
       SELECTION_PRETE,
-      { clic: '.carte-composant .btn-primary' },
-      { message: { type: 'status', state: 'loading', text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
       { message: { type: 'demande', url: URL_PR, libelle: PUBLICATION_GITHUB.lienVers(CHEMIN) } },
       verdict({
         code: 'identique',
@@ -1113,8 +1096,7 @@ const ETATS = [
     atteinte: [
       ...ouverture('connecte'),
       SELECTION_PRETE,
-      { clic: '.carte-composant .btn-primary' },
-      { message: { type: 'status', state: 'loading', text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
       { message: { type: 'phase', texte: PUBLICATION_GITHUB.enCours } },
     ],
   },
@@ -1129,8 +1111,7 @@ const ETATS = [
     atteinte: [
       ...ouverture('connecte'),
       SELECTION_PRETE,
-      { clic: '.carte-composant .btn-primary' },
-      { message: { type: 'status', state: 'loading', text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
       {
         message: {
           type: 'log',
@@ -1187,8 +1168,7 @@ const ETATS = [
     atteinte: [
       ...ouverture('non-configure'),
       SELECTION_PRETE,
-      { clic: '.carte-composant .btn-primary' },
-      { message: { type: 'status', state: 'loading', text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
       verdict({ code: 'sans-depot', genre: 'component', avertissements: 0 }),
     ],
   },
@@ -1242,8 +1222,7 @@ const ETATS = [
     atteinte: [
       ...ouverture('connecte'),
       SELECTION_PRETE,
-      { clic: '.carte-composant .btn-primary' },
-      { message: { type: 'status', state: 'loading', text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
       {
         message: {
           type: 'status',
@@ -1301,8 +1280,7 @@ const ETATS = [
     atteinte: [
       ...ouverture('connecte'),
       SELECTION_PRETE,
-      { clic: '.carte-composant .btn-primary' },
-      { message: { type: 'status', state: 'loading', text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
       { message: { type: 'phase', texte: 'Lecture des composants imbriqués…' } },
       { message: { type: 'status', state: 'error', text: "Export annulé. Rien n'a été écrit." } },
     ],
@@ -1575,8 +1553,7 @@ const ETATS = [
       ...ouverture('connecte'),
       ...exportLocal(['github'], 'github'),
       SELECTION_PRETE,
-      { clic: '.carte-composant .btn-primary' },
-      { message: { type: 'status', state: 'loading', text: 'Analyse du composant…', destination: destinationDe('local') } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…', destination: destinationDe('local') } },
       { message: { ...verdict({ code: 'sans-depot', genre: 'component', avertissements: 0, repli: 'debranche' }).message, destination: destinationDe('local') } },
       { clic: CLIC_PUBLICATION },
       { message: { type: 'log', text: TEXTES_DE_REPLI.debranche.journal, destination: destinationDe('local') } },
@@ -1596,8 +1573,7 @@ const ETATS = [
     atteinte: [
       ...ouverture('connecte'),
       SELECTION_PRETE,
-      { clic: '.carte-composant .btn-primary' },
-      { message: { type: 'status', state: 'loading', text: 'Analyse du composant…', destination: destinationDe('github') } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…', destination: destinationDe('github') } },
       { message: { ...verdict({ code: 'a-publier', genre: 'component', chemin: CHEMIN, source: SOURCE_CONFIG, avertissements: 0 }).message, destination: destinationDe('github') } },
       { clic: CLIC_PUBLICATION },
       listeDe(['github', 'gitlab'], 'gitlab'),
@@ -1622,8 +1598,7 @@ const ETATS = [
     atteinte: [
       ...ouverture('connecte', TOKENS_PRESENTS, TERMES_GITLAB),
       SELECTION_PRETE,
-      { clic: '.carte-composant .btn-primary' },
-      { message: { type: 'status', state: 'loading', text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
       verdict({ code: 'a-publier', genre: 'component', chemin: 'guidelines/components/Button/Button.contract.json',
         nom: DEPOTS_PUBLICS.gitlab.nom, source: SOURCE_CONFIG, avertissements: 0 }),
     ],
@@ -1638,8 +1613,7 @@ const ETATS = [
     atteinte: [
       ...ouverture('connecte', TOKENS_PRESENTS, TERMES_GITLAB),
       SELECTION_PRETE,
-      { clic: '.carte-composant .btn-primary' },
-      { message: { type: 'status', state: 'loading', text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
       verdict({
         code: 'a-publier',
         genre: 'component',
@@ -1663,8 +1637,7 @@ const ETATS = [
     atteinte: [
       ...ouverture('connecte', null, TERMES_GITLAB, false),
       SELECTION_PRETE,
-      { clic: '.carte-composant .btn-primary' },
-      { message: { type: 'status', state: 'loading', text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
       verdict({
         code: 'a-publier',
         genre: 'component',
@@ -1701,8 +1674,7 @@ const ETATS = [
     atteinte: [
       ...ouverture('connecte', TOKENS_PRESENTS, TERMES_GITLAB),
       SELECTION_PRETE,
-      { clic: '.carte-composant .btn-primary' },
-      { message: { type: 'status', state: 'loading', text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
       { message: { type: 'phase', texte: PUBLICATION_GITLAB.enCours } },
       { message: { type: 'demande', url: URL_MR, libelle: PUBLICATION_GITLAB.lienVers('guidelines/components/Button/Button.contract.json') } },
       { message: { type: 'settings', settings: REGLAGES_GITLAB } },
@@ -1719,8 +1691,7 @@ const ETATS = [
     atteinte: [
       ...ouverture('connecte', TOKENS_PRESENTS, TERMES_GITLAB),
       SELECTION_PRETE,
-      { clic: '.carte-composant .btn-primary' },
-      { message: { type: 'status', state: 'loading', text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
       {
         message: {
           type: 'log',
@@ -1800,8 +1771,7 @@ const ETATS = [
     atteinte: [
       ...ouverture('non-configure'),
       SELECTION_PRETE,
-      { clic: '.carte-composant .btn-primary' },
-      { message: { type: 'status', state: 'loading', text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
       verdict({ code: 'sans-depot', genre: 'component', avertissements: 0, repli: 'aucun-depot' }),
     ],
   },
@@ -1850,9 +1820,8 @@ const ETATS = [
 
 /**
  * Le sandbox joint à chaque résultat d'opération la destination qu'elle a lue
- * et le numéro de sa demande. L'interface numérote ses demandes à partir de 1,
- * à chaque clic sur le geste d'une carte : le numéro d'un résultat est celui du
- * dernier de ces clics dans l'état. La destination suit la forge de l'état.
+ * et son numéro. Une analyse automatique ou un clic sur une commande avance
+ * ce numéro dans la galerie. La destination suit la forge de l'état.
  *
  * La création des règles ne lit aucun dépôt et ne publie rien : ses messages
  * portent leur numéro d'opération et aucune destination.
@@ -1866,7 +1835,7 @@ function avecProvenance(etat) {
   let operation = 0;
   let creation = false;
   const atteinte = etat.atteinte.map((etape) => {
-    if (etape.clic?.startsWith('.carte-') || etape.clic === CLIC_PUBLICATION) {
+    if (etape.message?.composantId !== undefined || etape.clic?.startsWith('.carte-') || etape.clic === CLIC_PUBLICATION) {
       operation += 1;
       creation = etape.clic === CLIC_CREATION;
     }
