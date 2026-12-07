@@ -774,7 +774,7 @@
     "raison": "Les rÃ©sumÃ©s Composant et Tokens gardent leurs donnÃ©es et leurs hÃ´tes distincts sous les mÃªmes classes CSS."
   },
   {
-    "empreinte": "017a224adebf",
+    "empreinte": "839908e931fa",
     "fichiers": [
       "packages/plugin-architect/src/ui/nomenclature/aAppliquer.ts",
       "packages/plugin-architect/src/ui/nomenclature/aTrancher.ts"

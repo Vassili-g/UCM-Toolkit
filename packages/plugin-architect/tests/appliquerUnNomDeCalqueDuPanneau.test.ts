@@ -75,3 +75,26 @@ test('une correction nom-de-calque cochée part au sandbox quand le designer cli
   const rendu = envoyes.find((message) => message.type === 'corrections-appliquees');
   assert.equal(rendu?.type === 'corrections-appliquees' ? rendu.ecrites : -1, 1);
 });
+
+test('la case de tête de la carte, posée par creerCaseACocher du socle, coche et décoche ses corrections et règle Appliquer', () => {
+  const etat = etatInitial();
+  recevoirUneAnalyse(etat, { type: 'analyse-commencee', analyse: IDENTITE });
+  recevoirUneAnalyse(etat, { type: 'analyse', analyse: IDENTITE, statut: 'complete', constats: [c90], lecture: null, variants, sansTokens: false });
+  const cartes = cartesDeCorrections([c90], contexte);
+  const corrections = monterLesCorrections({ appliquer() {}, selectionner() {}, ignorer() {}, ignorerLesConstats() {}, auChangement() {}, redessiner() {} });
+  corrections.poser({ analyse: etat.analyse!, contexte, cartes });
+  corrections.commencer();
+  const carte = comme(corrections.cartes(cartes)[0]);
+  const caseDeCarte = carte.querySelectorAll('input').find((element) => element.type === 'checkbox' && element.className === 'case');
+  assert.ok(caseDeCarte, 'la carte a une case de classe case');
+  assert.ok(caseDeCarte.getAttribute('aria-label'), 'la case a un nom accessible');
+  const appliquer = carte.querySelectorAll('button').find((element) => element.textContent === 'Appliquer');
+  assert.ok(appliquer);
+  assert.equal(appliquer.disabled, true, 'rien de coché : Appliquer est inactif');
+  caseDeCarte.checked = true;
+  caseDeCarte.dispatchEvent(new Event('change'));
+  assert.equal(appliquer.disabled, false);
+  caseDeCarte.checked = false;
+  caseDeCarte.dispatchEvent(new Event('change'));
+  assert.equal(appliquer.disabled, true);
+});
