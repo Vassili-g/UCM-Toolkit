@@ -67,6 +67,8 @@ export type LayoutSource = typeof NOM_CONFIGURATION | 'les valeurs par défaut';
 export type RepositoryLayout = {
   components: string;
   tokens: string;
+  /** Les axes de modes que `ucm.config.json` déclare, absents quand il n'en déclare pas. */
+  modes?: Record<string, string>;
   source: LayoutSource;
 };
 
@@ -164,6 +166,7 @@ export async function repositoryLayout(forge: Forge): Promise<RepositoryLayout> 
   return {
     components: configuration.components,
     tokens: configuration.tokens,
+    ...(configuration.modes ? { modes: configuration.modes } : {}),
     source: NOM_CONFIGURATION,
   };
 }
@@ -427,7 +430,7 @@ function refusDeCollision(
  * en donneraient deux versions, et celle que le designer lit ne serait plus
  * celle que le code a regardée.
  */
-type ExportEnVol = { contenu: string; ou: string; url: string | null };
+type ExportEnVol = { contenu: string; ou: string; url: string | null; branche: string; creeeLe: string | null };
 
 /**
  * Les exports du même artefact encore en vol, c'est-à-dire dans une demande
@@ -450,6 +453,8 @@ async function exportsEnVol(forge: Forge, kind: ArtifactKind, path: string): Pro
         // qui est déjà déposé. Le refus de collision, lui, ne s'en sert pas :
         // le geste qu'il demande se fait dans Figma, pas sur la forge.
         url: demande.url,
+        branche: demande.branche,
+        creeeLe: demande.creeeLe,
       });
     }
   }
@@ -545,63 +550,121 @@ async function etatDesTokens(
 }
 
 /**
+ * Ce que la lecture du dépôt a trouvé : la disposition, le fichier de la base
+ * et les exports en vol, du plus récent au plus ancien par date de création.
+ */
+export type DepotLu = {
+  etat: 'lu';
+  layout: RepositoryLayout;
+  path: string;
+  /** Où se trouve la base, dans les mots des messages : « branche main ». */
+  ouLaBase: string;
+  surLaBase: { contenu: string; version: VersionDeFichier } | null;
+  enVol: ExportEnVol[];
+};
+
+/**
+ * `non-lu` : la forge a refusé la lecture, ce qui n'est pas « pas de fichier ».
+ * `local` : export local, aucune lecture.
+ */
+export type EtatDuDepot = DepotLu | { etat: 'non-lu'; raison: string } | { etat: 'local' };
+
+/** Une demande sans date passe après toute demande datée. */
+function dateDeCreation(vol: ExportEnVol): number {
+  const date = vol.creeeLe === null ? Number.NaN : Date.parse(vol.creeeLe);
+  return Number.isNaN(date) ? Number.NEGATIVE_INFINITY : date;
+}
+
+async function lireLeDepotOuLever(
+  forge: Forge,
+  artifact: Pick<RepositoryArtifact, 'kind' | 'filename'>,
+): Promise<DepotLu> {
+  // Le repository est interrogé avant toute écriture : il est seul à savoir où
+  // ses contrats vivent, et se tromper d'endroit est indétectable ensuite.
+  const layout = await repositoryLayout(forge);
+  const path = artifactPath({ ...artifact, content: '', warnings: [] }, layout);
+  const surLaBase = await forge.lireFichier(path);
+  const enVol = [...await exportsEnVol(forge, artifact.kind, path)]
+    .sort((gauche, droite) => dateDeCreation(droite) - dateDeCreation(gauche));
+  return { etat: 'lu', layout, path, ouLaBase: `branche ${forge.baseBranch}`, surLaBase, enVol };
+}
+
+/**
+ * La lecture du dépôt, faite à l'ouverture du mode Tokens et à chaque
+ * Actualiser ; `null` pour un export local, où la forge n'est pas appelée.
+ * Seule une `ErreurDeForge` donne l'état « non lu » ; une configuration
+ * illisible reste un refus.
+ */
+export async function lireLeDepot(
+  forge: Forge | null,
+  artifact: Pick<RepositoryArtifact, 'kind' | 'filename'>,
+): Promise<EtatDuDepot> {
+  if (!forge) return { etat: 'local' };
+  try {
+    return await lireLeDepotOuLever(forge, artifact);
+  } catch (erreur) {
+    if (erreur instanceof ErreurDeForge) return { etat: 'non-lu', raison: erreur.message };
+    throw erreur;
+  }
+}
+
+/**
+ * Le verdict sur un contenu construit, sans réseau : le jumeau et le refus.
+ *
+ * Le jumeau se mesure à la seule dernière publication (M1) : la demande ouverte
+ * la plus récente, sinon le fichier de la base. Un contenu identique à une
+ * publication plus ancienne n'est pas un jumeau : la publication ouvre alors
+ * une demande nouvelle, que Git sait départager à la fusion.
+ *
+ * Un contenu différent pendant qu'une demande d'export est ouverte n'est pas un
+ * refus : c'est un réexport après correction dans Figma, le geste normal. Deux
+ * branches qui modifient le même fichier depuis la même base entrent en
+ * conflit à la seconde fusion, et un conflit se voit.
+ */
+export function jugerLeDepot(
+  depot: DepotLu,
+  artifact: RepositoryArtifact,
+): { jumeau: LectureDuDepot['jumeau']; refus: string | null } {
+  const { surLaBase, enVol, path, ouLaBase } = depot;
+  const derniere = enVol[0] ?? (surLaBase ? { contenu: surLaBase.contenu, ou: ouLaBase, url: null } : null);
+  if (derniere && sameContent(derniere.contenu, artifact.content)) {
+    return { jumeau: { ou: derniere.ou, url: derniere.url }, refus: null };
+  }
+
+  // La collision se cherche après le contrôle d'immobilité : un contenu
+  // identique est un réexport par construction. Elle regarde tous les
+  // occupants du chemin, pas seulement le dernier, et ne concerne que les
+  // contrats : `tokens.json` est unique par repository et ne porte aucune
+  // identité Figma à comparer.
+  if (artifact.kind === 'component') {
+    const occupants = [...(surLaBase ? [{ contenu: surLaBase.contenu, ou: ouLaBase }] : []), ...enVol];
+    for (const occupant of occupants) {
+      const refus = refusDeCollision(occupant.contenu, artifact.content, path, occupant.ou);
+      if (refus) return { jumeau: null, refus };
+    }
+  }
+  return { jumeau: null, refus: null };
+}
+
+/**
  * `avecTokens` ajoute la lecture de l’état des tokens pour un composant. L’analyse
  * la demande ; la publication, qui refait cette lecture, ne la demande pas.
+ * Lecture et jugement du dépôt sont ceux de `lireLeDepot` et `jugerLeDepot` :
+ * le verdict n'a qu'une source.
  */
 export async function lireAvantEcriture(
   forge: Forge,
   artifact: RepositoryArtifact,
   { avecTokens = false }: { avecTokens?: boolean } = {},
 ): Promise<LectureDuDepot> {
-  // Le repository est interrogé avant toute écriture : il est seul à savoir où
-  // ses contrats vivent, et se tromper d'endroit est indétectable ensuite.
-  const layout = await repositoryLayout(forge);
-  const path = artifactPath(artifact, layout);
-  const ouLaBase = `branche ${forge.baseBranch}`;
-  const surLaBase = await forge.lireFichier(path);
-
-  if (surLaBase && sameContent(surLaBase.contenu, artifact.content)) {
-    return { layout, path, surLaBase, jumeau: { ou: ouLaBase, url: null }, refus: null, tokens: null };
+  const depot = await lireLeDepotOuLever(forge, artifact);
+  const { layout, path, surLaBase } = depot;
+  const { jumeau, refus } = jugerLeDepot(depot, artifact);
+  if (jumeau || refus || !avecTokens || artifact.kind !== 'component') {
+    return { layout, path, surLaBase, jumeau, refus, tokens: null };
   }
-
-  // Le contrôle ci-dessus ne regarde que la branche de base, et c'est là
-  // qu'un artefact déjà exporté n'est pas encore : il attend dans sa demande.
-  // Réexporter un contenu strictement identique en ouvrait donc une
-  // seconde, en tout point pareille : un doublon que rien ne signalait.
-  //
-  // La lecture est celle de la détection de collision, étendue et non
-  // dupliquée. Elle vient après la branche de base et pas avant, parce que le
-  // cas courant (rien n'a changé depuis la dernière fusion) se tranche alors
-  // sans lister aucune demande.
-  const enVol = await exportsEnVol(forge, artifact.kind, path);
-  const jumeau = enVol.find((occupant) => sameContent(occupant.contenu, artifact.content));
-  if (jumeau) return { layout, path, surLaBase, jumeau, refus: null, tokens: null };
-
-  // Ce n'est pas un refus, et son pendant n'existe pas : un contenu différent
-  // pendant qu'une demande d'export est ouverte, c'est un réexport après
-  // correction dans Figma, le geste normal, que bloquer reviendrait à punir.
-  // Git dit le reste : deux branches qui modifient le même fichier depuis la
-  // même base entrent en conflit à la seconde fusion, et un conflit, lui, se
-  // voit.
-
-  // La collision se cherche après le contrôle d'immobilité : un contenu
-  // identique est un réexport par construction, et le faire passer par
-  // l'arbitre d'identité ne pourrait que rendre la même réponse plus cher.
-  //
-  // Elle ne concerne que les contrats. `tokens.json` est unique par
-  // repository : son chemin ne se dispute avec rien, et il ne porte aucune
-  // identité Figma à comparer.
-  if (artifact.kind === 'component') {
-    const occupants = [...(surLaBase ? [{ contenu: surLaBase.contenu, ou: ouLaBase }] : []), ...enVol];
-    for (const occupant of occupants) {
-      const refus = refusDeCollision(occupant.contenu, artifact.content, path, occupant.ou);
-      if (refus) return { layout, path, surLaBase, jumeau: null, refus, tokens: null };
-    }
-  }
-
-  if (!avecTokens || artifact.kind !== 'component') return { layout, path, surLaBase, jumeau: null, refus: null, tokens: null };
-  const { tokens, refus } = await etatDesTokens(forge, layout, artifact.content);
-  return { layout, path, surLaBase, jumeau: null, refus, tokens };
+  const etat = await etatDesTokens(forge, layout, artifact.content);
+  return { layout, path, surLaBase, jumeau: null, refus: etat.refus, tokens: etat.tokens };
 }
 
 /**
