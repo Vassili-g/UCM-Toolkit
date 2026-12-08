@@ -6,7 +6,7 @@
   "license": "MIT",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build:code": "esbuild src/code.ts --bundle --outfile=dist/code.js --platform=browser --target=chrome80 --sourcemap",
+    "build:code": "node scripts/build-code.cjs",
     "build:ui:js": "node scripts/build-ui-js.cjs",
     "build:ui": "npm run build:ui:js && node scripts/build-ui.cjs",
     "build:manifest": "node scripts/build-manifest.cjs",

@@ -1,11 +1,16 @@
 /**
- * Un fichier Figma pour la marque du sceau (P34, lot 3.5) : une page, le jeu de variants de `BaliseAction` (`jeu`) posé sous elle ou sous
- * une section ou un cadre, et de quoi créer le témoin (`createFrame`, `createText`, `loadFontAsync`). La racine range la déclaration et les
+ * Un fichier Figma pour la marque du sceau (P34, lots 3.5 et 3.7) : une page, le jeu de variants de `BaliseAction` (`jeu`) posé sous elle ou sous
+ * une section ou un cadre, et de quoi créer le témoin (`createFrame`, `createText`, `createEllipse`, `createRectangle`,
+ * `createNodeFromSvg`, `loadFontAsync`). Un nœud créé reste hors de la page jusqu'à son rattachement : `orphelins` rend ceux qu'une pose
+ * abandonnée n'a ni rattachés ni retirés. La racine range la déclaration et les
  * clés d'Ignorer, comme `fichierDeTest`. Chaque écriture entre dans `journal` ; `evenements` garde ce que `nodechange` rapporterait : un
  * `CREATE` par nœud rattaché, un `PROPERTY_CHANGE` de `pluginData` par donnée partagée écrite sur un nœud rattaché. Les doubles imitent
  * deux règles de Figma : un texte refuse `characters` tant que sa police n'est pas chargée, et la relaunch data ne produit aucun événement
  * (la doc n'en documente pas).
  */
+import fs from 'node:fs';
+import path from 'node:path';
+
 import { CLES_D_ARCHITECT, ESPACE_ARCHITECT } from '@ucm-kit/core/referentiel';
 
 import { CLE_DU_TEMOIN } from '../../src/ecriture/marque-du-sceau';
@@ -13,7 +18,15 @@ import type { Rangement } from '../../src/sandbox/sceau';
 import { rangementDuSceauDeFigma } from '../../src/sandbox/sceau';
 import { fichierDeTest, type OptionsDuFichier } from './sceauDeTest';
 
+/** Le SVG que le build embarque : les tests le lisent au même endroit que `scripts/build-code.cjs`. */
+export const SVG_DU_LOGO = fs.readFileSync(path.resolve(__dirname, '..', '..', '..', '..', 'docs', 'marque', 'logos', 'ucm-token-explorer.svg'), 'utf8');
+(globalThis as Record<string, unknown>).__SVG_DU_LOGO_DE_LA_MARQUE__ = SVG_DU_LOGO;
+
 export interface OptionsDeLaMarque extends OptionsDuFichier {
+  /** Le type de nœud dont la création lève : le cadre, un texte, l'ellipse, le rectangle ou le nœud du SVG. */
+  readonly refuserLaCreationDe?: 'FRAME' | 'TEXT' | 'ELLIPSE' | 'RECTANGLE' | 'SVG';
+  /** Le rattachement d'un témoin à son parent lève. */
+  readonly refuserLeRattachement?: boolean;
   /** Toute écriture sur le composant lève. */
   readonly refuserLeSceau?: boolean;
   readonly refuserLaCreation?: boolean;
@@ -48,6 +61,7 @@ export function figmaDeLaMarque(options: OptionsDeLaMarque = {}) {
   const journal: string[] = [];
   const evenements: any[] = [];
   const polices = new Set<string>();
+  const crees: NoeudDouble[] = [];
   let compteur = 0;
 
   const donnees = (noeud: NoeudDouble): Map<string, string> => noeud.donnees as Map<string, string>;
@@ -58,6 +72,7 @@ export function figmaDeLaMarque(options: OptionsDeLaMarque = {}) {
       id, type, name: type, parent: null, children: [], x: 0, y: 0, width: 100, height: 100, locked: false, removed: false, fills: [],
       donnees: new Map<string, string>(), relance: {} as Record<string, string>, ...extra,
     };
+    if (type !== 'PAGE' && id !== 'jeu' && !id.startsWith('cadre-auto') && id !== 'section') crees.push(noeud);
     noeud.getSharedPluginData = (espace: string, cle: string) => donnees(noeud).get(`${espace}/${cle}`) ?? '';
     noeud.setSharedPluginData = (espace: string, cle: string, valeur: string) => {
       if (noeud === jeu && options.refuserLeSceau) throw new Error('Figma refuse');
@@ -80,10 +95,10 @@ export function figmaDeLaMarque(options: OptionsDeLaMarque = {}) {
     };
     noeud.appendChild = (enfant: NoeudDouble) => {
       if (noeud.type === 'COMPONENT_SET') throw new Error('Un jeu de variants ne reçoit pas de calque');
+      if (options.refuserLeRattachement && enfant.getSharedPluginData?.(ESPACE_ARCHITECT, CLE_DU_TEMOIN)) throw new Error('Figma refuse de rattacher le témoin');
       enfant.parent = noeud;
       noeud.children.push(enfant);
       journal.push(`rattacher:${enfant.id}:${noeud.id}`);
-      if (noeud.type === 'FRAME' && enfant.type === 'TEXT') noeud.height = enfant.fontSize * 1.25 + (noeud.paddingTop ?? 0) + (noeud.paddingBottom ?? 0);
       if (rattache(enfant)) {
         const annoncer = (courant: NoeudDouble): void => { evenements.push({ type: 'CREATE', id: courant.id, node: courant }); courant.children.forEach(annoncer); };
         annoncer(enfant);
@@ -120,11 +135,31 @@ export function figmaDeLaMarque(options: OptionsDeLaMarque = {}) {
       return options.introuvable || id !== jeu.id ? null : jeu;
     },
     createFrame() {
-      if (options.refuserLaCreation) throw new Error('Figma refuse de créer un cadre');
+      if (options.refuserLaCreation || options.refuserLaCreationDe === 'FRAME') throw new Error('Figma refuse de créer un cadre');
       journal.push('creer:FRAME');
       return nouveau('FRAME', `temoin-${compteur++}`);
     },
+    createEllipse() {
+      if (options.refuserLaCreationDe === 'ELLIPSE') throw new Error('Figma refuse de créer une ellipse');
+      journal.push('creer:ELLIPSE');
+      return nouveau('ELLIPSE', `ellipse-${compteur++}`);
+    },
+    createRectangle() {
+      if (options.refuserLaCreationDe === 'RECTANGLE') throw new Error('Figma refuse de créer un rectangle');
+      journal.push('creer:RECTANGLE');
+      return nouveau('RECTANGLE', `rectangle-${compteur++}`);
+    },
+    createNodeFromSvg(svg: string) {
+      if (options.refuserLaCreationDe === 'SVG') throw new Error('Figma refuse le SVG');
+      journal.push('creer:SVG');
+      // Comme Figma : le cadre importé prend les attributs `width` et `height` de la balise racine.
+      const racineSvg = /<svg\b[^>]*>/.exec(svg)?.[0] ?? '';
+      const largeur = Number(/\swidth="([\d.]+)"/.exec(racineSvg)?.[1] ?? 100);
+      const hauteur = Number(/\sheight="([\d.]+)"/.exec(racineSvg)?.[1] ?? 100);
+      return nouveau('FRAME', `logo-${compteur++}`, { svg, width: largeur, height: hauteur, tailleALImport: { largeur, hauteur } });
+    },
     createText() {
+      if (options.refuserLaCreationDe === 'TEXT') throw new Error('Figma refuse de créer un texte');
       journal.push('creer:TEXT');
       const texte = nouveau('TEXT', `texte-${compteur++}`, { fontName: { family: 'Inter', style: 'Regular' }, fontSize: 12 });
       let caracteres = '';
@@ -158,6 +193,8 @@ export function figmaDeLaMarque(options: OptionsDeLaMarque = {}) {
     evenements,
     /** Les cadres de la page qui portent la donnée du témoin, quel que soit leur nom. */
     temoins: () => descendants(page).filter((n) => n.type === 'FRAME' && donnees(n).has(`${ESPACE_ARCHITECT}/${CLE_DU_TEMOIN}`)),
+    /** Les nœuds créés que ni la page ni un retrait n'ont repris : ce que Figma laisserait traîner sur la page. */
+    orphelins: () => crees.filter((n) => !n.removed && !rattache(n)),
     /** Les écritures de la marque : tout ce que le journal garde sauf la donnée du sceau. */
     ecrituresDeLaMarque: () => journal.filter((ligne) => !ligne.startsWith(`donnee:jeu:${ESPACE_ARCHITECT}/${CLES_D_ARCHITECT.sceauValidation}`)),
     rangerLesIgnores: base.rangerLesIgnores,

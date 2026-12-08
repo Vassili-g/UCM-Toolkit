@@ -749,16 +749,26 @@ plus et que l'Exporter le refuse. Une écriture que Figma refuse laisse le sceau
 L'écriture passe par `src/ecriture/sceau.ts`, sous la place d'écriture et la garde de génération du sujet.
 
 Après chaque message `sceau`, Architect pose la marque visible du sceau, sous la même place d'écriture et la même garde
-(`src/ecriture/marque-du-sceau.ts`). Un calque témoin verrouillé, cadre et texte, se pose dans le parent du component set ou du
-composant autonome, au-dessus de son coin haut gauche. Il porte l'identifiant du composant dans `CLE_DU_TEMOIN` de
-`ESPACE_ARCHITECT`, et Architect le retrouve par cette donnée sur la page, jamais par son nom. Son texte est « Validé pour l’export le 8 déc. »
-(ton `tenu`), « Pas encore validé pour l’export. 2 constats ouverts. » (ton `verifier`) ou « Pas validé pour l’export. » (analyse partielle,
-contrat non assemblé, écriture refusée). Un texte et un ton identiques n'écrivent rien, un témoin supprimé revient à la pose suivante,
-un témoin déplacé garde sa place. Le témoin n'est ni une instance ni un descendant du composant : `porteeDuChangement` le classe hors du
-sujet, et le contrat de l'Exporter ne change pas. Architect pose aussi `setRelaunchData` sur le composant avec la même phrase ; le bouton
-« Ouvrir dans UCM Architect » est déclaré dans `relaunchButtons` du manifeste, et un lancement par lui ouvre Architect comme un lancement
-ordinaire. Rien de tout cela n'existe dans un fichier `libre` ou sans déclaration, sur une pièce interne ou sur un composant jamais analysé.
-Une écriture refusée ne lève pas et ne laisse aucun témoin partiel.
+(`src/ecriture/marque-du-sceau.ts`). Un calque témoin verrouillé se pose dans le parent du component set ou du composant autonome,
+36 px au-dessus de son coin haut gauche. Il porte l'identifiant du composant dans `CLE_DU_TEMOIN` de `ESPACE_ARCHITECT`, et Architect le
+retrouve par cette donnée sur la page, jamais par son nom. Son design est celui de « D revue » dans
+`docs/notes/Recherches/Sceau de validation/MAQUETTE-DESIGN-DE-LA-MARQUE.html` (règles `.pE`), dont un test compare chaque valeur aux
+constantes du code : une pastille en mise en page automatique horizontale, de 32 px de haut, aux coins de 16 px, sur fond #1e1e1e et contour
+intérieur #3a3a3a de 1 px, avec 6 px de marge à gauche, 14 px à droite et 8 px entre les enfants. Elle porte le logo d'UCM Architect
+(20 px, écrits dans les attributs `width` et `height` du SVG avant `figma.createNodeFromSvg`, qui dessine alors tout le logo à cette taille ; le SVG vient de `docs/marque/logos/ucm-token-explorer.svg`, que `scripts/build-code.cjs` embarque sans copie dans
+`src/`), un point d'état de 8 px (#14ae5c au ton `tenu`, #f2994a au ton `verifier`), le titre en Inter Semi Bold 13 px blanc, puis, quand il
+y a un détail, un trait de 1 × 12 px (#4a4a4a) et le détail en Inter Regular 13 px (#a3a3a3). Le titre et le détail sont : « Validé pour
+l’export » et la date du sceau en jj/mm/aaaa à l'heure locale (« 08/12/2026 », sans détail ni trait si la date est illisible) ;
+« Pas encore validé pour l’export » et « 2 constats ouverts » ; « Pas validé pour l’export » et « Relancez l’analyse » (analyse partielle,
+contrat non assemblé, écriture refusée). Un témoin conforme n'écrit rien. Un témoin qui diffère, dont celui d'une pose antérieure, est
+remplacé par un témoin complet à la même place, sous le même nom et avec le même verrou ; un témoin supprimé revient à la pose suivante, un
+témoin déplacé garde sa place. Le témoin n'est ni une instance ni un descendant du composant : `porteeDuChangement` le classe hors du
+sujet, et le contrat de l'Exporter ne change pas. Architect pose aussi `setRelaunchData` sur le composant, avec une phrase qui reprend le
+titre et le détail (« Validé pour l’export le 08/12/2026. », « Pas encore validé pour l’export. 2 constats ouverts. », « Pas validé pour
+l’export. Relancez l’analyse. ») ; le bouton « Ouvrir dans UCM Architect » est déclaré dans `relaunchButtons` du manifeste, et un
+lancement par lui ouvre Architect comme un lancement ordinaire. Rien de tout cela n'existe dans un fichier `libre` ou sans déclaration, sur
+une pièce interne ou sur un composant jamais analysé. Une écriture refusée, une police ou un SVG qui ne charge pas ne lève pas et ne laisse
+aucun témoin partiel ni enfant orphelin.
 
 ## Préparation
 
