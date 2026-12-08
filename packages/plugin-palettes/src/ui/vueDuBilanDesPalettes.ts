@@ -10,8 +10,10 @@
  * recette lue : un rendu de la même recette ne le refait pas, et ne redessine
  * pas non plus ce qui n'a pas changé.
  */
+import { mentionDePalette } from '@ucm-kit/core/referentiel';
 import type { PaireTropProche, Recette } from 'ucm-couleur';
-import { creerIcone } from 'ucm-plugin-socle/src/ui/Alerte';
+import { creerIcone, type TypeDAlerte } from 'ucm-plugin-socle/src/ui/Alerte';
+import { creerMention } from 'ucm-plugin-socle/src/ui/Mention';
 
 import {
   ETATS_DU_BILAN,
@@ -21,6 +23,7 @@ import {
   type EtatDuBilan,
   type LigneDuBilan,
 } from './bilanDesPalettes';
+import { rampeDeLaPalette } from './couleursDesConstats';
 import { ordreParTeinte, rangerSelon } from '../ordreDesPalettes';
 import { memoriserVues, type Localisation, type Texte } from './localisation';
 import { aplatsDeLaCarte, creerVuesNuancierDesPalettes } from './nuancierDesPalettes';
@@ -38,6 +41,9 @@ export interface BilanDesPalettesUi {
   /** Montre le bilan de la recette ; la même recette ne le recalcule pas. */
   afficher(recette: Recette): void;
 }
+
+/** La tête de la ligne : le signe de la gravité, comme sur la carte de constat. Une garantie manquée est à corriger, le reste à vérifier. */
+const TETE_DE_L_ETAT: Readonly<Record<'rouge' | 'ambre', TypeDAlerte>> = { rouge: 'corriger', ambre: 'verifier' };
 
 function construireVues(i18n: Localisation) {
   const { nuancierDesPalettes } = creerVuesNuancierDesPalettes(i18n);
@@ -152,8 +158,11 @@ function construireVues(i18n: Localisation) {
       }
       const nomDeLaLigne = document.createElement('b');
       nomDeLaLigne.className = 'bilan-ligne-nom';
-      nomDeLaLigne.textContent = nom;
-      nomDeLaLigne.title = nom;
+      nomDeLaLigne.append(creerMention(mentionDePalette(nom, { rampe: rampeDeLaPalette(recette, ligne.palette) })));
+      const tete = document.createElement('i');
+      tete.className = 'bilan-ligne-tete';
+      tete.setAttribute('aria-hidden', 'true');
+      if (ligne.etat !== 'conforme') tete.append(creerIcone(TETE_DE_L_ETAT[ligne.etat]));
       const constat = texteDuConstat(ligne, recette);
       const texte = document.createElement('span');
       texte.className = 'bilan-ligne-constat';
@@ -175,7 +184,7 @@ function construireVues(i18n: Localisation) {
         i18n.lier(verifier, 'aria-label', TEXTES_DU_BILAN_DES_PALETTES.verifier(nom));
         verifier.addEventListener('click', () => gestes.ouvrir(ligne.palette.id));
       }
-      rangee.append(mini, nomDeLaLigne, texte, verifier);
+      rangee.append(mini, nomDeLaLigne, tete, texte, verifier);
       return rangee;
     }
 

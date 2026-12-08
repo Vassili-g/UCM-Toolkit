@@ -22,10 +22,12 @@ import { CIBLES_COMMUNES, type CibleDAction } from '../presentation';
 import { rapportDeLaRecette } from '../rapport';
 import { creerVuesBarreDePalette } from './barreDePalette';
 import { creerVuesConfiguration } from './configuration';
+import { creerVuesConstats } from './constats';
+import { rampeDeLaRecette } from './couleursDesConstats';
 import { creerVuesDessin, type GestesDuResultat } from './dessin';
 import { createFrontiere } from './frontiere';
 import { creerVuesGestesDeLaRecette, type DemandesDeLaRecette } from './gestesDeLaRecette';
-import { creerLocalisation, type Localisation } from './localisation';
+import { creerLocalisation, lireTexte, type Localisation } from './localisation';
 import { creerVuesOngletCreation } from './ongletCreation';
 import { creerVuesOngletGestion } from './ongletGestion';
 import { creerVuesOngletHarmonisation } from './ongletHarmonisation';
@@ -37,7 +39,7 @@ import { creerSocleLocalise } from './socleLocalise';
 import { telecharger } from './telechargement';
 
 export function creerVuesIndex(i18n: Localisation, sections: SectionsDeGestion) {
-  const { createBackButton, createButton, createSettingsButton, createOnglets } = creerSocleLocalise(i18n);
+  const { createBackButton, createSettingsButton, createOnglets } = creerSocleLocalise(i18n);
   const { createBarreDePalette } = creerVuesBarreDePalette(i18n);
   const { createConfiguration } = creerVuesConfiguration(i18n);
   const { createSuiviDuDessin } = creerVuesDessin(i18n);
@@ -452,15 +454,15 @@ export function creerVuesIndex(i18n: Localisation, sections: SectionsDeGestion) 
   choixDeLangue.value = i18n.langue;
   preference.append(choixDeLangue);
   // Un refus du stockage n'empêche rien : la langue choisie vaut pour la session.
-  const erreurDePreference = document.createElement('div');
-  erreurDePreference.className = 'constat constat-alerte';
+  const { carteVivante, dessinerLaCarte, fournirLesRampes } = creerVuesConstats(i18n);
+  // Les palettes citées par un constat prennent leurs couleurs de la recette que l'onglet Création montre.
+  fournirLesRampes((nom, intensite) => rampeDeLaRecette(ongletCreation.recette(), nomDeLaPalette)(nom, intensite));
+  const erreurDePreference = carteVivante(() => dessinerLaCarte(
+    { id: 'langue-non-rangee', tete: { gravite: 'corriger' }, ou: [], quoi: [{ texte: lireTexte(TEXTES.langueNonRangee) }], actions: [{ id: 'reessayer', libelle: lireTexte(TEXTES.reessayerLangue), principale: true }] },
+    { action: () => rangerLaLangue() },
+  ));
   erreurDePreference.setAttribute('role', 'status');
   erreurDePreference.hidden = true;
-  const refusDePreference = document.createElement('p');
-  refusDePreference.className = 'constat-quoi';
-  i18n.lier(refusDePreference, 'textContent', TEXTES.langueNonRangee);
-  const reessayerPreference = createButton({ label: TEXTES.reessayerLangue, variant: 'secondary', onClick: rangerLaLangue });
-  erreurDePreference.append(refusDePreference, reessayerPreference);
   panneauGeneral.append(preference, erreurDePreference);
   // Pendant un dessin, les cartes se figent ; la langue reste réglable.
   suivi.abonner((etat) => {

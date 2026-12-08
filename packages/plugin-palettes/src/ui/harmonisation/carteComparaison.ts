@@ -11,14 +11,15 @@
  * La carte ne se redessine que si la recette, ses paires, les cochées, le
  * thème, l'intensité ou l'affichage changent.
  */
-import { creerIcone, type TypeDAlerte } from 'ucm-plugin-socle/src/ui/Alerte';
 import { estLibre, type Mode, type Palette, type PaireTropProche, type Profil, type Recette } from 'ucm-couleur';
 
 import { constatsDeLaComparaison, type ConstatDeComparaison, type EtatHarmonisation } from '../../harmonisation';
 import { rangerSelon } from '../../ordreDesPalettes';
 import { createCarte } from '../carte';
+import { creerVuesConstats } from '../constats';
 import { creerVuesChoix } from '../choix';
-import { memoriserVues, type Localisation, type Texte } from '../localisation';
+import { lireTexte, memoriserVues, type Localisation, type Texte } from '../localisation';
+import { carteDuConstatDeComparaison } from './carteDeConstatDeComparaison';
 import { couleurDuRoleVue, ENCRE_D_APERCU, enGris, nuancesVues, type AffichageDApercu, type RoleDApercu } from './apercu';
 
 export interface GestesDeLaCarteDeComparaison {
@@ -31,14 +32,12 @@ export interface CarteDeComparaisonUi {
   afficher(recette: Recette, paires: readonly PaireTropProche[], etat: EtatHarmonisation, ordre: readonly string[]): void;
 }
 
-/** L'alerte du socle que chaque ton de constat prend. */
-const ALERTE_DU_TON: Readonly<Record<ConstatDeComparaison['ton'], TypeDAlerte>> = { avertissement: 'corriger', succes: 'tenu', info: 'info' };
-
 /** Les rangées de composants sous les noms : plein, contour, message, lien. */
 const RANGEES_DE_COMPOSANTS = 4;
 
 function construireVues(i18n: Localisation) {
   const { createChoix } = creerVuesChoix(i18n);
+  const { carteVivante, dessinerLaCarte } = creerVuesConstats(i18n);
   const { TEXTES_DE_L_HARMONISATION: { comparaison: TEXTES }, nomDeLaPalette } = i18n.messages;
 
   function createCarteDeComparaison(gestes: GestesDeLaCarteDeComparaison): CarteDeComparaisonUi {
@@ -139,7 +138,7 @@ function construireVues(i18n: Localisation) {
       return element;
     }
 
-    /** Les segments d'un constat : les rangs impairs sont des noms de palettes, en gras. */
+    /** Les segments d'un constat : les rangs impairs sont des noms de palettes. */
     function segments(recette: Recette, constat: ConstatDeComparaison): readonly Texte[] {
       switch (constat.genre) {
         case 'paire': return TEXTES.constats.paire(nom(recette, constat.palettes[0]), nom(recette, constat.palettes[1]), constat.sansSortie);
@@ -151,20 +150,7 @@ function construireVues(i18n: Localisation) {
     }
 
     function ligneDeConstat(recette: Recette, constat: ConstatDeComparaison): HTMLDivElement {
-      const element = document.createElement('div');
-      element.className = 'constat-de-comparaison';
-      element.dataset.ton = constat.ton;
-      const icone = document.createElement('i');
-      icone.setAttribute('aria-hidden', 'true');
-      icone.append(creerIcone(ALERTE_DU_TON[constat.ton]));
-      const texte = document.createElement('span');
-      segments(recette, constat).forEach((segment, rang) => {
-        const morceau = document.createElement(rang % 2 === 1 ? 'b' : 'span');
-        i18n.lier(morceau, 'textContent', segment);
-        texte.append(morceau);
-      });
-      element.append(icone, texte);
-      return element;
+      return carteVivante(() => dessinerLaCarte(carteDuConstatDeComparaison(constat, segments(recette, constat).map(lireTexte), (id) => nom(recette, id))));
     }
 
     return {

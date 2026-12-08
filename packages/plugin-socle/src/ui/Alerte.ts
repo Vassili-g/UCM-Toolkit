@@ -118,12 +118,12 @@ export function svgDeLAlerte(type: TypeDAlerte, taille = 12): string {
   return `<svg xmlns="${ESPACE_SVG}" viewBox="0 0 12 12" width="${taille}" height="${taille}" aria-hidden="true">${formes.join('')}</svg>`;
 }
 
-/** L'icône et le mot d'un type, de sa couleur. */
-export function creerGravite(type: TypeDAlerte): HTMLSpanElement {
+/** L'icône et le mot d'un type, de sa couleur. `mot` remplace le mot français du kit, pour un plugin bilingue. */
+export function creerGravite(type: TypeDAlerte, mot?: string): HTMLSpanElement {
   const element = document.createElement('span');
   element.className = 'gravite';
   poserTon(element, type);
-  element.append(creerIcone(type), libelleDuType(type));
+  element.append(creerIcone(type), mot ?? libelleDuType(type));
   return element;
 }
 

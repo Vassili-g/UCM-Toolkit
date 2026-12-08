@@ -5,6 +5,7 @@ import test from 'node:test';
 import { FORMAT_RECETTE, GARANTIES, classerRecette, recetteParDefaut, verifierPromesses, type Alerte, type Promesse } from 'ucm-couleur';
 
 import { nouvellePalette } from '../src/edition';
+import { sansCarte } from './aides/sansCarte';
 
 import type { GroupeDePromesses } from '../src/presentation';
 import {
@@ -45,12 +46,12 @@ import * as francais from '../src/i18n/fr';
 import type { Catalogue } from '../src/i18n/catalogue';
 
 test('[VAR-08] un nom tenu par une autre palette de la recette nomme cette palette, et la ligne des tokens aussi', () => {
-  assert.deepEqual(francais.nomDejaPris('OceanBlue', 'Color/OceanBlue/Soft/Light/50', 'Ocean-Blue'), {
+  assert.deepEqual(sansCarte(francais.nomDejaPris('OceanBlue', 'Color/OceanBlue/Soft/Light/50', 'Ocean-Blue')), {
     ou: 'Tokens non écrits : OceanBlue',
     quoi: 'La variable « Color/OceanBlue/Soft/Light/50 » appartient déjà à Ocean-Blue.',
     geste: 'Renommez l’une des deux palettes, ou changez le groupe de la destination des tokens.',
   });
-  assert.deepEqual(anglais.nomDejaPris('OceanBlue', 'Color/OceanBlue/Soft/Light/50', 'Ocean-Blue'), {
+  assert.deepEqual(sansCarte(anglais.nomDejaPris('OceanBlue', 'Color/OceanBlue/Soft/Light/50', 'Ocean-Blue')), {
     ou: 'Tokens not written: OceanBlue',
     quoi: 'The variable “Color/OceanBlue/Soft/Light/50” already belongs to Ocean-Blue.',
     geste: 'Rename one of the two palettes, or change the group in the token destination.',
@@ -91,13 +92,13 @@ test('[VAR-07] une écriture défaite dit si le fichier est comme avant, ou ce q
 test('[VAR-07] une palette interrompue dont des variables restent nomme la première et propose de les remplacer', () => {
   assert.equal(francais.ecritureInterrompue('Bleu', 'x').quoi, 'Figma a interrompu l’écriture. Les variables créées pour cette palette ont été retirées.');
   const plusieurs = [{ nom: 'Color/Bleu/50', variable: true }, { nom: 'Color/Bleu/100', variable: true }];
-  assert.deepEqual(francais.ecritureInterrompue('Bleu', 'refusé', plusieurs), {
+  assert.deepEqual(sansCarte(francais.ecritureInterrompue('Bleu', 'refusé', plusieurs)), {
     ou: 'Écriture interrompue : Bleu',
     quoi: 'Figma a interrompu l’écriture. 2 variables gardent un changement de cette écriture, dont Color/Bleu/50.',
     geste: 'Écrivez de nouveau la palette : elle proposera de remplacer ces variables.',
     detail: 'Détail de l’erreur : refusé',
   });
-  assert.deepEqual(anglais.ecritureInterrompue('Bleu', 'refused', plusieurs), {
+  assert.deepEqual(sansCarte(anglais.ecritureInterrompue('Bleu', 'refused', plusieurs)), {
     ou: 'Writing interrupted: Bleu',
     quoi: 'Figma interrupted the writing. 2 variables keep a change from this writing, including Color/Bleu/50.',
     geste: 'Write the palette again: it will offer to replace these variables.',
@@ -227,7 +228,7 @@ test('[VER-09] chaque alerte a ses trois parties, où, quoi et geste', () => {
 test('[VER-08] une alerte ne donne aucune ligne de mesure : une proximité se lit sans ΔEok', () => {
   for (const alerte of Object.values(ALERTES)) {
     const constat = constatDAlerte(alerte, CONTEXTE);
-    assert.equal(constat.mesures, undefined, alerte.code);
+    assert.equal(constat.mesure, undefined, alerte.code);
     assert.ok(!/ΔEok/.test(constat.ou + constat.quoi + constat.geste), alerte.code);
   }
 });
@@ -287,7 +288,8 @@ test('[VER-06] un groupe de promesses nomme la garantie par son langage courant 
   const constat = constatDeGroupe(manque, 'Bleu');
   assert.equal(constat.ou, 'Texte sur fond teinté, sur le fond teinté survolé (surface/foreground sur surface/hover) · Bleu, thème Dark');
   assert.equal(constat.quoi, 'Contraste insuffisant. Minimum : 4,5:1.');
-  assert.deepEqual(constat.mesures, ['Soft : 4,62:1 · Respectée', 'Vivid : 4,31:1 · À corriger']);
+  assert.deepEqual(constat.mesure?.lignes.map((ligne) => [ligne.gauche.segments.map((segment) => segment.texte).join(' '), ligne.ratio, ligne.tenu]), [['Bleu Soft', '4,62:1', true], ['Bleu Vivid', '4,31:1', false]]);
+  assert.equal(constat.mesure?.seuil, '4,5:1');
   assert.equal(constat.geste, 'Modifiez le réglage global ou le Color shift, puis vérifiez le contraste.');
   assert.equal(constatEn(manque, 'Blue').ou, 'Text on tinted fill, on the tinted fill, hovered (surface/foreground on surface/hover) · Blue, Dark theme');
 });
@@ -404,12 +406,8 @@ test('[UI-09] le résultat d’un profil se lit en signe et en mots', () => {
   assert.equal(resultatDuProfil('vivid', 2), 'Vivid ✗ 2');
   assert.equal(resultatDuProfilEnMots('vivid', 1), 'Vivid : 1 garantie manquée');
   assert.equal(resultatDuProfilEnMots('soft', 0), 'Soft : toutes les garanties sont respectées');
-  assert.equal(TEXTES_DES_GARANTIES.echec('default', 2.924, 3), 'État default : 2,92:1 pour un minimum de 3:1');
-  assert.equal(TEXTES_DES_GARANTIES.echec('page', 4.1, 4.5), 'Sur la page : 4,10:1 pour un minimum de 4,5:1');
   assert.equal(TEXTES_DES_GARANTIES.noteDuTexteDesBoutons('light', 'blanc'), ' suit le réglage « Texte des boutons » du thème Light : blanc.');
   assert.equal(TEXTES_DES_GARANTIES.filet(300), ' 300 · filet, sans minimum de contraste');
-  assert.equal(TEXTES_DES_GARANTIES.echec('subtle', 4.1, 4.5), 'Sur le fond teinté léger : 4,10:1 pour un minimum de 4,5:1');
-  assert.equal(anglais.TEXTES_DES_GARANTIES.echec('subtle', 4.1, 4.5), 'On the subtle tinted fill: 4.10:1 against a minimum of 4.5:1');
 });
 
 test('[UI-09] les garanties 8 et 9 ont leur libellé, dans les deux langues', () => {

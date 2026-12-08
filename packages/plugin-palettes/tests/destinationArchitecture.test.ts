@@ -12,6 +12,7 @@ import { texteDuSuivi } from '../src/variables/suivi';
 import { FauxFigma } from './figmaDeTest';
 import * as fr from '../src/i18n/fr';
 import * as en from '../src/i18n/en';
+import { sansCarte } from './aides/sansCarte';
 
 const vide = recetteParDefaut();
 const palette = nouvellePalette(vide, 'p-0000000a', '#1E6FD9', 1)!;
@@ -97,22 +98,22 @@ test('une déclaration UCM activée après le rangement refuse de réécrire des
 });
 
 test('les refus de couche nomment la collection et le choix des primitives dans les deux langues', () => {
-  assert.deepEqual(fr.refusDeLaDestination('couche', 'Theme'), {
+  assert.deepEqual(sansCarte(fr.refusDeLaDestination('couche', 'Theme')), {
     ou: 'Collection',
     quoi: 'La collection « Theme » est une couche de l’architecture UCM. Elle ne porte que des alias vers les primitives.',
     geste: 'Choisissez la collection des primitives.',
   });
-  assert.deepEqual(fr.coucheInterdite('Bleu', 'Theme'), {
+  assert.deepEqual(sansCarte(fr.coucheInterdite('Bleu', 'Theme')), {
     ou: 'Tokens non écrits : Bleu',
     quoi: fr.refusDeLaDestination('couche', 'Theme').quoi,
     geste: 'Changez la destination des tokens : choisissez la collection des primitives.',
   });
-  assert.deepEqual(en.refusDeLaDestination('couche', 'Theme'), {
+  assert.deepEqual(sansCarte(en.refusDeLaDestination('couche', 'Theme')), {
     ou: 'Collection',
     quoi: 'The collection “Theme” is a layer of the UCM architecture. It only holds aliases to the primitives.',
     geste: 'Choose the primitives collection.',
   });
-  assert.deepEqual(en.coucheInterdite('Bleu', 'Theme'), {
+  assert.deepEqual(sansCarte(en.coucheInterdite('Bleu', 'Theme')), {
     ou: 'Tokens not written: Bleu',
     quoi: en.refusDeLaDestination('couche', 'Theme').quoi,
     geste: 'Change the token destination: choose the primitives collection.',

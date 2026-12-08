@@ -31,7 +31,7 @@ Plugin UCM Palettes : ucm-palettes-plugin, privé.
 - ordreDesPalettes.ts : ordre d'affichage des palettes : par teinte (Création, Comparaison), par nom (Gestion) ; la recette garde le sien
 - vision.ts : trois visions des couleurs que la roue simule, par matrice en sRGB linéaire
 - roueDesTeintes.ts : géométrie de la roue des teintes : position d'une teinte, teinte visée par le pointeur, arc d'une paire, hauteur des noms
-- i18n/ : registre des langues, catalogues anglais et français, traducteur, séparateur décimal
+- i18n/ : registre des langues, catalogues anglais et français, traducteur, séparateur décimal ; `objetsDeConstat.ts` : les mentions et l'encart de mesure qu'un constat cite, communs aux deux langues
 - variables/ : modèle pur des variables, sans Figma ni DOM
 - ui/ : en-tête du socle, onglets Création, Vérification, Comparaison et Gestion, Configuration à deux onglets, Palettes et Général
 
@@ -87,7 +87,7 @@ Plugin UCM Palettes : ucm-palettes-plugin, privé.
 - couleur/ : sélecteur de couleur embarqué, ses formats Hex, RGB et HSL, pastilles qu'il propose, une couleur par image pendant un glisser suivi sur le document
 - nuancier.ts : aperçu peint du fond de la page du thème montré, sans bascule : case du texte des boutons, pastilles en grille, bandes des dossiers et leurs rayures, survol lié, choix et relâche d'une nuance, détail d'une nuance
 - badge.ts : badge d'un niveau WCAG, AAA, AA ou AA ✗, et ce qu'il juge pour l'assistance technique
-- garanties.ts : carte des garanties, fixe, dans Vérification : en-tête sans thème, rangée en tête du corps pour le choix Soft/Vivid « Afficher » (deux intensités), liens vers l'autre thème, réglette et arcs, un encadré par minimum, états en colonnes, une ligne par association
+- garanties.ts : carte des garanties, fixe, dans Vérification : en-tête sans thème, rangée en tête du corps pour le choix Soft/Vivid « Afficher » (deux intensités), liens vers l'autre thème, réglette et arcs, un encadré par minimum, états en colonnes, une ligne par association ; sous une ligne en échec, une carte de constat par fond manqué
 - specimens.ts : spécimen d'un rôle : bouton, texte, champ, anneau, trait ou aplat
 - selecteur.ts : palette ouverte, en liste déroulante avec la pastille de chaque référence et le verdict de chaque palette, en icône d'alerte du socle (`creerIconeDeVerdict`)
 - creation.ts : une palette neuve, en carte : nom, référence, modèle, intensités
@@ -118,8 +118,9 @@ Plugin UCM Palettes : ucm-palettes-plugin, privé.
 - styles.css : règles propres à Palettes ; le build place le `socle.css` de plugin-socle avant elles
 - pont.ts : seule porte d'envoi de l'interface vers le sandbox, symétrique de `versUi` dans `code.ts`
 - annulation.ts : annulation dans la session : ouverture de chaque palette, pile des recettes rangées et rétablissement, en valeurs seules
-- mentionsDesCalques.ts : les calques d'un constat, dessinés par la mention de layer du socle
-- constats.ts : messages de l'interface, un bloc par message (trois parties, mesures, détail replié, liens vers les réglages), groupés par sévérité
+- mentionsDesCalques.ts : la mention de layer d'un calque cité par un constat
+- constats.ts : messages de l'interface, une carte commune du socle par message (tête, ligne Où en objets, encart de mesure, de calques ou de détail, réglages en actions), redessinée à chaque langue, groupés par sévérité
+- harmonisation/carteDeConstatDeComparaison.ts : un constat de la comparaison en carte (tête du ton, palettes en ligne Où)
 - modeleDesGaranties.ts : ce que la carte « Garanties de contraste » montre : G1 à G9 rangées dans les six colonnes de fonds, sans DOM ni texte
 - paletteReglee.ts : la palette figée posée sur les réglages que la reprise a trouvés
 - reglagesAvances.ts : dépliant « Réglages avancés » de la configuration de la palette : modèle, intensités, « Référence exacte dans » et résumé à droite

@@ -4,11 +4,7 @@ import test from 'node:test';
 
 import * as anglais from '../src/i18n/en';
 import * as francais from '../src/i18n/fr';
-import { avecClasse, descendants, Noeud } from '../../plugin-socle/tests/aides/noeudsDeMention';
-import { mentionsDesCalques } from '../src/ui/mentionsDesCalques';
-
-/** La forme du signe : les attributs de ses tracés, qui diffèrent d'un signe à l'autre. */
-const traceDuSigne = (signe: Noeud): string => JSON.stringify(descendants(signe).map((n) => [...n.attributs]));
+import { mentionDeCalque } from '../src/ui/mentionsDesCalques';
 
 const CALQUES = [{ nom: 'Note', type: 'TEXT' }, { nom: 'Flèche', type: 'VECTOR' }];
 
@@ -19,18 +15,6 @@ for (const [langue, i18n] of [['fr', francais], ['en', anglais]] as const) {
     assert.doesNotMatch(`${constat.quoi} ${constat.geste}`, /Note|Flèche/);
   });
 
-  test(`[${langue}] une mention de layer par calque, avec le signe de son type`, () => {
-    const constat = i18n.constatDesCalquesEtrangers('Bleu', CALQUES);
-    const liste = mentionsDesCalques(constat.calques ?? []) as unknown as Noeud;
-    const mentions = avecClasse(liste, 'mention-layer');
-    assert.equal(mentions.length, 2);
-    assert.ok(mentions.every((m) => m.classes.has('mention')));
-    assert.deepEqual(mentions.map((m) => avecClasse(m, 'mention-nom')[0]!.textContent), ['Note', 'Flèche']);
-    const signes = mentions.map((m) => avecClasse(m, 'mention-signe'));
-    assert.deepEqual(signes.map((s) => s.length), [1, 1], 'sans porteur : un signe par calque');
-    assert.notEqual(traceDuSigne(signes[0]![0]!), traceDuSigne(signes[1]![0]!), 'un texte et un vecteur n’ont pas le même signe');
-  });
-
   test(`[${langue}] un calque seul garde la phrase du singulier`, () => {
     const seul = i18n.constatDesCalquesEtrangers('Bleu', [CALQUES[0]!]);
     const plusieurs = i18n.constatDesCalquesEtrangers('Bleu', CALQUES);
@@ -38,6 +22,13 @@ for (const [langue, i18n] of [['fr', francais], ['en', anglais]] as const) {
     assert.notEqual(seul.geste, plusieurs.geste);
   });
 }
+
+test('une mention de layer par calque, avec le signe de son type et sans porteur', () => {
+  const mentions = CALQUES.map(mentionDeCalque);
+  assert.ok(mentions.every((m) => m.sorte === 'layer'));
+  assert.deepEqual(mentions.map((m) => m.segments.map((s) => s.texte)), [['Note'], ['Flèche']]);
+  assert.notEqual(mentions[0]!.segments[0]!.signe, mentions[1]!.segments[0]!.signe, 'un texte et un vecteur n’ont pas le même signe');
+});
 
 test('les deux langues portent les mêmes calques et le même nombre de parties', () => {
   const fr = francais.constatDesCalquesEtrangers('Bleu', CALQUES);

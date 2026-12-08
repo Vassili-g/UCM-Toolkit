@@ -41,10 +41,11 @@ import {
 import { glypheDuSigne } from '@ucm-kit/core/referentiel';
 import { texteDuType } from 'ucm-plugin-socle/src/ui/Alerte';
 import type { AnalyseDePalette } from '../analyse';
-import { ciblesDeLaPromesse, type CibleDAction } from '../presentation';
+import { ciblesDeLaPromesse, groupesManques, type CibleDAction } from '../presentation';
 import { creerVuesBadge } from './badge';
 import { createCarte } from './carte';
 import { createRangeeDesChoix, creerVuesChoix } from './choix';
+import { creerVuesConstats } from './constats';
 import { creerGlyphe } from './glyphes';
 import { suivreLaLargeur } from './largeur';
 import { memoriserVues, lireTexte, type Localisation, type MessageLocalise, type Texte } from './localisation';
@@ -91,10 +92,11 @@ export interface GarantiesUi {
 
 function construireVues(i18n: Localisation) {
   const { badgeDeNiveau } = creerVuesBadge(i18n);
+  const { blocDeConstat } = creerVuesConstats(i18n);
   const { createChoixDuProfil } = creerVuesChoix(i18n);
   const { encresSur } = creerVuesNuancier(i18n);
   const { specimenDuRole } = creerVuesSpecimens(i18n);
-  const { LIBELLE_DE_LA_VARIABLE, LIBELLES_DES_CIBLES, NOM_DU_TEXTE_DES_BOUTONS, TEXTES_DES_GARANTIES, TEXTES_DE_L_ONGLET, TEXTES_DU_NUANCIER, contrasteEcrit, jugementDuSeuil, niveauEcrit, resultatDuProfil, resultatDuProfilEnMots } = i18n.messages;
+  const { LIBELLE_DE_LA_VARIABLE, NOM_DU_TEXTE_DES_BOUTONS, TEXTES_DES_GARANTIES, TEXTES_DE_L_ONGLET, TEXTES_DU_NUANCIER, contrasteEcrit, jugementDuSeuil, niveauEcrit, resultatDuProfil, resultatDuProfilEnMots, constatDeGroupe, nomDeLaPalette } = i18n.messages;
 
   const SVG = 'http://www.w3.org/2000/svg';
 
@@ -372,23 +374,14 @@ function construireVues(i18n: Localisation) {
       }
       rangee.append(qui, ...ligne.cases.map(({ colonne, promesse }) => caseDeLaLigne(colonne, promesse, recette)));
 
-      const echecs = ligne.cases.filter(({ promesse }) => promesse.verdict === 'manquee');
-      if (echecs.length === 0) return [rangee];
+      if (!ligne.cases.some(({ promesse }) => promesse.verdict === 'manquee')) return [rangee];
+      // Un groupe par fond manqué, avec la mesure de chaque intensité : la même carte que la liste de l'onglet Vérification.
+      const nom = nomDeLaPalette(entrees!.palette);
       const echec = document.createElement('div');
       echec.className = 'garantie-echec';
-      for (const { colonne, promesse } of echecs) echec.append(paragraphe(TEXTES_DES_GARANTIES.echec(colonne, promesse.contraste, promesse.seuil)));
-      const liens = document.createElement('div');
-      liens.className = 'constat-liens';
-      for (const cible of ciblesDeLaPromesse()) {
-        const lien = document.createElement('button');
-        lien.type = 'button';
-        lien.className = 'lien-de-constat';
-        lien.dataset.cible = cible;
-        i18n.lier(lien, 'textContent', LIBELLES_DES_CIBLES[cible]);
-        lien.addEventListener('click', () => gestes.ouvrir(cible));
-        liens.append(lien);
+      for (const groupe of groupesManques(ligne.cases.map(({ promesse }) => promesse))) {
+        echec.append(blocDeConstat(constatDeGroupe(groupe, nom), 'promesse', { cibles: ciblesDeLaPromesse(), ouvrir: (cible) => gestes.ouvrir(cible) }));
       }
-      echec.append(liens);
       return [rangee, echec];
     }
 
