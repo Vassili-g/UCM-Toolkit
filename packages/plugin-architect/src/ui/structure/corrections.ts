@@ -1,34 +1,25 @@
 /**
- * Les corrections de structure : une carte par rôle de variable manquante, une par rôle et par mode de cran, une par correction de mode,
- * une par dossier de scopes, rangées dans le conteneur de leur catégorie (Variables manquantes, Crans, Modes, Scopes). Chaque ligne se
- * coche. Seul un remplacement unique d'alias de composant arrive coché. Le module garde les choix du designer à la relecture. Le
+ * Les corrections de structure : une carte commune du socle (`creerCarteDeConstat`) par rôle de variable manquante, par rôle et par mode
+ * de cran, par correction de mode et par dossier de scopes, rangées dans le conteneur de leur catégorie (Variables manquantes, Crans,
+ * Modes, Scopes). `./carte.ts` donne les données de chaque carte ; chaque correction est une ligne de son encart, avec sa case. Seul un
+ * remplacement unique d'alias de composant arrive coché. Le module garde les cases cochées et redessine les cartes à chaque case. Le
  * pied commun (`tokens/cochage.ts`) compte les lignes cochées et envoie leurs identifiants, que le sandbox relit avant d'écrire.
- * « Tout cocher » et « Tout décocher » de chaque catégorie sont rendus ici, et le panneau les pose sous la bande de la section. Le
- * designer voit le scope tel que la fenêtre Edit variable de Figma le nomme.
+ * « Tout cocher » et « Tout décocher » de chaque catégorie sont rendus ici, et le panneau les pose sous la bande de la section.
  *
- * Une catégorie de plus de `SEUIL_DE_LISTE` cartes les range dans une liste virtuelle (`virtualisation.ts`). Les cases cochées et les
- * cartes dépliées vivent dans des ensembles du module, et « Tout cocher » les lit : une carte hors du DOM compte comme les autres.
- * Une carte créée à son arrivée à l'écran prend ses cases dans ces ensembles.
+ * Une catégorie de plus de `SEUIL_DE_LISTE` cartes les range dans une liste virtuelle (`virtualisation.ts`). Les cases cochées vivent
+ * dans un ensemble du module, et « Tout cocher » le lit : une carte hors du DOM compte comme les autres. Une carte créée à son arrivée
+ * à l'écran prend ses cases dans cet ensemble.
  */
+import type { CarteDeConstat } from '@ucm-kit/core/referentiel';
 import { creerAlerte } from 'ucm-plugin-socle/src/ui/Alerte';
-import { creerTermeFigma } from 'ucm-plugin-socle/src/ui/Terme';
-import { creerChemin, creerCheminEnPhrase, creerSegmentAncien, creerSegmentNouveau } from 'ucm-plugin-socle/src/ui/Chemin';
-import { creerColonnes, creerLigneDeDiff, creerResultat } from 'ucm-plugin-socle/src/ui/Changement';
+import { creerCheminEnPhrase } from 'ucm-plugin-socle/src/ui/Chemin';
+import { creerCarteDeConstat, type GestesDeCarte } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
+import { creerResultat } from 'ucm-plugin-socle/src/ui/Changement';
 import { TEXTES } from '../textes';
 import { creerLesGestesDeSection } from '../tokens/cochage';
 import { creerHoteDeCartes, type CarteDeSection, type HoteDeCartes } from '../virtualisation';
-import { creerCarte, poserLesMorceaux } from './carte';
-import {
-  morceauxCites,
-  segmentsQuiChangent,
-  type CarteDeCrans,
-  type CarteDeModes,
-  type CarteDeScopes,
-  type CarteDeVariables,
-  type CorrectionsLues,
-  type LigneDeCran,
-  type LigneDeCreation,
-} from './lecture';
+import { carteDeCrans, carteDeModes, carteDeScopes, carteDeVariablesManquantes, type OptionsDeCorrection } from './carte';
+import type { CorrectionsLues } from './lecture';
 
 /** Les catégories dont les corrections se rangent dans un conteneur à elles. */
 export type CategorieDeCorrection = 'manquantes' | 'crans' | 'modes' | 'scopes';
@@ -45,8 +36,8 @@ export interface CorrectionsDeStructure {
   /** Décoche toutes les lignes, ou celles d'une catégorie. */
   toutDecocher(categorie?: CategorieDeCorrection): void;
   /**
-   * Désactive les cases et les gestes de section tant que les lignes affichées sont celles de la révision précédente. Les lignes
-   * cochées restent cochées ; une ligne créée plus tard, par la liste virtuelle, naît désactivée.
+   * Grise les cases et les gestes de section tant que les lignes affichées sont celles de la révision précédente. Les lignes cochées
+   * restent cochées ; une ligne créée plus tard, par la liste virtuelle, naît grisée.
    */
   figer(figees: boolean): void;
   /** « Tout cocher » et « Tout décocher » de chaque catégorie ; l'élément est masqué quand la catégorie n'a aucune ligne. */
@@ -70,27 +61,12 @@ export interface OptionsDeCorrections {
   readonly questionsSeules?: () => boolean;
 }
 
-/** Un chemin écrit en texte, dont les segments qui changent prennent la couleur de leur colonne. */
-function cheminAvecSegments(nom: string, marques: readonly number[], colonne: 'ancien' | 'nouveau'): Node[] {
-  const noeuds: Node[] = [];
-  let texte = '';
-  nom.split('/').forEach((segment, rang) => {
-    const devant = rang > 0 ? '/' : '';
-    if (!marques.includes(rang)) {
-      texte += `${devant}${segment}`;
-      return;
-    }
-    if (`${texte}${devant}` !== '') noeuds.push(document.createTextNode(`${texte}${devant}`));
-    texte = '';
-    noeuds.push(colonne === 'ancien' ? creerSegmentAncien(segment) : creerSegmentNouveau(segment));
-  });
-  if (texte !== '') noeuds.push(document.createTextNode(texte));
-  return noeuds;
-}
-
-const libelles = (scopes: readonly string[]): string => scopes.map(TEXTES.scopeDeFigma).join(', ');
-
 const CATEGORIES: readonly CategorieDeCorrection[] = ['manquantes', 'crans', 'modes', 'scopes'];
+
+interface CartePosee {
+  element: HTMLElement;
+  readonly dessiner: () => HTMLElement;
+}
 
 export function monterLesCorrections({ element, hotes, auChangement, questionsSeules }: OptionsDeCorrections): CorrectionsDeStructure {
   element.hidden = true;
@@ -108,10 +84,7 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
   /** Les lignes cochées : une ligne qui n'y est pas est décochée, donc toute ligne arrive décochée, relecture comprise. */
   const cochees = new Set<string>();
   let figees = false;
-  /** Les cartes dépliées par le designer : une lecture qui revient ne les replie pas. */
-  const deplies = new Set<string>();
-  const cases = new Map<string, HTMLInputElement>();
-  const casesDeCarte: { readonly element: HTMLInputElement; readonly ids: readonly string[] }[] = [];
+  let posees: CartePosee[] = [];
   const listes = Object.fromEntries(CATEGORIES.map((categorie) => [categorie, creerHoteDeCartes(hotes[categorie], questionsSeules)])) as Record<CategorieDeCorrection, HoteDeCartes>;
   const gestes = Object.fromEntries(CATEGORIES.map((categorie) => {
     const deLaCategorie = creerLesGestesDeSection(() => cocherLes(idsParCategorie[categorie], true), () => cocherLes(idsParCategorie[categorie], false));
@@ -119,261 +92,43 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
     return [categorie, deLaCategorie];
   })) as Record<CategorieDeCorrection, HTMLElement>;
 
-  function rafraichir(): void {
-    for (const [id, caseACocher] of cases) {
-      caseACocher.checked = cochees.has(id);
-      caseACocher.disabled = figees;
-    }
-    for (const carte of casesDeCarte) {
-      accorderLaCaseDeCarte(carte);
-      carte.element.disabled = figees;
+  const options = (): OptionsDeCorrection => ({ cochees, inactif: figees });
+
+  /** Remplace chaque carte par son dessin à jour ; le focus reste sur la même case ou le même bouton. */
+  function redessiner(): void {
+    for (const posee of posees) {
+      const actif = document.activeElement as HTMLElement | null;
+      const balise = actif !== null && posee.element.contains(actif) ? actif.tagName.toLowerCase() : null;
+      const rang = balise === null ? -1 : Array.from(posee.element.querySelectorAll<HTMLElement>(balise)).indexOf(actif!);
+      const suivant = posee.dessiner();
+      posee.element.replaceWith(suivant);
+      posee.element = suivant;
+      if (balise !== null && rang >= 0) Array.from(suivant.querySelectorAll<HTMLElement>(balise))[rang]?.focus();
     }
     for (const categorie of CATEGORIES) for (const bouton of Array.from(gestes[categorie].querySelectorAll<HTMLButtonElement>('button'))) bouton.disabled = figees;
   }
 
-  function accorderLaCaseDeCarte({ element: caseACocher, ids: deLaCarte }: { readonly element: HTMLInputElement; readonly ids: readonly string[] }): void {
-    const nombre = deLaCarte.filter((id) => cochees.has(id)).length;
-    caseACocher.checked = nombre === deLaCarte.length;
-    caseACocher.indeterminate = nombre > 0 && nombre < deLaCarte.length;
-  }
-
-  /** Coche ou décoche ces lignes, remet les cases d'accord, puis prévient le pied commun. */
+  /** Coche ou décoche ces lignes, redessine les cartes, puis prévient le pied commun. */
   function cocherLes(lignes: readonly string[], coche: boolean): void {
     for (const id of lignes) {
       if (coche) cochees.add(id);
       else cochees.delete(id);
     }
-    rafraichir();
+    redessiner();
     auChangement();
   }
 
-  function creerLaCase(libelle: string, deLaCarte: readonly string[]): HTMLInputElement {
-    const caseACocher = document.createElement('input');
-    caseACocher.type = 'checkbox';
-    caseACocher.className = 'case';
-    caseACocher.setAttribute('aria-label', libelle);
-    caseACocher.addEventListener('change', () => cocherLes(deLaCarte, caseACocher.checked));
-    accorderLaCaseDeCarte({ element: caseACocher, ids: deLaCarte });
-    caseACocher.disabled = figees;
-    return caseACocher;
-  }
-
-  /** Une ligne de diff dont la case coche la correction. */
-  function creerLaLigne(id: string, nom: string, avant: Node[], apres: Node[]): HTMLElement {
-    const dedans = (noeuds: Node[]): DocumentFragment => {
-      const morceau = document.createDocumentFragment();
-      morceau.append(...noeuds);
-      return morceau;
+  /** Une carte dessinée d'après ce qui est coché maintenant ; ses cases cochent les lignes de la carte. */
+  function suivre(lignes: readonly { readonly id: string }[], donnees: () => CarteDeConstat): HTMLElement {
+    const deLaCarte = lignes.map(({ id }) => id);
+    const gestesDeLaCarte: GestesDeCarte = {
+      ligneCochee: (id, coche) => cocherLes([id], coche),
+      toutesCochees: (coche) => cocherLes(deLaCarte, coche),
     };
-    const ligne = creerLigneDeDiff(dedans(avant), dedans(apres));
-    const caseACocher = ligne.querySelector('input') as HTMLInputElement;
-    caseACocher.setAttribute('aria-label', TEXTES.caseDeCorrection(nom));
-    caseACocher.addEventListener('change', () => cocherLes([id], caseACocher.checked));
-    caseACocher.checked = cochees.has(id);
-    caseACocher.disabled = figees;
-    cases.set(id, caseACocher);
-    return ligne;
-  }
-
-  /** Une carte repliée ou dépliée, dont la case coche toutes les lignes, sous une phrase qui cite un chemin. */
-  function carteDe(cle: string, tete: readonly (string | Node)[], meta: readonly (string | Node)[], nomDeLaCase: string, lignesDeLaCarte: readonly { readonly id: string }[], corps: HTMLElement): HTMLElement {
-    const action = document.createElement('span');
-    action.className = 'bloc-phrase';
-    action.append(...tete);
-    const deLaCarte = lignesDeLaCarte.map(({ id }) => id);
-    const caseDeCarte = creerLaCase(TEXTES.caseDeCarte(nomDeLaCase), deLaCarte);
-    casesDeCarte.push({ element: caseDeCarte, ids: deLaCarte });
-    return creerCarte({
-      tete: [action],
-      meta,
-      caseACocher: caseDeCarte,
-      corps,
-      deplie: deplies.has(cle),
-      auBasculement: (ouvert) => (ouvert ? deplies.add(cle) : deplies.delete(cle)),
-    }).element;
-  }
-
-  function carteDeVariables(carte: CarteDeVariables): HTMLElement {
-    const corps = document.createElement('div');
-    corps.append(creerColonnes(TEXTES.legendeAujourdhui, TEXTES.legendeApres));
-    const portees = TEXTES.scopesDeLaVariable(libelles(carte.scopes));
-    const ligneDeCreation = (ligne: LigneDeCreation): HTMLElement => {
-      const avant = document.createElement('span');
-      const absente = document.createElement('span');
-      absente.className = 'meta';
-      absente.textContent = TEXTES.absente;
-      avant.append(creerChemin(ligne.nom), document.createElement('br'), absente);
-      const apres = document.createElement('span');
-      apres.append(creerChemin(ligne.nom));
-      for (const { mode, cible } of ligne.cibles) apres.append(document.createElement('br'), nouveauEnPhrase(TEXTES.cibleDuMode(mode, cible)));
-      if (!carte.collection) apres.append(document.createElement('br'), nouveau(portees));
-      return creerLaLigne(ligne.id, ligne.nom, [avant], [apres]);
-    };
-    corps.append(...carte.lignes.map(ligneDeCreation));
-    if (carte.collection) return carteDe(carte.cle, [TEXTES.creerLeLien.debut, creerCheminEnPhrase(carte.role), TEXTES.creerLeLien.dans, creerCheminEnPhrase(carte.collection)], [], carte.role, carte.lignes, corps);
-    const { debut, fin } = TEXTES.creerDansPalettes(carte.lignes.length);
-    const [premier, second] = carte.crans;
-    const numeriques = carte.crans.every(({ valeur }) => typeof valeur === 'number');
-    const vise = carte.crans.length === 2
-      ? (numeriques ? TEXTES.viseLesCrans : TEXTES.viseLesCouleurs)(premier.valeur, second.valeur)
-      : carte.crans.map(({ mode, valeur }) => TEXTES.viseUnCran(mode, valeur)).join(' ');
-    return carteDe(
-      carte.cle,
-      [debut, creerCheminEnPhrase(carte.role), fin],
-      [vise === '' ? TEXTES.prevueDansChaquePalette : `${TEXTES.prevueDansChaquePalette} ${vise}`],
-      carte.role,
-      carte.lignes,
-      corps,
-    );
-  }
-
-  function carteDeCrans(carte: CarteDeCrans): HTMLElement {
-    const corps = document.createElement('div');
-    corps.append(creerColonnes(TEXTES.legendeAujourdhui, TEXTES.legendeApres));
-    const ligneDeCran = (ligne: LigneDeCran): HTMLElement => {
-      const marques = segmentsQuiChangent(ligne.avant, ligne.apres);
-      const avant = document.createElement('span');
-      const variable = document.createElement('span');
-      variable.className = 'meta';
-      variable.append(creerCheminEnPhrase(ligne.variable));
-      avant.append(...cheminAvecSegments(ligne.avant, marques, 'ancien'), document.createElement('br'), variable);
-      const apres = document.createElement('span');
-      apres.append(...cheminAvecSegments(ligne.apres, marques, 'nouveau'));
-      return creerLaLigne(ligne.id, ligne.variable, [avant], [apres]);
-    };
-    corps.append(...carte.lignes.map(ligneDeCran));
-    const { debut, fin } = TEXTES.viserLeCran(carte.attendu, carte.mode);
-    return carteDe(
-      carte.cle,
-      [debut, creerCheminEnPhrase(carte.role), fin],
-      [`${TEXTES.attendLeCranAujourdhui(carte.mode, carte.attendu, carte.lu)} ${TEXTES.changeLaCouleur}`],
-      carte.role,
-      carte.lignes,
-      corps,
-    );
-  }
-
-  /** La valeur en pixels que rend un chemin, en petite étiquette à sa droite, pour comparer l’avant et l’après. */
-  function valeurEnPixels(valeur: number | undefined): Node[] {
-    if (valeur === undefined) return [];
-    const etiquette = document.createElement('span');
-    etiquette.className = 'valeur-en-pixels';
-    etiquette.textContent = TEXTES.enPixels(valeur);
-    return [etiquette];
-  }
-
-  function carteDeModes(carte: CarteDeModes): HTMLElement {
-    const [ligne] = carte.lignes;
-    const marques = segmentsQuiChangent(ligne.avant, ligne.apres);
-    const corps = document.createElement('div');
-    corps.append(
-      creerColonnes(TEXTES.legendeAujourdhui, TEXTES.legendeApres),
-      creerLaLigne(
-        ligne.id, ligne.avant,
-        [...cheminAvecSegments(ligne.avant, marques, 'ancien'), ...valeurEnPixels(ligne.valeurAvant)],
-        // Une valeur écrite en dur n'a pas de chemin : la colonne Après montre seulement la valeur.
-        carte.enDur === undefined ? [...cheminAvecSegments(ligne.apres, marques, 'nouveau'), ...valeurEnPixels(ligne.valeurApres)] : valeurEnPixels(carte.enDur),
-      ),
-    );
-    const action = document.createElement('span');
-    action.className = 'bloc-phrase';
-    const phrase = carte.enDur !== undefined ? TEXTES.ecrireLaValeur(carte.enDur, carte.variable, carte.mode)
-      : carte.lien ? TEXTES.viserLaVariable(ligne.apres, carte.variable, carte.mode) : TEXTES.viserLaRampe(carte.mode, carte.variable);
-    poserLesMorceaux(action, morceauxCites(phrase));
-    const caseDeCarte = creerLaCase(TEXTES.caseDeCarte(carte.variable), [ligne.id]);
-    casesDeCarte.push({ element: caseDeCarte, ids: [ligne.id] });
-    return creerCarte({
-      tete: [action],
-      meta: carte.lien ? [] : [TEXTES.attendLeCran(carte.mode, carte.cran)],
-      caseACocher: caseDeCarte,
-      corps,
-      deplie: deplies.has(carte.cle),
-      auBasculement: (ouvert) => (ouvert ? deplies.add(carte.cle) : deplies.delete(carte.cle)),
-    }).element;
-  }
-
-  /** Les scopes d'une phrase, chacun en terme de Figma, joints par des virgules et un « et ». */
-  function scopesEnPhrase(scopes: readonly string[]): (string | Node)[] {
-    return scopes.flatMap((scope, rang) => [
-      ...(rang === 0 ? [] : [rang === scopes.length - 1 ? TEXTES.et : TEXTES.virgule]),
-      creerTermeFigma(TEXTES.scopeDeFigma(scope)),
-    ]);
-  }
-
-  function carteDeScopes(carte: CarteDeScopes): HTMLElement {
-    const corps = document.createElement('div');
-    corps.append(creerColonnes(TEXTES.legendeAujourdhui, TEXTES.legendeApres));
-    for (const ligne of carte.lignes) {
-      const avant = document.createElement('span');
-      const apres = document.createElement('span');
-      const scopesAvant = document.createElement('span');
-      scopesAvant.className = 'meta';
-      scopesAvant.textContent = libelles(carte.avant);
-      const scopesApres = document.createElement('span');
-      scopesApres.className = 'ch-ajout';
-      scopesApres.textContent = carte.apres.length === 0 ? TEXTES.aucunScope : libelles(carte.apres);
-      avant.append(creerChemin(ligne.avant), document.createElement('br'), scopesAvant);
-      apres.append(creerChemin(ligne.apres), document.createElement('br'), scopesApres);
-      // Une carte de plusieurs variables dit la première phrase une fois ; chaque variable dit par quoi la remplacer sous son « aucun scope ».
-      if (carte.apres.length === 0 && carte.lignes.length > 1 && ligne.viseePar !== null) {
-        const remplace = document.createElement('span');
-        remplace.className = 'meta';
-        remplace.append(TEXTES.utilisezPlutot.debut, creerCheminEnPhrase(ligne.viseePar), TEXTES.utilisezPlutot.fin);
-        apres.append(document.createElement('br'), remplace);
-      }
-      corps.append(creerLaLigne(ligne.id, ligne.avant, [avant], [apres]));
-    }
-    const action = document.createElement('span');
-    action.className = 'bloc-phrase';
-    const retrait = carte.apres.length === 0;
-    const motif: (string | Node)[] = [];
-    if (retrait) {
-      action.append(TEXTES.retirerLesScopes(carte.lignes.length), creerCheminEnPhrase(carte.collection));
-      motif.push(TEXTES.variableSansScope.debut, creerCheminEnPhrase(carte.collection), TEXTES.variableSansScope.fin);
-      const [seule] = carte.lignes;
-      if (carte.lignes.length === 1 && seule.viseePar !== null) motif.push(' ', TEXTES.utilisezPlutot.debut, creerCheminEnPhrase(seule.viseePar), TEXTES.utilisezPlutot.fin);
-      motif.push(' ');
-    } else {
-      action.append(TEXTES.regler(carte.lignes.length));
-      carte.roles.forEach((role, rang) => {
-        if (rang > 0) action.append(rang === carte.roles.length - 1 ? TEXTES.et : TEXTES.virgule);
-        action.append(creerCheminEnPhrase(role));
-      });
-      action.append(TEXTES.sur, ...scopesEnPhrase(carte.apres));
-      const fonds = carte.apres.length === 2 && carte.apres.includes('FRAME_FILL') && carte.apres.includes('SHAPE_FILL');
-      motif.push(TEXTES.reserve(carte.lignes.length));
-      if (fonds) motif.push(TEXTES.auxFonds);
-      else motif.push(TEXTES.aCesScopes, ...scopesEnPhrase(carte.apres), '.');
-      motif.push(' ');
-    }
-    motif.push(TEXTES.aujourdhuiSujet(carte.avant.length, carte.lignes.length), ...scopesEnPhrase(carte.avant), '.');
-    const deLaCarte = carte.lignes.map(({ id }) => id);
-    const caseDeCarte = creerLaCase(TEXTES.caseDeCarte(carte.roles.join(', ')), deLaCarte);
-    casesDeCarte.push({ element: caseDeCarte, ids: deLaCarte });
-    return creerCarte({
-      tete: [action],
-      meta: motif,
-      caseACocher: caseDeCarte,
-      corps,
-      deplie: deplies.has(carte.cle),
-      auBasculement: (ouvert) => (ouvert ? deplies.add(carte.cle) : deplies.delete(carte.cle)),
-    }).element;
-  }
-
-  /** Un texte qui arrive, en vert. */
-  function nouveau(texte: string): HTMLElement {
-    const arrive = document.createElement('span');
-    arrive.className = 'ch-ajout';
-    arrive.textContent = texte;
-    return arrive;
-  }
-
-  /** Un texte qui arrive et cite des chemins entre accents graves : chaque chemin prend la puce des autres chemins de l'écran. */
-  function nouveauEnPhrase(texte: string): HTMLElement {
-    const arrive = document.createElement('span');
-    arrive.className = 'ch-ajout';
-    poserLesMorceaux(arrive, morceauxCites(texte));
-    return arrive;
+    const dessiner = (): HTMLElement => creerCarteDeConstat(donnees(), gestesDeLaCarte, TEXTES.carteDeConstat);
+    const posee: CartePosee = { element: dessiner(), dessiner };
+    posees.push(posee);
+    return posee.element;
   }
 
   return {
@@ -396,17 +151,17 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
         ...modes.flatMap((carte) => carte.lignes.map((ligne) => [ligne.id, carte.variable] as const)),
         ...scopes.flatMap((carte) => carte.lignes.map((ligne) => [ligne.id, ligne.avant] as const)),
       ]);
-      cases.clear();
-      casesDeCarte.length = 0;
+      posees = [];
       for (const id of [...cochees]) if (!ids.includes(id)) cochees.delete(id);
-      const cartes = <Carte extends { readonly cle: string }>(liste: readonly Carte[], creer: (carte: Carte) => HTMLElement): CarteDeSection[] => liste.map((carte) => ({ cle: carte.cle, creer: () => creer(carte) }));
-      listes.manquantes.poser([...cartes(variables, carteDeVariables), ...cartes(modes.filter(({ groupe }) => groupe === 'manquantes'), carteDeModes)], true);
+      const cartes = <Carte extends { readonly cle: string; readonly lignes: readonly { readonly id: string }[] }>(liste: readonly Carte[], donnees: (carte: Carte, avec: OptionsDeCorrection) => CarteDeConstat): CarteDeSection[] =>
+        liste.map((carte) => ({ cle: carte.cle, creer: () => suivre(carte.lignes, () => donnees(carte, options())) }));
+      listes.manquantes.poser([...cartes(variables, carteDeVariablesManquantes), ...cartes(modes.filter(({ groupe }) => groupe === 'manquantes'), carteDeModes)], true);
       listes.crans.poser([...cartes(crans, carteDeCrans), ...cartes(modes.filter(({ groupe }) => groupe === 'crans'), carteDeModes)], true);
       listes.modes.poser(cartes(modes.filter(({ groupe }) => !groupe), carteDeModes), true);
       listes.scopes.poser(cartes(scopes, carteDeScopes), true);
       for (const categorie of CATEGORIES) gestes[categorie].hidden = idsParCategorie[categorie].length === 0;
       element.hidden = ids.length === 0 && resultat.hidden;
-      rafraichir();
+      redessiner();
       auChangement();
     },
     nombre: () => ids.length,
@@ -416,7 +171,7 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
     figer(suivantes) {
       if (suivantes === figees) return;
       figees = suivantes;
-      rafraichir();
+      redessiner();
     },
     gestes,
     appliquee(envoyees, ecrites, sautees, sansAnnulation) {

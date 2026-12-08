@@ -140,9 +140,9 @@ test('chaque correction de structure va dans la seule catégorie de sa sorte, li
 
 const gestes: GestesDIgnorer = { ignorerPourLaPalette() {}, ignorerDansLeFichier() {}, nePlusIgnorerLeConstat() {}, nePlusIgnorerLeRole() {} };
 const element = (): HTMLElement => document.createElement('div');
-const cartesDe = (hote: HTMLElement): ElementDeTest[] => comme(hote).querySelectorAll('.bloc-constat');
+const cartesDe = (hote: HTMLElement): ElementDeTest[] => comme(hote).querySelectorAll('.carte-constat');
 
-test('chaque carte À faire se pose dans le conteneur de son groupe, avec son menu Ignorer', () => {
+test('chaque carte À faire se pose dans le conteneur de son groupe, avec Ignorer sous « ⋯ »', () => {
   const hotes = Object.fromEntries(GROUPES.map((groupe) => [groupe, element()])) as Record<(typeof GROUPES)[number], HTMLElement>;
   const aFaire = monterAFaire(hotes, element(), () => {}, gestes);
   const constats = lireLesConstats([...integrite.aFaire, ...integrite.sansEcriture], SANS_NOMS);
@@ -156,8 +156,8 @@ test('chaque carte À faire se pose dans le conteneur de son groupe, avec son me
   assert.equal(total, constats.length, 'chaque carte tombe dans un conteneur, et un seul');
   const avecRole = constats.filter((constat) => constat.role !== null);
   assert.ok(avecRole.length > 0);
-  assert.equal(comme(hotes.manquantes).querySelectorAll('.ignorer-hote').length, avecRole.length);
-  for (const groupe of GROUPES) if (groupe !== 'manquantes') assert.equal(comme(hotes[groupe]).querySelectorAll('.ignorer-hote').length, 0, groupe);
+  assert.equal(comme(hotes.manquantes).querySelectorAll('.carte-constat-plus-hote').length, avecRole.length);
+  for (const groupe of GROUPES) if (groupe !== 'manquantes') assert.equal(comme(hotes[groupe]).querySelectorAll('.carte-constat-plus-hote').length, 0, groupe);
 });
 
 test('chaque correction se pose dans le conteneur de sa catégorie, avec ses cases', () => {
@@ -171,8 +171,8 @@ test('chaque correction se pose dans le conteneur de sa catégorie, avec ses cas
   for (const [categorie, cartes] of Object.entries(attendu)) {
     const hote = comme(hotes[categorie as keyof typeof hotes]);
     assert.ok(cartes.length > 0, categorie);
-    assert.equal(hote.querySelectorAll('.bloc').length, cartes.length, categorie);
-    assert.ok(hote.querySelectorAll('.case').length > 0, `${categorie} porte ses cases`);
+    assert.equal(hote.querySelectorAll('.carte-constat').length, cartes.length, categorie);
+    assert.ok(hote.querySelectorAll('.carte-constat-case input').filter((caseACocher) => caseACocher.type === 'checkbox').length > 0, `${categorie} porte ses cases`);
   }
   assert.equal(corrections.nombre(), toutes.length);
 });
@@ -192,8 +192,8 @@ test('les ignorés ferment la liste de Tout, sous leur intertitre, et se retiren
   assert.equal(panneau.ignores.hidden, false);
   const ignores = comme(panneau.ignores);
   assert.ok(ignores.children[0].classes.has('intertitre-structure'), 'l’intertitre ouvre les ignorés');
-  assert.equal(ignores.querySelectorAll('.muette').length, 2, 'un rôle ignoré et un constat ignoré');
-  assert.equal(ignores.querySelectorAll('.btn-texte').length, 2, 'chacun avec « Ne plus ignorer »');
+  assert.equal(ignores.querySelectorAll('.carte-constat-muette').length, 2, 'un rôle ignoré et un constat ignoré');
+  assert.equal(ignores.querySelectorAll('.carte-constat-actions .btn-texte').length, 2, 'chacun avec « Ne plus ignorer »');
   comme(comme(racine).querySelectorAll('.puce-element').find((puce) => puce.dataset.element === 'manquantes')).clic();
   assert.equal(comme(comme(racine).querySelector('.liste-des-constats')).contains(comme(panneau.ignores)), false, 'sous une catégorie, les ignorés sont retirés');
 });

@@ -105,7 +105,8 @@ test('C20 coché traverse le message, le rendu et Appliquer, écrit son alias, d
   const id = message.corrections.find(({ cible }) => cible.variable === 'gap')!.id;
   assert.deepEqual(rendu.idsCoches(), [id]);
   assert.ok(comme(hotes.modes).querySelectorAll('input').every(({ checked }) => checked));
-  assert.deepEqual(comme(hotes.modes).querySelectorAll('.valeur-en-pixels').map(({ textContent }) => textContent), ['20 px', '20 px']);
+  const ligne = comme(comme(hotes.modes).querySelectorAll('.carte-constat-ligne').find((candidate) => !candidate.classes.has('carte-constat-titres')));
+  assert.deepEqual(['.carte-constat-avant', '.carte-constat-apres'].map((cellule) => comme(ligne.querySelector(cellule)).textContent.endsWith(' 20 px')), [true, true], 'la valeur en pixels suit chaque chemin');
   assert.doesNotMatch(comme(hotes.modes).textContent, /`/);
   assert.ok(comme(hotes.modes).querySelectorAll('[aria-label]').every((e) => !e.getAttribute('aria-label')?.includes('`')));
   await traiter({ type: 'appliquer-structure', demande: 2, ids: rendu.idsCoches() }, contexte);

@@ -102,7 +102,7 @@ const enSuivant = (parties: readonly (readonly MorceauDeCarte[])[]): MorceauDeCa
   parties.filter((partie) => partie.length > 0).flatMap((partie, rang) => (rang === 0 ? [...partie] : [morceauTexte(' '), ...partie]));
 
 /** Un chemin dont les segments de ces rangs prennent la marque ; une marque sur tous les segments ne dit rien et se tait. */
-function cheminMarque(chemin: string, rangs: readonly number[], marque: MarqueDeSegment, collection: string | null): Mention {
+export function cheminMarque(chemin: string, rangs: readonly number[], marque: MarqueDeSegment, collection: string | null): Mention {
   const base = collection === null ? mentionDeToken(chemin) : mentionDeVariable(collection, chemin);
   const marques = rangs.length > 0 && rangs.length < chemin.split('/').length ? rangs : [];
   return { ...base, segments: base.segments.map((segment) => (segment.parties === undefined ? segment : { ...segment, parties: segment.parties.map((partie, rang) => (marques.includes(rang) ? { ...partie, marque } : partie)) })) };

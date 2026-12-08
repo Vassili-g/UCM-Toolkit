@@ -1,32 +1,31 @@
 /**
- * Les pièces que « À faire dans Figma » et les corrections de modes et de scopes se partagent : la carte qui se déplie, l'intertitre, la
- * ligne de chemin et le texte qui mêle des mots et des chemins. Les feuilles de ces classes sont dans `styles/structure.css`.
+ * Les données de la carte commune pour la structure du thème : une `CarteDeConstat` du kit (`referentiel/carte.ts`) que le socle dessine
+ * (`creerCarteDeConstat`). Ce fichier ne pose aucun nœud du DOM, hors l'intertitre des sections.
+ *
+ * Un constat à faire dans Figma : la tête dit la gravité, ou le gabarit question quand le constat pose une question. La ligne Où range
+ * le lieu, du plus large au plus précis (la variable, puis son mode ou sa valeur) ; un lieu de plusieurs variables passe dans l'encart
+ * liste, car la ligne Où ne dit que des niveaux. La phrase cite ses chemins par leur mention. Les faits, les variables d'une carte
+ * groupée et les variables du lieu sont les lignes de l'encart liste. Les réponses d'une question sont l'encart choix : la première est
+ * choisie quand le constat s'écrit (une palette, une cible de charte, la variable d'un rôle en double), et les réponses restent grisées
+ * quand le designer la donne dans la fenêtre Variables de Figma. Ignorer pour la palette et Ignorer dans tout le fichier sont sous « ⋯ ».
+ *
+ * Une correction : une ligne de l'encart de valeurs par correction, avec sa case. Le pied commun (`tokens/cochage.ts`) écrit ce qui est
+ * coché ; aucune carte n'a son propre Appliquer, car les renommages passent avant. Un objet paraît une fois par carte : une mention de la
+ * ligne Où que le reste de la carte cite quitte la ligne Où (`sansRepetition`).
  */
-import { createButton } from 'ucm-plugin-socle/src/ui/Button';
-import { creerChevron } from 'ucm-plugin-socle/src/ui/Chevron';
-import { creerCheminEnPhrase } from 'ucm-plugin-socle/src/ui/Chemin';
-import { creerSigne } from 'ucm-plugin-socle/src/ui/Signe';
-import type { Mention } from '@ucm-kit/core/referentiel';
-import { poserUneMention } from '../mentions';
+import {
+  collectionUcmReconnue, mentionDeCollection, mentionDeMode, mentionDePalette, mentionDeScope, mentionDeValeurEnDur, mentionDeVariable, morceauDiscret, morceauEmphase, morceauMention, morceauTexte,
+  type ActionDeCarte, type CarteDeConstat, type EncartDeCarte, type LigneDeValeurs, type Mention, type Morceau as MorceauDeCarte, type ReponseDeChoix,
+} from '@ucm-kit/core/referentiel';
+import { cheminMarque } from '../corrections/carte';
+import { sansRepetition } from '../ignores/carte';
 import { TEXTES } from '../textes';
-import type { Morceau } from './lecture';
+import {
+  morceauxCites, segmentsQuiChangent,
+  type CarteDeCrans, type CarteDeModes, type CarteDeScopes, type CarteDeVariables, type ChoixDeCarte, type ConstatAFaire, type MorceauDeLieu,
+} from './lecture';
 
-/** Du texte, des chemins et des mentions en phrase, dans un seul conteneur ; la liste d'une mention à plusieurs variantes rejoint `listes`. */
-export function poserLesMorceaux(parent: Element | DocumentFragment, morceaux: readonly (Morceau | { readonly mention: Mention })[], listes: HTMLElement[] = []): void {
-  for (const morceau of morceaux) {
-    if (typeof morceau === 'string') parent.appendChild(document.createTextNode(morceau));
-    else if ('mention' in morceau) poserUneMention(parent, morceau.mention, listes);
-    else parent.appendChild(creerCheminEnPhrase(morceau.chemin));
-  }
-}
-
-/** Un mot cité dans une phrase : le nom d'un dossier, en police de code. */
-export function creerMotCite(mot: string): HTMLElement {
-  const code = document.createElement('code');
-  code.className = 'mot-cite';
-  code.textContent = mot;
-  return code;
-}
+const COLLECTION_DU_THEME = 'theme';
 
 export function creerIntertitre(texte: string): HTMLElement {
   const intertitre = document.createElement('div');
@@ -37,141 +36,312 @@ export function creerIntertitre(texte: string): HTMLElement {
   return intertitre;
 }
 
-export interface OptionsDuBoutonSelectionner {
-  /** Les layers que la carte vise ; sans layer, la carte n'a pas de bouton. */
-  readonly layers: readonly string[];
-  /** Les layers que le plugin a sélectionnés depuis le dernier changement de sélection de Figma. */
-  readonly selectionnes: readonly string[];
-  /** La phrase de la carte, pour le nom accessible du bouton. */
-  readonly phrase: string;
-  readonly inactif: boolean;
-  readonly selectionner: (layers: readonly string[]) => void;
-}
+/** Les identifiants des actions d'une carte de structure, que `GestesDeCarte.action` reçoit. */
+export const ACTIONS_DE_STRUCTURE = {
+  ouvrirLaFiche: 'ouvrir-la-fiche', choisir: 'choisir', ignorerPourLaPalette: 'ignorer-pour-la-palette', ignorerDansLeFichier: 'ignorer-dans-le-fichier', nePlusIgnorer: 'ne-plus-ignorer',
+} as const;
 
 /**
- * Le bouton Sélectionner d'une carte qui vise des layers, avec le signe de la sélection de Figma. Une fois les layers sélectionnés par
- * le plugin il dit « Sélectionnés » et se désactive, jusqu'à ce que la sélection de Figma change. `null` quand la carte ne vise aucun layer.
+ * Le surface et l'encre des aperçus du texte des boutons : le texte noir se pose sur une surface claire, le blanc sur une surface foncée.
+ * Les relevés de structure ne donnent pas la couleur du bouton, l'aperçu montre donc ces deux surfaces fixes.
  */
-export function creerBoutonSelectionner({ layers, selectionnes, phrase, inactif, selectionner }: OptionsDuBoutonSelectionner): HTMLButtonElement | null {
-  if (layers.length === 0) return null;
-  const fait = layers.every((layer) => selectionnes.includes(layer));
-  const T = TEXTES.elementsDuPanneau;
-  const bouton = createButton({ label: fait ? T.selectionnes : T.selectionner, variant: 'secondary', compact: true, disabled: inactif || fait, onClick: () => selectionner(layers) });
-  bouton.replaceChildren(creerSigne('selection', { taille: 14 }), ...Array.from(bouton.childNodes));
-  bouton.setAttribute('aria-label', fait ? T.layersSelectionnes(phrase) : T.selectionnerLesLayers(phrase));
-  bouton.classList.add('bouton-selectionner');
-  return bouton;
+const APERCU_DU_TEXTE = {
+  noir: { fond: '#d4dcef', encre: '#111111' },
+  blanc: { fond: '#2f4a7d', encre: '#ffffff' },
+} as const;
+
+// ---------- Les citations ----------
+
+/** Une variable citée par son nom entier ; un nom sans collection reconnue est une variable du thème. */
+function variableDuNom(nom: string, options: { sansCollection?: boolean } = {}): Mention {
+  const [premier, ...reste] = nom.split('/');
+  if (reste.length > 0 && collectionUcmReconnue(premier) !== undefined) return mentionDeVariable(premier, reste.join('/'), options);
+  return mentionDeVariable(COLLECTION_DU_THEME, nom, options);
 }
 
-/** La ligne d'actions d'une carte de constat : sous le texte, alignée à gauche, hors du corps qui se déplie. `null` sans bouton. */
-export function creerLigneDActions(boutons: readonly (HTMLElement | null)[]): HTMLElement | null {
-  const presents = boutons.filter((bouton): bouton is HTMLElement => bouton !== null);
-  if (presents.length === 0) return null;
-  const ligne = document.createElement('div');
-  ligne.className = 'bloc-actions';
-  ligne.append(...presents);
-  return ligne;
+/** Un chemin de phrase : la collection ou la variable que le kit reconnaît, sinon le chemin en emphase (un rôle, une rampe). */
+function citerLeChemin(chemin: string): MorceauDeCarte {
+  const [premier, ...reste] = chemin.split('/');
+  if (collectionUcmReconnue(premier) === undefined) return morceauEmphase(chemin);
+  return morceauMention(reste.length === 0 ? mentionDeCollection(chemin) : mentionDeVariable(premier, reste.join('/')));
 }
 
-export interface OptionsDeCarte {
-  /** La première ligne : ce que la carte dit. */
-  readonly tete: readonly (string | Node)[];
-  /** La ligne grise sous la première. */
-  readonly meta?: readonly (string | Node)[];
-  /** La case qui coche la carte ; sans elle, la tête n'a pas de colonne de case. */
-  readonly caseACocher?: HTMLInputElement;
-  /** Ce que la carte dévoile ; `null` quand elle n'a rien à dévoiler, et elle ne se déplie pas. */
-  readonly corps: HTMLElement | null;
-  readonly deplie: boolean;
-  /** Appelée à chaque dépliage ou repli, avec l'état d'arrivée. */
-  readonly auBasculement?: (deplie: boolean) => void;
-  /**
-   * Un bouton de la carte, entre la phrase et le chevron. Un bouton ne peut pas en contenir un autre : le chevron sort alors de la
-   * zone cliquable de la phrase et devient un second bouton, qui déplie comme elle. `nomDuChevron` le nomme.
-   */
-  readonly action?: HTMLElement;
-  readonly nomDuChevron?: string;
-  /** Les listes dépliables des mentions de la tête, posées sous elle : une mention à plusieurs variantes est un bouton, et sa liste est en frère de la phrase. */
-  readonly listes?: readonly HTMLElement[];
+/** Les morceaux d'une phrase de l'écran en morceaux de la carte. */
+export function enMorceaux(morceaux: readonly (string | { readonly chemin: string })[]): MorceauDeCarte[] {
+  return morceaux.map((morceau) => (typeof morceau === 'string' ? morceauTexte(morceau) : citerLeChemin(morceau.chemin)));
 }
 
-export interface Carte {
-  readonly element: HTMLElement;
+const enTexte = (texte: string): MorceauDeCarte[] => enMorceaux(morceauxCites(texte));
+
+/** Les collections que ces mentions nomment : le mode d'une autre collection que Theme s'ouvre par la sienne sauf si la ligne Où la dit. */
+function collectionsNommees(mentions: readonly Mention[]): string[] {
+  return mentions.flatMap((mention) => (mention.segments[0]?.genre === 'collection' || mention.sorte === 'collection' ? [mention.segments[0].texte] : []));
 }
 
-/** Un bouton dans la tête (une mention à plusieurs variantes) interdit de faire de la tête un bouton : un bouton n'en contient pas un autre. */
-function contientUnBouton(noeud: string | Node): boolean {
-  if (typeof noeud === 'string') return false;
-  const element = noeud as Partial<Element>;
-  return element.tagName === 'BUTTON' || (typeof element.querySelector === 'function' && element.querySelector('button') !== null);
+// ---------- Un constat à faire ----------
+
+export interface OptionsDeConstat {
+  /** La lecture affichée est celle de la révision précédente : les actions qui écrivent sont grisées. */
+  readonly inactif: boolean;
+  /** Le constat pose une question : sa tête est le gabarit question. */
+  readonly question: boolean;
+  /** Les couleurs d'une palette de `primitives`, pour l'aperçu des réponses d'une question de palette. */
+  readonly rampe?: (palette: string) => readonly string[] | null;
+  /** La réponse que le designer a choisie ; absent, aucune n'est choisie et Choisir reste grisé. */
+  readonly choisie?: string;
 }
 
-export function creerCarte({ tete, meta, caseACocher, corps, deplie, auBasculement, action, nomDuChevron, listes = [] }: OptionsDeCarte): Carte {
-  const element = document.createElement('div');
-  element.className = 'bloc';
-  const entete = document.createElement('div');
-  entete.className = 'bloc-tete';
-  if (!caseACocher) entete.classList.add('sans-coche');
-  const peutSeDeplier = corps !== null;
-  const boutonsDansLaTete = [...tete, ...(meta ?? [])].some(contientUnBouton);
-  // Le chevron est un bouton à part quand la carte porte une action, ou que sa tête porte un bouton : la tête n'est alors plus cliquable, sauf à côté d'eux.
-  const chevronAPart = action !== undefined || boutonsDansLaTete;
-  const bouton = document.createElement(peutSeDeplier && !boutonsDansLaTete ? 'button' : 'div');
-  bouton.className = 'bloc-bouton';
-  if (bouton instanceof HTMLButtonElement) bouton.type = 'button';
-  const pile = document.createElement('div');
-  pile.className = 'bloc-pile';
-  const ligne = document.createElement('span');
-  ligne.className = 'bloc-ligne';
-  ligne.append(...tete);
-  pile.append(ligne);
-  if (meta) {
-    const note = document.createElement('span');
-    note.className = 'meta';
-    note.append(...meta);
-    pile.append(note);
+/** Le lieu d'un constat : la ligne Où, et les lignes que la ligne Où ne dit pas (plusieurs variables, texte). */
+function lieuEnOuEtLignes(lieu: readonly MorceauDeLieu[]): { ou: Mention[]; lignes: MorceauDeCarte[][] } {
+  const plusieurs = lieu.filter((morceau) => typeof morceau !== 'string' && 'chemin' in morceau).length > 1;
+  const ou: Mention[] = [];
+  const lignes: MorceauDeCarte[][] = [];
+  const modes: { mode: string; collection: string }[] = [];
+  for (const morceau of lieu) {
+    if (typeof morceau === 'string') {
+      if (morceau.replace(/[\s,]|et/g, '') !== '') lignes.push([morceauTexte(morceau)]);
+    } else if ('chemin' in morceau) {
+      const mention = citerLeChemin(morceau.chemin);
+      const dite = 'mention' in mention ? mention.mention : variableDuNom(morceau.chemin);
+      if (plusieurs) lignes.push([morceauMention(dite)]);
+      else ou.push(dite);
+    } else if ('mode' in morceau) modes.push({ mode: morceau.mode, collection: morceau.collection ?? COLLECTION_DU_THEME });
+    else ou.push(mentionDeValeurEnDur(morceau.valeur));
   }
-  const droite = document.createElement('span');
-  droite.className = 'bloc-droite';
-  if (peutSeDeplier && !chevronAPart) droite.append(creerChevron());
-  bouton.append(pile);
-  if (!chevronAPart) bouton.append(droite);
-  entete.append(...(caseACocher ? [caseACocher] : []), bouton);
-  let replier: HTMLButtonElement | null = null;
-  if (chevronAPart) {
-    if (action) entete.classList.add('avec-action');
-    else if (peutSeDeplier) entete.classList.add('avec-chevron');
-    if (action) entete.append(action);
-    if (peutSeDeplier) {
-      replier = document.createElement('button');
-      replier.type = 'button';
-      replier.className = 'bloc-replier';
-      replier.setAttribute('aria-label', nomDuChevron ?? TEXTES.elementsDuPanneau.deplierLaCarte);
-      replier.append(creerChevron());
-      entete.append(replier);
-    }
+  const nommees = collectionsNommees(ou);
+  for (const { mode, collection } of modes) {
+    const mention = mentionDeMode([{ collection, mode, modesDeLaCollection: 2, changeLeResultat: true }], { collectionsNommees: nommees });
+    if (mention !== null) ou.push(mention);
   }
-  element.append(entete, ...listes);
+  return { ou, lignes };
+}
 
-  if (corps) {
-    corps.classList.add('bloc-corps');
-    const regler = (ouvert: boolean): void => {
-      corps.hidden = !ouvert;
-      bouton.setAttribute('aria-expanded', String(ouvert));
-      replier?.setAttribute('aria-expanded', String(ouvert));
+/** Le texte d'une réponse : le chemin qu'elle cite devient sa mention, une palette prend ses couleurs. */
+function reponseDe(choix: ChoixDeCarte, rang: number, options: OptionsDeConstat): ReponseDeChoix {
+  const { libelle, chemin, palette, dessin } = choix;
+  const id = `r${rang}`;
+  if (chemin !== undefined && palette === true) {
+    const rampe = options.rampe?.(chemin) ?? undefined;
+    return { id, texte: [morceauMention(mentionDePalette(chemin, rampe === undefined ? {} : { rampe }))], ...(rampe === undefined ? {} : { apercu: { forme: 'rampe', couleurs: rampe } }) };
+  }
+  const apercu = dessin === null ? {} : { apercu: { forme: 'exemple' as const, ...APERCU_DU_TEXTE[dessin] } };
+  if (chemin === undefined || !libelle.includes(chemin)) return { id, texte: [morceauTexte(libelle)], ...apercu };
+  const [avant, apres] = libelle.split(chemin);
+  return { id, texte: [...(avant === '' ? [] : [morceauTexte(avant)]), citerLeChemin(chemin), ...(apres === '' ? [] : [morceauTexte(apres)])], ...apercu };
+}
+
+/** Une question dont la réponse s'écrit : un lien de palette ou de charte, ou la variable gardée d'un rôle en double. */
+export const sEcrit = (constat: ConstatAFaire): boolean => constat.choix.some(({ lien, fusion }) => lien !== undefined || fusion !== undefined);
+
+/** La réponse que le designer a choisie : le rang de l'identifiant `r<rang>`. */
+export function choixDeLaReponse(constat: ConstatAFaire, id: string | undefined): ChoixDeCarte | undefined {
+  return id === undefined ? undefined : constat.choix[Number(id.slice(1))];
+}
+
+function encartDuConstat(constat: ConstatAFaire, lignesDuLieu: readonly MorceauDeCarte[][], options: OptionsDeConstat): EncartDeCarte | undefined {
+  if (constat.choix.length > 0) {
+    return {
+      forme: 'choix', titre: TEXTES.titreDesReponses,
+      reponses: constat.choix.map((choix, rang) => reponseDe(choix, rang, options)),
+      ...(sEcrit(constat) && options.choisie !== undefined ? { propose: options.choisie } : {}),
     };
-    regler(deplie);
-    const basculer = (): void => {
-      regler(corps.hidden);
-      auBasculement?.(!corps.hidden);
-    };
-    // Une tête qui n'est pas un bouton se déplie au clic hors de ses boutons ; le chevron à part reste le geste au clavier.
-    bouton.addEventListener('click', (evenement) => {
-      if (boutonsDansLaTete && (evenement.target as Partial<Element> | null)?.closest?.('button') != null) return;
-      basculer();
+  }
+  const faits = constat.faits.map(({ etiquette, valeur }): MorceauDeCarte[] => [morceauTexte(`${etiquette} : `), ...enMorceaux(valeur)]);
+  const variables = constat.variables.map((nom): MorceauDeCarte[] => [morceauMention(variableDuNom(nom))]);
+  const lignes = [...lignesDuLieu, ...variables, ...faits];
+  return lignes.length === 0 ? undefined : { forme: 'liste', lignes };
+}
+
+/** La carte d'un constat à faire dans Figma. */
+export function carteDeConstatDeStructure(constat: ConstatAFaire, options: OptionsDeConstat): CarteDeConstat {
+  const { ou, lignes } = lieuEnOuEtLignes(constat.lieu);
+  const encart = encartDuConstat(constat, lignes, options);
+  const actions: ActionDeCarte[] = [];
+  if (sEcrit(constat)) actions.push({ id: ACTIONS_DE_STRUCTURE.choisir, libelle: TEXTES.choisir, principale: true, inactive: options.inactif || options.choisie === undefined });
+  if (constat.variable) {
+    actions.push({
+      id: ACTIONS_DE_STRUCTURE.ouvrirLaFiche, libelle: TEXTES.ouvrirLaFiche, ...(actions.length === 0 ? { principale: true } : {}),
+      nomAccessible: TEXTES.ouvrirLaFicheDe(constat.variable.nom),
     });
-    replier?.addEventListener('click', basculer);
-    element.append(corps);
   }
-  return { element };
+  if (constat.role !== null) {
+    actions.push(
+      { id: ACTIONS_DE_STRUCTURE.ignorerPourLaPalette, libelle: TEXTES.ignorerPourLaPalette, rare: true, inactive: options.inactif },
+      { id: ACTIONS_DE_STRUCTURE.ignorerDansLeFichier, libelle: TEXTES.ignorerDansLeFichier, rare: true, inactive: options.inactif },
+    );
+  }
+  return sansRepetition({
+    id: constat.id,
+    tete: options.question ? { gabarit: 'question' } : { gravite: constat.type },
+    ou,
+    quoi: enMorceaux(constat.phrase),
+    ...(encart === undefined ? {} : { encart }),
+    ...(constat.statut === null ? {} : { geste: [morceauTexte(constat.statut)] }),
+    ...(actions.length === 0 ? {} : { actions }),
+  });
+}
+
+/** La carte d'un constat ignoré pour sa palette : la tête garde la gravité, Ne plus ignorer est la seule action. */
+export function carteDuConstatIgnore(constat: ConstatAFaire, options: Pick<OptionsDeConstat, 'inactif'>): CarteDeConstat {
+  const { ou } = lieuEnOuEtLignes(constat.lieu);
+  const dite = constat.phrase.map((morceau) => (typeof morceau === 'string' ? morceau : morceau.chemin)).join('');
+  return sansRepetition({
+    id: constat.id,
+    tete: { gravite: constat.type },
+    etat: 'ignoree',
+    ou,
+    quoi: enMorceaux(constat.phrase),
+    actions: [{ id: ACTIONS_DE_STRUCTURE.nePlusIgnorer, libelle: TEXTES.aFaireDuComposant.nePlusIgnorer, inactive: options.inactif, nomAccessible: TEXTES.aFaireDuComposant.nePlusIgnorerCeConstat(dite) }],
+  });
+}
+
+/** La carte d'un rôle ignoré dans tout le fichier. Aucun constat ne le porte : un rôle absent est toujours à corriger. */
+export function carteDuRoleIgnore(role: string, options: Pick<OptionsDeConstat, 'inactif'>): CarteDeConstat {
+  return {
+    id: `role:${role}`,
+    tete: { gravite: 'corriger' },
+    etat: 'ignoree',
+    ou: [],
+    quoi: enTexte(TEXTES.roleIgnore(role)),
+    actions: [{ id: ACTIONS_DE_STRUCTURE.nePlusIgnorer, libelle: TEXTES.aFaireDuComposant.nePlusIgnorer, inactive: options.inactif, nomAccessible: TEXTES.aFaireDuComposant.nePlusIgnorerCeConstat(role) }],
+  };
+}
+
+// ---------- Les corrections ----------
+
+export interface OptionsDeCorrection {
+  /** Les identifiants des lignes que le designer a cochées. */
+  readonly cochees: ReadonlySet<string>;
+  /** La lecture affichée est celle de la révision précédente : les cases sont grisées. */
+  readonly inactif: boolean;
+}
+
+const libelles = (scopes: readonly string[]): MorceauDeCarte[] =>
+  scopes.flatMap((scope, rang) => [...(rang === 0 ? [] : [morceauTexte(' ')]), morceauMention(mentionDeScope(TEXTES.scopeDeFigma(scope)))]);
+
+/** La ligne coche : absente `cochee` dit cochée, donc seule une ligne décochée la pose. */
+const coche = (id: string, { cochees }: OptionsDeCorrection): { cochee?: false } => (cochees.has(id) ? {} : { cochee: false });
+
+function encartDeValeurs(lignes: readonly LigneDeValeurs[], titreQui: string | undefined, options: OptionsDeCorrection): EncartDeCarte {
+  return {
+    forme: 'valeurs', titreAvant: TEXTES.legendeAujourdhui, titreApres: TEXTES.legendeApres, ...(titreQui === undefined ? {} : { titreQui }),
+    cases: true, ...(options.inactif ? { casesInactives: true } : {}), lignes,
+  };
+}
+
+/** La variable d'une ligne d'encart, sans sa collection que la ligne Où nomme : `nom` commence par la collection ou ne la dit pas. */
+function variableDeLigne(nom: string, collection: string): Mention {
+  const [premier, ...reste] = nom.split('/');
+  const chemin = reste.length > 0 && premier.toLowerCase() === collection.toLowerCase() ? reste.join('/') : nom;
+  return mentionDeVariable(collection, chemin, { sansCollection: true });
+}
+
+/** Un chemin d'alias, avec ses segments qui changent marqués. `nom` commence par la collection. */
+function cibleMarquee(nom: string, rangs: readonly number[], marque: 'retire' | 'retenu'): Mention {
+  const [premier, ...reste] = nom.split('/');
+  const collection = reste.length > 0 && collectionUcmReconnue(premier) !== undefined ? premier : COLLECTION_DU_THEME;
+  return cheminMarque(collection === premier ? reste.join('/') : nom, rangs, marque, collection);
+}
+
+/** Les rangs qui changent entre deux noms entiers, comptés sur le chemin sans la collection. */
+function rangsQuiChangent(avant: string, apres: string): readonly number[] {
+  const sans = (nom: string): string => { const [premier, ...reste] = nom.split('/'); return reste.length > 0 && collectionUcmReconnue(premier) !== undefined ? reste.join('/') : nom; };
+  return segmentsQuiChangent(sans(avant), sans(apres));
+}
+
+/** Une variable manquante à créer : une ligne par palette, ou par variable d'une collection de liens (`brands`, `utility`). */
+export function carteDeVariablesManquantes(carte: CarteDeVariables, options: OptionsDeCorrection): CarteDeConstat {
+  const collection = carte.collection ?? COLLECTION_DU_THEME;
+  const lignes = carte.lignes.map((ligne): LigneDeValeurs => ({
+    id: ligne.id,
+    qui: [morceauMention(variableDeLigne(ligne.nom, collection))],
+    avant: [morceauDiscret(TEXTES.absente)],
+    apres: [
+      ...ligne.cibles.flatMap(({ mode, cible }, rang) => [...(rang === 0 ? [] : [morceauTexte(' ')]), morceauTexte(TEXTES.cibleDuMode(mode)), citerLeChemin(cible)]),
+      ...(carte.collection === undefined ? [morceauTexte(' '), morceauTexte(TEXTES.scopesDeLaVariable), ...libelles(carte.scopes)] : []),
+    ],
+    ...coche(ligne.id, options),
+  }));
+  if (carte.collection !== undefined) {
+    return sansRepetition({
+      id: carte.cle, tete: { gabarit: 'correction' }, ou: [mentionDeCollection(carte.collection)],
+      quoi: [morceauTexte(TEXTES.creerLeLien), morceauEmphase(carte.role)], encart: encartDeValeurs(lignes, TEXTES.colonneVariable, options),
+    });
+  }
+  const { debut, fin } = TEXTES.creerDansPalettes(carte.lignes.length);
+  const [premier, second] = carte.crans;
+  const numeriques = carte.crans.every(({ valeur }) => typeof valeur === 'number');
+  const vise = carte.crans.length === 2
+    ? (numeriques ? TEXTES.viseLesCrans : TEXTES.viseLesCouleurs)(premier.valeur, second.valeur)
+    : carte.crans.map(({ mode, valeur }) => TEXTES.viseUnCran(mode, valeur)).join(' ');
+  return sansRepetition({
+    id: carte.cle, tete: { gabarit: 'correction' }, ou: [mentionDeCollection(COLLECTION_DU_THEME)],
+    quoi: [morceauTexte(debut), morceauEmphase(carte.role), morceauTexte(fin)],
+    consequence: [morceauTexte(vise === '' ? TEXTES.prevueDansChaquePalette : `${TEXTES.prevueDansChaquePalette} ${vise}`)],
+    encart: encartDeValeurs(lignes, TEXTES.colonneVariable, options),
+  });
+}
+
+/** Un cran à changer : un rôle dans un mode, une ligne par variable, la cible lue puis la cible attendue. */
+export function carteDeCrans(carte: CarteDeCrans, options: OptionsDeCorrection): CarteDeConstat {
+  const { debut, fin } = TEXTES.viserLeCran(carte.attendu, carte.mode);
+  return sansRepetition({
+    id: carte.cle, tete: { gabarit: 'correction' }, ou: [],
+    quoi: [morceauTexte(debut), morceauEmphase(carte.role), morceauTexte(fin)],
+    consequence: [morceauTexte(`${TEXTES.attendLeCranAujourdhui(carte.mode, carte.attendu, carte.lu)} ${TEXTES.changeLaCouleur}`)],
+    encart: encartDeValeurs(carte.lignes.map((ligne): LigneDeValeurs => {
+      const rangs = rangsQuiChangent(ligne.avant, ligne.apres);
+      return {
+        id: ligne.id, qui: [morceauMention(variableDuNom(ligne.variable))],
+        avant: [morceauMention(cibleMarquee(ligne.avant, rangs, 'retire'))], apres: [morceauMention(cibleMarquee(ligne.apres, rangs, 'retenu'))],
+        ...coche(ligne.id, options),
+      };
+    }), TEXTES.colonneVariable, options),
+  });
+}
+
+/** Une correction de mode : une variable dont l'alias d'un mode change, ou prend une valeur en dur. La valeur en pixels suit chaque chemin. */
+export function carteDeModes(carte: CarteDeModes, options: OptionsDeCorrection): CarteDeConstat {
+  const [ligne] = carte.lignes;
+  const pixels = (valeur: number | undefined): MorceauDeCarte[] => (valeur === undefined ? [] : [morceauTexte(` ${TEXTES.enPixels(valeur)}`)]);
+  const rangs = rangsQuiChangent(ligne.avant, ligne.apres);
+  const phrase = carte.enDur !== undefined ? TEXTES.ecrireLaValeur(carte.enDur, carte.mode) : carte.lien ? TEXTES.viserLaVariable(carte.mode) : TEXTES.viserLaRampe(carte.mode);
+  return sansRepetition({
+    id: carte.cle, tete: { gabarit: 'correction' }, ou: [variableDuNom(carte.variable)],
+    quoi: [morceauTexte(phrase)],
+    ...(carte.lien ? {} : { consequence: [morceauTexte(TEXTES.attendLeCran(carte.mode, carte.cran))] }),
+    encart: encartDeValeurs([{
+      id: ligne.id,
+      avant: [morceauMention(cibleMarquee(ligne.avant, rangs, 'retire')), ...pixels(ligne.valeurAvant)],
+      // Une valeur écrite en dur n'a pas de chemin : la colonne Après montre seulement la valeur.
+      apres: carte.enDur === undefined ? [morceauMention(cibleMarquee(ligne.apres, rangs, 'retenu')), ...pixels(ligne.valeurApres)] : [morceauMention(mentionDeValeurEnDur(TEXTES.enPixels(carte.enDur)))],
+      ...coche(ligne.id, options),
+    }], undefined, options),
+  });
+}
+
+/** Une correction de scopes : une ligne par variable, ses scopes d'aujourd'hui puis ceux d'après, ou « aucun scope ». */
+export function carteDeScopes(carte: CarteDeScopes, options: OptionsDeCorrection): CarteDeConstat {
+  const retrait = carte.apres.length === 0;
+  const collection = carte.collection === '' ? COLLECTION_DU_THEME : carte.collection;
+  const lignes = carte.lignes.map((ligne): LigneDeValeurs => ({
+    id: ligne.id,
+    qui: [morceauMention(variableDeLigne(ligne.avant, collection))],
+    avant: libelles(carte.avant),
+    apres: retrait
+      ? [morceauDiscret(TEXTES.aucunScope), ...(ligne.viseePar === null ? [] : [morceauTexte(' '), morceauTexte(TEXTES.utilisezPlutot.debut), citerLeChemin(ligne.viseePar), morceauTexte(TEXTES.utilisezPlutot.fin)])]
+      : libelles(carte.apres),
+    ...coche(ligne.id, options),
+  }));
+  const fonds = carte.apres.length === 2 && carte.apres.includes('FRAME_FILL') && carte.apres.includes('SHAPE_FILL');
+  const quoi: MorceauDeCarte[] = retrait
+    ? [morceauTexte(TEXTES.retirerLesScopes(carte.lignes.length))]
+    : [morceauTexte(TEXTES.regler(carte.lignes.length)), ...carte.roles.flatMap((role, rang) => [...(rang === 0 ? [] : [morceauTexte(rang === carte.roles.length - 1 ? TEXTES.et : TEXTES.virgule)]), morceauEmphase(role)])];
+  const consequence = retrait ? TEXTES.variableSansScope : `${TEXTES.reserve(carte.lignes.length)}${fonds ? TEXTES.auxFonds : TEXTES.aCesScopes}`;
+  return sansRepetition({
+    id: carte.cle, tete: { gabarit: 'correction' }, ...(carte.lignes.length > 1 ? { meta: TEXTES.nVariables(carte.lignes.length) } : {}),
+    ou: [mentionDeCollection(collection)],
+    quoi, consequence: [morceauTexte(consequence)],
+    encart: encartDeValeurs(lignes, TEXTES.colonneVariable, options),
+  });
 }

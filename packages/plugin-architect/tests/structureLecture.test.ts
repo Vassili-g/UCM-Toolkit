@@ -8,7 +8,9 @@ import { SIGNES, TEXTE_DE_L_ANALYSE_PERIMEE } from '@ucm-kit/core/referentiel';
 import type { Constat, Correction } from '../src/messages/commun';
 import { TEXTES_ANALYSE } from '../src/ui/textes/analyse';
 import { TEXTES_STRUCTURE } from '../src/ui/textes/structure';
-import { GROUPES, lireLesConstats, lireLesCorrections, type Noms } from '../src/ui/structure/lecture';
+import { indexer } from '../src/indexation';
+import { GROUPES, lireLesConstats, lireLesCorrections, rampeDeLaPalette, type MorceauDeLieu, type Noms } from '../src/ui/structure/lecture';
+import { constructeur } from './fixtures';
 
 const connus = new Map([
   ['theme|primary/ring', 'theme/primary/ring'],
@@ -26,7 +28,7 @@ const noms: Noms = {
 };
 
 const c82 = (id: string, faits: Constat['faits'], plus: Partial<Constat> = {}): Constat => ({ id, code: 'C82', type: 'corriger', famille: 'liaisons', variants: [], layers: [], faits, ...plus });
-const texte = (morceaux: readonly (string | { chemin: string })[]): string => morceaux.map((morceau) => (typeof morceau === 'string' ? morceau : `\`${morceau.chemin}\``)).join('');
+const texte = (morceaux: readonly MorceauDeLieu[]): string => morceaux.map((morceau) => (typeof morceau === 'string' ? morceau : 'chemin' in morceau ? `\`${morceau.chemin}\`` : 'mode' in morceau ? morceau.mode : morceau.valeur)).join('');
 
 test('les constats de C82 vont sous leurs intertitres, dans l’ordre de la maquette', () => {
   assert.deepEqual(GROUPES, ['manquantes', 'crans', 'alias', 'modes', 'valeurs', 'couches', 'types', 'rangement', 'scopes']);
@@ -217,4 +219,22 @@ test('[U3] le cran sans sens et l’analyse périmée reprennent les constantes 
   assert.equal(TEXTES_STRUCTURE.cranSansSens, INDICE_CRAN_SANS_SENS);
   assert.equal(TEXTES_ANALYSE.panneauDesConstats.perimeTitre, TEXTE_DE_L_ANALYSE_PERIMEE);
   assert.equal(SIGNES.find(({ id }) => id === 'perime')?.sens, TEXTE_DE_L_ANALYSE_PERIMEE);
+});
+
+test('la rampe d’une palette lit la branche Light de primitives, du cran le plus clair au plus foncé, et rien d’une autre collection', () => {
+  const gris = (g: number) => ({ M: { nature: 'couleur' as const, couleur: { r: g, g, b: g, a: 1 } } });
+  const c = constructeur('Rampes');
+  c.collection('p', 'primitives', ['M']);
+  c.collection('t', 'theme', ['M']);
+  c.variable('a900', 'p', 'color/ambre/light/900', 'COLOR', gris(0));
+  c.variable('a50', 'p', 'color/ambre/light/50', 'COLOR', gris(1));
+  c.variable('d50', 'p', 'color/ambre/dark/50', 'COLOR', gris(0.5));
+  c.variable('s100', 'p', 'color/sapin/100', 'COLOR', gris(0.5));
+  c.variable('s50', 'p', 'color/sapin/50', 'COLOR', gris(1));
+  c.variable('theme', 't', 'color/cobalt/light/50', 'COLOR', gris(1));
+  const index = indexer(c.releve());
+  assert.deepEqual(rampeDeLaPalette(index, 'ambre'), ['#FFFFFF', '#000000']);
+  assert.deepEqual(rampeDeLaPalette(index, 'sapin'), ['#FFFFFF', '#808080']);
+  assert.equal(rampeDeLaPalette(index, 'cobalt'), null);
+  assert.equal(rampeDeLaPalette(null, 'ambre'), null);
 });

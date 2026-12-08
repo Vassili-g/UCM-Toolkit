@@ -49,40 +49,44 @@ const NOMS_DES_CLES: Noms = {
   cle: () => null,
 };
 
-test('la carte de modes pose les deux chemins de « Viser … pour … » dans le même élément', () => {
+/** Les segments d'une mention de chemin : un nom par partie, dans l'ordre. */
+const parties = (racine: ElementDeTest): string[] => racine.querySelectorAll('.mention-partie').map((element) => element.textContent);
+
+test('la carte de modes cite la variable dans Où et la cible dans la colonne Après, avec la même mention', () => {
   const { modes } = lesCorrectionsDeModes(
     [aliasDeMode('C82:lien-gap', { cle: 'layout:Sizing/5', nom: 'Sizing/5' }, 'components:StressTest/Info/Base/Size/gap')],
     NOMS_DES_CLES,
   );
-  const phrase = comme(modes.querySelector('.bloc-phrase'));
-  assert.equal(phrase.textContent, 'Viser Layout/Sizing/5 pour Components/StressTest/Info/Base/Size/gap en Mode 1');
-  const [cible, variable, ...autres] = chemins(phrase);
-  assert.equal(autres.length, 0, 'deux chemins, pas un de plus');
-  assert.deepEqual(texteDe([cible, variable]), ['Layout/Sizing/5', 'Components/StressTest/Info/Base/Size/gap']);
-  assert.equal(cible.className, variable.className, 'même classe');
-  assert.equal(cible.tagName, variable.tagName, 'même balise');
-  assert.equal(phrase.textContent.includes('`'), false, 'aucun accent grave affiché');
+  const carte = comme(modes.querySelector('.carte-constat'));
+  assert.equal(comme(carte.querySelector('.carte-constat-phrase')).textContent, 'Viser une autre variable en Mode 1');
+  const variable = comme(carte.querySelector('.carte-constat-ou .mention-variable'));
+  const cible = comme(carte.querySelector('.carte-constat-apres .mention-variable'));
+  assert.deepEqual(parties(variable), ['StressTest', 'Info', 'Base', 'Size', 'gap']);
+  assert.deepEqual(parties(cible), ['Sizing', '5']);
+  assert.equal(variable.className, cible.className, 'même classe');
+  assert.equal(variable.tagName, cible.tagName, 'même balise');
+  assert.equal(carte.textContent.includes('`'), false, 'aucun accent grave affiché');
 });
 
-test('la carte de modes d’une rampe pose son chemin dans le même élément', () => {
+test('la carte de modes d’une rampe cite la variable dans Où, sans accent grave', () => {
   const { modes } = lesCorrectionsDeModes(
     [aliasDeMode('mode:rampe', { cle: 'brands:success/dark/600', nom: 'success/dark/600' }, 'theme:success/vivid/ring')],
   );
-  const phrase = comme(modes.querySelector('.bloc-phrase'));
-  assert.equal(phrase.textContent, 'Viser la rampe Mode 1 pour theme:success/vivid/ring');
-  assert.deepEqual(texteDe(chemins(phrase)), ['theme:success/vivid/ring']);
+  const carte = comme(modes.querySelector('.carte-constat'));
+  assert.equal(comme(carte.querySelector('.carte-constat-phrase')).textContent, 'Viser la rampe Mode 1');
+  assert.deepEqual(parties(comme(carte.querySelector('.carte-constat-ou .mention-variable'))), ['theme:success', 'vivid', 'ring']);
+  assert.equal(carte.textContent.includes('`'), false);
 });
 
-test('la ligne d’un lien à créer écrit la cible de chaque mode avec le chemin des autres chemins', () => {
+test('la ligne d’un lien à créer écrit la cible de chaque mode, sans accent grave', () => {
   const creation = {
     id: 'C82:lien-nouveau', sorte: 'variable', cible: { variable: 'brands:primary/solid/default' }, avant: null,
     apres: { collection: 'brands', nom: 'primary/solid/default' }, aRelire: { regle: 'UCM prévoit ce lien.', avant: null },
     creation: { nom: 'primary/solid/default', collection: 'brands', alias: { 'mode-1': { cle: 'primitives:color/blue/500', nom: 'color/blue/500' } }, scopes: [] },
   } as unknown as Correction;
   const { manquantes } = lesCorrectionsDeModes([creation]);
-  const arrivee = comme(manquantes.querySelectorAll('.ch-ajout').find((element) => element.textContent.startsWith('mode-1 :')));
+  const arrivee = comme(manquantes.querySelectorAll('.carte-constat-apres').find((element) => element.textContent.startsWith('mode-1 :')));
   assert.equal(arrivee.textContent, 'mode-1 : color/blue/500');
-  assert.deepEqual(texteDe(chemins(arrivee)), ['color/blue/500']);
   assert.equal(manquantes.textContent.includes('`'), false);
 });
 

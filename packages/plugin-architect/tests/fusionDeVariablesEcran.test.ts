@@ -49,28 +49,39 @@ function monter(constat: Constat) {
   return { racine: comme(racine), tokens, structure, envoyes, pied: comme(tokens.pied) };
 }
 
-const choix = (banc: ReturnType<typeof monter>) => banc.racine.querySelectorAll('.constat-choix-ligne');
+const choix = (banc: ReturnType<typeof monter>) => banc.racine.querySelectorAll('.carte-constat-reponse');
+const choisir = (banc: ReturnType<typeof monter>) => comme(banc.racine.querySelectorAll('button').find((bouton) => bouton.dataset.action === 'choisir'));
+/** Le designer coche la réponse d'un rang. */
+function cocher(banc: ReturnType<typeof monter>, rang: number): void {
+  const radios = banc.racine.querySelectorAll('input');
+  radios.forEach((radio, position) => { radio.checked = position === rang; });
+  radios[rang].dispatchEvent(new Event('change'));
+}
 
-test('E4.4 : chaque variable du rôle en double a son bouton « Garder … », sans case cochée', () => {
+test('E4.4 : chaque variable du rôle en double est une réponse, aucune n’est choisie d’avance et Choisir est grisé', () => {
   const banc = monter(roleEnDouble());
   assert.deepEqual(choix(banc).map((ligne) => ligne.textContent), ['Garder primary/surface/Default', 'Garder primary/surface/default']);
-  assert.equal(choix(banc).flatMap((ligne) => ligne.querySelectorAll('button')).length, 2);
-  assert.equal(banc.racine.querySelectorAll('input').length, 0, 'aucune case : le designer choisit en cliquant');
+  assert.deepEqual(banc.racine.querySelectorAll('input').map((radio) => [radio.type, radio.checked]), [['radio', false], ['radio', false]]);
+  assert.equal(banc.racine.querySelectorAll('input[type="checkbox"]').length, 0, 'aucune case à cocher : le designer choisit une réponse');
+  assert.equal(choisir(banc).disabled, true, 'sans réponse choisie, rien ne s’écrit');
   assert.equal(comme(banc.pied.querySelector('.corrections-resume')).textContent, 'Aucune correction cochée');
 });
 
-test('E4.4 : un clic sur « Garder … » envoie la fusion avec le constat et la clé de la variable gardée', () => {
+test('E4.4 : Choisir envoie la fusion avec le constat et la clé de la variable choisie', () => {
   const banc = monter(roleEnDouble());
-  const [premier, second] = choix(banc).map((ligne) => comme(ligne.querySelector('button')));
-  second.clic();
+  cocher(banc, 1);
+  assert.equal(choisir(banc).disabled, false);
+  choisir(banc).clic();
   assert.deepEqual(banc.envoyes.at(-1), { type: 'fusionner-variables', demande: 2, constat: ID, garder: 'k-a' });
-  premier.clic();
+  cocher(banc, 0);
+  choisir(banc).clic();
   assert.deepEqual(banc.envoyes.at(-1), { type: 'fusionner-variables', demande: 3, constat: ID, garder: 'k-b' });
 });
 
 test('E4.4 : la fusion écrite se dit, puis la structure est relue', () => {
   const banc = monter(roleEnDouble());
-  comme(choix(banc)[1].querySelector('button')).clic();
+  cocher(banc, 1);
+  choisir(banc).clic();
   banc.structure.recevoir({ type: 'structure-appliquee', demande: 2, ecrites: 1, sautees: [], sansAnnulation: [] });
   assert.equal(comme(banc.racine.querySelector('.resultat')).textContent.includes('1 correction écrite.'), true);
   assert.deepEqual(banc.envoyes.at(-1), { type: 'lire-structure', demande: 3 });
@@ -78,7 +89,8 @@ test('E4.4 : la fusion écrite se dit, puis la structure est relue', () => {
 
 test('E4.4 : une fusion sautée dit son motif, une réponse d’une autre demande est laissée', () => {
   const banc = monter(roleEnDouble());
-  comme(choix(banc)[0].querySelector('button')).clic();
+  cocher(banc, 0);
+  choisir(banc).clic();
   banc.structure.recevoir({ type: 'structure-appliquee', demande: 99, ecrites: 1, sautees: [], sansAnnulation: [] });
   assert.equal(banc.racine.querySelectorAll('.resultat').filter((resultat) => !resultat.hidden).length, 0, 'la demande 99 n’est pas la nôtre');
   banc.structure.recevoir({ type: 'structure-appliquee', demande: 2, ecrites: 0, sautees: [{ id: ID, motif: 'erreur' }], sansAnnulation: [] });
@@ -86,8 +98,9 @@ test('E4.4 : une fusion sautée dit son motif, une réponse d’une autre demand
   assert.deepEqual(suites, ['Figma a refusé l’écriture. Recommencez, ou faites-la dans la fenêtre Variables.']);
 });
 
-test('E4.4 : sans clé de variable dans la question, le choix reste une ligne', () => {
+test('E4.4 : sans clé de variable dans la question, les réponses restent un aperçu sans bouton Choisir', () => {
   const banc = monter(roleEnDouble(false));
   assert.equal(choix(banc).length, 2);
-  assert.equal(choix(banc).flatMap((ligne) => ligne.querySelectorAll('button')).length, 0);
+  assert.equal(banc.racine.querySelectorAll('button').filter((bouton) => bouton.dataset.action === 'choisir').length, 0);
+  assert.equal(banc.racine.querySelectorAll('input').every((radio) => radio.disabled), true, 'les réponses sont grisées');
 });

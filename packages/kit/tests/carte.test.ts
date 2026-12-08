@@ -12,6 +12,7 @@ import {
   mentionDeToken,
   mentionDeVariable,
   mentionDeVariantes,
+  morceauDiscret,
   morceauEmphase,
   morceauMention,
   morceauTexte,
@@ -32,6 +33,14 @@ test('un encart de saisie désigne une action de sa carte', () => {
   assert.deepEqual(erreursDeCarte(carte), []);
   assert.deepEqual(objetsRepetes(carte), []);
   assert.match(erreursDeCarte({ ...carte, actions: [] }).join(' '), /saisie.*renommer/);
+});
+
+test('un texte discret est un texte que le rendu met en gris, sans objet cité', () => {
+  assert.deepEqual(morceauDiscret('aucun scope'), { texte: 'aucun scope', discret: true });
+  assert.deepEqual(morceauTexte('aucun scope'), { texte: 'aucun scope' });
+  const carte: CarteDeConstat = { id: 'discret', tete: { gabarit: 'correction' }, ou: [], quoi: [morceauDiscret('aucun scope')] };
+  assert.deepEqual(erreursDeCarte(carte), []);
+  assert.deepEqual(objetsRepetes(carte), []);
 });
 
 /** Un jeu à une seule propriété : assez pour citer une variante ou plusieurs. */

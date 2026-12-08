@@ -1,5 +1,5 @@
 /**
- * Les morceaux d'une phrase de la carte de constat (`Morceau` du kit) : du texte, un objet cité par `creerMention`, un mot en gras.
+ * Les morceaux d'une phrase de la carte de constat (`Morceau` du kit) : du texte, un objet cité par `creerMention`, un mot en gras, un texte discret (gris).
  * Une emphase qui porte une barre oblique est un chemin de token ou de variable que la phrase cite : elle se pose comme un chemin
  * (`creerCheminEnPhrase`), jusqu'à ce que les phrases citent ces objets par leur mention. Les mots viennent des données de la carte ;
  * ce fichier n'écrit aucun libellé.
@@ -25,6 +25,12 @@ export function rendreLesMorceaux(morceaux: readonly Morceau[]): Node[] {
       const gras = document.createElement('b');
       gras.textContent = morceau.emphase;
       return gras;
+    }
+    if (morceau.discret === true) {
+      const discret = document.createElement('span');
+      discret.className = 'carte-constat-discret';
+      discret.textContent = morceau.texte;
+      return discret;
     }
     return document.createTextNode(morceau.texte);
   });

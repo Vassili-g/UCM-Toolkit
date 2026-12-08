@@ -16,6 +16,7 @@ import {
   mentionDeValeurEnDur,
   mentionDeVariable,
   mentionDeVariantes,
+  morceauDiscret,
   morceauEmphase,
   morceauMention,
   morceauTexte,
@@ -604,4 +605,16 @@ test('sans action rare il n’y a pas de « ⋯ » ; sans action il n’y a pas 
   nu.querySelector('.carte-constat-plus')!.clic();
   nu.querySelector('.carte-constat-menu')!.children[0]!.clic();
   assert.equal(nu.querySelector('.carte-constat-menu')!.hidden, true);
+});
+
+test('un morceau discret se pose dans un span gris, un texte simple reste un nœud de texte', () => {
+  const carte: CarteDeConstat = {
+    id: 'discret', tete: { gabarit: 'correction' }, ou: [],
+    quoi: [morceauTexte('Après : '), morceauDiscret('aucun scope')],
+  };
+  const rendue = comme(creerCarteDeConstat(carte, {}, TEXTES));
+  const discrets = rendue.querySelectorAll('.carte-constat-discret');
+  assert.deepEqual(discrets.map((noeud) => noeud.textContent), ['aucun scope']);
+  assert.equal(comme(rendue.querySelector('.carte-constat-phrase')).textContent, 'Après : aucun scope');
+  assert.match(feuilleDuLangage(), /\.carte-constat-discret \{[^}]*color: var\(--texte-second\)/);
 });

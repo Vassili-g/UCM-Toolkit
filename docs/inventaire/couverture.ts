@@ -57,7 +57,7 @@ export const EXCLUSIONS: Readonly<Record<string, GroupeExclu[]>> = {
     },
     {
       motif: "Règle des mentions et modèle de la carte que le rendu des plugins lit ; la page montre les cartes, pas la construction d'une mention ni d'une carte.",
-      noms: ["FOND_DE_CARTE", "SIGNES_DES_CHAMPS", "SIGNES_DES_SCOPES", "SIGNES_DES_TYPES_DE_LAYER", "VARIANTES_MONTREES_AVANT_LE_RESTE", "mentionDeChamp", "mentionDeCollection", "mentionDeComposantImbrique", "mentionDeFichier", "mentionDeLayer", "mentionDeMode", "mentionDePalette", "mentionDeRole", "mentionDeScope", "mentionDeToken", "mentionDeValeurEnDur", "mentionDeVariable", "mentionDeVariantes", "signeDuTypeDeLayer", "valeursAPrefixer", "erreursDeCarte", "morceauEmphase", "morceauMention", "morceauTexte", "objetsRepetes"],
+      noms: ["FOND_DE_CARTE", "SIGNES_DES_CHAMPS", "SIGNES_DES_SCOPES", "SIGNES_DES_TYPES_DE_LAYER", "VARIANTES_MONTREES_AVANT_LE_RESTE", "mentionDeChamp", "mentionDeCollection", "mentionDeComposantImbrique", "mentionDeFichier", "mentionDeLayer", "mentionDeMode", "mentionDePalette", "mentionDeRole", "mentionDeScope", "mentionDeToken", "mentionDeValeurEnDur", "mentionDeVariable", "mentionDeVariantes", "signeDuTypeDeLayer", "valeursAPrefixer", "erreursDeCarte", "morceauDiscret", "morceauEmphase", "morceauMention", "morceauTexte", "objetsRepetes"],
     },
     {
       motif: "Noms des mentions de variants, de layers et de modes que les phrases des constats construisent, et aplatissement d'une phrase en texte ; la page montre les cartes, pas leur construction.",

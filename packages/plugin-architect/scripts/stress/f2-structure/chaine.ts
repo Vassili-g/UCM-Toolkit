@@ -27,6 +27,7 @@ import { traiterAvec, type Acces } from '../../../src/sandbox/structure';
 import { GROUPES, lireLesConstats, lireLesCorrections, lireLInformationDuTheme, type Noms } from '../../../src/ui/structure/lecture';
 import { TEXTES } from '../../../src/ui/textes';
 import { comme, ElementDeTest, poserLeDom } from '../../../../plugin-socle/tests/aides/domDeTest';
+import { casesDeLignes } from '../../../tests/outils/casesDeLignes';
 import { verificationsDe } from '../verifications';
 import type { EcartDeVerification, VerificationComptee } from '../verifications';
 
@@ -233,17 +234,16 @@ export class Ecran {
   texteAFaire(): string { return texteDe(this.racineAFaire); }
   texteDesCorrections(): string { return texteDe(this.racineCorrections); }
 
-  /** Les cartes de constats à régler dans Figma, sans les cartes muettes de Ignorés. */
-  cartesAFaire(): ElementDeTest[] { return this.racineAFaire.querySelectorAll('.bloc-constat').filter((carte) => !carte.classes.has('muette')); }
+  /** Les cartes de constats à régler dans Figma, sans les cartes de corrections ni les cartes muettes de Ignorés. */
+  cartesAFaire(): ElementDeTest[] { return this.racineAFaire.querySelectorAll('.carte-constat').filter((carte) => !carte.classes.has('carte-constat-muette') && carte.querySelector('.carte-constat-valeurs') === null); }
   /** Les cartes muettes sous Ignorés : un constat ignoré pour sa palette, ou un rôle ignoré dans tout le fichier. */
-  cartesIgnorees(): ElementDeTest[] { return this.racineAFaire.querySelectorAll('.bloc-constat').filter((carte) => carte.classes.has('muette')); }
+  cartesIgnorees(): ElementDeTest[] { return this.racineAFaire.querySelectorAll('.carte-constat').filter((carte) => carte.classes.has('carte-constat-muette')); }
 
-  /** Les cases des lignes de diff des cartes de corrections : une par correction. */
-  lignes(): ElementDeTest[] { return this.racineCorrections.querySelectorAll('.diff input').filter((element) => element.type === 'checkbox'); }
+  /** Les cases des lignes d'encart des cartes de corrections : une par correction. */
+  lignes(): ElementDeTest[] { return casesDeLignes(this.racineCorrections); }
   lignesCochees(): ElementDeTest[] { return this.lignes().filter((element) => element.checked); }
-  /** Les cases d'en-tête des cartes de corrections. */
-  casesDeCartes(): ElementDeTest[] { return this.racineCorrections.querySelectorAll('.bloc-tete input').filter((element) => element.type === 'checkbox'); }
-  cartesDeCorrections(): ElementDeTest[] { return this.racineCorrections.querySelectorAll('.bloc'); }
+  /** Une carte de correction porte l'encart de valeurs et ses cases ; une carte de constat n'en a jamais. */
+  cartesDeCorrections(): ElementDeTest[] { return this.racineCorrections.querySelectorAll('.carte-constat').filter((carte) => carte.querySelector('.carte-constat-valeurs') !== null); }
 
   /** Le pied commun de l'onglet, qui compte les cases des renommages et des corrections de structure. */
   pied(): ElementDeTest | null { return this.racineCorrections.querySelector('.corrections-pied'); }
@@ -261,7 +261,7 @@ export class Ecran {
   /** Pour chaque catégorie qui a des lignes de correction, les boutons que le panneau pose sous la bande de sa section (`undefined` s'il n'y en a pas). */
   sectionsDeCorrections(): { readonly titre: string; readonly boutons: ElementDeTest | undefined }[] {
     return [...this.hotes]
-      .filter(([, hote]) => hote.querySelectorAll('.diff input').some((element) => element.type === 'checkbox'))
+      .filter(([, hote]) => casesDeLignes(hote).length > 0)
       .map(([titre]) => ({ titre, boutons: this.gestes.get(titre) }));
   }
 }
@@ -431,7 +431,7 @@ export const MOTIF_TOUT_DECOCHER = /^Tout décocher/;
 /** P12 : aucune ligne ni aucune carte n'est cochée, le pied dit qu'aucune correction ne l'est et Appliquer est inactif. */
 export function controlerLesCasesDecochees(ecran: Ecran, quand: string): Verification {
   const v = verification();
-  const cases = [...ecran.lignes(), ...ecran.casesDeCartes()];
+  const cases = ecran.lignes();
   const cochees = ecran.lignesCochees();
   v.verifiees += cases.length;
   if (cochees.length > 0) {

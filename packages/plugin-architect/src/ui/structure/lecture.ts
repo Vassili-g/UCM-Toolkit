@@ -10,13 +10,18 @@
  * le fait `variable` est le nom sans la collection.
  */
 import { grouperLesCouches } from '@ucm-kit/core/controles';
-import { MODES, ciblesAdmises, collectionUcmReconnue, modeDuThemeReconnu, variableDuThemeReconnue } from '@ucm-kit/core/referentiel';
+import { DESTINATION_DES_PALETTES, MODES, ciblesAdmises, collectionUcmReconnue, modeDuThemeReconnu, variableDuThemeReconnue } from '@ucm-kit/core/referentiel';
 import type { TypeDAlerte } from 'ucm-plugin-socle/src/ui/Alerte';
+import type { Index } from '../../indexation';
 import type { Constat, Correction } from '../../messages/commun';
+import { hexaDeCouleur } from '../../modele';
 import { TEXTES } from '../textes';
 
 /** Un morceau de phrase : du texte, ou un chemin que l'écran met en forme. */
 export type Morceau = string | { readonly chemin: string };
+
+/** Un morceau de lieu : un morceau de phrase, un mode (de `collection`, `theme` par défaut), ou une valeur lue. */
+export type MorceauDeLieu = Morceau | { readonly mode: string; readonly collection?: string } | { readonly valeur: string };
 
 /** L'ordre des intertitres de « À faire dans Figma ». */
 export const GROUPES = ['manquantes', 'crans', 'alias', 'modes', 'valeurs', 'couches', 'types', 'rangement', 'scopes'] as const;
@@ -34,8 +39,12 @@ export interface FaitDeConstat {
 /** Une réponse que la carte d'une question propose. Elle ne s'écrit pas d'ici : le designer la fait dans la fenêtre Variables. */
 export interface ChoixDeCarte {
   readonly libelle: string;
-  /** La couleur du texte que le choix dessine (un bouton et un encadré) ; `null` quand le choix n'a pas de dessin. */
+  /** La couleur du texte que le choix donne aux boutons, dessinée en aperçu ; `null` quand le choix ne nomme pas de couleur. */
   readonly dessin: 'noir' | 'blanc' | null;
+  /** Le chemin que `libelle` cite, que la carte remplace par sa mention ; absent, le libellé est du texte. */
+  readonly chemin?: string;
+  /** Vrai quand `chemin` est le nom d'une palette : la réponse ne dit que la palette. */
+  readonly palette?: true;
   /** Le choix qui fusionne les variables d'un rôle en double (E4.4) : le constat et la clé de la variable gardée. Absent, le choix ne s'écrit pas d'ici. */
   readonly lien?: { readonly constat: string; readonly choix: string };
   readonly fusion?: { readonly constat: string; readonly garder: string };
@@ -46,7 +55,7 @@ export interface ConstatAFaire {
   readonly type: TypeDAlerte;
   readonly groupe: GroupeDeConstat;
   readonly phrase: readonly Morceau[];
-  readonly lieu: readonly Morceau[];
+  readonly lieu: readonly MorceauDeLieu[];
   /** Où le régler dans Figma ; `null` quand le constat n'a pas de geste à dire. */
   readonly statut: string | null;
   readonly faits: readonly FaitDeConstat[];
@@ -105,7 +114,23 @@ const GROUPE_DU_GENRE: Readonly<Record<GenreDeConstat, GroupeDeConstat>> = {
 export interface Noms {
   nom(cle: string): string | null;
   cle(nom: string): string | null;
+  /** Les couleurs d'une palette de `primitives`, du cran le plus clair au plus foncé ; `null` quand le relevé ne les donne pas. */
+  rampe?(palette: string): readonly string[] | null;
   mode?(collection: string, id: string): string | null;
+}
+
+/** Les couleurs de la branche Light d'une palette de `primitives` (`color/ambre/light/50`…), du cran le plus clair au plus foncé ; sans branche Light, toutes les variables numérotées de la palette ; `null` sans aucune. La couleur lue est celle du premier mode. */
+export function rampeDeLaPalette(index: Index | null | undefined, palette: string): readonly string[] | null {
+  const lues = [...(index?.variables.values() ?? [])].flatMap((variable) => {
+    const collection = index?.collections.get(variable.collection);
+    const segments = variable.nom.split('/');
+    const cran = Number(segments.at(-1));
+    const valeur = Object.values(variable.valeurs)[0];
+    if (collection === undefined || collectionUcmReconnue(collection.nom) !== DESTINATION_DES_PALETTES.collection || !segments.slice(0, -1).includes(palette) || !Number.isFinite(cran) || valeur?.nature !== 'couleur') return [];
+    return [{ cran, clair: segments.includes('light'), hexa: hexaDeCouleur(valeur.couleur).hexa }];
+  });
+  const crans = (lues.some(({ clair }) => clair) ? lues.filter(({ clair }) => clair) : lues).sort((a, b) => a.cran - b.cran);
+  return crans.length === 0 ? null : crans.map(({ hexa }) => hexa);
 }
 
 function genreDe(constat: Constat): GenreDeConstat | null {
@@ -220,18 +245,20 @@ function couleursProposees(candidats: Lecture['candidats']): ('noir' | 'blanc')[
  */
 function choixDe(genre: GenreDeConstat, lecture: Lecture): readonly ChoixDeCarte[] {
   const { constat, candidats } = lecture;
-  if (genre === 'palette-a-choisir' || genre === 'charte-a-choisir') return candidats.map(({ chemin, cle }) => ({ libelle: genre === 'palette-a-choisir' ? TEXTES.utiliserLaPalette(chemin) : TEXTES.viser(chemin), dessin: null, lien: { constat: constat.id, choix: cle ?? chemin } }));
+  if (genre === 'palette-a-choisir' || genre === 'charte-a-choisir') {
+    return candidats.map(({ chemin, cle }) => ({ libelle: genre === 'palette-a-choisir' ? TEXTES.utiliserLaPalette(chemin) : TEXTES.viser(chemin), dessin: null, chemin, ...(genre === 'palette-a-choisir' ? { palette: true as const } : {}), lien: { constat: constat.id, choix: cle ?? chemin } }));
+  }
   if (genre === 'sens-partage') return couleursProposees(candidats).map((texte): ChoixDeCarte => ({ libelle: TEXTES.passerAuTexte(motDuTexte(texte)), dessin: texte }));
   if (genre === 'cran' && estLeTexteDesBoutons(lecture)) {
     const couleurs = couleursProposees(candidats);
     const actuel = texteDeLaCouleur(fait(constat, 'avant'));
-    if (actuel === null) return couleurs.map((texte): ChoixDeCarte => ({ libelle: TEXTES.passerAuTexte(motDuTexte(texte)), dessin: null }));
+    if (actuel === null) return couleurs.map((texte): ChoixDeCarte => ({ libelle: TEXTES.passerAuTexte(motDuTexte(texte)), dessin: texte }));
     const autre = actuel === 'noir' ? 'blanc' : 'noir';
-    return [{ libelle: TEXTES.garderLeTexteSurLesBoutons(motDuTexte(actuel)), dessin: null }, { libelle: TEXTES.passerAuTexte(motDuTexte(autre)), dessin: null }];
+    return [{ libelle: TEXTES.garderLeTexteSurLesBoutons(motDuTexte(actuel)), dessin: actuel }, { libelle: TEXTES.passerAuTexte(motDuTexte(autre)), dessin: autre }];
   }
-  if (genre === 'rampe-autre-palette' || genre === 'branche-de-mode') return candidats.map(({ chemin }): ChoixDeCarte => ({ libelle: TEXTES.viser(chemin), dessin: null }));
+  if (genre === 'rampe-autre-palette' || genre === 'branche-de-mode') return candidats.map(({ chemin }): ChoixDeCarte => ({ libelle: TEXTES.viser(chemin), dessin: null, chemin }));
   if (genre === 'role-en-double') {
-    return candidats.map(({ chemin, cle }): ChoixDeCarte => ({ libelle: TEXTES.garder(chemin), dessin: null, ...(cle === undefined ? {} : { fusion: { constat: constat.id, garder: cle } }) }));
+    return candidats.map(({ chemin, cle }): ChoixDeCarte => ({ libelle: TEXTES.garder(chemin), dessin: null, chemin, ...(cle === undefined ? {} : { fusion: { constat: constat.id, garder: cle } }) }));
   }
   return [];
 }
@@ -424,20 +451,26 @@ function faitsDe(genre: GenreDeConstat, lecture: Lecture): readonly FaitDeConsta
   ];
 }
 
-function lieuDe(genre: GenreDeConstat, lecture: Lecture): readonly Morceau[] {
+/** Le mode du constat, pour la ligne Où : la carte le cite par sa mention, avec sa collection quand le constat la dit. */
+function leMode(constat: Constat): MorceauDeLieu {
+  const collection = fait(constat, 'collection');
+  return { mode: libelleDuMode(fait(constat, 'mode')), ...(collection === '' ? {} : { collection }) };
+}
+
+function lieuDe(genre: GenreDeConstat, lecture: Lecture): readonly MorceauDeLieu[] {
   const { constat, variable, candidats } = lecture;
   switch (genre) {
     case 'doublons':
       return candidats.flatMap((morceau, rang) => (rang === 0 ? [morceau] : [TEXTES.et, morceau]));
     case 'couleur-sans-alias':
-      return variable ? [{ chemin: variable.nom }, `, ${fait(constat, 'valeur')}`] : [];
+      return variable ? [{ chemin: variable.nom }, ', ', { valeur: fait(constat, 'valeur') }] : [];
     case 'sens-partage':
     case 'alias-de-composant':
-      return [TEXTES.enMode(libelleDuMode(fait(constat, 'mode')))];
+      return [leMode(constat)];
     case 'cran':
-      return variable ? [{ chemin: variable.nom }, ...(estLeTexteDesBoutons(lecture) ? [`, ${libelleDuMode(fait(constat, 'mode'))}`] : [])] : [];
+      return variable ? [{ chemin: variable.nom }, ...(estLeTexteDesBoutons(lecture) ? [', ', leMode(constat)] : [])] : [];
     case 'role-en-double':
-      return fait(constat, 'groupe') === '' ? [] : [{ chemin: fait(constat, 'groupe') }];
+      return fait(constat, 'groupe') === '' ? [] : [{ chemin: `${COLLECTION_DU_THEME}/${fait(constat, 'groupe')}` }];
     case 'theme-en-double':
     case 'cible-inaccessible':
     case 'theme-non-reconnu':
@@ -450,7 +483,7 @@ function lieuDe(genre: GenreDeConstat, lecture: Lecture): readonly Morceau[] {
       return fait(constat, 'variables').split(', ').flatMap((nom, rang): Morceau[] => [...(rang === 0 ? [] : [TEXTES.virgule]), { chemin: `${COLLECTION_DU_THEME}/${nom}` }]);
     case 'couche':
     case 'valeur-directe':
-      return variable ? [{ chemin: variable.nom }, `, ${fait(constat, 'mode')}`] : [];
+      return variable ? [{ chemin: variable.nom }, ', ', leMode(constat)] : [];
     case 'mode-du-theme':
       return [{ chemin: fait(constat, 'collection') }];
     case 'type':
