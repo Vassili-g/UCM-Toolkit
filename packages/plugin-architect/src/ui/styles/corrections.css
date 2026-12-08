@@ -1,6 +1,6 @@
 /*
  * L'onglet Corrections : des cartes sous quatre intertitres, la ligne de réussite d'un lot écrit et le pied qui compte ce qui est
- * coché. Les cartes sont celles de `structure.css` ; les lignes de diff, les chemins et la ligne de réussite viennent du socle.
+ * coché. Les cartes sont celles du socle (`carte-constat-*`, `langage.css`) ; la ligne de réussite vient aussi du socle.
  */
 .liste {
   display: grid;
@@ -43,16 +43,6 @@
   font-weight: 600;
 }
 
-.liste .diff.preparation-liaison .chemin-apres {
-  font-family: "JetBrains Mono", Consolas, monospace;
-  font-size: 11px;
-  line-height: 16px;
-}
-
-.liste .diff.preparation-liaison .chemin-apres .meta {
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-}
-
 /* Une carte de corrections qui porte son bouton : la case, la phrase, Appliquer, puis le chevron en bouton à part. */
 .bloc-tete.avec-action {
   grid-template-columns: 12px minmax(0, 1fr) auto 24px;
@@ -71,10 +61,6 @@
   grid-template-columns: minmax(0, 1fr) 24px;
 }
 
-.appliquer-carte {
-  margin-right: var(--espace-serre);
-}
-
 .bloc-replier {
   display: grid;
   width: 24px;
@@ -90,43 +76,4 @@
 .bloc-replier:focus-visible {
   outline: 2px solid var(--bordure-marque);
   outline-offset: -2px;
-}
-
-/* Une ligne d'une carte de tailles, en deux étages : le layer et ses variants, puis la valeur lue en dur ; le token, puis sa collection, sa valeur et « existe ». */
-.liste .diff.ligne-de-taille .taille-pile {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.liste .diff.ligne-de-taille .taille-haut {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  min-width: 0;
-}
-
-.liste .diff.ligne-de-taille .taille-bas {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  color: var(--texte-second);
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-  font-size: 10.5px;
-}
-
-.liste .diff.ligne-de-taille .taille-fois,
-.liste .diff.ligne-de-taille .taille-collection {
-  color: var(--texte-second);
-  font-family: "JetBrains Mono", Consolas, monospace;
-  font-size: 10.5px;
-}
-
-/* La valeur lue en dur : un fond hachuré, rien n'est lié. */
-.liste .diff.ligne-de-taille .taille-en-dur {
-  padding: 0 4px;
-  border-radius: 3px;
-  background: repeating-linear-gradient(135deg, transparent 0 3px, color-mix(in srgb, var(--texte) 7%, transparent) 3px 5px);
-  font-family: "JetBrains Mono", Consolas, monospace;
 }

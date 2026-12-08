@@ -57,14 +57,14 @@ const bouton = (racine: ElementDeTest, libelle: string): ElementDeTest => {
 };
 const casesDeRegles = (racine: ElementDeTest) => racine.querySelectorAll('.section-element').find((section) => section.dataset.element === 'regles')?.querySelectorAll('input') ?? [];
 const carteDeRegles = (racine: ElementDeTest): ElementDeTest => comme(racine.querySelectorAll('.section-element')
-  .find((section) => section.dataset.element === 'regles')?.querySelector('.bloc'));
+  .find((section) => section.dataset.element === 'regles')?.querySelector('.carte-constat'));
 
 beforeEach(() => reinitialiserLAnalyse());
 afterEach(() => reinitialiserLAnalyse());
 
 for (const constat of constatsDeRegles) {
   const nom = `${constat.code} ${constat.faits.ecart ?? 'instance'}`;
-  test(`${nom} propose Ignorer et Ne plus proposer dès l'ouverture`, () => {
+  test(`${nom} propose Ignorer et Ne plus proposer sous « ⋯ »`, () => {
     const banc = monter([constat]);
     const carte = carteDeRegles(banc.racine);
     assert.equal(bouton(carte, 'Ignorer').disabled, false);
@@ -185,7 +185,7 @@ test('Ignorer écarte les deux constats C45 d’une même carte de règles', () 
   const constats = constatsDeRegles.slice(1);
   const banc = monter(constats);
   const carte = carteDeRegles(banc.racine);
-  assert.equal(carte.querySelectorAll('.diff').length, 2);
+  assert.equal(carte.querySelectorAll('.carte-constat-ligne').filter((ligne) => !ligne.classes.has('carte-constat-titres')).length, 2);
   bouton(carte, 'Ignorer').clic();
   assert.deepEqual(banc.demandes, constats.map(({ id }) => ({ portee: 'constat', constats: [id] })));
   banc.recevoir({ type: 'ignores', analyse: identite, constats: constats.map(({ id }) => id) });

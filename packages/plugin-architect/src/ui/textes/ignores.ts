@@ -4,19 +4,11 @@
  * reprend, sans les écrire une seconde fois.
  */
 import { TEXTES_DES_CONSTATS } from '@ucm-kit/core/controles';
-import type { TextesDeCarte } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
+import { TEXTES_DE_CARTE_FR } from 'ucm-plugin-socle/src/ui/textesDeCarte';
 
 export const TEXTES_IGNORES = {
   // Les mots que la carte commune du socle ne porte pas (`TextesDeCarte`, `ui/CarteDeConstat.ts`) : la tête d'un gabarit, un état, « ⋯ ».
-  carteDeConstat: {
-    gabarits: { correction: 'Correction', modele: 'Correction par modèle', question: 'Question' },
-    etats: { appliquee: 'Appliquée', annulee: 'Annulée dans Figma', 'plus-tard': 'Plus tard', perimee: 'À relire', ignoree: 'Ignoré dans ce fichier' },
-    plusDActions: 'Plus d’actions',
-    toutCocher: 'Tout cocher',
-    seuilTenu: 'seuil tenu',
-    sousLeSeuil: 'sous le seuil',
-    exempleDeBouton: 'Bouton',
-  } satisfies TextesDeCarte,
+  carteDeConstat: TEXTES_DE_CARTE_FR,
   // La section Informations : ce que l'analyse n'a pas mesuré. Ses lignes ne sont pas des constats.
   informationsDuPanneau: {
     ...TEXTES_DES_CONSTATS.informationsDuPanneau,

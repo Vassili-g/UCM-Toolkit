@@ -13,21 +13,21 @@
  * le texte que le lieu ajoute sont des lignes d'un encart liste. Une carte a un seul encart : le texte qui ne tient pas dans
  * l'encart choisi suit la conséquence.
  */
-import { mentionDeCollection, mentionDesModes, morceauEmphase, morceauMention, morceauTexte, objetsRepetes, type ActionDeCarte, type CarteDeConstat, type EncartDeCarte, type LigneDeMesure, type Mention, type Morceau } from '@ucm-kit/core/referentiel';
+import { mentionDeCollection, mentionDesModes, mentionDeToken, morceauEmphase, morceauMention, morceauTexte, objetsRepetes, type ActionDeCarte, type CarteDeConstat, type EncartDeCarte, type LigneDeMesure, type Mention, type Morceau } from '@ucm-kit/core/referentiel';
 import { morceauxDePhrase, type DetailDePhrase } from '@ucm-kit/core/controles';
 
 import type { MorceauDeLieu, VariantDuJeu } from '../composant/variants';
-import { mentionDesVariants, mentionDUneVariante } from '../mentions';
+import { mentionDesVariants, mentionDUneVariante, mentionDuLayerNomme } from '../mentions';
 import { TEXTES } from '../textes';
 import { TEXTES_PREPARATION } from '../textes/preparation';
 import type { LigneDInformation } from '../panneau/informations';
-import type { CarteDAFaire, ContexteDAFaire } from './modele';
+import type { CarteDAFaire, ContexteDAFaire, ModeleDeCarte } from './modele';
 
 const T = TEXTES.aFaireDuComposant;
 const TE = TEXTES.elementsDuPanneau;
 
 /** Les identifiants des actions d'une carte à faire, que `GestesDeCarte.action` reçoit. */
-export const ACTIONS_DE_CARTE = { selectionner: 'selectionner', ignorer: 'ignorer', nePlusIgnorer: 'ne-plus-ignorer' } as const;
+export const ACTIONS_DE_CARTE = { selectionner: 'selectionner', ignorer: 'ignorer', nePlusIgnorer: 'ne-plus-ignorer', proposer: 'proposer' } as const;
 
 export interface OptionsDeCarte {
   /** Les layers que le plugin a sélectionnés depuis le dernier changement de sélection de Figma. */
@@ -125,13 +125,13 @@ function consequenceAvecLeReste(consequence: readonly Morceau[] | undefined, res
 }
 
 /** Retire de la ligne Où ce que le reste de la carte cite : un objet paraît une fois. */
-function sansRepetition(carte: CarteDeConstat): CarteDeConstat {
+export function sansRepetition(carte: CarteDeConstat): CarteDeConstat {
   const gardees = carte.ou.filter((mention, rang) => carte.ou.findIndex((autre) => cle(autre) === cle(mention)) === rang)
     .filter((mention) => !objetsRepetes({ ...carte, ou: [mention] }).some((citee) => cle(citee) === cle(mention)));
   return gardees.length === carte.ou.length ? carte : { ...carte, ou: gardees };
 }
 
-function boutonSelectionner(layers: readonly string[], phrase: string, { selectionnes, inactif }: OptionsDeCarte, principale: boolean): ActionDeCarte[] {
+export function boutonSelectionner(layers: readonly string[], phrase: string, { selectionnes, inactif }: OptionsDeCarte, principale: boolean): ActionDeCarte[] {
   if (layers.length === 0) return [];
   const fait = layers.every((layer) => selectionnes.includes(layer));
   return [{
@@ -141,10 +141,42 @@ function boutonSelectionner(layers: readonly string[], phrase: string, { selecti
 }
 
 /**
- * La carte d'un constat à faire dans Figma : Sélectionner puis Ignorer. Une limite de lecture n'a pas d'Ignorer. La carte d'un modèle
- * (C81) garde son rendu d'avant jusqu'au lot 4.2 de P43 : `./index.ts` la dessine.
+ * La carte d'un modèle (C81) : un variant lie déjà des layers que d'autres variants gardent en dur. La phrase dit le nombre de layers, la
+ * conséquence cite le variant modèle, l'encart liste chaque layer avec son champ et le token qu'il porte dans le modèle. « Proposer les
+ * liaisons » demande au sandbox de les calculer ; Sélectionner suit. Une carte sans liaison lue n'a pas d'encart.
  */
-export function carteDeConstat(carte: CarteDAFaire, contexte: ContexteDAFaire, options: OptionsDeCarte): CarteDeConstat {
+function carteDuModele(carte: CarteDAFaire, modele: ModeleDeCarte, options: OptionsDeCarte, proposee: boolean): CarteDeConstat {
+  const sansPhrase = carte.phrase.replace(/`/g, '');
+  const lieu = carte.lieu.flatMap((morceau): Morceau[] => (typeof morceau === 'string' ? texteSimple(morceau) : 'mention' in morceau ? [morceauMention(morceau.mention)] : []));
+  const encart: EncartDeCarte | undefined = modele.lignes.length === 0 ? undefined : {
+    forme: 'valeurs', titreAvant: T.modeleLayer, titreApres: T.modeleToken,
+    lignes: modele.lignes.map((ligne, rang) => ({
+      id: `modele:${rang}`,
+      avant: [morceauMention(mentionDuLayerNomme(ligne.layer)), morceauTexte(` ${ligne.champ}`)],
+      apres: [morceauMention(mentionDeToken(ligne.token))],
+    })),
+  };
+  const actions: ActionDeCarte[] = [
+    { id: ACTIONS_DE_CARTE.proposer, libelle: T.proposerLesLiaisons, principale: true, inactive: options.inactif || proposee, nomAccessible: T.proposerLesLiaisonsDe(sansPhrase) },
+    ...boutonSelectionner(carte.aSelectionner, sansPhrase, options, false),
+  ];
+  return sansRepetition({
+    id: carte.constat.id,
+    tete: { gravite: carte.constat.type },
+    ou: [],
+    quoi: carte.quoi,
+    ...(lieu.length === 0 ? {} : { consequence: lieu }),
+    ...(encart === undefined ? {} : { encart }),
+    actions,
+  });
+}
+
+/**
+ * La carte d'un constat à faire dans Figma : Sélectionner puis Ignorer. Une limite de lecture n'a pas d'Ignorer. Une carte de modèle (C81)
+ * a « Proposer les liaisons » à la place d'Ignorer ; `proposee` dit que la demande est partie.
+ */
+export function carteDeConstat(carte: CarteDAFaire, contexte: ContexteDAFaire, options: OptionsDeCarte, proposee = false): CarteDeConstat {
+  if (carte.modele !== undefined) return carteDuModele(carte, carte.modele, options, proposee);
   const { constat } = carte;
   const sansPhrase = carte.phrase.replace(/`/g, '');
   const { ou, complements } = ouEtComplements(carte.lieu, contexte);

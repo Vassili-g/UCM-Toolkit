@@ -42,8 +42,7 @@ test('une mesure de contraste dit sa paire, son rapport sans arrondi, son seuil 
     assert.deepEqual(await page.locator('.puce-element').evaluateAll((puces) => puces.map((puce) => puce.dataset.element)), ['tout', 'couleurs', 'tailles', 'variants', 'regles', 'a11y']);
     const premiere = cartes(page).first();
     assert.equal(await premiere.locator('.carte-constat-phrase').innerText(), 'Le texte manque de contraste en Dark.');
-    assert.deepEqual(await premiere.locator('.carte-constat-ou .puce-valeur').allTextContents(), ['warning', 'standard']);
-    assert.deepEqual(await premiere.locator('.carte-constat-ou .puce-valeur').evaluateAll((puces) => puces.map((puce) => puce.title)), ['Severity=warning', 'Variant=standard']);
+    assert.deepEqual(await premiere.locator('.carte-constat-ou .mention[title]').evaluateAll((puces) => puces.map((puce) => puce.title)), ['Severity=warning', 'Variant=standard']);
     assert.equal(await premiere.getByRole('button', { name: /^Ignorer :/ }).textContent(), 'Ignorer ce layer');
     assert.match(await cartes(page).nth(1).locator('.carte-constat-encart').textContent(), /2,40:1/);
   } finally { await terminer(page); }
@@ -81,15 +80,13 @@ test('la cible, l’anneau et le texte sous 12 px sont des recommandations ; les
 test('une question d’état cite l’état et le token d’état, met le segment en couleur et répond par la clé du candidat', async () => {
   const page = await ouvrirLePanneau(button, analyseDeButton.message);
   try {
-    const premiere = page.locator('.arch-laterale .question').first();
-    assert.equal(await premiere.locator('.question-titre').innerText(), 'Lier le fill de State=hover à button/color/primary/contained/hover/background ?');
-    assert.equal(await premiere.locator('.meta').textContent(), '3 variantsprimarycontainedhover, layer container. Lié aujourd’hui au token du repos. 46 des 54 variants State=hover emploient un token hover.');
-    assert.deepEqual(await premiere.locator('.meta .puce-valeur').evaluateAll((puces) => puces.map((puce) => puce.title)), ['Palette=primary', 'Style=contained', 'State=hover']);
-    assert.equal(await premiere.locator('.meta .ch-variant').count(), 0, 'l’indice du moteur reste un texte simple');
-    assert.equal(await premiere.locator('.ancien .seg-ancien').textContent(), 'default');
-    assert.equal(await premiere.locator('.nouveau .seg-nouveau').textContent(), 'hover');
-    assert.equal(await page.locator('.arch-laterale .question').nth(1).locator('.question-titre').innerText(), 'Lier le texte de State=hover à button/color/primary/text/hover/foreground ?');
-    await premiere.getByRole('button', { name: /^Lier au token hover/ }).click();
+    const premiere = page.locator('.arch-laterale [data-question]').first();
+    assert.match(await premiere.locator('.carte-constat-consequence').innerText(), /46 des 54 variants State=hover emploient un token hover\./);
+    assert.equal(await premiere.locator('.mention-partie-retire').textContent(), 'default');
+    assert.equal(await premiere.locator('.carte-constat-reponse .mention-partie-retenu').textContent(), 'hover');
+    assert.equal(await premiere.getByRole('radio').first().isChecked(), true);
+    assert.equal(await page.locator('.arch-laterale [data-question]').nth(1).locator('.carte-constat-reponse .mention-token').innerText(), 'button/color/primary/text/hover/foreground');
+    await premiere.getByRole('button', { name: /^Lier :/ }).click();
     const [envoi] = await demandes(page, 'repondre');
     assert.deepEqual({ analyse: envoi.analyse, question: envoi.question, reponse: envoi.reponse }, { analyse: IDENTITE, question: 'q:C16:fond', reponse: 'cle-C16:fond' });
   } finally { await terminer(page); }
@@ -102,8 +99,8 @@ test('modele-propose range les constats du modèle dans l’analyse, sans rempla
     const comptes = async () => {
       await deplierLesSections(page);
       return page.evaluate(() => [
-        document.querySelectorAll('.arch-laterale .liste .bloc:has(> .bloc-tete > input.case)').length,
-        document.querySelectorAll('.arch-laterale .question').length,
+        document.querySelectorAll('.arch-laterale .liste .carte-constat:has(.carte-constat-valeurs .carte-constat-case input)').length,
+        document.querySelectorAll('.arch-laterale [data-question]').length,
         document.querySelectorAll('.arch-laterale :is(.carte-constat:not(.carte-constat-muette), .bloc-constat:not(.muette))').length,
       ]);
     };
@@ -114,7 +111,7 @@ test('modele-propose range les constats du modèle dans l’analyse, sans rempla
     await envoyer(page, modelePropose);
     const apres = await comptes();
     assert.equal(apres[0], 1);
-    assert.match(await page.locator('.arch-laterale .liste .bloc:has(> .bloc-tete > input.case)').first().locator('.bloc-pile').innerText(), /Copier les liaisons de\s+Severity=info, Variant=standard/);
+    assert.match(await page.locator('.arch-laterale .liste .carte-constat:has(.carte-constat-valeurs .carte-constat-case input)').first().locator('.carte-constat-quoi').innerText(), /Copier les liaisons de\s+Severity=info, Variant=standard/);
     // Six constats deviennent des questions et trois prennent une correction, donc quittent les constats à faire dans Figma ; deux constats à y faire s'ajoutent ; les autres restent.
     assert.equal(apres[1] - avant[1], 6);
     assert.equal(apres[2] - avant[2], 2 - 3 - 6);

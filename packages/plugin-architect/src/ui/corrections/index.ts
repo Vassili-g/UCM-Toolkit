@@ -1,31 +1,25 @@
 /**
- * Les corrections du panneau des constats : la carte de chaque règle, avec sa case par ligne et son bouton Appliquer, le pied qui
- * compte ce qui est coché, la ligne de réussite d'un lot écrit et le message du composant périmé. Le panneau range les cartes dans
- * les sections ; ce module les dessine et garde ce que le designer a coché ou ouvert.
+ * Les corrections du panneau des constats : la carte de chaque règle, avec la case de chaque ligne dans son encart et son bouton Appliquer,
+ * le pied qui compte ce qui est coché, la ligne de réussite d'un lot écrit et le message du composant périmé. Le panneau range les cartes
+ * dans les sections ; ce module en pose le DOM par la carte commune du socle (`creerCarteDeConstat`), dont `./carte.ts` donne les données,
+ * et garde ce que le designer a coché.
  *
  * Appliquer, sur une carte, n'envoie que les lignes cochées de cette carte. « Appliquer tout », dans le pied, envoie toutes les lignes
- * cochées, de toutes les cartes du panneau, qu'une section les montre ou non. Ouvrir une carte ne change pas la sélection de Figma : le
- * bouton Sélectionner, dans le corps déplié d'une carte qui vise des layers, la change, et l'écran ne la change jamais ailleurs. Ce que
- * le designer a coché ou ouvert tombe quand une nouvelle analyse arrive.
+ * cochées, de toutes les cartes du panneau, qu'une section les montre ou non. Une carte est toujours dépliée : elle dit la propriété et la
+ * règle qui propose la correction. Une carte écrite reste, appliquée, jusqu'à la prochaine analyse. Le bouton Sélectionner change la sélection de Figma, et l'écran ne la
+ * change jamais ailleurs. Une case change le dessin de la carte et du pied seulement : le clavier garde son focus. Ce que le designer a
+ * coché tombe quand une nouvelle analyse arrive.
  */
 import { createButton } from 'ucm-plugin-socle/src/ui/Button';
-import { creerAlerte } from 'ucm-plugin-socle/src/ui/Alerte';
-import { creerCaseACocher } from 'ucm-plugin-socle/src/ui/CarteCochable';
-import { creerColonnes, creerLigneDeDiff, creerResultat } from 'ucm-plugin-socle/src/ui/Changement';
-import { creerCheminEnPhrase, creerSegmentAncien, creerSegmentNouveau } from 'ucm-plugin-socle/src/ui/Chemin';
-import { creerRenommage } from 'ucm-plugin-socle/src/ui/Jeton';
+import { creerCarteDeConstat, type GestesDeCarte } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
+import { creerResultat } from 'ucm-plugin-socle/src/ui/Changement';
 
 import type { Constat } from '../../messages/commun';
 import { estEcrite } from '../../messages/corrections';
 import { analyseApplicable, type AnalyseRecue } from '../composant/analyse';
-import { paireDeFigma, type VariantDuJeu } from '../composant/variants';
-import { mentionDUneVariante, mentionDuLayerNomme, poserUneMention, texteDeLaMention } from '../mentions';
-import { poserLeTexteEnrichi } from '../ignores/texte';
 import { TEXTES } from '../textes';
-import { TEXTES_PREPARATION } from '../textes/preparation';
-import { creerBoutonSelectionner, creerCarte } from '../structure/carte';
-import { variablesNonPublieesDeLaListe } from './liaisons';
-import type { CarteDeCorrections, ContexteDeCartes, GroupeDeTaille, LigneDeCarte, LigneEnAttente, Morceau } from './modele';
+import { ACTIONS_DE_CORRECTION, carteDeCorrection } from './carte';
+import type { CarteDeCorrections, ContexteDeCartes, LigneDeCarte } from './modele';
 
 const T = TEXTES.correctionsDuComposant;
 
@@ -42,8 +36,6 @@ export interface OptionsDesCorrections {
   readonly ignorerLesConstats: (constats: readonly Constat[]) => void;
   /** Appelée quand ce qui est coché change, pour que la vue Composant montre les liaisons à venir. */
   readonly auChangement: () => void;
-  /** Appelée quand une carte s'ouvre ou se ferme : le panneau se redessine. */
-  readonly redessiner: () => void;
 }
 
 export interface EntreeDesCorrections {
@@ -96,83 +88,6 @@ export function noteDeLEcriture(analyse: AnalyseRecue): HTMLElement {
   return element;
 }
 
-const dansLaMentionDuLayer = (nom: string): DocumentFragment => {
-  const fragment = document.createDocumentFragment();
-  poserUneMention(fragment, mentionDuLayerNomme(nom), []);
-  return fragment;
-};
-
-/** Les morceaux de texte qui se suivent ne font qu'un nœud de texte : la ligne grise d'une carte se lit comme une phrase. */
-function poserLesMorceaux(parent: Element | DocumentFragment, morceaux: readonly Morceau[], jeu: readonly VariantDuJeu[], listes: HTMLElement[], composant: string): void {
-  let texte = '';
-  const vider = (): void => {
-    if (texte !== '') poserLeTexteEnrichi(parent, texte, { composant, variants: jeu, listes });
-    texte = '';
-  };
-  for (const morceau of morceaux) {
-    if (typeof morceau === 'string') {
-      texte += morceau;
-      continue;
-    }
-    vider();
-    if ('puces' in morceau) {
-      const nom = morceau.puces.map(([propriete, valeur]) => paireDeFigma(propriete, valeur)).join(', ');
-      const mention = mentionDUneVariante('', jeu, nom);
-      if (mention !== null) poserUneMention(parent, mention, listes);
-    }
-    else if ('mention' in morceau) poserUneMention(parent, morceau.mention, listes);
-    else if ('variant' in morceau) {
-      const mention = mentionDUneVariante(composant, jeu, morceau.variant);
-      if (mention === null) parent.append(morceau.variant);
-      else poserUneMention(parent, mention, listes);
-    }
-    else if ('chemin' in morceau) parent.append(creerCheminEnPhrase(morceau.chemin));
-    else poserLeTexteEnrichi(parent, [morceau]);
-  }
-  vider();
-}
-
-/** La phrase d'une carte en texte brut, pour le nom accessible de ses boutons. */
-function texteDeLaPhrase(morceaux: readonly Morceau[]): string {
-  return morceaux.map((morceau) => (typeof morceau === 'string' ? morceau : 'variant' in morceau ? morceau.variant : 'chemin' in morceau ? morceau.chemin : 'mention' in morceau ? texteDeLaMention(morceau.mention) : 'code' in morceau ? morceau.code : '')).join('');
-}
-
-/** Un chemin écrit en texte, dont les segments marqués prennent la couleur de leur colonne. */
-function cheminAvecSegments(nom: string, marques: readonly number[], colonne: 'ancien' | 'nouveau', langage = false): Node[] {
-  if (langage) {
-    const ajouts = marques.map((rang) => nom.split('/')[rang]);
-    return Array.from(creerCheminEnPhrase(nom, { ajouts }).childNodes);
-  }
-  const noeuds: Node[] = [];
-  let reste = '';
-  nom.split('/').forEach((segment, rang) => {
-    const devant = rang > 0 ? '/' : '';
-    if (!marques.includes(rang)) {
-      reste += `${devant}${segment}`;
-      return;
-    }
-    if (`${reste}${devant}` !== '') noeuds.push(document.createTextNode(`${reste}${devant}`));
-    reste = '';
-    noeuds.push(colonne === 'ancien' ? creerSegmentAncien(segment) : creerSegmentNouveau(segment));
-  });
-  if (reste !== '') noeuds.push(document.createTextNode(reste));
-  return noeuds;
-}
-
-/** Une absence, en puce neutre : elle ne se lit pas comme un chemin. */
-function puceDAbsence(texte: string): HTMLElement {
-  const puce = document.createElement('span');
-  puce.className = 'puce-valeur puce-absence';
-  puce.textContent = texte;
-  return puce;
-}
-
-const dans = (noeuds: Node[]): DocumentFragment => {
-  const morceau = document.createDocumentFragment();
-  morceau.append(...noeuds);
-  return morceau;
-};
-
 const ecritLaLigne = (ligne: LigneDeCarte): boolean => estEcrite(ligne.correction.sorte);
 
 export function monterLesCorrections(options: OptionsDesCorrections): Corrections {
@@ -181,22 +96,16 @@ export function monterLesCorrections(options: OptionsDesCorrections): Correction
   const cochees = new Set<string>();
   /** Les lignes déjà posées de l'analyse : une ligne `delier` arrive cochée à sa première pose, et un décochage tient ensuite. */
   const posees = new Set<string>();
-  const ouvertes = new Map<string, boolean>();
-  let cible: string | null = null;
   let derniereAVenir = '';
-  let casesDeLignes = new Map<string, HTMLInputElement>();
-  let casesDeCartes: Array<{ element: HTMLInputElement; ids: readonly string[] }> = [];
-  let boutonsDeCartes: Array<{ element: HTMLButtonElement; carte: CarteDeCorrections }> = [];
+  /** Les cartes du dessin en cours : une case ou un bouton qui change les redessine une à une. */
+  let cartesPosees: Array<{ element: HTMLElement; carte: CarteDeCorrections }> = [];
   let piedPose: { element: HTMLElement; visible: PartVisible | null; inactif: boolean } | null = null;
 
   const cartesDuPanneau = (): readonly CarteDeCorrections[] => entree?.cartes ?? [];
-  const jeuDuComposant = (): readonly VariantDuJeu[] => entree?.contexte.variants ?? [];
-  const composantDeLEntree = (): string => entree?.contexte.composant ?? '';
   const cochee = (ligne: LigneDeCarte): boolean => cochees.has(ligne.id);
   const lignesCochees = (cartes: readonly CarteDeCorrections[] = cartesDuPanneau()): LigneDeCarte[] => cartes.flatMap((carte) => carte.lignes.filter(cochee));
-  /** Seule une analyse finale non périmée laisse cocher, appliquer ou écarter ; replier et déplier restent permis. */
+  /** Seule une analyse finale non périmée laisse cocher, appliquer ou écarter. */
   const applicable = (): boolean => analyseApplicable(entree?.analyse ?? null);
-  const estOuverte = (carte: CarteDeCorrections): boolean => ouvertes.get(carte.cle) ?? cartesDuPanneau()[0]?.cle === carte.cle;
 
   /** Envoie ces lignes : celles qu'une écriture sait faire, et le nombre de liaisons qu'elles écrivent. */
   function ecrire(lignes: readonly LigneDeCarte[]): void {
@@ -262,256 +171,62 @@ export function monterLesCorrections(options: OptionsDesCorrections): Correction
     return element;
   }
 
-  function faitsEtActions(carte: CarteDeCorrections): HTMLElement[] {
-    const blocs: HTMLElement[] = [];
-    if (carte.faits.length > 0) {
-      const faits = document.createElement('div');
-      faits.className = 'constat-faits';
-      for (const { etiquette, valeur, morceaux } of carte.faits) {
-        const ligne = document.createElement('div');
-        ligne.className = 'constat-fait';
-        const nom = document.createElement('span');
-        nom.textContent = etiquette;
-        const contenu = document.createElement('span');
-        poserLesMorceaux(contenu, morceaux ?? [valeur], jeuDuComposant(), [], composantDeLEntree());
-        ligne.append(nom, contenu);
-        faits.append(ligne);
-      }
-      blocs.push(faits);
+  /** Coche ou décoche ces corrections, puis redessine les cartes et le pied. */
+  function poserLesIds(ids: readonly string[], coche: boolean): void {
+    for (const id of ids) {
+      if (coche) cochees.add(id);
+      else cochees.delete(id);
     }
-    return blocs;
+    rafraichir();
   }
 
-  /** Les cartes de règles proposent aussi Ignorer, y compris quand la première carte s'ouvre d'elle-même. */
-  function actionsDeLaCarte(carte: CarteDeCorrections, ciblee: boolean): HTMLElement | null {
-    const selectionner = creerBoutonSelectionner({
-      layers: carte.layers,
+  /** Les gestes du designer sur une carte : une case de ligne, la case d'en-tête, ou une action. */
+  function gestesDe(carte: CarteDeCorrections, idsDeLigne: ReadonlyMap<string, readonly string[]>): GestesDeCarte {
+    return {
+      ligneCochee: (id, coche) => poserLesIds(idsDeLigne.get(id) ?? [], coche),
+      toutesCochees: (coche) => poserLesIds(carte.lignes.map((ligne) => ligne.id), coche),
+      action: (id) => {
+        if (id === ACTIONS_DE_CORRECTION.appliquer) ecrire(lignesCochees([carte]));
+        else if (id === ACTIONS_DE_CORRECTION.selectionner) options.selectionner(carte.layers);
+        else if (id === ACTIONS_DE_CORRECTION.ignorer) options.ignorerLesConstats(carte.constats);
+        else if (id === ACTIONS_DE_CORRECTION.nePlusProposer) options.ignorer(carte.constats);
+      },
+    };
+  }
+
+  /** Le dessin d'une carte, d'après ce qui est coché maintenant. */
+  function dessinerLaCarte(carte: CarteDeCorrections): HTMLElement {
+    const { carte: donnees, idsDeLigne } = carteDeCorrection(carte, entree!.contexte, {
+      cochees,
       selectionnes: options.selectionnes?.() ?? [],
-      phrase: texteDeLaPhrase(carte.phrase) || carte.lignes[0]?.apres || '',
       inactif: !applicable(),
-      selectionner: options.selectionner,
+      ...(carte.appliquee === true ? { etat: 'appliquee' as const } : {}),
     });
-    const regles = carte.constats.length > 0 && carte.constats.every((constat) => constat.limite !== true
-      && (constat.code === 'C43' || (constat.code === 'C45' && (constat.faits.ecart === 'sans-regle' || constat.faits.ecart === 'sans-valeur'))));
-    let ignorer: HTMLButtonElement | null = null;
-    if (regles) {
-      ignorer = document.createElement('button');
-      ignorer.type = 'button';
-      ignorer.className = 'btn-texte';
-      ignorer.dataset.action = 'ignorer';
-      ignorer.textContent = TEXTES.aFaireDuComposant.ignorer;
-      ignorer.setAttribute('aria-label', TEXTES.aFaireDuComposant.ignorerCeConstat(texteDeLaPhrase(carte.phrase)));
-      ignorer.disabled = !applicable();
-      ignorer.addEventListener('click', () => options.ignorerLesConstats(carte.constats));
-    }
-    let nePlusProposer: HTMLButtonElement | null = null;
-    if ((ciblee || regles) && carte.constats.length > 0) {
-      nePlusProposer = document.createElement('button');
-      nePlusProposer.type = 'button';
-      nePlusProposer.className = 'btn-texte';
-      nePlusProposer.textContent = T.nePlusProposer(carte.layers.length);
-      nePlusProposer.disabled = !applicable();
-      nePlusProposer.addEventListener('click', () => options.ignorer(carte.constats));
-    }
-    if (selectionner === null && ignorer === null && nePlusProposer === null) return null;
-    const ligne = document.createElement('div');
-    ligne.className = 'constat-actions';
-    ligne.append(...[selectionner, ignorer, nePlusProposer].filter((bouton): bouton is HTMLButtonElement => bouton !== null));
-    return ligne;
-  }
-
-  /** Une liaison dont la variable n'est pas publiée : le layer et le variant comme Figma les nomme, aucune case, et pourquoi sous le chemin. */
-  function creerLaLigneEnAttente(entree: LigneEnAttente): HTMLElement {
-    const avant = document.createDocumentFragment();
-    if (entree.layer !== null) poserUneMention(avant, mentionDuLayerNomme(entree.layer), []);
-    if (entree.layer !== null && entree.variant !== null) avant.append(document.createElement('br'));
-    if (entree.variant !== null) {
-      const mention = mentionDUneVariante(composantDeLEntree(), jeuDuComposant(), entree.variant);
-      if (mention === null) avant.append(entree.variant);
-      else poserUneMention(avant, mention, []);
-    }
-    if (entree.layer === null && entree.variant === null) avant.append(T.layers([], 1));
-    const diff = creerLigneDeDiff(avant, dans(cheminAvecSegments(entree.variable, [], 'nouveau', true)), { reste: true });
-    diff.classList.add('preparation-liaison');
-    diff.querySelector('input')?.replaceWith(document.createElement('span'));
-    const attente = document.createElement('span');
-    attente.className = 'meta';
-    attente.textContent = entree.ambigue ? TEXTES_PREPARATION.preparationLiaisonAmbigue : TEXTES_PREPARATION.preparationLiaisonNonPubliee;
-    diff.querySelector('.chemin-apres')?.append(document.createElement('br'), attente);
-    return diff;
-  }
-
-  /**
-   * Une ligne d'une carte de tailles : le layer et ses variants, la valeur lue en dur, puis le token du composant avec sa collection,
-   * sa valeur et « existe », en mots. La case coche toutes les corrections de la ligne.
-   */
-  function creerLaLigneDeTaille(groupe: GroupeDeTaille): HTMLElement {
-    const deuxEtages = (haut: Node[], bas: Node[]): DocumentFragment => {
-      const pile = document.createElement('span');
-      pile.className = 'taille-pile';
-      const etageHaut = document.createElement('span');
-      etageHaut.className = 'taille-haut';
-      etageHaut.append(...haut);
-      const etageBas = document.createElement('span');
-      etageBas.className = 'taille-bas';
-      etageBas.append(...bas);
-      pile.append(etageHaut, etageBas);
-      return dans([pile]);
-    };
-    // Un littéral par classe : la loi des styles ne lit que les classes écrites en toutes lettres.
-    const morceau = (classe: 'fois' | 'en-dur' | 'collection' | null, texte: string): HTMLElement => {
-      const element = document.createElement('span');
-      if (classe === 'fois') element.className = 'taille-fois';
-      if (classe === 'en-dur') element.className = 'taille-en-dur';
-      if (classe === 'collection') element.className = 'taille-collection';
-      element.textContent = texte;
-      return element;
-    };
-    const avant = deuxEtages(
-      [dansLaMentionDuLayer(groupe.layer), morceau('fois', T.fois(groupe.fois))],
-      [morceau('en-dur', groupe.valeur === null ? T.enDur(groupe.champ) : T.enDurEnPixels(groupe.valeur))],
-    );
-    const apres = deuxEtages(
-      [document.createTextNode(groupe.apres)],
-      [
-        ...(groupe.collection === null ? [] : [morceau('collection', groupe.collection)]),
-        ...(groupe.valeurApres === null ? [] : [morceau(null, T.enPixels(groupe.valeurApres))]),
-        morceau(null, T.existe),
-      ],
-    );
-    const toutes = groupe.ids.every((id) => cochees.has(id));
-    const diff = creerLigneDeDiff(avant, apres, { coche: toutes });
-    diff.classList.add('ligne-de-taille');
-    const caseACocher = diff.querySelector('input') as HTMLInputElement;
-    caseACocher.setAttribute('aria-label', TEXTES.caseDeCorrection(groupe.apres));
-    caseACocher.disabled = !applicable();
-    caseACocher.addEventListener('change', () => {
-      for (const id of groupe.ids) {
-        if (caseACocher.checked) cochees.add(id);
-        else cochees.delete(id);
-      }
-      rafraichir();
-    });
-    for (const id of groupe.ids) casesDeLignes.set(id, caseACocher);
-    return diff;
+    return creerCarteDeConstat(donnees, gestesDe(carte, idsDeLigne), TEXTES.carteDeConstat);
   }
 
   function creerLaCarte(carte: CarteDeCorrections): HTMLElement {
-    const corps = document.createElement('div');
-    corps.append(creerColonnes(TEXTES.legendeAujourdhui, TEXTES.legendeApres));
-    const preparation = carte.origine === 'preparation';
-    for (const groupe of carte.groupes ?? []) corps.append(creerLaLigneDeTaille(groupe));
-    // Une carte à une ligne dit une seule liaison : sa case coche les corrections de toutes ses lignes.
-    const lignesMontrees = carte.groupes ? [] : carte.uneLigne ? carte.lignes.slice(0, 1) : carte.lignes;
-    const idsDeLaLigne = (ligne: LigneDeCarte): readonly string[] => (carte.uneLigne ? carte.lignes.map((entree) => entree.id) : [ligne.id]);
-    for (const ligne of lignesMontrees) {
-      const nomDeCalque = ligne.correction.sorte === 'nom-de-calque';
-      const avant = nomDeCalque ? dansLaMentionDuLayer(ligne.avant) : ligne.absence ? dans([puceDAbsence(ligne.avant)]) : dans(cheminAvecSegments(ligne.avant, ligne.marquesAvant, 'ancien'));
-      if (ligne.variant.length > 0) {
-        avant.append(document.createElement('br'));
-        const nom = ligne.variant.map(([propriete, valeur]) => paireDeFigma(propriete, valeur)).join(', ');
-        const mention = mentionDUneVariante(composantDeLEntree(), jeuDuComposant(), nom);
-        if (mention === null) avant.append(nom);
-        else poserUneMention(avant, mention, []);
-      }
-      const ids = idsDeLaLigne(ligne);
-      const apres = nomDeCalque ? dansLaMentionDuLayer(ligne.apres) : dans(cheminAvecSegments(ligne.apres, ligne.marquesApres, 'nouveau', preparation));
-      const diff = creerLigneDeDiff(avant, apres, { coche: ids.every((id) => cochees.has(id)) });
-      if (preparation) diff.classList.add('preparation-liaison');
-      const caseACocher = diff.querySelector('input') as HTMLInputElement;
-      caseACocher.setAttribute('aria-label', TEXTES.caseDeCorrection(ligne.apres));
-      caseACocher.disabled = !applicable();
-      caseACocher.addEventListener('change', () => {
-        for (const id of ids) {
-          if (caseACocher.checked) cochees.add(id);
-          else cochees.delete(id);
-        }
-        rafraichir();
-      });
-      for (const id of ids) casesDeLignes.set(id, caseACocher);
-      corps.append(diff);
-    }
-    for (const attente of carte.attente) corps.append(creerLaLigneEnAttente(attente));
-    if (variablesNonPublieesDeLaListe(carte.attente) > 0) {
-      corps.append(creerAlerte('info', {
-        texte: TEXTES_PREPARATION.preparationVariablesNonPubliees(variablesNonPublieesDeLaListe(carte.attente)),
-        meta: TEXTES_PREPARATION.preparationPublierPourLier(entree?.contexte.library ?? null),
-      }));
-    }
-    const ciblee = cible === carte.cle;
-    if (ciblee) corps.append(...faitsEtActions(carte));
-    const actions = actionsDeLaCarte(carte, ciblee);
-    if (actions) corps.append(actions);
-
-    const listes: HTMLElement[] = [];
-    let tete: Node[];
-    if (carte.jetons) tete = creerRenommage(carte.jetons[0], carte.jetons[1]);
-    else {
-      const phrase = document.createElement('span');
-      phrase.className = 'bloc-phrase';
-      poserLesMorceaux(phrase, carte.phrase, jeuDuComposant(), listes, composantDeLEntree());
-      tete = [phrase];
-    }
-    const meta: Node[] = [];
-    const conteneur = document.createDocumentFragment();
-    poserLesMorceaux(conteneur, carte.meta, jeuDuComposant(), listes, composantDeLEntree());
-    meta.push(...Array.from(conteneur.childNodes));
-
-    const ids = carte.lignes.map((ligne) => ligne.id);
-    // Une carte dont toutes les liaisons attendent leur publication n'a rien à cocher ni à appliquer.
-    let caseDeCarte: HTMLInputElement | undefined;
-    let appliquerLaCarte: HTMLButtonElement | undefined;
-    if (carte.lignes.length > 0) {
-      const element = creerCaseACocher(TEXTES.caseDeCarte(carte.lignes[0].apres), (coche) => {
-        for (const id of ids) {
-          if (coche) cochees.add(id);
-          else cochees.delete(id);
-        }
-        rafraichir();
-      });
-      const nombre = ids.filter((id) => cochees.has(id)).length;
-      element.checked = nombre === ids.length;
-      element.indeterminate = nombre > 0 && nombre < ids.length;
-      element.disabled = !applicable();
-      casesDeCartes.push({ element, ids });
-      caseDeCarte = element;
-      appliquerLaCarte = createButton({
-        label: T.appliquer,
-        variant: 'secondary',
-        compact: true,
-        disabled: !applicable() || !carte.lignes.some(cochee),
-        onClick: () => ecrire(lignesCochees([carte])),
-      }) as HTMLButtonElement;
-      appliquerLaCarte.classList.add('appliquer-carte');
-      appliquerLaCarte.setAttribute('aria-label', T.appliquerLaCarte(carte.lignes[0].apres));
-      boutonsDeCartes.push({ element: appliquerLaCarte, carte });
-    }
-    return creerCarte({
-      tete,
-      meta,
-      caseACocher: caseDeCarte,
-      action: appliquerLaCarte,
-      nomDuChevron: TEXTES.elementsDuPanneau.deplierLaCarte,
-      listes,
-      corps,
-      deplie: estOuverte(carte),
-      auBasculement: (ouvert) => {
-        ouvertes.set(carte.cle, ouvert);
-        if (ouvert) cible = carte.cle;
-        options.redessiner();
-      },
-    }).element;
+    const element = dessinerLaCarte(carte);
+    cartesPosees.push({ element, carte });
+    return element;
   }
 
-  /** Reflète les cases dans les lignes et les cartes, puis recompte le pied. */
-  function rafraichir(): void {
-    for (const [id, caseACocher] of casesDeLignes) caseACocher.checked = cochees.has(id);
-    for (const { element, ids } of casesDeCartes) {
-      const nombre = ids.filter((id) => cochees.has(id)).length;
-      element.checked = nombre === ids.length;
-      element.indeterminate = nombre > 0 && nombre < ids.length;
+  /** Remplace chaque carte par son dessin à jour ; le focus reste sur la même case ou le même bouton. */
+  function redessinerLesCartes(): void {
+    for (const posee of cartesPosees) {
+      const actif = document.activeElement as HTMLElement | null;
+      const balise = actif !== null && posee.element.contains(actif) ? actif.tagName.toLowerCase() : null;
+      const rang = balise === null ? -1 : Array.from(posee.element.querySelectorAll<HTMLElement>(balise)).indexOf(actif!);
+      const element = dessinerLaCarte(posee.carte);
+      posee.element.replaceWith(element);
+      posee.element = element;
+      if (balise !== null && rang >= 0) Array.from(element.querySelectorAll<HTMLElement>(balise))[rang]?.focus();
     }
-    for (const { element, carte } of boutonsDeCartes) element.disabled = !applicable() || !carte.lignes.some(cochee);
+  }
+
+  /** Reflète ce qui est coché dans les cartes et dans le pied. */
+  function rafraichir(): void {
+    redessinerLesCartes();
     if (piedPose) {
       const { element, visible, inactif } = piedPose;
       element.replaceWith(creerLePied(visible, inactif));
@@ -541,8 +256,6 @@ export function monterLesCorrections(options: OptionsDesCorrections): Correction
         identite = nouvelle;
         cochees.clear();
         posees.clear();
-        ouvertes.clear();
-        cible = null;
       }
       const presentes = new Set(suivante.cartes.flatMap((carte) => carte.lignes.map((ligne) => ligne.id)));
       for (const id of cochees) if (!presentes.has(id)) cochees.delete(id);
@@ -554,9 +267,7 @@ export function monterLesCorrections(options: OptionsDesCorrections): Correction
       annoncerLaVue();
     },
     commencer() {
-      casesDeLignes = new Map();
-      casesDeCartes = [];
-      boutonsDeCartes = [];
+      cartesPosees = [];
       piedPose = null;
     },
     cartes: (cartes) => cartes.map(creerLaCarte),
@@ -575,8 +286,6 @@ export function monterLesCorrections(options: OptionsDesCorrections): Correction
     ouvrirPourLesCalques(calques) {
       const carte = cartesDuPanneau().find((candidate) => candidate.lignes.some((ligne) => ligne.correction.cible.layer !== undefined && calques.includes(ligne.correction.cible.layer)));
       if (!carte) return null;
-      ouvertes.set(carte.cle, true);
-      cible = carte.cle;
       return carte;
     },
   };

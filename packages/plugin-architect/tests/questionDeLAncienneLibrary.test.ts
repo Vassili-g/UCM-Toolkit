@@ -89,7 +89,8 @@ for (const distante of [false, true]) test(`le bouton Lier de C86 écrit le cand
   const questions = monterLesQuestions({ repondre: (question, reponse) => demandes.push({ question, reponse }), annuler() {}, selectionner() {}, ignorer() {}, nePlusProposer() {}, redessiner() {} });
   questions.poser({ identite: analyse, statut: 'complete', perimee: false, repondues: {}, variants: releve.variants, ecriture: null } as never);
   const [element] = questions.cartes(regrouperLesCartes([carte], {})).map(comme);
-  assert.equal(element.querySelectorAll('input').length, 0);
+  assert.equal(element.querySelectorAll('input').length, 1);
+  assert.equal(element.querySelectorAll('input')[0].checked, true);
   assert.doesNotMatch(element.textContent, /`/);
   assert.ok(element.querySelectorAll('[aria-label]').every((e) => !e.getAttribute('aria-label')?.includes('`')));
   comme(element.querySelectorAll('button').find((b) => b.textContent === 'Lier')).clic();

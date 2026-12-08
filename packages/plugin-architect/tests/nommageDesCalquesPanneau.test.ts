@@ -70,7 +70,8 @@ test('une carte de question par cible, rangée par la clé de la cible, avec le 
 test('une correction exacte de C89, C90 ou C91 fait une carte de Corrections, avec sa ligne Renommer', () => {
   const cartes = cartesDeCorrections([c90], { composant: 'Alert', variants, layers: new Map(), constats: [c90] });
   assert.equal(cartes.length, 1);
-  assert.equal(texteDesMorceaux(cartes[0].phrase), 'Renommer Click me en Label');
+  assert.equal(texteDesMorceaux(cartes[0].phrase), 'Renommer le layer');
+  assert.deepEqual([cartes[0].lignes[0].avant, cartes[0].lignes[0].apres], ['Click me', 'Label'], 'les deux noms sont dans l’encart, pas dans la phrase');
   assert.deepEqual(cartes[0].layers, ['alert:l:message', 'alert:l:message-2']);
   assert.ok(texteDesMorceaux(cartes[0].meta).includes('2 variantes'));
   assert.equal(cartes[0].lignes[0].correction.sorte, 'nom-de-calque');
@@ -170,7 +171,8 @@ test('une réponse admise remplace la carte par sa ligne et devient une carte de
   const banc = monterLePanneauDeNommage([c89]);
   banc.recevoir({ type: 'question-repondue', analyse: identite, question: cle(c89, 0), correction: correction(cle(c89, 0), 'Frame 12', 'badge', ['alert:l:title']) });
   assert.equal(champs(banc.racine).length, 1, 'la cible répondue n’a plus de champ');
-  assert.ok(banc.racine.textContent.includes('Renommer Frame 12 en badge'));
+  assert.ok(banc.racine.textContent.includes('Renommer le layer'));
+  assert.ok(banc.racine.textContent.includes('Frame 12') && banc.racine.textContent.includes('badge'), 'l’encart dit l’ancien et le nouveau nom');
   const cases = banc.racine.querySelectorAll('input').filter((candidat) => candidat.type === 'checkbox');
   assert.ok(cases.length > 0);
   assert.ok(cases.every((candidat) => !candidat.checked), 'aucune correction ne démarre cochée');
@@ -178,7 +180,8 @@ test('une réponse admise remplace la carte par sa ligne et devient une carte de
 
 test('les corrections exactes du kit arrivent décochées dans Corrections, sans seconde carte À faire pour le même constat', () => {
   const banc = monterLePanneauDeNommage([c90]);
-  assert.ok(banc.racine.textContent.includes('Renommer Click me en Label'));
+  assert.ok(banc.racine.textContent.includes('Renommer le layer'));
+  assert.ok(banc.racine.textContent.includes('Click me') && banc.racine.textContent.includes('Label'), 'l’encart dit l’ancien et le nouveau nom');
   assert.ok(!banc.racine.textContent.includes('Le layer texte Click me prend le nom de son texte'), 'la proposition fait un seul point');
   const cases = banc.racine.querySelectorAll('input').filter((candidat) => candidat.type === 'checkbox');
   assert.ok(cases.length > 0 && cases.every((candidat) => !candidat.checked));

@@ -7,7 +7,7 @@ import test, { beforeEach } from 'node:test';
 
 import type { Constat, Correction } from '@ucm-kit/core/controles';
 
-import { poserLeDom, comme } from '../../plugin-socle/tests/aides/domDeTest';
+import { poserLeDom, comme, type ElementDeTest } from '../../plugin-socle/tests/aides/domDeTest';
 
 poserLeDom();
 
@@ -44,15 +44,17 @@ test('une correction nom-de-calque cochée part au sandbox quand le designer cli
   assert.equal(cartes.length, 1);
   assert.equal(cartes[0].lignes[0].correction.sorte, 'nom-de-calque');
   const envois: string[][] = [];
-  const corrections = monterLesCorrections({ appliquer: (ids) => envois.push([...ids]), selectionner() {}, ignorer() {}, ignorerLesConstats() {}, auChangement() {}, redessiner() {} });
+  const corrections = monterLesCorrections({ appliquer: (ids) => envois.push([...ids]), selectionner() {}, ignorer() {}, ignorerLesConstats() {}, auChangement() {} });
   corrections.poser({ analyse, contexte, cartes });
   corrections.commencer();
-  const carte = comme(corrections.cartes(cartes)[0]);
-  const caseDeCarte = carte.querySelectorAll('input').find((element) => element.type === 'checkbox');
-  assert.ok(caseDeCarte, 'la carte a une case');
-  caseDeCarte.checked = true;
-  caseDeCarte.dispatchEvent(new Event('change'));
-  const bouton = carte.querySelectorAll('button').find((element) => element.textContent === 'Appliquer');
+  // Une case redessine la carte : elle se retrouve dans son hôte, comme dans le panneau.
+  const hote = comme(document.createElement('div'));
+  hote.append(...(corrections.cartes(cartes) as never[]));
+  const carte = (): ElementDeTest => comme(hote.children[0]);
+  const caseDeLaLigne = carte().querySelectorAll('.carte-constat-case input').find((element) => element.type === 'checkbox');
+  assert.ok(caseDeLaLigne, 'la ligne de l’encart a une case');
+  caseDeLaLigne.clic();
+  const bouton = carte().querySelectorAll('button').find((element) => element.textContent === 'Appliquer');
   assert.ok(bouton, 'la carte a un bouton Appliquer');
   assert.equal(bouton.disabled, false, 'la ligne cochée active le bouton');
   bouton.clic();
@@ -76,25 +78,24 @@ test('une correction nom-de-calque cochée part au sandbox quand le designer cli
   assert.equal(rendu?.type === 'corrections-appliquees' ? rendu.ecrites : -1, 1);
 });
 
-test('la case de tête de la carte, posée par creerCaseACocher du socle, coche et décoche ses corrections et règle Appliquer', () => {
+test('la case de la ligne de l’encart coche et décoche sa correction, avec un nom accessible, et règle Appliquer', () => {
   const etat = etatInitial();
   recevoirUneAnalyse(etat, { type: 'analyse-commencee', analyse: IDENTITE });
   recevoirUneAnalyse(etat, { type: 'analyse', analyse: IDENTITE, statut: 'complete', constats: [c90], lecture: null, variants, sansTokens: false });
   const cartes = cartesDeCorrections([c90], contexte);
-  const corrections = monterLesCorrections({ appliquer() {}, selectionner() {}, ignorer() {}, ignorerLesConstats() {}, auChangement() {}, redessiner() {} });
+  const corrections = monterLesCorrections({ appliquer() {}, selectionner() {}, ignorer() {}, ignorerLesConstats() {}, auChangement() {} });
   corrections.poser({ analyse: etat.analyse!, contexte, cartes });
   corrections.commencer();
-  const carte = comme(corrections.cartes(cartes)[0]);
-  const caseDeCarte = carte.querySelectorAll('input').find((element) => element.type === 'checkbox' && element.className === 'case');
-  assert.ok(caseDeCarte, 'la carte a une case de classe case');
-  assert.ok(caseDeCarte.getAttribute('aria-label'), 'la case a un nom accessible');
-  const appliquer = carte.querySelectorAll('button').find((element) => element.textContent === 'Appliquer');
-  assert.ok(appliquer);
-  assert.equal(appliquer.disabled, true, 'rien de coché : Appliquer est inactif');
-  caseDeCarte.checked = true;
-  caseDeCarte.dispatchEvent(new Event('change'));
-  assert.equal(appliquer.disabled, false);
-  caseDeCarte.checked = false;
-  caseDeCarte.dispatchEvent(new Event('change'));
-  assert.equal(appliquer.disabled, true);
+  const hote = comme(document.createElement('div'));
+  hote.append(...(corrections.cartes(cartes) as never[]));
+  const carte = (): ElementDeTest => comme(hote.children[0]);
+  const caseDeLaLigne = (): ElementDeTest => comme(carte().querySelectorAll('.carte-constat-case input').find((element) => element.type === 'checkbox'));
+  const appliquer = (): ElementDeTest => comme(carte().querySelectorAll('button').find((element) => element.textContent === 'Appliquer'));
+  assert.ok(caseDeLaLigne().getAttribute('aria-label'), 'la case a un nom accessible');
+  assert.equal(carte().querySelectorAll('.carte-constat-tete input').length, 0, 'la case a quitté la tête');
+  assert.equal(appliquer().disabled, true, 'rien de coché : Appliquer est inactif');
+  caseDeLaLigne().clic();
+  assert.equal(appliquer().disabled, false);
+  caseDeLaLigne().clic();
+  assert.equal(appliquer().disabled, true);
 });

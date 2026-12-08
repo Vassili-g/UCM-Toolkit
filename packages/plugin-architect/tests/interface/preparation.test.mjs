@@ -149,7 +149,7 @@ async function ouvrirTag() {
   return page;
 }
 /** Les cartes de corrections : celles qui ont une case, hors des constats à faire dans Figma. */
-const CARTES_DE_CORRECTIONS = '.liste .bloc:has(> .bloc-tete > input.case)';
+const CARTES_DE_CORRECTIONS = '.liste .carte-constat:has(.carte-constat-valeurs .carte-constat-case input)';
 
 const rangeeDeTag = { type: 'preparations', preparations: [rangeeAvec((rang) => (rang === 15 ? 'existe-identique' : 'a-creer'))] };
 const rangeeDUnAutreJeu = { type: 'preparations', preparations: [{ ...rangeeAvec(aCreer), source: { fichier: 'Autre', cleDuFichier: null, jeu: { cle: 'autre:jeu', nom: 'Autre' } } }] };
@@ -208,14 +208,13 @@ test('une liaison en attente n’a pas de case et dit qu’elle n’est pas publ
     await envoyer(page, liaisonsPreparees);
     await page.getByRole('button', { name: 'Constats' }).click();
     const carte = page.locator(CARTES_DE_CORRECTIONS).first();
-    assert.equal(await carte.locator('.diff input.case').count(), 2);
-    const enAttente = carte.locator('.diff.reste');
+    assert.equal(await carte.locator('.carte-constat-ligne:not(.carte-constat-titres) .carte-constat-case input').count(), 2);
+    const enAttente = carte.locator('.carte-constat-ligne:not(.carte-constat-titres)').filter({ hasNot: page.locator('input') });
     assert.equal(await enAttente.count(), 1);
-    assert.equal(await enAttente.locator('input').count(), 0);
-    assert.equal(await enAttente.locator('.chemin').textContent(), 'Layer containerwarningoutline');
-    assert.deepEqual(await enAttente.locator('.chemin .puce-valeur').evaluateAll((puces) => puces.map((puce) => puce.title)), ['Severity=warning', 'Style=outline']);
-    assert.match(await enAttente.locator('.chemin-apres').innerText(), /components\/tag\/color\/warning\/outline\/border\s+Créée, pas encore publiée$/);
-    assert.match(await carte.locator('.alerte').innerText(), /1 variable créée n’est pas encore dans la library publiée\./);
+    assert.match(await enAttente.locator('.carte-constat-avant').innerText(), /container/);
+    assert.match(await enAttente.locator('.carte-constat-avant').innerText(), /warning.*outline/s);
+    assert.match(await enAttente.locator('.carte-constat-apres').innerText(), /components\/tag\/color\/warning\/outline\/border\s+Créée, pas encore publiée$/);
+    assert.match(await carte.locator('.carte-constat-consequence').innerText(), /1 variable créée n’est pas encore dans la library publiée\./);
     await page.locator('.corrections-pied .cocher-global').click();
     assert.match(await page.locator('.corrections-pied').innerText(), /^2 liaisons cochées/);
     await page.locator('.corrections-pied .btn-primary').click();

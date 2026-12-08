@@ -61,7 +61,7 @@ test('un chemin cité dans une phrase prend le style des chemins, et les variant
     assert.equal((await stroke.locator('.carte-constat-phrase').innerText()), 'Le stroke manque de contraste sur la page.');
     assert.equal(await stroke.locator('.carte-constat-phrase .ch-variant').count(), 0);
     assert.match(await stroke.locator('.carte-constat-ou').textContent(), /4 variants/);
-    assert.equal(await stroke.locator('.carte-constat-ou .puce-valeur').getAttribute('title'), 'Variant=outlined');
+    assert.equal(await stroke.locator('.carte-constat-ou .mention[title="Variant=outlined"]').count(), 1);
     assert.equal(await enTete(page).locator('.carte-constat-ou .ch-inline:not(.ch-variant)').innerText(), 'colors/info/filled/border');
     assert.equal(await rangement(page).locator('.carte-constat-phrase code.mot-cite').count(), 2);
   } finally { await terminer(page); }

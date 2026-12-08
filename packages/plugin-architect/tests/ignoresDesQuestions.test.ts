@@ -65,11 +65,12 @@ function monterLesCartes() {
   return { demandes, dessiner, redessins: () => redessins };
 }
 
-test('une carte de question propose Ignorer, « Ne plus proposer » puis « Plus tard », dans cet ordre', () => {
+test('Plus tard reste visible, « Ne plus proposer » et Ignorer sont dans le menu', () => {
   const { dessiner } = monterLesCartes();
   for (const carte of dessiner(1)) {
     const gestes = libelles(carte).filter((libelle) => ['Ignorer', 'Ne plus proposer', 'Plus tard'].includes(libelle));
-    assert.deepEqual(gestes, ['Ignorer', 'Ne plus proposer', 'Plus tard']);
+    assert.deepEqual(gestes, ['Plus tard', 'Ne plus proposer', 'Ignorer']);
+    assert.deepEqual(carte.querySelectorAll('[role="menuitem"]').map((bouton) => bouton.textContent), ['Ne plus proposer', 'Ignorer']);
   }
 });
 
@@ -86,11 +87,16 @@ test('Ignorer vaut pour le fichier, « Ne plus proposer » pour la proposition, 
 
 test('« Plus tard » ne dure que la session : la carte repart en fin de liste, puis revient à sa place à l’analyse suivante', () => {
   const { dessiner } = monterLesCartes();
-  const titre = (carte: ElementDeTest): string => comme(carte.querySelector('.question-titre')).textContent;
+  const titre = (carte: ElementDeTest): string => carte.dataset.question;
   const [premiere, seconde] = dessiner(1);
   const ordre = [titre(premiere), titre(seconde)];
   bouton(premiere, 'Plus tard').clic();
-  assert.deepEqual(dessiner(1).map(titre), [ordre[1], ordre[0]]);
+  const reportees = dessiner(1);
+  assert.deepEqual(reportees.map(titre), [ordre[1], ordre[0]]);
+  assert.equal(reportees[1].querySelectorAll('input').length, 0);
+  bouton(reportees[1], 'Répondre maintenant').clic();
+  assert.deepEqual(dessiner(1).map(titre), ordre);
+  bouton(dessiner(1)[0], 'Plus tard').clic();
   assert.deepEqual(dessiner(2).map(titre), ordre);
 });
 
@@ -115,7 +121,7 @@ function monterLePanneauDeQuestions(constats: readonly Constat[]) {
     },
   };
 }
-const cartesDeQuestions = (racine: ElementDeTest): ElementDeTest[] => racine.querySelectorAll('.question');
+const cartesDeQuestions = (racine: ElementDeTest): ElementDeTest[] => racine.querySelectorAll('.carte-constat').filter((carte) => carte.dataset.question !== undefined);
 
 test('Ignorer écarte la question dans le fichier : elle rejoint les Ignorés, et Ne plus ignorer la rend', () => {
   const banc = monterLePanneauDeQuestions([liaison, nom]);

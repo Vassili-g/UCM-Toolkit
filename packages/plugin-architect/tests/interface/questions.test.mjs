@@ -35,23 +35,24 @@ async function ouvrirLesQuestions(analyse = analyseDeQuestions) {
 }
 
 /** Les cartes de corrections de toutes les sections : celles qui ont une case. */
-const correctionsDuPanneau = (page) => page.locator('.liste .bloc:has(> .bloc-tete > input.case)');
+const correctionsDuPanneau = (page) => page.locator('.liste .carte-constat:has(input[type="checkbox"])');
 const demandes = async (page, type) => {
   await page.waitForTimeout(30);
   return page.evaluate((cherche) => window.demandes.filter((demande) => demande.type === cherche), type);
 };
-const cartes = (page) => page.locator('.arch-laterale .question');
+const cartes = (page) => page.locator('.arch-laterale [data-question]');
 const reponses = (page) => page.evaluate(() => window.demandes.filter((demande) => demande.type === 'repondre').map(({ analyse, question, reponse }) => ({ analyse, question, reponse })));
 
-test('une carte par question, au modèle d’À trancher ; aucun candidat n’est choisi avant le clic', async () => {
+test('une carte commune par question, avec le premier candidat choisi', async () => {
   const page = await ouvrirLesQuestions();
   try {
     assert.equal(await cartes(page).count(), 2);
     const premiere = cartes(page).first();
-    assert.equal(await premiere.locator('.question-titre').innerText(), 'Lier title à colors/info/standard/title ?');
-    assert.deepEqual(await premiere.locator('.question-pied button').allInnerTexts(), ['Lier', 'Lier à …/foreground', 'Sélectionner', 'Plus tard']);
-    assert.equal(await cartes(page).nth(1).locator('.question-titre').innerText(), 'Renommer Outlined en outline ?');
-    assert.equal(await cartes(page).nth(1).locator('.origine').innerText(), 'Variant');
+    assert.equal(await premiere.getByRole('radio').count(), 2);
+    assert.equal(await premiere.getByRole('radio').first().isChecked(), true);
+    assert.deepEqual(await premiere.locator('.carte-constat-actions > button').allInnerTexts(), ['Lier', 'Sélectionner', 'Plus tard']);
+    assert.deepEqual(await premiere.locator('[role="menuitem"]').allTextContents(), ['Ne plus proposer', 'Ignorer']);
+    assert.equal(await cartes(page).nth(1).getByRole('radio').first().isChecked(), true);
     assert.deepEqual(await demandes(page, 'repondre'), []);
   } finally { await terminer(page); }
 });
@@ -64,10 +65,12 @@ test('Lier envoie repondre sous l’identité de l’analyse, avec la clé du ca
   } finally { await terminer(page); }
 });
 
-test('un autre candidat a son bouton, et une question de nom répond par le nom du candidat', async () => {
+test('choisir un autre candidat puis Lier répond par sa clé, Renommer par le nom', async () => {
   const page = await ouvrirLesQuestions();
   try {
-    await cartes(page).first().getByRole('button', { name: /^Lier à …\/foreground/ }).click();
+    await cartes(page).first().getByRole('radio').nth(1).check();
+    assert.deepEqual(await demandes(page, 'repondre'), []);
+    await cartes(page).first().getByRole('button', { name: /^Lier :/ }).click();
     await cartes(page).nth(1).getByRole('button', { name: /^Renommer :/ }).click();
     await attendreLesDemandes(page, 'repondre', 2);
     assert.deepEqual((await reponses(page)).map(({ question, reponse }) => [question, reponse]), [[QUESTION, 'cle-foreground'], ['q:C12:outlined', 'outline']]);
@@ -131,10 +134,15 @@ const dePlusieurs = (calque) => ({
 test('Plus tard range la carte en fin de liste de sa section, sans rien envoyer', async () => {
   const page = await ouvrirLesQuestions({ ...analyseDeQuestions, constats: ['title', 'icon'].map(dePlusieurs) });
   try {
-    const avant = await cartes(page).locator('.question-titre').allInnerTexts();
+    const ids = () => cartes(page).evaluateAll((cartes) => cartes.map((carte) => carte.dataset.question));
+    const avant = await ids();
     assert.equal(avant.length, 2);
     await cartes(page).first().getByRole('button', { name: /^Plus tard :/ }).click();
-    assert.deepEqual(await cartes(page).locator('.question-titre').allInnerTexts(), [...avant].reverse());
+    assert.deepEqual(await ids(), [...avant].reverse());
+    const reportee = cartes(page).last();
+    assert.equal(await reportee.getByRole('radio').count(), 0);
+    await reportee.getByRole('button', { name: 'Répondre maintenant' }).click();
+    assert.deepEqual(await ids(), avant);
     assert.deepEqual(await demandes(page, 'repondre'), []);
   } finally { await terminer(page); }
 });
@@ -144,7 +152,7 @@ test('une analyse périmée ne laisse aucune réponse à donner', async () => {
   try {
     await envoyer(page, { type: 'perime', analyse: IDENTITE, cause: 'selection' });
     assert.match(await page.locator('.arch-laterale').innerText(), /Les constats datent d’avant le changement\./);
-    assert.equal(await page.locator('.arch-laterale .liste button:enabled:not(.bande-element):not(.puce-element)').count(), 0);
+    assert.equal(await cartes(page).locator('input:enabled, .carte-constat-actions > button:enabled, [role="menuitem"]:enabled').count(), 0);
     assert.deepEqual(await demandes(page, 'repondre'), []);
   } finally { await terminer(page); }
 });
@@ -156,15 +164,16 @@ const procheDe = (variant) => ({
 });
 const analyseDeProches = { ...analyseDeQuestions, constats: ['Severity=info, Variant=standard', 'Severity=error, Variant=standard'].map(procheDe) };
 
-test('une question de token proche : un bouton de même poids par candidat, une seule carte pour deux variants, une réponse par question', async () => {
+test('un token proche se choisit avant Lier, une seule carte répond pour deux variantes', async () => {
   const page = await ouvrirLesQuestions(analyseDeProches);
   try {
     assert.equal(await cartes(page).count(), 1);
-    assert.equal(await cartes(page).locator('.question-titre').innerText(), 'Le radius de container vaut 13 px. Aucun token radius ne vaut cette valeur.');
-    assert.deepEqual(await cartes(page).locator('.question-pied button').allInnerTexts(), ['Adopter 12 px (−1 px)', 'Adopter 14 px (+1 px)', 'Sélectionner', 'Plus tard']);
-    assert.deepEqual(await cartes(page).locator('.question-candidat-token').allInnerTexts(), ['radius/12', 'radius/14']);
-    assert.match(await cartes(page).innerText(), /Répondre pour les 2 variants/);
-    await cartes(page).getByRole('button', { name: /^Adopter 14 px/ }).click();
+    assert.equal(await cartes(page).locator('.carte-constat-phrase').innerText(), 'Le radius de container vaut 13 px. Aucun token radius ne vaut cette valeur.');
+    assert.deepEqual(await cartes(page).locator('.carte-constat-reponse-meta').allInnerTexts(), ['12 px, -1 px', '14 px, +1 px']);
+    assert.deepEqual(await cartes(page).locator('.carte-constat-reponse .mention-token').allInnerTexts(), ['alert/radius/12', 'alert/radius/14']);
+    assert.match(await cartes(page).innerText(), /2 variantes/);
+    await cartes(page).getByRole('radio').nth(1).check();
+    await cartes(page).getByRole('button', { name: /^Lier :/ }).click();
     await attendreLesDemandes(page, 'repondre', 2);
     assert.deepEqual((await reponses(page)).map(({ question, reponse }) => [question, reponse]), [
       ['q:C29:Severity=info, Variant=standard', 'r14'], ['q:C29:Severity=error, Variant=standard', 'r14'],

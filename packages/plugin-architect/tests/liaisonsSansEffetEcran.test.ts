@@ -48,10 +48,10 @@ test('la carte arrive cochée ; décochée, elle le reste à la pose suivante de
   const analyse = etat.analyse!;
   const cartes = elementsDuPanneau(analyse.constats, contexte).elements.flatMap((element) => element.corrections);
   const appliquees: string[][] = [];
-  const corrections = monterLesCorrections({ appliquer: (ids) => appliquees.push([...ids]), selectionner() {}, ignorer() {}, ignorerLesConstats() {}, auChangement() {}, redessiner() {} });
+  const corrections = monterLesCorrections({ appliquer: (ids) => appliquees.push([...ids]), selectionner() {}, ignorer() {}, ignorerLesConstats() {}, auChangement() {} });
   corrections.poser({ analyse, contexte, cartes });
   corrections.commencer();
-  const cases = () => comme(corrections.cartes(cartes)[0]).querySelectorAll('.diff input').filter((caseACocher) => caseACocher.type === 'checkbox');
+  const cases = () => comme(corrections.cartes(cartes)[0]).querySelectorAll('.carte-constat-case input').filter((caseACocher) => caseACocher.type === 'checkbox');
   assert.equal(cases().length, 1);
   assert.equal(cases()[0].checked, true);
   cases()[0].clic();

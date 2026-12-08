@@ -1,0 +1,82 @@
+/** Les questions à choix en carte commune. Les saisies libres gardent leur rendu jusqu'à la phase B de P43. */
+import { phraseDeConstat } from '@ucm-kit/core/controles';
+import { mentionDeChamp, mentionDeToken, mentionDeValeurEnDur, morceauEmphase, morceauMention, morceauTexte, objetsRepetes, type CarteDeConstat, type Mention, type Morceau } from '@ucm-kit/core/referentiel';
+import { boutonSelectionner, sansRepetition, type OptionsDeCarte } from '../ignores/carte';
+import { layersASelectionner, morceauxAvecMentions, versLesMorceaux } from '../ignores/modele';
+import { lireLaMentionDuLayer } from '../../mentionsDesConstats';
+import { mentionDesVariants, mentionDuLayerNomme, texteDeLaMention } from '../mentions';
+import { citationDeMention } from '../textes/commun';
+import { TEXTES } from '../textes';
+import { faitsAjoutes, type ContexteDeQuestions, type GroupeDeQuestions } from './modele';
+
+const T = TEXTES.questionsDuComposant;
+
+export interface OptionsDeQuestion extends OptionsDeCarte {
+  readonly plusTard: boolean;
+}
+
+export function layersDuGroupe(groupe: GroupeDeQuestions): readonly string[] {
+  return [...new Set(groupe.cartes.flatMap((membre) => membre.layers ?? layersASelectionner(membre.constat)))];
+}
+
+/** Le premier candidat est celui que le moteur propose ; aucun geste d'écriture ne part avant Lier. */
+export function carteDeQuestionCommune(groupe: GroupeDeQuestions, contexte: ContexteDeQuestions, options: OptionsDeQuestion): CarteDeConstat {
+  const { carte } = groupe;
+  const { constat } = carte;
+  const noms = [...new Set(groupe.cartes.flatMap((membre) => membre.constat.variants))].map((id) => contexte.variants.find((variant) => variant.id === id)?.nom ?? id);
+  const variantes = mentionDesVariants(contexte.composant, contexte.variants, noms);
+  const nom = contexte.layers.get(constat.layers[0]) ?? String(constat.faits.calque ?? 'layer');
+  const layer = lireLaMentionDuLayer(constat.faits) ?? carte.titre.flatMap((morceau) => typeof morceau !== 'string' && 'mention' in morceau && morceau.mention.sorte === 'layer' ? [morceau.mention] : [])[0] ?? mentionDuLayerNomme(nom);
+  const ou = [...(variantes === null ? [] : [variantes]), ...(constat.layers.length === 0 ? [] : [layer])];
+  const principale = carte.principal.libelle === T.boutonRenommer ? T.boutonRenommer : T.boutonLier;
+  const contexteDePhrase = { ...contexte, layers: new Map([...contexte.layers, [constat.layers[0], texteDeLaMention(layer)]]) };
+  const phrase = phraseDeConstat(constat, contexteDePhrase, groupe.cartes.map((membre) => membre.constat));
+  const nomDeValeur = constat.code === 'C12' || constat.code === 'C13';
+  const quoi = constat.code === 'C25'
+    ? [morceauTexte(T.leChamp), morceauMention(mentionDeChamp(constat.faits.champ === 'strokes' ? 'stroke' : 'fill')), morceauTexte(T.sansVariableDuChamp)]
+    : carte.proche ? carte.titre.flatMap((morceau): Morceau[] => typeof morceau === 'string' ? [morceauTexte(morceau)] : 'mention' in morceau ? [morceauMention(morceau.mention)] : [])
+      : nomDeValeur ? undefined : phrase?.quoi ?? versLesMorceaux(carte.meta, contexte);
+  const mentions: Mention[] = [];
+  const citer = (mention: Mention): string => { mentions.push(mention); return citationDeMention(mentions.length - 1); };
+  const ajoutes = faitsAjoutes(constat, citer(layer), citer, quoi === phrase?.quoi);
+  const consequence = [
+    ...(nomDeValeur ? [morceauTexte(T.codeADevoirModifier)] : carte.proche ? [morceauTexte(T.lierChangeLeRendu)] : phrase?.consequence ?? []),
+    ...(ajoutes === '' ? [] : [morceauTexte(' '), ...versLesMorceaux(morceauxAvecMentions(ajoutes, mentions), contexte)]),
+    ...(constat.code === 'C86' ? [morceauTexte(` ${T.seuleDuGroupe}`)] : []),
+    ...(carte.indice === null ? [] : [morceauTexte(` ${carte.indice}`)]),
+  ];
+  const quoiMarque = constat.code === 'C16' ? quoi?.map((morceau) => 'mention' in morceau && morceau.mention.sorte === 'token' && morceau.mention.segments.at(-1)?.texte === constat.faits.token
+    ? morceauMention(mentionDeToken(String(constat.faits.token), { retire: String(constat.faits.segment ?? '') })) : morceau) : quoi;
+  const base: CarteDeConstat = { id: carte.id, tete: { gabarit: 'question' }, ou, ...(quoiMarque === undefined ? {} : { quoi: quoiMarque }), ...(consequence.length === 0 ? {} : { consequence }) };
+  if (options.plusTard) return sansRepetition({ ...base, etat: 'plus-tard', actions: [{ id: 'repondre-maintenant', libelle: T.repondreMaintenant, inactive: options.inactif }] });
+  const candidats = constat.question?.candidats ?? [];
+  const tokenActuel = constat.faits.token ?? (constat.code === 'C59' ? constat.faits.variable : constat.code === 'C86' ? constat.faits.ancienne : undefined);
+  const valeur = constat.faits.valeur;
+  const actuel: Morceau[] = nomDeValeur ? [morceauEmphase(String(constat.faits.avant ?? ''))]
+    : tokenActuel !== undefined ? [morceauMention(mentionDeToken(String(tokenActuel)))]
+      : [morceauMention(mentionDeValeurEnDur(typeof valeur === 'number' ? `${valeur} px` : String(valeur ?? TEXTES.correctionsDuComposant.enDur(String(constat.faits.champ ?? 'fills')))))];
+  // Le constat peut déjà citer la variable actuelle dans sa phrase. L'encart ne la répète pas.
+  const actuelDejaCite = objetsRepetes({ ...base, encart: { forme: 'choix', titre: '', actuel: { titre: '', valeur: actuel }, reponses: [] } }).length > 0;
+  return sansRepetition({
+    ...base,
+    encart: {
+      forme: 'choix', titre: nomDeValeur ? carte.origine ?? T.boutonRenommer : T.choixLierA,
+      ...(actuelDejaCite ? {} : { actuel: { titre: TEXTES.legendeAujourdhui, valeur: actuel } }),
+      propose: carte.principal.reponse,
+      reponses: candidats.map((candidat) => ({
+        id: candidat.cle ?? candidat.nom,
+        texte: nomDeValeur ? [morceauEmphase(candidat.nom)] : [morceauMention(mentionDeToken(candidat.nom, constat.code === 'C16' ? { retenu: String(constat.faits.valeur ?? '') } : {}))],
+        ...(carte.proche && candidat.valeur !== undefined && typeof valeur === 'number'
+          ? { meta: T.ecartDuToken(candidat.valeur, Number((candidat.valeur - valeur).toFixed(2))) }
+          : constat.faits.memeValeur === 1 || constat.code === 'C29' ? { meta: T.memeValeur } : {}),
+      })),
+    },
+    actions: [
+      { id: 'lier', libelle: principale, principale: true, inactive: options.inactif, nomAccessible: T.repondre(principale, carte.titreEnTexte) },
+      ...boutonSelectionner(layersDuGroupe(groupe), carte.titreEnTexte, options, false),
+      { id: 'plus-tard', libelle: T.plusTard, inactive: options.inactif, nomAccessible: T.plusTardPour(carte.titreEnTexte) },
+      { id: 'ne-plus-proposer', libelle: TEXTES.correctionsDuComposant.nePlusProposer(0), rare: true, inactive: options.inactif },
+      { id: 'ignorer', libelle: TEXTES.aFaireDuComposant.ignorer, rare: true, inactive: options.inactif, nomAccessible: TEXTES.aFaireDuComposant.ignorerCeConstat(carte.titreEnTexte) },
+    ],
+  });
+}

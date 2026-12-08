@@ -46,8 +46,10 @@ export interface LigneDeCarte {
   /** Les rangs de segment à marquer, de chaque côté. */
   readonly marquesAvant: readonly number[];
   readonly marquesApres: readonly number[];
-  /** Vrai quand `avant` dit une absence : le diff le montre en puce, pas en chemin. */
+  /** Vrai quand `avant` dit une absence : la carte l'écrit en texte, pas en chemin. */
   readonly absence?: true;
+  /** Vrai quand `avant` dit une valeur écrite dans le layer (aucune variable liée) : la carte la montre comme valeur en dur. */
+  readonly enDur?: true;
 }
 
 /** Une liaison préparée dont la variable n'est pas dans la library publiée : le layer et le variant s'écrivent comme Figma les nomme. */
@@ -94,7 +96,7 @@ export interface CarteDeCorrections {
   readonly layers: readonly string[];
   /** Les constats de la carte : « Ne plus proposer » range leur proposition. */
   readonly constats: readonly Constat[];
-  /** Ce que la carte ciblée relit : la propriété et la règle. */
+  /** Ce que la carte relit : la propriété et la règle. */
   readonly faits: ReadonlyArray<{ readonly etiquette: string; readonly valeur: string; readonly morceaux?: readonly Morceau[] }>;
   /** Les liaisons sans case, sous les lignes cochables ; vide hors d'une carte de préparation. */
   readonly attente: readonly LigneEnAttente[];
@@ -102,6 +104,8 @@ export interface CarteDeCorrections {
   readonly groupes?: readonly GroupeDeTaille[];
   /** Vrai quand toutes les lignes disent la même liaison : l'écran en montre une, dont la case coche toutes les corrections. */
   readonly uneLigne?: true;
+  /** Le lot de la carte est écrit : elle reste dans le panneau, sans case ni Appliquer, jusqu'à la prochaine analyse. */
+  readonly appliquee?: true;
 }
 
 export interface ContexteDeCartes {
@@ -193,7 +197,7 @@ function ligneDe(constat: Constat, correction: Correction, contexte: ContexteDeC
     const valeurs = new Set(paires.map(([, valeur]) => valeur.toLowerCase()));
     const ajout = texte(constat.faits.ajout);
     return {
-      id: correction.id, constat, correction, avant: T.enDur(correction.cible.champ ?? ''), variant: constat.variants.length === 1 ? paires : [], apres,
+      id: correction.id, constat, correction, avant: T.enDur(correction.cible.champ ?? ''), enDur: true, variant: constat.variants.length === 1 ? paires : [], apres,
       marquesAvant: [], marquesApres: apresSegments.flatMap((segment, rang) => (ajout === segment || (ajout === null && valeurs.has(segment.toLowerCase())) ? [rang] : [])),
     };
   }
@@ -276,9 +280,8 @@ function carteDe(cle: string, genre: Genre, section: SectionDeCorrections, ligne
   } else if (genre === 'tailles') {
     groupes = groupesDeTaille(lignes, contexte);
     const famille = T.famille(premiere.correction.cible.champ ?? '');
-    const nomsDeLaTaille = uniques(groupes.map((groupe) => groupe.layer));
-    phrase = layerCite !== null && groupes.length === 1 ? [T.lierLeLayerCite.tailleDe(famille), { mention: layerCite }]
-      : [T.lierLeLayerCite.tailleDe(famille), ...nomsDeLaTaille.flatMap((nom, rang): Morceau[] => [...(rang === 0 ? [] : [rang === nomsDeLaTaille.length - 1 ? ' et ' : ', ']), { mention: mentionDuLayerNomme(nom) }])];
+    // Le layer de chaque ligne est dans l'encart : la phrase ne le cite pas une seconde fois.
+    phrase = [T.lierLaTailleSeule(famille)];
     if (layerCite !== null && groupes.length === 1) meta = [...variantsDeLaMeta];
   } else if (genre === 'regles' && premiere.correction.apres.nom === 'ajouter') {
     phrase = [T.ajouterLesRegles(contexte.composant)];
@@ -298,7 +301,8 @@ function carteDe(cle: string, genre: Genre, section: SectionDeCorrections, ligne
     phrase = [T.copier, ...(mention === null ? [] : [{ mention }])];
     meta = [...variantsDeLaMeta, T.liaisonsEtQuestions(lignes.length, questions)];
   } else if (genre === 'calque') {
-    phrase = [T.renommerLeLayer, { mention: mentionDuLayerNomme(premiere.correction.avant || T.sansNom) }, T.en, { mention: mentionDuLayerNomme(premiere.correction.apres.nom) }];
+    // Les deux noms sont dans l'encart : la phrase ne les cite pas une seconde fois.
+    phrase = [T.renommerLeLayerSeul];
     const variants = premiere.correction.cible.layers?.length ?? 1;
     meta = variants > 1 ? variantsDeLaMeta : [];
   } else if (genre === 'nom') {

@@ -110,9 +110,9 @@ test('au passage au final, les constats du provisoire gardent leurs identifiants
   assert.equal(analyseApplicable(etat.analyse), true);
 });
 
-/** Tout ce qui écrit ou écarte, hors repli et dépliage (le bouton d'une mention déplie une liste de variantes, et « Voir les autres » en montre la suite). */
+/** Tout ce qui écrit ou écarte, hors dépliage (le bouton d'une mention déplie une liste de variantes, « Voir les autres » en montre la suite, et « ⋯ » ouvre les actions rares, désactivées une à une). */
 const actions = (racine: readonly ElementDeTest[]): ElementDeTest[] => racine.flatMap((element) => [...element.querySelectorAll('input'), ...element.querySelectorAll('button')])
-  .filter((action) => !action.classes.has('bloc-bouton') && !action.classes.has('bloc-replier') && !action.classes.has('mention') && !action.classes.has('mention-autres'));
+  .filter((action) => !action.classes.has('carte-constat-plus') && !action.classes.has('mention') && !action.classes.has('mention-autres'));
 
 function monterLesModules(phase: Phase) {
   const { analyse } = analyseEn(phase);
@@ -121,7 +121,7 @@ function monterLesModules(phase: Phase) {
   };
   const panneau = elementsDuPanneau(analyse!.constats, contexte, { reponses: {}, preparee: null, sansTokens: false });
   const cartes = panneau.elements.flatMap((element) => element.corrections);
-  const corrections = monterLesCorrections({ appliquer() {}, selectionner() {}, ignorer() {}, ignorerLesConstats() {}, auChangement() {}, redessiner() {} });
+  const corrections = monterLesCorrections({ appliquer() {}, selectionner() {}, ignorer() {}, ignorerLesConstats() {}, auChangement() {} });
   corrections.poser({ analyse: analyse!, contexte, cartes });
   corrections.commencer();
   const questions = monterLesQuestions({ repondre() {}, annuler() {}, ignorer() {}, nePlusProposer() {}, selectionner() {}, redessiner() {} });
@@ -136,7 +136,7 @@ function monterLesModules(phase: Phase) {
   };
 }
 
-test('pendant le provisoire, cases et boutons d’écriture des modules sont désactivés ; replier et déplier restent permis', () => {
+test('pendant le provisoire, cases et boutons d’écriture des modules sont désactivés ; le dépliage d’une mention reste permis', () => {
   const provisoire = monterLesModules('provisoire');
   const final = monterLesModules('complete');
   for (const module of ['corrections', 'questions', 'aFaire'] as const) {
@@ -147,7 +147,7 @@ test('pendant le provisoire, cases et boutons d’écriture des modules sont dé
   }
   assert.ok(provisoire.corrections.length > 0);
   assert.ok(actions(provisoire.corrections).length > 0, 'des cases et des boutons sont présents');
-  assert.ok(provisoire.corrections.some((carte) => carte.querySelector('.bloc-bouton')), 'le dépliage reste présent');
+  assert.ok(provisoire.corrections.every((carte) => carte.querySelector('.bloc-bouton') === null), 'une carte de corrections est toujours dépliée');
   assert.ok(actions([provisoire.pied]).every((action) => action.disabled), 'Tout appliquer est désactivé');
 });
 

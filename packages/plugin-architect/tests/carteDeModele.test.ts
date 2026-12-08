@@ -1,7 +1,7 @@
 /**
- * La carte du modèle (C81) du panneau des constats, montée sur le DOM réduit : sa phrase, sa ligne de lieu, ses puces, sa ligne d'actions,
- * la liste que le chevron déplie, le clic qui envoie `servir-de-modele` et la réponse `modele-propose` qui la remplace par les
- * corrections du modèle dans la même section, ouverte.
+ * La carte du modèle (C81) du panneau des constats, montée sur le DOM réduit : la carte commune du socle avec sa phrase, la variante
+ * modèle dans la conséquence, l'encart qui liste les layers et leur token, sa ligne d'actions, le clic qui envoie `servir-de-modele` et la
+ * réponse `modele-propose` qui la remplace par les corrections du modèle dans la même section, ouverte.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -58,114 +58,108 @@ function monter(constats: readonly Constat[] = constatsCarteDuModele, surcharge:
 }
 
 const section = (banc: Banc, id: string): ElementDeTest => comme(banc.racine.querySelectorAll('.section-element').find((candidate) => candidate.dataset.element === id));
-const carteDe = (banc: Banc, id: string): ElementDeTest => comme(section(banc, id).querySelector('.bloc-constat'));
-const proposer = (carte: ElementDeTest): ElementDeTest => comme(carte.querySelectorAll('.bloc-actions .btn').find((bouton) => bouton.textContent === 'Proposer les liaisons'));
+const carteDe = (banc: Banc, id: string): ElementDeTest => comme(section(banc, id).querySelector('.carte-constat'));
+const proposer = (carte: ElementDeTest): ElementDeTest => comme(carte.querySelectorAll('.carte-constat-actions button').find((bouton) => bouton.textContent === 'Proposer les liaisons'));
+/** Les lignes de l'encart, sans la ligne des titres : le layer et son champ, puis le token dans le modèle. */
+const lignesDeLEncart = (carte: ElementDeTest): string[][] => carte.querySelectorAll('.carte-constat-ligne').filter((ligne) => !ligne.classes.has('carte-constat-titres'))
+  .map((ligne) => [comme(ligne.querySelector('.carte-constat-avant')).textContent, comme(ligne.querySelector('.carte-constat-apres')).textContent]);
 const ouverte = (banc: Banc, id: string): string | null => comme(section(banc, id).querySelector('.bande-element')).getAttribute('aria-expanded');
 
 test('la carte C81 des couleurs est dans Couleurs, celle des tailles dans Tailles et forme, chacune avec sa phrase', () => {
   const banc = monter();
-  assert.equal(comme(carteDe(banc, 'couleurs').querySelector('.bloc-phrase')).textContent, '3 layers ont une couleur en dur dans 10 variantes.');
-  assert.equal(comme(carteDe(banc, 'tailles').querySelector('.bloc-phrase')).textContent, '1 layer a une taille en dur dans 10 variantes.');
-  assert.equal(banc.racine.querySelectorAll('.bloc-constat').length, 2);
+  assert.equal(comme(carteDe(banc, 'couleurs').querySelector('.carte-constat-phrase')).textContent, '3 layers ont une couleur en dur dans 10 variantes.');
+  assert.equal(comme(carteDe(banc, 'tailles').querySelector('.carte-constat-phrase')).textContent, '1 layer a une taille en dur dans 10 variantes.');
+  assert.equal(banc.racine.querySelectorAll('.carte-constat').length, 2);
 });
 
 test('la phrase se met au pluriel avec le nombre de layers et de variants', () => {
   const unique: Constat = { ...COULEURS, faits: { ...COULEURS.faits, layers: 1, variants: 1 } };
-  const phrase = comme(carteDe(monter([unique]), 'couleurs').querySelector('.bloc-phrase')).textContent;
+  const phrase = comme(carteDe(monter([unique]), 'couleurs').querySelector('.carte-constat-phrase')).textContent;
   assert.equal(phrase, '1 layer a une couleur en dur dans Alertinfostandard.');
 });
 
-test('la carte est À corriger, avec le chevron en haut à droite', () => {
+test('la carte est À corriger, toujours dépliée : ni chevron ni bouton de repli dans sa tête', () => {
   const carte = carteDe(monter(), 'couleurs');
   assert.ok(carte.classes.has('ton-corriger'));
-  assert.ok(comme(carte.querySelector('.bloc-tete')).querySelector('.bloc-droite .chevron-svg'));
+  assert.equal(comme(carte.querySelector('.carte-constat-tete .gravite')).textContent.trim(), 'À corriger');
+  assert.equal(carte.querySelector('.carte-constat-tete button'), null);
+  assert.equal(carte.querySelector('.bloc-bouton'), null);
 });
 
-test('la ligne de lieu dit « Un variant les lie déjà : » et montre les puces du modèle, retrouvé par son identifiant', () => {
+test('la conséquence dit « Une variante les lie déjà : » et cite la variante modèle, retrouvée par son identifiant, une seule fois', () => {
   const carte = carteDe(monter(), 'couleurs');
-  const lieu = comme(carte.querySelector('.constat-lieu'));
-  assert.ok(lieu.textContent.startsWith('Une variante les lie déjà : '));
-  const puces = lieu.querySelectorAll('.mention-sujet .mention-seg').slice(1);
-  assert.equal(lieu.querySelector('.mention-sujet')?.getAttribute('title'), 'Severity=info, Variant=standard');
-  assert.deepEqual(puces.map((puce) => puce.textContent), ['info', 'standard']);
+  const consequence = comme(carte.querySelector('.carte-constat-consequence'));
+  assert.ok(consequence.textContent.startsWith('Une variante les lie déjà : '));
+  const modele = comme(consequence.querySelector('.mention-sujet'));
+  assert.equal(modele.getAttribute('title'), 'Severity=info, Variant=standard');
+  assert.deepEqual(modele.querySelectorAll('.mention-seg').slice(1).map((puce) => puce.textContent), ['info', 'standard']);
   // Un seul layer : « le lie ».
   const seul = carteDe(monter([TAILLES]), 'tailles');
-  assert.ok(comme(seul.querySelector('.constat-lieu')).textContent.startsWith('Une variante le lie déjà : '));
+  assert.ok(comme(seul.querySelector('.carte-constat-consequence')).textContent.startsWith('Une variante le lie déjà : '));
+  assert.equal(carte.querySelectorAll('.carte-constat-ou .mention-sujet').length, 0, 'la variante modèle n’est pas citée dans la ligne Où');
 });
 
-test('la ligne d’actions porte « Proposer les liaisons », puis Sélectionner ; aucune phrase d’action ne la précède', () => {
+test('la ligne d’actions porte « Proposer les liaisons », le bouton bordé, puis Sélectionner ; aucune phrase d’action ne la précède', () => {
   const carte = carteDe(monter(), 'couleurs');
-  const ligne = comme(carte.querySelector('.bloc-actions'));
+  const ligne = comme(carte.querySelector('.carte-constat-actions'));
   assert.equal(carte.children[carte.children.length - 1], ligne);
-  assert.deepEqual(ligne.querySelectorAll('.btn').map((bouton) => bouton.textContent), ['Proposer les liaisons', 'Sélectionner']);
+  assert.deepEqual(ligne.querySelectorAll('button').map((bouton) => bouton.textContent), ['Proposer les liaisons', 'Sélectionner']);
   assert.equal(carte.querySelector('.constat-statut'), null);
-  assert.equal(carte.querySelector('.constat-actions'), null, 'ni Ignorer, ni phrase d’action');
+  assert.equal(carte.querySelector('.carte-constat-geste'), null, 'ni Ignorer, ni phrase d’action');
 });
 
-test('le chevron déplie la liste des layers et de leur token dans le modèle', () => {
+test('l’encart liste les layers et leur token dans le modèle, sans case : rien n’est encore proposé', () => {
   const banc = monter();
   const carte = carteDe(banc, 'couleurs');
-  const corps = comme(carte.querySelector('.bloc-corps'));
-  assert.equal(corps.hidden, true);
-  comme(carte.querySelector('.bloc-bouton')).clic();
-  const ouvert = comme(carteDe(banc, 'couleurs').querySelector('.bloc-corps'));
-  assert.equal(ouvert.hidden, false);
-  assert.deepEqual(ouvert.querySelectorAll('.colonnes-tete span').map((colonne) => colonne.textContent), ['Layer', 'Token dans le modèle']);
-  const lignes = ouvert.querySelectorAll('.diff');
-  assert.deepEqual(lignes.map((ligne) => comme(ligne.querySelector('.chemin')).textContent), ['container fill', 'icon fill', 'message fill']);
-  assert.deepEqual(lignes.map((ligne) => comme(ligne.querySelector('.chemin-apres')).textContent.replace('→ ', '')), [
-    'colors/info/standard/background', 'colors/info/standard/icon', 'colors/info/standard/foreground',
+  const titres = comme(carte.querySelector('.carte-constat-titres'));
+  assert.deepEqual([comme(titres.querySelector('.carte-constat-avant')).textContent, comme(titres.querySelector('.carte-constat-apres')).textContent], ['Layer', 'Token dans le modèle']);
+  assert.deepEqual(lignesDeLEncart(carte), [
+    ['container fill', 'colors/info/standard/background'], ['icon fill', 'colors/info/standard/icon'], ['message fill', 'colors/info/standard/foreground'],
   ]);
-  assert.ok(lignes.every((ligne) => ligne.querySelector('input') === null), 'aucune case : rien n’est encore proposé');
+  assert.equal(carte.querySelectorAll('input').length, 0);
 });
 
 test('la carte des tailles liste les champs de taille du layer, pas ses couleurs', () => {
-  const banc = monter();
-  comme(carteDe(banc, 'tailles').querySelector('.bloc-bouton')).clic();
-  const lignes = comme(carteDe(banc, 'tailles').querySelector('.bloc-corps')).querySelectorAll('.diff');
-  assert.deepEqual(lignes.map((ligne) => comme(ligne.querySelector('.chemin')).textContent), ['container gap', 'container padding left', 'container padding top', 'container top left radius']);
+  const carte = carteDe(monter(), 'tailles');
+  assert.deepEqual(lignesDeLEncart(carte).map(([layer]) => layer), ['container gap', 'container padding left', 'container padding top', 'container top left radius']);
 });
 
-test('ouvrir la carte ne sélectionne rien ; Sélectionner envoie les layers du constat', () => {
+test('afficher la carte ne sélectionne rien ; Sélectionner envoie les layers du constat', () => {
   const banc = monter();
-  comme(carteDe(banc, 'couleurs').querySelector('.bloc-bouton')).clic();
   assert.deepEqual(banc.selections, []);
-  comme(carteDe(banc, 'couleurs').querySelector('.bouton-selectionner')).clic();
+  comme(carteDe(banc, 'couleurs').querySelectorAll('.carte-constat-actions button').find((bouton) => bouton.textContent === 'Sélectionner')).clic();
   assert.deepEqual(banc.selections, [COULEURS.layers]);
 });
 
-const lignesDesCouleurs = (constat: Constat) => comme(carteDe(monter([constat]), 'couleurs').querySelector('.bloc-corps')).querySelectorAll('.diff').map((ligne) => [comme(ligne.querySelector('.chemin')).textContent, comme(ligne.querySelector('.chemin-apres')).textContent.replace('→ ', '')]);
+const lignesDesCouleurs = (constat: Constat): string[][] => lignesDeLEncart(carteDe(monter([constat]), 'couleurs'));
 
-test('la liste vient de faits.lignes : un modèle que la vue ne lit pas a son chevron et ses lignes', () => {
+test('l’encart vient de faits.lignes : un modèle que la vue ne lit pas a ses lignes', () => {
   const ailleurs: Constat = {
     ...COULEURS, layers: ['alert:v:ailleurs:container'],
     faits: { ...COULEURS.faits, lignes: JSON.stringify([{ layer: 'container', champ: 'fills', token: 'alert/colors/error/outlined/background' }, { layer: 'container', champ: 'strokes', token: 'alert/colors/error/outlined/border' }]) },
   };
-  const carte = carteDe(monter([ailleurs]), 'couleurs');
-  assert.ok(carte.querySelector('.bloc-tete .chevron-svg'));
   assert.deepEqual(lignesDesCouleurs(ailleurs), [['container fill', 'colors/error/outlined/background'], ['container stroke', 'colors/error/outlined/border']]);
 });
 
-test('sans faits.lignes (relevé ancien), la liste se tire du variant lu ; un modèle que la vue ne lit pas n’a ni chevron ni liste', () => {
+test('sans faits.lignes (relevé ancien), l’encart se tire du variant lu ; un modèle que la vue ne lit pas n’a pas d’encart', () => {
   const { lignes: _, ...sansLignes } = COULEURS.faits;
   assert.deepEqual(lignesDesCouleurs({ ...COULEURS, faits: sansLignes }).map(([layer]) => layer), ['container fill', 'icon fill', 'message fill']);
   const ailleurs: Constat = { ...COULEURS, layers: ['alert:v:ailleurs:container'], faits: sansLignes };
   const carte = carteDe(monter([ailleurs]), 'couleurs');
-  assert.equal(carte.querySelector('.bloc-corps'), null);
-  assert.equal(carte.querySelector('.chevron-svg'), null);
+  assert.equal(carte.querySelector('.carte-constat-encart'), null);
   assert.ok(proposer(carte), 'le bouton reste');
 });
 
 test('un fait lignes illisible est ignoré', () => {
-  assert.equal(carteDe(monter([{ ...COULEURS, layers: ['x'], faits: { ...COULEURS.faits, lignes: '{pas du json' } }]), 'couleurs').querySelector('.bloc-corps'), null);
+  assert.equal(carteDe(monter([{ ...COULEURS, layers: ['x'], faits: { ...COULEURS.faits, lignes: '{pas du json' } }]), 'couleurs').querySelector('.carte-constat-encart'), null);
 });
 
 test('le clic sur « Proposer les liaisons » envoie le variant des faits, un identifiant, une seule fois', () => {
   const banc = monter();
-  const bouton = proposer(carteDe(banc, 'couleurs'));
-  bouton.clic();
+  proposer(carteDe(banc, 'couleurs')).clic();
   assert.deepEqual(banc.modeles, ['alert:0']);
   assert.equal(COULEURS.faits.modele, 'alert:0');
+  const bouton = proposer(carteDe(banc, 'couleurs'));
   assert.equal(bouton.disabled, true);
   bouton.clic();
   assert.deepEqual(banc.modeles, ['alert:0']);
@@ -188,10 +182,10 @@ test('la réponse retire les C81 de `retires`, garde les autres constats et rang
   assert.ok(analyse.constats.some((constat) => constat.id === 'C32:ailleurs'));
   assert.ok(modeleProposeApresLaCarte.constats.length > 0 && modeleProposeApresLaCarte.constats.every((constat) => analyse.constats.includes(constat)));
   // Le panneau n'a plus de carte de modèle : ni phrase « en dur », ni « Proposer les liaisons ».
-  assert.equal(banc.racine.querySelectorAll('.bloc-phrase').filter((phrase) => /en dur dans/.test(phrase.textContent)).length, 0);
+  assert.equal(banc.racine.querySelectorAll('.carte-constat-phrase').filter((phrase) => /en dur dans/.test(phrase.textContent)).length, 0);
   assert.ok(banc.racine.querySelectorAll('.btn').every((bouton) => bouton.textContent !== 'Proposer les liaisons'));
   // Les corrections du modèle forment la carte « Copier les liaisons », dans Couleurs, avec ses cases.
-  const copie = section(banc, 'couleurs').querySelectorAll('.bloc').find((carte) => /Copier les liaisons de/.test(carte.textContent));
+  const copie = section(banc, 'couleurs').querySelectorAll('.carte-constat').find((carte) => /Copier les liaisons de/.test(carte.textContent));
   assert.ok(copie, 'la carte de corrections est dans Couleurs');
   assert.ok(comme(copie).querySelector('input.case'));
   const cases = comme(copie).querySelectorAll('input.case');
@@ -234,7 +228,7 @@ test('les couleurs et les tailles d’un même modèle font deux cartes de corre
     constats: [liaison('C24:couleur', 'fills', 'alert/colors/x/standard/background'), liaison('C24:taille', 'paddingLeft', 'alert/sizes/padding-x')],
   });
   banc.actualiser();
-  const cartes = (id: string): ElementDeTest[] => section(banc, id).querySelectorAll('.bloc').filter((carte) => /Copier les liaisons de/.test(carte.textContent));
+  const cartes = (id: string): ElementDeTest[] => section(banc, id).querySelectorAll('.carte-constat').filter((carte) => /Copier les liaisons de/.test(carte.textContent));
   assert.equal(cartes('couleurs').length, 1);
   assert.equal(cartes('tailles').length, 1);
 });

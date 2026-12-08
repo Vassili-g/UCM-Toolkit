@@ -66,7 +66,7 @@ function carteDeCorrections(c: Constat): ElementDeTest {
   const analyse = etat.analyse!;
   const cartes = elementsDuPanneau(analyse.constats, contexteDeCartes).elements.flatMap((element) => element.corrections);
   assert.equal(cartes.length, 1, 'une seule carte de corrections');
-  const corrections = monterLesCorrections({ appliquer() {}, selectionner() {}, ignorer() {}, ignorerLesConstats() {}, auChangement() {}, redessiner() {} });
+  const corrections = monterLesCorrections({ appliquer() {}, selectionner() {}, ignorer() {}, ignorerLesConstats() {}, auChangement() {} });
   corrections.poser({ analyse, contexte: contexteDeCartes, cartes });
   corrections.commencer();
   return comme(corrections.cartes(cartes)[0]);
@@ -87,7 +87,7 @@ test('le sandbox range la mention du layer dans le constat : porteurs de la piè
 
 test('carte A, C92 : le layer Trait porté par la dépendance Pictogramme, plusieurs variantes en bouton dépliable', () => {
   const carte = carteDeCorrections(c92);
-  const phrase = comme(carte.querySelector('.bloc-phrase'));
+  const phrase = comme(carte.querySelector('.carte-constat-phrase'));
   const layerCite = mentionsDe(phrase);
   assert.equal(layerCite.length, 1);
   assert.equal(layerCite[0].classes.has('mention-layer'), true);
@@ -104,8 +104,7 @@ test('carte A, C92 : le layer Trait porté par la dépendance Pictogramme, plusi
   assert.equal(liste.hidden, false);
   assert.equal(liste.querySelectorAll('.mention').length, 3, 'trois variantes montrées');
   assert.equal(liste.querySelector('.mention-autres')?.textContent, 'Voir les 5 autres');
-  assert.equal(carte.querySelector('.bloc-bouton')?.tagName, 'DIV', 'un bouton dans la tête : la tête n’est pas un bouton');
-  assert.equal(carte.querySelector('.bloc-replier') !== null, true, 'le chevron est un bouton à part');
+  assert.equal(carte.querySelector('.bloc-bouton'), null, 'la carte est toujours dépliée : aucun bouton de repli');
   sansPropValeur(texteSansMentions(carte));
 });
 
@@ -205,7 +204,7 @@ test('un constat sans variante sur un jeu de variants cite « toutes les variant
 
 test('carte A, C92 sur le pictogramme que porte la pièce : deux porteurs, chacun avec l’encre de son rôle', () => {
   const carte = carteDeCorrections(constatsDePastille([C92_DEUX_PORTEURS])[0]);
-  const layerCite = comme(carte.querySelector('.bloc-phrase .mention-layer'));
+  const layerCite = comme(carte.querySelector('.carte-constat-phrase .mention-layer'));
   assert.equal(layerCite.querySelector('.mention-porteur-piece')?.textContent.includes('.enveloppePastille'), true);
   assert.equal(layerCite.querySelector('.mention-porteur-dependance')?.textContent.includes('Pictogramme'), true);
   assert.equal(layerCite.querySelector('.mention-nom')?.textContent, 'Trait');
@@ -213,7 +212,7 @@ test('carte A, C92 sur le pictogramme que porte la pièce : deux porteurs, chacu
 
 test('carte A, C92 au fond de quatre porteurs : les porteurs du milieu s’abrègent, le chemin complet est au survol', () => {
   const carte = carteDeCorrections(constatsDePastille([C92_ABREGE])[0]);
-  const layerCite = comme(carte.querySelector('.bloc-phrase .mention-layer'));
+  const layerCite = comme(carte.querySelector('.carte-constat-phrase .mention-layer'));
   assert.equal(layerCite.querySelectorAll('.mention-ellipse').length, 1);
   assert.equal(layerCite.getAttribute('title'), '.enveloppePastille › Pictogramme › Medaillon › Cadre › Trait');
   assert.equal(layerCite.querySelector('.mention-porteur-piece')?.textContent.includes('.enveloppePastille'), true);

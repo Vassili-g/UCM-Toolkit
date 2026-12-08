@@ -99,20 +99,18 @@ test('une analyse périmée désactive Sélectionner', () => {
   assert.equal(boutonDe(carteDeConstat(banc)).disabled, true);
 });
 
-test('une carte de correction porte Sélectionner dans son corps déplié, et l’ouvrir ne sélectionne rien', () => {
+test('une carte de correction porte Sélectionner dans sa rangée d’actions, après Appliquer, et la montrer ne sélectionne rien', () => {
   const banc = monter();
   choisir(banc, 'tailles');
-  const carte = comme(banc.racine.querySelector('.section-element .bloc'));
-  const bouton = boutonDe(carte);
-  assert.ok(carte.querySelector('.bloc-corps')?.contains(bouton), 'le bouton est dans le corps');
-  assert.equal(carte.querySelector('.bloc-tete .bouton-selectionner'), null);
-  comme(carte.querySelector('.bloc-bouton')).clic();
-  comme(comme(banc.racine.querySelector('.section-element .bloc')).querySelector('.bloc-bouton')).clic();
+  const carte = (): ElementDeTest => comme(banc.racine.querySelector('.section-element .carte-constat'));
+  const selectionner = (): ElementDeTest => comme(carte().querySelectorAll('.carte-constat-actions button').find((bouton) => bouton.textContent === 'Sélectionner'));
+  assert.deepEqual(carte().querySelectorAll('.carte-constat-actions button').map((bouton) => bouton.textContent), ['Appliquer', 'Sélectionner', '⋯', 'Ne plus proposer pour ces 2 layers']);
+  assert.equal(carte().querySelector('.carte-constat-tete .bouton-selectionner'), null);
   assert.deepEqual(banc.selections, []);
-  bouton.clic();
+  selectionner().clic();
   assert.equal(banc.selections.length, 1);
   assert.deepEqual([...banc.selections[0]].sort(), ['alert:l:gauche', 'alert:l:haut']);
-  assert.equal(boutonDe(comme(banc.racine.querySelector('.section-element .bloc'))).textContent, 'Sélectionnés');
+  assert.equal(carte().querySelectorAll('.carte-constat-actions button')[1]?.textContent, 'Sélectionnés');
 });
 
 test('une carte de correction sans layer n’a pas de bouton', () => {
@@ -124,10 +122,10 @@ test('une carte de correction sans layer n’a pas de bouton', () => {
 test('une question qui vise un layer a Sélectionner dans sa ligne d’actions', () => {
   const banc = monter();
   choisir(banc, 'couleurs');
-  const cartes = banc.racine.querySelectorAll('.question').filter((carte) => carte.querySelector('.bouton-selectionner'));
+  const cartes = banc.racine.querySelectorAll('.carte-constat').filter((carte) => carte.dataset.question !== undefined && carte.querySelectorAll('button').some((bouton) => bouton.textContent === 'Sélectionner'));
   assert.equal(cartes.length >= 1, true);
-  const pied = comme(cartes[0].querySelector('.question-pied'));
-  assert.ok(pied.contains(boutonDe(cartes[0])));
-  boutonDe(cartes[0]).clic();
+  const pied = comme(cartes[0].querySelector('.carte-constat-actions'));
+  const selectionner = comme(pied.querySelectorAll('button').find((bouton) => bouton.textContent === 'Sélectionner'));
+  selectionner.clic();
   assert.deepEqual(banc.selections, [['alert:l:title']]);
 });

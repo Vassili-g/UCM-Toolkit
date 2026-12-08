@@ -1,5 +1,5 @@
 /*
- * Les questions du panneau des constats reprennent les cartes d'« À trancher » : mêmes marges, même effet sur deux lignes, même pied.
+ * Les saisies libres gardent leur rendu jusqu'à la phase B de P43.
  * La loi des styles ne lit pas `nomenclature.css` ; ces règles, sous `.liste`, redisent donc celles des cartes de question
  * pour que le panneau tienne sans elles. La ligne verte d'une réponse est celle du socle.
  */
@@ -31,36 +31,6 @@
   line-height: var(--libelle-interligne);
 }
 
-.liste .mot-retire {
-  color: var(--texte-danger);
-}
-
-.liste .mot-retenu {
-  color: var(--texte-succes);
-}
-
-.liste .renommage {
-  display: grid;
-  grid-template-columns: 12px minmax(0, 1fr);
-  align-items: baseline;
-  column-gap: var(--espace-controle);
-  margin: var(--espace-serre) 0;
-  padding: var(--espace-controle) var(--espace-bloc);
-  border-radius: var(--rayon);
-  background: var(--fond-bloc);
-  font-family: var(--police-code);
-}
-
-.liste .renommage .ancien {
-  color: var(--texte-second);
-  overflow-wrap: anywhere;
-}
-
-.liste .renommage .nouveau {
-  color: var(--texte);
-  overflow-wrap: anywhere;
-}
-
 .liste .question-pied {
   display: flex;
   flex-wrap: wrap;
@@ -74,18 +44,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--espace-serre) var(--espace-controle);
-}
-
-.liste .question-candidat {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--espace-serre);
-}
-
-.liste .question-candidat-token {
-  color: var(--texte-second);
-  font-family: var(--police-code);
-  overflow-wrap: anywhere;
 }
 
 .liste .question-groupe {

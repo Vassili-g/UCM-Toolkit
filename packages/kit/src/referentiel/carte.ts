@@ -35,9 +35,10 @@ export type TeteDeCarte =
 /** L'état d'une carte après un geste du designer ; il change la tête et les actions, pas le squelette. */
 export type EtatDeCarte = 'appliquee' | 'annulee' | 'plus-tard' | 'perimee' | 'ignoree';
 
-/** `cochee` absente : la ligne est cochée. Sans `cases`, la case n'existe pas et `cochee` ne dit rien. */
+/** `cochee` absente : la ligne est cochée. Sans `cases`, la case n'existe pas et `cochee` ne dit rien. `sansCase` : la ligne n'a pas de case dans un encart à cases (une liaison qui attend la publication de sa variable). */
 export interface LigneDeValeurs {
   id: string;
+  sansCase?: true;
   /** Ce que la ligne désigne (un layer, une variante), dans la colonne « qui ». */
   qui?: readonly Morceau[];
   avant: readonly Morceau[];
@@ -53,6 +54,8 @@ export interface EncartDeValeurs {
   titreQui?: string;
   /** Une case ouvre chaque ligne d'une correction. */
   cases?: boolean;
+  /** Les cases sont grisées : l'analyse est périmée, ou le geste est déjà fait. */
+  casesInactives?: boolean;
   lignes: readonly LigneDeValeurs[];
 }
 

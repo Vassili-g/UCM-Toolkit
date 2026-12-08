@@ -27,7 +27,7 @@ const contexte = (constats: Constat[]) => ({ composant: 'Alert', variants: VARIA
 test('une carte de tailles fait une ligne par layer, avec ses variants et ses corrections', () => {
   const constats = VARIANTS.map((variant) => c29(variant.id));
   const [carte] = cartesDeCorrections(constats, contexte(constats));
-  assert.equal(texteDesMorceaux(carte.phrase), 'Lier le stroke weight de container');
+  assert.equal(texteDesMorceaux(carte.phrase), 'Lier le stroke weight');
   assert.equal(carte.groupes?.length, 1);
   const [ligne] = carte.groupes ?? [];
   assert.equal(ligne.layer, 'container');
@@ -39,16 +39,16 @@ test('une carte de tailles fait une ligne par layer, avec ses variants et ses co
   assert.deepEqual([...ligne.ids].sort(), constats.map((constat) => constat.correction?.id).sort());
 });
 
-test('deux layers font deux lignes, et le titre les nomme', () => {
+test('deux layers font deux lignes ; le titre ne les nomme pas, la colonne de l’encart le fait', () => {
   const constats = [c29('v0'), c29('v1'), c29('v0', 'icon'), c29('v1', 'icon')];
   const [carte] = cartesDeCorrections(constats, contexte(constats));
-  assert.equal(texteDesMorceaux(carte.phrase), 'Lier le stroke weight de container et icon');
+  assert.equal(texteDesMorceaux(carte.phrase), 'Lier le stroke weight');
   assert.deepEqual(carte.groupes?.map((ligne) => [ligne.layer, ligne.fois]), [['container', 2], ['icon', 2]]);
 });
 
-test('le padding se nomme par sa famille, et un layer qui commence par une voyelle s’élide', () => {
+test('le padding se nomme par sa famille', () => {
   const constats = [c29('v0', 'icon', 'paddingLeft', 8), c29('v0', 'icon', 'paddingTop', 4)];
   const [carte] = cartesDeCorrections(constats, contexte(constats));
-  assert.equal(texteDesMorceaux(carte.phrase), 'Lier le padding de icon');
+  assert.equal(texteDesMorceaux(carte.phrase), 'Lier le padding');
   assert.deepEqual(carte.groupes?.map((ligne) => ligne.valeur), [8, 4]);
 });

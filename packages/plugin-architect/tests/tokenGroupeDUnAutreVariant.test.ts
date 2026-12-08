@@ -11,7 +11,7 @@ import { ecrireLeLot, type ApiDeLiaisons } from '../src/ecriture/liaisons';
 import { cartesDeCorrections } from '../src/ui/corrections/modele';
 import { monterLesCorrections } from '../src/ui/corrections';
 import { atelierDeCalques, atelierDEcriture, collectionFigma, portDeTest, variableFigma } from './figmaDeTest';
-import { poserLeDom, comme } from '../../plugin-socle/tests/aides/domDeTest';
+import { poserLeDom, comme, type ElementDeTest } from '../../plugin-socle/tests/aides/domDeTest';
 
 test('C22 relie par clé le token groupé de Success non chargé après le clic sur sa case et sur Appliquer', async () => {
   poserLeDom();
@@ -52,18 +52,21 @@ test('C22 relie par clé le token groupé de Success non chargé après le clic 
   const contexteDeCartes = { composant: 'Boite', variants: releve.variants, layers: new Map([['cadre', 'Cadre']]), constats: [constat] };
   const cartes = cartesDeCorrections([constat], contexteDeCartes);
   const demandes: (readonly string[])[] = [];
-  const panneau = monterLesCorrections({ appliquer: (ids) => demandes.push(ids), selectionner() {}, ignorer() {}, ignorerLesConstats() {}, auChangement() {}, redessiner() {} });
+  const panneau = monterLesCorrections({ appliquer: (ids) => demandes.push(ids), selectionner() {}, ignorer() {}, ignorerLesConstats() {}, auChangement() {} });
   panneau.poser({ analyse: { identite: analyse, statut: 'complete', perimee: false, ecriture: null } as never, contexte: contexteDeCartes, cartes });
   panneau.commencer();
-  const [element] = panneau.cartes(cartes).map(comme);
-  const cases = element.querySelectorAll('input');
-  assert.ok(cases.length > 0);
-  assert.ok(cases.every(({ checked }) => !checked));
-  const appliquer = comme(element.querySelector('.appliquer-carte'));
-  assert.equal(appliquer.disabled, true);
-  cases[0].clic();
-  assert.equal(appliquer.disabled, false);
-  appliquer.clic();
+  // Une case redessine la carte : elle se retrouve dans son hôte, comme dans le panneau.
+  const hote = comme(document.createElement('div'));
+  hote.append(...(panneau.cartes(cartes) as never[]));
+  const element = (): ElementDeTest => comme(hote.children[0]);
+  const cases = (): ElementDeTest[] => element().querySelectorAll('.carte-constat-case input');
+  const appliquer = (): ElementDeTest => comme(element().querySelectorAll('.carte-constat-actions button').find((bouton) => bouton.textContent === 'Appliquer'));
+  assert.ok(cases().length > 0);
+  assert.ok(cases().every(({ checked }) => !checked));
+  assert.equal(appliquer().disabled, true);
+  cases()[0].clic();
+  assert.equal(appliquer().disabled, false);
+  appliquer().clic();
   assert.deepEqual(demandes, [[constat.correction!.id]]);
   const traiter = traiterAvec({ lot: (corrections) => ecrireLeLot(corrections, {}, a.api as unknown as ApiDeLiaisons), selectionner: async () => {} });
   await traiter({ type: 'appliquer-corrections', analyse, ids: demandes[0] }, contexte);
@@ -72,6 +75,6 @@ test('C22 relie par clé le token groupé de Success non chargé après le clic 
   assert.deepEqual([resultat.ecrites, resultat.sautees], [1, []]);
   assert.deepEqual(ecrit.boundVariables, { itemSpacing: { type: 'VARIABLE_ALIAS', id: 'id-success' } });
   assert.deepEqual(a.journal, ['locales', 'import:success', 'lier:cadre.itemSpacing:success', 'commitUndo']);
-  assert.doesNotMatch(element.textContent, /`/);
-  assert.ok(element.querySelectorAll('[aria-label]').every((e) => !e.getAttribute('aria-label')?.includes('`')));
+  assert.doesNotMatch(element().textContent, /`/);
+  assert.ok(element().querySelectorAll('[aria-label]').every((e) => !e.getAttribute('aria-label')?.includes('`')));
 });

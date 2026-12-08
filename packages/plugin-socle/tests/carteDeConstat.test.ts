@@ -249,6 +249,24 @@ test('la case d’en-tête est partielle quand les lignes diffèrent, cochée qu
   assert.deepEqual([aucune.indeterminate, aucune.checked], [false, false]);
 });
 
+test('une ligne sans case laisse sa cellule vide, et la case d’en-tête ne compte pas ses lignes', () => {
+  const carte = AVEC_CASES([true, false]);
+  const encart = carte.encart as EncartDeValeurs;
+  const racine = creer({ ...carte, encart: { ...encart, lignes: [encart.lignes[0]!, { ...encart.lignes[1]!, sansCase: true }] } });
+  assert.equal(racine.querySelector('.carte-constat-titres input'), null, 'une seule ligne a une case : pas d’en-tête');
+  const lignes = racine.querySelectorAll('.carte-constat-ligne').filter((ligne) => !ligne.classes.has('carte-constat-titres'));
+  assert.deepEqual(lignes.map((ligne) => ligne.querySelectorAll('input').length), [1, 0]);
+  assert.equal(lignes[1]!.querySelectorAll('.carte-constat-case').length, 1, 'la cellule reste, pour que les colonnes s’alignent');
+});
+
+test('casesInactives grise la case d’en-tête et celle de chaque ligne', () => {
+  const carte = AVEC_CASES([true, false]);
+  const racine = creer({ ...carte, encart: { ...(carte.encart as EncartDeValeurs), casesInactives: true } });
+  const cases = racine.querySelectorAll('.carte-constat-case input');
+  assert.equal(cases.length, 3);
+  assert.ok(cases.every((caseACocher) => caseACocher.disabled));
+});
+
 test('cocher une ligne rappelle son identifiant et fait suivre la case d’en-tête ; cocher l’en-tête pose toutes les lignes', () => {
   const lignes: [string, boolean][] = [];
   const toutes: boolean[] = [];

@@ -62,7 +62,11 @@ const bande = (section: ElementDeTest): ElementDeTest => comme(section.querySele
 const nombre = (element: ElementDeTest): string => comme(element.querySelector('.nombre')).textContent;
 const pied = (banc: Banc): ElementDeTest => comme(banc.racine.querySelector('.corrections-pied'));
 const boutonDePied = (banc: Banc): ElementDeTest => comme(pied(banc).querySelector('.btn-primary'));
-const boutonsDeCartes = (racine: ElementDeTest): ElementDeTest[] => racine.querySelectorAll('.appliquer-carte');
+/** Le bouton Appliquer de chaque carte de corrections : le bouton bordé de sa rangée d'actions, qui dit aussi le nombre de liaisons. */
+const boutonsDeCartes = (racine: ElementDeTest): ElementDeTest[] => racine.querySelectorAll('.carte-constat-actions button').filter((bouton) => bouton.textContent.startsWith('Appliquer'));
+const lignesDeCartes = (racine: ElementDeTest): ElementDeTest[] => racine.querySelectorAll('.carte-constat-ligne').filter((ligne) => !ligne.classes.has('carte-constat-titres'));
+/** La case qui coche toute la carte : celle de l'en-tête de l'encart quand il a plusieurs lignes, sinon celle de sa ligne. */
+const caseDeCarte = (carte: ElementDeTest): ElementDeTest => comme(carte.querySelector('.carte-constat-titres input') ?? lignesDeCartes(carte)[0].querySelector('input'));
 const toutCocherGlobal = (banc: Banc): ElementDeTest => comme(pied(banc).querySelector('.cocher-global'));
 /** Monte le panneau, puis coche tout par le bouton global du pied : les corrections arrivent décochées. */
 function monterCoche(): Banc {
@@ -154,7 +158,7 @@ test('dans une section : les cartes de corrections, puis les questions, puis ce 
   const banc = monter();
   bande(sectionDe(banc, 'couleurs')).clic();
   const enfants = sectionDe(banc, 'couleurs').children.slice(1).filter((enfant) => !enfant.classes.has('section-actions'));
-  const genre = (enfant: ElementDeTest): string => (enfant.classes.has('question') ? 'question' : enfant.classes.has('bloc-constat') || enfant.classes.has('carte-constat') ? 'a-faire' : 'correction');
+  const genre = (enfant: ElementDeTest): string => (enfant.dataset.question !== undefined || enfant.classes.has('question') ? 'question' : enfant.classes.has('carte-constat') && enfant.querySelector('.carte-constat-mot-neutre') === null ? 'a-faire' : 'correction');
   const lecture = enfants.map(genre);
   assert.deepEqual([...new Set(lecture)], ['correction', 'question', 'a-faire']);
   assert.equal(lecture.indexOf('question') > lecture.lastIndexOf('correction'), true);
@@ -239,8 +243,7 @@ test('Appliquer sur une carte n’envoie que les lignes cochées de cette carte'
   boutonsDeCartes(tailles)[0].clic();
   assert.deepEqual(banc.envois.appliquer, [{ ids: ['cor:padding-x', 'cor:padding-y'], liaisons: 2 }]);
   // Une ligne décochée ne part pas.
-  const cases = tailles.querySelectorAll('.diff input');
-  cases[0].clic();
+  comme(lignesDeCartes(tailles)[0].querySelector('input')).clic();
   boutonsDeCartes(tailles)[0].clic();
   assert.deepEqual(banc.envois.appliquer[1], { ids: ['cor:padding-y'], liaisons: 1 });
 });
@@ -255,41 +258,34 @@ test('Appliquer d’une carte est inactif tant que rien n’y est coché, sans t
   const banc = monter();
   const tailles = sectionDe(banc, 'tailles');
   assert.equal(boutonsDeCartes(tailles)[0].disabled, true);
-  const carte = comme(tailles.querySelector('.bloc'));
-  comme(carte.querySelector('.bloc-tete input')).clic();
+  caseDeCarte(tailles).clic();
   assert.equal(boutonsDeCartes(tailles)[0].disabled, false);
-  comme(carte.querySelector('.bloc-tete input')).clic();
+  caseDeCarte(tailles).clic();
   assert.equal(boutonsDeCartes(tailles)[0].disabled, true);
   assert.equal(boutonsDeCartes(sectionDe(banc, 'regles'))[0].disabled, true);
   boutonsDeCartes(tailles)[0].clic();
   assert.deepEqual(banc.envois.appliquer, []);
 });
 
-test('chaque carte de corrections a son Appliquer, entre la phrase et le chevron', () => {
+test('chaque carte de corrections a son Appliquer dans sa rangée d’actions, la dernière place, et aucune case dans sa tête', () => {
   const banc = monter();
   bande(sectionDe(banc, 'couleurs')).clic();
-  const cartes = sectionDe(banc, 'couleurs').querySelectorAll('.bloc').filter((carte) => carte.querySelector('input.case'));
+  const cartes = sectionDe(banc, 'couleurs').querySelectorAll('.carte-constat').filter((carte) => carte.querySelector('input.case'));
   assert.equal(cartes.length >= 2, true);
-  for (const carte of cartes.filter((candidate) => candidate.querySelector('.appliquer-carte'))) {
-    const tete = comme(carte.querySelector('.bloc-tete'));
-    const rangs = ['.bloc-bouton', '.appliquer-carte', '.bloc-replier'].map((selecteur) => tete.children.indexOf(comme(tete.querySelector(selecteur))));
-    assert.deepEqual(rangs, [...rangs].sort((a, b) => a - b));
-    assert.equal(rangs.every((rang) => rang >= 0), true);
+  for (const carte of cartes) {
+    assert.equal(carte.querySelector('.carte-constat-tete input'), null, 'la case est sur la ligne de l’encart');
+    const rangee = comme(carte.querySelector('.carte-constat-actions'));
+    assert.equal(carte.children[carte.children.length - 1], rangee);
+    assert.equal(comme(rangee.querySelector('button')).textContent.startsWith('Appliquer'), true, 'le bouton bordé ouvre la rangée');
   }
 });
 
-test('le chevron d’une carte est un bouton qui déplie comme la phrase, sous aria-expanded', () => {
+test('une carte de corrections est toujours dépliée : sa tête n’a ni chevron ni bouton de repli', () => {
   const banc = monter();
-  const tailles = sectionDe(banc, 'tailles');
-  const tete = comme(comme(tailles.querySelector('.bloc')).querySelector('.bloc-tete'));
-  const replier = comme(tete.querySelector('.bloc-replier'));
-  const phrase = comme(tete.querySelector('.bloc-bouton'));
-  assert.ok(replier.querySelector('.chevron-svg'));
-  assert.equal(phrase.querySelector('.chevron-svg'), null);
-  const avant = replier.getAttribute('aria-expanded');
-  comme(tailles.querySelector('.bloc-replier')).clic();
-  const apres = comme(comme(sectionDe(banc, 'tailles').querySelector('.bloc')).querySelector('.bloc-replier')).getAttribute('aria-expanded');
-  assert.notEqual(apres, avant);
+  const carte = comme(sectionDe(banc, 'tailles').querySelector('.carte-constat'));
+  assert.equal(carte.querySelector('.bloc-replier'), null);
+  assert.equal(carte.querySelector('.carte-constat-tete button'), null);
+  assert.ok(carte.querySelector('.carte-constat-encart'), 'l’encart est posé sans clic');
 });
 
 test('« Appliquer tout » envoie toutes les corrections cochées, de tous les éléments', () => {
@@ -318,9 +314,9 @@ test('le résumé ne parle de part cachée que si une carte cochée n’est pas 
   assert.match(comme(pied(banc).querySelector('.corrections-resume')).textContent, /^4 corrections cochées, dont 2 dans Couleurs/);
   // Les cartes des autres éléments décochées : plus rien de caché, plus de « dont ».
   choisir(banc, 'tailles');
-  comme(sectionDe(banc, 'tailles').querySelector('.bloc-tete input')).clic();
+  caseDeCarte(sectionDe(banc, 'tailles')).clic();
   choisir(banc, 'regles');
-  comme(sectionDe(banc, 'regles').querySelector('.bloc-tete input')).clic();
+  caseDeCarte(sectionDe(banc, 'regles')).clic();
   choisir(banc, 'couleurs');
   assert.doesNotMatch(comme(pied(banc).querySelector('.corrections-resume')).textContent, /dont/);
   assert.match(comme(pied(banc).querySelector('.corrections-resume')).textContent, /^2 corrections cochées/);
@@ -337,7 +333,7 @@ test('un élément sans carte cochée visible dit « aucune », jamais « dont 0
 test('une case décochée dans une vue reste décochée dans l’autre', () => {
   const banc = monterCoche();
   choisir(banc, 'regles');
-  comme(sectionDe(banc, 'regles').querySelector('.bloc-tete input')).clic();
+  caseDeCarte(sectionDe(banc, 'regles')).clic();
   choisir(banc, 'tout');
   boutonDePied(banc).clic();
   assert.equal(banc.envois.appliquer[0].ids.includes('cor:regles'), false);
@@ -346,10 +342,12 @@ test('une case décochée dans une vue reste décochée dans l’autre', () => {
 test('le pied se recompte quand une case change et « Appliquer tout » s’éteint à zéro', () => {
   const banc = monterCoche();
   for (const id of ['tailles', 'regles']) {
-    comme(sectionDe(banc, id).querySelector('.bloc-tete input')).clic();
+    caseDeCarte(sectionDe(banc, id)).clic();
   }
   bande(sectionDe(banc, 'couleurs')).clic();
-  for (const carte of sectionDe(banc, 'couleurs').querySelectorAll('.bloc').filter((candidate) => candidate.querySelector('.bloc-tete input'))) comme(carte.querySelector('.bloc-tete input')).clic();
+  for (let rang = 0; rang < sectionDe(banc, 'couleurs').querySelectorAll('.carte-constat').filter((candidate) => candidate.querySelector('input.case')).length; rang += 1) {
+    caseDeCarte(sectionDe(banc, 'couleurs').querySelectorAll('.carte-constat').filter((candidate) => candidate.querySelector('input.case'))[rang]).clic();
+  }
   assert.equal(comme(pied(banc).querySelector('.corrections-resume')).textContent, 'Aucune correction cochée');
   assert.equal(boutonDePied(banc).disabled, true);
 });
@@ -405,7 +403,7 @@ test('les liaisons d’une préparation sont une carte de corrections de « Toke
   assert.deepEqual(puces(banc).map((puce) => puce.dataset.element), ['tout', 'tokens']);
   toutCocherGlobal(banc).clic();
   const tokens = sectionDe(banc, 'tokens');
-  assert.match(comme(tokens.querySelector('.bloc-phrase')).textContent, /^Lier les layers de Alert à leurs tokens/);
+  assert.match(comme(tokens.querySelector('.carte-constat-phrase')).textContent, /^Lier les layers de Alert à leurs tokens/);
   boutonsDeCartes(tokens)[0].clic();
   assert.deepEqual(banc.envois.appliquer, [{ ids: ['prep:1'], liaisons: 1 }]);
 });
@@ -425,7 +423,7 @@ test('une analyse périmée garde sommaire, sections et cartes sous la note, et 
 test('sur une analyse périmée, aucun geste d’écriture ni d’Ignorer n’est actif ni envoyé ; Actualiser les rend', () => {
   const banc = monter(constatsAlert, { perimee: true, cause: 'document' });
   const gestes = (): ElementDeTest[] => [
-    ...banc.racine.querySelectorAll('.appliquer-carte'), ...banc.racine.querySelectorAll('.btn-texte'), ...banc.racine.querySelectorAll('.btn-primary'),
+    ...banc.racine.querySelectorAll('.btn-texte').filter((bouton) => !bouton.classes.has('carte-constat-plus')), ...banc.racine.querySelectorAll('.btn-primary'),
     ...banc.racine.querySelectorAll('input'),
   ];
   assert.ok(gestes().length > 0);
@@ -815,7 +813,7 @@ test('la réponse à une question ajoute une correction décochée et garde les 
   recevoirUneAnalyse(banc.etat as never, { type: 'question-repondue', analyse: IDENTITE, question: question.question.id, correction });
   banc.actualiser();
   choisir(banc, 'couleurs');
-  const carte = sectionDe(banc, 'couleurs').querySelectorAll('.bloc').find((element) => element.textContent.includes(correction.apres.nom.replace('alert/', '')));
+  const carte = sectionDe(banc, 'couleurs').querySelectorAll('.carte-constat').find((element) => element.textContent.includes(correction.apres.nom.replace('alert/', '')));
   assert.ok(carte);
   const cases = casesDe(carte);
   assert.ok(cases.length > 0);
@@ -823,7 +821,7 @@ test('la réponse à une question ajoute une correction décochée et garde les 
   assert.match(comme(pied(banc).querySelector('.corrections-resume')).textContent, /^4 corrections cochées/);
   boutonDePied(banc).clic();
   assert.deepEqual(banc.envois.appliquer[1], avant, 'seules les anciennes coches partent');
-  comme(carte.querySelector('.bloc-tete input.case')).clic();
+  caseDeCarte(carte).clic();
   assert.match(comme(pied(banc).querySelector('.corrections-resume')).textContent, /^5 corrections cochées/);
   boutonDePied(banc).clic();
   assert.deepEqual([...banc.envois.appliquer[2].ids].sort(), [...avant.ids, correction.id].sort());
