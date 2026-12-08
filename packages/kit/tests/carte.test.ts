@@ -78,6 +78,30 @@ test('une carte à encart de valeurs porte ses titres, sa colonne « qui », ses
   assert.deepEqual(carte.encart.lignes.map((l) => [l.id, l.cochee]), [['a', true], ['b', false]]);
 });
 
+test('un encart de valeurs porte des cases inactives et une ligne sans case, sans erreur de carte', () => {
+  const carte: CarteDeConstat = {
+    id: 'C45|pastille|liaisons',
+    tete: { gabarit: 'correction' },
+    ou: [mentionDeCollection('Components')],
+    encart: {
+      forme: 'valeurs',
+      titreAvant: 'Aujourd’hui',
+      titreApres: 'Après l’application',
+      cases: true,
+      casesInactives: true,
+      lignes: [
+        { id: 'a', avant: [morceauTexte('8 px')], apres: [morceauMention(mentionDeToken('pastille/size/medium/padding-x'))] },
+        { id: 'b', sansCase: true, avant: [morceauTexte('12 px')], apres: [morceauTexte('attend la publication')] },
+      ],
+    },
+    actions: [{ id: 'appliquer', libelle: 'Appliquer', principale: true }],
+  };
+  assert.deepEqual(erreursDeCarte(carte), []);
+  if (carte.encart?.forme !== 'valeurs') throw new Error('encart de valeurs attendu');
+  assert.equal(carte.encart.casesInactives, true);
+  assert.deepEqual(carte.encart.lignes.map((l) => [l.id, l.sansCase === true]), [['a', false], ['b', true]]);
+});
+
 test('une carte à encart de choix porte la valeur actuelle, les réponses, leur aperçu et la réponse proposée', () => {
   const carte: CarteDeConstat = {
     id: 'C82|brands|secondary',

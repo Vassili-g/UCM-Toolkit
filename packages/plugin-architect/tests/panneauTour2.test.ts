@@ -1,5 +1,5 @@
 /**
- * Tour 2, paquet G, panneau : une proposition de `corrections[]` compte un point et disparaît une fois écrite (G-T2-1), une carte C86
+ * Tour 2, paquet G, panneau : une proposition de `corrections[]` compte un point et devient une carte appliquée une fois écrite (G-T2-1), une carte C86
  * groupée garde les mesures de chaque variable homonyme (G-T2-2), une carte C80 n'accuse que les coins ou les côtés liés (G-T2-3).
  */
 import assert from 'node:assert/strict';
@@ -67,20 +67,39 @@ function panneauApresEcriture(constat: Constat, ecrites: readonly string[], repo
     recevoirUneAnalyse(etat as never, { type: 'corrections-appliquees', analyse: identite, ecrites: ecrites.length, sautees: [], resume: `${ecrites.length} layer renommé` });
     panneau.mettreAJour();
   }
-  return { avant, apres: comme(panneau.element).textContent };
+  return { avant, apres: comme(panneau.element).textContent, element: comme(panneau.element) };
 }
 
-test('G-T2-1 : la carte d’une correction de corrections[] disparaît du panneau quand elle est écrite', () => {
-  const { avant, apres } = panneauApresEcriture(c90([unTexte]), [unTexte.id]);
-  assert.ok(avant.includes('Renommer Bonjour en Label'));
-  assert.ok(!apres.includes('Renommer Bonjour en Label'), 'la carte de renommage déjà appliquée est encore proposée');
+/** Les cartes du panneau, avec leur texte et ce que leur tête dit : une carte appliquée porte « Appliquée ». */
+function cartesDuPanneau(element: ReturnType<typeof comme>) {
+  return element.querySelectorAll('.carte-constat').map((carte) => ({
+    appliquee: comme(carte.querySelector('.carte-constat-tete .gravite')).textContent.trim() === 'Appliquée',
+    texte: carte.textContent,
+    cases: carte.querySelectorAll('input').length,
+    boutons: carte.querySelectorAll('button').map((bouton) => bouton.textContent.trim()),
+  }));
+}
+
+test('G-T2-1 : après l’écriture, la carte de la correction reste dans le panneau, appliquée, sans case ni Appliquer', () => {
+  const { avant, element } = panneauApresEcriture(c90([unTexte]), [unTexte.id]);
+  assert.ok(avant.includes('Renommer le layer') && avant.includes('Bonjour'));
+  const cartes = cartesDuPanneau(element);
+  assert.deepEqual(cartes.filter((carte) => !carte.appliquee && carte.texte.includes('Renommer le layer')), [], 'la carte déjà appliquée n’est plus proposée');
+  const appliquees = cartes.filter((carte) => carte.appliquee);
+  assert.equal(appliquees.length, 1);
+  assert.match(appliquees[0].texte, /Renommer le layer/);
+  assert.match(appliquees[0].texte, /Bonjour/);
+  assert.equal(appliquees[0].cases, 0);
+  assert.equal(appliquees[0].boutons.includes('Appliquer'), false);
 });
 
 test('G-T2-1 : écrire une correction de corrections[] garde les autres du constat', () => {
   const autre = renommage('autre', 'Salut', 'Titre');
-  const { apres } = panneauApresEcriture(c90([unTexte, autre]), [unTexte.id]);
-  assert.ok(!apres.includes('Renommer Bonjour en Label'));
-  assert.ok(apres.includes('Renommer Salut en Titre'));
+  const { element } = panneauApresEcriture(c90([unTexte, autre]), [unTexte.id]);
+  const cartes = cartesDuPanneau(element);
+  assert.ok(!cartes.some((carte) => !carte.appliquee && carte.texte.includes('Bonjour')), 'la correction écrite ne se propose plus');
+  assert.ok(cartes.some((carte) => carte.appliquee && carte.texte.includes('Bonjour')));
+  assert.ok(cartes.some((carte) => !carte.appliquee && carte.texte.includes('Renommer le layer') && carte.texte.includes('Salut')));
 });
 
 /** C89 : deux cibles à saisie, dont la première a reçu une réponse. */
@@ -91,11 +110,13 @@ const c89: Constat = {
   question: { id: 'C89:Medaille', candidats: [], saisie: { cibles: [cible(['a'], ['Frame 1']), cible(['b'], ['Frame 2'])] } },
 };
 
-test('G-T2-1 : une réponse à saisie écrite disparaît, la cible sans réponse reste une question', () => {
+test('G-T2-1 : une réponse à saisie écrite devient une carte appliquée, la cible sans réponse reste une question', () => {
   const reponse = renommage(cleDeCible('C89:Medaille', 0), 'Frame 1', 'badge');
-  const { avant, apres } = panneauApresEcriture(c89, [reponse.id], { [reponse.id]: reponse });
-  assert.ok(avant.includes('Renommer Frame 1 en badge'));
-  assert.ok(!apres.includes('Renommer Frame 1 en badge'), 'la réponse écrite ne doit plus se proposer');
+  const { avant, apres, element } = panneauApresEcriture(c89, [reponse.id], { [reponse.id]: reponse });
+  assert.ok(avant.includes('Renommer le layer') && avant.includes('badge'));
+  const cartes = cartesDuPanneau(element);
+  assert.ok(!cartes.some((carte) => !carte.appliquee && carte.texte.includes('Renommer le layer')), 'la réponse écrite ne doit plus se proposer');
+  assert.ok(cartes.some((carte) => carte.appliquee && carte.texte.includes('badge')));
   assert.ok(apres.includes('Nommer le layer Frame 2'), 'la cible sans réponse reste à trancher');
 });
 

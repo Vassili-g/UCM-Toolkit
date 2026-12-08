@@ -116,7 +116,7 @@ const ETATS = [
   },
   {
     id: 'x-button-corr', titre: 'Questions d’état de Button', quand: 'Button est analysé ; le designer choisit la puce Couleurs.',
-    regarder: 'Deux cartes : le fill ou le texte de State=hover lié au token du repos ; la ligne grise donne « 3 variants » et les puces primary, contained et hover, puis dit ce que font les autres variants State=hover ; l’effet met le segment qui part en rouge et celui qui arrive en vert ; un seul bouton bordé.',
+    regarder: 'Deux cartes communes proposent les tokens de State=hover. Le segment qui part est rouge. Le segment proposé est vert dans le choix. L’indice du moteur reste visible. Lier répond avec le token choisi.',
     existe: true, atteinte: [...ouvrirLePanneau(button, analyseDeButton), puceCouleurs],
   },
   {

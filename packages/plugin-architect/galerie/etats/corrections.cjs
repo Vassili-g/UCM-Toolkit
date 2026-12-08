@@ -111,7 +111,7 @@ const analyseModeleAilleurs = { ...analyseCarteDuModele, constats: [c81('couleur
 /** Ce que le sandbox rend au clic : les deux C81 quittent l'analyse, les corrections du modèle arrivent. */
 const modeleProposeApresLaCarte = { ...modelePropose, retires: constatsCarteDuModele.map((constat) => constat.id), constats: modelePropose.constats.filter((constat) => constat.correction) };
 const panneauDuModele = (analyse) => [preferences(), etroite, choisir(alertModele), composant(alertModele), apercu(alertModele), { message: analyse }, { message: aucunIgnore }, { clic: '.bouton-panneau' }];
-const proposer = { clic: '.bloc-actions .btn:not(.bouton-selectionner)' };
+const proposer = { clic: '.carte-constat-actions button:first-child' };
 /** La carte de règles d'Alert, avec un composant interne à choix qui reçoit aussi son bloc (`faits.internes`, `faits.nomsInternes`). */
 const analyseReglesInternes = { ...analyseCorrections, constats: constatsAlert.map((constat) => (constat.code === 'C60' ? { ...constat, faits: { ...constat.faits, internes: 1, nomsInternes: 'Icon' } } : constat)) };
 const analyseReglesInternesSeuls = { ...analyseReglesInternes, constats: analyseReglesInternes.constats.map((constat) => constat.code === 'C60' ? { ...constat, code: 'C43', faits: { ...constat.faits, seulementInternes: 1 }, correction: { ...constat.correction, apres: { nom: 'creer-internes' } } } : constat) };
@@ -183,7 +183,7 @@ const panneauAncienneLibrary = (analyse) => [preferences(), etroite, choisir(ale
 const ETATS = [
   {
     id: 'c-ancienne-library', titre: 'Variables d’une ancienne library, avec correction', quand: 'Alert est analysé : deux layers, dans deux variants, lient la même variable d’une library qui n’est plus activée, et la library active en porte une de même nom ; le designer ouvre le panneau.',
-    regarder: 'Le sommaire : Tout et Variables d’une ancienne library, 1 point ; la section porte ce titre et une carte « Relier 2 layers à Library Neuve », dépliée, sa case décochée ; sous les colonnes Aujourd’hui et Après l’application, une seule ligne : Colors/Info/Standard/Background, avec ses segments qui changent, devient color/info/standard/background.',
+    regarder: 'Le sommaire : Tout et Variables d’une ancienne library, 1 point ; la section porte ce titre et une carte Correction « Relier 2 layers à Library Neuve » ; sous les colonnes Aujourd’hui et Après l’application, une seule ligne avec sa case décochée : Colors/Info/Standard/Background, avec ses segments qui changent, devient color/info/standard/background ; la rangée d’actions propose Appliquer puis Sélectionner.',
     existe: true, atteinte: panneauAncienneLibrary(analyseAncienneLibrary),
   },
   {
@@ -193,12 +193,12 @@ const ETATS = [
   },
   {
     id: 'c-liaisons-sans-effet', titre: 'Liaisons qui ne dessinent rien', quand: 'Alert est analysé : la racine de deux variants lie un radius et un stroke weight, sans fill, stroke, effet ni découpe visibles ; le designer ouvre le panneau.',
-    regarder: 'Une seule carte « Retirer 4 liaisons qui ne dessinent rien », dépliée, sa case cochée ; une seule ligne de diff ; la ligne grise nomme les deux variants ; le pied compte les corrections cochées et Appliquer tout est actif.',
+    regarder: 'Une seule carte « Retirer 4 liaisons qui ne dessinent rien », sa case cochée sur la ligne de l’encart ; une seule ligne ; la ligne grise nomme les deux variants ; le pied compte les corrections cochées et Appliquer tout est actif.',
     existe: true, atteinte: panneauAncienneLibrary(analyseLiaisonsSansEffet),
   },
   {
     id: 'c-corrections', titre: 'Corrections du composant', quand: 'Alert est analysé : 24 constats, dont 9 portent une correction ; le designer ouvre le panneau.',
-    regarder: 'Le sommaire : Tout, Couleurs 18, Tailles et forme 2, Tokens du composant 3, Règles d’utilisation 1 ; Couleurs repliée, les autres sections ouvertes ; chaque carte de correction a son Appliquer ; Texte tenu, la coche seule ; aucune case n’est cochée ; chaque section qui a des cases porte « Tout cocher » et « Tout décocher » sous sa bande ; le pied dit « Aucune correction cochée », « Tout cocher » est à gauche d’Appliquer tout, qui est inactif.',
+    regarder: 'Le sommaire : Tout, Couleurs 18, Tailles et forme 2, Tokens du composant 3, Règles d’utilisation 1 ; Couleurs repliée, les autres sections ouvertes ; chaque carte de correction a sa case sur la ligne de son encart et son Appliquer dans sa rangée d’actions ; Texte tenu, la coche seule ; aucune case n’est cochée ; chaque section qui a des cases porte « Tout cocher » et « Tout décocher » sous sa bande ; le pied dit « Aucune correction cochée », « Tout cocher » est à gauche d’Appliquer tout, qui est inactif.',
     existe: true, atteinte: [preferences(), etroite, choisir(alertTexteSuccess), composant(alertTexteSuccess), apercu(alertTexteSuccess), ...panneauOuvert.slice(5)],
   },
   {
@@ -213,18 +213,13 @@ const ETATS = [
   },
   {
     id: 'c-modele', titre: 'Liaisons copiées depuis un variant', quand: 'Le sandbox propose les liaisons du variant info et standard aux autres variants, sans carte de modèle avant : l’analyse d’avant ne porte que des constats ordinaires.',
-    regarder: 'Une carte « Copier les liaisons de Severity=info, Variant=standard » ; le variant copié s’écrit comme Figma le nomme ; le segment qui change d’un variant à l’autre est en vert ; la ligne qui lie une couleur en dur dit d’abord « couleur en dur », puis le variant en puces de valeurs seules ; le pied compte les liaisons cochées ; les constats d’avant la proposition restent.',
+    regarder: 'Une carte « Copier les liaisons de Severity=info, Variant=standard » ; le variant copié s’écrit comme Figma le nomme ; le segment qui change d’un variant à l’autre est en vert ; la ligne qui lie une couleur en dur dit d’abord « couleur en dur », puis le variant en puces de valeurs seules ; l’encart a une colonne Variante ; la tête dit « Correction par modèle » avec le nombre de liaisons ; le pied compte les liaisons cochées ; les constats d’avant la proposition restent.',
     existe: true, atteinte: [preferences(), etroite, choisir(alertModele), composant(alertModele), apercu(alertModele), { message: analyseAvantLeModele }, { message: aucunIgnore }, { message: modelePropose }, { clic: '.bouton-panneau' }],
   },
   {
     id: 'c-carte-modele', titre: 'La carte du modèle', quand: 'Alert est analysé : le variant info et standard lie déjà des layers que dix autres variants gardent en dur. Le designer ouvre le panneau.',
-    regarder: 'Une carte À corriger dans Couleurs : « 3 layers ont une couleur en dur dans 10 variants. » ; la ligne grise « Un variant les lie déjà : » suivie des puces info et standard ; en bas de la carte, « Proposer les liaisons » puis Sélectionner ; le chevron reste en haut à droite. Une seconde carte dans Tailles et forme : « 1 layer a une taille en dur dans 10 variants. »',
+    regarder: 'Une carte À corriger dans Couleurs : « 3 layers ont une couleur en dur dans 10 variants. » ; la conséquence « Une variante les lie déjà : » suivie de la mention info et standard ; l’encart liste container fill, icon fill et message fill avec leur token, sans case ; en bas de la carte, « Proposer les liaisons » puis Sélectionner ; aucun chevron, la carte est toujours dépliée. Une seconde carte dans Tailles et forme : « 1 layer a une taille en dur dans 10 variants. »',
     existe: true, atteinte: panneauDuModele(analyseCarteDuModele),
-  },
-  {
-    id: 'c-carte-modele-ouverte', titre: 'La carte du modèle, dépliée', quand: 'Le designer ouvre la carte des couleurs par son chevron. Ouvrir une carte ne sélectionne rien dans Figma.',
-    regarder: 'Deux colonnes, Layer et Token dans le modèle ; une ligne par layer lié du modèle : container fill, icon fill, message fill, chacune avec son token sans le préfixe du composant ; la ligne d’actions reste sous la liste.',
-    existe: true, atteinte: [...panneauDuModele(analyseCarteDuModele), { clic: '.bloc-constat .bloc-bouton' }],
   },
   {
     id: 'c-carte-modele-proposee', titre: 'Après « Proposer les liaisons »', quand: 'Le designer clique « Proposer les liaisons » : le sandbox calcule sans rien écrire, puis rend les corrections du modèle et les deux cartes qu’elles remplacent.',
@@ -232,35 +227,35 @@ const ETATS = [
     existe: true, atteinte: [...panneauDuModele(analyseCarteDuModele), proposer, { message: modeleProposeApresLaCarte }],
   },
   {
-    id: 'c-carte-modele-ailleurs', titre: 'La carte d’un modèle que la vue ne lit pas', quand: 'Le variant modèle n’est pas celui que la vue affiche : ses layers sont absents de la lecture. Le designer ouvre le panneau, puis la carte par son chevron.',
-    regarder: 'La carte a son chevron ; la liste donne les layers et les tokens du modèle error et outlined, tirés du constat et non de la vue : container fill et icon fill.',
-    existe: true, atteinte: [...panneauDuModele(analyseModeleAilleurs), { clic: '.bloc-constat .bloc-bouton' }],
+    id: 'c-carte-modele-ailleurs', titre: 'La carte d’un modèle que la vue ne lit pas', quand: 'Le variant modèle n’est pas celui que la vue affiche : ses layers sont absents de la lecture. Le designer ouvre le panneau.',
+    regarder: 'L’encart donne les layers et les tokens du modèle error et outlined, tirés du constat et non de la vue : container fill et icon fill.',
+    existe: true, atteinte: panneauDuModele(analyseModeleAilleurs),
   },
   {
     id: 'c-alias-de-mode', titre: 'Alias de mode d’un token du composant', quand: 'Le token Alert/colors/info/standard/background vise en Dark une primitive de brands : le C63 propose l’alias du thème.',
-    regarder: 'Dans Couleurs, une carte « Lier Alert/colors/info/standard/background à primary/surface/default », avec « En Dark » en gris et sa case décochée ; dépliée, la ligne brands/primary/dark/300 devient primary/surface/default ; aucun layer cité ; le pied dit « Aucune correction cochée ».',
+    regarder: 'Dans Couleurs, une carte « Lier Alert/colors/info/standard/background à primary/surface/default », avec « En Dark » en gris ; l’encart a sa case décochée et la ligne brands/primary/dark/300 devient primary/surface/default ; aucun layer cité ; le pied dit « Aucune correction cochée ».',
     existe: true,
-    atteinte: [preferences(), etroite, choisir(alertCorrections), composant(alertCorrections), apercu(alertCorrections), { message: analyseAliasDeMode }, { message: aucunIgnore }, { clic: '.bouton-panneau' }, { clic: '.bloc .bloc-bouton' }],
+    atteinte: [preferences(), etroite, choisir(alertCorrections), composant(alertCorrections), apercu(alertCorrections), { message: analyseAliasDeMode }, { message: aucunIgnore }, { clic: '.bouton-panneau' }],
   },
   {
     id: 'c-alias-de-mode-ecrit', titre: 'Après l’écriture d’un alias de mode', quand: 'Le designer coche la carte et clique Appliquer tout : le sandbox écrit l’alias, rend la ligne de réussite, puis périme l’analyse.',
-    regarder: 'La ligne de réussite « 1 correction de structure » avec « Ctrl+Z dans Figma défait ce lot. » ; l’alerte du composant changé ; la carte reste, inactive.',
+    regarder: 'La ligne de réussite « 1 correction de structure » avec « Ctrl+Z dans Figma défait ce lot. » ; l’alerte du composant changé ; la carte reste, appliquée : tête « Appliquée » au ton tenu, encart Avant et Maintenant sans case, Sélectionner seul.',
     existe: true,
     atteinte: [preferences(), etroite, choisir(alertCorrections), composant(alertCorrections), apercu(alertCorrections), { message: analyseAliasDeMode }, { message: aucunIgnore }, { clic: '.bouton-panneau' }, toutCocher, appliquer, { message: lotDAlias }, perime('ecriture')],
   },
   {
-    id: 'c-clic', titre: 'Un constat cliqué', quand: 'Le designer choisit la puce Couleurs et ouvre la carte « info devient success ». Ouvrir une carte ne sélectionne rien dans Figma.',
-    regarder: 'Le corps déplié montre la propriété, la règle, puis une ligne d’actions : Sélectionner, avec le signe de la sélection de Figma, et « Ne plus proposer pour ces 2 layers » ; la ligne grise de la carte ne dit rien de la sélection ; l’aperçu n’entoure aucun layer.',
-    existe: true, atteinte: [preferences(), etroite, choisir(alertTexteSuccess), composant(alertTexteSuccess), apercu(alertTexteSuccess), ...panneauOuvert.slice(5), { clic: '.puce-element[data-element="couleurs"]' }, { clic: '.bloc-bouton' }, { clic: '.bloc-bouton' }],
+    id: 'c-clic', titre: 'Un constat cliqué', quand: 'Le designer choisit la puce Couleurs : la carte « info devient success » est toujours dépliée. Afficher une carte ne sélectionne rien dans Figma.',
+    regarder: 'La carte montre son encart, puis la rangée d’actions : Appliquer, Sélectionner avec le signe de la sélection de Figma, et « ⋯ » qui range « Ne plus proposer pour ces 2 layers » ; la ligne grise de la carte ne dit rien de la sélection ; l’aperçu n’entoure aucun layer.',
+    existe: true, atteinte: [preferences(), etroite, choisir(alertTexteSuccess), composant(alertTexteSuccess), apercu(alertTexteSuccess), ...panneauOuvert.slice(5), { clic: '.puce-element[data-element="couleurs"]' }],
   },
   {
     id: 'c-apres', titre: 'Après Appliquer', quand: 'Le designer coche tout, puis applique les 4 corrections : le sandbox écrit, rend la ligne de réussite, puis périme l’analyse.',
-    regarder: 'L’alerte « Le composant a changé depuis l’analyse » ; la ligne de réussite avec « Ctrl+Z dans Figma défait ce lot. » ; le sommaire, les sections et les cartes restent sous la note, gestes inactifs.',
+    regarder: 'L’alerte « Le composant a changé depuis l’analyse » ; la ligne de réussite avec « Ctrl+Z dans Figma défait ce lot. » ; sous elle, les cartes des 4 corrections écrites, appliquées (tête « Appliquée », encart Avant et Maintenant sans case, Sélectionner seul) ; le sommaire et les sections restent sous la note, gestes inactifs.',
     existe: true, atteinte: [...panneauOuvert, toutCocher, appliquer, { message: lot }, perime('ecriture')],
   },
   {
     id: 'c-ctrlz', titre: 'Après un Ctrl+Z', quand: 'Le designer défait le lot dans Figma : le document change, l’analyse reste périmée.',
-    regarder: 'L’alerte du composant changé ; plus de ligne de réussite ; la note « Les constats datent d’avant le changement. » ; les cartes restent, inactives ; rien ne se relance avant Actualiser ou Analyser.',
+    regarder: 'L’alerte du composant changé ; plus de ligne de réussite ni de carte appliquée, car Architect ne sait plus si le lot tient ; la note « Les constats datent d’avant le changement. » ; les cartes restent, inactives ; rien ne se relance avant Actualiser ou Analyser.',
     existe: true, atteinte: [...panneauOuvert, toutCocher, appliquer, { message: lot }, perime('ecriture'), perime('document')],
   },
   {

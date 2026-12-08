@@ -24,7 +24,7 @@ import type { Application } from '../application';
 import { analyseApplicable, calculEnCours, demandeDAnalyseEnCours, analyseDuComposant, aDesLiaisonsPreparees, aPreparer, libraryAChoisir, type AnalyseRecue } from '../composant/analyse';
 import { monterLesCorrections, noteDeLEcriture, resultatDuLotEcrit } from '../corrections';
 import { carteDesLiaisonsPreparees } from '../corrections/liaisons';
-import type { CarteDeCorrections, ContexteDeCartes } from '../corrections/modele';
+import { cartesDeCorrections, type CarteDeCorrections, type ContexteDeCartes } from '../corrections/modele';
 import type { ElementChoisi } from '../etat';
 import { monterAFaire } from '../ignores';
 import { carteDInformation } from '../ignores/carte';
@@ -68,6 +68,8 @@ interface Rendu {
   readonly panneau: PanneauParElements;
   /** Les cartes de corrections de tout le panneau, visibles ou non : le pied les compte toutes. */
   readonly cartes: readonly CarteDeCorrections[];
+  /** Les cartes des corrections déjà écrites : elles restent, appliquées, jusqu'à la prochaine analyse. */
+  readonly appliquees: readonly CarteDeCorrections[];
   readonly ignores: readonly Constat[];
   readonly contexte: ContexteDeCartes;
 }
@@ -159,7 +161,6 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
     ignorer: (constats) => app.ignorerLaProposition(constats),
     ignorerLesConstats: (constats) => { for (const constat of constats) app.ignorer(constat); },
     auChangement: () => poserLesLiaisonsDansLaVue(),
-    redessiner: () => dessiner(),
   });
   const questions = monterLesQuestions({
     repondre: (question, reponse) => app.repondre(question, reponse),
@@ -254,18 +255,34 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
    * qu'elle soit seule (`correction`) ou l'une de `corrections` : le constat part avec sa dernière correction, sauf s'il garde une cible
    * à saisie sans réponse.
    */
+  function constatAvecSesReponses(constat: Constat, analyse: AnalyseRecue): Constat {
+    const { question } = constat;
+    if (question === undefined) return constat;
+    // Une question à champ libre garde une réponse par cible : chacune est une correction de plus du constat.
+    const saisies = (question.saisie?.cibles ?? []).flatMap((_, rang) => analyse.repondues[cleDeCible(question.id, rang)] ?? []);
+    const reponse = analyse.repondues[question.id];
+    if (saisies.length > 0) return { ...constat, corrections: [...(constat.corrections ?? []), ...saisies] };
+    return reponse !== undefined ? { ...constat, correction: reponse } : constat;
+  }
+
+  /**
+ * Les constats écrits, réduits à leurs corrections écrites : de quoi dessiner les cartes appliquées. Elles restent tant que la ligne de réussite
+ * du lot reste (jusqu'à la prochaine analyse) ; un changement du document la fait tomber, et Architect ne sait plus si le lot tient encore.
+ */
+  function constatsEcrits(analyse: AnalyseRecue): Constat[] {
+    const ecrites = new Set(analyse.appliquees);
+    return analyse.constats.flatMap((constat) => {
+      const vu = constatAvecSesReponses(constat, analyse);
+      const deLaLigne = correctionsDuConstat(vu).filter(({ id }) => ecrites.has(id));
+      return deLaLigne.length === 0 ? [] : [{ ...vu, correction: undefined, corrections: deLaLigne }];
+    });
+  }
+
   function constatsAMontrer(analyse: AnalyseRecue): Constat[] {
     const ecrites = new Set(analyse.appliquees);
     return analyse.constats.flatMap((constat) => {
       const { question } = constat;
-      let vu = constat;
-      if (question !== undefined) {
-        // Une question à champ libre garde une réponse par cible : chacune est une correction de plus du constat.
-        const saisies = (question.saisie?.cibles ?? []).flatMap((_, rang) => analyse.repondues[cleDeCible(question.id, rang)] ?? []);
-        const reponse = analyse.repondues[question.id];
-        if (saisies.length > 0) vu = { ...constat, corrections: [...(constat.corrections ?? []), ...saisies] };
-        else if (reponse !== undefined) vu = { ...constat, correction: reponse };
-      }
+      const vu = constatAvecSesReponses(constat, analyse);
       const propositions = correctionsDuConstat(vu);
       const restantes = propositions.filter(({ id }) => !ecrites.has(id));
       if (restantes.length === propositions.length) return [vu];
@@ -288,7 +305,8 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
     const preparee = analyse.liaisons === null ? null : carteDesLiaisonsPreparees(analyse.liaisons, analyse.appliquees, contexte);
     const panneau = elementsDuPanneau(constatsAMontrer(analyse), contexte, { reponses: analyse.repondues, preparee, sansTokens: aPreparer(analyse) });
     const cartes = panneau.elements.flatMap(correctionsDe);
-    rendu = { analyse, panneau, cartes, contexte, ignores: ignoresDe(analyse) };
+    const appliquees = analyse.lot === null || analyse.appliquees.length === 0 ? [] : cartesDeCorrections(constatsEcrits(analyse), { ...contexte, constats: analyse.constats }).map((carte) => ({ ...carte, cle: `${carte.cle}|appliquee`, appliquee: true as const }));
+    rendu = { analyse, panneau, cartes, appliquees, contexte, ignores: ignoresDe(analyse) };
     corrections.poser({ analyse, contexte, cartes });
     questions.poser(analyse);
     aFaire.poser({ analyse, contexte });
@@ -381,7 +399,7 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
 
   function dessiner(): void {
     if (!rendu) return;
-    const { analyse, panneau, cartes, ignores, contexte } = rendu;
+    const { analyse, panneau, cartes, appliquees, ignores, contexte } = rendu;
     corrections.commencer();
     if (analyse.ecriture !== null) {
       sommaireHote.replaceChildren();
@@ -418,7 +436,7 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
     const ignoresMontres = tout ? ignores : ignores.filter((constat) => elementDuConstat(constat) === choisi);
     const visible = tout ? null : { cartes: montres.flatMap(correctionsDe), element: TEXTES.elementsDuPanneau.libelles[choisi] };
     sommaireHote.replaceChildren(...(panneau.elements.length > 0 ? [creerSommaire(panneau.elements, choisi, choisir)] : []));
-    listeHote.replaceChildren(...(analyse.perimee ? [resultatDuLotEcrit(analyse)].filter((ligne): ligne is HTMLElement => ligne !== null) : []), ...aucunVisible, ...enTete, ...sections, ...tenus, ...informations, ...aFaire.ignores(ignoresMontres), ...(cartes.length > 0 && !provisoire ? [corrections.pied(visible)] : []), ...(!provisoire && !analyse.perimee && analyse.constats.length > 0 ? [pied(analyse)] : []));
+    listeHote.replaceChildren(...(analyse.perimee ? [resultatDuLotEcrit(analyse)].filter((ligne): ligne is HTMLElement => ligne !== null) : []), ...corrections.cartes(appliquees), ...aucunVisible, ...enTete, ...sections, ...tenus, ...informations, ...aFaire.ignores(ignoresMontres), ...(cartes.length > 0 && !provisoire ? [corrections.pied(visible)] : []), ...(!provisoire && !analyse.perimee && analyse.constats.length > 0 ? [pied(analyse)] : []));
   }
 
   /** « Aucun constat visible, N ignorés. », au-dessus des ignorés qui restent atteignables. */

@@ -121,9 +121,11 @@ couleur, forme, espacement, taille, texte.
   la vue sur eux et les entoure dans l'aperçu ; quand le constat porte un calque
   peint par une surcharge, il vise ce calque et non l'instance. Il dit ensuite
   Sélectionnés, jusqu'à ce que la sélection de Figma change. Ouvrir une carte ne
-  sélectionne rien. Une question
-  du moteur a sa carte : le titre cite le premier candidat,
-  les autres ont leur bouton, et rien n'est choisi avant le clic ; la réponse
+  sélectionne rien. Une question à choix du moteur utilise la carte commune.
+  Son encart choisit le premier candidat. Lier envoie la réponse choisie.
+  Plus tard retire les choix et laisse Répondre maintenant. Le menu range
+  Ne plus proposer et Ignorer. Les questions à saisie libre gardent leur champ.
+  La réponse
   devient une carte de corrections de la section, et Annuler la réponse la
   retire. Un constat à faire dans Figma porte le type de son alerte : il garde
   son chevron en haut à droite et ses boutons dans une ligne d'actions en bas.

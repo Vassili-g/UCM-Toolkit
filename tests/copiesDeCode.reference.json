@@ -783,15 +783,6 @@
     "raison": "Les cartes des noms bloquÃ©s et des questions reportÃ©es gardent leurs textes, leur corps et leur Ã©tat dâ€™ouverture propres."
   },
   {
-    "empreinte": "f9b33c6fd42c",
-    "fichiers": [
-      "packages/plugin-architect/src/ui/nomenclature/aTrancher.ts",
-      "packages/plugin-architect/src/ui/questions/index.ts"
-    ],
-    "lignes": 6,
-    "raison": "Les renommages de Nomenclature et les effets des questions gardent leurs segments et leurs textes propres autour du mÃªme signe."
-  },
-  {
     "empreinte": "064f0878811d",
     "fichiers": [
       "packages/plugin-architect/src/ui/structure/lecture.ts",

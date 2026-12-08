@@ -252,13 +252,13 @@ export class Ecran {
   /** Les sections du panneau qui portent des points. */
   sections(): ElementDeTest[] { return this.racine.querySelectorAll('.section-element').filter((section) => section.querySelector('.bande-element[aria-expanded]') !== null); }
 
-  /** Les cartes de corrections : celles dont une ligne de diff porte une case. La carte de modèle d'un C81 a un diff sans case : c'est une carte À faire. */
-  cartesDeCorrections(racine: ElementDeTest = this.racine): ElementDeTest[] { return racine.querySelectorAll('.bloc').filter((carte) => this.casesDeLignes(carte).length > 0); }
+  /** Les cartes de corrections : celles dont une ligne de l'encart porte une case. La carte de modèle d'un C81 a un encart sans case : c'est une carte À faire. */
+  cartesDeCorrections(racine: ElementDeTest = this.racine): ElementDeTest[] { return racine.querySelectorAll('.carte-constat').filter((carte) => this.casesDeLignes(carte).length > 0); }
   cartesDeQuestions(): ElementDeTest[] { return this.racine.querySelectorAll('.question'); }
-  cartesAFaire(): ElementDeTest[] { return this.racine.querySelectorAll('.bloc').filter((carte) => this.casesDeLignes(carte).length === 0); }
+  cartesAFaire(): ElementDeTest[] { return this.racine.querySelectorAll('.carte-constat').filter((carte) => this.casesDeLignes(carte).length === 0); }
 
-  /** Les cases des lignes de diff d'un conteneur : une case par correction ou par ligne de taille. */
-  casesDeLignes(racine: ElementDeTest = this.racine): ElementDeTest[] { return racine.querySelectorAll('.diff input').filter((element) => element.type === 'checkbox'); }
+  /** Les cases des lignes d'encart d'un conteneur : une case par correction ou par ligne de taille, sans la case d'en-tête de l'encart. */
+  casesDeLignes(racine: ElementDeTest = this.racine): ElementDeTest[] { return racine.querySelectorAll('.carte-constat-ligne').filter((ligne) => !ligne.classes.has('carte-constat-titres')).flatMap((ligne) => ligne.querySelectorAll('input')).filter((element) => element.type === 'checkbox'); }
   casesCochees(racine: ElementDeTest = this.racine): ElementDeTest[] { return this.casesDeLignes(racine).filter((element) => element.checked); }
 
   pied(): ElementDeTest | null { return this.racine.querySelector('.corrections-pied'); }

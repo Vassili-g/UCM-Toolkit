@@ -121,15 +121,15 @@ test('la ligne qui lie une couleur en dur dit d’abord la valeur en dur, puis l
   assert.deepEqual(cartes[0].lignes[0].variant, [['State', 'Default'], ['Size', 'Default']]);
   assert.deepEqual(enSegments(cartes[0].meta.slice(0, 2)), [['Button', 'State=Default', 'Size=Default'], ', ']);
 
-  const corrections = monterLesCorrections({ appliquer() {}, selectionner() {}, ignorer() {}, ignorerLesConstats() {}, auChangement() {}, redessiner() {} });
+  const corrections = monterLesCorrections({ appliquer() {}, selectionner() {}, ignorer() {}, ignorerLesConstats() {}, auChangement() {} });
   const analyse = { identite: { sujet: 'Button', generation: 1 }, statut: 'complete', perimee: false, ecriture: null } as never;
   corrections.poser({ analyse, contexte, cartes });
   corrections.commencer();
   const [carte] = corrections.cartes(cartes).map(comme);
-  const avant = comme(carte.querySelector('.diff .chemin'));
-  assert.equal(comme(avant.childNodes[0]).textContent, 'couleur en dur');
-  assert.deepEqual(textes(avant.querySelectorAll('.mention-seg')), ['Button', 'State=Default', 'Size=Default']);
-  assert.equal(carte.querySelector('.ch-variante'), null);
+  const ligne = comme(carte.querySelectorAll('.carte-constat-ligne').find((candidate) => !candidate.classes.has('carte-constat-titres')));
+  assert.equal(comme(ligne.querySelector('.carte-constat-avant')).textContent, 'couleur en dur');
+  assert.deepEqual(textes(ligne.querySelectorAll('.carte-constat-qui .mention-seg')), ['Button', 'State=Default', 'Size=Default'], 'le variant est dans la colonne de gauche de l’encart');
+  assert.equal(carte.querySelectorAll('.carte-constat-ou .mention-sujet').length, 0, 'la ligne Où ne cite pas deux fois la même variante');
 });
 
 test('la ligne d’une correction de plusieurs variants ne montre pas de puces sous la valeur en dur', () => {
@@ -152,6 +152,5 @@ test('la ligne de lieu d’une question donne le nombre de variants et leurs puc
   const questions = monterLesQuestions({ repondre() {}, annuler() {}, ignorer() {}, nePlusProposer() {}, selectionner() {}, redessiner() {} });
   questions.poser({ identite: { sujet: 'Button', generation: 1 }, statut: 'complete', perimee: false, repondues: {}, variants: JEU } as never);
   const [element] = questions.cartes([{ carte, cartes: [carte] }]).map(comme);
-  assert.equal(comme(element.querySelector('.meta')).textContent, 'ButtonState=Default2 variantes, layer label sans variable. ');
-  assert.deepEqual(textes(element.querySelectorAll('.meta .mention-sujet .mention-seg')), ['Button', 'State=Default', '2 variantes']);
+  assert.deepEqual(textes(element.querySelectorAll('.carte-constat-ou .mention-sujet .mention-seg')), ['Button', 'State=Default', '2 variantes']);
 });

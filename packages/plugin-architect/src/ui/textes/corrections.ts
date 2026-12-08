@@ -50,27 +50,23 @@ const dontDans = (cachees: { readonly dans: number; readonly element: string } |
 export const TEXTES_CORRECTIONS = {
   correctionsDuComposant: {
     lierLeTexte: 'Lier le texte aux tokens sans fond',
-    lierLaTaille: (famille: string, layers: readonly string[], composant: string): string => `Lier le ${famille} ${layers.length === 0 ? de(composant) : layers.length === 1 ? de(layers[0]) : layers.length === 2 ? `de ${liste(layers)}` : `de ${layers.length} layers`}`,
-    enDurEnPixels: (valeur: number): string => `${valeur} px en dur`,
     enPixels: (valeur: number): string => `${valeur} px`,
-    existe: 'existe',
     fois: (fois: number): string => `×${fois}`,
     lierLesLayers: (composant: string): string => `Lier les layers de ${composant} à leurs tokens`,
     utiliseLesTokensDe: (valeur: string, autre: string, etat: boolean): string => (etat ? `L’état ${valeur} utilise les tokens de l’état ${autre}` : `La variante ${valeur} utilise les tokens de la variante ${autre}`),
-    layerNomme: (nom: string): string => `Layer ${nom}`,
     variablesEnAttente: (nombre: number): string => (nombre === 1 ? '1 variable pas encore publiée.' : `${nombre} variables pas encore publiées.`),
     lier: (cible: string): string => `Lier \`${cible}\` à `,
     lierLeComposant: (composant: string): string => `Lier ${composant} à `,
     lierLeLayer: (layer: string | undefined): string => `Lier ${layer === undefined ? 'le layer' : layer} à `,
     // Le layer cité par sa mention : « Lier » + mention + « à », ou « Lier le radius de » + mention.
-    lierLeLayerCite: { debut: 'Lier ', fin: ' à ', tailleDe: (famille: string): string => `Lier le ${famille} de ` },
+    lierLeLayerCite: { debut: 'Lier ', fin: ' à ' },
     // C93 : un radius ou un stroke weight lié sur un layer qui ne les dessine pas. Appliquer retire la liaison, et un radius revient à 0.
     retirerLesLiaisonsSansEffet: (nombre: number): string => (nombre === 1 ? 'Retirer 1 liaison qui ne dessine rien' : `Retirer ${nombre} liaisons qui ne dessinent rien`),
     creerLesRegles: (composant: string): string => `Créer l’instance de règles ${de(composant)}`,
     renommer: 'Renommer la valeur ',
-    // Un layer dont le nom change : « Renommer « Frame 12 » en « badge » », et le nombre de variants quand plusieurs layers portent ce nom.
-    // Suivi de la mention du layer, de `en`, puis de la mention du nouveau nom.
-    renommerLeLayer: 'Renommer ',
+    // Un layer dont le nom change : la phrase dit « Renommer le layer », l'encart porte l'ancien et le nouveau nom.
+    renommerLeLayerSeul: 'Renommer le layer',
+    lierLaTailleSeule: (famille: string): string => `Lier le ${famille}`,
     variantsDuLayer: (variants: number): string => `${variants} variantes`,
     sansNom: '(sans nom)',
     en: ' en ',
@@ -109,6 +105,14 @@ export const TEXTES_CORRECTIONS = {
     toutDecocher: 'Tout décocher',
     appliquer: 'Appliquer',
     appliquerTout: 'Appliquer tout',
+    // Le bouton d'une carte de liaisons dit combien de liaisons il écrit ; une carte à une ligne garde « Appliquer ».
+    appliquerLiaisons: (nombre: number): string => `Appliquer ${nombre} liaison${pluriel(nombre)}`,
+    appliquerDeNouveau: 'Appliquer de nouveau',
+    // Les colonnes de l'encart d'une carte appliquée, et celles qui nomment la ligne : la variante ou le layer.
+    avantAppliquee: 'Avant',
+    maintenant: 'Maintenant',
+    colonneVariante: 'Variante',
+    colonneLayer: 'Layer',
     appliquerLaCarte: (carte: string): string => `Appliquer : ${carte}`,
     ecritureEnCours: (liaisons: number): string => `Écriture de ${liaisons} liaison${pluriel(liaisons)} en cours.`,
     ecritureSansLiaison: 'Écriture en cours.',

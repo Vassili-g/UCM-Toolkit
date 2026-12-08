@@ -1,6 +1,6 @@
 /**
- * Les questions du panneau des constats : une carte par question du moteur, au modèle d'« À trancher » de Nomenclature. Le titre cite le
- * premier candidat, chaque autre candidat a son bouton, et rien n'est choisi avant le clic. Une réponse remplace la carte par sa ligne
+ * Les questions à choix du panneau passent par la carte commune du socle. Le premier candidat est choisi d'avance dans l'encart.
+ * Lier envoie la réponse choisie. Une réponse remplace la carte par sa ligne
  * verte (la correction qu'elle tire est une carte de corrections, dans la même section), avec un geste : annuler la réponse. Trois gestes
  * écartent une carte à trancher, chacun pour sa durée : Ignorer écarte le constat dans le fichier (il rejoint les Ignorés), « Ne plus
  * proposer » retire la question dans le fichier (le constat reste, À faire dans Figma), « Plus tard » range la carte en fin de liste
@@ -11,9 +11,9 @@
  * Le panneau choisit les groupes à montrer ; ce module les dessine.
  */
 import { createButton } from 'ucm-plugin-socle/src/ui/Button';
+import { creerCarteDeConstat } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
 import { creerAlerte } from 'ucm-plugin-socle/src/ui/Alerte';
 import { creerResultat } from 'ucm-plugin-socle/src/ui/Changement';
-import { creerCheminEnPhrase } from 'ucm-plugin-socle/src/ui/Chemin';
 
 import type { Constat } from '../../messages/commun';
 import { analyseApplicable, type AnalyseRecue } from '../composant/analyse';
@@ -22,8 +22,9 @@ import { poserLeLieuEnrichi, poserLeTexteEnrichi } from '../ignores/texte';
 import { creerBoutonSelectionner } from '../structure/carte';
 import { mentionDesVariants, poserUneMention } from '../mentions';
 import { TEXTES } from '../textes';
-import { reponsesDuGroupe, type CarteDeQuestion, type GroupeDeQuestions, type MorceauDEffet, type MorceauDeTitre, type ReponseProposee } from './modele';
-import { glypheDe } from 'ucm-plugin-socle/src/ui/Signe';
+import { reponsesDuGroupe, type CarteDeQuestion, type GroupeDeQuestions, type MorceauDeTitre } from './modele';
+import { carteDeQuestionCommune, layersDuGroupe } from './carte';
+export { carteDeQuestionCommune } from './carte';
 
 const T = TEXTES.questionsDuComposant;
 
@@ -51,39 +52,10 @@ export interface Questions {
   cartes(groupes: readonly GroupeDeQuestions[]): HTMLElement[];
 }
 
-function motCite(texte: string, classe: 'mot-retire' | 'mot-retenu'): HTMLElement {
-  const code = document.createElement('code');
-  if (classe === 'mot-retire') code.className = 'mot-cite mot-retire';
-  else code.className = 'mot-cite mot-retenu';
-  code.textContent = texte;
-  return code;
-}
-
 function poserLeTitre(parent: HTMLElement, titre: readonly MorceauDeTitre[], listes: HTMLElement[]): void {
   for (const morceau of titre) {
     if (typeof morceau === 'string') parent.append(morceau);
     else if ('mention' in morceau) poserUneMention(parent, morceau.mention, listes);
-    else if ('chemin' in morceau) parent.append(creerCheminEnPhrase(morceau.chemin, { vus: morceau.vus }));
-    else if ('retire' in morceau) parent.append(motCite(morceau.retire, 'mot-retire'));
-    else parent.append(motCite(morceau.retenu, 'mot-retenu'));
-  }
-}
-
-function poserLEffet(ligne: HTMLElement, morceaux: readonly MorceauDEffet[], listes: HTMLElement[]): void {
-  for (const morceau of morceaux) {
-    if (typeof morceau === 'string') ligne.append(morceau);
-    else if ('mention' in morceau) poserUneMention(ligne, morceau.mention, listes);
-    else {
-      const segment = document.createElement('span');
-      if ('ancien' in morceau) {
-        segment.className = 'seg-ancien';
-        segment.textContent = morceau.ancien;
-      } else {
-        segment.className = 'seg-nouveau';
-        segment.textContent = morceau.nouveau;
-      }
-      ligne.append(segment);
-    }
   }
 }
 
@@ -104,24 +76,12 @@ export function monterLesQuestions(options: OptionsDesQuestions): Questions {
   const plusTard = new Set<string>();
   /** Le nom écrit dans le champ de chaque cible, retenu tant que l'analyse est la même : un refus ou un redessin ne le vide pas. */
   const saisies = new Map<string, string>();
+  const choix = new Map<string, string>();
 
   /** Une réponse au groupe : une demande `repondre` par question qu'il réunit. */
   const repondreAuGroupe = (groupe: GroupeDeQuestions, reponse: string): void => {
     for (const demande of reponsesDuGroupe(groupe, reponse)) options.repondre(demande.question, demande.reponse);
   };
-
-  /** Le bouton d'un token proche, avec le nom du token à côté ; tous les candidats pèsent autant. */
-  function boutonDeProche(proposition: ReponseProposee, carte: CarteDeQuestion, groupe: GroupeDeQuestions, inactif: boolean): HTMLElement {
-    const bouton = createButton({ label: proposition.libelle, variant: 'secondary', compact: true, disabled: inactif, onClick: () => repondreAuGroupe(groupe, proposition.reponse) });
-    bouton.setAttribute('aria-label', T.repondre(proposition.libelle, carte.titreEnTexte));
-    const ensemble = document.createElement('span');
-    ensemble.className = 'question-candidat';
-    const nom = document.createElement('span');
-    nom.className = 'question-candidat-token';
-    nom.append(creerCheminEnPhrase(proposition.token ?? ''));
-    ensemble.append(bouton, nom);
-    return ensemble;
-  }
 
   /** Le champ d'une cible de question à champ libre et son bouton : rien n'est écrit d'avance, le bouton attend un nom. */
   function champDeNom(carte: CarteDeQuestion, inactif: boolean): HTMLElement[] {
@@ -150,6 +110,36 @@ export function monterLesQuestions(options: OptionsDesQuestions): Questions {
   }
 
   function creerLaCarte(groupe: GroupeDeQuestions, inactif: boolean): HTMLElement {
+    if (groupe.carte.saisie !== undefined) return creerLaCarteDeSaisie(groupe, inactif);
+    const contexte = groupe.carte.contexte ?? { composant: groupe.carte.composant ?? '', variants: analyse?.variants ?? [], layers: new Map<string, string>() };
+    const donnees = carteDeQuestionCommune(groupe, contexte, { selectionnes: options.selectionnes?.() ?? [], inactif, plusTard: plusTard.has(groupe.carte.id) });
+    const retenu = choix.get(groupe.carte.id);
+    if (donnees.encart?.forme === 'choix' && retenu !== undefined) donnees.encart.propose = retenu;
+    const element = creerCarteDeConstat(donnees, {
+      reponseChoisie(id) {
+        if (!inactif) choix.set(groupe.carte.id, id);
+      },
+      action(id) {
+        if (inactif) return;
+        if (id === 'lier') repondreAuGroupe(groupe, choix.get(groupe.carte.id) ?? groupe.carte.principal.reponse);
+        else if (id === 'selectionner') options.selectionner(layersDuGroupe(groupe));
+        else if (id === 'ignorer') options.ignorer(groupe.cartes.map((membre) => membre.constat));
+        else if (id === 'ne-plus-proposer') options.nePlusProposer(groupe.cartes.map((membre) => membre.constat));
+        else if (id === 'plus-tard' || id === 'repondre-maintenant') {
+          for (const membre of groupe.cartes) {
+            if (id === 'plus-tard') plusTard.add(membre.id);
+            else plusTard.delete(membre.id);
+          }
+          options.redessiner();
+        }
+      },
+    }, TEXTES.carteDeConstat);
+    element.dataset.question = groupe.carte.id;
+    element.querySelectorAll('input').forEach((radio) => { radio.disabled = inactif; });
+    return element;
+  }
+
+  function creerLaCarteDeSaisie(groupe: GroupeDeQuestions, inactif: boolean): HTMLElement {
     const { carte } = groupe;
     const listes: HTMLElement[] = [];
     const element = document.createElement('div');
@@ -172,31 +162,9 @@ export function monterLesQuestions(options: OptionsDesQuestions): Questions {
     if (carte.lieu.length > 0 && carte.meta !== '') meta.append(', ');
     poserLeTexteEnrichi(meta, carte.morceauxDeMeta ?? carte.meta, { composant: carte.composant, variants: analyse?.variants, listes });
     if (carte.indice !== null) meta.append(` ${carte.indice}`);
-    const effet = document.createElement('div');
-    effet.className = 'renommage';
-    const ancien = document.createElement('span');
-    ancien.className = 'ancien';
-    poserLEffet(ancien, carte.ancien, listes);
-    const fleche = document.createElement('span');
-    fleche.className = 'fleche';
-    fleche.setAttribute('aria-hidden', 'true');
-    fleche.textContent = glypheDe('avant-apres');
-    const nouveau = document.createElement('span');
-    nouveau.className = 'nouveau';
-    poserLEffet(nouveau, carte.nouveau, listes);
-    effet.append(document.createElement('span'), ancien, fleche, nouveau);
-
     const gauche = document.createElement('span');
     gauche.className = 'question-actions';
-    if (carte.saisie !== undefined) {
-      gauche.append(...champDeNom(carte, inactif));
-    } else if (carte.proche) {
-      gauche.append(...[carte.principal, ...carte.autres].map((proposition) => boutonDeProche(proposition, carte, groupe, inactif)));
-    } else {
-      const principal = createButton({ label: carte.principal.libelle, variant: 'secondary', compact: true, disabled: inactif, onClick: () => repondreAuGroupe(groupe, carte.principal.reponse) });
-      principal.setAttribute('aria-label', T.repondre(carte.principal.libelle, carte.titreEnTexte));
-      gauche.append(principal, ...carte.autres.map((autre) => boutonTexte(autre.libelle, T.repondre(autre.libelle, carte.titreEnTexte), () => repondreAuGroupe(groupe, autre.reponse), inactif)));
-    }
+    gauche.append(...champDeNom(carte, inactif));
     const droite = document.createElement('span');
     droite.className = 'question-actions';
     const bouton = creerBoutonSelectionner({
@@ -229,7 +197,6 @@ export function monterLesQuestions(options: OptionsDesQuestions): Questions {
       else { nombreDeVariants.append(T.repondrePour); poserUneMention(nombreDeVariants, mention, listes); }
       element.append(nombreDeVariants);
     }
-    if (carte.ancien.length > 0 || carte.nouveau.length > 0) element.append(effet);
     const refus = analyse?.refus?.[carte.id];
     if (carte.saisie !== undefined && refus !== undefined) element.append(creerAlerte('corriger', { texte: T.refusDeNom[refus] }));
     element.append(...listes, pied);
@@ -254,6 +221,7 @@ export function monterLesQuestions(options: OptionsDesQuestions): Questions {
         identite = nouvelle;
         plusTard.clear();
         saisies.clear();
+        choix.clear();
       }
       analyse = suivante;
     },

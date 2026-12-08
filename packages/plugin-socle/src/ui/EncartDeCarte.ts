@@ -125,23 +125,25 @@ function creerEncartDeValeurs(encart: EncartDeValeurs, gestes: GestesDeCarte, te
   };
   const texte = (valeur: string): Node[] => [document.createTextNode(valeur)];
 
-  if (avecCases && encart.lignes.length > 1) {
+  if (avecCases && encart.lignes.filter((donnee) => donnee.sansCase !== true).length > 1) {
     entete = creerCaseACocher(textes.toutCocher, (cochee) => {
       entete!.indeterminate = false;
       for (const c of cases) c.checked = cochee;
       gestes.toutesCochees?.(cochee);
     });
+    entete.disabled = encart.casesInactives === true;
   }
   racine.append(ligne(true, entete, encart.titreQui === undefined ? [] : texte(encart.titreQui), texte(encart.titreAvant), '', texte(encart.titreApres)));
 
   for (const donnee of encart.lignes) {
     let caseDeLigne: HTMLInputElement | null = null;
-    if (avecCases) {
+    if (avecCases && donnee.sansCase !== true) {
       caseDeLigne = creerCaseACocher(texteDesMorceaux(donnee.qui ?? donnee.avant), (cochee) => {
         synchroniserEnTete();
         gestes.ligneCochee?.(donnee.id, cochee);
       });
       caseDeLigne.checked = donnee.cochee !== false;
+      caseDeLigne.disabled = encart.casesInactives === true;
       cases.push(caseDeLigne);
     }
     racine.append(ligne(false, caseDeLigne, rendreLesMorceaux(donnee.qui ?? []), rendreLesMorceaux(donnee.avant), glypheDe('avant-apres'), rendreLesMorceaux(donnee.apres)));

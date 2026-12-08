@@ -97,7 +97,7 @@ test('Type=Default dans un texte d’Etiquette garde le nom de propriété en me
   const carte = carteDeQuestion(c, { ...contexte, composant: 'Etiquette', variants: variantsDEtiquette })!;
   const questions = monterLesQuestions({ repondre() {}, annuler() {}, selectionner() {}, ignorer() {}, nePlusProposer() {}, redessiner() {} });
   questions.poser({ ...analyse([c]), variants: variantsDEtiquette });
-  const meta = comme(questions.cartes([{ carte, cartes: [carte] }])[0]).querySelectorAll('.meta .mention-sujet').at(-1)!;
+  const meta = comme(questions.cartes([{ carte, cartes: [carte] }])[0]).querySelectorAll('.carte-constat-consequence .mention-sujet').at(-1)!;
   assert.match(meta.textContent, /EtiquetteType=Default/);
 });
 
@@ -155,10 +155,10 @@ test('le diff de renommage cite les deux noms de layer en mentions', () => {
   recevoirUneAnalyse(etat, { type: 'analyse', analyse: { sujet: 'Pastille', generation: 1 }, statut: 'complete', constats: [c], lecture: null, variants, sansTokens: false });
   const contexteDeCorrections = { ...contexte, library: null, constats: [c] };
   const cartes = cartesDeCorrections([c], contexteDeCorrections);
-  const corrections = monterLesCorrections({ appliquer() {}, selectionner() {}, ignorer() {}, ignorerLesConstats() {}, auChangement() {}, redessiner() {} });
+  const corrections = monterLesCorrections({ appliquer() {}, selectionner() {}, ignorer() {}, ignorerLesConstats() {}, auChangement() {} });
   corrections.poser({ analyse: etat.analyse!, contexte: contexteDeCorrections, cartes });
   corrections.commencer();
-  assert.equal(comme(corrections.cartes(cartes)[0]).querySelectorAll('.diff .mention-layer').length, 2);
+  assert.equal(comme(corrections.cartes(cartes)[0]).querySelectorAll('.carte-constat-encart .mention-layer').length, 2);
 });
 
 test('la carte sans tokens cite les variantes connues dans sa préparation', () => {

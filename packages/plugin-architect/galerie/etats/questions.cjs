@@ -92,32 +92,47 @@ const cibleRepondue = { message: { type: 'question-repondue', analyse: IDENTITE,
 const ouvrirLePanneau = [preferences(), etroite, choisir(alertCorrections), composant(alertCorrections), apercu(alertCorrections), { message: analyseDeQuestions }, { message: ignoresDeQuestions }, { clic: '.bouton-panneau' }];
 const puceCouleurs = { clic: '.puce-element[data-element="couleurs"]' };
 const repondue = { message: { type: 'question-repondue', analyse: IDENTITE, question: 'q:C15:title', correction: correctionDeTitre } };
+const proche = {
+  ...questionDeTitre, id: 'C29:proche', code: 'C29', famille: 'tailles',
+  faits: { calque: 'container', champ: 'cornerRadius', valeur: 13, proche: 1 }, layers: ['alert:l:container'],
+  question: { id: 'q:C29:proche', candidats: [{ cle: 'radius14', nom: 'alert/size/radius', valeur: 14 }] },
+};
 
 const ETATS = [
   {
     id: 'c-questions', titre: 'Questions du composant', quand: 'Alert est analysé ; le designer choisit la puce Couleurs.',
-    regarder: 'Une carte par question : le layer title en olive, le chemin proposé en gris, le segment nouveau en vert ; un seul bouton bordé pour répondre, les autres candidats en liens ; à droite, Sélectionner avec le signe de la sélection de Figma (la question du layer title vise un layer), puis Ignorer, « Ne plus proposer » et Plus tard ; rien n’est choisi avant le clic.',
+    regarder: 'La carte commune montre les candidats dans un encart de choix. Le premier candidat est choisi. Lier répond avec le choix retenu. Sélectionner et Plus tard restent visibles. Ne plus proposer et Ignorer sont dans le menu.',
     existe: true, atteinte: [...ouvrirLePanneau, puceCouleurs],
   },
   {
     id: 'q-gestes', titre: 'Les trois gestes d’une question', quand: 'Alert est analysé ; le designer choisit la puce Couleurs.',
-    regarder: 'Sous chaque question, à droite et dans cet ordre : Ignorer (pour le fichier), « Ne plus proposer » (pour la proposition), Plus tard (pour la session). Les trois sont des liens ; seul le bouton bordé répond.',
+    regarder: 'Plus tard reporte la question pour la session. Le menu range Ne plus proposer (pour la proposition), puis Ignorer (pour le fichier). Lier répond avec le choix retenu.',
     existe: true, atteinte: [...ouvrirLePanneau, puceCouleurs],
   },
   {
     id: 'q-ignoree', titre: 'Question ignorée', quand: 'Le designer clique Ignorer sur la question du layer title ; le sandbox rend la liste des constats ignorés.',
     regarder: 'La carte quitte les questions ; le constat rejoint Ignorés, en carte muette avec Ne plus ignorer et le titre de la question ; la question du nom de valeur reste à trancher.',
-    existe: true, atteinte: [...ouvrirLePanneau, puceCouleurs, { clic: '.question [data-action="ignorer"]' }, { message: { type: 'ignores', analyse: IDENTITE, constats: [ignore.id, questionDeTitre.id] } }],
+    existe: true, atteinte: [...ouvrirLePanneau, puceCouleurs, { clic: '[data-question] .carte-constat-plus' }, { clic: '[data-question] [role="menuitem"]:last-child' }, { message: { type: 'ignores', analyse: IDENTITE, constats: [ignore.id, questionDeTitre.id] } }],
   },
   {
     id: 'c-tranchee', titre: 'Question répondue', quand: 'Le designer lie title au token proposé ; le sandbox rend la correction exacte.',
     regarder: 'La carte devient une ligne verte « title sera lié à colors/info/standard/title. » avec Ouvrir Corrections et Annuler la réponse ; la question suivante reste à trancher ; Corrections gagne une carte.',
-    existe: true, atteinte: [...ouvrirLePanneau, puceCouleurs, { clic: '.question .btn-secondary' }, repondue],
+    existe: true, atteinte: [...ouvrirLePanneau, puceCouleurs, { clic: '[data-question] .btn-secondary' }, repondue],
   },
   {
     id: 'q-annulee', titre: 'Réponse annulée', quand: 'Le designer annule sa réponse ; le sandbox retire la correction.',
-    regarder: 'La carte de la question revient avec ses boutons ; Corrections perd la carte que la réponse avait tirée.',
-    existe: true, atteinte: [...ouvrirLePanneau, puceCouleurs, { clic: '.question .btn-secondary' }, repondue, { clic: '.constat-actions .btn-texte:last-child' }, { message: { type: 'question-repondue', analyse: IDENTITE, question: 'q:C15:title', correction: null } }],
+    regarder: 'La carte de la question revient avec son encart de choix ; Corrections perd la carte que la réponse avait tirée.',
+    existe: true, atteinte: [...ouvrirLePanneau, puceCouleurs, { clic: '[data-question] .btn-secondary' }, repondue, { clic: '.constat-actions .btn-texte:last-child' }, { message: { type: 'question-repondue', analyse: IDENTITE, question: 'q:C15:title', correction: null } }],
+  },
+  {
+    id: 'q-plus-tard', titre: 'Question reportée', quand: 'Le designer reporte une question de liaison.',
+    regarder: 'La carte atténuée passe en fin de liste. Sa tête dit Plus tard. Elle ne montre aucun choix. Répondre maintenant la ramène à sa place.',
+    existe: true, atteinte: [...ouvrirLePanneau, puceCouleurs, { clic: '[data-question] .carte-constat-actions > .btn-texte:nth-child(3)' }],
+  },
+  {
+    id: 'q-token-proche', titre: 'Token de taille proche', quand: 'Le rayon de 13 px a un seul candidat de 14 px.',
+    regarder: 'Le candidat est choisi. Sa méta dit 14 px, +1 px. La conséquence dit que Lier change le rendu de ce layer.',
+    existe: true, atteinte: [...ouvrirLePanneau.slice(0, 5), { message: { ...analyseDeQuestions, constats: [proche] } }, { clic: '.bouton-panneau' }, { clic: '.puce-element[data-element="tailles"]' }],
   },
   {
     id: 'c-nommage-des-calques', titre: 'Nommage des calques', quand: 'Un composant inventé garde deux frames aux noms par défaut, un texte qui suit son contenu et une icône nommée autrement d’un variant à l’autre ; le designer choisit la puce Tokens.',

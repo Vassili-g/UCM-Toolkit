@@ -142,20 +142,15 @@ function dessinerLesQuestions(repondues: AnalyseRecue['repondues']): ElementDeTe
   return questions.cartes(regrouperLesCartes(cartes, {})).map(comme);
 }
 
-test('la ligne grise d’une question pose le token lié et les candidats avec le chemin du titre', () => {
+test('la carte commune cite le token lié et chaque candidat par une mention de token', () => {
   const [carte] = dessinerLesQuestions({});
-  const titre = comme(carte.querySelector('.question-titre'));
-  const meta = comme(carte.querySelector('.meta'));
-  assert.deepEqual(texteDe(chemins(titre)), ['Colors/Info/Standard/Title']);
-  assert.deepEqual(texteDe(chemins(meta)), ['Colors/Info/Hover/Title', 'Colors/Info/Standard/Foreground', 'Colors/Info/Standard/Border']);
-  assert.equal(meta.textContent.includes('`'), false);
-  assert.equal(chemins(titre)[0].className, chemins(meta)[0].className);
+  assert.deepEqual(texteDe(carte.querySelectorAll('.mention-token')), ['Alert/Colors/Info/Hover/Title', 'Alert/Colors/Info/Standard/Title', 'Alert/Colors/Info/Standard/Foreground', 'Alert/Colors/Info/Standard/Border']);
+  assert.equal(carte.textContent.includes('`'), false);
 });
 
 test('le token d’un candidat proche se lit avec le même élément que le titre', () => {
   const [, carte] = dessinerLesQuestions({});
-  assert.deepEqual(texteDe(carte.querySelectorAll('.question-candidat-token')), ['Size/Radius-12', 'Size/Radius-14']);
-  assert.deepEqual(texteDe(chemins(carte)), ['Size/Radius-12', 'Size/Radius-14']);
+  assert.deepEqual(texteDe(carte.querySelectorAll('.carte-constat-reponse .mention-token')), ['Alert/Size/Radius-12', 'Alert/Size/Radius-14']);
 });
 
 test('la réponse d’une question écrit le token choisi avec le même élément', () => {

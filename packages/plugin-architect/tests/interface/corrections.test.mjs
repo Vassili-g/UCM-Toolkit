@@ -27,7 +27,10 @@ async function ouvrirLePanneau(analyse = analyseCorrections, lecture = alertCorr
   return page;
 }
 /** Les cartes de corrections : celles qui ont une case, hors des constats à faire dans Figma. */
-const CARTES = '.liste .bloc:has(> .bloc-tete > input.case)';
+const CARTES = '.liste .carte-constat:has(.carte-constat-valeurs .carte-constat-case input)';
+/** La case de chaque ligne de l'encart, et la case d'en-tête, qui n'existe qu'à partir de deux lignes. */
+const LIGNES = '.carte-constat-ligne:not(.carte-constat-titres) .carte-constat-case input';
+const ENTETE = '.carte-constat-titres .carte-constat-case input';
 const cartes = (page) => page.locator(CARTES);
 /** Ouvre le panneau, puis coche tout par « Tout cocher » du pied : les corrections arrivent décochées. */
 async function ouvrirCoche(analyse, lecture) {
@@ -35,7 +38,7 @@ async function ouvrirCoche(analyse, lecture) {
   await page.locator('.corrections-pied .cocher-global').click();
   return page;
 }
-const appliquerLaCarte = (page, element) => page.locator(`.section-element[data-element="${element}"] .appliquer-carte`).first();
+const appliquerLaCarte = (page, element) => page.locator(`.section-element[data-element="${element}"] .carte-constat-actions button:first-child`).first();
 
 /** Les demandes de l'interface au sandbox : l'envoi se relève un instant après le geste. */
 const demandes = async (page, type) => {
@@ -53,13 +56,14 @@ test('quatre cartes arrivent décochées, rangées par élément, et « Tout coc
     assert.deepEqual(await page.locator('.section-element .titre').allTextContents(), ['Couleurs', 'Tailles et forme', 'Tokens du composant', 'Règles d’utilisation', 'Texte', 'Variants et layers', 'Accessibilité']);
     assert.equal(await page.locator('.onglets').count(), 0);
     assert.equal(await cartes(page).count(), 4);
-    assert.equal(await page.locator('input.case:checked').count(), 0);
+    assert.equal(await page.locator('.carte-constat-case input:checked').count(), 0);
     assert.equal(await pied(page), 'Aucune correction cochée');
     assert.equal(await appliquer(page).isDisabled(), true);
-    assert.equal(await page.locator('.section-element:has(input.case) > .section-actions').count(), 3);
+    assert.equal(await page.locator('.section-element:has(.carte-constat-case input) > .section-actions').count(), 3);
     assert.deepEqual(await page.locator('.section-actions').first().locator('.btn-texte').allTextContents(), ['Tout cocher', 'Tout décocher']);
     await page.locator('.corrections-pied .cocher-global').click();
-    assert.equal(await page.locator(`${CARTES} > .bloc-tete > input.case:checked`).count(), 4);
+    assert.equal(await page.locator(`${CARTES} ${LIGNES}:not(:checked)`).count(), 0);
+    assert.ok(await page.locator(`${CARTES} ${LIGNES}:checked`).count() >= 4);
     assert.equal(await pied(page), '4 corrections cochées, 8 layers, 1 instance');
     assert.equal(await appliquer(page).isEnabled(), true);
     assert.equal(await appliquer(page).innerText(), 'Appliquer tout');
@@ -88,9 +92,9 @@ test('Appliquer n’envoie que les corrections cochées, sous l’identité de l
   const page = await ouvrirCoche();
   try {
     // La première carte est ouverte : sa première ligne, celle de l'icône, se décoche.
-    await cartes(page).first().locator('.diff input.case').first().uncheck();
+    await cartes(page).first().locator(LIGNES).first().uncheck();
     assert.equal(await pied(page), '4 corrections cochées, 7 layers, 1 instance');
-    assert.equal(await cartes(page).first().locator('.bloc-tete input.case').evaluate((caseACocher) => caseACocher.indeterminate), true);
+    assert.equal(await cartes(page).first().locator(ENTETE).evaluate((caseACocher) => caseACocher.indeterminate), true);
     await appliquer(page).click();
     const envoyees = await demandes(page, 'appliquer-corrections');
     assert.equal(envoyees.length, 1);
@@ -102,7 +106,7 @@ test('Appliquer n’envoie que les corrections cochées, sous l’identité de l
 test('décocher une carte entière retire ses lignes du lot et rend le pied à « aucune »', async () => {
   const page = await ouvrirCoche();
   try {
-    for (const carte of await page.locator(`${CARTES} > .bloc-tete > input.case`).all()) await carte.uncheck();
+    for (const ligne of await page.locator(`${CARTES} ${LIGNES}`).all()) await ligne.uncheck();
     assert.equal(await pied(page), 'Aucune correction cochée');
     assert.equal(await appliquer(page).isDisabled(), true);
     assert.deepEqual(await demandes(page, 'appliquer-corrections'), []);
@@ -115,22 +119,19 @@ test('la vue Composant montre en vert les liaisons cochées et les reprend quand
     const icone = page.locator("[data-focus^='ligne:components/alert/colors/info/standard/icon']");
     assert.match(await icone.innerText(), /colors\/success\/standard\/icon/);
     assert.equal(await icone.locator('.ch-ajout').count() > 0, true);
-    await cartes(page).first().locator('.diff input.case').first().uncheck();
+    await cartes(page).first().locator(LIGNES).first().uncheck();
     assert.match(await icone.innerText(), /colors\/info\/standard\/icon/);
   } finally { await terminer(page); }
 });
 
-test('ouvrir une carte ne sélectionne rien ; Sélectionner, dans son corps, sélectionne ses layers et les entoure d’un trait de 1 px dans l’aperçu, jusqu’à la sélection suivante', async () => {
+test('afficher une carte ne sélectionne rien ; Sélectionner, dans sa rangée d’actions, sélectionne ses layers et les entoure d’un trait de 1 px dans l’aperçu, jusqu’à la sélection suivante', async () => {
   const page = await ouvrirCoche();
   try {
     assert.equal(await page.locator('.vc-cadre-selection').count(), 0);
-    const premiere = cartes(page).first().locator('.bloc-bouton');
-    await premiere.click();
-    await premiere.click();
     assert.deepEqual(await demandes(page, 'selectionner'), []);
     assert.equal(await page.locator('.vc-cadre-selection').count(), 0);
     assert.equal(await page.locator('.constat-selection').count(), 0);
-    const bouton = cartes(page).first().locator('.bloc-corps .bouton-selectionner');
+    const bouton = cartes(page).first().locator('.carte-constat-actions button').filter({ hasText: /^Sélectionn/ });
     assert.equal(await bouton.innerText(), 'Sélectionner');
     await bouton.click();
     const envoyees = await demandes(page, 'selectionner');
@@ -154,10 +155,8 @@ test('ouvrir une carte ne sélectionne rien ; Sélectionner, dans son corps, sé
 test('« Ne plus proposer » range la proposition de chaque constat de la carte', async () => {
   const page = await ouvrirCoche();
   try {
-    const premiere = cartes(page).first().locator('.bloc-bouton');
-    await premiere.click();
-    await premiere.click();
-    await page.getByRole('button', { name: 'Ne plus proposer pour ces 2 layers' }).click();
+    await cartes(page).first().locator('.carte-constat-plus').click();
+    await page.getByRole('menuitem', { name: 'Ne plus proposer pour ces 2 layers' }).click();
     const envoyees = await demandes(page, 'ignorer');
     assert.deepEqual(envoyees.map(({ constat, portee }) => [constat, portee]), [['C16:8', 'proposition'], ['C16:9', 'proposition']]);
     assert.ok(envoyees.every((demande) => demande.analyse.sujet === IDENTITE.sujet && demande.analyse.generation === IDENTITE.generation));
@@ -224,10 +223,10 @@ test('les corrections sautées s’annoncent avec leur motif, dans la ligne de r
 test('une carte de modèle copie les liaisons du variant affiché ; Appliquer envoie ses lignes', async () => {
   const page = await ouvrirCoche(analyseModele, alertModele);
   try {
-    assert.match(await cartes(page).first().locator('.bloc-pile').innerText(), /Copier les liaisons de\s+Severity=info, Variant=standard/);
+    assert.match(await cartes(page).first().locator('.carte-constat-quoi').innerText(), /Copier les liaisons de\s+Severity=info, Variant=standard/);
     assert.match(await cartes(page).first().locator('.meta').innerText(), /3 variants, 3 liaisons exactes, 3 cas dans Questions/);
     assert.equal(await pied(page), '3 liaisons cochées');
-    assert.deepEqual(await cartes(page).first().locator('.diff .chemin-apres').allInnerTexts(), ['colors/error/outlined/icon', 'colors/warning/standard/background', 'colors/success/filled/icon'].map((nom) => `→ ${nom}`).map((nom) => nom.replace('→ ', '')));
+    assert.deepEqual(await cartes(page).first().locator('.carte-constat-apres').allInnerTexts(), ['colors/error/outlined/icon', 'colors/warning/standard/background', 'colors/success/filled/icon'].map((nom) => `→ ${nom}`).map((nom) => nom.replace('→ ', '')));
     await appliquer(page).click();
     assert.equal((await demandes(page, 'appliquer-corrections'))[0].ids.length, 3);
   } finally { await terminer(page); }
