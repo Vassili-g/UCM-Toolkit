@@ -1881,21 +1881,21 @@
     "raison": "Les liaisons de stroke et les correspondances color/width restent les données de deux fixtures distinctes, pour getSlotTokens et extractVariantTokens, après partage du résolveur."
   },
   {
-    "empreinte": "16b19babd717",
-    "fichiers": [
-      "packages/plugin-palettes/src/i18n/en.ts",
-      "packages/plugin-palettes/src/i18n/fr.ts"
-    ],
-    "lignes": 9,
-    "raison": "Les catalogues anglais et franÃ§ais gardent leurs clÃ©s et leurs phrases dans deux langues autonomes."
-  },
-  {
     "empreinte": "189c7c368daf",
     "fichiers": [
       "packages/plugin-palettes/src/i18n/en.ts",
       "packages/plugin-palettes/src/i18n/fr.ts"
     ],
     "lignes": 6,
+    "raison": "Les catalogues anglais et franÃ§ais gardent leurs clÃ©s et leurs phrases dans deux langues autonomes."
+  },
+  {
+    "empreinte": "252e6e374387",
+    "fichiers": [
+      "packages/plugin-palettes/src/i18n/en.ts",
+      "packages/plugin-palettes/src/i18n/fr.ts"
+    ],
+    "lignes": 11,
     "raison": "Les catalogues anglais et franÃ§ais gardent leurs clÃ©s et leurs phrases dans deux langues autonomes."
   },
   {
@@ -1926,6 +1926,15 @@
     "raison": "Les catalogues anglais et franÃ§ais gardent leurs clÃ©s et leurs phrases dans deux langues autonomes."
   },
   {
+    "empreinte": "8c42d007c507",
+    "fichiers": [
+      "packages/plugin-palettes/src/i18n/en.ts",
+      "packages/plugin-palettes/src/i18n/fr.ts"
+    ],
+    "lignes": 11,
+    "raison": "Les catalogues anglais et franÃ§ais gardent leurs clÃ©s et leurs phrases dans deux langues autonomes."
+  },
+  {
     "empreinte": "b087999f415b",
     "fichiers": [
       "packages/plugin-palettes/src/i18n/en.ts",
@@ -1941,15 +1950,6 @@
       "packages/plugin-palettes/src/i18n/fr.ts"
     ],
     "lignes": 6,
-    "raison": "Les catalogues anglais et franÃ§ais gardent leurs clÃ©s et leurs phrases dans deux langues autonomes."
-  },
-  {
-    "empreinte": "df36ed0cae1d",
-    "fichiers": [
-      "packages/plugin-palettes/src/i18n/en.ts",
-      "packages/plugin-palettes/src/i18n/fr.ts"
-    ],
-    "lignes": 11,
     "raison": "Les catalogues anglais et franÃ§ais gardent leurs clÃ©s et leurs phrases dans deux langues autonomes."
   },
   {
@@ -2061,7 +2061,7 @@
     "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
-    "empreinte": "33fc24121ebf",
+    "empreinte": "379d6c5f6e60",
     "fichiers": [
       "packages/plugin-palettes/tests/interface/interface.test.mjs",
       "packages/plugin-palettes/tests/interface/interface.test.mjs"
@@ -2088,16 +2088,7 @@
     "raison": "Les attentes du test restent Ã©crites Ã  la main et indÃ©pendantes du code jugÃ©."
   },
   {
-    "empreinte": "583c02ae4aed",
-    "fichiers": [
-      "packages/plugin-palettes/tests/interface/interface.test.mjs",
-      "packages/plugin-palettes/tests/interface/interface.test.mjs"
-    ],
-    "lignes": 7,
-    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
-  },
-  {
-    "empreinte": "5f599b11774b",
+    "empreinte": "62a6ba62a47f",
     "fichiers": [
       "packages/plugin-palettes/tests/interface/interface.test.mjs",
       "packages/plugin-palettes/tests/interface/interface.test.mjs"
@@ -2166,6 +2157,15 @@
       "packages/plugin-palettes/tests/interface/interface.test.mjs"
     ],
     "lignes": 6,
+    "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
+  },
+  {
+    "empreinte": "ef273bc48545",
+    "fichiers": [
+      "packages/plugin-palettes/tests/interface/interface.test.mjs",
+      "packages/plugin-palettes/tests/interface/interface.test.mjs"
+    ],
+    "lignes": 7,
     "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {

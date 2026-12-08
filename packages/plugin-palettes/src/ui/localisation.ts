@@ -15,6 +15,18 @@ type Entrees<T> = T extends string ? string extends T ? Texte : T : T extends (.
 
 export const lireTexte = (texte: Texte): string => typeof texte === 'string' ? texte : texte.lire();
 
+/**
+ * Une valeur localisée lue dans la langue d'à présent : chaque texte devient sa chaîne, dans les objets, les tableaux et les retours de
+ * fonction. La carte de constat du socle reçoit des chaînes, jamais des textes liés.
+ */
+export function resoudre(valeur: unknown): unknown {
+  if (valeur && typeof valeur === 'object' && 'lire' in valeur && typeof valeur.lire === 'function') return valeur.lire();
+  if (Array.isArray(valeur)) return valeur.map(resoudre);
+  if (valeur && typeof valeur === 'object') return Object.fromEntries(Object.entries(valeur).map(([cle, entree]) => [cle, resoudre(entree)]));
+  if (typeof valeur === 'function') return (...args: unknown[]) => resoudre(valeur(...args));
+  return valeur;
+}
+
 /** Une interface possède son contexte ; les planches n'en importent aucun. */
 export function creerLocalisation(langue: Langue) {
   let traducteur = creerTraducteur(langue);
@@ -33,13 +45,6 @@ export function creerLocalisation(langue: Langue) {
     if (valeur && typeof valeur === 'object') {
       return Object.fromEntries(Object.keys(valeur).map((cle) => [cle, localiser(() => (lire() as Record<string, unknown>)[cle])]));
     }
-    return valeur;
-  }
-  function resoudre(valeur: unknown): unknown {
-    if (valeur && typeof valeur === 'object' && 'lire' in valeur && typeof valeur.lire === 'function') return valeur.lire();
-    if (Array.isArray(valeur)) return valeur.map(resoudre);
-    if (valeur && typeof valeur === 'object') return Object.fromEntries(Object.entries(valeur).map(([cle, entree]) => [cle, resoudre(entree)]));
-    if (typeof valeur === 'function') return (...args: unknown[]) => resoudre(valeur(...args));
     return valeur;
   }
   const messagesLocalises = localiser(() => traducteur.messages) as Localiser<Catalogue>;

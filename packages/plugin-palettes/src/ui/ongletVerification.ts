@@ -37,6 +37,9 @@ export interface GestesDeLaVerification {
   versGestion(): void;
 }
 
+/** Les liens de l'onglet : ceux des garanties, et les boutons visibles de la rangée d'actions d'une carte de constat. */
+const LIENS_DE_L_ONGLET = '.lien-de-constat, .carte-constat-actions > button';
+
 export interface OngletVerificationUi {
   readonly element: HTMLDivElement;
   /** L'onglet devient l'onglet actif, ou cesse de l'être : actif, il reprend la barre et se rend. */
@@ -208,9 +211,9 @@ function construireVues(i18n: Localisation) {
         if (enRetard) rendre();
         garanties.choisir(numero);
       },
-      rangDuLien: (cherche) => (cherche ? Array.from(corps.querySelectorAll('.lien-de-constat')).indexOf(cherche) : -1),
+      rangDuLien: (cherche) => (cherche ? Array.from(corps.querySelectorAll(LIENS_DE_L_ONGLET)).indexOf(cherche) : -1),
       focaliserLeLien(rang) {
-        corps.querySelectorAll<HTMLElement>('.lien-de-constat')[rang]?.focus({ preventScroll: true });
+        corps.querySelectorAll<HTMLElement>(LIENS_DE_L_ONGLET)[rang]?.focus({ preventScroll: true });
       },
     };
   }

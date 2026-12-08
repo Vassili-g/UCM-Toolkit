@@ -465,45 +465,12 @@
   gap: var(--espace-controle);
 }
 
+/* L'hôte d'une carte de constat se redessine à chaque langue : il ne pose aucune boîte. */
+.constat-hote {
+  display: contents;
+}
+
 .constats-titre {
-  font-weight: 600;
-}
-
-/* Un constat garde ses trois parties séparées : où, quoi, geste. */
-.constat {
-  display: grid;
-  gap: var(--espace-serre);
-  padding: var(--espace-controle);
-  border-radius: 0 var(--rayon) var(--rayon) 0;
-}
-
-/*
- * La couleur ne dit que la sévérité, et le poids suit sa gravité : un blocage
- * et une promesse à corriger portent le filet et le fond du danger, un point à
- * vérifier le filet et le fond de l'avertissement ([VER-14]).
- */
-.constat-bloquant {
-  border-left: 3px solid var(--texte-danger);
-  background: var(--fond-danger);
-}
-
-.constat-promesse {
-  border-left: 2px solid var(--texte-danger);
-  background: var(--fond-danger);
-}
-
-.constat-alerte {
-  border-left: 2px solid var(--texte-avertissement);
-  background: var(--fond-avertissement);
-}
-
-/* Rang 3 : une information se lit en couleur secondaire, sans filet. */
-.constat-notice {
-  padding-left: 0;
-  color: var(--texte-second);
-}
-
-.constat-ou {
   font-weight: 600;
 }
 
@@ -540,22 +507,7 @@
   border-radius: 50%;
 }
 
-.constat-mesures {
-  display: grid;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  font-variant-numeric: tabular-nums;
-  list-style: none;
-}
-
-.constat-liens {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--espace-controle);
-}
-
-/* Un lien vers le réglage qu'un message nomme : une action, donc la couleur de marque. */
+/* Un lien vers un réglage ou un thème, dans les garanties : une action, donc la couleur de marque. */
 .lien-de-constat {
   padding: 0;
   border: 0;
@@ -574,28 +526,6 @@
 .constat-detail summary {
   color: var(--texte-second);
   cursor: pointer;
-}
-
-.constat-quoi {
-  overflow-wrap: anywhere;
-}
-
-/* Les mentions de layer d'un constat se rangent en ligne et passent à la ligne entre deux mentions. */
-.constat-calques {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-/* Le geste garde la couleur de lecture ; son rang vient de sa position, la dernière. */
-.constat-geste {
-  color: inherit;
-}
-
-/* Le geste d'un constat, « Recharger » ou « Voir sur la planche », garde la largeur de son libellé. */
-.constat .btn,
-.constat .bouton-discret {
-  justify-self: start;
 }
 
 /*
@@ -2445,7 +2375,7 @@
  * La carte « Comparaison » : une surface au fond de page du thème de l'aperçu,
  * où les nuances de chaque palette cochée s'alignent sous les numéros, puis
  * les composants en colonnes, puis les constats. Les constats de la
- * comparaison ont leurs propres classes : `.constat` est celui de Vérification.
+ * comparaison ont leurs propres classes ; leurs constats sont la carte commune du socle.
  */
 .surface {
   padding: 10px;
@@ -2522,38 +2452,6 @@
   display: grid;
   margin-top: 8px;
   gap: 4px;
-}
-
-.constat-de-comparaison {
-  display: grid;
-  padding: 6px 8px;
-  border-radius: var(--rayon);
-  font-size: 11px;
-  gap: 6px;
-  grid-template-columns: 14px minmax(0, 1fr);
-  line-height: 1.4;
-}
-
-.constat-de-comparaison i {
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding-top: 2px;
-}
-
-.constat-de-comparaison[data-ton='succes'] {
-  background: var(--fond-succes);
-  color: var(--texte-succes);
-}
-
-.constat-de-comparaison[data-ton='info'] {
-  background: color-mix(in srgb, var(--fond-marque) 18%, var(--fond));
-  color: var(--texte-marque);
-}
-
-.constat-de-comparaison[data-ton='avertissement'] {
-  background: var(--fond-avertissement);
-  color: var(--texte-avertissement);
 }
 
 /*
@@ -3782,10 +3680,11 @@
   row-gap: var(--espace-serre);
   padding: 0 var(--espace-bloc) var(--espace-controle) 18px;
   background: var(--fond-survol);
-  color: var(--texte-danger);
 }
 
+/* L'hôte de la carte garde une boîte, pour prendre les colonnes des fonds. */
 .garantie-echec > * {
+  display: block;
   grid-column: 2 / -1;
 }
 
@@ -5135,7 +5034,7 @@ html {
 
 .bilan-ligne {
   display: grid;
-  grid-template-columns: 30px 64px minmax(0, 1fr) auto;
+  grid-template-columns: 30px minmax(64px, auto) 14px minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--espace-controle);
   padding: 7px 0;
@@ -5154,6 +5053,10 @@ html {
 .bilan-mini i {
   display: block;
   flex: 1;
+}
+
+.bilan-ligne-tete {
+  display: flex;
 }
 
 .bilan-ligne-nom,

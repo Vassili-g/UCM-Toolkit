@@ -1,19 +1,25 @@
 /**
- * Les messages de l'interface ([VER-09], [VER-14]) : un bloc par message, avec
- * ses trois parties séparées, ses mesures, son détail technique replié et les
- * liens vers les réglages qu'il nomme ; et la liste des messages d'une
- * palette, groupés par sévérité sous un titre qui les compte.
+ * Les messages de l'interface ([VER-09], [VER-14]) : chaque constat est la carte commune du socle (`creerCarteDeConstat`), avec sa tête,
+ * sa ligne Où en objets, son encart (mesure, calques ou détail technique) et les réglages qu'il nomme en actions ; et la liste des
+ * messages d'une palette, groupés par sévérité sous un titre qui les compte.
+ *
+ * Les phrases viennent de `src/i18n/`. La carte est dessinée dans la langue d'à présent et redessinée à chaque changement de langue :
+ * le socle écrit ses textes sans les lier, donc l'hôte de la carte porte la liaison.
  */
+import type { ActionDeCarte, CarteDeConstat, EncartDeCarte, Mention, Morceau, TypeDAlerte } from '@ucm-kit/core/referentiel';
 import type { Severite } from 'ucm-couleur';
+import { creerCarteDeConstat, type GestesDeCarte, type TextesDeCarte } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
 
+import type { ConstatIllustre as ConstatEcrit } from '../i18n/fr';
 import type { CibleDAction } from '../presentation';
-import { lireTexte, memoriserVues, type Localisation, type Texte } from './localisation';
-import { mentionsDesCalques } from './mentionsDesCalques';
+import { lireTexte, memoriserVues, resoudre, type Localisation, type Texte } from './localisation';
+import { colorierLaCarte, type RampeDePalette } from './couleursDesConstats';
+import { mentionDeCalque } from './mentionsDesCalques';
 import { type ConstatIllustre } from './textes';
 
-/** Ce qu'un bloc peut offrir en plus de ses trois parties. */
+/** Ce qu'un bloc peut offrir en plus de ses parties. */
 export interface OptionsDuBloc {
-  /** Les réglages que le message nomme ; chacun devient un lien qui l'ouvre. */
+  /** Les réglages que le message nomme ; chacun devient une action de la carte, la première en bouton bordé. */
   readonly cibles?: readonly CibleDAction[];
   readonly ouvrir?: (cible: CibleDAction) => void;
 }
@@ -27,8 +33,55 @@ export interface Message {
   readonly compte: number;
 }
 
+/** La gravité de la tête que chaque sévérité prend : un blocage bloque, une promesse manquée et une alerte demandent une correction. */
+const GRAVITE_DE_LA_SEVERITE: Readonly<Record<Severite, TypeDAlerte>> = {
+  bloquant: 'bloquant',
+  promesse: 'corriger',
+  alerte: 'corriger',
+  notice: 'info',
+};
+
+export interface OptionsDeCarte {
+  readonly id?: string;
+  readonly actions?: readonly ActionDeCarte[];
+  /** Le titre de l'encart qui porte le détail technique. */
+  readonly titreDuDetail?: string;
+}
+
+function encartDe(constat: ConstatEcrit, titreDuDetail: string | undefined): EncartDeCarte | undefined {
+  if (constat.mesure !== undefined) return constat.mesure;
+  if (constat.calques && constat.calques.length > 0) {
+    return { forme: 'liste', lignes: constat.calques.map((cite, rang) => [{ mention: mentionDeCalque(cite, rang) }]) };
+  }
+  if (constat.detail !== undefined) {
+    return { forme: 'liste', ...(titreDuDetail === undefined ? {} : { titre: titreDuDetail }), lignes: [[{ texte: constat.detail }]] };
+  }
+  return undefined;
+}
+
+/**
+ * La carte d'un constat écrit : la tête par sa sévérité, la ligne Où par ses objets, le titre en gras devant la phrase. Un constat sans
+ * objet garde `ou` comme titre et n'a pas de ligne Où.
+ */
+export function carteDeConstat(constat: ConstatEcrit, severite: Severite, options: OptionsDeCarte = {}): CarteDeConstat {
+  const objets: readonly Mention[] = constat.objets ?? [];
+  const titre = constat.titre ?? (objets.length === 0 ? constat.ou : undefined);
+  const quoi: Morceau[] = [...(titre === undefined ? [] : [{ emphase: titre }, { texte: '. ' }]), { texte: constat.quoi }];
+  const encart = encartDe(constat, options.titreDuDetail);
+  const actions = options.actions ?? [];
+  return {
+    id: options.id ?? 'constat',
+    tete: { gravite: GRAVITE_DE_LA_SEVERITE[severite] },
+    ou: objets,
+    quoi,
+    ...(encart === undefined ? {} : { encart }),
+    geste: [{ texte: constat.geste }],
+    ...(actions.length === 0 ? {} : { actions }),
+  };
+}
+
 function construireVues(i18n: Localisation) {
-  const { LIBELLES_DES_CIBLES, TEXTES, titreDeGroupe } = i18n.messages;
+  const { LIBELLES_DES_CIBLES, TEXTES, TEXTES_DE_LA_CARTE, titreDeGroupe } = i18n.messages;
 
   function paragraphe(texte: Texte): HTMLParagraphElement {
     const element = document.createElement('p');
@@ -36,61 +89,53 @@ function construireVues(i18n: Localisation) {
     return element;
   }
 
+  /** Les rampes de la recette que l'interface montre : sans elles, les mentions de palette restent neutres. */
+  let rampeDesPalettes: RampeDePalette = () => undefined;
+
+  /** Dessine une carte, ses palettes en couleur. */
+  function dessinerLaCarte(carte: CarteDeConstat, gestes: GestesDeCarte = {}): HTMLElement {
+    return creerCarteDeConstat(colorierLaCarte(carte, rampeDesPalettes), gestes, textesDeLaCarte());
+  }
+
+  /** Les mots de la carte dans la langue d'à présent. */
+  const textesDeLaCarte = (): TextesDeCarte => resoudre(TEXTES_DE_LA_CARTE) as TextesDeCarte;
+
   /**
-   * Un message et son filet de sévérité. Seul un blocage demande une
-   * intervention immédiate : lui seul s'annonce par `role="alert"` ([VER-14]).
-   * Les classes s'écrivent en littéral ou par le gabarit de sévérité : la loi
-   * des styles ne lit que ces deux formes.
+   * Une carte qui se redessine dans la nouvelle langue : l'hôte lie un attribut dont la lecture dessine la carte, et le changement de
+   * langue relit chaque liaison.
+   */
+  function carteVivante(fabriquer: () => HTMLElement): HTMLDivElement {
+    const hote = document.createElement('div');
+    hote.className = 'constat-hote';
+    i18n.lier(hote, 'data-langue', {
+      lire: () => {
+        hote.replaceChildren(fabriquer());
+        return i18n.langue;
+      },
+    });
+    return hote;
+  }
+
+  /**
+   * Un message et sa carte. Seul un blocage demande une intervention immédiate : lui seul s'annonce par `role="alert"` ([VER-14]).
+   * Les réglages nommés deviennent les actions de la carte, la première en bouton bordé.
    */
   function blocDeConstat(constat: ConstatIllustre, severite: Severite, options: OptionsDuBloc = {}): HTMLDivElement {
-    const bloc = document.createElement('div');
-    bloc.className = `constat constat-${severite}`;
-    if (severite === 'bloquant') bloc.setAttribute('role', 'alert');
-    const ou = paragraphe(constat.ou);
-    ou.className = 'constat-ou';
-    const quoi = paragraphe(constat.quoi);
-    quoi.className = 'constat-quoi';
-    bloc.append(ou, quoi);
-    if (constat.calques && constat.calques.length > 0) {
-      bloc.append(mentionsDesCalques(constat.calques.map((cite) => ({ nom: lireTexte(cite.nom), type: lireTexte(cite.type) }))));
-    }
-    if (constat.mesures && constat.mesures.length > 0) {
-      const liste = document.createElement('ul');
-      liste.className = 'constat-mesures';
-      for (const mesure of constat.mesures) {
-        const ligne = document.createElement('li');
-        i18n.lier(ligne, 'textContent', mesure);
-        liste.append(ligne);
-      }
-      bloc.append(liste);
-    }
-    const geste = paragraphe(constat.geste);
-    geste.className = 'constat-geste';
-    bloc.append(geste);
     const { cibles, ouvrir } = options;
-    if (cibles && cibles.length > 0 && ouvrir) {
-      const liens = document.createElement('div');
-      liens.className = 'constat-liens';
-      for (const cible of cibles) {
-        const lien = document.createElement('button');
-        lien.type = 'button';
-        lien.className = 'lien-de-constat';
-        lien.dataset.cible = cible;
-        i18n.lier(lien, 'textContent', LIBELLES_DES_CIBLES[cible]);
-        lien.addEventListener('click', () => ouvrir(cible));
-        liens.append(lien);
-      }
-      bloc.append(liens);
-    }
-    if (constat.detail) {
-      const detail = document.createElement('details');
-      detail.className = 'constat-detail';
-      const resume = document.createElement('summary');
-      i18n.lier(resume, 'textContent', TEXTES.detailTechnique);
-      detail.append(resume, paragraphe(constat.detail));
-      bloc.append(detail);
-    }
-    return bloc;
+    return carteVivante(() => {
+      const ecrit = resoudre(constat) as ConstatEcrit;
+      const actions: ActionDeCarte[] = ouvrir === undefined ? [] : (cibles ?? []).map((cible, rang) => ({
+        id: cible,
+        libelle: lireTexte(LIBELLES_DES_CIBLES[cible]),
+        ...(rang === 0 ? { principale: true } : {}),
+      }));
+      const carte = dessinerLaCarte(
+        carteDeConstat(ecrit, severite, { actions, titreDuDetail: lireTexte(TEXTES.detailTechnique) }),
+        { action: (id) => ouvrir?.(id as CibleDAction) },
+      );
+      if (severite === 'bloquant') carte.setAttribute('role', 'alert');
+      return carte;
+    });
   }
 
   const TITRES: Record<Severite, Texte> = {
@@ -121,7 +166,15 @@ function construireVues(i18n: Localisation) {
     }
     return liste;
   }
-  return { blocDeConstat, listeDesMessages };
+  return {
+    blocDeConstat,
+    carteVivante,
+    dessinerLaCarte,
+    /** L'interface donne les rampes de la recette montrée ; une carte déjà dessinée les prend au prochain dessin. */
+    fournirLesRampes: (rampes: RampeDePalette) => { rampeDesPalettes = rampes; },
+    listeDesMessages,
+    rampeDeLaPalette: (nom: string, intensite?: 'Soft' | 'Vivid') => rampeDesPalettes(nom, intensite),
+  };
 }
 
 export const creerVuesConstats = memoriserVues(construireVues);

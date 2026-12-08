@@ -7,7 +7,8 @@
  * Les clés `soft`, `vivid`, `light`, `dark` et les codes d'emploi restent
  * ceux des données ; seul leur affichage se traduit ici.
  */
-import { MINIMUMS_ADMIS, SEUIL_TEXTE_AAA, SEUILS_PAR_USAGE, TYPES_D_ALERTE, glypheDuSigne, libellesDesVariables, MODES as MODES_DU_REFERENTIEL, type VariableLibellee } from '@ucm-kit/core/referentiel';
+import { MINIMUMS_ADMIS, SEUIL_TEXTE_AAA, SEUILS_PAR_USAGE, TYPES_D_ALERTE, glypheDuSigne, libellesDesVariables, MODES as MODES_DU_REFERENTIEL, type EncartDeMesure, type VariableLibellee } from '@ucm-kit/core/referentiel';
+import { carteDuGroupe, collectionCitee, couleurCitee, intensiteCitee, paletteCitee, themeCite, variableCitee } from './objetsDeConstat';
 import type { ChampDePalette } from '../importation';
 import type { Constat } from './fr';
 import type { IssueDeLaPage } from '../ecriture/planche';
@@ -508,6 +509,8 @@ export function constatDeGarantie(manque: ManqueDeGarantie, texteDesBoutons: Tex
   if (manque.contre === 'texteDesBoutons') {
     return {
       ou: `${theme}, shade ${manque.cran} (solid/default), intensity ${manque.profil}`,
+      titre: `Shade ${manque.cran}`,
+      objets: [themeCite(manque.mode), variableCitee('solid/default'), intensiteCitee(manque.profil)],
       quoi: `Shade ${manque.cran} in ${NOM_DU_MODE[manque.mode]} does not carry the ${NOM_DU_TEXTE_DES_BOUTONS[texteDesBoutons]} button text at ${seuilEcrit(manque.seuil)}:1 for every hue: ${contrasteEcrit(manque.contraste)} at ${manque.teinte}°.`,
       geste: `${texteDesBoutons === 'blanc' ? 'Lower' : 'Raise'} the lightness of ${manque.cran} in “Shade lightness”.`,
     };
@@ -516,6 +519,8 @@ export function constatDeGarantie(manque: ManqueDeGarantie, texteDesBoutons: Tex
   const opposant = manque.contre === 'carte' ? 'the card' : 'the lightest shade';
   return {
     ou: `${theme}, shade ${manque.cran} (${variable}), intensity ${manque.profil}`,
+    titre: `Shade ${manque.cran}`,
+    objets: [themeCite(manque.mode), variableCitee(variable), intensiteCitee(manque.profil)],
     quoi: `Contrast against ${opposant}: ${contrasteEcrit(manque.contraste)}, minimum ${seuilEcrit(manque.seuil)}:1. Hue: ${manque.teinte}°.`,
     geste: `Move shade ${manque.cran} further from ${opposant} in lightness.`,
   };
@@ -907,8 +912,6 @@ export const TEXTES_DES_GARANTIES = {
     ? `${NOM_DU_MODE[mode]} theme: 1 unmet guarantee`
     : `${NOM_DU_MODE[mode]} theme: ${nombre} unmet guarantees`),
   voirLeTheme: (mode: Mode) => `View ${NOM_DU_MODE[mode]} theme`,
-  echec: (fond: 'page' | 'carte' | 'subtle' | 'default' | 'hover' | 'pressed', contraste: number, seuil: number) =>
-    `${fond === 'page' ? 'On the page' : fond === 'carte' ? 'On the card' : fond === 'subtle' ? 'On the subtle tinted fill' : `State ${fond}`}: ${contrasteEcrit(contraste)} against a minimum of ${seuilEcrit(seuil)}:1`,
   numeros: (premier: string, second: string) => `${premier} / ${second}`,
   resultat: (tenue: boolean, contraste: number) => `${tenue ? COCHE : CROIX} ${ecrireContraste(contraste)}`,
 } as const;
@@ -1045,8 +1048,8 @@ export function jugementDuSeuil(seuil: 'texte' | 'nonTexte'): Jugement {
 
 /** Un message qui montre aussi des mesures, une par ligne, ou un détail technique replié. */
 export interface ConstatIllustre extends Constat {
-  /** Une mesure par intensité : « Vivid : 4,31:1 · À corriger ». */
-  readonly mesures?: readonly string[];
+  /** Une ligne par intensité : la palette et son intensité, les deux couleurs, le contraste et l'état de la promesse. */
+  readonly mesure?: EncartDeMesure;
   /** Un texte technique, l'erreur de Figma par exemple, montré replié sous le message. */
   readonly detail?: string;
 }
@@ -1063,17 +1066,14 @@ const variableDuFond = (fond: GroupeDePromesses['fond']): VariableLibellee => ('
  * langage courant vient d'abord, les variables ensuite (I7).
  */
 export function constatDeGroupe(groupe: GroupeDePromesses, nom: string): ConstatIllustre {
-  const resultat = (promesse: GroupeDePromesses['resultats'][number]) => {
-    const mesure = `${contrasteEcrit(promesse.contraste)} · ${promesse.verdict === 'tenue' ? "Met" : "Needs adjustment"}`;
-    return promesse.profil === 'unique' ? mesure : `${NOM_DU_PROFIL[promesse.profil]}: ${mesure}`;
-  };
   const a = groupe.garantie.premier.variable;
   const b = variableDuFond(groupe.fond);
   return {
     ou: `${enCapitale(LIBELLE_DE_LA_VARIABLE[a])}, on the ${LIBELLE_DE_LA_VARIABLE[b]} (${a} on ${b}) · ${nom}, ${NOM_DU_MODE[groupe.mode]} theme`,
     quoi: `Contrast too low. Minimum: ${seuilEcrit(groupe.seuil)}:1.`,
     geste: "Change the global adjustment or Color shift, then check the contrast.",
-    mesures: groupe.resultats.map(resultat),
+    titre: `${enCapitale(LIBELLE_DE_LA_VARIABLE[a])}, on the ${LIBELLE_DE_LA_VARIABLE[b]}`,
+    ...carteDuGroupe(groupe, nom, [a, b], { ratio: contrasteEcrit, seuil: `${seuilEcrit(groupe.seuil)}:1`, titres: TEXTES_DE_LA_CARTE.mesureParIntensite }),
   };
 }
 
@@ -1097,6 +1097,8 @@ export function constatDAlerte(alerte: Alerte, contexte: ContexteDAlerte): Const
       const crans = alerte.crans.map((cran) => `${NOM_DU_MODE[cran.mode]} ${cran.cran}`).join(', ');
       return {
         ou: `${contexte.nomDe(alerte.palette)}: tinted backgrounds ${crans}`,
+        titre: `Tinted backgrounds ${crans}`,
+        objets: [paletteCitee(contexte.nomDe(alerte.palette))],
         quoi: "Soft and Vivid are almost identical on these tinted backgrounds.",
         geste: "Separate the Soft and Vivid saturation values in “Global adjustment”.",
       };
@@ -1104,18 +1106,24 @@ export function constatDAlerte(alerte: Alerte, contexte: ContexteDAlerte): Const
     case 'palettes-proches':
       return {
         ou: `Palettes to compare: ${contexte.nomDe(alerte.palettes[0])} and ${contexte.nomDe(alerte.palettes[1])}`,
+        titre: 'Palettes to compare',
+        objets: [paletteCitee(contexte.nomDe(alerte.palettes[0])), paletteCitee(contexte.nomDe(alerte.palettes[1]))],
         quoi: `Ramps are ${alerte.proximite.presqueIdentiques ? 'almost identical' : 'too close'}.`,
         geste: "Change a reference colour or delete the duplicate palette.",
       };
     case 'reference-plus-terne':
       return {
         ou: `${contexte.nomDe(alerte.palette)}: reference colour ${referenceLue(contexte, alerte.palette)}`,
+        titre: 'Reference colour',
+        objets: [paletteCitee(contexte.nomDe(alerte.palette)), couleurCitee(referenceLue(contexte, alerte.palette))],
         quoi: `The reference is less vivid than Soft. Intensity: ${ecrireArrondi(alerte.part, 2)}, against ${ecrireArrondi(alerte.partSoft, 2)}.`,
         geste: "Lower saturation in “Global adjustment” to get closer to the reference.",
       };
     case 'reference-plus-vive':
       return {
         ou: `${contexte.nomDe(alerte.palette)}: reference colour ${referenceLue(contexte, alerte.palette)}`,
+        titre: 'Reference colour',
+        objets: [paletteCitee(contexte.nomDe(alerte.palette)), couleurCitee(referenceLue(contexte, alerte.palette))],
         quoi: `The reference is more vivid than Vivid. Intensity: ${ecrireArrondi(alerte.part, 2)}, against ${ecrireArrondi(alerte.partVivid, 2)}.`,
         geste: "Increase Vivid saturation in “Global adjustment” to get closer to the reference.",
       };
@@ -1125,6 +1133,8 @@ export function constatDAlerte(alerte: Alerte, contexte: ContexteDAlerte): Const
       const premiere = contexte.recette.crans[rangDuCranLeger(contexte.recette.crans)];
       return {
         ou: `Page background, ${NOM_DU_MODE[alerte.mode]} theme: ${contexte.recette.fonds[alerte.mode]}`,
+        titre: 'Page background',
+        objets: [variableCitee('elevation/page'), themeCite(alerte.mode), couleurCitee(contexte.recette.fonds[alerte.mode])],
         quoi: `This background is ${sens} than shade ${premiere}. Lightness: ${ecrireArrondi(alerte.clarte, 3)}, against ${ecrireArrondi(alerte.cran, 3)}.`,
         geste: `Check the guarantees. If any fail, move the background closer to shade ${premiere} in “Background colours”.`,
       };
@@ -1183,6 +1193,19 @@ const CLES_DE_PALETTE: Record<string, string> = {
   lien: "Soft and Vivid sync",
   origine: "setting origin",
 };
+/** Les mots de la carte de constat que ses données ne portent pas : têtes de gabarit, états, boutons, titres de l'encart de mesure. */
+export const TEXTES_DE_LA_CARTE = {
+  gravites: { bloquant: 'Blocking', corriger: 'To fix', verifier: 'To check', info: 'Information', tenu: 'Met' },
+  mesureParIntensite: { gauche: 'Intensity', apercu: 'Preview', contraste: 'Contrast', seuil: 'Threshold' },
+  exempleDeBouton: 'Button',
+  seuilTenu: 'threshold met',
+  sousLeSeuil: 'below the threshold',
+  toutCocher: 'Check all',
+  plusDActions: 'More actions',
+  etats: { appliquee: 'Applied', annulee: 'Undone in Figma', 'plus-tard': 'Later', perimee: 'to review', ignoree: 'Ignored in this file' },
+  gabarits: { correction: 'Correction', modele: 'Correction by pattern', question: 'Question' },
+} as const;
+
 /** Les parties d'un cadre, dans un chemin `contenuDesPlanches.…` ([PLA-28]). */
 const PARTIES_DU_CONTENU: Record<string, string> = {
   note: "note below the colour scales",
@@ -2089,12 +2112,16 @@ export function nomDejaPris(palette: string, nom: string, autre?: string): Const
   if (autre !== undefined) {
     return {
       ou: `Tokens not written: ${palette}`,
+      titre: 'Tokens not written',
+      objets: [paletteCitee(palette)],
       quoi: `The variable “${nom}” already belongs to ${autre}.`,
       geste: "Rename one of the two palettes, or change the group in the token destination.",
     };
   }
   return {
     ou: `Tokens not written: ${palette}`,
+    titre: 'Tokens not written',
+    objets: [paletteCitee(palette)],
     quoi: `The collection already has a variable “${nom}”, written by another palette or not expected by this write.`,
     geste: "Rename the palette, or change the group in the token destination.",
   };
@@ -2137,6 +2164,8 @@ export function ecritureDefaite(message: string, restes: readonly ResteNomme[]):
 export function collectionDisparue(palette: string): Constat {
   return {
     ou: `Tokens not written: ${palette}`,
+    titre: 'Tokens not written',
+    objets: [paletteCitee(palette)],
     quoi: "The destination collection is no longer in the file.",
     geste: "Change the token destination, then write again.",
   };
@@ -2146,6 +2175,8 @@ export function collectionDisparue(palette: string): Constat {
 export function modesRefuses(palette: string, message: string): ConstatIllustre {
   return {
     ou: `Tokens not written: ${palette}`,
+    titre: 'Tokens not written',
+    objets: [paletteCitee(palette)],
     quoi: "Figma refused to add a Light or Dark mode to the collection.",
     geste: "Choose “In the path” in the token destination, or a collection that already has both modes.",
     detail: `Error details: ${message}`,
@@ -2158,6 +2189,8 @@ export function ecritureInterrompue(palette: string, message: string, restes: re
   if (!premier) {
     return {
       ou: `Writing interrupted: ${palette}`,
+      titre: 'Writing interrupted',
+      objets: [paletteCitee(palette)],
       quoi: "Figma interrupted the writing. The variables created for this palette were removed.",
       geste: "Write the palette again.",
       detail: `Error details: ${message}`,
@@ -2165,6 +2198,8 @@ export function ecritureInterrompue(palette: string, message: string, restes: re
   }
   return {
     ou: `Writing interrupted: ${palette}`,
+    titre: 'Writing interrupted',
+    objets: [paletteCitee(palette)],
     quoi: restes.length === 1
       ? `Figma interrupted the writing. The variable ${premier.nom} keeps a change from this writing.`
       : `Figma interrupted the writing. ${restes.length} variables keep a change from this writing, including ${premier.nom}.`,
@@ -2189,6 +2224,7 @@ export function refusDeLaDestination(refus: RefusDeDestination, nom = ''): Const
   return {
     couche: {
       ou: 'Collection',
+      objets: [collectionCitee(nom)],
       quoi: `The collection “${nom}” is a layer of the UCM architecture. It only holds aliases to the primitives.`,
       geste: 'Choose the primitives collection.',
     },
@@ -2214,6 +2250,8 @@ export function refusDeLaDestination(refus: RefusDeDestination, nom = ''): Const
 export function coucheInterdite(palette: string, nom: string): Constat {
   return {
     ou: `Tokens not written: ${palette}`,
+    titre: 'Tokens not written',
+    objets: [paletteCitee(palette)],
     quoi: refusDeLaDestination('couche', nom).quoi,
     geste: 'Change the token destination: choose the primitives collection.',
   };
@@ -2446,7 +2484,7 @@ export function formeDesThemes(themes: 'chemin' | 'modes' | 'light-seul'): strin
 }
 
 export function modeDisparu(palette: string, mode: string): Constat {
-  return { ou: `Tokens not written: ${palette}`, quoi: `The tracked ${mode} mode is no longer in the collection.`, geste: 'Restore the mode with Undo in Figma, or cancel the adoption and adopt the palette again after syncing.' };
+  return { ou: `Tokens not written: ${palette}`, titre: 'Tokens not written', objets: [paletteCitee(palette)], quoi: `The tracked ${mode} mode is no longer in the collection.`, geste: 'Restore the mode with Undo in Figma, or cancel the adoption and adopt the palette again after syncing.' };
 }
 
 export function gesteInterrompu(message: string): ConstatIllustre {

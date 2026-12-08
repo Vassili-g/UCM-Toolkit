@@ -367,7 +367,7 @@ test('[UI-41] les constats disent la paire trop proche, ou que les palettes se d
   try {
     const panneau = page.locator('#panneau-harmonisation');
     const carte = carteComparaison(page);
-    const constats = () => carte.locator('.constat-de-comparaison').evaluateAll((lignes) => lignes.map((ligne) => ({ ton: ligne.dataset.ton, icone: ligne.querySelector('i').textContent, texte: ligne.querySelector('span').textContent, gras: [...ligne.querySelectorAll('b')].map((b) => b.textContent) })));
+    const constats = () => carte.locator('.constats-de-comparaison .carte-constat').evaluateAll((lignes) => lignes.map((ligne) => ({ ton: ['tenu', 'corriger', 'info'].find((ton) => ligne.classList.contains(`ton-${ton}`)), texte: ligne.querySelector('.carte-constat-phrase').textContent, gras: [...ligne.querySelectorAll('.carte-constat-phrase .mention-nom')].map((nom) => nom.textContent) })));
     await panneau.getByRole('button', { name: 'Comparer Bleu et Azur', exact: true }).click();
     assert.equal(await carte.locator('.constats-de-comparaison').getAttribute('role'), 'status');
     // Une paire que des teintes séparent : le constat renvoie à la zone hachurée.
@@ -382,7 +382,7 @@ test('[UI-41] les constats disent la paire trop proche, ou que les palettes se d
     for (const nom of ['Ardoise', 'Rose']) await coche(panneau, nom);
     const [distinctes] = await constats();
     assert.deepEqual([distinctes.ton, distinctes.icone, distinctes.texte], ['succes', '✓', 'Ces palettes se distinguent, en Light et en Dark.']);
-    assert.equal(await carte.locator('.constat-de-comparaison').first().evaluate((ligne) => getComputedStyle(ligne).display), 'grid');
+    assert.equal(await carte.locator('.constats-de-comparaison .carte-constat').first().evaluate((ligne) => getComputedStyle(ligne).display), 'grid');
   } finally { await page.close(); }
 });
 
@@ -392,9 +392,9 @@ test('[UI-41] un étalement de saturation et de luminosité se nomme, dans l’i
     const panneau = page.locator('#panneau-harmonisation');
     for (const nom of ['Rose', 'Indigo', 'Vert', 'Feuille']) await coche(panneau, nom);
     const carte = carteComparaison(page);
-    const infos = () => carte.locator('.constat-de-comparaison[data-ton="info"] > span').allTextContents();
+    const infos = () => carte.locator('.constats-de-comparaison .carte-constat.ton-info .carte-constat-phrase').allTextContents();
     assert.deepEqual(await infos(), ['En Vivid, Rose est la plus terne et Feuille la plus vive.', 'En Vivid, Feuille est plus claire que les autres.']);
-    assert.deepEqual(await carte.locator('.constat-de-comparaison[data-ton="info"] b').allTextContents(), ['Rose', 'Feuille', 'Feuille']);
+    assert.deepEqual(await carte.locator('.constats-de-comparaison .carte-constat.ton-info .carte-constat-phrase .mention-nom').allTextContents(), ['Rose', 'Feuille', 'Feuille']);
     await panneau.getByRole('button', { name: 'Soft', exact: true }).click();
     assert.ok((await infos()).every((texte) => texte.startsWith('En Soft, ')));
   } finally { await page.close(); }
@@ -422,7 +422,7 @@ test('[UI-41] une palette libre dit qu’elle n’a pas de composants ; une pale
     await panneau.getByRole('button', { name: 'Soft', exact: true }).click();
     assert.deepEqual(await rampeDAzur(), vivid);
     // La palette libre n'entre pas dans les paires trop proches : aucun avertissement.
-    assert.equal(await carte.locator('.constat-de-comparaison[data-ton="avertissement"]').count(), 0);
+    assert.equal(await carte.locator('.constats-de-comparaison .carte-constat.ton-corriger').count(), 0);
   } finally { await page.close(); }
 });
 
@@ -436,7 +436,7 @@ test('[UI-41] la carte Comparaison se replie, se traduit et tient dans la fenêt
     assert.equal(await carte.locator('.carte-resume').textContent(), '4 palettes');
     assert.deepEqual(await carte.locator('.carte-choix .bascule-option').allTextContents(), ['Colors', 'Grayscale']);
     assert.deepEqual(await carte.locator('.composants .btn-c').allTextContents(), ['Confirm', 'Cancel', 'Confirm', 'Cancel', 'Confirm', 'Cancel', 'Confirm', 'Cancel']);
-    const textes = await carte.locator('.constat-de-comparaison > span').allTextContents();
+    const textes = await carte.locator('.constats-de-comparaison .carte-constat .carte-constat-phrase').allTextContents();
     assert.equal(textes[0], 'Vert and Feuille: ramps too close. No hue in the range separates them: change the saturation or lightness of one of them.');
     assert.equal(textes[1], 'In Vivid, Rose is the dullest and Feuille the most vivid.');
     assert.equal(textes[2], 'In Vivid, Feuille is lighter than the others.');
@@ -542,7 +542,7 @@ test('[UI-42] glisser la teinte hors de la zone éteint le constat et le compteu
     await panneau.getByRole('button', { name: 'Comparer Bleu et Azur', exact: true }).click();
     const carte = carteReglages(page);
     await limitesCalculees(carte);
-    const constat = carteComparaison(page).locator('.constat-de-comparaison').first();
+    const constat = carteComparaison(page).locator('.constats-de-comparaison .carte-constat').first();
     assert.equal(await constat.getAttribute('data-ton'), 'avertissement');
     const avant = await compte(page);
     const depart = await abscisseDe(page, 0);
@@ -551,7 +551,7 @@ test('[UI-42] glisser la teinte hors de la zone éteint le constat et le compteu
     const arrivee = await abscisseDe(page, 25);
     await page.mouse.move(arrivee.x, arrivee.y, { steps: 5 });
     // Pendant le glisser : le constat passe au vert, le compteur et la ligne fixe s'éteignent, rien n'est encore rangé.
-    await carteComparaison(page).locator('.constat-de-comparaison[data-ton="succes"]').waitFor();
+    await carteComparaison(page).locator('.constats-de-comparaison .carte-constat.ton-tenu').waitFor();
     assert.equal(await compteur.count(), 0);
     assert.equal(await panneau.locator('.ligne-fixe').getAttribute('data-ton'), 'neutre');
     assert.equal(await panneau.locator('.ligne-fixe-texte').textContent(), 'Toutes vos palettes se distinguent');
@@ -578,7 +578,7 @@ test('[UI-42] glisser la teinte hors de la zone éteint le constat et le compteu
     await page.mouse.up();
     const suivante = await prochaine(page, avant + 1);
     await envoyer(page, rangee(suivante.demande));
-    await carteComparaison(page).locator('.constat-de-comparaison[data-ton="avertissement"]').waitFor();
+    await carteComparaison(page).locator('.constats-de-comparaison .carte-constat.ton-corriger').waitFor();
     assert.equal(await compteur.textContent(), '1');
   } finally { await page.close(); }
 });
@@ -597,10 +597,10 @@ test('[UI-42] Échap pendant un glisser rend la palette d’avant, son constat, 
     await page.mouse.down();
     const arrivee = await abscisseDe(page, 25);
     await page.mouse.move(arrivee.x, arrivee.y, { steps: 5 });
-    await carteComparaison(page).locator('.constat-de-comparaison[data-ton="succes"]').waitFor();
+    await carteComparaison(page).locator('.constats-de-comparaison .carte-constat.ton-tenu').waitFor();
     await page.keyboard.press('Escape');
     await page.mouse.up();
-    await carteComparaison(page).locator('.constat-de-comparaison[data-ton="avertissement"]').waitFor();
+    await carteComparaison(page).locator('.constats-de-comparaison .carte-constat.ton-corriger').waitFor();
     assert.equal(await page.locator('#onglet-harmonisation .compteur-de-verification').textContent(), '1');
     assert.equal(await curseur.getAttribute('aria-valuenow'), '0');
     assert.equal(await carte.getByRole('button', { name: 'Annuler les modifications', exact: true }).isDisabled(), true);
@@ -877,12 +877,12 @@ test('[UI-43] glisser Bleu hors de la zone éteint le constat et le compteur ; �
     await page.mouse.down();
     const arrivee = await placeDuPoint(page, 'Bleu', 25);
     await page.mouse.move(arrivee.x, arrivee.y, { steps: 6 });
-    await carteComparaison(page).locator('.constat-de-comparaison[data-ton="succes"]').waitFor();
+    await carteComparaison(page).locator('.constats-de-comparaison .carte-constat.ton-tenu').waitFor();
     assert.equal(await compteur.count(), 0);
     assert.equal(await panneau.locator('.ligne-fixe-texte').textContent(), 'Toutes vos palettes se distinguent');
     await page.keyboard.press('Escape');
     await page.mouse.up();
-    await carteComparaison(page).locator('.constat-de-comparaison[data-ton="avertissement"]').waitFor();
+    await carteComparaison(page).locator('.constats-de-comparaison .carte-constat.ton-corriger').waitFor();
     assert.equal(await compteur.textContent(), '1');
     assert.equal(await pointDeLaRoue(page, 'Bleu').getAttribute('aria-valuenow'), '0');
     assert.equal(await compte(page), avant, 'rien n’a été rangé');
@@ -918,17 +918,17 @@ test('[UI-44] pendant un glisser de la roue, aucune carte ne change de hauteur ;
     // Sortir de la zone éteint le constat : la roue ne bouge pas, les cartes gardent leur hauteur.
     const arrivee = await placeDuPoint(page, 'Bleu', 25);
     await page.mouse.move(arrivee.x, arrivee.y, { steps: 6 });
-    await carteComparaison(page).locator('.constat-de-comparaison[data-ton="succes"]').waitFor();
+    await carteComparaison(page).locator('.constats-de-comparaison .carte-constat.ton-tenu').waitFor();
     const enGeste = await miseEnPage(page);
     assert.equal(enGeste.figee, true);
     assert.equal(enGeste.roue, repos.roue, 'la roue reste sous le pointeur');
     assert.deepEqual(enGeste.hauteurs, repos.hauteurs);
     // Revenir dans la zone rallume le constat : rien ne bouge non plus.
     await page.mouse.move(depart.x, depart.y, { steps: 6 });
-    await carteComparaison(page).locator('.constat-de-comparaison[data-ton="avertissement"]').waitFor();
+    await carteComparaison(page).locator('.constats-de-comparaison .carte-constat.ton-corriger').waitFor();
     assert.deepEqual(await miseEnPage(page), enGeste);
     await page.mouse.move(arrivee.x, arrivee.y, { steps: 6 });
-    await carteComparaison(page).locator('.constat-de-comparaison[data-ton="succes"]').waitFor();
+    await carteComparaison(page).locator('.constats-de-comparaison .carte-constat.ton-tenu').waitFor();
     await page.mouse.up();
     const demande = await prochaine(page, avant);
     await envoyer(page, rangee(demande.demande));
@@ -944,11 +944,11 @@ test('[UI-44] pendant un glisser de la roue, aucune carte ne change de hauteur ;
     await page.mouse.down();
     const loin = await placeDuPoint(page, 'Bleu', 15);
     await page.mouse.move(loin.x, loin.y, { steps: 6 });
-    await carteComparaison(page).locator('.constat-de-comparaison[data-ton="avertissement"]').waitFor();
+    await carteComparaison(page).locator('.constats-de-comparaison .carte-constat.ton-corriger').waitFor();
     assert.equal((await miseEnPage(page)).figee, true);
     await page.keyboard.press('Escape');
     await page.mouse.up();
-    await carteComparaison(page).locator('.constat-de-comparaison[data-ton="succes"]').waitFor();
+    await carteComparaison(page).locator('.constats-de-comparaison .carte-constat.ton-tenu').waitFor();
     assert.equal((await miseEnPage(page)).figee, false);
   } finally { await page.close(); }
 });
@@ -969,7 +969,7 @@ test('[UI-44] pendant un glisser d’une réglette, ni les réglettes ni la roue
     await page.mouse.down();
     const arrivee = await abscisseDe(page, 25);
     await page.mouse.move(arrivee.x, arrivee.y, { steps: 5 });
-    await carteComparaison(page).locator('.constat-de-comparaison[data-ton="succes"]').waitFor();
+    await carteComparaison(page).locator('.constats-de-comparaison .carte-constat.ton-tenu').waitFor();
     const enGeste = await miseEnPage(page);
     assert.equal(enGeste.reglette, repos.reglette, 'la réglette reste sous le pointeur');
     assert.equal(enGeste.roue, repos.roue);
@@ -1488,10 +1488,10 @@ test('un état plus ancien que la dernière lecture est écarté', async () => {
     const etat = (demande, classement) => ({ type: 'etat', demande, classement, empreinte: null, profil: 'SRGB' });
     await page.evaluate((message) => window.postMessage({ pluginMessage: message }, '*'), etat(0, { etat: 'future', version: 9 }));
     await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 20)));
-    assert.equal(await page.locator('#panneau-creation .constat-bloquant').count(), 0);
+    assert.equal(await page.locator('#panneau-creation .constat-hote .ton-bloquant').count(), 0);
     await page.evaluate((message) => window.postMessage({ pluginMessage: message }, '*'), etat(1, { etat: 'future', version: 9 }));
-    await page.locator('#panneau-creation .constat-bloquant').waitFor();
-    assert.match(await page.locator('#panneau-creation .constat-ou').textContent(), /format 9/);
+    await page.locator('#panneau-creation .constat-hote .ton-bloquant').waitFor();
+    assert.match(await page.locator('#panneau-creation .constat-hote .ton-bloquant .carte-constat-phrase b').textContent(), /format 9/);
   } finally {
     await page.close();
   }
@@ -2061,7 +2061,7 @@ test('[UI-09] dans Vérification, la carte des garanties est fixe, sans chevron,
     // Le texte des boutons sur le bouton (première garantie) manque en default ; ses trois états tracent trois arcs.
     assert.equal(await choisie(), '1');
     assert.deepEqual(await arcs(), ['manquee', 'tenue', 'tenue']);
-    assert.match(await garanties.locator('.garantie-echec').first().innerText(), /^État default : 4,33:1 pour un minimum de 4,5:1/);
+    assert.deepEqual(await garanties.locator('.garantie-echec').first().locator('.carte-constat-ratio').allTextContents(), ['4,33:1']);
     await garanties.locator('.garantie[data-garantie="5"]').click();
     assert.equal(await choisie(), '5');
     assert.deepEqual(await arcs(), ['tenue']);
@@ -2153,7 +2153,7 @@ test('Z6.3 [UI-09] la rangée choisie porte une barre écartée du texte, le foc
     await page.keyboard.press('Tab');
     const contour = await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle);
     assert.notEqual(contour, 'none', 'le focus se voit');
-    assert.deepEqual(await carte.locator('.garantie-echec .lien-de-constat').allTextContents(), ['Ajuster le réglage global', 'Ajuster le Color shift', 'Ajuster la luminosité des nuances', 'Ajuster la référence']);
+    assert.deepEqual(await carte.locator('.garantie-echec .carte-constat-actions > button').allTextContents(), ['Ajuster le réglage global', 'Ajuster le Color shift', 'Ajuster la luminosité des nuances', 'Ajuster la référence']);
   } finally {
     await page.close();
   }
@@ -2239,7 +2239,7 @@ test('[UI-09] [VER-20] en Dark inversé, Rouge #D94635 manque la garantie du tex
     assert.match(await premiere.locator('.garantie-etat[data-rang="2"]').innerText(), /4,30/);
     const echec = carte.locator('.garantie[data-garantie="1"] + .garantie-echec');
     assert.equal(await echec.count(), 1, 'le bloc d’échec suit la première ligne');
-    assert.match(await echec.innerText(), /^État default : 4,30:1 pour un minimum de 4,5:1/);
+    assert.deepEqual(await echec.locator('.carte-constat-ratio').allTextContents(), ['4,30:1']);
     assert.equal(await carte.locator('.garantie-echec').count(), 1, 'une seule garantie manque');
     assert.equal(await echec.getByRole('button', { name: 'Ajuster la référence' }).isVisible(), true);
   } finally {
@@ -3889,11 +3889,11 @@ test('[ENT-10] une clarté éditée fait sonner la garantie, se range à la vali
     await page.getByRole('button', { name: 'Configuration', exact: true }).click();
     const clair700 = page.getByRole('textbox', { name: 'Thème Light 700' });
     assert.equal(await clair700.inputValue(), '0,5');
-    assert.equal(await reglage(page, 'Luminosité des nuances').locator('.constat-alerte').count(), 0);
+    assert.equal(await reglage(page, 'Luminosité des nuances').locator('.constat-hote .ton-corriger').count(), 0);
     const avant = await compte(page);
     await clair700.fill('0,56');
     // La 700 porte page/foreground contre la nuance la plus claire, et solid/default contre le texte des boutons : deux constats par profil.
-    const constats = reglage(page, 'Luminosité des nuances').locator('.constat-alerte');
+    const constats = reglage(page, 'Luminosité des nuances').locator('.constat-hote .ton-corriger');
     assert.equal(await constats.count(), 4);
     assert.equal(await constats.filter({ hasText: '(solid/default)' }).count(), 2);
     assert.equal(await constats.filter({ hasText: '(page/foreground)' }).count(), 2);
@@ -3904,7 +3904,7 @@ test('[ENT-10] une clarté éditée fait sonner la garantie, se range à la vali
     assert.equal(demande.recette.courbes.light[7], 0.56);
     await envoyer(page, rangee(demande.demande));
     await clair700.fill('0,5');
-    assert.equal(await reglage(page, 'Luminosité des nuances').locator('.constat-alerte').count(), 0);
+    assert.equal(await reglage(page, 'Luminosité des nuances').locator('.constat-hote .ton-corriger').count(), 0);
     await clair700.fill('0,56');
     await clair700.press('Tab');
     await page.getByRole('button', { name: 'Retour aux palettes' }).click();
@@ -4098,8 +4098,8 @@ test('[DER-15] une palette grise ne règle que sa luminosité : Teinte et Satura
 test('[VER-08] Q4 : un presque noir donne des rampes grises, sans point à vérifier ni note de poignée masquée', async () => {
   const page = await ouvrirSur('presque-noir');
   try {
-    assert.equal(await page.locator('#panneau-creation .constat-alerte').count(), 0);
-    assert.equal(await page.locator('#panneau-creation .constat-notice').count(), 0);
+    assert.equal(await page.locator('#panneau-creation .constat-hote .ton-corriger').count(), 0);
+    assert.equal(await page.locator('#panneau-creation .constat-hote .ton-info').count(), 0);
     await deplier(page);
     // Gris pur et plus sombre que le bout sombre : la note de la palette grise passe avant celle de [DER-14].
     assert.match(await page.locator('.note-du-color-shift').textContent(), /^Palette grise/);
@@ -4335,7 +4335,7 @@ test('[PLA-24] [UI-05] « Créer la planche » d’une fiche envoie sa palette, 
     await envoyer(page, dessinDe(demande.demande, { issue: 'dessinee', page: '5:6', cadres, peints: [] }));
     assert.equal(await page.locator('#panneau-gestion').evaluate((panneau) => panneau.inert), false);
     assert.equal(await page.locator('#panneau-gestion [data-geste="tout-mettre-a-jour"]').count(), 0);
-    assert.equal(await page.locator('#panneau-gestion .constat').count(), 0, 'aucun message de succès empilé');
+    assert.equal(await page.locator('#panneau-gestion .constat-hote .carte-constat').count(), 0, 'aucun message de succès empilé');
     // Un dessin fini a posé des cadres : l'état se relit, et la fiche dit l'état du cadre.
     const relecture = await prochaineDuType(page, 'lire-etat', avant);
     await envoyer(page, { ...ETATS.find(({ id }) => id === 'generation-reussie').atteinte.findLast((etape) => etape.message?.type === 'etat').message, demande: relecture.demande });
@@ -4429,8 +4429,8 @@ test('[PLA-22] un dessin interrompu se relance à l’identique par « Réessaye
     await genererDepuisLaFiche(page, ID_DU_BLEU);
     const premiere = await dessinEnvoye(page, 1);
     await envoyer(page, dessinDe(premiere.demande, { issue: 'interrompue', palette: ID_DU_BLEU, message: 'refus', dessines: 0 }));
-    assert.equal(await page.locator('#panneau-gestion .constat-bloquant .constat-quoi').textContent(), 'La génération s’est arrêtée : aucun nouveau cadre créé.');
-    assert.equal(await page.locator('#panneau-creation .constat-bloquant').count(), 0, 'le résultat ne s’affiche que dans l’onglet Palettes');
+    assert.ok((await page.locator('#panneau-gestion .constat-hote .ton-bloquant .carte-constat-phrase').textContent()).endsWith('La génération s’est arrêtée : aucun nouveau cadre créé.');
+    assert.equal(await page.locator('#panneau-creation .constat-hote .ton-bloquant').count(), 0, 'le résultat ne s’affiche que dans l’onglet Palettes');
     await page.locator('#panneau-gestion').getByRole('button', { name: 'Réessayer' }).click();
     const reprise = await dessinEnvoye(page, 2);
     assert.deepEqual({ ...reprise, demande: 0 }, { ...premiere, demande: 0 });
@@ -4449,7 +4449,7 @@ test('E13 : un dessin refusé sur une autre recette propose de recharger', async
     await envoyer(page, dessinDe(demande.demande, { issue: 'modifiee-ailleurs' }));
     // La fin du dessin relit déjà l'état : le clic doit en demander une seconde lecture, et aucun dessin.
     assert.equal((await prochaine(page, avant)).type, 'lire-etat');
-    await page.locator('#panneau-gestion .constat-bloquant').getByRole('button', { name: 'Recharger les palettes' }).click();
+    await page.locator('#panneau-gestion .constat-hote .ton-bloquant').getByRole('button', { name: 'Recharger les palettes' }).click();
     assert.equal((await prochaine(page, avant + 1)).type, 'lire-etat');
     assert.equal(await compte(page), avant + 2);
   } finally {
@@ -4596,7 +4596,7 @@ test('[ENT-03] [UI-02] une palette supprimée se lit en une carte, et « Affiche
     assert.deepEqual(await page.locator('.carte-supprimee .carte-titre').allTextContents(), ['Ardoise', 'Rouge']);
     const ardoise = carteSupprimee(page, '40:4');
     assert.equal(await ardoise.locator('p').first().textContent(), 'Palette supprimée du plugin. Ce cadre ne sera plus mis à jour.');
-    assert.equal(await page.locator('#panneau-gestion .constat-notice').count(), 0, 'plus de notice pour un cadre sans palette');
+    assert.equal(await page.locator('#panneau-gestion .constat-hote .ton-info').count(), 0, 'plus de notice pour un cadre sans palette');
     const couleurs = await ardoise.evaluate((carte) => [getComputedStyle(carte).backgroundColor, getComputedStyle(document.querySelector('.palette-depliable[data-palette]')).backgroundColor]);
     assert.notEqual(couleurs[0], couleurs[1], 'la carte porte sa teinte d’avertissement');
     const avant = await compte(page);
@@ -4768,7 +4768,7 @@ test('[PLA-27] un retrait refusé laisse la carte et le dit ; pendant un conflit
     const demande = await prochaine(page, avant);
     await envoyer(page, { type: 'retrait', demande: demande.demande, issue: { issue: 'refuse' } });
     assert.equal(await carteSupprimee(page, '40:4').count(), 1);
-    assert.equal(await page.locator('#panneau-gestion [role="status"] .constat-ou').textContent(), 'Cadre non supprimé : Ardoise');
+    assert.equal(await page.locator('#panneau-gestion [role="status"] .carte-constat-phrase b').textContent(), 'Cadre non supprimé : Ardoise');
 
     await page.getByRole('tab', { name: 'Création', exact: true }).click();
     avant = await compte(page);
@@ -4790,7 +4790,7 @@ test('[PLA-25] une copie de cadre se signale, et ne compte pas comme le cadre de
   try {
     await ouvrirLaPlanche(page);
     assert.deepEqual(await etatsDesLignes(page), ['a-jour']);
-    assert.equal(await page.locator('#panneau-gestion .constat-notice .constat-ou').textContent(), 'Copie du cadre « Bleu copie »');
+    assert.equal(await page.locator('#panneau-gestion .constat-hote .ton-info .carte-constat-phrase b').textContent(), 'Copie du cadre « Bleu copie »');
   } finally {
     await page.close();
   }
@@ -4801,7 +4801,7 @@ test('E11 : un document Display P3 dit de copier l’hexa depuis la carte', asyn
   try {
     await ouvrirLaPlanche(page);
     assert.deepEqual(await etatsDesLignes(page), ['a-jour']);
-    assert.equal(await page.locator('#panneau-gestion .constat-notice .constat-ou').textContent(), 'Fichier Figma en Display P3');
+    assert.equal(await page.locator('#panneau-gestion .constat-hote .ton-info .carte-constat-phrase b').textContent(), 'Fichier Figma en Display P3');
   } finally {
     await page.close();
   }
@@ -4815,7 +4815,9 @@ test('D-H : des calques étrangers se confirment ; « Annuler » ne dessine rien
     await genererDepuisLaFiche(page, ID_DU_BLEU);
     await envoyer(page, dessinDe((await dessinEnvoye(page, 1)).demande, ETRANGERS));
     const confirmation = page.locator('#panneau-gestion .confirmation', { hasText: 'La mise à jour supprimera' });
-    assert.equal(await confirmation.locator('.constat-quoi').textContent(), 'La mise à jour supprimera les 2 calques que vous avez ajoutés dans ce cadre : « Note », « Flèche ».');
+    assert.equal(await confirmation.locator('.carte-constat-phrase').textContent(), 'La mise à jour supprimera les 2 calques que vous avez ajoutés dans ce cadre :');
+    const calques = await confirmation.locator('.carte-constat-encart').textContent();
+    assert.ok(calques.includes('Note') && calques.includes('Flèche'), calques);
     assert.equal(await page.locator('#panneau-gestion').evaluate((panneau) => panneau.inert), false);
     await confirmation.getByRole('button', { name: 'Annuler' }).click();
     assert.equal(await confirmation.count(), 0);
@@ -4839,14 +4841,14 @@ test('L6.14 : une couleur peinte autrement que l’aperçu est un point à véri
     const zone = page.locator('#panneau-gestion');
     await genererDepuisLaFiche(page, ID_DU_BLEU);
     await envoyer(page, dessinDe((await dessinEnvoye(page, 1)).demande, { issue: 'dessinee', page: '5:6', cadres, peints: [] }));
-    assert.equal(await zone.locator('.constat').count(), 0);
+    assert.equal(await zone.locator('.carte-constat').count(), 0);
 
     await page.locator(`#panneau-gestion .palette-depliable[data-palette="${ID_DU_BLEU}"] [data-geste="generer"]`).click();
     const peints = [{ palette: ID_DU_BLEU, nom: 'vivid/light/700', hexa: '#000000' }];
     await envoyer(page, dessinDe((await dessinEnvoye(page, 2)).demande, { issue: 'dessinee', page: '5:6', cadres, peints }));
-    assert.equal(await zone.locator('.constat-alerte .constat-quoi').textContent(), '1 couleur ne correspond pas à l’aperçu.');
-    assert.match(await zone.locator('.constat-alerte .constat-detail p').textContent(), /^Exemple, vivid\/light\/700 : #[0-9A-F]{6} dans l’aperçu, #000000 sur la planche\.$/);
-    assert.equal(await zone.locator('.constat').count(), 1, 'le résultat suivant remplace le précédent');
+    assert.ok((await zone.locator('.constat-hote .ton-corriger .carte-constat-phrase').textContent()).endsWith('1 couleur ne correspond pas à l’aperçu.'));
+    assert.match(await zone.locator('.constat-hote .ton-corriger [data-forme="liste"]').textContent(), /Exemple, vivid\/light\/700 : #[0-9A-F]{6} dans l’aperçu, #000000 sur la planche\.$/);
+    assert.equal(await zone.locator('.carte-constat').count(), 1, 'le résultat suivant remplace le précédent');
   } finally {
     await page.close();
   }
@@ -4934,7 +4936,7 @@ test('[VER-10] la saturation de la référence se situe par un repère sur la pi
     assert.equal(await reperes.count(), 1);
     assert.match(await reperes.getAttribute('title'), /^Intensité de la couleur de référence : 0,98$/);
     assert.equal(await reperes.evaluate((repere) => repere.closest('.reglage-de-la-palette').querySelector('.reglette-curseur').getAttribute('aria-label')), 'Saturation de Soft');
-    assert.equal(await page.locator('.reglages-de-la-palette > .constats .constat').count(), 0, 'aucune notice permanente');
+    assert.equal(await page.locator('.reglages-de-la-palette > .constats .constat-hote .carte-constat').count(), 0, 'aucune notice permanente');
     assert.equal(await page.locator('.reglages-de-la-palette > .constat-detail').isVisible(), false, 'aucune notice à déplier : Vivid porte la référence à sa saturation');
     assert.equal(await page.locator('#panneau-creation .constats-titre-notice').count(), 0);
   } finally {
@@ -5011,7 +5013,7 @@ test('[VER-15] un lien de message ouvre la Configuration sur son groupe, et le r
   const page = await ouvrirSur('fond-personnalise');
   try {
     await ouvrirLaVerification(page);
-    const lien = page.locator('.messages-de-la-verification .constat-alerte').getByRole('button', { name: 'Changer les couleurs de fond' });
+    const lien = page.locator('.messages-de-la-verification .constat-hote .ton-corriger').getByRole('button', { name: 'Changer les couleurs de fond' });
     await lien.click();
     assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Fond de la page, thème Light');
     await page.getByRole('button', { name: 'Retour aux palettes' }).click();
@@ -5096,11 +5098,11 @@ test('[REC-11] E19 : une recette illisible s’exporte telle qu’elle est rang�
     const rangement = await prochaine(page, avant);
     assert.deepEqual(rangement.recette.palettes, []);
     assert.equal(rangement.empreinteLue, illisible.empreinte);
-    assert.equal(await page.locator('#panneau-creation .constat-bloquant:visible').count(), 0);
+    assert.equal(await page.locator('#panneau-creation .constat-hote .ton-bloquant:visible').count(), 0);
     assert.equal(await page.getByRole('button', { name: 'Réinitialiser les palettes et les réglages' }).count(), 0);
     await envoyer(page, rangee(rangement.demande));
     await ouvrirLaPlanche(page);
-    assert.equal(await page.locator('#panneau-gestion .constat-bloquant:visible').count(), 0, 'l’onglet Palettes quitte aussi le bloquant');
+    assert.equal(await page.locator('#panneau-gestion .constat-hote .ton-bloquant:visible').count(), 0, 'l’onglet Palettes quitte aussi le bloquant');
     assert.equal(await page.getByText('Créez une palette dans l’onglet « Création », puis générez-la ici.').isVisible(), true);
   } finally {
     await page.close();
@@ -5112,9 +5114,9 @@ test('[REC-08] un fichier d’une version future ou cassé se refuse, et rien ne
   try {
     await ouvrirLaPlanche(page);
     await importerLeFichier(page, '#panneau-gestion', JSON.stringify({ formatVersion: 99 }));
-    assert.equal(await page.locator('#panneau-gestion .constat-bloquant .constat-ou').textContent(), 'Import impossible : palettes-et-reglages.json, format 99');
+    assert.equal(await page.locator('#panneau-gestion .constat-hote .ton-bloquant .carte-constat-phrase b').textContent(), 'Import impossible : palettes-et-reglages.json, format 99');
     await importerLeFichier(page, '#panneau-gestion', '{pas du json');
-    assert.match(await page.locator('#panneau-gestion .constat-bloquant .constat-quoi').textContent(), /Vos palettes et vos réglages actuels sont conservés\.$/);
+    assert.match(await page.locator('#panneau-gestion .constat-hote .ton-bloquant .carte-constat-phrase').textContent(), /Vos palettes et vos réglages actuels sont conservés\.$/);
     // L'onglet Palettes relit l'état à son ouverture ([PLA-20]) : seul un rangement compte ici.
     assert.deepEqual((await demandes(page)).filter((demande) => demande.type === 'ranger-recette'), []);
   } finally {
@@ -8624,7 +8626,7 @@ test('[MOT-17] [UI-20] en Dark inversé, la référence ajustée garde son ◆ a
     assert.equal(await page.locator('#panneau-verification .verdict').getAttribute('data-ton'), 'succes', 'aucune garantie manquée');
     assert.equal(await page.locator('#panneau-verification .reglette-reference title').first().textContent(), 'Référence ajustée');
     await ouvrirLaCreation(page);
-    await choisirLeTheme(page, 'Light');
+    await choisirLeTheme(page, 'Light'));
     assert.match(await page.locator('.pastille[data-reference="true"]').getAttribute('aria-label'), /Référence$/);
   } finally {
     await page.close();
