@@ -5,7 +5,7 @@
  */
 import { API_GITHUB } from '@ucm-kit/core/protocoles';
 import { decodeBase64, encodeBase64 } from '../base64';
-import { ErreurDeForge } from './forge';
+import { derniereVersionDuFichier, ErreurDeForge } from './forge';
 import type { DemandeOuverte, EcritureDemandee, FichierLu, Forge } from './forge';
 import { TERMES_GITHUB } from './termes';
 
@@ -159,6 +159,23 @@ export function forgeGithub(config: ConfigurationDeForge): Forge {
     return demandes;
   }
 
+  function derniereVersion(chemin: string) {
+    return derniereVersionDuFichier(chemin, async (limite) => {
+      const commits = await githubRequest<Array<{ sha: string; commit: { author: { date: string | null } } }>>(
+        `/repos/${repository}/commits?path=${encodeURIComponent(chemin)}&sha=${encodeURIComponent(config.baseBranch)}&per_page=${limite}`,
+      );
+      return (commits ?? []).map((commit) => ({ sha: commit.sha, creeeLe: commit.commit.author.date }));
+    }, lireFichier, async (sha, page) => {
+      const demandes = await githubRequest<Array<{ created_at: string | null; merged_at: string | null; base: { ref: string } }>>(
+        `/repos/${repository}/commits/${encodeURIComponent(sha)}/pulls?per_page=100${page === 1 ? '' : `&page=${page}`}`,
+      );
+      return (demandes ?? []).map((demande) => ({
+        creeeLe: demande.created_at,
+        fusionneeVersBase: !!demande.merged_at && demande.base.ref === config.baseBranch,
+      }));
+    });
+  }
+
   /** Branche depuis la tête de la base, fichier par l'API Contents, puis pull request. */
   async function publier(ecriture: EcritureDemandee): Promise<string> {
     const baseRef = await githubRequest<{ object: { sha: string } }>(
@@ -209,6 +226,7 @@ export function forgeGithub(config: ConfigurationDeForge): Forge {
     baseBranch: config.baseBranch,
     testerDepot: async () => { await githubRequest(`/repos/${repository}`); },
     lireFichier,
+    derniereVersion,
     demandesOuvertes,
     publier,
     sansLienAutomatique: sansLienAutomatiqueGithub,

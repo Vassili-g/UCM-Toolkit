@@ -8,7 +8,7 @@
  */
 import { API_GITLAB } from '@ucm-kit/core/protocoles';
 import { decodeBase64 } from '../base64';
-import { ErreurDeForge } from './forge';
+import { derniereVersionDuFichier, ErreurDeForge } from './forge';
 import type { DemandeOuverte, EcritureDemandee, FichierLu, Forge } from './forge';
 import type { ConfigurationDeForge } from './github';
 import { TERMES_GITLAB } from './termes';
@@ -142,6 +142,23 @@ export function forgeGitlab(config: ConfigurationDeForge): Forge {
     return demandes;
   }
 
+  function derniereVersion(chemin: string) {
+    return derniereVersionDuFichier(chemin, async (limite) => {
+      const commits = await gitlabRequest<Array<{ id: string; authored_date: string | null }>>(
+        `${projet}/repository/commits?path=${encodeURIComponent(chemin)}&ref_name=${encodeURIComponent(config.baseBranch)}&per_page=${limite}`,
+      );
+      return (commits ?? []).map((commit) => ({ sha: commit.id, creeeLe: commit.authored_date }));
+    }, lireFichier, async (sha, page) => {
+      const demandes = await gitlabRequest<Array<{ created_at: string | null; state: string; target_branch: string }>>(
+        `${projet}/repository/commits/${encodeURIComponent(sha)}/merge_requests?per_page=100${page === 1 ? '' : `&page=${page}`}`,
+      );
+      return (demandes ?? []).map((demande) => ({
+        creeeLe: demande.created_at,
+        fusionneeVersBase: demande.state === 'merged' && demande.target_branch === config.baseBranch,
+      }));
+    });
+  }
+
   /**
    * Un commit crée la branche et le fichier d'un seul appel, depuis la version
    * lue : GitLab refuse en 400 une branche qui existe déjà et ne crée alors
@@ -204,6 +221,7 @@ export function forgeGitlab(config: ConfigurationDeForge): Forge {
     baseBranch: config.baseBranch,
     testerDepot: async () => { await gitlabRequest(projet); },
     lireFichier,
+    derniereVersion,
     demandesOuvertes,
     publier,
     sansLienAutomatique: sansLienAutomatiqueGitlab,

@@ -928,8 +928,10 @@ derrière le port `Forge` ; `src/depot.ts` porte tout ce qui n'en dépend pas.
 
 `lireAvantEcriture` compose `lireLeDepot` (lecture du dépôt par le réseau) et
 `jugerLeDepot` (jugement pur). Le jumeau se mesure à la seule dernière
-publication, la demande ouverte la plus récente par date de création, sinon le
-fichier de la base.
+publication connue. Pour les tokens, la lecture retrouve aussi la dernière version
+du fichier dans l'historique de la branche de base, même après sa suppression.
+Elle la date par la création de la plus ancienne demande fusionnée vers cette
+base qui a apporté le commit, sinon par la date d'auteur de ce commit.
 Le mode Tokens lit le dépôt et les variables à son ouverture et à chaque
 Actualiser, puis garde ces lectures et transmet le relevé des collections à
 l'interface. En export local, la lecture du dépôt ne fait aucun appel réseau.
