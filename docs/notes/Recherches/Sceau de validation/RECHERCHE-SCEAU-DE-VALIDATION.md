@@ -215,6 +215,70 @@ Proposition technique, lui faire utiliser le lecteur du kit et la même adresse 
 La valeur `ucm` déclencherait l'exigence du sceau, et `libre` l'exemption déjà décidée.
 L'absence de déclaration et les deux états illisibles demandent une décision distincte (Q7).
 
+## Marque visible dans Figma
+
+Case 3.4 du [plan](./PLAN-P34.md). Le sceau vit dans les données partagées du component set, que Figma ne montre pas. Le mainteneur demande que chaque composant d'un fichier `ucm` montre son état de validation sur le canevas, sans plugin ouvert. Les sources sont V1 à V13. La [maquette](./MAQUETTE-MARQUE-DU-SCEAU.html) montre chaque option sur un composant.
+
+| Moyen | Visible sans sélection | Sur les instances | Plan et siège | Retouche faite plugin fermé | Changement reçu par l'analyse |
+|---|---|---|---|---|---|
+| Annotation colorée | probable, pas documenté (V3, V4) | non, rapporté (V5) | Professional ou plus, siège Full, pour l'écriture dans l'interface (V2) | rien | `PROPERTY_CHANGE` sur `annotations`, rapporté (V6) |
+| Calque témoin à côté du component set | oui | non | tous | rien | un nœud hors du sujet |
+| Statut du Dev Mode (`devStatus`) | oui, au-dessus du coin du composant (V9) | non documenté | Professional ou plus, siège Full ou Dev ; « Completed » demande Organization (V9) | Figma passe seul le statut à « Changed » (V9) | non documenté (V11) |
+| Bouton de relance (`setRelaunchData`) | non, seulement nœud sélectionné (V7) | rapporté (V8) | tous | rien | non documenté (V11) |
+| Description du composant | non | dans le panneau de l'instance (V10) | tous | rien | `PROPERTY_CHANGE` sur `description` (V11) |
+
+L'annotation s'écrit depuis un plugin en mode Design, d'après une sonde publiée (V1). Elle porte un texte et une catégorie du fichier, de huit couleurs possibles (V12). Son affichage en mode Design dépend d'un réglage « View > Annotations » dont le défaut n'est pas documenté (V3).
+
+Le calque témoin reprend le geste des règles d'usage. `creerRegles` (`packages/plugin-exporter/src/code.ts`) pose déjà un conteneur à côté du composant, que le designer connaît. Le témoin n'est pas un descendant du component set, donc `porteeDuChangement` (`packages/plugin-socle/src/composant/analyse/couverture.ts`) le classe hors du sujet. Il ne doit pas être une instance du composant.
+
+Le statut du Dev Mode se pose seulement sur un nœud placé directement sous une page ou une section, et la doc ne cite pas le component set (V8, V9). Il n'a que deux valeurs, `READY_FOR_DEV` et `COMPLETED` : un composant refusé n'y a aucune marque (V9). L'API ne lit pas l'état « Changed ». Figma le pose aussi pour une retouche sans effet sur le contrat, et ne le pose pas pour un changement de valeur de variable ou de style (V9). Ce statut appartient aussi à l'équipe qui suit son passage aux développeurs dans le Dev Mode : Architect l'écraserait.
+
+Le bouton de relance ne se voit qu'à la sélection, donc il ne répond pas à « d'un coup d'œil ». Il sert de complément, avec une description de trois lignes et un bouton « Ouvrir dans UCM Architect » déclaré dans le manifeste (V7).
+
+La description du composant est écartée. Elle porte la documentation du designer et part avec la library (V10).
+
+### Retouche faite plugin fermé
+
+Seul le statut du Dev Mode montre une retouche sans plugin ouvert. L'annotation et le calque témoin portent la date de la validation, et changent à la prochaine analyse d'Architect. Dans tous les cas, l'Exporter juge sur l'empreinte (décision 1). La marque informe le designer et ne décide rien.
+
+### Ce que chaque option écrit
+
+- Annotation : une annotation d'UCM dans `annotations` du component set, sans toucher aux autres, et une catégorie « UCM » dans le fichier. Architect retire la sienne. L'annulation par Ctrl+Z n'est pas établie (V6).
+- Calque témoin : un nœud verrouillé sur la page. Le designer le supprime à la main.
+- Statut du Dev Mode : `devStatus` du nœud, que `null` retire, avec le statut que l'équipe avait posé.
+- Bouton de relance : `setRelaunchData`, que `{}` retire.
+
+Chaque option tient les règles de la case 3.4. La marque n'entre pas dans le contrat, donc pas dans l'empreinte. Elle existe seulement dans un fichier `ucm`, et une pièce interne n'en porte pas. Architect l'écrit sous la même place d'écriture que le sceau. Une annotation ou un statut demande que `porteeDuChangement` classe aussi hors du sujet un changement des seules propriétés `annotations` ou `devStatus`, comme les données de plugin. Le moteur n'en lit aucune : `rg "annotations|devStatus|RelaunchData"` ne trouve rien dans le socle, l'Exporter, Architect ni le kit.
+
+### Proposition
+
+Je recommande le calque témoin, avec le bouton de relance en complément. Le témoin se voit sur tout plan, sans réglage d'affichage, et reprend un geste que le designer connaît. Il coûte un nœud par composant sur la page, et il ne signale pas une retouche faite plugin fermé : seule sa date en parle. Le statut du Dev Mode devient le meilleur choix si l'équipe ne s'en sert pas et a le plan Professional, car Figma y montre seul la retouche.
+
+### Relevés à faire dans Figma
+
+Ils entrent dans la case 5.4 du plan.
+
+1. Poser une annotation colorée sur un component set depuis un plugin, en mode Design. Regarder le canevas avec « View > Annotations » coché, puis décoché, sur un fichier neuf.
+2. Poser `devStatus` sur un component set, sur un variant seul et sur un composant autonome. Noter les erreurs, puis retoucher le composant et regarder l'état « Changed ».
+3. Écrire chaque marque, puis faire Ctrl+Z. Journaliser `documentchange` pendant l'écriture.
+4. Publier la library et regarder une instance dans un fichier consommateur.
+
+### Sources
+
+- V1. Sonde de `node.annotations` en mode Design, Figma Desktop 126.12.8, [figma-plugin-field-notes](https://github.com/muloka/figma-plugin-field-notes).
+- V2. [Add measurements and annotate designs](https://help.figma.com/hc/en-us/articles/20774752502935-Add-measurements-and-annotate-designs), aide Figma : écriture en Design ou Dev Mode, plans et sièges, catégories copiées avec les calques.
+- V3. Même page : annotations visibles par défaut en Dev Mode, masquées par « View > Annotations ».
+- V4. Forum Figma, [annotations en mode Design](https://forum.figma.com/share-your-feedback-26/annotations-green-in-design-mode-39377), et [visibilité côté Design](https://forum.figma.com/t/toggle-visibility-of-devmode-annotations-on-the-design-side/64865).
+- V5. Forum Figma, [annotations des instances et des composants principaux](https://forum.figma.com/ask-the-community-7/dev-mode-annotations-in-instances-vs-main-components-34326).
+- V6. [figma-plugin-field-notes](https://github.com/muloka/figma-plugin-field-notes), notes sur `documentchange`.
+- V7. [setRelaunchData](https://developers.figma.com/docs/plugins/api/properties/nodes-setrelaunchdata/) et [manifeste](https://developers.figma.com/docs/plugins/manifest/), doc des plugins.
+- V8. [Version 1, update 19](https://developers.figma.com/docs/plugins/updates/2020/11/19/version-1-update-19/), et [ComponentNode](https://developers.figma.com/docs/plugins/api/ComponentNode/), doc des plugins.
+- V9. [Dev Mode statuses and notifications](https://help.figma.com/hc/en-us/articles/26781702258583-Dev-Mode-statuses-and-notifications), aide Figma, et [DevStatus](https://developers.figma.com/docs/plugins/api/DevStatus), doc des plugins.
+- V10. [Add descriptions to styles, components and variables](https://help.figma.com/hc/en-us/articles/7938814091287-Add-descriptions-to-styles-components-and-variables), aide Figma.
+- V11. [NodeChangeProperty](https://developers.figma.com/docs/plugins/api/NodeChangeProperty/), doc des plugins : `description` et `pluginData` y figurent, ni `annotations`, ni `devStatus`, ni la relaunch data.
+- V12. [Annotation](https://developers.figma.com/docs/plugins/api/Annotation/) et [AnnotationCategoryColor](https://developers.figma.com/docs/plugins/api/AnnotationCategoryColor/), doc des plugins.
+- V13. Plugins publics : [DevReady](https://github.com/shantanunautiyal/Dev-Ready) écrit des annotations ou `devStatus`, [Status Annotations](https://github.com/thomas-lowry/status-annotations) pose des pastilles sur le canevas. Aucun plugin public trouvé ne marque une validation par la relaunch data ou la description.
+
 ## Décisions du mainteneur
 
 La décision n répond à la question Qn de la section suivante.
@@ -244,3 +308,6 @@ Les cinq relevés Figma de la section « Survie du sceau dans Figma » ne retien
 8. Une copie ou une branche peut-elle conserver sa validation ? Les options sont l'acceptation après recalcul identique ou une nouvelle validation de chaque copie et après fusion. Je recommande l'acceptation seulement si le contenu, le contexte, les ignorés et les versions concordent après recalcul complet. Un changement des identifiants inclus dans B invaliderait le sceau. Exiger une nouvelle validation même à contenu identique demanderait aussi une identité d'origine distincte, dont la disponibilité reste à relever (S2, S5, F6 à F8).
 9. Le refus en full UCM couvre-t-il aussi le téléchargement local ? Les options sont le refus de tout contrat ou celui de la publication vers un dépôt seulement. Je recommande le refus de tout contrat sans sceau valide, y compris au repli local. Le découpage actuel entre analyser et publier impose de placer la garde sur les deux sorties (S16).
 10. Le sceau expire-t-il avec le temps ? Les options sont aucune expiration ou un délai choisi. Je recommande aucune expiration temporelle. Le contenu, les ignorés et les versions détermineraient sa validité. La date indiquerait la validation inscrite, puisque les contrôles portent sur ces entrées (S6, S8).
+11. Quel moyen porte la marque visible : annotation colorée, calque témoin ou statut du Dev Mode ? Je recommande le calque témoin, avec le bouton de relance en complément. Il se voit sur tout plan et sans réglage d'affichage. Le statut du Dev Mode montrerait seul une retouche faite plugin fermé, mais il demande le plan Professional et écrase le statut que l'équipe pose pour ses développeurs (section « Marque visible dans Figma »).
+12. Un composant analysé et refusé porte-t-il une marque « Pas encore validé pour l’export » ? Je recommande oui, et aucune marque sur un composant jamais analysé. Sans marque de refus, un composant refusé ressemblerait à un composant que personne n'a analysé.
+13. Un calque témoin supprimé par le designer revient-il à la pose suivante ? Je recommande oui : la marque suit le sceau, et un fichier où certains composants validés n'ont pas de marque trompe le lecteur.
