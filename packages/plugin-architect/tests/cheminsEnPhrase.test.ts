@@ -179,14 +179,19 @@ const EXCEPTIONS: ReadonlyArray<{ readonly fichier: string; readonly extrait: st
   { fichier: 'structure.ts', extrait: 'viser: (cible: string): string => `Viser ${cible}`', raison: 'libellé d’un bouton de réponse, posé par textContent' },
   { fichier: 'questions.ts', extrait: 'adopter: (cible: number', raison: 'libellé d’un bouton, et `cible` est une valeur en pixels' },
   { fichier: 'questions.ts', extrait: 'valeurChange: (layer: string, token: string, valeur: number, cible: number)', raison: '`cible` est une valeur en pixels, le chemin `token` est déjà entre accents graves' },
-  { fichier: 'ignores.ts', extrait: 'const debut = `Le contraste du ${CHAMPS_DE_CONTRASTE', raison: '`cible` est ici un nom de layer déjà entre accents graves, pas un chemin' },
+  { fichier: 'textesDesConstats.ts', extrait: 'const debut = `Le contraste du ${CHAMPS_DE_CONTRASTE', raison: '`cible` est ici un nom de layer déjà entre accents graves, pas un chemin' },
 ];
 
 function insertionsSansAccentsGraves(): Array<{ readonly fichier: string; readonly ligne: string }> {
   const dossier = path.join(__dirname, '..', 'src', 'ui', 'textes');
   const trouvees: Array<{ fichier: string; ligne: string }> = [];
-  for (const fichier of readdirSync(dossier).filter((nom) => nom.endsWith('.ts'))) {
-    for (const ligne of readFileSync(path.join(dossier, fichier), 'utf8').split(/\r?\n/)) {
+  // Les phrases des constats sont dans le kit : le même scan les lit là.
+  const sources = [
+    ...readdirSync(dossier).filter((nom) => nom.endsWith('.ts')).map((fichier) => ({ fichier, chemin: path.join(dossier, fichier) })),
+    { fichier: 'textesDesConstats.ts', chemin: path.join(__dirname, '..', '..', 'kit', 'src', 'controles', 'textesDesConstats.ts') },
+  ];
+  for (const { fichier, chemin } of sources) {
+    for (const ligne of readFileSync(chemin, 'utf8').split(/\r?\n/)) {
       for (const insertion of ligne.matchAll(new RegExp(`\\$\\{(${PARAMETRES_DE_CHEMIN.join('|')})\\}`, 'g'))) {
         const index = insertion.index ?? 0;
         const avant = ligne.slice(Math.max(0, index - 2), index);

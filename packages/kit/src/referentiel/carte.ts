@@ -20,6 +20,10 @@ export const morceauTexte = (texte: string): Morceau => ({ texte });
 export const morceauMention = (mention: Mention): Morceau => ({ mention });
 export const morceauEmphase = (emphase: string): Morceau => ({ emphase });
 
+/** Le texte d'une phrase sans mise en forme, pour un nom accessible : une emphase entre accents graves, une mention par ses segments séparés d'une espace. */
+export const aplatirLesMorceaux = (morceaux: readonly Morceau[]): string =>
+  morceaux.map((m) => ('texte' in m ? m.texte : 'emphase' in m ? `\`${m.emphase}\`` : m.mention.segments.map((segment) => segment.texte).join(' '))).join('');
+
 /** Une correction, une correction par modèle ou une question : une tête sans gravité, au liseré neutre. */
 export type GabaritDeCarte = 'correction' | 'modele' | 'question';
 

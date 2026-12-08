@@ -1,22 +1,10 @@
 /** Les textes de « À faire dans Figma » en mode Tokens, des corrections de structure (variables manquantes, crans, modes, scopes), et de leur application. */
 
-import { INDICE_CRAN_SANS_SENS } from '@ucm-kit/core/controles';
+import { enListe as liste, GESTES_DE_STRUCTURE, INDICE_CRAN_SANS_SENS, SCOPES_DE_FIGMA, scopeDeFigma } from '@ucm-kit/core/controles';
 
 const variables = (nombre: number): string => (nombre === 1 ? '1 variable' : `${nombre} variables`);
 const corrections = (nombre: number): string => (nombre === 1 ? '1 correction' : `${nombre} corrections`);
-const liste = (mots: readonly string[]): string => (mots.length < 2 ? mots.join('') : `${mots.slice(0, -1).join(', ')} et ${mots[mots.length - 1]}`);
 const listeOu = (mots: readonly string[]): string => (mots.length < 2 ? mots.join('') : `${mots.slice(0, -1).join(', ')} ou ${mots[mots.length - 1]}`);
-
-/** Les cases de l'onglet Scope de la fenêtre Edit variable de Figma, par identifiant de l'API, dans l'ordre de la fenêtre. */
-const SCOPES_DE_FIGMA: ReadonlyArray<readonly [string, string]> = [
-  ['ALL_SCOPES', 'Show in all'],
-  ['ALL_FILLS', 'All fills'],
-  ['FRAME_FILL', 'Frame fill'],
-  ['SHAPE_FILL', 'Shape fill'],
-  ['TEXT_FILL', 'Text fill'],
-  ['STROKE_COLOR', 'Stroke'],
-  ['EFFECT_COLOR', 'Effects'],
-];
 
 export const TEXTES_STRUCTURE = {
   // Onglet : une lecture qui n'a pas abouti ne dit jamais que rien n'est à régler (E4.2)
@@ -102,12 +90,9 @@ export const TEXTES_STRUCTURE = {
     fin: modes === 1 ? '1 mode.' : `${modes} modes.`,
   }),
   voirLesVariablesDuGroupe: (nombre: number): string => (nombre === 1 ? 'Voir la variable' : `Voir les ${nombre} variables`),
-  // Où le régler
-  autreCible: 'Choisissez une autre cible dans la fenêtre Variables',
-  activerLaLibrary: (library: string): string => `Activez la library ${library} dans Assets, Libraries`,
-  donnerUneValeurEnMode: (mode: string): string => `Donnez-lui une valeur en ${mode} dans la fenêtre Variables`,
+  // Où le régler : les gestes de structure sont dans le kit, que les constats de composant disent aussi
+  ...GESTES_DE_STRUCTURE,
   donnerUneValeur: 'Donnez-lui une valeur dans la fenêtre Variables',
-  lierALaCouleur: 'Liez-la à une couleur de brands dans la fenêtre Variables',
   creerLaVariable: (role: string): string => `Créez ${role} dans la fenêtre Variables`,
   choisirLEcriture: 'Choisissez l’écriture des noms dans Nomenclature. Architect pourra alors la créer',
   ajouterLeCran: 'Ajoutez cette nuance avec UCM Palettes',
@@ -171,7 +156,7 @@ export const TEXTES_STRUCTURE = {
   legendeAujourdhui: 'Aujourd’hui',
   enPixels: (valeur: number): string => `${valeur} px`,
   legendeApres: 'Après l’application',
-  scopeDeFigma: (identifiant: string): string => SCOPES_DE_FIGMA.find(([cle]) => cle === identifiant)?.[1] ?? identifiant,
+  scopeDeFigma,
   rangDeScope: (identifiant: string): number => {
     const rang = SCOPES_DE_FIGMA.findIndex(([cle]) => cle === identifiant);
     return rang < 0 ? SCOPES_DE_FIGMA.length : rang;

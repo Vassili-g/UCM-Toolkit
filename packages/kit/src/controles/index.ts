@@ -8,6 +8,12 @@ export { constatPorteUneProposition, sansLaProposition } from './constat.js';
 export type { TypeDAlerte } from '../referentiel/signaux.js';
 export type { CodeDeConstat } from './codes.js';
 export { CODES_DES_CONSTATS } from './codes.js';
+export type { ContexteDePhrase, DetailDePhrase, InformationDePhrase, LiaisonDuVariantAffiche, LieuDePhrase, LigneDeModele, ModeleDePhrase, PhraseDeConstat } from './phrasesDesConstats.js';
+export {
+  calqueDe, champPeint, constatDuGroupe, familleDuChamp, FAIT_DE_LA_MENTION_DU_LAYER, lireLaMentionDuLayer, morceauxDePhrase, nomsDesVariants, phraseDeConstat,
+  phraseDInformation, sorteDuToken,
+} from './phrasesDesConstats.js';
+export { citationDeMention, duLayerCite, enListe, GESTES_DE_STRUCTURE, MOTIF_DE_CITATION, SCOPES_DE_FIGMA, scopeDeFigma, TEXTES_DES_CONSTATS } from './textesDesConstats.js';
 export type { NiveauWcag, VueDeContraste } from './accessibilite.js';
 export type { CouleursDeLaPiece, EmplacementIncertain, FondDeLOccurrence, OccurrenceDeContraste, PoseDeLOccurrence, RepeintDeLOccurrence } from './contrasteDesPieces.js';
 export {
