@@ -46,130 +46,10 @@ const VERSION_CONTRAT = /CONTRACT_VERSION = '([^']+)'/.exec(
 )[1];
 
 /*
- * Les avertissements ci-dessous sont copiés du moteur, verbatim, parce que
- * le protocole de relecture exige de regarder l'interface sous le pire contenu
- * réel et non sous
- * un texte d'exemple qui tiendrait toujours sur une ligne. Ce sont des
- * échantillons, pas une autorité : si le moteur reformule le sien, la capture
- * perd un peu de réalisme, rien de plus.
- *
- * Ils sont écrits en trois parties, comme le moteur les écrit : une
- * carte se regarde avec les longueurs réelles de chacune, pas avec un
- * paragraphe recoupé pour la capture.
+ * L'avertissement ci-dessous est copié du moteur, verbatim, en trois parties comme le moteur les écrit : une alerte se regarde
+ * avec les longueurs réelles de chacune. C'est un échantillon, pas une autorité. Depuis P23 (4.3), le mode Composant ne reçoit
+ * plus de constat du moteur ; seul le mode Tokens en reçoit.
  */
-const AVERTISSEMENT_STROKE = { // extractSlotTokens.ts, strokeAlignment
-  famille: 'non-exportes',
-  calque: 'Border',
-  titre: "Layer « Border » : l’alignement du stroke est illisible.",
-  impact: "Le contrat ne dira pas s’il est inside, center ou outside.",
-  action: "Vérifiez ce réglage dans Figma, puis réexportez.",
-};
-const AVERTISSEMENT_AUTO_LAYOUT = { // extractLayout.ts, warnMissingDirection
-  famille: 'disposition',
-  calque: 'Button / Primary',
-  titre: "Layer « Button / Primary » : il n'utilise pas d'auto layout.",
-  impact: "Le contrat annonce par défaut une disposition horizontale : le développeur placera ses calques autrement que dans Figma.",
-  action: "Appliquez un auto layout à ce calque, puis réexportez.",
-};
-const AVERTISSEMENT_TEXT_STYLE = { // extractVariantTypography.ts — nomme un style, pas un node
-  famille: 'variables',
-  titre: "Style de texte « Body / Regular », line height : aucune variable Figma n'est reliée.",
-  impact: "Cette propriété typographique manquera au développeur.",
-  action: "Reliez-la à une variable dans le style de texte, puis réexportez.",
-};
-const AVERTISSEMENT_SANS_TEXT_STYLE = { // extractVariantTypography.ts, loadTextStyle
-  famille: 'styles',
-  calque: 'text',
-  titre: "Layer « text » : aucun style de texte unique n'est appliqué.",
-  impact: "Sa typographie manquera au développeur.",
-  action: "Appliquez un style de texte au calque entier, puis réexportez.",
-};
-// Les trois messages qui visent la racine de chaque variant du set exporté.
-const AVERTISSEMENT_BORNE_DES_VARIANTS = { // nodeBindings.ts, resolveSizeBounds
-  famille: 'variables',
-  calque: 'Variants',
-  titre: "Dimensions minimales ou maximales sans variable associée.",
-  impact: "Ces variants définissent un **min width** sans variable. Ces valeurs ne seront pas exportées.",
-  action: "Reliez ces paramètres à une variable dans chaque variant concerné, puis réexportez.",
-};
-const AVERTISSEMENT_OMBRE_DES_VARIANTS = { // effectStyles.ts, effet sans effect style
-  famille: 'styles',
-  calque: 'Variants',
-  titre: "effect : aucun style d’effets appliqué.",
-  impact: "Le contrat ne transmettra pas les ombres ou les flous des variants concernés.",
-  action: "Appliquez un style d’effets à chaque variant concerné, puis réexportez.",
-};
-const AVERTISSEMENT_FILL_DES_VARIANTS = { // extractSlotTokens.ts, warnPeinturesLibres
-  famille: 'variables',
-  calque: 'Variants',
-  titre: "fill : couleur sans variable associée.",
-  impact: "Le contrat ne transmettra pas les couleurs sans variable associée.",
-  action: "Reliez chaque couleur concernée à une variable dans les variants sélectionnés, puis réexportez.",
-};
-const AVERTISSEMENT_GAP_DES_VARIANTS = { // nodeBindings.ts, resolveGroup
-  famille: 'variables',
-  calque: 'Variants',
-  titre: "gap : aucune variable Figma n’est reliée à cette propriété.",
-  impact: "Le contrat n'exportera pas cette propriété.",
-  action: "Reliez cette propriété à une variable Figma, puis réexportez.",
-};
-const AVERTISSEMENT_COMPOSE = { // exportComponent.ts, dépendance non placée
-  famille: 'imbriques',
-  calque: 'Icon slot',
-  titre: "Layer « Icon slot » : il contient le composant « Icon », mais le contrat ne décrit ce calque nulle part.",
-  impact: "Le développeur ne rendra pas « Icon » dans ce composant.",
-  action: "Placez ce calque dans le cadre en auto layout qui porte le gap et le padding, puis réexportez.",
-};
-
-// code.ts, signalerLesImbriques. Sept propriétés : c'est ce volume qui a fait
-// passer l'énumération en liste, et l'état doit le montrer.
-const IMBRIQUE_SANS_REGLES_BOUTON = {
-  severite: 'danger',
-  famille: 'imbriques',
-  titre: 'Le composant « Alert » intègre « Button », dont 7 propriétés ne sont pas documentées :',
-  elements: ['color', 'variant', 'state', 'size', 'label', 'iconLeft', 'iconRight'],
-  impact: 'Le contrat de « Alert » décrit les calques de « Button » sans indiquer qu’il faut réutiliser ce composant.',
-  action: 'Sélectionnez le composant principal « Button », puis créez et complétez ses règles d’usage. Relancez ensuite l’analyse de « Alert ».',
-};
-const IMBRIQUE_SANS_REGLES_ICONE = {
-  severite: 'danger',
-  famille: 'imbriques',
-  titre: 'Le composant « Alert » intègre « Icon », dont une propriété n’est pas documentée :',
-  elements: ['iconName'],
-  impact: 'Le contrat de « Alert » décrit les calques de « Icon » sans indiquer qu’il faut réutiliser ce composant.',
-  action: 'Sélectionnez le composant principal « Icon », puis créez et complétez ses règles d’usage. Relancez ensuite l’analyse de « Alert ».',
-};
-/** Un imbriqué qui ne déclare rien : le point n'a aucune liste à poser. */
-const IMBRIQUE_SANS_REGLES_NU = {
-  severite: 'danger',
-  famille: 'imbriques',
-  titre: 'Le composant « Alert » intègre « Divider », qui n’a pas ses règles d’usage.',
-  impact: 'Sans les règles de « Divider », le contrat de « Alert » décrit les internes de « Divider » au lieu de le réutiliser.',
-  action: 'Créez et complétez les règles de « Divider », puis relancez l’analyse de « Alert » avant de l’exporter.',
-};
-/** Un imbriqué venu d'une bibliothèque : le geste se fait dans un autre fichier. */
-const IMBRIQUE_SANS_REGLES_DISTANT = {
-  severite: 'danger',
-  famille: 'imbriques',
-  titre: 'Le composant « Alert » intègre « Chip », dont 2 propriétés ne sont pas documentées :',
-  elements: ['tone', 'removable'],
-  impact: 'Sans les règles de « Chip », le contrat de « Alert » décrit les internes de « Chip » au lieu de le réutiliser.',
-  action: 'Les règles de « Chip » vivent dans le fichier de sa bibliothèque. Créez-les là-bas, republiez la bibliothèque, puis relancez l’analyse de « Alert ».',
-};
-
-/** Six points bloquants : la pile que le pire composé d'un fichier peut rendre. */
-function sixImbriques() {
-  const noms = ['Button', 'TileLink', 'Divider', 'Chip', 'Avatar', 'Badge'];
-  return noms.map((nom, rang) => diagnostic({
-    severite: 'danger',
-    famille: 'imbriques',
-    titre: `Le composant « Écran » intègre « ${nom} », dont ${rang + 1} propriétés ne sont pas documentées :`,
-    elements: Array.from({ length: rang + 1 }, (_, index) => `prop${index + 1}`),
-    impact: `Sans les règles de « ${nom} », le contrat de « Écran » décrit les internes de « ${nom} » au lieu de le réutiliser.`,
-    action: `Créez et complétez les règles de « ${nom} », puis relancez l’analyse de « Écran » avant de l’exporter.`,
-  }, [`12:${400 + rang}`]));
-}
-
 const AVERTISSEMENT_PROFIL = { // exportTokens.ts, avertissementDeProfil
   famille: 'fichier',
   titre: 'Fichier « Design System » : aucun profil de couleur n’est choisi.',
@@ -260,10 +140,6 @@ function cible(selection, avertissement = null, offre = null) {
 }
 
 const SELECTION_VIDE = cible([]);
-const SELECTION_MULTIPLE = cible([
-  { type: 'COMPONENT', name: 'Button / Primary' },
-  { type: 'FRAME', name: 'Card' },
-]);
 const SELECTION_PRETE = cible([{ type: 'COMPONENT_SET', name: COMPOSANT, variants: 12 }]);
 
 /** Ce qu'un composant sans règle lisible reçoit, écrit par `reportSelectionState`. */
@@ -288,7 +164,7 @@ const aCreer = (offre, nom = COMPOSANT_LONG, avertissement = SANS_REGLE_LISIBLE)
 );
 
 /** Le clic qui écrit dans le document. Ses messages ne portent aucune destination. */
-const CLIC_CREATION = '.carte-composant .btn-secondary';
+const CLIC_CREATION = '.vue-composant .btn-secondary';
 /** Le seul bouton d'action du pied de publication, quand il est actif. */
 const CLIC_PUBLICATION = '.pied-publication .btn-primary:not(:disabled)';
 
@@ -438,33 +314,14 @@ const diagnostic = (point, nodeIds) => ({
   message: { type: 'diagnostic', ...point, ...(nodeIds ? { nodeIds } : {}) },
 });
 
-/** Vingt avertissements réels : le volume que le protocole de relecture exige. */
-function vingtAvertissements() {
-  const modeles = [
-    AVERTISSEMENT_STROKE, AVERTISSEMENT_AUTO_LAYOUT, AVERTISSEMENT_COMPOSE,
-    AVERTISSEMENT_SANS_TEXT_STYLE, AVERTISSEMENT_TEXT_STYLE,
-  ];
-  const lignes = [];
-  for (let rang = 0; rang < 20; rang += 1) {
-    const modele = modeles[rang % modeles.length];
-    lignes.push(diagnostic({
-      ...modele,
-      titre: modele.titre.replace('« Border »', `« Border ${rang + 1} »`),
-      ...(modele.calque === 'Border' ? { calque: `Border ${rang + 1}` } : {}),
-      ...(modele.calque === 'Button / Primary' ? { calque: `Button / Primary ${rang + 1}` } : {}),
-    }));
-  }
-  return lignes;
-}
-
 /**
- * Les mentions (P42, lot 5) : les cartes de l'Exporter citent une variante, des variantes, une pièce ou un layer par `creerMention` du
- * socle. Chaque état envoie le message de cible que le sandbox écrirait (`etatDeCible`) pour un composant inventé : `Pastille`
- * (quatre propriétés), `.enveloppePastille`, `Pictogramme`, `Trait` et `Etiquette` (Type et Size à `Default`). La galerie a une seule
- * largeur, 380 px : elle montre déjà la coupure d'un panneau étroit, et aucun état ne la double. Aucune carte de l'Exporter ne cite un
- * mode ni une dépendance seule : ces deux mentions n'ont pas d'état ici.
+ * Les mentions (P42, lot 5) : la vue du composant cite une variante, des variantes ou une pièce par `creerMention` du socle. Chaque
+ * état envoie le message de cible que le sandbox écrirait (`etatDeCible`) pour un composant inventé : `Pastille` (quatre propriétés),
+ * `.enveloppePastille` et `Etiquette` (Type et Size à `Default`). La galerie a une seule largeur, 380 px : elle montre déjà la coupure
+ * d'un panneau étroit, et aucun état ne la double. Depuis P23 (4.2), la vue ne cite plus de layer, ni un mode, ni une dépendance
+ * seule : ces mentions n'ont pas d'état ici.
  */
-const REGARDER_UNE_MENTION = 'La pastille suit le rôle : violet pour le composant et ses variantes, contour lilas sans fond pour la pièce, gris pour le layer. Le signe du kit précède le nom.';
+const REGARDER_UNE_MENTION = 'La pastille suit le rôle : violet pour le composant et ses variantes, contour lilas sans fond pour la pièce. Le signe du kit précède le nom.';
 const etatDeMention = (id, titre, quand, regarder, atteinte) => ({ id, titre, quand, regarder: regarder ?? REGARDER_UNE_MENTION, existe: true, atteinte });
 
 const variantePropriete = (nom, valeurs) => ({ nom, type: 'VARIANT', valeurs, defaut: valeurs[0] });
@@ -485,13 +342,13 @@ const JEU_PASTILLE = {
 const JEU_ETIQUETTE = { proprietes: PROPRIETES_ETIQUETTE, variants: produitDesPropietes(PROPRIETES_ETIQUETTE).map((valeurs) => ({ valeurs })) };
 const VARIANTE_PASTILLE = { Teinte: 'Primaire', Forme: 'Ronde', Etat: 'Repos', Taille: 'Petite' };
 
-/** La carte du composant, devant la sélection que le sandbox lirait. */
+/** La vue du composant, devant la sélection que le sandbox lirait. */
 const selectionCitee = (...selection) => [...ouverture('connecte'), cible(selection)];
-const CLIC_SUR_LES_VARIANTES = '.carte-composant .cible-nom .mention';
+const CLIC_SUR_LES_VARIANTES = '.vue-composant .cible-nom .mention';
 
 const ETATS_DES_MENTIONS = [
   etatDeMention('m-composant', 'Mention, composant analysé', 'Le designer sélectionne le composant « Pastille », sans propriété de variant.',
-    'La carte cite le composant par une pastille violette, le signe du composant devant le nom.',
+    'La vue cite le composant par une pastille violette, le signe du composant devant le nom.',
     selectionCitee({ type: 'COMPONENT', name: 'Pastille' })),
   etatDeMention('m-variante', 'Mention, une variante', 'Le designer sélectionne une variante de Pastille, qui a quatre propriétés.',
     'Une pastille par valeur, dans l’ordre des propriétés du jeu ; la paire Figma complète s’affiche au survol. Le clic ne fait rien.',
@@ -502,18 +359,12 @@ const ETATS_DES_MENTIONS = [
   etatDeMention('m-variantes-repliee', 'Mention, plusieurs variantes, repliée', 'Le designer sélectionne l’ensemble Pastille, qui compte 18 variantes rondes.',
     'Le nombre porte un chevron qui pointe à droite ; aucune liste n’est visible.',
     selectionCitee({ type: 'COMPONENT_SET', name: 'Pastille', jeu: JEU_PASTILLE })),
-  etatDeMention('m-variantes-depliee', 'Mention, plusieurs variantes, dépliée', 'Le designer clique « 18 variantes » dans la carte de Pastille.',
+  etatDeMention('m-variantes-depliee', 'Mention, plusieurs variantes, dépliée', 'Le designer clique « 18 variantes » dans la vue de Pastille.',
     'Le chevron pointe vers le bas ; la liste montre trois variantes, puis « Voir les 15 autres ».',
     [...selectionCitee({ type: 'COMPONENT_SET', name: 'Pastille', jeu: JEU_PASTILLE }), { clic: CLIC_SUR_LES_VARIANTES }]),
   etatDeMention('m-piece', 'Mention, pièce interne', 'Le designer sélectionne la pièce « .enveloppePastille ».',
     'Un contour lilas sans fond, le signe d’une instance.',
     selectionCitee({ type: 'COMPONENT', name: '.enveloppePastille' })),
-  etatDeMention('m-layer-deux-porteurs', 'Mention, layer à deux porteurs', 'Le designer sélectionne « Trait », dans « Pictogramme », dans « .enveloppePastille ».',
-    'La phrase « n’est pas un composant principal » cite le layer. Chaque porteur garde l’encre de son rôle, lilas puis gris ; un « › » suit chacun, dont le dernier devant le nom ; la ligne se coupe après un « › », jamais dans un porteur ni dans le nom.',
-    selectionCitee({ type: 'VECTOR', name: 'Trait', porteurs: ['.enveloppePastille', 'Pictogramme'] })),
-  etatDeMention('m-layer-abrege', 'Mention, layer aux porteurs abrégés', 'Le designer sélectionne « Trait », dans quatre instances imbriquées.',
-    'Le premier porteur, « … », le dernier ; le chemin complet s’affiche au survol.',
-    selectionCitee({ type: 'VECTOR', name: 'Trait', porteurs: ['.enveloppePastille', 'Cadre', 'Gabarit', 'Pictogramme'] })),
 ];
 
 /**
@@ -537,7 +388,7 @@ const ETATS = [
     id: 'bascule-de-mode',
     titre: 'Bascule de Tokens vers Composant',
     quand: 'Le sandbox annonce le mode Tokens, puis le mode Composant.',
-    regarder: 'Le premier message monte la barre sur Tokens, avec la carte des tokens. Le second presse Composant dans la bascule et montre la carte du composant à la place.',
+    regarder: 'Le premier message monte la barre sur Tokens, avec la carte des tokens. Le second presse Composant dans la bascule et montre à la place l’état vide du mode Composant, sans pied.',
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
@@ -547,11 +398,11 @@ const ETATS = [
   },
   {
     id: 'selection-absente',
-    titre: 'Aucune sélection',
+    titre: 'Mode Composant, aucune analyse',
     quand:
-      "À l'ouverture, rien de sélectionné dans Figma, le mode Composant affiché.",
+      "Le mode Composant est affiché et aucun composant n'a été analysé : rien n'est sélectionné dans Figma, ou une sélection qui n'est pas un composant.",
     regarder:
-      "La carte du composant au repos, et AUCUN geste sur elle. Le bouton d'analyse n'est plus affiché puis grisé — la raison écrite à la place du nom se suffit. Actualiser est absent de la barre.",
+      "Le texte « Sélectionnez un composant ou un component set dans Figma. » et le pictogramme, centrés dans la hauteur libre. Ni pied, ni Actualiser, ni bouton.",
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
@@ -559,50 +410,15 @@ const ETATS = [
     ],
   },
   {
-    id: 'selection-non-exportable',
-    titre: 'Sélection non exportable',
-    quand:
-      'Deux calques sélectionnés, dont un qui n’est pas un composant. L’écran distingue ce cas de « aucune sélection ».',
-    regarder:
-      'La raison nomme ce qui empêche, et elle diffère de celle d’une sélection vide : le geste n’est pas le même.',
-    existe: true,
-    atteinte: [
-      ...ouverture('connecte'),
-      SELECTION_MULTIPLE,
-    ],
-  },
-  {
-    id: 'commande-composant-desactivee',
-    titre: 'Le bouton composant refuse de partir',
-    quand:
-      "Aucune sélection exportable. Le bouton partait quand même, et la précondition levait un message d'erreur après coup.",
-    regarder:
-      "Il n'y a plus de bouton du tout. Comparer avec « composant prêt » : c'est l'apparition du geste qui dit qu'une cible est là, pas son passage du gris au bleu.",
-    existe: true,
-    atteinte: [...ouverture('connecte'), SELECTION_VIDE],
-  },
-  {
     id: 'regle-usage-absente',
     titre: "Composant sans règle d'usage exploitable",
-    quand: 'Un component set sélectionné, sans conteneur de règles lisible.',
+    quand: 'Un component set analysé, sans conteneur de règles lisible.',
     regarder:
-      "Rang 2 : c'est un avertissement, et il est rendu par une note d'information — même bloc, même place, une couleur de plus.",
+      "Rang 2 : l'avertissement garde son filet de sévérité sous le genre et le nombre de variants du composant, et aucun bouton de création n'est offert.",
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
       cible([{ type: 'COMPONENT_SET', name: COMPOSANT, variants: 12 }], SANS_REGLE_LISIBLE),
-    ],
-  },
-  {
-    id: 'composant-pret',
-    titre: 'Composant prêt',
-    quand: 'Un component ou component set sélectionné, règles lisibles.',
-    regarder:
-      "Le nom du composant est affiché avant le départ de l’analyse. Actualiser est absent de la barre.",
-    existe: true,
-    atteinte: [
-      ...ouverture('connecte'),
-      SELECTION_PRETE,
     ],
   },
   {
@@ -611,7 +427,7 @@ const ETATS = [
     quand:
       'Un component set sans conteneur de règles, sur une page qui porte une instance de « .componentRules » ou son maître.',
     regarder:
-      'Le bouton de création garde sa variante secondaire sous le nom du composant. Le nom du composant est le plus long qu’une bibliothèque produise.',
+      'Le bouton de création garde sa variante secondaire sous le composant nommé. Le nom du composant est le plus long qu’une bibliothèque produise.',
     existe: true,
     atteinte: [...ouverture('connecte'), aCreer('creer')],
   },
@@ -683,39 +499,6 @@ const ETATS = [
     ],
   },
   {
-    id: 'creation-imbriques-sans-regles',
-    titre: 'Les règles sont posées, quatre imbriqués n’en ont pas',
-    quand:
-      'Le composant en intègre quatre autres qui n’ont pas encore leurs règles d’usage. Le contrat décrira leurs internes au lieu de les réutiliser.',
-    regarder:
-      'Un point par composant, et non un seul qui les mêlerait : le geste vise un composant à la fois. Le titre nomme les deux composants, celui qu’on a sélectionné et celui sur lequel agir. Les quatre formes du point sont ici côte à côte : une liste de sept propriétés, une liste d’une seule, un composant qui n’en déclare aucune et ne pose donc aucune liste, et un composant de bibliothèque dont le geste se fait dans un autre fichier. Le fond rouge et la pastille « Bloquant » disent que le contrat est déjà faux, et la note du succès reste au-dessus : la création, elle, a réussi.',
-    existe: true,
-    atteinte: [
-      ...lancerLaCreation(),
-      { message: { type: 'status', state: 'success', text: CREATION_FAITE } },
-      diagnostic(IMBRIQUE_SANS_REGLES_BOUTON, ['12:350', '12:351']),
-      diagnostic(IMBRIQUE_SANS_REGLES_ICONE, ['12:352']),
-      diagnostic(IMBRIQUE_SANS_REGLES_NU, ['12:353']),
-      diagnostic(IMBRIQUE_SANS_REGLES_DISTANT, ['12:354']),
-      aCreer(null, COMPOSANT_LONG, REGLES_A_REDIGER),
-    ],
-  },
-  {
-    id: 'creation-imbriques-nombreux',
-    titre: 'Six imbriqués sans règles, la pile entière',
-    quand:
-      'Un écran composé de six composants dont aucun n’a ses règles. C’est le pire cas qu’un fichier réel produise, une fois les icônes écartées du relevé.',
-    regarder:
-      'Les six bloquants se lisent en tête, sans section ni ligne du total, et la pile se parcourt au défilement. Aucun plafond ne les agrège : un point agrégé perdrait le bouton « Sélectionner les calques », seul moyen d’aller voir le composant en cause. C’est l’écran à regarder si un fichier passe la dizaine, pour décider si la forme tient encore.',
-    existe: true,
-    atteinte: [
-      ...lancerLaCreation(),
-      { message: { type: 'status', state: 'success', text: CREATION_FAITE } },
-      ...sixImbriques(),
-      aCreer(null, COMPOSANT_LONG, REGLES_A_REDIGER),
-    ],
-  },
-  {
     id: 'creation-echec-conteneur-retire',
     titre: 'Création interrompue, document inchangé',
     quand: 'Une écriture perdue en route. Le conteneur à moitié posé a pu être supprimé.',
@@ -759,14 +542,14 @@ const ETATS = [
     id: 'analyse-en-cours',
     titre: 'Analyse en cours',
     quand:
-      "La sélection du composant lance son analyse après 200 ms. Le sandbox écrit « Analyse du composant… ».",
+      "La sélection du composant lance son analyse après 200 ms. Le sandbox écrit « Analyse du composant… » puis nomme le composant.",
     regarder:
-      "Le nom du composant reste affiché pendant l’analyse. Actualiser est absent de la barre.",
+      "Le nom et le détail du composant, la jauge indéterminée et la ligne « Analyse du composant… » dessous. Le pied est grisé et Actualiser est absent de la barre.",
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
-      SELECTION_PRETE,
       { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+      SELECTION_PRETE,
     ],
   },
   {
@@ -775,12 +558,12 @@ const ETATS = [
     quand:
       "Le balayage des pages, la phase la plus longue et celle qui fige l'écran le plus longtemps.",
     regarder:
-      "L'étape est nommée par ce que le code FAIT. La barre sous le texte avance d'après le poids des étapes, sans compte : l'index ne connaît pas son nombre de pages.",
+      "L'étape est nommée par ce que le code FAIT. La jauge au-dessus de la ligne avance d'après le poids des étapes, sans compte : l'index ne connaît pas son nombre de pages.",
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
-      SELECTION_PRETE,
       { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+      SELECTION_PRETE,
       { message: { type: 'phase', texte: 'Lecture des composants imbriqués…' } },
       { message: { type: 'avancement', fraction: 0.2 } },
     ],
@@ -791,30 +574,14 @@ const ETATS = [
     quand:
       "L'écriture du contrat parcourt les variants un à un ; chaque respiration du moteur envoie où il en est.",
     regarder:
-      'Le compte « 12 / 40 » flotte à droite du texte de l’étape, et la barre avance avec lui. Le texte de l’étape ne bouge pas quand le compte change.',
+      'La ligne dit « Écriture du contrat, 12 sur 40 » : le compte suit l’étape, sans point de suspension, et la jauge avance avec lui.',
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
-      SELECTION_PRETE,
       { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+      SELECTION_PRETE,
       { message: { type: 'phase', texte: 'Écriture du contrat…' } },
       { message: { type: 'avancement', fraction: 0.62, fait: 12, total: 40 } },
-    ],
-  },
-  {
-    id: 'analyse-temps-restant',
-    titre: 'Analyse en cours, temps restant estimé',
-    quand:
-      "Après 2 s d'analyse, chaque avancement porte le temps restant, estimé d'après le poids des étapes.",
-    regarder:
-      'Le temps restant tient sa propre ligne sous la barre, en texte secondaire : à 320 px, le texte de la passe et le compte restent sur une ligne. Le texte nomme la passe en cours.',
-    existe: true,
-    atteinte: [
-      ...ouverture('connecte'),
-      SELECTION_PRETE,
-      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
-      { message: { type: 'phase', texte: 'Lecture de chaque variant…' } },
-      { message: { type: 'avancement', fraction: 0.48, fait: 64, total: 140, resteMs: 11200 } },
     ],
   },
   {
@@ -858,108 +625,25 @@ const ETATS = [
   },
   {
     id: 'resultat-propre',
-    titre: 'Résultat propre, pull request créée',
+    titre: 'Composant analysé, aucun constat',
     quand:
-      'Export sans avertissement, publication réussie. Couvre « publiée » : le succès et la publication sont le même écran.',
+      "L'analyse est finie, le contenu diffère de la branche de base et le mode Composant n'a rien à montrer.",
     regarder:
-      "Le verdict DANS la carte du composant, sous le geste qui l'a produit, et il nomme lui-même qui a décidé de l'emplacement. Le bouton d'analyse est désarmé : cette cible-là est analysée.",
+      "Le nom et le détail du composant, sans alerte ni jauge. Le pied est prêt, avec un seul bouton actif, et Actualiser est dans la barre.",
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
-      SELECTION_PRETE,
       { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+      SELECTION_PRETE,
       verdict({ code: 'a-publier', genre: 'component', chemin: CHEMIN, source: SOURCE_CONFIG, avertissements: 0 }),
     ],
   },
-  {
-    id: 'resultat-un-avertissement',
-    titre: 'Résultat avec un avertissement',
-    quand:
-      "Un export qui publie et laisse un geste à faire dans Figma. L'avertissement employé est parmi les plus longs que le moteur produise.",
-    regarder:
-      "L'ordre de lecture d'une carte de commande : le geste, la publication, le verdict, puis le point à corriger. Tout est dans la carte du composant. La barre propose Actualiser, puisqu'une analyse est terminée.",
-    existe: true,
-    atteinte: [
-      ...ouverture('connecte'),
-      SELECTION_PRETE,
-      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
-      diagnostic(AVERTISSEMENT_COMPOSE),
-      verdict({ code: 'a-publier', genre: 'component', chemin: CHEMIN, source: SOURCE_CONFIG, avertissements: 1 }),
-    ],
-  },
-  {
-    id: 'resultat-bloquant-en-tete',
-    titre: 'Un bloquant au milieu d’avertissements',
-    quand:
-      'Une analyse qui relève trois strokes illisibles et un composant imbriqué sans règles. Le point bloquant arrive ici après les trois autres : l’interface le place en tête quel que soit son rang d’arrivée.',
-    regarder:
-      'Le point bloquant EN PREMIER, alors qu’il est arrivé après les trois autres. C’est l’écran qui dit si la pastille du point et le fond suffisent à le détacher sans rien ajouter. Sous lui, la ligne du total dit « 3 points, 1 type » : le bloquant n’y est pas compté, il se lit avant. Les trois strokes tiennent dans une seule section, ouverte.',
-    existe: true,
-    atteinte: [
-      ...ouverture('connecte'),
-      SELECTION_PRETE,
-      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
-      diagnostic(AVERTISSEMENT_STROKE, ['12:360']),
-      diagnostic({
-        ...AVERTISSEMENT_STROKE,
-        titre: AVERTISSEMENT_STROKE.titre.replace('« Border »', '« Divider »'),
-        calque: 'Divider',
-      }, ['12:361', '12:362', '12:363']),
-      diagnostic({
-        ...AVERTISSEMENT_STROKE,
-        titre: AVERTISSEMENT_STROKE.titre.replace('« Border »', '« Outline »'),
-        calque: 'Outline',
-      }, ['12:364']),
-      diagnostic(IMBRIQUE_SANS_REGLES_BOUTON, ['12:365', '12:366']),
-      verdict({ code: 'a-publier', genre: 'component', chemin: CHEMIN, source: SOURCE_CONFIG, avertissements: 4 }),
-    ],
-  },
-  {
-    id: 'resultat-avertissement-localisable',
-    titre: 'Des avertissements qui mènent à leurs calques',
-    quand:
-      "Un export dont deux avertissements nomment des calques du composant, et un troisième un style de texte. Le premier vient d'un calque ; le deuxième de trois calques au même nom, un par variant ; le troisième n'a aucun node.",
-    regarder:
-      "Les trois entrées CÔTE À CÔTE. Les deux premières portent un bouton, et celui de la deuxième compte ses calques ; la troisième est un paragraphe. Ce voisinage décide si l'absence de bouton se lit comme une réponse ou comme un oubli, et c'est pour lui que la loi de couverture existe.",
-    existe: true,
-    atteinte: [
-      ...ouverture('connecte'),
-      SELECTION_PRETE,
-      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
-      diagnostic(AVERTISSEMENT_STROKE, ['12:345']),
-      diagnostic(AVERTISSEMENT_SANS_TEXT_STYLE, ['12:346', '12:347', '12:348']),
-      diagnostic(AVERTISSEMENT_TEXT_STYLE),
-      verdict({ code: 'a-publier', genre: 'component', chemin: CHEMIN, source: SOURCE_CONFIG, avertissements: 3 }),
-    ],
-  },
-  {
-    id: 'resultat-avertissement-regroupe',
-    titre: 'Des avertissements regroupés sur les variants',
-    quand:
-      "Un component set de cent quarante variants dont chaque racine fixe un min width sans variable, porte une ombre sans style d’effets, laisse son gap sans variable et peint son fill sans variable. Le moteur écrit une phrase par sujet, sans nom de calque, et la carte réunit toutes les racines.",
-    regarder:
-      "Quatre cartes, et non quatre cent quarante-huit : aucune ne nomme un calque, et le bouton dit « Sélectionner les 140 calques » sur la première, la troisième et la quatrième, « Sélectionner les 28 calques » sur la deuxième. Le nom de la propriété est en gras dans l'impact de la première.",
-    existe: true,
-    atteinte: [
-      ...ouverture('connecte'),
-      SELECTION_PRETE,
-      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
-      diagnostic(AVERTISSEMENT_BORNE_DES_VARIANTS, Array.from({ length: 140 }, (_, rang) => `20:${rang + 1}`)),
-      diagnostic(AVERTISSEMENT_OMBRE_DES_VARIANTS, Array.from({ length: 28 }, (_, rang) => `21:${rang + 1}`)),
-      diagnostic(AVERTISSEMENT_GAP_DES_VARIANTS, Array.from({ length: 140 }, (_, rang) => `22:${rang + 1}`)),
-      diagnostic(AVERTISSEMENT_FILL_DES_VARIANTS, Array.from({ length: 140 }, (_, rang) => `23:${rang + 1}`)),
-      verdict({ code: 'a-publier', genre: 'component', chemin: CHEMIN, source: SOURCE_CONFIG, avertissements: 4 }),
-    ],
-  },
   /*
-   * Les trois issues d'un export, côte à côte.
+   * Les issues d'un export, côte à côte.
    *
-   * `resultat-transformations-normales` est la publication saine, celle qui a
-   * fait retirer le canal des constats : sept transformations dans le contrat,
-   * zéro carte à l'écran.
-   * `resultat-un-avertissement` est la correction demandée. `export-impossible`
-   * est le refus. Les regarder ensemble est la seule façon de juger si le
-   * verdict porte bien le rang 1 et si le rouge reste réservé au troisième.
+   * `resultat-transformations-normales` est la publication saine : sept transformations dans le contrat, aucune alerte à
+   * l'écran. `consigne-des-tokens` est la consigne à suivre avant de publier, en alerte à vérifier. `refus-du-depot` est le refus
+   * du dépôt, en alerte bloquante. Les regarder ensemble est la seule façon de juger si le rouge reste réservé au refus.
    */
   {
     id: 'resultat-transformations-normales',
@@ -967,12 +651,12 @@ const ETATS = [
     quand:
       "L'export réel de « Stresstest » : composition, structure et auto layout propres à un variant, pistes FIXED d'une grille, taille résolue sous une piste qui hug, calque en position Absolute, rotation dans un flux, contenu de maquette différent. Le contrat porte les sept ; le moteur n'en dit aucun.",
     regarder:
-      "Ce qu'on NE voit pas : aucun groupe de diagnostic, aucune carte, aucun compteur. L'écran d'un export sain est son verdict et sa publication, rien d'autre. C'est l'état qui a fait retirer le canal des constats : avant, il montrait sept constats dont la conclusion était « rien à faire ».",
+      "Ce qu'on NE voit pas : aucune alerte, aucun compteur. L'écran d'un export sain est le nom du composant et son pied, rien d'autre. C'est l'état qui a fait retirer le canal des constats : avant, il montrait sept constats dont la conclusion était « rien à faire ».",
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
-      cible([{ type: 'COMPONENT_SET', name: 'Stresstest', variants: 6 }]),
       { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+      cible([{ type: 'COMPONENT_SET', name: 'Stresstest', variants: 6 }]),
       { message: { type: 'phase', texte: 'Lecture des composants imbriqués…' } },
       verdict({
         code: 'a-publier',
@@ -989,12 +673,12 @@ const ETATS = [
     quand:
       "Un Component Set sans aucun variant COMPONENT. Le moteur lève avant toute extraction : rien n'est lu, rien n'est écrit.",
     regarder:
-      "Le ROUGE, et le fait qu'il soit seul. Il vit dans la note de rang 1, jamais dans une carte : une carte ambre demande une correction, ce message-ci dit que l'export n'a pas eu lieu.",
+      "Une alerte bloquante seule, avec son icône et son mot, à la place de l'état vide : le composant n'a pas de nom à afficher. Le pied est absent.",
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
-      cible([{ type: 'COMPONENT_SET', name: 'Stresstest', variants: 0 }]),
       { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+      cible([{ type: 'COMPONENT_SET', name: 'Stresstest', variants: 0 }]),
       {
         message: {
           type: 'status',
@@ -1006,63 +690,50 @@ const ETATS = [
     ],
   },
   {
-    id: 'resultat-vingt-avertissements',
-    titre: 'Résultat avec vingt avertissements',
+    id: 'refus-du-depot',
+    titre: 'Composant analysé, le dépôt refuse',
     quand:
-      "Une matrice de variants dont le layout n'est pas tokenisé. C'est le volume que le protocole de relecture exige de regarder.",
+      "Le contrat cite deux variables que les tokens du dépôt ne portent pas. La lecture du dépôt refuse la publication après l'analyse.",
     regarder:
-      "Le compte rendu tient-il ? Cinq sections repliées DANS la carte du composant, chacune avec son compte et les calques qu'elle vise, sous la ligne « 20 points, 5 types » et son bouton « Tout déplier ». « Tout déplier » ouvre les vingt cartes : c'est le pire défilement.",
+      "Le nom du composant reste affiché, avec une alerte bloquante dessous : l'icône, le mot « Bloquant » et le geste. Le pied reste grisé, et Actualiser est dans la barre.",
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
-      SELECTION_PRETE,
       { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
-      ...vingtAvertissements(),
-      verdict({ code: 'a-publier', genre: 'component', chemin: CHEMIN, source: SOURCE_CONFIG, avertissements: 20 }),
+      SELECTION_PRETE,
+      { message: { type: 'phase', texte: 'Lecture du dépôt…' } },
+      {
+        message: {
+          type: 'status',
+          state: 'error',
+          text: 'Le composant utilise 2 variables absentes des tokens du dépôt : `color/surface/default`, `spacing/200`. '
+            + 'Si elles sont nouvelles, publiez d\'abord les tokens. Sinon, remplacez-les par les variables actuelles '
+            + 'dans Figma, puis relancez l\'analyse.',
+        },
+      },
     ],
   },
   {
-    id: 'resultat-sections-repliees',
-    titre: 'Sections repliées, un bloquant en tête',
+    id: 'consigne-des-tokens',
+    titre: 'Composant analysé, les tokens se fusionnent d’abord',
     quand:
-      "Huit points à corriger sur quatre familles, et un composant imbriqué sans règles. Au-delà de cinq points non bloquants et d'une seule famille, les sections arrivent repliées.",
+      "L'analyse est finie, et le dépôt n'a de tokens ni sur la branche de base ni dans une demande ouverte.",
     regarder:
-      "Le bloquant en tête, avec sa pastille, puis la ligne du total et ses quatre sections repliées. Chaque en-tête porte son compte et, à droite, les calques qu'il vise, sur une ligne coupée par une ellipsis. Aucun bouton de sélection n’existe hors des cartes.",
+      "Le nom du composant, puis une alerte à vérifier qui dit de faire fusionner les tokens d’abord. Le pied reste prêt : la consigne n'interdit pas de publier.",
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
-      SELECTION_PRETE,
       { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
-      diagnostic(AVERTISSEMENT_STROKE, ['12:360']),
-      diagnostic(AVERTISSEMENT_AUTO_LAYOUT, ['12:361']),
-      diagnostic(AVERTISSEMENT_AUTO_LAYOUT, ['12:362']),
-      diagnostic(AVERTISSEMENT_TEXT_STYLE),
-      diagnostic(AVERTISSEMENT_BORNE_DES_VARIANTS, Array.from({ length: 12 }, (_, rang) => `20:${rang + 1}`)),
-      diagnostic(AVERTISSEMENT_GAP_DES_VARIANTS, Array.from({ length: 12 }, (_, rang) => `22:${rang + 1}`)),
-      diagnostic(AVERTISSEMENT_FILL_DES_VARIANTS, Array.from({ length: 12 }, (_, rang) => `23:${rang + 1}`)),
-      diagnostic(AVERTISSEMENT_OMBRE_DES_VARIANTS, Array.from({ length: 12 }, (_, rang) => `21:${rang + 1}`)),
-      diagnostic(IMBRIQUE_SANS_REGLES_BOUTON, ['12:365', '12:366']),
-      verdict({ code: 'a-publier', genre: 'component', chemin: CHEMIN, source: SOURCE_CONFIG, avertissements: 9 }),
-    ],
-  },
-  {
-    id: 'resultat-peu-de-points-ouverts',
-    titre: 'Cinq points sur trois familles, tout ouvert',
-    quand:
-      "Cinq points non bloquants répartis sur trois familles. Jusqu'à cinq points, ou avec une seule famille, les sections arrivent ouvertes.",
-    regarder:
-      "Les trois sections ouvertes et leurs cartes, sous « 5 points, 3 types ». Aucun bouton « Tout déplier » : l'état par défaut ouvre déjà tout, et les en-têtes n'ont pas de résumé de calques.",
-    existe: true,
-    atteinte: [
-      ...ouverture('connecte'),
       SELECTION_PRETE,
-      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
-      diagnostic(AVERTISSEMENT_STROKE, ['12:360']),
-      diagnostic(AVERTISSEMENT_AUTO_LAYOUT, ['12:361']),
-      diagnostic({ ...AVERTISSEMENT_AUTO_LAYOUT, calque: 'Icon slot', titre: AVERTISSEMENT_AUTO_LAYOUT.titre.replace('« Button / Primary »', '« Icon slot »') }, ['12:362']),
-      diagnostic(AVERTISSEMENT_TEXT_STYLE),
-      diagnostic(AVERTISSEMENT_BORNE_DES_VARIANTS, ['20:1', '20:2']),
-      verdict({ code: 'a-publier', genre: 'component', chemin: CHEMIN, source: SOURCE_CONFIG, avertissements: 5 }),
+      verdict({
+        code: 'a-publier',
+        genre: 'component',
+        chemin: CHEMIN,
+        source: SOURCE_CONFIG,
+        avertissements: 0,
+        tokens: 'absents',
+        demande: TERMES_GITHUB.demande,
+      }),
     ],
   },
   {
@@ -1075,8 +746,8 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
-      SELECTION_PRETE,
       { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+      SELECTION_PRETE,
       verdict({ code: 'identique', genre: 'component', ou: 'branche main', avertissements: 0 }),
     ],
   },
@@ -1090,8 +761,8 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
-      SELECTION_PRETE,
       { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+      SELECTION_PRETE,
       { message: { type: 'demande', url: URL_PR, libelle: PUBLICATION_GITHUB.lienVers(CHEMIN) } },
       verdict({
         code: 'identique',
@@ -1111,8 +782,8 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
-      SELECTION_PRETE,
       { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+      SELECTION_PRETE,
       { message: { type: 'phase', texte: PUBLICATION_GITHUB.enCours } },
     ],
   },
@@ -1126,8 +797,8 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
-      SELECTION_PRETE,
       { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+      SELECTION_PRETE,
       {
         message: {
           type: 'log',
@@ -1183,8 +854,8 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...ouverture('non-configure'),
-      SELECTION_PRETE,
       { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+      SELECTION_PRETE,
       verdict({ code: 'sans-depot', genre: 'component', avertissements: 0 }),
     ],
   },
@@ -1208,7 +879,7 @@ const ETATS = [
     quand:
       "Le designer a désactivé « Gérer les tokens » dans l'onglet Général. Le sandbox ne lit pas les collections du fichier, et la bascule de mode disparaît.",
     regarder:
-      "La barre sans bascule, le mode Composant seul, et l'alerte de repli sous la carte du composant quand elle existe. La hauteur libérée revient au compte rendu du composant, et rien ne signale l'absence du mode Tokens.",
+      "La barre sans bascule, le mode Composant seul, et le pied qui annonce le repli quand il existe. La hauteur libérée revient à la vue du composant, et rien ne signale l'absence du mode Tokens.",
     existe: true,
     atteinte: [
       ...ouverture('connecte', null, TERMES_GITHUB, false),
@@ -1237,8 +908,8 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
-      SELECTION_PRETE,
       { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+      SELECTION_PRETE,
       {
         message: {
           type: 'status',
@@ -1254,7 +925,7 @@ const ETATS = [
     quand:
       'La seconde commande. Elle ignore la sélection et lit les variables du fichier entier, ce que rien à l’écran ne dit. Après la publication, le sandbox renvoie les réglages avant le statut de succès.',
     regarder:
-      "Une commande de portée FICHIER menée à son terme SANS sélection : la carte du composant reste vide et sans geste, et le libellé de publication a nommé les tokens. Le lien de la pull request reste sous le statut : les réglages rechargés gardent la même destination.",
+      "Une commande de portée FICHIER menée à son terme SANS sélection : la vue du composant reste sur son état vide, et le libellé de publication a nommé les tokens. Le lien de la pull request reste sous le statut : les réglages rechargés gardent la même destination.",
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
@@ -1295,8 +966,8 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
-      SELECTION_PRETE,
       { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+      SELECTION_PRETE,
       { message: { type: 'phase', texte: 'Lecture des composants imbriqués…' } },
       { message: { type: 'status', state: 'error', text: "Export annulé. Rien n'a été écrit." } },
     ],
@@ -1508,7 +1179,7 @@ const ETATS = [
     forge: 'aucune',
     titre: 'Des dépôts enregistrés, aucun actif',
     quand: 'Le designer a supprimé le dépôt actif : les autres restent, et aucun ne devient actif à sa place.',
-    regarder: "Chaque carte propose « Se connecter », et aucune ne dit « Connecté ». Sur l'écran de travail, la ligne sous la carte du composant dit que l'export sera téléchargé.",
+    regarder: "Chaque carte propose « Se connecter », et aucune ne dit « Connecté ». Sur l'écran de travail, la destination du pied dit que l'export sera téléchargé.",
     existe: true,
     atteinte: [
       ...ouverture('non-configure'),
@@ -1613,8 +1284,8 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...ouverture('connecte', TOKENS_PRESENTS, TERMES_GITLAB),
-      SELECTION_PRETE,
       { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+      SELECTION_PRETE,
       verdict({ code: 'a-publier', genre: 'component', chemin: 'guidelines/components/Button/Button.contract.json',
         nom: DEPOTS_PUBLICS.gitlab.nom, source: SOURCE_CONFIG, avertissements: 0 }),
     ],
@@ -1628,8 +1299,8 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...ouverture('connecte', TOKENS_PRESENTS, TERMES_GITLAB),
-      SELECTION_PRETE,
       { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+      SELECTION_PRETE,
       verdict({
         code: 'a-publier',
         genre: 'component',
@@ -1652,8 +1323,8 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...ouverture('connecte', null, TERMES_GITLAB, false),
-      SELECTION_PRETE,
       { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+      SELECTION_PRETE,
       verdict({
         code: 'a-publier',
         genre: 'component',
@@ -1689,8 +1360,8 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...ouverture('connecte', TOKENS_PRESENTS, TERMES_GITLAB),
-      SELECTION_PRETE,
       { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+      SELECTION_PRETE,
       { message: { type: 'phase', texte: PUBLICATION_GITLAB.enCours } },
       { message: { type: 'demande', url: URL_MR, libelle: PUBLICATION_GITLAB.lienVers('guidelines/components/Button/Button.contract.json') } },
       { message: { type: 'settings', settings: REGLAGES_GITLAB } },
@@ -1706,8 +1377,8 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...ouverture('connecte', TOKENS_PRESENTS, TERMES_GITLAB),
-      SELECTION_PRETE,
       { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+      SELECTION_PRETE,
       {
         message: {
           type: 'log',
@@ -1731,7 +1402,7 @@ const ETATS = [
     id: 'pied-pret',
     titre: 'Pied de publication, prêt',
     quand: "L'analyse du composant est finie et le contenu diffère de la branche de base.",
-    regarder: "Le pied reste en bas : le fichier qui part, la destination qui ouvre la configuration, et un seul bouton principal. La carte ne porte plus de bouton de publication.",
+    regarder: "Le pied reste en bas : le fichier qui part, la destination qui ouvre la configuration, et un seul bouton principal. La vue du composant ne porte aucun bouton de publication.",
     existe: true,
     atteinte: [
       ...PIED_ANALYSE,
@@ -1786,8 +1457,8 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...ouverture('non-configure'),
-      SELECTION_PRETE,
       { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+      SELECTION_PRETE,
       verdict({ code: 'sans-depot', genre: 'component', avertissements: 0, repli: 'aucun-depot' }),
     ],
   },
@@ -1851,7 +1522,7 @@ function avecProvenance(etat) {
   let operation = 0;
   let creation = false;
   const atteinte = etat.atteinte.map((etape) => {
-    if (etape.message?.composantId !== undefined || etape.clic?.startsWith('.carte-') || etape.clic === CLIC_PUBLICATION) {
+    if (etape.message?.composantId !== undefined || etape.clic?.startsWith('.carte-') || etape.clic === CLIC_CREATION || etape.clic === CLIC_PUBLICATION) {
       operation += 1;
       creation = etape.clic === CLIC_CREATION;
     }

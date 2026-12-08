@@ -6,12 +6,12 @@
 import { CONFIGURATION_PAR_DEFAUT } from '@ucm-kit/core/format';
 import { componentContractFilename } from 'ucm-plugin-socle/src/composant/contract/nomDuContrat';
 import type { Mode, PluginMessage, Provenance } from '../messages';
-import type { CarteCommandeUi } from './components/CarteCommande';
+import type { VueDeCommande } from './components/CarteCommande';
 import { createBarre } from './components/Barre';
 import { montrerConfiguration, montrerTravail, type ElementsDeBascule } from 'ucm-plugin-socle/src/ui/EnTete';
 import { createConfigurationPage } from './components/ConfigurationPage';
 import type { OngletConfiguration } from './components/ConfigurationPage';
-import { createCarteComposant } from './components/CarteComposant';
+import { createVueComposant } from './components/VueComposant';
 import { createCarteTokens } from './components/CarteTokens';
 import { createPiedDePublication, type DestinationDuPied, type EtatDuPied } from './components/PiedDePublication';
 import { TEXTES } from './textes';
@@ -28,10 +28,9 @@ app.className = 'container';
 
 /** Le contenu de l'écran de travail : la vue du mode affiché. */
 const travail = document.createElement('div');
-travail.className = 'page-stack';
+travail.className = 'travail';
 
-const composant = createCarteComposant({
-  onAnalyser: () => demanderAnalyse(composant, 'analyser-composant'),
+const composant = createVueComposant({
   onCreer: () => demanderCreation(),
 });
 
@@ -39,18 +38,15 @@ const tokens = createCarteTokens({
   onAnalyser: () => demanderAnalyse(tokens, 'analyser-tokens'),
 });
 
-const CARTES: Record<Mode, CarteCommandeUi> = { tokens, composant };
+const CARTES: Record<Mode, VueDeCommande> = { tokens, composant };
 
-/** Une vue par mode : une seule est visible, selon `modeAffiche()`. */
-function creerVue(mode: Mode, carte: CarteCommandeUi): HTMLDivElement {
-  const vue = document.createElement('div');
-  vue.className = 'page-stack';
-  vue.setAttribute('data-vue', mode);
-  vue.append(carte.element);
-  return vue;
-}
-const vueTokens = creerVue('tokens', tokens);
-const vueComposant = creerVue('composant', composant);
+/** Une vue par mode : une seule est visible, selon `modeAffiche()`. La vue du composant est elle-même son élément. */
+const vueTokens = document.createElement('div');
+vueTokens.className = 'page-stack';
+vueTokens.setAttribute('data-vue', 'tokens');
+vueTokens.append(tokens.element);
+const vueComposant = composant.element;
+vueComposant.setAttribute('data-vue', 'composant');
 
 const configurationPage = createConfigurationPage();
 const configPage = configurationPage.element;
@@ -93,7 +89,7 @@ const suivi: Record<Mode, SuiviDuMode> = {
 function oublier(mode: Mode) {
   suivi[mode] = { action: undefined, resultat: null, demande: null };
 }
-const modeDeLaCarte = (carte: CarteCommandeUi): Mode => (carte === tokens ? 'tokens' : 'composant');
+const modeDeLaCarte = (carte: VueDeCommande): Mode => (carte === tokens ? 'tokens' : 'composant');
 
 /** Le résumé des collections, `null` quand le fichier n'en a pas. */
 let resumeDesTokens: string | null = null;
@@ -184,7 +180,7 @@ function rafraichirLaBarre() {
   pied.mettreAJour(etatDuPied());
 }
 
-let active: CarteCommandeUi = composant;
+let active: VueDeCommande = composant;
 let occupee = false;
 
 /** La destination du dernier `settings` reçu, `null` avant le premier. */
@@ -220,7 +216,7 @@ function occuper(valeur: boolean) {
 }
 
 function demanderAnalyse(
-  carte: CarteCommandeUi,
+  carte: VueDeCommande,
   type: 'analyser-composant' | 'analyser-tokens',
 ) {
   if (occupee) return;
@@ -253,7 +249,7 @@ function demanderCreation() {
   versSandbox({ type: 'creer-regles', operation: operationLancee });
 }
 
-function demanderPublication(carte: CarteCommandeUi) {
+function demanderPublication(carte: VueDeCommande) {
   if (occupee) return;
   active = carte;
   oublier(modeDeLaCarte(carte));
@@ -308,10 +304,10 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
     gestionDesTokens = message.settings.tokens;
   }
 
-  if (message.type === 'cible') {
+  // Un message sans sujet ne remplace pas le composant affiché : un clic sur un calque garde l'analyse et ce qu'elle publie.
+  if (message.type === 'cible' && composant.afficher(message)) {
     composantId = message.selectionId;
     nomDuComposant = message.cible?.nom ?? null;
-    composant.afficher(message);
   }
 
   if (message.type === 'recherche-regles') composant.suivreLaRecherche(message.rang, message.total);
@@ -370,6 +366,7 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
       operationEnCours = 'analyse';
     }
     const actuel = resultatActuel(message);
+    const operationFinie = operationEnCours;
     if (actuel && message.state !== 'loading' && active === composant && (operationEnCours === 'analyse' || operationEnCours === 'creation')) {
       composant.marquerAnalysee();
     }
@@ -382,7 +379,9 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
     } else if (finDeLOperation(message)) {
       occuper(false);
     }
-    if (actuel) active.ecrireNote(message.state, message.text);
+    // Le succès d'une publication se lit dans le pied ; la vue du composant garde celui d'une création.
+    const dansLePied = message.state === 'success' && active === composant && operationFinie === 'publication';
+    if (actuel && !dansLePied) active.ecrireNote(message.state, message.text);
   }
 
   if (message.type === 'download') {

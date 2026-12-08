@@ -1,4 +1,4 @@
-/** Textes de la barre, du pied de publication et des informations de la configuration. */
+/** Textes de la barre, de la vue du composant, du pied de publication et des informations de la configuration. */
 export const TEXTES = {
   enTete: {
     configuration: 'Configuration',
@@ -7,6 +7,11 @@ export const TEXTES = {
     modeTokens: 'Tokens',
     modeComposant: 'Composant',
     actualiser: 'Actualiser',
+  },
+  composant: {
+    vide: 'Sélectionnez un composant ou un component set dans Figma.',
+    /** L'étape d'une boucle de lecture : « Lecture des variants, 4 sur 12 ». Le point de suspension de l'étape tombe. */
+    lecture: (etape: string, fait: number, total: number) => `${etape.replace(/…$/, '')}, ${fait} sur ${total}`,
   },
   publication: {
     publier: 'Publier',

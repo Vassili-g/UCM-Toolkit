@@ -21,6 +21,7 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 - tests/ordreDesEnfants.test.ts : permutation de frères de noms différents
 - tests/echantillonsEtEtatsDuBanc.test.ts : échantillons et états du StressTest, mutations du modèle d'états
 - tests/aides/temoinsDesMutations.ts : dessins inventés et contrats manuscrits depuis les fabriques du kit, pour les dix mutations d'autorité dessin de `constatsDuDessin.test.ts`
+- tests/aides/interfaceMontee.ts : le bundle de l'interface monté sur le DOM de test du socle, avec un pont qui garde les envois au sandbox, que `vuesParMode.test.ts` et `vueComposant.test.ts` pilotent
 - tests/aides/cacheDesForges.ts : relevé des options de cache des demandes ouvertes
 - tests/aides/acceptationDesTokens.ts : la construction par Style Dictionary 5 (`cssDeStyleDictionary`, `defautsDuCss`) et le refus de `ucm tokens css` (`refusDeLaCli`) d'un `tokens.json`, que `styleDictionary.test.ts`, `exportAccepteParLaCli.test.ts` et `aliasAvecOpacite.test.ts` partagent
 - tests/aides/nodesLitteraux.ts : liaisons, résolveur et composants littéraux des tests d'extraction
@@ -43,8 +44,9 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 - ui/ : interface du plugin
 
 ## src/ui/
-- textes.ts : catalogue des textes de la barre, du pied de publication et des informations de la configuration
+- textes.ts : catalogue des textes de la barre, de la vue du composant, du pied de publication et des informations de la configuration
 - components/Barre.ts : la barre du haut, bascule de mode, Actualiser et Configuration
+- components/VueComposant.ts : la vue du mode Composant, ses trois écrans (état vide, analyse en cours, composant analysé) et les offres de création des règles
 - components/PiedDePublication.ts : le pied fixe, ce qui part, la destination (lien vers la configuration) et l'unique bouton d'action, avec ses états
 
 ## src/tokens/
@@ -55,7 +57,7 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 - mouvement.ts : une TIMING en durée, une EASING en courbe, et les easings sans courbe
 
 ## src/forges/
-- forge.ts : le port qu'une forge implémente
+- forge.ts : port des forges, lecture et datation communes de l'historique
 - termes.ts : mots et limites de chaque forge
 - index.ts : l'adaptateur que la configuration désigne
 - github.ts : branche, fichier et pull request par l'API GitHub

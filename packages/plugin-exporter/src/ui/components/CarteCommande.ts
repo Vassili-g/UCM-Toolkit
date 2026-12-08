@@ -15,23 +15,29 @@ export interface OptionsCarteCommande {
   onAnalyser: () => void;
 }
 
-/** La coquille commune que les deux cartes concrètes étendent. */
-export interface CarteCommandeUi {
+/**
+ * Ce que l'interface pilote sur la vue d'un mode : la carte des tokens et la vue du composant en donnent chacune une.
+ */
+export interface VueDeCommande {
   element: HTMLElement;
-  sujet: HTMLDivElement;
-  analyser: BoutonUi;
   compteRendu: CompteRenduUi;
   ecrireNote(etat: EtatNote, texte: string | null): void;
-  /** Avance la barre d'une note en chargement ; sans effet dans un autre état. */
+  /** Avance la jauge d'une note en chargement ; sans effet dans un autre état. */
   ecrireAvancement(fraction: number, fait?: number, total?: number, resteMs?: number): void;
   marquerOccupee(occupee: boolean): void;
   /** Le verdict d'une analyse est arrivé ; `reinitialiser()` et `changerDeSujet()` l'effacent. */
   marquerAnalysee(): void;
-  /** Vrai entre le verdict d'une analyse et la réinitialisation de la carte : la barre propose alors Actualiser. */
+  /** Vrai entre le verdict d'une analyse et la réinitialisation de la vue : la barre propose alors Actualiser. */
   estAnalysee(): boolean;
   reinitialiser(): void;
   /** Comme `reinitialiser()`, et oublie les sections que le designer avait ouvertes ou repliées. */
   changerDeSujet(): void;
+}
+
+/** La coquille commune de la carte des tokens : un sujet, un bouton d'analyse et une note. */
+export interface CarteCommandeUi extends VueDeCommande {
+  sujet: HTMLDivElement;
+  analyser: BoutonUi;
 }
 
 /**
