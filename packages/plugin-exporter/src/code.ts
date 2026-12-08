@@ -17,7 +17,7 @@ import {
   retenirLeMaximum,
 } from 'ucm-plugin-socle/src/composant/contract/mesure';
 import type { EtapePrevue } from 'ucm-plugin-socle/src/composant/contract/mesure';
-import { CONTRACT_VERSION } from '@ucm-kit/core/format';
+import { CONTRACT_VERSION, NOM_CONFIGURATION } from '@ucm-kit/core/format';
 import handleExportTokens, { annonceDuFormat, etatDesTokensDuFichier, lireLesVariables } from './tokens/exportTokens';
 import type { LectureDesVariables } from './tokens/exportTokens';
 import { releverLesCollections } from './tokens/collections';
@@ -42,7 +42,7 @@ import {
 import type { ConfigurationDuDepot, Instantane } from './config';
 import { publishArtifact, diagnostiquerConnexion, lireAvantEcriture, lireLeDepot } from './depot';
 import type { ArtifactKind, EtatDuDepot, RepositoryLayout } from './depot';
-import { ErreurDeForge } from './forges/forge';
+import { ErreurDeDescription, ErreurDeForge } from './forges/forge';
 import { forgeDe } from './forges';
 import { TERMES } from './forges/termes';
 import type { TermesDeForge } from './forges/termes';
@@ -62,7 +62,7 @@ import type { ContratLu } from 'ucm-plugin-socle/src/composant/template/modele';
 import { extractContractPropertyModel } from 'ucm-plugin-socle/src/composant/contract/parsers';
 import { creerLesReglesEnUnGeste } from 'ucm-plugin-socle/src/composant/template/ecriture';
 import type { CibleDeCreation } from 'ucm-plugin-socle/src/composant/template/ecriture';
-import type { Mode, PluginMessage, Provenance, UiRequest } from './messages';
+import type { ConstatDeRefus, Mode, PluginMessage, Provenance, UiRequest } from './messages';
 import { modeDOuverture } from './modeDOuverture';
 import type { Annonce } from 'ucm-plugin-socle/src/composant/annonce';
 import {
@@ -107,8 +107,8 @@ function versUi(message: PluginMessage): void {
  * Envoie un état (chargement / succès / erreur) à l'UI, avec trace dans le journal.
  * Sans provenance, l'état ne vient d'aucune opération.
  */
-function postStatus(state: 'loading' | 'success' | 'error', text: string, provenance: Partial<Provenance> = {}): void {
-  versUi({ type: 'status', state, text, ...provenance });
+function postStatus(state: 'loading' | 'success' | 'error', text: string, provenance: Partial<Provenance> = {}, refus?: ConstatDeRefus): void {
+  versUi({ type: 'status', state, text, ...(refus ? { refus } : {}), ...provenance });
 }
 
 const ECHEC_GENERIQUE = 'La demande n’a pas abouti. Réessayez ; si l’erreur persiste, relancez le plugin.';
@@ -894,7 +894,7 @@ async function analyser(
     if (depart) suivreLaDestination(depart);
     // Masquer la carte ne suffit pas : une demande peut précéder le réglage.
     if (artifactKind === 'tokens' && depart && !depart.tokens) {
-      postStatus('error', TOKENS_DESACTIVES, provenance);
+      postStatus('error', TOKENS_DESACTIVES, provenance, { objets: [] });
       return;
     }
     versUi({ type: 'status', state: 'loading', text: loadingText, ...provenance, ...(composantId ? { composantId } : {}) });
@@ -970,7 +970,7 @@ async function analyser(
     verifierAnnulation();
 
     if (lecture.refus) {
-      postStatus('error', lecture.refus, provenance);
+      postStatus('error', lecture.refus, provenance, { objets: lecture.objetsDuRefus });
       return;
     }
     if (lecture.jumeau) {
@@ -994,6 +994,7 @@ async function analyser(
       tokens: lecture.tokens,
       demande: forge.termes.demande,
       nom: nomDuDepot(validation.config.projet),
+      fichierDesTokens: lecture.layout.tokens,
     });
   } catch (error) {
     if (error instanceof ExportAnnule || annulation !== null) {
@@ -1011,7 +1012,8 @@ async function analyser(
     // Le téléchargement de repli suit la règle de la publication : un composant que le sceau ne couvre pas ne part pas.
     if (analyseProduite && !refusDuSceau(analyseProduite)) postDownload(analyseProduite.filename, analyseProduite.content, provenance);
     const message = error instanceof Error ? error.message : 'L’export a échoué sans précision. Relancez l’analyse ; si l’erreur persiste, contactez le mainteneur du plugin.';
-    postStatus('error', message, provenance);
+    // Un `ucm.config.json` du dépôt mal formé refuse l'export : le fichier est l'objet du refus.
+    postStatus('error', message, provenance, error instanceof ErreurDeDescription ? { objets: [{ sorte: 'fichier', chemin: NOM_CONFIGURATION }] } : undefined);
     figma.notify(message, { error: true });
   } finally {
     operationEnCours = null;
@@ -1088,7 +1090,7 @@ async function publier(genre: ArtifactKind, operation: number, composantId?: str
     if (genre === 'tokens' && !instantane.tokens) {
       analysesGardees.delete(genre);
       suivreLaDestination(instantane);
-      postStatus('error', TOKENS_DESACTIVES, { destination: instantane.destination, operation });
+      postStatus('error', TOKENS_DESACTIVES, { destination: instantane.destination, operation }, { objets: [] });
       return;
     }
     if (instantane.destination !== analyse.destination) {

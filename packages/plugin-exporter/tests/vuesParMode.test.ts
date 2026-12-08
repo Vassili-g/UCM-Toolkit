@@ -179,3 +179,15 @@ test('le lien de la destination ouvre la configuration', () => {
   assert.equal(comme(t.barre().querySelector('.page-title')).hidden, false, 'la page de configuration est ouverte');
   assert.equal(pied(t).hidden, true, 'le pied ne suit pas dans la configuration');
 });
+
+test('la carte des tokens rend un refus nommant un fichier par la carte commune, sans note de texte', () => {
+  const t = monter('tokens');
+  t.recevoir(t.reglages(true));
+  t.recevoir({ type: 'tokens', resume: '3 collections', presents: true });
+  comme(t.vue('tokens').querySelector('.carte-tokens .btn-secondary')).clic();
+  t.recevoir({ type: 'status', state: 'error', text: 'La gestion des tokens est désactivée.', operation: 1, refus: { objets: [{ sorte: 'fichier', chemin: 'ucm.config.json' }] } });
+  const carte = comme(t.vue('tokens').querySelector('.carte-constat'));
+  assert.equal(carte.classList.contains('ton-bloquant'), true);
+  assert.equal(carte.querySelector('.carte-constat-ou')?.textContent.includes('ucm.config.json'), true);
+  assert.equal(comme(t.vue('tokens').querySelector('.note-texte') ?? t.vue('tokens').querySelector('.note')).hidden, true);
+});

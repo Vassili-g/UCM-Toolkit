@@ -10,7 +10,7 @@
  * sélection hors composant ne l'efface pas.
  */
 import type { Cible } from '../../cible';
-import type { PluginMessage } from '../../messages';
+import type { ConstatDeRefus, PluginMessage } from '../../messages';
 import type { Offre } from 'ucm-plugin-socle/src/composant/template/sources';
 import { MAITRES_DU_KIT_DE_REGLES } from '@ucm-kit/core/referentiel';
 import { createButton } from 'ucm-plugin-socle/src/ui/Button';
@@ -19,7 +19,7 @@ import { creerEtatVide } from 'ucm-plugin-socle/src/ui/EtatVide';
 import { creerJauge } from 'ucm-plugin-socle/src/ui/Jauge';
 import { TEXTES } from '../textes';
 import type { EtatNote, VueDeCommande } from './CarteCommande';
-import { createCompteRendu, creerAlerteDeNote } from './CompteRendu';
+import { createCompteRendu, creerAlerteDeNote, creerCarteDeRefus } from './CompteRendu';
 import { ecrireLaCible } from './citations';
 
 /** Le message de cible, dépouillé de son enveloppe. */
@@ -63,6 +63,7 @@ interface Progression {
 interface Note {
   etat: Exclude<EtatNote, '' | 'loading'>;
   texte: string;
+  refus?: ConstatDeRefus;
 }
 
 export function createVueComposant({ onCreer }: OptionsVueComposant): VueComposantUi {
@@ -186,6 +187,8 @@ export function createVueComposant({ onCreer }: OptionsVueComposant): VueComposa
       notes.replaceChildren();
     } else if (note.etat === 'success') {
       notes.replaceChildren(creerResultat(note.texte));
+    } else if (note.refus) {
+      notes.replaceChildren(creerCarteDeRefus(note.etat, note.texte, note.refus));
     } else {
       notes.replaceChildren(creerAlerteDeNote(note.etat === 'error' ? 'bloquant' : 'verifier', note.texte));
     }
@@ -245,14 +248,14 @@ export function createVueComposant({ onCreer }: OptionsVueComposant): VueComposa
 
     estAnalysee: () => analysee,
 
-    ecrireNote(etat: EtatNote, texte: string | null) {
+    ecrireNote(etat: EtatNote, texte: string | null, refus?: ConstatDeRefus) {
       if (etat === 'loading') {
         const memeEtape = progression?.texte === texte;
         progression = { texte: texte ?? '', fraction: progression?.fraction ?? null, compte: memeEtape ? progression!.compte : null };
         note = null;
       } else {
         progression = null;
-        note = etat === '' || !texte ? null : { etat, texte };
+        note = etat === '' || !texte ? null : { etat, texte, ...(refus ? { refus } : {}) };
       }
       rafraichir();
     },

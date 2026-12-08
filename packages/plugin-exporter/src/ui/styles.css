@@ -482,21 +482,6 @@
 }
 
 /*
- * Les éléments que le titre annonce. Ils gardent la couleur de lecture : ce
- * sont eux que le designer va chercher dans Figma, un par un.
- */
-.carte-liste {
-  margin: var(--espace-serre) 0 0;
-  padding-left: var(--espace-page);
-  color: var(--texte);
-}
-
-.carte-lien {
-  min-height: var(--hauteur-secondaire);
-  margin-top: var(--espace-serre);
-}
-
-/*
  * La ligne du total, puis une section repliable par famille de point, au modèle
  * de l'onglet Gestion d'UCM Palettes : un filet en haut, un bouton à chevron, un
  * compte en pastille neutre, et, replié, le résumé des calques à droite.

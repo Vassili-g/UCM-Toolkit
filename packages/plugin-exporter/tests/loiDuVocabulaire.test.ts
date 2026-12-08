@@ -42,7 +42,7 @@ const EXCEPTIONS: readonly Exception[] = [
   // Nom interne du message de sélection, transmis entre le sandbox et l’interface.
   {"fichier":"src/messages.ts","entree":"?","mot":"calques"},
   // Nom interne du message de sélection, transmis entre le sandbox et l’interface.
-  {"fichier":"src/ui/components/CompteRendu.ts","entree":"?","mot":"calques"},
+  {"fichier":"src/ui/components/CompteRendu.ts","entree":"action","mot":"calques"},
 ];
 
 test('les textes du designer respectent le vocabulaire de Figma et des composants internes', () => {

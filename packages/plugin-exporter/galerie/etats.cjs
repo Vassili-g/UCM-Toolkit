@@ -957,6 +957,39 @@ const ETATS = [
     ],
   },
   {
+    id: 'tokens-points-a-corriger',
+    titre: 'Tokens avec un point bloquant et des points à vérifier',
+    quand:
+      "L'analyse des tokens rend un point bloquant, puis des points à vérifier, dont un qui nomme des variables par une liste.",
+    regarder:
+      "Chaque point est la carte commune : la tête dit la gravité, la ligne Où nomme tokens.json, la liste des variables est un encart, puis la conséquence et le geste. Le bloquant se lit en tête, hors de toute section.",
+    existe: true,
+    atteinte: [
+      ...ouverture('connecte'),
+      SELECTION_VIDE,
+      { clic: '.carte-tokens .btn-secondary' },
+      { message: { type: 'status', state: 'loading', text: 'Lecture des variables…' } },
+      diagnostic(AVERTISSEMENT_PROFIL),
+      diagnostic({
+        severite: 'danger',
+        famille: 'fichier',
+        titre: 'Deux variables donnent le même token **color.fond**.',
+        elements: ['Primitives/color/fond', 'Theme/color/fond'],
+        impact: 'tokens.json ne garde que la première.',
+        action: 'Renommez l’une des deux variables dans Figma, puis réexportez.',
+      }),
+      diagnostic({
+        famille: 'fichier',
+        titre: 'La graisse de ces variables ne se lit pas.',
+        elements: ['Typo/weight/medium'],
+        impact: 'Le développeur recevra une graisse par défaut.',
+        action: 'Donnez à la variable une valeur numérique, puis réexportez.',
+      }, ['1:2', '1:3']),
+      FORMAT_TOKENS,
+      verdict({ code: 'a-publier', genre: 'tokens', chemin: CHEMIN_TOKENS, source: SOURCE_CONFIG, avertissements: 2 }),
+    ],
+  },
+  {
     id: 'export-annule',
     titre: 'Export annulé',
     quand:

@@ -21,7 +21,7 @@ import { componentOwner, IndexModifie } from 'ucm-plugin-socle/src/composant/con
 import * as refusDePublication from 'ucm-plugin-socle/src/composant/contract/refusDePublication';
 import * as termes from '../src/forges/termes';
 import { lireLeDepot, lireAvantEcriture, publishArtifact, exportBranchName } from '../src/depot';
-import { ErreurDeForge } from '../src/forges/forge';
+import { ErreurDeDescription, ErreurDeForge } from '../src/forges/forge';
 import { lireLesVariables } from '../src/tokens/exportTokens';
 import * as collections from '../src/tokens/collections';
 import { forgeEnMemoire } from './aides/forgeEnMemoire';
@@ -195,7 +195,7 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false) {
     'ucm-plugin-socle/src/composant/contract/mesure': mesure,
     './tokens/exportTokens': { default: handler, lireLesVariables, annonceDuFormat: () => null, etatDesTokensDuFichier: async () => { appels.collections += 1; return resumeDesTokens.traiter(); } },
     './tokens/collections': collections,
-    './forges/forge': { ErreurDeForge: Error },
+    './forges/forge': { ErreurDeForge: Error, ErreurDeDescription },
     './forges/termes': termes,
     './forges': {
       forgeDe: (configuration: { projet: string; jeton: string }) => {
@@ -923,6 +923,8 @@ test('gestion des tokens désactivée : analyse et publication des tokens refus�
   assert.equal(h.appels.analyses, 1);
   assert.equal(h.messages.some(({ type }) => type === 'download'), false);
   assert.deepEqual(statuts(h).filter((texte) => /Gérer les tokens/.test(texte)).length, 2);
+  const refus = h.messages.flatMap((message) => (message.type === 'status' && /Gérer les tokens/.test(message.text) ? [message.refus] : []));
+  assert.deepEqual(JSON.parse(JSON.stringify(refus)), [{ objets: [] }, { objets: [] }]);
 });
 
 test('gestion des tokens désactivée : l’analyse d’un composant ne lit pas l’état des tokens, et son extraction a lieu', async () => {
@@ -1865,6 +1867,7 @@ test('une collision de contrats reste montrée par le sandbox', async () => {
   assert.ok(refus.text.includes('Pastille'));
   assert.ok(refus.text.includes('BaliseAction'));
   assert.equal(h.messages.some((m) => m.type === 'verdict'), false);
+  assert.deepEqual(JSON.parse(JSON.stringify(refus.refus)), { objets: [{ sorte: 'fichier', chemin: 'components/BaliseAction/BaliseAction.contract.json' }] });
 });
 
 test('une référence absente des tokens de la base reste montrée par le sandbox', async () => {
@@ -1883,6 +1886,7 @@ test('une référence absente des tokens de la base reste montrée par le sandbo
   assert.match(refus.text, /variable absente/);
   assert.ok(refus.text.includes('theme.surface.background'));
   assert.equal(h.messages.some((m) => m.type === 'verdict'), false);
+  assert.deepEqual(JSON.parse(JSON.stringify(refus.refus)), { objets: [{ sorte: 'fichier', chemin: 'tokens.json' }] });
 });
 
 test('les tokens en attente de fusion gardent leur consigne dans le verdict du composant', async () => {
@@ -1900,6 +1904,28 @@ test('les tokens en attente de fusion gardent leur consigne dans le verdict du c
   assert.match(verdict.texte, /tokens sont en attente de fusion/);
   assert.match(verdict.texte, /fusionner leur pull request avant celle du composant/);
   assert.equal(verdict.etat, 'warning');
+  assert.deepEqual(JSON.parse(JSON.stringify(verdict.refus)), { objets: [{ sorte: 'fichier', chemin: 'tokens.json' }] });
+});
+
+test('un ucm.config.json mal formé refuse l’export en nommant ce fichier', async () => {
+  const h = ouvrir(undefined, true);
+  h.connecter();
+  h.exporte.traiter = async () => ({ ...resultat('BaliseAction.contract.json'), content: '{"name":"BaliseAction"}' });
+  h.forge.lireFichier = async (chemin) => chemin === 'ucm.config.json' ? { contenu: '{', version: { commitId: 'c', lastCommitId: 'l' } } : null;
+
+  await h.envoyer({ type: 'analyser-composant', operation: 1 });
+  const refus = h.messages.find((m) => m.type === 'status' && m.state === 'error');
+  assert.ok(refus?.type === 'status');
+  assert.match(refus.text, /n'est pas du JSON valide/);
+  assert.deepEqual(JSON.parse(JSON.stringify(refus.refus)), { objets: [{ sorte: 'fichier', chemin: 'ucm.config.json' }] });
+});
+
+test('un verdict sans consigne et un statut d’échec ne portent pas de refus', async () => {
+  const h = ouvrir();
+  await h.envoyer({ type: 'analyser-tokens', operation: 1 });
+  for (const message of h.messages) {
+    if (message.type === 'verdict') assert.equal(message.refus, undefined);
+  }
 });
 
 test('un avertissement des tokens reste montré et compté dans le verdict', async () => {

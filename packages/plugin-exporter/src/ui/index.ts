@@ -338,7 +338,7 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
   if (message.type === 'verdict') {
     if (finDeLOperation(message)) occuper(false);
     if (resultatActuel(message)) {
-      active.ecrireNote(message.etat, message.texte);
+      active.ecrireNote(message.etat, message.texte, message.refus);
       const { sceau } = suivi[modeDeLaCarte(active)];
       suivi[modeDeLaCarte(active)] = { action: message.action, resultat: null, demande: null, ...(sceau ? { sceau } : {}) };
       active.marquerAnalysee();
@@ -390,7 +390,7 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
     }
     // Le succès d'une publication se lit dans le pied ; la vue du composant garde celui d'une création.
     const dansLePied = message.state === 'success' && active === composant && operationFinie === 'publication';
-    if (actuel && !dansLePied) active.ecrireNote(message.state, message.text);
+    if (actuel && !dansLePied) active.ecrireNote(message.state, message.text, message.refus);
   }
 
   if (message.type === 'download') {

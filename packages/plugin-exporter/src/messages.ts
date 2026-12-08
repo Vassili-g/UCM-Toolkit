@@ -24,6 +24,17 @@ export type LogLevel = 'info' | 'success' | 'error';
 
 export type Mode = 'tokens' | 'composant';
 
+/** Un objet que le refus nomme : un fichier du dépôt. L'interface en fait la ligne Où de la carte. */
+export type ObjetDeRefus = { sorte: 'fichier'; chemin: string };
+
+/**
+ * Ce qui fait d'un message d'état un refus ou une consigne : l'interface le rend par la carte commune, le texte du message en étant la
+ * phrase. `objets` est vide quand le refus ne nomme aucun fichier.
+ */
+export interface ConstatDeRefus {
+  readonly objets: readonly ObjetDeRefus[];
+}
+
 /** Ce que l'analyse d'un composant en structure UCM retient du sceau de validation, pour le pied. Hors structure UCM, aucun message ne part. */
 export type JugementTransmis = 'valide' | 'non-valide' | 'declaration-illisible';
 
@@ -187,7 +198,7 @@ export type PluginMessage =
    * L'état de l'action en cours, annoncé et repris dans le compte rendu. Sans
    * provenance, il vient du routeur, hors de toute opération.
    */
-  | ({ type: 'status'; state: 'loading' | 'success' | 'error'; text: string; composantId?: string } & Partial<Provenance>)
+  | ({ type: 'status'; state: 'loading' | 'success' | 'error'; text: string; composantId?: string; refus?: ConstatDeRefus } & Partial<Provenance>)
   /** Le téléchargement part toujours ; sa ligne de compte rendu suit la provenance. */
   | ({ type: 'download'; filename: string; content: string } & Partial<Provenance>)
   /** Le lien de la demande ouverte ou déjà en vol, et son libellé dans les mots de la forge. */
@@ -292,4 +303,6 @@ export type PluginMessage =
       texte: string;
       action: string | null;
       etat: '' | 'warning' | 'error';
+      /** Présent quand le texte est une consigne du dépôt : l'interface la rend par la carte commune. */
+      refus?: ConstatDeRefus;
     } & Provenance);
