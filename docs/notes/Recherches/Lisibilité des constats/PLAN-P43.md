@@ -74,7 +74,7 @@ Formes d'objets nouvelles, toutes construites comme les mentions de P42 (un sign
   - Objectif : un module du kit, au domicile que rend `npm run agents:domicile`, définit `CarteDeConstat` en données pures, avec la tête, l'état, ligne Où, quoi, conséquence, encart (valeurs, choix, mesure, liste, rampe), geste et actions, avec des morceaux `{ texte } | { mention }`. Une fonction `objetsRepetes(carte)` rend les mentions citées deux fois, pour les tests des lecteurs.
   - Tests : une carte par forme d'encart, `objetsRepetes` sur A7 v1 (répété) et v2 (aucun), une correction sans geste, une carte vide de toute place facultative.
   - Fin : `npm run test --workspace @ucm-kit/core`, `npm run typecheck`.
-- [ ] 2.3 Lot 3, phrases du catalogue dans le kit. Agent : `implementeur-exigeant` (réécriture sans perte). Dépend de : 2.2.
+- [x] 2.3 Lot 3, phrases du catalogue dans le kit. (27b4f11b) Agent : `implementeur-exigeant` (réécriture sans perte). Dépend de : 2.2.
   - Objectif : les phrases des codes C7 à C93, aujourd'hui dans `packages/plugin-architect/src/ui/ignores/modele.ts`, `ui/textes/` et `ui/panneau/informations.ts`, passent dans le kit à côté de `packages/kit/src/controles/codes.ts`. Une fonction rend, pour un `Constat`, son quoi, sa conséquence et son geste en morceaux. Les textes restent mot pour mot.
   - Tests : pour chaque code du catalogue, la phrase rendue par le kit est égale à celle d'aujourd'hui (instantané pris avant le déplacement).
   - Fin : `npm run test --workspace @ucm-kit/core`, `npm run test:paquet -- architect`, `npm run typecheck`.
@@ -85,7 +85,7 @@ Formes d'objets nouvelles, toutes construites comme les mentions de P42 (un sign
   - Objectif : `creerMention` dessine les sortes du lot 1. `packages/plugin-socle/src/ui/langage.css` reçoit leurs classes, celles du champ et du rôle, et le panneau des variantes (bordé, rattaché sous la ligne Où, « Voir les N autres »).
   - Tests : structure DOM de chaque sorte, encre de la palette, panneau des variantes déplié et replié.
   - Fin : `npm run test:paquet -- socle`, `npm run typecheck`.
-- [ ] 3.2 Lot 5, rendu de la carte. Agent : `implementeur-exigeant` (interface au pixel). Dépend de : 2.2, 3.1.
+- [x] 3.2 Lot 5, rendu de la carte. (24dc2d9d) Agent : `implementeur-exigeant` (interface au pixel). Dépend de : 2.2, 3.1.
   - Objectif : `packages/plugin-socle/src/ui/` exporte `creerCarteDeConstat(carte, gestes)`, qui pose les six places de la maquette v2, les écarts du socle, les cinq formes d'encart et la disposition en colonnes ou empilée choisie par mesure (`ResizeObserver`). Les cases et les choix rendent leur état par des rappels. Une galerie du socle montre les archétypes A1 à A18, les états et les épreuves à 340 px.
   - Tests : ordre des places, place vide sans écart, case dans l'encart, encart empilé sous 400 px et colonnes alignées, case partielle, « ⋯ ».
   - Fin : `npm run test:paquet -- socle`, `npm run typecheck`, comparaison de la galerie avec la maquette v2.
