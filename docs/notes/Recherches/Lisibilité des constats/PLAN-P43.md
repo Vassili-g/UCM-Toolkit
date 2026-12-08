@@ -70,7 +70,7 @@ Formes d'objets nouvelles, toutes construites comme les mentions de P42 (un sign
   - Objectif : `packages/kit/src/referentiel/mentions.ts` ajoute les sortes `champ`, `role`, `token`, `variable`, `collection`, `scope`, `en-dur`, `palette` et `fichier`, et leurs fonctions pures. `mentionDeVariantes` rend aussi la forme « valeurs seules ». `mentionDeMode` reçoit la collection nommée par la ligne Où. `packages/kit/src/referentiel/signes.ts` reçoit les sept signes de layer, le signe de fichier et les pictogrammes de champ ; `SIGNES_DES_TYPES_DE_LAYER` les emploie. La palette calcule son encre par `ucm-couleur` (cran le plus foncé à 4,5:1 sur le fond du cran 500 à 20 %).
   - Tests : (1) chaque sorte rend ses segments ; (2) un token garde le composant en tête de chemin ; (3) une variable sans collection quand la ligne Où la nomme ; (4) les quinze types de layer ont un signe ; (5) un mode de Brands garde sa collection, sauf si la ligne Où la nomme ; (6) l'encre des six palettes de la maquette tient 4,5:1 ; (7) une palette avec intensité rend deux segments.
   - Fin : `npm run test --workspace @ucm-kit/core`, `npm run typecheck`.
-- [ ] 2.2 Lot 2, modèle de carte. Agent : `implementeur-exigeant`. Dépend de : 2.1.
+- [x] 2.2 Lot 2, modèle de carte. (03b6eafe) Agent : `implementeur-exigeant`. Dépend de : 2.1.
   - Objectif : un module du kit, au domicile que rend `npm run agents:domicile`, définit `CarteDeConstat` en données pures, avec la tête, l'état, ligne Où, quoi, conséquence, encart (valeurs, choix, mesure, liste, rampe), geste et actions, avec des morceaux `{ texte } | { mention }`. Une fonction `objetsRepetes(carte)` rend les mentions citées deux fois, pour les tests des lecteurs.
   - Tests : une carte par forme d'encart, `objetsRepetes` sur A7 v1 (répété) et v2 (aucun), une correction sans geste, une carte vide de toute place facultative.
   - Fin : `npm run test --workspace @ucm-kit/core`, `npm run typecheck`.
@@ -81,7 +81,7 @@ Formes d'objets nouvelles, toutes construites comme les mentions de P42 (un sign
 
 ## Étape 3. Socle
 
-- [ ] 3.1 Lot 4, rendu des mentions nouvelles. Agent : `implementeur`. Dépend de : 2.1.
+- [x] 3.1 Lot 4, rendu des mentions nouvelles. (e03e1b80) Agent : `implementeur`. Dépend de : 2.1.
   - Objectif : `creerMention` dessine les sortes du lot 1. `packages/plugin-socle/src/ui/langage.css` reçoit leurs classes, celles du champ et du rôle, et le panneau des variantes (bordé, rattaché sous la ligne Où, « Voir les N autres »).
   - Tests : structure DOM de chaque sorte, encre de la palette, panneau des variantes déplié et replié.
   - Fin : `npm run test:paquet -- socle`, `npm run typecheck`.
