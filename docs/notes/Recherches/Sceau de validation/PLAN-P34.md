@@ -48,6 +48,9 @@ Ce plan suit la piste P34 de `docs/notes/Recherches/Evolutions globales/pistes.j
   - Tests : (1) une pose crée un témoin verrouillé, relié au composant, au texte et au ton du sceau posé, et la relaunch data du composant ; (2) des constats ouverts donnent le texte du refus avec leur nombre, puis une validation met à jour le même témoin ; (3) une seconde analyse identique n'écrit rien ; (4) un témoin supprimé revient, un témoin déplacé garde sa position ; (5) aucun témoin ni relaunch data dans un fichier `libre`, dans un fichier sans déclaration ou sur une pièce interne ; (6) une écriture refusée ne lève pas ; (7) `porteeDuChangement` classe la création du témoin hors du sujet, et le contrat que publie l'Exporter est identique avec et sans témoin sur la page ; (8) `manifest.json` déclare la commande du bouton, et `figma.command` à cette valeur ouvre l'interface d'Architect.
   - Fin : `npm run test:paquet -- architect`, `npm run test:paquet -- exporter`, `npm run typecheck`, `npm run build:plugin -- architect`. La case 5.4 ajoute le relevé de la marque et du bouton dans Figma.
 
+- [ ] 3.6 Design de la marque. La recette du mainteneur trouve la marque du lot 3.5 éloignée de l'option B validée en case 3.4 (couleurs, taille, forme, icône). La date s'écrit au format jj/mm/aaaa. Maquette [MAQUETTE-DESIGN-DE-LA-MARQUE.html](./MAQUETTE-DESIGN-DE-LA-MARQUE.html), puis choix du mainteneur. Conversation principale. Dépend de : 3.5.
+- [ ] 3.7 Pose du design retenu en 3.6, et date jj/mm/aaaa dans le témoin et la relaunch data. Le prompt cite chaque valeur de la maquette retenue (couleurs, tailles, marges, rayon, icône, textes), et un test compare le témoin créé à ces valeurs. Agent : `implementeur-exigeant`. Dépend de : 3.6.
+
 ## Étape 4. Exporter
 
 - [x] 4.1 (dd1881d1) Refus d'un composant sans sceau valide. Agent : `implementeur-exigeant`. Dépend de : 2.1, 3.1, et la case 4.3 de P23.
@@ -61,7 +64,7 @@ Ce plan suit la piste P34 de `docs/notes/Recherches/Evolutions globales/pistes.j
 - [x] 5.2 (73a2828a) Vérification complète par un `verificateur` : `npm test`, `npm run typecheck`, `npm run build`, `npm run vues`, puis `npm run build:plugin -- architect` et `npm run build:plugin -- exporter`. Dépend de : 5.1.
 - [x] 5.3 (7f81194e, kit 0.19.52, CLI 0.4.82, adaptateur 0.3.84) Publication de `@ucm-kit/core`, de la CLI et de l'adaptateur, selon la skill `publier-paquets`. Dépend de : 5.2.
 - [ ] 5.4 (mainteneur). Relevés Figma de la section « Survie du sceau dans Figma » de la recherche. Aucun lot ne les attend : un sceau perdu demande seulement une nouvelle validation. Leurs résultats complètent la recherche.
-- [ ] 5.5 (mainteneur). Recette dans Figma : un composant validé par Architect publie ; une retouche de l'hôte, puis d'une pièce interne, refuse l'export avec le renvoi vers Architect ; un déplacement sur la page publie ; un fichier sans déclaration publie. Dépend de : 5.3 et la case 4.4 de P23.
+- [ ] 5.5 (mainteneur). Recette dans Figma : un composant validé par Architect publie ; une retouche de l'hôte, puis d'une pièce interne, refuse l'export avec le renvoi vers Architect ; un déplacement sur la page publie ; un fichier sans déclaration publie. Dépend de : 3.7, 5.3 et la case 4.4 de P23.
 - [ ] 5.6 Archivage du sujet. Skill `archiver-un-sujet`. Dépend de : 5.5.
 
 ## Ordre et parallélisme
