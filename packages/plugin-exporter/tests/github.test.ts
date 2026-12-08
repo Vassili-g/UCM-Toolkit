@@ -14,6 +14,7 @@ import type { RepositoryArtifact } from '../src/depot';
 import { forgeGithub } from '../src/forges/github';
 import { forgeGitlab } from '../src/forges/gitlab';
 import { ErreurDeForge } from '../src/forges/forge';
+import { forgeEnMemoire } from './aides/forgeEnMemoire';
 import { jugerLeDepot, lireLeDepot } from '../src/depot';
 
 /**
@@ -71,6 +72,96 @@ const config = {
   jeton: 'secret-never-logged',
 };
 const forge = forgeGithub(config);
+
+for (const fournisseur of ['GitHub', 'GitLab'] as const) {
+  const github = fournisseur === 'GitHub';
+  const baseBranch = 'integration/tokens';
+  const dossier = 'design/composants partages';
+  const creerForge = () => (github ? forgeGithub : forgeGitlab)({ ...config, baseBranch });
+  const json = (corps: unknown, status = 200) => new Response(JSON.stringify(corps), { status });
+  const entree = (path: string, type = 'blob', empreinte = 'blob-1') => github
+    ? { path, type, sha: empreinte }
+    : { path, type, id: empreinte };
+
+  async function simulerListe(entrees: unknown[], ref?: string, tronque = false) {
+    const appels: URL[] = [];
+    const resultat = await avecFetch((adresse) => {
+      const url = new URL(adresse);
+      appels.push(url);
+      if (github) {
+        assert.equal(url.pathname, `/repos/acme/design-system/git/trees/${encodeURIComponent(ref ?? baseBranch)}`);
+        assert.equal(url.searchParams.get('recursive'), '1');
+      } else {
+        assert.equal(url.pathname, '/api/v4/projects/acme%2Fdesign-system/repository/tree');
+        assert.equal(url.searchParams.get('path'), dossier);
+        assert.equal(url.searchParams.get('recursive'), 'true');
+        assert.equal(url.searchParams.get('ref'), ref ?? baseBranch);
+        assert.equal(url.searchParams.get('per_page'), '100');
+      }
+      return json(github ? { tree: entrees, truncated: tronque } : entrees);
+    }, () => creerForge().listerFichiers(dossier, ref));
+    assert.equal(appels.length, 1);
+    return resultat;
+  }
+
+  test(`${fournisseur} liste un dossier vide`, async () => {
+    assert.deepEqual(await simulerListe([]), { fichiers: [], tronque: false });
+  });
+
+  test(`${fournisseur} liste un dossier absent sans erreur`, async () => {
+    const resultat = await avecFetch(() => github
+      ? json({ tree: [entree('autre/a.json')], truncated: false })
+      : json({ message: '404 Tree Not Found' }, 404), () => creerForge().listerFichiers(dossier));
+    assert.deepEqual(resultat, { fichiers: [], tronque: false });
+  });
+
+  test(`${fournisseur} liste les blobs et les sous-dossiers sur la base`, async () => {
+    const entrees = [entree(`${dossier}/A.json`), entree(`${dossier}/interne`, 'tree'),
+      entree(`${dossier}/interne/B.json`, 'blob', 'blob-2')];
+    if (github) entrees.push(entree(`${dossier}-voisin/C.json`), entree(dossier), entree(`${dossier}/module`, 'commit'));
+    assert.deepEqual(await simulerListe(entrees), { fichiers: [
+      { chemin: `${dossier}/A.json`, empreinte: 'blob-1' },
+      { chemin: `${dossier}/interne/B.json`, empreinte: 'blob-2' },
+    ], tronque: false });
+  });
+
+  test(`${fournisseur} liste les fichiers à la ref demandée`, async () => {
+    assert.deepEqual(await simulerListe([entree(`${dossier}/A.json`)], 'exports/tokens #1'), {
+      fichiers: [{ chemin: `${dossier}/A.json`, empreinte: 'blob-1' }], tronque: false,
+    });
+  });
+
+  test(`${fournisseur} lève une ErreurDeForge si la liste est refusée`, async () => {
+    for (const status of [401, 403, 500]) {
+      await avecFetch(() => json({}, status), async () => {
+        await assert.rejects(creerForge().listerFichiers(dossier),
+          (erreur: unknown) => erreur instanceof ErreurDeForge && erreur.status === status);
+      });
+    }
+  });
+
+  if (github) {
+    test('GitHub conserve les blobs reçus et signale un arbre tronqué', async () => {
+      assert.deepEqual(await simulerListe([entree(`${dossier}/A.json`)], undefined, true), {
+        fichiers: [{ chemin: `${dossier}/A.json`, empreinte: 'blob-1' }], tronque: true,
+      });
+    });
+  }
+}
+
+test('la forge en mémoire simule les listes, les refs, la troncature et les erreurs', async () => {
+  const liste = { fichiers: [{ chemin: 'composants/A.json', empreinte: 'blob-a' }], tronque: true };
+  const appels = { total: 0 };
+  const memoire = forgeEnMemoire({}, [], appels, {}, {
+    main: { composants: liste },
+    autre: { composants: { fichiers: [], tronque: false }, refuse: new ErreurDeForge('refus', 403) },
+  });
+  assert.deepEqual(await memoire.listerFichiers('composants'), liste);
+  assert.deepEqual(await memoire.listerFichiers('composants', 'autre'), { fichiers: [], tronque: false });
+  assert.deepEqual(await memoire.listerFichiers('absent'), { fichiers: [], tronque: false });
+  await assert.rejects(memoire.listerFichiers('refuse', 'autre'), ErreurDeForge);
+  assert.equal(appels.total, 4);
+});
 
 // Les deux API transportent le même historique avec des noms de champs différents.
 for (const fournisseur of ['GitHub', 'GitLab'] as const) {

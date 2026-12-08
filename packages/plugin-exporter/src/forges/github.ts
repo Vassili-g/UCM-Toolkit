@@ -6,7 +6,7 @@
 import { API_GITHUB } from '@ucm-kit/core/protocoles';
 import { decodeBase64, encodeBase64 } from '../base64';
 import { derniereVersionDuFichier, ErreurDeForge } from './forge';
-import type { DemandeOuverte, EcritureDemandee, FichierLu, Forge } from './forge';
+import type { DemandeOuverte, EcritureDemandee, FichierLu, Forge, ListeDeFichiers } from './forge';
 import { TERMES_GITHUB } from './termes';
 
 /** La configuration qu'un adaptateur lit : `projet` vaut `propriétaire/repository`. */
@@ -140,6 +140,18 @@ export function forgeGithub(config: ConfigurationDeForge): Forge {
     return { contenu: decodeBase64(file.content), version: { sha: file.sha } };
   }
 
+  async function listerFichiers(dossier: string, ref = config.baseBranch): Promise<ListeDeFichiers> {
+    const arbre = await githubRequest<{ tree: Array<{ path: string; type: string; sha: string }>; truncated?: boolean }>(
+      `/repos/${repository}/git/trees/${encodeURIComponent(ref)}?recursive=1`,
+    );
+    return {
+      fichiers: (arbre?.tree ?? [])
+        .filter((entree) => entree.type === 'blob' && entree.path.startsWith(`${dossier}/`))
+        .map((entree) => ({ chemin: entree.path, empreinte: entree.sha })),
+      tronque: arbre?.truncated === true,
+    };
+  }
+
   async function demandesOuvertes(): Promise<DemandeOuverte[]> {
     const demandes: DemandeOuverte[] = [];
     for (let page = 1; ; page += 1) {
@@ -226,6 +238,7 @@ export function forgeGithub(config: ConfigurationDeForge): Forge {
     baseBranch: config.baseBranch,
     testerDepot: async () => { await githubRequest(`/repos/${repository}`); },
     lireFichier,
+    listerFichiers,
     derniereVersion,
     demandesOuvertes,
     publier,

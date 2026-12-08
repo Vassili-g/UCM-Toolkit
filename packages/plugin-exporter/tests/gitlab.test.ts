@@ -6,6 +6,7 @@ import { corpsDeLaDemande, diagnostiquerConnexion, publishArtifact, repositoryLa
 import type { RepositoryArtifact } from '../src/depot';
 import { forgeGithub } from '../src/forges/github';
 import { forgeGitlab, sansLienAutomatiqueGitlab } from '../src/forges/gitlab';
+import { ErreurDeForge } from '../src/forges/forge';
 
 type Appel = { url: string; method: string; headers: Record<string, string>; body: unknown };
 
@@ -41,6 +42,33 @@ const PROJET = '/projects/mon-groupe%2Fdesign-system';
 
 const json = (corps: unknown, status = 200) => new Response(JSON.stringify(corps), { status });
 const introuvable = () => json({ message: '404 File Not Found' }, 404);
+
+test('GitLab parcourt les pages de l’arbre avant de filtrer les blobs', async () => {
+  const { resultat, appels } = await avecFetch(({ url }) => {
+    const page = new URL(url).searchParams.get('page');
+    return json(page === '2'
+      ? [{ path: 'composants/interne/B.json', type: 'blob', id: 'blob-b' }]
+      : Array.from({ length: 100 }, (_, i) => ({ path: `composants/dossier-${i}`, type: 'tree', id: `tree-${i}` })));
+  }, () => forge.listerFichiers('composants'));
+  assert.deepEqual(resultat, { fichiers: [{ chemin: 'composants/interne/B.json', empreinte: 'blob-b' }], tronque: false });
+  assert.equal(appels.length, 2);
+  for (const appel of appels) {
+    const url = new URL(appel.url);
+    assert.equal(url.pathname, `/api/v4${PROJET}/repository/tree`);
+    assert.equal(url.searchParams.get('path'), 'composants');
+    assert.equal(url.searchParams.get('ref'), 'main');
+    assert.equal(url.searchParams.get('recursive'), 'true');
+    assert.equal(url.searchParams.get('per_page'), '100');
+  }
+});
+
+test('GitLab remonte un refus sur une page suivante de l’arbre', async () => {
+  await avecFetch(({ url }) => new URL(url).searchParams.get('page') === '2'
+    ? json({}, 403)
+    : json(Array.from({ length: 100 }, (_, i) => ({ path: `composants/${i}`, type: 'blob', id: String(i) }))),
+  () => assert.rejects(forge.listerFichiers('composants'),
+    (erreur: unknown) => erreur instanceof ErreurDeForge && erreur.status === 403));
+});
 
 /** Un fichier tel que l'API Repository files le rend. */
 function fichier(contenu: string, commitId = 'sha-base', lastCommitId = 'sha-fichier'): Response {
