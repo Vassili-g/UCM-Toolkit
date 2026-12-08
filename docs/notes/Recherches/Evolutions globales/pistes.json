@@ -2043,6 +2043,7 @@
       "titreCourt": "Lisibilité des constats",
       "sujet": "Plugin Architect",
       "recherche": "docs/notes/Recherches/Lisibilité des constats/RECHERCHE-LISIBILITE-DES-CONSTATS.md",
+      "plan": "docs/notes/Recherches/Lisibilité des constats/PLAN-P43.md",
       "resume": "Ce qu'il fait : une carte de constat dit toujours en tête où se trouve le problème (composant, variante, layer, ou collection et variable), puis le constat en une phrase, les valeurs actuelles et proposées, et les actions. Chaque objet cité (collection, scope, mode, valeur en dur, chemin de variable) a une seule forme visuelle. Les phrases des codes du catalogue sont réécrites par Codex. Une page générée montre une forme par code et genre, liée depuis l'inventaire. Où : le modèle de carte et les phrases du catalogue dans le kit, le rendu dans le socle, lus par Architect, l'Exporter et Palettes. Pourquoi : sur le catalogue des constats d'Architect, le mainteneur juge 130 formes et ne comprend pas le contexte de la plupart (« Pastille, container »), ni plusieurs phrases (« attend », « peint à la main », « sans alias »).",
       "importance": "haute",
       "raisonImportance": "Le designer ne comprend pas à quoi se rapporte un constat ni ce qu'il demande, donc il ne l'applique pas.",
