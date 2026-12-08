@@ -92,7 +92,7 @@ Formes d'objets nouvelles, toutes construites comme les mentions de P42 (un sign
 
 ## Étape 4. UCM Architect
 
-- [ ] 4.1 Lot 6, constats à faire, informations, bloquants et ignorés. Agent : `implementeur-exigeant`. Dépend de : 2.3, 3.2.
+- [x] 4.1 Lot 6, constats à faire, informations, bloquants et ignorés. (8940b38f) Agent : `implementeur-exigeant`. Dépend de : 2.3, 3.2.
   - Objectif : `ui/ignores/index.ts`, `ui/panneau/informations.ts`, `ui/panneau/rendu.ts` et l'en-tête des bloquants construisent une `CarteDeConstat` et la passent à `creerCarteDeConstat`. Les défauts B de [GENERALISATION-DES-RETOURS.md](./GENERALISATION-DES-RETOURS.md) se corrigent ici, chacun avec son test de régression.
   - Tests : A1, A2, A7 à A10, A14, A15 rendus sur `Pastille`, et `objetsRepetes` vide sur chaque carte.
   - Fin : `npm run test:paquet -- architect`, `npm run typecheck`.
@@ -111,7 +111,7 @@ Formes d'objets nouvelles, toutes construites comme les mentions de P42 (un sign
 
 ## Étape 5. Palettes
 
-- [ ] 5.1 Lot 10, constats de Palettes. Agent : `implementeur`. Dépend de : 3.2.
+- [x] 5.1 Lot 10, constats de Palettes. (a5be8807) Agent : `implementeur`. Dépend de : 3.2.
   - Objectif : `packages/plugin-palettes/src/ui/constats.ts` rend chaque constat par `creerCarteDeConstat`. Les phrases restent dans `src/i18n/` en français et en anglais, et rendent des morceaux ; le champ `ou` devient une ligne d'objets (palette et intensité, variable, collection, mode). Les mesures de `constatDeGroupe` et des garanties passent à l'encart mesure. Les constats de la comparaison et les issues d'écriture suivent le tableau de couverture. Le bilan garde ses onglets.
   - Tests : un constat par sorte du tableau de couverture, en français et en anglais.
   - Fin : `npm run test:paquet -- palettes`, `npm run typecheck`.
