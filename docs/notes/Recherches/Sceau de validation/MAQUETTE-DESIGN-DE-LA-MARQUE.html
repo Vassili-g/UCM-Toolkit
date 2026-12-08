@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design de la marque du sceau</title>
+<!-- Case 3.6 de PLAN-P34.md. Canevas de Figma dessiné à la main, à l'échelle 100 %. Chaque marque se construit avec des cadres, des textes Inter et des vecteurs SVG que l'API des plugins sait créer. -->
+<style>
+  :root {
+    --page: #ffffff; --texte: #1e1e1e; --texte-second: #5c5c5c; --trait: #e3e3e3; --accent: #0d6efd;
+    --canevas: #f5f5f5; --composant: #9747ff; --variant: #e4e4e4; --variant-texte: #333333; --variant-plein: #5b4bd6;
+  }
+  body.sombre { --canevas: #1e1e1e; --variant: #3d3d3d; --variant-texte: #dddddd; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 32px 40px 80px; background: var(--page); color: var(--texte); font: 13px/1.5 Inter, system-ui, sans-serif; }
+  h1 { font-size: 20px; margin: 0 0 6px; }
+  h2 { font-size: 15px; margin: 40px 0 4px; border-top: 1px solid var(--trait); padding-top: 24px; }
+  h3 { font-size: 12px; margin: 0 0 8px; color: var(--texte-second); font-weight: 600; }
+  p { max-width: 900px; color: var(--texte-second); margin: 4px 0 8px; }
+  .etiquette { display: inline-block; font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 3px; margin-left: 6px; vertical-align: 2px; background: #eeeeee; color: var(--texte-second); }
+  .etiquette.reco { background: #dcf3e5; color: #0b6b38; }
+  .etiquette.ecart { background: #fde7d6; color: #8a4300; }
+  .choix { display: inline-flex; border: 1px solid #cfcfcf; border-radius: 6px; overflow: hidden; margin: 12px 0 4px; }
+  .choix button { border: 0; background: #ffffff; padding: 6px 14px; font: inherit; color: var(--texte); cursor: pointer; }
+  .choix button[aria-pressed="true"] { background: #1e1e1e; color: #ffffff; }
+  .rangee { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 12px; }
+  .cas { width: 420px; max-width: 100%; }
+  .canevas { position: relative; height: 270px; background: var(--canevas); border-radius: 6px; overflow: hidden; transition: background .15s; }
+  .nom-du-jeu { position: absolute; left: 32px; top: 130px; color: var(--composant); font-size: 11px; }
+  .jeu { position: absolute; left: 32px; top: 150px; width: 340px; padding: 16px; border: 1px dashed var(--composant); border-radius: 5px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .variant { height: 40px; border-radius: 8px; background: var(--variant); color: var(--variant-texte); display: flex; align-items: center; justify-content: center; font-size: 13px; }
+  .variant.plein { background: var(--variant-plein); color: #ffffff; }
+  /* Le témoin se pose 36 px au-dessus du coin haut gauche du component set, comme dans marque-du-sceau.ts. */
+  .ancre { position: absolute; left: 32px; bottom: calc(270px - 150px + 36px); }
+  .legende { margin-top: 6px; color: var(--texte-second); min-height: 40px; }
+  table { border-collapse: collapse; margin-top: 12px; max-width: 1100px; width: 100%; }
+  th, td { text-align: left; vertical-align: top; padding: 7px 10px; border-bottom: 1px solid var(--trait); }
+  th { color: var(--texte-second); font-weight: 600; }
+  textarea { width: 100%; min-height: 44px; border: 1px solid #cfcfcf; border-radius: 4px; font: inherit; padding: 4px 6px; }
+
+  /* 0. Marque posée par le lot 3.5. */
+  .p0 { display: inline-block; padding: 12px 20px; border-radius: 8px; font: 600 24px/1.2 Inter, system-ui, sans-serif; color: #1a1a1a; white-space: nowrap; }
+  .p0.tenu { background: #7fdc9c; } .p0.verifier { background: #e8cc6a; }
+
+  /* A. Option B de la case 3.4, à l'échelle réelle. */
+  .pA { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px 5px 9px; border-radius: 999px; font: 600 14px/1.2 Inter, system-ui, sans-serif; color: #ffffff; white-space: nowrap; }
+  .pA.tenu { background: #14ae5c; } .pA.verifier { background: #f2994a; }
+  .pA svg { width: 15px; height: 15px; flex: none; }
+
+  /* B. Étiquette à deux lignes. */
+  .pB { display: inline-flex; align-items: flex-start; gap: 10px; padding: 10px 16px 10px 12px; border-radius: 8px; background: #ffffff; border: 1px solid #e0e0e0; box-shadow: 0 1px 3px rgba(0,0,0,.12); white-space: nowrap; }
+  .pB svg { width: 20px; height: 20px; flex: none; margin-top: 1px; }
+  .pB .titre { font: 600 14px/1.3 Inter, system-ui, sans-serif; color: #1e1e1e; }
+  .pB .detail { font: 400 12px/1.35 Inter, system-ui, sans-serif; color: #6b6b6b; margin-top: 2px; }
+
+  /* C. Bandeau sur la largeur du component set. */
+  .pC { display: flex; align-items: center; gap: 10px; width: 340px; padding: 8px 12px 8px 10px; border-radius: 6px; border-left: 4px solid; white-space: nowrap; }
+  .pC.tenu { background: #e6f6ec; border-left-color: #14ae5c; } .pC.verifier { background: #fdf0e1; border-left-color: #e8770b; }
+  .pC img { width: 20px; height: 20px; flex: none; }
+  .pC .titre { font: 600 13px/1.3 Inter, system-ui, sans-serif; color: #1e1e1e; flex: 1; }
+  .pC .detail { font: 400 12px/1.3 Inter, system-ui, sans-serif; color: #5c5c5c; }
+
+  /* D. Pastille neutre au logo d'Architect. */
+  .pD { display: inline-flex; align-items: center; gap: 8px; padding: 5px 14px 5px 5px; border-radius: 999px; background: #1e1e1e; border: 1px solid #3a3a3a; white-space: nowrap; }
+  .pD img { width: 22px; height: 22px; flex: none; border-radius: 6px; }
+  .pD .point { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .pD .point.tenu { background: #14ae5c; } .pD .point.verifier { background: #f2994a; }
+  .pD .titre { font: 600 13px/1.2 Inter, system-ui, sans-serif; color: #ffffff; }
+  .pD .detail { font: 400 12px/1.2 Inter, system-ui, sans-serif; color: #b3b3b3; }
+
+  @media (max-width: 760px) { body { padding: 16px; } .canevas { transform-origin: 0 0; } }
+</style>
+</head>
+<body>
+<h1>Design de la marque du sceau</h1>
+<p>Case 3.6 du plan de P34. La marque posée par le lot 3.5 s'écarte de l'option B validée en case 3.4. Cette page montre la marque posée aujourd'hui, l'option B portée à la taille réelle du composant, puis trois propositions. Chaque marque se montre dans ses trois états, sur le component set inventé « BaliseAction », au zoom 100 % de Figma. La date s'écrit au format jj/mm/aaaa.</p>
+<p>La marque garde les mêmes couleurs sur tout canevas. Le choix ci-dessous change seulement le fond du canevas, pour juger la lecture sur les deux.</p>
+<div class="choix" role="group" aria-label="Fond du canevas">
+  <button type="button" data-fond="clair" aria-pressed="true">Canevas clair</button>
+  <button type="button" data-fond="sombre" aria-pressed="false">Canevas sombre</button>
+</div>
+
+<h2>Écarts entre la maquette validée et la marque posée</h2>
+<table>
+  <tr><th>Élément</th><th>Option B validée en case 3.4</th><th>Marque posée par le lot 3.5</th></tr>
+  <tr><td>Couleurs</td><td>Vert #14ae5c ou orange #f2994a, texte blanc.</td><td>Vert pâle #7fdc9c ou jaune #e8cc6a, texte noir. Ce sont les tons du thème sombre des plugins.</td></tr>
+  <tr><td>Taille du texte</td><td>Environ 14 px, une fois le composant à sa taille réelle.</td><td>24 px.</td></tr>
+  <tr><td>Forme</td><td>Pastille arrondie aux deux bouts.</td><td>Rectangle aux coins de 8 px, marges de 12 et 20 px.</td></tr>
+  <tr><td>Icône</td><td>Une coche devant le texte.</td><td>Aucune.</td></tr>
+  <tr><td>Texte</td><td>« Validé pour l’export · 8 déc. »</td><td>« Validé pour l’export le 8 déc. »</td></tr>
+  <tr><td>Cadenas</td><td>Un cadenas après le texte.</td><td>Aucun. Figma montre le verrou dans le panneau des calques, jamais sur le canevas. Les propositions s'en passent aussi.</td></tr>
+</table>
+
+<div id="propositions"></div>
+
+<h2>Ce qui change pour toutes les propositions</h2>
+<p>La date s'écrit « 08/12/2026 ». Le même texte s'affiche dans le panneau de droite, au-dessus du bouton « Ouvrir dans UCM Architect », quand le designer sélectionne le composant. Le témoin reste un calque verrouillé nommé « Validation UCM », posé 36 px au-dessus du coin haut gauche du composant.</p>
+
+<h2>Questions au mainteneur</h2>
+<table>
+  <tr><th>N°</th><th>Question</th><th>Recommandation</th><th>Votre retour</th></tr>
+  <tr><td>1</td><td>Quelle marque retenir ?</td><td>B, l'étiquette à deux lignes. Son fond blanc se lit sur les deux canevas. L'icône porte l'état, et la seconde ligne dit quoi faire. Un texte blanc sur l'orange de A se lit mal.</td><td><textarea aria-label="Retour sur la question 1"></textarea></td></tr>
+  <tr><td>2</td><td>« Pas validé » prend-il un ton rouge, distinct de « Pas encore validé » ?</td><td>Non. Dans les deux cas, l'Exporter refuse et le designer ouvre Architect. Le texte suffit à les distinguer.</td><td><textarea aria-label="Retour sur la question 2"></textarea></td></tr>
+  <tr><td>3</td><td>La marque porte-t-elle le logo d'UCM Architect ?</td><td>Oui si vous retenez C ou D, où il remplace l'icône d'état. Non pour A et B, où l'icône d'état suffit.</td><td><textarea aria-label="Retour sur la question 3"></textarea></td></tr>
+</table>
+
+<script>
+  const LOGO = '../../../marque/logos/ucm-token-explorer.svg';
+  const COCHE = (couleur) => `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="${couleur}"/><path d="M5.8 10.3l2.7 2.7 5.7-5.9" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const ALERTE = (couleur) => `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="${couleur}"/><path d="M10 5.2v5.6" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="10" cy="14.3" r="1.2" fill="#fff"/></svg>`;
+  const COCHE_SEULE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.3l3 3 6-6.3" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const ALERTE_SEULE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v5.5" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="8" cy="12.2" r="1.2" fill="#fff"/></svg>';
+
+  const ETATS = [
+    { nom: 'Validé', ton: 'tenu', titre: 'Validé pour l’export', detail: 'Le 08/12/2026', retouche: false },
+    { nom: 'Analysé, constats ouverts', ton: 'verifier', titre: 'Pas encore validé pour l’export', detail: '2 constats ouverts dans UCM Architect', retouche: false },
+    { nom: 'Analyse à relancer', ton: 'verifier', titre: 'Pas validé pour l’export', detail: 'Relancez l’analyse dans UCM Architect', retouche: false },
+  ];
+
+  const PROPOSITIONS = [
+    {
+      titre: '0. Marque posée aujourd’hui', etiquette: ['ecart', 'pose du lot 3.5'],
+      texte: 'La pastille du lot 3.5, telle que le designer la voit dans Figma. Le texte de 24 px pèse plus que le nom du composant, et le vert pâle se perd sur le canevas clair.',
+      marque: (e) => `<span class="p0 ${e.ton}">${{ tenu: 'Validé pour l’export le 8 déc.', verifier: e.titre === 'Pas validé pour l’export' ? 'Pas validé pour l’export.' : 'Pas encore validé pour l’export. 2 constats ouverts.' }[e.ton === 'tenu' ? 'tenu' : 'verifier']}</span>`,
+    },
+    {
+      titre: 'A. Option B de la case 3.4, taille réelle', etiquette: ['', 'maquette validée'],
+      texte: 'La pastille validée, mesurée sur le component set et portée au zoom 100 %. Le texte tient sur une ligne, avec la date au nouveau format. Le texte blanc se lit mal sur l’orange.',
+      marque: (e) => `<span class="pA ${e.ton}">${e.ton === 'tenu' ? COCHE_SEULE : ALERTE_SEULE}${e.ton === 'tenu' ? 'Validé pour l’export · 08/12/2026' : e.titre === 'Pas validé pour l’export' ? 'Pas validé pour l’export' : 'Pas encore validé · 2 constats'}</span>`,
+    },
+    {
+      titre: 'B. Étiquette à deux lignes', etiquette: ['reco', 'recommandée'],
+      texte: 'Un cadre blanc, une icône d’état, un titre et une ligne de détail. Le fond blanc se lit sur les deux canevas. La seconde ligne porte la date, le nombre de constats ou l’action à faire.',
+      marque: (e) => `<span class="pB">${e.ton === 'tenu' ? COCHE('#14ae5c') : ALERTE('#e8770b')}<span><div class="titre">${e.titre}</div><div class="detail">${e.detail}</div></span></span>`,
+    },
+    {
+      titre: 'C. Bandeau sur la largeur du composant', etiquette: ['', 'proposition'],
+      texte: 'Un bandeau teinté de la largeur du component set, avec un liseré de couleur et le logo d’Architect. Il se lit comme une légende du composant. Il suit la largeur du composant à la pose, et ne la suit plus si le designer agrandit ensuite le component set.',
+      marque: (e) => `<span class="pC ${e.ton}"><img src="${LOGO}" alt=""><span class="titre">${e.titre}</span><span class="detail">${e.ton === 'tenu' ? '08/12/2026' : e.titre === 'Pas validé pour l’export' ? 'Relancez l’analyse' : '2 constats ouverts'}</span></span>`,
+    },
+    {
+      titre: 'D. Pastille neutre au logo d’Architect', etiquette: ['', 'proposition'],
+      texte: 'Une pastille sombre qui porte le logo d’Architect, un point de couleur, le titre et le détail. Elle nomme l’outil qui a posé la marque. L’état tient dans le point de couleur seul, qui se voit moins que les autres signes.',
+      marque: (e) => `<span class="pD"><img src="${LOGO}" alt=""><span class="point ${e.ton}"></span><span class="titre">${e.titre}</span><span class="detail">${e.ton === 'tenu' ? '08/12/2026' : e.titre === 'Pas validé pour l’export' ? 'Relancez l’analyse' : '2 constats'}</span></span>`,
+    },
+  ];
+
+  const JEU = '<div class="nom-du-jeu">❖ BaliseAction</div><div class="jeu"><div class="variant plein">Primaire</div><div class="variant">Secondaire</div><div class="variant plein">Survol</div><div class="variant">Désactivé</div></div>';
+
+  document.getElementById('propositions').innerHTML = PROPOSITIONS.map((p) => `
+    <h2>${p.titre}<span class="etiquette ${p.etiquette[0]}">${p.etiquette[1]}</span></h2>
+    <p>${p.texte}</p>
+    <div class="rangee">${ETATS.map((e) => `
+      <div class="cas"><h3>${e.nom}</h3><div class="canevas"><div class="ancre">${p.marque(e)}</div>${JEU}</div></div>`).join('')}
+    </div>`).join('');
+
+  for (const bouton of document.querySelectorAll('.choix button')) {
+    bouton.addEventListener('click', () => {
+      document.body.classList.toggle('sombre', bouton.dataset.fond === 'sombre');
+      for (const autre of document.querySelectorAll('.choix button')) autre.setAttribute('aria-pressed', String(autre === bouton));
+    });
+  }
+</script>
+</body>
+</html>
