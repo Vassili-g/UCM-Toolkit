@@ -96,7 +96,7 @@ Formes d'objets nouvelles, toutes construites comme les mentions de P42 (un sign
   - Objectif : `ui/ignores/index.ts`, `ui/panneau/informations.ts`, `ui/panneau/rendu.ts` et l'en-tête des bloquants construisent une `CarteDeConstat` et la passent à `creerCarteDeConstat`. Les défauts B de [GENERALISATION-DES-RETOURS.md](./GENERALISATION-DES-RETOURS.md) se corrigent ici, chacun avec son test de régression.
   - Tests : A1, A2, A7 à A10, A14, A15 rendus sur `Pastille`, et `objetsRepetes` vide sur chaque carte.
   - Fin : `npm run test:paquet -- architect`, `npm run typecheck`.
-- [ ] 4.2 Lot 7, corrections et correction par modèle. Agent : `implementeur-exigeant`. Dépend de : 4.1.
+- [x] 4.2 Lot 7, corrections et correction par modèle. (68d9bfb5, 7a20cbc1) Agent : `implementeur-exigeant`. Dépend de : 4.1.
   - Objectif : `ui/corrections/` et la carte du modèle (C81) passent à la carte commune. La case quitte la tête pour la ligne de l'encart ; Appliquer ouvre la rangée d'actions et dit le nombre de liaisons.
   - Tests : A3, A4, états décochée, appliquée et annulée ; Appliquer rejoué jusqu'à `src/ecriture` avec les seules lignes cochées.
   - Fin : `npm run test:paquet -- architect`, `npm run typecheck`.
