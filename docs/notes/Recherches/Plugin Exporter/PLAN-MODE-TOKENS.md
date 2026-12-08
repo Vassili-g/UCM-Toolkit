@@ -248,7 +248,7 @@ Chaque lot sort un composant d'Architect vers le socle et le fait employer par A
   - Dépend de : 5.8, 5.9, 6.2.
 - [ ] 8.5 (mainteneur). Remise au développeur de la chaîne. Lui donner `FORMAT.md` (partie 2) et un `tokens.json` réel issu de 8.4, avec les réponses à E3 à E5 : modes, références, objets DTCG, échelle de l'opacité, extensions `com.ucm.*` à ignorer.
   - Dépend de : 1.11, 8.4.
-- [ ] 8.6 Archivage du sujet. Skill `archiver-un-sujet`, après 8.4, 8.5 et 8.7.
+- [ ] 8.6 Archivage du sujet. Skill `archiver-un-sujet`, après 8.4, 8.5 et 8.7. Le sujet de P33 (`docs/notes/Recherches/Exporter sans controles/`) s'archive dans le même geste, avec l'accord du mainteneur. P33 est livrée par la case 4.3, sans plan propre, et les cases 4.2 et 4.4 citent encore sa recherche.
   - Dépend de : 8.3, 8.7. Agent : la conversation principale.
 - [ ] 8.7 (mainteneur). Recette du mode Composant dans Figma. Sélection d'un calque, puis d'un variant, puis d'un autre composant ; un composant validé par Architect publie ; une retouche après la validation désactive Publier avec le renvoi vers Architect ; aucun constat sur le dessin ne s'affiche.
   - Dépend de : 8.3.
