@@ -196,8 +196,10 @@ function ligneDe(constat: Constat, correction: Correction, contexte: ContexteDeC
     const paires = variant ? pairesDuNom(variant.nom) : [];
     const valeurs = new Set(paires.map(([, valeur]) => valeur.toLowerCase()));
     const ajout = texte(constat.faits.ajout);
+    // La valeur en pixels que le sandbox a lue : « 14 px en dur » ; sans elle, la ligne dit seulement que la valeur est en dur.
+    const valeurLue = nombreOuNull(correction.aRelire.valeur);
     return {
-      id: correction.id, constat, correction, avant: T.enDur(correction.cible.champ ?? ''), enDur: true, variant: constat.variants.length === 1 ? paires : [], apres,
+      id: correction.id, constat, correction, avant: valeurLue === null ? T.enDur(correction.cible.champ ?? '') : T.enPixels(valeurLue), enDur: true, variant: constat.variants.length === 1 ? paires : [], apres,
       marquesAvant: [], marquesApres: apresSegments.flatMap((segment, rang) => (ajout === segment || (ajout === null && valeurs.has(segment.toLowerCase())) ? [rang] : [])),
     };
   }

@@ -134,7 +134,7 @@ function ligneDeGroupe(groupe: GroupeDeTaille): LigneDeValeurs {
   const valeurApres = groupe.valeurApres === null ? [] : [morceauTexte(` ${T.enPixels(groupe.valeurApres)}`)];
   return {
     id: groupe.cle,
-    qui: [morceauMention(mentionDuLayerNomme(groupe.layer)), morceauTexte(` ${T.fois(groupe.fois)}`)],
+    qui: [morceauMention(mentionDuLayerNomme(groupe.layer)), ...(groupe.fois > 1 ? [morceauTexte(` ${T.fois(groupe.fois)}`)] : [])],
     avant: [morceauMention(mentionDeValeurEnDur(groupe.valeur === null ? T.enDur(groupe.champ) : T.enPixels(groupe.valeur)))],
     apres: [morceauMention(groupe.collection === null ? mentionDeToken(groupe.apres) : mentionDeVariable(groupe.collection, groupe.apres)), ...valeurApres],
   };
