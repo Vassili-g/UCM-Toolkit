@@ -64,6 +64,12 @@
   /* Les noms de variable en chasse fixe, et le code de la nomenclature. */
   --chasse-fixe: ui-monospace, SFMono-Regular, Consolas, monospace;
   --police-code: "JetBrains Mono", Consolas, monospace;
+
+  /* La carte de constat : son fond, la zone bordée de son encart, le liseré gris d'une correction et d'une question. */
+  --surface-carte: #2c2c2c;
+  --fond-encart: #232323;
+  --bordure-encart: #474747;
+  --ton-neutre: #6f6f6f;
 }
 /* roles:fin */
 
@@ -296,6 +302,12 @@
 .mention-en-dur { --fond-de-mention: transparent; --encre-de-mention: var(--ton-corriger); outline: 1px dashed color-mix(in srgb, var(--ton-corriger) 70%, transparent); outline-offset: -1px; border-radius: 4px; }
 .mention-palette { --fond-de-mention: color-mix(in srgb, var(--texte) 8%, transparent); --encre-de-mention: var(--texte); }
 .mention-point { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 50%; background: var(--point-de-mention, currentColor); vertical-align: 0; }
+/* Le nom d'un rôle, d'une collection, d'un scope, d'une palette ou d'un fichier garde la graisse de la phrase : seuls le composant, le layer et le champ s'écrivent en gras. */
+.mention-role .mention-nom,
+.mention-collection .mention-nom,
+.mention-scope .mention-nom,
+.mention-palette .mention-nom,
+.mention-fichier .mention-nom { font-weight: inherit; }
 .mention-partie { color: var(--texte-second); }
 .mention-partie-fin { color: var(--texte); }
 .mention-partie-retire { color: var(--texte-danger); text-decoration: line-through; }
@@ -648,3 +660,146 @@ button.tete-bouton {
 @media (prefers-reduced-motion: reduce) {
   .jauge.indeterminee .jauge-remplissage { animation: none; width: 100%; opacity: 0.5; }
 }
+
+/* ---------- La carte de constat ----------
+   Six places dans l'ordre : le contexte (tête et ligne Où), le quoi, l'encart, le geste, les actions. Une place sans donnée n'est pas
+   posée. Quatre écarts, tous du socle : 4 px dans le contexte, 8 px avant la phrase, 12 px entre les blocs et au bord, 8 px dans l'encart. */
+.ton-neutre { --ton: var(--ton-neutre); }
+.carte-constat {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--espace-bloc);
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+  background: var(--surface-carte);
+  color: var(--texte);
+  font-size: var(--libelle);
+  line-height: 18px;
+}
+.carte-constat > * { min-width: 0; }
+.carte-constat > * + * { margin-top: var(--espace-bloc); }
+.carte-constat > .carte-constat-quoi { margin-top: var(--espace-controle); }
+/* Un geste remis à plus tard ou un constat ignoré s'éteint ; un composant changé depuis l'analyse grise ce qu'il décrit. */
+.carte-constat-muette { border-style: dashed; opacity: 0.8; }
+.carte-constat-perimee .carte-constat-quoi,
+.carte-constat-perimee .carte-constat-ou { opacity: 0.6; }
+
+.carte-constat-contexte { display: flex; flex-direction: column; gap: var(--espace-serre); min-width: 0; }
+.carte-constat-tete { display: flex; align-items: center; justify-content: space-between; gap: var(--espace-controle); min-height: 18px; }
+.carte-constat-meta { display: inline-flex; align-items: center; gap: var(--espace-serre); color: var(--texte-second); font-size: var(--corps); white-space: nowrap; }
+.carte-constat-mot-neutre { color: var(--texte); }
+.carte-constat-mot-neutre.ton-tenu { color: var(--ton-tenu); }
+.carte-constat-mot-neutre .mention-signe { display: inline-flex; }
+.carte-constat-ou { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espace-serre); font-size: var(--corps); line-height: 18px; }
+.carte-constat-chevron { padding: 0 1px; color: var(--texte-second); font-size: var(--corps); }
+
+.carte-constat-quoi { display: flex; flex-direction: column; gap: 2px; }
+.carte-constat-quoi p { margin: 0; max-width: none; }
+.carte-constat-phrase { color: var(--texte); font-size: var(--libelle); line-height: 20px; }
+.carte-constat-consequence { color: var(--texte-second); font-size: var(--corps); line-height: var(--corps-interligne); }
+.carte-constat-geste { display: grid; grid-template-columns: 14px minmax(0, 1fr); align-items: baseline; line-height: 20px; }
+.carte-constat-geste-fleche { color: var(--texte-second); font-weight: 600; }
+
+/* Les actions : le bouton bordé, les boutons texte, puis « ⋯ » et son menu. Le bouton texte reprend celui des plugins. */
+.carte-constat-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espace-controle) var(--espace-bloc); }
+.carte-constat-actions .btn-texte { height: var(--hauteur-secondaire); padding: 0 var(--espace-serre); border: 0; background: none; color: var(--texte-second); cursor: pointer; font-weight: 600; }
+.carte-constat-actions .btn-texte:hover { color: var(--texte); }
+.carte-constat-actions .btn-texte:focus-visible { outline: 2px solid var(--bordure-marque); outline-offset: 2px; }
+.carte-constat-actions .carte-constat-plus { font-size: 14px; letter-spacing: 1px; }
+.carte-constat-plus-hote { position: relative; display: inline-flex; }
+.carte-constat-menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  min-width: max-content;
+  margin-top: var(--espace-serre);
+  padding: var(--espace-serre);
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+  background: var(--fond-bloc);
+  box-shadow: 0 4px 12px var(--fond-voile);
+}
+.carte-constat-menu[hidden] { display: none; }
+.carte-constat-menu button { padding: var(--espace-serre) var(--espace-controle); border: 0; border-radius: 4px; background: none; color: var(--texte); cursor: pointer; font: inherit; text-align: left; white-space: nowrap; }
+.carte-constat-menu button:hover,
+.carte-constat-menu button:focus-visible { background: var(--fond-survol); }
+.carte-constat-menu button:focus-visible { outline: 2px solid var(--bordure-marque); outline-offset: -2px; }
+
+/* L'encart : la zone bordée qui montre les valeurs. */
+.carte-constat-encart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-controle);
+  padding: var(--espace-controle);
+  border: 1px solid var(--bordure-encart);
+  border-radius: var(--rayon);
+  background: var(--fond-encart);
+  container-type: inline-size;
+  font-size: var(--corps);
+  line-height: 18px;
+}
+.carte-constat-colonne { color: var(--texte-second); font-size: 10px; line-height: 14px; text-transform: uppercase; letter-spacing: 0.04em; }
+.carte-constat-droite { text-align: right; }
+
+/* Les valeurs en colonnes : toutes les lignes sont les enfants directs d'une même grille, leurs colonnes s'alignent. */
+.carte-constat-valeurs:not(.carte-constat-empile) { display: grid; grid-template-columns: var(--cols); gap: var(--espace-controle); align-items: center; }
+.carte-constat-valeurs:not(.carte-constat-empile) .carte-constat-ligne { display: contents; }
+.carte-constat-ligne > *,
+.carte-constat-paire > * { min-width: 0; }
+.carte-constat-paire { display: contents; }
+.carte-constat-titres { color: var(--texte-second); font-size: 10px; line-height: 14px; text-transform: uppercase; letter-spacing: 0.04em; }
+.carte-constat-titres .case,
+.carte-constat-case .case { margin: 0; }
+.carte-constat-case { display: flex; align-items: center; }
+.carte-constat-encart .carte-constat-fleche { color: var(--texte-second); text-align: center; }
+
+/* Les valeurs en pile : aujourd'hui, puis la flèche et après, sous les mêmes colonnes que les autres lignes (`subgrid`). */
+.carte-constat-valeurs.carte-constat-empile { display: grid; grid-template-columns: var(--cols-etroit); gap: var(--espace-controle); }
+.carte-constat-empile .carte-constat-ligne { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; gap: 2px var(--espace-controle); align-items: center; min-width: 0; }
+.carte-constat-empile .carte-constat-case { grid-column: 1; grid-row: 1; align-self: center; }
+.carte-constat-empile .carte-constat-qui { grid-column: -3 / -2; grid-row: 1; }
+.carte-constat-empile .carte-constat-avant { grid-column: -2 / -1; grid-row: 1; }
+.carte-constat-empile:not(.carte-constat-avec-qui) .carte-constat-avant { grid-column: -3 / -1; }
+.carte-constat-empile .carte-constat-ligne > .carte-constat-paire > .carte-constat-fleche { grid-column: -3 / -2; grid-row: 2; justify-self: end; padding-right: 2px; }
+.carte-constat-empile .carte-constat-apres { grid-column: -2 / -1; grid-row: 2; }
+.carte-constat-empile .carte-constat-titres .carte-constat-paire { display: flex; gap: var(--espace-serre); grid-column: -2 / -1; grid-row: 1; }
+.carte-constat-empile:not(.carte-constat-avec-qui) .carte-constat-titres .carte-constat-paire { grid-column: -3 / -1; }
+.carte-constat-empile .carte-constat-titres .carte-constat-paire > * { grid-column: auto; grid-row: auto; }
+.carte-constat-empile .carte-constat-titres .carte-constat-fleche::before { content: '→'; }
+.carte-constat-empile .carte-constat-ligne + .carte-constat-ligne:not(.carte-constat-titres) { padding-top: 6px; border-top: 1px solid var(--filet); }
+
+/* Les réponses d'une question : la valeur d'aujourd'hui, puis une ligne par réponse, la choisie mise en avant. */
+.carte-constat-actuel { display: flex; align-items: center; gap: var(--espace-controle); }
+.carte-constat-reponse { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; gap: var(--espace-controle); padding: var(--espace-serre) 6px; border: 1px solid transparent; border-radius: 4px; cursor: pointer; }
+.carte-constat-reponse.carte-constat-avec-apercu { grid-template-columns: 14px auto minmax(0, 1fr) auto; }
+.carte-constat-reponse.carte-constat-choisi { border-color: var(--bordure); background: color-mix(in srgb, var(--texte) 6%, var(--fond-encart)); }
+.carte-constat-reponse input { margin: 0; }
+.carte-constat-reponse-texte { min-width: 0; overflow-wrap: anywhere; }
+.carte-constat-reponse-meta { color: var(--texte-second); font-size: var(--corps); white-space: nowrap; }
+.carte-constat-apercu-bouton { display: inline-block; padding: 3px 10px; border-radius: 4px; font-size: var(--corps); font-weight: 600; }
+
+/* La mesure : colonnes fixes, chiffres alignés, la ligne du mode cité mise en avant. */
+.carte-constat-mesure-ligne { display: grid; grid-template-columns: minmax(0, 1fr) 48px 64px 52px 14px; gap: 0 10px; align-items: center; padding: 2px var(--espace-serre); border-radius: 4px; }
+.carte-constat-mesure-ligne.carte-constat-courante { background: var(--fond-survol); outline: 1px solid var(--bordure); }
+.carte-constat-courante .carte-constat-ratio { color: var(--texte); font-weight: 700; }
+.carte-constat-ratio { font-size: var(--libelle); font-variant-numeric: tabular-nums; text-align: right; }
+.carte-constat-seuil { color: var(--texte-second); font-variant-numeric: tabular-nums; }
+.carte-constat-etat { font-weight: 700; text-align: center; }
+.carte-constat-tenu { color: var(--ton-tenu); }
+.carte-constat-sous-le-seuil { color: var(--ton-corriger); }
+.carte-constat-echantillon { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 18px; border: 1px solid var(--bordure); border-radius: 3px; font-size: 10px; font-weight: 700; }
+
+/* Une liste : une ligne par élément, un chemin long passe à la ligne. */
+.carte-constat-liste-ligne { min-width: 0; overflow-wrap: anywhere; }
+
+/* La rampe : un carré par cran ; le cran qui manque est hachuré, le cran visé est cerné. */
+.carte-constat-rangee { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--espace-serre); }
+.carte-constat-rampe { display: inline-flex; gap: 1px; vertical-align: middle; }
+.carte-constat-rampe span { display: inline-block; width: 14px; height: 14px; border-radius: 2px; }
+.carte-constat-rampe .carte-constat-manque { background: repeating-linear-gradient(45deg, var(--bordure) 0 2px, transparent 2px 5px); outline: 1px dashed var(--texte-second); outline-offset: -1px; }
+.carte-constat-rampe .carte-constat-cible { outline: 2px solid var(--texte); outline-offset: -2px; }
+.carte-constat-legende { color: var(--texte-second); font-size: var(--corps); }

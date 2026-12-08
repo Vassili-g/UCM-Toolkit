@@ -33,3 +33,14 @@
 .planche-signe-id { flex: 1; min-width: 0; overflow: hidden; color: var(--texte-second); font-family: var(--police-chemin); font-size: var(--corps); text-overflow: ellipsis; white-space: nowrap; }
 .planche-signe-groupe { display: inline-flex; align-items: center; gap: var(--espace-serre); }
 .planche-signe-groupe + .planche-signe-groupe { margin-left: var(--espace-controle); }
+
+/* La galerie des cartes de constat : le cadre d'un panneau (520 px, ou 364 px pour les épreuves à 340 px), une légende, des grilles. */
+.planche-cartes { display: grid; grid-template-columns: repeat(2, 520px); gap: 20px 28px; align-items: start; }
+.planche-tetes { display: grid; grid-template-columns: repeat(4, 364px); gap: 12px 16px; }
+.planche-epreuves { display: grid; grid-template-columns: repeat(3, 364px); gap: 20px 16px; align-items: start; }
+.planche-carte { display: grid; gap: var(--espace-serre); min-width: 0; }
+.planche-legende { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--espace-controle); color: var(--texte-second); font-size: var(--corps); }
+.planche-legende strong { color: var(--texte); font-size: var(--libelle); }
+.planche-cadre { box-sizing: border-box; display: flex; flex-direction: column; gap: var(--espace-controle); width: 520px; padding: 10px; border: 1px solid var(--filet); border-radius: 8px; background: var(--fond); }
+.planche-cadre-etroit { width: 364px; }
+.planche-cadre > * { min-width: 0; }
