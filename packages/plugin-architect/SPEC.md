@@ -733,6 +733,21 @@ par une règle `@icons` de l'analyse (refus `regle-icone`, ou `regles-inconnues`
 (`occupe` sinon), et périme l'analyse. Un renommage sauté (sous une instance, maître distant) n'empêche pas le rangement : le message
 `preparations` le dit dans `renommages.sautes`. Un rangement que `clientStorage` refuse après les renommages rend `rangement-impossible` avec le même `renommages` : le panneau dit que des layers ont changé de nom et que Ctrl+Z dans Figma les défait.
 
+### Sceau de validation
+
+Le sceau dit à UCM Exporter qu'Architect a validé le contrat qui part. Il existe seulement dans un fichier déclaré `ucm`. Architect
+le range dans les données partagées du component set ou du composant autonome, sous `CLE_DU_SCEAU` de `ESPACE_ARCHITECT`. Une
+pièce interne n'en reçoit pas, car le contrat de son hôte la décrit. La forme vient du kit (`packages/kit/src/protocoles/sceau.ts`,
+`SceauDeValidation`). Le sceau porte sa version, l'empreinte du contrat 15.0 assemblé par l'analyse (hors `meta`), les clés
+d'Ignorer rangées, la version de l'empreinte, celle du moteur de validation et la date.
+
+Architect pose le sceau sans geste du designer. La pose suit une analyse complète dont aucun constat ouvert n'est de type
+`bloquant`, `corriger` ou `verifier`, une fois les clés d'Ignorer appliquées. Une correction écrite périme l'analyse, donc la pose
+attend la réanalyse. Ignorer le dernier constat ouvert pose le sceau. « Ne plus proposer » ne compte pas comme Ignorer. Une
+validation identique garde sa date et n'écrit rien. Un nouveau constat ouvert ne retire pas le sceau, puisque son empreinte ne vaut
+plus et que l'Exporter le refuse. Une écriture que Figma refuse laisse le sceau non posé, avec sa raison dans le message `sceau`.
+L'écriture passe par `src/ecriture/sceau.ts`, sous la place d'écriture et la garde de génération du sujet.
+
 ## Préparation
 
 Une préparation propose les variables `components` qu'un composant devrait
