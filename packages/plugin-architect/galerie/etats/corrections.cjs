@@ -28,7 +28,8 @@ const ICON = alertCorrections.calques[1].id;
 const MESSAGE = alertCorrections.calques[3].id;
 
 const REGLE_SUCCESS = 'Un variant Severity=success emploie les tokens de success.';
-const liaison = (id, layer, champ, avant, apres, regle) => ({ id, sorte: 'liaison', cible: { layer, champ }, avant, apres: { nom: apres }, aRelire: { regle, avant } });
+/** `valeur` : la valeur en pixels que le sandbox a lue et que le token porte, pour une liaison de taille. */
+const liaison = (id, layer, champ, avant, apres, regle, valeur) => ({ id, sorte: 'liaison', cible: { layer, champ }, avant, apres: { nom: apres, ...(valeur === undefined ? {} : { valeur }) }, aRelire: { regle, avant, ...(valeur === undefined ? {} : { valeur }) } });
 const nomDeVariant = (rang) => analyseAlert.variants[rang].nom;
 const variantsAlert = analyseAlert.variants;
 const de = (constat, rang) => ({ ...analyseAlert.constats[rang], ...constat });
@@ -49,8 +50,8 @@ function constatsDAlert() {
     jeu[rang].variants = [variant];
   }
   // Carte « Lier le padding » : deux layers, sans variant précis.
-  jeu[18] = { ...base[18], code: 'C30', famille: 'tailles', layers: ['alert:l:gauche'], faits: { calque: 'container' }, correction: liaison('cor:padding-x', 'alert:l:gauche', 'paddingLeft', null, 'alert/sizes/padding-x', 'Le padding horizontal d’Alert vise alert/sizes/padding-x.') };
-  jeu.push({ id: 'C30:19', code: 'C30', type: 'corriger', famille: 'tailles', variants: [], layers: ['alert:l:haut'], faits: { calque: 'container' }, correction: liaison('cor:padding-y', 'alert:l:haut', 'paddingTop', null, 'alert/sizes/padding-y', 'Le padding vertical d’Alert vise alert/sizes/padding-y.') });
+  jeu[18] = { ...base[18], code: 'C30', famille: 'tailles', layers: ['alert:l:gauche'], faits: { calque: 'container' }, correction: liaison('cor:padding-x', 'alert:l:gauche', 'paddingLeft', null, 'alert/sizes/padding-x', 'Le padding horizontal d’Alert vise alert/sizes/padding-x.', 14) };
+  jeu.push({ id: 'C30:19', code: 'C30', type: 'corriger', famille: 'tailles', variants: [], layers: ['alert:l:haut'], faits: { calque: 'container' }, correction: liaison('cor:padding-y', 'alert:l:haut', 'paddingTop', null, 'alert/sizes/padding-y', 'Le padding vertical d’Alert vise alert/sizes/padding-y.', 8) });
   // Carte « Créer l'instance de règles ».
   jeu.push({ id: 'C60:20', code: 'C60', type: 'corriger', famille: 'regles', variants: [], layers: [], faits: { regles: 3, proprietes: 'Severity, Variant, Dismissible' }, correction: { id: 'cor:regles', sorte: 'regles', cible: {}, avant: null, apres: { nom: 'alert' }, aRelire: { regle: 'Alert a trois properties : une instance de règles les range.', avant: null } } });
   // Trois questions, sur des constats qui avaient déjà un variant.

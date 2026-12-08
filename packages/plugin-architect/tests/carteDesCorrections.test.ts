@@ -307,3 +307,56 @@ test('chaque genre de carte de corrections est une carte valide, sans objet cit�
   const { carte: renommee } = carteDeCorrection(nom, contexte, OPTIONS);
   assert.equal(renommee.quoi?.map((morceau) => ('texte' in morceau ? morceau.texte : '')).join(''), 'Renommer le layer', 'les deux noms sont dans l’encart, pas dans la phrase');
 });
+
+// ---------- Une valeur en dur dit sa valeur ; un layer vu une fois ne dit pas « ×1 » ----------
+
+const VARIANTES_DE_TAILLE = [{ id: 'small', nom: 'Size=Small' }, { id: 'large', nom: 'Size=Large' }];
+const liaisonDePadding = (variant: string, valeur?: number): Constat => ({
+  id: `C30:${variant}`, code: 'C30', type: 'corriger', famille: 'tailles', variants: [variant], layers: [`${variant}:cadre`],
+  faits: { calque: 'cadre' },
+  correction: {
+    id: `cor:${variant}`, sorte: 'liaison', cible: { layer: `${variant}:cadre`, champ: 'paddingLeft' }, avant: null,
+    apres: { cle: 'k:padding', nom: 'Jauge/sizes/padding-x', collection: 'Layout', ...(valeur === undefined ? {} : { valeur }) },
+    aRelire: { regle: 'Le padding se lie à son token.', avant: null, ...(valeur === undefined ? {} : { valeur }) },
+  },
+});
+const contexteDePadding = (constats: Constat[]): ContexteDeCartes => ({ composant: 'Jauge', variants: VARIANTES_DE_TAILLE, layers: new Map(), library: null, constats });
+const ligneDeLaCarte = (constats: Constat[]) => {
+  const { carte } = carteDeCorrection(cartesDeCorrections(constats, contexteDePadding(constats))[0], contexteDePadding(constats), OPTIONS);
+  verifier(carte);
+  if (carte.encart?.forme !== 'valeurs') throw new Error('encart de valeurs attendu');
+  return carte.encart.lignes;
+};
+const texteDesMorceauxDeCarte = aplatirLesMorceaux;
+
+test('la colonne Aujourd’hui d’une ligne de taille dit la valeur lue (« 14 px ») ; sans valeur lue, elle garde « valeur en dur »', () => {
+  const [avecValeur] = ligneDeLaCarte([liaisonDePadding('small', 14)]);
+  assert.equal(texteDesMorceauxDeCarte(avecValeur.avant), '14 px');
+  const [sansValeur] = ligneDeLaCarte([liaisonDePadding('small')]);
+  assert.equal(texteDesMorceauxDeCarte(sansValeur.avant), 'valeur en dur');
+});
+
+test('une ligne de la galerie d’Alert (padding) porte sa valeur lue, comme le sandbox la donne', () => {
+  const { constatsAlert, alertCorrections } = require('../galerie/etats/corrections.cjs');
+  const constats: Constat[] = constatsAlert.filter((constat: Constat) => constat.code === 'C30');
+  const contexte: ContexteDeCartes = { composant: 'Alert', variants: alertCorrections.sujet.variants, layers: new Map(), library: null, constats };
+  const [carte] = cartesDeCorrections(constats, contexte);
+  const { carte: donnees } = carteDeCorrection(carte, contexte, OPTIONS);
+  if (donnees.encart?.forme !== 'valeurs') throw new Error('encart de valeurs attendu');
+  assert.deepEqual(donnees.encart.lignes.map((ligne) => texteDesMorceauxDeCarte(ligne.avant)), ['14 px', '8 px']);
+});
+
+test('le layer d’une ligne de taille ne dit « ×N » que s’il est vu dans plusieurs variants', () => {
+  const [seul] = ligneDeLaCarte([liaisonDePadding('small', 14)]);
+  assert.equal(texteDesMorceauxDeCarte(seul.qui ?? []), 'cadre');
+  const [deux] = ligneDeLaCarte([liaisonDePadding('small', 14), liaisonDePadding('large', 14)]);
+  assert.equal(texteDesMorceauxDeCarte(deux.qui ?? []), 'cadre ×2');
+});
+
+test('une liaison de taille hors de la carte des tailles (copie d’un modèle) dit aussi la valeur lue', () => {
+  const copie = (valeur?: number): Constat => ({ ...liaisonDePadding('small', valeur), famille: 'liaisons', faits: { modele: 'large', calque: 'cadre' } });
+  const [avecValeur] = ligneDeLaCarte([copie(40)]);
+  assert.equal(texteDesMorceauxDeCarte(avecValeur.avant), '40 px');
+  const [sansValeur] = ligneDeLaCarte([copie()]);
+  assert.equal(texteDesMorceauxDeCarte(sansValeur.avant), 'valeur en dur');
+});
