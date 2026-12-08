@@ -54,10 +54,13 @@ export const rangementDuSceauDeFigma = (api: PortDuSceau, maintenant: () => stri
 const rangementDeFigma = ({ figma }: Contexte): Rangement => rangementDuSceauDeFigma(figma as unknown as PortDuSceau);
 
 /** Ce que la marque dit d'un message du sceau : le sceau posé ou déjà valide en `tenu`, tout refus en `verifier`. */
-export function marqueDuMessage(message: MessageDuSceau): { readonly texte: string; readonly ton: TonDeLaMarque } {
-  const { marque } = TEXTES_ANALYSE.panneauDesConstats.sceau;
-  if (message.etat !== 'non-pose') return { texte: marque.valide(message.date), ton: 'tenu' };
-  return { texte: message.raison === 'constats-ouverts' ? marque.constatsOuverts(message.ouverts) : marque.nonValide, ton: 'verifier' };
+export function marqueDuMessage(message: MessageDuSceau): { readonly titre: string; readonly detail: string | null; readonly relance: string; readonly ton: TonDeLaMarque } {
+  const { titres, details, relance } = TEXTES_ANALYSE.panneauDesConstats.sceau.marque;
+  if (message.etat !== 'non-pose') return { titre: titres.valide, detail: details.valide(message.date), relance: relance.valide(message.date), ton: 'tenu' };
+  if (message.raison === 'constats-ouverts') {
+    return { titre: titres.constatsOuverts, detail: details.constatsOuverts(message.ouverts), relance: relance.constatsOuverts(message.ouverts), ton: 'verifier' };
+  }
+  return { titre: titres.nonValide, detail: details.nonValide, relance: relance.nonValide, ton: 'verifier' };
 }
 
 /** Les constats qui restent ouverts une fois les clés d'Ignorer appliquées, et qui retiennent le sceau. */
