@@ -32,7 +32,7 @@ import { REGISTRE_DES_PERTES } from './unsupportedProperties';
 import { fieldLabel } from './nodeBindings';
 import { componentOwner } from './composedComponents';
 import { estUnePieceInterne } from './imbriques';
-import { phraseDe, pointDe, sujetSansNode } from './localisation';
+import { calquesDePublication, phraseDe, pointDe, sujetSansNode } from './localisation';
 import type { RenvoiDePiece } from './renvoisDesPieces';
 
 type Analyse = ResultatInterne;
@@ -179,7 +179,7 @@ function releverLesConstats(
     const point = analyse.parties.get(message);
     // Une couleur d'ombre sans variable se publie au chemin de sa couleur dans `effectStyles`, une fois par style (`pertesDesCouleursDOmbre`).
     if (point?.styleDEffetsSansCouleur !== undefined) continue;
-    const ids = analyse.localisations.get(message) ?? [];
+    const ids = calquesDePublication(analyse.localisations.get(message) ?? []);
     // Les réglages propres à la racine d'une instance de pièce se comparent à sa variante dans le renvoi.
     const instanceDePiece = (id: string): boolean => point?.propriete !== undefined
       && composed.piecesInternes?.has(id) === true;

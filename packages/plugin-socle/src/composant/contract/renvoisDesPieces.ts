@@ -53,7 +53,7 @@ import type { PerteDePeinture } from './extractSlotTokens';
 import type { VariantTokenLeaves } from './extractVariantTokens';
 import { extractVariantTypography } from './extractVariantTypography';
 import { componentOwner, ownerComponentName } from './composedComponents';
-import { localisationsDe, partiesDe, phraseDe, pointDe, reporterLocalisations, sujetSansNode } from './localisation';
+import { calquesDePublication, localisationsDe, partiesDe, phraseDe, pointDe, reporterLocalisations, sujetSansNode } from './localisation';
 import { enfantsDe, champDuNoeud, respirerSiBesoin } from './porteeDAnalyse';
 import { estUneInstanceExposee } from './propertySurface';
 import { destinationsDisparues, donnees3dEtTemporellesNonPortees, grillesDesContraintes, reglagesVisuelsNonPortes } from './unsupportedProperties';
@@ -349,7 +349,7 @@ async function pertesDeContour(
   for (const message of constats) {
     const propriete = parties.get(message)?.propriete;
     if (propriete !== 'strokeWeight' && propriete !== 'strokesIncludedInLayout') continue;
-    for (const id of cibles.get(message) ?? []) {
+    for (const id of calquesDePublication(cibles.get(message) ?? [])) {
       const noeud = noeuds.get(id);
       const cle = `${id}:${propriete}`;
       if (!noeud || vus.has(cle)) continue;
@@ -365,7 +365,7 @@ async function pertesDeContour(
           const pointsDuMaitre = partiesDe(constatsDuMaitre);
           const ciblesDuMaitre = localisationsDe(constatsDuMaitre);
           ringsDuMaitre = new Set(constatsDuMaitre.filter(texte => pointsDuMaitre.get(texte)?.propriete === propriete)
-            .flatMap(texte => ciblesDuMaitre.get(texte) ?? []));
+            .flatMap(texte => calquesDePublication(ciblesDuMaitre.get(texte) ?? [])));
         }
         if (ringsDuMaitre.has(original.id)) continue;
       }
@@ -564,8 +564,8 @@ async function releverUneOccurrence(
   const familles = partiesDe(contexte.canal);
   contexte.canal.push(...dits.filter((message) => {
     // Un message de même phrase se range sous tous les nodes qui le portent : seuls ceux que cette lecture ajoute la concernent.
-    const connus = ciblesAvant.get(message) ?? [];
-    const noeuds = (cibles.get(message) ?? []).filter((id) => !connus.includes(id));
+    const connus = calquesDePublication(ciblesAvant.get(message) ?? []);
+    const noeuds = calquesDePublication(cibles.get(message) ?? []).filter((id) => !connus.includes(id));
     const surLaRacine = noeuds.length > 0 && noeuds.every((id) => id === instance.id);
     const point = familles.get(message);
     const declareParLHote = point?.famille === 'imbriques' && point.calque !== undefined && contexte.nomsDeLHote.has(point.calque);
