@@ -47,7 +47,7 @@ import { forgeDe } from './forges';
 import { TERMES } from './forges/termes';
 import type { TermesDeForge } from './forges/termes';
 import { verdictDePrevol } from './prevol';
-import { exigenceDeSceau, texteDuRefus, verdictDuContenu } from './sceau';
+import { exigenceDeSceau, jugementTransmis, texteDuRefus, verdictDuContenu } from './sceau';
 import type { JugementDuSceau } from './sceau';
 import type { CodeVerdict } from './prevol';
 import {
@@ -536,7 +536,7 @@ type AnalyseGardee = {
   composantId?: string;
   /** Le nœud qui porte le sceau, relu à la publication et au téléchargement. */
   noeud?: ComponentNode | ComponentSetNode;
-  /** Ce que l'analyse a lu du sceau ; la publication le relit. L'interface l'affichera (P23, case 4.4). */
+  /** Ce que l'analyse a lu du sceau ; la publication le relit. L'interface en reçoit le jugement (message `sceau`). */
   sceau?: JugementDuSceau;
 };
 
@@ -940,6 +940,8 @@ async function analyser(
       ...(composant ? { noeud: composant, sceau: jugerLeSceau(composant, result.content) } : {}),
     };
     analyseProduite = analyse;
+    const jugement = analyse.sceau ? jugementTransmis(analyse.sceau) : null;
+    if (jugement) versUi({ type: 'sceau', jugement, ...provenance });
 
     if (artifactKind === 'tokens') {
       const annonce = annonceDuFormat(result.content);

@@ -8,7 +8,7 @@
 import type { SettingsInput, SettingsValidation } from './config';
 import type { NomDeForge } from './forges/termes';
 import type { EtatConnexion, EtatDeCarte, EtatDuDepot, ResumeDepot } from './connexion';
-import type { Cible, MorceauDeTexte } from './cible';
+import type { Cible } from './cible';
 import type { CodeVerdict } from './prevol';
 import type { Offre } from 'ucm-plugin-socle/src/composant/template/sources';
 import type { TraceDeMesure } from 'ucm-plugin-socle/src/composant/contract/mesure';
@@ -23,6 +23,9 @@ export type { FamilleDePoint } from 'ucm-plugin-socle/src/composant/contract/fam
 export type LogLevel = 'info' | 'success' | 'error';
 
 export type Mode = 'tokens' | 'composant';
+
+/** Ce que l'analyse d'un composant en structure UCM retient du sceau de validation, pour le pied. Hors structure UCM, aucun message ne part. */
+export type JugementTransmis = 'valide' | 'non-valide' | 'declaration-illisible';
 
 /**
  * D'où vient un résultat d'opération : la clé de destination que l'opération a
@@ -160,7 +163,6 @@ export type PluginMessage =
       cible: Cible | null;
       /** Le genre, « Component set », composé par `detailDeCible` ; les variantes se citent par `cible.mention`. */
       detail: string | null;
-      raison: MorceauDeTexte[] | null;
       /**
        * Ce que le document permet de créer pour ce composant, `null` quand il
        * n'y a rien à proposer. Facultatif : le premier message d'une sélection
@@ -272,6 +274,11 @@ export type PluginMessage =
        * absente et n'écarte que sur le numéro d'opération.
        */
     } & Partial<Provenance>)
+  /**
+   * Le jugement du sceau de validation du composant analysé, envoyé avant le verdict. Il informe le pied ; le refus de publier reste
+   * celui du sandbox. Absent d'un fichier `libre` ou sans déclaration.
+   */
+  | ({ type: 'sceau'; jugement: JugementTransmis } & Provenance)
   /**
    * Ce que l'analyse conclut, et l'action qu'elle propose.
    *

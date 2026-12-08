@@ -65,11 +65,9 @@ test('aucune chaîne « Prop=Valeur » ni « N variants » hors des mentions', (
   const etats = [
     etatDeCible([{ type: 'COMPONENT_SET', name: 'Pastille', jeu: jeuDe(PASTILLE) }]),
     etatDeCible([{ type: 'COMPONENT', name: 'Etiquette', jeu: jeuDe(ETIQUETTE), variante: { Type: 'Default', Size: 'Default' } }]),
-    etatDeCible([{ type: 'FRAME', name: 'Card' }]),
-    etatDeCible([]),
   ];
   for (const etat of etats) {
-    const brut = [detailDeCible(etat.cible) ?? '', ...(etat.raison ?? []).flatMap((m) => ('texte' in m ? [m.texte] : []))].join(' ');
+    const brut = detailDeCible(etat.cible) ?? '';
     assert.doesNotMatch(brut, /\w=\w/, brut);
     assert.doesNotMatch(brut, /\d+ variants?\b/, brut);
   }

@@ -10,7 +10,7 @@ after(async () => { await navigateur?.close(); });
 const html = readFileSync(new URL('../../dist/ui.html', import.meta.url), 'utf8');
 const cible = (selectionId, offre = null) => ({
   type: 'cible', selectionId, cible: { nom: 'Exemple', genre: 'component', variants: 1 },
-  detail: 'Component', raison: null, offre, avertissement: null,
+  detail: 'Component', offre, avertissement: null,
 });
 const verdict = { type: 'verdict', code: 'sans-depot', texte: 'Prêt', action: 'Télécharger', etat: '' };
 

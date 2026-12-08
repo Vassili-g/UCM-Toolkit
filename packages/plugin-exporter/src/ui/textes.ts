@@ -26,6 +26,10 @@ export const TEXTES = {
       choixNonLu: 'Le choix de la dernière publication n’est pas lu. Actualisez.',
       depotNonLu: 'Le dépôt n’est pas lu. Actualisez.',
       cibleIllisible: 'Le composant sélectionné ne se lit pas.',
+      /** Provisoire jusqu'à la case 7.1 de P23. */
+      sansSceauValide: 'Pas encore validé pour l’export. Ouvrez ce composant dans UCM Architect.',
+      /** Le refus du sandbox dit la même phrase (`DECLARATION_NON_LISIBLE`). */
+      declarationIllisible: 'Ce fichier n’est pas lisible par cette version d’UCM Exporter. Ouvrez-le dans UCM Architect.',
     },
   },
   informations: {

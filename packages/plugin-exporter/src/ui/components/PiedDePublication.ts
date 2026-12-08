@@ -13,7 +13,9 @@ export type RaisonDuPied =
   | 'aucune-collection'
   | 'choix-non-lu'
   | 'depot-non-lu'
-  | 'cible-illisible';
+  | 'cible-illisible'
+  | 'sans-sceau-valide'
+  | 'declaration-illisible';
 
 const TEXTE_DE_RAISON: Record<RaisonDuPied, string> = {
   'rien-a-publier': TEXTES.publication.raisons.rienAPublier,
@@ -21,6 +23,8 @@ const TEXTE_DE_RAISON: Record<RaisonDuPied, string> = {
   'choix-non-lu': TEXTES.publication.raisons.choixNonLu,
   'depot-non-lu': TEXTES.publication.raisons.depotNonLu,
   'cible-illisible': TEXTES.publication.raisons.cibleIllisible,
+  'sans-sceau-valide': TEXTES.publication.raisons.sansSceauValide,
+  'declaration-illisible': TEXTES.publication.raisons.declarationIllisible,
 };
 
 /** Où l'export ira : l'état de la connexion, ou le nom du fichier téléchargé. */

@@ -5,7 +5,7 @@
  */
 import { CONFIGURATION_PAR_DEFAUT } from '@ucm-kit/core/format';
 import { componentContractFilename } from 'ucm-plugin-socle/src/composant/contract/nomDuContrat';
-import type { Mode, PluginMessage, Provenance } from '../messages';
+import type { JugementTransmis, Mode, PluginMessage, Provenance } from '../messages';
 import type { VueDeCommande } from './components/CarteCommande';
 import { createBarre } from './components/Barre';
 import { montrerConfiguration, montrerTravail, type ElementsDeBascule } from 'ucm-plugin-socle/src/ui/EnTete';
@@ -81,6 +81,8 @@ interface SuiviDuMode {
   resultat: { texte: string; url: string | null } | null;
   /** Le lien de la demande, reçu avant la ligne de succès. */
   demande: string | null;
+  /** Le jugement du sceau de la dernière analyse ; absent hors structure UCM, où le sandbox n'en envoie aucun. */
+  sceau?: JugementTransmis;
 }
 const suivi: Record<Mode, SuiviDuMode> = {
   tokens: { action: undefined, resultat: null, demande: null },
@@ -139,6 +141,10 @@ function etatDuPied(): EtatDuPied | null {
   }
   if (occupee || !carte.estAnalysee() || action === undefined) return { sorte: 'desactive', ...ici, raison: null };
   if (action === null) return { sorte: 'desactive', ...ici, raison: 'rien-a-publier' };
+  // Le refus reste celui du sandbox au départ de Publier : ici, le pied dit d'avance pourquoi il ne partira pas.
+  const { sceau } = suivi[mode];
+  if (sceau === 'non-valide') return { sorte: 'desactive', ...ici, raison: 'sans-sceau-valide' };
+  if (sceau === 'declaration-illisible') return { sorte: 'desactive', ...ici, raison: 'declaration-illisible' };
   return { sorte: 'pret', ...ici, libelle: action };
 }
 
@@ -327,11 +333,14 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
 
   if (message.type === 'mesure') configurationPage.afficherMesure(message.trace);
 
+  if (message.type === 'sceau' && resultatActuel(message)) suivi[modeDeLaCarte(active)].sceau = message.jugement;
+
   if (message.type === 'verdict') {
     if (finDeLOperation(message)) occuper(false);
     if (resultatActuel(message)) {
       active.ecrireNote(message.etat, message.texte);
-      suivi[modeDeLaCarte(active)] = { action: message.action, resultat: null, demande: null };
+      const { sceau } = suivi[modeDeLaCarte(active)];
+      suivi[modeDeLaCarte(active)] = { action: message.action, resultat: null, demande: null, ...(sceau ? { sceau } : {}) };
       active.marquerAnalysee();
       rafraichirLaBarre();
       if (message.action) pied.bouton()?.focus();

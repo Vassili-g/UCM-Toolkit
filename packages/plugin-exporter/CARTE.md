@@ -35,9 +35,9 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 - fenetre.ts : bornes et clé de la fenêtre ; le socle la lit et la range
 - connexion.ts : ce que vaut la connexion au dépôt, et le geste qu'elle demande
 - prevol.ts : ce que l'analyse conclut avant d'écrire, et l'action qu'elle propose
-- sceau.ts : lecture seule du sceau de validation d'Architect : déclaration du fichier, verdict de l'empreinte du contenu publié, texte du refus
-- cible.ts : ce sur quoi l'export porte, et pourquoi il ne porte pas ; cite variantes et layers par les mentions du kit
-- selection.ts : ce que la carte cite de la sélection : jeu et variants, variante choisie, composants qui portent un layer
+- sceau.ts : lecture seule du sceau de validation d'Architect : déclaration du fichier, verdict de l'empreinte du contenu publié, texte du refus, jugement transmis au pied
+- cible.ts : ce sur quoi l'export porte ; cite variantes et layers par les mentions du kit
+- selection.ts : ce que la vue du composant cite de la sélection : jeu et variants, variante choisie
 - depot.ts : où écrire, lecture du dépôt et jugement du jumeau, collision et corps de la demande
 - messages.ts : les deux sens de la frontière sandbox ↔ UI
 - modeDOuverture.ts : mode initial selon les nœuds sélectionnés
@@ -47,7 +47,7 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 - textes.ts : catalogue des textes de la barre, de la vue du composant, du pied de publication et des informations de la configuration
 - components/Barre.ts : la barre du haut, bascule de mode, Actualiser et Configuration
 - components/VueComposant.ts : la vue du mode Composant, ses trois écrans (état vide, analyse en cours, composant analysé) et les offres de création des règles
-- components/PiedDePublication.ts : le pied fixe, ce qui part, la destination (lien vers la configuration) et l'unique bouton d'action, avec ses états
+- components/PiedDePublication.ts : le pied fixe, ce qui part, la destination (lien vers la configuration) et l'unique bouton d'action, avec ses états (dont « sans sceau valide » et « déclaration illisible »)
 
 ## src/tokens/
 - collections.ts : relevé des collections, dossiers, libraries atteintes et constats bornés aux variables exportées
@@ -57,7 +57,7 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 - mouvement.ts : une TIMING en durée, une EASING en courbe, et les easings sans courbe
 
 ## src/forges/
-- forge.ts : port des forges, lecture et datation communes de l'historique
+- forge.ts : port des forges, liste des blobs et troncature, lecture et datation communes de l'historique
 - termes.ts : mots et limites de chaque forge
 - index.ts : l'adaptateur que la configuration désigne
 - github.ts : branche, fichier et pull request par l'API GitHub
