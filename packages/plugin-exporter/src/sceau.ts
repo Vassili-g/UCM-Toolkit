@@ -1,0 +1,66 @@
+/**
+ * Ce que l'Exporter lit du sceau de validation qu'Architect range sur un composant (P34), sans rien écrire dans le document.
+ *
+ * Seul un fichier déclaré `ucm` exige le sceau : sans déclaration ou déclaré `libre`, rien ne se lit ni ne se calcule. Une déclaration
+ * illisible ou d'une version future refuse, car le fichier peut être en structure UCM. Le verdict compare le contenu qui part en publication
+ * (son empreinte), les clés d'Ignorer actuelles et les versions de l'empreinte et du moteur de validation à celles du sceau. Une clé
+ * d'Ignorer illisible ne se lit pas : le verdict est alors `illisible`.
+ */
+import {
+  CLE_DU_SCEAU, VERSION_DE_L_EMPREINTE, VERSION_DU_MOTEUR_DE_VALIDATION,
+  empreinteDuContrat, lireLeSceau, verdictDuSceau, type VerdictDuSceau,
+} from '@ucm-kit/core/protocoles';
+import { ESPACE_ARCHITECT, architectureDuDocument, type RacineDuDocument } from '@ucm-kit/core/referentiel';
+import { lireLesIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
+import { DECLARATION_NON_LISIBLE, SCEAU_NON_VALIDE } from './connexion';
+
+/** Le nœud qui porte le sceau : le component set ou le composant autonome, en lecture seule. */
+export interface NoeudDuSceau {
+  getSharedPluginData(espace: string, cle: string): string;
+}
+
+/** `sceau` : le fichier est en structure UCM ; `declaration-illisible` : la déclaration est illisible ou future. */
+export type ExigenceDeSceau = 'aucune' | 'sceau' | 'declaration-illisible';
+
+/** La seule lecture de la déclaration du fichier ; une lecture qui lève compte comme une déclaration illisible. */
+export function exigenceDeSceau(racine: RacineDuDocument): ExigenceDeSceau {
+  try {
+    const declaration = architectureDuDocument(racine);
+    if (declaration === 'ucm') return 'sceau';
+    return declaration === 'illisible' || declaration === 'future' ? 'declaration-illisible' : 'aucune';
+  } catch {
+    return 'declaration-illisible';
+  }
+}
+
+/** Relit le sceau et les clés d'Ignorer, calcule l'empreinte de `contenu` (le contrat sérialisé, `meta` compris) et rend le verdict. Ne lève jamais. */
+export function verdictDuContenu(racine: RacineDuDocument, noeud: NoeudDuSceau, contenu: string): VerdictDuSceau {
+  try {
+    const lu = lireLeSceau(noeud.getSharedPluginData(ESPACE_ARCHITECT, CLE_DU_SCEAU));
+    if (lu.etat !== 'courant') return lu.etat;
+    return verdictDuSceau(lu, {
+      empreinte: empreinteDuContrat(JSON.parse(contenu)),
+      ignores: lireLesIgnores({ root: racine }, true),
+      empreinteVersion: VERSION_DE_L_EMPREINTE,
+      moteurVersion: VERSION_DU_MOTEUR_DE_VALIDATION,
+    });
+  } catch {
+    return 'illisible';
+  }
+}
+
+/**
+ * Ce que l'analyse d'un composant retient du sceau, pour l'interface de la case 4.4 de P23 : `exempte` hors structure UCM,
+ * `declaration-illisible` pour une déclaration illisible ou future, sinon le verdict du sceau.
+ */
+export type JugementDuSceau =
+  | { readonly etat: 'exempte' }
+  | { readonly etat: 'declaration-illisible' }
+  | { readonly etat: 'verdict'; readonly verdict: VerdictDuSceau };
+
+/** Le texte du refus que ce jugement impose à l'export, ou `null` quand l'export passe. Un refus de déclaration ne nomme pas le sceau. */
+export function texteDuRefus(jugement: JugementDuSceau): string | null {
+  if (jugement.etat === 'exempte') return null;
+  if (jugement.etat === 'declaration-illisible') return DECLARATION_NON_LISIBLE;
+  return jugement.verdict === 'valide' ? null : SCEAU_NON_VALIDE;
+}

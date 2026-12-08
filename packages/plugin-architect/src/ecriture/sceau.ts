@@ -13,7 +13,7 @@ import { CLE_DU_SCEAU, VERSION_DE_L_EMPREINTE, VERSION_DU_MOTEUR_DE_VALIDATION, 
 import { ESPACE_ARCHITECT, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
 
 import type { RaisonDeNonPose } from '../messages/sceau';
-import type { PortDIgnores } from './ignores';
+import type { PortDIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
 
 export interface NoeudDuSceau {
   readonly removed?: boolean;
