@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import * as moteur from '../src/tokens/exportTokens';
+import { releverLesCollections } from '../src/tokens/collections';
 import {
   alias, collection, collectionDistante, extension, fichierDeVariables, rgba, variable, variableDistante,
 } from './fichierDeVariables';
@@ -72,6 +73,20 @@ const avantLeLot = [
     bilan: '7c6b91ec4f4ad08210499c0c38ed05750d96f69f975cdb62d769ae705169f76a',
   },
 ];
+
+// Mesure Node sur cette fixture : 362,0 ms pour la lecture et le relevé.
+test('la lecture puis le relevé des 3 000 variables prennent moins de 2 s dans Node', async (t) => {
+  const { fichier, ...options } = fichierDeTaille();
+  await dansFigma(fichier, async () => {
+    const debut = performance.now();
+    const lecture = await moteur.lireLesVariables();
+    const releve = releverLesCollections(lecture);
+    const duree = performance.now() - debut;
+    t.diagnostic(`Lecture et relevé dans Node : ${duree.toFixed(1)} ms`);
+    assert.ok(releve.collections.length > 0);
+    assert.ok(duree < 2_000, `${duree.toFixed(1)} ms`);
+  }, options);
+});
 
 for (const attendu of avantLeLot) {
   test(`la sortie de ${attendu.nom} garde les octets capturés avant le lot 1.3`, async () => {

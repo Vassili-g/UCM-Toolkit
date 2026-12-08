@@ -97,6 +97,7 @@ const modeDeLaCarte = (carte: CarteCommandeUi): Mode => (carte === tokens ? 'tok
 
 /** Le résumé des collections, `null` quand le fichier n'en a pas. */
 let resumeDesTokens: string | null = null;
+const collectionsDuFichier: { releve: Extract<PluginMessage, { type: 'collections' }>['releve'] | null } = { releve: null };
 /** Le nom du composant sélectionné, `null` sans composant exportable. */
 let nomDuComposant: string | null = null;
 /** Le dernier dépôt visé reçu ; son `repli` dit pourquoi l'export sera téléchargé. */
@@ -153,6 +154,7 @@ const barre = createBarre({
   },
   onActualiser: () => {
     const mode = modeAffiche();
+    if (mode === 'tokens') versSandbox({ type: 'actualiser' });
     demanderAnalyse(CARTES[mode], mode === 'tokens' ? 'analyser-tokens' : 'analyser-composant');
   },
   onSettings: () => showConfiguration(),
@@ -274,6 +276,8 @@ let interfaceMontee = false;
 onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
   const message = event.data.pluginMessage;
   if (!message) return;
+
+  if (message.type === 'collections') collectionsDuFichier.releve = message.releve;
 
   if (message.type === 'mode') {
     modeCourant = message.mode;
