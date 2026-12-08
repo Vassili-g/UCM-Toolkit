@@ -106,6 +106,13 @@ l'interface, ni dans les journaux, ni dans le fichier.
 Un export identique à ce qui est déjà déposé n'ouvre pas de seconde demande. Le
 plugin vous dit où il a trouvé le même contenu.
 
+Dans un fichier en structure UCM, validez le composant dans UCM Architect avant
+de l'exporter. Architect analyse le composant. Quand chaque constat est corrigé
+ou ignoré, Architect affiche « Validé pour l’export. ». L'Exporter refuse un
+composant qui n'est pas validé. Il refuse aussi un composant modifié depuis sa
+validation. Relancez alors l'analyse dans Architect, puis l'export. Un fichier
+en structure libre n'a pas besoin de cette validation.
+
 Si votre équipe ne publie pas de tokens, désactivez « Gérer les tokens » dans
 l'onglet Général de la configuration : seule la commande du composant reste.
 
