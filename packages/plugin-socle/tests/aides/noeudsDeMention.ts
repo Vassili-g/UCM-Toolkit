@@ -9,6 +9,9 @@ export class Noeud {
   id = '';
   type = '';
   parent: Noeud | null = null;
+  /** Les propriétés posées par `style.setProperty`, lues par `variables`. */
+  variables = new Map<string, string>();
+  readonly style = { setProperty: (nom: string, valeur: string) => { this.variables.set(nom, valeur); } };
   readonly classList = {
     add: (...noms: string[]) => noms.forEach((nom) => this.classes.add(nom)),
     contains: (nom: string) => this.classes.has(nom),

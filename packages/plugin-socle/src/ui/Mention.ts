@@ -5,7 +5,8 @@
  * `role`, `segments`, `survol` et `liste`, et pose les signes du kit par leur identifiant. Les classes viennent de `langage.css`.
  *
  * Le séparateur « › » entre deux porteurs d'un layer, et la coupure de ligne entre deux segments (`<wbr>`), sont posés ici : le
- * modèle ne les porte pas. Un segment ne se coupe jamais ; une phrase étroite passe à la ligne entre deux segments.
+ * modèle ne les porte pas. Un segment ne se coupe jamais, sauf un chemin de token ou de variable, qui se coupe après chaque « / » ;
+ * une phrase étroite passe à la ligne entre deux segments.
  *
  * Une mention à plusieurs variantes est un bouton, et sa liste un élément frère de la phrase que l'appelant place : `creerMention`
  * rend le bouton, `creerListeDeMention` rend la liste et la branche sur lui (`aria-controls`, clic). Sans la liste, le bouton ne
@@ -30,6 +31,13 @@ function signe(id: string): HTMLSpanElement {
   return element;
 }
 
+/** Le point d'une palette : la couleur de `--point-de-mention` quand la mention en pose une, l'encre du texte sinon. */
+function point(): HTMLSpanElement {
+  const element = document.createElement('span');
+  element.className = 'mention-point';
+  return element;
+}
+
 function coupure(): HTMLElement {
   return document.createElement('wbr');
 }
@@ -48,6 +56,15 @@ function poserLeRole(element: HTMLElement, role: RoleDeMention): void {
   if (role === 'dependance') element.classList.add('mention-dependance');
   if (role === 'layer') element.classList.add('mention-layer');
   if (role === 'mode') element.classList.add('mention-mode');
+  if (role === 'champ') element.classList.add('mention-champ');
+  if (role === 'role') element.classList.add('mention-role');
+  if (role === 'token') element.classList.add('mention-token');
+  if (role === 'variable') element.classList.add('mention-variable');
+  if (role === 'collection') element.classList.add('mention-collection');
+  if (role === 'scope') element.classList.add('mention-scope');
+  if (role === 'en-dur') element.classList.add('mention-en-dur');
+  if (role === 'palette') element.classList.add('mention-palette');
+  if (role === 'fichier') element.classList.add('mention-fichier');
 }
 
 /** Un porteur de layer garde l'encre de son rôle, quelle que soit celle du layer. */
@@ -70,6 +87,21 @@ function ecrireLaValeur(element: HTMLElement, texte: string): void {
   element.append(document.createTextNode(texte));
 }
 
+/** Les niveaux d'un chemin, séparés par « / » avec une coupure possible après chacun ; la dernière partie garde l'encre pleine. */
+function partiesDeChemin(segment: SegmentDeMention): Node[] {
+  const parties = segment.parties ?? [{ texte: segment.texte }];
+  return parties.flatMap((partie, rang) => {
+    const element = document.createElement('span');
+    element.className = 'mention-partie';
+    if (rang === parties.length - 1) element.classList.add('mention-partie-fin');
+    if (partie.marque === 'retire') element.classList.add('mention-partie-retire');
+    if (partie.marque === 'retenu') element.classList.add('mention-partie-retenu');
+    if (partie.marque === 'cause') element.classList.add('mention-partie-cause');
+    element.textContent = partie.texte;
+    return rang === 0 ? [element] : [document.createTextNode('/'), coupure(), element];
+  });
+}
+
 /** Un segment d'une mention hors layer : une pastille insécable. */
 function segmentDeMention(segment: SegmentDeMention): HTMLSpanElement {
   const element = document.createElement('span');
@@ -77,10 +109,16 @@ function segmentDeMention(segment: SegmentDeMention): HTMLSpanElement {
   if (segment.genre === 'compte') element.classList.add('mention-compte');
   if (segment.signe !== undefined) element.append(signe(segment.signe));
   if (segment.genre === 'nom') {
+    if (segment.role === 'palette') element.append(point());
     const nom = document.createElement('span');
     nom.className = 'mention-nom';
     nom.textContent = segment.texte;
     element.append(nom);
+  } else if (segment.genre === 'chemin') {
+    element.append(...partiesDeChemin(segment));
+  } else if (segment.genre === 'collection') {
+    element.classList.add('mention-collection-seg');
+    element.append(document.createTextNode(segment.texte));
   } else if (segment.genre === 'compte') {
     element.append(document.createTextNode(segment.texte));
     const deplier = document.createElement('span');
@@ -136,6 +174,15 @@ export function creerMention(mention: Mention): HTMLElement {
     racine.setAttribute('aria-expanded', 'false');
   }
   if (mention.survol !== undefined) racine.setAttribute('title', mention.survol);
+  if (mention.attendu) racine.classList.add('mention-role-attendu');
+  if (mention.sorte === 'palette') {
+    // Sans couleurs, `.mention-palette` garde son fond et son encre neutres ; le point prend l'encre du texte.
+    if (mention.couleurs !== undefined) {
+      racine.style.setProperty('--fond-de-mention', mention.couleurs.fond);
+      racine.style.setProperty('--encre-de-mention', mention.couleurs.encre);
+      racine.style.setProperty('--point-de-mention', mention.couleurs.point);
+    }
+  }
 
   if (mention.sorte === 'layer') {
     racine.append(pastilleDeLayer(mention.segments));

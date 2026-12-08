@@ -281,6 +281,29 @@
 .mention-dependance { --fond-de-mention: color-mix(in srgb, var(--texte) 10%, transparent); --encre-de-mention: var(--texte-second); }
 .mention-layer { --fond-de-mention: color-mix(in srgb, var(--texte) 10%, transparent); --encre-de-mention: var(--texte); }
 .mention-mode { --fond-de-mention: color-mix(in srgb, var(--texte-terme-figma) 12%, transparent); --encre-de-mention: var(--texte-terme-figma); }
+/* Les objets que la carte de constat cite. Un chemin se lit en gris, sa dernière partie en encre pleine. */
+.mention-champ { --fond-de-mention: transparent; --encre-de-mention: var(--texte); }
+.mention-champ .mention-seg { padding: 0; }
+.mention-champ .mention-signe { color: var(--texte-terme-figma); margin-right: 3px; }
+.mention-role { --fond-de-mention: color-mix(in srgb, var(--teinte-tokens) 10%, transparent); --encre-de-mention: var(--texte); }
+.mention-role-attendu { --encre-de-mention: var(--texte-succes); }
+.mention-token { --fond-de-mention: color-mix(in srgb, var(--teinte-tokens) 12%, transparent); --encre-de-mention: var(--texte-second); }
+.mention-variable { --fond-de-mention: color-mix(in srgb, var(--texte) 8%, transparent); --encre-de-mention: var(--texte-second); }
+.mention-collection { --fond-de-mention: color-mix(in srgb, var(--teinte-tokens) 14%, transparent); --encre-de-mention: var(--teinte-tokens); }
+.mention-collection-seg { color: var(--teinte-tokens); }
+.mention-fichier { --fond-de-mention: color-mix(in srgb, var(--texte) 8%, transparent); --encre-de-mention: var(--texte); }
+.mention-scope { --fond-de-mention: transparent; --encre-de-mention: var(--texte-terme-figma); outline: 1px solid color-mix(in srgb, var(--texte-terme-figma) 45%, transparent); outline-offset: -1px; border-radius: 4px; }
+.mention-en-dur { --fond-de-mention: transparent; --encre-de-mention: var(--ton-corriger); outline: 1px dashed color-mix(in srgb, var(--ton-corriger) 70%, transparent); outline-offset: -1px; border-radius: 4px; }
+.mention-palette { --fond-de-mention: color-mix(in srgb, var(--texte) 8%, transparent); --encre-de-mention: var(--texte); }
+.mention-point { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 50%; background: var(--point-de-mention, currentColor); vertical-align: 0; }
+.mention-partie { color: var(--texte-second); }
+.mention-partie-fin { color: var(--texte); }
+.mention-partie-retire { color: var(--texte-danger); text-decoration: line-through; }
+.mention-partie-retenu { color: var(--texte-succes); }
+.mention-partie-cause { color: var(--texte-danger); }
+/* Une mention coupée sur deux lignes garde ses coins à chaque morceau. */
+.mention-champ, .mention-scope, .mention-en-dur { -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+
 /* Une pièce interne : le lilas au contour, sans fond. */
 .mention-piece .mention-seg { background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--teinte-piece) 55%, transparent); }
 
@@ -301,10 +324,21 @@ button.mention { all: unset; display: inline; cursor: pointer; font: inherit; li
 button.mention:hover .mention-seg { filter: brightness(1.2); }
 button.mention:focus-visible .mention-seg { outline: 1px solid var(--encre-de-mention); }
 
-/* La liste dépliée : un frère de la phrase, une variante par ligne. */
-.mention-liste { display: grid; justify-items: start; gap: 4px; margin-top: 4px; }
+/* Le panneau des variantes : un frère de la phrase, bordé, à la teinte des variantes. Les variantes vont à la ligne côte à côte,
+   « Voir les N autres » seul sur la dernière. Sous la ligne Où, il se rattache à elle : l'appelant le place juste après. */
+.mention-liste {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid color-mix(in srgb, var(--teinte-variants) 35%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--teinte-variants) 6%, var(--fond-arbre));
+}
 .mention-liste[hidden] { display: none; }
-.mention-liste .btn-texte { justify-self: start; }
+.mention-liste .btn-texte { flex-basis: 100%; text-align: left; padding: 2px 0 0; }
 .mention-autres { padding: 0 var(--espace-serre); border: 0; background: none; color: var(--texte-second); cursor: pointer; font: inherit; font-weight: 600; }
 .mention-autres:hover { color: var(--texte); }
 

@@ -8,8 +8,11 @@
 import { creerAlerte, creerGravite, creerLienExterne, creerPastilleDeCompte, marquerDuTon } from '../../src/ui/Alerte';
 import { creerColonnes, creerLigneDeDiff, creerResultat, marquerCarteCiblee } from '../../src/ui/Changement';
 import { creerChemin, creerCheminEnPhrase, creerCheminLigne, creerSegmentAncien, creerSegmentNouveau } from '../../src/ui/Chemin';
-import { mentionDeVariantes, type JeuDeMention } from '@ucm-kit/core/referentiel';
-import { creerMention } from '../../src/ui/Mention';
+import {
+  mentionDeChamp, mentionDeCollection, mentionDeFichier, mentionDePalette, mentionDeRole, mentionDeScope, mentionDeToken,
+  mentionDeValeurEnDur, mentionDeVariable, mentionDeVariantes, type JeuDeMention,
+} from '@ucm-kit/core/referentiel';
+import { creerListeDeMention, creerMention } from '../../src/ui/Mention';
 import { createButton as creerButton } from '../../src/ui/Button';
 import { creerChevron } from '../../src/ui/Chevron';
 import { creerPuceFiltre, creerRechercheActive } from '../../src/ui/Filtre';
@@ -128,6 +131,31 @@ function constat(): HTMLDivElement {
   return carte;
 }
 
+const RAMPE_PRIMARY = ['#eff6ff', '#dbeafe', '#bfdbfe', '#93c5fd', '#60a5fa', '#3b82f6', '#2563eb', '#1d4ed8', '#1e40af', '#1e3a8a', '#172554'];
+
+/** Cinq variantes d'un jeu de huit : le bouton, puis le panneau déplié sous lui, avec « Voir les 2 autres ». */
+function panneauDeVariantes(): HTMLElement {
+  const teintes = ['Primaire', 'Neutre', 'Danger', 'Succes'];
+  const variants = teintes.flatMap((Teinte) => ['Ronde', 'Carree'].map((Forme) => ({ valeurs: { Teinte, Forme } })));
+  const jeu: JeuDeMention = {
+    jeu: { nom: 'Pastille' },
+    proprietes: [
+      { nom: 'Teinte', type: 'VARIANT', valeurs: teintes, defaut: 'Primaire' },
+      { nom: 'Forme', type: 'VARIANT', valeurs: ['Ronde', 'Carree'], defaut: 'Ronde' },
+    ],
+    variants,
+  };
+  const mention = mentionDeVariantes(jeu, variants.slice(0, 5));
+  const bouton = creerMention(mention);
+  const liste = creerListeDeMention(mention, bouton)!;
+  bouton.click();
+  const ligne = document.createElement('div');
+  ligne.append(bouton);
+  const bloc = document.createElement('div');
+  bloc.append(ligne, liste);
+  return bloc;
+}
+
 function boutonDuPanneau(): HTMLButtonElement {
   const bouton = creerButton({ label: 'Constats', variant: 'secondary', compact: true });
   bouton.classList.add('bouton-panneau');
@@ -176,6 +204,15 @@ export function montrerLaPlanche(hote: HTMLElement): void {
       creerCheminLigne('colors/', creerSegmentNouveau('success'), '/standard/icon'),
     ),
     paragraphe('Un terme isolé dans une règle : ', ...creerRenommage('bg', 'background')),
+    intertitre('Objets cités'),
+    paragraphe('Un champ : ', creerMention(mentionDeChamp('radius')), ' et ', creerMention(mentionDeChamp('fill')), '. Un rôle : ', creerMention(mentionDeRole('Button/Primary/background')), ', attendu : ', creerMention(mentionDeRole('Button/Primary/border', { attendu: true })), '.'),
+    paragraphe('Un token : ', creerMention(mentionDeToken('Button/Primary/background'))),
+    paragraphe('Un token et ses marques : ', creerMention(mentionDeToken('Button/Primry/Hover/background', { cause: 'Primry', retire: 'Hover', retenu: 'background' }))),
+    paragraphe('Une variable : ', creerMention(mentionDeVariable('Theme', 'primary/surface/default')), ', sans sa collection : ', creerMention(mentionDeVariable('Theme', 'primary/surface/default', { sansCollection: true }))),
+    paragraphe('Une collection : ', creerMention(mentionDeCollection('Brands')), '. Un scope : ', creerMention(mentionDeScope('Corner radius')), '. Une valeur en dur : ', creerMention(mentionDeValeurEnDur('#1a73e8')), '.'),
+    paragraphe('Une palette : ', creerMention(mentionDePalette('primary', { rampe: RAMPE_PRIMARY, intensite: 'Soft' })), ', sans rampe : ', creerMention(mentionDePalette('primary')), '. Un fichier : ', creerMention(mentionDeFichier('ucm.config.json')), '.'),
+    paragraphe('Le panneau des variantes, déplié sous sa ligne :'),
+    panneauDeVariantes(),
     intertitre('Échelle des alertes'),
     rangee(creerGravite('bloquant'), creerGravite('corriger'), creerGravite('verifier'), creerGravite('info'), creerGravite('tenu')),
     creerAlerte('bloquant', { titre: 'L’analyse s’est arrêtée.', texte: 'Deux variant properties s’écrivent State et state.' }),
