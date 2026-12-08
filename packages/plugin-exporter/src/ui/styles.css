@@ -39,6 +39,36 @@
   gap: var(--espace-serre);
 }
 
+/*
+ * L'écran de travail prend la hauteur que la barre et le pied laissent, pour que l'état vide du mode Composant se centre dans
+ * cet espace. La vue du composant empile ses blocs ; l'état vide y prend le reste de la hauteur au lieu des 100 % du socle,
+ * qu'un parent sans hauteur fixe annulerait.
+ */
+.travail {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--espace-bloc);
+}
+
+.vue-composant {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--espace-controle);
+}
+
+.vue-composant > .vc-vide {
+  flex: 1 1 auto;
+  height: auto;
+}
+
+/* Le composant analysé : son nom, puis son genre et son nombre de variants. */
+.sujet-composant {
+  display: grid;
+  gap: var(--espace-serre);
+}
+
 .cible-nom {
   font-size: var(--titre);
   font-weight: 600;
@@ -46,8 +76,15 @@
   overflow-wrap: anywhere;
 }
 
-.carte-composant[data-state='vide'] .cible-nom {
+/* L'analyse en cours : la jauge du socle, puis la ligne qui dit l'étape. */
+.progression {
+  display: grid;
+  gap: var(--espace-controle);
+}
+
+.progression-ligne {
   color: var(--texte-second);
+  overflow-wrap: anywhere;
 }
 
 .cible-detail {

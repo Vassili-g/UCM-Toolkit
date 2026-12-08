@@ -20,7 +20,7 @@ type Etape = {
 
 test('la galerie lance le composant par un message du sandbox', () => {
   for (const etat of ETATS) {
-    assert.equal(etat.atteinte?.some((etape) => etape.clic === '.carte-composant .btn-primary') ?? false, false, etat.id);
+    assert.equal(etat.atteinte?.some((etape) => etape.clic === '.vue-composant .btn-primary') ?? false, false, etat.id);
     for (const etape of etat.atteinte ?? []) {
       if (etape.message?.composantId === undefined) continue;
       assert.equal(etape.message.type, 'status', etat.id);
@@ -180,17 +180,16 @@ test('toute carte jouée par la galerie porte son problème, son impact et son g
 /**
  * Les trois issues d'un export doivent rester regardables ensemble.
  *
- * Publication saine, correction demandée, export impossible : c'est leur
- * voisinage qui dit si le verdict porte bien le rang 1, et si le rouge reste
- * réservé au refus. Un état retiré en silence rendrait cette comparaison
- * impossible sans que rien ne rougisse.
+ * Publication saine, consigne des tokens, refus du dépôt : c'est leur voisinage
+ * qui dit si le rouge reste réservé au refus. Un état retiré en silence
+ * rendrait cette comparaison impossible sans que rien ne rougisse.
  */
 test('les trois issues d’un export ont chacune leur état', () => {
   const parId = new Map(ETATS.map((etat) => [etat.id, etat]));
   for (const id of [
     'resultat-transformations-normales',
-    'resultat-un-avertissement',
-    'export-impossible',
+    'consigne-des-tokens',
+    'refus-du-depot',
   ]) {
     assert.ok(parId.get(id)?.existe, `l'issue « ${id} » n'a plus d'état atteignable`);
   }

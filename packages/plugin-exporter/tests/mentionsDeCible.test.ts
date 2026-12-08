@@ -1,12 +1,12 @@
-/** La carte du composant cite variantes et layers par `creerMention` : aucune paire « Prop=Valeur » ni « N variants » écrite à la main. */
+/** La vue du composant cite ses variantes par `creerMention` : aucune paire « Prop=Valeur » ni « N variants » écrite à la main. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 
-import { etatDeCible, detailDeCible, type JeuDeCible, type MorceauDeTexte } from '../src/cible';
+import { etatDeCible, detailDeCible, type JeuDeCible } from '../src/cible';
 import { avecClasse, descendants, Noeud } from '../../plugin-socle/tests/aides/noeudsDeMention';
-import { ecrireLaCible, ecrireLesMorceaux } from '../src/ui/components/citations';
+import { ecrireLaCible } from '../src/ui/components/citations';
 
 const segmentsDe = (mention: Noeud): string[] => mention.enfants.filter((n) => n.classes.has('mention-seg')).map((n) => n.textContent);
 
@@ -59,28 +59,6 @@ test('un composant sans jeu se cite seul, et une pièce interne prend le rôle d
   const piece = new Noeud('div');
   ecrireLaCible(piece as unknown as HTMLElement, etatDeCible([{ type: 'COMPONENT', name: '.enveloppePastille' }]).cible!.mention);
   assert.ok(piece.enfants[0]!.classes.has('mention-piece'));
-});
-
-test('un layer sélectionné se cite par une mention de layer, porteurs compris, signe du type', () => {
-  const { cible, raison } = etatDeCible([{ type: 'VECTOR', name: 'Trait', porteurs: ['.enveloppePastille', 'Pictogramme'] }]);
-  assert.equal(cible, null);
-  const phrase = new Noeud('p');
-  ecrireLesMorceaux(phrase as unknown as HTMLElement, raison as MorceauDeTexte[]);
-  const [layer] = avecClasse(phrase, 'mention-layer');
-  assert.ok(layer!.classes.has('mention'));
-  assert.equal(avecClasse(layer!, 'mention-porteur-piece').length, 1);
-  assert.equal(avecClasse(layer!, 'mention-porteur-dependance').length, 1);
-  assert.equal(avecClasse(layer!, 'mention-signe').length, 3, 'un signe par porteur et un pour le layer');
-  assert.match(phrase.textContent, /n’est pas un composant principal/);
-});
-
-test('un layer sans porteur se cite seul', () => {
-  const { raison } = etatDeCible([{ type: 'FRAME', name: 'Card' }]);
-  const phrase = new Noeud('p');
-  ecrireLesMorceaux(phrase as unknown as HTMLElement, raison as MorceauDeTexte[]);
-  const [layer] = avecClasse(phrase, 'mention-layer');
-  assert.equal(avecClasse(layer!, 'mention-signe').length, 1);
-  assert.equal(avecClasse(layer!, 'mention-nom')[0]!.textContent, 'Card');
 });
 
 test('aucune chaîne « Prop=Valeur » ni « N variants » hors des mentions', () => {

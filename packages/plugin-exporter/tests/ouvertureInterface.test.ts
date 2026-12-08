@@ -36,7 +36,7 @@ for (const immediat of [false, true]) {
       } },
       'ucm-plugin-socle/src/ui/EnTete': {},
       './components/ConfigurationPage': { createConfigurationPage: () => ({ element: element(), afficherVersion() {} }) },
-      './components/CarteComposant': { createCarteComposant: carte },
+      './components/VueComposant': { createVueComposant: carte },
       './components/CarteTokens': { createCarteTokens: carte },
       '@ucm-kit/core/format': { CONFIGURATION_PAR_DEFAUT: { tokens: 'tokens.json' } },
       'ucm-plugin-socle/src/composant/contract/nomDuContrat': { componentContractFilename: (nom: string) => `${nom}.contract.json` },

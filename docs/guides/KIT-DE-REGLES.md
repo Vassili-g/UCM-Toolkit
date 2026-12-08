@@ -84,5 +84,5 @@ FORMAT.md, section 7, change : un tag ajouté, un calque renommé.
    kit.
 
 Une republication garde l'adresse de la fiche. Si elle en change, remplacez
-l'URL dans `LIEN_DU_KIT` (`packages/plugin-exporter/src/ui/components/CarteComposant.ts`)
+l'URL dans `LIEN_DU_KIT` (`packages/plugin-exporter/src/ui/components/VueComposant.ts`)
 et dans ce guide, le README du plugin, POUR-LES-DESIGNERS.md et FORMAT.md.

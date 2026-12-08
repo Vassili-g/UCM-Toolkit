@@ -1,0 +1,240 @@
+/**
+ * Les écrans du mode Composant : l'état vide, l'analyse en cours, le composant analysé, les offres de création des règles. Le
+ * bundle réel tourne sur le DOM de test du socle ; chaque test joue les messages que le sandbox envoie pour l'écran.
+ */
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { comme, textes } from '../../plugin-socle/tests/aides/domDeTest';
+import { TEXTES } from '../src/ui/textes';
+import { cible, cibleComposant, cibleVide, monter, verdict, type InterfaceMontee } from './aides/interfaceMontee';
+
+const cibleJeu = cible([{ type: 'COMPONENT_SET', name: 'Card' }], '2:2');
+
+/** Le mode Composant, les réglages reçus. */
+function ouvrir() {
+  const t = monter('composant');
+  t.recevoir(t.reglages(true));
+  return t;
+}
+
+const vue = (t: InterfaceMontee) => t.vue('composant');
+const pied = (t: InterfaceMontee) => comme(t.app.querySelector('.pied-publication'));
+const boutonsDuPied = (t: InterfaceMontee) => pied(t).querySelectorAll('.btn').filter((bouton) => !bouton.hidden);
+const actualiser = (t: InterfaceMontee) => t.bouton(TEXTES.enTete.actualiser)!;
+const visible = (t: InterfaceMontee, selecteur: string) => {
+  const element = vue(t).querySelector(selecteur);
+  return element !== null && !element.hidden;
+};
+
+/** Le début d'une analyse : le sandbox annonce le chargement, puis le sujet. */
+function lancer(t: InterfaceMontee, sujet: ReturnType<typeof cible>, operation: number) {
+  t.recevoir({ type: 'status', state: 'loading', text: 'Analyse du composant…', composantId: sujet.selectionId, operation });
+  t.recevoir({ ...sujet });
+}
+
+test('sans analyse, l’écran dit quoi sélectionner, sans pied ni Actualiser', () => {
+  const t = ouvrir();
+  t.recevoir(cibleVide);
+  const vide = comme(vue(t).querySelector('.vc-vide'));
+  assert.equal(vide.hidden, false);
+  assert.equal(vide.textContent, TEXTES.composant.vide);
+  assert.equal(TEXTES.composant.vide, 'Sélectionnez un composant ou un component set dans Figma.');
+  assert.ok(vide.querySelector('svg'), 'le pictogramme');
+  assert.equal(visible(t, '.sujet-composant'), false);
+  assert.equal(visible(t, '.progression'), false);
+  assert.equal(pied(t).hidden, true);
+  assert.equal(actualiser(t).hidden, true);
+  assert.equal(vue(t).querySelector('.btn-primary'), null, 'aucun bouton Analyser');
+});
+
+test('avant tout message de sélection, l’écran est le même', () => {
+  const t = ouvrir();
+  assert.equal(comme(vue(t).querySelector('.vc-vide')).hidden, false);
+  assert.equal(pied(t).hidden, true);
+});
+
+test('en cours, l’écran nomme le composant, avance la jauge et grise le pied', () => {
+  const t = ouvrir();
+  t.recevoir(cibleVide);
+  lancer(t, cibleJeu, 1);
+  assert.equal(comme(vue(t).querySelector('.vc-vide')).hidden, true);
+  assert.equal(comme(vue(t).querySelector('.cible-nom')).textContent.includes('Card'), true);
+  assert.equal(comme(vue(t).querySelector('.cible-detail')).textContent, cibleJeu.detail);
+  assert.equal(visible(t, '.progression'), true);
+  assert.equal(comme(vue(t).querySelector('.progression-ligne')).textContent, 'Analyse du composant…');
+
+  t.recevoir({ type: 'phase', texte: 'Lecture de chaque variant…', operation: 1 });
+  t.recevoir({ type: 'avancement', fraction: 0.33, fait: 4, total: 12, operation: 1 });
+  const jauge = comme(vue(t).querySelector('.jauge'));
+  assert.equal(jauge.getAttribute('role'), 'progressbar');
+  assert.equal(jauge.getAttribute('aria-valuenow'), '0.33');
+  assert.equal(comme(vue(t).querySelector('.progression-ligne')).textContent, 'Lecture de chaque variant, 4 sur 12');
+
+  t.recevoir({ type: 'avancement', fraction: 0.5, fait: 6, total: 12, operation: 1 });
+  assert.equal(comme(vue(t).querySelector('.jauge')).getAttribute('aria-valuenow'), '0.5');
+  assert.equal(comme(vue(t).querySelector('.progression-ligne')).textContent, 'Lecture de chaque variant, 6 sur 12');
+
+  assert.equal(pied(t).hidden, false);
+  assert.equal(boutonsDuPied(t).length, 1);
+  assert.equal(boutonsDuPied(t)[0].disabled, true);
+  assert.equal(actualiser(t).hidden, true);
+});
+
+test('la jauge reste indéterminée tant qu’aucun avancement n’est arrivé', () => {
+  const t = ouvrir();
+  lancer(t, cibleJeu, 1);
+  const jauge = comme(vue(t).querySelector('.jauge'));
+  assert.equal(jauge.classList.contains('indeterminee'), true);
+  assert.equal(jauge.getAttribute('aria-valuenow'), null);
+});
+
+test('la recherche des règles nourrit la ligne sous la jauge pendant l’analyse', () => {
+  const t = ouvrir();
+  lancer(t, cibleJeu, 1);
+  t.recevoir({ type: 'recherche-regles', rang: 2, total: 8 });
+  assert.equal(
+    comme(vue(t).querySelector('.progression-ligne')).textContent,
+    'Recherche de vos règles dans les autres pages du document (page 2 sur 8)…',
+  );
+});
+
+test('analysé sans constat, l’écran montre le nom et le détail, aucune alerte, un seul bouton prêt', () => {
+  const t = ouvrir();
+  lancer(t, cibleJeu, 1);
+  t.recevoir({ type: 'avancement', fraction: 1, operation: 1 });
+  t.recevoir({ type: 'verdict', code: 'a-publier', etat: '', texte: 'Prêt à publier dans design-system.', action: 'Publier le composant', operation: 1 });
+  assert.equal(comme(vue(t).querySelector('.cible-nom')).textContent.includes('Card'), true);
+  assert.equal(comme(vue(t).querySelector('.cible-detail')).textContent, cibleJeu.detail);
+  assert.equal(visible(t, '.progression'), false, 'la jauge disparaît avec l’analyse');
+  assert.equal(vue(t).querySelectorAll('.alerte').length, 0);
+  assert.equal(boutonsDuPied(t).length, 1);
+  assert.equal(boutonsDuPied(t)[0].textContent, 'Publier le composant');
+  assert.equal(boutonsDuPied(t)[0].disabled, false);
+  assert.equal(actualiser(t).hidden, false);
+});
+
+test('Actualiser relance l’analyse du composant affiché', () => {
+  const t = ouvrir();
+  lancer(t, cibleJeu, 1);
+  t.recevoir({ ...verdict, operation: 1 });
+  const avant = t.envois.length;
+  actualiser(t).clic();
+  assert.deepEqual(t.envois.slice(avant), [{ type: 'analyser-composant', composantId: '2:2', operation: 2 }]);
+  assert.equal(visible(t, '.progression'), true);
+  assert.equal(actualiser(t).hidden, true);
+});
+
+test('un refus du dépôt s’affiche par une alerte bloquante, sans jauge', () => {
+  const t = ouvrir();
+  lancer(t, cibleJeu, 1);
+  const refus = 'Le jeton est refusé par GitHub. Corrigez-le dans la configuration, puis actualisez.';
+  t.recevoir({ type: 'status', state: 'error', text: refus, operation: 1 });
+  const alertes = vue(t).querySelectorAll('.alerte');
+  assert.equal(alertes.length, 1);
+  assert.equal(alertes[0].classList.contains('ton-bloquant'), true);
+  assert.equal(alertes[0].textContent.includes(refus), true);
+  assert.equal(visible(t, '.progression'), false);
+  assert.equal(comme(vue(t).querySelector('.cible-nom')).textContent.includes('Card'), true);
+});
+
+test('un refus sans composant lisible garde l’alerte et retire l’état vide', () => {
+  const t = ouvrir();
+  t.recevoir({ type: 'status', state: 'loading', text: 'Analyse du composant…', composantId: '3:3', operation: 1 });
+  t.recevoir({ type: 'status', state: 'error', text: 'Export impossible pour « Stresstest » : aucun variant.', operation: 1 });
+  assert.equal(vue(t).querySelectorAll('.alerte').length, 1);
+  assert.equal(comme(vue(t).querySelector('.vc-vide')).hidden, true);
+});
+
+test('la consigne des tokens à fusionner d’abord s’affiche par une alerte à vérifier', () => {
+  const t = ouvrir();
+  lancer(t, cibleJeu, 1);
+  const consigne = 'Les tokens sont en attente de fusion. Demandez à un développeur de fusionner leur demande de fusion avant celle du composant.';
+  t.recevoir({ type: 'verdict', code: 'a-publier', etat: 'warning', texte: consigne, action: 'Publier le composant', operation: 1 });
+  const alertes = vue(t).querySelectorAll('.alerte');
+  assert.equal(alertes.length, 1);
+  assert.equal(alertes[0].classList.contains('ton-verifier'), true);
+  assert.equal(alertes[0].textContent.includes(consigne), true);
+  assert.equal(boutonsDuPied(t)[0].disabled, false);
+});
+
+test('une nouvelle analyse efface l’alerte de la précédente', () => {
+  const t = ouvrir();
+  lancer(t, cibleJeu, 1);
+  t.recevoir({ type: 'status', state: 'error', text: 'Export annulé. Rien n’a été écrit.', operation: 1 });
+  assert.equal(vue(t).querySelectorAll('.alerte').length, 1);
+  lancer(t, cibleJeu, 2);
+  assert.equal(vue(t).querySelectorAll('.alerte').length, 0);
+});
+
+test('le succès d’une publication s’affiche dans le pied seulement, celui d’une création dans la vue', () => {
+  const t = ouvrir();
+  lancer(t, cibleJeu, 1);
+  t.recevoir({ type: 'verdict', code: 'a-publier', etat: '', texte: 'Prêt.', action: 'Publier le composant', operation: 1 });
+  boutonsDuPied(t)[0].clic();
+  t.recevoir({ type: 'status', state: 'success', text: 'Demande créée.', operation: 2 });
+  assert.equal(vue(t).querySelectorAll('.resultat').length, 0);
+  assert.equal(pied(t).querySelectorAll('.resultat').length, 1);
+
+  const c = ouvrir();
+  c.recevoir({ ...cibleJeu, offre: 'creer' });
+  comme(vue(c).querySelector('.btn-secondary')).clic();
+  c.recevoir({ type: 'status', state: 'loading', text: 'Création des règles d’usage…', operation: 1 });
+  c.recevoir({ type: 'status', state: 'success', text: '22 règles posées. Rédigez-les dans Figma, puis relancez l’analyse.', operation: 1 });
+  assert.equal(vue(c).querySelectorAll('.resultat').length, 1);
+});
+
+test('les offres de création gardent leur forme : bouton, libellé et note de recherche', () => {
+  const t = ouvrir();
+  t.recevoir({ ...cibleJeu, offre: 'creer', avertissement: 'Aucune règle d’usage exploitable.' });
+  const creer = comme(vue(t).querySelector('.btn-secondary'));
+  assert.equal(creer.hidden, false);
+  assert.equal(creer.disabled, false);
+  assert.equal(creer.textContent, 'Créer les règles d’usage');
+  assert.equal(comme(vue(t).querySelector('.cible-avertissement')).textContent, 'Aucune règle d’usage exploitable.');
+  const avant = t.envois.length;
+  creer.clic();
+  assert.equal(t.envois[avant]?.type, 'creer-regles');
+
+  t.recevoir({ ...cibleJeu, offre: 'creer-internes' });
+  assert.equal(comme(vue(t).querySelector('.btn-secondary')).textContent, 'Créer les règles des composants internes');
+
+  t.recevoir({ ...cibleJeu, offre: 'sans-source' });
+  assert.equal(comme(vue(t).querySelector('.btn-secondary')).disabled, true);
+  assert.equal(visible(t, '.creation-sans-source'), true);
+  assert.ok(textes(vue(t).querySelectorAll('.creation-sans-source')).some((texte) => texte.includes('Recherche de vos règles')));
+
+  t.recevoir({ ...cibleJeu, offre: null });
+  assert.equal(comme(vue(t).querySelector('.btn-secondary')).hidden, true);
+});
+
+test('un autre composant remplace le sujet affiché', () => {
+  const t = ouvrir();
+  lancer(t, cibleComposant, 1);
+  t.recevoir({ type: 'verdict', code: 'a-publier', etat: '', texte: 'Prêt.', action: 'Publier le composant', operation: 1 });
+  t.recevoir({ type: 'status', state: 'error', text: 'Export annulé. Rien n’a été écrit.', operation: 1 });
+  assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, 'Button.contract.json');
+
+  lancer(t, cibleJeu, 2);
+  const nom = comme(vue(t).querySelector('.cible-nom')).textContent;
+  assert.equal(nom.includes('Card'), true);
+  assert.equal(nom.includes('Button'), false);
+  assert.equal(vue(t).querySelectorAll('.alerte').length, 0, 'l’alerte du composant précédent a disparu');
+  assert.equal(comme(vue(t).querySelector('.cible-detail')).textContent, cibleJeu.detail);
+  assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, 'Card.contract.json');
+});
+
+test('la sélection d’un calque hors composant garde le sujet et son analyse', () => {
+  const t = ouvrir();
+  lancer(t, cibleJeu, 1);
+  t.recevoir({ ...verdict, operation: 1, action: 'Publier le composant', code: 'a-publier' });
+  t.recevoir(cibleVide);
+  t.recevoir(cible([{ type: 'FRAME', name: 'Mise en page' }], ''));
+  assert.equal(comme(vue(t).querySelector('.vc-vide')).hidden, true);
+  assert.equal(comme(vue(t).querySelector('.cible-nom')).textContent.includes('Card'), true);
+  assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, 'Card.contract.json');
+  assert.equal(actualiser(t).hidden, false);
+  const avant = t.envois.length;
+  boutonsDuPied(t)[0].clic();
+  assert.deepEqual(t.envois.slice(avant), [{ type: 'publier', genre: 'component', composantId: '2:2', operation: 2 }]);
+});

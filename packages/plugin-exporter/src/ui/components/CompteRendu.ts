@@ -46,6 +46,20 @@ interface SectionRendue {
   calques: Set<string>;
 }
 
+/** Le titre d'une alerte : le mot du type, tel que le socle le donne, puis la phrase. Le sens ne repose pas sur l'icône seule. */
+function titreAvecMot(type: TypeDAlerte, phrase: Node): HTMLSpanElement {
+  const mot = document.createElement('strong');
+  mot.textContent = libelleDuType(type);
+  const titre = document.createElement('span');
+  titre.append(mot, ' ', phrase);
+  return titre;
+}
+
+/** Une alerte du socle qui porte une phrase du sandbox : un refus, ou la consigne d'un verdict. Même titre que les constats. */
+export function creerAlerteDeNote(type: TypeDAlerte, texte: string): HTMLDivElement {
+  return creerAlerte(type, { titre: titreAvecMot(type, document.createTextNode(texte)) });
+}
+
 /** Donne à chaque compte rendu des identifiants de corps qui ne se heurtent pas. */
 let compteursDInstance = 0;
 
@@ -225,13 +239,9 @@ export function createCompteRendu(): CompteRenduUi {
   function creerDiagnostic(point: PointACorriger): HTMLDivElement {
     const type: TypeDAlerte = point.severite === 'danger' ? 'bloquant' : 'verifier';
 
-    // Le mot du type, tel que le socle le donne : le sens ne repose pas sur l'icône seule.
-    const mot = document.createElement('strong');
-    mot.textContent = libelleDuType(type);
     const phrase = document.createElement('span');
     ecrireAvecGras(phrase, point.titre);
-    const titre = document.createElement('span');
-    titre.append(mot, ' ', phrase);
+    const titre = titreAvecMot(type, phrase);
 
     let impact: HTMLSpanElement | undefined;
     if (point.impact) {

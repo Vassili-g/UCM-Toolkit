@@ -25,7 +25,7 @@ const FICHIERS = [
   'src/tokens/graisses.ts', // Messages des commandes et de la publication.
   'src/tokens/mouvement.ts', // Messages des commandes et de la publication.
   'src/ui/components/CarteCommande.ts', // Libellés et messages de l’interface.
-  'src/ui/components/CarteComposant.ts', // Libellés et messages de l’interface.
+  'src/ui/components/VueComposant.ts', // Libellés et messages de l’interface.
   'src/ui/components/CarteDepot.ts', // Libellés et messages de l’interface.
   'src/ui/components/CarteTokens.ts', // Libellés et messages de l’interface.
   'src/ui/components/CompteRendu.ts', // Libellés et messages de l’interface.
