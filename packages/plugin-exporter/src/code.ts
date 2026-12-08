@@ -19,7 +19,10 @@ import {
 } from 'ucm-plugin-socle/src/composant/contract/mesure';
 import type { EtapePrevue } from 'ucm-plugin-socle/src/composant/contract/mesure';
 import { CONTRACT_VERSION } from '@ucm-kit/core/format';
-import handleExportTokens, { annonceDuFormat, etatDesTokensDuFichier } from './tokens/exportTokens';
+import handleExportTokens, { annonceDuFormat, etatDesTokensDuFichier, lireLesVariables } from './tokens/exportTokens';
+import type { LectureDesVariables } from './tokens/exportTokens';
+import { releverLesCollections } from './tokens/collections';
+import type { ReleveDesCollections } from './tokens/collections';
 import {
   activerDepot,
   cleDeDestination,
@@ -38,8 +41,8 @@ import {
   supprimerDepot,
 } from './config';
 import type { ConfigurationDuDepot, Instantane } from './config';
-import { publishArtifact, diagnostiquerConnexion, lireAvantEcriture } from './depot';
-import type { ArtifactKind, RepositoryLayout } from './depot';
+import { publishArtifact, diagnostiquerConnexion, lireAvantEcriture, lireLeDepot } from './depot';
+import type { ArtifactKind, EtatDuDepot, RepositoryLayout } from './depot';
 import { ErreurDeForge } from './forges/forge';
 import { forgeDe } from './forges';
 import { TERMES } from './forges/termes';
@@ -538,8 +541,29 @@ let publicationEnCours = false;
 let mode = modeDOuverture(figma.currentPage.selection);
 versUi({ type: 'mode', mode });
 
-function changerMode(nouveauMode: Mode): void {
+let lectureDuModeTokens: { depot: EtatDuDepot; lecture: LectureDesVariables; releve: ReleveDesCollections } | null = null;
+let generationDuModeTokens = 0;
+
+async function lireLeModeTokens(): Promise<void> {
+  const generation = ++generationDuModeTokens;
+  if (mode !== 'tokens') return;
+  const instantane = await parLaFile(lireInstantane);
+  if (!instantane.tokens || mode !== 'tokens' || generation !== generationDuModeTokens) return;
+  const forge = instantane.validation.config ? forgeDe(instantane.validation.config) : null;
+  const [depot, lecture] = await Promise.all([
+    lireLeDepot(forge, { kind: 'tokens', filename: 'tokens.json' }),
+    lireLesVariables(),
+  ]);
+  if (mode !== 'tokens' || generation !== generationDuModeTokens) return;
+  lectureDuModeTokens = { depot, lecture, releve: releverLesCollections(lecture) };
+  versUi({ type: 'collections', releve: lectureDuModeTokens.releve });
+}
+
+async function changerMode(nouveauMode: Mode): Promise<void> {
+  const change = nouveauMode !== mode;
   if (nouveauMode !== mode) {
+    generationDuModeTokens += 1;
+    lectureDuModeTokens = null;
     mode = nouveauMode;
     selectionEnAttente = null;
     if ((operationEnCours === 'component' || operationEnCours === 'tokens') && !publicationEnCours) {
@@ -548,6 +572,7 @@ function changerMode(nouveauMode: Mode): void {
   }
   versUi({ type: 'mode', mode });
   if (mode === 'composant') void reportSelectionState().catch(signalerEchec);
+  else if (change) await lireLeModeTokens();
 }
 
 /** La destination de l'analyse en cours, `null` hors analyse. */
@@ -1306,7 +1331,12 @@ function pageDe(node: BaseNode): PageNode | null {
 async function traiterMessage(message: UiRequest): Promise<void> {
   if ('operation' in message) derniereOperation = Math.max(derniereOperation, message.operation);
   if (message.type === 'mode') {
-    if (message.mode === 'tokens' || message.mode === 'composant') changerMode(message.mode);
+    if (message.mode === 'tokens' || message.mode === 'composant') await changerMode(message.mode);
+    return;
+  }
+
+  if (message.type === 'actualiser') {
+    await lireLeModeTokens();
     return;
   }
 
@@ -1335,11 +1365,12 @@ async function traiterMessage(message: UiRequest): Promise<void> {
       .then(() => reportSelectionState())
       .catch(signalerEchec);
     const gestionDesTokens = await parLaFile(lireGestionDesTokens);
-    if (!gestionDesTokens) changerMode('composant');
+    if (!gestionDesTokens) await changerMode('composant');
     await Promise.all([
       reportSelectionState(),
       refreshConfiguration(),
       gestionDesTokens ? resumerLesTokens() : null,
+      gestionDesTokens && mode === 'tokens' ? lireLeModeTokens() : null,
     ]);
     return;
   }
@@ -1354,7 +1385,7 @@ async function traiterMessage(message: UiRequest): Promise<void> {
       void refreshConfiguration().catch(() => undefined);
       throw erreur;
     }
-    if (!message.valeur) changerMode('composant');
+    if (!message.valeur) await changerMode('composant');
     // La destination change : `annoncerReglages` annule une analyse en cours.
     await refreshConfiguration();
     if (message.valeur) await resumerLesTokens();

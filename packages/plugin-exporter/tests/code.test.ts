@@ -19,6 +19,12 @@ import * as mesure from 'ucm-plugin-socle/src/composant/contract/mesure';
 import { componentOwner, IndexModifie } from 'ucm-plugin-socle/src/composant/contract/composedComponents';
 import * as refusDePublication from 'ucm-plugin-socle/src/composant/contract/refusDePublication';
 import * as termes from '../src/forges/termes';
+import { lireLeDepot } from '../src/depot';
+import { ErreurDeForge } from '../src/forges/forge';
+import { lireLesVariables } from '../src/tokens/exportTokens';
+import * as collections from '../src/tokens/collections';
+import { forgeEnMemoire } from './aides/forgeEnMemoire';
+import { fichierDeVariables } from './fichierDeVariables';
 import type { ReleveDeSource } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import type { ModeleDeRegles } from 'ucm-plugin-socle/src/composant/template/modele';
 import type { PluginMessage, UiRequest } from '../src/messages';
@@ -69,6 +75,15 @@ function ouvrir(selection = [selectionDe('a')]) {
   const delais = new Map<number, number>();
   let prochainTimer = 0;
   const stockage = new Map<string, unknown>();
+  const fichier = fichierDeVariables();
+  const lecturesDuMode = { fichiers: [] as string[], demandes: 0, variables: 0 };
+  const forge = forgeEnMemoire({ main: {} });
+  const lireFichier = forge.lireFichier;
+  forge.lireFichier = async (chemin, ref) => {
+    lecturesDuMode.fichiers.push(chemin);
+    return lireFichier(chemin, ref);
+  };
+  forge.demandesOuvertes = async () => { lecturesDuMode.demandes += 1; return []; };
   const appels = { analyses: 0, ecritures: 0, pagesOubliees: [] as unknown[], publications: 0, forges: 0, lectures: 0, connexions: 0, collections: 0, avecTokens: [] as boolean[], jetons: [] as string[], relevesDeProps: [] as string[][], modeles: [] as ModeleDeRegles[], cibles: [] as CibleVue[], cadrages: [] as unknown[][] };
   /** Le résultat interne de l'analyse : les composants internes que la création doit poser. */
   const interne: { actuel: { props: Record<string, unknown>; pourLaPublication: { pieces: Map<string, unknown> } } } = {
@@ -97,6 +112,14 @@ function ouvrir(selection = [selectionDe('a')]) {
   /** Le test de connexion, par configuration reçue. */
   const connexionDe = { traiter: async (_config: { projet: string; jeton: string }): Promise<Diagnostic> => ({ cause: 'connecte', layout: null }) };
   const runtime = {
+    root: { name: 'Fichier inventé', documentColorProfile: 'LEGACY' },
+    getLocalTextStylesAsync: async () => fichier.textStyles,
+    variables: {
+      getLocalVariableCollectionsAsync: async () => fichier.collections,
+      getLocalVariablesAsync: async () => { lecturesDuMode.variables += 1; return fichier.variables; },
+      getVariableByIdAsync: async () => null,
+      getVariableCollectionByIdAsync: async () => null,
+    },
     showUI() {}, notify() {}, openExternal() {},
     viewport: { scrollAndZoomIntoView(cibles: unknown[]) { appels.cadrages.push(cibles); } },
     currentPage: {
@@ -164,17 +187,19 @@ function ouvrir(selection = [selectionDe('a')]) {
     },
     // La vraie trace : le banc joue ses étapes depuis `exporte.traiter`.
     'ucm-plugin-socle/src/composant/contract/mesure': mesure,
-    './tokens/exportTokens': { default: handler, annonceDuFormat: () => null, etatDesTokensDuFichier: async () => { appels.collections += 1; return resumeDesTokens.traiter(); } },
+    './tokens/exportTokens': { default: handler, lireLesVariables, annonceDuFormat: () => null, etatDesTokensDuFichier: async () => { appels.collections += 1; return resumeDesTokens.traiter(); } },
+    './tokens/collections': collections,
     './forges/forge': { ErreurDeForge: Error },
     './forges/termes': termes,
     './forges': {
       forgeDe: (configuration: { projet: string; jeton: string }) => {
         appels.forges += 1;
         appels.jetons.push(`${configuration.projet} ${configuration.jeton}`);
-        return { termes: termes.TERMES_GITHUB, configuration };
+        return { ...forge, termes: termes.TERMES_GITHUB, configuration };
       },
     },
     './depot': {
+      lireLeDepot,
       diagnostiquerConnexion: async (forge: { configuration: { projet: string; jeton: string } }) => {
         appels.connexions += 1;
         return connexionDe.traiter(forge.configuration);
@@ -183,7 +208,7 @@ function ouvrir(selection = [selectionDe('a')]) {
       publishArtifact: async () => { appels.publications += 1; return publication.traiter(); },
     },
   };
-  runInNewContext(source, {
+  const lireModeTokens = runInNewContext(source + '\n;(() => typeof lectureDuModeTokens === "undefined" ? null : lectureDuModeTokens);', {
     figma: runtime, __html__: '', exports: {}, Error,
     console: { log: (etiquette: string, trace: string) => { if (etiquette === '[ucm:mesure]') traces.push(trace); } },
     require: (nom: string) => {
@@ -195,6 +220,7 @@ function ouvrir(selection = [selectionDe('a')]) {
     clearTimeout: (id: number) => temporisations.delete(id),
   });
   return {
+    lecturesDuMode, forge, lireModeTokens,
     messages, traces, appels, interne, exporte, publication, lecture, connexionDe, temporisations, resumeDesTokens, releve, regles, resolution, creation, runtime, stockage,
     envoyer: (message: UiRequest) => runtime.ui.onmessage(message),
     selectionnerNoeuds(selection: ReturnType<typeof selectionDe>[]) {
@@ -1063,6 +1089,91 @@ const DEUX_DEPOTS = [
   { repoUrl: 'https://github.com/o/r', baseBranch: 'main', jeton: 'jeton-a' },
   { repoUrl: 'https://gitlab.com/g/p', baseBranch: 'main', jeton: 'glpat-b' },
 ];
+
+function ouvrirModeTokens(selection: ReturnType<typeof selectionDe>[] = []) {
+  const h = ouvrir(selection);
+  h.stockage.set('depots', DEUX_DEPOTS);
+  h.stockage.set('depotActif', 'github:o/r');
+  return h;
+}
+
+function verifierLecturesDuMode(h: ReturnType<typeof ouvrir>, nombre: number) {
+  assert.equal(h.lecturesDuMode.demandes, nombre);
+  assert.equal(h.lecturesDuMode.fichiers.filter((chemin) => chemin === 'tokens.json').length, nombre);
+  assert.equal(h.lecturesDuMode.variables, nombre);
+  assert.equal(h.messages.filter(({ type }) => type === 'collections').length, nombre);
+}
+
+test('ouvrir le mode Tokens lit le dépôt et les variables et garde leur relevé', async () => {
+  const h = ouvrirModeTokens();
+  await h.envoyer({ type: 'ui-ready' });
+  verifierLecturesDuMode(h, 1);
+  const garde = h.lireModeTokens();
+  assert.equal(garde.depot.etat, 'lu');
+  assert.ok(garde.lecture.variables.length > 0);
+  const message = h.messages.find(({ type }) => type === 'collections');
+  assert.ok(message?.type === 'collections');
+  assert.equal(message.releve, garde.releve);
+});
+
+for (const cas of ['composant', 'tokens désactivés'] as const) {
+  test(`ouvrir avec ${cas} ne lit pas le mode Tokens`, async () => {
+    const h = ouvrirModeTokens(cas === 'composant' ? [selectionDe('a')] : []);
+    if (cas === 'tokens désactivés') h.stockage.set('gestionDesTokens', false);
+    await h.envoyer({ type: 'ui-ready' });
+    verifierLecturesDuMode(h, 0);
+    await h.envoyer({ type: 'actualiser' });
+    verifierLecturesDuMode(h, 0);
+    if (cas === 'tokens désactivés') {
+      await h.envoyer({ type: 'mode', mode: 'tokens' });
+      verifierLecturesDuMode(h, 0);
+    }
+  });
+}
+
+test('chaque passage de Composant à Tokens relit le dépôt et les variables une fois', async () => {
+  const h = ouvrirModeTokens([selectionDe('a')]);
+  await h.envoyer({ type: 'ui-ready' });
+  for (let nombre = 1; nombre <= 2; nombre += 1) {
+    await h.envoyer({ type: 'mode', mode: 'tokens' });
+    verifierLecturesDuMode(h, nombre);
+    await h.envoyer({ type: 'mode', mode: 'tokens' });
+    verifierLecturesDuMode(h, nombre);
+    await h.envoyer({ type: 'mode', mode: 'composant' });
+  }
+});
+
+test('Actualiser relit le mode Tokens et laisse la commande Analyser intacte', async () => {
+  const h = ouvrirModeTokens();
+  await h.envoyer({ type: 'ui-ready' });
+  await h.envoyer({ type: 'actualiser' });
+  verifierLecturesDuMode(h, 2);
+  await h.envoyer({ type: 'analyser-tokens', operation: 1 });
+  verifierLecturesDuMode(h, 2);
+  assert.equal(h.appels.analyses, 1);
+});
+
+test('ouvrir Tokens en export local garde les variables sans appeler la forge', async () => {
+  const h = ouvrirModeTokens();
+  h.stockage.set('exportLocal', true);
+  await h.envoyer({ type: 'ui-ready' });
+  assert.equal(h.appels.forges, 0);
+  assert.deepEqual(h.lecturesDuMode.fichiers, []);
+  assert.equal(h.lecturesDuMode.demandes, 0);
+  assert.equal(h.lecturesDuMode.variables, 1);
+  assert.equal(h.lireModeTokens().depot.etat, 'local');
+  assert.equal(h.messages.filter(({ type }) => type === 'collections').length, 1);
+});
+
+test('une ErreurDeForge garde le dépôt non lu et transmet les collections sans erreur', async () => {
+  const h = ouvrirModeTokens();
+  h.forge.lireFichier = async () => { throw new ErreurDeForge('Lecture refusée'); };
+  await h.envoyer({ type: 'ui-ready' });
+  assert.equal(h.lireModeTokens()?.depot.etat, 'non-lu');
+  assert.equal(h.lecturesDuMode.variables, 1);
+  assert.equal(h.messages.filter(({ type }) => type === 'collections').length, 1);
+  assert.equal(h.messages.some((message) => message.type === 'status' && message.state === 'error'), false);
+});
 const testsDe = (h: ReturnType<typeof ouvrir>, id: string) => h.messages.flatMap((message) => (
   message.type === 'depot-teste' && message.id === id ? [message] : []
 ));

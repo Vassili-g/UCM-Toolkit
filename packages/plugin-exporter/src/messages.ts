@@ -14,6 +14,7 @@ import type { Offre } from 'ucm-plugin-socle/src/composant/template/sources';
 import type { TraceDeMesure } from 'ucm-plugin-socle/src/composant/contract/mesure';
 import type { FamilleDePoint } from 'ucm-plugin-socle/src/composant/contract/famillesDePoint';
 import type { DemandeDeTaille } from 'ucm-plugin-socle/src/ui/ResizeGrip';
+import type { ReleveDesCollections } from './tokens/collections';
 
 export { FAMILLES_DE_POINT } from 'ucm-plugin-socle/src/composant/contract/famillesDePoint';
 export type { FamilleDePoint } from 'ucm-plugin-socle/src/composant/contract/famillesDePoint';
@@ -65,6 +66,7 @@ export type UiRequest =
    */
   | { type: 'ui-ready' }
   | { type: 'mode'; mode: Mode }
+  | { type: 'actualiser' }
   | { type: 'analyser-composant'; operation: number; composantId?: string }
   | { type: 'analyser-tokens'; operation: number }
   | { type: 'publier'; genre: 'component' | 'tokens'; operation: number; composantId?: string }
@@ -220,6 +222,7 @@ export type PluginMessage =
 
   /** Résumé des variables locales qui détermine si l'analyse est disponible. */
   | { type: 'tokens'; resume: string; presents: boolean }
+  | { type: 'collections'; releve: ReleveDesCollections }
 
   /**
    * Le module DTCG et la version du format de tokens que porte le fichier que

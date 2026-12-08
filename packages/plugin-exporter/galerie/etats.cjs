@@ -30,6 +30,7 @@ const {
 } = chargerSandbox('config');
 const { etatDeCible, detailDeCible } = chargerSandbox('cible');
 const { annonceDuFormat, resumeDesTokens } = chargerSandbox('tokens/exportTokens');
+const { releverLesCollections } = chargerSandbox('tokens/collections');
 const { verdictDePrevol } = chargerSandbox('prevol');
 
 /** Le verdict du pré-vol ; un verdict `a-publier` nomme le repository GitHub, sauf mention contraire. */
@@ -220,7 +221,7 @@ const ouverture = (cause, tokens = TOKENS_PRESENTS, termes = TERMES_GITHUB, gest
     sansDepot
       ? DEPOT_ABSENT
       : depot(gitlab ? LAYOUT_GITLAB : LAYOUT_GITHUB, gitlab ? DEPOT_VISE_GITLAB : DEPOT_VISE, gestion),
-    ...(gestion ? [tokens] : []),
+    ...(gestion ? [tokens, { message: { type: 'collections', releve: tokens === TOKENS_ABSENTS ? COLLECTIONS_ABSENTES : COLLECTIONS_PRESENTES } }] : []),
   ];
 };
 
@@ -234,6 +235,21 @@ const ouverture = (cause, tokens = TOKENS_PRESENTS, termes = TERMES_GITHUB, gest
 const tokensDuFichier = (compte) => ({ message: { type: 'tokens', ...resumeDesTokens(compte) } });
 const TOKENS_PRESENTS = tokensDuFichier({ collections: 3, variables: 128, modes: 2 });
 const TOKENS_ABSENTS = tokensDuFichier({ collections: 0, variables: 0, modes: 0 });
+const lectureDeGalerie = (presente) => ({
+  collections: presente ? ['primitives', 'brands', 'theme'].map((name, rang) => ({
+    id: `c${rang}`, key: `collection-${rang}`, name, defaultModeId: 'clair',
+    modes: [{ modeId: 'clair', name: 'Clair' }, { modeId: 'sombre', name: 'Sombre' }],
+  })) : [],
+  variables: presente ? Array.from({ length: 128 }, (_, rang) => ({
+    id: `v${rang}`, name: `espacement/cran-${rang}`, variableCollectionId: `c${rang % 3}`,
+    resolvedType: 'FLOAT', valuesByMode: { clair: rang, sombre: rang }, scopes: ['ALL_SCOPES'],
+  })) : [],
+  variablesDistantes: [], collectionsDistantes: [], variablesIllisibles: new Set(), collectionsDistantesIllisibles: new Set(),
+  liaisonsDesTextStyles: { parFontFamily: new Set(), parAutreChampDeChaine: new Set() },
+  stylesDeTexteIllisibles: false, document: { name: 'Fichier inventé', documentColorProfile: 'LEGACY' },
+});
+const COLLECTIONS_PRESENTES = releverLesCollections(lectureDeGalerie(true));
+const COLLECTIONS_ABSENTES = releverLesCollections(lectureDeGalerie(false));
 
 /** Ce que `reportSelectionState` envoie, calculé par le sandbox lui-même. */
 function cible(selection, avertissement = null, offre = null) {

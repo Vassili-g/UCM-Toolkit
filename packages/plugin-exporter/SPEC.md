@@ -901,6 +901,15 @@ explicite.
 La séquence d'écriture appartient à l'adaptateur de la forge (`src/forges/`),
 derrière le port `Forge` ; `src/depot.ts` porte tout ce qui n'en dépend pas.
 
+`lireAvantEcriture` compose `lireLeDepot` (lecture du dépôt par le réseau) et
+`jugerLeDepot` (jugement pur). Le jumeau se mesure à la seule dernière
+publication, la demande ouverte la plus récente par date de création, sinon le
+fichier de la base.
+Le mode Tokens lit le dépôt et les variables à son ouverture et à chaque
+Actualiser, puis garde ces lectures et transmet le relevé des collections à
+l'interface. En export local, la lecture du dépôt ne fait aucun appel réseau.
+La publication refait sa lecture complète du dépôt.
+
 - **GitHub** lit la ref de base, crée la branche, écrit le fichier par l'API
   Contents, puis ouvre la pull request. L'API Contents omet le contenu des
   fichiers supérieurs à 1 Mo : le plugin lit alors le blob Git correspondant
