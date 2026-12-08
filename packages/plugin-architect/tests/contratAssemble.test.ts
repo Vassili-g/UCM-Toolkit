@@ -15,7 +15,7 @@ import { analyseCourante, analyseFinalisee, contratDeLAnalyse, sessionDesAnalyse
 import { analyserDocument } from './generateur/analyserDocument';
 import { baliseAction } from './outils/baliseAction';
 
-/** La déclaration du fichier en full UCM : seule elle fait assembler le contrat. */
+/** La déclaration du fichier en structure UCM : seule elle fait assembler le contrat. */
 const UCM = texteDeLArchitectureDuFichier(true);
 
 const sansMeta = (contrat: Contract): Omit<Contract, 'meta'> => {
@@ -39,7 +39,7 @@ test('le contrat d’Architect égale celui que l’Exporter publie pour BaliseA
 });
 
 for (const [fichier, declaration] of [['libre', texteDeLArchitectureDuFichier(false)], ['sans déclaration', '']] as const) {
-  test(`un fichier ${fichier} n’assemble aucun contrat : le sceau ne sert que le mode full UCM`, async () => {
+  test(`un fichier ${fichier} n’assemble aucun contrat : le sceau ne sert que le mode structure UCM`, async () => {
     await analyserDocument(baliseAction(), { declaration });
     const identite = analyseCourante();
     assert.ok(identite && analyseFinalisee(identite), 'l’analyse est finie');

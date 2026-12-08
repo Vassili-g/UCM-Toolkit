@@ -1,5 +1,5 @@
 /**
- * Un `tokens.json` anonymisé qui a la forme d'un fichier full UCM complet : `primitives` (neuf palettes inventées), `brands` à deux
+ * Un `tokens.json` anonymisé qui a la forme d'un fichier en structure UCM complet : `primitives` (neuf palettes inventées), `brands` à deux
  * marques nommées `marque-1` et `marque-2` (`primary` et `secondary` en Light et en Dark, couleurs de charte), `utility` (le neutre
  * et ses bornes, quatre statuts en `soft` et `vivid`, l'élévation). Aucun nom ni aucune couleur ne vient d'un fichier réel.
  *

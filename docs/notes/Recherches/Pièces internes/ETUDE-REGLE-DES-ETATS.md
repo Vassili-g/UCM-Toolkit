@@ -135,11 +135,11 @@ Les trois sorties que le contrat décrit déjà sont la variante posée, l'axe e
 | Ce que fait le designer | rien de plus, mais voit ses états partir en perte | lit une convention ; dessine une variante pour un autre résultat |
 | Ce que fait le code | attend la résolution de coordonnées que le contrat laisse ouvertes | passe la valeur du parent à l'enfant, comme en CSS ou par une variable |
 | Robustesse à un changement de l'heuristique ou à ses bogues | les preuves se périment sans signal (64 bascules fausses sous `stricte`) | le contrat reste vrai ; le nombre d'écarts visibles dans Figma varie (3 041 à 3 579) |
-| Agnostique (sans sceau, sans blocage) | l'Exporter écrit des pertes | l'écart reste dans Figma, aucun plugin ne le rapporte |
+| Structure libre (sans sceau, sans blocage) | l'Exporter écrit des pertes | l'écart reste dans Figma, aucun plugin ne le rapporte |
 | Coût dans l'Exporter | moteur de preuve : lecture des valeurs d'origine, appariement par identité, pertes de transfert regroupées | retire l'étape 6 de §2.12 et les cas `P-transfert` de §2.11 ; le lecteur garde l'étape 5 (écarts entre renvoi et variante) |
 | Coût dans Architect | aucun | aucun |
 
-Le point faible de `R-UCM` est le dernier de la colonne agnostique : un écart reste dans le fichier sans que personne ne le signale. Le mainteneur accepte ce coût : une couleur imposée qui tomberait au changement d'état est une erreur de dessin que le designer voit dans Figma.
+Le point faible de `R-UCM` est le dernier de la colonne structure libre : un écart reste dans le fichier sans que personne ne le signale. Le mainteneur accepte ce coût : une couleur imposée qui tomberait au changement d'état est une erreur de dessin que le designer voit dans Figma.
 
 ## Une troisième règle
 

@@ -178,7 +178,7 @@ Déjà présentes  2   (gardées telles quelles)
 - **Une forme de chemin pour `components` dans le kit.** `FORMES_DES_CHEMINS`
   décrit les six autres collections et exclut `components`. Il faut décider
   l'ordre des segments : composant, famille (`color`), axes, état, rôle.
-  Ce prérequis sert aussi aux contrôles de nommage et de mapping en full UCM.
+  Ce prérequis sert aussi aux contrôles de nommage et de mapping en structure UCM.
 - **L'ordre des axes dans le chemin.** Alert met `Severity` avant `Variant`.
   Une règle est à choisir : l'ordre des propriétés dans Figma, ou un ordre fixe
   (palette d'abord, puis style, puis état).
@@ -217,7 +217,7 @@ heuristique. Elle demande une question par valeur de style, et une question
 par fait que les règles ne tranchent pas.
 
 Elle dépend de la forme des chemins de `components` dans le kit, à décider de
-toute façon pour les contrôles en full UCM. Elle viendrait après la
+toute façon pour les contrôles en structure UCM. Elle viendrait après la
 propagation (phase P3), dont elle reprend le modèle d'aperçu.
 
 Recommandation : la construire, après P3, avec le transfert par

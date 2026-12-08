@@ -13,7 +13,7 @@ Elles viennent de la [recherche de P33](../Exporter%20sans%20controles/RECHERCHE
 
 - Le sceau ne se pose pas tant qu'un point « à vérifier » reste ouvert. Le designer écarte un tel point avec Ignorer, et le sceau se pose ensuite.
 - Un point ignoré reste dans `meta.diagnostics` du contrat.
-- Dans un fichier agnostique, l'Exporter n'exige pas de sceau et ne bloque rien.
+- Dans un fichier en structure libre, l'Exporter n'exige pas de sceau et ne bloque rien.
 - L'Exporter lit le sceau et n'écrit rien dans le document.
 
 ## Réponses aux questions de recherche
@@ -205,7 +205,7 @@ L'analyse et Publier étant séparés, vérifier seulement le sceau au premier t
 Proposition technique, contrôler à nouveau le sceau et son entrée au lancement de Publier, puis publier le contrat issu de cette même acquisition.
 La voie de téléchargement local doit recevoir une règle explicite du mainteneur (Q9).
 
-## Détection du fichier agnostique
+## Détection du fichier en structure libre
 
 Le lecteur existant distingue `absente`, `ucm`, `libre`, `illisible` et `future` (S13).
 Architect le nourrit avec `figma.root.getSharedPluginData('ucm_architect', 'architecture')` (S14).
@@ -289,7 +289,7 @@ La décision n répond à la question Qn de la section suivante.
 4. Les ignorés sont figés dans le sceau. Un ignoré ajouté ou retiré invalide le sceau.
 5. Un sceau est périmé quand la version de l'empreinte ou celle des règles de validation change. Une version inconnue est refusée.
 6. Architect pose le sceau automatiquement, après une analyse complète sans constat ouvert, après la réanalyse qui suit une correction, et après Ignorer quand le dernier constat ouvert disparaît. Une validation identique garde sa date. Une écriture refusée s'affiche, et le sceau reste non posé.
-7. Un fichier sans déclaration est exempté, comme le périmètre libre d'Architect. Une déclaration illisible ou future est refusée, car le fichier peut être en full UCM. L'explication ne parle pas du sceau et demande d'ouvrir le fichier dans UCM Architect.
+7. Un fichier sans déclaration est exempté, comme le périmètre libre d'Architect. Une déclaration illisible ou future est refusée, car le fichier peut être en structure UCM. L'explication ne parle pas du sceau et demande d'ouvrir le fichier dans UCM Architect.
 8. Une copie ou une branche garde le sceau quand le recalcul de l'empreinte est identique.
 9. Le refus couvre la publication vers un dépôt et le téléchargement local.
 10. Le sceau n'expire pas.
@@ -304,9 +304,9 @@ Les cinq relevés Figma de la section « Survie du sceau dans Figma » ne retien
 4. Quel état des ignorés doit faire foi ? Les options sont les clés actuelles du fichier ou l'instantané du sceau. Je recommande de conserver l'instantané des identifiants dans le sceau, de comparer les ignorés pertinents actuels et d'exiger une nouvelle validation après leur changement. Cet instantané ne doit pas restaurer silencieusement les ignorés du fichier (S9, S10).
 5. Un changement de version invalide-t-il tous les sceaux ? Les options sont chaque version du plugin, seulement une version de projection ou de validation modifiée, ou une table de compatibilité. Je recommande la deuxième option, avec refus des versions inconnues. Une correction d'interface seule ne demanderait pas une nouvelle validation (S3, S5, S6).
 6. La pose est-elle automatique ou explicite ? Je recommande une pose automatique après analyse complète, après réanalyse des corrections et après Ignorer quand le dernier constat ouvert disparaît. Conserver la date si l'entrée validée est identique évite les écritures répétées. En cas d'écriture refusée, afficher le refus et demander la validation dans le fichier source éditable (S8 à S11, S15, F8).
-7. Comment traiter une déclaration absente, illisible ou future ? Les options sont l'exemption, le refus ou un choix explicite de périmètre. Je recommande l'exemption pour `absente`, comme le périmètre libre actuel d'Architect, et le refus avec explication pour `illisible` ou `future`. Ces états ne prouvent pas que le fichier est agnostique (S13, S14).
+7. Comment traiter une déclaration absente, illisible ou future ? Les options sont l'exemption, le refus ou un choix explicite de périmètre. Je recommande l'exemption pour `absente`, comme le périmètre libre actuel d'Architect, et le refus avec explication pour `illisible` ou `future`. Ces états ne prouvent pas que le fichier est en structure libre (S13, S14).
 8. Une copie ou une branche peut-elle conserver sa validation ? Les options sont l'acceptation après recalcul identique ou une nouvelle validation de chaque copie et après fusion. Je recommande l'acceptation seulement si le contenu, le contexte, les ignorés et les versions concordent après recalcul complet. Un changement des identifiants inclus dans B invaliderait le sceau. Exiger une nouvelle validation même à contenu identique demanderait aussi une identité d'origine distincte, dont la disponibilité reste à relever (S2, S5, F6 à F8).
-9. Le refus en full UCM couvre-t-il aussi le téléchargement local ? Les options sont le refus de tout contrat ou celui de la publication vers un dépôt seulement. Je recommande le refus de tout contrat sans sceau valide, y compris au repli local. Le découpage actuel entre analyser et publier impose de placer la garde sur les deux sorties (S16).
+9. Le refus en structure UCM couvre-t-il aussi le téléchargement local ? Les options sont le refus de tout contrat ou celui de la publication vers un dépôt seulement. Je recommande le refus de tout contrat sans sceau valide, y compris au repli local. Le découpage actuel entre analyser et publier impose de placer la garde sur les deux sorties (S16).
 10. Le sceau expire-t-il avec le temps ? Les options sont aucune expiration ou un délai choisi. Je recommande aucune expiration temporelle. Le contenu, les ignorés et les versions détermineraient sa validité. La date indiquerait la validation inscrite, puisque les contrôles portent sur ces entrées (S6, S8).
 11. Quel moyen porte la marque visible : annotation colorée, calque témoin ou statut du Dev Mode ? Je recommande le calque témoin, avec le bouton de relance en complément. Il se voit sur tout plan et sans réglage d'affichage. Le statut du Dev Mode montrerait seul une retouche faite plugin fermé, mais il demande le plan Professional et écrase le statut que l'équipe pose pour ses développeurs (section « Marque visible dans Figma »).
 12. Un composant analysé et refusé porte-t-il une marque « Pas encore validé pour l’export » ? Je recommande oui, et aucune marque sur un composant jamais analysé. Sans marque de refus, un composant refusé ressemblerait à un composant que personne n'a analysé.

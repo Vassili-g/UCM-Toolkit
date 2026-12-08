@@ -55,7 +55,7 @@ Les angles sont notés ainsi.
 - A3 types, schéma et version du kit
 - A4 lecteurs, validation et `ucm check`
 - A5 parité de l'adaptateur
-- A6 analyse et corrections d'Architect, en full UCM et en agnostique
+- A6 analyse et corrections d'Architect, en structure UCM et en structure libre
 - A7 interface et textes au designer
 - A8 compatibilité, migration et réexport
 - A9 budget et performance
@@ -267,7 +267,7 @@ Recommandation : A pour le `SLOT` de l'hôte ; Q6 B (avertir) pour le `SLOT` de 
 - Énoncé : la mesure du choix 6 lit un préfixe `components/<hôte>/` dans le nom de la variable, alors que le kit reconnaît un token du composant à son premier segment égal au nom du set, dans une collection de rôle `components`, rôle qui n'existe que dans un fichier déclaré UCM.
 - Preuve : `estDuComposant`, `packages/kit/src/controles/nommage.ts:478-481` ; filtre de rôle, `nommage.ts:353-355` ; rôle posé seulement en architecture UCM, `packages/kit/src/controles/catalogue.ts:49`. `couleurs.cjs` sur `.Segment` : 411 couleurs sur 447 par le préfixe, 0 par la définition du kit (la collection n'a pas de rôle reconnu, et le premier segment est le dossier). Sur `.sizeWrapperButton` et Button, l'inverse : les tokens `Button/…` de la collection `components` passent le kit et pas le préfixe.
 - Gravité : bloquante.
-- Correction : une seule définition dans le kit, `estDuComposant` sur le chemin relatif au dossier des composants. En full UCM, le dossier est la collection `components` ; en agnostique, la collection et le dossier que le designer désigne (étape 1 de « Relier le composant », P31). L'Exporter et Architect l'appellent tous deux.
+- Correction : une seule définition dans le kit, `estDuComposant` sur le chemin relatif au dossier des composants. En structure UCM, le dossier est la collection `components` ; en structure libre, la collection et le dossier que le designer désigne (étape 1 de « Relier le composant », P31). L'Exporter et Architect l'appellent tous deux.
 - Décision D2 (jugement des couleurs), avec le choix 6.
 
 #### F14. Le cas 3 signale les couleurs d'aperçu du wrapper de Button, le cas de référence
@@ -304,7 +304,7 @@ Recommandation : A, avec F15 et F17.
 - Correction : une couleur posée dans une dépendance suit S4 (D3), quel que soit le composant qui la pose ; elle se publie dans l'entrée du composant qui la pose, ici la pièce.
 - Décision : suit D3.
 
-#### F17. L'Exporter, agnostique par option, n'a pas de dossier des composants
+#### F17. L'Exporter, en structure libre par option, n'a pas de dossier des composants
 
 - Sous-sujet et angle : S3 et S13, extraction et textes.
 - Énoncé : sans la désignation de P31, aucune couleur n'est un token du composant hors d'un fichier UCM, et toute couleur non surchargée d'une pièce avertirait.
@@ -450,7 +450,7 @@ Recommandation : A.
 
 #### F30. Architect ne lit jamais le maître d'une pièce, et personne ne signale le cas 3
 
-- Sous-sujet et angle : S9, Architect en full UCM et en agnostique.
+- Sous-sujet et angle : S9, Architect en structure UCM et en structure libre.
 - Énoncé : l'analyse de l'hôte ne juge pas une liaison héritée du maître, C25 saute le fond d'une instance, et une pièce analysée seule tait le nommage, le mapping, les couches et les oublis ; les 36 couleurs génériques de `.Segment` ne reçoivent aucun constat.
 - Preuve : `packages/kit/src/controles/couche.ts:6` ; `corrections.ts:237` ; `nommage.ts:483-490`. Aujourd'hui, Architect lit le set de `.Segment` parce qu'il le croit wrapper (`imbriquesDuReleve.ts:179`, `jeuxDeWrappers`) ; corriger F1 sans étendre cette lecture aux pièces retirerait les C30 du rapport sur ses calques.
 - Gravité : bloquante.
@@ -637,7 +637,7 @@ Recommandation : A.
 | Pièce partagée par deux hôtes | une entrée par hôte, cas 3 sur les couleurs de l'autre hôte | F5 |
 | Pièce sélectionnée seule | contrat produit | F36 |
 | Épaisseur de contour par côté (`mixte`) | message de valeur sans variable | F31 |
-| Fichier libre (agnostique) | aucune couleur n'est token du composant | F13, F17 |
+| Fichier en structure libre | aucune couleur n'est token du composant | F13, F17 |
 
 ## 7. Passe 5, saturation
 

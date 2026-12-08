@@ -57,7 +57,7 @@ C90 reste donc muet sur cette library et vise les fichiers tiers de P30, qui pil
 
 ## 5. Règles retenues
 
-Les trois règles valent en mode agnostique comme en Full UCM, car le nom part dans le contrat dans les deux cas. Chacune repose sur une donnée exacte, sans deviner le sens d'un calque. La critique de Codex (`_local/p37/codex/CRITIQUE-P37.md`) a retiré l'appariement par position et précisé la portée.
+Les trois règles valent en mode structure libre comme en structure UCM, car le nom part dans le contrat dans les deux cas. Chacune repose sur une donnée exacte, sans deviner le sens d'un calque. La critique de Codex (`_local/p37/codex/CRITIQUE-P37.md`) a retiré l'appariement par position et précisé la portée.
 
 ### Portée commune
 
@@ -120,7 +120,7 @@ Type `verifier`. Figma perd les surcharges de ce calque au changement de variant
 
 Architect propose un nom seulement quand une règle écrite donne un candidat unique pour chaque cible.
 
-- C89 : en Full UCM, si tous les tokens de composant liés au calque portent le même segment d'élément, ce segment est le nom. C'est le nom que `tokenVautPourLeLayer` attend déjà.
+- C89 : en structure UCM, si tous les tokens de composant liés au calque portent le même segment d'élément, ce segment est le nom. C'est le nom que `tokenVautPourLeLayer` attend déjà.
 - C90 : le nom de la propriété `TEXT`, sans son suffixe `#…` (`Label#234:0` donne `Label`). Si la même propriété pilote plusieurs textes, ou si un frère porte déjà ce nom, la question montre toutes les cibles et n'en coche aucune.
 - C91 : aucun candidat n'est exact. La question liste les noms présents qui ne sont pas des noms par défaut, sans en cocher aucun.
 
@@ -132,7 +132,7 @@ Toutes les propositions arrivent décochées. Le statut de publication de Figma 
 
 Un calque dont une règle `@icons` du composant cite le nom ne reçoit aucune proposition. Le constat dit de renommer le calque et la règle ensemble. Une règle qui ne retrouverait plus son calque perdrait l'icône au prochain export (`extractIconLayers.ts:99`).
 
-Le renommage écrit `node.name` dans le fichier du composant, sur le calque local de chaque cible, jamais dans une instance. Il suit le modèle des écritures sur le composant de `packages/plugin-architect/SPEC.md` : un seul point d'annulation par lot, défait par Ctrl+Z. Le renommage d'un texte met `autoRename` à `false` ; la recette vérifie que Ctrl+Z le rétablit. Le renommage vaut aussi dans un fichier agnostique, car il n'écrit aucun token.
+Le renommage écrit `node.name` dans le fichier du composant, sur le calque local de chaque cible, jamais dans une instance. Il suit le modèle des écritures sur le composant de `packages/plugin-architect/SPEC.md` : un seul point d'annulation par lot, défait par Ctrl+Z. Le renommage d'un texte met `autoRename` à `false` ; la recette vérifie que Ctrl+Z le rétablit. Le renommage vaut aussi dans un fichier en structure libre, car il n'écrit aucun token.
 
 La Préparation lira la même définition du nom par défaut. Sa réponse renomme aussi le calque, dans le fichier des composants, avant de ranger la préparation. Sinon le token créé porte l'élément `container` sur un calque resté `Frame 12`, et `tokenVautPourLeLayer` écarte ce candidat de C25 et C66. La preuve de Codex (`_local/p37/codex/preuves.ts`) confirme ce défaut.
 
@@ -141,7 +141,7 @@ La Préparation lira la même définition du nom par défaut. Sa réponse renomm
 - Une seule définition. `nomParDefautDeFigma(nom, type)` et la définition du dessin vivent dans [layers.ts](../../../../packages/kit/src/referentiel/layers.ts) ; la Préparation et C89 les lisent. La regex de `preparation.ts` disparaît.
 - Précision. C89 et C90 lisent des faits fermés (type, mot, `autoRename`, référence de propriété). C91 apparie par une propriété commune, jamais par la position. Le critère de fin exige zéro constat sur les captures de Button et de StressTest, et des cas fabriqués qui doivent rester silencieux : textes intervertis, icônes qui changent, frame `Text`, tracés d'un dessin.
 - Rappel. C89 manque un nom par défaut traduit, si Figma en produit. C91 manque les calques qu'aucune propriété ne pilote. Ces manques sont acceptés : un constat manqué coûte moins qu'un constat faux.
-- Agnostique. Les trois règles et le renommage valent sans architecture UCM. Seule la proposition par segment d'élément demande les tokens de composant.
+- Structure libre. Les trois règles et le renommage valent sans architecture UCM. Seule la proposition par segment d'élément demande les tokens de composant.
 - Exporter. Il ne change pas : P33 lui retire le jugement, et `unnamed` reste le repli du contrat.
 
 ## 8. Lots
@@ -156,7 +156,7 @@ Le plan [PLAN-P37.md](./PLAN-P37.md) découpe le travail en sous-lots.
 | Prio de P37 (Q2) | P37 passe avant la recréation des composants de P30, qui reprend des fichiers tiers aux noms par défaut. |
 | Identité d'un calque pour C91 (Q1 de la critique, tranché par l'agent) | C91 apparie deux calques par une propriété commune, jamais par la position. |
 | Nom choisi exprès qui égale le mot de Figma (Q2 de la critique, tranché par l'agent) | Il reçoit C89 en `corriger`, car il reste sans sens pour le code. |
-| Renommage dans un fichier agnostique (Q3 de la critique, tranché par l'agent) | Il est permis, car il n'écrit aucun token. |
+| Renommage dans un fichier en structure libre (Q3 de la critique, tranché par l'agent) | Il est permis, car il n'écrit aucun token. |
 | Propositions cochées (Q4 de la critique, tranché par l'agent) | Toutes arrivent décochées, et Architect ne lit pas le statut de publication. |
 | Portée de C90 et C91 (Q5 de la critique, tranché par l'agent) | La portée commune de la section 5 vaut pour les trois règles. |
 

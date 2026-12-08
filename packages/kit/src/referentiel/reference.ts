@@ -1,5 +1,5 @@
 /**
- * La référence complète d'un fichier full UCM : les variables que `brands`, `utility` et `theme` portent, les cibles d'élévation,
+ * La référence complète d'un fichier en structure UCM : les variables que `brands`, `utility` et `theme` portent, les cibles d'élévation,
  * et les échelles de départ de `layout`, `typography` et des valeurs hors couleur de `primitives`.
  *
  * `brands`, `utility` et `theme` se dérivent des registres et de `TABLE_DES_DOSSIERS`, jamais recopiés. Les échelles sont des choix du mainteneur

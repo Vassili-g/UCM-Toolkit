@@ -1,5 +1,5 @@
 /**
- * Écrit `tokens-reference.json` : un `tokens.json` au format 2 qui porte la référence complète d'un fichier full UCM
+ * Écrit `tokens-reference.json` : un `tokens.json` au format 2 qui porte la référence complète d'un fichier en structure UCM
  * (`PROPOSITION-REFERENCE-COMPLETE.md`), pour deux marques inventées. Les noms de `brands`, `utility` et `theme` sortent de
  * `variablesAttendues`, les valeurs de `layout`, `typography` et `primitives` de `ECHELLES_DE_REFERENCE`, les cibles de l'élévation
  * de `CIBLES_DE_L_ELEVATION`. Les palettes de `primitives` sont calculées par `ucm-couleur`, au préréglage par défaut.

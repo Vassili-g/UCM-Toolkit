@@ -83,7 +83,7 @@ Trois précisions viennent de l'audit :
 
 - Le jugement porte sur l'emplacement, sur toutes les variantes de la pièce. Sinon, les variantes `Large` et `Small` du wrapper, que le Button ne pose jamais, produiraient 8 faux avertissements (F14).
 - Le cas 2 exige qu'au moins une instance posée montre l'emplacement. Sans instance, rien ne prouve qu'il est remplacé, et il tombe dans le cas 3 (F15).
-- « Token du composant » a une seule définition, dans le kit : un token rangé sous le dossier des composants, la collection `components` en full UCM, ou le dossier désigné dans un fichier libre. Aujourd'hui, deux définitions coexistent et se contredisent (F13). Dans un fichier libre sans dossier désigné, l'Exporter ne juge que le remplacement et publie le reste comme aujourd'hui (F17).
+- « Token du composant » a une seule définition, dans le kit : un token rangé sous le dossier des composants, la collection `components` en structure UCM, ou le dossier désigné dans un fichier libre. Aujourd'hui, deux définitions coexistent et se contredisent (F13). Dans un fichier libre sans dossier désigné, l'Exporter ne juge que le remplacement et publie le reste comme aujourd'hui (F17).
 
 Ce que ça change pour toi : dans le maître d'une pièce, les couleurs qui comptent se lient aux tokens du composant hôte. Les couleurs d'aperçu restent libres. Le Button ne produit aucun message ; le Groupe signale les couleurs de `container` et du halo de focus, à relier.
 

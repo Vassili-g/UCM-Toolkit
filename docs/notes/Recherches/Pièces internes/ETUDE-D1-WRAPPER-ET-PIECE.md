@@ -54,7 +54,7 @@ Six cas limites servent à chaque option.
 - L2, pièce à axe de tailles posée une fois : un hôte pose une pièce `.P` à `Size=Small` dans tous ses variants, sans l'exposer.
 - L3, hôte qui a son propre axe de tailles : chaque variant `Size=Large` de l'hôte pose la pièce à `Size=Large`, et ainsi de suite.
 - L4, wrapper non exposé : `.sizeWrapperButton` avec la case « Expose properties from nested instances » décochée.
-- L5, composant agnostique : un fichier libre dont le wrapper n'a pas de préfixe, ou dont l'axe de tailles emploie d'autres mots que `small`, `medium`, `large`, `xs` à `3xl`.
+- L5, composant en structure libre : un fichier libre dont le wrapper n'a pas de préfixe, ou dont l'axe de tailles emploie d'autres mots que `small`, `medium`, `large`, `xs` à `3xl`.
 - L6, exposition partielle : l'instance est exposée dans une partie des variants de l'hôte seulement.
 
 L6 relève de la règle d'API validée, commune à toutes les options. La section E y répond.

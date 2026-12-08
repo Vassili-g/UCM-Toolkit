@@ -2376,7 +2376,7 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
       : null;
     // Lue une fois, avant le moteur qui part pendant le catalogue. Une déclaration que Figma refuse de lire, illisible ou d'une version plus
     // récente ne dit pas que le fichier est libre : les familles thème et structure tournent, et l'analyse dit qu'elle n'a pas pu juger si le
-    // fichier suit UCM. Seule la valeur `ucm` fait assembler le contrat : le sceau ne sert que le mode full UCM (P34).
+    // fichier suit UCM. Seule la valeur `ucm` fait assembler le contrat : le sceau ne sert que le mode structure UCM (P34).
     const declaration = (() => {
       try { return lireLaDeclaration(contexte.figma); }
       catch { return 'illisible' as const; }

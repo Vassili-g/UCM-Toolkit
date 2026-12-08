@@ -93,7 +93,7 @@ change.
 
 ### 3.4 Les sévérités
 
-`ucm check` et l'exporteur restent agnostiques : ils ne bloquent que sur une
+`ucm check` et l'exporteur acceptent une structure libre : ils ne bloquent que sur une
 variable manquante, et tout constat d'usage des couleurs est une information.
 Le panneau de Architect peut classer ses constats pour le designer sans
 bloquer l'export. Les contrôles propres à l'architecture UCM ne s'activent
@@ -101,15 +101,15 @@ qu'avec la déclaration « Ce fichier suit l'architecture UCM », que la
 Configuration de Nomenclature range déjà dans le document.
 
 Chaque fonction des tableaux porte son périmètre :
-- **agnostique** : vaut pour toute structure de tokens ;
-- **full UCM** : demande l'architecture UCM déclarée ;
-- **les deux** : une forme agnostique, et une forme plus stricte en full UCM.
+- **structure libre** : vaut pour toute structure de tokens ;
+- **structure UCM** : demande l'architecture UCM déclarée ;
+- **les deux** : une forme en structure libre, et une forme plus stricte en structure UCM.
 
-Décidé : Architect ne contrôle que des fichiers full UCM. La forme
-agnostique d'une fonction ne sera pas construite ; la colonne en garde la
+Décidé : Architect ne contrôle que des fichiers en structure UCM. La forme en
+structure libre d'une fonction ne sera pas construite ; la colonne en garde la
 trace. Une régularité apprise du fichier (C20, C21) devient une règle écrite
-du référentiel quand elle en a une. L'exporteur et `ucm check` restent
-agnostiques.
+du référentiel quand elle en a une. L'exporteur et `ucm check` acceptent
+une structure libre.
 
 Ce choix a deux conséquences :
 - Le kit doit décrire la forme des chemins de `components`.
@@ -259,12 +259,12 @@ Légende des colonnes :
 
 | # | Fonction | Source | Faisable | Utilité | Périmètre | Avis |
 |---|---|---|---|---|---|---|
-| C1 | Vue Composant actuelle : liaisons, chaînes, aperçu, survol des calques | existe | oui | forte | agnostique | Garder comme colonne de gauche |
-| C2 | Lire tous les variants d'un jeu, pas seulement le variant par défaut | ajouté | oui, limité par le volume | forte | agnostique | Condition de tout contrôle par variant |
-| C3 | Lire les propriétés de composant : axes, booléens, textes, remplacements d'instance | ajouté | oui (`componentPropertyDefinitions`) | forte | agnostique | Condition des contrôles de nommage |
-| C4 | Matrice des variants : axes en lignes et colonnes, une case par combinaison, le nombre de constats dans chaque case | ajouté | oui | forte | agnostique | Montre d'un coup d'œil les combinaisons absentes et les variants fautifs |
-| C5 | Cliquer un constat sélectionne le calque dans Figma et zoome dessus | ajouté | oui | forte | agnostique | Contredit l'invariant actuel qui interdit de changer la sélection ; décision Q7 |
-| C6 | Analyser tous les composants d'une page ou du fichier, avec un rapport | ajouté | oui, limité par le volume | moyenne | agnostique | Utile avant une publication de bibliothèque ; à faire après le contrôle d'un composant |
+| C1 | Vue Composant actuelle : liaisons, chaînes, aperçu, survol des calques | existe | oui | forte | structure libre | Garder comme colonne de gauche |
+| C2 | Lire tous les variants d'un jeu, pas seulement le variant par défaut | ajouté | oui, limité par le volume | forte | structure libre | Condition de tout contrôle par variant |
+| C3 | Lire les propriétés de composant : axes, booléens, textes, remplacements d'instance | ajouté | oui (`componentPropertyDefinitions`) | forte | structure libre | Condition des contrôles de nommage |
+| C4 | Matrice des variants : axes en lignes et colonnes, une case par combinaison, le nombre de constats dans chaque case | ajouté | oui | forte | structure libre | Montre d'un coup d'œil les combinaisons absentes et les variants fautifs |
+| C5 | Cliquer un constat sélectionne le calque dans Figma et zoome dessus | ajouté | oui | forte | structure libre | Contredit l'invariant actuel qui interdit de changer la sélection ; décision Q7 |
+| C6 | Analyser tous les composants d'une page ou du fichier, avec un rapport | ajouté | oui, limité par le volume | moyenne | structure libre | Utile avant une publication de bibliothèque ; à faire après le contrôle d'un composant |
 
 ### 4.2 Nom des propriétés comparé aux tokens
 
@@ -273,14 +273,14 @@ des tokens du composant, après normalisation de la casse et des séparateurs.
 
 | # | Fonction | Source | Faisable | Utilité | Périmètre | Avis |
 |---|---|---|---|---|---|---|
-| C7 | Valeur de variante absente des tokens : `Variant=Ghost` et aucun segment `ghost` | demandé | oui | forte | agnostique | Contrôle le plus direct de la demande D3 |
-| C8 | Forme tolérée contre forme canonique : `press` et `pressed`, `disable` et `disabled` (`REGISTRE_ETATS`) | demandé | oui | forte | les deux | La forme canonique ne s'impose qu'en full UCM ; en agnostique, le constat compare la propriété aux tokens seulement |
-| C9 | Casse ou séparateur différents : `IconLeft` et `icon-left` | demandé | oui | moyenne | agnostique | La normalisation du kit le fait déjà pour les noms de variables |
+| C7 | Valeur de variante absente des tokens : `Variant=Ghost` et aucun segment `ghost` | demandé | oui | forte | structure libre | Contrôle le plus direct de la demande D3 |
+| C8 | Forme tolérée contre forme canonique : `press` et `pressed`, `disable` et `disabled` (`REGISTRE_ETATS`) | demandé | oui | forte | les deux | La forme canonique ne s'impose qu'en structure UCM ; en structure libre, le constat compare la propriété aux tokens seulement |
+| C9 | Casse ou séparateur différents : `IconLeft` et `icon-left` | demandé | oui | moyenne | structure libre | La normalisation du kit le fait déjà pour les noms de variables |
 | C10 | Tailles : `Small` et `sm` (registre des tailles) | ajouté | oui | moyenne | les deux | Même mécanisme que C8 |
-| C11 | Axe d'état reconnu (`State`, `States`, `Status`, `STATE_AXIS_NAMES`) | ajouté | oui | moyenne | agnostique | Sert aussi aux contrôles d'état de la section 4.3 |
-| C12 | Correction : renommer la valeur de variante dans le jeu | demandé | oui | forte | agnostique | Les instances suivent. Le contrat publié change de nom de valeur : le code consommateur casse. Le constat doit l'annoncer |
-| C13 | Correction inverse : renommer le token pour qu'il suive la propriété | demandé | partiel | moyenne | agnostique | Impossible depuis le fichier des composants (section 3.2). Le plugin peut préparer une règle de Nomenclature à appliquer dans le fichier des tokens |
-| C14 | Même axe nommé différemment d'un composant à l'autre : `Variant`, `Type`, `Appearance` | ajouté | oui | moyenne | agnostique | Demande de lire plusieurs composants ; rejoint la piste du nommage des composants laissée ouverte par la refonte de Nomenclature |
+| C11 | Axe d'état reconnu (`State`, `States`, `Status`, `STATE_AXIS_NAMES`) | ajouté | oui | moyenne | structure libre | Sert aussi aux contrôles d'état de la section 4.3 |
+| C12 | Correction : renommer la valeur de variante dans le jeu | demandé | oui | forte | structure libre | Les instances suivent. Le contrat publié change de nom de valeur : le code consommateur casse. Le constat doit l'annoncer |
+| C13 | Correction inverse : renommer le token pour qu'il suive la propriété | demandé | partiel | moyenne | structure libre | Impossible depuis le fichier des composants (section 3.2). Le plugin peut préparer une règle de Nomenclature à appliquer dans le fichier des tokens |
+| C14 | Même axe nommé différemment d'un composant à l'autre : `Variant`, `Type`, `Appearance` | ajouté | oui | moyenne | structure libre | Demande de lire plusieurs composants ; rejoint la piste du nommage des composants laissée ouverte par la refonte de Nomenclature |
 
 ### 4.3 Erreurs de mapping
 
@@ -290,49 +290,49 @@ erreur.
 
 | # | Fonction | Source | Faisable | Utilité | Périmètre | Avis |
 |---|---|---|---|---|---|---|
-| C15 | Segment d'un autre variant : le variant `secondary` lié à `button/…/primary/…` | demandé | oui | forte | agnostique | Haute confiance quand les tokens suivent les axes |
-| C16 | Mauvais état : le variant `Hover` lié au token `default` | demandé | oui | forte | agnostique | Erreur fréquente après une duplication de variant |
-| C17 | Mauvais rôle : un fond lié à un token `foreground`, un texte lié à `border` | demandé | oui | forte | agnostique | Rôle lu dans le dernier segment du token et dans le champ lié (fond de cadre, fond de texte, contour) |
-| C18 | Portée de la variable incompatible avec le champ : variable de texte posée sur un fond | ajouté | oui | moyenne | agnostique | Lu dans `scopes` de la variable |
-| C19 | Token d'un autre composant : `Button` lié à `alert/…` | ajouté | oui | forte | agnostique | Valable quand les tokens commencent par le nom du composant |
-| C20 | Composant qui contourne une couche : lié à une primitive au lieu du thème, cas (f) de la recherche sur la structure | ajouté | oui | forte | les deux | En full UCM, règle de `CIBLES_DES_COULEURS_DE_COMPOSANT`. En agnostique, constat de régularité : les autres variants passent par une couche que celui-ci saute |
-| C21 | Variant qui s'écarte de ses frères : cinq variants lient le texte à `…/foreground`, le sixième à autre chose | ajouté | oui | forte | agnostique | Régularité apprise du composant, sans règle écrite |
-| C22 | Correction : remplacer par le token frère, segment substitué, s'il existe | demandé | oui | forte | agnostique | Correction sûre quand un seul candidat existe ; sinon une question |
-| C23 | Mode forcé sur un calque (`explicitVariableModes`) qui contredit le variant | ajouté | oui | faible | agnostique | Cas rare ; à garder en information |
+| C15 | Segment d'un autre variant : le variant `secondary` lié à `button/…/primary/…` | demandé | oui | forte | structure libre | Haute confiance quand les tokens suivent les axes |
+| C16 | Mauvais état : le variant `Hover` lié au token `default` | demandé | oui | forte | structure libre | Erreur fréquente après une duplication de variant |
+| C17 | Mauvais rôle : un fond lié à un token `foreground`, un texte lié à `border` | demandé | oui | forte | structure libre | Rôle lu dans le dernier segment du token et dans le champ lié (fond de cadre, fond de texte, contour) |
+| C18 | Portée de la variable incompatible avec le champ : variable de texte posée sur un fond | ajouté | oui | moyenne | structure libre | Lu dans `scopes` de la variable |
+| C19 | Token d'un autre composant : `Button` lié à `alert/…` | ajouté | oui | forte | structure libre | Valable quand les tokens commencent par le nom du composant |
+| C20 | Composant qui contourne une couche : lié à une primitive au lieu du thème, cas (f) de la recherche sur la structure | ajouté | oui | forte | les deux | En structure UCM, règle de `CIBLES_DES_COULEURS_DE_COMPOSANT`. En structure libre, constat de régularité : les autres variants passent par une couche que celui-ci saute |
+| C21 | Variant qui s'écarte de ses frères : cinq variants lient le texte à `…/foreground`, le sixième à autre chose | ajouté | oui | forte | structure libre | Régularité apprise du composant, sans règle écrite |
+| C22 | Correction : remplacer par le token frère, segment substitué, s'il existe | demandé | oui | forte | structure libre | Correction sûre quand un seul candidat existe ; sinon une question |
+| C23 | Mode forcé sur un calque (`explicitVariableModes`) qui contredit le variant | ajouté | oui | faible | structure libre | Cas rare ; à garder en information |
 
 ### 4.4 Mapping automatique
 
 | # | Fonction | Source | Faisable | Utilité | Périmètre | Avis |
 |---|---|---|---|---|---|---|
-| C24 | Propagation : le designer lie un variant de référence ; le plugin lie tous les autres en substituant les segments d'axe | ajouté, forme de D7 | oui | forte | agnostique | Le gain de temps le plus grand pour le risque le plus faible. Chaque liaison proposée s'appuie sur un token qui existe |
-| C25 | Mapping initial par structure : rôle du calque (texte, fond de cadre, contour, calque nommé `ring` ou `focus`) et valeurs des axes donnent le chemin attendu dans les tokens du composant | demandé | oui, limité | forte | agnostique | Marche quand l'arbre des tokens suit les axes ; sinon des questions |
-| C26 | Mapping par valeur : une valeur en dur égale à celle d'un token | ajouté | oui | faible | agnostique | Écarté : plusieurs tokens ont souvent la même valeur, et seule une proposition exacte est admise (section 3.5) |
-| C27 | Mapping vers le thème quand le composant n'a pas de tokens propres : `solid/default`, `surface/foreground`… selon le rôle et l'état (`TABLE_DES_DOSSIERS`) | ajouté | oui | forte | full UCM | Applique la règle du dossier : un premier plan prend le dossier du fond qui est juste derrière lui |
+| C24 | Propagation : le designer lie un variant de référence ; le plugin lie tous les autres en substituant les segments d'axe | ajouté, forme de D7 | oui | forte | structure libre | Le gain de temps le plus grand pour le risque le plus faible. Chaque liaison proposée s'appuie sur un token qui existe |
+| C25 | Mapping initial par structure : rôle du calque (texte, fond de cadre, contour, calque nommé `ring` ou `focus`) et valeurs des axes donnent le chemin attendu dans les tokens du composant | demandé | oui, limité | forte | structure libre | Marche quand l'arbre des tokens suit les axes ; sinon des questions |
+| C26 | Mapping par valeur : une valeur en dur égale à celle d'un token | ajouté | oui | faible | structure libre | Écarté : plusieurs tokens ont souvent la même valeur, et seule une proposition exacte est admise (section 3.5) |
+| C27 | Mapping vers le thème quand le composant n'a pas de tokens propres : `solid/default`, `surface/foreground`… selon le rôle et l'état (`TABLE_DES_DOSSIERS`) | ajouté | oui | forte | structure UCM | Applique la règle du dossier : un premier plan prend le dossier du fond qui est juste derrière lui |
 | C28 | Créer les tokens de composant qui manquent : `button/color/secondary/hover/background`, alias du thème | ajouté | partiel | moyenne | les deux | Écrit dans le fichier des tokens, autre fichier que celui du composant ; décision Q6 |
-| C29 | Mêmes mécanismes pour les espacements, rayons, épaisseurs et tailles | ajouté | oui | forte | agnostique | Les liaisons de disposition sont aussi longues à poser que les couleurs |
+| C29 | Mêmes mécanismes pour les espacements, rayons, épaisseurs et tailles | ajouté | oui | forte | structure libre | Les liaisons de disposition sont aussi longues à poser que les couleurs |
 
 ### 4.5 Oublis et complétude
 
 | # | Fonction | Source | Faisable | Utilité | Périmètre | Avis |
 |---|---|---|---|---|---|---|
-| C30 | Propriété sans variable : valeur en dur | demandé | existe (vue Composant, exporteur) | forte | agnostique | Devient un constat avec correction par C24 à C26 |
-| C31 | Combinaison de variants absente : la matrice est incomplète | ajouté | oui | forte | agnostique | Certaines absences sont voulues (`Disabled` sans `Hover`) : le designer doit pouvoir l'ignorer |
-| C32 | Token sans variant : les tokens prévoient `disabled`, le composant n'a pas de variant `Disabled` | demandé | oui | forte | agnostique | Compare l'arbre des tokens du composant à ses axes |
-| C33 | Variant sans tokens : `Ghost` existe, aucun token `…/ghost/…` | demandé | oui | forte | agnostique | Symétrique de C32 |
-| C34 | Calque présent dans un variant et absent d'un autre | existe (exporteur) | oui | forte | agnostique | À reprendre par le moteur commun (section 3.3) |
-| C35 | Propriété booléenne ou texte qui ne pilote aucun calque ; calque masqué sans propriété | existe en partie (exporteur) | oui | moyenne | agnostique | Le second cas existe dans l'exporteur |
-| C36 | Pas de variant de focus, ou focus sans anneau visible | ajouté | oui | forte | agnostique | Relève aussi de l'accessibilité |
-| C37 | Description du composant vide, lien de documentation absent | ajouté | oui | faible | agnostique | Information seulement |
+| C30 | Propriété sans variable : valeur en dur | demandé | existe (vue Composant, exporteur) | forte | structure libre | Devient un constat avec correction par C24 à C26 |
+| C31 | Combinaison de variants absente : la matrice est incomplète | ajouté | oui | forte | structure libre | Certaines absences sont voulues (`Disabled` sans `Hover`) : le designer doit pouvoir l'ignorer |
+| C32 | Token sans variant : les tokens prévoient `disabled`, le composant n'a pas de variant `Disabled` | demandé | oui | forte | structure libre | Compare l'arbre des tokens du composant à ses axes |
+| C33 | Variant sans tokens : `Ghost` existe, aucun token `…/ghost/…` | demandé | oui | forte | structure libre | Symétrique de C32 |
+| C34 | Calque présent dans un variant et absent d'un autre | existe (exporteur) | oui | forte | structure libre | À reprendre par le moteur commun (section 3.3) |
+| C35 | Propriété booléenne ou texte qui ne pilote aucun calque ; calque masqué sans propriété | existe en partie (exporteur) | oui | moyenne | structure libre | Le second cas existe dans l'exporteur |
+| C36 | Pas de variant de focus, ou focus sans anneau visible | ajouté | oui | forte | structure libre | Relève aussi de l'accessibilité |
+| C37 | Description du composant vide, lien de documentation absent | ajouté | oui | faible | structure libre | Information seulement |
 
 ### 4.6 Contrôles du kit et de l'export
 
 | # | Fonction | Source | Faisable | Utilité | Périmètre | Avis |
 |---|---|---|---|---|---|---|
-| C38 | Les points à corriger de l'exporteur, huit familles, affichés avant l'export | demandé | oui, après déplacement du moteur | forte | agnostique | Le plus gros chantier technique du projet ; garantit un seul verdict (section 3.3) |
-| C39 | Parité entre le code et le contrat, tests, versions (`ucm check`) | demandé | non | faible | agnostique | Ces contrôles lisent le repository, absent de Figma |
-| C40 | Écart avec le dernier contrat publié : propriété retirée ou renommée, rupture pour le code | ajouté | partiel | forte | agnostique | Demande de lire le contrat publié sur GitHub ou GitLab ; l'exporteur a déjà ces accès réseau |
-| C41 | Variable liée introuvable : supprimée de la bibliothèque ou non publiée | ajouté | oui | forte | agnostique | Forme Figma du constat « tokens absents de la source » d'`ucm check` |
-| C42 | Propriété que le contrat ne porte pas : dégradé, image, mode de fusion, masque, pointillés | existe (exporteur) | oui | moyenne | agnostique | Repris par le moteur commun |
+| C38 | Les points à corriger de l'exporteur, huit familles, affichés avant l'export | demandé | oui, après déplacement du moteur | forte | structure libre | Le plus gros chantier technique du projet ; garantit un seul verdict (section 3.3) |
+| C39 | Parité entre le code et le contrat, tests, versions (`ucm check`) | demandé | non | faible | structure libre | Ces contrôles lisent le repository, absent de Figma |
+| C40 | Écart avec le dernier contrat publié : propriété retirée ou renommée, rupture pour le code | ajouté | partiel | forte | structure libre | Demande de lire le contrat publié sur GitHub ou GitLab ; l'exporteur a déjà ces accès réseau |
+| C41 | Variable liée introuvable : supprimée de la bibliothèque ou non publiée | ajouté | oui | forte | structure libre | Forme Figma du constat « tokens absents de la source » d'`ucm check` |
+| C42 | Propriété que le contrat ne porte pas : dégradé, image, mode de fusion, masque, pointillés | existe (exporteur) | oui | moyenne | structure libre | Repris par le moteur commun |
 
 ### 4.7 Composant de règles
 
@@ -343,63 +343,63 @@ règles pendant l'export. Le kit ne vérifie que la forme des maîtres du kit
 
 | # | Fonction | Source | Faisable | Utilité | Périmètre | Avis |
 |---|---|---|---|---|---|---|
-| C43 | Signaler un composant sans instance de règles | demandé | oui | moyenne | agnostique | `template/sources.ts` sait déjà la trouver |
-| C44 | Valider les règles : marqueur « À compléter » resté, doublons, `@prop` vers une propriété absente, aucune règle `@usage`, `@do`, `@dont` ou `@pairs` | demandé | existe (exporteur) | forte | agnostique | À déplacer avec le moteur |
-| C45 | Synchroniser propriétés et règles : propriété ajoutée sans règle `@prop`, règle qui vise une propriété disparue | demandé | oui | forte | agnostique | Le cas le plus fréquent après une évolution du composant |
-| C46 | Générer les règles depuis le composant | demandé | existe (exporteur) | forte | agnostique | À déplacer dans Architect ou à partager. `@default`, `@do`, `@dont` et `@pairs` restent au designer : le modèle refuse de les deviner |
-| C47 | Correction : ajouter les règles `@prop` manquantes, retirer les règles orphelines, sans écraser une instance remplie (`estUneInstanceVierge`) | demandé | oui | forte | agnostique | Suit les trois règles d'écriture mesurées dans `template/ecriture.ts` |
-| C48 | Rédaction assistée par IA des règles `@usage`, `@do`, `@dont` | ajouté | non | faible | agnostique | Demande un service externe hors du réseau permis |
+| C43 | Signaler un composant sans instance de règles | demandé | oui | moyenne | structure libre | `template/sources.ts` sait déjà la trouver |
+| C44 | Valider les règles : marqueur « À compléter » resté, doublons, `@prop` vers une propriété absente, aucune règle `@usage`, `@do`, `@dont` ou `@pairs` | demandé | existe (exporteur) | forte | structure libre | À déplacer avec le moteur |
+| C45 | Synchroniser propriétés et règles : propriété ajoutée sans règle `@prop`, règle qui vise une propriété disparue | demandé | oui | forte | structure libre | Le cas le plus fréquent après une évolution du composant |
+| C46 | Générer les règles depuis le composant | demandé | existe (exporteur) | forte | structure libre | À déplacer dans Architect ou à partager. `@default`, `@do`, `@dont` et `@pairs` restent au designer : le modèle refuse de les deviner |
+| C47 | Correction : ajouter les règles `@prop` manquantes, retirer les règles orphelines, sans écraser une instance remplie (`estUneInstanceVierge`) | demandé | oui | forte | structure libre | Suit les trois règles d'écriture mesurées dans `template/ecriture.ts` |
+| C48 | Rédaction assistée par IA des règles `@usage`, `@do`, `@dont` | ajouté | non | faible | structure libre | Demande un service externe hors du réseau permis |
 
 ### 4.8 Contraste et accessibilité
 
 | # | Fonction | Source | Faisable | Utilité | Périmètre | Avis |
 |---|---|---|---|---|---|---|
-| C49 | Contraste de chaque texte et icône contre son fond effectif, dans chaque variant et chaque combinaison de modes (marque et thème) | demandé | oui, limité aux fonds unis | forte | agnostique | Calcul et seuils du kit (4,5 et 3). Les modes se résolvent par la chaîne de l'explorateur, sans changer le document |
-| C50 | Contraste des contours et des anneaux de focus, 3:1 (WCAG 1.4.11) | ajouté | oui | forte | agnostique | Même calcul |
-| C51 | Anneau de focus conforme à la recommandation du kit : 2 px d'écart et 2 px de trait (`anneau-de-focus`) | ajouté | oui | moyenne | full UCM | Premier consommateur de `referentiel/recommandations.ts` |
-| C52 | Taille de cible d'au moins 24 × 24 px (WCAG 2.5.8) | ajouté | oui | forte | agnostique | Le composant interactif se reconnaît à un axe d'état `hover` ou `pressed` |
-| C53 | Variant désactivé exclu du contraste et signalé à part | ajouté | oui | moyenne | agnostique | WCAG exempte les composants inactifs ; évite des constats faux |
-| C54 | État signalé par la couleur seule : `selected` ne diffère de `default` que par une couleur | ajouté | partiel | moyenne | agnostique | Heuristique ; en information |
-| C55 | Taille de texte minimale et interlignage | ajouté | oui | faible | agnostique | Seuils à décider |
-| C56 | Texte qui déborde quand il grandit : hauteur fixe sans « Max lines » | ajouté | partiel | moyenne | agnostique | L'exporteur repère déjà le texte coupé |
-| C57 | Vision simulée des daltonismes | ajouté | partiel | faible | agnostique | Demande une image exportée et un filtre ; la piste existe déjà pour Palettes |
-| C58 | Contraste APCA en plus de WCAG 2 | ajouté | oui | faible | agnostique | WCAG 2 reste la norme contrôlée |
+| C49 | Contraste de chaque texte et icône contre son fond effectif, dans chaque variant et chaque combinaison de modes (marque et thème) | demandé | oui, limité aux fonds unis | forte | structure libre | Calcul et seuils du kit (4,5 et 3). Les modes se résolvent par la chaîne de l'explorateur, sans changer le document |
+| C50 | Contraste des contours et des anneaux de focus, 3:1 (WCAG 1.4.11) | ajouté | oui | forte | structure libre | Même calcul |
+| C51 | Anneau de focus conforme à la recommandation du kit : 2 px d'écart et 2 px de trait (`anneau-de-focus`) | ajouté | oui | moyenne | structure UCM | Premier consommateur de `referentiel/recommandations.ts` |
+| C52 | Taille de cible d'au moins 24 × 24 px (WCAG 2.5.8) | ajouté | oui | forte | structure libre | Le composant interactif se reconnaît à un axe d'état `hover` ou `pressed` |
+| C53 | Variant désactivé exclu du contraste et signalé à part | ajouté | oui | moyenne | structure libre | WCAG exempte les composants inactifs ; évite des constats faux |
+| C54 | État signalé par la couleur seule : `selected` ne diffère de `default` que par une couleur | ajouté | partiel | moyenne | structure libre | Heuristique ; en information |
+| C55 | Taille de texte minimale et interlignage | ajouté | oui | faible | structure libre | Seuils à décider |
+| C56 | Texte qui déborde quand il grandit : hauteur fixe sans « Max lines » | ajouté | partiel | moyenne | structure libre | L'exporteur repère déjà le texte coupé |
+| C57 | Vision simulée des daltonismes | ajouté | partiel | faible | structure libre | Demande une image exportée et un filtre ; la piste existe déjà pour Palettes |
+| C58 | Contraste APCA en plus de WCAG 2 | ajouté | oui | faible | structure libre | WCAG 2 reste la norme contrôlée |
 
 ### 4.9 Crans et architecture UCM
 
 | # | Fonction | Source | Faisable | Utilité | Périmètre | Avis |
 |---|---|---|---|---|---|---|
-| C59 | Règle du dossier : le premier plan prend le dossier et la palette du fond juste derrière lui ; un texte sur `solid/default` lie `solid/foreground` | demandé (D10) | oui | forte | full UCM | Forme simple de D10 : le composant ne juge pas un cran, il juge un dossier. `variableDuThemeReconnue` lit déjà le dossier dans un nom |
-| C60 | État et dossier : `Hover` lie `solid/hover` quand `Default` lie `solid/default` ; un changement de dossier entre deux états est signalé | ajouté | oui | forte | full UCM | Complète C16 avec les états du thème |
-| C61 | Cran brut : le composant lie une primitive au lieu d'une variable du thème | ajouté | oui | forte | full UCM | Forme full UCM de C20 |
-| C62 | Juger le cran lui-même : 700 au lieu de 800 | demandé (D10) | oui | faible | full UCM | Un composant UCM ne voit pas de cran : la table du thème les fixe. Ce contrôle appartient au mode Tokens (règle `nuance`) |
-| C63 | Variable du thème employée hors de ses champs : `surface/default` posé sur un contour (`SUPPORT_DES_VARIABLES`) | ajouté | oui | moyenne | full UCM | Forme full UCM de C18 |
+| C59 | Règle du dossier : le premier plan prend le dossier et la palette du fond juste derrière lui ; un texte sur `solid/default` lie `solid/foreground` | demandé (D10) | oui | forte | structure UCM | Forme simple de D10 : le composant ne juge pas un cran, il juge un dossier. `variableDuThemeReconnue` lit déjà le dossier dans un nom |
+| C60 | État et dossier : `Hover` lie `solid/hover` quand `Default` lie `solid/default` ; un changement de dossier entre deux états est signalé | ajouté | oui | forte | structure UCM | Complète C16 avec les états du thème |
+| C61 | Cran brut : le composant lie une primitive au lieu d'une variable du thème | ajouté | oui | forte | structure UCM | Forme en structure UCM de C20 |
+| C62 | Juger le cran lui-même : 700 au lieu de 800 | demandé (D10) | oui | faible | structure UCM | Un composant UCM ne voit pas de cran : la table du thème les fixe. Ce contrôle appartient au mode Tokens (règle `nuance`) |
+| C63 | Variable du thème employée hors de ses champs : `surface/default` posé sur un contour (`SUPPORT_DES_VARIABLES`) | ajouté | oui | moyenne | structure UCM | Forme en structure UCM de C18 |
 
 ### 4.10 Typographie et icônes
 
 | # | Fonction | Source | Faisable | Utilité | Périmètre | Avis |
 |---|---|---|---|---|---|---|
-| C64 | Texte sans style ou sans variables de typographie ; style différent d'un variant à l'autre | demandé (plus tard) | existe (exporteur) | forte | agnostique | Repris par le moteur commun |
+| C64 | Texte sans style ou sans variables de typographie ; style différent d'un variant à l'autre | demandé (plus tard) | existe (exporteur) | forte | structure libre | Repris par le moteur commun |
 | C65 | Taille et graisse liées à une variable de la bonne échelle | ajouté | oui | moyenne | les deux | L'API permet de lier taille, graisse, interlignage et espacement des lettres |
 | C66 | Icône : instance de la bibliothèque d'icônes, taille liée à une variable, couleur liée au premier plan du dossier | demandé (plus tard) | oui | forte | les deux | La couleur suit la règle C59 |
-| C67 | Règles `@icons` : cadre, taille, pilotage par une propriété | existe (exporteur) | oui | moyenne | agnostique | Repris par le moteur commun |
+| C67 | Règles `@icons` : cadre, taille, pilotage par une propriété | existe (exporteur) | oui | moyenne | structure libre | Repris par le moteur commun |
 
 ### 4.11 Le panneau
 
 | # | Fonction | Source | Faisable | Utilité | Périmètre | Avis |
 |---|---|---|---|---|---|---|
-| C68 | Constats rangés par famille, compte par sévérité, filtre | ajouté | oui | forte | agnostique | Reprend le compte rendu par famille de l'exporteur |
-| C69 | « Corriger » : lot des corrections sûres, aperçu avant et après, une annulation | ajouté | oui | forte | agnostique | Reprend l'onglet Renommages de Nomenclature |
-| C70 | Questions pour les cas à plusieurs candidats | ajouté | oui | forte | agnostique | Reprend l'onglet Questions de Nomenclature |
-| C71 | Ignorer un constat pour ce composant, rangé dans les données partagées du document | ajouté | oui | forte | agnostique | Le choix est vu par toute l'équipe ; l'Historique peut le montrer |
-| C72 | État « prêt à exporter » du composant | ajouté | oui | moyenne | agnostique | Un plugin ne peut pas ouvrir l'exporteur : le panneau l'annonce seulement |
-| C73 | Rapport des constats d'une page, en JSON ou en Markdown | ajouté | oui | moyenne | agnostique | Sert à une revue de bibliothèque ou à un ticket |
-| C74 | Relancer les contrôles quand le composant change (`documentchange`) | ajouté | oui | moyenne | agnostique | Coût à mesurer ; un bouton Actualiser suffit au début |
-| C75 | Grouper les constats de même cause et les corriger par groupe | ajouté (Check designs) | oui | forte | agnostique | Une erreur de duplication touche souvent des dizaines de calques |
-| C76 | Classer les candidats d'une question : structure, nom et hiérarchie | ajouté (Check designs) | oui | moyenne | agnostique | Aucun candidat n'est coché d'avance ; ni valeur proche ni fréquence d'usage (section 3.5) |
-| C77 | Montrer sur le canevas l'effet d'un candidat survolé | ajouté (Check designs) | partiel | faible | agnostique | Un plugin doit écrire puis défaire ; l'aperçu du plugin suffit |
-| C78 | Réglages : bibliothèques de référence, niveau AA ou AAA, primitives masquées des candidats | ajouté (Check designs) | oui | moyenne | les deux | En full UCM, les primitives sont toujours masquées (C61) |
-| C79 | Composant détaché, ou instance d'une bibliothèque absente | ajouté (Check designs) | oui | moyenne | agnostique | Constat sans correction automatique |
+| C68 | Constats rangés par famille, compte par sévérité, filtre | ajouté | oui | forte | structure libre | Reprend le compte rendu par famille de l'exporteur |
+| C69 | « Corriger » : lot des corrections sûres, aperçu avant et après, une annulation | ajouté | oui | forte | structure libre | Reprend l'onglet Renommages de Nomenclature |
+| C70 | Questions pour les cas à plusieurs candidats | ajouté | oui | forte | structure libre | Reprend l'onglet Questions de Nomenclature |
+| C71 | Ignorer un constat pour ce composant, rangé dans les données partagées du document | ajouté | oui | forte | structure libre | Le choix est vu par toute l'équipe ; l'Historique peut le montrer |
+| C72 | État « prêt à exporter » du composant | ajouté | oui | moyenne | structure libre | Un plugin ne peut pas ouvrir l'exporteur : le panneau l'annonce seulement |
+| C73 | Rapport des constats d'une page, en JSON ou en Markdown | ajouté | oui | moyenne | structure libre | Sert à une revue de bibliothèque ou à un ticket |
+| C74 | Relancer les contrôles quand le composant change (`documentchange`) | ajouté | oui | moyenne | structure libre | Coût à mesurer ; un bouton Actualiser suffit au début |
+| C75 | Grouper les constats de même cause et les corriger par groupe | ajouté (Check designs) | oui | forte | structure libre | Une erreur de duplication touche souvent des dizaines de calques |
+| C76 | Classer les candidats d'une question : structure, nom et hiérarchie | ajouté (Check designs) | oui | moyenne | structure libre | Aucun candidat n'est coché d'avance ; ni valeur proche ni fréquence d'usage (section 3.5) |
+| C77 | Montrer sur le canevas l'effet d'un candidat survolé | ajouté (Check designs) | partiel | faible | structure libre | Un plugin doit écrire puis défaire ; l'aperçu du plugin suffit |
+| C78 | Réglages : bibliothèques de référence, niveau AA ou AAA, primitives masquées des candidats | ajouté (Check designs) | oui | moyenne | les deux | En structure UCM, les primitives sont toujours masquées (C61) |
+| C79 | Composant détaché, ou instance d'une bibliothèque absente | ajouté (Check designs) | oui | moyenne | structure libre | Constat sans correction automatique |
 
 ## 5. Mode Tokens
 
@@ -408,9 +408,9 @@ règles pendant l'export. Le kit ne vérifie que la forme des maîtres du kit
 | # | Fonction | Source | Faisable | Utilité | Périmètre | Avis |
 |---|---|---|---|---|---|---|
 | T1 | La barre latérale affiche Nomenclature : Renommages, Questions, Règles, Configuration et Historique | demandé | oui | forte | les deux | La galerie de Nomenclature a déjà un état à 360 × 420 ; une barre de 420 à 480 px dans la fenêtre de 1200 px le tient |
-| T2 | Lien entre l'arbre et Nomenclature : un terme choisi filtre l'arbre ; un groupe choisi dans l'arbre filtre les renommages | ajouté | oui | forte | agnostique | La raison principale de la fusion côté tokens |
-| T3 | Effet d'un renommage montré dans l'arbre avant Appliquer | ajouté | oui | moyenne | agnostique | L'arbre affiche les chemins d'après |
-| T4 | Une seule lecture des variables pour l'arbre et pour Nomenclature | ajouté | oui | forte | agnostique | Les deux plugins lisent aujourd'hui par deux chemins (`lecture.ts` de l'explorateur, inventaire du socle) ; deux lectures doubleraient le temps d'ouverture |
+| T2 | Lien entre l'arbre et Nomenclature : un terme choisi filtre l'arbre ; un groupe choisi dans l'arbre filtre les renommages | ajouté | oui | forte | structure libre | La raison principale de la fusion côté tokens |
+| T3 | Effet d'un renommage montré dans l'arbre avant Appliquer | ajouté | oui | moyenne | structure libre | L'arbre affiche les chemins d'après |
+| T4 | Une seule lecture des variables pour l'arbre et pour Nomenclature | ajouté | oui | forte | structure libre | Les deux plugins lisent aujourd'hui par deux chemins (`lecture.ts` de l'explorateur, inventaire du socle) ; deux lectures doubleraient le temps d'ouverture |
 
 ### 5.2 Le sort des onglets actuels
 
@@ -420,23 +420,23 @@ règles pendant l'export. Le kit ne vérifie que la forme des maîtres du kit
 | Comparer | Résout la variable inspectée dans deux contextes de modes et dit où les chaînes divergent | Sert au débogage des modes, rarement | Déplacer dans l'inspecteur : « Comparer avec un autre mode » |
 | Dépendants | Liste les variables qui visent la variable inspectée, directement puis par rebond | Sert avant un renommage ou une suppression, et sert à Nomenclature | Déplacer dans l'inspecteur : section « Utilisée par » |
 | Diagnostics | Chaînes d'alias qui n'aboutissent pas : cycle, cible inaccessible, mode absent, type incompatible | Contrôle de structure des tokens | Déplacer dans un bloc « Structure » de la barre latérale (T5) |
-| Intégrations | Contrats et tokens importés, association variable et cran de Palettes, profil UCM | Le retrait de l'onglet est déjà décidé. Les écarts avec l'export relèvent de l'exporteur. L'association aux crans est redondante : Palettes marque déjà les variables qu'il écrit | Supprimer ; les quatre règles du profil UCM passent au bloc « Structure » en full UCM (T6) |
+| Intégrations | Contrats et tokens importés, association variable et cran de Palettes, profil UCM | Le retrait de l'onglet est déjà décidé. Les écarts avec l'export relèvent de l'exporteur. L'association aux crans est redondante : Palettes marque déjà les variables qu'il écrit | Supprimer ; les quatre règles du profil UCM passent au bloc « Structure » en structure UCM (T6) |
 | Relevés | Exporte un relevé, le réimporte, le compare, simule une substitution | Usage faible ; la comparaison de deux exports de tokens est la piste [diff sémantique](../../Diff%20Sémantique/PLAN-DIFF-SEMANTIQUE.md) | Supprimer |
 
 ### 5.3 Fonctions ajoutées
 
 | # | Fonction | Source | Faisable | Utilité | Périmètre | Avis |
 |---|---|---|---|---|---|---|
-| T5 | Bloc « Structure » : chaînes cassées et cas (a) à (g) de la recherche sur la structure | ajouté | oui pour (a), (b), (c), (f) ; (e) retiré, Palettes s'en charge ; (d) à confirmer ; (g) demande deux exports | forte | agnostique | Voir Q9 |
-| T6 | Règles du profil UCM : `couche`, `valeur-directe`, `portee`, `nuance` | existe | oui | forte | full UCM | Code existant à déplacer ; les associations manuelles de couches disparaissent si la déclaration UCM du fichier suffit |
-| T7 | Correction des portées selon `SUPPORT_DES_VARIABLES` | ajouté | oui | moyenne | full UCM | Écrit `scopes` ; suit la loi d'écriture |
-| T8 | Noms de modes cohérents entre collections | ajouté | oui | moyenne | agnostique | Le marché le contrôle (figma-token-audit) |
-| T9 | Variables orphelines : aucun alias ne les vise, hors primitives | ajouté | oui, limité | moyenne | agnostique | L'usage par les composants d'un autre fichier ne se lit pas ; le constat doit le dire |
-| T10 | Descriptions des variables manquantes, éditables | ajouté | oui | faible | agnostique | L'exporteur publie les descriptions en `$description` |
-| T11 | Deux variables d'une même couche qui visent la même cible dans tous les modes | ajouté | oui | faible | agnostique | Information seulement |
+| T5 | Bloc « Structure » : chaînes cassées et cas (a) à (g) de la recherche sur la structure | ajouté | oui pour (a), (b), (c), (f) ; (e) retiré, Palettes s'en charge ; (d) à confirmer ; (g) demande deux exports | forte | structure libre | Voir Q9 |
+| T6 | Règles du profil UCM : `couche`, `valeur-directe`, `portee`, `nuance` | existe | oui | forte | structure UCM | Code existant à déplacer ; les associations manuelles de couches disparaissent si la déclaration UCM du fichier suffit |
+| T7 | Correction des portées selon `SUPPORT_DES_VARIABLES` | ajouté | oui | moyenne | structure UCM | Écrit `scopes` ; suit la loi d'écriture |
+| T8 | Noms de modes cohérents entre collections | ajouté | oui | moyenne | structure libre | Le marché le contrôle (figma-token-audit) |
+| T9 | Variables orphelines : aucun alias ne les vise, hors primitives | ajouté | oui, limité | moyenne | structure libre | L'usage par les composants d'un autre fichier ne se lit pas ; le constat doit le dire |
+| T10 | Descriptions des variables manquantes, éditables | ajouté | oui | faible | structure libre | L'exporteur publie les descriptions en `$description` |
+| T11 | Deux variables d'une même couche qui visent la même cible dans tous les modes | ajouté | oui | faible | structure libre | Information seulement |
 | T12 | Générer les tokens d'un composant depuis sa structure | ajouté | partiel | moyenne | les deux | Le composant vit dans l'autre fichier ; il faudrait lire son contrat exporté. Lié à C28 |
-| T13 | Contraste des paires du thème | ajouté | existe (Palettes) | faible | full UCM | Doublon de Palettes |
-| T14 | Afficher les tokens d'une bibliothèque depuis un fichier qui ne les contient pas | demandé | oui, valeurs lues à l'ouverture d'un groupe | forte | full UCM | Section 3.10 ; renommer reste réservé au fichier des tokens |
+| T13 | Contraste des paires du thème | ajouté | existe (Palettes) | faible | structure UCM | Doublon de Palettes |
+| T14 | Afficher les tokens d'une bibliothèque depuis un fichier qui ne les contient pas | demandé | oui, valeurs lues à l'ouverture d'un groupe | forte | structure UCM | Section 3.10 ; renommer reste réservé au fichier des tokens |
 
 ## 6. Le plugin entier
 
@@ -468,7 +468,7 @@ C16, C21 et C24 en tirent parti. La propagation depuis un variant de référence
 plugin lie les autres en s'appuyant sur des tokens qui existent.
 
 **Le bon emploi des crans (D10).** Juger un cran dans un composant (C62) a peu
-d'intérêt en full UCM : le composant vise le thème, et la table du thème fixe
+d'intérêt en structure UCM : le composant vise le thème, et la table du thème fixe
 les crans. La règle du dossier (C59, C60) répond à la demande : un texte sur un
 fond `solid` lie `solid/foreground` de la même palette. Elle est simple à
 contrôler, parce que le kit reconnaît déjà le dossier dans un nom. Le contrôle
@@ -513,7 +513,7 @@ l'onglet Relevés.
 | P3 | Corrections au modèle de Nomenclature : lot sûr, questions, propagation, groupes, classement des candidats (C12, C13, C22, C24, C69 à C71, C75, C76) | P2 |
 | P4 | Contraste et accessibilité (C49 à C53) | P2, Q10 |
 | P5 | Composant de règles (C43 à C47) | P0 |
-| P6 | Full UCM : règle du dossier, mapping vers le thème, bloc Structure (C59 à C61, C27, T5 à T7) | P3 |
+| P6 | Structure UCM : règle du dossier, mapping vers le thème, bloc Structure (C59 à C61, C27, T5 à T7) | P3 |
 | P7 | Typographie et icônes (C64 à C67) | P0 |
 
 ## 8. Décisions
@@ -531,7 +531,7 @@ l'onglet Relevés.
 | Q5 | Ordre | Déplacer d'abord les contrôles de l'export dans le kit (section 7, phase P0) |
 | Q7 | Sélection et vue du designer | Changées au clic sur un constat seulement |
 | Q8 | Sévérités | Trois niveaux propres au panneau, sans effet sur l'export ; à vérifier sur maquettes |
-| — | Périmètre | Full UCM seulement (section 3.4) |
+| — | Périmètre | Structure UCM seulement (section 3.4) |
 | Q12 | Fichier qui ne déclare pas l'architecture UCM | La navigation seule (arbre, vue Composant, chaînes), sans contrôle ni correction |
 | Q6 | Générer les tokens de composant qui manquent (C28, T12) | Construite après P3, couleurs puis dimensions, sans aucune supposition ([aperçu](./APERCU-GENERATION-TOKENS-COMPOSANT.md)) |
 | Q13 | Forme des chemins de `components` dans le kit | Adoptée, avec les tailles d'icône dans `layout/icon` ([grammaire](./GRAMMAIRE-DES-COMPOSANTS.md)) |
@@ -544,7 +544,7 @@ Les quatre décisions de la [recherche sur le contrôle de structure](../../Plug
 |---|---|
 | Cas (d) et (e), cran recopié et cran saturé au blanc | Retirés : Palettes s'en charge |
 | Cas (g), tokens disparus entre deux exports | L'exporteur les signale au moment d'exporter, d'après la version publiée de `tokens.json` |
-| Périmètre | Full UCM |
+| Périmètre | Structure UCM |
 | Lieu | Le bloc « Structure » du mode Tokens de Architect ; les contrôles vivent dans le kit, et `ucm check` pourra les appeler |
 | Correction | Les deux : chaque écart est signalé, et corrigé en un geste quand la correction est sûre |
 

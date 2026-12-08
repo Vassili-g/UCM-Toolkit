@@ -20,8 +20,8 @@ La [page de l'inventaire](https://vassili-g.github.io/UCM-Toolkit/INVENTAIRE-UCM
 Les plugins s'utilisent séparément. Palettes écrit les couleurs ; l'exporteur
 publie les variables locales en tokens DTCG ; UCM Architect parcourt, renomme et corrige les variables, et analyse les composants. Il fonctionne aussi
 sans contrat UCM. [CONCEPT.md](./CONCEPT.md#les-produits-et-les-deux-périmètres)
-donne le rôle de chaque produit et distingue le périmètre full UCM, que suivent
-les outils, du périmètre agnostique, que seul l'exporteur offre en option.
+donne le rôle de chaque produit et distingue le périmètre structure UCM, que suivent
+les outils, du périmètre structure libre, que seul l'exporteur offre en option.
 
 ## Les dépôts UCM
 
@@ -74,7 +74,7 @@ donnent leurs prérequis propres.
 Avec Node 22 ou plus, à la racine du dépôt consommateur :
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.75 init
+npx --yes @ucm-kit/cli@0.4.76 init
 ```
 
 `init` crée la configuration et la CI de la forge détectée, sans écraser les
@@ -91,7 +91,7 @@ consommateur peut utiliser une autre technologie que Node.
 Pour choisir d'autres chemins dès l'installation :
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.75 init \
+npx --yes @ucm-kit/cli@0.4.76 init \
   --components src/components \
   --tokens src/tokens \
   --implementation '{dir}/{id}.vue'
@@ -100,7 +100,7 @@ npx --yes @ucm-kit/cli@0.4.75 init \
 Pour contrôler les exports sur le poste :
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.75 check --report ci-report.md
+npx --yes @ucm-kit/cli@0.4.76 check --report ci-report.md
 ```
 
 Gardez une version exacte. Le [README du CLI](./packages/cli/README.md)

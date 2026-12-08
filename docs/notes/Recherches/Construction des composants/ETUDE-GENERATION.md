@@ -178,13 +178,13 @@ Recommandation. La construction signale les variantes dont l'axe ou la valeur a 
 | Promesse du plugin | change : Architect lit et corrige après confirmation, il ne crée pas de nœud | intacte pour Architect |
 | Loi d'écriture | `loiDEcriture.test.ts` et l'invariant de l'explorateur changent ; un fichier `src/ecriture/construction.ts` passe le balayage (le dossier `ecriture/` en est exclu) mais exige sa propre loi, calquée sur `loiDEcritureDesNoms.test.ts` | nouvelle loi dans un nouveau paquet |
 | Coût de paquet | un domaine (`src/construction/`, `src/messages/`, `src/sandbox/`, `src/ui/`) | un paquet : manifeste, build, galerie, `domiciles.json`, guide, carte, publication |
-| Mode agnostique (décision Q6 et Q8) | possible : la description cite des variables existantes par leur chemin, la construction dessine et lie, et ne crée aucune variable | idem, mais sans le reste |
+| Mode structure libre (décision Q6 et Q8) | possible : la description cite des variables existantes par leur chemin, la construction dessine et lie, et ne crée aucune variable | idem, mais sans le reste |
 | Exporter | exclu : sa loi du document intact interdit `createInstance`, `combineAsVariants`, `appendChild` | |
 | Palettes | exclu : il écrit déjà des nœuds (la planche) mais sur son propre périmètre, qui n'écrit que les primitives de palettes | |
 
-Recommandation : un mode d'Architect, dans un domaine neuf. La promesse change, et elle change par décision écrite : le tableau « Lecture et écriture » de `packages/plugin-architect/SPEC.md` gagne une ligne (création du jeu de variants, geste Construire, annulation Ctrl+Z du lot). L'agnostique le permet sans création de variable, ce qui est déjà la décision Q8.
+Recommandation : un mode d'Architect, dans un domaine neuf. La promesse change, et elle change par décision écrite : le tableau « Lecture et écriture » de `packages/plugin-architect/SPEC.md` gagne une ligne (création du jeu de variants, geste Construire, annulation Ctrl+Z du lot). La structure libre le permet sans création de variable, ce qui est déjà la décision Q8.
 
-Le mode en full UCM exige un fichier des tokens déclaré UCM et la collection `components`. L'import d'un composant de library (`importComponentByKeyAsync`) et d'un style de texte de library (`importStyleByKeyAsync`) sont interdits à Architect aujourd'hui. La première version se limite aux composants et aux styles locaux du fichier, et refuse le reste en le disant. Pour le Button, `.sizeWrapperButton`, `.Ring` et `Icon` doivent donc se trouver dans le fichier des composants.
+Le mode structure UCM exige un fichier des tokens déclaré UCM et la collection `components`. L'import d'un composant de library (`importComponentByKeyAsync`) et d'un style de texte de library (`importStyleByKeyAsync`) sont interdits à Architect aujourd'hui. La première version se limite aux composants et aux styles locaux du fichier, et refuse le reste en le disant. Pour le Button, `.sizeWrapperButton`, `.Ring` et `Icon` doivent donc se trouver dans le fichier des composants.
 
 ## 8. Coût et limites
 
@@ -235,7 +235,7 @@ Les étapes 4 et 7 sont aussi le chemin d'un composant relié à la main : « Re
 | 6 | Interface : import de la description, aperçu, questions, Construire, galerie des états, textes validés (`TODO(texte)` sinon) | lot 5, maquette validée (case 2.2 du plan) |
 | 7 | Itération : diff description et jeu, renommage, orphelines, suppression par variante | lot 5 |
 | 8 | Test aller-retour : génération, relecture par l'analyse (zéro C25 et C29), export, comparaison avec le développement | lots 5 et 1 |
-| 9 | Mode agnostique : cibles par chemin de variable existante, aucune création | lot 6 |
+| 9 | Mode structure libre : cibles par chemin de variable existante, aucune création | lot 6 |
 | 10 | Essai sur le Button du pilote de P30, avec `.sizeWrapperButton`, `.Ring` et `Icon` (case 3.3 du plan) | le mainteneur |
 
 Un `SLOT` à écrire (Groupe et `.Segment`) et l'import d'un composant ou d'un style de library sont hors de ces lots.

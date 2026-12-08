@@ -992,7 +992,7 @@ test('[VAR-13] les quatre groupes de Poppy, repris tels quels, rendent à l’he
   assert.equal((await tokens(figma, recette, palette)).etat, 'a-jour');
 });
 
-test('[VAR-13] en full UCM sans écriture de nommage, une reprise et sa conversion conservent les chemins PascalCase du fichier', async () => {
+test('[VAR-13] en structure UCM sans écriture de nommage, une reprise et sa conversion conservent les chemins PascalCase du fichier', async () => {
   const { figma, collection } = fichierDePoppyEnPascalCase();
   const [groupee] = await groupeesDuFichier(figma);
   const { recette, palette } = await reprendreLaGroupee(figma, groupee);

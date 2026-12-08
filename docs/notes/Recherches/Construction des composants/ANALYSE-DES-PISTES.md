@@ -153,15 +153,15 @@ La piste se découpe en trois voies, jugées séparément.
 - Essai rapide. L'essai E2, sur la capture réelle du Button.
 - Verdict : retenue pour le plan pur et le journal d'écritures. Le double d'arbre avec état est rejeté.
 
-### A8. La construction en mode agnostique
+### A8. La construction en mode structure libre
 
 - Ce qu'elle est. Ce que fait la construction dans un fichier non UCM, où Architect ne crée aucun token (décision Q8).
-- Faits. P30 recrée l'architecture UCM (M8 de la carte de P30). La liaison en agnostique est déjà décidée (« Relier le composant », Q6 et Q8).
+- Faits. P30 recrée l'architecture UCM (M8 de la carte de P30). La liaison en structure libre est déjà décidée (« Relier le composant », Q6 et Q8).
 - Gain. Nul sur cette bibliothèque.
 - Risque de qualité. Une variante clonée garderait le token du modèle quand aucun token exact n'existe, ce qui donne une couleur fausse sans le dire.
 - Complexité. Un lot (lot 9 de l'étude).
 - Essai rapide. Aucun utile.
-- Verdict : rejetée pour cette version. La construction se réserve au full UCM, et l'agnostique garde « Relier le composant ».
+- Verdict : rejetée pour cette version. La construction se réserve à la structure UCM, et la structure libre garde « Relier le composant ».
 
 ### A9. Un script déterministe, et Claude pour l'arbre du modèle
 
@@ -177,13 +177,13 @@ La piste se découpe en trois voies, jugées séparément.
 
 - Voie B (le designer dessine une ou deux variantes modèles, Architect construit le reste) : confirmée, avec deux précisions. Le designer dessine une variante par structure distincte (l'anneau de Focus, le contour d'Outlined), ce que la décision Q1 permet déjà, et la grille montre quelle case a son modèle. Les variantes construites peuvent être des instances d'une pièce qui porte le modèle (piste N2).
 - « Chemin de la génération » (un composant neuf se génère depuis sa description) : remise en cause sur un point. La description porte les axes, les valeurs, les props, les cases et les cibles, mais pas l'arbre des layers. Le bloc `cas` de l'étude, qui décrit les écarts de structure d'une case à l'autre, n'a plus d'objet quand chaque structure a son modèle dessiné. Raisons : l'arbre est la décision de dessin du designer, il se dessine en 15 à 30 minutes pour un Button, et sa génération a la qualité incertaine de M2b.
-- « Relier le composant » (décision Q7) : confirmé comme chemin de réparation, de composant existant et d'agnostique. Pour la vitesse de P30, seuls les gains P-a à P-e de la recherche, la question par case, la règle `ring` et la recherche du thème sans casse sont sur le chemin critique. Le remplacement des écrans actuels reste suspendu à la maquette.
+- « Relier le composant » (décision Q7) : confirmé comme chemin de réparation, de composant existant et de structure libre. Pour la vitesse de P30, seuls les gains P-a à P-e de la recherche, la question par case, la règle `ring` et la recherche du thème sans casse sont sur le chemin critique. Le remplacement des écrans actuels reste suspendu à la maquette.
 - Question par emplacement et par case (brouillon, section 6) : fusionnée dans la grille A2.
 - Token voisin (gain P-b) : retenu pour « Relier le composant ». La construction n'en a pas besoin, puisque son modèle donne les noms.
 - Aperçu sur variantes contrastées (brouillon, section 8) : retenu pour « Relier le composant ». Dans la construction, la grille montre déjà chaque case.
 - Écriture d'une liaison de pièce dans l'instance, jamais dans le maître (brouillon, Q15) : confirmée par la mesure (612 des 764 liaisons du Button sont dans des instances) et par N2.
 - Le rôle remplace le segment du layer dans le nom du token (brouillon, Q16) : confirmé par la mesure, où ce segment fait diverger les 42 couleurs justes et scinde une même mesure en deux variables.
-- Maître en dur non surchargé (brouillon, Q14) et lecture des valeurs d'axe dans un chemin en agnostique (brouillon, Q17) : hors du chemin de P30 ; ils restent dans la note de « Relier le composant ».
+- Maître en dur non surchargé (brouillon, Q14) et lecture des valeurs d'axe dans un chemin en structure libre (brouillon, Q17) : hors du chemin de P30 ; ils restent dans la note de « Relier le composant ».
 - Signaux de la carte d'entrée (brouillon, section 2) : retenus. La carte paraît quand le composant n'a aucun token, aucun axe, ou quand la description rangée cite une variante absente.
 
 ### N1. Réduire la grille avant de construire
@@ -303,7 +303,7 @@ L'étude de la génération proposait onze lots (0 à 10). La solution en garde 
 - Le format `ucm-description` perd l'arbre des layers et le bloc `cas` : il garde axes, valeurs, props, cases et cibles.
 - Les règles de complétion se réduisent au choix du modèle d'une case et à la substitution de segments de noms.
 - Le double d'arbre avec état est remplacé par un journal d'écritures (A7).
-- La construction en agnostique (lot 9) et la suppression des variantes orphelines (lot 7) sortent de cette version.
+- La construction en structure libre (lot 9) et la suppression des variantes orphelines (lot 7) sortent de cette version.
 
 Paquets touchés : `kit` (format, plan pur, Préparation par case) et `plugin-architect` (écriture, vue, loi d'écriture). Le contrat 15.0 de P22 précède l'export d'une variante bâtie sur une pièce.
 
@@ -330,7 +330,7 @@ Propositions. Aucune n'est écrite dans les plans.
 - Case 2.1. Les maquettes portent la vue Construction et sa grille, le bilan et la carte d'entrée ; le premier tour compare la forme D et l'onglet.
 - Case 3.1. Les lots des gains P-a à P-e, de la question par case, de la règle `ring` et de la recherche sans casse passent en tête ; ils ne dépendent d'aucune maquette (décision Q7). Les sept lots de la construction suivent, selon la section 3.
 - Case 3.3. Elle devient la recette E4.
-- [ETUDE-GENERATION.md](./ETUDE-GENERATION.md) reçoit une mention en tête : l'arbre et le bloc `cas` sortent de la description, et la construction en agnostique est reportée.
+- [ETUDE-GENERATION.md](./ETUDE-GENERATION.md) reçoit une mention en tête : l'arbre et le bloc `cas` sortent de la description, et la construction en structure libre est reportée.
 
 ### Dans PLAN-P30.md
 
@@ -367,4 +367,4 @@ Un sous-lot manque : « 5.2d Description du composant », un script générique 
 
 ## 6. Le brouillon CONCEPTION-RELIER-LE-COMPOSANT.md
 
-Le brouillon se réécrit. Ses sections 1 à 3 bis (parcours, définition de « construire », forme de l'interface, quatre voies de génération) sont remplacées par cette analyse : la grille remplace l'écran de questions par emplacement, et la voie de génération est tranchée ici. Ses sections 4 à 10 (étape 1 en agnostique, emplacements lus par les surcharges, question par case, token de chaque variante, aperçu, tokens manquants, rangement des réponses) gardent leur substance, et deviennent la note de « Relier le composant » de la case 1.2. La section 11 (gains livrés sans maquette) passe dans la case 3.1 du plan. Ses numéros de questions Q11 à Q17 ne sont pas ceux de la recherche : la réécriture renvoie aux questions Q11 à Q18 de la recherche, posées d'après cette analyse.
+Le brouillon se réécrit. Ses sections 1 à 3 bis (parcours, définition de « construire », forme de l'interface, quatre voies de génération) sont remplacées par cette analyse : la grille remplace l'écran de questions par emplacement, et la voie de génération est tranchée ici. Ses sections 4 à 10 (étape 1 en structure libre, emplacements lus par les surcharges, question par case, token de chaque variante, aperçu, tokens manquants, rangement des réponses) gardent leur substance, et deviennent la note de « Relier le composant » de la case 1.2. La section 11 (gains livrés sans maquette) passe dans la case 3.1 du plan. Ses numéros de questions Q11 à Q17 ne sont pas ceux de la recherche : la réécriture renvoie aux questions Q11 à Q18 de la recherche, posées d'après cette analyse.

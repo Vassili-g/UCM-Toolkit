@@ -464,7 +464,7 @@
         "Aucun nom ancien (`color-brands`, `colors`, `press`) ne reste dans les données de la vue illustrée."
       ],
       "risques": [
-        "Une échelle de référence imposée gêne une équipe qui en a déjà une : la référence décrit le full UCM, l'Exporter reste agnostique en option."
+        "Une échelle de référence imposée gêne une équipe qui en a déjà une : la référence décrit la structure UCM, l'Exporter accepte en option une structure libre."
       ]
     },
     {
@@ -1332,7 +1332,7 @@
       ],
       "risques": [
         "Un cran que des composants emploient change de valeur : un rendu validé bouge sans que personne ne l'ait décidé.",
-        "Ouvrir UCM Palettes à une échelle libre contredit la décision « tout outil sauf l'Exporter est full UCM »."
+        "Ouvrir UCM Palettes à une échelle libre contredit la décision « tout outil sauf l'Exporter est en structure UCM »."
       ],
       "prioDuMainteneur": {
         "prio": 2,
@@ -1439,18 +1439,18 @@
     },
     {
       "id": "P31",
-      "titre": "UCM Architect relie les variants d'un composant, en full UCM et en agnostique",
+      "titre": "UCM Architect relie les variants d'un composant, en structure UCM et en structure libre",
       "titreCourt": "Construction des composants",
       "sujet": "Plugin Architect",
       "recherche": "docs/notes/Recherches/Construction des composants/RECHERCHE-CONSTRUCTION-DES-COMPOSANTS.md",
       "plan": "docs/notes/Recherches/Construction des composants/PLAN-P31.md",
-      "resume": "Ce qu'il fait : Architect relie un composant existant ou d'un fichier non UCM par des gains de précision de « Relier le composant » : une question par case Variant × State dans la liste de la Préparation, la lecture des couleurs peintes dans les instances, la règle `ring`, la recherche du thème sans casse. Ces gains passent sans nouvel écran, avec l'écriture des couleurs des pièces internes. Après la première vague de P30, le mode agnostique laisse le designer désigner une fois la collection et le dossier des composants, et Architect relie seulement les tokens existants. La construction des variantes par Architect est reportée : elle ne revient que si le gain évitable des dix postes du chrono de P30 la justifie. Où : `packages/plugin-architect/` et `packages/kit/src/controles/`. Pourquoi : mesuré sur un Button dessiné en dur, la Préparation actuelle rétablit 42 couleurs sur 360, et 270 sont peintes dans des instances qu'aucun contrôle ne voit.",
+      "resume": "Ce qu'il fait : Architect relie un composant existant ou d'un fichier non UCM par des gains de précision de « Relier le composant » : une question par case Variant × State dans la liste de la Préparation, la lecture des couleurs peintes dans les instances, la règle `ring`, la recherche du thème sans casse. Ces gains passent sans nouvel écran, avec l'écriture des couleurs des pièces internes. Après la première vague de P30, le mode structure libre laisse le designer désigner une fois la collection et le dossier des composants, et Architect relie seulement les tokens existants. La construction des variantes par Architect est reportée : elle ne revient que si le gain évitable des dix postes du chrono de P30 la justifie. Où : `packages/plugin-architect/` et `packages/kit/src/controles/`. Pourquoi : mesuré sur un Button dessiné en dur, la Préparation actuelle rétablit 42 couleurs sur 360, et 270 sont peintes dans des instances qu'aucun contrôle ne voit.",
       "importance": "haute",
       "raisonImportance": "Chaque composant demande des centaines de liaisons posées à la main ; une mesure sur un Button relié montre qu'Architect ne propose aucune des 764 liaisons de couleur une fois retirées, dont 612 posées dans des instances.",
       "prio": 1,
       "dependances": [],
       "complexite": "l",
-      "raisonComplexite": "Les gains de précision touchent les règles du kit lues par plusieurs contrôles, la Préparation et un contrôle des couleurs peintes dans les instances ; le mode agnostique change la promesse d'Architect. La construction des variantes, plus lourde, est sortie de la première version.",
+      "raisonComplexite": "Les gains de précision touchent les règles du kit lues par plusieurs contrôles, la Préparation et un contrôle des couleurs peintes dans les instances ; le mode structure libre change la promesse d'Architect. La construction des variantes, plus lourde, est sortie de la première version.",
       "coutHumain": "Répondre aux questions de la recherche, valider la note de conception, puis essayer la liaison sur le Button du pilote de P30. Les tours de maquettes viennent après la première vague de P30.",
       "porteur": "mainteneur",
       "promesse": "R",
@@ -1463,7 +1463,7 @@
         {
           "chemin": "packages/plugin-architect/",
           "action": "modifier",
-          "quoi": "Expérience « Relier le composant », mode agnostique, création du jeu de variants et contrôle des couleurs dans les instances."
+          "quoi": "Expérience « Relier le composant », mode structure libre, création du jeu de variants et contrôle des couleurs dans les instances."
         }
       ],
       "criteresDeFin": [
@@ -1521,7 +1521,7 @@
       "titreCourt": "Exporter sans contrôles",
       "sujet": "Plugin Exporter",
       "recherche": "docs/notes/Recherches/Exporter sans controles/RECHERCHE-EXPORTER-SANS-CONTROLES.md",
-      "resume": "Ce qu'il fait : UCM Exporter ne juge plus la structure, les liaisons ni les noms du composant, puisque UCM Architect les contrôle et les corrige mieux. L'Exporter garde la lecture du composant, l'écriture du contrat et la publication, et lit le sceau de P34 pour savoir si le composant est fiable. En agnostique non plus, l'Exporter ne contrôle rien : le designer fiabilise le composant avec le mode agnostique d'Architect (P31). Le retrait se fait par la case 4.3 du plan de P23, sans attendre P34 : aucun constat du moteur ne bloque la publication aujourd'hui (verdictDePrevol), donc le retrait ne perd aucune garde. Où : `packages/plugin-exporter/`, et `packages/kit/` si une règle n'a plus qu'un lecteur. Pourquoi : deux plugins qui jugent le même composant donnent deux verdicts à tenir d'accord, et le designer corrige seulement dans Architect.",
+      "resume": "Ce qu'il fait : UCM Exporter ne juge plus la structure, les liaisons ni les noms du composant, puisque UCM Architect les contrôle et les corrige mieux. L'Exporter garde la lecture du composant, l'écriture du contrat et la publication, et lit le sceau de P34 pour savoir si le composant est fiable. En structure libre non plus, l'Exporter ne contrôle rien : le designer fiabilise le composant avec le mode structure libre d'Architect (P31). Le retrait se fait par la case 4.3 du plan de P23, sans attendre P34 : aucun constat du moteur ne bloque la publication aujourd'hui (verdictDePrevol), donc le retrait ne perd aucune garde. Où : `packages/plugin-exporter/`, et `packages/kit/` si une règle n'a plus qu'un lecteur. Pourquoi : deux plugins qui jugent le même composant donnent deux verdicts à tenir d'accord, et le designer corrige seulement dans Architect.",
       "importance": "moyenne",
       "raisonImportance": "Un contrôle tenu en double finit par diverger, et le designer reçoit dans l'Exporter un constat qu'il ne peut pas corriger sur place.",
       "prio": 4,
@@ -1553,11 +1553,11 @@
       "criteresDeFin": [
         "Chaque contrôle de l'Exporter est retiré, gardé ou déplacé dans Architect, avec sa raison écrite.",
         "Aucun contrôle du composant ne vit à la fois dans l'Exporter et dans Architect.",
-        "En agnostique, l'Exporter ne contrôle pas le composant, et le mode agnostique d'Architect tient chaque contrôle retiré.",
+        "En structure libre, l'Exporter ne contrôle pas le composant, et le mode structure libre d'Architect tient chaque contrôle retiré.",
         "Les refus du dépôt, les avertissements de l'export des tokens et les pertes du contrat restent dans l'Exporter, ces dernières dans `meta.diagnostics`."
       ],
       "risques": [
-        "En agnostique, rien n'oblige le designer à passer par Architect : un composant peut sortir sans aucun contrôle."
+        "En structure libre, rien n'oblige le designer à passer par Architect : un composant peut sortir sans aucun contrôle."
       ],
       "prioDuMainteneur": {
         "prio": 1,
@@ -1570,7 +1570,7 @@
       "titreCourt": "Sceau de validation",
       "sujet": "Plugin Architect",
       "recherche": "docs/notes/Recherches/Sceau de validation/RECHERCHE-SCEAU-DE-VALIDATION.md",
-      "resume": "Ce qu'il fait : quand le composant passe tous ses contrôles, UCM Architect écrit sur lui un sceau daté avec l'empreinte de ce qu'il a contrôlé. Toute modification faite ensuite dans Figma change l'empreinte et invalide le sceau. UCM Exporter relit le sceau, recalcule l'empreinte et, si le sceau manque ou ne correspond plus, bloque l'export avec « Fiabilisez le composant avec UCM Architect avant de l'exporter. ». En agnostique, l'Exporter n'exige pas de sceau et ne bloque rien. Où : `packages/plugin-architect/`, `packages/plugin-exporter/` et l'empreinte partagée dans `packages/kit/`. Pourquoi : l'Exporter peut alors laisser le jugement à Architect (P33) sans laisser passer un composant modifié après sa validation.",
+      "resume": "Ce qu'il fait : quand le composant passe tous ses contrôles, UCM Architect écrit sur lui un sceau daté avec l'empreinte de ce qu'il a contrôlé. Toute modification faite ensuite dans Figma change l'empreinte et invalide le sceau. UCM Exporter relit le sceau, recalcule l'empreinte et, si le sceau manque ou ne correspond plus, bloque l'export avec « Fiabilisez le composant avec UCM Architect avant de l'exporter. ». En structure libre, l'Exporter n'exige pas de sceau et ne bloque rien. Où : `packages/plugin-architect/`, `packages/plugin-exporter/` et l'empreinte partagée dans `packages/kit/`. Pourquoi : l'Exporter peut alors laisser le jugement à Architect (P33) sans laisser passer un composant modifié après sa validation.",
       "importance": "moyenne",
       "raisonImportance": "Sans sceau, rien ne prouve à l'export que le composant publié est celui qu'Architect a validé.",
       "prio": 4,
@@ -1601,7 +1601,7 @@
         "Architect pose le sceau seulement quand aucun constat à corriger ou à vérifier ne reste ouvert ; un point « à vérifier » que le designer ignore ne retient plus le sceau.",
         "Un composant validé par Architect puis exporté sans retouche passe.",
         "Une retouche faite dans Figma après la validation, même d'un seul calque, bloque l'export avec le message qui renvoie à Architect.",
-        "Dans un fichier agnostique, l'Exporter exporte sans sceau et ne bloque aucun export.",
+        "Dans un fichier en structure libre, l'Exporter exporte sans sceau et ne bloque aucun export.",
         "L'Exporter n'écrit rien dans le document : il lit seulement le sceau."
       ],
       "risques": [

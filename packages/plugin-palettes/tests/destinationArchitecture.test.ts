@@ -65,7 +65,7 @@ for (const [texte, nom] of [[architecture, 'primitives'], [architecture, 'Mes co
   }
 }
 
-test('une déclaration que Figma refuse de lire garde la destination agnostique', async () => {
+test('une déclaration que Figma refuse de lire garde la destination en structure libre', async () => {
   const { figma, destination } = fichier(architecture, 'theme', false);
   const lire = figma.root.getSharedPluginData.bind(figma.root);
   figma.root.getSharedPluginData = (espace, cle) => {

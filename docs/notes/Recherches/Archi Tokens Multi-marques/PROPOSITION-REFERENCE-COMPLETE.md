@@ -1,7 +1,7 @@
 # Architecture de référence complète
 
 Ce document prépare la piste P21 de [`pistes.json`](../Evolutions%20globales/pistes.json).
-Il propose le contenu attendu de chaque collection d'un fichier full UCM, avec
+Il propose le contenu attendu de chaque collection d'un fichier en structure UCM, avec
 des valeurs de départ tirées de l'export Figma réel du mainteneur, et les lots
 qui l'inscrivent dans le kit.
 
@@ -15,7 +15,7 @@ de valeurs, comme Light et Dark dans `theme` ou une colonne par marque dans
 `brands`. Un cran est le numéro d'une nuance dans une palette, de 50 à 950. Une
 échelle est la suite des valeurs d'une même famille, par exemple les rayons de
 `xs` à `4xl`. La grammaire est la règle d'écriture des noms que le kit applique
-déjà. La référence est la liste des variables qu'un fichier full UCM contient,
+déjà. La référence est la liste des variables qu'un fichier en structure UCM contient,
 avec leurs noms et leurs valeurs de départ.
 
 Le kit sait aujourd'hui écrire et lire les noms des 7 collections, et il connaît

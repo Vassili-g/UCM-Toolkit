@@ -66,7 +66,7 @@ saisie à la main n'est mesurée par personne.
 Une règle dit ce qui doit être vrai : « en mode Dark, la cible contient le
 segment `dark` ». C'est la méthode de Terrazzo et de design-token-kit. Elle est
 précise mais suppose une architecture connue. Elle convient au périmètre
-« full UCM », où la structure est décrite par le référentiel.
+« structure UCM », où la structure est décrite par le référentiel.
 
 ### Des régularités apprises du fichier
 
@@ -95,18 +95,18 @@ Un état de l'art des détecteurs à règles apprises
 équipe a souvent trop peu de données pour apprendre. Un fichier de tokens est
 dans ce cas pour les groupes de deux ou trois sœurs.
 
-Cette méthode est agnostique : elle ne suppose aucun nom de collection.
+Cette méthode vaut en structure libre : elle ne suppose aucun nom de collection.
 
 ## Ce que chaque méthode trouverait
 
 | Cas | Méthode | Comment | Risque de faux positif |
 |---|---|---|---|
-| (a) | apprise, puis écrite en full UCM | grouper les variables du thème par motif (`theme/*/*/ring`) ; en Dark, la majorité vise un chemin qui contient `dark` ; signaler les 4 sur 28 qui visent `light`. Règle écrite : le segment du mode apparaît dans la cible | faible : le segment de mode est explicite |
+| (a) | apprise, puis écrite en structure UCM | grouper les variables du thème par motif (`theme/*/*/ring`) ; en Dark, la majorité vise un chemin qui contient `dark` ; signaler les 4 sur 28 qui visent `light`. Règle écrite : le segment du mode apparaît dans la cible | faible : le segment de mode est explicite |
 | (b) | apprise | une valeur vide quand la majorité des sœurs est renseignée | moyen : un token réservé peut rester vide |
-| (c) | écrite, agnostique | dans un groupe dont les noms sont des nombres, valeurs strictement croissantes | faible |
+| (c) | écrite, structure libre | dans un groupe dont les noms sont des nombres, valeurs strictement croissantes | faible |
 | (d) | écrite | rampe : clarté OKLCH monotone d'un cran à l'autre ([Oklab](https://bottosson.github.io/posts/oklab/)) ; un cran égal à un cran d'une autre rampe | moyen : les extrémités d'une rampe s'écartent parfois |
 | (e) | écrite | un cran d'une rampe égal à `#FFFFFF` ou `#000000` | faible |
-| (f) | apprise, puis écrite en full UCM | les sœurs d'un composant passent par une couche, celui-ci non ; règle écrite : un composant ne vise pas une primitive à segment de mode | moyen : un composant volontairement fixe |
+| (f) | apprise, puis écrite en structure UCM | les sœurs d'un composant passent par une couche, celui-ci non ; règle écrite : un composant ne vise pas une primitive à segment de mode | moyen : un composant volontairement fixe |
 | (g) | diff | ensemble des chemins entre deux exports | nul sur le constat, la disparition peut être voulue |
 
 ## Présenter un constat à un designer
@@ -131,7 +131,7 @@ informatif : il ne bloquerait jamais une fusion.
 
 | Option | Pour | Contre |
 |---|---|---|
-| Fonction pure du kit, lancée par `ucm check` sur `tokens.json` | un seul calcul ; tourne en CI ; agnostique | le designer le voit après l'export |
+| Fonction pure du kit, lancée par `ucm check` sur `tokens.json` | un seul calcul ; tourne en CI ; structure libre | le designer le voit après l'export |
 | Onglet « Contrôles » d'UCM Nomenclature | le plugin lit déjà tout l'inventaire et les alias ; la correction s'applique dans Figma ; il range déjà des exceptions dans le fichier | le plugin s'élargit au-delà des noms |
 | Nouveau plugin | périmètre net | un plugin de plus à ouvrir |
 
@@ -155,8 +155,8 @@ dans Figma.
 
 ## Les décisions attendues
 
-1. **Périmètre** : contrôles agnostiques seulement, ou aussi des règles du
-   périmètre « full UCM » ?
+1. **Périmètre** : contrôles de structure libre seulement, ou aussi des règles du
+   périmètre « structure UCM » ?
 2. **Lieu** : `ucm check`, un onglet d'UCM Nomenclature, les deux, ou un
    nouveau plugin ?
 3. **Correction** : le plugin propose-t-il de corriger en un geste, ou

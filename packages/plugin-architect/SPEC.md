@@ -715,8 +715,8 @@ chemin de calque. Le contrat d'Icon garde sa couleur d'aperçu comme repli réel
 `iconesCitees`, les noms de layer que les règles `@icons` de la page citent, et ces layers ne reçoivent aucune proposition ; les calques d'une pièce posée sont aussi protégés par les règles de cette pièce (`iconesDesPieces` du moteur, une pièce sans entrée valant `'inconnus'`). Quand
 les règles ne sont pas lues (moteur partiel, lecture refusée), l'analyse passe `'inconnus'` : aucun layer qu'une règle peut viser ne
 reçoit de proposition, et le constat le dit (`reglesIconesNonLues`). L'analyse retient ces noms pour la Préparation. Le
-catalogue ne se passe qu'en architecture UCM, où le segment d'élément commun aux tokens liés au layer est proposé comme nom ; en
-agnostique, C89 n'a que des questions. Chaque constat vaut dans les deux architectures. Une correction exacte (`corrections` du
+catalogue ne se passe qu'en architecture UCM, où le segment d'élément commun aux tokens liés au layer est proposé comme nom ; en structure
+libre, C89 n'a que des questions. Chaque constat vaut dans les deux architectures. Une correction exacte (`corrections` du
 constat, sorte `nom-de-calque`) est retenue dans l'analyse sous son identifiant. Une cible sans nom unique est une question à champ
 libre (`question.saisie`), répondue par cible sous la clé `cleDeCible` : le sandbox valide le nom saisi par `validerUnNomDeCalque`
 avec le type de chaque calque de la cible, rend le refus (`vide`, `barre-oblique`, `nom-par-defaut`) sans rien retenir, ou retient la correction

@@ -16,7 +16,7 @@ Aucun point du moteur ne bloque la publication aujourd'hui (`packages/plugin-exp
 
 ## Constats à garder dans l'Exporter
 
-Architect ne voit ni le dépôt, ni la configuration, ni le `tokens.json` produit. Ces constats restent dans l'Exporter, en agnostique comme en full UCM.
+Architect ne voit ni le dépôt, ni la configuration, ni le `tokens.json` produit. Ces constats restent dans l'Exporter, en structure libre comme en structure UCM.
 
 | Constat | Où | Effet |
 |---|---|---|
@@ -55,5 +55,5 @@ Ces constats peuvent quitter l'interface de l'Exporter. Une liaison absente rest
 ## Décisions du mainteneur
 
 1. Les pertes du contrat quittent l'interface de l'Exporter et restent dans `meta.diagnostics` et dans le corps de la demande de fusion, pour le développeur.
-2. Le sceau de P34 ne se pose pas tant qu'un point « à vérifier » reste ouvert. Le designer écarte un point « à vérifier » avec Ignorer, et le sceau se pose ensuite. Ignorer existe déjà dans un fichier full UCM (`packages/plugin-architect/src/ecriture/ignores.ts`). Un point ignoré reste dans `meta.diagnostics`, puisque le contrat garde ses pertes.
+2. Le sceau de P34 ne se pose pas tant qu'un point « à vérifier » reste ouvert. Le designer écarte un point « à vérifier » avec Ignorer, et le sceau se pose ensuite. Ignorer existe déjà dans un fichier en structure UCM (`packages/plugin-architect/src/ecriture/ignores.ts`). Un point ignoré reste dans `meta.diagnostics`, puisque le contrat garde ses pertes.
 3. L'Exporter ne garde dans son interface que les huit constats du tableau.

@@ -3,7 +3,7 @@
  * d'UCM Architect, `controlerLIntegriteUcm` et `controlerLeCatalogue`, passés sur
  * `tokens.json` par la projection `catalogueDepuisTokens`.
  *
- * Il suit l'architecture UCM sans option : seul l'Exporter est agnostique. Il ne
+ * Il suit l'architecture UCM sans option : seul l'Exporter accepte une structure libre. Il ne
  * rend jamais que de l'information, et aucun de ses constats n'entre dans
  * `bilanEstBloquant` : une demande de tokens seuls reste verte. Un fichier dont
  * aucune collection n'est reconnue ne suit pas l'architecture UCM, et ne reçoit
