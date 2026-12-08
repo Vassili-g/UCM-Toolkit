@@ -185,7 +185,7 @@ La case 10.2 mesure le moteur 15.0 sur les captures de 1.5 (commit `8f6b3d31`, s
 | Groupe | 13 736 | 90 446 (×6,6) | 40 → 254 |
 | `.Pastille` | 65 025 | 66 233 (+1,9 %) | 91 → 114 |
 
-Le moteur publie 808 octets de plus que la simulation pour Button et 7 188 de plus pour Groupe, surtout dans `meta` : 4 pertes au lieu de 3 pour Button, 28 au lieu de 22 pour Groupe. Les seuils de taille et de temps restent à fixer par le mainteneur (case 10.3).
+Le moteur publie 808 octets de plus que la simulation pour Button et 7 188 de plus pour Groupe, surtout dans `meta` : 4 pertes au lieu de 3 pour Button, 28 au lieu de 22 pour Groupe. Ces mesures ne fixent aucun seuil. La case 10.3 du plan cherche la compacité du contrat sans perte et la détection d’une redondance nouvelle.
 
 ## Limites de la mesure
 
