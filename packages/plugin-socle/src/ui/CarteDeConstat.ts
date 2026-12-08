@@ -1,0 +1,269 @@
+/**
+ * La carte de constat : la façon unique de montrer un constat, une correction ou une question. Le kit donne les données
+ * (`CarteDeConstat`, `referentiel/carte.ts`) ; ce fichier les dessine, et aucun plugin ne pose lui-même une tête, une ligne Où, un
+ * encart ou une rangée d'actions. Les classes `carte-constat-*` viennent de `langage.css`.
+ *
+ * Six places, dans cet ordre : la tête, la ligne Où (le contexte), le quoi et la conséquence, l'encart, le geste, les actions. Une place
+ * sans donnée n'est pas posée et ne laisse aucun écart. Les écarts sont ceux du socle (`langage.css`).
+ *
+ * La carte n'a pas d'état à elle : une case, un choix ou une action rappellent le plugin par `GestesDeCarte`, qui range l'état et
+ * redessine. Seul l'état d'affichage suit sur place : la case d'en-tête d'un encart, partielle quand les lignes diffèrent, et la
+ * réponse mise en avant. Aucun mot n'est écrit ici : ceux de la carte sont des données, ceux du rendu arrivent par `TextesDeCarte`.
+ */
+import type { CarteDeConstat, EtatDeCarte, GabaritDeCarte, TypeDAlerte } from '@ucm-kit/core/referentiel';
+import { creerGravite, marquerDuTon, poserTon } from './Alerte';
+import { createButton } from './Button';
+import { creerEncartDeCarte, tientEnColonnes, type MesureDeEncart } from './EncartDeCarte';
+import { creerListeDeMention, creerMention, creerSigneDeMention } from './Mention';
+import { rendreLesMorceaux } from './Morceaux';
+import { glypheDe } from './Signe';
+
+/** Ce que le designer fait sur une carte. Chaque rappel est facultatif : une carte sans case n'appelle ni `ligneCochee` ni `toutesCochees`. */
+export interface GestesDeCarte {
+  /** La case d'une ligne de l'encart de valeurs a changé. */
+  readonly ligneCochee?: (idDeLigne: string, cochee: boolean) => void;
+  /** La case d'en-tête a changé : toutes les lignes ont pris cet état. */
+  readonly toutesCochees?: (cochee: boolean) => void;
+  /** Une réponse de l'encart de choix est choisie. */
+  readonly reponseChoisie?: (idDeReponse: string) => void;
+  /** Une action est pressée, visible ou rangée sous « ⋯ ». */
+  readonly action?: (idDAction: string) => void;
+}
+
+/** Les mots du rendu que les données de la carte ne portent pas. Palettes est bilingue : le plugin les donne dans sa langue. */
+export interface TextesDeCarte {
+  /** Le mot de la tête d'un gabarit (« Correction », « Correction par modèle », « Question »). */
+  readonly gabarits: Readonly<Record<GabaritDeCarte, string>>;
+  /** Le mot d'un état. Appliquée, annulée et plus tard remplacent le mot de la tête ; périmée et ignorée l'écrivent à droite quand `meta` est absent. */
+  readonly etats: Readonly<Record<EtatDeCarte, string>>;
+  /** Le nom du bouton « ⋯ », aussi son titre au survol. */
+  readonly plusDActions: string;
+  /** Le nom de la case d'en-tête d'un encart de valeurs. */
+  readonly toutCocher: string;
+  /** Le titre de l'état d'une ligne de mesure dont le contraste atteint le seuil, et de celle qui reste dessous. */
+  readonly seuilTenu: string;
+  readonly sousLeSeuil: string;
+  /** Le mot posé sur le bouton d'aperçu d'une réponse à exemple. */
+  readonly exempleDeBouton: string;
+}
+
+const SIGNE_DE_LETAT: Readonly<Record<'appliquee' | 'annulee' | 'plus-tard', string>> = {
+  appliquee: 'applique',
+  annulee: 'defait',
+  'plus-tard': 'plus-tard',
+};
+
+/** Le mot neutre de la tête : le signe, puis le mot, à l'encre du texte. */
+function creerMotNeutre(signe: string, mot: string): HTMLElement {
+  const element = document.createElement('span');
+  element.className = 'gravite';
+  element.classList.add('carte-constat-mot-neutre');
+  const dessin = creerSigneDeMention(signe);
+  dessin.setAttribute('aria-hidden', 'true');
+  element.append(dessin, mot);
+  return element;
+}
+
+function creerMeta(carte: CarteDeConstat, textes: TextesDeCarte): HTMLElement | null {
+  const etat = carte.etat;
+  const motDEtat = etat === 'perimee' || etat === 'ignoree' ? textes.etats[etat] : undefined;
+  const mot = carte.meta ?? motDEtat;
+  if (mot === undefined) return null;
+  const meta = document.createElement('span');
+  meta.className = 'carte-constat-meta';
+  if (etat === 'perimee') {
+    const dessin = creerSigneDeMention('perime');
+    dessin.setAttribute('aria-hidden', 'true');
+    meta.append(dessin);
+  }
+  meta.append(mot);
+  return meta;
+}
+
+/** Le type d'alerte de la tête quand la carte n'a pas de gabarit ni d'état qui le remplace. */
+function graviteDe(carte: CarteDeConstat): TypeDAlerte | null {
+  return carte.tete.gravite ?? null;
+}
+
+function creerTete(carte: CarteDeConstat, textes: TextesDeCarte): HTMLElement {
+  const tete = document.createElement('div');
+  tete.className = 'carte-constat-tete';
+  const etat = carte.etat;
+  if (etat === 'appliquee' || etat === 'annulee' || etat === 'plus-tard') {
+    const mot = creerMotNeutre(SIGNE_DE_LETAT[etat], textes.etats[etat]);
+    if (etat === 'appliquee') poserTon(mot, 'tenu');
+    tete.append(mot);
+  } else {
+    const gravite = graviteDe(carte);
+    tete.append(gravite !== null ? creerGravite(gravite) : creerMotNeutre(carte.tete.gabarit as GabaritDeCarte, textes.gabarits[carte.tete.gabarit as GabaritDeCarte]));
+  }
+  const meta = creerMeta(carte, textes);
+  if (meta !== null) tete.append(meta);
+  return tete;
+}
+
+/** Le liseré de la carte : celui de sa gravité, `tenu` pour une carte appliquée, gris pour un gabarit ou un état neutre. */
+function poserLeLisere(racine: HTMLElement, carte: CarteDeConstat): void {
+  const etat = carte.etat;
+  if (etat === 'appliquee') marquerDuTon(racine, 'tenu');
+  else if (etat === 'annulee' || etat === 'plus-tard') racine.classList.add('a-ton', 'ton-neutre');
+  else if (carte.tete.gravite !== undefined) marquerDuTon(racine, carte.tete.gravite);
+  else racine.classList.add('a-ton', 'ton-neutre');
+}
+
+/** La tête, puis la ligne Où et la liste que déplie une de ses mentions. */
+function creerContexte(carte: CarteDeConstat, textes: TextesDeCarte): HTMLElement {
+  const contexte = document.createElement('div');
+  contexte.className = 'carte-constat-contexte';
+  contexte.append(creerTete(carte, textes));
+  if (carte.ou.length === 0) return contexte;
+  const ligne = document.createElement('div');
+  ligne.className = 'carte-constat-ou';
+  const listes: HTMLElement[] = [];
+  carte.ou.forEach((mention, rang) => {
+    if (rang > 0) {
+      const chevron = document.createElement('span');
+      chevron.className = 'carte-constat-chevron';
+      chevron.textContent = glypheDe('separateur');
+      ligne.append(chevron);
+    }
+    const noeud = creerMention(mention);
+    ligne.append(noeud);
+    const liste = creerListeDeMention(mention, noeud);
+    if (liste !== null) listes.push(liste);
+  });
+  contexte.append(ligne, ...listes);
+  return contexte;
+}
+
+function creerQuoi(carte: CarteDeConstat): HTMLElement | null {
+  const aQuoi = carte.quoi !== undefined && carte.quoi.length > 0;
+  const aConsequence = carte.consequence !== undefined && carte.consequence.length > 0;
+  if (!aQuoi && !aConsequence) return null;
+  const quoi = document.createElement('div');
+  quoi.className = 'carte-constat-quoi';
+  if (aQuoi) {
+    const phrase = document.createElement('p');
+    phrase.className = 'carte-constat-phrase';
+    phrase.append(...rendreLesMorceaux(carte.quoi!));
+    quoi.append(phrase);
+  }
+  if (aConsequence) {
+    const consequence = document.createElement('p');
+    consequence.className = 'carte-constat-consequence';
+    consequence.append(...rendreLesMorceaux(carte.consequence!));
+    quoi.append(consequence);
+  }
+  return quoi;
+}
+
+function creerGeste(carte: CarteDeConstat): HTMLElement | null {
+  if (carte.geste === undefined || carte.geste.length === 0) return null;
+  const fleche = document.createElement('span');
+  fleche.className = 'carte-constat-geste-fleche';
+  fleche.textContent = glypheDe('avant-apres');
+  const phrase = document.createElement('span');
+  phrase.append(...rendreLesMorceaux(carte.geste));
+  const geste = document.createElement('div');
+  geste.className = 'carte-constat-geste';
+  geste.append(fleche, phrase);
+  return geste;
+}
+
+/** « ⋯ » et le menu des actions rares : un bouton qui ouvre, Échap ou un focus qui part le referme. */
+function creerMenuDesActions(rares: readonly { id: string; libelle: string }[], gestes: GestesDeCarte, textes: TextesDeCarte): HTMLElement {
+  const hote = document.createElement('span');
+  hote.className = 'carte-constat-plus-hote';
+  const plus = document.createElement('button');
+  plus.type = 'button';
+  plus.className = 'btn-texte carte-constat-plus';
+  plus.textContent = glypheDe('menu');
+  plus.setAttribute('aria-label', textes.plusDActions);
+  plus.setAttribute('title', textes.plusDActions);
+  plus.setAttribute('aria-haspopup', 'menu');
+  plus.setAttribute('aria-expanded', 'false');
+  const menu = document.createElement('div');
+  menu.className = 'carte-constat-menu';
+  menu.setAttribute('role', 'menu');
+  menu.hidden = true;
+
+  const basculer = (ouvert: boolean): void => {
+    menu.hidden = !ouvert;
+    plus.setAttribute('aria-expanded', String(ouvert));
+  };
+  for (const action of rares) {
+    const choix = document.createElement('button');
+    choix.type = 'button';
+    choix.setAttribute('role', 'menuitem');
+    choix.textContent = action.libelle;
+    choix.addEventListener('click', () => {
+      basculer(false);
+      gestes.action?.(action.id);
+    });
+    menu.append(choix);
+  }
+  plus.addEventListener('click', () => {
+    const ouvrir = menu.hidden;
+    basculer(ouvrir);
+    if (ouvrir) (menu.children[0] as HTMLElement | undefined)?.focus();
+  });
+  hote.addEventListener('keydown', (evenement) => {
+    if ((evenement as KeyboardEvent).key !== 'Escape' || menu.hidden) return;
+    basculer(false);
+    plus.focus();
+  });
+  hote.addEventListener('focusout', (evenement) => {
+    if (!hote.contains((evenement as FocusEvent).relatedTarget as Node | null)) basculer(false);
+  });
+  hote.append(plus, menu);
+  return hote;
+}
+
+/**
+ * La rangée d'actions, toujours la dernière place : le bouton bordé qui agit, les boutons texte, puis « ⋯ » qui range les actions
+ * rares. L'ordre des données fixe celui des boutons texte et du menu.
+ */
+function creerActions(carte: CarteDeConstat, gestes: GestesDeCarte, textes: TextesDeCarte): HTMLElement | null {
+  const actions = carte.actions ?? [];
+  const rares = actions.filter((a) => a.rare === true && a.principale !== true);
+  const visibles = [...actions.filter((a) => a.principale === true), ...actions.filter((a) => a.principale !== true && a.rare !== true)];
+  if (visibles.length === 0 && rares.length === 0) return null;
+  const rangee = document.createElement('div');
+  rangee.className = 'carte-constat-actions';
+  for (const action of visibles) {
+    if (action.principale === true) {
+      rangee.append(createButton({ label: action.libelle, variant: 'secondary', compact: true, onClick: () => gestes.action?.(action.id) }));
+      continue;
+    }
+    const bouton = document.createElement('button');
+    bouton.type = 'button';
+    bouton.className = 'btn-texte';
+    bouton.textContent = action.libelle;
+    bouton.addEventListener('click', () => gestes.action?.(action.id));
+    rangee.append(bouton);
+  }
+  if (rares.length > 0) rangee.append(creerMenuDesActions(rares, gestes, textes));
+  return rangee;
+}
+
+/**
+ * La carte d'un constat, d'une correction ou d'une question. `mesure` choisit la disposition de l'encart de valeurs ; la mesure du
+ * navigateur est la valeur par défaut, un test sans mise en page en donne une autre.
+ */
+export function creerCarteDeConstat(carte: CarteDeConstat, gestes: GestesDeCarte, textes: TextesDeCarte, mesure: MesureDeEncart = tientEnColonnes): HTMLElement {
+  const racine = document.createElement('div');
+  racine.className = 'carte-constat';
+  poserLeLisere(racine, carte);
+  if (carte.etat === 'plus-tard' || carte.etat === 'ignoree') racine.classList.add('carte-constat-muette');
+  if (carte.etat === 'perimee') racine.classList.add('carte-constat-perimee');
+
+  racine.append(creerContexte(carte, textes));
+  const quoi = creerQuoi(carte);
+  if (quoi !== null) racine.append(quoi);
+  if (carte.encart !== undefined) racine.append(creerEncartDeCarte(carte.encart, gestes, textes, mesure));
+  const geste = creerGeste(carte);
+  if (geste !== null) racine.append(geste);
+  const actions = creerActions(carte, gestes, textes);
+  if (actions !== null) racine.append(actions);
+  return racine;
+}

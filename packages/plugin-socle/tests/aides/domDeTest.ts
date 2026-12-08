@@ -176,6 +176,9 @@ export class ElementDeTest extends NoeudDeTest {
   get id(): string {
     return this.getAttribute('id') ?? '';
   }
+  set id(valeur: string) {
+    this.setAttribute('id', valeur);
+  }
   setAttribute(nom: string, valeur: string): void {
     if (nom === 'class') this.className = valeur;
     else this.attributs.set(nom, String(valeur));

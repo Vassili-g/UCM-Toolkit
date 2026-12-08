@@ -3,7 +3,7 @@
 Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 
 ## ./
-- galerie/ : banc de galerie, sa capture et décalque du thème Figma ; `planche.cjs` et `planche/` : la planche des signaux du langage et la planche des signes, leurs sources et leurs coques
+- galerie/ : banc de galerie, sa capture et décalque du thème Figma ; `planche.cjs` et `planche/` : la planche des signaux du langage, la planche des signes et la galerie des cartes de constat (`dist/galerie-cartes`), leurs sources et leurs coques ; `planche/archetypes.ts` : les cartes A1 à A18, les têtes, les états et les épreuves à 340 px en `CarteDeConstat`, sans DOM ; `planche/cartes.ts` : leur rendu
 - lois/ : lois des styles, du gabarit, du manifest et de la galerie, que le test de chaque plugin appelle
 - tests/ : build, manifest, fenêtre, banc et loi des styles, pour un plugin quelconque
 - tests/aides/espionDeChamps.ts : journal des accès aux objets déclarés, avec format des arguments fourni par chaque plugin
@@ -112,9 +112,12 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 
 ## src/ui/
 - socle.css : échelle de texte, trame, rôles de couleur et replis sombres, avant la feuille de chaque plugin
-- langage.css : le langage visuel commun, après `socle.css` : rôles `--ton-*`, `--teinte-*` et de place, classes de chemin, jeton, alerte, changement, filtre, signe, bascule, carte cochable et ses rangées, bande et puces de section ; sa loi est dans `lois/styles.ts`
+- langage.css : le langage visuel commun, après `socle.css` : rôles `--ton-*`, `--teinte-*` et de place, classes de chemin, jeton, alerte, changement, filtre, signe, bascule, carte cochable et ses rangées, bande et puces de section, carte de constat (rôles `--surface-carte`, `--fond-encart`, `--bordure-encart`, `--ton-neutre`) ; sa loi est dans `lois/styles.ts`
 - Chemin.ts : chemin de token, chemin dans une phrase, segment qui part ou arrive, pastille de couleur
-- Mention.ts : `creerMention` dessine une mention du kit (rôle, segments, signes, survol), dont les objets de la carte de constat : champ, rôle, token, variable, collection, scope, valeur en dur, palette (couleurs posées en variables), fichier ; `creerListeDeMention` rend le panneau bordé que déplie le bouton d'une mention à plusieurs variantes ; classes `mention-*` de `langage.css`
+- CarteDeConstat.ts : `creerCarteDeConstat(carte, gestes, textes, mesure?)`, l'unique rendu d'une `CarteDeConstat` du kit : tête (gravité du kit, gabarit ou état), ligne Où et liste des variantes, quoi et conséquence, encart, geste, actions ; une place vide n'est pas posée ; `GestesDeCarte` (rappels des cases, du choix et des actions), `TextesDeCarte` (mots du rendu, donnés par le plugin dans sa langue) ; « ⋯ » ouvre le menu des actions rares ; classes `carte-constat-*` de `langage.css`
+- EncartDeCarte.ts : les cinq formes d'encart (valeurs, choix, mesure, liste, rampe), lues dans `data-forme` ; les valeurs se posent en colonnes ou en pile (`subgrid`) selon `ResizeObserver`, par `tientEnColonnes`, que `mesure` remplace dans un test
+- Morceaux.ts : `rendreLesMorceaux` et `texteDesMorceaux` pour les `Morceau` du kit ; `sansListe` retire la liste d'une mention hors de la ligne Où
+- Mention.ts : `creerSigneDeMention` pose un signe du kit dans `.mention-signe` ; `creerMention` dessine une mention du kit (rôle, segments, signes, survol), dont les objets de la carte de constat : champ, rôle, token, variable, collection, scope, valeur en dur, palette (couleurs posées en variables), fichier ; `creerListeDeMention` rend le panneau bordé que déplie le bouton d'une mention à plusieurs variantes ; classes `mention-*` de `langage.css`
 - Jeton.ts : jeton d'un renommage, flèche, mot de place
 - Terme.ts : terme de Figma cité dans une phrase, comme un scope (`terme-figma`)
 - Alerte.ts : les cinq types d'alerte, tirés de `TYPES_D_ALERTE` du kit : icône, gravité, alerte, liseré, pastille de compte, lien externe (signe `lien-externe`) ; `svgDeLAlerte` rend l'icône en texte sans DOM, et `texteDuType` lit le repli texte du kit

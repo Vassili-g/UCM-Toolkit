@@ -24,7 +24,8 @@ const libelleDesAutres = (nombre: number): string => (nombre === 1 ? 'Voir l’a
 
 let rangDeListe = 0;
 
-function signe(id: string): HTMLSpanElement {
+/** Le signe du kit à la taille du texte de la carte, dans son enveloppe `.mention-signe` : la carte de constat s'en sert aussi pour sa tête. */
+export function creerSigneDeMention(id: string): HTMLSpanElement {
   const element = document.createElement('span');
   element.className = 'mention-signe';
   element.append(creerSvgDuSigne(id, COTE_DU_SIGNE));
@@ -107,7 +108,7 @@ function segmentDeMention(segment: SegmentDeMention): HTMLSpanElement {
   const element = document.createElement('span');
   element.className = 'mention-seg';
   if (segment.genre === 'compte') element.classList.add('mention-compte');
-  if (segment.signe !== undefined) element.append(signe(segment.signe));
+  if (segment.signe !== undefined) element.append(creerSigneDeMention(segment.signe));
   if (segment.genre === 'nom') {
     if (segment.role === 'palette') element.append(point());
     const nom = document.createElement('span');
@@ -145,11 +146,11 @@ function pastilleDeLayer(segments: readonly SegmentDeMention[]): HTMLSpanElement
       element.textContent = segment.texte;
     } else if (segment.genre === 'porteur') {
       poserLEncreDuPorteur(element, segment.role);
-      if (segment.signe !== undefined) element.append(signe(segment.signe));
+      if (segment.signe !== undefined) element.append(creerSigneDeMention(segment.signe));
       element.append(document.createTextNode(segment.texte));
     } else {
       element.className = 'mention-fin';
-      if (segment.signe !== undefined) element.append(signe(segment.signe));
+      if (segment.signe !== undefined) element.append(creerSigneDeMention(segment.signe));
       const nom = document.createElement('span');
       nom.className = 'mention-nom';
       nom.textContent = segment.texte;

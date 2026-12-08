@@ -1,0 +1,542 @@
+/**
+ * `creerCarteDeConstat` pose les six places de la carte dans l'ordre, sans écart pour une place vide, avec les cases dans l'encart, la
+ * disposition mesurée de l'encart de valeurs et les actions rares sous « ⋯ ». Le DOM de test ne mesure rien : la mesure d'un encart
+ * s'injecte, et `ResizeObserver` est un double qui rejoue les largeurs.
+ */
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import {
+  erreursDeCarte,
+  mentionDeChamp,
+  mentionDeCollection,
+  mentionDeMode,
+  mentionDePalette,
+  mentionDeToken,
+  mentionDeValeurEnDur,
+  mentionDeVariable,
+  mentionDeVariantes,
+  morceauEmphase,
+  morceauMention,
+  morceauTexte,
+  type CarteDeConstat,
+  type EncartDeValeurs,
+  type JeuDeMention,
+  type Mention,
+} from '@ucm-kit/core/referentiel';
+import { creerCarteDeConstat, type GestesDeCarte, type TextesDeCarte } from '../src/ui/CarteDeConstat';
+import { feuilleDuLangage } from '../lois/styles';
+import { comme, poserLeDom, textes, type ElementDeTest } from './aides/domDeTest';
+
+poserLeDom();
+
+const TEXTES: TextesDeCarte = {
+  gabarits: { correction: 'Correction', modele: 'Correction par modèle', question: 'Question' },
+  etats: { appliquee: 'Appliquée', annulee: 'Annulée dans Figma', 'plus-tard': 'Plus tard', perimee: 'à relire', ignoree: 'Ignoré dans ce fichier' },
+  plusDActions: 'Plus d’actions',
+  toutCocher: 'Tout cocher',
+  seuilTenu: 'seuil tenu',
+  sousLeSeuil: 'sous le seuil',
+  exempleDeBouton: 'Bouton',
+};
+
+const TAILLES = ['Small', 'Medium', 'Large', 'Huge'];
+const JAUGE = {
+  jeu: { nom: 'Jauge' },
+  proprietes: [{ nom: 'Size', type: 'VARIANT', valeurs: TAILLES, defaut: 'Large' }],
+  variants: TAILLES.map((taille) => ({ valeurs: { Size: taille } })),
+} as unknown as JeuDeMention;
+const TROIS = mentionDeVariantes(JAUGE, JAUGE.variants.slice(0, 3));
+const UNE = mentionDeVariantes(JAUGE, [JAUGE.variants[1]!]);
+const mots = morceauTexte;
+const token = (chemin: string): Mention => mentionDeToken(chemin);
+
+const classeDe = (element: ElementDeTest): string => [...element.classes].find((c) => c.startsWith('carte-constat-')) ?? [...element.classes][0] ?? '';
+const classesDesEnfants = (element: ElementDeTest): string[] => element.children.map(classeDe);
+
+function creer(carte: CarteDeConstat, gestes: GestesDeCarte = {}, mesure?: (encart: HTMLElement) => boolean): ElementDeTest {
+  return comme(creerCarteDeConstat(carte, gestes, TEXTES, mesure));
+}
+
+const COMPLETE: CarteDeConstat = {
+  id: 'complete',
+  tete: { gravite: 'corriger' },
+  ou: [TROIS, mentionDeCollection('Components')],
+  quoi: [mots('Le '), morceauMention(mentionDeChamp('fill')), mots(' est lié à un autre token.')],
+  consequence: [mots('Le contrat décrit la mauvaise valeur.')],
+  encart: {
+    forme: 'valeurs',
+    titreAvant: 'Aujourd’hui',
+    titreApres: 'À créer',
+    lignes: [{ id: 'a', avant: [morceauMention(token('pastille/color/info/background'))], apres: [morceauMention(token('pastille/color/info/border'))] }],
+  },
+  geste: [mots('Créez ce token, puis liez-le.')],
+  actions: [{ id: 'selectionner', libelle: 'Sélectionner', principale: true }, { id: 'ignorer', libelle: 'Ignorer' }],
+};
+
+/** Une correction à cases, deux lignes. */
+const AVEC_CASES = (cochees: readonly boolean[], lignes = cochees.length): CarteDeConstat => ({
+  id: 'cases',
+  tete: { gabarit: 'correction' },
+  ou: [UNE],
+  encart: {
+    forme: 'valeurs',
+    titreAvant: 'Aujourd’hui',
+    titreApres: 'Après',
+    titreQui: 'Variante',
+    cases: true,
+    lignes: Array.from({ length: lignes }, (_, i) => ({
+      id: `l${i}`,
+      qui: [mots(`Taille ${i}`)],
+      avant: [morceauMention(mentionDeValeurEnDur(`${40 + i} px`))],
+      apres: [morceauMention(mentionDeVariable('Layout', `size/${i}`, { sansCollection: true }))],
+      cochee: cochees[i]!,
+    })),
+  },
+  actions: [{ id: 'appliquer', libelle: 'Appliquer', principale: true }],
+});
+
+// 1. Les places.
+
+test('les places se posent dans l’ordre : contexte, quoi, encart, geste, actions', () => {
+  const racine = creer(COMPLETE);
+  assert.ok(racine.classes.has('carte-constat'));
+  assert.deepEqual(classesDesEnfants(racine), [
+    'carte-constat-contexte', 'carte-constat-quoi', 'carte-constat-encart', 'carte-constat-geste', 'carte-constat-actions',
+  ]);
+  const [contexte, quoi, , geste] = racine.children;
+  assert.deepEqual(classesDesEnfants(contexte!), ['carte-constat-tete', 'carte-constat-ou', 'mention-liste']);
+  assert.deepEqual(classesDesEnfants(quoi!), ['carte-constat-phrase', 'carte-constat-consequence']);
+  assert.equal(quoi!.children[1]!.textContent, 'Le contrat décrit la mauvaise valeur.');
+  assert.equal(geste!.children[1]!.textContent, 'Créez ce token, puis liez-le.');
+});
+
+test('la ligne Où joint les mentions par un séparateur, du plus large au plus précis, et la liste des variantes se déplie sous elle', () => {
+  const racine = creer(COMPLETE);
+  const ou = racine.querySelector('.carte-constat-ou')!;
+  assert.deepEqual(ou.children.map(classeDe), ['mention', 'carte-constat-chevron', 'mention']);
+  assert.equal(ou.children[1]!.textContent, '›');
+  const bouton = ou.children[0]!;
+  const liste = racine.querySelector('.mention-liste')!;
+  assert.equal(bouton.tagName, 'BUTTON');
+  assert.equal(liste.hidden, true);
+  bouton.clic();
+  assert.equal(liste.hidden, false);
+  assert.equal(bouton.getAttribute('aria-expanded'), 'true');
+});
+
+test('une place vide disparaît : aucun élément ni écart ne la remplace', () => {
+  const seule = creer({ id: 'seule', tete: { gravite: 'info' }, ou: [] });
+  assert.deepEqual(classesDesEnfants(seule), ['carte-constat-contexte']);
+  assert.deepEqual(classesDesEnfants(seule.children[0]!), ['carte-constat-tete']);
+
+  const sansQuoi = creer({ ...COMPLETE, quoi: undefined, consequence: undefined, geste: undefined, actions: [] });
+  assert.deepEqual(classesDesEnfants(sansQuoi), ['carte-constat-contexte', 'carte-constat-encart']);
+
+  const sansPhrase = creer({ ...COMPLETE, quoi: undefined });
+  assert.deepEqual(classesDesEnfants(sansPhrase.children[1]!), ['carte-constat-consequence']);
+  const sansListe = creer({ ...COMPLETE, ou: [UNE] });
+  assert.deepEqual(classesDesEnfants(sansListe.children[0]!), ['carte-constat-tete', 'carte-constat-ou']);
+});
+
+test('les écarts sont ceux du socle : 4 px dans le contexte, 8 px avant la phrase, 12 px entre les blocs et au bord, 8 px dans l’encart', () => {
+  const feuille = feuilleDuLangage();
+  const regle = (selecteur: string): string => {
+    const debut = feuille.indexOf(`${selecteur} {`);
+    assert.ok(debut >= 0, `règle absente : ${selecteur}`);
+    return feuille.slice(debut, feuille.indexOf('}', debut));
+  };
+  assert.match(regle('.carte-constat'), /padding: var\(--espace-bloc\)/);
+  assert.match(regle('.carte-constat > * + *'), /margin-top: var\(--espace-bloc\)/);
+  assert.match(regle('.carte-constat > .carte-constat-quoi'), /margin-top: var\(--espace-controle\)/);
+  assert.match(regle('.carte-constat-contexte'), /gap: var\(--espace-serre\)/);
+  assert.match(regle('.carte-constat-encart'), /padding: var\(--espace-controle\)/);
+  assert.match(regle('.carte-constat-encart'), /gap: var\(--espace-controle\)/);
+});
+
+// 2. La tête.
+
+test('la tête d’une gravité porte l’icône et le mot du kit, le liseré de son type ; un gabarit, le mot du plugin et un liseré gris', () => {
+  const gravite = creer({ id: 'g', tete: { gravite: 'bloquant' }, ou: [UNE], meta: '3 variantes' });
+  assert.ok(gravite.classes.has('a-ton') && gravite.classes.has('ton-bloquant'));
+  const tete = gravite.querySelector('.carte-constat-tete')!;
+  assert.deepEqual(tete.children.map(classeDe), ['gravite', 'carte-constat-meta']);
+  assert.equal(tete.children[0]!.textContent, 'Bloquant');
+  assert.ok(tete.children[0]!.classes.has('ton-bloquant'));
+  assert.equal(tete.children[1]!.textContent, '3 variantes');
+
+  for (const [gabarit, mot] of [['correction', 'Correction'], ['modele', 'Correction par modèle'], ['question', 'Question']] as const) {
+    const carte = creer({ id: gabarit, tete: { gabarit }, ou: [UNE] });
+    assert.ok(carte.classes.has('a-ton') && carte.classes.has('ton-neutre'), gabarit);
+    // Le signe de la question est un `?` tracé en texte : le mot est le dernier nœud de la tête.
+    assert.equal(carte.querySelector('.carte-constat-tete')!.children[0]!.childNodes.at(-1)!.textContent, mot);
+  }
+  const tenu = creer({ id: 't', tete: { gravite: 'tenu' }, ou: [UNE] });
+  assert.ok(tenu.classes.has('ton-tenu'));
+});
+
+test('un état remplace le mot de la tête ou s’écrit à sa droite, et change le liseré ou la matière de la carte', () => {
+  const base = { id: 'e', tete: { gabarit: 'correction' } as const, ou: [UNE] };
+  const appliquee = creer({ ...base, etat: 'appliquee' });
+  assert.ok(appliquee.classes.has('ton-tenu'));
+  assert.equal(appliquee.querySelector('.carte-constat-tete')!.textContent, 'Appliquée');
+  const annulee = creer({ ...base, etat: 'annulee' });
+  assert.ok(annulee.classes.has('ton-neutre'));
+  assert.equal(annulee.querySelector('.carte-constat-tete')!.textContent, 'Annulée dans Figma');
+  const plusTard = creer({ ...base, tete: { gabarit: 'question' }, etat: 'plus-tard' });
+  assert.ok(plusTard.classes.has('carte-constat-muette'));
+  assert.equal(plusTard.querySelector('.carte-constat-tete')!.textContent, 'Plus tard');
+  const perimee = creer({ id: 'p', tete: { gravite: 'corriger' }, ou: [UNE], etat: 'perimee' });
+  assert.ok(perimee.classes.has('carte-constat-perimee') && perimee.classes.has('ton-corriger'));
+  assert.equal(perimee.querySelector('.carte-constat-tete')!.children[0]!.textContent, 'À corriger');
+  assert.equal(perimee.querySelector('.carte-constat-meta')!.textContent, 'à relire');
+  const ignoree = creer({ id: 'i', tete: { gravite: 'corriger' }, ou: [UNE], etat: 'ignoree', meta: 'Ignoré dans ce fichier' });
+  assert.ok(ignoree.classes.has('carte-constat-muette'));
+  assert.equal(ignoree.querySelector('.carte-constat-meta')!.textContent, 'Ignoré dans ce fichier');
+});
+
+// 3. Les morceaux.
+
+test('un morceau est un texte, une mention ou un mot en gras ; une mention à liste se rend sans dépliage hors de la ligne Où', () => {
+  const racine = creer({
+    id: 'm',
+    tete: { gravite: 'corriger' },
+    ou: [UNE],
+    quoi: [mots('UCM écrit '), morceauEmphase('medium'), mots(', pas '), morceauMention(TROIS), mots('.')],
+  });
+  const phrase = racine.querySelector('.carte-constat-phrase')!;
+  assert.equal(phrase.textContent, 'UCM écrit medium, pas Jauge3 variantes.');
+  assert.equal(phrase.children[0]!.tagName, 'B');
+  assert.equal(phrase.children[0]!.textContent, 'medium');
+  assert.equal(phrase.querySelectorAll('button').length, 0);
+  assert.equal(racine.querySelectorAll('.mention-liste').length, 0);
+});
+
+// 4. L'encart de valeurs.
+
+test('une correction a une case par ligne dans l’encart, jamais dans la tête, et une case d’en-tête quand il y a plusieurs lignes', () => {
+  const racine = creer(AVEC_CASES([true, true]));
+  assert.equal(racine.querySelector('.carte-constat-tete')!.querySelectorAll('input').length, 0);
+  const encart = racine.querySelector('.carte-constat-encart')!;
+  const cases = encart.querySelectorAll('.carte-constat-case input');
+  assert.equal(cases.length, 3);
+  assert.deepEqual(cases.map((c) => c.getAttribute('aria-label')), ['Tout cocher', 'Taille 0', 'Taille 1']);
+  assert.ok(cases.every((c) => c.classes.has('case') && c.type === 'checkbox'));
+  // Chaque case est la première cellule de sa ligne : elle est sur la ligne qui change.
+  const lignes = encart.querySelectorAll('.carte-constat-ligne');
+  assert.deepEqual(lignes.map((ligne) => classeDe(ligne.children[0]!)), ['carte-constat-case', 'carte-constat-case', 'carte-constat-case']);
+  assert.equal(creer(AVEC_CASES([true])).querySelectorAll('.carte-constat-case input').length, 1);
+  const deux = AVEC_CASES([true, true]);
+  const sansCases = creer({ ...deux, encart: { ...(deux.encart as EncartDeValeurs), cases: false } });
+  assert.equal(sansCases.querySelectorAll('input').length, 0);
+});
+
+test('la case d’en-tête est partielle quand les lignes diffèrent, cochée quand toutes le sont, vide quand aucune ne l’est', () => {
+  const entete = (cochees: boolean[]) => creer(AVEC_CASES(cochees)).querySelector('.carte-constat-titres input')!;
+  const partielle = entete([true, false]);
+  assert.equal(partielle.indeterminate, true);
+  assert.equal(partielle.checked, false);
+  const toutes = entete([true, true]);
+  assert.deepEqual([toutes.indeterminate, toutes.checked], [false, true]);
+  const aucune = entete([false, false]);
+  assert.deepEqual([aucune.indeterminate, aucune.checked], [false, false]);
+});
+
+test('cocher une ligne rappelle son identifiant et fait suivre la case d’en-tête ; cocher l’en-tête pose toutes les lignes', () => {
+  const lignes: [string, boolean][] = [];
+  const toutes: boolean[] = [];
+  const racine = creer(AVEC_CASES([true, false]), { ligneCochee: (id, cochee) => lignes.push([id, cochee]), toutesCochees: (cochee) => toutes.push(cochee) });
+  const [entete, premiere, seconde] = racine.querySelectorAll('.carte-constat-case input');
+  assert.equal(entete!.indeterminate, true);
+  seconde!.clic();
+  assert.deepEqual(lignes, [['l1', true]]);
+  assert.deepEqual([entete!.indeterminate, entete!.checked], [false, true]);
+  premiere!.clic();
+  assert.deepEqual(lignes.at(-1), ['l0', false]);
+  assert.equal(entete!.indeterminate, true);
+  entete!.clic();
+  assert.deepEqual(toutes, [true]);
+  assert.deepEqual([premiere!.checked, seconde!.checked, entete!.indeterminate], [true, true, false]);
+  entete!.clic();
+  assert.deepEqual(toutes, [true, false]);
+  assert.deepEqual([premiere!.checked, seconde!.checked], [false, false]);
+});
+
+test('les colonnes de l’encart suivent ce que les lignes portent : case, « qui », avant, flèche, après', () => {
+  const encart = (carte: CarteDeConstat) => creer(carte).querySelector('.carte-constat-encart')!;
+  const style = (e: ElementDeTest, nom: string): unknown => e.style[nom];
+  const complet = encart(AVEC_CASES([true, true]));
+  assert.ok(complet.classes.has('carte-constat-avec-qui'));
+  assert.equal(style(complet, '--cols'), '16px max-content max-content 14px minmax(0,1fr)');
+  assert.equal(style(complet, '--cols-etroit'), '16px fit-content(45%) minmax(0,1fr)');
+  const nu = encart(COMPLETE);
+  assert.ok(!nu.classes.has('carte-constat-avec-qui'));
+  assert.equal(style(nu, '--cols'), 'max-content 14px minmax(0,1fr)');
+  assert.equal(style(nu, '--cols-etroit'), '14px minmax(0,1fr)');
+});
+
+test('les lignes ont toutes les mêmes cellules dans le même ordre : les colonnes s’alignent d’une ligne à l’autre', () => {
+  const encart = creer(AVEC_CASES([true, false, true])).querySelector('.carte-constat-encart')!;
+  const lignes = encart.querySelectorAll('.carte-constat-ligne');
+  assert.equal(lignes.length, 4);
+  const cellules = (ligne: ElementDeTest): string[] => ligne.children.flatMap((c) => (classeDe(c) === 'carte-constat-paire' ? c.children.map(classeDe) : [classeDe(c)]));
+  const attendu = cellules(lignes[0]!);
+  assert.deepEqual(attendu, ['carte-constat-case', 'carte-constat-qui', 'carte-constat-avant', 'carte-constat-fleche', 'carte-constat-apres']);
+  for (const ligne of lignes) assert.deepEqual(cellules(ligne), attendu);
+  const titres = encart.querySelector('.carte-constat-titres')!;
+  assert.deepEqual([titres.querySelector('.carte-constat-qui')!.textContent, titres.querySelector('.carte-constat-avant')!.textContent, titres.querySelector('.carte-constat-apres')!.textContent], ['Variante', 'Aujourd’hui', 'Après']);
+  const feuille = feuilleDuLangage();
+  assert.match(feuille, /\.carte-constat-valeurs:not\(\.carte-constat-empile\) \.carte-constat-ligne \{ display: contents; \}/);
+  assert.match(feuille, /\.carte-constat-empile \.carte-constat-ligne \{[^}]*grid-template-columns: subgrid/);
+});
+
+// 5. La disposition mesurée.
+
+class FauxObservateur {
+  static dernier: FauxObservateur | undefined;
+  cibles: unknown[] = [];
+  constructor(readonly rappel: (entrees: { contentRect: { width: number } }[]) => void) {
+    FauxObservateur.dernier = this;
+  }
+  observe(cible: unknown): void {
+    this.cibles.push(cible);
+  }
+  disconnect(): void {}
+  largeur(width: number): void {
+    this.rappel([{ contentRect: { width } }]);
+  }
+}
+
+test('l’encart passe en pile quand les valeurs ne tiennent plus, à 340 px, et revient en colonnes à 520 px', () => {
+  (globalThis as { ResizeObserver?: unknown }).ResizeObserver = FauxObservateur;
+  try {
+    let largeur = 340;
+    let mesures = 0;
+    const racine = creer(AVEC_CASES([true, true]), {}, () => { mesures += 1; return largeur >= 400; });
+    const encart = racine.querySelector('.carte-constat-encart')!;
+    const observateur = FauxObservateur.dernier!;
+    assert.deepEqual(observateur.cibles, [encart]);
+    assert.ok(!encart.classes.has('carte-constat-empile'), 'la carte naît en colonnes, avant toute mesure');
+    observateur.largeur(340);
+    assert.ok(encart.classes.has('carte-constat-empile'));
+    largeur = 520;
+    observateur.largeur(520);
+    assert.ok(!encart.classes.has('carte-constat-empile'));
+    largeur = 399;
+    observateur.largeur(399);
+    assert.ok(encart.classes.has('carte-constat-empile'));
+    const avant = mesures;
+    observateur.largeur(399);
+    assert.equal(mesures, avant, 'une largeur inchangée ne remesure pas');
+    observateur.largeur(0);
+    assert.equal(mesures, avant, 'un panneau masqué ne se mesure pas');
+    assert.ok(encart.classes.has('carte-constat-empile'));
+  } finally {
+    delete (globalThis as { ResizeObserver?: unknown }).ResizeObserver;
+  }
+});
+
+test('seul l’encart de valeurs se mesure ; sans ResizeObserver, il reste en colonnes', () => {
+  (globalThis as { ResizeObserver?: unknown }).ResizeObserver = FauxObservateur;
+  try {
+    FauxObservateur.dernier = undefined;
+    creer({ id: 'c', tete: { gabarit: 'question' }, ou: [UNE], encart: { forme: 'choix', titre: 'Lier à', reponses: [{ id: 'a', texte: [mots('a')] }] } });
+    assert.equal(FauxObservateur.dernier, undefined);
+  } finally {
+    delete (globalThis as { ResizeObserver?: unknown }).ResizeObserver;
+  }
+  const sans = creer(AVEC_CASES([true]));
+  assert.ok(!sans.querySelector('.carte-constat-encart')!.classes.has('carte-constat-empile'));
+});
+
+// 6. Les autres formes d'encart.
+
+const REPONSES: CarteDeConstat = {
+  id: 'choix',
+  tete: { gabarit: 'question' },
+  ou: [UNE],
+  encart: {
+    forme: 'choix',
+    titre: 'Lier à',
+    actuel: { titre: 'Aujourd’hui', valeur: [morceauMention(mentionDeValeurEnDur('#fdecec'))] },
+    reponses: [
+      { id: 'r1', texte: [morceauMention(token('pastille/color/error/outlined/background'))], meta: 'même valeur' },
+      { id: 'r2', texte: [morceauMention(token('pastille/color/error/background'))], meta: 'même valeur' },
+    ],
+    propose: 'r1',
+  },
+  actions: [{ id: 'lier', libelle: 'Lier', principale: true }],
+};
+
+test('une question montre la valeur d’aujourd’hui, puis une réponse par ligne, la proposée choisie d’avance', () => {
+  const encart = creer(REPONSES).querySelector('.carte-constat-encart')!;
+  assert.equal(encart.dataset['forme'], 'choix');
+  assert.deepEqual(classesDesEnfants(encart), ['carte-constat-actuel', 'carte-constat-colonne', 'carte-constat-reponse', 'carte-constat-reponse']);
+  assert.equal(encart.children[1]!.textContent, 'Lier à');
+  const radios = encart.querySelectorAll('input');
+  assert.deepEqual(radios.map((r) => r.type), ['radio', 'radio']);
+  assert.equal(new Set(radios.map((r) => r.getAttribute('name'))).size, 1);
+  assert.deepEqual(radios.map((r) => r.checked), [true, false]);
+  assert.deepEqual(encart.querySelectorAll('.carte-constat-reponse').map((l) => l.classes.has('carte-constat-choisi')), [true, false]);
+  assert.equal(encart.querySelectorAll('.carte-constat-reponse-meta')[1]!.textContent, 'même valeur');
+});
+
+test('choisir une réponse déplace la mise en avant et rappelle son identifiant', () => {
+  const choix: string[] = [];
+  const encart = creer(REPONSES, { reponseChoisie: (id) => choix.push(id) }).querySelector('.carte-constat-encart')!;
+  const [premiere, seconde] = encart.querySelectorAll('input');
+  seconde!.checked = true;
+  premiere!.checked = false;
+  seconde!.dispatchEvent(new Event('change'));
+  assert.deepEqual(choix, ['r2']);
+  assert.deepEqual(encart.querySelectorAll('.carte-constat-reponse').map((l) => l.classes.has('carte-constat-choisi')), [false, true]);
+});
+
+test('une réponse montre son aperçu : un bouton aux couleurs de l’exemple, ou une rampe', () => {
+  const carte: CarteDeConstat = {
+    id: 'apercus',
+    tete: { gabarit: 'question' },
+    ou: [UNE],
+    encart: {
+      forme: 'choix',
+      titre: 'Réponses',
+      reponses: [
+        { id: 'noir', texte: [mots('Garder le texte noir')], meta: '5,7:1', apercu: { forme: 'exemple', fond: '#3b82f6', encre: '#000000' } },
+        { id: 'palette', texte: [morceauMention(mentionDePalette('ambre'))], apercu: { forme: 'rampe', couleurs: ['#fffbeb', '#fef3c7', '#fde68a'] } },
+        { id: 'sans', texte: [mots('Sans aperçu')] },
+      ],
+    },
+  };
+  const lignes = creer(carte).querySelectorAll('.carte-constat-reponse');
+  const exemple = lignes[0]!.querySelector('.carte-constat-apercu-bouton')!;
+  assert.equal(exemple.style['background'], '#3b82f6');
+  assert.equal(exemple.style['color'], '#000000');
+  assert.ok(lignes[0]!.classes.has('carte-constat-avec-apercu'));
+  const rampe = lignes[1]!.querySelector('.carte-constat-rampe')!;
+  assert.deepEqual(rampe.children.map((c) => c.style['background']), ['#fffbeb', '#fef3c7', '#fde68a']);
+  assert.ok(!lignes[2]!.classes.has('carte-constat-avec-apercu'));
+  assert.equal(erreursDeCarte(carte).length, 0);
+});
+
+test('une mesure a ses titres, une ligne par mode avec son aperçu, son contraste, son seuil et son état ; la ligne courante est mise en avant', () => {
+  const dark = mentionDeMode([{ collection: 'Theme', mode: 'Dark', modesDeLaCollection: 2, changeLeResultat: true }])!;
+  const light = mentionDeMode([{ collection: 'Theme', mode: 'Light', modesDeLaCollection: 2, changeLeResultat: true }])!;
+  const carte: CarteDeConstat = {
+    id: 'mesure',
+    tete: { gravite: 'verifier' },
+    ou: [UNE, dark],
+    encart: {
+      forme: 'mesure',
+      seuil: '4,5:1',
+      titres: { gauche: 'Mode', apercu: 'Aperçu', contraste: 'Contraste', seuil: 'Seuil' },
+      lignes: [
+        { gauche: light, fond: '#ffffff', encre: '#1a1a1a', ratio: '17,40:1', tenu: true },
+        { gauche: dark, fond: '#000000', encre: '#1a1a1a', ratio: '1,20:1', tenu: false, courante: true },
+      ],
+    },
+  };
+  const encart = creer(carte).querySelector('.carte-constat-encart')!;
+  assert.equal(encart.dataset['forme'], 'mesure');
+  const lignes = encart.querySelectorAll('.carte-constat-mesure-ligne');
+  assert.equal(lignes.length, 3);
+  assert.deepEqual(textes(lignes[0]!.children.filter((c) => c.classes.has('carte-constat-colonne'))), ['Mode', 'Aperçu', 'Contraste', 'Seuil']);
+  assert.deepEqual(lignes.map((l) => l.classes.has('carte-constat-courante')), [false, false, true]);
+  const echantillon = lignes[2]!.querySelector('.carte-constat-echantillon')!;
+  assert.equal(echantillon.style['background'], '#000000');
+  assert.equal(echantillon.style['color'], '#1a1a1a');
+  assert.equal(lignes[2]!.querySelector('.carte-constat-ratio')!.textContent, '1,20:1');
+  assert.equal(lignes[2]!.querySelector('.carte-constat-seuil')!.textContent, '4,5:1');
+  const etats = lignes.slice(1).map((l) => l.querySelector('.carte-constat-etat')!);
+  assert.deepEqual(etats.map((e) => e.getAttribute('title')), ['seuil tenu', 'sous le seuil']);
+  assert.ok(etats[0]!.classes.has('carte-constat-tenu') && etats[1]!.classes.has('carte-constat-sous-le-seuil'));
+});
+
+test('une liste montre son titre puis une ligne par élément ; une rampe montre ses couleurs, le rang manquant et le rang visé, puis sa légende', () => {
+  const liste = creer({
+    id: 'liste',
+    tete: { gravite: 'verifier' },
+    ou: [mentionDeCollection('Brands')],
+    encart: { forme: 'liste', titre: 'Variables', lignes: [[morceauMention(token('a/b'))], [mots('Deux'), morceauEmphase('fois')]] },
+  }).querySelector('.carte-constat-encart')!;
+  assert.equal(liste.dataset['forme'], 'liste');
+  assert.deepEqual(classesDesEnfants(liste), ['carte-constat-colonne', 'carte-constat-liste-ligne', 'carte-constat-liste-ligne']);
+  assert.equal(liste.children[2]!.textContent, 'Deuxfois');
+  const sansTitre = creer({ id: 'l2', tete: { gravite: 'info' }, ou: [], encart: { forme: 'liste', lignes: [[mots('x')]] } }).querySelector('.carte-constat-encart')!;
+  assert.deepEqual(classesDesEnfants(sansTitre), ['carte-constat-liste-ligne']);
+
+  const rampe = creer({
+    id: 'rampe',
+    tete: { gabarit: 'correction' },
+    ou: [],
+    encart: { forme: 'rampe', couleurs: ['#eff6ff', '#dbeafe', '#bfdbfe', '#93c5fd'], manque: 0, cible: 2, legende: [mots('la nuance 50 manque')] },
+  }).querySelector('.carte-constat-encart')!;
+  assert.equal(rampe.dataset['forme'], 'rampe');
+  const cases = rampe.querySelectorAll('.carte-constat-rampe')[0]!.children;
+  assert.deepEqual(cases.map((c) => [c.classes.has('carte-constat-manque'), c.classes.has('carte-constat-cible')]), [[true, false], [false, false], [false, true], [false, false]]);
+  assert.equal(cases[0]!.style['background'], undefined, 'le rang manquant n’a pas de couleur');
+  assert.equal(cases[1]!.style['background'], '#dbeafe');
+  assert.equal(rampe.querySelector('.carte-constat-legende')!.textContent, 'la nuance 50 manque');
+});
+
+// 7. Les actions.
+
+test('le bouton bordé vient d’abord, puis les boutons texte, puis « ⋯ » qui range les actions rares', () => {
+  const actions: string[] = [];
+  const racine = creer({
+    ...REPONSES,
+    actions: [
+      { id: 'sans-suite', libelle: 'Ne plus proposer', rare: true },
+      { id: 'plus-tard', libelle: 'Plus tard' },
+      { id: 'lier', libelle: 'Lier', principale: true },
+      { id: 'ignorer', libelle: 'Ignorer', rare: true },
+      { id: 'selectionner', libelle: 'Sélectionner' },
+    ],
+  }, { action: (id) => actions.push(id) });
+  const rangee = racine.querySelector('.carte-constat-actions')!;
+  assert.deepEqual(rangee.children.map((c) => c.textContent), ['Lier', 'Plus tard', 'Sélectionner', '⋯Ne plus proposerIgnorer']);
+  const [principale, ...suite] = rangee.children;
+  assert.ok(principale!.classes.has('btn') && principale!.classes.has('btn-secondary') && principale!.classes.has('btn-compact'));
+  assert.ok(suite.slice(0, 2).every((b) => b.classes.has('btn-texte')));
+  principale!.clic();
+  suite[0]!.clic();
+  assert.deepEqual(actions, ['lier', 'plus-tard']);
+});
+
+test('« ⋯ » s’ouvre en menu, rappelle l’action choisie, puis se referme ; Échap le referme aussi', () => {
+  const actions: string[] = [];
+  const racine = creer({ ...REPONSES, actions: [{ id: 'lier', libelle: 'Lier', principale: true }, { id: 'ignorer', libelle: 'Ignorer', rare: true }, { id: 'sans-suite', libelle: 'Ne plus proposer', rare: true }] }, { action: (id) => actions.push(id) });
+  const plus = racine.querySelector('.carte-constat-plus')!;
+  const menu = racine.querySelector('.carte-constat-menu')!;
+  assert.equal(plus.getAttribute('aria-label'), 'Plus d’actions');
+  assert.equal(plus.getAttribute('title'), 'Plus d’actions');
+  assert.equal(plus.getAttribute('aria-haspopup'), 'menu');
+  assert.equal(plus.getAttribute('aria-expanded'), 'false');
+  assert.equal(menu.getAttribute('role'), 'menu');
+  assert.equal(menu.hidden, true);
+  plus.clic();
+  assert.equal(menu.hidden, false);
+  assert.equal(plus.getAttribute('aria-expanded'), 'true');
+  assert.deepEqual(menu.children.map((m) => [m.getAttribute('role'), m.textContent]), [['menuitem', 'Ignorer'], ['menuitem', 'Ne plus proposer']]);
+  menu.children[1]!.clic();
+  assert.deepEqual(actions, ['sans-suite']);
+  assert.equal(menu.hidden, true);
+  assert.equal(plus.getAttribute('aria-expanded'), 'false');
+  plus.clic();
+  racine.querySelector('.carte-constat-plus-hote')!.dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), { key: 'Escape' }));
+  assert.equal(menu.hidden, true);
+  plus.clic();
+  plus.clic();
+  assert.equal(menu.hidden, true, 'un second clic sur « ⋯ » referme le menu');
+});
+
+test('sans action rare il n’y a pas de « ⋯ » ; sans action il n’y a pas de rangée ; les rappels absents ne font rien', () => {
+  const sansRare = creer(COMPLETE);
+  assert.equal(sansRare.querySelectorAll('.carte-constat-plus').length, 0);
+  assert.equal(creer({ ...COMPLETE, actions: undefined }).querySelectorAll('.carte-constat-actions').length, 0);
+  const nu = creer({ ...AVEC_CASES([true, false]), actions: [{ id: 'a', libelle: 'A', principale: true }, { id: 'b', libelle: 'B', rare: true }] });
+  nu.querySelector('.carte-constat-case input')!.clic();
+  nu.querySelector('.btn')!.clic();
+  nu.querySelector('.carte-constat-plus')!.clic();
+  nu.querySelector('.carte-constat-menu')!.children[0]!.clic();
+  assert.equal(nu.querySelector('.carte-constat-menu')!.hidden, true);
+});
