@@ -104,7 +104,7 @@ Formes d'objets nouvelles, toutes construites comme les mentions de P42 (un sign
   - Objectif : `ui/questions/` passe à la carte commune. Les réponses vont dans l'encart, la réponse proposée est choisie d'avance, Lier applique le choix, et Ne plus proposer et Ignorer passent sous « ⋯ ».
   - Tests : A5, A6, A12, A16 et l'état plus tard ; la réponse choisie rejouée jusqu'à `src/ecriture`.
   - Fin : `npm run test:paquet -- architect`, `npm run typecheck`.
-- [ ] 4.4 Lot 9, structure du thème. Agent : `implementeur`. Dépend de : 4.1.
+- [x] 4.4 Lot 9, structure du thème. (20809114) Agent : `implementeur`. Dépend de : 4.1.
   - Objectif : `ui/structure/aFaire.ts`, `ui/structure/corrections.ts` et `ui/structure/carte.ts` passent à la carte commune, avec A11, A13, les corrections de modes et le menu d'Ignorer de la palette.
   - Tests : A11, A13 à deux variables, une correction de mode, Ignorer pour la palette.
   - Fin : `npm run test:paquet -- architect`, `npm run typecheck`.
