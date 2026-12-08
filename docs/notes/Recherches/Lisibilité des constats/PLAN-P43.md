@@ -66,7 +66,7 @@ Formes d'objets nouvelles, toutes construites comme les mentions de P42 (un sign
 
 ## Étape 2. Kit
 
-- [ ] 2.1 Lot 1, objets nouveaux des mentions. Agent : `implementeur-exigeant`.
+- [x] 2.1 Lot 1, objets nouveaux des mentions. (972b2ef7) Agent : `implementeur-exigeant`.
   - Objectif : `packages/kit/src/referentiel/mentions.ts` ajoute les sortes `champ`, `role`, `token`, `variable`, `collection`, `scope`, `en-dur`, `palette` et `fichier`, et leurs fonctions pures. `mentionDeVariantes` rend aussi la forme « valeurs seules ». `mentionDeMode` reçoit la collection nommée par la ligne Où. `packages/kit/src/referentiel/signes.ts` reçoit les sept signes de layer, le signe de fichier et les pictogrammes de champ ; `SIGNES_DES_TYPES_DE_LAYER` les emploie. La palette calcule son encre par `ucm-couleur` (cran le plus foncé à 4,5:1 sur le fond du cran 500 à 20 %).
   - Tests : (1) chaque sorte rend ses segments ; (2) un token garde le composant en tête de chemin ; (3) une variable sans collection quand la ligne Où la nomme ; (4) les quinze types de layer ont un signe ; (5) un mode de Brands garde sa collection, sauf si la ligne Où la nomme ; (6) l'encre des six palettes de la maquette tient 4,5:1 ; (7) une palette avec intensité rend deux segments.
   - Fin : `npm run test --workspace @ucm-kit/core`, `npm run typecheck`.
