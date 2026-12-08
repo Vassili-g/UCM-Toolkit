@@ -5,9 +5,18 @@ import path from 'node:path';
 import test from 'node:test';
 
 import {
+  mentionDeChamp,
+  mentionDeCollection,
   mentionDeComposantImbrique,
+  mentionDeFichier,
   mentionDeLayer,
   mentionDeMode,
+  mentionDePalette,
+  mentionDeRole,
+  mentionDeScope,
+  mentionDeToken,
+  mentionDeValeurEnDur,
+  mentionDeVariable,
   mentionDeVariantes,
   type JeuDeMention,
   type Mention,
@@ -282,4 +291,119 @@ test('langage.css : chaque rôle de porteur a son encre, et la teinte de la piè
   for (const role of ['sujet', 'piece', 'dependance']) assert.match(langage, new RegExp(`\\.mention-layer \\.mention-porteur-${role}\\s*\\{`));
   const roles = langage.slice(langage.indexOf('/* roles:debut */'), langage.indexOf('/* roles:fin */'));
   assert.match(roles, /--teinte-piece:/);
+});
+
+// Les objets cités par la carte de constat (P43)
+
+const classesDesParties = (seg: Noeud): string[][] => avecClasse(seg, 'mention-partie').map((partie) => [partie.textContent, ...classesDe(partie).filter((c) => c !== 'mention-partie')]);
+
+test('un champ est un span sans fond : le signe de la propriété, puis le mot en gras', () => {
+  const racine = noeud(creerMention(mentionDeChamp('radius')));
+  assert.equal(racine.balise, 'span');
+  assert.deepEqual(classesDe(racine), ['mention', 'mention-champ']);
+  const [seg] = segmentsDe(racine);
+  assert.equal(signesDe(seg!).length, 1);
+  assert.equal(avecClasse(seg!, 'mention-nom')[0]!.textContent, 'radius');
+});
+
+test('un rôle de token est un segment seul, et « attendu » prend la classe de la bonne réponse', () => {
+  const simple = noeud(creerMention(mentionDeRole('Button/Primary/background')));
+  assert.deepEqual(classesDe(simple), ['mention', 'mention-role']);
+  assert.deepEqual(segmentsDe(simple).map((seg) => seg.textContent), ['background']);
+  const attendu = noeud(creerMention(mentionDeRole('Button/Primary/background', { attendu: true })));
+  assert.deepEqual(classesDe(attendu), ['mention', 'mention-role', 'mention-role-attendu']);
+});
+
+test('un token écrit ses parties séparées par « / », avec une coupure après chaque barre, et la dernière en encre pleine', () => {
+  const racine = noeud(creerMention(mentionDeToken('Button/Primary/background')));
+  assert.deepEqual(classesDe(racine), ['mention', 'mention-token']);
+  const [seg] = segmentsDe(racine);
+  assert.equal(signesDe(seg!).length, 1);
+  assert.deepEqual(classesDesParties(seg!), [['Button'], ['Primary'], ['background', 'mention-partie-fin']]);
+  assert.equal(seg!.textContent, 'Button/Primary/background');
+  assert.equal(seg!.enfants.filter((enfant) => enfant.balise === 'wbr').length, 2, 'une coupure possible après chaque « / »');
+  const apresBarre = seg!.enfants.map((enfant) => (enfant.balise === '#texte' ? enfant.texte : enfant.balise));
+  assert.deepEqual(apresBarre.filter((x) => x === '/' || x === 'wbr'), ['/', 'wbr', '/', 'wbr']);
+});
+
+test('les marques d’un chemin deviennent des classes de partie : retiré, retenu, cause', () => {
+  const racine = noeud(creerMention(mentionDeToken('Button/old/Primary/new/background', { retire: 'old', retenu: 'new', cause: 'Primary' })));
+  assert.deepEqual(classesDesParties(segmentsDe(racine)[0]!), [
+    ['Button'], ['old', 'mention-partie-retire'], ['Primary', 'mention-partie-cause'], ['new', 'mention-partie-retenu'], ['background', 'mention-partie-fin'],
+  ]);
+});
+
+test('une variable écrit sa collection en segment, puis son chemin ; sans collection, le chemin garde le signe', () => {
+  const entiere = noeud(creerMention(mentionDeVariable('Theme', 'primary/surface/default')));
+  assert.deepEqual(classesDe(entiere), ['mention', 'mention-variable']);
+  const [collection, chemin] = segmentsDe(entiere);
+  assert.ok(collection!.classes.has('mention-collection-seg'));
+  assert.equal(collection!.textContent, 'Theme');
+  assert.equal(signesDe(collection!).length, 1);
+  assert.equal(signesDe(chemin!).length, 0);
+  assert.deepEqual(classesDesParties(chemin!).map(([texte]) => texte), ['primary', 'surface', 'default']);
+  const seul = noeud(creerMention(mentionDeVariable('Theme', 'primary/surface/default', { sansCollection: true })));
+  assert.equal(segmentsDe(seul).length, 1);
+  assert.equal(signesDe(segmentsDe(seul)[0]!).length, 1);
+});
+
+test('une collection, un scope, une valeur en dur et un fichier : un segment, un signe, le texte', () => {
+  const cas: [Mention, string, string][] = [
+    [mentionDeCollection('Brands'), 'mention-collection', 'Brands'],
+    [mentionDeScope('Corner radius'), 'mention-scope', 'Corner radius'],
+    [mentionDeValeurEnDur('#1a73e8'), 'mention-en-dur', '#1a73e8'],
+    [mentionDeFichier('ucm.config.json'), 'mention-fichier', 'ucm.config.json'],
+  ];
+  for (const [mention, classe, texte] of cas) {
+    const racine = noeud(creerMention(mention));
+    assert.deepEqual(classesDe(racine), ['mention', classe].sort());
+    assert.equal(segmentsDe(racine).length, 1);
+    assert.equal(signesDe(racine).length, 1);
+    assert.equal(racine.textContent, texte);
+  }
+});
+
+const RAMPE = ['#eff6ff', '#dbeafe', '#bfdbfe', '#93c5fd', '#60a5fa', '#3b82f6', '#2563eb', '#1d4ed8', '#1e40af', '#1e3a8a', '#172554'];
+
+test('une palette avec sa rampe pose son fond, son encre et son point en variables, devant le nom', () => {
+  const mention = mentionDePalette('primary', { rampe: RAMPE, intensite: 'Soft' });
+  const racine = noeud(creerMention(mention));
+  assert.deepEqual(classesDe(racine), ['mention', 'mention-palette']);
+  assert.equal(racine.variables.get('--fond-de-mention'), mention.couleurs!.fond);
+  assert.equal(racine.variables.get('--encre-de-mention'), mention.couleurs!.encre);
+  assert.equal(racine.variables.get('--point-de-mention'), mention.couleurs!.point);
+  const [nom, intensite] = segmentsDe(racine);
+  assert.equal(avecClasse(nom!, 'mention-point').length, 1);
+  assert.equal(nom!.enfants[0]!.classes.has('mention-point'), true, 'le point précède le nom');
+  assert.equal(avecClasse(intensite!, 'mention-point').length, 0);
+  assert.deepEqual(segmentsDe(racine).map((seg) => seg.textContent), ['primary', 'Soft']);
+});
+
+test('une palette sans rampe reste neutre : aucune variable posée, mais le point demeure', () => {
+  const racine = noeud(creerMention(mentionDePalette('primary')));
+  assert.deepEqual(classesDe(racine), ['mention', 'mention-palette']);
+  assert.equal(racine.variables.size, 0);
+  assert.equal(avecClasse(racine, 'mention-point').length, 1);
+});
+
+test('le panneau des variantes : replié au départ, déplié par le bouton, sans le composant dans ses lignes', () => {
+  const mention = dixHuitVariantes();
+  const bouton = noeud(creerMention(mention));
+  const liste = noeud(creerListeDeMention(mention, bouton as unknown as HTMLElement));
+  assert.ok(liste.classes.has('mention-liste'));
+  assert.equal(liste.hidden, true);
+  bouton.click();
+  assert.equal(liste.hidden, false);
+  assert.equal(bouton.getAttribute('aria-expanded'), 'true');
+  const lignes = liste.enfants.filter((enfant) => enfant.classes.has('mention'));
+  assert.equal(lignes.length, 3);
+  for (const ligne of lignes) {
+    assert.equal(avecClasse(ligne, 'mention-nom').length, 0, 'une ligne ne répète pas le composant');
+    assert.ok(!ligne.textContent.includes('Pastille'));
+  }
+  const [autres] = liste.enfants.filter((enfant) => enfant.balise === 'button');
+  assert.equal(autres!.textContent, 'Voir les 15 autres');
+  bouton.click();
+  assert.equal(liste.hidden, true);
+  assert.equal(bouton.getAttribute('aria-expanded'), 'false');
 });
