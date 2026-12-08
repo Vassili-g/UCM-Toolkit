@@ -13,4 +13,6 @@ export type RaisonDeNonPose = 'analyse-partielle' | 'constats-ouverts' | 'sans-c
 export type MessageDuSceau =
   /** `pose` : le sceau vient d'être écrit ; `deja-valide` : celui du composant reste valable, sa `date` aussi. */
   | { type: 'sceau'; analyse: IdentiteDAnalyse; etat: 'pose' | 'deja-valide'; date: string }
-  | { type: 'sceau'; analyse: IdentiteDAnalyse; etat: 'non-pose'; raison: RaisonDeNonPose };
+  /** `ouverts` : le nombre de constats qui retiennent le sceau, calculé par le sandbox (`constatsQuiRetiennentLeSceau`). */
+  | { type: 'sceau'; analyse: IdentiteDAnalyse; etat: 'non-pose'; raison: 'constats-ouverts'; ouverts: number }
+  | { type: 'sceau'; analyse: IdentiteDAnalyse; etat: 'non-pose'; raison: Exclude<RaisonDeNonPose, 'constats-ouverts'> };

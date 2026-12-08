@@ -430,6 +430,7 @@ function recevoir(message: PluginMessage): void {
     case 'ignores':
     case 'question-repondue':
     case 'modele-propose':
+    case 'sceau':
       {
         const avant = etat.analyse?.identite;
         recevoirUneAnalyse(etat, message);

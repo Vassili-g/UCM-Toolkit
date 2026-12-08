@@ -12,12 +12,13 @@ import type { LectureDeComposant } from '../../composant';
 import type { PluginMessage } from '../../messages';
 import type { CauseDePartielle, CauseDePeremption, HotesDeLAnalyse, ProgressionDAnalyse, RenduDAnalyse } from '../../messages/analyse';
 import type { Constat, Correction, IdentiteDAnalyse } from '../../messages/commun';
+import type { MessageDuSceau } from '../../messages/sceau';
 import type { PreparationVue } from '../../messages/preparation';
 import type { LiaisonEnAttente } from '../../preparations';
 import type { Etat } from '../etat';
 
 /** Les messages qui touchent l'analyse retenue. */
-export type MessageRecuDeLAnalyse = Extract<PluginMessage, { type: 'analyse-commencee' | 'analyse-en-cours' | 'analyse-provisoire' | 'analyse' | 'perime' | 'occupe' | 'library-a-choisir' | 'corrections-appliquees' | 'ignores' | 'question-repondue' | 'modele-propose' | 'liaisons-preparees' }>;
+export type MessageRecuDeLAnalyse = Extract<PluginMessage, { type: 'analyse-commencee' | 'analyse-en-cours' | 'analyse-provisoire' | 'analyse' | 'perime' | 'occupe' | 'library-a-choisir' | 'corrections-appliquees' | 'ignores' | 'question-repondue' | 'modele-propose' | 'liaisons-preparees' | 'sceau' }>;
 
 /** Le dernier lot écrit : la ligne de réussite du sandbox, et ce qui s'est écrit. */
 export interface LotEcrit {
@@ -55,6 +56,8 @@ export interface AnalyseRecue {
   readonly causes: readonly CauseDePartielle[];
   /** Le composant n'a aucun token `components` : le panneau propose de les préparer. */
   readonly sansTokens: boolean;
+  /** Le résultat de la pose du sceau (P34) pour cette analyse ; absent tant que le sandbox n'en a pas envoyé, et d'un fichier sans déclaration UCM. */
+  readonly sceau?: MessageDuSceau;
   /** La recherche du composant qui pose une pièce interne analysée seule (P41) ; absent d'un autre composant. */
   readonly hotes?: HotesDeLAnalyse;
   /** Les variants lus sur le total, pendant l'analyse. */
@@ -186,6 +189,9 @@ export function recevoirUneAnalyse(etat: Etat, message: MessageRecuDeLAnalyse): 
         lecture: message.lecture, causes: message.causes ?? [], sansTokens: message.sansTokens, ...(message.hotes ? { hotes: message.hotes } : {}), progression: null, recueA: Date.now(),
         ...(dureeMs !== undefined ? { dureeMs } : {}),
       };
+      return;
+    case 'sceau':
+      etat.analyse = { ...courante, sceau: message };
       return;
     case 'ignores': {
       const propositions = message.propositions ?? [];

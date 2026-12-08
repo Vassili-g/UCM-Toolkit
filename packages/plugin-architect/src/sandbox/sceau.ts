@@ -16,6 +16,7 @@ import { lireLesIgnores, separerLesIgnores } from '../ecriture/ignores';
 import { poserLeSceau, type DecisionDeLaPose, type PortDuSceau, type ResultatDuSceau } from '../ecriture/sceau';
 import type { DemandeDAnalyse } from '../messages/analyse';
 import type { IdentiteDAnalyse } from '../messages/commun';
+import type { MessageDuSceau } from '../messages/sceau';
 import { analyseCourante, analyseFinaliseeNonPerimee, constatsDeLAnalyse, contratDeLAnalyse, prendreLaPlaceDUneEcriture, sujetDuSceau, traiter as traiterLAnalyseSansSceau } from './analyse';
 import type { Contexte, Traiter } from './contexte';
 
@@ -63,13 +64,19 @@ function decider(identite: IdentiteDAnalyse, cles: readonly string[] | null): De
  */
 export async function poserLeSceauDeLAnalyse(identite: IdentiteDAnalyse, contexte: Contexte, rangement: Rangement, cles?: readonly string[]): Promise<void> {
   if (!analyseFinaliseeNonPerimee(identite)) return;
-  const decision = decider(identite, cles ?? rangement.ignores());
+  const clesRangees = cles ?? rangement.ignores();
+  const decision = decider(identite, clesRangees);
   if (!decision) return;
   const resultat = await rangement.poser(decision, () => analyseFinaliseeNonPerimee(identite));
   if (resultat.etat === 'aucun') return;
-  contexte.envoyer(resultat.etat === 'non-pose'
-    ? { type: 'sceau', analyse: identite, etat: 'non-pose', raison: resultat.raison }
-    : { type: 'sceau', analyse: identite, etat: resultat.etat, date: resultat.sceau.date });
+  if (resultat.etat === 'non-pose') {
+    const message: MessageDuSceau = resultat.raison === 'constats-ouverts'
+      ? { type: 'sceau', analyse: identite, etat: 'non-pose', raison: 'constats-ouverts', ouverts: constatsQuiRetiennentLeSceau(constatsDeLAnalyse(identite), clesRangees ?? []).length }
+      : { type: 'sceau', analyse: identite, etat: 'non-pose', raison: resultat.raison };
+    contexte.envoyer(message);
+    return;
+  }
+  contexte.envoyer({ type: 'sceau', analyse: identite, etat: resultat.etat, date: resultat.sceau.date });
 }
 
 /** Comme `poserLeSceauDeLAnalyse`, sous la place d'écriture : une opération en cours la laisse sans effet. */
