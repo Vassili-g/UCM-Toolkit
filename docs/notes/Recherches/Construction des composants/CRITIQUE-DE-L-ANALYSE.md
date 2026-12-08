@@ -206,7 +206,7 @@ Le coût en agent s'ajoute : 9 lots, une journée pour E2, une demi-journée pou
 - A6, des instances d'Icon et jamais de vecteurs : le guide de Figma recommande `INSTANCE_SWAP` plutôt qu'un axe par icône.
 - Le rejet de N4, l'importeur maison : Builder.io reste « best-effort » sans composants, et aucune source ne montre un convertisseur maison fiable.
 - Le rejet de N7 : Check designs choisit par proximité de valeur, et il manque à l'offre probable du mainteneur.
-- Le rejet d'A8, l'agnostique dans cette version : P30 recrée l'architecture UCM, et aucun composant du chantier n'en a besoin.
+- Le rejet d'A8, la structure libre dans cette version : P30 recrée l'architecture UCM, et aucun composant du chantier n'en a besoin.
 - A7, le plan pur testé sur le générateur : le générateur et son oracle existent dans `packages/plugin-socle/tests/generateur/`.
 - Les chiffres de Figma sur les grands jeux (avertissement à 1 000 variantes, environ 2 Go par onglet) et ceux de figma-console-mcp (1,2 s par variante, plafond de 100, coupe conseillée vers 40) : relus, conformes.
 - Les citations de Bitovi, de Vallaure (17 %), d'azukiazusa, de Figma Flow et de wpdean : relues, conformes au chiffre près.

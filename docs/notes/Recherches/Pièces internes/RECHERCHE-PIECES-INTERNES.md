@@ -251,7 +251,7 @@ Le choix 4, option A, publierait au contraire les couleurs du maître de la piè
 
 La règle de l'option A juge chaque couleur du maître d'une pièce sur deux faits que l'outil lit exactement, sa liaison et sa surcharge :
 
-1. Liée à un token du composant hôte (`components/<hôte>/…`, ou le dossier des composants désigné en agnostique) : réelle, publiée.
+1. Liée à un token du composant hôte (`components/<hôte>/…`, ou le dossier des composants désigné en structure libre) : réelle, publiée.
 2. Non liée à un token du composant, et surchargée par chaque instance posée : d'aperçu, ignorée sans avertissement. C'est le Button.
 3. Non liée à un token du composant, et visible quelque part (dans une instance posée, ou dans une variante que l'hôte ne pose pas) : anomalie. L'Exporter avertit et Architect la signale à relier ; elle n'est ni supprimée en silence, ni publiée comme une décision.
 

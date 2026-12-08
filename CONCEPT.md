@@ -92,13 +92,13 @@ porte pour chacun ce qu'il lit, ce qu'il écrit et où.
 | Kit et CLI | Le kit définit le format et les lecteurs ; le CLI installe la configuration manquante, contrôle le repository et produit le CSS des tokens |
 | Adaptateur TypeScript | Contrôle la parité des implémentations TypeScript avec les contrats et dérive les types de leurs variantes |
 
-Un outil s’applique à deux périmètres. Le périmètre **full UCM** est la
+Un outil s’applique à deux périmètres. Le périmètre **structure UCM** est la
 règle : l’outil suit l’architecture de référence UCM, dont les définitions
 (crans, modes, états, collections, rôles des variables du thème) sont écrites
 une seule fois dans `packages/kit/src/referentiel/`. Ce document ne les recopie
-pas. Le périmètre **agnostique** accepte n’importe quelle structure de
+pas. Le périmètre **structure libre** accepte n’importe quelle structure de
 variables et de collections ; seul l’Exporter l’offre, en option. `ucm check`
-suit l’architecture full UCM comme les autres outils, mais il n’impose encore
+suit l’architecture UCM comme les autres outils, mais il n’impose encore
 aucune structure de variables.
 
 Le flux va de Figma vers le code, jamais en sens inverse.

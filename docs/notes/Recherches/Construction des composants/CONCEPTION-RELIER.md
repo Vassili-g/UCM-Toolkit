@@ -2,7 +2,7 @@
 
 Cette note répond à la case 1.2 du [plan de P31](./PLAN-P31.md). Elle décrit ce que la Préparation et les corrections de liaison d'Architect gagnent en précision, d'après la mesure de la section 6 bis de la [recherche](./RECHERCHE-CONSTRUCTION-DES-COMPOSANTS.md) et la [solution révisée](./SOLUTION-REVISEE.md) (décision Q22). La validation est la case 1.3.
 
-P31 livre ces gains sans nouvel écran, dans la liste actuelle de la Préparation (décision Q-A) : ce sont les lots A à D de la case 3.2 du plan. La grille Variant × State, P-b comme proposition, la carte sans tokens, le mode agnostique et le gabarit de réponses partent dans l'étape 5 du plan (P31b), après la première vague de P30. La construction des variantes attend la case 4.1.
+P31 livre ces gains sans nouvel écran, dans la liste actuelle de la Préparation (décision Q-A) : ce sont les lots A à D de la case 3.2 du plan. La grille Variant × State, P-b comme proposition, la carte sans tokens, le mode structure libre et le gabarit de réponses partent dans l'étape 5 du plan (P31b), après la première vague de P30. La construction des variantes attend la case 4.1.
 
 ## 1. Ce qui est déjà livré et ce qui reste
 
@@ -17,9 +17,9 @@ P31 livre ces gains sans nouvel écran, dans la liste actuelle de la Préparatio
 | Candidats par clé, collection en double, P-e | Lot B (section 5). | `packages/plugin-architect/src/sandbox/preparation.ts`, `packages/kit/src/controles/propagation.ts` |
 | P-b. Token voisin | Calcul des candidats au lot B ; usage comme proposition dans P31b. | `packages/kit/src/controles/propagation.ts` |
 | P-d. Carte des composants sans tokens | P31b. | `packages/plugin-architect/src/sandbox/analyse.ts` |
-| Étape 1 en agnostique | P31b. | section 7 |
+| Étape 1 en structure libre | P31b. | section 7 |
 
-Les gains des sections 2 à 5 ne lisent que le relevé et le catalogue. Ils valent donc en full UCM et, une fois l'étape 1 livrée par P31b, en agnostique.
+Les gains des sections 2 à 5 ne lisent que le relevé et le catalogue. Ils valent donc en structure UCM et, une fois l'étape 1 livrée par P31b, en structure libre.
 
 ## 2. La question de dossier par case (lot C)
 
@@ -79,7 +79,7 @@ Le lot B calcule les candidats des deux règles et les compare par clé avant to
 
 P-d part dans l'étape 5 du plan (P31b). Sa conception se lit dans cette note au commit d5850931.
 
-## 7. L'étape 1 en agnostique
+## 7. L'étape 1 en structure libre
 
 Le réglage de la collection et du dossier des composants part dans l'étape 5 du plan (P31b), avec la case 8.5 de P22, qui l'attend. Sa conception se lit dans cette note au commit d5850931.
 

@@ -73,7 +73,7 @@ async function analyser(options: { architecture?: 'ucm' | 'absente'; releve?: Re
 beforeEach(() => reinitialiserLAnalyse());
 
 for (const architecture of ['absente', 'ucm'] as const) {
-  test(`une analyse ${architecture === 'ucm' ? 'Full UCM' : 'agnostique'} d’un composant aux noms par défaut rend C89 avec ses lignes, C90 et C91`, async () => {
+  test(`une analyse ${architecture === 'ucm' ? 'en structure UCM' : 'en structure libre'} d’un composant aux noms par défaut rend C89 avec ses lignes, C90 et C91`, async () => {
     const { constat } = await analyser({ architecture });
     const c89 = constat('C89');
     assert.equal(c89.famille, 'export');
@@ -89,7 +89,7 @@ for (const architecture of ['absente', 'ucm'] as const) {
   });
 }
 
-test('en agnostique, C89 garde une question sans candidat d’élément : une cible par frame, rien de proposé d’avance', async () => {
+test('en structure libre, C89 garde une question sans candidat d’élément : une cible par frame, rien de proposé d’avance', async () => {
   const { constat } = await analyser();
   const c89 = constat('C89');
   assert.equal(c89.corrections, undefined);

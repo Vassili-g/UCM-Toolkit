@@ -363,13 +363,13 @@ pourChaqueForme('5 grammaire', croiser(DIAGONALE), async (forme) => {
   assert.deepEqual(refus, []);
 });
 
-// Loi 6. Agnostique : une sortie vers un groupe libre ou une collection libre n'est ni bloquée par l'écriture, ni déclarée fautive.
+// Loi 6. Structure libre : une sortie vers un groupe libre ou une collection libre n'est ni bloquée par l'écriture, ni déclarée fautive.
 const SORTIES_LIBRES = [
   { collection: 'Primitives', groupe: 'Brand/Couleurs' },
   { collection: 'Mes couleurs', groupe: 'color' },
 ] as const;
 for (const sortie of SORTIES_LIBRES) {
-  pourChaqueForme(`6 agnostique · ${sortie.collection} / ${sortie.groupe}`, croiser(DIAGONALE), async (forme) => {
+  pourChaqueForme(`6 structure libre · ${sortie.collection} / ${sortie.groupe}`, croiser(DIAGONALE), async (forme) => {
     // `fichierDePalettes` vérifie que l'écriture, ou la mise à jour de la reprise, a réussi : rien ne la bloque.
     const fichier = await fichierDePalettes(forme, { regles: true, sortie });
     const noms = nomsDeLaPalette(fichier);

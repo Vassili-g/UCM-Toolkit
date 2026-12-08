@@ -145,9 +145,9 @@ Deux écarts que la section 8 ne couvre pas. La recherche du thème distingue la
 
 Aujourd'hui, Architect relie un composant par quatre chemins qui ne se ressemblent pas : la Préparation (Préparer, Créer, Lier), les corrections C25 et C29 une par une, la propagation d'un variant modèle (C81 puis C24), et rien du tout dans un fichier non déclaré UCM. L'outil local montre qu'un seul geste suffit au designer : dire, pour chaque emplacement coloré, quel token il prend ; le plugin en déduit le token de chaque variante.
 
-Proposition : une seule expérience, « Relier le composant », identique en full UCM et en agnostique. Seul change l'endroit où Architect trouve les tokens.
+Proposition : une seule expérience, « Relier le composant », identique en structure UCM et en structure libre. Seul change l'endroit où Architect trouve les tokens.
 
-| Étape | Full UCM | Agnostique |
+| Étape | Structure UCM | Structure libre |
 |---|---|---|
 | 1. Où sont les tokens du composant | La collection `components` reconnue par la déclaration | Le designer désigne une fois, dans la Configuration, la collection et le dossier des composants (`<collection>` › `components`) ; le catalogue en tire le rôle `components` |
 | 2. Les emplacements à relier | Chaque calque coloré du variant, et chaque calque peint dans une instance (icône, pièce interne), reconnus par `layers.ts` | Identique |
@@ -168,21 +168,21 @@ La construction d'un composant (M1 à M3) s'ouvre sur la même expérience : cr�
 - P-d. La carte « n'a pas de tokens. Ses couleurs sont en dur » se pose dès qu'aucune collection n'a le rôle `components` (`analyse.ts`, `sansTokens`) : elle doit dire où Architect a cherché, et proposer l'étape 1.
 - P-e. Un départage silencieux entre deux règles devient une question ; un token commun à des variantes qui diffèrent se signale.
 
-## 9. Ce que le mode agnostique change
+## 9. Ce que le mode structure libre change
 
 - Le réglage de l'étape 1 dans la Configuration, à côté de l'interrupteur « Ce fichier suit l'architecture UCM ». La clé partagée `architecture` garde ses valeurs (`absente`, `ucm`, `libre`, `illisible`, `future`).
-- L'onglet Analyse rouvert dans un fichier non déclaré, avec les seuls contrôles qui ne lisent pas la nomenclature (liaisons, contraste résolu, accessibilité) ; les contrôles du thème, de la structure et des couches restent propres au full UCM.
+- L'onglet Analyse rouvert dans un fichier non déclaré, avec les seuls contrôles qui ne lisent pas la nomenclature (liaisons, contraste résolu, accessibilité) ; les contrôles du thème, de la structure et des couches restent propres à la structure UCM.
 - La Préparation et la liaison ne refusent plus `hors-ucm` quand l'étape 1 est remplie.
 
-Ce mode change quatre textes : `CONCEPT.md` et `README.md` (« seul l'Exporter offre l'agnostique »), `packages/plugin-architect/SPEC.md` (analyse et Préparation réservées à un fichier déclaré), la conception P28 (« Architect restant full UCM ») et le risque de P28 dans `pistes.json`. Palettes a déjà quitté cette règle.
+Ce mode change quatre textes : `CONCEPT.md` et `README.md` (« seul l'Exporter offre la structure libre »), `packages/plugin-architect/SPEC.md` (analyse et Préparation réservées à un fichier déclaré), la conception P28 (« Architect restant en structure UCM ») et le risque de P28 dans `pistes.json`. Palettes a déjà quitté cette règle.
 
 ## Décisions du mainteneur
 
 | Question | Décision |
 |---|---|
-| Mode agnostique (Q6) | Architect prend un mode agnostique, avec les changements de la section 9. La règle des deux périmètres change pour lui à la livraison. |
+| Mode structure libre (Q6) | Architect prend un mode structure libre, avec les changements de la section 9. La règle des deux périmètres change pour lui à la livraison. |
 | Expérience unique (Q7) | « Relier le composant » remplace la Préparation, les corrections de liaison et la propagation seulement si une maquette valide son expérience. Sinon, les écrans actuels restent. |
-| Tokens manquants en agnostique (Q8) | Architect relie les tokens existants et n'en crée aucun. La création reste propre au full UCM. |
+| Tokens manquants en structure libre (Q8) | Architect relie les tokens existants et n'en crée aucun. La création reste propre à la structure UCM. |
 | Réponses par emplacement (Q9, tranché par l'agent) | Elles se rangent dans le fichier Figma, sur le jeu de variants, dans les données partagées d'Architect (`ESPACE_ARCHITECT`) qui portent déjà la déclaration et la configuration. Elles suivent le composant d'un poste à l'autre et d'un designer à l'autre, et une nouvelle analyse les reprend. |
 | Variantes dessinées (Q1) | Le designer dessine les variantes qu'il veut, et Architect complète les autres. Chaque variante dessinée sert de source ; deux sources qui se contredisent pour une même variante à créer deviennent une question. |
 | Liste des variantes (Q2) | Le mainteneur et l'agent dressent la liste des axes et des valeurs avant Figma, dans une description du composant. Le découpage demande parfois plusieurs itérations : la description se modifie, et une nouvelle construction suit. |
@@ -190,7 +190,7 @@ Ce mode change quatre textes : `CONCEPT.md` et `README.md` (« seul l'Exporter o
 | Retouche après la construction (Q5) | Une dimension se retouche seulement par les tokens, jamais en valeur libre : une nouvelle construction garde donc la retouche. |
 | Chemin de la génération | Un composant neuf se génère depuis sa description par un mode d'un plugin UCM, qui construit le jeu de variants déjà relié aux variables. Le connecteur Figma de Claude est écarté pour son coût. « Relier le composant » reste le chemin d'un composant existant et d'un fichier non UCM. Cette ligne est suspendue par la décision suivante. |
 | Solution révisée (Q22) | La [solution révisée](./SOLUTION-REVISEE.md) est retenue. La construction dans Architect (vue Construction, variantes en instances d'une pièce) sort de la première version. Elle revient seulement si le chrono des dix postes du pilote de P30 montre un gain net positif (case 4.1 du plan). Le seuil de 4,5 h de duplication par composant lourd est retiré. L'outillage se limite aux gains de précision de « Relier le composant », à un plugin jetable de duplication et à la Préparation. Les questions Q10 à Q14, Q16 et Q18 tombent avec elle. |
-| Livraison sans nouvel écran (Q-A) | P31 commence par les couleurs internes, lots A à D, dans la liste actuelle de la Préparation, sans nouvel écran. La grille Variant × State, le mode agnostique, P-b et P-d partent dans P31b, l'étape 5 du plan, après la première vague de P30. |
+| Livraison sans nouvel écran (Q-A) | P31 commence par les couleurs internes, lots A à D, dans la liste actuelle de la Préparation, sans nouvel écran. La grille Variant × State, le mode structure libre, P-b et P-d partent dans P31b, l'étape 5 du plan, après la première vague de P30. |
 | Emplacements internes (Q-B) | P31 prend le lot des emplacements internes, le lot A. La case 8.4 de P22 se coche du hash du lot A, la case 0.15 se ferme par la règle de Q-M, et la case 8.5 part dans P31b. |
 | Place de la taille (Q-L) | La taille va dans un sous-composant (wrapper) quand l'hôte a déjà beaucoup de variantes : le Button a 90 variantes de type et de couleur, et trois tailles en donneraient 270. L'essai E3 est retiré. Le wrapper reste dans le lot A, qui écrit dans son maître seulement s'il est propre à l'hôte, et pose une question sinon (W1). |
 | Liaison d'une pièce (Q-M) | La règle dépend de la sorte de pièce. Une pièce neutre, comme Icon, reçoit sa couleur en surcharge dans le composant qui l'intègre. Une pièce à couleur propre, comme le label d'un Input, garde ses propres tokens dans son maître, et le composé ne la surcharge pas. D8 de P22 se clôt sur cette règle, et Q27 avec elle. |

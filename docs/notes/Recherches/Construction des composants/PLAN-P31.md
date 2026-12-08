@@ -7,7 +7,7 @@ Ce plan suit la piste P31 de `docs/notes/Recherches/Evolutions globales/pistes.j
 - Les essais emploient des composants inventés ou les captures de `_local/recettes/` ; aucune donnée du client n'entre dans un fichier suivi par Git.
 - Toute liaison dont la cible n'est pas exacte et unique devient une question.
 - Aucun lot de code ne commence avant la case 3.1.
-- P31 livre sans nouvel écran : les lots A à D passent par la liste actuelle de la Préparation (décision Q-A). La grille Variant × State, le mode agnostique, P-b comme proposition, P-d, le gabarit de réponses et la construction partent dans l'étape 5 (P31b), après la première vague de P30.
+- P31 livre sans nouvel écran : les lots A à D passent par la liste actuelle de la Préparation (décision Q-A). La grille Variant × State, le mode structure libre, P-b comme proposition, P-d, le gabarit de réponses et la construction partent dans l'étape 5 (P31b), après la première vague de P30.
 - La construction des variantes par Architect est reportée (décision Q22). La case 4.1 décide si elle revient.
 
 ## Étape 1. Mesure et conception
@@ -15,7 +15,7 @@ Ce plan suit la piste P31 de `docs/notes/Recherches/Evolutions globales/pistes.j
 - [x] 1.1 Mesurer la Préparation sur la capture du Button de `_local/recettes/` : variables proposées, cible de chaque valeur d'axe, questions, valeurs restées en dur, liaisons que le designer poserait encore à la main. (section 6, 382caf7b)
 - [x] 1.1b Refaire la mesure sur un composant dessiné en dur : le Button capturé est déjà relié (section 6 de la recherche). (382caf7b)
 - [x] 1.1c Analyser les pistes de construction, les critiquer, puis réviser la solution d'après l'usage réel des composants. (2d95525a, 7c92a031, 5102f509)
-- [x] 1.2 [Note de conception](./CONCEPTION-RELIER.md) des gains de précision de « Relier le composant » : P-a à P-e (section 8 de la recherche), la question par case Variant × State dans la liste de la Préparation, la règle `ring`, la recherche du thème sans casse, et le réglage de l'étape 1 en agnostique (section 9). (d5850931)
+- [x] 1.2 [Note de conception](./CONCEPTION-RELIER.md) des gains de précision de « Relier le composant » : P-a à P-e (section 8 de la recherche), la question par case Variant × State dans la liste de la Préparation, la règle `ring`, la recherche du thème sans casse, et le réglage de l'étape 1 en structure libre (section 9). (d5850931)
 - [x] 1.3 (mainteneur, fae8d0d8). Répondre à Q25 et Q26 de la recherche, puis valider la note. Q27 est tranchée par la décision Q-M. Q25 est acceptée et Q26 refusée.
 
 ## Étape 2. Interface
@@ -201,8 +201,8 @@ P37 livre les faits de nommage de `LayerLu` en 2.2 et les propositions de nom de
 
 Ces cases attendent la fin de la première vague de P30. Leur conception se lit dans la note de conception au commit d5850931 (sections 2, 5, 6 et 7). L'interface se conçoit en plusieurs allers-retours de maquettes HTML avec le mainteneur : une seule maquette ne valide jamais 5.2.
 
-- [ ] 5.1 (attend P30). Maquettes HTML de la grille Variant × State dans la liste de la Préparation, de la carte des composants sans tokens (P-d) et du réglage de l'étape 1 en agnostique, sur la galerie réelle, en sombre, en plusieurs tours : chaque tour reçoit les retours du mainteneur et donne le tour suivant.
+- [ ] 5.1 (attend P30). Maquettes HTML de la grille Variant × State dans la liste de la Préparation, de la carte des composants sans tokens (P-d) et du réglage de l'étape 1 en structure libre, sur la galerie réelle, en sombre, en plusieurs tours : chaque tour reçoit les retours du mainteneur et donne le tour suivant.
 - [ ] 5.2 (attend P30, mainteneur). Valider la maquette du dernier tour. Dépend de : 5.1.
-- [ ] 5.3 (attend P30). Écrire et livrer les lots de P31b : l'usage du token voisin comme proposition quand la grammaire n'a aucun candidat (P-b), la carte sans tokens (P-d), l'étape 1 en agnostique, le gabarit de réponses de la Préparation, et la construction des variantes si la case 4.1 la retient. La case 8.5 de P22 se coche du hash du lot agnostique. Dépend de : 5.2, 4.1.
-- [ ] 5.4 (attend P30). À la livraison de l'agnostique, mettre à jour les textes qui réservent Architect au full UCM : `CONCEPT.md`, `README.md`, `packages/plugin-architect/SPEC.md`, la conception P28 et le risque de P28 dans `pistes.json`. Dépend de : 5.3.
+- [ ] 5.3 (attend P30). Écrire et livrer les lots de P31b : l'usage du token voisin comme proposition quand la grammaire n'a aucun candidat (P-b), la carte sans tokens (P-d), l'étape 1 en structure libre, le gabarit de réponses de la Préparation, et la construction des variantes si la case 4.1 la retient. La case 8.5 de P22 se coche du hash du lot de la structure libre. Dépend de : 5.2, 4.1.
+- [ ] 5.4 (attend P30). À la livraison du mode structure libre, mettre à jour les textes qui réservent Architect à la structure UCM : `CONCEPT.md`, `README.md`, `packages/plugin-architect/SPEC.md`, la conception P28 et le risque de P28 dans `pistes.json`. Dépend de : 5.3.
 - [ ] 5.5 (attend P30, mainteneur). Essayer la liaison dans un fichier non UCM. Dépend de : 5.3.

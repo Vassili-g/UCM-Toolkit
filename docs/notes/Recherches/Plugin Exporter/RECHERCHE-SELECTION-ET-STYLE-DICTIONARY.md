@@ -381,7 +381,7 @@ combinaison de fichiers par build, que cette configuration énumère.
 
 ### 4.5 Où vit la conversion
 
-Deux règles du produit tranchent. Seul l'Exporter est agnostique, et les autres
+Deux règles du produit tranchent. Seul l'Exporter accepte une structure libre, et les autres
 outils suivent l'architecture UCM. Un consommateur ne reçoit aucun script UCM à
 lui : ce qui lui est livré passe par ce qu'`ucm init` écrit et par les paquets
 publiés.

@@ -69,7 +69,7 @@ Deux mesures manquent pour affiner l'ordre : les props et valeurs réellement em
 
 ## 3. L'outillage retenu
 
-1. Les gains de précision de « Relier le composant », sans nouvel écran (décisions Q7 et Q-A) : les lots A à C de P31, soit les emplacements internes et leur écriture, la sûreté des cibles avec la règle `ring` et le thème sans casse, et la question par case dans la liste de la Préparation. P-b comme proposition, P-d et le mode agnostique viennent après la première vague (P31b).
+1. Les gains de précision de « Relier le composant », sans nouvel écran (décisions Q7 et Q-A) : les lots A à C de P31, soit les emplacements internes et leur écriture, la sûreté des cibles avec la règle `ring` et le thème sans casse, et la question par case dans la liste de la Préparation. P-b comme proposition, P-d et le mode structure libre viennent après la première vague (P31b).
 2. Un plugin jetable dans `_local/` clone la variante dessinée en dur sur chaque combinaison retenue et la nomme, sans rien lier. Il se supprime à la fin du chantier, comme le veut la décision « Outillage » de P30.
 3. La Préparation actuelle crée les variables et lie, avec les règles du kit réparées au geste 1.
 4. Avant la première publication d'un composant, refaire son jeu revient à le supprimer et à recloner. Aucune instance n'existe encore hors du fichier.

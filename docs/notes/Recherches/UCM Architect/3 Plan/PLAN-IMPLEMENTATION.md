@@ -348,7 +348,7 @@ racine (§4.7). Aucun lot K ne monte de version (lot V).
   Figma (`paddingLeft`, `fills`, `strokes`…), `cible.indice` l'indice de la
   peinture, `cible.plage` la plage d'un texte ; `aRelire.axes` les valeurs du
   variant.
-- [x] (665cec7b, ce7a0c10 ; entrée du catalogue b6b6ed7f) **K5 · Full UCM, structure, scopes, modes.** Vague 3 · K3.
+- [x] (665cec7b, ce7a0c10 ; entrée du catalogue b6b6ed7f) **K5 · Structure UCM, scopes, modes.** Vague 3 · K3.
   Écrit : `kit/src/controles/{theme,structure}.ts`, leurs tests, et leurs lignes d'export dans `kit/src/controles/index.ts`.
   Lit : `docs/notes/Recherches/Plugin Architect/6 Contrôle de structure/RECHERCHE-CONTROLE-DE-STRUCTURE.md`, cas (a), (b), (c), (f) ; `kit/src/emplois/dossiers.ts`.
   Maquette : `t-structure`, `t-portees`.

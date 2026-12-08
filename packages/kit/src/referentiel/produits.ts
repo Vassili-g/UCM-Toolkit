@@ -52,7 +52,7 @@ export function architectureDuDocument(racine: RacineDuDocument): ArchitectureDu
   return lireLArchitectureDuFichier(racine.getSharedPluginData(ESPACE_ARCHITECT, CLE_ARCHITECTURE_DU_FICHIER));
 }
 
-/** Vrai seulement quand le document déclare `ucm` : le mode full UCM, seul à admettre les écritures et le sceau d'Architect. */
+/** Vrai seulement quand le document déclare `ucm` : le mode structure UCM, seul à admettre les écritures et le sceau d'Architect. */
 export function documentEnUcmComplet(racine: RacineDuDocument): boolean {
   return architectureDuDocument(racine) === 'ucm';
 }

@@ -6,7 +6,7 @@ Piste P28. Les 19 palettes primitives du client se mesurent maintenant. Leurs cl
 
 Le lead UX d'un client demande deux choses pour les palettes de couleur de son design system. Les contrastes doivent être garantis par le calcul. Les tons clairs doivent progresser plus régulièrement. L'architecture des tokens ne change pas, ou de façon minime. La base des palettes suit MUI et en a divergé. Le mainteneur a recalculé à la main les crans du Button pour que ses contrastes passent.
 
-Le mainteneur a ouvert une option. UCM Palettes peut ne plus être seulement full UCM, et choisir dans sa configuration un mode de calcul et d'interface. Ce n'est pas une obligation. La section 8 la compare au script hors plugin.
+Le mainteneur a ouvert une option. UCM Palettes peut ne plus être seulement en structure UCM, et choisir dans sa configuration un mode de calcul et d'interface. Ce n'est pas une obligation. La section 8 la compare au script hors plugin.
 
 ## 2. La donnée et ses limites
 
@@ -217,7 +217,7 @@ Les primitives sont rangées par teinte, et une marque les vise par la couche de
 ### (c) Plus que minime
 
 - Une rampe Dark propre à chaque palette remplace les accents ; tous les rôles Dark des palettes de marque se re-visent, soit 60 à 103 alias par marque.
-- La table `solid`, `surface`, `page` d'UCM remplace les rôles de MUI. C'est une migration vers full UCM, hors de la demande.
+- La table `solid`, `surface`, `page` d'UCM remplace les rôles de MUI. C'est une migration vers la structure UCM, hors de la demande.
 
 ## 8. L'outil
 
@@ -235,7 +235,7 @@ UCM Palettes recevrait une seconde architecture de référence, limitée aux pri
 
 Ce que la configuration choisit :
 
-- l'architecture de référence du fichier : full UCM, ou échelle imposée ;
+- l'architecture de référence du fichier : structure UCM, ou échelle imposée ;
 - la liste des crans de chaque palette, lue dans le fichier : 50 à 900, ou 50 à 1100 ;
 - les accents : hors du calcul, lus et montrés tels quels ;
 - le cran d'ancrage de chaque palette, proposé au cran de chroma maximale et choisi par le designer ;
@@ -283,7 +283,7 @@ Réécritures à faire, sans les faire ici :
 - `packages/kit/src/referentiel/produits.ts` : ce que Palettes lit et écrit dans cette architecture ;
 - `packages/kit/src/referentiel/vocabulaire.ts` : la borne des listes libres ;
 - [moteur-de-couleur.md](../../../../packages/couleur/invariants/moteur-de-couleur.md) : l'ancrage au cran de clarté la plus proche, la liste libre de 50 à 1050, la palette libre sans correction ni garantie, la clarté commune des crans clairs, la table unique ;
-- [ecriture.md](../../../../packages/plugin-palettes/invariants/ecriture.md) : la règle full UCM, le renommage à la reprise, la création des entrées manquantes ;
+- [ecriture.md](../../../../packages/plugin-palettes/invariants/ecriture.md) : la règle de la structure UCM, le renommage à la reprise, la création des entrées manquantes ;
 - la [spec de Palettes](../Plugin%20Palettes/1%20Recherche%20initiale/RECHERCHE-PLUGIN-PALETTES.md), sections 5, 7.1, 8.1, 9.4, 11.2 et 17.4 ;
 - `decisions.json` de `docs/notes/Recherches/Evolutions globales/` : la décision des deux périmètres.
 

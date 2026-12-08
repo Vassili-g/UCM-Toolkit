@@ -63,9 +63,9 @@ test('C89 : un token sans élément parmi les liens retire le candidat, et sans 
   assert.deepEqual(sansElement.corrections ?? [], []);
   assert.equal(sansElement.question?.saisie?.cibles.length, 1);
   const bon = layer('f', 'r', 'Frame 12', 'FRAME', { liaisons: [lien(0)] });
-  const agnostique = c89(releve([variant('a', [racine(), bon])]));
-  assert.deepEqual(agnostique.corrections ?? [], []);
-  assert.equal(agnostique.question?.saisie?.cibles.length, 1);
+  const libre = c89(releve([variant('a', [racine(), bon])]));
+  assert.deepEqual(libre.corrections ?? [], []);
+  assert.equal(libre.question?.saisie?.cibles.length, 1);
 });
 
 test('C89 : la proposition se calcule par cible, et ne s étend qu aux calques que la même propriété pilote avec le même candidat', () => {
