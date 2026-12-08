@@ -118,7 +118,7 @@ Formes d'objets nouvelles, toutes construites comme les mentions de P42 (un sign
 
 ## Étape 6. Exporter
 
-- [ ] 6.1 Lot 11, constats gardés par l'Exporter. Agent : `implementeur`. Dépend de : 3.2, la case 4.3 de [PLAN-MODE-TOKENS.md](../Plugin%20Exporter/PLAN-MODE-TOKENS.md).
+- [x] 6.1 Lot 11, constats gardés par l'Exporter. (46778d0c) Agent : `implementeur`. Dépend de : 3.2, la case 4.3 de [PLAN-MODE-TOKENS.md](../Plugin%20Exporter/PLAN-MODE-TOKENS.md).
   - Objectif : `packages/plugin-exporter/src/ui/components/CompteRendu.ts` rend les constats que la décision 3 de P33 garde par `creerCarteDeConstat`, avec la ligne Où (fichier du dépôt, collection, composant) et l'encart liste pour `elements`. `ConstatDeCollection` du mode Tokens prend la même carte. Les messages d'état restent des lignes du journal.
   - Tests : les huit constats gardés, un `ConstatDeCollection` de chaque genre.
   - Fin : `npm run test:paquet -- exporter`, `npm run typecheck`.
