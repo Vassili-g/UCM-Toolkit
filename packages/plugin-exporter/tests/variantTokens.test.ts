@@ -79,11 +79,16 @@ test('getSlotTokens déduit le rôle d’une clé qui n’en nomme aucun, depuis
   assert.deepEqual(warnings, []);
 });
 
-test('getSlotTokens avertit quand la largeur du stroke est une valeur brute', async () => {
+test('getSlotTokens avertit quand les largeurs par côté du stroke sont des valeurs brutes', async () => {
   const node = {
     type: 'RECTANGLE',
     name: 'Button ring',
     boundVariables: { strokes: [colorAlias] },
+    strokeWeight: Symbol.for('mixed'),
+    strokeTopWeight: 1,
+    strokeRightWeight: 0,
+    strokeBottomWeight: 1,
+    strokeLeftWeight: 1,
     strokeAlign: 'OUTSIDE',
     findAll: () => [],
   } as unknown as ComponentNode;
@@ -97,7 +102,7 @@ test('getSlotTokens avertit quand la largeur du stroke est une valeur brute', as
 
   assert.equal(tokens.strokes[0]?.width, null);
   assert.deepEqual(warnings, [
-    `Layer « Button ring », stroke weight : aucune variable Figma n'est reliée. Le développeur n'aura pas cette valeur. Reliez-la à une variable, puis réexportez.`,
+    `Layer « Button ring », stroke weight : les côtés ont des épaisseurs différentes, et aucun n'est relié à une variable. Le développeur n'aura pas ces épaisseurs. Reliez chaque côté dont l'épaisseur n'est pas nulle à une variable, puis réexportez.`,
   ]);
 });
 

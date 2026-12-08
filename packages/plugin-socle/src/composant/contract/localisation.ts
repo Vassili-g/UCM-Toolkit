@@ -11,6 +11,7 @@
  */
 
 import type { FamilleDePoint } from './famillesDePoint';
+import { champDuNoeud, maitreDe } from './porteeDAnalyse';
 
 /** Un canal d'accumulation de messages. L'identité du tableau est la clé. */
 type Canal = readonly string[];
@@ -34,6 +35,8 @@ export type SujetLocalisable = 'Layer' | 'Variant' | 'Component Set' | 'Frame';
 export type Sujet = {
   readonly texte: string;
   readonly nodeId: string;
+  /** Le calque analysé quand la sélection vise son maître. La publication garde son adresse. */
+  readonly nodeIdDOrigine?: string;
   /** Le nom du calque désigné, absent quand le sujet n'en nomme aucun. */
   readonly calque?: string;
 };
@@ -166,6 +169,19 @@ export function phraseDe(point: PointACorriger): string {
 }
 
 const registres = new WeakMap<Canal, Map<string, string[]>>();
+// Les copies de Map gardent leurs listes de cibles. Leur origine sert à publier la perte au calque analysé.
+const originesDesCibles = new WeakMap<readonly string[], readonly string[]>();
+
+/** Les calques analysés avant le déplacement des cibles vers leur maître, pour la publication. */
+export function calquesDePublication(cibles: readonly string[]): readonly string[] {
+  return originesDesCibles.get(cibles) ?? cibles;
+}
+
+function joindreLesCibles(premieres: readonly string[], suivantes: readonly string[] = []): string[] {
+  const cibles = [...new Set([...premieres, ...suivantes])];
+  originesDesCibles.set(cibles, [...new Set([...calquesDePublication(premieres), ...calquesDePublication(suivantes)])]);
+  return cibles;
+}
 
 /**
  * Les parties de chaque message, indexées par sa phrase compacte.
@@ -207,6 +223,57 @@ const registreDe = (canal: Canal): Map<string, string[]> => {
  */
 export function sujet(genre: SujetLocalisable, node: NodeLocalisable): Sujet {
   return { texte: `${genre} « ${node.name} »`, nodeId: node.id, calque: node.name };
+}
+
+type ComposantDuCalque = { instance: InstanceNode; maitre: ComponentNode; nom: string; variante?: string };
+
+async function composantDuCalque(node: SceneNode): Promise<ComposantDuCalque | null> {
+  if (!node.id?.startsWith('I') || !node.id.includes(';')) return null;
+  let parent = champDuNoeud<BaseNode | null>(node, 'parent');
+  while (parent && parent.type !== 'INSTANCE') parent = champDuNoeud<BaseNode | null>(parent, 'parent');
+  if (!parent || parent.type !== 'INSTANCE') return null;
+  const maitre = await maitreDe(parent);
+  if (!maitre) return null;
+  const jeu = champDuNoeud<BaseNode | null>(maitre, 'parent');
+  return { instance: parent, maitre, nom: jeu?.type === 'COMPONENT_SET' ? jeu.name : maitre.name,
+    ...(jeu?.type === 'COMPONENT_SET' ? { variante: maitre.name } : {}) };
+}
+
+function mentionDuComposant(composant: ComposantDuCalque, avecVariante: boolean): string {
+  return ` du composant « ${composant.nom} »${avecVariante ? mentionDeLaVariante(composant) : ''}`;
+}
+
+function mentionDeLaVariante(composant: ComposantDuCalque | null): string {
+  return composant?.variante ? ` (${composant.variante})` : '';
+}
+
+/** Le moteur garde le calque posé si le champ est surchargé ou si le maître vient d'une library. */
+export async function sujetDuChamp(node: SceneNode, champs: readonly string[], avecVariante = false): Promise<Sujet> {
+  const original = sujet('Layer', node);
+  const composant = await composantDuCalque(node);
+  if (!composant) return original;
+  const idDuMaitre = node.id.slice(node.id.lastIndexOf(';') + 1);
+  const surcharges = champDuNoeud<InstanceNode['overrides'] | undefined>(composant.instance, 'overrides');
+  // Sans relevé des surcharges, le moteur ne prouve pas que le champ est hérité.
+  const herite = surcharges !== undefined && champs.length > 0 && !surcharges.some(surcharge =>
+    (surcharge.id === node.id || surcharge.id === idDuMaitre)
+      && surcharge.overriddenFields.some(champ => champs.includes(champ)));
+  const viserLeMaitre = !composant.maitre.remote && herite;
+  return { ...original,
+    texte: original.texte + (viserLeMaitre || avecVariante ? mentionDuComposant(composant, avecVariante) : ''),
+    nodeId: viserLeMaitre ? idDuMaitre : node.id,
+    ...(viserLeMaitre ? { nodeIdDOrigine: node.id } : {}) };
+}
+
+/** Le second calque d'un conflit garde son nom et la variante qui le pose. */
+export async function calqueDansSaVariante(node: SceneNode): Promise<string> {
+  return `« ${node.name} »${mentionDeLaVariante(await composantDuCalque(node))}`;
+}
+
+/** Pousse les parties et la cible du champ après la lecture asynchrone de son maître. */
+export async function pousserSurLeMaitre(canal: string[], node: SceneNode, champs: readonly string[], constat: Constat): Promise<string> {
+  const cible = await sujetDuChamp(node, champs);
+  return pousserNote(canal, pointDe(cible.texte, constat), cible);
 }
 
 /**
@@ -285,9 +352,9 @@ export function sujetNomme(
  */
 export function noter(canal: Canal, message: string, sujetDuMessage: Sujet): string {
   const registre = registreDe(canal);
-  const nodeIds = registre.get(message);
-  if (!nodeIds) registre.set(message, [sujetDuMessage.nodeId]);
-  else if (!nodeIds.includes(sujetDuMessage.nodeId)) nodeIds.push(sujetDuMessage.nodeId);
+  const cible = [sujetDuMessage.nodeId];
+  originesDesCibles.set(cible, [sujetDuMessage.nodeIdDOrigine ?? sujetDuMessage.nodeId]);
+  registre.set(message, joindreLesCibles(registre.get(message) ?? [], cible));
   return message;
 }
 
@@ -438,7 +505,7 @@ export function reporterLocalisations(source: Canal, cible: Canal): void {
     const vers = registreDe(cible);
     for (const [message, nodeIds] of depuis) {
       const connus = vers.get(message) ?? [];
-      vers.set(message, [...connus, ...nodeIds.filter((nodeId) => !connus.includes(nodeId))]);
+      vers.set(message, joindreLesCibles(connus, nodeIds));
     }
   }
   // Les parties voyagent par le même chemin, et pour la même raison : un
@@ -479,6 +546,6 @@ export function reporterLocalisations(source: Canal, cible: Canal): void {
  */
 export function localisationsDe(canal: Canal): Map<string, readonly string[]> {
   const copie = new Map<string, readonly string[]>();
-  for (const [message, nodeIds] of registres.get(canal) ?? []) copie.set(message, [...nodeIds]);
+  for (const [message, nodeIds] of registres.get(canal) ?? []) copie.set(message, joindreLesCibles(nodeIds));
   return copie;
 }

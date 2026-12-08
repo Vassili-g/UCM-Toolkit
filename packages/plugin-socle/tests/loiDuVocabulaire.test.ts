@@ -115,6 +115,8 @@ const EXCEPTIONS: readonly Exception[] = [
   {"fichier":"src/composant/contract/nodeBindings.ts","entree":"?","mot":"layoutMode"},
   // Champ de lecture, clé de diagnostic ou type de nœud de l’API, jamais un libellé affiché.
   {"fichier":"src/composant/contract/nodeBindings.ts","entree":"?","mot":"layoutMode"},
+  // Le champ sert à reconnaître une surcharge, sans être affiché.
+  {"fichier":"src/composant/contract/nodeBindings.ts","entree":"?","mot":"layoutMode"},
   // Champ de lecture, clé de diagnostic ou type de nœud de l’API, jamais un libellé affiché.
   {"fichier":"src/composant/contract/nodeBindings.ts","entree":"?","mot":"layoutWrap"},
   // Champ de lecture, clé de diagnostic ou type de nœud de l’API, jamais un libellé affiché.

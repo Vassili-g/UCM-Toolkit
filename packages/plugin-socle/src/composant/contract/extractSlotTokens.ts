@@ -26,7 +26,7 @@ import {
 import { paintSiteRole, roleKind } from './semantics';
 import { isIconLayer } from './slotNames';
 import type { StrokeAlignment, StrokeWidth } from '@ucm-kit/core/format';
-import { estUneRacineDeVariant, phraseDe, pointDe, pousserLocalise, pousserNote, pousserPourLesVariants, sujet, sujetSansNode } from './localisation';
+import { calqueDansSaVariante, estUneRacineDeVariant, phraseDe, pointDe, pousserLocalise, pousserNote, pousserPourLesVariants, sujet, sujetDuChamp, sujetSansNode } from './localisation';
 import { enfantsDe, maitreDansLIndex, champDuNoeud, peinturesDuNoeud } from './porteeDAnalyse';
 import { avertissementsDesPeinturesNonUnies, REGISTRE_DES_PERTES } from './unsupportedProperties';
 export type { TokenResolver } from '../variables';
@@ -566,19 +566,20 @@ export async function getSlotTokens(
         continue;
       }
       // TODO(texte) Valider le cas d'un même stroke compté dans la mise en page sur un seul des deux layers.
-      pousserLocalise(warnings, 'Layer', binding.node, {
+      const cible = await sujetDuChamp(binding.node, [...BINDING_PATTERNS.strokeWidth.flat(), 'strokeAlign', 'strokesIncludedInLayout'], true);
+      pousserNote(warnings, pointDe(cible.texte, {
         famille: 'variables',
+        ...(known.value.inLayout === value.inLayout ? { champ: 'stroke' } : {}),
         manque: known.value.inLayout !== value.inLayout
           ? `son stroke ${toRef(binding.token)} est déjà posé par le layer « ${known.node.name} », dont l’auto layout le compte autrement dans la mise en page.`
-          : `son stroke ${toRef(binding.token)} est déjà posé par le layer `
-          + `« ${known.node.name} », avec une stroke weight ou un alignement différents.`,
+          : `le token ${toRef(binding.token)} a une autre épaisseur ou un autre alignement que sur ${await calqueDansSaVariante(known.node)}.`,
         impact: known.value.inLayout !== value.inLayout
           ? `Le développeur rendra les deux strokes comme celui de « ${known.node.name} ».`
           : `Le contrat ne garde que celui de « ${known.node.name} » : la stroke weight et `
           + `l'alignement de ce layer manqueront au développeur.`,
         action: `Réglez les deux strokes de la même façon, ou reliez-les à deux variables `
           + `différentes, puis réexportez.`,
-      });
+      }), cible);
       continue;
     }
 

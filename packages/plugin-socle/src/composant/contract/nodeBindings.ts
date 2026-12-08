@@ -26,7 +26,7 @@ import type {
   SizeDimensions,
   SlotSize,
 } from '@ucm-kit/core/format';
-import { estUneRacineDeVariant, pousserLocalise, pousserPourLesVariants } from './localisation';
+import { estUneRacineDeVariant, pousserPourLesVariants, pousserSurLeMaitre } from './localisation';
 import type { Constat, PointACorriger } from './localisation';
 
 /** Une liste d'alternatives ; tous les champs d'une alternative sont requis. */
@@ -438,7 +438,7 @@ function proprieteDe(label: string): { propriete?: string } {
 }
 
 /** Signale un champ qu'aucune variable ne porte, une fois pour toutes les racines d'un set. */
-function signalerSansVariable(node: SceneNode, label: string, warnings: string[]): void {
+async function signalerSansVariable(node: SceneNode, label: string, warnings: string[], champs: readonly string[]): Promise<void> {
   const propre = TEXTES_SANS_VARIABLE[label];
   if (estUneRacineDeVariant(warnings, node)) {
     pousserPourLesVariants(warnings, node, propre?.variants ?? {
@@ -450,7 +450,19 @@ function signalerSansVariable(node: SceneNode, label: string, warnings: string[]
     });
     return;
   }
-  pousserLocalise(warnings, 'Layer', node, propre?.calque ?? {
+  if (label === 'stroke weight') {
+    const epaisseurs = Object.keys(SIDE_KEYS.strokeWidth).map(champ => champDuNoeud(node, champ));
+    if (epaisseurs.every(valeur => typeof valeur === 'number') && new Set(epaisseurs).size > 1) {
+      await pousserSurLeMaitre(warnings, node, champs, {
+        ...proprieteDe(label), famille: 'variables', champ: label,
+        manque: "les côtés ont des épaisseurs différentes, et aucun n'est relié à une variable.",
+        impact: "Le développeur n'aura pas ces épaisseurs.",
+        action: "Reliez chaque côté dont l'épaisseur n'est pas nulle à une variable, puis réexportez.",
+      });
+      return;
+    }
+  }
+  await pousserSurLeMaitre(warnings, node, champs, propre?.calque ?? {
     ...proprieteDe(label),
     famille: 'variables',
     champ: label,
@@ -520,7 +532,7 @@ async function resolveGroup<K extends string>(
       });
       return null;
     }
-    pousserLocalise(warnings, 'Layer', node, {
+    await pousserSurLeMaitre(warnings, node, ['layoutMode'], {
       famille: 'disposition',
       manque: `il n'utilise pas d'auto layout, donc Figma ne lui applique ni gap ni padding.`,
       impact: `Le contrat ne précisera pas les espacements de ce layer.`,
@@ -557,7 +569,7 @@ async function resolveGroup<K extends string>(
       });
       return null;
     }
-    pousserLocalise(warnings, 'Layer', node, {
+    await pousserSurLeMaitre(warnings, node, ['counterAxisAlignContent'], {
       propriete: 'counterAxisAlignContent',
       famille: 'variables',
       manque: `son vertical gap est réglé sur « Auto », donc Figma répartit lui-même `
@@ -626,7 +638,7 @@ async function resolveGroup<K extends string>(
         });
         return null;
       }
-      pousserLocalise(warnings, 'Layer', node, {
+      await pousserSurLeMaitre(warnings, node, alternatives.flat(), {
         ...proprieteDe(label),
         famille: 'variables',
         champ: label,
@@ -651,7 +663,7 @@ async function resolveGroup<K extends string>(
         });
         return null;
       }
-      pousserLocalise(warnings, 'Layer', node, {
+      await pousserSurLeMaitre(warnings, node, alternatives.flat(), {
         ...proprieteDe(label),
         famille: 'variables',
         champ: label,
@@ -716,7 +728,7 @@ async function resolveGroup<K extends string>(
           });
         }
       } else if (details.length > 0) {
-        pousserLocalise(warnings, 'Layer', node, {
+        await pousserSurLeMaitre(warnings, node, alternatives.flat(), {
           ...proprieteDe(label),
           famille: 'variables',
           champ: label,
@@ -732,7 +744,7 @@ async function resolveGroup<K extends string>(
   const withBindings = resolved.filter((entry) => entry.aliases.some(Boolean));
   if (withBindings.length === 0) {
     if (hasImplicitDefaultValue(node, alternatives)) return null;
-    signalerSansVariable(node, label, warnings);
+    await signalerSansVariable(node, label, warnings, alternatives.flat());
     return null;
   }
 
@@ -755,7 +767,7 @@ async function resolveGroup<K extends string>(
       : null,
   ].filter((detail): detail is string => Boolean(detail));
 
-  pousserLocalise(warnings, 'Layer', node, {
+  await pousserSurLeMaitre(warnings, node, alternatives.flat(), {
     ...proprieteDe(label),
     famille: 'variables',
     champ: label,
@@ -896,7 +908,7 @@ export async function resolveOpacity(
 ): Promise<string | null> {
   if (!exposesAnyField(node, BINDING_PATTERNS.opacity)) return null;
   if (ecartAuPrincipal && !firstVariableAlias(getBinding(node, 'opacity'))) {
-    signalerSansVariable(node, fieldLabel('opacity'), warnings);
+    await signalerSansVariable(node, fieldLabel('opacity'), warnings, ['opacity']);
     return null;
   }
   return resolveField(node, BINDING_PATTERNS.opacity, fieldLabel('opacity'), resolver, warnings);
@@ -1049,7 +1061,7 @@ export async function resolveSizeBounds(
       action: `Reliez ces paramètres à une variable dans chaque variant concerné, puis réexportez.`,
     });
   } else if (unbound.length > 0) {
-    pousserLocalise(warnings, 'Layer', node, {
+    await pousserSurLeMaitre(warnings, node, unbound, {
       famille: 'variables',
       manque: `il fixe ${unbound.map(fieldLabel).join(', ')} sans variable Figma.`,
       impact: `Le contrat ne publie que les bornes reliées à une variable : le développeur `
