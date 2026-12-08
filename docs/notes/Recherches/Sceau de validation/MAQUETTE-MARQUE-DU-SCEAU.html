@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marque du sceau dans Figma</title>
+<!-- Case 3.4 de PLAN-P34.md. Canevas de Figma en thème sombre, dessiné à la main : aucune feuille d'un plugin n'est en jeu. Textes provisoires. -->
+<style>
+  :root {
+    --page: #161616; --texte: #eeeeee; --texte-second: #b3b3b3; --trait: #333333;
+    --canevas: #1e1e1e; --panneau: #2c2c2c; --composant: #9747ff;
+    --tenu: #14ae5c; --verifier: #f2994a; --info: #0d99ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 32px 40px 80px; background: var(--page); color: var(--texte); font: 12px/1.5 Inter, system-ui, sans-serif; }
+  h1 { font-size: 20px; margin: 0 0 6px; }
+  h2 { font-size: 15px; margin: 40px 0 4px; border-top: 1px solid var(--trait); padding-top: 24px; }
+  h3 { font-size: 12px; margin: 0 0 8px; color: var(--texte-second); font-weight: 600; }
+  p { max-width: 860px; color: var(--texte-second); margin: 4px 0 8px; }
+  .etat { display: inline-block; font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 3px; margin-left: 6px; vertical-align: 2px; background: #3a3a3a; color: var(--texte-second); }
+  .etat.ouvert { background: #4a3520; color: var(--verifier); }
+  .rangee { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 12px; }
+  .cas { width: 340px; }
+  .canevas { position: relative; height: 230px; background: var(--canevas); border-radius: 6px; overflow: hidden; }
+  .jeu { position: absolute; left: 40px; top: 70px; width: 200px; padding: 14px; border: 1px dashed var(--composant); border-radius: 4px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .jeu.selectionne { border-style: solid; box-shadow: 0 0 0 1px var(--info); }
+  .nom-du-jeu { position: absolute; left: 40px; top: 50px; color: var(--composant); font-size: 11px; }
+  .variant { height: 28px; border-radius: 6px; background: #3d3d3d; color: #dddddd; display: flex; align-items: center; justify-content: center; font-size: 10px; }
+  .variant.plein { background: #5b4bd6; color: #ffffff; }
+  .legende { margin-top: 6px; color: var(--texte-second); min-height: 36px; }
+  /* Option A : annotation de Figma. */
+  .annotation { position: absolute; left: 252px; top: 34px; width: 80px; }
+  .annotation .carte { background: #ffffff; color: #1e1e1e; border-radius: 6px; padding: 6px 7px; font-size: 9.5px; line-height: 1.35; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+  .annotation .categorie { display: inline-block; font-size: 8.5px; font-weight: 700; color: #ffffff; border-radius: 3px; padding: 0 4px; margin-bottom: 3px; }
+  .annotation .lien { position: absolute; left: -12px; top: 52px; width: 12px; border-top: 1px solid; }
+  /* Option B : calque témoin. */
+  .temoin { position: absolute; left: 40px; top: 22px; display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 10px; font-size: 10px; font-weight: 600; color: #ffffff; }
+  .temoin .verrou { opacity: .7; font-size: 9px; }
+  /* Option C : statut du Dev Mode. */
+  .statut { position: absolute; left: 170px; top: 44px; display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 4px; font-size: 10px; font-weight: 600; }
+  /* Option D : panneau de droite. */
+  .panneau { position: absolute; right: 0; top: 0; bottom: 0; width: 96px; background: var(--panneau); border-left: 1px solid #444; padding: 8px 7px; font-size: 9px; color: #cccccc; }
+  .panneau .titre { font-weight: 600; color: #ffffff; margin-bottom: 4px; }
+  .panneau .bouton { margin-top: 6px; padding: 3px 4px; border: 1px solid #555; border-radius: 4px; text-align: center; color: #ffffff; }
+  .rangee.d .jeu, .rangee.d .nom-du-jeu { left: 24px; }
+  .rangee.d .jeu { width: 180px; }
+  table { border-collapse: collapse; margin-top: 12px; max-width: 1100px; }
+  th, td { text-align: left; vertical-align: top; padding: 6px 10px; border-bottom: 1px solid var(--trait); }
+  th { color: var(--texte-second); font-weight: 600; }
+  textarea { width: 100%; min-height: 40px; background: #222; color: var(--texte); border: 1px solid #444; border-radius: 4px; font: inherit; }
+  @media (max-width: 760px) { body { padding: 16px; } .cas { width: 100%; } }
+</style>
+</head>
+<body>
+<h1>Marque du sceau dans Figma</h1>
+<p>Case 3.4 du plan de P34. Chaque option est montrée sur le component set inventé « BaliseAction », dans trois cas : validé, analysé et refusé, retouché après la validation. Les faits et les sources sont dans la section « Marque visible dans Figma » de RECHERCHE-SCEAU-DE-VALIDATION.md. Les textes sont provisoires.</p>
+<p>Le cas « retouché » est le même dans les quatre options : le designer modifie le composant après la validation, plugin fermé. L'Exporter refuse ce composant, car son empreinte a changé. La marque se met à jour seulement à la prochaine analyse d'Architect, sauf pour le statut du Dev Mode.</p>
+
+<h2>A. Annotation colorée <span class="etat">option</span></h2>
+<p>Architect écrit une annotation dans une catégorie « UCM » du fichier. Elle se voit probablement en mode Design, selon un réglage d'affichage dont le défaut n'est pas documenté. Elle n'apparaît pas sur les instances.</p>
+<div class="rangee">
+  <div class="cas">
+    <h3>Validé</h3>
+    <div class="canevas">
+      <div class="nom-du-jeu">◇ BaliseAction</div>
+      <div class="jeu"><div class="variant plein">Primaire</div><div class="variant">Secondaire</div><div class="variant plein">Survol</div><div class="variant">Désactivé</div></div>
+      <div class="annotation"><span class="lien" style="border-color:var(--tenu)"></span><div class="carte"><span class="categorie" style="background:var(--tenu)">UCM</span><br>Validé pour l’export le 8 déc. à 10:42.</div></div>
+    </div>
+    <div class="legende">La catégorie verte dit l'état. Le texte porte la date.</div>
+  </div>
+  <div class="cas">
+    <h3>Analysé et refusé</h3>
+    <div class="canevas">
+      <div class="nom-du-jeu">◇ BaliseAction</div>
+      <div class="jeu"><div class="variant plein">Primaire</div><div class="variant">Secondaire</div><div class="variant plein">Survol</div><div class="variant">Désactivé</div></div>
+      <div class="annotation"><span class="lien" style="border-color:var(--verifier)"></span><div class="carte"><span class="categorie" style="background:var(--verifier)">UCM</span><br>Pas encore validé pour l’export. 2 constats restent ouverts.</div></div>
+    </div>
+    <div class="legende">Une seconde catégorie, orange. Question 12.</div>
+  </div>
+  <div class="cas">
+    <h3>Retouché après la validation</h3>
+    <div class="canevas">
+      <div class="nom-du-jeu">◇ BaliseAction</div>
+      <div class="jeu"><div class="variant plein">Primaire</div><div class="variant">Secondaire</div><div class="variant plein" style="background:#8a3ad6">Survol</div><div class="variant">Désactivé</div></div>
+      <div class="annotation"><span class="lien" style="border-color:var(--tenu)"></span><div class="carte"><span class="categorie" style="background:var(--tenu)">UCM</span><br>Validé pour l’export le 8 déc. à 10:42.</div></div>
+    </div>
+    <div class="legende">La marque reste verte. Seule la date dit au designer que la retouche est plus récente.</div>
+  </div>
+</div>
+
+<h2>B. Calque témoin <span class="etat">recommandé</span></h2>
+<p>Architect pose un calque verrouillé au-dessus du component set, comme il pose déjà le conteneur des règles d'usage à côté du composant. Il se voit sur tout plan et sans réglage. Il ajoute un nœud par composant sur la page.</p>
+<div class="rangee">
+  <div class="cas">
+    <h3>Validé</h3>
+    <div class="canevas">
+      <div class="temoin" style="background:var(--tenu)">✓ Validé pour l’export · 8 déc. <span class="verrou">🔒</span></div>
+      <div class="nom-du-jeu">◇ BaliseAction</div>
+      <div class="jeu"><div class="variant plein">Primaire</div><div class="variant">Secondaire</div><div class="variant plein">Survol</div><div class="variant">Désactivé</div></div>
+    </div>
+    <div class="legende">Lisible sans sélection, au zoom de travail.</div>
+  </div>
+  <div class="cas">
+    <h3>Analysé et refusé</h3>
+    <div class="canevas">
+      <div class="temoin" style="background:var(--verifier)">Pas encore validé · 2 constats <span class="verrou">🔒</span></div>
+      <div class="nom-du-jeu">◇ BaliseAction</div>
+      <div class="jeu"><div class="variant plein">Primaire</div><div class="variant">Secondaire</div><div class="variant plein">Survol</div><div class="variant">Désactivé</div></div>
+    </div>
+    <div class="legende">Question 12.</div>
+  </div>
+  <div class="cas">
+    <h3>Retouché après la validation</h3>
+    <div class="canevas">
+      <div class="temoin" style="background:var(--tenu)">✓ Validé pour l’export · 8 déc. <span class="verrou">🔒</span></div>
+      <div class="nom-du-jeu">◇ BaliseAction</div>
+      <div class="jeu"><div class="variant plein">Primaire</div><div class="variant">Secondaire</div><div class="variant plein" style="background:#8a3ad6">Survol</div><div class="variant">Désactivé</div></div>
+    </div>
+    <div class="legende">Même limite que l'annotation : la date seule parle de la retouche.</div>
+  </div>
+</div>
+
+<h2>C. Statut du Dev Mode <span class="etat">option</span></h2>
+<p>Architect pose le statut « Ready for dev ». Figma passe seul le statut à « Changed » quand le composant change. Le statut demande le plan Professional et un siège Full ou Dev. Il n'a aucune valeur pour « refusé », et il écrase le statut que l'équipe pose pour ses développeurs.</p>
+<div class="rangee">
+  <div class="cas">
+    <h3>Validé</h3>
+    <div class="canevas">
+      <div class="nom-du-jeu">◇ BaliseAction</div>
+      <div class="statut" style="background:#0f3d24;color:var(--tenu)">&lt;/&gt; Ready for dev</div>
+      <div class="jeu"><div class="variant plein">Primaire</div><div class="variant">Secondaire</div><div class="variant plein">Survol</div><div class="variant">Désactivé</div></div>
+    </div>
+    <div class="legende">Le libellé est celui de Figma, en anglais, et ne parle pas d'UCM.</div>
+  </div>
+  <div class="cas">
+    <h3>Analysé et refusé</h3>
+    <div class="canevas">
+      <div class="nom-du-jeu">◇ BaliseAction</div>
+      <div class="jeu"><div class="variant plein">Primaire</div><div class="variant">Secondaire</div><div class="variant plein">Survol</div><div class="variant">Désactivé</div></div>
+    </div>
+    <div class="legende">Aucune marque possible : un refus ressemble à un composant jamais analysé.</div>
+  </div>
+  <div class="cas">
+    <h3>Retouché après la validation</h3>
+    <div class="canevas">
+      <div class="nom-du-jeu">◇ BaliseAction</div>
+      <div class="statut" style="background:#1d2f4d;color:var(--info)">&lt;/&gt; Changed</div>
+      <div class="jeu"><div class="variant plein">Primaire</div><div class="variant">Secondaire</div><div class="variant plein" style="background:#8a3ad6">Survol</div><div class="variant">Désactivé</div></div>
+    </div>
+    <div class="legende">Seule option qui montre la retouche sans plugin. Figma le montre aussi pour une retouche sans effet sur le contrat.</div>
+  </div>
+</div>
+
+<h2>D. Bouton de relance <span class="etat">complément</span></h2>
+<p>Architect écrit une description de trois lignes et un bouton « Ouvrir dans UCM Architect » dans le panneau de droite. Ils se voient seulement quand le designer sélectionne le composant. Ce complément s'ajoute à A, B ou C.</p>
+<div class="rangee d">
+  <div class="cas">
+    <h3>Validé, composant sélectionné</h3>
+    <div class="canevas">
+      <div class="nom-du-jeu">◇ BaliseAction</div>
+      <div class="jeu selectionne"><div class="variant plein">Primaire</div><div class="variant">Secondaire</div><div class="variant plein">Survol</div><div class="variant">Désactivé</div></div>
+      <div class="panneau"><div class="titre">Plugin</div>Validé pour l’export le 8 déc. à 10:42.<div class="bouton">Ouvrir dans UCM Architect</div></div>
+    </div>
+    <div class="legende">Le bouton rouvre Architect sur ce composant.</div>
+  </div>
+  <div class="cas">
+    <h3>Analysé et refusé, composant sélectionné</h3>
+    <div class="canevas">
+      <div class="nom-du-jeu">◇ BaliseAction</div>
+      <div class="jeu selectionne"><div class="variant plein">Primaire</div><div class="variant">Secondaire</div><div class="variant plein">Survol</div><div class="variant">Désactivé</div></div>
+      <div class="panneau"><div class="titre">Plugin</div>Pas encore validé pour l’export. 2 constats restent ouverts.<div class="bouton">Ouvrir dans UCM Architect</div></div>
+    </div>
+    <div class="legende">&nbsp;</div>
+  </div>
+  <div class="cas">
+    <h3>Rien de sélectionné</h3>
+    <div class="canevas">
+      <div class="nom-du-jeu">◇ BaliseAction</div>
+      <div class="jeu"><div class="variant plein">Primaire</div><div class="variant">Secondaire</div><div class="variant plein">Survol</div><div class="variant">Désactivé</div></div>
+    </div>
+    <div class="legende">Rien sur le canevas : seul, ce moyen ne répond pas à la demande.</div>
+  </div>
+</div>
+
+<h2>Écartée : description du composant</h2>
+<p>La description porte la documentation du designer et part avec la library. Y écrire un état mêlerait la validation au texte que lisent les développeurs.</p>
+
+<h2>Questions au mainteneur</h2>
+<table>
+  <tr><th>N°</th><th>Question</th><th>Proposition</th><th>État</th><th>Votre retour</th></tr>
+  <tr><td>11</td><td>Quel moyen porte la marque visible ?</td><td>Le calque témoin (B), avec le bouton de relance (D). Le statut du Dev Mode (C) si l'équipe ne s'en sert pas et a le plan Professional.</td><td><span class="etat ouvert">ouvert</span></td><td><textarea aria-label="Retour sur la question 11"></textarea></td></tr>
+  <tr><td>12</td><td>Un composant analysé et refusé porte-t-il une marque « Pas encore validé » ?</td><td>Oui. Un composant jamais analysé ne porte aucune marque.</td><td><span class="etat ouvert">ouvert</span></td><td><textarea aria-label="Retour sur la question 12"></textarea></td></tr>
+  <tr><td>13</td><td>Un calque témoin supprimé par le designer revient-il à la pose suivante ?</td><td>Oui : la marque suit le sceau.</td><td><span class="etat ouvert">ouvert</span></td><td><textarea aria-label="Retour sur la question 13"></textarea></td></tr>
+</table>
+</body>
+</html>
