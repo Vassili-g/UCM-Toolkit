@@ -57,7 +57,7 @@ export const EXCLUSIONS: Readonly<Record<string, GroupeExclu[]>> = {
     },
     {
       motif: "Règle des mentions que le rendu des cartes des plugins lit ; la page montre les cartes, pas la construction d'une mention.",
-      noms: ["SIGNES_DES_TYPES_DE_LAYER", "VARIANTES_MONTREES_AVANT_LE_RESTE", "mentionDeComposantImbrique", "mentionDeLayer", "mentionDeMode", "mentionDeVariantes", "signeDuTypeDeLayer", "valeursAPrefixer"],
+      noms: ["FOND_DE_CARTE", "SIGNES_DES_CHAMPS", "SIGNES_DES_SCOPES", "SIGNES_DES_TYPES_DE_LAYER", "VARIANTES_MONTREES_AVANT_LE_RESTE", "mentionDeChamp", "mentionDeCollection", "mentionDeComposantImbrique", "mentionDeFichier", "mentionDeLayer", "mentionDeMode", "mentionDePalette", "mentionDeRole", "mentionDeScope", "mentionDeToken", "mentionDeValeurEnDur", "mentionDeVariable", "mentionDeVariantes", "signeDuTypeDeLayer", "valeursAPrefixer"],
     },
   ],
   "export ./emplois": [

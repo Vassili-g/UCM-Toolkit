@@ -249,7 +249,7 @@ test('chaque type de layer a un signe du kit, et un type inconnu n’en a pas', 
   for (const [type, signe] of Object.entries(SIGNES_DES_TYPES_DE_LAYER)) assert.ok(ids.has(signe), `${type} → ${signe}`);
   assert.equal(signeDuTypeDeLayer('TEXT'), 'text');
   assert.equal(signeDuTypeDeLayer('INSTANCE'), 'instance');
-  assert.equal(signeDuTypeDeLayer('BOOLEAN_OPERATION'), 'vector');
+  assert.equal(signeDuTypeDeLayer('BOOLEAN_OPERATION'), 'boolean');
   assert.equal(signeDuTypeDeLayer('HEURE_INCONNUE'), undefined);
 });
 
