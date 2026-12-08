@@ -522,6 +522,22 @@ window.REFERENTIEL = {
      "grille": 16
     },
     {
+     "id": "champ-fill",
+     "libelle": "champ fill",
+     "sens": "Le champ fill de Figma, cité sans couleur : un carré plein.",
+     "emploi": "Le champ fill d’un layer cité sans sa couleur. Pour la couleur lue, prendre `usage-fill`.",
+     "trace": "<rect x=\"3\" y=\"3\" width=\"10\" height=\"10\" rx=\"2\" fill=\"currentColor\" stroke=\"none\"/>",
+     "grille": 16
+    },
+    {
+     "id": "champ-stroke",
+     "libelle": "champ stroke",
+     "sens": "Le champ stroke de Figma, cité sans couleur : un carré cerné.",
+     "emploi": "Le champ stroke d’un layer cité sans sa couleur. Pour la couleur lue, prendre `usage-stroke`.",
+     "trace": "<rect x=\"3.5\" y=\"3.5\" width=\"9\" height=\"9\" rx=\"2\" stroke-width=\"2.2\"/>",
+     "grille": 16
+    },
+    {
      "id": "usage-effet",
      "libelle": "shadow",
      "sens": "Couleur d’un effet.",
@@ -1034,11 +1050,67 @@ window.REFERENTIEL = {
      "grille": 16
     },
     {
+     "id": "section",
+     "libelle": "section",
+     "sens": "Une section de Figma, l’étiquette posée sur le canevas.",
+     "emploi": "Une section de Figma. Pour un frame, prendre `frame`.",
+     "trace": "<path d=\"M2.5 6h11v7.5h-11zM2.5 6V3h5v3\"/>",
+     "grille": 16
+    },
+    {
      "id": "text",
      "libelle": "text",
      "sens": "Un layer texte.",
      "emploi": "Un layer texte, et une property texte de composant que la famille « Property » reprend. Pour le style d’un texte, prendre `text-style`.",
      "trace": "<path d=\"M3.5 4.5V3h9v1.5M8 3v10M6.3 13h3.4\"/>",
+     "grille": 16
+    },
+    {
+     "id": "rectangle",
+     "libelle": "rectangle",
+     "sens": "Un rectangle.",
+     "emploi": "Un rectangle. Pour un cadre qui contient des layers, prendre `frame`.",
+     "trace": "<rect x=\"3\" y=\"3\" width=\"10\" height=\"10\" rx=\"1\"/>",
+     "grille": 16
+    },
+    {
+     "id": "ellipse",
+     "libelle": "ellipse",
+     "sens": "Une ellipse.",
+     "emploi": "Une ellipse ou un cercle. Pour un tracé libre, prendre `vector`.",
+     "trace": "<circle cx=\"8\" cy=\"8\" r=\"5.2\"/>",
+     "grille": 16
+    },
+    {
+     "id": "line",
+     "libelle": "line",
+     "sens": "Une ligne.",
+     "emploi": "Une ligne droite. Pour un tracé à courbes, prendre `vector`.",
+     "trace": "<path d=\"M3.5 12.5 12.5 3.5\"/>",
+     "grille": 16
+    },
+    {
+     "id": "polygon",
+     "libelle": "polygon",
+     "sens": "Un polygone.",
+     "emploi": "Un polygone. Pour une étoile, prendre `star`.",
+     "trace": "<path d=\"M8 3 13.5 12.5h-11z\"/>",
+     "grille": 16
+    },
+    {
+     "id": "star",
+     "libelle": "star",
+     "sens": "Une étoile.",
+     "emploi": "Une étoile à branches. Pour la couleur d’une icône, prendre `usage-icone`.",
+     "trace": "<path d=\"m8 2.6 1.6 3.4 3.7.5-2.7 2.6.7 3.7L8 11l-3.3 1.8.7-3.7-2.7-2.6 3.7-.5z\"/>",
+     "grille": 16
+    },
+    {
+     "id": "boolean",
+     "libelle": "boolean",
+     "sens": "Une opération booléenne : deux formes combinées.",
+     "emploi": "Une opération booléenne de Figma. Pour un tracé simple, prendre `vector`.",
+     "trace": "<rect x=\"2.5\" y=\"2.5\" width=\"7\" height=\"7\"/><rect x=\"6.5\" y=\"6.5\" width=\"7\" height=\"7\"/>",
      "grille": 16
     },
     {
@@ -1507,6 +1579,14 @@ window.REFERENTIEL = {
      "sens": "La pull request ou la merge request ouverte.",
      "emploi": "La demande de fusion ouverte, pull request ou merge request. Pour le numéro du kit, prendre `version`.",
      "trace": "<circle cx=\"4\" cy=\"3.5\" r=\"1.6\"/><circle cx=\"4\" cy=\"12.5\" r=\"1.6\"/><circle cx=\"12\" cy=\"12.5\" r=\"1.6\"/><path d=\"M4 5.1v5.8M4 6.5c0 3.5 8 2 8 4.4\"/>",
+     "grille": 16
+    },
+    {
+     "id": "fichier",
+     "libelle": "fichier du dépôt",
+     "sens": "Un fichier du dépôt : ucm.config.json, un contrat.",
+     "emploi": "Un fichier du dépôt cité par son chemin. Pour le contrat publié en général, prendre `contrat`.",
+     "trace": "<path d=\"M4 2.5h5l3 3v8H4z\"/><path d=\"M9 2.5v3h3\"/>",
      "grille": 16
     },
     {
