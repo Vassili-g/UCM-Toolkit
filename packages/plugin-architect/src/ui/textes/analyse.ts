@@ -45,6 +45,16 @@ export const TEXTES_ANALYSE = {
     aucunTitre: (nom: string, variants: number): string => `Aucun constat sur ${variants > 1 ? `les ${variants} variantes` : 'la variante'} ${de(nom)}.`,
     aucunMeta: 'Contrôlés : nommage, liaisons, tailles, tokens, variantes, contraste, typographie, règles d’usage, export.',
     aucunVisible: (ignores: number): string => `Aucun constat visible, ${ignores} ${ignores > 1 ? 'ignorés' : 'ignoré'}.`,
+    /** L'état du sceau de validation (P34), sous le résumé du panneau. */
+    sceau: {
+      valide: 'Validé pour l’export.',
+      constatsOuverts: (ouverts: number): string => (ouverts > 1
+        ? `Pas encore validé pour l’export. ${ouverts} constats restent ouverts. Corrigez-les ou ignorez-les.`
+        : 'Pas encore validé pour l’export. 1 constat reste ouvert. Corrigez-le ou ignorez-le.'),
+      analysePartielle: 'Pas validé pour l’export. L’analyse n’a pas tout lu. Relancez l’analyse.',
+      sansContrat: 'Pas validé pour l’export. Architect n’a pas pu décrire ce composant. Relancez l’analyse. S’il reste, signalez-le par Rapport.',
+      ecritureRefusee: 'Pas validé pour l’export. Figma n’a pas laissé enregistrer la validation. Vérifiez que vous pouvez modifier ce fichier, puis relancez l’analyse.',
+    },
     partielleTitre: 'Analyse partielle.',
     /** Une ligne par cause ; jamais « N lus sur N » : le total d'une lecture partielle dépasse toujours ce qui a été lu. */
     partielleCauses: {

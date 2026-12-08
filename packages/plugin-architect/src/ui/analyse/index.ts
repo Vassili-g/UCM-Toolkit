@@ -37,6 +37,7 @@ import type { VueComposant } from '../vues/composant';
 import { estHorsUcm } from '../vues/horsUcm';
 import { creerLAlerteDeLHote } from './hote';
 import { contenuDuRapport, nomDuRapport } from './rapport';
+import { ligneDuSceau } from './sceau';
 
 const T = TEXTES.panneauDesConstats;
 const P = TEXTES.panneau;
@@ -433,6 +434,13 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
   /** L'alerte du composant qui pose la pièce interne ; son choix relance l'analyse avec l'hôte désigné. */
   const alerteDeLHote = (analyse: AnalyseRecue): HTMLElement[] => (analyse.hotes ? [creerLAlerteDeLHote(analyse.hotes, (hote) => app.analyser('analyser', hote))] : []);
 
+  /** La ligne du sceau, sous le résumé ; une analyse périmée ne la montre plus. */
+  const alerteDuSceau = (analyse: AnalyseRecue): HTMLElement[] => {
+    if (!analyse.sceau || analyse.perimee) return [];
+    const { type, texte } = ligneDuSceau(analyse.sceau);
+    return [creerAlerte(type, { texte })];
+  };
+
   function enfants(): HTMLElement[] {
     const { lecture } = etat.composant;
     const brute = etat.analyse;
@@ -486,7 +494,7 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
     if (analyse.statut === 'partielle') {
       if (!analyse.perimee) alertes.push(alerteDeLaPartielle(analyse.causes));
     } else if (analyse.constats.length === 0 && ignoresDe(analyse).length === 0 && !aPreparer(analyse) && !aDesLiaisonsPreparees(analyse) && !analyse.perimee && analyse.ecriture === null) {
-      return [resume(lecture, P.analyseA(heure(analyse.recueA), analyse.dureeMs), analyse.variants.length), ...alerteDeLHote(analyse), ...declarationIncertaine, creerAlerte('tenu', { titre: T.aucunTitre(lecture.sujet.nom, variants), meta: T.aucunMeta })];
+      return [resume(lecture, P.analyseA(heure(analyse.recueA), analyse.dureeMs), analyse.variants.length), ...alerteDuSceau(analyse), ...alerteDeLHote(analyse), ...declarationIncertaine, creerAlerte('tenu', { titre: T.aucunTitre(lecture.sujet.nom, variants), meta: T.aucunMeta })];
     }
     alertes.push(...alerteDeLHote(analyse), ...declarationIncertaine);
     if (analyse.perimee) alertes.push(creerAlerte('info', { titre: T.perimeTitre, texte: `${T.perimeMeta} ${T.perimeTexte}` }));
@@ -496,7 +504,7 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
     // Un provisoire périmé n'a pas d'heure d'analyse à dire : seuls ses points sont connus.
     const analyseA = analyse.statut === 'provisoire' ? P.pasAnalyse : P.analyseA(heure(analyse.recueA), analyse.dureeMs);
     const etatDeLAnalyse = points > 0 ? `${analyse.statut === 'provisoire' ? '' : `${analyseA}, `}${TEXTES.elementsDuPanneau.points(points)}` : analyseA;
-    return [resume(lecture, etatDeLAnalyse, analyse.variants.length), ...alertes, ...elements];
+    return [resume(lecture, etatDeLAnalyse, analyse.variants.length), ...alerteDuSceau(analyse), ...alertes, ...elements];
   }
 
   return {

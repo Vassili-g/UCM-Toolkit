@@ -32,6 +32,10 @@ const lecturePartielle = { layersLus: 2000, layersNonLus: 640, variantsNonLus: v
 const CAUSE_DES_LAYERS = [{ cause: 'layers', lus: 2000, total: 2640 }];
 const PROVISOIRE = { message: { type: 'analyse-provisoire', analyse: IDENTITE, constats: constatsPartiels, ignores: [], lecture: lecturePartielle, variants } };
 
+/** Le message du sceau de validation (P34) que le sandbox envoie après une analyse d'un fichier déclaré UCM. */
+const sceau = (etat, reste) => ({ message: { type: 'sceau', analyse: IDENTITE, etat, ...reste } });
+const analyseDuSceau = (constats, ...suite) => [...alertAnalyse, OUVRIR, lu('complete', constats, null, variants), ...suite];
+
 const ETATS = [
   {
     id: 'e-vide', titre: 'Panneau sans composant', quand: 'Rien n’est sélectionné dans Figma ; le panneau est ouvert.',
@@ -168,6 +172,41 @@ const ETATS = [
     id: 'analyse-hote-interrompu', titre: 'Recherche du composant qui pose la pièce interrompue', quand: 'Le designer analyse seul un composant interne ; la recherche s’arrête à sa borne et Figma ignore les composants cachés.',
     regarder: 'Une alerte « À vérifier » dit que la recherche s’est arrêtée avant la fin et que les couleurs ne sont pas jugées, puis la limite sur les composants cachés ; jamais « aucun composant ne pose ».',
     existe: true, atteinte: [...alertAnalyse, OUVRIR, lu('complete', constatsPartiels, null, variants, undefined, { statut: 'incomplet', raison: 'borne', instancesMasqueesIgnorees: true })],
+  },
+  {
+    id: 'sceau-valide', titre: 'Composant validé pour l’export', quand: 'L’analyse est complète, aucun constat n’est ouvert et le sandbox a posé le sceau.',
+    regarder: 'Une alerte « Tenu » sous le résumé dit « Validé pour l’export. » ; l’analyse sans constat reste dessinée dessous.',
+    existe: true, atteinte: analyseDuSceau([], sceau('pose', { date: '2026-12-08T09:00:00.000Z' })),
+  },
+  {
+    id: 'sceau-un-constat', titre: 'Un constat retient le sceau', quand: 'Un constat reste ouvert ; le sandbox n’a pas posé le sceau.',
+    regarder: 'Une alerte « À vérifier » sous le résumé dit « Pas encore validé pour l’export. 1 constat reste ouvert. Corrigez-le ou ignorez-le. » ; les constats s’affichent dessous.',
+    existe: true, atteinte: analyseDuSceau(constatsPartiels, sceau('non-pose', { raison: 'constats-ouverts', ouverts: 1 })),
+  },
+  {
+    id: 'sceau-plusieurs-constats', titre: 'Plusieurs constats retiennent le sceau', quand: 'Dix-neuf constats restent ouverts ; le sandbox n’a pas posé le sceau.',
+    regarder: 'Une alerte « À vérifier » sous le résumé dit « Pas encore validé pour l’export. 19 constats restent ouverts. Corrigez-les ou ignorez-les. » ; les constats s’affichent dessous.',
+    existe: true, atteinte: analyseDuSceau(constatsPartiels, sceau('non-pose', { raison: 'constats-ouverts', ouverts: 19 })),
+  },
+  {
+    id: 'sceau-analyse-partielle', titre: 'Sceau non posé, analyse partielle', quand: 'L’analyse est partielle ; le sandbox n’a pas posé le sceau.',
+    regarder: 'Sous le résumé, l’alerte « À vérifier » « Pas validé pour l’export. L’analyse n’a pas tout lu. Relancez l’analyse. » précède la bannière « Analyse partielle. ».',
+    existe: true, atteinte: [...alertAnalyse, OUVRIR, lu('partielle', constatsPartiels, lecturePartielle, variants, CAUSE_DES_LAYERS), sceau('non-pose', { raison: 'analyse-partielle' })],
+  },
+  {
+    id: 'sceau-sans-contrat', titre: 'Sceau non posé, contrat non assemblé', quand: 'L’analyse est complète sans constat, mais Architect n’a pas pu assembler le contrat.',
+    regarder: 'Une alerte « À vérifier » sous le résumé dit « Pas validé pour l’export. Architect n’a pas pu décrire ce composant. Relancez l’analyse. S’il reste, signalez-le par Rapport. ».',
+    existe: true, atteinte: analyseDuSceau([], sceau('non-pose', { raison: 'sans-contrat' })),
+  },
+  {
+    id: 'sceau-ecriture-refusee', titre: 'Sceau non posé, écriture refusée', quand: 'L’analyse est complète sans constat, mais Figma refuse d’enregistrer la validation.',
+    regarder: 'Une alerte « À vérifier » sous le résumé dit « Pas validé pour l’export. Figma n’a pas laissé enregistrer la validation. Vérifiez que vous pouvez modifier ce fichier, puis relancez l’analyse. ».',
+    existe: true, atteinte: analyseDuSceau([], sceau('non-pose', { raison: 'ecriture-refusee' })),
+  },
+  {
+    id: 'sceau-fichier-libre', titre: 'Fichier libre, aucune ligne de sceau', quand: 'Le fichier n’est pas déclaré UCM : le sandbox n’envoie aucun message du sceau.',
+    regarder: 'Le panneau montre l’analyse sans constat comme avant ; aucune ligne ne parle du sceau ni de l’export.',
+    existe: true, atteinte: analyseDuSceau([]),
   },
 ].map((etat) => ({ ...etat, disposition: 'etroite' }));
 

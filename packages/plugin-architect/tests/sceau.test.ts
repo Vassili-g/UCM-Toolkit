@@ -17,7 +17,7 @@ import { calqueDe } from '../../plugin-socle/tests/generateur/capacites';
 import { analyseCourante, contratDeLAnalyse, perimerApresUneEcriture, prendreLaPlaceDUneEcriture, reinitialiserLAnalyse } from '../src/sandbox/analyse';
 import type { Contexte } from '../src/sandbox/contexte';
 import { rangementDeFigma as rangementDesIgnores, traiterAvec as traiterLesIgnores } from '../src/sandbox/ignores';
-import { avecLaPoseDuSceau, poserLeSceauSousVerrou } from '../src/sandbox/sceau';
+import { avecLaPoseDuSceau, constatsQuiRetiennentLeSceau, poserLeSceauSousVerrou, TYPES_QUI_RETIENNENT_LE_SCEAU } from '../src/sandbox/sceau';
 import { analyserDocument } from './generateur/analyserDocument';
 import { baliseAction } from './outils/baliseAction';
 import { fichierDeTest } from './outils/sceauDeTest';
@@ -84,7 +84,7 @@ test('(2) un constat verifier ouvert retient la pose, et dit pourquoi', async ()
   const ouvert = unConstat(constats, ({ type }) => type === 'verifier');
   const fichier = fichierDeTest({ ignores: sauf(constats, ouvert) });
   const { sceaux, identite } = await analyserEtPoser(fichier, { ignores: sauf(constats, ouvert) });
-  assert.deepEqual(sceaux, [{ type: 'sceau', analyse: identite, etat: 'non-pose', raison: 'constats-ouverts' }]);
+  assert.deepEqual(sceaux, [{ type: 'sceau', analyse: identite, etat: 'non-pose', raison: 'constats-ouverts', ouverts: 1 }]);
   assert.deepEqual(fichier.journal, []);
   assert.equal(fichier.sceau(), '');
 });
@@ -114,7 +114,7 @@ test('« Ne plus proposer » ne compte pas comme Ignorer : le constat reste ouve
   const fichier = fichierDeTest({ ignores: avant });
   await analyserEtPoser(fichier, { ignores: avant });
   const envoyes = await ignorer(fichier, avecProposition, 'proposition');
-  assert.deepEqual(envoyes.filter(({ type }) => type === 'sceau'), [{ type: 'sceau', analyse: analyseCourante(), etat: 'non-pose', raison: 'constats-ouverts' }]);
+  assert.deepEqual(envoyes.filter(({ type }) => type === 'sceau'), [{ type: 'sceau', analyse: analyseCourante(), etat: 'non-pose', raison: 'constats-ouverts', ouverts: 1 }]);
   assert.equal(fichier.sceau(), '');
 });
 
@@ -244,4 +244,17 @@ test('la pose attend une place d’écriture libre, et ne suit ni une prélectur
 
   await sansAnalyse({ type: 'analyser' }, contexte);
   assert.deepEqual(envoyes.map(({ etat }) => etat), ['pose']);
+});
+
+test('(P34, 3.3) le message non-pose / constats-ouverts porte le nombre de constats qui retiennent le sceau', async () => {
+  const constats = await constatsDeLAnalyse();
+  const retenants = constats.filter((constat) => !constat.limite && TYPES_QUI_RETIENNENT_LE_SCEAU.has(constat.type));
+  assert.ok(retenants.length >= 3, 'BaliseAction rend au moins trois constats qui retiennent le sceau');
+  for (const nombre of [1, 3]) {
+    const gardes = retenants.slice(0, nombre);
+    const ignores = sauf(constats, ...gardes);
+    const { sceaux, identite } = await analyserEtPoser(fichierDeTest({ ignores }), { ignores });
+    assert.equal(constatsQuiRetiennentLeSceau(constats, ignores).length, nombre);
+    assert.deepEqual(sceaux, [{ type: 'sceau', analyse: identite, etat: 'non-pose', raison: 'constats-ouverts', ouverts: nombre }]);
+  }
 });
