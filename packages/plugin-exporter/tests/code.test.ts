@@ -2343,3 +2343,55 @@ test('l’Exporter n’écrit jamais de donnée partagée, scellé ou refusé', 
     assert.equal(b.h.appels.ecrituresPartagees, 0);
   }
 });
+
+// Le jugement du sceau que l'analyse transmet à l'interface (P23, case 4.4) : le message `sceau`, jamais en dehors de la structure UCM.
+
+const jugementsEnvoyes = (b: ReturnType<typeof ouvrirUnJeu>) => b.h.messages.flatMap((message) => (message.type === 'sceau' ? [message.jugement] : []));
+
+test('en structure UCM, une analyse sans sceau transmet un jugement non valide', async () => {
+  const b = ouvrirUnJeu();
+  await b.analyser(contratSerialise());
+  assert.deepEqual(jugementsEnvoyes(b), ['non-valide']);
+});
+
+test('en structure UCM, un sceau périmé transmet un jugement non valide', async () => {
+  const b = ouvrirUnJeu();
+  b.sceauDuJeu(sceauPose(contratSerialise()));
+  await b.analyser(contratSerialise({ props: { taille: { type: 'enum', values: ['s', 'm', 'l'] } } }));
+  assert.deepEqual(jugementsEnvoyes(b), ['non-valide']);
+});
+
+test('en structure UCM, un sceau valide transmet un jugement valide', async () => {
+  const b = ouvrirUnJeu();
+  const contenu = contratSerialise();
+  b.sceauDuJeu(sceauPose(contenu));
+  await b.analyser(contenu);
+  assert.deepEqual(jugementsEnvoyes(b), ['valide']);
+});
+
+test('une déclaration illisible ou future transmet un jugement de déclaration', async () => {
+  for (const declaration of [JSON.stringify({ version: 2, ucm: true }), '{pas du json']) {
+    const b = ouvrirUnJeu({ declaration });
+    await b.analyser(contratSerialise());
+    assert.deepEqual(jugementsEnvoyes(b), ['declaration-illisible']);
+  }
+});
+
+test('le jugement part avant le verdict, avec la provenance de l’analyse', async () => {
+  const b = ouvrirUnJeu();
+  await b.analyser(contratSerialise());
+  const types = b.h.messages.map((message) => message.type);
+  assert.ok(types.indexOf('sceau') >= 0 && types.indexOf('sceau') < types.indexOf('verdict'));
+  const message = b.h.messages.find((m) => m.type === 'sceau')!;
+  assert.equal(message.operation, 1);
+  assert.equal(typeof message.destination, 'string');
+});
+
+for (const [nom, declaration] of [['sans déclaration', null], ['déclaré libre', declarationLibre]] as const) {
+  test(`un fichier ${nom} ne transmet aucun jugement`, async () => {
+    const b = ouvrirUnJeu({ declaration });
+    await b.analyser(contratSerialise());
+    assert.deepEqual(jugementsEnvoyes(b), []);
+    assert.equal(b.h.messages.some((message) => message.type === 'sceau'), false);
+  });
+}

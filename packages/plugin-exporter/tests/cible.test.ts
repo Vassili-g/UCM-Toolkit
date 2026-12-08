@@ -1,16 +1,12 @@
 /**
- * Ce sur quoi l'export porte, et pourquoi il ne porte pas.
+ * Ce sur quoi l'export porte.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { detailDeCible, etatDeCible, type MorceauDeTexte } from '../src/cible';
-
-const phrase = (morceaux: MorceauDeTexte[] | null): string =>
-  (morceaux ?? []).map((m) => ('texte' in m ? m.texte : m.mention.segments.map((s) => s.texte).join(' '))).join('');
+import { detailDeCible, etatDeCible } from '../src/cible';
 
 test('un component set devient une cible, que sa mention cite', () => {
-  const { cible, raison } = etatDeCible([{ type: 'COMPONENT_SET', name: 'Button' }]);
-  assert.equal(raison, null);
+  const { cible } = etatDeCible([{ type: 'COMPONENT_SET', name: 'Button' }]);
   assert.equal(cible?.nom, 'Button');
   assert.equal(cible?.genre, 'Component set');
   assert.equal(cible?.mention.role, 'sujet');
@@ -24,29 +20,12 @@ test('un component seul est une cible, nommée par sa mention', () => {
   assert.equal(detailDeCible(cible), 'Component');
 });
 
-test('les trois empêchements se distinguent, parce que le geste diffère', () => {
-  const raisons = [
-    etatDeCible([]).raison,
-    etatDeCible([
-      { type: 'COMPONENT', name: 'A' },
-      { type: 'COMPONENT', name: 'B' },
-    ]).raison,
-    etatDeCible([{ type: 'FRAME', name: 'Card' }]).raison,
-  ];
-
-  assert.equal(raisons.filter((raison) => raison === null).length, 0, 'un empêchement sans raison');
-  assert.equal(new Set(raisons.map(phrase)).size, 3, 'deux empêchements partagent leur raison');
-  assert.match(phrase(raisons[1] ?? null), /2 layers/);
-  assert.match(phrase(raisons[2] ?? null), /Card/);
-});
-
-test('un empêchement ne rend jamais de cible, et une cible jamais de raison', () => {
+test('aucune sélection, plusieurs layers et un layer qui n’est pas un composant ne rendent aucune cible', () => {
   const cas = [
     etatDeCible([]),
+    etatDeCible([{ type: 'COMPONENT', name: 'A' }, { type: 'COMPONENT', name: 'B' }]),
+    etatDeCible([{ type: 'FRAME', name: 'Card' }]),
     etatDeCible([{ type: 'INSTANCE', name: 'Button' }]),
-    etatDeCible([{ type: 'COMPONENT', name: 'Button' }]),
   ];
-  for (const etat of cas) {
-    assert.equal(etat.cible === null, etat.raison !== null, JSON.stringify(etat));
-  }
+  for (const etat of cas) assert.deepEqual(etat, { cible: null });
 });

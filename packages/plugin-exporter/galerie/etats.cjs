@@ -1410,6 +1410,53 @@ const ETATS = [
     ],
   },
   {
+    id: 'pied-sans-sceau',
+    titre: 'Pied de publication, composant sans sceau valide',
+    quand: "Le fichier est en structure UCM et le sceau d'UCM Architect manque, ne couvre plus le contenu ou ne correspond plus aux ignorés.",
+    regarder: "La raison renvoie vers UCM Architect à la place du fichier, et le bouton est grisé. Le refus au départ de Publier reste celui du plugin : ce pied informe d'avance.",
+    existe: true,
+    atteinte: [
+      ...PIED_ANALYSE,
+      { message: { type: 'sceau', jugement: 'non-valide' } },
+      PIED_A_PUBLIER,
+    ],
+  },
+  {
+    id: 'pied-sceau-valide',
+    titre: 'Pied de publication, sceau valide',
+    quand: "Le fichier est en structure UCM et le sceau couvre le contenu qui part.",
+    regarder: "Le pied est le même que sans sceau : le fichier, la destination et le bouton prêt. Le sceau valide n'ajoute aucune ligne.",
+    existe: true,
+    atteinte: [
+      ...PIED_ANALYSE,
+      { message: { type: 'sceau', jugement: 'valide' } },
+      PIED_A_PUBLIER,
+    ],
+  },
+  {
+    id: 'pied-declaration-illisible',
+    titre: 'Pied de publication, déclaration du fichier illisible',
+    quand: "La déclaration d'architecture du fichier est illisible ou d'une version plus récente que ce plugin.",
+    regarder: "La raison dit que le fichier n'est pas lisible par cette version du plugin et renvoie vers UCM Architect, sans parler de sceau. Le bouton est grisé.",
+    existe: true,
+    atteinte: [
+      ...PIED_ANALYSE,
+      { message: { type: 'sceau', jugement: 'declaration-illisible' } },
+      PIED_A_PUBLIER,
+    ],
+  },
+  {
+    id: 'pied-fichier-libre',
+    titre: 'Pied de publication, fichier libre',
+    quand: "Le fichier est déclaré en structure libre, ou n'a pas de déclaration : le sandbox n'envoie aucun jugement.",
+    regarder: "Le pied est prêt, sans état « sans sceau » ni renvoi vers UCM Architect. C'est l'état « prêt » ci-dessus, pris pour ce cas.",
+    existe: true,
+    atteinte: [
+      ...PIED_ANALYSE,
+      PIED_A_PUBLIER,
+    ],
+  },
+  {
     id: 'pied-en-cours',
     titre: 'Pied de publication, publication en cours',
     quand: "Le designer clique Publier dans le pied.",

@@ -8,6 +8,7 @@ import { NOM_CONFIGURATION } from '@ucm-kit/core/format';
 
 import { avecMajuscule } from './forges/termes';
 import type { TermesDeForge } from './forges/termes';
+import { TEXTES } from './ui/textes';
 
 /**
  * Ce qui a été observé, jamais ce qu'on en déduit.
@@ -411,8 +412,7 @@ export const SCEAU_NON_VALIDE =
   'Ce composant n’est pas validé pour l’export. Ouvrez-le dans UCM Architect, corrigez ou ignorez ses constats, puis relancez l’export.';
 
 /** Le refus d'un fichier dont la déclaration d'architecture est illisible ou d'une version future ; il ne nomme pas le sceau. Texte provisoire. */
-export const DECLARATION_NON_LISIBLE =
-  'Ce fichier n’est pas lisible par cette version d’UCM Exporter. Ouvrez-le dans UCM Architect.';
+export const DECLARATION_NON_LISIBLE = TEXTES.publication.raisons.declarationIllisible;
 
 /**
  * Les textes d'une publication, du lancement à l'échec. Le routeur et la

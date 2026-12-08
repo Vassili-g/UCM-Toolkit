@@ -1,7 +1,6 @@
 /**
- * Ce que la carte du composant cite de la sélection : les propriétés de variant et les variants d'un jeu, le variant choisi, et
- * les composants qui portent un layer. Lecture seule ; une lecture que Figma refuse laisse la sélection sans ce détail, et la
- * carte cite alors le composant seul.
+ * Ce que la vue du composant cite de la sélection : les propriétés de variant et les variants d'un jeu, et le variant choisi.
+ * Lecture seule ; une lecture que Figma refuse laisse la sélection sans ce détail, et la vue cite alors le composant seul.
  */
 import type { JeuDeCible, LayerSelectionne } from './cible';
 
@@ -25,26 +24,6 @@ function jeuDe(ensemble: ComponentSetNode): JeuDeCible | undefined {
   }
 }
 
-/** Le nom du composant que porte une instance : le jeu quand le maître est un variant, sinon le maître. */
-async function nomDuMaitre(instance: InstanceNode): Promise<string> {
-  try {
-    const maitre = await instance.getMainComponentAsync();
-    if (!maitre) return instance.name;
-    return maitre.parent?.type === 'COMPONENT_SET' ? maitre.parent.name : maitre.name;
-  } catch {
-    return instance.name;
-  }
-}
-
-/** Les composants dont une instance contient le layer, du plus extérieur au plus proche. */
-async function porteursDe(layer: SceneNode): Promise<string[]> {
-  const noms: string[] = [];
-  for (let courant = layer.parent; courant && courant.type !== 'PAGE' && courant.type !== 'DOCUMENT'; courant = courant.parent) {
-    if (courant.type === 'INSTANCE') noms.unshift(await nomDuMaitre(courant));
-  }
-  return noms;
-}
-
 export async function lireLaSelection(selection: readonly SceneNode[]): Promise<LayerSelectionne[]> {
   if (selection.length !== 1) return selection.map((layer) => ({ type: layer.type, name: layer.name }));
   const [layer] = selection;
@@ -56,6 +35,6 @@ export async function lireLaSelection(selection: readonly SceneNode[]): Promise<
       lu.name = layer.parent.name;
       lu.variante = { ...(layer.variantProperties ?? {}) };
     }
-  } else lu.porteurs = await porteursDe(layer);
+  }
   return [lu];
 }

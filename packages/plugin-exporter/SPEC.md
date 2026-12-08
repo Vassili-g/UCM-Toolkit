@@ -71,7 +71,10 @@ et les constats ignorés, calcule l'empreinte du contenu qui part et refuse
 quand le sceau est absent, périmé ou invalide. Sans déclaration ou en
 structure libre, il ne lit rien et ne refuse rien. Une déclaration illisible
 ou d'une version future refuse, sans parler du sceau. L'Exporter n'écrit jamais
-le sceau.
+le sceau. À la fin de l'analyse, il transmet à l'interface le jugement qu'il garde
+(message `sceau`), seulement en structure UCM. Quand ce jugement n'est pas valide,
+le pied du mode Composant est désactivé et renvoie vers UCM Architect ; le refus au
+départ de Publier reste la garde.
 
 Le moteur partage son budget coopératif avec la matrice, la recherche des
 combinaisons manquantes, l'index des variables, les liaisons natives et les

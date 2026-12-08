@@ -238,3 +238,62 @@ test('la sélection d’un calque hors composant garde le sujet et son analyse',
   boutonsDuPied(t)[0].clic();
   assert.deepEqual(t.envois.slice(avant), [{ type: 'publier', genre: 'component', composantId: '2:2', operation: 2 }]);
 });
+
+// Le sceau dans le pied (P23, case 4.4). Le refus reste celui du sandbox ; le pied informe.
+
+const verdictAPublier = { type: 'verdict', code: 'a-publier', etat: '', texte: 'Prêt', action: 'Publier' };
+const jugement = (valeur: string, operation = 1) => ({ type: 'sceau', jugement: valeur, destination: 'local', operation });
+
+/** Un composant analysé : le sceau arrive avant le verdict, comme dans le sandbox. */
+function analyse(sceau: string | null) {
+  const t = ouvrir();
+  t.recevoir(cibleVide);
+  lancer(t, cibleComposant, 1);
+  if (sceau !== null) t.recevoir(jugement(sceau));
+  t.recevoir({ ...verdictAPublier, destination: 'local', operation: 1 });
+  return t;
+}
+
+test('sans sceau valide, le pied est désactivé avec la raison et renvoie vers UCM Architect', () => {
+  const t = analyse('non-valide');
+  assert.equal(pied(t).hidden, false);
+  assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, TEXTES.publication.raisons.sansSceauValide);
+  assert.equal(TEXTES.publication.raisons.sansSceauValide, 'Pas encore validé pour l’export. Ouvrez ce composant dans UCM Architect.');
+  assert.equal(boutonsDuPied(t).length, 1);
+  assert.equal(boutonsDuPied(t)[0]!.disabled, true);
+});
+
+test('un sceau valide laisse le pied prêt', () => {
+  const t = analyse('valide');
+  assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, 'Button.contract.json');
+  assert.equal(boutonsDuPied(t)[0]!.disabled, false);
+  assert.equal(boutonsDuPied(t)[0]!.textContent, 'Publier');
+});
+
+test('une déclaration illisible grise le pied et dit que le fichier n’est pas lisible', () => {
+  const t = analyse('declaration-illisible');
+  assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, TEXTES.publication.raisons.declarationIllisible);
+  assert.equal(TEXTES.publication.raisons.declarationIllisible, 'Ce fichier n’est pas lisible par cette version d’UCM Exporter. Ouvrez-le dans UCM Architect.');
+  assert.equal(boutonsDuPied(t)[0]!.disabled, true);
+});
+
+test('dans un fichier libre ou sans déclaration, le pied ne montre ni cet état ni le renvoi', () => {
+  const t = analyse(null);
+  const texte = pied(t).textContent;
+  assert.doesNotMatch(texte, /Architect|validé pour l’export|lisible par cette version/);
+  assert.equal(boutonsDuPied(t)[0]!.disabled, false);
+});
+
+test('un jugement d’une opération plus ancienne est écarté, et une nouvelle analyse l’oublie', () => {
+  const t = ouvrir();
+  t.recevoir(cibleVide);
+  lancer(t, cibleComposant, 2);
+  t.recevoir(jugement('non-valide', 1));
+  t.recevoir({ ...verdictAPublier, destination: 'local', operation: 2 });
+  assert.equal(boutonsDuPied(t)[0]!.disabled, false);
+
+  const u = analyse('non-valide');
+  lancer(u, cibleComposant, 3);
+  u.recevoir({ ...verdictAPublier, destination: 'local', operation: 3 });
+  assert.equal(boutonsDuPied(u)[0]!.disabled, false, 'le jugement de l’analyse précédente ne survit pas');
+});

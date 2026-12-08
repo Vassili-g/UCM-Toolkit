@@ -57,14 +57,12 @@ test('en cours : le bouton est grisé et dit « Publication… »', async () => 
 });
 
 test('désactivé : chaque raison remplace ce qui part, et le bouton est grisé', async () => {
-  const raisons: Record<RaisonDuPied, string> = {
-    'rien-a-publier': TEXTES.publication.raisons.rienAPublier,
-    'aucune-collection': TEXTES.publication.raisons.aucuneCollection,
-    'choix-non-lu': TEXTES.publication.raisons.choixNonLu,
-    'depot-non-lu': TEXTES.publication.raisons.depotNonLu,
-    'cible-illisible': TEXTES.publication.raisons.cibleIllisible,
+  const cles: Record<RaisonDuPied, keyof typeof TEXTES.publication.raisons> = {
+    'rien-a-publier': 'rienAPublier', 'aucune-collection': 'aucuneCollection', 'choix-non-lu': 'choixNonLu', 'depot-non-lu': 'depotNonLu',
+    'cible-illisible': 'cibleIllisible', 'sans-sceau-valide': 'sansSceauValide', 'declaration-illisible': 'declarationIllisible',
   };
-  for (const [raison, texte] of Object.entries(raisons)) {
+  for (const [raison, cle] of Object.entries(cles)) {
+    const texte = TEXTES.publication.raisons[cle];
     const { pied, racine, actions } = await creer();
     pied.mettreAJour({ sorte: 'desactive', quoi: QUOI, destination: DEPOT, raison: raison as RaisonDuPied });
     assert.equal(racine.querySelector('.pub-quoi')?.textContent, texte, raison);
