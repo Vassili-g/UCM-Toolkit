@@ -88,6 +88,13 @@ export function fixture(): { releve: ReleveDeComposant; catalogue: CatalogueDeRe
  */
 const EMPREINTE_DE_HEAD = '1606a99aca49b426676354e00249c1f8c95dad1d221022348a7c45252dd5ebd5';
 
+/** P43 ajoute la valeur lue de C25 ; l'empreinte continue de comparer toutes les données d'avant cet ajout. */
+const sansLaValeurDeC25 = (constats: readonly Constat[]) => constats.map((constat) => {
+  if (constat.code !== 'C25') return constat;
+  const { valeur: _valeur, ...faits } = constat.faits;
+  return { ...constat, faits };
+});
+
 test('les index rendent la sortie de la version sans index, sur 90 variants', () => {
   const { releve, catalogue, constats } = fixture();
   const sortie = proposerLesCorrections(releve, catalogue, constats);
@@ -103,11 +110,11 @@ test('les index rendent la sortie de la version sans index, sur 90 variants', ()
   const doublons = sortie.filter((constat) => constat.layers.includes('doublon'));
   assert.equal(doublons.length, 2);
   assert.ok(doublons.every((constat) => !constat.correction && !constat.question));
-  assert.equal(createHash('sha256').update(JSON.stringify(sortie)).digest('hex'), EMPREINTE_DE_HEAD);
+  assert.equal(createHash('sha256').update(JSON.stringify(sansLaValeurDeC25(sortie))).digest('hex'), EMPREINTE_DE_HEAD);
   const calcul = proposerLesCorrectionsParEtapes(releve, catalogue, constats);
   let etape = calcul.next();
   while (!etape.done) etape = calcul.next();
-  assert.equal(createHash('sha256').update(JSON.stringify(etape.value)).digest('hex'), EMPREINTE_DE_HEAD, 'la voie par étapes garde l’empreinte historique');
+  assert.equal(createHash('sha256').update(JSON.stringify(sansLaValeurDeC25(etape.value))).digest('hex'), EMPREINTE_DE_HEAD, 'la voie par étapes garde l’empreinte historique');
 });
 
 test('proposerLesCorrections ne modifie ni le relevé, ni le catalogue, ni les constats', () => {

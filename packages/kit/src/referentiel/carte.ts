@@ -78,6 +78,17 @@ export interface EncartDeChoix {
   propose?: string;
 }
 
+/** Un texte conservé par le plugin. Entrée déclenche `action` seulement quand le nom n'est pas vide. */
+export interface EncartDeSaisie {
+  forme: 'saisie';
+  titre: string;
+  nomAccessible: string;
+  valeur: string;
+  action: string;
+  refus?: string;
+  inactive?: boolean;
+}
+
 /**
  * `gauche` est la clé de la ligne (mode, intensité) ; `courante` met en avant la ligne que la ligne Où cite. `fond` et `encre` donnent
  * l'aperçu : une ligne dont le relevé n'a pas gardé les couleurs n'a pas d'aperçu.
@@ -114,7 +125,7 @@ export interface EncartDeRampe {
   legende: readonly Morceau[];
 }
 
-export type EncartDeCarte = EncartDeValeurs | EncartDeChoix | EncartDeMesure | EncartDeListe | EncartDeRampe;
+export type EncartDeCarte = EncartDeValeurs | EncartDeChoix | EncartDeSaisie | EncartDeMesure | EncartDeListe | EncartDeRampe;
 
 /** `principale` : le bouton bordé, au plus un par carte. `rare` : la rangée sous « ⋯ ». */
 export interface ActionDeCarte {
@@ -164,6 +175,7 @@ function mentionsDeLEncart(encart: EncartDeCarte | undefined): Mention[] {
     case 'liste': return encart.lignes.flatMap(mentionsDesMorceaux);
     case 'rampe': return mentionsDesMorceaux(encart.legende);
     case 'mesure': return [];
+    case 'saisie': return [];
   }
 }
 
@@ -214,6 +226,8 @@ export function erreursDeCarte(carte: CarteDeConstat): string[] {
     if (encart.propose !== undefined && !encart.reponses.some((r) => r.id === encart.propose)) {
       erreurs.push(`encart choix : la réponse proposée « ${encart.propose} » n’existe pas`);
     }
+  } else if (encart?.forme === 'saisie') {
+    if (!actions.some((action) => action.id === encart.action && action.principale === true)) erreurs.push(`encart saisie : l’action « ${encart.action} » doit être principale`);
   } else if (encart?.forme === 'mesure') {
     const courantes = encart.lignes.filter((l) => l.courante === true).length;
     if (courantes > 1) erreurs.push(`encart mesure : une seule ligne peut être la courante, ${courantes} trouvées`);

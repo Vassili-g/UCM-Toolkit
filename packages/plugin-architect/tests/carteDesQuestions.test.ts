@@ -4,7 +4,7 @@ import test from 'node:test';
 import type { Constat, ReleveDeComposant } from '@ucm-kit/core/controles';
 import { objetsRepetes, erreursDeCarte } from '@ucm-kit/core/referentiel';
 import * as questions from '../src/ui/questions';
-import { carteDeQuestion, regrouperLesCartes, type ContexteDeQuestions } from '../src/ui/questions/modele';
+import { carteDeQuestion, cartesDeQuestion, regrouperLesCartes, type ContexteDeQuestions } from '../src/ui/questions/modele';
 import { poserLeDom, comme } from '../../plugin-socle/tests/aides/domDeTest';
 import { commencerUneAnalyse, retenirLesCorrections, reinitialiserLAnalyse } from '../src/sandbox/analyse';
 import { traiter } from '../src/sandbox/questions';
@@ -17,11 +17,51 @@ import { atelierDEcriture } from './figmaDeTest';
 const contexte: ContexteDeQuestions = { composant: 'Pastille', variants: [{ id: 'v1', nom: 'Severity=error, Variant=outlined' }], layers: new Map([['L1', 'container']]) };
 const A5: Constat = {
   id: 'a5', code: 'C25', type: 'corriger', famille: 'liaisons', variants: ['v1'], layers: ['L1'],
-  faits: { calque: 'container', champ: 'fills', valeur: '#fdecec', memeValeur: 1 },
+  faits: { calque: 'container', champ: 'fills', valeur: '#fdecec' },
   question: { id: 'a5', candidats: [{ cle: 'outlined', nom: 'pastille/color/error/outlined/background' }, { cle: 'standard', nom: 'pastille/color/error/background' }] },
 };
 const groupeDe = (constat = A5, ctx = contexte) => regrouperLesCartes([carteDeQuestion(constat, ctx)!], {})[0];
 const convertir = (constat = A5, plusTard = false) => questions.carteDeQuestionCommune(groupeDe(constat), contexte, { selectionnes: [], inactif: false, plusTard });
+
+test('la réponse et Annuler restent sur une carte commune sans choix', () => {
+  poserLeDom();
+  const annulations: string[] = [];
+  const vue = questions.monterLesQuestions({ repondre() {}, annuler: (id) => annulations.push(id), selectionner() {}, ignorer() {}, nePlusProposer() {}, redessiner() {} });
+  vue.poser({ identite: { sujet: 'Pastille', generation: 1 }, statut: 'complete', perimee: false, variants: contexte.variants, repondues: { a5: { id: 'a5', sorte: 'liaison', cible: { layer: 'L1', champ: 'fills' }, avant: null, apres: { nom: 'pastille/color/error/background' }, aRelire: { regle: 'Choix du designer.', avant: null } } } } as never);
+  const elements = vue.cartes([groupeDe()]).map(comme);
+  assert.equal(elements.length, 1);
+  assert.equal(elements[0].classes.has('carte-constat'), true);
+  assert.equal(elements[0].querySelectorAll('input').length, 0);
+  const annuler = elements[0].querySelectorAll('button').find((b) => b.textContent === 'Annuler la réponse')!;
+  annuler.clic();
+  assert.deepEqual(annulations, ['a5']);
+});
+
+for (const code of ['C89', 'C90', 'C91'] as const) test(`${code} conserve sa saisie sur la carte commune après redessin et refus`, () => {
+  poserLeDom();
+  const constat: Constat = { ...A5, id: `nom:${code}`, code, faits: {}, question: { id: `nom:${code}`, candidats: [], saisie: { cibles: [{ type: 'FRAME', layers: ['L1'], variants: ['v1'], noms: ['Frame 3'], presents: [], propose: 'contour' }] } } };
+  const cartes = cartesDeQuestion(constat, contexte);
+  const groupes = regrouperLesCartes(cartes, {});
+  const demandes: string[] = [];
+  const vue = questions.monterLesQuestions({ repondre: (_, nom) => demandes.push(nom), annuler() {}, selectionner() {}, ignorer() {}, nePlusProposer() {}, redessiner() {} });
+  const analyse = { identite: { sujet: 'Pastille', generation: 1 }, statut: 'complete', perimee: false, repondues: {}, variants: contexte.variants };
+  vue.poser(analyse as never);
+  const premiere = comme(vue.cartes(groupes)[0]);
+  assert.equal(premiere.classes.has('carte-constat'), true);
+  const champ = premiere.querySelector('input')! as ReturnType<typeof comme> & { value: string };
+  assert.ok(champ.getAttribute('aria-label'));
+  assert.equal(premiere.querySelector('.btn-secondary')!.disabled, true);
+  champ.value = '  contour  ';
+  champ.dispatchEvent(new Event('input'));
+  const redessinee = comme(vue.cartes(groupes)[0]);
+  assert.equal((redessinee.querySelector('input')! as typeof champ).value, '  contour  ');
+  vue.poser({ ...analyse, refus: { [cartes[0].id]: 'nom-par-defaut' } } as never);
+  const refusee = comme(vue.cartes(groupes)[0]);
+  assert.equal((refusee.querySelector('input')! as typeof champ).value, '  contour  ');
+  assert.match(refusee.textContent, /Ce nom est celui que Figma donne par défaut/);
+  refusee.querySelector('input')!.dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), { key: 'Enter' }));
+  assert.deepEqual(demandes, ['  contour  ']);
+});
 
 test('A5 : question, variante et layer, valeur en dur et deux tokens sans répétition', () => {
   const carte = convertir();
@@ -37,7 +77,7 @@ test('A5 : question, variante et layer, valeur en dur et deux tokens sans répé
   assert.match(JSON.stringify(carte.encart.actuel), /#fdecec/);
   assert.equal(carte.encart.reponses.length, 2);
   assert.deepEqual(carte.encart.reponses.map(({ texte }) => 'mention' in texte[0] ? texte[0].mention.sorte : undefined), ['token', 'token']);
-  assert.deepEqual(carte.encart.reponses.map(({ meta }) => meta), ['même valeur', 'même valeur']);
+  assert.deepEqual(carte.encart.reponses.map(({ meta }) => meta), [undefined, undefined]);
   assert.equal(carte.encart.propose, 'outlined');
 });
 

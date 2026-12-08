@@ -40,6 +40,46 @@ const TEXTES: TextesDeCarte = {
   exempleDeBouton: 'Bouton',
 };
 
+test('la saisie commune attend un nom et envoie par Entrée ou par son action', () => {
+  const saisies: string[] = [];
+  const actions: string[] = [];
+  const carte: CarteDeConstat = { id: 'nom:Jauge', tete: { gabarit: 'question' }, ou: [], encart: { forme: 'saisie', titre: 'Nouveau nom', nomAccessible: 'Nom du layer de Jauge', valeur: '', action: 'renommer' }, actions: [{ id: 'renommer', libelle: 'Renommer', principale: true }] };
+  const racine = creer(carte, { saisieChangee: (nom) => saisies.push(nom), action: (id) => actions.push(id) });
+  const champ = racine.querySelector('input')! as ElementDeTest & { value: string };
+  const renommer = racine.querySelector('.btn-secondary')!;
+  assert.ok(champ);
+  assert.equal(champ.getAttribute('aria-label'), 'Nom du layer de Jauge');
+  assert.equal(renommer.disabled, true);
+  const entrer = () => champ.dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), { key: 'Enter' }));
+  entrer();
+  assert.deepEqual(actions, []);
+  champ.value = '   ';
+  champ.dispatchEvent(new Event('input'));
+  assert.equal(renommer.disabled, true);
+  champ.value = '  contour  ';
+  champ.dispatchEvent(new Event('input'));
+  assert.deepEqual(saisies, ['   ', '  contour  ']);
+  assert.equal(renommer.disabled, false);
+  entrer();
+  renommer.clic();
+  assert.deepEqual(actions, ['renommer', 'renommer']);
+});
+
+test('la saisie conserve sa valeur, décrit son refus et reste verrouillée', () => {
+  const actions: string[] = [];
+  const racine = creer({ id: 'refus:Pastille', tete: { gabarit: 'question' }, ou: [], encart: { forme: 'saisie', titre: 'Nouveau nom', nomAccessible: 'Nom de Pastille', valeur: 'Frame 3', refus: 'Écrivez un nom.', inactive: true, action: 'renommer' }, actions: [{ id: 'renommer', libelle: 'Renommer', principale: true }] }, { action: (id) => actions.push(id) });
+  const champ = racine.querySelector('input')! as ElementDeTest & { value: string };
+  assert.ok(champ);
+  assert.equal(champ.value, 'Frame 3');
+  assert.equal(champ.disabled, true);
+  assert.equal(champ.getAttribute('aria-invalid'), 'true');
+  assert.ok(champ.getAttribute('aria-describedby'));
+  assert.match(racine.textContent, /Écrivez un nom\./);
+  champ.dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), { key: 'Enter' }));
+  racine.querySelector('.btn-secondary')!.clic();
+  assert.deepEqual(actions, []);
+});
+
 const TAILLES = ['Small', 'Medium', 'Large', 'Huge'];
 const JAUGE = {
   jeu: { nom: 'Jauge' },

@@ -1,4 +1,4 @@
-# UCM Architect
+﻿# UCM Architect
 
 UCM Architect est le plugin de [UCM Toolkit](../../README.md) qui
 explique les variables d'un fichier Figma : collections, groupes, alias,
@@ -124,7 +124,7 @@ couleur, forme, espacement, taille, texte.
   sélectionne rien. Une question à choix du moteur utilise la carte commune.
   Son encart choisit le premier candidat. Lier envoie la réponse choisie.
   Plus tard retire les choix et laisse Répondre maintenant. Le menu range
-  Ne plus proposer et Ignorer. Les questions à saisie libre gardent leur champ.
+  Ne plus proposer et Ignorer. Les questions à saisie libre ont un encart. Le nom reste après un redessin ou un refus. Renommer attend un nom non vide. Entrée envoie la réponse.
   La réponse
   devient une carte de corrections de la section, et Annuler la réponse la
   retire. Un constat à faire dans Figma porte le type de son alerte : il garde

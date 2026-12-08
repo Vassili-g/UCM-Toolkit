@@ -83,8 +83,8 @@ test('la réponse du sandbox montre le résultat, ajoute la correction à sa sec
     assert.equal(await correctionsDuPanneau(page).count(), 4);
     const pointsDeCouleurs = await page.locator('.puce-element[data-element="couleurs"] .nombre').textContent();
     await envoyer(page, repondue());
-    assert.equal(await page.locator('.arch-laterale .resultat').innerText().then((texte) => texte.replace(/\s+/g, ' ').trim()), '✓ title sera lié à colors/info/standard/title. Appliquez-le avec les corrections de cette section.');
-    assert.deepEqual(await page.locator('.resultat + .constat-actions .btn-texte').allInnerTexts(), ['Annuler la réponse']);
+    assert.equal(await page.locator('.arch-laterale [data-reponse] .carte-constat-phrase').innerText(), 'title sera lié à alert/colors/info/standard/title.');
+    assert.deepEqual(await page.locator('[data-reponse] .carte-constat-actions .btn-texte').allInnerTexts(), ['Annuler la réponse']);
     assert.equal(await cartes(page).count(), 1);
     assert.equal(await correctionsDuPanneau(page).count(), 5);
     // La question répondue reste un point : sa correction est celle du même constat.
@@ -101,7 +101,7 @@ test('Annuler la réponse envoie annuler-reponse ; la réponse sans correction r
     assert.deepEqual({ analyse: envoi.analyse, question: envoi.question }, { analyse: IDENTITE, question: QUESTION });
     await envoyer(page, { type: 'question-repondue', analyse: IDENTITE, question: QUESTION, correction: null });
     assert.equal(await cartes(page).count(), 2);
-    assert.equal(await page.locator('.arch-laterale .resultat').count(), 0);
+    assert.equal(await page.locator('.arch-laterale [data-reponse]').count(), 0);
     assert.equal(await correctionsDuPanneau(page).count(), 4);
   } finally { await terminer(page); }
 });
@@ -120,7 +120,7 @@ test('un message d’une autre identité d’analyse est ignoré', async () => {
   try {
     await envoyer(page, repondue({ sujet: IDENTITE.sujet, generation: IDENTITE.generation + 1 }));
     await envoyer(page, { ...repondue(), analyse: { sujet: 'autre', generation: IDENTITE.generation } });
-    assert.equal(await page.locator('.arch-laterale .resultat').count(), 0);
+    assert.equal(await page.locator('.arch-laterale [data-reponse]').count(), 0);
     assert.equal(await cartes(page).count(), 2);
     assert.equal(await correctionsDuPanneau(page).count(), 4);
   } finally { await terminer(page); }
