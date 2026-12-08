@@ -49,7 +49,7 @@ Ce plan suit la piste P34 de `docs/notes/Recherches/Evolutions globales/pistes.j
   - Fin : `npm run test:paquet -- architect`, `npm run test:paquet -- exporter`, `npm run typecheck`, `npm run build:plugin -- architect`. La case 5.4 ajoute le relevé de la marque et du bouton dans Figma.
 
 - [x] 3.6 (f4205010, piste D revue) Design de la marque. La recette du mainteneur trouve la marque du lot 3.5 éloignée de l'option B validée en case 3.4 (couleurs, taille, forme, icône). La date s'écrit au format jj/mm/aaaa. Maquette [MAQUETTE-DESIGN-DE-LA-MARQUE.html](./MAQUETTE-DESIGN-DE-LA-MARQUE.html), puis choix du mainteneur. Conversation principale. Dépend de : 3.5.
-- [ ] 3.7 Pose du design retenu en 3.6, et date jj/mm/aaaa dans le témoin et la relaunch data. Le prompt cite chaque valeur de la maquette retenue (couleurs, tailles, marges, rayon, icône, textes), et un test compare le témoin créé à ces valeurs. Agent : `implementeur-exigeant`. Dépend de : 3.6.
+- [x] 3.7 (db119a33) Pose du design retenu en 3.6, et date jj/mm/aaaa dans le témoin et la relaunch data. Le prompt cite chaque valeur de la maquette retenue (couleurs, tailles, marges, rayon, icône, textes), et un test compare le témoin créé à ces valeurs. Agent : `implementeur-exigeant`. Dépend de : 3.6.
 
 ## Étape 4. Exporter
 
