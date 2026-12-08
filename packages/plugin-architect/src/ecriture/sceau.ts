@@ -40,7 +40,7 @@ export type ResultatDuSceau =
 
 const refus = (raison: RaisonDeNonPose): ResultatDuSceau => ({ etat: 'non-pose', raison });
 
-function estUcm(api: PortDuSceau): boolean {
+export function estUcm(api: Pick<PortDuSceau, 'root'>): boolean {
   try {
     return documentEnUcmComplet(api.root);
   } catch {

@@ -14,12 +14,14 @@ import type { Constat } from '@ucm-kit/core/controles';
 
 import { separerLesIgnores } from '../ecriture/ignores';
 import { lireLesIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
+import { peutMarquer, poserLaMarque, type MarqueAPoser, type ResultatDeLaMarque, type TonDeLaMarque } from '../ecriture/marque-du-sceau';
 import { poserLeSceau, type DecisionDeLaPose, type PortDuSceau, type ResultatDuSceau } from '../ecriture/sceau';
 import type { DemandeDAnalyse } from '../messages/analyse';
 import type { IdentiteDAnalyse } from '../messages/commun';
 import type { MessageDuSceau } from '../messages/sceau';
 import { analyseCourante, analyseFinaliseeNonPerimee, constatsDeLAnalyse, contratDeLAnalyse, prendreLaPlaceDUneEcriture, sujetDuSceau, traiter as traiterLAnalyseSansSceau } from './analyse';
 import type { Contexte, Traiter } from './contexte';
+import { TEXTES_ANALYSE } from '../ui/textes/analyse';
 
 /** Les types de constat qui retiennent le sceau : un écart établi, un fait à vérifier ou un blocage. */
 export const TYPES_QUI_RETIENNENT_LE_SCEAU: ReadonlySet<Constat['type']> = new Set(['bloquant', 'corriger', 'verifier']);
@@ -29,8 +31,14 @@ export interface Rangement {
   /** Les clés d'Ignorer rangées ; `null` quand le fichier ne les rend pas. */
   ignores(): readonly string[] | null;
   poser(decision: DecisionDeLaPose, encore: () => boolean): Promise<ResultatDuSceau>;
+  /** La marque visible du sceau dans Figma (lot 3.5) ; absente d'un rangement qui ne sait pas créer de calque. */
+  marquer?(marque: MarqueAPoser, encore: () => boolean): Promise<ResultatDeLaMarque>;
 }
 
+/**
+ * Le rangement de Figma. Il pose la marque visible quand `api` sait créer des calques (`figma`) ; les doubles du sceau seul, sans
+ * `createFrame`, n'en posent aucune.
+ */
 export const rangementDuSceauDeFigma = (api: PortDuSceau, maintenant: () => string = () => new Date().toISOString()): Rangement => ({
   ignores() {
     try {
@@ -40,9 +48,17 @@ export const rangementDuSceauDeFigma = (api: PortDuSceau, maintenant: () => stri
     }
   },
   poser: (decision, encore) => poserLeSceau(api, decision, maintenant, encore),
+  ...(peutMarquer(api) ? { marquer: (marque: MarqueAPoser, encore: () => boolean) => poserLaMarque(api, marque, encore) } : {}),
 });
 
 const rangementDeFigma = ({ figma }: Contexte): Rangement => rangementDuSceauDeFigma(figma as unknown as PortDuSceau);
+
+/** Ce que la marque dit d'un message du sceau : le sceau posé ou déjà valide en `tenu`, tout refus en `verifier`. */
+export function marqueDuMessage(message: MessageDuSceau): { readonly texte: string; readonly ton: TonDeLaMarque } {
+  const { marque } = TEXTES_ANALYSE.panneauDesConstats.sceau;
+  if (message.etat !== 'non-pose') return { texte: marque.valide(message.date), ton: 'tenu' };
+  return { texte: message.raison === 'constats-ouverts' ? marque.constatsOuverts(message.ouverts) : marque.nonValide, ton: 'verifier' };
+}
 
 /** Les constats qui restent ouverts une fois les clés d'Ignorer appliquées, et qui retiennent le sceau. */
 export const constatsQuiRetiennentLeSceau = (constats: readonly Constat[], cles: readonly string[]): Constat[] =>
@@ -60,7 +76,7 @@ function decider(identite: IdentiteDAnalyse, cles: readonly string[] | null): De
 }
 
 /**
- * Pose le sceau de l'analyse `identite` et envoie le résultat. L'appelant tient la place d'écriture. `cles` : les clés d'Ignorer que
+ * Pose le sceau de l'analyse `identite`, envoie le résultat, puis pose la marque visible qui le dit. L'appelant tient la place d'écriture. `cles` : les clés d'Ignorer que
  * l'écriture vient de ranger ; sans elles, le fichier les rend.
  */
 export async function poserLeSceauDeLAnalyse(identite: IdentiteDAnalyse, contexte: Contexte, rangement: Rangement, cles?: readonly string[]): Promise<void> {
@@ -75,9 +91,23 @@ export async function poserLeSceauDeLAnalyse(identite: IdentiteDAnalyse, context
       ? { type: 'sceau', analyse: identite, etat: 'non-pose', raison: 'constats-ouverts', ouverts: constatsQuiRetiennentLeSceau(constatsDeLAnalyse(identite), clesRangees ?? []).length }
       : { type: 'sceau', analyse: identite, etat: 'non-pose', raison: resultat.raison };
     contexte.envoyer(message);
+    await marquerLeComposant(identite, message, rangement);
     return;
   }
-  contexte.envoyer({ type: 'sceau', analyse: identite, etat: resultat.etat, date: resultat.sceau.date });
+  const message: MessageDuSceau = { type: 'sceau', analyse: identite, etat: resultat.etat, date: resultat.sceau.date };
+  contexte.envoyer(message);
+  await marquerLeComposant(identite, message, rangement);
+}
+
+/** Après un message `sceau` : la marque dit la même chose dans Figma. Elle n'écrit rien pour une pièce interne, que `decider` a déjà écartée. */
+async function marquerLeComposant(identite: IdentiteDAnalyse, message: MessageDuSceau, rangement: Rangement): Promise<void> {
+  const sujet = sujetDuSceau(identite);
+  if (!rangement.marquer || !sujet) return;
+  try {
+    await rangement.marquer({ noeud: sujet.noeud, ...marqueDuMessage(message), nomDuCalque: TEXTES_ANALYSE.panneauDesConstats.sceau.marque.nomDuCalque }, () => analyseFinaliseeNonPerimee(identite));
+  } catch {
+    // La marque complète le sceau : un rangement qui lève ne change ni le sceau ni son message.
+  }
 }
 
 /** Comme `poserLeSceauDeLAnalyse`, sous la place d'écriture : une opération en cours la laisse sans effet. */

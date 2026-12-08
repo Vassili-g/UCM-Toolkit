@@ -11,6 +11,12 @@
   "permissions": [
     "teamlibrary"
   ],
+  "relaunchButtons": [
+    {
+      "command": "ouvrir-architect",
+      "name": "Ouvrir dans UCM Architect"
+    }
+  ],
   "networkAccess": {
     "allowedDomains": [
       "none"

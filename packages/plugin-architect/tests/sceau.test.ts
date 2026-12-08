@@ -20,6 +20,7 @@ import { rangementDeFigma as rangementDesIgnores, traiterAvec as traiterLesIgnor
 import { avecLaPoseDuSceau, constatsQuiRetiennentLeSceau, poserLeSceauSousVerrou, TYPES_QUI_RETIENNENT_LE_SCEAU } from '../src/sandbox/sceau';
 import { analyserDocument } from './generateur/analyserDocument';
 import { baliseAction } from './outils/baliseAction';
+import { analyserEtPoser } from './aides/analyserEtPoser';
 import { fichierDeTest } from './outils/sceauDeTest';
 
 const UCM = texteDeLArchitectureDuFichier(true);
@@ -40,19 +41,6 @@ const unConstat = (constats: readonly Constat[], accepte: (constat: Constat) => 
   assert.ok(trouve, 'BaliseAction rend ce constat');
   return trouve;
 };
-
-interface OptionsDeLAnalyse { readonly declaration?: string; readonly ignores?: readonly string[]; readonly doc?: ReturnType<typeof baliseAction>; readonly hotes?: boolean }
-
-/** Une analyse avec la pose du sceau : les messages `sceau` envoyés et l'identité de l'analyse. */
-async function analyserEtPoser(fichier: Fichier, options: OptionsDeLAnalyse = {}) {
-  const messages: any[] = [];
-  if (options.ignores) fichier.rangerLesIgnores(options.ignores);
-  await analyserDocument(options.doc ?? baliseAction(), {
-    declaration: options.declaration ?? UCM, sceau: fichier.rangement, messages,
-    ...(options.ignores ? { ignores: options.ignores } : {}), ...(options.hotes ? { hotes: true } : {}),
-  });
-  return { sceaux: messages.filter(({ type }) => type === 'sceau'), identite: analyseCourante()! };
-}
 
 /** Un Ignorer du designer sur l'analyse courante : les messages qu'il fait envoyer. */
 async function ignorer(fichier: Fichier, constat: Constat, portee: 'constat' | 'proposition' = 'constat'): Promise<any[]> {
