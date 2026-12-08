@@ -748,6 +748,18 @@ validation identique garde sa date et n'écrit rien. Un nouveau constat ouvert n
 plus et que l'Exporter le refuse. Une écriture que Figma refuse laisse le sceau non posé, avec sa raison dans le message `sceau`.
 L'écriture passe par `src/ecriture/sceau.ts`, sous la place d'écriture et la garde de génération du sujet.
 
+Après chaque message `sceau`, Architect pose la marque visible du sceau, sous la même place d'écriture et la même garde
+(`src/ecriture/marque-du-sceau.ts`). Un calque témoin verrouillé, cadre et texte, se pose dans le parent du component set ou du
+composant autonome, au-dessus de son coin haut gauche. Il porte l'identifiant du composant dans `CLE_DU_TEMOIN` de
+`ESPACE_ARCHITECT`, et Architect le retrouve par cette donnée sur la page, jamais par son nom. Son texte est « Validé pour l’export le 8 déc. »
+(ton `tenu`), « Pas encore validé pour l’export. 2 constats ouverts. » (ton `verifier`) ou « Pas validé pour l’export. » (analyse partielle,
+contrat non assemblé, écriture refusée). Un texte et un ton identiques n'écrivent rien, un témoin supprimé revient à la pose suivante,
+un témoin déplacé garde sa place. Le témoin n'est ni une instance ni un descendant du composant : `porteeDuChangement` le classe hors du
+sujet, et le contrat de l'Exporter ne change pas. Architect pose aussi `setRelaunchData` sur le composant avec la même phrase ; le bouton
+« Ouvrir dans UCM Architect » est déclaré dans `relaunchButtons` du manifeste, et un lancement par lui ouvre Architect comme un lancement
+ordinaire. Rien de tout cela n'existe dans un fichier `libre` ou sans déclaration, sur une pièce interne ou sur un composant jamais analysé.
+Une écriture refusée ne lève pas et ne laisse aucun témoin partiel.
+
 ## Préparation
 
 Une préparation propose les variables `components` qu'un composant devrait

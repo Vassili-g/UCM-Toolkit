@@ -8,6 +8,15 @@ const nombre = (valeur: number): string => String(valeur).replace(/\B(?=(\d{3})+
 
 const MOTS: Readonly<Record<number, string>> = { 2: 'Deux', 3: 'Trois', 4: 'Quatre', 5: 'Cinq' };
 
+const MOIS_COURTS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+
+/** « 8 déc. », « 1er janv. » : le jour d'une date ISO, à l'heure locale ; `null` quand le texte n'est pas une date. */
+function dateCourte(iso: string): string | null {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  return `${date.getDate() === 1 ? '1er' : date.getDate()} ${MOIS_COURTS[date.getMonth()]}`;
+}
+
 import { TEXTE_DE_L_ANALYSE_PERIMEE } from '@ucm-kit/core/referentiel';
 import { TEXTES as TEXTES_NOMENCLATURE } from './nomenclature';
 
@@ -54,6 +63,22 @@ export const TEXTES_ANALYSE = {
       analysePartielle: 'Pas validé pour l’export. L’analyse n’a pas tout lu. Relancez l’analyse.',
       sansContrat: 'Pas validé pour l’export. Architect n’a pas pu décrire ce composant. Relancez l’analyse. S’il reste, signalez-le par Rapport.',
       ecritureRefusee: 'Pas validé pour l’export. Figma n’a pas laissé enregistrer la validation. Vérifiez que vous pouvez modifier ce fichier, puis relancez l’analyse.',
+      /**
+       * La marque du sceau dans Figma (P34, lot 3.5) : le texte du calque témoin posé à côté du composant et celui de la relaunch data du
+       * composant, un même texte. Le sandbox les lit ici (`marqueDuMessage`). Le nom du bouton est aussi celui de `relaunchButtons` dans
+       * `manifest.json`.
+       */
+      marque: {
+        nomDuCalque: 'Validation UCM',
+        /** « le 8 déc. », dont le point est celui de l’abréviation ; « Validé pour l’export. » quand le sceau n'a pas de date lisible. */
+        valide: (iso: string): string => {
+          const date = dateCourte(iso);
+          return date === null ? 'Validé pour l’export.' : `Validé pour l’export le ${date}`;
+        },
+        constatsOuverts: (ouverts: number): string => `Pas encore validé pour l’export. ${ouverts} ${ouverts > 1 ? 'constats ouverts' : 'constat ouvert'}.`,
+        nonValide: 'Pas validé pour l’export.',
+        boutonDeRelance: 'Ouvrir dans UCM Architect',
+      },
     },
     partielleTitre: 'Analyse partielle.',
     /** Une ligne par cause ; jamais « N lus sur N » : le total d'une lecture partielle dépasse toujours ce qui a été lu. */

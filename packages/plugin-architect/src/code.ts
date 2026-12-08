@@ -10,6 +10,9 @@
  * Figma ne signale pas les changements de variables sans charger toutes les
  * pages (`documentchange`) : le relevé se relit au geste « Actualiser ». Seul
  * `stylechange` s'ajoute à `nodechange`, pour les styles.
+ *
+ * Le bouton de relance de la marque du sceau lance le plugin avec `figma.command` à `COMMANDE_D_OUVERTURE`. Aucune
+ * branche ne la lit : ce lancement ouvre l'interface comme un lancement ordinaire (`tests/marqueDuSceau.test.ts`).
  */
 import { TAILLE_PAR_DEFAUT } from './fenetre';
 import type { PluginMessage, UiRequest } from './messages';
