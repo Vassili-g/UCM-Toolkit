@@ -8,6 +8,7 @@ import test from 'node:test';
 import type { Constat } from '../src/messages/commun';
 import { carteDAFaire, type ContexteDAFaire } from '../src/ui/ignores/modele';
 import { ligneDInformation } from '../src/ui/panneau/informations';
+import { statutDe } from './outils/statutDeCarte';
 
 const contexte: ContexteDAFaire = { composant: 'Button', variants: [{ id: 'v1', nom: 'Color=Primary, Size=Small' }], layers: new Map([['i', 'Icon']]) };
 
@@ -34,36 +35,38 @@ test('E7.5 : un variant absent dont un axe s’appelle genre garde sa phrase de 
 test('P39 : un token de couleur au nom illisible demande un nom qui finit par un rôle, avec un exemple du composant', () => {
   const carte = carteDAFaire(constat({ code: 'C32', famille: 'tokens', faits: { token: 'button/color/primary/sm/glow', motif: 'nom-illisible', couleur: 1 } }), contexte);
   assert.equal(carte.phrase, 'Le plugin ne lit pas le nom du token `color/primary/sm/glow`.');
-  assert.equal(carte.statut, 'Terminez son nom par un rôle, comme `Button/Color/background`, `Button/Color/text` ou `Button/Color/icon`');
+  assert.equal(statutDe(carte), 'Terminez son nom par un rôle, comme `Button/Color/background`, `Button/Color/text` ou `Button/Color/icon`');
 });
 
 test('P39 : un token de taille au nom illisible donne les trois formes, avec le nom du composant', () => {
   const carte = carteDAFaire(constat({ code: 'C32', famille: 'tokens', faits: { token: 'Button/Size/label/sm', motif: 'nom-illisible', taille: 1 } }), contexte);
   assert.equal(carte.phrase, 'Le plugin ne lit pas le nom du token `Size/label/sm`.');
-  assert.equal(carte.statut, 'Renommez-le selon l’une de ces formes : `Button/Size/sm`, `Button/Size/radius` ou `Button/Size/Large/radius`');
+  assert.equal(statutDe(carte), 'Renommez-le selon l’une de ces formes : `Button/Size/sm`, `Button/Size/radius` ou `Button/Size/Large/radius`');
 });
 
 test('E8.1 : une icône qui n’est pas une instance d’Icon, d’un autre composant ou sans instance, reçoit la même phrase', () => {
   for (const motif of ['pas-une-instance', 'autre-composant']) {
     const carte = carteDAFaire(constat({ code: 'C66', faits: { calque: 'Icon', motif } }), contexte);
     assert.equal(carte.phrase, 'L’icône n’est pas une instance du composant Icon.', motif);
-    assert.equal(carte.statut, 'Remplacez-la par une instance d’Icon', motif);
+    assert.equal(statutDe(carte), 'Remplacez-la par une instance d’Icon', motif);
   }
 });
 
-test('E8.1 : la couleur de l’icône nomme le token que le composant prévoit, ou deux tokens quand le variant en prévoit deux', () => {
+test('E8.1 : la couleur de l’icône met la paire de tokens dans la carte, ou nomme deux tokens quand le variant en prévoit deux', () => {
   const lie = constat({ code: 'C66', faits: { calque: 'Icon', motif: 'couleur-hors-premier-plan', variable: 'neutral/surface/foreground', attendu: 'button/color/primary/sm/foreground' } });
   const carte = carteDAFaire(lie, contexte);
-  assert.equal(carte.phrase, 'La couleur de l’icône est liée à `neutral/surface/foreground`. Le composant prévoit `button/color/primary/sm/foreground`.');
-  assert.equal(carte.statut, 'Liez-la à `button/color/primary/sm/foreground`');
+  assert.equal(carte.phrase, 'La couleur de l’icône est liée à un autre token que celui que le composant prévoit.');
+  assert.equal(statutDe(carte), 'Liez-la au token que le composant prévoit');
+  const paire = carte.details.find((detail) => detail.sorte === 'paire');
+  assert.deepEqual(paire && 'apres' in paire ? paire.apres.segments.map(({ texte }) => texte) : null, ['button/color/primary/sm/foreground']);
   const deux = carteDAFaire(constat({ code: 'C66', faits: { calque: 'Icon', motif: 'couleur-sans-variable', attendu: 'a/icon,a/foreground' } }), contexte);
   assert.equal(deux.phrase, 'La couleur de l’icône n’a pas de token.');
-  assert.equal(deux.statut, 'Liez-la à `a/icon` ou `a/foreground`');
+  assert.equal(statutDe(deux), 'Liez-la à `a/icon` ou `a/foreground`');
 });
 
 test('E8.1 : sans token prévu par le variant, la couleur de l’icône garde le statut « token icon ou foreground »', () => {
   const carte = carteDAFaire(constat({ code: 'C66', faits: { calque: 'Icon', motif: 'couleur-hors-premier-plan', variable: 'neutral/surface/foreground' } }), contexte);
-  assert.equal(carte.statut, 'Liez-la à un token icon ou foreground');
+  assert.equal(statutDe(carte), 'Liez-la à un token icon ou foreground');
 });
 
 test('E8.3 : un texte à plusieurs text styles dit son layer dans la section Informations', () => {

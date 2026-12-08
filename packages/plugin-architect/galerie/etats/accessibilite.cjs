@@ -15,7 +15,6 @@ const message = (variants, constats) => ({ message: { type: 'analyse', analyse: 
 const ouvrirLePanneau = (lecture, analyse) => [preferences(), etroite, choisir(lecture), composant(lecture), apercu(lecture), analyse, { message: aucunIgnore }, { clic: '.bouton-panneau' }];
 const puceAccessibilite = { clic: '.puce-element[data-element="a11y"]' };
 const puceCouleurs = { clic: '.puce-element[data-element="couleurs"]' };
-const premiereCarte = { clic: '.bloc-constat .bloc-bouton' };
 
 /* Alert : trois constats de contraste, dont une limite de lecture. */
 const nom = (severity, style) => `Severity=${severity}, Variant=${style}`;
@@ -106,9 +105,9 @@ const analyseDeLaPieceInterne = message(variantsButton, [constat('C85:cle-wrappe
 
 const ETATS = [
   {
-    id: 'x-alert', titre: 'Contraste d’Alert', quand: 'Alert est analysé ; le designer choisit la puce Accessibilité, puis ouvre la première carte du contraste.',
-    regarder: 'La section Accessibilité seule, sous sa bande ; aucune phrase ne nomme de variant : la ligne grise donne leur nombre, puis les puces des seules paires qu’ils partagent (le texte de warning et standard, le stroke de 4 variants outlined) ; la première carte ouverte montre la Mesure : le rapport en gras, puis le seuil et le mode ; le stroke dit son rapport au lieu du seuil dans sa ligne grise ; le dégradé n’a plus de carte : il est une ligne de la section Informations, que la puce Accessibilité ne montre pas ; une note dit que ces mesures portent sur le dessin.',
-    existe: true, atteinte: [...ouvrirLePanneau(alertCorrections, analyseDAlert), puceAccessibilite, premiereCarte],
+    id: 'x-alert', titre: 'Contraste d’Alert', quand: 'Alert est analysé ; le designer choisit la puce Accessibilité.',
+    regarder: 'La section Accessibilité seule, sous sa bande ; aucune phrase ne nomme de variant : la ligne Où donne leur nombre, puis les valeurs des seules paires qu’ils partagent (le texte de warning et standard, le stroke de 4 variants outlined) ; la première carte montre la mesure dans son encart : le rapport en gras, puis le seuil et le mode ; le stroke dit son rapport au lieu du seuil dans l’encart ; le dégradé n’a plus de carte : il est une ligne de la section Informations, que la puce Accessibilité ne montre pas ; une note dit que ces mesures portent sur le dessin.',
+    existe: true, atteinte: [...ouvrirLePanneau(alertCorrections, analyseDAlert), puceAccessibilite],
   },
   {
     id: 'x-button', titre: 'Accessibilité de Button', quand: 'Button est analysé à 216 variants ; le designer choisit la puce Accessibilité.',
@@ -128,12 +127,12 @@ const ETATS = [
   {
     id: 'u5-informations', titre: 'Section Informations de Button', quand: 'Button est analysé ; « Tout » est choisi ; le designer ouvre la section Informations, en dernière place.',
     regarder: 'La section Informations vient après les éléments tenus, avec un signe gris de note et le nombre 5 ; elle arrive repliée, et le geste de l’état l’ouvre. Ses cinq lignes n’ont ni liseré, ni mot de sévérité, ni chevron : les 54 variants désactivés, le dégradé de l’icône, le fond lu sur la page Figma, les 412 paires non mesurées sur 5412, l’icône que les règles ne pilotent pas. Chaque ligne qui vise des layers a son bouton Sélectionner sous la phrase. Les nombres de « Tout » et de la pastille de Constats ne les comptent pas.',
-    existe: true, atteinte: [...ouvrirLePanneau(button, analyseDeButtonEtInformations), { clic: '.section-informations .bande-element' }],
+    existe: true, atteinte: [...ouvrirLePanneau(button, analyseDeButtonEtInformations), { clic: '.section-element[data-element="informations"] .bande-element' }],
   },
   {
     id: 'u6-piece-interne', titre: 'Pièce interne analysée seule', quand: 'Le wrapper `.sizeWrapperButton` est analysé seul ; le designer ouvre la section Informations.',
     regarder: 'Aucune carte à faire, aucun token réclamé à son nom ; la section Informations porte une seule ligne, sans liseré ni statut : « Analysez le composant qui l’utilise pour juger ses tokens. »',
-    existe: true, atteinte: [...ouvrirLePanneau(pieceInterne, analyseDeLaPieceInterne), { clic: '.section-informations .bande-element' }],
+    existe: true, atteinte: [...ouvrirLePanneau(pieceInterne, analyseDeLaPieceInterne), { clic: '.section-element[data-element="informations"] .bande-element' }],
   },
 ].map((etat) => ({ ...etat, disposition: 'etroite' }));
 

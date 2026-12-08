@@ -14,6 +14,7 @@ import { catalogueParLesLectures } from '../src/sandbox/structure';
 import { cartesDAFaire, type ContexteDAFaire } from '../src/ui/ignores/modele';
 import { jauge } from '../../kit/tests/outils/jaugeDeTest';
 import { collectionFigma, portDeTest, variableFigma } from './figmaDeTest';
+import { statutDe } from './outils/statutDeCarte';
 
 const alias = (id: string) => ({ type: 'VARIABLE_ALIAS', id });
 const racine = { getSharedPluginData: () => '', getSharedPluginDataKeys: () => [] };
@@ -96,14 +97,14 @@ function cartesIllisibles(extra: VariableDuCatalogue[]) {
 test('C-T2-2 témoin : une taille illisible reçoit l’exemple des formes de taille', () => {
   const cartes = cartesIllisibles([jeton('t', 'Jauge/Size/radius/lg', 'FLOAT', 4)]);
   assert.equal(cartes.length, 1);
-  assert.match(cartes[0].statut ?? '', /Jauge\/Size\/sm/);
+  assert.match(statutDe(cartes[0]) ?? '', /Jauge\/Size\/sm/);
 });
 
 test('C-T2-2 : un token STRING illisible reçoit le rôle de components, sans exemple de taille', () => {
   const cartes = cartesIllisibles([jeton('l', 'Jauge/Label/text', 'STRING', 'Envoyer')]);
   assert.equal(cartes.length, 1);
-  assert.doesNotMatch(cartes[0].statut ?? '', /Size/, 'un libellé n’est pas une taille');
-  assert.match(cartes[0].statut ?? '', /couleurs et des tailles/);
+  assert.doesNotMatch(statutDe(cartes[0]) ?? '', /Size/, 'un libellé n’est pas une taille');
+  assert.match(statutDe(cartes[0]) ?? '', /couleurs et des tailles/);
 });
 
 test('C-T2-2 : une taille, un libellé et une opacité illisibles se rangent en deux cartes, taille d’un côté et autres de l’autre', () => {
@@ -112,8 +113,8 @@ test('C-T2-2 : une taille, un libellé et une opacité illisibles se rangent en 
   ]);
   const jetons = cartes.map((carte) => carte.groupe.map((membre) => membre.faits.token));
   assert.deepEqual(jetons, [['Jauge/Size/radius/lg'], ['Jauge/Label/text', 'Jauge/Opacity/disabled']]);
-  assert.match(cartes[0].statut ?? '', /Jauge\/Size\/sm/);
-  assert.doesNotMatch(cartes[1].statut ?? '', /Size/);
+  assert.match(statutDe(cartes[0]) ?? '', /Jauge\/Size\/sm/);
+  assert.doesNotMatch(statutDe(cartes[1]) ?? '', /Size/);
 });
 
 // --- C-T2-4 -------------------------------------------------------------------------------------------------------------------
@@ -131,12 +132,12 @@ function carteDuToken(cran: string, axe: string) {
 }
 
 test('C-T2-4 témoin : pour `Jauge/Size/sm`, la carte renvoie au mode Tokens', () => {
-  assert.match(carteDuToken('sm', 'Small').statut ?? '', /mode Tokens/);
+  assert.match(statutDe(carteDuToken('sm', 'Small')) ?? '', /mode Tokens/);
 });
 
 test('C-T2-4 : pour `Jauge/Size/Compact`, la carte garde le remplaçant et donne le geste dans la fenêtre Variables', () => {
   const carte = carteDuToken('Compact', 'Compact');
-  assert.doesNotMatch(carte.statut ?? '', /mode Tokens/);
-  assert.match(carte.statut ?? '', /fenêtre Variables/);
-  assert.match(JSON.stringify(carte.faits), /Sizing\/4/);
+  assert.doesNotMatch(statutDe(carte) ?? '', /mode Tokens/);
+  assert.match(statutDe(carte) ?? '', /fenêtre Variables/);
+  assert.match(JSON.stringify(carte.details), /Sizing\/4/);
 });

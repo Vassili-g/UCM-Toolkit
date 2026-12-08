@@ -29,7 +29,7 @@ const lecturePastilleSeule = { ...composantSansVariant, sujet: { ...composantSan
 /** Le sandbox calcule la mention du layer de chaque constat avant de l'envoyer. */
 const constatsDe = (constat) => pastille.constatsDePastille([constat]);
 const puceTout = { clic: '.puce-element[data-element="tout"]' };
-const variantsDuLieu = { clic: '.constat-lieu button.mention-sujet' };
+const variantsDuLieu = { clic: '.carte-constat-ou button.mention-sujet' };
 
 /** Ouvre le panneau des constats d'un composant qui n'a qu'un constat, et pose la carte. */
 const carte = (lecture, constat, variants, ...apres) => [

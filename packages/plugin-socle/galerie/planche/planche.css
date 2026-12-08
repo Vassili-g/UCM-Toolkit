@@ -24,7 +24,6 @@
 .constat-titre { display: grid; gap: 2px; }
 .constat-lieu, .constat-statut { color: var(--texte-second); }
 
-.btn-texte { height: var(--hauteur-secondaire); padding: 0 var(--espace-serre); border: 0; background: none; color: var(--texte-second); cursor: pointer; font-weight: 600; }
 .bouton-panneau { display: inline-flex; align-items: center; gap: 6px; }
 
 /* La planche des signes : une rangée par signe, deux colonnes par famille. */

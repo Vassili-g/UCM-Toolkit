@@ -14,6 +14,7 @@ import { atelierDEcriture } from './figmaDeTest';
 import { catalogueDeLaBoite, RELEVE_DE_LA_BOITE, TOKEN } from './outils/boiteC63';
 import type { Contexte } from '../src/sandbox/contexte';
 import type { PluginMessage } from '../src/messages';
+import { statutDe } from './outils/statutDeCarte';
 
 const catalogue = catalogueDeLaBoite;
 const releve = RELEVE_DE_LA_BOITE;
@@ -49,5 +50,5 @@ test('le C63 d’un token distant arrive en À faire et renvoie au fichier de sa
   assert.deepEqual([constat.correction, constat.question, estAFaire(constat)], [undefined, undefined, true]);
   const carte = carteDAFaire(constat, { composant: 'Boite', variants: [], layers: new Map() });
   assert.equal(carte.phrase, `En Dark, \`${TOKEN}\` vise \`secondary/light/700\` au lieu d’un token de theme.`);
-  assert.equal(carte.statut, 'Ouvrez le fichier de sa library et lancez UCM Architect sur ce composant : il propose la correction de cet alias.');
+  assert.equal(statutDe(carte), 'Ouvrez le fichier de sa library et lancez UCM Architect sur ce composant : il propose la correction de cet alias.');
 });

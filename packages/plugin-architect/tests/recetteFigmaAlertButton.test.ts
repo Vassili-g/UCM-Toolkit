@@ -13,6 +13,7 @@ import { lireLeReleve } from '../src/releveDuComposant';
 import { carteDAFaire, estAFaire, type ContexteDAFaire } from '../src/ui/ignores/modele';
 import { TEXTES } from '../src/ui/textes';
 import { atelierDeCalques, collectionFigma, portDeTest, variableFigma } from './figmaDeTest';
+import { statutDe } from './outils/statutDeCarte';
 
 const alias = (id: string) => ({ type: 'VARIABLE_ALIAS', id });
 
@@ -99,9 +100,9 @@ test('chaque constat que la recette a montré sans phrase reçoit sa phrase et s
   for (const entree of cas) {
     const carte = carteDAFaire(entree, contexte);
     assert.notEqual(carte.phrase, TEXTES.aFaireDuComposant.sansPhrase(entree.code), entree.code);
-    assert.ok(carte.statut, `${entree.code} sans geste`);
+    assert.ok(statutDe(carte), `${entree.code} sans geste`);
   }
-  assert.equal(carteDAFaire(cas[0], contexte).phrase, 'Le stroke est lié à `Color/Primary/Outlined/Default/foreground`, un token foreground. Un stroke de ce layer attend un token border.');
+  assert.equal(carteDAFaire(cas[0], contexte).phrase, 'Le stroke est lié à un token foreground. Un stroke de ce layer attend un token border.');
   assert.equal(carteDAFaire(cas[1], contexte).phrase, '4 tokens écrivent `Md`, comme `Size/Md/gap`. UCM écrit `Medium`.');
 });
 

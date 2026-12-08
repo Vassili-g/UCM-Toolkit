@@ -243,10 +243,13 @@ function creerEncartDeMesure(encart: EncartDeMesure, textes: TextesDeCarte): HTM
     const ligne = element('div');
     ligne.className = 'carte-constat-mesure-ligne';
     if (donnee.courante === true) ligne.classList.add('carte-constat-courante');
-    const echantillon = element('span', 'Aa');
-    echantillon.className = 'carte-constat-echantillon';
-    echantillon.style.color = donnee.encre;
-    echantillon.style.background = donnee.fond;
+    // Sans les couleurs de la mesure, la cellule de l'aperçu reste vide : aucun carré inventé.
+    const echantillon = element('span', donnee.encre === undefined || donnee.fond === undefined ? '' : 'Aa');
+    if (donnee.encre !== undefined && donnee.fond !== undefined) {
+      echantillon.className = 'carte-constat-echantillon';
+      echantillon.style.color = donnee.encre;
+      echantillon.style.background = donnee.fond;
+    }
     const ratio = element('span', donnee.ratio);
     ratio.className = 'carte-constat-ratio';
     const seuilDeLaLigne = element('span', encart.seuil);

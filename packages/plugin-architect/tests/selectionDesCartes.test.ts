@@ -49,30 +49,27 @@ const choisir = (banc: Banc, id: string): void => {
   const puce = banc.racine.querySelectorAll('.puce-element').find((candidate) => candidate.dataset.element === id);
   comme(puce).clic();
 };
-/** La carte de constat à faire qui vise le container : le Bloquant, en tête de « Tout ». */
-const carteDeConstat = (banc: Banc): ElementDeTest => comme(banc.racine.querySelector('.en-tete-bloquants .bloc-constat'));
-const boutonDe = (carte: ElementDeTest): ElementDeTest => comme(carte.querySelector('.bouton-selectionner'));
+/** La carte de constat à faire qui vise le container : le Bloquant, en tête de « Tout ». C'est la carte commune du socle. */
+const carteDeConstat = (banc: Banc): ElementDeTest => comme(banc.racine.querySelector('.en-tete-bloquants .carte-constat'));
+const boutonDe = (carte: ElementDeTest): ElementDeTest => comme(carte.querySelector('.bouton-selectionner') ?? carte.querySelector('.carte-constat-actions button'));
 
-test('une carte de constat qui vise des layers a son bouton Sélectionner dans une ligne d’actions sous le texte, et le chevron reste dans l’en-tête', () => {
+test('une carte de constat qui vise des layers a son bouton Sélectionner dans la rangée d’actions, dernière place de la carte', () => {
   const carte = carteDeConstat(monter());
-  const ligne = comme(carte.querySelector('.bloc-actions'));
-  assert.equal(carte.children[carte.children.length - 1], ligne, 'la ligne est la dernière de la carte');
+  const ligne = comme(carte.querySelector('.carte-constat-actions'));
+  assert.equal(carte.children[carte.children.length - 1], ligne, 'la rangée est la dernière place de la carte');
   assert.equal(ligne.parent, carte);
   const bouton = boutonDe(carte);
   assert.equal(bouton.parent, ligne);
   assert.equal(bouton.textContent, 'Sélectionner');
   assert.equal(bouton.disabled, false);
-  assert.ok(bouton.querySelector('.signe'), 'le signe de la sélection de Figma');
   assert.match(bouton.getAttribute('aria-label') ?? '', /^Sélectionner : /);
-  const tete = comme(carte.querySelector('.bloc-tete'));
-  assert.ok(tete.querySelector('.bloc-droite .chevron-svg'), 'le chevron est en haut à droite, dans l’en-tête');
-  assert.equal(ligne.querySelector('.chevron-svg'), null);
+  assert.equal(carte.querySelector('.chevron-svg'), null, 'la carte commune n’a pas de chevron');
 });
 
-test('une carte de constat sans layer n’a ni bouton ni ligne d’actions', () => {
+test('une carte de constat sans layer n’a pas de bouton Sélectionner : sa rangée ne porte qu’Ignorer', () => {
   const carte = carteDeConstat(monter(constatsDeQuestions));
   assert.equal(carte.querySelector('.bouton-selectionner'), null);
-  assert.equal(carte.querySelector('.bloc-actions'), null);
+  assert.deepEqual(carte.querySelectorAll('.carte-constat-actions button').map((bouton) => bouton.textContent), ['Ignorer']);
 });
 
 test('le clic envoie les layers de la carte, puis le bouton dit « Sélectionnés » et se désactive', () => {
@@ -95,13 +92,6 @@ test('le bouton redevient actif quand la sélection de Figma change', () => {
   const bouton = boutonDe(carteDeConstat(banc));
   assert.equal(bouton.textContent, 'Sélectionner');
   assert.equal(bouton.disabled, false);
-});
-
-test('ouvrir une carte de constat ne sélectionne rien', () => {
-  const banc = monter();
-  comme(carteDeConstat(banc).querySelector('.bloc-bouton')).clic();
-  assert.equal(carteDeConstat(banc).querySelector('.bloc-bouton')?.getAttribute('aria-expanded'), 'true');
-  assert.deepEqual(banc.selections, []);
 });
 
 test('une analyse périmée désactive Sélectionner', () => {

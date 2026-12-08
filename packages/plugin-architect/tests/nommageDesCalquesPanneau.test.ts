@@ -15,6 +15,7 @@ import { recevoirUneAnalyse, type AnalyseRecue } from '../src/ui/composant/analy
 import { cartesDeCorrections } from '../src/ui/corrections/modele';
 import { carteDAFaire, estAFaire } from '../src/ui/ignores/modele';
 import { cartesDeQuestion, estUneQuestion, type ContexteDeQuestions } from '../src/ui/questions/modele';
+import { statutDe } from './outils/statutDeCarte';
 
 const { alertCorrections } = require('../galerie/etats/corrections.cjs');
 const identite = { sujet: 'Alert', generation: 1 };
@@ -78,8 +79,8 @@ test('une correction exacte de C89, C90 ou C91 fait une carte de Corrections, av
 test('la carte d’un C90 à faire dit le texte qui suit son contenu, la propriété sans son suffixe et la note du nouveau nom', () => {
   const carte = carteDAFaire(c90, { composant: 'Alert', variants, layers: new Map() });
   assert.equal(carte.phrase, 'Le layer texte Click me prend le nom de son texte, que la propriété Label change.');
-  assert.ok(carte.statut?.startsWith('Donnez-lui un nom fixe'));
-  assert.ok(carte.statut?.includes('Le nouveau nom devient celui du layer dans le contrat. Les instances déjà posées perdent les changements faits sur ce layer.'));
+  assert.ok(statutDe(carte)?.startsWith('Donnez-lui un nom fixe'));
+  assert.ok(statutDe(carte)?.includes('Le nouveau nom devient celui du layer dans le contrat. Les instances déjà posées perdent les changements faits sur ce layer.'));
 });
 
 test('la carte de C89 écrit un layer, plusieurs layers, et un composant interne', () => {
@@ -91,13 +92,13 @@ test('la carte de C89 écrit un layer, plusieurs layers, et un composant interne
     'Dans le composant interne Badge, le layer Frame 12 garde le nom que Figma lui a donné.');
   const icones = carteDAFaire({ ...sansQuestion, faits: { proprietaire: 'Alert', calques: 1, calque1: 'Icon', type1: 'FRAME', reglesIcones: 'Icon, Arrow' } }, contexte);
   assert.ok(icones.phrase.endsWith('Des règles @icons citent les layers Icon, Arrow. Renommez chaque layer avec sa règle.'));
-  assert.equal(icones.statut, 'Renommez-le d’après son rôle');
+  assert.equal(statutDe(icones), 'Renommez-le d’après son rôle');
 });
 
 test('la carte de C91 compte les variants de chaque nom', () => {
   const carte = carteDAFaire({ ...c91, question: undefined }, { composant: 'Alert', variants, layers: new Map() });
   assert.equal(carte.phrase, 'La propriété Show icon pilote le layer Icon left dans Alert info standard et Icon dans Alert info outlined.');
-  assert.equal(carte.statut, 'Vérifiez qu’il s’agit du même layer, puis donnez-lui un seul nom');
+  assert.equal(statutDe(carte), 'Vérifiez qu’il s’agit du même layer, puis donnez-lui un seul nom');
 });
 
 function analyseRecue(constats: readonly Constat[]): AnalyseRecue {

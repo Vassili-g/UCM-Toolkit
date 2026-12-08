@@ -19,6 +19,7 @@ import { constatsDeRegles, internesAPoser, proprietesDuModele } from '../src/reg
 import type { ReleveDesRegles } from '../src/regles';
 import { cartesDeCorrections } from '../src/ui/corrections/modele';
 import { carteDAFaire } from '../src/ui/ignores/modele';
+import { statutDe } from './outils/statutDeCarte';
 
 const contrat = { props: { severity: { type: 'enum', values: ['info', 'success'], default: 'info' }, dismissible: { type: 'boolean', default: false } } } as unknown as ContratLu;
 
@@ -112,9 +113,9 @@ for (const noms of [['.Cellule'], ['.Cellule', '.Voile']]) {
     const contexte = { composant: 'Alert', variants: [], layers: new Map<string, string>(), constats };
     const carte = carteDAFaire(constat, contexte);
     assert.equal(carte.phrase, noms.length === 1 ? 'Le composant interne .Cellule n’a pas d’instance de règles.' : '2 composants internes n’ont pas d’instance de règles : .Cellule, .Voile.');
-    assert.equal(carte.statut, noms.length === 1 ? 'Créez son instance de règles' : 'Créez leurs instances de règles');
+    assert.equal(statutDe(carte), noms.length === 1 ? 'Créez son instance de règles' : 'Créez leurs instances de règles');
     const correction = cartesDeCorrections([constat], contexte)[0];
-    assert.deepEqual(correction.phrase, [carte.statut]);
+    assert.deepEqual(correction.phrase, [statutDe(carte)]);
     assert.deepEqual(correction.meta, [carte.phrase]);
   });
 }

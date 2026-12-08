@@ -14,6 +14,7 @@ import { ecrireLeLot, type ApiDeLiaisons } from '../src/ecriture/liaisons';
 import { liaisonsDeLaPreparation, lireLeTexte, texteDeLaPreparation, type PreparationRangee } from '../src/preparations';
 import { carteDAFaire, type ContexteDAFaire } from '../src/ui/ignores/modele';
 import { atelierDEcriture } from './figmaDeTest';
+import { statutDe } from './outils/statutDeCarte';
 
 const MODE = 'm';
 const trait: VariableDuCatalogue = { cle: 'trait', nom: 'Stroke/outline-weight', collection: 'layout', type: 'FLOAT', etat: 'presente', valeurs: { [MODE]: { valeur: 1 } } };
@@ -92,9 +93,9 @@ test('C80 d’un stroke weight sans token du composant dit le geste de créer le
   const carte = carteDAFaire(c80('strokeTopWeight') as never, contexte);
   assert.match(carte.phrase, /stroke weight/);
   assert.doesNotMatch(carte.phrase, /de chaque côté|calque/);
-  assert.equal(carte.statut, 'Créez un token Pastille pour ce stroke weight, puis liez-le');
+  assert.equal(statutDe(carte), 'Créez un token Pastille pour ce stroke weight, puis liez-le');
 });
 
 test('C80 d’une couleur liée hors du composant garde le geste de lier', () => {
-  assert.equal(carteDAFaire(c80('fills') as never, contexte).statut, 'Liez-le à un token du composant');
+  assert.equal(statutDe(carteDAFaire(c80('fills') as never, contexte)), 'Liez-le à un token du composant');
 });

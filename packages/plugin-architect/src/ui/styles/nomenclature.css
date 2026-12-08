@@ -928,30 +928,6 @@
   gap: var(--espace-serre) var(--espace-controle);
 }
 
-.btn-texte {
-  height: var(--hauteur-secondaire);
-  padding: 0 var(--espace-serre);
-  border: 0;
-  background: none;
-  color: var(--texte-second);
-  cursor: pointer;
-  font-weight: 600;
-}
-
-.btn-texte:hover:not(:disabled) {
-  color: var(--texte);
-}
-
-.btn-texte:disabled {
-  cursor: wait;
-  opacity: 0.5;
-}
-
-.btn-texte:focus-visible {
-  outline: 2px solid var(--bordure-marque);
-  outline-offset: 2px;
-}
-
 .effet {
   display: grid;
   gap: var(--espace-serre);
@@ -1230,8 +1206,8 @@
   font-weight: 600;
 }
 
-.btn-texte.danger,
-.btn-texte.danger:hover:not(:disabled) {
+.feuille-actions .btn-texte.danger,
+.feuille-actions .btn-texte.danger:hover:not(:disabled) {
   color: var(--texte-danger);
 }
 

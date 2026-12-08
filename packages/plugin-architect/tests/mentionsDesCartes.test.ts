@@ -111,28 +111,28 @@ test('carte A, C92 : le layer Trait porté par la dépendance Pictogramme, plusi
 
 test('carte B, C80 : le layer de la pièce .enveloppePastille, la valeur commune puis le nombre', () => {
   const carte = carteAFaire(c80);
-  const phrase = comme(carte.querySelector('.bloc-phrase'));
+  const phrase = comme(carte.querySelector('.carte-constat-phrase'));
   const [layerCite] = mentionsDe(phrase);
   assert.equal(layerCite.classes.has('mention-layer'), true);
   assert.equal(layerCite.querySelector('.mention-porteur-piece')?.textContent.includes('.enveloppePastille'), true);
   assert.equal(layerCite.querySelector('.mention-nom')?.textContent, 'Contour');
   assert.equal(texteSansMentions(phrase).startsWith('Le stroke weight de '), true);
   assert.equal(texteSansMentions(phrase).includes('est lié à Stroke/outline-weight'), true);
-  const variantes = comme(carte.querySelector('.constat-lieu button.mention-sujet'));
+  const variantes = comme(carte.querySelector('.carte-constat-ou button.mention-sujet'));
   assert.deepEqual(variantes.querySelectorAll('.mention-seg').map(texteDe), ['Pastille', 'Ronde', '18 variantes']);
-  assert.equal(carte.querySelector('.constat-lieu .mention-layer'), null, 'le layer n’est cité qu’une fois, dans la phrase');
+  assert.equal(carte.querySelector('.carte-constat-ou .mention-layer'), null, 'le layer n’est cité qu’une fois, dans la phrase');
   sansPropValeur(texteSansMentions(carte));
 });
 
 test('carte C, C49 : le layer du composant sans porteur, le mode Dark seul, la collection au survol, plusieurs variantes avec valeurs communes', () => {
   const carte = carteAFaire(c49);
-  const phrase = comme(carte.querySelector('.bloc-phrase'));
+  const phrase = comme(carte.querySelector('.carte-constat-phrase'));
   const [mode] = mentionsDe(phrase);
   assert.equal(mode.classes.has('mention-mode'), true);
   assert.equal(mode.textContent, 'Dark');
   assert.equal(mode.getAttribute('title'), 'Collection Theme');
   assert.equal(texteSansMentions(phrase), 'Le texte manque de contraste en .');
-  const lieu = comme(carte.querySelector('.constat-lieu'));
+  const lieu = comme(carte.querySelector('.carte-constat-ou'));
   const layerCite = comme(lieu.querySelector('.mention-layer'));
   assert.equal(layerCite.querySelector('.mention-sep'), null, 'aucun porteur, aucun séparateur');
   assert.equal(layerCite.querySelector('.mention-nom')?.textContent, 'Libelle');
@@ -145,7 +145,7 @@ test('carte C, C49 sur quatre collections dont trois à un mode : la carte ne ci
   const mode = (theme: string): string => `Components en Mode 1, Brand en Default, Size en Regular, Theme en ${theme}`;
   const quatre = constat('C49:quatre', 'C49', 'contraste', NEUTRES, ['libelle'], { ...C49.faits, mode: mode('Dark'), rapports: JSON.stringify([[mode('Light'), 7.1]]) });
   const carte = carteAFaire(avecLesMentionsDeLayers(jeu, [quatre])[0]);
-  const citees = mentionsDe(comme(carte.querySelector('.bloc-phrase'))).filter((m) => m.classes.has('mention-mode'));
+  const citees = mentionsDe(comme(carte.querySelector('.carte-constat-phrase'))).filter((m) => m.classes.has('mention-mode'));
   assert.equal(citees.length, 1, 'un seul mode cité');
   assert.equal(citees[0].textContent, 'Dark');
   assert.equal(citees[0].getAttribute('title'), 'Collection Theme');
@@ -154,7 +154,7 @@ test('carte C, C49 sur quatre collections dont trois à un mode : la carte ne ci
 
 test('carte D, C42 : une variante sujet de la phrase, la paire de Figma au survol, aucun bouton', () => {
   const carte = carteAFaire(c42);
-  const phrase = comme(carte.querySelector('.bloc-phrase'));
+  const phrase = comme(carte.querySelector('.carte-constat-phrase'));
   const [variante] = mentionsDe(phrase);
   assert.equal(variante.tagName, 'SPAN', 'une variante seule ne réagit pas au clic');
   assert.equal(variante.classes.has('mention-sujet'), true);
@@ -166,16 +166,16 @@ test('carte D, C42 : une variante sujet de la phrase, la paire de Figma au survo
 });
 
 test('la carte À faire garde le texte seul de sa phrase pour les noms accessibles, mention comprise', () => {
-  const { phrase, morceaux } = carteDAFaire(c80, contexteAFaire);
+  const { phrase, quoi } = carteDAFaire(c80, contexteAFaire);
   assert.equal(phrase.startsWith('Le stroke weight de .enveloppePastille Contour est lié à'), true);
-  assert.equal(morceaux?.some((morceau) => typeof morceau !== 'string' && 'mention' in morceau), true);
+  assert.equal(quoi.some((morceau) => 'mention' in morceau), true);
   assert.equal(phrase.includes('\u0001'), false);
 });
 
 test('sans mention dans le constat, le kit cite le layer par son nom', () => {
-  const { phrase, morceaux } = carteDAFaire(C80, contexteAFaire);
+  const { phrase, quoi } = carteDAFaire(C80, contexteAFaire);
   assert.equal(phrase.startsWith('Le stroke weight de Contour est lié à'), true);
-  assert.ok(morceaux?.some((m) => typeof m !== 'string' && 'mention' in m && m.mention.sorte === 'layer'));
+  assert.ok(quoi.some((m) => 'mention' in m && m.mention.sorte === 'layer'));
 });
 
 function carteAFaireDe(c: Constat, composant: string, desVariants: readonly { id: string; nom: string }[]): ElementDeTest {
@@ -188,9 +188,9 @@ function carteAFaireDe(c: Constat, composant: string, desVariants: readonly { id
 test('un constat sur un composant sans variants cite le composant seul, qu’il ne nomme aucune variante ou le composant lui-même', () => {
   const seul = [{ id: 'solo', nom: 'Pastille' }];
   const nommant = { ...constatsDePastille([C49_TOUT])[0], variants: ['solo'] };
-  assert.deepEqual(comme(carteAFaireDe(nommant, 'Pastille', seul).querySelector('.constat-lieu .mention-sujet')).querySelectorAll('.mention-seg').map(texteDe), ['Pastille']);
+  assert.deepEqual(comme(carteAFaireDe(nommant, 'Pastille', seul).querySelector('.carte-constat-ou .mention-sujet')).querySelectorAll('.mention-seg').map(texteDe), ['Pastille']);
   const carte = carteAFaireDe(constatsDePastille([C49_TOUT])[0], 'Pastille', seul);
-  const lieu = comme(carte.querySelector('.constat-lieu'));
+  const lieu = comme(carte.querySelector('.carte-constat-ou'));
   const composant = comme(lieu.querySelector('.mention-sujet'));
   assert.equal(composant.tagName, 'SPAN');
   assert.deepEqual(composant.querySelectorAll('.mention-seg').map(texteDe), ['Pastille']);
@@ -199,7 +199,7 @@ test('un constat sur un composant sans variants cite le composant seul, qu’il 
 
 test('un constat sans variante sur un jeu de variants cite « toutes les variantes »', () => {
   const carte = carteAFaireDe(constatsDePastille([C49_TOUT])[0], 'Pastille', variants);
-  const lieu = comme(carte.querySelector('.constat-lieu'));
+  const lieu = comme(carte.querySelector('.carte-constat-ou'));
   assert.deepEqual(lieu.querySelectorAll('.mention-sujet .mention-seg').map(texteDe), ['Pastille', 'toutes les variantes']);
 });
 
@@ -222,7 +222,7 @@ test('carte A, C92 au fond de quatre porteurs : les porteurs du milieu s’abrè
 
 test('carte D, C42 sur Etiquette : Type et Size valent Default, les deux valeurs gardent le nom de leur propriété', () => {
   const carte = carteAFaireDe(C42_ETIQUETTE, 'Etiquette', variantsDEtiquette);
-  const [variante] = mentionsDe(comme(carte.querySelector('.bloc-phrase')));
+  const [variante] = mentionsDe(comme(carte.querySelector('.carte-constat-phrase')));
   assert.deepEqual(variante.querySelectorAll('.mention-seg').map(texteDe), ['Etiquette', 'Type=Default', 'Size=Default']);
   assert.equal(variante.getAttribute('title'), 'Type=Default, Size=Default');
 });

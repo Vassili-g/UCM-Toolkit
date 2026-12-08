@@ -19,6 +19,7 @@ import { atelierDeCalques, atelierDEcriture, collectionFigma, portDeTest, variab
 import { ecrireLeLot, type ApiDeLiaisons } from '../src/ecriture/liaisons';
 import { cartesDeCorrections } from '../src/ui/corrections/modele';
 import { peinturesDeLInstance, type LecteurDePeintures } from '../src/peinturesDesInstances';
+import { statutDe } from './outils/statutDeCarte';
 
 const alias = (id: string) => ({ type: 'VARIABLE_ALIAS', id });
 const boite = { x: 0, y: 0, width: 24, height: 24 };
@@ -314,7 +315,7 @@ test('T83-12 la carte de C88 nomme la variante, le layer, l’instance et le com
   const constat = { id: 'C88:x', code: 'C88', type: 'corriger', famille: 'liaisons', variants: [], layers: ['icone-droite'], faits } as Constat;
   const carte = carteDAFaire(constat, contexte);
   assert.equal(carte.phrase, 'Dans le composant interne .Cellule, variante Lanternon Long, le fill du layer Tracé, sous l’instance icone-droite, a une couleur peinte à la main. « Signe » ne lui donne pas cette couleur.');
-  assert.equal(carte.statut, 'Reliez cette couleur à un token de « Lanternon », ou rétablissez celle de « Signe »');
+  assert.equal(statutDe(carte), 'Reliez cette couleur à un token de « Lanternon », ou rétablissez celle de « Signe »');
   assert.deepEqual(carte.aSelectionner, ['icone-droite']);
   assert.match(carteDAFaire({ ...constat, faits: { ...faits, piece: undefined, origine: 'autre-composant', token: 'components.autre.color.fond' } } as unknown as Constat, contexte).phrase, /^Dans la variante Lanternon Long, le fill du layer Tracé, sous l’instance icone-droite, est lié à `components.autre.color.fond`, un token d’un autre composant\./);
   assert.match(carteDAFaire({ ...constat, faits: { ...faits, origine: 'hors-composant', token: 'theme.color.primary' } } as Constat, contexte).phrase, /est lié à `theme.color.primary`, qui n’est pas un token de « Lanternon »\./);

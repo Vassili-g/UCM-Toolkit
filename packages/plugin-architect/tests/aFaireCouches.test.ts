@@ -7,6 +7,7 @@ import { mentionDeVariantes } from '@ucm-kit/core/referentiel';
 
 import { carteDAFaire, cartesDAFaire, type ContexteDAFaire } from '../src/ui/ignores/modele';
 import { jeuDeMention } from '../src/ui/mentions';
+import { statutDe } from './outils/statutDeCarte';
 
 const contexte: ContexteDAFaire = {
   composant: 'TileLink',
@@ -22,13 +23,13 @@ const c20 = (faits: Constat['faits'], layer = 'v1'): Constat => ({ id: 'C20:x', 
 test('un token de components qui vise une primitive nomme sa cible et demande de la changer', () => {
   const carte = carteDAFaire(c20({ token: 'TileLink/Size/width', couche: 'primitives', nature: 'dimension', admises: 'theme,layout,typography', cible: 'dimension/40' }), contexte);
   assert.equal(carte.phrase, '`TileLink/Size/width` vise `dimension/40`, de la collection `primitives`.');
-  assert.equal(carte.statut, 'Dans la fenêtre Variables, faites-le viser un token de theme, layout ou typography');
+  assert.equal(statutDe(carte), 'Dans la fenêtre Variables, faites-le viser un token de theme, layout ou typography');
 });
 
 test('un layer lié hors de components demande un token de components', () => {
   const carte = carteDAFaire(c20({ token: 'color/blue/500', couche: 'primitives', nature: 'couleur', admises: 'theme' }, 'l2'), contexte);
   assert.equal(carte.phrase, 'Ce layer est lié à `color/blue/500`, de la collection `primitives`.');
-  assert.equal(carte.statut, 'Liez-le à un token de components, ou de theme');
+  assert.equal(statutDe(carte), 'Liez-le à un token de components, ou de theme');
   assert.deepEqual(carte.lieu.slice(0, 2), [MENTION_DU_VARIANT, ', ']);
   const layer = carte.lieu[2];
   assert.equal(typeof layer === 'object' && 'mention' in layer && layer.mention.sorte, 'layer');
@@ -55,8 +56,8 @@ test('C20 réunit les alias qui demandent la même correction de collection et g
   assert.deepEqual(groupe.groupe.map(({ id }) => id), ['C20:x', 'C20:y']);
   assert.deepEqual(groupe.aSelectionner, ['v1', 'l2']);
   assert.match(groupe.phrase, /2 alias.+Primitives/);
-  assert.deepEqual(groupe.faits, [{
-    libelle: 'Alias à modifier',
+  assert.deepEqual(groupe.details, [{
+    sorte: 'alias',
     lignes: ['`Panel/Size/width` → `dimension/40` (3 layers concernés)', '`Panel/Size/height` → `dimension/20`'],
   }]);
 });

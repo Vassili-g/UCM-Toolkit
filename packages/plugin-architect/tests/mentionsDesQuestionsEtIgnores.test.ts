@@ -13,7 +13,8 @@ import { carteDAFaire } from '../src/ui/ignores/modele';
 import { poserLeTexteEnrichi } from '../src/ui/ignores/texte';
 import { TEXTES } from '../src/ui/textes';
 import { ligneDInformation } from '../src/ui/panneau/informations';
-import { creerLigneDInformation } from '../src/ui/panneau/rendu';
+import { carteDInformation } from '../src/ui/ignores/carte';
+import { creerCarteDeConstat } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
 import { monterPreparation } from '../src/ui/preparation';
 import { etatInitial } from '../src/ui/etat';
 import type { AnalyseRecue } from '../src/ui/composant/analyse';
@@ -83,7 +84,7 @@ test('C81 pose la variante modèle en mention de variante', () => {
   const c = brut('C81', { modele: variants[0].id, layers: 1, variants: 3 });
   const carte = carteDAFaire(c, contexte);
   assert.ok(carte.lieu.some((m) => typeof m !== 'string' && 'mention' in m && m.mention.sorte === 'variante'));
-  assert.ok(carte.morceaux?.some((m) => typeof m !== 'string' && 'mention' in m && m.mention.sorte === 'variantes'));
+  assert.ok(carte.quoi.some((m) => 'mention' in m && m.mention.sorte === 'variantes'));
 });
 
 test('Type=Default dans un texte d’Etiquette garde le nom de propriété en mention', () => {
@@ -121,9 +122,9 @@ test('le sandbox range la mention des layers pour C25 hors des quatre codes du l
 test('une limite de contraste cite la variante et les layers dans les Informations', () => {
   const c = brut('C49', { variante: variants[0].nom, cibles: 1, calques: 'Trait', cause: 'fond-externe-absent' }, { type: 'info' });
   const ligne = ligneDInformation(c, contexte);
-  const dom = comme(creerLigneDInformation(ligne, { variants, selectionnes: [], inactif: false, selectionner() {} }));
-  assert.ok(dom.querySelector('.info-texte .mention-sujet'));
-  assert.ok(dom.querySelector('.info-texte .mention-layer'));
+  const dom = comme(creerCarteDeConstat(carteDInformation(ligne, contexte, { selectionnes: [], inactif: false }), {}, TEXTES.carteDeConstat));
+  assert.ok(dom.querySelector('.carte-constat-phrase .mention-sujet'));
+  assert.ok(dom.querySelector('.carte-constat-phrase .mention-layer'));
 });
 
 test('une question de Préparation cite la paire de variante dans son titre', () => {
@@ -163,5 +164,5 @@ test('le diff de renommage cite les deux noms de layer en mentions', () => {
 test('la carte sans tokens cite les variantes connues dans sa préparation', () => {
   const aFaire = monterAFaire({ selectionner() {}, proposer() {}, ignorer() {}, nePlusIgnorer() {}, redessiner() {} });
   aFaire.poser({ analyse: analyse([]), contexte });
-  assert.ok(comme(aFaire.carteSansTokens()).querySelector('.constat-lieu .mention-sujet'));
+  assert.ok(comme(aFaire.carteSansTokens()).querySelector('.carte-constat-ou .mention-sujet'));
 });

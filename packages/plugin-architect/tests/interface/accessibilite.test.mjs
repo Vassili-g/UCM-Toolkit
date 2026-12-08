@@ -33,7 +33,7 @@ const demandes = async (page, type) => {
 };
 /** Les cartes de l'élément Accessibilité : contraste, recommandations et limites de lecture. */
 const SECTION = '.section-element[data-element="a11y"]';
-const cartes = (page) => page.locator(`${SECTION} .bloc-constat`);
+const cartes = (page) => page.locator(`${SECTION} .carte-constat`);
 const note = (page) => page.locator(`${SECTION} > p.meta`).last();
 
 test('une mesure de contraste dit sa paire, son rapport sans arrondi, son seuil et ses modes', async () => {
@@ -41,18 +41,11 @@ test('une mesure de contraste dit sa paire, son rapport sans arrondi, son seuil 
   try {
     assert.deepEqual(await page.locator('.puce-element').evaluateAll((puces) => puces.map((puce) => puce.dataset.element)), ['tout', 'couleurs', 'tailles', 'variants', 'regles', 'a11y']);
     const premiere = cartes(page).first();
-    await premiere.locator('.bloc-bouton').click();
-    assert.equal(await premiere.locator('.bloc-phrase').innerText(), 'Le texte manque de contraste en Dark.');
-    assert.deepEqual(await premiere.locator('.constat-lieu .puce-valeur').allTextContents(), ['warning', 'standard']);
-    assert.deepEqual(await premiere.locator('.constat-lieu .puce-valeur').evaluateAll((puces) => puces.map((puce) => puce.title)), ['Severity=warning', 'Variant=standard']);
-    const mesure = premiere.locator('.constat-fait').first();
-    assert.equal(await mesure.locator('span').first().textContent(), 'Mesure');
-    assert.equal(await mesure.locator('.paire b').textContent(), '3,90:1');
-    assert.equal(await mesure.locator('.paire .meta').textContent(), 'seuil 4,5:1, intencial en Dark');
-    assert.equal(await mesure.locator('.paire-echantillon').evaluate((element) => [element.style.color, element.style.backgroundColor]).then((couleurs) => couleurs.join(' sur ')), 'rgb(201, 140, 90) sur rgb(60, 42, 30)');
-    assert.deepEqual(await premiere.locator('.mesures span').allTextContents(), ['intencial en Light : 7,10:1', 'marque-2 en Light : 6,80:1', 'marque-2 en Dark : 4,60:1']);
+    assert.equal(await premiere.locator('.carte-constat-phrase').innerText(), 'Le texte manque de contraste en Dark.');
+    assert.deepEqual(await premiere.locator('.carte-constat-ou .puce-valeur').allTextContents(), ['warning', 'standard']);
+    assert.deepEqual(await premiere.locator('.carte-constat-ou .puce-valeur').evaluateAll((puces) => puces.map((puce) => puce.title)), ['Severity=warning', 'Variant=standard']);
     assert.equal(await premiere.getByRole('button', { name: /^Ignorer :/ }).textContent(), 'Ignorer ce layer');
-    assert.equal(await cartes(page).nth(1).locator('.constat-lieu').textContent(), '4 variantsoutlined, 2,40:1 au lieu de 3:1');
+    assert.match(await cartes(page).nth(1).locator('.carte-constat-encart').textContent(), /2,40:1/);
   } finally { await terminer(page); }
 });
 
@@ -60,12 +53,12 @@ test('une limite de lecture est une ligne de la section Informations, sans verdi
   const page = await ouvrirLePanneau(alertCorrections, analyseDAlert.message);
   try {
     assert.equal(await cartes(page).count(), 2);
-    const section = page.locator('.section-informations');
-    const ligne = section.locator('.info-ligne');
+    const section = page.locator('.section-element[data-element="informations"]');
+    const ligne = section.locator('.carte-constat');
     assert.equal(await ligne.count(), 1);
-    assert.equal(await ligne.locator('.info-texte').innerText(), 'Contraste non mesuré : le fill du layer container est un dégradé.');
-    assert.equal(await ligne.locator('.gravite').count(), 0);
-    assert.equal(await ligne.locator('.bloc-bouton').count(), 0);
+    assert.equal(await ligne.locator('.carte-constat-phrase').innerText(), 'Contraste non mesuré : le fill du layer container est un dégradé.');
+    assert.equal(await ligne.locator('.gravite').innerText(), 'Information');
+    assert.equal(await ligne.getByRole('button', { name: /^Ignorer/ }).count(), 0);
     assert.equal(await note(page).textContent(), 'Ces mesures portent sur le dessin du composant dans Figma.');
   } finally { await terminer(page); }
 });
@@ -74,15 +67,13 @@ test('la cible, l’anneau et le texte sous 12 px sont des recommandations ; les
   const page = await ouvrirLePanneau(button, analyseDeButton.message);
   try {
     assert.equal(await cartes(page).count(), 6);
-    const statuts = await cartes(page).locator('.constat-statut').allTextContents();
-    assert.deepEqual(statuts, ['Réglez le token ring dans UCM Palettes', 'Ajoutez l’anneau dans Figma', 'Recommandation', 'Agrandissez la zone dans Figma', 'Recommandation', 'Recommandation']);
     assert.deepEqual(await cartes(page).locator('.gravite').allTextContents(), ['À corriger', 'À corriger', 'À vérifier', 'À corriger', 'À vérifier', 'À vérifier']);
-    assert.equal(await cartes(page).nth(3).locator('.bloc-phrase').innerText(), 'La zone cliquable mesure 20 × 20 px. Elle doit mesurer au moins 24 × 24 px.');
-    assert.equal(await cartes(page).nth(3).locator('.constat-lieu').textContent(), '72 variantssmall');
-    const section = page.locator('.section-informations');
+    assert.equal(await cartes(page).nth(3).locator('.carte-constat-phrase').innerText(), 'La zone cliquable mesure 20 × 20 px. Elle doit mesurer au moins 24 × 24 px.');
+    assert.match(await cartes(page).nth(3).locator('.carte-constat-ou').textContent(), /72 variants/);
+    const section = page.locator('.section-element[data-element="informations"]');
     assert.equal(await section.locator('.bande-element .nombre').textContent(), '1');
-    assert.equal(await section.locator('.info-texte').innerText(), 'Le variant disabled est désactivé : le contraste et la taille de la cible ne sont pas contrôlés.');
-    assert.equal(await section.locator('.info-lieu').textContent(), '54 variantsdisabled');
+    assert.equal(await section.locator('.carte-constat-phrase').innerText(), 'Le variant disabled est désactivé : le contraste et la taille de la cible ne sont pas contrôlés.');
+    assert.match(await section.locator('.carte-constat-ou').textContent(), /54 variants/);
     assert.equal(await note(page).textContent(), 'Ces mesures portent sur le dessin du composant dans Figma.');
   } finally { await terminer(page); }
 });
@@ -113,7 +104,7 @@ test('modele-propose range les constats du modèle dans l’analyse, sans rempla
       return page.evaluate(() => [
         document.querySelectorAll('.arch-laterale .liste .bloc:has(> .bloc-tete > input.case)').length,
         document.querySelectorAll('.arch-laterale .question').length,
-        document.querySelectorAll('.arch-laterale .bloc-constat:not(.muette)').length,
+        document.querySelectorAll('.arch-laterale :is(.carte-constat:not(.carte-constat-muette), .bloc-constat:not(.muette))').length,
       ]);
     };
     const avant = await comptes();

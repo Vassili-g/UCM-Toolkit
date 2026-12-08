@@ -701,11 +701,13 @@ button.tete-bouton {
 .carte-constat-geste { display: grid; grid-template-columns: 14px minmax(0, 1fr); align-items: baseline; line-height: 20px; }
 .carte-constat-geste-fleche { color: var(--texte-second); font-weight: 600; }
 
-/* Les actions : le bouton bordé, les boutons texte, puis « ⋯ » et son menu. Le bouton texte reprend celui des plugins. */
+/* Le bouton texte : une action discrète, sans bordure ni fond. Seule définition, pour les cartes de constat et les écrans des plugins. */
+.btn-texte { height: var(--hauteur-secondaire); padding: 0 var(--espace-serre); border: 0; background: none; color: var(--texte-second); cursor: pointer; font-weight: 600; }
+.btn-texte:hover:not(:disabled) { color: var(--texte); }
+.btn-texte:disabled { cursor: wait; opacity: 0.5; }
+.btn-texte:focus-visible { outline: 2px solid var(--bordure-marque); outline-offset: 2px; }
+/* Les actions : le bouton bordé, les boutons texte, puis « ⋯ » et son menu. */
 .carte-constat-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espace-controle) var(--espace-bloc); }
-.carte-constat-actions .btn-texte { height: var(--hauteur-secondaire); padding: 0 var(--espace-serre); border: 0; background: none; color: var(--texte-second); cursor: pointer; font-weight: 600; }
-.carte-constat-actions .btn-texte:hover { color: var(--texte); }
-.carte-constat-actions .btn-texte:focus-visible { outline: 2px solid var(--bordure-marque); outline-offset: 2px; }
 .carte-constat-actions .carte-constat-plus { font-size: 14px; letter-spacing: 1px; }
 .carte-constat-plus-hote { position: relative; display: inline-flex; }
 .carte-constat-menu {

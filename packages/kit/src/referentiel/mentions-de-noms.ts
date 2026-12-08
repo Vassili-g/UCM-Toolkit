@@ -17,13 +17,15 @@ export interface VariantDuJeu {
   readonly nom: string;
 }
 
-/** Les paires `Propriété=valeur` d'un nom de variant, dans l'ordre du nom. Vide quand un morceau n'a pas la forme. */
+/** Les paires `Propriété=valeur` d'un nom de variant, dans l'ordre du nom. Vide quand un morceau n'a pas la forme, valeur absente comprise (`Severity=`) : une mention n'a pas de segment vide. */
 export function pairesDuNom(nom: string): Array<[string, string]> {
   const paires: Array<[string, string]> = [];
   for (const morceau of nom.split(',')) {
     const egal = morceau.indexOf('=');
     if (egal <= 0) return [];
-    paires.push([morceau.slice(0, egal).trim(), morceau.slice(egal + 1).trim()]);
+    const valeur = morceau.slice(egal + 1).trim();
+    if (valeur === '') return [];
+    paires.push([morceau.slice(0, egal).trim(), valeur]);
   }
   return paires;
 }

@@ -10,7 +10,7 @@
  * redessine. Seul l'état d'affichage suit sur place : la case d'en-tête d'un encart, partielle quand les lignes diffèrent, et la
  * réponse mise en avant. Aucun mot n'est écrit ici : ceux de la carte sont des données, ceux du rendu arrivent par `TextesDeCarte`.
  */
-import type { CarteDeConstat, EtatDeCarte, GabaritDeCarte, TypeDAlerte } from '@ucm-kit/core/referentiel';
+import type { ActionDeCarte, CarteDeConstat, EtatDeCarte, GabaritDeCarte, TypeDAlerte } from '@ucm-kit/core/referentiel';
 import { creerGravite, marquerDuTon, poserTon } from './Alerte';
 import { createButton } from './Button';
 import { creerEncartDeCarte, tientEnColonnes, type MesureDeEncart } from './EncartDeCarte';
@@ -32,6 +32,8 @@ export interface GestesDeCarte {
 
 /** Les mots du rendu que les données de la carte ne portent pas. Palettes est bilingue : le plugin les donne dans sa langue. */
 export interface TextesDeCarte {
+  /** Le mot de la tête de chaque gravité. Absent : le mot français du kit (`TYPES_D_ALERTE`). */
+  readonly gravites?: Readonly<Record<TypeDAlerte, string>>;
   /** Le mot de la tête d'un gabarit (« Correction », « Correction par modèle », « Question »). */
   readonly gabarits: Readonly<Record<GabaritDeCarte, string>>;
   /** Le mot d'un état. Appliquée, annulée et plus tard remplacent le mot de la tête ; périmée et ignorée l'écrivent à droite quand `meta` est absent. */
@@ -95,7 +97,7 @@ function creerTete(carte: CarteDeConstat, textes: TextesDeCarte): HTMLElement {
     tete.append(mot);
   } else {
     const gravite = graviteDe(carte);
-    tete.append(gravite !== null ? creerGravite(gravite) : creerMotNeutre(carte.tete.gabarit as GabaritDeCarte, textes.gabarits[carte.tete.gabarit as GabaritDeCarte]));
+    tete.append(gravite !== null ? creerGravite(gravite, textes.gravites?.[gravite]) : creerMotNeutre(carte.tete.gabarit as GabaritDeCarte, textes.gabarits[carte.tete.gabarit as GabaritDeCarte]));
   }
   const meta = creerMeta(carte, textes);
   if (meta !== null) tete.append(meta);
@@ -171,7 +173,7 @@ function creerGeste(carte: CarteDeConstat): HTMLElement | null {
 }
 
 /** « ⋯ » et le menu des actions rares : un bouton qui ouvre, Échap ou un focus qui part le referme. */
-function creerMenuDesActions(rares: readonly { id: string; libelle: string }[], gestes: GestesDeCarte, textes: TextesDeCarte): HTMLElement {
+function creerMenuDesActions(rares: readonly ActionDeCarte[], gestes: GestesDeCarte, textes: TextesDeCarte): HTMLElement {
   const hote = document.createElement('span');
   hote.className = 'carte-constat-plus-hote';
   const plus = document.createElement('button');
@@ -196,6 +198,8 @@ function creerMenuDesActions(rares: readonly { id: string; libelle: string }[], 
     choix.type = 'button';
     choix.setAttribute('role', 'menuitem');
     choix.textContent = action.libelle;
+    choix.disabled = action.inactive === true;
+    if (action.nomAccessible !== undefined) choix.setAttribute('aria-label', action.nomAccessible);
     choix.addEventListener('click', () => {
       basculer(false);
       gestes.action?.(action.id);
@@ -232,13 +236,17 @@ function creerActions(carte: CarteDeConstat, gestes: GestesDeCarte, textes: Text
   rangee.className = 'carte-constat-actions';
   for (const action of visibles) {
     if (action.principale === true) {
-      rangee.append(createButton({ label: action.libelle, variant: 'secondary', compact: true, onClick: () => gestes.action?.(action.id) }));
+      const principal = createButton({ label: action.libelle, variant: 'secondary', compact: true, disabled: action.inactive === true, onClick: () => gestes.action?.(action.id) });
+      if (action.nomAccessible !== undefined) principal.setAttribute('aria-label', action.nomAccessible);
+      rangee.append(principal);
       continue;
     }
     const bouton = document.createElement('button');
     bouton.type = 'button';
     bouton.className = 'btn-texte';
     bouton.textContent = action.libelle;
+    bouton.disabled = action.inactive === true;
+    if (action.nomAccessible !== undefined) bouton.setAttribute('aria-label', action.nomAccessible);
     bouton.addEventListener('click', () => gestes.action?.(action.id));
     rangee.append(bouton);
   }

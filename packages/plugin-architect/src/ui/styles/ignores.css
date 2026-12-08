@@ -1,6 +1,7 @@
 /*
- * L'onglet À faire dans Figma : les cartes sont celles de la structure (`structure.css`). Un constat ignoré se montre en carte muette, comme
- * « Autres pistes » dans Nomenclature : bordure en tirets, texte gris, phrase à la taille du texte courant.
+ * Les cartes à faire de la structure du thème (`structure.css`) : un constat ignoré s'y montre en carte muette, comme « Autres pistes » dans
+ * Nomenclature : bordure en tirets, texte gris, phrase à la taille du texte courant. Les constats du composant sont des cartes du socle
+ * (`carte-constat`, `langage.css`).
  */
 .bloc.muette {
   border-style: dashed;
@@ -11,9 +12,3 @@
   font-size: inherit;
   line-height: inherit;
 }
-
-/* La paire mesurée d'un contraste : le rapport, puis son seuil et ses modes. */
-.paire { display: inline-flex; align-items: center; gap: var(--espace-controle); }
-.paire-echantillon { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 20px; border-radius: 4px; font-weight: 700; box-shadow: inset 0 0 0 1px var(--bordure); }
-.mesures { display: grid; gap: 2px; }
-.mesures span { color: var(--texte-second); }

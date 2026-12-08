@@ -80,11 +80,11 @@ for (const constat of constatsDeRegles) {
     assert.deepEqual(banc.demandes, [{ portee: 'constat', constats: [constat.id] }]);
     banc.recevoir({ type: 'ignores', analyse: identite, constats: [constat.id] });
     assert.equal(casesDeRegles(banc.racine).length, 0);
-    assert.equal(banc.racine.querySelectorAll('.muette').length, 1);
+    assert.equal(banc.racine.querySelectorAll('.carte-constat-muette').length, 1);
     bouton(banc.racine, 'Ne plus ignorer').clic();
     assert.deepEqual(banc.demandes.at(-1), { portee: 'retablir', constats: [constat.id] });
     banc.recevoir({ type: 'ignores', analyse: identite, constats: [] });
-    assert.equal(banc.racine.querySelector('.muette'), null);
+    assert.equal(banc.racine.querySelector('.carte-constat-muette'), null);
     assert.ok(casesDeRegles(banc.racine).length > 0);
     assert.ok(casesDeRegles(banc.racine).every((caseACocher) => !caseACocher.checked));
   });
@@ -95,9 +95,9 @@ for (const constat of constatsDeRegles) {
     assert.deepEqual(banc.demandes, [{ portee: 'proposition', constats: [constat.id] }]);
     banc.recevoir({ type: 'ignores', analyse: identite, constats: [], propositions: [constat.id] });
     assert.equal(casesDeRegles(banc.racine).length, 0);
-    assert.equal(banc.racine.querySelectorAll('.bloc-constat').length, 2);
+    assert.equal(banc.racine.querySelectorAll('.carte-constat').length, 2);
     assert.equal(banc.etat.analyse.constats[0].correction, undefined);
-    assert.equal(banc.racine.querySelector('.muette'), null);
+    assert.equal(banc.racine.querySelector('.carte-constat-muette'), null);
     assert.equal(bouton(banc.racine, 'Ignorer').disabled, false);
   });
 
@@ -176,7 +176,7 @@ for (const constat of constatsDeRegles) {
     assert.equal(banc.etat.analyse.constats.find(({ id }) => id === lu.id)?.correction, undefined);
     assert.ok(banc.etat.analyse.constats.some(({ id }) => id === lu.id));
     assert.equal(casesDeRegles(banc.racine).length, 0);
-    assert.equal(banc.racine.querySelector('.muette'), null);
+    assert.equal(banc.racine.querySelector('.carte-constat-muette'), null);
     assert.equal(bouton(banc.racine, 'Ignorer').disabled, false);
   });
 }
@@ -189,7 +189,7 @@ test('Ignorer écarte les deux constats C45 d’une même carte de règles', () 
   bouton(carte, 'Ignorer').clic();
   assert.deepEqual(banc.demandes, constats.map(({ id }) => ({ portee: 'constat', constats: [id] })));
   banc.recevoir({ type: 'ignores', analyse: identite, constats: constats.map(({ id }) => id) });
-  assert.equal(banc.racine.querySelectorAll('.muette').length, 2);
+  assert.equal(banc.racine.querySelectorAll('.carte-constat-muette').length, 2);
 });
 
 test('un modèle proposé ensuite ne rétablit pas une proposition de règles écartée', () => {

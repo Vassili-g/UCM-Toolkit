@@ -274,7 +274,6 @@ export const TEXTES_DES_CONSTATS = {
     manqueDeContrasteDeLAnneauStatut: (layer: string): string => `Réglez le token ${layer} dans UCM Palettes`,
     sousLeSeuil: (n: number): string => `${n} sous le seuil`,
     modeEtRapport: (mode: string, rapport: string): string => `${mode} : ${rapport}`,
-    auLieuDe: (rapport: string, seuil: string): string => `${rapport} au lieu de ${seuil}`,
     sansAnneau: (pluriel: boolean): string => (pluriel ? 'Les variantes n’ont pas d’anneau visible.' : 'La variante n’a pas d’anneau visible.'),
     sansAnneauStatut: 'Ajoutez l’anneau dans Figma',
     // C49, C51, C52 : l'accessibilité, hors rapport.
@@ -291,10 +290,13 @@ export const TEXTES_DES_CONSTATS = {
     formeToleree: (token: string, segment: string, attendu: string, nombre: number): string => (nombre > 1
       ? `${nombre} tokens écrivent \`${segment}\`, comme \`${token}\`. UCM écrit \`${attendu}\`.`
       : `\`${token}\` écrit \`${segment}\`. UCM écrit \`${attendu}\`.`),
+    // Un token seul : la paire (celui d'aujourd'hui, celui qu'UCM attend) est dans la carte, la phrase ne le cite pas.
+    formeTolereeDuToken: (segment: string, attendu: string): string => `Ce token écrit \`${segment}\`. UCM écrit \`${attendu}\`.`,
     formeTolereeStatut: (nombre: number): string => (nombre > 1 ? 'Renommez-les dans le fichier des tokens' : 'Renommez-le dans le fichier des tokens'),
     ecritureDuVariant: (token: string, segment: string, valeur: string, nombre: number): string => (nombre > 1
       ? `${nombre} tokens écrivent \`${segment}\`, comme \`${token}\`. La variante écrit \`${valeur}\`.`
       : `\`${token}\` écrit \`${segment}\`. La variante écrit \`${valeur}\`.`),
+    ecritureDuVariantDuToken: (segment: string, valeur: string): string => `Ce token écrit \`${segment}\`. La variante écrit \`${valeur}\`.`,
     ecritureDuVariantStatut: 'Écrivez la valeur de la même façon dans le token et dans la variante',
     // C15, C16, C22 : une liaison qui ne suit pas la valeur du variant.
     autreValeur: (champ: string, token: string, paireDuToken: string, paireDuVariant: string): string =>
@@ -303,6 +305,9 @@ export const TEXTES_DES_CONSTATS = {
     // C17, C24 : un rôle qui ne convient pas au layer.
     autreRole: (champ: string, token: string, role: string, attendu: string): string =>
       `Le ${champ} est lié à \`${token}\`, un token ${role}. Un ${champ} de ce layer attend un token ${attendu}.`,
+    // Un token seul : la paire (le token d'aujourd'hui, celui à créer) est dans la carte, la phrase dit les rôles.
+    autreRoleDuToken: (champ: string, role: string, attendu: string): string =>
+      `Le ${champ} est lié à un token ${role}. Un ${champ} de ce layer attend un token ${attendu}.`,
     // La carte réunit des constats dont les tokens diffèrent (un par variant) : elle ne nomme aucun token.
     autreRoleDuGroupe: (champ: string, role: string, attendu: string): string =>
       `Dans ces variantes, le ${champ} est lié à un token ${role}. Un ${champ} de ce layer attend un token ${attendu}.`,
@@ -438,6 +443,8 @@ export const TEXTES_DES_CONSTATS = {
     iconeSansCouleur: 'La couleur de l’icône n’a pas de token.',
     // `attendu` : les tokens que le variant prévoit, séparés par « ` ou ` » pour s’écrire entre accents graves.
     iconeCouleurAutreToken: (token: string, attendu: string): string => `La couleur de l’icône est liée à \`${token}\`. Le composant prévoit \`${attendu}\`.`,
+    iconeCouleurAutreTokenPaire: 'La couleur de l’icône est liée à un autre token que celui que le composant prévoit.',
+    iconeCouleurAutreTokenPaireStatut: 'Liez-la au token que le composant prévoit',
     iconeCouleurAutreTokenStatut: (attendu: string): string => `Liez-la à \`${attendu}\``,
     iconeCouleurHorsPremierPlan: (token: string): string => `La couleur de l’icône est liée à \`${token}\`, qui n’est pas un foreground.`,
     iconeCouleurStatut: 'Liez-la à un token icon ou foreground',

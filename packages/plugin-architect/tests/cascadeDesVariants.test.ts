@@ -14,6 +14,7 @@ import type { Constat } from '../src/messages/commun';
 import type { Contexte } from '../src/sandbox/contexte';
 import { reinitialiserLAnalyse, traiterAvec, type Lecteurs, type SujetAAnalyser } from '../src/sandbox/analyse';
 import { carteDAFaire, type ContexteDAFaire } from '../src/ui/ignores/modele';
+import { statutDe } from './outils/statutDeCarte';
 
 const contexte: ContexteDAFaire = { composant: 'Alert', variants: [], layers: new Map() };
 const constat = (faits: Constat['faits']): Constat => ({ id: 'C84:alert', code: 'C84', type: 'verifier', famille: 'variants', variants: [], layers: [], faits });
@@ -21,7 +22,7 @@ const constat = (faits: Constat['faits']): Constat => ({ id: 'C84:alert', code: 
 test('D10 : la carte dit combien de tokens de couleur ne correspondent à aucun variant, et demande de vérifier les noms', () => {
   const carte = carteDAFaire(constat({ n: 32, total: 48 }), contexte);
   assert.equal(carte.phrase, '32 tokens de couleur sur 48 ne correspondent à aucune variante.');
-  assert.equal(carte.statut, 'Vérifiez le nom des propriétés et des tokens');
+  assert.equal(statutDe(carte), 'Vérifiez le nom des propriétés et des tokens');
 });
 
 test('D10 : avec un axe, la phrase ajoute le rôle que les tokens donnent à ses valeurs, en mots simples', () => {

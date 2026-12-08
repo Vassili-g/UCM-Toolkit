@@ -102,9 +102,9 @@ test('la carte À faire d’un alias pose le token, la cible et le remplaçant, 
   const aFaire = monterAFaire({ selectionner() {}, proposer() {}, ignorer() {}, nePlusIgnorer() {}, redessiner() {} });
   aFaire.poser({ analyse: analyseRecue([constat]), contexte: contexteAFaire });
   const [carte] = aFaire.cartes(cartesDAFaire([constat], contexteAFaire)).map(comme);
-  const phrase = comme(carte.querySelector('.bloc-phrase'));
+  const phrase = comme(carte.querySelector('.carte-constat-phrase'));
   assert.deepEqual(texteDe(chemins(phrase)), ['Tag/Size/gap', 'Dimension/20']);
-  const ligne = comme(carte.querySelector('.constat-fait .mesures'));
+  const ligne = comme(carte.querySelector('.carte-constat-liste-ligne'));
   assert.deepEqual(texteDe(chemins(ligne)), ['Tag/Size/gap', 'Dimension/20', 'Sizing/5']);
   assert.equal(ligne.textContent, 'Tag/Size/gap → Dimension/20, à remplacer par Sizing/5');
   const classes = new Set([...chemins(phrase), ...chemins(ligne)].map((element) => element.className));
@@ -120,7 +120,7 @@ test('la phrase d’une taille qui change selon le mode cite son token avec le m
   const aFaire = monterAFaire({ selectionner() {}, proposer() {}, ignorer() {}, nePlusIgnorer() {}, redessiner() {} });
   aFaire.poser({ analyse: analyseRecue([constat]), contexte: contexteAFaire });
   const [carte] = aFaire.cartes(cartesDAFaire([constat], contexteAFaire)).map(comme);
-  const phrase = comme(carte.querySelector('.bloc-phrase'));
+  const phrase = comme(carte.querySelector('.carte-constat-phrase'));
   assert.equal(phrase.textContent, 'Sizes/Sm/Height vaut 32 px en Light et 36 px en Dark.');
   assert.deepEqual(texteDe(chemins(phrase)), ['Sizes/Sm/Height']);
 });

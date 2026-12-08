@@ -75,11 +75,14 @@ export interface EncartDeChoix {
   propose?: string;
 }
 
-/** `gauche` est la clé de la ligne (mode, intensité) ; `courante` met en avant la ligne que la ligne Où cite. */
+/**
+ * `gauche` est la clé de la ligne (mode, intensité) ; `courante` met en avant la ligne que la ligne Où cite. `fond` et `encre` donnent
+ * l'aperçu : une ligne dont le relevé n'a pas gardé les couleurs n'a pas d'aperçu.
+ */
 export interface LigneDeMesure {
   gauche: Mention;
-  fond: string;
-  encre: string;
+  fond?: string;
+  encre?: string;
   ratio: string;
   tenu: boolean;
   courante?: boolean;
@@ -116,6 +119,10 @@ export interface ActionDeCarte {
   libelle: string;
   principale?: boolean;
   rare?: boolean;
+  /** Le bouton est grisé : l'analyse est périmée, ou le geste est déjà fait. */
+  inactive?: boolean;
+  /** Le nom que lit un lecteur d'écran quand le libellé seul ne dit pas sur quoi l'action porte. */
+  nomAccessible?: string;
 }
 
 export interface CarteDeConstat {
@@ -139,14 +146,17 @@ const SORTES_SANS_UNICITE: ReadonlySet<SorteDeMention> = new Set<SorteDeMention>
 const mentionsDesMorceaux = (morceaux: readonly Morceau[] | undefined): Mention[] =>
   (morceaux ?? []).flatMap((m) => ('mention' in m ? [m.mention] : []));
 
+const uneParCle = (mentions: readonly Mention[]): Mention[] => [...new Map(mentions.map((m) => [cleDeMention(m), m] as const)).values()];
+
 /**
- * Les mentions de l'encart. La colonne de gauche d'une mesure est la clé de ses lignes, pas une citation : le mode que la ligne Où
+ * Les mentions de l'encart. Chaque ligne d'un encart de valeurs est une variante distincte : le même token peut revenir d'une ligne à
+ * l'autre dans une colonne, et la colonne le compte une fois. La colonne de gauche d'une mesure est la clé de ses lignes, pas une citation : le mode que la ligne Où
  * nomme y reparaît, pour mettre en avant la ligne courante.
  */
 function mentionsDeLEncart(encart: EncartDeCarte | undefined): Mention[] {
   if (encart === undefined) return [];
   switch (encart.forme) {
-    case 'valeurs': return encart.lignes.flatMap((l) => [...mentionsDesMorceaux(l.qui), ...mentionsDesMorceaux(l.avant), ...mentionsDesMorceaux(l.apres)]);
+    case 'valeurs': return (['qui', 'avant', 'apres'] as const).flatMap((colonne) => uneParCle(encart.lignes.flatMap((l) => mentionsDesMorceaux(l[colonne]))));
     case 'choix': return [...mentionsDesMorceaux(encart.actuel?.valeur), ...encart.reponses.flatMap((r) => mentionsDesMorceaux(r.texte))];
     case 'liste': return encart.lignes.flatMap(mentionsDesMorceaux);
     case 'rampe': return mentionsDesMorceaux(encart.legende);

@@ -175,6 +175,13 @@ test('la tête d’une gravité porte l’icône et le mot du kit, le liseré de
   assert.ok(tenu.classes.has('ton-tenu'));
 });
 
+test('les mots de gravité du plugin remplacent ceux du kit ; sans eux, le mot français du kit reste', () => {
+  const gravites = { bloquant: 'Blocking', corriger: 'To fix', verifier: 'To check', info: 'Information', tenu: 'Met' };
+  const carte = comme(creerCarteDeConstat({ id: 'g', tete: { gravite: 'corriger' }, ou: [UNE] }, {}, { ...TEXTES, gravites }));
+  assert.equal(carte.querySelector('.carte-constat-tete')!.children[0]!.textContent, 'To fix');
+  assert.equal(creer({ id: 'g', tete: { gravite: 'corriger' }, ou: [UNE] }).querySelector('.carte-constat-tete')!.children[0]!.textContent, 'À corriger');
+});
+
 test('un état remplace le mot de la tête ou s’écrit à sa droite, et change le liseré ou la matière de la carte', () => {
   const base = { id: 'e', tete: { gabarit: 'correction' } as const, ou: [UNE] };
   const appliquee = creer({ ...base, etat: 'appliquee' });
