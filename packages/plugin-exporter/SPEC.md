@@ -47,6 +47,13 @@ Le routeur exécute une seule analyse ou publication à la fois. Chaque commande
 conserve son résultat et la demande de publication indique lequel envoyer.
 L'annulation se vérifie aussi après le dernier appel asynchrone du moteur.
 
+Le jugement du composant appartient à UCM Architect. Le mode Composant de
+l'Exporter ne montre que les refus du dépôt et la consigne des tokens à
+fusionner d'abord. Les pertes du contrat et les constats sur le dessin restent
+dans `meta.diagnostics` et dans le corps de la demande de fusion.
+Le verdict compte seulement les constats montrés, donc aucun pour un composant.
+Le mode Tokens garde les avertissements de l'export des tokens.
+
 Le moteur partage son budget coopératif avec la matrice, la recherche des
 combinaisons manquantes, l'index des variables, les liaisons natives et les
 échantillons. La compaction, les signatures, l'élision et la sérialisation
@@ -529,8 +536,7 @@ Le classement se fait au moment d’écrire, dans `analyse/resultat.ts` et `expo
 de projection portable l’emporte sur le reste, de sorte qu’un même texte relevé
 des deux côtés dégrade bien `coverage.portable`. Les messages sont dédoublonnés
 par leur texte : deux extracteurs qui concluent la même chose ne le disent
-qu’une fois. Le compte que le plugin affiche, ce que la demande de fusion liste et ce
-que `meta.diagnostics` publie sont désormais la même liste.
+qu’une fois.
 
 **`meta.figma.url` est absent des contrats produits aujourd’hui, ce qui est un
 état normal du format.** L’URL se construit depuis `figma.fileKey`, que l’API ne
@@ -990,26 +996,19 @@ une liste dont la conclusion est toujours « rien à faire » apprend à son lec
 qu'elle se survole, et il survolera ensuite celles qui demandent un geste.
 [CONTRIBUTING.md](../../CONTRIBUTING.md) porte la règle et le vocabulaire.
 
-**Les trois parties voyagent séparées jusqu'à l'interface.** Un site d'émission
-écrit un `Constat` (ce qui manque, ce que ça coûte, quel geste le corrige) et
+Un site d'émission écrit un `Constat` (ce qui manque, ce que ça coûte, quel geste le corrige) et
 `localisation.ts` en compose le titre puis la phrase compacte. La phrase est ce
-que publient `meta.diagnostics`, la demande et le compte rendu ; les parties
-sont ce que l'interface met en page, sous une pastille qui nomme la sévérité.
-Une seule rédaction, deux formes. Un point bloquant ajoute la liste que son titre
-annonce : l'interface la pose une ligne par élément, la phrase l'écrit après le
-titre, séparée par des virgules. Sans cette séparation, l'interface n'aurait le
-choix qu'entre afficher un paragraphe (où le geste se lit en dernier, après deux
-phrases de contexte) et découper une `string` dans le DOM, c'est-à-dire
-redéfinir chez elle une grammaire dont le moteur est propriétaire.
+que publient `meta.diagnostics` et la demande de fusion.
+Un point bloquant ajoute la liste que son titre annonce. La phrase l'écrit après
+le titre, séparée par des virgules.
 
 **Un avertissement arrive inerte dans la page de la forge.** Le message cite les
 intitulés de Figma tels quels, et la forge lit dans certains d'entre eux autre
 chose que le designer : `@icons`, nom d'une variante de règle, y devenait le
 profil d'un inconnu, notifié à chaque export, au lieu du mot à taper dans le
 composant, et un calque nommé `#12` renverrait de même à une issue. Ces formes
-sont donc publiées en `code`, seule zone que l'autoliaison épargne : le message
-reste celui que le compte rendu du plugin affiche, et le designer y lit le nom
-exact qu'il doit écrire. Chaque forge neutralise ses propres formes :
+sont donc publiées en `code`, seule zone que l'autoliaison épargne. Le message
+garde le nom Figma exact. Chaque forge neutralise ses propres formes :
 
 - GitHub : `@nom` et `#123` ;
 - GitLab : en plus, `!123`, `~label`, `%jalon`, `$123`, `&123`, la référence

@@ -14,12 +14,11 @@ import * as fenetre from '../src/fenetre';
 import * as prevol from '../src/prevol';
 import * as sources from 'ucm-plugin-socle/src/composant/template/sources';
 import * as modele from 'ucm-plugin-socle/src/composant/template/modele';
-import * as imbriques from 'ucm-plugin-socle/src/composant/contract/imbriques';
 import * as mesure from 'ucm-plugin-socle/src/composant/contract/mesure';
 import { componentOwner, IndexModifie } from 'ucm-plugin-socle/src/composant/contract/composedComponents';
 import * as refusDePublication from 'ucm-plugin-socle/src/composant/contract/refusDePublication';
 import * as termes from '../src/forges/termes';
-import { lireLeDepot } from '../src/depot';
+import { lireLeDepot, lireAvantEcriture, publishArtifact, exportBranchName } from '../src/depot';
 import { ErreurDeForge } from '../src/forges/forge';
 import { lireLesVariables } from '../src/tokens/exportTokens';
 import * as collections from '../src/tokens/collections';
@@ -66,7 +65,7 @@ const globalFigma = globalThis as unknown as { figma?: unknown };
 const figmaInitial = globalFigma.figma;
 afterEach(() => { globalFigma.figma = figmaInitial; });
 
-function ouvrir(selection = [selectionDe('a')]) {
+function ouvrir(selection = [selectionDe('a')], depotReel = false) {
   const messages: PluginMessage[] = [];
   /** Les traces que le routeur imprime dans la console. */
   const traces: string[] = [];
@@ -155,8 +154,6 @@ function ouvrir(selection = [selectionDe('a')]) {
       oublierLaPage: (page: unknown) => { appels.pagesOubliees.push(page); },
     },
     'ucm-plugin-socle/src/composant/contract/refusDePublication': refusDePublication,
-    // Le vrai texte des points : la création le reprend du moteur.
-    'ucm-plugin-socle/src/composant/contract/imbriques': imbriques,
     // Le vrai relevé lit les définitions Figma ; ici la clé publique vaut le
     // nom brut, ce qui suffit à dire quelles props le parent déclare.
     'ucm-plugin-socle/src/composant/contract/parsers': {
@@ -204,8 +201,8 @@ function ouvrir(selection = [selectionDe('a')]) {
         appels.connexions += 1;
         return connexionDe.traiter(forge.configuration);
       },
-      lireAvantEcriture: async (_forge: unknown, _artefact: unknown, options: { avecTokens: boolean }) => { appels.lectures += 1; appels.avecTokens.push(options.avecTokens); return lecture.traiter(); },
-      publishArtifact: async () => { appels.publications += 1; return publication.traiter(); },
+      lireAvantEcriture: depotReel ? lireAvantEcriture : async (_forge: unknown, _artefact: unknown, options: { avecTokens: boolean }) => { appels.lectures += 1; appels.avecTokens.push(options.avecTokens); return lecture.traiter(); },
+      publishArtifact: depotReel ? publishArtifact : async () => { appels.publications += 1; return publication.traiter(); },
     },
   };
   const lireModeTokens = runInNewContext(source + '\n;(() => typeof lectureDuModeTokens === "undefined" ? null : lectureDuModeTokens);', {
@@ -1777,28 +1774,19 @@ const releveAvec = (releve: Partial<{ auParent: string[]; sansRegles: unknown[];
   auParent: [], sansRegles: [], sansPorteur: [], ...releve,
 });
 
-test('la création transmet les points du relevé que l’export lui rend', async () => {
-  // Le relevé appartient au moteur : la création n'en fait qu'une lecture, et
-  // pose les points après son propre compte rendu.
+test('la création garde son succès sans montrer les imbriqués sans règles', async () => {
   const h = ouvrir();
   h.exporte.traiter = async () => ({
     ...resultat('Exemple.contract.json'),
     imbriques: releveAvec({
-      sansRegles: [{ nom: 'Button', distant: false, cles: ['size', 'label'], nodeIds: ['btn-1', 'btn-2'] }],
+      sansRegles: [{ nom: 'Pastille', distant: false, cles: ['size', 'label'], nodeIds: ['pastille-1', 'pastille-2'] }],
     }),
   });
 
   await h.envoyer({ type: 'creer-regles', operation: 1 });
 
-  assert.equal(points(h).length, 1);
-  const point = points(h)[0];
-  assert.equal(point.severite, 'danger');
-  assert.equal(
-    point.titre,
-    'Le composant « Exemple » intègre « Button », dont 2 propriétés ne sont pas documentées :',
-  );
-  assert.deepEqual([...point.elements ?? []], ['size', 'label']);
-  assert.deepEqual([...point.nodeIds ?? []], ['btn-1', 'btn-2']);
+  assert.deepEqual(points(h), []);
+  assert.ok(h.messages.some((m) => m.type === 'status' && m.state === 'success'));
   assert.match(derniereNote(h) ?? '', /règles posées/);
 });
 
@@ -1823,34 +1811,101 @@ test('les propriétés qu’une pièce interne prête au parent sont documentée
   assert.deepEqual(points(h), []);
 });
 
-test('l’analyse transmet le point bloquant du moteur une fois, et le verdict le compte une fois', async () => {
-  const h = ouvrir();
-  const message = 'Le composant « Exemple » intègre « Button », qui n’a pas ses règles d’usage. '
-    + 'Sans les règles de « Button », le contrat décrit ses internes. Créez ses règles.';
+test('le composant garde les pertes et les constats du dessin dans la publication sans les montrer', async () => {
+  const h = ouvrir(undefined, true);
+  h.connecter();
+  const messages = ['Le dégradé de BaliseAction ne sera pas décrit.', 'La couleur de Pastille ne porte pas de variable.'];
+  const diagnostics = messages.map((message) => ({ severity: 'warning', message }));
+  const content = JSON.stringify({
+    name: 'BaliseAction',
+    meta: { contractVersion: '15.0', figma: { nodeId: 'balise', fileName: 'Fichier inventé' }, diagnostics },
+  });
+  const ecritures: Parameters<typeof h.forge.publier>[0][] = [];
+  h.forge.publier = async (ecriture) => { ecritures.push(ecriture); return 'https://github.com/o/r/pull/1'; };
   h.exporte.traiter = async () => ({
-    ...resultat('Exemple.contract.json'),
-    warningCount: 1,
-    warnings: [message],
-    parties: new Map([[message, {
-      severite: 'danger',
-      titre: 'Le composant « Exemple » intègre « Button », qui n’a pas ses règles d’usage.',
-      impact: 'Sans les règles de « Button », le contrat décrit ses internes.',
-      action: 'Créez ses règles.',
-    }]]),
-    localisations: new Map([[message, ['btn-1']]]),
-    imbriques: releveAvec({
-      sansRegles: [{ nom: 'Button', distant: false, cles: [], nodeIds: ['btn-1'] }],
-    }),
+    ...resultat('BaliseAction.contract.json'), content, warningCount: 2, warnings: messages,
   });
 
   await h.envoyer({ type: 'analyser-composant', operation: 1 });
+  await h.envoyer({ type: 'publier', genre: 'component', operation: 2 });
 
-  assert.equal(points(h).length, 1);
-  assert.equal(points(h)[0].severite, 'danger');
-  assert.deepEqual([...points(h)[0].nodeIds ?? []], ['btn-1']);
+  assert.deepEqual(points(h), []);
   const verdict = h.messages.find((m) => m.type === 'verdict');
   assert.ok(verdict?.type === 'verdict');
-  assert.match(verdict.texte, /1 /);
+  assert.doesNotMatch(verdict.texte, /points? à corriger/);
+  assert.equal(ecritures.length, 1);
+  assert.equal(ecritures[0].contenu, content);
+  assert.deepEqual(JSON.parse(ecritures[0].contenu).meta.diagnostics, diagnostics);
+  for (const message of messages) assert.ok(ecritures[0].corps.includes(message));
+});
+
+test('une collision de contrats reste montrée par le sandbox', async () => {
+  const h = ouvrir(undefined, true);
+  h.connecter();
+  const content = JSON.stringify({ name: 'BaliseAction', meta: { figma: { nodeId: 'balise', fileName: 'Fichier inventé' } } });
+  h.exporte.traiter = async () => ({ ...resultat('BaliseAction.contract.json'), content });
+  h.forge.lireFichier = async (chemin) => chemin === 'components/BaliseAction/BaliseAction.contract.json'
+    ? { contenu: JSON.stringify({ name: 'Pastille', meta: { figma: { nodeId: 'pastille', fileName: 'Fichier inventé' } } }), version: { commitId: 'c', lastCommitId: 'l' } }
+    : null;
+
+  await h.envoyer({ type: 'analyser-composant', operation: 1 });
+
+  const refus = h.messages.find((m) => m.type === 'status' && m.state === 'error');
+  assert.ok(refus?.type === 'status');
+  assert.match(refus.text, /écraserait/);
+  assert.ok(refus.text.includes('Pastille'));
+  assert.ok(refus.text.includes('BaliseAction'));
+  assert.equal(h.messages.some((m) => m.type === 'verdict'), false);
+});
+
+test('une référence absente des tokens de la base reste montrée par le sandbox', async () => {
+  const h = ouvrir(undefined, true);
+  h.connecter();
+  h.exporte.traiter = async () => ({
+    ...resultat('BaliseAction.contract.json'),
+    content: JSON.stringify({ name: 'BaliseAction', variantTokens: { default: { background: '{theme.surface.background}' } } }),
+  });
+  h.forge.lireFichier = async (chemin) => chemin === 'tokens.json' ? { contenu: '{}', version: { commitId: 'c', lastCommitId: 'l' } } : null;
+
+  await h.envoyer({ type: 'analyser-composant', operation: 1 });
+
+  const refus = h.messages.find((m) => m.type === 'status' && m.state === 'error');
+  assert.ok(refus?.type === 'status');
+  assert.match(refus.text, /variable absente/);
+  assert.ok(refus.text.includes('theme.surface.background'));
+  assert.equal(h.messages.some((m) => m.type === 'verdict'), false);
+});
+
+test('les tokens en attente de fusion gardent leur consigne dans le verdict du composant', async () => {
+  const h = ouvrir(undefined, true);
+  h.connecter();
+  h.exporte.traiter = async () => ({ ...resultat('BaliseAction.contract.json'), content: '{"name":"BaliseAction"}' });
+  h.forge.demandesOuvertes = async () => [{ branche: exportBranchName('tokens'), url: null, creeeLe: null }];
+  h.forge.lireFichier = async (chemin, ref) => chemin === 'tokens.json' && ref
+    ? { contenu: '{}', version: { commitId: 'c', lastCommitId: 'l' } } : null;
+
+  await h.envoyer({ type: 'analyser-composant', operation: 1 });
+
+  const verdict = h.messages.find((m) => m.type === 'verdict');
+  assert.ok(verdict?.type === 'verdict');
+  assert.match(verdict.texte, /tokens sont en attente de fusion/);
+  assert.match(verdict.texte, /fusionner leur pull request avant celle du composant/);
+  assert.equal(verdict.etat, 'warning');
+});
+
+test('un avertissement des tokens reste montré et compté dans le verdict', async () => {
+  const h = ouvrir();
+  const warning = 'Deux variables donnent le même token.';
+  h.exporte.traiter = async () => ({ ...resultat('tokens.json'), warnings: [warning], warningCount: 1 });
+
+  await h.envoyer({ type: 'analyser-tokens', operation: 1 });
+
+  assert.equal(points(h).length, 1);
+  assert.equal(points(h)[0].titre, warning);
+  const verdict = h.messages.find((m) => m.type === 'verdict');
+  assert.ok(verdict?.type === 'verdict');
+  assert.match(verdict.texte, /1 point à corriger/);
+  assert.equal(verdict.etat, 'warning');
 });
 
 test('un template qui documente tout ne rend aucun point', async () => {
