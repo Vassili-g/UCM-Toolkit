@@ -58,7 +58,7 @@ Ce plan suit la piste P34 de `docs/notes/Recherches/Evolutions globales/pistes.j
 ## Étape 5. Documents, publication et recette
 
 - [x] 5.1 (eae6e3b7) Documents. Conversation principale. Dépend de : 3.3, 4.1. `packages/plugin-architect/SPEC.md` : forme du sceau, condition de pose. `packages/plugin-exporter/SPEC.md` : le refus et l'exemption. `CONCEPT.md` : le sceau entre Architect et l'Exporter. `docs/guides/POUR-LES-DESIGNERS.md` : valider dans Architect avant d'exporter.
-- [ ] 5.2 Vérification complète par un `verificateur` : `npm test`, `npm run typecheck`, `npm run build`, `npm run vues`, puis `npm run build:plugin -- architect` et `npm run build:plugin -- exporter`. Dépend de : 5.1.
+- [x] 5.2 (73a2828a) Vérification complète par un `verificateur` : `npm test`, `npm run typecheck`, `npm run build`, `npm run vues`, puis `npm run build:plugin -- architect` et `npm run build:plugin -- exporter`. Dépend de : 5.1.
 - [ ] 5.3 Publication de `@ucm-kit/core`, de la CLI et de l'adaptateur, selon la skill `publier-paquets`. Dépend de : 5.2.
 - [ ] 5.4 (mainteneur). Relevés Figma de la section « Survie du sceau dans Figma » de la recherche. Aucun lot ne les attend : un sceau perdu demande seulement une nouvelle validation. Leurs résultats complètent la recherche.
 - [ ] 5.5 (mainteneur). Recette dans Figma : un composant validé par Architect publie ; une retouche de l'hôte, puis d'une pièce interne, refuse l'export avec le renvoi vers Architect ; un déplacement sur la page publie ; un fichier sans déclaration publie. Dépend de : 5.3 et la case 4.4 de P23.
