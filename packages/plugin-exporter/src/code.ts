@@ -47,6 +47,8 @@ import { forgeDe } from './forges';
 import { TERMES } from './forges/termes';
 import type { TermesDeForge } from './forges/termes';
 import { verdictDePrevol } from './prevol';
+import { exigenceDeSceau, texteDuRefus, verdictDuContenu } from './sceau';
+import type { JugementDuSceau } from './sceau';
 import type { CodeVerdict } from './prevol';
 import {
   chercherLaSourceDansLeDocument,
@@ -532,6 +534,10 @@ type AnalyseGardee = {
   /** La clé lue au pré-vol : une publication vers une autre destination est refusée. */
   destination: string;
   composantId?: string;
+  /** Le nœud qui porte le sceau, relu à la publication et au téléchargement. */
+  noeud?: ComponentNode | ComponentSetNode;
+  /** Ce que l'analyse a lu du sceau ; la publication le relit. L'interface l'affichera (P23, case 4.4). */
+  sceau?: JugementDuSceau;
 };
 
 const analysesGardees = new Map<ArtifactKind, AnalyseGardee>();
@@ -775,6 +781,26 @@ function signalerAvancement(): void {
   versUi({ type: 'avancement', ...avancement, ...avancementDeLAnalyse.provenance });
 }
 
+/**
+ * Juge le sceau de validation du contenu qui partirait : en structure UCM, il doit couvrir ce contenu ; hors structure UCM, rien ne se
+ * lit ni ne se calcule. Lecture seule : l'Exporter n'écrit jamais le sceau.
+ */
+function jugerLeSceau(noeud: ComponentNode | ComponentSetNode, contenu: string): JugementDuSceau {
+  const exigence = exigenceDeSceau(figma.root);
+  if (exigence === 'aucune') return { etat: 'exempte' };
+  if (exigence === 'declaration-illisible') return { etat: 'declaration-illisible' };
+  return { etat: 'verdict', verdict: verdictDuContenu(figma.root, noeud, contenu) };
+}
+
+/**
+ * Le refus qui s'applique à la publication et au téléchargement local, relu au moment du départ sur le contenu qui part, ou `null`.
+ * Les tokens et un composant sans nœud n'ont pas de sceau.
+ */
+function refusDuSceau(analyse: AnalyseGardee): string | null {
+  if (analyse.kind !== 'component' || !analyse.noeud) return null;
+  return texteDuRefus(jugerLeSceau(analyse.noeud, analyse.content));
+}
+
 /** L'artefact tel que le repository le reçoit. */
 function artefactDe(analyse: AnalyseGardee) {
   return {
@@ -828,7 +854,7 @@ async function analyserComposant(
     analyseDuSujet = analyse.interne;
     await afficherLeSujet(sujet.composant);
     return analyse.export;
-  }, sujet.composant.id);
+  }, sujet.composant);
 }
 
 async function analyser(
@@ -842,8 +868,9 @@ async function analyser(
     warningCount: number;
     warnings?: string[];
   }>,
-  composantId?: string,
+  composant?: ComponentNode | ComponentSetNode,
 ): Promise<void> {
+  const composantId = composant?.id;
   if (operationEnCours !== null) {
     postStatus('error', OPERATION_DEJA_EN_COURS, { operation });
     return;
@@ -910,6 +937,7 @@ async function analyser(
       avertissements: artifactKind === 'tokens' ? result.warningCount : 0,
       destination: provenance.destination,
       ...(composantId ? { composantId } : {}),
+      ...(composant ? { noeud: composant, sceau: jugerLeSceau(composant, result.content) } : {}),
     };
     analyseProduite = analyse;
 
@@ -978,7 +1006,8 @@ async function analyser(
       postStatus('error', error.message, provenance);
       return;
     }
-    if (analyseProduite) postDownload(analyseProduite.filename, analyseProduite.content, provenance);
+    // Le téléchargement de repli suit la règle de la publication : un composant que le sceau ne couvre pas ne part pas.
+    if (analyseProduite && !refusDuSceau(analyseProduite)) postDownload(analyseProduite.filename, analyseProduite.content, provenance);
     const message = error instanceof Error ? error.message : 'L’export a échoué sans précision. Relancez l’analyse ; si l’erreur persiste, contactez le mainteneur du plugin.';
     postStatus('error', message, provenance);
     figma.notify(message, { error: true });
@@ -1044,6 +1073,11 @@ async function publier(genre: ArtifactKind, operation: number, composantId?: str
   const provenance: Provenance = { destination: analyse.destination, operation };
   let termes: TermesDeForge | null = null;
   try {
+    const refus = refusDuSceau(analyse);
+    if (refus) {
+      postStatus('error', refus, provenance);
+      return;
+    }
     const instantane = await parLaFile(lireInstantane);
     if (analysesGardees.get(genre) !== analyse) {
       postStatus('error', 'La sélection a changé. Analysez le composant sélectionné avant de publier.', provenance);

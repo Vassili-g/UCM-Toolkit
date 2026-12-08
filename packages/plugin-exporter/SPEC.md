@@ -54,6 +54,15 @@ dans `meta.diagnostics` et dans le corps de la demande de fusion.
 Le verdict compte seulement les constats montrés, donc aucun pour un composant.
 Le mode Tokens garde les avertissements de l'export des tokens.
 
+Dans un fichier que sa déclaration pose en structure UCM, la publication d'un
+composant et son téléchargement local exigent le sceau de validation
+qu'UCM Architect a posé sur le composant. Au départ, l'Exporter relit le sceau
+et les constats ignorés, calcule l'empreinte du contenu qui part et refuse
+quand le sceau est absent, périmé ou invalide. Sans déclaration ou en
+structure libre, il ne lit rien et ne refuse rien. Une déclaration illisible
+ou d'une version future refuse, sans parler du sceau. L'Exporter n'écrit jamais
+le sceau.
+
 Le moteur partage son budget coopératif avec la matrice, la recherche des
 combinaisons manquantes, l'index des variables, les liaisons natives et les
 échantillons. La compaction, les signatures, l'élision et la sérialisation

@@ -12,6 +12,8 @@ import * as connexion from '../src/connexion';
 import * as cible from '../src/cible';
 import * as fenetre from '../src/fenetre';
 import * as prevol from '../src/prevol';
+import * as sceau from '../src/sceau';
+import * as protocoles from '@ucm-kit/core/protocoles';
 import * as sources from 'ucm-plugin-socle/src/composant/template/sources';
 import * as modele from 'ucm-plugin-socle/src/composant/template/modele';
 import * as mesure from 'ucm-plugin-socle/src/composant/contract/mesure';
@@ -83,7 +85,7 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false) {
     return lireFichier(chemin, ref);
   };
   forge.demandesOuvertes = async () => { lecturesDuMode.demandes += 1; return []; };
-  const appels = { analyses: 0, ecritures: 0, pagesOubliees: [] as unknown[], publications: 0, forges: 0, lectures: 0, connexions: 0, collections: 0, avecTokens: [] as boolean[], jetons: [] as string[], relevesDeProps: [] as string[][], modeles: [] as ModeleDeRegles[], cibles: [] as CibleVue[], cadrages: [] as unknown[][] };
+  const appels = { ecrituresPartagees: 0, verdictsDeSceau: 0, analyses: 0, ecritures: 0, pagesOubliees: [] as unknown[], publications: 0, forges: 0, lectures: 0, connexions: 0, collections: 0, avecTokens: [] as boolean[], jetons: [] as string[], relevesDeProps: [] as string[][], modeles: [] as ModeleDeRegles[], cibles: [] as CibleVue[], cadrages: [] as unknown[][] };
   /** Le résultat interne de l'analyse : les composants internes que la création doit poser. */
   const interne: { actuel: { props: Record<string, unknown>; pourLaPublication: { pieces: Map<string, unknown> } } } = {
     actuel: { props: {}, pourLaPublication: { pieces: new Map() } },
@@ -110,8 +112,14 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false) {
   const regles = { exploitables: true, aRediger: 0 };
   /** Le test de connexion, par configuration reçue. */
   const connexionDe = { traiter: async (_config: { projet: string; jeton: string }): Promise<Diagnostic> => ({ cause: 'connecte', layout: null }) };
+  /** Les données partagées de la racine, par `espace|clé` : sans entrée, le fichier ne déclare rien. */
+  const racine = new Map<string, string>();
   const runtime = {
-    root: { name: 'Fichier inventé', documentColorProfile: 'LEGACY' },
+    root: {
+      name: 'Fichier inventé', documentColorProfile: 'LEGACY',
+      getSharedPluginData: (espace: string, cle: string) => racine.get(`${espace}|${cle}`) ?? '',
+      setSharedPluginData: () => { appels.ecrituresPartagees += 1; },
+    },
     getLocalTextStylesAsync: async () => fichier.textStyles,
     variables: {
       getLocalVariableCollectionsAsync: async () => fichier.collections,
@@ -144,6 +152,7 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false) {
   const modules: Record<string, unknown> = {
     '@ucm-kit/core/format': format, '@ucm-kit/core/referentiel': referentiel, './config': config, './connexion': connexion,
     './cible': cible, './selection': { lireLaSelection: async (selection: { type: string; name: string }[]) => selection.map(({ type, name }) => ({ type, name })) }, './fenetre': fenetre, './prevol': prevol,
+    './sceau': { ...sceau, verdictDuContenu: (...entree: Parameters<typeof sceau.verdictDuContenu>) => { appels.verdictsDeSceau += 1; return sceau.verdictDuContenu(...entree); } },
     'ucm-plugin-socle/src/composant/contract/extractRules': {
       extractRules: async () => ({ releve: releve.actuel, aRediger: regles.aRediger }),
       hasUsableRules: () => regles.exploitables,
@@ -218,7 +227,7 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false) {
   });
   return {
     lecturesDuMode, forge, lireModeTokens,
-    messages, traces, appels, interne, exporte, publication, lecture, connexionDe, temporisations, resumeDesTokens, releve, regles, resolution, creation, runtime, stockage,
+    messages, traces, appels, racine, interne, exporte, publication, lecture, connexionDe, temporisations, resumeDesTokens, releve, regles, resolution, creation, runtime, stockage,
     envoyer: (message: UiRequest) => runtime.ui.onmessage(message),
     selectionnerNoeuds(selection: ReturnType<typeof selectionDe>[]) {
       runtime.currentPage.selection = selection;
@@ -2125,4 +2134,212 @@ test('l’instance vierge d’une pièce se remplit, et un bloc déjà posé ne 
   await h.envoyer({ type: 'creer-regles', operation: 1 });
 
   assert.deepEqual(h.appels.cibles.map((cible) => [cible.composant.name, cible.sources.aRemplir]), [['Exemple', null], ['.Coque', vierge]]);
+});
+
+// Le sceau de validation (P34, case 4.1) : le refus d'un composant que le sceau ne couvre pas, du message `publier` au contenu que reçoit la forge.
+
+const cleDeLaRacine = (cle: string) => `${referentiel.ESPACE_ARCHITECT}|${cle}`;
+const declarationUcm = referentiel.texteDeLArchitectureDuFichier(true);
+const declarationLibre = referentiel.texteDeLArchitectureDuFichier(false);
+
+/** Un contrat sérialisé ; `exportedAt` et les diagnostics sont dans `meta`, que l'empreinte ignore. */
+const contratSerialise = (champs: Record<string, unknown> = {}, meta: Record<string, unknown> = {}) => JSON.stringify({
+  name: 'BaliseAction', props: { taille: { type: 'enum', values: ['s', 'm'] } }, ...champs,
+  meta: { contractVersion: '15.0', exportedAt: '2026-12-08T10:00:00.000Z', figma: { nodeId: 'jeu', fileName: 'Fichier inventé' }, diagnostics: [], ...meta },
+});
+
+/** Le sceau qu'Architect poserait pour ce contrat, calculé par le kit : jamais une empreinte écrite en dur. */
+const sceauPose = (contenu: string, surcharges: Partial<protocoles.SceauDeValidation> = {}) => protocoles.ecrireLeSceau({
+  version: protocoles.VERSION_DU_SCEAU, empreinteVersion: protocoles.VERSION_DE_L_EMPREINTE, moteurVersion: protocoles.VERSION_DU_MOTEUR_DE_VALIDATION,
+  date: '2026-12-08T10:00:00.000Z', empreinte: protocoles.empreinteDuContrat(JSON.parse(contenu)), ignores: [], ...surcharges,
+});
+
+/** Un component set dont l'Exporter lit les données partagées, et compte les écritures qu'on lui demande. */
+function jeuDeVariants() {
+  const donnees = new Map<string, string>();
+  const jeu = {
+    ...selectionDe('jeu'), type: 'COMPONENT_SET', name: 'BaliseAction', ecritures: 0,
+    getSharedPluginData: (espace: string, cle: string) => donnees.get(`${espace}|${cle}`) ?? '',
+    setSharedPluginData: () => { jeu.ecritures += 1; },
+  };
+  return { jeu, donnees };
+}
+
+/** Un fichier déclaré `declaration`, avec ou sans dépôt actif ; sans dépôt, la publication devient le téléchargement local. */
+function ouvrirUnJeu({ declaration = declarationUcm, depot = true }: { declaration?: string | null; depot?: boolean } = {}) {
+  const { jeu, donnees } = jeuDeVariants();
+  const h = ouvrir([jeu], true);
+  if (depot) h.connecter();
+  if (declaration !== null) h.racine.set(cleDeLaRacine(referentiel.CLE_ARCHITECTURE_DU_FICHIER), declaration);
+  const publications: string[] = [];
+  h.forge.publier = async (ecriture) => { publications.push(ecriture.contenu); return 'https://github.com/o/r/pull/1'; };
+  const sceauDuJeu = (texte: string) => donnees.set(cleDeLaRacine(referentiel.CLES_D_ARCHITECT.sceauValidation), texte);
+  const ignores = (cles: string[]) => h.racine.set(cleDeLaRacine(referentiel.CLES_D_ARCHITECT.ignorer), JSON.stringify(cles));
+  const analyser = async (contenu: string) => {
+    h.exporte.traiter = async () => ({ ...resultat('BaliseAction.contract.json'), content: contenu });
+    await h.envoyer({ type: 'analyser-composant', operation: 1 });
+  };
+  const publier = () => h.envoyer({ type: 'publier', genre: 'component', operation: 2 });
+  const telechargements = () => h.messages.flatMap((message) => (message.type === 'download' ? [message.content] : []));
+  return { h, jeu, publications, sceauDuJeu, ignores, analyser, publier, telechargements };
+}
+
+const sansSceauNiTelechargement = (b: ReturnType<typeof ouvrirUnJeu>, texte: string) => {
+  assert.equal(statuts(b.h).at(-1), texte);
+  assert.deepEqual(b.publications, []);
+  assert.deepEqual(b.telechargements(), []);
+};
+
+for (const [nom, depot] of [['la publication vers le dépôt', true], ['le téléchargement local', false]] as const) {
+  test(`un composant scellé passe par ${nom}`, async () => {
+    const b = ouvrirUnJeu({ depot });
+    const contenu = contratSerialise();
+    b.sceauDuJeu(sceauPose(contenu));
+    await b.analyser(contenu);
+    await b.publier();
+    assert.deepEqual(depot ? b.publications : b.telechargements(), [contenu]);
+    assert.equal(statuts(b.h).includes(connexion.SCEAU_NON_VALIDE), false);
+  });
+
+  test(`une retouche qui change le contrat après la pose refuse ${nom}`, async () => {
+    const b = ouvrirUnJeu({ depot });
+    b.sceauDuJeu(sceauPose(contratSerialise()));
+    await b.analyser(contratSerialise({ props: { taille: { type: 'enum', values: ['s', 'm', 'l'] } } }));
+    await b.publier();
+    sansSceauNiTelechargement(b, connexion.SCEAU_NON_VALIDE);
+  });
+
+  test(`un composant sans sceau est refusé par ${nom}`, async () => {
+    const b = ouvrirUnJeu({ depot });
+    await b.analyser(contratSerialise());
+    await b.publier();
+    sansSceauNiTelechargement(b, connexion.SCEAU_NON_VALIDE);
+  });
+
+  test(`un ignoré retiré après la pose refuse ${nom}`, async () => {
+    const b = ouvrirUnJeu({ depot });
+    const contenu = contratSerialise();
+    b.sceauDuJeu(sceauPose(contenu, { ignores: ['C30:fond'] }));
+    b.ignores([]);
+    await b.analyser(contenu);
+    await b.publier();
+    sansSceauNiTelechargement(b, connexion.SCEAU_NON_VALIDE);
+  });
+}
+
+test('un ignoré conservé depuis la pose laisse publier, un ignoré ajouté refuse', async () => {
+  const b = ouvrirUnJeu();
+  const contenu = contratSerialise();
+  b.sceauDuJeu(sceauPose(contenu, { ignores: ['C30:fond', 'proposition:C31:bord'] }));
+  b.ignores(['proposition:C31:bord', 'C30:fond']);
+  await b.analyser(contenu);
+  await b.publier();
+  assert.deepEqual(b.publications, [contenu]);
+
+  const ajoute = ouvrirUnJeu();
+  ajoute.sceauDuJeu(sceauPose(contenu, { ignores: ['C30:fond'] }));
+  ajoute.ignores(['C30:fond', 'C32:bord']);
+  await ajoute.analyser(contenu);
+  await ajoute.publier();
+  sansSceauNiTelechargement(ajoute, connexion.SCEAU_NON_VALIDE);
+});
+
+test('une retouche sans effet sur le contrat laisse publier le contenu analysé', async () => {
+  const b = ouvrirUnJeu();
+  b.sceauDuJeu(sceauPose(contratSerialise()));
+  const retouche = contratSerialise({}, { exportedAt: '2026-12-09T08:30:00.000Z', diagnostics: [{ severity: 'warning', message: 'Un nouveau constat.' }] });
+  await b.analyser(retouche);
+  await b.publier();
+  assert.deepEqual(b.publications, [retouche]);
+});
+
+test('un sceau d’une autre version de l’empreinte ou du moteur refuse', async () => {
+  for (const surcharge of [{ empreinteVersion: protocoles.VERSION_DE_L_EMPREINTE + 1 }, { moteurVersion: protocoles.VERSION_DU_MOTEUR_DE_VALIDATION + 1 }]) {
+    const b = ouvrirUnJeu();
+    const contenu = contratSerialise();
+    b.sceauDuJeu(sceauPose(contenu, surcharge));
+    await b.analyser(contenu);
+    await b.publier();
+    sansSceauNiTelechargement(b, connexion.SCEAU_NON_VALIDE);
+  }
+});
+
+for (const [nom, declaration] of [['sans déclaration', null], ['déclaré libre', declarationLibre]] as const) {
+  test(`un fichier ${nom} publie sans sceau, sans calcul d’empreinte et sans état « sans sceau »`, async () => {
+    for (const depot of [true, false]) {
+      const b = ouvrirUnJeu({ declaration, depot });
+      // Un sceau illisible sur le nœud prouve qu'il n'est pas lu.
+      b.sceauDuJeu('{illisible');
+      const contenu = contratSerialise();
+      await b.analyser(contenu);
+      await b.publier();
+      assert.deepEqual(depot ? b.publications : b.telechargements(), [contenu]);
+      assert.equal(b.h.appels.verdictsDeSceau, 0);
+      assert.equal(b.h.messages.some((message) => /sceau|validé pour l’export/i.test(JSON.stringify(message))), false);
+    }
+  });
+}
+
+for (const [nom, declaration] of [['future', JSON.stringify({ version: 2, ucm: true })], ['illisible', '{pas du json']] as const) {
+  test(`une déclaration ${nom} refuse sans parler du sceau`, async () => {
+    for (const depot of [true, false]) {
+      const b = ouvrirUnJeu({ declaration, depot });
+      const contenu = contratSerialise();
+      b.sceauDuJeu(sceauPose(contenu));
+      await b.analyser(contenu);
+      await b.publier();
+      sansSceauNiTelechargement(b, connexion.DECLARATION_NON_LISIBLE);
+      assert.doesNotMatch(connexion.DECLARATION_NON_LISIBLE, /sceau|valid/i);
+      assert.match(connexion.DECLARATION_NON_LISIBLE, /UCM Architect/);
+      assert.equal(b.h.appels.verdictsDeSceau, 0);
+    }
+  });
+}
+
+test('une retouche entre l’analyse et Publier refuse', async () => {
+  for (const retouche of ['sceau', 'ignores'] as const) {
+    for (const depot of [true, false]) {
+      const b = ouvrirUnJeu({ depot });
+      const contenu = contratSerialise();
+      b.sceauDuJeu(sceauPose(contenu));
+      await b.analyser(contenu);
+      assert.equal(b.h.messages.some((message) => message.type === 'verdict'), true, 'l’analyse a abouti');
+      if (retouche === 'sceau') b.sceauDuJeu(sceauPose(contratSerialise({ name: 'Pastille' })));
+      else b.ignores(['C30:fond']);
+      await b.publier();
+      sansSceauNiTelechargement(b, connexion.SCEAU_NON_VALIDE);
+    }
+  }
+});
+
+test('le téléchargement de repli d’une analyse en échec ne contourne pas le refus', async () => {
+  for (const [scelle, attendu] of [[true, 1], [false, 0]] as const) {
+    const b = ouvrirUnJeu();
+    const contenu = contratSerialise();
+    if (scelle) b.sceauDuJeu(sceauPose(contenu));
+    b.h.forge.lireFichier = async () => { throw new Error('dépôt injoignable'); };
+    await b.analyser(contenu);
+    assert.equal(b.telechargements().length, attendu);
+  }
+});
+
+test('un composant ne dépend pas de ce que le sceau dit des tokens', async () => {
+  const b = ouvrirUnJeu();
+  b.h.exporte.traiter = async () => ({ ...resultat('tokens.json'), content: '{}' });
+  await b.h.envoyer({ type: 'analyser-tokens', operation: 1 });
+  await b.h.envoyer({ type: 'publier', genre: 'tokens', operation: 2 });
+  assert.equal(b.publications.length, 1);
+  assert.equal(b.h.appels.verdictsDeSceau, 0);
+});
+
+test('l’Exporter n’écrit jamais de donnée partagée, scellé ou refusé', async () => {
+  for (const sceller of [true, false]) {
+    const b = ouvrirUnJeu();
+    const contenu = contratSerialise();
+    if (sceller) b.sceauDuJeu(sceauPose(contenu));
+    await b.analyser(contenu);
+    await b.publier();
+    assert.equal(b.jeu.ecritures, 0);
+    assert.equal(b.h.appels.ecrituresPartagees, 0);
+  }
 });

@@ -404,6 +404,17 @@ export const TOKENS_DESACTIVES =
   'La gestion des tokens est désactivée. Activez « Gérer les tokens » dans l’onglet Général de la configuration.';
 
 /**
+ * Le refus d'un composant que le sceau de validation ne couvre pas : sceau absent, périmé ou invalide. Texte provisoire, la case 7.1 de
+ * P23 le réécrit.
+ */
+export const SCEAU_NON_VALIDE =
+  'Ce composant n’est pas validé pour l’export. Ouvrez-le dans UCM Architect, corrigez ou ignorez ses constats, puis relancez l’export.';
+
+/** Le refus d'un fichier dont la déclaration d'architecture est illisible ou d'une version future ; il ne nomme pas le sceau. Texte provisoire. */
+export const DECLARATION_NON_LISIBLE =
+  'Ce fichier n’est pas lisible par cette version d’UCM Exporter. Ouvrez-le dans UCM Architect.';
+
+/**
  * Les textes d'une publication, du lancement à l'échec. Le routeur et la
  * galerie les lisent ici : la capture montre la phrase que le plugin écrit.
  */

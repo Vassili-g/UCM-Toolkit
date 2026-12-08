@@ -12,34 +12,16 @@
 import { constatPorteUneProposition, sansLaProposition, type Constat } from '@ucm-kit/core/controles';
 import { VARIABLES_DU_THEME, type VariableDuTheme } from '@ucm-kit/core/emplois';
 import { CLES_D_ARCHITECT, ESPACE_ARCHITECT, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
+import { lireLesIgnores, type PortDIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
 
-export interface PortDIgnores {
-  readonly root: {
-    getSharedPluginData(espace: string, cle: string): string;
-    setSharedPluginData(espace: string, cle: string, valeur: string): void;
-  };
-}
+/** Les tests et les scripts d'Architect importent encore ces deux noms d'ici ; leur propriétaire est le socle. */
+export { lireLesIgnores, type PortDIgnores };
 
 const PREFIXE = 'proposition:';
 const PREFIXE_DU_ROLE = 'role-ucm:';
 
 /** La clé qui retire la proposition d'un constat sans l'ignorer. */
 export const cleDeLaProposition = (idDuConstat: string): string => `${PREFIXE}${idDuConstat}`;
-
-/**
- * Les clés rangées ; une donnée illisible ou une lecture qui lève n'en donne aucune. Avec `refuser`, l'une et l'autre lèvent : l'analyse
- * d'un composant dit alors que les constats ignorés n'ont pas pu être lus, au lieu de les montrer tous sans le dire.
- */
-export function lireLesIgnores(api: PortDIgnores, refuser = false): string[] {
-  try {
-    const brut: unknown = JSON.parse(api.root.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.ignorer) || '[]');
-    if (refuser && !Array.isArray(brut)) throw new Error('Les constats ignorés rangés dans le fichier sont illisibles.');
-    return Array.isArray(brut) ? brut.filter((cle): cle is string => typeof cle === 'string') : [];
-  } catch (erreur) {
-    if (refuser) throw erreur;
-    return [];
-  }
-}
 
 /** Les identifiants des constats ignorés parmi des clés : les clés de proposition n'en font pas partie. */
 export const constatsIgnores = (cles: readonly string[]): string[] => cles.filter((cle) => !cle.startsWith(PREFIXE) && !cle.startsWith(PREFIXE_DU_ROLE));

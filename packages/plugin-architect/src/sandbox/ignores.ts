@@ -13,7 +13,8 @@
  */
 import type { Constat } from '@ucm-kit/core/controles';
 
-import { constatsIgnores, ignorerUnConstat, nePlusIgnorer, propositionsRetirees, type PortDIgnores, type ResultatDIgnorer } from '../ecriture/ignores';
+import { constatsIgnores, ignorerUnConstat, nePlusIgnorer, propositionsRetirees, type ResultatDIgnorer } from '../ecriture/ignores';
+import type { PortDIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
 import type { PortDuSceau } from '../ecriture/sceau';
 import type { DemandeDIgnores } from '../messages/ignores';
 import { analyseFinaliseeNonPerimee, analyseCourante, constatDeLAnalyse, fixerUneCorrection, prendreLaPlaceDUneEcriture } from './analyse';

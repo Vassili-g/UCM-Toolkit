@@ -12,7 +12,8 @@
  */
 import type { Constat } from '@ucm-kit/core/controles';
 
-import { lireLesIgnores, separerLesIgnores } from '../ecriture/ignores';
+import { separerLesIgnores } from '../ecriture/ignores';
+import { lireLesIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
 import { poserLeSceau, type DecisionDeLaPose, type PortDuSceau, type ResultatDuSceau } from '../ecriture/sceau';
 import type { DemandeDAnalyse } from '../messages/analyse';
 import type { IdentiteDAnalyse } from '../messages/commun';
