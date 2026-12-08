@@ -100,7 +100,7 @@ Formes d'objets nouvelles, toutes construites comme les mentions de P42 (un sign
   - Objectif : `ui/corrections/` et la carte du modèle (C81) passent à la carte commune. La case quitte la tête pour la ligne de l'encart ; Appliquer ouvre la rangée d'actions et dit le nombre de liaisons.
   - Tests : A3, A4, états décochée, appliquée et annulée ; Appliquer rejoué jusqu'à `src/ecriture` avec les seules lignes cochées.
   - Fin : `npm run test:paquet -- architect`, `npm run typecheck`.
-- [ ] 4.3 Lot 8, questions. Agent : `implementeur`. Dépend de : 4.1.
+- [x] 4.3 Lot 8, questions. (68d9bfb5, ebcbd0d7, Codex) Agent : `implementeur`. Dépend de : 4.1.
   - Objectif : `ui/questions/` passe à la carte commune. Les réponses vont dans l'encart, la réponse proposée est choisie d'avance, Lier applique le choix, et Ne plus proposer et Ignorer passent sous « ⋯ ».
   - Tests : A5, A6, A12, A16 et l'état plus tard ; la réponse choisie rejouée jusqu'à `src/ecriture`.
   - Fin : `npm run test:paquet -- architect`, `npm run typecheck`.
