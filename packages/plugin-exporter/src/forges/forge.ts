@@ -36,6 +36,11 @@ export type VersionDeFichier = Readonly<Record<string, string>>;
 
 export type FichierLu = { contenu: string; version: VersionDeFichier };
 
+/** L'empreinte identifie le blob, indépendamment du commit qui le contient. */
+export type FichierListe = { chemin: string; empreinte: string };
+
+export type ListeDeFichiers = { fichiers: FichierListe[]; tronque: boolean };
+
 /** Date de création de la demande fusionnée, sinon date d'auteur du commit qui a écrit le fichier. */
 export type VersionPubliee = FichierLu & { creeeLe: string | null };
 
@@ -99,6 +104,8 @@ export interface Forge {
   testerDepot(): Promise<void>;
   /** Le fichier décodé et sa version, ou `null` s'il n'existe pas à cette `ref`. */
   lireFichier(chemin: string, ref?: string): Promise<FichierLu | null>;
+  /** Liste récursive des blobs du dossier sur la base par défaut ; dossier absent = liste vide. */
+  listerFichiers(dossier: string, ref?: string): Promise<ListeDeFichiers>;
   /** Dernier contenu écrit sur la base, daté par sa publication ; `null` si le chemin n'y a jamais existé. */
   derniereVersion(chemin: string): Promise<VersionPubliee | null>;
   /** Les demandes ouvertes vers la branche de base. */

@@ -9,7 +9,7 @@
 import { API_GITLAB } from '@ucm-kit/core/protocoles';
 import { decodeBase64 } from '../base64';
 import { derniereVersionDuFichier, ErreurDeForge } from './forge';
-import type { DemandeOuverte, EcritureDemandee, FichierLu, Forge } from './forge';
+import type { DemandeOuverte, EcritureDemandee, FichierLu, Forge, ListeDeFichiers } from './forge';
 import type { ConfigurationDeForge } from './github';
 import { TERMES_GITLAB } from './termes';
 
@@ -112,6 +112,23 @@ export function forgeGitlab(config: ConfigurationDeForge): Forge {
       contenu: decodeBase64(fichier.content),
       version: { commitId: fichier.commit_id, lastCommitId: fichier.last_commit_id },
     };
+  }
+
+  async function listerFichiers(dossier: string, ref = config.baseBranch): Promise<ListeDeFichiers> {
+    const fichiers: ListeDeFichiers['fichiers'] = [];
+    for (let page = 1; ; page += 1) {
+      const entrees = await gitlabRequest<Array<{ path: string; type: string; id: string }>>(
+        `${projet}/repository/tree?path=${encodeURIComponent(dossier)}&recursive=true&ref=${encodeURIComponent(ref)}&per_page=100${page === 1 ? '' : `&page=${page}`}`,
+        {},
+        true,
+      );
+      if (!entrees) break;
+      fichiers.push(...entrees
+        .filter((entree) => entree.type === 'blob')
+        .map((entree) => ({ chemin: entree.path, empreinte: entree.id })));
+      if (entrees.length < 100) break;
+    }
+    return { fichiers, tronque: false };
   }
 
   async function demandesOuvertes(): Promise<DemandeOuverte[]> {
@@ -221,6 +238,7 @@ export function forgeGitlab(config: ConfigurationDeForge): Forge {
     baseBranch: config.baseBranch,
     testerDepot: async () => { await gitlabRequest(projet); },
     lireFichier,
+    listerFichiers,
     derniereVersion,
     demandesOuvertes,
     publier,

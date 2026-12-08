@@ -1,9 +1,9 @@
-import type { DemandeOuverte, FichierLu, Forge, VersionPubliee } from '../../src/forges/forge';
+import type { DemandeOuverte, FichierLu, Forge, ListeDeFichiers, VersionPubliee } from '../../src/forges/forge';
 import { TERMES_GITLAB } from '../../src/forges/termes';
 
 /**
- * Une forge en mémoire : fichiers par branche, demandes ouvertes et historique.
- * `appels` compte les lectures de fichier, de demandes et d'historique, pour prouver qu'une
+ * Une forge en mémoire : fichiers et listes par branche, demandes ouvertes et historique.
+ * `appels` compte les lectures de fichier, de liste, de demandes et d'historique, pour prouver qu'une
  * étape n'interroge pas la forge.
  */
 export function forgeEnMemoire(
@@ -11,6 +11,7 @@ export function forgeEnMemoire(
   demandes: DemandeOuverte[] = [],
   appels: { total: number } = { total: 0 },
   historique: Record<string, VersionPubliee | Error | null> = {},
+  listes: Record<string, Record<string, ListeDeFichiers | Error>> = {},
 ): Forge {
   return {
     termes: TERMES_GITLAB,
@@ -20,6 +21,12 @@ export function forgeEnMemoire(
       appels.total += 1;
       const contenu = fichiers[ref]?.[chemin];
       return contenu === undefined ? null : { contenu, version: { commitId: 'c', lastCommitId: 'l' } };
+    },
+    listerFichiers: async (dossier, ref = 'main') => {
+      appels.total += 1;
+      const liste = listes[ref]?.[dossier];
+      if (liste instanceof Error) throw liste;
+      return liste ?? { fichiers: [], tronque: false };
     },
     demandesOuvertes: async () => {
       appels.total += 1;
