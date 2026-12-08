@@ -297,3 +297,36 @@ test('un jugement d’une opération plus ancienne est écarté, et une nouvelle
   u.recevoir({ ...verdictAPublier, destination: 'local', operation: 3 });
   assert.equal(boutonsDuPied(u)[0]!.disabled, false, 'le jugement de l’analyse précédente ne survit pas');
 });
+
+test('un refus qui nomme un fichier s’affiche par une carte bloquante, le fichier en ligne Où', () => {
+  const t = ouvrir();
+  lancer(t, cibleJeu, 1);
+  const refus = 'Deux composants écriraient le même contrat.';
+  t.recevoir({ type: 'status', state: 'error', text: refus, operation: 1, refus: { objets: [{ sorte: 'fichier', chemin: 'components/Card/Card.contract.json' }] } });
+  assert.equal(vue(t).querySelectorAll('.alerte').length, 0);
+  const cartes = vue(t).querySelectorAll('.carte-constat');
+  assert.equal(cartes.length, 1);
+  assert.equal(cartes[0].classList.contains('ton-bloquant'), true);
+  assert.equal(cartes[0].querySelector('.carte-constat-ou')?.textContent.includes('components/Card/Card.contract.json'), true);
+  assert.equal(cartes[0].textContent.includes(refus), true);
+});
+
+test('la consigne des tokens avec son fichier s’affiche par une carte à vérifier', () => {
+  const t = ouvrir();
+  lancer(t, cibleJeu, 1);
+  const consigne = 'Les tokens sont en attente de fusion.';
+  t.recevoir({ type: 'verdict', code: 'a-publier', etat: 'warning', texte: consigne, action: 'Publier le composant', operation: 1, refus: { objets: [{ sorte: 'fichier', chemin: 'tokens.json' }] } });
+  const cartes = vue(t).querySelectorAll('.carte-constat');
+  assert.equal(cartes.length, 1);
+  assert.equal(cartes[0].classList.contains('ton-verifier'), true);
+  assert.equal(cartes[0].querySelector('.carte-constat-ou')?.textContent.includes('tokens.json'), true);
+  assert.equal(boutonsDuPied(t)[0].disabled, false);
+});
+
+test('un refus sans fichier est une carte sans ligne Où', () => {
+  const t = ouvrir();
+  lancer(t, cibleJeu, 1);
+  t.recevoir({ type: 'status', state: 'error', text: 'La gestion des tokens est désactivée.', operation: 1, refus: { objets: [] } });
+  const carte = comme(vue(t).querySelector('.carte-constat'));
+  assert.equal(carte.querySelector('.carte-constat-ou'), null);
+});

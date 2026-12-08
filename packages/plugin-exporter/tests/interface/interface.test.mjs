@@ -158,15 +158,15 @@ test('un point à corriger pose ses éléments en liste, un par ligne', async ()
       action: 'Créez et complétez les règles de « Button ».',
       operation: 1,
     });
-    const liste = page.locator('.carte-danger .carte-liste li');
+    const liste = page.locator('.carte-constat.ton-bloquant .carte-constat-liste-ligne');
     assert.deepEqual(await liste.allInnerTexts(), ['size', 'label', 'iconLeft']);
     // La liste se lit entre le titre et la conséquence : les propriétés sont ce
     // que le titre annonce, pas un ajout après coup.
     assert.deepEqual(
-      await page.locator('.carte-danger > *').evaluateAll(
+      await page.locator('.carte-constat.ton-bloquant > *').evaluateAll(
         (enfants) => enfants.map((enfant) => enfant.className),
       ),
-      ['pastille pastille-danger', 'carte-titre', 'carte-liste', 'carte-impact', 'carte-action'],
+      ['carte-constat-contexte', 'carte-constat-quoi', 'carte-constat-encart', 'carte-constat-geste'],
     );
   } finally {
     await page.close();
@@ -208,7 +208,7 @@ test('un point sans éléments ne pose aucune liste', async () => {
       action: 'Choisissez un alignement, puis réexportez.',
       operation: 1,
     });
-    assert.equal(await page.locator('.carte-liste').count(), 0);
+    assert.equal(await page.locator('.carte-constat-encart').count(), 0);
   } finally {
     await page.close();
   }
@@ -972,7 +972,7 @@ test('le compte rendu ne porte aucun bouton de sélection global', async () => {
     await toutBascule(page).click();
     // Un bouton par carte, et aucun dans un en-tête, dans la ligne du total ni entre les cartes.
     assert.equal(await page.getByRole('button', { name: /Sélectionner/ }).count(), 7);
-    assert.equal(await page.locator('.carte-composant .exporter-carte-point .carte-lien').count(), 7);
+    assert.equal(await page.locator('.carte-composant .carte-constat .carte-constat-actions .btn').count(), 7);
     assert.equal(await page.locator('.carte-composant .section-tete, .carte-composant .barre-du-total').getByRole('button', { name: /Sélectionner/ }).count(), 0);
     assert.equal(await page.locator('.carte-composant .section-corps > button, .carte-composant .sections > button').count(), 0);
   } finally {

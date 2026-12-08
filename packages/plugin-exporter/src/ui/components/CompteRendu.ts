@@ -2,13 +2,22 @@
 import type { FamilleDePoint, LogLevel, PluginMessage } from '../../messages';
 import { FAMILLES_DE_POINT } from '../../messages';
 import { creerAlerte, libelleDuType, type TypeDAlerte } from 'ucm-plugin-socle/src/ui/Alerte';
+import { creerCarteDeConstat } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
 import { creerChevron } from 'ucm-plugin-socle/src/ui/Chevron';
+import type { ConstatDeRefus } from '../../messages';
+import { carteDePoint, carteDeRefus, ID_SELECTIONNER } from '../constats';
 import { versSandbox } from '../pont';
+import { TEXTES } from '../textes';
 
 /** Le point à corriger écrit par le moteur, sans son enveloppe de message. */
 export type PointACorriger = Omit<Extract<PluginMessage, { type: 'diagnostic' }>, 'type'>;
 
 /** Ce que le routeur UI peut demander à un compte rendu. */
+export interface OptionsDuCompteRendu {
+  /** Le fichier du dépôt que les points concernent, nommé en ligne Où de chaque carte. */
+  fichier?: string;
+}
+
 export interface CompteRenduUi {
   element: HTMLElement;
   /** Une nouvelle analyse efface les points, mais garde les sections que le designer a ouvertes ou repliées. */
@@ -60,29 +69,15 @@ export function creerAlerteDeNote(type: TypeDAlerte, texte: string): HTMLDivElem
   return creerAlerte(type, { titre: titreAvecMot(type, document.createTextNode(texte)) });
 }
 
+/** Un refus ou une consigne du dépôt : la carte commune, la ligne Où portant les fichiers que le sandbox nomme. */
+export function creerCarteDeRefus(etat: 'warning' | 'error', texte: string, refus: ConstatDeRefus): HTMLElement {
+  const carte = creerCarteDeConstat(carteDeRefus(etat, texte, refus, 'refus'), {}, TEXTES.carteDeConstat);
+  if (etat === 'error') carte.setAttribute('role', 'alert');
+  return carte;
+}
+
 /** Donne à chaque compte rendu des identifiants de corps qui ne se heurtent pas. */
 let compteursDInstance = 0;
-
-/**
- * Pose un texte dont les passages entre `**` sont en gras.
- *
- * Le moteur écrit ces marques pour la demande de fusion, où elles sont du
- * Markdown. Ici elles deviennent un `<strong>`, sans jamais passer par du HTML :
- * un nombre impair de marques n'en ferme aucune, et le texte reste tel quel.
- */
-function ecrireAvecGras(element: HTMLElement, texte: string): void {
-  const segments = texte.split('**');
-  if (segments.length % 2 === 0) {
-    element.textContent = texte;
-    return;
-  }
-  element.replaceChildren(...segments.map((segment, rang) => {
-    if (rang % 2 === 0) return document.createTextNode(segment);
-    const gras = document.createElement('strong');
-    gras.textContent = segment;
-    return gras;
-  }));
-}
 
 /**
  * Rend séparément les corrections Figma et le résultat de publication.
@@ -91,7 +86,7 @@ function ecrireAvecGras(element: HTMLElement, texte: string): void {
  * rangent sous la ligne du total, une section repliable par famille, dans
  * l'ordre de `FAMILLES_DE_POINT`.
  */
-export function createCompteRendu(): CompteRenduUi {
+export function createCompteRendu(options: OptionsDuCompteRendu = {}): CompteRenduUi {
   compteursDInstance += 1;
   const instance = compteursDInstance;
 
@@ -124,6 +119,7 @@ export function createCompteRendu(): CompteRenduUi {
 
   const rendues = new Map<FamilleDePoint, SectionRendue>();
   let nonBloquants = 0;
+  let compteDePoints = 0;
   // Les choix du designer : une section précise, ou toutes d'un coup. Un clic
   // sur « Tout déplier » remplace les choix par section.
   const choix = new Map<FamilleDePoint, boolean>();
@@ -218,82 +214,21 @@ export function createCompteRendu(): CompteRenduUi {
   }
 
   /**
-   * Une alerte du socle : l'icône et le mot du type, le titre qui nomme
-   * l'élément Figma et le manque, la liste, la conséquence pour le développeur,
-   * le geste à faire, puis le bouton vers les calques.
+   * La carte commune du socle : la tête, la ligne Où, la phrase du moteur, la liste des éléments, la conséquence, le geste, puis l'action
+   * vers les calques. Les trois parties viennent du moteur découpées ; rien n'est redécoupé ici, et rien n'est réécrit.
    *
-   * Le type vient de `severite` : `danger` donne une alerte bloquante, le reste
-   * une alerte à vérifier. Les trois parties viennent du moteur découpées ;
-   * rien n'est redécoupé ici, et rien n'est réécrit.
-   *
-   * **Le lien vers Figma est un bouton distinct.** Rendre toute l'alerte
-   * cliquable ferait d'un bloc de trois phrases une cible unique, dont rien ne
-   * dit ce que le clic déclenche. Le bouton n'apparaît que si le moteur a passé
-   * au moins un node : un message sans `nodeIds` nomme un text style, une
-   * variable, ou un calque agrégé sur toute la matrice, et le moteur a déclaré
-   * pourquoi.
-   *
-   * Un bouton, pas un lien : il n'y a pas d'URL, et un `<a href>` factice
-   * mentirait au clavier comme au lecteur d'écran.
+   * **Le lien vers Figma est une action distincte.** Rendre toute la carte cliquable ferait d'un bloc de trois phrases une cible unique,
+   * dont rien ne dit ce que le clic déclenche. L'action n'existe que si le moteur a passé au moins un node : un message sans `nodeIds`
+   * nomme un text style, une variable, ou un calque agrégé sur toute la matrice, et le moteur a déclaré pourquoi. Seul le sandbox peut
+   * poser une sélection : on lui délègue, comme pour l'ouverture d'un lien externe.
    */
-  function creerDiagnostic(point: PointACorriger): HTMLDivElement {
-    const type: TypeDAlerte = point.severite === 'danger' ? 'bloquant' : 'verifier';
-
-    const phrase = document.createElement('span');
-    ecrireAvecGras(phrase, point.titre);
-    const titre = titreAvecMot(type, phrase);
-
-    let impact: HTMLSpanElement | undefined;
-    if (point.impact) {
-      impact = document.createElement('span');
-      ecrireAvecGras(impact, point.impact);
-    }
-    let action: HTMLSpanElement | undefined;
-    if (point.action) {
-      action = document.createElement('span');
-      ecrireAvecGras(action, point.action);
-    }
-
-    const actions: HTMLButtonElement[] = [];
-    if (point.nodeIds && point.nodeIds.length > 0) {
-      const nodeIds = point.nodeIds;
-      const versLesCalques = document.createElement('button');
-      versLesCalques.type = 'button';
-      versLesCalques.className = 'btn btn-secondary carte-lien';
-      // Le nombre dit au designer que le même geste vaut pour plusieurs
-      // calques, que le titre, qui ne nomme qu'un nom, ne distingue pas.
-      versLesCalques.textContent = nodeIds.length === 1
-        ? 'Sélectionner le layer'
-        : `Sélectionner les ${nodeIds.length} layers`;
-      // Seul le sandbox peut poser une sélection : on lui délègue, comme pour
-      // l'ouverture d'un lien externe.
-      versLesCalques.addEventListener('click', () => {
-        versSandbox({ type: 'montrer-les-calques', nodeIds });
-      });
-      actions.push(versLesCalques);
-    }
-
-    const alerte = creerAlerte(type, { titre, texte: impact, meta: action, actions });
-
-    // Une liste quand le moteur en a passé une : sept propriétés énumérées dans
-    // une phrase ne se relèvent plus une à une dans Figma. Le moteur décide ce
-    // qu'elle contient, et son titre l'annonce ; rien n'est découpé ici. Le
-    // socle n'a pas d'emplacement de liste : elle se glisse sous le titre.
-    if (point.elements && point.elements.length > 0) {
-      const liste = document.createElement('ul');
-      liste.className = 'carte-liste';
-      for (const element of point.elements) {
-        const ligne = document.createElement('li');
-        ligne.textContent = element;
-        liste.appendChild(ligne);
-      }
-      const corps = alerte.querySelector('.alerte-corps');
-      const suite = corps?.children[1];
-      if (suite) suite.before(liste);
-      else corps?.append(liste);
-    }
-
-    return alerte;
+  function creerDiagnostic(point: PointACorriger): HTMLElement {
+    const nodeIds = point.nodeIds ?? [];
+    return creerCarteDeConstat(
+      carteDePoint(point, `point-${instance}-${compteDePoints += 1}`, options.fichier),
+      { action: (id) => { if (id === ID_SELECTIONNER) versSandbox({ type: 'montrer-les-calques', nodeIds: [...nodeIds] }); } },
+      TEXTES.carteDeConstat,
+    );
   }
 
   function creerLignePublication(texte: string, niveau: LogLevel): HTMLParagraphElement {

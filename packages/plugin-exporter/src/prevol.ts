@@ -5,6 +5,7 @@
 import type { EtatDesTokens } from './depot';
 import { TEXTES_DE_REPLI } from './connexion';
 import type { CauseDeRepli } from './connexion';
+import type { ConstatDeRefus } from './messages';
 
 export type CodeVerdict = 'a-publier' | 'identique' | 'sans-depot';
 
@@ -19,6 +20,9 @@ export type Verdict = {
 
   /** `warning` quand un point à corriger ou une consigne sur les tokens accompagne le verdict. */
   etat: '' | 'warning';
+
+  /** La consigne des tokens à fusionner d'abord, nommée avec le fichier des tokens du dépôt. */
+  refus?: ConstatDeRefus;
 };
 
 export type EntreeDeVerdict = {
@@ -35,6 +39,9 @@ export type EntreeDeVerdict = {
 
   /** L'état des tokens du repository, lu pour un composant à publier. */
   tokens?: EtatDesTokens | null;
+
+  /** Le fichier des tokens du dépôt, que la consigne des tokens à fusionner d'abord nomme. */
+  fichierDesTokens?: string;
 
   /** Le nom de la demande de fusion sur la forge visée. */
   demande?: string;
@@ -105,6 +112,7 @@ export function verdictDePrevol(entree: EntreeDeVerdict): Verdict {
     texte: [points, `Prêt à publier dans ${entree.nom ? `${entree.nom} : ` : ''}${ou}${decide}.`, ordre].filter(Boolean).join(' '),
     action: PUBLIER[entree.genre],
     etat: points || ordre ? 'warning' : '',
+    ...(ordre ? { refus: { objets: entree.fichierDesTokens ? [{ sorte: 'fichier' as const, chemin: entree.fichierDesTokens }] : [] } } : {}),
   };
 }
 

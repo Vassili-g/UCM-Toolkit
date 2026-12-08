@@ -23,6 +23,7 @@ export function createCarteTokens({
     libelleAnalyse: 'Analyser les tokens du fichier',
     varianteAnalyse: 'secondary',
     onAnalyser,
+    fichier: 'tokens.json',
   });
   carte.element.className = 'carte-commande carte-tokens';
 

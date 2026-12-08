@@ -29,6 +29,7 @@ import { causeDepuisStatut } from './connexion';
 import type { CauseConnexion } from './connexion';
 import { dateDeCreation, ErreurDeDescription, ErreurDeForge } from './forges/forge';
 import type { Forge, VersionDeFichier, VersionPubliee } from './forges/forge';
+import type { ObjetDeRefus } from './messages';
 
 export type ArtifactKind = 'component' | 'tokens';
 
@@ -480,6 +481,8 @@ export type LectureDuDepot = {
    * de toute demande de tokens ouverte.
    */
   refus: string | null;
+  /** Les fichiers que le refus nomme : le contrat en collision, ou les tokens du dépôt qui manquent de références. */
+  objetsDuRefus: readonly ObjetDeRefus[];
   /** Où en sont les tokens du repository, pour un composant à publier ; `null` sinon. */
   tokens: EtatDesTokens | null;
 };
@@ -670,10 +673,14 @@ export async function lireAvantEcriture(
   const { layout, path, surLaBase } = depot;
   const { jumeau, refus } = jugerLeDepot(depot, artifact);
   if (jumeau || refus || !avecTokens || artifact.kind !== 'component') {
-    return { layout, path, surLaBase, jumeau, refus, tokens: null };
+    return { layout, path, surLaBase, jumeau, refus, objetsDuRefus: refus ? [{ sorte: 'fichier', chemin: path }] : [], tokens: null };
   }
   const etat = await etatDesTokens(forge, layout, artifact.content);
-  return { layout, path, surLaBase, jumeau: null, refus: etat.refus, tokens: etat.tokens };
+  return {
+    layout, path, surLaBase, jumeau: null, refus: etat.refus,
+    objetsDuRefus: etat.refus ? [{ sorte: 'fichier', chemin: layout.tokens }] : [],
+    tokens: etat.tokens,
+  };
 }
 
 /**

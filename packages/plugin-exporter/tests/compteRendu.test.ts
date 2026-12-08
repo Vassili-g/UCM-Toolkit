@@ -1,4 +1,4 @@
-/** Le compte rendu rend chaque constat par l'alerte du socle : l'icône et le mot du type, le titre, la suite et le bouton. */
+/** Le compte rendu rend chaque point par la carte commune du socle : la tête, la ligne Où, la phrase, l'encart, le geste et les actions. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -39,41 +39,35 @@ const BLOQUANT = {
   action: 'Renommez l’un des deux composants.',
 };
 
-test('un avertissement est une alerte à vérifier, avec son icône et son mot', async () => {
+test('un avertissement est une carte à vérifier, sous sa section', async () => {
   const { compteRendu, racine } = await creer();
   compteRendu.ajouterDiagnostic(AVERTISSEMENT);
-  const alerte = racine.querySelector('.section .alerte');
-  assert.ok(alerte, 'l’avertissement est rendu par creerAlerte, dans sa section');
-  assert.ok(alerte.classList.contains('ton-verifier'));
-  assert.ok(alerte.querySelector('.ico.ton-verifier'), 'l’icône du type');
-  assert.equal(alerte.querySelector('.alerte-titre strong')?.textContent, libelleDuType('verifier'));
-  assert.match(alerte.querySelector('.alerte-titre')?.textContent ?? '', /la variable n’est pas reliée/u);
-  assert.equal(racine.querySelectorAll('.groupe-liste .alerte').length, 0, 'aucun bloquant en tête');
+  const carte = racine.querySelector('.section .carte-constat');
+  assert.ok(carte, 'l’avertissement est rendu par creerCarteDeConstat, dans sa section');
+  assert.ok(carte.classList.contains('ton-verifier'));
+  assert.match(carte.textContent, /la variable n’est pas reliée/u);
+  assert.equal(racine.querySelectorAll('.groupe-liste .carte-constat').length, 0, 'aucun bloquant en tête');
 });
 
-test('un point bloquant est une alerte bloquante, en tête, hors de toute section', async () => {
+test('un point bloquant est une carte bloquante, en tête, hors de toute section', async () => {
   const { compteRendu, racine } = await creer();
   compteRendu.ajouterDiagnostic(BLOQUANT);
-  const alerte = racine.querySelector('.groupe-liste .alerte');
-  assert.ok(alerte);
-  assert.ok(alerte.classList.contains('ton-bloquant'));
-  assert.ok(alerte.querySelector('.ico.ton-bloquant'));
-  assert.equal(alerte.querySelector('.alerte-titre strong')?.textContent, libelleDuType('bloquant'));
-  assert.equal(racine.querySelectorAll('.section .alerte').length, 0);
+  const carte = racine.querySelector('.groupe-liste .carte-constat');
+  assert.ok(carte);
+  assert.ok(carte.classList.contains('ton-bloquant'));
+  assert.equal(racine.querySelectorAll('.section .carte-constat').length, 0);
 });
 
-test('l’alerte garde la liste, la conséquence, le geste et le bouton vers les calques', async () => {
+test('la carte garde la liste en encart, la conséquence, le geste et l’action vers les calques', async () => {
   const { compteRendu, racine } = await creer();
   compteRendu.ajouterDiagnostic(BLOQUANT);
   compteRendu.ajouterDiagnostic(AVERTISSEMENT);
-  const bloquant = comme(racine.querySelector('.groupe-liste .alerte'));
-  assert.deepEqual(bloquant.querySelectorAll('.carte-liste li').map((ligne) => ligne.textContent), BLOQUANT.elements);
-  const corps = comme(bloquant.querySelector('.alerte-corps'));
-  assert.deepEqual(corps.children.map((enfant) => enfant.tagName), ['P', 'UL', 'P', 'P']);
-  assert.equal(corps.children[2].textContent, BLOQUANT.impact);
-  assert.equal(corps.children[3].textContent, BLOQUANT.action);
+  const bloquant = comme(racine.querySelector('.groupe-liste .carte-constat'));
+  assert.deepEqual(bloquant.querySelectorAll('.carte-constat-liste-ligne').map((ligne) => ligne.textContent), BLOQUANT.elements);
+  assert.match(bloquant.textContent, new RegExp(BLOQUANT.impact, 'u'));
+  assert.match(bloquant.textContent, new RegExp(BLOQUANT.action, 'u'));
 
-  const bouton = comme(racine.querySelector('.section .alerte .alerte-actions .btn'));
+  const bouton = comme(racine.querySelector('.section .carte-constat .carte-constat-actions .btn'));
   assert.equal(bouton.textContent, 'Sélectionner le layer');
 });
 
@@ -84,14 +78,14 @@ test('les sections par famille et leur total ne changent pas', async () => {
   assert.deepEqual(racine.querySelectorAll('.section').map((section) => section.dataset.famille), ['variables', 'styles']);
   assert.equal(racine.querySelector('.barre-du-total span')?.textContent, 'À corriger dans Figma, 2 points, 2 types');
   compteRendu.reinitialiser();
-  assert.equal(racine.querySelectorAll('.alerte').length, 0);
+  assert.equal(racine.querySelectorAll('.carte-constat').length, 0);
 });
 
-test('plus aucune classe de carte propre à l’Exporter n’est posée', async () => {
+test('plus aucune carte ni alerte propre à l’Exporter n’est posée pour un point', async () => {
   const { compteRendu, racine } = await creer();
   compteRendu.ajouterDiagnostic(BLOQUANT);
   compteRendu.ajouterDiagnostic(AVERTISSEMENT);
-  for (const ancienne of ['exporter-carte-point', 'carte-avertissement', 'carte-danger', 'exporter-pastille-point']) {
+  for (const ancienne of ['alerte', 'exporter-carte-point', 'carte-avertissement', 'carte-danger', 'exporter-pastille-point']) {
     assert.equal(racine.querySelectorAll(`.${ancienne}`).length, 0, ancienne);
   }
 });

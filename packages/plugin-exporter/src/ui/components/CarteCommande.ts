@@ -1,9 +1,10 @@
 
 /** Coquille commune d'une commande : sujet, actions, note et compte rendu. */
+import type { ConstatDeRefus } from '../../messages';
 import type { BoutonUi, VarianteBouton } from 'ucm-plugin-socle/src/ui/Button';
 import { createButton } from 'ucm-plugin-socle/src/ui/Button';
 import type { CompteRenduUi } from './CompteRendu';
-import { createCompteRendu } from './CompteRendu';
+import { createCompteRendu, creerCarteDeRefus } from './CompteRendu';
 
 /** État visuel d'une note. La chaîne vide efface la note et la masque. */
 export type EtatNote = '' | 'loading' | 'warning' | 'error' | 'success';
@@ -13,6 +14,8 @@ export interface OptionsCarteCommande {
   libelleAnalyse: string;
   varianteAnalyse?: VarianteBouton;
   onAnalyser: () => void;
+  /** Le fichier du dépôt que les points de cette commande concernent. */
+  fichier?: string;
 }
 
 /**
@@ -21,7 +24,8 @@ export interface OptionsCarteCommande {
 export interface VueDeCommande {
   element: HTMLElement;
   compteRendu: CompteRenduUi;
-  ecrireNote(etat: EtatNote, texte: string | null): void;
+  /** `refus` : la note est un refus ou une consigne du dépôt, rendue par la carte commune. */
+  ecrireNote(etat: EtatNote, texte: string | null, refus?: ConstatDeRefus): void;
   /** Avance la jauge d'une note en chargement ; sans effet dans un autre état. */
   ecrireAvancement(fraction: number, fait?: number, total?: number, resteMs?: number): void;
   marquerOccupee(occupee: boolean): void;
@@ -68,6 +72,7 @@ export function createCarteCommande({
   libelleAnalyse,
   varianteAnalyse = 'primary',
   onAnalyser,
+  fichier,
 }: OptionsCarteCommande): CarteCommandeUi {
 
   const section = document.createElement('section');
@@ -117,14 +122,20 @@ export function createCarteCommande({
 
   note.append(noteCompte, noteTexte, barre, noteReste);
 
-  const compteRendu = createCompteRendu();
+  const carteDeNote = document.createElement('div');
+  carteDeNote.hidden = true;
 
-  section.append(titre, sujet, analyser, note, compteRendu.element);
+  const compteRendu = createCompteRendu(fichier === undefined ? {} : { fichier });
 
-  function ecrireNote(etat: EtatNote, texte: string | null) {
+  section.append(titre, sujet, analyser, note, carteDeNote, compteRendu.element);
+
+  function ecrireNote(etat: EtatNote, texte: string | null, refus?: ConstatDeRefus) {
     note.dataset.state = etat;
     noteTexte.textContent = texte ?? '';
-    note.hidden = !noteTexte.textContent;
+    const enCarte = refus !== undefined && texte !== null && texte !== '' && (etat === 'error' || etat === 'warning');
+    carteDeNote.hidden = !enCarte;
+    carteDeNote.replaceChildren(...(enCarte ? [creerCarteDeRefus(etat, texte, refus)] : []));
+    note.hidden = !noteTexte.textContent || enCarte;
     if (etat !== 'loading') {
       barre.hidden = true;
       noteCompte.hidden = true;
