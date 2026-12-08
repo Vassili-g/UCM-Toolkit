@@ -2,20 +2,11 @@
 
 export const NOM_DU_PRODUIT = 'UCM Architect';
 
-const DEBUT_DE_CITATION = '\u0001';
-const FIN_DE_CITATION = '\u0002';
-
 /**
- * La place d'une mention dans une phrase que construit un texte : le texte écrit `citationDeMention(0)` là où la carte pose la mention de
- * rang 0, et `morceauxAvecMentions` (ignores/modele.ts) la remplace par la mention. Le texte ne met jamais un layer, une variante ou un mode en forme.
+ * La place d'une mention dans une phrase que construit un texte, et le texte qui cite un layer : le kit les possède, car ses phrases de constat
+ * (`controles/textesDesConstats.ts`) en sont faites ; les autres textes d'Architect les reprennent de lui.
  */
-export const citationDeMention = (rang: number): string => `${DEBUT_DE_CITATION}${rang}${FIN_DE_CITATION}`;
-
-/** Les citations de mention d'un texte, avec leur rang, dans l'ordre. */
-export const MOTIF_DE_CITATION = new RegExp(`${DEBUT_DE_CITATION}(\\d+)${FIN_DE_CITATION}`, 'g');
-
-/** Le texte reçoit la citation déjà formée par le modèle. */
-export const duLayerCite = (layer: string): string => `de ${layer}`;
+export { citationDeMention, duLayerCite, MOTIF_DE_CITATION } from '@ucm-kit/core/controles';
 
 export const TEXTES_COMMUN = {
   marque: 'UCM',

@@ -8,10 +8,11 @@
  * vise (`layers[0]`). Le relevé décrit ce calque par l'emplacement de la peinture. Un layer posé sous l'instance le temps du calcul
  * le rend à `mentionDeLayer`, sans rien changer au relevé de l'analyse.
  */
-import type { Constat, LayerLu, ReleveDeComposant } from '@ucm-kit/core/controles';
+import { FAIT_DE_LA_MENTION_DU_LAYER, lireLaMentionDuLayer, type Constat, type LayerLu, type ReleveDeComposant } from '@ucm-kit/core/controles';
 import { mentionDeLayer, type Mention } from '@ucm-kit/core/referentiel';
 
-export const FAIT_DE_LA_MENTION_DU_LAYER = 'mentionDuLayer';
+/** Le fait et sa lecture appartiennent au kit : ses phrases de constat lisent la mention du layer. */
+export { FAIT_DE_LA_MENTION_DU_LAYER, lireLaMentionDuLayer };
 
 /** Tous les layers que le relevé garde, par identifiant : les variants, ce qui est lu sous leurs instances, et ceux des pièces. */
 function indexDesLayers(releve: ReleveDeComposant): Map<string, LayerLu> {
@@ -63,17 +64,4 @@ export function avecLesMentionsDeLayers(releve: ReleveDeComposant, constats: rea
     const mention = mentionDuConstat(releve, index, constat);
     return mention === null ? constat : { ...constat, faits: { ...constat.faits, [FAIT_DE_LA_MENTION_DU_LAYER]: JSON.stringify(mention) } };
   });
-}
-
-/** La mention que le sandbox a rangée dans les faits d'un constat, ou `null` quand le constat n'en porte pas ou qu'elle est illisible. */
-export function lireLaMentionDuLayer(faits: Constat['faits']): Mention | null {
-  const brut = texte(faits[FAIT_DE_LA_MENTION_DU_LAYER]);
-  if (brut === null) return null;
-  try {
-    const lue: unknown = JSON.parse(brut);
-    const mention = lue as Partial<Mention> | null;
-    return mention !== null && typeof mention === 'object' && mention.sorte === 'layer' && Array.isArray(mention.segments) ? (mention as Mention) : null;
-  } catch {
-    return null;
-  }
 }

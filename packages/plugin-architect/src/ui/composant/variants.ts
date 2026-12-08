@@ -10,7 +10,7 @@
  * type est celui du plus grave.
  */
 import { creerIcone, poserTon } from 'ucm-plugin-socle/src/ui/Alerte';
-import type { Mention, TypeDAlerte } from '@ucm-kit/core/referentiel';
+import { pairesDuNom, type Mention, type TypeDAlerte, type VariantDuJeu } from '@ucm-kit/core/referentiel';
 
 import type { Constat } from '../../messages/commun';
 import { TEXTES } from '../textes';
@@ -18,10 +18,8 @@ import { tonLePlusGrave } from './analyse';
 
 const T = TEXTES.variants;
 
-export interface VariantDuJeu {
-  readonly id: string;
-  readonly nom: string;
-}
+/** Un variant que la vue connaît, et la lecture de son nom : le kit les possède, ses phrases de constat citent les variants. */
+export { pairesDuNom, type VariantDuJeu };
 
 export interface ValeurDePropriete {
   readonly valeur: string;
@@ -32,17 +30,6 @@ export interface ValeurDePropriete {
 export interface ProprieteDeVariants {
   readonly nom: string;
   readonly valeurs: readonly ValeurDePropriete[];
-}
-
-/** Les paires d'un nom de variant, dans l'ordre ; vide quand le nom n'a pas la forme `Propriété=valeur`. */
-export function pairesDuNom(nom: string): Array<[string, string]> {
-  const paires: Array<[string, string]> = [];
-  for (const morceau of nom.split(',')) {
-    const egal = morceau.indexOf('=');
-    if (egal <= 0) return [];
-    paires.push([morceau.slice(0, egal).trim(), morceau.slice(egal + 1).trim()]);
-  }
-  return paires;
 }
 
 /** Les properties du jeu, leurs valeurs dans l'ordre du premier variant qui les porte, et le constat le plus grave de chacune. */

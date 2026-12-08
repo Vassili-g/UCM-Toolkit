@@ -21,6 +21,8 @@ import test from 'node:test';
 
 const racine = path.resolve(__dirname, '..');
 const CATALOGUES = path.join(racine, 'src', 'ui', 'textes');
+/** Les phrases des constats sont dans le kit : la même loi les lit là. */
+const PHRASES_DU_KIT = path.join(racine, '..', 'kit', 'src', 'controles', 'textesDesConstats.ts');
 
 import { fautes, GLYPHE, type Exception } from '../../plugin-socle/tests/aides/loiDuVocabulaire';
 
@@ -31,9 +33,9 @@ const EXCEPTIONS: readonly Exception[] = [
   { fichier: 'arbre.ts', entree: "'calque-explicite'", mot: "calque" },
   { fichier: 'arbre.ts', entree: "'calque-herite'", mot: "calque" },
   // Identifiant de la cause de limite du kit (`calques-non-lus`), pas un texte affiché.
-  { fichier: 'ignores.ts', entree: "'calques-non-lus'", mot: "calques" },
+  { fichier: 'textesDesConstats.ts', entree: "'calques-non-lus'", mot: "calques" },
   // P41, lot 3.5 : le mainteneur demande « remplissage » et « contour » pour les couleurs des pièces et des icônes.
-  { fichier: 'ignores.ts', entree: 'strokes', mot: 'contour' },
+  { fichier: 'textesDesConstats.ts', entree: 'strokes', mot: 'contour' },
   { fichier: 'arbre.ts', entree: "'calque-herite'", mot: "calque" },
   { fichier: 'fiche.ts', entree: "modeEtOrigine", mot: GLYPHE },
   { fichier: 'fiche.ts', entree: "action", mot: "bibliothèque" },
@@ -58,7 +60,8 @@ const EXCEPTIONS: readonly Exception[] = [
 test('les catalogues n’emploient ni la traduction française d’un terme de Figma, ni « · », hors de la liste d’exceptions', () => {
   const catalogues = fs.readdirSync(CATALOGUES).filter((nom) => nom.endsWith('.ts'));
   assert.ok(catalogues.includes('arbre.ts') && catalogues.includes('nomenclature.ts'), 'src/ui/textes/ n’est plus balayé');
-  const reperees = catalogues.flatMap((nom) => fautes(nom, fs.readFileSync(path.join(CATALOGUES, nom), 'utf8'), EXCEPTIONS));
+  const sources = [...catalogues.map((nom) => ({ nom, chemin: path.join(CATALOGUES, nom) })), { nom: 'textesDesConstats.ts', chemin: PHRASES_DU_KIT }];
+  const reperees = sources.flatMap(({ nom, chemin }) => fautes(nom, fs.readFileSync(chemin, 'utf8'), EXCEPTIONS));
   assert.deepEqual(reperees, []);
 });
 

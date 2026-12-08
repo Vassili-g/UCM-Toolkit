@@ -59,6 +59,10 @@ export const EXCLUSIONS: Readonly<Record<string, GroupeExclu[]>> = {
       motif: "Règle des mentions et modèle de la carte que le rendu des plugins lit ; la page montre les cartes, pas la construction d'une mention ni d'une carte.",
       noms: ["FOND_DE_CARTE", "SIGNES_DES_CHAMPS", "SIGNES_DES_SCOPES", "SIGNES_DES_TYPES_DE_LAYER", "VARIANTES_MONTREES_AVANT_LE_RESTE", "mentionDeChamp", "mentionDeCollection", "mentionDeComposantImbrique", "mentionDeFichier", "mentionDeLayer", "mentionDeMode", "mentionDePalette", "mentionDeRole", "mentionDeScope", "mentionDeToken", "mentionDeValeurEnDur", "mentionDeVariable", "mentionDeVariantes", "signeDuTypeDeLayer", "valeursAPrefixer", "erreursDeCarte", "morceauEmphase", "morceauMention", "morceauTexte", "objetsRepetes"],
     },
+    {
+      motif: "Noms des mentions de variants, de layers et de modes que les phrases des constats construisent, et aplatissement d'une phrase en texte ; la page montre les cartes, pas leur construction.",
+      noms: ["aplatirLesMorceaux", "jeuDeMention", "mentionDUneVariante", "mentionDesModes", "mentionDesVariants", "mentionDuLayerNomme", "modesDeLEtiquette", "pairesDuNom", "texteDeLaMention"],
+    },
   ],
   "export ./emplois": [
     {
@@ -106,6 +110,10 @@ export const EXCLUSIONS: Readonly<Record<string, GroupeExclu[]>> = {
     {
       motif: "Borne ou seuil interne d'un contrôle d'Architect, sans intérêt pour le lecteur de la page.",
       noms: ["BORNE_DE_COMBINAISONS", "INDICE_CRAN_SANS_SENS", "PROFONDEUR_D_ALIAS", "SEUILS_D_ACCESSIBILITE"],
+    },
+    {
+      motif: "Phrase d'un constat (quoi, conséquence, geste) et textes dont elle se compose, lus par les plugins ; la page montre les constats par leur code, pas leur rédaction.",
+      noms: ["FAIT_DE_LA_MENTION_DU_LAYER", "GESTES_DE_STRUCTURE", "MOTIF_DE_CITATION", "SCOPES_DE_FIGMA", "TEXTES_DES_CONSTATS", "calqueDe", "champPeint", "citationDeMention", "constatDuGroupe", "duLayerCite", "enListe", "familleDuChamp", "lireLaMentionDuLayer", "morceauxDePhrase", "nomsDesVariants", "phraseDInformation", "phraseDeConstat", "scopeDeFigma", "sorteDuToken"],
     },
   ],
 };
