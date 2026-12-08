@@ -1020,7 +1020,7 @@ une liste dont la conclusion est toujours « rien à faire » apprend à son lec
 qu'elle se survole, et il survolera ensuite celles qui demandent un geste.
 [CONTRIBUTING.md](../../CONTRIBUTING.md) porte la règle et le vocabulaire.
 
-Un site d'émission écrit un `Constat` (ce qui manque, ce que ça coûte, quel geste le corrige) et
+**Les trois parties voyagent séparées jusqu'à `localisation.ts`.** Un site d'émission écrit un `Constat` (ce qui manque, ce que ça coûte, quel geste le corrige) et
 `localisation.ts` en compose le titre puis la phrase compacte. La phrase est ce
 que publient `meta.diagnostics` et la demande de fusion.
 Un point bloquant ajoute la liste que son titre annonce. La phrase l'écrit après
