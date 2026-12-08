@@ -27,6 +27,13 @@ import {
 const mots = (texte: string): Morceau => morceauTexte(texte);
 const textesDe = (mentions: readonly Mention[]): string[] => mentions.map((m) => m.segments.map((s) => s.texte).join(' '));
 
+test('un encart de saisie désigne une action de sa carte', () => {
+  const carte: CarteDeConstat = { id: 'nom:Pastille', tete: { gabarit: 'question' }, ou: [], encart: { forme: 'saisie', titre: 'Nouveau nom', nomAccessible: 'Nom du layer de Pastille', valeur: '', action: 'renommer' }, actions: [{ id: 'renommer', libelle: 'Renommer', principale: true }] };
+  assert.deepEqual(erreursDeCarte(carte), []);
+  assert.deepEqual(objetsRepetes(carte), []);
+  assert.match(erreursDeCarte({ ...carte, actions: [] }).join(' '), /saisie.*renommer/);
+});
+
 /** Un jeu à une seule propriété : assez pour citer une variante ou plusieurs. */
 const TAILLES = ['Small', 'Medium', 'Large', 'Extra Large'];
 const PASTILLE = {

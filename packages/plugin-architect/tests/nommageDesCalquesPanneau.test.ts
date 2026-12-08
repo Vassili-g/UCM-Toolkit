@@ -127,7 +127,8 @@ function monterLePanneauDeNommage(constats: readonly Constat[]) {
     },
   };
 }
-const champs = (racine: ElementDeTest): ElementDeTest[] => racine.querySelectorAll('.question .input');
+const champs = (racine: ElementDeTest): ElementDeTest[] => racine.querySelectorAll('.carte-constat-saisie');
+const cartesDeQuestions = (racine: ElementDeTest): ElementDeTest[] => racine.querySelectorAll('.carte-constat').filter((carte) => carte.dataset.question !== undefined);
 const saisir = (champ: ElementDeTest, texte: string): void => {
   (champ as unknown as { value: string }).value = texte;
   champ.dispatchEvent(new Event('input'));
@@ -143,16 +144,16 @@ test('le panneau pose un champ libre par cible, sans réponse retenue d’avance
   const saisies = champs(banc.racine);
   assert.equal(saisies.length, 2);
   assert.ok(saisies.every((champ) => ((champ as unknown as { value?: string }).value ?? '') === ''));
-  const cartes = banc.racine.querySelectorAll('.question');
+  const cartes = cartesDeQuestions(banc.racine);
   assert.equal(bouton(cartes[0], 'Renommer').disabled, true);
   saisir(saisies[0], 'badge');
-  assert.equal(bouton(banc.racine.querySelectorAll('.question')[0], 'Renommer').disabled, false);
+  assert.equal(bouton(cartesDeQuestions(banc.racine)[0], 'Renommer').disabled, false);
 });
 
 test('la saisie part au sandbox avec la clé de sa cible', () => {
   const banc = monterLePanneauDeNommage([c89]);
   saisir(champs(banc.racine)[1], 'groupe');
-  bouton(banc.racine.querySelectorAll('.question')[1], 'Renommer').clic();
+  bouton(cartesDeQuestions(banc.racine)[1], 'Renommer').clic();
   assert.deepEqual(banc.reponses, [[cle(c89, 1), 'groupe']]);
 });
 

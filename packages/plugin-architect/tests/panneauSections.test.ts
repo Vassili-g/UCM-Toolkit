@@ -358,10 +358,10 @@ test('une question répondue garde sa ligne de réponse avec Annuler la réponse
   const reponse = { id: 'rep:1', sorte: 'liaison' as const, cible: { layer: question.layers[0], champ: 'fills' }, avant: null, apres: { nom: 'alert/colors/info/standard/title' }, aRelire: { regle: 'r', avant: null } };
   const banc = monter(constatsAlert, { repondues: { [question.question.id]: reponse } });
   bande(sectionDe(banc, 'couleurs')).clic();
-  const ligne = sectionDe(banc, 'couleurs').querySelectorAll('.resultat');
+  const ligne = sectionDe(banc, 'couleurs').querySelectorAll('.carte-constat').filter((carte) => carte.dataset.reponse !== undefined);
   assert.equal(ligne.length, 1);
   assert.match(ligne[0].textContent, /Appliquez-le avec les corrections de cette section\./);
-  const annuler = sectionDe(banc, 'couleurs').querySelectorAll('.constat-actions .btn-texte').filter((bouton) => bouton.textContent.startsWith('Annuler'));
+  const annuler = ligne[0].querySelectorAll('.carte-constat-actions .btn-texte').filter((bouton) => bouton.textContent.startsWith('Annuler'));
   assert.deepEqual(textes(annuler), ['Annuler la réponse']);
   annuler[0].clic();
   assert.deepEqual(banc.envois.annulees, [question.question.id]);

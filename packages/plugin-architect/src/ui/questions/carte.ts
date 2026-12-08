@@ -1,4 +1,4 @@
-/** Les questions à choix en carte commune. Les saisies libres gardent leur rendu jusqu'à la phase B de P43. */
+/** Les choix et les saisies du moteur en carte commune, sans DOM. */
 import { phraseDeConstat } from '@ucm-kit/core/controles';
 import { mentionDeChamp, mentionDeToken, mentionDeValeurEnDur, morceauEmphase, morceauMention, morceauTexte, objetsRepetes, type CarteDeConstat, type Mention, type Morceau } from '@ucm-kit/core/referentiel';
 import { boutonSelectionner, sansRepetition, type OptionsDeCarte } from '../ignores/carte';
@@ -13,6 +13,8 @@ const T = TEXTES.questionsDuComposant;
 
 export interface OptionsDeQuestion extends OptionsDeCarte {
   readonly plusTard: boolean;
+  readonly saisie?: string;
+  readonly refus?: string;
 }
 
 export function layersDuGroupe(groupe: GroupeDeQuestions): readonly string[] {
@@ -32,14 +34,15 @@ export function carteDeQuestionCommune(groupe: GroupeDeQuestions, contexte: Cont
   const contexteDePhrase = { ...contexte, layers: new Map([...contexte.layers, [constat.layers[0], texteDeLaMention(layer)]]) };
   const phrase = phraseDeConstat(constat, contexteDePhrase, groupe.cartes.map((membre) => membre.constat));
   const nomDeValeur = constat.code === 'C12' || constat.code === 'C13';
-  const quoi = constat.code === 'C25'
+  const titre = (): Morceau[] => carte.titre.flatMap((morceau): Morceau[] => typeof morceau === 'string' ? [morceauTexte(morceau)] : 'mention' in morceau ? [morceauMention(morceau.mention)] : []);
+  const quoi = carte.saisie !== undefined ? titre() : constat.code === 'C25'
     ? [morceauTexte(T.leChamp), morceauMention(mentionDeChamp(constat.faits.champ === 'strokes' ? 'stroke' : 'fill')), morceauTexte(T.sansVariableDuChamp)]
-    : carte.proche ? carte.titre.flatMap((morceau): Morceau[] => typeof morceau === 'string' ? [morceauTexte(morceau)] : 'mention' in morceau ? [morceauMention(morceau.mention)] : [])
+    : carte.proche ? titre()
       : nomDeValeur ? undefined : phrase?.quoi ?? versLesMorceaux(carte.meta, contexte);
   const mentions: Mention[] = [];
   const citer = (mention: Mention): string => { mentions.push(mention); return citationDeMention(mentions.length - 1); };
   const ajoutes = faitsAjoutes(constat, citer(layer), citer, quoi === phrase?.quoi);
-  const consequence = [
+  const consequence = carte.saisie !== undefined ? versLesMorceaux(carte.morceauxDeMeta ?? carte.meta, contexte) : [
     ...(nomDeValeur ? [morceauTexte(T.codeADevoirModifier)] : carte.proche ? [morceauTexte(T.lierChangeLeRendu)] : phrase?.consequence ?? []),
     ...(ajoutes === '' ? [] : [morceauTexte(' '), ...versLesMorceaux(morceauxAvecMentions(ajoutes, mentions), contexte)]),
     ...(constat.code === 'C86' ? [morceauTexte(` ${T.seuleDuGroupe}`)] : []),
@@ -59,7 +62,11 @@ export function carteDeQuestionCommune(groupe: GroupeDeQuestions, contexte: Cont
   const actuelDejaCite = objetsRepetes({ ...base, encart: { forme: 'choix', titre: '', actuel: { titre: '', valeur: actuel }, reponses: [] } }).length > 0;
   return sansRepetition({
     ...base,
-    encart: {
+    encart: carte.saisie !== undefined ? {
+      forme: 'saisie', titre: T.champDeNom, nomAccessible: T.repondre(T.champDeNom, carte.titreEnTexte),
+      valeur: options.saisie ?? '', action: 'lier', inactive: options.inactif,
+      ...(options.refus === undefined ? {} : { refus: options.refus }),
+    } : {
       forme: 'choix', titre: nomDeValeur ? carte.origine ?? T.boutonRenommer : T.choixLierA,
       ...(actuelDejaCite ? {} : { actuel: { titre: TEXTES.legendeAujourdhui, valeur: actuel } }),
       propose: carte.principal.reponse,
@@ -68,7 +75,7 @@ export function carteDeQuestionCommune(groupe: GroupeDeQuestions, contexte: Cont
         texte: nomDeValeur ? [morceauEmphase(candidat.nom)] : [morceauMention(mentionDeToken(candidat.nom, constat.code === 'C16' ? { retenu: String(constat.faits.valeur ?? '') } : {}))],
         ...(carte.proche && candidat.valeur !== undefined && typeof valeur === 'number'
           ? { meta: T.ecartDuToken(candidat.valeur, Number((candidat.valeur - valeur).toFixed(2))) }
-          : constat.faits.memeValeur === 1 || constat.code === 'C29' ? { meta: T.memeValeur } : {}),
+          : constat.code === 'C29' ? { meta: T.memeValeur } : {}),
       })),
     },
     actions: [

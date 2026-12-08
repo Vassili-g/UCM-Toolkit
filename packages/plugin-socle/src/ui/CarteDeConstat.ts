@@ -26,6 +26,8 @@ export interface GestesDeCarte {
   readonly toutesCochees?: (cochee: boolean) => void;
   /** Une réponse de l'encart de choix est choisie. */
   readonly reponseChoisie?: (idDeReponse: string) => void;
+  /** Le texte d'un encart de saisie change ; le plugin le conserve sans redessiner le champ actif. */
+  readonly saisieChangee?: (valeur: string) => void;
   /** Une action est pressée, visible ou rangée sous « ⋯ ». */
   readonly action?: (idDAction: string) => void;
 }
@@ -238,6 +240,7 @@ function creerActions(carte: CarteDeConstat, gestes: GestesDeCarte, textes: Text
     if (action.principale === true) {
       const principal = createButton({ label: action.libelle, variant: 'secondary', compact: true, disabled: action.inactive === true, onClick: () => gestes.action?.(action.id) });
       if (action.nomAccessible !== undefined) principal.setAttribute('aria-label', action.nomAccessible);
+      principal.dataset.action = action.id;
       rangee.append(principal);
       continue;
     }
@@ -260,6 +263,25 @@ function creerActions(carte: CarteDeConstat, gestes: GestesDeCarte, textes: Text
  */
 export function creerCarteDeConstat(carte: CarteDeConstat, gestes: GestesDeCarte, textes: TextesDeCarte, mesure: MesureDeEncart = tientEnColonnes): HTMLElement {
   const racine = document.createElement('div');
+  const saisie = carte.encart?.forme === 'saisie' ? carte.encart : undefined;
+  let valeurSaisie = saisie?.valeur ?? '';
+  const saisieInvalide = (): boolean => saisie !== undefined && (saisie.inactive === true || valeurSaisie.trim() === '' || carte.actions?.find((action) => action.id === saisie.action)?.inactive === true);
+  const poserLaValidite = (): void => {
+    if (saisie === undefined) return;
+    racine.querySelectorAll('button').forEach((bouton) => { if (bouton.dataset.action === saisie.action) bouton.disabled = saisieInvalide(); });
+  };
+  const gestesDuRendu: GestesDeCarte = saisie === undefined ? gestes : {
+    ...gestes,
+    saisieChangee(valeur) {
+      valeurSaisie = valeur;
+      poserLaValidite();
+      gestes.saisieChangee?.(valeur);
+    },
+    action(id) {
+      if (id === saisie.action && saisieInvalide()) return;
+      gestes.action?.(id);
+    },
+  };
   racine.className = 'carte-constat';
   poserLeLisere(racine, carte);
   if (carte.etat === 'plus-tard' || carte.etat === 'ignoree') racine.classList.add('carte-constat-muette');
@@ -268,10 +290,11 @@ export function creerCarteDeConstat(carte: CarteDeConstat, gestes: GestesDeCarte
   racine.append(creerContexte(carte, textes));
   const quoi = creerQuoi(carte);
   if (quoi !== null) racine.append(quoi);
-  if (carte.encart !== undefined) racine.append(creerEncartDeCarte(carte.encart, gestes, textes, mesure));
+  if (carte.encart !== undefined) racine.append(creerEncartDeCarte(carte.encart, gestesDuRendu, textes, mesure));
   const geste = creerGeste(carte);
   if (geste !== null) racine.append(geste);
-  const actions = creerActions(carte, gestes, textes);
+  const actions = creerActions(carte, gestesDuRendu, textes);
   if (actions !== null) racine.append(actions);
+  poserLaValidite();
   return racine;
 }

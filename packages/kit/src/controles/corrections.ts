@@ -1,5 +1,6 @@
 /** Propositions fondées sur une règle écrite et des faits relus. */
 import type { Collection } from '../referentiel/architecture.js';
+import { hexaDeFigma } from '../emplois/couleur.js';
 import { estLAxeDEtats, formeReconnue } from '../referentiel/reconnaissance.js';
 import { modeDuThemeReconnu } from '../referentiel/theme.js';
 import { collectionParCle, variableDuCatalogue, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
@@ -278,7 +279,7 @@ function* constatsManquantsParEtapes(releve: ReleveDeComposant, constats: readon
           id: `C25:${variant.id}:${layer.id}:${peinture.champ}:${lieu}`, code: 'C25', type: 'corriger', famille: 'liaisons',
           variants: [variant.id], layers: [layer.id],
           faits: {
-            calque: layer.nom, champ: peinture.champ,
+            calque: layer.nom, champ: peinture.champ, ...(peinture.couleur === undefined ? {} : { valeur: hexaDeFigma(peinture.couleur, { alpha: true }) }),
             ...(plage ? { plageDebut: plage.debut, plageFin: plage.fin } : { indice: peinture.indice }),
             ...faitsDeMasquage(masques.get(layer.id)),
           },

@@ -10,8 +10,8 @@
  * La forme de l'encart se lit dans `data-forme`. Chaque classe s'écrit en toutes lettres, dans une affectation de `className` ou un `classList.add` : la loi des styles ne lit
  * que les classes littérales.
  */
-import type { EncartDeCarte, EncartDeChoix, EncartDeListe, EncartDeMesure, EncartDeRampe, EncartDeValeurs } from '@ucm-kit/core/referentiel';
-import { texteDuType } from './Alerte';
+import type { EncartDeCarte, EncartDeChoix, EncartDeListe, EncartDeMesure, EncartDeRampe, EncartDeSaisie, EncartDeValeurs } from '@ucm-kit/core/referentiel';
+import { creerAlerte, texteDuType } from './Alerte';
 import { creerCaseACocher } from './CarteCochable';
 import type { GestesDeCarte, TextesDeCarte } from './CarteDeConstat';
 import { creerMention } from './Mention';
@@ -290,11 +290,48 @@ function creerEncartDeRampe(encart: EncartDeRampe): HTMLElement {
   return racine;
 }
 
+function creerEncartDeSaisie(encart: EncartDeSaisie, gestes: GestesDeCarte): HTMLElement {
+  rangDeGroupe += 1;
+  const id = `carte-constat-saisie-${rangDeGroupe}`;
+  const racine = element('div');
+  racine.className = 'carte-constat-encart';
+  racine.dataset.forme = 'saisie';
+  const titre = element('label', encart.titre);
+  titre.className = 'carte-constat-colonne';
+  titre.setAttribute('for', id);
+  const champ = element('input');
+  champ.className = 'input carte-constat-saisie';
+  champ.type = 'text';
+  champ.id = id;
+  champ.value = encart.valeur;
+  champ.placeholder = encart.titre;
+  champ.disabled = encart.inactive === true;
+  champ.setAttribute('aria-label', encart.nomAccessible);
+  champ.addEventListener('input', () => {
+    if (!champ.disabled) gestes.saisieChangee?.(champ.value);
+  });
+  champ.addEventListener('keydown', (evenement) => {
+    if ((evenement as KeyboardEvent).key !== 'Enter' || champ.disabled || champ.value.trim() === '' || (evenement as KeyboardEvent).isComposing) return;
+    evenement.preventDefault();
+    gestes.action?.(encart.action);
+  });
+  racine.append(titre, champ);
+  if (encart.refus !== undefined) {
+    const refus = creerAlerte('corriger', { texte: encart.refus });
+    refus.id = `${id}-refus`;
+    champ.setAttribute('aria-invalid', 'true');
+    champ.setAttribute('aria-describedby', refus.id);
+    racine.append(refus);
+  }
+  return racine;
+}
+
 /** L'encart d'une carte, selon sa forme. */
 export function creerEncartDeCarte(encart: EncartDeCarte, gestes: GestesDeCarte, textes: TextesDeCarte, mesure: MesureDeEncart): HTMLElement {
   switch (encart.forme) {
     case 'valeurs': return creerEncartDeValeurs(encart, gestes, textes, mesure);
     case 'choix': return creerEncartDeChoix(encart, gestes, textes);
+    case 'saisie': return creerEncartDeSaisie(encart, gestes);
     case 'mesure': return creerEncartDeMesure(encart, textes);
     case 'liste': return creerEncartDeListe(encart);
     case 'rampe': return creerEncartDeRampe(encart);

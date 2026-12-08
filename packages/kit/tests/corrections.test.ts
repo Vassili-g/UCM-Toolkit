@@ -15,6 +15,16 @@ function releve(variantValeurs: Record<string, string>, layer: VariantLu['layers
 const GRIS = { r: 0.2, g: 0.2, b: 0.2, a: 1 };
 const COULEUR_DU_TOKEN = { Light: { valeur: GRIS } };
 
+test('C25 transmet la couleur lue de Jauge sans déduire une égalité du contraste', () => {
+  const r = releve({}, layer({ name: 'title', type: 'TEXT', painted: true }));
+  r.jeu = { id: 'jauge-set', cle: 'jauge-set', nom: 'Jauge' };
+  const c = catalogue(['foreground', 'text'].map((role, indice) => ({ cle: role, nom: `jauge/color/${role}`, collection: 'components', type: 'COLOR' as const, etat: 'presente' as const, valeurs: { Light: { valeur: indice === 0 ? GRIS : { r: 0.9, g: 0.9, b: 0.9, a: 1 } } } })));
+  const question = proposerLesCorrections(r, c, []).find(({ code }) => code === 'C25');
+  assert.ok(question?.question);
+  assert.equal(question.faits.valeur, '#333333');
+  assert.equal(question.faits.memeValeur, undefined);
+});
+
 /** `contour` : le layer porte un contour visible, sans quoi une épaisseur ne se voit pas et C29 la laisse (`champSansEffet`). */
 function layer(options: { name?: string; type?: string; token?: string; champ?: string; painted?: boolean; contour?: boolean; value?: number } = {}): LayerLu {
   const champ = options.champ ?? 'fills';
@@ -105,7 +115,7 @@ test('C25 garde les faits et candidats ordonnés en excluant les autres couleurs
   ]);
   const attendu = [{
     id: 'C25:variant-1:layer-1:fills:0', code: 'C25', type: 'corriger', famille: 'liaisons', variants: ['variant-1'], layers: ['layer-1'],
-    faits: { calque: 'title', champ: 'fills', indice: 0 },
+    faits: { calque: 'title', champ: 'fills', indice: 0, valeur: '#333333' },
     question: { id: 'C25:variant-1:layer-1:fills:0', candidats: [{ cle: 'fg', nom: 'alert/color/hover/foreground' }, { cle: 'texte', nom: 'alert/color/hover/text' }] },
   }];
   const calcul = proposerLesCorrectionsParEtapes(r, c, []);

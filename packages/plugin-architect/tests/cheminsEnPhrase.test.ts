@@ -159,8 +159,8 @@ test('la réponse d’une question écrit le token choisi avec le même élémen
     aRelire: { regle: 'Choix du designer.', avant: null },
   };
   const [resultat] = dessinerLesQuestions({ 'q:C15:title': reponse });
-  assert.equal(resultat.textContent.includes('sera lié à Colors/Info/Standard/Title.'), true);
-  assert.deepEqual(texteDe(chemins(resultat)), ['Colors/Info/Standard/Title']);
+  assert.equal(resultat.textContent.includes('sera lié à Alert/Colors/Info/Standard/Title.'), true);
+  assert.deepEqual(texteDe(resultat.querySelectorAll('.mention-token')), ['Alert/Colors/Info/Standard/Title']);
   assert.equal(resultat.textContent.includes('`'), false);
 });
 

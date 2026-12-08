@@ -1,6 +1,6 @@
 /**
- * Les données des questions du moteur, sans DOM. `carte.ts` les convertit en carte commune pour les choix ; les saisies libres gardent
- * le rendu de leurs titres et de leur ligne grise. Deux choix existent : un token à lier à un layer
+ * Les données des questions du moteur, sans DOM. `carte.ts` convertit les choix et les saisies libres en carte commune.
+ * Deux choix existent : un token à lier à un layer
  * (`candidats` : des variables du catalogue) et un nom de valeur à choisir (C12, C13 : des noms). Le candidat que le titre cite est le
  * premier du moteur. La carte commune le choisit d'avance et Lier envoie la réponse choisie.
  *

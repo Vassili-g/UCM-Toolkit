@@ -776,6 +776,7 @@ button.tete-bouton {
 
 /* Les réponses d'une question : la valeur d'aujourd'hui, puis une ligne par réponse, la choisie mise en avant. */
 .carte-constat-actuel { display: flex; align-items: center; gap: var(--espace-controle); }
+.carte-constat-saisie { width: 100%; min-width: 0; box-sizing: border-box; }
 .carte-constat-reponse { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; gap: var(--espace-controle); padding: var(--espace-serre) 6px; border: 1px solid transparent; border-radius: 4px; cursor: pointer; }
 .carte-constat-reponse.carte-constat-avec-apercu { grid-template-columns: 14px auto minmax(0, 1fr) auto; }
 .carte-constat-reponse.carte-constat-choisi { border-color: var(--bordure); background: color-mix(in srgb, var(--texte) 6%, var(--fond-encart)); }
