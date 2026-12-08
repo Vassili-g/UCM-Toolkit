@@ -12,6 +12,9 @@ import {
 } from '../src/depot';
 import type { RepositoryArtifact } from '../src/depot';
 import { forgeGithub } from '../src/forges/github';
+import { forgeGitlab } from '../src/forges/gitlab';
+import { ErreurDeForge } from '../src/forges/forge';
+import { jugerLeDepot, lireLeDepot } from '../src/depot';
 
 /**
  * Remplace `fetch` le temps d'un appel, et le rend toujours.
@@ -68,6 +71,158 @@ const config = {
   jeton: 'secret-never-logged',
 };
 const forge = forgeGithub(config);
+
+// Les deux API transportent le même historique avec des noms de champs différents.
+for (const fournisseur of ['GitHub', 'GitLab'] as const) {
+  const github = fournisseur === 'GitHub';
+  const baseBranch = 'integration/tokens';
+  const chemin = 'design/tokens partages.json';
+  const dateAuteur = '2026-09-20T10:00:00Z';
+  const dateFusion = '2026-09-21T10:00:00Z';
+  const dateAncienne = '2026-09-16T10:00:00Z';
+  const dateRecente = '2026-09-17T10:00:00Z';
+  const contenu = '{"publication":1}';
+  const brancheOuverte = 'ucm-exporter/export-tokens-20260917-100000';
+  const creerForge = () => (github ? forgeGithub : forgeGitlab)({ ...config, baseBranch });
+  const json = (corps: unknown, status = 200) => new Response(JSON.stringify(corps), { status });
+  const commit = (sha: string) => github
+    ? { sha, commit: { author: { date: sha === 'sha-suppression' ? '2026-09-22T10:00:00Z' : dateAuteur }, committer: { date: dateFusion } } }
+    : { id: sha, authored_date: sha === 'sha-suppression' ? '2026-09-22T10:00:00Z' : dateAuteur, committed_date: dateFusion };
+  const demandeFusionnee = (creeeLe: string, cible = baseBranch, fusionnee = true) => github
+    ? { created_at: creeeLe, merged_at: fusionnee ? dateFusion : null, base: { ref: cible } }
+    : { created_at: creeeLe, state: fusionnee ? 'merged' : 'opened', target_branch: cible };
+  type Scenario = {
+    supprime?: boolean;
+    jamais?: boolean;
+    demandes?: unknown[];
+    refus?: 'commits' | 'fichier' | 'demandes';
+    mode?: 'merge' | 'squash';
+    ouverte?: boolean;
+    surLaBase?: boolean;
+  };
+
+  async function simuler<T>(scenario: Scenario, travail: (forge: ReturnType<typeof creerForge>) => Promise<T>) {
+    const appels: URL[] = [];
+    const shaEcrit = `sha-${scenario.mode ?? 'merge'}`;
+    const resultat = await avecFetch((adresse) => {
+      const url = new URL(adresse);
+      appels.push(url);
+      if (url.pathname.endsWith('/commits')) {
+        if (scenario.refus === 'commits') return json({}, 403);
+        return json(scenario.jamais ? [] : scenario.supprime
+          ? [commit('sha-suppression'), commit(shaEcrit)].slice(0, Number(url.searchParams.get('per_page')))
+          : [commit(shaEcrit)]);
+      }
+      if (/\/commits\/[^/]+\/(pulls|merge_requests)$/.test(url.pathname)) {
+        assert.ok(url.pathname.includes(`/commits/${shaEcrit}/`));
+        if (scenario.refus === 'demandes') return json({}, 403);
+        return json(scenario.demandes ?? []);
+      }
+      if (url.pathname.endsWith('/pulls') || url.pathname.endsWith('/merge_requests')) {
+        return json(!scenario.ouverte ? [] : [github
+          ? { head: { ref: brancheOuverte }, created_at: dateRecente, html_url: 'https://forge/demande' }
+          : { source_branch: brancheOuverte, project_id: 1, source_project_id: 1, created_at: dateRecente, web_url: 'https://forge/demande' }]);
+      }
+      if (/\/(contents|files)\//.test(url.pathname)) {
+        if (url.pathname.includes('ucm.config.json')) return json({}, 404);
+        if (scenario.refus === 'fichier') return json({}, 403);
+        const ref = url.searchParams.get('ref');
+        if (ref === 'sha-suppression' || (ref === baseBranch && !scenario.surLaBase)) return json({}, 404);
+        assert.ok(ref === shaEcrit || ref === baseBranch || ref === brancheOuverte);
+        const texte = ref === brancheOuverte ? '{"publication":2}' : contenu;
+        return github ? fichier(texte) : json({ content: encodeBase64(texte), commit_id: shaEcrit, last_commit_id: shaEcrit });
+      }
+      assert.fail(`Appel inattendu : ${url.pathname}`);
+    }, () => travail(creerForge()));
+    return { resultat, appels };
+  }
+
+  async function urlDuJumeau(forge: ReturnType<typeof creerForge>) {
+    const artifact: RepositoryArtifact = { kind: 'tokens', filename: 'tokens.json', content: '{"publication":2}', warnings: [] };
+    const depot = await lireLeDepot(forge, artifact);
+    assert.equal(depot.etat, 'lu');
+    if (depot.etat !== 'lu') assert.fail();
+    return jugerLeDepot(depot, artifact).jumeau?.url ?? null;
+  }
+
+  test(`${fournisseur} historique : fichier supprimé, contenu et date du commit qui l'a écrit`, async () => {
+    const { resultat, appels } = await simuler({ supprime: true }, (forge) => forge.derniereVersion(chemin));
+    assert.equal(resultat?.contenu, contenu);
+    assert.equal(resultat?.creeeLe, dateAuteur);
+    const historiques = appels.filter((url) => url.pathname.endsWith('/commits'));
+    assert.deepEqual(historiques.map((url) => url.searchParams.get('per_page')), ['1', '2']);
+    for (const url of historiques) {
+      assert.equal(url.searchParams.get(github ? 'sha' : 'ref_name'), baseBranch);
+      assert.equal(url.searchParams.get('path'), chemin);
+    }
+    assert.ok(appels.some((url) => url.searchParams.get('ref') === 'sha-merge'));
+  });
+
+  test(`${fournisseur} historique : fichier jamais publié`, async () => {
+    const { resultat, appels } = await simuler({ jamais: true }, (forge) => forge.derniereVersion(chemin));
+    assert.equal(resultat, null);
+    assert.equal(appels.length, 1);
+  });
+
+  test(`${fournisseur} historique : commit poussé sans demande, date d'auteur`, async () => {
+    const { resultat } = await simuler({}, (forge) => forge.derniereVersion(chemin));
+    assert.equal(resultat?.contenu, contenu);
+    assert.equal(resultat?.creeeLe, dateAuteur);
+  });
+
+  test(`${fournisseur} historique : seule une demande fusionnée vers la base date le commit`, async () => {
+    const { resultat } = await simuler({ demandes: [
+      demandeFusionnee('2026-09-01T10:00:00Z', 'autre-branche', false),
+      demandeFusionnee('2026-09-02T10:00:00Z', 'autre-branche'),
+      demandeFusionnee('2026-09-03T10:00:00Z', baseBranch, false),
+      demandeFusionnee(dateAncienne),
+    ] }, (forge) => forge.derniereVersion(chemin));
+    assert.equal(resultat?.creeeLe, dateAncienne);
+  });
+
+  test(`${fournisseur} historique : la plus ancienne demande fusionnée convient, même sur la page suivante`, async () => {
+    const demandes = Array.from({ length: 100 }, () => demandeFusionnee(dateRecente));
+    const precedent = globalThis.fetch;
+    // La première page doit être pleine pour imposer la lecture de la suivante.
+    const { resultat } = await simuler({ demandes }, async (forge) => {
+      const fetchSimule = globalThis.fetch;
+      globalThis.fetch = async (input, init) => {
+        const url = new URL(String(input));
+        if (url.searchParams.get('page') === '2') return json([demandeFusionnee(dateAncienne)]);
+        return fetchSimule(input, init);
+      };
+      try { return await forge.derniereVersion(chemin); }
+      finally { globalThis.fetch = fetchSimule; }
+    });
+    assert.equal(globalThis.fetch, precedent);
+    assert.equal(resultat?.creeeLe, dateAncienne);
+  });
+
+  for (const refus of ['commits', 'fichier', 'demandes'] as const) {
+    test(`${fournisseur} historique : refus de ${refus}, ErreurDeForge`, async () => {
+      await simuler({ refus }, async (forge) => {
+        await assert.rejects(forge.derniereVersion(chemin), (erreur: unknown) => erreur instanceof ErreurDeForge && erreur.status === 403);
+      });
+    });
+  }
+
+  for (const [nom, datePublication, attendue] of [
+    ['publication fusionnée après une demande restée ouverte', dateAuteur, null],
+    ['nouvelle demande après une publication fusionnée', dateAncienne, 'https://forge/demande'],
+  ] as const) {
+    test(`${fournisseur} historique : ${nom}, puis suppression`, async () => {
+      const { resultat } = await simuler({ supprime: true, ouverte: true, demandes: [demandeFusionnee(datePublication)] }, urlDuJumeau);
+      assert.equal(resultat, attendue);
+    });
+  }
+
+  for (const mode of ['merge', 'squash'] as const) {
+    test(`${fournisseur} historique : ancienne demande fusionnée par ${mode} après l'ouverture de la nouvelle, puis suppression`, async () => {
+      const { resultat } = await simuler({ supprime: true, ouverte: true, mode, demandes: [demandeFusionnee(dateAncienne)] }, urlDuJumeau);
+      assert.equal(resultat, 'https://forge/demande');
+    });
+  }
+}
 const pullRequestBody = (path: string, artifact: RepositoryArtifact) => corpsDeLaDemande(path, artifact, forge);
 
 /** Refuse tout appel qui dépasse la séquence de réponses du scénario. */
@@ -256,10 +411,10 @@ test('publishArtifact ne crée aucune branche si le fichier est inchangé', asyn
     ou: 'branche main',
     pullRequestUrl: null,
   });
-  // Trois appels et pas un de plus : la configuration du repository, le
+  // La configuration du repository, le
   // fichier lui-même, puis les demandes ouvertes, car une demande plus récente
-  // et différente (M1) ferait publier. Aucune branche n'est créée.
-  assert.equal(calls.length, 3);
+  // et différente (M1) ferait publier, puis l'historique pour dater la base.
+  assert.equal(calls.length, 4);
 });
 
 test('publishArtifact fonctionne dans un runtime Figma sans TextEncoder', async () => {
@@ -443,9 +598,9 @@ function contratFigma(name: string, nodeId: string, componentKey?: string): stri
   });
 }
 
-/** Aucun export en vol : la liste des pull requests ouvertes est vide. */
+/** Aucun export en vol ni historique : les listes de la forge sont vides. */
 function sansExportEnVol(url: string): Response | null {
-  return url.includes('/pulls?') ? new Response('[]', { status: 200 }) : null;
+  return /\/(pulls|commits)\?/.test(url) ? new Response('[]', { status: 200 }) : null;
 }
 
 test('deux composants Figma distincts au même chemin : l’export est refusé, rien n’est écrit', async () => {

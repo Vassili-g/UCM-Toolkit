@@ -1,15 +1,16 @@
-import type { DemandeOuverte, FichierLu, Forge } from '../../src/forges/forge';
+import type { DemandeOuverte, FichierLu, Forge, VersionPubliee } from '../../src/forges/forge';
 import { TERMES_GITLAB } from '../../src/forges/termes';
 
 /**
- * Une forge en mémoire : des fichiers par branche, et des demandes ouvertes.
- * `appels` compte les lectures de fichier et de demandes, pour prouver qu'une
+ * Une forge en mémoire : fichiers par branche, demandes ouvertes et historique.
+ * `appels` compte les lectures de fichier, de demandes et d'historique, pour prouver qu'une
  * étape n'interroge pas la forge.
  */
 export function forgeEnMemoire(
   fichiers: Record<string, Record<string, string>>,
   demandes: DemandeOuverte[] = [],
   appels: { total: number } = { total: 0 },
+  historique: Record<string, VersionPubliee | Error | null> = {},
 ): Forge {
   return {
     termes: TERMES_GITLAB,
@@ -23,6 +24,12 @@ export function forgeEnMemoire(
     demandesOuvertes: async () => {
       appels.total += 1;
       return demandes;
+    },
+    derniereVersion: async (chemin) => {
+      appels.total += 1;
+      const version = historique[chemin];
+      if (version instanceof Error) throw version;
+      return version ?? null;
     },
     publier: async () => 'https://gitlab.com/mon-groupe/design-system/-/merge_requests/1',
     sansLienAutomatique: (texte: string) => texte,

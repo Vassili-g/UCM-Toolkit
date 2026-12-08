@@ -7,7 +7,7 @@ import test from 'node:test';
 
 import { jugerLeDepot, lireAvantEcriture, lireLeDepot } from '../src/depot';
 import type { DepotLu, RepositoryArtifact } from '../src/depot';
-import type { DemandeOuverte } from '../src/forges/forge';
+import type { DemandeOuverte, Forge } from '../src/forges/forge';
 import { ErreurDeForge } from '../src/forges/forge';
 import { forgeEnMemoire } from './aides/forgeEnMemoire';
 
@@ -22,7 +22,11 @@ const ancienne = demande(BRANCHE_ANCIENNE, '2026-09-16T10:00:00Z');
 const recente = demande(BRANCHE_RECENTE, '2026-09-17T10:00:00Z');
 
 async function lu(...args: Parameters<typeof forgeEnMemoire>): Promise<DepotLu> {
-  const etat = await lireLeDepot(forgeEnMemoire(...args), construit);
+  return lireUnDepot(forgeEnMemoire(...args));
+}
+
+async function lireUnDepot(forge: Forge, artifact = construit): Promise<DepotLu> {
+  const etat = await lireLeDepot(forge, artifact);
   assert.equal(etat.etat, 'lu');
   return etat as DepotLu;
 }
@@ -99,4 +103,64 @@ test('le jugement sans réseau rend le verdict de lireAvantEcriture sur les mêm
     const jugement = jugerLeDepot(await lu(...args), artefact);
     assert.deepEqual([jugement.jumeau, jugement.refus], [verdict.jumeau, verdict.refus], nom);
   }
+});
+
+test('historique lu : la lecture garde le contenu daté au chemin déclaré par le dépôt', async () => {
+  const forge = forgeEnMemoire({ main: { 'ucm.config.json': '{"tokens":"design/tokens.json"}' } });
+  const version = { contenu: autre, version: { sha: 'publication' }, creeeLe: recente.creeeLe };
+  const chemins: string[] = [];
+  forge.derniereVersion = async (chemin) => { chemins.push(chemin); return version; };
+  const depot = await lireUnDepot(forge);
+  assert.deepEqual(depot.historique, { etat: 'lu', derniereVersion: version });
+  assert.deepEqual(chemins, ['design/tokens.json']);
+});
+
+test('historique refusé : le dépôt reste lu et une demande ouverte passe devant la base sans date', async () => {
+  const forge = forgeEnMemoire({ main: { 'tokens.json': construit.content }, [BRANCHE_RECENTE]: { 'tokens.json': autre } }, [recente]);
+  forge.derniereVersion = async () => { throw new ErreurDeForge('Historique refusé.', 403); };
+  const depot = await lireUnDepot(forge);
+  assert.deepEqual(depot.historique, { etat: 'non-lu', raison: 'Historique refusé.' });
+  assert.equal(jugerLeDepot(depot, construit).jumeau, null);
+  assert.equal(jugerLeDepot(depot, { ...construit, content: autre }).jumeau?.url, recente.url);
+});
+
+test('historique refusé sans fichier ni demande : distinct d\'un fichier jamais publié', async () => {
+  const forge = forgeEnMemoire({}, [], { total: 0 }, { 'tokens.json': new ErreurDeForge('Historique refusé.', 403) });
+  const depot = await lireUnDepot(forge);
+  assert.equal(depot.historique?.etat, 'non-lu');
+  assert.deepEqual((await lu({})).historique, { etat: 'lu', derniereVersion: null });
+});
+
+test('un défaut interne de lecture de l\'historique remonte', async () => {
+  const forge = forgeEnMemoire({});
+  forge.derniereVersion = async () => { throw new TypeError('Défaut interne.'); };
+  await assert.rejects(lireLeDepot(forge, construit), TypeError);
+});
+
+test('une publication datée sur la base passe devant une demande ouverte plus ancienne', async () => {
+  const forge = forgeEnMemoire(
+    { main: { 'tokens.json': construit.content }, [BRANCHE_ANCIENNE]: { 'tokens.json': autre } }, [ancienne], { total: 0 },
+    { 'tokens.json': { contenu: construit.content, version: { sha: 'publication' }, creeeLe: recente.creeeLe } },
+  );
+  const depot = await lireUnDepot(forge);
+  assert.equal(jugerLeDepot(depot, construit).jumeau?.ou, 'branche main');
+  assert.equal(jugerLeDepot(depot, { ...construit, content: autre }).jumeau, null);
+});
+
+test('une publication supprimée plus récente écarte le jumeau d\'une ancienne demande et reste publiable', async () => {
+  const forge = forgeEnMemoire({ [BRANCHE_ANCIENNE]: { 'tokens.json': autre } }, [ancienne]);
+  forge.derniereVersion = async () => ({ contenu: construit.content, version: { sha: 'publication' }, creeeLe: recente.creeeLe });
+  const depot = await lireUnDepot(forge);
+  assert.equal(jugerLeDepot(depot, { ...construit, content: autre }).jumeau, null);
+  assert.equal(jugerLeDepot(depot, construit).jumeau, null);
+});
+
+test('un contrat de composant ne lit pas l\'historique et conserve son jugement', async () => {
+  const artifact: RepositoryArtifact = { kind: 'component', filename: 'Button.contract.json', content: '{}', warnings: [] };
+  const forge = forgeEnMemoire({ main: { 'components/Button/Button.contract.json': '{}' } });
+  forge.derniereVersion = async () => { assert.fail('Un contrat ne lit pas l\'historique.'); };
+  const depot = await lireUnDepot(forge, artifact);
+  assert.equal(depot.historique, null);
+  assert.equal(jugerLeDepot(depot, artifact).jumeau?.ou, 'branche main');
+  assert.deepEqual(jugerLeDepot(depot, artifact).jumeau, (await lireAvantEcriture(forge, artifact)).jumeau);
 });

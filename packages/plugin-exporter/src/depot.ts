@@ -27,8 +27,8 @@ import { texteDuType } from 'ucm-plugin-socle/src/ui/Alerte';
 import { utf8ByteLength } from './base64';
 import { causeDepuisStatut } from './connexion';
 import type { CauseConnexion } from './connexion';
-import { ErreurDeDescription, ErreurDeForge } from './forges/forge';
-import type { Forge, VersionDeFichier } from './forges/forge';
+import { dateDeCreation, ErreurDeDescription, ErreurDeForge } from './forges/forge';
+import type { Forge, VersionDeFichier, VersionPubliee } from './forges/forge';
 
 export type ArtifactKind = 'component' | 'tokens';
 
@@ -552,6 +552,7 @@ async function etatDesTokens(
 /**
  * Ce que la lecture du dépôt a trouvé : la disposition, le fichier de la base
  * et les exports en vol, du plus récent au plus ancien par date de création.
+ * Seuls les tokens lisent aussi la dernière version de l'historique.
  */
 export type DepotLu = {
   etat: 'lu';
@@ -561,6 +562,7 @@ export type DepotLu = {
   ouLaBase: string;
   surLaBase: { contenu: string; version: VersionDeFichier } | null;
   enVol: ExportEnVol[];
+  historique: { etat: 'lu'; derniereVersion: VersionPubliee | null } | { etat: 'non-lu'; raison: string } | null;
 };
 
 /**
@@ -569,10 +571,13 @@ export type DepotLu = {
  */
 export type EtatDuDepot = DepotLu | { etat: 'non-lu'; raison: string } | { etat: 'local' };
 
-/** Une demande sans date passe après toute demande datée. */
-function dateDeCreation(vol: ExportEnVol): number {
-  const date = vol.creeeLe === null ? Number.NaN : Date.parse(vol.creeeLe);
-  return Number.isNaN(date) ? Number.NEGATIVE_INFINITY : date;
+async function lireHistorique(forge: Forge, path: string): Promise<DepotLu['historique']> {
+  try {
+    return { etat: 'lu', derniereVersion: await forge.derniereVersion(path) };
+  } catch (erreur) {
+    if (erreur instanceof ErreurDeForge) return { etat: 'non-lu', raison: erreur.message };
+    throw erreur;
+  }
 }
 
 async function lireLeDepotOuLever(
@@ -586,7 +591,8 @@ async function lireLeDepotOuLever(
   const surLaBase = await forge.lireFichier(path);
   const enVol = [...await exportsEnVol(forge, artifact.kind, path)]
     .sort((gauche, droite) => dateDeCreation(droite) - dateDeCreation(gauche));
-  return { etat: 'lu', layout, path, ouLaBase: `branche ${forge.baseBranch}`, surLaBase, enVol };
+  const historique = artifact.kind === 'tokens' ? await lireHistorique(forge, path) : null;
+  return { etat: 'lu', layout, path, ouLaBase: `branche ${forge.baseBranch}`, surLaBase, enVol, historique };
 }
 
 /**
@@ -611,8 +617,8 @@ export async function lireLeDepot(
 /**
  * Le verdict sur un contenu construit, sans réseau : le jumeau et le refus.
  *
- * Le jumeau se mesure à la seule dernière publication (M1) : la demande ouverte
- * la plus récente, sinon le fichier de la base. Un contenu identique à une
+ * Le jumeau se mesure à la seule dernière publication (M1), datée par sa
+ * demande ou son commit. Un fichier supprimé reste publiable. Un contenu identique à une
  * publication plus ancienne n'est pas un jumeau : la publication ouvre alors
  * une demande nouvelle, que Git sait départager à la fusion.
  *
@@ -625,8 +631,11 @@ export function jugerLeDepot(
   depot: DepotLu,
   artifact: RepositoryArtifact,
 ): { jumeau: LectureDuDepot['jumeau']; refus: string | null } {
-  const { surLaBase, enVol, path, ouLaBase } = depot;
-  const derniere = enVol[0] ?? (surLaBase ? { contenu: surLaBase.contenu, ou: ouLaBase, url: null } : null);
+  const { surLaBase, enVol, path, ouLaBase, historique } = depot;
+  const base = surLaBase ? { contenu: surLaBase.contenu, ou: ouLaBase, url: null } : null;
+  let derniere: { contenu: string; ou: string; url: string | null } | null = enVol[0] ?? base;
+  const version = historique?.etat === 'lu' ? historique.derniereVersion : null;
+  if (version && (!enVol[0] || dateDeCreation(version) > dateDeCreation(enVol[0]))) derniere = base;
   if (derniere && sameContent(derniere.contenu, artifact.content)) {
     return { jumeau: { ou: derniere.ou, url: derniere.url }, refus: null };
   }
