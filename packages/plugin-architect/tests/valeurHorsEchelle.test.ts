@@ -12,6 +12,7 @@ import { annulerLeDernierLotDeStructure } from '../src/ecriture/structure';
 import { lireLeJournalDeStructure } from '../src/ecriture/journal';
 import { MODE, variableDAlias as variable, catalogueDAlias, atelierDAlias, lireLaStructureDAlias, rendreLesAlias } from './aides/aliasDeComposant';
 import { poserLeDom, comme } from '../../plugin-socle/tests/aides/domDeTest';
+import { statutDe } from './outils/statutDeCarte';
 
 /** `Panneau/Size/height` vise la primitive de 640 px ; l'échelle de Sizing s'arrête à 20 px. */
 function catalogue(): CatalogueDeReference {
@@ -53,7 +54,7 @@ test('la carte C20 du fichier du composant nomme la valeur à écrire, et renvoi
   const faits = { token: 'Panneau/Size/height', couche: 'primitives', nature: 'dimension', admises: 'theme,layout,typography', cible: 'Dimension/640', enDur: 640 };
   const carte = (extra: Constat['faits']): Constat => ({ id: 'C20:a', code: 'C20', type: 'corriger', famille: 'liaisons', variants: ['v1'], layers: ['v1'], faits: { ...faits, ...extra } });
   const local = carteDAFaire(carte({}), contexte);
-  assert.deepEqual(local.faits, [{ libelle: 'Alias à modifier', lignes: ['`Panneau/Size/height` → `Dimension/640`, à remplacer par la valeur 640 px'] }]);
-  assert.equal(local.statut, 'Dans la fenêtre Variables, écrivez 640 px dans ce token, au lieu de viser une primitive');
-  assert.match(carteDAFaire(carte({ distant: 1, modeTokens: 1, library: 'Atlas' }), contexte).statut ?? '', /mode Tokens/);
+  assert.deepEqual(local.details, [{ sorte: 'alias', lignes: ['`Panneau/Size/height` → `Dimension/640`, à remplacer par la valeur 640 px'] }]);
+  assert.equal(statutDe(local), 'Dans la fenêtre Variables, écrivez 640 px dans ce token, au lieu de viser une primitive');
+  assert.match(statutDe(carteDAFaire(carte({ distant: 1, modeTokens: 1, library: 'Atlas' }), contexte)) ?? '', /mode Tokens/);
 });

@@ -10,6 +10,7 @@ export const TEXTES_PREPARATION = {
   preparationAlerteTitre: 'À corriger',
   preparationAlerteTexte: (nom: string) => `${nom} n’a pas de tokens. Ses couleurs sont en dur.`,
   preparationAlerteMeta: (variants: number | string, layers: number, nom: string) => [`${typeof variants === 'number' ? `${variants} variante${variants > 1 ? 's' : ''}` : variants}, ${layers} layers`, `Préparez les tokens de ${nom}`] as const,
+  preparationAlerteLayers: (layers: number) => `${layers} layers`,
   preparationFermer: 'Fermer',
   preparationSymboleFermer: glypheDe('fermer'),
   preparationTitre: (nom: string) => `Préparer les tokens de ${nom}`,

@@ -17,6 +17,7 @@ import { constatsDeRegles, proprietesDuModele } from '../src/regles';
 import type { ReleveDesRegles } from '../src/regles';
 import { TEXTES } from '../src/ui/textes';
 import { carteDAFaire } from '../src/ui/ignores/modele';
+import { statutDe } from './outils/statutDeCarte';
 
 const contratDe = (valeurs: string[]): ContratLu => ({ props: { type: { type: 'enum', values: valeurs, default: valeurs[0] } } }) as unknown as ContratLu;
 
@@ -118,6 +119,6 @@ test('D13 : la carte dit la phrase de la note et son statut', () => {
   const [constat] = constatsDeRegles(releveDAlert(['info'], ['info']));
   const carte = carteDAFaire(constat, { composant: 'Alert', variants: [], layers: new Map() });
   assert.equal(carte.phrase, 'Les règles décrivent `severity`, et le composant appelle cette propriété `type`.');
-  assert.equal(carte.statut, 'Renommez la propriété du composant ou la règle');
-  assert.equal(TEXTES.aFaireDuComposant.reglesRenommeesStatut, carte.statut);
+  assert.equal(statutDe(carte), 'Renommez la propriété du composant ou la règle');
+  assert.equal(TEXTES.aFaireDuComposant.reglesRenommeesStatut, statutDe(carte));
 });

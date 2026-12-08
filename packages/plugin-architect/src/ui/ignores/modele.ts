@@ -1,22 +1,22 @@
 /**
  * Ce que l'onglet À faire dans Figma montre d'un constat : l'intertitre de sa famille, sa phrase, son lieu et où le régler. Le calcul ne
  * touche pas au DOM. La phrase, sa conséquence et son geste viennent du kit (`phraseDeConstat`, `controles/phrasesDesConstats.ts`), en
- * morceaux ; ce fichier les met dans la forme que le panneau lit (`MorceauDeTexte` : un mot cité, un variant écrit comme Figma le nomme,
- * un chemin, ou une mention) et calcule le lieu. `morceauxDuTexte` y reconnaît les paires de Figma (`Severity=info, Variant=standard`) et
- * les chemins de token (`colors/info/filled/border`) dans le texte. La phrase ne cite les variantes que par leur mention, dans la phrase
- * ou la ligne de lieu.
+ * `Morceau[]` que la carte commune du socle dessine telle quelle (`./carte.ts`) ; ce fichier calcule le lieu. `morceauxDuTexte` y reconnaît
+ * les paires de Figma (`Severity=info, Variant=standard`) et les chemins de token (`colors/info/filled/border`) dans le titre d'un constat
+ * du moteur de l'exporteur et dans le titre d'une question. La phrase ne cite les variantes que par leur mention, dans la phrase ou la ligne
+ * de lieu.
  *
  * Un constat du moteur de l'exporteur dit lui-même ce qu'il y a à faire (`titre`, `action`, `calque`, `elements`) ; un autre garde une
  * phrase générique. Ce que le plugin n'a pas pu mesurer (limite de lecture, borne des combinaisons, variants désactivés) est une
  * information, pas une carte : `../panneau/informations.ts` l'écrit.
  */
-import { phraseDeConstat, constatDuGroupe, calqueDe, nomsDesVariants, familleDuChamp, champPeint, sorteDuToken, type ContexteDePhrase, type LieuDePhrase, type LiaisonDuVariantAffiche, type LigneDeModele } from '@ucm-kit/core/controles';
-import { aplatirLesMorceaux, type Mention, type Morceau } from '@ucm-kit/core/referentiel';
+import { phraseDeConstat, constatDuGroupe, calqueDe, nomsDesVariants, familleDuChamp, champPeint, sorteDuToken, type ContexteDePhrase, type DetailDePhrase, type LieuDePhrase, type LiaisonDuVariantAffiche, type LigneDeModele } from '@ucm-kit/core/controles';
+import { aplatirLesMorceaux, morceauEmphase, morceauMention, morceauTexte, type Mention, type Morceau } from '@ucm-kit/core/referentiel';
 
 import type { Constat, Correction } from '../../messages/commun';
 import { lireLaMentionDuLayer } from '../../mentionsDesConstats';
 import { type MorceauDeLieu } from '../composant/variants';
-import { mentionDesVariants, mentionDuLayerNomme, texteDeLaMention } from '../mentions';
+import { mentionDesVariants, mentionDUneVariante, mentionDuLayerNomme, texteDeLaMention } from '../mentions';
 import { carteDeQuestion } from '../questions/modele';
 import { TEXTES } from '../textes';
 import { MOTIF_DE_CITATION, citationDeMention } from '../textes/commun';
@@ -44,20 +44,6 @@ export type MorceauDeTexte = string | { readonly code: string } | { readonly var
 /** Ce que le kit sait du composant où le constat se lit : son nom, ses variants, le nom de ses layers et les liaisons du variant que la vue lit. */
 export type ContexteDAFaire = ContexteDePhrase;
 
-/** Une ligne de faits sous une carte ouverte : un libellé, puis un texte ou la paire mesurée (rapport, seuil, modes). */
-export interface MesureDeCarte {
-  readonly rapport: string;
-  readonly seuil: string;
-  readonly modes: string;
-  /** La paire mesurée : le premier plan et son fond, quand le constat les porte. */
-  readonly echantillon: { readonly premierPlan: string; readonly fond: string } | null;
-}
-
-export type FaitDeCarte =
-  | { readonly libelle: string; readonly texte: string }
-  | { readonly libelle: string; readonly lignes: readonly string[] }
-  | { readonly libelle: string; readonly mesure: MesureDeCarte };
-
 /** Ce que porte la carte d'un modèle (C81) : le variant à envoyer au sandbox et la liste de ses liaisons, vide quand la vue ne lit pas ce variant. */
 export interface ModeleDeCarte {
   readonly variant: string;
@@ -72,14 +58,17 @@ export interface CarteDAFaire {
   /** Les layers que Sélectionner vise : le calque peint d'une surcharge quand le constat en porte un, sinon son layer. */
   readonly aSelectionner: readonly string[];
   readonly section: SectionDAFaire;
+  /** La phrase sans mise en forme (noms accessibles, tests). */
   readonly phrase: string;
-  /** La phrase en morceaux quand elle cite une mention ; absent sinon, et `phrase` se découpe par `morceauxDuTexte`. `phrase` en garde le texte seul. */
-  readonly morceaux?: readonly MorceauDeTexte[];
-  /** La ligne grise sous la phrase ; vide quand le constat ne désigne aucun lieu. */
+  readonly quoi: readonly Morceau[];
+  /** Ce que le constat change ou n'est pas ; absent quand la phrase n'en dit rien. */
+  readonly consequence?: readonly Morceau[];
+  /** Ce que le designer fait ; absent d'un constat sans geste. */
+  readonly geste?: readonly Morceau[];
+  /** Où le constat se lit : les mentions du lieu, séparées par `, `, que `./carte.ts` range dans la ligne Où ; vide quand le constat ne désigne aucun lieu. */
   readonly lieu: readonly MorceauDeLieu[];
-  readonly statut: string | null;
-  readonly morceauxDuStatut?: readonly MorceauDeTexte[];
-  readonly faits: readonly FaitDeCarte[];
+  /** Les lignes que le kit range sous la phrase : la mesure, les autres modes, les alias à modifier. */
+  readonly details: readonly DetailDePhrase[];
   /** Présent pour C81 : la carte propose les liaisons d'un variant modèle au lieu de décrire un geste dans Figma. */
   readonly modele?: ModeleDeCarte;
 }
@@ -128,17 +117,20 @@ export const phraseAplatie = (phrase: string, mentions: readonly Mention[]): str
 
 const texte = (valeur: string | number | undefined): string | null => (typeof valeur === 'string' && valeur !== '' ? valeur : typeof valeur === 'number' ? String(valeur) : null);
 
-/** La phrase du kit, dans la forme du panneau : un texte garde ses variants et ses chemins, une emphase est un mot cité ou un chemin. */
-export function enMorceauxDeTexte(morceaux: readonly Morceau[]): MorceauDeTexte[] {
-  const fusion: Morceau[] = [];
-  for (const morceau of morceaux) {
-    const dernier = fusion.at(-1);
-    if ('texte' in morceau && dernier !== undefined && 'texte' in dernier) fusion[fusion.length - 1] = { texte: dernier.texte + morceau.texte };
-    else fusion.push(morceau);
-  }
-  return fusion.flatMap((morceau): MorceauDeTexte[] => ('texte' in morceau
-    ? morceauxDuTexte(morceau.texte)
-    : 'emphase' in morceau ? [morceau.emphase.includes('/') ? { chemin: morceau.emphase } : { code: morceau.emphase }] : [{ mention: morceau.mention }]));
+/**
+ * Un texte du constat, du moteur de l'exporteur ou d'une question, en `Morceau[]` : un mot cité devient une emphase, un chemin de token
+ * aussi, une paire de Figma la mention de sa variante quand le composant la connaît.
+ */
+export function versLesMorceaux(texte: string | readonly MorceauDeTexte[], contexte: Pick<ContexteDAFaire, 'composant' | 'variants'>): Morceau[] {
+  const morceaux = typeof texte === 'string' ? morceauxDuTexte(texte) : texte;
+  return morceaux.map((morceau): Morceau => {
+    if (typeof morceau === 'string') return morceauTexte(morceau);
+    if ('code' in morceau) return morceauEmphase(morceau.code);
+    if ('chemin' in morceau) return morceauEmphase(morceau.chemin);
+    if ('mention' in morceau) return morceauMention(morceau.mention);
+    const mention = mentionDUneVariante(contexte.composant, contexte.variants, morceau.variant);
+    return mention === null ? morceauTexte(morceau.variant) : morceauMention(mention);
+  });
 }
 
 /** Le lieu que le kit annonce : une ligne fixe, ou celle que `lieuDe` calcule depuis le constat. */
@@ -184,7 +176,8 @@ export function lieuDe(constat: Constat, contexte: ContexteDAFaire, options: { r
     parties.push([{ mention: mentionDuLayer ?? mentionDuLayerNomme(calque) }]);
   }
   parties.push(...(options.apres ?? []).map((partie) => [partie]));
-  return parties.flatMap((partie, rang) => (rang === 0 ? partie : [', ', ...partie]));
+  // Une partie vide (le composant n'a pas de variantes à citer) ne laisse pas sa virgule en tête de la ligne.
+  return parties.filter((partie) => partie.length > 0).flatMap((partie, rang) => (rang === 0 ? partie : [', ', ...partie]));
 }
 
 
@@ -199,22 +192,13 @@ export function carteDAFaire(constat: Constat, contexte: ContexteDAFaire, groupe
   const aSelectionner = [...new Set(groupe.flatMap(layersASelectionner))];
   const exacte = phraseDeConstat(constat, contexte, groupe);
   if (exacte) {
-    const statut: Morceau[] = [...(exacte.geste ?? []), ...(exacte.geste !== undefined && exacte.consequence !== undefined ? [{ texte: '. ' }] : []), ...(exacte.consequence ?? [])];
-    const details: FaitDeCarte[] = exacte.details.map((detail): FaitDeCarte => {
-      switch (detail.sorte) {
-        case 'mesure': return { libelle: T.mesure, mesure: { rapport: detail.rapport, seuil: detail.seuil, modes: detail.modes, echantillon: detail.echantillon } };
-        case 'autres-modes': return { libelle: T.autresModes, lignes: detail.lignes };
-        case 'autres-modes-sous-le-seuil': return { libelle: T.autresModes, texte: detail.texte };
-        case 'alias': return { libelle: T.aliasAModifier, lignes: detail.lignes };
-      }
-    });
     return {
-      constat, groupe, aSelectionner, section, faits: details,
+      constat, groupe, aSelectionner, section, details: exacte.details,
       ...(exacte.modele === undefined ? {} : { modele: exacte.modele }),
       phrase: aplatirLesMorceaux(exacte.quoi),
-      morceaux: enMorceauxDeTexte(exacte.quoi),
-      statut: statut.length === 0 ? null : aplatirLesMorceaux(statut),
-      ...(statut.length === 0 ? {} : { morceauxDuStatut: enMorceauxDeTexte(statut) }),
+      quoi: exacte.quoi,
+      ...(exacte.consequence === undefined ? {} : { consequence: exacte.consequence }),
+      ...(exacte.geste === undefined ? {} : { geste: exacte.geste }),
       lieu: lieuDeLaPhrase(exacte.lieu, vu, contexte),
     };
   }
@@ -225,7 +209,14 @@ export function carteDAFaire(constat: Constat, contexte: ContexteDAFaire, groupe
   const elements = texte(faits.elements);
   const noms = nomsDesVariants(vu, contexte);
   const nomme = noms.length > 0 && noms.every((nom) => phrase.includes(nom));
-  return { constat, groupe, aSelectionner, section, phrase, ...(texte(faits.titre) === null && texte(faits.message) === null && question ? { morceaux: question.titre.map((m) => typeof m === 'string' || 'mention' in m ? m : 'chemin' in m ? { chemin: m.chemin } : { code: 'retire' in m ? m.retire : m.retenu }) } : {}), lieu: lieuDe(vu, contexte, { variantsDansLaPhrase: nomme, apres: elements === null ? [] : [elements] }), statut: texte(faits.action), faits: [] };
+  const duTitre = texte(faits.titre) === null && texte(faits.message) === null && question;
+  const action = texte(faits.action);
+  return {
+    constat, groupe, aSelectionner, section, phrase, details: [],
+    quoi: versLesMorceaux(duTitre ? question.titre.map((m) => typeof m === 'string' || 'mention' in m ? m : 'chemin' in m ? { chemin: m.chemin } : { code: 'retire' in m ? m.retire : m.retenu }) : phrase, contexte),
+    ...(action === null ? {} : { geste: versLesMorceaux(action, contexte) }),
+    lieu: lieuDe(vu, contexte, { variantsDansLaPhrase: nomme, apres: elements === null ? [] : [elements] }),
+  };
 }
 
 /**

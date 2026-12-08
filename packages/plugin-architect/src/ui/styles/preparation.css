@@ -67,9 +67,6 @@
 .prep-pied .btn-primary { min-height: 0; padding: 0; border: 0; background: transparent; color: var(--laterale-texte); font-size: 11px; line-height: 16px; opacity: 1; }
 .prep-pied .prep-coller { position: relative; top: -12px; min-height: 0; padding: 0; border: 0; background: transparent; color: var(--laterale-texte-second); font-size: 11px; line-height: 16px; }
 .prep-panneau { margin-block: var(--espace-bloc); }
-.prep-meta { line-height: 14px; }
-.prep-meta > span { display: block; width: max-content; }
-.prep-meta > span:last-child { position: relative; top: 2px; }
 
 .prep-rangee, .prep-sans-cibles, .prep-autre, .prep-liaisons, .prep-mode-colle { position: relative; }
 .prep-mode-colle { top: 12px !important; }

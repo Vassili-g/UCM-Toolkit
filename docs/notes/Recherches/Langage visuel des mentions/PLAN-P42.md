@@ -55,7 +55,7 @@ Le nom d'une propriété précède une valeur quand cette valeur existe dans deu
 ## Étape 5. Exporter, et un constat de Palettes
 
 - [x] 5.1 Lot 5, mentions de l'Exporter et calques étrangers de Palettes. (bc680e3c) Agent : `implementeur`. Dépend de : 3.1.
-  - Objectif : `packages/plugin-exporter/src/ui/components/CarteComposant.ts` cite variantes et layers par `creerMention`. Palettes ne cite ni variante ni layer de composant, et sa « variante » (Soft, Vivid) n'est pas celle d'un jeu. Seul `constatDesCalquesEtrangers` (`packages/plugin-palettes/src/i18n/fr.ts`) cite des calques ajoutés dans un cadre généré : il les cite par la mention de layer.
+  - Objectif : `packages/plugin-exporter/src/ui/components/citations.ts` (qui a remplacé `CarteComposant.ts`) cite variantes et layers par `creerMention`. Palettes ne cite ni variante ni layer de composant, et sa « variante » (Soft, Vivid) n'est pas celle d'un jeu. Seul `constatDesCalquesEtrangers` (`packages/plugin-palettes/src/i18n/fr.ts`) cite des calques ajoutés dans un cadre généré : il les cite par la mention de layer.
   - Fin : `npm run test:paquet -- exporter`, `npm run test:paquet -- palettes`, `npm run typecheck`.
 
 ## Étape 6. Règle tenue par les tests

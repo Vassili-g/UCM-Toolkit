@@ -14,6 +14,7 @@
  */
 import { creerAlerte } from 'ucm-plugin-socle/src/ui/Alerte';
 import { createButton } from 'ucm-plugin-socle/src/ui/Button';
+import { creerCarteDeConstat } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
 import { creerJauge } from 'ucm-plugin-socle/src/ui/Jauge';
 
 import { champDe, natureDe, type LectureDeComposant } from '../../composant';
@@ -26,10 +27,11 @@ import { carteDesLiaisonsPreparees } from '../corrections/liaisons';
 import type { CarteDeCorrections, ContexteDeCartes } from '../corrections/modele';
 import type { ElementChoisi } from '../etat';
 import { monterAFaire } from '../ignores';
+import { carteDInformation } from '../ignores/carte';
 import { correctionsDuConstat, type LiaisonDuVariantAffiche } from '../ignores/modele';
 import { elementDuConstat, elementsDuPanneau, estUneInformation, sansLesBloquants, type ElementDuPanneau, type IdDElement, type PanneauParElements } from '../panneau/elements';
 import { ligneDInformation } from '../panneau/informations';
-import { creerEnTeteDesBloquants, creerLigneDInformation, creerSection, creerSectionInformations, creerSectionTenue, creerSommaire } from '../panneau/rendu';
+import { creerEnTeteDesBloquants, creerSection, creerSectionInformations, creerSectionTenue, creerSommaire } from '../panneau/rendu';
 import { monterLesQuestions } from '../questions';
 import { TEXTES } from '../textes';
 import { telecharger } from '../telechargement';
@@ -369,9 +371,11 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
         // Le dessin remplace la bande : le clavier reprend là où il était.
         for (const section of Array.from(listeHote.querySelectorAll<HTMLElement>('.section-element'))) if (section.dataset.element === 'informations') section.querySelector<HTMLElement>('.bande-element')?.focus();
       },
-      lignes: () => panneau.informations.map((constat) => creerLigneDInformation(ligneDInformation(constat, contexte), {
-        variants: contexte.variants, selectionnes: selectionnes(), inactif: !analyseApplicable(analyse), selectionner,
-      })),
+      lignes: () => panneau.informations.map((constat) => creerCarteDeConstat(
+        carteDInformation(ligneDInformation(constat, contexte), contexte, { selectionnes: selectionnes(), inactif: !analyseApplicable(analyse) }),
+        { action: () => selectionner(constat.layers) },
+        TEXTES.carteDeConstat,
+      )),
     });
   }
 

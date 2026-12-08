@@ -6,13 +6,12 @@ const AIGNORER = constatsDeQuestions.filter((constat) => constat.type !== 'info'
 const { perime, alertCorrections, CONTAINER } = require('./corrections.cjs');
 
 const tout = { clic: '.puce-element[data-element="tout"]' };
-const premiereCarte = { clic: '.bloc-constat .bloc-bouton' };
 const ignores = (constats) => ({ message: { type: 'ignores', analyse: IDENTITE, constats } });
 const rangement = constatsDeQuestions.find((constat) => constat.id === 'C44:rangement');
 /** Le Bloquant « variable disparue » vise le layer container : sa carte porte un bouton Sélectionner. */
 const analyseAvecLayers = { ...analyseDeQuestions, constats: constatsDeQuestions.map((constat) => (constat.id === 'C41:bordure' ? { ...constat, layers: [CONTAINER] } : constat)) };
 const panneauAvecLayers = [...ouvrirLePanneau.slice(0, 5), { message: analyseAvecLayers }, ...ouvrirLePanneau.slice(6), tout];
-const selectionner = { clic: '.en-tete-bloquants .bouton-selectionner' };
+const selectionner = { clic: '.en-tete-bloquants .carte-constat-actions .btn-secondary' };
 
 const regle = (id, code, faits, ajouter) => ({
   id, code, type: 'corriger', famille: 'regles', variants: [], layers: [], faits,
@@ -34,7 +33,7 @@ const etatsDeRegles = constatsDeRegles.flatMap((constat, rang) => {
       regarder: 'Le constat rejoint les Ignorés et porte Ne plus ignorer.', existe: true, atteinte: ecarter },
     { id: `i-regles-${rang + 1}-rendu`, titre: 'Règles rendues', quand: 'Le designer clique Ne plus ignorer sur la carte de règles ignorée.',
       regarder: 'La correction revient décochée dans Règles ; le constat quitte les Ignorés.', existe: true,
-      atteinte: [...ecarter, { clic: '.muette .btn-texte' }, ignores([])] },
+      atteinte: [...ecarter, { clic: '.carte-constat-muette .btn-texte' }, ignores([])] },
   ];
 });
 
@@ -133,18 +132,13 @@ const ETATS = [
     existe: true, atteinte: [...ouvrirLePanneau, tout],
   },
   {
-    id: 'i-ouvert', titre: 'Un constat à faire ouvert', quand: 'Le designer ouvre la première carte.',
-    regarder: 'La carte déplie son bouton Ignorer ; ouvrir une carte ne change jamais la sélection de Figma.',
-    existe: true, atteinte: [...ouvrirLePanneau, tout, premiereCarte],
-  },
-  {
     id: 'u4-selectionner', titre: 'Un constat qui vise un layer', quand: 'Le Bloquant « variable disparue » vise le layer container ; le panneau montre Tout.',
-    regarder: 'Le chevron reste en haut à droite de la carte, sur la ligne de la sévérité ; sous le texte, une ligne d’actions porte le bouton Sélectionner, avec le signe de la sélection de Figma ; les cartes sans layer n’ont pas cette ligne.',
+    regarder: 'La rangée d’actions, dernière place de la carte, porte le bouton Sélectionner ; les cartes sans layer n’ont pas ce bouton.',
     existe: true, atteinte: panneauAvecLayers,
   },
   {
     id: 'u4-selectionnes', titre: 'Layers sélectionnés', quand: 'Le designer clique Sélectionner ; le plugin sélectionne le layer container dans Figma.',
-    regarder: 'Le bouton dit Sélectionnés et se grise ; la carte reste fermée.',
+    regarder: 'Le bouton dit Sélectionnés et se grise.',
     existe: true, atteinte: [...panneauAvecLayers, selectionner],
   },
   {
@@ -155,12 +149,12 @@ const ETATS = [
   {
     id: 'i-ignore', titre: 'Un constat ignoré', quand: 'Le designer clique Ignorer ; le sandbox rend la liste des constats ignorés.',
     regarder: 'Le constat quitte sa section et rejoint Ignorés, en carte muette ; la puce de son élément compte un point de moins.',
-    existe: true, atteinte: [...ouvrirLePanneau, tout, premiereCarte, { clic: '.constat-actions .btn-texte' }, ignores([ignore.id, rangement.id])],
+    existe: true, atteinte: [...ouvrirLePanneau, tout, { clic: '.carte-constat-actions .btn-texte' }, ignores([ignore.id, rangement.id])],
   },
   {
     id: 'i-rendu', titre: 'Un constat rendu', quand: 'Le designer clique Ne plus ignorer ; le sandbox rend la liste vidée.',
     regarder: 'Le constat revient dans sa section ; la section Ignorés disparaît ; la puce de son élément compte un point de plus.',
-    existe: true, atteinte: [...ouvrirLePanneau, tout, { clic: '.muette .btn-texte' }, ignores([])],
+    existe: true, atteinte: [...ouvrirLePanneau, tout, { clic: '.carte-constat-muette .btn-texte' }, ignores([])],
   },
   {
     id: 'i-tous-ignores', titre: 'Tous les constats ignorés', quand: `Le designer a ignoré les ${AIGNORER} points de la liste ; le sandbox rend la liste des ignorés avec le dernier.`,

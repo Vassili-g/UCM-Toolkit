@@ -154,7 +154,7 @@ test('dans une section : les cartes de corrections, puis les questions, puis ce 
   const banc = monter();
   bande(sectionDe(banc, 'couleurs')).clic();
   const enfants = sectionDe(banc, 'couleurs').children.slice(1).filter((enfant) => !enfant.classes.has('section-actions'));
-  const genre = (enfant: ElementDeTest): string => (enfant.classes.has('question') ? 'question' : enfant.classes.has('bloc-constat') ? 'a-faire' : 'correction');
+  const genre = (enfant: ElementDeTest): string => (enfant.classes.has('question') ? 'question' : enfant.classes.has('bloc-constat') || enfant.classes.has('carte-constat') ? 'a-faire' : 'correction');
   const lecture = enfants.map(genre);
   assert.deepEqual([...new Set(lecture)], ['correction', 'question', 'a-faire']);
   assert.equal(lecture.indexOf('question') > lecture.lastIndexOf('correction'), true);
@@ -208,19 +208,19 @@ test('les Bloquants viennent en tête de « Tout », hors des sections, et la pu
   const banc = monter(jeu);
   const enfants = comme(banc.panneau.liste).children;
   assert.ok(enfants[0].classes.has('en-tete-bloquants'));
-  assert.equal(enfants[0].querySelectorAll('.bloc').length, 1);
-  assert.ok(comme(enfants[0].querySelector('.bloc')).classes.has('ton-bloquant'));
+  assert.equal(enfants[0].querySelectorAll('.carte-constat').length, 1);
+  assert.ok(comme(enfants[0].querySelector('.carte-constat')).classes.has('ton-bloquant'));
   // La section de l'élément ne répète pas la carte Bloquant ; ses points la comptent.
   const tokens = sectionDe(banc, 'tokens');
   assert.equal(nombre(tokens), '4');
-  assert.equal(tokens.querySelectorAll('.bloc').length, 3);
+  assert.equal(tokens.querySelectorAll('.carte-constat').length, 3);
   assert.ok(puceDe(banc, 'tokens').querySelector('.ico.ton-bloquant'));
   assert.equal(puceDe(banc, 'couleurs').querySelector('.ico'), null);
   assert.equal(comme(puceDe(banc, 'tout').querySelector('.nombre')).textContent, '20');
   // La vue d'un élément garde ses Bloquants.
   choisir(banc, 'tokens');
   assert.equal(banc.racine.querySelector('.en-tete-bloquants'), null);
-  assert.equal(banc.racine.querySelectorAll('.bloc.ton-bloquant').length, 1);
+  assert.equal(banc.racine.querySelectorAll('.carte-constat.ton-bloquant').length, 1);
 });
 
 test('sans Bloquant, « Tout » n’a pas d’en-tête', () => {
@@ -384,18 +384,18 @@ test('les constats ignorés se rangent sous « Ignorés », en fin de « Tout »
   const banc = monter(constatsAlert.filter((constat) => constat !== ignore), { tous: constatsAlert, ignores: [ignore.id] });
   const intertitre = banc.racine.querySelectorAll('.intertitre-structure h2');
   assert.deepEqual(textes(intertitre), ['Ignorés']);
-  assert.equal(banc.racine.querySelectorAll('.bloc.muette').length, 1);
+  assert.equal(banc.racine.querySelectorAll('.carte-constat-muette').length, 1);
   choisir(banc, 'couleurs');
-  assert.equal(banc.racine.querySelectorAll('.bloc.muette').length, 0);
+  assert.equal(banc.racine.querySelectorAll('.carte-constat-muette').length, 0);
   choisir(banc, 'tokens');
-  assert.equal(banc.racine.querySelectorAll('.bloc.muette').length, 1);
+  assert.equal(banc.racine.querySelectorAll('.carte-constat-muette').length, 1);
 });
 
 test('le composant sans token est un point de « Tokens du composant », avec sa carte en tête de ce qui reste à faire', () => {
   const banc = monter([], { sansTokens: true });
   assert.deepEqual(puces(banc).map((puce) => [puce.dataset.element, comme(puce.querySelector('.nombre')).textContent]), [['tout', '1'], ['tokens', '1']]);
   const tokens = sectionDe(banc, 'tokens');
-  assert.equal(tokens.querySelectorAll('.bloc-constat').length, 1);
+  assert.equal(tokens.querySelectorAll('.carte-constat').length, 1);
   assert.equal(bande(sectionDe(banc, 'couleurs')).classes.has('tenue'), true);
 });
 
@@ -414,7 +414,7 @@ test('une analyse périmée garde sommaire, sections et cartes sous la note, et 
   const banc = monter(constatsAlert, { perimee: true, cause: 'document' });
   assert.notEqual(banc.racine.querySelector('.sommaire-elements'), null);
   assert.ok(sections(banc).length > 0);
-  assert.ok(banc.racine.querySelectorAll('.bloc-constat').length > 0);
+  assert.ok(banc.racine.querySelectorAll('.carte-constat').length > 0);
   assert.match(banc.racine.textContent, /Les constats datent d’avant le changement\. Cliquez Actualiser pour relire\./);
   banc.actualiser({ lot: { resume: '8 layers liés', ecrites: 8, appliquees: [] } });
   assert.ok(sections(banc).length > 0);
@@ -579,8 +579,8 @@ test('tous les constats ignorés : le panneau dit « Aucun constat visible, N ig
   assert.equal(comme(banc.racine.querySelector('.vide-ignores')).textContent, `Aucun constat visible, ${ignorables.length} ignorés.`);
   assert.doesNotMatch(banc.racine.textContent, /Aucun constat sur/);
   assert.deepEqual(textes(banc.racine.querySelectorAll('.intertitre-structure h2')), ['Ignorés']);
-  assert.equal(banc.racine.querySelectorAll('.bloc.muette').length, ignorables.length);
-  assert.equal(banc.racine.querySelectorAll('.bloc.muette .btn-texte').length >= ignorables.length, true);
+  assert.equal(banc.racine.querySelectorAll('.carte-constat-muette').length, ignorables.length);
+  assert.equal(banc.racine.querySelectorAll('.carte-constat-muette .btn-texte').length >= ignorables.length, true);
   assert.equal(sections(banc).some((section) => bande(section).classes.has('tenue')), false);
   assert.equal(banc.racine.querySelector('.corrections-pied'), null);
 });
@@ -591,7 +591,7 @@ test('ignorer le dernier constat garde la liste des ignorés, au singulier pour 
   assert.equal(banc.racine.querySelector('.vide-ignores'), null);
   banc.actualiser({ constats: [], tous: [dernier], ignores: [dernier.id] });
   assert.equal(comme(banc.racine.querySelector('.vide-ignores')).textContent, 'Aucun constat visible, 1 ignoré.');
-  assert.equal(banc.racine.querySelectorAll('.bloc.muette').length, 1);
+  assert.equal(banc.racine.querySelectorAll('.carte-constat-muette').length, 1);
   assert.doesNotMatch(banc.racine.textContent, /Aucun constat sur/);
   banc.actualiser({ constats: [dernier], ignores: [] });
   assert.equal(banc.racine.querySelector('.vide-ignores'), null);
@@ -662,8 +662,9 @@ const informations = (): Constat[] => [
   { id: 'C49:degrade', code: 'C49', type: 'info', famille: 'contraste', variants: NOM_DES_VARIANTS.slice(0, 2), layers: [LAYER.id], limite: true, faits: { cause: 'degrade', champ: 'fills', usage: 'texte', calque: LAYER.nom } },
   { id: 'C49:borne', code: 'C49', type: 'info', famille: 'contraste', variants: [], layers: [], limite: true, faits: { borne: 5000, combinaisonsMesurees: 5000, combinaisonsNonMesurees: 12 } },
 ];
-const sectionDesInformations = (banc: Banc): ElementDeTest => comme(banc.racine.querySelector('.section-informations'));
-const lignes = (banc: Banc): ElementDeTest[] => sectionDesInformations(banc).querySelectorAll('.info-ligne');
+const sectionDesInformationsOuNull = (banc: Banc): ElementDeTest | null => banc.racine.querySelectorAll('.section-element').find((section) => section.dataset.element === 'informations') ?? null;
+const sectionDesInformations = (banc: Banc): ElementDeTest => comme(sectionDesInformationsOuNull(banc));
+const lignes = (banc: Banc): ElementDeTest[] => sectionDesInformations(banc).querySelectorAll('.carte-constat');
 
 test('la section Informations vient en dernier, repliée, avec son nombre et un signe gris', () => {
   const banc = monter([...constatsAlert, ...informations()]);
@@ -688,26 +689,27 @@ test('une information ne compte ni dans « Tout », ni dans le sommaire, ni dans
   assert.match(comme(banc.racine.querySelector('.arch-resume-titre')).textContent, /19 points/);
   bande(sectionDesInformations(banc)).clic();
   assert.equal(banc.racine.querySelectorAll('.bloc.ton-info').length, 0);
-  assert.equal(banc.racine.querySelectorAll('.bloc.muette').length, 0);
+  assert.equal(banc.racine.querySelectorAll('.carte-constat-muette').length, 0);
 });
 
-test('ouverte, la section montre une ligne par information : phrase, lieu, sans liseré ni mot de sévérité ni chevron', () => {
+test('ouverte, la section montre une carte par information : tête Information, phrase, ligne Où, sans geste ni chevron', () => {
   const banc = monter([...constatsAlert, ...informations()]);
   bande(sectionDesInformations(banc)).clic();
   assert.equal(bande(sectionDesInformations(banc)).getAttribute('aria-expanded'), 'true');
   const toutes = lignes(banc);
   assert.equal(toutes.length, 3);
-  assert.match(toutes[0].textContent, /^Alertinfostandard est désactivée\. Le contraste et la taille de leur cible ne sont pas contrôlés\./);
-  assert.match(toutes[1].textContent, new RegExp(`^Contraste non mesuré : le fill du layer ${LAYER.nom} est un dégradé\.`));
-  assert.match(toutes[2].textContent, /^12 paires de couleurs non mesurées sur 5012\.$/);
-  assert.ok(toutes[0].querySelector('.info-lieu'));
-  assert.equal(toutes[2].querySelector('.info-lieu'), null);
-  for (const ligne of toutes) {
-    assert.equal(ligne.classes.has('bloc'), false);
-    assert.equal(ligne.querySelector('.ico'), null);
-    // Le chevron d'une mention à plusieurs variantes déplie sa liste : la ligne elle-même n'en porte aucun.
-    assert.equal(ligne.querySelectorAll('.chevron-svg').length, ligne.querySelectorAll('.mention .chevron-svg').length);
-    assert.equal(ligne.querySelector('.bloc-replier'), null);
+  const phrase = (carte: ElementDeTest): string => comme(carte.querySelector('.carte-constat-phrase')).textContent;
+  assert.match(phrase(toutes[0]), /^Alertinfostandard est désactivée\. Le contraste et la taille de leur cible ne sont pas contrôlés\./);
+  assert.match(phrase(toutes[1]), new RegExp(`^Contraste non mesuré : le fill du layer ${LAYER.nom} est un dégradé\.`));
+  assert.match(phrase(toutes[2]), /^12 paires de couleurs non mesurées sur 5012\.$/);
+  assert.ok(toutes[1].querySelector('.carte-constat-ou'));
+  assert.equal(toutes[2].querySelector('.carte-constat-ou'), null);
+  for (const carte of toutes) {
+    assert.ok(carte.classes.has('ton-info'));
+    assert.equal(comme(carte.querySelector('.carte-constat-tete .gravite')).textContent.trim(), 'Information');
+    assert.equal(carte.querySelector('.carte-constat-geste'), null, 'une information n’a pas de geste');
+    assert.equal(carte.querySelector('.bloc-replier'), null);
+    assert.equal(carte.querySelectorAll('.chevron-svg').length, carte.querySelectorAll('.mention .chevron-svg').length + carte.querySelectorAll('.carte-constat-chevron').length);
   }
 });
 
@@ -715,14 +717,14 @@ test('Sélectionner n’existe que sur une information qui vise des layers, et s
   const banc = monter([...constatsAlert, ...informations()]);
   bande(sectionDesInformations(banc)).clic();
   const [exclus, degrade, borne] = lignes(banc);
-  assert.equal(exclus.querySelector('.bouton-selectionner'), null);
-  assert.equal(borne.querySelector('.bouton-selectionner'), null);
-  const bouton = comme(degrade.querySelector('.bouton-selectionner'));
+  assert.equal(exclus.querySelector('.carte-constat-actions'), null);
+  assert.equal(borne.querySelector('.carte-constat-actions'), null);
+  const bouton = comme(degrade.querySelector('.carte-constat-actions button'));
   assert.equal(bouton.textContent.trim(), 'Sélectionner');
   bouton.clic();
   assert.deepEqual(banc.envois.selections, [[LAYER.id]]);
   // Les layers sont sélectionnés par le plugin : le bouton le dit, et la section reste ouverte.
-  const apres = comme(lignes(banc)[1].querySelector('.bouton-selectionner'));
+  const apres = comme(lignes(banc)[1].querySelector('.carte-constat-actions button'));
   assert.equal(apres.textContent.trim(), 'Sélectionnés');
   assert.equal(apres.disabled, true);
   assert.equal(bande(sectionDesInformations(banc)).getAttribute('aria-expanded'), 'true');
@@ -739,10 +741,10 @@ test('la section Informations reste ouverte à une nouvelle analyse du même suj
 
 test('sans information, la section n’existe pas ; une puce d’élément ne la montre pas', () => {
   const banc = monter();
-  assert.equal(banc.racine.querySelector('.section-informations'), null);
+  assert.equal(sectionDesInformationsOuNull(banc), null);
   const avec = monter([...constatsAlert, ...informations()]);
   choisir(avec, 'tailles');
-  assert.equal(avec.racine.querySelector('.section-informations'), null);
+  assert.equal(sectionDesInformationsOuNull(avec), null);
 });
 
 test('des informations seules : tous les éléments sont tenus, la section Informations suit, le sommaire est vide', () => {
@@ -756,7 +758,7 @@ test('un constat info déjà ignoré n’apparaît pas sous « Ignorés »', () 
   const infos = informations();
   const banc = monter(constatsAlert, { tous: [...constatsAlert, ...infos], ignores: [infos[0].id] });
   assert.equal(banc.racine.querySelectorAll('.intertitre-structure').length, 0);
-  assert.equal(banc.racine.querySelector('.section-informations'), null);
+  assert.equal(sectionDesInformationsOuNull(banc), null);
 });
 
 const casesDe = (racine: ElementDeTest): ElementDeTest[] => racine.querySelectorAll('input.case');

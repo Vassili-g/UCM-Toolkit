@@ -1,8 +1,11 @@
 /**
  * Les morceaux d'une phrase de la carte de constat (`Morceau` du kit) : du texte, un objet cité par `creerMention`, un mot en gras.
- * Les mots viennent des données de la carte ; ce fichier n'écrit aucun libellé.
+ * Une emphase qui porte une barre oblique est un chemin de token ou de variable que la phrase cite : elle se pose comme un chemin
+ * (`creerCheminEnPhrase`), jusqu'à ce que les phrases citent ces objets par leur mention. Les mots viennent des données de la carte ;
+ * ce fichier n'écrit aucun libellé.
  */
 import type { Mention, Morceau } from '@ucm-kit/core/referentiel';
+import { creerCheminEnPhrase } from './Chemin';
 import { creerMention } from './Mention';
 
 /**
@@ -17,6 +20,7 @@ export function sansListe(mention: Mention): Mention {
 export function rendreLesMorceaux(morceaux: readonly Morceau[]): Node[] {
   return morceaux.map((morceau): Node => {
     if ('mention' in morceau) return creerMention(sansListe(morceau.mention));
+    if ('emphase' in morceau && morceau.emphase.includes('/')) return creerCheminEnPhrase(morceau.emphase);
     if ('emphase' in morceau) {
       const gras = document.createElement('b');
       gras.textContent = morceau.emphase;

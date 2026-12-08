@@ -17,6 +17,7 @@ import { carteDeQuestion } from '../src/ui/questions/modele';
 import { cartesDeCorrections } from '../src/ui/corrections/modele';
 import { monterAFaire, type GestesDIgnorer } from '../src/ui/structure/aFaire';
 import { GROUPES, lireLInformationDuTheme, lireLesConstats, type ConstatAFaire, type Noms } from '../src/ui/structure/lecture';
+import { statutDe } from './outils/statutDeCarte';
 
 const SANS_NOMS: Noms = { nom: () => null, cle: () => null };
 const gestes: GestesDIgnorer = { ignorerPourLaPalette() {}, ignorerDansLeFichier() {}, nePlusIgnorerLeConstat() {}, nePlusIgnorerLeRole() {} };
@@ -186,7 +187,7 @@ test('E5.1 : la carte d’une question et celle d’une correction disent aussi 
 test('E5.3 : un layer dont le nom annonce un rôle dit pourquoi le token ne convient pas', () => {
   const carte = carteDAFaire(duComposant('C17', { token: 'Button/colors/default/background', role: 'background', attendu: 'divider', champ: 'fills' }, { layers: ['l2'] }), contexte);
   assert.equal(carte.phrase, 'Le layer Divider porte le nom d’un divider.');
-  assert.equal(carte.statut, 'Renommez le layer dans Figma s’il n’est pas un divider');
+  assert.equal(statutDe(carte), 'Renommez le layer dans Figma s’il n’est pas un divider');
   const autre = carteDAFaire(duComposant('C17', { token: 'Button/colors/default/divider', role: 'divider', attendu: 'background', champ: 'fills' }), contexte);
   assert.doesNotMatch(autre.phrase, /porte le nom/, 'un layer qui n’annonce aucun rôle garde la phrase des rôles');
 });
@@ -194,7 +195,7 @@ test('E5.3 : un layer dont le nom annonce un rôle dit pourquoi le token ne conv
 test('E5.4 : deux layers du même nom sous un parent : Architect ne sait pas lequel lier', () => {
   const carte = carteDAFaire(duComposant('C24', { modele: 'Size=Medium', calque: 'label', champ: 'fills', homonymes: 2, parent: 'Content' }, { question: { id: 'q', candidats: [] } }), contexte);
   assert.equal(carte.phrase, 'Deux layers s’appellent label sous Content. Architect ne sait pas lequel lier.');
-  assert.equal(carte.statut, 'Renommez l’un des deux dans Figma');
+  assert.equal(statutDe(carte), 'Renommez l’un des deux dans Figma');
   const sansParent = carteDAFaire(duComposant('C24', { modele: 'Size=Medium', calque: 'label', champ: 'fills', homonymes: 2 }, { question: { id: 'q', candidats: [] } }), contexte);
   assert.equal(sansParent.phrase, 'Deux layers s’appellent label. Architect ne sait pas lequel lier.');
 });
@@ -215,16 +216,16 @@ test('E5.7 : la carte d’une liaison à plusieurs segments faux dit que la corr
 test('E6.3 : un token de taille qui change selon le mode dit ses deux valeurs', () => {
   const carte = carteDAFaire(duComposant('C63', { genre: 'taille-selon-le-mode', variable: 'button/sizes/sm/height', cle: 'k', modeClair: 'Light', valeurClair: 32, modeSombre: 'Dark', valeurSombre: 36 }, { famille: 'tailles' }), contexte);
   assert.equal(carte.phrase, '`sizes/sm/height` vaut 32 px en Light et 36 px en Dark.');
-  assert.equal(carte.statut, 'Donnez-lui la même valeur dans les deux modes, dans la fenêtre Variables');
+  assert.equal(statutDe(carte), 'Donnez-lui la même valeur dans les deux modes, dans la fenêtre Variables');
 });
 
 test('E7.3 : deux axes de style et un style qui utilise les couleurs d’un autre dossier', () => {
   const axes = carteDAFaire(duComposant('C63', { genre: 'deux-axes-de-style', jeu: 'Button', axes: 'Variant, Style' }, { famille: 'variants', variants: [], layers: [] }), contexte);
   assert.equal(axes.phrase, 'Les axes Variant et Style décrivent tous deux le style.');
-  assert.equal(axes.statut, 'Gardez un seul axe de style dans les propriétés du composant');
+  assert.equal(statutDe(axes), 'Gardez un seul axe de style dans les propriétés du composant');
   const dossier = carteDAFaire(duComposant('C63', { genre: 'style-et-dossier', variable: 'button/colors/subtle/background', style: 'subtle', dossier: 'solid', attendu: 'surface' }), contexte);
   assert.equal(dossier.phrase, 'Le style subtle utilise les couleurs de solid.');
-  assert.equal(dossier.statut, 'Liez-le aux couleurs de surface');
+  assert.equal(statutDe(dossier), 'Liez-le aux couleurs de surface');
 });
 
 test('E7.4 : la valeur d’un variant écrite autrement dit son écriture dans UCM', () => {

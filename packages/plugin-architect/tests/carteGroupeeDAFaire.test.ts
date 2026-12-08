@@ -16,6 +16,7 @@ poserLeDom();
 import { monterLePanneau, type PanneauDesConstats } from '../src/ui/analyse';
 import type { AnalyseRecue } from '../src/ui/composant/analyse';
 import { carteDAFaire, cartesDAFaire, regrouperLesConstats, type ContexteDAFaire } from '../src/ui/ignores/modele';
+import { statutDe } from './outils/statutDeCarte';
 
 const { alertCorrections } = require('../galerie/etats/corrections.cjs') as { alertCorrections: { sujet: { nom: string; variants: Array<{ id: string; nom: string }> } } };
 
@@ -58,13 +59,13 @@ test('la carte d’un groupe compte les variants et ne nomme aucun token quand i
   assert.match(textesDuLieu(carte.lieu), /2 variantes/);
   assert.doesNotMatch(carte.phrase, /Color\/\d/);
   assert.match(carte.phrase, /fill/);
-  assert.equal(carte.statut, 'Créez le token background, puis liez-le');
+  assert.equal(statutDe(carte), 'Créez le token background, puis liez-le');
 });
 
 test('un groupe dont tous les constats ont le même token garde la phrase d’un seul constat', () => {
   const memeToken = constatDIcone('arrow-left-long', V2, 1);
   const [carte] = cartesDAFaire([gauche1, memeToken], contexte);
-  assert.equal(carte.phrase, 'Le fill est lié à `Color/1/foreground`, un token foreground. Un fill de ce layer attend un token background.');
+  assert.equal(carte.phrase, 'Le fill est lié à un token foreground. Un fill de ce layer attend un token background.');
   assert.match(textesDuLieu(carte.lieu), /2 variantes/);
 });
 
@@ -102,9 +103,9 @@ test('le lieu d’une surcharge donne le chemin du calque, sous la forme de cha�
 });
 
 test('les phrases de liaison disent fill et stroke', () => {
-  assert.equal(carteDAFaire(gauche1, contexte).phrase, 'Le fill est lié à `Color/1/foreground`, un token foreground. Un fill de ce layer attend un token background.');
+  assert.equal(carteDAFaire(gauche1, contexte).phrase, 'Le fill est lié à un token foreground. Un fill de ce layer attend un token background.');
   const contour = constatDIcone('arrow-left-long', V2, 2, { champ: 'strokes', attendu: 'border' });
-  assert.equal(carteDAFaire(contour, contexte).phrase, 'Le stroke est lié à `Color/2/foreground`, un token foreground. Un stroke de ce layer attend un token border.');
+  assert.equal(carteDAFaire(contour, contexte).phrase, 'Le stroke est lié à un token foreground. Un stroke de ce layer attend un token border.');
   const sansToken: Constat = { id: 'C25:x', code: 'C25', type: 'corriger', famille: 'liaisons', variants: [V1.id], layers: ['sizeWrapper'], faits: { champ: 'fills', calque: 'container' } };
   assert.equal(carteDAFaire(sansToken, contexte).phrase, 'Le fill du layer container n’est lié à aucun token.');
 });
@@ -135,29 +136,27 @@ function monter(constats: readonly Constat[], ignoresRendus: readonly Constat[] 
   return { racine: comme(panneau.element), selections, ignores, nePlusIgnores };
 }
 
-const cartes = (banc: Banc): ElementDeTest[] => banc.racine.querySelectorAll('.bloc-constat').filter((carte) => !carte.classes.has('muette'));
+const cartes = (banc: Banc): ElementDeTest[] => banc.racine.querySelectorAll('.carte-constat').filter((carte) => !carte.classes.has('carte-constat-muette'));
 
 test('le panneau montre une carte par icône, et Sélectionner envoie les calques peints, jamais le layer de l’instance', () => {
   const banc = monter([gauche1, droite1, gauche2]);
   assert.equal(cartes(banc).length, 2);
-  comme(cartes(banc)[0].querySelector('.bouton-selectionner')).clic();
+  comme(cartes(banc)[0].querySelector('.carte-constat-actions button')).clic();
   assert.deepEqual(banc.selections, [['Iarrow-left-long;3:429;1829:9613']]);
-  comme(cartes(banc)[1].querySelector('.bouton-selectionner')).clic();
+  comme(cartes(banc)[1].querySelector('.carte-constat-actions button')).clic();
   assert.deepEqual(banc.selections[1], ['Iarrow-right-long;3:429;1829:9613']);
   assert.ok(banc.selections.every((layers) => !layers.includes('sizeWrapper')));
 });
 
 test('Ignorer d’une carte de groupe ignore tous ses constats ; la carte d’un seul constat n’en ignore qu’un', () => {
   const banc = monter([gauche1, droite1, gauche2]);
-  const ouvrir = (rang: number): ElementDeTest => comme(cartes(banc)[rang].querySelector('.bloc-bouton'));
-  ouvrir(0).clic();
-  comme(cartes(banc)[0].querySelector('.constat-actions .btn-texte')).clic();
+  comme(cartes(banc)[0].querySelector('.carte-constat-actions .btn-texte')).clic();
   assert.deepEqual(banc.ignores.map(({ id }) => id), [gauche1.id, gauche2.id]);
 });
 
 test('une carte de groupe ignorée se rend d’un clic : Ne plus ignorer rend tous les constats du groupe', () => {
   const banc = monter([droite1], [gauche1, gauche2]);
-  const muettes = banc.racine.querySelectorAll('.muette');
+  const muettes = banc.racine.querySelectorAll('.carte-constat-muette');
   assert.equal(muettes.length, 1);
   comme(muettes[0].querySelector('.btn-texte')).clic();
   assert.deepEqual(banc.nePlusIgnores.map(({ id }) => id), [gauche1.id, gauche2.id]);
@@ -173,7 +172,7 @@ test('quatre C32 nom-illisible de taille donnent une carte qui nomme les quatre 
   assert.equal(cartes32.length, 1);
   assert.deepEqual(cartes32[0].groupe.map(({ id }) => id), taillesIllisibles.map(({ id }) => id));
   assert.equal(cartes32[0].phrase, 'Le plugin ne lit pas le nom des tokens `Size/xx`, `Size/yy`, `Size/zz` et `Size/ww`.');
-  assert.equal(cartes32[0].statut, 'Renommez-les selon l’une de ces formes : `Jauge/Size/sm`, `Jauge/Size/radius` ou `Jauge/Size/Large/radius`');
+  assert.equal(statutDe(cartes32[0]), 'Renommez-les selon l’une de ces formes : `Jauge/Size/sm`, `Jauge/Size/radius` ou `Jauge/Size/Large/radius`');
 });
 
 test('un C32 de couleur forme sa propre carte, et un autre motif aussi', () => {
@@ -195,8 +194,7 @@ test('avec un token ignoré, la carte nomme les trois autres', () => {
 test('Ignorer sur la carte regroupée enregistre quatre identifiants individuels', () => {
   const banc = monter(taillesIllisibles);
   assert.equal(cartes(banc).length, 1);
-  comme(cartes(banc)[0].querySelector('.bloc-bouton')).clic();
-  comme(cartes(banc)[0].querySelector('.constat-actions .btn-texte')).clic();
+  comme(cartes(banc)[0].querySelector('.carte-constat-actions .btn-texte')).clic();
   assert.deepEqual(banc.ignores.map(({ id }) => id), taillesIllisibles.map(({ id }) => id));
 });
 
@@ -251,7 +249,6 @@ test('Ignorer sur une carte C80 groupée enregistre chaque identifiant du groupe
   const constats = VARIANTS.flatMap((variant) => COINS.map((champ) => c80(variant, champ, variant.nom)));
   const banc = monter(constats);
   assert.equal(cartes(banc).length, 1);
-  comme(cartes(banc)[0].querySelector('.bloc-bouton')).clic();
-  comme(cartes(banc)[0].querySelector('.constat-actions .btn-texte')).clic();
+  comme(cartes(banc)[0].querySelector('.carte-constat-actions .btn-texte')).clic();
   assert.deepEqual(banc.ignores.map(({ id }) => id), constats.map(({ id }) => id));
 });

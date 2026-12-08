@@ -11,6 +11,7 @@ import { catalogueDeFigma } from '../src/sandbox/analyse';
 import type { Contexte } from '../src/sandbox/contexte';
 import { carteDAFaire, estAFaire } from '../src/ui/ignores/modele';
 import { collectionFigma, portDeTest, variableFigma } from './figmaDeTest';
+import { statutDe } from './outils/statutDeCarte';
 
 const dimensions = { x: 0, y: 0, largeur: 20, hauteur: 20 };
 const lie = { champ: 'fills', indice: 0, porteur: 'racine', variable: { id: 'v-bouton', cle: 'v-bouton', nom: 'alert/color/info/background', collection: 'cc', distante: true } };
@@ -85,7 +86,7 @@ test('une collection components inaccessible : C29 sans question ni correction, 
   assert.equal(constat.faits.recherche, 'incomplete');
   const carte = carteDAFaire(constat, { composant: 'Alert', variants: [], layers: new Map([['racine', 'racine']]) });
   assert.equal(carte.phrase, 'Le padding left du layer racine vaut 8 px, sans variable. Les tokens du composant n’ont pas pu être lus.');
-  assert.equal(carte.statut, 'Vérifiez la library de tokens dans la Configuration');
+  assert.equal(statutDe(carte), 'Vérifiez la library de tokens dans la Configuration');
 });
 
 test('un token du composant que l’import refuse : recherche incomplète', async () => {
@@ -98,5 +99,5 @@ test('un token du composant que l’import refuse : recherche incomplète', asyn
 test('une recherche complète sans candidat reste une question sans candidat, dans À faire dans Figma', () => {
   const sans: Constat = { id: 'C29:x', code: 'C29', type: 'corriger', famille: 'tailles', variants: [], layers: [], faits: { champ: 'paddingLeft', valeur: 8 }, question: { id: 'q', candidats: [] } };
   assert.equal(estAFaire(sans), true);
-  assert.equal(carteDAFaire(sans, { composant: 'Alert', variants: [], layers: new Map() }).statut, 'Créez un token du composant qui vaut cette valeur, puis liez-le');
+  assert.equal(statutDe(carteDAFaire(sans, { composant: 'Alert', variants: [], layers: new Map() })), 'Créez un token du composant qui vaut cette valeur, puis liez-le');
 });

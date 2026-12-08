@@ -59,8 +59,6 @@ test('la galerie des cartes montre A1 à A18, les têtes, les états et les épr
   assert.equal(new Set(toutes.map((c) => c.carte.id)).size, toutes.length, 'un identifiant par carte');
   for (const { id, carte } of toutes) {
     assert.deepEqual(erreursDeCarte(carte), [], id);
-    // A2 cite deux fois `pastille/color/info/background` : deux variantes sont liées à ce même token, et la maquette v2 montre une ligne par variante.
-    const attendus = id === 'A2' ? ['pastille/color/info/background'] : [];
-    assert.deepEqual(objetsRepetes(carte).map((mention) => mention.segments.map((segment) => segment.texte).join(' ')), attendus, `${id} : un objet paraît une fois par carte`);
+    assert.deepEqual(objetsRepetes(carte).map((mention) => mention.segments.map((segment) => segment.texte).join(' ')), [], `${id} : un objet paraît une fois par carte`);
   }
 });

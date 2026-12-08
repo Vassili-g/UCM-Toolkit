@@ -1,6 +1,6 @@
 /**
  * Les pièces du panneau des constats du mode Composant : le sommaire, la section, la section tenue, l'en-tête des Bloquants et la
- * section Informations. La puce, le groupe de puces et la bande viennent du socle (`Bande.ts`).
+ * section Informations. Les cartes elles-mêmes viennent du socle (`creerCarteDeConstat`), par `../ignores/carte.ts`. La puce, le groupe de puces et la bande viennent du socle (`Bande.ts`).
  * Le modèle (`elements.ts`) dit quoi montrer ; ce module en pose le DOM, et ne garde aucun état.
  *
  * Le chevron d'une bande suit la règle du socle : à droite replié, vers le bas ouvert, sous `aria-expanded`.
@@ -9,13 +9,9 @@ import { creerIcone, libelleDuType } from 'ucm-plugin-socle/src/ui/Alerte';
 import { creerBande, creerBandeTenue, creerGroupeDePuces, creerPuce } from 'ucm-plugin-socle/src/ui/Bande';
 import { creerSigne, type TailleDeSigne } from 'ucm-plugin-socle/src/ui/Signe';
 
-import type { VariantDuJeu } from '../composant/variants';
 import type { ElementChoisi } from '../etat';
-import { poserLeLieuEnrichi, poserLeTexteEnrichi } from '../ignores/texte';
-import { creerBoutonSelectionner, creerLigneDActions } from '../structure/carte';
 import { TEXTES } from '../textes';
 import { SIGNE_DE_L_ELEMENT, type ElementDuPanneau, type IdDElement } from './elements';
-import type { LigneDInformation } from './informations';
 
 const T = TEXTES.elementsDuPanneau;
 
@@ -94,39 +90,6 @@ export function creerEnTeteDesBloquants(cartes: readonly HTMLElement[]): HTMLEle
   return enTete;
 }
 
-export interface OptionsDeLaLigneDInformation {
-  /** Les variants du jeu, pour les puces de la ligne de lieu. */
-  readonly variants: readonly VariantDuJeu[];
-  /** Les layers que le plugin a sélectionnés depuis le dernier changement de sélection de Figma. */
-  readonly selectionnes: readonly string[];
-  readonly inactif: boolean;
-  readonly selectionner: (layers: readonly string[]) => void;
-}
-
-/** Une ligne d'information : la phrase, la ligne de lieu à droite, Sélectionner dessous quand elle vise des layers. Ni liseré, ni sévérité, ni chevron. */
-export function creerLigneDInformation({ constat, phrase, morceaux, composant, lieu }: LigneDInformation, { variants, selectionnes, inactif, selectionner }: OptionsDeLaLigneDInformation): HTMLElement {
-  const ligne = document.createElement('div');
-  ligne.className = 'info-ligne';
-  const texte = document.createElement('span');
-  texte.className = 'info-texte';
-  const listes: HTMLElement[] = [];
-  poserLeTexteEnrichi(texte, morceaux ?? phrase, { composant, variants, listes });
-  ligne.append(texte);
-  if (lieu.length > 0) {
-    const endroit = document.createElement('span');
-    endroit.className = 'info-lieu';
-    poserLeLieuEnrichi(endroit, lieu, variants, listes);
-    ligne.append(endroit);
-  }
-  ligne.append(...listes);
-  const actions = creerLigneDActions([creerBoutonSelectionner({ layers: constat.layers, selectionnes, phrase: phrase.replace(/`/g, ''), inactif, selectionner })]);
-  if (actions) {
-    actions.classList.add('info-actions');
-    ligne.append(actions);
-  }
-  return ligne;
-}
-
 export interface OptionsDeLaSectionInformations {
   readonly ouverte: boolean;
   readonly basculer: (ouverte: boolean) => void;
@@ -141,7 +104,7 @@ export interface OptionsDeLaSectionInformations {
  */
 export function creerSectionInformations({ ouverte, basculer, lignes, nombre }: OptionsDeLaSectionInformations): HTMLElement {
   const section = document.createElement('div');
-  section.className = 'section-element section-informations';
+  section.className = 'section-element';
   section.dataset.element = 'informations';
   const bande = creerBande({ signe: creerSigne('information', { taille: 24 }), libelle: TEXTES.informationsDuPanneau.titre, nombre, ouverte }, basculer);
   section.append(bande);

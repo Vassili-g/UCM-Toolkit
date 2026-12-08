@@ -148,7 +148,7 @@ function seriesF8D1(cas: CasDeChaine[]): void {
         j.verifier(c.ecran.cartesAFaire().length >= 1, 'l’écran dessine une carte À faire', 'aucune carte À faire', 'non-affiche');
         j.verifier(dessin.phrase.trim() !== '' && !PHRASE_DE_REPLI.test(dessin.phrase), 'la carte a une phrase lisible', `phrase « ${dessin.phrase} »`, 'illisible');
         j.verifier(dessin.lieu.length > 0, 'la carte a un lieu', 'lieu vide', 'illisible');
-        j.verifier(dessin.statut !== null && dessin.statut.trim() !== '', 'la carte a un statut', 'statut vide', 'illisible');
+        j.verifier((dessin.geste?.length ?? 0) > 0 || (dessin.consequence?.length ?? 0) > 0, 'la carte a un geste ou une conséquence', 'geste et conséquence vides', 'illisible');
         for (const nom of noms) j.verifier(compacter(dessin.phrase).includes(compacter(nom)), `la phrase nomme « ${nom} »`, `phrase « ${dessin.phrase} »`, 'illisible');
       }
     }), rattachement ? { rattachement } : {});

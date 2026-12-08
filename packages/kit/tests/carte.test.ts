@@ -20,6 +20,8 @@ import {
   type JeuDeMention,
   type Mention,
   type Morceau,
+  mentionDUneVariante,
+  mentionDesVariants,
 } from '../src/referentiel/index.js';
 
 const mots = (texte: string): Morceau => morceauTexte(texte);
@@ -219,6 +221,46 @@ test('objetsRepetes rend chaque objet répété une fois, même cité trois fois
   assert.deepEqual(textesDe(objetsRepetes(enRampe)), ['ambre']);
 });
 
+test('un encart de valeurs peut citer le même token sur deux lignes d’une colonne : chaque ligne est une variante', () => {
+  const token = mentionDeToken('pastille/color/info/background');
+  const carte: CarteDeConstat = {
+    id: 'A2',
+    tete: { gravite: 'corriger' },
+    ou: [mentionDeCollection('Components')],
+    encart: {
+      forme: 'valeurs', titreAvant: 'Lié aujourd’hui', titreApres: 'À créer',
+      lignes: [
+        { id: 'success', avant: [morceauMention(token)], apres: [morceauMention(mentionDeToken('pastille/color/success/background'))] },
+        { id: 'warning', avant: [morceauMention(token)], apres: [morceauMention(mentionDeToken('pastille/color/warning/background'))] },
+      ],
+    },
+  };
+  assert.deepEqual(objetsRepetes(carte), []);
+});
+
+test('un token de l’encart de valeurs cité aussi dans le quoi reste une répétition entre places', () => {
+  const token = mentionDeToken('pastille/color/info/background');
+  const carte: CarteDeConstat = {
+    id: 'entre-places',
+    tete: { gravite: 'corriger' },
+    ou: [mentionDeCollection('Components')],
+    quoi: [morceauMention(token)],
+    encart: { forme: 'valeurs', titreAvant: 'Avant', titreApres: 'Après', lignes: [{ id: 'a', avant: [morceauMention(token)], apres: [mots('x')] }] },
+  };
+  assert.deepEqual(textesDe(objetsRepetes(carte)), ['pastille/color/info/background']);
+});
+
+test('un token répété entre la colonne avant et la colonne après d’une même ligne reste une répétition', () => {
+  const token = mentionDeToken('pastille/color/info/background');
+  const carte: CarteDeConstat = {
+    id: 'entre-colonnes',
+    tete: { gravite: 'corriger' },
+    ou: [mentionDeCollection('Components')],
+    encart: { forme: 'valeurs', titreAvant: 'Avant', titreApres: 'Après', lignes: [{ id: 'a', avant: [morceauMention(token)], apres: [morceauMention(token)] }] },
+  };
+  assert.deepEqual(textesDe(objetsRepetes(carte)), ['pastille/color/info/background']);
+});
+
 test('deux objets de même texte mais de sortes différentes ne sont pas une répétition', () => {
   const carte: CarteDeConstat = {
     id: 'sortes',
@@ -369,4 +411,15 @@ test('erreursDeCarte refuse deux actions principales, un identifiant en double, 
     erreursDeCarte({ ...base, encart: { forme: 'valeurs', titreAvant: 'A', titreApres: 'B', lignes: [{ id: 'a', avant: [], apres: [] }, { id: 'a', avant: [], apres: [] }] } }),
     ['encart valeurs : l’identifiant « a » est employé deux fois'],
   );
+});
+
+// B1 de P43 : une variante écrite sans valeur (`Severity=`) n'a pas de segment vide.
+
+test('une variante nommée sans valeur ne donne pas de mention : le texte reste tel que Figma l’écrit', () => {
+  const variants = [{ id: 'a', nom: 'Severity=info' }, { id: 'b', nom: 'Severity=' }];
+  assert.equal(mentionDUneVariante('Pastille', variants, 'Severity='), null);
+  assert.equal(mentionDesVariants('Pastille', variants, ['Severity=']), null);
+  const toutes = mentionDesVariants('Pastille', variants, []);
+  assert.ok(toutes !== null);
+  for (const segment of toutes.segments) assert.notEqual(segment.texte.trim(), '', 'aucun segment vide');
 });

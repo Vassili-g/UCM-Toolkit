@@ -124,12 +124,12 @@ test('Ignorer écarte la question dans le fichier : elle rejoint les Ignorés, e
   assert.deepEqual(banc.demandes, [{ portee: 'constat', constats: [liaison.id] }]);
   banc.recevoir({ type: 'ignores', analyse: identite, constats: [liaison.id] });
   assert.equal(cartesDeQuestions(banc.racine).length, 1);
-  assert.equal(banc.racine.querySelectorAll('.muette').length, 1);
+  assert.equal(banc.racine.querySelectorAll('.carte-constat-muette').length, 1);
   bouton(banc.racine, 'Ne plus ignorer').clic();
   assert.deepEqual(banc.demandes.at(-1), { portee: 'retablir', constats: [liaison.id] });
   banc.recevoir({ type: 'ignores', analyse: identite, constats: [] });
   assert.equal(cartesDeQuestions(banc.racine).length, 2);
-  assert.equal(banc.racine.querySelector('.muette'), null);
+  assert.equal(banc.racine.querySelector('.carte-constat-muette'), null);
 });
 
 test('« Ne plus proposer » retire la proposition sans retirer le constat', () => {
@@ -138,7 +138,7 @@ test('« Ne plus proposer » retire la proposition sans retirer le constat', () 
   assert.deepEqual(banc.demandes, [{ portee: 'proposition', constats: [liaison.id] }]);
   banc.recevoir({ type: 'ignores', analyse: identite, constats: [], propositions: [liaison.id] });
   assert.equal(cartesDeQuestions(banc.racine).length, 1);
-  assert.equal(banc.racine.querySelector('.muette'), null);
+  assert.equal(banc.racine.querySelector('.carte-constat-muette'), null);
   const reste = banc.etat.analyse.constats.find(({ id }) => id === liaison.id);
   assert.ok(reste, 'le constat reste dans l’analyse');
   assert.equal(reste.question, undefined);
@@ -147,7 +147,7 @@ test('« Ne plus proposer » retire la proposition sans retirer le constat', () 
 test('un constat ignoré qui porte une question garde le titre de sa question dans les Ignorés', () => {
   const banc = monterLePanneauDeQuestions([nom]);
   banc.recevoir({ type: 'ignores', analyse: identite, constats: [nom.id] });
-  const texte = comme(banc.racine.querySelector('.muette')).textContent;
+  const texte = comme(banc.racine.querySelector('.carte-constat-muette')).textContent;
   assert.ok(texte.includes('Renommer Outlined en outline'), texte);
   assert.ok(!texte.includes('Constat C12'), texte);
 });

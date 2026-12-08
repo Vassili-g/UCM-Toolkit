@@ -441,7 +441,7 @@ function casDeLAffichage(n: number): CasDeChaine {
       verifier(v, informations.length > 0, { propriete: 'P14', sorte: 'non-affiche', detail: 'le composite n\'a aucun constat info' });
       const bande = ecran.racine.querySelectorAll('.bande-element').find((candidate) => candidate.getAttribute('aria-label')?.includes('Informations'));
       bande?.clic();
-      verifier(v, ecran.racine.querySelectorAll('.info-ligne').length === informations.length, { propriete: 'P14', sorte: 'non-affiche', detail: `${ecran.racine.querySelectorAll('.info-ligne').length} lignes d'information dessinées, ${informations.length} attendues` });
+      verifier(v, ecran.racine.querySelectorAll('.carte-constat').length === informations.length, { propriete: 'P14', sorte: 'non-affiche', detail: `${ecran.racine.querySelectorAll('.carte-constat').length} lignes d'information dessinées, ${informations.length} attendues` });
     }
     return resultat(definition, v, { notes: notesDuComposite(chaine) });
   });

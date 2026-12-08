@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { CODES_DES_CONSTATS, type Constat } from '../src/controles/index.js';
-import { phraseDeConstat, phraseDInformation, type LieuDePhrase, type PhraseDeConstat } from '../src/controles/phrasesDesConstats.js';
+import { phraseDeConstat, phraseDInformation, type DetailDePhrase, type LieuDePhrase, type PhraseDeConstat } from '../src/controles/phrasesDesConstats.js';
 import { aplatirLesMorceaux, type Morceau } from '../src/referentiel/carte.js';
 
 interface Contexte { composant: string; variants: { id: string; nom: string }[]; layers: [string, string][]; liaisons?: never[] }
@@ -73,7 +73,8 @@ for (const cas of cartes) {
     assert.deepEqual([...mentionsDe(phrase.geste ?? []), ...mentionsDe(phrase.consequence ?? [])], mentionsAttendues(cas.attendu.morceauxDuStatut), 'mentions du geste');
     for (const mot of motsDuLieu(phrase.lieu)) assert.ok(JSON.stringify(cas.attendu.lieu ?? []).includes(JSON.stringify(mot).slice(1, -1)), `lieu : ${mot}`);
     if (phrase.lieu.sorte === 'texte') assert.equal(phrase.lieu.morceaux.length === 0, (cas.attendu.lieu ?? []).length === 0, 'lieu fixe vide');
-    const details = phrase.details.map((detail) => {
+    // La paire de tokens n'existait pas dans l'instantané : `tests/paireDesConstats.test.ts` la garde.
+    const details = phrase.details.filter((detail): detail is Exclude<DetailDePhrase, { sorte: 'paire' }> => detail.sorte !== 'paire').map((detail) => {
       if (detail.sorte === 'mesure') return { mesure: { rapport: detail.rapport, seuil: detail.seuil, modes: detail.modes, echantillon: detail.echantillon } };
       if (detail.sorte === 'autres-modes-sous-le-seuil') return { texte: detail.texte };
       return { lignes: detail.lignes };

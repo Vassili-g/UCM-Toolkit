@@ -18,7 +18,7 @@
  */
 import { ecrireContraste, ecrireSeuil } from '../emplois/contraste.js';
 import { morceauEmphase, morceauMention, morceauTexte, type Morceau } from '../referentiel/carte.js';
-import { mentionDeComposantImbrique, type Mention } from '../referentiel/mentions.js';
+import { mentionDeComposantImbrique, mentionDeToken, type Mention } from '../referentiel/mentions.js';
 import {
   mentionDesModes, mentionDesVariants, mentionDUneVariante, mentionDuLayerNomme, type VariantDuJeu,
 } from '../referentiel/mentions-de-noms.js';
@@ -60,10 +60,47 @@ export type LieuDePhrase =
   | { readonly sorte: 'constat'; readonly sansLayer?: boolean; readonly apres?: readonly string[] }
   | { readonly sorte: 'texte'; readonly morceaux: readonly Morceau[] };
 
-/** Une ligne sous la phrase d'une carte ouverte : la mesure, les autres modes mesurés, ou les alias à modifier. Le plugin pose les libellés. */
+/**
+ * La paire d'un token d'aujourd'hui et du token que la règle d'écriture en tire : le segment écrit autrement est remplacé par celui
+ * qu'UCM attend. Sans ce segment une seule fois dans le chemin, la règle ne dit pas lequel remplacer : pas de paire.
+ */
+function pairePourUnSegment(token: string | null, segment: string | null, attendu: string | null): DetailDePhrase | null {
+  if (token === null || segment === null || attendu === null || segment === attendu) return null;
+  const parties = token.split('/');
+  if (parties.filter((partie) => partie === segment).length !== 1) return null;
+  const apres = parties.map((partie) => (partie === segment ? attendu : partie)).join('/');
+  return { sorte: 'paire', avant: mentionDeToken(token, { retire: segment }), apres: mentionDeToken(apres, { retenu: attendu }), titreApres: 'attendu' };
+}
+
+/**
+ * La paire d'un token au rôle qui ne convient pas au layer et du token que ce rôle donne : le dernier segment du chemin est le rôle, le
+ * token à créer garde le reste du chemin. Un chemin dont le dernier segment n'est pas ce rôle n'a pas de paire.
+ */
+function pairePourUnRole(token: string | null, role: string | null, attendu: string): DetailDePhrase | null {
+  if (token === null || role === null || attendu === '' || attendu === role) return null;
+  const parties = token.split('/');
+  if (parties.length < 2 || parties[parties.length - 1] !== role) return null;
+  const apres = [...parties.slice(0, -1), attendu].join('/');
+  return { sorte: 'paire', avant: mentionDeToken(token, { cause: role }), apres: mentionDeToken(apres, { retenu: attendu }), titreApres: 'a-creer' };
+}
+
+/** Une mesure de contraste d'un mode : son rapport écrit, et s'il atteint le seuil. */
+export interface MesureDUnMode {
+  readonly mode: string;
+  readonly rapport: string;
+  readonly tenu: boolean;
+}
+
+/**
+ * Ce que la phrase ne dit pas et que la carte montre à part : la mesure, les autres modes mesurés, les alias à modifier, ou la paire
+ * de tokens (celui d'aujourd'hui, celui qu'UCM attend). Le plugin pose les libellés. `mesure` et `autres-modes` donnent l'encart
+ * mesure : `mesures` garde un rapport par mode, `lignes` le même texte pour un lecteur de texte. `paire` donne l'encart de valeurs :
+ * `apres` est un token que le kit déduit du nom d'aujourd'hui par la règle d'écriture, jamais un token choisi parmi d'autres.
+ */
 export type DetailDePhrase =
-  | { readonly sorte: 'mesure'; readonly rapport: string; readonly seuil: string; readonly modes: string; readonly echantillon: { readonly premierPlan: string; readonly fond: string } | null }
-  | { readonly sorte: 'autres-modes'; readonly lignes: readonly string[] }
+  | { readonly sorte: 'mesure'; readonly rapport: string; readonly seuil: string; readonly modes: string; readonly tenu: boolean; readonly echantillon: { readonly premierPlan: string; readonly fond: string } | null }
+  | { readonly sorte: 'autres-modes'; readonly lignes: readonly string[]; readonly mesures: readonly MesureDUnMode[] }
+  | { readonly sorte: 'paire'; readonly avant: Mention; readonly apres: Mention; readonly titreApres: 'a-creer' | 'attendu' }
   | { readonly sorte: 'autres-modes-sous-le-seuil'; readonly texte: string }
   | { readonly sorte: 'alias'; readonly lignes: readonly string[] };
 
@@ -253,6 +290,20 @@ function lignesDesAutresModes(rapports: readonly [string, number][]): string[] {
   return rapports.filter(([etiquette]) => etiquette !== '').map(([etiquette, rapport]) => T.modeEtRapport(etiquette, rapportEnTexte(rapport)));
 }
 
+/** Les mêmes mesures, une par mode, avec leur état face au seuil. */
+function mesuresDesModes(rapports: readonly [string, number][], seuil: number | null): MesureDUnMode[] {
+  return rapports.filter(([etiquette]) => etiquette !== '').map(([mode, rapport]) => ({ mode, rapport: rapportEnTexte(rapport), tenu: seuil !== null && rapport >= seuil }));
+}
+
+/** Le détail mesure d'un constat de contraste : le rapport, le seuil, le mode et l'échantillon de la paire quand les faits le donnent. */
+function detailDeMesure(faits: Constat['faits'], mode: string | null, mesure: { rapport: string; seuil: string }): DetailDePhrase {
+  const premierPlan = texte(faits.premierPlan);
+  const fond = texte(faits.fond);
+  const rapport = nombre(faits.rapport);
+  const seuil = nombre(faits.seuil);
+  return { sorte: 'mesure', ...mesure, modes: mode ?? '', tenu: rapport !== null && seuil !== null && rapport >= seuil, echantillon: premierPlan !== null && fond !== null ? { premierPlan, fond } : null };
+}
+
 /**
  * Un échec mesuré sur la page, une carte ou la page Figma. La phrase porte la mesure et la garantie de Palettes : le mode s'écrit sans
  * le nom de sa collection, comme dans les autres phrases de contraste. Le geste dit ce qui reste à vérifier.
@@ -278,12 +329,9 @@ function contrasteSurUnFond(constat: Constat, contexte: Contexte, fond: string, 
     garantie = T.sansGarantieSurLeFond(fond);
     geste = T.sansGarantieSurLeFondStatut(contexte.composant, fond);
   }
-  const premierPlan = texte(faits.premierPlan);
-  const couleurDuFond = texte(faits.fond);
-  const echantillon = premierPlan !== null && couleurDuFond !== null ? { premierPlan, fond: couleurDuFond } : null;
-  const details: DetailDePhrase[] = usage === 'stroke' || usage === 'anneau' ? [] : [{ sorte: 'mesure', ...mesure, modes: mode ?? '', echantillon }];
+  const details: DetailDePhrase[] = [detailDeMesure(faits, mode, mesure)];
   const lignes = lignesDesAutresModes(rapports);
-  if (details.length > 0 && lignes.length > 0) details.push({ sorte: 'autres-modes', lignes });
+  if (usage !== 'stroke' && usage !== 'anneau' && lignes.length > 0) details.push({ sorte: 'autres-modes', lignes, mesures: mesuresDesModes(rapports, nombre(faits.seuil)) });
   return { phrase: `${base} ${garantie}`, lieu: duConstat(), geste, details };
 }
 
@@ -306,17 +354,15 @@ function contraste(constat: Constat, contexte: Contexte): Contenu {
     const calque = texte(faits.calque) ?? 'ring';
     return {
       phrase,
-      lieu: duConstat({ sansLayer: mesure !== null, apres: mesure === null ? [] : [T.auLieuDe(mesure.rapport, mesure.seuil)] }),
+      lieu: duConstat({ sansLayer: mesure !== null }),
+      details: mesure === null ? [] : [detailDeMesure(faits, mode, mesure)],
       geste: usage === 'anneau' ? T.manqueDeContrasteDeLAnneauStatut(calque) : T.manqueDeContrasteDuStrokeStatut,
     };
   }
-  const premierPlan = texte(faits.premierPlan);
-  const fond = texte(faits.fond);
-  const echantillon = premierPlan !== null && fond !== null ? { premierPlan, fond } : null;
-  const details: DetailDePhrase[] = mesure === null ? [] : [{ sorte: 'mesure', ...mesure, modes: mode ?? '', echantillon }];
+  const details: DetailDePhrase[] = mesure === null ? [] : [detailDeMesure(faits, mode, mesure)];
   const lignes = lignesDesAutresModes(rapports);
   const autres = nombre(faits.autresModes);
-  if (mesure !== null && lignes.length > 0) details.push({ sorte: 'autres-modes', lignes });
+  if (mesure !== null && lignes.length > 0) details.push({ sorte: 'autres-modes', lignes, mesures: mesuresDesModes(rapports, seuil) });
   else if (mesure !== null && autres !== null && autres > 0) details.push({ sorte: 'autres-modes-sous-le-seuil', texte: T.sousLeSeuil(autres) });
   return { phrase, lieu: duConstat(), geste: T.manqueDeContrasteStatut, details };
 }
@@ -645,7 +691,9 @@ function icone(constat: Constat, contexte: Contexte): Contenu | null {
     case 'couleur-hors-premier-plan':
       return attendu === ''
         ? { phrase: T.iconeCouleurHorsPremierPlan(token), lieu, geste: T.iconeCouleurStatut }
-        : { phrase: T.iconeCouleurAutreToken(token, attendu), lieu, geste: T.iconeCouleurAutreTokenStatut(attendu) };
+        : attendu.includes('` ou `') || token === ''
+          ? { phrase: T.iconeCouleurAutreToken(token, attendu), lieu, geste: T.iconeCouleurAutreTokenStatut(attendu) }
+          : { phrase: T.iconeCouleurAutreTokenPaire, lieu, geste: T.iconeCouleurAutreTokenPaireStatut, details: [{ sorte: 'paire', avant: mentionDeToken(token), apres: mentionDeToken(attendu), titreApres: 'attendu' }] };
     default:
       return null;
   }
@@ -675,15 +723,20 @@ function liaisonOuNom(constat: Constat, contexte: Contexte): Contenu | null {
       if (faits.cote === 'variant') {
         return { phrase: TC.valeurDeVariant(texte(faits.valeur) ?? '', texte(faits.propriete) ?? '', texte(faits.attendu) ?? ''), lieu: fixe(T.sectionVariants), geste: aucunGeste };
       }
+      {
+        const paire = nombreDeTokens > 1 ? null : pairePourUnSegment(texte(faits.token), texte(faits.segment), texte(faits.attendu));
+        return {
+          phrase: paire === null ? T.formeToleree(token(faits.token), texte(faits.segment) ?? '', texte(faits.attendu) ?? '', nombreDeTokens) : T.formeTolereeDuToken(texte(faits.segment) ?? '', texte(faits.attendu) ?? ''),
+          lieu: sectionTokens, geste: T.formeTolereeStatut(nombreDeTokens), ...(paire === null ? {} : { details: [paire] }),
+        };
+      }
+    case 'C9': {
+      const paire = nombreDeTokens > 1 ? null : pairePourUnSegment(texte(faits.token), texte(faits.segment), texte(faits.valeur));
       return {
-        phrase: T.formeToleree(token(faits.token), texte(faits.segment) ?? '', texte(faits.attendu) ?? '', nombreDeTokens),
-        lieu: sectionTokens, geste: T.formeTolereeStatut(nombreDeTokens),
+        phrase: paire === null ? T.ecritureDuVariant(token(faits.token), texte(faits.segment) ?? '', texte(faits.valeur) ?? '', nombreDeTokens) : T.ecritureDuVariantDuToken(texte(faits.segment) ?? '', texte(faits.valeur) ?? ''),
+        lieu: sectionTokens, geste: T.ecritureDuVariantStatut, ...(paire === null ? {} : { details: [paire] }),
       };
-    case 'C9':
-      return {
-        phrase: T.ecritureDuVariant(token(faits.token), texte(faits.segment) ?? '', texte(faits.valeur) ?? '', nombreDeTokens),
-        lieu: sectionTokens, geste: T.ecritureDuVariantStatut,
-      };
+    }
     case 'C15':
     case 'C16':
     case 'C22': {
@@ -709,7 +762,11 @@ function liaisonOuNom(constat: Constat, contexte: Contexte): Contenu | null {
       if (nombre(faits.tokensDuGroupe) !== null) {
         return { phrase: T.autreRoleDuGroupe(champPeint(faits), texte(faits.role) ?? '', attendu), lieu: surLeLayer, geste: T.autreRoleStatut(attendu) };
       }
-      return { phrase: T.autreRole(champPeint(faits), token(faits.token), texte(faits.role) ?? '', attendu), lieu: surLeLayer, geste: T.autreRoleStatut(attendu) };
+      const paire = pairePourUnRole(texte(faits.token), texte(faits.role), attendu);
+      return {
+        phrase: paire === null ? T.autreRole(champPeint(faits), token(faits.token), texte(faits.role) ?? '', attendu) : T.autreRoleDuToken(champPeint(faits), texte(faits.role) ?? '', attendu),
+        lieu: surLeLayer, geste: T.autreRoleStatut(attendu), ...(paire === null ? {} : { details: [paire] }),
+      };
     }
     case 'C18':
       return { phrase: T.scopeAbsent(token(faits.token), scopeDeFigma(texte(faits.portee) ?? '')), lieu: surLeLayer, geste: T.scopeAbsentStatut };

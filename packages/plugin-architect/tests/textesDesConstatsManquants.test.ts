@@ -4,6 +4,7 @@ import test from 'node:test';
 import type { Constat } from '../src/messages/commun';
 import { carteDAFaire, type ContexteDAFaire } from '../src/ui/ignores/modele';
 import { ligneDInformation } from '../src/ui/panneau/informations';
+import { statutDe } from './outils/statutDeCarte';
 
 const contexte: ContexteDAFaire = { composant: 'Exemple', variants: [], layers: new Map() };
 
@@ -18,7 +19,7 @@ for (const cas of casManquants) {
     const carte = carteDAFaire(constat, contexte);
     assert.doesNotMatch(carte.phrase, /Constat C/);
     for (const attendu of cas.attendus) assert.match(carte.phrase, attendu);
-    assert.equal(carte.statut, null);
+    assert.equal(statutDe(carte), null);
     assert.equal(ligneDInformation(constat, contexte).phrase, carte.phrase);
   });
 }
