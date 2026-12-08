@@ -47,6 +47,16 @@ Le routeur exécute une seule analyse ou publication à la fois. Chaque commande
 conserve son résultat et la demande de publication indique lequel envoyer.
 L'annulation se vérifie aussi après le dernier appel asynchrone du moteur.
 
+Le plugin a deux modes, Tokens et Composant, et la bascule de la barre passe
+de l'un à l'autre. `modeDOuverture` ouvre en Composant quand la sélection
+porte un composant, un component set ou un variant, en Tokens sinon. Sans
+gestion des tokens, le plugin reste en Composant et la bascule disparaît.
+Changer de mode annule l'analyse ou la lecture en cours, jamais une
+publication. En mode Composant, la sélection d'un composant lance son analyse,
+et le dernier composant analysé reste le sujet. Chaque mode a un pied de
+publication fixe, hors de la zone qui défile. Le pied porte ce qui part, la
+destination et le bouton principal, ou la raison qui le désactive.
+
 Le jugement du composant appartient à UCM Architect. Le mode Composant de
 l'Exporter ne montre que les refus du dépôt et la consigne des tokens à
 fusionner d'abord. Les pertes du contrat et les constats sur le dessin restent
