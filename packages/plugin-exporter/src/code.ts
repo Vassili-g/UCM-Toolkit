@@ -7,7 +7,6 @@
 import { componentOwner, IndexModifie, oublierLaPage } from 'ucm-plugin-socle/src/composant/contract/composedComponents';
 import { MARQUEUR_A_COMPLETER } from '@ucm-kit/core/referentiel';
 import { extractRules, hasUsableRules } from 'ucm-plugin-socle/src/composant/contract/extractRules';
-import { pointsDesImbriques } from 'ucm-plugin-socle/src/composant/contract/imbriques';
 import type { PointACorriger } from 'ucm-plugin-socle/src/composant/contract/localisation';
 import type { ExtractedRules, ReleveDeSource } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import { ETAPES_DE_L_ANALYSE, analyserLeComposant, getSelectedComponent } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
@@ -884,7 +883,7 @@ async function analyser(
       localisations?: ReadonlyMap<string, readonly string[]>;
       parties?: ReadonlyMap<string, PointACorriger>;
     };
-    for (const warning of result.warnings ?? []) {
+    for (const warning of artifactKind === 'tokens' ? result.warnings ?? [] : []) {
       const point = registre.parties?.get(warning);
       // Une loi impose les parties ; ce repli garde néanmoins le message lisible.
       const nodeIds = registre.localisations?.get(warning);
@@ -908,9 +907,7 @@ async function analyser(
       content: result.content,
       warnings: result.warnings ?? [],
       succes,
-      // Le verdict compte ce que la liste montre, points bloquants compris : le
-      // moteur les écrit dans la même liste.
-      avertissements: result.warningCount,
+      avertissements: artifactKind === 'tokens' ? result.warningCount : 0,
       destination: provenance.destination,
       ...(composantId ? { composantId } : {}),
     };
@@ -1264,18 +1261,6 @@ async function creerRegles(operation: number): Promise<void> {
           + 'Rédigez-les dans Figma, puis relancez l’analyse.',
       provenance,
     );
-    // Après le statut : la création a réussi, et ce point dit ce qu'elle laisse
-    // au designer plutôt que ce qu'elle a raté.
-    for (const { point, nodeIds } of pointsDesImbriques(composant, imbriques)) {
-      const { elements, ...parties } = point;
-      versUi({
-        type: 'diagnostic',
-        ...parties,
-        ...(elements ? { elements: [...elements] } : {}),
-        ...(nodeIds.length > 0 ? { nodeIds: [...nodeIds] } : {}),
-        ...provenance,
-      });
-    }
   } catch (erreur) {
     const message = erreur instanceof Error ? erreur.message : ECHEC_GENERIQUE;
     postStatus('error', message, provenance);
