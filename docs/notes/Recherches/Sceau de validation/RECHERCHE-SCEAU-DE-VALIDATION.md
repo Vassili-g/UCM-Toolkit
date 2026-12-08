@@ -293,6 +293,9 @@ La décision n répond à la question Qn de la section suivante.
 8. Une copie ou une branche garde le sceau quand le recalcul de l'empreinte est identique.
 9. Le refus couvre la publication vers un dépôt et le téléchargement local.
 10. Le sceau n'expire pas.
+11. La marque visible est un calque témoin verrouillé, posé à côté du component set ou du composant autonome. Architect ajoute sur le composant un bouton natif « Ouvrir dans UCM Architect » (`setRelaunchData`), que Figma montre dans le panneau de droite quand le designer sélectionne le composant.
+12. Un composant analysé et refusé porte la marque « Pas encore validé pour l’export ». Un composant jamais analysé n'en porte aucune.
+13. Un calque témoin supprimé par le designer revient à la pose suivante.
 
 Les cinq relevés Figma de la section « Survie du sceau dans Figma » ne retiennent aucun lot de code : un sceau perdu demande seulement une nouvelle validation.
 
