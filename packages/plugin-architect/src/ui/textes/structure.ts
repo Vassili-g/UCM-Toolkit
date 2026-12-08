@@ -38,9 +38,9 @@ export const TEXTES_STRUCTURE = {
   completerLaPalette: 'Complétez cette palette avec UCM Palettes',
   creerSaPalette: 'Créez sa palette avec UCM Palettes',
   utiliserLaPalette: (nom: string): string => `Utiliser la palette ${nom}`,
-  creerLeLien: { debut: 'Créer ', dans: ' dans ' },
-  viserLaVariable: (cible: string, variable: string, mode: string): string => `Viser \`${cible}\` pour \`${variable}\` en ${mode}`,
-  ecrireLaValeur: (valeur: number, variable: string, mode: string): string => `Écrire ${valeur} px dans \`${variable}\` en ${mode}, au lieu de viser une primitive`,
+  creerLeLien: 'Créer ',
+  viserLaVariable: (mode: string): string => `Viser une autre variable en ${mode}`,
+  ecrireLaValeur: (valeur: number, mode: string): string => `Écrire ${valeur} px en ${mode}, au lieu de viser une primitive`,
   // Phrases des constats
   aliasSupprime: 'Cette variable vise une variable introuvable.',
   libraryInactive: 'Sa cible est dans une library non activée.',
@@ -89,7 +89,6 @@ export const TEXTES_STRUCTURE = {
     suite: ', sur ',
     fin: modes === 1 ? '1 mode.' : `${modes} modes.`,
   }),
-  voirLesVariablesDuGroupe: (nombre: number): string => (nombre === 1 ? 'Voir la variable' : `Voir les ${nombre} variables`),
   // Où le régler : les gestes de structure sont dans le kit, que les constats de composant disent aussi
   ...GESTES_DE_STRUCTURE,
   donnerUneValeur: 'Donnez-lui une valeur dans la fenêtre Variables',
@@ -121,17 +120,17 @@ export const TEXTES_STRUCTURE = {
   et: ' et ',
   ouvrirLaFiche: 'Ouvrir la fiche',
   // Corrections de modes
-  viserLaRampe: (mode: string, variable: string): string => `Viser la rampe ${mode} pour \`${variable}\``,
+  viserLaRampe: (mode: string): string => `Viser la rampe ${mode}`,
   attendLeCran: (mode: string, cran: string): string => `En ${mode}, UCM attend la nuance ${cran} de la rampe ${mode}.`,
   // Corrections de variables manquantes
-  creerDansPalettes: (nombre: number): { readonly debut: string; readonly fin: string } => ({ debut: 'Créer ', fin: ` dans ${nombre} ${nombre > 1 ? 'palettes' : 'palette'} de theme` }),
+  creerDansPalettes: (nombre: number): { readonly debut: string; readonly fin: string } => ({ debut: 'Créer ', fin: ` dans ${nombre} ${nombre > 1 ? 'palettes' : 'palette'}` }),
   prevueDansChaquePalette: 'UCM prévoit cette variable dans chaque palette.',
   viseLesCrans: (light: number | string, dark: number | string): string => `En Light elle vise la nuance ${light}, en Dark la nuance ${dark}.`,
   viseLesCouleurs: (light: number | string, dark: number | string): string => `En Light elle vise ${light}, en Dark ${dark}.`,
   viseUnCran: (mode: string, cran: number | string): string => `En ${mode} elle vise ${typeof cran === 'number' ? 'la nuance ' : ''}${cran}.`,
   absente: 'absente',
-  cibleDuMode: (mode: string, cible: string): string => `${mode} : \`${cible}\``,
-  scopesDeLaVariable: (liste: string): string => `Scopes : ${liste}`,
+  cibleDuMode: (mode: string): string => `${mode} : `,
+  scopesDeLaVariable: 'Scopes : ',
   // Corrections de crans
   viserLeCran: (cran: number | string, mode: string): { readonly debut: string; readonly fin: string } => ({ debut: `Viser ${typeof cran === 'number' ? 'la nuance ' : ''}${cran} pour `, fin: ` en ${mode}` }),
   attendLeCranAujourdhui: (mode: string, attendu: number | string, lu: number | string): string => {
@@ -141,17 +140,17 @@ export const TEXTES_STRUCTURE = {
   changeLaCouleur: 'Cette correction change la couleur affichée.',
   // Corrections de scopes
   regler: (nombre: number): string => `Régler le scope de ${variables(nombre)} `,
-  retirerLesScopes: (nombre: number): string => `Retirer les scopes de ${variables(nombre)} de `,
+  retirerLesScopes: (nombre: number): string => `Retirer les scopes de ${variables(nombre)}`,
+  nVariables: variables,
+  colonneVariable: 'Variable',
   aucunScope: 'aucun scope',
   aucuneVariableNeVise: { debut: 'Aucune variable ne vise ', fin: '. Elle disparaîtrait des sélecteurs de Figma sans scope.' },
-  variableSansScope: { debut: 'Une variable de ', fin: ' ne se pose pas directement sur un layer. Elle n’apparaîtra plus dans la liste des variables après la correction.' },
+  variableSansScope: 'Une variable de cette collection ne se pose pas directement sur un layer. Elle n’apparaîtra plus dans la liste des variables après la correction.',
   utilisezPlutot: { debut: 'Utilisez plutôt ', fin: ' sur vos layers.' },
-  sur: ' sur ',
   reserve: (nombre: number): string => (nombre > 1 ? 'UCM réserve ces variables' : 'UCM réserve cette variable'),
   auxFonds: ' aux fonds.',
-  aCesScopes: ' à ces scopes : ',
+  aCesScopes: ' à ces scopes.',
   scopesDeLaVariableSansProposition: (scopes: number): string => `Aujourd’hui, ${scopes > 1 ? 'ses scopes sont' : 'son scope est'} `,
-  aujourdhuiSujet: (scopes: number, variables: number): string => `Aujourd’hui, ${variables > 1 ? 'leur' : 'son'} ${scopes > 1 ? 'scopes sont' : 'scope est'} `,
   virgule: ', ',
   legendeAujourdhui: 'Aujourd’hui',
   enPixels: (valeur: number): string => `${valeur} px`,
@@ -187,7 +186,10 @@ export const TEXTES_STRUCTURE = {
   } as Readonly<Record<string, string>>,
   ouvrirLaFicheDe: (nom: string): string => `Ouvrir la fiche de ${nom}`,
   // Ignorer (Q6)
-  ignorerPourLaPalette: 'Pour cette palette',
-  ignorerDansLeFichier: 'Dans tout le fichier',
+  ignorerPourLaPalette: 'Ignorer pour cette palette',
+  ignorerDansLeFichier: 'Ignorer dans tout le fichier',
+  // Les questions de structure : le titre de l'encart des réponses et le bouton qui répond
+  titreDesReponses: 'Réponses',
+  choisir: 'Choisir',
   roleIgnore: (role: string): string => `\`${role}\` : ignorée dans tout le fichier.`,
 };

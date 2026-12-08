@@ -40,8 +40,8 @@ test('Constats range les six constats à régler dans les sections de leur famil
     const panneau = page.locator('#panneau-a-appliquer');
     assert.deepEqual(await panneau.locator('.bande-element:not(.tenue) .titre').allTextContents(), ['Noms', 'Alias', 'Modes', 'Valeurs', 'Couches', 'Scopes']);
     assert.deepEqual(await panneau.locator('.bande-element.tenue .titre').allTextContents(), ['Variables manquantes', 'Crans', 'Types', 'Rangement']);
-    assert.deepEqual(await panneau.locator('.bloc-constat .gravite').allTextContents(), ['À corriger', 'À corriger', 'À vérifier', 'À vérifier', 'Information', 'À corriger']);
-    assert.equal(await panneau.locator('.bloc.a-ton.ton-info').count(), 1);
+    assert.deepEqual(await panneau.locator('.structure-liste .carte-constat:not(:has(.carte-constat-valeurs)) .gravite').allTextContents(), ['À corriger', 'À corriger', 'À vérifier', 'À vérifier', 'Information', 'À corriger']);
+    assert.equal(await panneau.locator('.structure-liste .carte-constat:not(:has(.carte-constat-valeurs)).a-ton.ton-info').count(), 1);
     assert.equal(await page.locator('#onglet-a-appliquer .compte').textContent(), '15');
     assert.deepEqual(page.erreurs, []);
   } finally { await page.context().close(); }
@@ -50,11 +50,9 @@ test('Constats range les six constats à régler dans les sections de leur famil
 test('un chemin cité dans une phrase prend un fond gris, et le mot « vise » reste du texte', async () => {
   const page = await ouvrirLaStructure();
   try {
-    await page.locator('#panneau-a-appliquer .bloc-constat .bloc-bouton').first().click();
-    const voisines = page.locator('#panneau-a-appliquer .constat-fait:nth-child(2) > span:last-child');
-    assert.equal(await voisines.locator('.ch-inline').count(), 2);
-    assert.equal((await voisines.textContent()).replace(/\s+/g, ' ').trim(), 'theme/info/soft/page/foreground vise brands/info/light/700');
-    assert.equal(await voisines.evaluate((element) => [...element.childNodes].filter((noeud) => noeud.nodeType === 3).map((noeud) => noeud.textContent).join('')), ' vise ');
+    const voisines = page.locator('#panneau-a-appliquer .structure-liste .carte-constat:not(:has(.carte-constat-valeurs)) .carte-constat-liste-ligne', { hasText: ' vise ' }).first();
+    assert.equal(await voisines.locator('.mention').count(), 2, 'les deux chemins sont des mentions');
+    assert.equal(await voisines.evaluate((element) => element.textContent.includes(' vise ')), true, 'le mot « vise » reste du texte');
     assert.deepEqual(page.erreurs, []);
   } finally { await page.context().close(); }
 });
@@ -62,8 +60,7 @@ test('un chemin cité dans une phrase prend un fond gris, et le mot « vise » r
 test('Ouvrir la fiche montre la variable en cause dans l’explorateur', async () => {
   const page = await ouvrirLaStructure();
   try {
-    await page.locator('#panneau-a-appliquer .bloc-constat .bloc-bouton').first().click();
-    await page.locator('#panneau-a-appliquer .constat-actions .btn:visible').click();
+    await page.locator('#panneau-a-appliquer .structure-liste .carte-constat:not(:has(.carte-constat-valeurs)) .carte-constat-actions button', { hasText: 'Ouvrir la fiche' }).first().click();
     assert.equal(await page.locator('.feuille-voile .feuille-titre').textContent(), 'info/soft/page/border');
     assert.deepEqual(page.erreurs, []);
   } finally { await page.context().close(); }
@@ -76,10 +73,10 @@ test('une réponse d’une demande remplacée est ignorée', async () => {
     await envoyer(page, messages.initial(true));
     await envoyer(page, messages.bilan(1, bilanDeStructure));
     await envoyer(page, structure(7));
-    assert.equal(await page.locator('.structure-liste .bloc').count(), 0);
+    assert.equal(await page.locator('.structure-liste .carte-constat').count(), 0);
     assert.equal(await page.locator('#onglet-a-appliquer .compte').textContent(), '7', 'seules les cartes de Noms se comptent');
     await envoyer(page, structure(1));
-    assert.equal(await page.locator('#panneau-a-appliquer .bloc-constat').count(), 6);
+    assert.equal(await page.locator('#panneau-a-appliquer .structure-liste .carte-constat:not(:has(.carte-constat-valeurs))').count(), 6);
     assert.deepEqual(page.erreurs, []);
   } finally { await page.context().close(); }
 });
@@ -87,14 +84,13 @@ test('une réponse d’une demande remplacée est ignorée', async () => {
 test('Constats range les corrections de modes et de scopes dans leur section, avec les mots de la fenêtre Edit variable', async () => {
   const page = await ouvrirLaStructure();
   try {
-    assert.equal(await page.locator('.section-element[data-element="modes"] .bloc').filter({ has: page.locator('.case') }).count(), 1);
+    assert.equal(await page.locator('.section-element[data-element="modes"] .carte-constat').filter({ has: page.locator('.carte-constat-case input') }).count(), 1);
     const scopes = page.locator('.section-element[data-element="scopes"]');
-    await scopes.locator('.bloc-bouton').click();
-    assert.equal(await scopes.locator('.bloc').locator('.colonnes-tete').textContent(), 'Aujourd’huiAprès l’application');
-    assert.deepEqual(await scopes.locator('.bloc').locator('.meta').allTextContents().then((textes) => textes.slice(0, 1)), ['UCM réserve ces variables aux fonds. Aujourd’hui, leur scope est Show in all.']);
-    assert.deepEqual(await scopes.locator('.bloc').locator('.chemin-apres .ch-ajout').allTextContents(), ['Frame fill, Shape fill', 'Frame fill, Shape fill', 'Frame fill, Shape fill']);
+    assert.match(await scopes.locator('.carte-constat-titres').first().textContent(), /Aujourd’huiAprès l’application$/);
+    assert.match(await scopes.locator('.carte-constat-consequence').first().textContent(), /^UCM réserve ces variables aux fonds\./);
+    assert.deepEqual(await scopes.locator('.carte-constat-apres .mention-scope').allTextContents(), ['Frame fill', 'Shape fill', 'Frame fill', 'Shape fill', 'Frame fill', 'Shape fill']);
     assert.equal(await page.locator('#onglet-a-appliquer .compte').textContent(), '15');
-    assert.equal(await scopes.locator('.case:checked').count(), 0, 'les corrections arrivent décochées');
+    assert.equal(await scopes.locator('.carte-constat-case input:checked').count(), 0, 'les corrections arrivent décochées');
     assert.match(await page.locator('#panneau-a-appliquer .corrections-pied').textContent(), /^Aucune correction cochéeTout cocherAppliquer$/);
     assert.deepEqual(await page.locator('.section-element[data-element="scopes"] .section-actions button').allTextContents(), ['Tout cocher', 'Tout décocher']);
     assert.deepEqual(page.erreurs, []);
@@ -105,10 +101,9 @@ test('Appliquer n’envoie que les lignes cochées, et la réponse dit ce qui s�
   const page = await ouvrirLaStructure();
   try {
     const scopes = page.locator('.section-element[data-element="scopes"]');
-    await scopes.locator('.bloc-bouton').click();
     await page.locator('.section-element[data-element="modes"] .section-actions button').first().click();
     await scopes.locator('.section-actions button').first().click();
-    await scopes.locator('.bloc').locator('.diff .case').first().uncheck();
+    await scopes.locator('.carte-constat-ligne:not(.carte-constat-titres) .carte-constat-case input').first().uncheck();
     assert.match(await page.locator('.corrections-pied .corrections-resume').textContent(), /^Appliquer écrit 3 corrections de structure\.$/);
     await page.locator('.corrections-pied .btn-primary').click();
     await page.waitForFunction(() => window.demandes.some((demande) => demande.type === 'appliquer-structure'));

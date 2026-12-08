@@ -64,14 +64,10 @@ test('E4.1 : une palette partagée dessine un bouton et un encadré dans chaque 
   assert.equal(lu.groupe, 'crans');
   assert.equal(lu.variable, null);
   const carte = comme(monter([lu]).crans);
-  assert.equal(carte.querySelectorAll('.sens-dessin').length, 2, 'un dessin par réponse');
-  assert.equal(carte.querySelectorAll('.sens-bouton').length, 2);
-  assert.equal(carte.querySelectorAll('.sens-encadre').length, 2);
-  assert.deepEqual(carte.querySelectorAll('.sens-legende').map((legende) => legende.textContent), ['Bouton', 'Encadré', 'Bouton', 'Encadré']);
-  assert.equal(carte.querySelectorAll('.sens-bouton.texte-blanc').length, 1);
-  assert.equal(carte.querySelectorAll('.sens-bouton.texte-noir').length, 1);
-  assert.equal(carte.querySelectorAll('input').length, 0, 'aucune case : les réponses ne s’écrivent pas d’ici');
-  assert.equal(carte.querySelectorAll('.constat-choix-ligne').length, 2);
+  assert.equal(carte.querySelectorAll('.carte-constat-apercu-bouton').length, 2, 'un bouton d’exemple par réponse');
+  assert.deepEqual(carte.querySelectorAll('.carte-constat-reponse-texte').map((reponse) => reponse.textContent), ['Passer au texte blanc', 'Passer au texte noir']);
+  assert.deepEqual(carte.querySelectorAll('.carte-constat-reponse input').map((radio) => [radio.checked, radio.disabled]), [[false, true], [false, true]], 'aucune réponse cochée, aucune ne s’écrit d’ici');
+  assert.equal(carte.querySelectorAll('.carte-constat-case input').length, 0, 'aucune case à cocher');
 });
 
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -93,13 +89,13 @@ test('E4.6 : les couches d’une collection et d’une couche visée forment une
   assert.equal(primitives.groupe, 'couches');
 });
 
-test('E4.6 : la carte groupée annonce « Voir les 2 variables » et déplie la liste', () => {
+test('E4.6 : la carte groupée liste ses 2 variables dans l’encart', () => {
   const [carte] = lireLesConstats([couche('primary/page/border', 'light'), couche('primary/page/divider', 'light')], SANS_NOMS);
   const hote = comme(monter([carte]).couches);
-  assert.equal(hote.querySelectorAll('.bloc-constat').length, 1);
-  assert.equal(hote.querySelector('.constat-voir')?.textContent, 'Voir les 2 variables');
-  assert.equal(hote.querySelectorAll('.constat-variables > div').length, 2);
-  assert.equal(hote.querySelector('.bloc-bouton')?.getAttribute('aria-expanded'), 'false', 'la liste arrive repliée');
+  assert.equal(hote.querySelectorAll('.carte-constat').length, 1);
+  const lignes = hote.querySelectorAll('.carte-constat-liste-ligne');
+  assert.equal(lignes.length, 2, 'les deux variables sont listées dans l’encart');
+  assert.deepEqual(lignes.map((ligne) => ligne.querySelectorAll('.mention-variable').length), [1, 1]);
 });
 
 test('E4.6 : « Aucune collection n’est reconnue comme theme » est une information en tête, pas une carte', () => {

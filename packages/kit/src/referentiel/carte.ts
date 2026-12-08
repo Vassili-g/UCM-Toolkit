@@ -13,10 +13,15 @@
 import type { Mention, SorteDeMention } from './mentions.js';
 import type { TypeDAlerte } from './signaux.js';
 
-/** Un morceau de phrase : du texte, un objet cité, ou un mot en gras (`medium` et `md` dans « UCM écrit `medium`, pas `md` »). */
-export type Morceau = { texte: string } | { mention: Mention } | { emphase: string };
+/**
+ * Un morceau de phrase : du texte, un objet cité, ou un mot en gras (`medium` et `md` dans « UCM écrit `medium`, pas `md` »). `discret`
+ * met un texte en gris, pour ce qui n'est pas un objet mais une absence (« aucun scope »).
+ */
+export type Morceau = { texte: string; discret?: true } | { mention: Mention } | { emphase: string };
 
 export const morceauTexte = (texte: string): Morceau => ({ texte });
+/** Un texte en gris : une absence que la phrase dit sans la citer comme un objet. */
+export const morceauDiscret = (texte: string): Morceau => ({ texte, discret: true });
 export const morceauMention = (mention: Mention): Morceau => ({ mention });
 export const morceauEmphase = (emphase: string): Morceau => ({ emphase });
 

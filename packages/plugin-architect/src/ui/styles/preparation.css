@@ -82,3 +82,6 @@
 .prep-resultat .prep-abandonner > span { left: -12px; width: 150.2px; }
 .constats-preparation-liaisons .onglets { margin-top: 49px; }
 .feuille-actions.creation-pied { margin-bottom: -16px; padding: 12px 0 16px; border-top: 1px solid var(--bordure); background: var(--fond); }
+
+/* Un mot cité dans une phrase de la Préparation : en police de code, comme dans Nomenclature, dont la feuille a sa propre loi des styles. */
+.prep-section .mot-cite { font-family: var(--police-code); }

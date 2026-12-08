@@ -698,6 +698,7 @@ button.tete-bouton {
 .carte-constat-quoi p { margin: 0; max-width: none; }
 .carte-constat-phrase { color: var(--texte); font-size: var(--libelle); line-height: 20px; }
 .carte-constat-consequence { color: var(--texte-second); font-size: var(--corps); line-height: var(--corps-interligne); }
+.carte-constat-discret { color: var(--texte-second); }
 .carte-constat-geste { display: grid; grid-template-columns: 14px minmax(0, 1fr); align-items: baseline; line-height: 20px; }
 .carte-constat-geste-fleche { color: var(--texte-second); font-weight: 600; }
 
@@ -713,7 +714,7 @@ button.tete-bouton {
 .carte-constat-menu {
   position: absolute;
   top: 100%;
-  right: 0;
+  left: 0;
   z-index: 2;
   display: flex;
   flex-direction: column;

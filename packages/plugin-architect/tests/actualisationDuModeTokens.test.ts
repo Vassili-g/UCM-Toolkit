@@ -345,7 +345,7 @@ test('G2.1 : la structure reçue pendant l’analyse des noms remplace la page d
   assert.equal(banc.coquille.etat().bilan, null, 'le bilan des noms n’est pas là');
   assert.equal(banc.coquille.etat().ecran, 'travail');
   assert.equal(onglets.hidden, false, 'le panneau des constats est visible');
-  assert.ok(banc.racineDesConstats.querySelectorAll('.structure-liste .bloc').length > 0, 'les cartes de structure sont affichées');
+  assert.ok(banc.racineDesConstats.querySelectorAll('.structure-liste .carte-constat').length > 0, 'les cartes de structure sont affichées');
   const noms = lu(sectionDe(banc.racineDesConstats, 'noms'));
   assert.notEqual(noms.querySelector('.bande-element.en-cours'), null, 'Noms reste en cours');
   assert.equal(noms.querySelector('.accueil-texte')?.textContent, TEXTES.verificationDesNomsContinue, 'la structure est affichée, la vérification des noms continue');
@@ -477,7 +477,7 @@ test('G2.3 : pendant Actualiser, les gestes d’Ignorer des cartes de la révisi
   banc.actualiser.clic();
   banc.releveRendu();
   banc.structureRendue({ constats: integrite.sansEcriture.slice(0, 3) });
-  const gestes = () => banc.racineDesConstats.querySelectorAll('[data-geste]');
+  const gestes = () => banc.racineDesConstats.querySelectorAll('.carte-constat-menu button');
   assert.ok(gestes().length > 0, 'les cartes ont un menu Ignorer');
   assert.ok(gestes().every((bouton) => !bouton.disabled));
   banc.actualiser.clic();

@@ -22,6 +22,7 @@ import type { Coquille } from '../src/ui/nomenclature/coquille';
 import type { DemandeDeStructure } from '../src/messages/structure';
 import { lireLesCorrections, type CorrectionsLues, type Noms } from '../src/ui/structure/lecture';
 import { TEXTES } from '../src/ui/textes';
+import { casesDeLignes } from './outils/casesDeLignes';
 
 const integrite = require('../galerie/structure/integrite.cjs') as Record<'manquantes' | 'crans' | 'sansEcriture' | 'libraryEtScopes' | 'aFaire' | 'sensInconnu', readonly Constat[]>;
 const { structure } = require('../galerie/structure/donnees.cjs') as { structure(demande: number): { constats: readonly Constat[]; corrections: readonly Correction[] } };
@@ -60,7 +61,7 @@ function monterLesCorrectionsDeTest() {
   return { corrections, hotes, changements };
 }
 
-const casesDe = (hote: HTMLElement): ElementDeTest[] => comme(hote).querySelectorAll('.diff input').filter((caseACocher) => caseACocher.type === 'checkbox');
+const casesDe = (hote: HTMLElement): ElementDeTest[] => casesDeLignes(hote);
 
 // ---------------------------------------------------------------------------------------------------------------------------
 // Cases décochées

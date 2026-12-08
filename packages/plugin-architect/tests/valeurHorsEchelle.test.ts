@@ -33,7 +33,7 @@ test('Appliquer écrit 640 en dur dans le height hors de l’échelle, la relect
 
   const { hotes, rendu } = rendreLesAlias(lireLesCorrections(lue.corrections, NOMS, lue.constats));
   assert.deepEqual(rendu.idsCoches(), [correction.id], 'la valeur est écrite par une règle, avec un seul candidat et le même rendu');
-  assert.match(comme(hotes.modes).textContent ?? '', /Écrire 640 px dans/);
+  assert.match(comme(hotes.modes).textContent ?? '', /Écrire 640 px en Light, au lieu de viser une primitive/);
   assert.ok(!(comme(hotes.modes).textContent ?? '').includes('`'));
 
   await traiter({ type: 'appliquer-structure', demande: 2, ids: [correction.id] }, contexte);

@@ -192,7 +192,7 @@ function monterLaStructure(constats: readonly Constat[], corrections: readonly C
 
 const nombreDe = (section: ElementDeTest): string => comme(section.querySelector('.bande-element .nombre')).textContent;
 const lePiedDit = (pied: ElementDeTest): string => comme(pied.querySelector('.corrections-resume')).textContent;
-const casesDe = (liste: ElementDeTest): ElementDeTest[] => liste.querySelectorAll('.diff input').filter((caseACocher) => caseACocher.type === 'checkbox');
+const casesDe = (liste: ElementDeTest): ElementDeTest[] => liste.querySelectorAll('.carte-constat-case input').filter((caseACocher) => caseACocher.type === 'checkbox');
 
 test('120 corrections de modes : la bande, la puce et le total comptent les 120 cartes, et le DOM n’en porte que la portion visible', () => {
   const banc = monterLaStructure([], correctionsDeModes(120));
@@ -201,7 +201,7 @@ test('120 corrections de modes : la bande, la puce et le total comptent les 120 
   assert.equal(nombreDe(banc.section('modes')), '120');
   assert.equal(comme(banc.racine.querySelectorAll('.puce-element').find((puce) => puce.dataset.element === 'modes')).querySelector('.nombre')?.textContent, '120');
   assert.equal(banc.tokens.total(), 120);
-  const dansLaPortion = dansLeDom(liste, '.bloc');
+  const dansLaPortion = dansLeDom(liste, '.carte-constat');
   assert.ok(dansLaPortion > 0 && dansLaPortion < 40, `${dansLaPortion} cartes dans le DOM`);
 });
 
@@ -260,31 +260,31 @@ test('120 constats à régler : Ignorer d’une carte atteinte par défilement e
   const liste = banc.liste('manquantes');
   defiler(liste, 0);
   assert.equal(nombreDe(banc.section('manquantes')), '120');
-  assert.ok(dansLeDom(liste, '.bloc-constat') < 40);
+  assert.ok(dansLeDom(liste, '.carte-constat') < 40);
   defiler(liste, rang(100));
-  const cartes = liste.querySelectorAll('.bloc-constat');
+  const cartes = liste.querySelectorAll('.carte-constat');
   assert.ok(cartes.length > 0 && cartes.length < 40);
   const carte = comme(cartes.find((candidate) => candidate.textContent.includes('p100')));
   assert.ok(carte, 'la carte 100 est dans le DOM');
-  comme(carte.querySelector('.ignorer-hote button')).clic();
-  const [pourLaPalette] = carte.querySelectorAll('.menu-ignorer button');
+  comme(carte.querySelector('.carte-constat-plus')).clic();
+  const [pourLaPalette] = carte.querySelectorAll('.carte-constat-menu button');
   assert.equal(pourLaPalette.textContent, TEXTES.ignorerPourLaPalette);
   pourLaPalette.clic();
   const envoi = banc.envoyes.find((message) => message.type === 'ignorer-constat-de-structure');
   assert.deepEqual({ type: envoi?.type, constat: (envoi as { constat?: string } | undefined)?.constat }, { type: 'ignorer-constat-de-structure', constat: 'C82:variable-absente:100' });
 });
 
-test('une carte de constat dépliée garde son état quand elle sort de l’écran puis revient', () => {
+test('une carte de constat dont le menu « ⋯ » est ouvert garde son état quand elle sort de l’écran puis revient', () => {
   const banc = monterLaStructure(constatsManquants(120), []);
   const liste = banc.liste('manquantes');
   defiler(liste, 0);
-  const premiere = comme(liste.querySelector('.bloc-constat'));
-  const bouton = comme(premiere.querySelector('.bloc-bouton'));
+  const premiere = comme(liste.querySelector('.carte-constat'));
+  const bouton = comme(premiere.querySelector('.carte-constat-plus'));
   bouton.clic();
   assert.equal(bouton.getAttribute('aria-expanded'), 'true');
   defiler(liste, rang(100));
   defiler(liste, 0);
-  assert.equal(comme(liste.querySelector('.bloc-constat .bloc-bouton')).getAttribute('aria-expanded'), 'true');
+  assert.equal(comme(liste.querySelector('.carte-constat .carte-constat-plus')).getAttribute('aria-expanded'), 'true');
 });
 
 test('sous la puce Questions, la liste longue de constats ne montre que ceux qui posent une question', () => {
@@ -293,21 +293,21 @@ test('sous la puce Questions, la liste longue de constats ne montre que ceux qui
   comme(banc.racine.querySelectorAll('.puce-element').find((puce) => puce.dataset.element === 'questions')).clic();
   const liste = banc.liste('manquantes');
   defiler(liste, 0);
-  assert.equal(dansLeDom(liste, '.bloc-constat'), 2, 'les deux constats à question, et aucun autre');
+  assert.equal(dansLeDom(liste, '.carte-constat'), 2, 'les deux constats à question, et aucun autre');
   comme(banc.racine.querySelectorAll('.puce-element').find((puce) => puce.dataset.element === 'tout')).clic();
   const retour = banc.liste('manquantes');
   defiler(retour, 0);
-  assert.ok(dansLeDom(retour, '.bloc-constat') > 10, 'Tout retrouve la liste entière');
+  assert.ok(dansLeDom(retour, '.carte-constat') > 10, 'Tout retrouve la liste entière');
 });
 
 test(`une section de ${SEUIL_DE_LISTE} constats reste en cartes dans le DOM, une de ${SEUIL_DE_LISTE + 1} passe en liste`, () => {
   const courte = monterLaStructure(constatsManquants(SEUIL_DE_LISTE), []);
   assert.equal(dansLeDom(courte.section('manquantes'), '.liste-de-cartes'), 0);
-  assert.equal(dansLeDom(courte.section('manquantes'), '.bloc-constat'), SEUIL_DE_LISTE);
+  assert.equal(dansLeDom(courte.section('manquantes'), '.carte-constat'), SEUIL_DE_LISTE);
   const longue = monterLaStructure(constatsManquants(SEUIL_DE_LISTE + 1), []);
   assert.equal(dansLeDom(longue.section('manquantes'), '.liste-de-cartes'), 1);
   defiler(longue.liste('manquantes'), 0);
-  assert.ok(dansLeDom(longue.section('manquantes'), '.bloc-constat') < SEUIL_DE_LISTE);
+  assert.ok(dansLeDom(longue.section('manquantes'), '.carte-constat') < SEUIL_DE_LISTE);
 });
 
 test('replier la section puis la rouvrir retrouve la position de la liste', () => {
@@ -322,7 +322,7 @@ test('replier la section puis la rouvrir retrouve la position de la liste', () =
   const rouverte = banc.listeEnPlace('modes');
   assert.equal(rouverte, liste, 'la même liste revient');
   assert.equal((rouverte as unknown as { scrollTop: number }).scrollTop, rang(60), 'à la position où elle était');
-  assert.ok(dansLeDom(rouverte, '.bloc') > 0);
+  assert.ok(dansLeDom(rouverte, '.carte-constat') > 0);
 });
 
 // ---------------------------------------------------------------------------------------------------------------------------

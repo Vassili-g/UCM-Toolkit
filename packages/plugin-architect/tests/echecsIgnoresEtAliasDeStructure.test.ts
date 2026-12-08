@@ -231,7 +231,7 @@ test('E4.3 : la carte de retrait de scopes d’une variable visée dit pourquoi 
   const retrait = retraitDeScope('brands|k1', 'primary/light/100', 'theme/primary/surface/default');
   banc.structure.recevoir({ type: 'structure', demande: 1, constats: [retrait], corrections: [retrait.correction!], ignores: { constats: [], roles: [] } });
   const section = texteDeLaSection(banc.racine);
-  assert.ok(section.includes('Retirer les scopes de 1 variable de'), section);
+  assert.ok(section.includes('Retirer les scopes de 1 variable'), section);
   assert.ok(section.includes('ne se pose pas directement sur un layer. Elle n’apparaîtra plus dans la liste des variables après la correction.'), section);
   assert.ok(section.includes('Utilisez plutôt'), section);
   assert.ok(section.includes('sur vos layers.'), section);
@@ -258,11 +258,11 @@ test('E4.3 : de la clé « Ne plus proposer » à l’écran, le constat de scop
   const sansProposition = scopes('C63:k1:scopes', 'primary/ring', { correction: undefined });
   banc.structure.recevoir({ type: 'structure', demande: 1, constats: [sansProposition], corrections: [], ignores: { constats: [], roles: [] } });
   const section = comme(banc.racine.querySelectorAll('.section-element').find((candidat) => candidat.dataset.element === 'scopes'));
-  assert.equal(section.querySelectorAll('.bloc-constat').length, 1);
+  assert.equal(section.querySelectorAll('.carte-constat').length, 1);
   assert.equal(comme(section.querySelector('.bande-element .nombre')).textContent, '1');
   banc.structure.demander();
   banc.structure.recevoir({ type: 'structure', demande: 2, constats: [], corrections: [], ignores: { constats: [{ ...sansProposition }], roles: [] } });
-  const ignores = banc.racine.querySelectorAll('.bloc-constat').filter((carte) => carte.classes.has('muette'));
+  const ignores = banc.racine.querySelectorAll('.carte-constat').filter((carte) => carte.classes.has('carte-constat-muette'));
   assert.equal(ignores.length, 1, 'le constat ignoré a sa carte muette sous Ignorés');
 });
 

@@ -30,7 +30,7 @@ import { creerCalculateurDeNoms, estCalculDesNoms } from './nomenclature/calculD
 import { estReglesRecues } from './nomenclature/reglesRecues';
 import { creerActualisation, joindreLesReperes, texteDeLaLecture } from './tokens/actualisation';
 import { monterStructure } from './structure';
-import type { Noms } from './structure/lecture';
+import { rampeDeLaPalette, type Noms } from './structure/lecture';
 import { versSandbox } from './pont';
 import { installerSurvol } from './survol';
 import { creerTable } from './table';
@@ -152,6 +152,7 @@ const noms: Noms = {
     const trouvee = [...(etat.index?.variables.values() ?? [])].find((variable) => noms.nom(variable.id) === nom);
     return trouvee?.id ?? null;
   },
+  rampe: (palette) => rampeDeLaPalette(etat.index, palette),
 };
 /** L'actualisation du mode Tokens : le message de lecture dans l'onglet Constats, puis la durée de l'analyse à sa fin. */
 const actualisation = creerActualisation({

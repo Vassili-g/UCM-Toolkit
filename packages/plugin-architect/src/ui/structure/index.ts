@@ -17,7 +17,8 @@ import { creerAlerte } from 'ucm-plugin-socle/src/ui/Alerte';
 import { TEXTES } from '../textes';
 import { monterLePied } from '../tokens/cochage';
 import { monterAFaire } from './aFaire';
-import { poserLesMorceaux } from './carte';
+import { rendreLesMorceaux } from 'ucm-plugin-socle/src/ui/Morceaux';
+import { enMorceaux } from './carte';
 import { monterLesCorrections } from './corrections';
 import { GROUPES, lireLInformationDuTheme, lireLesConstats, lireLesCorrections, type GroupeDeConstat, type Noms } from './lecture';
 import { creerLesMesuresDuPanneau, monterLeRapportDeTokens } from './rapport';
@@ -95,7 +96,7 @@ export function monterStructure(coquille: Coquille, { envoyer, noms, ouvrirLaFic
       demandeDApplication = nouvelleDemande();
       envoyer({ type: 'fusionner-variables', demande: demandeDApplication, constat, garder });
     },
-  }, questionsSeules);
+  }, questionsSeules, noms.rampe);
   const hoteDuResultat = document.createElement('div');
   hoteDuResultat.className = 'page-stack';
   let recompter = (): void => {};
@@ -147,7 +148,7 @@ export function monterStructure(coquille: Coquille, { envoyer, noms, ouvrirLaFic
     if (information === null) hoteDeLInformation.replaceChildren();
     else {
       const phrase = document.createDocumentFragment();
-      poserLesMorceaux(phrase, information.phrase);
+      phrase.append(...rendreLesMorceaux(enMorceaux(information.phrase)));
       hoteDeLInformation.replaceChildren(creerAlerte('info', { texte: phrase, meta: information.statut }));
     }
     const pageDifferente = recu?.pageDifferente === true;

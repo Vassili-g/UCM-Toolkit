@@ -11,21 +11,21 @@ const { preferences, releve, groupe, chevron } = require('./aide.cjs');
 const ouvert = () => [
   preferences(), releve(releveDeStructure()), chevron('primitives'), chevron('theme'), groupe('theme', 'primary'),
   { message: messages.initial(true) }, { message: messages.bilan(1, bilanDeStructure), attendre: '.liste' },
-  { message: structure(1), attendre: '.structure-liste .bloc' },
+  { message: structure(1), attendre: '.structure-liste .carte-constat' },
 ];
 
 const ETATS = [
   {
-    id: 't-structure', titre: 'Tokens, constats à régler dans Figma', quand: 'Le designer ouvre Constats, sur le groupe primary du thème ; le premier constat à régler dans Figma est déplié.',
-    regarder: 'Six constats à régler dans Figma, sous Alias, Modes, Valeurs et Couches ; chacun a son liseré, son icône et son mot ; les chemins sont cités dans les phrases, sur fond gris ; « vise » reste du texte ; « Ouvrir la fiche » est dans le constat déplié ; les renommages de Noms ouvrent la liste.',
+    id: 't-structure', titre: 'Tokens, constats à régler dans Figma', quand: 'Le designer ouvre Constats, sur le groupe primary du thème ; les cartes sont ouvertes, sans pli.',
+    regarder: 'Six constats à régler dans Figma, sous Alias, Modes, Valeurs et Couches ; chacun a son liseré, son icône et son mot ; les chemins sont cités dans les phrases, sur fond gris ; « vise » reste du texte ; « Ouvrir la fiche » est dans la rangée d’actions de la carte ; les renommages de Noms ouvrent la liste.',
     existe: true,
-    atteinte: [...ouvert(), { clic: '#panneau-a-appliquer .bloc-constat .bloc-bouton' }],
+    atteinte: ouvert(),
   },
   {
-    id: 't-portees', titre: 'Constats, modes et scopes', quand: 'Les corrections de la structure sont dans les sections Modes et Scopes de Constats, sans filtre de collection ; les deux cartes sont dépliées.',
+    id: 't-portees', titre: 'Constats, modes et scopes', quand: 'Les corrections de la structure sont dans les sections Modes et Scopes de Constats, sans filtre de collection.',
     regarder: 'Dans la section Modes, « Viser la rampe Dark » avec brands/success/light/600 devenant dark ; dans la section Scopes, trois variables de surface qui passent de Show in all à Frame fill et Shape fill, en deux colonnes ; chaque section a « Tout cocher » et « Tout décocher » sous sa bande ; les cases sont décochées, le pied dit « Aucune correction cochée » et Appliquer est inactif.',
     existe: true,
-    atteinte: [...ouvert(), { clic: '.puce-x' }, { clic: '.section-element[data-element="modes"] .bloc-bouton' }, { clic: '.section-element[data-element="scopes"] .bloc-bouton' }],
+    atteinte: [...ouvert(), { clic: '.puce-x' }],
   },
 ];
 
@@ -43,9 +43,8 @@ const ouvertIntegrite = (donneesDuReleve, constats, attendre, ignores) => [
   { message: integrite.reponse(constats, 1, ignores), attendre },
   { clic: '.puce-x' },
 ];
-const CARTES_DE_CORRECTION = '#panneau-a-appliquer .structure-liste .bloc';
-const CARTES_A_FAIRE = '#panneau-a-appliquer .structure-liste .bloc-constat';
-const premiereCarte = { clic: '#panneau-a-appliquer .structure-liste .bloc-bouton' };
+const CARTES_DE_CORRECTION = '#panneau-a-appliquer .structure-liste .carte-constat';
+const CARTES_A_FAIRE = '#panneau-a-appliquer .structure-liste .carte-constat';
 /** Toutes les cases arrivent décochées : « Tout cocher » du pied les coche, puis Appliquer du pied commun écrit la structure. */
 const toutCocher = { clic: '#panneau-a-appliquer .corrections-pied .cocher-global' };
 const appliquerLaStructure = { clic: '#panneau-a-appliquer .corrections-pied .btn-primary' };
@@ -55,15 +54,15 @@ const relecture = { message: integrite.reponse([], 3) };
 ETATS.push(
   {
     id: 't-variables-manquantes', titre: 'Tokens, variables manquantes', quand: 'Le fichier n’a ni surface/subtle ni surface/divider dans ses 11 palettes, et neutral n’a pas page/foreground ; l’écriture des noms est choisie.',
-    regarder: 'Dans la section Variables manquantes, sous la bande, « Tout cocher » et « Tout décocher » ; une carte par rôle, décochée, avec la phrase « Créer … dans 11 palettes de theme » ; la première est dépliée : une ligne par palette, le nom absent, puis ses alias Light et Dark et ses scopes ; le pied dit « Aucune correction cochée », « Tout cocher » est à côté d’Appliquer, qui est inactif.',
+    regarder: 'Dans la section Variables manquantes, sous la bande, « Tout cocher » et « Tout décocher » ; une carte par rôle, avec la phrase « Créer … dans 11 palettes de theme » et, dans son encart, une ligne par palette décochée : le nom absent, puis ses alias Light et Dark et ses scopes ; le pied dit « Aucune correction cochée », « Tout cocher » est à côté d’Appliquer, qui est inactif.',
     existe: true,
-    atteinte: [...ouvertIntegrite(integrite.releveDeBase(), integrite.manquantes, CARTES_DE_CORRECTION), premiereCarte],
+    atteinte: [...ouvertIntegrite(integrite.releveDeBase(), integrite.manquantes, CARTES_DE_CORRECTION)],
   },
   {
     id: 't-crans', titre: 'Tokens, crans', quand: 'Les variables surface visent en Dark les crans de l’ancienne table.',
-    regarder: 'Dans la section Nuances, une carte par rôle et par mode, décochée, qui dit le cran attendu, le cran visé et que la couleur change ; la première est dépliée : le segment qui change prend la couleur de sa colonne ; sous la bande, « Tout cocher » et « Tout décocher » ; le pied dit « Aucune correction cochée ».',
+    regarder: 'Dans la section Nuances, une carte par rôle et par mode, décochée, qui dit le cran attendu, le cran visé et que la couleur change ; dans l’encart, le segment qui change prend la couleur de sa colonne ; sous la bande, « Tout cocher » et « Tout décocher » ; le pied dit « Aucune correction cochée ».',
     existe: true,
-    atteinte: [...ouvertIntegrite(integrite.releveDeBase(), integrite.crans, CARTES_DE_CORRECTION), premiereCarte],
+    atteinte: [...ouvertIntegrite(integrite.releveDeBase(), integrite.crans, CARTES_DE_CORRECTION)],
   },
   {
     id: 't-sans-ecriture', titre: 'Tokens, écriture non choisie', quand: 'Nomenclature n’a pas encore choisi l’écriture des noms : Architect ne crée aucune variable.',
@@ -73,9 +72,9 @@ ETATS.push(
   },
   {
     id: 't-sens-inconnu', titre: 'Tokens, texte des boutons à contre-sens', quand: 'Le texte des boutons de primary vise le noir en Light quand les autres rôles de la palette attendent le blanc : UCM ne corrige pas ce choix et pose la question.',
-    regarder: 'Une carte à vérifier dans la section Nuances, dépliée : la phrase de la question, la variable en lieu, les deux cibles possibles en Light.',
+    regarder: 'Une carte question dans la section Nuances : la phrase de la question, la variable en lieu, les deux cibles possibles en Light.',
     existe: true,
-    atteinte: [...ouvertIntegrite(integrite.releveAuxEcarts(), integrite.sensInconnu, CARTES_A_FAIRE), { clic: '#panneau-a-appliquer .bloc-constat .bloc-bouton' }],
+    atteinte: ouvertIntegrite(integrite.releveAuxEcarts(), integrite.sensInconnu, CARTES_A_FAIRE),
   },
   {
     id: 't-integrite-a-faire', titre: 'Tokens, constats d’intégrité', quand: 'Un fichier aux écarts de toute sorte : un groupe sans alias, une rampe sans cran, un theme sans Dark, un type, un rangement, des couches.',
@@ -125,12 +124,12 @@ ETATS.push(
     atteinte: ouvertIntegrite(integrite.releveDeBase(), encoreAFaire, CARTES_A_FAIRE, { constats: [dividerDePrimary], roles: ['surface/subtle'] }),
   },
   {
-    id: 't-menu-ignorer', titre: 'Tokens, menu Ignorer', quand: 'Le designer ouvre la carte d’un rôle absent d’une palette et clique sur Ignorer.',
-    regarder: 'Un menu sous le bouton Ignorer, à deux choix : « Pour cette palette » et « Dans tout le fichier » ; la carte ne grandit pas.',
+    id: 't-menu-ignorer', titre: 'Tokens, menu Ignorer', quand: 'Le designer clique sur « ⋯ » dans la carte d’un rôle absent d’une palette.',
+    regarder: 'Un menu sous « ⋯ », à deux choix : « Ignorer pour cette palette » et « Ignorer dans tout le fichier » ; la carte ne grandit pas.',
     existe: true,
     atteinte: [
       ...ouvertIntegrite(integrite.releveDeBase(), integrite.sansEcriture.slice(0, 3), CARTES_A_FAIRE),
-      { clic: '#panneau-a-appliquer .bloc-constat .bloc-bouton' }, { clic: '#panneau-a-appliquer .ignorer-hote button' },
+      { clic: '#panneau-a-appliquer .carte-constat-plus' },
     ],
   },
   {
@@ -141,9 +140,9 @@ ETATS.push(
   },
   {
     id: 't-retrait-de-scopes', titre: 'Corrections, retrait de scopes', quand: 'Deux variables de brands portent encore le scope Show in all, et theme les vise.',
-    regarder: 'Dans la section Scopes, une carte « Retirer les scopes de 2 variables de brands », décochée et dépliée : sous le titre, « Une variable de brands ne se pose pas directement sur un layer. Elle n’apparaîtra plus dans la liste des variables après la correction. » ; la colonne « Après l’application » dit « aucun scope » et, dessous, « Utilisez plutôt » suivi de la variable de theme qui la vise, « sur vos layers. ».',
+    regarder: 'Dans la section Scopes, une carte « Retirer les scopes de 2 variables de brands », dont les deux lignes sont décochées : sous le titre, « Une variable de brands ne se pose pas directement sur un layer. Elle n’apparaîtra plus dans la liste des variables après la correction. » ; la colonne « Après l’application » dit « aucun scope » et, dessous, « Utilisez plutôt » suivi de la variable de theme qui la vise, « sur vos layers. ».',
     existe: true,
-    atteinte: [...ouvertIntegrite(integrite.releveDeBase(), integrite.libraryEtScopes, CARTES_DE_CORRECTION), premiereCarte],
+    atteinte: [...ouvertIntegrite(integrite.releveDeBase(), integrite.libraryEtScopes, CARTES_DE_CORRECTION)],
   },
   {
     id: 't-scopes-sans-variable-visante', titre: 'Tokens, scope d’une variable que rien ne vise', quand: 'Une variable de brands porte encore le scope Show in all, et aucune variable d’une autre collection ne la vise.',
@@ -328,10 +327,10 @@ ETATS.push(
     atteinte: ouvertEnTete(e4a.sensPartage, CARTES_A_FAIRE),
   },
   {
-    id: 't-couches-groupees', titre: 'Tokens, couches groupées', quand: 'Huit couleurs de theme visent primitives sur deux modes, une vise layout ; le designer ouvre la première carte.',
-    regarder: 'Dans Couches, une carte par couple de collection et de couche visée : « 4 variables de theme visent primitives, sur 2 modes. » et « 1 variable de theme vise layout, sur 1 mode. » ; sous la phrase, « Choisissez une cible dans brands ou utility dans la fenêtre Variables » puis « Voir les 4 variables » ; la carte ouverte liste les quatre variables, une par ligne.',
+    id: 't-couches-groupees', titre: 'Tokens, couches groupées', quand: 'Huit couleurs de theme visent primitives sur deux modes, une vise layout ; le designer lit la première carte.',
+    regarder: 'Dans Couches, une carte par couple de collection et de couche visée : « 4 variables de theme visent primitives, sur 2 modes. » et « 1 variable de theme vise layout, sur 1 mode. » ; sous la phrase, « Choisissez une cible dans brands ou utility dans la fenêtre Variables » ; l’encart liste les quatre variables, une par ligne.',
     existe: true,
-    atteinte: [...ouvertEnTete(e4a.couches, CARTES_A_FAIRE), { clic: '#panneau-a-appliquer .bloc-constat .bloc-bouton' }],
+    atteinte: ouvertEnTete(e4a.couches, CARTES_A_FAIRE),
   },
   {
     id: 't-theme-non-reconnu', titre: 'Tokens, aucune collection theme', quand: 'Le fichier a des collections UCM mais aucune ne se lit comme theme ; il garde un constat de rangement.',
@@ -349,7 +348,7 @@ ETATS.push(
 
 /*
  * Lots E4b et E4c. Une lecture qui n'aboutit pas le dit ; chaque motif de saut a sa phrase ; un constat de scopes sans sa proposition
- * garde sa carte ; le rôle écrit deux fois se fusionne d'un clic sur « Garder … ».
+ * garde sa carte ; le rôle écrit deux fois se fusionne en choisissant « Garder … » puis Choisir.
  */
 const echec = (cause) => [
   preferences(), releve(integrite.releveDeBase()),
@@ -358,7 +357,8 @@ const echec = (cause) => [
   { clic: '.puce-x' },
 ];
 const idsDeScopes = integrite.libraryEtScopes.filter((constat) => constat.correction && constat.correction.sorte === 'scope').map((constat) => constat.correction.id);
-const choixDeFusion = '#panneau-a-appliquer .constat-choix-ligne button';
+/** Le designer coche la première réponse de la carte, puis clique Choisir, grisé jusque-là. */
+const choixDeFusion = [{ clic: '#panneau-a-appliquer .carte-constat-reponse input' }, { clic: '#panneau-a-appliquer [data-action="choisir"]' }];
 
 ETATS.push(
   {
@@ -390,31 +390,31 @@ ETATS.push(
   },
   {
     id: 't-scopes-sans-proposition', titre: 'Tokens, scopes sans proposition', quand: 'Le designer a retiré la proposition de deux constats de scopes : ils restent à régler, sans correction à cocher.',
-    regarder: 'Dans la section Scopes, deux cartes à corriger sans case ni bouton d’écriture : « Aujourd’hui, son scope est Show in all. » et « Aujourd’hui, ses scopes sont Show in all, Text fill. », chacune avec sa variable en lieu et « Ouvrir la fiche » une fois dépliée.',
+    regarder: 'Dans la section Scopes, deux cartes à corriger sans case ni bouton d’écriture : « Aujourd’hui, son scope est Show in all. » et « Aujourd’hui, ses scopes sont Show in all, Text fill. », chacune avec sa variable dans la ligne Où et « Ouvrir la fiche » dans sa rangée d’actions.',
     existe: true,
     atteinte: ouvertEnTete(e4a.scopesSansProposition, CARTES_A_FAIRE),
   },
   {
     id: 't-fusion-de-variables', titre: 'Tokens, rôle écrit deux fois', quand: 'La palette primary écrit surface/default deux fois : le kit pose la question, chaque variable porte sa clé.',
-    regarder: 'Dans Valeurs, une carte « 2 variables portent le rôle surface/default. » ; ses deux choix sont des boutons texte, « Garder primary/surface/default » et « Garder primary/surface/Default » ; aucune case n’est cochée et le pied ne propose rien.',
+    regarder: 'Dans Valeurs, une carte « 2 variables portent le rôle surface/default. » ; ses deux choix sont des réponses de l’encart, « Garder primary/surface/default » et « Garder primary/surface/Default » ; aucune n’est choisie et Choisir est grisé ; aucune case n’est cochée et le pied ne propose rien.',
     existe: true,
     atteinte: ouvertEnTete([e4a.roleEnDoubleFusion], CARTES_A_FAIRE),
   },
   {
-    id: 't-fusion-ecrite', titre: 'Tokens, fusion écrite', quand: 'Le designer a cliqué « Garder primary/surface/default » : le sandbox a fusionné, la relecture ne trouve plus de doublon.',
+    id: 't-fusion-ecrite', titre: 'Tokens, fusion écrite', quand: 'Le designer a choisi « Garder primary/surface/default » puis cliqué Choisir : le sandbox a fusionné, la relecture ne trouve plus de doublon.',
     regarder: 'La ligne verte « 1 correction écrite. » en tête de l’onglet ; la carte du rôle en double a disparu après la relecture.',
     existe: true,
     atteinte: [
-      ...ouvertEnTete([e4a.roleEnDoubleFusion], CARTES_A_FAIRE), { clic: choixDeFusion },
+      ...ouvertEnTete([e4a.roleEnDoubleFusion], CARTES_A_FAIRE), ...choixDeFusion,
       { message: { type: 'structure-appliquee', demande: 2, ecrites: 1, sautees: [], sansAnnulation: [] }, attendre: '#panneau-a-appliquer .resultat:not([hidden])' }, relecture,
     ],
   },
   {
-    id: 't-fusion-sautee', titre: 'Tokens, fusion sautée', quand: 'Le designer a cliqué « Garder … » ; Figma a refusé une écriture en route.',
-    regarder: 'La ligne verte « 0 corrections écrites, 1 sautée. » et, dessous, « Figma a refusé l’écriture. Recommencez, ou faites-la dans la fenêtre Variables. » ; la carte du rôle en double reste, ses boutons aussi.',
+    id: 't-fusion-sautee', titre: 'Tokens, fusion sautée', quand: 'Le designer a choisi « Garder … » puis cliqué Choisir ; Figma a refusé une écriture en route.',
+    regarder: 'La ligne verte « 0 corrections écrites, 1 sautée. » et, dessous, « Figma a refusé l’écriture. Recommencez, ou faites-la dans la fenêtre Variables. » ; la carte du rôle en double reste, avec ses réponses et son bouton Choisir.',
     existe: true,
     atteinte: [
-      ...ouvertEnTete([e4a.roleEnDoubleFusion], CARTES_A_FAIRE), { clic: choixDeFusion },
+      ...ouvertEnTete([e4a.roleEnDoubleFusion], CARTES_A_FAIRE), ...choixDeFusion,
       { message: { type: 'structure-appliquee', demande: 2, ecrites: 0, sautees: [{ id: e4a.roleEnDoubleFusion.id, motif: 'erreur' }], sansAnnulation: [] }, attendre: '#panneau-a-appliquer .resultat:not([hidden])' },
       { message: integrite.reponse([e4a.roleEnDoubleFusion], 3) },
     ],
@@ -530,7 +530,7 @@ for (const [id, nom, titre, quand, regarder, correction] of [
 ]) {
   ETATS.push({
     id, titre, quand, regarder, existe: true,
-    atteinte: [...ouvrirLesLiens(liens[nom], correction ? CARTES_DE_CORRECTION : CARTES_A_FAIRE), ...(correction ? [premiereCarte] : [])],
+    atteinte: ouvrirLesLiens(liens[nom], correction ? CARTES_DE_CORRECTION : CARTES_A_FAIRE),
   });
 }
 
