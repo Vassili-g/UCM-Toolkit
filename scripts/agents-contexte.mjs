@@ -181,11 +181,12 @@ export function lireStatuts(sortieGit) {
 }
 
 /**
- * Les cinq listes de `diff`. `citeurs(chemin)` rend les fichiers Markdown
+ * Les six listes de `diff`. `citeurs(chemin)` rend les fichiers Markdown
  * qui contiennent le chemin littéral. `sources` est le contenu de
- * `docs/inventaire/sources.json` (`{ vues: { <vue>: [<chemin ou motif>] } }`),
- * ou `null` s'il n'existe pas : une vue est à régénérer quand une de ses
- * sources correspond à un fichier modifié ou supprimé.
+ * `docs/inventaire/sources.json` (`{ vues: { <vue>: [motifs] }, sections: { <id>: [motifs] } }`),
+ * ou `null` s'il n'existe pas : une vue est à régénérer, et une section du
+ * gabarit à relire, quand un de ses motifs correspond à un fichier modifié ou
+ * supprimé.
  */
 export function diff(manifeste, { modifies, supprimes }, contexte, citeurs, sources) {
   const domiciles = new Set();
@@ -205,6 +206,11 @@ export function diff(manifeste, { modifies, supprimes }, contexte, citeurs, sour
     const touche = [...modifies, ...supprimes].some((chemin) => motifs.some((motif) => correspond(motif, chemin)));
     if (touche) vues.add(`${vue} : npm run vues`);
   }
+  const sections = new Set();
+  for (const [id, motifs] of Object.entries(sources?.sections ?? {})) {
+    const touche = [...modifies, ...supprimes].some((chemin) => motifs.some((motif) => correspond(motif, chemin)));
+    if (touche) sections.add(`${id} (gabarit.html)`);
+  }
   const trie = (ensemble) => [...ensemble].sort();
   return {
     "Domiciles à relire": trie(domiciles),
@@ -212,7 +218,21 @@ export function diff(manifeste, { modifies, supprimes }, contexte, citeurs, sour
     "Vérifications": trie(verifications),
     "Documents qui citent un chemin supprimé ou renommé": trie(citant),
     "Vues à régénérer": trie(vues),
+    "Sections de l'inventaire à relire": trie(sections),
   };
+}
+
+/**
+ * Refuse une clé de `sources.sections` qui n'est l'`id` d'aucune
+ * `<section class="partie">` du gabarit de l'inventaire.
+ */
+export function verifierSections(sources, gabarit) {
+  const ids = new Set(
+    [...gabarit.matchAll(/<section class="partie[^"]*" id="([^"]+)"/g)].map((m) => m[1]),
+  );
+  for (const id of Object.keys(sources?.sections ?? {})) {
+    if (!ids.has(id)) throw new Error(`sources.json : la section « ${id} » n'existe pas dans docs/inventaire/gabarit.html.`);
+  }
 }
 
 /** Table Markdown « Domaine | Fichier | Chemins », générée depuis le manifeste. */
@@ -289,7 +309,10 @@ function citeursGit(racine) {
 
 function sourcesDesVues(racine) {
   const fichier = join(racine, "docs", "inventaire", "sources.json");
-  return existsSync(fichier) ? JSON.parse(readFileSync(fichier, "utf8")) : null;
+  if (!existsSync(fichier)) return null;
+  const sources = JSON.parse(readFileSync(fichier, "utf8"));
+  verifierSections(sources, readFileSync(join(racine, "docs", "inventaire", "gabarit.html"), "utf8"));
+  return sources;
 }
 
 function afficherListes(listes) {
