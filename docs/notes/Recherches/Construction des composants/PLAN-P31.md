@@ -169,11 +169,11 @@ P37 livre les faits de nommage de `LayerLu` en 2.2 et les propositions de nom de
       - Fin : les six cas passent. Le parcours de C1 reste la preuve d'Appliquer, car ce sous-lot ne change aucune écriture.
       - Dépend de : 3.41, 3.33.
       - Agent : `implementeur`.
-  - [ ] 3.2d Lot D, plugin jetable de `_local/recreation-composants/dupliquer-variantes/`, hors de Git.
+  - [x] 3.2d Lot D, plugin jetable de `_local/recreation-composants/dupliquer-variantes/`, hors de Git.
     - Objectif : le plugin propose une copie sans liaison, et refuse une source liée sinon (Z3). Le mode d'emploi fait un lancement par style structurel (X16). Un axe ajouté se reprend sans perdre le jeu précédent, gardé jusqu'à la validation de son remplaçant (X18). Le mode d'emploi place le contrôle visuel après la liaison (Z4).
     - Fin : les tests de la logique du plugin passent avec les cas ci-dessous.
     - Tests principaux : (1) une source liée est refusée, avec l'option de copie sans liaison ; (2) la copie ne porte aucune variable de couleur ni de taille ; (3) un lancement par style écarte les autres styles ; (4) un axe ajouté laisse le jeu précédent intact.
-    - [ ] 3.51 D1, copie sans liaison et lancement par style (Z3, X16).
+    - [x] 3.51 D1, copie sans liaison et lancement par style (Z3, X16). Fait par Codex le 2026-12-09, hors de Git : 28 tests passent.
       - Objectif : refuser une source liée et proposer une copie sans liaison. Retirer les liaisons de couleur et de taille de la copie, y compris les plages et les descendants. Lancer la duplication séparément pour chaque style structurel.
       - Fichiers : `_local/recreation-composants/dupliquer-variantes/src/logique.js`, `_local/recreation-composants/dupliquer-variantes/src/code.js`, `_local/recreation-composants/dupliquer-variantes/src/ui.html`, `_local/recreation-composants/dupliquer-variantes/tests/logique.test.cjs`, `_local/recreation-composants/dupliquer-variantes/LISEZMOI.txt`. Créer `_local/recreation-composants/dupliquer-variantes/tests/ecriture.test.cjs` pour les doubles Figma. `build.cjs` régénère `code.js` et `ui.html` du même dossier local.
       - Fonctions à réemployer : `Logique.planifier`, `Logique.lireNom`, `Logique.nomDe`, `Logique.combinaisons` et `Logique.placer` dans `_local/recreation-composants/dupliquer-variantes/src/logique.js`, `cible` et `creer` dans `_local/recreation-composants/dupliquer-variantes/src/code.js`. Ajouter la lecture des liaisons et leur retrait sur la seule copie.
@@ -182,7 +182,7 @@ P37 livre les faits de nommage de `LayerLu` en 2.2 et les propositions de nom de
       - Fin : les cinq cas et les 13 tests actuels passent. Le mode d'emploi décrit un lancement par style. Le dossier reste hors de Git. Le bouton local de création remplace Appliquer pour ces tests, qui vont jusqu'au vrai `src/code.js`.
       - Dépend de : 3.1.
       - Agent : `implementeur`.
-    - [ ] 3.52 D2, ajout d'axe et conservation du jeu (X18, Z4).
+    - [x] 3.52 D2, ajout d'axe et conservation du jeu (X18, Z4). Fait par Codex le 2026-12-09, hors de Git. Le designer choisit la valeur des variantes déjà dessinées pour chaque propriété ajoutée. « Annuler la validation » garde les deux jeux, et le designer choisit celui qu'il conserve.
       - Objectif : préparer un jeu de remplacement quand un axe s'ajoute. Garder le jeu précédent jusqu'à la validation du remplaçant. Placer le contrôle visuel après la liaison dans le mode d'emploi. Décision du mainteneur : un bouton « Valider le nouveau jeu » du plugin valide le remplaçant. L'ancien jeu reste sur la page, renommé, et le mainteneur le supprime lui-même.
       - Fichiers : `_local/recreation-composants/dupliquer-variantes/src/logique.js`, `_local/recreation-composants/dupliquer-variantes/src/code.js`, `_local/recreation-composants/dupliquer-variantes/src/ui.html`, `_local/recreation-composants/dupliquer-variantes/tests/logique.test.cjs`, `_local/recreation-composants/dupliquer-variantes/tests/ecriture.test.cjs` (créé en D1), `_local/recreation-composants/dupliquer-variantes/LISEZMOI.txt`. `build.cjs` régénère les deux sorties locales.
       - Fonctions à réemployer : `Logique.planifier`, `Logique.prefillDepuisJeu`, `Logique.nomDe` et `Logique.placer` dans `_local/recreation-composants/dupliquer-variantes/src/logique.js`, `creer` dans `_local/recreation-composants/dupliquer-variantes/src/code.js`.
