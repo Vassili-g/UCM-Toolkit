@@ -1954,6 +1954,7 @@ des feuilles portent des modes sans que la racine déclare d'axe vient d'un
 export antérieur, que `ucm tokens css` refuse en demandant un réexport.
 
 **4. DTCG** : chaque variable → `{ $value, $type }`, groupes = objets imbriqués.
+Une description de variable non vide après retrait des espaces de bord est recopiée telle quelle dans `$description`, après `$type` et avant `$extensions` si ces extensions existent.
 Types : `COLOR`→`color` ; `FLOAT`→`dimension` **sauf** groupes sans
 unité (`opacity`, `fontweight` / `font-weight`, `z-index`, `aspect-ratio`) →
 `number` ; `STRING`→`string`, sauf la graisse reconnue du point 1 → `number` et
