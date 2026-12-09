@@ -57,8 +57,9 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 
 ## src/tokens/
 - collections.ts : relevé des collections, dossiers, libraries atteintes et constats bornés aux variables exportées
+- changements.ts : aplati compact des publications de tokens et comparaison par identifiant puis chemin ; tests/changements.test.ts
 - choix.ts : forme du choix de l'export (`com.ucm.selection`) : rapprochement des entrées avec les collections ouvertes (identifiant, puis préfixe), apparues, gestes de cochage, rangement ; fonctions pures
-- exportTokens.ts : export DTCG
+- exportTokens.ts : export DTCG ; `construireLesTokens(lecture, choix?)` applique le choix (collections, dossiers, modes, rangées d'extension), écrit `com.ucm.id` sur chaque feuille et `com.ucm.selection` à la racine ; tests/filtreDeLExport.test.ts
 - familles.ts : type d'une famille STRING, décidé sur une composante d'alias
 - graisses.ts : type d'une graisse STRING, décidé sur tout le graphe d'alias
 - mouvement.ts : une TIMING en durée, une EASING en courbe, et les easings sans courbe

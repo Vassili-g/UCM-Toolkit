@@ -1,0 +1,142 @@
+/** Aplati compact des publications de tokens et comparaison de leurs feuilles, sans lecture de Figma. */
+import {
+  EXTENSION_ALIAS_OPACITE_TOKENS, EXTENSION_ID_TOKENS, EXTENSION_MODES_TOKENS,
+  EXTENSION_SELECTION_TOKENS, EXTENSION_SURCHARGES_TOKENS, valeurDuToken,
+  type DocumentDeTokens, type SelectionDeTokens, type TokenDeDocument,
+} from '@ucm-kit/core/format';
+import { axesDeTokens, cheminDeReference, indexerTokensDtcg, valeurDansLeContexte } from '@ucm-kit/core/lecteurs';
+import { hexaDeFigma } from '@ucm-kit/core/emplois';
+import { empreinteDuContrat } from 'ucm-plugin-socle/src/composant/contract/mesure';
+
+/** Clés rangées sur le poste : chemin, identifiant, type, valeurs, opacité, description, surcharges, hexadécimaux. */
+export interface FeuilleAplatie {
+  p: string;
+  i?: string;
+  t: TokenDeDocument['$type'];
+  v: Record<string, string>;
+  o?: string;
+  d?: string;
+  e?: string;
+  h?: Record<string, string>;
+}
+
+/** Les feuilles et la sélection du document ; aucune valeur brute n'est conservée. */
+export interface TokensAplatis {
+  f: FeuilleAplatie[];
+  s?: SelectionDeTokens;
+}
+
+/** Une entrée exploitable par la liste des changements, sans texte destiné au designer. */
+export interface ChangementDeToken {
+  nature: 'modifiee' | 'renommee' | 'nouvelle' | 'retiree' | 'collection-exclue';
+  avant?: FeuilleAplatie;
+  apres?: FeuilleAplatie;
+  modifiee?: boolean;
+  mode?: string;
+  prefixe?: string;
+  nombre?: number;
+}
+
+// Les objets deviennent des entrées triées et marquées : leur ordre ne change pas l'empreinte, ni leur forme avec celle d'un tableau.
+function formeStable(valeur: unknown): unknown {
+  if (Array.isArray(valeur)) return ['tableau', valeur.map(formeStable)];
+  if (valeur !== null && typeof valeur === 'object') {
+    const objet = valeur as Record<string, unknown>;
+    return ['objet', Object.keys(objet).sort().map((cle) => [cle, formeStable(objet[cle])])];
+  }
+  return valeur;
+}
+
+function empreinte(valeur: unknown): string {
+  return empreinteDuContrat(JSON.stringify(formeStable(valeur)));
+}
+
+function valeursDe(feuille: TokenDeDocument): Record<string, TokenDeDocument['$value']> {
+  const modes = feuille.$extensions?.[EXTENSION_MODES_TOKENS];
+  return modes && Object.keys(modes).length > 0 ? modes : { '': feuille.$value };
+}
+
+function hexadecimal(document: DocumentDeTokens, valeur: unknown, contexte: Record<string, string>): string | undefined {
+  const visites = new Set<string>();
+  let reference = cheminDeReference(valeur);
+  while (reference !== null) {
+    if (visites.has(reference)) return undefined;
+    visites.add(reference);
+    valeur = valeurDansLeContexte(document, reference, contexte);
+    reference = cheminDeReference(valeur);
+  }
+  const couleur = valeurDuToken('color', valeur);
+  if ('refus' in couleur) return undefined;
+  const [r, g, b] = couleur.valeur.components;
+  const hexa = hexaDeFigma({ r, g, b, a: couleur.valeur.alpha }, { alpha: true });
+  return hexa.length === 7 ? `${hexa}FF` : hexa;
+}
+
+/** Aplatit un document publié ; les empreintes lisent les références brutes et les pastilles seules les résolvent. */
+export function aplatirLesTokens(document: DocumentDeTokens): TokensAplatis {
+  const axes = axesDeTokens(document).axes;
+  const f: FeuilleAplatie[] = [];
+  for (const [p, contenu] of indexerTokensDtcg(document)) {
+    const feuille = contenu as TokenDeDocument & { $description?: string };
+    const extensions = feuille.$extensions;
+    const valeurs = valeursDe(feuille);
+    const h: Record<string, string> = {};
+    if (feuille.$type === 'color') {
+      for (const [mode, valeur] of Object.entries(valeurs)) {
+        const contexte = Object.fromEntries(axes.filter((axe) => axe.modes.includes(mode)).map((axe) => [axe.nom, mode]));
+        const hexa = hexadecimal(document, valeur, contexte);
+        if (hexa !== undefined) h[mode] = hexa;
+      }
+    }
+    f.push({
+      p, t: feuille.$type,
+      ...(extensions?.[EXTENSION_ID_TOKENS] === undefined ? {} : { i: extensions[EXTENSION_ID_TOKENS] }),
+      v: Object.fromEntries(Object.entries(valeurs).map(([mode, valeur]) => [mode, empreinte(valeur)])),
+      ...(extensions?.[EXTENSION_ALIAS_OPACITE_TOKENS] === undefined ? {} : { o: empreinte(extensions[EXTENSION_ALIAS_OPACITE_TOKENS]) }),
+      ...(feuille.$description === undefined ? {} : { d: empreinte(feuille.$description) }),
+      ...(extensions?.[EXTENSION_SURCHARGES_TOKENS] === undefined ? {} : { e: empreinte(extensions[EXTENSION_SURCHARGES_TOKENS]) }),
+      ...(Object.keys(h).length === 0 ? {} : { h }),
+    });
+  }
+  const selection = document.$extensions?.[EXTENSION_SELECTION_TOKENS];
+  return { f, ...(selection === undefined ? {} : { s: JSON.parse(JSON.stringify(selection)) as SelectionDeTokens }) };
+}
+
+function ecarts(avant: FeuilleAplatie, apres: FeuilleAplatie): { modifiee: boolean; mode?: string } {
+  const modes = [...new Set([...Object.keys(avant.v), ...Object.keys(apres.v)])].filter((mode) => avant.v[mode] !== apres.v[mode]);
+  const autres = avant.t !== apres.t || avant.o !== apres.o || avant.d !== apres.d || avant.e !== apres.e;
+  return {
+    modifiee: autres || modes.length > 0,
+    ...(!autres && modes.length === 1 && modes[0] !== '' ? { mode: modes[0] } : {}),
+  };
+}
+
+/** Apparie par identifiant, puis par chemin pour les anciennes feuilles sans identifiant ; regroupe les collections exclues. */
+export function comparerLesTokens(ancien: TokensAplatis, nouveau: TokensAplatis): ChangementDeToken[] {
+  const parId = new Map(ancien.f.filter((feuille) => feuille.i !== undefined).map((feuille) => [feuille.i!, feuille]));
+  const sansId = new Map(ancien.f.filter((feuille) => feuille.i === undefined).map((feuille) => [feuille.p, feuille]));
+  const restantes = new Set(ancien.f);
+  const changements: ChangementDeToken[] = [];
+  for (const apres of nouveau.f) {
+    const avant = (apres.i === undefined ? undefined : parId.get(apres.i)) ?? sansId.get(apres.p);
+    if (avant === undefined || !restantes.has(avant)) {
+      changements.push({ nature: 'nouvelle', apres });
+      continue;
+    }
+    restantes.delete(avant);
+    const changement = ecarts(avant, apres);
+    if (avant.p !== apres.p) changements.push({ nature: 'renommee', avant, apres, ...changement });
+    else if (changement.modifiee) changements.push({ nature: 'modifiee', avant, apres, ...changement });
+  }
+  const selection = nouveau.s;
+  const exclues = selection ? [...selection.collections, ...selection.libraries]
+    .filter(({ exportee }) => !exportee).map(({ prefixe }) => prefixe).sort((a, b) => b.length - a.length) : [];
+  const nombres = new Map<string, number>();
+  for (const avant of restantes) {
+    const prefixe = exclues.find((exclue) => avant.p.startsWith(`${exclue}.`));
+    if (prefixe === undefined) changements.push({ nature: 'retiree', avant });
+    else nombres.set(prefixe, (nombres.get(prefixe) ?? 0) + 1);
+  }
+  for (const [prefixe, nombre] of nombres) changements.push({ nature: 'collection-exclue', prefixe, nombre });
+  return changements;
+}

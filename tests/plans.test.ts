@@ -3,7 +3,9 @@
  * `PLAN-INVENTAIRE.md` sert de plan réel : ses cases indentées ne sont pas des lots.
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -45,6 +47,33 @@ test('mainteneur et attend Pn sont des marques', () => {
   assert.equal(a.marque, 'mainteneur');
   assert.equal(a.numero, '0.7');
   assert.deepEqual(b.marque, { attend: 'P1' });
+});
+
+test('« en cours : qui » est une marque de lancement, seule ou combinée aux autres morceaux de la parenthèse', () => {
+  const [seule, anonyme, attend, hash, sans] = lireLePlan([
+    '- [ ] 1.6 (en cours : implementeur-exigeant) Filtre.',
+    '- [ ] 1.7 (en cours) Rendu.',
+    '- [ ] 1.8 (en cours : Codex, attend 1.6) Suite.',
+    '- [x] 1.9 (en cours : Codex, abcdef0) Fait.',
+    '- [ ] 2 Rien.',
+  ].join('\n'));
+  assert.equal(seule.lance, 'implementeur-exigeant');
+  assert.equal(seule.marque, null);
+  assert.equal(anonyme.lance, '');
+  assert.equal(attend.lance, 'Codex');
+  assert.deepEqual(attend.dependances, ['1.6']);
+  assert.equal(hash.lance, 'Codex');
+  assert.equal(hash.fait, true);
+  assert.deepEqual(hash.hashes, [{ depot: null, hash: 'abcdef0' }]);
+  assert.equal(sans.lance, null);
+});
+
+test('un lot lancé n’est pas prêt et compte comme en cours, comme son étape', () => {
+  const lots = lireLePlan(['## Étape 1', '- [ ] 1 (en cours : Codex) A.', '- [ ] 2 B.', '## Étape 2', '- [ ] 3 C.'].join('\n'));
+  assert.equal(lotEstPret(lots[0], lots), false);
+  assert.equal(lotSuivant(lots)?.numero, '2');
+  assert.deepEqual(lotsEnCours(lots), [{ numero: '1', faits: 0, total: 0 }]);
+  assert.deepEqual(etapesEnCours(lots).map((etape) => etape.groupe), ['Étape 1']);
 });
 
 test("le point final du numéro, les noms d'agents de tête et les liens sont retirés", () => {
@@ -203,4 +232,20 @@ test('etapesEnCours : sans étape commencée, la première étape qui a un lot p
 test('lotsEnCours ne rend que les lots dont une partie des sous-lots est cochée', () => {
   assert.deepEqual(lotsEnCours(lotsDuPlan), [{ numero: '2.2', faits: 1, total: 3 }]);
   assert.deepEqual(lotsEnCours(lireLePlan(['- [ ] 1 A.', '  - [x] 1a Un.', '  - [x] 1b Deux.', '- [ ] 2 B.', '  - [ ] 2a Un.'].join('\n'))), []);
+});
+
+test("`npm run piste` range les lots lancés en premier, rang « En cours », avec leur porteur", () => {
+  const racineEssai = mkdtempSync(path.join(tmpdir(), 'piste-'));
+  try {
+    const dossier = path.join(racineEssai, 'docs/notes/Recherches/Evolutions globales');
+    mkdirSync(dossier, { recursive: true });
+    writeFileSync(path.join(dossier, 'pistes.json'), JSON.stringify({ pistes: [{ id: 'P99', titreCourt: 'Essai', plan: 'PLAN.md' }] }));
+    writeFileSync(path.join(racineEssai, 'PLAN.md'), ['## Étape', '- [ ] 1 Prête.', '- [ ] 2 (en cours : implementeur-exigeant) Lancée.', '- [ ] 3 (en cours : Codex, attend 1) Lancée et attend.'].join('\n'));
+    const sortie = execFileSync(process.execPath, [path.join(RACINE, 'scripts/etat-de-piste.mjs'), 'P99'], { cwd: RACINE, encoding: 'utf8', env: { ...process.env, UCM_RACINE: racineEssai } });
+    const ordre = sortie.split('\n').filter((ligne) => /^(En cours|Prêtes)/.test(ligne));
+    assert.deepEqual(ordre, ['En cours :', 'Prêtes :']);
+    assert.match(sortie, /En cours :\n {2}2 \(en cours : implementeur-exigeant\) Lancée\.\n {2}3 \(en cours : Codex\) Lancée et attend\.\n\nPrêtes :\n {2}1 Prête\./);
+  } finally {
+    rmSync(racineEssai, { recursive: true, force: true });
+  }
 });

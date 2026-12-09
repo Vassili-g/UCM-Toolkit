@@ -17,7 +17,7 @@ import { EXCLUSIONS } from '../docs/inventaire/couverture';
 import { sectionDe } from '../docs/inventaire/extraire';
 import { CHEMIN_DE_LA_CHAINE, CHEMIN_DE_L_INVENTAIRE, genererChaine, genererInventaireEtCouverture } from '../docs/inventaire/generer-inventaire';
 import { etapesEnCours, lireLePlan, lotEstPret, lotsEnCours } from '../docs/inventaire/plans';
-import { CHEMIN_DES_DECISIONS, CHEMIN_DES_PISTES, DEPOT_SUR_GITHUB, pistes, referencePourLePanneau, roadmap, type PisteEcrite, type Regle } from '../docs/inventaire/releves';
+import { CHEMIN_DES_DECISIONS, CHEMIN_DES_PISTES, DEPOT_SUR_GITHUB, lotAffiche, pistes, referencePourLePanneau, roadmap, type PisteEcrite, type Regle } from '../docs/inventaire/releves';
 
 const racine = path.resolve(__dirname, '..');
 const sansRetourChariot = (texte: string): string => texte.replace(/\r\n/g, '\n');
@@ -292,6 +292,16 @@ test("l'avancement et l'état de chaque piste suivent son plan et sa recherche",
     assert.deepEqual(piste.etapesEnCours, etapesEnCours(lots).map((etape) => etape.groupe), `${piste.id} : étapes en cours`);
     assert.deepEqual(piste.lots!.map((lot) => lot.pret), lots.map((lot) => lotEstPret(lot, lots)), `${piste.id} : lots prêts`);
   }
+});
+
+test('un lot lancé est affiché en cours avec son porteur, y compris à sous-cases partielles', () => {
+  const lots = lireLePlan(['- [ ] 1 (en cours : Codex) A.', '- [ ] 2 (en cours) B.', '- [ ] 3 C.', '  - [x] 3a Un.', '  - [ ] 3b Deux.', '- [ ] 4 (en cours : Codex) D.', '  - [x] 4a Un.', '  - [ ] 4b Deux.', '- [ ] 5 E.'].join('\n'));
+  const [a, b, c, d, e] = lots.map((lot) => lotAffiche(lot, lots));
+  assert.deepEqual([a.enCours, a.lance, a.pret], [true, 'Codex', false]);
+  assert.deepEqual([b.enCours, b.lance], [true, '']);
+  assert.deepEqual([c.enCours, c.lance], [true, null]);
+  assert.deepEqual([d.enCours, d.lance, d.sousLots], [true, 'Codex', { faits: 1, total: 2 }]);
+  assert.deepEqual([e.enCours, e.lance, e.pret], [false, null, true]);
 });
 
 test("les questions d'une piste qui a une recherche viennent de sa section « Questions au mainteneur »", () => {
