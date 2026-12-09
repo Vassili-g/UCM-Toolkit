@@ -302,7 +302,32 @@ Coût : un balayage de 8 929 variantes a pris 22,8 s dans un projet ouvert ([pet
 
 Restent inconnus : l'effet d'une nouvelle version de Figma sur les valeurs lues, la stabilité de la découpe d'un texte en segments, et celle de la clé d'un composant après republication. La recette 6.7 les relève.
 
-La liste des propriétés hachées, par type de calque, s'écrit ici à la case 6.1 du plan.
+### Propriétés hachées
+
+Le relevé part des lecteurs du socle. `ChampsDeNoeud` (`packages/plugin-socle/src/composant/analyse/faits.ts`) nomme les champs qu'Architect lit déjà. `acquisition.ts` les copie : `lireUnChamp` pour un scalaire, `lireLesPeintures` pour `fills` et `strokes`, `lireLesSegments` pour un texte. L'empreinte reprend ces lecteurs. Elle n'écrit aucun second lecteur de Figma.
+
+Chaque calque se hache sous son chemin : le nom de la variante, puis le rang et le nom de chaque calque jusqu'à lui. Un nombre s'arrondit à deux décimales. Une valeur liée se hache par l'identifiant de sa variable, lu dans `boundVariables`, à la place de sa valeur.
+
+| Calques | Propriétés hachées | Exclusions et raison |
+|---|---|---|
+| Jeu | `componentPropertyDefinitions` (nom sans suffixe `#…`, type, valeur par défaut, options), ordre et noms des variantes, `defaultVariant` par son nom | position et taille du jeu sur la page, car le designer range sa page |
+| Variante et composant autonome | `variantProperties`, puis les champs d'un cadre | `x` et `y`, pour la même raison |
+| Tout calque | type, nom, rang, `visible`, `opacity`, `blendMode`, `isMask`, `rotation`, `effects`, `effectStyleId`, `boundVariables`, `explicitVariableModes`, `componentPropertyReferences` | `absoluteTransform`, `absoluteBoundingBox`, `absoluteRenderBounds` et `resolvedVariableModes`, qui se déduisent du reste ou de la page |
+| Tout calque | `x` et `y`, seulement hors auto layout ou sous `layoutPositioning` `ABSOLUTE` | `x` et `y` d'un enfant d'auto layout, que Figma recalcule |
+| Tout calque | `width` et `height`, seulement quand la taille est fixe (`FIXED`), avec `minWidth`, `maxWidth`, `minHeight`, `maxHeight`, `layoutSizingHorizontal`, `layoutSizingVertical`, `layoutAlign`, `layoutGrow`, `layoutPositioning`, `constraints` | la taille d'un calque `HUG` ou `FILL`, et celle d'un texte en taille automatique, qui dépendent de la police chargée |
+| Cadre | les vingt champs de `CHAMPS_DE_MISE_EN_PAGE` (disposition, alignements, gap, paddings, rayons, épaisseurs de contour), `clipsContent`, `strokeAlign`, `dashPattern`, `layoutGrids`, `fills`, `strokes` | aucune |
+| Texte | `characters`, `textAlignHorizontal`, `textAlignVertical`, `textAutoResize`, `textTruncation`, `textStyleId`, et par segment `fontName`, `fontSize`, `fontWeight`, `lineHeight`, `letterSpacing`, `textCase`, `textDecoration`, `fills`, `boundVariables`, `textStyleId` | la taille mesurée du texte (ligne précédente) |
+| Instance | clé du composant principal, `componentProperties` (nom sans suffixe, valeur, liaison), `overrides` directs avec les champs surchargés et leurs valeurs, puis les champs de tout calque | les calques intérieurs non surchargés, qui appartiennent au composant principal |
+| Vecteur, forme, booléen | `vectorPaths` (données du tracé arrondies), `fills`, `strokes`, `strokeCap`, `strokeJoin`, `booleanOperation` | aucune |
+| Partout | aucune | données de plugin, dont le sceau lui-même, la marque visible et sa relaunch data |
+
+`skipInvisibleInstanceChildren` reste à `false` pendant le calcul, dans les deux plugins.
+
+### Questions au mainteneur
+
+1. Renommer un calque casse le sceau, car le chemin d'un calque contient son nom. Le nom d'un calque entre aussi dans le contrat (`slotPath`). Je recommande de garder cette règle.
+2. Changer le texte d'exemple d'un libellé casse le sceau, car `characters` est haché. Le contrat publie ce texte dans `samples`. Je recommande de garder cette règle.
+3. La description du composant et ses liens de documentation (`description`, `documentationLinks`) ne sont pas hachés. Le contrat ne les publie pas aujourd'hui. Je recommande de les laisser hors de l'empreinte, pour qu'une retouche de documentation n'oblige pas à revalider.
 
 ## Décisions du mainteneur
 
