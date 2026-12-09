@@ -43,23 +43,23 @@ function sansLeBloc(doc: DocumentGenere, nom: string): void {
 test('un hôte à un composant interne à choix : la carte dit 1 et son nom', () => {
   assert.equal(
     metaDeLaCarte(['.Cellule']),
-    '5 règles : severity, dismissible. Posées à côté du composant. 1 composant interne reçoit aussi ses règles, sur sa page : .Cellule.',
+    '5 règles : severity, dismissible. Elles seront placées à côté du composant. 1 composant interne recevra aussi ses règles sur sa page : .Cellule.',
   );
 });
 
 test('plusieurs composants internes : le nombre et les noms, au pluriel', () => {
   assert.equal(
     metaDeLaCarte(['.Cellule', '.Voile']),
-    '5 règles : severity, dismissible. Posées à côté du composant. 2 composants internes reçoivent aussi leurs règles, sur leur page : .Cellule, .Voile.',
+    '5 règles : severity, dismissible. Elles seront placées à côté du composant. 2 composants internes recevront aussi leurs règles sur leur page : .Cellule, .Voile.',
   );
 });
 
 test('un hôte sans composant interne à choix garde le texte sans phrase de plus', () => {
-  assert.equal(metaDeLaCarte([]), '5 règles : severity, dismissible. Posées à côté du composant.');
+  assert.equal(metaDeLaCarte([]), '5 règles : severity, dismissible. Elles seront placées à côté du composant.');
 });
 
 test('un nombre inconnu garde la phrase générique', () => {
-  assert.match(metaDeLaCarte(undefined), /Ses composants internes qui laissent un choix reçoivent aussi leurs règles, sur leur page\.$/);
+  assert.match(metaDeLaCarte(undefined), /Les composants internes qui proposent un choix recevront aussi leurs règles sur leur page\.$/);
 });
 
 test('le nombre de la carte égale ce que l’écriture pose sur le même document', async () => {
@@ -85,7 +85,7 @@ test('le nombre de la carte égale ce que l’écriture pose sur le même docume
   await ecrireLesRegles([correction], () => {}, new Map([['c1', releve().modele]]), port);
   assert.equal(geste.length, 1);
   assert.deepEqual(geste[0].slice(1).map((cible) => cible.composant.name), noms);
-  assert.ok(metaDeLaCarte(noms).includes(`${noms!.length} composant interne reçoit`));
+  assert.ok(metaDeLaCarte(noms).includes(`${noms!.length} composant interne recevra`));
 });
 
 test('un composant interne qui a déjà son bloc n’est pas compté', async () => {

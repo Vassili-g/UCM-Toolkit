@@ -360,7 +360,7 @@ test('une question répondue garde sa ligne de réponse avec Annuler la réponse
   bande(sectionDe(banc, 'couleurs')).clic();
   const ligne = sectionDe(banc, 'couleurs').querySelectorAll('.carte-constat').filter((carte) => carte.dataset.reponse !== undefined);
   assert.equal(ligne.length, 1);
-  assert.match(ligne[0].textContent, /Appliquez-le avec les corrections de cette section\./);
+  assert.match(ligne[0].textContent, /Appliquez cette réponse avec les corrections de cette section\./);
   const annuler = ligne[0].querySelectorAll('.carte-constat-actions .btn-texte').filter((bouton) => bouton.textContent.startsWith('Annuler'));
   assert.deepEqual(textes(annuler), ['Annuler la réponse']);
   annuler[0].clic();

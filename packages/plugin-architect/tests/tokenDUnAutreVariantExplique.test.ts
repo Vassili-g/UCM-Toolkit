@@ -52,8 +52,8 @@ test('la carte dit le variant que les layers suivent, au lieu du renommage Info 
   const contexte = { composant: 'Boite', variants: [{ id: 'v-success', nom: 'Variant=Success' }], layers: new Map([['cadre', 'Cadre'], ['pas', 'Pas']]), constats: [] };
   const [carte] = cartesDeCorrections([c22('cadre'), c22('pas')], contexte);
   assert.equal(carte.jetons, null);
-  assert.equal(texte(carte.phrase), 'La variante Boite Success utilise les tokens de la variante Boite Info');
+  assert.equal(texte(carte.phrase), 'Les layers de Boite Success utilisent les tokens de Boite Info');
   const etat = { ...c22('cadre'), code: 'C16' as const };
   const [deLEtat] = cartesDeCorrections([etat], contexte);
-  assert.equal(texte(deLEtat.phrase), 'L’état Boite Success utilise les tokens de l’état Boite Info');
+  assert.equal(texte(deLEtat.phrase), 'Les layers de Boite Success utilisent les tokens de Boite Info');
 });

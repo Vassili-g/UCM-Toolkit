@@ -59,7 +59,7 @@ test('E4.1 : le texte blanc actuel se garde ou passe au noir', () => {
 test('E4.1 : une palette partagée dessine un bouton et un encadré dans chaque couleur, sans réponse cochée', () => {
   const id = 'C82:sens-partage:theme:secondary:m-light';
   const lu = unique([c82(id, { genre: 'sens-partage', variable: 'secondary', groupe: 'secondary', mode: 'light' }, { question: { id, candidats: [blanc, noir] } })]);
-  assert.equal(texte(lu.phrase), 'Texte sur secondary, que les boutons et les encadrés partagent');
+  assert.equal(texte(lu.phrase), 'Texte des boutons et des encadrés de la palette secondary');
   assert.deepEqual(lu.choix, [{ libelle: 'Passer au texte blanc', dessin: 'blanc' }, { libelle: 'Passer au texte noir', dessin: 'noir' }]);
   assert.equal(lu.groupe, 'crans');
   assert.equal(lu.variable, null);
@@ -82,9 +82,9 @@ test('E4.6 : les couches d’une collection et d’une couche visée forment une
   ], SANS_NOMS);
   assert.equal(lus.length, 2);
   const [primitives, layout] = lus;
-  assert.equal(texte(primitives.phrase), '2 variables de `theme` visent `primitives`, sur 2 modes.');
-  assert.equal(texte(layout.phrase), '1 variable de `theme` vise `layout`, sur 1 mode.');
-  assert.equal(primitives.statut, 'Choisissez une cible dans brands ou utility dans la fenêtre Variables');
+  assert.equal(texte(primitives.phrase), '2 variables de `theme` sont liées à des variables de `primitives`, sur 2 modes.');
+  assert.equal(texte(layout.phrase), '1 variable de `theme` est liée à une variable de `layout`.');
+  assert.equal(primitives.statut, 'Dans la fenêtre Variables, liez cette couleur à une variable de brands ou utility');
   assert.deepEqual(primitives.variables, ['theme/primary/page/border', 'theme/primary/page/divider']);
   assert.equal(primitives.groupe, 'couches');
 });
@@ -103,7 +103,7 @@ test('E4.6 : « Aucune collection n’est reconnue comme theme » est une inform
   assert.deepEqual(lireLesConstats([information], SANS_NOMS), []);
   const lue = lireLInformationDuTheme([information]);
   assert.ok(lue);
-  assert.equal(texte(lue.phrase), 'Aucune collection n’est reconnue comme `theme`. L’intégrité UCM n’est pas contrôlée.');
+  assert.equal(texte(lue.phrase), 'Aucune collection n’est reconnue comme `theme`. Les variables du thème ne sont pas vérifiées.');
   assert.equal(lue.statut, 'Répondez à la question de collection dans la section Noms');
   assert.equal(lireLInformationDuTheme([couche('primary/ring', 'light')]), null);
 });
@@ -114,7 +114,7 @@ test('E4.6 : « Aucune collection n’est reconnue comme theme » est une inform
 test('E4.8 : un nom proche d’un rôle dit le rôle et où le renommer', () => {
   const lu = unique([c82('C82:variable-inconnue:theme|primary/surface/defalt', { genre: 'variable-inconnue', variable: 'primary/surface/defalt', roles: 'surface/default' }, { question: { id: 'q', candidats: [{ nom: 'primary/surface/default' }] } })]);
   assert.equal(texte(lu.phrase), 'Le nom `primary/surface/defalt` ressemble au rôle `surface/default`.');
-  assert.equal(lu.statut, 'Renommez-la en surface/default dans la fenêtre Variables si c’est ce rôle');
+  assert.equal(lu.statut, 'Si cette variable remplit ce rôle, renommez-la en surface/default dans la fenêtre Variables');
   assert.equal(lu.groupe, 'manquantes');
 });
 
@@ -123,7 +123,7 @@ test('E4.8 : une variable sur la rampe d’une autre palette propose « Viser »
   const lu = unique([c82(id, { genre: 'rampe-autre-palette', variable: 'primary/page/border', mode: 'light', rampe: 'secondary/light', rampeDeLaPalette: 'primary/light' }, {
     question: { id, candidats: [{ cle: 'b|primary/light/300', nom: 'primary/light/300' }, { cle: 'b|secondary/light/300', nom: 'secondary/light/300' }] },
   })]);
-  assert.equal(texte(lu.phrase), 'Cette variable de `primary/light` vise la rampe `secondary/light`.');
+  assert.equal(texte(lu.phrase), 'Cette variable appartient au groupe de nuances `primary/light` mais elle est liée au groupe `secondary/light`.');
   assert.deepEqual(lu.choix.map(({ libelle }) => libelle), ['Viser primary/light/300', 'Viser secondary/light/300']);
   assert.equal(lu.statut, null);
 });
@@ -131,26 +131,26 @@ test('E4.8 : une variable sur la rampe d’une autre palette propose « Viser »
 test('E4.8 : une branche de mode nomme le mode, propose chaque candidat, et sans candidat renvoie à la cible', () => {
   const faits = { genre: 'branche-de-mode', variable: 'primary/page/border', mode: 'Dark', cible: 'primary/light/300' };
   const avec = unique([{ id: 'C60:v:m', code: 'C60', type: 'corriger', famille: 'liaisons', variants: [], layers: [], faits, question: { id: 'C60:v:m', candidats: [{ nom: 'primary/dark/300' }, { nom: 'primary/dark/200' }] } }]);
-  assert.equal(texte(avec.phrase), 'En Dark, cette variable vise la branche Light de sa palette.');
+  assert.equal(texte(avec.phrase), 'En Dark, cette variable est liée aux nuances Light de sa palette.');
   assert.deepEqual(avec.choix.map(({ libelle }) => libelle), ['Viser primary/dark/300', 'Viser primary/dark/200']);
   assert.equal(avec.groupe, 'modes');
   const sans = unique([{ id: 'C60:v:m', code: 'C60', type: 'corriger', famille: 'liaisons', variants: [], layers: [], faits, question: { id: 'C60:v:m', candidats: [] } }]);
   assert.deepEqual(sans.choix, []);
-  assert.equal(sans.statut, 'Choisissez la cible dans la fenêtre Variables');
+  assert.equal(sans.statut, 'Dans la fenêtre Variables, choisissez à quelle variable lier cette couleur');
 });
 
 test('E4.8 : deux collections de thème, deux variables d’un même rôle, des cibles non lues', () => {
   const double = unique([c82('C82:theme-en-double:b', { genre: 'theme-en-double', collection: 'theme (copy)', reference: 'theme' })]);
-  assert.equal(texte(double.phrase), 'Deux collections se lisent comme theme : `theme` et `theme (copy)`.');
-  assert.equal(double.statut, 'Supprimez ou renommez la copie dans la fenêtre Variables');
+  assert.equal(texte(double.phrase), 'Deux collections sont reconnues comme theme : `theme` et `theme (copy)`.');
+  assert.equal(double.statut, 'Dans la fenêtre Variables, supprimez ou renommez la collection en double');
   const id = 'C82:role-en-double:theme:primary/surface/default';
   const role = unique([c82(id, { genre: 'role-en-double', variable: 'surface/default', groupe: 'primary', variables: 2 }, { question: { id, candidats: [{ nom: 'theme/primary/surface/default' }, { nom: 'theme/primary/Surface/Default' }] } })]);
   assert.equal(texte(role.phrase), '2 variables portent le rôle `surface/default`.');
   assert.deepEqual(role.choix.map(({ libelle }) => libelle), ['Garder theme/primary/surface/default', 'Garder theme/primary/Surface/Default']);
-  assert.equal(role.statut, 'Les autres deviendront des alias de celle que vous gardez. Supprimez-les ensuite dans la fenêtre Variables');
+  assert.equal(role.statut, 'Choisissez la variable à garder. Les autres variables seront liées à celle-ci.');
   const inaccessible = unique([{ ...c82('C63:b:cible-inaccessible', { genre: 'cible-inaccessible', collection: 'brands', cibles: 3, alias: 12 }), code: 'C63', type: 'info' }]);
-  assert.equal(texte(inaccessible.phrase), 'Les cibles rangées dans `brands` ne sont pas lues, car aucune library n’est choisie.');
-  assert.equal(inaccessible.statut, 'Choisissez la library du fichier pour les contrôler');
+  assert.equal(texte(inaccessible.phrase), 'Les variables de `brands` n’ont pas pu être lues. Aucune library n’est choisie.');
+  assert.equal(inaccessible.statut, 'Dans la Configuration, choisissez la library qui contient ces variables');
   assert.equal(inaccessible.groupe, 'alias');
 });
 

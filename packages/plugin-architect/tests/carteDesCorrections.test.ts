@@ -305,7 +305,7 @@ test('chaque genre de carte de corrections est une carte valide, sans objet cit�
   const nom = cartes.find((candidate) => candidate.cle.startsWith('calque:'));
   assert.ok(nom);
   const { carte: renommee } = carteDeCorrection(nom, contexte, OPTIONS);
-  assert.equal(renommee.quoi?.map((morceau) => ('texte' in morceau ? morceau.texte : '')).join(''), 'Renommer le layer', 'les deux noms sont dans l’encart, pas dans la phrase');
+  assert.equal(renommee.quoi?.map((morceau) => ('texte' in morceau ? morceau.texte : '')).join(''), 'Le layer sera renommé', 'les deux noms sont dans l’encart, pas dans la phrase');
 });
 
 // ---------- Une valeur en dur dit sa valeur ; un layer vu une fois ne dit pas « ×1 » ----------

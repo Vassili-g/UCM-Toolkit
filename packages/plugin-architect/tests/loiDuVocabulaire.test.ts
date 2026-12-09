@@ -18,11 +18,30 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import ts from 'typescript';
 
 const racine = path.resolve(__dirname, '..');
 const CATALOGUES = path.join(racine, 'src', 'ui', 'textes');
 /** Les phrases des constats sont dans le kit : la même loi les lit là. */
 const PHRASES_DU_KIT = path.join(racine, '..', 'kit', 'src', 'controles', 'textesDesConstats.ts');
+
+for (const catalogue of ['structure.ts', 'questions.ts', 'corrections.ts', 'ignores.ts']) {
+  test(`${catalogue} ne contient aucune tournure refusée dans les cartes`, () => {
+    const source = ts.createSourceFile(catalogue, fs.readFileSync(path.join(CATALOGUES, catalogue), 'utf8'), ts.ScriptTarget.Latest, true);
+    const refusees: string[] = [];
+    const lire = (noeud: ts.Node): void => {
+      if (ts.isStringLiteral(noeud) || ts.isNoSubstitutionTemplateLiteral(noeud) || ts.isTemplateHead(noeud) || ts.isTemplateMiddle(noeud) || ts.isTemplateTail(noeud)) {
+        if (/\battend\b|peinture|mélange|Cette variante est|indiquée?|listés/iu.test(noeud.text)) {
+          const ligne = source.getLineAndCharacterOfPosition(noeud.getStart(source)).line + 1;
+          refusees.push(`${catalogue}:${ligne} ${noeud.text}`);
+        }
+      }
+      ts.forEachChild(noeud, lire);
+    };
+    lire(source);
+    assert.deepEqual(refusees, []);
+  });
+}
 
 import { fautes, GLYPHE, type Exception } from '../../plugin-socle/tests/aides/loiDuVocabulaire';
 

@@ -29,11 +29,11 @@ const constater = (faits: Constat['faits'], question?: Constat['question']): Con
 const texte = (phrase: ReturnType<typeof lireLesConstats>[number]['phrase']) => phrase.map((morceau) => typeof morceau === 'string' ? morceau : morceau.chemin).join('');
 
 for (const [genre, faits, attendu, statut, groupe] of [
-  ['lien-manquant', { collection: 'brands', variable: 'primary/light/300', raison: 'sans-palette' }, 'brands n’a pas la variable primary/light/300. Ses voisines ne visent aucune palette.', 'Créez primary/light/300 dans la fenêtre Variables', 'manquantes'],
-  ['lien-a-corriger', { mode: 'marque-1', attendu: 'light/300', avant: 'light/400' }, 'En marque-1, UCM attend light/300. Aujourd’hui elle vise light/400.', 'Changez sa cible dans la fenêtre Variables', 'crans'],
-  ['palette-a-choisir', { collection: 'brands', groupe: 'secondary', mode: 'marque-1' }, 'En marque-1, brands/secondary ne vise aucune palette.', 'Choisissez sa palette. Architect créera ses variables', 'manquantes'],
-  ['charte-a-choisir', { variable: 'identity/primary', palette: 'cobalt', mode: 'marque-1' }, 'En marque-1, la couleur de charte identity/primary ne vise aucune nuance de la palette cobalt.', 'Choisissez la nuance de votre couleur de charte', 'manquantes'],
-  ['rampe-a-completer', { collection: 'brands', palette: 'cobalt', manque: 'light/300', variables: 1 }, 'cobalt n’a pas la nuance light/300. 1 variable de brands en a besoin.', 'Complétez cette palette avec UCM Palettes', 'manquantes'],
+  ['lien-manquant', { collection: 'brands', variable: 'primary/light/300', raison: 'sans-palette' }, 'brands n’a pas la variable primary/light/300. Les autres variables de ce groupe ne sont liées à aucune palette de couleurs.', 'Dans la fenêtre Variables, créez la variable primary/light/300', 'manquantes'],
+  ['lien-a-corriger', { mode: 'marque-1', attendu: 'light/300', avant: 'light/400' }, 'En marque-1, cette variable est liée à light/400. Il faut la lier à light/300.', 'Dans la fenêtre Variables, modifiez la liaison de cette variable', 'crans'],
+  ['palette-a-choisir', { collection: 'brands', groupe: 'secondary', mode: 'marque-1' }, 'En marque-1, brands/secondary n’a pas de palette de couleurs.', 'Choisissez la palette de couleurs à utiliser pour ce groupe', 'manquantes'],
+  ['charte-a-choisir', { variable: 'identity/primary', palette: 'cobalt', mode: 'marque-1' }, 'En marque-1, la couleur de charte identity/primary n’est liée à aucune nuance de la palette cobalt.', 'Choisissez la nuance de votre couleur de charte', 'manquantes'],
+  ['rampe-a-completer', { collection: 'brands', palette: 'cobalt', manque: 'light/300', variables: 1 }, 'cobalt n’a pas la nuance light/300. 1 variable de brands en a besoin.', 'Dans UCM Palettes, ajoutez les nuances manquantes à cette palette', 'manquantes'],
 ] as const) {
   test(`${genre} lit la phrase validée, le statut et le groupe sans sélection`, () => {
     const question = ['palette-a-choisir', 'charte-a-choisir'].includes(genre) ? { id: 'q', candidats: [{ nom: 'cobalt' }, { nom: 'ambre' }] } : undefined;
@@ -53,9 +53,9 @@ test('une valeur de mode absente, une autre palette et une palette absente garde
     constater({ genre: 'rampe-a-completer', collection: 'utility', groupe: 'warning', manque: 'palette' }),
   ];
   const cartes = lireLesConstats(cas, noms);
-  assert.ok(cartes.some((carte) => texte(carte.phrase) === 'Cette variable n’a pas de valeur en marque-2. La nuance visée est dans une library.'));
-  assert.ok(cartes.some((carte) => texte(carte.phrase) === 'Cette variable vise une autre palette que ses voisines.'));
-  assert.ok(cartes.some((carte) => carte.statut === 'Créez sa palette avec UCM Palettes' && carte.choix.length === 0));
+  assert.ok(cartes.some((carte) => texte(carte.phrase) === 'Cette variable n’a pas de valeur en marque-2. La nuance à lier se trouve dans une library.'));
+  assert.ok(cartes.some((carte) => texte(carte.phrase) === 'Cette variable est liée à une autre palette de couleurs que les autres variables de ce groupe.'));
+  assert.ok(cartes.some((carte) => carte.statut === 'Créez la palette de couleurs manquante avec UCM Palettes' && carte.choix.length === 0));
 });
 
 function atelier(catalogue: CatalogueDeReference) {

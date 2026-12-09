@@ -147,7 +147,7 @@ test('la ligne de lieu d’une question donne le nombre de variants et leurs puc
   const carte = carteDeQuestion(question, contexte);
   assert.ok(carte);
   assert.deepEqual(enSegments(carte.lieu), [['Button', 'State=Default', '2 variantes']]);
-  assert.equal(carte.meta, 'layer label sans variable. ');
+  assert.equal(carte.meta, 'Le layer label n’est lié à aucune variable. ');
 
   const questions = monterLesQuestions({ repondre() {}, annuler() {}, ignorer() {}, nePlusProposer() {}, selectionner() {}, redessiner() {} });
   questions.poser({ identite: { sujet: 'Button', generation: 1 }, statut: 'complete', perimee: false, repondues: {}, variants: JEU } as never);
