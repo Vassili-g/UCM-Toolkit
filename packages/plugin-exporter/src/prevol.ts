@@ -61,10 +61,10 @@ export type EntreeDeVerdict = {
  */
 function ordreDesTokens(tokens: EtatDesTokens | null | undefined, demande: string): string | null {
   if (tokens === 'absents') {
-    return `Les tokens sont absents du dépôt. Publiez-les, puis demandez à un développeur de fusionner leur ${demande} avant celle du composant. La fusion du composant reste bloquée jusque-là.`;
+    return `Le dépôt ne contient pas les tokens. Publiez-les. Demandez ensuite à un développeur de fusionner leur ${demande} avant celle du composant. La fusion du composant reste bloquée jusque-là.`;
   }
   if (tokens === 'en-attente') {
-    return `Les tokens sont en attente de fusion. Demandez à un développeur de fusionner leur ${demande} avant celle du composant. La fusion du composant reste bloquée jusque-là.`;
+    return `Les tokens ne sont pas encore fusionnés dans le dépôt. Demandez à un développeur de fusionner leur ${demande} avant celle du composant. La fusion du composant reste bloquée jusque-là.`;
   }
   return null;
 }

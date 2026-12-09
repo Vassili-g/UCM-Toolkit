@@ -61,9 +61,9 @@ test('[VAR-07] les textes d’une écriture refusée traversent la localisation 
   const restes = [{ nom: 'Color/Ocean/50', variable: true }, { nom: 'Color/Ocean/100', variable: true }];
   const en = creerLocalisation('en').messages;
   const fr = creerLocalisation('fr').messages;
-  assert.equal(lireTexte(en.ecritureDefaite('refused', restes).quoi), 'Figma refused to save the writing. The plugin could not undo all of it. 2 variables remain changed, including Color/Ocean/50.');
+  assert.equal(lireTexte(en.ecritureDefaite('refused', restes).quoi), 'Figma refused to save the tokens. Some changes could not be undone. 2 variables remain changed, including Color/Ocean/50.');
   assert.equal(lireTexte(fr.ecritureDefaite('refusé', restes).geste), 'Faites Ctrl+Z dans Figma pour revenir à l’état d’avant, puis réessayez.');
-  assert.equal(lireTexte(en.ecritureInterrompue('Ocean', 'refused', restes).geste), 'Write the palette again: it will offer to replace these variables.');
+  assert.equal(lireTexte(en.ecritureInterrompue('Ocean', 'refused', restes).geste), 'Write the palette again, then confirm replacing these variables.');
   assert.equal(lireTexte(fr.ecritureInterrompue('Ocean', 'refusé').quoi), 'Figma a interrompu l’écriture. Les variables créées pour cette palette ont été retirées.');
   assert.equal(lireTexte(en.nomDejaPris('OceanBlue', 'Color/OceanBlue/50', 'Ocean-Blue').quoi), 'The variable “Color/OceanBlue/50” already belongs to Ocean-Blue.');
   assert.equal(lireTexte(fr.nomsPrisPar('Ocean-Blue')), 'Noms déjà pris par Ocean-Blue');

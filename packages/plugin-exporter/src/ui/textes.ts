@@ -61,22 +61,21 @@ export const TEXTES = {
   constats: {
     selectionnerLeLayer: 'Sélectionner le layer',
     selectionnerLesLayers: (nombre: number) => `Sélectionner les ${nombre} layers`,
-    /** Provisoires : le relevé des collections n'avait pas de phrase, la case 7.1 de P43 les réécrit. */
     collection: {
       'alias-sans-cible': {
-        quoi: 'Ces variables pointent vers une variable absente du fichier.',
-        consequence: 'Leur valeur reste vide dans tokens.json.',
-        geste: 'Reliez chacune à une variable existante dans Figma, puis relancez l’analyse.',
+        quoi: 'Ces variables sont liées à une variable absente du fichier.',
+        consequence: 'Leur valeur manque dans tokens.json.',
+        geste: 'Dans la fenêtre Variables, liez chacune de ces variables à une variable existante, puis relancez l’analyse.',
       },
       'variable-de-library-illisible': {
-        quoi: 'Ces variables pointent vers une variable de library que le plugin ne peut pas lire.',
+        quoi: 'Ces variables sont liées à une variable de library illisible.',
         consequence: 'Leur valeur ne peut pas s’écrire dans tokens.json.',
-        geste: 'Rendez la library lisible dans Figma, puis relancez l’analyse.',
+        geste: 'Vérifiez que la library est activée dans ce fichier Figma, puis relancez l’analyse.',
       },
       'collection-de-library-illisible': {
-        quoi: 'Ces variables pointent vers une collection de library que le plugin ne peut pas lire.',
+        quoi: 'Figma n’a pas pu lire la collection de library utilisée par ces variables.',
         consequence: 'Leur valeur ne peut pas s’écrire dans tokens.json.',
-        geste: 'Rendez la library lisible dans Figma, puis relancez l’analyse.',
+        geste: 'Vérifiez que la library est activée dans ce fichier Figma, puis relancez l’analyse.',
       },
     },
   },

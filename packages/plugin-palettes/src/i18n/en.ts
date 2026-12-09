@@ -511,7 +511,7 @@ export function constatDeGarantie(manque: ManqueDeGarantie, texteDesBoutons: Tex
       ou: `${theme}, shade ${manque.cran} (solid/default), intensity ${manque.profil}`,
       titre: `Shade ${manque.cran}`,
       objets: [themeCite(manque.mode), variableCitee('solid/default'), intensiteCitee(manque.profil)],
-      quoi: `Shade ${manque.cran} in ${NOM_DU_MODE[manque.mode]} does not carry the ${NOM_DU_TEXTE_DES_BOUTONS[texteDesBoutons]} button text at ${seuilEcrit(manque.seuil)}:1 for every hue: ${contrasteEcrit(manque.contraste)} at ${manque.teinte}°.`,
+      quoi: `The ${NOM_DU_TEXTE_DES_BOUTONS[texteDesBoutons]} button text does not reach the minimum contrast of ${seuilEcrit(manque.seuil)}:1 for every hue. Contrast drops to ${contrasteEcrit(manque.contraste)} at a hue of ${manque.teinte}°.`,
       geste: `${texteDesBoutons === 'blanc' ? 'Lower' : 'Raise'} the lightness of ${manque.cran} in “Shade lightness”.`,
     };
   }
@@ -521,7 +521,7 @@ export function constatDeGarantie(manque: ManqueDeGarantie, texteDesBoutons: Tex
     ou: `${theme}, shade ${manque.cran} (${variable}), intensity ${manque.profil}`,
     titre: `Shade ${manque.cran}`,
     objets: [themeCite(manque.mode), variableCitee(variable), intensiteCitee(manque.profil)],
-    quoi: `Contrast against ${opposant}: ${contrasteEcrit(manque.contraste)}, minimum ${seuilEcrit(manque.seuil)}:1. Hue: ${manque.teinte}°.`,
+    quoi: `Contrast against ${opposant} is ${contrasteEcrit(manque.contraste)}. It must reach at least ${seuilEcrit(manque.seuil)}:1. This result is for hue ${manque.teinte}°.`,
     geste: `Move shade ${manque.cran} further from ${opposant} in lightness.`,
   };
 }
@@ -1070,7 +1070,7 @@ export function constatDeGroupe(groupe: GroupeDePromesses, nom: string): Constat
   const b = variableDuFond(groupe.fond);
   return {
     ou: `${enCapitale(LIBELLE_DE_LA_VARIABLE[a])}, on the ${LIBELLE_DE_LA_VARIABLE[b]} (${a} on ${b}) · ${nom}, ${NOM_DU_MODE[groupe.mode]} theme`,
-    quoi: `Contrast too low. Minimum: ${seuilEcrit(groupe.seuil)}:1.`,
+    quoi: 'The contrast is too low.',
     geste: "Change the global adjustment or Color shift, then check the contrast.",
     titre: `${enCapitale(LIBELLE_DE_LA_VARIABLE[a])}, on the ${LIBELLE_DE_LA_VARIABLE[b]}`,
     ...carteDuGroupe(groupe, nom, [a, b], { ratio: contrasteEcrit, seuil: `${seuilEcrit(groupe.seuil)}:1`, titres: TEXTES_DE_LA_CARTE.mesureParIntensite }),
@@ -1100,7 +1100,7 @@ export function constatDAlerte(alerte: Alerte, contexte: ContexteDAlerte): Const
         titre: `Tinted backgrounds ${crans}`,
         objets: [paletteCitee(contexte.nomDe(alerte.palette))],
         quoi: "Soft and Vivid are almost identical on these tinted backgrounds.",
-        geste: "Separate the Soft and Vivid saturation values in “Global adjustment”.",
+        geste: 'In “Global adjustment”, increase Vivid saturation or lower Soft saturation.',
       };
     }
     case 'palettes-proches':
@@ -1108,8 +1108,8 @@ export function constatDAlerte(alerte: Alerte, contexte: ContexteDAlerte): Const
         ou: `Palettes to compare: ${contexte.nomDe(alerte.palettes[0])} and ${contexte.nomDe(alerte.palettes[1])}`,
         titre: 'Palettes to compare',
         objets: [paletteCitee(contexte.nomDe(alerte.palettes[0])), paletteCitee(contexte.nomDe(alerte.palettes[1]))],
-        quoi: `Ramps are ${alerte.proximite.presqueIdentiques ? 'almost identical' : 'too close'}.`,
-        geste: "Change a reference colour or delete the duplicate palette.",
+        quoi: `These palettes are ${alerte.proximite.presqueIdentiques ? 'almost identical' : 'too close'}.`,
+        geste: 'Change the reference colour of one of the palettes or delete the duplicate palette.',
       };
     case 'reference-plus-terne':
       return {
@@ -1117,7 +1117,7 @@ export function constatDAlerte(alerte: Alerte, contexte: ContexteDAlerte): Const
         titre: 'Reference colour',
         objets: [paletteCitee(contexte.nomDe(alerte.palette)), couleurCitee(referenceLue(contexte, alerte.palette))],
         quoi: `The reference is less vivid than Soft. Intensity: ${ecrireArrondi(alerte.part, 2)}, against ${ecrireArrondi(alerte.partSoft, 2)}.`,
-        geste: "Lower saturation in “Global adjustment” to get closer to the reference.",
+        geste: 'Lower Soft saturation in “Global adjustment” to get closer to the reference colour.',
       };
     case 'reference-plus-vive':
       return {
@@ -1342,7 +1342,7 @@ export function texteDuRefus(refus: Refus): string {
 export function recetteFuture(version: number): Constat {
   return {
     ou: `Backup format ${version}`,
-    quoi: `This plugin supports format ${FORMAT_RECETTE}. This newer backup blocks generation.`,
+    quoi: `UCM Palettes supports format ${FORMAT_RECETTE}. This backup uses a newer format. Generation is blocked.`,
     geste: "Update UCM Palettes. Export your data before replacing or resetting it.",
   };
 }
@@ -1467,7 +1467,7 @@ export function importInvalide(fichier: string, refus: readonly Refus[]): Consta
 export function importFutur(fichier: string, version: number): Constat {
   return {
     ou: `Could not import: ${fichier}, format ${version}`,
-    quoi: `Supported format: ${FORMAT_RECETTE}. This backup is newer. Your palettes and settings are kept.`,
+    quoi: `This backup uses a newer format than format ${FORMAT_RECETTE} supported by UCM Palettes. Your palettes and settings are kept.`,
     geste: "Update UCM Palettes, then import this file again.",
   };
 }
@@ -1504,7 +1504,7 @@ export function lectureImpossible(noms: readonly string[]): Constat {
 export function suiviFutur(): Constat {
   return {
     ou: "Board from a newer version",
-    quoi: "These frames need a newer plugin version. Reading and updating are unavailable.",
+    quoi: 'These frames need a newer version of UCM Palettes. You cannot read or update them with this version.',
     geste: "Update the plugin to generate the palettes.",
   };
 }
@@ -1589,7 +1589,7 @@ export function suppressionRefusee(nom: string): Constat {
   return {
     ou: `Frame not deleted: ${nom}`,
     quoi: "The file has changed since it was last read. This frame no longer belongs to a deleted palette.",
-    geste: "Refresh the Palettes tab.",
+    geste: 'Sync in the Manage tab.',
   };
 }
 
@@ -1789,7 +1789,7 @@ export function originaleRetiree(originale: string): Constat {
   return {
     ou: `Original colour removed: ${originale}`,
     quoi: "The new reference replaces the original colour.",
-    geste: "To restore it, press Ctrl+Z or enter it again.",
+    geste: 'Press Ctrl+Z or enter the original colour again to restore it.',
   };
 }
 
@@ -2122,7 +2122,7 @@ export function nomDejaPris(palette: string, nom: string, autre?: string): Const
     ou: `Tokens not written: ${palette}`,
     titre: 'Tokens not written',
     objets: [paletteCitee(palette)],
-    quoi: `The collection already has a variable “${nom}”, written by another palette or not expected by this write.`,
+    quoi: `The collection already contains a variable “${nom}”. This variable belongs to another palette or is not one of the variables to write.`,
     geste: "Rename the palette, or change the group in the token destination.",
   };
 }
@@ -2153,9 +2153,9 @@ export function ecritureDefaite(message: string, restes: readonly ResteNomme[]):
   return {
     ou: "Token writing cancelled",
     quoi: restes.length === 0
-      ? "Figma refused to save the writing. The plugin undid it: the file is as before."
-      : `Figma refused to save the writing. The plugin could not undo all of it. ${resteChange(restes)}`,
-    geste: restes.length === 0 ? "Sync in Management, then retry." : "Press Ctrl+Z in Figma to return to the previous state, then retry.",
+      ? 'Figma refused to save the tokens. The file has returned to its previous state.'
+      : `Figma refused to save the tokens. Some changes could not be undone. ${resteChange(restes)}`,
+    geste: restes.length === 0 ? 'Sync in the Manage tab, then retry.' : "Press Ctrl+Z in Figma to return to the previous state, then retry.",
     detail: `Error details: ${message}`,
   };
 }
@@ -2201,11 +2201,11 @@ export function ecritureInterrompue(palette: string, message: string, restes: re
     titre: 'Writing interrupted',
     objets: [paletteCitee(palette)],
     quoi: restes.length === 1
-      ? `Figma interrupted the writing. The variable ${premier.nom} keeps a change from this writing.`
-      : `Figma interrupted the writing. ${restes.length} variables keep a change from this writing, including ${premier.nom}.`,
+      ? `Figma interrupted the writing. The variable ${premier.nom} remains changed.`
+      : `Figma interrupted the writing. ${restes.length} variables remain changed, including ${premier.nom}.`,
     geste: restes.length === 1
-      ? "Write the palette again: it will offer to replace this variable."
-      : "Write the palette again: it will offer to replace these variables.",
+      ? 'Write the palette again, then confirm replacing this variable.'
+      : 'Write the palette again, then confirm replacing these variables.',
     detail: `Error details: ${message}`,
   };
 }
@@ -2225,7 +2225,7 @@ export function refusDeLaDestination(refus: RefusDeDestination, nom = ''): Const
     couche: {
       ou: 'Collection',
       objets: [collectionCitee(nom)],
-      quoi: `The collection “${nom}” is a layer of the UCM architecture. It only holds aliases to the primitives.`,
+      quoi: `The collection “${nom}” contains variables linked to those in primitives. Colours must be written in primitives.`,
       geste: 'Choose the primitives collection.',
     },
     collection: {
@@ -2240,7 +2240,7 @@ export function refusDeLaDestination(refus: RefusDeDestination, nom = ''): Const
     },
     themes: {
       ou: "Light and Dark themes",
-      quoi: "No choice is made.",
+      quoi: 'The location of the Light and Dark themes has not been chosen.',
       geste: "Choose “In the path” or “As modes”.",
     },
   }[refus];
@@ -2271,7 +2271,7 @@ export const TEXTES_DES_VARIABLES_SUPPRIMEES = {
 export function suppressionDesVariablesRefusee(): Constat {
   return {
     ou: "Variables not deleted",
-    quoi: "The file has changed since the last read: this palette is no longer deleted.",
+    quoi: 'The file has changed since it was last read. This palette is no longer deleted.',
     geste: "Sync in the Manage tab.",
   };
 }
@@ -2408,7 +2408,7 @@ export function remplacerNCouleurs(nombre: number): string {
 export function repriseRefusee(): Constat {
   return {
     ou: "Palette not taken",
-    quoi: "The file no longer has this palette in its variables.",
+    quoi: 'The file no longer contains the variables for this palette.',
     geste: "Sync in the Manage tab.",
   };
 }
@@ -2442,7 +2442,7 @@ export function texteDeLaCopie(nombre: number): string {
 export function copieRefusee(): Constat {
   return {
     ou: "Palette not copied",
-    quoi: "The library no longer has this palette.",
+    quoi: 'The library no longer contains this palette.',
     geste: "Sync in the Manage tab.",
   };
 }
@@ -2451,8 +2451,8 @@ export function copieRefusee(): Constat {
 export function copieSansCouleur(): Constat {
   return {
     ou: "Palette not copied",
-    quoi: "Its variables only hold aliases: there is no color to read.",
-    geste: "Copy the palette these aliases point to.",
+    quoi: 'All the variables in this palette are linked to those in another palette.',
+    geste: 'Copy the palette containing the original colours.',
   };
 }
 
@@ -2460,8 +2460,8 @@ export function copieSansCouleur(): Constat {
 export function bibliothequeIllisible(message: string): ConstatIllustre {
   return {
     ou: "Palette not copied",
-    quoi: "Figma did not return the library’s variables.",
-    geste: "Check that the library is enabled in this file, then sync.",
+    quoi: 'Figma could not read the library’s variables.',
+    geste: 'Check that the library is enabled in this file, then sync in the Manage tab.',
     detail: `Error details: ${message}`,
   };
 }
@@ -2470,8 +2470,8 @@ export function bibliothequeIllisible(message: string): ConstatIllustre {
 export function bibliothequesIllisibles(noms: readonly string[] = []): Constat {
   return {
     ou: "Libraries",
-    quoi: noms.length > 0 ? `Figma did not return these collections: ${noms.join(', ')}. Their palettes are not shown here.` : "Figma did not return the library collections. Their palettes are not shown here.",
-    geste: "Sync to read them again.",
+    quoi: noms.length > 0 ? `Figma could not read these library collections: ${noms.join(', ')}. Their palettes are not shown here.` : 'Figma could not read the library collections. Their palettes are not shown here.',
+    geste: 'Sync in the Manage tab to read these collections again.',
   };
 }
 
