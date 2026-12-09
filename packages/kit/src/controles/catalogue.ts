@@ -288,8 +288,18 @@ function indexDesChemins(catalogue: CatalogueDeReference): IndexDesChemins {
   return index;
 }
 
-/** La première variable de ce chemin complet, dans la collection `collection` (une clé) si elle est précisée. Lit les deux écritures du nom. */
+/**
+ * Toutes les variables de ce chemin complet, dans l'ordre du catalogue, dans la collection `collection` (une clé) si elle est précisée.
+ * Lit les deux écritures du nom. Plusieurs variables sous un chemin sont plusieurs clés candidates : l'appelant les garde toutes et pose une
+ * question, il n'en retient pas une par son rang.
+ */
+export function variablesParCheminComplet(catalogue: CatalogueDeReference, chemin: string, collection?: string): readonly VariableDuCatalogue[] {
+  const memes = indexDesChemins(catalogue).parChemin.get(chemin) ?? [];
+  return collection === undefined ? memes : memes.filter((variable) => variable.collection === collection);
+}
+
+/** La variable de ce chemin complet quand elle est seule ; `undefined` quand le chemin est absent ou que plusieurs clés le portent (`variablesParCheminComplet` les distingue). */
 export function variableParCheminComplet(catalogue: CatalogueDeReference, chemin: string, collection?: string): VariableDuCatalogue | undefined {
-  const memes = indexDesChemins(catalogue).parChemin.get(chemin);
-  return collection === undefined ? memes?.[0] : memes?.find((variable) => variable.collection === collection);
+  const memes = variablesParCheminComplet(catalogue, chemin, collection);
+  return memes.length === 1 ? memes[0] : undefined;
 }

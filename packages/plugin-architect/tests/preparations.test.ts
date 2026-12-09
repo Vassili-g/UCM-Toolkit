@@ -151,6 +151,8 @@ test('un plan vide, ou qui attend une réponse, ne devient pas une préparation'
   assert.equal(preparationDuPlan(plan({ variables: [] }), contexte), null);
   assert.equal(preparationDuPlan(plan({ questions: [{ id: 'dossier:soft' } as never] }), contexte), null);
   assert.equal(preparationDuPlan(plan({ variables: [{ ...plan().variables[0], vise: null, attend: ['dossier:soft'] }] }), contexte), null);
+  // P31, 3.31 : deux collections de même rôle bloquent le rangement, même sans question ouverte.
+  assert.equal(preparationDuPlan(plan({ collectionsEnDouble: [{ role: 'theme', retenue: 'theme', ignoree: 'Theme' }] }), contexte), null);
 });
 
 // Le retour au composant

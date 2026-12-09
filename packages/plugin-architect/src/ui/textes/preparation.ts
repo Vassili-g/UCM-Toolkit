@@ -21,6 +21,8 @@ export const TEXTES_PREPARATION = {
   preparationNoteDossier: (palette: string) => `Exemple sur la palette ${palette}, en Light.`,
   preparationNoteNom: 'Le layer prendra ce nom. Les tokens reprendront ce nom.',
   preparationQuestionPiece: (piece: string) => `Posé dans ce composant, ${piece} prend quelle couleur ?`,
+  preparationQuestionVariable: (nom: string) => `Deux variables portent le nom ${nom}. Laquelle Architect doit-il utiliser ?`,
+  preparationCandidatDeLaCle: (cle: string) => `variable ${cle}`,
   preparationQuestionAxes: (occurrence: string) => `Les valeurs de variante de ${occurrence} ne correspondent à aucune variante de ce composant. Dans l’instance, choisissez des valeurs que ce composant connaît, puis relancez l’analyse.`,
   preparationNomFrere: 'Un autre layer du même niveau porte déjà ce nom.',
   // Provisoire (P37, vérification tour 1) : à relire par le mainteneur.
@@ -53,9 +55,9 @@ export const TEXTES_PREPARATION = {
   creerDepuisTokens: 'Créez-la depuis le mode Tokens.',
   /** Une collection de trop dans le fichier : la feuille la dit en deux phrases, les noms de collection entre accents graves en code. */
   preparationCollectionsEnDoubleTitre: (role: string, retenue: string, ignoree: string) =>
-    `Ce fichier a deux collections de ${role === 'theme' ? 'thème' : 'mise en page'} : \`${retenue}\` et \`${ignoree}\`.`,
-  preparationCollectionsEnDoubleTexte: (role: string, retenue: string, ignoree: string) =>
-    `Architect prépare seulement avec \`${retenue}\`. ${role === 'theme' ? 'Les palettes' : 'Les variables'} de \`${ignoree}\` sont ignorées.`,
+    `Ce fichier a deux collections de ${role === 'theme' ? 'thème' : role === 'layout' ? 'mise en page' : 'composants'} : \`${retenue}\` et \`${ignoree}\`.`,
+  preparationCollectionsEnDoubleTexte: () =>
+    `Architect ne prépare rien tant que les deux existent. Supprimez ou fusionnez l’une des deux dans Figma, puis relancez l’analyse.`,
   preparationResteEnDur: (nombre: number) => (nombre === 1
     ? '1 valeur reste en dur : Architect ne crée pas de token dans theme ni dans layout. Elle reste dans À faire dans Figma.'
     : `${nombre} valeurs restent en dur : Architect ne crée pas de token dans theme ni dans layout. Elles restent dans À faire dans Figma.`),
@@ -102,7 +104,7 @@ export const TEXTES_PREPARATION = {
   preparationLiaisonsPubliees: (nom: string, nombre: number) => `Les variables de ${nom} sont publiées. ${nombre === 1 ? '1 liaison est prête.' : `${nombre} liaisons sont prêtes.`}`,
   preparationAnnulerCreation: 'Configuration › Historique annule la création.',
   preparationLiaisonNonPubliee: 'Créée, pas encore publiée',
-  preparationLiaisonAmbigue: 'Deux variables de la library portent ce nom à la casse près : gardez la bonne dans Figma, puis cliquez Actualiser.',
+  preparationLiaisonAmbigue: 'Plusieurs variables de la library portent ce nom, parfois à la casse près. Gardez la bonne dans Figma, puis cliquez Actualiser.',
   preparationVariablesNonPubliees: (nombre: number) => (nombre === 1 ? '1 variable créée n’est pas encore dans la library publiée.' : `${nombre} variables créées ne sont pas encore dans la library publiée.`),
   preparationPublierPourLier: (library: string | null) => (library === null ? 'Publiez la Library de tokens, puis cliquez Actualiser.' : `Publiez ${library}, puis cliquez Actualiser.`),
   preparationLigneDesQuestions: 'Les questions portent sur les choix du composant.',
@@ -118,6 +120,7 @@ export const TEXTES_PREPARATION = {
     'sans-cibles': 'Ce fichier n’a pas la collection theme qu’elles visent.',
     'library-illisible': 'La Library de tokens ne peut pas être lue.',
     'questions-ouvertes': 'Répondez aux questions avant de préparer les tokens.',
+    'collections-en-double': 'Deux collections portent le même rôle. Gardez-en une seule dans Figma, puis relancez l’analyse.',
     'rien-a-preparer': 'Aucun token ne peut être préparé.',
     'rangement-impossible': 'La préparation ne peut pas rester sur ce poste.',
     occupe: 'Une opération est déjà en cours.',
@@ -135,6 +138,8 @@ export const TEXTES_PREPARATION = {
     lecture: 'Les collections de ce fichier ne peuvent pas être lues.',
     'mode-sans-cible': 'Ce mode n’a pas de cible dans la collection choisie.',
     'cible-introuvable': 'La variable visée n’existe pas dans la collection choisie.',
+    'cible-ambigue': 'Deux variables portent le chemin visé. Architect ne sait pas laquelle choisir.',
+    'variable-ambigue': 'Deux variables de la collection choisie portent déjà ce nom. Architect ne sait pas laquelle remplacer.',
     'type-incompatible': 'La variable visée n’a pas le même type.',
     'valeur-non-alias': 'La valeur de la variable ne peut pas être rangée comme alias.',
     erreur: 'Figma n’a pas pu créer cette variable.',

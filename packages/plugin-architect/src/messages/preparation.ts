@@ -63,12 +63,12 @@ export interface RenommagesDePreparation {
   readonly sautes: readonly { readonly avant: string; readonly apres: string; readonly motif: string }[];
 }
 
-export type MotifDeRefusDePreparation = 'hors-ucm' | 'analyse-perimee' | 'sans-cibles' | 'library-illisible' | 'questions-ouvertes' | 'rien-a-preparer' | 'rangement-impossible' | 'occupe';
+export type MotifDeRefusDePreparation = 'hors-ucm' | 'analyse-perimee' | 'sans-cibles' | 'library-illisible' | 'questions-ouvertes' | 'collections-en-double' | 'rien-a-preparer' | 'rangement-impossible' | 'occupe';
 export type MotifDeRefusDeLiaison = 'introuvable' | 'analyse-perimee' | 'autre-composant' | 'hors-ucm' | 'library-illisible';
 
 export type MessageDePreparation =
   /**
-   * Le plan de l'analyse `analyse` ; `plan` vaut `null` quand `refus` le dit. `questions-ouvertes` rend le plan avec ses questions.
+   * Le plan de l'analyse `analyse` ; `plan` vaut `null` quand `refus` le dit. `questions-ouvertes` rend le plan avec ses questions ; `collections-en-double` le rend aussi (toutes les clés candidates y restent) mais ne range rien.
    * `apercus` montre la cible de chaque réponse possible ; `mesures` donne, par nom de variable `FLOAT`, la valeur en dur en pixels
    * que ses layers portent, quand elle est la même partout. `renommages` dit ce que la demande a écrit sur les calques avant que le rangement
    * échoue (`rangement-impossible`) : le refus ne défait pas ces renommages, seul Ctrl+Z dans Figma le fait.

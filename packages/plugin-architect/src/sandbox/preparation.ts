@@ -16,7 +16,7 @@
  * `ecrireLeLot`. `lire-texte` envoie aussi `regles-recues` quand le texte porte des règles.
  */
 import {
-  cheminComplet, cheminDeLaVariable, collectionDuCatalogue, estDuComposant, preparerLesTokens, PROFONDEUR_D_ALIAS, variableDuCatalogue, variableParCheminComplet,
+  cheminComplet, cheminDeLaVariable, collectionDuCatalogue, estDuComposant, preparerLesTokens, PROFONDEUR_D_ALIAS, variableDuCatalogue, variablesParCheminComplet,
   type CatalogueDeReference, type Correction, type LieuDePreparation, type OptionsDeLaPreparation, type PreparationDesTokens, type ReponsesDePreparation, type VariableDuCatalogue,
 } from '@ucm-kit/core/controles';
 import { modeDuThemeReconnu, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
@@ -55,8 +55,8 @@ type MessageLiaisons = Extract<MessageDePreparation, { type: 'liaisons-preparees
 export interface Acces {
   /** Le catalogue du plan : theme, layout et components, valeurs chargées pour ce qui sert ; `null` quand rien ne se lit. */
   catalogue(contexte: Contexte, releve: Releve): Promise<CatalogueDeReference | null>;
-  /** La clé de chaque variable de `components` que la library publiée porte, par chemin complet (`components/Button/…`) ; `null` quand la library ne se lit pas. */
-  publiees(contexte: Contexte): Promise<ReadonlyMap<string, string> | null>;
+  /** Les clés des variables de `components` que la library publiée porte, par chemin complet (`components/Button/…`) ; `null` quand la library ne se lit pas. Une clé seule peut s'écrire comme chaîne. */
+  publiees(contexte: Contexte): Promise<ReadonlyMap<string, string | readonly string[]> | null>;
   creer(preparation: PreparationRangee, options: OptionsDeCreation): Promise<ResultatDeCreation>;
   /** Écrit les renommages de calques que les réponses de nom demandent, en un seul lot et sous un seul point d'annulation. */
   renommer(corrections: readonly Correction[]): Promise<ResultatDUnLot>;
@@ -80,13 +80,22 @@ async function libraryLue({ figma }: Contexte): Promise<CatalogueDeReference | n
   }
 }
 
-/** La clé de chaque variable de `components` de la library, par chemin complet : `components/Button/…` pour la variable `Button/…`. */
-export function variablesPubliees(nommes: CatalogueDeReference): ReadonlyMap<string, string> {
+/**
+ * Les clés des variables de `components` de la library, par chemin complet : `components/Button/…` pour la variable `Button/…`. Un chemin que
+ * plusieurs variables portent (deux collections `components`) garde toutes leurs clés, rangées par clé : l'ordre de lecture ne change rien.
+ */
+export function variablesPubliees(nommes: CatalogueDeReference): ReadonlyMap<string, readonly string[]> {
   const composants = new Map(nommes.collections.filter((collection) => collection.role === COUCHE_DES_COMPOSANTS).map((collection) => [collection.cle, collection] as const));
-  return new Map(nommes.variables.flatMap((variable) => {
+  const parChemin = new Map<string, Set<string>>();
+  for (const variable of nommes.variables) {
     const collection = composants.get(variable.collection);
-    return collection ? [[cheminComplet(variable.nom, collection), variable.cle] as const] : [];
-  }));
+    if (!collection) continue;
+    const chemin = cheminComplet(variable.nom, collection);
+    const cles = parChemin.get(chemin) ?? new Set<string>();
+    cles.add(variable.cle);
+    parChemin.set(chemin, cles);
+  }
+  return new Map([...parChemin].map(([chemin, cles]) => [chemin, [...cles].sort()] as const));
 }
 
 /**
@@ -151,9 +160,10 @@ const PLANS_D_APERCU_MAX = 40;
 
 const cleDuLieu = (lieu: LieuDePreparation): string => `${lieu.variant}\u0000${lieu.layer}\u0000${lieu.champ}\u0000${lieu.indice ?? ''}`;
 
-/** La couleur Light d'une variable du catalogue, alias suivis ; `undefined` quand une valeur manque en chemin. */
+/** La couleur Light d'une variable du catalogue, alias suivis ; `undefined` quand une valeur manque en chemin, ou quand plusieurs clés portent ce chemin. */
 function couleurDeLaCible(catalogue: CatalogueDeReference, nom: string): string | undefined {
-  let variable: VariableDuCatalogue | 'absente' = variableParCheminComplet(catalogue, nom) ?? 'absente';
+  const candidates = variablesParCheminComplet(catalogue, nom);
+  let variable: VariableDuCatalogue | 'absente' = candidates.length === 1 ? candidates[0] : 'absente';
   for (let tour = 0; tour <= PROFONDEUR_D_ALIAS; tour += 1) {
     if (variable === 'absente' || variable.type !== 'COLOR' || variable.etat !== 'presente' || !variable.valeurs) return undefined;
     const collection = collectionDuCatalogue(catalogue, variable.collection);
@@ -184,7 +194,9 @@ function apercusDuPlan(releve: Releve, catalogue: CatalogueDeReference, reponses
     for (const candidat of question.candidats) {
       if (restants === 0) return apercus;
       restants -= 1;
-      const suppose = preparerLesTokens(releve, catalogue, { ...reponses, [question.id]: candidat.nom }, options);
+      // Une question à deux clés de même nom se répond par la clé.
+      const reponse = candidat.cle ?? candidat.nom;
+      const suppose = preparerLesTokens(releve, catalogue, { ...reponses, [question.id]: reponse }, options);
       const roles = new Set<string>();
       const cibles: CibleApercue[] = [];
       for (const variable of suppose.variables) {
@@ -198,7 +210,7 @@ function apercusDuPlan(releve: Releve, catalogue: CatalogueDeReference, reponses
           ...(vise.crans ? { crans: vise.crans } : {}), ...(vise.valeur === undefined ? {} : { valeur: vise.valeur }), ...(couleur === undefined ? {} : { couleur }),
         });
       }
-      if (cibles.length > 0) (apercus[question.id] ??= {})[candidat.nom] = cibles;
+      if (cibles.length > 0) (apercus[question.id] ??= {})[reponse] = cibles;
     }
   }
   return apercus;
@@ -237,6 +249,8 @@ async function preparer(demande: Extract<DemandeDePreparation, { type: 'preparer
   const options: OptionsDeLaPreparation = { nomsDesIcones: nomsDesIconesDeLAnalyse(analyse) };
   const plan = preparerLesTokens(releve, catalogue, demande.reponses, options);
   const detail = (): Pick<MessagePlan, 'apercus' | 'mesures'> => ({ apercus: apercusDuPlan(releve, catalogue, demande.reponses, plan, options), mesures: mesuresDuPlan(releve, plan) });
+  // Deux collections de même rôle : le plan se montre avec toutes les clés candidates, mais rien ne se range ni ne se crée (P31, 3.31).
+  if ((plan.collectionsEnDouble?.length ?? 0) > 0) return rendre(plan, 'collections-en-double', detail());
   if (demande.ranger !== true) return rendre(plan, null, detail());
   const fichier = acces.fichier(contexte);
   const source: SourceDePreparation = { fichier: fichier.nom, cleDuFichier: fichier.cle, jeu: { cle: analyse.sujet, nom: releve.jeu.nom } };
@@ -336,7 +350,7 @@ async function lier(demande: Extract<DemandeDePreparation, { type: 'lier-prepara
   if (!releve) return rendre('analyse-perimee');
   if (preparation.source.jeu.cle !== analyse.sujet) return rendre('autre-composant');
   if (!documentEnUcmComplet(contexte.figma.root)) return rendre('hors-ucm');
-  let publiees: ReadonlyMap<string, string> | null;
+  let publiees: ReadonlyMap<string, string | readonly string[]> | null;
   try { publiees = await acces.publiees(contexte); } catch { publiees = null; }
   if (correctionsDeLAnalyse(analyse) === null) return rendre('analyse-perimee');
   if (!publiees) return rendre('library-illisible');

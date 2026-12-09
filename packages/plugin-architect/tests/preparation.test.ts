@@ -21,7 +21,7 @@ import type { ResultatDeCreation } from '../src/ecriture/variables';
 
 const FOND = 'components/alert/color/danger/soft/background';
 
-function banc(options: { declaration?: boolean; catalogue?: CatalogueDeReference | null; publiees?: ReadonlyMap<string, string> | null; creer?: Acces['creer'] } = {}) {
+function banc(options: { declaration?: boolean; catalogue?: CatalogueDeReference | null; publiees?: ReadonlyMap<string, string | readonly string[]> | null; creer?: Acces['creer'] } = {}) {
   const stockage = new Map<string, unknown>();
   const envoyes: PluginMessage[] = [];
   const figma = {
@@ -369,7 +369,7 @@ test('les variables publiées se retrouvent par chemin complet, que le nom redis
       { cle: 'k3', nom: 'alert/color/danger/soft/border', collection: 't', type: 'COLOR', etat: 'presente' },
     ],
   };
-  assert.deepEqual([...variablesPubliees(library)], [[FOND, 'k1'], ['components/alert/color/danger/soft/foreground', 'k2']]);
+  assert.deepEqual([...variablesPubliees(library)], [[FOND, ['k1']], ['components/alert/color/danger/soft/foreground', ['k2']]]);
 });
 
 test('lier-preparation : une variable publiée sans préfixe de collection donne sa liaison', async () => {
@@ -386,7 +386,7 @@ test('lier-preparation : une variable publiée sans préfixe de collection donne
   reinitialiserLAnalyse();
 });
 
-test('preparer : deux collections de thème ou de mise en page sont rendues dans le plan, la première sert', async () => {
+test('preparer : deux collections de thème bloquent la Préparation, le plan garde les deux clés candidates, et ranger ne range rien (P31, 3.31)', async () => {
   reinitialiserLAnalyse();
   const base = catalogue();
   const deuxThemes: CatalogueDeReference = {
@@ -396,16 +396,21 @@ test('preparer : deux collections de thème ou de mise en page sont rendues dans
   };
   const b = banc({ catalogue: deuxThemes });
   await b.traiter({ type: 'preparer', analyse: analyse(b), reponses: { 'dossier:soft': 'surface' } }, b.contexte);
-  const { plan } = b.dernier('plan-de-preparation');
+  const { plan, refus } = b.dernier('plan-de-preparation');
+  assert.equal(refus, 'collections-en-double');
   assert.deepEqual(plan?.collectionsEnDouble, [{ role: 'theme', retenue: 'theme', ignoree: 'theme-2' }]);
-  assert.equal(plan?.variables[0].vise?.nom, 'theme/danger/soft/surface/default');
+  assert.equal(plan?.variables[0].vise, null);
+  assert.deepEqual(plan?.questions.find(({ id }) => id.startsWith('cible:'))?.candidats.map(({ cle }) => cle), ['v0', 'z']);
+  await b.traiter({ type: 'preparer', analyse: analyse(b), reponses: { 'dossier:soft': 'surface' }, ranger: true }, b.contexte);
+  assert.equal(b.dernier('plan-de-preparation').refus, 'collections-en-double');
+  assert.equal(b.envoyes.some((message) => message.type === 'preparations'), false, 'rien n’est rangé');
   reinitialiserLAnalyse();
 });
 
-test('le constat de deux collections dit les faits en phrases courtes, les collections entre accents graves', () => {
+test('le constat de deux collections nomme les deux collections entre accents graves et dit ce qui est bloqué', () => {
   const T = TEXTES_PREPARATION;
   assert.equal(T.preparationCollectionsEnDoubleTitre('theme', 'theme', 'theme-2'), 'Ce fichier a deux collections de thème : `theme` et `theme-2`.');
-  assert.equal(T.preparationCollectionsEnDoubleTexte('theme', 'theme', 'theme-2'), 'Architect prépare seulement avec `theme`. Les palettes de `theme-2` sont ignorées.');
   assert.equal(T.preparationCollectionsEnDoubleTitre('layout', 'layout', 'sizes'), 'Ce fichier a deux collections de mise en page : `layout` et `sizes`.');
-  assert.equal(T.preparationCollectionsEnDoubleTexte('layout', 'layout', 'sizes'), 'Architect prépare seulement avec `layout`. Les variables de `sizes` sont ignorées.');
+  assert.equal(T.preparationCollectionsEnDoubleTitre('components', 'components', 'components-2'), 'Ce fichier a deux collections de composants : `components` et `components-2`.');
+  assert.match(T.preparationCollectionsEnDoubleTexte(), /ne prépare rien/);
 });

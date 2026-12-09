@@ -3,7 +3,8 @@
  * des variables de C82 (`structure.ts`), est le seul appel à `createVariable` d'Architect.
  *
  * Le fichier doit déclarer UCM (`hors-ucm` sinon) et porter une collection `theme` locale, que les variables visent
- * (`sans-cibles` sinon). La destination est la collection locale `components` : une seule, sinon l'appelant choisit
+ * (`sans-cibles` sinon). Deux collections locales de même rôle `theme` ou `layout` : les cibles se liraient par le rang de leur collection,
+ * rien n'est créé (`collections-en-double`). La destination est la collection locale `components` : une seule, sinon l'appelant choisit
  * (`destination-ambigue`, avec `collections`) ; aucune, rien n'est créé (`sans-destination`). Aucun refus n'écrit quoi que ce soit.
  *
  * Une préparation nomme variables et cibles par leur chemin complet, collection en tête (`components/Button/color/background`,
@@ -15,6 +16,8 @@
  * reste telle quelle tant que `reponses['existante:<nom>']` ne vaut pas `garder` (elle est comptée gardée) ou `remplacer` (ses alias
  * sont réécrits, état `creee`). Une variable absente est créée, alias compris, puis `creee`. Une création interrompue se reprend
  * donc sans doublon. Une variable dont la cible ou le mode manque, ou dont l'écriture lève, est `echec` ; les autres s'écrivent.
+ * Deux variables locales de même chemin complet (cible, ou variable existante) ne se départagent pas : la variable concernée est `echec`
+ * (`cible-ambigue`, `variable-ambigue`).
  *
  * Les variables créées et les alias réécrits entrent ensemble dans le journal de structure (`journal.ts`), après les écritures,
  * puis un seul point d'annulation se pose. `journal: false` dit que le fichier n'a pas pu garder le journal : les écritures
@@ -33,8 +36,8 @@ import {
 } from './journal';
 import { creerPortDeRegles } from './noms';
 
-export type MotifDeRefusDeCreation = 'hors-ucm' | 'sans-cibles' | 'sans-destination' | 'destination-ambigue' | 'destination-inconnue' | 'lecture';
-export type MotifDEchecDeCreation = 'mode-sans-cible' | 'cible-introuvable' | 'type-incompatible' | 'valeur-non-alias' | 'erreur';
+export type MotifDeRefusDeCreation = 'hors-ucm' | 'sans-cibles' | 'collections-en-double' | 'sans-destination' | 'destination-ambigue' | 'destination-inconnue' | 'lecture';
+export type MotifDEchecDeCreation = 'mode-sans-cible' | 'cible-introuvable' | 'cible-ambigue' | 'variable-ambigue' | 'type-incompatible' | 'valeur-non-alias' | 'erreur';
 
 export interface CollectionDeDestination { readonly id: string; readonly nom: string }
 
@@ -178,6 +181,8 @@ async function creerLesVariablesDeLaPreparation(preparation: PreparationRangee, 
   if (!documentEnUcmComplet(api.root)) return refus('hors-ucm');
   const roleDe = new Map(collections.map((collection) => [collection.id, collectionUcmReconnue(collection.name)] as const));
   if (!collections.some((collection) => roleDe.get(collection.id) === COUCHE_DES_COULEURS)) return refus('sans-cibles');
+  // Les cibles se lisent par chemin : deux collections de même rôle donneraient à une cible deux variables, choisies par leur rang.
+  if ([COUCHE_DES_COULEURS, COUCHE_DES_TAILLES].some((role) => collections.filter((collection) => roleDe.get(collection.id) === role).length > 1)) return refus('collections-en-double');
   const candidates = collections.filter((collection) => roleDe.get(collection.id) === COUCHE_DES_COMPOSANTS);
   if (candidates.length === 0) return refus('sans-destination');
   const choix = candidates.map(({ id, name }) => ({ id, nom: name }));
@@ -192,12 +197,13 @@ async function creerLesVariablesDeLaPreparation(preparation: PreparationRangee, 
   const collectionDe = new Map(collections.map((collection) => [collection.id, { nom: collection.name, role: roleDe.get(collection.id) ?? null }] as const));
   const cheminDe = (variable: VariableAliasable & { readonly variableCollectionId: string }): string =>
     cheminComplet(variable.name, collectionDe.get(variable.variableCollectionId) ?? { nom: '', role: null });
-  const cibles = new Map<string, VariableCreable>();
+  // Un chemin que deux variables portent n'a pas de cible : `null` (les écritures de nom `theme/x` et `x` se lisent comme le même chemin).
+  const cibles = new Map<string, VariableCreable | null>();
   for (const variable of locales) {
     const role = roleDe.get(variable.variableCollectionId);
     if (role !== COUCHE_DES_COULEURS && role !== COUCHE_DES_TAILLES) continue;
     const chemin = cheminDe(variable);
-    if (!cibles.has(chemin)) cibles.set(chemin, variable);
+    cibles.set(chemin, cibles.has(chemin) ? null : variable);
   }
 
   const etats: Record<string, EtatDeVariable> = {};
@@ -214,15 +220,20 @@ async function creerLesVariablesDeLaPreparation(preparation: PreparationRangee, 
     if (!parMode) { echec(entree.nom, 'mode-sans-cible'); continue; }
     const visees = new Map<string, VariableCreable>();
     let manquante = false;
+    let ambigue = false;
     for (const [mode, nom] of parMode) {
       const cible = cibles.get(nom);
+      if (cible === null) { ambigue = true; break; }
       if (!cible) { manquante = true; break; }
       visees.set(mode, cible);
     }
+    if (ambigue) { echec(entree.nom, 'cible-ambigue'); continue; }
     if (manquante) { echec(entree.nom, 'cible-introuvable'); continue; }
     if ([...visees.values()].some((cible) => cible.resolvedType !== entree.type)) { echec(entree.nom, 'type-incompatible'); continue; }
 
-    const existante = locales.find((variable) => variable.variableCollectionId === destination.id && cheminDe(variable) === entree.nom);
+    const existantes = locales.filter((variable) => variable.variableCollectionId === destination.id && cheminDe(variable) === entree.nom);
+    if (existantes.length > 1) { echec(entree.nom, 'variable-ambigue'); continue; }
+    const [existante] = existantes;
     if (existante) {
       // Une couleur composée n'est pas un alias simple, même vers la même cible : son opacité la distingue.
       const identique = existante.resolvedType === entree.type && [...visees].every(([mode, cible]) => aliasVise(existante.valuesByMode[mode]) === cible.id && lireUneCouleurComposee(existante.valuesByMode[mode]) === null);
