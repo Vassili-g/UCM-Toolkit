@@ -28,25 +28,15 @@
   var REFERENCE = {{js:REFERENCE}};
   // Rôle de chaque palette de démonstration dans l'architecture : marque ou utilitaire.
   var ROLES = [['brands', 'primary'], ['utility', 'neutral'], ['utility', 'success'], ['utility', 'warning'], ['utility', 'danger'], ['utility', 'info']];
-  // Ce que chaque collection porte et qui l'écrit. Le reste de la note vient de REFERENCE : cibles et scope.
-  var PORTE = {
-    components: ['Les couleurs et les dimensions de chaque composant.', 'Architect l’écrit.'],
-    theme: ['Les rôles de couleur du design system.', 'Architect l’écrit.'],
-    brands: ['Les palettes de marque.', 'Elle est posée à la main.'],
-    utility: ['Le neutre, l’élévation et les quatre statuts.', 'Elle est posée à la main.'],
-    primitives: ['Les valeurs brutes, couleurs, dimensions et polices.', 'Palettes écrit le groupe color.'],
-    layout: ['Les tailles, les rayons, les épaisseurs et les icônes.', 'Elle est posée à la main.'],
-    typography: ['Les réglages de texte par famille et par taille.', 'Elle est posée à la main.']
-  };
-  // Les couleurs de démonstration illustrent les chemins définis par le kit.
-  var DEFINI = {
-    components: ['la forme des noms et les 25 propriétés admises', ''],
-    theme: ['les 24 variables et le cran de chacune', ''],
-    brands: ['les chemins et les variables attendues des familles identity, primary et secondary', ''],
-    utility: ['les chemins, les variables attendues et les cibles des niveaux page et raised', ''],
-    primitives: ['les chemins et les valeurs de dimension et de police', ''],
-    layout: ['les chemins et les alias de sizing, radius et stroke', ''],
-    typography: ['les chemins et les alias des styles display à label', '']
+  // Chaque collection : ce qu'elle porte, qui l'écrit dans Figma, ce que le kit définit, et d'où viennent les valeurs affichées.
+  var NOTES = {
+    components: ["Les couleurs et les dimensions de chaque composant.","Architect écrit ses variables.","la forme des noms et les 25 propriétés admises","Exemples de chemins. Le kit n’impose aucune variable de composant."],
+    theme: ["Les rôles de couleur du design system.","Architect écrit ses variables.","les 24 variables et le cran que chacune vise","Les crans visés viennent du kit. Illustration : le moteur d’UCM Palettes calcule ces couleurs pour six palettes de démonstration. Dans un fichier, elles viennent des palettes que le designer configure dans Palettes."],
+    brands: ["Les palettes de marque.","Le designer relie chaque famille à une palette de primitives. Architect propose les liens manquants (C82).","les noms des variables attendues des familles identity, primary et secondary","Illustration : le moteur d’UCM Palettes calcule ces couleurs pour six palettes de démonstration. Dans un fichier, elles viennent des palettes que le designer configure dans Palettes."],
+    utility: ["Le neutre, l’élévation et les quatre statuts.","Le designer relie chaque famille à une palette de primitives. Architect propose les liens manquants (C82).","les noms des variables attendues et le cran visé par chaque niveau d’élévation","Illustration : le moteur d’UCM Palettes calcule ces couleurs pour six palettes de démonstration. Dans un fichier, elles viennent des palettes que le designer configure dans Palettes."],
+    primitives: ["Les valeurs brutes : couleurs, dimensions et polices.","UCM Palettes écrit le groupe color. Le designer pose les dimensions et les polices.","les chemins de chaque groupe, et une échelle de référence pour les dimensions et les polices","Couleurs. Illustration : le moteur d’UCM Palettes calcule ces couleurs pour six palettes de démonstration. Dans un fichier, elles viennent des palettes que le designer configure dans Palettes. Dimensions et polices. Échelle de référence du kit (packages/kit/src/referentiel/reference.ts). Le designer pose ces valeurs, et un fichier peut en porter d’autres."],
+    layout: ["Les tailles, les rayons, les épaisseurs et les icônes.","Le designer pose ses variables.","les chemins de sizing, radius et stroke, et une échelle de référence","Échelle de référence du kit (packages/kit/src/referentiel/reference.ts). Le designer pose ces valeurs, et un fichier peut en porter d’autres."],
+    typography: ["Les réglages de texte par famille et par taille.","Le designer pose ses variables.","les chemins des styles display à label, et une échelle de référence","Échelle de référence du kit (packages/kit/src/referentiel/reference.ts). Le designer pose ces valeurs, et un fichier peut en porter d’autres."]
   };
   // L'ordre du schéma, des primitives aux composants : une collection vient après celles qu'elle vise.
   var CIBLES = {}; REFERENCE.collections.forEach(function (c) { CIBLES[c.nom] = c.cibles; });
@@ -198,10 +188,11 @@
   function noteDeLaCollection(nom) {
     var c = REFERENCE.collections.filter(function (x) { return x.nom === nom; })[0];
     var cibles = c.cibles.length ? 'Elle peut viser ' + c.cibles.join(', ') + '.' : 'Elle ne vise aucune collection.';
-    var d = DEFINI[nom];
-    return '<span>' + PORTE[nom][0] + ' ' + PORTE[nom][1] + ' ' + cibles + (c.scope ? ' Ses variables portent des scopes.' : ' Elle n’a pas de scope.') + '</span>' +
-      '<span><span class="etat livre">Défini par le kit</span> ' + d[0] + '.</span>' +
-      (d[1] ? '<span><span class="etat manque">Non défini par le kit (P21)</span> ' + d[1] + '</span>' : '');
+    var n = NOTES[nom];
+    return '<span>' + n[0] + ' ' + cibles + (c.scope ? ' Ses variables portent des scopes.' : ' Elle n’a pas de scope.') + '</span>' +
+      '<span><span class="doux">Dans Figma</span> ' + n[1] + '</span>' +
+      '<span><span class="doux">Le kit définit</span> ' + n[2] + '.</span>' +
+      '<span><span class="doux">Valeurs affichées</span> ' + n[3] + '</span>';
   }
   function menuDesCollections() {
     var nav = document.getElementById('menu-collections');
@@ -219,7 +210,7 @@
     var i = +choixPalette.value, p = DONNEES.palettes[i], intensite = choixIntensite.value, sens = choixSens.value;
     var role = ROLES[i];
     var col = etatPanneau.collection;
-    document.getElementById('reference-palette').textContent = p.nom + ', référence ' + p.reference;
+    document.getElementById('reference-palette').textContent = 'Palette de démonstration ' + p.nom + ', référence ' + p.reference;
     document.getElementById('fx-nom').textContent = col;
     var noteI = document.getElementById('note-intensite');
     noteI.hidden = role[0] !== 'brands';
