@@ -59,7 +59,7 @@ Le mainteneur a tranché E2 à E8 le 9 décembre, sans les poser à l'équipe. S
 | E4 | Les clés `com.ucm.*` inconnues, `com.ucm.id` et `$description` (1.15) | Question retirée : l'équipe réécrit sa lecture depuis `FORMAT.md`, qui les décrit | La remise de 8.5 et le message de 5.8 |
 | E5 | L'échelle de l'opacité | Le plus standard : une fraction de 0 à 1, comme `opacity` en CSS et dans MUI. Leur fichier traité ne porte aucune variable d'opacité | Case 1.16 |
 | E6 | Typographies, ombres et dégradés recomposés de leur côté (D4) | Non bloquant. Leurs thèmes MUI recomposent déjà les dégradés depuis leurs variables | D4 confirmée |
-| E7 | Le dépôt rebond | Sur GitLab ; UCM n'y est pas encore configuré. Non bloquant : le dépôt rebond intermédiaire est le GitLab interne d'un prestataire, que le plugin n'atteint pas (seul gitlab.com) ; le mainteneur a jugé que cela ne change rien pour l'instant. Qui fusionne, la suppression de `tokens.json` par le job et le mode de fusion se relèvent à la recette 8.4 ; 5.2 et 6.1 couvrent chaque cas (M1) | La configuration de la recette 8.4 |
+| E7 | Le dépôt rebond | Un GitLab simple, où UCM n'est pas encore configuré : non bloquant. Le dépôt final, sur le GitLab interne d'un prestataire, est hors de ce plan. Qui fusionne, la suppression de `tokens.json` par le job et le mode de fusion se relèvent à la recette 8.4 ; 5.2 et 6.1 couvrent chaque cas (M1) | La configuration de la recette 8.4 |
 | E8 | Une couleur qui change par marque et une taille qui change par breakpoint, dans leur fichier traité | Lues dans le fichier traité : chacune garde ses neuf clés de mode, et les valeurs par marque et par breakpoint diffèrent | Les clés de mode survivent à leur traitement |
 
 ## Incertitudes et moyen de les lever
