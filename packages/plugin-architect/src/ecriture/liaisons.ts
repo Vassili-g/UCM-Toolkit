@@ -18,6 +18,10 @@
  * il ne s'écrit jamais ; l'identifiant du calque (`I<instance>;<calque>`) désigne le calque de l'instance, et Figma y enregistre une surcharge. Une correction `delier` relit en plus le dessin du layer (`champSansEffetDuLayerVivant`) après sa dernière
  * attente : un layer qui dessine désormais avec le champ garde sa liaison (`objet-change`).
  *
+ * Une correction dans le maître d'un wrapper (P31, 3.22, `aRelire.maitre`) relit en plus la déclaration dans la préparation rangée (`figma.clientStorage`) : la préparation existe
+ * encore, elle déclare ce wrapper propre à cet hôte, et la clé de l'hôte est celle qu'elle porte (`objet-change`). Le composant du wrapper doit être local : `remote` vaut faux sur le
+ * variant qui porte le calque, et n'est pas vrai sur son jeu (`maitre-distant`) ; une valeur qui manque saute aussi. Sans déclaration relue, rien ne s'écrit dans le maître.
+ *
  * La variable cible se cherche d'abord parmi les variables locales, puis
  * s'importe par sa clé (`importVariableByKeyAsync`) : une fois par clé et par
  * lot. Seul ce fichier importe une variable pendant une écriture.
@@ -35,6 +39,7 @@ import { documentEnUcmComplet } from '@ucm-kit/core/referentiel';
 import type { Annonce } from 'ucm-plugin-socle/src/composant/annonce';
 import type { ModeleDeRegles } from 'ucm-plugin-socle/src/composant/template/modele';
 
+import { trouverUnePreparation, type PortDeStockage, type PreparationRangee } from '../preparations';
 import { ecrireLesNomsDeCalques, type ApiDeNomsDeCalques } from './noms-de-calques';
 import { ecrireLesNomsDeValeurs, type ApiDeNomsDeValeurs } from './noms-de-valeurs';
 import { ecrireLesRegles } from './regles';
@@ -58,6 +63,8 @@ export interface LayerEcrivable {
   readonly type: string;
   readonly parent: LayerEcrivable | null;
   readonly removed?: boolean;
+  /** `remote` d'un composant ou d'un jeu de variants : vrai pour un composant de library. */
+  readonly remote?: boolean;
   readonly boundVariables?: unknown;
   fills?: unknown;
   strokes?: unknown;
@@ -69,6 +76,8 @@ export interface LayerEcrivable {
 /** Ce que l'écriture demande à Figma : les doubles des tests le remplacent. */
 export interface ApiDeLiaisons {
   readonly root: { getSharedPluginData(espace: string, cle: string): string };
+  /** Le rangement des préparations : une correction dans un maître y relit sa déclaration. Absent : aucune déclaration ne se relit, et ces corrections sautent. */
+  readonly clientStorage?: PortDeStockage;
   getNodeByIdAsync(id: string): Promise<LayerEcrivable | null>;
   readonly variables: {
     getVariableByIdAsync(id: string): Promise<{ readonly name: string; readonly key?: string } | null>;
@@ -97,21 +106,36 @@ function valeursDuVariant(layer: LayerEcrivable): Record<string, string> | null 
 }
 
 /**
- * Un emplacement d'instance s'écrit seulement sous l'occurrence que l'analyse a lue, dans le variant de l'hôte qu'elle a lu. Sans garde dans la
- * correction, le calque n'est pas un emplacement d'instance et rien n'est vérifié ici.
+ * Un emplacement d'instance s'écrit seulement sous l'occurrence que l'analyse a lue, dans le variant qu'elle a lu : celui de l'hôte, ou celui du wrapper que
+ * `aRelire.maitre` désigne. Sans garde dans la correction, le calque n'est pas un emplacement d'instance et rien n'est vérifié ici. Un maître de wrapper doit de plus
+ * être un composant local, que Figma dit par `remote` : un composant de library, ou dont la lecture ne le dit pas, ne s'écrit pas.
  */
-function emplacementConforme(layer: LayerEcrivable, correction: Correction): boolean {
-  const { occurrence, proprietaire } = correction.aRelire;
-  if (occurrence === undefined && proprietaire === undefined) return true;
+function motifDEmplacement(layer: LayerEcrivable, correction: Correction): MotifDeLiaisonSaute | null {
+  const { occurrence, proprietaire, maitre } = correction.aRelire;
+  if (occurrence === undefined && proprietaire === undefined && maitre === undefined) return null;
   let sousLOccurrence = false;
-  let variant: string | null = null;
+  let variant: LayerEcrivable | null = null;
   const vus = new Set<LayerEcrivable>();
   for (let courant = layer.parent; courant && !vus.has(courant); courant = courant.parent) {
     vus.add(courant);
     if (courant.type === 'INSTANCE' && courant.id === occurrence) sousLOccurrence = true;
-    if (courant.type === 'COMPONENT') { variant = courant.id; break; }
+    if (courant.type === 'COMPONENT') { variant = courant; break; }
   }
-  return (occurrence === undefined || sousLOccurrence) && (proprietaire === undefined || variant === proprietaire);
+  if (!((occurrence === undefined || sousLOccurrence) && (proprietaire === undefined || variant?.id === proprietaire))) return 'objet-change';
+  if (maitre === undefined) return null;
+  return variant?.remote === false && variant.parent?.remote !== true ? null : 'maitre-distant';
+}
+
+/** La déclaration que la correction cite, relue dans la préparation rangée : la préparation existe, déclare ce wrapper propre à cet hôte, et vient de cet hôte. */
+async function declarationRelue(api: ApiDeLiaisons, correction: Correction, lues: Map<string, Promise<PreparationRangee | null>>): Promise<boolean> {
+  const { maitre } = correction.aRelire;
+  if (maitre === undefined) return true;
+  const { clientStorage } = api;
+  if (!clientStorage) return false;
+  if (!lues.has(maitre.preparation)) lues.set(maitre.preparation, trouverUnePreparation(clientStorage, maitre.preparation).catch(() => null));
+  const preparation = await lues.get(maitre.preparation)!;
+  return preparation !== null && preparation.source.jeu.cle === maitre.hote
+    && (preparation.maitres ?? []).some((declaration) => declaration.cle === maitre.cle && declaration.hote === maitre.hote);
 }
 
 function axesEgaux(axes: Readonly<Record<string, string>>, valeurs: Record<string, string> | null): boolean {
@@ -177,13 +201,17 @@ function lireLaCible(layer: LayerEcrivable, cible: Correction['cible']): Lecture
 }
 
 /** Le layer et la cible relus, ou le motif de l'écart entre la correction et le document. */
-async function relire(api: ApiDeLiaisons, correction: Correction): Promise<{ layer: LayerEcrivable; cible: Cible; liee: VariableLiee | null | undefined } | MotifDeLiaisonSaute> {
+async function relire(
+  api: ApiDeLiaisons, correction: Correction, declarations: Map<string, Promise<PreparationRangee | null>> = new Map(),
+): Promise<{ layer: LayerEcrivable; cible: Cible; liee: VariableLiee | null | undefined } | MotifDeLiaisonSaute> {
   const identifiant = correction.cible.layer;
   const layer = identifiant ? await api.getNodeByIdAsync(identifiant).catch(() => null) : null;
   if (!layer || layer.removed) return 'objet-change';
   const { axes } = correction.aRelire;
   if (axes && !axesEgaux(axes, valeursDuVariant(layer))) return 'objet-change';
-  if (!emplacementConforme(layer, correction)) return 'objet-change';
+  if (!await declarationRelue(api, correction, declarations)) return 'objet-change';
+  const emplacement = motifDEmplacement(layer, correction);
+  if (emplacement !== null) return emplacement;
   const lue = lireLaCible(layer, correction.cible);
   if ('saute' in lue) return lue.saute;
   // La valeur que l'analyse a lue a changé : lier un token choisi pour elle changerait un autre rendu.
@@ -218,7 +246,8 @@ function relireSansAttendre(api: ApiDeLiaisons, layer: LayerEcrivable, correctio
   if (layer.removed) return 'objet-change';
   const { axes } = correction.aRelire;
   if (axes && !axesEgaux(axes, valeursDuVariant(layer))) return 'objet-change';
-  if (!emplacementConforme(layer, correction)) return 'objet-change';
+  const emplacement = motifDEmplacement(layer, correction);
+  if (emplacement !== null) return emplacement;
   const fraiche = lireLaCible(layer, correction.cible);
   if ('saute' in fraiche) return fraiche.saute;
   if (fraiche.cible.genre === 'nombre' && correction.aRelire.valeur !== undefined && fraiche.cible.valeur !== correction.aRelire.valeur) return 'fait-faux';
@@ -242,6 +271,7 @@ export async function ecrireLesLiaisons(corrections: readonly Correction[], api:
 
   let locales: Promise<ReadonlyArray<{ readonly key: string }>> | null = null;
   const cibles = new Map<string, Promise<object | null>>();
+  const declarations = new Map<string, Promise<PreparationRangee | null>>();
   const chercher = async (cle: string): Promise<object | null> => {
     try {
       locales ??= api.variables.getLocalVariablesAsync();
@@ -255,7 +285,7 @@ export async function ecrireLesLiaisons(corrections: readonly Correction[], api:
   for (const correction of aEcrire) {
     const saute = (motif: MotifDeLiaisonSaute): void => { sautees.push({ id: correction.id, motif }); };
     try {
-      const relu = await relire(api, correction);
+      const relu = await relire(api, correction, declarations);
       if (typeof relu === 'string') { saute(relu); continue; }
       const cle = correction.apres.cle;
       if (!cle) { saute('cible-introuvable'); continue; }

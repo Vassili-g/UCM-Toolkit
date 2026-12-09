@@ -21,10 +21,12 @@ export interface Preparation {
   retirerLesLiaisons(): void;
 }
 
-/** `piece:` et `axes:` (P31, 3.21) portent dans `indice` un nom de pièce ou de layer, sans phrase : le catalogue écrit le titre. */
+/** `piece:`, `axes:`, `maitre:` et `axes-maitre:` (P31, 3.21 et 3.22) portent dans `indice` un nom de pièce ou de layer, sans phrase : le catalogue écrit le titre. */
 const titreDeLaQuestion = (question: Question): string => {
   if (question.id.startsWith('piece:')) return T.preparationQuestionPiece(question.indice ?? question.id);
   if (question.id.startsWith('axes:')) return T.preparationQuestionAxes(question.indice ?? question.id);
+  if (question.id.startsWith('axes-maitre:')) return T.preparationQuestionAxesMaitre(question.indice ?? question.id);
+  if (question.id.startsWith('maitre:')) return T.preparationQuestionMaitre(question.indice ?? question.id);
   if (question.id.startsWith('variable:')) return T.preparationQuestionVariable(question.indice ?? question.id);
   return question.indice ?? question.id;
 };
@@ -131,6 +133,7 @@ export function monterPreparation(etat: Etat): Preparation {
   const noteDeLaQuestion = (question: Question, exemple: { question: string; palette: string } | null): string | undefined => {
     if (question.id === 'intensite') return T.preparationNoteIntensite;
     if (question.id.startsWith('nom:')) return T.preparationNoteNom;
+    if (question.id.startsWith('maitre:')) return T.preparationNoteMaitre(question.indice ?? question.id);
     return exemple?.question === question.id ? T.preparationNoteDossier(exemple.palette) : undefined;
   };
   /** Ce qui reste à dire d'une taille : le token vise seul sa valeur, le designer l'a choisi, ou une question le retient. Une taille sans token exact n'est pas une variable : `sansCible` la porte. */

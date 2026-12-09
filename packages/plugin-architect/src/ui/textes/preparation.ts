@@ -24,6 +24,9 @@ export const TEXTES_PREPARATION = {
   preparationQuestionVariable: (nom: string) => `Deux variables portent le nom ${nom}. Laquelle Architect doit-il utiliser ?`,
   preparationCandidatDeLaCle: (cle: string) => `variable ${cle}`,
   preparationQuestionAxes: (occurrence: string) => `Les valeurs de variante de ${occurrence} ne correspondent à aucune variante de ce composant. Dans l’instance, choisissez des valeurs que ce composant connaît, puis relancez l’analyse.`,
+  preparationQuestionMaitre: (nom: string) => `${nom} sert-il seulement dans ce composant ?`,
+  preparationNoteMaitre: (nom: string) => `Si oui, Architect lie les couleurs dans ${nom} lui-même. Si non, ${nom} ne change pas.`,
+  preparationQuestionAxesMaitre: (nom: string) => `${nom} n’a pas toutes les variantes de ce composant. Ajoutez celles qui manquent dans ${nom}, puis relancez l’analyse.`,
   preparationNomFrere: 'Un autre layer du même niveau porte déjà ce nom.',
   // Provisoire (P37, vérification tour 1) : à relire par le mainteneur.
   preparationNomRegleIcone: 'Une règle @icons cite ce layer. Renommez le layer et la règle ensemble.',

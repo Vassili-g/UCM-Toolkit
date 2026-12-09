@@ -619,3 +619,113 @@ test('P31 3.21 : un label lié à ses tokens de pièce reste dans son maître, u
   const inconnueDeLHote = hote('BoutonBalise', [{ id: 'icone', nom: 'icone', piece: 'Icon', valeurs: { State: 'Survol' }, inventaire: [sousInstance('I1;2', 'Trace', 'VECTOR', 'inchangee')] }]);
   assert.deepEqual(preparerLesTokens(inconnueDeLHote, catalogueDeLHote(), reponsesDeLHote).questions.map(({ id }) => id), ['axes:v1:icone']);
 });
+
+/** P31 3.22 (A2) : les wrappers que le designer déclare propres à l'hôte. */
+const AXES_DU_MAITRE = (state: string): Record<string, string> => ({ Palette: 'danger', Style: 'soft', State: state });
+
+interface VariantDeMaitre { id: string; state: string; occurrences: Occurrence[] }
+
+/** Un wrapper posé par l'hôte : ses variants sont lus avec leurs layers, comme `lireUnWrapper` les rend. */
+function maitreDe(cle: string, nom: string, variants: VariantDeMaitre[], extras: { distante?: boolean; id?: string } = {}): NonNullable<ReleveDeComposant['wrappers']>[number] {
+  return {
+    id: extras.id ?? `id-${cle}`, cle, nom, proprietes: [], ...(extras.distante === undefined ? { distante: false } : { distante: extras.distante }),
+    variants: variants.map(({ id, state, occurrences }) => ({
+      id, nom: `Palette=danger, Style=soft, State=${state}`, valeurs: AXES_DU_MAITRE(state), liaisons: [], modesEffectifs: {},
+      layers: [layer('racine-m', 'racine', 'FRAME'), ...occurrences.map((occurrence) => ({ ...pose(occurrence), parent: 'racine-m' }))],
+    })),
+  };
+}
+
+const iconeDuMaitre = (id: string, calque: string, valeurs?: Record<string, string>): Occurrence =>
+  ({ id, nom: id, piece: 'Icon', ...(valeurs ? { valeurs } : {}), inventaire: [sousInstance(calque, 'Trace', 'VECTOR', 'inchangee')] });
+const DEUX_VARIANTS = (): VariantDeMaitre[] => [
+  { id: 'm-v0', state: 'Default', occurrences: [iconeDuMaitre('n1', 'In1;t1')] },
+  { id: 'm-v1', state: 'Hover', occurrences: [iconeDuMaitre('n1', 'In1;t1')] },
+];
+const MAITRE = 'cle-.Etiquette';
+
+const boutonAvecMaitre = (maitres = [maitreDe(MAITRE, '.Etiquette', DEUX_VARIANTS())], occurrences: Occurrence[] = []): ReleveDeComposant =>
+  hote('BoutonBalise', occurrences, { wrappers: maitres });
+
+test('P31 3.22 (1) : un wrapper propre à BoutonBalise donne les emplacements de chacun de ses variants, sans les mêler à la matrice de l’hôte', () => {
+  const bouton = boutonAvecMaitre(undefined, [{ id: 'icone', nom: 'icone', piece: 'Icon', inventaire: [sousInstance('I1;2', 'Trace', 'VECTOR', 'inchangee')] }]);
+  // Sans déclaration, l'index ne lit que l'hôte.
+  assert.deepEqual(emplacementsDuReleve(bouton).map(({ calque }) => calque.id), ['I1;2']);
+  const propres = emplacementsDuReleve(bouton, new Set([MAITRE]));
+  assert.deepEqual(propres.map(({ calque, variant, maitre, proprietaire }) => [calque.id, variant.id, maitre?.cle, proprietaire]), [
+    ['I1;2', 'v1', undefined, 'BoutonBalise'], ['In1;t1', 'm-v0', MAITRE, `id-${MAITRE}`], ['In1;t1', 'm-v1', MAITRE, `id-${MAITRE}`],
+  ]);
+  assert.deepEqual(propres.map(({ valeurs }) => valeurs.State), ['Pressed', 'Default', 'Hover']);
+  assert.equal(new Set(propres.map(({ cle }) => cle)).size, 3);
+  assert.deepEqual(bouton.variants.map(({ id }) => id), ['v1'], 'la matrice de l’hôte ne change pas');
+
+  const plan = preparerLesTokens(bouton, catalogueDeLHote(), { ...reponsesDeLHote, [`maitre:${MAITRE}`]: 'oui' });
+  assert.deepEqual(plan.questions, []);
+  const duMaitre = plan.variables.filter(({ concerne }) => concerne.some(({ maitre }) => maitre === MAITRE));
+  assert.deepEqual(duMaitre.map(({ nom, concerne }) => [nom.split('/').slice(3).join('/'), concerne.map(({ variant, layer, instance, maitre }) => [variant, layer, instance, maitre])]), [
+    ['danger/soft/default/icon', [['m-v0', 'In1;t1', 'n1', MAITRE]]], ['danger/soft/hover/icon', [['m-v1', 'In1;t1', 'n1', MAITRE]]],
+  ]);
+  assert.deepEqual(plan.maitres?.map(({ cle, verdict }) => [cle, verdict]), [[MAITRE, 'propre']]);
+  assert.deepEqual(plan.emplacements?.filter(({ maitre }) => maitre !== undefined).map(({ variant, verdict }) => [variant, verdict]), [['m-v0', 'a-lier'], ['m-v1', 'a-lier']]);
+  assert.deepEqual(plan.variables.filter(({ concerne }) => concerne.every(({ maitre }) => maitre === undefined)).map(({ concerne }) => concerne[0].variant), ['v1']);
+});
+
+test('P31 3.22 (2) : le même maître posé par BoutonBalise et ChampBalise donne une question à chacun, la réponse de l’un ne vaut pas pour l’autre, un maître distant n’en pose aucune', () => {
+  const bouton = boutonAvecMaitre();
+  const champ = hote('ChampBalise', [], { wrappers: [maitreDe(MAITRE, '.Etiquette', DEUX_VARIANTS())] });
+  for (const releve of [bouton, champ]) {
+    const plan = preparerLesTokens(releve, catalogueDeLHote(), reponsesDeLHote);
+    assert.deepEqual(plan.questions.map(({ id, candidats, indice }) => [id, candidats.map(({ nom }) => nom), indice]), [[`maitre:${MAITRE}`, ['oui', 'non'], '.Etiquette']], releve.jeu.nom);
+    assert.deepEqual(plan.variables, [], 'sans réponse, rien ne se prépare dans le maître');
+    assert.deepEqual(plan.maitres?.map(({ verdict }) => verdict), ['question']);
+    assert.deepEqual(emplacementsDuReleve(releve).filter(({ maitre }) => maitre), [], 'l’index sans déclaration ne contient aucun emplacement du maître');
+  }
+  const reponduPourLeBouton = preparerLesTokens(bouton, catalogueDeLHote(), { ...reponsesDeLHote, [`maitre:${MAITRE}`]: 'oui' });
+  assert.equal(reponduPourLeBouton.variables.length, 2);
+  assert.deepEqual(preparerLesTokens(champ, catalogueDeLHote(), reponsesDeLHote).variables, [], 'ChampBalise n’a pas déclaré le maître');
+
+  // Un maître que le designer dit partagé ne se prépare pas, et ne pose plus de question.
+  const partage = preparerLesTokens(bouton, catalogueDeLHote(), { ...reponsesDeLHote, [`maitre:${MAITRE}`]: 'non' });
+  assert.deepEqual([partage.questions, partage.variables, partage.maitres?.map(({ verdict }) => verdict)], [[], [], ['partage']]);
+
+  // Un maître distant, ou dont la lecture ne dit pas s'il est local, ne change jamais : ni question, ni emplacement, même déclaré.
+  for (const distante of [true, undefined]) {
+    const maitre = maitreDe(MAITRE, '.Etiquette', DEUX_VARIANTS());
+    const sansDistance = distante === undefined ? (() => { const { distante: _retire, ...reste } = maitre; return reste; })() : { ...maitre, distante };
+    const releve = hote('BoutonBalise', [], { wrappers: [sansDistance] });
+    const plan = preparerLesTokens(releve, catalogueDeLHote(), { ...reponsesDeLHote, [`maitre:${MAITRE}`]: 'oui' });
+    assert.deepEqual([plan.questions, plan.variables, plan.maitres?.map(({ verdict }) => verdict)], [[], [], ['distant']], String(distante));
+    assert.deepEqual(emplacementsDuReleve(releve, new Set([MAITRE])), []);
+  }
+});
+
+test('P31 3.22 : un maître déclaré propre prend les emplacements que l’hôte lisait sous ses instances, seulement quand le maître porte le même calque', () => {
+  const maitre = maitreDe(MAITRE, '.Etiquette', DEUX_VARIANTS());
+  const occurrences: Occurrence[] = [{
+    id: 'etiquette', nom: 'etiquette', piece: '.Etiquette',
+    // `Ietiquette;n1;t1` est le calque `In1;t1` du maître, vu sous l'instance de l'hôte ; `Ietiquette;autre` n'a pas de pendant dans le maître.
+    inventaire: [sousInstance('Ietiquette;n1;t1', 'Trace', 'VECTOR', 'inchangee'), sousInstance('Ietiquette;autre', 'Trace', 'VECTOR', 'inchangee')],
+  }];
+  const bouton = hote('BoutonBalise', occurrences, { wrappers: [maitre] });
+  const reponsesPieces = { ...reponsesDeLHote, 'piece:cle-.Etiquette': 'neutre' };
+  const sansDeclaration = preparerLesTokens(bouton, catalogueDeLHote(), { ...reponsesPieces, [`maitre:${MAITRE}`]: 'non' });
+  assert.deepEqual(sansDeclaration.emplacements?.map(({ calque, verdict }) => [calque, verdict]), [['Ietiquette;n1;t1', 'a-lier'], ['Ietiquette;autre', 'a-lier']]);
+  const declare = preparerLesTokens(bouton, catalogueDeLHote(), { ...reponsesPieces, [`maitre:${MAITRE}`]: 'oui' });
+  assert.deepEqual(declare.emplacements?.map(({ calque, variant, verdict }) => [calque, variant, verdict]), [
+    ['Ietiquette;n1;t1', 'v1', 'dans-le-maitre'], ['Ietiquette;autre', 'v1', 'a-lier'], ['In1;t1', 'm-v0', 'a-lier'], ['In1;t1', 'm-v1', 'a-lier'],
+  ]);
+  assert.ok(declare.variables.every(({ concerne }) => concerne.every(({ layer }) => layer !== 'Ietiquette;n1;t1')), 'le calque du maître n’est pas écrit deux fois');
+});
+
+test('P31 3.22 : deux fois le même wrapper dans le relevé ne donnent qu’un emplacement par calque ; un axe de l’hôte absent du maître pose une question', () => {
+  const maitre = maitreDe(MAITRE, '.Etiquette', DEUX_VARIANTS());
+  const double = hote('BoutonBalise', [], { wrappers: [maitre, maitre] });
+  assert.equal(emplacementsDuReleve(double, new Set([MAITRE])).length, 2);
+  assert.equal(preparerLesTokens(double, catalogueDeLHote(), { ...reponsesDeLHote, [`maitre:${MAITRE}`]: 'oui' }).variables.length, 2);
+
+  const sansEtat = maitreDe(MAITRE, '.Etiquette', DEUX_VARIANTS());
+  for (const variant of sansEtat.variants) variant.valeurs = { Palette: 'danger', Style: 'soft' };
+  const plan = preparerLesTokens(hote('BoutonBalise', [], { wrappers: [sansEtat] }), catalogueDeLHote(), { ...reponsesDeLHote, [`maitre:${MAITRE}`]: 'oui' });
+  assert.deepEqual(plan.questions.map(({ id }) => id), ['axes-maitre:m-v0:n1', 'axes-maitre:m-v1:n1']);
+  assert.deepEqual(plan.variables, []);
+});

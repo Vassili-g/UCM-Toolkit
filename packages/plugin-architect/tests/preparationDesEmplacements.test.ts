@@ -11,7 +11,7 @@ import { CLE_ARCHITECTURE_DU_FICHIER, ESPACE_ARCHITECT, texteDeLArchitectureDuFi
 
 import type { ApiDeLiaisons } from '../src/ecriture/liaisons';
 import type { PluginMessage } from '../src/messages';
-import { lireLeTexte, texteDeLaPreparation } from '../src/preparations';
+import { CLE_DES_PREPARATIONS, lireLeTexte, texteDeLaPreparation, type PreparationRangee } from '../src/preparations';
 import { commencerUneAnalyse, reinitialiserLAnalyse, retenirLesCorrections } from '../src/sandbox/analyse';
 import type { Contexte } from '../src/sandbox/contexte';
 import { ecrituresDeFigma, traiterAvec as traiterLesCorrections } from '../src/sandbox/corrections';
@@ -48,7 +48,7 @@ const liaisonDe = (nom: string) => ({ champ: 'fills', indice: 0, porteur: 'p', v
 interface Occurrence { id: string; nom: string; piece: string; valeurs?: Record<string, string>; inventaire: EmplacementInventorie[] }
 
 /** L'hôte à un variant, dont l'identifiant et le nom sont ceux que `jeuDeVariants` donne au premier variant de l'atelier. */
-function hote(nom: string, occurrences: Occurrence[], manquees: ReleveDeComposant['lecture']['manquees'] = []): ReleveDeComposant {
+function hote(nom: string, occurrences: Occurrence[], manquees: ReleveDeComposant['lecture']['manquees'] = [], wrappers?: ReleveDeComposant['wrappers']): ReleveDeComposant {
   const dessin = { x: 0, y: 0, largeur: 24, hauteur: 24 };
   const layer = (id: string, nomDuLayer: string, type: string, extras: Partial<LayerLu> = {}): LayerLu => ({ id, nom: nomDuLayer, type, parent: null, visible: true, opacite: 1, dimensions: dessin, peintures: [], liaisons: [], valeursEnDur: [], ...extras });
   return {
@@ -63,6 +63,7 @@ function hote(nom: string, occurrences: Occurrence[], manquees: ReleveDeComposan
         parent: 'racine', sorte: 'piece-interne', instanceDe: { cle: `cle-${piece}`, nom: piece, distante: false, pilotee: null, ...(valeurs ? { valeurs } : {}) }, inventaireDInstance: inventaire,
       }))],
     }],
+    ...(wrappers ? { wrappers } : {}),
     lecture: { layersLus: 0, layersNonLus: 0, variantsNonLus: [], manquees }, espaceDeCouleur: 'srgb',
   };
 }
@@ -125,7 +126,7 @@ async function preparerEtLier(p: Parcours, reponses: Record<string, string>): Pr
 
 /** Un clic sur Appliquer : le traitement réel du domaine des corrections, branché sur l'écriture réelle de l'atelier. */
 async function appliquer(p: Parcours, ids = p.liaisons?.corrections.map(({ id }) => id) ?? []): Promise<void> {
-  const ecritures = ecrituresDeFigma({ liaisons: p.fichier.atelier.api as unknown as ApiDeLiaisons });
+  const ecritures = ecrituresDeFigma({ liaisons: { ...p.fichier.atelier.api, clientStorage: p.contexte.figma.clientStorage } as unknown as ApiDeLiaisons });
   await traiterLesCorrections(ecritures)({ type: 'appliquer-corrections', analyse: p.analyse, ids }, p.contexte);
   p.bilan = dernier(p, 'corrections-appliquees') ?? null;
 }
@@ -292,4 +293,182 @@ test('P31 3.21 (8) : le texte échangé puis relu garde l’identité de l’occ
   const apres = dernier(p, 'liaisons-preparees')?.corrections ?? [];
   assert.deepEqual(apres, avant);
   assert.deepEqual(apres.map(({ aRelire }) => aRelire.occurrence), ['icone', 'etiquette']);
+});
+
+/**
+ * P31, 3.22 (A2) : un wrapper que le designer déclare propre à l'hôte reçoit l'écriture dans son maître local. Le maître est un jeu de variants du
+ * fichier ouvert (`wrap`) ; le relevé le lit comme `lireUnWrapper` le rend, avec ses variants et leurs calques.
+ */
+const MAITRE = 'cle-.Etiquette';
+const REPONSES_DU_MAITRE = { ...REPONSES, [`maitre:${MAITRE}`]: 'oui' };
+const NOMS_DU_MAITRE = ['Palette=danger, Style=soft, State=Default', 'Palette=danger, Style=soft, State=Hover'];
+
+/** Les deux variants du maître : chacun pose une icône d'Icon, que le maître garde telle quelle. */
+function maitre(extras: { distante?: boolean; deuxIcones?: boolean } = {}): NonNullable<ReleveDeComposant['wrappers']>[number] {
+  const dessin = { x: 0, y: 0, largeur: 24, hauteur: 24 };
+  const layer = (id: string, nom: string, type: string, extras: Partial<LayerLu> = {}): LayerLu => ({ id, nom, type, parent: null, visible: true, opacite: 1, dimensions: dessin, peintures: [], liaisons: [], valeursEnDur: [], ...extras });
+  const icone = (id: string, calque: string, valeurs?: Record<string, string>): LayerLu => layer(id, id, 'INSTANCE', {
+    parent: 'racine-m', sorte: 'piece-interne', instanceDe: { cle: 'cle-Icon', nom: 'Icon', distante: false, pilotee: null, ...(valeurs ? { valeurs } : {}) },
+    inventaireDInstance: [sousInstance(calque, 'Trace', 'VECTOR')],
+  });
+  return {
+    id: 'wrap', cle: MAITRE, nom: '.Etiquette', proprietes: [], distante: extras.distante ?? false,
+    variants: NOMS_DU_MAITRE.map((nom, rang) => ({
+      id: `wrap-v${rang}`, nom, valeurs: { Palette: 'danger', Style: 'soft', State: rang === 0 ? 'Default' : 'Hover' }, liaisons: [], modesEffectifs: {},
+      layers: [
+        layer(`racine-m${rang}`, 'racine', 'FRAME'),
+        { ...icone(`n${rang}`, `In${rang};t1`, extras.deuxIcones ? { State: rang === 0 ? 'Default' : 'Hover' } : undefined), parent: `racine-m${rang}` },
+      ],
+    })),
+  };
+}
+
+/** Le maître dans le fichier : un jeu de variants local, ses icônes et leurs tracés, et le composant principal d'Icon que rien ne doit atteindre. */
+function fichierDuMaitre(a: Atelier, variant: Noeud): Record<string, Noeud> {
+  const jeu = a.jeuDeVariants('wrap', NOMS_DU_MAITRE);
+  const [v0, v1] = jeu.children as Noeud[];
+  for (const noeud of [jeu, v0, v1]) noeud.remote = false;
+  const n0 = a.layer('n0', 'INSTANCE', {}, v0);
+  const n1 = a.layer('n1', 'INSTANCE', {}, v1);
+  return {
+    jeu, v0, v1, n0, n1, hote: variant,
+    trace0: a.layer('In0;t1', 'VECTOR', { fills: [solide()] }, n0),
+    trace1: a.layer('In1;t1', 'VECTOR', { fills: [solide()] }, n1),
+    maitreDIcon: a.layer('M:trace', 'VECTOR', { fills: [solide()] }),
+  };
+}
+/** L'hôte, qui ne pose rien lui-même : seuls les emplacements du maître sont en jeu. */
+const boutonAvecMaitre = (extras: Parameters<typeof maitre>[0] = {}, wrappers = [maitre(extras)]): ReleveDeComposant => hote('BoutonBalise', [], [], wrappers);
+/** Une préparation rangée et liée, prête pour Appliquer. */
+async function pret(releve = boutonAvecMaitre(), reponses: Record<string, string> = REPONSES_DU_MAITRE): Promise<Parcours> {
+  const p = ouvrir(releve, reponses, fichierDuMaitre);
+  await preparerEtLier(p, reponses);
+  return p;
+}
+const jalonsDeLEcriture = (p: Parcours): string[] => p.fichier.atelier.journal.filter((ligne) => ligne.startsWith('fills:'));
+/** Le texte échangé de la préparation rangée, modifié, puis relu à sa place : le retour ne le distingue pas d'un texte reçu d'ailleurs. */
+async function remplacerLaPreparation(p: Parcours, modifier: (texte: { maitres?: unknown }) => void): Promise<void> {
+  await p.traiter({ type: 'copier-preparation', preparation: p.preparation! }, p.contexte);
+  const texte = JSON.parse(dernier(p, 'preparation-texte')!.texte);
+  modifier(texte);
+  await p.traiter({ type: 'abandonner-preparation', preparation: p.preparation! }, p.contexte);
+  await p.traiter({ type: 'lire-texte', texte: JSON.stringify(texte) }, p.contexte);
+}
+
+test('P31 3.22 (3) : Appliquer écrit les tokens de l’hôte dans le maître local que le designer a déclaré propre à l’hôte, et rien dans le composant d’Icon', async () => {
+  const p = await pret();
+  const { noeuds, atelier } = p.fichier;
+  const fillsDeLIcone = noeuds.maitreDIcon.fills;
+  assert.notEqual(p.preparation, null, 'la préparation est rangée');
+  assert.equal(p.liaisons?.refus, null);
+  const rangee = (p.stockage.get(CLE_DES_PREPARATIONS) as PreparationRangee[])[0];
+  assert.deepEqual(rangee.maitres, [{ cle: MAITRE, hote: 'jeu-1' }], 'la déclaration est gardée avec la préparation, par clé de maître et clé d’hôte');
+  assert.deepEqual(rangee.variables.flatMap(({ layers }) => layers.map(({ id, variant, instance, maitre: cle }) => [id, variant, instance, cle])), [
+    ['In0;t1', 'wrap-v0', 'n0', MAITRE], ['In1;t1', 'wrap-v1', 'n1', MAITRE],
+  ]);
+  assert.deepEqual(p.liaisons?.corrections.map(({ cible, aRelire }) => [cible.layer, aRelire.proprietaire, aRelire.occurrence, aRelire.maitre]), [
+    ['In0;t1', 'wrap-v0', 'n0', { preparation: 'prep-1', cle: MAITRE, hote: 'jeu-1' }], ['In1;t1', 'wrap-v1', 'n1', { preparation: 'prep-1', cle: MAITRE, hote: 'jeu-1' }],
+  ]);
+
+  await appliquer(p);
+  assert.deepEqual(p.bilan?.sautees, []);
+  assert.equal(p.bilan?.ecrites, 2);
+  assert.deepEqual(enAlias(noeuds.trace0, 0), { type: 'VARIABLE_ALIAS', id: 'V:c0' });
+  assert.deepEqual(enAlias(noeuds.trace1, 0), { type: 'VARIABLE_ALIAS', id: 'V:c1' });
+  assert.deepEqual(jalonsDeLEcriture(p), ['fills:In0;t1', 'fills:In1;t1']);
+  assert.equal(atelier.journal.filter((ligne) => ligne === 'commitUndo').length, 1);
+  assert.equal(noeuds.maitreDIcon.fills, fillsDeLIcone, 'le composant principal d’Icon ne change pas');
+  assert.ok(!atelier.journal.some((ligne) => ligne.includes('M:trace')));
+});
+
+test('P31 3.22 (4) : Appliquer ne change ni un maître que le designer dit partagé, ni un maître distant, ni un maître sans déclaration', async () => {
+  const sansReponse = ouvrir(boutonAvecMaitre(), REPONSES, fichierDuMaitre);
+  await preparerEtLier(sansReponse, REPONSES);
+  assert.equal(dernier(sansReponse, 'plan-de-preparation')?.refus, 'questions-ouvertes');
+  assert.deepEqual(dernier(sansReponse, 'plan-de-preparation')?.plan?.questions.map(({ id }) => id), [`maitre:${MAITRE}`]);
+  assert.equal(sansReponse.stockage.size, 0);
+  await appliquer(sansReponse);
+  assert.deepEqual(sansReponse.fichier.atelier.journal, []);
+
+  const partage = { ...REPONSES, [`maitre:${MAITRE}`]: 'non' };
+  const q = ouvrir(boutonAvecMaitre(), partage, fichierDuMaitre);
+  await preparerEtLier(q, partage);
+  assert.equal(dernier(q, 'plan-de-preparation')?.refus, 'rien-a-preparer');
+  assert.equal(q.stockage.size, 0);
+  await appliquer(q);
+  assert.deepEqual(q.fichier.atelier.journal, []);
+
+  const distant = ouvrir(boutonAvecMaitre({ distante: true }), REPONSES_DU_MAITRE, fichierDuMaitre);
+  await preparerEtLier(distant, REPONSES_DU_MAITRE);
+  assert.equal(dernier(distant, 'plan-de-preparation')?.refus, 'rien-a-preparer');
+  assert.equal(distant.stockage.size, 0);
+  await appliquer(distant);
+  assert.deepEqual(distant.fichier.atelier.journal, []);
+
+  // Une préparation reçue en texte sans déclaration : le retour écarte les lieux du maître, rien ne s'écrit.
+  const p = await pret();
+  await remplacerLaPreparation(p, (texte) => { delete texte.maitres; });
+  await p.traiter({ type: 'lier-preparation', analyse: p.analyse, preparation: p.preparation! }, p.contexte);
+  const apres = dernier(p, 'liaisons-preparees');
+  assert.deepEqual(apres?.corrections, []);
+  assert.equal(apres?.ecartees, 2);
+  const avant = p.fichier.atelier.journal.length;
+  await appliquer(p, []);
+  assert.deepEqual(p.fichier.atelier.journal.slice(avant), []);
+});
+
+test('P31 3.22 (5) : une déclaration retirée ou donnée à un autre hôte, un maître devenu distant ou un propriétaire changé après l’analyse font sauter l’écriture', async () => {
+  const essais: [string, (p: Parcours) => Promise<void> | void, string][] = [
+    ['la déclaration est retirée du texte', (p) => remplacerLaPreparation(p, (texte) => { delete texte.maitres; }), 'objet-change'],
+    ['la déclaration vaut pour un autre hôte', (p) => remplacerLaPreparation(p, (texte) => { texte.maitres = [{ cle: MAITRE, hote: 'autre-jeu' }]; }), 'objet-change'],
+    ['la déclaration vise un autre maître', (p) => remplacerLaPreparation(p, (texte) => { texte.maitres = [{ cle: 'cle-autre', hote: 'jeu-1' }]; }), 'objet-change'],
+    ['la préparation est abandonnée', (p) => p.traiter({ type: 'abandonner-preparation', preparation: p.preparation! }, p.contexte), 'objet-change'],
+    ['le maître devient distant', (p) => { p.fichier.noeuds.v0.remote = true; }, 'maitre-distant'],
+    ['le maître ne dit plus s’il est local', (p) => { delete p.fichier.noeuds.v0.remote; }, 'maitre-distant'],
+    ['l’occurrence change de variant', (p) => { p.fichier.noeuds.n0.parent = p.fichier.noeuds.v1; }, 'objet-change'],
+    ['le calque quitte son occurrence', (p) => { p.fichier.noeuds.trace0.parent = p.fichier.noeuds.n1; }, 'objet-change'],
+  ];
+  for (const [nom, muter, motif] of essais) {
+    const p = await pret();
+    const [premiere] = p.liaisons?.corrections ?? [];
+    assert.equal(premiere?.cible.layer, 'In0;t1', nom);
+    await muter(p);
+    const avant = p.fichier.atelier.journal.length;
+    await appliquer(p, [premiere.id]);
+    assert.deepEqual(p.bilan?.sautees.map(({ motif: m }) => m), [motif], nom);
+    assert.equal(p.bilan?.ecrites, 0, nom);
+    assert.deepEqual(p.fichier.atelier.journal.slice(avant), [], `${nom} : rien ne s'écrit`);
+  }
+});
+
+test('P31 3.22 (6) : le même wrapper lu deux fois et posé par deux occurrences de l’hôte garde ses cibles et n’écrit chaque champ du maître qu’une fois', async () => {
+  const dessin = maitre({ deuxIcones: true });
+  // Deux fois le même wrapper dans le relevé, et deux occurrences de l'hôte qui le posent : leurs calques sont ceux du maître vus sous l'instance.
+  const occurrences: Occurrence[] = ['a', 'b'].map((nom) => ({
+    id: nom, nom, piece: '.Etiquette', inventaire: [sousInstance(`I${nom};n0;t1`, 'Trace', 'VECTOR'), sousInstance(`I${nom};n1;t1`, 'Trace', 'VECTOR')],
+  }));
+  const releve = hote('BoutonBalise', occurrences, [], [dessin, dessin]);
+  const reponses = { ...REPONSES_DU_MAITRE, 'piece:cle-.Etiquette': 'neutre' };
+  const p = ouvrir(releve, reponses, (a, variant) => {
+    const noeuds = fichierDuMaitre(a, variant);
+    for (const nom of ['a', 'b']) a.layer(nom, 'INSTANCE', {}, variant);
+    return noeuds;
+  });
+  await preparerEtLier(p, reponses);
+  assert.notEqual(p.preparation, null);
+  // Une cible par occurrence du maître, d'après les valeurs qu'elle cite : Default pour la première icône, Hover pour la seconde.
+  const rangee = (p.stockage.get(CLE_DES_PREPARATIONS) as PreparationRangee[])[0];
+  assert.deepEqual(rangee.variables.map(({ nom, layers }) => [nom.split('/').slice(3).join('/'), layers.map(({ id }) => id)]), [
+    ['danger/soft/default/icon', ['In0;t1']], ['danger/soft/hover/icon', ['In1;t1']],
+  ]);
+  assert.deepEqual(p.liaisons?.corrections.map(({ cible }) => cible.layer), ['In0;t1', 'In1;t1'], 'chaque champ du maître n’a qu’une correction');
+  const plan = preparerLesTokens(releve, CATALOGUE, reponses);
+  assert.deepEqual(plan?.emplacements?.filter(({ verdict }) => verdict === 'dans-le-maitre').map(({ occurrence, calque }) => [occurrence, calque]), [
+    ['a', 'Ia;n0;t1'], ['a', 'Ia;n1;t1'], ['b', 'Ib;n0;t1'], ['b', 'Ib;n1;t1'],
+  ]);
+
+  await appliquer(p);
+  assert.deepEqual(p.bilan?.sautees, []);
+  assert.equal(p.bilan?.ecrites, 2);
+  assert.deepEqual(jalonsDeLEcriture(p), ['fills:In0;t1', 'fills:In1;t1'], 'aucun champ du maître n’est écrit deux fois');
 });

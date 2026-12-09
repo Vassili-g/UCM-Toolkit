@@ -51,6 +51,17 @@ export interface LayerPrepare {
   readonly plage?: { readonly debut: number; readonly fin: number };
   /** Le designer a déclaré la pièce neutre : la reconnaissance ne l'établissait pas, et le retour ne la reclasse pas. */
   readonly declaree?: true;
+  /**
+   * Un emplacement du maître local d'un wrapper (P31, 3.22) : la clé du wrapper (`cleDuMaitre`). `variant` est un variant du wrapper et `instance` l'instance qu'il pose.
+   * Le retour ne le lit que si `PreparationRangee.maitres` déclare ce wrapper propre à l'hôte.
+   */
+  readonly maitre?: string;
+}
+
+/** Le designer a déclaré le wrapper `cle` propre à l'hôte `hote` (clé du jeu de variants de l'hôte) : sa réponse à « appartient-il seulement à ce composant ? ». */
+export interface MaitreDeclare {
+  readonly cle: string;
+  readonly hote: string;
 }
 
 export interface VariablePreparee {
@@ -77,6 +88,8 @@ export interface PreparationRangee {
   readonly creeLe: string;
   readonly variables: readonly VariablePreparee[];
   readonly regles: readonly ReglePreparee[];
+  /** Les wrappers que le designer a déclarés propres à l'hôte (P31, 3.22). Absent ou vide : aucun maître ne s'écrit. Seule source de la destination d'une écriture dans un maître. */
+  readonly maitres?: readonly MaitreDeclare[];
   /** L'état de chaque variable, par nom, au dernier essai de création ; absent avant le premier. */
   readonly etats?: Readonly<Record<string, EtatDeVariable>>;
 }
@@ -102,8 +115,8 @@ const estTexte = (valeur: unknown): valeur is string => typeof valeur === 'strin
 
 /** Le texte échangé d'une préparation : sans les états, dans l'ordre des champs de la forme. */
 export function texteDeLaPreparation(preparation: PreparationRangee): string {
-  const { id, source, creeLe, variables, regles } = preparation;
-  return JSON.stringify({ format: FORMAT_DE_PREPARATION, version: VERSION_DE_PREPARATION, id, source, creeLe, variables, regles }, null, 2);
+  const { id, source, creeLe, variables, regles, maitres } = preparation;
+  return JSON.stringify({ format: FORMAT_DE_PREPARATION, version: VERSION_DE_PREPARATION, id, source, creeLe, variables, regles, ...(maitres && maitres.length > 0 ? { maitres } : {}) }, null, 2);
 }
 
 const faux = (champ: string): LectureDuTexte => ({ lue: false, motif: 'champ-faux', champ });
@@ -118,6 +131,7 @@ function lireLesLayers(brut: unknown, champ: string): LayerPrepare[] | string {
     if (layer.liee !== undefined && !estTexte(layer.liee)) return `${champ}[${rang}].liee`;
     if (layer.instance !== undefined && !estTexte(layer.instance)) return `${champ}[${rang}].instance`;
     if (layer.declaree !== undefined && layer.declaree !== true) return `${champ}[${rang}].declaree`;
+    if (layer.maitre !== undefined && !estTexte(layer.maitre)) return `${champ}[${rang}].maitre`;
     const plage = layer.plage;
     if (plage !== undefined && !(estObjet(plage) && Number.isInteger(plage.debut) && Number.isInteger(plage.fin) && (plage.debut as number) >= 0 && (plage.fin as number) > (plage.debut as number))) return `${champ}[${rang}].plage`;
     layers.push({
@@ -125,6 +139,7 @@ function lireLesLayers(brut: unknown, champ: string): LayerPrepare[] | string {
       ...(layer.instance === undefined ? {} : { instance: layer.instance as string }),
       ...(plage === undefined ? {} : { plage: { debut: (plage as { debut: number }).debut, fin: (plage as { fin: number }).fin } }),
       ...(layer.declaree === undefined ? {} : { declaree: true as const }),
+      ...(layer.maitre === undefined ? {} : { maitre: layer.maitre as string }),
     });
   }
   return layers;
@@ -162,6 +177,18 @@ function lireLesRegles(brut: unknown): ReglePreparee[] | string {
   return regles;
 }
 
+function lireLesMaitres(brut: unknown): MaitreDeclare[] | string {
+  if (brut === undefined) return [];
+  if (!Array.isArray(brut)) return 'maitres';
+  const maitres: MaitreDeclare[] = [];
+  for (let rang = 0; rang < brut.length; rang++) {
+    const maitre: unknown = brut[rang];
+    if (!estObjet(maitre) || !estTexte(maitre.cle) || !estTexte(maitre.hote)) return `maitres[${rang}]`;
+    maitres.push({ cle: maitre.cle, hote: maitre.hote });
+  }
+  return maitres;
+}
+
 /** Lit le texte échangé : une préparation, ou le motif du refus et, pour un champ faux, son chemin. */
 export function lireLeTexte(texte: string): LectureDuTexte {
   if (typeof texte !== 'string' || texte.length > LONGUEUR_MAXIMALE_DU_TEXTE) return { lue: false, motif: 'illisible' };
@@ -182,10 +209,12 @@ export function lireLeTexte(texte: string): LectureDuTexte {
   if (typeof variables === 'string') return faux(variables);
   const regles = lireLesRegles(brut.regles);
   if (typeof regles === 'string') return faux(regles);
+  const maitres = lireLesMaitres(brut.maitres);
+  if (typeof maitres === 'string') return faux(maitres);
   return {
     lue: true,
     preparation: {
-      id: brut.id, creeLe: brut.creeLe, variables, regles,
+      id: brut.id, creeLe: brut.creeLe, variables, regles, ...(maitres.length > 0 ? { maitres } : {}),
       source: { fichier: source.fichier, cleDuFichier: source.cleDuFichier as string | null, jeu: { cle: source.jeu.cle, nom: source.jeu.nom } },
     },
   };
@@ -210,9 +239,13 @@ export function preparationDuPlan(
     layers: variable.concerne.map((lieu) => ({
       id: lieu.layer, variant: lieu.variant, champ: lieu.champ, ...(lieu.indice === undefined ? {} : { indice: lieu.indice }), ...(lieu.liee === undefined ? {} : { liee: lieu.liee }),
       ...(lieu.instance === undefined ? {} : { instance: lieu.instance }), ...(lieu.plage === undefined ? {} : { plage: lieu.plage }), ...(lieu.declaree === undefined ? {} : { declaree: true as const }),
+      ...(lieu.maitre === undefined ? {} : { maitre: lieu.maitre }),
     })),
   }));
-  return { id: contexte.id, source: contexte.source, creeLe: contexte.creeLe, variables, regles: [] };
+  // Une déclaration ne se garde que pour un wrapper que la préparation écrit, avec la clé de l'hôte qui l'a posée.
+  const ecrits = new Set(variables.flatMap(({ layers }) => layers.flatMap(({ maitre }) => (maitre === undefined ? [] : [maitre]))));
+  const maitres = (plan.maitres ?? []).filter(({ cle, verdict }) => verdict === 'propre' && ecrits.has(cle)).map(({ cle }): MaitreDeclare => ({ cle, hote: contexte.source.jeu.cle }));
+  return { id: contexte.id, source: contexte.source, creeLe: contexte.creeLe, variables, regles: [], ...(maitres.length > 0 ? { maitres } : {}) };
 }
 
 // Le rangement
@@ -333,11 +366,11 @@ const memePlage = (a: { debut: number; fin: number } | undefined, b: { debut: nu
 /**
  * L'emplacement d'instance que le lieu désigne, relu dans l'index du relevé : même variant, même occurrence, même calque, même champ, même indice, même plage.
  * Le lieu ne vaut que si l'emplacement s'écrit encore comme à la préparation : axes lus, peinture lue, sorte neutre (ou déclarée neutre par le designer),
- * et liaison que le lieu cite (`liee`) ou absente.
+ * et liaison que le lieu cite (`liee`) ou absente. Un lieu de maître (`lieu.maitre`) ne vaut que pour un emplacement du même wrapper, que l'index ne porte que déclaré propre à l'hôte.
  */
 function emplacementDuLieu(index: readonly EmplacementDuReleve[], variant: string, lieu: LayerPrepare): EmplacementDuReleve | null {
   const trouve = index.find((candidat) => candidat.variant.id === variant && candidat.occurrence.id === lieu.instance && candidat.calque.id === lieu.id
-    && candidat.champ === lieu.champ && candidat.indice === (lieu.indice ?? 0) && memePlage(candidat.plage, lieu.plage));
+    && candidat.champ === lieu.champ && candidat.indice === (lieu.indice ?? 0) && memePlage(candidat.plage, lieu.plage) && candidat.maitre?.cle === lieu.maitre);
   if (!trouve || trouve.axesIllisibles || trouve.etat === 'inconnue' || trouve.calque.id === trouve.occurrence.id) return null;
   const sorte = sorteDeLEmplacement(trouve);
   if (sorte !== 'neutre' && !(sorte === 'indeterminee' && lieu.declaree === true)) return null;
@@ -363,7 +396,10 @@ export function liaisonsDeLaPreparation(preparation: PreparationRangee, releve: 
     for (const cle of typeof valeur === 'string' ? [valeur] : valeur) cles.add(cle);
     parForme.set(forme, cles);
   }
-  const index = emplacementsDuReleve(releve);
+  // L'index ne lit le maître d'un wrapper que déclaré propre à l'hôte de cette préparation : sans déclaration relue ici, ses lieux sont écartés (P31, 3.22).
+  const hote = preparation.source.jeu.cle;
+  const declares = new Set((preparation.maitres ?? []).filter((declaration) => declaration.hote === hote).map(({ cle }) => cle));
+  const index = emplacementsDuReleve(releve, declares);
   for (const variable of preparation.variables) {
     const candidates = parForme.get(formeDuChemin(variable.nom));
     // Deux clés pour une même forme : aucune n'est choisie, car la liaison pointerait peut-être la mauvaise variable.
@@ -387,7 +423,10 @@ export function liaisonsDeLaPreparation(preparation: PreparationRangee, releve: 
           id: `preparation:${preparation.id}:${destination.layer}:${suite}`, sorte: 'liaison',
           cible: { layer: destination.layer, champ: destination.champ, indice: destination.indice, ...(destination.plage ? { plage: destination.plage } : {}), ...(liaison ? { variable: liaison.variable.cle } : {}) },
           avant, apres: { cle, nom: variable.nom },
-          aRelire: { axes: emplacement.variant.valeurs, regle: REGLE_D_EMPLACEMENT, avant, proprietaire: emplacement.variant.id, occurrence: emplacement.occurrence.id },
+          aRelire: {
+            axes: emplacement.variant.valeurs, regle: REGLE_D_EMPLACEMENT, avant, proprietaire: emplacement.variant.id, occurrence: emplacement.occurrence.id,
+            ...(emplacement.maitre ? { maitre: { preparation: preparation.id, cle: emplacement.maitre.cle, hote } } : {}),
+          },
         });
         continue;
       }
