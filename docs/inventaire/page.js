@@ -29,15 +29,20 @@
   // Rôle de chaque palette de démonstration dans l'architecture : marque ou utilitaire.
   var ROLES = [['brands', 'primary'], ['utility', 'neutral'], ['utility', 'success'], ['utility', 'warning'], ['utility', 'danger'], ['utility', 'info']];
   // Chaque collection : ce qu'elle porte, qui l'écrit dans Figma, ce que le kit définit, et d'où viennent les valeurs affichées.
+  // Chaque collection : ce qu'elle porte, qui l'écrit dans Figma, ce que le kit définit, et d'où viennent les valeurs affichées.
+  var SOURCES = { palettes: 'Palettes', architect: 'Architect', designer: 'Designer', kit: 'Kit', demo: 'Démonstration' };
   var NOTES = {
-    components: ["Les couleurs et les dimensions de chaque composant.","Architect écrit ses variables.","la forme des noms et les 25 propriétés admises","Exemples de chemins. Le kit n’impose aucune variable de composant."],
-    theme: ["Les rôles de couleur du design system.","Architect écrit ses variables.","les 24 variables et le cran que chacune vise","Les crans visés viennent du kit. Illustration : le moteur d’UCM Palettes calcule ces couleurs pour six palettes de démonstration. Dans un fichier, elles viennent des palettes que le designer configure dans Palettes."],
-    brands: ["Les palettes de marque.","Le designer relie chaque famille à une palette de primitives. Architect propose les liens manquants (C82).","les noms des variables attendues des familles identity, primary et secondary","Illustration : le moteur d’UCM Palettes calcule ces couleurs pour six palettes de démonstration. Dans un fichier, elles viennent des palettes que le designer configure dans Palettes."],
-    utility: ["Le neutre, l’élévation et les quatre statuts.","Le designer relie chaque famille à une palette de primitives. Architect propose les liens manquants (C82).","les noms des variables attendues et le cran visé par chaque niveau d’élévation","Illustration : le moteur d’UCM Palettes calcule ces couleurs pour six palettes de démonstration. Dans un fichier, elles viennent des palettes que le designer configure dans Palettes."],
-    primitives: ["Les valeurs brutes : couleurs, dimensions et polices.","UCM Palettes écrit le groupe color. Le designer pose les dimensions et les polices.","les chemins de chaque groupe, et une échelle de référence pour les dimensions et les polices","Couleurs. Illustration : le moteur d’UCM Palettes calcule ces couleurs pour six palettes de démonstration. Dans un fichier, elles viennent des palettes que le designer configure dans Palettes. Dimensions et polices. Échelle de référence du kit (packages/kit/src/referentiel/reference.ts). Le designer pose ces valeurs, et un fichier peut en porter d’autres."],
-    layout: ["Les tailles, les rayons, les épaisseurs et les icônes.","Le designer pose ses variables.","les chemins de sizing, radius et stroke, et une échelle de référence","Échelle de référence du kit (packages/kit/src/referentiel/reference.ts). Le designer pose ces valeurs, et un fichier peut en porter d’autres."],
-    typography: ["Les réglages de texte par famille et par taille.","Le designer pose ses variables.","les chemins des styles display à label, et une échelle de référence","Échelle de référence du kit (packages/kit/src/referentiel/reference.ts). Le designer pose ces valeurs, et un fichier peut en porter d’autres."]
+    components: ["Couleurs et dimensions de chaque composant.",[["architect",""]],"la forme des noms, 25 propriétés admises",[["demo","exemples de chemins"]]],
+    theme: ["Rôles de couleur.",[["architect",""]],"24 variables et le cran de chacune",[["kit","crans"],["demo","couleurs"]]],
+    brands: ["Palettes de marque.",[["designer",""],["architect","propose les liens manquants"]],"les noms attendus",[["demo","couleurs"]]],
+    utility: ["Neutre, élévation et statuts.",[["designer",""],["architect","propose les liens manquants"]],"les noms attendus, le cran de chaque élévation",[["demo","couleurs"]]],
+    primitives: ["Valeurs brutes.",[["palettes","couleurs"],["designer","dimensions et polices"]],"les noms, une échelle de dimensions et de polices",[["demo","couleurs"],["kit","dimensions et polices"]]],
+    layout: ["Tailles, rayons et épaisseurs.",[["designer",""]],"les noms, une échelle de référence",[["kit","échelle de référence"]]],
+    typography: ["Réglages de texte.",[["designer",""]],"les noms, une échelle de référence",[["kit","échelle de référence"]]]
   };
+  function puces(liste) {
+    return liste.map(function (s) { return '<span class="source src-' + s[0] + '">' + SOURCES[s[0]] + '</span>' + (s[1] ? ' ' + s[1] : ''); }).join(' ');
+  }
   // L'ordre du schéma, des primitives aux composants : une collection vient après celles qu'elle vise.
   var CIBLES = {}; REFERENCE.collections.forEach(function (c) { CIBLES[c.nom] = c.cibles; });
   function etage(nom) { return CIBLES[nom].length ? 1 + Math.max.apply(null, CIBLES[nom].map(etage)) : 0; }
@@ -187,12 +192,12 @@
   function nombreDeLignes(groupes) { return groupes.reduce(function (n, g) { return n + g.lignes.length; }, 0); }
   function noteDeLaCollection(nom) {
     var c = REFERENCE.collections.filter(function (x) { return x.nom === nom; })[0];
-    var cibles = c.cibles.length ? 'Elle peut viser ' + c.cibles.join(', ') + '.' : 'Elle ne vise aucune collection.';
+    var cibles = c.cibles.length ? 'Vise ' + c.cibles.join(', ') + '.' : 'Ne vise aucune collection.';
     var n = NOTES[nom];
-    return '<span>' + n[0] + ' ' + cibles + (c.scope ? ' Ses variables portent des scopes.' : ' Elle n’a pas de scope.') + '</span>' +
-      '<span><span class="doux">Dans Figma</span> ' + n[1] + '</span>' +
-      '<span><span class="doux">Le kit définit</span> ' + n[2] + '.</span>' +
-      '<span><span class="doux">Valeurs affichées</span> ' + n[3] + '</span>';
+    return '<span>' + n[0] + ' ' + cibles + (c.scope ? ' Scopes posés.' : ' Sans scope.') + '</span>' +
+      '<span><span class="doux">Écrite par</span> ' + puces(n[1]) + '</span>' +
+      '<span><span class="doux">Défini par</span> ' + puces([['kit', n[2]]]) + '</span>' +
+      '<span><span class="doux">Valeurs affichées</span> ' + puces(n[3]) + '</span>';
   }
   function menuDesCollections() {
     var nav = document.getElementById('menu-collections');
