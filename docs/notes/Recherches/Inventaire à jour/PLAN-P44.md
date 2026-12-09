@@ -16,7 +16,7 @@ Ce plan suit la piste P44 de `docs/notes/Recherches/Evolutions globales/pistes.j
 
 ## Étape 1. Panneau des variables
 
-- [ ] 1.1 Valeurs de la référence du kit dans le panneau. Agent : Codex. Dépend de : 0.1 (Q1).
+- [x] 1.1 (7675cf28) Valeurs de la référence du kit dans le panneau. Agent : Codex. Dépend de : 0.1 (Q1).
   - Objectif : `referencePourLePanneau` (`docs/inventaire/releves.ts`) rend aussi les entrées de `ECHELLES_DE_REFERENCE` avec leur valeur résolue, les variables de `variablesAttendues('brands')` et `variablesAttendues('utility')`, et les cibles de `CIBLES_DE_L_ELEVATION`, qui remplacent le calcul propre au panneau. `docs/inventaire/page.js` affiche, dans `primitives`, chaque dimension et chaque réglage de police avec sa valeur ; dans `layout` et `typography`, chaque variable, l'alias qu'elle vise et sa valeur. Les phrases « Le kit ne définit aucune valeur de référence » et les lignes « aucune valeur » disparaissent. Le texte d'introduction du panneau (`gabarit.html`, section 4) dit que les couleurs viennent des palettes de démonstration et le reste de la référence du kit. `docs/inventaire/couverture.ts` retire l'exclusion de `CIBLES_DE_L_ELEVATION`, `ECHELLES_DE_REFERENCE` et `variablesAttendues`.
   - Tests, dans `tests/inventaire.test.ts` : (1) chaque entrée de `ECHELLES_DE_REFERENCE` figure dans les données du panneau avec sa valeur ; (2) la page ne contient plus « aucune valeur de référence » ; (3) une variable de `brands` et une de `utility` tirées de `variablesAttendues` figurent dans le panneau.
   - Fin : `npx tsx --test tests/inventaire.test.ts`, `npm run vues`, `npm run typecheck`.
