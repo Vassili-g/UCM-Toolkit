@@ -12,7 +12,7 @@ Ce plan suit la piste P44 de `docs/notes/Recherches/Evolutions globales/pistes.j
 
 ## Étape 0. Décisions
 
-- [ ] 0.1 (mainteneur) Réponses aux questions Q1 à Q4 de la recherche.
+- [x] 0.1 (mainteneur) Réponses aux questions Q1 à Q4 de la recherche, consignées dans sa section « Décisions du mainteneur ».
 
 ## Étape 1. Panneau des variables
 
