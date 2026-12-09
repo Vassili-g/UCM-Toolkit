@@ -572,6 +572,12 @@ la note de conception du lot, la nature de la tâche, les fichiers que le lot
 écrit et ses critères de fin. Le plan d'ensemble reste au mainteneur et à
 l'orchestrateur.
 
+**Marquer un lot lancé.** L'orchestrateur écrit « (en cours : <qui>) » dans la
+parenthèse de tête de la case quand il lance un lot (`- [ ] 1.6 (en cours : implementeur-exigeant) …`),
+et la remplace par le hash quand il coche la case ; `tests/plansDeRecherche.test.ts`
+refuse une case cochée qui porte encore la marque. L'inventaire et `npm run piste`
+montrent le lot comme en cours, avec son porteur.
+
 **Vérifier.** L'implémenteur lance `npm run test:paquet -- <nom>` sur les
 paquets qu'il touche, et jamais `npm test` à la racine. Les tests racine
 (`node scripts/run-tests.cjs`) se lancent quand la tâche touche

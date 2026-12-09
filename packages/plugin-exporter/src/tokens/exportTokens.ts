@@ -13,7 +13,9 @@ import {
   EXTENSION_AXE_TOKENS,
   EXTENSION_ALIAS_OPACITE_TOKENS,
   EXTENSION_AXES_TOKENS,
+  EXTENSION_ID_TOKENS,
   EXTENSION_MODES_TOKENS,
+  EXTENSION_SELECTION_TOKENS,
   EXTENSION_SURCHARGES_TOKENS,
   EXTENSION_VERSION_TOKENS,
   MODE_DE_BASE,
@@ -32,6 +34,8 @@ import { famillesDeTokens } from './familles';
 import type { LiaisonsDeTextStyles } from './familles';
 import { graissesNumeriques } from './graisses';
 import { easingsSansCourbe } from './mouvement';
+import { rangerLeChoix } from './choix';
+import type { EtatDuChoix } from './choix';
 import type {
   CauseSansCourbe,
   CouleurDeToken,
@@ -45,6 +49,7 @@ import {
   couleurComposee,
   firstVariableAlias,
   indexVariables,
+  joinTokenPath,
   prefixeDeCollection,
 } from 'ucm-plugin-socle/src/composant/variables';
 import type { CouleurComposee, VariableIndex } from 'ucm-plugin-socle/src/composant/variables';
@@ -222,7 +227,13 @@ export function formatValue(
 export type ExportContext = {
   collectionById: Map<string, VariableCollection>;
   variableById: Map<string, Variable>;
+  /** Le chemin des variables que le fichier publie : seul index des références et des chaînes de valeur. */
   pathById: Map<string, string>;
+  /**
+   * Le chemin de chaque variable locale connue, exportée ou non, pour les décisions de type
+   * et d'unité d'une chaîne qui traverse une variable écartée par le choix. Absent : `pathById`.
+   */
+  cheminsConnus?: ReadonlyMap<string, string>;
   espace: EspaceColorimetrique;
   graisses: ReadonlySet<string>;
   familles: ReadonlySet<string>;
@@ -404,7 +415,7 @@ export function buildLeaf(
   const pathById = ctx.pathById;
   const path = pathById.get(variable.id) ?? normalizeName(variable.name);
   const root = resolveRoot(variable, ctx);
-  const rootPath = pathById.get(root.id) ?? path;
+  const rootPath = (ctx.cheminsConnus ?? pathById).get(root.id) ?? path;
   const graisse = ctx.graisses.has(variable.id);
   const $type = typeDeFeuille(variable, root, rootPath, ctx);
 
@@ -467,9 +478,17 @@ export function buildLeaf(
   };
 
   const leaf: DtcgLeaf = { $value: valueForMode(collection.defaultModeId), $type };
+  // Ordre des clés de `$extensions`, stable : identité, axe, modes, surcharges, puis
+  // `com.ucm.aliasOpacity`, toujours en dernier.
+  const extensions: Record<string, unknown> = {};
+  // La `key` est celle que Figma donne à chaque variable ; un double de test peut
+  // n'en avoir aucune, et la feuille n'écrit alors pas de clé vide.
+  if (typeof variable.key === 'string' && variable.key !== '') extensions[EXTENSION_ID_TOKENS] = variable.key;
 
   // Une collection à un seul mode n'écrit ses modes que si elle est un axe,
-  // c'est-à-dire si des extensions la surchargent.
+  // c'est-à-dire si des extensions la surchargent. `collection` porte les seuls
+  // modes que l'export publie : un mode écarté par le choix n'entre dans aucune
+  // des boucles qui suivent.
   if (collection.modes.length > 1 || ctx.axes.has(collection.id)) {
     // Les noms de modes viennent de Figma. Une `Map` n'a aucune clé héritée, là
     // où un objet littéral prendrait un mode « constructor » pour un doublon
@@ -487,13 +506,13 @@ export function buildLeaf(
     // pourquoi.
     const axe = ctx.axes.get(collection.id);
     const surcharges = axe ? surchargesDeLaVariable(variable, axe, formaterSurcharge) : null;
-    leaf.$extensions = axe
-      ? {
-        [EXTENSION_AXE_TOKENS]: axe.cle,
-        [EXTENSION_MODES_TOKENS]: Object.fromEntries(modes),
-        ...(surcharges ? { [EXTENSION_SURCHARGES_TOKENS]: surcharges } : {}),
-      }
-      : { [EXTENSION_MODES_TOKENS]: Object.fromEntries(modes) };
+    if (axe) {
+      extensions[EXTENSION_AXE_TOKENS] = axe.cle;
+      extensions[EXTENSION_MODES_TOKENS] = Object.fromEntries(modes);
+      if (surcharges) extensions[EXTENSION_SURCHARGES_TOKENS] = surcharges;
+    } else {
+      extensions[EXTENSION_MODES_TOKENS] = Object.fromEntries(modes);
+    }
   }
 
   // Écrite en dernier, y compris pour une collection à un seul mode : la clé
@@ -517,9 +536,8 @@ export function buildLeaf(
       ...('alias' in maillon.opacite ? { opacityReference: reference(maillon.opacite.alias.id) } : {}),
     });
   }
-  if (opacites.size > 0) {
-    leaf.$extensions = { ...leaf.$extensions, [EXTENSION_ALIAS_OPACITE_TOKENS]: Object.fromEntries(opacites) };
-  }
+  if (opacites.size > 0) extensions[EXTENSION_ALIAS_OPACITE_TOKENS] = Object.fromEntries(opacites);
+  if (Object.keys(extensions).length > 0) leaf.$extensions = extensions;
 
   return leaf;
 }
@@ -1292,6 +1310,7 @@ export function releverLesAliasesManquants(
   publiees: Iterable<Variable>,
   axes: ReadonlyMap<string, AxeDeCollection>,
   easingsEcartees: ReadonlyMap<string, string>,
+  modesEcartes: ReadonlySet<string> = new Set(),
 ): { variable: Variable; cible: string; easingEcartee: string | undefined }[] {
   const entrees: VariableDuCatalogue[] = [];
   const variableDeLEntree = new Map<string, Variable>();
@@ -1333,7 +1352,11 @@ export function releverLesAliasesManquants(
   for (const variable of publiees) {
     const collection = collectionById.get(variable.variableCollectionId);
     if (!collection) continue;
-    ajouter(variable.id, variable, collection, variable.valuesByMode);
+    // Un mode que le choix écarte n'est pas publié : ses alias n'entrent pas au catalogue.
+    const valeurs = modesEcartes.size === 0
+      ? variable.valuesByMode
+      : Object.fromEntries(Object.entries(variable.valuesByMode).filter(([modeId]) => !modesEcartes.has(modeId)));
+    ajouter(variable.id, variable, collection, valeurs);
     for (const extension of axes.get(collection.id)?.extensions ?? []) {
       const surcharges = Object.prototype.hasOwnProperty.call(extension.collection.variableOverrides, variable.id)
         ? extension.collection.variableOverrides[variable.id]
@@ -1385,9 +1408,10 @@ function constaterLesAliasesManquants(
   publiees: Iterable<Variable>,
   axes: ReadonlyMap<string, AxeDeCollection>,
   easingsEcartees: ReadonlyMap<string, string>,
+  modesEcartes: ReadonlySet<string>,
   warnings: string[],
 ): void {
-  for (const { variable, easingEcartee } of releverLesAliasesManquants(collections, collectionById, publiees, axes, easingsEcartees)) {
+  for (const { variable, easingEcartee } of releverLesAliasesManquants(collections, collectionById, publiees, axes, easingsEcartees, modesEcartes)) {
     pousserSansNode(warnings, `Variable « ${variable.name} »`, easingEcartee !== undefined
       ? {
         famille: 'fichier',
@@ -1442,19 +1466,135 @@ export async function handleExportTokens(annoncer: Annonce = () => {}): Promise<
   return construireLesTokens(lecture);
 }
 
-export function construireLesTokens(lecture: LectureDesVariables, _choix?: undefined): TokensExport {
-  // Les lectures distantes restent hors des index jusqu'à l'export filtré.
-  const { collections, variables, document } = lecture;
+/** Le chemin d'un token relatif à sa collection : ce que les dossiers du choix découpent. */
+export function cheminRelatif(variable: Variable, collection: VariableCollection): string {
+  const prefixe = prefixeDeCollection(collection.name);
+  const chemin = joinTokenPath(collection.name, variable.name);
+  return prefixe && chemin.startsWith(`${prefixe}.`) ? chemin.slice(prefixe.length + 1) : chemin;
+}
 
-  if (variables.length === 0) {
-    throw new TokensExportError('Ce fichier ne contient aucune variable locale. Ouvrez le fichier qui contient vos variables, puis relancez l’analyse.');
+/** Ce que le choix laisse au fichier : les collections avec leurs seuls modes publiés, les variables, et ce que le filtre retire. */
+type PerimetreDeLExport = {
+  collections: VariableCollection[];
+  variables: Variable[];
+  /** Le chemin de chaque variable écartée par le choix, pour les décisions de type d'une chaîne qui la traverse. */
+  cheminsEcartes: ReadonlyMap<string, string>;
+  /** Les identifiants des modes que le choix écarte, dans toutes les collections. */
+  modesEcartes: ReadonlySet<string>;
+};
+
+/** La collection sans ses modes écartés, en objet simple : l'objet de Figma ne se copie pas. */
+function sansLesModesEcartes(collection: VariableCollection, ecartes: ReadonlySet<string>): VariableCollection {
+  if (collection.modes.every((mode) => !ecartes.has(mode.modeId))) return collection;
+  return {
+    id: collection.id, name: collection.name, key: collection.key, defaultModeId: collection.defaultModeId,
+    variableIds: collection.variableIds, modes: collection.modes.filter((mode) => !ecartes.has(mode.modeId)),
+  } as unknown as VariableCollection;
+}
+
+/**
+ * Applique le choix à la lecture : retire les collections, les dossiers, les modes et
+ * les rangées d'extension exclus. Les collections étendues suivent leur racine (M10) ;
+ * une rangée dont la parente est exclue l'est aussi, sans quoi `extensionsDeLaCollection`
+ * écarterait toutes les autres sous un constat. Une collection ou une variable que le choix
+ * ne cite pas reste exportée. Le mode par défaut ne s'écarte jamais, même si un choix écrit
+ * à la main le cite : l'axe n'aurait plus de défaut.
+ */
+function perimetreDeLExport(lecture: LectureDesVariables, choix: EtatDuChoix | undefined): PerimetreDeLExport {
+  if (!choix) {
+    return { collections: lecture.collections, variables: lecture.variables, cheminsEcartes: new Map(), modesEcartes: new Set() };
+  }
+  const entreeDe = new Map(choix.collections.map((entree) => [entree.id, entree]));
+  const racinesEcartees = new Set(choix.collections.filter((entree) => !entree.exportee).map(({ id }) => id));
+
+  const rangeesEcartees = new Set<string>();
+  const etendues = lecture.collections.filter(estUneExtension).map(commeExtension);
+  let change = true;
+  while (change) {
+    change = false;
+    for (const etendue of etendues) {
+      if (rangeesEcartees.has(etendue.id)) continue;
+      const racine = etendue.rootVariableCollectionId;
+      const exclue = racinesEcartees.has(racine)
+        || (entreeDe.get(racine)?.extensions ?? []).includes(normalizeName(etendue.name))
+        || rangeesEcartees.has(etendue.parentVariableCollectionId);
+      if (exclue) { rangeesEcartees.add(etendue.id); change = true; }
+    }
   }
 
+  const modesEcartes = new Set<string>();
+  const collections: VariableCollection[] = [];
+  for (const collection of lecture.collections) {
+    if (racinesEcartees.has(collection.id) || rangeesEcartees.has(collection.id)) continue;
+    const exclus = new Set(entreeDe.get(collection.id)?.modes ?? []);
+    const ecartes = new Set(collection.modes
+      .filter((mode) => mode.modeId !== collection.defaultModeId && exclus.has(normalizeName(mode.name)))
+      .map(({ modeId }) => modeId));
+    for (const modeId of ecartes) modesEcartes.add(modeId);
+    collections.push(sansLesModesEcartes(collection, ecartes));
+  }
+
+  const variables: Variable[] = [];
+  const cheminsEcartes = new Map<string, string>();
+  const connues = new Map(lecture.collections.map((collection) => [collection.id, collection]));
+  for (const variable of lecture.variables) {
+    const collection = connues.get(variable.variableCollectionId);
+    // Sans collection, la variable reste là où le moteur la nomme déjà : il la signale et ne l'exporte pas.
+    if (!collection) { variables.push(variable); continue; }
+    const dossiers = entreeDe.get(collection.id)?.dossiers ?? [];
+    const relatif = dossiers.length > 0 ? cheminRelatif(variable, collection) : '';
+    const exclue = racinesEcartees.has(collection.id)
+      // Seules les variables sous le dossier partent : une variable du même nom que le dossier n'en fait pas partie, et le designer ne la voit pas dedans.
+      || dossiers.some((dossier) => relatif.startsWith(`${dossier}.`));
+    if (exclue) cheminsEcartes.set(variable.id, joinTokenPath(collection.name, variable.name));
+    else variables.push(variable);
+  }
+  return { collections, variables, cheminsEcartes, modesEcartes };
+}
+
+/**
+ * Le choix, rangé comme `rangerLeChoix` l'écrit, après un tri qui rend l'octet indépendant de l'ordre
+ * où le poste le tenait : les exclusions se trient, les entrées se rangent par préfixe puis par leurs
+ * identifiants. L'ordre de `ids` ne se trie pas, il dit lequel est le plus ancien.
+ */
+function selectionRangee(choix: EtatDuChoix) {
+  const trier = (liste: string[]) => [...liste].sort();
+  const collections = choix.collections.map((entree) => ({
+    ...entree, dossiers: trier(entree.dossiers), modes: trier(entree.modes), extensions: trier(entree.extensions),
+  })).sort((a, b) => (a.prefixe < b.prefixe ? -1 : a.prefixe > b.prefixe ? 1 : a.ids.join('\u0000').localeCompare(b.ids.join('\u0000'))));
+  const libraries = [...choix.libraries].sort((a, b) => (a.prefixe < b.prefixe ? -1 : a.prefixe > b.prefixe ? 1 : a.key.localeCompare(b.key)));
+  return rangerLeChoix({ ...choix, collections, libraries });
+}
+
+/**
+ * Construit `tokens.json` de la lecture. Avec un choix, le fichier ne porte que ce qu'il coche :
+ * l'index des chemins, les collisions, les axes et les constats se calculent sur ce qui est
+ * exporté, et seules les décisions de type, d'unité, de graisse et de famille lisent aussi les
+ * variables écartées, pour qu'une variable gardée garde le type qu'elle a dans l'export complet.
+ * Sans choix, le fichier porte toutes les variables locales et aucune sélection.
+ * La résolution d'un alias vers une variable écartée n'est pas écrite ici : la cible reste absente.
+ */
+export function construireLesTokens(lecture: LectureDesVariables, choix?: EtatDuChoix): TokensExport {
+  // Les lectures distantes restent hors des index jusqu'à l'export des libraries.
+  const { document } = lecture;
+
+  if (lecture.variables.length === 0) {
+    throw new TokensExportError('Ce fichier ne contient aucune variable locale. Ouvrez le fichier qui contient vos variables, puis relancez l’analyse.');
+  }
+  const perimetre = perimetreDeLExport(lecture, choix);
+  const { collections, variables } = perimetre;
+  if (variables.length === 0) {
+    throw new TokensExportError('Le choix exclut toutes les variables du fichier. Cochez au moins une collection ou un dossier, puis relancez l’export.');
+  }
+
+  // Les variables et les collections connues, exportées ou non : leurs valeurs servent aux chaînes
+  // et aux décisions de type. Les collections exportées ne portent que les modes publiés.
+  const collectionConnueById = new Map(lecture.collections.map((collection) => [collection.id, collection]));
   const collectionById = new Map(collections.map((collection) => [collection.id, collection]));
-  const variableById = new Map(variables.map((variable) => [variable.id, variable]));
+  const variableById = new Map(lecture.variables.map((variable) => [variable.id, variable]));
   const index = indexVariables(variables, collectionById);
   const { pathById, variableByPath } = index;
-  // Cette commande exporte toutes les variables : elle signale donc toutes les
+  // Cette commande exporte toutes les variables du choix : elle signale donc toutes les
   // collisions, là où l'export composant ne signale que celles qu'il rencontre.
   // Les collisions arrivent déjà découpées : elles sont poussées par le même
   // chemin que les autres, pour que leurs parties entrent au registre.
@@ -1478,7 +1618,10 @@ export function construireLesTokens(lecture: LectureDesVariables, _choix?: undef
     warnings,
   );
 
-  const graisses = graissesNumeriques({ collectionById, variableById, pathById });
+  // Les décisions de type lisent tous les modes de chaque collection et toutes les variables locales.
+  const cheminsConnus = new Map([...pathById, ...perimetre.cheminsEcartes]);
+  const graphe = { collectionById: collectionConnueById, variableById, pathById: cheminsConnus };
+  const graisses = graissesNumeriques(graphe);
   if (lecture.stylesDeTexteIllisibles) {
     pousserSansNode(warnings, `Fichier « ${document.name} »`, {
       famille: 'fichier',
@@ -1488,23 +1631,24 @@ export function construireLesTokens(lecture: LectureDesVariables, _choix?: undef
         + 'plugin.',
     });
   }
-  const familles = famillesDeTokens(
-    { collectionById, variableById, pathById },
-    graisses,
-    lecture.liaisonsDesTextStyles,
-  );
-  constatsDesFamilles(familles, variableById, warnings);
+  const familles = famillesDeTokens(graphe, graisses, lecture.liaisonsDesTextStyles);
+  // Une famille que le choix écarte n'a pas de constat : le fichier ne la publie pas.
+  constatsDesFamilles({
+    ambigues: familles.ambigues.filter((id) => pathById.has(id)),
+    probables: familles.probables.filter((id) => pathById.has(id)),
+  }, variableById, warnings);
 
   const ctx: ExportContext = {
-    collectionById,
+    collectionById: collectionConnueById,
     variableById,
     pathById,
+    cheminsConnus,
     espace: espaceDuProfil(document.documentColorProfile),
     graisses,
     familles: familles.familles,
     axes,
   };
-  constaterLesAliasesManquants(collections, collectionById, variableByPath.values(), axes, easingsEcartees, warnings);
+  constaterLesAliasesManquants(collections, collectionById, variableByPath.values(), axes, easingsEcartees, perimetre.modesEcartes, warnings);
 
   // Parcourir l'index plutôt que la liste brute : une variable écartée pour
   // collision n'y figure pas, et chaque chemin est déjà calculé.
@@ -1526,7 +1670,9 @@ export function construireLesTokens(lecture: LectureDesVariables, _choix?: undef
     const leaf = buildLeaf(variable, collection, ctx, warnings);
     if (!insert(tree, path, leaf, warnings)) continue;
     typeParChemin.set(path, leaf.$type);
-    if (leaf.$extensions) feuillesAModes.push({ variable, collection, leaf });
+    if (leaf.$extensions && Object.keys(leaf.$extensions).some((cle) => cle !== EXTENSION_ID_TOKENS)) {
+      feuillesAModes.push({ variable, collection, leaf });
+    }
   }
   constatsDeTypesParMode(feuillesAModes, typeParChemin, variableByPath, axes, warnings);
   constatsDeNomsCss([...typeParChemin.keys()], variableByPath, warnings);
@@ -1534,11 +1680,13 @@ export function construireLesTokens(lecture: LectureDesVariables, _choix?: undef
   // La marque s'écrit une fois, à la racine et avant les groupes. Une `Map` tient
   // cet ordre même devant une collection au nom entier, qu'un objet rangerait
   // en tête. Les axes suivent la marque dès qu'une feuille porte des modes, `{}`
-  // compris quand l'export les a tous écartés.
+  // compris quand l'export les a tous écartés. La sélection vient après les axes,
+  // dès qu'un choix est passé, même tout coché.
   const racine: Record<string, unknown> = { [EXTENSION_VERSION_TOKENS]: TOKENS_FORMAT_VERSION };
   if (feuillesAModes.length > 0) {
     racine[EXTENSION_AXES_TOKENS] = declarationDesAxes(collections, axes, feuillesAModes);
   }
+  if (choix) racine[EXTENSION_SELECTION_TOKENS] = selectionRangee(choix);
   const fichier = new Map<string, unknown>([
     ['$extensions', racine],
     ...Object.entries(tree),

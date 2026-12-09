@@ -1,0 +1,154 @@
+/** Comparaison de publications inventées et mesure de l'aplati sur 3 000 variables. */
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  EXTENSION_ALIAS_OPACITE_TOKENS, EXTENSION_AXE_TOKENS, EXTENSION_AXES_TOKENS,
+  EXTENSION_ID_TOKENS, EXTENSION_MODES_TOKENS, EXTENSION_SELECTION_TOKENS,
+  EXTENSION_SURCHARGES_TOKENS, EXTENSION_VERSION_TOKENS, TOKENS_FORMAT_VERSION,
+  type DocumentDeTokens, type TokenDeDocument, type SelectionDeTokens,
+} from '@ucm-kit/core/format';
+import { construireLesTokens } from '../src/tokens/exportTokens';
+import { fichierDeTaille } from './aides/fichierDeTaille';
+
+const charger = () => import('../src/tokens/changements');
+const couleur = (rouge: number) => ({ colorSpace: 'srgb' as const, components: [rouge, 0, 0] as [number, number, number], alpha: 1 });
+function feuille(valeur: TokenDeDocument['$value'] = 8, id?: string, type: TokenDeDocument['$type'] = 'number'): TokenDeDocument {
+  return { $type: type, $value: valeur, ...(id ? { $extensions: { [EXTENSION_ID_TOKENS]: id } } : {}) };
+}
+const document = (feuilles: Record<string, TokenDeDocument>): DocumentDeTokens => ({ theme: feuilles });
+async function comparer(ancien: DocumentDeTokens, nouveau: DocumentDeTokens) {
+  const { aplatirLesTokens, comparerLesTokens } = await charger();
+  return comparerLesTokens(aplatirLesTokens(ancien), aplatirLesTokens(nouveau));
+}
+
+for (const [nom, avant, apres] of [
+  ['type', feuille('Police inventée', undefined, 'string'), feuille('Police inventée', undefined, 'fontFamily')],
+  ['valeur', feuille(8), feuille(12)],
+] as const) {
+  test(`une modification de ${nom} donne une feuille modifiée`, async () => {
+    const changements = await comparer(document({ espace: avant }), document({ espace: apres }));
+    assert.equal(changements.length, 1);
+    assert.equal(changements[0].nature, 'modifiee');
+  });
+}
+
+function avecModes(clair: number, sombre: number): TokenDeDocument {
+  return { ...feuille(clair), $extensions: { [EXTENSION_MODES_TOKENS]: { clair, sombre } } };
+}
+test('la modification du seul mode par défaut nomme ce mode une fois', async () => {
+  const changements = await comparer(document({ espace: avecModes(8, 16) }), document({ espace: avecModes(12, 16) }));
+  assert.equal(changements.length, 1);
+  assert.equal(changements[0].nature, 'modifiee');
+  assert.equal(changements[0].mode, 'clair');
+});
+test('deux modes modifiés ne désignent pas un seul mode', async () => {
+  const changements = await comparer(document({ espace: avecModes(8, 16) }), document({ espace: avecModes(12, 20) }));
+  assert.equal(changements[0].mode, undefined);
+});
+for (const valeur of [8, 12]) {
+  test(`le même identifiant reconnaît le renommage avec la valeur ${valeur}`, async () => {
+    const changements = await comparer(document({ espace: feuille(8, 'stable') }), document({ marge: feuille(valeur, 'stable') }));
+    assert.equal(changements.length, 1);
+    assert.equal(changements[0].nature, 'renommee');
+    assert.equal(changements[0].avant?.p, 'theme.espace');
+    assert.equal(changements[0].apres?.p, 'theme.marge');
+    assert.equal(changements[0].modifiee, valeur !== 8);
+  });
+}
+test('un renommage sans ancien identifiant donne une retirée et une nouvelle', async () => {
+  const changements = await comparer(document({ espace: feuille() }), document({ marge: feuille(8, 'stable') }));
+  assert.deepEqual(changements.map(({ nature }) => nature).sort(), ['nouvelle', 'retiree']);
+});
+test('ajouter les identifiants à des chemins inchangés ne change rien', async () => {
+  assert.deepEqual(await comparer(document({ espace: feuille() }), document({ espace: feuille(8, 'stable') })), []);
+});
+test('deux identifiants différents au même chemin donnent un retrait et un ajout', async () => {
+  const changements = await comparer(document({ espace: feuille(8, 'ancien') }), document({ espace: feuille(8, 'nouveau') }));
+  assert.deepEqual(changements.map(({ nature }) => nature).sort(), ['nouvelle', 'retiree']);
+});
+test('les retraits des collections et libraries exclues se regroupent par préfixe entier', async () => {
+  const selection: SelectionDeTokens = {
+    collections: [{ prefixe: 'theme.color', ids: ['collection'], exportee: false }],
+    libraries: [{ prefixe: 'brands', key: 'library', exportee: false }],
+  };
+  const ancien: DocumentDeTokens = {
+    theme: { color: { fond: feuille(), texte: feuille() }, colors: { bord: feuille() } },
+    brands: { accent: feuille() },
+  };
+  const nouveau: DocumentDeTokens = { $extensions: {
+    [EXTENSION_VERSION_TOKENS]: TOKENS_FORMAT_VERSION, [EXTENSION_SELECTION_TOKENS]: selection,
+  } };
+  const changements = await comparer(ancien, nouveau);
+  assert.deepEqual(changements.filter(({ nature }) => nature === 'collection-exclue').map(({ prefixe, nombre }) => [prefixe, nombre]).sort(), [
+    ['brands', 1], ['theme.color', 2],
+  ]);
+  assert.equal(changements.find(({ nature }) => nature === 'retiree')?.avant?.p, 'theme.colors.bord');
+});
+test('seule la cible est modifiée quand la référence de son alias reste égale', async () => {
+  const { aplatirLesTokens } = await charger();
+  const avant = document({ fond: feuille(couleur(0), 'fond', 'color'), alias: feuille('{theme.fond}', 'alias', 'color') });
+  const apres = document({ fond: feuille(couleur(1), 'fond', 'color'), alias: feuille('{theme.fond}', 'alias', 'color') });
+  const changements = await comparer(avant, apres);
+  assert.equal(changements.length, 1);
+  assert.equal(changements[0].apres?.p, 'theme.fond');
+  assert.equal(aplatirLesTokens(avant).f.find(({ p }) => p === 'theme.alias')?.h?.[''], '#000000FF');
+  assert.equal(aplatirLesTokens(apres).f.find(({ p }) => p === 'theme.alias')?.h?.[''], '#FF0000FF');
+});
+test('une description changée modifie la feuille', async () => {
+  const avant = { ...feuille(), $description: 'Espace entre les blocs.' };
+  const apres = { ...feuille(), $description: 'Espace entre les lignes.' };
+  assert.equal((await comparer(document({ espace: avant }), document({ espace: apres })))[0].nature, 'modifiee');
+});
+test('un aliasOpacity changé modifie la feuille malgré une couleur finale égale', async () => {
+  const composee = (reference: string): TokenDeDocument => ({ ...feuille(couleur(1), undefined, 'color'), $extensions: {
+    [EXTENSION_ALIAS_OPACITE_TOKENS]: { clair: { reference, opacity: 1 } },
+  } });
+  assert.equal((await comparer(document({ fond: composee('{primitives.a}') }), document({ fond: composee('{primitives.b}') })))[0].nature, 'modifiee');
+});
+test('une surcharge changée modifie la feuille', async () => {
+  const surcharge = (valeur: number): TokenDeDocument => ({ ...avecModes(8, 16), $extensions: {
+    ...avecModes(8, 16).$extensions, [EXTENSION_SURCHARGES_TOKENS]: { marque: { sombre: valeur } },
+  } });
+  assert.equal((await comparer(document({ espace: surcharge(20) }), document({ espace: surcharge(24) })))[0].nature, 'modifiee');
+});
+test('les couleurs illisibles et les cycles ne produisent aucune pastille', async () => {
+  const { aplatirLesTokens } = await charger();
+  const aplati = aplatirLesTokens(document({ absent: feuille('{theme.inconnue}', undefined, 'color'),
+    vide: feuille(null, undefined, 'color'), boucle: feuille('{theme.boucle}', undefined, 'color') }));
+  assert.ok(aplati.f.every(({ h }) => h === undefined));
+});
+test('la pastille résout chaque mode dans les axes du document', async () => {
+  const { aplatirLesTokens } = await charger();
+  const tokens: DocumentDeTokens = { ...document({
+    fond: { ...feuille(couleur(0), undefined, 'color'), $extensions: {
+      [EXTENSION_AXE_TOKENS]: 'theme', [EXTENSION_MODES_TOKENS]: { clair: couleur(0), sombre: couleur(1) },
+    } },
+    alias: { ...feuille('{theme.fond}', undefined, 'color'), $extensions: {
+      [EXTENSION_AXE_TOKENS]: 'theme', [EXTENSION_MODES_TOKENS]: { clair: '{theme.fond}', sombre: '{theme.fond}' },
+    } },
+  }), $extensions: { [EXTENSION_VERSION_TOKENS]: TOKENS_FORMAT_VERSION,
+    [EXTENSION_AXES_TOKENS]: { theme: { modes: ['clair', 'sombre'], default: 'clair' } },
+  } };
+  assert.deepEqual(aplatirLesTokens(tokens).f.find(({ p }) => p === 'theme.alias')?.h, { clair: '#000000FF', sombre: '#FF0000FF' });
+});
+test('l’empreinte ignore l’ordre des propriétés et conserve les valeurs brutes', async () => {
+  const avant = feuille({ value: 8, unit: 'px' }, undefined, 'dimension');
+  const apres = feuille({ unit: 'px', value: 8 }, undefined, 'dimension');
+  assert.deepEqual(await comparer(document({ espace: avant }), document({ espace: apres })), []);
+});
+test('l’aplati de la fixture est sérialisable et identique à lui-même', async (contexte) => {
+  const { aplatirLesTokens, comparerLesTokens } = await charger();
+  const { fichier, collectionsDistantes, variablesDistantes } = fichierDeTaille();
+  const sortie = construireLesTokens({
+    collections: fichier.collections, variables: fichier.variables,
+    document: { name: 'Fichier inventé', documentColorProfile: 'SRGB' },
+    liaisonsDesTextStyles: { parFontFamily: new Set(), parAutreChampDeChaine: new Set() },
+    stylesDeTexteIllisibles: false, variablesIllisibles: new Set(), collectionsDistantesIllisibles: new Set(),
+    collectionsDistantes, variablesDistantes,
+  });
+  const aplati = aplatirLesTokens(JSON.parse(sortie.content));
+  const serialise = JSON.stringify(aplati);
+  contexte.diagnostic(`Taille de l'aplati : ${Buffer.byteLength(serialise, 'utf8')} octets.`);
+  assert.deepEqual(JSON.parse(serialise), aplati);
+  assert.deepEqual(comparerLesTokens(aplati, aplati), []);
+});

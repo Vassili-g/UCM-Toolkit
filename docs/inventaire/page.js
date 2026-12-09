@@ -368,7 +368,10 @@
 
   // Les lots d'un plan : un carré par case, rangés par groupe.
   function classeDuLot(l) { return l.fait ? 'f' : l.enCours ? 'c' : l.marque === 'mainteneur' ? 'm' : l.marque ? 'b' : l.pret ? 'p' : ''; }
-  function motDuLot(l) { return l.fait ? 'fait' : l.enCours ? 'en cours, ' + sousLotsDuLot(l) : l.marque === 'mainteneur' ? 'décision en attente' : l.marque ? l.marque : l.pret ? 'prêt' : 'à faire'; }
+  function sousLotsPartiels(l) { return l.sousLots.faits > 0 && l.sousLots.faits < l.sousLots.total; }
+  function qui(l) { return typeof l.lance === 'string' ? (l.lance ? 'en cours : ' + l.lance : 'en cours') : ''; }
+  function detailDuCours(l) { return [qui(l), sousLotsPartiels(l) ? sousLotsDuLot(l) : ''].filter(Boolean).join(', '); }
+  function motDuLot(l) { return l.fait ? 'fait' : l.enCours ? (qui(l) ? detailDuCours(l) : 'en cours, ' + sousLotsDuLot(l)) : l.marque === 'mainteneur' ? 'décision en attente' : l.marque ? l.marque : l.pret ? 'prêt' : 'à faire'; }
   function sousLotsDuLot(l) { return l.sousLots.faits + (l.sousLots.faits > 1 ? ' sous-lots' : ' sous-lot') + ' sur ' + l.sousLots.total; }
   function rangee(p) {
     var groupes = [], courant = null;
@@ -382,7 +385,7 @@
   }
   function ligneDeLot(l, groupe) {
     return (groupe ? '<li class="gr">' + esc(groupe) + '</li>' : '') + '<li class="' + (l.fait ? 'fait' : classeDuLot(l)) + '"><span class="lots"><i class="' + classeDuLot(l) + '"></i></span><span class="num">' + esc(l.numero) + '</span>' +
-      '<span class="txt">' + txt(l.texte) + (l.fait ? '' : l.enCours ? ' <span class="attend cours">' + sousLotsDuLot(l) + '</span>' : l.marque === 'mainteneur' ? ' <span class="attend toi">décision en attente</span>' : l.marque ? ' <span class="attend piste">' + esc(l.marque) + '</span>' : '') + '</span><span class="h">' + esc(l.hash || '') + '</span></li>';
+      '<span class="txt">' + txt(l.texte) + (l.fait ? '' : l.enCours ? ' <span class="attend cours">' + esc(qui(l) ? detailDuCours(l) : sousLotsDuLot(l)) + '</span>' : l.marque === 'mainteneur' ? ' <span class="attend toi">décision en attente</span>' : l.marque ? ' <span class="attend piste">' + esc(l.marque) + '</span>' : '') + '</span><span class="h">' + esc(l.hash || '') + '</span></li>';
   }
   function blocDeLots(lots) {
     var g = null;

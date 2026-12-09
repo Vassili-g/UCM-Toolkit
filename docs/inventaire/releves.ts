@@ -1003,8 +1003,10 @@ export interface LotAffiche {
   numero: string;
   fait: boolean;
   marque: 'mainteneur' | `attend P${number}` | '';
-  /** Une partie seulement des sous-lots est cochée : `faits` sur `total`. */
+  /** Une partie seulement des sous-lots est cochée (`faits` sur `total`), ou un agent a lancé le lot (`lance`). */
   enCours: boolean;
+  /** Qui porte le lot d'après « (en cours : … ) » : `''` sans nom, `null` sans la marque. */
+  lance: string | null;
   sousLots: { faits: number; total: number };
   /** À faire, sans marque, et chaque lot dont il dépend est fait (`lotEstPret`). */
   pret: boolean;
@@ -1238,7 +1240,7 @@ function questionsDeLaPiste(piste: PisteEcrite, racine: string): string[] {
   return aUnTitreContenant(texte, SECTION_DES_QUESTIONS) ? questionsDe(sectionContenant(texte, piste.recherche, SECTION_DES_QUESTIONS)) : [];
 }
 
-function lotAffiche(lot: Lot, lots: Lot[]): LotAffiche {
+export function lotAffiche(lot: Lot, lots: Lot[]): LotAffiche {
   const [premier] = lot.hashes;
   const sousFaits = lot.sousLots.filter((sous) => sous.fait).length;
   return {
@@ -1246,7 +1248,8 @@ function lotAffiche(lot: Lot, lots: Lot[]): LotAffiche {
     numero: lot.numero,
     fait: lot.fait,
     marque: lot.marque === null ? '' : lot.marque === 'mainteneur' ? 'mainteneur' : (`attend ${lot.marque.attend}` as LotAffiche['marque']),
-    enCours: !lot.fait && sousFaits > 0 && sousFaits < lot.sousLots.length,
+    enCours: !lot.fait && (lot.lance !== null || (sousFaits > 0 && sousFaits < lot.sousLots.length)),
+    lance: lot.lance,
     sousLots: { faits: sousFaits, total: lot.sousLots.length },
     pret: lotEstPret(lot, lots),
     texte: lot.texte,

@@ -188,6 +188,11 @@ function controlerParentes(plans: Plan[]): string[] {
     : `${plan.chemin}, case ${numero} : ses ${total} sous-cases sont cochées ; cocher la case, avec les hash de ses sous-cases.`)));
 }
 
+function controlerLancements(plans: Plan[]): string[] {
+  return plans.flatMap((plan) => lireLePlan(plan.texte).filter((lot) => lot.fait && lot.lance !== null)
+    .map((lot) => `${plan.chemin}, case ${lot.numero} : cochée mais « (en cours${lot.lance ? ` : ${lot.lance}` : ''}) » reste dans la parenthèse ; retirer la marque au commit et mettre le hash à sa place.`));
+}
+
 function dateDuCommit(hash: string): string | null {
   const sortie = spawnSync('git', ['show', '-s', '--format=%cs', hash], { cwd: RACINE, encoding: 'utf8' });
   return sortie.status === 0 ? sortie.stdout.trim() || null : null;
@@ -211,4 +216,11 @@ test('une parente ouverte aux sous-cases cochées échoue, une parente cochée �
   assert.equal(echecs.length, 2);
   assert.match(echecs[0], /PLAN-X\.md, case 1 : ses 2 sous-cases sont cochées/);
   assert.match(echecs[1], /PLAN-X\.md, case 2 : cochée alors que 1 de ses 2 sous-cases/);
+});
+
+test('une case cochée ne porte plus la marque « en cours »', () => {
+  assert.deepEqual(controlerLancements(plansDesPistes(lirePistes())), []);
+  const echecs = controlerLancements([{ chemin: 'PLAN-X.md', texte: ['- [x] 1 (en cours : Codex) Lot.', '- [ ] 2 (en cours : Codex) Lot.', '- [x] 3 (abcdef0) Lot.'].join('\n') }]);
+  assert.equal(echecs.length, 1);
+  assert.match(echecs[0], /PLAN-X\.md, case 1 : cochée mais « \(en cours : Codex\) » reste dans la parenthèse ; retirer la marque au commit/);
 });

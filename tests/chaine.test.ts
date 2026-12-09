@@ -86,12 +86,12 @@ test('donneesDeLaChaine() ne s\'écarte de la sortie de A3 que par les écarts a
     `NOEUDS padapt type : "npm · 0.3.2" -> "npm · ${version('adapter-typescript')}"`,
     `NOEUDS pcli type : "npm · 0.4.2" -> "npm · ${version('cli')}"`,
   ];
-  // Les puces d'un trait du kit viennent des imports de `src/` : l'Exporter importe aussi `controles`, la CLI ni `emplois` ni `controles`,
+  // Les puces d'un trait du kit viennent des imports de `src/` : l'Exporter importe aussi `controles` et `emplois` (pastilles de la comparaison), la CLI ni `emplois` ni `controles`,
   // Palettes ni `emplois` (le moteur le fait), l'adaptateur `referentiel`, le linter la seule porte `modules`, Architect `format`.
   // Le kit envoie aussi à ucm-couleur et à plugin-socle, qui déclarent `@ucm-kit/core` dans leur package.json.
   const traitsDuKit = [
     'KIT kit>architect : ["architecture","theme","controles"] -> ["format","architecture","theme","controles"]',
-    'KIT kit>exporter : ["format","architecture"] -> ["format","architecture","controles"]',
+    'KIT kit>exporter : ["format","architecture"] -> ["format","architecture","theme","controles"]',
     'KIT kit>linter : ["controles","modules"] -> ["modules"]',
     'KIT kit>moteur : absent -> ["architecture","theme"]',
     'KIT kit>padapt : ["format"] -> ["format","architecture"]',
