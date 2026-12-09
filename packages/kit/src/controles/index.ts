@@ -2,7 +2,7 @@
 export type { CalquesPropres, DestinationDEcriture, EmplacementDuReleve, EmplacementInventorie, ReleveDeComposant, VariantLu, LayerLu, PeintureLue, LiaisonLue, WrapperLu, PeintureDInstance, PeintureEtLiaison } from './releve.js';
 export { calquesDuReleve, calquesPropresDuReleve, emplacementsDuReleve, lectureComplete, lectureManquee, layersVisiblesDuVariant, peintureVisible } from './releve.js';
 export type { CatalogueDeReference, CollectionDuCatalogue, CouleurResolue, LibrariesActives, OpaciteDeValeur, ValeurDeMode, VariableDuCatalogue } from './catalogue.js';
-export { cheminComplet, cheminDansLaCollection, cheminDeLaVariable, collectionsDeReference, fractionDeLOpacite, nomDansFigma, variableDuCatalogue, variableParCheminComplet, collectionDuCatalogue } from './catalogue.js';
+export { cheminComplet, cheminDansLaCollection, cheminDeLaVariable, collectionsDeReference, fractionDeLOpacite, nomDansFigma, variableDuCatalogue, variableParCheminComplet, variablesParCheminComplet, collectionDuCatalogue } from './catalogue.js';
 export type { CibleDeSaisie, Constat, Correction, CreationDeVariable, Question } from './constat.js';
 export { constatPorteUneProposition, sansLaProposition } from './constat.js';
 export type { TypeDAlerte } from '../referentiel/signaux.js';

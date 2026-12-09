@@ -200,7 +200,8 @@ export function lireLeTexte(texte: string): LectureDuTexte {
 export function preparationDuPlan(
   plan: PreparationDesTokens, contexte: { id: string; creeLe: string; source: SourceDePreparation; modes: readonly string[] },
 ): PreparationRangee | null {
-  if (plan.variables.length === 0 || plan.questions.length > 0 || plan.variables.some((variable) => variable.vise === null || variable.attend.length > 0)) return null;
+  // Une collection en double dans le catalogue bloque le rangement, même sans question ouverte (P31, 3.31).
+  if (plan.variables.length === 0 || plan.questions.length > 0 || (plan.collectionsEnDouble?.length ?? 0) > 0 || plan.variables.some((variable) => variable.vise === null || variable.attend.length > 0)) return null;
   const modes = contexte.modes.length > 0 ? contexte.modes : ['Mode 1'];
   const variables = plan.variables.map((variable): VariablePreparee => ({
     nom: variable.nom,
@@ -309,8 +310,10 @@ export interface LiaisonEnAttente {
   readonly nomDuLayer: string;
   readonly variant: string;
   readonly champ: string;
-  /** Présent quand deux variables publiées portent ce chemin à la casse près : aucune n'est liée, le designer garde la bonne dans Figma. */
+  /** Présent quand plusieurs variables publiées portent ce chemin (à la casse près, ou dans deux collections) : aucune n'est liée, le designer garde la bonne dans Figma. */
   readonly ambigue?: true;
+  /** Avec `ambigue` : les clés de toutes les variables candidates, rangées par clé. */
+  readonly cles?: readonly string[];
 }
 
 export interface LiaisonsDeLaPreparation {
@@ -344,20 +347,21 @@ function emplacementDuLieu(index: readonly EmplacementDuReleve[], variant: strin
 }
 
 /**
- * Les liaisons du retour dans le fichier des composants. `publiees` donne la clé de chaque variable de `components` que la library
- * publiée porte, par chemin ; la variable se cherche par la forme de son chemin, quelle que soit la casse écrite. Deux clés pour une forme : aucune liaison, une entrée `ambigue`. Un champ déjà lié n'est pas proposé de nouveau.
+ * Les liaisons du retour dans le fichier des composants. `publiees` donne les clés des variables de `components` que la library
+ * publiée porte, par chemin (une clé seule peut s'écrire comme chaîne) ; la variable se cherche par la forme de son chemin, quelle que soit la casse écrite.
+ * Deux clés pour une forme : aucune liaison, une entrée `ambigue` qui les nomme. Un champ déjà lié n'est pas proposé de nouveau.
  */
-export function liaisonsDeLaPreparation(preparation: PreparationRangee, releve: ReleveDeComposant, publiees: ReadonlyMap<string, string>): LiaisonsDeLaPreparation {
+export function liaisonsDeLaPreparation(preparation: PreparationRangee, releve: ReleveDeComposant, publiees: ReadonlyMap<string, string | readonly string[]>): LiaisonsDeLaPreparation {
   const corrections: Correction[] = [];
   const enAttente: LiaisonEnAttente[] = [];
   let ecartees = 0;
   // La préparation écrit ses chemins sous leur forme reconnue (`components/text-field/…`) ; la library garde la casse du designer.
   const parForme = new Map<string, Set<string>>();
-  for (const [chemin, cle] of publiees) {
+  for (const [chemin, valeur] of publiees) {
     const forme = formeDuChemin(chemin);
-    const cles = parForme.get(forme);
-    if (cles) cles.add(cle);
-    else parForme.set(forme, new Set([cle]));
+    const cles = parForme.get(forme) ?? new Set<string>();
+    for (const cle of typeof valeur === 'string' ? [valeur] : valeur) cles.add(cle);
+    parForme.set(forme, cles);
   }
   const index = emplacementsDuReleve(releve);
   for (const variable of preparation.variables) {
@@ -365,13 +369,14 @@ export function liaisonsDeLaPreparation(preparation: PreparationRangee, releve: 
     // Deux clés pour une même forme : aucune n'est choisie, car la liaison pointerait peut-être la mauvaise variable.
     const ambigue = candidates !== undefined && candidates.size > 1;
     const cle = candidates !== undefined && !ambigue ? [...candidates][0] : undefined;
+    const cles = ambigue && candidates ? [...candidates].sort() : undefined;
     for (const lieu of variable.layers) {
       if (lieu.instance !== undefined) {
         // Un emplacement d'instance : le calque peint n'est pas un layer du variant, l'index du relevé le porte avec sa destination.
         const emplacement = emplacementDuLieu(index, lieu.variant, lieu);
         if (!emplacement) { ecartees += 1; continue; }
         if (cle === undefined) {
-          enAttente.push({ variable: variable.nom, layer: lieu.id, nomDuLayer: emplacement.occurrence.nom, variant: lieu.variant, champ: lieu.champ, ...(ambigue ? { ambigue: true as const } : {}) });
+          enAttente.push({ variable: variable.nom, layer: lieu.id, nomDuLayer: emplacement.occurrence.nom, variant: lieu.variant, champ: lieu.champ, ...(cles ? { ambigue: true as const, cles } : {}) });
           continue;
         }
         const { destination } = emplacement;
@@ -422,7 +427,7 @@ export function liaisonsDeLaPreparation(preparation: PreparationRangee, releve: 
       if (cibles.length === 0) { ecartees += 1; continue; }
       for (const cible of cibles) {
         if (cle === undefined) {
-          enAttente.push({ variable: variable.nom, layer: layer.id, nomDuLayer: layer.nom, variant: variant.id, champ: lieu.champ, ...(ambigue ? { ambigue: true as const } : {}) });
+          enAttente.push({ variable: variable.nom, layer: layer.id, nomDuLayer: layer.nom, variant: variant.id, champ: lieu.champ, ...(cles ? { ambigue: true as const, cles } : {}) });
           continue;
         }
         const suite = `${cible.champ}${cible.indice === undefined ? '' : `:${cible.indice}`}${cible.plage ? `:${cible.plage.debut}-${cible.plage.fin}` : ''}`;

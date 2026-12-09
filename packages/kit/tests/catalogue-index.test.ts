@@ -108,7 +108,7 @@ test('cheminDansLaCollection garde sa sortie avec l\'index', () => {
   assert.deepEqual(cheminDansLaCollection(variable('3', 'layout/radius/md', 'autre'), c), ['layout', 'radius', 'md']);
 });
 
-import { cheminComplet, nomDansFigma, variableParCheminComplet } from '../src/controles/index.js';
+import { cheminComplet, nomDansFigma, variableParCheminComplet, variablesParCheminComplet } from '../src/controles/index.js';
 
 test('le chemin complet met la collection en tête, quelle que soit l\'écriture du nom', () => {
   const theme = collectionDe('t', 'Theme', 'theme');
@@ -125,7 +125,8 @@ test('une variable se retrouve par son chemin complet dans les deux écritures, 
     version: 1, library: null, collections,
     variables: [variable('1', 'primary/solid', 't'), variable('2', 'theme/primary/solid', 'u'), variable('3', 'radius/md', 't')],
   };
-  assert.equal(variableParCheminComplet(c, 'theme/primary/solid')?.cle, '1');
+  assert.deepEqual(variablesParCheminComplet(c, 'theme/primary/solid').map((v) => v.cle), ['1', '2'], 'les deux clés du chemin restent candidates');
+  assert.equal(variableParCheminComplet(c, 'theme/primary/solid'), undefined, 'deux clés : aucune n’est choisie par son rang');
   assert.equal(variableParCheminComplet(c, 'theme/primary/solid', 'u')?.cle, '2');
   assert.equal(variableParCheminComplet(c, 'theme/radius/md', 't')?.cle, '3');
   assert.equal(variableParCheminComplet(c, 'primary/solid'), undefined);

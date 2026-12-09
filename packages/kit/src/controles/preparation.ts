@@ -9,7 +9,7 @@ import { PREFIXES_DE_PIECE_INTERNE } from '../referentiel/composition.js';
 import { citeParUneRegleDIcone, nomParDefautDeFigma, type NomsDesIcones } from '../referentiel/layers.js';
 import { formeReconnue, termeReconnu } from '../referentiel/reconnaissance.js';
 import { MODES, PROFILS, REGISTRE_ETATS, REGISTRE_ROLES, REGISTRE_STATUTS, REGISTRE_TAILLES } from '../referentiel/vocabulaire.js';
-import { cheminComplet, cheminDansLaCollection, collectionParCle, variableDuCatalogue, variableParCheminComplet, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
+import { cheminComplet, cheminDansLaCollection, collectionParCle, variableDuCatalogue, variablesParCheminComplet, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
 import { candidatDeLongueur, classerLesCandidats, EGALITE_EN_PIXELS, indexDeLongueurs } from './candidatsDeLongueur.js';
 import { controlerLesLibrariesAnciennes, longueurDuLayer } from './ancienneLibrary.js';
 import { liaisonHorsDuComposant } from './couche.js';
@@ -87,12 +87,15 @@ export interface CouleurSansCible {
   cible?: string;
 }
 
-/** Un fichier qui a deux collections reconnues pour un même rôle : la préparation lit la première seulement. */
+/**
+ * Un catalogue qui a deux collections reconnues pour un même rôle (`theme`, `layout`, et `components` pour une library lue) : la préparation lit les deux,
+ * garde toutes les clés candidates, et ne range ni ne crée tant que la double existe (X4). Pour un fichier sans library, deux `components` restent un choix de destination.
+ */
 export interface CollectionEnDouble {
   role: Collection;
-  /** Le nom de la collection que la préparation lit. */
+  /** Le nom de la première collection de ce rôle, dans l'ordre du catalogue. */
   retenue: string;
-  /** Le nom de la collection qu'elle ignore. */
+  /** Le nom d'une autre collection du même rôle. */
   ignoree: string;
 }
 
@@ -129,7 +132,7 @@ export interface PreparationDesTokens {
   sansCible?: TailleSansCible[];
   /** Les couleurs sans token du thème pour cible, laissées en dur pour la même raison. Toujours rendu par `preparerLesTokens`. */
   couleursSansCible?: CouleurSansCible[];
-  /** Une entrée par collection ignorée de `theme` et de `layout`. Toujours rendu par `preparerLesTokens`. */
+  /** Une entrée par collection en trop d'un même rôle ; non vide, la préparation est bloquée (`preparationDuPlan` rend `null`). Toujours rendu par `preparerLesTokens`. */
   collectionsEnDouble?: CollectionEnDouble[];
   /**
    * Un renommage de calque (`nom-de-calque`) par question `nom:` répondue : le calque porte alors le nom choisi, que lit le segment d'élément du
@@ -164,7 +167,8 @@ const FAMILLES_DE_TAILLE = { sizing: 'sizing', radius: 'radius', stroke: 'stroke
 type Role = 'background' | 'foreground' | 'border' | 'icon';
 type Famille = keyof typeof FAMILLES_DE_TAILLE;
 
-interface Choix { nom: string; vise: ViseDePreparation }
+/** `cle` : la variable du catalogue que ce choix désigne ; deux choix de même nom et de clés différentes sont deux candidats. */
+interface Choix { nom: string; cle?: string; vise: ViseDePreparation }
 /** Ce qu'une entrée a trouvé comme cible : un seul choix exact, plusieurs, ou aucun. */
 interface Brouillon {
   nom: string; type: 'COLOR' | 'FLOAT'; choix: Choix[]; attend: string[]; concerne: LieuDePreparation;
@@ -211,6 +215,8 @@ export function sorteDeLEmplacement({ occurrence, emplacement }: Pick<Emplacemen
   return 'indeterminee';
 }
 
+const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
 function moinsLeSuffixe(nom: string): string {
   return nom.split('#')[0];
 }
@@ -227,17 +233,22 @@ export function preparerLesTokens(
   const sansCible: TailleSansCible[] = [];
   const couleursSansCible: CouleurSansCible[] = [];
   const composant = segmentDe(releve.jeu.nom);
-  const collectionDe = (role: string) => catalogue.collections.find((collection) => collection.role === role);
-  const theme = collectionDe('theme');
+  const collectionsDe = (role: Collection) => catalogue.collections.filter((collection) => collection.role === role);
+  const collectionDe = (role: Collection) => collectionsDe(role)[0];
   const layout = collectionDe('layout');
-  const collectionsEnDouble = [theme, layout].flatMap((retenue): CollectionEnDouble[] => {
-    const role = retenue?.role;
-    return retenue && role ? catalogue.collections.filter((collection) => collection.role === role && collection !== retenue)
-      .map((ignoree) => ({ role, retenue: retenue.nom, ignoree: ignoree.nom })) : [];
-  });
+  // Toutes les collections d'un rôle se lisent : une variable ne se choisit jamais par le rang de sa collection.
+  const clesDe = (role: Collection): ReadonlySet<string> => new Set(collectionsDe(role).map((collection) => collection.cle));
+  const clesDuTheme = clesDe('theme');
+  const clesDuLayout = clesDe('layout');
+  const clesDesComposants = clesDe('components');
+  const enDouble = (role: Collection): CollectionEnDouble[] => {
+    const [retenue, ...autres] = collectionsDe(role);
+    return autres.map((ignoree) => ({ role, retenue: retenue.nom, ignoree: ignoree.nom }));
+  };
+  const collectionsEnDouble = [...enDouble('theme'), ...enDouble('layout'), ...(catalogue.library === null ? [] : enDouble('components'))];
   let cheminsLus: string[][] | undefined;
   const cheminsDuTheme = (): string[][] => (cheminsLus ??= catalogue.variables
-    .filter((variable) => variable.collection === theme?.cle)
+    .filter((variable) => clesDuTheme.has(variable.collection))
     .map((variable) => cheminDansLaCollection(variable, catalogue)));
 
   // Axes : ceux que le nommage reconnaît, plus un axe inconnu que le designer a dit vouloir en style.
@@ -540,10 +551,8 @@ export function preparerLesTokens(
     }
   }
 
-  const themeAvec = (nom: string): VariableDuCatalogue | undefined => {
-    const variable = variableParCheminComplet(catalogue, nom, theme?.cle);
-    return variable?.type === 'COLOR' ? variable : undefined;
-  };
+  /** Les variables de couleur du thème qui portent ce chemin : une seule clé est une cible exacte, plusieurs sont des candidates. */
+  const themesAvec = (nom: string): VariableDuCatalogue[] => variablesParCheminComplet(catalogue, nom).filter((variable) => clesDuTheme.has(variable.collection) && variable.type === 'COLOR');
 
   for (const { variant, layer, peinture, role, attend, emplacement } of trouvailles) {
     // La cible d'un emplacement d'instance lit les axes de l'occurrence ; les noms d'élément et les lieux gardent le variant de l'hôte.
@@ -579,9 +588,10 @@ export function preparerLesTokens(
         }
       }
     }
-    const existe = cible !== undefined && VARIABLES_DU_THEME.includes(variable as VariableDuTheme) && themeAvec(cible);
+    const trouvees = cible !== undefined && VARIABLES_DU_THEME.includes(variable as VariableDuTheme) ? themesAvec(cible) : [];
+    const existe = trouvees.length > 0;
     const choix: Choix[] = existe && variable
-      ? [{ nom: cible!, vise: { nom: cible!, crans: { light: cranDeLaVariable(variable, 'light', 'normal'), dark: cranDeLaVariable(variable, 'dark', 'normal') } } }]
+      ? trouvees.map((trouvee) => ({ nom: cible!, cle: trouvee.cle, vise: { nom: cible!, crans: { light: cranDeLaVariable(variable, 'light', 'normal'), dark: cranDeLaVariable(variable, 'dark', 'normal') } } }))
       : [];
     brouillons.push({
       nom, type: 'COLOR', choix, attend: attendus,
@@ -614,7 +624,7 @@ export function preparerLesTokens(
     else if (champ === 'strokeWeight' || /^stroke(Top|Right|Bottom|Left)Weight$/.test(champ)) { propriete = 'border-width'; famille = 'stroke'; }
     else { propriete = 'icon-size'; famille = 'icon'; }
     // Une liaison à reprendre vise exactement la variable liée : l'alias n'est pas cherché par la valeur.
-    const candidats = cible ? [cible] : classerLesCandidats((indexDeLongueurs(catalogue).get(FAMILLES_DE_TAILLE[famille]) ?? []).filter((candidat) => candidat.variable.collection === layout?.cle), valeur).exacts;
+    const candidats = cible ? [cible] : classerLesCandidats((indexDeLongueurs(catalogue).get(FAMILLES_DE_TAILLE[famille]) ?? []).filter((candidat) => clesDuLayout.has(candidat.variable.collection)), valeur).exacts;
     // Sans token exact, le lieu ne pose aucune question de nom : il reste en dur.
     const element = candidats.length > 0 ? elementDe(variant, layer) : { element: aNommer.has(cleDeLayer(variant, layer)) ? segmentDe(layer.nom) : undefined, attend: undefined };
     const taille = valeurDeVariant(variant, axes.taille);
@@ -627,8 +637,8 @@ export function preparerLesTokens(
     if (candidats.length === 0) { sansCible.push({ nom, champ: champDuLieu, famille: FAMILLES_DE_TAILLE[famille], valeur, lieu }); continue; }
     brouillons.push({
       nom, type: 'FLOAT', choix: candidats.map((variable) => {
-        const chemin = cheminComplet(variable.nom, (cible ? collectionParCle(catalogue, variable.collection) : undefined) ?? layout!);
-        return { nom: chemin, vise: { nom: chemin, valeur } };
+        const chemin = cheminComplet(variable.nom, collectionParCle(catalogue, variable.collection) ?? layout!);
+        return { nom: chemin, cle: variable.cle, vise: { nom: chemin, valeur } };
       }),
       attend: element.attend ? [element.attend] : [], concerne: lieu,
       ordre: 'taille', taille: { champ: champDuLieu, famille: FAMILLES_DE_TAILLE[famille], valeur },
@@ -658,30 +668,53 @@ export function preparerLesTokens(
     const type = groupe[0].type;
     const attend = [...new Set(groupe.flatMap((brouillon) => brouillon.attend))];
     const concerne = groupe.map((brouillon) => brouillon.concerne);
-    const retenu = new Map(groupe.flatMap((brouillon) => brouillon.choix).map((choix) => [choix.nom, choix]));
+    // Un choix se compte par clé : deux variables de même chemin sont deux candidates, jamais une seule.
+    const retenu = new Map(groupe.flatMap((brouillon) => brouillon.choix).map((choix) => [choix.cle ?? choix.nom, choix]));
     const exact = !attend.length && groupe.every((brouillon) => brouillon.choix.length === 1) && retenu.size === 1;
     let vise: ViseDePreparation | null = null;
-    if (exact) vise = [...retenu.values()][0].vise;
-    else if (!attend.length) {
+    let cleVisee: string | undefined;
+    if (exact) {
+      const [seul] = retenu.values();
+      vise = seul.vise;
+      cleVisee = seul.cle;
+    } else if (!attend.length) {
       const id = `cible:${nom}`;
       const reponse = reponses[id];
-      const choisi = reponse ? retenu.get(reponse) : undefined;
-      if (choisi) vise = choisi.vise;
-      else {
-        ajouterQuestion(questions, { id, candidats: [...retenu.values()].map((choix) => ({ nom: choix.nom })), indice: `${nom} : quel token ?` });
+      const choix = [...retenu.values()];
+      // Une réponse est la clé du candidat, ou son nom quand aucun autre candidat ne le porte.
+      const memeNom = choix.filter((candidat) => candidat.nom === reponse);
+      const choisi = reponse ? retenu.get(reponse) ?? (memeNom.length === 1 ? memeNom[0] : undefined) : undefined;
+      if (choisi) {
+        vise = choisi.vise;
+        cleVisee = choisi.cle;
+      } else {
+        const partages = new Set(choix.filter((candidat) => choix.some((autre) => autre !== candidat && autre.nom === candidat.nom)).map((candidat) => candidat.nom));
+        const rangees = partages.size === 0 ? choix : [...choix].sort((a, b) => compare(a.nom, b.nom) || compare(a.cle ?? '', b.cle ?? ''));
+        ajouterQuestion(questions, {
+          id, candidats: rangees.map((candidat) => ({ ...(candidat.cle !== undefined && partages.has(candidat.nom) ? { cle: candidat.cle } : {}), nom: candidat.nom })), indice: `${nom} : quel token ?`,
+        });
         attend.push(id);
       }
     }
     let statut: VariableAPreparer['statut'] = 'a-creer';
-    const collectionDesComposants = collectionDe('components');
-    const existante = collectionDesComposants && variableParCheminComplet(catalogue, nom, collectionDesComposants.cle);
+    // Deux variables du composant sous un même chemin : la variable existante se désigne par sa clé, sinon une question.
+    const existantes = variablesParCheminComplet(catalogue, nom).filter((variable) => clesDesComposants.has(variable.collection));
+    let existante: VariableDuCatalogue | undefined = existantes.length === 1 ? existantes[0] : undefined;
+    if (existantes.length > 1) {
+      const id = `variable:${nom}`;
+      existante = existantes.find((candidate) => candidate.cle === reponses[id]);
+      if (!existante) {
+        ajouterQuestion(questions, { id, candidats: [...existantes].sort((a, b) => compare(a.cle, b.cle)).map(({ cle }) => ({ cle, nom })), indice: nom });
+        attend.push(id);
+      }
+    }
     if (vise && existante) {
-      const modes = collectionDesComposants?.modes.length ? collectionDesComposants.modes.map((mode) => mode.id) : Object.keys(existante.valeurs ?? {});
-      const cibleCatalogue = variableParCheminComplet(catalogue, vise.nom) ?? 'absente';
+      const collectionDeLExistante = collectionParCle(catalogue, existante.collection);
+      const modes = collectionDeLExistante?.modes.length ? collectionDeLExistante.modes.map((mode) => mode.id) : Object.keys(existante.valeurs ?? {});
       const egale = existante.type === type && !!existante.valeurs && modes.length > 0 && modes.every((mode) => {
-        const entree = existante.valeurs![mode];
+        const entree = existante!.valeurs![mode];
         if (!entree) return false;
-        if ('alias' in entree) return entree.alias === vise!.nom || (cibleCatalogue !== 'absente' && entree.alias === cibleCatalogue.cle);
+        if ('alias' in entree) return entree.alias === vise!.nom || (cleVisee !== undefined && entree.alias === cleVisee);
         return false;
       });
       if (egale) statut = 'existe';

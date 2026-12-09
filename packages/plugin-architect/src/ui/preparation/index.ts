@@ -25,6 +25,7 @@ export interface Preparation {
 const titreDeLaQuestion = (question: Question): string => {
   if (question.id.startsWith('piece:')) return T.preparationQuestionPiece(question.indice ?? question.id);
   if (question.id.startsWith('axes:')) return T.preparationQuestionAxes(question.indice ?? question.id);
+  if (question.id.startsWith('variable:')) return T.preparationQuestionVariable(question.indice ?? question.id);
   return question.indice ?? question.id;
 };
 
@@ -41,12 +42,12 @@ export function couleursEnDur(couleurs: NonNullable<PreparationDesTokens['couleu
   return [...lignes.values()];
 }
 
-/** Le constat d'une collection que la préparation ignore : un fait à vérifier, sans geste dans la feuille. */
+/** Le constat de deux collections de même rôle : la préparation est bloquée jusqu'à ce que le designer en retire une dans Figma. */
 export function alerteDeCollectionEnDouble({ role, retenue, ignoree }: CollectionEnDouble): HTMLElement {
   const titre = document.createDocumentFragment();
   poserLeTexteEnrichi(titre, T.preparationCollectionsEnDoubleTitre(role, retenue, ignoree));
   const texte = document.createDocumentFragment();
-  poserLeTexteEnrichi(texte, T.preparationCollectionsEnDoubleTexte(role, retenue, ignoree));
+  poserLeTexteEnrichi(texte, T.preparationCollectionsEnDoubleTexte());
   const alerte = creerAlerte('verifier', { titre, texte });
   alerte.dataset.preparationCollectionEnDouble = role;
   return alerte;
@@ -220,18 +221,20 @@ export function monterPreparation(etat: Etat): Preparation {
         }
         for (const candidat of question.candidats) {
           const choix = document.createElement('label'); choix.className = 'prep-option option-prep';
-          const radio = document.createElement('input'); radio.type = 'radio'; radio.name = question.id; radio.value = candidat.nom;
-          radio.checked = reponses[question.id] === candidat.nom;
+          // Deux candidats de même nom se répondent par leur clé (P31, 3.31).
+          const reponse = candidat.cle ?? candidat.nom;
+          const radio = document.createElement('input'); radio.type = 'radio'; radio.name = question.id; radio.value = reponse;
+          radio.checked = reponses[question.id] === reponse;
           if (radio.checked) choix.classList.add('prise');
-          radio.addEventListener('change', () => { reponses[question.id] = candidat.nom; demander(); });
+          radio.addEventListener('change', () => { reponses[question.id] = reponse; demander(); });
           const titreOption = document.createElement('span'); titreOption.className = 'titre';
           const terme = document.createElement('span'); terme.className = 'ch'; terme.textContent = candidat.nom;
           const definition = document.createElement('span'); definition.className = 'meta';
-          definition.textContent = T.preparationDescriptions[candidat.nom] ?? '';
+          definition.textContent = candidat.cle === undefined ? T.preparationDescriptions[candidat.nom] ?? '' : T.preparationCandidatDeLaCle(candidat.cle);
           titreOption.append(terme, definition);
           choix.append(radio, titreOption);
           const cibles = document.createElement('div'); cibles.className = 'option-cibles';
-          for (const detail of apercus[question.id]?.[candidat.nom] ?? []) {
+          for (const detail of apercus[question.id]?.[reponse] ?? []) {
             const ligne = document.createElement('div'); ligne.className = 'prep-cible cible';
             const role = document.createElement('span'); role.textContent = detail.role;
             const puce = document.createElement('span'); puce.className = 'puce-couleur';

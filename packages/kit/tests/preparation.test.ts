@@ -311,17 +311,63 @@ function deuxCollections(role: 'theme' | 'layout'): CatalogueDeReference {
   };
 }
 
-test('deux collections theme : la première sert, la seconde est signalée', () => {
+test('P31 3.31 (1) : deux collections theme qui portent le même chemin donnent une question qui liste les deux clés, sans départage par l’ordre', () => {
   const resultat = preparerLesTokens(alert(), deuxCollections('theme'), reponses);
   assert.deepEqual(resultat.collectionsEnDouble, [{ role: 'theme', retenue: 'theme', ignoree: 'theme-bis' }]);
-  assert.equal(resultat.variables[0].vise?.nom, 'theme/danger/soft/surface/default');
-  assert.deepEqual(resultat.questions, []);
+  assert.equal(resultat.variables[0].vise, null);
+  const question = resultat.questions.find(({ id }) => id === 'cible:components/alert/color/danger/soft/background');
+  assert.deepEqual(question?.candidats, [{ cle: 'v0', nom: 'theme/danger/soft/surface/default' }, { cle: 'z0', nom: 'theme/danger/soft/surface/default' }]);
+  // Une réponse par clé désigne exactement une variable ; la même réponse vaut dans l'autre ordre du catalogue.
+  const base = deuxCollections('theme');
+  const inverse = { ...base, variables: [...base.variables].reverse() };
+  for (const catalogueLu of [base, inverse]) {
+    const repondu = preparerLesTokens(alert(), catalogueLu, { ...reponses, 'cible:components/alert/color/danger/soft/background': 'z0' });
+    assert.equal(repondu.variables[0].vise?.nom, 'theme/danger/soft/surface/default');
+    assert.deepEqual(repondu.questions.map(({ id }) => id), []);
+  }
+  const ordre = preparerLesTokens(alert(), inverse, reponses).questions.find(({ id }) => id.startsWith('cible:'));
+  assert.deepEqual(ordre?.candidats.map(({ cle }) => cle), ['v0', 'z0'], 'les clés d’un même nom se rangent par clé, pas par ordre du catalogue');
 });
 
-test('deux collections layout : les tailles de la seconde sont ignorées', () => {
+test('P31 3.31 (1) : deux collections layout donnent toutes les tailles exactes comme candidates', () => {
   const resultat = preparerLesTokens(alert(), deuxCollections('layout'), reponses);
   assert.deepEqual(resultat.collectionsEnDouble, [{ role: 'layout', retenue: 'layout', ignoree: 'layout-bis' }]);
-  assert.deepEqual(resultat.variables.filter(({ type }) => type === 'FLOAT').map(({ vise }) => vise?.nom), ['layout/sizing/2']);
+  const taille = resultat.variables.find(({ type }) => type === 'FLOAT');
+  assert.equal(taille?.vise, null);
+  assert.deepEqual(resultat.questions.find(({ id }) => id.startsWith('cible:'))?.candidats.map(({ nom }) => nom), ['layout/sizing/2', 'layout/sizing/3']);
+});
+
+/** La library lue porte deux collections `components` ; chaque variable du composant y est publiée sous le même chemin. */
+function deuxCollectionsDeComposants(options: { library?: boolean; inverse?: boolean } = {}): CatalogueDeReference {
+  const base = catalogue(...complet('soft'));
+  const homonyme = (cle: string, collection: string): CatalogueDeReference['variables'][number] =>
+    ({ cle, nom: 'alert/color/danger/soft/background', collection, type: 'COLOR', etat: 'non-chargee' });
+  const variables = [...base.variables, homonyme('c0', 'components'), homonyme('c1', 'components-2')];
+  return {
+    ...base,
+    library: options.library === false ? null : { nom: 'UCM', cle: 'lib' },
+    collections: [...base.collections, { cle: 'components-2', nom: 'components-2', role: 'components', modes: [], etat: 'lue' }],
+    variables: options.inverse ? variables.reverse() : variables,
+  };
+}
+
+test('P31 3.31 (1) : deux variables de même chemin dans deux collections components donnent une question qui liste les deux clés', () => {
+  for (const inverse of [false, true]) {
+    const resultat = preparerLesTokens(alert(), deuxCollectionsDeComposants({ inverse }), reponses);
+    const id = 'variable:components/alert/color/danger/soft/background';
+    const question = resultat.questions.find((candidate) => candidate.id === id);
+    assert.deepEqual(question?.candidats, [{ cle: 'c0', nom: 'components/alert/color/danger/soft/background' }, { cle: 'c1', nom: 'components/alert/color/danger/soft/background' }]);
+    assert.ok(resultat.variables[0].attend.includes(id), 'la variable attend la réponse');
+    // Une réponse par clé retient la variable existante visée : elle ne vise pas le choix, donc la question de remplacement suit.
+    const repondu = preparerLesTokens(alert(), deuxCollectionsDeComposants({ inverse }), { ...reponses, [id]: 'c1' });
+    assert.ok(!repondu.questions.some((candidate) => candidate.id === id));
+    assert.deepEqual(repondu.questions.map(({ id: autre }) => autre), ['existante:components/alert/color/danger/soft/background']);
+  }
+});
+
+test('P31 3.31 (2) : deux collections components de la library bloquent la Préparation, celles d’un fichier sans library gardent leur choix de destination', () => {
+  assert.deepEqual(preparerLesTokens(alert(), deuxCollectionsDeComposants(), reponses).collectionsEnDouble, [{ role: 'components', retenue: 'components', ignoree: 'components-2' }]);
+  assert.deepEqual(preparerLesTokens(alert(), deuxCollectionsDeComposants({ library: false }), reponses).collectionsEnDouble, []);
 });
 
 test('une collection par rôle ne signale rien', () => {
