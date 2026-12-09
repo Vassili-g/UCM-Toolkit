@@ -9,7 +9,7 @@ import type { ResultatSansPublication } from 'ucm-plugin-socle/src/composant/con
 import type { PluginMessage } from '../src/messages';
 import type { IdentiteDAnalyse } from '../src/messages/commun';
 import {
-  analyseARelire, analyseCourante, couvertureDeLAnalyse, couvertureInterrompue, curseurDeLAnalyse, ecritureDepuisLAnalyse, journalDesChangements, perimerApresUneEcriture, reinitialiserLAnalyse, surChangementDeStyle, surInterruptionDePage, surChangementDuDocument, traiter, traiterAvec, type Lecteurs, type SujetAAnalyser,
+  analyseARelire, analyseCourante, couvertureDeLAnalyse, couvertureInterrompue, curseurDeLAnalyse, ecritureDepuisLAnalyse, journalDesChangements, perimerApresUneEcriture, reinitialiserLAnalyse, surChangementDeStyle, surInterruptionDePage, surChangementDuDocument, surSelection, traiter, traiterAvec, type Lecteurs, type SujetAAnalyser,
 } from '../src/sandbox/analyse';
 import type { Contexte } from '../src/sandbox/contexte';
 import { creerLeSuivi, type PageSuivable } from '../src/sandbox/contexte';
@@ -76,7 +76,7 @@ test('un événement reçu pendant la lecture du sujet, sur un nœud de l’inve
   const b = banc();
   await traiterAvec(lecteurs(b, { couverture: complete, sujet: (contexte) => surChangementDuDocument(['calque'], contexte) }))({ type: 'analyser' }, b.contexte);
   const analyse = analyseCourante() as IdentiteDAnalyse;
-  assert.deepEqual(perimes(b), [{ type: 'perime', analyse, cause: 'document' }]);
+  assert.deepEqual(perimes(b), [{ type: 'perime', analyse, cause: 'document', detail: { source: 'noeud', type: 'PROPERTY_CHANGE', id: 'calque', portee: 'sujet' } }]);
   assert.ok(types(b).indexOf('analyse-commencee') < types(b).indexOf('perime'), 'l’interface ignore une péremption qui précède l’analyse qu’elle vise');
 });
 
@@ -143,6 +143,36 @@ test('un changement à portée inconnue périme l’analyse', async () => {
   await traiterAvec(lecteurs(b, { couverture: complete }))({ type: 'analyser' }, b.contexte);
   surChangementDuDocument([{ type: 'REORDER', id: 'x' }], b.contexte);
   assert.deepEqual(perimes(b).map((message) => message.cause), ['document']);
+});
+
+test('le message perime porte le premier changement qui a périmé l’analyse : type, id, nom, propriétés et portée', async () => {
+  const b = banc();
+  await traiterAvec(lecteurs(b, { couverture: complete }))({ type: 'analyser' }, b.contexte);
+  const nomIllisible = { id: 'ailleurs', parent: null, get name(): string { throw new Error('nœud supprimé'); } };
+  surChangementDuDocument([
+    { type: 'PROPERTY_CHANGE', id: 'ailleurs', node: nomIllisible, properties: ['fills'] },
+    { type: 'PROPERTY_CHANGE', id: 'calque', properties: ['fills', 'name'], node: { id: 'calque', name: 'Fond', parent: { id: 'v', parent: null } } as never },
+    { type: 'REORDER', id: 'x' },
+  ], b.contexte);
+  assert.deepEqual(perimes(b).map(({ cause, detail }) => ({ cause, detail })), [{ cause: 'document', detail: { source: 'noeud', type: 'PROPERTY_CHANGE', id: 'calque', nom: 'Fond', proprietes: ['fills', 'name'], portee: 'sujet' } }]);
+});
+
+test('un nœud dont le nom ne se lit pas garde son détail, sans nom, et une portée inconnue en dit la raison', async () => {
+  const b = banc();
+  await traiterAvec(lecteurs(b, { couverture: complete }))({ type: 'analyser' }, b.contexte);
+  surChangementDuDocument([{ type: 'REORDER', id: 'x', node: { id: 'x', parent: null, get name(): string { throw new Error('supprimé'); } } as never }], b.contexte);
+  assert.deepEqual(perimes(b)[0]?.detail, { source: 'noeud', type: 'REORDER', id: 'x', portee: 'inconnue', raison: 'type-inconnu' });
+});
+
+test('le message perime d’un style porte le type et l’identifiant du style, et une autre sélection ou une écriture aucun détail', async () => {
+  const b = banc();
+  await traiterAvec(lecteurs(b, { couverture: complete }))({ type: 'analyser' }, b.contexte);
+  surChangementDeStyle([{ type: 'STYLE_PROPERTY_CHANGE', id: 'S:1', properties: ['fontSize'] }], b.contexte);
+  assert.deepEqual(perimes(b)[0], { type: 'perime', analyse: perimes(b)[0].analyse, cause: 'document', detail: { source: 'style', type: 'STYLE_PROPERTY_CHANGE', id: 'S:1' } });
+  const c = banc();
+  await traiterAvec(lecteurs(c, { couverture: complete }))({ type: 'analyser' }, c.contexte);
+  surSelection('autre-jeu', 'figma', c.contexte);
+  assert.deepEqual(perimes(c).map((message) => [message.cause, 'detail' in message]), [['selection', false]]);
 });
 
 test('un événement retardé, après la fin de l’analyse ou après sa péremption, entre au journal', async () => {

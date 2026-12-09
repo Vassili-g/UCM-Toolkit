@@ -50,7 +50,7 @@ import type { NomsDesIcones } from '@ucm-kit/core/referentiel';
 import type { Contract } from '@ucm-kit/core/format';
 import { lireLesLibraries, type LectureDesLibraries, type PortDeBibliotheque } from 'ucm-plugin-socle/src/bibliotheque';
 import { acquis, doitEtreRelue, type Couverture, type FaitDeRessource, type MaitreLu } from 'ucm-plugin-socle/src/composant/analyse/faits';
-import { porteeDesChangements, porteeDesChangementsDeStyle, relecturesObligatoires, type AnciensParents, type ChangementDeStyleRecu, type ChangementRecu } from 'ucm-plugin-socle/src/composant/analyse/couverture';
+import { porteeDuChangement, porteeDesChangementsDeStyle, relecturesObligatoires, type AnciensParents, type ChangementDeStyleRecu, type ChangementRecu, type PorteeDuChangement } from 'ucm-plugin-socle/src/composant/analyse/couverture';
 import { creerLeJournal, type JournalDeChangements, type OrigineDEcriture, type RaisonDInterruption } from 'ucm-plugin-socle/src/composant/analyse/journal';
 import { lectureNative, type LecteurDeChamp } from 'ucm-plugin-socle/src/composant/analyse/acquisition';
 import { creerInventairesDeLaDemande, type InventairesDeLaDemande } from 'ucm-plugin-socle/src/composant/analyse/inventaires';
@@ -83,7 +83,7 @@ import { propositionsRetirees, separerLesIgnores } from '../ecriture/ignores';
 import { lireLesIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
 import type { PluginMessage } from '../messages';
 import type { NiveauDAccessibilite } from '../messages/configuration';
-import type { CauseDePartielle, CauseDePeremption, DemandeDAnalyse, HotesDeLAnalyse, IntentionDAnalyse, StatutDAnalyse, PhaseDAnalyse, ProgressionDAnalyse } from '../messages/analyse';
+import type { CauseDePartielle, CauseDePeremption, DemandeDAnalyse, DetailDePeremption, HotesDeLAnalyse, IntentionDAnalyse, StatutDAnalyse, PhaseDAnalyse, ProgressionDAnalyse } from '../messages/analyse';
 import type { IdentiteDAnalyse, OrigineDeSelection } from '../messages/commun';
 import { constatsDeRegles, internesAPoser, lireLesRegles, retenirLesModeles, type ReleveDesRegles } from '../regles';
 import { lireLeReleve, type IssueDuReleve } from '../releveDuComposant';
@@ -124,6 +124,11 @@ interface AnalyseCourante {
    * `maitres`, qu'une relecture des dépendances ne doit pas écraser (`suivreLesHotes`, P41 lot 3.3).
    */
   hotes: ReadonlySet<string>;
+  /**
+   * Les nœuds que le plugin a écrits hors du sujet, le témoin du sceau avec ses descendants (`ecarterDuSujet`). La session retient cette
+   * même instance : l'ensemble se remplit après la promotion, et la reprise sur la foi du journal le voit.
+   */
+  readonly horsSujet: Set<string>;
   /**
    * Vrai dès que la recherche d'hôtes d'une pièce a servi à l'analyse, même sans hôte trouvé : un composant ou une instance créés ensuite
    * peuvent ajouter un hôte que ce suivi ne nomme pas (`jugerLesHotes`).
@@ -466,8 +471,8 @@ export type RevisionDAnalyse = RevisionDeTravail<SortiesDeSession, RequetesDeSes
  */
 function promouvoirLaRevision(revision: RevisionDAnalyse, identite: IdentiteDAnalyse, statut: StatutDAnalyse, sorties: SortiesDeSession, requetes: RequetesDeSession): void {
   if (statut !== 'complete' || !courante || !memeIdentite(courante.identite, identite)) return revision.jeter();
-  const { curseur, noeuds, admis, parents, pages, couverture, maitres, perimee } = courante;
-  revision.preparer({ sorties, requetes, suivi: { curseur, noeuds, admis, parents, pages, couverture, maitres } });
+  const { curseur, noeuds, admis, parents, pages, couverture, maitres, horsSujet, perimee } = courante;
+  revision.preparer({ sorties, requetes, suivi: { curseur, noeuds, admis, parents, pages, couverture, maitres, horsSujet } });
   revision.promouvoir(!perimee && !ecritureDepuisLAnalyse(identite) && !couvertureInterrompue(identite));
 }
 
@@ -738,7 +743,7 @@ export function commencerUneAnalyse(sujet: string, noeuds: Iterable<string>, con
   const nonEcoutees = contexte.surveillerLeDocument(page) ?? [];
   const pages = new Set<string>();
   for (const candidate of [page, contexte.figma.currentPage]) if (typeof candidate?.id === 'string') pages.add(candidate.id);
-  courante = { identite, noeuds: tous, admis: admis ? new Set(admis) : tous, couverture: avecLesPagesNonEcoutees(couverture, nonEcoutees), curseur, parents, pages, maitres: new Set(), hotes: new Set(), corrections: new Map(), constats: new Map(), releve: null, catalogue: null, nomsDesIcones: [], contrat: null, sceau: null, finalisee: false, perimee: false, silencieuse: false };
+  courante = { identite, noeuds: tous, admis: admis ? new Set(admis) : tous, couverture: avecLesPagesNonEcoutees(couverture, nonEcoutees), curseur, parents, pages, maitres: new Set(), hotes: new Set(), horsSujet: new Set(), corrections: new Map(), constats: new Map(), releve: null, catalogue: null, nomsDesIcones: [], contrat: null, sceau: null, finalisee: false, perimee: false, silencieuse: false };
   return identite;
 }
 
@@ -781,7 +786,7 @@ export function couvertureInterrompue(identite: IdentiteDAnalyse): boolean {
  */
 export function surInterruptionDePage(page: string, raison: RaisonDInterruption, contexte: Contexte): void {
   ouvrirLeJournal().signaler(page, raison);
-  if (courante?.pages.has(page)) perimer('document', contexte);
+  if (courante?.pages.has(page)) perimer('document', contexte, { source: 'page', id: page, raison });
 }
 
 const memeIdentite = (a: IdentiteDAnalyse, b: IdentiteDAnalyse): boolean => a.sujet === b.sujet && a.generation === b.generation;
@@ -910,14 +915,14 @@ export function oublierLAnalyse(): void {
   courante = null;
 }
 
-function perimer(cause: CauseDePeremption, contexte: Contexte): void {
+function perimer(cause: CauseDePeremption, contexte: Contexte, detail?: DetailDePeremption): void {
   if (!courante || courante.perimee) return;
   courante.perimee = true;
   const deLOperation = operation?.connue && memeIdentite(operation.connue, courante.identite);
   if (deLOperation) operation?.cloreMesure?.('perimee');
   // Une prélecture périmée en silence ne doit devenir l'analyse d'aucun clic : elle n'annoncerait jamais sa péremption.
   if (courante.silencieuse && deLOperation && operation?.prelecture?.discrete) operation.jeton.leve = true;
-  if (!courante.silencieuse) contexte.envoyer({ type: 'perime', analyse: courante.identite, cause });
+  if (!courante.silencieuse) contexte.envoyer({ type: 'perime', analyse: courante.identite, cause, ...(detail ? { detail } : {}) });
 }
 
 /**
@@ -940,7 +945,7 @@ export function perimerApresUneEcriture(contexte: Contexte, origine: OrigineDEcr
  */
 function verifierLaGeneration(contexte: Contexte): void {
   if (!courante || courante.perimee || !journal) return;
-  if (journal.ecritureDepuis(courante.curseur)) perimer('document', contexte);
+  if (journal.ecritureDepuis(courante.curseur)) perimer('document', contexte, { source: 'journal', raison: 'ecriture' });
 }
 
 /** Un identifiant seul (tests) se lit comme une propriété changée d'un nœud sans parent : hors de l'inventaire, il n'a pas de portée. */
@@ -977,11 +982,43 @@ function parentsVusParLeJournal(): Map<string, string | null> {
   return vus;
 }
 
-/** Périme l'analyse courante quand un changement touche le jeu analysé ou que sa portée est inconnue. */
+/** Ce qui se lit d'un changement de nœud pour le rapport : son type, son identifiant, son nom s'il se lit sans lever, ses propriétés. */
+function detailDuChangement(changement: ChangementRecu, portee: Exclude<PorteeDuChangement, { portee: 'hors-sujet' }>): DetailDePeremption {
+  let nom: string | undefined;
+  try {
+    const lu = (changement.node as { readonly name?: unknown } | undefined)?.name;
+    if (typeof lu === 'string') nom = lu;
+  } catch {
+    // Un nœud supprimé refuse la lecture de son nom : le détail s'en passe.
+  }
+  return {
+    source: 'noeud', type: changement.type, id: changement.id, ...(nom !== undefined ? { nom } : {}), ...(changement.properties ? { proprietes: [...changement.properties] } : {}),
+    portee: portee.portee, ...(portee.portee === 'inconnue' ? { raison: portee.raison } : {}),
+  };
+}
+
+/**
+ * Périme l'analyse courante quand un changement touche le jeu analysé ou que sa portée est inconnue. Le premier de ces changements
+ * est le détail de la péremption. Les nœuds que le plugin a écrits hors du sujet (`horsSujet`) ne la touchent jamais.
+ */
 function jugerLesNoeuds(changements: readonly ChangementRecu[], contexte: Contexte, depuisLeCurseur: ReadonlyMap<string, string | null>): void {
   if (!courante || courante.perimee || changements.length === 0) return;
   const anciens = ancienParents(depuisLeCurseur) ?? undefined;
-  if (porteeDesChangements(changements, { noeuds: courante.noeuds, maitres: courante.maitres }, anciens).portee !== 'hors-sujet') perimer('document', contexte);
+  const suivis = { noeuds: courante.noeuds, maitres: courante.maitres, horsSujet: courante.horsSujet };
+  for (const changement of changements) {
+    const portee = porteeDuChangement(changement, suivis, anciens);
+    if (portee.portee !== 'hors-sujet') return perimer('document', contexte, detailDuChangement(changement, portee));
+  }
+}
+
+/**
+ * Le plugin vient d'écrire ces nœuds hors du sujet de l'analyse `identite` : le témoin du sceau, créé ou retiré, et ses descendants. Leurs
+ * changements ne la périment pas, y compris la suppression de l'ancien témoin, dont le parent n'est plus connu. Sans effet quand cette
+ * identité n'est plus la courante.
+ */
+export function ecarterDuSujet(identite: IdentiteDAnalyse, ids: readonly string[]): void {
+  if (!courante || !memeIdentite(courante.identite, identite)) return;
+  for (const id of ids) courante.horsSujet.add(id);
 }
 
 /**
@@ -998,9 +1035,10 @@ function suivreLesMaitres(identite: IdentiteDAnalyse, noeuds: ReadonlySet<string
 /** Les changements déjà au journal depuis le curseur de l'analyse courante se rejugent contre ce qu'elle suit désormais. */
 function rejugerLeJournal(contexte: Contexte): void {
   if (!courante || courante.perimee || !journal) return;
-  const { curseur, admis, parents, pages, couverture, maitres } = courante;
-  const raisons = raisonsDInvalidation({ curseur, noeuds: courante.noeuds, admis, parents, pages, couverture, maitres }, curseur, journal);
-  if (raisons.includes('sujet-touche') || raisons.includes('portee-inconnue')) perimer('document', contexte);
+  const { curseur, admis, parents, pages, couverture, maitres, horsSujet } = courante;
+  const raisons = raisonsDInvalidation({ curseur, noeuds: courante.noeuds, admis, parents, pages, couverture, maitres, horsSujet }, curseur, journal);
+  const raison = raisons.find((candidate) => candidate === 'sujet-touche' || candidate === 'portee-inconnue');
+  if (raison) perimer('document', contexte, { source: 'journal', raison });
 }
 
 /**
@@ -1013,7 +1051,7 @@ function suivreLesHotes(identite: IdentiteDAnalyse, lues: { readonly noeuds: rea
   courante.hotes = new Set(lues.noeuds);
   courante.rechercheDHotes = true;
   // Un nœud posé pendant la recherche n'est dans aucune liste de `lues` : seul son événement le dit.
-  if (courante.posePossibleAvantLaRecherche) return perimer('document', contexte);
+  if (courante.posePossibleAvantLaRecherche) return perimer('document', contexte, { source: 'hotes', raison: 'pose-pendant-la-recherche' });
   courante.maitres = new Set([...courante.maitres, ...courante.hotes]);
   const nonEcoutees = [...new Set(lues.pages.map((page) => page ?? 'page-inconnue'))].filter((page) => !courante?.pages.has(page));
   if (nonEcoutees.length > 0) courante.couverture = avecLesPagesNonEcoutees(courante.couverture, nonEcoutees);
@@ -1042,15 +1080,19 @@ function peutPoserUneInstance(changement: ChangementRecu): boolean {
  * ou une instance ajoutés peuvent poser la pièce dans un hôte qu'elle ne suit pas. L'analyse affichée se périme alors (P41, lot 3.3).
  */
 function jugerLesHotes(changements: readonly ChangementRecu[], contexte: Contexte): void {
-  if (!courante || courante.perimee || !changements.some(peutPoserUneInstance)) return;
-  if (courante.rechercheDHotes) perimer('document', contexte);
+  if (!courante || courante.perimee) return;
+  // Un nœud que le plugin a écrit hors du sujet (le témoin du sceau) ne pose aucune instance.
+  const poseur = changements.find((changement) => !courante?.horsSujet.has(changement.id) && peutPoserUneInstance(changement));
+  if (!poseur) return;
+  if (courante.rechercheDHotes) perimer('document', contexte, { source: 'hotes', type: poseur.type, id: poseur.id, raison: 'pose-apres-la-recherche' });
   else courante.posePossibleAvantLaRecherche = true;
 }
 
 /** Périme l'analyse courante pour un changement de style : elle ne sait pas quels styles elle a lus. */
 function jugerLesStyles(changements: readonly ChangementDeStyleRecu[], contexte: Contexte): void {
   if (!courante) return;
-  if (porteeDesChangementsDeStyle(changements, null).portee !== 'hors-sujet') perimer('document', contexte);
+  const premier = changements.find((changement) => porteeDesChangementsDeStyle([changement], null).portee !== 'hors-sujet');
+  if (premier) perimer('document', contexte, { source: 'style', type: premier.type, id: premier.id });
 }
 
 /**

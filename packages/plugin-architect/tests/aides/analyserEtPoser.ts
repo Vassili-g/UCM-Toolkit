@@ -4,10 +4,10 @@ import { texteDeLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
 
 import { analyseCourante } from '../../src/sandbox/analyse';
 import type { Rangement } from '../../src/sandbox/sceau';
-import { analyserDocument } from '../generateur/analyserDocument';
+import { analyserDocument, type OptionsDAnalyse } from '../generateur/analyserDocument';
 import { baliseAction } from '../outils/baliseAction';
 
-export interface OptionsDeLAnalyse { readonly declaration?: string; readonly ignores?: readonly string[]; readonly doc?: ReturnType<typeof baliseAction>; readonly hotes?: boolean }
+export interface OptionsDeLAnalyse { readonly declaration?: string; readonly ignores?: readonly string[]; readonly doc?: ReturnType<typeof baliseAction>; readonly hotes?: boolean; readonly lecteurs?: OptionsDAnalyse['lecteurs'] }
 
 /** Ce que l'aide demande à un fichier de test : `fichierDeTest` et `figmaDeLaMarque` le rendent tous deux. */
 export interface FichierAnalysable {
@@ -20,7 +20,7 @@ export async function analyserEtPoser(fichier: FichierAnalysable, options: Optio
   if (options.ignores) fichier.rangerLesIgnores(options.ignores);
   await analyserDocument(options.doc ?? baliseAction(), {
     declaration: options.declaration ?? texteDeLArchitectureDuFichier(true), sceau: fichier.rangement, messages,
-    ...(options.ignores ? { ignores: options.ignores } : {}), ...(options.hotes ? { hotes: true } : {}),
+    ...(options.ignores ? { ignores: options.ignores } : {}), ...(options.hotes ? { hotes: true } : {}), ...(options.lecteurs ? { lecteurs: options.lecteurs } : {}),
   });
   return { sceaux: messages.filter(({ type }) => type === 'sceau'), identite: analyseCourante()! };
 }

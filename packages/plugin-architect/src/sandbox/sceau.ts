@@ -5,7 +5,8 @@
  * Ignorer) : « Ne plus proposer » laisse le constat ouvert, donc retient le sceau. Une correction écrite périme l'analyse : la pose attend
  * la réanalyse, aucune demande de correction n'appelle ce module. Le sceau garde les clés rangées telles quelles, sans projection.
  *
- * La pose prend la place d'écriture comme Ignorer ; une opération en cours ne la fait pas attendre, la prochaine analyse posera. Une
+ * La pose prend la place d'écriture comme Ignorer ; une opération en cours ne la fait pas attendre, la prochaine analyse posera. La marque
+ * ne périme jamais l'analyse qui la pose : les nœuds qu'elle crée ou retire sont déclarés hors du sujet (`ecarterDuSujet`). Une
  * prélecture, qui n'a rien montré au designer, et une capture n'écrivent rien. Le résultat part en message `sceau`, sauf pour une pièce
  * interne, qui n'a pas de sceau, et hors d'un fichier déclaré `ucm`, où le sceau n'existe pas. Un nouveau constat ouvert ne retire pas
  * un sceau posé : son empreinte ne vaut plus, et l'Exporter le refuse.
@@ -14,12 +15,12 @@ import type { Constat } from '@ucm-kit/core/controles';
 
 import { separerLesIgnores } from '../ecriture/ignores';
 import { lireLesIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
-import { peutMarquer, poserLaMarque, type MarqueAPoser, type ResultatDeLaMarque, type TonDeLaMarque } from '../ecriture/marque-du-sceau';
+import { peutMarquer, poserLaMarque, type MarqueAPoser, type ResultatDeLaMarque, type SignalerLesNoeuds, type TonDeLaMarque } from '../ecriture/marque-du-sceau';
 import { poserLeSceau, type DecisionDeLaPose, type PortDuSceau, type ResultatDuSceau } from '../ecriture/sceau';
 import type { DemandeDAnalyse } from '../messages/analyse';
 import type { IdentiteDAnalyse } from '../messages/commun';
 import type { MessageDuSceau } from '../messages/sceau';
-import { analyseCourante, analyseFinaliseeNonPerimee, constatsDeLAnalyse, contratDeLAnalyse, prendreLaPlaceDUneEcriture, sujetDuSceau, traiter as traiterLAnalyseSansSceau } from './analyse';
+import { analyseCourante, analyseFinaliseeNonPerimee, constatsDeLAnalyse, contratDeLAnalyse, ecarterDuSujet, prendreLaPlaceDUneEcriture, sujetDuSceau, traiter as traiterLAnalyseSansSceau } from './analyse';
 import type { Contexte, Traiter } from './contexte';
 import { TEXTES_ANALYSE } from '../ui/textes/analyse';
 
@@ -31,8 +32,8 @@ export interface Rangement {
   /** Les clés d'Ignorer rangées ; `null` quand le fichier ne les rend pas. */
   ignores(): readonly string[] | null;
   poser(decision: DecisionDeLaPose, encore: () => boolean): Promise<ResultatDuSceau>;
-  /** La marque visible du sceau dans Figma (lot 3.5) ; absente d'un rangement qui ne sait pas créer de calque. */
-  marquer?(marque: MarqueAPoser, encore: () => boolean): Promise<ResultatDeLaMarque>;
+  /** La marque visible du sceau dans Figma (lot 3.5) ; absente d'un rangement qui ne sait pas créer de calque. `signaler` reçoit les nœuds que la pose crée ou retire. */
+  marquer?(marque: MarqueAPoser, encore: () => boolean, signaler?: SignalerLesNoeuds): Promise<ResultatDeLaMarque>;
 }
 
 /**
@@ -48,7 +49,7 @@ export const rangementDuSceauDeFigma = (api: PortDuSceau, maintenant: () => stri
     }
   },
   poser: (decision, encore) => poserLeSceau(api, decision, maintenant, encore),
-  ...(peutMarquer(api) ? { marquer: (marque: MarqueAPoser, encore: () => boolean) => poserLaMarque(api, marque, encore) } : {}),
+  ...(peutMarquer(api) ? { marquer: (marque: MarqueAPoser, encore: () => boolean, signaler?: SignalerLesNoeuds) => poserLaMarque(api, marque, encore, signaler) } : {}),
 });
 
 const rangementDeFigma = ({ figma }: Contexte): Rangement => rangementDuSceauDeFigma(figma as unknown as PortDuSceau);
@@ -107,7 +108,7 @@ async function marquerLeComposant(identite: IdentiteDAnalyse, message: MessageDu
   const sujet = sujetDuSceau(identite);
   if (!rangement.marquer || !sujet) return;
   try {
-    await rangement.marquer({ noeud: sujet.noeud, ...marqueDuMessage(message), nomDuCalque: TEXTES_ANALYSE.panneauDesConstats.sceau.marque.nomDuCalque }, () => analyseFinaliseeNonPerimee(identite));
+    await rangement.marquer({ noeud: sujet.noeud, ...marqueDuMessage(message), nomDuCalque: TEXTES_ANALYSE.panneauDesConstats.sceau.marque.nomDuCalque }, () => analyseFinaliseeNonPerimee(identite), (ids) => ecarterDuSujet(identite, ids));
   } catch {
     // La marque complète le sceau : un rangement qui lève ne change ni le sceau ni son message.
   }

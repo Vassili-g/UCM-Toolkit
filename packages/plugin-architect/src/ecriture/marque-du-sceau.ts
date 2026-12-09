@@ -6,8 +6,10 @@
  * Le témoin est un cadre posé dans le parent du component set (ou du composant autonome), au-dessus de son coin haut gauche. Il reprend le
  * design « D revue » de `docs/notes/Recherches/Sceau de validation/MAQUETTE-DESIGN-DE-LA-MARQUE.html` (règles `.pE`), dont un test compare
  * chaque valeur aux constantes de ce fichier : pastille de 32 px de haut, logo d'Architect, point d'état, titre, puis, quand il y a un détail,
- * un trait et le détail. Ce n'est ni une instance ni un descendant du composant : `porteeDuChangement` le classe hors du sujet, et le
- * contrat que l'Exporter publie l'ignore. Ses données partagées, sous `CLE_DU_TEMOIN` de `ESPACE_ARCHITECT`, portent l'identifiant du
+ * un trait et le détail. Ce n'est ni une instance ni un descendant du composant : `porteeDuChangement` classe sa création hors du sujet, et le
+ * contrat que l'Exporter publie l'ignore. La suppression de l'ancien témoin ne se situe pas ainsi, son parent n'étant plus connu : la pose
+ * donne à l'appelant, par `signaler`, les identifiants de chaque nœud qu'elle crée ou retire (descendants compris) avant qu'aucun
+ * événement n'arrive, et l'analyse les tient pour hors du sujet. Ses données partagées, sous `CLE_DU_TEMOIN` de `ESPACE_ARCHITECT`, portent l'identifiant du
  * composant ; Architect le retrouve par elles sur la page, jamais par son nom. Un témoin déplacé garde sa place, un témoin supprimé revient à la
  * pose suivante, un témoin conforme n'écrit rien, un témoin qui diffère (titre, détail, ton ou structure d'une pose antérieure) est
  * remplacé par un témoin complet, à la même place, sous le même nom et avec le même verrou.
@@ -40,6 +42,9 @@ export interface MarqueAPoser {
   /** Le nom du calque témoin dans le panneau des calques. */
   readonly nomDuCalque: string;
 }
+
+/** Reçoit les identifiants des nœuds que la pose crée ou retire, à l'instant où elle les touche. */
+export type SignalerLesNoeuds = (ids: readonly string[]) => void;
 
 export interface ResultatDeLaMarque {
   readonly temoin: 'aucun' | 'cree' | 'mis-a-jour' | 'inchange' | 'refuse';
@@ -89,7 +94,9 @@ const svgDuLogo = (): string | null => (typeof __SVG_DU_LOGO_DE_LA_MARQUE__ === 
 interface Peinture { type: 'SOLID'; color: { r: number; g: number; b: number } }
 
 interface Calque {
+  readonly id: string;
   readonly type: string;
+  readonly children?: readonly Calque[];
   readonly removed?: boolean;
   readonly parent: Calque | null;
 }
@@ -192,6 +199,15 @@ function temoinsDe(page: ConteneurDeLaMarque, id: string): CadreDeLaMarque[] {
   return (candidats as readonly CadreDeLaMarque[]).filter((cadre) => !cadre.removed && cadre.getSharedPluginData(ESPACE_ARCHITECT, CLE_DU_TEMOIN) === id);
 }
 
+/** L'identifiant du calque et ceux de ses descendants ; un calque qui lève à la lecture n'en donne aucun de plus. */
+function identifiants(calque: Calque): string[] {
+  try {
+    return [calque.id, ...(calque.children ?? []).flatMap(identifiants)];
+  } catch {
+    return [];
+  }
+}
+
 function retirer(calque: { remove(): void }): void {
   try { calque.remove(); } catch { /* Figma a déjà retiré le nœud, ou refuse : rien d'autre à défaire */ }
 }
@@ -223,12 +239,12 @@ function reglerLaForme(forme: FormeDeLaMarque, largeur: number, hauteur: number,
  * Construit un témoin complet, hors du document : ses enfants dans l'ordre de la maquette. Une écriture refusée retire le cadre et tout ce
  * qu'il porte, donc rien ne reste sur la page ni en orphelin.
  */
-function construireLeCadre(api: PortDeLaMarque, marque: MarqueAPoser): CadreDeLaMarque {
+function construireLeCadre(api: PortDeLaMarque, marque: MarqueAPoser, signaler: SignalerLesNoeuds): CadreDeLaMarque {
   const m = MESURES_DE_LA_MARQUE;
   const svg = svgDuLogo();
   const crees: { remove(): void }[] = [];
   // Figma pose chaque nœud créé sur la page : un nœud créé se note aussitôt, pour être retiré si la suite échoue.
-  const creer = <T extends { remove(): void }>(creation: () => T): T => { const noeud = creation(); crees.push(noeud); return noeud; };
+  const creer = <T extends Calque & { remove(): void }>(creation: () => T): T => { const noeud = creation(); crees.push(noeud); signaler(identifiants(noeud)); return noeud; };
   const cadre = creer(() => api.createFrame());
   try {
     if (svg === null) throw new Error('logo de la marque absent du build');
@@ -267,6 +283,8 @@ function construireLeCadre(api: PortDeLaMarque, marque: MarqueAPoser): CadreDeLa
       reglerLeTexte(detail, marque.detail, POLICE_DU_DETAIL, COULEURS_DE_LA_MARQUE.detail);
       cadre.appendChild(detail);
     }
+    // Le SVG importé porte des descendants que `creer` n'a pas vus.
+    signaler(identifiants(cadre));
     return cadre;
   } catch (erreur) {
     for (const calque of crees.reverse()) retirer(calque);
@@ -306,8 +324,8 @@ function estConforme(cadre: CadreDeLaMarque, marque: MarqueAPoser): boolean {
  * rattachement ne laisse rien sur la page. `ancien` : le témoin qu'il remplace, dont il reprend la place, le nom et le verrou, et que la
  * fin de la pose retire ; un échec laisse l'ancien tel quel.
  */
-function poserLeTemoin(api: PortDeLaMarque, composant: NoeudMarque, parent: ConteneurDeLaMarque, marque: MarqueAPoser, ancien?: CadreDeLaMarque): void {
-  const cadre = construireLeCadre(api, marque);
+function poserLeTemoin(api: PortDeLaMarque, composant: NoeudMarque, parent: ConteneurDeLaMarque, marque: MarqueAPoser, signaler: SignalerLesNoeuds, ancien?: CadreDeLaMarque): void {
+  const cadre = construireLeCadre(api, marque, signaler);
   try {
     cadre.setSharedPluginData(ESPACE_ARCHITECT, CLE_DU_TEMOIN, composant.id);
     if (cadre.getSharedPluginData(ESPACE_ARCHITECT, CLE_DU_TEMOIN) !== composant.id) throw new Error('donnée du témoin non rangée');
@@ -326,23 +344,27 @@ function poserLeTemoin(api: PortDeLaMarque, composant: NoeudMarque, parent: Cont
     retirer(cadre);
     throw erreur;
   }
-  if (ancien) retirer(ancien);
+  if (ancien) {
+    // Les identifiants se relèvent avant le retrait : un nœud retiré ne donne plus ses enfants.
+    signaler(identifiants(ancien));
+    retirer(ancien);
+  }
 }
 
-function ecrireLeTemoin(api: PortDeLaMarque, composant: NoeudMarque, page: ConteneurDeLaMarque, marque: MarqueAPoser): ResultatDeLaMarque['temoin'] {
+function ecrireLeTemoin(api: PortDeLaMarque, composant: NoeudMarque, page: ConteneurDeLaMarque, marque: MarqueAPoser, signaler: SignalerLesNoeuds): ResultatDeLaMarque['temoin'] {
   try {
     const parent = composant.parent;
     if (!parent) return 'refuse';
     const existants = temoinsDe(page, composant.id);
     if (existants.length === 0) {
-      poserLeTemoin(api, composant, parent, marque);
+      poserLeTemoin(api, composant, parent, marque, signaler);
       return 'cree';
     }
     let change = false;
     for (const cadre of existants) {
       if (estConforme(cadre, marque)) continue;
       // Le témoin remplacé reste là où le designer l'a rangé : son parent actuel, pas celui du composant.
-      poserLeTemoin(api, composant, (cadre.parent ?? parent) as ConteneurDeLaMarque, marque, cadre);
+      poserLeTemoin(api, composant, (cadre.parent ?? parent) as ConteneurDeLaMarque, marque, signaler, cadre);
       change = true;
     }
     return change ? 'mis-a-jour' : 'inchange';
@@ -365,9 +387,9 @@ function ecrireLaRelance(composant: NoeudMarque, marque: MarqueAPoser): Resultat
 /**
  * Pose la marque du composant `marque.noeud`. `encore` est la garde de génération du sceau : elle se relit après les lectures
  * asynchrones, juste avant d'écrire. La relaunch data et le témoin sont indépendants : une police qui ne charge pas ou une création
- * refusée n'empêche pas le bouton de relance.
+ * refusée n'empêche pas le bouton de relance. `signaler` reçoit, de façon synchrone, les identifiants de chaque nœud créé ou retiré.
  */
-export async function poserLaMarque(api: PortDeLaMarque, marque: MarqueAPoser, encore: () => boolean): Promise<ResultatDeLaMarque> {
+export async function poserLaMarque(api: PortDeLaMarque, marque: MarqueAPoser, encore: () => boolean, signaler: SignalerLesNoeuds = () => {}): Promise<ResultatDeLaMarque> {
   if (!estUcm(api)) return AUCUNE;
   let composant: NoeudMarque | null;
   let page: ConteneurDeLaMarque | null;
@@ -382,6 +404,6 @@ export async function poserLaMarque(api: PortDeLaMarque, marque: MarqueAPoser, e
   const policesChargees = await Promise.all([POLICE_DU_TITRE, POLICE_DU_DETAIL].map((police) => api.loadFontAsync(police))).then(() => true, () => false);
   if (!encore() || !estUcm(api)) return AUCUNE;
   const relance = ecrireLaRelance(composant, marque);
-  const temoin = policesChargees && page ? ecrireLeTemoin(api, composant, page, marque) : 'refuse';
+  const temoin = policesChargees && page ? ecrireLeTemoin(api, composant, page, marque, signaler) : 'refuse';
   return { temoin, relance };
 }

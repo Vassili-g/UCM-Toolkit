@@ -109,7 +109,7 @@ export const GABARITS: Readonly<Record<NomDeFamille, Gabarit>> = {
   'controle-typographie': [
     // Le contexte d'hôte : statut, hôte et dossier décident de C66 de couleur d'une pièce.
     'releve.jeu.nom', 'hote.statut', 'hote.hote', 'hote.dossier', ...sous('releve.lecture.manquees.*', 'layer', 'champ'), ...PROPRIETES, ...sous('releve.variants.*', 'id', 'nom', 'valeurs'),
-    ...sous(LAYERS, 'id', 'nom', 'type', 'parent', 'visible', 'peintures.*.champ', 'peintures.*.visible', 'peintures.*.opacite', 'peintures.*.opacity', 'instanceDe.nom', 'instanceDe.distante', 'instanceDe.pilotee', 'instanceDe.valeurs', 'instanceDe.dessin', 'instanceDe.visibilitePar', 'texte.style', 'texte.stylesMixtes'),
+    ...sous(LAYERS, 'id', 'nom', 'type', 'parent', 'visible', 'peintures.*.champ', 'peintures.*.visible', 'peintures.*.opacite', 'peintures.*.opacity', 'instanceDe.nom', 'instanceDe.distante', 'instanceDe.pilotee', 'instanceDe.valeurs', 'instanceDe.dessin', 'instanceDe.visibilitePar', 'instanceDe.exposee', 'instanceDe.declareUnEchange', 'texte.style', 'texte.stylesMixtes'),
     ...liaisons(['champ', 'illisible', 'provenance', 'variable.cle', 'variable.nom', 'variable.collection'], ['champ', 'illisible', 'provenance', 'variable.cle', 'variable.nom', 'variable.collection']),
     ...COLLECTIONS, ...sous('catalogue.variables.*', 'cle', 'nom', 'collection', 'type', 'etat'),
   ],

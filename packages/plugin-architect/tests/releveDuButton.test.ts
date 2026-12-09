@@ -24,6 +24,14 @@ interface OptionsDuBouton {
   dessinIllisible?: boolean;
   /** La lecture de `isExposedInstance` lève. */
   expositionIllisible?: boolean;
+  /** `isExposedInstance` de l'instance `arrow-left-long` ; absent : le champ n'existe pas. */
+  iconeExposee?: boolean | 'illisible';
+  /** Où le composant de l'icône porte `componentPropertyDefinitions` : sur son jeu de variants, ou sur lui-même. Absent : le composant de l'icône est posé sans définitions. */
+  definitionsDeLIcone?: 'jeu' | 'seul';
+  /** Les définitions de propriété lues sur le composant de l'icône ; par défaut une propriété INSTANCE_SWAP et un axe. */
+  proprietesDeLIcone?: Record<string, unknown>;
+  /** La lecture des définitions de l'icône lève. */
+  definitionsIllisibles?: boolean;
 }
 
 /**
@@ -35,15 +43,29 @@ function bouton(options: OptionsDuBouton = {}) {
   const a = atelierDeCalques();
   const vecteurDuMaitre = a.calque('vecteur-maitre', 'VECTOR', { name: 'Vector' });
   const enfants = [vecteurDuMaitre, ...(options.iconeAvecTexte ? [a.calque('texte-maitre', 'TEXT', { name: 'Label' })] : [])];
-  const lectures = { enfantsDeLIcone: 0 };
-  const maitreIllisible = a.calque('icone-maitre', 'COMPONENT', {
+  const lectures = { enfantsDeLIcone: 0, definitionsDeLIcone: 0 };
+  const proprietes = options.proprietesDeLIcone ?? { 'Glyph#1380:0': { type: 'INSTANCE_SWAP', defaultValue: 'glyph' }, Size: { type: 'VARIANT', defaultValue: 'Small', variantOptions: ['Small'] } };
+  const lireLesDefinitions = (): Record<string, unknown> => {
+    lectures.definitionsDeLIcone += 1;
+    if (options.definitionsIllisibles) throw new Error('définitions illisibles');
+    return proprietes;
+  };
+  const champsDuMaitre: Record<string, unknown> = {
     name: 'arrow-left-long', key: 'cle-fleche', remote: true,
     get children() {
       lectures.enfantsDeLIcone += 1;
       if (options.dessinIllisible) throw new Error('enfants illisibles');
       return enfants;
     },
-  });
+  };
+  if (options.definitionsDeLIcone === 'seul') Object.defineProperty(champsDuMaitre, 'componentPropertyDefinitions', { enumerable: true, get: lireLesDefinitions });
+  const maitreIllisible = a.calque('icone-maitre', 'COMPONENT', champsDuMaitre);
+  if (options.definitionsDeLIcone === 'jeu') {
+    a.calque('jeu-icone', 'COMPONENT_SET', {
+      name: 'arrow-left-long', key: 'cle-jeu-fleche', remote: true,
+      get componentPropertyDefinitions() { return lireLesDefinitions(); },
+    }, [maitreIllisible]);
+  }
 
   const tailles = ['Small', 'Medium'].map((taille) => a.calque(`wrapper-${taille}`, 'COMPONENT', { name: `Size=${taille}`, key: `cle-wrapper-${taille}`, remote: false, absoluteBoundingBox: boite(0, 0, 10, 10) }));
   a.calque('jeu-wrapper', 'COMPONENT_SET', {
@@ -56,11 +78,14 @@ function bouton(options: OptionsDuBouton = {}) {
       name: 'Vector', absoluteBoundingBox: boite(0, 0, 10, 10),
       fills: [{ type: 'SOLID', color: noir, boundVariables: { color: alias('foreground') } }],
     });
-    const fleche = a.calque(`I3:152;3:429-${etat}`, 'INSTANCE', {
+    const champsDeLaFleche: Record<string, unknown> = {
       name: 'arrow-left-long', absoluteBoundingBox: boite(0, 0, 10, 10),
       componentPropertyReferences: { visible: 'Icon-Left#1261:147' },
       getMainComponentAsync: async () => maitreIllisible,
-    }, [vecteur]);
+    };
+    if (options.iconeExposee === 'illisible') Object.defineProperty(champsDeLaFleche, 'isExposedInstance', { enumerable: true, get() { throw new Error('exposition de l’icône illisible'); } });
+    else if (options.iconeExposee !== undefined) champsDeLaFleche.isExposedInstance = options.iconeExposee;
+    const fleche = a.calque(`I3:152;3:429-${etat}`, 'INSTANCE', champsDeLaFleche, [vecteur]);
     const champsDuWrapper: Record<string, unknown> = {
       name: '.sizeWrapperButton', absoluteBoundingBox: boite(0, 0, 125, 44), boundVariables: { cornerRadius: alias('rayon') },
       overrides: [{ id: vecteur.id, overriddenFields: ['fills'] }],
@@ -139,6 +164,49 @@ test('L2 : le dessin d’un composant principal se lit une fois pour tout le rel
   const { lectures, releve } = await relever();
   assert.equal(releve.variants.length, 2);
   assert.equal(lectures.enfantsDeLIcone, 1, 'deux variants posent la même icône : une lecture des enfants');
+});
+
+const iconeDuVariant = (releve: Awaited<ReturnType<typeof relever>>['releve'], rang = 0) =>
+  wrapperDuVariant(releve, rang).liaisons.find(({ surcharge }) => surcharge)?.surcharge?.instances?.[0].instanceDe;
+
+test('C67 : une icône posée exposée dont le jeu déclare un échange d’instance porte les deux faits', async () => {
+  const { releve } = await relever({ iconeExposee: true, definitionsDeLIcone: 'jeu' });
+  for (const rang of [0, 1]) assert.deepEqual([iconeDuVariant(releve, rang)?.exposee, iconeDuVariant(releve, rang)?.declareUnEchange], [true, true]);
+});
+
+test('C67 : une icône non exposée garde exposee faux, un composant seul sans échange rend declareUnEchange faux', async () => {
+  const sansExposition = await relever({ iconeExposee: false, definitionsDeLIcone: 'seul', proprietesDeLIcone: { Size: { type: 'VARIANT', defaultValue: 'Small', variantOptions: ['Small'] } } });
+  assert.deepEqual([iconeDuVariant(sansExposition.releve)?.exposee, iconeDuVariant(sansExposition.releve)?.declareUnEchange], [false, false]);
+  const avecEchange = await relever({ iconeExposee: false, definitionsDeLIcone: 'seul' });
+  assert.deepEqual([iconeDuVariant(avecEchange.releve)?.exposee, iconeDuVariant(avecEchange.releve)?.declareUnEchange], [false, true]);
+});
+
+test('C67 : sans exposition ni définitions lues, les deux faits restent absents', async () => {
+  const instance = iconeDuVariant((await relever()).releve);
+  assert.ok(instance);
+  assert.equal('exposee' in instance, false);
+  assert.equal('declareUnEchange' in instance, false);
+});
+
+test('C67 : des définitions illisibles laissent declareUnEchange absent, jamais faux, et se consignent une fois', async () => {
+  const { releve } = await relever({ iconeExposee: true, definitionsDeLIcone: 'jeu', definitionsIllisibles: true });
+  assert.equal('declareUnEchange' in iconeDuVariant(releve)!, false);
+  assert.equal(iconeDuVariant(releve)?.exposee, true);
+  assert.equal(releve.lecture.manquees.filter(({ champ, motif }) => champ === 'componentPropertyDefinitions' && motif === 'définitions illisibles').length, 1);
+});
+
+test('C67 : le jeu de l’icône se lit une fois pour tout le relevé', async () => {
+  const { lectures, releve } = await relever({ iconeExposee: true, definitionsDeLIcone: 'jeu' });
+  assert.equal(releve.variants.length, 2);
+  assert.equal(lectures.definitionsDeLIcone, 1, 'deux variants posent la même icône : une lecture des définitions');
+});
+
+test('C67 : une exposition illisible sur une icône se consigne et laisse exposee absent', async () => {
+  const { releve } = await relever({ iconeExposee: 'illisible', definitionsDeLIcone: 'jeu' });
+  const instance = iconeDuVariant(releve)!;
+  assert.equal('exposee' in instance, false);
+  assert.equal(instance.declareUnEchange, true);
+  assert.ok(releve.lecture.manquees.some(({ champ, motif }) => champ === 'isExposedInstance' && motif === 'exposition de l’icône illisible'));
 });
 
 test('L2 : un wrapper que aucun variant n’expose rend expose faux, un wrapper exposé dans un variant rend vrai', async () => {

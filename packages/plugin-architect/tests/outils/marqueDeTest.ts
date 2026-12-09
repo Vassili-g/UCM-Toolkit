@@ -4,7 +4,8 @@
  * `createNodeFromSvg`, `loadFontAsync`). Un nœud créé reste hors de la page jusqu'à son rattachement : `orphelins` rend ceux qu'une pose
  * abandonnée n'a ni rattachés ni retirés. La racine range la déclaration et les
  * clés d'Ignorer, comme `fichierDeTest`. Chaque écriture entre dans `journal` ; `evenements` garde ce que `nodechange` rapporterait : un
- * `CREATE` par nœud rattaché, un `PROPERTY_CHANGE` de `pluginData` par donnée partagée écrite sur un nœud rattaché. Les doubles imitent
+ * `CREATE` par nœud rattaché, un `DELETE` par nœud retiré de la page (et par descendant), un `PROPERTY_CHANGE` de `pluginData` par donnée
+ * partagée écrite sur un nœud rattaché. Les doubles imitent
  * deux règles de Figma : un texte refuse `characters` tant que sa police n'est pas chargée, et la relaunch data ne produit aucun événement
  * (la doc n'en documente pas).
  */
@@ -89,7 +90,13 @@ export function figmaDeLaMarque(options: OptionsDeLaMarque = {}) {
     noeud.remove = () => {
       journal.push(`supprimer:${noeud.id}`);
       if (noeud.parent) noeud.parent.children = noeud.parent.children.filter((enfant) => enfant !== noeud);
-      const retirer = (courant: NoeudDouble): void => { courant.removed = true; courant.children.forEach(retirer); };
+      // Figma envoie un événement `DELETE` pour le nœud retiré et pour chacun de ses descendants, et seulement s'il était sur la page.
+      const etaitRattache = rattache(noeud);
+      const retirer = (courant: NoeudDouble): void => {
+        courant.removed = true;
+        if (etaitRattache) evenements.push({ type: 'DELETE', id: courant.id, node: { id: courant.id, removed: true } });
+        courant.children.forEach(retirer);
+      };
       retirer(noeud);
       noeud.parent = null;
     };

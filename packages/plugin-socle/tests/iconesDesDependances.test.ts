@@ -79,3 +79,23 @@ test('la règle transmise sur trois niveaux décrit seulement le calque terminal
     assert.deepEqual(interne.pourLaPublication.iconesEn15.props.voirName.source, { slotPath: ['cellule'], prop: 'voirName' });
   });
 });
+
+test("une règle qui nomme une instance de dépendance n'émet pas « aucun layer de ce nom » et décrit l'icône", async () => {
+  const doc = dessinerLaboratoire('icone-hote');
+  await analyserLeDessin(doc, async ({ interne, contrat }) => {
+    assert.ok(interne.pourLaPublication.iconesEn15.icons.iconeGauche);
+    assert.equal(interne.pourLaPublication.iconesEn15.icons.iconeGauche.figmaName, 'Etoile');
+    const textes = JSON.stringify(contrat.meta?.diagnostics ?? []);
+    assert.ok(!textes.includes('aucun layer de ce nom'), textes);
+  });
+});
+
+test('une règle au nom introuvable garde son avertissement « aucun layer de ce nom »', async () => {
+  const doc = dessinerLaboratoire('icone-hote');
+  ajouterUneRegleIcone(doc, 'Lanternon', 'icone-fantome');
+  await analyserLeDessin(doc, async ({ interne, contrat }) => {
+    const textes = JSON.stringify(contrat.meta?.diagnostics ?? []);
+    assert.ok(textes.includes('aucun layer de ce nom'), textes);
+    assert.ok(textes.includes('icone-fantome'), textes);
+  });
+});

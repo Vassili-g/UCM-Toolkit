@@ -1258,7 +1258,7 @@ test('Ctrl+Z périme une seule fois sans réanalyse ; Actualiser ouvre une nouve
   const premiere = analyseCourante() as IdentiteDAnalyse;
   surChangementDuDocument(['v-Alert'], b.contexte);
   surChangementDuDocument(['v-Alert'], b.contexte);
-  assert.deepEqual(deType(b, 'perime'), [{ type: 'perime', analyse: premiere, cause: 'document' }]);
+  assert.deepEqual(deType(b, 'perime'), [{ type: 'perime', analyse: premiere, cause: 'document', detail: { source: 'noeud', type: 'PROPERTY_CHANGE', id: 'v-Alert', portee: 'sujet' } }]);
   assert.equal(deType(b, 'analyse').length, 1);
   await traiter({ type: 'analyser' }, b.contexte);
   const seconde = analyseCourante() as IdentiteDAnalyse;
@@ -1658,7 +1658,7 @@ test('la session retient les sorties, les requêtes et le suivi du sujet, sans r
   assert.deepEqual(Object.keys(entree).sort(), ['rang', 'requetes', 'sorties', 'suivi', 'sujet']);
   assert.deepEqual(Object.keys(entree.sorties).sort(), ['architectureUcm', 'catalogue', 'dependances', 'ignores', 'lecturesRefusees', 'moteur', 'niveau', 'regles', 'releve']);
   assert.deepEqual(Object.keys(entree.requetes).sort(), ['controle-accessibilite', 'controle-couches', 'controle-mapping', 'controle-nommage', 'controle-oublis', 'controle-typographie', 'corrections', 'projection']);
-  assert.deepEqual(Object.keys(entree.suivi).sort(), ['admis', 'couverture', 'curseur', 'maitres', 'noeuds', 'pages', 'parents']);
+  assert.deepEqual(Object.keys(entree.suivi).sort(), ['admis', 'couverture', 'curseur', 'horsSujet', 'maitres', 'noeuds', 'pages', 'parents']);
   assert.ok(!('pourLaPublication' in entree.sorties.moteur), 'les nœuds Figma du moteur ne sont pas retenus');
   assert.deepEqual(entree.requetes.projection.entrees, ['corrections', 'ignores']);
   assert.ok(entree.requetes.corrections.entrees.includes('moteur'));

@@ -20,7 +20,11 @@ export function contenuDuRapport(composant: { readonly id: string; readonly nom:
     plugin: NOM_DU_PRODUIT,
     date: date.toISOString(),
     composant,
-    analyse: { statut: analyse.statut, recueA: analyse.recueA, dureeMs: analyse.dureeMs ?? null, constats: analyse.tous, ignores: analyse.ignores },
+    analyse: {
+      statut: analyse.statut, recueA: analyse.recueA, dureeMs: analyse.dureeMs ?? null, constats: analyse.tous, ignores: analyse.ignores,
+      // Ce qui a périmé l'analyse : le détail aide à reconnaître un changement que le designer n'a pas fait.
+      ...(analyse.perimee ? { peremption: { cause: analyse.cause, detail: analyse.detailDePeremption ?? null } } : {}),
+    },
     capture: JSON.parse(capture) as unknown,
   });
 }

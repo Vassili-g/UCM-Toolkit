@@ -182,6 +182,10 @@ export interface LayerLu {
     /** Les deux faits de `LayerPourLesDefinitions.instanceDe` qui font d'une instance une icône sans nom d'icône ; absents, le lecteur ne les a pas lus. */
     dessin?: boolean;
     visibilitePar?: string | null;
+    /** `isExposedInstance` du layer : vrai quand le choix de l'icône se fait depuis chaque instance de l'hôte (« Nested instances »). Absent : le lecteur ne l'a pas lu. */
+    exposee?: boolean;
+    /** Vrai quand le composant de l'instance (son jeu s'il en a un, sinon lui seul) déclare au moins une propriété INSTANCE_SWAP, faux quand il n'en déclare aucune. Absent : le lecteur ne l'a pas lu. */
+    declareUnEchange?: boolean;
   };
 }
 

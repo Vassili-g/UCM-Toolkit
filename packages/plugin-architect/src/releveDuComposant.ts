@@ -230,6 +230,8 @@ class Lecteur implements LecteurDePeintures {
   readonly maitresDeWrappersLus = new Set<string>();
   /** Pour chaque composant principal, s'il n'a que des tracés : une lecture par composant principal pour tout le relevé. */
   private readonly dessins = new Map<string, Promise<boolean>>();
+  /** Pour chaque composant principal, s'il déclare une propriété INSTANCE_SWAP ; `undefined` quand la lecture a levé. Une lecture par composant principal. */
+  private readonly echanges = new Map<string, boolean | undefined>();
   private readonly liaisonsDesStyles = new Map<string, Promise<LiaisonDeStyle[] | null>>();
   /** Pour chaque composant principal de wrapper, ce que disent les `isExposedInstance` de ses instances dans les variants de l'hôte. */
   readonly expositions = new Map<string, boolean | 'inconnu'>();
@@ -391,6 +393,26 @@ class Lecteur implements LecteurDePeintures {
     }
     const avecLiaison = (champ: 'fills' | 'strokes') => peintures[champ].map((peinture) => ({ peinture, liaison: liaisons.find((liaison) => liaison.champ === champ && liaison.indice === peinture.indice) ?? null }));
     return { fills: avecLiaison('fills'), strokes: avecLiaison('strokes') };
+  }
+
+  /**
+   * Vrai quand le composant de l'instance déclare une propriété INSTANCE_SWAP : le jeu du composant principal s'il en a un (Figma refuse
+   * `componentPropertyDefinitions` sur un variant), sinon le composant seul. `undefined` quand la lecture lève ou ne rend pas de définitions, et la
+   * manquée est consignée sur le premier layer qui la demande.
+   */
+  declareUnEchange(maitre: NoeudLu, layer: string, manquees: Manquee[]): boolean | undefined {
+    if (this.echanges.has(maitre.id)) return this.echanges.get(maitre.id);
+    let declare: boolean | undefined;
+    try {
+      const parent = this.lire<NoeudLu | null | undefined>(maitre, 'parent');
+      const definitions = champLu(parent?.type === 'COMPONENT_SET' ? parent : maitre, 'componentPropertyDefinitions', this.lire);
+      if (estUnObjet(definitions)) declare = Object.values(definitions).some((definition) => estUnObjet(definition) && definition.type === 'INSTANCE_SWAP');
+    } catch (erreur) {
+      if (erreur instanceof AnalyseAnnulee) throw erreur;
+      manquees.push({ layer, champ: 'componentPropertyDefinitions', motif: messageDErreur(erreur) });
+    }
+    this.echanges.set(maitre.id, declare);
+    return declare;
   }
 
   /** Vrai quand chaque descendant visible du composant principal est un tracé, ou un groupe ou un cadre qui n'en contient que, avec un tracé au moins. */
@@ -579,13 +601,23 @@ async function instanceDe(noeud: NoeudLu, lecteur: Lecteur, manquees: Manquee[])
     if (erreur instanceof AnalyseAnnulee) throw erreur;
     manquees.push({ layer: noeud.id, champ: 'dessin', motif: messageDErreur(erreur) });
   }
+  let exposee: boolean | undefined;
+  try {
+    const lue = champLu(noeud, 'isExposedInstance', lecteur.lire);
+    if (typeof lue === 'boolean') exposee = lue;
+  } catch (erreur) {
+    if (erreur instanceof AnalyseAnnulee) throw erreur;
+    manquees.push({ layer: noeud.id, champ: 'isExposedInstance', motif: messageDErreur(erreur) });
+  }
+  const declareUnEchange = lecteur.declareUnEchange(lu.natif, noeud.id, manquees);
   try {
     const references = champLu(noeud, 'componentPropertyReferences', lecteur.lire);
     const pilotee = estUnObjet(references) && typeof references.mainComponent === 'string' ? references.mainComponent : null;
     const visibilitePar = estUnObjet(references) && typeof references.visible === 'string' ? references.visible : null;
     const publie = lu.maitre.jeu ?? lu.maitre;
     return {
-      instanceDe: { cle: publie.key, nom: publie.nom, distante: lu.maitre.remote, pilotee, ...(valeurs === undefined ? {} : { valeurs }), ...(dessin === undefined ? {} : { dessin }), visibilitePar },
+      instanceDe: { cle: publie.key, nom: publie.nom, distante: lu.maitre.remote, pilotee, ...(valeurs === undefined ? {} : { valeurs }), ...(dessin === undefined ? {} : { dessin }), visibilitePar,
+        ...(exposee === undefined ? {} : { exposee }), ...(declareUnEchange === undefined ? {} : { declareUnEchange }) },
       natif: lu.natif,
     };
   } catch (erreur) {
@@ -682,7 +714,8 @@ function noterLExposition(instance: NoeudLu, maitre: NoeudLu, lecteur: Lecteur, 
     lue = typeof exposee === 'boolean' ? exposee : 'inconnu';
   } catch (erreur) {
     if (erreur instanceof AnalyseAnnulee) throw erreur;
-    manquees.push({ layer: instance.id, champ: 'isExposedInstance', motif: messageDErreur(erreur) });
+    // `instanceDe` a déjà lu ce champ sur ce calque et consigné la même manquée.
+    if (!manquees.some((m) => m.layer === instance.id && m.champ === 'isExposedInstance')) manquees.push({ layer: instance.id, champ: 'isExposedInstance', motif: messageDErreur(erreur) });
     lue = 'inconnu';
   }
   const avant = lecteur.expositions.get(maitre.id);

@@ -51,8 +51,8 @@ const motsDuLieu = (lieu: LieuDePhrase): string[] =>
 const cartes = instantane.cas.filter((cas) => cas.type === 'carte');
 const informations = instantane.cas.filter((cas) => cas.type === 'information');
 
-test('les 455 cas rendent des phrases sans les mots refusés par le designer', () => {
-  assert.equal(instantane.cas.length, 455);
+test('les 456 cas rendent des phrases sans les mots refusés par le designer', () => {
+  assert.equal(instantane.cas.length, 456);
   const refus = instantane.cas.flatMap((cas) => {
     const contexte = contexteDe(cas);
     const phrase = cas.type === 'carte' ? phraseDeConstat(cas.constat, contexte, cas.groupe ?? [cas.constat]) : phraseDInformation(cas.constat, contexte);

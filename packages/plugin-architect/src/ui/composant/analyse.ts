@@ -10,7 +10,7 @@ import { TYPES_D_ALERTE, type TypeDAlerte } from '@ucm-kit/core/referentiel';
 
 import type { LectureDeComposant } from '../../composant';
 import type { PluginMessage } from '../../messages';
-import type { CauseDePartielle, CauseDePeremption, HotesDeLAnalyse, ProgressionDAnalyse, RenduDAnalyse } from '../../messages/analyse';
+import type { CauseDePartielle, CauseDePeremption, DetailDePeremption, HotesDeLAnalyse, ProgressionDAnalyse, RenduDAnalyse } from '../../messages/analyse';
 import type { Constat, Correction, IdentiteDAnalyse } from '../../messages/commun';
 import type { MessageDuSceau } from '../../messages/sceau';
 import type { PreparationVue } from '../../messages/preparation';
@@ -65,6 +65,8 @@ export interface AnalyseRecue {
   /** Un changement du document ou de la sélection a rendu ces constats périmés ; l'interface les garde. */
   readonly perimee: boolean;
   readonly cause: CauseDePeremption | null;
+  /** Ce qui a périmé l'analyse, tel que le sandbox l'a dit ; jamais affiché, le rapport d'analyse le porte. */
+  readonly detailDePeremption?: DetailDePeremption;
   /** Le sandbox écrit un lot : la demande est partie, la réponse n'est pas revenue. */
   readonly ecriture: { readonly liaisons: number; readonly ids: readonly string[] } | null;
   /** Un Analyser ou un Actualiser a été refusé (`occupe`) pendant l'écriture : le panneau le dit jusqu'à la fin de l'écriture. */
@@ -227,7 +229,7 @@ export function recevoirUneAnalyse(etat: Etat, message: MessageRecuDeLAnalyse): 
       return;
     case 'perime':
       // Un changement du document après une écriture est un Ctrl+Z : la ligne « Ctrl+Z défait ce lot » n'a plus d'objet.
-      etat.analyse = { ...courante, perimee: true, cause: message.cause, lot: message.cause === 'ecriture' ? courante.lot : null, liaisons: null };
+      etat.analyse = { ...courante, perimee: true, cause: message.cause, ...(message.detail ? { detailDePeremption: message.detail } : {}), lot: message.cause === 'ecriture' ? courante.lot : null, liaisons: null };
       return;
     case 'library-a-choisir':
       // L'analyse n'a pas lu le composant : l'état en cours qu'`analyse-commencee` a ouvert tombe, et l'écran demande le choix de la library.

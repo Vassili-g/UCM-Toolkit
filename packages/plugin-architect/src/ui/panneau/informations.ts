@@ -5,7 +5,7 @@
  *
  * Le kit rend huit sortes d'information : les variants désactivés exclus du contraste (C53), une limite de lecture du contraste (C49,
  * C50), le fond de repli pris sur la page Figma (C49, C50), la borne des combinaisons de modes (C49) et une icône que les règles ne pilotent pas
- * (C67, cause `icone-non-pilotee` ; la cause `icones-permises-non-lues` reste dans le rapport), un texte à plusieurs text styles (C64), une pièce interne analysée seule (C85) et une propriété de variant à une
+ * (C67, causes `icone-non-pilotee` et `exposition-manquante` ; la cause `icones-permises-non-lues` reste dans le rapport), un texte à plusieurs text styles (C64), une pièce interne analysée seule (C85) et une propriété de variant à une
  * seule valeur ou au nom par défaut de Figma (C63). Un autre constat `info` garde la phrase qu'il porte, ou une phrase générique.
  */
 import { phraseDInformation } from '@ucm-kit/core/controles';
