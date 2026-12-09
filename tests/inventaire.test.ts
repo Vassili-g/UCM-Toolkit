@@ -54,9 +54,9 @@ test("la page de l'inventaire est autonome et tient sous 1 Mo", async () => {
   assert.ok(Buffer.byteLength(page) < 1_000_000);
   assert.deepEqual(page.match(/\bsrc=(?!\\?"data:)|<link|@import/g), null);
   // Les seuls liens qui sortent de la page visent un document du dépôt sur GitHub : le script compose ceux de la recherche et du plan, le générateur écrit ceux des pistes terminées.
-  // Le lien « Plein écran » de la chaîne vise `CHAINE-UCM.html`, écrit à côté de l'inventaire.
+  // Le lien « Plein écran » de la chaîne vise `CHAINE-UCM.html`, et la section 6 renvoie vers `CONSTATS-UCM.html`, écrits à côté de l'inventaire.
   // Le lien d'une carte de la chaîne vers sa fiche se compose dans `rendu.js` ; `pageDesFiches` y est vide, donc il vise l'ancre de la même page.
-  assert.deepEqual(page.match(/href="(?!#|CHAINE-UCM\.html"|\$\{pageDesFiches\}#outil-|' \+ url)[^"]*"/g), null);
+  assert.deepEqual(page.match(/href="(?!#|CHAINE-UCM\.html"|CONSTATS-UCM\.html"|\$\{pageDesFiches\}#outil-|' \+ url)[^"]*"/g), null);
   const url = [...page.matchAll(/url\((?!#|data:|"data:)[^)]{0,20}/g)].map((trouve) => trouve[0]);
   assert.deepEqual(url, [], 'une feuille de style charge une ressource');
   const adresses = [...new Set([...page.matchAll(/https?:\/\/[^"' )<]*/g)].map((trouve) => trouve[0]))];
@@ -130,7 +130,7 @@ function fichiersDuDepot(dossier: string): string[] {
 
 test('chaque source de sources.json désigne au moins un fichier du dépôt', () => {
   const { vues } = JSON.parse(readFileSync(path.join(racine, 'docs', 'inventaire', 'sources.json'), 'utf8')) as { vues: Record<string, string[]> };
-  assert.deepEqual(Object.keys(vues), ['INVENTAIRE-UCM.html', 'CHAINE-UCM.html']);
+  assert.deepEqual(Object.keys(vues), ['INVENTAIRE-UCM.html', 'CHAINE-UCM.html', 'CONSTATS-UCM.html']);
   const donnees = ['pistes.json', 'decisions.json'].map((nom) => 'docs/notes/Recherches/Evolutions globales/' + nom);
   assert.deepEqual([...donnees, 'docs/inventaire/couverture.ts', 'docs/notes/Recherches/**/*.md'].filter((source) => !vues['INVENTAIRE-UCM.html'].includes(source)), [], 'sources.json oublie une source de la page');
   const fichiers = fichiersDuDepot(racine);

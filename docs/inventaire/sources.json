@@ -40,6 +40,16 @@
       "docs/inventaire/releves.ts",
       "docs/inventaire/chaine/**",
       "docs/marque/logos/*.svg"
+    ],
+    "CONSTATS-UCM.html": [
+      "docs/inventaire/constats/**",
+      "packages/kit/src/controles/**",
+      "packages/kit/src/referentiel/**",
+      "packages/kit/tests/fixtures/phrases-des-constats.json",
+      "packages/plugin-socle/src/ui/**",
+      "packages/plugin-architect/src/**",
+      "packages/plugin-palettes/src/**",
+      "packages/plugin-exporter/src/**"
     ]
   }
 }
