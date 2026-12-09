@@ -34,16 +34,16 @@ Ce plan suit la piste P44 de `docs/notes/Recherches/Evolutions globales/pistes.j
 
 Chaque lot : Codex corrige les lignes de ses repères dans `docs/inventaire/gabarit.html`, puis `npm run vues` et `node scripts/controle-style.mjs docs/inventaire/gabarit.html`.
 
-- [ ] 3.1 Sections 1 et 2 : E1.01, E1.02, E2.01, E2.02, E2.03, E2.05, E2.07, E2.08, E2.09. Agent : Codex.
-- [ ] 3.2 Section 4 : E4.01 à E4.04. Agent : Codex. Après 1.1, qui touche la même section.
-- [ ] 3.3 Section 5 : E5.01 à E5.11. Agent : Codex. Dépend de : 0.1 (Q2).
-- [ ] 3.4 Section 6 : E6.01 à E6.08. Agent : Codex.
-- [ ] 3.5 Sections 7, 8 et 9 : E7.01, E8.01 à E8.05, E9.01 à E9.04. Agent : Codex.
+- [x] 3.1 (5ec13ba1) Sections 1 et 2 : E1.01, E1.02, E2.01, E2.02, E2.03, E2.05, E2.07, E2.08, E2.09. Agent : Codex.
+- [x] 3.2 (5ec13ba1) Section 4 : E4.01 à E4.04. Agent : Codex. Après 1.1, qui touche la même section.
+- [x] 3.3 (5ec13ba1) Section 5 : E5.01 à E5.11. Agent : Codex. Dépend de : 0.1 (Q2).
+- [x] 3.4 (5ec13ba1) Section 6 : E6.01 à E6.08. Agent : Codex.
+- [x] 3.5 (5ec13ba1) Sections 7, 8 et 9 : E7.01, E8.01 à E8.05, E9.01 à E9.04. Agent : Codex.
 
 ## Étape 4. Pistes voisines
 
-- [ ] 4.1 (mainteneur) Archivage de P37, P38, P39, P40, P41 et P42 avec la skill `archiver-un-sujet`, une piste par commit. Dépend de : 0.1 (Q3).
-- [ ] 4.2 Case d'inventaire dans le plan de P23. Agent : conversation principale. Le plan `Plugin Exporter/PLAN-MODE-TOKENS.md` reçoit, avant 8.6, une case qui corrige E2.04 et E2.06 à la fin du mode Tokens. La case 11.7 du plan de P22 cite les repères que 3.3 n'a pas fermés.
+- [x] 4.1 (mainteneur, beb8144f) Archivage de P37, P38, P39, P40, P41 et P42 avec la skill `archiver-un-sujet`, une piste par commit. Dépend de : 0.1 (Q3).
+- [x] 4.2 (5ce79459) Case d'inventaire dans le plan de P23. Agent : conversation principale. Le plan `Plugin Exporter/PLAN-MODE-TOKENS.md` reçoit, avant 8.6, une case qui corrige E2.04 et E2.06 à la fin du mode Tokens. La case 11.7 du plan de P22 cite les repères que 3.3 n'a pas fermés.
 
 ## Étape 5. Fin
 
