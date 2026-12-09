@@ -140,7 +140,17 @@ Formes d'objets nouvelles, toutes construites comme les mentions de P42 (un sign
 
 ## Étape 9. Clôture
 
-- [ ] 9.1 Vérification d'ensemble. Dépend de : 7.2, 8.1.
+- [x] 9.1 Vérification d'ensemble. Dépend de : 7.2, 8.1.
   - Objectif : chaque lecteur d'une règle de la carte passe par le kit et le socle, `objetsRepetes` vide sur toute la page des constats, `npm test`, `npm run typecheck`, `npm run build`.
 - [ ] 9.2 Publication de `@ucm-kit/core`, de la CLI et de l'adaptateur, avec la skill `publier-paquets`. Dépend de : 9.1.
 - [ ] 9.3 (mainteneur) Recette dans Figma des trois plugins. Dépend de : 9.2.
+
+## Suites relevées pendant la clôture
+
+Ces améliorations demandent du code hors des catalogues de textes. Le mainteneur décide en 7.3 si elles deviennent des cases.
+
+- Architect, `variablesQuiVisentUneCouche` : nommer les modes dans l'encart de la carte groupée (`src/ui/structure/carte.ts`) et retirer leur nombre de la phrase.
+- Architect, `choisirLaCible` et `changerSaCible` : transmettre la variable et le mode depuis `src/ui/structure/lecture.ts`, pour que le geste nomme la variable exacte.
+- Palettes, `copieSansCouleur` : transmettre la palette source au catalogue et la citer en mention.
+- Palettes, `coucheInterdite` : citer la collection dans une mention propre, puis la retirer de la phrase.
+- Architect `src/ui/structure/aFaire.ts:103` et Palettes `src/ui/ongletVerification.ts:41` lisent des classes du DOM de la carte du socle (`.carte-constat-reponse input`, `.carte-constat-actions > button`). Le socle pourrait exposer un état figé et ses actions.
