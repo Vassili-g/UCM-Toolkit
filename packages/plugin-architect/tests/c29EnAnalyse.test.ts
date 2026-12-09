@@ -85,7 +85,7 @@ test('une collection components inaccessible : C29 sans question ni correction, 
   assert.equal(constat.question, undefined);
   assert.equal(constat.faits.recherche, 'incomplete');
   const carte = carteDAFaire(constat, { composant: 'Alert', variants: [], layers: new Map([['racine', 'racine']]) });
-  assert.equal(carte.phrase, 'Le padding left du layer racine vaut 8 px, sans variable. Les tokens du composant n’ont pas pu être lus.');
+  assert.equal(carte.phrase, 'Le padding left du layer racine vaut 8 px. Aucune variable ne lui est liée. Les tokens du composant n’ont pas pu être lus.');
   assert.equal(statutDe(carte), 'Vérifiez la library de tokens dans la Configuration');
 });
 

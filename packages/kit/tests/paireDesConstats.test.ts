@@ -50,6 +50,15 @@ test('C9, un token : la paire donne le token écrit comme la variante', () => {
   assert.equal(aplatirLesMorceaux(rendu.quoi), 'Ce token écrit `sm`. La variante écrit `Small`.');
 });
 
+test('C8 et C9 gardent les deux écritures dans la phrase, avec ou sans paire de tokens', () => {
+  for (const tokens of [1, 3]) {
+    const c8 = phrase(constat('C8', { token: 'Pastille/Size/Md/gap', segment: 'Md', attendu: 'Medium', tokens }));
+    const c9 = phrase(constat('C9', { token: 'Pastille/Size/sm/gap', segment: 'sm', valeur: 'Small', tokens }));
+    assert.match(aplatirLesMorceaux(c8.quoi), /`Md`.*`Medium`/);
+    assert.match(aplatirLesMorceaux(c9.quoi), /`sm`.*`Small`/);
+  }
+});
+
 test('C17, un token : la paire est à créer, avec le rôle attendu à la place du dernier segment ; un chemin sans ce rôle au bout n’en a pas', () => {
   const faits = { token: 'Pastille/color/info/standard/background', role: 'background', attendu: 'border', champ: 'strokes' };
   const rendu = phrase(constat('C17', faits));
@@ -58,7 +67,7 @@ test('C17, un token : la paire est à créer, avec le rôle attendu à la place 
   assert.deepEqual(marques(paire.avant), ['cause:background']);
   assert.deepEqual(marques(paire.apres), ['retenu:border']);
   assert.equal(paire.titreApres, 'a-creer');
-  assert.equal(aplatirLesMorceaux(rendu.quoi), 'Le stroke est lié à un token background. Un stroke de ce layer attend un token border.');
+  assert.equal(aplatirLesMorceaux(rendu.quoi), 'Le stroke est lié à un token background. Il faut un token border pour ce layer.');
   assert.equal(paireDe(phrase(constat('C17', { ...faits, token: 'Pastille/background/info' }))), undefined);
   assert.equal(paireDe(phrase(constat('C17', { ...faits, tokensDuGroupe: 3 }))), undefined, 'une carte de groupe ne nomme aucun token');
 });

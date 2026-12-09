@@ -53,10 +53,10 @@ export const GESTES_DE_STRUCTURE = {
 const CAUSES_DE_LIMITE: Readonly<Record<string, string>> = {
   degrade: 'est un dégradé',
   image: 'est une image',
-  'peinture-superposee': 'superpose plusieurs remplissages',
+  'peinture-superposee': 'superpose plusieurs fills',
   // Même tournure que la ligne « Couleur non vérifiée » de `ucm check` (`hors-limites`, `diagnostic-contrastes.mjs`).
   'couleur-hors-gamut': "a une valeur hors des limites d'une couleur",
-  'mode-de-fusion': 'a un mode de fusion',
+  'mode-de-fusion': 'utilise un blend mode',
   'flou-arriere-plan': 'est posé sur un flou d’arrière-plan',
   'mode-illisible': 'prend une couleur que le plugin ne sait pas lire',
   'couleur-absente': 'n’a pas de couleur',
@@ -92,8 +92,8 @@ const SUJETS_DE_CONTRASTE: Readonly<Record<string, string>> = {
 
 /** Le fond nommé par le kit, en tête de phrase. */
 const NOMS_DE_FOND: Readonly<Record<string, string>> = {
-  page: 'Sur la page, `elevation/page`',
-  carte: 'Sur une carte, `elevation/raised`',
+  page: 'Sur le fond de page `elevation/page`',
+  carte: 'Sur le fond de carte `elevation/raised`',
   'page-figma': 'Sur le fond de la page Figma',
 };
 
@@ -122,8 +122,8 @@ const PARTIES_DE_FIGMA: Readonly<Record<string, string>> = {
 const CHAMPS_DE_CONTRASTE: Readonly<Record<string, string>> = { fills: 'fill', strokes: 'stroke' };
 
 const CHAMPS_DE_COULEUR_D_INSTANCE: Readonly<Record<string, string>> = {
-  fills: 'remplissage',
-  strokes: 'contour',
+  fills: 'fill',
+  strokes: 'stroke',
 };
 
 /** Le rôle que les tokens donnent à une position, en mots simples et après « à la place » (C84) : « le style » s'élide en « du style ». */
@@ -138,7 +138,7 @@ const tokensEnPhrase = (tokens: readonly string[]): string => {
 
 export const TEXTES_DES_CONSTATS = {
   informationsDuPanneau: {
-    cibleInaccessible: (collection: string, cibles: number, alias: number): string => `${alias} alias ${alias === 1 ? 'vise' : 'visent'} ${cibles} variable${cibles === 1 ? '' : 's'} inaccessible${cibles === 1 ? '' : 's'} de la collection \`${collection}\`.`,
+    cibleInaccessible: (collection: string, cibles: number, alias: number): string => `${alias} lien${alias === 1 ? '' : 's'} renvoie${alias === 1 ? '' : 'nt'} à ${cibles} variable${cibles === 1 ? '' : 's'} de la collection \`${collection}\` que le plugin ne peut pas lire.`,
     premierVariantHorsBudget: (layers: number, budget: number): string => `La première variante contient ${layers} layers, au-delà de la limite de lecture de ${budget} layers. Architect la lit quand même en entier.`,
     variantsExclus: (variant: string, nombre: number, mention?: string): string => mention !== undefined
       ? `${mention} ${nombre > 1 ? 'sont désactivées' : 'est désactivée'}. Le contraste et la taille de leur cible ne sont pas contrôlés.`
@@ -158,16 +158,16 @@ export const TEXTES_DES_CONSTATS = {
           : cause === 'fond-externe-absent' ? 'Le plugin n’a pas lu le fond autour du composant interne.'
             : raison === 'fond-sans-opacite' ? 'Le plugin n’a pas trouvé de fond opaque.'
               : RAISONS_DE_FOND[raison] ? `Le fond ${RAISONS_DE_FOND[raison]}.`
-                : `Le remplissage ${CAUSES_DE_LIMITE[cause] ?? 'n’a pas pu être lu'}.`;
+                : `Le fill ${CAUSES_DE_LIMITE[cause] ?? 'n’a pas pu être lu'}.`;
       return `${debut}${layers} ${explication}`;
     },
     contrasteBloqueParVariable: (variable: string, raison: string, modes: string | null, mesures: number): string => {
       const debut = mesures === 1 ? 'Une mesure de contraste est bloquée.' : `${mesures} mesures de contraste sont bloquées.`;
       const mode = modes === null ? '' : ` (${modes})`;
-      return `${debut} La variable \`${variable}\`${mode} ${RAISONS_DE_VARIABLE[raison] ?? 'n’a pas pu être lue'}. Vérifiez sa valeur ou son alias dans Figma.`;
+      return `${debut} La variable \`${variable}\`${mode} ${RAISONS_DE_VARIABLE[raison] ?? 'n’a pas pu être lue'}. Vérifiez sa valeur et son lien dans la fenêtre Variables.`;
     },
     contrasteBloqueParAlias: (variable: string): string =>
-      `Contraste non mesuré. L’alias de \`${variable}\` mène à une variable illisible. Vérifiez la cible dans Figma.`,
+      `Contraste non mesuré. \`${variable}\` est liée à une variable que le plugin ne peut pas lire. Vérifiez ce lien dans la fenêtre Variables.`,
     contrasteBloqueParFond: (champ: string, layer: string | null, raison: string, fond: string | null): string | null => {
       const cible = layer === null ? '' : ` de ${layer}`;
       const debut = `Le contraste du ${CHAMPS_DE_CONTRASTE[champ] ?? 'fill'}${cible} reste inconnu.`;
@@ -194,27 +194,27 @@ export const TEXTES_DES_CONSTATS = {
     // C20 : le layer est lié hors de `components`, ou le token de `components` qu'il porte vise une collection interdite.
     mauvaiseCouche: (token: string, couche: string): string => `Ce layer est lié à \`${token}\`, de la collection \`${couche}\`.`,
     mauvaiseCoucheStatut: (admises: string): string => `Liez-le à un token de components, ou de ${admises}`,
-    mauvaiseCible: (token: string, cible: string, couche: string): string => `\`${token}\` vise \`${cible}\`, de la collection \`${couche}\`.`,
+    mauvaiseCible: (token: string | null, cible: string, couche: string): string => `${token === null ? 'Ce token' : `\`${token}\``} est lié à \`${cible}\` de la collection \`${couche}\`.`,
     layersConcernes: (nombre: number): string => `${nombre} layers concernés`,
-    mauvaisesCibles: (nombre: number, couche: string): string => `${nombre} alias visent la collection \`${couche}\`.`,
-    mauvaisesCiblesStatut: (admises: string): string => `Dans la fenêtre Variables, faites-les viser des tokens de ${admises}`,
+    mauvaisesCibles: (nombre: number, couche: string): string => `${nombre} tokens sont liés à des variables de la collection \`${couche}\`.`,
+    mauvaisesCiblesStatut: (admises: string): string => `Dans la fenêtre Variables, liez ces tokens à des variables de ${admises}`,
     ligneDAlias: (token: string, cible: string, layers: number, remplacant: string | null = null, enDur: number | null = null): string =>
       `\`${token}\` → \`${cible}\`${remplacant !== null ? `, à remplacer par \`${remplacant}\`` : enDur !== null ? `, à remplacer par la valeur ${enDur} px` : ''}${layers > 1 ? ` (${layers} layers concernés)` : ''}`,
-    mauvaiseCibleStatut: (admises: string): string => `Dans la fenêtre Variables, faites-le viser un token de ${admises}`,
+    mauvaiseCibleStatut: (citationOuCollections: string, admises?: string): string => `Dans la fenêtre Variables, liez ${admises === undefined ? 'ce token' : citationOuCollections} à une variable de ${admises ?? citationOuCollections}`,
     // Un width ou un height hors de l'échelle de sizing garde sa valeur : le token l'écrit en dur au lieu de viser la primitive.
-    valeurEnDurStatut: (valeur: number): string => `Dans la fenêtre Variables, écrivez ${valeur} px dans ce token, au lieu de viser une primitive`,
+    valeurEnDurStatut: (citationDuToken: string, valeur: number): string => `Dans la fenêtre Variables, remplacez le lien de ${citationDuToken} par la valeur ${valeur} px`,
     // Un token distant se corrige dans le fichier de sa library, en mode Tokens, qui propose le remplaçant.
     aliasDistantsStatut: (library: string | null): string =>
-      `Ouvrez le fichier de ${library === null ? 'leur library' : `la library ${library}`} et lancez UCM Architect en mode Tokens : il propose le remplaçant de chaque alias.`,
+      `Ouvrez le fichier de ${library === null ? 'leur library' : `la library ${library}`}. Lancez UCM Architect en mode Tokens pour remplacer ces liens.`,
     aliasDistantStatut: (library: string | null): string =>
-      `Ouvrez le fichier de ${library === null ? 'sa library' : `la library ${library}`} et lancez UCM Architect en mode Tokens : il propose le remplaçant de cet alias.`,
+      `Ouvrez le fichier de ${library === null ? 'sa library' : `la library ${library}`}. Lancez UCM Architect en mode Tokens pour remplacer ce lien.`,
     // C31, C32, C33 : un variant ou un token manque.
     variantAbsent: (paires: string): string => `${paires} n’existe pas.`,
     variantAbsentStatut: 'Créez la variante, ou ignorez ce constat',
     variantsAuDelaDeLaBorne: (variants: number, combinaisons: number): string =>
       `${variants} variantes donnent ${combinaisons} combinaisons. Le plugin ne cherche pas les variantes absentes au-delà de 4 096 combinaisons.`,
     variantsAbsentsRestants: (nombre: number): string => (nombre === 1 ? 'Et 1 autre variante absente' : `Et ${nombre} autres variantes absentes`),
-    tokenIllisible: (token: string): string => `Le plugin ne lit pas le nom du token \`${token}\`.`,
+    tokenIllisible: (token: string): string => `Le nom du token \`${token}\` ne suit pas les règles de nommage UCM.`,
     // La forme attendue, avec un exemple tiré du composant : un token de couleur finit par un rôle, un token de taille suit l'une des trois formes (P39).
     // Un token ni couleur ni taille (un libellé, une opacité) n'a aucune forme : `components` ne range que des couleurs et des tailles.
     tokenIllisibleStatut: (composant: string, sorte: 'couleur' | 'taille' | 'autre', plusieurs: boolean): string => {
@@ -225,7 +225,7 @@ export const TEXTES_DES_CONSTATS = {
     tokenSansVariant: (token: string): string => `Les tokens prévoient \`${token}\`. La variante n’existe pas.`,
     tokenSansVariantStatut: 'Créez la variante, ou supprimez les tokens',
     // Une carte qui réunit plusieurs C32 de même sorte de token et de même motif nomme chaque token (P39, case 3.1).
-    tokensIllisibles: (tokens: readonly string[]): string => `Le plugin ne lit pas le nom des tokens ${tokensEnPhrase(tokens)}.`,
+    tokensIllisibles: (tokens: readonly string[]): string => `Les noms des tokens ${tokensEnPhrase(tokens)} ne suivent pas les règles de nommage UCM.`,
     tokensSansVariant: (tokens: readonly string[]): string => `Les tokens prévoient ${tokensEnPhrase(tokens)}. Ces variantes n’existent pas.`,
     tokensSansVariantStatut: 'Créez les variantes, ou supprimez les tokens',
     tokensInutilises: (tokens: readonly string[]): string => `Les tokens ${tokensEnPhrase(tokens)} ne sont liés à aucun layer.`,
@@ -299,57 +299,57 @@ export const TEXTES_DES_CONSTATS = {
     ecritureDuVariantDuToken: (segment: string, valeur: string): string => `Ce token écrit \`${segment}\`. La variante écrit \`${valeur}\`.`,
     ecritureDuVariantStatut: 'Écrivez la valeur de la même façon dans le token et dans la variante',
     // C15, C16, C22 : une liaison qui ne suit pas la valeur du variant.
-    autreValeur: (champ: string, token: string, paireDuToken: string, paireDuVariant: string): string =>
-      `Le ${champ} est lié à \`${token}\`, prévu pour ${paireDuToken}. Cette variante est ${paireDuVariant}.`,
+    autreValeur: (champ: string, token: string, paireDuToken: string): string =>
+      `Le ${champ} est lié à \`${token}\`. Ce token correspond à une autre variante, ${paireDuToken}.`,
     autreValeurStatut: 'Créez le token de cette variante, puis liez-le',
     // C17, C24 : un rôle qui ne convient pas au layer.
     autreRole: (champ: string, token: string, role: string, attendu: string): string =>
-      `Le ${champ} est lié à \`${token}\`, un token ${role}. Un ${champ} de ce layer attend un token ${attendu}.`,
+      `Le ${champ} est lié à \`${token}\`, de rôle ${role}. Il faut un token ${attendu} pour ce layer.`,
     // Un token seul : la paire (le token d'aujourd'hui, celui à créer) est dans la carte, la phrase dit les rôles.
     autreRoleDuToken: (champ: string, role: string, attendu: string): string =>
-      `Le ${champ} est lié à un token ${role}. Un ${champ} de ce layer attend un token ${attendu}.`,
+      `Le ${champ} est lié à un token ${role}. Il faut un token ${attendu} pour ce layer.`,
     // La carte réunit des constats dont les tokens diffèrent (un par variant) : elle ne nomme aucun token.
     autreRoleDuGroupe: (champ: string, role: string, attendu: string): string =>
-      `Dans ces variantes, le ${champ} est lié à un token ${role}. Un ${champ} de ce layer attend un token ${attendu}.`,
+      `Dans ces variantes, le ${champ} est lié à un token ${role}. Il faut un token ${attendu} pour ce layer.`,
     autreRoleStatut: (attendu: string): string => `Créez le token ${attendu}, puis liez-le`,
-    sansModele: (modele: string): string => `La variante modèle ${modele} lie ce layer à un token que cette variante n’a pas.`,
+    sansModele: (modele: string): string => `La variante modèle ${modele} lie ce layer à un token. Le token correspondant manque pour cette variante.`,
     sansModeleStatut: 'Créez le token, puis liez-le',
     // C18, C19, C21 : une liaison permise, mais douteuse.
-    scopeAbsent: (token: string, scope: string): string => `\`${token}\` n’a pas le scope ${scope}.`,
-    scopeAbsentStatut: 'Ajoutez le scope dans la fenêtre Variables',
+    scopeAbsent: (scope: string): string => `Le scope ${scope} n’est pas activé pour ce token.`,
+    scopeAbsentStatut: (citationDuToken: string): string => `Dans la fenêtre Variables, activez ce scope sur ${citationDuToken}`,
     autreComposant: (token: string): string => `Ce layer est lié à \`${token}\`, un token d’un autre composant.`,
     autreComposantStatut: (composant: string): string => `Liez-le à un token de ${composant}`,
     horsDeLaMajorite: (token: string, autres: number, exemple: string): string =>
-      `Ce layer est lié à \`${token}\`. Dans ${autres} autres variantes, il est lié à un token comme \`${exemple}\`.`,
+      `Ce layer est lié à \`${token}\`. La liaison diffère de celle de ${autres} autres variantes, par exemple \`${exemple}\`.`,
     horsDeLaMajoriteStatut: 'Vérifiez la liaison, ou ignorez ce constat',
     // C25, C29 : une valeur sans variable, sans candidat unique.
     peintureSansToken: (champ: string, layer: string): string => `Le ${champ} du layer ${layer} n’est lié à aucun token.`,
     peintureSansTokenStatut: 'Liez-le à un token du composant',
-    tailleSansVariable: (propriete: string, layer: string, valeur: number): string => `Le ${propriete} du layer ${layer} vaut ${valeur} px, sans variable.`,
+    tailleSansVariable: (propriete: string, layer: string, valeur: number): string => `Le ${propriete} du layer ${layer} vaut ${valeur} px. Aucune variable ne lui est liée.`,
     tailleSansVariableStatut: 'Créez un token du composant qui vaut cette valeur, puis liez-le',
-    tailleSansVariableIllisible: (propriete: string, layer: string, valeur: number): string => `Le ${propriete} du layer ${layer} vaut ${valeur} px, sans variable. Les tokens du composant n’ont pas pu être lus.`,
+    tailleSansVariableIllisible: (propriete: string, layer: string, valeur: number): string => `Le ${propriete} du layer ${layer} vaut ${valeur} px. Aucune variable ne lui est liée. Les tokens du composant n’ont pas pu être lus.`,
     tailleSansVariableIllisibleStatut: 'Vérifiez la library de tokens dans la Configuration',
     // C80 : une couleur ou une taille liée à une variable qui n'est pas un token du composant. Provisoire : à relire par le mainteneur.
     liaisonHorsDuComposant: (propriete: string, layer: string, token: string, couche: string, composant: string): string =>
-      `Le ${propriete} ${duLayerCite(layer)} est lié à \`${token}\`, un token de ${couche}. ${composant} ne doit se lier qu’à ses propres tokens.`,
+      `Le ${propriete} ${duLayerCite(layer)} est lié à \`${token}\` de la collection ${couche}. Il faut un token du composant ${composant} dans la collection components.`,
     // C80 groupé : la carte réunit les quatre coins d'un radius, ou les quatre côtés d'un stroke weight, que le designer lit comme une seule propriété.
     liaisonHorsDuComposantFamille: (famille: string, layer: string, token: string, couche: string, composant: string): string =>
-      `Le ${famille === 'epaisseur' ? 'stroke weight' : 'radius de chaque coin'} ${duLayerCite(layer)} est lié à \`${token}\`, un token de ${couche}. ${composant} ne doit se lier qu’à ses propres tokens.`,
+      `Le ${famille === 'epaisseur' ? 'stroke weight' : 'radius de chaque coin'} ${duLayerCite(layer)} est lié à \`${token}\` de la collection ${couche}. Il faut un token du composant ${composant} dans la collection components.`,
     // C80 groupé sur une partie seulement des coins ou des côtés : la carte nomme ceux qui portent la liaison, les autres sont en dur.
     liaisonHorsDuComposantChamps: (propriete: string, champs: readonly string[], layer: string, token: string, couche: string, composant: string): string =>
-      `Le ${propriete} (${champs.map((champ) => PARTIES_DE_FIGMA[champ] ?? champ).join(', ')}) ${duLayerCite(layer)} est lié à \`${token}\`, un token de ${couche}. ${composant} ne doit se lier qu’à ses propres tokens.`,
+      `Le ${propriete} (${champs.map((champ) => PARTIES_DE_FIGMA[champ] ?? champ).join(', ')}) ${duLayerCite(layer)} est lié à \`${token}\` de la collection ${couche}. Il faut un token du composant ${composant} dans la collection components.`,
     liaisonHorsDuComposantStatut: 'Liez-le à un token du composant',
     liaisonHorsDuComposantSansTokenStatut: (composant: string, propriete: string): string => `Créez un token ${composant} pour ce ${propriete}, puis liez-le`,
     // C87 : une couleur du maître d'une pièce que les occurrences ne remplacent pas. La phrase dit le fait, le statut le geste.
     couleurDePiece: (piece: string, hote: string, variante: string, champ: string, layer: string, origine: string, token: string): string => {
       const quoi = `le ${CHAMPS_DE_COULEUR_D_INSTANCE[champ] ?? champ}`;
-      if (origine === 'en-dur') return `Dans la variante ${variante} du composant interne ${piece}, ${quoi} du layer ${layer} n’est lié à aucune variable. Le composant « ${hote} » ne remplace pas cette couleur.`;
+      if (origine === 'en-dur') return `Dans la variante ${variante} du composant interne ${piece}, ${quoi} du layer ${layer} n’est lié à aucune variable. Le composant contenant « ${hote} » conserve cette couleur.`;
       const fait = origine === 'style'
-        ? `${quoi} du layer ${layer} est lié à un style de couleur.`
+        ? `${quoi} du layer ${layer} est lié à un color style.`
         : origine === 'autre-composant'
           ? `${quoi} du layer ${layer} est lié à \`${token}\`, un token d’un autre composant.`
-          : `${quoi} du layer ${layer} garde une couleur qui n’est pas liée à un token de « ${hote} ».`;
-      return `Une couleur du composant interne ${piece} reste sans token du composant contenant « ${hote} ». Dans la variante ${variante}, ${fait}`;
+          : `${quoi} du layer ${layer} n’est pas lié à un token du composant contenant.`;
+      return `Dans la variante ${variante} du composant interne ${piece}, ${fait} Le composant contenant « ${hote} » conserve cette couleur.`;
     },
     couleurDePieceStatut: (hote: string): string => `Reliez cette couleur à un token de « ${hote} », ou remplacez-la dans chaque instance qui affiche cette variante`,
     // C88 : une couleur qu'une instance de pièce ou de dépendance porte et que son composant ne lui donne pas. La phrase dit le fait, le statut le geste.
@@ -359,8 +359,8 @@ export const TEXTES_DES_CONSTATS = {
         ? `est lié à \`${token}\`, un token d’un autre composant`
         : origine === 'hors-composant'
           ? `est lié à \`${token}\`, qui n’est pas un token de « ${hote} »`
-          : 'a une couleur peinte à la main';
-      return `Dans ${lieu}, le ${PROPRIETES_DE_FIGMA[champ] ?? champ} du layer ${layer}, sous l’instance ${instance}, ${etat}. ${composant === '' ? 'Le composant placé' : `« ${composant} »`} ne lui donne pas cette couleur.`;
+          : 'a une couleur qui n’est liée à aucune variable';
+      return `Dans ${lieu}, le layer ${layer} appartient à l’instance ${instance}. Son ${PROPRIETES_DE_FIGMA[champ] ?? champ} ${etat}. Cette couleur remplace celle de ${composant === '' ? 'son composant' : `« ${composant} »`}.`;
     },
     couleurDInstanceStatut: (hote: string, composant: string): string => `Reliez cette couleur à un token de « ${hote} », ou rétablissez celle de ${composant === '' ? 'son composant' : `« ${composant} »`}`,
     // C92 : une icône posée garde la couleur de son composant, que l'hôte devait remplacer (règle Q-M). La phrase dit le fait, le statut le geste.
@@ -368,7 +368,7 @@ export const TEXTES_DES_CONSTATS = {
       const quand = variantes > 1 ? `${variantes} variantes` : `la variante ${variante}`;
       const lieu = piece === '' ? quand : `${quand} du composant interne ${piece}`;
       const sujet = sousInstance ? `le layer ${instance} contient une icône qui garde la couleur de son composant` : `l’icône ${instance} garde la couleur de son composant`;
-      const etat = token === '' ? 'a une couleur peinte à la main' : `est lié à \`${token}\``;
+      const etat = token === '' ? 'n’est lié à aucune variable' : `est lié à \`${token}\``;
       return `Dans ${lieu}, ${sujet}. Le ${CHAMPS_DE_COULEUR_D_INSTANCE[champ] ?? champ} du layer ${layer} ${etat}.`;
     },
     couleurDIconeStatut: (hote: string): string => `Reliez cette couleur à un token de « ${hote} »`,
@@ -377,10 +377,10 @@ export const TEXTES_DES_CONSTATS = {
     // C93 : un radius ou un stroke weight lié ne dessine rien. La carte d'À faire n'existe qu'après « Ne plus proposer » sur la correction « Retirer les liaisons » : une carte par composant, qui dit le nombre et le geste. Provisoire : à relire par le mainteneur.
     liaisonsSansEffet: (nombre: number, natures: ReadonlySet<string>, layer: string, variable: string): string => {
       if (nombre === 1) {
-        return `Le ${natures.has('rayon') ? 'radius' : 'stroke weight'} du layer ${layer} est lié à \`${variable}\`, mais le layer ne le dessine pas.`;
+        return `Le ${natures.has('rayon') ? 'radius' : 'stroke weight'} du layer ${layer} est lié à \`${variable}\`. Cette liaison n’a aucun effet visible.`;
       }
       const quoi = [...(natures.has('rayon') ? ['de radius'] : []), ...(natures.has('epaisseur') ? ['de stroke weight'] : [])].join(' et ');
-      return `${nombre} liaisons ${quoi} ne dessinent rien : le layer n’a ni stroke, ni remplissage, ni effet visible, ni découpe qui s’en servent.`;
+      return `${nombre} liaisons ${quoi} n’ont aucun effet visible. Aucun stroke, fill, effet ou contenu découpé du layer ne les utilise.`;
     },
     liaisonsSansEffetStatut: (nombre: number): string => (nombre === 1
       ? 'Retirez cette liaison dans Figma, ou gardez-la pour un état à venir'
@@ -388,7 +388,7 @@ export const TEXTES_DES_CONSTATS = {
     // C81 : un variant lie déjà des layers que d'autres variants gardent en dur. La carte propose de reprendre ses liaisons.
     modeleEnDur: (layers: number, sorte: 'couleurs' | 'tailles', variants: number | string): string =>
       `${layers} layer${layers > 1 ? 's' : ''} ${layers > 1 ? 'ont' : 'a'} ${sorte === 'tailles' ? 'une taille' : 'une couleur'} en dur dans ${typeof variants === 'number' ? `${variants} variante${variants > 1 ? 's' : ''}` : variants}.`,
-    modeleLie: (layers: number): string => (layers > 1 ? 'Une variante les lie déjà : ' : 'Une variante le lie déjà : '),
+    modeleLie: 'Variante modèle pour ces liaisons : ',
     // C43, C45 : l'instance de règles.
     sansRegles: 'Le composant n’a pas d’instance de règles.',
     sansReglesStatut: 'Créez l’instance de règles',
@@ -411,22 +411,25 @@ export const TEXTES_DES_CONSTATS = {
     regleRenommeeStatut: (propriete: string): string => `Renommez la règle en ${propriete}`,
     reglesRenommees: (regle: string, propriete: string): string => `Les règles décrivent \`${regle}\`, et le composant appelle cette propriété \`${propriete}\`.`,
     reglesRenommeesStatut: 'Renommez la propriété du composant ou la règle',
-    valeurInconnue: (regle: string, propriete: string): string => `La règle \`${regle}\` vise une valeur que \`${propriete}\` n’a pas.`,
+    valeurInconnue: (regle: string, propriete: string): string => `La valeur indiquée dans la règle \`${regle}\` n’existe pas dans la propriété \`${propriete}\`.`,
     valeurInconnueStatut: 'Corrigez la valeur, ou supprimez la règle',
     // C59, C60, C63 : le thème et la structure des variables.
-    texteSansSurface: (layer: string, token: string): string => `Le layer ${layer} est lié à \`${token}\`, mais aucune surface n’est posée dessous.`,
-    texteSansSurfaceStatut: 'Posez-le sur une surface, ou liez-le à un foreground de page',
-    aliasDUnAutreMode: (token: string, mode: string, cible: string): string => `En ${mode}, \`${token}\` vise \`${cible}\`, un token d’un autre mode.`,
-    aliasDUnAutreModeStatut: 'Choisissez une autre cible dans la fenêtre Variables',
-    aliasSupprime: (token: string): string => `\`${token}\` vise une variable introuvable.`,
+    texteSansSurface: (layer: string, token: string): string => `Le texte du layer ${layer} est lié à \`${token}\`. Cette couleur est prévue sur un fond teinté. Aucun fond de ce type n’a été trouvé sous le texte.`,
+    texteSansSurfaceStatut: 'Ajoutez un fond teinté adapté à cette couleur de texte, ou liez le texte à un token de couleur prévu pour le fond de page',
+    aliasDUnAutreMode: (mode: string, cible: string): string => `En ${mode}, ce token est lié à \`${cible}\`, prévu pour un autre mode.`,
+    aliasDUnAutreModeStatut: (citationDuToken: string): string => `Dans la fenêtre Variables, liez ${citationDuToken} à une variable de ce mode`,
+    aliasSupprime: 'Ce token est lié à une variable introuvable.',
+    autreCibleDeVariable: (citationDuToken: string): string => `Dans la fenêtre Variables, liez ${citationDuToken} à une variable accessible`,
     libraryInactive: (token: string): string => `La cible de \`${token}\` est dans une library non activée.`,
-    sansValeurEnMode: (token: string, mode: string): string => `\`${token}\` n’a pas de valeur en ${mode}.`,
-    couleurSansAlias: (token: string): string => `\`${token}\` est une couleur du thème sans alias.`,
-    contournementDuTheme: (token: string, mode: string, cible: string): string => `En ${mode}, \`${token}\` vise \`${cible}\` au lieu d’un token de theme.`,
-    contournementDuThemeStatut: 'Dans la fenêtre Variables, faites-le viser le token de theme de son rôle',
+    sansValeurEnMode: (mode: string): string => `Ce token n’a pas de valeur en ${mode}.`,
+    donnerUneValeurAuToken: (citationDuToken: string): string => `Dans la fenêtre Variables, donnez une valeur à ${citationDuToken} dans ce mode`,
+    couleurSansAlias: 'Cette couleur de la collection theme n’est liée à aucune variable.',
+    lierLeTokenALaCouleur: (citationDuToken: string): string => `Dans la fenêtre Variables, liez ${citationDuToken} à une couleur de la collection brands`,
+    contournementDuTheme: (token: string | null, mode: string, cible: string): string => `En ${mode}, ${token === null ? 'ce token' : `\`${token}\``} est lié à \`${cible}\` au lieu d’une variable de la collection theme.`,
+    contournementDuThemeStatut: (citationDuToken: string): string => `Dans la fenêtre Variables, liez ${citationDuToken} à une variable de la collection theme qui remplit le même rôle`,
     // Un token distant se corrige dans le fichier de sa library, où l'analyse du composant propose la correction.
     contournementDistantStatut: (library: string | null): string =>
-      `Ouvrez le fichier de ${library === null ? 'sa library' : `la library ${library}`} et lancez UCM Architect sur ce composant : il propose la correction de cet alias.`,
+      `Ouvrez le fichier de ${library === null ? 'sa library' : `la library ${library}`}. Lancez UCM Architect sur ce composant pour remplacer ce lien.`,
     // C65, C67 : la typographie et les règles d'icônes.
     typoHorsCollection: (layer: string, propriete: string, collection: string): string => `Le ${propriete} du layer ${layer} vise la collection ${collection}.`,
     typoHorsCollectionStatut: 'Liez-le à une variable de typography',
@@ -443,13 +446,13 @@ export const TEXTES_DES_CONSTATS = {
     iconeSansCouleur: 'La couleur de l’icône n’a pas de token.',
     // `attendu` : les tokens que le variant prévoit, séparés par « ` ou ` » pour s’écrire entre accents graves.
     iconeCouleurAutreToken: (token: string, attendu: string): string => `La couleur de l’icône est liée à \`${token}\`. Le composant prévoit \`${attendu}\`.`,
-    iconeCouleurAutreTokenPaire: 'La couleur de l’icône est liée à un autre token que celui que le composant prévoit.',
+    iconeCouleurAutreTokenPaire: 'La couleur de l’icône est liée au mauvais token du composant.',
     iconeCouleurAutreTokenPaireStatut: 'Liez-la au token que le composant prévoit',
     iconeCouleurAutreTokenStatut: (attendu: string): string => `Liez-la à \`${attendu}\``,
     iconeCouleurHorsPremierPlan: (token: string): string => `La couleur de l’icône est liée à \`${token}\`, qui n’est pas un foreground.`,
     iconeCouleurStatut: 'Liez-la à un token icon ou foreground',
     // C89, C90, C91 : le nom d'un layer, que le contrat publie comme clé.
-    noteDeRenommage: 'Le nouveau nom devient celui du layer dans le contrat. Les instances déjà posées perdent les changements faits sur ce layer.',
+    noteDeRenommage: 'Le nouveau nom deviendra celui du layer dans le contrat. Les instances déjà posées perdront les changements faits sur ce layer.',
     /** Une phrase sur un composant interne : elle dit lequel, puis reprend sa propre phrase en minuscule. */
     dansLeComposantInterne: (composant: string, phrase: string): string => `Dans le composant interne ${composant}, ${phrase.charAt(0).toLowerCase()}${phrase.slice(1)}`,
     nomParDefaut: (noms: readonly string[]): string => (noms.length === 1
@@ -463,10 +466,10 @@ export const TEXTES_DES_CONSTATS = {
     reglesIconesNonLues: (noms: readonly string[]): string => (noms.length === 1
       ? `Les règles @icons n’ont pas pu être lues : le layer ${noms[0]} pourrait être cité par l’une d’elles, donc aucun nom n’est proposé.`
       : `Les règles @icons n’ont pas pu être lues : les layers ${noms.join(', ')} pourraient être cités par l’une d’elles, donc aucun nom n’est proposé.`),
-    lectureIncomplete: 'Le composant est trop gros pour être lu en entier, donc aucun nom n’est proposé : il ne changerait que les variantes lues. Réduisez le composant, puis relancez l’analyse.',
+    lectureIncomplete: 'Une partie du composant n’a pas été lue. Un renommage ne toucherait que les variantes lues. Réduisez le composant, puis relancez l’analyse.',
     texteQuiSuitSonContenu: (textes: ReadonlyArray<{ readonly nom: string; readonly propriete: string }>): string => (textes.length === 1
-      ? `Le layer texte ${textes[0].nom} prend le nom de son texte, que la propriété ${textes[0].propriete} change.`
-      : `${textes.length} layers texte prennent le nom de leur texte, que des propriétés changent : ${textes.map(({ nom }) => nom).join(', ')}.`),
+      ? `Le nom du layer texte ${textes[0].nom} reprend son contenu. La propriété ${textes[0].propriete} peut modifier ce contenu.`
+      : `${textes.length} layers texte portent le nom de leur contenu : ${textes.map(({ nom }) => nom).join(', ')}. Des propriétés peuvent modifier ce contenu.`),
     texteQuiSuitSonContenuStatut: (textes: number): string => (textes === 1 ? 'Donnez-lui un nom fixe' : 'Donnez-leur un nom fixe'),
     /** Les variants de chaque nom sont comptés ; sans compte lisible, la phrase donne les noms seuls. */
     layerSousPlusieursNoms: (propriete: string, noms: ReadonlyArray<{ readonly nom: string; readonly variants: number | string | null }>): string => {
@@ -486,10 +489,10 @@ export const TEXTES_DES_CONSTATS = {
     },
     nomDeLayerDUnRole: (layer: string, role: string): string => `Le layer ${layer} porte le nom d’un ${role}.`,
     nomDeLayerDUnRoleStatut: (role: string): string => `Renommez le layer dans Figma s’il n’est pas un ${role}`,
-    homonymes: (nom: string, parent: string | null): string => `Deux layers s’appellent ${nom}${parent === null ? '' : ` sous ${parent}`}. Architect ne sait pas lequel lier.`,
+    homonymes: (nom: string, parent: string | null): string => `${parent === null ? 'Deux layers portent' : `Le layer ${parent} contient deux layers qui portent`} le même nom, ${nom}. Impossible de choisir lequel lier.`,
     homonymesStatut: 'Renommez l’un des deux dans Figma',
-    tailleSelonLeMode: (token: string, clair: number, sombre: number): string => `\`${token}\` vaut ${clair} px en Light et ${sombre} px en Dark.`,
-    tailleSelonLeModeStatut: 'Donnez-lui la même valeur dans les deux modes, dans la fenêtre Variables',
+    tailleSelonLeMode: (clair: number, sombre: number): string => `La taille liée vaut ${clair} px en Light et ${sombre} px en Dark.`,
+    tailleSelonLeModeStatut: (citationDuToken: string): string => `Dans la fenêtre Variables, donnez la même valeur à ${citationDuToken} en Light et en Dark`,
     deuxAxesDeStyle: (axes: readonly string[]): string => `Les axes ${enListe(axes)} décrivent tous${axes.length === 2 ? ' deux' : ''} le style.`,
     deuxAxesDeStyleStatut: 'Gardez un seul axe de style dans les propriétés du composant',
     styleEtDossier: (valeur: string, dossierLu: string): string => `Le style ${valeur} utilise les couleurs de ${dossierLu}.`,

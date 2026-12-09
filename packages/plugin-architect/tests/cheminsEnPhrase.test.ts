@@ -107,7 +107,8 @@ test('la carte À faire d’un alias pose le token, la cible et le remplaçant, 
   aFaire.poser({ analyse: analyseRecue([constat]), contexte: contexteAFaire });
   const [carte] = aFaire.cartes(cartesDAFaire([constat], contexteAFaire)).map(comme);
   const phrase = comme(carte.querySelector('.carte-constat-phrase'));
-  assert.deepEqual(texteDe(chemins(phrase)), ['Tag/Size/gap', 'Dimension/20']);
+  assert.deepEqual(texteDe(chemins(phrase)), ['Dimension/20']);
+  assert.equal(carte.querySelectorAll('.mention-token').some((mention) => mention.textContent === 'Tag/Size/gap'), true, 'le geste cite le token à modifier');
   const ligne = comme(carte.querySelector('.carte-constat-liste-ligne'));
   assert.deepEqual(texteDe(chemins(ligne)), ['Tag/Size/gap', 'Dimension/20', 'Sizing/5']);
   assert.equal(ligne.textContent, 'Tag/Size/gap → Dimension/20, à remplacer par Sizing/5');
@@ -116,7 +117,7 @@ test('la carte À faire d’un alias pose le token, la cible et le remplaçant, 
   assert.equal(carte.textContent.includes('`'), false, 'aucun accent grave affiché');
 });
 
-test('la phrase d’une taille qui change selon le mode cite son token avec le même élément', () => {
+test('le geste d’une taille qui change selon le mode cite son token par une mention', () => {
   const constat: Constat = {
     id: 'C63:taille', code: 'C63', type: 'verifier', famille: 'tailles', variants: [], layers: [],
     faits: { genre: 'taille-selon-le-mode', variable: 'Tag/Sizes/Sm/Height', cle: 'k', modeClair: 'Light', valeurClair: 32, modeSombre: 'Dark', valeurSombre: 36 },
@@ -125,8 +126,9 @@ test('la phrase d’une taille qui change selon le mode cite son token avec le m
   aFaire.poser({ analyse: analyseRecue([constat]), contexte: contexteAFaire });
   const [carte] = aFaire.cartes(cartesDAFaire([constat], contexteAFaire)).map(comme);
   const phrase = comme(carte.querySelector('.carte-constat-phrase'));
-  assert.equal(phrase.textContent, 'Sizes/Sm/Height vaut 32 px en Light et 36 px en Dark.');
-  assert.deepEqual(texteDe(chemins(phrase)), ['Sizes/Sm/Height']);
+  assert.equal(phrase.textContent, 'La taille liée vaut 32 px en Light et 36 px en Dark.');
+  assert.deepEqual(texteDe(chemins(phrase)), []);
+  assert.equal(carte.querySelectorAll('.mention-token').some((mention) => mention.textContent === 'Sizes/Sm/Height'), true);
 });
 
 const contexteDeQuestions: ContexteDeQuestions = { composant: 'Alert', variants: [], layers: new Map([['L1', 'title']]) };

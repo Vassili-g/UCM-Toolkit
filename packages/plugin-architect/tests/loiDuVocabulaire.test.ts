@@ -34,8 +34,6 @@ const EXCEPTIONS: readonly Exception[] = [
   { fichier: 'arbre.ts', entree: "'calque-herite'", mot: "calque" },
   // Identifiant de la cause de limite du kit (`calques-non-lus`), pas un texte affiché.
   { fichier: 'textesDesConstats.ts', entree: "'calques-non-lus'", mot: "calques" },
-  // P41, lot 3.5 : le mainteneur demande « remplissage » et « contour » pour les couleurs des pièces et des icônes.
-  { fichier: 'textesDesConstats.ts', entree: 'strokes', mot: 'contour' },
   { fichier: 'arbre.ts', entree: "'calque-herite'", mot: "calque" },
   { fichier: 'fiche.ts', entree: "modeEtOrigine", mot: GLYPHE },
   { fichier: 'fiche.ts', entree: "action", mot: "bibliothèque" },

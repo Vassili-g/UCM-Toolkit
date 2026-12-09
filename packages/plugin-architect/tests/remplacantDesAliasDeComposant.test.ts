@@ -49,8 +49,8 @@ test('l’écran du mode Tokens range la correction en carte de modes qui vise l
   assert.deepEqual([carte.lignes[0].valeurAvant, carte.lignes[0].valeurApres], [20, 20]);
   const [aFaire, ...reste] = lireLesConstats(trouves, NOMS);
   assert.equal(reste.length, 0);
-  assert.deepEqual(aFaire.phrase, [{ chemin: 'Tag/Size/icon-size' }, ' vise ', { chemin: 'Dimension/20' }, ', de la collection ', { chemin: 'primitives' }, '.']);
-  assert.equal(aFaire.statut, 'Dans la fenêtre Variables, faites-le viser un token de theme, layout ou typography');
+  assert.deepEqual(aFaire.phrase, [{ chemin: 'Tag/Size/icon-size' }, ' est lié à ', { chemin: 'Dimension/20' }, ' de la collection ', { chemin: 'primitives' }, '.']);
+  assert.equal(aFaire.statut, 'Dans la fenêtre Variables, liez ce token à une variable de theme, layout ou typography');
 });
 
 const contexte: ContexteDAFaire = { composant: 'Tag', variants: [{ id: 'v1', nom: 'Size=Large' }], layers: new Map([['v1', 'Size=Large']]) };
@@ -60,13 +60,13 @@ const FAITS = { token: 'Tag/Size/gap', couche: 'primitives', nature: 'dimension'
 test('la carte C20 du composant nomme le remplaçant et renvoie à la library d’un token distant', () => {
   const distant = carteDAFaire(carteC20('C20:a', { ...FAITS, remplacant: 'Sizing/5', distant: 1, modeTokens: 1, library: 'Atlas' }), contexte);
   assert.deepEqual(distant.details, [{ sorte: 'alias', lignes: ['`Tag/Size/gap` → `Dimension/20`, à remplacer par `Sizing/5`'] }]);
-  assert.equal(statutDe(distant), 'Ouvrez le fichier de la library Atlas et lancez UCM Architect en mode Tokens : il propose le remplaçant de cet alias.');
+  assert.equal(statutDe(distant), 'Ouvrez le fichier de la library Atlas. Lancez UCM Architect en mode Tokens pour remplacer ce lien.');
   const sansLibrary = carteDAFaire(carteC20('C20:a', { ...FAITS, remplacant: 'Sizing/5', distant: 1, modeTokens: 1 }), contexte);
-  assert.equal(statutDe(sansLibrary), 'Ouvrez le fichier de sa library et lancez UCM Architect en mode Tokens : il propose le remplaçant de cet alias.');
+  assert.equal(statutDe(sansLibrary), 'Ouvrez le fichier de sa library. Lancez UCM Architect en mode Tokens pour remplacer ce lien.');
   const local = carteDAFaire(carteC20('C20:a', { ...FAITS, remplacant: 'Sizing/5' }), contexte);
-  assert.equal(statutDe(local), 'Dans la fenêtre Variables, faites-le viser un token de theme, layout ou typography');
+  assert.equal(statutDe(local), 'Dans la fenêtre Variables, liez Tag/Size/gap à une variable de theme, layout ou typography');
   const sansRemplacant = carteDAFaire(carteC20('C20:a', { ...FAITS, distant: 1, library: 'Atlas' }), contexte);
-  assert.equal(statutDe(sansRemplacant), 'Dans la fenêtre Variables, faites-le viser un token de theme, layout ou typography');
+  assert.equal(statutDe(sansRemplacant), 'Dans la fenêtre Variables, liez Tag/Size/gap à une variable de theme, layout ou typography');
 });
 
 test('la carte groupée C20 écrit « à remplacer par » sur la ligne qui a un remplaçant et renvoie à la library', () => {
@@ -76,11 +76,11 @@ test('la carte groupée C20 écrit « à remplacer par » sur la ligne qui a un 
   assert.deepEqual(carte.details, [{ sorte: 'alias', lignes: [
     '`Tag/Size/gap` → `Dimension/20`, à remplacer par `Sizing/5` (2 layers concernés)', '`Tag/Size/radius` → `Dimension/4`, à remplacer par `Radius/sm`',
   ] }]);
-  assert.equal(statutDe(carte), 'Ouvrez le fichier de la library Atlas et lancez UCM Architect en mode Tokens : il propose le remplaçant de chaque alias.');
+  assert.equal(statutDe(carte), 'Ouvrez le fichier de la library Atlas. Lancez UCM Architect en mode Tokens pour remplacer ces liens.');
   const [autre] = cartesDAFaire([gap, { ...rayon, faits: { ...rayon.faits, library: 'Orion' } }], contexte);
-  assert.equal(statutDe(autre), 'Ouvrez le fichier de leur library et lancez UCM Architect en mode Tokens : il propose le remplaçant de chaque alias.');
+  assert.equal(statutDe(autre), 'Ouvrez le fichier de leur library. Lancez UCM Architect en mode Tokens pour remplacer ces liens.');
   const [melange] = cartesDAFaire([gap, { ...rayon, faits: { ...rayon.faits, remplacant: undefined as unknown as string } }], contexte);
-  assert.equal(statutDe(melange), 'Dans la fenêtre Variables, faites-les viser des tokens de theme, layout ou typography');
+  assert.equal(statutDe(melange), 'Dans la fenêtre Variables, liez ces tokens à des variables de theme, layout ou typography');
   assert.deepEqual(melange.details, [{ sorte: 'alias', lignes: ['`Tag/Size/gap` → `Dimension/20`, à remplacer par `Sizing/5` (2 layers concernés)', '`Tag/Size/radius` → `Dimension/4`'] }]);
 });
 

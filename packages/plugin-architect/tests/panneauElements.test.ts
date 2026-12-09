@@ -83,7 +83,7 @@ test('les constats d’Alert : éléments, nombres et entrées', () => {
   assert.deepEqual([regles.corrections.length, regles.questions.length, regles.aFaire.length], [1, 0, 0]);
   const tokens = par('tokens')!;
   assert.deepEqual([tokens.corrections.length, tokens.questions.length, tokens.aFaire.length], [0, 0, 3]);
-  assert.deepEqual(tokens.aFaire.map((carte) => carte.constat.code), ['C40', 'C40', 'C40']);
+  assert.deepEqual(tokens.aFaire.map((carte) => carte.constat.code), ['C32', 'C32', 'C32']);
 });
 
 test('chaque constat visible est rangé une fois, dans l’ordre des constats', () => {
@@ -244,8 +244,8 @@ test('C49 et C50 avec limite : « Contraste non mesuré : » suivi de la cause',
   const limite = (cause: string, champ: string, code: 'C49' | 'C50' = 'C49'): string => ligneDInformation(information({ id: `${code}:${cause}`, code, variants: ['v:1'], layers: ['l:icon'], faits: { cause, champ, usage: 'texte', calque: 'icon' } }), contexteDeLigne).phrase;
   assert.equal(limite('degrade', 'fills'), 'Contraste non mesuré : le fill du layer icon est un dégradé.');
   assert.equal(limite('image', 'strokes', 'C50'), 'Contraste non mesuré : le stroke du layer icon est une image.');
-  assert.equal(limite('peinture-superposee', 'fills'), 'Contraste non mesuré : le fill du layer icon superpose plusieurs remplissages.');
-  assert.equal(limite('mode-de-fusion', 'fills'), 'Contraste non mesuré : le fill du layer icon a un mode de fusion.');
+  assert.equal(limite('peinture-superposee', 'fills'), 'Contraste non mesuré : le fill du layer icon superpose plusieurs fills.');
+  assert.equal(limite('mode-de-fusion', 'fills'), 'Contraste non mesuré : le fill du layer icon utilise un blend mode.');
   assert.equal(limite('flou-arriere-plan', 'fills'), 'Contraste non mesuré : le fill du layer icon est posé sur un flou d’arrière-plan.');
   assert.equal(limite('fond-indetermine', 'strokes', 'C50'), 'Contraste non mesuré : le stroke du layer icon est posé sur un fond que le plugin ne détermine pas.');
   assert.equal(limite('inconnue', 'fills'), 'Contraste non mesuré : le fill du layer icon n’a pas pu être lu.');

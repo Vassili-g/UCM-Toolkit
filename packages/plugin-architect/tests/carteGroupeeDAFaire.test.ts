@@ -65,7 +65,7 @@ test('la carte d’un groupe compte les variants et ne nomme aucun token quand i
 test('un groupe dont tous les constats ont le même token garde la phrase d’un seul constat', () => {
   const memeToken = constatDIcone('arrow-left-long', V2, 1);
   const [carte] = cartesDAFaire([gauche1, memeToken], contexte);
-  assert.equal(carte.phrase, 'Le fill est lié à un token foreground. Un fill de ce layer attend un token background.');
+  assert.equal(carte.phrase, 'Le fill est lié à un token foreground. Il faut un token background pour ce layer.');
   assert.match(textesDuLieu(carte.lieu), /2 variantes/);
 });
 
@@ -103,9 +103,9 @@ test('le lieu d’une surcharge donne le chemin du calque, sous la forme de cha�
 });
 
 test('les phrases de liaison disent fill et stroke', () => {
-  assert.equal(carteDAFaire(gauche1, contexte).phrase, 'Le fill est lié à un token foreground. Un fill de ce layer attend un token background.');
+  assert.equal(carteDAFaire(gauche1, contexte).phrase, 'Le fill est lié à un token foreground. Il faut un token background pour ce layer.');
   const contour = constatDIcone('arrow-left-long', V2, 2, { champ: 'strokes', attendu: 'border' });
-  assert.equal(carteDAFaire(contour, contexte).phrase, 'Le stroke est lié à un token foreground. Un stroke de ce layer attend un token border.');
+  assert.equal(carteDAFaire(contour, contexte).phrase, 'Le stroke est lié à un token foreground. Il faut un token border pour ce layer.');
   const sansToken: Constat = { id: 'C25:x', code: 'C25', type: 'corriger', famille: 'liaisons', variants: [V1.id], layers: ['sizeWrapper'], faits: { champ: 'fills', calque: 'container' } };
   assert.equal(carteDAFaire(sansToken, contexte).phrase, 'Le fill du layer container n’est lié à aucun token.');
 });
@@ -171,7 +171,7 @@ test('quatre C32 nom-illisible de taille donnent une carte qui nomme les quatre 
   const cartes32 = cartesDAFaire(taillesIllisibles, CONTEXTE_JAUGE);
   assert.equal(cartes32.length, 1);
   assert.deepEqual(cartes32[0].groupe.map(({ id }) => id), taillesIllisibles.map(({ id }) => id));
-  assert.equal(cartes32[0].phrase, 'Le plugin ne lit pas le nom des tokens `Size/xx`, `Size/yy`, `Size/zz` et `Size/ww`.');
+  assert.equal(cartes32[0].phrase, 'Les noms des tokens `Size/xx`, `Size/yy`, `Size/zz` et `Size/ww` ne suivent pas les règles de nommage UCM.');
   assert.equal(statutDe(cartes32[0]), 'Renommez-les selon l’une de ces formes : `Jauge/Size/sm`, `Jauge/Size/radius` ou `Jauge/Size/Large/radius`');
 });
 

@@ -64,7 +64,7 @@ test('une carte de question par cible, rangée par la clé de la cible, avec le 
   assert.deepEqual(cartesDeQuestion(c91, contexteDeQuestions).map(({ meta }) => meta.includes('Noms actuels Icon left, Icon.')), [true]);
   const suggeree = cartesDeQuestion({ ...c89, question: { id: 'C89:Alert', candidats: [], saisie: { cibles: [cible(['x'], ['Text 1'], { propose: 'Label' })] } } }, contexteDeQuestions);
   assert.ok(suggeree[0].meta.includes('Nom suggéré Label'));
-  assert.ok(suggeree[0].meta.includes('Le nouveau nom devient celui du layer dans le contrat.'));
+  assert.ok(suggeree[0].meta.includes('Le nouveau nom deviendra celui du layer dans le contrat.'));
 });
 
 test('une correction exacte de C89, C90 ou C91 fait une carte de Corrections, avec sa ligne Renommer', () => {
@@ -79,9 +79,9 @@ test('une correction exacte de C89, C90 ou C91 fait une carte de Corrections, av
 
 test('la carte d’un C90 à faire dit le texte qui suit son contenu, la propriété sans son suffixe et la note du nouveau nom', () => {
   const carte = carteDAFaire(c90, { composant: 'Alert', variants, layers: new Map() });
-  assert.equal(carte.phrase, 'Le layer texte Click me prend le nom de son texte, que la propriété Label change.');
+  assert.equal(carte.phrase, 'Le nom du layer texte Click me reprend son contenu. La propriété Label peut modifier ce contenu.');
   assert.ok(statutDe(carte)?.startsWith('Donnez-lui un nom fixe'));
-  assert.ok(statutDe(carte)?.includes('Le nouveau nom devient celui du layer dans le contrat. Les instances déjà posées perdent les changements faits sur ce layer.'));
+  assert.ok(statutDe(carte)?.includes('Le nouveau nom deviendra celui du layer dans le contrat. Les instances déjà posées perdront les changements faits sur ce layer.'));
 });
 
 test('la carte de C89 écrit un layer, plusieurs layers, et un composant interne', () => {

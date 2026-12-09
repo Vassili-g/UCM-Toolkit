@@ -49,6 +49,6 @@ test('le C63 d’un token distant arrive en À faire et renvoie au fichier de sa
   const constat = c63(true);
   assert.deepEqual([constat.correction, constat.question, estAFaire(constat)], [undefined, undefined, true]);
   const carte = carteDAFaire(constat, { composant: 'Boite', variants: [], layers: new Map() });
-  assert.equal(carte.phrase, `En Dark, \`${TOKEN}\` vise \`secondary/light/700\` au lieu d’un token de theme.`);
-  assert.equal(statutDe(carte), 'Ouvrez le fichier de sa library et lancez UCM Architect sur ce composant : il propose la correction de cet alias.');
+  assert.equal(carte.phrase, `En Dark, \`${TOKEN}\` est lié à \`secondary/light/700\` au lieu d’une variable de la collection theme.`);
+  assert.equal(statutDe(carte), 'Ouvrez le fichier de sa library. Lancez UCM Architect sur ce composant pour remplacer ce lien.');
 });

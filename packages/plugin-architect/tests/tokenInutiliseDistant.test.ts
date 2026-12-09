@@ -18,6 +18,6 @@ test('une mesure bloquée par une opacité illisible le dit, au lieu du repli «
   const { TEXTES_IGNORES } = await import('../src/ui/textes/ignores');
   assert.equal(
     TEXTES_IGNORES.informationsDuPanneau.contrasteBloqueParVariable('Boite/Voile', 'opacite-illisible', 'Light', 1),
-    'Une mesure de contraste est bloquée. La variable `Boite/Voile` (Light) a une opacité liée à une variable que le plugin n’a pas pu lire. Vérifiez sa valeur ou son alias dans Figma.',
+    'Une mesure de contraste est bloquée. La variable `Boite/Voile` (Light) a une opacité liée à une variable que le plugin n’a pas pu lire. Vérifiez sa valeur et son lien dans la fenêtre Variables.',
   );
 });

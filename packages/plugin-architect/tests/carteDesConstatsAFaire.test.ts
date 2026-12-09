@@ -75,7 +75,7 @@ test('A1, constat à faire sur un layer : gravité, ligne Où variante puis laye
   assert.equal(texteDe(apres!), 'Pastille/color/info/standard/border');
   assert.deepEqual(marquesDe(avant!), ['cause:background']);
   assert.deepEqual(marquesDe(apres!), ['retenu:border']);
-  assert.equal(aplatirLesMorceaux(carte.quoi ?? []), 'Le stroke est lié à un token background. Un stroke de ce layer attend un token border.', 'la phrase ne cite pas le token une seconde fois');
+  assert.equal(aplatirLesMorceaux(carte.quoi ?? []), 'Le stroke est lié à un token background. Il faut un token border pour ce layer.', 'la phrase ne cite pas le token une seconde fois');
 });
 
 test('A2, trois constats C24 de trois variantes regroupés : une carte, Sélectionner vise les trois layers, Ignorer écarte les trois', () => {
