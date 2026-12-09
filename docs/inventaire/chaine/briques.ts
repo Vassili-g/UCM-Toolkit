@@ -355,6 +355,7 @@ export const EXCLUSIONS_DE_PISTES: Readonly<Record<string, string>> = {
   P41: 'Juge les couleurs d\'une pièce interne depuis son hôte dans UCM Architect, sans brique nouvelle : la carte UCM Architect reste la même.',
   P42: 'Unifie la façon dont les constats des plugins citent une variante, un composant ou un layer, dans le langage visuel commun, sans brique nouvelle.',
   P43: 'Donne aux constats des trois plugins une carte commune, portée par le kit et le socle, sans brique nouvelle : les cartes des plugins restent les mêmes.',
+  P44: 'Met à jour le texte et le panneau des variables de l\'inventaire, un outil de documentation du dépôt qui n\'est pas une brique de la chaîne.',
 };
 
 export const JAUGES: readonly Jauge[] = [

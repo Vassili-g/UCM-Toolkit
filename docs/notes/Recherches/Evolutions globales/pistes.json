@@ -118,7 +118,11 @@
       ],
       "risques": [
         "Si P22 n'est pas livrée avant le pilote, les trois contrats sortent en 14.0 et se réexportent en 15.0 ensuite."
-      ]
+      ],
+      "prioDuMainteneur": {
+        "prio": 1,
+        "raison": "Demandé par le mainteneur le 9 décembre : P1 passe en prio 1, après P22, P23 et les pistes qui les complètent."
+      }
     },
     {
       "id": "P18",
@@ -406,7 +410,11 @@
         "Une pièce à beaucoup de variantes alourdit le contrat de son hôte : mesuré, Button passe de 49 663 à 48 942 octets, Groupe de 13 205 à environ 80 000 avec les 90 variantes de `.Segment`, pertes regroupées.",
         "Un changement de version du contrat demande un réexport de tous les composants et une sortie coordonnée du kit, de la CLI et de l'Exporter.",
         "Le banc repose sur un double de Figma. La capture réelle de `StressTest` l'a calé sur les réponses de Figma (case 1.13), mais une construction absente de cette capture reste jugée sur le double seul."
-      ]
+      ],
+      "prioDuMainteneur": {
+        "prio": 0,
+        "raison": "Demandé par le mainteneur le 9 décembre : P22 et P23 passent en prio 0, avec les pistes qui les complètent."
+      }
     },
     {
       "id": "P21",
@@ -922,8 +930,8 @@
       ],
       "plan": "docs/notes/Recherches/Plugin Exporter/PLAN-MODE-TOKENS.md",
       "prioDuMainteneur": {
-        "prio": 1,
-        "raison": "Demandé par le mainteneur une fois le plan écrit : P23 remplace la chaîne Supernova du consommateur."
+        "prio": 0,
+        "raison": "Demandé par le mainteneur le 9 décembre : P22 et P23 passent en prio 0, avec les pistes qui les complètent."
       }
     },
     {
@@ -1475,7 +1483,11 @@
       "risques": [
         "Une liaison posée sous une instance de dépendance la lierait aux tokens de l'hôte : la lecture sous les instances lit le prédicat de classification de P22.",
         "Le gain dépend de la part répétitive réelle, que seul l'essai P2 de P30 mesure."
-      ]
+      ],
+      "prioDuMainteneur": {
+        "prio": 0,
+        "raison": "Demandé par le mainteneur le 9 décembre : trois cases de P22 (5.4b, 8.4, 8.5) attendent P31, qui suit donc la prio 0 de P22."
+      }
     },
     {
       "id": "P32",
@@ -1521,6 +1533,7 @@
       "titreCourt": "Exporter sans contrôles",
       "sujet": "Plugin Exporter",
       "recherche": "docs/notes/Recherches/Exporter sans controles/RECHERCHE-EXPORTER-SANS-CONTROLES.md",
+      "plan": "docs/notes/Recherches/Exporter sans controles/PLAN-P33.md",
       "resume": "Ce qu'il fait : UCM Exporter ne juge plus la structure, les liaisons ni les noms du composant, puisque UCM Architect les contrôle et les corrige mieux. L'Exporter garde la lecture du composant, l'écriture du contrat et la publication, et lit le sceau de P34 pour savoir si le composant est fiable. En structure libre non plus, l'Exporter ne contrôle rien : le designer fiabilise le composant avec le mode structure libre d'Architect (P31). Le retrait se fait par la case 4.3 du plan de P23, sans attendre P34 : aucun constat du moteur ne bloque la publication aujourd'hui (verdictDePrevol), donc le retrait ne perd aucune garde. Où : `packages/plugin-exporter/`, et `packages/kit/` si une règle n'a plus qu'un lecteur. Pourquoi : deux plugins qui jugent le même composant donnent deux verdicts à tenir d'accord, et le designer corrige seulement dans Architect.",
       "importance": "moyenne",
       "raisonImportance": "Un contrôle tenu en double finit par diverger, et le designer reçoit dans l'Exporter un constat qu'il ne peut pas corriger sur place.",
@@ -1560,8 +1573,8 @@
         "En structure libre, rien n'oblige le designer à passer par Architect : un composant peut sortir sans aucun contrôle."
       ],
       "prioDuMainteneur": {
-        "prio": 1,
-        "raison": "Demandé par le mainteneur le 7 décembre : P33 complète P23. Le mode Composant de l'Exporter que P23 refait ne montre que les constats que P33 garde."
+        "prio": 0,
+        "raison": "Demandé par le mainteneur le 9 décembre : P33 complète P23 et suit sa prio 0."
       }
     },
     {
@@ -1610,8 +1623,8 @@
         "Un point ignoré pour poser le sceau reste une perte du contrat : il doit rester dans `meta.diagnostics`."
       ],
       "prioDuMainteneur": {
-        "prio": 1,
-        "raison": "Demandé par le mainteneur le 7 décembre : P34 complète P23 et P33. Le sceau remplace, dans le pied de publication du mode Composant, les contrôles que P33 retire."
+        "prio": 0,
+        "raison": "Demandé par le mainteneur le 9 décembre : P34 complète P23 et P33 et suit leur prio 0."
       },
       "plan": "docs/notes/Recherches/Sceau de validation/PLAN-P34.md"
     },
@@ -2072,6 +2085,55 @@
       "risques": [
         "Les phrases du catalogue dans le kit demandent une publication du kit à chaque changement de texte.",
         "Palettes a un contenu différent (mesures de contraste, sans layer) que la carte commune doit accueillir sans s’alourdir."
+      ]
+    },
+    {
+      "id": "P44",
+      "titre": "L’inventaire dit ce que le dépôt livre : panneau des variables lu dans la référence du kit, textes repris section par section, et chaque piste qui se ferme relit les sections qu’elle touche",
+      "titreCourt": "Inventaire à jour",
+      "sujet": "Documentation",
+      "recherche": "docs/notes/Recherches/Inventaire à jour/RECHERCHE-INVENTAIRE-A-JOUR.md",
+      "plan": "docs/notes/Recherches/Inventaire à jour/PLAN-P44.md",
+      "resume": "Ce qu’il fait : il corrige les 44 écarts relevés entre le texte de l’inventaire et les livraisons depuis le 18 novembre, montre dans le panneau des variables les valeurs de `ECHELLES_DE_REFERENCE` et les variables attendues du kit, et ajoute une garde qui nomme les sections du gabarit à relire quand leurs sources changent. Où : `docs/inventaire/` (gabarit, générateur, page, couverture), `scripts/agents-contexte.mjs`, la skill `archiver-un-sujet`. Pourquoi : le texte écrit à la main du gabarit ne suit pas les livraisons, et le panneau affiche « aucune valeur » pour `layout`, `typography` et les dimensions alors que le kit porte leurs échelles depuis P21.",
+      "importance": "moyenne",
+      "raisonImportance": "La page sert à présenter UCM au product owner et à l’équipe ; 44 phrases y sont fausses ou manquent, et le panneau des variables contredit le kit.",
+      "prio": 1,
+      "dependances": [],
+      "complexite": "m",
+      "raisonComplexite": "Les corrections de texte se font section par section sur un seul fichier ; le panneau des variables demande une lecture du kit dans `releves.ts` et un rendu dans `page.js` ; la garde demande une table section → sources et son test.",
+      "coutHumain": "Répondre aux questions de la recherche, puis relire la page générée.",
+      "porteur": "mainteneur",
+      "promesse": "C",
+      "points": [
+        {
+          "chemin": "docs/inventaire/gabarit.html",
+          "action": "modifier",
+          "quoi": "Les phrases et tableaux écrits à la main que le relevé désigne, section par section."
+        },
+        {
+          "chemin": "docs/inventaire/releves.ts",
+          "action": "modifier",
+          "quoi": "Le panneau des variables lit `ECHELLES_DE_REFERENCE`, `variablesAttendues` et `CIBLES_DE_L_ELEVATION`."
+        },
+        {
+          "chemin": "docs/inventaire/couverture.ts",
+          "action": "modifier",
+          "quoi": "Retirer l’exclusion de la référence complète, que la page montrera."
+        },
+        {
+          "chemin": "scripts/agents-contexte.mjs",
+          "action": "modifier",
+          "quoi": "`agents:diff` nomme les sections du gabarit dont une source a changé."
+        }
+      ],
+      "criteresDeFin": [
+        "Chaque écart du relevé est corrigé, retiré par une décision ou renvoyé à la case de la piste qui le fermera.",
+        "Le panneau des variables montre la valeur de chaque entrée de `ECHELLES_DE_REFERENCE`, et `tests/inventaire.test.ts` refuse une entrée absente.",
+        "Une source changée fait nommer par `npm run agents:diff` la section du gabarit qui la décrit."
+      ],
+      "risques": [
+        "P22 et P23 changent encore le contrat et l’Exporter : leurs lignes se corrigent à la fermeture de ces pistes, sinon elles se réécrivent deux fois.",
+        "D’autres sessions régénèrent la page pendant le travail ; chaque lot commite par chemins explicites."
       ]
     }
   ]
