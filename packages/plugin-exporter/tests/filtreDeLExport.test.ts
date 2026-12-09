@@ -120,12 +120,12 @@ test('sans choix, la fixture de 3 000 variables rend des octets écrits ici, au 
   avecDesCles(avec.fichier);
   const brut = construireLesTokens(lectureDuFichier(sans.fichier, sans));
   const cle = construireLesTokens(lectureDuFichier(avec.fichier, avec));
-  assert.equal(octets(brut.content), 577637);
+  assert.equal(octets(brut.content), 579587);
   assert.equal(sansIdentifiantNiSelection(cle.content), brut.content);
   assert.deepEqual({ octets: octets(cle.content), contenu: empreinte(cle.content) }, ATTENDU_FIXTURE_AVEC_CLES);
 });
 
-const ATTENDU_FIXTURE_AVEC_CLES = { octets: 687725, contenu: '4d753f15b082529e1a6e9130b8fdc609f177a4505c765bf6f3b934dc52768dfa' };
+const ATTENDU_FIXTURE_AVEC_CLES = { octets: 689675, contenu: '1c674a7a7357fda32a9d00554a7af0dcab8af8ee5a09c0da03cf827be8f46a3c' };
 
 test('tout coché, le fichier est celui d’un export sans choix, avec la sélection en plus', () => {
   for (const creer of [() => fichierAExclure(), () => fichierDeVariables()]) {
@@ -340,14 +340,15 @@ test('une library reste hors du fichier, cochée ou non', () => {
 test('une variable gardée garde le type que lui donne l’export complet quand sa chaîne traverse une variable exclue', () => {
   const primitives = collection('primitives', 'Primitives', ['Mode 1']);
   const semantique = collection('semantique', 'Semantic', ['Mode 1']);
-  const variables = [
-    variable(primitives, 'espace', 'spacing/4', 'FLOAT', [4]),
-    variable(primitives, 'gras', 'fontweight/bold', 'STRING', ['Bold']),
-    variable(primitives, 'police', 'fontfamily/base', 'STRING', ['Open Sans'], ['FONT_FAMILY']),
-    variable(semantique, 'interligne', 'lineheight/base', 'FLOAT', [alias('espace')]),
-    variable(semantique, 'poids', 'typography/weight', 'STRING', [alias('gras')]),
-    variable(semantique, 'famille', 'typography/family', 'STRING', [alias('police')]),
+  const cas: [string, string, VariableResolvedDataType, VariableValue, string, string, VariableScope[]][] = [
+    ['espace', 'spacing/4', 'FLOAT', 4, 'interligne', 'lineheight/base', []],
+    ['gras', 'fontweight/bold', 'STRING', 'Bold', 'poids', 'typography/weight', []],
+    ['police', 'fontfamily/base', 'STRING', 'Open Sans', 'famille', 'typography/family', ['FONT_FAMILY']],
   ];
+  const variables = cas.flatMap(([id, nom, type, valeur, feuille, chemin, scopes]) => [
+    variable(primitives, id, nom, type, [valeur], scopes),
+    variable(semantique, feuille, chemin, type, [alias(id)]),
+  ]);
   const lecture = lectureDuFichier(avecDesCles({ collections: [primitives, semantique], variables, textStyles: [] }));
   const { etat } = choixDe(lecture);
   const complet = lire(construireLesTokens(lecture, etat));
@@ -357,12 +358,10 @@ test('une variable gardée garde le type que lui donne l’export complet quand 
   const filtre = lire(sortie);
   assert.deepEqual([filtre.semantic.lineheight.base.$type, filtre.semantic.typography.weight.$type, filtre.semantic.typography.family.$type],
     ['dimension', 'number', 'fontFamily']);
-  // La résolution d'un tel alias est la case 1.7 : ici, la cible exclue reste absente et le constat d'aujourd'hui la dit.
-  assert.deepEqual([filtre.semantic.lineheight.base.$value, filtre.semantic.typography.weight.$value], [null, null]);
-  assert.equal(sortie.warnings.length, 3);
+  // Les cibles exclues se lisent en valeur finale (1.7) : rien n'est perdu, donc aucun constat.
+  assert.deepEqual([filtre.semantic.lineheight.base.$value, filtre.semantic.typography.weight.$value], [{ value: 4, unit: 'px' }, 700]);
+  assert.equal(sortie.warnings.length, 0);
 });
-
-test.todo('1.7 : un alias vers une variable exclue suit sa chaîne jusqu’à la première variable exportée, sinon s’écrit en valeur finale');
 
 test('un easing sans courbe d’une collection gardée reste écarté sous le constat d’aujourd’hui', () => {
   const primitives = collection('primitives', 'Primitives', ['Mode 1']);

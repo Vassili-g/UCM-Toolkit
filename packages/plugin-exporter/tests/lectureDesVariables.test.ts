@@ -68,9 +68,9 @@ const avantLeLot = [
     bilan: '6ce25c492f81234bc36697d4cb38e5e26ce5f2cadf660c495f537789113f6d90',
   },
   {
-    nom: '3 000 variables', creer: fichierDeTaille, octets: 577637,
-    contenu: 'e7401c6d41e814894c9c20b89e44dc03c9d75ea86af744182b851af1225ced01',
-    bilan: '7c6b91ec4f4ad08210499c0c38ed05750d96f69f975cdb62d769ae705169f76a',
+    nom: '3 000 variables', creer: fichierDeTaille, octets: 579587,
+    contenu: '2b2665b672a47f52908a07dbf2b19e5bcb39fc5a3620af29834f89d3a33a4bd2',
+    bilan: 'f2983e991f9ac72bad259646c55b0f7de4eb0d8b111a7770652aa998da13cdb1',
   },
 ];
 
@@ -147,10 +147,14 @@ test('la lecture distante garde les modes et le défaut sans importer la variabl
     assert.deepEqual(appels.collections, [distante.id]);
     assert.deepEqual(appels.imports, []);
     const lectureLocale = { ...lecture, variablesDistantes: [], collectionsDistantes: [] };
-    assert.deepEqual(moteur.construireLesTokens(lecture), moteur.construireLesTokens(lectureLocale));
+    // La library lue donne sa valeur à l'alias (P23, 1.7) ; sans elle, l'alias reste sans valeur.
     const arbre = JSON.parse(moteur.construireLesTokens(lecture).content);
-    assert.equal(arbre.theme.dimensions.valeur.$type, 'dimension');
-    assert.equal(arbre.theme.dimensions.valeur.$value, null);
+    assert.equal(arbre.theme.dimensions.valeur.$type, 'number');
+    assert.equal(arbre.theme.dimensions.valeur.$value, 0.2);
+    assert.deepEqual(arbre.theme.dimensions.valeur.$extensions['com.ucm.modes'], { clair: 0.2, sombre: 0.8 });
+    const sansLibrary = JSON.parse(moteur.construireLesTokens(lectureLocale).content);
+    assert.equal(sansLibrary.theme.dimensions.valeur.$type, 'dimension');
+    assert.equal(sansLibrary.theme.dimensions.valeur.$value, null);
   }, { variablesDistantes: [cible], collectionsDistantes: [distante] });
 });
 

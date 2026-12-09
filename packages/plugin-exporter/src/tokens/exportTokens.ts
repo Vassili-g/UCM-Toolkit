@@ -2,8 +2,8 @@
 /**
  * Commande « Export tokens » : exporte toutes les variables locales du
  * fichier Figma en un arbre DTCG (`tokens.json`), consommable par Style
- * Dictionary 5. Principe fondamental : la chaîne d'alias est préservée,
- * un alias devient une référence `"{cible}"`, jamais sa valeur finale.
+ * Dictionary 5. Un alias cite la première variable exportée de sa chaîne.
+ * Une chaîne exclue sans cible exportée et une couleur composée donnent leur valeur finale.
  *
  * Le fichier suit la version `TOKENS_FORMAT_VERSION` du format de tokens :
  * couleurs et dimensions dans la forme du module DTCG 2025.10, et la marque
@@ -20,6 +20,7 @@ import {
   EXTENSION_VERSION_TOKENS,
   MODE_DE_BASE,
   TOKENS_FORMAT_VERSION,
+  axeDesExtensions,
   deciderAxesDesCollections,
   courbeDeToken,
   dureeDeToken,
@@ -29,7 +30,7 @@ import {
   poidsDeGraisse,
   tokenCssVariable,
 } from '@ucm-kit/core/format';
-import { refusDesNomsCss } from '@ucm-kit/core/lecteurs/navigateur';
+import { cheminDeReference, indexerTokensDtcg, refusDesNomsCss, valeurDansLeContexte } from '@ucm-kit/core/lecteurs/navigateur';
 import { famillesDeTokens } from './familles';
 import type { LiaisonsDeTextStyles } from './familles';
 import { graissesNumeriques } from './graisses';
@@ -55,7 +56,7 @@ import {
 import type { CouleurComposee, VariableIndex } from 'ucm-plugin-socle/src/composant/variables';
 import { serializeJson } from 'ucm-plugin-socle/src/composant/contract/serializeJson';
 import { noterLesParties, partiesDe, pointDe, pousserSansNode } from 'ucm-plugin-socle/src/composant/contract/localisation';
-import type { PointACorriger } from 'ucm-plugin-socle/src/composant/contract/localisation';
+import type { Constat, PointACorriger } from 'ucm-plugin-socle/src/composant/contract/localisation';
 import type { Annonce } from 'ucm-plugin-socle/src/composant/annonce';
 
 /** Ce que la commande renvoie à l'UI : le fichier à télécharger + un bilan. */
@@ -239,6 +240,13 @@ export type ExportContext = {
   familles: ReadonlySet<string>;
   /** Les axes que l'export retient, par identifiant de collection. */
   axes: ReadonlyMap<string, AxeDeCollection>;
+  /**
+   * Les identifiants des modes que le choix écarte. Une variable exportée dont le mode d'une chaîne est écarté
+   * ne se cite pas dans ce mode : la chaîne lit sa valeur, comme celle d'une variable non exportée.
+   */
+  modesEcartes?: ReadonlySet<string>;
+  /** Les variables dont `constaterLesAliasesManquants` a déjà dit l'alias introuvable, pour ne pas le redire. */
+  dejaDits?: Set<string>;
 };
 
 /**
@@ -269,12 +277,27 @@ export function aliasCites(raw: unknown): VariableAlias[] {
   ];
 }
 
-/** La variable publiée que vise `id`, ou null : absente de l'export, ou déjà vue sur cette chaîne. */
-function variableDeLaChaine(id: string, vus: Set<string>, ctx: ExportContext): Variable | null {
-  const cible = ctx.pathById.has(id) ? ctx.variableById.get(id) : undefined;
-  if (!cible || vus.has(id)) return null;
-  vus.add(id);
-  return cible;
+/**
+ * La variable que la chaîne peut lire : une variable exportée, ou une variable connue que le fichier ne publie
+ * pas, écartée par le choix ou de library, dont la collection se lit. Une variable que le moteur écarte lui-même
+ * (collision de chemin, easing sans courbe) n'en est pas une, M17 : la chaîne s'arrête là, comme avant.
+ */
+function variableDeLaChaine(id: string, ctx: ExportContext): Variable | undefined {
+  const cible = ctx.variableById.get(id);
+  if (!cible) return undefined;
+  if (ctx.pathById.has(id)) return cible;
+  return ctx.cheminsConnus?.has(id) && ctx.collectionById.has(cible.variableCollectionId) ? cible : undefined;
+}
+
+/**
+ * Le mode de la collection de `variable` qui porte le même nom normalisé que `nom` (le mode que l'export
+ * décrit, gardé d'un bout à l'autre de la chaîne), sinon son mode par défaut.
+ */
+function modeChoisi(variable: Variable, nom: string, ctx: Pick<ExportContext, 'collectionById'>): VariableCollection['modes'][number] | undefined {
+  const collection = ctx.collectionById.get(variable.variableCollectionId);
+  if (!collection) return undefined;
+  return collection.modes.find((candidat) => normalizeName(candidat.name) === nom)
+    ?? collection.modes.find((candidat) => candidat.modeId === collection.defaultModeId);
 }
 
 /**
@@ -283,76 +306,263 @@ function variableDeLaChaine(id: string, vus: Set<string>, ctx: ExportContext): V
  * la chaîne), sinon dans son mode par défaut.
  */
 export function valeurDansLeMode(variable: Variable, nom: string, ctx: Pick<ExportContext, 'collectionById'>): unknown {
-  const collection = ctx.collectionById.get(variable.variableCollectionId);
-  if (!collection) return undefined;
-  const mode = collection.modes.find((candidat) => normalizeName(candidat.name) === nom)
-    ?? collection.modes.find((candidat) => candidat.modeId === collection.defaultModeId);
+  const mode = modeChoisi(variable, nom, ctx);
   return mode ? variable.valuesByMode[mode.modeId] : undefined;
+}
+
+/**
+ * Une variable exportée se cite dans le mode `nom` quand le fichier publie ce mode de sa collection : le lecteur
+ * la lit alors dans le même mode que la chaîne. Dans un mode que le choix écarte, il la lirait dans le mode par
+ * défaut, et la feuille perdrait la valeur de ce mode.
+ */
+function estCitable(cible: Variable, nom: string, ctx: ExportContext): boolean {
+  if (!ctx.pathById.has(cible.id)) return false;
+  const mode = modeChoisi(cible, nom, ctx);
+  return !(mode && ctx.modesEcartes?.has(mode.modeId));
+}
+
+/** Pourquoi une chaîne d'alias ne mène à aucune valeur. */
+type CauseDEchec = 'introuvable' | 'cycle' | 'vide' | 'illisible' | 'sans-courbe';
+
+/**
+ * `rang` : le rang du maillon fautif, 1 pour la cible de la feuille elle-même ; `nonPubliee` : la chaîne a traversé
+ * une variable que le fichier ne cite pas, donc ce que la feuille perd n'est dit nulle part ailleurs ; `variable` :
+ * la variable où la chaîne s'arrête, quand elle en nomme une.
+ */
+type EchecDeChaine = { cause: CauseDEchec; rang: number; nonPubliee: boolean; variable?: Variable };
+
+/** Une opacité rencontrée sur la chaîne : sa fraction, et la première variable exportée citable où son alias aboutit. */
+type SourceDOpacite = { fraction: number | null; aliasee: boolean; reference?: string };
+
+type FinDeChaine =
+  | { genre: 'citation'; id: string }
+  | { genre: 'valeur'; brute: unknown; variable?: Variable }
+  | { genre: 'echec' };
+
+type Chaine = {
+  fin: FinDeChaine;
+  /** Les opacités que la chaîne a traversées, de la feuille jusqu'à sa fin. */
+  opacites: SourceDOpacite[];
+  echecs: EchecDeChaine[];
+};
+
+/** Une valeur écrite d'une seule façon, quel que soit l'ordre de ses clés. */
+function canonique(valeur: unknown): string {
+  if (Array.isArray(valeur)) return `[${valeur.map(canonique).join(',')}]`;
+  if (valeur && typeof valeur === 'object') {
+    return `{${Object.keys(valeur).sort().map((cle) => `${JSON.stringify(cle)}:${canonique((valeur as Record<string, unknown>)[cle])}`).join(',')}}`;
+  }
+  return JSON.stringify(valeur) ?? 'undefined';
 }
 
 /**
  * L'opacité d'une couleur composée, en fraction de 0 à 1. Une opacité liée suit la
  * chaîne de variables FLOAT (nombre, ou alias simple vers une autre variable) ; le
- * nombre où elle aboutit sort de 0 à 100 et se ramène dans [0, 1]. Une cible que le
- * fichier ne publie pas, un cycle ou une valeur qui n'est pas un nombre fini
- * rendent null.
+ * nombre où elle aboutit sort de 0 à 100 et se ramène dans [0, 1]. Une cible que la
+ * chaîne ne lit pas, un cycle ou une valeur qui n'est pas un nombre fini rendent une
+ * fraction nulle. `reference` nomme la première variable exportée citable de la chaîne.
  */
-function fractionDOpacite(opacite: NonNullable<MaillonDAlias['opacite']>, nomDuMode: string, ctx: ExportContext): number | null {
-  if ('fraction' in opacite) return opacite.fraction;
-  const nom = normalizeName(nomDuMode);
+function sourceDOpacite(
+  opacite: NonNullable<MaillonDAlias['opacite']>,
+  nom: string,
+  ctx: ExportContext,
+): { source: SourceDOpacite; echecs: EchecDeChaine[] } {
+  if ('fraction' in opacite) return { source: { fraction: opacite.fraction, aliasee: false }, echecs: [] };
+  const source: SourceDOpacite = { fraction: null, aliasee: true };
   const vus = new Set<string>();
+  let nonPubliee = false;
+  let rang = 0;
   let id = opacite.alias.id;
   for (;;) {
-    const cible = variableDeLaChaine(id, vus, ctx);
-    if (!cible) return null;
+    rang += 1;
+    const echec = (cause: CauseDEchec) => ({ source, echecs: [{ cause, rang, nonPubliee }] });
+    if (vus.has(id)) return echec('cycle');
+    vus.add(id);
+    const cible = variableDeLaChaine(id, ctx);
+    if (!cible) return echec('introuvable');
+    if (estCitable(cible, nom, ctx)) {
+      source.reference ??= id;
+    } else {
+      nonPubliee = true;
+    }
     const valeur = valeurDansLeMode(cible, nom, ctx);
-    if (typeof valeur === 'number') return Number.isFinite(valeur) ? Math.min(1, Math.max(0, valeur / 100)) : null;
+    if (typeof valeur === 'number') {
+      if (!Number.isFinite(valeur)) return echec('illisible');
+      source.fraction = Math.min(1, Math.max(0, valeur / 100));
+      return { source, echecs: [] };
+    }
+    if (valeur === undefined) return echec('vide');
     const suivant = firstVariableAlias(valeur);
-    if (!suivant) return null;
+    if (!suivant) return echec('illisible');
     id = suivant.id;
   }
 }
 
 /**
- * La couleur où aboutit la chaîne d'alias qui part de `depart`. Son alpha est
- * celui de la couleur littérale, multiplié par l'opacité de chaque couleur
- * composée rencontrée, départ compris. Une couleur brute composée termine la
- * chaîne, comme une couleur littérale.
+ * La chaîne d'alias qui part de `depart`, lue dans le mode de nom `nom` à chaque maillon.
  *
- * À chaque maillon, la variable cible se lit dans le mode de sa collection qui
- * porte le même nom normalisé que `nomDuMode`, sinon dans son mode par défaut,
- * pour la couleur comme pour l'opacité. Une cible que le fichier ne publie pas, un
- * cycle ou une valeur qui n'est pas une couleur rendent null : la valeur publiée
- * est alors `null`, comme celle d'un alias vers une variable absente.
+ * `arret: 'citation'` s'arrête à la première variable exportée citable : la feuille la cite, et le lecteur lit
+ * la suite. `arret: 'fin'` va jusqu'au littéral : c'est la couleur finale d'une couleur composée. Une variable
+ * non exportée, écartée par le choix ou de library, se lit comme une variable exportée : D2.
+ *
+ * Quand le maillon est une couleur composée, son opacité entre dans `opacites`, comme celle de chaque couleur
+ * composée traversée ensuite.
  */
-function couleurFinale(depart: MaillonDAlias, nomDuMode: string, ctx: ExportContext): RGBA | null {
-  const nom = normalizeName(nomDuMode);
+function suivre(depart: MaillonDAlias, nom: string, ctx: ExportContext, arret: 'citation' | 'fin'): Chaine {
+  const chaine: Chaine = { fin: { genre: 'echec' }, opacites: [], echecs: [] };
   const vus = new Set<string>();
+  let nonPubliee = false;
+  let rang = 0;
   let maillon = depart;
-  let produit = 1;
   for (;;) {
     if (maillon.opacite) {
-      const fraction = fractionDOpacite(maillon.opacite, nomDuMode, ctx);
-      if (fraction === null) return null;
-      produit *= fraction;
+      const { source, echecs } = sourceDOpacite(maillon.opacite, nom, ctx);
+      chaine.opacites.push(source);
+      chaine.echecs.push(...echecs);
     }
     if ('rgba' in maillon.couleur) {
-      const { r, g, b, a } = maillon.couleur.rgba;
-      return { r, g, b, a: a * produit };
+      chaine.fin = { genre: 'valeur', brute: maillon.couleur.rgba };
+      return chaine;
     }
-    const cible = variableDeLaChaine(maillon.couleur.alias.id, vus, ctx);
-    if (!cible) return null;
+    const id = maillon.couleur.alias.id;
+    rang += 1;
+    const echec = (cause: CauseDEchec, variable?: Variable): Chaine => {
+      chaine.echecs.push({ cause, rang, nonPubliee, ...(variable ? { variable } : {}) });
+      chaine.fin = { genre: 'echec' };
+      return chaine;
+    };
+    if (vus.has(id)) return echec('cycle');
+    vus.add(id);
+    const cible = variableDeLaChaine(id, ctx);
+    if (!cible) return echec('introuvable');
+    const citable = estCitable(cible, nom, ctx);
+    if (!citable) nonPubliee = true;
     const valeur = valeurDansLeMode(cible, nom, ctx);
+    if (citable && arret === 'citation') {
+      chaine.fin = { genre: 'citation', id };
+      return chaine;
+    }
+    if (valeur === undefined) return echec('vide', cible);
     const suivant = maillonDAlias(valeur);
     if (suivant) {
       maillon = suivant;
       continue;
     }
-    if (!valeur || typeof valeur !== 'object') return null;
-    const { r, g, b, a } = valeur as Partial<RGBA>;
-    if (typeof r !== 'number' || typeof g !== 'number' || typeof b !== 'number') return null;
-    return { r, g, b, a: (typeof a === 'number' ? a : 1) * produit };
+    chaine.fin = { genre: 'valeur', brute: valeur, variable: cible };
+    return chaine;
   }
+}
+
+/**
+ * La couleur où aboutit la chaîne d'alias qui part de `depart`, avec la chaîne lue. Son alpha est
+ * celui de la couleur littérale, multiplié par l'opacité de chaque couleur
+ * composée rencontrée, départ compris. Une couleur brute composée termine la
+ * chaîne, comme une couleur littérale.
+ *
+ * À chaque maillon, la variable cible se lit dans le mode de sa collection qui
+ * porte le même nom normalisé que `nomDuMode`, sinon dans son mode par défaut, pour la couleur
+ * comme pour l'opacité, qu'elle soit exportée ou non. Une cible que la chaîne ne lit pas, un cycle
+ * ou une valeur qui n'est pas une couleur rendent une couleur nulle : la valeur publiée est alors
+ * `null`, comme celle d'un alias vers une variable absente.
+ */
+function couleurFinale(depart: MaillonDAlias, nomDuMode: string, ctx: ExportContext): { couleur: RGBA | null; chaine: Chaine } {
+  const chaine = suivre(depart, normalizeName(nomDuMode), ctx, 'fin');
+  if (chaine.fin.genre !== 'valeur' || chaine.opacites.some(({ fraction }) => fraction === null)) return { couleur: null, chaine };
+  const valeur = chaine.fin.brute;
+  if (!valeur || typeof valeur !== 'object') return { couleur: null, chaine };
+  const { r, g, b, a } = valeur as Partial<RGBA>;
+  if (typeof r !== 'number' || typeof g !== 'number' || typeof b !== 'number') return { couleur: null, chaine };
+  const produit = chaine.opacites.reduce((total, { fraction }) => total * (fraction as number), 1);
+  return { couleur: { r, g, b, a: (typeof a === 'number' ? a : 1) * produit }, chaine };
+}
+
+/** Ce que le designer lit d'un alias dont la cible n'est pas publiée : la phrase est la même pour `constaterLesAliasesManquants` et pour une chaîne D2. */
+function constatDeLAliasManquant(easingEcartee?: string): Constat {
+  return easingEcartee !== undefined
+    ? {
+      famille: 'fichier',
+      manque: `elle cite la variable « ${easingEcartee} », que le fichier de tokens ne publie pas.`,
+      impact: 'Le développeur n’aura pas sa valeur.',
+      action: `Choisissez Linear ou Custom bezier pour « ${easingEcartee} », puis réexportez.`,
+    }
+    : {
+      famille: 'fichier',
+      manque: 'elle cite une variable introuvable.',
+      impact: 'Le développeur n’aura pas sa valeur.',
+      action: 'Remplacez sa référence par une variable accessible dans Figma, puis réexportez.',
+    };
+}
+
+/**
+ * Dit une chaîne d'alias qui ne mène à aucune valeur. La cible de la feuille elle-même, absente du fichier,
+ * reste dite par `constaterLesAliasesManquants`. Une chaîne qui ne traverse que des variables exportées
+ * reste dite par la variable fautive, qui est exportée : seule une chaîne qui en traverse une que le fichier
+ * ne cite pas perd une valeur sans que rien d'autre la dise.
+ */
+function direLEchec(variable: Variable, echec: EchecDeChaine, warnings: string[], dits: Set<string>, ctx: ExportContext): void {
+  if (!echec.nonPubliee || (echec.cause === 'introuvable' && echec.rang === 1)) return;
+  const cle = `${echec.cause}\u0000${echec.variable?.id ?? ''}`;
+  if (dits.has(cle)) return;
+  dits.add(cle);
+  const sujet = `Variable « ${variable.name} »`;
+  switch (echec.cause) {
+    case 'introuvable':
+      // Une seule phrase par variable, comme `constaterLesAliasesManquants`.
+      if (ctx.dejaDits?.has(variable.id)) return;
+      ctx.dejaDits?.add(variable.id);
+      pousserSansNode(warnings, sujet, constatDeLAliasManquant());
+      return;
+    case 'sans-courbe':
+      pousserSansNode(warnings, sujet, constatDeLAliasManquant(echec.variable?.name ?? ''));
+      return;
+    case 'cycle':
+      pousserSansNode(warnings, sujet, {
+        famille: 'fichier',
+        manque: 'sa chaîne de références revient sur elle-même.',
+        impact: 'Le développeur n’aura pas sa valeur.',
+        action: 'Défaites la boucle entre ces variables dans Figma, puis réexportez.',
+      });
+      return;
+    case 'vide':
+      pousserSansNode(warnings, sujet, {
+        famille: 'fichier',
+        manque: `elle cite « ${echec.variable?.name ?? ''} », qui n’a pas de valeur dans ce mode.`,
+        impact: 'Le développeur n’aura pas sa valeur.',
+        action: 'Donnez une valeur à ce mode dans Figma, puis réexportez.',
+      });
+      return;
+    case 'illisible':
+      pousserSansNode(warnings, sujet, {
+        famille: 'fichier',
+        manque: 'la valeur où sa chaîne de références aboutit est illisible.',
+        impact: 'Le développeur n’aura pas sa valeur.',
+        action: 'Vérifiez dans Figma que les variables qu’elle cite portent une valeur du même type, puis réexportez.',
+      });
+  }
+}
+
+/**
+ * Le littéral où une chaîne aboutit, quand il ne se lit pas comme une valeur du type de la feuille : une couleur sans
+ * canaux, un nombre qui n'en est pas un, un easing sans courbe. Le fichier écrirait sinon un objet de l'API Figma.
+ */
+function litteralIllisible(type: VariableResolvedDataType, brute: unknown, finale: Variable | undefined): EchecDeChaine | null {
+  const echec = (cause: CauseDEchec): EchecDeChaine => ({ cause, rang: 0, nonPubliee: true, ...(finale ? { variable: finale } : {}) });
+  switch (type) {
+    case 'COLOR': {
+      const { r, g, b } = (brute && typeof brute === 'object' ? brute : {}) as Partial<RGBA>;
+      return typeof r === 'number' && typeof g === 'number' && typeof b === 'number' ? null : echec('illisible');
+    }
+    case 'FLOAT':
+    case 'TIMING':
+      return typeof brute === 'number' && Number.isFinite(brute) ? null : echec('illisible');
+    case 'BOOLEAN':
+      return typeof brute === 'boolean' ? null : echec('illisible');
+    case 'STRING':
+      return typeof brute === 'string' ? null : echec('illisible');
+    case 'EASING':
+      return 'courbe' in courbeDeToken(brute) ? null : echec('sans-courbe');
+  }
+  return typeInconnu(type);
 }
 
 /**
@@ -436,28 +646,98 @@ export function buildLeaf(
     return formater(raw, mode?.name ?? '');
   };
 
+  const dits = new Set<string>();
+  const dire = (echec: EchecDeChaine) => direLEchec(variable, echec, warnings, dits, ctx);
+  // Une valeur n'est lue qu'une fois par nom de mode : `$value`, `com.ucm.modes` et `com.ucm.aliasOpacity` la partagent.
+  const citations = new Map<unknown, Map<string, Chaine>>();
+  const finales = new Map<unknown, Map<string, ReturnType<typeof couleurFinale>>>();
+  const memoire = <T>(table: Map<unknown, Map<string, T>>, raw: unknown, nom: string, lire: () => T): T => {
+    let parNom = table.get(raw);
+    if (!parNom) table.set(raw, parNom = new Map());
+    if (!parNom.has(nom)) parNom.set(nom, lire());
+    return parNom.get(nom) as T;
+  };
+  const chaineDe = (raw: unknown, maillon: MaillonDAlias, nomDuMode: string): Chaine => {
+    const nom = normalizeName(nomDuMode);
+    return memoire(citations, raw, nom, () => {
+      const chaine = suivre(maillon, nom, ctx, 'citation');
+      chaine.echecs.forEach(dire);
+      return chaine;
+    });
+  };
+  const finaleDe = (raw: unknown, maillon: MaillonDAlias, nomDuMode: string) => {
+    return memoire(finales, raw, normalizeName(nomDuMode), () => {
+      const finale = couleurFinale(maillon, nomDuMode, ctx);
+      finale.chaine.echecs.forEach(dire);
+      return finale;
+    });
+  };
+
+  /** Un littéral dans la forme de `$value`. Chaque littéral d'une graisse `number` est un nom que la table connaît. */
+  const litteral = (brute: VariableValue): unknown => {
+    // Une surcharge d'extension n'entre pas dans la décision de graisse : un nom qu'elle seule porte reste la chaîne de Figma.
+    if (graisse) return poidsDeGraisse(brute) ?? brute;
+    return formatValue(brute, variable.resolvedType, rootPath, root.scopes, ctx.espace);
+  };
+
   /**
    * Une valeur de Figma dans la forme de `$value` : référence pour un alias
-   * simple, couleur finale pour un alias avec opacité (la référence et
-   * l'opacité vont dans `com.ucm.aliasOpacity`), littéral sinon. `nomDuMode` est
-   * le mode que la valeur décrit : il guide la chaîne d'un alias avec opacité.
+   * simple vers une variable exportée, couleur finale pour une couleur composée
+   * (la référence et l'opacité vont dans `com.ucm.aliasOpacity`), littéral sinon.
+   * Un alias dont la chaîne traverse une variable que le fichier ne publie pas
+   * s'arrête à la première variable exportée qu'elle atteint, et s'écrit en valeur
+   * finale quand elle n'en atteint aucune : D2. Si la chaîne traverse une opacité, la feuille
+   * prend la forme d'une couleur composée. `nomDuMode` est le mode que la valeur décrit :
+   * il guide la chaîne.
    */
   function formater(raw: VariableValue, nomDuMode: string): unknown {
     const maillon = maillonDAlias(raw);
-    if (maillon) {
-      if (maillon.opacite !== null) {
-        const couleur = couleurFinale(maillon, nomDuMode, ctx);
-        return couleur ? couleurDtcg(couleur, ctx.espace) : null;
+    if (!maillon) return litteral(raw);
+    const chaine = chaineDe(raw, maillon, nomDuMode);
+    if (maillon.opacite === null && chaine.opacites.length === 0) {
+      const fin = chaine.fin;
+      if (fin.genre === 'citation') return `{${pathById.get(fin.id)}}`;
+      if (fin.genre === 'echec') return null;
+      const illisible = litteralIllisible(variable.resolvedType, fin.brute, fin.variable);
+      if (illisible) {
+        dire(illisible);
+        return null;
       }
-      // Sans opacité, la couleur est un alias : `maillonDAlias` n'a pas d'autre forme.
-      const target = 'alias' in maillon.couleur ? pathById.get(maillon.couleur.alias.id) : undefined;
-      return target ? `{${target}}` : null;
+      return litteral(fin.brute as VariableValue);
     }
-    // Chaque littéral d'une graisse décidée `number` est un nom que la table
-    // connaît. Une surcharge d'extension n'entre pas dans cette décision : un
-    // nom qu'elle seule porte reste la chaîne de Figma.
-    if (graisse) return poidsDeGraisse(raw) ?? raw;
-    return formatValue(raw, variable.resolvedType, rootPath, root.scopes, ctx.espace);
+    const { couleur } = finaleDe(raw, maillon, nomDuMode);
+    return couleur ? couleurDtcg(couleur, ctx.espace) : null;
+  }
+
+  /**
+   * L'entrée de `com.ucm.aliasOpacity` d'une valeur, ou null quand sa chaîne ne traverse aucune opacité.
+   * `reference` cite la première variable exportée côté couleur, et manque quand la chaîne n'en rencontre
+   * aucune : le lecteur lit un `null` comme une variable absente. `opacity` porte le produit des opacités
+   * traversées avant cette variable, ou sur toute la chaîne sans elle. `opacityReference` n'est écrit que
+   * si l'opacité est la valeur d'une seule variable exportée, sans autre opacité traversée : le lecteur lit
+   * `opacityReference` avant `opacity` et perdrait sinon un facteur sans message.
+   */
+  function entreeDOpacite(raw: VariableValue, nomDuMode: string) {
+    const maillon = maillonDAlias(raw);
+    if (!maillon) return null;
+    const { opacites, fin } = chaineDe(raw, maillon, nomDuMode);
+    if (opacites.length === 0) return null;
+    const citee = (id: string) => `{${pathById.get(id)}}`;
+    const reference = 'alias' in maillon.couleur
+      ? fin.genre === 'citation' ? citee(fin.id) : fin.genre === 'echec' ? null : undefined
+      : undefined;
+    const opacity = opacites.some(({ fraction }) => fraction === null)
+      ? null
+      : opacites.reduce((produit, { fraction }) => produit * (fraction as number), 1);
+    const seule = opacites.length === 1 && opacites[0].aliasee ? opacites[0] : undefined;
+    const opacityReference = seule === undefined ? undefined
+      : seule.reference !== undefined ? citee(seule.reference)
+        : seule.fraction === null ? null : undefined;
+    return {
+      ...(reference !== undefined ? { reference } : {}),
+      opacity,
+      ...(opacityReference !== undefined ? { opacityReference } : {}),
+    };
   }
 
   /**
@@ -524,17 +804,8 @@ export function buildLeaf(
     // Premier conservé, comme pour `com.ucm.modes`.
     if (nomsVus.has(nom)) continue;
     nomsVus.add(nom);
-    const maillon = maillonDAlias(variable.valuesByMode[mode.modeId]);
-    if (!maillon || maillon.opacite === null) continue;
-    const reference = (id: string) => {
-      const cible = pathById.get(id);
-      return cible ? `{${cible}}` : null;
-    };
-    opacites.set(nom, {
-      ...('alias' in maillon.couleur ? { reference: reference(maillon.couleur.alias.id) } : {}),
-      opacity: fractionDOpacite(maillon.opacite, mode.name, ctx),
-      ...('alias' in maillon.opacite ? { opacityReference: reference(maillon.opacite.alias.id) } : {}),
-    });
+    const entree = entreeDOpacite(variable.valuesByMode[mode.modeId], mode.name);
+    if (entree) opacites.set(nom, entree);
   }
   if (opacites.size > 0) extensions[EXTENSION_ALIAS_OPACITE_TOKENS] = Object.fromEntries(opacites);
   if (Object.keys(extensions).length > 0) leaf.$extensions = extensions;
@@ -1311,6 +1582,7 @@ export function releverLesAliasesManquants(
   axes: ReadonlyMap<string, AxeDeCollection>,
   easingsEcartees: ReadonlyMap<string, string>,
   modesEcartes: ReadonlySet<string> = new Set(),
+  resolubles: Iterable<Variable> = [],
 ): { variable: Variable; cible: string; easingEcartee: string | undefined }[] {
   const entrees: VariableDuCatalogue[] = [];
   const variableDeLEntree = new Map<string, Variable>();
@@ -1367,6 +1639,15 @@ export function releverLesAliasesManquants(
     }
   }
 
+  // Une variable que la chaîne lit sans la publier (écartée par le choix, de library) est une cible présente : elle
+  // n'est l'origine d'aucun constat, faute de valeur au catalogue.
+  for (const variable of resolubles) {
+    entrees.push({
+      cle: variable.id, nom: variable.name, collection: variable.variableCollectionId,
+      type: variable.resolvedType as VariableDuCatalogue['type'], etat: 'presente', valeurs: {},
+    });
+  }
+
   const constats = controlerLesAliasesManquants({
     version: 1,
     library: null,
@@ -1401,7 +1682,10 @@ export function releverLesAliasesManquants(
   return releve;
 }
 
-/** Nomme chaque alias manquant relevé par le catalogue partagé avec la liste des collections. */
+/**
+ * Nomme chaque alias manquant relevé par le catalogue partagé avec la liste des collections. Rend les
+ * variables dont l'alias introuvable est dit, pour que la lecture d'une chaîne ne le redise pas.
+ */
 function constaterLesAliasesManquants(
   collections: readonly VariableCollection[],
   collectionById: ReadonlyMap<string, VariableCollection>,
@@ -1409,23 +1693,15 @@ function constaterLesAliasesManquants(
   axes: ReadonlyMap<string, AxeDeCollection>,
   easingsEcartees: ReadonlyMap<string, string>,
   modesEcartes: ReadonlySet<string>,
+  resolubles: Iterable<Variable>,
   warnings: string[],
-): void {
-  for (const { variable, easingEcartee } of releverLesAliasesManquants(collections, collectionById, publiees, axes, easingsEcartees, modesEcartes)) {
-    pousserSansNode(warnings, `Variable « ${variable.name} »`, easingEcartee !== undefined
-      ? {
-        famille: 'fichier',
-        manque: `elle cite la variable « ${easingEcartee} », que le fichier de tokens ne publie pas.`,
-        impact: 'Le développeur n’aura pas sa valeur.',
-        action: `Choisissez Linear ou Custom bezier pour « ${easingEcartee} », puis réexportez.`,
-      }
-      : {
-        famille: 'fichier',
-        manque: 'elle cite une variable introuvable.',
-        impact: 'Le développeur n’aura pas sa valeur.',
-        action: 'Remplacez sa référence par une variable accessible dans Figma, puis réexportez.',
-      });
+): Set<string> {
+  const dits = new Set<string>();
+  for (const { variable, easingEcartee } of releverLesAliasesManquants(collections, collectionById, publiees, axes, easingsEcartees, modesEcartes, resolubles)) {
+    pousserSansNode(warnings, `Variable « ${variable.name} »`, constatDeLAliasManquant(easingEcartee));
+    if (easingEcartee === undefined) dits.add(variable.id);
   }
+  return dits;
 }
 
 /** Nomme au designer les familles que l'export n'a pas pu typer. */
@@ -1552,6 +1828,217 @@ function perimetreDeLExport(lecture: LectureDesVariables, choix: EtatDuChoix | u
   return { collections, variables, cheminsEcartes, modesEcartes };
 }
 
+/** Une collection dont des modes se perdent, et les variables exportées qui en perdent la valeur. */
+type PerteDeModes = { collection: VariableCollection; variables: Variable[] };
+
+/**
+ * Compare les valeurs réellement publiées, dans les contextes de même nom du fichier complet.
+ * Le lecteur du kit choisit les modes et les surcharges ; les références de couleur et d'opacité
+ * gardent leurs dépendances pour nommer chaque feuille touchée, y compris les relais exportés.
+ */
+function modesPerdus(
+  lecture: LectureDesVariables,
+  choix: EtatDuChoix | undefined,
+  filtre: TokensExport,
+  ctx: ExportContext,
+): Map<string, PerteDeModes> {
+  const pertes = new Map<string, PerteDeModes>();
+  if (!choix && lecture.variablesDistantes.length === 0) return pertes;
+  const complete = {
+    ...lecture,
+    collections: [...lecture.collections, ...lecture.collectionsDistantes],
+    variables: [...lecture.variables, ...lecture.variablesDistantes],
+    collectionsDistantes: [], variablesDistantes: [],
+  };
+  const complet = JSON.parse(construireSansLesPertes(complete).content);
+  const reduit = JSON.parse(filtre.content);
+  type Feuille = { $value: unknown; $type?: string; $extensions?: Record<string, any> };
+  type Declaration = { modes: string[]; default: string; extensions?: Record<string, unknown> };
+  type Lecture = { valeur: unknown; dependances: Set<string> };
+  const axesDe = (document: Record<string, any>): Record<string, Declaration> => document.$extensions?.[EXTENSION_AXES_TOKENS] ?? {};
+  const axesComplets = axesDe(complet);
+  const axesFiltres = axesDe(reduit);
+  const indexComplet = indexerTokensDtcg(complet) as Map<string, Feuille>;
+  const indexFiltre = indexerTokensDtcg(reduit) as Map<string, Feuille>;
+  const noms = new Set(Object.values(axesComplets).flatMap((axe) => axe.modes));
+  const contextes: Record<string, string>[] = [{}];
+  for (const nom of noms) {
+    const contexte = Object.fromEntries(Object.entries(axesComplets).filter(([, axe]) => axe.modes.includes(nom)).map(([cle]) => [cle, nom]));
+    contextes.push(contexte);
+    for (const [cle, axe] of Object.entries(axesComplets)) {
+      for (const extension of Object.keys(axe.extensions ?? {})) contextes.push({ ...contexte, [axeDesExtensions(cle)]: extension });
+    }
+  }
+  const contexteFiltre = (contexte: Record<string, string>) => Object.fromEntries(Object.entries(contexte).filter(([cle, valeur]) => {
+    for (const [nom, axe] of Object.entries(axesFiltres)) {
+      if (cle === nom) return axe.modes.includes(valeur);
+      if (cle === axeDesExtensions(nom)) return Object.prototype.hasOwnProperty.call(axe.extensions ?? {}, valeur);
+    }
+    return false;
+  }));
+  const lecteur = (document: Record<string, any>, index: Map<string, Feuille>) => {
+    const memoire = new Map<string, Lecture>();
+    // Deux feuilles par document de lecture évitent de réindexer tout l'export à chaque référence.
+    const documents = new Map([...index].map(([chemin, feuille]) => {
+      const extensions = feuille.$extensions ?? {};
+      const surcharges = extensions[EXTENSION_SURCHARGES_TOKENS] ?? {};
+      const composition = {
+        $value: false,
+        $extensions: {
+          ...extensions,
+          [EXTENSION_MODES_TOKENS]: Object.fromEntries(Object.keys(extensions[EXTENSION_MODES_TOKENS] ?? {}).map((mode) => [mode, false])),
+          [EXTENSION_SURCHARGES_TOKENS]: Object.fromEntries(Object.entries(surcharges).map(([nom, parMode]) => [nom,
+            Object.fromEntries(Object.keys(parMode as object).map((mode) => [mode, true])),
+          ])),
+        },
+      };
+      return [chemin, { $extensions: document.$extensions, feuille, composition }] as const;
+    }));
+    const lire = (chemin: string, contexte: Record<string, string>, vus = new Set<string>()): Lecture => {
+      const cle = `${chemin}\u0000${JSON.stringify(contexte)}`;
+      if (vus.has(chemin)) return { valeur: null, dependances: new Set() };
+      const connue = memoire.get(cle);
+      if (connue) return connue;
+      const dependances = new Set([chemin]);
+      const feuille = index.get(chemin);
+      const documentDeLecture = documents.get(chemin);
+      if (!feuille || !documentDeLecture) return { valeur: null, dependances };
+      const suivants = new Set(vus).add(chemin);
+      const reference = (cible: string) => {
+        const lue = lire(cible, contexte, suivants);
+        lue.dependances.forEach((dependance) => dependances.add(dependance));
+        return lue.valeur;
+      };
+      const brute = valeurDansLeContexte(documentDeLecture, 'feuille', contexte);
+      const extensions = feuille.$extensions ?? {};
+      const nomAxe = extensions[EXTENSION_AXE_TOKENS];
+      const entrees = extensions[EXTENSION_ALIAS_OPACITE_TOKENS] ?? {};
+      const mode = typeof nomAxe === 'string' ? contexte[nomAxe] ?? axesDe(document)[nomAxe]?.default : undefined;
+      const entree = valeurDansLeContexte(documentDeLecture, 'composition', contexte) === true ? undefined
+        : mode !== undefined ? entrees[mode] : Object.keys(entrees).length === 1 ? Object.values(entrees)[0] : undefined;
+      let valeur = brute;
+      if (entree && typeof entree === 'object') {
+        const composee = entree as Record<string, any>;
+        const couleur = typeof composee.reference === 'string' ? reference(cheminDeReference(composee.reference) ?? '') : brute;
+        const taux = typeof composee.opacityReference === 'string' ? reference(cheminDeReference(composee.opacityReference) ?? '') : undefined;
+        const fraction = typeof composee.opacityReference === 'string'
+          ? typeof taux === 'number' && Number.isFinite(taux) ? Math.min(1, Math.max(0, taux / 100)) : null
+          : composee.opacityReference === undefined ? composee.opacity : null;
+        if (couleur && typeof couleur === 'object' && 'alpha' in couleur && typeof couleur.alpha === 'number' && typeof fraction === 'number') {
+          const alpha = composee.reference === undefined && composee.opacity > 0 ? Math.min(1, couleur.alpha / composee.opacity) : couleur.alpha;
+          valeur = { ...couleur, alpha: alpha * fraction };
+        } else valeur = null;
+      } else {
+        const cible = cheminDeReference(brute);
+        if (cible !== null) valeur = reference(cible);
+      }
+      const resultat = { valeur, dependances };
+      // Une boucle ne dépend pas seulement de sa feuille d'entrée.
+      if (valeur !== null) memoire.set(cle, resultat);
+      return resultat;
+    };
+    return lire;
+  };
+  const lireComplet = lecteur(complet, indexComplet);
+  const lireFiltre = lecteur(reduit, indexFiltre);
+  const memesValeurs = (a: unknown, b: unknown): boolean => {
+    if (canonique(a) === canonique(b)) return true;
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || !('alpha' in a) || !('alpha' in b)) return false;
+    if (typeof a.alpha !== 'number' || typeof b.alpha !== 'number') return false;
+    // Seule l'associativité des multiplications d'alpha peut changer les derniers bits.
+    return Math.abs(a.alpha - b.alpha) <= Number.EPSILON * 8 * Math.max(Math.abs(a.alpha), Math.abs(b.alpha))
+      && canonique({ ...a, alpha: 0 }) === canonique({ ...b, alpha: 0 });
+  };
+  const variablesCompletes = indexVariables(complete.variables, new Map(complete.collections.map((collection) => [collection.id, collection]))).variableByPath;
+  type EcartDeContexte = { variable: Variable; chemin: string; dependances: Set<string>; collections: Set<string> };
+  const ecartsParContexte = new Map<string, EcartDeContexte[]>();
+  const noter = (variable: Variable, collectionId: string) => {
+    const collection = ctx.collectionById.get(collectionId);
+    if (!collection) return;
+    const perte = pertes.get(collection.id) ?? { collection, variables: [] };
+    if (!perte.variables.includes(variable)) perte.variables.push(variable);
+    pertes.set(collection.id, perte);
+  };
+  for (const [chemin, feuille] of indexFiltre) {
+    const variable = variablesCompletes.get(chemin);
+    if (!variable || !indexComplet.has(chemin)) continue;
+    const origine = ctx.collectionById.get(variable.variableCollectionId);
+    const nomAxe = indexComplet.get(chemin)?.$extensions?.[EXTENSION_AXE_TOKENS];
+    const axe = typeof nomAxe === 'string' ? axesComplets[nomAxe] : undefined;
+    const axeFiltre = typeof nomAxe === 'string' ? axesFiltres[nomAxe] : undefined;
+    for (const contexte of contextes) {
+      if (axe) {
+        const mode = contexte[nomAxe];
+        if (mode !== undefined && !(axeFiltre?.modes ?? [axe.default]).includes(mode)) continue;
+        const extension = contexte[axeDesExtensions(nomAxe)];
+        if (extension !== undefined && !Object.prototype.hasOwnProperty.call(axeFiltre?.extensions ?? {}, extension)) continue;
+      }
+      const attendue = lireComplet(chemin, contexte);
+      if (attendue.valeur === null || attendue.valeur === undefined) continue;
+      const obtenue = lireFiltre(chemin, contexteFiltre(contexte));
+      if (memesValeurs(attendue.valeur, obtenue.valeur)) continue;
+      const cleContexte = JSON.stringify(contexte);
+      const ecart = { variable, chemin, dependances: obtenue.dependances, collections: new Set<string>() };
+      const ecarts = ecartsParContexte.get(cleContexte) ?? [];
+      ecarts.push(ecart);
+      ecartsParContexte.set(cleContexte, ecarts);
+      const nomDeLaFeuille = axe ? contexte[nomAxe] ?? axe.default
+        : normalizeName(origine?.modes.find((mode) => mode.modeId === origine.defaultModeId)?.name ?? '');
+      for (const dependance of attendue.dependances) {
+        if (dependance === chemin) continue;
+        const cible = variablesCompletes.get(dependance);
+        const collection = cible ? ctx.collectionById.get(cible.variableCollectionId) : undefined;
+        const axeCible = indexComplet.get(dependance)?.$extensions?.[EXTENSION_AXE_TOKENS];
+        const declaration = typeof axeCible === 'string' ? axesComplets[axeCible] : undefined;
+        if (!collection || !declaration) continue;
+        const mode = contexte[axeCible] ?? declaration.default;
+        const extension = contexte[axeDesExtensions(axeCible)];
+        const declarationFiltree = axesFiltres[axeCible];
+        const lienPerdu = !obtenue.dependances.has(dependance);
+        const repli = cible ? normalizeName(modeChoisi(cible, nomDeLaFeuille, ctx)?.name ?? declaration.default) : declaration.default;
+        const modePerdu = !declarationFiltree?.modes.includes(mode) || lienPerdu;
+        const extensionPerdue = extension !== undefined && (!Object.prototype.hasOwnProperty.call(declarationFiltree?.extensions ?? {}, extension) || lienPerdu);
+        if (!(modePerdu && mode !== repli) && !extensionPerdue) continue;
+        const contexteDeBase = { ...contexte, [axeCible]: repli, [axeDesExtensions(axeCible)]: MODE_DE_BASE };
+        if (memesValeurs(lireComplet(dependance, contexte).valeur, lireComplet(dependance, contexteDeBase).valeur)) continue;
+        ecart.collections.add(collection.id);
+      }
+    }
+  }
+  // Les références publiées peuvent propager la perte d'une feuille dont le mode par défaut diffère du leur.
+  for (const ecarts of ecartsParContexte.values()) {
+    for (const ecart of ecarts) {
+      const collections = new Set(ecart.collections);
+      for (const cause of ecarts) {
+        if (ecart.dependances.has(cause.chemin)) cause.collections.forEach((collectionId) => collections.add(collectionId));
+      }
+      collections.forEach((collectionId) => noter(ecart.variable, collectionId));
+    }
+  }
+  return pertes;
+}
+
+/**
+ * Dit chaque collection dont des modes se perdent, et les variables exportées qui la citent. Un point bloquant :
+ * ce qu'il décrit n'est pas dans le fichier, et rien d'autre ne le dit. Une ligne par variable, avec sa collection.
+ */
+function constaterLesModesPerdus(pertes: ReadonlyMap<string, PerteDeModes>, ctx: ExportContext, warnings: string[]): void {
+  const parNom = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  for (const { collection, variables } of [...pertes.values()].sort((a, b) => parNom(a.collection.name, b.collection.name))) {
+    const elements = variables
+      .map((variable) => `${ctx.collectionById.get(variable.variableCollectionId)?.name ?? ''} / ${variable.name}`)
+      .sort(parNom);
+    warnings.push(noterLesParties(warnings, {
+      severite: 'danger',
+      famille: 'fichier',
+      titre: `Des variables exportées citent « ${collection.name} », dont des modes ne sont pas exportés :`,
+      elements,
+      impact: 'Leur valeur ne suit plus ces modes : le développeur n’a que celle d’un seul mode.',
+      action: `Dans Figma, liez ces variables à une variable exportée, ou exportez « ${collection.name} » avec tous ses modes, puis relancez l’export.`,
+    }));
+  }
+}
+
 /**
  * Le choix, rangé comme `rangerLeChoix` l'écrit, après un tri qui rend l'octet indépendant de l'ordre
  * où le poste le tenait : les exclusions se trient, les entrées se rangent par préfixe puis par leurs
@@ -1569,13 +2056,17 @@ function selectionRangee(choix: EtatDuChoix) {
 /**
  * Construit `tokens.json` de la lecture. Avec un choix, le fichier ne porte que ce qu'il coche :
  * l'index des chemins, les collisions, les axes et les constats se calculent sur ce qui est
- * exporté, et seules les décisions de type, d'unité, de graisse et de famille lisent aussi les
+ * exporté. Les chaînes D2 et les décisions de type, d'unité, de graisse et de famille lisent aussi les
  * variables écartées, pour qu'une variable gardée garde le type qu'elle a dans l'export complet.
  * Sans choix, le fichier porte toutes les variables locales et aucune sélection.
- * La résolution d'un alias vers une variable écartée n'est pas écrite ici : la cible reste absente.
+ * Un alias vers une variable que le fichier ne publie pas, écartée par le choix ou de library, suit sa chaîne
+ * jusqu'à la première variable exportée, sinon s'écrit en valeur finale (D2).
  */
 export function construireLesTokens(lecture: LectureDesVariables, choix?: EtatDuChoix): TokensExport {
-  // Les lectures distantes restent hors des index jusqu'à l'export des libraries.
+  return construireSansLesPertes(lecture, choix, true);
+}
+
+function construireSansLesPertes(lecture: LectureDesVariables, choix?: EtatDuChoix, verifierLesPertes = false): TokensExport {
   const { document } = lecture;
 
   if (lecture.variables.length === 0) {
@@ -1587,11 +2078,12 @@ export function construireLesTokens(lecture: LectureDesVariables, choix?: EtatDu
     throw new TokensExportError('Le choix exclut toutes les variables du fichier. Cochez au moins une collection ou un dossier, puis relancez l’export.');
   }
 
-  // Les variables et les collections connues, exportées ou non : leurs valeurs servent aux chaînes
-  // et aux décisions de type. Les collections exportées ne portent que les modes publiés.
-  const collectionConnueById = new Map(lecture.collections.map((collection) => [collection.id, collection]));
+  // Les variables et les collections connues, exportées ou non, locales ou de library : leurs valeurs servent aux
+  // chaînes d'alias (D2) et aux décisions de type. Les collections exportées ne portent que les modes publiés.
+  // Une library ne publie encore aucune variable (1.8) : ses variables se lisent, jamais ne se citent.
+  const collectionConnueById = new Map([...lecture.collections, ...lecture.collectionsDistantes].map((collection) => [collection.id, collection]));
   const collectionById = new Map(collections.map((collection) => [collection.id, collection]));
-  const variableById = new Map(lecture.variables.map((variable) => [variable.id, variable]));
+  const variableById = new Map([...lecture.variables, ...lecture.variablesDistantes].map((variable) => [variable.id, variable]));
   const index = indexVariables(variables, collectionById);
   const { pathById, variableByPath } = index;
   // Cette commande exporte toutes les variables du choix : elle signale donc toutes les
@@ -1618,8 +2110,13 @@ export function construireLesTokens(lecture: LectureDesVariables, choix?: EtatDu
     warnings,
   );
 
-  // Les décisions de type lisent tous les modes de chaque collection et toutes les variables locales.
-  const cheminsConnus = new Map([...pathById, ...perimetre.cheminsEcartes]);
+  // Les décisions de type lisent tous les modes de chaque collection et toutes les variables connues. Une variable de
+  // library dont la collection ne se lit pas n'en fait pas partie : sa valeur ne s'écrirait pas.
+  const cheminsDeLibrary = new Map(lecture.variablesDistantes.flatMap((variable): [string, string][] => {
+    const proprietaire = collectionConnueById.get(variable.variableCollectionId);
+    return proprietaire ? [[variable.id, joinTokenPath(proprietaire.name, variable.name)]] : [];
+  }));
+  const cheminsConnus = new Map([...pathById, ...perimetre.cheminsEcartes, ...cheminsDeLibrary]);
   const graphe = { collectionById: collectionConnueById, variableById, pathById: cheminsConnus };
   const graisses = graissesNumeriques(graphe);
   if (lecture.stylesDeTexteIllisibles) {
@@ -1647,8 +2144,14 @@ export function construireLesTokens(lecture: LectureDesVariables, choix?: EtatDu
     graisses,
     familles: familles.familles,
     axes,
+    modesEcartes: perimetre.modesEcartes,
   };
-  constaterLesAliasesManquants(collections, collectionById, variableByPath.values(), axes, easingsEcartees, perimetre.modesEcartes, warnings);
+  // Les variables que la chaîne lit sans les publier : écartées par le choix, ou de library lisible.
+  const resolubles = [
+    ...lecture.variables.filter(({ id }) => perimetre.cheminsEcartes.has(id)),
+    ...lecture.variablesDistantes.filter(({ id }) => cheminsDeLibrary.has(id)),
+  ];
+  ctx.dejaDits = constaterLesAliasesManquants(collections, collectionById, variableByPath.values(), axes, easingsEcartees, perimetre.modesEcartes, resolubles, warnings);
 
   // Parcourir l'index plutôt que la liste brute : une variable écartée pour
   // collision n'y figure pas, et chaque chemin est déjà calculé.
@@ -1692,13 +2195,19 @@ export function construireLesTokens(lecture: LectureDesVariables, choix?: EtatDu
     ...Object.entries(tree),
   ]);
 
-  return {
+  const sortie = {
     filename: 'tokens.json',
     content: serializeJson(fichier),
     warningCount: warnings.length,
     warnings,
     parties: partiesDe(warnings),
   };
+  if (verifierLesPertes) {
+    constaterLesModesPerdus(modesPerdus(lecture, choix, sortie, ctx), ctx, warnings);
+    sortie.warningCount = warnings.length;
+    sortie.parties = partiesDe(warnings);
+  }
+  return sortie;
 }
 
 export default handleExportTokens;

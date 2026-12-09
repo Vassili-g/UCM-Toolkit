@@ -38,8 +38,12 @@ function valeurLitterale(rang: number, mode: number): VariableValue {
   }
 }
 
-/** Reconstruit les objets à chaque appel et annonce les comptes au fil de leur construction. */
-export function fichierDeTaille({ cibleIllisible = false }: { cibleIllisible?: boolean } = {}) {
+/**
+ * Reconstruit les objets à chaque appel et annonce les comptes au fil de leur construction. `parCollection` (600 par
+ * défaut, au moins 60 : les rangs cités par les alias et les styles de texte vont jusqu'à 59) réduit le fichier
+ * pour les tests qui en construisent des centaines.
+ */
+export function fichierDeTaille({ cibleIllisible = false, parCollection = 600 }: { cibleIllisible?: boolean; parCollection?: number } = {}) {
   const collections = [
     collection('primitives', 'primitives', ['clair', 'sombre', 'contraste', 'doux', 'vif']),
     collection('brands', 'brands', ['clair', 'sombre']),
@@ -82,8 +86,9 @@ export function fichierDeTaille({ cibleIllisible = false }: { cibleIllisible?: b
   }
   const variables: Variable[] = [];
   collections.forEach((proprietaire, indexCollection) => {
-    compter(proprietaire, 600, { COLOR: 120, FLOAT: 120, STRING: 120, BOOLEAN: 60, EASING: 120, TIMING: 60 });
-    for (let rang = 0; rang < 600; rang++) {
+    const cinquieme = parCollection / 5;
+    compter(proprietaire, parCollection, { COLOR: cinquieme, FLOAT: cinquieme, STRING: cinquieme, BOOLEAN: cinquieme / 2, EASING: cinquieme, TIMING: cinquieme / 2 });
+    for (let rang = 0; rang < parCollection; rang++) {
       const id = `${proprietaire.id}-${rang}`;
       let porteUnAlias = false;
       const valeurs = proprietaire.modes.map((_mode, indexMode): VariableValue => {
