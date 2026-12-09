@@ -177,7 +177,7 @@ export function referencePourLePanneau() {
           ? 'globale'
           : 'elevation';
   return {
-    echelles: { primitives: echelle('primitives'), layout: echelle('layout'), typography: echelle('typography') },
+    echelles: Object.fromEntries((Object.keys(ECHELLES_DE_REFERENCE) as (keyof typeof ECHELLES_DE_REFERENCE)[]).map((collection) => [collection, echelle(collection)])),
     brands: variablesAttendues('brands'),
     utility: variablesAttendues('utility').map((variable) => {
       const [famille, mode, niveau] = variable.chemin.split('/');

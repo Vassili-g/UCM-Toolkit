@@ -28,7 +28,7 @@ const generee = async (): Promise<string> => (await produite()).page;
 
 test('le panneau montre chaque échelle du kit avec sa valeur résolue', () => {
   const { echelles } = referencePourLePanneau();
-  for (const collection of ['primitives', 'layout', 'typography'] as const) {
+  for (const collection of Object.keys(ECHELLES_DE_REFERENCE) as (keyof typeof ECHELLES_DE_REFERENCE)[]) {
     const attendues = ECHELLES_DE_REFERENCE[collection].map((entree) => ({
       ...entree,
       valeur: entree.alias
@@ -50,11 +50,13 @@ test('le panneau ne déclare plus les valeurs de référence absentes', async ()
 test('le panneau porte les variables attendues de brands et utility', () => {
   const reference = referencePourLePanneau();
   assert.deepEqual(reference.ciblesElevation, CIBLES_DE_L_ELEVATION);
-  for (const collection of ['brands', 'utility'] as const) {
+  const verifier = (collection: Exclude<Parameters<typeof variablesAttendues>[0], 'theme'>) => {
     for (const variable of variablesAttendues(collection)) {
       assert.ok(reference[collection]?.some((entree) => entree.chemin === variable.chemin), `${collection}/${variable.chemin}`);
     }
-  }
+  };
+  verifier('brands');
+  verifier('utility');
   for (const [niveau, cibles] of Object.entries(CIBLES_DE_L_ELEVATION)) {
     for (const [mode, cible] of Object.entries(cibles)) {
       assert.deepEqual(reference.utility.find((entree) => entree.chemin === `elevation/${mode}/${niveau}`)?.cible, cible);
