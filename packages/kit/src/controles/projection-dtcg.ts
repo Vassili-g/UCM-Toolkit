@@ -12,10 +12,14 @@
  * d'origine (divisé par l'opacité) pour que l'opacité ne s'applique pas deux fois. Une opacité dont la cible n'est pas publiée vise
  * une variable absente, et la mesure de contraste s'arrête sur une limite. Les alias de couleur et d'opacité entrent dans le bilan.
  * Le bilan ne porte que des nombres : aucun nom du fichier n'en sort.
+ *
+ * `com.ucm.selection` à la racine, quand il écarte une collection, une library, un dossier ou un mode, devient `catalogue.exclusions` :
+ * le catalogue ne gagne ni collection ni variable, il garde seulement de quoi dire qu'une absence vient de l'export. Les autres clés
+ * `com.ucm.*`, connues ou non, ne changent pas le catalogue.
  */
 import { cheminDeReference } from '../format/references.js';
-import { EXTENSION_ALIAS_OPACITE_TOKENS, EXTENSION_AXES_TOKENS, EXTENSION_AXE_TOKENS, EXTENSION_MODES_TOKENS, MODE_DE_BASE, valeurDuToken } from '../format/tokens.js';
-import { collectionsDeReference, type CatalogueDeReference, type CollectionDuCatalogue, type OpaciteDeValeur, type ValeurDeMode, type VariableDuCatalogue } from './catalogue.js';
+import { EXTENSION_ALIAS_OPACITE_TOKENS, EXTENSION_AXES_TOKENS, EXTENSION_AXE_TOKENS, EXTENSION_MODES_TOKENS, EXTENSION_SELECTION_TOKENS, MODE_DE_BASE, valeurDuToken } from '../format/tokens.js';
+import { collectionsDeReference, type CatalogueDeReference, type CollectionDuCatalogue, type ExclusionsDeLExport, type OpaciteDeValeur, type ValeurDeMode, type VariableDuCatalogue } from './catalogue.js';
 
 export interface BilanDeConversion {
   collections: number;
@@ -110,6 +114,27 @@ function opaciteDe(entree: Record<string, unknown>, aliasVers: (cible: string) =
 function sansLOpacite(couleur: unknown, fraction: unknown): unknown {
   if (typeof fraction !== 'number' || !(fraction > 0) || !OBJET(couleur) || typeof couleur.a !== 'number') return couleur;
   return { ...couleur, a: Math.min(1, couleur.a / fraction) };
+}
+
+/** Un nom de dossier de la sélection, écrit avec `/` ou `.` : le chemin d'un fichier de tokens se sépare par des points. */
+const enChemin = (dossier: string): string => dossier.split('/').join('.');
+
+/** Ce que `com.ucm.selection` écarte ; `undefined` quand elle est absente, illisible ou n'écarte rien. */
+function exclusionsDe(selection: unknown): ExclusionsDeLExport | undefined {
+  if (!OBJET(selection)) return undefined;
+  const exclusions: ExclusionsDeLExport = { collections: [], dossiers: [], modes: {} };
+  const chaines = (liste: unknown): string[] => (Array.isArray(liste) ? liste.filter((nom): nom is string => typeof nom === 'string' && nom !== '') : []);
+  for (const liste of [selection.collections, selection.libraries]) {
+    for (const entree of Array.isArray(liste) ? liste : []) {
+      if (!OBJET(entree) || typeof entree.prefixe !== 'string' || entree.prefixe === '') continue;
+      if (entree.exportee === false) { exclusions.collections.push(entree.prefixe); continue; }
+      exclusions.dossiers.push(...chaines(entree.dossiers).map((dossier) => `${entree.prefixe}.${enChemin(dossier)}`));
+      const modes = chaines(entree.modes);
+      if (modes.length > 0) exclusions.modes[entree.prefixe] = modes;
+    }
+  }
+  const vide = exclusions.collections.length === 0 && exclusions.dossiers.length === 0 && Object.keys(exclusions.modes).length === 0;
+  return vide ? undefined : exclusions;
 }
 
 export function catalogueDepuisTokens(tokens: unknown, architecture: 'ucm' | 'libre' = 'ucm'): ConversionDeTokens {
@@ -215,5 +240,6 @@ export function catalogueDepuisTokens(tokens: unknown, architecture: 'ucm' | 'li
     })),
     architecture,
   );
-  return { catalogue: { version: 1, library: null, collections, variables }, bilan };
+  const exclusions = exclusionsDe(extensions[EXTENSION_SELECTION_TOKENS]);
+  return { catalogue: { version: 1, library: null, collections, variables, ...(exclusions ? { exclusions } : {}) }, bilan };
 }

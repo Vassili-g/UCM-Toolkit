@@ -108,8 +108,8 @@ export const EXCLUSIONS: Readonly<Record<string, GroupeExclu[]>> = {
       noms: ["constatPorteUneProposition", "sansLaProposition"],
     },
     {
-      motif: "Conversion d'un `tokens.json` en catalogue, appelée par `ucm check` avant les contrôles que la page montre par leurs codes.",
-      noms: ["catalogueDepuisTokens"],
+      motif: "Conversion d'un `tokens.json` en catalogue, appelée par `ucm check` avant les contrôles que la page montre par leurs codes, et règle qui y tait l'absence qu'un export filtré explique.",
+      noms: ["catalogueDepuisTokens", "constatExpliqueParLExport"],
     },
     {
       motif: "Borne ou seuil interne d'un contrôle d'Architect, sans intérêt pour le lecteur de la page.",
