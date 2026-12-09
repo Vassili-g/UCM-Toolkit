@@ -113,6 +113,15 @@ test('chaque fichier suivi de packages/*/src/, scripts/, .claude/, .agents/ et t
   assert.deepEqual(sansDomicile, [], `fichiers sans domicile : ${sansDomicile.join(', ')}`);
 });
 
+test('le moteur et le format désignent le rapport de redondance', () => {
+  const chemins = fichiersSuivis('packages/plugin-socle/src/composant', 'packages/kit/src/format', 'packages/plugin-exporter/src');
+  assert.ok(chemins.length > 0);
+  for (const chemin of chemins) {
+    const resultat = diff(manifeste, { modifies: [chemin], supprimes: [] }, contexte, () => [], null);
+    assert.ok(resultat['Vérifications'].includes('npm run redondance'), chemin);
+  }
+});
+
 test("O1 : scripts/, .claude/, .agents/, CLAUDE.md et tests/ relèvent d'outillage-agents", () => {
   for (const chemin of ['scripts/hook-documents.mjs', '.claude/settings.json', 'CLAUDE.md', 'tests/domiciles.test.ts', '.agents/domiciles.json']) {
     assert.equal(domaineDe(manifeste, chemin)?.id, 'outillage-agents', chemin);
