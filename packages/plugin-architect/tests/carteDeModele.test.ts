@@ -86,16 +86,15 @@ test('la carte est À corriger, toujours dépliée : ni chevron ni bouton de rep
   assert.equal(carte.querySelector('.bloc-bouton'), null);
 });
 
-test('la conséquence dit « Une variante les lie déjà : » et cite la variante modèle, retrouvée par son identifiant, une seule fois', () => {
+test('la conséquence dit « Variante modèle pour ces liaisons : » et cite la variante modèle, retrouvée par son identifiant, une seule fois', () => {
   const carte = carteDe(monter(), 'couleurs');
   const consequence = comme(carte.querySelector('.carte-constat-consequence'));
-  assert.ok(consequence.textContent.startsWith('Une variante les lie déjà : '));
+  assert.ok(consequence.textContent.startsWith('Variante modèle pour ces liaisons : '));
   const modele = comme(consequence.querySelector('.mention-sujet'));
   assert.equal(modele.getAttribute('title'), 'Severity=info, Variant=standard');
   assert.deepEqual(modele.querySelectorAll('.mention-seg').slice(1).map((puce) => puce.textContent), ['info', 'standard']);
-  // Un seul layer : « le lie ».
   const seul = carteDe(monter([TAILLES]), 'tailles');
-  assert.ok(comme(seul.querySelector('.carte-constat-consequence')).textContent.startsWith('Une variante le lie déjà : '));
+  assert.ok(comme(seul.querySelector('.carte-constat-consequence')).textContent.startsWith('Variante modèle pour ces liaisons : '));
   assert.equal(carte.querySelectorAll('.carte-constat-ou .mention-sujet').length, 0, 'la variante modèle n’est pas citée dans la ligne Où');
 });
 

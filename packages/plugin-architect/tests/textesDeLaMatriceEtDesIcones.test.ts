@@ -34,13 +34,13 @@ test('E7.5 : un variant absent dont un axe s’appelle genre garde sa phrase de 
 
 test('P39 : un token de couleur au nom illisible demande un nom qui finit par un rôle, avec un exemple du composant', () => {
   const carte = carteDAFaire(constat({ code: 'C32', famille: 'tokens', faits: { token: 'button/color/primary/sm/glow', motif: 'nom-illisible', couleur: 1 } }), contexte);
-  assert.equal(carte.phrase, 'Le plugin ne lit pas le nom du token `color/primary/sm/glow`.');
+  assert.equal(carte.phrase, 'Le nom du token `color/primary/sm/glow` ne suit pas les règles de nommage UCM.');
   assert.equal(statutDe(carte), 'Terminez son nom par un rôle, comme `Button/Color/background`, `Button/Color/text` ou `Button/Color/icon`');
 });
 
 test('P39 : un token de taille au nom illisible donne les trois formes, avec le nom du composant', () => {
   const carte = carteDAFaire(constat({ code: 'C32', famille: 'tokens', faits: { token: 'Button/Size/label/sm', motif: 'nom-illisible', taille: 1 } }), contexte);
-  assert.equal(carte.phrase, 'Le plugin ne lit pas le nom du token `Size/label/sm`.');
+  assert.equal(carte.phrase, 'Le nom du token `Size/label/sm` ne suit pas les règles de nommage UCM.');
   assert.equal(statutDe(carte), 'Renommez-le selon l’une de ces formes : `Button/Size/sm`, `Button/Size/radius` ou `Button/Size/Large/radius`');
 });
 
@@ -55,7 +55,7 @@ test('E8.1 : une icône qui n’est pas une instance d’Icon, d’un autre comp
 test('E8.1 : la couleur de l’icône met la paire de tokens dans la carte, ou nomme deux tokens quand le variant en prévoit deux', () => {
   const lie = constat({ code: 'C66', faits: { calque: 'Icon', motif: 'couleur-hors-premier-plan', variable: 'neutral/surface/foreground', attendu: 'button/color/primary/sm/foreground' } });
   const carte = carteDAFaire(lie, contexte);
-  assert.equal(carte.phrase, 'La couleur de l’icône est liée à un autre token que celui que le composant prévoit.');
+  assert.equal(carte.phrase, 'La couleur de l’icône est liée au mauvais token du composant.');
   assert.equal(statutDe(carte), 'Liez-la au token que le composant prévoit');
   const paire = carte.details.find((detail) => detail.sorte === 'paire');
   assert.deepEqual(paire && 'apres' in paire ? paire.apres.segments.map(({ texte }) => texte) : null, ['button/color/primary/sm/foreground']);

@@ -1,9 +1,9 @@
 /**
- * Les phrases du catalogue C7 à C93 que le kit rend sont celles que le panneau d'UCM Architect écrivait avant qu'elles passent dans le kit.
+ * Les phrases du catalogue C7 à C93 que le kit rend au panneau d'UCM Architect sont comparées à un instantané relu.
  *
  * `fixtures/phrases-des-constats.json` est un instantané : chaque cas est un constat (et son groupe) avec le contexte du composant, et
- * `attendu` est ce que `carteDAFaire` et `ligneDInformation` d'Architect rendaient avant le déplacement. Il n'est jamais rafraîchi
- * depuis le code du kit : une phrase qui change se change ici, avec le maintien du mot pour mot qu'il perd. Les cas viennent des
+ * `attendu` garde les phrases et leurs mentions après la relecture du lot P43, 7.2a. Une nouvelle phrase doit être relue avant de
+ * changer cet instantané. Les cas viennent des
  * constats que les tests d'Architect fabriquaient, complétés pour chaque branche qu'ils ne jouaient pas.
  */
 import assert from 'node:assert/strict';
@@ -50,6 +50,20 @@ const motsDuLieu = (lieu: LieuDePhrase): string[] =>
 
 const cartes = instantane.cas.filter((cas) => cas.type === 'carte');
 const informations = instantane.cas.filter((cas) => cas.type === 'information');
+
+test('les 455 cas rendent des phrases sans les mots refusés par le designer', () => {
+  assert.equal(instantane.cas.length, 455);
+  const refus = instantane.cas.flatMap((cas) => {
+    const contexte = contexteDe(cas);
+    const phrase = cas.type === 'carte' ? phraseDeConstat(cas.constat, contexte, cas.groupe ?? [cas.constat]) : phraseDInformation(cas.constat, contexte);
+    if (phrase === null) return [];
+    const { quoi, consequence, geste }: Pick<PhraseDeConstat, 'quoi' | 'consequence' | 'geste'> = phrase;
+    const parties = [quoi, consequence ?? [], geste ?? []];
+    const rendu = parties.map(aplatirLesMorceaux).join(' ');
+    return /\battend\b|peinture|mélange|Cette variante est/iu.test(rendu) ? [`${cas.nom} : ${rendu}`] : [];
+  });
+  assert.equal(refus.length, 0, `${refus.length} cas contiennent un mot refusé\n${refus.join('\n')}`);
+});
 
 test('l’instantané couvre des cartes et des informations', () => {
   assert.ok(cartes.length > 300, `${cartes.length} cartes`);

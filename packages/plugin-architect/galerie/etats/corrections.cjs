@@ -30,6 +30,8 @@ const MESSAGE = alertCorrections.calques[3].id;
 const REGLE_SUCCESS = 'Un variant Severity=success emploie les tokens de success.';
 /** `valeur` : la valeur en pixels que le sandbox a lue et que le token porte, pour une liaison de taille. */
 const liaison = (id, layer, champ, avant, apres, regle, valeur) => ({ id, sorte: 'liaison', cible: { layer, champ }, avant, apres: { nom: apres, ...(valeur === undefined ? {} : { valeur }) }, aRelire: { regle, avant, ...(valeur === undefined ? {} : { valeur }) } });
+/** Les tokens d'Alert qu'aucun layer ne lit : les constats à faire que les jeux ajoutent. */
+const TOKENS_SANS_LAYER = ['alert/sizes/gap', 'alert/sizes/icon', 'alert/radius/default'];
 const nomDeVariant = (rang) => analyseAlert.variants[rang].nom;
 const variantsAlert = analyseAlert.variants;
 const de = (constat, rang) => ({ ...analyseAlert.constats[rang], ...constat });
@@ -56,8 +58,8 @@ function constatsDAlert() {
   jeu.push({ id: 'C60:20', code: 'C60', type: 'corriger', famille: 'regles', variants: [], layers: [], faits: { regles: 3, proprietes: 'Severity, Variant, Dismissible' }, correction: { id: 'cor:regles', sorte: 'regles', cible: {}, avant: null, apres: { nom: 'alert' }, aRelire: { regle: 'Alert a trois properties : une instance de règles les range.', avant: null } } });
   // Trois questions, sur des constats qui avaient déjà un variant.
   for (const rang of [12, 6, 14]) jeu[rang] = { ...jeu[rang], question: { id: `q:${jeu[rang].id}`, candidats: [{ nom: 'alert/colors/info/standard/title' }] } };
-  // Trois constats à faire dans Figma de plus, sans variant.
-  for (const rang of [21, 22, 23]) jeu.push({ id: `C40:${rang}`, code: 'C40', type: 'corriger', famille: 'tokens', variants: [], layers: [], faits: {} });
+  // Trois constats à faire dans Figma de plus, sans variant : un token du composant qu'aucun layer ne lit (C32, sans motif, donc une carte chacun).
+  for (const rang of [21, 22, 23]) jeu.push({ id: `C32:${rang}`, code: 'C32', type: 'corriger', famille: 'tokens', variants: [], layers: [], faits: { token: TOKENS_SANS_LAYER[rang - 21] } });
   // La carte « info devient success » ouvre la liste, comme dans la maquette.
   return [jeu[8], jeu[9], ...jeu.filter((_, rang) => rang !== 8 && rang !== 9)];
 }
@@ -81,7 +83,7 @@ function constatsDuModele() {
   const question = (rang, modele) => { jeu[rang] = { ...jeu[rang], faits: modele ? { modele: MODELE } : {}, question: { id: `q:${jeu[rang].id}`, candidats: [{ nom: 'alert/colors/info/standard/title' }] } }; };
   for (const rang of [12, 6, 15]) question(rang, true);
   for (const rang of [2, 10, 17]) question(rang, false);
-  for (const rang of [19, 20]) jeu.push({ id: `C40:${rang}`, code: 'C40', type: 'corriger', famille: 'tokens', variants: [], layers: [], faits: {} });
+  for (const rang of [19, 20]) jeu.push({ id: `C32:${rang}`, code: 'C32', type: 'corriger', famille: 'tokens', variants: [], layers: [], faits: { token: TOKENS_SANS_LAYER[rang - 19] } });
   return [jeu[5], jeu[14], jeu[13], ...jeu.filter((_, rang) => ![5, 14, 13].includes(rang))];
 }
 
@@ -93,7 +95,7 @@ const dEntree = [5, 14, 13];
 const constatsAvantLeModele = [...dEntree.map((rang) => analyseAlert.constats[rang]), ...analyseAlert.constats.filter((_, rang) => !dEntree.includes(rang))];
 const analyseAvantLeModele = { type: 'analyse', analyse: IDENTITE, statut: 'complete', constats: constatsAvantLeModele, lecture: null, variants: variantsDuModele };
 /** Ce que le sandbox rend à `servir-de-modele` : les constats du modèle que `constatsDuModele` a changés ou ajoutés. */
-const modelePropose = { type: 'modele-propose', analyse: IDENTITE, variant: 'alert:0', constats: constatsDuModele().filter((constat) => constat.correction || constat.question || constat.id.startsWith('C40:')), retires: [] };
+const modelePropose = { type: 'modele-propose', analyse: IDENTITE, variant: 'alert:0', constats: constatsDuModele().filter((constat) => constat.correction || constat.question || constat.id.startsWith('C32:')), retires: [] };
 
 /**
  * La carte du modèle (C81) : le variant `alert:0` (info et standard) lie déjà des layers que dix autres variants gardent en dur. Une carte

@@ -102,7 +102,7 @@ test('chaque constat que la recette a montré sans phrase reçoit sa phrase et s
     assert.notEqual(carte.phrase, TEXTES.aFaireDuComposant.sansPhrase(entree.code), entree.code);
     assert.ok(statutDe(carte), `${entree.code} sans geste`);
   }
-  assert.equal(carteDAFaire(cas[0], contexte).phrase, 'Le stroke est lié à un token foreground. Un stroke de ce layer attend un token border.');
+  assert.equal(carteDAFaire(cas[0], contexte).phrase, 'Le stroke est lié à un token foreground. Il faut un token border pour ce layer.');
   assert.equal(carteDAFaire(cas[1], contexte).phrase, '4 tokens écrivent `Md`, comme `Size/Md/gap`. UCM écrit `Medium`.');
 });
 

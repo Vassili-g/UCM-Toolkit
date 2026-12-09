@@ -190,10 +190,10 @@ test('E5.3 : un layer dont le nom annonce un rôle dit pourquoi le token ne conv
 
 test('E5.4 : deux layers du même nom sous un parent : Architect ne sait pas lequel lier', () => {
   const carte = carteDAFaire(duComposant('C24', { modele: 'Size=Medium', calque: 'label', champ: 'fills', homonymes: 2, parent: 'Content' }, { question: { id: 'q', candidats: [] } }), contexte);
-  assert.equal(carte.phrase, 'Deux layers s’appellent label sous Content. Architect ne sait pas lequel lier.');
+  assert.equal(carte.phrase, 'Le layer Content contient deux layers qui portent le même nom, label. Impossible de choisir lequel lier.');
   assert.equal(statutDe(carte), 'Renommez l’un des deux dans Figma');
   const sansParent = carteDAFaire(duComposant('C24', { modele: 'Size=Medium', calque: 'label', champ: 'fills', homonymes: 2 }, { question: { id: 'q', candidats: [] } }), contexte);
-  assert.equal(sansParent.phrase, 'Deux layers s’appellent label. Architect ne sait pas lequel lier.');
+  assert.equal(sansParent.phrase, 'Deux layers portent le même nom, label. Impossible de choisir lequel lier.');
 });
 
 test('E5.7 : la carte d’une liaison à plusieurs segments faux dit que la correction règle les autres', () => {
@@ -211,8 +211,8 @@ test('E5.7 : la carte d’une liaison à plusieurs segments faux dit que la corr
 
 test('E6.3 : un token de taille qui change selon le mode dit ses deux valeurs', () => {
   const carte = carteDAFaire(duComposant('C63', { genre: 'taille-selon-le-mode', variable: 'button/sizes/sm/height', cle: 'k', modeClair: 'Light', valeurClair: 32, modeSombre: 'Dark', valeurSombre: 36 }, { famille: 'tailles' }), contexte);
-  assert.equal(carte.phrase, '`sizes/sm/height` vaut 32 px en Light et 36 px en Dark.');
-  assert.equal(statutDe(carte), 'Donnez-lui la même valeur dans les deux modes, dans la fenêtre Variables');
+  assert.equal(carte.phrase, 'La taille liée vaut 32 px en Light et 36 px en Dark.');
+  assert.equal(statutDe(carte), 'Dans la fenêtre Variables, donnez la même valeur à sizes/sm/height en Light et en Dark');
 });
 
 test('E7.3 : deux axes de style et un style qui utilise les couleurs d’un autre dossier', () => {

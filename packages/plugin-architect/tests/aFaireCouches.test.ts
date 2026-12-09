@@ -22,8 +22,8 @@ const c20 = (faits: Constat['faits'], layer = 'v1'): Constat => ({ id: 'C20:x', 
 
 test('un token de components qui vise une primitive nomme sa cible et demande de la changer', () => {
   const carte = carteDAFaire(c20({ token: 'TileLink/Size/width', couche: 'primitives', nature: 'dimension', admises: 'theme,layout,typography', cible: 'dimension/40' }), contexte);
-  assert.equal(carte.phrase, '`TileLink/Size/width` vise `dimension/40`, de la collection `primitives`.');
-  assert.equal(statutDe(carte), 'Dans la fenêtre Variables, faites-le viser un token de theme, layout ou typography');
+  assert.equal(carte.phrase, 'Ce token est lié à `dimension/40` de la collection `primitives`.');
+  assert.equal(statutDe(carte), 'Dans la fenêtre Variables, liez TileLink/Size/width à une variable de theme, layout ou typography');
 });
 
 test('un layer lié hors de components demande un token de components', () => {
@@ -55,7 +55,7 @@ test('C20 réunit les alias qui demandent la même correction de collection et g
   const [groupe] = cartes;
   assert.deepEqual(groupe.groupe.map(({ id }) => id), ['C20:x', 'C20:y']);
   assert.deepEqual(groupe.aSelectionner, ['v1', 'l2']);
-  assert.match(groupe.phrase, /2 alias.+Primitives/);
+  assert.match(groupe.phrase, /2 tokens.+Primitives/);
   assert.deepEqual(groupe.details, [{
     sorte: 'alias',
     lignes: ['`Panel/Size/width` → `dimension/40` (3 layers concernés)', '`Panel/Size/height` → `dimension/20`'],

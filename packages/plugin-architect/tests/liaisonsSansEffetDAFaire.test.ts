@@ -31,7 +31,7 @@ test('Ne plus proposer sur la carte des liaisons sans effet laisse des C93 à fa
   const phrases = cartes.map(({ phrase }) => phrase);
   assert.ok(phrases.every((phrase) => !/^Constat C93\.$/.test(phrase)), `phrases : ${JSON.stringify(phrases)}`);
   assert.equal(cartes.length, 1, 'une carte par composant');
-  assert.match(phrases[0], /^4 liaisons de radius et de stroke weight ne dessinent rien/);
+  assert.match(phrases[0], /^4 liaisons de radius et de stroke weight n’ont aucun effet visible/);
   assert.equal(cartes[0].groupe.length, 4);
 });
 

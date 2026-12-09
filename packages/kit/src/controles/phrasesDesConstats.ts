@@ -435,8 +435,8 @@ function precise(constat: Constat, contexte: Contexte, groupe: readonly Constat[
         ? duConstat({ sansLayer: true, apres: [T.layersConcernes(calques)] })
         : duConstat();
       return cible
-        ? { phrase: T.mauvaiseCible(token, cible, couche), lieu,
-          geste: aCorrigerDansLaLibrary ? T.aliasDistantStatut(library) : nombre(faits.enDur) !== null ? T.valeurEnDurStatut(nombre(faits.enDur)!) : T.mauvaiseCibleStatut(admises),
+        ? { phrase: T.mauvaiseCible(aCorrigerDansLaLibrary ? token : null, cible, couche), lieu,
+          geste: aCorrigerDansLaLibrary ? T.aliasDistantStatut(library) : nombre(faits.enDur) !== null ? T.valeurEnDurStatut(contexte.citer(mentionDeToken(token)), nombre(faits.enDur)!) : T.mauvaiseCibleStatut(contexte.citer(mentionDeToken(token)), admises),
           ...(texte(faits.remplacant) || nombre(faits.enDur) !== null ? { details: [{ sorte: 'alias' as const, lignes: [T.ligneDAlias(token, cible, calques, texte(faits.remplacant), nombre(faits.enDur))] }] } : {}) }
         : { phrase: T.mauvaiseCouche(token, couche), lieu, geste: T.mauvaiseCoucheStatut(admises) };
     }
@@ -669,7 +669,7 @@ function modeleDeLiaisons(constat: Constat, contexte: Contexte): Contenu {
     .map((liaison) => ({ layer: contexte.layers.get(layer) ?? layer, champ: T.proprieteDeFigma(liaison.champ), token: sansPrefixe(liaison.token, contexte.composant) })));
   return {
     phrase: T.modeleEnDur(layers, sorte, variantesCitees === null ? nombre(faits.variants) ?? 0 : contexte.citer(variantesCitees)),
-    lieu: { sorte: 'texte', morceaux: [morceauTexte(T.modeleLie(layers)), ...(modeleCite === null ? [] : [morceauMention(modeleCite)])] },
+    lieu: { sorte: 'texte', morceaux: [morceauTexte(T.modeleLie), ...(modeleCite === null ? [] : [morceauMention(modeleCite)])] },
     geste: aucunGeste,
     modele: { variant, lignes: duKit.length > 0 ? duKit : duVariantLu },
   };
@@ -742,7 +742,7 @@ function liaisonOuNom(constat: Constat, contexte: Contexte): Contenu | null {
     case 'C22': {
       const axe = texte(faits.axe) ?? '';
       return {
-        phrase: T.autreValeur(champPeint(faits), token(faits.token), varianteCitee(contexte, `${axe}=${texte(faits.segment) ?? ''}`), varianteCitee(contexte, `${axe}=${texte(faits.valeur) ?? ''}`)),
+        phrase: T.autreValeur(champPeint(faits), token(faits.token), varianteCitee(contexte, `${axe}=${texte(faits.segment) ?? ''}`)),
         lieu: surLeLayer, geste: T.autreValeurStatut,
       };
     }
@@ -769,7 +769,7 @@ function liaisonOuNom(constat: Constat, contexte: Contexte): Contenu | null {
       };
     }
     case 'C18':
-      return { phrase: T.scopeAbsent(token(faits.token), scopeDeFigma(texte(faits.portee) ?? '')), lieu: surLeLayer, geste: T.scopeAbsentStatut };
+      return { phrase: T.scopeAbsent(scopeDeFigma(texte(faits.portee) ?? '')), lieu: surLeLayer, geste: T.scopeAbsentStatut(contexte.citer(mentionDeToken(token(faits.token)))) };
     case 'C19':
       return { phrase: T.autreComposant(texte(faits.token) ?? ''), lieu: surLeLayer, geste: T.autreComposantStatut(texte(faits.composant) ?? contexte.composant) };
     case 'C21':
@@ -829,7 +829,7 @@ function liaisonOuNom(constat: Constat, contexte: Contexte): Contenu | null {
     case 'C59':
       return { phrase: T.texteSansSurface(layerCite(constat, contexte), token(faits.variable)), lieu: sansLayer, geste: T.texteSansSurfaceStatut };
     case 'C60':
-      return { phrase: T.aliasDUnAutreMode(texte(faits.variable) ?? '', modeCite(contexte, texte(faits.mode) ?? ''), texte(faits.cible) ?? ''), lieu: sectionTokens, geste: T.aliasDUnAutreModeStatut };
+      return { phrase: T.aliasDUnAutreMode(modeCite(contexte, texte(faits.mode) ?? ''), texte(faits.cible) ?? ''), lieu: sectionTokens, geste: T.aliasDUnAutreModeStatut(contexte.citer(mentionDeToken(texte(faits.variable) ?? ''))) };
     case 'C63':
       return structure(constat, contexte);
     case 'C65': {
@@ -857,17 +857,17 @@ function structure(constat: Constat, contexte: Contexte): Contenu | null {
     case 'cible-inaccessible':
       return { phrase: TI.cibleInaccessible(texte(faits.collection) ?? '', Number(faits.cibles), Number(faits.alias)), lieu: sectionTokens, geste: aucunGeste };
     case 'alias-supprime':
-      return { phrase: T.aliasSupprime(variable), lieu: sectionTokens, geste: G.autreCible };
+      return { phrase: T.aliasSupprime, lieu: sectionTokens, geste: T.autreCibleDeVariable(contexte.citer(mentionDeToken(variable))) };
     case 'library-inactive':
       return { phrase: T.libraryInactive(variable), lieu: sectionTokens, geste: G.activerLaLibrary(texte(faits.library) ?? '') };
     case 'sans-valeur-en-mode':
-      return { phrase: T.sansValeurEnMode(variable, mode), lieu: sectionTokens, geste: G.donnerUneValeurEnMode(mode) };
+      return { phrase: T.sansValeurEnMode(mode), lieu: sectionTokens, geste: T.donnerUneValeurAuToken(contexte.citer(mentionDeToken(variable))) };
     case 'couleur-sans-alias':
-      return { phrase: T.couleurSansAlias(variable), lieu: sectionTokens, geste: G.lierALaCouleur };
+      return { phrase: T.couleurSansAlias, lieu: sectionTokens, geste: T.lierLeTokenALaCouleur(contexte.citer(mentionDeToken(variable))) };
     case 'taille-selon-le-mode':
       return {
-        phrase: TC.tailleSelonLeMode(sansPrefixe(variable, contexte.composant), nombre(faits.valeurClair) ?? 0, nombre(faits.valeurSombre) ?? 0),
-        lieu: sectionTokens, geste: TC.tailleSelonLeModeStatut,
+        phrase: TC.tailleSelonLeMode(nombre(faits.valeurClair) ?? 0, nombre(faits.valeurSombre) ?? 0),
+        lieu: sectionTokens, geste: TC.tailleSelonLeModeStatut(contexte.citer(mentionDeToken(sansPrefixe(variable, contexte.composant)))),
       };
     case 'deux-axes-de-style':
       return { phrase: TC.deuxAxesDeStyle((texte(faits.axes) ?? '').split(', ')), lieu: fixe(T.sectionVariants), geste: TC.deuxAxesDeStyleStatut };
@@ -877,8 +877,8 @@ function structure(constat: Constat, contexte: Contexte): Contenu | null {
       // Le contournement du thème sans correction : le token est distant, ou aucun token de theme ne tient son cran.
       const cible = texte(faits.cible);
       if (cible === null) return null;
-      const geste = faits.distant !== undefined ? T.contournementDistantStatut(texte(faits.library)) : T.contournementDuThemeStatut;
-      return { phrase: T.contournementDuTheme(variable, mode, cible), lieu: sectionTokens, geste };
+      const geste = faits.distant !== undefined ? T.contournementDistantStatut(texte(faits.library)) : T.contournementDuThemeStatut(contexte.citer(mentionDeToken(variable)));
+      return { phrase: T.contournementDuTheme(faits.distant !== undefined ? variable : null, mode, cible), lieu: sectionTokens, geste };
     }
     default:
       return null;
