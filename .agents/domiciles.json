@@ -25,7 +25,8 @@
         "npm run test:paquet -- socle",
         "npm run test --workspace @ucm-kit/core",
         "node scripts/run-tests.cjs",
-        "npm run vues"
+        "npm run vues",
+        "npm run redondance"
       ]
     },
     {
@@ -57,7 +58,8 @@
         "npm run test:paquet -- socle",
         "npm run test --workspace @ucm-kit/core",
         "node scripts/run-tests.cjs",
-        "npm run vues"
+        "npm run vues",
+        "npm run redondance"
       ]
     },
     {
@@ -76,7 +78,8 @@
         "packages/plugin-exporter/SPEC.md"
       ],
       "verifications": [
-        "npm run test:paquet -- exporter"
+        "npm run test:paquet -- exporter",
+        "npm run redondance"
       ]
     },
     {
@@ -118,7 +121,8 @@
       ],
       "verifications": [
         "npm run test:paquet -- exporter",
-        "npm run test:paquet -- socle"
+        "npm run test:paquet -- socle",
+        "npm run redondance"
       ]
     },
     {
@@ -149,7 +153,8 @@
       ],
       "verifications": [
         "npm run test:paquet -- exporter",
-        "npm run test:paquet -- socle"
+        "npm run test:paquet -- socle",
+        "npm run redondance"
       ]
     },
     {
@@ -203,7 +208,8 @@
         "npm run test:paquet -- socle",
         "npm run test --workspace @ucm-kit/core",
         "node scripts/run-tests.cjs",
-        "npm run vues"
+        "npm run vues",
+        "npm run redondance"
       ]
     },
     {
@@ -241,7 +247,8 @@
       ],
       "verifications": [
         "npm run test:paquet -- exporter",
-        "npm run test:paquet -- socle"
+        "npm run test:paquet -- socle",
+        "npm run redondance"
       ]
     },
     {
@@ -249,7 +256,9 @@
       "titre": "Tests du moteur",
       "fichier": "packages/plugin-exporter/invariants/tests-du-moteur.md",
       "chemins": [
-        "packages/plugin-exporter/tests/**"
+        "packages/plugin-exporter/tests/**",
+        "packages/plugin-exporter/redondance.reference.json",
+        "packages/plugin-exporter/scripts/redondance.ts"
       ],
       "specs": [],
       "lies": [
@@ -257,7 +266,8 @@
         "packages/plugin-exporter/SPEC.md"
       ],
       "verifications": [
-        "npm run test:paquet -- exporter"
+        "npm run test:paquet -- exporter",
+        "npm run redondance"
       ]
     },
     {
@@ -286,7 +296,8 @@
       "verifications": [
         "npm run test --workspace @ucm-kit/core",
         "node scripts/run-tests.cjs",
-        "npm run vues"
+        "npm run vues",
+        "npm run redondance"
       ]
     },
     {

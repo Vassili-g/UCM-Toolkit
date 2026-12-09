@@ -21,5 +21,5 @@ L'analyse et la publication ne modifient jamais le document Figma. Un seul geste
 | [Diagnostics](./invariants/diagnostics.md) | `src/config.ts`, `src/depot.ts`, `src/forges/**` |
 | [Échantillon de maquette](./invariants/echantillon.md) | aucun |
 | [Écriture dans le document](./invariants/ecriture-dans-le-document.md) | `src/code.ts`, `src/prevol.ts` |
-| [Tests du moteur](./invariants/tests-du-moteur.md) | `tests/**` |
+| [Tests du moteur](./invariants/tests-du-moteur.md) | `tests/**`, `redondance.reference.json`, `scripts/redondance.ts` |
 <!-- domaines:fin -->

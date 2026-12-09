@@ -9,6 +9,11 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 - invariants/ : les invariants du paquet, un fichier par groupe
 - galerie/ : états de l'UI, atteignables hors de Figma
 - tests/ : tests du paquet
+- redondance.reference.json : familles de chemins admises et raisons fondées sur le format
+- scripts/redondance.ts : rapport des candidats de compacité et des références inutiles, sans refus sur un candidat
+- tests/redondance.test.ts : injections de pertes et de couleurs, ajouts de variante et de pièce, références inutiles
+- tests/aides/redondance.ts : empreintes des sous-arbres et des pertes, familles de chemins et estimation du gain d'une table
+- tests/aides/corpusRedondance.ts : contrats produits pour `.Pastille` et les cas nommés du banc portant des variantes ou des pièces
 - tests/loiDuVocabulaire.test.ts : textes des commandes, de la publication et de l’interface, jugés par l’aide commune du socle
 - tests/aides/constatsDuDessin.ts : constats indépendants du JSON pour les identifiants, props exposées, modes, slots remplis, échanges et pertes de contour ; `lois.ts` les transmet au parcours de `aides/banc.ts`
 - tests/aides/qualiteDesProps.ts : définitions des propriétés du dessin et rendu des arguments publics

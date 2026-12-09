@@ -1,0 +1,102 @@
+[
+  {
+    "famille": "variants/[]/tokens",
+    "raison": "docs/format/FORMAT.md, §2 Tokens de variantes. Chaque variante publie sa feuille complète de couleurs, même quand une autre variante emploie les mêmes tokens."
+  },
+  {
+    "famille": "variants/[]/strokes",
+    "raison": "docs/format/FORMAT.md, §2 Tokens de variantes. Chaque variante publie ses contours complets, même quand leurs tokens et leur géométrie sont identiques."
+  },
+  {
+    "famille": "variants/[]/strokes/*",
+    "raison": "docs/format/FORMAT.md, §2 Tokens de variantes. Chaque clé de contour porte sa couleur, sa largeur et son alignement dans chaque variante qui le peint."
+  },
+  {
+    "famille": "viewPaintPlacements/*/strokes",
+    "raison": "docs/format/FORMAT.md, §2 Tokens de variantes. Chaque vue situe ses contours par leurs chemins de slots, même quand deux vues placent les mêmes clés aux mêmes adresses."
+  },
+  {
+    "famille": "viewStructures/*/children/[]",
+    "raison": "docs/format/FORMAT.md, §6 Structure. Chaque structure décrit ses enfants directs avec leur disposition et leurs dimensions, même quand deux structures ont un enfant identique."
+  },
+  {
+    "famille": "viewStructures/*/children",
+    "raison": "docs/format/FORMAT.md, §6 Structure. Chaque structure décrit ses enfants directs, même quand deux structures différentes ont la même liste d'enfants."
+  },
+  {
+    "famille": "variants/[]/pieces/[]/strokes",
+    "raison": "docs/format/FORMAT.md, Pièces internes, Renvoi complet. Chaque occurrence publie sa feuille effective complète de contours, même quand une autre occurrence peint les mêmes contours."
+  },
+  {
+    "famille": "variants/[]/pieces/[]/strokes/*",
+    "raison": "docs/format/FORMAT.md, Pièces internes, Renvoi complet, et §2 Tokens de variantes. Chaque clé de contour du renvoi porte sa couleur, sa largeur et son alignement, sans héritage du maître."
+  },
+  {
+    "famille": "variants/[]/pieces/[]/strokes/*/width",
+    "raison": "docs/format/FORMAT.md, Pièces internes, Renvoi complet, et §2 Tokens de variantes. Chaque contour du renvoi publie ses largeurs tokenisées par côté, même quand un autre renvoi emploie les mêmes largeurs."
+  },
+  {
+    "famille": "figmaVariantLabels",
+    "raison": "docs/notes/Recherches/Pièces internes/FORME-CONTRAT-15.md, §2.2 Entrée d'une pièce. Chaque pièce publie ses étiquettes d'axes et de valeurs, même quand une autre pièce emploie les mêmes étiquettes."
+  },
+  {
+    "famille": "rendering",
+    "raison": "docs/notes/Recherches/Pièces internes/FORME-CONTRAT-15.md, §2.2 Entrée d'une pièce. Chaque pièce publie son mapping keyRoles propre, même quand une autre pièce emploie les mêmes clés et rôles."
+  },
+  {
+    "famille": "meta/diagnostics/[]",
+    "raison": "docs/notes/Recherches/Pièces internes/FORME-CONTRAT-15.md, §2.11. Une perte de renvoi ne se regroupe pas en classe. Chaque renvoi conserve sa perte de sélection, même quand un autre renvoi porte le même message. Les comptes admis ne couvrent que les pertes déjà répétées, sans leur contractPath.",
+    "pertes": [
+      {
+        "contrat": "cas/M-A18-matrice-clairsemee",
+        "empreinte": "8007f7433453c1efdff58c810ad5c62bba61d88303dc14d56a93a82f248998c9",
+        "occurrences": 2
+      },
+      {
+        "contrat": "cas/M-A19-coordonnees-repetees",
+        "empreinte": "8007f7433453c1efdff58c810ad5c62bba61d88303dc14d56a93a82f248998c9",
+        "occurrences": 2
+      },
+      {
+        "contrat": "cas/codex-Q-variante-double",
+        "empreinte": "8007f7433453c1efdff58c810ad5c62bba61d88303dc14d56a93a82f248998c9",
+        "occurrences": 2
+      },
+      {
+        "contrat": "cas/codex-Q-variante-absente",
+        "empreinte": "8007f7433453c1efdff58c810ad5c62bba61d88303dc14d56a93a82f248998c9",
+        "occurrences": 2
+      },
+      {
+        "contrat": "cas/codex-Q-variante-double-identique",
+        "empreinte": "8007f7433453c1efdff58c810ad5c62bba61d88303dc14d56a93a82f248998c9",
+        "occurrences": 2
+      },
+      {
+        "contrat": "assemblage/A18",
+        "empreinte": "8007f7433453c1efdff58c810ad5c62bba61d88303dc14d56a93a82f248998c9",
+        "occurrences": 2
+      },
+      {
+        "contrat": "assemblage/A19",
+        "empreinte": "8007f7433453c1efdff58c810ad5c62bba61d88303dc14d56a93a82f248998c9",
+        "occurrences": 2
+      },
+      {
+        "contrat": "attente/Q-variante-double",
+        "empreinte": "8007f7433453c1efdff58c810ad5c62bba61d88303dc14d56a93a82f248998c9",
+        "occurrences": 2
+      },
+      {
+        "contrat": "attente/Q-variante-absente",
+        "empreinte": "8007f7433453c1efdff58c810ad5c62bba61d88303dc14d56a93a82f248998c9",
+        "occurrences": 2
+      },
+      {
+        "contrat": "attente/Q-variante-double-identique",
+        "empreinte": "8007f7433453c1efdff58c810ad5c62bba61d88303dc14d56a93a82f248998c9",
+        "occurrences": 2
+      }
+    ]
+  }
+]
