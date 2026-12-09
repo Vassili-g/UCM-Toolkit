@@ -215,7 +215,7 @@ test('E4.3 : un constat de scopes sans sa proposition garde une carte avec sa ph
   const c82 = constatDe('C82:scopes:brands|k2', { genre: 'scopes', variable: 'primary/red/500', scopes: 'ALL_SCOPES,TEXT_FILL' }, { code: 'C82' });
   const lus = lireLesConstats([c63, c82], SANS_NOMS);
   assert.deepEqual(lus.map(({ id, groupe }) => [id, groupe]), [['C63:k1:scopes', 'scopes'], ['C82:scopes:brands|k2', 'scopes']]);
-  assert.deepEqual(lus.map(({ phrase }) => phrase), [['Aujourd’hui, son scope est Show in all.'], ['Aucune variable ne vise ', { chemin: 'primary/red/500' }, '. Elle disparaîtrait des sélecteurs de Figma sans scope.']]);
+  assert.deepEqual(lus.map(({ phrase }) => phrase), [['Aujourd’hui, son scope est Show in all.'], ['Aucune variable n’est liée à ', { chemin: 'primary/red/500' }, '. Sans scope, cette variable n’apparaîtrait plus dans les sélecteurs de Figma.']]);
   assert.deepEqual(lus.map(({ variable }) => variable?.nom), ['primary/ring', 'primary/red/500']);
   assert.ok(GROUPES.includes('scopes'));
 });
@@ -233,8 +233,7 @@ test('E4.3 : la carte de retrait de scopes d’une variable visée dit pourquoi 
   const section = texteDeLaSection(banc.racine);
   assert.ok(section.includes('Retirer les scopes de 1 variable'), section);
   assert.ok(section.includes('ne se pose pas directement sur un layer. Elle n’apparaîtra plus dans la liste des variables après la correction.'), section);
-  assert.ok(section.includes('Utilisez plutôt'), section);
-  assert.ok(section.includes('sur vos layers.'), section);
+  assert.ok(section.includes('Sur les layers, utilisez'), section);
   assert.ok(section.includes('theme') && section.includes('surface'), section);
 });
 
@@ -243,9 +242,9 @@ test('E4.3 : la carte À faire d’une variable que rien ne vise dit comment la 
   const seule = constatDe('C82:scopes:brands|k2', { genre: 'scopes', variable: 'primary/red/500', scopes: 'ALL_SCOPES' }, { code: 'C82' });
   banc.structure.recevoir({ type: 'structure', demande: 1, constats: [seule], corrections: [], ignores: { constats: [], roles: [] } });
   const section = texteDeLaSection(banc.racine);
-  assert.ok(section.includes('Aucune variable ne vise'), section);
-  assert.ok(section.includes('Elle disparaîtrait des sélecteurs de Figma sans scope.'), section);
-  assert.ok(section.includes('Reliez d’abord une variable d’une autre collection à celle-ci. Relancez ensuite l’analyse.'), section);
+  assert.ok(section.includes('Aucune variable n’est liée à'), section);
+  assert.ok(section.includes('Sans scope, cette variable n’apparaîtrait plus dans les sélecteurs de Figma.'), section);
+  assert.ok(section.includes('Dans la fenêtre Variables, liez une variable d’une autre collection à cette variable. Relancez ensuite l’analyse.'), section);
   assert.ok(!section.includes('Retirer les scopes'), section);
 });
 

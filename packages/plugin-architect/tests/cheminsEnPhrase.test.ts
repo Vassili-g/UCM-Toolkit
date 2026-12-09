@@ -73,7 +73,7 @@ test('la carte de modes d’une rampe cite la variable dans Où, sans accent gra
     [aliasDeMode('mode:rampe', { cle: 'brands:success/dark/600', nom: 'success/dark/600' }, 'theme:success/vivid/ring')],
   );
   const carte = comme(modes.querySelector('.carte-constat'));
-  assert.equal(comme(carte.querySelector('.carte-constat-phrase')).textContent, 'Viser la rampe Mode 1');
+  assert.equal(comme(carte.querySelector('.carte-constat-phrase')).textContent, 'Lier aux nuances Mode 1 de cette palette');
   assert.deepEqual(parties(comme(carte.querySelector('.carte-constat-ou .mention-variable'))), ['theme:success', 'vivid', 'ring']);
   assert.equal(carte.textContent.includes('`'), false);
 });

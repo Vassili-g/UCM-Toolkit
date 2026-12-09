@@ -28,7 +28,7 @@ test('la question C86 pose ou en mention dans son titre et sa ligne grise', () =
   assert.ok(carte);
   assert.equal(carte.titreEnTexte, 'Lier le layer ou à Info/Color/text ?');
   assert.ok(carte.titre.some((morceau) => typeof morceau === 'object' && 'mention' in morceau && morceau.mention.sorte === 'layer' && texteDeLaMention(morceau.mention) === 'ou'));
-  assert.match(carte.meta, /^Layer ou lié à /);
+  assert.match(carte.meta, /^Le layer ou est lié à /);
   assert.equal(carte.reponseEnTexte({ apres: { nom: 'Boite/Info/Color/text' } } as never), 'ou sera lié à `Info/Color/text`.');
 });
 
@@ -57,7 +57,7 @@ test('le layer label conserve son nom dans la mention', () => {
 
 test('les gabarits de layers prennent la citation déjà formée', () => {
   const citation = '\u00010\u0002';
-  assert.equal(TEXTES.questionsDuComposant.sansVariable(citation), `layer ${citation} sans variable. `);
+  assert.equal(TEXTES.questionsDuComposant.sansVariable(citation), `Le layer ${citation} n’est lié à aucune variable. `);
   assert.equal(TEXTES.carteDuComposant.masquage(citation, 'layer', null), `Le layer ${citation} est masqué.`);
   assert.equal(TEXTES.aFaireDuComposant.peintureSansToken('fill', citation), `Le fill du layer ${citation} n’est lié à aucun token.`);
 });

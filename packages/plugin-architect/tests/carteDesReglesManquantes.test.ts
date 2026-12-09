@@ -31,7 +31,7 @@ test('les constats C45 ajoutables d’un composant font une carte de la section 
   assert.equal(carte.section, 'regles');
   assert.equal(carte.cle, 'regles:ajouter:jeu-Button');
   assert.deepEqual(carte.phrase, ['Ajouter les règles manquantes de Button']);
-  assert.deepEqual(carte.meta, ['3 règles marquées [À compléter]. Rédigez-les ensuite dans Figma.']);
+  assert.deepEqual(carte.meta, ['3 règles porteront la mention [À compléter]. Rédigez ces règles ensuite dans Figma.']);
   assert.deepEqual(carte.lignes.map((ligne) => ligne.apres), ['disabled', 'state : hover, focus']);
   // Aujourd'hui dit l'absence, en puce et non en chemin.
   assert.deepEqual(carte.lignes.map((ligne) => [ligne.avant, ligne.absence]), [['aucune règle', true], ['aucune règle', true]]);

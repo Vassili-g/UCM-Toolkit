@@ -88,7 +88,7 @@ test('A6 : le token proche porte sa valeur et son écart, avec la conséquence',
   if (carte.encart?.forme !== 'choix') return;
   assert.equal(carte.encart.reponses[0].meta, '14 px, +1 px');
   assert.equal(carte.encart.propose, 'r14');
-  assert.match(JSON.stringify(carte.consequence), /Lier change le rendu de ce layer\./);
+  assert.match(JSON.stringify(carte.consequence), /Cette liaison changera le rendu du layer\./);
   assert.deepEqual(objetsRepetes(carte), []);
 });
 

@@ -53,7 +53,7 @@ export const TEXTES_CORRECTIONS = {
     enPixels: (valeur: number): string => `${valeur} px`,
     fois: (fois: number): string => `×${fois}`,
     lierLesLayers: (composant: string): string => `Lier les layers de ${composant} à leurs tokens`,
-    utiliseLesTokensDe: (valeur: string, autre: string, etat: boolean): string => (etat ? `L’état ${valeur} utilise les tokens de l’état ${autre}` : `La variante ${valeur} utilise les tokens de la variante ${autre}`),
+    utiliseLesTokensDe: (valeur: string, autre: string, _etat: boolean): string => `Les layers de ${valeur} utilisent les tokens de ${autre}`,
     variablesEnAttente: (nombre: number): string => (nombre === 1 ? '1 variable pas encore publiée.' : `${nombre} variables pas encore publiées.`),
     lier: (cible: string): string => `Lier \`${cible}\` à `,
     lierLeComposant: (composant: string): string => `Lier ${composant} à `,
@@ -64,9 +64,9 @@ export const TEXTES_CORRECTIONS = {
     retirerLesLiaisonsSansEffet: (nombre: number): string => (nombre === 1 ? 'Retirer 1 liaison qui ne dessine rien' : `Retirer ${nombre} liaisons qui ne dessinent rien`),
     creerLesRegles: (composant: string): string => `Créer l’instance de règles ${de(composant)}`,
     renommer: 'Renommer la valeur ',
-    // Un layer dont le nom change : la phrase dit « Renommer le layer », l'encart porte l'ancien et le nouveau nom.
-    renommerLeLayerSeul: 'Renommer le layer',
-    lierLaTailleSeule: (famille: string): string => `Lier le ${famille}`,
+    // L'encart porte l'ancien et le nouveau nom.
+    renommerLeLayerSeul: 'Le layer sera renommé',
+    lierLaTailleSeule: (famille: string): string => `Le ${famille} du layer sera lié à un token`,
     variantsDuLayer: (variants: number): string => `${variants} variantes`,
     sansNom: '(sans nom)',
     en: ' en ',
@@ -77,13 +77,13 @@ export const TEXTES_CORRECTIONS = {
     liaisonsEtQuestions: (liaisons: number, questions: number): string => `, ${liaisons} liaisons exactes, ${questions} cas dans Questions`,
     copieMeta: (variants: number, liaisons: number, questions: number): string => `${variants} variantes, ${liaisons} liaisons exactes, ${questions} cas dans Questions`,
     reglesMeta: (regles: number, proprietes: string, internes: { readonly nombre: number; readonly noms: string } | null = null): string => {
-      const debut = `${regles} règle${pluriel(regles)}${proprietes === '' ? '' : ` : ${proprietes}`}. Posée${pluriel(regles)} à côté du composant.`;
-      if (internes === null) return `${debut} Ses composants internes qui laissent un choix reçoivent aussi leurs règles, sur leur page.`;
+      const debut = `${regles} règle${pluriel(regles)}${proprietes === '' ? '' : ` : ${proprietes}`}. ${regles === 1 ? 'Elle sera placée' : 'Elles seront placées'} à côté du composant.`;
+      if (internes === null) return `${debut} Les composants internes qui proposent un choix recevront aussi leurs règles sur leur page.`;
       if (internes.nombre === 0) return debut;
-      return `${debut} ${internes.nombre === 1 ? `1 composant interne reçoit aussi ses règles, sur sa page : ${internes.noms}.` : `${internes.nombre} composants internes reçoivent aussi leurs règles, sur leur page : ${internes.noms}.`}`;
+      return `${debut} ${internes.nombre === 1 ? `1 composant interne recevra aussi ses règles sur sa page : ${internes.noms}.` : `${internes.nombre} composants internes recevront aussi leurs règles sur leur page : ${internes.noms}.`}`;
     },
     ajouterLesRegles: (composant: string): string => `Ajouter les règles manquantes ${de(composant)}`,
-    reglesAjouteesMeta: (regles: number): string => `${regles} règle${pluriel(regles)} marquée${pluriel(regles)} [À compléter]. Rédigez-les ensuite dans Figma.`,
+    reglesAjouteesMeta: (regles: number): string => `${regles} règle${pluriel(regles)} ${regles === 1 ? 'portera' : 'porteront'} la mention [À compléter]. Rédigez ${regles === 1 ? 'cette règle' : 'ces règles'} ensuite dans Figma.`,
     valeursDeLaPropriete: (propriete: string, valeurs: string): string => `${propriete} : ${valeurs}`,
     aucuneRegle: 'aucune règle',
     layers: (noms: readonly string[], inconnus: number): string => (noms.length === 0 ? `${inconnus} layer${pluriel(inconnus)}` : `layer${pluriel(noms.length)} ${liste(noms)}`),
