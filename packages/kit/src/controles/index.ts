@@ -1,7 +1,7 @@
 /** Porte des faits et des résultats portables des contrôles de composants. */
 export type { CalquesPropres, CauseDeNonLu, CouvertureDesEmplacements, DestinationDEcriture, EmplacementDuReleve, EtatDeCouverture, InstanceNonLue, MaitreDeLEmplacement, NonLuSousInstance, EmplacementInventorie, ReleveDeComposant, VariantLu, LayerLu, PeintureLue, LiaisonLue, WrapperLu, PeintureDInstance, PeintureEtLiaison } from './releve.js';
 export { calquesDuReleve, calquesPropresDuReleve, couvertureDesEmplacements, emplacementsDuReleve, lectureComplete, lectureManquee, layersVisiblesDuVariant, peintureVisible } from './releve.js';
-export type { CatalogueDeReference, CollectionDuCatalogue, CouleurResolue, LibrariesActives, OpaciteDeValeur, ValeurDeMode, VariableDuCatalogue } from './catalogue.js';
+export type { CatalogueDeReference, CollectionDuCatalogue, CouleurResolue, ExclusionsDeLExport, LibrariesActives, OpaciteDeValeur, ValeurDeMode, VariableDuCatalogue } from './catalogue.js';
 export { cheminComplet, cheminDansLaCollection, cheminDeLaVariable, collectionsDeReference, fractionDeLOpacite, nomDansFigma, variableDuCatalogue, variableParCheminComplet, variablesParCheminComplet, collectionDuCatalogue } from './catalogue.js';
 export type { CibleDeSaisie, Constat, Correction, CreationDeVariable, Question } from './constat.js';
 export { constatPorteUneProposition, sansLaProposition } from './constat.js';
@@ -45,5 +45,6 @@ export { controlerLeTheme, controlerLeThemeParEtapes, controlerLesModes } from '
 export { controlerLaStructure, controlerLaStructureParEtapes, controlerLeCatalogue, controlerLesAliasesManquants } from './structure.js';
 export { controlerLIntegriteUcm, INDICE_CRAN_SANS_SENS, corrigerLaQuestionDeLien, grouperLesCouches } from './integrite.js';
 export { catalogueDepuisTokens } from './projection-dtcg.js';
+export { constatExpliqueParLExport } from './exclusionsDeLExport.js';
 export type { BilanDeConversion, ConversionDeTokens } from './projection-dtcg.js';
 export type { GroupeDeCouche, OptionsDIntegrite } from './integrite.js';

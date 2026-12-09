@@ -16,10 +16,13 @@
  * `EXEMPLES_PAR_GENRE` exemples de `LONGUEUR_D_UN_EXEMPLE` caractères : la
  * section tient sous la limite d'un commentaire quel que soit le nombre d'écarts.
  *
+ * Un export filtré (`com.ucm.selection`) tait les absences qu'il explique : une cible dans une collection, un dossier ou un mode
+ * exclu n'est pas un lien manquant. Une absence hors de toute exclusion reste signalée.
+ *
  * Limite : les jetons de type composé (typographie, ombre, courbe) ne sont pas
  * des variables Figma, la projection les saute et aucun contrôle ne les juge.
  */
-import { catalogueDepuisTokens, controlerLIntegriteUcm, controlerLeCatalogue } from "@ucm-kit/core/controles";
+import { catalogueDepuisTokens, constatExpliqueParLExport, controlerLIntegriteUcm, controlerLeCatalogue } from "@ucm-kit/core/controles";
 import { TYPES_D_ALERTE } from "@ucm-kit/core/referentiel";
 
 import { libelleNombre, rendreDiagnostic } from "./diagnostic-markdown.mjs";
@@ -108,6 +111,7 @@ export function constatsDeLArchitecture(tokens) {
 
     const parGenre = new Map();
     for (const constat of [...controlerLIntegriteUcm(catalogue), ...controlerLeCatalogue(catalogue)]) {
+      if (constatExpliqueParLExport(catalogue, constat)) continue;
       const genre = genreDe(constat);
       const groupe = parGenre.get(genre) ?? { genre, nombre: 0, exemples: [] };
       groupe.nombre += 1;

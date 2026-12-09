@@ -53,6 +53,19 @@ export interface LibrariesActives {
   variables: { cle: string; nom: string; type: VariableDuCatalogue['type']; collection: string }[];
 }
 
+/**
+ * Ce qu'un export filtré a écarté, lu dans `com.ucm.selection` de `tokens.json` : seule la projection de `tokens.json` l'écrit, un
+ * catalogue lu dans Figma n'en a pas. Il sert à taire l'absence que l'exclusion explique, pas à juger la sélection. Les chemins sont
+ * ceux du fichier, séparés par des points. Une entrée `exportee: false` d'une collection ou d'une library donne `collections` ;
+ * `dossiers` écrit le chemin complet de chaque dossier exclu (`collection.dossier`) ; `modes` donne, par préfixe d'une collection
+ * exportée, les noms normalisés de ses modes exclus.
+ */
+export interface ExclusionsDeLExport {
+  collections: string[];
+  dossiers: string[];
+  modes: Record<string, string[]>;
+}
+
 export interface CatalogueDeReference {
   version: 1;
   library: { nom: string; cle: string } | null;
@@ -67,6 +80,8 @@ export interface CatalogueDeReference {
   fondsDElevation?: Record<string, { page: CouleurResolue; carte: CouleurResolue }>;
   /** Le fond de la page Figma (`figma.currentPage.backgrounds`) : une seule valeur, sans mode ; repli sans thème UCM. */
   fondDeLaPageFigma?: CouleurResolue;
+  /** Absent : le fichier ne porte aucune sélection, ou elle n'écarte rien. */
+  exclusions?: ExclusionsDeLExport;
 }
 
 /** Déduit le rôle des collections du nom seulement si le fichier est déclaré UCM. */
