@@ -1,0 +1,37 @@
+<!doctype html>
+<!-- Généré par docs/inventaire/constats/generer-constats.ts ; ne pas modifier à la main. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Constats UCM</title>
+<style>
+{{css}}</style>
+</head>
+<body>
+<main>
+<header>
+  <p class="retour"><a href="INVENTAIRE-UCM.html">Inventaire UCM</a></p>
+  <h1>Constats UCM</h1>
+  <p>Cette page montre {{total}} cartes de constat : une par code et genre du catalogue pour Architect, un constat de chaque sorte pour Palettes et l’Exporter. Chaque carte vient de la conversion que le plugin emploie. Le socle la dessine, dans un cadre sombre à la largeur du panneau.</p>
+  <p class="defini">Défini dans <code>packages/kit/src/referentiel/carte.ts</code> pour le modèle de la carte, <code>packages/plugin-socle/src/ui/CarteDeConstat.ts</code> pour son rendu et <code>docs/inventaire/constats/</code> pour cette page.</p>
+  <table class="comptes"><tr><th>Plugin</th><th>Cartes</th><th>Panneau</th></tr>{{comptes}}</table>
+</header>
+
+<section id="a-revoir">
+  <h2>Cartes à revoir</h2>
+  {{anomalies}}
+</section>
+
+<section id="sans-carte">
+  <h2>Codes et genres sans carte</h2>
+  {{manques}}
+</section>
+
+{{sections}}
+</main>
+<script type="application/json" id="donnees">{{donnees}}</script>
+<script type="text/plain" id="feuille-du-socle">{{feuille}}</script>
+<script>{{script}}</script>
+</body>
+</html>

@@ -67,6 +67,10 @@ const VUES = [
     fichier: "CHAINE-UCM.html",
     contenu: async () => (await charger("docs/inventaire/generer-inventaire.ts")).genererChaine(),
   },
+  {
+    fichier: "CONSTATS-UCM.html",
+    contenu: async () => (await charger("docs/inventaire/constats/generer-constats.ts")).genererConstats(),
+  },
 ];
 
 reconstruireLeKit();
