@@ -2147,6 +2147,50 @@
         "P22 et P23 changent encore le contrat et l’Exporter : leurs lignes se corrigent à la fermeture de ces pistes, sinon elles se réécrivent deux fois.",
         "D’autres sessions régénèrent la page pendant le travail ; chaque lot commite par chemins explicites."
       ]
+    },
+    {
+      "id": "P45",
+      "titre": "Les constats d’Architect et de Palettes nomment ce qu’ils citent (modes, variable visée, palette source, collection), et les deux plugins lisent l’état de la carte du socle sans lire son DOM",
+      "titreCourt": "Constats plus précis",
+      "sujet": "Plugin Architect",
+      "recherche": "docs/notes/Recherches/Constats plus précis/RECHERCHE-CONSTATS-PLUS-PRECIS.md",
+      "plan": "docs/notes/Recherches/Constats plus précis/PLAN-P45.md",
+      "resume": "Ce qu’il fait : il reprend les cinq suites relevées à la clôture de P43. La carte d’Architect sur les variables liées à une couche nomme les modes au lieu de les compter. Les gestes `choisirLaCible` et `changerSaCible` nomment la variable et le mode. Le constat « Palette non copiée » de Palettes cite la palette source en mention, et « Tokens non écrits » cite la collection en mention. La carte de constat du socle expose son état et ses actions, qu’Architect et Palettes lisent aujourd’hui par des classes de son DOM. Où : `packages/plugin-architect/src/ui/structure/`, `packages/plugin-palettes/src/i18n/` et `src/ui/`, `packages/plugin-socle/src/ui/CarteDeConstat.ts`. Pourquoi : un constat qui compte ou qui sous-entend laisse le designer chercher dans Figma ce que le plugin sait déjà.",
+      "importance": "moyenne",
+      "raisonImportance": "Trois des cinq points évitent au designer une recherche dans la fenêtre Variables ou dans la liste des palettes ; le cinquième retire une dépendance au balisage du socle que rien ne teste.",
+      "prio": 3,
+      "dependances": [
+        "P43"
+      ],
+      "complexite": "s",
+      "raisonComplexite": "Chaque point change une phrase ou un appel et ses données, dans un seul plugin ; le point du socle ajoute une interface à la carte et remplace deux lectures du DOM.",
+      "coutHumain": "Relire les phrases changées, puis une recette dans Figma d’Architect et de Palettes.",
+      "porteur": "mainteneur",
+      "promesse": "C",
+      "points": [
+        {
+          "chemin": "packages/plugin-architect/src/ui/structure/lecture.ts",
+          "action": "modifier",
+          "quoi": "Les modes du groupe vont dans l’encart de la carte ; les gestes `choisirLaCible` et `changerSaCible` reçoivent la variable et le mode."
+        },
+        {
+          "chemin": "packages/plugin-palettes/src/i18n/",
+          "action": "modifier",
+          "quoi": "`copieSansCouleur` cite la palette source et `coucheInterdite` la collection, chacune en mention."
+        },
+        {
+          "chemin": "packages/plugin-socle/src/ui/CarteDeConstat.ts",
+          "action": "modifier",
+          "quoi": "La carte expose son état figé et ses actions ; `aFaire.ts` d’Architect et `ongletVerification.ts` de Palettes ne lisent plus ses classes."
+        }
+      ],
+      "criteresDeFin": [
+        "Aucune phrase des cinq constats ne compte ou ne sous-entend un objet que le plugin connaît.",
+        "Aucun fichier hors du socle ne lit `.carte-constat-reponse` ni `.carte-constat-actions`, et un test le refuse."
+      ],
+      "risques": [
+        "Une autre session modifie `packages/plugin-architect/src/ui/structure/` : les cases d’Architect attendent son commit."
+      ]
     }
   ]
 }

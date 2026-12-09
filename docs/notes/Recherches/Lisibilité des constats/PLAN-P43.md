@@ -130,7 +130,7 @@ Formes d'objets nouvelles, toutes construites comme les mentions de P42 (un sign
 - [x] 7.2 Réécriture par Codex. (79f003b1, af04896d, b5a22045) Dépend de : 7.1.
   - Objectif : une session Codex par lot de codes réécrit les phrases dans le kit, `packages/plugin-palettes/src/i18n/` et l'Exporter, avec la skill `rediger-diagnostics-ucm`, les règles R et les retours sur A11 et A16. Le prompt suit la skill `rediger-prompt-codex`.
   - Fin : `npm test`, `node scripts/controle-style.mjs` sur les fichiers touchés, relecture de chaque phrase par la conversation principale.
-- [ ] 7.3 (mainteneur) Relire le tableau des phrases réécrites.
+- [x] 7.3 (mainteneur, validé le 9 décembre) Relire le tableau des phrases réécrites. Les suites relevées pendant la clôture deviennent la piste P45, décision du mainteneur.
 
 ## Étape 8. Page des constats
 
@@ -143,11 +143,11 @@ Formes d'objets nouvelles, toutes construites comme les mentions de P42 (un sign
 - [x] 9.1 Vérification d'ensemble. (d386fd63) Dépend de : 7.2, 8.1.
   - Objectif : chaque lecteur d'une règle de la carte passe par le kit et le socle, `objetsRepetes` vide sur toute la page des constats, `npm test`, `npm run typecheck`, `npm run build`.
 - [x] 9.2 Publication de `@ucm-kit/core`, de la CLI et de l'adaptateur, avec la skill `publier-paquets`. (kit 0.19.56, CLI 0.4.86, adaptateur 0.3.88, run 48251906503 sur cdc17cc3) Dépend de : 9.1.
-- [ ] 9.3 (mainteneur) Recette dans Figma des trois plugins. Dépend de : 9.2.
+- [x] 9.3 (mainteneur, validée le 9 décembre) Recette dans Figma des trois plugins. Dépend de : 9.2.
 
 ## Suites relevées pendant la clôture
 
-Ces améliorations demandent du code hors des catalogues de textes. Le mainteneur décide en 7.3 si elles deviennent des cases.
+Ces améliorations demandent du code hors des catalogues de textes. Le mainteneur a décidé en 7.3 d'en faire la piste P45 (« Constats plus précis »).
 
 - Architect, `variablesQuiVisentUneCouche` : nommer les modes dans l'encart de la carte groupée (`src/ui/structure/carte.ts`) et retirer leur nombre de la phrase.
 - Architect, `choisirLaCible` et `changerSaCible` : transmettre la variable et le mode depuis `src/ui/structure/lecture.ts`, pour que le geste nomme la variable exacte.

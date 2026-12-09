@@ -34,6 +34,7 @@ produit, partir des références de [docs/README.md](../../README.md) et du code
 | [Sceau de validation][sceau-de-validation] | Définir l'empreinte et le sceau qu'UCM Architect pose sur un composant validé, et que l'Exporter relit avant de publier. | Recherche en cours. |
 | [Lisibilité des constats][lisibilite-des-constats] | Généraliser les retours du mainteneur sur le catalogue des constats, définir les archétypes de la carte commune et les valider en maquettes statiques avant le plan. | Recherche en cours. |
 | [Inventaire à jour][inventaire-a-jour] | Écarts entre l’inventaire et les livraisons, panneau des variables, garde des sections. | Recherche en cours. |
+| [Constats plus précis][constats-plus-precis] | Les constats d'Architect et de Palettes nomment les modes, la variable visée, la palette source et la collection ; la carte du socle expose son état. | Recherche en cours. |
 
 La [spécification de Palettes][spec-palettes] demeure la référence de son
 comportement, même si elle est encore rangée dans le dossier de recherche.
@@ -164,6 +165,7 @@ Leurs recettes Figma reportées restent dans leurs plans.
 [sceau-de-validation]: ./Sceau%20de%20validation/RECHERCHE-SCEAU-DE-VALIDATION.md
 [lisibilite-des-constats]: ./Lisibilit%C3%A9%20des%20constats/RECHERCHE-LISIBILITE-DES-CONSTATS.md
 [inventaire-a-jour]: ./Inventaire%20%C3%A0%20jour/RECHERCHE-INVENTAIRE-A-JOUR.md
+[constats-plus-precis]: ./Constats%20plus%20pr%C3%A9cis/RECHERCHE-CONSTATS-PLUS-PRECIS.md
 [fiabilisation-d'architect]: https://github.com/Vassili-g/UCM-Toolkit/blob/748dd836/docs/notes/Recherches/Fiabilisation%20d'Architect/RECHERCHE-FIABILISATION-D'ARCHITECT.md
 [recette-qualite-archive]: https://github.com/Vassili-g/UCM-Toolkit/blob/202f46e/docs/notes/Recherches/Plugin%20Palettes/Recette%20CRITIQUE%20de%20qualit%C3%A9/PLAN-IMPLEMENTATION.md
 [recette-moteur-archive]: https://github.com/Vassili-g/UCM-Toolkit/blob/202f46e/docs/notes/Recherches/Plugin%20Palettes/Recette%20moteur%20palettes/README.md
