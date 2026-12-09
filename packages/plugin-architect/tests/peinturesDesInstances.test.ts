@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { constatsDesCouleursDInstance, type CatalogueDeReference, type Constat as ConstatDuKit, type LayerLu, type ReleveDeComposant, type VariantLu } from '@ucm-kit/core/controles';
+import { constatsDesCouleursDInstance, type CatalogueDeReference, type Constat as ConstatDuKit, type EmplacementInventorie, type LayerLu, type ReleveDeComposant, type VariantLu } from '@ucm-kit/core/controles';
 import { creerMemoireDeChamps } from 'ucm-plugin-socle/src/composant/analyse/inventaires';
 import { calqueDe, idDeCopie } from '../../plugin-socle/tests/generateur/capacites';
 import { dessinerLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
@@ -377,6 +377,43 @@ test('P41 3.6 (3) : une icône posée directement dans le variant rend C92 comme
   const releve = await d.relever(d.hote([d.instance('icone-h', icone, [d.trace('trace-h', lie('icon-token'))])], 'Pastille'));
   assert.deepEqual(layerDe(releve, 'hote', 'icone-h').peinturesDInstance?.map(({ calque, inchangee }) => [calque.id, inchangee]), [['trace-h', true]]);
   assert.deepEqual(constatsDesCouleursDInstance(releve, 'components').map(({ code, layers }) => [code, layers]), [['C92', ['icone-h']]]);
+});
+
+test('P31 3.21 (9) : l’inventaire de Préparation est plus large que peinturesDInstance, et C88 comme C92 gardent les attendus de P38', async () => {
+  const d = dessin();
+  const releve = await d.relever(d.hote([pastille(d).pose], 'Pastille'));
+  const pose = layerDe(releve, 'hote', 'pose');
+  // Le tracé de l'icône et le texte de la pièce, inchangés : le texte n'est pas une icône, il n'entre que dans l'inventaire.
+  assert.deepEqual(pose.inventaireDInstance?.map(({ calque, etat }) => [calque.id, calque.type, etat]).sort(), [['libelle-p', 'TEXT', 'inchangee'], ['trace-p', 'VECTOR', 'inchangee']]);
+  assert.deepEqual(pose.peinturesDInstance?.map(({ calque, inchangee }) => [calque.id, inchangee]), [['trace-p', true]]);
+  assert.ok(pose.inventaireDInstance?.every((emplacement) => emplacement.inchangee === undefined), 'l’inventaire ne porte jamais `inchangee`, que C92 réserve aux tracés d’icône');
+  const sansInventaire: ReleveDeComposant = {
+    ...releve,
+    variants: releve.variants.map((variant) => ({ ...variant, layers: variant.layers.map(({ inventaireDInstance: _inventaire, ...reste }) => reste) })),
+    wrappers: releve.wrappers?.map((piece) => ({ ...piece, variants: piece.variants.map((variant) => ({ ...variant, layers: variant.layers?.map(({ inventaireDInstance: _inventaire, ...reste }) => reste) })) })),
+  };
+  const attendus = constatsDesCouleursDInstance(sansInventaire, 'components', undefined, CATALOGUE);
+  assert.deepEqual(attendus.map(({ code, layers }) => [code, layers]), [['C92', ['pose']], ['C92', ['signe-m']]]);
+  assert.deepEqual(constatsDesCouleursDInstance(releve, 'components', undefined, CATALOGUE), attendus);
+
+  // La lecture directe rend le même résultat avec l'inventaire, et consomme les mêmes paires.
+  const { pose: posee, enveloppe } = pastille(d);
+  const imbriques = async (instance: NoeudLu) => (instance.id === 'signe-p' ? { icone: 'Icon' } : null);
+  const sans = lecteurDirect();
+  const avec = lecteurDirect();
+  const inventaire: EmplacementInventorie[] = [];
+  const resultatSans = await peinturesDeLInstance('pose', posee, enveloppe, sans, [], { imbriques });
+  const resultatAvec = await peinturesDeLInstance('pose', posee, enveloppe, avec, [], { imbriques, inventaire });
+  assert.deepEqual(resultatAvec, resultatSans);
+  assert.equal(avec.pairesRestantes, sans.pairesRestantes);
+  assert.deepEqual(inventaire.map(({ calque }) => calque.id).sort(), ['libelle-p', 'trace-p']);
+});
+
+test('P31 3.21 (9) : une dépendance qui n’est pas une icône garde ses couleurs, sans inventaire', async () => {
+  const d = dessin();
+  const releve = await d.relever(d.hote([pastille(d, false).pose], 'Hote'));
+  assert.equal(layerDe(releve, 'hote', 'pose').sorte, 'dependance');
+  assert.equal(layerDe(releve, 'hote', 'pose').inventaireDInstance, undefined);
 });
 
 /** Le fichier d'écriture du test : le variant de l'hôte, l'instance de la pièce, l'icône et son tracé, que `liee` lie à la variable de l'icône. */

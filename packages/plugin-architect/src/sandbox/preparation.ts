@@ -242,7 +242,8 @@ async function preparer(demande: Extract<DemandeDePreparation, { type: 'preparer
   const source: SourceDePreparation = { fichier: fichier.nom, cleDuFichier: fichier.cle, jeu: { cle: analyse.sujet, nom: releve.jeu.nom } };
   const modes = catalogue.collections.find((collection) => collection.role === COUCHE_DES_COMPOSANTS)?.modes.map((mode) => mode.nom) ?? [];
   const preparation = preparationDuPlan(plan, { id: acces.identifiant(), creeLe: acces.maintenant(), source, modes });
-  if (!preparation) return rendre(plan, plan.variables.length === 0 ? 'rien-a-preparer' : 'questions-ouvertes', detail());
+  // Une question ouverte garde le plan à compléter, même sans variable : un emplacement d'instance qui attend une réponse (P31, 3.21) n'est pas « rien à préparer ».
+  if (!preparation) return rendre(plan, plan.variables.length === 0 && plan.questions.length === 0 ? 'rien-a-preparer' : 'questions-ouvertes', detail());
   // Les réponses de nom renomment les calques avant le rangement : le token créé et le calque portent alors le même élément.
   const renommages = plan.renommages ?? [];
   if (renommages.length === 0) {

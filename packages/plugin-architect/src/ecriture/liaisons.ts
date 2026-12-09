@@ -13,7 +13,9 @@
  * valeur de `aRelire.valeur` quand elle est donnée (`fait-faux`), la peinture
  * de l'indice existe (`objet-change`) et est unie (`fait-faux`), la variable
  * cible se trouve (`cible-introuvable`). Une écriture de Figma qui lève saute la correction
- * (`erreur`) ; les autres s'écrivent. Une correction `delier` relit en plus le dessin du layer (`champSansEffetDuLayerVivant`) après sa dernière
+ * (`erreur`) ; les autres s'écrivent. Une correction d'emplacement d'instance (P31, 3.21) relit aussi `aRelire.occurrence` et `aRelire.proprietaire`
+ * (`objet-change`) : le calque doit toujours descendre de l'instance de l'occurrence, que porte le variant de l'hôte. Le composant principal de la pièce n'en descend pas, donc
+ * il ne s'écrit jamais ; l'identifiant du calque (`I<instance>;<calque>`) désigne le calque de l'instance, et Figma y enregistre une surcharge. Une correction `delier` relit en plus le dessin du layer (`champSansEffetDuLayerVivant`) après sa dernière
  * attente : un layer qui dessine désormais avec le champ garde sa liaison (`objet-change`).
  *
  * La variable cible se cherche d'abord parmi les variables locales, puis
@@ -94,6 +96,24 @@ function valeursDuVariant(layer: LayerEcrivable): Record<string, string> | null 
   return null;
 }
 
+/**
+ * Un emplacement d'instance s'écrit seulement sous l'occurrence que l'analyse a lue, dans le variant de l'hôte qu'elle a lu. Sans garde dans la
+ * correction, le calque n'est pas un emplacement d'instance et rien n'est vérifié ici.
+ */
+function emplacementConforme(layer: LayerEcrivable, correction: Correction): boolean {
+  const { occurrence, proprietaire } = correction.aRelire;
+  if (occurrence === undefined && proprietaire === undefined) return true;
+  let sousLOccurrence = false;
+  let variant: string | null = null;
+  const vus = new Set<LayerEcrivable>();
+  for (let courant = layer.parent; courant && !vus.has(courant); courant = courant.parent) {
+    vus.add(courant);
+    if (courant.type === 'INSTANCE' && courant.id === occurrence) sousLOccurrence = true;
+    if (courant.type === 'COMPONENT') { variant = courant.id; break; }
+  }
+  return (occurrence === undefined || sousLOccurrence) && (proprietaire === undefined || variant === proprietaire);
+}
+
 function axesEgaux(axes: Readonly<Record<string, string>>, valeurs: Record<string, string> | null): boolean {
   if (valeurs === null) return Object.keys(axes).length === 0;
   const cles = Object.keys(axes);
@@ -163,6 +183,7 @@ async function relire(api: ApiDeLiaisons, correction: Correction): Promise<{ lay
   if (!layer || layer.removed) return 'objet-change';
   const { axes } = correction.aRelire;
   if (axes && !axesEgaux(axes, valeursDuVariant(layer))) return 'objet-change';
+  if (!emplacementConforme(layer, correction)) return 'objet-change';
   const lue = lireLaCible(layer, correction.cible);
   if ('saute' in lue) return lue.saute;
   // La valeur que l'analyse a lue a changé : lier un token choisi pour elle changerait un autre rendu.
@@ -197,6 +218,7 @@ function relireSansAttendre(api: ApiDeLiaisons, layer: LayerEcrivable, correctio
   if (layer.removed) return 'objet-change';
   const { axes } = correction.aRelire;
   if (axes && !axesEgaux(axes, valeursDuVariant(layer))) return 'objet-change';
+  if (!emplacementConforme(layer, correction)) return 'objet-change';
   const fraiche = lireLaCible(layer, correction.cible);
   if ('saute' in fraiche) return fraiche.saute;
   if (fraiche.cible.genre === 'nombre' && correction.aRelire.valeur !== undefined && fraiche.cible.valeur !== correction.aRelire.valeur) return 'fait-faux';

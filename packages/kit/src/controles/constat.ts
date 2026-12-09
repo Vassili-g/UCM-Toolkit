@@ -28,6 +28,13 @@ export interface Correction {
     axes?: Record<string, string>; regle: string; avant: string | null; valeur?: number;
     /** `nom-de-calque` : la référence de propriété (`Label#234:0`) qui pilote chaque calque de la cible, quand la proposition en vient ; l'écriture relit chaque calque avant de le renommer. */
     reference?: string;
+    /**
+     * Un emplacement d'instance (P31, 3.21) : l'identifiant du variant de l'hôte qui porte le calque. L'écriture relit le variant au-dessus du calque et saute si c'est un autre.
+     * Absent : la correction ne vise pas un calque d'instance.
+     */
+    proprietaire?: string;
+    /** Un emplacement d'instance : l'identifiant du layer d'instance de l'hôte sous lequel le calque s'écrit. Un calque qui n'en descend plus, ou le maître lui-même, saute. */
+    occurrence?: string;
   };
   /** `variable` : la variable à créer. `cible` reste vide et `avant` vaut `null`. */
   creation?: CreationDeVariable;
