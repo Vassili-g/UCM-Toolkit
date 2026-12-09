@@ -195,6 +195,11 @@ export interface WrapperLu {
    * Absent : le relevé ne l'a pas lu, comme `'inconnu'`. Le relevé d'Architect le remplit toujours.
    */
   expose?: boolean | 'inconnu';
+  /**
+   * Vrai quand le composant du wrapper vient d'une library (`remote`), faux quand il est local au fichier. Absent : la lecture ne l'a pas donné, et le wrapper
+   * ne vaut pas pour un maître local (P31, 3.22) : une écriture dans un maître ne s'appuie que sur un fait lu.
+   */
+  distante?: boolean;
   variants: {
     id: string; nom: string; valeurs: Record<string, string>; liaisons: LiaisonLue[];
     /** Absents d'un ancien relevé qui gardait seulement les liaisons de la pièce. */
@@ -405,8 +410,10 @@ export interface DestinationDEcriture {
  * relit les layers.
  */
 export interface EmplacementDuReleve {
-  /** `CalquesPropres.identifiant` de l'hôte. Les emplacements des maîtres de pièces viennent avec leur déclaration (A2). */
+  /** `CalquesPropres.identifiant` : le nom de l'hôte, ou l'identifiant du wrapper quand `maitre` est posé. */
   proprietaire: string;
+  /** Le wrapper dont le maître local porte le calque (P31, 3.22). Absent pour un emplacement de l'hôte. */
+  maitre?: MaitreDeLEmplacement;
   variant: VariantLu;
   /** Le layer de l'hôte qui pose la pièce. Les instances plus profondes sont dans l'identifiant du calque. */
   occurrence: LayerLu;
@@ -430,31 +437,69 @@ export interface EmplacementDuReleve {
   cle: string;
 }
 
+/** Le wrapper dont le maître local porte un emplacement : sa clé (`cleDuMaitre`), son nom, et ce que la lecture dit de son origine. */
+export interface MaitreDeLEmplacement {
+  /** `WrapperLu.id` : le maître dans le fichier ouvert. */
+  id: string;
+  cle: string;
+  nom: string;
+  /** `WrapperLu.distante` : absent quand la lecture ne l'a pas donné. */
+  distante: boolean | undefined;
+}
+
+/**
+ * La clé d'un wrapper dans les réponses et les déclarations de la Préparation : la clé publiée du composant, sinon son identifiant dans le fichier.
+ * Seule définition : la Préparation, le retour de préparation et l'écriture lisent `MaitreDeLEmplacement.cle`, jamais le wrapper.
+ */
+const cleDuMaitre = (maitre: Pick<WrapperLu, 'id' | 'cle'>): string => (maitre.cle === '' ? maitre.id : maitre.cle);
+
+/** Les variants d'un wrapper tels que l'index les lit : les mêmes objets d'un appel à l'autre ne sont pas promis, `identiteDuCalque` les mémorise par objet. */
+const variantsDuMaitre = (maitre: WrapperLu): VariantLu[] => maitre.variants.map((variant) => ({
+  id: variant.id, nom: variant.nom, valeurs: variant.valeurs, layers: variant.layers ?? [], modesEffectifs: variant.modesEffectifs ?? {},
+  ...(variant.dansInstances ? { dansInstances: variant.dansInstances } : {}),
+}));
+
 /**
  * L'index des emplacements de l'hôte (P31, 3.21) : une entrée par peinture de `inventaireDInstance`, dans l'ordre des variants, des layers puis du
  * relevé, sans filtre sur « changé au maître » (Z1). Les peintures hors icône, sans texte ni icône, y entrent comme les autres (W2). Un relevé qui
  * ne lit pas l'inventaire rend une liste vide.
+ *
+ * Les wrappers n'y entrent que déclarés propres à l'hôte (P31, 3.22) : `maitresPropres` donne leurs clés (`cleDuMaitre`), `'tous'` les prend tous pour que la
+ * Préparation sache lesquels demander. Un wrapper que la lecture ne dit pas local (`distante` autre que faux) ne s'y lit jamais, déclaré ou non : son maître ne change
+ * pas. Les emplacements d'un wrapper suivent ceux de l'hôte, variant par variant, sans entrer dans sa matrice ; un wrapper lu deux fois compte une fois.
  */
-export function emplacementsDuReleve(releve: ReleveDeComposant): EmplacementDuReleve[] {
+export function emplacementsDuReleve(releve: ReleveDeComposant, maitresPropres: ReadonlySet<string> | 'tous' = new Set()): EmplacementDuReleve[] {
   const [hote] = calquesPropresDuReleve(releve);
   const trouves: EmplacementDuReleve[] = [];
-  for (const variant of releve.variants) {
-    for (const occurrence of variant.layers) {
-      for (const emplacement of occurrence.inventaireDInstance ?? []) {
-        const axesIllisibles = lectureManquee(releve, occurrence.id, 'variantProperties');
-        const deLaPiece = axesIllisibles ? undefined : occurrence.instanceDe?.valeurs;
-        const destination: DestinationDEcriture = {
-          layer: emplacement.calque.id, champ: emplacement.champ, indice: emplacement.indice, ...(emplacement.plage ? { plage: emplacement.plage } : {}),
-        };
-        trouves.push({
-          proprietaire: hote.identifiant, variant, occurrence, emplacement, calque: emplacement.calque, champ: emplacement.champ, indice: emplacement.indice,
-          ...(emplacement.plage ? { plage: emplacement.plage } : {}),
-          valeurs: { ...variant.valeurs, ...(deLaPiece ?? {}) }, ...(deLaPiece ? { valeursDeLaPiece: deLaPiece } : {}), axesIllisibles,
-          etat: emplacement.etat, destination, occurrenceStructurelle: identiteDuCalque(variant, occurrence).cle,
-          cle: JSON.stringify([variant.id, occurrence.id, emplacement.calque.id, emplacement.champ, emplacement.indice, emplacement.plage?.debut ?? null, emplacement.plage?.fin ?? null]),
-        });
+  const lire = (proprietaire: string, variants: readonly VariantLu[], maitre?: MaitreDeLEmplacement): void => {
+    for (const variant of variants) {
+      for (const occurrence of variant.layers) {
+        for (const emplacement of occurrence.inventaireDInstance ?? []) {
+          const axesIllisibles = lectureManquee(releve, occurrence.id, 'variantProperties');
+          const deLaPiece = axesIllisibles ? undefined : occurrence.instanceDe?.valeurs;
+          const destination: DestinationDEcriture = {
+            layer: emplacement.calque.id, champ: emplacement.champ, indice: emplacement.indice, ...(emplacement.plage ? { plage: emplacement.plage } : {}),
+          };
+          trouves.push({
+            proprietaire, ...(maitre ? { maitre } : {}), variant, occurrence, emplacement, calque: emplacement.calque, champ: emplacement.champ, indice: emplacement.indice,
+            ...(emplacement.plage ? { plage: emplacement.plage } : {}),
+            valeurs: { ...variant.valeurs, ...(deLaPiece ?? {}) }, ...(deLaPiece ? { valeursDeLaPiece: deLaPiece } : {}), axesIllisibles,
+            etat: emplacement.etat, destination, occurrenceStructurelle: identiteDuCalque(variant, occurrence).cle,
+            cle: JSON.stringify([maitre?.id ?? null, variant.id, occurrence.id, emplacement.calque.id, emplacement.champ, emplacement.indice, emplacement.plage?.debut ?? null, emplacement.plage?.fin ?? null]),
+          });
+        }
       }
     }
+  };
+  lire(hote.identifiant, releve.variants);
+  const vus = new Set<string>();
+  for (const piece of maitresPropres === 'tous' || maitresPropres.size > 0 ? releve.wrappers ?? [] : []) {
+    if (vus.has(piece.id)) continue;
+    vus.add(piece.id);
+    const cle = cleDuMaitre(piece);
+    if (maitresPropres !== 'tous' && !maitresPropres.has(cle)) continue;
+    if (maitresPropres !== 'tous' && piece.distante !== false) continue;
+    lire(piece.id, variantsDuMaitre(piece), { id: piece.id, cle, nom: piece.nom, distante: piece.distante });
   }
   return trouves;
 }

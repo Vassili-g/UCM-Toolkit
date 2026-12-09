@@ -35,6 +35,11 @@ export interface Correction {
     proprietaire?: string;
     /** Un emplacement d'instance : l'identifiant du layer d'instance de l'hôte sous lequel le calque s'écrit. Un calque qui n'en descend plus, ou le maître lui-même, saute. */
     occurrence?: string;
+    /**
+     * Le calque est dans le maître local d'un wrapper que le designer a déclaré propre à l'hôte (P31, 3.22) : la préparation qui porte la déclaration, la clé du wrapper
+     * et la clé de l'hôte. L'écriture relit cette déclaration dans la préparation rangée, puis vérifie que le maître est local. Absent : le calque n'est pas dans un wrapper.
+     */
+    maitre?: { preparation: string; cle: string; hote: string };
   };
   /** `variable` : la variable à créer. `cible` reste vide et `avant` vaut `null`. */
   creation?: CreationDeVariable;

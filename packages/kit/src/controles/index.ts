@@ -1,5 +1,5 @@
 /** Porte des faits et des résultats portables des contrôles de composants. */
-export type { CalquesPropres, DestinationDEcriture, EmplacementDuReleve, EmplacementInventorie, ReleveDeComposant, VariantLu, LayerLu, PeintureLue, LiaisonLue, WrapperLu, PeintureDInstance, PeintureEtLiaison } from './releve.js';
+export type { CalquesPropres, DestinationDEcriture, EmplacementDuReleve, MaitreDeLEmplacement, EmplacementInventorie, ReleveDeComposant, VariantLu, LayerLu, PeintureLue, LiaisonLue, WrapperLu, PeintureDInstance, PeintureEtLiaison } from './releve.js';
 export { calquesDuReleve, calquesPropresDuReleve, emplacementsDuReleve, lectureComplete, lectureManquee, layersVisiblesDuVariant, peintureVisible } from './releve.js';
 export type { CatalogueDeReference, CollectionDuCatalogue, CouleurResolue, LibrariesActives, OpaciteDeValeur, ValeurDeMode, VariableDuCatalogue } from './catalogue.js';
 export { cheminComplet, cheminDansLaCollection, cheminDeLaVariable, collectionsDeReference, fractionDeLOpacite, nomDansFigma, variableDuCatalogue, variableParCheminComplet, variablesParCheminComplet, collectionDuCatalogue } from './catalogue.js';
@@ -37,7 +37,7 @@ export { constatsDesCouleursDesPieces, DOSSIER_DES_COMPOSANTS_UCM, verdictDeLaCo
 export { constatsDesCouleursDInstance, correctionDeCouleurDIcone, emplacementDUnC92, emplacementDUneIcone, etatDeLaPeintureDInstance, instanceAComparerAuMaitre, peintureDInstanceChangee, sansLeContrasteDesIconesCorrigees } from './couleursDansLesInstances.js';
 export { controlerOublis, controlerOublisParEtapes, constatDePieceInterne, sansLaCascadeDesVariants } from './oublis.js';
 export { preparerLesTokens, sorteDeLEmplacement } from './preparation.js';
-export type { EmplacementPrepare, PreparationDesTokens, SorteDePiece, VerdictDEmplacement, CollectionEnDouble, VariableAPreparer, ViseDePreparation, LieuDePreparation, ReponsesDePreparation, TailleSansCible, CouleurSansCible, NomRefuse, OptionsDeLaPreparation } from './preparation.js';
+export type { EmplacementPrepare, MaitrePrepare, VerdictDeMaitre, PreparationDesTokens, SorteDePiece, VerdictDEmplacement, CollectionEnDouble, VariableAPreparer, ViseDePreparation, LieuDePreparation, ReponsesDePreparation, TailleSansCible, CouleurSansCible, NomRefuse, OptionsDeLaPreparation } from './preparation.js';
 export { clesDesTokensDeCouleurAttendus, clesDesTokensDeTailleAttendus, proposerLesCorrections, proposerLesCorrectionsParEtapes, proprietesDeComposantDuChamp } from './corrections.js';
 export { clesDesCandidatsDeRepliDeLAncienneLibrary } from './ancienneLibrary.js';
 export { candidatsDeModele, constatsDeModele, proposerLaPropagation, type CandidatDeModele, type SorteDeModele } from './propagation.js';

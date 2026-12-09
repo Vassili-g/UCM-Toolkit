@@ -43,6 +43,11 @@ export interface LieuDePreparation {
   plage?: { debut: number; fin: number };
   /** Le designer a déclaré la pièce neutre en répondant à `piece:…` : la reconnaissance ne l'établissait pas. */
   declaree?: true;
+  /**
+   * Un emplacement du maître local d'un wrapper que le designer a déclaré propre à l'hôte (P31, 3.22) : la clé du wrapper (`cleDuMaitre`). `variant` est alors un variant
+   * du wrapper, `instance` l'instance qu'il pose, `layer` le calque peint. Absent : le lieu est dans l'hôte.
+   */
+  maitre?: string;
   /** La clé de la variable que le layer lie déjà (C80, C86) : la liaison au nouveau token la remplace. Absente pour une valeur en dur. */
   liee?: string;
 }
@@ -104,9 +109,10 @@ export type SorteDePiece = 'neutre' | 'propre' | 'indeterminee';
 
 /**
  * Ce que la Préparation fait d'un emplacement d'instance. `a-lier` : il entre dans une variable. `traite-avec-le-layer` : c'est la peinture du layer d'instance lui-même.
- * `sans-cible` : aucun token du thème ne le vise. `question` : une réponse manque (sorte, axes). `illisible` : sa liaison ne se lit pas.
+ * `sans-cible` : aucun token du thème ne le vise. `question` : une réponse manque (sorte, axes). `illisible` : sa liaison ne se lit pas. `dans-le-maitre` : le wrapper que l'hôte pose
+ * est déclaré propre à l'hôte et son maître porte le même calque : la liaison s'écrit dans le maître, non dans l'instance de l'hôte.
  */
-export type VerdictDEmplacement = 'a-lier' | 'sans-cible' | 'deja-lie' | 'liee-ailleurs' | 'garde-dans-le-maitre' | 'question' | 'illisible' | 'traite-avec-le-layer';
+export type VerdictDEmplacement = 'dans-le-maitre' | 'a-lier' | 'sans-cible' | 'deja-lie' | 'liee-ailleurs' | 'garde-dans-le-maitre' | 'question' | 'illisible' | 'traite-avec-le-layer';
 
 /** Une ligne de l'inventaire de Préparation : chaque emplacement de l'index, changé ou non, avec la décision prise. */
 export interface EmplacementPrepare {
@@ -122,6 +128,22 @@ export interface EmplacementPrepare {
   etat: EmplacementDuReleve['etat'];
   sorte: SorteDePiece;
   verdict: VerdictDEmplacement;
+  /** La clé du wrapper dont le maître porte l'emplacement (P31, 3.22). Absente pour un emplacement de l'hôte. */
+  maitre?: string;
+}
+
+/**
+ * Ce que la Préparation décide d'un wrapper que l'hôte pose (P31, 3.22). `question` : le designer n'a pas dit si le wrapper appartient seulement à l'hôte, et rien ne s'écrit
+ * dans son maître. `propre` : il l'a déclaré. `partage` : il a répondu que d'autres composants le posent. `distant` : le maître vient d'une library, ou la lecture ne dit pas
+ * qu'il est local : il ne change jamais, aucune question n'y change rien.
+ */
+export type VerdictDeMaitre = 'question' | 'propre' | 'partage' | 'distant';
+
+export interface MaitrePrepare {
+  /** `cleDuMaitre` du wrapper. */
+  cle: string;
+  nom: string;
+  verdict: VerdictDeMaitre;
 }
 
 export interface PreparationDesTokens {
@@ -143,6 +165,8 @@ export interface PreparationDesTokens {
   nomsRefuses?: NomRefuse[];
   /** Une ligne par emplacement d'instance de l'hôte, y compris ceux que la Préparation ne lie pas. Toujours rendu par `preparerLesTokens`. */
   emplacements?: EmplacementPrepare[];
+  /** Un wrapper par maître dont un emplacement peut s'écrire, avec la décision prise. Toujours rendu par `preparerLesTokens`. */
+  maitres?: MaitrePrepare[];
 }
 
 export interface NomRefuse {
@@ -388,17 +412,48 @@ export function preparerLesTokens(
   // Les emplacements d'instance (P31, 3.21). Une couleur ne se prépare que sur un emplacement dont la sorte est établie (Q-M) et dont les axes se lisent.
   const emplacementsDuPlan: EmplacementPrepare[] = [];
   const proprietesDAxe = new Map(Object.values(axes).map((propriete) => [propriete.nom, propriete]));
-  for (const source of pieceSeule ? [] : emplacementsDuReleve(releve)) {
+  // Les wrappers que l'hôte pose (P31, 3.22). Un wrapper se demande seulement si l'un de ses emplacements peut s'écrire ; sans réponse « oui », rien ne s'écrit dans son maître.
+  const maitresDuPlan: MaitrePrepare[] = [];
+  const maitresPropres = new Set<string>();
+  const ecritureEnvisageable = (source: EmplacementDuReleve): boolean => source.calque.id !== source.occurrence.id && source.etat !== 'inconnue' && sorteDeLEmplacement(source) !== 'propre';
+  const aDemander = new Map<string, NonNullable<EmplacementDuReleve['maitre']>>();
+  for (const source of pieceSeule ? [] : emplacementsDuReleve(releve, 'tous')) {
+    if (source.maitre && ecritureEnvisageable(source)) aDemander.set(source.maitre.cle, source.maitre);
+  }
+  for (const maitre of aDemander.values()) {
+    const ajouter = (verdict: VerdictDeMaitre): void => { maitresDuPlan.push({ cle: maitre.cle, nom: maitre.nom, verdict }); };
+    if (maitre.distante !== false) { ajouter('distant'); continue; }
+    const reponse = reponses[`maitre:${maitre.cle}`];
+    if (reponse === 'oui') { maitresPropres.add(maitre.cle); ajouter('propre'); continue; }
+    if (reponse === 'non') { ajouter('partage'); continue; }
+    ajouterQuestion(questions, { id: `maitre:${maitre.cle}`, candidats: [{ nom: 'oui' }, { nom: 'non' }], indice: maitre.nom });
+    ajouter('question');
+  }
+  const indexDesEmplacements = pieceSeule ? [] : emplacementsDuReleve(releve, maitresPropres);
+  // Le calque d'un maître déclaré propre, vu sous l'instance que l'hôte en pose : `I<instance>;<id du calque du maître sans son I>`. Il s'écrit dans le maître.
+  const cleDeContrepartie = (maitre: string, champ: string, indice: number, plage: EmplacementDuReleve['plage'], calque: string): string =>
+    JSON.stringify([maitre, champ, indice, plage?.debut ?? null, plage?.fin ?? null, calque]);
+  const contreparties = new Set(indexDesEmplacements.flatMap((source) => (source.maitre
+    ? [cleDeContrepartie(source.maitre.cle, source.champ, source.indice, source.plage, source.calque.id.replace(/^I/, ''))] : [])));
+  const estDansLeMaitre = (source: EmplacementDuReleve): boolean => {
+    const maitre = source.occurrence.instanceDe?.cle;
+    const prefixe = `I${source.occurrence.id};`;
+    return source.maitre === undefined && maitre !== undefined && maitresPropres.has(maitre) && source.calque.id.startsWith(prefixe)
+      && contreparties.has(cleDeContrepartie(maitre, source.champ, source.indice, source.plage, source.calque.id.slice(prefixe.length)));
+  };
+  for (const source of indexDesEmplacements) {
     const piece = source.occurrence.instanceDe;
     const ligne = (sorte: SorteDePiece, verdict: VerdictDEmplacement): void => {
       emplacementsDuPlan.push({
         variant: source.variant.id, occurrence: source.occurrence.id, calque: source.calque.id, champ: source.champ, indice: source.indice,
         ...(source.plage ? { plage: source.plage } : {}), piece: piece?.nom ?? source.occurrence.nom, etat: source.etat, sorte, verdict,
+        ...(source.maitre ? { maitre: source.maitre.cle } : {}),
       });
     };
     const sorteReconnue = sorteDeLEmplacement(source);
     // Le layer d'instance porte lui-même cette peinture : la lecture des layers de l'hôte la traite.
     if (source.calque.id === source.occurrence.id) { ligne(sorteReconnue, 'traite-avec-le-layer'); continue; }
+    if (estDansLeMaitre(source)) { ligne(sorteReconnue, 'dans-le-maitre'); continue; }
     if (source.etat === 'inconnue') { ligne(sorteReconnue, 'illisible'); continue; }
     if (sorteReconnue === 'propre') { ligne('propre', 'garde-dans-le-maitre'); continue; }
     let declaree = false;
@@ -414,16 +469,23 @@ export function preparerLesTokens(
       declaree = true;
     }
     // Les axes de la cible : une propriété que la pièce partage avec un axe de l'hôte prend la valeur de l'occurrence, si l'hôte la connaît.
-    const valeurs: Record<string, string> = { ...source.variant.valeurs };
+    // Un variant de wrapper n'a pas la matrice de l'hôte : seules ses propres valeurs donnent les axes, et un axe de l'hôte qu'il ne porte pas n'a pas de cible.
+    const valeurs: Record<string, string> = source.maitre ? {} : { ...source.variant.valeurs };
     let axesSansCible = source.axesIllisibles;
-    for (const [nom, valeur] of Object.entries(source.valeursDeLaPiece ?? {})) {
-      const propriete = proprietesDAxe.get(nom);
-      if (!propriete) continue;
-      if ((propriete.valeurs ?? []).some((connue) => formeReconnue(connue) === formeReconnue(valeur))) valeurs[nom] = valeur;
-      else axesSansCible = true;
+    for (const lues of source.maitre ? [source.variant.valeurs, source.valeursDeLaPiece ?? {}] : [source.valeursDeLaPiece ?? {}]) {
+      for (const [nom, valeur] of Object.entries(lues)) {
+        const propriete = proprietesDAxe.get(nom);
+        if (!propriete) continue;
+        if ((propriete.valeurs ?? []).some((connue) => formeReconnue(connue) === formeReconnue(valeur))) valeurs[nom] = valeur;
+        else axesSansCible = true;
+      }
     }
-    if (axesSansCible) {
-      ajouterQuestion(questions, { id: `axes:${source.variant.id}:${source.occurrence.id}`, candidats: [], indice: source.occurrence.nom });
+    const axesDuMaitreAbsents = source.maitre !== undefined && [axes.palette, axes.style, axes.etat].some((propriete) => propriete !== undefined && valeurs[propriete.nom] === undefined);
+    if (axesSansCible || axesDuMaitreAbsents) {
+      // Un wrapper dit son nom, pas celui de l'instance : le texte du designer n'est pas celui d'une instance de l'hôte.
+      ajouterQuestion(questions, source.maitre
+        ? { id: `axes-maitre:${source.variant.id}:${source.occurrence.id}`, candidats: [], indice: source.maitre.nom }
+        : { id: `axes:${source.variant.id}:${source.occurrence.id}`, candidats: [], indice: source.occurrence.nom });
       ligne(sorteReconnue, 'question');
       continue;
     }
@@ -600,6 +662,7 @@ export function preparerLesTokens(
           variant: variant.id, layer: emplacement.source.calque.id, champ: emplacement.source.champ, indice: emplacement.source.indice, instance: layer.id,
           ...(emplacement.source.plage ? { plage: emplacement.source.plage } : {}), ...(emplacement.liee === undefined ? {} : { liee: emplacement.liee }),
           ...(emplacement.declaree ? { declaree: true as const } : {}),
+          ...(emplacement.source.maitre ? { maitre: emplacement.source.maitre.cle } : {}),
         }
         : { variant: variant.id, layer: layer.id, champ: peinture.champ, indice: peinture.indice },
       ordre: 'couleur', hexa: hexaDe(peinture.couleur),
@@ -735,5 +798,5 @@ export function preparerLesTokens(
   for (const ligne of emplacementsDuPlan) {
     if (ligne.verdict === 'a-lier' && sansCibleParLieu.has(JSON.stringify([ligne.variant, ligne.occurrence, ligne.calque, ligne.champ, ligne.indice]))) ligne.verdict = 'sans-cible';
   }
-  return { variables, questions: [...questions.values()], sansCible, couleursSansCible, collectionsEnDouble, renommages, nomsRefuses, emplacements: emplacementsDuPlan };
+  return { variables, questions: [...questions.values()], sansCible, couleursSansCible, collectionsEnDouble, renommages, nomsRefuses, emplacements: emplacementsDuPlan, maitres: maitresDuPlan };
 }

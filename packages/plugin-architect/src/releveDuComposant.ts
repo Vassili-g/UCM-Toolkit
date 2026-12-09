@@ -20,6 +20,7 @@
  * Le wrapper de dimensions d'un variant fait partie du composant : quand le relevé en rencontre un qui est le variant
  * d'un jeu, il lit les layers de ses variants après ceux de l'hôte (`ReleveDeComposant.wrappers`). Un composant seul se
  * lit comme une pièce à un variant. Le curseur de budget est commun à l'hôte et aux pièces, sans nouvelle exemption.
+ * Chaque wrapper garde son origine (`WrapperLu.distante`, lue par `remote`) : la Préparation n'écrit que dans le maître local d'un wrapper que le designer déclare propre à l'hôte.
  *
  * Une liaison se découpe en `champ`, `indice` et `plage` : `fills[0]` donne
  * le champ `fills` et l'indice 0 ; `fills[0].gradientStops[1].color` donne
@@ -1188,7 +1189,15 @@ async function lireUnWrapper(port: PortDuComposant, jeu: NoeudLu, lecteur: Lecte
     expose = lue === 'inconnu' || expose === 'inconnu' ? 'inconnu' : false;
   }
   expose ??= 'inconnu';
-  return { id: jeu.id, cle: String(champLu(jeu, 'key', lire) ?? ''), nom: jeu.name, proprietes, expose, variants };
+  // Local ou de library : une écriture dans le maître ne s'appuie que sur ce fait lu (P31, 3.22). Une lecture refusée ou non booléenne ne le donne pas.
+  let distante: boolean | undefined;
+  try {
+    const lue = lire<unknown>(jeu, 'remote');
+    if (typeof lue === 'boolean') distante = lue;
+  } catch (erreur) {
+    if (erreur instanceof AnalyseAnnulee) throw erreur;
+  }
+  return { id: jeu.id, cle: String(champLu(jeu, 'key', lire) ?? ''), nom: jeu.name, proprietes, expose, ...(distante === undefined ? {} : { distante }), variants };
 }
 
 /** Les wrappers que les variants de l'hôte instancient, dans l'ordre où le relevé les a rencontrés. */
