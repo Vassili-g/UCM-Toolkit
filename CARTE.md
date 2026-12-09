@@ -123,7 +123,7 @@ Les tests du monorepo lui-même.
 - styleDocumentaire.test.ts : tics de rédaction refusés sur tout le dépôt, hors `EXCLUS_DU_CONTROLE`
 - extraireInventaire.test.ts : `docs/inventaire/extraire.ts` rend une section, un tableau ou des sous-titres d'un Markdown, et lève sur un titre absent
 - chaine.test.ts : le registre des briques de la chaîne UCM garde la sortie de A3 (`donneesDeLaChaine`), et chaque règle de structure (rattachements, pistes citées, traits reçus, cartes dans leur zone, couches) refuse un registre fabriqué qui la viole
-- constatsUcm.test.ts : la page des constats commitée égale la page régénérée, reste autonome, et chaque code du catalogue qui a une phrase dans l'instantané du kit y a sa carte ; l'inventaire y renvoie
+- constatsUcm.test.ts : la page des constats commitée égale la page régénérée, reste autonome, et chaque code du catalogue qui a une phrase dans l'instantané du kit y a sa carte ; aucune carte n’a d’anomalie (`objetsRepetes`, `erreursDeCarte`) ; l'inventaire y renvoie
 - inventaire.test.ts : les pages de l'inventaire et de la chaîne commitées égalent les pages régénérées, restent autonomes (l'inventaire sous 1 Mo), le bloc de la chaîne est le même dans les deux, montre ou exclut chaque élément de ses univers (exports du kit, paquets, dossiers, skills, commandes, codes), et chaque source de `docs/inventaire/sources.json` désigne un fichier
 - styleMotifs.test.ts : chaque motif de style, le niveau refus ou signal, les hooks d'écriture et de réponse
 - pinDocumente.test.mjs : versions montrées par une commande copiable

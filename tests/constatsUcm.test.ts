@@ -35,6 +35,10 @@ test("l'inventaire renvoie vers la page des constats", () => {
   assert.ok(readFileSync(path.join(racine, 'INVENTAIRE-UCM.html'), 'utf8').includes('href="CONSTATS-UCM.html"'));
 });
 
+test('aucune carte de la page ne cite un objet deux fois ni ne s’écarte des règles de la carte', () => {
+  assert.deepEqual(donneesDesConstats().anomalies, []);
+});
+
 /** L'instantané des phrases du kit : un cas porte un constat et le contexte où il se lit. */
 interface Instantane {
   readonly contextes: Record<string, { composant: string; variants: { id: string; nom: string }[]; layers: [string, string][] }>;
