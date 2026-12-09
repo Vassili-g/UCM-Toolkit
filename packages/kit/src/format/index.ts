@@ -39,9 +39,12 @@ export {
   EXTENSION_ALIAS_OPACITE_TOKENS,
   EXTENSION_AXE_TOKENS,
   EXTENSION_AXES_TOKENS,
+  EXTENSION_ID_TOKENS,
   EXTENSION_MODES_TOKENS,
+  EXTENSION_SELECTION_TOKENS,
   EXTENSION_SURCHARGES_TOKENS,
   EXTENSION_VERSION_TOKENS,
+  IDS_PAR_COLLECTION_DE_SELECTION,
   MODE_DE_BASE,
   TOKENS_FORMAT_VERSION,
   VERSIONS_DE_TOKENS_LUES,
@@ -49,7 +52,9 @@ export {
   valeurDuToken,
 } from './tokens.js';
 export type {
+  AliasOpaciteDeToken,
   AxeDeTokens,
+  CollectionDeLaSelection,
   CouleurDeToken,
   CourbeDeToken,
   DimensionDeToken,
@@ -59,7 +64,9 @@ export type {
   ExtensionsDuDocument,
   FamilleDeToken,
   GroupeDeTokens,
+  LibraryDeLaSelection,
   RefusDeValeur,
+  SelectionDeTokens,
   TokenDeDocument,
   ValeurDeToken,
 } from './tokens.js';

@@ -86,8 +86,24 @@ export interface TokenDeDocument {
     [EXTENSION_AXE_TOKENS]?: string;
     /** Les surcharges d'une collection étendue, par extension puis par mode, creuses. */
     [EXTENSION_SURCHARGES_TOKENS]?: Record<string, Record<string, ValeurDeToken>>;
+    /** Par mode, la référence et l'opacité d'une couleur composée. */
+    [EXTENSION_ALIAS_OPACITE_TOKENS]?: Record<string, AliasOpaciteDeToken>;
+    /** La `key` Figma de la variable, locale ou de library. */
+    [EXTENSION_ID_TOKENS]?: string;
   };
 }
+
+/**
+ * Une entrée de `com.ucm.aliasOpacity`. `reference` n'existe que si la couleur
+ * est un alias, `opacityReference` que si l'opacité en est un ; chacune vaut
+ * `null` quand sa cible n'est pas publiée. `opacity` est la fraction, `null`
+ * quand sa cible n'est pas publiée.
+ */
+export type AliasOpaciteDeToken = {
+  reference?: string | null;
+  opacity: number | null;
+  opacityReference?: string | null;
+};
 
 /** Un groupe ne porte que des groupes et des tokens : aucune métadonnée, aucune marque. */
 export interface GroupeDeTokens {
@@ -108,6 +124,50 @@ export const EXTENSION_SURCHARGES_TOKENS = 'com.ucm.extensions';
 
 /** La clé de `$extensions`, sur une feuille, qui porte par mode la référence et l'opacité d'une couleur composée. */
 export const EXTENSION_ALIAS_OPACITE_TOKENS = 'com.ucm.aliasOpacity';
+
+/** La clé de `$extensions`, sur une feuille, qui porte la `key` Figma de sa variable. */
+export const EXTENSION_ID_TOKENS = 'com.ucm.id';
+
+/** La clé de `$extensions`, à la racine du document, qui porte le choix d'un export filtré. */
+export const EXTENSION_SELECTION_TOKENS = 'com.ucm.selection';
+
+/** Le nombre d'identifiants qu'une entrée de collection garde ; le plus ancien sort d'abord. */
+export const IDS_PAR_COLLECTION_DE_SELECTION = 10;
+
+/**
+ * Une collection locale dans `com.ucm.selection`. `ids` garde la `key` Figma de
+ * chaque collection déjà rapprochée de l'entrée : une copie du fichier garde
+ * les `id` et change les `key`. `dossiers` écrit des chemins normalisés,
+ * relatifs à la collection, de toute profondeur. Les exclusions suivent la
+ * collection quand elle change de préfixe.
+ */
+export type CollectionDeLaSelection = {
+  prefixe: string;
+  ids: string[];
+  exportee: boolean;
+  dossiers?: string[];
+  modes?: string[];
+  extensions?: string[];
+};
+
+/** Une collection de library citée, par la `key` de sa collection distante. */
+export type LibraryDeLaSelection = {
+  prefixe: string;
+  key: string;
+  exportee: boolean;
+};
+
+/**
+ * Le choix d'un export filtré, écrit dans tout export fait avec un choix, même
+ * tout coché. Chaque collection locale et chaque library citée y figurent,
+ * cochées ou non, et chaque liste est triée par préfixe. Le préfixe d'une
+ * collection ne se déduit pas de la racine d'un chemin publié : un nom à
+ * plusieurs segments en donne plusieurs.
+ */
+export type SelectionDeTokens = {
+  collections: CollectionDeLaSelection[];
+  libraries: LibraryDeLaSelection[];
+};
 
 /**
  * Le nom qui désigne la collection elle-même parmi ses extensions : contexte
@@ -137,6 +197,7 @@ export type AxeDeTokens = {
 export type ExtensionsDuDocument = {
   [EXTENSION_VERSION_TOKENS]: number;
   [EXTENSION_AXES_TOKENS]?: Record<string, AxeDeTokens>;
+  [EXTENSION_SELECTION_TOKENS]?: SelectionDeTokens;
 };
 
 /** Le document entier : la marque à la racine, puis les groupes. */
