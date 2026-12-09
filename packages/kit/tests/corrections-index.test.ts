@@ -64,7 +64,7 @@ export function fixture(): { releve: ReleveDeComposant; catalogue: CatalogueDeRe
       color('fg-pressed-bis', `${BASE}/pressed/foreground`),
       nombre('gap-4', 'button/size/gap', 4), nombre('pad-16', 'button/size/padding-left', 16),
       nombre('radius-12a', 'button/size/radius', 12), nombre('radius-12b', 'button/size/radius', 12),
-      { cle: 'stroke-pending', nom: 'button/size/border-width', collection: 'components', type: 'FLOAT', etat: 'non-chargee' },
+      { cle: 'stroke-pending', nom: 'button/size/stroke-weight', collection: 'components', type: 'FLOAT', etat: 'non-chargee' },
       // Un token de `layout` de même valeur n'est jamais proposé.
       { cle: 'layout-gap-40', nom: 'layout/sizing/40', collection: 'layout', type: 'FLOAT', etat: 'presente', valeurs: { Light: { valeur: 40 } } },
     ],

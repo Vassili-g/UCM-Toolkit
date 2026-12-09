@@ -672,22 +672,22 @@ test('lot A : le rayon lié seulement dans Size=Small de la pièce est utilisé 
   assert.deepEqual(controlerOublis(r, c).filter(({ code }) => ['C32', 'C33', 'C84'].includes(code)), []);
 });
 
-test('lot A : stroke-weight reste lisible et propose border-width dans C32', () => {
-  const { releve: r, catalogue: c } = boutonAvecTailleInterne('Bouton/Size/stroke-weight');
-  assert.equal(tokensDuComposant(r, c)[0].lecture.find(({ role }) => role === 'propriete')?.terme, 'border-width');
+test('lot A : border-width reste lisible et propose stroke-weight dans C32', () => {
+  const { releve: r, catalogue: c } = boutonAvecTailleInterne('Bouton/Size/border-width');
+  assert.equal(tokensDuComposant(r, c)[0].lecture.find(({ role }) => role === 'propriete')?.terme, 'stroke-weight');
   const constats = controlerOublis(r, c).filter(({ code }) => code === 'C32');
   assert.equal(constats.length, 1);
   assert.equal(constats[0].type, 'verifier');
   assert.equal(constats[0].famille, 'tokens');
   assert.deepEqual(constats[0].faits, {
-    token: 'Bouton/Size/stroke-weight', motif: 'forme-a-remplacer', segment: 'stroke-weight',
-    terme: 'border-width', nomPropose: 'Bouton/Size/border-width', taille: 1,
+    token: 'Bouton/Size/border-width', motif: 'forme-a-remplacer', segment: 'border-width',
+    terme: 'stroke-weight', nomPropose: 'Bouton/Size/stroke-weight', taille: 1,
   });
   assert.equal(constats[0].correction, undefined);
 });
 
-test('lot A : border-width lié dans la pièce ne reçoit aucun C32', () => {
-  const { releve: r, catalogue: c } = boutonAvecTailleInterne('Bouton/Size/border-width');
+test('lot A : stroke-weight lié dans la pièce ne reçoit aucun C32', () => {
+  const { releve: r, catalogue: c } = boutonAvecTailleInterne('Bouton/Size/stroke-weight');
   assert.deepEqual(c32(r, c), []);
 });
 
@@ -708,9 +708,9 @@ test('lot A : le token de couleur lié seulement dans la pièce ne reçoit ni C3
   assert.deepEqual(controlerOublis(r, c).filter(({ code }) => ['C32', 'C33', 'C84'].includes(code)), []);
 });
 
-for (const propriete of ['border-width', ...REGISTRE_COTES.termes.map(({ id }) => `border-width-${id}`)]) {
-  for (const forme of ['stroke-weight', 'stroke-width']) {
-    const toleree = propriete.replace('border-width', forme);
+for (const propriete of ['stroke-weight', ...REGISTRE_COTES.termes.map(({ id }) => `stroke-weight-${id}`)]) {
+  for (const forme of ['border-width', 'stroke-width']) {
+    const toleree = propriete.replace('stroke-weight', forme);
     test(`lot A : ${toleree} reste lisible et propose ${propriete}`, () => {
       const { releve: r, catalogue: c } = boutonAvecTailleInterne(`Bouton/Size/${toleree}`);
       const constats = controlerOublis(r, c).filter(({ code }) => code === 'C32');
@@ -737,11 +737,11 @@ test('lot A : les termes validés, les tailles de dossier et base ne sont pas de
 });
 
 test('lot A : deux formes tolérées du même token ont des identifiants distincts', () => {
-  const { releve: r, catalogue: c } = boutonAvecTailleInterne('Bouton/Sizes/stroke-weight');
+  const { releve: r, catalogue: c } = boutonAvecTailleInterne('Bouton/Sizes/border-width');
   const formes = controlerOublis(r, c).filter(({ faits }) => faits.motif === 'forme-a-remplacer');
   assert.equal(formes.length, 2);
   assert.equal(new Set(formes.map(({ id }) => id)).size, 2);
-  assert.deepEqual(formes.map(({ faits }) => faits.nomPropose), ['Bouton/Size/stroke-weight', 'Bouton/Sizes/border-width']);
+  assert.deepEqual(formes.map(({ faits }) => faits.nomPropose), ['Bouton/Size/border-width', 'Bouton/Sizes/stroke-weight']);
 });
 
 test('les oublis par étapes conservent les identifiants, faits et ordre de C31 à C33', () => {

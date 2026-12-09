@@ -55,7 +55,7 @@ export const PROPRIETES_DU_CHAMP: Readonly<Record<string, readonly string[]>> = 
   paddingTop: ['padding-top', 'padding-y'], paddingBottom: ['padding-bottom', 'padding-y'],
   itemSpacing: ['gap'], counterAxisSpacing: [],
   cornerRadius: ['radius'], topLeftRadius: ['radius'], topRightRadius: ['radius'], bottomLeftRadius: ['radius'], bottomRightRadius: ['radius'],
-  strokeWeight: ['border-width'],
+  strokeWeight: ['stroke-weight'],
 };
 
 /** La propriété de la base dont le token donne sa valeur au champ. `counterAxisSpacing` emprunte `gap` : il n'a pas de propriété. */
@@ -63,7 +63,7 @@ const PROPRIETE_DE_BASE: Readonly<Record<string, ProprieteDeTaille>> = {
   paddingLeft: 'padding-x', paddingRight: 'padding-x', paddingTop: 'padding-y', paddingBottom: 'padding-y',
   itemSpacing: 'gap', counterAxisSpacing: 'gap',
   cornerRadius: 'radius', topLeftRadius: 'radius', topRightRadius: 'radius', bottomLeftRadius: 'radius', bottomRightRadius: 'radius',
-  strokeWeight: 'border-width',
+  strokeWeight: 'stroke-weight',
 };
 
 /** Durcit un champ : retire la liaison de la base si le champ en porte une, puis écrit sa valeur lue. */
@@ -524,8 +524,8 @@ export function operateursTailles(base: ComposantDeBase, graine: number = GRAINE
   // Z8. Écriture du token : dix propriétés × deux familles, une valeur de 20 que seul le token du cas porte.
   const proprietes: readonly (readonly [propriete: string, champ: string, sorte: 'correction' | 'borderRadius' | 'aucun'])[] = [
     ['padding-x', 'paddingLeft', 'correction'], ['padding-left', 'paddingLeft', 'correction'], ['padding', 'paddingLeft', 'aucun'],
-    ['gap', 'itemSpacing', 'correction'], ['border-width', 'strokeWeight', 'correction'], ['border-radius', 'cornerRadius', 'borderRadius'],
-    ['radius', 'cornerRadius', 'correction'], ['border-width-top', 'strokeWeight', 'aucun'], ['icon-size', 'itemSpacing', 'aucun'],
+    ['gap', 'itemSpacing', 'correction'], ['stroke-weight', 'strokeWeight', 'correction'], ['border-radius', 'cornerRadius', 'borderRadius'],
+    ['radius', 'cornerRadius', 'correction'], ['stroke-weight-top', 'strokeWeight', 'aucun'], ['icon-size', 'itemSpacing', 'aucun'],
     ['spacing', 'itemSpacing', 'aucun'],
   ];
   for (const famille of ['size', 'sizes']) {

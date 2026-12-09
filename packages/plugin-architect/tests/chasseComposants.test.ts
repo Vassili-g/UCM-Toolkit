@@ -234,7 +234,7 @@ for (const { nom, axes, couches } of COMPOSANTS) {
         // L'état Hover pose un contour lié au token de bordure de cet état.
         const hover = b.token('border', noir, suffix);
         b.variable('layout-stroke', 'lo', 'stroke/sm', 'FLOAT', 1);
-        b.variable('stroke-width', 'c', 'TextField/Size/Medium/border-width', 'FLOAT', alias('layout-stroke'));
+        b.variable('stroke-width', 'c', 'TextField/Size/Medium/stroke-weight', 'FLOAT', alias('layout-stroke'));
         b.variant(valeurs, couches(b, valeurs, suffix), {
           strokes: [b.paint(hover)], strokeAlign: 'INSIDE', strokeWeight: 1,
           boundVariables: { itemSpacing: alias('gap'), paddingLeft: alias('padding-x'), paddingRight: alias('padding-x'), paddingTop: alias('padding-y'), paddingBottom: alias('padding-y'), cornerRadius: alias('radius'), strokeWeight: alias('stroke-width') },

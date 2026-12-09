@@ -90,7 +90,8 @@ function arrondi(nomDuToken: string): CatalogueDeReference {
 test('C-T2-3 : proprieteDuToken lit la forme tolérée de radius comme la grammaire, avec ou sans lecture du composant', () => {
   assert.equal(proprieteDuToken('Jauge/Size/border-radius'), 'radius');
   assert.equal(proprieteDuToken('Jauge/Size/radius'), 'radius');
-  assert.equal(proprieteDuToken('Jauge/Size/border-width'), 'border-width');
+  assert.equal(proprieteDuToken('Jauge/Size/border-width'), 'border-width', 'sans lecture, la grammaire garde le mot écrit ; la famille se lit par la forme tolérée');
+  assert.equal(proprieteDuToken('Jauge/Size/stroke-weight'), 'stroke-weight');
   assert.equal(proprieteDuToken('Jauge/Size/gap'), 'gap');
 });
 
@@ -101,9 +102,11 @@ test('C-T2-3 : le mode Tokens propose le cran d’arrondi pour `Jauge/Size/borde
   assert.equal(carte?.faits.remplacant, 'Radius/sm');
 });
 
-test('C-T2-3 : `border-width` garde la famille du contour', () => {
-  const [c20] = controlerLesAliasDesComposants(arrondi('Jauge/Size/border-width'));
-  assert.equal(c20.correction?.apres.nom, 'Stroke/thick');
+test('C-T2-3 : `stroke-weight` et sa forme tolérée `border-width` gardent la famille du contour', () => {
+  for (const nom of ['Jauge/Size/stroke-weight', 'Jauge/Size/border-width']) {
+    const [c20] = controlerLesAliasDesComposants(arrondi(nom));
+    assert.equal(c20.correction?.apres.nom, 'Stroke/thick', nom);
+  }
 });
 
 // --- C-T2-4 : la carte C20 suit le mode Tokens ---------------------------------------------------------------------------------

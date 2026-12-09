@@ -32,7 +32,7 @@ function clesDeReference(r: ReleveDeComposant, cat: CatalogueDeReference, champs
 }
 
 const mixte = (): VariableDuCatalogue[] => [
-  variable('pad', 'alert/size/padding-x', 'FLOAT'), variable('rayon', 'alert/size/radius', 'FLOAT'), variable('trait', 'alert/size/border-width', 'FLOAT'),
+  variable('pad', 'alert/size/padding-x', 'FLOAT'), variable('rayon', 'alert/size/radius', 'FLOAT'), variable('trait', 'alert/size/stroke-weight', 'FLOAT'),
   variable('couleur-pad', 'alert/color/info/background', 'COLOR'), variable('titre', 'alert/typography/title', 'STRING'),
   variable('non-chargee', 'alert/size/gap', 'FLOAT', { etat: 'non-chargee', valeurs: undefined }), variable('autre', 'banner/size/padding-x', 'FLOAT'),
   variable('layout-8', 'layout/sizing/8', 'FLOAT', {}, 'layout'), variable('rayon-bis', 'Alert/size/radius', 'FLOAT'),

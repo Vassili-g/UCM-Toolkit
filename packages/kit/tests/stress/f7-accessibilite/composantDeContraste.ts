@@ -75,10 +75,10 @@ export function composantDeContraste(profil: SpecDeContraste, graine: number = G
     return [idDuMode(theme, mode)!, { page: { r: page.r, g: page.g, b: page.b, a: 1 }, carte: { r: carte.r, g: carte.g, b: carte.b, a: 1 } }];
   }));
 
-  // Le contour du Root et l'anneau valent 2 px : les tokens `border-width` visent `sizing/2`.
+  // Le contour du Root et l'anneau valent 2 px : les tokens `stroke-weight` visent `sizing/2`.
   const deux = catalogue.variables.find((variable) => variable.nom === 'sizing/2');
   if (!deux) throw new Error('Pas de sizing/2 dans layout');
-  const epaisseurs = new Set(base.carte.jetons.filter((jeton) => jeton.propriete === 'border-width').map((jeton) => jeton.cle));
+  const epaisseurs = new Set(base.carte.jetons.filter((jeton) => jeton.propriete === 'stroke-weight').map((jeton) => jeton.cle));
   for (const variable of catalogue.variables) {
     if (epaisseurs.has(variable.cle)) variable.valeurs = Object.fromEntries(Object.keys(variable.valeurs ?? {}).map((mode) => [mode, { alias: deux.cle }]));
   }

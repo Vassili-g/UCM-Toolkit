@@ -2,9 +2,9 @@
 import { REGISTRES_ARCHITECTURE, REGISTRES_COMPOSANTS } from './architecture.js';
 import { ABREVIATIONS, REGISTRES, SYNONYMES_COURANTS } from './vocabulaire.js';
 
-/** Propriétés CSS usuelles : un segment qui en forme une reste un seul mot. */
+/** Propriétés CSS usuelles, et `stroke-weight` (terme validé de l'épaisseur du contour) : un segment qui en forme une reste un seul mot. */
 export const TERMES_COMPOSES: readonly string[] = [
-  'line-height', 'font-size', 'font-weight', 'font-family', 'font-style', 'letter-spacing', 'border-radius', 'border-width',
+  'line-height', 'font-size', 'font-weight', 'font-family', 'font-style', 'letter-spacing', 'border-radius', 'border-width', 'stroke-width', 'stroke-weight',
   'max-width', 'min-width', 'max-height', 'min-height', 'z-index', 'box-shadow', 'text-align', 'text-transform', 'text-decoration',
 ];
 /** Mots courants des fichiers de tokens, connus pour le découpage sans appartenir à un registre. */

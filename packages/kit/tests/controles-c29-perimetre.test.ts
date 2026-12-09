@@ -206,18 +206,18 @@ function releveDeTailles(valeurs: Record<string, string>, champ: string, valeur:
 }
 
 test('le segment de taille d’un token filtre les candidats par la valeur Size du variant', () => {
-  const cat = avecComposants([composants], [taille('sm', 'alert/size/sm/border-width', 1), taille('lg', 'alert/size/lg/border-width', 1)]);
+  const cat = avecComposants([composants], [taille('sm', 'alert/size/sm/stroke-weight', 1), taille('lg', 'alert/size/lg/stroke-weight', 1)]);
   const [sm] = proposerLesCorrections(releveDeTailles({ Size: 'sm' }, 'strokeWeight', 1), cat, []).filter(({ code }) => code === 'C29');
   assert.equal(sm.correction?.apres.cle, 'sm');
   const [lg] = proposerLesCorrections(releveDeTailles({ Size: 'lg' }, 'strokeWeight', 1), cat, []).filter(({ code }) => code === 'C29');
   assert.equal(lg.correction?.apres.cle, 'lg');
   // Un token de la taille lg ne vaut pas pour un variant sm, même à la bonne valeur.
-  const seulLg = avecComposants([composants], [taille('lg', 'alert/size/lg/border-width', 1)]);
+  const seulLg = avecComposants([composants], [taille('lg', 'alert/size/lg/stroke-weight', 1)]);
   const [sansSm] = proposerLesCorrections(releveDeTailles({ Size: 'sm' }, 'strokeWeight', 1), seulLg, []).filter(({ code }) => code === 'C29');
   assert.equal(sansSm.correction, undefined);
   assert.equal(sansSm.question, undefined);
   // Un token sans segment de taille vaut pour toutes les tailles.
-  const commun = avecComposants([composants], [taille('commun', 'alert/size/border-width', 1)]);
+  const commun = avecComposants([composants], [taille('commun', 'alert/size/stroke-weight', 1)]);
   const [tous] = proposerLesCorrections(releveDeTailles({ Size: 'sm' }, 'strokeWeight', 1), commun, []).filter(({ code }) => code === 'C29');
   assert.equal(tous.correction?.apres.cle, 'commun');
 });
@@ -232,7 +232,7 @@ test('le segment d’élément d’un token doit nommer le layer', () => {
 test('clesDesTokensDeTailleAttendus rend les tokens FLOAT du composant dont la propriété sert un champ jugé', () => {
   const r = releve([layer('racine', null, { valeursEnDur: [{ champ: 'paddingLeft', valeur: 8 }, { champ: 'topLeftRadius', valeur: 4 }, { champ: 'width', valeur: 9 }] })]);
   const cat = avecComposants([composants], [
-    taille('pad', 'alert/size/padding-x', 8), taille('rayon', 'alert/size/radius', 4), taille('trait', 'alert/size/border-width', 1),
+    taille('pad', 'alert/size/padding-x', 8), taille('rayon', 'alert/size/radius', 4), taille('trait', 'alert/size/stroke-weight', 1),
     taille('autre', 'banner/size/padding-x', 8), taille('layout-8', 'layout/sizing/8', 8, 'layout'),
   ]);
   assert.deepEqual(clesDesTokensDeTailleAttendus(r, cat).sort(), ['pad', 'rayon']);

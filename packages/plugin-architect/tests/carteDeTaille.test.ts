@@ -16,7 +16,7 @@ function c29(variant: string, layer = 'container', champ = 'strokeWeight', valeu
     faits: { calque: layer, champ, valeur },
     correction: {
       id: `cor:${variant}:${layer}:${champ}`, sorte: 'liaison', cible: { layer: `${variant}:${layer}`, champ }, avant: null,
-      apres: { cle: 'k', nom: 'alert/size/border-width', collection: 'components', valeur },
+      apres: { cle: 'k', nom: 'alert/size/stroke-weight', collection: 'components', valeur },
       aRelire: { regle: 'r', avant: null, valeur },
     },
   };
@@ -33,7 +33,7 @@ test('une carte de tailles fait une ligne par layer, avec ses variants et ses co
   assert.equal(ligne.layer, 'container');
   assert.equal(ligne.fois, 8);
   assert.equal(ligne.valeur, 1);
-  assert.equal(ligne.apres, 'size/border-width');
+  assert.equal(ligne.apres, 'size/stroke-weight');
   assert.equal(ligne.collection, 'components');
   assert.equal(ligne.valeurApres, 1);
   assert.deepEqual([...ligne.ids].sort(), constats.map((constat) => constat.correction?.id).sort());

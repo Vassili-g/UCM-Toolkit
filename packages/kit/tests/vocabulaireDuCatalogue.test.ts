@@ -10,31 +10,31 @@ function catalogue(nom: string, scopes: string[] = [], role: 'components' | 'pri
 }
 const vocabulaire = (c: CatalogueDeReference) => controlerLeCatalogue(c).filter(({ faits }) => faits.genre === 'vocabulaire-du-nom');
 
-// Le lot A peut déclarer cette forme en parallèle. Ces deux cas éprouvent la voie du mot inconnu.
+// Ces cas éprouvent la voie du mot inconnu : le registre perd la forme tolérée `border-width`, que le test écrit alors comme un mot sans règle.
 function poidsInconnu(scopes: string[], suffixe = '') {
   const termes = REGISTRE_PROPRIETES_COMPOSANT.termes;
-  Object.defineProperty(REGISTRE_PROPRIETES_COMPOSANT, 'termes', { value: termes.map((terme) => ({ ...terme, toleres: terme.toleres?.filter((forme) => !forme.startsWith('stroke-weight')) })) });
-  try { return vocabulaire(catalogue(`Bouton/Size/stroke-weight${suffixe}`, scopes)); }
+  Object.defineProperty(REGISTRE_PROPRIETES_COMPOSANT, 'termes', { value: termes.map((terme) => ({ ...terme, toleres: terme.toleres?.filter((forme) => !forme.startsWith('border-width')) })) });
+  try { return vocabulaire(catalogue(`Bouton/Size/border-width${suffixe}`, scopes)); }
   finally { Object.defineProperty(REGISTRE_PROPRIETES_COMPOSANT, 'termes', { value: termes }); }
 }
 
-test('stroke-weight inconnu avec STROKE_FLOAT propose border-width sans côté ajouté', () => {
+test('border-width inconnu avec STROKE_FLOAT propose stroke-weight sans côté ajouté', () => {
   const [constat] = poidsInconnu(['STROKE_FLOAT']);
-  assert.equal(constat?.correction?.apres.nom, 'Bouton/Size/border-width');
+  assert.equal(constat?.correction?.apres.nom, 'Bouton/Size/stroke-weight');
 });
 
-test('stroke-weight inconnu avec ALL_SCOPES pose une question sans choix', () => {
+test('border-width inconnu avec ALL_SCOPES pose une question sans choix', () => {
   const [constat] = poidsInconnu(['ALL_SCOPES']);
   assert.ok(constat?.question);
   assert.equal(constat.correction, undefined);
-  assert.ok(constat.question.candidats.some(({ nom }) => nom === 'Bouton/Size/border-width'));
+  assert.ok(constat.question.candidats.some(({ nom }) => nom === 'Bouton/Size/stroke-weight'));
   assert.ok(constat.question.candidats.some(({ nom }) => nom === 'Bouton/Size/radius'));
   assert.ok(constat.question.candidats.every(({ nom }) => !/-(top|right|bottom|left|start|end)$/.test(nom)));
 });
 
 test('R-B1 garde le côté du nom avant le filtre des scopes', () => {
   const [constat] = poidsInconnu(['STROKE_FLOAT'], '-top');
-  assert.equal(constat.correction?.apres.nom, 'Bouton/Size/border-width-top');
+  assert.equal(constat.correction?.apres.nom, 'Bouton/Size/stroke-weight-top');
   const [question] = poidsInconnu(['ALL_SCOPES'], '-top');
   assert.ok(question.question);
   assert.ok(question.question.candidats.every(({ nom }) => nom.endsWith('-top')));
@@ -116,4 +116,22 @@ test('un chemin de composant groupé par variant ne reçoit aucun constat de nom
 test('un terme d’un autre registre n’est pas un mot inconnu', () => {
   const constats = vocabulaire(catalogue("Jauge/Success/radius", ["CORNER_RADIUS"]));
   assert.deepEqual(constats.map(({ faits }) => [faits.segment, faits.admis]), []);
+});
+
+// Lot H (2026-12-09) : `stroke-weight` est le terme validé de l'épaisseur du contour, `border-width` et `stroke-width` ses formes tolérées.
+test('lot H : border-width reçoit C94 vers stroke-weight, stroke-weight ne reçoit rien', () => {
+  const [constat] = vocabulaire(catalogue('Bouton/Size/border-width', ['STROKE_FLOAT']));
+  assert.equal(constat?.code, 'C94');
+  assert.equal(constat.correction?.apres.nom, 'Bouton/Size/stroke-weight');
+  assert.deepEqual(vocabulaire(catalogue('Bouton/Size/stroke-weight', ['STROKE_FLOAT'])), []);
+  assert.deepEqual(vocabulaire(catalogue('Bouton/Size/stroke-weight-top', ['STROKE_FLOAT'])), []);
+  assert.equal(vocabulaire(catalogue('Bouton/Size/stroke-width-top', ['STROKE_FLOAT']))[0]?.correction?.apres.nom, 'Bouton/Size/stroke-weight-top');
+});
+
+// Lot H : `Unselected` est l'opposé de `Selected`, pas un état sans interaction ; C94 ne le ramène plus à `Default`.
+test('lot H : un état Unselected dans un chemin de couleur ne reçoit plus de proposition vers Default', () => {
+  assert.deepEqual(vocabulaire(catalogue('Cellule/Color/Unselected/background', [], 'components')), []);
+  assert.deepEqual(vocabulaire(catalogue('Cellule/Color/Selected/background', [], 'components')), []);
+  const forme = vocabulaire(catalogue('Cellule/Color/Selected-false/background', [], 'components'))[0];
+  assert.equal(forme?.correction?.apres.nom, 'Cellule/Color/Unselected/background');
 });

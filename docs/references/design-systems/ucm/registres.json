@@ -96,9 +96,7 @@
     "toleres": [
      "rest",
      "resting",
-     "normal",
-     "selected-false",
-     "unselected"
+     "normal"
     ]
    },
    {
@@ -129,6 +127,12 @@
     "id": "selected",
     "toleres": [
      "selected-true"
+    ]
+   },
+   {
+    "id": "unselected",
+    "toleres": [
+     "selected-false"
     ]
    }
   ]

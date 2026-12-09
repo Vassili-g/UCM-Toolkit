@@ -25,7 +25,7 @@ function ecrireLeTerme(segment: string, terme: string): string {
 /** Les côtés déjà écrits se gardent ; un scope ne choisit pas un côté absent du nom. */
 function admisParLesScopes(terme: string, segment: string, scopes: readonly string[]): boolean {
   const familles: Readonly<Record<string, readonly string[]>> = {
-    STROKE_FLOAT: ['border-width'], CORNER_RADIUS: ['radius'], GAP: ['gap', 'padding'], WIDTH_HEIGHT: ['width', 'height', 'icon-size'],
+    STROKE_FLOAT: ['stroke-weight'], CORNER_RADIUS: ['radius'], GAP: ['gap', 'padding'], WIDTH_HEIGHT: ['width', 'height', 'icon-size'],
   };
   const cote = REGISTRE_COTES.termes.find(({ id }) => formeReconnue(segment).endsWith(`-${id}`))?.id;
   const coteDuTerme = REGISTRE_COTES.termes.find(({ id }) => terme.endsWith(`-${id}`))?.id;

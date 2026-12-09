@@ -47,9 +47,10 @@ test('gap et padding visent le token de Sizing de même valeur, quel que soit le
 });
 
 test('radius vise Radius et border vise Stroke, même quand Sizing porte la même valeur', () => {
-  const cat = catalogue([...reference(), token('Tag/Size/radius', 'p4'), token('Tag/Size/border', 'p2'), token('Tag/Size/border-width', 'p2')]);
+  const cat = catalogue([...reference(), token('Tag/Size/radius', 'p4'), token('Tag/Size/border', 'p2'), token('Tag/Size/stroke-weight', 'p2'), token('Tag/Size/border-width', 'p2')]);
   assert.equal(remplacant(cat, 'Tag/Size/radius'), 'Radius/sm');
   assert.equal(remplacant(cat, 'Tag/Size/border'), 'Stroke/thin');
+  assert.equal(remplacant(cat, 'Tag/Size/stroke-weight'), 'Stroke/thin');
   assert.equal(remplacant(cat, 'Tag/Size/border-width'), 'Stroke/thin');
 });
 

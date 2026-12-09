@@ -28,7 +28,7 @@ export const STATE_SELECTORS: Readonly<Record<string, string>> = {
   pressed: ':active',
   disable: '[disabled]',
   disabled: '[disabled]',
-  // Décisions S01, T12 et S05 de la nomenclature : `selected` est un état ; ses formes booléennes et l'état non sélectionné reviennent à `selected` ou `default`.
+  // Décisions S01, T12 et S05 de la nomenclature : `selected` est un état ; `selected-true` est sa forme booléenne. `unselected` (forme booléenne `selected-false`) est son opposé : sans interaction, il s'exporte sans sélecteur, comme `default`.
   selected: '[aria-selected="true"]',
   'selected-true': '[aria-selected="true"]',
   'selected-false': '',
@@ -148,12 +148,13 @@ export const REGISTRE_INTENSITES: Registre = {
 export const REGISTRE_ETATS: Registre = {
   id: 'etats', extensible: true,
   termes: [
-    { id: 'default', toleres: ['rest', 'resting', 'normal', 'selected-false', 'unselected'], libelle: { fr: 'Par défaut', en: 'Default' }, definition: { fr: 'État sans interaction en cours.', en: 'State without an ongoing interaction.' } },
+    { id: 'default', toleres: ['rest', 'resting', 'normal'], libelle: { fr: 'Par défaut', en: 'Default' }, definition: { fr: 'État sans interaction en cours.', en: 'State without an ongoing interaction.' } },
     { id: 'hover', toleres: ['hovered'], libelle: { fr: 'Survol', en: 'Hover' }, definition: { fr: 'État sous le pointeur.', en: 'State under the pointer.' } },
     { id: 'focus', toleres: ['focused'], libelle: { fr: 'Focus', en: 'Focus' }, definition: { fr: 'État avec le focus visible.', en: 'State with visible focus.' } },
     { id: 'pressed', toleres: ['press'], libelle: { fr: 'Pressé', en: 'Pressed' }, definition: { fr: 'État pendant la pression.', en: 'State while being pressed.' } },
     { id: 'disabled', toleres: ['disable'], libelle: { fr: 'Désactivé', en: 'Disabled' }, definition: { fr: 'État indisponible pour une interaction.', en: 'State unavailable for interaction.' } },
     { id: 'selected', toleres: ['selected-true'], libelle: { fr: 'Sélectionné', en: 'Selected' }, definition: { fr: 'État choisi dans un groupe d’options.', en: 'State chosen among a group of options.' } },
+    { id: 'unselected', toleres: ['selected-false'], libelle: { fr: 'Non sélectionné', en: 'Unselected' }, definition: { fr: 'État de l’option qu’un groupe laisse non choisie, opposé de `selected`.', en: 'State of an option a group leaves unchosen, the opposite of `selected`.' } },
   ],
 };
 

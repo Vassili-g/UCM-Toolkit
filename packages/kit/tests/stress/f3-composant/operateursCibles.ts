@@ -62,7 +62,7 @@ export function operateursCibles(base: ComposantDeBase, graine: number = GRAINE_
   couleurVersTheme('texte', 'solid/foreground');
   couleurVersTheme('icone', 'solid/foreground');
 
-  for (const [champ, propriete] of [['paddingLeft', 'padding-x'], ['itemSpacing', 'gap'], ['cornerRadius', 'radius'], ['strokeWeight', 'border-width']] as const) {
+  for (const [champ, propriete] of [['paddingLeft', 'padding-x'], ['itemSpacing', 'gap'], ['cornerRadius', 'radius'], ['strokeWeight', 'stroke-weight']] as const) {
     const variant = registre.tirer('K2', carte.variants);
     const deBase = carte.liaisons.find((liaison) => liaison.variant === variant.id && liaison.nomDuLayer === 'Root' && liaison.champ === champ);
     const jeton = jetonTaille(carte, variant, propriete);

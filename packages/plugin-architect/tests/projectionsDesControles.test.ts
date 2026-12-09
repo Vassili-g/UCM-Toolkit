@@ -454,8 +454,8 @@ for (const etat of ['partielle', 'inaccessible'] as const) {
 {
 const catalogue: any = { version: 1, library: null,
   collections: [{ cle: 'active', nom: 'Components', role: 'components', etat: 'lue', modes: [{ id: 'm1', nom: 'Fin' }, { id: 'm2', nom: 'Epais' }] }],
-  variables: [{ cle: 'neuve', nom: 'Medaille/Size/base/border-width', collection: 'active', type: 'FLOAT', etat: 'presente', valeurs: { m1: { valeur: 1 }, m2: { valeur: 4 } } }],
-  librariesActives: { collections: [{ cle: 'active', nom: 'Components', library: 'Atelier Medaille', lue: true }], variables: [{ cle: 'neuve', nom: 'Medaille/Size/base/border-width', type: 'FLOAT', collection: 'active' }] },
+  variables: [{ cle: 'neuve', nom: 'Medaille/Size/base/stroke-weight', collection: 'active', type: 'FLOAT', etat: 'presente', valeurs: { m1: { valeur: 1 }, m2: { valeur: 4 } } }],
+  librariesActives: { collections: [{ cle: 'active', nom: 'Components', library: 'Atelier Medaille', lue: true }], variables: [{ cle: 'neuve', nom: 'Medaille/Size/base/stroke-weight', type: 'FLOAT', collection: 'active' }] },
 };
 function releve(force: boolean): any {
   return { version: 1, jeu: { id: 'jeu', cle: 'jeu', nom: 'Medaille' }, proprietes: [], espaceDeCouleur: 'srgb',

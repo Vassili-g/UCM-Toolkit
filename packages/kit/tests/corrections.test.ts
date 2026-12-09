@@ -307,15 +307,15 @@ const flottant = (cle: string, nom: string, valeurs: Record<string, { valeur: nu
   ({ cle, nom, collection, type: 'FLOAT', etat: 'presente', valeurs });
 const c29DuCatalogue = (r: ReleveDeComposant, c: CatalogueDeReference) => proposerLesCorrections(r, c, []).find(({ code }) => code === 'C29');
 
-test('C29 propose alert/size/border-width quand ce token du composant vaut la valeur lue', () => {
+test('C29 propose alert/size/stroke-weight quand ce token du composant vaut la valeur lue', () => {
   const r = releve({ LegacyMode: 'classic' }, layer({ champ: 'strokeWeight', value: 1, contour: true }));
   const c = catalogue([
-    flottant('bw', 'alert/size/border-width', { Light: { valeur: 1 } }),
+    flottant('bw', 'alert/size/stroke-weight', { Light: { valeur: 1 } }),
     flottant('layout-1', 'layout/stroke/1', { Light: { valeur: 1 } }, 'layout'),
   ], true);
   const resultat = c29DuCatalogue(r, c);
   assert.equal(resultat?.question, undefined);
-  assert.deepEqual(resultat?.correction?.apres, { cle: 'bw', nom: 'alert/size/border-width', collection: 'components', valeur: 1 });
+  assert.deepEqual(resultat?.correction?.apres, { cle: 'bw', nom: 'alert/size/stroke-weight', collection: 'components', valeur: 1 });
   assert.deepEqual(resultat?.correction?.cible, { layer: 'layer-1', champ: 'strokeWeight' });
   assert.deepEqual(resultat?.correction?.aRelire.axes, { LegacyMode: 'classic' });
   assert.equal(resultat?.correction?.aRelire.valeur, 1);
@@ -344,8 +344,8 @@ test('C29 sans token exact du composant ne propose rien : ni correction ni quest
 test('C29 avec deux tokens du composant exacts pose une question et ne corrige pas', () => {
   const r = releve({ LegacyMode: 'classic' }, layer({ name: 'container', champ: 'strokeWeight', value: 1, contour: true }));
   const multiple = catalogue([
-    flottant('bw', 'alert/size/border-width', { Light: { valeur: 1 } }),
-    flottant('bw-container', 'alert/size/container/border-width', { Light: { valeur: 1 } }),
+    flottant('bw', 'alert/size/stroke-weight', { Light: { valeur: 1 } }),
+    flottant('bw-container', 'alert/size/container/stroke-weight', { Light: { valeur: 1 } }),
   ], true);
   const resultat = c29DuCatalogue(r, multiple);
   assert.equal(resultat?.correction, undefined);
@@ -356,7 +356,7 @@ test('C29 suit l’alias d’un token du composant vers layout pour trouver sa v
   const r = releve({ LegacyMode: 'classic' }, layer({ champ: 'strokeWeight', value: 1, contour: true }));
   const c = catalogue([
     flottant('layout-1', 'layout/stroke/1', { Light: { valeur: 1 } }, 'layout'),
-    flottant('bw', 'alert/size/border-width', { Light: { alias: 'layout-1' } }),
+    flottant('bw', 'alert/size/stroke-weight', { Light: { alias: 'layout-1' } }),
   ], true);
   assert.equal(c29DuCatalogue(r, c)?.correction?.apres.cle, 'bw');
 });
