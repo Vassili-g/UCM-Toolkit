@@ -143,7 +143,7 @@ export type ChoixResolu = { choix: SelectionDeTokens | null; source: SourceDuCho
  * Le choix de la dernière publication (M1) : le plus récent de la demande d'export ouverte la plus récente et de la
  * dernière version de l'historique, à égalité la demande ; sans historique lu, la demande, puis le fichier de la base.
  */
-function selectionDeLaDernierePublication(depot: Extract<EtatDuDepot, { etat: 'lu' }>): SelectionDeTokens | null {
+export function selectionDeLaDernierePublication(depot: Extract<EtatDuDepot, { etat: 'lu' }>): SelectionDeTokens | null {
   const demande = depot.enVol[0] ?? null;
   const version = depot.historique?.etat === 'lu' ? depot.historique.derniereVersion : null;
   let contenu: string | null;

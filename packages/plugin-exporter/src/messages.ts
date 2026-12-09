@@ -262,7 +262,7 @@ export type PluginMessage =
   | { type: 'tokens'; resume: string; presents: boolean }
   | { type: 'collections'; releve: ReleveDesCollections }
   /** Le choix affiché, après `collections`. `nonLu` : cases en lecture seule, Publier grisé jusqu'à un Actualiser réussi. */
-  | { type: 'choix'; etat: EtatDuChoix; source: SourceDuChoix; nonLu: boolean }
+  | { type: 'choix'; etat: EtatDuChoix; source: SourceDuChoix; nonLu: boolean; publication?: SelectionDeTokens | null }
 
   /**
    * Le module DTCG et la version du format de tokens que porte le fichier que

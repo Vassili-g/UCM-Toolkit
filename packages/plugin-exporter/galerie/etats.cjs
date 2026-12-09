@@ -31,7 +31,7 @@ const {
 const { etatDeCible, detailDeCible } = chargerSandbox('cible');
 const { annonceDuFormat, resumeDesTokens } = chargerSandbox('tokens/exportTokens');
 const { releverLesCollections } = chargerSandbox('tokens/collections');
-const { rapprocherLeChoix } = chargerSandbox('tokens/choix');
+const { rapprocherLeChoix, rangerLeChoix, cocherUneCollection, cocherUnDossier } = chargerSandbox('tokens/choix');
 const { verdictDePrevol } = chargerSandbox('prevol');
 
 /** Le verdict du pré-vol ; un verdict `a-publier` nomme le repository GitHub, sauf mention contraire. */
@@ -932,7 +932,6 @@ const ETATS = [
     atteinte: [
       ...ouverture('connecte'),
       SELECTION_VIDE,
-      { clic: '.carte-tokens .btn-secondary' },
       { message: { type: 'status', state: 'loading', text: 'Lecture des variables…' } },
       FORMAT_TOKENS,
       { message: { type: 'demande', url: URL_PR, libelle: PUBLICATION_GITHUB.lienVers(CHEMIN_TOKENS) } },
@@ -951,7 +950,6 @@ const ETATS = [
     atteinte: [
       ...ouverture('connecte'),
       SELECTION_VIDE,
-      { clic: '.carte-tokens .btn-secondary' },
       { message: { type: 'status', state: 'loading', text: 'Lecture des variables…' } },
       diagnostic(AVERTISSEMENT_PROFIL),
       FORMAT_TOKENS,
@@ -969,7 +967,6 @@ const ETATS = [
     atteinte: [
       ...ouverture('connecte'),
       SELECTION_VIDE,
-      { clic: '.carte-tokens .btn-secondary' },
       { message: { type: 'status', state: 'loading', text: 'Lecture des variables…' } },
       diagnostic(AVERTISSEMENT_PROFIL),
       diagnostic({
@@ -1042,7 +1039,6 @@ const ETATS = [
     atteinte: [
       ...ouverture('connecte'),
       SELECTION_VIDE,
-      { clic: '.carte-tokens .btn-secondary' },
       { message: { type: 'status', state: 'loading', text: 'Lecture des variables…' } },
       FORMAT_TOKENS,
       { clic: '.icon-button' },
@@ -1646,6 +1642,42 @@ ETATS.push(
 ETATS.find((etat) => etat.id === 'composant-s1').forge = 'gitlab';
 ETATS.find((etat) => etat.id === 'composant-b-local').forge = 'aucune';
 
+const choixInitialDesCollections = rapprocherLeChoix(COLLECTIONS_PRESENTES, null);
+const collectionEcartee = cocherUneCollection(choixInitialDesCollections, 'c1', false);
+const dossierEcarte = cocherUnDossier(choixInitialDesCollections, 'c2', 'espacement', false);
+const aucuneCollection = choixInitialDesCollections.collections.reduce((etat, c) => cocherUneCollection(etat, c.id, false), choixInitialDesCollections);
+const nouvelleCollection = { ...choixInitialDesCollections, apparues: { collections: ['theme'], libraries: ['Socle partagé'] } };
+const collectionsAvecConstat = { ...COLLECTIONS_PRESENTES, constats: [{
+  genre: 'alias-sans-cible', cibleId: 'absent', bloquant: true,
+  variables: [{ id: 'v2', nom: 'espacement/cran-2', collectionId: 'c2', collectionNom: 'theme' }],
+}] };
+const ecransDesCollections = [
+  ['tokens-collections', 'Collections locales', choixInitialDesCollections],
+  ['tokens-collection-ecartee', 'Collection non publiée', collectionEcartee],
+  ['tokens-dossier-ecarte', 'Compte réduit par un dossier écarté', dossierEcarte],
+  ['tokens-constat-collection', 'Constat compté sur sa collection', choixInitialDesCollections, {}, collectionsAvecConstat],
+  ['tokens-collections-apparues', 'Collection et library nouvelles', nouvelleCollection],
+  ['tokens-choix-different', 'Choix différent de la publication', collectionEcartee, { publication: rangerLeChoix(choixInitialDesCollections) }],
+  ['pied-alerte-choix', 'Choix tout coché à vérifier', choixInitialDesCollections, { publication: rangerLeChoix(dossierEcarte) }],
+  ['pied-aucune-collection', 'Aucune collection cochée', aucuneCollection],
+  ['pied-choix-non-lu', 'Choix non lu', choixInitialDesCollections, { nonLu: true }],
+];
+for (const [id, titre, etat, options = {}, releve = COLLECTIONS_PRESENTES] of ecransDesCollections) {
+  const ecran = {
+    id, titre, forge: 'aucune', quand: titre, regarder: 'Les cartes, leurs lignes grises, les alertes et le compte du pied.', existe: true,
+    atteinte: [
+      ...ouverture('non-configure').filter(etape => !['collections', 'choix'].includes(etape.message?.type)),
+      { message: { type: 'collections', releve } },
+      { message: { type: 'choix', etat, source: 'poste', nonLu: false, ...options } },
+      ...(!options.nonLu && etat.collections.some(c => c.exportee)
+        ? [verdict({ code: 'sans-depot', genre: 'tokens', avertissements: 0, repli: 'aucun-depot' })] : []),
+    ],
+  };
+  const existant = ETATS.findIndex(candidat => candidat.id === id);
+  if (existant < 0) ETATS.push(ecran);
+  else ETATS[existant] = ecran;
+}
+
 const RESULTATS_D_OPERATION = new Set(['resume-composant', 'echec-publication', 'phase', 'diagnostic', 'verdict', 'status', 'log', 'demande', 'download']);
 
 function avecProvenance(etat) {
@@ -1655,7 +1687,7 @@ function avecProvenance(etat) {
   let operation = 0;
   let creation = false;
   const atteinte = etat.atteinte.map((etape) => {
-    if (etape.message?.composantId !== undefined || etape.clic?.startsWith('.carte-') || etape.clic === CLIC_CREATION || etape.clic === CLIC_PUBLICATION) {
+    if ((etape.message?.type === 'choix' && !etape.message.nonLu && etape.message.etat.collections.some(c => c.exportee)) || etape.message?.composantId !== undefined || etape.clic?.startsWith('.carte-') || etape.clic === CLIC_CREATION || etape.clic === CLIC_PUBLICATION) {
       operation += 1;
       creation = etape.clic === CLIC_CREATION;
     }
@@ -1671,7 +1703,7 @@ function avecProvenance(etat) {
  * Composant, celui où le sandbox ouvre le plugin quand un composant est sélectionné, sauf s'il porte sur les tokens ou sur la
  * configuration. Un état sans message `mode` en reçoit un en tête : sans lui, l'interface ne se monte pas.
  */
-const RESTE_EN_MODE_TOKENS = new Set(['bascule-de-mode', 'fichier-sans-tokens', 'export-tokens-reussi', 'tokens-sans-profil', 'erreur-ui']);
+const RESTE_EN_MODE_TOKENS = new Set(['bascule-de-mode', 'fichier-sans-tokens', 'export-tokens-reussi', 'tokens-sans-profil', 'tokens-points-a-corriger', 'erreur-ui']);
 const MODE_COMPOSANT = { message: { type: 'mode', mode: 'composant' } };
 const MODE_TOKENS = { message: { type: 'mode', mode: 'tokens' } };
 
@@ -1679,6 +1711,7 @@ function avecSonMode(etat) {
   if (!etat.atteinte) return etat;
   const rang = etat.atteinte.findIndex((etape) => etape.message?.type === 'mode');
   const surLesTokens = RESTE_EN_MODE_TOKENS.has(etat.id)
+    || ecransDesCollections.some(([id]) => id === etat.id)
     || etat.atteinte.some((etape) => etape.clic?.includes('.carte-tokens') || etape.clic === '.icon-button' || etape.clic?.includes('#onglet'));
   const mode = surLesTokens ? MODE_TOKENS : MODE_COMPOSANT;
   const atteinte = [...etat.atteinte];

@@ -429,6 +429,28 @@ button.tete-bouton {
   outline-offset: 2px;
 }
 
+.tete-bouton .nom { font-weight: 600; }
+.tete-bouton .meta { color: var(--texte-second); }
+
+/* Un intertitre de liste de cartes : Architect (À appliquer, Corrections) et la vue Tokens de l'Exporter. */
+.intertitre {
+  display: flex;
+  min-height: var(--hauteur-secondaire);
+  align-items: center;
+  margin-top: var(--espace-controle);
+}
+
+.intertitre:first-child {
+  margin-top: 0;
+}
+
+.intertitre h2 {
+  margin: 0;
+  font-size: var(--libelle);
+  font-weight: 600;
+  line-height: var(--libelle-interligne);
+}
+
 .case {
   width: 12px;
   height: 12px;

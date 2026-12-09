@@ -96,6 +96,24 @@
   overflow-wrap: anywhere;
 }
 
+.vue-tokens {
+  display: grid;
+  gap: var(--espace-controle);
+}
+
+.tokens-alertes,
+.tokens-collections,
+.tokens-resultat {
+  display: grid;
+  gap: var(--espace-controle);
+}
+
+.tokens-alertes:empty,
+.tokens-resultat:empty {
+  display: none;
+}
+
+
 /* Rang 2 : un avertissement porte un filet de sévérité, jamais une puce. */
 .cible-avertissement {
   padding: var(--espace-controle);

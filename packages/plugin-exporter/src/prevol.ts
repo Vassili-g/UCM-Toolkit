@@ -97,7 +97,7 @@ export function verdictDePrevol(entree: EntreeDeVerdict): Verdict {
       code: 'sans-depot',
       texte: joindre(
         points,
-        `${TEXTES_DE_REPLI[entree.repli ?? 'aucun-depot'].verdict} ${majuscule(NOM[entree.genre])} sera téléchargé sur votre poste.`,
+        `${TEXTES_DE_REPLI[entree.repli ?? 'aucun-depot'].verdict} ${majuscule(NOM[entree.genre])} ${entree.genre === 'tokens' ? 'seront téléchargés' : 'sera téléchargé'} sur votre poste.`,
       ),
       action: `Télécharger ${NOM[entree.genre]}`,
       etat,

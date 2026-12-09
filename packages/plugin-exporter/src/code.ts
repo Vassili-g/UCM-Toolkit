@@ -24,7 +24,7 @@ import { releverLesCollections } from './tokens/collections';
 import type { ReleveDesCollections } from './tokens/collections';
 import { rangerLeChoix, rapprocherLeChoix } from './tokens/choix';
 import type { EtatDuChoix } from './tokens/choix';
-import { aplatirLeContenu, cleDuDepot, cleDuFichier, resoudreLeChoix } from './tokens/rangement';
+import { aplatirLeContenu, cleDuDepot, cleDuFichier, resoudreLeChoix, selectionDeLaDernierePublication } from './tokens/rangement';
 import type { CleDuPoste, SourceDuChoix } from './tokens/rangement';
 import type { SelectionDeTokens } from '@ucm-kit/core/format';
 import {
@@ -589,7 +589,8 @@ async function lireLeModeTokens(): Promise<void> {
   const choix: ChoixDuMode = { cle, etat: rapprocherLeChoix(releve, resolu.choix), source: resolu.source, nonLu: resolu.nonLu };
   lectureDuModeTokens = { depot, lecture, releve, choix };
   versUi({ type: 'collections', releve });
-  versUi({ type: 'choix', etat: choix.etat, source: choix.source, nonLu: choix.nonLu });
+  versUi({ type: 'choix', etat: choix.etat, source: choix.source, nonLu: choix.nonLu,
+    publication: depot.etat === 'lu' ? selectionDeLaDernierePublication(depot) : null });
 }
 
 /** Chaque case changée range le choix entier. « Non lu », rien ne se range : un clic lèverait l'état sans la sélection publiée. */

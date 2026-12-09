@@ -269,24 +269,6 @@
   display: none;
 }
 
-.intertitre {
-  display: flex;
-  min-height: var(--hauteur-secondaire);
-  align-items: center;
-  margin-top: var(--espace-controle);
-}
-
-.intertitre:first-child {
-  margin-top: 0;
-}
-
-.intertitre h2 {
-  margin: 0;
-  font-size: var(--libelle);
-  font-weight: 600;
-  line-height: var(--libelle-interligne);
-}
-
 .carte-muette {
   border-style: dashed;
   color: var(--texte-second);

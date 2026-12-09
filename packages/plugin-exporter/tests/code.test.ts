@@ -2459,6 +2459,7 @@ test('à l’ouverture le choix vient du poste, sinon de la dernière publicatio
   poste.stockage.set('choixDesTokens', { 'github:o/r': [{ collections: null, ecritLe: 1, choix: choixDeTest('poste') }] });
   await poste.envoyer({ type: 'ui-ready' });
   assert.equal(choixAffiche(poste).source, 'poste');
+  assert.deepEqual(choixAffiche(poste).publication, choixDeTest('publie', false));
 });
 
 test('un dépôt non lu et un poste sans choix donnent un choix non lu : une case ne range rien', async () => {
