@@ -1,0 +1,2115 @@
+
+/*
+ * Le socle graphique de l'interface des plugins UCM. Chaque plugin ajoute ses
+ * règles propres dans une feuille que le build place après celle-ci.
+ *
+ * Trois choses vivent ici et nulle part ailleurs : l'échelle de texte, la trame
+ * d'espacement, et le rôle de chaque couleur. Une valeur écrite en dur dans une
+ * règle est un quatrième domicile pour une décision déjà prise — c'est ainsi
+ * qu'on se retrouvait avec `gap: 12px`, `gap: 10px`, `padding: 9px 10px` et
+ * quatre hauteurs de contrôle pour trois rôles.
+ *
+ * La hiérarchie que ce socle sert — ce qui décide, ce sur quoi on agit, ce qui
+ * informe — est écrite dans CONTRIBUTING.md, « Interface du plugin ». Elle fait
+ * autorité : une règle d'ici qui la contredit a tort.
+ */
+:root {
+  color-scheme: dark;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+
+  /*
+   * Trois crans de texte, et pas un de plus. 11 px est la base de l'interface de
+   * Figma ; le plugin était à 12 px et paraissait plus gros que son hôte, tout
+   * en redescendant localement à 11 px à deux endroits. Les interlignes sont
+   * des multiples de 4, comme la trame.
+   */
+  font-size: 11px;
+  --corps: 11px;
+  --corps-interligne: 16px;
+  --libelle: 12px;
+  --libelle-interligne: 16px;
+  --titre: 15px;
+  --titre-interligne: 20px;
+
+  /*
+   * Une variable par rôle d'espacement, jamais une valeur par endroit.
+   * Quatre rôles, quatre valeurs, toutes prises dans la trame de 4.
+   */
+  --espace-page: 16px;
+  --espace-bloc: 12px;
+  --espace-controle: 8px;
+  --espace-serre: 4px;
+
+  /* Deux hauteurs de contrôle. Une action se clique, un outil s'atteint. */
+  --hauteur-action: 32px;
+  --hauteur-secondaire: 24px;
+
+  --rayon: 6px;
+
+  /*
+   * Un seul endroit par rôle de couleur, et le repli avec lui. Tous les plugins
+   * UCM sont sombres (`themeColors: false`) : le repli est la valeur sombre, et
+   * la variable Figma ne s'applique qu'à un hôte qui la sert. Aucun bloc clair,
+   * aucune classe `figma-dark`, aucun `prefers-color-scheme`.
+   */
+  --fond: var(--figma-color-bg, #2c2c2c);
+  --fond-voile: rgb(0 0 0 / 40%);
+  --fond-survol: var(--figma-color-bg-hover, #383838);
+  --fond-bloc: var(--figma-color-bg-secondary, #383838);
+  --fond-note: var(--figma-color-bg-tertiary, #4d4d4d);
+  --fond-marque: var(--figma-color-bg-brand, #0d99ff);
+  --fond-marque-survol: var(--figma-color-bg-brand-hover, #3ab0ff);
+  --fond-succes: var(--figma-color-bg-success-tertiary, #1d3a28);
+  --fond-avertissement: var(--figma-color-bg-warning-tertiary, #4a3a10);
+  --fond-danger: var(--figma-color-bg-danger-tertiary, #4d1f17);
+  --fond-danger-plein: var(--figma-color-bg-danger, #e03e1a);
+  --fond-danger-plein-survol: var(--figma-color-bg-danger-hover, #c4381c);
+  --bordure: #5e5e5e;
+  --bordure-marque: var(--figma-color-border-brand-strong, #0d99ff);
+  /* Redéclaré à l'identique : le rôle existe dans les deux thèmes, ou l'un des
+   * deux tomberait sur celui de l'autre sans que rien ne le dise. */
+  --bordure-visee: #666666;
+  --texte: var(--figma-color-text, #ffffff);
+  --texte-second: var(--figma-color-text-secondary, #b3b3b3);
+  --texte-marque: var(--figma-color-text-brand, #7cc4f8);
+  --texte-danger: var(--figma-color-text-danger, #ffafa3);
+  --texte-succes: var(--figma-color-text-success, #85e0a3);
+  --texte-avertissement: var(--figma-color-text-warning, #ffc470);
+  --texte-sur-marque: var(--figma-color-text-onbrand, #ffffff);
+  --texte-sur-danger: var(--figma-color-text-ondanger, #ffffff);
+  /* Redéclarés à l'identique, comme --bordure-visee. */
+  --fond-niveau-atteint: #CDEFD9;
+  --texte-niveau-atteint: #14532D;
+  --fond-niveau-manque: #F9D8D1;
+  --texte-niveau-manque: #8A2A1B;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  min-height: 100%;
+  margin: 0;
+  background: var(--fond);
+  color: var(--texte);
+  font-size: var(--corps);
+  line-height: var(--corps-interligne);
+}
+
+/*
+ * Stabilité de l'UI : la barre verticale est réservée en permanence, qu'il y ait
+ * du dépassement ou non. Ainsi son apparition/disparition (selon la longueur du
+ * message d'état) ne décale plus l'interface. `scrollbar-gutter` pour les
+ * navigateurs modernes, `overflow-y: scroll` en filet de sécurité.
+ */
+html {
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+h1,
+p {
+  margin: 0;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/*
+ * La stabilité vient de la PLACE des blocs, jamais d'une hauteur réservée à
+ * vide : la fenêtre est haute d'un écran, et le pied de page est poussé en bas
+ * par ce qui reste. Sa position ne dépend donc plus de la longueur du journal.
+ */
+.container {
+  display: flex;
+  min-height: 100vh;
+  flex-direction: column;
+  gap: var(--espace-bloc);
+  padding: var(--espace-page);
+}
+
+.page-stack {
+  display: grid;
+  gap: var(--espace-bloc);
+}
+
+/*
+ * Le titre du produit se lit avant l'état de connexion, et l'outil de
+ * navigation garde un seul emplacement quelle que soit la page. La pastille
+ * était empilée au-dessus du titre : l'état se lisait donc en premier, alors
+ * qu'il n'est que le rang 3.
+ */
+.header {
+  display: grid;
+  gap: var(--espace-serre);
+}
+
+.header-topline {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-controle);
+}
+
+.page-title {
+  font-size: var(--titre);
+  font-weight: 600;
+  line-height: var(--titre-interligne);
+}
+
+.subtitle,
+.field-help {
+  color: var(--texte-second);
+  line-height: var(--corps-interligne);
+}
+
+/* L'outil de navigation est un contrôle secondaire : 24 px, une seule fois. */
+.icon-button,
+.header-back-button {
+  display: inline-flex;
+  height: var(--hauteur-secondaire);
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--espace-controle);
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+  background: var(--fond);
+  color: var(--texte);
+  cursor: pointer;
+  font-weight: 600;
+  transition: background-color 120ms ease;
+}
+
+.icon-button {
+  width: var(--hauteur-secondaire);
+  padding: 0;
+}
+
+.icon-button svg {
+  display: block;
+  width: 12px;
+  height: 12px;
+  fill: currentColor;
+}
+
+/* Le bouton nommé : l'engrenage, puis le texte, sur une largeur automatique ([ENT-21]). */
+.icon-button.avec-libelle {
+  width: auto;
+  gap: 6px;
+  padding: 0 10px;
+  color: var(--texte);
+  font: inherit;
+  font-size: var(--corps);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.icon-button.avec-libelle svg {
+  display: inline-block;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  fill: currentColor;
+}
+
+.icon-button:hover,
+.header-back-button:hover {
+  background: var(--fond-survol);
+}
+
+.btn {
+  display: inline-flex;
+  min-height: var(--hauteur-action);
+  align-items: center;
+  justify-content: center;
+  gap: var(--espace-controle);
+
+  /* Le libellé dit l'action entière : dans 380 px il peut passer
+     sur deux lignes, et le bouton grandit au lieu de rogner son texte. */
+  padding: var(--espace-serre) var(--espace-bloc);
+  border: 1px solid transparent;
+  border-radius: var(--rayon);
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+
+/* La taille compacte : la hauteur d'un geste secondaire, pour toutes les variantes. */
+.btn-compact {
+  min-height: var(--hauteur-secondaire);
+  padding: 0 var(--espace-controle);
+}
+
+.btn-primary {
+  background: var(--fond-marque);
+  color: var(--texte-sur-marque);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--fond-marque-survol);
+}
+
+.btn-secondary {
+  border-color: var(--bordure);
+  background: var(--fond);
+  color: var(--texte);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: var(--fond-survol);
+}
+
+/*
+ * Un bouton désactivé faute de sélection n'attend rien : il refuse. Le curseur
+ * d'attente ne vaut que pendant un export, et `aria-busy` dit lequel des deux
+ * cas on est.
+ */
+/* Un geste destructif : le fond plein du danger, son survol, et un focus du même rouge. */
+.btn-danger {
+  background: var(--fond-danger-plein);
+  color: var(--texte-sur-danger);
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: var(--fond-danger-plein-survol);
+}
+
+.btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+[aria-busy='true'] .btn:disabled {
+  cursor: wait;
+}
+
+/*
+ * Un état de focus partout. Seul `.btn` en avait un : au clavier, la
+ * navigation disparaissait dès qu'elle quittait les deux boutons d'action.
+ */
+.btn:focus-visible,
+.icon-button:focus-visible,
+.header-back-button:focus-visible {
+  outline: 2px solid var(--bordure-marque);
+  outline-offset: 2px;
+}
+
+.btn-danger:focus-visible {
+  outline-color: var(--fond-danger-plein);
+}
+
+.field {
+  display: grid;
+  gap: var(--espace-serre);
+}
+
+.field-label {
+  font-size: var(--libelle);
+  font-weight: 600;
+  line-height: var(--libelle-interligne);
+}
+
+.input {
+  width: 100%;
+  height: var(--hauteur-action);
+  padding: 0 var(--espace-controle);
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+  outline: none;
+  background: var(--fond);
+  color: var(--texte);
+}
+
+/*
+ * Une liste déroulante perd sa flèche native pour un chevron de 8 × 5 px, de la
+ * couleur du texte secondaire : un SVG, car une image de fond ne lit pas les
+ * variables.
+ */
+select.input {
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www%2Ew3%2Eorg/2000/svg' width='8' height='5'%3E%3Cpath d='M0 0l4 5 4-5z' fill='%23b3b3b3'/%3E%3C/svg%3E");
+  padding: 0 24px 0 var(--espace-controle);
+  background-image: var(--chevron);
+  background-position: right 9px center;
+  background-repeat: no-repeat;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+
+select.input:hover {
+  background-color: var(--fond-survol);
+}
+
+/*
+ * L'adresse d'un dépôt enregistré se lit : le fond des blocs la distingue d'une saisie.
+ * Une liste est toujours en lecture seule pour le navigateur : elle garde son fond.
+ */
+.input:read-only:not(select) {
+  background: var(--fond-bloc);
+  color: var(--texte-second);
+}
+
+.input:focus-visible {
+  border-color: var(--bordure-marque);
+  box-shadow: 0 0 0 1px var(--bordure-marque);
+}
+
+/*
+ * Aucune hauteur réservée ici non plus (même doctrine que la note) : les cinq
+ * champs gardaient chacun une ligne vide pour le cas où une erreur arriverait,
+ * soit 60 px qui repoussaient le bouton « Enregistrer » sous la ligne de
+ * flottaison — en permanence, pour un cas rare. Les erreurs arrivent toutes
+ * ensemble, au clic sur « Enregistrer », jamais sous le curseur pendant la
+ * saisie : le décalage se produit au moment où on l'a demandé.
+ */
+.field-error {
+  color: var(--texte-danger);
+}
+
+/*
+ * Les onglets reprennent le dessin de `@create-figma-plugin/ui`, décalque de
+ * l'éditeur : une rangée soulignée, des segments de 24 px, l'onglet actif en
+ * gras sur le fond des blocs.
+ */
+.onglets {
+  display: flex;
+  gap: var(--espace-serre);
+  padding-bottom: var(--espace-serre);
+  border-bottom: 1px solid var(--bordure);
+}
+
+.onglet {
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: 60px;
+  min-width: 60px;
+  height: var(--hauteur-secondaire);
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--espace-controle);
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--texte-second);
+  cursor: pointer;
+  font-weight: 600;
+  line-height: var(--libelle-interligne);
+}
+
+.onglet:hover:not([aria-selected='true']) {
+  background: var(--fond-survol);
+  color: var(--texte);
+}
+
+.onglet[aria-selected='true'] {
+  background: var(--fond-bloc);
+  color: var(--texte);
+}
+
+.onglet:focus-visible,
+.interrupteur:focus-visible {
+  outline: 2px solid var(--bordure-marque);
+  outline-offset: 2px;
+}
+
+.feuille-voile {
+  position: fixed;
+  z-index: 10;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  background: var(--fond-voile);
+}
+
+.feuille {
+  display: flex;
+  width: 100%;
+  max-height: 92vh;
+  flex-direction: column;
+  border: 1px solid var(--bordure);
+  border-bottom: 0;
+  border-radius: var(--rayon) var(--rayon) 0 0;
+  outline: none;
+  background: var(--fond);
+  box-shadow: 0 -8px 24px color-mix(in srgb, var(--texte) 16%, transparent);
+}
+
+.feuille-entete {
+  display: flex;
+  min-height: 48px;
+  flex: none;
+  align-items: center;
+  gap: var(--espace-controle);
+  padding: var(--espace-controle) var(--espace-page) var(--espace-serre);
+  border-bottom: 1px solid var(--bordure);
+}
+
+.feuille-titre {
+  min-width: 0;
+  flex: 1;
+  font-size: var(--titre);
+  font-weight: 600;
+  line-height: var(--titre-interligne);
+}
+
+.feuille-retour,
+.feuille-fermer {
+  display: inline-flex;
+  width: var(--hauteur-secondaire);
+  height: var(--hauteur-secondaire);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--rayon);
+  background: transparent;
+  color: var(--texte);
+  cursor: pointer;
+  font-size: var(--titre);
+}
+
+.feuille-retour:hover {
+  background: var(--fond-survol);
+}
+
+/* Le ✕ se repère sur un fond de bloc, que le survol assombrit. */
+.feuille-fermer {
+  background: var(--fond-bloc);
+  font-size: 16px;
+}
+
+.feuille-fermer:hover {
+  background: var(--fond-note);
+}
+
+.feuille-retour:focus-visible,
+.feuille-fermer:focus-visible {
+  outline: 2px solid var(--bordure-marque);
+  outline-offset: 2px;
+}
+
+.feuille-corps {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  padding: var(--espace-page);
+}
+
+.feuille-pied {
+  display: flex;
+  flex: none;
+  gap: var(--espace-controle);
+  padding: var(--espace-controle) var(--espace-page) var(--espace-page);
+  border-top: 1px solid var(--bordure);
+  background: var(--fond);
+}
+
+/*
+ * L'entrée : le voile passe de transparent à `--fond-voile` pendant que la
+ * feuille glisse de toute sa hauteur. La sortie rejoue le mouvement à l'envers,
+ * sur un voile devenu inerte (`Feuille.ts` pose `sortante`).
+ */
+.feuille-voile {
+  animation: voile-entree 200ms ease-out both;
+}
+
+.feuille {
+  animation: feuille-glisse 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.feuille-voile.sortante {
+  pointer-events: none;
+  animation: voile-sortie 200ms ease-in both;
+}
+
+.feuille-voile.sortante .feuille {
+  animation: feuille-sort 200ms ease-in both;
+}
+
+@keyframes voile-entree { from { background: transparent; } to { background: var(--fond-voile); } }
+@keyframes voile-sortie { from { background: var(--fond-voile); } to { background: transparent; } }
+@keyframes feuille-glisse { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes feuille-sort { from { transform: translateY(0); } to { transform: translateY(100%); } }
+@keyframes fondu { from { opacity: 0; } to { opacity: 1; } }
+
+/* Sans mouvement, la feuille apparaît et disparaît en fondu de 120 ms. */
+@media (prefers-reduced-motion: reduce) {
+  .feuille,
+  .feuille-voile.sortante .feuille {
+    animation: fondu 120ms linear both;
+  }
+
+  .feuille-voile.sortante .feuille {
+    animation-direction: reverse;
+  }
+}
+
+/*
+ * Le chevron d'un élément qui se déplie : à droite replié, vers le bas ouvert.
+ * Une liste déroulante garde la flèche vers le bas et la retourne à
+ * l'ouverture. `ouvert`, `replie`, `suivant` et `retour` sont déclarés après et
+ * l'emportent sur `aria-expanded`.
+ */
+.chevron-svg {
+  display: block;
+  width: 12px;
+  height: 12px;
+  color: var(--texte-second);
+  transition: transform 150ms ease-out;
+}
+
+/* Le trait est de 2 sur la grille de 16 du signe `chevron` : 1,5 px à 12 px, comme l'ancien tracé sur 12. */
+.chevron-svg path {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+[aria-expanded="false"] .chevron-svg {
+  transform: rotate(-90deg);
+}
+
+[aria-expanded="true"] .chevron-svg {
+  transform: none;
+}
+
+[aria-haspopup][aria-expanded="false"] .chevron-svg {
+  transform: none;
+}
+
+[aria-haspopup][aria-expanded="true"] .chevron-svg {
+  transform: rotate(180deg);
+}
+
+svg.chevron-svg.ouvert {
+  transform: none;
+}
+
+svg.chevron-svg.replie,
+svg.chevron-svg.suivant {
+  transform: rotate(-90deg);
+}
+
+svg.chevron-svg.retour {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron-svg {
+    transition: none;
+  }
+}
+
+.reglage {
+  display: grid;
+  gap: var(--espace-serre);
+}
+
+.reglage-ligne {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-controle);
+}
+
+/* L'interrupteur de l'éditeur : 28 × 16 px, le curseur à droite quand il est activé. */
+.interrupteur {
+  display: inline-flex;
+  width: 28px;
+  height: 16px;
+  flex-shrink: 0;
+  align-items: center;
+  padding: 2px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--texte-second);
+  cursor: pointer;
+}
+
+.interrupteur:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.interrupteur[aria-checked='true'] {
+  justify-content: flex-end;
+  background: var(--fond-marque);
+}
+
+.interrupteur-curseur {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--fond);
+}
+
+/*
+ * La poignée de redimensionnement. Elle est posée dans le coin, hors du
+ * flux : sa place ne dépend d'aucun contenu, et la marge de la page la sépare
+ * déjà du pied de page.
+ */
+.resize-grip {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  width: 16px;
+  height: 16px;
+  color: var(--texte-second);
+  cursor: nwse-resize;
+  touch-action: none;
+}
+
+.resize-grip svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: butt;
+  stroke-linejoin: miter;
+  stroke-width: 1.5;
+}
+/*
+ * Le langage visuel commun des plugins UCM : un chemin, un jeton, une alerte,
+ * un changement, un filtre se dessinent partout de la même façon. Le kit en
+ * porte le vocabulaire (`SIGNAUX_DU_LANGAGE`, `TYPES_D_ALERTE`), cette feuille
+ * en porte les styles, et les composants du socle posent ses classes.
+ *
+ * Elle se place après `socle.css` et avant la feuille du plugin. Un plugin ne
+ * redéfinit aucune de ces classes : la loi des styles refuse un sélecteur sans
+ * ancêtre qui en nomme une. Il peut les placer (`.fiche-liste .diff`), pas les
+ * redessiner.
+ *
+ * Les couleurs ne s'écrivent que dans les blocs de rôles, entre les repères
+ * `roles:debut` et `roles:fin`. Les plugins UCM sont sombres : chaque rôle
+ * a une seule valeur, sombre.
+ */
+
+/* roles:debut */
+:root {
+  --ton-bloquant: #ff7b72;
+  --ton-corriger: #f5a35c;
+  --ton-verifier: #e8cc6a;
+  --ton-info: #7cb7ff;
+  --ton-tenu: #7fdc9c;
+  /* L'encre d'une icône pleine et d'une pastille de compte, posée sur la couleur du type. */
+  --texte-sur-ton: #1a1a1a;
+
+  /* La place d'un terme : rose en groupe, olive en variable. */
+  --fond-groupe: rgb(80 36 84);
+  --texte-groupe: rgb(244 180 248);
+  --fond-variable: rgb(58 62 28);
+  --texte-variable: rgb(222 228 150);
+
+  /* Un terme de Figma cité dans une phrase (un scope) : presque l'encre du texte, d'une teinte froide. */
+  --texte-terme-figma: #cdd8f5;
+
+  /*
+   * La couleur de famille d'un signe qui porte une information. La tuile prend
+   * 28 % de sa teinte, et les teintes sont claires pour se lire sur la bande
+   * grise d'une section. `tokens` n'a pas de teinte, c'est la couleur du texte.
+   * `couleurs` est un arc-en-ciel avec une encre sombre.
+   */
+  --teinte-tailles: #6ee7d8;
+  --teinte-texte: #c7d0fe;
+  --teinte-tokens: #f4f4f5;
+  --teinte-variants: #d6b4fe;
+  --teinte-regles: #f2dab0;
+  --teinte-a11y: #f9a8d4;
+  /* Une pièce interne d'un composant : un lilas qui ne dessine qu'un contour, jamais un fond. */
+  --teinte-piece: #b9b2e8;
+  /* La part de la teinte dans le fond de la tuile. */
+  --part-de-teinte: 28%;
+  --teinte-couleurs: conic-gradient(from 200deg, #ff8fb8, #ffd27a, #8be39a, #7cc4ff, #b9a0ff, #ff8fb8);
+  /* L'encre d'un tracé posé sur une tuile claire ou sombre : l'arc-en-ciel et une valeur de couleur. */
+  --encre-sur-clair: #1a1a1a;
+  --encre-sur-sombre: #ffffff;
+
+  /* Une sélection bleue, adoucie : le fond d'une puce de filtre. */
+  --fond-selection: color-mix(in srgb, var(--texte-marque) 18%, var(--fond));
+  --police-chemin: "JetBrains Mono", Consolas, monospace;
+
+  /* Le fond d'un arbre, entre la page et les panneaux ; le filet qui sépare deux zones. */
+  --fond-arbre: #1c1c1c;
+  --filet: #373737;
+  /* Les noms de variable en chasse fixe, et le code de la nomenclature. */
+  --chasse-fixe: ui-monospace, SFMono-Regular, Consolas, monospace;
+  --police-code: "JetBrains Mono", Consolas, monospace;
+
+  /* La carte de constat : son fond, la zone bordée de son encart, le liseré gris d'une correction et d'une question. */
+  --surface-carte: #2c2c2c;
+  --fond-encart: #232323;
+  --bordure-encart: #474747;
+  --ton-neutre: #6f6f6f;
+}
+/* roles:fin */
+
+/* ---------- Les chemins ----------
+   Un chemin montré comme objet : groupes en gris, variable en gris clair.
+   Seul un terme qu'on veut montrer prend une couleur : rose pour un groupe, olive pour la variable.
+   Un segment qui arrive passe en vert. Un segment qui part passe en rouge barré. */
+.ch { font-family: var(--police-chemin); font-size: 11px; font-weight: 400; overflow-wrap: anywhere; }
+.ch-groupe { color: var(--texte-second); }
+.ch-variable { color: var(--texte); }
+.ch-groupe-vu { color: var(--texte-groupe); font-weight: 600; }
+.ch-variable-vu { color: var(--texte-variable); font-weight: 600; }
+.ch-ajout { color: var(--texte-succes); font-weight: 600; }
+/* Un terme vert cliquable : il ouvre la carte qui le propose. */
+.ch-lien { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.ch-lien.survol { text-decoration-style: solid; }
+.ch-titre { font-size: 13px; }
+/* Un chemin cité dans une phrase : un fond discret le sépare du texte. */
+.ch-inline { padding: 1px 5px; border-radius: 3px; background: var(--fond-survol); white-space: normal; }
+/* Un chemin écrit dans une cellule : la police de code, sans fond. */
+.chemin-ligne { font-family: var(--police-chemin); font-size: 11px; font-weight: 400; color: inherit; background: none; padding: 0; overflow-wrap: anywhere; }
+.puce-couleur { display: inline-block; width: 12px; height: 12px; border-radius: 3px; box-shadow: inset 0 0 0 1px var(--bordure); flex: 0 0 auto; }
+
+/* ---------- Les changements ----------
+   Le rouge et le vert ne marquent que les conséquences : la forme qui disparaît et celle qui la remplace.
+   Le gris marque la forme d'une écriture et ce qui ne change pas. */
+.fleche { color: var(--texte-second); }
+.jeton {
+  display: inline-block;
+  padding: 0 var(--espace-serre);
+  border-radius: 4px;
+  font-family: var(--police-chemin);
+  font-size: var(--libelle);
+  font-weight: 600;
+  line-height: var(--libelle-interligne);
+  white-space: nowrap;
+}
+.jeton-retire { background: var(--fond-danger); color: var(--texte-danger); }
+.jeton-retenu { background: var(--fond-succes); color: var(--texte-succes); }
+.jeton-neutre { background: var(--fond-note); color: var(--texte); }
+/* La place d'un terme : orchidée en groupe, olive en variable. Le mot seul prend la couleur du texte. */
+.jeton-groupe { background: var(--fond-groupe); color: var(--texte-groupe); }
+.jeton-variable { background: var(--fond-variable); color: var(--texte-variable); }
+.mot-groupe { color: var(--texte-groupe); }
+.mot-variable { color: var(--texte-variable); }
+/* Un libellé de Figma gardé en anglais (`terme-figma`) : en italique, pour qu'il ne se lise ni comme un chemin ni comme la phrase. */
+.terme-figma { font-style: italic; color: var(--texte-terme-figma); }
+.jeton.petit { font-size: var(--corps); line-height: var(--corps-interligne); }
+.seg-ancien { color: var(--texte-danger); font-weight: 600; text-decoration: line-through; text-decoration-thickness: 1px; }
+.seg-nouveau { color: var(--texte-succes); font-weight: 600; }
+
+/* Deux colonnes : le nom actuel, le nom après l'application. */
+.colonnes-tete,
+.diff {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--espace-controle);
+}
+.colonnes-tete { padding: var(--espace-controle) 0 var(--espace-serre); color: var(--texte-second); font-weight: 600; }
+.diff { padding: var(--espace-serre) 0; }
+.diff .case { align-self: center; }
+.diff .chemin-apres { color: var(--texte); font-family: var(--police-chemin); overflow-wrap: anywhere; }
+.diff .fleche-ligne { display: none; }
+/* Sans case, le diff n'a que deux colonnes. */
+.colonnes-tete.sans-case,
+.diff.sans-case { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+/* Un nom que l'annulation ne touchera pas : gris, et la raison à droite. */
+.diff.reste .chemin { color: var(--texte-second); }
+.diff.reste .chemin-apres { color: var(--texte-second); font-family: inherit; }
+.diff .chemin .meta { color: var(--texte-second); font-family: inherit; }
+/* Une ligne de règle : la règle d'aujourd'hui, la règle d'après l'annulation. */
+.diff.regle { align-items: center; }
+.diff.regle > span { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--espace-serre) var(--espace-controle); }
+
+/* Sous 520 px, le nom après passe sous le nom actuel et la légende disparaît. */
+@media (max-width: 519px) {
+  .colonnes-tete { display: none; }
+  .diff { grid-template-columns: 12px minmax(0, 1fr); row-gap: 0; }
+  .diff .chemin-apres { grid-column: -2; }
+  .diff .fleche-ligne { display: inline; color: var(--texte-second); }
+  .diff.sans-case { grid-template-columns: minmax(0, 1fr); }
+  .diff.sans-case .chemin-apres { grid-column: auto; }
+}
+
+/* Ce qui vient de se passer : une ligne verte, puis comment le défaire. */
+.resultat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-controle);
+  padding: var(--espace-controle) var(--espace-bloc);
+  border-radius: var(--rayon);
+  background: var(--fond-succes);
+  color: var(--texte-succes);
+  font-weight: 600;
+}
+.resultat-corps { display: grid; min-width: 0; gap: var(--espace-serre); }
+.resultat .meta { color: inherit; font-weight: 400; }
+
+/* La carte qu'un clic ailleurs vient d'ouvrir. Bordure et ombre, pas outline : un repère de maquette pose son propre outline.
+   `!important` : la bordure d'une carte est posée par la feuille du plugin, qui vient après. */
+.carte-ciblee { border-color: var(--texte-marque) !important; box-shadow: 0 0 0 1px var(--texte-marque); background: color-mix(in srgb, var(--texte-marque) 9%, var(--fond)); }
+
+/* ---------- Les alertes ----------
+   Un type se reconnaît d'un coup d'œil : un liseré, une icône et un mot, de la même couleur. Le fond reste neutre. */
+.ton-bloquant { --ton: var(--ton-bloquant); }
+.ton-corriger { --ton: var(--ton-corriger); }
+.ton-verifier { --ton: var(--ton-verifier); }
+.ton-info { --ton: var(--ton-info); }
+.ton-tenu { --ton: var(--ton-tenu); }
+.ico { display: inline-flex; flex: 0 0 auto; width: 12px; height: 12px; color: var(--ton); }
+.ico svg { width: 12px; height: 12px; display: block; }
+.gravite { display: inline-flex; align-items: center; gap: 6px; color: var(--ton); font-weight: 600; white-space: nowrap; }
+/* Le liseré d'un type sur une carte de constat. */
+.a-ton { border-left: 3px solid var(--ton) !important; }
+
+.alerte { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 0 10px; padding: 10px 12px; border: 1px solid var(--bordure); border-left: 3px solid var(--ton); border-radius: var(--rayon); background: color-mix(in srgb, var(--ton) 7%, var(--fond)); color: var(--texte); }
+.alerte > .ico { margin-top: 2px; }
+.alerte-corps { display: grid; gap: 3px; min-width: 0; }
+.alerte-corps p { margin: 0; }
+.alerte-titre { font-weight: 600; }
+.alerte-meta { color: var(--texte-second); }
+.alerte-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espace-controle) var(--espace-bloc); padding-top: 4px; }
+.alerte-actions .btn { white-space: nowrap; }
+.lien-externe { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: var(--texte-marque); cursor: pointer; font: inherit; font-weight: 600; }
+
+/* ---------- Les filtres ----------
+   Un filtre se montre comme une recherche : une puce dans le champ, une croix pour l'enlever. */
+.puce-filtre { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; height: 20px; padding: 0 2px 0 8px; border-radius: 10px; background: var(--fond-selection); color: var(--texte); font-size: 11px; white-space: nowrap; }
+.puce-type { color: var(--texte-second); }
+.puce-x { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 8px; color: var(--texte-second); }
+/* Une recherche posée par un lien du plugin : du texte dans le champ, bordure bleue. */
+.recherche-active { border-color: var(--texte-marque) !important; color: var(--texte) !important; }
+
+/* ---------- La barre et ses repères ---------- */
+.pastille-compte { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--ton); color: var(--texte-sur-ton); font-size: 11px; font-weight: 700; }
+/* La frontière entre deux vues : elle se tire à la souris. */
+.arch-poignee { flex: 0 0 7px; display: flex; align-items: center; justify-content: center; cursor: col-resize; background: var(--fond); border-left: 1px solid var(--bordure); }
+.arch-poignee::before { content: ""; width: 3px; height: 28px; border-radius: 2px; background: repeating-linear-gradient(to bottom, var(--texte-second) 0 2px, transparent 2px 5px); opacity: .8; }
+
+/* ---------- Les signes ----------
+   Une tuile par sorte d'objet. Grise quand elle montre seulement (une ligne de token), dans la couleur de sa
+   famille quand elle porte une information (bande de section, puce de sommaire). Trois tailles : 24 px (tracé
+   15), 16 px (tracé 12), 14 px (tracé 11). L'ordre des règles compte : la teinte, puis la valeur, puis l'absence
+   l'emportent chacune sur la précédente. */
+.signe {
+  display: inline-grid;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  place-items: center;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--texte) 12%, transparent);
+  color: var(--texte-second);
+  vertical-align: -3px;
+}
+.signe svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+/* Un mot posé dans le tracé : le SVG racine est sans remplissage. */
+.signe svg text { fill: currentColor; stroke: none; }
+.signe-14 { width: 14px; height: 14px; }
+.signe-14 svg { width: 11px; height: 11px; }
+.signe-24 { width: 24px; height: 24px; border-radius: 6px; }
+.signe-24 svg { width: 15px; height: 15px; }
+
+.signe-informe { color: var(--teinte); background: color-mix(in srgb, var(--teinte) var(--part-de-teinte), transparent); }
+.signe-teinte-tailles { --teinte: var(--teinte-tailles); }
+.signe-teinte-texte { --teinte: var(--teinte-texte); }
+.signe-teinte-tokens { --teinte: var(--teinte-tokens); }
+.signe-teinte-variants { --teinte: var(--teinte-variants); }
+.signe-teinte-regles { --teinte: var(--teinte-regles); }
+.signe-teinte-a11y { --teinte: var(--teinte-a11y); }
+.signe-teinte-couleurs { background: var(--teinte-couleurs); color: var(--encre-sur-clair); }
+
+/* Une valeur de couleur de token : la tuile prend la couleur, le tracé l'encre lisible dessus. */
+.signe-valeur { background: var(--signe-valeur); border: 1px solid color-mix(in srgb, var(--texte) 18%, transparent); }
+.signe-clair { color: var(--encre-sur-clair); }
+.signe-sombre { color: var(--encre-sur-sombre); }
+/* Un contour : l'anneau de 3 px porte la couleur, le centre reste vide. */
+.signe-contour { background: transparent; border: 3px solid var(--signe-valeur); }
+/* Une variable à créer, sans couleur à montrer : la tuile n'est qu'un cadre en pointillés. */
+.signe-absent { background: transparent; outline: 1px dashed color-mix(in srgb, currentColor 70%, transparent); outline-offset: -1px; }
+
+/* ---------- Les mentions ----------
+   Citer un composant, une variante, une pièce, une dépendance, un layer ou un mode dans une phrase. Un élément en ligne : il garde la
+   ligne de base, la taille et la graisse de la phrase. Un segment ne se coupe pas ; le <wbr> entre deux segments permet de passer à
+   la ligne entre deux valeurs, et un panneau de 340 px coupe donc la mention là, jamais au milieu d'un mot. */
+.mention { display: inline; font: inherit; line-height: inherit; }
+.mention-seg {
+  display: inline;
+  padding: 1px 5px;
+  white-space: nowrap;
+  background: var(--fond-de-mention);
+  color: var(--encre-de-mention);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.mention-seg:first-of-type { border-radius: 4px 0 0 4px; padding-left: 4px; }
+.mention-seg:last-of-type { border-radius: 0 4px 4px 0; }
+.mention-seg:only-of-type { border-radius: 4px; }
+.mention-seg ~ .mention-seg { box-shadow: inset 1px 0 0 color-mix(in srgb, var(--encre-de-mention) 28%, transparent); }
+.mention-signe { display: inline-block; width: 11px; height: 11px; margin-right: 4px; vertical-align: middle; position: relative; top: -1px; }
+.mention-signe svg { display: block; width: 11px; height: 11px; }
+.mention-nom { font-weight: 600; }
+.mention-propriete { opacity: 0.65; font-weight: 400; }
+.mention-sep, .mention-ellipse { opacity: 0.55; padding: 0 3px; }
+.mention-compte { opacity: 0.9; }
+/* Le chevron du segment qui déplie : à droite replié, vers le bas ouvert, par `aria-expanded` de la racine (socle.css). */
+.mention-deplier { display: inline-block; margin-left: 4px; vertical-align: middle; }
+.mention-deplier .chevron-svg { width: 10px; height: 10px; color: inherit; }
+
+/* Les rôles : le composant analysé et ses variantes, une pièce interne, une dépendance d'une library, un layer, un mode. */
+.mention-sujet { --fond-de-mention: color-mix(in srgb, var(--teinte-variants) 16%, transparent); --encre-de-mention: var(--teinte-variants); }
+.mention-piece { --fond-de-mention: transparent; --encre-de-mention: var(--teinte-piece); }
+.mention-dependance { --fond-de-mention: color-mix(in srgb, var(--texte) 10%, transparent); --encre-de-mention: var(--texte-second); }
+.mention-layer { --fond-de-mention: color-mix(in srgb, var(--texte) 10%, transparent); --encre-de-mention: var(--texte); }
+.mention-mode { --fond-de-mention: color-mix(in srgb, var(--texte-terme-figma) 12%, transparent); --encre-de-mention: var(--texte-terme-figma); }
+/* Les objets que la carte de constat cite. Un chemin se lit en gris, sa dernière partie en encre pleine. */
+.mention-champ { --fond-de-mention: transparent; --encre-de-mention: var(--texte); }
+.mention-champ .mention-seg { padding: 0; }
+.mention-champ .mention-signe { color: var(--texte-terme-figma); margin-right: 3px; }
+.mention-role { --fond-de-mention: color-mix(in srgb, var(--teinte-tokens) 10%, transparent); --encre-de-mention: var(--texte); }
+.mention-role-attendu { --encre-de-mention: var(--texte-succes); }
+.mention-token { --fond-de-mention: color-mix(in srgb, var(--teinte-tokens) 12%, transparent); --encre-de-mention: var(--texte-second); }
+.mention-variable { --fond-de-mention: color-mix(in srgb, var(--texte) 8%, transparent); --encre-de-mention: var(--texte-second); }
+.mention-collection { --fond-de-mention: color-mix(in srgb, var(--teinte-tokens) 14%, transparent); --encre-de-mention: var(--teinte-tokens); }
+.mention-collection-seg { color: var(--teinte-tokens); }
+.mention-fichier { --fond-de-mention: color-mix(in srgb, var(--texte) 8%, transparent); --encre-de-mention: var(--texte); }
+.mention-scope { --fond-de-mention: transparent; --encre-de-mention: var(--texte-terme-figma); outline: 1px solid color-mix(in srgb, var(--texte-terme-figma) 45%, transparent); outline-offset: -1px; border-radius: 4px; }
+.mention-en-dur { --fond-de-mention: transparent; --encre-de-mention: var(--ton-corriger); outline: 1px dashed color-mix(in srgb, var(--ton-corriger) 70%, transparent); outline-offset: -1px; border-radius: 4px; }
+.mention-palette { --fond-de-mention: color-mix(in srgb, var(--texte) 8%, transparent); --encre-de-mention: var(--texte); }
+.mention-point { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 50%; background: var(--point-de-mention, currentColor); vertical-align: 0; }
+/* Le nom d'un rôle, d'une collection, d'un scope, d'une palette ou d'un fichier garde la graisse de la phrase : seuls le composant, le layer et le champ s'écrivent en gras. */
+.mention-role .mention-nom,
+.mention-collection .mention-nom,
+.mention-scope .mention-nom,
+.mention-palette .mention-nom,
+.mention-fichier .mention-nom { font-weight: inherit; }
+.mention-partie { color: var(--texte-second); }
+.mention-partie-fin { color: var(--texte); }
+.mention-partie-retire { color: var(--texte-danger); text-decoration: line-through; }
+.mention-partie-retenu { color: var(--texte-succes); }
+.mention-partie-cause { color: var(--texte-danger); }
+/* Une mention coupée sur deux lignes garde ses coins à chaque morceau. */
+.mention-champ, .mention-scope, .mention-en-dur { -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+
+/* Une pièce interne : le lilas au contour, sans fond. */
+.mention-piece .mention-seg { background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--teinte-piece) 55%, transparent); }
+
+/* Un layer tient dans une seule pastille, que la ligne coupe après un séparateur. Chaque porteur garde l'encre de son rôle. */
+.mention-layer .mention-seg { white-space: normal; }
+.mention-layer .mention-porteur-sujet,
+.mention-layer .mention-porteur-piece,
+.mention-layer .mention-porteur-dependance,
+.mention-layer .mention-fin,
+.mention-layer .mention-sep,
+.mention-layer .mention-ellipse { white-space: nowrap; }
+.mention-layer .mention-porteur-sujet { color: var(--teinte-variants); }
+.mention-layer .mention-porteur-piece { color: var(--teinte-piece); }
+.mention-layer .mention-porteur-dependance { color: var(--texte-second); }
+
+/* Plusieurs variantes : la mention est un bouton. */
+button.mention { all: unset; display: inline; cursor: pointer; font: inherit; line-height: inherit; }
+button.mention:hover .mention-seg { filter: brightness(1.2); }
+button.mention:focus-visible .mention-seg { outline: 1px solid var(--encre-de-mention); }
+
+/* Le panneau des variantes : un frère de la phrase, bordé, à la teinte des variantes. Les variantes vont à la ligne côte à côte,
+   « Voir les N autres » seul sur la dernière. Sous la ligne Où, il se rattache à elle : l'appelant le place juste après. */
+.mention-liste {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid color-mix(in srgb, var(--teinte-variants) 35%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--teinte-variants) 6%, var(--fond-arbre));
+}
+.mention-liste[hidden] { display: none; }
+.mention-liste .btn-texte { flex-basis: 100%; text-align: left; padding: 2px 0 0; }
+.mention-autres { padding: 0 var(--espace-serre); border: 0; background: none; color: var(--texte-second); cursor: pointer; font: inherit; font-weight: 600; }
+.mention-autres:hover { color: var(--texte); }
+
+/* La bascule : deux segments, celui du mode affiché en aplat. */
+.bascule {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+  background: var(--fond-arbre);
+}
+
+.bascule-choix {
+  height: 24px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: calc(var(--rayon) - 2px);
+  background: none;
+  color: var(--texte-second);
+  cursor: pointer;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.bascule-choix:hover:not([aria-pressed='true']) {
+  background: var(--fond-survol);
+  color: var(--texte);
+}
+
+.bascule-choix[aria-pressed='true'] {
+  background: var(--fond-selection);
+  color: var(--texte);
+}
+
+/*
+ * La carte cochable : une case, une tête qui déplie un corps, des rangées cochables. Une carte écartée, celle d'une collection que
+ * le designer a mise de côté, passe ses textes en gris. Une carte qui ne se déplie pas a une tête sans bouton.
+ */
+.carte {
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+}
+
+.carte.ecartee .pile {
+  color: var(--texte-second);
+}
+
+.tete {
+  display: grid;
+  grid-template-columns: 12px 1fr;
+  align-items: center;
+  gap: var(--espace-controle);
+  padding: var(--espace-controle) var(--espace-bloc);
+}
+
+.tete-bouton {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-controle);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+
+button.tete-bouton {
+  cursor: pointer;
+}
+
+.tete-bouton:focus-visible {
+  outline: 2px solid var(--bordure-marque);
+  outline-offset: 2px;
+}
+
+.case {
+  width: 12px;
+  height: 12px;
+  margin: 0;
+  accent-color: var(--fond-marque);
+}
+
+.case:disabled {
+  opacity: 0.55;
+}
+
+.pile {
+  display: grid;
+  min-width: 0;
+  gap: var(--espace-serre);
+}
+
+.droite {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--espace-controle);
+}
+
+.noms-corps {
+  display: grid;
+  padding: var(--espace-serre) var(--espace-bloc) var(--espace-controle);
+  border-top: 1px solid var(--bordure);
+}
+
+.carte > .noms-corps:first-child {
+  border-top: 0;
+}
+
+/* Une rangée du corps : la case et son libellé, le nombre en gris à sa suite. */
+.rang {
+  display: grid;
+  grid-template-columns: 12px 1fr;
+  align-items: center;
+  gap: var(--espace-controle);
+  padding: var(--espace-serre) 0;
+}
+
+.rang .compte {
+  margin-left: 6px;
+  color: var(--texte-second);
+}
+
+/* Le sommaire : une puce par élément qui a des points, qui passent à la ligne. */
+.sommaire-elements {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 14px;
+}
+
+.puce-element {
+  display: inline-flex;
+  height: 28px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px 0 6px;
+  border: 1px solid var(--bordure);
+  border-radius: 14px;
+  background: none;
+  color: var(--texte);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: var(--libelle);
+  font-weight: 500;
+}
+
+.puce-element:first-child {
+  padding-left: 10px;
+}
+
+.puce-element:focus-visible {
+  outline: 2px solid var(--bordure-marque);
+  outline-offset: 2px;
+}
+
+.puce-element .nombre {
+  color: var(--texte-second);
+  font-size: var(--corps);
+}
+
+.puce-element.actif {
+  border-color: var(--bordure-marque);
+  background: var(--fond-selection);
+  font-weight: 650;
+}
+
+/* La variante compacte du sommaire : des puces de 22 px, pour une liste qui en porte beaucoup. */
+.sommaire-elements.compact {
+  gap: 4px;
+  margin: 0 0 10px;
+}
+
+.sommaire-elements.compact .puce-element {
+  height: 22px;
+  padding: 0 8px 0 4px;
+  border-radius: 11px;
+  gap: 4px;
+}
+
+.sommaire-elements.compact .puce-element:first-child {
+  padding-left: 8px;
+}
+
+/* La bande d'une section : signe, titre, nombre, chevron. */
+.bande-element {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 24px minmax(0, 1fr) auto 12px;
+  align-items: center;
+  gap: 10px;
+  padding: var(--espace-controle) 10px;
+  border: 0;
+  border-radius: var(--rayon);
+  background: var(--fond-bloc);
+  color: var(--texte);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.bande-element:focus-visible {
+  outline: 2px solid var(--bordure-marque);
+  outline-offset: -2px;
+}
+
+.bande-element .titre {
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.bande-element .nombre {
+  color: var(--texte-second);
+  font-size: 11.5px;
+}
+
+/* Un élément tenu : la coche seule, sans chevron ni clic. */
+.bande-element.tenue {
+  grid-template-columns: 24px minmax(0, 1fr) 14px;
+  cursor: default;
+}
+
+.bande-element.tenue .titre {
+  color: var(--texte-second);
+  font-weight: 500;
+}
+
+/* Une catégorie dont les contrôles ne sont pas finis : le titre seul, sans nombre, sans chevron et sans clic. */
+.bande-element.en-cours {
+  grid-template-columns: 24px minmax(0, 1fr);
+  cursor: default;
+}
+
+.bande-element.en-cours .titre {
+  color: var(--texte-second);
+  font-weight: 500;
+}
+
+.bande-element .ico {
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+}
+
+/* La variante compacte de la bande : 22 px de haut, le signe de 14 px. */
+.bande-element.compacte {
+  grid-template-columns: 14px minmax(0, 1fr) auto 12px;
+  min-height: 22px;
+  gap: 6px;
+  padding: 0 8px;
+}
+
+.bande-element.compacte .titre {
+  font-size: var(--libelle);
+}
+
+/* L'état vide d'une vue : le texte centré, le pictogramme au-dessus. */
+.vc-vide {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  padding: 0 16px;
+  color: var(--texte-second);
+  text-align: center;
+}
+
+.vc-vide svg {
+  display: block;
+  margin: 0 auto 14px;
+  opacity: 0.7;
+}
+
+.vc-vide p {
+  margin: 0;
+  font-size: 13px;
+}
+
+/* La jauge d'avancement : une piste de 4 px, le remplissage de la couleur de marque. Indéterminée, le remplissage va et vient. */
+.jauge {
+  width: 100%;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--bordure);
+}
+
+.jauge-remplissage {
+  height: 100%;
+  border-radius: 2px;
+  background: var(--texte-marque);
+}
+
+.jauge.indeterminee .jauge-remplissage {
+  width: 35%;
+  animation: jauge-indeterminee 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes jauge-indeterminee {
+  from { transform: translateX(0); }
+  to { transform: translateX(185%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jauge.indeterminee .jauge-remplissage { animation: none; width: 100%; opacity: 0.5; }
+}
+
+/* ---------- La carte de constat ----------
+   Six places dans l'ordre : le contexte (tête et ligne Où), le quoi, l'encart, le geste, les actions. Une place sans donnée n'est pas
+   posée. Quatre écarts, tous du socle : 4 px dans le contexte, 8 px avant la phrase, 12 px entre les blocs et au bord, 8 px dans l'encart. */
+.ton-neutre { --ton: var(--ton-neutre); }
+.carte-constat {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--espace-bloc);
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+  background: var(--surface-carte);
+  color: var(--texte);
+  font-size: var(--libelle);
+  line-height: 18px;
+}
+.carte-constat > * { min-width: 0; }
+.carte-constat > * + * { margin-top: var(--espace-bloc); }
+.carte-constat > .carte-constat-quoi { margin-top: var(--espace-controle); }
+/* Un geste remis à plus tard ou un constat ignoré s'éteint ; un composant changé depuis l'analyse grise ce qu'il décrit. */
+.carte-constat-muette { border-style: dashed; opacity: 0.8; }
+.carte-constat-perimee .carte-constat-quoi,
+.carte-constat-perimee .carte-constat-ou { opacity: 0.6; }
+
+.carte-constat-contexte { display: flex; flex-direction: column; gap: var(--espace-serre); min-width: 0; }
+.carte-constat-tete { display: flex; align-items: center; justify-content: space-between; gap: var(--espace-controle); min-height: 18px; }
+.carte-constat-meta { display: inline-flex; align-items: center; gap: var(--espace-serre); color: var(--texte-second); font-size: var(--corps); white-space: nowrap; }
+.carte-constat-mot-neutre { color: var(--texte); }
+.carte-constat-mot-neutre.ton-tenu { color: var(--ton-tenu); }
+.carte-constat-mot-neutre .mention-signe { display: inline-flex; }
+.carte-constat-ou { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espace-serre); font-size: var(--corps); line-height: 18px; }
+.carte-constat-chevron { padding: 0 1px; color: var(--texte-second); font-size: var(--corps); }
+
+.carte-constat-quoi { display: flex; flex-direction: column; gap: 2px; }
+.carte-constat-quoi p { margin: 0; max-width: none; }
+.carte-constat-phrase { color: var(--texte); font-size: var(--libelle); line-height: 20px; }
+.carte-constat-consequence { color: var(--texte-second); font-size: var(--corps); line-height: var(--corps-interligne); }
+.carte-constat-discret { color: var(--texte-second); }
+.carte-constat-geste { display: grid; grid-template-columns: 14px minmax(0, 1fr); align-items: baseline; line-height: 20px; }
+.carte-constat-geste-fleche { color: var(--texte-second); font-weight: 600; }
+
+/* Le bouton texte : une action discrète, sans bordure ni fond. Seule définition, pour les cartes de constat et les écrans des plugins. */
+.btn-texte { height: var(--hauteur-secondaire); padding: 0 var(--espace-serre); border: 0; background: none; color: var(--texte-second); cursor: pointer; font-weight: 600; }
+.btn-texte:hover:not(:disabled) { color: var(--texte); }
+.btn-texte:disabled { cursor: wait; opacity: 0.5; }
+.btn-texte:focus-visible { outline: 2px solid var(--bordure-marque); outline-offset: 2px; }
+/* Les actions : le bouton bordé, les boutons texte, puis « ⋯ » et son menu. */
+.carte-constat-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espace-controle) var(--espace-bloc); }
+.carte-constat-actions .carte-constat-plus { font-size: 14px; letter-spacing: 1px; }
+.carte-constat-plus-hote { position: relative; display: inline-flex; }
+.carte-constat-menu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  min-width: max-content;
+  margin-top: var(--espace-serre);
+  padding: var(--espace-serre);
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+  background: var(--fond-bloc);
+  box-shadow: 0 4px 12px var(--fond-voile);
+}
+.carte-constat-menu[hidden] { display: none; }
+.carte-constat-menu button { padding: var(--espace-serre) var(--espace-controle); border: 0; border-radius: 4px; background: none; color: var(--texte); cursor: pointer; font: inherit; text-align: left; white-space: nowrap; }
+.carte-constat-menu button:hover,
+.carte-constat-menu button:focus-visible { background: var(--fond-survol); }
+.carte-constat-menu button:focus-visible { outline: 2px solid var(--bordure-marque); outline-offset: -2px; }
+
+/* L'encart : la zone bordée qui montre les valeurs. */
+.carte-constat-encart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-controle);
+  padding: var(--espace-controle);
+  border: 1px solid var(--bordure-encart);
+  border-radius: var(--rayon);
+  background: var(--fond-encart);
+  container-type: inline-size;
+  font-size: var(--corps);
+  line-height: 18px;
+}
+.carte-constat-colonne { color: var(--texte-second); font-size: 10px; line-height: 14px; text-transform: uppercase; letter-spacing: 0.04em; }
+.carte-constat-droite { text-align: right; }
+
+/* Les valeurs en colonnes : toutes les lignes sont les enfants directs d'une même grille, leurs colonnes s'alignent. */
+.carte-constat-valeurs:not(.carte-constat-empile) { display: grid; grid-template-columns: var(--cols); gap: var(--espace-controle); align-items: center; }
+.carte-constat-valeurs:not(.carte-constat-empile) .carte-constat-ligne { display: contents; }
+.carte-constat-ligne > *,
+.carte-constat-paire > * { min-width: 0; }
+.carte-constat-paire { display: contents; }
+.carte-constat-titres { color: var(--texte-second); font-size: 10px; line-height: 14px; text-transform: uppercase; letter-spacing: 0.04em; }
+.carte-constat-titres .case,
+.carte-constat-case .case { margin: 0; }
+.carte-constat-case { display: flex; align-items: center; }
+.carte-constat-encart .carte-constat-fleche { color: var(--texte-second); text-align: center; }
+
+/* Les valeurs en pile : aujourd'hui, puis la flèche et après, sous les mêmes colonnes que les autres lignes (`subgrid`). */
+.carte-constat-valeurs.carte-constat-empile { display: grid; grid-template-columns: var(--cols-etroit); gap: var(--espace-controle); }
+.carte-constat-empile .carte-constat-ligne { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; gap: 2px var(--espace-controle); align-items: center; min-width: 0; }
+.carte-constat-empile .carte-constat-case { grid-column: 1; grid-row: 1; align-self: center; }
+.carte-constat-empile .carte-constat-qui { grid-column: -3 / -2; grid-row: 1; }
+.carte-constat-empile .carte-constat-avant { grid-column: -2 / -1; grid-row: 1; }
+.carte-constat-empile:not(.carte-constat-avec-qui) .carte-constat-avant { grid-column: -3 / -1; }
+.carte-constat-empile .carte-constat-ligne > .carte-constat-paire > .carte-constat-fleche { grid-column: -3 / -2; grid-row: 2; justify-self: end; padding-right: 2px; }
+.carte-constat-empile .carte-constat-apres { grid-column: -2 / -1; grid-row: 2; }
+.carte-constat-empile .carte-constat-titres .carte-constat-paire { display: flex; gap: var(--espace-serre); grid-column: -2 / -1; grid-row: 1; }
+.carte-constat-empile:not(.carte-constat-avec-qui) .carte-constat-titres .carte-constat-paire { grid-column: -3 / -1; }
+.carte-constat-empile .carte-constat-titres .carte-constat-paire > * { grid-column: auto; grid-row: auto; }
+.carte-constat-empile .carte-constat-titres .carte-constat-fleche::before { content: '→'; }
+.carte-constat-empile .carte-constat-ligne + .carte-constat-ligne:not(.carte-constat-titres) { padding-top: 6px; border-top: 1px solid var(--filet); }
+
+/* Les réponses d'une question : la valeur d'aujourd'hui, puis une ligne par réponse, la choisie mise en avant. */
+.carte-constat-actuel { display: flex; align-items: center; gap: var(--espace-controle); }
+.carte-constat-saisie { width: 100%; min-width: 0; box-sizing: border-box; }
+.carte-constat-reponse { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; gap: var(--espace-controle); padding: var(--espace-serre) 6px; border: 1px solid transparent; border-radius: 4px; cursor: pointer; }
+.carte-constat-reponse.carte-constat-avec-apercu { grid-template-columns: 14px auto minmax(0, 1fr) auto; }
+.carte-constat-reponse.carte-constat-choisi { border-color: var(--bordure); background: color-mix(in srgb, var(--texte) 6%, var(--fond-encart)); }
+.carte-constat-reponse input { margin: 0; }
+.carte-constat-reponse-texte { min-width: 0; overflow-wrap: anywhere; }
+.carte-constat-reponse-meta { color: var(--texte-second); font-size: var(--corps); white-space: nowrap; }
+.carte-constat-apercu-bouton { display: inline-block; padding: 3px 10px; border-radius: 4px; font-size: var(--corps); font-weight: 600; }
+
+/* La mesure : colonnes fixes, chiffres alignés, la ligne du mode cité mise en avant. */
+.carte-constat-mesure-ligne { display: grid; grid-template-columns: minmax(0, 1fr) 48px 64px 52px 14px; gap: 0 10px; align-items: center; padding: 2px var(--espace-serre); border-radius: 4px; }
+.carte-constat-mesure-ligne.carte-constat-courante { background: var(--fond-survol); outline: 1px solid var(--bordure); }
+.carte-constat-courante .carte-constat-ratio { color: var(--texte); font-weight: 700; }
+.carte-constat-ratio { font-size: var(--libelle); font-variant-numeric: tabular-nums; text-align: right; }
+.carte-constat-seuil { color: var(--texte-second); font-variant-numeric: tabular-nums; }
+.carte-constat-etat { font-weight: 700; text-align: center; }
+.carte-constat-tenu { color: var(--ton-tenu); }
+.carte-constat-sous-le-seuil { color: var(--ton-corriger); }
+.carte-constat-echantillon { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 18px; border: 1px solid var(--bordure); border-radius: 3px; font-size: 10px; font-weight: 700; }
+
+/* Une liste : une ligne par élément, un chemin long passe à la ligne. */
+.carte-constat-liste-ligne { min-width: 0; overflow-wrap: anywhere; }
+
+/* La rampe : un carré par cran ; le cran qui manque est hachuré, le cran visé est cerné. */
+.carte-constat-rangee { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--espace-serre); }
+.carte-constat-rampe { display: inline-flex; gap: 1px; vertical-align: middle; }
+.carte-constat-rampe span { display: inline-block; width: 14px; height: 14px; border-radius: 2px; }
+.carte-constat-rampe .carte-constat-manque { background: repeating-linear-gradient(45deg, var(--bordure) 0 2px, transparent 2px 5px); outline: 1px dashed var(--texte-second); outline-offset: -1px; }
+.carte-constat-rampe .carte-constat-cible { outline: 2px solid var(--texte); outline-offset: -2px; }
+.carte-constat-legende { color: var(--texte-second); font-size: var(--corps); }
+/*
+ * Les règles propres à UCM Exporter. L'échelle de texte, la trame, les rôles de
+ * couleur et les composants communs sont dans le socle.css de
+ * packages/plugin-socle, que le build place avant cette feuille.
+ */
+
+.field-help-droits {
+  color: var(--texte-second);
+  line-height: var(--corps-interligne);
+}
+
+/*
+ * Un droit à cocher par ligne. GitLab en demande cinq, que le designer recopie
+ * un par un dans l'écran de la forge : en paragraphe, il en saute un.
+ */
+.field-help-droits {
+  margin: 0;
+  padding-left: var(--espace-bloc);
+}
+
+/* La lecture de la barre : Actualiser, puis Configuration, à droite de la bascule. */
+.barre-lecture {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-controle);
+}
+
+.carte-commande {
+  display: grid;
+  gap: var(--espace-controle);
+  padding: var(--espace-bloc);
+  border: 1px solid var(--bordure);
+  border-radius: 8px;
+  background: var(--fond-bloc);
+}
+
+.carte-sujet {
+  display: grid;
+  gap: var(--espace-serre);
+}
+
+/*
+ * L'écran de travail prend la hauteur que la barre et le pied laissent, pour que l'état vide du mode Composant se centre dans
+ * cet espace. La vue du composant empile ses blocs ; l'état vide y prend le reste de la hauteur au lieu des 100 % du socle,
+ * qu'un parent sans hauteur fixe annulerait.
+ */
+.travail {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--espace-bloc);
+}
+
+.vue-composant {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--espace-controle);
+}
+
+.vue-composant > .vc-vide {
+  flex: 1 1 auto;
+  height: auto;
+}
+
+/* Le composant analysé : son nom, puis son genre et son nombre de variants. */
+.sujet-composant {
+  display: grid;
+  gap: var(--espace-serre);
+}
+
+.cible-nom {
+  font-size: var(--titre);
+  font-weight: 600;
+  line-height: var(--titre-interligne);
+  overflow-wrap: anywhere;
+}
+
+/* L'analyse en cours : la jauge du socle, puis la ligne qui dit l'étape. */
+.progression {
+  display: grid;
+  gap: var(--espace-controle);
+}
+
+.progression-ligne {
+  color: var(--texte-second);
+  overflow-wrap: anywhere;
+}
+
+.cible-detail {
+  color: var(--texte-second);
+}
+
+.carte-tokens .tokens-resume {
+  color: var(--texte-second);
+  overflow-wrap: anywhere;
+}
+
+/* Rang 2 : un avertissement porte un filet de sévérité, jamais une puce. */
+.cible-avertissement {
+  padding: var(--espace-controle);
+  border-left: 2px solid var(--texte-avertissement);
+  border-radius: 0 var(--rayon) var(--rayon) 0;
+  background: var(--fond-avertissement);
+  color: var(--texte-avertissement);
+}
+
+/*
+ * L'endroit où les exports vont. En avertissement, il porte le filet de
+ * sévérité des blocs de rang 2 : le repository n'a pas choisi cet endroit, et
+ * le designer doit l'apprendre avant de publier, pas après.
+ */
+.destination-info,
+.destination-avertissement {
+  line-height: var(--corps-interligne);
+  overflow-wrap: anywhere;
+}
+
+.destination-info {
+  color: var(--texte-second);
+}
+
+.destination-avertissement {
+  padding: var(--espace-controle);
+  border-left: 2px solid var(--texte-avertissement);
+  border-radius: 0 var(--rayon) var(--rayon) 0;
+  background: var(--fond-avertissement);
+  color: var(--texte-avertissement);
+}
+
+/*
+ * Le pied de publication reste en bas de la fenêtre pendant que le contenu défile. Il prend l'espace libre sous le contenu.
+ */
+.pied-publication {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--espace-serre) var(--espace-bloc);
+  margin-top: auto;
+  padding: var(--espace-bloc);
+  border-top: 1px solid var(--bordure);
+  background: var(--fond-bloc);
+}
+
+.pied-publication > .alerte,
+.pied-publication > .pub-repli {
+  grid-column: 1 / -1;
+}
+
+.pied-publication > .alerte {
+  grid-row: 1;
+}
+
+.pub-quoi {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.pub-depot {
+  grid-column: 1;
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--texte-second);
+  cursor: pointer;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.pub-depot:hover {
+  color: var(--texte);
+  text-decoration: underline;
+}
+
+.pub-depot:focus-visible {
+  outline: 2px solid var(--bordure-marque);
+  outline-offset: 2px;
+}
+
+.pub-repli {
+  color: var(--texte-avertissement);
+  overflow-wrap: anywhere;
+}
+
+.pied-publication > .btn {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  min-width: 104px;
+  justify-content: center;
+}
+
+.pied-publication[data-etat='alerte'] > .btn {
+  grid-row: 2 / span 2;
+}
+
+.depot-repli {
+  color: var(--texte-avertissement);
+  overflow-wrap: anywhere;
+}
+
+.creation-lien:focus-visible,
+.entree-lien:focus-visible {
+  outline: 2px solid var(--bordure-marque);
+  outline-offset: 2px;
+}
+
+/*
+ * Une carte de dépôt porte le fond des cartes de commande. Repliée, elle ne
+ * montre que son nom et son état : deux objets par dépôt dans le compte de
+ * l'onglet.
+ */
+.carte-depot {
+  display: grid;
+  gap: var(--espace-bloc);
+  padding: var(--espace-controle) var(--espace-bloc);
+  border: 1px solid var(--bordure);
+  border-radius: 8px;
+  background: var(--fond-bloc);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.carte-depot:hover {
+  border-color: var(--bordure-visee);
+  box-shadow: 0 0 0 1px var(--bordure-visee);
+}
+
+.carte-depot-entete {
+  display: flex;
+  min-height: var(--hauteur-action);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-controle);
+  cursor: pointer;
+}
+
+.carte-depot-entete:focus-visible {
+  outline: 1px solid var(--bordure-visee);
+  outline-offset: 2px;
+}
+
+/* Le nom passe à la ligne sans déborder, même sans espace ni trait d'union. */
+.carte-depot-nom {
+  min-width: 0;
+  flex: 1 1 auto;
+  min-height: var(--hauteur-action);
+  padding: 0 var(--espace-controle);
+  border: none;
+  background: transparent;
+  color: var(--texte);
+  cursor: pointer;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.carte-depot .btn:hover:not(:disabled) {
+  background: var(--fond-survol);
+  border-color: var(--bordure-visee);
+  color: var(--texte);
+}
+
+.carte-depot-entete .btn {
+  width: auto;
+  height: var(--hauteur-action);
+  flex-shrink: 0;
+  border-color: var(--bordure);
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.carte-depot-statut {
+  flex-shrink: 0;
+  color: var(--texte-danger);
+}
+
+.carte-depot-statut[data-state='connected'] {
+  color: var(--texte-succes);
+}
+
+.carte-depot-statut[data-state='checking'] {
+  color: var(--texte-second);
+}
+
+.carte-depot-corps {
+  display: grid;
+  gap: var(--espace-bloc);
+}
+
+/* Le geste d'un test en échec, en tête de la carte : un filet de sévérité. */
+.carte-depot-geste {
+  padding-left: var(--espace-controle);
+  border-left: 2px solid var(--texte-danger);
+  color: var(--texte);
+}
+
+.carte-depot-actions {
+  display: flex;
+  gap: var(--espace-controle);
+}
+
+.carte-depot-actions .btn {
+  flex: 1 1 0;
+}
+
+/*
+ * Pourquoi « Créer les règles d'usage » est inactif : la page ne porte aucune
+ * instance à copier. La note reste sans surface ni filet de sévérité. Le geste
+ * qu'elle demande se fait ailleurs, dans le canevas, et lui donner le poids
+ * d'un avertissement la mettrait au rang du verdict, qui décide de la
+ * publication.
+ */
+.creation-sans-source {
+  color: var(--texte-second);
+  line-height: var(--corps-interligne);
+  overflow-wrap: anywhere;
+}
+
+.creation-lien {
+  color: var(--texte-marque);
+}
+
+/*
+ * La note prend la hauteur de son contenu. Elle réservait 54 px et
+ * centrait son texte : un message d'une ligne flottait donc dans un vide
+ * permanent pour éviter un saut occasionnel. La stabilité doit venir de la
+ * place du bloc, jamais d'une hauteur réservée à vide.
+ */
+.note {
+  max-height: 180px;
+  overflow: auto;
+  padding: var(--espace-controle);
+  border-radius: var(--rayon);
+
+  background: var(--fond-note);
+  color: var(--texte-second);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.note[data-state='loading'] {
+  color: var(--texte-marque);
+}
+
+/*
+ * Le compte de la boucle en cours et la barre d'avancement n'existent que
+ * pendant une analyse de composant. Le compte flotte à droite du texte de
+ * l'étape ; ses chiffres à chasse fixe ne font pas bouger la ligne.
+ */
+.note-compte {
+  float: right;
+  margin-left: var(--espace-serre);
+  font-variant-numeric: tabular-nums;
+}
+
+.note-barre {
+  height: 3px;
+  margin-top: var(--espace-serre);
+  border-radius: 2px;
+  overflow: hidden;
+  background: var(--bordure);
+}
+
+.note-barre-remplie {
+  width: 0%;
+  height: 100%;
+  background: var(--texte-marque);
+  transition: width 150ms linear;
+}
+
+.note-reste {
+  margin-top: var(--espace-serre);
+  color: var(--texte-second);
+  font-variant-numeric: tabular-nums;
+}
+
+.note[data-state='success'] {
+  color: var(--texte-succes);
+}
+
+.note[data-state='warning'] {
+  background: var(--fond-avertissement);
+  color: var(--texte-avertissement);
+}
+
+.note[data-state='error'] {
+  color: var(--texte-danger);
+}
+
+/*
+ * Les informations du plugin, au bas de l'onglet Général : la version de schéma, la durée de la dernière analyse et le
+ * format de tokens lu. Elles sont discrètes par construction : la version est un garde-fou, consultée quand un export
+ * « sans changement » fait douter du bundle servi par Figma, pas une ligne à lire à chaque ouverture.
+ */
+.infos-plugin {
+  display: grid;
+  gap: var(--espace-serre);
+  color: var(--texte-second);
+}
+
+.infos-version,
+.infos-format {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Le détail de l'analyse se déplie dessous, une étape par ligne. */
+.infos-mesure > summary {
+  cursor: pointer;
+}
+
+.infos-mesure[open] > summary {
+  color: var(--texte);
+}
+
+.infos-etapes {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 var(--espace-controle);
+  margin: var(--espace-serre) 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.infos-etapes dd {
+  margin: 0;
+  text-align: right;
+}
+
+.infos-copie {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--texte-marque);
+  font: inherit;
+  cursor: pointer;
+}
+
+/*
+ * Le compte rendu : les bloquants, la ligne du total et les sections, puis la publication.
+ *
+ * Un avertissement est un BLOC de hauteur libre, avec un filet de sévérité : la
+ * ligne monospace tronquée d'un journal ne se lisait pas sans défiler, et la
+ * police à chasse fixe ne sert plus que ce qui est littéral — un chemin, un nom
+ * de calque, une référence de token.
+ */
+.compte-rendu {
+  display: grid;
+  gap: var(--espace-controle);
+}
+
+.carte-surtitre {
+  color: var(--texte-second);
+  font-weight: 600;
+}
+
+.groupe-liste {
+  display: grid;
+  gap: var(--espace-controle);
+}
+
+.entree {
+  overflow-wrap: anywhere;
+}
+
+.entree-publication,
+.entree-info {
+  color: var(--texte-second);
+}
+
+.entree-error {
+  color: var(--texte-danger);
+}
+
+.entree-success {
+  color: var(--texte-succes);
+}
+
+.entree-lien {
+  color: var(--texte-marque);
+}
+
+/*
+ * La ligne du total, puis une section repliable par famille de point, au modèle
+ * de l'onglet Gestion d'UCM Palettes : un filet en haut, un bouton à chevron, un
+ * compte en pastille neutre, et, replié, le résumé des calques à droite.
+ */
+.barre-du-total {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-controle);
+  color: var(--texte-second);
+  font-weight: 600;
+}
+
+.bouton-discret {
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--texte-second);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 400;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.bouton-discret:focus-visible,
+.section-bascule:focus-visible {
+  outline: 2px solid var(--bordure-marque);
+  outline-offset: 2px;
+}
+
+.sections {
+  display: grid;
+  min-width: 0;
+}
+
+.section {
+  display: grid;
+  gap: var(--espace-controle);
+  min-width: 0;
+  padding: var(--espace-controle) 0;
+  border-top: 1px solid var(--bordure);
+}
+
+.section:last-child {
+  padding-bottom: 0;
+}
+
+.section-tete {
+  display: flex;
+  min-width: 0;
+  min-height: 24px;
+  align-items: center;
+  gap: var(--espace-controle);
+}
+
+.section-titre {
+  flex: none;
+  margin: 0;
+  font-size: var(--corps);
+}
+
+.section-bascule {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espace-controle);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--texte);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+}
+
+.section-compte {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: var(--rayon);
+  background: var(--fond-note);
+  color: var(--texte-second);
+  font-variant-numeric: tabular-nums;
+}
+
+.section-resume {
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--texte-second);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.section-corps {
+  display: grid;
+  min-width: 0;
+  gap: var(--espace-controle);
+}
+
+
+/*
+ * Décalque des variables de thème que Figma injecte dans l'iframe du plugin
+ * (`themeColors: true`). Les plugins UCM le refusent (`themeColors: false`) et
+ * lisent les replis sombres de `socle.css` ; ce fichier sert la même palette
+ * sombre à la galerie, pour que les deux rendus restent comparables.
+ *
+ * ⚠ Ce n'est PAS une autorité sur la palette de Figma. Les valeurs sont des
+ * approximations : elles servent à juger une hiérarchie, une densité et une
+ * place, jamais à conclure sur un contraste. La vérification des contrastes et
+ * celle des variables réellement servies par l'hôte se font dans
+ * Figma.
+ *
+ * `tests/galerie.test.ts` vérifie que toute variable demandée par `styles.css`
+ * est définie ici — sans quoi une capture montrerait un repli sans que rien ne le dise.
+ */
+:root {
+  --figma-color-bg: #2c2c2c;
+  --figma-color-bg-hover: #383838;
+  --figma-color-bg-secondary: #383838;
+  --figma-color-bg-tertiary: #4d4d4d;
+  --figma-color-bg-brand: #0d99ff;
+  --figma-color-bg-brand-hover: #3ab0ff;
+  --figma-color-bg-success-tertiary: #1d3a28;
+  --figma-color-bg-warning-tertiary: #4a3a10;
+  --figma-color-bg-danger-tertiary: #4d1f17;
+  --figma-color-bg-danger: #e03e1a;
+  --figma-color-bg-danger-hover: #c4381c;
+  --figma-color-border: #444444;
+  --figma-color-border-brand-strong: #0d99ff;
+  --figma-color-text: #ffffff;
+  --figma-color-text-secondary: #b3b3b3;
+  --figma-color-text-brand: #7cc4f8;
+  --figma-color-text-danger: #ffafa3;
+  --figma-color-text-success: #85e0a3;
+  --figma-color-text-warning: #ffc470;
+  --figma-color-text-onbrand: #ffffff;
+  --figma-color-text-ondanger: #ffffff;
+}
