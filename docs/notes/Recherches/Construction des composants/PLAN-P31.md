@@ -126,7 +126,7 @@ P37 livre les faits de nommage de `LayerLu` en 2.2 et les propositions de nom de
       - Dépend de : 3.31.
       - Agent : `implementeur-exigeant` (recherche, création et retour).
       - Version du kit : monter le dernier chiffre depuis B1 et mettre à jour les pins concernés et `package-lock.json`. Les tests racine contrôlent `versionSuitLeContenu`. Aucune publication dans ce lot.
-    - [ ] 3.33 B3, Focus et rôle par peinture (Q25, X10).
+    - [x] 3.33 B3, Focus et rôle par peinture (Q25, X10). (f7b15f03) Le token d'un anneau garde `border` comme rôle dans son nom ; seule sa cible devient `ring`. L'anneau se reconnaît au nom du calque peint, sous une instance comme dans l'hôte. Un composant qui n'a que des anneaux pose encore la question de dossier.
       - Objectif : lire `ETAT_DU_FOND` pour le fond de Focus, cible `default` sans question. Donner `ring` au seul contour reconnu comme anneau. Garder l'intensité de la palette de statut et le rôle du remplissage du même layer.
       - Fichiers : `packages/kit/src/controles/preparation.ts`, `packages/kit/tests/preparation.test.ts`, `packages/plugin-architect/tests/preparation.test.ts`, `packages/plugin-architect/tests/preparationDesEmplacements.test.ts` (créé en A1). Lire `packages/kit/src/emplois/dossiers.ts` et `packages/kit/src/referentiel/layers.ts` comme autorités.
       - Fonctions à réemployer : `preparerLesTokens` et `roleDeTheme` dans `packages/kit/src/controles/preparation.ts`, `estUnAnneau` dans `packages/kit/src/referentiel/layers.ts`, la constante `ETAT_DU_FOND` dans `packages/kit/src/emplois/dossiers.ts`, `ecrireLeLot` dans `packages/plugin-architect/src/ecriture/liaisons.ts`.
