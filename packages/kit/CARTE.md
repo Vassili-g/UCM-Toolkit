@@ -32,7 +32,8 @@ Sous-chemin sans dépendance Node ni Figma.
 - forges.ts : adresses des API GitHub et GitLab, lues par l'exporteur et par la CLI
 - donnee.ts : classement commun d'une donnée que des plugins se partagent dans le fichier Figma : enveloppe, texte JSON et version, sans migration
 - palettes.ts : données qu'UCM Palettes range dans le fichier (recette, suivi des variables, marque `nommage`, marqueurs `palette` et `cle`), chacune avec son adresse, sa version et son classement
-- sceau.ts : empreinte canonique SHA-256 du contrat, forme du sceau de validation, écriture bornée à 100 kB, lecture et verdict partagés par Architect et l'Exporter
+- sceau.ts : SHA-256 et texte canonique, empreinte du contrat, forme du sceau de validation, écriture bornée à 100 kB, lecture et verdict partagés par Architect et l'Exporter
+- empreinteDuComposant.ts : forme de la projection du composant Figma, liste fermée des propriétés hachées, normalisation (deux décimales, couleurs sur 255, valeur liée par l'identifiant de sa variable, suffixe `#…` retiré) et `empreinteDuComposant`, que le parcours du socle alimente
 
 ## src/nommage/
 Sous-chemin sans Figma : calcul de renommage sur un inventaire portable.

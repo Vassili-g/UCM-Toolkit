@@ -110,6 +110,9 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 - sources.ts : ce que le document offre, et les maîtres à copier ; `sourcesDeLaPiece` donne ceux d'une pièce et son conteneur vierge
 - ecriture.ts : le seul fichier qui écrive dans le document ; `creerLesReglesEnUnGeste` pose plusieurs blocs d'un coup, avec ou sans celui de l'hôte, `creerLesRegles` en est le cas d'une cible ; un geste interrompu lève `CreationInterrompue`, qui compte les instances créées restées et les instances collées touchées et garde la cause ; `ObjetChange` signale une signature modifiée pendant la préparation
 
+## src/sceau/
+- projectionDuComposant.ts : `projeterLeComposant`, le parcours de Figma qui construit la projection du component set ou du composant autonome (variantes, calques masqués, instances par clé et overrides directs, pièces internes), dont le kit calcule l'empreinte ; chemin de calque, jamais `node.id` ; `skipInvisibleInstanceChildren` à `false` pendant le calcul
+
 ## src/ui/
 - socle.css : échelle de texte, trame, rôles de couleur et replis sombres, avant la feuille de chaque plugin
 - langage.css : le langage visuel commun, après `socle.css` : rôles `--ton-*`, `--teinte-*` et de place, classes de chemin, jeton, alerte, changement, filtre, signe, bascule, carte cochable et ses rangées, bande et puces de section, carte de constat (rôles `--surface-carte`, `--fond-encart`, `--bordure-encart`, `--ton-neutre`) ; sa loi est dans `lois/styles.ts`
