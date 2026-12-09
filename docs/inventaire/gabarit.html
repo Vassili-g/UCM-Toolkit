@@ -285,9 +285,9 @@
   <!-- A1. Panneau des variables : REFERENCE (referencePourLePanneau, releves.ts : architecture.ts, reference.ts, dossiers.ts, garanties.ts) et DONNEES (donneesDesPalettes : palettes de démonstration du hub). Modèle : « Le panneau des variables » de docs/notes/Recherches/Archi Tokens Multi-marques/VUE-ILLUSTREE-MULTIMARQUES.html. -->
   <h3>Le panneau des variables</h3>
   <p class="defini">Défini dans <code>packages/kit/src/referentiel/architecture.ts</code>, <code>packages/kit/src/referentiel/reference.ts</code> et <code>packages/kit/src/emplois/dossiers.ts</code>.</p>
-  <p class="intro">Le panneau présente une collection par entrée du menu et une colonne par mode. Chaque cellule montre une valeur ou un alias. Le survol d'un alias donne sa cible et sa valeur résolue. Les couleurs viennent des six palettes de démonstration du moteur au préréglage Tailwind. Les autres valeurs viennent de la référence du kit dans <code>packages/kit/src/referentiel/reference.ts</code>. Les trois choix règlent les couleurs.</p>
+  <p class="intro">Le panneau présente une collection par entrée du menu et une colonne par mode. Chaque cellule montre une valeur ou un alias. Le survol d'un alias donne sa cible et sa valeur résolue. Les couleurs sont une illustration. Le moteur d'UCM Palettes les calcule pour six palettes de démonstration, au préréglage Tailwind ; dans un fichier, elles viennent des palettes que le designer configure dans Palettes. Les dimensions et les réglages de texte affichés sont l'échelle de référence du kit (<code>packages/kit/src/referentiel/reference.ts</code>), que le designer peut changer. Le kit définit les noms des variables et, pour <code>theme</code>, le cran que chacune vise. Chaque collection dit qui écrit ses variables dans Figma. Les trois choix règlent les couleurs d'illustration.</p>
   <div class="choix-theme">
-    <label>Palette <select id="choix-palette"></select></label>
+    <label>Palette de démonstration <select id="choix-palette"></select></label>
     <label>Intensité <select id="choix-intensite"></select></label>
     <label>Texte des boutons <select id="choix-sens"><option value="normal">Light blanc, Dark noir (sens normal)</option><option value="inverse">Light noir, Dark blanc (sens inverse)</option></select></label>
   </div>
