@@ -9,6 +9,7 @@ Procédure : [recherche P25, « Archiver un sujet terminé »](../../../docs/not
 
 1. **Calculer.** `npm run sujet:archiver -- <Pn>` rend la table `garder` / `relire` / `supprimer`, avec la raison de chaque fichier. Une piste non livrée est refusée. Un dossier partagé avec une piste vivante ne se déplace pas : seuls ses fichiers `supprimer` partent.
 2. **Relire.** Lire chaque fichier `relire`. Un fait que seul ce fichier porte part dans son domicile (`npm run agents:domicile -- <fichier autorité>`), dans un commit à part. Un outil n'est jamais supprimé.
+   - Inventaire : la clé `sections` de `docs/inventaire/sources.json`, appliquée aux fichiers des commits cités par les cases du plan (`git show --name-only --format= <hash>…`), donne les sections de `docs/inventaire/gabarit.html` à relire. Corriger chaque phrase que la piste rend fausse, puis `npm run vues`, dans un commit à part.
 3. **Demander.** Présenter au mainteneur la table des fichiers à supprimer et à garder. Attendre sa confirmation. Sans confirmation, rien ne se supprime.
 4. **Archiver**, après confirmation :
    - `C = git rev-parse --short HEAD`, commit déjà poussé ;
