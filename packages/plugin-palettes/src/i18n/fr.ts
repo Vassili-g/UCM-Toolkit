@@ -510,7 +510,7 @@ export function constatDeGarantie(manque: ManqueDeGarantie, texteDesBoutons: Tex
       ou: `${theme}, nuance ${manque.cran} (solid/default), intensité ${manque.profil}`,
       titre: `Nuance ${manque.cran}`,
       objets: [themeCite(manque.mode), variableCitee('solid/default'), intensiteCitee(manque.profil)],
-      quoi: `La ${manque.cran} en ${NOM_DU_MODE[manque.mode]} ne porte pas le texte des boutons ${NOM_DU_TEXTE_DES_BOUTONS[texteDesBoutons]} à ${seuilEcrit(manque.seuil)}:1 pour toutes les teintes : ${contrasteEcrit(manque.contraste)} à ${manque.teinte}°.`,
+      quoi: `Le texte ${NOM_DU_TEXTE_DES_BOUTONS[texteDesBoutons]} des boutons n’atteint pas le contraste minimum de ${seuilEcrit(manque.seuil)}:1 pour toutes les teintes. Le contraste descend à ${contrasteEcrit(manque.contraste)} pour une teinte de ${manque.teinte}°.`,
       geste: `${texteDesBoutons === 'blanc' ? 'Baissez' : 'Montez'} la luminosité de la ${manque.cran} dans « Luminosité des nuances ».`,
     };
   }
@@ -520,7 +520,7 @@ export function constatDeGarantie(manque: ManqueDeGarantie, texteDesBoutons: Tex
     ou: `${theme}, nuance ${manque.cran} (${variable}), intensité ${manque.profil}`,
     titre: `Nuance ${manque.cran}`,
     objets: [themeCite(manque.mode), variableCitee(variable), intensiteCitee(manque.profil)],
-    quoi: `Contraste avec ${opposant} : ${contrasteEcrit(manque.contraste)}, minimum ${seuilEcrit(manque.seuil)}:1. Teinte : ${manque.teinte}°.`,
+    quoi: `Le contraste avec ${opposant} est de ${contrasteEcrit(manque.contraste)}. Il faut au moins ${seuilEcrit(manque.seuil)}:1. Ce résultat concerne la teinte ${manque.teinte}°.`,
     geste: `Éloignez la luminosité de la nuance ${manque.cran} de celle de ${opposant}.`,
   };
 }
@@ -1072,7 +1072,7 @@ export function constatDeGroupe(groupe: GroupeDePromesses, nom: string): Constat
   const b = variableDuFond(groupe.fond);
   return {
     ou: `${enCapitale(LIBELLE_DE_LA_VARIABLE[a])}, sur le ${LIBELLE_DE_LA_VARIABLE[b]} (${a} sur ${b}) · ${nom}, thème ${NOM_DU_MODE[groupe.mode]}`,
-    quoi: `Contraste insuffisant. Minimum : ${seuilEcrit(groupe.seuil)}:1.`,
+    quoi: 'Le contraste est insuffisant.',
     geste: 'Modifiez le réglage global ou le Color shift, puis vérifiez le contraste.',
     titre: `${enCapitale(LIBELLE_DE_LA_VARIABLE[a])}, sur le ${LIBELLE_DE_LA_VARIABLE[b]}`,
     ...carteDuGroupe(groupe, nom, [a, b], { ratio: contrasteEcrit, seuil: `${seuilEcrit(groupe.seuil)}:1`, titres: TEXTES_DE_LA_CARTE.mesureParIntensite }),
@@ -1102,7 +1102,7 @@ export function constatDAlerte(alerte: Alerte, contexte: ContexteDAlerte): Const
         titre: `Fonds teintés ${crans}`,
         objets: [paletteCitee(contexte.nomDe(alerte.palette))],
         quoi: 'Soft et Vivid sont presque identiques sur ces fonds teintés.',
-        geste: 'Écartez les saturations de Soft et Vivid dans « Réglage global ».',
+        geste: 'Dans « Réglage global », augmentez la saturation de Vivid ou baissez celle de Soft.',
       };
     }
     case 'palettes-proches':
@@ -1110,8 +1110,8 @@ export function constatDAlerte(alerte: Alerte, contexte: ContexteDAlerte): Const
         ou: `Palettes à comparer : ${contexte.nomDe(alerte.palettes[0])} et ${contexte.nomDe(alerte.palettes[1])}`,
         titre: 'Palettes à comparer',
         objets: [paletteCitee(contexte.nomDe(alerte.palettes[0])), paletteCitee(contexte.nomDe(alerte.palettes[1]))],
-        quoi: `Rampes ${alerte.proximite.presqueIdentiques ? 'presque identiques' : 'trop proches'}.`,
-        geste: 'Changez une couleur de référence ou supprimez la palette en double.',
+        quoi: `Ces palettes sont ${alerte.proximite.presqueIdentiques ? 'presque identiques' : 'trop proches'}.`,
+        geste: 'Modifiez la couleur de référence de l’une des palettes ou supprimez la palette en double.',
       };
     case 'reference-plus-terne':
       return {
@@ -1119,7 +1119,7 @@ export function constatDAlerte(alerte: Alerte, contexte: ContexteDAlerte): Const
         titre: 'Couleur de référence',
         objets: [paletteCitee(contexte.nomDe(alerte.palette)), couleurCitee(referenceLue(contexte, alerte.palette))],
         quoi: `La référence est moins vive que Soft. Intensité : ${ecrireArrondi(alerte.part, 2)}, contre ${ecrireArrondi(alerte.partSoft, 2)}.`,
-        geste: 'Baissez la saturation dans « Réglage global » pour vous rapprocher de la référence.',
+        geste: 'Baissez la saturation de Soft dans « Réglage global » pour vous rapprocher de la couleur de référence.',
       };
     case 'reference-plus-vive':
       return {
@@ -1356,7 +1356,7 @@ export function texteDuRefus(refus: Refus): string {
 export function recetteFuture(version: number): Constat {
   return {
     ou: `Sauvegarde au format ${version}`,
-    quoi: `Ce plugin accepte le format ${FORMAT_RECETTE}. Cette sauvegarde plus récente bloque la génération.`,
+    quoi: `UCM Palettes accepte le format ${FORMAT_RECETTE}. Cette sauvegarde utilise un format plus récent. La génération est bloquée.`,
     geste: 'Mettez UCM Palettes à jour. Exportez vos données avant tout remplacement ou toute réinitialisation.',
   };
 }
@@ -1481,7 +1481,7 @@ export function importInvalide(fichier: string, refus: readonly Refus[]): Consta
 export function importFutur(fichier: string, version: number): Constat {
   return {
     ou: `Import impossible : ${fichier}, format ${version}`,
-    quoi: `Format accepté : ${FORMAT_RECETTE}. Cette sauvegarde est plus récente. Vos palettes et réglages sont conservés.`,
+    quoi: `Cette sauvegarde utilise un format plus récent que le format ${FORMAT_RECETTE} accepté par UCM Palettes. Vos palettes et réglages sont conservés.`,
     geste: 'Mettez UCM Palettes à jour, puis réimportez ce fichier.',
   };
 }
@@ -1518,7 +1518,7 @@ export function lectureImpossible(noms: readonly string[]): Constat {
 export function suiviFutur(): Constat {
   return {
     ou: 'Planche d’une version plus récente',
-    quoi: 'Ces cadres nécessitent une version plus récente du plugin. Lecture et mise à jour indisponibles.',
+    quoi: 'Ces cadres nécessitent une version plus récente d’UCM Palettes. Vous ne pouvez pas les lire ni les mettre à jour avec cette version.',
     geste: 'Mettez le plugin à jour pour générer les palettes.',
   };
 }
@@ -1602,7 +1602,7 @@ export const TEXTES_DE_LA_PALETTE_SUPPRIMEE = {
 export function suppressionRefusee(nom: string): Constat {
   return {
     ou: `Cadre non supprimé : ${nom}`,
-    quoi: 'Le fichier a changé depuis la dernière lecture : ce cadre n’est plus celui d’une palette supprimée.',
+    quoi: 'Le fichier a changé depuis la dernière lecture. Ce cadre n’est plus celui d’une palette supprimée.',
     geste: 'Synchronisez dans l’onglet Gestion.',
   };
 }
@@ -1803,7 +1803,7 @@ export function originaleRetiree(originale: string): Constat {
   return {
     ou: `Couleur d’origine retirée : ${originale}`,
     quoi: 'La nouvelle référence remplace la couleur d’origine.',
-    geste: 'Pour la retrouver, faites Ctrl+Z ou saisissez-la à nouveau.',
+    geste: 'Faites Ctrl+Z ou saisissez à nouveau la couleur d’origine pour la retrouver.',
   };
 }
 
@@ -2137,7 +2137,7 @@ export function nomDejaPris(palette: string, nom: string, autre?: string): Const
     ou: `Tokens non écrits : ${palette}`,
     titre: 'Tokens non écrits',
     objets: [paletteCitee(palette)],
-    quoi: `La collection porte déjà une variable « ${nom} », qu’une autre palette écrit ou que l’écriture n’a pas prévue.`,
+    quoi: `La collection contient déjà une variable « ${nom} ». Cette variable appartient à une autre palette ou ne fait pas partie des variables à écrire.`,
     geste: 'Renommez la palette, ou changez le groupe de la destination des tokens.',
   };
 }
@@ -2168,9 +2168,9 @@ export function ecritureDefaite(message: string, restes: readonly ResteNomme[]):
   return {
     ou: 'Écriture des tokens annulée',
     quoi: restes.length === 0
-      ? 'Figma a refusé d’enregistrer l’écriture. Le plugin l’a défaite : le fichier est comme avant.'
-      : `Figma a refusé d’enregistrer l’écriture. Le plugin n’a pas pu la défaire entièrement. ${resteChange(restes)}`,
-    geste: restes.length === 0 ? 'Synchronisez dans Gestion, puis réessayez.' : 'Faites Ctrl+Z dans Figma pour revenir à l’état d’avant, puis réessayez.',
+      ? 'Figma a refusé d’enregistrer les tokens. Le fichier est revenu à son état précédent.'
+      : `Figma a refusé d’enregistrer les tokens. Certains changements n’ont pas pu être annulés. ${resteChange(restes)}`,
+    geste: restes.length === 0 ? 'Synchronisez dans l’onglet Gestion, puis réessayez.' : 'Faites Ctrl+Z dans Figma pour revenir à l’état d’avant, puis réessayez.',
     detail: `Détail de l’erreur : ${message}`,
   };
 }
@@ -2216,11 +2216,11 @@ export function ecritureInterrompue(palette: string, message: string, restes: re
     titre: 'Écriture interrompue',
     objets: [paletteCitee(palette)],
     quoi: restes.length === 1
-      ? `Figma a interrompu l’écriture. La variable ${premier.nom} garde un changement de cette écriture.`
-      : `Figma a interrompu l’écriture. ${restes.length} variables gardent un changement de cette écriture, dont ${premier.nom}.`,
+      ? `Figma a interrompu l’écriture. La variable ${premier.nom} reste modifiée.`
+      : `Figma a interrompu l’écriture. ${restes.length} variables restent modifiées, dont ${premier.nom}.`,
     geste: restes.length === 1
-      ? 'Écrivez de nouveau la palette : elle proposera de remplacer cette variable.'
-      : 'Écrivez de nouveau la palette : elle proposera de remplacer ces variables.',
+      ? 'Écrivez de nouveau la palette, puis confirmez le remplacement de cette variable.'
+      : 'Écrivez de nouveau la palette, puis confirmez le remplacement de ces variables.',
     detail: `Détail de l’erreur : ${message}`,
   };
 }
@@ -2240,7 +2240,7 @@ export function refusDeLaDestination(refus: RefusDeDestination, nom = ''): Const
     couche: {
       ou: 'Collection',
       objets: [collectionCitee(nom)],
-      quoi: `La collection « ${nom} » est une couche de l’architecture UCM. Elle ne porte que des alias vers les primitives.`,
+      quoi: `La collection « ${nom} » contient des variables liées à celles de primitives. Il faut écrire les couleurs dans primitives.`,
       geste: 'Choisissez la collection des primitives.',
     },
     collection: {
@@ -2255,7 +2255,7 @@ export function refusDeLaDestination(refus: RefusDeDestination, nom = ''): Const
     },
     themes: {
       ou: 'Thèmes Light et Dark',
-      quoi: 'Aucun choix n’est fait.',
+      quoi: 'L’emplacement des thèmes Light et Dark n’est pas choisi.',
       geste: 'Choisissez « Dans le chemin » ou « En modes ».',
     },
   }[refus];
@@ -2286,7 +2286,7 @@ export const TEXTES_DES_VARIABLES_SUPPRIMEES = {
 export function suppressionDesVariablesRefusee(): Constat {
   return {
     ou: 'Variables non supprimées',
-    quoi: 'Le fichier a changé depuis la dernière lecture : cette palette n’est plus supprimée.',
+    quoi: 'Le fichier a changé depuis la dernière lecture. Cette palette n’est plus supprimée.',
     geste: 'Synchronisez dans l’onglet Gestion.',
   };
 }
@@ -2423,7 +2423,7 @@ export function remplacerNCouleurs(nombre: number): string {
 export function repriseRefusee(): Constat {
   return {
     ou: 'Palette non reprise',
-    quoi: 'Le fichier ne porte plus cette palette dans ses variables.',
+    quoi: 'Le fichier ne contient plus les variables de cette palette.',
     geste: 'Synchronisez dans l’onglet Gestion.',
   };
 }
@@ -2457,7 +2457,7 @@ export function texteDeLaCopie(nombre: number): string {
 export function copieRefusee(): Constat {
   return {
     ou: 'Palette non copiée',
-    quoi: 'La bibliothèque ne porte plus cette palette.',
+    quoi: 'La library ne contient plus cette palette.',
     geste: 'Synchronisez dans l’onglet Gestion.',
   };
 }
@@ -2466,8 +2466,8 @@ export function copieRefusee(): Constat {
 export function copieSansCouleur(): Constat {
   return {
     ou: 'Palette non copiée',
-    quoi: 'Ses variables ne portent que des alias : aucune couleur à lire.',
-    geste: 'Copiez la palette que ces alias citent.',
+    quoi: 'Toutes les variables de cette palette sont liées à celles d’une autre palette.',
+    geste: 'Copiez la palette contenant les couleurs d’origine.',
   };
 }
 
@@ -2475,8 +2475,8 @@ export function copieSansCouleur(): Constat {
 export function bibliothequeIllisible(message: string): ConstatIllustre {
   return {
     ou: 'Palette non copiée',
-    quoi: 'Figma n’a pas rendu les variables de la bibliothèque.',
-    geste: 'Vérifiez que la bibliothèque est activée dans ce fichier, puis synchronisez.',
+    quoi: 'Figma n’a pas pu lire les variables de la library.',
+    geste: 'Vérifiez que la library est activée dans ce fichier, puis synchronisez dans l’onglet Gestion.',
     detail: `Détail de l’erreur : ${message}`,
   };
 }
@@ -2484,9 +2484,9 @@ export function bibliothequeIllisible(message: string): ConstatIllustre {
 /** Figma n'a pas rendu les collections des bibliothèques : leurs palettes ne paraissent pas ([VAR-14]). */
 export function bibliothequesIllisibles(noms: readonly string[] = []): Constat {
   return {
-    ou: 'Bibliothèques',
-    quoi: noms.length > 0 ? `Figma n’a pas rendu ces collections : ${noms.join(', ')}. Leurs palettes ne paraissent pas ici.` : 'Figma n’a pas rendu les collections des bibliothèques. Leurs palettes ne paraissent pas ici.',
-    geste: 'Synchronisez pour les relire.',
+    ou: 'Libraries',
+    quoi: noms.length > 0 ? `Figma n’a pas pu lire ces collections de libraries : ${noms.join(', ')}. Leurs palettes ne sont pas affichées ici.` : 'Figma n’a pas pu lire les collections des libraries. Leurs palettes ne sont pas affichées ici.',
+    geste: 'Synchronisez dans l’onglet Gestion pour relire ces collections.',
   };
 }
 

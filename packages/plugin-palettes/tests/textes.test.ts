@@ -1,6 +1,9 @@
 /** Les textes validés : blocages, refus de validation, messages, aperçu et niveaux WCAG. */
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
+import ts from 'typescript';
 
 import { FORMAT_RECETTE, GARANTIES, classerRecette, recetteParDefaut, verifierPromesses, type Alerte, type Promesse } from 'ucm-couleur';
 
@@ -45,6 +48,36 @@ import * as anglais from '../src/i18n/en';
 import * as francais from '../src/i18n/fr';
 import type { Catalogue } from '../src/i18n/catalogue';
 
+test('les textes français du catalogue évitent les termes refusés par le designer', () => {
+  const source = ts.createSourceFile('fr.ts', fs.readFileSync(path.resolve(__dirname, '../src/i18n/fr.ts'), 'utf8'), ts.ScriptTarget.Latest, true);
+  const refus: string[] = [];
+  function visiter(noeud: ts.Node): void {
+    if (ts.isStringLiteralLike(noeud) || ts.isTemplateHead(noeud) || ts.isTemplateMiddle(noeud) || ts.isTemplateTail(noeud)) {
+      if (/(?:^|[^\p{L}])(?:attend|peinture|mélange|indiqué|indiquée|listés)(?=$|[^\p{L}])/iu.test(noeud.text)) refus.push(noeud.text);
+    }
+    ts.forEachChild(noeud, visiter);
+  }
+  visiter(source);
+  assert.deepEqual(refus, []);
+});
+
+test('la phrase de contraste ne répète pas le minimum de son encart', () => {
+  const manque = groupe(1, { variable: 'solid/pressed' }, [promesse('vivid', 4.1)]);
+  for (const catalogue of [francais, anglais]) {
+    const constat = catalogue.constatDeGroupe(manque, 'Pervenche');
+    assert.ok(constat.mesure?.seuil);
+    assert.doesNotMatch(constat.quoi, /\d+[.,]\d+:1/);
+  }
+});
+
+test('les refus de couleur liée expliquent la liaison sans jargon UCM', () => {
+  for (const catalogue of [francais, anglais]) {
+    for (const constat of [catalogue.copieSansCouleur(), catalogue.refusDeLaDestination('couche', 'Theme')]) {
+      assert.doesNotMatch(constat.quoi + constat.geste, /alias|architecture/i);
+    }
+  }
+});
+
 test('[VAR-08] un nom tenu par une autre palette de la recette nomme cette palette, et la ligne des tokens aussi', () => {
   assert.deepEqual(sansCarte(francais.nomDejaPris('OceanBlue', 'Color/OceanBlue/Soft/Light/50', 'Ocean-Blue')), {
     ou: 'Tokens non écrits : OceanBlue',
@@ -57,7 +90,7 @@ test('[VAR-08] un nom tenu par une autre palette de la recette nomme cette palet
     geste: 'Rename one of the two palettes, or change the group in the token destination.',
   });
   // Sans autre palette, le texte d'avant : la variable vient d'un tiers.
-  assert.equal(francais.nomDejaPris('Ardoise', 'color/ardoise/50').quoi, 'La collection porte déjà une variable « color/ardoise/50 », qu’une autre palette écrit ou que l’écriture n’a pas prévue.');
+  assert.equal(francais.nomDejaPris('Ardoise', 'color/ardoise/50').quoi, 'La collection contient déjà une variable « color/ardoise/50 ». Cette variable appartient à une autre palette ou ne fait pas partie des variables à écrire.');
   assert.equal(francais.nomsPrisPar('Ocean-Blue'), 'Noms déjà pris par Ocean-Blue');
   assert.equal(anglais.nomsPrisPar('Ocean-Blue'), 'Names already taken by Ocean-Blue');
 });
@@ -66,23 +99,23 @@ test('[VAR-07] une écriture défaite dit si le fichier est comme avant, ou ce q
   const sansReste = francais.ecritureDefaite('rangement refusé', []);
   assert.deepEqual(sansReste, {
     ou: 'Écriture des tokens annulée',
-    quoi: 'Figma a refusé d’enregistrer l’écriture. Le plugin l’a défaite : le fichier est comme avant.',
-    geste: 'Synchronisez dans Gestion, puis réessayez.',
+    quoi: 'Figma a refusé d’enregistrer les tokens. Le fichier est revenu à son état précédent.',
+    geste: 'Synchronisez dans l’onglet Gestion, puis réessayez.',
     detail: 'Détail de l’erreur : rangement refusé',
   });
   assert.deepEqual(anglais.ecritureDefaite('refused', []), {
     ou: 'Token writing cancelled',
-    quoi: 'Figma refused to save the writing. The plugin undid it: the file is as before.',
-    geste: 'Sync in Management, then retry.',
+    quoi: 'Figma refused to save the tokens. The file has returned to its previous state.',
+    geste: 'Sync in the Manage tab, then retry.',
     detail: 'Error details: refused',
   });
   const une = [{ nom: 'Color/Ocean/50', variable: true }];
   const plusieurs = [{ nom: 'Color/Ocean/50', variable: true }, { nom: 'Color/Ocean/100', variable: true }];
-  assert.equal(francais.ecritureDefaite('x', une).quoi, 'Figma a refusé d’enregistrer l’écriture. Le plugin n’a pas pu la défaire entièrement. La variable Color/Ocean/50 reste changée.');
-  assert.equal(francais.ecritureDefaite('x', plusieurs).quoi, 'Figma a refusé d’enregistrer l’écriture. Le plugin n’a pas pu la défaire entièrement. 2 variables restent changées, dont Color/Ocean/50.');
+  assert.equal(francais.ecritureDefaite('x', une).quoi, 'Figma a refusé d’enregistrer les tokens. Certains changements n’ont pas pu être annulés. La variable Color/Ocean/50 reste changée.');
+  assert.equal(francais.ecritureDefaite('x', plusieurs).quoi, 'Figma a refusé d’enregistrer les tokens. Certains changements n’ont pas pu être annulés. 2 variables restent changées, dont Color/Ocean/50.');
   assert.equal(francais.ecritureDefaite('x', une).geste, 'Faites Ctrl+Z dans Figma pour revenir à l’état d’avant, puis réessayez.');
-  assert.equal(anglais.ecritureDefaite('x', une).quoi, 'Figma refused to save the writing. The plugin could not undo all of it. The variable Color/Ocean/50 remains changed.');
-  assert.equal(anglais.ecritureDefaite('x', plusieurs).quoi, 'Figma refused to save the writing. The plugin could not undo all of it. 2 variables remain changed, including Color/Ocean/50.');
+  assert.equal(anglais.ecritureDefaite('x', une).quoi, 'Figma refused to save the tokens. Some changes could not be undone. The variable Color/Ocean/50 remains changed.');
+  assert.equal(anglais.ecritureDefaite('x', plusieurs).quoi, 'Figma refused to save the tokens. Some changes could not be undone. 2 variables remain changed, including Color/Ocean/50.');
   assert.equal(anglais.ecritureDefaite('x', une).geste, 'Press Ctrl+Z in Figma to return to the previous state, then retry.');
   // Un mode ou une collection restés ne passent pas pour des variables.
   assert.match(francais.ecritureDefaite('x', [{ nom: 'Dark', variable: false }]).quoi, /L’élément Dark reste changé\.$/);
@@ -94,18 +127,18 @@ test('[VAR-07] une palette interrompue dont des variables restent nomme la premi
   const plusieurs = [{ nom: 'Color/Bleu/50', variable: true }, { nom: 'Color/Bleu/100', variable: true }];
   assert.deepEqual(sansCarte(francais.ecritureInterrompue('Bleu', 'refusé', plusieurs)), {
     ou: 'Écriture interrompue : Bleu',
-    quoi: 'Figma a interrompu l’écriture. 2 variables gardent un changement de cette écriture, dont Color/Bleu/50.',
-    geste: 'Écrivez de nouveau la palette : elle proposera de remplacer ces variables.',
+    quoi: 'Figma a interrompu l’écriture. 2 variables restent modifiées, dont Color/Bleu/50.',
+    geste: 'Écrivez de nouveau la palette, puis confirmez le remplacement de ces variables.',
     detail: 'Détail de l’erreur : refusé',
   });
   assert.deepEqual(sansCarte(anglais.ecritureInterrompue('Bleu', 'refused', plusieurs)), {
     ou: 'Writing interrupted: Bleu',
-    quoi: 'Figma interrupted the writing. 2 variables keep a change from this writing, including Color/Bleu/50.',
-    geste: 'Write the palette again: it will offer to replace these variables.',
+    quoi: 'Figma interrupted the writing. 2 variables remain changed, including Color/Bleu/50.',
+    geste: 'Write the palette again, then confirm replacing these variables.',
     detail: 'Error details: refused',
   });
-  assert.equal(francais.ecritureInterrompue('Bleu', 'x', plusieurs.slice(0, 1)).quoi, 'Figma a interrompu l’écriture. La variable Color/Bleu/50 garde un changement de cette écriture.');
-  assert.equal(anglais.ecritureInterrompue('Bleu', 'x', plusieurs.slice(0, 1)).geste, 'Write the palette again: it will offer to replace this variable.');
+  assert.equal(francais.ecritureInterrompue('Bleu', 'x', plusieurs.slice(0, 1)).quoi, 'Figma a interrompu l’écriture. La variable Color/Bleu/50 reste modifiée.');
+  assert.equal(anglais.ecritureInterrompue('Bleu', 'x', plusieurs.slice(0, 1)).geste, 'Write the palette again, then confirm replacing this variable.');
 });
 
 test('un chemin de champ s’écrit en mots du designer', () => {
@@ -248,10 +281,10 @@ test('[VER-22] une paire trop proche nomme les rampes et leur ressemblance, sans
     proximite: { score: presqueIdentiques ? 0.08 : 0.6, rapportDeChroma: 1, mode: 'light', seuil: 0.05, tropProche: true, presqueIdentiques },
     seuil: 0.05,
   });
-  assert.equal(constatDAlerte(alerte(false), CONTEXTE).quoi, 'Rampes trop proches.');
-  assert.equal(constatDAlerte(alerte(true), CONTEXTE).quoi, 'Rampes presque identiques.');
-  assert.equal(anglais.constatDAlerte(alerte(false), CONTEXTE).quoi, 'Ramps are too close.');
-  assert.equal(anglais.constatDAlerte(alerte(true), CONTEXTE).quoi, 'Ramps are almost identical.');
+  assert.equal(constatDAlerte(alerte(false), CONTEXTE).quoi, 'Ces palettes sont trop proches.');
+  assert.equal(constatDAlerte(alerte(true), CONTEXTE).quoi, 'Ces palettes sont presque identiques.');
+  assert.equal(anglais.constatDAlerte(alerte(false), CONTEXTE).quoi, 'These palettes are too close.');
+  assert.equal(anglais.constatDAlerte(alerte(true), CONTEXTE).quoi, 'These palettes are almost identical.');
 });
 
 test('[VER-22] le bilan écrit « trop proche de » ou « trop proche d’ » selon l’initiale du nom, sans mesure', () => {
@@ -287,7 +320,7 @@ test('[VER-06] un groupe de promesses nomme la garantie par son langage courant 
   const manque = groupe(3, { variable: 'surface/hover' }, [promesse('soft', 4.62), promesse('vivid', 4.319)]);
   const constat = constatDeGroupe(manque, 'Bleu');
   assert.equal(constat.ou, 'Texte sur fond teinté, sur le fond teinté survolé (surface/foreground sur surface/hover) · Bleu, thème Dark');
-  assert.equal(constat.quoi, 'Contraste insuffisant. Minimum : 4,5:1.');
+  assert.equal(constat.quoi, 'Le contraste est insuffisant.');
   assert.deepEqual(constat.mesure?.lignes.map((ligne) => [ligne.gauche.segments.map((segment) => segment.texte).join(' '), ligne.ratio, ligne.tenu]), [['Bleu Soft', '4,62:1', true], ['Bleu Vivid', '4,31:1', false]]);
   assert.equal(constat.mesure?.seuil, '4,5:1');
   assert.equal(constat.geste, 'Modifiez le réglage global ou le Color shift, puis vérifiez le contraste.');

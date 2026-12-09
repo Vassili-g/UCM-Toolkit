@@ -1901,7 +1901,7 @@ test('les tokens en attente de fusion gardent leur consigne dans le verdict du c
 
   const verdict = h.messages.find((m) => m.type === 'verdict');
   assert.ok(verdict?.type === 'verdict');
-  assert.match(verdict.texte, /tokens sont en attente de fusion/);
+  assert.match(verdict.texte, /tokens ne sont pas encore fusionnés dans le dépôt/);
   assert.match(verdict.texte, /fusionner leur pull request avant celle du composant/);
   assert.equal(verdict.etat, 'warning');
   assert.deepEqual(JSON.parse(JSON.stringify(verdict.refus)), { objets: [{ sorte: 'fichier', chemin: 'tokens.json' }] });

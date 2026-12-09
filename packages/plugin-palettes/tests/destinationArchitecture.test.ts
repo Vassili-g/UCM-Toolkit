@@ -100,7 +100,7 @@ test('une déclaration UCM activée après le rangement refuse de réécrire des
 test('les refus de couche nomment la collection et le choix des primitives dans les deux langues', () => {
   assert.deepEqual(sansCarte(fr.refusDeLaDestination('couche', 'Theme')), {
     ou: 'Collection',
-    quoi: 'La collection « Theme » est une couche de l’architecture UCM. Elle ne porte que des alias vers les primitives.',
+    quoi: 'La collection « Theme » contient des variables liées à celles de primitives. Il faut écrire les couleurs dans primitives.',
     geste: 'Choisissez la collection des primitives.',
   });
   assert.deepEqual(sansCarte(fr.coucheInterdite('Bleu', 'Theme')), {
@@ -110,7 +110,7 @@ test('les refus de couche nomment la collection et le choix des primitives dans 
   });
   assert.deepEqual(sansCarte(en.refusDeLaDestination('couche', 'Theme')), {
     ou: 'Collection',
-    quoi: 'The collection “Theme” is a layer of the UCM architecture. It only holds aliases to the primitives.',
+    quoi: 'The collection “Theme” contains variables linked to those in primitives. Colours must be written in primitives.',
     geste: 'Choose the primitives collection.',
   });
   assert.deepEqual(sansCarte(en.coucheInterdite('Bleu', 'Theme')), {

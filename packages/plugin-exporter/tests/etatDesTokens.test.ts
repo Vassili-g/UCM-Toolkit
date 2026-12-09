@@ -121,13 +121,13 @@ test('le verdict avertit sans bloquer quand les tokens ne sont pas fusionnés, e
 
   const absents = verdictDePrevol({ ...base, tokens: 'absents' });
   assert.equal(absents.action, 'Publier le composant');
-  assert.match(absents.texte, /Les tokens sont absents du dépôt.*fusionner leur merge request avant celle du composant/);
+  assert.match(absents.texte, /Le dépôt ne contient pas les tokens\. Publiez-les\..*fusionner leur merge request avant celle du composant/);
 
   const enAttente = verdictDePrevol({ ...base, tokens: 'en-attente' });
   assert.equal(enAttente.action, 'Publier le composant');
-  assert.match(enAttente.texte, /Les tokens sont en attente de fusion.*fusionner leur merge request/);
+  assert.match(enAttente.texte, /Les tokens ne sont pas encore fusionnés dans le dépôt.*fusionner leur merge request/);
 
   const fusionnes = verdictDePrevol({ ...base, tokens: 'fusionnes' });
   assert.doesNotMatch(fusionnes.texte, /tokens/);
-  assert.doesNotMatch(verdictDePrevol({ ...base, genre: 'tokens', tokens: 'absents' }).texte, /tokens sont absents/);
+  assert.doesNotMatch(verdictDePrevol({ ...base, genre: 'tokens', tokens: 'absents' }).texte, /Le dépôt ne contient pas les tokens/);
 });
