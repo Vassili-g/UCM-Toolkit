@@ -47,7 +47,7 @@
 <h1>Écran du composant analysé et retour de publication</h1>
 <p class="intro">Piste P23, case 4.5 de <a href="../PLAN-MODE-TOKENS.md">PLAN-MODE-TOKENS.md</a>. Le mainteneur l'a demandée le 9 décembre, après la recette du mode Composant.</p>
 <p class="intro">Les écrans « Aujourd'hui » sont des états réels de la galerie sombre d'UCM Exporter, figés par <code>extraire-galerie.mjs ecran-composant</code>.
-  Les écrans proposés emploient la même feuille, plus la tête de composant d'UCM Architect. La fenêtre fait 380 × 600 px.
+  Les écrans proposés emploient la même feuille et les pièces du socle. Le mainteneur a retenu la piste B, ses bandes de contrôle et les écrans des sections 3 et 4. La fenêtre fait 380 × 600 px.
   Le composant et le dépôt sont ceux de la galerie. Les textes d'interface sont provisoires : Codex les rédigera.</p>
 
 <h2>1. Aujourd'hui</h2>
@@ -88,53 +88,45 @@
   </div>
 </div>
 
-<h2>2. La carte du composant, trois pistes</h2>
-<p>Les trois pistes montrent le même composant, validé et prêt. Chacune finit par un constat tenu qui dit que l'export peut partir.</p>
+<h2>2. La carte du composant, piste B retenue</h2>
+<p>Le mainteneur a retenu la piste B le 9 décembre, avec les bandes de contrôle. Une bande s'affiche seulement pour un contrôle que l'Exporter fait vraiment sur un composant. Trois contrôles existent dans <code>code.ts</code> : le sceau d'Architect, les variables du composant dans les tokens du dépôt, et la fusion de ces tokens.</p>
 <div class="colonnes">
   <div class="colonne">
-    <h3>A. La tête d'Architect</h3>
-    <div class="cadre" id="p-a"></div>
+    <h3>Composant validé, vers un dépôt</h3>
+    <div class="cadre" id="b-pret"></div>
     <ol class="legende">
-      <li><b class="num">1</b><span>Le titre d'Architect : signe du composant, nom en gras, ligne grise du nombre de variants.</span></li>
-      <li><b class="num">2</b><span>L'aperçu et la carte des variants d'Architect, sans les compteurs de constats.</span></li>
-      <li><b class="num">3</b><span>Un constat tenu : le composant peut partir, et il ira dans tel dépôt.</span></li>
+      <li><b class="num">1</b><span>La carte : le signe du composant dans son carré, le nom en titre, puis trois chiffres et le fichier qui partira.</span></li>
+      <li><b class="num">2</b><span>Le constat tenu dit que l'export peut partir, et où.</span></li>
+      <li><b class="num">3</b><span>Une bande par contrôle fait, cochée quand il passe. Les bandes reprennent la bande tenue du socle, signe de 24 px compris.</span></li>
     </ol>
-    <p class="pour"><b>Pour.</b> Le designer retrouve l'écran d'Architect. Les trois pièces sont validées et existent déjà.</p>
-    <p class="contre"><b>Contre.</b> L'écran est long : le constat passe sous la ligne de flottaison dès quatre propriétés. L'aperçu demande une image exportée par le sandbox de l'Exporter.</p>
   </div>
   <div class="colonne">
-    <h3>B. Une carte résumé</h3>
-    <div class="cadre" id="p-b"></div>
+    <h3>Fichier libre, export local</h3>
+    <div class="cadre" id="b-local"></div>
     <ol class="legende">
-      <li><b class="num">4</b><span>Une carte neuve : signe, nom, et trois chiffres (variants, tokens, pièces internes).</span></li>
-      <li><b class="num">5</b><span>Le fichier qui partira, en chemin gris au dernier segment en gras.</span></li>
-      <li><b class="num">6</b><span>Le constat tenu, juste sous la carte.</span></li>
+      <li><b class="num">4</b><span>Sans dépôt, aucun contrôle du dépôt ne se fait. Hors structure UCM, le sceau n'est pas exigé. Aucune bande ne s'affiche.</span></li>
     </ol>
-    <p class="pour"><b>Pour.</b> Tout tient sans défiler. Le fichier visé se lit avant le clic.</p>
-    <p class="contre"><b>Contre.</b> Un composant neuf dans le socle. Les chiffres ne disent pas ce qui a été contrôlé.</p>
-  </div>
-  <div class="colonne">
-    <h3>C. Les contrôles faits <span class="reco">recommandée</span></h3>
-    <div class="cadre" id="p-c"></div>
-    <ol class="legende">
-      <li><b class="num">7</b><span>La tête d'Architect sans l'aperçu, avec les chiffres dans sa ligne grise.</span></li>
-      <li><b class="num">8</b><span>Le constat tenu en tête de liste : la réponse vient d'abord.</span></li>
-      <li><b class="num">9</b><span>Une bande par contrôle de l'Exporter, au style des constats tenus d'Architect.</span></li>
-    </ol>
-    <p class="pour"><b>Pour.</b> Le designer voit ce qui a été contrôlé. Un échec prend la place de sa bande, au même endroit (section 3). Les bandes existent dans le socle.</p>
-    <p class="contre"><b>Contre.</b> Cinq bandes vertes pour un composant sans souci. Le nombre de bandes doit rester court.</p>
   </div>
 </div>
+<table>
+  <thead><tr><th>Bande</th><th>Contrôle dans le code</th><th>Affichée quand</th><th>En échec</th></tr></thead>
+  <tbody>
+    <tr><td>Validé par UCM Architect</td><td>Le jugement du sceau (<code>src/sceau.ts</code>), déjà rendu au pied par la case 4.4</td><td>Le fichier est déclaré en structure UCM</td><td>Bloquant. La bande renvoie vers UCM Architect.</td></tr>
+    <tr><td>Variables présentes dans le dépôt</td><td>Le refus de <code>lireAvantEcriture</code> (<code>lecture.refus</code>)</td><td>Un dépôt est configuré</td><td>Bloquant. La bande nomme les variables absentes.</td></tr>
+    <tr><td>Tokens du dépôt fusionnés</td><td>L'état des tokens du dépôt (<code>lecture.tokens</code>, <code>prevol.ts</code>)</td><td>Un dépôt est configuré et l'Exporter gère les tokens</td><td>À vérifier. La publication reste possible.</td></tr>
+  </tbody>
+</table>
+<p>Deux bandes de la piste C sont retirées. « Contrat complet » ne correspond à aucun contrôle : dans le mode Composant, l'analyse compte toujours zéro point à corriger (<code>code.ts</code>, champ <code>avertissements</code>), et UCM Architect juge la qualité. « Changements à publier » répétait le pied et le constat de tête.</p>
 
-<h2>3. Un contrôle qui échoue, piste C</h2>
-<p>Le contrôle en échec s'ouvre en place. Les autres restent fermés. Le constat de tête dit que l'export attend.</p>
+<h2>3. Un contrôle qui échoue</h2>
+<p>La bande en échec s'ouvre sur son alerte. Les autres restent fermées. Le constat de tête dit que l'export attend.</p>
 <div class="colonnes">
   <div class="colonne">
     <h3>Variables absentes du dépôt</h3>
     <div class="cadre" id="c-refus"></div>
     <ol class="legende">
       <li><b class="num">1</b><span>Le constat de tête passe en bloquant et renvoie au contrôle en échec.</span></li>
-      <li><b class="num">2</b><span>La bande du contrôle porte le signe bloquant et s'ouvre sur l'alerte d'aujourd'hui, au mot de type posé à part.</span></li>
+      <li><b class="num">2</b><span>La bande porte le signe bloquant et le nombre, puis s'ouvre sur l'alerte, au mot de type posé à part.</span></li>
       <li><b class="num">3</b><span>Le pied dit pourquoi le bouton est grisé.</span></li>
     </ol>
   </div>
@@ -149,47 +141,38 @@
 </div>
 
 <h2>4. Après la publication</h2>
-<p>Deux pistes pour le succès. L'échec, l'attente et le cas « rien de nouveau » suivent la piste S1.</p>
+<p>Le résultat s'affiche dans le corps (piste S1, retenue). La carte du composant reste en haut.</p>
 <div class="colonnes">
   <div class="colonne">
-    <h3>S1. Résultat dans le corps <span class="reco">recommandée</span></h3>
+    <h3>Publication réussie</h3>
     <div class="cadre" id="s1"></div>
     <ol class="legende">
       <li><b class="num">1</b><span>Un constat tenu remplace les contrôles. Il dit ce qui suit : un développeur relit, puis fusionne.</span></li>
-      <li><b class="num">2</b><span>Le geste « Ouvrir la merge request » est un bouton, plus un lien brut.</span></li>
+      <li><b class="num">2</b><span>Le geste « Ouvrir la merge request » est un bouton.</span></li>
       <li><b class="num">3</b><span>Le pied dit « Publié » en vert. Le bouton reste grisé tant que rien ne change.</span></li>
     </ol>
   </div>
   <div class="colonne">
-    <h3>S2. Résultat dans le pied</h3>
-    <div class="cadre" id="s2"></div>
-    <ol class="legende">
-      <li><b class="num">4</b><span>L'état « résultat » du pied (case 3.4) : la ligne verte et « Ouvrir ».</span></li>
-      <li><b class="num">5</b><span>Le corps garde les contrôles, déjà tenus.</span></li>
-    </ol>
-    <p class="contre"><b>Contre.</b> Le pied est étroit : « ce qui suit » n'y tient pas. Dans la galerie, la jauge reste affichée au-dessus après le résultat (état <code>pied-resultat</code>).</p>
-  </div>
-  <div class="colonne">
-    <h3>Échec, piste S1</h3>
+    <h3>Publication en échec</h3>
     <div class="cadre" id="s-echec"></div>
     <ol class="legende">
-      <li><b class="num">6</b><span>Une alerte bloquante : la cause en une phrase, le geste dans une seconde, et le bouton qui ouvre la configuration.</span></li>
-      <li><b class="num">7</b><span>Le téléchargement de repli devient une information, avec « Télécharger de nouveau ».</span></li>
-      <li><b class="num">8</b><span>La réponse de GitHub, repliée. Un développeur la lit au besoin.</span></li>
+      <li><b class="num">4</b><span>Une alerte bloquante : la cause en une phrase, le geste dans une seconde, et le bouton qui ouvre la configuration.</span></li>
+      <li><b class="num">5</b><span>La réponse de GitHub, repliée. Un développeur la lit au besoin.</span></li>
+      <li><b class="num">6</b><span>Le téléchargement de secours devient une information, avec « Télécharger de nouveau ».</span></li>
     </ol>
   </div>
   <div class="colonne">
     <h3>Publication en cours</h3>
     <div class="cadre" id="s-cours"></div>
     <ol class="legende">
-      <li><b class="num">9</b><span>Les trois étapes de la publication, cochées à mesure, sous la jauge.</span></li>
+      <li><b class="num">7</b><span>Les trois étapes de la publication, cochées à mesure, sous la jauge.</span></li>
     </ol>
   </div>
   <div class="colonne">
     <h3>Rien de nouveau</h3>
     <div class="cadre" id="s-identique"></div>
     <ol class="legende">
-      <li><b class="num">10</b><span>Un constat d'information dans le corps dit où le contrat se trouve déjà.</span></li>
+      <li><b class="num">8</b><span>Un constat d'information dit où le contrat se trouve déjà.</span></li>
     </ol>
   </div>
 </div>
@@ -198,42 +181,37 @@
 <table>
   <thead><tr><th>Donnée</th><th>Source</th><th>À faire</th></tr></thead>
   <tbody>
-    <tr><td>Nom et signe</td><td>Message <code>cible</code> (<code>src/cible.ts</code>)</td><td>Rien. Le nom quitte la mention pour le titre.</td></tr>
-    <tr><td>Variants, propriétés, tokens, pièces internes</td><td>Le contrat que l'analyse produit</td><td>Un message neuf, le résumé du contrat, envoyé par le sandbox avec le verdict.</td></tr>
-    <tr><td>Aperçu (piste A)</td><td>Aucune aujourd'hui dans l'Exporter</td><td>Une image exportée par le sandbox, comme Architect. Coût mesuré avant décision.</td></tr>
-    <tr><td>Validé par UCM Architect</td><td>Le jugement du sceau (<code>src/sceau.ts</code>), déjà dans le pied (case 4.4)</td><td>Rien de neuf. Hors structure UCM, la bande disparaît.</td></tr>
-    <tr><td>Variables présentes dans le dépôt</td><td>Le refus du dépôt (<code>ConstatDeRefus</code>)</td><td>Rien de neuf.</td></tr>
-    <tr><td>Tokens fusionnés</td><td>L'état des tokens du dépôt (<code>prevol.ts</code>)</td><td>Rien de neuf.</td></tr>
-    <tr><td>Contrat complet</td><td>Les points du compte rendu</td><td>Rien de neuf. Ses points s'ouvrent sous la bande.</td></tr>
-    <tr><td>Destination et fichier</td><td>Le verdict (<code>verdictDePrevol</code>)</td><td>Afficher son texte, aujourd'hui calculé sans être montré.</td></tr>
+    <tr><td>Nom et signe</td><td>Message <code>cible</code> (<code>src/cible.ts</code>)</td><td>Le nom quitte la mention pour le titre de la carte.</td></tr>
+    <tr><td>Variants, tokens, pièces internes</td><td>Le contrat que l'analyse produit</td><td>Un message neuf, le résumé du contrat, envoyé par le sandbox avec le verdict.</td></tr>
+    <tr><td>Fichier qui partira</td><td>Le verdict (<code>verdictDePrevol</code>, chemin du dépôt) ; en export local, le nom du fichier de l'analyse</td><td>Le pied et la carte lisent le nom rendu par l'analyse (<code>componentContractFilename(contract.name)</code>), au lieu de le recalculer depuis le nom du calque (<code>ui/index.ts</code>).</td></tr>
+    <tr><td>Bandes de contrôle</td><td>Voir le tableau de la section 2</td><td>Un message qui porte l'état de chaque contrôle fait, ou rien quand il n'est pas fait.</td></tr>
     <tr><td>Étapes de publication</td><td>Les messages <code>phase</code></td><td>Garder la liste des étapes passées au lieu de la seule dernière.</td></tr>
   </tbody>
 </table>
 
 <h2>6. Éléments réemployés et créés</h2>
 <table>
-  <thead><tr><th>Élément</th><th>Origine</th><th>Pistes</th></tr></thead>
+  <thead><tr><th>Élément</th><th>Origine</th></tr></thead>
   <tbody>
-    <tr><td>Tête de composant</td><td>Architect (<code>vc-tete</code>, <code>vc-apercu</code>, <code>variants</code>). Elle passe au socle pour servir aux deux plugins.</td><td>A, C</td></tr>
-    <tr><td>Bande de contrôle</td><td>Socle (<code>bande-element</code>, état tenu). Elle gagne les tons bloquant et à vérifier, et s'ouvre sur son alerte.</td><td>C</td></tr>
-    <tr><td>Alerte avec actions</td><td>Socle (<code>alerte</code>, <code>alerte-actions</code>)</td><td>toutes</td></tr>
-    <tr><td>Carte résumé</td><td>Créée dans le socle</td><td>B</td></tr>
-    <tr><td>Liste d'étapes</td><td>Créée dans le socle</td><td>S1</td></tr>
-    <tr><td>Détail replié</td><td>Créé, avec le chevron du socle (droite fermé, bas ouvert)</td><td>S1</td></tr>
+    <tr><td>Carte résumé du composant</td><td>Créée dans le socle. Le signe garde le carré <code>signe signe-24</code> du socle.</td></tr>
+    <tr><td>Bande de contrôle</td><td>Socle (<code>bande-element</code>, tenue). Elle gagne le ton bloquant ou à vérifier dans sa colonne de nombre, et s'ouvre sur son alerte.</td></tr>
+    <tr><td>Alerte avec mot de type et actions</td><td>Socle (<code>alerte</code>, <code>alerte-actions</code>). Le mot de type passe sur sa propre ligne.</td></tr>
+    <tr><td>Liste d'étapes</td><td>Créée dans le socle.</td></tr>
+    <tr><td>Détail replié</td><td>Créé, avec le chevron du socle (droite fermé, bas ouvert).</td></tr>
   </tbody>
 </table>
 
 <h2>7. Questions</h2>
 <table>
-  <thead><tr><th>Question</th><th>Recommandation</th><th>État</th></tr></thead>
+  <thead><tr><th>Question</th><th>Réponse</th><th>État</th></tr></thead>
   <tbody>
-    <tr><td>Q1. Quelle piste pour la carte ?</td><td><p>C. Le designer voit ce qui a été contrôlé, et un échec s'affiche à la place de son contrôle.</p></td><td><span class="etat ouvert">En discussion</span></td></tr>
-    <tr><td>Q2. Montrer l'aperçu du composant ?</td><td><p>Non pour la première version. Architect le montre déjà, et l'Exporter devrait exporter une image à chaque analyse.</p></td><td><span class="etat ouvert">En discussion</span></td></tr>
-    <tr><td>Q3. Montrer les valeurs de chaque propriété ?</td><td><p>Non. Le nombre de variants et de propriétés suffit pour reconnaître le composant. Architect garde le détail.</p></td><td><span class="etat ouvert">En discussion</span></td></tr>
-    <tr><td>Q4. Où va le résultat d'une publication ?</td><td><p>S1, dans le corps. Le pied passe à « Publié » en vert.</p></td><td><span class="etat ouvert">En discussion</span></td></tr>
-    <tr><td>Q5. Garder la réponse brute de la forge ?</td><td><p>Oui, repliée sous « Réponse de GitHub ». Un développeur en a besoin pour un jeton refusé.</p></td><td><span class="etat ouvert">En discussion</span></td></tr>
-    <tr><td>Q6. Le nom du fichier diffère entre le pied et le dépôt</td><td><p>Vérifier dans le code avant l'implémentation : le pied dérive le nom du composant (<code>componentContractFilename</code>), le dépôt reçoit le chemin du verdict.</p></td><td><span class="etat ouvert">En discussion</span></td></tr>
-    <tr><td>Q7. Textes de l'écran</td><td><p>Codex les rédige après le choix des pistes, comme pour le mode Tokens.</p></td><td><span class="etat decide">Décidé</span></td></tr>
+    <tr><td>Q1. Quelle piste pour la carte ?</td><td><p>B, avec les bandes des contrôles réellement faits (mainteneur, 9 décembre).</p></td><td><span class="etat decide">Décidé</span></td></tr>
+    <tr><td>Q2. Montrer l'aperçu du composant ?</td><td><p>Non : la piste B n'en a pas. Architect le montre déjà.</p></td><td><span class="etat decide">Décidé</span></td></tr>
+    <tr><td>Q3. Montrer les valeurs de chaque propriété ?</td><td><p>Non : la carte donne les nombres. Architect garde le détail.</p></td><td><span class="etat decide">Décidé</span></td></tr>
+    <tr><td>Q4. Où va le résultat d'une publication ?</td><td><p>Dans le corps (S1). Le pied passe à « Publié » en vert.</p></td><td><span class="etat decide">Décidé</span></td></tr>
+    <tr><td>Q5. Garder la réponse brute de la forge ?</td><td><p>Oui, repliée sous « Réponse de GitHub ».</p></td><td><span class="etat decide">Décidé</span></td></tr>
+    <tr><td>Q6. Le nom du fichier diffère entre le pied et le dépôt</td><td><p>Les deux appellent <code>componentContractFilename</code>, l'une sur le nom du calque, l'autre sur le nom du contrat. L'écart de la galerie vient de ses données d'exemple. L'implémentation donne une seule source au nom : celui de l'analyse.</p></td><td><span class="etat decide">Décidé</span></td></tr>
+    <tr><td>Q7. Textes de l'écran</td><td><p>Codex les rédige, comme pour le mode Tokens.</p></td><td><span class="etat decide">Décidé</span></td></tr>
   </tbody>
 </table>
 </main>
@@ -251,66 +229,62 @@ const STYLES = `
     padding: 0 4px; border-radius: 8px; background: #d6336c; color: #fff; font: 700 10px/16px Inter, sans-serif; text-align: center; }
 `;
 
-/** Les pièces proposées : la tête de composant d'Architect, recopiée de sa feuille, et les éléments neufs. */
+/** Les pièces proposées. Les écarts viennent des variables du socle : --espace-bloc 12 px, --espace-controle 8 px, --espace-serre 4 px. */
 const STYLES_PROPOSES = `
   /* Le pied reste fixe : seul le corps défile (case 3.4). */
   .container { height: 100vh; min-height: 0; }
   .travail { min-height: 0; overflow: auto; }
-  .vue-composant { display: grid; gap: var(--espace-controle, 8px); align-content: start; }
-  .vc-tete { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 0; }
-  .vc-tete h2 { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 15px; font-weight: 600; }
-  .vc-tete h2 .signe { color: var(--texte-second); display: inline-flex; }
-  .vc-sous { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 2px; color: var(--texte-second); font-size: 12px; }
-  .vc-apercu { display: grid; overflow: hidden; min-height: 72px; place-items: center; padding: 10px; border: 1px solid var(--filet); border-radius: 8px; background: #f4f5f7; }
-  .variants { border: 1px solid var(--bordure); border-radius: 6px; background: var(--fond); }
-  .variants-tete { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--bordure); }
-  .variants-tete h3 { margin: 0; font-size: 12px; font-weight: 600; white-space: nowrap; }
-  .variants-tete .meta { margin-left: 6px; color: var(--texte-second); font-weight: 400; }
-  .variants-corps { display: grid; gap: 6px; padding: 8px 10px; }
-  .axe { display: grid; align-items: start; gap: 8px; grid-template-columns: 48px minmax(0, 1fr); }
-  .axe-nom { color: var(--texte-second); font-size: 11px; line-height: 22px; }
-  .axe-valeurs { display: flex; flex-wrap: wrap; gap: 4px; }
-  .valeur-axe { display: inline-flex; height: 22px; align-items: center; padding: 0 8px; border: 1px solid var(--bordure); border-radius: 11px; color: var(--texte); font-size: 11px; }
+  .vue-composant { display: grid; gap: var(--espace-bloc); align-content: start; }
 
-  /* B. La carte résumé. */
-  .carte-composant { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--bordure); border-radius: 8px; background: var(--fond-bloc); }
-  .cc-chiffres { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0; }
-  .cc-chiffres div { display: grid; gap: 1px; padding: 6px 8px; border-radius: 6px; background: var(--fond); }
-  .cc-chiffres dt { color: var(--texte-second); font-size: 10px; }
-  .cc-chiffres dd { margin: 0; font-size: 15px; font-weight: 600; }
-
-  /* Le chemin du fichier, gris au dernier segment en gras. */
-  .cc-chemin { display: flex; align-items: center; gap: 6px; margin: 0; overflow: hidden; color: var(--texte-second); font-family: var(--police-code, monospace); font-size: 11px; white-space: nowrap; }
+  /* La carte résumé. */
+  .carte-composant { display: grid; gap: var(--espace-bloc); padding: var(--espace-bloc); border: 1px solid var(--bordure); border-radius: 8px; background: var(--fond-bloc); }
+  .cc-tete { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: center; gap: 10px; }
+  .cc-tete h2 { margin: 0; overflow: hidden; font-size: 15px; font-weight: 600; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
+  .cc-sous { margin: 0; color: var(--texte-second); font-size: 11.5px; line-height: 16px; }
+  .cc-chiffres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--espace-controle); margin: 0; }
+  .cc-chiffres div { display: grid; gap: 2px; padding: var(--espace-controle); border-radius: var(--rayon); background: var(--fond); }
+  .cc-chiffres dt { color: var(--texte-second); font-size: 11px; line-height: 14px; white-space: nowrap; }
+  .cc-chiffres dd { margin: 0; font-size: 15px; font-weight: 600; line-height: 20px; }
+  .cc-chemin { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 0; color: var(--texte-second); font-family: var(--police-code, monospace); font-size: 11px; line-height: 16px; }
+  .cc-chemin > svg { flex: none; }
+  .cc-chemin span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cc-chemin b { color: var(--texte); font-weight: 600; }
 
-  /* C. Les bandes de contrôle. */
-  .controles { display: grid; gap: 4px; }
-  .controles .bande-element { grid-template-columns: 20px minmax(0, 1fr) auto; min-height: 34px; cursor: default; }
-  .controles .bande-element .titre { font-weight: 400; color: var(--texte); }
-  .controles .bande-element .detail { color: var(--texte-second); font-size: 11px; }
-  .controles .bande-element.ouverte { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
-  .controles .ouvert { padding: 8px; border: 1px solid var(--bordure); border-top: 0; border-radius: 0 0 6px 6px; }
-  .bande-signe { display: inline-flex; color: var(--texte-second); }
+  /* Les bandes de contrôle : la bande du socle, sans retouche de sa grille. */
+  .controles { display: grid; gap: var(--espace-serre); }
+  .controles-titre { margin: 0 0 var(--espace-serre); color: var(--texte-second); font-size: 10.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+  .controles .bande-element .nombre { display: inline-flex; align-items: center; gap: 5px; }
+  .controles .bande-element[aria-expanded='true'] { border-radius: var(--rayon) var(--rayon) 0 0; }
+  .controles .ouvert { padding: var(--espace-controle); border-radius: 0 0 var(--rayon) var(--rayon); background: var(--fond-bloc); }
+  .controles .ouvert .alerte { background: var(--fond); }
 
-  /* L'alerte : le mot de type posé à part, au-dessus de la phrase. */
-  .alerte .type { display: block; color: var(--ton); font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
-  .alerte .chemins { display: flex; flex-wrap: wrap; gap: 4px; }
+  /* L'alerte : le mot de type sur sa ligne, l'icône centrée sur elle. */
+  .alerte .type { display: block; color: var(--ton); font-size: 10px; font-weight: 700; letter-spacing: .04em; line-height: 16px; text-transform: uppercase; }
+  .alerte > .ico { margin-top: 2px; }
+  .alerte .chemins { display: flex; flex-wrap: wrap; gap: var(--espace-serre); }
   .alerte .chemins code { padding: 0 5px; border-radius: 3px; background: var(--fond-note); font-family: var(--police-code, monospace); font-size: 11px; }
-  .alerte-actions .btn { height: 26px; }
+  .alerte .cc-chemin { margin-top: 2px; }
+  .alerte-actions .btn-texte { padding-inline: 0; }
 
   /* La liste des étapes et le détail replié. */
-  .etapes { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 12px; }
-  .etapes li { display: flex; align-items: center; gap: 8px; color: var(--texte-second); }
+  .progression { display: grid; gap: var(--espace-controle); }
+  .etapes { display: grid; gap: var(--espace-serre); margin: 0; padding: 0; list-style: none; font-size: 12px; }
+  .etapes li { display: grid; grid-template-columns: 14px minmax(0, 1fr); align-items: center; gap: var(--espace-controle); min-height: 20px; color: var(--texte-second); }
+  .etapes li > .ico { width: 14px; height: 14px; margin: 0; align-items: center; justify-content: center; }
   .etapes li.faite { color: var(--texte); }
   .etapes li.en-cours { color: var(--texte); font-weight: 600; }
-  .etapes .rond { width: 12px; height: 12px; flex: none; border: 1.5px solid var(--texte-second); border-radius: 50%; }
+  .etapes .rond { box-sizing: border-box; width: 12px; height: 12px; margin: 1px; border: 1.5px solid var(--texte-second); border-radius: 50%; }
   .etapes .en-cours .rond { border-color: var(--texte-marque); border-right-color: transparent; }
-  details.brut { border-top: 1px solid var(--filet); padding-top: 6px; color: var(--texte-second); font-size: 11px; }
-  details.brut summary { display: flex; align-items: center; gap: 6px; cursor: pointer; list-style: none; }
+  details.brut { margin-top: 2px; padding-top: 6px; border-top: 1px solid var(--filet); color: var(--texte-second); font-size: 11px; }
+  details.brut summary { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; list-style: none; }
   details.brut summary::-webkit-details-marker { display: none; }
-  details.brut p { margin: 6px 0 0 18px; font-family: var(--police-code, monospace); }
+  details.brut summary svg { flex: none; transition: transform .1s; }
+  details.brut[open] summary svg { transform: rotate(90deg); }
+  details.brut p { margin: 6px 0 0 16px; font-family: var(--police-code, monospace); }
 
   .pub-quoi.tenu { display: inline-flex; align-items: center; gap: 6px; color: var(--texte-succes); }
+  .pub-quoi.tenu .ico { margin: 0; }
+  .btn > svg { flex: none; }
   .pied-publication[data-repere]::after { top: 4px; right: 4px; }
 `;
 
@@ -343,22 +317,22 @@ const PRET = E['pied-sceau-valide'].corps;
 const BARRE = PRET.slice(PRET.indexOf('<div class="header">'), PRET.indexOf('<div class="travail">'));
 const extraire = (source, debut) => { const i = source.indexOf('<svg', source.indexOf(debut)); return source.slice(i, source.indexOf('</svg>', i) + 6); };
 const BLOQUANT = extraire(E['echec-github-repli-local'].corps, 'ico ton-bloquant');
-const LOSANGE = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8 10.1 3.9 8 6 5.9 3.9zM8 10l2.1 2.1L8 14.2l-2.1-2.1zM3.9 5.9 6 8l-2.1 2.1L1.8 8zM12.1 5.9 14.2 8l-2.1 2.1L10 8z"/></svg>';
-const CHEVRON_DROITE = '<svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg>';
-const CHEVRON_BAS = '<svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"/></svg>';
+const LOSANGE = extraire(PRET, 'mention-signe');
+const trace = (chemin) => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${chemin}"/></svg>`;
+const CHEVRON = (bas) => `<svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${bas ? 'M3.5 6 8 10.5 12.5 6' : 'M6 3.5 10.5 8 6 12.5'}"/></svg>`;
 const EXTERNE = '<svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h4v4M13 3 7.5 8.5M11 9.5V13H3V5h3.5"/></svg>';
+const FICHIER = '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 1.5h5l3 3v10H4z M9 1.5v3h3"/></svg>';
 const ICONE = {
   bloquant: `<span class="ico ton-bloquant" aria-hidden="true">${BLOQUANT}</span>`,
   verifier: '<span class="ico ton-verifier" aria-hidden="true"><svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="5.1" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 4.7a1.6 1.6 0 1 1 2.3 1.4c-.5.3-.8.6-.8 1.1" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="6" cy="8.9" r=".75" fill="currentColor"/></svg></span>',
   info: '<span class="ico ton-info" aria-hidden="true"><svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="5.6" fill="currentColor"/><path d="M6 5.2v3.6" stroke-width="1.5" style="stroke:var(--texte-sur-ton);fill:none"/><circle cx="6" cy="3.4" r=".85" style="fill:var(--texte-sur-ton)"/></svg></span>',
   tenu: '<span class="ico ton-tenu" aria-hidden="true"><svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="5.6" fill="currentColor"/><path d="M3.4 6.1l1.8 1.8 3.5-3.7" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--texte-sur-ton);fill:none"/></svg></span>',
 };
+/** Les signes des bandes, dessinés pour le carré de 24 px du socle (`.signe svg` pose le trait). */
 const SIGNES = {
-  sceau: '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.5 13.5 4v4c0 3.2-2.4 5.5-5.5 6.5C4.9 13.5 2.5 11.2 2.5 8V4z"/><path d="m5.6 8 1.7 1.7 3.1-3.3" stroke-linecap="round"/></svg>',
-  variables: '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8 13.5 5v6L8 14.2 2.5 11V5z"/><path d="M8 5.5v5M5.5 8h5" stroke-linecap="round"/></svg>',
-  tokens: '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="4" r="1.8"/><circle cx="5" cy="12" r="1.8"/><circle cx="11" cy="8" r="1.8"/><path d="M5 5.8v4.4M6.6 4.8 9.4 7"/></svg>',
-  contrat: '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 1.5h5l3 3v10H4z M9 1.5v3h3 M6 8.5h4 M6 11h4"/></svg>',
-  changement: '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5.5h9l-2.5-2.5M13.5 10.5h-9l2.5 2.5"/></svg>',
+  sceau: trace('M8 1.5 13.5 4v4c0 3.2-2.4 5.5-5.5 6.5C4.9 13.5 2.5 11.2 2.5 8V4z M5.6 8l1.7 1.7 3.1-3.3'),
+  variables: trace('M8 1.8 13.5 5v6L8 14.2 2.5 11V5z M8 5.5v5M5.5 8h5'),
+  tokens: trace('M5 2.2a1.8 1.8 0 1 0 0 3.6a1.8 1.8 0 1 0 0-3.6z M5 10.2a1.8 1.8 0 1 0 0 3.6a1.8 1.8 0 1 0 0-3.6z M11 6.2a1.8 1.8 0 1 0 0 3.6a1.8 1.8 0 1 0 0-3.6z M5 5.8v4.4 M6.6 4.8 9.4 7'),
 };
 const attribut = (repere) => (repere ? ` data-repere="${repere}"` : '');
 
@@ -380,61 +354,48 @@ function alerte(type, { mot, titre, textes = [], actions = '', suite = '', reper
 }
 
 const bouton = (libelle, variante = 'secondary', externe = false) => `<button type="button" class="btn btn-${variante}"><span>${libelle}</span>${externe ? EXTERNE : ''}</button>`;
+const chemin = (dossier, fichier) => `<p class="cc-chemin">${FICHIER}<span>${dossier}<b>${fichier}</b></span></p>`;
 
-/** La tête d'Architect : signe, nom en titre, ligne grise. */
-const tete = (sous, repere) => `<div class="vc-tete"${attribut(repere)}><div><h2><span class="signe">${LOSANGE}</span>Button / Primary</h2><div class="vc-sous">${sous}</div></div></div>`;
+/** La carte résumé de la piste B. */
+function carteDuComposant({ fichier = chemin('src/components/Button/', 'Button.contract.json'), repere } = {}) {
+  return `<section class="carte-composant"${attribut(repere)}>
+    <div class="cc-tete"><span class="signe signe-24">${LOSANGE}</span><div><h2>Button / Primary</h2><p class="cc-sous">Component set</p></div></div>
+    <dl class="cc-chiffres"><div><dt>Variants</dt><dd>24</dd></div><div><dt>Tokens</dt><dd>12</dd></div><div><dt>Pièces internes</dt><dd>1</dd></div></dl>
+    ${fichier}</section>`;
+}
 
-const APERCU = `<div class="vc-apercu"><svg viewBox="0 0 260 44" width="260" height="44" aria-hidden="true">
-  <rect x="0" y="6" width="120" height="32" rx="6" fill="#2f5bd3"/><rect x="18" y="19" width="84" height="6" rx="3" fill="#fff"/>
-  <rect x="136" y="6" width="120" height="32" rx="6" fill="#fff" stroke="#2f5bd3" stroke-width="1.5"/><rect x="154" y="19" width="84" height="6" rx="3" fill="#2f5bd3"/></svg></div>`;
-
-const AXES = [['Size', ['small', 'medium', 'large']], ['State', ['default', 'hover', 'pressed', 'disabled']], ['Icon', ['true', 'false']]];
-const VARIANTS = `<section class="variants"><div class="variants-tete"><h3>Variants<span class="meta">24</span></h3></div><div class="variants-corps">
-  ${AXES.map(([nom, valeurs]) => `<div class="axe"><span class="axe-nom">${nom}</span><span class="axe-valeurs">${valeurs.map((v) => `<span class="valeur-axe">${v}</span>`).join('')}</span></div>`).join('')}
-  </div></section>`;
-
-const CHEMIN = '<p class="cc-chemin">src/components/Button/<b>Button.contract.json</b></p>';
 const PRET_A_PUBLIER = (repere) => alerte('tenu', { titre: 'Tout est bon. Le composant peut partir.',
   textes: ['Le contrat ira dans design-system-v3, en demande de fusion.'], repere });
 
-/** Une bande de contrôle : signe, titre, détail, état. */
-function controle(signe, titre, { detail = '', ton = 'tenu', ouvert = '' } = {}) {
-  return `<div class="section-element"><div class="bande-element${ton === 'tenu' ? ' tenue' : ''}${ouvert ? ' ouverte' : ''}" role="group">
-    <span class="bande-signe">${SIGNES[signe]}</span><span class="titre">${titre}${detail ? ` <span class="detail">${detail}</span>` : ''}</span>${ICONE[ton]}</div>
-    ${ouvert ? `<div class="ouvert">${ouvert}</div>` : ''}</div>`;
+/** Une bande de contrôle : tenue sans geste, ou ouverte sur son alerte quand le contrôle échoue. */
+function controle(signe, titre, { ton = 'tenu', nombre = '', ouvert = '' } = {}) {
+  if (ton === 'tenu') {
+    return `<div class="bande-element tenue" role="group" aria-label="${titre}, tenu"><span class="signe signe-24">${SIGNES[signe]}</span>
+      <span class="titre">${titre}</span>${ICONE.tenu}</div>`;
+  }
+  return `<div><button type="button" class="bande-element" aria-expanded="true"><span class="signe signe-24">${SIGNES[signe]}</span>
+      <span class="titre">${titre}</span><span class="nombre">${ICONE[ton]}${nombre}</span>${CHEVRON(true)}</button>
+    <div class="ouvert">${ouvert}</div></div>`;
 }
 function controles(etats = {}, repere) {
-  etats = { changement: { detail: 'nouveau contrat' }, ...etats };
-  const lignes = [
-    ['sceau', 'Validé par UCM Architect', 'sceau'],
-    ['variables', 'Variables présentes dans le dépôt', 'variables'],
-    ['tokens', 'Tokens du dépôt fusionnés', 'tokens'],
-    ['contrat', 'Contrat complet', 'contrat'],
-    ['changement', 'Changements à publier', 'changement'],
-  ];
-  return `<div class="controles"${attribut(repere)}>${lignes.map(([cle, titre, signe]) => controle(signe, titre, etats[cle] ?? {})).join('')}</div>`;
+  const lignes = [['sceau', 'Validé par UCM Architect'], ['variables', 'Variables présentes dans le dépôt'], ['tokens', 'Tokens du dépôt fusionnés']];
+  return `<section class="controles"${attribut(repere)}><p class="controles-titre">Contrôles</p>
+    ${lignes.map(([cle, titre]) => controle(cle, titre, etats[cle] ?? {})).join('')}</section>`;
 }
 
 /* ---------- 2. La carte du composant ---------- */
-ecran(application(
-  `${tete('Component set · 24 variants', '1')}<div data-repere="2" style="display:grid;gap:8px">${APERCU}${VARIANTS}</div>${PRET_A_PUBLIER('3')}`,
-  pied()), 'p-a');
+ecran(application(`${carteDuComposant({ repere: '1' })}${PRET_A_PUBLIER('2')}${controles({}, '3')}`, pied()), 'b-pret');
 
 ecran(application(
-  `<section class="carte-composant" data-repere="4">${tete('Component set')}
-    <dl class="cc-chiffres"><div><dt>Variants</dt><dd>24</dd></div><div><dt>Tokens</dt><dd>12</dd></div><div><dt>Pièces internes</dt><dd>1</dd></div></dl>
-    <div data-repere="5">${CHEMIN}</div></section>${PRET_A_PUBLIER('6')}`,
-  pied()), 'p-b');
-
-ecran(application(
-  `${tete('24 variants · 3 propriétés · 12 tokens', '7')}${PRET_A_PUBLIER('8')}${controles({}, '9')}`,
-  pied()), 'p-c');
+  `${carteDuComposant({ fichier: chemin('', 'Button.contract.json') })}
+  ${alerte('tenu', { titre: 'Tout est bon. Le composant peut partir.', textes: ['Le contrat sera téléchargé sur votre poste.'], repere: '4' })}`,
+  pied({ bouton: 'Télécharger', depot: 'Export local' })), 'b-local');
 
 /* ---------- 3. Un contrôle qui échoue ---------- */
 ecran(application(
-  `${tete('24 variants · 3 propriétés · 12 tokens')}
+  `${carteDuComposant()}
   ${alerte('bloquant', { mot: 'Bloquant', titre: 'Le composant ne peut pas partir.', textes: ['Un contrôle a échoué. Corrigez-le dans Figma, puis actualisez.'], repere: '1' })}
-  ${controles({ variables: { ton: 'bloquant', detail: '2 absentes', ouvert: `<div data-repere="2">${alerte('bloquant', { mot: 'Bloquant',
+  ${controles({ variables: { ton: 'bloquant', nombre: '2', ouvert: `<div data-repere="2">${alerte('bloquant', { mot: 'Bloquant',
     titre: 'Le composant utilise 2 variables absentes des tokens du dépôt.',
     textes: ['<span class="chemins"><code>color/surface/default</code><code>spacing/200</code></span>',
       'Si elles sont nouvelles, publiez d’abord les tokens. Sinon, remplacez-les dans Figma par les variables actuelles.'],
@@ -442,46 +403,41 @@ ecran(application(
   pied({ quoi: 'Un contrôle bloque la publication', bouton: 'Publier', desactive: true, repere: '3' })), 'c-refus', { hauteur: 640 });
 
 ecran(application(
-  `${tete('24 variants · 3 propriétés · 12 tokens')}
+  `${carteDuComposant()}
   ${alerte('tenu', { titre: 'Le composant peut partir.', textes: ['Un point est à vérifier avant la fusion.'], repere: '4' })}
-  ${controles({ tokens: { ton: 'verifier', detail: 'en attente', ouvert: `<div data-repere="5">${alerte('verifier', { mot: 'À vérifier',
+  ${controles({ tokens: { ton: 'verifier', nombre: '', ouvert: `<div data-repere="5">${alerte('verifier', { mot: 'À vérifier',
     titre: 'Les tokens ne sont pas encore fusionnés dans le dépôt.',
     textes: ['Demandez à un développeur de fusionner leur demande avant celle du composant.'] })}</div>` } })}`,
   pied()), 'c-consigne', { hauteur: 640 });
 
 /* ---------- 4. Après la publication ---------- */
 ecran(application(
-  `${tete('24 variants · 3 propriétés · 12 tokens')}
-  ${alerte('tenu', { titre: 'Merge request ouverte.', textes: ['Un développeur la relit, puis la fusionne. Le composant arrive alors dans le code.', CHEMIN],
+  `${carteDuComposant()}
+  ${alerte('tenu', { titre: 'Merge request ouverte.', textes: ['Un développeur la relit, puis la fusionne. Le composant arrive alors dans le code.'],
     actions: `<span data-repere="2">${bouton('Ouvrir la merge request', 'secondary', true)}</span>`, repere: '1' })}`,
   pied({ quoi: 'Publié', tenu: true, bouton: 'Publier', desactive: true, depot: 'design-system connecté', repere: '3' })), 's1');
 
 ecran(application(
-  `${tete('24 variants · 3 propriétés · 12 tokens')}${PRET_A_PUBLIER()}${controles({}, '5')}`,
-  `<div class="pied-publication" data-etat="resultat" data-repere="4"><span class="pub-quoi tenu">${ICONE.tenu}Merge request ouverte</span>
-    <button type="button" class="pub-depot">design-system connecté</button>${bouton('Ouvrir', 'secondary', true)}</div>`), 's2');
-
-ecran(application(
-  `${tete('24 variants · 3 propriétés · 12 tokens')}
+  `${carteDuComposant()}
   ${alerte('bloquant', { mot: 'Bloquant', titre: 'La publication n’est pas partie.',
     textes: ['Le jeton GitHub n’a pas le droit d’écrire dans design-system-v3.', 'Dans GitHub, donnez-lui l’écriture sur Contents et sur Pull requests.'],
     actions: bouton('Ouvrir la configuration'),
-    suite: `<details class="brut" data-repere="8"><summary>${CHEVRON_DROITE}Réponse de GitHub</summary><p>403 : Resource not accessible by personal access token.</p></details>`, repere: '6' })}
-  ${alerte('info', { titre: 'Le contrat est téléchargé sur votre poste.', textes: ['<span class="cc-chemin"><b>Button.contract.json</b></span>'],
-    actions: '<button type="button" class="btn btn-texte"><span>Télécharger de nouveau</span></button>', repere: '7' })}`,
-  pied({ bouton: 'Réessayer' })), 's-echec', { hauteur: 640 });
+    suite: `<details class="brut" data-repere="5"><summary>${CHEVRON(false)}Réponse de GitHub</summary><p>403 : Resource not accessible by personal access token.</p></details>`, repere: '4' })}
+  ${alerte('info', { titre: 'Le contrat est téléchargé sur votre poste.', textes: [chemin('', 'Button.contract.json')],
+    actions: '<button type="button" class="btn btn-texte"><span>Télécharger de nouveau</span></button>', repere: '6' })}`,
+  pied({ bouton: 'Réessayer' })), 's-echec', { hauteur: 660 });
 
 ecran(application(
-  `${tete('24 variants · 3 propriétés · 12 tokens')}
-  <div class="progression" data-repere="9"><div class="jauge indeterminee" role="progressbar"><div class="jauge-remplissage"></div></div>
-    <ol class="etapes"><li class="faite">${ICONE.tenu}Lecture du dépôt design-system-v3</li><li class="en-cours"><span class="rond"></span>Écriture de Button.contract.json</li>
-    <li><span class="rond"></span>Ouverture de la demande de fusion</li></ol></div>`,
+  `${carteDuComposant()}
+  <div class="progression" data-repere="7"><div class="jauge indeterminee" role="progressbar"><div class="jauge-remplissage"></div></div>
+    <ol class="etapes"><li class="faite">${ICONE.tenu}<span>Lecture du dépôt design-system-v3</span></li><li class="en-cours"><span class="rond"></span><span>Écriture de Button.contract.json</span></li>
+    <li><span class="rond"></span><span>Ouverture de la demande de fusion</span></li></ol></div>`,
   pied({ bouton: 'Publier', desactive: true })), 's-cours');
 
 ecran(application(
-  `${tete('24 variants · 3 propriétés · 12 tokens')}
-  ${alerte('info', { titre: 'Déjà publié.', textes: ['Le dépôt contient déjà ce contrat, sur la branche main. Modifiez le composant dans Figma pour publier de nouveau.'], repere: '10' })}
-  ${controles({ changement: { ton: 'info', detail: 'aucun' } })}`,
+  `${carteDuComposant()}
+  ${alerte('info', { titre: 'Déjà publié.', textes: ['Le dépôt contient déjà ce contrat, sur la branche main. Modifiez le composant dans Figma pour publier de nouveau.'], repere: '8' })}
+  ${controles()}`,
   pied({ quoi: 'Rien de nouveau à publier', bouton: 'Publier', desactive: true })), 's-identique');
 </script>
 </body>
