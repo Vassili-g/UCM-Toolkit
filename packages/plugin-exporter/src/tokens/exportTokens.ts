@@ -1852,7 +1852,7 @@ function modesPerdus(
     variables: [...lecture.variables, ...lecture.variablesDistantes],
     collectionsDistantes: [], variablesDistantes: [],
   };
-  const complet = JSON.parse(construireSansLesPertes(complete).content);
+  const complet = JSON.parse(construireSansLesPertes(lecture, undefined, false, true).content);
   const reduit = JSON.parse(filtre.content);
   type Feuille = { $value: unknown; $type?: string; $extensions?: Record<string, any> };
   type Declaration = { modes: string[]; default: string; extensions?: Record<string, unknown> };
@@ -2042,6 +2042,236 @@ function constaterLesModesPerdus(pertes: ReadonlyMap<string, PerteDeModes>, ctx:
 }
 
 /**
+ * Parcourt les chaînes d'alias que les valeurs de `origines` ouvrent, une origine après l'autre : dans chaque mode de sa collection
+ * (`racines`, avec les seuls modes publiés) et dans chaque surcharge d'extension, en gardant d'un bout à l'autre le nom normalisé
+ * du mode. Une cible se lit dans la collection de `connues`, dans le mode de ce nom, sinon dans son mode par défaut. `atteint` reçoit
+ * chaque cible, lisible ou non. `elargir` dit qu'une variable atteinte est publiée par le fichier : elle porte alors ses valeurs de
+ * tous ses modes, et la chaîne les suit aussi.
+ * Seul parcours des chaînes que le relevé des collections et la publication des libraries partagent.
+ */
+export function parcourirLesChaines(
+  origines: Iterable<Variable>,
+  contexte: {
+    racines: ReadonlyMap<string, VariableCollection>;
+    connues: Map<string, VariableCollection>;
+    variables: ReadonlyMap<string, Variable>;
+    axes: ReadonlyMap<string, AxeDeCollection>;
+  },
+  atteint: (origine: Variable, id: string, variable: Variable | undefined) => void,
+  elargir: (variable: Variable) => boolean = () => false,
+): void {
+  for (const origine of origines) {
+    const collection = contexte.racines.get(origine.variableCollectionId);
+    if (!collection) continue;
+    const enAttente: { id: string; mode: string }[] = [];
+    const ajouter = (valeur: unknown, mode: string) => {
+      for (const cible of aliasCites(valeur)) enAttente.push({ id: cible.id, mode });
+    };
+    for (const mode of collection.modes) ajouter(origine.valuesByMode[mode.modeId], normalizeName(mode.name));
+    for (const extension of contexte.axes.get(collection.id)?.extensions ?? []) {
+      for (const [modeId, valeur] of Object.entries(extension.collection.variableOverrides[origine.id] ?? {})) {
+        const mode = extension.modeRacine.get(modeId);
+        if (mode !== undefined) ajouter(valeur, mode);
+      }
+    }
+    const vus = new Set<string>();
+    const elargies = new Set<string>();
+    for (let rang = 0; rang < enAttente.length; rang++) {
+      const { id, mode } = enAttente[rang];
+      const cle = `${id}\u0000${mode}`;
+      if (vus.has(cle)) continue;
+      vus.add(cle);
+      const variable = contexte.variables.get(id);
+      atteint(origine, id, variable);
+      if (!variable) continue;
+      const proprietaire = contexte.connues.get(variable.variableCollectionId);
+      if (!proprietaire) continue;
+      if (!elargies.has(id) && elargir(variable)) {
+        elargies.add(id);
+        for (const modeDeLaCible of proprietaire.modes) ajouter(variable.valuesByMode[modeDeLaCible.modeId], normalizeName(modeDeLaCible.name));
+      }
+      ajouter(valeurDansLeMode(variable, mode, { collectionById: contexte.connues }), mode);
+    }
+  }
+}
+
+/** Les modes d'une collection, normalisés et triés : deux versions les partagent quand ces listes sont égales. */
+const modesNormalises = (collection: VariableCollection) => collection.modes.map((mode) => normalizeName(mode.name)).sort().join('\u0000');
+
+/**
+ * Plusieurs versions d'une collection de library, de même `key`, publient sous un seul préfixe. Leurs modes
+ * se concilient si elles portent les mêmes, ou si aucune n'en a plusieurs ; sinon le fichier ne dit pas
+ * à quel mode de l'axe appartient la valeur de chaque version.
+ */
+export function modesEnConflit(versions: readonly VariableCollection[]): boolean {
+  return versions.length > 1 && versions.some((version) => version.modes.length > 1)
+    && versions.some((version) => modesNormalises(version) !== modesNormalises(versions[0]));
+}
+
+/**
+ * La version d'une collection de library qui donne son nom et ses modes : celle qui porte le plus de variables, la première
+ * à égalité. Seul choix de la version principale, pour le relevé et pour la publication.
+ */
+export function versionPrincipale<T extends { nombre: number }>(versions: readonly T[]): T {
+  return versions.reduce((meilleure, version) => (version.nombre > meilleure.nombre ? version : meilleure));
+}
+
+/** Ce que le fichier publie d'une library cochée : une collection, ses autres versions, et les variables atteintes. */
+type BibliothequePubliee = { cle: string; principale: VariableCollection; versions: VariableCollection[] };
+
+type BibliothequesPubliees = {
+  /** Les collections que le fichier ajoute aux collections locales : la version principale de chaque library. */
+  principales: VariableCollection[];
+  /** Les autres versions, sous le préfixe de la principale : leurs variables se rangent sous un seul préfixe. */
+  secondaires: VariableCollection[];
+  variables: Variable[];
+  parCle: BibliothequePubliee[];
+};
+
+const SANS_BIBLIOTHEQUE: BibliothequesPubliees = { principales: [], secondaires: [], variables: [], parCle: [] };
+
+/** La collection en objet simple, sous un autre nom : l'objet de Figma ne se copie pas. */
+function sousLeNom(collection: VariableCollection, nom: string): VariableCollection {
+  return {
+    id: collection.id, name: nom, key: collection.key, defaultModeId: collection.defaultModeId,
+    variableIds: collection.variableIds, modes: collection.modes,
+  } as unknown as VariableCollection;
+}
+
+/**
+ * Les variables de library que le fichier publie : celles des libraries cochées que les valeurs exportées atteignent, directement ou
+ * par une chaîne qui traverse des variables exclues, de library décochée ou de library cochée. Une library cochée que
+ * rien n'atteint ne publie rien. Les collections d'une même `key` se rangent sous le préfixe de la version principale.
+ */
+function bibliothequesAPublier(
+  lecture: LectureDesVariables,
+  cochees: ReadonlySet<string>,
+  perimetre: PerimetreDeLExport,
+): BibliothequesPubliees {
+  const distantes = lecture.collectionsDistantes.filter((collection) => !estUneExtension(collection) && cochees.has(collection.key));
+  if (distantes.length === 0) return SANS_BIBLIOTHEQUE;
+  const aPublier = new Set(distantes.map(({ id }) => id));
+  const racines = new Map(perimetre.collections.map((collection) => [collection.id, collection]));
+  const connues = new Map([...lecture.collections, ...lecture.collectionsDistantes].map((collection) => [collection.id, collection]));
+  const variables = new Map([...lecture.variables, ...lecture.variablesDistantes].map((variable) => [variable.id, variable]));
+  const { variableByPath } = indexVariables(perimetre.variables, racines);
+  const { axes } = axesDesCollections(perimetre.collections);
+  const atteintes = new Set<string>();
+  parcourirLesChaines(
+    variableByPath.values(), { racines, connues, variables, axes },
+    (_origine, id, variable) => { if (variable && aPublier.has(variable.variableCollectionId)) atteintes.add(id); },
+    (variable) => aPublier.has(variable.variableCollectionId),
+  );
+  const publiees = lecture.variablesDistantes.filter(({ id }) => atteintes.has(id));
+  const nombreParCollection = new Map<string, number>();
+  for (const variable of publiees) nombreParCollection.set(variable.variableCollectionId, (nombreParCollection.get(variable.variableCollectionId) ?? 0) + 1);
+
+  const parCle = new Map<string, { collection: VariableCollection; nombre: number }[]>();
+  for (const collection of distantes) {
+    const nombre = nombreParCollection.get(collection.id) ?? 0;
+    if (nombre === 0) continue;
+    parCle.set(collection.key, [...(parCle.get(collection.key) ?? []), { collection, nombre }]);
+  }
+  const principales: VariableCollection[] = [];
+  const secondaires: VariableCollection[] = [];
+  const bibliotheques: BibliothequePubliee[] = [];
+  for (const [cle, versions] of parCle) {
+    const { collection: principale } = versionPrincipale(versions);
+    principales.push(principale);
+    for (const { collection } of versions) {
+      if (collection === principale) continue;
+      secondaires.push(prefixeDeCollection(collection.name) === prefixeDeCollection(principale.name) ? collection : sousLeNom(collection, principale.name));
+    }
+    bibliotheques.push({ cle, principale, versions: versions.map(({ collection }) => collection) });
+  }
+  return { principales, secondaires, variables: publiees, parCle: bibliotheques };
+}
+
+/** Une collection locale ou une library, telle que le designer la voit dans la liste. */
+export type PorteurDeConflit = { sorte: 'collection' | 'library'; id: string; nom: string };
+
+/**
+ * Ce qui empêche de publier le choix tel quel, et que la carte de chaque porteur doit dire : une library publiée de même préfixe
+ * qu'une autre collection publiée, locale ou de library, ou deux versions d'une collection de library dont les modes ne se concilient pas.
+ * `id` d'une library : sa `key`.
+ */
+export type ConflitDePublication = {
+  genre: 'prefixe-partage' | 'versions-de-library';
+  /** Le préfixe partagé, ou la `key` de la library. */
+  cibleId: string;
+  porteurs: PorteurDeConflit[];
+};
+
+/** Les collections locales que le fichier publie : au moins une de leurs variables est exportée. */
+function localesPubliees(collections: readonly VariableCollection[], variables: readonly Variable[]): VariableCollection[] {
+  const avecVariables = new Set(variables.map(({ variableCollectionId }) => variableCollectionId));
+  return collections.filter((collection) => !estUneExtension(collection) && avecVariables.has(collection.id));
+}
+
+function conflitsDeLaPublication(locales: readonly VariableCollection[], bibliotheques: readonly BibliothequePubliee[]): ConflitDePublication[] {
+  const unites: PorteurDeConflit[] = [
+    ...locales.map((collection): PorteurDeConflit => ({ sorte: 'collection', id: collection.id, nom: collection.name })),
+    ...bibliotheques.map(({ cle, principale }): PorteurDeConflit => ({ sorte: 'library', id: cle, nom: principale.name })),
+  ];
+  const parPrefixe = new Map<string, PorteurDeConflit[]>();
+  for (const unite of unites) {
+    const prefixe = prefixeDeCollection(unite.nom);
+    // Un préfixe vide a déjà son constat, celui des axes.
+    if (prefixe) parPrefixe.set(prefixe, [...(parPrefixe.get(prefixe) ?? []), unite]);
+  }
+  const conflits: ConflitDePublication[] = [];
+  for (const [prefixe, porteurs] of [...parPrefixe].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+    // Deux collections locales de même préfixe gardent leur constat d'avant : les axes et les collisions de chemin.
+    if (porteurs.length > 1 && porteurs.some(({ sorte }) => sorte === 'library')) conflits.push({ genre: 'prefixe-partage', cibleId: prefixe, porteurs });
+  }
+  for (const { cle, principale, versions } of bibliotheques) {
+    if (modesEnConflit(versions)) conflits.push({ genre: 'versions-de-library', cibleId: cle, porteurs: [{ sorte: 'library', id: cle, nom: principale.name }] });
+  }
+  return conflits;
+}
+
+/** Les keys des libraries que le choix coche. */
+const librariesCochees = (choix: EtatDuChoix | undefined): ReadonlySet<string> =>
+  new Set((choix?.libraries ?? []).filter(({ exportee }) => exportee).map(({ key }) => key));
+
+/**
+ * Les conflits que ce choix donne : ceux que `construireLesTokens` écrit en points bloquants, rendus par porteur
+ * pour les cartes de la liste. Même calcul que l'export, sans construire le fichier.
+ */
+export function conflitsDePublication(lecture: LectureDesVariables, choix: EtatDuChoix | undefined): ConflitDePublication[] {
+  const perimetre = perimetreDeLExport(lecture, choix);
+  const bibliotheques = bibliothequesAPublier(lecture, librariesCochees(choix), perimetre);
+  return conflitsDeLaPublication(localesPubliees(perimetre.collections, perimetre.variables), bibliotheques.parCle);
+}
+
+/** Dit chaque conflit de publication en point bloquant : le fichier se lirait sans ambiguïté seulement après la correction du designer. */
+function constaterLesConflits(conflits: readonly ConflitDePublication[], bibliotheques: readonly BibliothequePubliee[], warnings: string[]): void {
+  const libelle = ({ sorte, nom }: PorteurDeConflit) => `${sorte === 'library' ? 'Library' : 'Collection'} « ${nom} »`;
+  for (const conflit of conflits) {
+    if (conflit.genre === 'prefixe-partage') {
+      warnings.push(noterLesParties(warnings, {
+        severite: 'danger',
+        famille: 'fichier',
+        titre: `Des collections publiées donnent le même préfixe « ${conflit.cibleId} » :`,
+        elements: conflit.porteurs.map(libelle),
+        impact: 'Leurs variables se mêlent sous le même nom dans le fichier de tokens, et le développeur ne peut pas les distinguer.',
+        action: 'Renommez l’une de ces collections, ou décochez-en une, puis relancez l’export.',
+      }));
+      continue;
+    }
+    const versions = bibliotheques.find(({ cle }) => cle === conflit.cibleId)?.versions ?? [];
+    warnings.push(noterLesParties(warnings, {
+      severite: 'danger',
+      famille: 'fichier',
+      titre: `La library « ${conflit.porteurs[0].nom} » est lue en plusieurs versions dont les modes diffèrent :`,
+      elements: versions.map((version) => `« ${version.name} » : ${version.modes.map(({ name }) => name).join(', ')}`),
+      impact: 'Le fichier ne peut pas dire à quel mode appartient la valeur de chaque version.',
+      action: 'Mettez à jour la library dans ce fichier Figma, pour que ses variables viennent d’une seule version, puis relancez l’export.',
+    }));
+  }
+}
+
+/**
  * Le choix, rangé comme `rangerLeChoix` l'écrit, après un tri qui rend l'octet indépendant de l'ordre
  * où le poste le tenait : les exclusions se trient, les entrées se rangent par préfixe puis par leurs
  * identifiants. L'ordre de `ids` ne se trie pas, il dit lequel est le plus ancien.
@@ -2068,21 +2298,30 @@ export function construireLesTokens(lecture: LectureDesVariables, choix?: EtatDu
   return construireSansLesPertes(lecture, choix, true);
 }
 
-function construireSansLesPertes(lecture: LectureDesVariables, choix?: EtatDuChoix, verifierLesPertes = false): TokensExport {
+/**
+ * `toutesLesLibraries` : le fichier de référence des pertes, où chaque library lue est cochée. Sans lui, seules les libraries
+ * que le choix coche publient leurs variables.
+ */
+function construireSansLesPertes(lecture: LectureDesVariables, choix?: EtatDuChoix, verifierLesPertes = false, toutesLesLibraries = false): TokensExport {
   const { document } = lecture;
 
   if (lecture.variables.length === 0) {
     throw new TokensExportError('Ce fichier ne contient aucune variable locale. Ouvrez le fichier qui contient vos variables, puis relancez l’analyse.');
   }
   const perimetre = perimetreDeLExport(lecture, choix);
-  const { collections, variables } = perimetre;
-  if (variables.length === 0) {
+  if (perimetre.variables.length === 0) {
     throw new TokensExportError('Le choix exclut toutes les variables du fichier. Cochez au moins une collection ou un dossier, puis relancez l’export.');
   }
 
+  // Les variables que le fichier publie : les locales du choix, et celles des libraries cochées que leurs valeurs atteignent.
+  const bibliotheques = bibliothequesAPublier(
+    lecture, toutesLesLibraries ? new Set(lecture.collectionsDistantes.map(({ key }) => key)) : librariesCochees(choix), perimetre,
+  );
+  const collections = [...perimetre.collections, ...bibliotheques.principales, ...bibliotheques.secondaires];
+  const variables = [...perimetre.variables, ...bibliotheques.variables];
   // Les variables et les collections connues, exportées ou non, locales ou de library : leurs valeurs servent aux
   // chaînes d'alias (D2) et aux décisions de type. Les collections exportées ne portent que les modes publiés.
-  // Une library ne publie encore aucune variable (1.8) : ses variables se lisent, jamais ne se citent.
+  // Une library décochée ne publie rien : ses variables se lisent, jamais ne se citent.
   const collectionConnueById = new Map([...lecture.collections, ...lecture.collectionsDistantes].map((collection) => [collection.id, collection]));
   const collectionById = new Map(collections.map((collection) => [collection.id, collection]));
   const variableById = new Map([...lecture.variables, ...lecture.variablesDistantes].map((variable) => [variable.id, variable]));
@@ -2093,7 +2332,15 @@ function construireSansLesPertes(lecture: LectureDesVariables, choix?: EtatDuCho
   // Les collisions arrivent déjà découpées : elles sont poussées par le même
   // chemin que les autres, pour que leurs parties entrent au registre.
   const warnings: string[] = [];
-  const { axes, points: pointsDesAxes } = axesDesCollections(collections);
+  // Les autres versions d'une collection de library ne comptent pas une seconde fois dans la décision des axes : elles
+  // prennent l'axe de la principale, quand leurs modes se concilient avec les siens.
+  const secondaires = new Set(bibliotheques.secondaires.map(({ id }) => id));
+  const { axes, points: pointsDesAxes } = axesDesCollections(collections.filter(({ id }) => !secondaires.has(id)));
+  for (const { principale, versions } of bibliotheques.parCle) {
+    const axe = axes.get(principale.id);
+    if (!axe || modesEnConflit(versions)) continue;
+    for (const version of versions) if (version !== principale) axes.set(version.id, axe);
+  }
   for (const point of [
     ...modeCollisionWarnings(collections),
     ...pointsDesAxes,
@@ -2101,6 +2348,7 @@ function construireSansLesPertes(lecture: LectureDesVariables, choix?: EtatDuCho
   ]) {
     warnings.push(noterLesParties(warnings, point));
   }
+  constaterLesConflits(conflitsDeLaPublication(localesPubliees(perimetre.collections, perimetre.variables), bibliotheques.parCle), bibliotheques.parCle, warnings);
   avertissementDeProfil(document, warnings);
 
   // Les easings sans courbe sortent de l'index avant les deux décisions de
@@ -2119,6 +2367,8 @@ function construireSansLesPertes(lecture: LectureDesVariables, choix?: EtatDuCho
     return proprietaire ? [[variable.id, joinTokenPath(proprietaire.name, variable.name)]] : [];
   }));
   const cheminsConnus = new Map([...pathById, ...perimetre.cheminsEcartes, ...cheminsDeLibrary]);
+  // Une variable de library publiée garde le chemin que le fichier lui donne, sous le préfixe de sa collection principale.
+  for (const [id, chemin] of pathById) cheminsConnus.set(id, chemin);
   const graphe = { collectionById: collectionConnueById, variableById, pathById: cheminsConnus };
   const graisses = graissesNumeriques(graphe);
   if (lecture.stylesDeTexteIllisibles) {
@@ -2151,7 +2401,7 @@ function construireSansLesPertes(lecture: LectureDesVariables, choix?: EtatDuCho
   // Les variables que la chaîne lit sans les publier : écartées par le choix, ou de library lisible.
   const resolubles = [
     ...lecture.variables.filter(({ id }) => perimetre.cheminsEcartes.has(id)),
-    ...lecture.variablesDistantes.filter(({ id }) => cheminsDeLibrary.has(id)),
+    ...lecture.variablesDistantes.filter(({ id }) => cheminsDeLibrary.has(id) && !pathById.has(id)),
   ];
   ctx.dejaDits = constaterLesAliasesManquants(collections, collectionById, variableByPath.values(), axes, easingsEcartees, perimetre.modesEcartes, resolubles, warnings);
 

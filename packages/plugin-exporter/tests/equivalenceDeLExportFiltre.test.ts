@@ -6,8 +6,9 @@
  * est nommée ; chaque variable nommée s'écarte réellement. Les combinaisons d'exclusions viennent d'un générateur à graine
  * fixe : le test rejoue les mêmes à chaque lancement.
  *
- * Une library cochée ne publie encore aucune variable (1.8) : l'export complet de référence la traite comme une collection
- * locale, et l'export filtré, cochée ou non, la résout en valeurs.
+ * Une library cochée publie ses variables atteintes (1.8) : l'export complet de référence la traite comme une collection
+ * locale, et l'export filtré la publie cochée, ou la résout en valeurs décochée. Chaque tirage coche ou non chaque library ;
+ * une library décochée ne publie aucune de ses variables.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -172,16 +173,26 @@ test('200 combinaisons tirées au sort : aucune perte sans constat, aucun consta
   let bloquees = 0;
   let ecarts = 0;
   let tentatives = 0;
+  let avecLibrary = 0;
   while (jugees < 200 && tentatives < 400) {
     tentatives++;
-    const verdict = juger(b, tiree(b, hasard), `combinaison ${tentatives}`);
+    const etat = tiree(b, hasard);
+    const verdict = juger(b, etat, `combinaison ${tentatives}`);
     if (!verdict) continue;
     jugees++;
     if (verdict.bloque) bloquees++;
     ecarts += verdict.ecarts.length;
+    const publiees = new Set([...feuillesParCle(verdict.arbre).keys()].filter((cle) => cle.startsWith('library-')));
+    const cochees = etat.libraries.filter(({ exportee }) => exportee).map(({ key }) => key);
+    if (publiees.size > 0) avecLibrary++;
+    // Une variable de library ne sort que si sa library est cochée.
+    if (!cochees.includes('socle-partage-key')) assert.equal([...publiees].some((cle) => cle.startsWith('library-chaine-')), false, `combinaison ${tentatives}`);
+    if (!cochees.includes('design-system-v3-key')) assert.equal([...publiees].some((cle) => cle.startsWith('library-system-')), false, `combinaison ${tentatives}`);
   }
-  t.diagnostic(`${jugees} combinaisons jugées, ${bloquees} bloquées, ${ecarts} écarts nommés, ${(performance.now() - debut).toFixed(0)} ms`);
+  t.diagnostic(`${jugees} combinaisons jugées, ${bloquees} bloquées, ${avecLibrary} avec une library publiée, ${ecarts} écarts nommés, ${(performance.now() - debut).toFixed(0)} ms`);
   assert.equal(jugees, 200);
+  // Le tirage coche les libraries : sans cas où elles publient, le test ne les éprouverait pas.
+  assert.ok(avecLibrary >= 40, `${avecLibrary} combinaisons publient une library`);
   // Le tirage rend les deux cas : sans lui, le test passerait sans rien éprouver.
   assert.ok(bloquees >= 20 && jugees - bloquees >= 20, `${bloquees} bloquées sur ${jugees}`);
 });

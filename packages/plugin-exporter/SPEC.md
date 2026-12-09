@@ -798,6 +798,21 @@ la feuille, sinon son mode par défaut. La chaîne garde le nom du mode de la
 feuille d'un bout à l'autre. Elle ne cite pas une variable exportée dont ce mode
 est écarté : la feuille porte alors la valeur finale.
 
+**Une library cochée publie les variables que les valeurs exportées atteignent.**
+`bibliothequesAPublier` suit les chaînes des valeurs exportées par
+`parcourirLesChaines`, le parcours que le relevé des collections emploie aussi.
+Les variables atteintes et celles que leurs chaînes traversent sortent sous le
+préfixe de leur collection, avec tous leurs modes. Une library à plusieurs modes
+devient un axe. Les versions d'une collection de même `key` publient sous le
+préfixe de la version principale, celle qui porte le plus de variables
+(`versionPrincipale`). Elles prennent son axe quand leurs modes se concilient.
+Une library décochée ne publie rien et donne ses valeurs (D2).
+`conflitsDePublication` rend deux conflits bloquants. Le premier vient d'une
+library publiée au même préfixe qu'une autre collection publiée. Le second vient
+de versions de library aux modes inconciliables : l'une a plusieurs modes, et
+leurs modes diffèrent. Deux collections locales de même préfixe gardent les
+constats des axes et des collisions de chemin.
+
 `buildLeaf` écrit `com.ucm.aliasOpacity` (`EXTENSION_ALIAS_OPACITE_TOKENS`) en
 dernier dans `$extensions`, par nom de mode normalisé, et pour les seuls modes
 dont la valeur est une couleur composée. `reference` cite la première couleur
@@ -809,7 +824,7 @@ sans autre opacité traversée. Une référence sans cible exportée est omise, 
 mode écrit aussi l'extension.
 
 **Un export filtré ne perd aucune valeur sans le dire.** `modesPerdus` compare
-les feuilles produites à l'export complet avec la library, par le lecteur du kit
+les feuilles produites à l'export complet, où chaque library lue est cochée, par le lecteur du kit
 qui choisit les modes et les surcharges. Chaque variable exportée qui perd une
 valeur est nommée dans un constat bloquant, relais exportés compris. Deux formes
 qui donnent la même valeur finale ne produisent aucun constat.
