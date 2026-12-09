@@ -5,7 +5,7 @@ Ce plan suit la piste P34 de `docs/notes/Recherches/Evolutions globales/pistes.j
 ## Règle du plan
 
 - Le sceau sert seulement le mode structure UCM. Le signal est la déclaration du fichier lue par `architectureDuDocument` du kit (`packages/kit/src/referentiel/produits.ts`), seule lecture admise : seule la valeur `ucm` fait poser, montrer ou exiger un sceau. Un fichier `libre` ou sans déclaration ne voit aucun sceau, aucun état « sans sceau » ni aucun renvoi vers Architect, dans Architect comme dans l'Exporter. Chaque lot de code teste ce cas.
-- L'empreinte est celle du contrat publié, sans `meta` ni diagnostics (décision 1). Les deux plugins la calculent par la même fonction du kit, sur le contrat que la même fonction du socle assemble. Aucune règle de projection ne s'écrit dans un plugin.
+- L'empreinte est celle du composant Figma, depuis l'étape 6 (décision 14). Elle remplace l'empreinte du contrat publié des cases 2.1 à 4.1. Les deux plugins la calculent par la même fonction, sur le même parcours du composant. Aucune règle de projection ne s'écrit dans un plugin.
 - Les tests emploient des composants inventés (`BaliseAction`, `Pastille`, la pièce `.anneau`).
 - Chaque lot de code commence par ses tests rouges, et en donne le nombre avant le code.
 - Le lot 2.1 change le contenu publiable du kit : il monte le chiffre du bas de sa version, avec `packages/kit/CHANGELOG.md`, les pins de la CLI et de l'adaptateur et les tests de la racine. Les paquets se publient une seule fois, à la case 5.3.
@@ -63,9 +63,41 @@ Ce plan suit la piste P34 de `docs/notes/Recherches/Evolutions globales/pistes.j
 - [x] 5.1 (eae6e3b7) Documents. Conversation principale. Dépend de : 3.3, 4.1. `packages/plugin-architect/SPEC.md` : forme du sceau, condition de pose. `packages/plugin-exporter/SPEC.md` : le refus et l'exemption. `CONCEPT.md` : le sceau entre Architect et l'Exporter. `docs/guides/POUR-LES-DESIGNERS.md` : valider dans Architect avant d'exporter.
 - [x] 5.2 (73a2828a) Vérification complète par un `verificateur` : `npm test`, `npm run typecheck`, `npm run build`, `npm run vues`, puis `npm run build:plugin -- architect` et `npm run build:plugin -- exporter`. Dépend de : 5.1.
 - [x] 5.3 (7f81194e, kit 0.19.52, CLI 0.4.82, adaptateur 0.3.84) Publication de `@ucm-kit/core`, de la CLI et de l'adaptateur, selon la skill `publier-paquets`. Dépend de : 5.2.
-- [ ] 5.4 (mainteneur). Relevés Figma de la section « Survie du sceau dans Figma » de la recherche. Aucun lot ne les attend : un sceau perdu demande seulement une nouvelle validation. Leurs résultats complètent la recherche.
-- [ ] 5.5 (mainteneur). Recette dans Figma : un composant validé par Architect publie ; une retouche de l'hôte, puis d'une pièce interne, refuse l'export avec le renvoi vers Architect ; un déplacement sur la page publie ; un fichier sans déclaration publie. Dépend de : 3.7, 5.3 et la case 4.4 de P23.
-- [ ] 5.6 Archivage du sujet. Skill `archiver-un-sujet`. Dépend de : 5.5.
+- [ ] 5.4 (mainteneur, après l'étape 6). Relevés Figma de la section « Survie du sceau dans Figma » de la recherche. Aucun lot ne les attend : un sceau perdu demande seulement une nouvelle validation. Leurs résultats complètent la recherche.
+- [ ] 5.5 (mainteneur). Recette dans Figma, remplacée par la case 6.7. Le premier passage du 09/12/2026 a trouvé le défaut qui ouvre l'étape 6 : un padding de 0 passé à 15px sans token, puis une couleur déliée en hex brut, publient malgré le sceau.
+- [ ] 5.6 Archivage du sujet. Skill `archiver-un-sujet`. Dépend de : 6.7.
+
+## Étape 6. Empreinte du composant
+
+Le 09/12/2026, la recette 5.5 montre que l'empreinte du contrat laisse passer une retouche. Une valeur écrite sans token produit seulement un diagnostic dans `meta`, que l'empreinte exclut (décision 1, test 3 de la case 2.1). Le mainteneur décide que le sceau couvre désormais le composant Figma : toute retouche faite depuis la validation refuse l'export. Le coût accepté est une revalidation plus fréquente, car un composant validé et exporté change rarement. Figma ne donne aucune date de modification par calque (recherche, section « Empreinte du composant »), donc l'horodatage est exclu.
+
+Règles de l'étape :
+
+- L'empreinte hache une projection fermée du composant : une liste écrite des propriétés lues, par type de calque. Une propriété hors de la liste ne compte pas. Une nouvelle propriété de l'API Figma ne change donc aucune empreinte.
+- Le parcours part du component set ou du composant autonome. Il couvre chaque variante et chaque calque, masqués compris. Un calque se désigne par son chemin (rang et nom depuis la variante), jamais par `node.id`.
+- Une valeur liée se hache par l'identifiant de sa variable, jamais par sa valeur résolue. Un changement d'alias dans la library ne casse donc pas le sceau.
+- Un nombre s'arrondit à deux décimales avant le hachage.
+- Une instance imbriquée se hache par la clé de son composant principal, les valeurs de ses propriétés de composant et ses overrides directs. Son contenu intérieur appartient à son propre composant. Une mise à jour de library qui ne touche pas ces valeurs ne casse pas le sceau.
+- Sont exclus : la position du component set ou du composant autonome sur la page, `absoluteTransform`, `absoluteBoundingBox`, la largeur et la hauteur d'un calque dont la taille suit son contenu (`HUG`, texte en taille automatique), les suffixes `#…` des noms de propriétés de composant, les données de plugin et la marque visible de la case 3.5.
+- `VERSION_DE_L_EMPREINTE` passe à 2. Tous les sceaux posés deviennent `perime-version`, et le designer revalide une fois chaque composant dans Architect.
+- Ce qui reste du sceau : sa forme, `ecrireLeSceau`, `lireLeSceau`, `verdictDuSceau`, les clés d'Ignorer, la condition de pose de la case 3.2, la marque visible, le refus de la case 4.1 et l'exemption d'un fichier `libre` ou sans déclaration.
+
+- [ ] 6.1 Liste des propriétés hachées. Conversation principale. Le relevé lit ce qu'Architect parcourt déjà (`packages/plugin-socle/src/composant/analyse/acquisition.ts`, `faits.ts`) et en tire, par type de calque (cadre, texte, instance, vecteur, groupe), les propriétés hachées et les exclusions. La liste entre dans la recherche, section « Empreinte du composant », avec une ligne par propriété et sa raison. Sortie : la liste, et les questions au mainteneur s'il en reste.
+- [ ] 6.2 Empreinte du composant dans le kit. Agent : `implementeur-exigeant` (Architect et l'Exporter doivent rendre la même empreinte). Dépend de : 6.1.
+  - Objectif : `packages/kit/src/protocoles/sceau.ts` porte `empreinteDuComposant(projection)` et la forme de la projection. Le parcours de Figma qui construit la projection vit dans le socle (`packages/plugin-socle/src/sceau/`), car il lit l'API Figma, et les deux plugins l'appellent. `empreinteDuContrat` et `projectionCanoniqueDuContrat` sortent du kit. `VERSION_DE_L_EMPREINTE` passe à 2.
+  - Tests d'abord : (1) deux lectures du même composant inventé (`BaliseAction`, deux variantes, une pièce `.anneau`) donnent la même empreinte ; (2) chaque propriété de la liste 6.1, retouchée seule, change l'empreinte, dont un padding de 0 à 15 sans token, une couleur liée passée en hex brut et un token remplacé par un autre ; (3) chaque exclusion, retouchée seule, ne la change pas, dont un déplacement sur la page et un changement d'alias de la variable liée ; (4) une valeur à `1296.999755859375` et la même à `1297` donnent la même empreinte ; (5) un calque masqué retouché change l'empreinte ; (6) l'ordre de lecture des clés ne change rien.
+  - Fin : `npm run test --workspace @ucm-kit/core`, `npm run test:paquet -- socle`, `npm run typecheck`.
+- [ ] 6.3 Architect pose le sceau sur l'empreinte du composant. Agent : `implementeur-exigeant`. Dépend de : 6.2.
+  - Objectif : `packages/plugin-architect/src/ecriture/sceau.ts` et `src/sandbox/sceau.ts` reçoivent la projection du composant au lieu du contrat. Le contrat assemblé de la case 3.1 sort de l'analyse s'il n'a pas d'autre lecteur que le sceau ; sinon il reste, et le rapport nomme son lecteur. La condition de pose de la case 3.2 ne change pas.
+  - Tests : les tests de `packages/plugin-architect/tests/sceau.test.ts` passent sur l'empreinte du composant. `contratAssemble.test.ts` sort avec le contrat assemblé, ou reste avec lui.
+  - Fin : `npm run test:paquet -- architect`, `npm run typecheck`.
+- [ ] 6.4 L'Exporter juge sur l'empreinte du composant. Agent : `implementeur-exigeant`. Dépend de : 6.2. Entre dans la file de l'Exporter de P23, après `git status`.
+  - Objectif : `packages/plugin-exporter/src/sceau.ts` relit le composant à l'analyse, puis au lancement de Publier et du téléchargement local, et compare son empreinte au sceau. Le refus, son texte et le pied de la case 4.4 de P23 ne changent pas.
+  - Tests, du message `publier` au contenu passé à `Forge.publier` : (1) un composant scellé publie ; (2) un padding de 0 à 15px sans token refuse ; (3) une couleur liée passée en hex brut refuse ; (4) un token remplacé par un autre refuse ; (5) un déplacement sur la page publie ; (6) une retouche d'une pièce interne refuse ; (7) un changement d'alias dans la library publie ; (8) un fichier `libre`, puis sans déclaration, publient. Le test « une retouche sans effet sur le contrat laisse publier » (`tests/code.test.ts`) sort : toute retouche refuse désormais.
+  - Fin : `npm run test:paquet -- exporter`, `npm run typecheck`.
+- [ ] 6.5 Nettoyage et documents. Conversation principale, puis `executant` pour la liste. Dépend de : 6.3, 6.4. `rg "empreinteDuContrat|projectionCanoniqueDuContrat|empreinte du contrat"` ne rend plus rien hors de l'historique : `CHANGELOG.md` du kit, cartes et invariants d'Architect, du socle et de l'Exporter, `packages/plugin-architect/SPEC.md`, `packages/plugin-exporter/SPEC.md`, `CONCEPT.md`. Les plans et recherches archivés ne se réécrivent pas. `npm run agents:diff` ne liste plus aucun document à relire.
+- [ ] 6.6 Vérification complète par un `verificateur`, puis publication du kit, de la CLI et de l'adaptateur (skill `publier-paquets`), puis `npm run build:plugin -- architect` et `npm run build:plugin -- exporter`. Dépend de : 6.5.
+- [ ] 6.7 (mainteneur). Recette pas à pas dans Figma, que la conversation principale écrit dans `RECETTE-EMPREINTE.md` de ce dossier : un geste, son résultat attendu, une case par ligne. Le premier geste vérifie l'interrupteur « Ce fichier suit l'architecture UCM » d'Architect. Architect reste fermé pendant chaque retouche. Dépend de : 6.6.
 
 ## Ordre et parallélisme
 
@@ -73,3 +105,4 @@ Ce plan suit la piste P34 de `docs/notes/Recherches/Evolutions globales/pistes.j
 2. 3.2, puis 3.3, dans Architect. 3.4 en parallèle de 3.3 ; 3.5 après la décision du mainteneur sur 3.4.
 3. 4.1 dans la file de l'Exporter de P23, après la case 4.3 de P23.
 4. Étape 5.
+5. Étape 6 : 6.1, puis 6.2, puis 6.3 et 6.4 en parallèle (deux paquets distincts), puis 6.5 à 6.7.

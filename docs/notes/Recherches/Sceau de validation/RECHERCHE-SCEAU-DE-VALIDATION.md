@@ -279,6 +279,31 @@ Ils entrent dans la case 5.4 du plan.
 - V12. [Annotation](https://developers.figma.com/docs/plugins/api/Annotation/) et [AnnotationCategoryColor](https://developers.figma.com/docs/plugins/api/AnnotationCategoryColor/), doc des plugins.
 - V13. Plugins publics : [DevReady](https://github.com/shantanunautiyal/Dev-Ready) écrit des annotations ou `devStatus`, [Status Annotations](https://github.com/thomas-lowry/status-annotations) pose des pastilles sur le canevas. Aucun plugin public trouvé ne marque une validation par la relaunch data ou la description.
 
+## Empreinte du composant
+
+La recette 5.5 du 09/12/2026 a montré le défaut de l'empreinte du contrat. Le designer a passé un padding de 0 à 15px sans token, puis délié une couleur en hex brut. Les deux exports ont publié malgré le sceau. Une valeur sans token produit seulement un diagnostic dans `meta`, et la décision 1 excluait `meta` de l'empreinte.
+
+Figma ne donne aucun compteur de version ni aucune date de modification par calque ([figma.on](https://developers.figma.com/docs/plugins/api/properties/figma-on/), [demande de fonction du forum](https://forum.figma.com/suggest-a-feature-11/better-change-tracking-for-updated-components-in-design-systems-49362)). L'API REST date seulement le fichier entier. L'événement `documentchange` arrive seulement pendant qu'un plugin est ouvert, et il ne signale pas la mise à jour d'un composant principal. Un horodatage par composant est donc impossible, et le plugin doit calculer l'empreinte.
+
+| Fait | Conséquence pour l'empreinte | Source |
+|---|---|---|
+| `node.id` change à la copie, au duplicata et au détachement ; un calque dans une instance a un identifiant composé | désigner un calque par son chemin, jamais par `node.id` | [nodes-id](https://developers.figma.com/docs/plugins/api/properties/nodes-id/), [Localazy](https://localazy.com/docs/figma/keys-and-node-identification) |
+| L'identifiant d'une variable reste stable sur sa durée de vie ; une variable de library prend la forme `VariableID:<clé>/<id>` dans le fichier consommateur | hacher l'identifiant lu dans le fichier, où le sceau et l'export se calculent tous deux | [variables REST](https://developers.figma.com/docs/rest-api/variables-endpoints/), [prism3 PR 4493](https://github.com/prism-ds/prism3/pull/4493) |
+| Figma garde la couleur de repli d'un remplissage lié et peut la rafraîchir seul | hacher la liaison, jamais la couleur résolue | [peterbono PR 298](https://github.com/peterbono/ai-design-system-demo/pull/298) |
+| Un entier saisi revient en `1296.999755859375` | arrondir chaque nombre à deux décimales | [forum 61727](https://forum.figma.com/t/i-want-to-get-the-same-value-as-the-setting-value-of-ui-with-plugin-api/61727) |
+| Les suffixes `#123:0` des propriétés de composant sont générés par Figma | retirer le suffixe avant de hacher | [ComponentNode](https://developers.figma.com/docs/plugins/api/ComponentNode/), [peterbono PR 41](https://github.com/peterbono/ai-design-system-demo/pull/41) |
+| Une mise à jour de library peut réinitialiser les overrides des instances imbriquées ; `overrides` ne liste que les overrides directs | hacher une instance par la clé de son principal, ses propriétés et ses overrides directs, sans son contenu | [forum 36684](https://forum.figma.com/t/nested-variant-instances-within-a-component-are-reset-after-the-library-update/36684), [InstanceNode](https://developers.figma.com/docs/plugins/api/InstanceNode/) |
+| `absoluteTransform` et `absoluteBoundingBox` portent la position sur la page ; la taille d'un texte en taille automatique dépend de la police chargée | exclure ces valeurs, et la taille d'un calque qui suit son contenu | [node-properties](https://developers.figma.com/docs/plugins/api/node-properties/), [Working with text](https://developers.figma.com/docs/plugins/working-with-text) |
+| `skipInvisibleInstanceChildren` fait disparaître les enfants masqués des instances | lire l'empreinte avec le même réglage dans les deux plugins | [skipInvisibleInstanceChildren](https://developers.figma.com/docs/plugins/api/properties/figma-skipinvisibleinstancechildren/) |
+| Un texte à plusieurs styles rend `figma.mixed` ; `getStyledTextSegments` rend ses segments et leurs liaisons | hacher les segments, jamais la valeur mixte | [TextNode](https://developers.figma.com/docs/plugins/api/TextNode/) |
+| Hacher le document brut a changé 2 503 empreintes en deux jours sans retouche | projection fermée, clés triées, identifiants et clés volatiles retirés | [plus-uno 2799](https://github.com/BilLogic/plus-uno/issues/2799) |
+
+Coût : un balayage de 8 929 variantes a pris 22,8 s dans un projet ouvert ([peterbono PR 298](https://github.com/peterbono/ai-design-system-demo/pull/298)). Aucun chiffre public ne vise 100 à 500 variantes. La case 6.2 du plan mesure la durée sur le banc.
+
+Restent inconnus : l'effet d'une nouvelle version de Figma sur les valeurs lues, la stabilité de la découpe d'un texte en segments, et celle de la clé d'un composant après republication. La recette 6.7 les relève.
+
+La liste des propriétés hachées, par type de calque, s'écrit ici à la case 6.1 du plan.
+
 ## Décisions du mainteneur
 
 La décision n répond à la question Qn de la section suivante.
@@ -296,6 +321,7 @@ La décision n répond à la question Qn de la section suivante.
 11. La marque visible est un calque témoin verrouillé, posé à côté du component set ou du composant autonome. Architect ajoute sur le composant un bouton natif « Ouvrir dans UCM Architect » (`setRelaunchData`), que Figma montre dans le panneau de droite quand le designer sélectionne le composant.
 12. Un composant analysé et refusé porte la marque « Pas encore validé pour l’export ». Un composant jamais analysé n'en porte aucune.
 13. Un calque témoin supprimé par le designer revient à la pose suivante.
+14. Le 09/12/2026, après la recette 5.5, l'empreinte devient celle du composant Figma et remplace la décision 1. Toute retouche du composant depuis la validation refuse l'export, sauf les exclusions de la section « Empreinte du composant ». Le mainteneur accepte des revalidations plus fréquentes, car un composant validé et exporté change rarement. La décision 2 reste vraie pour les valeurs liées, hachées par l'identifiant de leur variable.
 
 Les cinq relevés Figma de la section « Survie du sceau dans Figma » ne retiennent aucun lot de code : un sceau perdu demande seulement une nouvelle validation.
 
