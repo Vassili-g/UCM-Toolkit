@@ -44,13 +44,45 @@ export interface CouleurResolue { r: number; g: number; b: number; a?: number }
 
 /**
  * Ce que `teamLibrary` rend des libraries activées dans le fichier : leurs collections et leurs variables, par nom, clé et type.
- * `lue` est faux pour une collection dont Figma a refusé la liste de variables : ses variables manquent, donc une absence de
- * candidat ne prouve rien.
+ * `lue` est vrai seulement quand la liste des variables a été lue en entier. Une liste refusée ou incomplète ne prouve aucun retrait.
  */
 export interface LibrariesActives {
   collections: { cle: string; nom: string; library: string; lue: boolean }[];
   /** `collection` est la clé de la collection de la library. */
   variables: { cle: string; nom: string; type: VariableDuCatalogue['type']; collection: string }[];
+}
+
+interface InventaireDeLibrary {
+  collections: LibrariesActives['collections'];
+  variables: LibrariesActives['variables'];
+  nombreDeCollections: number;
+  nombreDeVariables: number;
+  lues: ReadonlySet<string>;
+  cles: ReadonlyMap<string, ReadonlySet<string>>;
+}
+
+const inventairesDeLibrary = new WeakMap<LibrariesActives, InventaireDeLibrary>();
+
+/** Une absence ne prouve un retrait que dans la liste complète de la collection activée de cette variable. */
+export function variableRetireeDeLibrary(actives: LibrariesActives | undefined, variable: { cle: string; collection: string }): boolean {
+  if (!actives) return false;
+  let inventaire = inventairesDeLibrary.get(actives);
+  if (!inventaire || inventaire.collections !== actives.collections || inventaire.variables !== actives.variables
+    || inventaire.nombreDeCollections !== actives.collections.length || inventaire.nombreDeVariables !== actives.variables.length) {
+    const cles = new Map<string, Set<string>>();
+    for (const entree of actives.variables) {
+      const presentes = cles.get(entree.collection) ?? new Set<string>();
+      presentes.add(entree.cle);
+      cles.set(entree.collection, presentes);
+    }
+    inventaire = {
+      collections: actives.collections, variables: actives.variables,
+      nombreDeCollections: actives.collections.length, nombreDeVariables: actives.variables.length,
+      lues: new Set(actives.collections.filter((collection) => collection.lue).map((collection) => collection.cle)), cles,
+    };
+    inventairesDeLibrary.set(actives, inventaire);
+  }
+  return inventaire.lues.has(variable.collection) && !inventaire.cles.get(variable.collection)?.has(variable.cle);
 }
 
 /**

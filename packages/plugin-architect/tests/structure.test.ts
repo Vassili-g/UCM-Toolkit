@@ -8,7 +8,7 @@ import test from 'node:test';
 import { collectionsDeReference, type CatalogueDeReference, type Correction, type VariableDuCatalogue } from '@ucm-kit/core/controles';
 import { VARIABLES_DE_PALETTE, cranDeLaVariable, type ModeDuTheme } from '@ucm-kit/core/emplois';
 import type { EcritureChoisie } from '@ucm-kit/core/protocoles';
-import { CLES_D_ARCHITECT, ESPACE_ARCHITECT, texteDeLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
+import { CLES_D_ARCHITECT, CLES_PARTAGEES_DE_PALETTES, ESPACE_ARCHITECT, ESPACE_PARTAGE, texteDeLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
 
 import { catalogueDuFichier } from '../src/catalogue';
 import { annulerLeDernierLotDeStructure, ecrireLaStructure, type ApiDeStructure } from '../src/ecriture/structure';
@@ -76,6 +76,30 @@ function monde(options: OptionsDeLEcriture = {}, refuser?: (cle: string) => bool
 }
 
 // L'écriture : scopes
+
+test('un renommage de vocabulaire garde la clé et entre dans le journal de structure', async () => {
+  const m = monde({ locales: [{ ...defaut(), name: 'Bouton/Size/rayon', type: 'FLOAT' }], collections: [{ id: COLLECTION, name: 'components', modes: ['light'] }] });
+  const correction: Correction = {
+    id: 'vocabulaire', sorte: 'variable', cible: { variable: 'k-defaut' }, avant: 'Bouton/Size/rayon',
+    apres: { nom: 'Bouton/Size/radius' }, aRelire: { avant: 'Bouton/Size/rayon', regle: 'Le nom emploie le terme validé.' },
+  };
+  assert.deepEqual((await m.ecrire([correction])).ecrites, ['vocabulaire']);
+  assert.equal(lireLeJournalDeStructure(m.port)?.lignes[0]?.sorte, 'nom');
+  assert.equal(m.a.variable('V:1')?.key, 'k-defaut');
+  assert.equal(m.a.variable('V:1')?.name, 'Bouton/Size/radius');
+  assert.equal((await m.annuler()).defaites, 1);
+  assert.equal(m.a.variable('V:1')?.name, 'Bouton/Size/rayon');
+});
+
+test('un renommage de vocabulaire respecte la protection de Palettes', async () => {
+  const m = monde({ locales: [{ ...defaut(), name: 'Bouton/Size/rayon' }], collections: [{ id: COLLECTION, name: 'components', modes: ['light'] }] });
+  const variable = m.a.variable('V:1') as unknown as { setSharedPluginData(espace: string, cle: string, valeur: string): void };
+  variable.setSharedPluginData(ESPACE_PARTAGE, CLES_PARTAGEES_DE_PALETTES.palette, 'palette-exemple');
+  const correction: Correction = { id: 'protegee', sorte: 'variable', cible: { variable: 'k-defaut' }, avant: 'Bouton/Size/rayon',
+    apres: { nom: 'Bouton/Size/radius' }, aRelire: { avant: 'Bouton/Size/rayon', regle: 'Le segment emploie le terme validé.' } };
+  assert.deepEqual((await m.ecrire([correction])).ecrites, []);
+  assert.equal(m.a.variable('V:1')?.name, 'Bouton/Size/rayon');
+});
 
 test('scope : les scopes attendus s’écrivent, le journal garde les scopes d’avant, un seul point d’annulation', async () => {
   const m = monde();
@@ -394,6 +418,28 @@ test('appliquer-structure n’écrit que les corrections du dernier constat lu, 
   await traiter({ type: 'appliquer-structure', demande: 3, ids: ['C63:k-defaut:scopes'] }, contexte);
   assert.deepEqual(envoyes[2], { type: 'structure-appliquee', demande: 3, ecrites: 0, sautees: [{ id: 'C63:k-defaut:scopes', motif: 'correction-inconnue' }], sansAnnulation: [] });
   assert.equal(double.appels.length, 1, 'une correction oubliée n’est pas écrite');
+});
+
+test('la réponse de vocabulaire prépare le renommage, puis Appliquer écrit cette seule correction', async () => {
+  const { contexte, envoyes } = contexteDeTest();
+  const catalogue: CatalogueDeReference = { version: 1, library: null,
+    collections: [{ cle: COLLECTION, nom: 'components', role: 'components', modes: [], etat: 'lue' }],
+    variables: [{ cle: 'k-mesure', nom: 'Bouton/Size/mesure', collection: COLLECTION, type: 'FLOAT', etat: 'presente', scopes: ['ALL_SCOPES'] }] };
+  const double = acces(catalogue, async (corrections) => ({ ecrites: corrections.map(({ id }) => id), sautees: [], sansAnnulation: [] }));
+  const traiter = traiterAvec(double);
+  await traiter({ type: 'lire-structure', demande: 1 }, contexte);
+  const lu = envoyes.at(-1) as Extract<PluginMessage, { type: 'structure' }>;
+  const question = lu.constats.find(({ code }) => code === 'C94');
+  assert.ok(question?.question);
+  assert.equal(lu.corrections.some(({ id }) => id === question.id), false);
+  await traiter({ type: 'repondre-au-lien', demande: 2, constat: question.id, choix: 'Bouton/Size/radius' }, contexte);
+  const reponse = envoyes.at(-1) as Extract<PluginMessage, { type: 'structure' }>;
+  const correction = reponse.corrections.find(({ id }) => id === question.id);
+  assert.equal(correction?.apres.nom, 'Bouton/Size/radius');
+  assert.equal(correction?.cible.variable, 'k-mesure');
+  assert.equal(double.appels.length, 0);
+  await traiter({ type: 'appliquer-structure', demande: 3, ids: [question.id] }, contexte);
+  assert.deepEqual(double.appels[0], [correction]);
 });
 
 test('appliquer-structure porte les noms des variables créées que l’Historique ne pourra pas annuler', async () => {

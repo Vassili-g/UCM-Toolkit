@@ -395,7 +395,8 @@ function alert(): Monde {
 //   Aucun C7, C13, C32, C33 (D9, D10), aucun C63 : `Type` n'est pas un second axe de style.
 //   Aucun C65 (D11, D12) : `Body/Large` lie `fontFamily` à `primitives`, ce que la référence admet.
 //   Aucun C24 (D2 à D4) : le `Vector` des icônes est un tracé dans une icône.
-//   C66 et C67 : une icône qui n'est pas une instance de `Icon` et que `Icon#265:4` n'échange pas ; le rapport du 25 novembre les rendait déjà.
+//   C66 : une icône qui n'est pas une instance de `Icon` ; le rapport du 25 novembre la rendait déjà. Aucun C67 : la règle `@icons` déclare
+//         ces icônes `strict`, fixes par variant, donc aucune propriété n'a à les piloter.
 //   C50 : les 4 variants Outlined n'ont aucun fill : contour, icône, titre et description se mesurent sur le fond de la page (blanc), une
 //         information `fond-de-repli` (D17).
 //   Aucun C53 : Alert n'a pas d'axe d'état, donc aucun variant désactivé.
@@ -407,9 +408,6 @@ const ATTENDUS_D_ALERT: readonly Attendu[] = [
   ['C66', 'verifier', 'typographie', 'circle-info'],
   ['C66', 'verifier', 'typographie', 'circle-check'],
   ['C66', 'verifier', 'typographie', 'triangle-exclamation'],
-  ['C67', 'info', 'regles', 'circle-info'],
-  ['C67', 'info', 'regles', 'circle-check'],
-  ['C67', 'info', 'regles', 'triangle-exclamation'],
   ['C50', 'info', 'contraste', 'fond-de-repli'],
 ];
 

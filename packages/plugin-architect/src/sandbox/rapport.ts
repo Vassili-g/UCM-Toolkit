@@ -11,6 +11,7 @@ import type { DemandeDeRapport } from '../messages/rapport';
 import { pageDuNoeud } from './analyse';
 import { capturerLeComposant, mesuresDuModeTokens } from './capture';
 import type { Contexte, Traiter } from './contexte';
+import { lireLesIgnores, lireLesJustificationsDesIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
 
 export const TYPES: readonly DemandeDeRapport['type'][] = ['preparer-le-rapport', 'preparer-le-rapport-de-tokens'];
 
@@ -31,10 +32,12 @@ async function preparer(demande: number, sujet: string, { figma, envoyer }: Cont
   }
 }
 
-/** Les mesures du mode Tokens ne lisent rien dans Figma : le journal des phases se rend tel qu'il est. */
-function preparerLesMesuresDeTokens(demande: number, { envoyer }: Contexte): void {
+/** Le rapport joint les justifications aux mesures, sans lire les variables de Figma. */
+function preparerLesMesuresDeTokens(demande: number, { envoyer, figma }: Contexte): void {
   try {
-    envoyer({ type: 'rapport-de-tokens-pret', demande, mesures: JSON.stringify(mesuresDuModeTokens()) });
+    const ignores = new Set(lireLesIgnores(figma));
+    const justifications = Object.fromEntries(Object.entries(lireLesJustificationsDesIgnores(figma)).filter(([cle]) => ignores.has(cle)));
+    envoyer({ type: 'rapport-de-tokens-pret', demande, mesures: JSON.stringify({ ...mesuresDuModeTokens(), ...(Object.keys(justifications).length ? { justifications } : {}) }) });
   } catch {
     envoyer({ type: 'rapport-echoue', demande });
   }

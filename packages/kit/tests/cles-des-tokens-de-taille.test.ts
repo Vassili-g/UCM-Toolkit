@@ -96,3 +96,9 @@ test('le nom n’est lu pour aucune variable quand le relevé n’a pas de valeu
   clesDesTokensDeTailleAttendus(releve([]), catalogue(variables));
   assert.equal(lectures.size, 0);
 });
+
+test('un champ déjà lié (C80, C86) charge les tokens du composant de sa propriété, sans valeur en dur', () => {
+  const r = releve([]);
+  r.variants[0].layers[0].liaisons.push({ champ: 'strokeWeight', porteur: 'racine', variable: { id: 'v-trait', cle: 'k-trait', nom: 'Stroke/outline-weight', collection: 'layout', distante: true } });
+  assert.deepEqual(clesDesTokensDeTailleAttendus(r, catalogue(mixte())), ['trait']);
+});

@@ -3,9 +3,9 @@ import type { Collection } from '../referentiel/architecture.js';
 import { hexaDeFigma } from '../emplois/couleur.js';
 import { estLAxeDEtats, formeReconnue } from '../referentiel/reconnaissance.js';
 import { modeDuThemeReconnu } from '../referentiel/theme.js';
-import { collectionParCle, variableDuCatalogue, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
+import { collectionParCle, variableDuCatalogue, variableRetireeDeLibrary, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
 import { candidatDeLongueur, candidatDeLongueurParEtapes, classerLesCandidatsParEtapes, EGALITE_EN_PIXELS, type CandidatDeLongueur } from './candidatsDeLongueur.js';
-import { longueurDuLayer } from './ancienneLibrary.js';
+import { longueurDuLayer, verdictDeLaValeur } from './ancienneLibrary.js';
 import type { Constat, Correction } from './constat.js';
 import { axesDuReleve, axesDuReleveParEtapes, estLaFamilleCouleur, estUnePieceInterne, etatReconnu, memeValeurDAxe, rangDuSegmentDAxe, roleDuToken, segmentDAxe, segmentEcritPourLaValeur, tokenVautPourLeLayer, tokensDuComposant, tokensDuComposantParEtapes, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
 import { rolesAdmisDuLayer } from './mapping.js';
@@ -14,7 +14,7 @@ import { gardeLeDessin } from './gardeDuDessin.js';
 import { contexteEtabli, type ContexteDHote } from './contexteDHote.js';
 import type { CouleurDePieceJugee } from './couleursDesPieces.js';
 import { champSansEffet, epaisseurSeVoit, familleDeChampSansEffet, lecturesDesPeintures } from './liaisonsSansEffet.js';
-import { lectureManquee, peintureVisible, type LayerLu, type LiaisonLue, type PeintureLue, type ReleveDeComposant, type VariantLu } from './releve.js';
+import { lectureManquee, peintureVisible, variantsDuReleve, type LayerLu, type LiaisonLue, type PeintureLue, type ReleveDeComposant, type VariantLu } from './releve.js';
 
 /**
  * Enrichit les constats avec une correction exacte ou une question non tranchée. C15 et C17 cèdent la place à C22 et C24, qui
@@ -51,7 +51,7 @@ export function* proposerLesCorrectionsParEtapes(releve: ReleveDeComposant, cata
   const gardes = constats.filter((constat) => constat.code !== 'C15' && constat.code !== 'C17');
   nouveaux.push(...(yield* constatsManquantsParEtapes(releve, constats, pieceSeule)), ...(yield* constatsDeValeursEnDurParEtapes(releve)));
   const enrichis: Constat[] = [];
-  // C80, et C86 dont le remplaçant de même nom est un token de `layout` ou du thème : le token du composant remplace la variable liée.
+  // C80 et C86 sans remplaçant utilisable : le token du composant remplace la variable liée.
   const horsDuComposant = gardes.filter(estUneLiaisonAReprendreParLeComposant);
   const aEnrichir = [...gardes.filter((entree) => entree.code === 'C16'), ...nouveaux, ...horsDuComposant];
   const compagnons = ecartsDeLaMemeLiaison(aEnrichir);
@@ -206,7 +206,7 @@ interface IndexDeCorrection {
 function* indexerLeReleve(releve: ReleveDeComposant, catalogue: CatalogueDeReference, niveau: NiveauWcag): Generator<void, IndexDeCorrection> {
   const layers = new Map<string, LayerLu[]>();
   const variants = new Map<string, { variant: VariantLu; rang: number }>();
-  for (const [rang, variant] of releve.variants.entries()) {
+  for (const [rang, variant] of variantsDuReleve(releve).entries()) {
     if (!variants.has(variant.id)) variants.set(variant.id, { variant, rang });
     for (const layer of variant.layers) {
       const memes = layers.get(layer.id);
@@ -233,7 +233,10 @@ function* indexerLeReleve(releve: ReleveDeComposant, catalogue: CatalogueDeRefer
     },
     axes: () => (axes ??= axesDuReleve(releve, catalogue)),
     axesParEtapes: () => axesDuReleveParEtapes(releve, catalogue),
-    tokens: () => tokensDuComposantParEtapes(releve, catalogue),
+    tokens: function* () {
+      const tokens = yield* tokensDuComposantParEtapes(releve, catalogue);
+      return tokens.filter(({ variable }) => !variableRetireeDeLibrary(catalogue.librariesActives, variable));
+    },
     tokensDeTailleLus: () => (lus ??= collectionDesComposantsLue(catalogue)),
   };
 }
@@ -507,11 +510,14 @@ function* tokensDeTailleDuLayer(index: IndexDeCorrection, layer: LayerLu, varian
 }
 
 /**
- * Les clés des tokens de `components` du composant que C29 peut proposer pour ce relevé. Une analyse qui lit une library n'en
- * charge les valeurs que pour eux : un token lié nulle part n'est pas chargé autrement.
+ * Les clés des tokens de `components` du composant que C29, C80 et C86 peuvent proposer pour ce relevé. Une analyse qui lit une library n'en
+ * charge les valeurs que pour eux : un token lié nulle part n'est pas chargé autrement. C80 et C86 reprennent un champ déjà lié (à `layout`
+ * ou à une ancienne library) : sans la valeur du token du composant, `tokenDeTailleDuComposant` ne propose rien.
  */
 export function clesDesTokensDeTailleAttendus(releve: ReleveDeComposant, catalogue: CatalogueDeReference): string[] {
-  const proprietes = new Set(constatsDeValeursEnDur(releve).flatMap((constat) => proprietesDeComposantDuChamp(String(constat.faits.champ))));
+  const champs = new Set(constatsDeValeursEnDur(releve).map((constat) => String(constat.faits.champ)));
+  for (const variant of variantsDuReleve(releve)) for (const layer of variant.layers) for (const liaison of layer.liaisons) champs.add(liaison.champ);
+  const proprietes = new Set([...champs].flatMap((champ) => proprietesDeComposantDuChamp(champ)));
   if (proprietes.size === 0) return [];
   return tokensDuComposant(releve, catalogue, { types: ['FLOAT'] })
     .filter((token) => proprietes.has(token.lecture.find((segment) => segment.role === 'propriete')?.terme ?? ''))
@@ -734,9 +740,9 @@ function* tokenDeTailleDuComposant(
   } };
 }
 
-/** C80, et C86 quand son remplaçant de même nom sortirait de `components` (`cleCible`) : la liaison se corrige vers un token du composant. */
+/** C80 et C86 retirée ou dont le remplaçant sortirait de `components` : la liaison se corrige vers un token du composant. */
 export function estUneLiaisonAReprendreParLeComposant(constat: Constat): boolean {
-  return constat.code === 'C80' || (constat.code === 'C86' && constat.faits.cleCible !== undefined && constat.correction === undefined);
+  return constat.code === 'C80' || (constat.code === 'C86' && (constat.faits.cleCible !== undefined || constat.faits.motif === 'retiree') && constat.correction === undefined);
 }
 
 /**
@@ -756,7 +762,9 @@ function* corrigerParUnTokenDuComposant(constat: Constat, catalogue: CatalogueDe
     const plage = liaison.plage;
     const roles = rolesAdmisDuLayer(layer, champ, plage);
     if (!roles) return undefined;
-    const candidats = yield* candidatsDeCouleurDuLayer(index, variant, layer, roles);
+    const possibles = yield* candidatsDeCouleurDuLayer(index, variant, layer, roles);
+    const candidats = constat.faits.motif === 'retiree'
+      ? possibles.filter((candidat) => verdictDeLaValeur(catalogue, variant, layer, liaison, candidat) === 'egale') : possibles;
     if (candidats.length === 0) return undefined;
     if (candidats.length === 1 && gardeLeDessin(catalogue, { variant, layer, champ, ...(plage ? { plage } : { indice: liaison.indice ?? 0 }), liaison, candidat: candidats[0] }, index.niveau) === 'garde') {
       return { correction: correctionDeLiaison(constat, layer, liaison, candidats[0], `Une peinture visible reçoit un token components dont le rôle est ${roles.join(' ou ')}.`, variant.valeurs) };

@@ -9,7 +9,7 @@
  * retrouve la variable par son nom entier. Un constat C82 n'a pas `cle` : son identifiant la porte (`C82:<genre>:<clé>[:<mode>]`), et
  * le fait `variable` est le nom sans la collection.
  */
-import { grouperLesCouches } from '@ucm-kit/core/controles';
+import { grouperLesCouches, justificationDIgnorerRequise, TEXTES_DU_VOCABULAIRE } from '@ucm-kit/core/controles';
 import { DESTINATION_DES_PALETTES, MODES, ciblesAdmises, collectionUcmReconnue, modeDuThemeReconnu, variableDuThemeReconnue } from '@ucm-kit/core/referentiel';
 import type { TypeDAlerte } from 'ucm-plugin-socle/src/ui/Alerte';
 import type { Index } from '../../indexation';
@@ -52,6 +52,7 @@ export interface ChoixDeCarte {
 
 export interface ConstatAFaire {
   readonly id: string;
+  readonly constat?: Constat;
   readonly type: TypeDAlerte;
   readonly groupe: GroupeDeConstat;
   readonly phrase: readonly Morceau[];
@@ -73,9 +74,10 @@ type GenreDeConstat =
   | 'alias-supprime' | 'library-inactive' | 'sans-valeur-en-mode' | 'valeur-vide' | 'doublons' | 'couleur-sans-alias'
   | 'variable-absente' | 'cran-absent' | 'cran' | 'couche' | 'valeur-directe' | 'mode-du-theme' | 'type' | 'mal-rangee'
   | 'variable-inconnue' | 'rampe-autre-palette' | 'branche-de-mode' | 'sens-partage' | 'theme-en-double' | 'role-en-double' | 'cible-inaccessible'
-  | 'theme-non-reconnu' | 'scopes' | 'lien-manquant' | 'lien-a-corriger' | 'palette-a-choisir' | 'charte-a-choisir' | 'rampe-a-completer' | 'alias-de-composant';
+  | 'theme-non-reconnu' | 'scopes' | 'lien-manquant' | 'lien-a-corriger' | 'palette-a-choisir' | 'charte-a-choisir' | 'rampe-a-completer' | 'alias-de-composant' | 'vocabulaire-du-nom';
 
 const GENRES_DECLARES: readonly GenreDeConstat[] = [
+  'vocabulaire-du-nom',
   'alias-supprime', 'library-inactive', 'sans-valeur-en-mode', 'couleur-sans-alias',
   'variable-absente', 'cran-absent', 'cran', 'couche', 'valeur-directe', 'mode-du-theme', 'type', 'mal-rangee',
   'variable-inconnue', 'rampe-autre-palette', 'branche-de-mode', 'sens-partage', 'theme-en-double', 'role-en-double', 'cible-inaccessible',
@@ -83,6 +85,7 @@ const GENRES_DECLARES: readonly GenreDeConstat[] = [
 ];
 
 const GROUPE_DU_GENRE: Readonly<Record<GenreDeConstat, GroupeDeConstat>> = {
+  'vocabulaire-du-nom': 'rangement',
   'alias-supprime': 'alias',
   'library-inactive': 'alias',
   'sans-valeur-en-mode': 'modes',
@@ -245,6 +248,7 @@ function couleursProposees(candidats: Lecture['candidats']): ('noir' | 'blanc')[
  */
 function choixDe(genre: GenreDeConstat, lecture: Lecture): readonly ChoixDeCarte[] {
   const { constat, candidats } = lecture;
+  if (genre === 'vocabulaire-du-nom') return candidats.map(({ chemin }) => ({ libelle: chemin, dessin: null, chemin, lien: { constat: constat.id, choix: chemin } }));
   if (genre === 'palette-a-choisir' || genre === 'charte-a-choisir') {
     return candidats.map(({ chemin, cle }) => ({ libelle: genre === 'palette-a-choisir' ? TEXTES.utiliserLaPalette(chemin) : TEXTES.viser(chemin), dessin: null, chemin, ...(genre === 'palette-a-choisir' ? { palette: true as const } : {}), lien: { constat: constat.id, choix: cle ?? chemin } }));
   }
@@ -272,6 +276,8 @@ function modeDeLaBranche(constat: Constat): string {
 function phraseDe(genre: GenreDeConstat, lecture: Lecture): readonly Morceau[] {
   const { constat } = lecture;
   switch (genre) {
+    case 'vocabulaire-du-nom':
+      return morceauxCites(TEXTES_DU_VOCABULAIRE.constat(fait(constat, 'segment')));
     case 'lien-manquant': {
       const suite = TEXTES.raisonDuLien[fait(constat, 'raison')] ?? '';
       return fait(constat, 'mode') ? [TEXTES.sansValeurEnMode(fait(constat, 'mode')), suite] : [{ chemin: fait(constat, 'collection') }, TEXTES.collectionSansVariable, { chemin: fait(constat, 'variable') }, `.${suite}`];
@@ -370,6 +376,8 @@ function phraseDe(genre: GenreDeConstat, lecture: Lecture): readonly Morceau[] {
 function statutDe(genre: GenreDeConstat, lecture: Lecture): string | null {
   const { constat } = lecture;
   switch (genre) {
+    case 'vocabulaire-du-nom':
+      return constat.question ? TEXTES_DU_VOCABULAIRE.choisir : TEXTES_DU_VOCABULAIRE.admis(fait(constat, 'admis'));
     case 'lien-manquant': return fait(constat, 'mode') ? TEXTES.donnerUneValeurEnMode(fait(constat, 'mode')) : fait(constat, 'raison') === 'sans-ecriture' ? TEXTES.choisirLEcriture : TEXTES.creerLaVariable(fait(constat, 'variable'));
     case 'lien-a-corriger': return TEXTES.changerSaCible;
     case 'palette-a-choisir': return TEXTES.choisirSaPalette;
@@ -541,6 +549,7 @@ export function lireLesConstats(constats: readonly Constat[], noms: Noms): reado
     const lecture: Lecture = { constat, variable, candidats };
     lus.push({
       id: constat.id,
+      ...(justificationDIgnorerRequise(constat) ? { constat } : {}),
       type: constat.type,
       groupe: GROUPE_DU_GENRE[genre],
       phrase: phraseDe(genre, lecture),
@@ -579,6 +588,7 @@ export interface LigneDeCorrection {
 }
 
 export interface CarteDeModes {
+  readonly constats?: readonly Constat[];
   readonly sorte: 'modes';
   readonly cle: string;
   readonly mode: string;
@@ -586,7 +596,8 @@ export interface CarteDeModes {
   readonly cran: string;
   readonly lien?: boolean;
   readonly cocheeParDefaut?: boolean;
-  readonly groupe?: 'manquantes' | 'crans';
+  readonly groupe?: 'manquantes' | 'crans' | 'rangement';
+  readonly renommage?: true;
   /** La valeur en pixels que la correction écrit en dur à la place de l'alias (un width hors de l'échelle de sizing) ; absente pour un alias. */
   readonly enDur?: number;
   readonly lignes: readonly LigneDeCorrection[];
@@ -729,6 +740,10 @@ export function lireLesCorrections(corrections: readonly Correction[], noms: Nom
         cibles: parMode.flatMap(({ mode, cible }) => (cible ? [{ mode: TEXTES.libelleDuMode(modeDuThemeReconnu(mode) ?? mode), cible: noms.nom(cible.cle) ?? cible.nom }] : [])),
       });
       variables.set(regroupe, carte);
+    } else if (correction.sorte === 'variable' && correction.cible.variable && !correction.creation) {
+      modes.push({ sorte: 'modes', cle: correction.id, mode: '', variable: nom, cran: '', groupe: 'rangement', renommage: true,
+        ...(constat && justificationDIgnorerRequise(constat) ? { constats: [constat] } : {}),
+        cocheeParDefaut: true, lignes: [{ id: correction.id, avant: correction.avant ?? '', apres: correction.apres.nom }] });
     } else if (correction.sorte === 'alias-de-mode' && constat?.faits.genre === 'cran') {
       const nu = String(constat.faits.variable ?? '');
       const role = variableDuThemeReconnue(nu) ?? nu;

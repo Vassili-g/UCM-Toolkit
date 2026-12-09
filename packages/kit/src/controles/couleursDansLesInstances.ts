@@ -33,7 +33,7 @@ import { estUneIconeCertaine, estUnTraceDeLIcone } from '../referentiel/layers.j
 import { couleursDeLaPieceSansHote, proprietaireDesTokens, type ContexteDHote } from './contexteDHote.js';
 import { candidatsDeCouleur } from './corrections.js';
 import { estDansLeDossier, type CouleurDePieceJugee } from './couleursDesPieces.js';
-import { axesDuReleve, estUnTokenDuComposantHote, tokensDuComposant } from './nommage.js';
+import { axesDuReleve, estUnTokenDuComposantHote, tenueParLaDependance, tokensDuComposant } from './nommage.js';
 import {
   layersVisiblesDuVariant, peintureVisible, type LayerLu, type LiaisonLue, type PeintureDInstance, type PeintureEtLiaison, type PeintureLue, type ReleveDeComposant, type VariantLu,
 } from './releve.js';
@@ -92,9 +92,14 @@ export function emplacementDUneIcone(layer: LayerLu, emplacement: PeintureDInsta
   return estUneIconeCertaine(layer) || estUnTraceSousUnePiece(layer, emplacement);
 }
 
-/** Une surcharge liée que `couche.ts` et `mapping.ts` jugent déjà : même calque, même champ, même indice. */
+/**
+ * Une surcharge liée que `couche.ts` et `mapping.ts` jugent déjà : même calque, même champ, même indice. Une liaison que
+ * `tenueParLaDependance` attribue à la dépendance (glyphe échangé, tracé qui garde le token de l'icône) est ignorée par ces contrôles :
+ * personne ne la juge, C92 la reprend.
+ */
 function dejaJugee(layer: LayerLu, { calque, champ, indice }: PeintureDInstance): boolean {
-  return layer.liaisons.some((liaison) => (liaison.surcharge?.id ?? layer.id) === calque.id && liaison.champ === champ && liaison.indice === indice);
+  return layer.liaisons.some((liaison) => (liaison.surcharge?.id ?? layer.id) === calque.id && liaison.champ === champ && liaison.indice === indice
+    && !tenueParLaDependance(layer, liaison, liaison.variable.nom));
 }
 
 /**
@@ -151,14 +156,21 @@ export function constatsDesCouleursDInstance(
 }
 
 /**
+ * Retire le C66 `couleur-hors-premier-plan` et `couleur-sans-variable` dont chaque layer porte un C92 avec correction : la liaison de
+ * C92 remplace la couleur que C66 signale, par le token que C66 attendrait. Un C66 dont un layer n'a pas de C92 corrigeable reste entier.
+ *
  * Retire le C49 d'une icône dont chaque layer porte un C92 avec correction (R-3). La couleur que le C49 mesure est celle de l'aperçu de
  * l'icône, que la liaison de C92 remplace par le premier plan de l'hôte : après Appliquer, la relecture mesure ce premier plan et rend un
  * C49 s'il échoue encore. Un C49 dont un layer n'a pas de C92 corrigeable garde tous ses layers, parce que son rapport est le pire du groupe.
  */
-export function sansLeContrasteDesIconesCorrigees(constats: readonly Constat[]): Constat[] {
+export function sansLesConstatsDesIconesCorrigees(constats: readonly Constat[]): Constat[] {
   const corriges = new Set(constats.flatMap((constat) => (constat.code === 'C92' && constat.correction && typeof constat.faits.surcharge === 'string' ? [constat.faits.surcharge] : [])));
-  if (corriges.size === 0) return [...constats];
-  return constats.filter((constat) => !(constat.code === 'C49' && constat.faits.usage === 'icone' && constat.layers.length > 0 && constat.layers.every((layer) => corriges.has(layer))));
+  const layersCorriges = new Set(constats.flatMap((constat) => (constat.code === 'C92' && constat.correction ? constat.layers : [])));
+  if (corriges.size === 0 && layersCorriges.size === 0) return [...constats];
+  const couvert = (constat: Constat, ensemble: ReadonlySet<string>): boolean => constat.layers.length > 0 && constat.layers.every((layer) => ensemble.has(layer));
+  return constats.filter((constat) => !(
+    (constat.code === 'C49' && constat.faits.usage === 'icone' && couvert(constat, corriges))
+    || (constat.code === 'C66' && (constat.faits.motif === 'couleur-hors-premier-plan' || constat.faits.motif === 'couleur-sans-variable') && couvert(constat, layersCorriges))));
 }
 
 /** Un variant de l'hôte ou d'une de ses pièces : ce que le jugement et la recherche du token lisent. */

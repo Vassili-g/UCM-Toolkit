@@ -9,10 +9,10 @@
  * fichier » : C82 n'en cite plus aucune palette). Un fichier qui ne déclare pas UCM ne reçoit rien. Un
  * constat `limite` ne s'ignore pas : une limite de lecture ne se range pas.
  */
-import { constatPorteUneProposition, sansLaProposition, type Constat } from '@ucm-kit/core/controles';
+import { constatPorteUneProposition, justificationDIgnorerRequise, sansLaProposition, type Constat } from '@ucm-kit/core/controles';
 import { VARIABLES_DU_THEME, type VariableDuTheme } from '@ucm-kit/core/emplois';
 import { CLES_D_ARCHITECT, ESPACE_ARCHITECT, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
-import { lireLesIgnores, type PortDIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
+import { lireLesIgnores, lireLesJustificationsDesIgnores, type JustificationsDesIgnores, type PortDIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
 
 /** Les tests et les scripts d'Architect importent encore ces deux noms d'ici ; leur propriétaire est le socle. */
 export { lireLesIgnores, type PortDIgnores };
@@ -55,28 +55,34 @@ export function separerLesIgnores(constats: readonly Constat[], cles: readonly s
 
 export type ResultatDIgnorer =
   | { readonly ecrit: true; readonly cles: string[] }
-  | { readonly ecrit: false; readonly cles: string[]; readonly motif: 'non-ucm' | 'limite' | 'sans-proposition' | 'erreur' };
+  | { readonly ecrit: false; readonly cles: string[]; readonly motif: 'non-ucm' | 'limite' | 'sans-proposition' | 'justification-vide' | 'erreur' };
 
 /**
  * Range `constat` (portée `constat`) ou sa proposition (portée `proposition`).
  * Rien n'est écrit pour un constat `limite`, pour une proposition qui n'existe
  * pas, ni hors UCM.
  */
-export function ignorerUnConstat(api: PortDIgnores, constat: Constat, portee: 'constat' | 'proposition'): ResultatDIgnorer {
+export function ignorerUnConstat(api: PortDIgnores, constat: Constat, portee: 'constat' | 'proposition', justification?: string): ResultatDIgnorer {
   const rangees = lireLesIgnores(api);
-  const refus = (motif: 'non-ucm' | 'limite' | 'sans-proposition'): ResultatDIgnorer => ({ ecrit: false, cles: rangees, motif });
+  const refus = (motif: 'non-ucm' | 'limite' | 'sans-proposition' | 'justification-vide'): ResultatDIgnorer => ({ ecrit: false, cles: rangees, motif });
   if (!documentEnUcmComplet(api.root)) return refus('non-ucm');
   if (constat.limite) return refus('limite');
   if (portee === 'proposition' && !constatPorteUneProposition(constat)) return refus('sans-proposition');
+  const texte = typeof justification === 'string' ? justification.trim() : '';
+  if (portee === 'constat' && justificationDIgnorerRequise(constat) && !texte) return refus('justification-vide');
   const cle = portee === 'constat' ? constat.id : cleDeLaProposition(constat.id);
-  return ranger(api, rangees.includes(cle) ? rangees : [...rangees, cle]);
+  const justifications = portee === 'constat' && texte ? { ...lireLesJustificationsDesIgnores(api), [cle]: { texte, date: new Date().toISOString() } } : undefined;
+  return ranger(api, rangees.includes(cle) ? rangees : [...rangees, cle], justifications);
 }
 
 /** Retire l'identifiant du constat et sa proposition des clés rangées : le constat revient à la prochaine analyse. */
 export function nePlusIgnorer(api: PortDIgnores, idDuConstat: string): ResultatDIgnorer {
   const rangees = lireLesIgnores(api);
   if (!documentEnUcmComplet(api.root)) return { ecrit: false, cles: rangees, motif: 'non-ucm' };
-  return ranger(api, rangees.filter((cle) => cle !== idDuConstat && cle !== cleDeLaProposition(idDuConstat)));
+  const justifications = { ...lireLesJustificationsDesIgnores(api) };
+  const avaitUneJustification = Object.prototype.hasOwnProperty.call(justifications, idDuConstat);
+  delete justifications[idDuConstat];
+  return ranger(api, rangees.filter((cle) => cle !== idDuConstat && cle !== cleDeLaProposition(idDuConstat)), avaitUneJustification ? justifications : undefined);
 }
 
 /** Range le rôle : C82 ne le cite plus, dans aucune palette. Rien n'est écrit hors UCM. */
@@ -95,11 +101,20 @@ export function retablirUnRole(api: PortDIgnores, role: VariableDuTheme): Result
   return ranger(api, rangees.filter((rangee) => rangee !== cle));
 }
 
-function ranger(api: PortDIgnores, cles: string[]): ResultatDIgnorer {
+function ranger(api: PortDIgnores, cles: string[], justifications?: JustificationsDesIgnores): ResultatDIgnorer {
+  let justificationAvant: string | undefined;
   try {
+    if (justifications !== undefined) {
+      justificationAvant = api.root.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.justificationsDesIgnores);
+      api.root.setSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.justificationsDesIgnores, JSON.stringify(justifications));
+    }
     api.root.setSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.ignorer, JSON.stringify(cles));
     return { ecrit: true, cles };
   } catch {
+    // Figma ne fournit pas de transaction pour les deux clés partagées.
+    if (justificationAvant !== undefined) {
+      try { api.root.setSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.justificationsDesIgnores, justificationAvant); } catch { /* Le refus de Figma reste rendu au demandeur. */ }
+    }
     return { ecrit: false, cles: lireLesIgnores(api), motif: 'erreur' };
   }
 }

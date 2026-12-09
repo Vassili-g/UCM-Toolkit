@@ -3,8 +3,8 @@ import { natureDuChamp } from '../referentiel/architecture.js';
 import { formeReconnue } from '../referentiel/reconnaissance.js';
 import type { CatalogueDeReference } from './catalogue.js';
 import type { Constat } from './constat.js';
-import { axesDesProprietes, axesDuReleve, axesDuReleveParEtapes, constatDuComposant, estLaFamilleTaille, estUnePieceInterne, memeValeurDAxe, roleDesTokensPourLesValeurs, valeurDuTokenGroupe, tokensDuComposantParEtapes, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
-import { lectureComplete, type ReleveDeComposant, type VariantLu, type WrapperLu } from './releve.js';
+import { axesDesProprietes, axesDuReleve, axesDuReleveParEtapes, constatDuComposant, estLaFamilleTaille, estUnePieceInterne, formesARemplacerDuToken, memeValeurDAxe, roleDesTokensPourLesValeurs, valeurDuTokenGroupe, tokensDuComposantParEtapes, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
+import { lectureComplete, type LiaisonLue, type ReleveDeComposant, type VariantLu, type WrapperLu } from './releve.js';
 import { estDistante, libraryDuToken } from './remplacantDAlias.js';
 
 function* tokenDuVariant(
@@ -150,6 +150,19 @@ function cleDeValeurs(noms: readonly string[], valeurs: Readonly<Record<string, 
   return parties.join(SEPARATEUR_DE_VALEURS);
 }
 
+function* visiterLesLiaisonsDesWrappers(releve: ReleveDeComposant, visiter: (liaison: LiaisonLue) => void): Generator<void, void> {
+  for (const wrapper of releve.wrappers ?? []) {
+    yield;
+    for (const variant of wrapper.variants) {
+      yield;
+      for (const liaison of variant.liaisons) {
+        yield;
+        visiter(liaison);
+      }
+    }
+  }
+}
+
 /**
  * Les natures de token qu'une liaison illisible peut lier : sa variable ne s'est pas lue, donc tout token de la nature du champ peut être
  * celui qu'elle lie (E-33). Un champ de typographie se lie à `typography`, jamais à un token du composant : il ne protège aucun token.
@@ -179,16 +192,7 @@ function* naturesDesLiaisonsIllisibles(releve: ReleveDeComposant): Generator<voi
       }
     }
   }
-  for (const wrapper of releve.wrappers ?? []) {
-    yield;
-    for (const variant of wrapper.variants) {
-      yield;
-      for (const liaison of variant.liaisons) {
-        yield;
-        noter(liaison);
-      }
-    }
-  }
+  yield* visiterLesLiaisonsDesWrappers(releve, noter);
   return natures;
 }
 
@@ -234,10 +238,9 @@ function* valeursDeVariantParNom(releve: ReleveDeComposant): Generator<void, Map
   return valeurs;
 }
 
-/** Ce que la lecture d'un token dit de ses variants : aucun variant ne le porte, et les wrappers qui portent les rôles que l'hôte n'a pas. */
+/** Ce que la lecture d'un token dit de ses variants : aucun variant ne le porte. */
 interface LectureDuToken {
   readonly sansVariant: boolean;
-  readonly wrappers: ReadonlySet<WrapperLu>;
 }
 
 /**
@@ -257,7 +260,6 @@ function* lireLeToken(
     break;
   }
   // Les rôles que l'hôte n'a pas, un wrapper les porte : le token ne vaut que si un variant du wrapper a ce segment.
-  const wrappers = new Set<WrapperLu>();
   const rolesVus = new Set<string>();
   for (const [rang, segment] of token.lecture.entries()) {
     yield;
@@ -267,7 +269,6 @@ function* lireLeToken(
     let porte = false;
     for (const { wrapper, propriete } of porteurs) {
       yield;
-      wrappers.add(wrapper);
       for (const variant of wrapper.variants) {
         yield;
         const valeur = variant.valeurs[propriete.nom];
@@ -283,7 +284,7 @@ function* lireLeToken(
     if (!nomsDeLayers.valeur) nomsDeLayers.valeur = yield* nomsDesLayers(releve);
     if (estUnePaletteHorsRegistre(token, nomsDeLayers.valeur)) sansVariant = true;
   }
-  return { sansVariant, wrappers };
+  return { sansVariant };
 }
 
 /** Les codes que C84 remplace : une lecture fausse des axes les multiplie. C32 ne se tait que pour le motif `sans-variant`. */
@@ -413,9 +414,11 @@ export function* controlerOublisParEtapes(releve: ReleveDeComposant, catalogue: 
       }
     }
   }
+  yield* visiterLesLiaisonsDesWrappers(releve, (liaison) => {
+    if (!liaison.illisible) liees.add(liaison.variable.cle);
+  });
   const illisibles = yield* naturesDesLiaisonsIllisibles(releve);
   const portes = yield* axesDesWrappers(releve, axes);
-  const liaisonsDuWrapper = new Map<WrapperLu, Set<string>>();
   const nomsDeLayers = { valeur: undefined as Set<string> | undefined };
   const lectures = new Map<TokenDuComposant, LectureDuToken>();
   for (const token of tokens) {
@@ -424,7 +427,6 @@ export function* controlerOublisParEtapes(releve: ReleveDeComposant, catalogue: 
   }
   const cascade = yield* constatDeLaCascade(releve, catalogue, lectures);
   if (cascade) constats.push(cascade);
-  const wrappersDuReleve = new Set(releve.wrappers ?? []);
   let valeursDeVariant: Map<string, boolean | null> | undefined;
   for (const token of tokens) {
     yield;
@@ -434,38 +436,30 @@ export function* controlerOublisParEtapes(releve: ReleveDeComposant, catalogue: 
       if (valeur !== undefined) {
         valeursDeVariant ??= yield* valeursDeVariantParNom(releve);
         const portee = valeursDeVariant.get(valeur);
-        if (typeof portee === 'boolean') lecture = { sansVariant: !portee, wrappers: wrappersDuReleve };
+        if (typeof portee === 'boolean') lecture = { sansVariant: !portee };
       }
     }
     if (!lecture) {
       constats.push(constatDuComposant('C32', 'tokens', 'verifier', token.variable.cle, { token: token.variable.nom, motif: 'nom-illisible', ...sorteDuToken(token) }));
       continue;
     }
-    const { sansVariant, wrappers: wrappersDuToken } = lecture;
-    let liee = liees.has(token.variable.cle);
-    for (const wrapper of wrappersDuToken) {
-      if (liee) break;
-      let liaisons = liaisonsDuWrapper.get(wrapper);
-      if (!liaisons) {
-        liaisons = new Set();
-        for (const variant of wrapper.variants) {
-          yield;
-          for (const liaison of variant.liaisons) {
-            yield;
-            liaisons.add(liaison.variable.cle);
-          }
-        }
-        liaisonsDuWrapper.set(wrapper, liaisons);
-      }
-      liee = liaisons.has(token.variable.cle);
+    const origine = estDistante(catalogue, token.variable) ? { distant: 1, ...(libraryDuToken(catalogue, token.variable) ? { library: libraryDuToken(catalogue, token.variable)! } : {}) } : {};
+    for (const [rang, forme] of formesARemplacerDuToken(token).entries()) {
+      yield;
+      constats.push(constatDuComposant('C32', 'tokens', 'verifier', `${token.variable.cle}:forme-a-remplacer:${rang}`, {
+        token: token.variable.nom, motif: 'forme-a-remplacer', ...forme, ...sorteDuToken(token),
+        ...origine,
+      }));
     }
+    const { sansVariant } = lecture;
+    const liee = liees.has(token.variable.cle);
     // Une liaison illisible de sa nature peut être celle qui lie le token : il n'est pas accusé d'être inutilisé (E-33).
     if (!sansVariant && liee) continue;
     if (!sansVariant && (illisibles.couleur || illisibles.autre) && (token.variable.type === 'COLOR' ? illisibles.couleur : illisibles.autre)) continue;
     constats.push(constatDuComposant('C32', 'tokens', 'verifier', token.variable.cle, {
       token: token.variable.nom, motif: sansVariant ? 'sans-variant' : 'inutilise', ...sorteDuToken(token),
       // Un token inutilisé d'une library se supprime dans le fichier de cette library, que la carte nomme.
-      ...(!sansVariant && estDistante(catalogue, token.variable) ? { distant: 1, ...(libraryDuToken(catalogue, token.variable) ? { library: libraryDuToken(catalogue, token.variable)! } : {}) } : {}),
+      ...(!sansVariant ? origine : {}),
     }));
   }
 

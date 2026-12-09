@@ -41,9 +41,10 @@
  * `utilisable` pour le sujet. Un clic Analyser la prend au premier plan (`EtatDeLaPrelecture.adopter`) ; une écriture du plugin ou un
  * événement du document la lève.
  */
+import { adapterLesExpositionsIcones } from '@ucm-kit/core/controles';
 import { documentEnUcmComplet } from '@ucm-kit/core/referentiel';
 import {
-  calquesDuReleve, controlerCouchesParEtapes, controlerLAccessibiliteParEtapes, controlerLeContrasteDeLaPieceParEtapes, controlerLeNommageDesCalques, controlerLaStructureParEtapes, controlerLaTypographieParEtapes, controlerLeThemeParEtapes, controlerMappingParEtapes, controlerNommageParEtapes, controlerOublisParEtapes, estUnePieceInterne, sansLaCascadeDesVariants, sansLeContrasteDesIconesCorrigees, clesDesCandidatsDeRepliDeLAncienneLibrary, clesDesTokensDeCouleurAttendus, clesDesVariablesDeLayoutDesAliasDeComposant, clesDesTokensDeTailleAttendus, proposerLesCorrectionsParEtapes, tokensDuComposant,
+  calquesDuReleve, controlerCouchesParEtapes, controlerLAccessibiliteParEtapes, controlerLeContrasteDeLaPieceParEtapes, controlerLeNommageDesCalques, controlerLaStructureParEtapes, controlerLaTypographieParEtapes, controlerLeThemeParEtapes, controlerMappingParEtapes, controlerNommageParEtapes, controlerOublisParEtapes, estUnePieceInterne, sansLaCascadeDesVariants, sansLesConstatsDesIconesCorrigees, clesDesCandidatsDeRepliDeLAncienneLibrary, clesDesTokensDeCouleurAttendus, clesDesVariablesDeLayoutDesAliasDeComposant, clesDesTokensDeTailleAttendus, proposerLesCorrectionsParEtapes, tokensDuComposant,
   type CatalogueDeReference, type Constat, type ContexteDHote, type Correction, type CouleurDePieceJugee, type OccurrenceDeContraste, type LiaisonLue, type LibrariesActives, type ReleveDeComposant,
 } from '@ucm-kit/core/controles';
 import type { NomsDesIcones } from '@ucm-kit/core/referentiel';
@@ -80,7 +81,7 @@ import { enregistrerLesImports, idsDesLocales, lireLesVariables } from '../lectu
 import { sujetDe, type PortDuComposant } from '../lectureDuComposant';
 import { lireLaLibraryRangee } from '../ecriture/configuration';
 import { propositionsRetirees, separerLesIgnores } from '../ecriture/ignores';
-import { lireLesIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
+import { lireLesIgnores, lireLesJustificationsDesIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
 import type { PluginMessage } from '../messages';
 import type { NiveauDAccessibilite } from '../messages/configuration';
 import type { CauseDePartielle, CauseDePeremption, DemandeDAnalyse, DetailDePeremption, HotesDeLAnalyse, IntentionDAnalyse, StatutDAnalyse, PhaseDAnalyse, ProgressionDAnalyse } from '../messages/analyse';
@@ -2271,7 +2272,10 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
     }
     emettre({ type: 'analyse', analyse: identite as IdentiteDAnalyse, ...(demande.demande !== undefined ? { demande: demande.demande } : {}), statut, ...sortie, ...(causes.length > 0 ? { causes } : {}), progression: { phase: 'projection', fraction: 1 }, ...(mesure ? { mesure } : {}) });
     // Les propositions retirées partent avec les ignorés : sans elles, une nouvelle analyse rendrait la correction ou la question.
-    if (releve !== null) emettre({ type: 'ignores', analyse: identite as IdentiteDAnalyse, constats: ecartes, ...(retirees.length > 0 ? { propositions: retirees } : {}) });
+    if (releve !== null) {
+      const justifications = lireLesJustificationsDesIgnores(contexte.figma);
+      emettre({ type: 'ignores', analyse: identite as IdentiteDAnalyse, constats: ecartes, ...(retirees.length > 0 ? { propositions: retirees } : {}), ...(Object.keys(justifications).length ? { justifications } : {}) });
+    }
   };
   if (enPrelecture) {
     courant.prelecture = {
@@ -2586,12 +2590,12 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
       const contrasteDeLaPiece = estUnePiece && couleursJugees && occurrencesJugees && contexteDHote
         ? await calculerParEtapes(controlerLeContrasteDeLaPieceParEtapes(releve, catalogue, { niveau, hote: contexteDHote, couleurs: { verdicts: couleursJugees, occurrences: occurrencesJugees } }), cooperation)
         : [];
-      const brut = mesurerLeCalcul(() => [...duKit, ...contrasteDeLaPiece, ...constatsDuNommageDesCalques(releve, catalogue, nomsDesIcones, architectureUcm, moteur.iconesDesPieces && new Map([...moteur.iconesDesPieces].map(([id, noms]) => [id, [...noms]] as const))), ...(estUnePiece ? [] : constatsDeRegles(reglesLues, moteur.internesAPoser)), ...(estUnePieceInterne(releve) ? sansLesPointsDUnProprietaire(duMoteur) : duMoteur), ...constatsDesPieces(releve, anomalies, architectureUcm, contexteDHote), ...constatsDesInstances(releve, architectureUcm, contexteDHote, catalogue, estUnePiece ? couleursJugees : moteur.apercusDesPieces), ...(information ? [information] : [])], 'controles', true);
+      const brut = mesurerLeCalcul(() => [...adapterLesExpositionsIcones(releve, duKit, nomsDesIcones === 'inconnus' ? [] : reglesLues?.politiquesDesIcones ?? []), ...contrasteDeLaPiece, ...constatsDuNommageDesCalques(releve, catalogue, nomsDesIcones, architectureUcm, moteur.iconesDesPieces && new Map([...moteur.iconesDesPieces].map(([id, noms]) => [id, [...noms]] as const))), ...(estUnePiece ? [] : constatsDeRegles(reglesLues, moteur.internesAPoser)), ...(estUnePieceInterne(releve) ? sansLesPointsDUnProprietaire(duMoteur) : duMoteur), ...constatsDesPieces(releve, anomalies, architectureUcm, contexteDHote), ...constatsDesInstances(releve, architectureUcm, contexteDHote, catalogue, estUnePiece ? couleursJugees : moteur.apercusDesPieces), ...(information ? [information] : [])], 'controles', true);
       phase('corrections');
       await cooperation.cederSiBesoin();
       // C25 et C29 naissent des corrections : le doublon du moteur se retire après elles. Un C49 d'icône sous un C92 corrigeable mesure l'aperçu de l'icône : il se retire aussi.
       // Les constats qui citent un layer portent sa mention, calculée ici où le relevé existe : l'interface n'a pas ses parents.
-      return avecLesMentionsDeLayers(releve, sansLeContrasteDesIconesCorrigees(sansLesDoublonsDuMoteur(await calculerParEtapes(proposerLesCorrectionsParEtapes(releve, catalogue, brut, estUnePiece ? { hote: contexteDHote, couleurs: couleursJugees } : undefined, niveau), cooperation, 'corrections'))));
+      return avecLesMentionsDeLayers(releve, sansLesConstatsDesIconesCorrigees(sansLesDoublonsDuMoteur(await calculerParEtapes(proposerLesCorrectionsParEtapes(releve, catalogue, brut, estUnePiece ? { hote: contexteDHote, couleurs: couleursJugees } : undefined, niveau), cooperation, 'corrections'))));
     });
     if (jeton.leve) return rendre('annulee', [], null);
     await cooperation.cederSiBesoin();

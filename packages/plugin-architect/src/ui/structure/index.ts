@@ -35,6 +35,8 @@ export interface OptionsDeStructure {
   readonly maintenant?: () => Date;
   /** Appelée après le rendu de chaque réponse `structure` retenue, que ce soit la lecture d'un Actualiser ou celle d'un Ignorer. */
   readonly apresLaStructure?: () => void;
+  /** Rend le dernier lot écrit accessible dans l'Historique. */
+  readonly surLotDeVariables?: (nombre: number) => void;
   /** L'horloge du rendu, en millisecondes. */
   readonly horloge?: () => number;
 }
@@ -47,7 +49,7 @@ export interface Structure {
   recevoir(message: MessageDeStructure): void;
 }
 
-export function monterStructure(coquille: Coquille, { envoyer, noms, ouvrirLaFiche, preparerLeRapport, telecharger, maintenant, apresLaStructure, horloge = () => globalThis.performance?.now() ?? Date.now() }: OptionsDeStructure): Structure {
+export function monterStructure(coquille: Coquille, { envoyer, noms, ouvrirLaFiche, preparerLeRapport, telecharger, maintenant, apresLaStructure, surLotDeVariables, horloge = () => globalThis.performance?.now() ?? Date.now() }: OptionsDeStructure): Structure {
   const mesures = creerLesMesuresDuPanneau();
   const rapport = preparerLeRapport
     ? monterLeRapportDeTokens({ preparer: preparerLeRapport, mesures, ...(telecharger ? { telecharger } : {}), ...(maintenant ? { maintenant } : {}) })
@@ -78,7 +80,7 @@ export function monterStructure(coquille: Coquille, { envoyer, noms, ouvrirLaFic
     tokens.hote(categorie).append(sous);
     return sous;
   };
-  const hotesDeCorrections = { manquantes: sousHote('manquantes'), crans: sousHote('crans'), modes: sousHote('modes'), scopes: sousHote('scopes') };
+  const hotesDeCorrections = { manquantes: sousHote('manquantes'), crans: sousHote('crans'), modes: sousHote('modes'), scopes: sousHote('scopes'), rangement: sousHote('rangement') };
   const hotesDAFaire = Object.fromEntries(GROUPES.map((groupe) => [groupe, sousHote(groupe)])) as Record<GroupeDeConstat, HTMLElement>;
   /** Les listes longues ne gardent que les cartes à question sous la puce Questions du sommaire. */
   const questionsSeules = (): boolean => tokens.choix() === QUESTIONS;
@@ -86,7 +88,7 @@ export function monterStructure(coquille: Coquille, { envoyer, noms, ouvrirLaFic
     const cible = cle ?? noms.cle(nom);
     if (cible !== null) ouvrirLaFiche(cible);
   }, {
-    ignorerPourLaPalette: (constat) => demanderAvec((numero) => ({ type: 'ignorer-constat-de-structure', demande: numero, constat })),
+    ignorerPourLaPalette: (constat, justification) => demanderAvec((numero) => ({ type: 'ignorer-constat-de-structure', demande: numero, constat, ...(justification === undefined ? {} : { justification }) })),
     ignorerDansLeFichier: (role) => demanderAvec((numero) => ({ type: 'ignorer-role', demande: numero, role })),
     nePlusIgnorerLeConstat: (constat) => demanderAvec((numero) => ({ type: 'retablir-constat-de-structure', demande: numero, constat })),
     nePlusIgnorerLeRole: (role) => demanderAvec((numero) => ({ type: 'retablir-role', demande: numero, role })),
@@ -100,7 +102,11 @@ export function monterStructure(coquille: Coquille, { envoyer, noms, ouvrirLaFic
   const hoteDuResultat = document.createElement('div');
   hoteDuResultat.className = 'page-stack';
   let recompter = (): void => {};
-  const corrections = monterLesCorrections({ element: hoteDuResultat, hotes: hotesDeCorrections, auChangement: () => recompter(), questionsSeules });
+  const corrections = monterLesCorrections({ element: hoteDuResultat, hotes: hotesDeCorrections, auChangement: () => recompter(), questionsSeules,
+    ignorer(constats, justification) {
+      for (const constat of constats) demanderAvec((numero) => ({ type: 'ignorer-constat-de-structure', demande: numero, constat: constat.id, justification }));
+    },
+  });
   for (const categorie of Object.keys(hotesDeCorrections) as (keyof typeof hotesDeCorrections)[]) tokens.poserLesGestes(categorie, corrections.gestes[categorie]);
   /** L'information de QV-4 : en tête du mode Tokens, avant la ligne verte du résultat. */
   const hoteDeLInformation = document.createElement('div');
@@ -185,6 +191,7 @@ export function monterStructure(coquille: Coquille, { envoyer, noms, ouvrirLaFic
       if (message.demande !== demandeDApplication) return;
       demandeDApplication = null;
       corrections.appliquee(envoyees, message.ecrites, message.sautees, message.sansAnnulation);
+      if (message.ecrites > 0) surLotDeVariables?.(message.ecrites);
       pied.structureRevenue();
       demander();
     },

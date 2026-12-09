@@ -12,6 +12,7 @@ export const ESPACE_ARCHITECT = 'ucm_architect';
 /** Les données propres à Architect restent distinctes des règles de nommage du même espace. */
 export const CLES_D_ARCHITECT = {
   ignorer: 'ignorer',
+  justificationsDesIgnores: 'justifications-des-ignores',
   libraryChoisie: 'library-choisie',
   niveauDeContraste: 'niveau-de-contraste',
   cleDuFichierDesTokens: 'cle-du-fichier-des-tokens',

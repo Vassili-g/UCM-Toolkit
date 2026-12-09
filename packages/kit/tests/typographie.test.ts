@@ -8,6 +8,29 @@ import {
 import { phraseDInformation } from '../src/controles/phrasesDesConstats';
 import { aplatirLesMorceaux } from '../src/referentiel/carte';
 import { frequencesDuChamp, valeurUnanimeHorsContribution } from '../src/controles/typographie';
+import * as typographie from '../src/controles/typographie';
+
+test('C67 : la règle modifiable propose l’exposition dans les quatre variants de Tuile', () => {
+  const r = releve(['a', 'b', 'c', 'd'].map((id) => variant(id, [icone({ id: `icone-${id}`, instanceDe: { cle: 'icone', nom: 'Fleche', distante: false, pilotee: null, exposee: false, declareUnEchange: true } })])));
+  const constats = typographie.adapterLesExpositionsIcones(r, controlerLaTypographie(r, catalogue), [{ iconName: 'icon', policy: 'modifiable' }]);
+  const c = constats.find((c) => c.code === 'C67')!;
+  assert.equal(c.type, 'corriger');
+  assert.equal(c.limite, undefined);
+  assert.equal(c.correction?.sorte, 'exposition-instance');
+  assert.deepEqual(c.correction?.cible.layers, ['icone-a', 'icone-b', 'icone-c', 'icone-d']);
+});
+
+test('C67 : strict ne demande aucune exposition, sans règle l’information reste', () => {
+  const r = releve([variant('a', [icone({ instanceDe: { cle: 'icone', nom: 'Icon', distante: false, pilotee: null, exposee: false, declareUnEchange: true } })])]);
+  const constats = controlerLaTypographie(r, catalogue);
+  assert.equal(typographie.adapterLesExpositionsIcones(r, constats, [{ iconName: 'icon', policy: 'strict' }]).filter((c) => c.code === 'C67').length, 0);
+  assert.equal(typographie.adapterLesExpositionsIcones(r, constats, []).find((c) => c.code === 'C67')?.type, 'info');
+});
+
+test('C67 : une icône déjà exposée ne reçoit aucune correction', () => {
+  const r = releve([variant('a', [icone({ instanceDe: { cle: 'icone', nom: 'Fleche', distante: false, pilotee: null, exposee: true, declareUnEchange: true } })])]);
+  assert.equal(typographie.adapterLesExpositionsIcones(r, controlerLaTypographie(r, catalogue), [{ iconName: 'icon', policy: 'modifiable' }]).filter((c) => c.code === 'C67').length, 0);
+});
 
 const dims = { x: 0, y: 0, largeur: 20, hauteur: 20 };
 const liaison = (champ: string, nom: string, collection: string): LiaisonLue =>

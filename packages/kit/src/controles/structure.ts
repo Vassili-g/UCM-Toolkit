@@ -13,6 +13,7 @@ import { controlerLesModes } from './theme.js';
 import { constatDuComposant, estLaFamilleCouleur, segmentDAxe, tailleReconnue, tokensDuComposantParEtapes, type TokenDuComposant } from './nommage.js';
 import type { ReleveDeComposant } from './releve.js';
 import { estDistante, libraryDuToken } from './remplacantDAlias.js';
+import { controlerLeVocabulaireDuCatalogue } from './vocabulaireDuCatalogue.js';
 
 /** Les règles de structure qui lisent un composant : valeurs vides, contournements du thème et variables d'une library qui n'est plus activée. */
 export function controlerLaStructure(releve: ReleveDeComposant, catalogue: CatalogueDeReference): Constat[] {
@@ -62,6 +63,7 @@ export function controlerLeCatalogue(catalogue: CatalogueDeReference): Constat[]
     ...controlerLesScopes(catalogue),
     ...controlerLesEchelles(catalogue),
     ...controlerLesModes(catalogue),
+    ...controlerLeVocabulaireDuCatalogue(catalogue),
   ];
 }
 

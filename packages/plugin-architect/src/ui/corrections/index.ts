@@ -11,7 +11,8 @@
  * coché tombe quand une nouvelle analyse arrive.
  */
 import { createButton } from 'ucm-plugin-socle/src/ui/Button';
-import { creerCarteDeConstat, type GestesDeCarte } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
+import { type GestesDeCarte } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
+import { creerCarteAvecJustification } from '../ignores';
 import { creerResultat } from 'ucm-plugin-socle/src/ui/Changement';
 
 import type { Constat } from '../../messages/commun';
@@ -33,7 +34,7 @@ export interface OptionsDesCorrections {
   /** Range le choix de ne plus proposer ces corrections. */
   readonly ignorer: (constats: readonly Constat[]) => void;
   /** Écarte les constats d'une carte de règles. */
-  readonly ignorerLesConstats: (constats: readonly Constat[]) => void;
+  readonly ignorerLesConstats: (constats: readonly Constat[], justification?: string) => void;
   /** Appelée quand ce qui est coché change, pour que la vue Composant montre les liaisons à venir. */
   readonly auChangement: () => void;
 }
@@ -202,7 +203,7 @@ export function monterLesCorrections(options: OptionsDesCorrections): Correction
       inactif: !applicable(),
       ...(carte.appliquee === true ? { etat: 'appliquee' as const } : {}),
     });
-    return creerCarteDeConstat(donnees, gestesDe(carte, idsDeLigne), TEXTES.carteDeConstat);
+    return creerCarteAvecJustification(donnees, gestesDe(carte, idsDeLigne), carte.constats, (texte) => options.ignorerLesConstats(carte.constats, texte));
   }
 
   function creerLaCarte(carte: CarteDeCorrections): HTMLElement {
@@ -260,7 +261,7 @@ export function monterLesCorrections(options: OptionsDesCorrections): Correction
       const presentes = new Set(suivante.cartes.flatMap((carte) => carte.lignes.map((ligne) => ligne.id)));
       for (const id of cochees) if (!presentes.has(id)) cochees.delete(id);
       for (const ligne of suivante.cartes.flatMap((carte) => carte.lignes)) {
-        if (!posees.has(ligne.id) && ligne.correction.sorte === 'delier') cochees.add(ligne.id);
+        if (!posees.has(ligne.id) && (ligne.correction.sorte === 'delier' || ligne.correction.sorte === 'exposition-instance')) cochees.add(ligne.id);
         posees.add(ligne.id);
       }
       entree = suivante;

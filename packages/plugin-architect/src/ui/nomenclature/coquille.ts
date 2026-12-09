@@ -71,6 +71,8 @@ export interface Coquille {
   /** Sans effet : l'onglet Constats compte des cartes, que le filtre de l'arbre ne change pas. */
   poserLeCompteDesCorrections(nombre: number | null): void;
   poserLeFiltre(filtre: FiltreDeCollection | null): void;
+  /** Le geste de la croix de la puce du filtre, sans effet quand l'hôte ne l'a pas branché. */
+  enleverLeFiltre(): void;
   /** Les règles que le mode Composant a préparées s'ajoutent aux questions de Noms. */
   poserLeCompteDesReglesRecues(nombre: number): void;
   /** Grise Constats, montre l'alerte de la library et ouvre Règles ; `null` rend les onglets. */
@@ -331,6 +333,7 @@ export function creerCoquille(app: HTMLElement, envoyer: (message: UiMessage) =>
       if (suivante !== null) appliquerLEtat(etatSuivant(etat, { type: 'onglet-choisi', onglet: 'regles' }));
       rendre();
     },
+    enleverLeFiltre: () => options.enleverLeFiltre?.(),
     poserLeFiltre(suivant) {
       if (suivant?.id === filtre?.id && suivant?.nom === filtre?.nom) return;
       filtre = suivant;

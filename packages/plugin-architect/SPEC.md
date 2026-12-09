@@ -30,6 +30,7 @@ qui ne déclare plus UCM au moment d'écrire ne reçoit rien, hors noms de calqu
 | Liaison d'une variable à un layer du composant analysé | Appliquer, panneau des constats | Ctrl+Z dans Figma |
 | Nom d'une valeur de variante, instance de règles du composant | Appliquer, panneau des constats | Ctrl+Z dans Figma |
 | Nom d'un calque du composant analysé | Appliquer, panneau des constats ; Préparer, pour une réponse de nom | Ctrl+Z dans Figma |
+| Exposition des instances d'une icône modifiable | Appliquer, panneau des constats | Ctrl+Z dans Figma |
 | Constats et rôles ignorés, library choisie, déclaration UCM, clé du fichier des tokens | Ignorer, Configuration, ouverture du mode Tokens | Le geste inverse |
 
 Les écritures sur les variables entrent dans un journal rangé à la racine du
@@ -283,6 +284,10 @@ Une carte de question porte trois gestes. Ignorer écarte son constat pour le fi
 
 ## Analyse et corrections
 
+Ignorer une recommandation de nommage exige une justification écrite. Le kit définit les constats concernés dans `RECOMMANDATIONS_A_JUSTIFIER`. Le champ Justification accompagne leur carte. Ignorer reste inactif quand le champ est vide ou ne contient que des espaces. L'écriture refuse aussi ces saisies. Les autres constats gardent Ignorer sans justification.
+
+La clé partagée `ignorer` conserve sa liste JSON de clés. La clé `justifications-des-ignores` de `CLES_D_ARCHITECT` porte un objet `{ [cle]: { texte, date } }`. La date suit ISO 8601. La carte ignorée affiche le texte sous son titre. Le rapport du composant porte les justifications dans `analyse.justifications`. Le rapport du mode Tokens les joint aux mesures dans `mesures.justifications`. Ne plus ignorer retire la clé et sa justification.
+
 Analyser lit le relevé du jeu de variants et le catalogue de référence : la
 library choisie dans la Configuration, sinon les variables du fichier. Le
 moteur de l'exporteur (`analyserLeComposant` du socle) et les contrôles de
@@ -437,6 +442,15 @@ d'avance ; la réponse du designer produit la correction. Un constat sans
 correction, ou dont la question n'a aucun candidat, va dans À faire dans
 Figma, avec sa phrase et son geste. Le plugin ne calcule aucune correction
 dans l'interface.
+
+C67 propose d'exposer une instance non exposée quand sa règle `@icons` dit
+`modifiable` et que son composant déclare une propriété INSTANCE_SWAP.
+La carte reprend le geste Properties, « + », « Nested instances » et arrive
+cochée. Une règle `strict` ne demande aucune exposition. Sans règle connue,
+le constat reste une information. L'écriture relit le nom, le parent, le variant,
+le composant principal et l'exposition de chaque instance avant de poser
+`isExposedInstance = true`. Une instance changée fait sauter toute la correction
+en `objet-change`. Le lot pose un seul point Ctrl+Z.
 
 C43 propose de créer l'instance de règles absente. Sa carte dit combien de
 composants internes à choix, sans bloc, reçoivent aussi le leur dans le même
@@ -627,6 +641,8 @@ ancienne library », qui ne paraît qu'avec des points. Quand une limite de
 contraste porte la même clé de variable qu’une carte visible de cette
 section, la carte indique le nombre de mesures bloquées. La limite revient
 dans Informations si le designer ignore cette carte.
+
+C86 juge aussi une variable distante retirée de sa library encore activée. Le retrait se prouve par la liste complète des variables de sa collection. Une liste refusée ou incomplète ne produit aucun constat de retrait. Le constat porte `motif: 'retiree'`. Le remplacement cherche d'abord le même nom dans les libraries activées, puis un token du composant de même propriété et de même valeur. Un candidat donne une correction. Plusieurs candidats donnent une question. Sans candidat, la Préparation propose le token de taille depuis `layout`. Une variable retirée n'est jamais candidate. Les variants des pièces internes suivent le contrôle de l'hôte. La correction vise le layer du variant de la pièce.
 
 **Couleurs d'une pièce (C87).** Le maître d'une pièce porte souvent un gris
 d'aperçu que chaque occurrence repeint. Architect juge chaque couleur du maître
@@ -837,6 +853,8 @@ d'autres fichiers : l'annulation peut supprimer une variable qu'un autre
 fichier emploie.
 
 ## Intégrité de la structure UCM
+
+C94 compare les segments des noms de variables aux registres de leur position dans la grammaire UCM. Une forme tolérée reçoit un renommage vers le terme validé, avec la casse du segment. Un mot inconnu dans un registre fermé reçoit les termes qui rendent le chemin lisible. Le contrôle garde le côté du nom avant de filtrer par les scopes Figma (R-B1). Un nom sans côté ne reçoit aucun candidat avec un côté. Un candidat donne une correction cochée. Plusieurs candidats donnent une question sans réponse cochée. Aucun candidat laisse un constat avec les termes admis. Une variable distante ne reçoit ni correction ni question. Les fautes et mots collés déjà signalés par Nomenclature ne reçoivent pas de second constat. Une question C82 sur le même segment garde la priorité. Une lecture ambiguë du chemin ne reçoit aucun C94. Les cartes paraissent dans Rangement. Le renommage conserve la clé de la variable. L’Historique rend le dernier lot du journal de structure sous « Dernières corrections des variables ». « Annuler ces corrections » restaure les noms précédents.
 
 Dans un fichier déclaré UCM, le mode Tokens contrôle le catalogue sans
 composant. `controlerLeCatalogue` du kit juge les scopes, les échelles et les

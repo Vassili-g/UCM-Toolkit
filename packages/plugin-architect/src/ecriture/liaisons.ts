@@ -34,6 +34,7 @@
  * attendre avant d'écrire : un remplissage ajouté ou une liaison posée par le designer pendant l'import ne s'efface pas.
  * L'objet de la variable liée reste disponible pour relire son nom et sa clé après l'import.
  */
+import { ecrireLesExpositions } from './expositions';
 import { champSansEffetDuLayerVivant, type Correction, type DessinVivant } from '@ucm-kit/core/controles';
 import { documentEnUcmComplet } from '@ucm-kit/core/referentiel';
 import type { Annonce } from 'ucm-plugin-socle/src/composant/annonce';
@@ -397,15 +398,16 @@ export async function ecrireLeLot(corrections: readonly Correction[], options: O
   // Hors UCM, Architect ne fait que naviguer : ni liaison, ni instance de règles, ni nom de valeur. Seul le nom d'un calque s'écrit :
   // il ne touche aucun token (recherche P37, section 6), et `ecrireLesNomsDeCalques` ne lit pas la déclaration du fichier.
   const horsUcm = !documentEnUcmComplet(api.root);
-  const visees = horsUcm ? corrections.filter((correction) => correction.sorte === 'liaison' || correction.sorte === 'delier' || correction.sorte === 'regles' || correction.sorte === 'nom-de-valeur') : [];
+  const visees = horsUcm ? corrections.filter((correction) => correction.sorte === 'liaison' || correction.sorte === 'delier' || correction.sorte === 'regles' || correction.sorte === 'nom-de-valeur' || correction.sorte === 'exposition-instance') : [];
   const liaisons = horsUcm ? { ecrites: [] as string[], sautees: [] as LiaisonSautee[] } : await ecrireLesLiaisons(corrections, api);
   const deliees = horsUcm ? { ecrites: [] as string[], sautees: [] as LiaisonSautee[] } : await ecrireLesLiaisonsSansEffet(corrections, api);
   const regles = horsUcm ? { ecrites: [] as string[], sautees: [] as ReglesSautees[], peutAvoirEcrit: undefined } : await ecrireLesRegles(corrections, options.annoncer, options.modeles, options.portDeRegles);
   const noms = horsUcm ? { ecrites: [] as string[], sautees: [] as LiaisonSautee[] } : await ecrireLesNomsDeValeurs(corrections, api as unknown as ApiDeNomsDeValeurs);
   const calques = await ecrireLesNomsDeCalques(corrections, api as unknown as ApiDeNomsDeCalques);
-  const ecrites = [...liaisons.ecrites, ...deliees.ecrites, ...regles.ecrites, ...noms.ecrites, ...calques.ecrites];
+  const expositions = horsUcm ? { ecrites: [] as string[], sautees: [] as LiaisonSautee[], peutAvoirEcrit: undefined } : await ecrireLesExpositions(corrections, api);
+  const ecrites = [...expositions.ecrites, ...liaisons.ecrites, ...deliees.ecrites, ...regles.ecrites, ...noms.ecrites, ...calques.ecrites];
   // Une création de règles interrompue qui a pu laisser un bloc, ou un renommage interrompu, ferme aussi son lot : sans point, le reste partagerait la frontière de l'écriture suivante.
-  if (ecrites.length > 0 || calques.peutAvoirEcrit || regles.peutAvoirEcrit) {
+  if (ecrites.length > 0 || expositions.peutAvoirEcrit || calques.peutAvoirEcrit || regles.peutAvoirEcrit) {
     try {
       api.commitUndo();
     } catch {
@@ -413,7 +415,7 @@ export async function ecrireLeLot(corrections: readonly Correction[], options: O
     }
   }
   return {
-    ecrites, sautees: [...visees.map(({ id }) => ({ id, motif: 'non-ucm' as const })), ...liaisons.sautees, ...deliees.sautees, ...regles.sautees, ...noms.sautees, ...calques.sautees],
-    ...(regles.peutAvoirEcrit || calques.peutAvoirEcrit ? { peutAvoirEcrit: true as const } : {}), ...(calques.calques > 0 ? { calques: calques.calques } : {}),
+    ecrites, sautees: [...visees.map(({ id }) => ({ id, motif: 'non-ucm' as const })), ...liaisons.sautees, ...deliees.sautees, ...regles.sautees, ...noms.sautees, ...calques.sautees, ...expositions.sautees],
+    ...(regles.peutAvoirEcrit || calques.peutAvoirEcrit || expositions.peutAvoirEcrit ? { peutAvoirEcrit: true as const } : {}), ...(calques.calques > 0 ? { calques: calques.calques } : {}),
   };
 }

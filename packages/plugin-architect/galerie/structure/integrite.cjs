@@ -15,7 +15,7 @@ const SORTIE = path.resolve(__dirname, `../../dist/galerie-integrite.${process.p
 require('esbuild').buildSync({
   stdin: {
     contents: `
-      export { controlerLIntegriteUcm } from '${KIT}/src/controles/index';
+      export { controlerLIntegriteUcm, controlerLeCatalogue } from '${KIT}/src/controles/index';
       export { MODE_DARK, MODE_LIGHT, avecEcriture, catalogueDeStructure, cleDeLaFixture } from '${KIT}/tests/fixtures/catalogueDeStructure';
     `,
     resolveDir: __dirname,
@@ -26,7 +26,7 @@ require('esbuild').buildSync({
   format: 'cjs',
   platform: 'node',
 });
-const { controlerLIntegriteUcm, MODE_DARK, MODE_LIGHT, avecEcriture, catalogueDeStructure, cleDeLaFixture } = require(SORTIE);
+const { controlerLIntegriteUcm, controlerLeCatalogue, MODE_DARK, MODE_LIGHT, avecEcriture, catalogueDeStructure, cleDeLaFixture } = require(SORTIE);
 
 const ECRITURE = avecEcriture('minuscules', 'tiret');
 const NOM_DU_MODE = { [MODE_LIGHT]: 'light', [MODE_DARK]: 'dark' };
@@ -138,7 +138,23 @@ const reponse = (constats, demande = 1, ignores = { constats: [], roles: [] }) =
   ignores,
 });
 
+const catalogueDeVocabulaire = {
+  version: 1, library: null,
+  collections: [{ cle: 'components', nom: 'components', role: 'components', modes: [{ id: 'm', nom: 'Mode 1' }], etat: 'lue' }],
+  variables: [
+    { cle: 'rayon', nom: 'Bouton/Size/rayon', scopes: ['CORNER_RADIUS'] },
+    { cle: 'mesure', nom: 'Badge/Size/mesure', scopes: ['ALL_SCOPES'] },
+  ].map((variable) => ({ ...variable, collection: 'components', type: 'FLOAT', etat: 'presente', valeurs: { m: { valeur: 1 } } })),
+};
+
 module.exports = {
+  vocabulaire: controlerLeCatalogue(catalogueDeVocabulaire).filter(({ code }) => code === 'C94'),
+  releveDeVocabulaire() {
+    const fichier = constructeur('Exemple');
+    fichier.collection('components', 'components', ['Mode 1']);
+    for (const variable of catalogueDeVocabulaire.variables) fichier.variable(variable.cle, 'components', variable.nom, 'FLOAT', { 'Mode 1': nombre(1) });
+    return fichier.releve();
+  },
   /** Le relevé du fichier de la fixture, sans l'écart de rampe ni les variables ajoutées : les cibles des créations y sont toutes. */
   releveDeBase: () => releveDIntegrite(catalogueDeStructure()),
   releveAuxEcarts: () => releveDIntegrite(catalogueAuxEcarts()),

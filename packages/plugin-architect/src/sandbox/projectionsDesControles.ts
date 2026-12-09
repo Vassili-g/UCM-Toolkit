@@ -57,6 +57,19 @@ const CHAMPS_DE_PLAGE_MESUREE = ['debut', 'fin', 'fontSize', 'fontWeight', 'pein
 /** Les champs lus sur les liaisons d'un layer, puis sur celles de ses plages de texte. */
 const liaisons = (duLayer: string[], dePlage: string[]): string[] => [...sous(LIAISONS_DU_LAYER, ...duLayer), ...sous(LIAISONS_DE_PLAGE, ...dePlage)];
 
+/** Ce que les contrôles de structure lisent d'un variant : l'hôte et chaque maître de pièce passent par le même chemin. */
+function variantsDeStructure(variant: string): string[] {
+  const layers = `${variant}.layers.*`;
+  return [
+    ...sous(variant, 'id', 'valeurs', 'modesEffectifs'),
+    // `liaisonSansEffet` : C86 ne juge pas une épaisseur ou un rayon qui ne dessine rien, que C93 retire.
+    ...sous(layers, 'id', 'nom', 'parent', 'modesExplicites', 'dimensions.largeur', 'dimensions.hauteur', 'strokeWeight', 'rayons', 'texte.plages.*.debut', 'texte.plages.*.fin', 'texte.plages.*.fontSize', 'texte.plages.*.fontWeight', 'texte.plages.*.peintures', 'peintures', 'effetVisible', 'decoupe'),
+    ...sous(`${variant}.dansInstances.*`, 'id', 'parent', 'modesExplicites', 'liaisons.*.variable.cle', 'texte.plages.*.liaisons.*.variable.cle'),
+    `${layers}.texte.plages.*.liaisons.*.variable.cle`,
+    ...sous(`${layers}.liaisons.*`, 'champ', 'indice', 'plage', 'porteur', 'provenance', 'illisible', 'surcharge.id', 'surcharge.nom', 'surcharge.peintures', 'surcharge.strokeWeight', 'variable.id', 'variable.cle', 'variable.nom', 'variable.distante', 'variable.collectionCle'),
+  ];
+}
+
 export const GABARITS: Readonly<Record<NomDeFamille, Gabarit>> = {
   'controle-nommage': [
     'releve.jeu.nom', 'releve.jeu.cle', ...PROPRIETES,
@@ -125,14 +138,10 @@ export const GABARITS: Readonly<Record<NomDeFamille, Gabarit>> = {
   ],
   'controle-structure': [
     'releve.jeu.nom', 'releve.jeu.cle', ...PROPRIETES,
-    // C86 : les liaisons que chaque layer pose, et les libraries activées.
-    ...sous('releve.variants.*', 'id', 'valeurs', 'modesEffectifs'),
-    // `liaisonSansEffet` : C86 ne juge pas une épaisseur ou un rayon qui ne dessine rien, que C93 retire.
-    ...sous(LAYERS, 'id', 'nom', 'parent', 'modesExplicites', 'dimensions.largeur', 'dimensions.hauteur', 'strokeWeight', 'rayons', 'texte.plages.*.debut', 'texte.plages.*.fin', 'texte.plages.*.fontSize', 'texte.plages.*.fontWeight', 'texte.plages.*.peintures', 'peintures', 'effetVisible', 'decoupe'),
-    ...sous(SOUS_LES_INSTANCES, 'id', 'parent', 'modesExplicites', 'liaisons.*.variable.cle', 'texte.plages.*.liaisons.*.variable.cle'),
-    `${LAYERS}.texte.plages.*.liaisons.*.variable.cle`,
+    // C86 : les liaisons que chaque layer pose, dans les variants de l'hôte et dans ceux de ses pièces internes (`variantsDuReleve`), et les libraries activées.
+    ...variantsDeStructure('releve.variants.*'),
+    ...variantsDeStructure('releve.wrappers.*.variants.*'), 'releve.wrappers.*.variants.*.nom',
     ...sous('releve.lecture.manquees.*', 'layer', 'champ'),
-    ...sous(LIAISONS_DU_LAYER, 'champ', 'indice', 'plage', 'porteur', 'provenance', 'illisible', 'surcharge.id', 'surcharge.nom', 'surcharge.peintures', 'surcharge.strokeWeight', 'variable.id', 'variable.cle', 'variable.nom', 'variable.distante', 'variable.collectionCle'),
     'catalogue.librariesActives',
     ...sous('catalogue.collections.*', 'cle', 'nom', 'role', 'etat', 'modes'),
     ...sous('catalogue.variables.*', 'cle', 'nom', 'collection', 'etat', 'distante', 'valeurs'),

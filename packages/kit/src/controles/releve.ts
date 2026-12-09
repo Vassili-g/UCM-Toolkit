@@ -489,6 +489,17 @@ const variantsDuMaitre = (maitre: WrapperLu): VariantLu[] => maitre.variants.map
   ...(variant.dansInstances ? { dansInstances: variant.dansInstances } : {}),
 }));
 
+/** Les variants de l'hôte puis de chaque maître de pièce, une fois par identifiant de variant. */
+export function variantsDuReleve(releve: ReleveDeComposant): VariantLu[] {
+  const variants = new Map(releve.variants.map((variant) => [variant.id, variant]));
+  for (const piece of releve.wrappers ?? []) {
+    for (const variant of variantsDuMaitre(piece)) {
+      if (!variants.has(variant.id)) variants.set(variant.id, variant);
+    }
+  }
+  return [...variants.values()];
+}
+
 /** Un propriétaire que l'index lit : l'hôte, ou le maître local d'un wrapper déclaré propre à l'hôte, avec ses variants. */
 interface ProprietaireDeLIndex {
   proprietaire: string;

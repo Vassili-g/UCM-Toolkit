@@ -335,7 +335,7 @@ interface BancDeNoms {
   recevoir(message: MessageAAfficher): void;
 }
 
-function monterLesRenommages(groupes: Bilan['groupes']): BancDeNoms {
+function monterLesRenommages(groupes: Bilan['groupes'], filtre: { id: string; nom: string } | null = null, enleverLeFiltre = () => {}): BancDeNoms {
   const demandes: BancDeNoms['demandes'] = [];
   let ecouteur: (message: MessageAAfficher) => void = () => {};
   let pont: PontDesRenommages = SANS_RENOMMAGES;
@@ -348,7 +348,8 @@ function monterLesRenommages(groupes: Bilan['groupes']): BancDeNoms {
     frontiere,
     panneaux: { aAppliquer: { contenu } },
     tokens: { poserLesGestes() {} },
-    filtre: () => null,
+    filtre: () => filtre,
+    enleverLeFiltre,
     poserLeCompteDesCorrections() {},
     abonner: (fonction: (message: MessageAAfficher) => void) => { ecouteur = fonction; return () => {}; },
     surCarteDemandee() {},
@@ -407,6 +408,17 @@ test('Appliquer des renommages envoie les groupes cochés, ceux qui sont hors du
   assert.equal(banc.demandes.length, 1);
   assert.equal(banc.demandes[0].groupes.length, 119, 'les 120 groupes cochés moins celui qui a été décoché');
   assert.equal(new Set(banc.demandes[0].groupes).size, 119);
+});
+
+test('le filtre de collection qui cache les cartes de Noms le dit dans une alerte, et son bouton enlève le filtre', () => {
+  let enleve = 0;
+  const banc = monterLesRenommages(groupesDeNoms(2), { id: 'c', nom: 'Layout' }, () => { enleve += 1; });
+  assert.equal(dansLeDom(banc.liste, '.carte'), 0, 'les deux cartes sont hors de la collection');
+  const alerte = comme(banc.liste.querySelector('.alerte'));
+  assert.ok(alerte, 'une alerte remplace la liste vide');
+  assert.equal(alerte.textContent?.includes('2 constats sont cachés, car ils sont hors de la collection Layout.'), true);
+  comme(alerte.querySelector('button')).clic();
+  assert.equal(enleve, 1);
 });
 
 test(`${SEUIL_DE_LISTE} renommages restent en cartes dans le DOM`, () => {

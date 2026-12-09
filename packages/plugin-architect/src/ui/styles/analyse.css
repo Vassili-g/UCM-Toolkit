@@ -3,6 +3,19 @@
  * sont celles de `composant.css` et du socle ; le sommaire, la bande, le signe, le chevron et l'icône d'un type viennent du socle.
  */
 
+.carte-constat-justification {
+  display: grid;
+  gap: var(--espace-controle);
+}
+
+.carte-constat-justification[hidden] { display: none; }
+
+.carte-constat-justification textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+}
+
 /* Les Bloquants, en tête de « Tout », hors des sections. */
 .en-tete-bloquants {
   display: grid;

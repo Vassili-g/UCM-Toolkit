@@ -164,13 +164,13 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
     selectionner,
     selectionnes,
     ignorer: (constats) => app.ignorerLaProposition(constats),
-    ignorerLesConstats: (constats) => { for (const constat of constats) app.ignorer(constat); },
+    ignorerLesConstats: (constats, justification) => { for (const constat of constats) app.ignorer(constat, justification); },
     auChangement: () => poserLesLiaisonsDansLaVue(),
   });
   const questions = monterLesQuestions({
     repondre: (question, reponse) => app.repondre(question, reponse),
     annuler: (question) => app.annulerLaReponse(question),
-    ignorer: (constats) => { for (const constat of constats) app.ignorer(constat); },
+    ignorer: (constats, justification) => { for (const constat of constats) app.ignorer(constat, justification); },
     nePlusProposer: (constats) => app.ignorerLaProposition(constats),
     selectionner,
     selectionnes,
@@ -184,7 +184,7 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
       for (const autre of rendu?.analyse.constats ?? []) if (autre.code === 'C81' && autre.faits.modele === constat.faits.modele) choixDeSections.set(elementDuConstat(autre), true);
       app.servirDeModele(variant);
     },
-    ignorer: (constat) => app.ignorer(constat),
+    ignorer: (constat, justification) => app.ignorer(constat, justification),
     nePlusIgnorer: (constat) => app.nePlusIgnorer(constat),
     redessiner: () => dessiner(),
   });

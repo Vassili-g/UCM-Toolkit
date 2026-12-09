@@ -13,6 +13,7 @@
  * carte ciblée à sa création. Le seuil de repli de la section Noms (`tokens/panneau.ts`) est une autre règle.
  */
 import { CONVENTIONS, REGISTRE_CASSES, REGISTRE_SEPARATEURS, libelleDuTerme, termeRetenu, type Convention } from '@ucm-kit/core/referentiel';
+import { creerAlerte } from 'ucm-plugin-socle/src/ui/Alerte';
 import { createButton } from 'ucm-plugin-socle/src/ui/Button';
 import { creerCarteCochable, creerCaseACocher, creerIntertitre } from 'ucm-plugin-socle/src/ui/CarteCochable';
 import { creerChevron } from 'ucm-plugin-socle/src/ui/Chevron';
@@ -451,6 +452,13 @@ export function monterAAppliquer(coquille: Coquille, { appartient }: OptionsDeCo
   function lesElements(): CarteDeSection[] {
     const elements: CarteDeSection[] = [];
     const groupes = bilan?.groupes ?? [];
+    // Le compte de l'onglet ignore le filtre : l'alerte dit combien de cartes il cache, pour qu'un compte sans carte ne trompe pas.
+    const filtre = leFiltre();
+    const caches = filtre ? groupes.filter((groupe) => nomsRetenusPar(groupe.cle)?.length === 0).length : 0;
+    if (filtre && caches > 0) elements.push({ cle: `caches:${caches}:${filtre.nom}`, intertitre: true, creer: () => creerAlerte('info', {
+      texte: TEXTES.constatsCachesParLeFiltre(caches, filtre.nom),
+      actions: [createButton({ label: TEXTES.enleverLeFiltre, variant: 'texte', onClick: () => coquille.enleverLeFiltre() })],
+    }) });
     for (const { sorte, groupes: dedans } of sectionsDansLOrdre(groupes.map((groupe) => ({ groupe, regle: groupe.regle })))) {
       const gardes = dedans.filter(({ groupe }) => nomsRetenusPar(groupe.cle)?.length !== 0);
       if (gardes.length === 0) continue;

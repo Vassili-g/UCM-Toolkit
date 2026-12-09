@@ -13,7 +13,9 @@
 import type { CarteDeConstat } from '@ucm-kit/core/referentiel';
 import { creerAlerte } from 'ucm-plugin-socle/src/ui/Alerte';
 import { creerCheminEnPhrase } from 'ucm-plugin-socle/src/ui/Chemin';
-import { creerCarteDeConstat, type GestesDeCarte } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
+import { type GestesDeCarte } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
+import { creerCarteAvecJustification } from '../ignores';
+import type { Constat } from '../../messages/commun';
 import { creerResultat } from 'ucm-plugin-socle/src/ui/Changement';
 import { TEXTES } from '../textes';
 import { creerLesGestesDeSection } from '../tokens/cochage';
@@ -22,7 +24,7 @@ import { carteDeCrans, carteDeModes, carteDeScopes, carteDeVariablesManquantes, 
 import type { CorrectionsLues } from './lecture';
 
 /** Les catégories dont les corrections se rangent dans un conteneur à elles. */
-export type CategorieDeCorrection = 'manquantes' | 'crans' | 'modes' | 'scopes';
+export type CategorieDeCorrection = 'manquantes' | 'crans' | 'modes' | 'scopes' | 'rangement';
 
 export interface CorrectionsDeStructure {
   /** Montre les corrections reçues ; `null` tant que le sandbox n'a pas répondu. Une ligne nouvelle arrive décochée. */
@@ -51,24 +53,25 @@ export interface CorrectionsDeStructure {
 }
 
 export interface OptionsDeCorrections {
+  readonly ignorer?: (constats: readonly Constat[], justification: string) => void;
   /** Là où la ligne verte du résultat se pose ; masqué tant qu'il n'y a rien à dire. */
   readonly element: HTMLElement;
   /** Le conteneur des cartes de chaque catégorie. */
-  readonly hotes: Readonly<Record<CategorieDeCorrection, HTMLElement>>;
+  readonly hotes: Readonly<Record<Exclude<CategorieDeCorrection, 'rangement'>, HTMLElement> & { rangement?: HTMLElement }>;
   /** Appelée quand les lignes ou les cases changent : le pied commun se recompte. */
   readonly auChangement: () => void;
   /** Vrai quand la puce Questions du sommaire isole les cartes qui posent une question : aucune correction n'en est une. */
   readonly questionsSeules?: () => boolean;
 }
 
-const CATEGORIES: readonly CategorieDeCorrection[] = ['manquantes', 'crans', 'modes', 'scopes'];
+const CATEGORIES: readonly CategorieDeCorrection[] = ['manquantes', 'crans', 'modes', 'scopes', 'rangement'];
 
 interface CartePosee {
   element: HTMLElement;
   readonly dessiner: () => HTMLElement;
 }
 
-export function monterLesCorrections({ element, hotes, auChangement, questionsSeules }: OptionsDeCorrections): CorrectionsDeStructure {
+export function monterLesCorrections({ element, hotes, auChangement, questionsSeules, ignorer }: OptionsDeCorrections): CorrectionsDeStructure {
   element.hidden = true;
   const resultat = document.createElement('div');
   resultat.hidden = true;
@@ -76,7 +79,7 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
 
   let ids: string[] = [];
   /** Les identifiants de chaque catégorie, pour les gestes d'une section. */
-  let idsParCategorie: Readonly<Record<CategorieDeCorrection, readonly string[]>> = { manquantes: [], crans: [], modes: [], scopes: [] };
+  let idsParCategorie: Readonly<Record<CategorieDeCorrection, readonly string[]>> = { manquantes: [], crans: [], modes: [], scopes: [], rangement: [] };
   /** Le nom créé par chaque ligne de variable manquante, pour distinguer les créations des autres lignes. */
   let creations = new Map<string, string>();
   /** La variable que chaque ligne de correction vise, pour nommer celles que l'application saute. */
@@ -85,7 +88,7 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
   const cochees = new Set<string>();
   let figees = false;
   let posees: CartePosee[] = [];
-  const listes = Object.fromEntries(CATEGORIES.map((categorie) => [categorie, creerHoteDeCartes(hotes[categorie], questionsSeules)])) as Record<CategorieDeCorrection, HoteDeCartes>;
+  const listes = Object.fromEntries(CATEGORIES.map((categorie) => [categorie, creerHoteDeCartes(hotes[categorie] ?? element, questionsSeules)])) as Record<CategorieDeCorrection, HoteDeCartes>;
   const gestes = Object.fromEntries(CATEGORIES.map((categorie) => {
     const deLaCategorie = creerLesGestesDeSection(() => cocherLes(idsParCategorie[categorie], true), () => cocherLes(idsParCategorie[categorie], false));
     deLaCategorie.hidden = true;
@@ -119,13 +122,17 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
   }
 
   /** Une carte dessinée d'après ce qui est coché maintenant ; ses cases cochent les lignes de la carte. */
-  function suivre(lignes: readonly { readonly id: string }[], donnees: () => CarteDeConstat): HTMLElement {
+  function suivre(lignes: readonly { readonly id: string }[], donnees: () => CarteDeConstat, constats: readonly Constat[] = []): HTMLElement {
     const deLaCarte = lignes.map(({ id }) => id);
     const gestesDeLaCarte: GestesDeCarte = {
       ligneCochee: (id, coche) => cocherLes([id], coche),
       toutesCochees: (coche) => cocherLes(deLaCarte, coche),
     };
-    const dessiner = (): HTMLElement => creerCarteDeConstat(donnees(), gestesDeLaCarte, TEXTES.carteDeConstat);
+    const dessiner = (): HTMLElement => {
+      const carte = donnees();
+      const actions = constats.length && ignorer ? [...(carte.actions ?? []), { id: 'ignorer', libelle: TEXTES.aFaireDuComposant.ignorer, inactive: figees }] : carte.actions;
+      return creerCarteAvecJustification({ ...carte, actions }, gestesDeLaCarte, constats, (texte) => ignorer?.(constats, texte));
+    };
     const posee: CartePosee = { element: dessiner(), dessiner };
     posees.push(posee);
     return posee.element;
@@ -139,7 +146,7 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
       const modes = lecture?.modes ?? [];
       const scopes = lecture?.scopes ?? [];
       const idsDe = (cartes: readonly { readonly lignes: readonly { readonly id: string }[] }[]): string[] => cartes.flatMap((carte) => carte.lignes.map(({ id }) => id));
-      idsParCategorie = { manquantes: [...idsDe(variables), ...idsDe(modes.filter(({ groupe }) => groupe === 'manquantes'))], crans: [...idsDe(crans), ...idsDe(modes.filter(({ groupe }) => groupe === 'crans'))], modes: idsDe(modes.filter(({ groupe }) => !groupe)), scopes: idsDe(scopes) };
+      idsParCategorie = { manquantes: [...idsDe(variables), ...idsDe(modes.filter(({ groupe }) => groupe === 'manquantes'))], crans: [...idsDe(crans), ...idsDe(modes.filter(({ groupe }) => groupe === 'crans'))], modes: idsDe(modes.filter(({ groupe }) => !groupe)), scopes: idsDe(scopes), rangement: idsDe(modes.filter(({ groupe }) => groupe === 'rangement')) };
       ids = CATEGORIES.flatMap((categorie) => idsParCategorie[categorie]);
       for (const carte of modes) {
         if (carte.cocheeParDefaut) for (const ligne of carte.lignes) if (!precedents.has(ligne.id)) cochees.add(ligne.id);
@@ -153,11 +160,12 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
       ]);
       posees = [];
       for (const id of [...cochees]) if (!ids.includes(id)) cochees.delete(id);
-      const cartes = <Carte extends { readonly cle: string; readonly lignes: readonly { readonly id: string }[] }>(liste: readonly Carte[], donnees: (carte: Carte, avec: OptionsDeCorrection) => CarteDeConstat): CarteDeSection[] =>
-        liste.map((carte) => ({ cle: carte.cle, creer: () => suivre(carte.lignes, () => donnees(carte, options())) }));
+      const cartes = <Carte extends { readonly cle: string; readonly lignes: readonly { readonly id: string }[]; readonly constats?: readonly Constat[] }>(liste: readonly Carte[], donnees: (carte: Carte, avec: OptionsDeCorrection) => CarteDeConstat): CarteDeSection[] =>
+        liste.map((carte) => ({ cle: carte.cle, creer: () => suivre(carte.lignes, () => donnees(carte, options()), carte.constats) }));
       listes.manquantes.poser([...cartes(variables, carteDeVariablesManquantes), ...cartes(modes.filter(({ groupe }) => groupe === 'manquantes'), carteDeModes)], true);
       listes.crans.poser([...cartes(crans, carteDeCrans), ...cartes(modes.filter(({ groupe }) => groupe === 'crans'), carteDeModes)], true);
       listes.modes.poser(cartes(modes.filter(({ groupe }) => !groupe), carteDeModes), true);
+      listes.rangement.poser(cartes(modes.filter(({ groupe }) => groupe === 'rangement'), carteDeModes), true);
       listes.scopes.poser(cartes(scopes, carteDeScopes), true);
       for (const categorie of CATEGORIES) gestes[categorie].hidden = idsParCategorie[categorie].length === 0;
       element.hidden = ids.length === 0 && resultat.hidden;

@@ -5,9 +5,9 @@ import { estLAxeDEtats, formeReconnue, termeLu, termeReconnu } from '../referent
 import type { NomANormaliser } from '../referentiel/conventions.js';
 import { categorieDuSegment, ecritureDuVariant, segmentDeToken, type RoleDeValeur } from '../referentiel/ecriture-des-mots.js';
 import { variableDuThemeReconnue } from '../referentiel/theme.js';
-import { termePourCategorie, type Registre } from '../referentiel/termes.js';
+import { termePourCategorie, type Registre, type Terme } from '../referentiel/termes.js';
 import {
-  FAMILLES_PRIMITIVES, INTERRUPTEURS, NOMS_D_AXES, NOMS_D_AXES_FRANCAIS, NOMS_D_AXES_GENERIQUES, REGISTRE_PALETTES_COMPOSANT, REGISTRE_STYLES_COMPOSANT, type RoleDAxe,
+  FAMILLES_PRIMITIVES, FORMES_DES_CHEMINS, INTERRUPTEURS, NOMS_D_AXES, NOMS_D_AXES_FRANCAIS, NOMS_D_AXES_GENERIQUES, REGISTRE_PALETTES_COMPOSANT, REGISTRE_STYLES_COMPOSANT, type RoleDAxe,
 } from '../referentiel/architecture.js';
 import { REGISTRE_ETATS, REGISTRE_GROUPES, REGISTRE_ROLES, REGISTRE_TAILLES } from '../referentiel/vocabulaire.js';
 import { collectionParCle, variableDuCatalogue, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
@@ -403,10 +403,13 @@ function* calculerLesTokensParEtapes(releve: ReleveDeComposant, catalogue: Catal
 }
 
 /** Les dossiers d'une variable sont de catégorie `groupes`, son dernier segment `variables` : la lecture de Nomenclature. */
+/** Un nom de variable : ses dossiers sont des groupes, son dernier segment garde la catégorie de la variable. */
+const categoriesDesSegments = (segments: readonly string[]): ('groupes' | null)[] => segments.map((_, rang) => (rang < segments.length - 1 ? 'groupes' : null));
+
 function nomDeVariable(variable: VariableDuCatalogue, segments: readonly string[]): NomANormaliser {
   return {
     id: variable.cle, categorie: 'variables', portee: variable.collection, nom: variable.nom,
-    categoriesDesSegments: segments.map((_, rang) => (rang < segments.length - 1 ? 'groupes' : null)),
+    categoriesDesSegments: categoriesDesSegments(segments),
   };
 }
 
@@ -415,6 +418,35 @@ function ecritureAttendue(attendu: string, segments: readonly string[], rang: nu
   if (categorie !== 'groupes') return attendu;
   const autres = segments.slice(0, -1).filter((_, i) => i !== rang);
   return autres.length && autres.every((autre) => /^\p{Lu}/u.test(autre)) ? attendu.charAt(0).toUpperCase() + attendu.slice(1) : attendu;
+}
+
+/**
+ * Le terme validé d'un segment de nom de variable à sa position : un dossier l'écrit par l'écriture de sa catégorie (`Display/Large/font-size`,
+ * `Size/Large/radius`), le dernier segment par son identifiant (`radius/lg`), à la casse des autres dossiers. C32 et C94 le lisent ici.
+ */
+export function termeValideALaPosition(terme: Terme, segments: readonly string[], rang: number): string {
+  const categorie = categorieDuSegment({ id: '', categorie: 'variables', portee: '', nom: segments.join('/'), categoriesDesSegments: categoriesDesSegments(segments) }, rang);
+  return ecritureAttendue(termePourCategorie(terme, categorie).id, segments, rang, categorie);
+}
+
+const registresDuComposant = new Map(FORMES_DES_CHEMINS.components.flatMap((forme) => forme.positions.map(({ registre }) => [registre.id, registre] as const)));
+
+/** Les formes tolérées lues dans leur registre, avec le nom proposé à la casse des dossiers du fichier. Les écritures seulement lues (`base`) restent intactes. */
+export function formesARemplacerDuToken(token: TokenDuComposant): { segment: string; terme: string; nomPropose: string }[] {
+  return token.lecture.flatMap((lu, rang) => {
+    const registre = registresDuComposant.get(lu.registre);
+    if (!registre || !lu.terme) return [];
+    const segment = token.segments[rang];
+    if (formeReconnue(segment) === formeReconnue(lu.terme)) return [];
+    // La lecture normalise déjà les familles (`Colors`) et l'arrondi (`border-radius`) avant la grammaire.
+    const terme = termeReconnu(registre, segment) ?? (formeReconnue(segment) !== formeReconnue(lu.segment) ? termeReconnu(registre, lu.segment) : undefined);
+    if (!terme || terme.id !== lu.terme) return [];
+    const attendu = termeValideALaPosition(terme, token.segments, rang);
+    if (formeReconnue(segment) === formeReconnue(attendu)) return [];
+    const nom = [...token.segments];
+    nom[rang] = attendu;
+    return [{ segment, terme: lu.terme, nomPropose: nom.join('/') }];
+  });
 }
 
 export function segmentDAxe(token: TokenDuComposant, axe: AxeDuComposant, axes?: AxesDuReleve): string | undefined {

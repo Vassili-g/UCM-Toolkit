@@ -11,6 +11,7 @@ import { TEXTES_STRUCTURE } from '../src/ui/textes/structure';
 import { indexer } from '../src/indexation';
 import { GROUPES, lireLesConstats, lireLesCorrections, rampeDeLaPalette, type MorceauDeLieu, type Noms } from '../src/ui/structure/lecture';
 import { constructeur } from './fixtures';
+import { carteDeConstatDeStructure } from '../src/ui/structure/carte';
 
 const connus = new Map([
   ['theme|primary/ring', 'theme/primary/ring'],
@@ -29,6 +30,18 @@ const noms: Noms = {
 
 const c82 = (id: string, faits: Constat['faits'], plus: Partial<Constat> = {}): Constat => ({ id, code: 'C82', type: 'corriger', famille: 'liaisons', variants: [], layers: [], faits, ...plus });
 const texte = (morceaux: readonly MorceauDeLieu[]): string => morceaux.map((morceau) => (typeof morceau === 'string' ? morceau : 'chemin' in morceau ? `\`${morceau.chemin}\`` : 'mode' in morceau ? morceau.mode : morceau.valeur)).join('');
+
+test('la question de vocabulaire paraît dans Rangement sans réponse cochée', () => {
+  const constat: Constat = { id: 'C94:v:2', code: 'C94', type: 'verifier', famille: 'tokens', variants: [], layers: [],
+    faits: { genre: 'vocabulaire-du-nom', cle: 'v', variable: 'Bouton/Size/mesure', segment: 'mesure', admis: 'radius, width' },
+    question: { id: 'C94:v:2', candidats: [{ nom: 'Bouton/Size/radius' }, { nom: 'Bouton/Size/width' }] } };
+  const [lecture] = lireLesConstats([constat], noms);
+  assert.equal(lecture.groupe, 'rangement');
+  assert.deepEqual(lecture.choix.map(({ lien }) => lien?.choix), ['Bouton/Size/radius', 'Bouton/Size/width']);
+  const carte = carteDeConstatDeStructure(lecture, { question: true, inactif: false });
+  assert.equal(carte.encart?.forme, 'choix');
+  assert.equal(carte.encart && 'propose' in carte.encart ? carte.encart.propose : undefined, undefined);
+});
 
 test('les constats de C82 vont sous leurs intertitres, dans l’ordre de la maquette', () => {
   assert.deepEqual(GROUPES, ['manquantes', 'crans', 'alias', 'modes', 'valeurs', 'couches', 'types', 'rangement', 'scopes']);

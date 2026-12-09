@@ -170,6 +170,11 @@ export const TEXTES = {
   dernierImport: 'Dernier import',
   correctionsDUnComposant: 'Les corrections d’un composant se défont par Ctrl+Z dans Figma.',
   derniereCreationDeVariables: 'Dernière création de variables',
+  dernierLotDeVariables: 'Dernières corrections des variables',
+  lotDeVariablesHistorique: (nombre: number, quand: string): string => `${nombre} correction${nombre === 1 ? '' : 's'}, ${quand}`,
+  annulerLeLotDeVariables: 'Annuler ces corrections',
+  lotDeVariablesAnnule: (nombre: number): string => `${nombre} correction${nombre === 1 ? ' annulée' : 's annulées'}.`,
+  nomDeVariableNonRetabli: (nom: string): string => `Le nom de « ${nom} » n’a pas été rétabli. Vérifiez cette variable dans la fenêtre Variables.`,
   creationDeVariablesHistorique: (nombre: number, composant: string, quand: string): string => `${nombre} variables de ${composant}, ${quand}`,
   annulerLaCreation: 'Annuler la création',
   creationPublieeAide: 'Si la library est publiée, les layers liés à ces variables perdront leur liaison.',
@@ -290,6 +295,10 @@ export const TEXTES = {
   filtre: 'Filtre',
   filtreCollection: 'collection',
   enleverLeFiltre: 'Enlever le filtre',
+  /** L'alerte de Noms quand le filtre de l'arbre cache des cartes. */
+  constatsCachesParLeFiltre: (n: number, collection: string): string => n === 1
+    ? `1 constat est caché, car il est hors de la collection ${collection}.`
+    : `${n} constats sont cachés, car ils sont hors de la collection ${collection}.`,
   /** Le pied sous un filtre : « Appliquer renomme 24 variables de Interface. » ; seuls les noms affichés s'écrivent. */
   appliquerSousFiltre: (variables: number, collections: number, collection: string): { readonly debut: string; readonly nombre: string; readonly fin: string } => ({ debut: 'Appliquer renomme ', nombre: nombreDeNoms(variables, collections), fin: ` de ${collection}.` }),
   /** Le compte du pied, en deux morceaux : le nombre s'écrit en gras. */

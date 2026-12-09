@@ -16,12 +16,15 @@ poserLeDom();
 import { creerLaSuiteDuPied } from '../src/ui/nomenclature/suiteDuPied';
 import { resumeDuPied, monterLePied, type CompteDesRenommages, type IssueDesRenommages, type PontDesRenommages, type SourceDeStructure } from '../src/ui/tokens/cochage';
 import { monterLePanneauDesTokens } from '../src/ui/tokens/panneau';
-import { monterLesCorrections, type CategorieDeCorrection } from '../src/ui/structure/corrections';
+import { monterLesCorrections, type CategorieDeCorrection as CategorieDeCorrectionComplete } from '../src/ui/structure/corrections';
+type CategorieDeCorrection = Exclude<CategorieDeCorrectionComplete, 'rangement'>;
 import { monterStructure } from '../src/ui/structure';
 import type { Coquille } from '../src/ui/nomenclature/coquille';
 import type { DemandeDeStructure } from '../src/messages/structure';
 import { lireLesCorrections, type CorrectionsLues, type Noms } from '../src/ui/structure/lecture';
 import { TEXTES } from '../src/ui/textes';
+import { creerCoquille } from '../src/ui/nomenclature/coquille';
+import { monterConfiguration } from '../src/ui/nomenclature/configuration';
 import { casesDeLignes } from './outils/casesDeLignes';
 
 const integrite = require('../galerie/structure/integrite.cjs') as Record<'manquantes' | 'crans' | 'sansEcriture' | 'libraryEtScopes' | 'aFaire' | 'sensInconnu', readonly Constat[]>;
@@ -62,6 +65,29 @@ function monterLesCorrectionsDeTest() {
 }
 
 const casesDe = (hote: HTMLElement): ElementDeTest[] => casesDeLignes(hote);
+
+test('le renommage de vocabulaire paraît coché dans Rangement', () => {
+  const correction: Correction = { id: 'vocabulaire', sorte: 'variable', cible: { variable: 'rayon' }, avant: 'Bouton/Size/rayon',
+    apres: { nom: 'Bouton/Size/radius' }, aRelire: { avant: 'Bouton/Size/rayon', regle: 'Le segment emploie le terme validé.' } };
+  const rangement = element();
+  const corrections = monterLesCorrections({ element: element(), hotes: { manquantes: element(), crans: element(), modes: element(), scopes: element(), rangement }, auChangement() {} });
+  corrections.poser(lireLesCorrections([correction], SANS_NOMS));
+  assert.deepEqual(corrections.idsCoches(), ['vocabulaire']);
+  assert.equal(casesDe(rangement).length, 1);
+  corrections.toutDecocher('rangement');
+  assert.deepEqual(corrections.idsCoches(), []);
+});
+
+test('le lot de variables paraît dans l’Historique avec son annulation', () => {
+  const hote = element();
+  const coquille = creerCoquille(hote, () => {}, { poignee: false, enleverLeFiltre() {}, rechercher() {}, rechercherLeTerme() {} });
+  monterConfiguration(coquille).noterLeLotDeVariables(1);
+  assert.ok(hote.textContent?.includes('Dernières corrections des variables'));
+  assert.ok(hote.textContent?.includes('1 correction'));
+  const bouton = comme(hote).querySelectorAll('button').find((b) => b.textContent === 'Annuler ces corrections');
+  assert.ok(bouton);
+  assert.equal(bouton.disabled, false);
+});
 
 // ---------------------------------------------------------------------------------------------------------------------------
 // Cases décochées

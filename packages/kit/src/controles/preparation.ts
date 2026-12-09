@@ -9,16 +9,17 @@ import { PREFIXES_DE_PIECE_INTERNE } from '../referentiel/composition.js';
 import { citeParUneRegleDIcone, estUnAnneau, nomParDefautDeFigma, type NomsDesIcones } from '../referentiel/layers.js';
 import { formeDuChemin, formeReconnue, termeReconnu } from '../referentiel/reconnaissance.js';
 import { MODES, PROFILS, REGISTRE_ETATS, REGISTRE_ROLES, REGISTRE_STATUTS, REGISTRE_TAILLES } from '../referentiel/vocabulaire.js';
-import { cheminComplet, cheminDansLaCollection, collectionParCle, variableDuCatalogue, variablesParCheminComplet, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
+import { cheminComplet, cheminDansLaCollection, collectionParCle, variableDuCatalogue, variableRetireeDeLibrary, variablesParCheminComplet, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
 import { candidatDeLongueur, classerLesCandidats, EGALITE_EN_PIXELS, indexDeLongueurs } from './candidatsDeLongueur.js';
 import { controlerLesLibrariesAnciennes, longueurDuLayer } from './ancienneLibrary.js';
 import { liaisonHorsDuComposant } from './couche.js';
+import { proposerLesCorrections, proprietesDeComposantDuChamp } from './corrections.js';
 import type { Correction, Question } from './constat.js';
 import { emplacementDUneIcone } from './couleursDansLesInstances.js';
 import { DOSSIER_DES_COMPOSANTS_UCM } from './couleursDesPieces.js';
 import { axesDuReleve, estUnePieceInterne, estUnTokenDuComposantHote, rolesDesProprietes, type AxeDuComposant, type ProprieteDAxe } from './nommage.js';
 import { validerUnNomDeCalque, type RefusDeNom } from './nommageDesCalques.js';
-import { couvertureDesEmplacements, emplacementsDuReleve, lectureComplete, liaisonsPropres, type CouvertureDesEmplacements, type EmplacementDuReleve, type LayerLu, type LiaisonLue, type PeintureLue, type ReleveDeComposant, type VariantLu } from './releve.js';
+import { couvertureDesEmplacements, emplacementsDuReleve, lectureComplete, liaisonsPropres, variantsDuReleve, type CouvertureDesEmplacements, type EmplacementDuReleve, type LayerLu, type LiaisonLue, type PeintureLue, type ReleveDeComposant, type VariantLu } from './releve.js';
 
 /** Les réponses du designer, par identifiant de question : le nom d'un candidat, ou un texte libre pour un nom de layer ou de palette. */
 export type ReponsesDePreparation = Readonly<Record<string, string>>;
@@ -343,7 +344,8 @@ export function preparerLesTokens(
   const pieceSeule = estUnePieceInterne(releve);
   // C86 dont le remplaçant de même nom est hors de `components` : le token du composant aliase ce remplaçant, et remplace la variable de l'ancienne library.
   const remplacants = new Map<string, string>();
-  for (const constat of pieceSeule ? [] : controlerLesLibrariesAnciennes(releve, catalogue)) {
+  const anciennes = pieceSeule ? [] : controlerLesLibrariesAnciennes(releve, catalogue);
+  for (const constat of anciennes) {
     if (typeof constat.faits.cleCible === 'string' && typeof constat.faits.cleVariable === 'string') remplacants.set(`${constat.variants[0]}\u0000${constat.layers[0]}\u0000${constat.faits.champ}\u0000${constat.faits.cleVariable}`, constat.faits.cleCible);
   }
 
@@ -415,6 +417,21 @@ export function preparerLesTokens(
           else ajouterQuestion(questions, { id, candidats: [{ nom: 'icon' }, { nom: 'foreground' }], indice: `Le layer ${layer.nom} : une icône ?` });
         }
       }
+    }
+  }
+
+  const retirees = anciennes.filter((constat) => constat.faits.motif === 'retiree');
+  if (retirees.length > 0) {
+    const variants = new Map(variantsDuReleve(releve).map((variant) => [variant.id, variant]));
+    for (const constat of proposerLesCorrections(releve, catalogue, retirees)) {
+      if (constat.code !== 'C86' || constat.correction || constat.question) continue;
+      const variant = variants.get(constat.variants[0]);
+      const layer = variant?.layers.find((layer) => layer.id === constat.layers[0]);
+      const liaison = layer?.liaisons.find((liaison) => liaison.champ === constat.faits.champ && liaison.variable.cle === constat.faits.cleVariable);
+      if (!variant || !layer || !liaison || proprietesDeComposantDuChamp(liaison.champ).length === 0) continue;
+      const valeur = longueurDuLayer(layer, liaison);
+      if (valeur === undefined || valeur === 0) continue;
+      tailles.push({ variant, layer, champ: liaison.champ, valeur, attend: [], liee: liaison.variable.cle });
     }
   }
 
@@ -710,7 +727,7 @@ export function preparerLesTokens(
       propriete = symetrique ? `${base}-${axe}` : `${base}-${cote}`;
       famille = 'sizing';
     } else if (champ === 'itemSpacing') { propriete = 'gap'; famille = 'sizing'; }
-    else if (champ === 'cornerRadius') { propriete = 'radius'; famille = 'radius'; }
+    else if (proprietesDeComposantDuChamp(champ).includes('radius')) { propriete = 'radius'; famille = 'radius'; }
     else if (champ === 'strokeWeight' || /^stroke(Top|Right|Bottom|Left)Weight$/.test(champ)) { propriete = 'border-width'; famille = 'stroke'; }
     else { propriete = 'icon-size'; famille = 'icon'; }
     // Une liaison à reprendre vise exactement la variable liée : l'alias n'est pas cherché par la valeur.
@@ -792,7 +809,7 @@ export function preparerLesTokens(
     }
     let statut: VariableAPreparer['statut'] = 'a-creer';
     // Deux variables du composant sous un même chemin : la variable existante se désigne par sa clé, sinon une question.
-    const existantes = variablesParCheminComplet(catalogue, nom).filter((variable) => clesDesComposants.has(variable.collection));
+    const existantes = variablesParCheminComplet(catalogue, nom).filter((variable) => clesDesComposants.has(variable.collection) && !variableRetireeDeLibrary(catalogue.librariesActives, variable));
     let existante: VariableDuCatalogue | undefined = existantes.length === 1 ? existantes[0] : undefined;
     if (existantes.length > 1) {
       const id = `variable:${nom}`;

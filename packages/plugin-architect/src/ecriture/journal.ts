@@ -85,6 +85,7 @@ export const estCleDuJournalDeStructure = (cle: string): boolean => cle === CLE_
  * remet l'alias d'avant sans importer de variable.
  */
 export type LigneDeStructure =
+  | { readonly sorte: 'nom'; readonly variable: string; readonly nom: string; readonly apres: string }
   | { readonly sorte: 'scopes'; readonly variable: string; readonly nom: string; readonly avant: readonly string[]; readonly apres: readonly string[] }
   // `opacite` est l'opacité d'avant d'une couleur composée `{ color, opacity }` : `avant` en est la couleur, et l'annulation remet les deux. Une ligne sans `opacite` vise un alias simple.
   | { readonly sorte: 'alias-de-mode'; readonly variable: string; readonly nom: string; readonly mode: string; readonly avant: string | null; readonly apres: string; readonly opacite?: OpaciteDeJournal }
@@ -118,6 +119,7 @@ function lireUneLigne(brut: unknown): LigneDeStructure | undefined {
   if (!estObjet(brut) || !estTexte(brut.variable) || typeof brut.nom !== 'string') return undefined;
   const { variable, nom } = brut;
   switch (brut.sorte) {
+    case 'nom': return estTexte(brut.apres) ? { sorte: 'nom', variable, nom, apres: brut.apres } : undefined;
     case 'scopes': return estListe(brut.avant) && estListe(brut.apres) ? { sorte: 'scopes', variable, nom, avant: brut.avant, apres: brut.apres } : undefined;
     case 'alias-de-mode': {
       const opacite = lireLOpacite(brut.opacite);

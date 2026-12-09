@@ -41,14 +41,14 @@
  * rendue dit ce qui est resté. Le message `structure` porte `ignores` : les constats écartés pour leur palette et les rôles écartés.
  */
 import { VARIABLES_DU_THEME, type VariableDuTheme } from '@ucm-kit/core/emplois';
-import { corrigerLaQuestionDeLien, sansLaProposition } from '@ucm-kit/core/controles';
+import { corrigerLaQuestionDeLien, corrigerLaQuestionDeNom, sansLaProposition } from '@ucm-kit/core/controles';
 import type { CatalogueDeReference, Constat, Correction } from '@ucm-kit/core/controles';
 import { CLE_ECRITURE, lireEcriture, lireEntree, type EcritureChoisie } from '@ucm-kit/core/protocoles';
 import { ESPACE_ARCHITECT, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
 
 import { catalogueDuFichier, fondDeLaPageDuThemeClair } from '../catalogue';
 import { ignorerUnConstat, ignorerUnRole, nePlusIgnorer, retablirUnRole, rolesIgnoresDe, separerLesIgnores, type ResultatDIgnorer } from '../ecriture/ignores';
-import { lireLesIgnores, type PortDIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
+import { lireLesIgnores, lireLesJustificationsDesIgnores, type PortDIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
 import { ecrireLaStructure, fusionnerLesVariables, type DemandeDeFusion, type ResultatDEcritureDeStructure, type ResultatDeFusion } from '../ecriture/structure';
 import { compterLesAppelsDuPort, idsDesLocales, lireLesVariables, mesurerUnePhaseDeTokens, type AppelsDePhase } from '../lecture';
 import type { DemandeDeStructure, EchecDeLecture, IgnoresDeStructure } from '../messages/structure';
@@ -67,14 +67,14 @@ export const TYPES: readonly DemandeDeStructure['type'][] = [
 
 /** Les clés d'Ignorer du document : le sandbox donne celles de Figma, les tests des doubles. */
 export interface RangementDeStructure {
-  ignorerUnConstat(constat: Constat): ResultatDIgnorer;
+  ignorerUnConstat(constat: Constat, justification?: string): ResultatDIgnorer;
   nePlusIgnorer(idDuConstat: string): ResultatDIgnorer;
   ignorerUnRole(role: VariableDuTheme): ResultatDIgnorer;
   retablirUnRole(role: VariableDuTheme): ResultatDIgnorer;
 }
 
 export const rangementDeFigma = (api: PortDIgnores): RangementDeStructure => ({
-  ignorerUnConstat: (constat) => ignorerUnConstat(api, constat, 'constat'),
+  ignorerUnConstat: (constat, justification) => ignorerUnConstat(api, constat, 'constat', justification),
   nePlusIgnorer: (id) => nePlusIgnorer(api, id),
   ignorerUnRole: (role) => ignorerUnRole(api, role),
   retablirUnRole: (role) => retablirUnRole(api, role),
@@ -217,9 +217,11 @@ function laPageDiffere(acces: Acces, contexte: Contexte, catalogue: CatalogueDeR
 function rendre(numero: number, contexte: Contexte, tous: readonly Constat[], cles: readonly string[], roles: readonly VariableDuTheme[], echec?: EchecDeLecture, pageDifferente = false): void {
   const separes = separerLesIgnores(tous, cles);
   const constats = separes.visibles;
+  const justifications = lireLesJustificationsDesIgnores(contexte.figma);
   const ignores: IgnoresDeStructure = {
     constats: tous.filter(({ id }) => separes.ignores.includes(id)).map(sansLaProposition),
     roles: [...roles],
+    ...(Object.keys(justifications).length ? { justifications } : {}),
   };
   const corrections = constats.flatMap((constat) => (constat.correction ? [constat.correction] : []));
   retenues = new Map(corrections.map((correction) => [correction.id, correction] as const));
@@ -294,7 +296,7 @@ async function ignorer(demande: DemandeDIgnorerDeStructure, acces: Acces, contex
       const constat = 'constat' in demande ? envoyes.get(demande.constat) : undefined;
       if (demande.type === 'ignorer-role' && role) rangement.ignorerUnRole(role);
       else if (demande.type === 'retablir-role' && role) rangement.retablirUnRole(role);
-      else if (demande.type === 'ignorer-constat-de-structure' && constat) rangement.ignorerUnConstat(constat);
+      else if (demande.type === 'ignorer-constat-de-structure' && constat) rangement.ignorerUnConstat(constat, demande.justification);
       else if (demande.type === 'retablir-constat-de-structure' && constat) rangement.nePlusIgnorer(constat.id);
     } catch {
       /* le rangement a levé : la relecture dit ce qui est resté */
@@ -324,9 +326,11 @@ async function repondreAuLien(demande: Extract<DemandeDeStructure, { type: 'repo
   const lecture = gardee;
   if (!lecture || lecture.reper !== reperDesLectures()) { await lire(demande.demande, acces, contexte); return; }
   const constat = envoyes.get(demande.constat);
-  if (!lecture || !constat || !['palette-a-choisir', 'charte-a-choisir'].includes(String(constat.faits.genre))) return;
-  const corrections = corrigerLaQuestionDeLien(lecture.catalogue, constat, demande.choix, { ecriture: lecture.ecriture });
+  if (!lecture || !constat || !['palette-a-choisir', 'charte-a-choisir', 'vocabulaire-du-nom'].includes(String(constat.faits.genre))) return;
+  const nom = corrigerLaQuestionDeNom(constat, demande.choix);
+  const corrections = constat.faits.genre === 'vocabulaire-du-nom' ? nom ? [nom] : [] : corrigerLaQuestionDeLien(lecture.catalogue, constat, demande.choix, { ecriture: lecture.ecriture });
   const propositions = corrections.map((correction): Constat => {
+    if (constat.faits.genre === 'vocabulaire-du-nom') return { ...constat, type: 'corriger', question: undefined, correction };
     const faits: Record<string, string | number> = { ...constat.faits, genre: 'lien-manquant', variable: correction.creation?.nom ?? lecture.catalogue.variables.find(({ cle }) => cle === correction.cible.variable)?.nom ?? '' };
     if (correction.creation) delete faits.mode;
     return { ...constat, id: correction.id, type: 'corriger', question: undefined, correction, faits };

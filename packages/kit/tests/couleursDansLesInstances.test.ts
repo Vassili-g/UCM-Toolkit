@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  constatsDesCouleursDInstance, etatDeLaPeintureDInstance, peintureDInstanceChangee, sansLeContrasteDesIconesCorrigees,
+  constatsDesCouleursDInstance, etatDeLaPeintureDInstance, peintureDInstanceChangee, sansLesConstatsDesIconesCorrigees,
   type Constat,
   type LayerLu, type LiaisonLue, type PeintureDInstance, type PeintureLue, type ReleveDeComposant, type VariantLu,
 } from '../src/controles/index.js';
@@ -237,7 +237,7 @@ const c92 = (surcharge: string, avecCorrection: boolean): Constat => ({
 
 test('R-3 : le C49 d’une icône dont chaque layer porte un C92 corrigeable se retire, les autres restent', () => {
   const texte: Constat = { ...c49Icone(['a']), id: 'C49:Label:texte', faits: { usage: 'texte', calque: 'Label' } };
-  const sans = (constats: Constat[]) => sansLeContrasteDesIconesCorrigees(constats).map((constat) => constat.id);
+  const sans = (constats: Constat[]) => sansLesConstatsDesIconesCorrigees(constats).map((constat) => constat.id);
   assert.deepEqual(sans([c49Icone(['a', 'b']), c92('a', true), c92('b', true), texte]), ['C92:a', 'C92:b', 'C49:Label:texte'], 'tous les layers sont corrigés');
   assert.deepEqual(sans([c49Icone(['a', 'b']), c92('a', true), c92('b', false)]), ['C49:Vector:icone', 'C92:a', 'C92:b'], 'un C92 sans correction ne couvre rien');
   assert.deepEqual(sans([c49Icone(['a', 'b']), c92('a', true)]), ['C49:Vector:icone', 'C92:a'], 'un layer non couvert garde le constat entier : son rapport est le pire du groupe');

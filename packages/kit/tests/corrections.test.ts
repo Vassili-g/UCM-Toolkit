@@ -54,6 +54,19 @@ function constat(code: Constat['code'], faits: Constat['faits']): Constat {
   return { id: `${code}:test`, code, type: 'corriger', famille: 'liaisons', variants: ['variant-1'], layers: ['layer-1'], faits };
 }
 
+test('lot A : C80 relie strokeTopWeight au token stroke-weight de même valeur', () => {
+  const cible = layer({ champ: 'strokeTopWeight', token: 'Stroke/thin', contour: true });
+  delete cible.liaisons[0].indice;
+  const r = releve({}, cible);
+  r.jeu = { id: 'bouton', cle: 'bouton', nom: 'Bouton' };
+  const c = catalogue([
+    { cle: 'old', nom: 'Stroke/thin', collection: 'layout', type: 'FLOAT', etat: 'presente', valeurs: { Light: { valeur: 1 } } },
+    { cle: 'bordure', nom: 'Bouton/Size/stroke-weight', collection: 'components', type: 'FLOAT', etat: 'presente', valeurs: { Light: { valeur: 1 } } },
+  ], true);
+  const resultat = proposerLesCorrections(r, c, [constat('C80', { token: 'Stroke/thin', champ: 'strokeTopWeight' })]).find(({ code }) => code === 'C80');
+  assert.equal(resultat?.correction?.apres.nom, 'Bouton/Size/stroke-weight');
+});
+
 test('C29 borne chaque avancée sur 2 000 tokens FLOAT et garde la lecture des tokens en cache', () => {
   const cible = layer();
   cible.valeursEnDur = [{ champ: 'paddingLeft', valeur: 10 }, { champ: 'paddingRight', valeur: 10 }];

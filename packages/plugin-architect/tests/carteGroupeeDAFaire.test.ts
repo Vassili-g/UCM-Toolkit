@@ -191,9 +191,16 @@ test('avec un token ignoré, la carte nomme les trois autres', () => {
   for (const nom of ['Size/yy', 'Size/zz', 'Size/ww']) assert.ok(phrase.includes(nom), nom);
 });
 
-test('Ignorer sur la carte regroupée enregistre quatre identifiants individuels', () => {
+test('Ignorer sur la carte regroupée, justifiée, enregistre quatre identifiants individuels', () => {
   const banc = monter(taillesIllisibles);
   assert.equal(cartes(banc).length, 1);
+  const bouton = cartes(banc)[0].querySelector('.carte-constat-actions .btn-texte');
+  comme(bouton).clic();
+  // C32 nom-illisible est une recommandation de nommage : Ignorer attend une justification écrite.
+  assert.deepEqual(banc.ignores, []);
+  const saisie = cartes(banc)[0].querySelector('textarea') as unknown as { value: string; dispatchEvent(evenement: Event): boolean };
+  saisie.value = 'Noms hérités du fichier source.';
+  saisie.dispatchEvent(new Event('input'));
   comme(cartes(banc)[0].querySelector('.carte-constat-actions .btn-texte')).clic();
   assert.deepEqual(banc.ignores.map(({ id }) => id), taillesIllisibles.map(({ id }) => id));
 });

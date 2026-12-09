@@ -116,6 +116,7 @@ function mentionDeVariante(nom: string, contexte: ContexteDeCartes): Mention | n
 function avantDeLaLigne(ligne: LigneDeCarte): MorceauDeCarte[] {
   const { sorte } = ligne.correction;
   if (ligne.absence === true) return [morceauTexte(ligne.avant)];
+  if (sorte === 'exposition-instance') return [morceauMention(mentionDuLayerNomme(ligne.avant))];
   if (sorte === 'nom-de-calque') return [morceauMention(mentionDuLayerNomme(ligne.avant))];
   if (sorte === 'nom-de-valeur') return [morceauEmphase(ligne.avant)];
   if (ligne.enDur === true) return [morceauMention(mentionDeValeurEnDur(ligne.avant))];
@@ -125,6 +126,7 @@ function avantDeLaLigne(ligne: LigneDeCarte): MorceauDeCarte[] {
 /** Les morceaux de la colonne d'après : le layer renommé, la valeur renommée ou la règle, ou le token vers lequel la ligne lie. */
 function apresDeLaLigne(ligne: LigneDeCarte): MorceauDeCarte[] {
   const { sorte, apres } = ligne.correction;
+  if (sorte === 'exposition-instance') return [morceauMention(mentionDuLayerNomme(ligne.apres))];
   if (sorte === 'nom-de-calque') return [morceauMention(mentionDuLayerNomme(ligne.apres))];
   if (sorte === 'nom-de-valeur' || sorte === 'regles') return [morceauEmphase(ligne.apres)];
   return [morceauMention(cheminMarque(ligne.apres, ligne.marquesApres, 'retenu', apres.collection ?? null))];

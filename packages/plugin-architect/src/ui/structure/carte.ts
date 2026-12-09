@@ -13,12 +13,14 @@
  * coché ; aucune carte n'a son propre Appliquer, car les renommages passent avant. Un objet paraît une fois par carte : une mention de la
  * ligne Où que le reste de la carte cite quitte la ligne Où (`sansRepetition`).
  */
+import { TEXTES_DU_VOCABULAIRE } from '@ucm-kit/core/controles';
 import {
   collectionUcmReconnue, mentionDeCollection, mentionDeMode, mentionDePalette, mentionDeScope, mentionDeValeurEnDur, mentionDeVariable, morceauDiscret, morceauEmphase, morceauMention, morceauTexte,
   type ActionDeCarte, type CarteDeConstat, type EncartDeCarte, type LigneDeValeurs, type Mention, type Morceau as MorceauDeCarte, type ReponseDeChoix,
 } from '@ucm-kit/core/referentiel';
 import { cheminMarque } from '../corrections/carte';
 import { sansRepetition } from '../ignores/carte';
+import { justificationDIgnorerRequise } from '@ucm-kit/core/controles';
 import { TEXTES } from '../textes';
 import {
   morceauxCites, segmentsQuiChangent,
@@ -157,6 +159,7 @@ export function carteDeConstatDeStructure(constat: ConstatAFaire, options: Optio
   const { ou, lignes } = lieuEnOuEtLignes(constat.lieu);
   const encart = encartDuConstat(constat, lignes, options);
   const actions: ActionDeCarte[] = [];
+  if (constat.constat && justificationDIgnorerRequise(constat.constat)) actions.push({ id: 'ignorer', libelle: TEXTES.aFaireDuComposant.ignorer, inactive: options.inactif });
   if (sEcrit(constat)) actions.push({ id: ACTIONS_DE_STRUCTURE.choisir, libelle: TEXTES.choisir, principale: true, inactive: options.inactif || options.choisie === undefined });
   if (constat.variable) {
     actions.push({
@@ -305,11 +308,11 @@ export function carteDeModes(carte: CarteDeModes, options: OptionsDeCorrection):
   const [ligne] = carte.lignes;
   const pixels = (valeur: number | undefined): MorceauDeCarte[] => (valeur === undefined ? [] : [morceauTexte(` ${TEXTES.enPixels(valeur)}`)]);
   const rangs = rangsQuiChangent(ligne.avant, ligne.apres);
-  const phrase = carte.enDur !== undefined ? TEXTES.ecrireLaValeur(carte.enDur, carte.mode) : carte.lien ? TEXTES.viserLaVariable(carte.mode) : TEXTES.viserLaRampe(carte.mode);
+  const phrase = carte.renommage ? TEXTES_DU_VOCABULAIRE.renommer : carte.enDur !== undefined ? TEXTES.ecrireLaValeur(carte.enDur, carte.mode) : carte.lien ? TEXTES.viserLaVariable(carte.mode) : TEXTES.viserLaRampe(carte.mode);
   return sansRepetition({
     id: carte.cle, tete: { gabarit: 'correction' }, ou: [variableDuNom(carte.variable)],
     quoi: [morceauTexte(phrase)],
-    ...(carte.lien ? {} : { consequence: [morceauTexte(TEXTES.attendLeCran(carte.mode, carte.cran))] }),
+    ...(carte.lien || carte.renommage ? {} : { consequence: [morceauTexte(TEXTES.attendLeCran(carte.mode, carte.cran))] }),
     encart: encartDeValeurs([{
       id: ligne.id,
       avant: [morceauMention(cibleMarquee(ligne.avant, rangs, 'retire')), ...pixels(ligne.valeurAvant)],
