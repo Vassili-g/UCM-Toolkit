@@ -19,7 +19,7 @@ export function ligneDuSceau(message: MessageDuSceau): LigneDuSceau {
   switch (message.raison) {
     case 'constats-ouverts': return { type: 'verifier', texte: T.constatsOuverts(message.ouverts) };
     case 'analyse-partielle': return { type: 'verifier', texte: T.analysePartielle };
-    case 'sans-contrat': return { type: 'verifier', texte: T.sansContrat };
+    case 'lecture-echouee': return { type: 'verifier', texte: T.lectureEchouee };
     case 'ecriture-refusee': return { type: 'verifier', texte: T.ecritureRefusee };
   }
 }

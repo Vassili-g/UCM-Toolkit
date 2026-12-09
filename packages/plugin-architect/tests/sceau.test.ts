@@ -10,11 +10,14 @@ import test, { beforeEach } from 'node:test';
 
 import type { Constat } from '@ucm-kit/core/controles';
 import { constatPorteUneProposition } from '@ucm-kit/core/controles';
-import { CLE_DU_SCEAU, empreinteDuContrat, lireLeSceau } from '@ucm-kit/core/protocoles';
+import { CLE_DU_SCEAU, VERSION_DE_L_EMPREINTE, VERSION_DU_MOTEUR_DE_VALIDATION, VERSION_DU_SCEAU, ecrireLeSceau, empreinteDuComposant, lireLeSceau } from '@ucm-kit/core/protocoles';
 import { ESPACE_ARCHITECT, texteDeLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
 
+import { projeterLeComposant } from 'ucm-plugin-socle/src/sceau/projectionDuComposant';
 import { calqueDe } from '../../plugin-socle/tests/generateur/capacites';
-import { analyseCourante, contratDeLAnalyse, perimerApresUneEcriture, prendreLaPlaceDUneEcriture, reinitialiserLAnalyse } from '../src/sandbox/analyse';
+import { doubleDuDocument } from '../../plugin-socle/tests/generateur/double';
+import type { DocumentGenere } from '../../plugin-socle/tests/generateur/types';
+import { analyseCourante, perimerApresUneEcriture, prendreLaPlaceDUneEcriture, reinitialiserLAnalyse } from '../src/sandbox/analyse';
 import type { Contexte } from '../src/sandbox/contexte';
 import { rangementDeFigma as rangementDesIgnores, traiterAvec as traiterLesIgnores } from '../src/sandbox/ignores';
 import { avecLaPoseDuSceau, constatsQuiRetiennentLeSceau, poserLeSceauSousVerrou, TYPES_QUI_RETIENNENT_LE_SCEAU } from '../src/sandbox/sceau';
@@ -30,6 +33,13 @@ const ADRESSE = `${ESPACE_ARCHITECT}/${CLE_DU_SCEAU}`;
 beforeEach(() => reinitialiserLAnalyse());
 
 type Fichier = ReturnType<typeof fichierDeTest>;
+
+/** L'empreinte que la pose écrit pour le jeu de `doc` : la projection du composant dans un double du document, hachée. */
+async function empreinteDuJeu(doc: DocumentGenere): Promise<string> {
+  const { figma } = doubleDuDocument(doc);
+  const noeud = await figma.getNodeByIdAsync(calqueDe(doc, 'jeu').id);
+  return empreinteDuComposant(await projeterLeComposant(noeud, figma, { cederSiBesoin: () => undefined }));
+}
 
 /** Les identifiants des constats d'`BaliseAction` que l'analyse rend, sauf ceux de `gardes` : ce que le fichier ignore pour n'en laisser que ceux-là d'ouverts. */
 async function constatsDeLAnalyse(): Promise<Constat[]> {
@@ -51,18 +61,18 @@ async function ignorer(fichier: Fichier, constat: Constat, portee: 'constat' | '
   return envoyes;
 }
 
-test('(1) une analyse sans constat ouvert pose le sceau sur le jeu de variants, avec l’empreinte du contrat', async () => {
+test('(1) une analyse sans constat ouvert pose le sceau sur le jeu de variants, avec l’empreinte du composant', async () => {
   const ignores = sauf(await constatsDeLAnalyse());
   const fichier = fichierDeTest({ ignores });
   const { sceaux, identite } = await analyserEtPoser(fichier, { ignores });
-  const contrat = contratDeLAnalyse(identite);
-  assert.ok(contrat, 'l’analyse a assemblé le contrat');
   const lu = lireLeSceau(fichier.sceau());
   assert.equal(lu.etat, 'courant');
   if (lu.etat !== 'courant') return;
-  assert.equal(lu.sceau.empreinte, empreinteDuContrat(contrat));
+  assert.equal(lu.sceau.empreinte, await empreinteDuJeu(baliseAction()));
+  assert.equal(lu.sceau.empreinteVersion, 2);
+  assert.equal(lu.sceau.empreinteVersion, VERSION_DE_L_EMPREINTE);
   assert.deepEqual(lu.sceau.ignores, [...ignores].sort());
-  assert.deepEqual(fichier.demandes, [calqueDe(baliseAction(), 'jeu').id], 'le sceau se pose sur le jeu, pas sur un variant');
+  assert.equal(fichier.demandes[0], calqueDe(baliseAction(), 'jeu').id, 'le sceau se pose sur le jeu, pas sur un variant');
   assert.deepEqual(fichier.journal, [ADRESSE]);
   assert.deepEqual(sceaux, [{ type: 'sceau', analyse: identite, etat: 'pose', date: lu.sceau.date }]);
 });
@@ -91,7 +101,7 @@ test('(3) Ignorer le dernier constat ouvert pose le sceau, avec l’ignoré dans
   assert.equal(lu.etat, 'courant');
   if (lu.etat !== 'courant') return;
   assert.deepEqual(lu.sceau.ignores, [...avant, dernier.id].sort());
-  assert.equal(lu.sceau.empreinte, empreinteDuContrat(contratDeLAnalyse(analyseCourante()!)!));
+  assert.equal(lu.sceau.empreinte, await empreinteDuJeu(baliseAction()));
   assert.deepEqual(envoyes.map(({ type, etat }) => [type, etat]), [['ignores', undefined], ['sceau', 'pose']]);
 });
 
@@ -193,8 +203,7 @@ test('(8) une pièce interne analysée seule ne reçoit aucun sceau et aucun mes
   const doc = baliseAction();
   doc.selection = ['cellule'];
   const fichier = fichierDeTest();
-  const { sceaux, identite } = await analyserEtPoser(fichier, { doc, hotes: true });
-  assert.equal(contratDeLAnalyse(identite), null);
+  const { sceaux } = await analyserEtPoser(fichier, { doc, hotes: true });
   assert.deepEqual(sceaux, []);
   assert.deepEqual(fichier.demandes, []);
   assert.deepEqual(fichier.journal, []);
@@ -245,4 +254,76 @@ test('(P34, 3.3) le message non-pose / constats-ouverts porte le nombre de const
     assert.equal(constatsQuiRetiennentLeSceau(constats, ignores).length, nombre);
     assert.deepEqual(sceaux, [{ type: 'sceau', analyse: identite, etat: 'non-pose', raison: 'constats-ouverts', ouverts: nombre }]);
   }
+});
+
+test('(6.3, a) une réanalyse sans retouche garde le sceau et sa date, la projection relue donnant la même empreinte', async () => {
+  const doc = baliseAction();
+  const ignores = sauf(await constatsDeLAnalyse());
+  const fichier = fichierDeTest({ ignores, document: doc });
+  const premiere = await analyserEtPoser(fichier, { doc, ignores });
+  const avant = fichier.sceau();
+  const seconde = await analyserEtPoser(fichier, { doc, ignores });
+  assert.deepEqual(seconde.sceaux.map(({ etat, date }) => [etat, date]), [['deja-valide', premiere.sceaux[0].date]]);
+  assert.equal(fichier.sceau(), avant);
+  assert.deepEqual(fichier.journal, [ADRESSE]);
+});
+
+test('(6.3, b) un padding passé de 12 à 15 sans token ouvre un constat qui retient le sceau ; Ignorer le remplace par une autre empreinte et une nouvelle date', async () => {
+  const doc = baliseAction();
+  const avant = sauf(await constatsDeLAnalyse());
+  const fichier = fichierDeTest({ ignores: avant, document: doc });
+  const premiere = await analyserEtPoser(fichier, { doc, ignores: avant });
+  const posee = fichier.sceau();
+  const luAvant = lireLeSceau(posee);
+  assert.equal(luAvant.etat, 'courant');
+
+  // La retouche d'une variante : le padding gauche, qu'aucun token ne lie. Le constat de la valeur sans token porte la valeur : celui de 15 est neuf.
+  calqueDe(doc, 'v').props.paddingLeft = 15;
+  const seconde = await analyserEtPoser(fichier, { doc, ignores: avant });
+  assert.deepEqual(seconde.sceaux, [{ type: 'sceau', analyse: seconde.identite, etat: 'non-pose', raison: 'constats-ouverts', ouverts: 1 }]);
+  assert.equal(fichier.sceau(), posee, 'le sceau posé reste : son empreinte ne vaut plus, l’Exporter le refuse');
+
+  const nouveau = unConstat((await analyserDocument(doc, { declaration: UCM })).constats, (constat) => !avant.includes(constat.id) && TYPES_QUI_RETIENNENT_LE_SCEAU.has(constat.type));
+  const envoyes = await ignorer(fichier, nouveau);
+  const luApres = lireLeSceau(fichier.sceau());
+  assert.deepEqual(envoyes.filter(({ type }) => type === 'sceau').map(({ etat }) => etat), ['pose']);
+  assert.equal(luApres.etat, 'courant');
+  if (luAvant.etat !== 'courant' || luApres.etat !== 'courant') return;
+  assert.notEqual(luApres.sceau.empreinte, luAvant.sceau.empreinte);
+  assert.equal(luApres.sceau.empreinte, await empreinteDuJeu(doc));
+  assert.notEqual(luApres.sceau.date, premiere.sceaux[0].date);
+});
+
+test('(6.3, c) un sceau d’une autre version d’empreinte est remplacé', async () => {
+  const doc = baliseAction();
+  const ignores = sauf(await constatsDeLAnalyse());
+  const ancien = ecrireLeSceau({ version: VERSION_DU_SCEAU, empreinte: 'a'.repeat(64), ignores: [...ignores].sort(), empreinteVersion: 1, moteurVersion: VERSION_DU_MOTEUR_DE_VALIDATION, date: '2026-12-01T09:00:00.000Z' });
+  const fichier = fichierDeTest({ ignores, document: doc, sceauDejaPose: ancien });
+  const { sceaux } = await analyserEtPoser(fichier, { doc, ignores });
+  assert.deepEqual(sceaux.map(({ etat }) => etat), ['pose']);
+  const lu = lireLeSceau(fichier.sceau());
+  assert.equal(lu.etat, 'courant');
+  if (lu.etat !== 'courant') return;
+  assert.equal(lu.sceau.empreinteVersion, 2);
+  assert.equal(lu.sceau.empreinte, await empreinteDuJeu(doc));
+  assert.deepEqual(fichier.journal, [ADRESSE]);
+});
+
+test('(6.3, d) une projection qui lève rend « lecture-echouee » sans lever, et n’écrit aucun sceau', async () => {
+  const ignores = sauf(await constatsDeLAnalyse());
+  const fichier = fichierDeTest({ ignores, cession: { cederSiBesoin() { throw new Error('lecture refusée'); } } });
+  const { sceaux, identite } = await analyserEtPoser(fichier, { ignores });
+  assert.deepEqual(sceaux, [{ type: 'sceau', analyse: identite, etat: 'non-pose', raison: 'lecture-echouee' }]);
+  assert.equal(fichier.sceau(), '');
+  assert.deepEqual(fichier.journal, []);
+});
+
+test('(6.3, e) le composant est retouché pendant la projection : l’analyse n’est plus la courante, rien n’est écrit ni envoyé', async () => {
+  const ignores = sauf(await constatsDeLAnalyse());
+  const ailleurs: Contexte = { figma: {} as never, envoyer: () => {}, surveillerLeDocument() {} };
+  const fichier = fichierDeTest({ ignores, cession: { cederSiBesoin: () => perimerApresUneEcriture(ailleurs) } });
+  const { sceaux } = await analyserEtPoser(fichier, { ignores });
+  assert.deepEqual(sceaux, []);
+  assert.equal(fichier.sceau(), '');
+  assert.deepEqual(fichier.journal, []);
 });

@@ -60,7 +60,7 @@ export const TEXTES_ANALYSE = {
         ? `Pas encore validé pour l’export. ${ouverts} constats restent ouverts. Corrigez-les ou ignorez-les.`
         : 'Pas encore validé pour l’export. 1 constat reste ouvert. Corrigez-le ou ignorez-le.'),
       analysePartielle: 'Pas validé pour l’export. L’analyse n’a pas tout lu. Relancez l’analyse.',
-      sansContrat: 'Pas validé pour l’export. Architect n’a pas pu décrire ce composant. Relancez l’analyse. S’il reste, signalez-le par Rapport.',
+      lectureEchouee: 'Pas validé pour l’export. Architect n’a pas pu décrire ce composant. Relancez l’analyse. S’il reste, signalez-le par Rapport.',
       ecritureRefusee: 'Pas validé pour l’export. Figma n’a pas laissé enregistrer la validation. Vérifiez que vous pouvez modifier ce fichier, puis relancez l’analyse.',
       /**
        * La marque du sceau dans Figma (P34, lots 3.5 et 3.7) : le titre et le détail du calque témoin posé à côté du composant, et le texte

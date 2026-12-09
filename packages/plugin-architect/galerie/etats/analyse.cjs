@@ -194,9 +194,9 @@ const ETATS = [
     existe: true, atteinte: [...alertAnalyse, OUVRIR, lu('partielle', constatsPartiels, lecturePartielle, variants, CAUSE_DES_LAYERS), sceau('non-pose', { raison: 'analyse-partielle' })],
   },
   {
-    id: 'sceau-sans-contrat', titre: 'Sceau non posé, contrat non assemblé', quand: 'L’analyse est complète sans constat, mais Architect n’a pas pu assembler le contrat.',
+    id: 'sceau-lecture-echouee', titre: 'Sceau non posé, lecture du composant échouée', quand: 'L’analyse est complète sans constat, mais Architect n’a pas pu lire le composant pour en calculer l’empreinte.',
     regarder: 'Une alerte « À vérifier » sous le résumé dit « Pas validé pour l’export. Architect n’a pas pu décrire ce composant. Relancez l’analyse. S’il reste, signalez-le par Rapport. ».',
-    existe: true, atteinte: analyseDuSceau([], sceau('non-pose', { raison: 'sans-contrat' })),
+    existe: true, atteinte: analyseDuSceau([], sceau('non-pose', { raison: 'lecture-echouee' })),
   },
   {
     id: 'sceau-ecriture-refusee', titre: 'Sceau non posé, écriture refusée', quand: 'L’analyse est complète sans constat, mais Figma refuse d’enregistrer la validation.',

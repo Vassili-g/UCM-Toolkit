@@ -735,17 +735,20 @@ par une règle `@icons` de l'analyse (refus `regle-icone`, ou `regles-inconnues`
 
 ### Sceau de validation
 
-Le sceau dit à UCM Exporter qu'Architect a validé le contrat qui part. Il existe seulement dans un fichier déclaré `ucm`. Architect
+Le sceau dit à UCM Exporter qu'Architect a validé le composant qui part. Il existe seulement dans un fichier déclaré `ucm`. Architect
 le range dans les données partagées du component set ou du composant autonome, sous `CLE_DU_SCEAU` de `ESPACE_ARCHITECT`. Une
-pièce interne n'en reçoit pas, car le contrat de son hôte la décrit. La forme vient du kit (`packages/kit/src/protocoles/sceau.ts`,
-`SceauDeValidation`). Le sceau porte sa version, l'empreinte du contrat 15.0 assemblé par l'analyse (hors `meta`), les clés
-d'Ignorer rangées, la version de l'empreinte, celle du moteur de validation et la date.
+pièce interne n'en reçoit pas, car l'empreinte de son hôte la couvre. La forme vient du kit (`packages/kit/src/protocoles/sceau.ts`,
+`SceauDeValidation`). Le sceau porte sa version, l'empreinte du composant Figma, les clés d'Ignorer rangées, la version de
+l'empreinte, celle du moteur de validation et la date. L'empreinte est `empreinteDuComposant` de la projection que
+`projeterLeComposant` (socle) lit sur le nœud relu à la pose, comme l'Exporter la calcule pour juger : une retouche du composant
+sans token change l'empreinte, que le contrat assemblé ne portait pas.
 
 Architect pose le sceau sans geste du designer. La pose suit une analyse complète dont aucun constat ouvert n'est de type
 `bloquant`, `corriger` ou `verifier`, une fois les clés d'Ignorer appliquées. Une correction écrite périme l'analyse, donc la pose
 attend la réanalyse. Ignorer le dernier constat ouvert pose le sceau. « Ne plus proposer » ne compte pas comme Ignorer. Une
-validation identique garde sa date et n'écrit rien. Un nouveau constat ouvert ne retire pas le sceau, puisque son empreinte ne vaut
-plus et que l'Exporter le refuse. Une écriture que Figma refuse laisse le sceau non posé, avec sa raison dans le message `sceau`.
+validation identique garde sa date et n'écrit rien ; un sceau d'une autre version d'empreinte est remplacé. Un nouveau constat ouvert ne retire pas le sceau, puisque son empreinte ne vaut
+plus et que l'Exporter le refuse. Une écriture que Figma refuse (`ecriture-refusee`) ou une projection qui lève (`lecture-echouee`) laisse le sceau non posé, avec sa raison dans le message `sceau`.
+La projection cède la main entre deux calques par le budget de l'analyse ; la garde de génération se relit après elle, juste avant d'écrire.
 L'écriture passe par `src/ecriture/sceau.ts`, sous la place d'écriture et la garde de génération du sujet.
 
 Après chaque message `sceau`, Architect pose la marque visible du sceau, sous la même place d'écriture et la même garde

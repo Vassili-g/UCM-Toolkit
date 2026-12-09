@@ -51,7 +51,7 @@ const CAS: ReadonlyArray<readonly [string, EtatDuSceau, 'tenu' | 'verifier', str
   ['un constat', { etat: 'non-pose', raison: 'constats-ouverts', ouverts: 1 }, 'verifier', 'Pas encore validé pour l’export. 1 constat reste ouvert. Corrigez-le ou ignorez-le.'],
   ['trois constats', { etat: 'non-pose', raison: 'constats-ouverts', ouverts: 3 }, 'verifier', 'Pas encore validé pour l’export. 3 constats restent ouverts. Corrigez-les ou ignorez-les.'],
   ['analyse partielle', { etat: 'non-pose', raison: 'analyse-partielle' }, 'verifier', 'Pas validé pour l’export. L’analyse n’a pas tout lu. Relancez l’analyse.'],
-  ['sans contrat', { etat: 'non-pose', raison: 'sans-contrat' }, 'verifier', 'Pas validé pour l’export. Architect n’a pas pu décrire ce composant. Relancez l’analyse. S’il reste, signalez-le par Rapport.'],
+  ['lecture échouée', { etat: 'non-pose', raison: 'lecture-echouee' }, 'verifier', 'Pas validé pour l’export. Architect n’a pas pu décrire ce composant. Relancez l’analyse. S’il reste, signalez-le par Rapport.'],
   ['écriture refusée', { etat: 'non-pose', raison: 'ecriture-refusee' }, 'verifier', 'Pas validé pour l’export. Figma n’a pas laissé enregistrer la validation. Vérifiez que vous pouvez modifier ce fichier, puis relancez l’analyse.'],
 ];
 
@@ -73,7 +73,7 @@ for (const [nom, constats] of [['avec des constats', constatsAlert], ['sans cons
 
 test('un message d’une autre identité est ignoré, une nouvelle analyse retire la ligne', () => {
   const banc = monter(constatsAlert);
-  banc.recevoir(sceau({ etat: 'non-pose', raison: 'sans-contrat' }));
+  banc.recevoir(sceau({ etat: 'non-pose', raison: 'lecture-echouee' }));
   banc.recevoir({ type: 'sceau', analyse: { sujet: 'Autre', generation: 1 }, etat: 'pose', date: 'x' });
   banc.recevoir({ type: 'sceau', analyse: { sujet: 'Alert', generation: 9 }, etat: 'pose', date: 'x' });
   assert.deepEqual(banc.lignes().map((ligne) => verifier(ligne)), [true]);
