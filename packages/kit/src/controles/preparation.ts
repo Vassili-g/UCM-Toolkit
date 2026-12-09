@@ -18,7 +18,7 @@ import { emplacementDUneIcone } from './couleursDansLesInstances.js';
 import { DOSSIER_DES_COMPOSANTS_UCM } from './couleursDesPieces.js';
 import { axesDuReleve, estUnePieceInterne, estUnTokenDuComposantHote, rolesDesProprietes, type AxeDuComposant, type ProprieteDAxe } from './nommage.js';
 import { validerUnNomDeCalque, type RefusDeNom } from './nommageDesCalques.js';
-import { emplacementsDuReleve, lectureComplete, liaisonsPropres, type EmplacementDuReleve, type LayerLu, type LiaisonLue, type PeintureLue, type ReleveDeComposant, type VariantLu } from './releve.js';
+import { couvertureDesEmplacements, emplacementsDuReleve, lectureComplete, liaisonsPropres, type CouvertureDesEmplacements, type EmplacementDuReleve, type LayerLu, type LiaisonLue, type PeintureLue, type ReleveDeComposant, type VariantLu } from './releve.js';
 
 /** Les réponses du designer, par identifiant de question : le nom d'un candidat, ou un texte libre pour un nom de layer ou de palette. */
 export type ReponsesDePreparation = Readonly<Record<string, string>>;
@@ -167,6 +167,11 @@ export interface PreparationDesTokens {
   emplacements?: EmplacementPrepare[];
   /** Un wrapper par maître dont un emplacement peut s'écrire, avec la décision prise. Toujours rendu par `preparerLesTokens`. */
   maitres?: MaitrePrepare[];
+  /**
+   * Ce que la lecture a couvert des emplacements sous les instances (P31, 3.24) : les instances non lues et leur cause, ou `inconnue` quand le relevé ne porte pas la preuve de
+   * lecture. Une préparation `partielle` lie les lignes lues et ne se dit jamais complète. Toujours rendu par `preparerLesTokens`.
+   */
+  couverture?: CouvertureDesEmplacements;
 }
 
 export interface NomRefuse {
@@ -798,5 +803,5 @@ export function preparerLesTokens(
   for (const ligne of emplacementsDuPlan) {
     if (ligne.verdict === 'a-lier' && sansCibleParLieu.has(JSON.stringify([ligne.variant, ligne.occurrence, ligne.calque, ligne.champ, ligne.indice]))) ligne.verdict = 'sans-cible';
   }
-  return { variables, questions: [...questions.values()], sansCible, couleursSansCible, collectionsEnDouble, renommages, nomsRefuses, emplacements: emplacementsDuPlan, maitres: maitresDuPlan };
+  return { variables, questions: [...questions.values()], sansCible, couleursSansCible, collectionsEnDouble, renommages, nomsRefuses, emplacements: emplacementsDuPlan, maitres: maitresDuPlan, couverture: couvertureDesEmplacements(releve, maitresPropres) };
 }

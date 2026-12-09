@@ -21,13 +21,15 @@
  * d'un jeu, il lit les layers de ses variants après ceux de l'hôte (`ReleveDeComposant.wrappers`). Un composant seul se
  * lit comme une pièce à un variant. Le curseur de budget est commun à l'hôte et aux pièces, sans nouvelle exemption.
  * Chaque wrapper garde son origine (`WrapperLu.distante`, lue par `remote`) : la Préparation n'écrit que dans le maître local d'un wrapper que le designer déclare propre à l'hôte.
+ * Une instance dont la comparaison au maître s'arrête (plafond, maître ou peinture illisible) garde sa cause dans `LayerLu.nonLuSousInstance`, et le relevé porte
+ * `lecture.emplacementsLus` : sans cette preuve, la couverture des emplacements est inconnue (`couvertureDesEmplacements`).
  *
  * Une liaison se découpe en `champ`, `indice` et `plage` : `fills[0]` donne
  * le champ `fills` et l'indice 0 ; `fills[0].gradientStops[1].color` donne
  * `fills.gradientStops[1].color` et l'indice 0. Une liaison de texte garde sa
  * plage et figure à la fois dans `layer.liaisons` et dans `texte.plages`.
  */
-import { cheminDuCalquePeint, epaisseurSeVoit, instanceAComparerAuMaitre, layersVisiblesDuVariant, peintureVisible, type EmplacementInventorie, type LayerLu, type LiaisonLue, type PeintureLue, type ReleveDeComposant, type VariantLu, type WrapperLu } from '@ucm-kit/core/controles';
+import { cheminDuCalquePeint, epaisseurSeVoit, instanceAComparerAuMaitre, layersVisiblesDuVariant, peintureVisible, type EmplacementInventorie, type LayerLu, type LiaisonLue, type NonLuSousInstance, type PeintureLue, type ReleveDeComposant, type VariantLu, type WrapperLu } from '@ucm-kit/core/controles';
 import { estUneDependance, estUneIconeCertaine, estUneIconeJugee, estUnTraceDeLIcone } from '@ucm-kit/core/referentiel';
 import { copierLaMiseEnPage, copierLesPeinturesParEtapes, lectureNative, lireLesPeinturesParEtapes, lireLesSegmentsCooperatif, lireLesSegmentsParEtapes, type ChampDeMiseEnPage, type ChampsDeMiseEnPage, type EtatDesSegments, type LecteurDeChamp, type PlageLue } from 'ucm-plugin-socle/src/composant/analyse/acquisition';
 import { champDe, type ChampDeSegment, type EtatEcrit, type MaitreLu, type ModeDeCollectionLu, type PeintureLue as PeintureCopiee, type TableDesChamps } from 'ucm-plugin-socle/src/composant/analyse/faits';
@@ -887,13 +889,16 @@ async function lireLeLayer(port: PortDuComposant, lecteur: Lecteur, etape: Etape
           // Les instances comparées sont des dépendances ou des pièces. Sous une pièce posée, les tracés des icônes gardent aussi leur peinture inchangée : C92 les juge (P41, décision 8).
           const imbriques = !estUneDependance(layer.sorte) ? (interieure: NoeudLu) => classerUnImbrique(interieure, lecteur) : undefined;
           // L'inventaire de Préparation couvre les pièces posées et les icônes certaines : une dépendance qui n'est pas une icône possède ses couleurs.
+          // Ce que la comparaison n'a pas lu sous elle se consigne avec sa cause (P31, 3.24) : l'index ne dit jamais complet ce qu'il n'a pas lu.
           const inventaire: EmplacementInventorie[] = [];
+          const nonLues: NonLuSousInstance[] = [];
           const emplacements = await peinturesDeLInstance(id, noeud, instance.natif, lecteur, manquees, {
             garderInchangees: estUneIconeCertaine(layer), ...(imbriques ? { imbriques } : {}),
-            ...(imbriques || estUneIconeCertaine(layer) ? { inventaire } : {}),
+            ...(imbriques || estUneIconeCertaine(layer) ? { inventaire, nonLues } : {}),
           });
           if (emplacements.length > 0) layer.peinturesDInstance = emplacements;
           if (inventaire.length > 0) layer.inventaireDInstance = inventaire;
+          if (nonLues.length > 0) layer.nonLuSousInstance = nonLues;
         }
         if (lecteur.maitresDeWrappersLus.has(instance.natif.id)) noterLExposition(noeud, instance.natif, lecteur, manquees);
       }
@@ -1271,7 +1276,7 @@ async function lireLeReleveInterruptible(port: PortDuComposant, depart: NoeudLu,
       proprietes,
       variants,
       ...(wrappers.length > 0 ? { wrappers } : {}),
-      lecture: { layersLus: curseur.lus, layersNonLus: curseur.compteLeve ? 'inconnu' : curseur.nonLus, variantsNonLus, manquees },
+      lecture: { layersLus: curseur.lus, layersNonLus: curseur.compteLeve ? 'inconnu' : curseur.nonLus, variantsNonLus, manquees, emplacementsLus: true },
       espaceDeCouleur: options.espaceDeCouleur ?? 'srgb',
     },
   };

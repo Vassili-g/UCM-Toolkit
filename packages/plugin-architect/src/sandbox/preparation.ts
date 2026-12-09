@@ -342,7 +342,8 @@ async function creer(demande: Extract<DemandeDePreparation, { type: 'creer-varia
 async function lier(demande: Extract<DemandeDePreparation, { type: 'lier-preparation' }>, acces: Acces, contexte: Contexte): Promise<void> {
   const { analyse, preparation: id } = demande;
   const rendre = (refus: MessageLiaisons['refus'], liaisons?: ReturnType<typeof liaisonsDeLaPreparation>): void => contexte.envoyer({
-    type: 'liaisons-preparees', analyse, preparation: id, corrections: liaisons?.corrections ?? [], enAttente: liaisons?.enAttente ?? [], ecartees: liaisons?.ecartees ?? 0, refus,
+    type: 'liaisons-preparees', analyse, preparation: id, corrections: liaisons?.corrections ?? [], enAttente: liaisons?.enAttente ?? [], ecartees: liaisons?.ecartees ?? 0,
+    ...(liaisons ? { couverture: liaisons.couverture } : {}), refus,
   });
   const preparation = await trouverUnePreparation(stockageDe(contexte), id);
   if (!preparation) return rendre('introuvable');

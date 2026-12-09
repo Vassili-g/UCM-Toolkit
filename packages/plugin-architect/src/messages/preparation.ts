@@ -5,7 +5,7 @@
  * `preparer` calcule le plan à chaque réponse du designer ; avec `ranger: true` et aucune question ouverte, il renomme d'abord les calques
  * que les réponses de nom ont choisis, puis range la préparation et répond `preparations` avec `nouvelle` et `renommages`. Un refus est un code que l'interface écrit : le sandbox ne dit rien en phrases.
  */
-import type { Correction, PreparationDesTokens, ViseDePreparation } from '@ucm-kit/core/controles';
+import type { CouvertureDesEmplacements, Correction, PreparationDesTokens, ViseDePreparation } from '@ucm-kit/core/controles';
 
 import type { CollectionDeDestination, MotifDEchecDeCreation, MotifDeRefusDeCreation } from '../ecriture/variables';
 import type {
@@ -96,8 +96,12 @@ export type MessageDePreparation =
     refus: MotifDeRefusDeCreation | 'introuvable' | 'occupe' | null;
     collections: readonly CollectionDeDestination[];
   }
-  /** Les liaisons du retour au composant, aussi retenues par l'analyse : `appliquer-corrections` les écrit par leurs identifiants. `enAttente` n'a pas de case. */
+  /**
+   * Les liaisons du retour au composant, aussi retenues par l'analyse : `appliquer-corrections` les écrit par leurs identifiants. `enAttente` n'a pas de case.
+   * `couverture` (P31, 3.24) nomme les instances que la lecture n'a pas lues : leurs emplacements ne sont ni liés ni comptés comme liés, et la préparation ne se dit pas complète.
+   * Absent quand le refus ne laisse aucune lecture.
+   */
   | {
     type: 'liaisons-preparees'; analyse: IdentiteDAnalyse; preparation: string; corrections: readonly Correction[];
-    enAttente: readonly LiaisonEnAttente[]; ecartees: number; refus: MotifDeRefusDeLiaison | null;
+    enAttente: readonly LiaisonEnAttente[]; ecartees: number; couverture?: CouvertureDesEmplacements; refus: MotifDeRefusDeLiaison | null;
   };

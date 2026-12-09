@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { constatsDesCouleursDInstance, type CatalogueDeReference, type Constat as ConstatDuKit, type EmplacementInventorie, type LayerLu, type ReleveDeComposant, type VariantLu } from '@ucm-kit/core/controles';
+import { constatsDesCouleursDInstance, couvertureDesEmplacements, type NonLuSousInstance, type CatalogueDeReference, type Constat as ConstatDuKit, type EmplacementInventorie, type LayerLu, type ReleveDeComposant, type VariantLu } from '@ucm-kit/core/controles';
 import { creerMemoireDeChamps } from 'ucm-plugin-socle/src/composant/analyse/inventaires';
 import { calqueDe, idDeCopie } from '../../plugin-socle/tests/generateur/capacites';
 import { dessinerLaboratoire } from '../../plugin-socle/tests/generateur/dessinsLaboratoires';
@@ -18,7 +18,7 @@ import { lireLeReleve } from '../src/releveDuComposant';
 import { atelierDeCalques, atelierDEcriture, collectionFigma, portDeTest, variableFigma } from './figmaDeTest';
 import { ecrireLeLot, type ApiDeLiaisons } from '../src/ecriture/liaisons';
 import { cartesDeCorrections } from '../src/ui/corrections/modele';
-import { peinturesDeLInstance, type LecteurDePeintures } from '../src/peinturesDesInstances';
+import { PAIRES_PAR_INSTANCE, PAIRES_PAR_RELEVE, peinturesDeLInstance, type LecteurDePeintures } from '../src/peinturesDesInstances';
 import { statutDe } from './outils/statutDeCarte';
 
 const alias = (id: string) => ({ type: 'VARIABLE_ALIAS', id });
@@ -487,4 +487,116 @@ test('P41 3.6 (6) : 90 variants de Pastille à deux icônes donnent une seule ca
   const cartes = cartesDeCorrections(constats, { composant: 'Pastille', variants: releve.variants, layers: new Map(), constats });
   assert.equal(cartes.length, 1);
   assert.equal(cartes[0].lignes.length, 180);
+});
+
+/**
+ * P31, 3.24 (A4) : les instances que la comparaison ne lit pas en entier se consignent avec leur cause, et le relevé ne dit jamais complet
+ * ce qu'il n'a pas lu. Les plafonds restent 500 calques par instance et 10 000 par relevé.
+ */
+function celluleDeTraces(d: ReturnType<typeof dessin>, traces: number) {
+  const lesTraces = (prefixe: string) => Array.from({ length: traces }, (_, rang) => d.trace(`${prefixe}-${rang}`, enDur()));
+  const maitre = d.atelier.calque('cellule', 'COMPONENT', { name: '.Cellule', key: 'cle-cellule', remote: false, absoluteBoundingBox: boite }, lesTraces('m'));
+  return { maitre, pose: d.instance('pose', maitre, lesTraces('p')) };
+}
+
+test('P31 3.24 (1) : 500 calques comparés se lisent, le 501e laisse l’instance non lue avec sa cause, et les lignes déjà lues restent', async () => {
+  const juste = celluleDeTraces(dessin(), PAIRES_PAR_INSTANCE - 1);
+  const inventaireJuste: EmplacementInventorie[] = [];
+  const nonLuesJuste: NonLuSousInstance[] = [];
+  const manqueesJuste: any[] = [];
+  const lecteurJuste = lecteurDirect();
+  lecteurJuste.pairesRestantes = PAIRES_PAR_RELEVE;
+  await peinturesDeLInstance('pose', juste.pose, juste.maitre, lecteurJuste, manqueesJuste, { inventaire: inventaireJuste, nonLues: nonLuesJuste });
+  assert.equal(inventaireJuste.length, PAIRES_PAR_INSTANCE - 1, 'l’instance et ses 499 traces font 500 calques comparés');
+  assert.deepEqual([nonLuesJuste, manqueesJuste], [[], []]);
+
+  const trop = celluleDeTraces(dessin(), PAIRES_PAR_INSTANCE);
+  const inventaire: EmplacementInventorie[] = [];
+  const nonLues: NonLuSousInstance[] = [];
+  const manquees: any[] = [];
+  const lecteur = lecteurDirect();
+  lecteur.pairesRestantes = PAIRES_PAR_RELEVE;
+  assert.deepEqual(await peinturesDeLInstance('pose', trop.pose, trop.maitre, lecteur, manquees, { inventaire, nonLues }), [], 'la comparaison tout ou rien ne rend aucun emplacement changé');
+  assert.deepEqual(nonLues.map(({ cause, calque }) => [cause, calque]), [['plafond-instance', undefined]]);
+  assert.match(nonLues[0].motif, /dépasse 500 calques/);
+  assert.equal(manquees.length, 1, 'la manquée du relevé reste');
+  assert.equal(inventaire.length, PAIRES_PAR_INSTANCE - 1, 'les 499 traces lues restent dans l’inventaire, sans ligne pour la 500e');
+});
+
+test('P31 3.24 (2) : 10 000 calques comparés épuisent le budget du relevé, l’instance suivante reste visible comme non lue', async () => {
+  const d = dessin();
+  const { maitre, pose } = celluleDeTraces(d, PAIRES_PAR_INSTANCE - 1);
+  const lecteur = lecteurDirect();
+  lecteur.pairesRestantes = PAIRES_PAR_RELEVE;
+  for (let rang = 0; rang < PAIRES_PAR_RELEVE / PAIRES_PAR_INSTANCE; rang += 1) {
+    const nonLues: NonLuSousInstance[] = [];
+    await peinturesDeLInstance('pose', pose, maitre, lecteur, [], { inventaire: [], nonLues });
+    assert.deepEqual(nonLues, [], `l’instance ${rang + 1} tient dans le budget`);
+  }
+  assert.equal(lecteur.pairesRestantes, 0);
+  const suivante = celluleDeTraces(dessin(), 2);
+  const nonLues: NonLuSousInstance[] = [];
+  const inventaire: EmplacementInventorie[] = [];
+  const manquees: any[] = [];
+  assert.deepEqual(await peinturesDeLInstance('suivante', suivante.pose, suivante.maitre, lecteur, manquees, { inventaire, nonLues }), []);
+  assert.deepEqual(nonLues.map(({ cause }) => cause), ['plafond-releve']);
+  assert.match(nonLues[0].motif, /10000 calques/);
+  assert.deepEqual([inventaire.length, manquees.length], [0, 1]);
+});
+
+test('P31 3.24 (3) : une peinture illisible, des enfants illisibles et un maître illisible gardent chacun leur cause et leur calque ; le relevé réel porte la cause sur l’instance', async () => {
+  const d = dessin();
+  const { maitre, pose } = celluleDeTraces(d, 2);
+  // Une peinture que Figma refuse : le calque reste inconnu, l'autre trace se lit.
+  const refuseParLaPeinture = lecteurDirect();
+  const lire = refuseParLaPeinture.peinturesDuCalque;
+  refuseParLaPeinture.peinturesDuCalque = async (noeud, manquees) => {
+    if (noeud.id !== 'p-0') return lire(noeud, manquees);
+    manquees.push({ layer: noeud.id, champ: 'fills', motif: 'refusée' });
+    return null;
+  };
+  const peinture: NonLuSousInstance[] = [];
+  const inventaire: EmplacementInventorie[] = [];
+  await peinturesDeLInstance('pose', pose, maitre, refuseParLaPeinture, [], { inventaire, nonLues: peinture });
+  assert.deepEqual(peinture, [{ cause: 'peinture-illisible', calque: 'p-0', motif: 'refusée' }]);
+  assert.deepEqual(inventaire.map(({ calque }) => calque.id), ['p-1'], 'la peinture lue reste, l’illisible n’a pas de ligne');
+
+  // Les enfants de l'instance que Figma refuse.
+  const sansEnfants = lecteurDirect();
+  const enfants = sansEnfants.enfants;
+  sansEnfants.enfants = (noeud, manquees) => {
+    if (noeud.id !== 'pose') return enfants(noeud, manquees);
+    manquees.push({ layer: noeud.id, champ: 'children', motif: 'refusés' });
+    return [];
+  };
+  const sansListe: NonLuSousInstance[] = [];
+  await peinturesDeLInstance('pose', pose, maitre, sansEnfants, [], { inventaire: [], nonLues: sansListe });
+  assert.deepEqual(sansListe, [{ cause: 'enfants-illisibles', calque: 'pose', motif: 'refusés' }]);
+
+  // Le maître d'une instance imbriquée absent.
+  const dMaitre = dessin();
+  const attendu = dMaitre.piece(dMaitre.instance('modele', dMaitre.composant('maitre-signe', 'Signe', enDur()), [dMaitre.trace('trace-modele', enDur())]));
+  const detachee = dMaitre.atelier.calque('detachee', 'INSTANCE', { getMainComponentAsync: async () => null }, [dMaitre.trace('trace-detachee', enDur())]);
+  const sansMaitre: NonLuSousInstance[] = [];
+  await peinturesDeLInstance('pose-d', dMaitre.instance('pose-d', attendu, [detachee]), attendu, lecteurDirect(), [], { inventaire: [], nonLues: sansMaitre });
+  assert.deepEqual(sansMaitre, [{ cause: 'maitre-illisible', calque: 'detachee', motif: 'maître absent' }]);
+
+  // Le relevé réel : l'instance qui dépasse le plafond porte sa cause, le relevé porte la preuve de lecture, et la couverture est partielle.
+  const dReel = dessin();
+  const reel = celluleDeTraces(dReel, PAIRES_PAR_INSTANCE);
+  const releve = await dReel.relever(dReel.hote([reel.pose]));
+  const layer = layerDe(releve, 'hote', 'pose');
+  assert.equal(layer.sorte, 'piece-interne');
+  assert.deepEqual(layer.nonLuSousInstance?.map(({ cause }) => cause), ['plafond-instance']);
+  assert.equal(releve.lecture.emplacementsLus, true);
+  const couverture = couvertureDesEmplacements(releve);
+  assert.equal(couverture.etat, 'partielle');
+  assert.deepEqual(couverture.nonLues.map(({ occurrence, piece }) => [occurrence, piece]), [['pose', '.Cellule']]);
+
+  // Une pièce lue en entier ne laisse aucune instance non lue : la couverture est complète.
+  const dPetite = dessin();
+  const petite = celluleDeTraces(dPetite, 3);
+  const entier = await dPetite.relever(dPetite.hote([petite.pose]));
+  assert.equal(layerDe(entier, 'hote', 'pose').nonLuSousInstance, undefined);
+  assert.deepEqual(couvertureDesEmplacements(entier), { etat: 'complete', nonLues: [] });
 });

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { emplacementsDuReleve, preparerLesTokens, type CatalogueDeReference, type EmplacementInventorie, type LayerLu, type ReleveDeComposant } from '../src/controles/index.js';
+import { couvertureDesEmplacements, emplacementsDuReleve, preparerLesTokens, type CatalogueDeReference, type EmplacementInventorie, type LayerLu, type ReleveDeComposant } from '../src/controles/index.js';
 import { tokenVautPourLeLayer, type TokenDuComposant } from '../src/controles/nommage.js';
 
 type EntreeDeVariable = { nom: string; collection: 'theme' | 'layout' | 'components'; type?: 'COLOR' | 'FLOAT'; valeur?: number; alias?: string };
@@ -728,4 +728,46 @@ test('P31 3.22 : deux fois le même wrapper dans le relevé ne donnent qu’un e
   const plan = preparerLesTokens(hote('BoutonBalise', [], { wrappers: [sansEtat] }), catalogueDeLHote(), { ...reponsesDeLHote, [`maitre:${MAITRE}`]: 'oui' });
   assert.deepEqual(plan.questions.map(({ id }) => id), ['axes-maitre:m-v0:n1', 'axes-maitre:m-v1:n1']);
   assert.deepEqual(plan.variables, []);
+});
+
+/** P31 3.24 (A4) : la couverture des emplacements. Un relevé ne se dit complet que sur la preuve que le lecteur a lu l'inventaire sous chaque instance. */
+test('P31 3.24 (6) : un ancien relevé sans preuve de couverture n’est jamais complet ; une instance non lue ou un relevé borné le rendent partiel', () => {
+  const icone: Occurrence = { id: 'icone', nom: 'icone', piece: 'Icon', inventaire: [sousInstance('I1;2', 'Trace', 'VECTOR', 'inchangee')] };
+  const pastille: Occurrence = { id: 'pastille', nom: 'pastille', piece: 'Pastille', inventaire: [] };
+  const ancien = hote('BoutonBalise', [icone, pastille]);
+  // Sans `lecture.emplacementsLus`, le relevé ne dit rien de ce qu'il n'a pas lu : la couverture est inconnue, même sans instance non lue.
+  assert.deepEqual(couvertureDesEmplacements(ancien), { etat: 'inconnue', nonLues: [] });
+  assert.deepEqual(preparerLesTokens(ancien, catalogueDeLHote(), reponsesDeLHote).couverture, { etat: 'inconnue', nonLues: [] });
+
+  const lu = (releve: ReleveDeComposant): ReleveDeComposant => ({ ...releve, lecture: { ...releve.lecture, emplacementsLus: true } });
+  assert.deepEqual(couvertureDesEmplacements(lu(ancien)), { etat: 'complete', nonLues: [] });
+  assert.equal(preparerLesTokens(lu(ancien), catalogueDeLHote(), reponsesDeLHote).couverture?.etat, 'complete');
+
+  // Une instance non lue garde sa cause et son identité ; ses lignes lues restent dans l'index.
+  const partielle = lu(hote('BoutonBalise', [icone, pastille]));
+  const [, laPastille] = partielle.variants[0].layers.filter(({ type }) => type === 'INSTANCE');
+  laPastille.nonLuSousInstance = [{ cause: 'plafond-instance', motif: 'l’instance dépasse 500 calques comparés' }, { cause: 'peinture-illisible', calque: 'I5;6', motif: 'refusée' }];
+  assert.deepEqual(couvertureDesEmplacements(partielle), {
+    etat: 'partielle',
+    nonLues: [{ variant: 'v1', occurrence: 'pastille', nom: 'pastille', piece: 'Pastille', causes: laPastille.nonLuSousInstance }],
+  });
+  assert.deepEqual(emplacementsDuReleve(partielle).map(({ calque }) => calque.id), ['I1;2'], 'les lignes lues restent dans l’index, sans ligne pour l’instance non lue');
+  const plan = preparerLesTokens(partielle, catalogueDeLHote(), reponsesDeLHote);
+  assert.equal(plan.couverture?.etat, 'partielle');
+  assert.deepEqual(plan.couverture?.nonLues.map(({ occurrence }) => occurrence), ['pastille']);
+  assert.deepEqual(plan.emplacements?.map(({ calque }) => calque), ['I1;2'], 'aucune ligne n’est inventée pour un emplacement non lu');
+
+  // Un relevé borné ne dit pas ce que contiennent les variants qu'il n'a pas lus.
+  const borne = lu(hote('BoutonBalise', [icone], { lecture: { layersLus: 0, layersNonLus: 3, variantsNonLus: [], manquees: [] } }));
+  assert.deepEqual(couvertureDesEmplacements(borne), { etat: 'partielle', nonLues: [] });
+  const borneParVariant = lu(hote('BoutonBalise', [icone], { lecture: { layersLus: 0, layersNonLus: 'inconnu', variantsNonLus: ['State=Hover'], manquees: [] } }));
+  assert.equal(couvertureDesEmplacements(borneParVariant).etat, 'partielle');
+
+  // Les instances non lues d'un wrapper ne comptent qu'une fois le wrapper déclaré propre à l'hôte : sans déclaration, ses emplacements ne sont pas dans l'index.
+  const maitre = maitreDe(MAITRE, '.Etiquette', DEUX_VARIANTS());
+  (maitre.variants[0].layers ?? []).find(({ type }) => type === 'INSTANCE')!.nonLuSousInstance = [{ cause: 'maitre-illisible', calque: 'I9;1', motif: 'maître absent' }];
+  const avecMaitre = lu(hote('BoutonBalise', [], { wrappers: [maitre] }));
+  assert.deepEqual(couvertureDesEmplacements(avecMaitre), { etat: 'complete', nonLues: [] });
+  assert.deepEqual(couvertureDesEmplacements(avecMaitre, new Set([MAITRE])).nonLues.map(({ variant, occurrence, maitre: cle }) => [variant, occurrence, cle]), [['m-v0', 'n1', MAITRE]]);
+  assert.equal(couvertureDesEmplacements(avecMaitre, new Set([MAITRE])).etat, 'partielle');
 });

@@ -165,7 +165,7 @@ test('le relevé lit ces champs dans cet ordre et en tire ces layers', async () 
       { nom: 'Etat', type: 'VARIANT', valeurs: ['Repos', 'Survol'], defaut: 'Repos' },
       { nom: 'Avec icone#1:2', type: 'BOOLEAN', defaut: true },
     ],
-    lecture: { layersLus: 8, layersNonLus: 0, variantsNonLus: [], manquees: [] },
+    lecture: { layersLus: 8, layersNonLus: 0, variantsNonLus: [], manquees: [], emplacementsLus: true },
   });
   assert.deepEqual([...appels.entries()], [['collection:c', 1], ['taille', 1], ['fond', 1]], 'chaque variable et chaque collection se lisent une fois');
 });

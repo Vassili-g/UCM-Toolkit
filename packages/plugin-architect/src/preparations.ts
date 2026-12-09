@@ -11,7 +11,7 @@
  * Une préparation se retrouve par son `id`. Les états des variables (`etats`) sont ceux du dernier essai de création : ils ne
  * font pas partie du texte échangé, et le fichier des tokens reste la seule vérité d'une reprise.
  */
-import { emplacementsDuReleve, sorteDeLEmplacement, type Correction, type EmplacementDuReleve, type PreparationDesTokens, type ReleveDeComposant } from '@ucm-kit/core/controles';
+import { couvertureDesEmplacements, emplacementsDuReleve, sorteDeLEmplacement, type CouvertureDesEmplacements, type Correction, type EmplacementDuReleve, type PreparationDesTokens, type ReleveDeComposant } from '@ucm-kit/core/controles';
 import { CIBLES_DES_COLLECTIONS, CIBLES_DES_COULEURS_DE_COMPOSANT, CLES_D_ARCHITECT, ESPACE_ARCHITECT, formeDuChemin, type Collection } from '@ucm-kit/core/referentiel';
 
 import type { RegleRecue } from './messages/nomenclature';
@@ -356,6 +356,8 @@ export interface LiaisonsDeLaPreparation {
   readonly enAttente: LiaisonEnAttente[];
   /** Les entrées dont le layer ou le variant a disparu du composant, ou dont le champ est déjà lié. */
   readonly ecartees: number;
+  /** Ce que la lecture a couvert des emplacements (P31, 3.24) : les instances non lues restent inconnues, jamais comptées comme reliées. */
+  readonly couverture: CouvertureDesEmplacements;
 }
 
 const REGLE_DE_LIAISON = 'La variable a été préparée pour ce layer.';
@@ -477,7 +479,7 @@ export function liaisonsDeLaPreparation(preparation: PreparationRangee, releve: 
       }
     }
   }
-  return { corrections, enAttente, ecartees };
+  return { corrections, enAttente, ecartees, couverture: couvertureDesEmplacements(releve, declares) };
 }
 
 // Les règles reçues

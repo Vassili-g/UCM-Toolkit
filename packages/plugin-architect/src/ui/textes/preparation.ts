@@ -1,3 +1,4 @@
+import type { CauseDeNonLu } from '@ucm-kit/core/controles';
 import { glypheDe } from 'ucm-plugin-socle/src/ui/Signe';
 
 type Cran = number | 'texteDesBoutons' | undefined;
@@ -28,6 +29,19 @@ export const TEXTES_PREPARATION = {
   preparationNoteMaitre: (nom: string) => `Si oui, Architect lie les couleurs dans ${nom} lui-même. Si non, ${nom} ne change pas.`,
   preparationQuestionAxesMaitre: (nom: string) => `${nom} n’a pas toutes les variantes de ce composant. Ajoutez celles qui manquent dans ${nom}, puis relancez l’analyse.`,
   preparationNomFrere: 'Un autre layer du même niveau porte déjà ce nom.',
+  preparationCouvertureTitre: (nombre: number) => (nombre === 1 ? '1 instance n’a pas été lue en entier.' : `${nombre} instances n’ont pas été lues en entier.`),
+  preparationCouverturePartielle: 'Architect relie les couleurs qu’il a lues. Il n’écrit rien dans les instances ci-dessous.',
+  preparationInstanceNonLue: (nom: string, composant: string, causes: readonly string[]) => `${nom === composant ? nom : `${nom} (${composant})`}. ${causes.join(' ')}`,
+  preparationCauseNonLue: {
+    'plafond-instance': 'Elle contient trop de layers.',
+    'plafond-releve': 'Architect avait déjà lu trop de layers dans les instances.',
+    'maitre-illisible': 'Figma n’a pas donné le composant d’une instance placée dedans.',
+    'enfants-illisibles': 'Figma n’a pas donné la liste de ses layers.',
+    'peinture-illisible': 'Figma n’a pas donné la couleur d’un de ses layers.',
+  } as Readonly<Record<CauseDeNonLu, string>>,
+  preparationCouvertureBorneeTitre: 'Une partie du composant n’a pas été lue.',
+  preparationCouvertureBornee: 'Le composant est trop gros pour être lu en entier. Architect relie les couleurs qu’il a lues.',
+  preparationCouvertureInconnue: 'Cette analyse ne dit pas si Architect a lu toutes les instances. Relancez l’analyse.',
   // Provisoire (P37, vérification tour 1) : à relire par le mainteneur.
   preparationNomRegleIcone: 'Une règle @icons cite ce layer. Renommez le layer et la règle ensemble.',
   preparationNomReglesInconnues: 'Les règles @icons n’ont pas pu être lues : ce layer pourrait être cité par l’une d’elles. Relancez l’analyse.',
