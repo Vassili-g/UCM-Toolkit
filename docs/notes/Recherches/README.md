@@ -32,8 +32,6 @@ produit, partir des références de [docs/README.md](../../README.md) et du code
 | [Synchronisation des icones][synchronisation-des-icones] | Tenir à jour dans Figma les icônes FontAwesome que le code emploie. | Recherche en cours. |
 | [Corpus de composants][corpus-de-composants] | Kits Figma publics capturés et rejoués comme banc de test du moteur. | Recherche en cours. |
 | [Sceau de validation][sceau-de-validation] | Définir l'empreinte et le sceau qu'UCM Architect pose sur un composant validé, et que l'Exporter relit avant de publier. | Recherche en cours. |
-| [Lisibilité des constats][lisibilite-des-constats] | Généraliser les retours du mainteneur sur le catalogue des constats, définir les archétypes de la carte commune et les valider en maquettes statiques avant le plan. | Recherche en cours. |
-| [Inventaire à jour][inventaire-a-jour] | Écarts entre l’inventaire et les livraisons, panneau des variables, garde des sections. | Recherche en cours. |
 | [Constats plus précis][constats-plus-precis] | Les constats d'Architect et de Palettes nomment les modes, la variable visée, la palette source et la collection ; la carte du socle expose son état. | Recherche en cours. |
 
 La [spécification de Palettes][spec-palettes] demeure la référence de son
@@ -79,6 +77,8 @@ Leurs recettes Figma reportées restent dans leurs plans.
 
 | Sujet | Utilité | Statut |
 |---|---|---|
+| [Inventaire à jour][inventaire-a-jour] | Écarts entre l’inventaire et les livraisons, panneau des variables, garde des sections (P44). | Implémenté et archivé ; la table section → sources vit dans `docs/inventaire/sources.json` et la relecture dans la skill `archiver-un-sujet`. |
+| [Lisibilité des constats][lisibilite-des-constats] | Carte de constat commune aux trois plugins, phrases réécrites et page des constats générée (P43). | Implémenté et archivé ; la carte vit dans `packages/kit/src/referentiel/carte.ts` et `packages/kit/invariants/referentiel.md`, son rendu dans le socle. |
 | [Langage visuel des mentions][langage-visuel-des-mentions] | Forme commune, portée par le kit, des mentions de variante, composant, layer et token dans les constats des plugins (P42). | Implémenté et archivé ; le modèle des mentions vit dans `packages/kit/src/referentiel/mentions.ts` et leur rendu dans le socle. |
 | [Couleurs des pieces internes][couleurs-des-pieces-internes] | Juger les couleurs d'une pièce interne depuis son hôte, même analysée seule (P41). | Implémenté et archivé ; le jugement depuis l'hôte vit dans `packages/kit/src/controles/couleursDesPieces.ts` et `packages/kit/invariants/referentiel.md`. |
 | [Constats du rapport de Button][constats-du-rapport-de-button] | Diagnostic du rapport d'UCM Architect sur Button du 4 décembre et plan des corrections du kit (P40). | Implémenté et archivé ; C93 et le seuil des garanties vivent dans `packages/kit/src/controles/` et `packages/kit/invariants/versionnage.md`. |
@@ -163,8 +163,8 @@ Leurs recettes Figma reportées restent dans leurs plans.
 [couleurs-des-pieces-internes]: https://github.com/Vassili-g/UCM-Toolkit/blob/2606aab4/docs/notes/Recherches/Couleurs%20des%20pieces%20internes/RECHERCHE-COULEURS-DES-PIECES-INTERNES.md
 [langage-visuel-des-mentions]: https://github.com/Vassili-g/UCM-Toolkit/blob/2606aab4/docs/notes/Recherches/Langage%20visuel%20des%20mentions/RECHERCHE-LANGAGE-VISUEL-DES-MENTIONS.md
 [sceau-de-validation]: ./Sceau%20de%20validation/RECHERCHE-SCEAU-DE-VALIDATION.md
-[lisibilite-des-constats]: ./Lisibilit%C3%A9%20des%20constats/RECHERCHE-LISIBILITE-DES-CONSTATS.md
-[inventaire-a-jour]: ./Inventaire%20%C3%A0%20jour/RECHERCHE-INVENTAIRE-A-JOUR.md
+[lisibilite-des-constats]: https://github.com/Vassili-g/UCM-Toolkit/blob/e22893a4/docs/notes/Recherches/Lisibilit%C3%A9%20des%20constats/RECHERCHE-LISIBILITE-DES-CONSTATS.md
+[inventaire-a-jour]: https://github.com/Vassili-g/UCM-Toolkit/blob/e22893a4/docs/notes/Recherches/Inventaire%20%C3%A0%20jour/RECHERCHE-INVENTAIRE-A-JOUR.md
 [constats-plus-precis]: ./Constats%20plus%20pr%C3%A9cis/RECHERCHE-CONSTATS-PLUS-PRECIS.md
 [fiabilisation-d'architect]: https://github.com/Vassili-g/UCM-Toolkit/blob/748dd836/docs/notes/Recherches/Fiabilisation%20d'Architect/RECHERCHE-FIABILISATION-D'ARCHITECT.md
 [recette-qualite-archive]: https://github.com/Vassili-g/UCM-Toolkit/blob/202f46e/docs/notes/Recherches/Plugin%20Palettes/Recette%20CRITIQUE%20de%20qualit%C3%A9/PLAN-IMPLEMENTATION.md
