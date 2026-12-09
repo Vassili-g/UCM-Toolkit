@@ -247,6 +247,9 @@ h3 + .defini { margin-top: -4px; }
 .fx-principal { min-width: 0; }
 .fx-note { margin: 0; padding: 8px 12px; font-size: .86rem; border-bottom: 1px solid var(--trait); display: grid; gap: 4px; }
 .fx-note .etat { margin-right: 6px; }
+/* Provenance d'une donnée du panneau : qui l'écrit ou d'où vient la valeur affichée. */
+.source { display: inline-flex; font-size: .78rem; font-weight: 600; padding: 0 8px; border-radius: 999px; line-height: 1.6; vertical-align: middle; }
+.src-kit { color: var(--bleu); background: var(--bleu-fond); } .src-palettes { color: var(--olive); background: var(--olive-fond); } .src-architect { color: var(--orange); background: var(--orange-fond); } .src-designer { color: var(--texte); background: var(--surface-2); } .src-demo { color: var(--ambre); background: var(--ambre-fond); }
 #panneau-theme tr.groupe td { padding: 0; }
 .bascule { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 7px; width: 100%; padding: 8px 10px 3px; font: .78rem ui-monospace, Consolas, monospace; color: var(--doux); }
 .bascule:focus-visible { outline: 2px solid var(--texte); outline-offset: -2px; }
