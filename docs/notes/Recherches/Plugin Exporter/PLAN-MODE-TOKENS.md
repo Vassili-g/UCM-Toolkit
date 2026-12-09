@@ -238,7 +238,7 @@ Chaque lot sort un composant d'Architect vers le socle et le fait employer par A
 
 ## Étape 8. Documents, publication et recette
 
-- [ ] 8.1 Guide du designer et validations. `docs/guides/POUR-LES-DESIGNERS.md`, section 3 (lignes 88 à 118), décrit les deux modes, le choix des collections, ce que devient une library et une collection nouvelle, la liste des changements, et en export local la clé du choix par nom de fichier. `VALIDATIONS-MVP.md` reçoit la recette 8.4.
+- [ ] 8.1 Guide du designer et validations. `docs/guides/POUR-LES-DESIGNERS.md`, section 3 (lignes 88 à 118), décrit les deux modes, le choix des collections, ce que devient une library et une collection nouvelle, la liste des changements, et en export local la clé du choix par nom de fichier. `VALIDATIONS-MVP.md` reçoit la recette 8.4. L'inventaire corrige les repères E2.04 et E2.06 de la [recherche de P44](../Inventaire%20%C3%A0%20jour/RECHERCHE-INVENTAIRE-A-JOUR.md) dans `docs/inventaire/gabarit.html` (modes Composant et Tokens, constats que l'Exporter montre), puis `npm run vues`.
   - Dépend de : 7.1. Agent : la conversation principale.
 - [ ] 8.2 Vérification complète. Un `verificateur` lance `npm test`, `npm run typecheck`, `npm run build` et `npm run agents:diff`. La conversation principale relit chaque document listé, puis lance `npm run vues`.
   - Dépend de : 7.3, 8.1. Agent : `verificateur`.
