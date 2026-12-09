@@ -14,6 +14,8 @@ import { detailDeCible, etatDeCible } from '../../src/cible';
 
 /** Le double du socle n'a pas `after`, que la vue du composant emploie pour poser sa liste de variantes. */
 Object.assign(ElementDeTest.prototype, {
+  click(this: ElementDeTest) { this.clic(); },
+  removeChild(this: ElementDeTest, enfant: ElementDeTest) { enfant.remove(); return enfant; },
   after(this: ElementDeTest, ...enfants: ElementDeTest[]) {
     const parent = this.parent;
     if (!parent) return;
@@ -35,7 +37,7 @@ export function monter(modeInitial: 'tokens' | 'composant' = 'tokens') {
   poserLeDom();
   const app = new ElementDeTest('DIV');
   const envois: Message[] = [];
-  const document = Object.assign(globalThis.document, { getElementById: () => app });
+  const document = Object.assign(globalThis.document, { getElementById: () => app, body: new ElementDeTest('BODY') });
   const contexte = {
     exports: {},
     onmessage: undefined as undefined | ((evenement: unknown) => void),

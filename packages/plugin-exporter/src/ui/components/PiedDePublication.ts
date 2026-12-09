@@ -3,7 +3,7 @@
  * configuration) et porte l'unique bouton d'action. L'interface lui donne l'état à montrer ; il ne décide de rien.
  */
 import { createButton, type BoutonUi } from 'ucm-plugin-socle/src/ui/Button';
-import { creerAlerte, creerLienExterne } from 'ucm-plugin-socle/src/ui/Alerte';
+import { creerAlerte, creerLienExterne, creerIcone } from 'ucm-plugin-socle/src/ui/Alerte';
 import { creerResultat } from 'ucm-plugin-socle/src/ui/Changement';
 import { TEXTES } from '../textes';
 
@@ -37,6 +37,7 @@ export interface DestinationDuPied {
 }
 
 export type EtatDuPied =
+  | { sorte: 'publie'; destination: DestinationDuPied }
   | { sorte: 'pret'; quoi: string; destination: DestinationDuPied; libelle?: string }
   | { sorte: 'en-cours'; quoi: string; destination: DestinationDuPied }
   | { sorte: 'desactive'; quoi: string; destination: DestinationDuPied; raison: RaisonDuPied | null }
@@ -117,7 +118,12 @@ export function createPiedDePublication({ onPublier, onDestination, onOuvrir }: 
       const libelleParDefaut = etat.destination.fichier ? TEXTES.publication.telecharger : TEXTES.publication.publier;
       const enfants: Node[] = [];
 
-      if (etat.sorte === 'resultat') {
+      if (etat.sorte === 'publie') {
+        const ligne = quoi('Publié');
+        ligne.classList.add('tenu');
+        ligne.replaceChildren(creerIcone('tenu'), 'Publié');
+        enfants.push(ligne, ...destination(etat.destination), action(libelleParDefaut, false));
+      } else if (etat.sorte === 'resultat') {
         enfants.push(creerResultat(etat.texte), ...destination(etat.destination));
         if (etat.ouvrir) enfants.push(ouvrir(etat.ouvrir.url));
       } else {

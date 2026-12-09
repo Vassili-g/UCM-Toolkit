@@ -52,10 +52,10 @@
 }
 
 .vue-composant {
-  display: flex;
+  display: grid;
   flex: 1 1 auto;
-  flex-direction: column;
-  gap: var(--espace-controle);
+  gap: var(--espace-bloc);
+  align-content: start;
 }
 
 .vue-composant > .vc-vide {
@@ -582,3 +582,6 @@
   gap: var(--espace-controle);
 }
 
+.resultat-composant { display: contents; }
+.pub-quoi.tenu { display: inline-flex; align-items: center; gap: 6px; color: var(--texte-succes); }
+.pub-quoi.tenu .ico { margin: 0; }

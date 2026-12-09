@@ -58,6 +58,7 @@ interface SectionRendue {
 /** Le titre d'une alerte : le mot du type, tel que le socle le donne, puis la phrase. Le sens ne repose pas sur l'icône seule. */
 function titreAvecMot(type: TypeDAlerte, phrase: Node): HTMLSpanElement {
   const mot = document.createElement('strong');
+  mot.className = 'type';
   mot.textContent = libelleDuType(type);
   const titre = document.createElement('span');
   titre.append(mot, ' ', phrase);

@@ -6,6 +6,7 @@ import test, { afterEach } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import * as format from '@ucm-kit/core/format';
+import * as lecteurs from '@ucm-kit/core/lecteurs/navigateur';
 import * as referentiel from '@ucm-kit/core/referentiel';
 import * as config from '../src/config';
 import * as connexion from '../src/connexion';
@@ -222,6 +223,7 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false) {
     figma: runtime, __html__: '', exports: {}, Error,
     console: { log: (etiquette: string, trace: string) => { if (etiquette === '[ucm:mesure]') traces.push(trace); } },
     require: (nom: string) => {
+      if (nom === '@ucm-kit/core/lecteurs/navigateur') return lecteurs;
       if (nom === './modeDOuverture') return require('../src/modeDOuverture');
       assert.ok(nom in modules, nom);
       return modules[nom];
@@ -2557,4 +2559,40 @@ test('un téléchargement voulu (export local) range son aplati ; un télécharg
   await invalide.envoyer({ type: 'publier', genre: 'tokens', operation: 2 });
   assert.ok(invalide.messages.some(({ type }) => type === 'download'));
   assert.equal(invalide.stockage.has('derniersEnvoisDesTokens'), false);
+});
+
+test('4.6 le résumé omet les contrôles non faits et compte le contrat publié', async () => {
+  const h = ouvrir();
+  h.exporte.traiter = async () => ({ ...resultat('Button.contract.json'), content: JSON.stringify({ variants: [{}, {}], pieces: { Ring: {} }, props: { color: '{color.primary}' } }) });
+  await h.envoyer({ type: 'analyser-composant', operation: 1 });
+  const resume = h.messages.find((m) => m.type === 'resume-composant');
+  assert.ok(resume);
+  assert.equal(resume.filename, 'Button.contract.json');
+  assert.equal(resume.variants, 2);
+  assert.equal(resume.tokens, 1);
+  assert.equal(resume.pieces, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(resume.controles)), []);
+});
+
+test('4.6 un dépôt sans gestion des tokens omet leurs contrôles', async () => {
+  const h = ouvrir(undefined, true);
+  h.connecter();
+  h.stockage.set('gestionDesTokens', false);
+  await h.envoyer({ type: 'analyser-composant', operation: 1 });
+  const resume = h.messages.filter((m) => m.type === 'resume-composant').at(-1);
+  assert.ok(resume);
+  assert.deepEqual(JSON.parse(JSON.stringify(resume.controles)), []);
+});
+
+test('4.6 le résumé transmet le sceau contrôlé et les deux contrôles du dépôt', async () => {
+  const b = ouvrirUnJeu();
+  const contenu = contratSerialise();
+  b.sceauDuJeu(sceauPose(contenu));
+  b.h.forge.lireFichier = async (chemin) => chemin === 'tokens.json'
+    ? { contenu: '{}', version: { commitId: 'c', lastCommitId: 'l' } } : null;
+  await b.analyser(contenu);
+  const resume = b.h.messages.filter((m) => m.type === 'resume-composant').at(-1);
+  assert.ok(resume);
+  assert.deepEqual(JSON.parse(JSON.stringify(resume.controles.map(({ cle }) => cle))), ['sceau', 'variables', 'tokens']);
+  assert.equal(resume.controles[0].etat, 'tenu');
 });

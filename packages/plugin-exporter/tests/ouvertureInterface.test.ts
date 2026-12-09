@@ -22,6 +22,8 @@ for (const immediat of [false, true]) {
         marquerAnalysee() { analysee = true; },
         reinitialiser() { analysee = false; },
         afficher() {}, marquerOccupee() {},
+        commencerPublication() {}, terminerPublication() {},
+        publicationBloquee: () => false, nomDuFichier: () => null,
         ecrireNote(_etat: string, texte: string) { notes.push(texte); },
       };
     };

@@ -126,6 +126,10 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 - Bascule.ts : `creerBascule`, groupe de deux boutons à `aria-pressed` (`.bascule`, `.bascule-choix`), sans rappel sur le choix actif
 - CarteCochable.ts : `creerCarteCochable`, `.carte > .tete > .case + .tete-bouton(.pile, .droite)` suivi du corps `.noms-corps` (case sœur de la tête, chevron du socle, `.ecartee`, tête sans bouton quand la carte ne se déplie pas), `creerRangee` (case, libellé, nombre en gris, verrou avec sa raison) et `creerCaseACocher`
 - Bande.ts : `creerBande` (`.bande-element` : signe, titre, nombre, chevron sous `aria-expanded` ; variante `compacte` de 22 px), `creerBandeTenue` et `creerBandeEnCours` (groupes sans bouton), `creerPuce` (`.puce-element` à `aria-pressed`) et `creerGroupeDePuces` (`.sommaire-elements`, variante `compact`)
+- BandeDeControle.ts : groupe de contrôles, bande tenue ou bande repliable ouverte sur son alerte
+- CarteResume.ts : carte résumé d'un composant, chiffres fournis par le plugin et chemin du fichier
+- Etapes.ts : liste des étapes reçues, dernière étape en cours et précédentes tenues
+- DetailReplie.ts : réponse repliée, ouverte par le chevron du socle
 - EtatVide.ts : `creerEtatVide` (`.vc-vide`, texte centré et pictogramme `vide` facultatif)
 - Jauge.ts : `creerJauge` (`.jauge`, `role="progressbar"` ; `valeur` de 0 à 1, `null` pour le mode indéterminé)
 - PressePapiers.ts : `copierTexte` et `copierAvecRepli`, la copie dans le presse-papiers de tous les plugins (`navigator.clipboard`, puis zone de texte et `execCommand`)

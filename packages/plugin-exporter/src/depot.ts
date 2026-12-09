@@ -487,6 +487,7 @@ export type LectureDuDepot = {
   objetsDuRefus: readonly ObjetDeRefus[];
   /** Où en sont les tokens du repository, pour un composant à publier ; `null` sinon. */
   tokens: EtatDesTokens | null;
+  variablesAbsentes?: string[];
 };
 
 /**
@@ -530,7 +531,7 @@ async function etatDesTokens(
   forge: Forge,
   layout: RepositoryLayout,
   contrat: string,
-): Promise<{ tokens: EtatDesTokens; refus: string | null }> {
+): Promise<{ tokens: EtatDesTokens; refus: string | null; variablesAbsentes?: string[] }> {
   const base = await forge.lireFichier(layout.tokens);
   const manquantesDeLaBase = base ? absentesDeTokens(contrat, base.contenu) : null;
   if (base && manquantesDeLaBase?.length === 0) return { tokens: 'fusionnes', refus: null };
@@ -540,7 +541,7 @@ async function etatDesTokens(
   const enVol = await exportsEnVol(forge, 'tokens', layout.tokens);
   if (enVol.length === 0) {
     if (!base) return { tokens: 'absents', refus: null };
-    return { tokens: 'fusionnes', refus: refusDeReferences(manquantesDeLaBase ?? []) };
+    return { tokens: 'fusionnes', refus: refusDeReferences(manquantesDeLaBase ?? []), variablesAbsentes: manquantesDeLaBase ?? [] };
   }
 
   // Sans base, tout ce que le contrat cite doit se trouver dans une demande.
@@ -551,7 +552,7 @@ async function etatDesTokens(
     restantes = (restantes ?? []).filter((reference) => absentes.includes(reference));
   }
   if (!restantes || restantes.length === 0) return { tokens: 'en-attente', refus: null };
-  return { tokens: base ? 'fusionnes' : 'en-attente', refus: refusDeReferences(restantes) };
+  return { tokens: base ? 'fusionnes' : 'en-attente', refus: refusDeReferences(restantes), variablesAbsentes: restantes };
 }
 
 /**
@@ -682,6 +683,7 @@ export async function lireAvantEcriture(
     layout, path, surLaBase, jumeau: null, refus: etat.refus,
     objetsDuRefus: etat.refus ? [{ sorte: 'fichier', chemin: layout.tokens }] : [],
     tokens: etat.tokens,
+    ...(etat.variablesAbsentes ? { variablesAbsentes: etat.variablesAbsentes.map((reference) => cheminDeReference(reference) ?? reference) } : {}),
   };
 }
 
@@ -698,6 +700,7 @@ export async function publishArtifact(
   forge: Forge,
   artifact: RepositoryArtifact,
   date = new Date(),
+  annoncer?: (texte: string) => void,
 ): Promise<PublishResult> {
   const { forge: nomDeForge, limiteDeFichier } = forge.termes;
   if (utf8ByteLength(artifact.content) > limiteDeFichier.octets) {
@@ -716,6 +719,7 @@ export async function publishArtifact(
 
   const branch = exportBranchName(artifact.kind, date);
   const titre = `UCM Contract Exporter: export ${artifact.filename}`;
+  annoncer?.(`Écriture de ${artifact.filename}`);
   const demande = await forge.publier({
     branche: branch,
     base: forge.baseBranch,

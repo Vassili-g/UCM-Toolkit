@@ -128,11 +128,25 @@ export function creerGravite(type: TypeDAlerte, mot?: string): HTMLSpanElement {
 }
 
 export interface OptionsDAlerte {
+  /** Le mot du type sur sa propre ligne ; absent quand l'appelant n'en porte pas. */
+  readonly mot?: boolean;
   readonly titre?: Contenu;
   readonly texte?: Contenu;
   readonly meta?: Contenu;
   /** Les boutons ou liens qui suivent le texte. */
   readonly actions?: readonly Node[];
+}
+
+/** Les chemins nommés par une alerte, sans interpréter le texte de son diagnostic. */
+export function creerCheminsDeLAlerte(chemins: readonly string[]): HTMLElement {
+  const liste = document.createElement('span');
+  liste.className = 'chemins';
+  for (const chemin of chemins) {
+    const code = document.createElement('code');
+    code.textContent = chemin;
+    liste.append(code);
+  }
+  return liste;
 }
 
 function paragraphe(classe: 'alerte-titre' | 'alerte-meta' | null, contenu: Contenu): HTMLParagraphElement {
@@ -144,13 +158,19 @@ function paragraphe(classe: 'alerte-titre' | 'alerte-meta' | null, contenu: Cont
 }
 
 /** Une alerte : l'icône du type, un titre, un texte, ce qui reste à savoir, des actions. */
-export function creerAlerte(type: TypeDAlerte, { titre, texte, meta, actions = [] }: OptionsDAlerte = {}): HTMLDivElement {
+export function creerAlerte(type: TypeDAlerte, { titre, texte, meta, actions = [], mot = false }: OptionsDAlerte = {}): HTMLDivElement {
   const element = document.createElement('div');
   element.className = 'alerte';
   element.setAttribute('role', 'status');
   poserTon(element, type);
   const corps = document.createElement('div');
   corps.className = 'alerte-corps';
+  if (mot) {
+    const etiquette = document.createElement('span');
+    etiquette.className = 'type';
+    etiquette.textContent = libelleDuType(type);
+    corps.append(etiquette);
+  }
   if (titre !== undefined) corps.append(paragraphe('alerte-titre', titre));
   if (texte !== undefined) corps.append(paragraphe(null, texte));
   if (meta !== undefined) corps.append(paragraphe('alerte-meta', meta));

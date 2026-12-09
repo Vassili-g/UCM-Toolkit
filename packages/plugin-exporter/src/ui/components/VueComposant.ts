@@ -1,22 +1,25 @@
 /**
- * La vue du mode Composant, sous la barre et au-dessus du pied. Elle a trois écrans, que ses messages choisissent :
- *
- * - avant toute analyse, l'état vide du socle dit quoi sélectionner ;
- * - pendant l'analyse, le composant est nommé, une jauge avance et une ligne dit l'étape ;
- * - après l'analyse, le composant reste nommé et le compte rendu montre ce que le mode garde (refus du dépôt, consigne des
- *   tokens), chacun par une alerte du socle.
+ * La vue du mode Composant, sous la barre et au-dessus du pied. Avant l'analyse, elle invite à sélectionner un composant.
+ * L'analyse nomme son sujet et avance une jauge. Son résumé remplace le sujet par une carte, puis un constat et les seuls
+ * contrôles effectués. La publication montre ses étapes, son résultat ou son échec avec le téléchargement de secours.
  *
  * Les offres de création des règles d'usage restent sous le nom. Le sujet affiché est le dernier composant analysé : une
  * sélection hors composant ne l'efface pas.
  */
 import type { Cible } from '../../cible';
-import type { ConstatDeRefus, PluginMessage } from '../../messages';
+import type { ConstatDeRefus, PluginMessage, ResumeDuComposant } from '../../messages';
 import type { Offre } from 'ucm-plugin-socle/src/composant/template/sources';
 import { MAITRES_DU_KIT_DE_REGLES } from '@ucm-kit/core/referentiel';
 import { createButton } from 'ucm-plugin-socle/src/ui/Button';
 import { creerResultat } from 'ucm-plugin-socle/src/ui/Changement';
 import { creerEtatVide } from 'ucm-plugin-socle/src/ui/EtatVide';
 import { creerJauge } from 'ucm-plugin-socle/src/ui/Jauge';
+import { creerAlerte, creerLienExterne, creerCheminsDeLAlerte } from 'ucm-plugin-socle/src/ui/Alerte';
+import { creerCarteResume, creerCheminDeFichier } from 'ucm-plugin-socle/src/ui/CarteResume';
+import { creerBandeDeControle, creerControles } from 'ucm-plugin-socle/src/ui/BandeDeControle';
+import { creerSigne } from 'ucm-plugin-socle/src/ui/Signe';
+import { creerEtapes } from 'ucm-plugin-socle/src/ui/Etapes';
+import { creerDetailReplie } from 'ucm-plugin-socle/src/ui/DetailReplie';
 import { TEXTES } from '../textes';
 import type { EtatNote, VueDeCommande } from './CarteCommande';
 import { createCompteRendu, creerAlerteDeNote, creerCarteDeRefus } from './CompteRendu';
@@ -27,6 +30,15 @@ type MessageCible = Extract<PluginMessage, { type: 'cible' }>;
 
 /** Ce que le routeur UI pilote sur la vue du composant. */
 export interface VueComposantUi extends VueDeCommande {
+  recevoirResume(resume: ResumeDuComposant): void;
+  commencerPublication(): void;
+  suivrePublication(texte: string): void;
+  terminerPublication(texte: string, demande: { url: string; libelle: string } | null): void;
+  echouerPublication(message: Extract<PluginMessage, { type: 'echec-publication' }>): void;
+  garderTelechargement(filename: string, content: string): void;
+  afficherIdentique(texte: string): void;
+  nomDuFichier(): string | null;
+  publicationBloquee(): boolean;
   /** Pose le sujet reçu. Faux quand le message est écarté : une sélection sans sujet ne remplace pas le sujet affiché. */
   afficher(message: MessageCible): boolean;
   /** La page que le parcours des règles charge, sur le nombre à charger. */
@@ -36,6 +48,10 @@ export interface VueComposantUi extends VueDeCommande {
 /** La vue du composant porte un geste, la création des règles. */
 export interface OptionsVueComposant {
   onCreer: () => void;
+  onConfiguration?: () => void;
+  onTokens?: () => void;
+  onOuvrir?: (url: string) => void;
+  onTelecharger?: (filename: string, content: string) => void;
 }
 
 /**
@@ -66,7 +82,7 @@ interface Note {
   refus?: ConstatDeRefus;
 }
 
-export function createVueComposant({ onCreer }: OptionsVueComposant): VueComposantUi {
+export function createVueComposant({ onCreer, onConfiguration, onTokens, onOuvrir, onTelecharger }: OptionsVueComposant): VueComposantUi {
   const element = document.createElement('div');
   element.className = 'vue-composant';
 
@@ -148,8 +164,11 @@ export function createVueComposant({ onCreer }: OptionsVueComposant): VueComposa
   notes.hidden = true;
 
   const compteRendu = createCompteRendu();
+  const resultat = document.createElement('div');
+  resultat.className = 'resultat-composant';
+  resultat.hidden = true;
 
-  element.append(vide, sujet, creer, recherche, sansSource, progressionBloc, notes, compteRendu.element);
+  element.append(vide, sujet, resultat, creer, recherche, sansSource, progressionBloc, notes, compteRendu.element);
 
   let cibleAffichee: Cible | null = null;
   let selectionAffichee: string | undefined;
@@ -160,6 +179,80 @@ export function createVueComposant({ onCreer }: OptionsVueComposant): VueComposa
   let offre: Offre | 'creer-internes' | null = null;
   let progression: Progression | null = null;
   let note: Note | null = null;
+  let resume: ResumeDuComposant | null = null;
+  let publication = false;
+  let etapes: string[] = [];
+  let telechargement: { filename: string; content: string } | null = null;
+  let echec: Extract<PluginMessage, { type: 'echec-publication' }> | null = null;
+  let succes: { texte: string; demande: { url: string; libelle: string } | null } | null = null;
+  let identique: string | null = null;
+
+  function rendreResume() {
+    resultat.hidden = resume === null;
+    if (!resume || !cibleAffichee) { resultat.replaceChildren(); return; }
+    const carte = creerCarteResume({ nom: cibleAffichee.nom, genre: cibleAffichee.genre,
+      signe: cibleAffichee.genre === 'Component set' ? 'component-set' : 'component', chemin: resume.chemin,
+      chiffres: [{ libelle: 'Variants', valeur: resume.variants }, { libelle: 'Tokens', valeur: resume.tokens }, { libelle: 'Pièces internes', valeur: resume.pieces }] });
+    const enfants: Node[] = [carte];
+    if (publication || progression) {
+      const bloc = document.createElement('div');
+      bloc.className = 'progression';
+      bloc.append(creerJauge({ valeur: publication ? null : progression!.fraction, nomAccessible: publication ? etapes.at(-1) ?? 'Publication en cours' : ligne.textContent ?? '' }),
+        publication ? creerEtapes(etapes) : ligne);
+      enfants.push(bloc);
+    } else if (echec) {
+      const alerte = creerAlerte('bloquant', { mot: true, titre: 'La publication n’est pas partie.', texte: echec.cause,
+        actions: [createButton({ label: 'Ouvrir la configuration', variant: 'secondary', onClick: () => onConfiguration?.() })] });
+      const geste = document.createElement('p');
+      geste.textContent = echec.geste;
+      alerte.querySelector('.alerte-actions')!.before(geste);
+      alerte.querySelector('.alerte-corps')!.append(creerDetailReplie(`Réponse de ${echec.forge || 'la forge'}`, echec.reponse));
+      enfants.push(alerte);
+      const reprise = createButton({ label: 'Télécharger de nouveau', variant: 'texte', onClick: () => {
+          if (telechargement) onTelecharger?.(telechargement.filename, telechargement.content);
+        } });
+      if (telechargement) enfants.push(creerAlerte('info', { titre: 'Le contrat est téléchargé sur votre poste.', texte: creerCheminDeFichier(telechargement.filename), actions: [reprise] }));
+    } else if (succes) {
+      const demande = succes.demande;
+      const actions: Node[] = [];
+      if (demande) {
+        const bouton = createButton({ label: demande.libelle, variant: 'secondary', onClick: () => onOuvrir?.(demande.url) });
+        const signe = creerLienExterne('').querySelector('svg');
+        if (signe) bouton.append(signe);
+        actions.push(bouton);
+      }
+      enfants.push(creerAlerte('tenu', { titre: succes.texte, texte: demande ? 'Un développeur la relit, puis la fusionne. Le composant arrive alors dans le code.' : undefined, actions }));
+    } else {
+      const bloque = resume.controles.some((c) => c.etat === 'bloquant') || note?.etat === 'error';
+      const verifier = resume.controles.some((c) => c.etat === 'verifier');
+      enfants.push(identique ? creerAlerte('info', { titre: 'Déjà publié.', texte: identique }) : creerAlerte(bloque ? 'bloquant' : 'tenu', {
+        mot: bloque, titre: bloque ? 'Le composant ne peut pas partir.' : verifier ? 'Le composant peut partir.' : 'Tout est bon. Le composant peut partir.',
+        texte: bloque ? note?.texte || 'Un contrôle a échoué. Corrigez-le dans Figma, puis actualisez.' : verifier ? 'Un point est à vérifier avant la fusion.' : resume.depot ? `Le contrat ira dans ${resume.depot}, en demande de fusion.` : resume.chemin === resume.filename ? 'Le contrat sera téléchargé sur votre poste.' : note?.texte,
+        meta: note?.refus?.objets.map((objet) => objet.chemin).join(', ') || undefined,
+      }));
+      if (resume.controles.length) {
+        const bandes: HTMLElement[] = [];
+        const titres = { sceau: 'Validé par UCM Architect', variables: 'Variables présentes dans le dépôt', tokens: 'Tokens du dépôt fusionnés' };
+        const signes = { sceau: 'component', variables: 'variable', tokens: 'alias' };
+        for (const controle of resume.controles) {
+          const chemins = creerCheminsDeLAlerte(controle.chemins ?? []);
+          const nombre = controle.chemins?.length;
+          const alerte = controle.etat === 'tenu' ? undefined : creerAlerte(controle.etat, { mot: true, titre: controle.titre ?? controle.texte, texte: controle.titre ? controle.texte : undefined,
+            actions: controle.cle === 'variables' && onTokens ? [createButton({ label: 'Passer aux tokens', variant: 'secondary', onClick: onTokens })] : [] });
+          if (alerte && nombre) {
+            const titre = alerte.querySelector('.alerte-titre')!;
+            titre.textContent = `Le composant utilise ${nombre} variable${nombre > 1 ? 's absentes' : ' absente'} des tokens du dépôt.`;
+            const geste = document.createElement('p');
+            geste.textContent = 'Si elles sont nouvelles, publiez d’abord les tokens. Sinon, remplacez-les dans Figma par les variables actuelles.';
+            titre.after(chemins, geste);
+          }
+          bandes.push(creerBandeDeControle(creerSigne(signes[controle.cle], { taille: 24 }), titres[controle.cle], controle.etat, alerte, nombre));
+        }
+        enfants.push(creerControles('Contrôles', bandes));
+      }
+    }
+    resultat.replaceChildren(...enfants);
+  }
 
   function rafraichir() {
     creer.setLabel(offre === 'creer-internes' ? 'Créer les règles des composants internes' : 'Créer les règles d’usage');
@@ -192,11 +285,28 @@ export function createVueComposant({ onCreer }: OptionsVueComposant): VueComposa
     } else {
       notes.replaceChildren(creerAlerteDeNote(note.etat === 'error' ? 'bloquant' : 'verifier', note.texte));
     }
+    if (resume) {
+      sujet.hidden = true;
+      notes.hidden = true;
+      notes.replaceChildren();
+      progressionBloc.hidden = true;
+    }
+    compteRendu.element.hidden = resume !== null;
+    rendreResume();
   }
 
   return {
     element,
     compteRendu,
+    recevoirResume(message) { resume = message; rafraichir(); },
+    nomDuFichier: () => resume?.filename ?? null,
+    publicationBloquee: () => resume?.controles.some((c) => c.etat === 'bloquant') ?? false,
+    commencerPublication() { publication = true; etapes = []; echec = null; succes = null; identique = null; telechargement = null; rafraichir(); },
+    suivrePublication(texte) { if (etapes.at(-1) !== texte) etapes.push(texte); rafraichir(); },
+    terminerPublication(texte, demande) { publication = false; succes = { texte, demande }; rafraichir(); },
+    echouerPublication(message) { publication = false; echec = message; rafraichir(); },
+    garderTelechargement(filename, content) { telechargement = { filename, content }; rafraichir(); },
+    afficherIdentique(texte) { publication = false; identique = texte; rafraichir(); },
 
     marquerOccupee(valeur: boolean) {
       occupee = valeur;
@@ -232,6 +342,8 @@ export function createVueComposant({ onCreer }: OptionsVueComposant): VueComposa
       // Un autre sujet : le résultat de l'analyse précédente et les choix d'ouverture du compte rendu ne valent plus pour lui. La
       // jauge d'une analyse en cours reste, car le sandbox annonce le sujet après le début de l'analyse.
       if (change) {
+        resume = null;
+        publication = false; etapes = []; echec = null; succes = null; identique = null; telechargement = null;
         analysee = false;
         note = null;
         compteRendu.oublierLesChoix();
@@ -249,6 +361,7 @@ export function createVueComposant({ onCreer }: OptionsVueComposant): VueComposa
     estAnalysee: () => analysee,
 
     ecrireNote(etat: EtatNote, texte: string | null, refus?: ConstatDeRefus) {
+      if (etat === 'error') publication = false;
       if (etat === 'loading') {
         const memeEtape = progression?.texte === texte;
         progression = { texte: texte ?? '', fraction: progression?.fraction ?? null, compte: memeEtape ? progression!.compte : null };
@@ -277,6 +390,8 @@ export function createVueComposant({ onCreer }: OptionsVueComposant): VueComposa
 
     /** Sans résultat, le même sujet s'analyse de nouveau. */
     reinitialiser() {
+      resume = null;
+      publication = false; etapes = []; echec = null; succes = null; identique = null; telechargement = null;
       analysee = false;
       progression = null;
       note = null;
