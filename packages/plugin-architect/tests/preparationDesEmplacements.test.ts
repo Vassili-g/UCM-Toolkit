@@ -85,12 +85,15 @@ interface Parcours {
 }
 
 /** Un banc de la préparation et de la correction, sur le même contexte et le même atelier d'écriture. */
-function ouvrir(releve: ReleveDeComposant, reponses: Record<string, string>, construire: (atelier: Atelier, variant: Noeud) => Record<string, Noeud>): Parcours {
+function ouvrir(
+  releve: ReleveDeComposant, reponses: Record<string, string>, construire: (atelier: Atelier, variant: Noeud) => Record<string, Noeud>,
+  { catalogue = CATALOGUE, nomDuVariant = 'Palette=danger, Style=soft, State=Pressed' }: { catalogue?: CatalogueDeReference; nomDuVariant?: string } = {},
+): Parcours {
   reinitialiserLAnalyse();
-  const plan = preparerLesTokens(releve, CATALOGUE, reponses);
+  const plan = preparerLesTokens(releve, catalogue, reponses);
   const importables = plan.variables.map(({ nom }, rang) => ({ id: `V:c${rang}`, key: `cle-${rang}`, name: nom.split('/').slice(1).join('/') }));
   const atelier = atelierDEcriture({ importables, lisibles: [{ id: 'V:autre', key: 'cle-autre', name: 'Autre/color/icon' }] });
-  const variant = (atelier.jeuDeVariants('jeu', ['Palette=danger, Style=soft, State=Pressed']).children as Noeud[])[0];
+  const variant = (atelier.jeuDeVariants('jeu', [nomDuVariant]).children as Noeud[])[0];
   const noeuds = construire(atelier, variant);
   const stockage = new Map<string, unknown>();
   const messages: PluginMessage[] = [];
@@ -101,7 +104,7 @@ function ouvrir(releve: ReleveDeComposant, reponses: Record<string, string>, con
   const contexte: Contexte = { figma: figma as unknown as PluginAPI, envoyer: (message) => messages.push(message), surveillerLeDocument() {} };
   const publiees = new Map(plan.variables.map(({ nom }, rang) => [nom, [`cle-${rang}`]] as const));
   const acces: Acces = {
-    catalogue: async () => CATALOGUE, publiees: async () => publiees,
+    catalogue: async () => catalogue, publiees: async () => publiees,
     creer: async () => { throw new Error('la création des variables n’est pas rejouée ici'); },
     renommer: async () => ({ ecrites: [], sautees: [] }),
     fichier: () => ({ nom: 'Composants', cle: 'abc' }), identifiant: () => 'prep-1', maintenant: () => '2026-12-09T10:00:00.000Z',
@@ -522,4 +525,54 @@ test('P31 3.24 (5) : après Appliquer sur les lignes lues, la relecture garde l�
   assert.deepEqual(apres?.corrections, [], 'la ligne lue est déjà reliée');
   assert.equal(apres?.ecartees, 1);
   assert.deepEqual(apres?.couverture, attendue, 'l’instance non lue n’est ni reliée ni complète');
+});
+
+/**
+ * P31, 3.33 (B3) : l'état Focus. Le fond d'un layer de l'hôte vise le fond par défaut, le contour d'un calque nommé `Ring` sous une instance neutre
+ * vise `ring`. Appliquer écrit ces clés et laisse la ligne décochée intacte.
+ */
+test('P31 3.33 (6) : Appliquer écrit le fond de Focus et l’anneau, y compris sous une instance, et laisse la ligne décochée intacte', async () => {
+  const catalogue: CatalogueDeReference = {
+    ...CATALOGUE,
+    variables: ['surface/default', 'surface/foreground', 'surface/border', 'ring'].map((fin, rang) => ({
+      cle: `t${rang}`, nom: `theme/danger/vivid/${fin}`, collection: 'theme', type: 'COLOR' as const, etat: 'presente' as const,
+    })),
+  };
+  const contour = (): LayerLu['peintures'][number] => ({ ...peinture(), champ: 'strokes' });
+  const releve = hote('BoutonBalise', [
+    { id: 'anneau', nom: 'anneau', piece: '.Anneau', inventaire: [sousInstance('I700;800', 'Ring', 'FRAME', { champ: 'strokes', posee: { peinture: contour(), liaison: null }, attendue: { peinture: contour(), liaison: null } })] },
+  ]);
+  const [variantDeLHote] = releve.variants;
+  variantDeLHote.nom = 'Palette=danger, Style=soft, State=Focus';
+  variantDeLHote.valeurs = { Palette: 'danger', Style: 'soft', State: 'Focus' };
+  variantDeLHote.layers.push({
+    id: 'fond', nom: 'container', type: 'FRAME', parent: 'racine', visible: true, opacite: 1, dimensions: { x: 0, y: 0, largeur: 24, hauteur: 24 },
+    peintures: [peinture()], liaisons: [], valeursEnDur: [],
+  });
+  const reponses = { ...REPONSES, 'piece:cle-.Anneau': 'neutre' };
+  const p = ouvrir(releve, reponses, (a, variant) => {
+    const anneau = a.layer('anneau', 'INSTANCE', {}, variant);
+    return {
+      anneau, fond: a.layer('fond', 'FRAME', { fills: [solide()] }, variant),
+      ring: a.layer('I700;800', 'FRAME', { strokes: [solide()] }, anneau),
+    };
+  }, { catalogue, nomDuVariant: 'Palette=danger, Style=soft, State=Focus' });
+  const { noeuds, atelier } = p.fichier;
+  await preparerEtLier(p, reponses);
+  assert.notEqual(p.preparation, null, 'la préparation est rangée');
+  assert.deepEqual(dernier(p, 'plan-de-preparation')?.plan?.questions ?? [], []);
+  const cibles = new Map(p.liaisons?.corrections.map(({ id, cible }) => [cible.layer, id]));
+  assert.deepEqual([...cibles.keys()].sort(), ['I700;800', 'fond']);
+
+  // Seule la ligne de l'anneau est cochée : le fond reste libre et aucune écriture ne l'atteint.
+  await appliquer(p, [cibles.get('I700;800')!]);
+  assert.equal(p.bilan?.ecrites, 1);
+  assert.deepEqual(p.bilan?.sautees, []);
+  const vise = (nom: string) => ((p.stockage.get(CLE_DES_PREPARATIONS) as PreparationRangee[])[0].variables.find(({ layers }) => layers.some(({ id }) => id === nom)))?.cibles;
+  assert.deepEqual(Object.values(vise('I700;800') ?? {}), ['theme/danger/vivid/ring', 'theme/danger/vivid/ring']);
+  assert.deepEqual(Object.values(vise('fond') ?? {}), ['theme/danger/vivid/surface/default', 'theme/danger/vivid/surface/default']);
+  const alias = (noeud: Noeud) => ((noeud.strokes as Array<{ boundVariables: { color?: { id: string } } }>)[0].boundVariables.color);
+  assert.ok(alias(noeuds.ring), 'le contour de l’anneau est lié');
+  assert.deepEqual(enAlias(noeuds.fond, 0), undefined, 'la ligne décochée reste intacte');
+  assert.deepEqual(atelier.journal.filter((ligne) => ligne.startsWith('strokes:') || ligne.startsWith('fills:')), ['strokes:I700;800']);
 });

@@ -822,3 +822,72 @@ test('P31 3.24 (6) : un ancien relevé sans preuve de couverture n’est jamais 
   assert.deepEqual(couvertureDesEmplacements(avecMaitre, new Set([MAITRE])).nonLues.map(({ variant, occurrence, maitre: cle }) => [variant, occurrence, cle]), [['m-v0', 'n1', MAITRE]]);
   assert.equal(couvertureDesEmplacements(avecMaitre, new Set([MAITRE])).etat, 'partielle');
 });
+
+/**
+ * P31, 3.33 (B3) : le fond de Focus lit `ETAT_DU_FOND`, le contour d'un anneau reçoit `ring`. Un Button à un layer, `Focus ring` ou un autre nom, qui porte
+ * un fond et un contour, dans l'état demandé.
+ */
+function boutonFocus(palette: string, etat: string, nomDuContour = 'Focus ring'): ReleveDeComposant {
+  const contour = (): LayerLu['peintures'] => [{ champ: 'strokes', indice: 0, type: 'SOLID', visible: true, opacite: 1, blendMode: 'NORMAL', couleur: rouge }];
+  return {
+    version: 1, jeu: { cle: 'b', id: 'b', nom: 'Button' },
+    proprietes: [
+      { nom: 'Palette', type: 'VARIANT', valeurs: [palette], defaut: palette },
+      { nom: 'Style', type: 'VARIANT', valeurs: ['solid'], defaut: 'solid' },
+      { nom: 'State', type: 'VARIANT', valeurs: [etat], defaut: etat },
+    ],
+    variants: [{
+      id: 'v', nom: etat, valeurs: { Palette: palette, Style: 'solid', State: etat }, modesEffectifs: {},
+      layers: [
+        layer('v:r', nomDuContour, 'FRAME', { peintures: [...fond(), ...contour()] }),
+      ],
+    }],
+    lecture: { layersLus: 0, layersNonLus: 0, variantsNonLus: [], manquees: [] }, espaceDeCouleur: 'srgb',
+  };
+}
+const themeDuFocus = (palette: string, intensite?: string): EntreeDeVariable[] => {
+  const base = intensite ? `theme/${palette}/${intensite}` : `theme/${palette}`;
+  return ['solid/default', 'solid/hover', 'solid/foreground', 'surface/border', 'ring'].map((fin) => ({ nom: `${base}/${fin}`, collection: 'theme' as const }));
+};
+const reponsesDuFocus = { 'dossier:solid': 'solid' };
+const ciblesDe = (resultat: ReturnType<typeof preparerLesTokens>, layerId: string, champ: string) =>
+  resultat.variables.filter(({ concerne }) => concerne.some((lieu) => lieu.layer === layerId && lieu.champ === champ));
+
+test('P31 3.33 (1) : le fond de Focus vise le fond par défaut, sans question, et sa ligne se montre avec sa cible', () => {
+  const resultat = preparerLesTokens(boutonFocus('danger', 'Focus'), catalogue(...themeDuFocus('danger', 'vivid')), reponsesDuFocus);
+  assert.deepEqual(resultat.questions, []);
+  const [fondDeLAnneau] = ciblesDe(resultat, 'v:r', 'fills');
+  assert.equal(fondDeLAnneau.vise?.nom, 'theme/danger/vivid/solid/default');
+  assert.deepEqual(fondDeLAnneau.attend, []);
+  assert.equal(fondDeLAnneau.statut, 'a-creer');
+  assert.ok(fondDeLAnneau.nom.includes('/focus/'), 'l’état Focus reste dans le nom du token');
+});
+
+test('P31 3.33 (2) : le contour d’un anneau de statut vivid vise theme/<statut>/vivid/ring', () => {
+  const resultat = preparerLesTokens(boutonFocus('danger', 'Focus'), catalogue(...themeDuFocus('danger', 'vivid')), reponsesDuFocus);
+  const [anneau] = ciblesDe(resultat, 'v:r', 'strokes');
+  assert.equal(anneau.vise?.nom, 'theme/danger/vivid/ring');
+  assert.deepEqual(anneau.attend, []);
+  assert.ok(!resultat.variables.some(({ vise }) => vise?.nom.endsWith('/border')), 'aucune cible ne finit par border');
+});
+
+test('P31 3.33 (3) : l’anneau d’une marque vise theme/<palette>/ring', () => {
+  const resultat = preparerLesTokens(boutonFocus('primary', 'Focus'), catalogue(...themeDuFocus('primary')), reponsesDuFocus);
+  assert.deepEqual(resultat.questions, []);
+  assert.equal(ciblesDe(resultat, 'v:r', 'strokes')[0].vise?.nom, 'theme/primary/ring');
+  assert.equal(ciblesDe(resultat, 'v:r', 'fills')[0].vise?.nom, 'theme/primary/solid/default');
+});
+
+test('P31 3.33 (4) : le fond du layer qui porte l’anneau garde sa cible de fond, dans tout état', () => {
+  for (const [etat, fin] of [['Focus', 'default'], ['Hover', 'hover'], ['Default', 'default']]) {
+    const resultat = preparerLesTokens(boutonFocus('danger', etat), catalogue(...themeDuFocus('danger', 'vivid')), reponsesDuFocus);
+    assert.equal(ciblesDe(resultat, 'v:r', 'fills')[0].vise?.nom, `theme/danger/vivid/solid/${fin}`, etat);
+    assert.equal(ciblesDe(resultat, 'v:r', 'strokes')[0].vise?.nom, 'theme/danger/vivid/ring', etat);
+  }
+});
+
+test('P31 3.33 (5) : le contour d’un layer que rien ne reconnaît comme anneau garde border', () => {
+  const resultat = preparerLesTokens(boutonFocus('danger', 'Focus', 'Outline'), catalogue(...themeDuFocus('danger', 'vivid')), { 'dossier:solid': 'surface' });
+  assert.equal(ciblesDe(resultat, 'v:r', 'strokes')[0].vise?.nom, 'theme/danger/vivid/surface/border');
+  assert.ok(!resultat.variables.some(({ vise }) => vise?.nom.endsWith('/ring')));
+});

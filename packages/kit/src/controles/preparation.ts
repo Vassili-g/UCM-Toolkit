@@ -3,10 +3,10 @@
  * et les questions que le relevé ne tranche pas. Fonction pure ; l'identifiant, le stockage et la création sont ceux d'Architect.
  */
 import { hexaDeFigma } from '../emplois/couleur.js';
-import { cranDeLaVariable, DOSSIERS, ETATS, VARIABLES_DU_THEME, type VariableDuTheme } from '../emplois/dossiers.js';
+import { cranDeLaVariable, DOSSIERS, ETAT_DU_FOND, ETATS, VARIABLES_DU_THEME, type VariableDuTheme } from '../emplois/dossiers.js';
 import { REGISTRE_PALETTES_COMPOSANT, type Collection } from '../referentiel/architecture.js';
 import { PREFIXES_DE_PIECE_INTERNE } from '../referentiel/composition.js';
-import { citeParUneRegleDIcone, nomParDefautDeFigma, type NomsDesIcones } from '../referentiel/layers.js';
+import { citeParUneRegleDIcone, estUnAnneau, nomParDefautDeFigma, type NomsDesIcones } from '../referentiel/layers.js';
 import { formeDuChemin, formeReconnue, termeReconnu } from '../referentiel/reconnaissance.js';
 import { MODES, PROFILS, REGISTRE_ETATS, REGISTRE_ROLES, REGISTRE_STATUTS, REGISTRE_TAILLES } from '../referentiel/vocabulaire.js';
 import { cheminComplet, cheminDansLaCollection, collectionParCle, variableDuCatalogue, variablesParCheminComplet, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
@@ -644,6 +644,8 @@ export function preparerLesTokens(
       ...(axes.etat && etat ? [etat] : []),
       role,
     ].join('/');
+    // Le calque peint porte le nom : sous une instance, c'est le calque de la pièce, non l'instance.
+    const anneau = peinture.champ === 'strokes' && estUnAnneau(emplacement ? emplacement.source.calque : layer);
     let cible: string | undefined;
     let variable: VariableDuTheme | undefined;
     if (etat === 'disabled') {
@@ -653,10 +655,18 @@ export function preparerLesTokens(
       const dossier = reponses[`dossier:${styleValeur ?? '-'}`];
       const intensite = intensiteDe(palette.theme);
       if (intensite.attend) attendus.push(intensite.attend);
-      if (!DOSSIERS.includes(dossier as (typeof DOSSIERS)[number])) attendus.push(`dossier:${styleValeur ?? '-'}`);
+      if (anneau) {
+        // Le contour d'un anneau vise `ring`, une variable de la palette sans dossier : il n'attend pas la réponse de dossier (P31, 3.33).
+        if (!intensite.attend) {
+          variable = 'ring';
+          cible = `theme/${palette.theme}/${intensite.intensite ? `${intensite.intensite}/` : ''}ring`;
+        }
+      } else if (!DOSSIERS.includes(dossier as (typeof DOSSIERS)[number])) attendus.push(`dossier:${styleValeur ?? '-'}`);
       else if (!intensite.attend) {
         const roleTheme = roleDeTheme(role);
-        const fin = roleTheme === 'background' ? ((ETATS as readonly string[]).includes(etat ?? 'default') ? (etat ?? 'default') : undefined) : roleTheme;
+        // Le fond de Focus est celui de l'état par défaut (`ETAT_DU_FOND.focus`), l'anneau étant un autre emplacement.
+        const etatDuFond = etat === 'focus' ? ETAT_DU_FOND.focus.etat : etat;
+        const fin = roleTheme === 'background' ? ((ETATS as readonly string[]).includes(etatDuFond ?? 'default') ? (etatDuFond ?? 'default') : undefined) : roleTheme;
         if (fin) {
           variable = `${dossier}/${fin}` as VariableDuTheme;
           cible = `theme/${palette.theme}/${intensite.intensite ? `${intensite.intensite}/` : ''}${variable}`;
