@@ -41,6 +41,26 @@ export interface ConstatDeRefus {
 /** Ce que l'analyse d'un composant en structure UCM retient du sceau de validation, pour le pied. Hors structure UCM, aucun message ne part. */
 export type JugementTransmis = 'valide' | 'non-valide' | 'declaration-illisible';
 
+/** Un contrôle effectivement fait ; son absence ne vaut jamais un succès. */
+export interface ControleDuComposant {
+  cle: 'sceau' | 'variables' | 'tokens';
+  etat: 'tenu' | 'bloquant' | 'verifier';
+  titre?: string;
+  texte?: string;
+  chemins?: string[];
+}
+
+/** Les compteurs du contrat publié et le fichier que l'analyse a produit. */
+export interface ResumeDuComposant {
+  filename: string;
+  chemin: string;
+  depot?: string;
+  variants: number;
+  tokens: number;
+  pieces: number;
+  controles: ControleDuComposant[];
+}
+
 /**
  * D'où vient un résultat d'opération : la clé de destination que l'opération a
  * lue, et le numéro que l'interface a donné à sa demande. L'interface écarte un
@@ -136,6 +156,8 @@ export type UiRequest =
 
 /** Ce que le sandbox dit à l'UI. */
 export type PluginMessage =
+  | ({ type: 'resume-composant' } & ResumeDuComposant & Provenance)
+  | ({ type: 'echec-publication'; cause: string; geste: string; reponse: string; forge: string } & Provenance)
   | { type: 'mode'; mode: Mode }
   /** Les réglages publics rechargés : aucun jeton ne traverse cette frontière. */
   | { type: 'settings'; settings: ReglagesPublics }
@@ -216,9 +238,7 @@ export type PluginMessage =
    */
   | { type: 'schema-version'; version: string }
   /**
-   * L'étape en cours. Elle ne va que dans la note : quatre lignes de compte rendu
-   * par export dirait le déroulé d'un traitement que personne ne relit, et
-   * noierait les avertissements qui, eux, demandent un geste.
+   * L'étape en cours. L'analyse et le mode Tokens remplacent leur note ; une publication de composant garde la liste des étapes.
    *
    * La provenance est partielle : la création des règles ne lit aucun dépôt et
    * n'a donc pas de destination à porter.

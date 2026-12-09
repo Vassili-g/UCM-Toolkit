@@ -167,14 +167,16 @@ test('une nouvelle analyse efface l’alerte de la précédente', () => {
   assert.equal(vue(t).querySelectorAll('.alerte').length, 0);
 });
 
-test('le succès d’une publication s’affiche dans le pied seulement, celui d’une création dans la vue', () => {
+test('le succès d’une publication s’affiche dans le corps, celui d’une création garde sa note', () => {
   const t = ouvrir();
   lancer(t, cibleJeu, 1);
+  t.recevoir({ type: 'resume-composant', filename: 'Card.contract.json', chemin: 'Card.contract.json', variants: 1, tokens: 0, pieces: 0, controles: [], operation: 1 });
   t.recevoir({ type: 'verdict', code: 'a-publier', etat: '', texte: 'Prêt.', action: 'Publier le composant', operation: 1 });
   boutonsDuPied(t)[0].clic();
   t.recevoir({ type: 'status', state: 'success', text: 'Demande créée.', operation: 2 });
   assert.equal(vue(t).querySelectorAll('.resultat').length, 0);
-  assert.equal(pied(t).querySelectorAll('.resultat').length, 1);
+  assert.ok(comme(vue(t).querySelector('.ton-tenu')).textContent.includes('Demande créée.'));
+  assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, 'Publié');
 
   const c = ouvrir();
   c.recevoir({ ...cibleJeu, offre: 'creer' });
@@ -211,6 +213,7 @@ test('les offres de création gardent leur forme : bouton, libellé et note de r
 test('un autre composant remplace le sujet affiché', () => {
   const t = ouvrir();
   lancer(t, cibleComposant, 1);
+  t.recevoir({ type: 'resume-composant', filename: 'Button.contract.json', chemin: 'Button.contract.json', variants: 1, tokens: 0, pieces: 0, controles: [], operation: 1 });
   t.recevoir({ type: 'verdict', code: 'a-publier', etat: '', texte: 'Prêt.', action: 'Publier le composant', operation: 1 });
   t.recevoir({ type: 'status', state: 'error', text: 'Export annulé. Rien n’a été écrit.', operation: 1 });
   assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, 'Button.contract.json');
@@ -221,12 +224,13 @@ test('un autre composant remplace le sujet affiché', () => {
   assert.equal(nom.includes('Button'), false);
   assert.equal(vue(t).querySelectorAll('.alerte').length, 0, 'l’alerte du composant précédent a disparu');
   assert.equal(comme(vue(t).querySelector('.cible-detail')).textContent, cibleJeu.detail);
-  assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, 'Card.contract.json');
+  assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, '', 'aucun fichier deviné avant le résumé de l’analyse');
 });
 
 test('la sélection d’un calque hors composant garde le sujet et son analyse', () => {
   const t = ouvrir();
   lancer(t, cibleJeu, 1);
+  t.recevoir({ type: 'resume-composant', filename: 'Card.contract.json', chemin: 'Card.contract.json', variants: 1, tokens: 0, pieces: 0, controles: [], operation: 1 });
   t.recevoir({ ...verdict, operation: 1, action: 'Publier le composant', code: 'a-publier' });
   t.recevoir(cibleVide);
   t.recevoir(cible([{ type: 'FRAME', name: 'Mise en page' }], ''));
@@ -249,6 +253,7 @@ function analyse(sceau: string | null) {
   const t = ouvrir();
   t.recevoir(cibleVide);
   lancer(t, cibleComposant, 1);
+  t.recevoir({ type: 'resume-composant', filename: 'Button.contract.json', chemin: 'Button.contract.json', variants: 1, tokens: 0, pieces: 0, controles: [], operation: 1 });
   if (sceau !== null) t.recevoir(jugement(sceau));
   t.recevoir({ ...verdictAPublier, destination: 'local', operation: 1 });
   return t;

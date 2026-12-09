@@ -4,7 +4,7 @@
  */
 
 /** Les poids visuels d'un bouton ; `danger` porte un geste destructif, jamais la couleur de marque. */
-export type VarianteBouton = 'primary' | 'secondary' | 'danger';
+export type VarianteBouton = 'primary' | 'secondary' | 'danger' | 'texte';
 
 /** Un `<button>` de cette interface, augmenté de `setLabel`. */
 export interface BoutonUi extends HTMLButtonElement {

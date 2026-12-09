@@ -52,7 +52,7 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 - textes.ts : catalogue des textes de la barre, de la vue du composant, du pied de publication, des informations de la configuration, de la carte de constat et des phrases provisoires des collections
 - constats.ts : données de la carte commune pour un point du moteur, un refus ou une consigne du dépôt (`ConstatDeRefus` des messages `status` et `verdict`) et un constat du relevé des collections ; aucun DOM. `carteDeConstatDeCollection` attend l'écran du relevé des collections (P23), qui ne le rend pas encore
 - components/Barre.ts : la barre du haut, bascule de mode, Actualiser et Configuration
-- components/VueComposant.ts : la vue du mode Composant, ses trois écrans (état vide, analyse en cours, composant analysé) et les offres de création des règles
+- components/VueComposant.ts : trois états (vide, analyse, composant analysé), carte résumé et contrôles faits, étapes et résultat de publication dans le corps, reprise du téléchargement de secours, offres de création des règles
 - components/PiedDePublication.ts : le pied fixe, ce qui part, la destination (lien vers la configuration) et l'unique bouton d'action, avec ses états (dont « sans sceau valide » et « déclaration illisible »)
 
 ## src/tokens/

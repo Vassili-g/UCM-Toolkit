@@ -58,6 +58,8 @@ import type { TermesDeForge } from './forges/termes';
 import { verdictDePrevol } from './prevol';
 import { exigenceDeSceau, jugementTransmis, texteDuRefus, verdictDuContenu } from './sceau';
 import type { JugementDuSceau } from './sceau';
+import { collecterReferences, sansEchantillon } from '@ucm-kit/core/lecteurs/navigateur';
+import type { ControleDuComposant } from './messages';
 import type { CodeVerdict } from './prevol';
 import {
   chercherLaSourceDansLeDocument,
@@ -77,6 +79,7 @@ import type { Annonce } from 'ucm-plugin-socle/src/composant/annonce';
 import {
   etatDeCarte,
   etatDeConnexion,
+  causeDepuisStatut,
   etatDuDepot,
   gesteApresEchecDePublication,
   refusDeDestinationChangee,
@@ -857,6 +860,25 @@ function postVerdict(
   });
 }
 
+/** Le résumé porte le contrat sérialisé, après compaction et élision. Les échantillons ne comptent pas comme tokens. */
+function postResumeComposant(analyse: AnalyseGardee, provenance: Provenance, chemin = analyse.filename, controles: ControleDuComposant[] = [], depot?: string): void {
+  if (analyse.kind !== 'component') return;
+  const contrat = JSON.parse(analyse.content);
+  const jugement = analyse.sceau ? jugementTransmis(analyse.sceau) : null;
+  const sceau: ControleDuComposant[] = jugement ? [{
+    cle: 'sceau', etat: jugement === 'valide' ? 'tenu' : 'bloquant',
+    ...(jugement !== 'valide' ? { texte: texteDuRefus(analyse.sceau!) ?? '' } : {}),
+  }] : [];
+  versUi({
+    type: 'resume-composant', filename: analyse.filename, chemin,
+    ...(depot ? { depot } : {}),
+    variants: contrat.variants?.length ?? 0,
+    tokens: collecterReferences(sansEchantillon(contrat)).size,
+    pieces: Object.keys(contrat.pieces ?? {}).length,
+    controles: [...sceau, ...controles], ...provenance,
+  });
+}
+
 /**
  * Premier temps : analyser. Rien n'est écrit ici, ni sur le poste ni sur la forge.
  * L'analyse refait tout le chemin de lecture (emplacement, immobilité, collision)
@@ -975,6 +997,7 @@ async function analyser(
     analyseProduite = analyse;
     const jugement = analyse.sceau ? jugementTransmis(analyse.sceau) : null;
     if (jugement) versUi({ type: 'sceau', jugement, ...provenance });
+    postResumeComposant(analyse, provenance);
 
     if (artifactKind === 'tokens') {
       const annonce = annonceDuFormat(result.content);
@@ -1001,6 +1024,12 @@ async function analyser(
     // dépôt et le verdict ne porte aucune consigne à leur sujet.
     const lecture = await lireAvantEcriture(forge, artefactDe(analyse), { avecTokens: instantane.tokens });
     verifierAnnulation();
+
+    postResumeComposant(analyse, provenance, lecture.path, lecture.tokens ? [
+      { cle: 'variables', etat: lecture.refus ? 'bloquant' : 'tenu', ...(lecture.refus ? { texte: lecture.refus, chemins: lecture.variablesAbsentes } : {}) },
+      { cle: 'tokens', etat: lecture.tokens === 'fusionnes' ? 'tenu' : 'verifier',
+        ...(lecture.tokens !== 'fusionnes' ? { titre: 'Les tokens ne sont pas encore fusionnés dans le dépôt.', texte: 'Demandez à un développeur de fusionner leur demande avant celle du composant.' } : {}) },
+    ] : [], nomDuDepot(validation.config.projet));
 
     if (lecture.refus) {
       postStatus('error', lecture.refus, provenance, { objets: lecture.objetsDuRefus });
@@ -1169,7 +1198,10 @@ async function publier(genre: ArtifactKind, operation: number, composantId?: str
     termes = forge.termes;
     const textes = textesDePublication(termes);
     postStatus('loading', textes.enCours, provenance);
-    const publication = await publishArtifact(forge, artefactDe(analyse));
+    versUi({ type: 'phase', texte: `Lecture du dépôt ${nomDuDepot(validation.config.projet)}`, ...provenance });
+    const publication = await publishArtifact(forge, artefactDe(analyse), new Date(), (texte) => {
+      versUi({ type: 'phase', texte, ...provenance });
+    });
     if (publication.status === 'unchanged') {
       // Le dépôt a bougé entre l'analyse et la publication : c'est exactement le
       // cas que la revérification existe pour attraper.
@@ -1224,6 +1256,9 @@ async function publier(genre: ArtifactKind, operation: number, composantId?: str
     const geste = termes
       ? gesteApresEchecDePublication(statut, termes, message)
       : 'La demande n’a pas abouti. Réessayez ; si l’erreur persiste, relancez le plugin.';
+    versUi({ type: 'echec-publication', cause: termes && statut !== null
+      ? etatDeConnexion(causeDepuisStatut(statut), { statut, termes }).pastille : 'La publication n’est pas partie.', geste,
+      reponse: message, forge: termes?.forge ?? '', ...provenance });
     versUi({
       type: 'verdict',
       code: 'a-publier',

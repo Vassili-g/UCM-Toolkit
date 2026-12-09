@@ -1595,7 +1595,58 @@ const ETATS = [
  * La création des règles ne lit aucun dépôt et ne publie rien : ses messages
  * portent leur numéro d'opération et aucune destination.
  */
-const RESULTATS_D_OPERATION = new Set(['phase', 'diagnostic', 'verdict', 'status', 'log', 'demande', 'download']);
+/** Les huit écrans des sections 2 à 4 de la maquette du composant (P23, 4.6). */
+const CONTROLES_COMPOSANT = [
+  { cle: 'sceau', etat: 'tenu' }, { cle: 'variables', etat: 'tenu' }, { cle: 'tokens', etat: 'tenu' },
+];
+const resumeComposant = (controles = CONTROLES_COMPOSANT, local = false) => ({ message: {
+  type: 'resume-composant', filename: 'Button.contract.json', chemin: local ? 'Button.contract.json' : CHEMIN,
+  ...(local ? {} : { depot: 'design-system-v3' }),
+  variants: 24, tokens: 12, pieces: 1, controles,
+} });
+const debutComposant = (controles = CONTROLES_COMPOSANT) => [...PIED_ANALYSE, resumeComposant(controles), PIED_A_PUBLIER];
+const ecranComposant = (id, titre, atteinte, regarder) => ({ id, titre, quand: titre, regarder, existe: true, atteinte });
+ETATS.push(
+  ecranComposant('composant-b-pret', 'Composant prêt vers le dépôt', debutComposant(), 'Maquette b-pret. Carte, constat tenu et trois bandes tenues.'),
+  ecranComposant('composant-b-local', 'Composant libre en export local', [
+    ...ouverture('non-configure'), SELECTION_PRETE,
+    { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+    resumeComposant([], true), verdict({ code: 'sans-depot', genre: 'component', repli: 'debranche', avertissements: 0 }),
+  ], 'Maquette b-local. Carte et constat tenu, aucune bande.'),
+  ecranComposant('composant-c-refus', 'Variables absentes du dépôt', [
+    ...debutComposant([CONTROLES_COMPOSANT[0], { cle: 'variables', etat: 'bloquant', chemins: ['color/surface/default', 'spacing/200'], texte: 'Le composant utilise 2 variables absentes des tokens du dépôt : `color/surface/default`, `spacing/200`. Si elles sont nouvelles, publiez d’abord les tokens. Sinon, remplacez-les dans Figma par les variables actuelles.' }, CONTROLES_COMPOSANT[2]]),
+  ], 'Maquette c-refus. Bande bloquante ouverte, deux bandes tenues et pied grisé.'),
+  ecranComposant('composant-c-consigne', 'Tokens en attente de fusion', debutComposant([
+    CONTROLES_COMPOSANT[0], CONTROLES_COMPOSANT[1], { cle: 'tokens', etat: 'verifier', titre: 'Les tokens ne sont pas encore fusionnés dans le dépôt.', texte: 'Demandez à un développeur de fusionner leur demande avant celle du composant.' },
+  ]), 'Maquette c-consigne. Constat tenu et consigne ouverte.'),
+  ecranComposant('composant-s1', 'Merge request ouverte dans le corps', [
+    ...ouverture('connecte', TOKENS_PRESENTS, TERMES_GITLAB), SELECTION_PRETE,
+    { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+    resumeComposant(), verdict({ code: 'a-publier', genre: 'component', chemin: CHEMIN, source: SOURCE_CONFIG, avertissements: 0, demande: 'merge request' }),
+    { clic: CLIC_PUBLICATION },
+    { message: { type: 'demande', url: URL_MR, libelle: 'Ouvrir la merge request' } },
+    { message: { type: 'status', state: 'success', text: 'Merge request ouverte.' } },
+  ], 'Maquette s1. Carte, résultat avec lien et pied Publié.'),
+  ecranComposant('composant-s-echec', 'Publication refusée avec téléchargement de secours', [
+    ...debutComposant(), { clic: CLIC_PUBLICATION },
+    { message: { type: 'download', filename: 'Button.contract.json', content: '{}' } },
+    { message: { type: 'status', state: 'error', text: 'La publication n’est pas partie.' } },
+    { message: { type: 'echec-publication', cause: 'Le jeton GitHub n’a pas le droit d’écrire dans design-system-v3.', geste: 'Dans GitHub, donnez-lui l’écriture sur Contents et sur Pull requests.', forge: 'GitHub', reponse: '403 : Resource not accessible by personal access token.' } },
+    { message: { type: 'verdict', code: 'a-publier', etat: 'error', texte: 'Réessayez après avoir corrigé les droits.', action: 'Réessayer' } },
+  ], 'Maquette s-echec. Cause, geste, configuration, réponse repliée et reprise du téléchargement.'),
+  ecranComposant('composant-s-cours', 'Publication et étapes reçues', [
+    ...debutComposant(), { clic: CLIC_PUBLICATION },
+    { message: { type: 'phase', texte: 'Lecture du dépôt design-system-v3' } },
+    { message: { type: 'phase', texte: 'Écriture de Button.contract.json' } },
+  ], 'Maquette s-cours. Carte, jauge et étapes avec la dernière en cours.'),
+  ecranComposant('composant-s-identique', 'Composant déjà publié', [
+    ...debutComposant(), verdict({ code: 'identique', genre: 'component', ou: 'la branche main', avertissements: 0 }),
+  ], 'Maquette s-identique. Information dans le corps, contrôles et pied grisé.'),
+);
+ETATS.find((etat) => etat.id === 'composant-s1').forge = 'gitlab';
+ETATS.find((etat) => etat.id === 'composant-b-local').forge = 'aucune';
+
+const RESULTATS_D_OPERATION = new Set(['resume-composant', 'echec-publication', 'phase', 'diagnostic', 'verdict', 'status', 'log', 'demande', 'download']);
 
 function avecProvenance(etat) {
   if (!etat.atteinte) return etat;

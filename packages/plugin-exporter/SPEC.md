@@ -57,9 +57,7 @@ et le dernier composant analysé reste le sujet. Chaque mode a un pied de
 publication fixe, hors de la zone qui défile. Le pied porte ce qui part, la
 destination et le bouton principal, ou la raison qui le désactive.
 
-Le jugement du composant appartient à UCM Architect. Le mode Composant de
-l'Exporter ne montre que les refus du dépôt et la consigne des tokens à
-fusionner d'abord. Les pertes du contrat et les constats sur le dessin restent
+Le jugement du composant appartient à UCM Architect. Le mode Composant montre une carte résumé (variants, références de tokens distinctes hors échantillons, pièces internes), puis un constat et les contrôles effectivement faits. Le sandbox donne le nom du fichier analysé et son chemin au dépôt. Le sceau ne donne une bande que dans un fichier déclaré UCM. La présence des variables et la fusion des tokens ne donnent une bande que si la lecture du dépôt les a contrôlées. Une bande en échec s'ouvre sur son alerte. Après publication, le corps montre le résultat et le lien de la demande, ou la cause de l'échec, le geste, la réponse repliée de la forge et la reprise du téléchargement de secours. La publication en cours garde les étapes reçues par les messages `phase`. Un contrat identique au dépôt donne une information dans le corps. Les pertes du contrat et les constats sur le dessin restent
 dans `meta.diagnostics` et dans le corps de la demande de fusion.
 Le verdict compte seulement les constats montrés, donc aucun pour un composant.
 Le mode Tokens garde les avertissements de l'export des tokens.

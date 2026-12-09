@@ -37,6 +37,8 @@ const FICHIERS = [
 ];
 
 const EXCEPTIONS: readonly Exception[] = [
+  // La case 4.6 et sa maquette imposent le libellé « Pièces internes » au compteur de la carte.
+  { fichier: 'src/ui/components/VueComposant.ts', entree: 'chiffres', mot: 'pièces' },
   // Nom interne du message de sélection, transmis entre le sandbox et l’interface.
   {"fichier":"src/code.ts","entree":"?","mot":"calques"},
   // Nom interne du message de sélection, transmis entre le sandbox et l’interface.

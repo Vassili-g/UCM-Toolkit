@@ -160,6 +160,7 @@ test('en export local, la destination est le fichier, la raison du repli suit, e
   const t = monter('composant');
   t.recevoir(t.reglages(true));
   t.recevoir(cibleComposant);
+  t.recevoir({ type: 'resume-composant', filename: 'Button.contract.json', chemin: 'Button.contract.json', variants: 1, tokens: 0, pieces: 0, controles: [], operation: 0 });
   t.recevoir({ type: 'depot', resume: null, ligne: 'Aucun dépôt actif. L’export sera téléchargé sur votre poste.', repli: 'aucun-actif' });
   assert.equal(comme(pied(t).querySelector('.pub-depot')).textContent, 'Button.contract.json');
   assert.equal(comme(pied(t).querySelector('.pub-repli')).textContent, 'Aucun dépôt actif. L’export sera téléchargé sur votre poste.');

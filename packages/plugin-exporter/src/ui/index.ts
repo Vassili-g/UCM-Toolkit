@@ -4,7 +4,6 @@
  * Il assemble les vues et route les messages entre le DOM et le sandbox Figma.
  */
 import { CONFIGURATION_PAR_DEFAUT } from '@ucm-kit/core/format';
-import { componentContractFilename } from 'ucm-plugin-socle/src/composant/contract/nomDuContrat';
 import type { JugementTransmis, Mode, PluginMessage, Provenance } from '../messages';
 import type { VueDeCommande } from './components/CarteCommande';
 import { createBarre } from './components/Barre';
@@ -32,6 +31,10 @@ travail.className = 'travail';
 
 const composant = createVueComposant({
   onCreer: () => demanderCreation(),
+  onConfiguration: () => showConfiguration('depots'),
+  onTokens: () => { modeCourant = 'tokens'; versSandbox({ type: 'mode', mode: 'tokens' }); rafraichirLaBarre(); },
+  onOuvrir: (url) => versSandbox({ type: 'open-external', url }),
+  onTelecharger: telecharger,
 });
 
 const tokens = createCarteTokens({
@@ -81,6 +84,7 @@ interface SuiviDuMode {
   resultat: { texte: string; url: string | null } | null;
   /** Le lien de la demande, reçu avant la ligne de succès. */
   demande: string | null;
+  libelleDemande?: string;
   /** Le jugement du sceau de la dernière analyse ; absent hors structure UCM, où le sandbox n'en envoie aucun. */
   sceau?: JugementTransmis;
 }
@@ -123,7 +127,7 @@ function destinationDuPied(mode: Mode): DestinationDuPied {
   const repli = depotVise?.repli ?? null;
   const local = depotVise !== null ? repli !== null : connexion.dernier?.state === 'local';
   if (!local) return { libelle: connexion.dernier?.pastille || TEXTES.enTete.configuration };
-  const fichier = mode === 'tokens' ? CONFIGURATION_PAR_DEFAUT.tokens : componentContractFilename(nomDuComposant ?? '');
+  const fichier = mode === 'tokens' ? CONFIGURATION_PAR_DEFAUT.tokens : composant.nomDuFichier() ?? '';
   return { libelle: fichier, fichier: true, repli: repli === null ? null : depotVise?.ligne ?? null };
 }
 
@@ -135,13 +139,15 @@ function etatDuPied(): EtatDuPied | null {
   if (mode === 'tokens' ? !resumeDesTokens : !nomDuComposant) return null;
   const destination = destinationDuPied(mode);
   const ceMode = active === carte;
-  const ici = { quoi: mode === 'tokens' ? resumeDesTokens! : componentContractFilename(nomDuComposant!), destination };
+  const ici = { quoi: mode === 'tokens' ? resumeDesTokens! : composant.nomDuFichier() ?? '', destination };
   const { action, resultat } = suivi[mode];
   if (occupee && ceMode && operationEnCours === 'publication') return { sorte: 'en-cours', ...ici };
   if (resultat && !occupee) {
+    if (mode === 'composant') return { sorte: 'publie', destination };
     return { sorte: 'resultat', texte: resultat.texte, destination, ...(resultat.url ? { ouvrir: { url: resultat.url } } : {}) };
   }
   if (mode === 'tokens' && choixNonLu) return { sorte: 'desactive', ...ici, raison: 'choix-non-lu' };
+  if (mode === 'composant' && composant.publicationBloquee()) return { sorte: 'desactive', quoi: 'Un contrôle bloque la publication', destination, raison: null };
   if (occupee || !carte.estAnalysee() || action === undefined) return { sorte: 'desactive', ...ici, raison: null };
   if (action === null) return { sorte: 'desactive', ...ici, raison: 'rien-a-publier' };
   // Le refus reste celui du sandbox au départ de Publier : ici, le pied dit d'avance pourquoi il ne partira pas.
@@ -263,6 +269,7 @@ function demanderPublication(carte: VueDeCommande) {
   active = carte;
   oublier(modeDeLaCarte(carte));
   operationEnCours = 'publication';
+  if (carte === composant) composant.commencerPublication();
   occuper(true);
   operationLancee += 1;
   versSandbox({ type: 'publier', genre: carte === composant ? 'component' : 'tokens', operation: operationLancee, ...(carte === composant ? { composantId } : {}) });
@@ -329,7 +336,12 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
 
   if (message.type === 'format-tokens') configurationPage.annoncerFormat(message.texte);
 
-  if (message.type === 'phase' && resultatActuel(message)) active.ecrireNote('loading', message.texte);
+  if (message.type === 'resume-composant' && resultatActuel(message)) composant.recevoirResume(message);
+  if (message.type === 'echec-publication' && resultatActuel(message) && active === composant) composant.echouerPublication(message);
+  if (message.type === 'phase' && resultatActuel(message)) {
+    if (active === composant && operationEnCours === 'publication') composant.suivrePublication(message.texte);
+    else active.ecrireNote('loading', message.texte);
+  }
 
   if (message.type === 'avancement' && resultatActuel(message)) {
     active.ecrireAvancement(message.fraction, message.fait, message.total, message.resteMs);
@@ -343,6 +355,7 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
     if (finDeLOperation(message)) occuper(false);
     if (resultatActuel(message)) {
       active.ecrireNote(message.etat, message.texte, message.refus);
+      if (active === composant && message.code === 'identique') composant.afficherIdentique(message.texte);
       const { sceau } = suivi[modeDeLaCarte(active)];
       suivi[modeDeLaCarte(active)] = { action: message.action, resultat: null, demande: null, ...(sceau ? { sceau } : {}) };
       active.marquerAnalysee();
@@ -385,28 +398,24 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
     }
     if (actuel && message.state === 'success' && operationEnCours === 'publication') {
       const mode = modeDeLaCarte(active);
-      suivi[mode].resultat = { texte: message.text, url: suivi[mode].demande };
+      if (mode !== 'composant' || suivi[mode].action !== null) suivi[mode].resultat = { texte: message.text, url: suivi[mode].demande };
+      if (active === composant && suivi[mode].action !== null) composant.terminerPublication(message.text,
+        suivi[mode].demande ? { url: suivi[mode].demande!, libelle: suivi[mode].libelleDemande ?? 'Ouvrir la demande de fusion' } : null);
     }
     if (message.state === 'loading') {
       if (actuel) occuper(true);
     } else if (finDeLOperation(message)) {
       occuper(false);
     }
-    // Le succès d'une publication se lit dans le pied ; la vue du composant garde celui d'une création.
-    const dansLePied = message.state === 'success' && active === composant && operationFinie === 'publication';
-    if (actuel && !dansLePied) active.ecrireNote(message.state, message.text, message.refus);
+    // La publication du composant a son résultat dans le corps ; une création garde sa note.
+    const resultatDePublication = message.state === 'success' && active === composant && operationFinie === 'publication';
+    if (actuel && !resultatDePublication) active.ecrireNote(message.state, message.text, message.refus);
   }
 
   if (message.type === 'download') {
-    const link = document.createElement('a');
-    const blob = new Blob([message.content], { type: 'application/json' });
-    link.href = URL.createObjectURL(blob);
-    link.download = message.filename || 'download.json';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    setTimeout(() => URL.revokeObjectURL(link.href), 0);
+    telecharger(message.filename, message.content);
     if (resultatActuel(message)) {
+      if (active === composant) composant.garderTelechargement(message.filename, message.content);
       active.compteRendu.ajouterPublication(
         `Fichier téléchargé : ${message.filename || 'download.json'}`,
         'success',
@@ -417,10 +426,23 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
   if (message.type === 'demande' && resultatActuel(message)) {
     active.compteRendu.ajouterLien(message.libelle, message.url);
     suivi[modeDeLaCarte(active)].demande = message.url;
+    suivi[modeDeLaCarte(active)].libelleDemande = message.libelle;
   }
 
   rafraichirLaBarre();
 };
+
+/** Le téléchargement initial et sa reprise utilisent le même contenu reçu du sandbox. */
+function telecharger(filename: string, content: string) {
+  const link = document.createElement('a');
+  const blob = new Blob([content], { type: 'application/json' });
+  link.href = URL.createObjectURL(blob);
+  link.download = filename || 'download.json';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(link.href), 0);
+}
 
 versSandbox({ type: 'ui-ready' });
 
