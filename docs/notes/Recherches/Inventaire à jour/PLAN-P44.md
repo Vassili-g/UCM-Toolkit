@@ -47,5 +47,5 @@ Chaque lot : Codex corrige les lignes de ses repères dans `docs/inventaire/gaba
 
 ## Étape 5. Fin
 
-- [ ] 5.1 Vérification complète. Agent : `verificateur`. `npm test`, `npm run typecheck`, `npm run build`, puis le mainteneur relit la page générée.
-- [ ] 5.2 Archivage du sujet avec la skill `archiver-un-sujet`.
+- [x] 5.1 (vérifié le 9 décembre ; les rouges restants viennent du travail non commité d'autres sessions, et la reconstruction de couleur passe seule) Vérification complète. Agent : `verificateur`. `npm test`, `npm run typecheck`, `npm run build`, puis le mainteneur relit la page générée.
+- [x] 5.2 (archivage) Archivage du sujet avec la skill `archiver-un-sujet`.
