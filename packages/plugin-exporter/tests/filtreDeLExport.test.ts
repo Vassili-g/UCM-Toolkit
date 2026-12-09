@@ -322,7 +322,7 @@ test('un choix qui exclut toutes les variables refuse l’export', () => {
   assert.throws(() => construireLesTokens(lecture, etat), /exclut toutes les variables/);
 });
 
-test('une library reste hors du fichier, cochée ou non', () => {
+test('une library ne publie rien tant qu’elle est décochée, et publie ses variables atteintes une fois cochée', () => {
   const { fichier, collectionsDistantes, variablesDistantes } = fichierDeTaille();
   avecDesCles(fichier);
   const lecture = lectureDuFichier(fichier, { collectionsDistantes, variablesDistantes });
@@ -332,8 +332,8 @@ test('une library reste hors du fichier, cochée ou non', () => {
   let cochee = etat;
   for (const { key } of etat.libraries) cochee = cocherUneLibrary(cochee, key, true);
   const sortie = construireLesTokens(lecture, cochee);
-  assert.equal(sansIdentifiantNiSelection(sortie.content), sansIdentifiantNiSelection(decochee.content));
-  assert.equal(sortie.content.includes('Socle'), false);
+  assert.equal(decochee.content.includes('library-'), false);
+  assert.ok(sortie.content.includes('library-chaine-key-0'), 'la library cochée publie ses variables atteintes (1.8)');
   assert.ok(lire(sortie).$extensions[EXTENSION_SELECTION_TOKENS].libraries.every((l: { exportee: boolean }) => l.exportee));
 });
 

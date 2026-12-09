@@ -4,7 +4,7 @@ import { indexVariables } from 'ucm-plugin-socle/src/composant/variables';
 import { cleDeBibliotheque } from 'ucm-plugin-socle/src/identifiantsDeLibrary';
 import {
   aliasCites, axesDesCollections, commeExtension, ecarterLesEasingsSansCourbe,
-  estUneExtension, releverLesAliasesManquants, valeurDansLeMode,
+  estUneExtension, parcourirLesChaines, releverLesAliasesManquants, versionPrincipale,
 } from './exportTokens';
 import type { LectureDesVariables } from './exportTokens';
 
@@ -68,7 +68,7 @@ function librariesParCle(lecture: LectureDesVariables, atteintes: ReadonlySet<st
     parCle.set(collection.key, versions);
   }
   return [...parCle.entries()].map(([key, versions]) => {
-    const principale = versions.reduce((meilleure, version) => (version.atteintes > meilleure.atteintes ? version : meilleure));
+    const principale = versionPrincipale(versions.map(({ collection, atteintes: nombre }) => ({ collection, nombre })));
     return {
       key, nom: principale.collection.name, modes: principale.collection.modes,
       nombreDeVariables: versions.reduce((somme, version) => somme + version.atteintes, 0),
@@ -150,39 +150,14 @@ export function releverLesCollections(
     if (!constat.variables.some(({ id }) => id === origine.id)) constat.variables.push(origineDe(origine));
   };
 
-  for (const origine of origines) {
-    const collection = collections.get(origine.variableCollectionId);
-    if (!collection) continue;
-    const enAttente: { id: string; mode: string }[] = [];
-    const ajouter = (valeur: unknown, mode: string) => {
-      for (const alias of aliasCites(valeur)) enAttente.push({ id: alias.id, mode });
-    };
-    for (const mode of collection.modes) ajouter(origine.valuesByMode[mode.modeId], normalizeName(mode.name));
-    for (const extension of axes.get(collection.id)?.extensions ?? []) {
-      for (const [modeId, valeur] of Object.entries(extension.collection.variableOverrides[origine.id] ?? {})) {
-        const mode = extension.modeRacine.get(modeId);
-        if (mode !== undefined) ajouter(valeur, mode);
-      }
+  parcourirLesChaines(origines, { racines: collections, connues: collections, variables, axes }, (origine, id, variable) => {
+    if (!variable) {
+      if (cleDeBibliotheque(id) !== null) bloquer('variable-de-library-illisible', id, origine);
+      return;
     }
-    const vus = new Set<string>();
-    for (let rang = 0; rang < enAttente.length; rang++) {
-      const { id, mode } = enAttente[rang];
-      const cle = `${id}\u0000${mode}`;
-      if (vus.has(cle)) continue;
-      vus.add(cle);
-      const variable = variables.get(id);
-      if (!variable) {
-        if (cleDeBibliotheque(id) !== null) bloquer('variable-de-library-illisible', id, origine);
-        continue;
-      }
-      if (distantes.has(id)) atteintes.add(id);
-      if (!collections.has(variable.variableCollectionId)) {
-        if (distantes.has(id)) bloquer('collection-de-library-illisible', variable.variableCollectionId, origine);
-        continue;
-      }
-      ajouter(valeurDansLeMode(variable, mode, { collectionById: collections }), mode);
-    }
-  }
+    if (distantes.has(id)) atteintes.add(id);
+    if (!collections.has(variable.variableCollectionId) && distantes.has(id)) bloquer('collection-de-library-illisible', variable.variableCollectionId, origine);
+  });
 
   const dossiersParVariable = new Map<string, Pick<DossierDeCollection, 'segment' | 'nom'>>();
   for (const variable of variables.values()) {

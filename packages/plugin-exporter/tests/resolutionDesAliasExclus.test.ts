@@ -625,7 +625,7 @@ test('une rangée d’extension écartée d’une collection exportée est perdu
   assert.equal(phrasesBloquantes(sortie).length, 1);
 });
 
-test('une library décochée donne ses valeurs ; cochée, elle ne publie encore rien (1.8) et le fichier est le même', () => {
+test('une library décochée donne ses valeurs ; cochée, elle publie la variable atteinte et l’alias la cite', () => {
   const locale = collection('locale', 'Theme', ['Clair', 'Sombre']);
   const distante = collectionDistante('distante', 'Socle partagé', ['Clair', 'Sombre'], 'socle-key');
   const cible = variableDistante(distante, 'VariableID:cible/1', 'Fond/base', 'COLOR', [rgba(1, 1, 1, 1), rgba(0, 0, 0, 1)], 'cible-key');
@@ -637,8 +637,10 @@ test('une library décochée donne ses valeurs ; cochée, elle ne publie encore 
   assert.deepEqual(decochee.arbre.theme.color.bg.$extensions[EXTENSION_MODES_TOKENS].sombre.components, [0, 0, 0]);
   assert.deepEqual(decochee.sortie.warnings, []);
   const cochee = exporter(fichier(), (etat) => cocherUneLibrary(etat, 'socle-key', true), lecturesDistantes);
-  const sansSelection = (arbre: Arbre) => { const copie = JSON.parse(JSON.stringify(arbre)); delete copie.$extensions['com.ucm.selection']; return copie; };
-  assert.deepEqual(sansSelection(cochee.arbre), sansSelection(decochee.arbre));
+  // Cochée, la library publie sa variable sous son préfixe, et l'alias la cite au lieu d'écrire sa valeur (1.8).
+  assert.equal(cochee.arbre.theme.color.bg.$value, '{socle-partagé.fond.base}');
+  assert.deepEqual(cochee.arbre['socle-partagé'].fond.base.$value.components, [1, 1, 1]);
+  assert.equal(decochee.arbre['socle-partagé'], undefined);
   // Sans choix, la library est décochée : même résultat qu'avant 1.7 pour un fichier sans library, et une valeur au lieu de `null` sinon (M11).
   assert.deepEqual(lire(construireLesTokens(lectureDuFichier(fichier(), lecturesDistantes))).theme.color.bg.$value.components, [1, 1, 1]);
 });
