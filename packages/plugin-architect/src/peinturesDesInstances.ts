@@ -13,12 +13,16 @@
  * couleurs : sous elle, les peintures inchangées ne se gardent plus, même au fond d'une icône ; les peintures changées restent lues.
  * Les budgets comptent les mêmes paires avec ou sans option.
  *
+ * `inventaire` (P31, 3.21) reçoit en plus toute peinture unie et visible de la pièce, changée ou non, avec son `etat` : la Préparation en dresse
+ * l'index des emplacements. Il ne change ni le résultat, ni `inchangee`, que C92 lit : un tracé inchangé hors d'une icône reste absent du résultat.
+ * Les peintures inchangées d'une dépendance imbriquée qui possède ses couleurs n'y entrent pas.
+ *
  * Une instance de pièce se parcourt sous ses layers masqués (`imbriques` fourni) : C88 et C92 jugent un layer que l'hôte éteint comme un layer
  * visible, par le même parcours ; une icône masquée garde C92. Une dépendance ne descend pas sous un layer masqué.
  *
  * Une lecture refusée, des enfants en nombre différent ou un budget épuisé laissent l'emplacement inconnu : aucun constat.
  */
-import { etatDeLaPeintureDInstance, type PeintureDInstance, type PeintureEtLiaison } from '@ucm-kit/core/controles';
+import { etatDeLaPeintureDInstance, peintureVisible, type EmplacementInventorie, type PeintureDInstance, type PeintureEtLiaison } from '@ucm-kit/core/controles';
 import { estUnTraceDeLIcone } from '@ucm-kit/core/referentiel';
 import type { LecteurDeChamp } from 'ucm-plugin-socle/src/composant/analyse/acquisition';
 import { correspondancesDeLaDependance, type LecteursDeCorrespondance } from 'ucm-plugin-socle/src/composant/contract/extractSlotTokens';
@@ -59,6 +63,8 @@ export interface OptionsDesPeintures {
   readonly garderInchangees?: boolean;
   /** Classe une instance posée sous la pièce : les tracés d'une icône gardent leur emplacement inchangé. Appelée une fois par instance. */
   readonly imbriques?: (instance: NoeudLu) => Promise<ImbriqueDeLaPiece>;
+  /** Reçoit l'inventaire de Préparation : chaque peinture unie et visible de l'instance, changée ou non. Sans lui, aucune n'est gardée en plus. */
+  readonly inventaire?: EmplacementInventorie[];
 }
 
 /**
@@ -127,12 +133,16 @@ export async function peinturesDeLInstance(
       for (const lue of posee[champ]) {
         const prevue = attendue[champ].find(({ peinture }) => peinture.indice === lue.peinture.indice) ?? null;
         const etat = etatDeLaPeintureDInstance(lue, prevue);
-        if (etat === 'inconnue' || (etat === 'inchangee' && !garder)) continue;
-        emplacements.push({
+        const emplacement: PeintureDInstance = {
           calque: { id: noeud.id, nom: lecteur.lire<string>(noeud, 'name'), type: noeud.type }, champ, indice: lue.peinture.indice, posee: lue, attendue: prevue,
-          ...(etat === 'inchangee' ? { inchangee: true as const } : {}),
           ...(trace && iconeDuTrace !== null ? { icone: iconeDuTrace } : {}),
-        });
+        };
+        // Une peinture que le designer ne voit pas ou qui n'est pas unie ne se lie pas : elle n'a pas de ligne. Une liaison illisible reste inventoriée, `inconnue`.
+        if (options.inventaire && lue.peinture.type === 'SOLID' && peintureVisible(lue.peinture) && (etat === 'changee' || !situation.frontiere)) {
+          options.inventaire.push({ ...emplacement, etat: etat === 'changee' ? 'changee' : etat === 'inchangee' ? 'inchangee' : 'inconnue' });
+        }
+        if (etat === 'inconnue' || (etat === 'inchangee' && !garder)) continue;
+        emplacements.push({ ...emplacement, ...(etat === 'inchangee' ? { inchangee: true as const } : {}) });
       }
     }
   }

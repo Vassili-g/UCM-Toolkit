@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { preparerLesTokens, type CatalogueDeReference, type LayerLu, type ReleveDeComposant } from '../src/controles/index.js';
+import { emplacementsDuReleve, preparerLesTokens, type CatalogueDeReference, type EmplacementInventorie, type LayerLu, type ReleveDeComposant } from '../src/controles/index.js';
 import { tokenVautPourLeLayer, type TokenDuComposant } from '../src/controles/nommage.js';
 
 type EntreeDeVariable = { nom: string; collection: 'theme' | 'layout' | 'components'; type?: 'COLOR' | 'FLOAT'; valeur?: number; alias?: string };
@@ -450,4 +450,126 @@ test('A-7 : un calque cité garde son nom quand la réponse ne change pas sa for
   const plan = preparerLesTokens(composant, catalogue(...complet('soft')), { ...reponses, 'nom:Fond': 'fond' }, { nomsDesIcones: ['Fond'] });
   assert.deepEqual(plan.nomsRefuses, []);
   assert.deepEqual(plan.renommages, []);
+});
+
+// P31, 3.21 (A1) : les emplacements peints sous les instances de l'hôte.
+
+const gris = { r: 0.5, g: 0.5, b: 0.5, a: 1 };
+const peinture = (couleur = rouge, indice = 0): LayerLu['peintures'][number] => ({ champ: 'fills', indice, type: 'SOLID', visible: true, opacite: 1, blendMode: 'NORMAL', couleur });
+/** Un emplacement sous une instance : `changee` pose du rouge là où le maître a du gris, sinon la peinture est celle du maître. */
+function sousInstance(id: string, nom: string, type: string, etat: 'changee' | 'inchangee', extras: Partial<EmplacementInventorie> = {}): EmplacementInventorie {
+  return {
+    calque: { id, nom, type }, champ: 'fills', indice: 0, etat,
+    posee: { peinture: peinture(etat === 'changee' ? rouge : gris), liaison: null }, attendue: { peinture: peinture(gris), liaison: null }, ...extras,
+  };
+}
+const liaisonDe = (nom: string, collection = 'components') => ({ champ: 'fills', indice: 0, porteur: 'p', variable: { id: `id-${nom}`, cle: `cle-${nom}`, nom, collection, distante: false } });
+
+interface Occurrence { id: string; nom: string; piece: string; valeurs?: Record<string, string>; inventaire: EmplacementInventorie[] }
+const pose = ({ id, nom, piece, valeurs, inventaire }: Occurrence): LayerLu => layer(id, nom, 'INSTANCE', {
+  parent: 'racine', sorte: 'piece-interne', instanceDe: { cle: `cle-${piece}`, nom: piece, distante: false, pilotee: null, ...(valeurs ? { valeurs } : {}) }, inventaireDInstance: inventaire,
+});
+
+/** Un hôte à un variant (`State=Pressed`) qui pose les occurrences données. */
+function hote(nom: string, occurrences: Occurrence[], extras: Partial<ReleveDeComposant> = {}): ReleveDeComposant {
+  return {
+    version: 1, jeu: { cle: nom, id: nom, nom },
+    proprietes: [
+      { nom: 'Palette', type: 'VARIANT', valeurs: ['danger'], defaut: 'danger' }, { nom: 'Style', type: 'VARIANT', valeurs: ['soft'], defaut: 'soft' },
+      { nom: 'State', type: 'VARIANT', valeurs: ['Default', 'Hover', 'Pressed'], defaut: 'Default' },
+    ],
+    variants: [{
+      id: 'v1', nom: 'Palette=danger, Style=soft, State=Pressed', valeurs: { Palette: 'danger', Style: 'soft', State: 'Pressed' }, modesEffectifs: {},
+      layers: [layer('racine', 'racine', 'FRAME'), ...occurrences.map(pose)],
+    }],
+    lecture: { layersLus: 0, layersNonLus: 0, variantsNonLus: [], manquees: [] }, espaceDeCouleur: 'srgb', ...extras,
+  };
+}
+
+const catalogueDeLHote = () => catalogue(...theme('soft'));
+const reponsesDeLHote = { 'dossier:soft': 'surface' };
+
+test('P31 3.21 (1) : un texte, une icône et un fond sous deux niveaux d’instances ont chacun un emplacement dans l’index, BoutonBalise comme ChampBalise', () => {
+  const bouton = hote('BoutonBalise', [
+    { id: 'icone', nom: 'icone', piece: 'Icon', inventaire: [sousInstance('I1;2;3', 'Trace', 'VECTOR', 'inchangee')] },
+    {
+      id: 'etiquette', nom: 'etiquette', piece: '.Etiquette',
+      inventaire: [
+        sousInstance('I4;5', 'Libelle', 'TEXT', 'inchangee'),
+        // Un fond sans texte ni icône, puis un décor peint dans une instance de la pièce : ni l'un ni l'autre n'est un texte ou une icône.
+        sousInstance('I4;6', 'Fond', 'FRAME', 'inchangee'),
+        sousInstance('I4;7;8', 'Decor', 'RECTANGLE', 'changee'),
+      ],
+    },
+  ]);
+  const champ = hote('ChampBalise', [{ id: 'libelle', nom: 'libelle', piece: '.Libelle', inventaire: [sousInstance('I9;10', 'Texte', 'TEXT', 'inchangee')] }]);
+  assert.deepEqual(emplacementsDuReleve(bouton).map(({ calque, occurrence, etat }) => [calque.id, calque.type, occurrence.id, etat]), [
+    ['I1;2;3', 'VECTOR', 'icone', 'inchangee'], ['I4;5', 'TEXT', 'etiquette', 'inchangee'], ['I4;6', 'FRAME', 'etiquette', 'inchangee'], ['I4;7;8', 'RECTANGLE', 'etiquette', 'changee'],
+  ]);
+  assert.deepEqual(emplacementsDuReleve(champ).map(({ calque, proprietaire }) => [calque.id, proprietaire]), [['I9;10', 'ChampBalise']]);
+  const [premier] = emplacementsDuReleve(bouton);
+  assert.deepEqual(premier.destination, { layer: 'I1;2;3', champ: 'fills', indice: 0 });
+  assert.equal(new Set(emplacementsDuReleve(bouton).map(({ cle }) => cle)).size, 4);
+});
+
+test('P31 3.21 (2) : une peinture changée et une peinture inchangée ont chacune une ligne, la couleur du maître ne filtre rien', () => {
+  const releve = hote('BoutonBalise', [
+    { id: 'icone', nom: 'icone', piece: 'Icon', inventaire: [sousInstance('I1;2', 'Trace', 'VECTOR', 'changee'), sousInstance('I1;3', 'Trace', 'VECTOR', 'inchangee')] },
+  ]);
+  const plan = preparerLesTokens(releve, catalogueDeLHote(), reponsesDeLHote);
+  assert.deepEqual(plan.emplacements?.map(({ calque, etat, sorte, verdict }) => [calque, etat, sorte, verdict]), [
+    ['I1;2', 'changee', 'neutre', 'a-lier'], ['I1;3', 'inchangee', 'neutre', 'a-lier'],
+  ]);
+  const icone = plan.variables.filter(({ nom }) => nom.endsWith('/icon'));
+  assert.equal(icone.length, 1, 'une seule variable : les deux calques partagent le même token');
+  assert.deepEqual(icone[0].concerne.map(({ layer, instance }) => [layer, instance]), [['I1;2', 'icone'], ['I1;3', 'icone']]);
+  assert.equal(icone[0].vise?.nom, 'theme/danger/soft/surface/foreground');
+});
+
+test('P31 3.21 (3) : deux occurrences en State=Default et State=Hover reçoivent les deux clés, malgré l’état Pressed de l’hôte', () => {
+  const releve = hote('BoutonBalise', [
+    { id: 'icone-a', nom: 'icone-a', piece: 'Icon', valeurs: { State: 'Default' }, inventaire: [sousInstance('I1;2', 'Trace', 'VECTOR', 'inchangee')] },
+    { id: 'icone-b', nom: 'icone-b', piece: 'Icon', valeurs: { State: 'Hover' }, inventaire: [sousInstance('I3;2', 'Trace', 'VECTOR', 'inchangee')] },
+  ]);
+  const plan = preparerLesTokens(releve, catalogueDeLHote(), { ...reponsesDeLHote, 'nom:icone-a': 'gauche', 'nom:icone-b': 'droite' });
+  assert.deepEqual(plan.questions, []);
+  const noms = plan.variables.map(({ nom }) => nom);
+  assert.equal(noms.length, 2);
+  assert.ok(noms.some((nom) => nom.endsWith('/gauche/danger/soft/default/icon')), noms.join(', '));
+  assert.ok(noms.some((nom) => nom.endsWith('/droite/danger/soft/hover/icon')), noms.join(', '));
+  assert.ok(noms.every((nom) => !nom.includes('/pressed/')));
+  const index = emplacementsDuReleve(releve);
+  assert.deepEqual(index.map(({ valeurs }) => valeurs.State), ['Default', 'Hover']);
+  assert.deepEqual(index.map(({ valeurs }) => valeurs.Palette), ['danger', 'danger']);
+});
+
+test('P31 3.21 : un label lié à ses tokens de pièce reste dans son maître, une pièce inconnue pose une question, des axes illisibles aussi', () => {
+  const propre = hote('ChampBalise', [{
+    id: 'libelle', nom: 'libelle', piece: '.Libelle',
+    inventaire: [sousInstance('I9;10', 'Texte', 'TEXT', 'inchangee', { posee: { peinture: peinture(gris), liaison: liaisonDe('Libelle/color/foreground') }, attendue: { peinture: peinture(gris), liaison: liaisonDe('Libelle/color/foreground') } })],
+  }]);
+  const gardee = preparerLesTokens(propre, catalogueDeLHote(), reponsesDeLHote);
+  assert.deepEqual(gardee.emplacements?.map(({ sorte, verdict }) => [sorte, verdict]), [['propre', 'garde-dans-le-maitre']]);
+  assert.deepEqual(gardee.variables, []);
+
+  const inconnue = hote('ChampBalise', [{ id: 'aide', nom: 'aide', piece: '.Aide', valeurs: { State: 'Default' }, inventaire: [sousInstance('I11;12', 'Fond', 'FRAME', 'inchangee')] }]);
+  const ouverte = preparerLesTokens(inconnue, catalogueDeLHote(), reponsesDeLHote);
+  assert.deepEqual(ouverte.questions.map(({ id, candidats, indice }) => [id, candidats.map(({ nom }) => nom), indice]), [['piece:cle-.Aide', ['neutre', 'propre'], '.Aide']]);
+  assert.deepEqual(ouverte.emplacements?.map(({ sorte, verdict }) => [sorte, verdict]), [['indeterminee', 'question']]);
+  assert.equal(ouverte.variables.length, 0);
+  const declaree = preparerLesTokens(inconnue, catalogueDeLHote(), { ...reponsesDeLHote, 'piece:cle-.Aide': 'neutre' });
+  assert.deepEqual(declaree.questions, []);
+  assert.deepEqual(declaree.variables.map(({ nom, concerne }) => [nom.split('/').at(-1), concerne[0].declaree]), [['background', true]]);
+  const gardeeParLeDesigner = preparerLesTokens(inconnue, catalogueDeLHote(), { ...reponsesDeLHote, 'piece:cle-.Aide': 'propre' });
+  assert.deepEqual([gardeeParLeDesigner.questions, gardeeParLeDesigner.variables], [[], []]);
+
+  const illisible = hote('BoutonBalise', [{ id: 'icone', nom: 'icone', piece: 'Icon', inventaire: [sousInstance('I1;2', 'Trace', 'VECTOR', 'inchangee')] }], {
+    lecture: { layersLus: 0, layersNonLus: 0, variantsNonLus: [], manquees: [{ layer: 'icone', champ: 'variantProperties', motif: 'refusé' }] },
+  });
+  const sansAxes = preparerLesTokens(illisible, catalogueDeLHote(), reponsesDeLHote);
+  assert.deepEqual(sansAxes.questions.map(({ id }) => id), ['axes:v1:icone']);
+  assert.equal(sansAxes.variables.length, 0);
+  // Une valeur que l'hôte ne connaît pas pour cet axe n'est pas une cible déduite : même question.
+  const inconnueDeLHote = hote('BoutonBalise', [{ id: 'icone', nom: 'icone', piece: 'Icon', valeurs: { State: 'Survol' }, inventaire: [sousInstance('I1;2', 'Trace', 'VECTOR', 'inchangee')] }]);
+  assert.deepEqual(preparerLesTokens(inconnueDeLHote, catalogueDeLHote(), reponsesDeLHote).questions.map(({ id }) => id), ['axes:v1:icone']);
 });

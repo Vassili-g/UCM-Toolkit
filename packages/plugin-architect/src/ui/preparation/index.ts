@@ -21,7 +21,12 @@ export interface Preparation {
   retirerLesLiaisons(): void;
 }
 
-const titreDeLaQuestion = (question: Question): string => question.indice ?? question.id;
+/** `piece:` et `axes:` (P31, 3.21) portent dans `indice` un nom de pièce ou de layer, sans phrase : le catalogue écrit le titre. */
+const titreDeLaQuestion = (question: Question): string => {
+  if (question.id.startsWith('piece:')) return T.preparationQuestionPiece(question.indice ?? question.id);
+  if (question.id.startsWith('axes:')) return T.preparationQuestionAxes(question.indice ?? question.id);
+  return question.indice ?? question.id;
+};
 
 /** Une question de nom sans candidat (un layer au nom par défaut) ne se répond que par une saisie. */
 export const demandeUneSaisie = (question: Question): boolean => question.id.startsWith('nom:') && question.candidats.length === 0;

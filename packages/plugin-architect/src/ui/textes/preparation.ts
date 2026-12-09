@@ -20,6 +20,8 @@ export const TEXTES_PREPARATION = {
   preparationNoteIntensite: 'La réponse vaut pour tous les statuts.',
   preparationNoteDossier: (palette: string) => `Exemple sur la palette ${palette}, en Light.`,
   preparationNoteNom: 'Le layer prendra ce nom. Les tokens reprendront ce nom.',
+  preparationQuestionPiece: (piece: string) => `Posé dans ce composant, ${piece} prend quelle couleur ?`,
+  preparationQuestionAxes: (occurrence: string) => `Les valeurs de variante de ${occurrence} ne correspondent à aucune variante de ce composant. Dans l’instance, choisissez des valeurs que ce composant connaît, puis relancez l’analyse.`,
   preparationNomFrere: 'Un autre layer du même niveau porte déjà ce nom.',
   // Provisoire (P37, vérification tour 1) : à relire par le mainteneur.
   preparationNomRegleIcone: 'Une règle @icons cite ce layer. Renommez le layer et la règle ensemble.',
@@ -108,6 +110,7 @@ export const TEXTES_PREPARATION = {
     soft: 'la rampe douce', vivid: 'la rampe vive', solid: 'le fond plein, celui du bouton',
     surface: 'le fond teinté', page: 'sans fond, sur la page', background: 'fond', foreground: 'texte',
     border: 'bordure', icon: 'icône', oui: 'oui', non: 'non', garder: 'garder', remplacer: 'remplacer',
+    neutre: 'la couleur de ce composant', propre: 'ses propres couleurs',
   } as Readonly<Record<string, string>>,
   preparationRefus: {
     'hors-ucm': 'Ce fichier ne déclare plus UCM.',

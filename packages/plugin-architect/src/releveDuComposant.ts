@@ -26,7 +26,7 @@
  * `fills.gradientStops[1].color` et l'indice 0. Une liaison de texte garde sa
  * plage et figure à la fois dans `layer.liaisons` et dans `texte.plages`.
  */
-import { cheminDuCalquePeint, epaisseurSeVoit, instanceAComparerAuMaitre, layersVisiblesDuVariant, peintureVisible, type LayerLu, type LiaisonLue, type PeintureLue, type ReleveDeComposant, type VariantLu, type WrapperLu } from '@ucm-kit/core/controles';
+import { cheminDuCalquePeint, epaisseurSeVoit, instanceAComparerAuMaitre, layersVisiblesDuVariant, peintureVisible, type EmplacementInventorie, type LayerLu, type LiaisonLue, type PeintureLue, type ReleveDeComposant, type VariantLu, type WrapperLu } from '@ucm-kit/core/controles';
 import { estUneDependance, estUneIconeCertaine, estUneIconeJugee, estUnTraceDeLIcone } from '@ucm-kit/core/referentiel';
 import { copierLaMiseEnPage, copierLesPeinturesParEtapes, lectureNative, lireLesPeinturesParEtapes, lireLesSegmentsCooperatif, lireLesSegmentsParEtapes, type ChampDeMiseEnPage, type ChampsDeMiseEnPage, type EtatDesSegments, type LecteurDeChamp, type PlageLue } from 'ucm-plugin-socle/src/composant/analyse/acquisition';
 import { champDe, type ChampDeSegment, type EtatEcrit, type MaitreLu, type ModeDeCollectionLu, type PeintureLue as PeintureCopiee, type TableDesChamps } from 'ucm-plugin-socle/src/composant/analyse/faits';
@@ -885,8 +885,14 @@ async function lireLeLayer(port: PortDuComposant, lecteur: Lecteur, etape: Etape
         if (instanceAComparerAuMaitre(layer.sorte)) {
           // Les instances comparées sont des dépendances ou des pièces. Sous une pièce posée, les tracés des icônes gardent aussi leur peinture inchangée : C92 les juge (P41, décision 8).
           const imbriques = !estUneDependance(layer.sorte) ? (interieure: NoeudLu) => classerUnImbrique(interieure, lecteur) : undefined;
-          const emplacements = await peinturesDeLInstance(id, noeud, instance.natif, lecteur, manquees, { garderInchangees: estUneIconeCertaine(layer), ...(imbriques ? { imbriques } : {}) });
+          // L'inventaire de Préparation couvre les pièces posées et les icônes certaines : une dépendance qui n'est pas une icône possède ses couleurs.
+          const inventaire: EmplacementInventorie[] = [];
+          const emplacements = await peinturesDeLInstance(id, noeud, instance.natif, lecteur, manquees, {
+            garderInchangees: estUneIconeCertaine(layer), ...(imbriques ? { imbriques } : {}),
+            ...(imbriques || estUneIconeCertaine(layer) ? { inventaire } : {}),
+          });
           if (emplacements.length > 0) layer.peinturesDInstance = emplacements;
+          if (inventaire.length > 0) layer.inventaireDInstance = inventaire;
         }
         if (lecteur.maitresDeWrappersLus.has(instance.natif.id)) noterLExposition(noeud, instance.natif, lecteur, manquees);
       }

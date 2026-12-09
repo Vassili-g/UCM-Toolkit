@@ -5,6 +5,7 @@
 import { hexaDeFigma } from '../emplois/couleur.js';
 import { cranDeLaVariable, DOSSIERS, ETATS, VARIABLES_DU_THEME, type VariableDuTheme } from '../emplois/dossiers.js';
 import { REGISTRE_PALETTES_COMPOSANT, type Collection } from '../referentiel/architecture.js';
+import { PREFIXES_DE_PIECE_INTERNE } from '../referentiel/composition.js';
 import { citeParUneRegleDIcone, nomParDefautDeFigma, type NomsDesIcones } from '../referentiel/layers.js';
 import { formeReconnue, termeReconnu } from '../referentiel/reconnaissance.js';
 import { MODES, PROFILS, REGISTRE_ETATS, REGISTRE_ROLES, REGISTRE_STATUTS, REGISTRE_TAILLES } from '../referentiel/vocabulaire.js';
@@ -13,9 +14,11 @@ import { candidatDeLongueur, classerLesCandidats, EGALITE_EN_PIXELS, indexDeLong
 import { controlerLesLibrariesAnciennes, longueurDuLayer } from './ancienneLibrary.js';
 import { liaisonHorsDuComposant } from './couche.js';
 import type { Correction, Question } from './constat.js';
-import { axesDuReleve, estUnePieceInterne, rolesDesProprietes, type AxeDuComposant, type ProprieteDAxe } from './nommage.js';
+import { emplacementDUneIcone } from './couleursDansLesInstances.js';
+import { DOSSIER_DES_COMPOSANTS_UCM } from './couleursDesPieces.js';
+import { axesDuReleve, estUnePieceInterne, estUnTokenDuComposantHote, rolesDesProprietes, type AxeDuComposant, type ProprieteDAxe } from './nommage.js';
 import { validerUnNomDeCalque, type RefusDeNom } from './nommageDesCalques.js';
-import { lectureComplete, liaisonsPropres, type LayerLu, type PeintureLue, type ReleveDeComposant, type VariantLu } from './releve.js';
+import { emplacementsDuReleve, lectureComplete, liaisonsPropres, type EmplacementDuReleve, type LayerLu, type LiaisonLue, type PeintureLue, type ReleveDeComposant, type VariantLu } from './releve.js';
 
 /** Les réponses du designer, par identifiant de question : le nom d'un candidat, ou un texte libre pour un nom de layer ou de palette. */
 export type ReponsesDePreparation = Readonly<Record<string, string>>;
@@ -31,6 +34,15 @@ export interface ViseDePreparation {
 
 export interface LieuDePreparation {
   variant: string; layer: string; champ: string; indice?: number;
+  /**
+   * Un emplacement d'instance (P31, 3.21) : l'identifiant du layer d'instance de l'hôte qui pose la pièce. `layer` est alors le calque peint sous cette
+   * instance. Absent pour un layer de l'hôte.
+   */
+  instance?: string;
+  /** La plage de texte que le lieu vise, pour un texte à plusieurs peintures. */
+  plage?: { debut: number; fin: number };
+  /** Le designer a déclaré la pièce neutre en répondant à `piece:…` : la reconnaissance ne l'établissait pas. */
+  declaree?: true;
   /** La clé de la variable que le layer lie déjà (C80, C86) : la liaison au nouveau token la remplace. Absente pour une valeur en dur. */
   liee?: string;
 }
@@ -84,6 +96,31 @@ export interface CollectionEnDouble {
   ignoree: string;
 }
 
+/** La sorte de pièce (règle Q-M) : une pièce neutre reçoit sa couleur en surcharge, une pièce à couleur propre garde ses tokens dans son maître, le reste est une question. */
+export type SorteDePiece = 'neutre' | 'propre' | 'indeterminee';
+
+/**
+ * Ce que la Préparation fait d'un emplacement d'instance. `a-lier` : il entre dans une variable. `traite-avec-le-layer` : c'est la peinture du layer d'instance lui-même.
+ * `sans-cible` : aucun token du thème ne le vise. `question` : une réponse manque (sorte, axes). `illisible` : sa liaison ne se lit pas.
+ */
+export type VerdictDEmplacement = 'a-lier' | 'sans-cible' | 'deja-lie' | 'liee-ailleurs' | 'garde-dans-le-maitre' | 'question' | 'illisible' | 'traite-avec-le-layer';
+
+/** Une ligne de l'inventaire de Préparation : chaque emplacement de l'index, changé ou non, avec la décision prise. */
+export interface EmplacementPrepare {
+  variant: string;
+  occurrence: string;
+  calque: string;
+  champ: 'fills' | 'strokes';
+  indice: number;
+  plage?: { debut: number; fin: number };
+  /** Le nom du composant de la pièce que l'occurrence pose. */
+  piece: string;
+  /** L'état de la peinture au maître de la pièce : changée par l'hôte, inchangée, ou inconnue. Il ne classe pas la pièce. */
+  etat: EmplacementDuReleve['etat'];
+  sorte: SorteDePiece;
+  verdict: VerdictDEmplacement;
+}
+
 export interface PreparationDesTokens {
   /** Les couleurs d'abord, puis les tailles. */
   variables: VariableAPreparer[];
@@ -101,6 +138,8 @@ export interface PreparationDesTokens {
   renommages?: Correction[];
   /** Les réponses `nom:` que `validerUnNomDeCalque` refuse, ou qu'un frère du même parent porte déjà : la question reste ouverte. Toujours rendu par `preparerLesTokens`. */
   nomsRefuses?: NomRefuse[];
+  /** Une ligne par emplacement d'instance de l'hôte, y compris ceux que la Préparation ne lie pas. Toujours rendu par `preparerLesTokens`. */
+  emplacements?: EmplacementPrepare[];
 }
 
 export interface NomRefuse {
@@ -151,6 +190,25 @@ const segmentDe = (texte: string): string => formeReconnue(texte);
 
 function valeurDeVariant(variant: VariantLu, propriete: ProprieteDAxe | undefined): string | undefined {
   return propriete ? variant.valeurs[propriete.nom] : undefined;
+}
+
+/** Le chemin d'une variable liée, sa collection en tête, écrit avec `/` : `estUnTokenDuComposantHote` compare ses segments par forme reconnue, sans la casse perdue d'un chemin publié. */
+const cheminDeLaLiaison = ({ variable }: LiaisonLue): string => `${variable.collection}/${variable.nom}`;
+
+/** Le nom d'une pièce sans le préfixe qui la déclare interne (`.Label`) : ses tokens s'écrivent sans lui. */
+const nomDesTokensDeLaPiece = (nom: string): string => (PREFIXES_DE_PIECE_INTERNE.some((prefixe) => nom.startsWith(prefixe)) ? nom.slice(1) : nom);
+
+/**
+ * La sorte de la pièce d'un emplacement, d'après la règle Q-M (P22, 0.15). Neutre : une icône certaine (`estUneIconeCertaine`, P38) ou le tracé
+ * d'une icône posée dans une pièce. Propre : la peinture est liée à un token du composant de la pièce. Indéterminée : tout autre cas, que
+ * la présence d'un dessin ou l'égalité de deux couleurs ne tranche pas.
+ */
+export function sorteDeLEmplacement({ occurrence, emplacement }: Pick<EmplacementDuReleve, 'occurrence' | 'emplacement'>): SorteDePiece {
+  if (emplacementDUneIcone(occurrence, emplacement)) return 'neutre';
+  const { liaison } = emplacement.posee;
+  const piece = occurrence.instanceDe;
+  if (liaison && !liaison.illisible && piece && estUnTokenDuComposantHote(cheminDeLaLiaison(liaison), nomDesTokensDeLaPiece(piece.nom), DOSSIER_DES_COMPOSANTS_UCM)) return 'propre';
+  return 'indeterminee';
 }
 
 function moinsLeSuffixe(nom: string): string {
@@ -229,7 +287,11 @@ export function preparerLesTokens(
   }
 
   // Relevé des couleurs en dur, par layer.
-  interface Trouvaille { variant: VariantLu; layer: LayerLu; peinture: PeintureLue; role: Role; unite: string; attend: string[] }
+  interface Trouvaille {
+    variant: VariantLu; layer: LayerLu; peinture: PeintureLue; role: Role; unite: string; attend: string[];
+    /** Un emplacement d'instance : `layer` est son occurrence, `valeurs` les axes de la cible, `liee` la clé de la variable que le calque lie déjà. */
+    emplacement?: { source: EmplacementDuReleve; valeurs: Record<string, string>; declaree: boolean; liee?: string };
+  }
   const trouvailles: Trouvaille[] = [];
   /** `cible` : la variable que le token de `components` aliase quand le layer lie déjà une variable hors du composant ; `liee` : la clé de cette liaison. */
   const tailles: { variant: VariantLu; layer: LayerLu; champ: string; valeur: number; attend: string[]; cible?: VariableDuCatalogue; liee?: string }[] = [];
@@ -310,6 +372,68 @@ export function preparerLesTokens(
         }
       }
     }
+  }
+
+  // Les emplacements d'instance (P31, 3.21). Une couleur ne se prépare que sur un emplacement dont la sorte est établie (Q-M) et dont les axes se lisent.
+  const emplacementsDuPlan: EmplacementPrepare[] = [];
+  const proprietesDAxe = new Map(Object.values(axes).map((propriete) => [propriete.nom, propriete]));
+  for (const source of pieceSeule ? [] : emplacementsDuReleve(releve)) {
+    const piece = source.occurrence.instanceDe;
+    const ligne = (sorte: SorteDePiece, verdict: VerdictDEmplacement): void => {
+      emplacementsDuPlan.push({
+        variant: source.variant.id, occurrence: source.occurrence.id, calque: source.calque.id, champ: source.champ, indice: source.indice,
+        ...(source.plage ? { plage: source.plage } : {}), piece: piece?.nom ?? source.occurrence.nom, etat: source.etat, sorte, verdict,
+      });
+    };
+    const sorteReconnue = sorteDeLEmplacement(source);
+    // Le layer d'instance porte lui-même cette peinture : la lecture des layers de l'hôte la traite.
+    if (source.calque.id === source.occurrence.id) { ligne(sorteReconnue, 'traite-avec-le-layer'); continue; }
+    if (source.etat === 'inconnue') { ligne(sorteReconnue, 'illisible'); continue; }
+    if (sorteReconnue === 'propre') { ligne('propre', 'garde-dans-le-maitre'); continue; }
+    let declaree = false;
+    if (sorteReconnue === 'indeterminee') {
+      const id = `piece:${piece?.cle ?? source.occurrence.id}`;
+      const reponse = reponses[id];
+      if (reponse === 'propre') { ligne('indeterminee', 'garde-dans-le-maitre'); continue; }
+      if (reponse !== 'neutre') {
+        ajouterQuestion(questions, { id, candidats: [{ nom: 'neutre' }, { nom: 'propre' }], indice: piece?.nom ?? source.occurrence.nom });
+        ligne('indeterminee', 'question');
+        continue;
+      }
+      declaree = true;
+    }
+    // Les axes de la cible : une propriété que la pièce partage avec un axe de l'hôte prend la valeur de l'occurrence, si l'hôte la connaît.
+    const valeurs: Record<string, string> = { ...source.variant.valeurs };
+    let axesSansCible = source.axesIllisibles;
+    for (const [nom, valeur] of Object.entries(source.valeursDeLaPiece ?? {})) {
+      const propriete = proprietesDAxe.get(nom);
+      if (!propriete) continue;
+      if ((propriete.valeurs ?? []).some((connue) => formeReconnue(connue) === formeReconnue(valeur))) valeurs[nom] = valeur;
+      else axesSansCible = true;
+    }
+    if (axesSansCible) {
+      ajouterQuestion(questions, { id: `axes:${source.variant.id}:${source.occurrence.id}`, candidats: [], indice: source.occurrence.nom });
+      ligne(sorteReconnue, 'question');
+      continue;
+    }
+    const { liaison } = source.emplacement.posee;
+    let liee: string | undefined;
+    if (liaison) {
+      if (liaison.illisible) { ligne(sorteReconnue, 'illisible'); continue; }
+      const token = cheminDeLaLiaison(liaison);
+      if (estUnTokenDuComposantHote(token, releve.jeu.nom, DOSSIER_DES_COMPOSANTS_UCM)) { ligne(sorteReconnue, 'deja-lie'); continue; }
+      // Une liaison que le maître porte (inchangée), ou un token de la pièce : l'hôte la remplace par la sienne. Un autre token est le choix de l'hôte, que C88 juge.
+      const duMaitre = source.etat === 'inchangee' || (piece !== undefined && estUnTokenDuComposantHote(token, nomDesTokensDeLaPiece(piece.nom), DOSSIER_DES_COMPOSANTS_UCM));
+      if (!duMaitre) { ligne(sorteReconnue, 'liee-ailleurs'); continue; }
+      liee = liaison.variable.cle;
+    }
+    const role: Role = sorteReconnue === 'neutre' ? 'icon'
+      : source.champ === 'strokes' ? 'border' : source.calque.type === 'TEXT' ? 'foreground' : TYPES_VECTORIELS.has(source.calque.type) ? 'icon' : 'background';
+    ligne(sorteReconnue, 'a-lier');
+    trouvailles.push({
+      variant: source.variant, layer: source.occurrence, peinture: source.emplacement.posee.peinture, role, unite: source.occurrence.id, attend: [],
+      emplacement: { source, valeurs, declaree, ...(liee === undefined ? {} : { liee }) },
+    });
   }
 
   // Noms d'élément : un nom par défaut de Figma, ou deux layers de même rôle dans un variant.
@@ -421,10 +545,12 @@ export function preparerLesTokens(
     return variable?.type === 'COLOR' ? variable : undefined;
   };
 
-  for (const { variant, layer, peinture, role, attend } of trouvailles) {
-    const etat = etatDe(variant);
-    const palette = paletteDe(valeurDeVariant(variant, axes.palette));
-    const styleValeur = valeurDeVariant(variant, axes.style);
+  for (const { variant, layer, peinture, role, attend, emplacement } of trouvailles) {
+    // La cible d'un emplacement d'instance lit les axes de l'occurrence ; les noms d'élément et les lieux gardent le variant de l'hôte.
+    const lu: VariantLu = emplacement ? { ...variant, valeurs: emplacement.valeurs } : variant;
+    const etat = etatDe(lu);
+    const palette = paletteDe(valeurDeVariant(lu, axes.palette));
+    const styleValeur = valeurDeVariant(lu, axes.style);
     const element = elementDe(variant, layer);
     const attendus = [...attend, ...(element.attend ? [element.attend] : []), ...(palette.attend ? [palette.attend] : [])];
     const nom = [
@@ -458,7 +584,14 @@ export function preparerLesTokens(
       ? [{ nom: cible!, vise: { nom: cible!, crans: { light: cranDeLaVariable(variable, 'light', 'normal'), dark: cranDeLaVariable(variable, 'dark', 'normal') } } }]
       : [];
     brouillons.push({
-      nom, type: 'COLOR', choix, attend: attendus, concerne: { variant: variant.id, layer: layer.id, champ: peinture.champ, indice: peinture.indice },
+      nom, type: 'COLOR', choix, attend: attendus,
+      concerne: emplacement
+        ? {
+          variant: variant.id, layer: emplacement.source.calque.id, champ: emplacement.source.champ, indice: emplacement.source.indice, instance: layer.id,
+          ...(emplacement.source.plage ? { plage: emplacement.source.plage } : {}), ...(emplacement.liee === undefined ? {} : { liee: emplacement.liee }),
+          ...(emplacement.declaree ? { declaree: true as const } : {}),
+        }
+        : { variant: variant.id, layer: layer.id, champ: peinture.champ, indice: peinture.indice },
       ordre: 'couleur', hexa: hexaDe(peinture.couleur),
       absente: cible !== undefined && !existe && VARIABLES_DU_THEME.includes(variable as VariableDuTheme) ? cible : undefined,
     });
@@ -564,5 +697,10 @@ export function preparerLesTokens(
     }
     variables.push({ nom, type, vise, statut, attend, concerne });
   }
-  return { variables, questions: [...questions.values()], sansCible, couleursSansCible, collectionsEnDouble, renommages, nomsRefuses };
+  // Un emplacement dont aucun token du thème n'est la cible reste en dur, comme toute couleur sans cible.
+  const sansCibleParLieu = new Set(couleursSansCible.filter(({ lieu }) => lieu.instance !== undefined).map(({ lieu }) => JSON.stringify([lieu.variant, lieu.instance, lieu.layer, lieu.champ, lieu.indice])));
+  for (const ligne of emplacementsDuPlan) {
+    if (ligne.verdict === 'a-lier' && sansCibleParLieu.has(JSON.stringify([ligne.variant, ligne.occurrence, ligne.calque, ligne.champ, ligne.indice]))) ligne.verdict = 'sans-cible';
+  }
+  return { variables, questions: [...questions.values()], sansCible, couleursSansCible, collectionsEnDouble, renommages, nomsRefuses, emplacements: emplacementsDuPlan };
 }

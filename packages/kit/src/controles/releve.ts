@@ -78,6 +78,17 @@ export interface PeintureDInstance {
    * l'emplacement changé comme pour l'inchangé, et C92 le lit pour reconnaître le token de l'icône après un échange de glyphe.
    */
   icone?: string;
+  /** Un texte à plusieurs peintures : la plage que l'emplacement vise. Absente : le calque entier, au champ et à l'indice donnés. */
+  plage?: { debut: number; fin: number };
+}
+
+/**
+ * Un emplacement de l'inventaire de Préparation (P31, 3.21) : une peinture unie et visible d'un calque sous l'instance d'une pièce posée,
+ * changée ou non, que `etat` dit. `etat` vaut `inconnue` quand la liaison de la peinture ne se lit pas. À la différence de `peinturesDInstance`,
+ * seul C88 et C92 lisent celle-ci : cet inventaire ne porte jamais `inchangee`, que C92 réserve aux tracés d'icône.
+ */
+export interface EmplacementInventorie extends PeintureDInstance {
+  etat: 'changee' | 'inchangee' | 'inconnue';
 }
 
 export interface LayerLu {
@@ -137,6 +148,12 @@ export interface LayerLu {
    * emplacement changé, ou le relevé ne les a pas lus ; la lecture refusée est une manquée.
    */
   peinturesDInstance?: PeintureDInstance[];
+  /**
+   * Toutes les peintures unies et visibles sous l'instance d'une pièce posée, ou d'une icône certaine, changées ou non, hors celles d'une
+   * dépendance imbriquée qui possède ses couleurs (P31, 3.21). Elle est distincte de `peinturesDInstance` et de `VariantLu.dansInstances` : la Préparation
+   * la lit pour dresser l'index des emplacements, sans filtre sur « changé au maître ». Absent : non lue, ou instance sans peinture.
+   */
+  inventaireDInstance?: EmplacementInventorie[];
   instanceDe?: {
     cle: string; nom: string; distante: boolean; pilotee: string | null;
     /** Les valeurs que l'instance donne aux propriétés de variant de son composant (`Size` vaut `Small`). Absentes : le lecteur ne les a pas lues, et aucun contrôle ne les juge. */
@@ -371,4 +388,73 @@ function identitesDuVariant(variant: VariantLu): Map<string, IdentiteDeCalque> {
     });
   }
   return resultat;
+}
+
+/** Où `Appliquer` écrit un emplacement : le calque d'instance lui-même, jamais le composant principal que l'instance reprend. */
+export interface DestinationDEcriture {
+  /** L'identifiant Figma du calque d'instance (`I<instance>;<calque>`), qui garde la chaîne des instances. */
+  layer: string;
+  champ: 'fills' | 'strokes';
+  indice: number;
+  plage?: { debut: number; fin: number };
+}
+
+/**
+ * Un emplacement peint sous une instance de l'hôte (P31, 3.21) : le propriétaire, le variant hôte, l'occurrence, le calque peint, le champ, l'indice
+ * ou la plage, les valeurs d'axes et la destination d'écriture. La Préparation, le retour de préparation et l'appariement le lisent ; aucun ne
+ * relit les layers.
+ */
+export interface EmplacementDuReleve {
+  /** `CalquesPropres.identifiant` de l'hôte. Les emplacements des maîtres de pièces viennent avec leur déclaration (A2). */
+  proprietaire: string;
+  variant: VariantLu;
+  /** Le layer de l'hôte qui pose la pièce. Les instances plus profondes sont dans l'identifiant du calque. */
+  occurrence: LayerLu;
+  /** L'emplacement tel que le relevé le garde. */
+  emplacement: EmplacementInventorie;
+  calque: PeintureDInstance['calque'];
+  champ: 'fills' | 'strokes';
+  indice: number;
+  plage?: { debut: number; fin: number };
+  /** Les valeurs d'axes de la cible : celles du variant hôte, complétées par celles que l'occurrence cite pour la pièce (`instanceDe.valeurs`), qui priment. */
+  valeurs: Readonly<Record<string, string>>;
+  /** Ce que l'occurrence cite seule pour la pièce. Absent quand la pièce n'a pas de variant, ou quand la lecture a échoué (`axesIllisibles`). */
+  valeursDeLaPiece?: Readonly<Record<string, string>>;
+  /** La lecture des propriétés de variant de l'occurrence a échoué : ses axes ne sont pas un fait. */
+  axesIllisibles: boolean;
+  etat: EmplacementInventorie['etat'];
+  destination: DestinationDEcriture;
+  /** La place structurelle de l'occurrence dans son variant (`identiteDuCalque`), que deux variants partagent. */
+  occurrenceStructurelle: string;
+  /** Unique dans le relevé : variant, occurrence, calque, champ, indice et plage. */
+  cle: string;
+}
+
+/**
+ * L'index des emplacements de l'hôte (P31, 3.21) : une entrée par peinture de `inventaireDInstance`, dans l'ordre des variants, des layers puis du
+ * relevé, sans filtre sur « changé au maître » (Z1). Les peintures hors icône, sans texte ni icône, y entrent comme les autres (W2). Un relevé qui
+ * ne lit pas l'inventaire rend une liste vide.
+ */
+export function emplacementsDuReleve(releve: ReleveDeComposant): EmplacementDuReleve[] {
+  const [hote] = calquesPropresDuReleve(releve);
+  const trouves: EmplacementDuReleve[] = [];
+  for (const variant of releve.variants) {
+    for (const occurrence of variant.layers) {
+      for (const emplacement of occurrence.inventaireDInstance ?? []) {
+        const axesIllisibles = lectureManquee(releve, occurrence.id, 'variantProperties');
+        const deLaPiece = axesIllisibles ? undefined : occurrence.instanceDe?.valeurs;
+        const destination: DestinationDEcriture = {
+          layer: emplacement.calque.id, champ: emplacement.champ, indice: emplacement.indice, ...(emplacement.plage ? { plage: emplacement.plage } : {}),
+        };
+        trouves.push({
+          proprietaire: hote.identifiant, variant, occurrence, emplacement, calque: emplacement.calque, champ: emplacement.champ, indice: emplacement.indice,
+          ...(emplacement.plage ? { plage: emplacement.plage } : {}),
+          valeurs: { ...variant.valeurs, ...(deLaPiece ?? {}) }, ...(deLaPiece ? { valeursDeLaPiece: deLaPiece } : {}), axesIllisibles,
+          etat: emplacement.etat, destination, occurrenceStructurelle: identiteDuCalque(variant, occurrence).cle,
+          cle: JSON.stringify([variant.id, occurrence.id, emplacement.calque.id, emplacement.champ, emplacement.indice, emplacement.plage?.debut ?? null, emplacement.plage?.fin ?? null]),
+        });
+      }
+    }
+  }
+  return trouves;
 }

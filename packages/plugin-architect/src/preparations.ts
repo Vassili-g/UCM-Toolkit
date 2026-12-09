@@ -11,7 +11,7 @@
  * Une préparation se retrouve par son `id`. Les états des variables (`etats`) sont ceux du dernier essai de création : ils ne
  * font pas partie du texte échangé, et le fichier des tokens reste la seule vérité d'une reprise.
  */
-import type { Correction, PreparationDesTokens, ReleveDeComposant } from '@ucm-kit/core/controles';
+import { emplacementsDuReleve, sorteDeLEmplacement, type Correction, type EmplacementDuReleve, type PreparationDesTokens, type ReleveDeComposant } from '@ucm-kit/core/controles';
 import { CIBLES_DES_COLLECTIONS, CIBLES_DES_COULEURS_DE_COMPOSANT, CLES_D_ARCHITECT, ESPACE_ARCHITECT, formeDuChemin, type Collection } from '@ucm-kit/core/referentiel';
 
 import type { RegleRecue } from './messages/nomenclature';
@@ -42,6 +42,15 @@ export interface LayerPrepare {
   readonly indice?: number;
   /** La clé de la variable que le layer lie déjà hors du composant (C80, C86) : la liaison au nouveau token la remplace. */
   readonly liee?: string;
+  /**
+   * Un emplacement d'instance (P31, 3.21) : l'identifiant du layer d'instance de l'hôte qui pose la pièce. `id` est alors le calque peint sous cette
+   * instance, que `Appliquer` écrit dans l'instance, jamais dans le composant principal.
+   */
+  readonly instance?: string;
+  /** La plage de texte que le lieu vise. */
+  readonly plage?: { readonly debut: number; readonly fin: number };
+  /** Le designer a déclaré la pièce neutre : la reconnaissance ne l'établissait pas, et le retour ne la reclasse pas. */
+  readonly declaree?: true;
 }
 
 export interface VariablePreparee {
@@ -107,7 +116,16 @@ function lireLesLayers(brut: unknown, champ: string): LayerPrepare[] | string {
     if (!estObjet(layer) || !estTexte(layer.id) || !estTexte(layer.variant) || !estTexte(layer.champ)) return `${champ}[${rang}]`;
     if (layer.indice !== undefined && !(Number.isInteger(layer.indice) && (layer.indice as number) >= 0)) return `${champ}[${rang}].indice`;
     if (layer.liee !== undefined && !estTexte(layer.liee)) return `${champ}[${rang}].liee`;
-    layers.push({ id: layer.id, variant: layer.variant, champ: layer.champ, ...(layer.indice === undefined ? {} : { indice: layer.indice as number }), ...(layer.liee === undefined ? {} : { liee: layer.liee as string }) });
+    if (layer.instance !== undefined && !estTexte(layer.instance)) return `${champ}[${rang}].instance`;
+    if (layer.declaree !== undefined && layer.declaree !== true) return `${champ}[${rang}].declaree`;
+    const plage = layer.plage;
+    if (plage !== undefined && !(estObjet(plage) && Number.isInteger(plage.debut) && Number.isInteger(plage.fin) && (plage.debut as number) >= 0 && (plage.fin as number) > (plage.debut as number))) return `${champ}[${rang}].plage`;
+    layers.push({
+      id: layer.id, variant: layer.variant, champ: layer.champ, ...(layer.indice === undefined ? {} : { indice: layer.indice as number }), ...(layer.liee === undefined ? {} : { liee: layer.liee as string }),
+      ...(layer.instance === undefined ? {} : { instance: layer.instance as string }),
+      ...(plage === undefined ? {} : { plage: { debut: (plage as { debut: number }).debut, fin: (plage as { fin: number }).fin } }),
+      ...(layer.declaree === undefined ? {} : { declaree: true as const }),
+    });
   }
   return layers;
 }
@@ -188,7 +206,10 @@ export function preparationDuPlan(
     nom: variable.nom,
     type: variable.type,
     cibles: Object.fromEntries(modes.map((mode) => [mode, variable.vise!.nom])),
-    layers: variable.concerne.map((lieu) => ({ id: lieu.layer, variant: lieu.variant, champ: lieu.champ, ...(lieu.indice === undefined ? {} : { indice: lieu.indice }), ...(lieu.liee === undefined ? {} : { liee: lieu.liee }) })),
+    layers: variable.concerne.map((lieu) => ({
+      id: lieu.layer, variant: lieu.variant, champ: lieu.champ, ...(lieu.indice === undefined ? {} : { indice: lieu.indice }), ...(lieu.liee === undefined ? {} : { liee: lieu.liee }),
+      ...(lieu.instance === undefined ? {} : { instance: lieu.instance }), ...(lieu.plage === undefined ? {} : { plage: lieu.plage }), ...(lieu.declaree === undefined ? {} : { declaree: true as const }),
+    })),
   }));
   return { id: contexte.id, source: contexte.source, creeLe: contexte.creeLe, variables, regles: [] };
 }
@@ -302,6 +323,25 @@ export interface LiaisonsDeLaPreparation {
 }
 
 const REGLE_DE_LIAISON = 'La variable a été préparée pour ce layer.';
+const REGLE_D_EMPLACEMENT = 'La variable a été préparée pour ce calque de l’instance : elle se pose dans l’instance, le composant principal ne change pas.';
+
+const memePlage = (a: { debut: number; fin: number } | undefined, b: { debut: number; fin: number } | undefined): boolean => a?.debut === b?.debut && a?.fin === b?.fin;
+
+/**
+ * L'emplacement d'instance que le lieu désigne, relu dans l'index du relevé : même variant, même occurrence, même calque, même champ, même indice, même plage.
+ * Le lieu ne vaut que si l'emplacement s'écrit encore comme à la préparation : axes lus, peinture lue, sorte neutre (ou déclarée neutre par le designer),
+ * et liaison que le lieu cite (`liee`) ou absente.
+ */
+function emplacementDuLieu(index: readonly EmplacementDuReleve[], variant: string, lieu: LayerPrepare): EmplacementDuReleve | null {
+  const trouve = index.find((candidat) => candidat.variant.id === variant && candidat.occurrence.id === lieu.instance && candidat.calque.id === lieu.id
+    && candidat.champ === lieu.champ && candidat.indice === (lieu.indice ?? 0) && memePlage(candidat.plage, lieu.plage));
+  if (!trouve || trouve.axesIllisibles || trouve.etat === 'inconnue' || trouve.calque.id === trouve.occurrence.id) return null;
+  const sorte = sorteDeLEmplacement(trouve);
+  if (sorte !== 'neutre' && !(sorte === 'indeterminee' && lieu.declaree === true)) return null;
+  const { liaison } = trouve.emplacement.posee;
+  if (liaison === null ? lieu.liee !== undefined : liaison.illisible === true || liaison.variable.cle !== lieu.liee) return null;
+  return trouve;
+}
 
 /**
  * Les liaisons du retour dans le fichier des composants. `publiees` donne la clé de chaque variable de `components` que la library
@@ -319,12 +359,33 @@ export function liaisonsDeLaPreparation(preparation: PreparationRangee, releve: 
     if (cles) cles.add(cle);
     else parForme.set(forme, new Set([cle]));
   }
+  const index = emplacementsDuReleve(releve);
   for (const variable of preparation.variables) {
     const candidates = parForme.get(formeDuChemin(variable.nom));
     // Deux clés pour une même forme : aucune n'est choisie, car la liaison pointerait peut-être la mauvaise variable.
     const ambigue = candidates !== undefined && candidates.size > 1;
     const cle = candidates !== undefined && !ambigue ? [...candidates][0] : undefined;
     for (const lieu of variable.layers) {
+      if (lieu.instance !== undefined) {
+        // Un emplacement d'instance : le calque peint n'est pas un layer du variant, l'index du relevé le porte avec sa destination.
+        const emplacement = emplacementDuLieu(index, lieu.variant, lieu);
+        if (!emplacement) { ecartees += 1; continue; }
+        if (cle === undefined) {
+          enAttente.push({ variable: variable.nom, layer: lieu.id, nomDuLayer: emplacement.occurrence.nom, variant: lieu.variant, champ: lieu.champ, ...(ambigue ? { ambigue: true as const } : {}) });
+          continue;
+        }
+        const { destination } = emplacement;
+        const { liaison } = emplacement.emplacement.posee;
+        const suite = `${destination.champ}:${destination.indice}${destination.plage ? `:${destination.plage.debut}-${destination.plage.fin}` : ''}`;
+        const avant = liaison ? liaison.variable.nom : null;
+        corrections.push({
+          id: `preparation:${preparation.id}:${destination.layer}:${suite}`, sorte: 'liaison',
+          cible: { layer: destination.layer, champ: destination.champ, indice: destination.indice, ...(destination.plage ? { plage: destination.plage } : {}), ...(liaison ? { variable: liaison.variable.cle } : {}) },
+          avant, apres: { cle, nom: variable.nom },
+          aRelire: { axes: emplacement.variant.valeurs, regle: REGLE_D_EMPLACEMENT, avant, proprietaire: emplacement.variant.id, occurrence: emplacement.occurrence.id },
+        });
+        continue;
+      }
       const variant = releve.variants.find((candidat) => candidat.id === lieu.variant);
       const layer = variant?.layers.find((candidat) => candidat.id === lieu.id);
       if (!variant || !layer) { ecartees += 1; continue; }
