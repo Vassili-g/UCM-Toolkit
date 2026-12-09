@@ -8,10 +8,10 @@ import type { CatalogueDeReference, ReleveDeComposant } from '../src/controles/i
 const catalogue: CatalogueDeReference = {
   version: 1, library: null,
   collections: [{ cle: 'active', nom: 'Components', role: 'components', etat: 'lue', modes: [{ id: 'm1', nom: 'Fin' }, { id: 'm2', nom: 'Epais' }] }],
-  variables: [{ cle: 'neuve', nom: 'Aigrette/Size/base/border-width', collection: 'active', type: 'FLOAT', etat: 'presente', valeurs: { m1: { valeur: 1 }, m2: { valeur: 4 } } }],
+  variables: [{ cle: 'neuve', nom: 'Aigrette/Size/base/stroke-weight', collection: 'active', type: 'FLOAT', etat: 'presente', valeurs: { m1: { valeur: 1 }, m2: { valeur: 4 } } }],
   librariesActives: {
     collections: [{ cle: 'active', nom: 'Components', library: 'Atelier Aigrette', lue: true }],
-    variables: [{ cle: 'neuve', nom: 'Aigrette/Size/base/border-width', type: 'FLOAT', collection: 'active' }],
+    variables: [{ cle: 'neuve', nom: 'Aigrette/Size/base/stroke-weight', type: 'FLOAT', collection: 'active' }],
   },
 };
 function releve(force: boolean): ReleveDeComposant {

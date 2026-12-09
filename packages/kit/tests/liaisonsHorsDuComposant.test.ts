@@ -45,8 +45,8 @@ const taillesPreparees = (r: ReleveDeComposant, c: CatalogueDeReference) => prep
 
 const c80 = (r: ReleveDeComposant, c: CatalogueDeReference): Constat[] => proposerLesCorrections(r, c, controlerCouches(r, c)).filter((constat) => constat.code === 'C80');
 
-test('R-5 : un seul token border-width du composant, de même valeur, donne une correction exacte par côté', () => {
-  const resultat = c80(releve([outlined()]), catalogue(tokenDuComposant('t1', 'Pastille/Size/border-width')));
+test('R-5 : un seul token stroke-weight du composant, de même valeur, donne une correction exacte par côté', () => {
+  const resultat = c80(releve([outlined()]), catalogue(tokenDuComposant('t1', 'Pastille/Size/stroke-weight')));
   assert.deepEqual(resultat.map((constat) => constat.faits.champ), COTES);
   for (const constat of resultat) {
     assert.equal(constat.correction?.apres.cle, 't1');
@@ -58,7 +58,7 @@ test('R-5 : un seul token border-width du composant, de même valeur, donne une 
 });
 
 test('R-5 : deux tokens du composant qui conviennent donnent une question, jamais une correction', () => {
-  const resultat = c80(releve([outlined()]), catalogue(tokenDuComposant('t1', 'Pastille/Size/Small/border-width'), tokenDuComposant('t2', 'Pastille/Size/Large/border-width')));
+  const resultat = c80(releve([outlined()]), catalogue(tokenDuComposant('t1', 'Pastille/Size/Small/stroke-weight'), tokenDuComposant('t2', 'Pastille/Size/Large/stroke-weight')));
   for (const constat of resultat) {
     assert.equal(constat.correction, undefined);
     assert.deepEqual(constat.question?.candidats.map(({ cle }) => cle), ['t1', 't2']);
@@ -66,7 +66,7 @@ test('R-5 : deux tokens du composant qui conviennent donnent une question, jamai
 });
 
 test('R-5 : aucun token du composant ne donne ni correction ni question, et un token d’une autre valeur n’est pas proposé', () => {
-  for (const c of [catalogue(), catalogue(tokenDuComposant('t3', 'Pastille/Size/border-width', 2))]) {
+  for (const c of [catalogue(), catalogue(tokenDuComposant('t3', 'Pastille/Size/stroke-weight', 2))]) {
     for (const constat of c80(releve([outlined()]), c)) {
       assert.equal(constat.correction, undefined);
       assert.equal(constat.question, undefined);
@@ -75,13 +75,13 @@ test('R-5 : aucun token du composant ne donne ni correction ni question, et un t
 });
 
 test('R-5 : le token d’un autre composant n’est jamais un candidat', () => {
-  for (const constat of c80(releve([outlined()]), catalogue(tokenDuComposant('t4', 'Autre/Size/border-width')))) assert.equal(constat.correction ?? constat.question, undefined);
+  for (const constat of c80(releve([outlined()]), catalogue(tokenDuComposant('t4', 'Autre/Size/stroke-weight')))) assert.equal(constat.correction ?? constat.question, undefined);
 });
 
 test('R-5 : la liaison d’une surcharge se retrouve par ses faits (surcharge, indice), et la correction s’écrit sur le calque peint', () => {
   const surchargee: LiaisonLue = { ...liaison('strokeWeight'), surcharge: { id: 'I1;peint', nom: 'peint', type: 'RECTANGLE', peintures: [], strokeWeight: 1 } as unknown as LiaisonLue['surcharge'] };
   const r = releve([variant('v0', {}, [cadre([surchargee])])]);
-  const [constat] = c80(r, catalogue(tokenDuComposant('t1', 'Pastille/Size/border-width')));
+  const [constat] = c80(r, catalogue(tokenDuComposant('t1', 'Pastille/Size/stroke-weight')));
   assert.equal(constat.faits.surcharge, 'I1;peint');
   assert.equal(constat.correction?.cible.layer, 'I1;peint');
 });
@@ -93,7 +93,7 @@ test('R-5 : la préparation crée un token par taille quand le jeu a un axe Size
   ] as ReleveDeComposant['proprietes']);
   const tailles = taillesPreparees(r, catalogue());
   assert.deepEqual(tailles.map((variable) => variable.nom).sort(), [
-    'components/pastille/size/lg/border-width', 'components/pastille/size/md/border-width', 'components/pastille/size/sm/border-width',
+    'components/pastille/size/lg/stroke-weight', 'components/pastille/size/md/stroke-weight', 'components/pastille/size/sm/stroke-weight',
   ]);
   for (const variable of tailles) {
     assert.equal(variable.vise?.nom, 'layout/Stroke/outline-weight');
@@ -105,7 +105,7 @@ test('R-5 : la préparation crée un token par taille quand le jeu a un axe Size
 test('R-5 : sans axe Size, la préparation crée un seul token, et la liaison de chaque côté est reprise', () => {
   const [token, ...autres] = taillesPreparees(releve([outlined()]), catalogue());
   assert.equal(autres.length, 0);
-  assert.equal(token.nom, 'components/pastille/size/border-width');
+  assert.equal(token.nom, 'components/pastille/size/stroke-weight');
   assert.deepEqual(token.concerne.map((lieu) => lieu.champ), COTES);
   assert.ok(token.concerne.every((lieu) => lieu.liee === 'trait'));
   assert.equal(token.statut, 'a-creer');
@@ -148,13 +148,13 @@ test('R-6 : sans token du composant, C86 reste sans correction, et la préparati
   const resultat = proposerLesCorrections(r, c, controlerLesLibrariesAnciennes(r, c));
   for (const constat of resultat.filter(({ code }) => code === 'C86')) assert.equal(constat.correction ?? constat.question, undefined);
   const tailles = taillesPreparees(r, c);
-  assert.deepEqual(tailles.map((variable) => variable.nom), ['components/pastille/size/border-width']);
+  assert.deepEqual(tailles.map((variable) => variable.nom), ['components/pastille/size/stroke-weight']);
   assert.equal(tailles[0].vise?.nom, 'layout/Stroke/outline-weight');
   assert.ok(tailles[0].concerne.every((lieu) => lieu.liee === 'ancienne'));
 });
 
 test('R-6 : avec un seul token du composant exact, C86 le vise, et plus aucun C80 ne suit', () => {
-  const c = catalogueC86({ cle: 'ct', nom: 'Pastille/Size/border-width', collection: 'components', type: 'FLOAT', etat: 'presente' });
+  const c = catalogueC86({ cle: 'ct', nom: 'Pastille/Size/stroke-weight', collection: 'components', type: 'FLOAT', etat: 'presente' });
   const r = releveC86();
   const resultat = proposerLesCorrections(r, c, controlerLesLibrariesAnciennes(r, c)).filter(({ code }) => code === 'C86');
   assert.equal(resultat.length, 4);

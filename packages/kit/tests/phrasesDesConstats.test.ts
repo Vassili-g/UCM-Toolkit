@@ -73,13 +73,13 @@ test('C32 groupé garde chaque forme à remplacer et chaque nom proposé', () =>
   const phrase = phraseDeConstat(cas.constat, contexteDe(cas), [cas.constat, autre]);
   assert.ok(phrase);
   const quoi = aplatirLesMorceaux(phrase.quoi);
-  assert.ok(quoi.includes('`stroke-weight`'));
-  assert.ok(quoi.includes('`Colors`'));
   assert.ok(quoi.includes('`border-width`'));
+  assert.ok(quoi.includes('`Colors`'));
+  assert.ok(quoi.includes('`stroke-weight`'));
   assert.ok(quoi.includes('`color`'));
   assert.ok(!quoi.includes('lié à aucun'));
   const geste = aplatirLesMorceaux(phrase.geste ?? []);
-  assert.ok(geste.includes('`Button/Size/border-width`'));
+  assert.ok(geste.includes('`Button/Size/stroke-weight`'));
   assert.ok(geste.includes('`Button/Color/background`'));
 });
 

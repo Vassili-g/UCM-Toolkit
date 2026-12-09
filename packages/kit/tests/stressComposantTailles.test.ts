@@ -78,7 +78,7 @@ test('Z1 : un C29 par champ, une correction vers le token de la propriété sauf
   assert.deepEqual(duOperateur('Z1').map(formes), [...Array(5).fill(['C29:correction']), ['C29:a-faire'], ...Array(6).fill(['C29:correction'])]);
   assert.ok(cas('Z1-1').attendus[0].apres!.nom!.endsWith('/padding-x'));
   assert.ok(cas('Z1-5').attendus[0].apres!.nom!.endsWith('/gap'));
-  assert.ok(cas('Z1-12').attendus[0].apres!.nom!.endsWith('/border-width'));
+  assert.ok(cas('Z1-12').attendus[0].apres!.nom!.endsWith('/stroke-weight'));
 });
 
 test('Z2 : chaque cas déclare la borne de la SPEC, une question pour un écart d\'au plus la borne, aucun candidat au-delà', () => {

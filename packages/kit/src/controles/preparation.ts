@@ -728,7 +728,7 @@ export function preparerLesTokens(
       famille = 'sizing';
     } else if (champ === 'itemSpacing') { propriete = 'gap'; famille = 'sizing'; }
     else if (proprietesDeComposantDuChamp(champ).includes('radius')) { propriete = 'radius'; famille = 'radius'; }
-    else if (champ === 'strokeWeight' || /^stroke(Top|Right|Bottom|Left)Weight$/.test(champ)) { propriete = 'border-width'; famille = 'stroke'; }
+    else if (champ === 'strokeWeight' || /^stroke(Top|Right|Bottom|Left)Weight$/.test(champ)) { propriete = 'stroke-weight'; famille = 'stroke'; }
     else { propriete = 'icon-size'; famille = 'icon'; }
     // Une liaison à reprendre vise exactement la variable liée : l'alias n'est pas cherché par la valeur.
     const candidats = cible ? [cible] : classerLesCandidats((indexDeLongueurs(catalogue).get(FAMILLES_DE_TAILLE[famille]) ?? []).filter((candidat) => clesDuLayout.has(candidat.variable.collection)), valeur).exacts;

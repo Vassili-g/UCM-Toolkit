@@ -103,6 +103,14 @@ test('les états tolérés gardent le déclencheur et la priorité de l’export
   assert.equal(termeRetenu(REGISTRE_ETATS, 'HOVER'), undefined);
 });
 
+test('`unselected` est un terme validé des états, `selected-false` sa forme tolérée, et ni l’un ni l’autre ne revient à `default`', () => {
+  assert.equal(termeRetenu(REGISTRE_ETATS, 'unselected')?.id, 'unselected');
+  assert.equal(termeRetenu(REGISTRE_ETATS, 'selected-false')?.id, 'unselected');
+  assert.equal(termeRetenu(REGISTRE_ETATS, 'rest')?.id, 'default');
+  assert.deepEqual(REGISTRE_ETATS.termes.find(({ id }) => id === 'default')?.toleres, ['rest', 'resting', 'normal']);
+  assert.equal(STATE_SELECTORS.unselected, STATE_SELECTORS.default, 'sans interaction, le non sélectionné s’exporte sans sélecteur');
+});
+
 test('les tailles connues gardent les deux échelles reconnues par l’exporteur', () => {
   assert.deepEqual([...SIZE_VALUES].sort(), [
     'tiny', 'small', 'medium', 'large', 'big', 'huge', 'extra-small', 'extra-large',

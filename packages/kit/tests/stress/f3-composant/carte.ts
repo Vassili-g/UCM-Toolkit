@@ -9,7 +9,7 @@ import type { CatalogueDeReference, ReleveDeComposant } from '../../../src/contr
 export const ROLES_DE_COULEUR = ['background', 'foreground', 'text', 'icon', 'border', 'ring'] as const;
 export type RoleDeCouleur = (typeof ROLES_DE_COULEUR)[number];
 
-export const PROPRIETES_DE_TAILLE = ['padding-x', 'padding-y', 'gap', 'radius', 'border-width'] as const;
+export const PROPRIETES_DE_TAILLE = ['padding-x', 'padding-y', 'gap', 'radius', 'stroke-weight'] as const;
 export type ProprieteDeTaille = (typeof PROPRIETES_DE_TAILLE)[number];
 
 /** Les layers de chaque variant ; les trois derniers n'existent qu'avec le drapeau « imbriqués ». */

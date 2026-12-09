@@ -86,13 +86,13 @@ const PORTEES_PRECISES: Record<RoleDeCouleur, readonly string[]> = {
   background: ['FRAME_FILL'], foreground: ['TEXT_FILL'], text: ['TEXT_FILL'], icon: ['SHAPE_FILL'], border: ['STROKE_COLOR'], ring: ['STROKE_COLOR'],
 };
 const PORTEES_DE_TAILLE: Record<ProprieteDeTaille, string> = {
-  'padding-x': 'GAP', 'padding-y': 'GAP', gap: 'GAP', radius: 'CORNER_RADIUS', 'border-width': 'STROKE_FLOAT',
+  'padding-x': 'GAP', 'padding-y': 'GAP', gap: 'GAP', radius: 'CORNER_RADIUS', 'stroke-weight': 'STROKE_FLOAT',
 };
 
 /** Les champs numériques de `Root`, et la propriété de composant qui les porte. */
 const CHAMPS_DE_ROOT: readonly (readonly [champ: string, propriete: ProprieteDeTaille])[] = [
   ['paddingLeft', 'padding-x'], ['paddingRight', 'padding-x'], ['paddingTop', 'padding-y'], ['paddingBottom', 'padding-y'],
-  ['itemSpacing', 'gap'], ['cornerRadius', 'radius'], ['strokeWeight', 'border-width'],
+  ['itemSpacing', 'gap'], ['cornerRadius', 'radius'], ['strokeWeight', 'stroke-weight'],
 ];
 
 const BASES_DE_COULEUR: Record<PaletteDuTheme, readonly [number, number, number]> = {
@@ -243,7 +243,7 @@ export function construireLeComposant(spec: SpecDeComposant): ComposantDeBase {
   const echelleDe = (propriete: ProprieteDeTaille): readonly number[] => {
     let echelle = longueurs.get(propriete);
     if (!echelle) {
-      echelle = melanger(mulberry32(graineDe(graine, `echelle:${propriete}`)), propriete === 'border-width' ? ECHELLE_D_EPAISSEURS : ECHELLE_DE_LONGUEURS);
+      echelle = melanger(mulberry32(graineDe(graine, `echelle:${propriete}`)), propriete === 'stroke-weight' ? ECHELLE_D_EPAISSEURS : ECHELLE_DE_LONGUEURS);
       longueurs.set(propriete, echelle);
     }
     return echelle;
@@ -380,7 +380,7 @@ export function construireLeComposant(spec: SpecDeComposant): ComposantDeBase {
     lier('Root', root, 'fills', couleur('background'), { indice: 0 });
     lier('Root', root, 'strokes', couleur('border'), { indice: 0 });
     for (const [champ, propriete] of CHAMPS_DE_ROOT) lier('Root', root, champ, taille(propriete));
-    root.strokeWeight = taille('border-width').jeton.pixels;
+    root.strokeWeight = taille('stroke-weight').jeton.pixels;
 
     const label = nouveauLayer('Label', 2, 'TEXT', root.id, [12, 16, 24, 16]);
     const plages = spec.plages === 2 ? [{ debut: 0, fin: 5 }, { debut: 5, fin: 10 }] : [{ debut: 0, fin: 10 }];
@@ -397,8 +397,8 @@ export function construireLeComposant(spec: SpecDeComposant): ComposantDeBase {
     const ring = nouveauLayer('Ring', 4, 'RECTANGLE', root.id, [0, 0, 48, 48]);
     ring.peintures.push(peinture('strokes'));
     lier('Ring', ring, 'strokes', couleur('ring'), { indice: 0 });
-    lier('Ring', ring, 'strokeWeight', taille('border-width'));
-    ring.strokeWeight = taille('border-width').jeton.pixels;
+    lier('Ring', ring, 'strokeWeight', taille('stroke-weight'));
+    ring.strokeWeight = taille('stroke-weight').jeton.pixels;
 
     if (spec.imbriques) {
       const glyph = nouveauLayer('Glyph', 5, 'INSTANCE', root.id, [4, 4, 16, 16]);

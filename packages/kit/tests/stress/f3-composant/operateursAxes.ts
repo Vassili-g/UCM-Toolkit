@@ -393,7 +393,7 @@ export function operateursAxes(base: ComposantDeBase, graine: number = GRAINE_PA
   // L4. Token d'une autre taille sur les cinq propriétés de Root (10).
   if (taille && taille.valeurs.length >= 2) {
     const champs: readonly (readonly [ProprieteDeTaille, string])[] = [
-      ['padding-x', 'paddingLeft'], ['padding-y', 'paddingTop'], ['gap', 'itemSpacing'], ['radius', 'cornerRadius'], ['border-width', 'strokeWeight'],
+      ['padding-x', 'paddingLeft'], ['padding-y', 'paddingTop'], ['gap', 'itemSpacing'], ['radius', 'cornerRadius'], ['stroke-weight', 'strokeWeight'],
     ];
     for (const [lu, sur] of [[taille.valeurs[0], taille.valeurs[1]], [taille.valeurs[1], taille.valeurs[0]]] as const) {
       for (const [propriete, champ] of champs) {

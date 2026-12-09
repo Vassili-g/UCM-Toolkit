@@ -1,5 +1,5 @@
 /** Propositions fondées sur une règle écrite et des faits relus. */
-import type { Collection } from '../referentiel/architecture.js';
+import { REGISTRE_PROPRIETES_COMPOSANT, type Collection } from '../referentiel/architecture.js';
 import { hexaDeFigma } from '../emplois/couleur.js';
 import { estLAxeDEtats, formeReconnue } from '../referentiel/reconnaissance.js';
 import { modeDuThemeReconnu } from '../referentiel/theme.js';
@@ -436,8 +436,8 @@ function familleLayoutCompatible(champ: string): FamilleDeLayout | undefined {
  * `padding`, qui vaut les quatre côtés, n'est pas un candidat d'un seul côté.
  */
 const PROPRIETES_PAR_CHAMP: Readonly<Record<string, readonly string[]>> = {
-  strokeweight: ['border-width'], borderwidth: ['border-width'],
-  stroketopweight: ['border-width'], strokerightweight: ['border-width'], strokebottomweight: ['border-width'], strokeleftweight: ['border-width'],
+  strokeweight: ['stroke-weight'], borderwidth: ['stroke-weight'],
+  stroketopweight: ['stroke-weight'], strokerightweight: ['stroke-weight'], strokebottomweight: ['stroke-weight'], strokeleftweight: ['stroke-weight'],
   cornerradius: ['radius'], radius: ['radius'],
   topleftradius: ['radius'], toprightradius: ['radius'], bottomleftradius: ['radius'], bottomrightradius: ['radius'],
   itemspacing: ['gap'], gap: ['gap'],
@@ -449,10 +449,16 @@ export function proprietesDeComposantDuChamp(champ: string): readonly string[] {
   return PROPRIETES_PAR_CHAMP[champ.toLowerCase()] ?? [];
 }
 
-/** Le premier terme d'une propriété de token (`padding` pour `padding-x`, `border` pour `border-width`) vers la famille de `layout` du champ que ce terme nomme. */
+/**
+ * Le premier terme d'une propriété de token (`padding` pour `padding-x`, `stroke` pour `stroke-weight`) vers la famille de `layout` du champ que ce terme nomme.
+ * Les formes tolérées du registre (`border-width`, `stroke-width`) y entrent aussi : un token écrit ainsi garde sa famille avant d'être renommé.
+ */
 const FAMILLE_PAR_PREMIER_TERME: ReadonlyMap<string, FamilleDeLayout> = new Map(Object.entries(PROPRIETES_PAR_CHAMP).flatMap(([champ, proprietes]) => {
   const famille = familleLayoutCompatible(champ);
-  return famille ? proprietes.map((propriete) => [propriete.split('-')[0], famille] as const) : [];
+  return famille ? proprietes.flatMap((propriete) => {
+    const terme = REGISTRE_PROPRIETES_COMPOSANT.termes.find(({ id }) => id === propriete);
+    return [propriete, ...(terme?.toleres ?? [])].map((forme) => [forme.split('-')[0], famille] as const);
+  }) : [];
 }));
 
 /** Les tailles d'un token de `components` qui prennent un cran de `sizing` quand leur valeur est sur l'échelle, et gardent sinon leur valeur propre (`TAILLES_LIBRES`). */
@@ -460,7 +466,7 @@ export const TAILLES_LIBRES: ReadonlySet<string> = new Set(['width', 'height']);
 
 /**
  * La famille de `layout` que la propriété d'un token de `components` désigne : `gap*`, `padding*`, `width` et `height` pour `sizing`, `radius*` pour
- * `radius`, `border*` pour `stroke`. Toute autre propriété n'a aucune famille de `layout`.
+ * `radius`, `stroke*` (et `border*`, forme tolérée) pour `stroke`. Toute autre propriété n'a aucune famille de `layout`.
  */
 export function familleDeLaProprieteDeToken(propriete: string): FamilleDeLayout | undefined {
   const terme = propriete.toLowerCase().split('-')[0];

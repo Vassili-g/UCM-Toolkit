@@ -18,7 +18,7 @@ import { statutDe } from './outils/statutDeCarte';
 
 const MODE = 'm';
 const trait: VariableDuCatalogue = { cle: 'trait', nom: 'Stroke/outline-weight', collection: 'layout', type: 'FLOAT', etat: 'presente', valeurs: { [MODE]: { valeur: 1 } } };
-const jeton: VariableDuCatalogue = { cle: 'k-bw', nom: 'Pastille/Size/border-width', collection: 'components', type: 'FLOAT', etat: 'presente', valeurs: { [MODE]: { alias: 'trait' } } };
+const jeton: VariableDuCatalogue = { cle: 'k-bw', nom: 'Pastille/Size/stroke-weight', collection: 'components', type: 'FLOAT', etat: 'presente', valeurs: { [MODE]: { alias: 'trait' } } };
 const catalogue = (...variables: VariableDuCatalogue[]): CatalogueDeReference => ({
   version: 1, library: null,
   collections: [
@@ -43,7 +43,7 @@ test('Appliquer relie le stroke weight lié à Layout au token du composant, et 
   const c = catalogue(jeton);
   const constats = proposerLesCorrections(releve, c, controlerCouches(releve, c)).filter((constat) => constat.code === 'C80');
   assert.deepEqual(constats.map((constat) => constat.correction?.apres.cle), ['k-bw']);
-  const a = atelierDEcriture({ locales: [{ id: 'V:trait', key: 'trait', name: 'Stroke/outline-weight' }, { id: 'V:bw', key: 'k-bw', name: 'Pastille/Size/border-width' }] });
+  const a = atelierDEcriture({ locales: [{ id: 'V:trait', key: 'trait', name: 'Stroke/outline-weight' }, { id: 'V:bw', key: 'k-bw', name: 'Pastille/Size/stroke-weight' }] });
   const jeu = a.layer('jeu', 'COMPONENT_SET', {});
   const frame = a.layer('cadre', 'FRAME', { strokeWeight: 1, boundVariables: { strokeWeight: { type: 'VARIABLE_ALIAS', id: 'V:trait' } } }, jeu);
   const rendu = await ecrireLeLot(constats.flatMap((constat) => (constat.correction ? [{ ...constat.correction, aRelire: { ...constat.correction.aRelire, axes: {} } }] : [])), {}, a.api as unknown as ApiDeLiaisons);
@@ -53,7 +53,7 @@ test('Appliquer relie le stroke weight lié à Layout au token du composant, et 
 const rangee = (extras: Partial<PreparationRangee['variables'][number]['layers'][number]> = {}): PreparationRangee => ({
   id: 'prep-1', creeLe: '2026-12-05T10:00:00.000Z',
   source: { fichier: 'Composants', cleDuFichier: null, jeu: { cle: 'k', nom: 'Pastille' } },
-  variables: [{ nom: 'components/pastille/size/border-width', type: 'FLOAT', cibles: { Default: 'layout/Stroke/outline-weight' }, layers: [{ id: 'cadre', variant: 'v0', champ: 'strokeWeight', liee: 'trait', ...extras }] }],
+  variables: [{ nom: 'components/pastille/size/stroke-weight', type: 'FLOAT', cibles: { Default: 'layout/Stroke/outline-weight' }, layers: [{ id: 'cadre', variant: 'v0', champ: 'strokeWeight', liee: 'trait', ...extras }] }],
   regles: [],
 });
 
@@ -63,17 +63,17 @@ test('la liaison à remplacer survit au texte échangé et s’écrit avec le no
   if (!lue.lue) return;
   const [variable] = lue.preparation.variables;
   assert.equal(variable.layers[0].liee, 'trait');
-  const rendu = liaisonsDeLaPreparation(lue.preparation, releve, new Map([['components/pastille/size/border-width', ['k-bw']]]));
+  const rendu = liaisonsDeLaPreparation(lue.preparation, releve, new Map([['components/pastille/size/stroke-weight', ['k-bw']]]));
   assert.deepEqual(rendu.corrections.map(({ sorte, cible, avant, apres, aRelire }) => ({ sorte, cible, avant, apres, regleAvant: aRelire.avant })), [{
     sorte: 'liaison', cible: { layer: 'cadre', champ: 'strokeWeight', variable: 'trait' }, avant: 'Stroke/outline-weight',
-    apres: { cle: 'k-bw', nom: 'components/pastille/size/border-width' }, regleAvant: 'Stroke/outline-weight',
+    apres: { cle: 'k-bw', nom: 'components/pastille/size/stroke-weight' }, regleAvant: 'Stroke/outline-weight',
   }]);
 });
 
 test('une liaison déjà remplacée, ou une clé liée qui n’est plus la bonne, n’est pas proposée de nouveau', () => {
-  const autre: LayerLu = { ...cadre, liaisons: [{ ...cadre.liaisons[0], variable: { ...cadre.liaisons[0].variable, cle: 'k-bw', nom: 'Pastille/Size/border-width' } }] };
+  const autre: LayerLu = { ...cadre, liaisons: [{ ...cadre.liaisons[0], variable: { ...cadre.liaisons[0].variable, cle: 'k-bw', nom: 'Pastille/Size/stroke-weight' } }] };
   const relu: ReleveDeComposant = { ...releve, variants: [{ ...releve.variants[0], layers: [autre] }] };
-  const rendu = liaisonsDeLaPreparation(rangee(), relu, new Map([['components/pastille/size/border-width', ['k-bw']]]));
+  const rendu = liaisonsDeLaPreparation(rangee(), relu, new Map([['components/pastille/size/stroke-weight', ['k-bw']]]));
   assert.deepEqual([rendu.corrections.length, rendu.ecartees], [0, 1]);
 });
 

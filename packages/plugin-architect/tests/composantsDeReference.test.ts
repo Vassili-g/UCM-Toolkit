@@ -263,7 +263,7 @@ function button(texteClair = false): Monde {
           name: '.sizeWrapperButton', variantProperties: { Size: 'Medium' }, componentProperties: { Size: { type: 'VARIANT', value: 'Medium' } }, isExposedInstance: false,
           absoluteBoundingBox: { x: 0, y: 0, width: 125, height: 44 }, width: 125, height: 44, layoutMode: 'HORIZONTAL', itemSpacing: 0, paddingLeft: 0, paddingRight: 0, paddingTop: 0, paddingBottom: 0, cornerRadius: 0,
           layoutSizingHorizontal: 'HUG', layoutSizingVertical: 'HUG',
-          boundVariables: { ...liaisonsDeTaille('Medium'), strokeWeight: alias(b.variable('button-bordure', 'c', 'Button/Size/Medium/border-width', 'FLOAT', alias('l-zero'))) },
+          boundVariables: { ...liaisonsDeTaille('Medium'), strokeWeight: alias(b.variable('button-bordure', 'c', 'Button/Size/Medium/stroke-weight', 'FLOAT', alias('l-zero'))) },
           strokeWeight: 1,
           fills: plein ? [b.peinture(role('background'), blanc)] : [],
           ...(plein ? {} : { strokes: [b.peinture(role('border'))], strokeAlign: 'INSIDE' }),
@@ -299,7 +299,7 @@ function button(texteClair = false): Monde {
 //   Aucun C49 : le label `Suivant` et les flèches `arrow-left-long` vivent sous l'instance du wrapper ; le relevé les lit et C49 les mesure (D31),
 //         noir sur blanc dans chaque état, ce qui passe. Le test suivant les fait échouer pour le montrer.
 //   Aucun C42, C45 ni C19 : les règles de Button couvrent ses booléens propres `iconLeft`, `iconRight`, `label` et `@icons` pour les deux flèches. L'axe Size de la pièce non exposée ne fait pas partie de cette API.
-//   C93 : les 6 variants Contained (2 couleurs x 3 états) lient l'épaisseur du contour de l'enveloppe à `border-width`, sans contour visible :
+//   C93 : les 6 variants Contained (2 couleurs x 3 états) lient l'épaisseur du contour de l'enveloppe à `stroke-weight`, sans contour visible :
 //         la liaison ne dessine rien. Un variant Outlined a son contour et garde sa liaison.
 const ATTENDUS_DE_BUTTON: readonly Attendu[] = [
   ['C43', 'corriger', 'regles', 'regles:C43'],
@@ -338,7 +338,7 @@ function alert(): Monde {
   const b = atelier();
   const jeton = (palette: string, variante: string, role: string) =>
     b.variable(`alert-${palette}-${variante}-${role}`, 'c', `Alert/Color/${palette}/${variante}/${role}`, 'COLOR', alias(role === 'background' ? 't-fond' : 't-texte'));
-  for (const propriete of ['gap', 'padding-x', 'padding-y', 'radius', 'border-width', 'icon-size']) {
+  for (const propriete of ['gap', 'padding-x', 'padding-y', 'radius', 'stroke-weight', 'icon-size']) {
     b.variable(`alert-${propriete}`, 'c', `Alert/Size/md/${propriete}`, 'FLOAT', alias(propriete === 'radius' ? 'l-rayon' : propriete === 'icon-size' ? 'l-icone' : 'l-zero'));
   }
   const liaisons = {
@@ -375,7 +375,7 @@ function alert(): Monde {
       const remplie = variante === 'Filled';
       variants.push(b.calque(`variant-${id}`, 'COMPONENT', {
         name: `Type=${type}, Variant=${variante}`, key: `cle-${id}`, variantProperties: { Type: type, Variant: variante }, layoutMode: 'HORIZONTAL', itemSpacing: 0, paddingLeft: 0, paddingRight: 0, paddingTop: 0, paddingBottom: 0, cornerRadius: 0,
-        boundVariables: remplie ? liaisons : { ...liaisons, strokeWeight: alias('alert-border-width') },
+        boundVariables: remplie ? liaisons : { ...liaisons, strokeWeight: alias('alert-stroke-weight') },
         absoluteBoundingBox: { x: 0, y: 0, width: 380, height: 72 }, width: 380, height: 72,
         fills: remplie ? [b.peinture(role('background'), blanc)] : [],
         ...(remplie ? {} : { strokes: [b.peinture(role('border'))], strokeWeight: 1, strokeAlign: 'INSIDE' }),
