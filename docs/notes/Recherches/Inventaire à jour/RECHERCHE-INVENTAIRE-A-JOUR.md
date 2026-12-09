@@ -169,3 +169,10 @@ Les signes, les alertes, les signaux, les icônes de la fixture, les référence
 | Q2. Quel exemple de contrat montrer en section 5 ? | Garder le Button 14.0 de la recette, avec son numéro, jusqu’au réexport de la recette de P22 (case 11.4), puis passer au contrat 15.0. Les lignes du tableau des champs décrivent déjà 15.0. |
 | Q3. Les pistes P37 à P42, dont le plan est achevé, s’archivent-elles maintenant ? | Oui, une par une avec la skill `archiver-un-sujet`. La Roadmap les range déjà dans Terminés ; l’archivage retire leurs documents de l’arbre. |
 | Q4. `npm run agents:diff` nomme-t-il les sections du gabarit à relire ? | Oui. Une table section → sources dans `docs/inventaire/sources.json` dit quelle section décrit quel code ; la skill `archiver-un-sujet` relit ces sections avant d’archiver. Sans elle, le texte dérivera de nouveau à la prochaine piste. |
+
+## Décisions du mainteneur
+
+1. Q1 : le panneau des variables montre les valeurs de la référence du kit, selon la recommandation.
+2. Q2 : la section 5 garde le Button 14.0 de la recette jusqu’au réexport de P22.
+3. Q3 : P37 à P42 s’archivent, une piste par commit, chaque suppression confirmée par le mainteneur.
+4. Q4 : `npm run agents:diff` nomme les sections du gabarit à relire, et la skill `archiver-un-sujet` les fait relire.
