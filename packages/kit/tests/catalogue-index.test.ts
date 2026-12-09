@@ -12,14 +12,15 @@ function catalogue(variables: VariableDuCatalogue[]): CatalogueDeReference {
   return { version: 1, library: null, collections: [], variables };
 }
 
-/** La recherche d'avant l'index : l'oracle. */
+/** La recherche d'avant l'index : l'oracle. Une clé désigne sa variable ; un nom que plusieurs clés portent ne désigne rien (P31, 3.32). */
 function reference(c: CatalogueDeReference, cleOuNom: string, collection?: string): VariableDuCatalogue | 'absente' {
   const parCle = c.variables.find((v) => v.cle === cleOuNom);
   if (parCle) return parCle;
-  return c.variables.find((v) => v.nom === cleOuNom && (collection === undefined || v.collection === collection)) ?? 'absente';
+  const memes = c.variables.filter((v) => v.nom === cleOuNom && (collection === undefined || v.collection === collection));
+  return memes.length === 1 ? memes[0] : 'absente';
 }
 
-test('collisions de clés et de noms : priorité clé puis nom, premier doublon', () => {
+test('collisions de clés et de noms : la clé désigne sa variable, un nom porté par plusieurs clés ne désigne rien', () => {
   const c = catalogue([
     variable('a', 'b', 'c1'),
     variable('b', 'x', 'c1'),
@@ -36,7 +37,10 @@ test('collisions de clés et de noms : priorité clé puis nom, premier doublon'
     assert.equal(variableDuCatalogue(c, cleOuNom, collection), reference(c, cleOuNom, collection), `${cleOuNom} ${collection}`);
   }
   assert.equal(variableDuCatalogue(c, 'b'), c.variables[1], 'la clé l\'emporte sur le nom');
-  assert.equal(variableDuCatalogue(c, 'dup'), c.variables[3]);
+  assert.equal(variableDuCatalogue(c, 'dup'), 'absente', 'trois clés portent ce nom : aucune n’est choisie par son rang');
+  assert.equal(variableDuCatalogue(c, 'dup', 'c1'), c.variables[3], 'une seule clé dans cette collection');
+  assert.equal(variableDuCatalogue(c, 'dup', 'c2'), 'absente', 'deux clés dans cette collection');
+  assert.equal(variableDuCatalogue(c, 'x'), c.variables[1]);
   assert.equal(variableParCle(c, 'k1'), c.variables[3]);
   assert.equal(variableParCle(c, 'dup'), undefined, 'aucun repli sur le nom');
 });
@@ -130,4 +134,16 @@ test('une variable se retrouve par son chemin complet dans les deux écritures, 
   assert.equal(variableParCheminComplet(c, 'theme/primary/solid', 'u')?.cle, '2');
   assert.equal(variableParCheminComplet(c, 'theme/radius/md', 't')?.cle, '3');
   assert.equal(variableParCheminComplet(c, 'primary/solid'), undefined);
+});
+
+test('P31 3.32 : un chemin se retrouve quelle que soit la casse, et deux variables qui ne diffèrent que par elle restent deux candidates', () => {
+  const theme = collectionDe('t', 'theme', 'theme');
+  const c: CatalogueDeReference = {
+    version: 1, library: null, collections: [theme],
+    variables: [variable('1', 'Primary/Solid/default', 't'), variable('2', 'secondary/solid/default', 't'), variable('3', 'Secondary/Solid/Default', 't')],
+  };
+  assert.equal(variableParCheminComplet(c, 'theme/primary/solid/default')?.cle, '1', 'l’écriture en minuscules retrouve la variable écrite en capitales');
+  assert.equal(variableParCheminComplet(c, 'theme/Primary/Solid/default')?.cle, '1');
+  assert.deepEqual(variablesParCheminComplet(c, 'theme/secondary/solid/default').map((v) => v.cle), ['2', '3'], 'deux clés pour une forme : deux candidates');
+  assert.equal(variableParCheminComplet(c, 'theme/secondary/solid/default'), undefined);
 });

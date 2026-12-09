@@ -31,6 +31,17 @@ const titreDeLaQuestion = (question: Question): string => {
   return question.indice ?? question.id;
 };
 
+/**
+ * Ce que le candidat dit sous son nom. Un candidat sans clé garde la description de son terme. Un candidat que d'autres variables de même nom
+ * partagent montre sa collection, et sa référence seulement quand un autre candidat a aussi cette collection (P31, 3.32).
+ */
+export function detailDuCandidat(candidat: Question['candidats'][number], candidats: Question['candidats']): string {
+  if (candidat.cle === undefined) return T.preparationDescriptions[candidat.nom] ?? '';
+  if (candidat.collection === undefined) return T.preparationCandidatDeLaCle(candidat.cle);
+  const memeCollection = candidats.some((autre) => autre !== candidat && autre.cle !== undefined && autre.collection === candidat.collection);
+  return memeCollection ? T.preparationCandidatDeLaCle(candidat.cle, candidat.collection) : T.preparationCandidatDeLaCollection(candidat.collection);
+}
+
 /** Une question de nom sans candidat (un layer au nom par défaut) ne se répond que par une saisie. */
 export const demandeUneSaisie = (question: Question): boolean => question.id.startsWith('nom:') && question.candidats.length === 0;
 
@@ -261,7 +272,7 @@ export function monterPreparation(etat: Etat): Preparation {
           const titreOption = document.createElement('span'); titreOption.className = 'titre';
           const terme = document.createElement('span'); terme.className = 'ch'; terme.textContent = candidat.nom;
           const definition = document.createElement('span'); definition.className = 'meta';
-          definition.textContent = candidat.cle === undefined ? T.preparationDescriptions[candidat.nom] ?? '' : T.preparationCandidatDeLaCle(candidat.cle);
+          definition.textContent = detailDuCandidat(candidat, question.candidats);
           titreOption.append(terme, definition);
           choix.append(radio, titreOption);
           const cibles = document.createElement('div'); cibles.className = 'option-cibles';

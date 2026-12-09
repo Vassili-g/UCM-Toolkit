@@ -63,7 +63,7 @@ test('la liaison à remplacer survit au texte échangé et s’écrit avec le no
   if (!lue.lue) return;
   const [variable] = lue.preparation.variables;
   assert.equal(variable.layers[0].liee, 'trait');
-  const rendu = liaisonsDeLaPreparation(lue.preparation, releve, new Map([['components/pastille/size/border-width', 'k-bw']]));
+  const rendu = liaisonsDeLaPreparation(lue.preparation, releve, new Map([['components/pastille/size/border-width', ['k-bw']]]));
   assert.deepEqual(rendu.corrections.map(({ sorte, cible, avant, apres, aRelire }) => ({ sorte, cible, avant, apres, regleAvant: aRelire.avant })), [{
     sorte: 'liaison', cible: { layer: 'cadre', champ: 'strokeWeight', variable: 'trait' }, avant: 'Stroke/outline-weight',
     apres: { cle: 'k-bw', nom: 'components/pastille/size/border-width' }, regleAvant: 'Stroke/outline-weight',
@@ -73,7 +73,7 @@ test('la liaison à remplacer survit au texte échangé et s’écrit avec le no
 test('une liaison déjà remplacée, ou une clé liée qui n’est plus la bonne, n’est pas proposée de nouveau', () => {
   const autre: LayerLu = { ...cadre, liaisons: [{ ...cadre.liaisons[0], variable: { ...cadre.liaisons[0].variable, cle: 'k-bw', nom: 'Pastille/Size/border-width' } }] };
   const relu: ReleveDeComposant = { ...releve, variants: [{ ...releve.variants[0], layers: [autre] }] };
-  const rendu = liaisonsDeLaPreparation(rangee(), relu, new Map([['components/pastille/size/border-width', 'k-bw']]));
+  const rendu = liaisonsDeLaPreparation(rangee(), relu, new Map([['components/pastille/size/border-width', ['k-bw']]]));
   assert.deepEqual([rendu.corrections.length, rendu.ecartees], [0, 1]);
 });
 

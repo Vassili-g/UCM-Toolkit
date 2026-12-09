@@ -63,8 +63,11 @@ export interface CibleDeSaisie {
 
 export interface Question {
   id: string;
-  /** `valeur` : la valeur en pixels d'un candidat dont la valeur n'est pas celle lue (C29 proche). */
-  candidats: { cle?: string; nom: string; valeur?: number }[];
+  /**
+   * `valeur` : la valeur en pixels d'un candidat dont la valeur n'est pas celle lue (C29 proche). `collection` : le nom de la collection d'un
+   * candidat que plusieurs variables de même chemin partagent (P31, 3.32) ; avec `cle`, il le distingue des autres.
+   */
+  candidats: { cle?: string; collection?: string; nom: string; valeur?: number }[];
   indice?: string;
   /**
    * Une question à champ libre : le designer écrit un nom pour chaque cible, que `validerUnNomDeCalque` contrôle ; `candidats` reste vide.

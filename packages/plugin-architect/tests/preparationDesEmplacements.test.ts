@@ -99,7 +99,7 @@ function ouvrir(releve: ReleveDeComposant, reponses: Record<string, string>, con
     root: { getSharedPluginData: (espace: string, cle: string) => (espace === ESPACE_ARCHITECT && cle === CLE_ARCHITECTURE_DU_FICHIER ? texteDeLArchitectureDuFichier(true) : '') },
   };
   const contexte: Contexte = { figma: figma as unknown as PluginAPI, envoyer: (message) => messages.push(message), surveillerLeDocument() {} };
-  const publiees = new Map(plan.variables.map(({ nom }, rang) => [nom, `cle-${rang}`] as const));
+  const publiees = new Map(plan.variables.map(({ nom }, rang) => [nom, [`cle-${rang}`]] as const));
   const acces: Acces = {
     catalogue: async () => CATALOGUE, publiees: async () => publiees,
     creer: async () => { throw new Error('la création des variables n’est pas rejouée ici'); },

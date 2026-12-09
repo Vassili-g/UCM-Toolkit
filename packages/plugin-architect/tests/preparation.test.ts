@@ -13,7 +13,7 @@ import {
 import {
   commencerUneAnalyse, correctionsDeLAnalyse, prendreLaPlaceDUneEcriture, reinitialiserLAnalyse, retenirLesCorrections,
 } from '../src/sandbox/analyse';
-import { couleursEnDur, demandeUneSaisie, reponseSaisie } from '../src/ui/preparation';
+import { couleursEnDur, demandeUneSaisie, detailDuCandidat, reponseSaisie } from '../src/ui/preparation';
 import { TEXTES_PREPARATION } from '../src/ui/textes/preparation';
 import type { Contexte } from '../src/sandbox/contexte';
 import { TYPES, traiterAvec, variablesPubliees, type Acces } from '../src/sandbox/preparation';
@@ -21,7 +21,7 @@ import type { ResultatDeCreation } from '../src/ecriture/variables';
 
 const FOND = 'components/alert/color/danger/soft/background';
 
-function banc(options: { declaration?: boolean; catalogue?: CatalogueDeReference | null; publiees?: ReadonlyMap<string, string | readonly string[]> | null; creer?: Acces['creer'] } = {}) {
+function banc(options: { declaration?: boolean; catalogue?: CatalogueDeReference | null; publiees?: ReadonlyMap<string, readonly string[]> | null; creer?: Acces['creer'] } = {}) {
   const stockage = new Map<string, unknown>();
   const envoyes: PluginMessage[] = [];
   const figma = {
@@ -36,7 +36,7 @@ function banc(options: { declaration?: boolean; catalogue?: CatalogueDeReference
   const appels: PreparationRangee[] = [];
   const acces: Acces = {
     catalogue: async () => (options.catalogue === undefined ? catalogue() : options.catalogue),
-    publiees: async () => (options.publiees === undefined ? new Map([[FOND, 'cle-1']]) : options.publiees),
+    publiees: async () => (options.publiees === undefined ? new Map([[FOND, ['cle-1']]]) : options.publiees),
     creer: async (preparation, opts) => { appels.push(preparation); return (options.creer ?? (async () => resultat()))(preparation, opts); },
     renommer: async () => ({ ecrites: [], sautees: [] }),
     fichier: () => ({ nom: 'Composants', cle: 'abc' }),
@@ -459,4 +459,19 @@ test('P31 3.24 (4) : le plan et le message du retour portent l’instance non lu
   await b.traiter({ type: 'lier-preparation', analyse: ancien, preparation: 'prep-1' }, b.contexte);
   assert.deepEqual(b.dernier('liaisons-preparees').couverture, { etat: 'inconnue', nonLues: [] });
   reinitialiserLAnalyse();
+});
+
+test('P31 3.32 : deux candidats de même nom se montrent par leur collection, la référence seulement quand la collection est aussi la même', () => {
+  const T = TEXTES_PREPARATION;
+  const nom = 'components/Button/color/background';
+  const deuxCollections = [{ cle: 'k-1', collection: 'components', nom }, { cle: 'k-2', collection: 'components 2', nom }];
+  const details = deuxCollections.map((candidat) => detailDuCandidat(candidat, deuxCollections));
+  assert.deepEqual(details, [T.preparationCandidatDeLaCollection('components'), T.preparationCandidatDeLaCollection('components 2')]);
+  assert.ok(details.every((detail) => !detail.includes('k-1') && !detail.includes('k-2')), 'aucune référence quand la collection suffit');
+
+  const memeCollection = [{ cle: 'k-1', collection: 'theme', nom: 'theme/Primary/solid' }, { cle: 'k-2', collection: 'theme', nom: 'theme/primary/solid' }];
+  assert.deepEqual(memeCollection.map((candidat) => detailDuCandidat(candidat, memeCollection)), [T.preparationCandidatDeLaCle('k-1', 'theme'), T.preparationCandidatDeLaCle('k-2', 'theme')]);
+
+  assert.equal(detailDuCandidat({ cle: 'k-3', nom }, [{ cle: 'k-3', nom }]), T.preparationCandidatDeLaCle('k-3'), 'sans collection connue, la référence reste le seul repère');
+  assert.equal(detailDuCandidat({ nom: 'surface' }, [{ nom: 'surface' }]), T.preparationDescriptions.surface ?? '');
 });
