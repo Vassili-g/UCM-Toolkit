@@ -127,7 +127,7 @@ Formes d'objets nouvelles, toutes construites comme les mentions de P42 (un sign
 
 - [x] 7.1 Tableau des phrases. (local, `_local/p43/phrases/`) Dépend de : 2.3, 5.1, 6.1.
   - Objectif : un script local rend une ligne par code et genre (Architect, depuis le kit), par constat de Palettes et par constat gardé de l'Exporter. Chaque ligne donne la phrase d'aujourd'hui, les règles R qui la visent et le retour du mainteneur s'il y en a un.
-- [ ] 7.2 Réécriture par Codex. Dépend de : 7.1.
+- [x] 7.2 Réécriture par Codex. (79f003b1, af04896d, b5a22045) Dépend de : 7.1.
   - Objectif : une session Codex par lot de codes réécrit les phrases dans le kit, `packages/plugin-palettes/src/i18n/` et l'Exporter, avec la skill `rediger-diagnostics-ucm`, les règles R et les retours sur A11 et A16. Le prompt suit la skill `rediger-prompt-codex`.
   - Fin : `npm test`, `node scripts/controle-style.mjs` sur les fichiers touchés, relecture de chaque phrase par la conversation principale.
 - [ ] 7.3 (mainteneur) Relire le tableau des phrases réécrites.
