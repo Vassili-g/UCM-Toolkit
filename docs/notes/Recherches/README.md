@@ -30,7 +30,6 @@ produit, partir des références de [docs/README.md](../../README.md) et du code
 | [Recreation des composants][recreation-des-composants] | Relever les composants de la bibliothèque React existante et les recréer en UCM dans Figma sans rien perdre | Recherche en cours. |
 | [Construction des composants][construction-des-composants] | Faire construire par UCM Architect les variants, la collection et les liaisons d'un composant | Recherche en cours. |
 | [Synchronisation des icones][synchronisation-des-icones] | Tenir à jour dans Figma les icônes FontAwesome que le code emploie. | Recherche en cours. |
-| [Exporter sans controles][exporter-sans-controles] | Contrôles de l'Exporter à retirer, à garder ou à déplacer dans Architect. | Recherche en cours. |
 | [Corpus de composants][corpus-de-composants] | Kits Figma publics capturés et rejoués comme banc de test du moteur. | Recherche en cours. |
 | [Nommage des calques][nommage-des-calques] | Signaler les calques sans nom ou mal nommés d'un composant. | Recherche en cours. |
 | [Couleur des icones posees][couleur-des-icones-posees] | Signaler une icône posée dans un composant qui garde la couleur d'aperçu du maître d'Icon. | Recherche en cours. |
@@ -85,6 +84,7 @@ Leurs recettes Figma reportées restent dans leurs plans.
 
 | Sujet | Utilité | Statut |
 |---|---|---|
+| [Exporter sans controles][exporter-sans-controles] | Contrôles de l'Exporter à retirer, à garder ou à déplacer dans Architect (P33). | Implémenté et archivé ; la règle vit dans `packages/plugin-exporter/invariants/diagnostics.md` et la SPEC de l'Exporter. |
 | [Fiabilisation d'Architect][fiabilisation-d'architect] | Rendre chaque constat d'Architect juste sur un composant réel, avec sa cause et son geste (P36). | Implémenté et archivé ; les règles vivent dans `packages/kit/src/controles/` et leurs tests. |
 | [Chaîne UCM][chaine-ucm] | La visualisation de la chaîne dans l'inventaire et en plein écran, calculée depuis le dépôt (P29). | Implémenté et archivé ; le code vit dans `docs/inventaire/chaine/`, et la recherche et le plan se lisent au commit 344245d8. |
 | [Parametres partages][parametres-partages] | Suivre chaque paramètre d'UCM de son producteur à son dernier lecteur, et garder chaque copie par un test (P27). | Implémenté et archivé ; `parametres.json` et son test restent dans le dossier, et [la recherche et le plan][parametres-partages-archive] se lisent au commit 05258ab0. Les recettes Figma restantes sont dans `VALIDATIONS-MVP.md`. |
@@ -153,7 +153,7 @@ Leurs recettes Figma reportées restent dans leurs plans.
 [recreation-des-composants]: ./Recreation%20des%20composants/RECHERCHE-RECREATION-DES-COMPOSANTS.md
 [construction-des-composants]: ./Construction%20des%20composants/RECHERCHE-CONSTRUCTION-DES-COMPOSANTS.md
 [synchronisation-des-icones]: ./Synchronisation%20des%20icones/RECHERCHE-SYNCHRONISATION-DES-ICONES.md
-[exporter-sans-controles]: ./Exporter%20sans%20controles/RECHERCHE-EXPORTER-SANS-CONTROLES.md
+[exporter-sans-controles]: https://github.com/Vassili-g/UCM-Toolkit/blob/2606aab4/docs/notes/Recherches/Exporter%20sans%20controles/RECHERCHE-EXPORTER-SANS-CONTROLES.md
 [corpus-de-composants]: ./Corpus%20de%20composants/RECHERCHE-CORPUS-DE-COMPOSANTS.md
 [nommage-des-calques]: ./Nommage%20des%20calques/RECHERCHE-NOMMAGE-DES-CALQUES.md
 [couleur-des-icones-posees]: ./Couleur%20des%20icones%20posees/RECHERCHE-COULEUR-DES-ICONES-POSEES.md

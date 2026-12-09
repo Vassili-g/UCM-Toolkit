@@ -9,7 +9,7 @@ P34 fait poser par UCM Architect un sceau daté sur un composant qui passe tous 
 
 ## Décisions déjà prises
 
-Elles viennent de la [recherche de P33](../Exporter%20sans%20controles/RECHERCHE-EXPORTER-SANS-CONTROLES.md#décisions-du-mainteneur).
+Elles viennent de la [recherche de P33](https://github.com/Vassili-g/UCM-Toolkit/blob/2606aab4/docs/notes/Recherches/Exporter%20sans%20controles/RECHERCHE-EXPORTER-SANS-CONTROLES.md#décisions-du-mainteneur).
 
 - Le sceau ne se pose pas tant qu'un point « à vérifier » reste ouvert. Le designer écarte un tel point avec Ignorer, et le sceau se pose ensuite.
 - Un point ignoré reste dans `meta.diagnostics` du contrat.

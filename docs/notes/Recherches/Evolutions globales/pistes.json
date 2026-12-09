@@ -1534,6 +1534,7 @@
       "sujet": "Plugin Exporter",
       "recherche": "docs/notes/Recherches/Exporter sans controles/RECHERCHE-EXPORTER-SANS-CONTROLES.md",
       "plan": "docs/notes/Recherches/Exporter sans controles/PLAN-P33.md",
+      "archive": "2606aab4",
       "resume": "Ce qu'il fait : UCM Exporter ne juge plus la structure, les liaisons ni les noms du composant, puisque UCM Architect les contrôle et les corrige mieux. L'Exporter garde la lecture du composant, l'écriture du contrat et la publication, et lit le sceau de P34 pour savoir si le composant est fiable. En structure libre non plus, l'Exporter ne contrôle rien : le designer fiabilise le composant avec le mode structure libre d'Architect (P31). Le retrait se fait par la case 4.3 du plan de P23, sans attendre P34 : aucun constat du moteur ne bloque la publication aujourd'hui (verdictDePrevol), donc le retrait ne perd aucune garde. Où : `packages/plugin-exporter/`, et `packages/kit/` si une règle n'a plus qu'un lecteur. Pourquoi : deux plugins qui jugent le même composant donnent deux verdicts à tenir d'accord, et le designer corrige seulement dans Architect.",
       "importance": "moyenne",
       "raisonImportance": "Un contrôle tenu en double finit par diverger, et le designer reçoit dans l'Exporter un constat qu'il ne peut pas corriger sur place.",
