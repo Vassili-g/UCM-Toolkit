@@ -31,12 +31,6 @@ produit, partir des références de [docs/README.md](../../README.md) et du code
 | [Construction des composants][construction-des-composants] | Faire construire par UCM Architect les variants, la collection et les liaisons d'un composant | Recherche en cours. |
 | [Synchronisation des icones][synchronisation-des-icones] | Tenir à jour dans Figma les icônes FontAwesome que le code emploie. | Recherche en cours. |
 | [Corpus de composants][corpus-de-composants] | Kits Figma publics capturés et rejoués comme banc de test du moteur. | Recherche en cours. |
-| [Nommage des calques][nommage-des-calques] | Signaler les calques sans nom ou mal nommés d'un composant. | Recherche en cours. |
-| [Couleur des icones posees][couleur-des-icones-posees] | Signaler une icône posée dans un composant qui garde la couleur d'aperçu du maître d'Icon. | Recherche en cours. |
-| [Tokens de taille du composant][tokens-de-taille-du-composant] | Lire un token de taille qui finit par son cran, et dire la forme attendue dans C32 | Recherche en cours. |
-| [Constats du rapport de Button][constats-du-rapport-de-button] | Diagnostic du rapport d'UCM Architect sur Button du 4 décembre et plan des corrections du kit. | Recherche en cours. |
-| [Couleurs des pieces internes][couleurs-des-pieces-internes] | Juger les couleurs d'une pièce interne depuis son hôte, même analysée seule. | Recherche en cours. |
-| [Langage visuel des mentions][langage-visuel-des-mentions] | Forme commune, portée par le kit, des mentions de variante, composant, layer et token dans les constats des plugins | Recherche en cours. |
 | [Sceau de validation][sceau-de-validation] | Définir l'empreinte et le sceau qu'UCM Architect pose sur un composant validé, et que l'Exporter relit avant de publier. | Recherche en cours. |
 | [Lisibilité des constats][lisibilite-des-constats] | Généraliser les retours du mainteneur sur le catalogue des constats, définir les archétypes de la carte commune et les valider en maquettes statiques avant le plan. | Recherche en cours. |
 | [Inventaire à jour][inventaire-a-jour] | Écarts entre l’inventaire et les livraisons, panneau des variables, garde des sections. | Recherche en cours. |
@@ -84,6 +78,12 @@ Leurs recettes Figma reportées restent dans leurs plans.
 
 | Sujet | Utilité | Statut |
 |---|---|---|
+| [Langage visuel des mentions][langage-visuel-des-mentions] | Forme commune, portée par le kit, des mentions de variante, composant, layer et token dans les constats des plugins (P42). | Implémenté et archivé ; le modèle des mentions vit dans `packages/kit/src/referentiel/mentions.ts` et leur rendu dans le socle. |
+| [Couleurs des pieces internes][couleurs-des-pieces-internes] | Juger les couleurs d'une pièce interne depuis son hôte, même analysée seule (P41). | Implémenté et archivé ; le jugement depuis l'hôte vit dans `packages/kit/src/controles/couleursDesPieces.ts` et `packages/kit/invariants/referentiel.md`. |
+| [Constats du rapport de Button][constats-du-rapport-de-button] | Diagnostic du rapport d'UCM Architect sur Button du 4 décembre et plan des corrections du kit (P40). | Implémenté et archivé ; C93 et le seuil des garanties vivent dans `packages/kit/src/controles/` et `packages/kit/invariants/versionnage.md`. |
+| [Tokens de taille du composant][tokens-de-taille-du-composant] | Lire un token de taille qui finit par son cran, et dire la forme attendue dans C32 (P39). | Implémenté et archivé ; la forme `Composant/Size/<cran>` vit dans `packages/kit/invariants/referentiel.md`. |
+| [Couleur des icones posees][couleur-des-icones-posees] | Signaler une icône posée dans un composant qui garde la couleur d'aperçu du maître d'Icon (P38). | Implémenté et archivé ; C92 vit dans `packages/kit/src/controles/` et `packages/plugin-architect/invariants/explorateur.md`. |
+| [Nommage des calques][nommage-des-calques] | Signaler les calques sans nom ou mal nommés d'un composant (P37). | Implémenté et archivé ; la recherche reste, citée par le code, et les règles C89 à C91 vivent dans `packages/kit/src/controles/` et leurs tests. |
 | [Exporter sans controles][exporter-sans-controles] | Contrôles de l'Exporter à retirer, à garder ou à déplacer dans Architect (P33). | Implémenté et archivé ; la règle vit dans `packages/plugin-exporter/invariants/diagnostics.md` et la SPEC de l'Exporter. |
 | [Fiabilisation d'Architect][fiabilisation-d'architect] | Rendre chaque constat d'Architect juste sur un composant réel, avec sa cause et son geste (P36). | Implémenté et archivé ; les règles vivent dans `packages/kit/src/controles/` et leurs tests. |
 | [Chaîne UCM][chaine-ucm] | La visualisation de la chaîne dans l'inventaire et en plein écran, calculée depuis le dépôt (P29). | Implémenté et archivé ; le code vit dans `docs/inventaire/chaine/`, et la recherche et le plan se lisent au commit 344245d8. |
@@ -156,11 +156,11 @@ Leurs recettes Figma reportées restent dans leurs plans.
 [exporter-sans-controles]: https://github.com/Vassili-g/UCM-Toolkit/blob/2606aab4/docs/notes/Recherches/Exporter%20sans%20controles/RECHERCHE-EXPORTER-SANS-CONTROLES.md
 [corpus-de-composants]: ./Corpus%20de%20composants/RECHERCHE-CORPUS-DE-COMPOSANTS.md
 [nommage-des-calques]: ./Nommage%20des%20calques/RECHERCHE-NOMMAGE-DES-CALQUES.md
-[couleur-des-icones-posees]: ./Couleur%20des%20icones%20posees/RECHERCHE-COULEUR-DES-ICONES-POSEES.md
-[tokens-de-taille-du-composant]: ./Tokens%20de%20taille%20du%20composant/RECHERCHE-TOKENS-DE-TAILLE-DU-COMPOSANT.md
-[constats-du-rapport-de-button]: ./Constats%20du%20rapport%20de%20Button/RECHERCHE-CONSTATS-DU-RAPPORT-DE-BUTTON.md
-[couleurs-des-pieces-internes]: ./Couleurs%20des%20pieces%20internes/RECHERCHE-COULEURS-DES-PIECES-INTERNES.md
-[langage-visuel-des-mentions]: ./Langage%20visuel%20des%20mentions/RECHERCHE-LANGAGE-VISUEL-DES-MENTIONS.md
+[couleur-des-icones-posees]: https://github.com/Vassili-g/UCM-Toolkit/blob/2606aab4/docs/notes/Recherches/Couleur%20des%20icones%20posees/RECHERCHE-COULEUR-DES-ICONES-POSEES.md
+[tokens-de-taille-du-composant]: https://github.com/Vassili-g/UCM-Toolkit/blob/2606aab4/docs/notes/Recherches/Tokens%20de%20taille%20du%20composant/RECHERCHE-TOKENS-DE-TAILLE-DU-COMPOSANT.md
+[constats-du-rapport-de-button]: https://github.com/Vassili-g/UCM-Toolkit/blob/2606aab4/docs/notes/Recherches/Constats%20du%20rapport%20de%20Button/RECHERCHE-CONSTATS-DU-RAPPORT-DE-BUTTON.md
+[couleurs-des-pieces-internes]: https://github.com/Vassili-g/UCM-Toolkit/blob/2606aab4/docs/notes/Recherches/Couleurs%20des%20pieces%20internes/RECHERCHE-COULEURS-DES-PIECES-INTERNES.md
+[langage-visuel-des-mentions]: https://github.com/Vassili-g/UCM-Toolkit/blob/2606aab4/docs/notes/Recherches/Langage%20visuel%20des%20mentions/RECHERCHE-LANGAGE-VISUEL-DES-MENTIONS.md
 [sceau-de-validation]: ./Sceau%20de%20validation/RECHERCHE-SCEAU-DE-VALIDATION.md
 [lisibilite-des-constats]: ./Lisibilit%C3%A9%20des%20constats/RECHERCHE-LISIBILITE-DES-CONSTATS.md
 [inventaire-a-jour]: ./Inventaire%20%C3%A0%20jour/RECHERCHE-INVENTAIRE-A-JOUR.md

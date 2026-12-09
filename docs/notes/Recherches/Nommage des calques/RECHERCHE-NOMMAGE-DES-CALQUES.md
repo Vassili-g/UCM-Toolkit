@@ -146,7 +146,7 @@ La Préparation lira la même définition du nom par défaut. Sa réponse renomm
 
 ## 8. Lots
 
-Le plan [PLAN-P37.md](./PLAN-P37.md) découpe le travail en sous-lots.
+Le plan [PLAN-P37.md](https://github.com/Vassili-g/UCM-Toolkit/blob/2606aab4/docs/notes/Recherches/Nommage%20des%20calques/PLAN-P37.md) découpe le travail en sous-lots.
 
 ## Décisions du mainteneur
 
