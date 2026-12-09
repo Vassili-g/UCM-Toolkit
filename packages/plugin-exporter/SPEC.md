@@ -765,24 +765,40 @@ de `com.ucm.modes`, gardé d'un bout à l'autre de la chaîne), sinon dans le mo
 par défaut de cette collection. Un maillon peut être un alias simple ou une
 couleur composée. La chaîne s'arrête sur une couleur littérale ou sur une couleur
 brute composée, dont l'alpha se multiplie par l'opacité de chaque couleur
-composée rencontrée. `fractionDOpacite` résout une opacité liée par la même
+composée rencontrée. `sourceDOpacite` résout une opacité liée par la même
 règle de mode : elle suit les alias simples de variables FLOAT jusqu'à un
-nombre, qu'elle divise par 100 et borne à `[0, 1]`. Une cible que le fichier ne
-publie pas, un cycle ou une valeur qui n'est pas une couleur (ou, côté opacité,
-pas un nombre fini) donnent `null`, comme un alias vers une variable absente. Le
-constat des alias manquants voit la couleur et l'opacité : un catalogue ne porte
-qu'un alias par mode et par entrée, donc le second alias d'un mode entre dans une
-entrée de plus, sous une clé propre, et le constat reste unique par variable. Une
-surcharge d'extension qui est une couleur composée s'écrit en couleur finale,
-sans entrée d'extension.
+nombre, qu'elle divise par 100 et borne à `[0, 1]`. Une cible illisible, un
+cycle ou une valeur qui n'est pas une couleur (ou, côté opacité, pas un nombre
+fini) donnent `null`. Le constat des alias manquants voit la couleur et
+l'opacité : un catalogue ne porte qu'un alias par mode et par entrée, donc le
+second alias d'un mode entre dans une entrée de plus, sous une clé propre, et le
+constat reste unique par variable. Une surcharge d'extension qui est une couleur
+composée s'écrit en couleur finale, sans entrée d'extension.
+
+**Un alias vers une variable exclue ou de library suit sa chaîne (D2).**
+`suivre` traverse une variable exclue par le choix ou une variable de library
+non publiée comme une variable exportée. La chaîne s'arrête sur la première
+variable exportée citable, que la feuille cite, sinon sur la valeur finale, que
+la feuille écrit. Chaque maillon prend le mode du même nom normalisé que celui de
+la feuille, sinon son mode par défaut. La chaîne garde le nom du mode de la
+feuille d'un bout à l'autre. Elle ne cite pas une variable exportée dont ce mode
+est écarté : la feuille porte alors la valeur finale.
 
 `buildLeaf` écrit `com.ucm.aliasOpacity` (`EXTENSION_ALIAS_OPACITE_TOKENS`) en
 dernier dans `$extensions`, par nom de mode normalisé, et pour les seuls modes
-dont la valeur est une couleur composée : `reference` (`null` quand la cible n'est
-pas publiée) seulement si la couleur est un alias, `opacity` toujours (la
-fraction de cette couleur composée seule, résolue pour une opacité liée, `null`
-quand sa cible n'est pas publiée), `opacityReference` (`null` de même)
-seulement si l'opacité est un alias. Une collection à un seul mode l'écrit aussi.
+dont la valeur est une couleur composée. `reference` cite la première couleur
+exportée de la chaîne. `opacity` porte le produit des opacités traversées avant
+elle, ou de toute la chaîne sans couleur exportée citée. `opacityReference`
+existe seulement quand l'opacité est la valeur d'une seule variable exportée,
+sans autre opacité traversée. Une référence sans cible exportée est omise, jamais
+`null`. `null` reste réservé à l'échec d'une chaîne. Une collection à un seul
+mode écrit aussi l'extension.
+
+**Un export filtré ne perd aucune valeur sans le dire.** `modesPerdus` compare
+les feuilles produites à l'export complet avec la library, par le lecteur du kit
+qui choisit les modes et les surcharges. Chaque variable exportée qui perd une
+valeur est nommée dans un constat bloquant, relais exportés compris. Deux formes
+qui donnent la même valeur finale ne produisent aucun constat.
 
 **Un alias d'un autre type dans un mode se constate après l'arbre.** Le type
 d'une feuille se décide sur la chaîne du mode par défaut. Une fois les feuilles

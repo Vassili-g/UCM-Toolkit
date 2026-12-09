@@ -480,9 +480,9 @@ test('exportBranchName inclut le type d’artefact et les secondes (anti-collisi
   );
 });
 
-test('publishArtifact ne crée aucune branche si le fichier est inchangé', async () => {
-  const calls: string[] = [];
-  const result = await avecFetch(
+/** Publie un tokens.json identique à celui de la base, et note chaque URL appelée. */
+function publierDesTokensInchanges(calls: string[] = []) {
+  return avecFetch(
     (url) => {
       calls.push(url);
       return sansConfiguration(url) ?? sansExportEnVol(url) ?? fichier('{"same":true}\n');
@@ -494,15 +494,22 @@ test('publishArtifact ne crée aucune branche si le fichier est inchangé', asyn
       warnings: [],
     }),
   );
+}
 
-  assert.deepEqual(result, {
-    status: 'unchanged',
-    creeeLe: null,
-    path: 'tokens.json',
-    source: 'les valeurs par défaut',
-    ou: 'branche main',
-    pullRequestUrl: null,
-  });
+const TOKENS_INCHANGES = {
+  status: 'unchanged',
+  creeeLe: null,
+  path: 'tokens.json',
+  source: 'les valeurs par défaut',
+  ou: 'branche main',
+  pullRequestUrl: null,
+};
+
+test('publishArtifact ne crée aucune branche si le fichier est inchangé', async () => {
+  const calls: string[] = [];
+  const result = await publierDesTokensInchanges(calls);
+
+  assert.deepEqual(result, TOKENS_INCHANGES);
   // La configuration du repository, le
   // fichier lui-même, puis les demandes ouvertes, car une demande plus récente
   // et différente (M1) ferait publier, puis l'historique pour dater la base.
@@ -514,23 +521,7 @@ test('publishArtifact fonctionne dans un runtime Figma sans TextEncoder', async 
   (globalThis as any).TextEncoder = undefined;
 
   try {
-    const result = await avecFetch(
-      (url) => sansConfiguration(url) ?? sansExportEnVol(url) ?? fichier('{"same":true}\n'),
-      () => publishArtifact(forge, {
-        kind: 'tokens',
-        filename: 'tokens.json',
-        content: '{"same":true}\n',
-        warnings: [],
-      }),
-    );
-    assert.deepEqual(result, {
-      status: 'unchanged',
-      creeeLe: null,
-      path: 'tokens.json',
-      source: 'les valeurs par défaut',
-      ou: 'branche main',
-      pullRequestUrl: null,
-    });
+    assert.deepEqual(await publierDesTokensInchanges(), TOKENS_INCHANGES);
   } finally {
     (globalThis as any).TextEncoder = previousTextEncoder;
   }

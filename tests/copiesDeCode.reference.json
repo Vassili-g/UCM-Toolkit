@@ -1575,13 +1575,13 @@
     "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
-    "empreinte": "011c6cde81cc",
+    "empreinte": "18c1ef9c915f",
     "fichiers": [
       "packages/plugin-exporter/tests/github.test.ts",
       "packages/plugin-exporter/tests/github.test.ts"
     ],
     "lignes": 6,
-    "raison": "Les attentes du test restent Ã©crites Ã  la main et indÃ©pendantes du code jugÃ©."
+    "raison": "Les attentes du test restent écrites à la main et indépendantes du code jugé."
   },
   {
     "empreinte": "446f69b5da72",
@@ -1593,15 +1593,6 @@
     "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
-    "empreinte": "aa7c34fb5ac9",
-    "fichiers": [
-      "packages/plugin-exporter/tests/github.test.ts",
-      "packages/plugin-exporter/tests/github.test.ts"
-    ],
-    "lignes": 11,
-    "raison": "Les attentes du test restent Ã©crites Ã  la main et indÃ©pendantes du code jugÃ©."
-  },
-  {
     "empreinte": "ce16210213c6",
     "fichiers": [
       "packages/plugin-exporter/tests/github.test.ts",
@@ -1609,15 +1600,6 @@
     ],
     "lignes": 9,
     "raison": "Les rÃ©ponses rÃ©seau restent Ã©crites dans leurs scÃ©narios, rÃ©ponse 422 puis DELETE pour lâ€™Ã©chec et rÃ©ponse 201 avec html_url pour le succÃ¨s."
-  },
-  {
-    "empreinte": "e04e93da536c",
-    "fichiers": [
-      "packages/plugin-exporter/tests/github.test.ts",
-      "packages/plugin-exporter/tests/github.test.ts"
-    ],
-    "lignes": 9,
-    "raison": "Les attentes du test restent Ã©crites Ã  la main et indÃ©pendantes du code jugÃ©."
   },
   {
     "empreinte": "e4d374f7acdd",
