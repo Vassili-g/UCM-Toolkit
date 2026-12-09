@@ -8,7 +8,7 @@ import { classerLaDonnee } from './donnee.js';
 
 export const CLE_DU_SCEAU = CLES_D_ARCHITECT.sceauValidation;
 export const VERSION_DU_SCEAU = 1;
-export const VERSION_DE_L_EMPREINTE = 1;
+export const VERSION_DE_L_EMPREINTE = 2;
 export const VERSION_DU_MOTEUR_DE_VALIDATION = 1;
 
 export interface SceauDeValidation {
@@ -30,7 +30,8 @@ export type EntreeDuVerdictDuSceau = Pick<SceauDeValidation, 'empreinte' | 'igno
 export type VerdictDuSceau = 'valide' | 'absent' | 'illisible' | 'futur'
   | 'perime-empreinte' | 'perime-ignores' | 'perime-version';
 
-function canoniser(valeur: unknown): string | undefined {
+/** Le texte canonique d'une valeur JSON : clés triées à toute profondeur, listes dans leur ordre. Partagé avec `empreinteDuComposant`. */
+export function canoniser(valeur: unknown): string | undefined {
   if (Array.isArray(valeur)) return `[${Array.from(valeur, element => canoniser(element) ?? 'null').join(',')}]`;
   if (valeur === null || typeof valeur !== 'object') return JSON.stringify(valeur);
   const objet = valeur as Record<string, unknown>;

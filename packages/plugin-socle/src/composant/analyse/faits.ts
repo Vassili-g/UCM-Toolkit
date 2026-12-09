@@ -285,6 +285,12 @@ export interface ValeursDeSegment {
   readonly textStyleId: string;
   readonly listOptions: ValeurLitterale;
   readonly textStyleOverrides: readonly ValeurLitterale[];
+  /** Champs de style que seule l'empreinte du composant demande (`CHAMPS_DE_SEGMENT_HACHES` du kit). */
+  readonly fontName: ValeurLitterale;
+  readonly lineHeight: ValeurLitterale;
+  readonly letterSpacing: ValeurLitterale;
+  readonly textCase: string;
+  readonly textDecoration: string;
 }
 
 /** Une plage de `getStyledTextSegments`, `fin` exclue, avec la valeur de chaque champ demandé. */

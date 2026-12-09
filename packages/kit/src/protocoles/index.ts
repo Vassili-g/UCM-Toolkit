@@ -9,3 +9,4 @@ export * from './palettes.js';
 export * from './nommage.js';
 export * from './forges.js';
 export * from './sceau.js';
+export * from './empreinteDuComposant.js';
