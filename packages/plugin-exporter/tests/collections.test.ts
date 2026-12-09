@@ -201,3 +201,21 @@ test('le relevé se rejoue sans modifier la lecture', async () => {
   assert.deepEqual(await relever(lecture), await relever(lecture));
   assert.deepEqual(lecture, avant);
 });
+
+// Relevé 0.4 de P23 : le fichier réel cite deux versions d'une même collection de library, de même `key`, aux modes différents.
+test('deux collections distantes de même key forment une seule library, nommée par la version la plus atteinte', async () => {
+  const locale = collection('locale', 'Theme inventé', ['Clair']);
+  const ancienne = collectionDistante('ancienne', 'Collection partagée', ['Mode 1'], 'partagee-key');
+  const actuelle = collectionDistante('actuelle', 'Collection partagée', ['Valeur'], 'partagee-key');
+  const vieille = variableDistante(ancienne, 'VariableID:vieille/1', 'Fond/vieux', 'FLOAT', [1], 'vieille-key');
+  const fond = variableDistante(actuelle, 'VariableID:fond/1', 'Fond/base', 'FLOAT', [2], 'fond-key');
+  const texte = variableDistante(actuelle, 'VariableID:texte/1', 'Texte/base', 'FLOAT', [3], 'texte-key');
+  const sources = [vieille, fond, texte].map((cible, rang) => variable(locale, `source-${rang}`, `Bouton/${rang}`, 'FLOAT', [alias(cible.id)]));
+  const fichier: FichierDeVariables = { collections: [locale], variables: sources, textStyles: [] };
+  const resultat = await relever(lectureDuFichier(fichier, {
+    collectionsDistantes: [ancienne, actuelle], variablesDistantes: [vieille, fond, texte],
+  }));
+  assert.deepEqual(resultat.libraries, [{
+    key: 'partagee-key', nom: 'Collection partagée', modes: [{ modeId: 'actuelle:0', name: 'Valeur' }], nombreDeVariables: 3,
+  }]);
+});

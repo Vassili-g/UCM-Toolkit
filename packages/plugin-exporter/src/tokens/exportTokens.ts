@@ -1174,6 +1174,9 @@ export async function lireLesVariables(): Promise<LectureDesVariables> {
       variablesIllisibles.add(id);
       continue;
     }
+    // Figma rend encore une variable locale supprimée, avec `remote` faux et sa
+    // collection locale : elle n'est pas de library, et l'alias reste sans cible.
+    if (variable.remote !== true) continue;
     variablesConnues.add(variable.id);
     variablesDistantes.push(variable);
     releverLesValeurs(variable.valuesByMode);

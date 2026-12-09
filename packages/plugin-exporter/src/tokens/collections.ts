@@ -52,6 +52,30 @@ export type ReleveDesCollections = {
   constats: ConstatDeCollection[];
 };
 
+/**
+ * Une library par `key` de collection : un fichier peut citer deux versions
+ * d'une même collection de library, de même `key` et aux modes différents.
+ * La version qui porte le plus de variables atteintes donne le nom et les
+ * modes ; le compte les additionne.
+ */
+function librariesParCle(lecture: LectureDesVariables, atteintes: ReadonlySet<string>): ReleveDesCollections['libraries'] {
+  const parCle = new Map<string, { collection: VariableCollection; atteintes: number }[]>();
+  for (const collection of lecture.collectionsDistantes) {
+    if (estUneExtension(collection)) continue;
+    const nombre = lecture.variablesDistantes.filter((variable) => variable.variableCollectionId === collection.id && atteintes.has(variable.id)).length;
+    const versions = parCle.get(collection.key) ?? [];
+    versions.push({ collection, atteintes: nombre });
+    parCle.set(collection.key, versions);
+  }
+  return [...parCle.entries()].map(([key, versions]) => {
+    const principale = versions.reduce((meilleure, version) => (version.atteintes > meilleure.atteintes ? version : meilleure));
+    return {
+      key, nom: principale.collection.name, modes: principale.collection.modes,
+      nombreDeVariables: versions.reduce((somme, version) => somme + version.atteintes, 0),
+    };
+  });
+}
+
 function dossierDe(variable: Variable, collection: VariableCollection): Pick<DossierDeCollection, 'segment' | 'nom'> | undefined {
   const prefixe = prefixeDeCollection(collection.name);
   const chemin = joinTokenPath(collection.name, variable.name);
@@ -204,10 +228,7 @@ export function releverLesCollections(
         dossiers: [...dossiers.values()],
       };
     }),
-    libraries: lecture.collectionsDistantes.filter((collection) => !estUneExtension(collection)).map((collection) => ({
-      key: collection.key, nom: collection.name, modes: collection.modes,
-      nombreDeVariables: lecture.variablesDistantes.filter((variable) => variable.variableCollectionId === collection.id && atteintes.has(variable.id)).length,
-    })),
+    libraries: librariesParCle(lecture, atteintes),
     constats: [...constats, ...blocages.values()],
   };
 }

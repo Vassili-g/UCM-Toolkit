@@ -221,3 +221,23 @@ test('une chaîne distante cyclique ne relit pas ses variables', async () => {
     assert.deepEqual(appels.collections, [distante.id]);
   }, { variablesDistantes: [cible, suite], collectionsDistantes: [distante] });
 });
+
+// Relevé 0.4 de P23 : Figma rend encore une variable locale supprimée, avec `remote` faux et sa collection locale.
+test('une variable locale supprimée encore lisible reste un alias sans cible, pas une variable de library', async () => {
+  const locale = collection('locale', 'theme', ['clair']);
+  const supprimee = variable(locale, 'VariableID:9:9', 'color/ancienne', 'FLOAT', [alias('VariableID:suite/1')]);
+  (locale.variableIds as string[]).pop();
+  const source = variable(locale, 'source', 'color/fond', 'FLOAT', [alias(supprimee.id)]);
+  const fichier: FichierDeVariables = { collections: [locale], variables: [source], textStyles: [] };
+  await dansFigma(fichier, async (appels) => {
+    const lecture = await moteur.lireLesVariables();
+    assert.deepEqual(lecture.variablesDistantes, []);
+    assert.deepEqual(appels.variables, [supprimee.id]);
+    assert.deepEqual(appels.collections, []);
+    const { constats, libraries } = releverLesCollections(lecture);
+    assert.deepEqual(libraries, []);
+    assert.deepEqual(constats.map(({ genre, cibleId, bloquant }) => ({ genre, cibleId, bloquant })), [
+      { genre: 'alias-sans-cible', cibleId: supprimee.id, bloquant: false },
+    ]);
+  }, { variablesDistantes: [supprimee] });
+});
