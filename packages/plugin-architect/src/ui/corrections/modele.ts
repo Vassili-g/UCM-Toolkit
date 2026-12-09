@@ -9,6 +9,7 @@
  * Les noms de variables s'affichent sans le préfixe du composant
  * (`alert/colors/...` devient `colors/...`), comme la vue Composant les montre.
  */
+import { TEXTES_DES_CONSTATS } from '@ucm-kit/core/controles';
 import type { Mention } from '@ucm-kit/core/referentiel';
 
 import { natureDe } from '../../composant';
@@ -121,7 +122,7 @@ export interface ContexteDeCartes {
   readonly liaisons?: ContexteDAFaire['liaisons'];
 }
 
-type Genre = 'modele' | 'regles' | 'nom' | 'calque' | 'tailles' | 'texte' | 'jetons' | 'lier' | 'alias' | 'library' | 'delier';
+type Genre = 'modele' | 'regles' | 'nom' | 'calque' | 'tailles' | 'texte' | 'jetons' | 'lier' | 'alias' | 'library' | 'delier' | 'exposition';
 
 const segments = (nom: string): string[] => nom.split('/');
 
@@ -154,6 +155,7 @@ function sorteDuModele(constat: Constat): 'couleurs' | 'tailles' | null {
 
 function genreDe(constat: Constat, correction: Correction, contexte: ContexteDeCartes): { cle: string; genre: Genre; section: SectionDeCorrections } {
   // Les liaisons sans effet (C93) d'un composant font une seule carte, à une ligne, que le panneau coche d'avance.
+  if (correction.sorte === 'exposition-instance') return { cle: `exposition:${correction.id}`, genre: 'exposition', section: 'regles' };
   if (correction.sorte === 'delier') return { cle: 'delier', genre: 'delier', section: 'liaisons' };
   if (constat.code === 'C86') return { cle: `library:${correction.avant ?? ''}>${correction.apres.cle ?? correction.apres.nom}`, genre: 'library', section: 'liaisons' };
   if (texte(constat.faits.modele) !== null) return { cle: `modele:${constat.faits.modele}:${sorteDuModele(constat) ?? ''}`, genre: 'modele', section: 'liaisons' };
@@ -302,6 +304,8 @@ function carteDe(cle: string, genre: Genre, section: SectionDeCorrections, ligne
     const mention = mentionDUneVariante(contexte.composant, contexte.variants, nomDuModele);
     phrase = [T.copier, ...(mention === null ? [] : [{ mention }])];
     meta = [...variantsDeLaMeta, T.liaisonsEtQuestions(lignes.length, questions)];
+  } else if (genre === 'exposition') {
+    phrase = [TEXTES_DES_CONSTATS.informationsDuPanneau.exposerIcone(String(faitsPremiers.calque))];
   } else if (genre === 'calque') {
     // Les deux noms sont dans l'encart : la phrase ne les cite pas une seconde fois.
     phrase = [T.renommerLeLayerSeul];

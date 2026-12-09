@@ -103,7 +103,10 @@ export interface Etat {
   position: Position;
   replies: Set<string>;
   contexte: Contexte;
-  /** Vrai tant que la collection choisie dans l'arbre filtre la barre latérale ; la croix de la puce le met à faux jusqu'au prochain choix dans l'arbre. */
+  /**
+   * Vrai tant que la collection choisie dans l'arbre filtre la barre latérale ; la croix de la puce le met à faux jusqu'au prochain choix dans
+   * l'arbre. Faux à l'ouverture : la première collection ouverte d'office ne filtre pas, le designer voit tous les constats.
+   */
   filtreDeLaBarre: boolean;
   preferences: Preferences;
   /** La disposition de la fenêtre, large avant l'annonce du sandbox. La bascule de la barre la change. */
@@ -137,7 +140,7 @@ export function etatInitial(): Etat {
     position: { collection: null, groupe: [], recherche: '', filtres: FILTRES_PAR_DEFAUT, inspectee: null },
     replies: new Set(),
     contexte: {},
-    filtreDeLaBarre: true,
+    filtreDeLaBarre: false,
     preferences: PREFERENCES_PAR_DEFAUT,
     disposition: 'large',
     architecture: null,

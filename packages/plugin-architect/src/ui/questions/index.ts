@@ -2,7 +2,7 @@
  * Les questions et leurs réponses passent par la carte commune du socle. Ce module conserve les choix, les saisies et les reports
  * pendant une analyse. Les gestes envoient les réponses du groupe ; seul le sandbox décide de leur correction ou de leur refus.
  */
-import { creerCarteDeConstat } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
+import { creerCarteAvecJustification } from '../ignores';
 import { mentionDeToken, morceauMention, morceauTexte, type CarteDeConstat } from '@ucm-kit/core/referentiel';
 import type { Constat } from '../../messages/commun';
 import { analyseApplicable, type AnalyseRecue } from '../composant/analyse';
@@ -20,7 +20,7 @@ export interface OptionsDesQuestions {
   readonly annuler: (question: string) => void;
   readonly selectionner: (layers: readonly string[]) => void;
   readonly selectionnes?: () => readonly string[];
-  readonly ignorer: (constats: readonly Constat[]) => void;
+  readonly ignorer: (constats: readonly Constat[], justification?: string) => void;
   readonly nePlusProposer: (constats: readonly Constat[]) => void;
   readonly redessiner: () => void;
 }
@@ -56,7 +56,7 @@ export function monterLesQuestions(options: OptionsDesQuestions): Questions {
       };
       donnees = sansRepetition(repondue);
     } else if (donnees.encart?.forme === 'choix' && choix.has(carte.id)) donnees.encart.propose = choix.get(carte.id);
-    const element = creerCarteDeConstat(donnees, {
+    const element = creerCarteAvecJustification(donnees, {
       saisieChangee(valeur) { if (!inactif) saisies.set(carte.id, valeur); },
       reponseChoisie(id) { if (!inactif) choix.set(carte.id, id); },
       action(id) {
@@ -78,7 +78,7 @@ export function monterLesQuestions(options: OptionsDesQuestions): Questions {
           options.redessiner();
         }
       },
-    }, TEXTES.carteDeConstat);
+    }, groupe.cartes.map((membre) => membre.constat), (texte) => options.ignorer(groupe.cartes.map((membre) => membre.constat), texte));
     if (reponse === undefined) element.dataset.question = carte.id;
     else element.dataset.reponse = carte.id;
     if (donnees.encart?.forme === 'choix') element.querySelectorAll('input').forEach((radio) => { radio.disabled = inactif; });

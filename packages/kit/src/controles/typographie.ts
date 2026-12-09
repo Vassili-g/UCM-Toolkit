@@ -25,6 +25,42 @@ const ROLES_DE_PREMIER_PLAN: readonly string[] = ['icon', 'foreground'];
 
 type Source = { variant: VariantLu; layer: LayerLu };
 
+/** Les règles lues par Architect précisent C67 ; sans règle unique, la limite du relevé reste visible. */
+export function adapterLesExpositionsIcones(releve: ReleveDeComposant, constats: readonly Constat[], regles: readonly { iconName: string; policy: 'modifiable' | 'strict' }[]): Constat[] {
+  if (regles.length === 0) return [...constats];
+  const noms = new Set(regles.map(({ iconName }) => iconName));
+  const icones = new Map<string, Source[]>();
+  for (const variant of releve.variants) {
+    for (const layer of layersVisiblesDuVariant(variant)) {
+      if (!noms.has(layer.nom)) continue;
+      const liste = icones.get(layer.nom) ?? [];
+      liste.push({ variant, layer });
+      icones.set(layer.nom, liste);
+    }
+  }
+  // La règle identifie aussi une icône dont le composant ne porte aucun mot d'icône dans son nom.
+  const calcul = controlerLesReglesIcones(icones, releve);
+  let etape = calcul.next();
+  while (!etape.done) etape = calcul.next();
+  const avecLesRegles = [...constats.filter((constat) => constat.code !== 'C67' || !noms.has(String(constat.faits.calque))), ...etape.value];
+  return avecLesRegles.flatMap((constat) => {
+    if (constat.code !== 'C67') return [constat];
+    const politiques = new Set(regles.filter((regle) => regle.iconName === constat.faits.calque).map((regle) => regle.policy));
+    if (politiques.size !== 1) return [constat];
+    if (politiques.has('strict') && constat.faits.cause !== undefined) return [];
+    if (!politiques.has('modifiable') || constat.faits.cause !== 'exposition-manquante') return [constat];
+    const expositions = releve.variants.flatMap((variant) => variant.layers.flatMap((layer) =>
+      layer.nom === constat.faits.calque && layer.instanceDe?.pilotee === null && layer.instanceDe.exposee === false && layer.instanceDe.declareUnEchange === true
+        ? [{ layer: layer.id, parent: layer.parent, variant: variant.id, maitre: layer.instanceDe.cle, nom: layer.nom }] : []));
+    if (expositions.length === 0 || !constat.layers.every((id) => expositions.some(({ layer }) => layer === id))) return [constat];
+    const nom = String(constat.faits.calque);
+    return [{ ...constat, type: 'corriger' as const, limite: undefined, correction: {
+      id: constat.id, sorte: 'exposition-instance' as const, cible: { layer: expositions[0].layer, layers: expositions.map(({ layer }) => layer) },
+      avant: nom, apres: { nom }, aRelire: { avant: nom, regle: 'La règle @icons déclare cette icône modifiable.', expositions },
+    } }];
+  });
+}
+
 export function controlerLaTypographie(releve: ReleveDeComposant, catalogue: CatalogueDeReference, hote?: ContexteDHote): Constat[] {
   const calcul = controlerLaTypographieParEtapes(releve, catalogue, hote);
   let etape = calcul.next();

@@ -14,7 +14,7 @@
 import type { Constat } from '@ucm-kit/core/controles';
 
 import { constatsIgnores, ignorerUnConstat, nePlusIgnorer, propositionsRetirees, type ResultatDIgnorer } from '../ecriture/ignores';
-import type { PortDIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
+import { lireLesJustificationsDesIgnores, type PortDIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
 import type { PortDuSceau } from '../ecriture/sceau';
 import type { DemandeDIgnores } from '../messages/ignores';
 import { analyseFinaliseeNonPerimee, analyseCourante, constatDeLAnalyse, fixerUneCorrection, prendreLaPlaceDUneEcriture } from './analyse';
@@ -25,12 +25,12 @@ export const TYPES: readonly DemandeDIgnores['type'][] = ['ignorer', 'ne-plus-ig
 
 /** Le rangement du domaine : le sandbox donne celui de Figma, les tests des doubles. */
 export interface Rangement {
-  ignorer(constat: Constat, portee: 'constat' | 'proposition'): ResultatDIgnorer;
+  ignorer(constat: Constat, portee: 'constat' | 'proposition', justification?: string): ResultatDIgnorer;
   nePlusIgnorer(id: string): ResultatDIgnorer;
 }
 
 export const rangementDeFigma = (api: PortDIgnores): Rangement => ({
-  ignorer: (constat, portee) => ignorerUnConstat(api, constat, portee),
+  ignorer: (constat, portee, justification) => ignorerUnConstat(api, constat, portee, justification),
   nePlusIgnorer: (id) => nePlusIgnorer(api, id),
 });
 
@@ -49,13 +49,14 @@ export function traiterAvec(rangement: (contexte: Contexte) => Rangement, sceau:
       const constat = constatDeLAnalyse(demande.analyse, demande.constat);
       if (!constat) return;
       const rangeur = rangement(contexte);
-      const resultat = demande.type === 'ignorer' ? rangeur.ignorer(constat, demande.portee) : rangeur.nePlusIgnorer(constat.id);
+      const resultat = demande.type === 'ignorer' ? rangeur.ignorer(constat, demande.portee, demande.justification) : rangeur.nePlusIgnorer(constat.id);
       if (resultat.ecrit && constat.correction) {
         // Un constat ou une proposition écartés quittent le lot Appliquer ; Ne plus ignorer les y remet.
         fixerUneCorrection(demande.analyse, constat.correction.id, demande.type === 'ignorer' ? null : constat.correction);
       }
       const propositions = propositionsRetirees(resultat.cles);
-      contexte.envoyer({ type: 'ignores', analyse: demande.analyse, constats: constatsIgnores(resultat.cles), ...(propositions.length > 0 ? { propositions } : {}) });
+      const justifications = lireLesJustificationsDesIgnores(contexte.figma);
+      contexte.envoyer({ type: 'ignores', analyse: demande.analyse, constats: constatsIgnores(resultat.cles), ...(propositions.length > 0 ? { propositions } : {}), ...(Object.keys(justifications).length ? { justifications } : {}), ...(!resultat.ecrit && resultat.motif === 'justification-vide' ? { refus: resultat.motif } : {}) });
       if (resultat.ecrit) await poserLeSceauDeLAnalyse(demande.analyse, contexte, sceau(contexte), resultat.cles);
     } finally {
       place.liberer();

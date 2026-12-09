@@ -534,4 +534,12 @@ for (const [id, nom, titre, quand, regarder, correction] of [
   });
 }
 
+ETATS.push({
+  id: 't-vocabulaire', titre: 'Tokens, vocabulaire des variables',
+  quand: 'Un rayon emploie rayon et une autre dimension porte un nom inconnu.',
+  regarder: 'Rangement montre le renommage rayon vers radius coché et une question sans réponse cochée. Aucun candidat de la question ne porte de côté.',
+  existe: true,
+  atteinte: ouvertIntegrite(integrite.releveDeVocabulaire(), integrite.vocabulaire, CARTES_DE_CORRECTION),
+});
+
 module.exports = { ETATS };

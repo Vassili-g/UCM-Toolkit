@@ -21,6 +21,41 @@ import { atelierDEcriture, type OptionsDeLEcriture } from './figmaDeTest';
 
 type Atelier = Pick<ReturnType<typeof atelierDEcriture>, 'layer' | 'journal'>;
 
+function expositionDeTuile() {
+  const a = atelierDEcriture();
+  const jeu = a.layer('tuile', 'COMPONENT_SET', { name: 'Tuile', remote: false });
+  const cibles = ['a', 'b', 'c', 'd'].map((id) => {
+    const hote = a.layer(id, 'COMPONENT', { name: `État=${id}`, remote: false }, jeu);
+    const instance = a.layer(`icone-${id}`, 'INSTANCE', { name: 'icon', componentPropertyReferences: {}, getMainComponentAsync: async () => ({ key: 'fleche', parent: null, componentPropertyDefinitions: { 'Choix#1': { type: 'INSTANCE_SWAP' } } }) }, hote);
+    let exposee = false;
+    Object.defineProperty(instance, 'isExposedInstance', { get: () => exposee, set: (valeur: boolean) => { a.journal.push(`exposer:${instance.id}:${valeur}`); exposee = valeur; } });
+    return instance;
+  });
+  const correction = {
+    id: 'C67:tuile', sorte: 'exposition-instance', cible: { layer: 'icone-a', layers: cibles.map((c) => String(c.id)) },
+    avant: 'icon', apres: { nom: 'icon' }, aRelire: { avant: 'icon', regle: '@icons modifiable',
+      expositions: cibles.map((c, i) => ({ layer: String(c.id), parent: String((c.parent as { id: string }).id), variant: ['a', 'b', 'c', 'd'][i], maitre: 'fleche', nom: 'icon' })) },
+  } as unknown as Correction;
+  return { a, cibles, correction };
+}
+
+test('C67 : le lot expose les quatre instances de Tuile et ferme un seul point d’annulation', async () => {
+  const { a, cibles, correction } = expositionDeTuile();
+  const resultat = await ecrireLeLot([correction], {}, a.api as unknown as ApiDeLiaisons);
+  assert.deepEqual(resultat.ecrites, [correction.id]);
+  assert.ok(cibles.every((c) => c.isExposedInstance === true));
+  assert.deepEqual(a.journal, ['exposer:icone-a:true', 'exposer:icone-b:true', 'exposer:icone-c:true', 'exposer:icone-d:true', 'commitUndo']);
+});
+
+test('C67 : une instance changée fait sauter toute la correction sans écriture', async () => {
+  const { a, cibles, correction } = expositionDeTuile();
+  cibles[2].name = 'autre';
+  const resultat = await ecrireLeLot([correction], {}, a.api as unknown as ApiDeLiaisons);
+  assert.deepEqual(resultat.sautees, [{ id: correction.id, motif: 'objet-change' }]);
+  assert.deepEqual(a.journal, []);
+  assert.ok(cibles.every((c) => c.isExposedInstance === false));
+});
+
 /** Un layer de l'atelier dont chaque écriture de `name` (et d'`autoRename` pour un texte) entre dans le journal. */
 function calque(a: Atelier, id: string, type: string, champs: Record<string, unknown>, parent: Record<string, unknown>, refusees: ReadonlySet<string> = new Set()): Record<string, unknown> {
   const layer = a.layer(id, type, champs, parent);

@@ -17,7 +17,7 @@ export interface CreationDeVariable {
 export interface Correction {
   id: string;
   /** `delier` : retire la liaison d'une épaisseur de contour ou d'un rayon qui ne dessine rien (C93). `cible.variable` est la clé de la variable liée, `avant` son nom, `apres.nom` reste vide et `apres.valeur` la valeur à écrire une fois la liaison retirée (0 pour un rayon, absente pour une épaisseur). */
-  sorte: 'liaison' | 'nom-de-valeur' | 'regles' | 'scope' | 'alias-de-mode' | 'variable' | 'nom-de-calque' | 'delier';
+  sorte: 'liaison' | 'nom-de-valeur' | 'regles' | 'scope' | 'alias-de-mode' | 'variable' | 'nom-de-calque' | 'delier' | 'exposition-instance';
   /** `layers` : pour `nom-de-calque`, les identifiants de tous les calques que la correction renomme (un calque d'un composant existe dans plusieurs variants) ; `layer` vaut le premier. */
   cible: { layer?: string; layers?: readonly string[]; champ?: string; indice?: number; plage?: { debut: number; fin: number }; variable?: string; mode?: string };
   avant: string | null;
@@ -25,6 +25,8 @@ export interface Correction {
   apres: { cle?: string; nom: string; collection?: string; valeur?: number };
   /** `valeur` : la valeur numérique que l'analyse a lue sur le champ ; l'écriture saute la liaison si le champ en porte une autre. */
   aRelire: {
+    /** C67 : chaque instance primaire, son parent, son variant et la clé du composant (ou de son jeu) lus avant l'exposition. */
+    expositions?: readonly { layer: string; parent: string | null; variant: string; maitre: string; nom: string }[];
     axes?: Record<string, string>; regle: string; avant: string | null; valeur?: number;
     /** `nom-de-calque` : la référence de propriété (`Label#234:0`) qui pilote chaque calque de la cible, quand la proposition en vient ; l'écriture relit chaque calque avant de le renommer. */
     reference?: string;
@@ -41,7 +43,7 @@ export interface Correction {
      */
     maitre?: { preparation: string; cle: string; hote: string };
   };
-  /** `variable` : la variable à créer. `cible` reste vide et `avant` vaut `null`. */
+  /** `variable` : avec `creation`, la variable à créer (`cible` vide et `avant` nul). Sans `creation`, le nom de `cible.variable` passe de `avant` à `apres.nom`. */
   creation?: CreationDeVariable;
 }
 

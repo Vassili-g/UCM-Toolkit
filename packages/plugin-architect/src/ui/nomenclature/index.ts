@@ -19,6 +19,7 @@ export interface NomenclatureMontee {
   recevoirConfiguration(message: MessageDeConfiguration): void;
   /** Range dans l'Historique de la Configuration la création de `nombre` variables de `composant`, que « Annuler la création » défait. */
   noterLaCreation(nombre: number, composant: string, journal: boolean): void;
+  noterLeLotDeVariables(nombre: number): void;
   /** Pose les règles que le mode Composant a préparées, en tête de Questions. */
   poserLesReglesRecues(regles: readonly RegleRecue[]): void;
 }
@@ -43,5 +44,5 @@ export function monterNomenclature(hote: HTMLElement, envoyer: (message: UiMessa
   const configuration = monterConfiguration(coquille, () => { coquille.fermerLaConfiguration(); collerUnePreparation(); });
   monterFeuilles(coquille, monterRegles(coquille));
   return { coquille, renommages, recevoir: (message) => coquille.frontiere.recevoir(message), recevoirConfiguration: configuration.recevoirConfiguration,
-    noterLaCreation: configuration.noterLaCreation, poserLesReglesRecues: aTrancher.poserLesReglesRecues };
+    noterLaCreation: configuration.noterLaCreation, noterLeLotDeVariables: configuration.noterLeLotDeVariables, poserLesReglesRecues: aTrancher.poserLesReglesRecues };
 }

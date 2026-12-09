@@ -22,6 +22,7 @@ import { versSandbox } from '../pont';
 export interface ConfigurationMontee {
   recevoirConfiguration(message: MessageDeConfiguration): void;
   noterLaCreation(nombre: number, composant: string, journal: boolean): void;
+  noterLeLotDeVariables(nombre: number): void;
 }
 
 /** La taille d'import que `estUiMessage` accepte (`src/messages.ts`) : au-delà, le sandbox ignore la demande. */
@@ -308,6 +309,7 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
 
   let demandeStructure = 0;
   let demandeStructureEnCours: number | null = null;
+  let lotDeVariables = false;
   const ligneCreation = document.createElement('div');
   ligneCreation.className = 'config-boutons config-ecartes';
   const texteCreation = document.createElement('p');
@@ -323,7 +325,8 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
   aideCreation.className = 'field-help'; aideCreation.textContent = TEXTES.creationPublieeAide;
   const resultatCreation = document.createElement('div');
   resultatCreation.setAttribute('role', 'status'); resultatCreation.hidden = true;
-  const sectionCreation = section(creerIntertitre(TEXTES.derniereCreationDeVariables), ligneCreation, aideCreation, resultatCreation);
+  const titreCreation = creerIntertitre(TEXTES.derniereCreationDeVariables);
+  const sectionCreation = section(titreCreation, ligneCreation, aideCreation, resultatCreation);
   sectionCreation.hidden = true;
 
   function lireLeBilan(bilan: Bilan | null): void {
@@ -412,8 +415,8 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
     if (message.refus === 'hors-ucm') return [TEXTES.annulationStructureHorsUcm];
     if (message.journal === 'absent') return [TEXTES.annulationStructureJournalAbsent];
     if (message.journal === 'illisible') return [TEXTES.annulationStructureJournalIllisible];
-    const lignes = message.sautees.map((ligne) => TEXTES.annulationStructureSautee[ligne.motif](ligne.variable));
-    if (lignes.length === 0) lignes.push(TEXTES.annulationStructureFaite(message.defaites));
+    const lignes = message.sautees.map((ligne) => ligne.sorte === 'nom' ? TEXTES.nomDeVariableNonRetabli(ligne.variable) : TEXTES.annulationStructureSautee[ligne.motif](ligne.variable));
+    if (lignes.length === 0) lignes.push(lotDeVariables ? TEXTES.lotDeVariablesAnnule(message.defaites) : TEXTES.annulationStructureFaite(message.defaites));
     if (message.limiteDesUsages) lignes.push(TEXTES.annulationStructureUsagesExternes);
     return lignes;
   }
@@ -433,7 +436,7 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
     demandeStructureEnCours = null; resultatCreation.hidden = false;
     const retiree = message.refus === null && message.journal === 'lu' && message.restantes === 0;
     annulerCreation.disabled = retiree;
-    aideCreation.hidden = retiree;
+    aideCreation.hidden = retiree || lotDeVariables;
     const lignes = lignesDeLAnnulation(message);
     const refusee = message.refus !== null || message.journal !== 'lu' || message.sautees.length > 0;
     resultatCreation.replaceChildren(...lignes.map((ligne) => {
@@ -445,14 +448,29 @@ export function monterConfiguration(coquille: Coquille, collerUnePreparation: ()
   }
 
   function noterLaCreation(nombre: number, composant: string, journal: boolean): void {
+    lotDeVariables = false;
+    titreCreation.textContent = TEXTES.derniereCreationDeVariables;
+    annulerCreation.textContent = TEXTES.annulerLaCreation;
     const maintenant = new Date();
-    texteCreation.textContent = TEXTES.creationDeVariablesHistorique(nombre, composant, TEXTES.quandLeLot(maintenant.toISOString(), maintenant));
+    montrerLeLot(TEXTES.creationDeVariablesHistorique(nombre, composant, TEXTES.quandLeLot(maintenant.toISOString(), maintenant)), journal);
+  }
+
+  function montrerLeLot(texte: string, journal: boolean): void {
+    texteCreation.textContent = texte;
     annulerCreation.disabled = !journal;
-    aideCreation.hidden = !journal;
+    aideCreation.hidden = !journal || lotDeVariables;
     resultatCreation.hidden = true;
     sectionCreation.hidden = false;
     historique.poserCreation(sectionCreation);
   }
 
-  return { recevoirConfiguration, noterLaCreation };
+  function noterLeLotDeVariables(nombre: number): void {
+    lotDeVariables = true;
+    titreCreation.textContent = TEXTES.dernierLotDeVariables;
+    annulerCreation.textContent = TEXTES.annulerLeLotDeVariables;
+    const maintenant = new Date();
+    montrerLeLot(TEXTES.lotDeVariablesHistorique(nombre, TEXTES.quandLeLot(maintenant.toISOString(), maintenant)), true);
+  }
+
+  return { recevoirConfiguration, noterLaCreation, noterLeLotDeVariables };
 }

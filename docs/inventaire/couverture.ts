@@ -81,7 +81,7 @@ export const EXCLUSIONS: Readonly<Record<string, GroupeExclu[]>> = {
   "export ./controles": [
     {
       motif: "Fonction d'un contrôle d'Architect ; la page montre ses constats par leurs codes de constat.",
-      noms: ["controlerCouches", "controlerLeNommageDesCalques", "controlerCouchesParEtapes", "controlerLesAliasDesComposants", "controlerLAccessibilite", "controlerLAccessibiliteParEtapes", "controlerLeContrasteDeLaPiece", "controlerLeContrasteDeLaPieceParEtapes", "controlerLIntegriteUcm", "corrigerLaQuestionDeLien", "controlerLaStructure", "controlerLaStructureParEtapes", "controlerLaTypographie", "controlerLaTypographieParEtapes", "controlerLeCatalogue", "controlerLeTheme", "controlerLeThemeParEtapes", "controlerLesAliasesManquants", "controlerLesModes", "controlerMapping", "controlerMappingParEtapes", "controlerNommage", "controlerNommageParEtapes", "controlerOublis", "controlerOublisParEtapes", "validerUnNomDeCalque"],
+      noms: ["controlerCouches", "controlerLeNommageDesCalques", "controlerCouchesParEtapes", "controlerLesAliasDesComposants", "controlerLAccessibilite", "controlerLAccessibiliteParEtapes", "controlerLeContrasteDeLaPiece", "controlerLeContrasteDeLaPieceParEtapes", "controlerLIntegriteUcm", "corrigerLaQuestionDeLien", "controlerLaStructure", "controlerLaStructureParEtapes", "controlerLaTypographie", "controlerLaTypographieParEtapes", "controlerLeCatalogue", "controlerLeTheme", "controlerLeThemeParEtapes", "controlerLesAliasesManquants", "controlerLesModes", "controlerMapping", "controlerMappingParEtapes", "controlerNommage", "controlerNommageParEtapes", "controlerOublis", "controlerOublisParEtapes", "validerUnNomDeCalque", "adapterLesExpositionsIcones", "corrigerLaQuestionDeNom", "justificationDIgnorerRequise", "sansLesNomsDejaJuges"],
     },
     {
       motif: "Aide de lecture du modèle de composant, des variables ou de la complétude du relevé, appelée par les contrôles.",
@@ -101,7 +101,7 @@ export const EXCLUSIONS: Readonly<Record<string, GroupeExclu[]>> = {
     },
     {
       motif: "Jugement des couleurs qu'une instance de pièce ou de dépendance porte, appelé par l'analyse d'Architect ; la page montre ses constats par leur code C88.",
-      noms: ["constatsDesCouleursDInstance", "peintureDInstanceChangee", "instanceAComparerAuMaitre", "correctionDeCouleurDIcone", "emplacementDUnC92", "emplacementDUneIcone", "sansLeContrasteDesIconesCorrigees", "cheminDuCalquePeint"],
+      noms: ["constatsDesCouleursDInstance", "peintureDInstanceChangee", "instanceAComparerAuMaitre", "correctionDeCouleurDIcone", "emplacementDUnC92", "emplacementDUneIcone", "sansLesConstatsDesIconesCorrigees", "cheminDuCalquePeint"],
     },
     {
       motif: "Lecture d'une proposition de correction portée par un constat, appelée par les lecteurs des constats ; la page montre les constats par leurs codes.",
@@ -112,12 +112,12 @@ export const EXCLUSIONS: Readonly<Record<string, GroupeExclu[]>> = {
       noms: ["catalogueDepuisTokens", "constatExpliqueParLExport"],
     },
     {
-      motif: "Borne ou seuil interne d'un contrôle d'Architect, sans intérêt pour le lecteur de la page.",
-      noms: ["BORNE_DE_COMBINAISONS", "INDICE_CRAN_SANS_SENS", "PROFONDEUR_D_ALIAS", "SEUILS_D_ACCESSIBILITE"],
+      motif: "Borne, seuil ou liste interne d'un contrôle d'Architect, sans intérêt pour le lecteur de la page.",
+      noms: ["BORNE_DE_COMBINAISONS", "INDICE_CRAN_SANS_SENS", "PROFONDEUR_D_ALIAS", "RECOMMANDATIONS_A_JUSTIFIER", "SEUILS_D_ACCESSIBILITE"],
     },
     {
       motif: "Phrase d'un constat (quoi, conséquence, geste) et textes dont elle se compose, lus par les plugins ; la page montre les constats par leur code, pas leur rédaction.",
-      noms: ["FAIT_DE_LA_MENTION_DU_LAYER", "GESTES_DE_STRUCTURE", "MOTIF_DE_CITATION", "SCOPES_DE_FIGMA", "TEXTES_DES_CONSTATS", "calqueDe", "champPeint", "citationDeMention", "constatDuGroupe", "duLayerCite", "enListe", "familleDuChamp", "lireLaMentionDuLayer", "morceauxDePhrase", "nomsDesVariants", "phraseDInformation", "phraseDeConstat", "scopeDeFigma", "sorteDuToken"],
+      noms: ["FAIT_DE_LA_MENTION_DU_LAYER", "GESTES_DE_STRUCTURE", "MOTIF_DE_CITATION", "SCOPES_DE_FIGMA", "TEXTES_DES_CONSTATS", "TEXTES_DU_VOCABULAIRE", "calqueDe", "champPeint", "citationDeMention", "constatDuGroupe", "duLayerCite", "enListe", "familleDuChamp", "lireLaMentionDuLayer", "morceauxDePhrase", "nomsDesVariants", "phraseDInformation", "phraseDeConstat", "scopeDeFigma", "sorteDuToken"],
     },
   ],
 };

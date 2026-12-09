@@ -140,7 +140,8 @@ export function generer(graine:number,spec:Spec):DocumentGenere{
     doc.spec.roles[instance.id]='icone';
     if(spec.construction.includes('swap')){const prop='Icon type#1:0';doc.noeuds.find(n=>n.id==='jeu')!.props.componentPropertyDefinitions[prop]={type:'INSTANCE_SWAP',defaultValue:main.id};instance.props.componentPropertyReferences.mainComponent=prop;}
     if(spec.construction.includes('visibilite')){const prop='Icon#2:0';doc.noeuds.find(n=>n.id==='jeu')!.props.componentPropertyDefinitions[prop]={type:'BOOLEAN',defaultValue:true};instance.props.componentPropertyReferences.visible=prop;}
-    doc.oracle.infos.push({code:'C67',type:'info',cibles:[variantId,instance.id]});
+    // Une icône libre reçoit une règle `@icons` strict (`nomsDIcones`) : fixe par variant, elle n'attend aucun C67.
+    if(spec.construction.includes('swap'))doc.oracle.infos.push({code:'C67',type:'info',cibles:[variantId,instance.id]});
    }
   }
   else if(a==='separateur')formes('Divider','RECTANGLE','divider');
@@ -215,7 +216,8 @@ export function informationsPrevues(doc:DocumentGenere){
  }
  for(const instance of doc.noeuds.filter(n=>doc.spec.roles?.[n.id]==='icone')){
   let anc=instance;while(anc.parent&&anc.parent!==doc.selection[0])anc=doc.noeuds.find(n=>n.id===anc.parent)!;
-  const key=instance.name+':'+(instance.props.componentPropertyReferences?.mainComponent?'swap':'libre');const groupe=groupes.get(key)??{code:'C67',type:'info',cibles:[]};groupe.cibles.push(instance.id,anc.id);groupes.set(key,groupe);
+  if(!instance.props.componentPropertyReferences?.mainComponent)continue;
+  const key=instance.name+':swap';const groupe=groupes.get(key)??{code:'C67',type:'info',cibles:[]};groupe.cibles.push(instance.id,anc.id);groupes.set(key,groupe);
  }
  return [...groupes.values()];
 }

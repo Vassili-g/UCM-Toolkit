@@ -7,6 +7,8 @@
  * panneau choisit les cartes à montrer ; ce module les dessine.
  */
 import { creerCarteDeConstat, type GestesDeCarte } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
+import { justificationDIgnorerRequise } from '@ucm-kit/core/controles';
+import type { CarteDeConstat } from '@ucm-kit/core/referentiel';
 
 import type { Constat } from '../../messages/commun';
 import { analyseApplicable, type AnalyseRecue } from '../composant/analyse';
@@ -18,6 +20,72 @@ import { cartesDAFaire, type CarteDAFaire, type ContexteDAFaire } from './modele
 
 const T = TEXTES.aFaireDuComposant;
 
+/** Le texte saisi reste du texte simple, même s'il contient du balisage ou un nom de token. */
+export function afficherLaJustification(element: HTMLElement, justification?: string): void {
+  if (!justification) return;
+  const texte = document.createElement('p');
+  texte.className = 'carte-constat-justification';
+  texte.textContent = justification;
+  const actions = element.querySelector('.carte-constat-actions');
+  if (actions) actions.before(texte);
+  else element.append(texte);
+}
+
+/**
+ * Les trois gabarits de carte partagent le refus et le champ de justification des recommandations de nommage. Le champ reste caché :
+ * un premier clic sur Ignorer l'ouvre, un second, avec un texte, ignore le constat.
+ */
+export function creerCarteAvecJustification(donnees: CarteDeConstat, gestes: GestesDeCarte, constats: readonly Constat[], ignorer: (texte: string) => void): HTMLElement {
+  const action = donnees.actions?.find(({ id }) => id === 'ignorer');
+  if (!action || !constats.some(justificationDIgnorerRequise)) return creerCarteDeConstat(donnees, gestes, TEXTES.carteDeConstat);
+  let texte = '';
+  const element = creerCarteDeConstat(donnees, {
+    ...gestes,
+    action(id) {
+      if (id !== 'ignorer') gestes.action?.(id);
+      else if (action.inactive) return;
+      else if (champ.hidden) ouvrir();
+      else if (texte.trim()) ignorer(texte.trim());
+    },
+  }, TEXTES.carteDeConstat);
+  const champ = document.createElement('label');
+  champ.className = 'carte-constat-justification';
+  champ.hidden = true;
+  const titre = document.createElement('span');
+  titre.textContent = T.justification;
+  const saisie = document.createElement('textarea');
+  saisie.required = true;
+  saisie.disabled = action.inactive === true;
+  saisie.setAttribute('aria-label', T.justification);
+  const aide = document.createElement('p');
+  aide.className = 'meta';
+  aide.textContent = T.aideDeJustification;
+  const refus = document.createElement('p');
+  refus.className = 'meta';
+  refus.setAttribute('aria-live', 'polite');
+  const boutons = Array.from(element.querySelectorAll<HTMLButtonElement>('button')).filter((bouton) =>
+    action.nomAccessible ? bouton.getAttribute('aria-label') === action.nomAccessible : bouton.textContent === action.libelle);
+  const actualiser = (): void => {
+    for (const bouton of boutons) bouton.disabled = action.inactive === true || (!champ.hidden && !texte.trim());
+  };
+  const ouvrir = (): void => {
+    champ.hidden = false;
+    actualiser();
+    saisie.focus();
+  };
+  saisie.addEventListener('input', () => {
+    texte = saisie.value;
+    refus.textContent = texte.trim() ? '' : T.justificationVide;
+    actualiser();
+  });
+  champ.append(titre, saisie, aide, refus);
+  const actions = element.querySelector('.carte-constat-actions');
+  if (actions) actions.before(champ);
+  else element.append(champ);
+  actualiser();
+  return element;
+}
+
 export interface OptionsDeAFaire {
   /** Sélectionne ces layers dans Figma. */
   readonly selectionner: (layers: readonly string[]) => void;
@@ -25,7 +93,7 @@ export interface OptionsDeAFaire {
   readonly selectionnes?: () => readonly string[];
   /** Demande les liaisons du variant modèle d'un constat C81 : le sandbox les calcule sans rien écrire. */
   readonly proposer: (constat: Constat, variant: string) => void;
-  readonly ignorer: (constat: Constat) => void;
+  readonly ignorer: (constat: Constat, justification?: string) => void;
   readonly nePlusIgnorer: (constat: Constat) => void;
   /** Appelée quand « Proposer les liaisons » est pressé : le panneau se redessine avec le bouton grisé. */
   readonly redessiner: () => void;
@@ -80,7 +148,9 @@ export function monterAFaire(options: OptionsDeAFaire): AFaire {
       if (!entree) return [];
       const { analyse, contexte } = entree;
       const reglages = { selectionnes: options.selectionnes?.() ?? [], inactif: !analyseApplicable(analyse) };
-      const sortie = cartes.map((carte) => creerCarteDeConstat(carteDeConstat(carte, contexte, reglages, proposees.has(carte.constat.id)), gestesDe(carte), TEXTES.carteDeConstat));
+      const sortie = cartes.map((carte) => creerCarteAvecJustification(carteDeConstat(carte, contexte, reglages, proposees.has(carte.constat.id)), gestesDe(carte), carte.groupe, (texte) => {
+        for (const membre of carte.groupe) options.ignorer(membre, texte);
+      }));
       const mesures = cartes.filter((carte) => carte.section === 'contraste');
       if (mesures.some((carte) => typeof carte.constat.faits.rapport === 'number')) {
         const note = document.createElement('p');
@@ -100,7 +170,13 @@ export function monterAFaire(options: OptionsDeAFaire): AFaire {
       if (!entree || constats.length === 0) return [];
       const { analyse, contexte } = entree;
       const reglages = { selectionnes: [], inactif: !analyseApplicable(analyse) };
-      return [creerIntertitre(T.ignores), ...cartesDAFaire(constats, contexte).map((carte) => creerCarteDeConstat(carteIgnoree(carte, contexte, reglages), gestesDe(carte), TEXTES.carteDeConstat))];
+      return [creerIntertitre(T.ignores), ...cartesDAFaire(constats, contexte).map((carte) => {
+        const element = creerCarteDeConstat(carteIgnoree(carte, contexte, reglages), gestesDe(carte), TEXTES.carteDeConstat);
+        for (const membre of carte.groupe) {
+          afficherLaJustification(element, analyse.justifications?.[membre.id]?.texte);
+        }
+        return element;
+      })];
     },
   };
 }

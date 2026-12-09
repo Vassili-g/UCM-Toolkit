@@ -107,8 +107,10 @@ export const REGISTRE_PALETTES_COMPOSANT: Registre = {
 /** Les styles supplémentaires viennent des valeurs d'axe lues dans le composant. */
 export const REGISTRE_STYLES_COMPOSANT = registre('styles-composant', true, []);
 export const REGISTRE_PROPRIETES_COMPOSANT = registre('proprietes-composant', false, [
-  'padding', 'gap', 'width', 'height', 'border-width', 'radius', 'icon-size',
-  ...['padding', 'gap', 'border-width'].flatMap((base) => REGISTRE_COTES.termes.map((cote) => `${base}-${cote.id}`)),
+  'padding', 'gap', 'width', 'height', ['border-width', ['stroke-weight', 'stroke-width']], 'radius', 'icon-size',
+  ...['padding', 'gap', 'border-width'].flatMap((base) => REGISTRE_COTES.termes.map((cote): TermeDeRegistre => base === 'border-width'
+    ? [`${base}-${cote.id}`, [`stroke-weight-${cote.id}`, `stroke-width-${cote.id}`]]
+    : `${base}-${cote.id}`)),
 ]);
 /** Ces registres n'entrent pas dans le vocabulaire des autres collections de Nomenclature. */
 export const REGISTRES_COMPOSANTS: readonly Registre[] = [

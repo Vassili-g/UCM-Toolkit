@@ -103,6 +103,24 @@ test('rapport.ts rend rapport-echoue quand la lecture du nœud lève', async () 
 // La clé publiée du jeu, qui n'est pas un identifiant de nœud : la demande doit porter celui de la lecture.
 const IDENTITE = { sujet: 'cle-publiee-du-jeu', generation: 1 };
 
+test('le rapport porte la justification de chaque constat ignoré', () => {
+  const justifications = { 'C32:nom': { texte: 'Terme métier partagé.', date: '2026-01-01T00:00:00.000Z' } };
+  const analyse = { statut: 'complete', recueA: 1, tous: [], ignores: ['C32:nom'], justifications } as unknown as AnalyseRecue;
+  const rapport = JSON.parse(contenuDuRapport({ id: 'jeu', nom: 'Alert' }, analyse, '{}', new Date(0)));
+  assert.deepEqual(rapport.analyse.justifications, justifications);
+});
+
+test('le rapport Tokens joint les justifications des clés encore ignorées', async () => {
+  const justification = { texte: 'Terme métier.', date: '2026-01-01T00:00:00.000Z' };
+  const envoyes: PluginMessage[] = [];
+  const contexte: Contexte = { figma: { root: { getSharedPluginData: (_espace: string, cle: string) => cle === 'ignorer' ? '["C94:nom"]' : JSON.stringify({ 'C94:nom': justification, orpheline: justification }) } } as never, envoyer: (message) => envoyes.push(message), surveillerLeDocument() {} };
+  await traiter({ type: 'preparer-le-rapport-de-tokens', demande: 1 }, contexte);
+  const message = envoyes[0];
+  assert.equal(message.type, 'rapport-de-tokens-pret');
+  if (message.type !== 'rapport-de-tokens-pret') return;
+  assert.deepEqual(JSON.parse(message.mesures).justifications, { 'C94:nom': justification });
+});
+
 function monter(surcharge: Partial<AnalyseRecue> = {}, constats: readonly Constat[] = constatsAlert) {
   const demandes: Array<{ sujet: string; auRetour: (capture: string | null) => void }> = [];
   const telechargements: Array<{ nom: string; contenu: string; type: string }> = [];

@@ -140,11 +140,13 @@ test('(5) quatre variants liés à sm, base, lg, xl ne rendent ni C32 ni C10 ni 
   assert.deepEqual(proposerLesCorrections(r, c, constats).filter(({ code }) => ['C10', 'C15', 'C22'].includes(code)), []);
 });
 
-test('(6) Jauge/Size/Small reçoit C10 vers sm, Jauge/Size/Extra-Large reçoit C10 vers xl', () => {
+test('(6) les tailles tolérées reçoivent C10 et C32 vers sm et xl', () => {
   const { r, c } = jauge(['Small', 'md', 'lg', 'Extra-Large']);
   const c10 = dugCode(constatsDe(r, c), 'C10');
   assert.deepEqual(c10.map(({ faits }) => [faits.segment, faits.attendu]).sort(), [['Extra-Large', 'xl'], ['Small', 'sm']]);
-  assert.deepEqual(dugCode(constatsDe(r, c), 'C32'), []);
+  assert.deepEqual(dugCode(constatsDe(r, c), 'C32').map(({ faits }) => [faits.motif, faits.nomPropose]), [
+    ['forme-a-remplacer', 'Jauge/Size/sm'], ['forme-a-remplacer', 'Jauge/Size/xl'],
+  ]);
 });
 
 test('(8) chaque variant lié au cran du suivant rend huit C15 sur huit liaisons fausses, dont deux vers xl, puis huit C22 corrigés', () => {

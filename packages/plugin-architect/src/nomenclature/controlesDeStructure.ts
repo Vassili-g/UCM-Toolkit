@@ -10,7 +10,7 @@
  *
  * Le module n'importe ni `figma`, ni le journal `src/lecture.ts`, ni le socle d'interface : il tient dans le bundle du Worker.
  */
-import { controlerLIntegriteUcm, controlerLeCatalogue, controlerLesAliasDesComposants, type CatalogueDeReference, type Constat } from '@ucm-kit/core/controles';
+import { controlerLIntegriteUcm, controlerLeCatalogue, controlerLesAliasDesComposants, sansLesNomsDejaJuges, type CatalogueDeReference, type Constat } from '@ucm-kit/core/controles';
 import type { VariableDuTheme } from '@ucm-kit/core/emplois';
 import type { EcritureChoisie } from '@ucm-kit/core/protocoles';
 
@@ -43,9 +43,10 @@ const constatsDuCatalogue = (catalogue: CatalogueDeReference): Constat[] => [...
 
 /** Les constats des deux contrôles du kit sur `entree`. */
 export function controlerLeCatalogueEtLIntegrite({ catalogue, ecriture, roles }: EntreeDesControles): ConstatsDeStructure {
+  const integrite = controlerLIntegriteUcm(catalogue, { ecriture, rolesIgnores: [...roles] });
   return {
-    catalogue: constatsDuCatalogue(catalogue),
-    integrite: controlerLIntegriteUcm(catalogue, { ecriture, rolesIgnores: [...roles] }),
+    catalogue: sansLesNomsDejaJuges(constatsDuCatalogue(catalogue), integrite),
+    integrite,
   };
 }
 
@@ -57,7 +58,7 @@ export function controlerEtMesurer(entree: EntreeDesControles, horloge: () => nu
   const integrite = controlerLIntegriteUcm(entree.catalogue, { ecriture: entree.ecriture, rolesIgnores: [...entree.roles] });
   const finDeLIntegrite = horloge();
   return {
-    catalogue,
+    catalogue: sansLesNomsDejaJuges(catalogue, integrite),
     integrite,
     heures: { catalogue: { debut: debutDuCatalogue, fin: finDuCatalogue }, integrite: { debut: finDuCatalogue, fin: finDeLIntegrite } },
   };

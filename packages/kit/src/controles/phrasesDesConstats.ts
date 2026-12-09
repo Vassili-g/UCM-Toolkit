@@ -27,7 +27,7 @@ import type { SorteDeModele } from './propagation.js';
 import type { Constat } from './constat.js';
 import { proprietesDeComposantDuChamp } from './corrections.js';
 import { familleDeChampSansEffet } from './liaisonsSansEffet.js';
-import { citationDeMention, GESTES_DE_STRUCTURE, MOTIF_DE_CITATION, scopeDeFigma, TEXTES_DES_CONSTATS } from './textesDesConstats.js';
+import { citationDeMention, GESTES_DE_STRUCTURE, MOTIF_DE_CITATION, scopeDeFigma, TEXTES_DES_CONSTATS, TEXTES_DU_VOCABULAIRE } from './textesDesConstats.js';
 
 const T = TEXTES_DES_CONSTATS.aFaireDuComposant;
 const TC = TEXTES_DES_CONSTATS.carteDuComposant;
@@ -444,6 +444,11 @@ function precise(constat: Constat, contexte: Contexte, groupe: readonly Constat[
       return { phrase: T.variantAbsent(varianteCitee(contexte, Object.entries(faits).filter(([propriete]) => propriete !== FAIT_DE_LA_MENTION_DU_LAYER).map(([propriete, valeur]) => `${propriete}=${valeur}`).join(', '))), lieu: fixe(T.sectionVariants), geste: T.variantAbsentStatut };
     case 'C32': {
       const token = sansPrefixe(texte(faits.token) ?? '', contexte.composant);
+      if (faits.motif === 'forme-a-remplacer') return {
+        phrase: groupe.map(({ faits: forme }) => T.tokenFormeARemplacer(sansPrefixe(texte(forme.token) ?? '', contexte.composant), texte(forme.segment) ?? '', texte(forme.terme) ?? '')).join(' '),
+        lieu: fixe(T.sectionTokens),
+        geste: groupe.map(({ faits: forme }) => T.tokenFormeARemplacerStatut(texte(forme.token) ?? '', texte(forme.nomPropose) ?? '', forme.distant === undefined ? undefined : texte(forme.library))).join('. '),
+      };
       const tokens = [...new Set(groupe.map((membre) => sansPrefixe(texte(membre.faits.token) ?? '', contexte.composant)))];
       const statutIllisible = T.tokenIllisibleStatut(contexte.composant, sorteDuToken(faits), tokens.length > 1);
       if (tokens.length > 1) {
@@ -802,13 +807,15 @@ function liaisonOuNom(constat: Constat, contexte: Contexte): Contenu | null {
     }
     case 'C86': {
       const ancienne = token(faits.ancienne);
+      const retiree = faits.motif === 'retiree';
       const motif = texte(faits.motifRemplacement);
       const sort = texte(faits.cleCible) !== null;
-      const phrase = sort ? TL.remplacantHorsDuComposant(ancienne, token(faits.cibleNom), texte(faits.couche) ?? '', contexte.composant)
+      const phrase = retiree ? TL.retiree(ancienne) : sort ? TL.remplacantHorsDuComposant(ancienne, token(faits.cibleNom), texte(faits.couche) ?? '', contexte.composant)
         : motif ? TL.sansRemplacementUnique(ancienne, motif) : TL.sansCorrection(ancienne, texte(faits.library));
       const mesures = nombre(faits.mesuresDeContraste);
       const propriete = T.proprieteDeFigma(texte(faits.champ) ?? '');
-      const geste = !sort ? aucunGeste : proprietesDeComposantDuChamp(texte(faits.champ) ?? '').length > 0 ? T.liaisonHorsDuComposantSansTokenStatut(contexte.composant, propriete) : T.liaisonHorsDuComposantStatut;
+      const aCreer = proprietesDeComposantDuChamp(texte(faits.champ) ?? '').length > 0 && (!retiree || (!constat.correction && !constat.question));
+      const geste = !sort && !retiree ? aucunGeste : aCreer ? T.liaisonHorsDuComposantSansTokenStatut(contexte.composant, propriete) : T.liaisonHorsDuComposantStatut;
       return { phrase: mesures ? `${phrase} ${TL.mesuresBloquees(mesures)}` : phrase, lieu: surLeLayer, geste };
     }
     case 'C43':
@@ -832,6 +839,9 @@ function liaisonOuNom(constat: Constat, contexte: Contexte): Contenu | null {
       return { phrase: T.aliasDUnAutreMode(modeCite(contexte, texte(faits.mode) ?? ''), texte(faits.cible) ?? ''), lieu: sectionTokens, geste: T.aliasDUnAutreModeStatut(contexte.citer(mentionDeToken(texte(faits.variable) ?? ''))) };
     case 'C63':
       return structure(constat, contexte);
+    case 'C94':
+      return { phrase: TEXTES_DU_VOCABULAIRE.constat(String(faits.segment ?? '')), lieu: sectionTokens,
+        geste: constat.correction ? TEXTES_DU_VOCABULAIRE.renommer : constat.question ? TEXTES_DU_VOCABULAIRE.choisir : TEXTES_DU_VOCABULAIRE.admis(String(faits.admis ?? '')) };
     case 'C65': {
       const propriete = T.proprieteDeFigma(texte(faits.champ) ?? '');
       const layer = layerCite(constat, contexte);

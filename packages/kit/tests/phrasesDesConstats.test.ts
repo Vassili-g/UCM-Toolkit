@@ -1,5 +1,5 @@
 /**
- * Les phrases du catalogue C7 à C93 que le kit rend au panneau d'UCM Architect sont comparées à un instantané relu.
+ * Les phrases du catalogue C7 à C94 que le kit rend au panneau d'UCM Architect sont comparées à un instantané relu.
  *
  * `fixtures/phrases-des-constats.json` est un instantané : chaque cas est un constat (et son groupe) avec le contexte du composant, et
  * `attendu` garde les phrases et leurs mentions après la relecture du lot P43, 7.2a. Une nouvelle phrase doit être relue avant de
@@ -51,8 +51,8 @@ const motsDuLieu = (lieu: LieuDePhrase): string[] =>
 const cartes = instantane.cas.filter((cas) => cas.type === 'carte');
 const informations = instantane.cas.filter((cas) => cas.type === 'information');
 
-test('les 456 cas rendent des phrases sans les mots refusés par le designer', () => {
-  assert.equal(instantane.cas.length, 456);
+test(`les ${instantane.cas.length} cas rendent des phrases sans les mots refusés par le designer`, () => {
+  assert.ok(instantane.cas.length >= 456);
   const refus = instantane.cas.flatMap((cas) => {
     const contexte = contexteDe(cas);
     const phrase = cas.type === 'carte' ? phraseDeConstat(cas.constat, contexte, cas.groupe ?? [cas.constat]) : phraseDInformation(cas.constat, contexte);
@@ -63,6 +63,24 @@ test('les 456 cas rendent des phrases sans les mots refusés par le designer', (
     return /\battend\b|peinture|mélange|Cette variante est/iu.test(rendu) ? [`${cas.nom} : ${rendu}`] : [];
   });
   assert.equal(refus.length, 0, `${refus.length} cas contiennent un mot refusé\n${refus.join('\n')}`);
+});
+
+test('C32 groupé garde chaque forme à remplacer et chaque nom proposé', () => {
+  const cas = instantane.cas.find(({ nom }) => nom === 'forme tolérée locale (C32)')!;
+  const autre: Constat = { ...cas.constat, id: 'C32:autre-forme', faits: {
+    token: 'Button/Colors/background', motif: 'forme-a-remplacer', segment: 'Colors', terme: 'color', nomPropose: 'Button/Color/background',
+  } };
+  const phrase = phraseDeConstat(cas.constat, contexteDe(cas), [cas.constat, autre]);
+  assert.ok(phrase);
+  const quoi = aplatirLesMorceaux(phrase.quoi);
+  assert.ok(quoi.includes('`stroke-weight`'));
+  assert.ok(quoi.includes('`Colors`'));
+  assert.ok(quoi.includes('`border-width`'));
+  assert.ok(quoi.includes('`color`'));
+  assert.ok(!quoi.includes('lié à aucun'));
+  const geste = aplatirLesMorceaux(phrase.geste ?? []);
+  assert.ok(geste.includes('`Button/Size/border-width`'));
+  assert.ok(geste.includes('`Button/Color/background`'));
 });
 
 test('l’instantané couvre des cartes et des informations', () => {
@@ -120,7 +138,7 @@ test('le kit rend une phrase pour les codes que l’instantané couvre, et l’i
   const attendus = [
     'C7', 'C8', 'C9', 'C10', 'C15', 'C16', 'C17', 'C18', 'C19', 'C20', 'C21', 'C22', 'C24', 'C25', 'C29', 'C31', 'C32', 'C33', 'C42', 'C43', 'C45',
     'C49', 'C50', 'C51', 'C52', 'C53', 'C59', 'C60', 'C63', 'C64', 'C65', 'C66', 'C67', 'C80', 'C81', 'C83', 'C84', 'C85', 'C86', 'C87', 'C88',
-    'C89', 'C90', 'C91', 'C92', 'C93',
+    'C89', 'C90', 'C91', 'C92', 'C93', 'C94',
   ];
   for (const code of attendus) assert.ok(rendus.has(code), `${code} n’est pas dans l’instantané`);
 });

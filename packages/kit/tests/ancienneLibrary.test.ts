@@ -38,7 +38,7 @@ const NOUVEAU_NOM = 'Boite/Info/Base/Color/background';
 test('deux liaisons homonymes gardent leur collection, ancienne ou active', () => {
   const r = releve([calque('l', [
     liaison('fills', ANCIEN_NOM),
-    liaison('strokes', ANCIEN_NOM, {}, { collectionCle: ACTIVE }),
+    liaison('strokes', ANCIEN_NOM, {}, { collectionCle: ACTIVE, cle: 'nouvelle' }),
   ])]);
   const constats = controlerLesLibrariesAnciennes(r, catalogue(actives([active('nouvelle', NOUVEAU_NOM)])));
   assert.equal(constats.length, 1);
@@ -121,7 +121,7 @@ test('une plage de texte et une surcharge gardent leur cible', () => {
 
 test('aucun constat pour une variable d’une library active, une variable locale, une variable sans clé de collection ou une liaison héritée', () => {
   const rien = [
-    liaison('fills', ANCIEN_NOM, {}, { collectionCle: ACTIVE }),
+    liaison('fills', ANCIEN_NOM, {}, { collectionCle: ACTIVE, cle: 'k1' }),
     liaison('fills', ANCIEN_NOM, {}, { distante: false, collectionCle: undefined }),
     liaison('fills', ANCIEN_NOM, {}, { collectionCle: undefined }),
     liaison('fills', ANCIEN_NOM, { provenance: 'composant-principal' }),

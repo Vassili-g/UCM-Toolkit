@@ -22,6 +22,7 @@ export function contenuDuRapport(composant: { readonly id: string; readonly nom:
     composant,
     analyse: {
       statut: analyse.statut, recueA: analyse.recueA, dureeMs: analyse.dureeMs ?? null, constats: analyse.tous, ignores: analyse.ignores,
+      ...(analyse.justifications ? { justifications: Object.fromEntries(Object.entries(analyse.justifications).filter(([cle]) => analyse.ignores.includes(cle))) } : {}),
       // Ce qui a périmé l'analyse : le détail aide à reconnaître un changement que le designer n'a pas fait.
       ...(analyse.perimee ? { peremption: { cause: analyse.cause, detail: analyse.detailDePeremption ?? null } } : {}),
     },

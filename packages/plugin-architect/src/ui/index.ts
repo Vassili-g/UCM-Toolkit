@@ -170,6 +170,7 @@ nomenclature.coquille.abonner((message) => {
   }
 });
 const structure = monterStructure(nomenclature.coquille, {
+  surLotDeVariables: nomenclature.noterLeLotDeVariables,
   envoyer: versSandbox, noms, ouvrirLaFiche: (cle) => app.suivre(cle), preparerLeRapport: (auRetour) => app.preparerLeRapportDeTokens((mesures) => auRetour(mesures === null ? null : joindreLesReperes(mesures, actualisation.reperes()))),
   apresLaStructure: () => { actualisation.noter('structure-rendue'); actualisation.recevoir('structure'); },
 });

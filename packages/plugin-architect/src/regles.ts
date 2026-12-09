@@ -66,6 +66,8 @@ export interface ReleveDesRegles {
   readonly booleennesEcrites?: readonly string[];
   /** Les noms de calque que les règles `@icons` de la page citent, tels que le designer les a écrits : C89 ne propose aucun nom à ces calques. */
   readonly iconesCitees?: readonly string[];
+  /** Les politiques validées par le lecteur de règles, pour l'exposition C67. */
+  readonly politiquesDesIcones?: readonly { iconName: string; policy: 'modifiable' | 'strict' }[];
 }
 
 /** Les propriétés que le modèle documente : une par axe, une par booléenne. */
@@ -476,5 +478,6 @@ export async function lireLesRegles(
     valeursEcrites,
     booleennesEcrites: Object.keys(lues.booleanDescriptions),
     iconesCitees: (lues.iconRules ?? []).map(({ iconName }) => iconName),
+    politiquesDesIcones: lues.iconRules ?? [],
   };
 }

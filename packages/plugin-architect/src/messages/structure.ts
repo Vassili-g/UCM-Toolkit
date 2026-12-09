@@ -1,5 +1,6 @@
 /** Les messages de la structure et des scopes : les constats sur les variables et leur correction. */
 import type { Constat, Correction } from './commun';
+import type { JustificationsDesIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
 
 /**
  * Les demandes d'Ignorer répondent comme `lire-structure`, sous leur propre numéro : le sandbox range la clé, puis relit la
@@ -11,7 +12,7 @@ export type DemandeDeStructure =
   | { type: 'appliquer-structure'; demande: number; ids: readonly string[] }
   /** Fusionne les variables du constat `role-en-double` (E4.4) dans celle que `garder` désigne par sa clé ; la réponse est `structure-appliquee`. */
   | { type: 'fusionner-variables'; demande: number; constat: string; garder: string }
-  | { type: 'ignorer-constat-de-structure'; demande: number; constat: string }
+  | { type: 'ignorer-constat-de-structure'; demande: number; constat: string; justification?: string }
   | { type: 'retablir-constat-de-structure'; demande: number; constat: string }
   | { type: 'ignorer-role'; demande: number; role: string }
   | { type: 'retablir-role'; demande: number; role: string };
@@ -20,6 +21,7 @@ export type DemandeDeStructure =
 export interface IgnoresDeStructure {
   readonly constats: readonly Constat[];
   readonly roles: readonly string[];
+  readonly justifications?: JustificationsDesIgnores;
 }
 
 /**

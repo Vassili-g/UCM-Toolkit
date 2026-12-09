@@ -92,8 +92,9 @@ const pluriel = (nombre: number): string => (nombre > 1 ? 's' : '');
  * La ligne de réussite : ce qui est écrit, puis les corrections sautées et
  * pourquoi. `8 layers liés, 1 instance de règles créée` quand rien n'est sauté.
  */
-export function resumeDuLot(liaisons: number, regles: number, sautees: readonly { motif: string; instancesRestantes?: number }[], noms = 0, alias = 0, deliees = 0, calques = 0): string {
+export function resumeDuLot(liaisons: number, regles: number, sautees: readonly { motif: string; instancesRestantes?: number }[], noms = 0, alias = 0, deliees = 0, calques = 0, expositions = 0): string {
   const ecrit = [
+    expositions > 0 ? `${expositions} ic?ne${pluriel(expositions)} expos?e${pluriel(expositions)}` : '',
     liaisons > 0 ? `${liaisons} layer${pluriel(liaisons)} lié${pluriel(liaisons)}` : '',
     regles > 0 ? `${regles} instance${pluriel(regles)} de règles créée${pluriel(regles)}` : '',
     noms > 0 ? `${noms} valeur${pluriel(noms)} de variante renommée${pluriel(noms)}` : '',
@@ -229,9 +230,9 @@ async function appliquer(demande: Extract<DemandeDeCorrections, { type: 'appliqu
     contexte.envoyer({
       type: 'corrections-appliquees',
       analyse: demande.analyse,
-      ecrites: compte.liaison + compte.delier + compte.regles + compte['nom-de-valeur'] + compte['nom-de-calque'] + compte['alias-de-mode'],
+      ecrites: compte.liaison + compte.delier + compte.regles + compte['nom-de-valeur'] + compte['nom-de-calque'] + compte['alias-de-mode'] + compte['exposition-instance'],
       sautees,
-      resume: resumeDuLot(compte.liaison, compte.regles, sautees, compte['nom-de-valeur'], compte['alias-de-mode'], compte.delier, calquesRenommes),
+      resume: resumeDuLot(compte.liaison, compte.regles, sautees, compte['nom-de-valeur'], compte['alias-de-mode'], compte.delier, calquesRenommes, compte['exposition-instance']),
     });
     if (ecrit) perimerApresUneEcriture(contexte);
   } finally {

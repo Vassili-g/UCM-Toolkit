@@ -15,6 +15,8 @@
  * existent dans le DOM. Une carte créée est gardée jusqu'à la lecture suivante.
  */
 import { creerCarteDeConstat, type GestesDeCarte } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
+import { creerCarteAvecJustification, afficherLaJustification } from '../ignores';
+import type { JustificationsDesIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
 import { TEXTES } from '../textes';
 import { creerHoteDeCartes, type CarteDeSection } from '../virtualisation';
 import { ACTIONS_DE_STRUCTURE, carteDeConstatDeStructure, carteDuConstatIgnore, carteDuRoleIgnore, choixDeLaReponse, creerIntertitre, sEcrit } from './carte';
@@ -24,11 +26,12 @@ import { GROUPES, type ConstatAFaire, type GroupeDeConstat } from './lecture';
 export interface IgnoresLus {
   readonly constats: readonly ConstatAFaire[];
   readonly roles: readonly string[];
+  readonly justifications?: JustificationsDesIgnores;
 }
 
 /** Les gestes d'Ignorer : chacun part au sandbox, qui range la clé puis relit la structure. */
 export interface GestesDIgnorer {
-  readonly ignorerPourLaPalette: (constat: string) => void;
+  readonly ignorerPourLaPalette: (constat: string, justification?: string) => void;
   readonly ignorerDansLeFichier: (role: string) => void;
   readonly nePlusIgnorerLeConstat: (constat: string) => void;
   readonly nePlusIgnorerLeRole: (role: string) => void;
@@ -63,6 +66,7 @@ export function monterAFaire(
   /** Les couleurs d'une palette de `primitives`, pour l'aperçu de ses réponses. */
   rampe?: (palette: string) => readonly string[] | null,
 ): AFaire {
+  let justifications: JustificationsDesIgnores = {};
   /** Les réponses choisies par le designer : un nouveau message ne les efface pas. */
   const choisies = new Map<string, string>();
   const lignes = Object.fromEntries(GROUPES.map((groupe) => [groupe, creerHoteDeCartes(hotes[groupe], questionsSeules)])) as Record<GroupeDeConstat, ReturnType<typeof creerHoteDeCartes>>;
@@ -96,7 +100,7 @@ export function monterAFaire(
         }
       },
     };
-    const element: HTMLElement = creerCarteDeConstat(donnees, gestesDeLaCarte, TEXTES.carteDeConstat);
+    const element: HTMLElement = creerCarteAvecJustification(donnees, gestesDeLaCarte, constat.constat ? [constat.constat] : [], (texte) => gestes.ignorerPourLaPalette(constat.id, texte));
     element.dataset.constat = constat.id;
     if (question) element.classList.add('constat-question');
     // Une question dont le designer donne la réponse dans Figma garde ses réponses en aperçu : on ne les choisit pas d'ici.
@@ -109,6 +113,7 @@ export function monterAFaire(
       action: (id) => { if (id === ACTIONS_DE_STRUCTURE.nePlusIgnorer) gestes.nePlusIgnorerLeConstat(constat.id); },
     }, TEXTES.carteDeConstat);
     element.dataset.constat = constat.id;
+    afficherLaJustification(element, justifications[constat.id]?.texte);
     return element;
   }
 
@@ -129,6 +134,7 @@ export function monterAFaire(
       }
     },
     poser(constats, ignores, questions = new Set()) {
+      justifications = ignores?.justifications ?? {};
       posees = [];
       for (const groupe of GROUPES) {
         const duGroupe = (constats ?? []).filter((constat) => constat.groupe === groupe);

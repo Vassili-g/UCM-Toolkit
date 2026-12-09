@@ -1,5 +1,6 @@
 /**
- * C86 : un layer du composant est lié à une variable distante dont la collection n'appartient à aucune library activée dans le fichier.
+ * C86 : un layer lie une variable d'une library désactivée, ou retirée de la liste complète d'une collection encore activée.
+ * Les variants des pièces internes de l'hôte suivent le même contrôle. Une variable retirée sans remplaçant de même nom passe aux tokens du composant.
  * Le designer modifie la library active, et le composant ne change pas.
  *
  * Une correction n'est proposée que sur une confiance complète : une seule variable des libraries actives, du type que le champ lié
@@ -28,11 +29,11 @@ import { ECHELLES_DE_REFERENCE } from '../referentiel/reference.js';
 import { IDENTIFIANT_DES_FORMES_TOLEREES } from '../referentiel/vocabulaire.js';
 import { combinaisonDuLayer, couleurDeLiaison } from './accessibilite.js';
 import { candidatDeLongueur, EGALITE_EN_PIXELS } from './candidatsDeLongueur.js';
-import { collectionDuCatalogue, collectionParCle, variableDuCatalogue, type CatalogueDeReference, type LibrariesActives, type VariableDuCatalogue } from './catalogue.js';
+import { collectionDuCatalogue, collectionParCle, variableDuCatalogue, variableRetireeDeLibrary, type CatalogueDeReference, type LibrariesActives, type VariableDuCatalogue } from './catalogue.js';
 import type { Constat, Correction } from './constat.js';
 import { liaisonSansEffet } from './liaisonsSansEffet.js';
 import { constatDuComposant, estUnePieceInterne } from './nommage.js';
-import type { LayerLu, LiaisonLue, ReleveDeComposant, VariantLu } from './releve.js';
+import { variantsDuReleve, type LayerLu, type LiaisonLue, type ReleveDeComposant, type VariantLu } from './releve.js';
 
 /** Les formes tolérées, de la plus longue à la plus courte : `border-radius` se teste avant `border`. */
 const FORMES_TOLEREES = [...IDENTIFIANT_DES_FORMES_TOLEREES.keys()].sort((a, b) => b.length - a.length);
@@ -119,7 +120,7 @@ function doublonDePlage(layer: LayerLu, liaison: LiaisonLue, plageEntiere: { deb
 /** Les clés de toutes les variables que le relevé lie, quel qu'en soit le layer : un candidat de repli n'en fait pas partie. */
 function liaisonsDuReleve(releve: ReleveDeComposant): ReadonlySet<string> {
   const cles = new Set<string>();
-  for (const variant of releve.variants) {
+  for (const variant of variantsDuReleve(releve)) {
     for (const layer of [...variant.layers, ...(variant.dansInstances ?? [])]) {
       for (const liaison of layer.liaisons) cles.add(liaison.variable.cle);
       for (const plage of layer.texte?.plages ?? []) for (const liaison of plage.liaisons) cles.add(liaison.variable.cle);
@@ -177,7 +178,7 @@ type Verdict = 'egale' | 'differe' | 'illisible';
  * Ce candidat vaut-il ce que le layer rend ? Le mode d'une collection est celui que le layer subit (`combinaisonDuLayer` : les modes qu'il
  * pose ou que ses ancêtres posent), sinon celui du variant, sinon le premier, comme la mesure du contraste.
  */
-function verdictDeLaValeur(catalogue: CatalogueDeReference, variant: VariantLu, layer: LayerLu, liaison: LiaisonLue, candidat: VariableActive): Verdict {
+export function verdictDeLaValeur(catalogue: CatalogueDeReference, variant: VariantLu, layer: LayerLu, liaison: LiaisonLue, candidat: VariableActive): Verdict {
   const variable = variableDuCatalogue(catalogue, candidat.cle);
   if (variable === 'absente' || variable.etat !== 'presente' || variable.valeurs === undefined) return 'illisible';
   const combinaison = combinaisonDuLayer(variant, layer, { modes: new Map(), etiquette: '' }, catalogue);
@@ -242,7 +243,7 @@ export function clesDesCandidatsDeRepliDeLAncienneLibrary(releve: ReleveDeCompos
   if (!index.toutesLues) return [];
   const cles = new Set<string>();
   let utilisees: ReadonlySet<string> | undefined;
-  for (const variant of releve.variants) {
+  for (const variant of variantsDuReleve(releve)) {
     for (const layer of variant.layers) {
       const plages = layer.texte?.plages ?? [];
       const plageEntiere = plages.length === 1 && plages[0].debut === 0 ? plages[0] : undefined;
@@ -301,7 +302,7 @@ export function* controlerLesLibrariesAnciennesParEtapes(releve: ReleveDeComposa
   let utilisees: ReadonlySet<string> | undefined;
   /** Le résultat par nom ancien et par type : un composant lie la même variable des centaines de fois. */
   const candidats = new Map<string, VariableActive[]>();
-  for (const variant of releve.variants) {
+  for (const variant of variantsDuReleve(releve)) {
     yield;
     for (const layer of variant.layers) {
       const plages = layer.texte?.plages ?? [];
@@ -312,7 +313,8 @@ export function* controlerLesLibrariesAnciennesParEtapes(releve: ReleveDeComposa
         const { variable } = liaison;
         if (!estPoseeParLeLayer(liaison) || !variable.distante || !variable.collectionCle) continue;
         index ??= indexer(actives);
-        if (index.cles.has(variable.collectionCle)) continue;
+        const retiree = variableRetireeDeLibrary(actives, { cle: variable.cle, collection: variable.collectionCle });
+        if (index.cles.has(variable.collectionCle) && !retiree) continue;
         // C93 retire une épaisseur ou un rayon qui ne dessine rien : la library ancienne n'a rien à remplacer.
         if (liaisonSansEffet(releve, layer, liaison)) continue;
         const type = typeDuChamp(liaison.champ);
@@ -327,9 +329,9 @@ export function* controlerLesLibrariesAnciennesParEtapes(releve: ReleveDeComposa
           proposes = connus;
         }
         const parNom = index.toutesLues && proposes.length === 1 ? proposes[0] : null;
-        const auSuffixe = index.toutesLues && proposes.length === 0 && type !== null ? candidatAuSuffixe(index, catalogue, variant, layer, liaison, type) : null;
+        const auSuffixe = !retiree && index.toutesLues && proposes.length === 0 && type !== null ? candidatAuSuffixe(index, catalogue, variant, layer, liaison, type) : null;
         const trouve = parNom ?? auSuffixe;
-        const repliTrouve = !trouve && index.toutesLues && proposes.length === 0 && type !== null
+        const repliTrouve = !retiree && !trouve && index.toutesLues && proposes.length === 0 && type !== null
           ? candidatDeRepli(index, utilisees ??= liaisonsDuReleve(releve), catalogue, variant, layer, liaison, type) : null;
         // Un remplaçant hors de `components` n'est ni corrigé ni posé en question.
         const horsDuComposant = trouve ?? repliTrouve;
@@ -340,6 +342,7 @@ export function* controlerLesLibrariesAnciennesParEtapes(releve: ReleveDeComposa
         const library = retenu ? index.libraryDe.get(retenu.collection) ?? null : index.uniqueLibrary;
         const faits: Constat['faits'] = {
           ancienne: variable.nom, cleVariable: variable.cle, champ: liaison.champ, calque: (liaison.surcharge ?? layer).nom,
+          ...(retiree ? { motif: 'retiree' } : {}),
           ...(sort && horsDuComposant ? { motifRemplacement: 'hors-du-composant', cleCible: horsDuComposant.cle, cibleNom: horsDuComposant.nom, couche: collectionParCle(catalogue, horsDuComposant.collection)?.nom ?? '' } : {}),
           ...(!candidat && !sort ? { motifRemplacement: !index.toutesLues ? 'inventaire-incomplet' : proposes.length > 1 ? 'plusieurs-candidats' : repli ? 'un-candidat-du-groupe' : 'aucun-candidat' } : {}),
           ...(liaison.indice === undefined ? {} : { indice: liaison.indice }),

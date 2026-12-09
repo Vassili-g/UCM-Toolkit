@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { Constat, Correction } from '@ucm-kit/core/controles';
+import { TEXTES_DES_CONSTATS } from '@ucm-kit/core/controles';
 
 import { poserLeDom, comme } from '../../plugin-socle/tests/aides/domDeTest';
 
@@ -31,6 +32,27 @@ function c93(variant: string, layer: string, champ: string, rayon: boolean): Con
 
 const CONSTATS = [c93('v1', '1:1', 'topLeftRadius', true), c93('v1', '1:1', 'strokeWeight', false), c93('v2', '2:1', 'topLeftRadius', true)];
 const contexte: ContexteDeCartes = { composant: 'Pastille', variants, layers: new Map(), library: null, constats: CONSTATS };
+
+test('C67 : la carte reprend exposerIcone et arrive cochée sans recocher un choix retiré', () => {
+  const constat: Constat = { id: 'C67:icon', code: 'C67', type: 'corriger', famille: 'regles', variants: ['v1'], layers: ['i1'], faits: { calque: 'icon', cause: 'exposition-manquante' },
+    correction: { id: 'C67:icon', sorte: 'exposition-instance', cible: { layer: 'i1', layers: ['i1'] }, avant: 'icon', apres: { nom: 'icon' }, aRelire: { avant: 'icon', regle: '@icons modifiable' } } };
+  const contexteIcone = { ...contexte, constats: [constat] };
+  const cartes = cartesDeCorrections([constat], contexteIcone);
+  assert.deepEqual(cartes[0].phrase, [TEXTES_DES_CONSTATS.informationsDuPanneau.exposerIcone('icon')]);
+  assert.equal(cartes[0].section, 'regles');
+  const etat = etatInitial();
+  recevoirUneAnalyse(etat, { type: 'analyse-commencee', analyse: IDENTITE });
+  recevoirUneAnalyse(etat, { type: 'analyse', analyse: IDENTITE, statut: 'complete', constats: [constat], lecture: null, variants, sansTokens: false });
+  const corrections = monterLesCorrections({ appliquer() {}, selectionner() {}, ignorer() {}, ignorerLesConstats() {}, auChangement() {} });
+  const entree = { analyse: etat.analyse!, contexte: contexteIcone, cartes };
+  corrections.poser(entree);
+  corrections.commencer();
+  const cases = () => comme(corrections.cartes(cartes)[0]).querySelectorAll('.carte-constat-case input').filter((caseACocher) => caseACocher.type === 'checkbox');
+  assert.equal(cases()[0].checked, true);
+  cases()[0].clic();
+  corrections.poser(entree);
+  assert.equal(cases()[0].checked, false);
+});
 
 test('les corrections delier font une carte à une ligne, quel que soit le champ ou le variant', () => {
   const cartes = cartesDeCorrections(CONSTATS, contexte);

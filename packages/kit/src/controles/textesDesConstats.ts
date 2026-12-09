@@ -1,5 +1,5 @@
 /**
- * Les phrases des constats de composant, en français : ce que le panneau d'un plugin dit d'un constat de `C7` à `C93`, sa conséquence et
+ * Les phrases des constats de composant, en français : ce que le panneau d'un plugin dit d'un constat de `C7` à `C94`, sa conséquence et
  * son geste. Ce fichier est l'unique propriétaire de ces mots ; `phrasesDesConstats.ts` choisit la phrase d'un constat, et UCM Architect
  * ne garde que les textes de ses boutons et de ses titres.
  *
@@ -27,6 +27,14 @@ export const duLayerCite = (layer: string): string => `de ${layer}`;
 
 /** Une liste de mots : « a », « a et b », « a, b et c ». */
 export const enListe = (mots: readonly string[]): string => (mots.length < 2 ? mots.join('') : `${mots.slice(0, -1).join(', ')} et ${mots[mots.length - 1]}`);
+
+/** Les constats de vocabulaire du mode Tokens et leur geste de renommage. */
+export const TEXTES_DU_VOCABULAIRE = {
+  constat: (segment: string): string => `Le segment ${segment} n’emploie pas le terme validé à cet endroit du nom.`,
+  renommer: 'Renommez la variable avec le terme validé.',
+  choisir: 'Choisissez le terme qui décrit cette variable.',
+  admis: (termes: string): string => `Dans la fenêtre Variables, renommez ce segment avec un terme validé : ${termes}.`,
+};
 
 /** Les scopes d'une variable de Figma, par leur identifiant dans l'API : les mots du panneau de Figma, dans l'ordre où l'interface les range. */
 export const SCOPES_DE_FIGMA: ReadonlyArray<readonly [string, string]> = [
@@ -216,6 +224,9 @@ export const TEXTES_DES_CONSTATS = {
       `${variants} variantes donnent ${combinaisons} combinaisons. Le plugin ne cherche pas les variantes absentes au-delà de 4 096 combinaisons.`,
     variantsAbsentsRestants: (nombre: number): string => (nombre === 1 ? 'Et 1 autre variante absente' : `Et ${nombre} autres variantes absentes`),
     tokenIllisible: (token: string): string => `Le nom du token \`${token}\` ne suit pas les règles de nommage UCM.`,
+    tokenFormeARemplacer: (token: string, segment: string, terme: string): string => `Le token \`${token}\` emploie \`${segment}\` au lieu du terme UCM \`${terme}\`.`,
+    tokenFormeARemplacerStatut: (token: string, nomPropose: string, library: string | null | undefined): string =>
+      `Renommez \`${token}\` en \`${nomPropose}\`${library === undefined ? '' : ` dans le fichier de ${library === null ? 'sa library' : `la library ${library}`}`}`,
     // La forme attendue, avec un exemple tiré du composant : un token de couleur finit par un rôle, un token de taille suit l'une des trois formes (P39).
     // Un token ni couleur ni taille (un libellé, une opacité) n'a aucune forme : `components` ne range que des couleurs et des tailles.
     tokenIllisibleStatut: (composant: string, sorte: 'couleur' | 'taille' | 'autre', plusieurs: boolean): string => {
@@ -501,6 +512,7 @@ export const TEXTES_DES_CONSTATS = {
     valeurDeVariant: (valeur: string, axe: string, attendue: string): string => `La valeur ${valeur} de ${axe} s’écrit ${attendue} dans UCM.`,
   },
   ancienneLibrary: {
+    retiree: (variable: string): string => `\`${variable}\` n’existe plus dans sa library.`,
     mesuresBloquees: (nombre: number): string => nombre === 1 ? 'Cette variable bloque une mesure de contraste.' : `Cette variable bloque ${nombre} mesures de contraste.`,
     sansRemplacementUnique: (variable: string, motif: string): string => {
       const cause = motif === 'inventaire-incomplet' ? 'Le plugin n’a pas pu lire toutes les libraries activées.'

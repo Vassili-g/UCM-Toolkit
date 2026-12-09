@@ -7,6 +7,8 @@ const { perime, alertCorrections, CONTAINER } = require('./corrections.cjs');
 
 const tout = { clic: '.puce-element[data-element="tout"]' };
 const ignores = (constats) => ({ message: { type: 'ignores', analyse: IDENTITE, constats } });
+const nomAJustifier = { id: 'C32:nom-metier', code: 'C32', type: 'verifier', famille: 'tokens', variants: [], layers: [], faits: { token: 'alert/colors/signal/standard/background', motif: 'nom-illisible' } };
+const justification = { texte: 'Signal est le terme partagé avec le produit.', date: '2026-01-01T00:00:00.000Z' };
 const rangement = constatsDeQuestions.find((constat) => constat.id === 'C44:rangement');
 /** Le Bloquant « variable disparue » vise le layer container : sa carte porte un bouton Sélectionner. */
 const analyseAvecLayers = { ...analyseDeQuestions, constats: constatsDeQuestions.map((constat) => (constat.id === 'C41:bordure' ? { ...constat, layers: [CONTAINER] } : constat)) };
@@ -89,6 +91,16 @@ const questionFusionnee = constatDuComposant('C22:fusion', 'C22', 'corriger', 'l
 const reglesRenommees = { id: 'C45:renommee', code: 'C45', type: 'corriger', famille: 'regles', variants: [], layers: [], faits: { composant: 'Alert', propriete: 'Type', regle: 'severity', ecart: 'renommee' } };
 
 const ETATS = [
+  {
+    id: 'i-justification', titre: 'Nommage, justification à saisir', quand: 'Un nom de token demande une vérification.',
+    regarder: 'Le champ Justification accompagne la carte. Ignorer reste inactif tant que le champ est vide.',
+    existe: true, atteinte: [...ouvrirLePanneau.slice(0, 5), { message: { ...analyseDeQuestions, constats: [nomAJustifier] } }, ignores([]), { clic: '.bouton-panneau' }, tout],
+  },
+  {
+    id: 'i-justifie', titre: 'Nommage ignoré avec justification', quand: 'Le designer a justifié le terme du token.',
+    regarder: 'La carte ignorée affiche « Signal est le terme partagé avec le produit. » sous son titre.',
+    existe: true, atteinte: [...ouvrirLePanneau.slice(0, 5), { message: { ...analyseDeQuestions, constats: [nomAJustifier] } }, { message: { type: 'ignores', analyse: IDENTITE, constats: [nomAJustifier.id], justifications: { [nomAJustifier.id]: justification } } }, { clic: '.bouton-panneau' }, tout],
+  },
   ...etatsDeRegles,
   {
     id: 'i-regles-renommee', titre: 'Règles, C45 renommée', quand: 'Les règles d’Alert décrivent `severity`, et le composant appelle cette propriété `Type`.',

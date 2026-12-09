@@ -1,6 +1,6 @@
 /**
  * Écrit les corrections de structure du mode Tokens : les scopes d'une variable (sorte `scope`, `apres.nom` vide pour un ensemble
- * vide), la cible d'alias d'un mode (sorte `alias-de-mode`) et la création d'alias dans `theme`, `brands` et `utility` (sorte `variable`). Défait
+ * vide), la cible d'alias d'un mode (sorte `alias-de-mode`), la création d'alias dans `theme`, `brands` et `utility` et le renommage C94 (sorte `variable`). Défait
  * aussi, par le journal de structure, ce que ces écritures et les créations de variables ont fait.
  *
  * Le fichier doit toujours déclarer UCM, relu au début du lot et avant chaque écriture, sinon rien n'est écrit (`non-ucm`). Chaque correction relit ensuite ce
@@ -45,7 +45,7 @@ import {
   CLE_JOURNAL_DE_STRUCTURE, estLeJournalDeStructureCourant, identifiantDeLot, lireLeJournalDeStructure, nettoyerLeJournalDeStructure, rangerLeJournalDeStructure, retirer,
   type LigneDeStructure, type OpaciteDeJournal, type PortDeRegles,
 } from './journal';
-import { creerPortDeRegles } from './noms';
+import { creerPortDeRegles, renommerLaVariableLocale } from './noms';
 import { creerUneVariableAliasee, lireUneCouleurComposee, memeOpacite, opaciteDeFigma, type CollectionEcrivable } from './variables';
 
 export type MotifDeStructureSaute =
@@ -65,7 +65,7 @@ export interface ResultatDEcritureDeStructure {
 export interface VariableEcrivable {
   readonly id: string;
   readonly key: string;
-  readonly name: string;
+  name: string;
   readonly remote?: boolean;
   readonly resolvedType: string;
   readonly variableCollectionId?: string;
@@ -205,6 +205,7 @@ function relireSansAttendre(plan: Plan, locales: readonly VariableEcrivable[], c
   }
   const variable = trouverLaVariable(locales, ligne.variable);
   if (!variable || variable.remote || variable.name !== ligne.nom) return 'objet-change';
+  if (ligne.sorte === 'nom') return renommerLaVariableLocale(variable, ligne.apres, locales, collections, api) ? plan : 'objet-change';
   if (ligne.sorte === 'scopes') return memeEnsemble(variable.scopes, ligne.avant) ? plan : 'fait-faux';
   if (ligne.sorte === 'alias-de-mode' || ligne.sorte === 'valeur-de-mode') {
     if (ligne.sorte === 'alias-de-mode') {
@@ -259,11 +260,19 @@ async function planifier(
   api: ApiDeStructure, collections: readonly CollectionEcrivable[], locales: readonly VariableEcrivable[], correction: Correction,
   nomsLus: ReadonlyMap<string, string> | undefined,
 ): Promise<Plan | MotifDeStructureSaute> {
-  if (correction.sorte === 'variable') return planifierUneCreation(api, collections, locales, correction);
+  if (correction.sorte === 'variable' && correction.creation) return planifierUneCreation(api, collections, locales, correction);
   const variable = trouverLaVariable(locales, correction.cible.variable);
   if (!variable || variable.remote) return 'objet-change';
   if (nomsLus && nomsLus.get(correction.id) !== variable.name) return 'objet-change';
   const nom = variable.name;
+  if (correction.sorte === 'variable') {
+    if (nom !== correction.aRelire.avant || nom !== correction.avant || !renommerLaVariableLocale(variable, correction.apres.nom, locales, collections, api)) return 'objet-change';
+    const ligne: LigneDeStructure = { sorte: 'nom', variable: variable.id, nom, apres: correction.apres.nom };
+    return { correction, ligne, ecrire: (fraiches) => {
+      if (!renommerLaVariableLocale(trouverLaVariable(fraiches, ligne.variable)!, ligne.apres, fraiches, collections, api, true)) throw new Error('Renommage refusé');
+      return ligne;
+    } };
+  }
   if (correction.sorte === 'scope') {
     const lus = [...variable.scopes];
     if (!memeEnsemble(lus, listeDeScopes(correction.aRelire.avant ?? ''))) return 'fait-faux';
@@ -368,7 +377,7 @@ async function ecrireLesCorrections(corrections: readonly Correction[], options:
 
   try {
     if (aEcrire.some(({ sorte }) => sorte === 'variable' || sorte === 'alias-de-mode')) collections = await api.variables.getLocalVariableCollectionsAsync();
-    if (plans.some(({ ligne }) => ligne.sorte === 'alias-de-mode' || ligne.sorte === 'valeur-de-mode' || ligne.sorte === 'creation')) locales = await api.variables.getLocalVariablesAsync();
+    if (plans.some(({ ligne }) => ligne.sorte === 'alias-de-mode' || ligne.sorte === 'valeur-de-mode' || ligne.sorte === 'creation' || ligne.sorte === 'nom')) locales = await api.variables.getLocalVariablesAsync();
   } catch {
     return { ecrites, sautees: [...sautees, ...plans.flatMap(({ correction, ids }) => (ids ?? [correction.id]).map((id) => ({ id, motif: 'erreur' as const })))], sansAnnulation: [] };
   }
@@ -727,6 +736,13 @@ async function defaireLaLigne(api: ApiDeStructure, ligne: LigneDeStructure, jour
     return 'defaite';
   }
   if (!variable || variable.remote) return 'objet-change';
+  if (ligne.sorte === 'nom') {
+    if (variable.name === ligne.nom) return 'retablie';
+    if (variable.name !== ligne.apres) return 'objet-change';
+    const collections = await api.variables.getLocalVariableCollectionsAsync();
+    if (!journalCourant() || !documentEnUcmComplet(api.root) || variable.name !== ligne.apres) return 'objet-change';
+    return renommerLaVariableLocale(variable, ligne.nom, locales, collections, api, true) ? 'defaite' : 'objet-change';
+  }
   if (ligne.sorte === 'scopes') {
     if (memeEnsemble(variable.scopes, ligne.avant)) return 'retablie';
     if (!memeEnsemble(variable.scopes, ligne.apres)) return 'objet-change';

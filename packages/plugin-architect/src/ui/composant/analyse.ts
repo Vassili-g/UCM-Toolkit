@@ -16,6 +16,7 @@ import type { MessageDuSceau } from '../../messages/sceau';
 import type { PreparationVue } from '../../messages/preparation';
 import type { LiaisonEnAttente } from '../../preparations';
 import type { Etat } from '../etat';
+import type { JustificationsDesIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
 
 /** Les messages qui touchent l'analyse retenue. */
 export type MessageRecuDeLAnalyse = Extract<PluginMessage, { type: 'analyse-commencee' | 'analyse-en-cours' | 'analyse-provisoire' | 'analyse' | 'perime' | 'occupe' | 'library-a-choisir' | 'corrections-appliquees' | 'ignores' | 'question-repondue' | 'modele-propose' | 'liaisons-preparees' | 'sceau' }>;
@@ -44,6 +45,7 @@ export interface AnalyseRecue {
   /** Tous les constats du message, ignorés compris. */
   readonly tous: readonly Constat[];
   readonly ignores: readonly string[];
+  readonly justifications?: JustificationsDesIgnores;
   /** Les propositions écartées dans le fichier, quand le sandbox en a transmis la liste. */
   readonly propositions?: readonly string[];
   /** Les corrections que les réponses du designer ont tirées, par identifiant de question. */
@@ -198,7 +200,7 @@ export function recevoirUneAnalyse(etat: Etat, message: MessageRecuDeLAnalyse): 
     case 'ignores': {
       const propositions = message.propositions ?? [];
       const constats = visibles(courante.tous, message.constats, propositions);
-      etat.analyse = { ...courante, ignores: message.constats, propositions, constats };
+      etat.analyse = { ...courante, ignores: message.constats, propositions, constats, justifications: message.justifications ?? {} };
       return;
     }
     case 'question-repondue': {

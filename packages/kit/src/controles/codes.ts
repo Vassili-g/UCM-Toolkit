@@ -1,5 +1,5 @@
 /**
- * Le catalogue des codes de constat : la seule liste des `C7` à `C93` que les contrôles du kit et ceux d'UCM Architect rendent.
+ * Le catalogue des codes de constat : la seule liste des `C7` à `C94` que les contrôles du kit et ceux d'UCM Architect rendent.
  *
  * Chaque code y figure une fois. `Constat.code` ne prend que ces valeurs : un code absent d'ici ne compile pas, et
  * `tests/codesDesConstats.test.ts` relève les codes écrits dans `packages/kit/src/` et `packages/plugin-architect/src/` pour exiger
@@ -10,6 +10,16 @@
  * familles quand il juge plusieurs natures de champ (C80 : couleur ou taille). Les codes que le moteur de l'exporteur donne à ses
  * points (C30, C34, C35, C41, C42, C44) prennent aussi `bloquant` quand le point a la sévérité `danger`.
  */
+/** Les recommandations de nommage dont Ignorer exige une justification écrite. */
+export const RECOMMANDATIONS_A_JUSTIFIER: readonly { readonly code: string; readonly motifs?: readonly string[] }[] = [
+  { code: 'C32', motifs: ['nom-illisible', 'forme-a-remplacer'] },
+  { code: 'C94' },
+];
+
+/** Une proposition retirée ne vaut pas une recommandation acceptée avec un autre terme. */
+export function justificationDIgnorerRequise(constat: Pick<Constat, 'code' | 'faits'>): boolean {
+  return RECOMMANDATIONS_A_JUSTIFIER.some(({ code, motifs }) => constat.code === code && (motifs === undefined || motifs.includes(String(constat.faits.motif))));
+}
 import type { TypeDAlerte } from '../referentiel/signaux.js';
 import type { Constat } from './constat.js';
 
@@ -43,7 +53,7 @@ export const CODES_DES_CONSTATS = [
   { code: 'C29', familles: ['tailles'], types: ['corriger'], sens: 'Une longueur écrite en dur n’est liée à aucune variable.' },
   { code: 'C30', familles: ['liaisons', 'tailles', 'typographie', 'tokens'], types: ['corriger', 'bloquant'], sens: 'Le moteur de l’exporteur relève une valeur ou une liaison de variable à corriger dans Figma.' },
   { code: 'C31', familles: ['variants'], types: ['verifier', 'info'], sens: 'Une combinaison de valeurs d’axes n’existe dans aucun variant.' },
-  { code: 'C32', familles: ['tokens'], types: ['verifier'], sens: 'Un token du composant n’est lu par aucun variant, ou son nom ne se lit pas.' },
+  { code: 'C32', familles: ['tokens'], types: ['verifier'], sens: 'Un token du composant est inutilisé, sans variant, illisible ou écrit avec une forme tolérée à remplacer.' },
   { code: 'C33', familles: ['variants'], types: ['verifier'], sens: 'Un variant n’a aucun token d’une famille que les autres variants ont.' },
   { code: 'C34', familles: ['variants'], types: ['verifier', 'bloquant'], sens: 'Le moteur de l’exporteur relève un variant ou une valeur d’axe que le composant ne définit pas ou n’écrit pas comme UCM.' },
   { code: 'C35', familles: ['visibilite'], types: ['verifier', 'bloquant'], sens: 'Le moteur de l’exporteur relève un layer masqué ou une propriété qui pilote la visibilité d’un layer.' },
@@ -70,7 +80,7 @@ export const CODES_DES_CONSTATS = [
   { code: 'C83', familles: ['variants'], types: ['verifier'], sens: 'Un composant imbriqué porte un axe que l’hôte n’a pas, et son instance n’est exposée dans aucun variant de l’hôte.' },
   { code: 'C84', familles: ['variants'], types: ['verifier'], sens: 'Les tokens de couleur du composant et ses variants ne se correspondent pas.' },
   { code: 'C85', familles: ['tokens'], types: ['info'], sens: 'Le composant analysé est une pièce interne : ses tokens se jugent depuis le composant qui l’utilise.' },
-  { code: 'C86', familles: ['liaisons'], types: ['corriger'], sens: 'Un layer est lié à une variable distante dont la collection n’appartient à aucune library activée dans le fichier.' },
+  { code: 'C86', familles: ['liaisons'], types: ['corriger'], sens: 'Un layer est lié à une variable distante d’une library désactivée, ou retirée d’une collection activée dont la liste a été lue en entier.' },
   { code: 'C87', familles: ['liaisons'], types: ['corriger'], sens: 'Une couleur du maître d’une pièce, que chaque occurrence qui la montre ne remplace pas, reste sans token du composant hôte.' },
   { code: 'C88', familles: ['liaisons'], types: ['corriger'], sens: 'Une instance de pièce ou de dépendance porte une couleur que son composant ne lui donne pas : peinte à la main ou liée hors des tokens du composant hôte.' },
   { code: 'C89', familles: ['export'], types: ['corriger'], sens: 'Un calque propre au composant garde le nom par défaut de Figma, que le contrat publie comme clé.' },
@@ -78,6 +88,7 @@ export const CODES_DES_CONSTATS = [
   { code: 'C91', familles: ['export'], types: ['verifier'], sens: 'Une même propriété pilote, dans chaque variant, un calque propre sous un nom différent : le contrat publie autant de clés que de noms.' },
   { code: 'C92', familles: ['liaisons'], types: ['corriger'], sens: 'Une icône posée dans un composant garde la couleur de son composant : un token de ce composant, ou la peinture en dur de son maître, au lieu d’un token de l’hôte.' },
   { code: 'C93', familles: ['liaisons'], types: ['corriger'], sens: 'Une épaisseur de contour ou un rayon lié à une variable ne dessine rien : le layer n’a ni contour, ni remplissage, ni effet visible, ni découpe qui s’en servent.' },
+  { code: 'C94', familles: ['tokens'], types: ['corriger', 'verifier'], sens: 'Un segment de nom de variable n’emploie pas le terme validé du registre de sa position.' },
 ] as const satisfies readonly EntreeDuCatalogue[];
 
 export type CodeDeConstat = (typeof CODES_DES_CONSTATS)[number]['code'];

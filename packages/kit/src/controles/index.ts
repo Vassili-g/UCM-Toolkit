@@ -21,8 +21,9 @@ export {
   CIBLE_MINIMALE_PX, CIBLE_TACTILE_PX, TEXTE_MINIMAL_PX,
 } from './accessibilite.js';
 export { PROFONDEUR_D_ALIAS } from '../emplois/couleur.js';
-export { controlerLaTypographie, controlerLaTypographieParEtapes } from './typographie.js';
+export { adapterLesExpositionsIcones, controlerLaTypographie, controlerLaTypographieParEtapes } from './typographie.js';
 export { axeDePropriete, estUnInterrupteur, nomDAxeEnAnglais, axesDesProprietes, axesDuReleve, axesDuReleveParEtapes, rolesDesProprietes, tokensDuComposant, tokensDuComposantParEtapes, segmentDAxe, controlerNommage, controlerNommageParEtapes, estDuComposant, estUnTokenDuComposantHote, estUnePieceInterne } from './nommage.js';
+export { justificationDIgnorerRequise, RECOMMANDATIONS_A_JUSTIFIER } from './codes.js';
 export type { AxeDuComposant, TokenDuComposant } from './nommage.js';
 export { controlerLeNommageDesCalques, validerUnNomDeCalque } from './nommageDesCalques.js';
 export type { OptionsDuNommageDesCalques, RefusDeNom, VerdictDeNom } from './nommageDesCalques.js';
@@ -34,7 +35,7 @@ export type { CouleurDePieceJugee, OccurrenceAffichante, QuestionDeVerdict, Verd
 export type { ContexteDHote, ContexteEtabli, ContexteSansHote, CorrespondanceDuMaitre, HoteDuContexte, LimitesDeLectureDuContexte, OccurrenceDuContexte, StatutDuContexteDHote } from './contexteDHote.js';
 export { contexteEtabli, couleursDeLaPieceSansHote, proprietaireDesTokens } from './contexteDHote.js';
 export { constatsDesCouleursDesPieces, DOSSIER_DES_COMPOSANTS_UCM, verdictDeLaCouleur } from './couleursDesPieces.js';
-export { constatsDesCouleursDInstance, correctionDeCouleurDIcone, emplacementDUnC92, emplacementDUneIcone, etatDeLaPeintureDInstance, instanceAComparerAuMaitre, peintureDInstanceChangee, sansLeContrasteDesIconesCorrigees } from './couleursDansLesInstances.js';
+export { constatsDesCouleursDInstance, correctionDeCouleurDIcone, emplacementDUnC92, emplacementDUneIcone, etatDeLaPeintureDInstance, instanceAComparerAuMaitre, peintureDInstanceChangee, sansLesConstatsDesIconesCorrigees } from './couleursDansLesInstances.js';
 export { controlerOublis, controlerOublisParEtapes, constatDePieceInterne, sansLaCascadeDesVariants } from './oublis.js';
 export { preparerLesTokens, sorteDeLEmplacement } from './preparation.js';
 export type { EmplacementPrepare, MaitrePrepare, VerdictDeMaitre, PreparationDesTokens, SorteDePiece, VerdictDEmplacement, CollectionEnDouble, VariableAPreparer, ViseDePreparation, LieuDePreparation, ReponsesDePreparation, TailleSansCible, CouleurSansCible, NomRefuse, OptionsDeLaPreparation } from './preparation.js';
@@ -43,6 +44,8 @@ export { clesDesCandidatsDeRepliDeLAncienneLibrary } from './ancienneLibrary.js'
 export { candidatsDeModele, constatsDeModele, proposerLaPropagation, type CandidatDeModele, type SorteDeModele } from './propagation.js';
 export { controlerLeTheme, controlerLeThemeParEtapes, controlerLesModes } from './theme.js';
 export { controlerLaStructure, controlerLaStructureParEtapes, controlerLeCatalogue, controlerLesAliasesManquants } from './structure.js';
+export { corrigerLaQuestionDeNom, sansLesNomsDejaJuges } from './vocabulaireDuCatalogue.js';
+export { TEXTES_DU_VOCABULAIRE } from './textesDesConstats.js';
 export { controlerLIntegriteUcm, INDICE_CRAN_SANS_SENS, corrigerLaQuestionDeLien, grouperLesCouches } from './integrite.js';
 export { catalogueDepuisTokens } from './projection-dtcg.js';
 export { constatExpliqueParLExport } from './exclusionsDeLExport.js';
