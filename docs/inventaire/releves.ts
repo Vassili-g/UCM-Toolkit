@@ -65,6 +65,9 @@ function suivre<T extends object>(module: keyof typeof NOMS_LUS, contenu: T): T 
 }
 const { CIBLE_MINIMALE_PX, CIBLE_TACTILE_PX, CODES_DES_CONSTATS, TEXTE_MINIMAL_PX } = suivre('controles', controlesBrut);
 const {
+  CIBLES_DE_L_ELEVATION,
+  ECHELLES_DE_REFERENCE,
+  variablesAttendues,
   CIBLES_DES_COLLECTIONS,
   COLLECTIONS,
   COLLECTIONS_SANS_PORTEE,
@@ -156,9 +159,15 @@ export function versions(): Versions {
 
 const termes = (registre: { readonly termes: readonly { readonly id: string }[] }): string[] => registre.termes.map((terme) => terme.id);
 
-/** Ce que le panneau des variables lit : collections, familles, table du thème par mode et par sens, garanties. */
+/** Ce que le panneau des variables lit : collections, familles, échelles résolues, variables attendues, cibles et garanties. */
 export function referencePourLePanneau() {
   const sens = ['normal', 'inverse'] as const;
+  const primitives = new Map(ECHELLES_DE_REFERENCE.primitives.map((entree) => [`primitives/${entree.chemin}`, entree.valeur]));
+  const echelle = (collection: keyof typeof ECHELLES_DE_REFERENCE) => ECHELLES_DE_REFERENCE[collection].map((entree) => {
+    const valeur = entree.alias ? primitives.get(entree.alias) : entree.valeur;
+    if (valeur === undefined) throw new Error(`Valeur absente de ECHELLES_DE_REFERENCE : ${collection}/${entree.chemin}`);
+    return { ...entree, valeur };
+  });
   const familleDe = (variable: string): string =>
     (VARIABLES_DE_PALETTE as readonly string[]).includes(variable)
       ? 'palette'
@@ -168,6 +177,16 @@ export function referencePourLePanneau() {
           ? 'globale'
           : 'elevation';
   return {
+    echelles: { primitives: echelle('primitives'), layout: echelle('layout'), typography: echelle('typography') },
+    brands: variablesAttendues('brands'),
+    utility: variablesAttendues('utility').map((variable) => {
+      const [famille, mode, niveau] = variable.chemin.split('/');
+      const cible = famille === 'elevation'
+        ? CIBLES_DE_L_ELEVATION[niveau as keyof typeof CIBLES_DE_L_ELEVATION]?.[mode as (typeof MODES)[number]]
+        : undefined;
+      return { ...variable, ...(cible ? { cible } : {}) };
+    }),
+    ciblesElevation: CIBLES_DE_L_ELEVATION,
     couleursAbsolues: { white: COULEUR_DU_TEXTE_DES_BOUTONS.blanc, black: COULEUR_DU_TEXTE_DES_BOUTONS.noir },
     niveauxElevation: NIVEAUX_D_ELEVATION_DU_THEME,
     collections: COLLECTIONS.map((nom) => ({

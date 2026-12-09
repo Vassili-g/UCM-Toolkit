@@ -282,10 +282,10 @@
     <tr><td>Élévation</td><td><code>page</code>, <code>raised</code></td><td>figé</td></tr>
   </table></div>
 
-  <!-- A1. Panneau des variables : REFERENCE (referencePourLePanneau, releves.ts : architecture.ts, dossiers.ts, garanties.ts) et DONNEES (donneesDesPalettes : palettes de démonstration du hub, carte Dark). Modèle : « Le panneau des variables » de docs/notes/Recherches/Archi Tokens Multi-marques/VUE-ILLUSTREE-MULTIMARQUES.html. -->
+  <!-- A1. Panneau des variables : REFERENCE (referencePourLePanneau, releves.ts : architecture.ts, reference.ts, dossiers.ts, garanties.ts) et DONNEES (donneesDesPalettes : palettes de démonstration du hub). Modèle : « Le panneau des variables » de docs/notes/Recherches/Archi Tokens Multi-marques/VUE-ILLUSTREE-MULTIMARQUES.html. -->
   <h3>Le panneau des variables</h3>
-  <p class="defini">Défini dans <code>packages/kit/src/referentiel/architecture.ts</code> et <code>packages/kit/src/emplois/dossiers.ts</code>.</p>
-  <p class="intro">Le panneau reprend celui des variables de Figma : une collection par entrée du menu, une colonne par mode, et dans chaque cellule l'alias visé et sa couleur. Le survol d'un alias donne la primitive qu'il vise à son tour. Les trois choix valent pour toutes les collections. Les couleurs viennent du moteur du dépôt, pour les six palettes de démonstration au préréglage Tailwind.</p>
+  <p class="defini">Défini dans <code>packages/kit/src/referentiel/architecture.ts</code>, <code>packages/kit/src/referentiel/reference.ts</code> et <code>packages/kit/src/emplois/dossiers.ts</code>.</p>
+  <p class="intro">Le panneau présente une collection par entrée du menu et une colonne par mode. Chaque cellule montre une valeur ou un alias. Le survol d'un alias donne sa cible et sa valeur résolue. Les couleurs viennent des six palettes de démonstration du moteur au préréglage Tailwind. Les autres valeurs viennent de la référence du kit dans <code>packages/kit/src/referentiel/reference.ts</code>. Les trois choix règlent les couleurs.</p>
   <div class="choix-theme">
     <label>Palette <select id="choix-palette"></select></label>
     <label>Intensité <select id="choix-intensite"></select></label>

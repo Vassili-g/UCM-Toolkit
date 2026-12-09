@@ -10,13 +10,14 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { CIBLES_DE_L_ELEVATION, ECHELLES_DE_REFERENCE, variablesAttendues } from '@ucm-kit/core/referentiel';
 
 import { motifVersRegex } from '../scripts/agents-contexte.mjs';
 import { EXCLUSIONS } from '../docs/inventaire/couverture';
 import { sectionDe } from '../docs/inventaire/extraire';
 import { CHEMIN_DE_LA_CHAINE, CHEMIN_DE_L_INVENTAIRE, genererChaine, genererInventaireEtCouverture } from '../docs/inventaire/generer-inventaire';
 import { etapesEnCours, lireLePlan, lotEstPret, lotsEnCours } from '../docs/inventaire/plans';
-import { CHEMIN_DES_DECISIONS, CHEMIN_DES_PISTES, DEPOT_SUR_GITHUB, pistes, roadmap, type PisteEcrite, type Regle } from '../docs/inventaire/releves';
+import { CHEMIN_DES_DECISIONS, CHEMIN_DES_PISTES, DEPOT_SUR_GITHUB, pistes, referencePourLePanneau, roadmap, type PisteEcrite, type Regle } from '../docs/inventaire/releves';
 
 const racine = path.resolve(__dirname, '..');
 const sansRetourChariot = (texte: string): string => texte.replace(/\r\n/g, '\n');
@@ -24,6 +25,42 @@ const sansRetourChariot = (texte: string): string => texte.replace(/\r\n/g, '\n'
 let generation: ReturnType<typeof genererInventaireEtCouverture> | undefined;
 const produite = (): ReturnType<typeof genererInventaireEtCouverture> => (generation ??= genererInventaireEtCouverture());
 const generee = async (): Promise<string> => (await produite()).page;
+
+test('le panneau montre chaque échelle du kit avec sa valeur résolue', () => {
+  const { echelles } = referencePourLePanneau();
+  for (const collection of ['primitives', 'layout', 'typography'] as const) {
+    const attendues = ECHELLES_DE_REFERENCE[collection].map((entree) => ({
+      ...entree,
+      valeur: entree.alias
+        ? ECHELLES_DE_REFERENCE.primitives.find((primitive) => `primitives/${primitive.chemin}` === entree.alias)?.valeur
+        : entree.valeur,
+    }));
+    assert.deepEqual(echelles?.[collection], attendues, collection);
+    assert.ok(attendues.every((entree) => entree.valeur !== undefined));
+  }
+  assert.deepEqual(echelles.layout.find((entree) => entree.chemin === 'radius/md'), {
+    chemin: 'radius/md', alias: 'primitives/dimension/6', valeur: 6,
+  });
+});
+
+test('le panneau ne déclare plus les valeurs de référence absentes', async () => {
+  assert.doesNotMatch(await generee(), /aucune valeur de référence/);
+});
+
+test('le panneau porte les variables attendues de brands et utility', () => {
+  const reference = referencePourLePanneau();
+  assert.deepEqual(reference.ciblesElevation, CIBLES_DE_L_ELEVATION);
+  for (const collection of ['brands', 'utility'] as const) {
+    for (const variable of variablesAttendues(collection)) {
+      assert.ok(reference[collection]?.some((entree) => entree.chemin === variable.chemin), `${collection}/${variable.chemin}`);
+    }
+  }
+  for (const [niveau, cibles] of Object.entries(CIBLES_DE_L_ELEVATION)) {
+    for (const [mode, cible] of Object.entries(cibles)) {
+      assert.deepEqual(reference.utility.find((entree) => entree.chemin === `elevation/${mode}/${niveau}`)?.cible, cible);
+    }
+  }
+});
 
 test("la page de l'inventaire commitée est à jour", async () => {
   const commitee = sansRetourChariot(readFileSync(CHEMIN_DE_L_INVENTAIRE, 'utf8'));

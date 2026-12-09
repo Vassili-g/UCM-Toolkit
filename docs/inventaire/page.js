@@ -23,8 +23,8 @@
 
   // Rampes calculées par packages/couleur pour les palettes de démonstration du hub (sens normal et inverse) et couleur des cartes.
   var DONNEES = {{js:DONNEES}};
-  // Références du kit : collections et cibles, familles, table du thème par mode et par sens, garanties.
-  // Sources : packages/kit/src/referentiel/architecture.ts, packages/kit/src/emplois/dossiers.ts, packages/kit/src/emplois/garanties.ts.
+  // Références du kit : collections et cibles, familles, échelles, variables attendues, table du thème et garanties.
+  // Sources : packages/kit/src/referentiel/architecture.ts, packages/kit/src/referentiel/reference.ts, packages/kit/src/emplois/dossiers.ts, packages/kit/src/emplois/garanties.ts.
   var REFERENCE = {{js:REFERENCE}};
   // Rôle de chaque palette de démonstration dans l'architecture : marque ou utilitaire.
   var ROLES = [['brands', 'primary'], ['utility', 'neutral'], ['utility', 'success'], ['utility', 'warning'], ['utility', 'danger'], ['utility', 'info']];
@@ -38,15 +38,15 @@
     layout: ['Les tailles, les rayons, les épaisseurs et les icônes.', 'Elle est posée à la main.'],
     typography: ['Les réglages de texte par famille et par taille.', 'Elle est posée à la main.']
   };
-  // Ce que le kit définit pour la collection, et ce qu'il laisse à la piste P21.
+  // Les couleurs de démonstration illustrent les chemins définis par le kit.
   var DEFINI = {
     components: ['la forme des noms et les 25 propriétés admises', ''],
     theme: ['les 24 variables et le cran de chacune', ''],
-    brands: ['la forme des chemins et les familles identity, primary et secondary', 'les variables attendues. Les lignes viennent du moteur de couleur.'],
-    utility: ['la forme des chemins, les familles et les niveaux page et raised', 'les variables attendues. Les lignes viennent du moteur de couleur.'],
-    primitives: ['la forme des chemins et les familles color, dimension et font-*', 'les valeurs de dimension et de font-*. Les couleurs viennent du moteur de couleur.'],
-    layout: ['les familles sizing, radius, stroke et icon, et leurs chemins', 'Le kit ne définit aucune valeur de référence pour cette collection.'],
-    typography: ['les familles display à label, et leurs chemins', 'Le kit ne définit aucune valeur de référence pour cette collection.']
+    brands: ['les chemins et les variables attendues des familles identity, primary et secondary', ''],
+    utility: ['les chemins, les variables attendues et les cibles des niveaux page et raised', ''],
+    primitives: ['les chemins et les valeurs de dimension et de police', ''],
+    layout: ['les chemins et les alias de sizing, radius et stroke', ''],
+    typography: ['les chemins et les alias des styles display à label', '']
   };
   // L'ordre du schéma, des primitives aux composants : une collection vient après celles qu'elle vise.
   var CIBLES = {}; REFERENCE.collections.forEach(function (c) { CIBLES[c.nom] = c.cibles; });
@@ -86,8 +86,9 @@
     return { alias: 'utility/neutral/' + mode + '/<b>' + cran + '</b>', primitive: v.primitive, hexa: v.hexa, note: '' };
   }
   function valeurElevation(mode, niveau) {
-    return { alias: 'utility/elevation/' + mode + '/<b>' + niveau + '</b>', primitive: '', hexa: niveau === 'page' ? DONNEES.fonds[mode] : DONNEES.cartes[mode],
-      note: niveau === 'page' ? 'fond de page' : 'carte, blanche en Light et un cran de la courbe plus claire que la page en Dark' };
+    var cible = REFERENCE.ciblesElevation[niveau][mode];
+    var v = cible.absolue ? valeurAbsolue(mode, cible.absolue) : valeurGlobale('normal', mode, cible.cran);
+    return { alias: 'utility/elevation/' + mode + '/<b>' + niveau + '</b>', primitive: v.alias.replace(/<\/?b>/g, ''), hexa: v.hexa, note: '' };
   }
   function cellule(v) {
     var titre = v.alias.replace(/<\/?b>/g, '') + (v.primitive ? ' vise ' + v.primitive : '') + ' · ' + v.hexa + (v.note ? ' · ' + v.note : '');
@@ -126,6 +127,21 @@
       return { nom: String(cran), cellules: ['light', 'dark'].map(function (mode) { return cellule(aliasDe(mode, cran)); }) };
     });
   }
+  function groupesDesEchelles(collection) {
+    var groupes = [], index = {};
+    REFERENCE.echelles[collection].forEach(function (entree) {
+      var coupe = entree.chemin.lastIndexOf('/'), dossier = entree.chemin.slice(0, coupe);
+      if (!index[dossier]) {
+        index[dossier] = { id: collection + '/' + dossier, titre: dossier, ouvert: true, lignes: [] };
+        groupes.push(index[dossier]);
+      }
+      var texte = entree.alias ? entree.alias + ' · ' + entree.valeur : String(entree.valeur);
+      var titre = collection + '/' + entree.chemin + (entree.alias ? ' vise ' + entree.alias : '') + ' · ' + entree.valeur;
+      var cellule = '<span class="valeur" title="' + titre.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;') + '"><span class="alias">' + texte.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</span></span>';
+      index[dossier].lignes.push({ nom: entree.chemin.slice(coupe + 1), cellules: [cellule, cellule] });
+    });
+    return groupes;
+  }
   function groupesDe(collection, i, intensite, sens) {
     if (collection === 'theme') return groupesDuTheme(i, intensite, sens);
     var groupes = [];
@@ -158,10 +174,7 @@
       groupes.push({ id: 'primitives/absolues', titre: 'color/<palette>', ouvert: false, lignes: ['white', 'black'].map(function (a) {
         return { nom: a, cellules: ['light', 'dark'].map(function (mode) { return hexaSeul(REFERENCE.couleursAbsolues[a], 'primitives/color/<palette>/' + a); }) };
       }) });
-      var R = REFERENCE.registres;
-      groupes.push({ id: 'primitives/sans-valeur', titre: 'dimension, font-*', ouvert: false, lignes:
-        R.valeursDimensionnelles.map(function (v) { return { nom: 'dimension/' + v, vide: 'aucune valeur' }; })
-          .concat(REFERENCE.familles.primitives.filter(function (f) { return /^font-/.test(f); }).map(function (f) { return { nom: f + '/' + R.valeursTypographiques[0], vide: 'aucune valeur' }; })) });
+      groupes = groupes.concat(groupesDesEchelles(collection));
     } else if (collection === 'components') {
       var cibleDe = function (nom, mode) { return variableDuTheme(nom).cibles[mode + '-' + sens]; };
       var ligne = function (nomTheme, nom) {
@@ -176,17 +189,8 @@
       groupes.push({ id: 'components/taille', titre: '{Composant}/size/md', ouvert: true, lignes: [
         { nom: 'padding-x', vide: 'vise layout/sizing, variable à choisir' },
         { nom: 'radius', vide: 'vise layout/radius, variable à choisir' }] });
-    } else if (collection === 'layout') {
-      var M = REFERENCE.registres;
-      groupes.push({ id: 'layout/familles', titre: 'familles', ouvert: true, lignes: [
-        { nom: 'icon/<taille>', vide: 'aucune valeur' },
-        { nom: 'sizing/<' + M.mesuresLayout.join('|') + '|nombre>', vide: 'aucune valeur' },
-        { nom: 'radius/<' + M.valeursDimensionnelles.join('|') + '>', vide: 'aucune valeur' },
-        { nom: 'stroke/<' + M.valeursDimensionnelles.join('|') + '>', vide: 'aucune valeur' }] });
-    } else if (collection === 'typography') {
-      groupes.push({ id: 'typography/familles', titre: 'familles', ouvert: true, lignes: REFERENCE.familles.typography.map(function (f) {
-        return { nom: f + '/<taille>/<propriété>', vide: 'aucune valeur' };
-      }) });
+    } else if (collection === 'layout' || collection === 'typography') {
+      groupes = groupesDesEchelles(collection);
     }
     return groupes;
   }
