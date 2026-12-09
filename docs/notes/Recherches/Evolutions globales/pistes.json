@@ -764,7 +764,7 @@
       ],
       "complexite": "l",
       "raisonComplexite": "Le plan a neuf étapes. L'étape 0 relève l'identité des variables dans Figma. L'étape 1 rend le moteur pur, avec une fixture de 3 000 variables et un oracle. Les étapes 2 à 4 posent le socle, la coque et le mode Composant. L'étape 5 fait le mode Tokens avec une seule lecture du repository et de son historique. L'étape 6 fait les changements et les contrats, l'étape 7 les textes par Codex, l'étape 8 la publication et la recette.",
-      "coutHumain": "Le mainteneur lance le relevé de la case 0.4 dans Figma, sur le fichier réel, une copie et un fichier neuf. Il pose les points E1 à E8 à l'équipe consommatrice, dont le mode de fusion et la branche de base du repository rebond. Il fait la recette 8.4 vers le repository rebond, puis remet `FORMAT.md` et un vrai `tokens.json` au développeur (8.5).",
+      "coutHumain": "Le relevé 0.4 est fait, et le mainteneur a tranché les points E2 à E8 le 9 décembre. Il demande encore au développeur de la chaîne la liste des éléments à ne pas exporter (E1, case 0.2). Il fait la recette 8.4 vers le repository rebond sur gitlab.com, puis explique l'export à l'équipe avec la note de 8.8 et lui remet `FORMAT.md` et un vrai `tokens.json` (8.5).",
       "porteur": "mainteneur",
       "promesse": "C",
       "points": [
@@ -792,6 +792,11 @@
           "chemin": "packages/plugin-exporter/src/tokens/changements.ts",
           "action": "créer",
           "quoi": "Changements depuis la dernière publication, renommages compris (1.12)."
+        },
+        {
+          "chemin": "packages/plugin-exporter/src/tokens/garde.ts",
+          "action": "créer",
+          "quoi": "Garde de chaque publication et de chaque téléchargement : le fichier filtré rend les valeurs finales de l'export complet, jugées par les lecteurs du kit, sinon la publication est refusée (1.17)."
         },
         {
           "chemin": "packages/plugin-exporter/src/depot.ts",
