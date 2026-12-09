@@ -66,8 +66,8 @@ test('sans repository, l’action est le téléchargement, et elle nomme l’art
 
   assert.equal(contrat.action, 'Télécharger le contrat');
   assert.equal(tokens.action, 'Télécharger les tokens');
-  assert.match(contrat.texte, /téléchargé sur votre poste/);
-  assert.notEqual(contrat.texte, tokens.texte);
+  assert.match(contrat.texte, /Le contrat sera téléchargé sur votre poste\.$/);
+  assert.match(tokens.texte, /Les tokens seront téléchargés sur votre poste\.$/);
 });
 
 test('seul le verdict « identique » se passe d’action', () => {

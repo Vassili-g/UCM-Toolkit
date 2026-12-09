@@ -581,6 +581,18 @@ La forme de `tokens.json` est décrite par [Partie 2 : Export
 tokens](../../docs/format/FORMAT.md#partie-2--export-tokens). Ce document garde la
 lecture des variables Figma, leurs collisions et leurs alias.
 
+La vue Tokens affiche une carte cochable par collection locale dès l'ouverture.
+Chaque carte compte ses variables et ses constats. Une collection écartée porte
+« non publiée ». Un dossier exclu réduit le compte exporté. Les alertes du
+fichier précèdent la liste. Le pied compte les variables et les collections
+cochées. Il refuse un choix non lu ou sans collection cochée.
+
+Le choix publié vient de la lecture de la dernière publication, même quand le
+poste fournit le choix courant. Un écart entre les deux choix s'affiche en tête.
+Un choix local tout coché face à une exclusion locale publiée avertit aussi dans
+le pied. Les libraries décochées et les entrées sans paire ne déclenchent pas
+cet avertissement. L'interface ne change aucune case pour résoudre cet écart.
+
 **1. Lister**,
 ```ts
 const collections = await figma.variables.getLocalVariableCollectionsAsync();
@@ -713,7 +725,9 @@ introuvable. Deux modes au même nom normalisé l'écartent sous le constat de
 `modeCollisionWarnings`, un par nom en collision, dont l'impact dit que les modes
 de la collection ne se généreront pas. `buildLeaf` écrit `com.ucm.axis`
 sur la feuille d'un axe retenu, et la racine déclare les axes qui portent au
-moins une feuille exportée, dans l'ordre des collections.
+moins une feuille exportée, dans l'ordre des collections. `buildLeaf` recopie
+`Variable.description` dans `$description`, entre `$type` et `$extensions`,
+quand le texte contient autre chose que des espaces.
 
 **Les collections étendues se lisent à titre expérimental.** Une collection dont
 `isExtension` vaut `true` n'est pas un axe : ses variables et ses modes sont

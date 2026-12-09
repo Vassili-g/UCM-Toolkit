@@ -115,7 +115,7 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 
 ## src/ui/
 - socle.css : échelle de texte, trame, rôles de couleur et replis sombres, avant la feuille de chaque plugin
-- langage.css : le langage visuel commun, après `socle.css` : rôles `--ton-*`, `--teinte-*` et de place, classes de chemin, jeton, alerte, changement, filtre, signe, bascule, carte cochable et ses rangées, bande et puces de section, carte de constat (rôles `--surface-carte`, `--fond-encart`, `--bordure-encart`, `--ton-neutre`) ; sa loi est dans `lois/styles.ts`
+- langage.css : le langage visuel commun, après `socle.css` : rôles `--ton-*`, `--teinte-*` et de place, classes de chemin, jeton, alerte, changement, filtre, signe, bascule, carte cochable, ses rangées et l'intertitre de liste, bande et puces de section, carte de constat (rôles `--surface-carte`, `--fond-encart`, `--bordure-encart`, `--ton-neutre`) ; sa loi est dans `lois/styles.ts`
 - Chemin.ts : chemin de token, chemin dans une phrase, segment qui part ou arrive, pastille de couleur
 - CarteDeConstat.ts : `creerCarteDeConstat(carte, gestes, textes, mesure?)`, l'unique rendu d'une `CarteDeConstat` du kit : tête (gravité du kit, gabarit ou état), ligne Où et liste des variantes, quoi et conséquence, encart, geste, actions ; une place vide n'est pas posée ; `GestesDeCarte` (rappels des cases, du choix, de la saisie et des actions), `TextesDeCarte` (mots du rendu, donnés par le plugin dans sa langue) ; « ⋯ » ouvre le menu des actions rares ; classes `carte-constat-*` de `langage.css`
 - textesDeCarte.ts : `TEXTES_DE_CARTE_FR`, les mots français de `TextesDeCarte`, écrits une fois pour les plugins monolingues
@@ -127,7 +127,7 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 - Alerte.ts : les cinq types d'alerte, tirés de `TYPES_D_ALERTE` du kit : icône, gravité, alerte, liseré, pastille de compte, lien externe (signe `lien-externe`) ; `svgDeLAlerte` rend l'icône en texte sans DOM, et `texteDuType` lit le repli texte du kit
 - Changement.ts : colonnes et ligne de diff, ligne de réussite, carte ciblée
 - Bascule.ts : `creerBascule`, groupe de deux boutons à `aria-pressed` (`.bascule`, `.bascule-choix`), sans rappel sur le choix actif
-- CarteCochable.ts : `creerCarteCochable`, `.carte > .tete > .case + .tete-bouton(.pile, .droite)` suivi du corps `.noms-corps` (case sœur de la tête, chevron du socle, `.ecartee`, tête sans bouton quand la carte ne se déplie pas), `creerRangee` (case, libellé, nombre en gris, verrou avec sa raison) et `creerCaseACocher`
+- CarteCochable.ts : `creerCarteCochable`, `.carte > .tete > .case + .tete-bouton(.pile, .droite)` suivi du corps `.noms-corps` (case sœur de la tête, chevron du socle, `.ecartee`, tête sans bouton quand la carte ne se déplie pas), `creerPileDeCarte` (nom et lignes grises), `creerIntertitre` (titre d'une liste de cartes), `creerRangee` (case, libellé, nombre en gris, verrou avec sa raison) et `creerCaseACocher`
 - Bande.ts : `creerBande` (`.bande-element` : signe, titre, nombre, chevron sous `aria-expanded` ; variante `compacte` de 22 px), `creerBandeTenue` et `creerBandeEnCours` (groupes sans bouton), `creerPuce` (`.puce-element` à `aria-pressed`) et `creerGroupeDePuces` (`.sommaire-elements`, variante `compact`)
 - BandeDeControle.ts : groupe de contrôles, bande tenue ou bande repliable ouverte sur son alerte
 - CarteResume.ts : carte résumé d'un composant, chiffres fournis par le plugin et chemin du fichier

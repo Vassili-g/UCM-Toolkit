@@ -40,7 +40,7 @@ export type EtatDuPied =
   | { sorte: 'publie'; destination: DestinationDuPied }
   | { sorte: 'pret'; quoi: string; destination: DestinationDuPied; libelle?: string }
   | { sorte: 'en-cours'; quoi: string; destination: DestinationDuPied }
-  | { sorte: 'desactive'; quoi: string; destination: DestinationDuPied; raison: RaisonDuPied | null }
+  | { sorte: 'desactive'; quoi: string; destination: DestinationDuPied; raison: RaisonDuPied | null; alerte?: string }
   | { sorte: 'alerte'; quoi: string; destination: DestinationDuPied; alerte: string; libelle?: string }
   | { sorte: 'resultat'; texte: string; destination: DestinationDuPied; ouvrir?: { url: string } };
 
@@ -127,7 +127,7 @@ export function createPiedDePublication({ onPublier, onDestination, onOuvrir }: 
         enfants.push(creerResultat(etat.texte), ...destination(etat.destination));
         if (etat.ouvrir) enfants.push(ouvrir(etat.ouvrir.url));
       } else {
-        if (etat.sorte === 'alerte') enfants.push(creerAlerte('verifier', { titre: etat.alerte }));
+        if (etat.sorte === 'alerte' || (etat.sorte === 'desactive' && etat.alerte)) enfants.push(creerAlerte('verifier', { titre: etat.alerte }));
         const raison = etat.sorte === 'desactive' && etat.raison ? TEXTE_DE_RAISON[etat.raison] : null;
         enfants.push(quoi(raison ?? etat.quoi), ...destination(etat.destination));
         if (etat.sorte === 'en-cours') enfants.push(action(TEXTES.publication.enCours, false));

@@ -37,6 +37,9 @@ const FICHIERS = [
 ];
 
 const EXCEPTIONS: readonly Exception[] = [
+  // La maquette du lot 5.5 impose le point médian entre les comptes de la carte et du pied.
+  { fichier: 'src/ui/components/CarteTokens.ts', entree: '?', mot: '·' },
+  { fichier: 'src/ui/components/CarteTokens.ts', entree: '?', mot: '·' },
   // La case 4.6 et sa maquette imposent le libellé « Pièces internes » au compteur de la carte.
   { fichier: 'src/ui/components/VueComposant.ts', entree: 'chiffres', mot: 'pièces' },
   // Nom interne du message de sélection, transmis entre le sandbox et l’interface.

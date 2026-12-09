@@ -1,0 +1,138 @@
+﻿/** La liste des collections est pilotée par les messages réels du sandbox. */
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { comme } from '../../plugin-socle/tests/aides/domDeTest';
+import { rapprocherLeChoix, rangerLeChoix, cocherUneCollection, cocherUnDossier } from '../src/tokens/choix';
+import type { ReleveDesCollections } from '../src/tokens/collections';
+import { monter } from './aides/interfaceMontee';
+import { TEXTES } from '../src/ui/textes';
+
+const releve: ReleveDesCollections = {
+  collections: ['primitives', 'theme', 'components'].map((nom, i) => ({
+    id: nom, key: nom, nom, prefixe: nom, nombreDeVariables: (i + 1) * 10,
+    modes: [{ modeId: 'base', name: 'Light' }], modeParDefaut: 'base', extensions: [],
+    dossiers: [{ segment: 'text', nom: 'text', nombreDeVariables: 4, nombreDeVariablesQuiCitent: 0 }],
+  })), libraries: [], constats: [],
+};
+const initial = () => rapprocherLeChoix(releve, null);
+function ouvrir(etat = initial(), options: Record<string, unknown> = {}, lecture = releve) {
+  const t = monter();
+  t.recevoir(t.reglages(true));
+  t.recevoir({ type: 'tokens', resume: '60 variables', presents: true });
+  t.recevoir({ type: 'collections', releve: lecture });
+  t.recevoir({ type: 'choix', etat, source: 'poste', nonLu: false, ...options });
+  if (t.envois.some(e => e.type === 'analyser-tokens')) t.recevoir({ type: 'verdict', code: 'a-publier', etat: '', texte: 'Prêt', action: 'Publier', operation: 1 });
+  return t;
+}
+const cartes = (t: ReturnType<typeof ouvrir>) => t.vue('tokens').querySelectorAll('.carte');
+const pied = (t: ReturnType<typeof ouvrir>) => comme(t.app.querySelector('.pied-publication'));
+
+test('5.5 trois collections locales donnent trois cartes cochées avec leurs comptes', () => {
+  const t = ouvrir();
+  assert.equal(cartes(t).length, 3);
+  assert.deepEqual(cartes(t).map(c => comme(c.querySelector('.case')).checked), [true, true, true]);
+  for (const n of [10, 20, 30]) assert.ok(cartes(t).some(c => c.textContent.includes(`${n} variables`)));
+  assert.equal(comme(t.vue('tokens').querySelector('.btn-secondary')).hidden, true);
+  assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, '60 variables · 3 collections');
+});
+test('5.5 une collection décochée porte non publiée et l’état écarté', () => {
+  const t = ouvrir(cocherUneCollection(initial(), 'theme', false));
+  assert.ok(cartes(t).some(c => c.classList.contains('ecartee') && c.textContent.includes('20 variables · non publiée')));
+});
+test('5.5 un dossier exclu réduit le compte et pose une case partielle', () => {
+  const t = ouvrir(cocherUnDossier(initial(), 'theme', 'text', false));
+  const carte = cartes(t).find(c => c.textContent.includes('16 variables sur 20'))!;
+  assert.ok(carte);
+  assert.equal(comme(carte.querySelector('.case')).indeterminate, true);
+  assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, '56 variables · 3 collections');
+});
+test('5.5 les constats sont comptés sur la collection concernée', () => {
+  const t = ouvrir(initial(), {}, { ...releve, constats: [{ genre: 'alias-sans-cible', cibleId: 'absent', bloquant: true,
+    variables: [{ id: 'v', nom: 'text', collectionId: 'theme', collectionNom: 'theme' }] }] });
+  assert.deepEqual(cartes(t).map(c => c.querySelector('.pastille-compte')?.textContent ?? ''), ['', '', '1']);
+});
+test('5.5 les collections et libraries apparues sont nommées en tête', () => {
+  const etat = initial();
+  etat.apparues = { collections: ['theme'], libraries: ['Socle partagé'] };
+  const t = ouvrir(etat);
+  const alertes = comme(t.vue('tokens').querySelector('.tokens-alertes'));
+  assert.ok(alertes.textContent.includes('theme'));
+  assert.ok(alertes.textContent.includes('Socle partagé'));
+  assert.equal(comme(t.vue('tokens').querySelector('.vue-tokens')).firstChild, alertes);
+});
+test('5.5 le choix différent de la publication est signalé sans changer les cases', () => {
+  const etat = cocherUneCollection(initial(), 'theme', false);
+  const t = ouvrir(etat, { publication: rangerLeChoix(initial()) });
+  assert.ok(comme(t.vue('tokens').querySelector('.tokens-alertes')).textContent.includes('diffère'));
+  assert.equal(comme(cartes(t).find(c => c.textContent.includes('theme'))!.querySelector('.case')).checked, false);
+});
+test('5.5 tout coché face à une exclusion locale avertit en tête et dans le pied', () => {
+  const publication = rangerLeChoix(cocherUnDossier(initial(), 'theme', 'text', false));
+  const t = ouvrir(initial(), { publication });
+  assert.ok(comme(t.vue('tokens').querySelector('.tokens-alertes')).textContent.includes('Tout est coché'));
+  t.bouton('Actualiser')!.clic();
+  t.recevoir({ type: 'verdict', code: 'a-publier', etat: '', texte: 'Prêt', action: 'Publier', operation: 2 });
+  assert.ok(pied(t).textContent.includes('Tout est coché'));
+});
+test('5.5 une case envoie le choix entier par le geste partagé et actualise le compte', () => {
+  const t = ouvrir();
+  const caseACocher = comme(cartes(t).find(c => c.textContent.includes('theme'))!.querySelector('.case'));
+  caseACocher.checked = false;
+  caseACocher.dispatchEvent(new Event('change'));
+  assert.deepEqual(t.envois.filter(e => e.type === 'choix').at(-1), { type: 'choix', choix: rangerLeChoix(cocherUneCollection(initial(), 'theme', false)) });
+  assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, '40 variables · 2 collections');
+});
+test('5.5 aucune collection cochée désactive le pied avec sa raison', () => {
+  const etat = initial();
+  etat.collections.forEach(c => { c.exportee = false; });
+  const t = ouvrir(etat);
+  assert.equal(comme(pied(t).querySelector('.btn-primary')).disabled, true);
+  assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, TEXTES.publication.raisons.aucuneCollection);
+  assert.equal(t.envois.some(e => e.type === 'analyser-tokens'), false);
+  assert.equal(pied(t).dataset.etat, 'desactive');
+});
+test('5.5 un choix non lu verrouille les cases et ignore un changement', () => {
+  const t = ouvrir(initial(), { nonLu: true });
+  const caseACocher = comme(cartes(t)[0].querySelector('.case'));
+  assert.equal(caseACocher.disabled, true);
+  const avant = t.envois.length;
+  caseACocher.checked = false;
+  caseACocher.dispatchEvent(new Event('change'));
+  assert.equal(t.envois.length, avant);
+});
+
+test('5.5 une library et une entrée sans paire exclues ne déclenchent pas tout coché', () => {
+  const publication = rangerLeChoix(initial());
+  publication.libraries.push({ prefixe: 'socle', key: 'library', exportee: false });
+  publication.collections.push({ prefixe: 'disparue', ids: ['disparue'], exportee: false });
+  const t = ouvrir(initial(), { publication });
+  assert.equal(t.vue('tokens').querySelector('.alerte'), null);
+});
+
+test('5.5 les exclusions de modes et d’extensions publiées déclenchent tout coché', () => {
+  for (const champ of ['modes', 'extensions'] as const) {
+    const publication = rangerLeChoix(initial());
+    publication.collections[0][champ] = ['sombre'];
+    const t = ouvrir(initial(), { publication });
+    assert.ok(comme(t.vue('tokens').querySelector('.tokens-alertes')).textContent.includes('Tout est coché'));
+  }
+});
+
+test('5.5 l’ouverture lance l’analyse et une case relance l’analyse du nouveau choix', () => {
+  const t = ouvrir();
+  assert.equal(t.envois.filter(e => e.type === 'analyser-tokens').length, 1);
+  const caseACocher = comme(cartes(t)[0].querySelector('.case'));
+  caseACocher.checked = false;
+  caseACocher.dispatchEvent(new Event('change'));
+  assert.equal(t.envois.at(-1)?.type, 'analyser-tokens');
+  assert.equal(comme(pied(t).querySelector('.btn-primary')).disabled, true);
+  assert.ok(cartes(t).every(c => comme(c.querySelector('.case')).disabled));
+});
+
+test('5.5 Actualiser reste accessible quand le choix n’est pas lu', () => {
+  const t = ouvrir(initial(), { nonLu: true });
+  assert.equal(t.bouton('Actualiser')!.hidden, false);
+  t.bouton('Actualiser')!.clic();
+  assert.ok(t.envois.some(e => e.type === 'actualiser'));
+});
+

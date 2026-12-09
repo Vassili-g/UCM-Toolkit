@@ -114,6 +114,17 @@ test('aucune pastille de connexion n’est rendue, même après un message conne
 const pied = (t: ReturnType<typeof monter>) => comme(t.app.querySelector('.pied-publication'));
 const boutonsDuPied = (t: ReturnType<typeof monter>) => pied(t).querySelectorAll('.btn').filter((bouton) => !bouton.hidden);
 
+test('sans dépôt, la vue Tokens ne répète pas sous les cartes la phrase que le pied porte', () => {
+  const t = monter('tokens');
+  t.recevoir(t.reglages(true));
+  t.recevoir({ type: 'tokens', resume: '3 collections, 128 variables', presents: true });
+  comme(t.vue('tokens').querySelector('.carte-tokens .btn-secondary')).clic();
+  const phrase = 'Aucun dépôt enregistré. Les tokens seront téléchargés sur votre poste.';
+  t.recevoir({ type: 'verdict', code: 'sans-depot', etat: '', texte: phrase, action: 'Télécharger les tokens', operation: 1 });
+  assert.ok(!textes(t.vue('tokens').descendants()).some((texte) => texte === phrase));
+  assert.equal(boutonsDuPied(t)[0].textContent, 'Télécharger les tokens');
+});
+
 test('le pied suit l’analyse et la publication du mode Tokens, avec un seul bouton', () => {
   const t = monter('tokens');
   t.recevoir(t.reglages(true));

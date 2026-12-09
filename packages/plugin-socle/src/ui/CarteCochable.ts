@@ -11,6 +11,29 @@ import { creerChevron } from './Chevron';
 
 export type EtatDeCase = 'coche' | 'vide' | 'partiel';
 
+/** Le nom et les lignes grises de la tête, dans les classes du langage visuel. */
+export function creerPileDeCarte(nom: string, lignes: readonly string[]): HTMLSpanElement[] {
+  const titre = document.createElement('span');
+  titre.className = 'nom';
+  titre.textContent = nom;
+  return [titre, ...lignes.map((texte) => {
+    const ligne = document.createElement('span');
+    ligne.className = 'meta';
+    ligne.textContent = texte;
+    return ligne;
+  })];
+}
+
+/** L'intertitre d'une liste de cartes : un `h2` dans la classe `intertitre` du langage visuel. */
+export function creerIntertitre(texte: string): HTMLDivElement {
+  const intertitre = document.createElement('div');
+  intertitre.className = 'intertitre';
+  const titre = document.createElement('h2');
+  titre.textContent = texte;
+  intertitre.append(titre);
+  return intertitre;
+}
+
 /** Une case à cocher nommée par `libelle` ; `auChangement` reçoit l'état que le clic ou l'espace vient de poser. */
 export function creerCaseACocher(libelle: string, auChangement: (coche: boolean) => void): HTMLInputElement {
   const caseACocher = document.createElement('input');

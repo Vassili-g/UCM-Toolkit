@@ -54,6 +54,7 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 - components/Barre.ts : la barre du haut, bascule de mode, Actualiser et Configuration
 - components/VueComposant.ts : trois états (vide, analyse, composant analysé), carte résumé et contrôles faits, étapes et résultat de publication dans le corps, reprise du téléchargement de secours, offres de création des règles
 - components/PiedDePublication.ts : le pied fixe, ce qui part, la destination (lien vers la configuration) et l'unique bouton d'action, avec ses états (dont « sans sceau valide » et « déclaration illisible »)
+- components/CarteTokens.ts : liste des collections locales par carte cochable, comptes du choix, alertes d'ouverture et comparaison au choix publié ; gestes de `tokens/choix.ts`, sans règle de cochage propre
 
 ## src/tokens/
 - collections.ts : relevé des collections, dossiers, libraries atteintes et constats bornés aux variables exportées
