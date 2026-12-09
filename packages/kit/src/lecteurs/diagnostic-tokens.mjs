@@ -9,7 +9,7 @@ const nomDeLEntree = (entree) => entree.id ?? entree.fichier;
 
 /**
  * Le geste d'une référence absente qui bloque. Le contrôle lit le dépôt sans
- * les demandes ouvertes de la forge. Deux causes restent possibles, des tokens
+ * les demandes ouvertes de la forge. Sans exclusion connue, deux causes restent possibles, des tokens
  * en attente de fusion ou des variables qui n'existent plus, et le message
  * donne le geste de chacune. UCM Exporter, qui voit ces demandes, tranche avant de
  * publier (`lireAvantEcriture`, `packages/plugin-exporter/src/depot.ts`).
@@ -18,6 +18,21 @@ const ACTION_BLOQUANTE = "Si une demande de tokens est encore ouverte, le design
 
 /** Une référence se lit par son chemin de token, sans les accolades du contrat. */
 const cheminCite = (reference) => cheminDeReference(reference) ?? reference;
+
+/** La projection possède la lecture de la sélection ; un dossier exclu ne désigne pas une collection exclue. */
+function referencesNonExportees(entrees, collections) {
+  return new Map(entrees.flatMap(({ manquants }) => manquants.flatMap((reference) => {
+    const chemin = cheminCite(reference);
+    const collection = collections.find((prefixe) => chemin === prefixe || chemin.startsWith(`${prefixe}.`));
+    return collection === undefined ? [] : [[reference, collection]];
+  })));
+}
+
+const causeDeLaCollection = (collection) => `collection non exportée « ${collection} »`;
+const gestesDesCollections = (exclues) => [...new Set(exclues.values())]
+  .map((collection) => `Dans le mode Tokens d'UCM Exporter, cochez la collection « ${collection} », puis republiez les tokens.`)
+  .join(" ");
+const aUneAutreAbsence = (entrees, exclues) => entrees.some(({ manquants }) => manquants.some((reference) => !exclues.has(reference)));
 
 /**
  * Dit quels contrats citent des références absentes de la source DTCG.
@@ -32,15 +47,19 @@ const cheminCite = (reference) => cheminDeReference(reference) ?? reference;
  *   retard sur les tokens ». Rien ne le bloque, mais le designer sait quels
  *   composants réexporter.
  *
+ * `collectionsNonExportees` permet de nommer une collection exclue et de donner son geste de republication.
  * Chaque entrée porte `id` (ou `fichier`) et `manquants`. `tokensModifies`
  * choisit le résumé du retard : une demande qui retire les tokens le dit.
  */
-export function sectionTokensManquants(entrees, { bloquant = false, tokensModifies = false, sourceTokens = "tokens.json" } = {}) {
+export function sectionTokensManquants(entrees, { bloquant = false, tokensModifies = false, sourceTokens = "tokens.json", collectionsNonExportees = [] } = {}) {
   const concernes = entrees.filter((entree) => entree.manquants.length > 0);
   if (concernes.length === 0) return [];
 
+  const exclues = referencesNonExportees(concernes, collectionsNonExportees);
   const details = concernes.flatMap((entree) =>
-    entree.manquants.map((reference) => `${nomDeLEntree(entree)} : \`${cheminCite(reference)}\``));
+    entree.manquants.map((reference) => `${nomDeLEntree(entree)} : \`${cheminCite(reference)}\`${exclues.has(reference) ? ` (${causeDeLaCollection(exclues.get(reference))})` : ""}`));
+  const geste = gestesDesCollections(exclues);
+  const autreAbsence = aUneAutreAbsence(concernes, exclues);
 
   if (bloquant) {
     return rendreDiagnostic({
@@ -51,7 +70,7 @@ export function sectionTokensManquants(entrees, { bloquant = false, tokensModifi
       summary: `\`${sourceTokens}\` est la source de vérité. Les références ci-dessous n'y existent pas.`,
       detailsTitle: "Références absentes",
       details,
-      action: ACTION_BLOQUANTE,
+      action: [geste, autreAbsence ? ACTION_BLOQUANTE : ""].filter(Boolean).join(" "),
       status: "La fusion reste bloquée.",
     });
   }
@@ -66,7 +85,7 @@ export function sectionTokensManquants(entrees, { bloquant = false, tokensModifi
       : `Ces contrats citent encore des tokens que \`${sourceTokens}\` ne contient plus.`,
     detailsTitle: "Références retirées",
     details,
-    action: "Le designer doit réexporter ces composants depuis Figma.",
+    action: [geste, autreAbsence ? "Le designer doit réexporter ces composants depuis Figma." : ""].filter(Boolean).join(" "),
     status: "Ce retard ne bloque pas la fusion.",
   });
 }
@@ -75,11 +94,19 @@ export function sectionTokensManquants(entrees, { bloquant = false, tokensModifi
  * Résume au terminal les références absentes, avec le verdict de la section
  * correspondante : un point qui bloque ne dit jamais qu'il ne bloque pas.
  */
-export function resumeTerminalTokensManquants(entrees, sourceTokens, { bloquant = false } = {}) {
+export function resumeTerminalTokensManquants(entrees, sourceTokens, { bloquant = false, collectionsNonExportees = [] } = {}) {
   const total = entrees.reduce((somme, entree) => somme + entree.manquants.length, 0);
   if (total === 0) return null;
   const constat = `${libelleNombre(total, "référence")} de contrat absente${total === 1 ? "" : "s"} de ${sourceTokens}.`;
-  return bloquant
+  const resume = bloquant
     ? `${GLYPHES.bloquant.brut} ${constat} Si une demande de tokens est ouverte, fusionnez-la d'abord, puis relancez ce contrôle. Sinon, remplacez ces variables par les variables actuelles dans Figma, puis réexportez le composant.`
     : `${GLYPHES.corriger.brut} ${constat} Réexportez les composants concernés. Ce retard ne bloque pas la fusion.`;
+  const exclues = referencesNonExportees(entrees, collectionsNonExportees);
+  if (exclues.size === 0) return resume;
+  const details = [...exclues].map(([reference, collection]) => `${cheminCite(reference)} (${causeDeLaCollection(collection)}).`).join(" ");
+  const debut = aUneAutreAbsence(entrees, exclues)
+    ? resume
+    : `${bloquant ? GLYPHES.bloquant.brut : GLYPHES.corriger.brut} ${constat}`;
+  const statut = !bloquant && !aUneAutreAbsence(entrees, exclues) ? " Ce retard ne bloque pas la fusion." : "";
+  return `${debut} ${details} ${gestesDesCollections(exclues)}${statut}`;
 }

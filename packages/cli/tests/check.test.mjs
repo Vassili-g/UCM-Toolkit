@@ -562,3 +562,34 @@ test("check dit une pièce non comparée dans les limites de lecture, sans écar
     rmSync(racine, { recursive: true, force: true });
   }
 });
+
+for (const cas of ["collection", "mixte", "exportee", "sans-selection", "dossier", "library", "prefixe-voisin"]) {
+  test(`ucm check explique seulement la collection non exportée (${cas})`, () => {
+    const document = contrat("Pastille");
+    const reference = cas === "exportee" ? "theme.absent" : cas === "prefixe-voisin" ? "branding.primary.fond" : "brand.primary.fond";
+    document.viewStructures.st1.children[0].tokens.color = `{${reference}}`;
+    if (cas === "mixte") document.viewStructures.st1.children.push({ slot: "icone", tokens: { color: "{theme.absent}" } });
+    const selection = {
+      collections: [{ prefixe: "theme", ids: ["theme"], exportee: true }],
+      libraries: [],
+    };
+    const collection = { prefixe: "brand", ids: ["brand"], exportee: cas === "dossier", ...(cas === "dossier" ? { dossiers: ["primary"] } : {}) };
+    if (cas === "library") selection.libraries.push({ prefixe: "brand", key: "library-brand", exportee: false });
+    else selection.collections.push(collection);
+    const tokens = { ...TOKENS, ...(cas === "sans-selection" ? {} : { $extensions: { "com.ucm.selection": selection } }) };
+    const racine = repoJouet({ composants: { Pastille: document }, tokens });
+    try {
+      const resultat = lancer(racine, ["--report", "rapport.md"]);
+      assert.equal(resultat.code, 1);
+      const rapport = readFileSync(join(racine, "rapport.md"), "utf8");
+      for (const texte of [rapport, resultat.tout]) {
+        if (["collection", "mixte", "library"].includes(cas)) {
+          assert.match(texte, /collection non exportée « brand »/);
+          assert.match(texte, /mode Tokens d'UCM Exporter, cochez la collection « brand », puis republiez les tokens/);
+        } else assert.doesNotMatch(texte, /collection non exportée/);
+        if (!["collection", "library"].includes(cas)) assert.match(texte, /remplace.*variables actuelles dans Figma/);
+        if (cas === "mixte") assert.match(texte, /theme.absent/);
+      }
+    } finally { rmSync(racine, { recursive: true, force: true }); }
+  });
+}

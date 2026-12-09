@@ -1042,14 +1042,14 @@ declare module "@ucm-kit/core/lecteurs" {
   /** La section des références que la source de tokens ne porte pas. */
   export function sectionTokensManquants(
     entrees: ReadonlyArray<{ id?: string; fichier?: string; manquants: readonly string[] }>,
-    options?: { bloquant?: boolean; tokensModifies?: boolean; sourceTokens?: string },
+    options?: { bloquant?: boolean; tokensModifies?: boolean; sourceTokens?: string; collectionsNonExportees?: readonly string[] },
   ): string[];
 
   /** Le résumé terminal des références absentes, sous le verdict de la section correspondante. */
   export function resumeTerminalTokensManquants(
     entrees: ReadonlyArray<{ manquants: readonly string[] }>,
     sourceTokens: string,
-    options?: { bloquant?: boolean },
+    options?: { bloquant?: boolean; collectionsNonExportees?: readonly string[] },
   ): string | null;
 
   /** Ce que le diagnostic des contrastes juge : une couleur contre son fond. */

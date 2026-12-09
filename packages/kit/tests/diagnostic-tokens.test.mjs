@@ -1,3 +1,4 @@
+import { catalogueDepuisTokens } from "@ucm-kit/core/controles";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -64,3 +65,20 @@ test("aucune référence absente ne produit de section", () => {
   assert.deepEqual(sectionTokensManquants([], { bloquant: true, sourceTokens }), []);
   assert.equal(resumeTerminalTokensManquants([], sourceTokens), null);
 });
+
+for (const bloquant of [true, false]) {
+  test(`une collection non exportée donne sa cause et son geste, bloquant=${bloquant}`, () => {
+    const tokensDtcg = { $extensions: { "com.ucm.selection": {
+      collections: [{ prefixe: "brand", ids: ["collection-brand"], exportee: false }], libraries: [],
+    } } };
+    const entrees = [{ id: "Pastille", manquants: ["{brand.primary.fond}"] }];
+    const collectionsNonExportees = catalogueDepuisTokens(tokensDtcg, "libre").catalogue.exclusions.collections;
+    const options = { bloquant, sourceTokens, collectionsNonExportees };
+    for (const texte of [sectionTokensManquants(entrees, options).join("\n"), resumeTerminalTokensManquants(entrees, sourceTokens, options)]) {
+      assert.match(texte, /brand.primary.fond/);
+      assert.match(texte, /collection non exportée « brand »/);
+      assert.match(texte, /mode Tokens d'UCM Exporter, cochez la collection « brand », puis republiez les tokens/);
+      assert.doesNotMatch(texte, /remplace|Réexportez les composants/);
+    }
+  });
+}

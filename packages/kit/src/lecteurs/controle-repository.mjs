@@ -25,6 +25,7 @@ import { aUnEcartDeParite } from "./diagnostic-parite.mjs";
 import { diagnosticEchecsDeTests, resumeTerminalEchecsDeTests } from "./diagnostic-tests.mjs";
 import { libelleNombre, rendreDiagnostic } from "./diagnostic-markdown.mjs";
 import { constatsDesContrastes, resumeTerminalContrastes, sectionContrastes } from "./diagnostic-contrastes.mjs";
+import { catalogueDepuisTokens } from "@ucm-kit/core/controles";
 import { resumeTerminalTokensManquants, sectionTokensManquants } from "./diagnostic-tokens.mjs";
 import { cheminImplementation, etatDeLImplementation, identifiantDuContrat } from "./implementation.mjs";
 import { collecterReferences, sansEchantillon } from "./references-token.mjs";
@@ -397,11 +398,11 @@ function repartitionDesTokens(entrees) {
 }
 
 /** Les sections des références de token : celle qui bloque d'abord, puis le retard. */
-function sectionsDesTokens(entrees, { tokensModifies, sourceTokens }) {
+function sectionsDesTokens(entrees, { tokensModifies, sourceTokens, collectionsNonExportees }) {
   const { bloquants, retards } = repartitionDesTokens(entrees);
   return [
-    ...sectionTokensManquants(bloquants, { bloquant: true, tokensModifies, sourceTokens }),
-    ...sectionTokensManquants(retards, { bloquant: false, tokensModifies, sourceTokens }),
+    ...sectionTokensManquants(bloquants, { bloquant: true, tokensModifies, sourceTokens, collectionsNonExportees }),
+    ...sectionTokensManquants(retards, { bloquant: false, tokensModifies, sourceTokens, collectionsNonExportees }),
   ];
 }
 
@@ -608,7 +609,7 @@ function sectionSourcesNonVerifiees(bilans) {
 
 /** Rapport markdown destiné au designer : ce qui bloque, et quoi faire. */
 function rapportMarkdown(bilans, fautifs, bilansDuRapport, contexte) {
-  const { echecsDeTests, tokensModifies, sourceTokens, concerne, architecture, verdict, entrees, bloquant, maintenant } = contexte;
+  const { echecsDeTests, tokensModifies, sourceTokens, collectionsNonExportees, concerne, architecture, verdict, entrees, bloquant, maintenant } = contexte;
 
   // Une demande qui ne touche rien d'UCM n'a aucun geste à recevoir. Le
   // périmètre a déjà vidé toutes les sections informatives ; ce qui resterait
@@ -621,7 +622,7 @@ function rapportMarkdown(bilans, fautifs, bilansDuRapport, contexte) {
   // cas, tous les contrastes nouvellement visibles sont utiles. Dans une autre
   // PR, on limite cette information aux contrats effectivement modifiés.
   const bilansDesContrastes = tokensModifies ? bilans : bilansDuRapport;
-  const optionsDesTokens = { tokensModifies, sourceTokens };
+  const optionsDesTokens = { tokensModifies, sourceTokens, collectionsNonExportees };
   const optionsDuCode = { verdict, bilansDuRapport, maintenant };
 
   // Un rapport vert alors que la pull request est refusée est pire que pas de
@@ -1534,8 +1535,9 @@ export function controlerRepository(racine, {
   // comme toucher UCM, sans quoi un refus pour ses erreurs n'aurait pas de demande.
   const concerne = concerneUcm || modifies.has(CHEMIN_DES_DEROGATIONS);
 
+  const collectionsNonExportees = catalogueDepuisTokens(tokensDtcg, "libre").catalogue.exclusions?.collections ?? [];
   const rapport = rapportMarkdown(bilans, fautifs, bilansDuRapport, {
-    echecsDeTests, tokensModifies, sourceTokens, concerne, architecture,
+    echecsDeTests, tokensModifies, sourceTokens, collectionsNonExportees, concerne, architecture,
     verdict, entrees, bloquant, maintenant,
   });
 
@@ -1561,9 +1563,9 @@ export function controlerRepository(racine, {
   const resumeAvertissements = resumeTerminalAvertissements(bilansDuRapport);
   if (resumeAvertissements) terminal.push({ flux: "error", texte: `\n${resumeAvertissements}` });
   const { bloquants: tokensQuiBloquent, retards: tokensEnRetard } = repartitionDesTokens(entrees);
-  const resumeTokensBloquants = resumeTerminalTokensManquants(tokensQuiBloquent, sourceTokens, { bloquant: true });
+  const resumeTokensBloquants = resumeTerminalTokensManquants(tokensQuiBloquent, sourceTokens, { bloquant: true, collectionsNonExportees });
   if (resumeTokensBloquants) terminal.push({ flux: "error", texte: `\n${resumeTokensBloquants}` });
-  const resumeTokensEnRetard = resumeTerminalTokensManquants(tokensEnRetard, sourceTokens);
+  const resumeTokensEnRetard = resumeTerminalTokensManquants(tokensEnRetard, sourceTokens, { collectionsNonExportees });
   if (resumeTokensEnRetard) terminal.push({ flux: "warn", texte: `\n${resumeTokensEnRetard}` });
   // Comme dans le rapport : une demande de tokens rappelle les contrastes de tous les contrats, une autre ceux qu'elle touche.
   const resumeContrastes = resumeTerminalContrastes(tokensModifies ? bilans : bilansDuRapport);
