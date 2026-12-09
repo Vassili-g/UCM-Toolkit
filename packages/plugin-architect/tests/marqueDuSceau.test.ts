@@ -296,7 +296,7 @@ test('la marque dit le sceau : titre, détail, relaunch data et ton de chaque me
   assert.deepEqual(marqueDuMessage({ type: 'sceau', analyse, etat: 'deja-valide', date }), ton('tenu', TEMOIN.valide, VALIDE));
   assert.deepEqual(marqueDuMessage({ type: 'sceau', analyse, etat: 'non-pose', raison: 'constats-ouverts', ouverts: 2 }), ton('verifier', TEMOIN.ouverts(2), OUVERTS(2)));
   assert.deepEqual(marqueDuMessage({ type: 'sceau', analyse, etat: 'non-pose', raison: 'constats-ouverts', ouverts: 1 }), ton('verifier', TEMOIN.ouverts(1), OUVERTS(1)));
-  for (const raison of ['analyse-partielle', 'sans-contrat', 'ecriture-refusee'] as const) {
+  for (const raison of ['analyse-partielle', 'lecture-echouee', 'ecriture-refusee'] as const) {
     assert.deepEqual(marqueDuMessage({ type: 'sceau', analyse, etat: 'non-pose', raison }), ton('verifier', TEMOIN.nonValide, NON_VALIDE), raison);
   }
   const { details, relance } = TEXTES_ANALYSE.panneauDesConstats.sceau.marque;

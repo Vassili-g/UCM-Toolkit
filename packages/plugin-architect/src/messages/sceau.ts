@@ -5,10 +5,10 @@
 import type { IdentiteDAnalyse } from './commun';
 
 /**
- * Pourquoi le sceau n'est pas posé : l'analyse est partielle, un constat `bloquant`, `corriger` ou `verifier` reste ouvert, l'analyse n'a
- * assemblé aucun contrat, ou Figma n'a pas laissé écrire le sceau sur le composant.
+ * Pourquoi le sceau n'est pas posé : l'analyse est partielle, un constat `bloquant`, `corriger` ou `verifier` reste ouvert, la lecture du
+ * composant pour l'empreinte a échoué (la projection a levé), ou Figma n'a pas laissé écrire le sceau sur le composant.
  */
-export type RaisonDeNonPose = 'analyse-partielle' | 'constats-ouverts' | 'sans-contrat' | 'ecriture-refusee';
+export type RaisonDeNonPose = 'analyse-partielle' | 'constats-ouverts' | 'lecture-echouee' | 'ecriture-refusee';
 
 export type MessageDuSceau =
   /** `pose` : le sceau vient d'être écrit ; `deja-valide` : celui du composant reste valable, sa `date` aussi. */

@@ -1,9 +1,10 @@
 /**
  * La pose du sceau de validation (P34) : après une analyse, et après Ignorer ou Ne plus ignorer, Architect scelle le composant quand
- * l'analyse est finalisée, non périmée, de statut final `complete`, sans constat visible `bloquant`, `corriger` ou `verifier`, et qu'elle
- * a assemblé un contrat. Les constats visibles se recalculent avec les clés d'Ignorer rangées (celles que l'écriture vient de ranger, après
+ * l'analyse est finalisée, non périmée, de statut final `complete` et sans constat visible `bloquant`, `corriger` ou `verifier`. Le sceau
+ * porte l'empreinte du composant Figma, que `poserLeSceau` calcule en relisant le nœud : la décision ne dépend d'aucun contrat. Les constats visibles se recalculent avec les clés d'Ignorer rangées (celles que l'écriture vient de ranger, après
  * Ignorer) : « Ne plus proposer » laisse le constat ouvert, donc retient le sceau. Une correction écrite périme l'analyse : la pose attend
  * la réanalyse, aucune demande de correction n'appelle ce module. Le sceau garde les clés rangées telles quelles, sans projection.
+ * Une projection du composant qui lève (`lecture-echouee`) rend « non posé ».
  *
  * La pose prend la place d'écriture comme Ignorer ; une opération en cours ne la fait pas attendre, la prochaine analyse posera. La marque
  * ne périme jamais l'analyse qui la pose : les nœuds qu'elle crée ou retire sont déclarés hors du sujet (`ecarterDuSujet`). Une
@@ -15,12 +16,14 @@ import type { Constat } from '@ucm-kit/core/controles';
 
 import { separerLesIgnores } from '../ecriture/ignores';
 import { lireLesIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
+import type { Cession } from 'ucm-plugin-socle/src/composant/analyse/acquisition';
+import { creerContexteCooperatif } from 'ucm-plugin-socle/src/composant/contract/porteeDAnalyse';
 import { peutMarquer, poserLaMarque, type MarqueAPoser, type ResultatDeLaMarque, type SignalerLesNoeuds, type TonDeLaMarque } from '../ecriture/marque-du-sceau';
 import { poserLeSceau, type DecisionDeLaPose, type PortDuSceau, type ResultatDuSceau } from '../ecriture/sceau';
 import type { DemandeDAnalyse } from '../messages/analyse';
 import type { IdentiteDAnalyse } from '../messages/commun';
 import type { MessageDuSceau } from '../messages/sceau';
-import { analyseCourante, analyseFinaliseeNonPerimee, constatsDeLAnalyse, contratDeLAnalyse, ecarterDuSujet, prendreLaPlaceDUneEcriture, sujetDuSceau, traiter as traiterLAnalyseSansSceau } from './analyse';
+import { BUDGET_DE_CALCUL_DE_L_ANALYSE_MS, analyseCourante, analyseFinaliseeNonPerimee, constatsDeLAnalyse, ecarterDuSujet, prendreLaPlaceDUneEcriture, sujetDuSceau, traiter as traiterLAnalyseSansSceau } from './analyse';
 import type { Contexte, Traiter } from './contexte';
 import { TEXTES_ANALYSE } from '../ui/textes/analyse';
 
@@ -36,11 +39,14 @@ export interface Rangement {
   marquer?(marque: MarqueAPoser, encore: () => boolean, signaler?: SignalerLesNoeuds): Promise<ResultatDeLaMarque>;
 }
 
+/** La cession de la projection : le budget de l'analyse, puis une pause au tour suivant de la boucle d'événements, comme le fait l'analyse. */
+const cessionDeLaPose = (): Cession => creerContexteCooperatif({ respirer: () => new Promise((resolve) => setTimeout(resolve, 0)), budgetDeCalculMs: BUDGET_DE_CALCUL_DE_L_ANALYSE_MS });
+
 /**
  * Le rangement de Figma. Il pose la marque visible quand `api` sait créer des calques (`figma`) ; les doubles du sceau seul, sans
  * `createFrame`, n'en posent aucune.
  */
-export const rangementDuSceauDeFigma = (api: PortDuSceau, maintenant: () => string = () => new Date().toISOString()): Rangement => ({
+export const rangementDuSceauDeFigma = (api: PortDuSceau, maintenant: () => string = () => new Date().toISOString(), cession: () => Cession = cessionDeLaPose): Rangement => ({
   ignores() {
     try {
       return lireLesIgnores(api, true);
@@ -48,7 +54,7 @@ export const rangementDuSceauDeFigma = (api: PortDuSceau, maintenant: () => stri
       return null;
     }
   },
-  poser: (decision, encore) => poserLeSceau(api, decision, maintenant, encore),
+  poser: (decision, encore) => poserLeSceau(api, decision, maintenant, encore, cession()),
   ...(peutMarquer(api) ? { marquer: (marque: MarqueAPoser, encore: () => boolean, signaler?: SignalerLesNoeuds) => poserLaMarque(api, marque, encore, signaler) } : {}),
 });
 
@@ -74,9 +80,7 @@ function decider(identite: IdentiteDAnalyse, cles: readonly string[] | null): De
   if (!sujet || sujet.pieceInterne) return null;
   if (sujet.statut !== 'complete' || cles === null) return { pose: false, raison: 'analyse-partielle' };
   if (constatsQuiRetiennentLeSceau(constatsDeLAnalyse(identite), cles).length > 0) return { pose: false, raison: 'constats-ouverts' };
-  const contrat = contratDeLAnalyse(identite);
-  if (!contrat) return { pose: false, raison: 'sans-contrat' };
-  return { pose: true, noeud: sujet.noeud, contrat, ignores: cles };
+  return { pose: true, noeud: sujet.noeud, ignores: cles };
 }
 
 /**
