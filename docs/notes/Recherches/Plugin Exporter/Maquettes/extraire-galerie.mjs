@@ -1,7 +1,8 @@
 // Fige des états sombres des galeries d'UCM Exporter et d'UCM Architect : le DOM rendu, sans script, et la feuille de chaque plugin.
-// La maquette du mode Tokens modifie ces écrans réels au lieu de les redessiner.
-// Préalable : `npm run galerie:plugin -- exporter` et `npm run galerie:plugin -- architect`.
-// Lancer depuis la racine du dépôt : `node "docs/notes/Recherches/Plugin Exporter/Maquettes/extraire-galerie.mjs"`.
+// Une maquette modifie ces écrans réels au lieu de les redessiner. Chaque jeu sert une maquette : `mode-tokens` (défaut) sert
+// MAQUETTE-MODE-TOKENS.html, `ecran-composant` sert MAQUETTE-ECRAN-COMPOSANT.html et écrit ses fichiers avec le préfixe `composant-`.
+// Préalable : `npm run galerie:plugin -- exporter`, et `npm run galerie:plugin -- architect` pour le jeu `mode-tokens`.
+// Lancer depuis la racine du dépôt : `node "docs/notes/Recherches/Plugin Exporter/Maquettes/extraire-galerie.mjs" [jeu]`.
 import { chromium } from 'playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -9,7 +10,8 @@ import path from 'node:path';
 
 const ici = path.dirname(fileURLToPath(import.meta.url));
 const paquets = path.resolve(ici, '../../../../../packages');
-const SOURCES = {
+const JEUX = {
+  'mode-tokens': { prefixe: '', sources: {
   exporter: {
     largeur: 380,
     etats: {
@@ -28,7 +30,20 @@ const SOURCES = {
       'bascule-tokens': 'plugin-architect/dist/galerie/sombre',
     },
   },
+  } },
+  'ecran-composant': { prefixe: 'composant-', sources: {
+    exporter: {
+      largeur: 380,
+      etats: Object.fromEntries([
+        'pied-sceau-valide', 'analyse-par-phase', 'publication-en-cours', 'gitlab-merge-request-creee', 'echec-github-repli-local',
+        'refus-du-depot', 'resultat-identique', 'export-impossible', 'consigne-des-tokens',
+      ].map((etat) => [etat, 'plugin-exporter/dist/galerie/sombre'])),
+    },
+  } },
 };
+const jeu = process.argv[2] ?? 'mode-tokens';
+if (!JEUX[jeu]) throw new Error(`Jeu inconnu : ${jeu}. Jeux admis : ${Object.keys(JEUX).join(', ')}.`);
+const { prefixe, sources: SOURCES } = JEUX[jeu];
 
 const navigateur = await chromium.launch();
 const sortie = path.join(ici, 'galerie');
@@ -68,7 +83,7 @@ for (const [plugin, { largeur, etats }] of Object.entries(SOURCES)) {
     console.log(plugin, etat, `${Math.round(lu.corps.length / 1024)} Ko`);
   }
   await page.close();
-  writeFileSync(path.join(sortie, `${plugin}.css`), base.join('\n'));
-  writeFileSync(path.join(sortie, `${plugin}.js`), `// Généré par extraire-galerie.mjs depuis la galerie sombre ; ne pas modifier à la main.\nwindow.GALERIES = window.GALERIES || {};\nwindow.GALERIES.${plugin} = ${JSON.stringify(lus)};\n`);
+  writeFileSync(path.join(sortie, `${prefixe}${plugin}.css`), base.join('\n'));
+  writeFileSync(path.join(sortie, `${prefixe}${plugin}.js`), `// Généré par extraire-galerie.mjs depuis la galerie sombre ; ne pas modifier à la main.\nwindow.GALERIES = window.GALERIES || {};\nwindow.GALERIES.${plugin} = ${JSON.stringify(lus)};\n`);
 }
 await navigateur.close();
