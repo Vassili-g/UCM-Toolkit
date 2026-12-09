@@ -414,3 +414,49 @@ test('le constat de deux collections nomme les deux collections entre accents gr
   assert.equal(T.preparationCollectionsEnDoubleTitre('components', 'components', 'components-2'), 'Ce fichier a deux collections de composants : `components` et `components-2`.');
   assert.match(T.preparationCollectionsEnDoubleTexte(), /ne prépare rien/);
 });
+
+/**
+ * P31 3.24 (A4) : le plan et le retour portent les instances que la lecture n'a pas lues et la couverture partielle. Un relevé fabriqué qui
+ * porte la preuve de lecture (`emplacementsLus`) et une instance non lue au plafond.
+ */
+function releveAvecUneInstanceNonLue(): ReleveDeComposant {
+  const base = releve();
+  const [variant] = base.variants;
+  const pastille = layer('pastille', {
+    nom: 'pastille', type: 'INSTANCE', parent: 'container', peintures: [], sorte: 'piece-interne',
+    instanceDe: { cle: 'cle-Pastille', nom: 'Pastille', distante: false, pilotee: null },
+    nonLuSousInstance: [{ cause: 'plafond-instance', motif: 'l’instance dépasse 500 calques comparés' }],
+  });
+  return { ...base, variants: [{ ...variant, layers: [...variant.layers, pastille] }], lecture: { ...base.lecture, emplacementsLus: true } };
+}
+
+test('P31 3.24 (4) : le plan et le message du retour portent l’instance non lue et la couverture partielle, jamais complète', async () => {
+  reinitialiserLAnalyse();
+  const b = banc();
+  const identite = commencerUneAnalyse('jeu-1', ['n'], b.contexte);
+  retenirLesCorrections(identite, [], releveAvecUneInstanceNonLue());
+  await b.traiter({ type: 'preparer', analyse: identite, reponses: { 'dossier:soft': 'surface' } }, b.contexte);
+  const attendue = {
+    etat: 'partielle',
+    nonLues: [{ variant: 'danger', occurrence: 'pastille', nom: 'pastille', piece: 'Pastille', causes: [{ cause: 'plafond-instance', motif: 'l’instance dépasse 500 calques comparés' }] }],
+  };
+  assert.deepEqual(b.dernier('plan-de-preparation').plan?.couverture, attendue);
+
+  await rangerUnePreparation(b.contexte.figma.clientStorage as never, rangee());
+  await b.traiter({ type: 'lier-preparation', analyse: identite, preparation: 'prep-1' }, b.contexte);
+  const liaisons = b.dernier('liaisons-preparees');
+  assert.equal(liaisons.refus, null);
+  assert.deepEqual(liaisons.corrections.map(({ id }) => id), ['preparation:prep-1:container:fills:0'], 'les lignes lues se lient');
+  assert.deepEqual(liaisons.couverture, attendue);
+
+  // Un relevé qui porte la preuve et aucune instance non lue est complet ; un relevé sans preuve reste inconnu.
+  const complet = commencerUneAnalyse('jeu-1', ['n'], b.contexte);
+  retenirLesCorrections(complet, [], { ...releve(), lecture: { ...releve().lecture, emplacementsLus: true } });
+  await b.traiter({ type: 'preparer', analyse: complet, reponses: { 'dossier:soft': 'surface' } }, b.contexte);
+  assert.deepEqual(b.dernier('plan-de-preparation').plan?.couverture, { etat: 'complete', nonLues: [] });
+  const ancien = commencerUneAnalyse('jeu-1', ['n'], b.contexte);
+  retenirLesCorrections(ancien, [], releve());
+  await b.traiter({ type: 'lier-preparation', analyse: ancien, preparation: 'prep-1' }, b.contexte);
+  assert.deepEqual(b.dernier('liaisons-preparees').couverture, { etat: 'inconnue', nonLues: [] });
+  reinitialiserLAnalyse();
+});

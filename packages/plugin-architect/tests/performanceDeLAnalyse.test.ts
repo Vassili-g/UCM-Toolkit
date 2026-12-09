@@ -58,8 +58,11 @@ test('une variable partagée par 90 layers se lit une fois, et les autres faits 
     assert.equal(variant.layers[0].blendMode, 'NORMAL');
     assert.equal(variant.layers[0].flouArrierePlan, false);
   }
+  // La preuve de lecture des emplacements (P31, 3.24) est postérieure à l'empreinte : elle n'est pas un fait « d'avant ».
+  const { emplacementsLus: _preuve, ...lecture } = releve.lecture;
   const autresFaits = {
     ...releve,
+    lecture,
     variants: releve.variants.map((variant) => ({
       ...variant, layers: variant.layers.map(({ blendMode, flouArrierePlan, effetVisible, decoupe, ...layer }) => layer),
     })),

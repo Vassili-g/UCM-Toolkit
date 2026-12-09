@@ -91,6 +91,21 @@ export interface EmplacementInventorie extends PeintureDInstance {
   etat: 'changee' | 'inchangee' | 'inconnue';
 }
 
+/**
+ * Pourquoi la comparaison d'une instance à son maître n'a pas lu un calque ou l'instance entière (P31, 3.24). `plafond-instance` : l'instance dépasse 500 calques
+ * comparés. `plafond-releve` : le relevé a déjà comparé 10 000 calques sous les instances. `maitre-illisible` : le composant d'une instance imbriquée ne s'est pas
+ * lu. `enfants-illisibles` : Figma a refusé la liste des calques d'un nœud. `peinture-illisible` : Figma a refusé une peinture ou sa liaison.
+ */
+export type CauseDeNonLu = 'plafond-instance' | 'plafond-releve' | 'maitre-illisible' | 'enfants-illisibles' | 'peinture-illisible';
+
+/** Une lecture que la comparaison n'a pas faite sous l'instance d'une pièce posée : sa cause, le motif de Figma ou du plafond, et le calque refusé quand c'en est un. */
+export interface NonLuSousInstance {
+  cause: CauseDeNonLu;
+  /** Le calque que Figma a refusé, de l'instance ou de son maître ; absent quand l'instance entière n'est pas lue. */
+  calque?: string;
+  motif: string;
+}
+
 export interface LayerLu {
   id: string;
   nom: string;
@@ -154,6 +169,12 @@ export interface LayerLu {
    * la lit pour dresser l'index des emplacements, sans filtre sur « changé au maître ». Absent : non lue, ou instance sans peinture.
    */
   inventaireDInstance?: EmplacementInventorie[];
+  /**
+   * Ce que la comparaison de cette instance n'a pas lu (P31, 3.24), seulement pour une instance dont le relevé dresse l'inventaire. Ses peintures lues restent dans
+   * `inventaireDInstance` ; ce qui n'a pas été lu n'a pas de ligne et n'est jamais compté comme relié. Absent : tout a été lu, ou le relevé ne dresse pas l'inventaire
+   * (voir `lecture.emplacementsLus`).
+   */
+  nonLuSousInstance?: NonLuSousInstance[];
   instanceDe?: {
     cle: string; nom: string; distante: boolean; pilotee: string | null;
     /** Les valeurs que l'instance donne aux propriétés de variant de son composant (`Size` vaut `Small`). Absentes : le lecteur ne les a pas lues, et aucun contrôle ne les juge. */
@@ -221,6 +242,11 @@ export interface ReleveDeComposant {
     layersNonLus: number | 'inconnu';
     variantsNonLus: string[];
     manquees: { layer?: string; champ?: string; motif: string }[];
+    /**
+     * Vrai quand le lecteur a dressé l'inventaire des peintures sous chaque instance de pièce posée et consigné dans `nonLuSousInstance` celles qu'il n'a pas lues
+     * (P31, 3.24). Absent d'un relevé ancien : la couverture des emplacements est alors inconnue, jamais complète.
+     */
+    emplacementsLus?: true;
   };
   espaceDeCouleur: 'srgb' | 'display-p3';
 }
@@ -459,6 +485,33 @@ const variantsDuMaitre = (maitre: WrapperLu): VariantLu[] => maitre.variants.map
   ...(variant.dansInstances ? { dansInstances: variant.dansInstances } : {}),
 }));
 
+/** Un propriétaire que l'index lit : l'hôte, ou le maître local d'un wrapper déclaré propre à l'hôte, avec ses variants. */
+interface ProprietaireDeLIndex {
+  proprietaire: string;
+  maitre?: MaitreDeLEmplacement;
+  variants: readonly VariantLu[];
+}
+
+/**
+ * Les propriétaires que l'index des emplacements lit, dans l'ordre : l'hôte, puis les wrappers dont `maitresPropres` donne la clé (`'tous'` les prend tous).
+ * Un wrapper que la lecture ne dit pas local (`distante` autre que faux) n'y est jamais, déclaré ou non ; un wrapper lu deux fois compte une fois. Seule définition
+ * du périmètre de l'index : les emplacements lus et les instances non lues le parcourent.
+ */
+function proprietairesDeLIndex(releve: ReleveDeComposant, maitresPropres: ReadonlySet<string> | 'tous'): ProprietaireDeLIndex[] {
+  const [hote] = calquesPropresDuReleve(releve);
+  const trouves: ProprietaireDeLIndex[] = [{ proprietaire: hote.identifiant, variants: releve.variants }];
+  const vus = new Set<string>();
+  for (const piece of maitresPropres === 'tous' || maitresPropres.size > 0 ? releve.wrappers ?? [] : []) {
+    if (vus.has(piece.id)) continue;
+    vus.add(piece.id);
+    const cle = cleDuMaitre(piece);
+    if (maitresPropres !== 'tous' && !maitresPropres.has(cle)) continue;
+    if (maitresPropres !== 'tous' && piece.distante !== false) continue;
+    trouves.push({ proprietaire: piece.id, maitre: { id: piece.id, cle, nom: piece.nom, distante: piece.distante }, variants: variantsDuMaitre(piece) });
+  }
+  return trouves;
+}
+
 /**
  * L'index des emplacements de l'hôte (P31, 3.21) : une entrée par peinture de `inventaireDInstance`, dans l'ordre des variants, des layers puis du
  * relevé, sans filtre sur « changé au maître » (Z1). Les peintures hors icône, sans texte ni icône, y entrent comme les autres (W2). Un relevé qui
@@ -469,9 +522,8 @@ const variantsDuMaitre = (maitre: WrapperLu): VariantLu[] => maitre.variants.map
  * pas. Les emplacements d'un wrapper suivent ceux de l'hôte, variant par variant, sans entrer dans sa matrice ; un wrapper lu deux fois compte une fois.
  */
 export function emplacementsDuReleve(releve: ReleveDeComposant, maitresPropres: ReadonlySet<string> | 'tous' = new Set()): EmplacementDuReleve[] {
-  const [hote] = calquesPropresDuReleve(releve);
   const trouves: EmplacementDuReleve[] = [];
-  const lire = (proprietaire: string, variants: readonly VariantLu[], maitre?: MaitreDeLEmplacement): void => {
+  for (const { proprietaire, maitre, variants } of proprietairesDeLIndex(releve, maitresPropres)) {
     for (const variant of variants) {
       for (const occurrence of variant.layers) {
         for (const emplacement of occurrence.inventaireDInstance ?? []) {
@@ -490,16 +542,54 @@ export function emplacementsDuReleve(releve: ReleveDeComposant, maitresPropres: 
         }
       }
     }
-  };
-  lire(hote.identifiant, releve.variants);
-  const vus = new Set<string>();
-  for (const piece of maitresPropres === 'tous' || maitresPropres.size > 0 ? releve.wrappers ?? [] : []) {
-    if (vus.has(piece.id)) continue;
-    vus.add(piece.id);
-    const cle = cleDuMaitre(piece);
-    if (maitresPropres !== 'tous' && !maitresPropres.has(cle)) continue;
-    if (maitresPropres !== 'tous' && piece.distante !== false) continue;
-    lire(piece.id, variantsDuMaitre(piece), { id: piece.id, cle, nom: piece.nom, distante: piece.distante });
   }
   return trouves;
+}
+
+/** Une instance de l'index dont la lecture est incomplète (P31, 3.24) : où elle se pose, ce qu'elle est, et pourquoi la lecture s'est arrêtée. */
+export interface InstanceNonLue {
+  /** L'identifiant du variant qui porte l'instance : un variant de l'hôte, ou d'un wrapper déclaré propre. */
+  variant: string;
+  /** L'identifiant du layer d'instance. */
+  occurrence: string;
+  nom: string;
+  /** Le nom du composant que l'instance pose. */
+  piece: string;
+  /** La clé du wrapper dont le maître porte l'instance. Absente pour une instance de l'hôte. */
+  maitre?: string;
+  causes: NonLuSousInstance[];
+}
+
+/**
+ * `complete` : le lecteur a dressé l'inventaire sous chaque instance, n'en a laissé aucune non lue et a lu tous les variants. `partielle` : une instance ou un variant
+ * n'a pas été lu en entier. `inconnue` : le relevé ne porte pas la preuve de lecture, ce qui ne dit rien de ce qu'il n'a pas lu.
+ */
+export type EtatDeCouverture = 'complete' | 'partielle' | 'inconnue';
+
+export interface CouvertureDesEmplacements {
+  etat: EtatDeCouverture;
+  /** Les instances non lues, dans l'ordre de l'index. Vide pour `complete` et `inconnue`, et pour une lecture bornée dont aucune instance n'est nommée. */
+  nonLues: InstanceNonLue[];
+}
+
+/**
+ * La couverture de l'index des emplacements (P31, 3.24), sur les mêmes propriétaires que `emplacementsDuReleve(releve, maitresPropres)`. Une instance non lue ou
+ * un relevé borné (`lectureComplete`) donnent `partielle` ; un relevé sans `lecture.emplacementsLus` donne `inconnue`, jamais `complete`. Les lignes lues restent
+ * dans l'index ; un emplacement non lu n'a pas de ligne, donc ne s'écrit jamais.
+ */
+export function couvertureDesEmplacements(releve: ReleveDeComposant, maitresPropres: ReadonlySet<string> | 'tous' = new Set()): CouvertureDesEmplacements {
+  if (releve.lecture.emplacementsLus !== true) return { etat: 'inconnue', nonLues: [] };
+  const nonLues: InstanceNonLue[] = [];
+  for (const { maitre, variants } of proprietairesDeLIndex(releve, maitresPropres)) {
+    for (const variant of variants) {
+      for (const occurrence of variant.layers) {
+        if (occurrence.nonLuSousInstance === undefined || occurrence.nonLuSousInstance.length === 0) continue;
+        nonLues.push({
+          variant: variant.id, occurrence: occurrence.id, nom: occurrence.nom, piece: occurrence.instanceDe?.nom ?? occurrence.nom,
+          ...(maitre ? { maitre: maitre.cle } : {}), causes: occurrence.nonLuSousInstance,
+        });
+      }
+    }
+  }
+  return { etat: nonLues.length > 0 || !lectureComplete(releve) ? 'partielle' : 'complete', nonLues };
 }

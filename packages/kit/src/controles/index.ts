@@ -1,6 +1,6 @@
 /** Porte des faits et des résultats portables des contrôles de composants. */
-export type { CalquesPropres, DestinationDEcriture, EmplacementDuReleve, MaitreDeLEmplacement, EmplacementInventorie, ReleveDeComposant, VariantLu, LayerLu, PeintureLue, LiaisonLue, WrapperLu, PeintureDInstance, PeintureEtLiaison } from './releve.js';
-export { calquesDuReleve, calquesPropresDuReleve, emplacementsDuReleve, lectureComplete, lectureManquee, layersVisiblesDuVariant, peintureVisible } from './releve.js';
+export type { CalquesPropres, CauseDeNonLu, CouvertureDesEmplacements, DestinationDEcriture, EmplacementDuReleve, EtatDeCouverture, InstanceNonLue, MaitreDeLEmplacement, NonLuSousInstance, EmplacementInventorie, ReleveDeComposant, VariantLu, LayerLu, PeintureLue, LiaisonLue, WrapperLu, PeintureDInstance, PeintureEtLiaison } from './releve.js';
+export { calquesDuReleve, calquesPropresDuReleve, couvertureDesEmplacements, emplacementsDuReleve, lectureComplete, lectureManquee, layersVisiblesDuVariant, peintureVisible } from './releve.js';
 export type { CatalogueDeReference, CollectionDuCatalogue, CouleurResolue, LibrariesActives, OpaciteDeValeur, ValeurDeMode, VariableDuCatalogue } from './catalogue.js';
 export { cheminComplet, cheminDansLaCollection, cheminDeLaVariable, collectionsDeReference, fractionDeLOpacite, nomDansFigma, variableDuCatalogue, variableParCheminComplet, variablesParCheminComplet, collectionDuCatalogue } from './catalogue.js';
 export type { CibleDeSaisie, Constat, Correction, CreationDeVariable, Question } from './constat.js';

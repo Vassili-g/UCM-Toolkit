@@ -45,7 +45,7 @@ function sousInstance(id: string, nom: string, type: string, extras: Partial<Emp
 }
 const liaisonDe = (nom: string) => ({ champ: 'fills', indice: 0, porteur: 'p', variable: { id: `id-${nom}`, cle: `cle-${nom}`, nom, collection: 'components', distante: false } });
 
-interface Occurrence { id: string; nom: string; piece: string; valeurs?: Record<string, string>; inventaire: EmplacementInventorie[] }
+interface Occurrence { id: string; nom: string; piece: string; valeurs?: Record<string, string>; inventaire: EmplacementInventorie[]; nonLu?: NonNullable<LayerLu['nonLuSousInstance']> }
 
 /** L'hôte à un variant, dont l'identifiant et le nom sont ceux que `jeuDeVariants` donne au premier variant de l'atelier. */
 function hote(nom: string, occurrences: Occurrence[], manquees: ReleveDeComposant['lecture']['manquees'] = [], wrappers?: ReleveDeComposant['wrappers']): ReleveDeComposant {
@@ -59,12 +59,13 @@ function hote(nom: string, occurrences: Occurrence[], manquees: ReleveDeComposan
     ],
     variants: [{
       id: 'jeu-v0', nom: 'Palette=danger, Style=soft, State=Pressed', valeurs: { Palette: 'danger', Style: 'soft', State: 'Pressed' }, modesEffectifs: {},
-      layers: [layer('racine', 'racine', 'FRAME'), ...occurrences.map(({ id, nom: nomDeLInstance, piece, valeurs, inventaire }) => layer(id, nomDeLInstance, 'INSTANCE', {
+      layers: [layer('racine', 'racine', 'FRAME'), ...occurrences.map(({ id, nom: nomDeLInstance, piece, valeurs, inventaire, nonLu }) => layer(id, nomDeLInstance, 'INSTANCE', {
         parent: 'racine', sorte: 'piece-interne', instanceDe: { cle: `cle-${piece}`, nom: piece, distante: false, pilotee: null, ...(valeurs ? { valeurs } : {}) }, inventaireDInstance: inventaire,
+        ...(nonLu ? { nonLuSousInstance: nonLu } : {}),
       }))],
     }],
     ...(wrappers ? { wrappers } : {}),
-    lecture: { layersLus: 0, layersNonLus: 0, variantsNonLus: [], manquees }, espaceDeCouleur: 'srgb',
+    lecture: { layersLus: 0, layersNonLus: 0, variantsNonLus: [], manquees, emplacementsLus: true }, espaceDeCouleur: 'srgb',
   };
 }
 
@@ -471,4 +472,54 @@ test('P31 3.22 (6) : le même wrapper lu deux fois et posé par deux occurrences
   assert.deepEqual(p.bilan?.sautees, []);
   assert.equal(p.bilan?.ecrites, 2);
   assert.deepEqual(jalonsDeLEcriture(p), ['fills:In0;t1', 'fills:In1;t1'], 'aucun champ du maître n’est écrit deux fois');
+});
+
+/**
+ * P31, 3.24 (A4) : une préparation partielle lie les lignes lues, affiche les instances non lues et ne se dit jamais complète. Rien ne s'écrit sur un
+ * emplacement non lu : la lecture n'en donne aucune ligne.
+ */
+test('P31 3.24 (5) : après Appliquer sur les lignes lues, la relecture garde l’instance non lue comme inconnue, sans la compter comme reliée ni complète', async () => {
+  const nonLu = [{ cause: 'plafond-instance' as const, motif: 'l’instance dépasse 500 calques comparés' }];
+  const releveDe = (liee?: string): ReleveDeComposant => hote('BoutonBalise', [
+    {
+      id: 'icone', nom: 'icone', piece: 'Icon',
+      inventaire: [sousInstance('I100;200;300', 'Trace', 'VECTOR', { indice: 1, ...(liee ? { etat: 'changee' as const, posee: { peinture: peinture(gris, 1), liaison: liaisonDe(liee) } } : {}) })],
+    },
+    // La lecture n'a pas atteint l'instance : aucune ligne ne la désigne, ses calques existent pourtant dans le fichier.
+    { id: 'pastille', nom: 'pastille', piece: 'Icon', inventaire: [], nonLu },
+  ]);
+  const p = ouvrir(releveDe(), REPONSES, (a, variant) => {
+    const icone = a.layer('icone', 'INSTANCE', {}, variant);
+    const interieure = a.layer('I100;200', 'INSTANCE', {}, icone);
+    const pastille = a.layer('pastille', 'INSTANCE', {}, variant);
+    return {
+      icone, interieure, pastille,
+      trace: a.layer('I100;200;300', 'VECTOR', { fills: [solide(), solide()] }, interieure),
+      nonLu: a.layer('I900;1', 'VECTOR', { fills: [solide()] }, pastille),
+    };
+  });
+  const { noeuds, atelier } = p.fichier;
+  await preparerEtLier(p, REPONSES);
+  assert.notEqual(p.preparation, null, 'la préparation partielle se range');
+  const attendue = { etat: 'partielle', nonLues: [{ variant: 'jeu-v0', occurrence: 'pastille', nom: 'pastille', piece: 'Icon', causes: nonLu }] };
+  assert.deepEqual(p.liaisons?.couverture, attendue);
+  assert.deepEqual(p.liaisons?.corrections.map(({ cible }) => cible.layer), ['I100;200;300'], 'seule la ligne lue se lie');
+
+  await appliquer(p);
+  assert.deepEqual(p.bilan?.sautees, []);
+  assert.equal(p.bilan?.ecrites, 1);
+  assert.deepEqual(enAlias(noeuds.trace, 1), { type: 'VARIABLE_ALIAS', id: 'V:c0' });
+  assert.deepEqual(enAlias(noeuds.nonLu, 0), undefined, 'le calque de l’instance non lue reste libre');
+  assert.deepEqual(atelier.journal.filter((ligne) => ligne.startsWith('fills:')), ['fills:I100;200;300']);
+  assert.ok(!atelier.journal.some((ligne) => ligne.includes('I900')), 'aucune écriture n’atteint l’instance non lue');
+
+  // La relecture voit la liaison posée sur la ligne lue : plus rien à lier, et l'instance non lue reste inconnue, la couverture partielle.
+  const nom = ((p.stockage.get(CLE_DES_PREPARATIONS) as PreparationRangee[])[0]).variables[0].nom;
+  const suivante = commencerUneAnalyse('jeu-1', ['jeu'], p.contexte);
+  retenirLesCorrections(suivante, [], releveDe(nom));
+  await p.traiter({ type: 'lier-preparation', analyse: suivante, preparation: p.preparation! }, p.contexte);
+  const apres = dernier(p, 'liaisons-preparees');
+  assert.deepEqual(apres?.corrections, [], 'la ligne lue est déjà reliée');
+  assert.equal(apres?.ecartees, 1);
+  assert.deepEqual(apres?.couverture, attendue, 'l’instance non lue n’est ni reliée ni complète');
 });

@@ -1,4 +1,4 @@
-import type { CollectionEnDouble, PreparationDesTokens, Question } from '@ucm-kit/core/controles';
+import type { CollectionEnDouble, CouvertureDesEmplacements, PreparationDesTokens, Question } from '@ucm-kit/core/controles';
 import { creerAlerte } from 'ucm-plugin-socle/src/ui/Alerte';
 import { createButton } from 'ucm-plugin-socle/src/ui/Button';
 import type { ApercusDePreparation, MessageDePreparation, PreparationVue, RenommagesDePreparation } from '../../messages/preparation';
@@ -52,6 +52,32 @@ export function alerteDeCollectionEnDouble({ role, retenue, ignoree }: Collectio
   poserLeTexteEnrichi(texte, T.preparationCollectionsEnDoubleTexte());
   const alerte = creerAlerte('verifier', { titre, texte });
   alerte.dataset.preparationCollectionEnDouble = role;
+  return alerte;
+}
+
+/**
+ * Ce que la lecture n'a pas couvert des emplacements sous les instances (P31, 3.24) : les instances non lues et leur cause, ou une lecture bornée, ou une analyse
+ * sans preuve de lecture. `null` quand la couverture est complète ou absente. Une préparation partielle lie les lignes lues et ne se dit jamais complète.
+ */
+export function alerteDeCouverture(couverture: CouvertureDesEmplacements | null | undefined): HTMLElement | null {
+  if (!couverture || couverture.etat === 'complete') return null;
+  if (couverture.etat === 'inconnue') {
+    const inconnue = creerAlerte('verifier', { texte: T.preparationCouvertureInconnue });
+    inconnue.dataset.preparationCouverture = 'inconnue';
+    return inconnue;
+  }
+  const texte = document.createDocumentFragment();
+  const intro = document.createElement('p');
+  intro.textContent = couverture.nonLues.length > 0 ? T.preparationCouverturePartielle : T.preparationCouvertureBornee;
+  texte.append(intro);
+  for (const instance of couverture.nonLues) {
+    const ligne = document.createElement('p'); ligne.className = 'meta'; ligne.dataset.preparationInstanceNonLue = instance.occurrence;
+    const causes = [...new Set(instance.causes.map(({ cause }) => T.preparationCauseNonLue[cause]))];
+    ligne.textContent = T.preparationInstanceNonLue(instance.nom, instance.piece, causes);
+    texte.append(ligne);
+  }
+  const alerte = creerAlerte('verifier', { titre: couverture.nonLues.length > 0 ? T.preparationCouvertureTitre(couverture.nonLues.length) : T.preparationCouvertureBorneeTitre, texte });
+  alerte.dataset.preparationCouverture = 'partielle';
   return alerte;
 }
 
@@ -198,6 +224,8 @@ export function monterPreparation(etat: Etat): Preparation {
     }
     if (plan) {
       for (const double of plan.collectionsEnDouble ?? []) corps.append(alerteDeCollectionEnDouble(double));
+      const couverture = alerteDeCouverture(plan.couverture);
+      if (couverture) corps.append(couverture);
       const noteDeLExemple = noteDuDossier(plan.questions);
       for (const question of plan.questions) {
         const bloc = creerSection(titreDeLaQuestion(question), noteDeLaQuestion(question, noteDeLExemple));
@@ -416,13 +444,15 @@ export function monterPreparation(etat: Etat): Preparation {
             ? creerAlerte('info', { texte: T.preparationRefus[message.refus] ?? T.preparationRefus.inconnu })
             // Sans liaison cochable, il n'y a rien de prêt à annoncer : le panneau reste tel qu'il est.
             : composant === undefined || message.corrections.length === 0 ? null : creerAlerte('tenu', { texte: T.preparationLiaisonsPubliees(composant, message.corrections.length) });
-        if (alerte === null) return;
+        // Une préparation partielle ne se dit jamais complète : les instances non lues restent affichées, même sans liaison prête.
+        const couverture = alerteDeCouverture(message.couverture);
+        if (alerte === null && couverture === null) return;
         panneau.classList.remove('prep-rangee', 'prep-sans-cibles', 'prep-autre', 'prep-liaisons');
         const autreComposant = message.refus === 'autre-composant';
         if (autreComposant) panneau.classList.add('prep-autre');
         else panneau.classList.add('prep-liaisons');
         panneau.hidden = false;
-        panneau.replaceChildren(alerte);
+        panneau.replaceChildren(...[alerte, couverture].filter((element): element is HTMLElement => element !== null));
         voile.hidden = true;
       } else if (message.type === 'variables-creees') {
         const composant = rangee?.source.jeu.nom ?? etat.composant.lecture?.sujet.nom;

@@ -92,8 +92,8 @@ export const EXCLUSIONS: Readonly<Record<string, GroupeExclu[]>> = {
       noms: ["calquesDuReleve", "calquesPropresDuReleve", "etatDeLaPeintureDInstance"],
     },
     {
-      motif: "Index des emplacements peints sous les instances de l'hôte et sorte de leur pièce, appelés par la Préparation et le retour de préparation d'Architect.",
-      noms: ["emplacementsDuReleve", "sorteDeLEmplacement"],
+      motif: "Index des emplacements peints sous les instances de l'hôte, sorte de leur pièce et couverture de leur lecture, appelés par la Préparation et le retour de préparation d'Architect.",
+      noms: ["emplacementsDuReleve", "sorteDeLEmplacement", "couvertureDesEmplacements"],
     },
     {
       motif: "Jugement des couleurs du maître d'une pièce, appelé par l'analyse d'Architect et par l'Exporter ; la page montre ses constats par leur code C87.",

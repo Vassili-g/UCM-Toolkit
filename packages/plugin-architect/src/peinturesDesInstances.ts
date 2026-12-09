@@ -13,6 +13,9 @@
  * couleurs : sous elle, les peintures inchangées ne se gardent plus, même au fond d'une icône ; les peintures changées restent lues.
  * Les budgets comptent les mêmes paires avec ou sans option.
  *
+ * `nonLues` (P31, 3.24) reçoit, avec l'inventaire, chaque lecture que la comparaison n'a pas faite sous l'instance et sa cause : un plafond atteint, un maître
+ * illisible, des enfants ou une peinture que Figma refuse. Les lignes déjà lues restent dans `inventaire` ; ce qui n'a pas été lu n'a pas de ligne.
+ *
  * `inventaire` (P31, 3.21) reçoit en plus toute peinture unie et visible de la pièce, changée ou non, avec son `etat` : la Préparation en dresse
  * l'index des emplacements. Il ne change ni le résultat, ni `inchangee`, que C92 lit : un tracé inchangé hors d'une icône reste absent du résultat.
  * Les peintures inchangées d'une dépendance imbriquée qui possède ses couleurs n'y entrent pas.
@@ -22,7 +25,7 @@
  *
  * Une lecture refusée, des enfants en nombre différent ou un budget épuisé laissent l'emplacement inconnu : aucun constat.
  */
-import { etatDeLaPeintureDInstance, peintureVisible, type EmplacementInventorie, type PeintureDInstance, type PeintureEtLiaison } from '@ucm-kit/core/controles';
+import { etatDeLaPeintureDInstance, peintureVisible, type EmplacementInventorie, type NonLuSousInstance, type PeintureDInstance, type PeintureEtLiaison } from '@ucm-kit/core/controles';
 import { estUnTraceDeLIcone } from '@ucm-kit/core/referentiel';
 import type { LecteurDeChamp } from 'ucm-plugin-socle/src/composant/analyse/acquisition';
 import { correspondancesDeLaDependance, type LecteursDeCorrespondance } from 'ucm-plugin-socle/src/composant/contract/extractSlotTokens';
@@ -65,6 +68,8 @@ export interface OptionsDesPeintures {
   readonly imbriques?: (instance: NoeudLu) => Promise<ImbriqueDeLaPiece>;
   /** Reçoit l'inventaire de Préparation : chaque peinture unie et visible de l'instance, changée ou non. Sans lui, aucune n'est gardée en plus. */
   readonly inventaire?: EmplacementInventorie[];
+  /** Reçoit ce que la comparaison n'a pas lu sous l'instance. Sans lui, la cause n'est consignée que dans les manquées. */
+  readonly nonLues?: NonLuSousInstance[];
 }
 
 /**
@@ -80,10 +85,14 @@ export async function peinturesDeLInstance(
       return false;
     }
   };
+  const noter = (nonLu: NonLuSousInstance): void => { options.nonLues?.push(nonLu); };
   const maitreDe = async (noeud: NoeudLu, consigner: boolean): Promise<NoeudLu | null> => {
     const lu = await lecteur.maitre(noeud);
     if ('natif' in lu) return lu.natif;
-    if (consigner) manquees.push({ layer: noeud.id, champ: 'instanceDe', motif: lu.motif });
+    if (consigner) {
+      manquees.push({ layer: noeud.id, champ: 'instanceDe', motif: lu.motif });
+      noter({ cause: 'maitre-illisible', calque: noeud.id, motif: lu.motif });
+    }
     return null;
   };
   // Le parcours lit les enfants d'un calque avant de rendre les siens : le parent d'un calque est connu quand le calque se compare.
@@ -91,7 +100,9 @@ export async function peinturesDeLInstance(
   const dansUneIcone = new Map<string, { readonly icone: string | null; readonly frontiere: boolean }>();
   const lecteurs: LecteursDeCorrespondance<NoeudLu> = {
     enfants: (noeud) => {
+      const avant = manquees.length;
       const enfants = lecteur.enfants(noeud, manquees);
+      if (manquees.length > avant) noter({ cause: 'enfants-illisibles', calque: noeud.id, motif: manquees[avant].motif });
       for (const enfant of enfants) parentDe.set(enfant.id, noeud.id);
       return enfants;
     },
@@ -105,11 +116,15 @@ export async function peinturesDeLInstance(
   for await (const { noeud, contrepartie } of correspondancesDeLaDependance(instance, maitre, lecteurs)) {
     await lecteur.cooperation.cederSiBesoin();
     if (comparees >= PAIRES_PAR_INSTANCE) {
-      manquees.push({ layer: hote, champ: 'calques', motif: `l'instance dépasse ${PAIRES_PAR_INSTANCE} calques comparés` });
+      const motif = `l'instance dépasse ${PAIRES_PAR_INSTANCE} calques comparés`;
+      manquees.push({ layer: hote, champ: 'calques', motif });
+      noter({ cause: 'plafond-instance', motif });
       return [];
     }
     if (lecteur.pairesRestantes <= 0) {
-      manquees.push({ layer: hote, champ: 'calques', motif: `le relevé a comparé ${PAIRES_PAR_RELEVE} calques sous les instances : celle-ci n'est pas lue` });
+      const motif = `le relevé a comparé ${PAIRES_PAR_RELEVE} calques sous les instances : celle-ci n'est pas lue`;
+      manquees.push({ layer: hote, champ: 'calques', motif });
+      noter({ cause: 'plafond-releve', motif });
       return [];
     }
     comparees += 1;
@@ -126,9 +141,13 @@ export async function peinturesDeLInstance(
     const iconeDuTrace = dessus?.icone ?? null;
     const trace = iconeDuTrace !== null && estUnTraceDeLIcone(noeud, true);
     const garder = options.garderInchangees === true || trace;
+    const avantLesPeintures = manquees.length;
     const posee = await lecteur.peinturesDuCalque(noeud, manquees);
     const attendue = posee ? await lecteur.peinturesDuCalque(contrepartie, manquees) : null;
-    if (!posee || !attendue) continue;
+    if (!posee || !attendue) {
+      noter({ cause: 'peinture-illisible', calque: noeud.id, motif: manquees[avantLesPeintures]?.motif ?? 'lecture refusée' });
+      continue;
+    }
     for (const champ of CHAMPS) {
       for (const lue of posee[champ]) {
         const prevue = attendue[champ].find(({ peinture }) => peinture.indice === lue.peinture.indice) ?? null;

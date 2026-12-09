@@ -255,7 +255,7 @@ test('le relevé lit tous les variants, les propriétés et les faits de chaque 
   ]);
   assert.equal(releve.variants.length, 6);
   assert.deepEqual(releve.variants[3].valeurs, { Taille: 'M', Etat: 'Survol' });
-  assert.deepEqual(releve.lecture, { layersLus: 18, layersNonLus: 0, variantsNonLus: [], manquees: [] });
+  assert.deepEqual(releve.lecture, { layersLus: 18, layersNonLus: 0, variantsNonLus: [], manquees: [], emplacementsLus: true });
   assert.deepEqual(releve.variants[0].modesEffectifs, { Composants: 'Valeur' });
 
   const [racine, texte, instance] = releve.variants[0].layers;
@@ -318,6 +318,7 @@ test('un budget qui coupe au quatrième variant compte les layers non lus', asyn
     layersNonLus: 9,
     variantsNonLus: ['Taille=M, Etat=Survol', 'Taille=L, Etat=Repos', 'Taille=L, Etat=Survol'],
     manquees: [],
+    emplacementsLus: true,
   });
 });
 
