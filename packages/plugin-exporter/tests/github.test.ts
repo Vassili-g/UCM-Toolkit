@@ -497,6 +497,7 @@ test('publishArtifact ne crée aucune branche si le fichier est inchangé', asyn
 
   assert.deepEqual(result, {
     status: 'unchanged',
+    creeeLe: null,
     path: 'tokens.json',
     source: 'les valeurs par défaut',
     ou: 'branche main',
@@ -524,6 +525,7 @@ test('publishArtifact fonctionne dans un runtime Figma sans TextEncoder', async 
     );
     assert.deepEqual(result, {
       status: 'unchanged',
+      creeeLe: null,
       path: 'tokens.json',
       source: 'les valeurs par défaut',
       ou: 'branche main',
@@ -560,6 +562,7 @@ test('publishArtifact compare aussi un fichier GitHub supérieur à 1 Mo via son
 
   assert.deepEqual(result, {
     status: 'unchanged',
+    creeeLe: null,
     path: 'tokens.json',
     source: 'les valeurs par défaut',
     ou: 'branche main',
@@ -593,6 +596,7 @@ test('publishArtifact ignore meta.exportedAt pour détecter un contrat inchangé
   // Seul l'horodatage diffère : aucun changement design, donc aucune PR.
   assert.deepEqual(result, {
     status: 'unchanged',
+    creeeLe: null,
     path: 'components/Button/Button.contract.json',
     source: 'les valeurs par défaut',
     ou: 'branche main',
@@ -664,6 +668,7 @@ test('publishArtifact crée branche, commit et PR pour un nouveau fichier', asyn
     );
     assert.deepEqual(result, {
       status: 'created',
+      creeeLe: null,
       path: 'components/Button/Button.contract.json',
       branch: 'ucm-exporter/export-component-20260717-090500',
       pullRequestUrl: 'https://github.com/acme/design-system/pull/12',
@@ -986,6 +991,7 @@ test('un artefact identique déjà déposé en vol ne crée pas un second export
 
   assert.deepEqual(result, {
     status: 'unchanged',
+    creeeLe: null,
     path: 'components/IconButton/IconButton.contract.json',
     source: 'les valeurs par défaut',
     // L'endroit fait partie du verdict. « Aucun changement » tout court
@@ -1026,6 +1032,7 @@ test('des tokens identiques déjà déposés en vol ne créent pas un second exp
 
   assert.deepEqual(result, {
     status: 'unchanged',
+    creeeLe: null,
     path: 'tokens.json',
     source: 'les valeurs par défaut',
     ou: `pull request d'export ouverte, branche ${branche}`,

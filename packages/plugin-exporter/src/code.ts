@@ -22,6 +22,11 @@ import handleExportTokens, { annonceDuFormat, etatDesTokensDuFichier, lireLesVar
 import type { LectureDesVariables } from './tokens/exportTokens';
 import { releverLesCollections } from './tokens/collections';
 import type { ReleveDesCollections } from './tokens/collections';
+import { rangerLeChoix, rapprocherLeChoix } from './tokens/choix';
+import type { EtatDuChoix } from './tokens/choix';
+import { aplatirLeContenu, cleDuDepot, cleDuFichier, resoudreLeChoix } from './tokens/rangement';
+import type { CleDuPoste, SourceDuChoix } from './tokens/rangement';
+import type { SelectionDeTokens } from '@ucm-kit/core/format';
 import {
   activerDepot,
   cleDeDestination,
@@ -35,6 +40,10 @@ import {
   memeDepot,
   nomDuDepot,
   enregistrerDepot,
+  identiteDuDepot,
+  lireLeChoixDuPoste,
+  rangerLeChoixDuPoste,
+  rangerLeDernierEnvoi,
   reinitialiserDepots,
   reprendreLAncienneConfiguration,
   supprimerDepot,
@@ -546,8 +555,14 @@ let publicationEnCours = false;
 let mode = modeDOuverture(figma.currentPage.selection);
 versUi({ type: 'mode', mode });
 
-let lectureDuModeTokens: { depot: EtatDuDepot; lecture: LectureDesVariables; releve: ReleveDesCollections } | null = null;
+/** Le choix de l'export de tokens affiché : sa clé sur le poste, son état, d'où il vient et s'il est « non lu ». */
+type ChoixDuMode = { cle: CleDuPoste; etat: EtatDuChoix; source: SourceDuChoix; nonLu: boolean };
+
+let lectureDuModeTokens: { depot: EtatDuDepot; lecture: LectureDesVariables; releve: ReleveDesCollections; choix: ChoixDuMode } | null = null;
 let generationDuModeTokens = 0;
+
+/** « Le choix de la dernière publication n'est pas lu » : le refus du sandbox quand Publier part malgré le pied grisé. */
+const CHOIX_NON_LU = 'Le choix de la dernière publication n’est pas lu. Actualisez, puis publiez.';
 
 async function lireLeModeTokens(): Promise<void> {
   const generation = ++generationDuModeTokens;
@@ -560,8 +575,26 @@ async function lireLeModeTokens(): Promise<void> {
     lireLesVariables(),
   ]);
   if (mode !== 'tokens' || generation !== generationDuModeTokens) return;
-  lectureDuModeTokens = { depot, lecture, releve: releverLesCollections(lecture) };
-  versUi({ type: 'collections', releve: lectureDuModeTokens.releve });
+  const releve = releverLesCollections(lecture);
+  // Sans forge (export local, ou aucun dépôt valide), le choix se range par fichier : nom et `key` des collections.
+  const cle = instantane.validation.config
+    ? cleDuDepot(identiteDuDepot(instantane.validation.config))
+    : cleDuFichier(figma.root.name, releve.collections.map(({ key }) => key));
+  const poste = await parLaFile(() => lireLeChoixDuPoste(cle)).catch(() => null);
+  if (mode !== 'tokens' || generation !== generationDuModeTokens) return;
+  const resolu = resoudreLeChoix(poste, depot);
+  const choix: ChoixDuMode = { cle, etat: rapprocherLeChoix(releve, resolu.choix), source: resolu.source, nonLu: resolu.nonLu };
+  lectureDuModeTokens = { depot, lecture, releve, choix };
+  versUi({ type: 'collections', releve });
+  versUi({ type: 'choix', etat: choix.etat, source: choix.source, nonLu: choix.nonLu });
+}
+
+/** Chaque case changée range le choix entier. « Non lu », rien ne se range : un clic lèverait l'état sans la sélection publiée. */
+async function changerLeChoix(choix: SelectionDeTokens): Promise<void> {
+  const lu = lectureDuModeTokens;
+  if (!lu || lu.choix.nonLu) return;
+  lu.choix = { ...lu.choix, etat: rapprocherLeChoix(lu.releve, choix) };
+  await parLaFile(() => rangerLeChoixDuPoste(lu.choix.cle, choix));
 }
 
 async function changerMode(nouveauMode: Mode): Promise<void> {
@@ -1053,6 +1086,19 @@ async function annoncerLAnnulation(provenance: Provenance): Promise<void> {
 }
 
 /**
+ * Range le choix entier et l'aplati d'un export de tokens envoyé ou téléchargé. Un échec de stockage ne remonte pas :
+ * l'envoi est déjà fait, et un secours (échec de publication, configuration invalide) n'appelle pas cette fonction.
+ */
+async function rangerLEnvoi(lu: typeof lectureDuModeTokens, analyse: AnalyseGardee, date: string | null): Promise<void> {
+  if (!lu || lu.choix.nonLu || analyse.kind !== 'tokens') return;
+  const { cle, etat } = lu.choix;
+  const choix = rangerLeChoix(etat);
+  await parLaFile(() => rangerLeChoixDuPoste(cle, choix)).catch(() => undefined);
+  const aplati = aplatirLeContenu(analyse.content);
+  if (aplati) await parLaFile(() => rangerLeDernierEnvoi(cle, aplati, choix, date)).catch(() => undefined);
+}
+
+/**
  * Second temps : publier ce que l'analyse a produit.
  *
  * `publishArtifact` refait la lecture du repository de son côté : l'analyse
@@ -1070,6 +1116,12 @@ async function publier(genre: ArtifactKind, operation: number, composantId?: str
   const analyse = analysesGardees.get(genre);
   if (!analyse || (genre === 'component' && composantId !== undefined && analyse.composantId !== composantId)) {
     postStatus('error', 'Aucune analyse disponible. Relancez l’analyse avant de publier.', { operation });
+    return;
+  }
+  // Gardé avant toute attente : une bascule de mode vide `lectureDuModeTokens`, la publication range quand même.
+  const tokensLus = genre === 'tokens' ? lectureDuModeTokens : null;
+  if (tokensLus?.choix.nonLu) {
+    postStatus('error', CHOIX_NON_LU, { destination: analyse.destination, operation });
     return;
   }
   operationEnCours = genre;
@@ -1106,6 +1158,8 @@ async function publier(genre: ArtifactKind, operation: number, composantId?: str
     const { validation } = instantane;
     if (!validation.valid || !validation.config) {
       postDownload(analyse.filename, analyse.content, provenance);
+      // Le téléchargement voulu (export local) range son aplati ; celui d'une configuration invalide est un secours (M3).
+      if (instantane.exportLocal) await rangerLEnvoi(tokensLus, analyse, new Date().toISOString());
       versUi({ type: 'log', text: TEXTES_DE_REPLI[repliDe(instantane)].journal, ...provenance });
       postStatus('success', `${analyse.succes}. Téléchargement terminé.`, provenance);
       figma.notify(`${analyse.succes}. Téléchargement terminé.`);
@@ -1125,6 +1179,7 @@ async function publier(genre: ArtifactKind, operation: number, composantId?: str
       postVerdict(analyse, 'identique', provenance, { ou: publication.ou });
       postStatus('success', `Aucun changement pour ${publication.path} (${publication.ou}).`, provenance);
       figma.notify(textes.aucunChangement);
+      await rangerLEnvoi(tokensLus, analyse, publication.creeeLe);
       return;
     }
 
@@ -1138,6 +1193,7 @@ async function publier(genre: ArtifactKind, operation: number, composantId?: str
     // lecture faisait annoncer en échec une demande de fusion déjà ouverte.
     postStatus('success', textes.creee(analyse.succes), provenance);
     figma.notify(textes.creee(analyse.succes));
+    await rangerLEnvoi(tokensLus, analyse, publication.creeeLe);
     // Après une bascule, la connexion affichée est celle du nouveau dépôt, que
     // son propre test décrit déjà.
     if (destinationAnnoncee === analyse.destination) void refreshConfiguration().catch(notifierEchec);
@@ -1523,6 +1579,11 @@ async function traiterMessage(message: UiRequest): Promise<void> {
     // La liste redevient lisible : `settings` repart, et l'interface retrouve
     // l'onglet Dépôts et son bouton d'ajout.
     await refreshConfiguration();
+    return;
+  }
+
+  if (message.type === 'choix') {
+    await changerLeChoix(message.choix);
     return;
   }
 

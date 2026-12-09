@@ -31,6 +31,7 @@ const {
 const { etatDeCible, detailDeCible } = chargerSandbox('cible');
 const { annonceDuFormat, resumeDesTokens } = chargerSandbox('tokens/exportTokens');
 const { releverLesCollections } = chargerSandbox('tokens/collections');
+const { rapprocherLeChoix } = chargerSandbox('tokens/choix');
 const { verdictDePrevol } = chargerSandbox('prevol');
 
 /** Le verdict du pré-vol ; un verdict `a-publier` nomme le repository GitHub, sauf mention contraire. */
@@ -101,7 +102,8 @@ const ouverture = (cause, tokens = TOKENS_PRESENTS, termes = TERMES_GITHUB, gest
     sansDepot
       ? DEPOT_ABSENT
       : depot(gitlab ? LAYOUT_GITLAB : LAYOUT_GITHUB, gitlab ? DEPOT_VISE_GITLAB : DEPOT_VISE, gestion),
-    ...(gestion ? [tokens, { message: { type: 'collections', releve: tokens === TOKENS_ABSENTS ? COLLECTIONS_ABSENTES : COLLECTIONS_PRESENTES } }] : []),
+    ...(gestion ? [tokens, { message: { type: 'collections', releve: tokens === TOKENS_ABSENTS ? COLLECTIONS_ABSENTES : COLLECTIONS_PRESENTES } },
+      { message: { type: 'choix', etat: rapprocherLeChoix(tokens === TOKENS_ABSENTS ? COLLECTIONS_ABSENTES : COLLECTIONS_PRESENTES, null), source: 'defaut', nonLu: false } }] : []),
   ];
 };
 

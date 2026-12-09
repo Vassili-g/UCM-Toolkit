@@ -97,6 +97,9 @@ export type EcritureDemandee = {
   corps: string;
 };
 
+/** La demande qu'une publication a ouverte : son lien, et sa date de création telle que la forge la rend (`null` si absente). */
+export type DemandeCreee = { url: string; creeeLe: string | null };
+
 export interface Forge {
   readonly termes: TermesDeForge;
   readonly baseBranch: string;
@@ -112,9 +115,9 @@ export interface Forge {
   demandesOuvertes(): Promise<DemandeOuverte[]>;
   /**
    * Écrit le fichier sur une nouvelle branche, ouvre la demande et rend son
-   * URL. La branche est retirée quand l'écriture ou l'ouverture échoue.
+   * URL et sa date de création. La branche est retirée quand l'écriture ou l'ouverture échoue.
    */
-  publier(ecriture: EcritureDemandee): Promise<string>;
+  publier(ecriture: EcritureDemandee): Promise<DemandeCreee>;
   /** Rend inertes les formes que la page de la forge relierait ou exécuterait. */
   sansLienAutomatique(texte: string): string;
 }

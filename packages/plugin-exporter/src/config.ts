@@ -13,6 +13,12 @@
 import { TERMES } from './forges/termes';
 import type { NomDeForge } from './forges/termes';
 import type { DepotPublic } from './messages';
+import type { SelectionDeTokens } from '@ucm-kit/core/format';
+import {
+  appliquerLePlafond, poserLaRangee, preparerUnEnvoi, selectionLisible, trouverLaRangee,
+} from './tokens/rangement';
+import type { CleDuPoste, EnvoiRange } from './tokens/rangement';
+import type { TokensAplatis } from './tokens/changements';
 
 /**
  * Champs visibles et éditables dans la page de configuration.
@@ -58,6 +64,10 @@ const STORAGE_KEYS = {
   gestionDesTokens: 'gestionDesTokens',
   /** Booléen, absent vaut `false`. Activé, `depotActif` reste écrit pour le rebranchement. */
   exportLocal: 'exportLocal',
+  /** Table : identité du dépôt, ou `local:` et le nom du fichier, vers le choix de l'export de tokens (`rangement.ts`). */
+  choixDesTokens: 'choixDesTokens',
+  /** Table de même clé vers le dernier aplati envoyé, le choix qui l'a produit et sa date (M3). */
+  derniersEnvoisDesTokens: 'derniersEnvoisDesTokens',
 } as const;
 
 /**
@@ -507,4 +517,47 @@ export async function lireConfigurationDe(id: string): Promise<{ config: Configu
   const entree = (depots ?? []).find((candidate) => identiteDuDepot(adresseDe(candidate)) === id);
   const config = entree ? validateSettings(entree, jetonDe(entree)).config : null;
   return config ? { config, tokens } : null;
+}
+
+/** Le choix de ce dépôt ou de ce fichier sur ce poste, `null` quand il n'en a jamais rangé ou que la valeur est illisible. */
+export async function lireLeChoixDuPoste(cle: CleDuPoste): Promise<SelectionDeTokens | null> {
+  const rangee = trouverLaRangee<{ choix: unknown }>(await figma.clientStorage.getAsync(STORAGE_KEYS.choixDesTokens), cle);
+  return rangee ? selectionLisible(rangee.choix) : null;
+}
+
+/** Range le choix entier (1.5). Un stockage qui refuse l'écriture rend `false` : le choix reste celui de la session. */
+export async function rangerLeChoixDuPoste(cle: CleDuPoste, choix: SelectionDeTokens, ecritLe = Date.now()): Promise<boolean> {
+  try {
+    const table = await figma.clientStorage.getAsync(STORAGE_KEYS.choixDesTokens);
+    await figma.clientStorage.setAsync(STORAGE_KEYS.choixDesTokens, poserLaRangee(table, cle, { choix }, ecritLe));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Le dernier envoi de ce dépôt ou de ce fichier, ou `null`. */
+export async function lireLeDernierEnvoi(cle: CleDuPoste): Promise<EnvoiRange | null> {
+  const rangee = trouverLaRangee<EnvoiRange>(await figma.clientStorage.getAsync(STORAGE_KEYS.derniersEnvoisDesTokens), cle);
+  if (!rangee || selectionLisible(rangee.choix) === null) return null;
+  return { choix: rangee.choix, date: typeof rangee.date === 'string' ? rangee.date : null, aplati: rangee.aplati ?? null, tropGrand: rangee.tropGrand === true, taille: rangee.taille };
+}
+
+/**
+ * Range l'aplati d'un contenu envoyé, avec son choix et sa date. Plus de 1 Mo, l'aplati ne se range pas (`tropGrand`) ;
+ * le total des aplatis reste sous 2 Mo, le plus ancien sort. `plein` : le stockage a refusé, l'échec ne remonte pas, car un
+ * rangement ne doit jamais faire échouer une publication ni l'enregistrement d'un dépôt.
+ */
+export async function rangerLeDernierEnvoi(
+  cle: CleDuPoste, aplati: TokensAplatis, choix: SelectionDeTokens, date: string | null, ecritLe = Date.now(),
+): Promise<'range' | 'trop-grand' | 'plein'> {
+  const envoi = preparerUnEnvoi(aplati, choix, date);
+  try {
+    const table = poserLaRangee<EnvoiRange>(await figma.clientStorage.getAsync(STORAGE_KEYS.derniersEnvoisDesTokens), cle, envoi, ecritLe);
+    const posee = table[cle.cle].at(-1)!;
+    await figma.clientStorage.setAsync(STORAGE_KEYS.derniersEnvoisDesTokens, appliquerLePlafond(table, posee));
+    return envoi.tropGrand ? 'trop-grand' : 'range';
+  } catch {
+    return 'plein';
+  }
 }

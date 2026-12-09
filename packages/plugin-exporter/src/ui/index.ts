@@ -96,6 +96,8 @@ const modeDeLaCarte = (carte: VueDeCommande): Mode => (carte === tokens ? 'token
 /** Le résumé des collections, `null` quand le fichier n'en a pas. */
 let resumeDesTokens: string | null = null;
 const collectionsDuFichier: { releve: Extract<PluginMessage, { type: 'collections' }>['releve'] | null } = { releve: null };
+/** Vrai quand le choix de l'export de tokens n'est pas lu : Publier reste grisé jusqu'à un Actualiser réussi. */
+let choixNonLu = false;
 /** Le nom du composant sélectionné, `null` sans composant exportable. */
 let nomDuComposant: string | null = null;
 /** Le dernier dépôt visé reçu ; son `repli` dit pourquoi l'export sera téléchargé. */
@@ -139,6 +141,7 @@ function etatDuPied(): EtatDuPied | null {
   if (resultat && !occupee) {
     return { sorte: 'resultat', texte: resultat.texte, destination, ...(resultat.url ? { ouvrir: { url: resultat.url } } : {}) };
   }
+  if (mode === 'tokens' && choixNonLu) return { sorte: 'desactive', ...ici, raison: 'choix-non-lu' };
   if (occupee || !carte.estAnalysee() || action === undefined) return { sorte: 'desactive', ...ici, raison: null };
   if (action === null) return { sorte: 'desactive', ...ici, raison: 'rien-a-publier' };
   // Le refus reste celui du sandbox au départ de Publier : ici, le pied dit d'avance pourquoi il ne partira pas.
@@ -280,6 +283,7 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
   if (!message) return;
 
   if (message.type === 'collections') collectionsDuFichier.releve = message.releve;
+  if (message.type === 'choix') choixNonLu = message.nonLu;
 
   if (message.type === 'mode') {
     modeCourant = message.mode;
