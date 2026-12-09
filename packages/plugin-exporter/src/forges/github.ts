@@ -6,7 +6,7 @@
 import { API_GITHUB } from '@ucm-kit/core/protocoles';
 import { decodeBase64, encodeBase64 } from '../base64';
 import { derniereVersionDuFichier, ErreurDeForge } from './forge';
-import type { DemandeOuverte, EcritureDemandee, FichierLu, Forge, ListeDeFichiers } from './forge';
+import type { DemandeCreee, DemandeOuverte, EcritureDemandee, FichierLu, Forge, ListeDeFichiers } from './forge';
 import { TERMES_GITHUB } from './termes';
 
 /** La configuration qu'un adaptateur lit : `projet` vaut `propriétaire/repository`. */
@@ -189,7 +189,7 @@ export function forgeGithub(config: ConfigurationDeForge): Forge {
   }
 
   /** Branche depuis la tête de la base, fichier par l'API Contents, puis pull request. */
-  async function publier(ecriture: EcritureDemandee): Promise<string> {
+  async function publier(ecriture: EcritureDemandee): Promise<DemandeCreee> {
     const baseRef = await githubRequest<{ object: { sha: string } }>(
       `/repos/${repository}/git/ref/heads/${encodePath(ecriture.base)}`,
     );
@@ -201,7 +201,7 @@ export function forgeGithub(config: ConfigurationDeForge): Forge {
     });
 
     // Commit et PR sous le même garde : la branche ne sert qu'à porter la PR.
-    let pullRequest: { html_url: string } | null;
+    let pullRequest: { html_url: string; created_at?: unknown } | null;
     try {
       await githubRequest(`/repos/${repository}/contents/${encodePath(ecriture.chemin)}`, {
         method: 'PUT',
@@ -213,7 +213,7 @@ export function forgeGithub(config: ConfigurationDeForge): Forge {
         }),
       });
 
-      pullRequest = await githubRequest<{ html_url: string }>(`/repos/${repository}/pulls`, {
+      pullRequest = await githubRequest<{ html_url: string; created_at?: unknown }>(`/repos/${repository}/pulls`, {
         method: 'POST',
         body: JSON.stringify({
           title: ecriture.titre,
@@ -230,7 +230,7 @@ export function forgeGithub(config: ConfigurationDeForge): Forge {
     // Hors du try : une PR bel et bien créée ne doit pas voir sa branche
     // supprimée sous elle, cela la refermerait aussitôt.
     if (!pullRequest?.html_url) throw new ErreurDeForge('GitHub n’a pas fourni de lien vers la pull request créée. Retrouvez-la dans le dépôt avant de republier.');
-    return pullRequest.html_url;
+    return { url: pullRequest.html_url, creeeLe: typeof pullRequest.created_at === 'string' ? pullRequest.created_at : null };
   }
 
   return {

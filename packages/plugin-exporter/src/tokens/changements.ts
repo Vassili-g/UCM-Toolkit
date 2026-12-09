@@ -4,7 +4,7 @@ import {
   EXTENSION_SELECTION_TOKENS, EXTENSION_SURCHARGES_TOKENS, valeurDuToken,
   type DocumentDeTokens, type SelectionDeTokens, type TokenDeDocument,
 } from '@ucm-kit/core/format';
-import { axesDeTokens, cheminDeReference, indexerTokensDtcg, valeurDansLeContexte } from '@ucm-kit/core/lecteurs';
+import { axesDeTokens, cheminDeReference, indexerTokensDtcg, valeurDansLeContexte } from '@ucm-kit/core/lecteurs/navigateur';
 import { hexaDeFigma } from '@ucm-kit/core/emplois';
 import { empreinteDuContrat } from 'ucm-plugin-socle/src/composant/contract/mesure';
 

@@ -9,7 +9,7 @@
 import { API_GITLAB } from '@ucm-kit/core/protocoles';
 import { decodeBase64 } from '../base64';
 import { derniereVersionDuFichier, ErreurDeForge } from './forge';
-import type { DemandeOuverte, EcritureDemandee, FichierLu, Forge, ListeDeFichiers } from './forge';
+import type { DemandeCreee, DemandeOuverte, EcritureDemandee, FichierLu, Forge, ListeDeFichiers } from './forge';
 import type { ConfigurationDeForge } from './github';
 import { TERMES_GITLAB } from './termes';
 
@@ -181,7 +181,7 @@ export function forgeGitlab(config: ConfigurationDeForge): Forge {
    * lue : GitLab refuse en 400 une branche qui existe déjà et ne crée alors
    * rien. Seul l'échec de la merge request laisse une branche à retirer.
    */
-  async function publier(ecriture: EcritureDemandee): Promise<string> {
+  async function publier(ecriture: EcritureDemandee): Promise<DemandeCreee> {
     let startSha = ecriture.version?.commitId;
     if (!startSha) {
       const base = await gitlabRequest<{ commit?: { id?: string } }>(
@@ -210,9 +210,9 @@ export function forgeGitlab(config: ConfigurationDeForge): Forge {
       }),
     });
 
-    let demande: { web_url?: string } | null;
+    let demande: { web_url?: string; created_at?: unknown } | null;
     try {
-      demande = await gitlabRequest<{ web_url?: string }>(`${projet}/merge_requests`, {
+      demande = await gitlabRequest<{ web_url?: string; created_at?: unknown }>(`${projet}/merge_requests`, {
         method: 'POST',
         body: JSON.stringify({
           source_branch: ecriture.branche,
@@ -230,7 +230,7 @@ export function forgeGitlab(config: ConfigurationDeForge): Forge {
     }
 
     if (!demande?.web_url) throw new ErreurDeForge('GitLab n’a pas fourni de lien vers la merge request créée. Retrouvez-la dans le projet avant de republier.');
-    return demande.web_url;
+    return { url: demande.web_url, creeeLe: typeof demande.created_at === 'string' ? demande.created_at : null };
   }
 
   return {

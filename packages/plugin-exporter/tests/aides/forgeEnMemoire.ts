@@ -38,7 +38,7 @@ export function forgeEnMemoire(
       if (version instanceof Error) throw version;
       return version ?? null;
     },
-    publier: async () => 'https://gitlab.com/mon-groupe/design-system/-/merge_requests/1',
+    publier: async () => ({ url: 'https://gitlab.com/mon-groupe/design-system/-/merge_requests/1', creeeLe: null }),
     sansLienAutomatique: (texte: string) => texte,
   };
 }

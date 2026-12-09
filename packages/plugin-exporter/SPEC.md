@@ -811,6 +811,8 @@ La configuration est optionnelle et locale à la machine via
 de base et son jeton, et le dépôt actif. Le jeton n'est jamais écrit dans le document Figma, renvoyé à l'UI après
 sauvegarde, ni logué.
 
+**Le poste range le choix de l'export de tokens et le dernier envoi.** Deux tables de `clientStorage`, `choixDesTokens` et `derniersEnvoisDesTokens`, vont de l'identité du dépôt, ou de `local:` et du nom du fichier Figma, vers le choix et vers l'aplati du dernier contenu publié ou téléchargé, avec son choix et sa date (celle de création de la demande que la forge rend). En export local, une entrée porte aussi les `key` des collections du fichier : le plugin n'a pas d'identité stable du document, et une entrée dont aucune `key` ne se retrouve est ignorée. Un aplati de plus de 1 Mo ne se range pas ; le total des aplatis reste sous 2 Mo, le plus ancien sortant d'abord. À l'ouverture, le choix vient du poste, sinon de `com.ucm.selection` de la dernière publication, sinon de l'état par défaut ; il est « non lu » quand le poste n'a pas de choix et que le dépôt n'est pas lu, ou que rien ne dit ce qui a été publié (ni fichier sur la base, ni demande ouverte, ni historique lu). Un choix « non lu » ne se range pas et désactive Publier. Un téléchargement de secours ne range aucun aplati.
+
 **La forge se déduit de l'hôte de l'URL.** `github.com` désigne GitHub,
 `gitlab.com` désigne GitLab, et toute autre adresse est refusée avec un message
 qui nomme les deux hôtes. La carte d'un dépôt n'a pas de sélecteur de forge. Une

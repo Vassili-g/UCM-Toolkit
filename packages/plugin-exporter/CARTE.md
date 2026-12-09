@@ -36,7 +36,7 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 ## src/
 - code.ts : routage de l'UI vers les commandes
 - base64.ts : encodage UTF-8/Base64 sans dépendance au sandbox
-- config.ts : configuration locale (dépôts, dépôt actif, clé de destination, reprise des anciennes clés)
+- config.ts : configuration locale (dépôts, dépôt actif, clé de destination, reprise des anciennes clés) ; lecture et écriture du choix et des derniers envois de tokens par `clientStorage`
 - fenetre.ts : bornes et clé de la fenêtre ; le socle la lit et la range
 - connexion.ts : ce que vaut la connexion au dépôt, et le geste qu'elle demande
 - prevol.ts : ce que l'analyse conclut avant d'écrire, et l'action qu'elle propose
@@ -63,6 +63,7 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 - familles.ts : type d'une famille STRING, décidé sur une composante d'alias
 - graisses.ts : type d'une graisse STRING, décidé sur tout le graphe d'alias
 - mouvement.ts : une TIMING en durée, une EASING en courbe, et les easings sans courbe
+- rangement.ts : clé du poste (dépôt, ou fichier en export local), tables du choix et des derniers envois, plafonds des aplatis, source du choix à l'ouverture ; fonctions pures ; tests/rangementDesTokens.test.ts
 
 ## src/forges/
 - forge.ts : port des forges, liste des blobs et troncature, lecture et datation communes de l'historique

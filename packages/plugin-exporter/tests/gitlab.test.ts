@@ -114,7 +114,8 @@ test('un fichier inchangé sur la base ne crée ni commit ni merge request', asy
     () => publishArtifact(forge, { kind: 'tokens', filename: 'tokens.json', content: '{"same":true}\n', warnings: [] }),
   );
   assert.deepEqual(resultat, {
-    status: 'unchanged', path: 'tokens.json', source: 'les valeurs par défaut', ou: 'branche main', pullRequestUrl: null,
+    status: 'unchanged',
+    creeeLe: null, path: 'tokens.json', source: 'les valeurs par défaut', ou: 'branche main', pullRequestUrl: null,
   });
   assert.equal(appels.length, 4);
 });
@@ -143,6 +144,7 @@ test('une merge request d’export identique en vol ne crée pas un second expor
   );
   assert.deepEqual(resultat, {
     status: 'unchanged',
+    creeeLe: null,
     path: 'components/IconButton/IconButton.contract.json',
     source: 'les valeurs par défaut',
     ou: `merge request d'export ouverte, branche ${branche}`,
@@ -263,6 +265,7 @@ test('un nouveau fichier part en create depuis la tête de la base, puis la merg
   );
   assert.deepEqual(resultat, {
     status: 'created',
+    creeeLe: null,
     path: 'components/IconButton/IconButton.contract.json',
     branch: 'ucm-exporter/export-component-20260717-090500',
     pullRequestUrl: 'https://gitlab.com/mon-groupe/design-system/-/merge_requests/3',

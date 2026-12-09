@@ -52,8 +52,10 @@ export type PublishResult =
     source: LayoutSource;
     ou: string;
     pullRequestUrl: string | null;
+    /** Date de la source identique (M3) : celle de sa demande ou de son commit, `null` sans date connue. */
+    creeeLe: string | null;
   }
-  | { status: 'created'; path: string; branch: string; pullRequestUrl: string; source: LayoutSource };
+  | { status: 'created'; path: string; branch: string; pullRequestUrl: string; source: LayoutSource; creeeLe: string | null };
 
 /** Qui a décidé où l'artefact s'écrit : le repository, ou les défauts du kit. */
 export type LayoutSource = typeof NOM_CONFIGURATION | 'les valeurs par défaut';
@@ -474,7 +476,7 @@ export type LectureDuDepot = {
   /** Le fichier déjà présent sur la branche de base, s'il y en a un. */
   surLaBase: { contenu: string; version: VersionDeFichier } | null;
   /** Le même contenu, déjà déposé quelque part. Rien à publier alors. */
-  jumeau: { ou: string; url: string | null } | null;
+  jumeau: { ou: string; url: string | null; creeeLe: string | null } | null;
   /**
    * Le refus qui bloque la publication : une collision d'identité, ou, pour un
    * composant analysé avec ses tokens, des références absentes de la base et
@@ -635,12 +637,12 @@ export function jugerLeDepot(
   artifact: RepositoryArtifact,
 ): { jumeau: LectureDuDepot['jumeau']; refus: string | null } {
   const { surLaBase, enVol, path, ouLaBase, historique } = depot;
-  const base = surLaBase ? { contenu: surLaBase.contenu, ou: ouLaBase, url: null } : null;
-  let derniere: { contenu: string; ou: string; url: string | null } | null = enVol[0] ?? base;
   const version = historique?.etat === 'lu' ? historique.derniereVersion : null;
+  const base = surLaBase ? { contenu: surLaBase.contenu, ou: ouLaBase, url: null, creeeLe: version?.creeeLe ?? null } : null;
+  let derniere: { contenu: string; ou: string; url: string | null; creeeLe: string | null } | null = enVol[0] ?? base;
   if (version && (!enVol[0] || dateDeCreation(version) > dateDeCreation(enVol[0]))) derniere = base;
   if (derniere && sameContent(derniere.contenu, artifact.content)) {
-    return { jumeau: { ou: derniere.ou, url: derniere.url }, refus: null };
+    return { jumeau: { ou: derniere.ou, url: derniere.url, creeeLe: derniere.creeeLe }, refus: null };
   }
 
   // La collision se cherche après le contrôle d'immobilité : un contenu
@@ -708,13 +710,13 @@ export async function publishArtifact(
   // écriture sur la foi d'une lecture périmée serait pire que pas d'analyse.
   const { layout, path, surLaBase, jumeau, refus } = await lireAvantEcriture(forge, artifact);
   if (jumeau) {
-    return { status: 'unchanged', path, source: layout.source, ou: jumeau.ou, pullRequestUrl: jumeau.url };
+    return { status: 'unchanged', path, source: layout.source, ou: jumeau.ou, pullRequestUrl: jumeau.url, creeeLe: jumeau.creeeLe };
   }
   if (refus) throw new ErreurDeForge(refus);
 
   const branch = exportBranchName(artifact.kind, date);
   const titre = `UCM Contract Exporter: export ${artifact.filename}`;
-  const pullRequestUrl = await forge.publier({
+  const demande = await forge.publier({
     branche: branch,
     base: forge.baseBranch,
     chemin: path,
@@ -725,5 +727,5 @@ export async function publishArtifact(
     corps: corpsDeLaDemande(path, artifact, forge),
   });
 
-  return { status: 'created', path, branch, pullRequestUrl, source: layout.source };
+  return { status: 'created', path, branch, pullRequestUrl: demande.url, source: layout.source, creeeLe: demande.creeeLe };
 }
