@@ -140,7 +140,7 @@ Formes d'objets nouvelles, toutes construites comme les mentions de P42 (un sign
 
 ## Étape 9. Clôture
 
-- [x] 9.1 Vérification d'ensemble. Dépend de : 7.2, 8.1.
+- [x] 9.1 Vérification d'ensemble. (d386fd63) Dépend de : 7.2, 8.1.
   - Objectif : chaque lecteur d'une règle de la carte passe par le kit et le socle, `objetsRepetes` vide sur toute la page des constats, `npm test`, `npm run typecheck`, `npm run build`.
 - [ ] 9.2 Publication de `@ucm-kit/core`, de la CLI et de l'adaptateur, avec la skill `publier-paquets`. Dépend de : 9.1.
 - [ ] 9.3 (mainteneur) Recette dans Figma des trois plugins. Dépend de : 9.2.
