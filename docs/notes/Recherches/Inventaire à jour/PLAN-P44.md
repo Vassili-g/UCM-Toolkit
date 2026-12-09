@@ -27,7 +27,7 @@ Ce plan suit la piste P44 de `docs/notes/Recherches/Evolutions globales/pistes.j
   - Objectif : `docs/inventaire/sources.json` reçoit une clé `sections`, qui donne à chaque identifiant de section du gabarit (`concept`, `outils`, `chaine`, `architecture`, `contrat`, `controles`, `suite`, `developpeurs`, `annexes`) les motifs des fichiers qu'elle décrit. `diff()` de `scripts/agents-contexte.mjs` rend une liste « Sections de l'inventaire à relire » pour les fichiers changés.
   - Tests : un fichier de `packages/kit/src/format/` changé nomme la section `contrat` ; un fichier hors de tout motif n'en nomme aucune ; un identifiant de section absent du gabarit est refusé.
   - Fin : `npx tsx --test tests/domiciles.test.ts tests/inventaire.test.ts`, `npm run agents:diff`.
-- [ ] 2.2 Relecture à l'archivage. Agent : conversation principale, avec la skill `rediger-pour-agents`. Dépend de : 2.1.
+- [x] 2.2 (dd624f03) Relecture à l'archivage. Agent : conversation principale, avec la skill `rediger-pour-agents`. Dépend de : 2.1.
   - Objectif : avant l'archivage, la skill `archiver-un-sujet` fait lancer `npm run agents:diff` sur les fichiers des commits de la piste, relire les sections qu'il nomme et corriger leur texte dans un commit à part.
 
 ## Étape 3. Textes, section par section
