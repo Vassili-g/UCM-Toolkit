@@ -42,6 +42,7 @@ import type {
   CouleurDeToken,
   DimensionDeToken,
   EspaceColorimetrique,
+  TokenDeDocument,
 } from '@ucm-kit/core/format';
 import { collectionsDeReference, controlerLesAliasesManquants } from '@ucm-kit/core/controles';
 import type { VariableDuCatalogue } from '@ucm-kit/core/controles';
@@ -96,7 +97,7 @@ export class TokensExportError extends Error {
 }
 
 /** Un token DTCG : sa valeur, son type, et d'éventuelles extensions. */
-type DtcgLeaf = { $value: unknown; $type: string; $extensions?: Record<string, unknown> };
+type DtcgLeaf = Pick<TokenDeDocument, '$description'> & { $value: unknown; $type: string; $extensions?: Record<string, unknown> };
 
 /** L'arbre DTCG : des groupes imbriqués dont les feuilles sont des tokens. */
 type DtcgTree = { [key: string]: DtcgTree | DtcgLeaf };
@@ -758,6 +759,7 @@ export function buildLeaf(
   };
 
   const leaf: DtcgLeaf = { $value: valueForMode(collection.defaultModeId), $type };
+  if (typeof variable.description === 'string' && variable.description.trim() !== '') leaf.$description = variable.description;
   // Ordre des clés de `$extensions`, stable : identité, axe, modes, surcharges, puis
   // `com.ucm.aliasOpacity`, toujours en dernier.
   const extensions: Record<string, unknown> = {};

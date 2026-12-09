@@ -80,6 +80,7 @@ export interface TokenDeDocument {
     | 'number'
     | 'string'
     | 'boolean';
+  $description?: string;
   $extensions?: {
     [EXTENSION_MODES_TOKENS]?: Record<string, ValeurDeToken>;
     /** L'axe propriétaire, écrit quand l'export a retenu la collection de la feuille. */
