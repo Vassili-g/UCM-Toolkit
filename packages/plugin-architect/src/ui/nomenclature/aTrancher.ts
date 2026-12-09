@@ -11,6 +11,7 @@
  * d'après les réponses, les saisies et les attentes que ce module garde par clé de question. Un bilan, une réponse ou un refus repose
  * la liste et recrée les cartes visibles.
  */
+import { creerIntertitre } from 'ucm-plugin-socle/src/ui/CarteCochable';
 import { createButton } from 'ucm-plugin-socle/src/ui/Button';
 import { creerChevron } from 'ucm-plugin-socle/src/ui/Chevron';
 import type { Bilan, ConflitVue, GesteSurLesRegles, LigneVue, QuestionVue, Reponse } from '../../messages/nomenclature';
@@ -178,15 +179,6 @@ function fabriquerTitreDeProposition(titre: TitreDeProposition): HTMLElement {
     document.createTextNode(' ?'),
   );
   return intitule;
-}
-
-function fabriquerIntertitre(texte: string): HTMLElement {
-  const element = document.createElement('div');
-  element.className = 'intertitre';
-  const titre = document.createElement('h2');
-  titre.textContent = texte;
-  element.append(titre);
-  return element;
 }
 
 export interface ATrancher {
@@ -607,7 +599,7 @@ export function monterATrancher(coquille: Coquille): ATrancher {
     ordre = composerLaListe(ordre, [...questions.keys()], new Set(lignes.keys()));
     entrees = new Map();
     const valides = ordre.filter((cle) => lignes.has(cle) || questions.has(cle));
-    const intertitre = (cle: string, texte: string): CarteDeSection => ({ cle: `intertitre:${cle}`, intertitre: true, creer: () => fabriquerIntertitre(texte) });
+    const intertitre = (cle: string, texte: string): CarteDeSection => ({ cle: `intertitre:${cle}`, intertitre: true, creer: () => creerIntertitre(texte) });
     // Les règles reçues portent leur intertitre, puis « Noms du fichier » ; sans règle reçue, les questions du fichier prennent « Questions ».
     const delaRegle: CarteDeSection[] = recues.length === 0
       ? (valides.length === 0 ? [] : [intertitre('questions', TEXTES_TOKENS.questions)])
