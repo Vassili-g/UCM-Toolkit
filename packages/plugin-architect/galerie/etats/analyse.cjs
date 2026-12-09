@@ -150,7 +150,7 @@ const ETATS = [
   },
   {
     id: 'analyse-perimee-selection', titre: 'Analyse périmée par une autre sélection', quand: 'Le designer sélectionne un autre jeu de variants dans Figma.',
-    regarder: 'L’alerte « Le composant a changé depuis l’analyse » ; les constats gardés ; rien ne se relance.',
+    regarder: 'L’alerte « Un autre composant est sélectionné. » dit « Les constats sont ceux du composant analysé. Cliquez Analyser pour analyser la sélection. », jamais « Le composant a changé » ; les constats gardés ; rien ne se relance.',
     existe: true, atteinte: [...panneauOuvert, perime('selection')],
   },
   {

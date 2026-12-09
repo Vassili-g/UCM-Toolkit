@@ -112,6 +112,10 @@ export const TEXTES_ANALYSE = {
     perimeTitre: TEXTE_DE_L_ANALYSE_PERIMEE,
     perimeTexte: 'Cliquez Actualiser pour relire.',
     perimeMeta: 'Les constats datent d’avant le changement.',
+    /** Le designer a sélectionné un autre composant : rien n'a changé dans le document. */
+    selectionTitre: 'Un autre composant est sélectionné.',
+    selectionMeta: 'Les constats sont ceux du composant analysé.',
+    selectionTexte: 'Cliquez Analyser pour analyser la sélection.',
     /**
      * Le composant qui pose un composant interne analysé seul (P41, lot 3.2).
      * Les couleurs du composant interne se jugent avec les tokens de ce composant.

@@ -19,7 +19,8 @@
  * touche le sujet quand l'un de ses ancêtres y est, ou quand il vit sous le
  * maître d'une instance du sujet : Figma ne documente aucun événement sur
  * l'instance quand son maître change. Une portée qu'on ne peut établir est
- * `inconnue`, et l'appelant invalide largement.
+ * `inconnue`, et l'appelant invalide largement. Les nœuds que le plugin a écrits lui-même hors du sujet (`SuivisDuSujet.horsSujet`) ne
+ * touchent jamais le sujet.
  */
 import type { FaitDeRessource, IdDeNoeud, Ressources } from './faits';
 
@@ -104,6 +105,12 @@ export interface SuivisDuSujet {
   readonly noeuds: ReadonlySet<IdDeNoeud>;
   /** Les maîtres des instances du sujet qui vivent hors de l'inventaire. */
   readonly maitres: ReadonlySet<IdDeNoeud>;
+  /**
+   * Les nœuds que le plugin sait étrangers au sujet : le témoin du sceau qu'il vient de poser ou de remplacer, avec ses descendants.
+   * Le plugin les écrit lui-même ; leur suppression, que `porteeDuChangement` situerait sinon par un parent qu'elle ne connaît plus,
+   * ne touche pas le sujet. L'ensemble se remplit après la pose du suivi : l'appelant garde la même instance.
+   */
+  readonly horsSujet?: ReadonlySet<IdDeNoeud>;
 }
 
 export type RaisonDePorteeInconnue =
@@ -184,11 +191,13 @@ function porteeParLesAncetres(noeud: NoeudDEvenement, suivis: SuivisDuSujet): Po
  * suivi : elle a pu en retirer un calque. Un journal débordé rend toute portée
  * inconnue. Un changement des seules données de plugin reste hors du sujet :
  * le moteur n'en lit aucune sur les nœuds, et le sceau qu'Architect pose sur le
- * component set ne doit pas périmer l'analyse qui l'a posé (P34).
+ * component set ne doit pas périmer l'analyse qui l'a posé (P34). Un nœud de `horsSujet`, que le plugin a écrit hors du
+ * sujet, l'est quel que soit son type : la suppression de l'ancien témoin ne se situe par aucun ancien parent connu.
  */
 export function porteeDuChangement(changement: ChangementRecu, suivis: SuivisDuSujet, anciens?: AnciensParents): PorteeDuChangement {
   if (seulementDesDonneesDePlugin(changement)) return HORS_SUJET;
   if (estSuivi(changement.id, suivis)) return SUJET;
+  if (suivis.horsSujet?.has(changement.id)) return HORS_SUJET;
   if (anciens?.deborde) return inconnue('journal-deborde');
   if (!TYPES_CONNUS.has(changement.type)) return inconnue('type-inconnu');
   if (changement.type === 'DELETE') {

@@ -54,6 +54,22 @@ async function glypheDe(dependance: SceneNode, composed: ComposedInstances, mait
   return nom === '' ? undefined : nom;
 }
 
+/** L'instance de dépendance qu'une règle `@icons` désigne par son nom : le seul prédicat de ce que `extractDependencyIconLayers` relève. */
+export function estUneDependanceNommee(noeud: SceneNode, composed: ComposedInstances, noms: ReadonlySet<string>): boolean {
+  return noeud.type === 'INSTANCE' && composed.has(noeud.id) && !estUnArret(composed, noeud.id) && noms.has(champDuNoeud<string>(noeud, 'name'));
+}
+
+/** Les noms, parmi ceux demandés, qu'une instance de dépendance de la matrice porte : ceux que le relevé des dépendances décrit. */
+export function nomsDesDependancesLues(matrix: VariantMatrix, noms: ReadonlySet<string>, composed: ComposedInstances): Set<string> {
+  const lus = new Set<string>();
+  for (const entree of matrix.variants) {
+    for (const noeud of getAllNodes(entree.component, [], composed)) {
+      if (estUneDependanceNommee(noeud, composed, noms)) lus.add(champDuNoeud<string>(noeud, 'name'));
+    }
+  }
+  return lus;
+}
+
 /**
  * L'inventaire des calques que ces noms désignent parmi les dépendances d'une matrice, dans la forme de `extractIconLayers`.
  * Le slot est le chemin publié de l'instance quand il n'a qu'un segment, sans quoi aucun.
@@ -68,7 +84,7 @@ export async function extractDependencyIconLayers(
   const resumes = new Map<string, IconLayerSummary & { glyphes: Set<string | null> }>();
   for (const entree of matrix.variants) {
     const occurrences = new Map<string, number>();
-    const noeuds = getAllNodes(entree.component, [], composed).filter((noeud) => noeud.type === 'INSTANCE' && composed.has(noeud.id) && !estUnArret(composed, noeud.id) && noms.has(champDuNoeud<string>(noeud, 'name')));
+    const noeuds = getAllNodes(entree.component, [], composed).filter((noeud) => estUneDependanceNommee(noeud, composed, noms));
     for (const noeud of noeuds) {
       await respirerSiBesoin();
       const nom = champDuNoeud<string>(noeud, 'name');

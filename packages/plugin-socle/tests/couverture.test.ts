@@ -207,6 +207,20 @@ test('une suppression ailleurs reste hors du sujet, même avec la table', () => 
   assert.deepEqual(porteeDuChangement(suppression, sujet, anciens({ autre: 'page', page: 'doc' })), { portee: 'hors-sujet' });
 });
 
+test('un nœud que le plugin a écrit hors du sujet, la suppression de son ancien témoin comprise, ne touche pas le sujet, même avec un maître suivi', () => {
+  const horsSujet = new Set(['temoin', 'temoin/logo']);
+  const sujet = { ...suivis(['jeu'], ['icone']), horsSujet };
+  for (const type of ['DELETE', 'CREATE', 'PROPERTY_CHANGE']) {
+    assert.deepEqual(porteeDuChangement({ type, id: 'temoin/logo', node: { id: 'temoin/logo', removed: true } }, sujet, anciens({})), { portee: 'hors-sujet' }, type);
+  }
+  assert.deepEqual(porteeDesChangements([{ type: 'DELETE', id: 'temoin' }, { type: 'DELETE', id: 'temoin/logo' }], sujet, anciens({}, true)), { portee: 'hors-sujet' }, 'même avec un journal débordé');
+  // Rien d'autre ne change : un nœud inconnu qui n'est pas un témoin garde sa portée inconnue, et un nœud suivi touche le sujet.
+  const inconnu: ChangementRecu = { type: 'DELETE', id: 'inconnu', node: { id: 'inconnu', removed: true } };
+  assert.deepEqual(porteeDuChangement(inconnu, sujet, anciens({})), { portee: 'inconnue', raison: 'parent-de-suppression-inconnu' });
+  assert.deepEqual(porteeDuChangement({ type: 'DELETE', id: 'jeu' }, sujet, anciens({})), { portee: 'sujet' });
+  assert.deepEqual(porteeDuChangement({ type: 'DELETE', id: 'temoin' }, { ...suivis(['jeu'], ['icone']), horsSujet: new Set() }, anciens({})), { portee: 'inconnue', raison: 'parent-de-suppression-inconnu' }, 'sans l’ensemble, comme avant');
+});
+
 test('une suppression dont l’ancien parent est inconnu est de portée inconnue si le nœud est apparu depuis le curseur ou si un maître est suivi', () => {
   const suppression: ChangementRecu = { type: 'DELETE', id: 'neuf', node: { id: 'neuf', removed: true } };
   assert.deepEqual(porteeDuChangement(suppression, suivis(['jeu']), anciens({ neuf: null })), { portee: 'inconnue', raison: 'ancien-parent-inconnu' });

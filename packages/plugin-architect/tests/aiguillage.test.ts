@@ -99,7 +99,7 @@ test('un changement de la page périme l’analyse seulement s’il touche son j
   surChangementDuDocument(['autre'], contexte);
   assert.deepEqual(envoyes, []);
   surChangementDuDocument(['autre', 'variant'], contexte);
-  assert.deepEqual(envoyes, [{ type: 'perime', analyse, cause: 'document' }]);
+  assert.deepEqual(envoyes, [{ type: 'perime', analyse, cause: 'document', detail: { source: 'noeud', type: 'PROPERTY_CHANGE', id: 'variant', portee: 'sujet' } }]);
 });
 
 test('seule une sélection Figma d’un autre jeu périme l’analyse', () => {

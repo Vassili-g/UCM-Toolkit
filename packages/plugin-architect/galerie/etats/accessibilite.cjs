@@ -96,6 +96,7 @@ const informationsButton = [
   constat('fond-de-repli', 'C50', 'info', 'contraste', { cause: 'fond-de-repli', fond: '#eef2f6' }, avec('Style=outlined', 'State=default'), [CONTAINER_BUTTON], { limite: true }),
   constat('C49:borne', 'C49', 'info', 'contraste', { borne: 5000, combinaisonsMesurees: 5000, combinaisonsNonMesurees: 412 }, [], [], { limite: true }),
   constat('C67:icone', 'C67', 'info', 'regles', { calque: 'icon', cause: 'icone-non-pilotee' }, avec('Style=text'), [ICON_BUTTON], { limite: true }),
+  constat('C67:exposition', 'C67', 'info', 'regles', { calque: 'icon', cause: 'exposition-manquante' }, avec('Style=outlined'), [ICON_BUTTON], { limite: true }),
 ];
 const analyseDeButtonEtInformations = message(variantsButton, [...questionsButton, ...accessibiliteButton, ...informationsButton]);
 
@@ -126,7 +127,7 @@ const ETATS = [
   },
   {
     id: 'u5-informations', titre: 'Section Informations de Button', quand: 'Button est analysé ; « Tout » est choisi ; le designer ouvre la section Informations, en dernière place.',
-    regarder: 'La section Informations vient après les éléments tenus, avec un signe gris de note et le nombre 5 ; elle arrive repliée, et le geste de l’état l’ouvre. Ses cinq lignes n’ont ni liseré, ni mot de sévérité, ni chevron : les 54 variants désactivés, le dégradé de l’icône, le fond lu sur la page Figma, les 412 paires non mesurées sur 5412, l’icône que les règles ne pilotent pas. Chaque ligne qui vise des layers a son bouton Sélectionner sous la phrase. Les nombres de « Tout » et de la pastille de Constats ne les comptent pas.',
+    regarder: 'La section Informations vient après les éléments tenus, avec un signe gris de note et le nombre 6 ; elle arrive repliée, et le geste de l’état l’ouvre. Ses six lignes n’ont ni liseré, ni mot de sévérité, ni chevron : les 54 variants désactivés, le dégradé de l’icône, le fond lu sur la page Figma, les 412 paires non mesurées sur 5412, l’icône que les règles ne pilotent pas, le choix d’icône à exposer dans Properties. Chaque ligne qui vise des layers a son bouton Sélectionner sous la phrase. Les nombres de « Tout » et de la pastille de Constats ne les comptent pas.',
     existe: true, atteinte: [...ouvrirLePanneau(button, analyseDeButtonEtInformations), { clic: '.section-element[data-element="informations"] .bande-element' }],
   },
   {

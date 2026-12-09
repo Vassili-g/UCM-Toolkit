@@ -52,7 +52,7 @@ import { mergeEnumDefaults } from '../contract/mergeEnumDefaults';
 import { extractPropertyBindingsParEtapes } from '../contract/propertyBindings';
 import type { AppliedPropertyValues, PropertyBindingScan } from '../contract/propertyBindings';
 import { mergeIconRules } from '../contract/mergeIconRules';
-import { releverLesIconesEn15, sansIcones } from '../contract/iconesDesDependances';
+import { nomsDesDependancesLues, releverLesIconesEn15, sansIcones } from '../contract/iconesDesDependances';
 import type { IconesEn15 } from '../contract/iconesDesDependances';
 import type { IconRule } from '../contract/rulesModel';
 import { mergePropDescriptions } from '../contract/mergePropDescriptions';
@@ -950,8 +950,10 @@ async function calculerUnProprietaire(
       // Une règle dont le calque vit sous une pièce ne manque pas à ce propriétaire : il ne décrit pas ce calque.
       const sousLesPieces = await nomsDesCalquesSousLesPieces(matrix.variants, composed, rules.iconRules);
       const calquesLus = new Set(extracted.iconLayers.map(({ figmaLayer }) => figmaLayer));
+      // Une règle qui nomme une dépendance relevée en seconde passe n'y manque pas non plus.
+      const dependancesLues = nomsDesDependancesLues(matrix, new Set(rules.iconRules.map(({ iconName }) => iconName)), avecArretAuxPieces(composed));
       const icons = mergeIconRules(props, extracted.iconLayers,
-        rules.iconRules.filter(({ iconName }) => calquesLus.has(iconName) || !sousLesPieces.has(iconName)), warnings);
+        rules.iconRules.filter(({ iconName }) => calquesLus.has(iconName) || !(sousLesPieces.has(iconName) || dependancesLues.has(iconName))), warnings);
       // Les règles qui nomment une dépendance et celles que l'exposant prête à la pièce se relèvent séparément.
       const iconesEn15 = await releverLesIconesEn15({
         matrix,

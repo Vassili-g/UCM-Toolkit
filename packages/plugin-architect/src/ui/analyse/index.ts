@@ -85,6 +85,11 @@ const correctionsDe = (element: Pick<ElementDuPanneau, 'corrections'> & { readon
 /** Les constats que le designer a ignorés, informations exclues : elles n'ont ni carte, ni « Ne plus ignorer ». */
 const ignoresDe = (analyse: AnalyseRecue): Constat[] => analyse.tous.filter((constat) => analyse.ignores.includes(constat.id) && !estUneInformation(constat));
 
+/** Une autre sélection n'a rien changé dans le document : ses trois textes ne disent pas que le composant a changé. */
+const titreDePeremption = (cause: AnalyseRecue['cause']): string => (cause === 'selection' ? T.selectionTitre : T.perimeTitre);
+const metaDePeremption = (cause: AnalyseRecue['cause']): string => (cause === 'selection' ? T.selectionMeta : T.perimeMeta);
+const texteDePeremption = (cause: AnalyseRecue['cause']): string => (cause === 'selection' ? T.selectionTexte : T.perimeTexte);
+
 /** La phrase d'une cause de lecture partielle. */
 function ligneDeCause(cause: AnalyseRecue['causes'][number]): string {
   switch (cause.cause) {
@@ -496,7 +501,7 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
     if (brute?.statut === 'annulee') return [resume(lecture, T.annulee), creerAlerte('info', { titre: T.annuleeTitre, texte: T.annuleeTexte, meta: T.annuleeMeta })];
 
     if (brute?.perimee && brute.statut === 'en-cours' && demandeDAnalyseEnCours(etat) === null) {
-      return [resume(lecture, P.pasAnalyse), creerAlerte('info', { titre: T.perimeTitre, texte: T.perimeTexte })];
+      return [resume(lecture, P.pasAnalyse), creerAlerte('info', { titre: titreDePeremption(brute.cause), texte: texteDePeremption(brute.cause) })];
     }
     const analyse = analyseDuComposant(etat, lecture);
     if (!analyse) {
@@ -519,7 +524,7 @@ export function monterLePanneau(app: Application, vue: VueComposant, options: Op
       return [resume(lecture, P.analyseA(heure(analyse.recueA), analyse.dureeMs), analyse.variants.length), ...alerteDuSceau(analyse), ...alerteDeLHote(analyse), ...declarationIncertaine, creerAlerte('tenu', { titre: T.aucunTitre(lecture.sujet.nom, variants), meta: T.aucunMeta })];
     }
     alertes.push(...alerteDeLHote(analyse), ...declarationIncertaine);
-    if (analyse.perimee) alertes.push(creerAlerte('info', { titre: T.perimeTitre, texte: `${T.perimeMeta} ${T.perimeTexte}` }));
+    if (analyse.perimee) alertes.push(creerAlerte('info', { titre: titreDePeremption(analyse.cause), texte: `${metaDePeremption(analyse.cause)} ${texteDePeremption(analyse.cause)}` }));
     // Le refus d'un Actualiser pendant l'écriture : l'écriture affichée ne change pas, le panneau dit seulement pourquoi rien n'est parti.
     if (analyse.refusPendantEcriture && analyse.ecriture !== null) alertes.push(creerAlerte('info', { titre: T.occupeTitre, texte: T.occupeTexte }));
     const { points, enfants: elements } = montrerLesElements(lecture, analyse);

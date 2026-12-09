@@ -15,15 +15,16 @@ import { buildSync } from 'esbuild';
 import type { Constat } from '@ucm-kit/core/controles';
 import { ESPACE_ARCHITECT, texteDeLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
 import { porteeDuChangement } from 'ucm-plugin-socle/src/composant/analyse/couverture';
+import { raisonsDInvalidation } from 'ucm-plugin-socle/src/composant/analyse/invalidations';
 
 import { COMMANDE_D_OUVERTURE, CLE_DU_TEMOIN, COULEURS_DE_LA_MARQUE, MESURES_DE_LA_MARQUE, svgALaTaille } from '../src/ecriture/marque-du-sceau';
-import { analyseCourante, analyseFinaliseeNonPerimee, reinitialiserLAnalyse, surChangementDuDocument } from '../src/sandbox/analyse';
+import { analyseCourante, analyseFinaliseeNonPerimee, journalDesChangements, reinitialiserLAnalyse, sessionDesAnalyses, surChangementDuDocument } from '../src/sandbox/analyse';
 import type { Contexte } from '../src/sandbox/contexte';
 import { rangementDeFigma as rangementDesIgnores, traiterAvec as traiterLesIgnores } from '../src/sandbox/ignores';
 import { constatsQuiRetiennentLeSceau, marqueDuMessage, TYPES_QUI_RETIENNENT_LE_SCEAU } from '../src/sandbox/sceau';
 import { TEXTES_ANALYSE } from '../src/ui/textes/analyse';
 import { calqueDe } from '../../plugin-socle/tests/generateur/capacites';
-import { analyserDocument } from './generateur/analyserDocument';
+import { analyserDocument, type OptionsDAnalyse } from './generateur/analyserDocument';
 import { analyserEtPoser } from './aides/analyserEtPoser';
 import { baliseAction } from './outils/baliseAction';
 import { figmaDeLaMarque, SVG_DU_LOGO, type FigmaDeLaMarque, type OptionsDeLaMarque } from './outils/marqueDeTest';
@@ -488,6 +489,59 @@ test('(7) porteeDuChangement classe la création du témoin et ses données hors
   const contexte: Contexte = { figma: {} as never, envoyer: () => {}, surveillerLeDocument() {} };
   surChangementDuDocument(fichier.evenements, contexte);
   assert.equal(analyseFinaliseeNonPerimee(identite), true, 'ni le témoin ni sa donnée ne périment l’analyse');
+});
+
+/** Des dépendances où le jeu pose une instance d'un maître local de la page de l'analyse : l'analyse le suit, avec ses descendants. */
+const avecUnMaitreLocal = (page: string): NonNullable<OptionsDAnalyse['lecteurs']> => ({
+  dependances: async () => ({
+    regles: null, collectionsLocales: [], variablesLocales: [], styles: [], instances: 1, imbriqueesNonLues: 0, calquesDesInstancesDistantes: [],
+    maitres: [{ id: 'M:icone', instances: 1, remote: false, page, noeuds: ['M:icone', 'M:icone/fond'], instancesImbriquees: 0, nomsDeLaPage: [], liaisons: [null, null], definition: null }],
+  }),
+});
+
+function contexteDuTest(): { contexte: Contexte; perimes: any[] } {
+  const perimes: any[] = [];
+  return { perimes, contexte: { figma: {} as never, envoyer: (message: any) => { if (message.type === 'perime') perimes.push(message); }, surveillerLeDocument() {} } };
+}
+
+test('(7b) la pose qui remplace un témoin non conforme ne périme pas l’analyse qui la pose, même avec un maître local suivi', async () => {
+  const constats = await constatsDeLAnalyse();
+  const fichier = figmaDeLaMarque({ ignores: sauf(constats) });
+  const doc = baliseAction();
+  await analyserEtMarquer(fichier, { doc, ignores: sauf(constats, ...gardes(constats, 2)), lecteurs: avecUnMaitreLocal(doc.page) });
+  const [ancien] = fichier.temoins();
+  assert.equal(textesDe(ancien)[0], TEMOIN.ouverts(2)[0], 'le premier témoin dit les constats ouverts');
+  const avant = fichier.evenements.length;
+
+  const { identite, sceaux } = await analyserEtMarquer(fichier, { doc, ignores: sauf(constats), lecteurs: avecUnMaitreLocal(doc.page) });
+  assert.equal(sceaux[0].etat, 'pose');
+  assert.notEqual(fichier.temoins()[0], ancien, 'le témoin non conforme est remplacé par un nouveau cadre');
+  assert.equal(ancien.removed, true);
+  const evenements = fichier.evenements.slice(avant);
+  assert.equal(evenements.filter(({ type }) => type === 'DELETE').length, 1 + ancien.children.length, 'Figma supprime l’ancien témoin et chacun de ses enfants');
+  assert.ok(evenements.some(({ type }) => type === 'CREATE'));
+  assert.equal(sessionDesAnalyses().entree(identite.sujet)?.suivi.maitres?.has('M:icone/fond'), true, 'l’analyse suit un maître local : sans la correction, un DELETE hors inventaire est de portée inconnue');
+
+  const { contexte, perimes } = contexteDuTest();
+  surChangementDuDocument(evenements, contexte);
+  assert.deepEqual(perimes, [], 'aucun message perime');
+  assert.equal(analyseFinaliseeNonPerimee(identite), true);
+
+  const entree = sessionDesAnalyses().entree(identite.sujet)!;
+  assert.deepEqual(raisonsDInvalidation(entree.suivi, entree.suivi.curseur, journalDesChangements()!), [], 'la reprise sur la foi du journal voit les mêmes nœuds hors du sujet');
+});
+
+test('(7c) la suppression d’un nœud inconnu qui n’est pas un témoin périme toujours l’analyse d’un composant à maître local suivi', async () => {
+  const constats = await constatsDeLAnalyse();
+  const fichier = figmaDeLaMarque({ ignores: sauf(constats) });
+  const doc = baliseAction();
+  const { identite } = await analyserEtMarquer(fichier, { doc, ignores: sauf(constats), lecteurs: avecUnMaitreLocal(doc.page) });
+  const { contexte, perimes } = contexteDuTest();
+  surChangementDuDocument([{ type: 'DELETE', id: 'inconnu', node: { id: 'inconnu', removed: true } }], contexte);
+  assert.equal(perimes.length, 1);
+  assert.equal(perimes[0].cause, 'document');
+  assert.deepEqual(perimes[0].detail, { source: 'noeud', type: 'DELETE', id: 'inconnu', portee: 'inconnue', raison: 'parent-de-suppression-inconnu' });
+  assert.equal(analyseFinaliseeNonPerimee(identite), false);
 });
 
 test('(8) manifest.json déclare le bouton « Ouvrir dans UCM Architect », sous la commande que la marque écrit', () => {

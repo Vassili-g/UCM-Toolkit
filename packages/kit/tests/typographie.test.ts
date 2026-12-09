@@ -5,6 +5,8 @@ import {
   controlerLaTypographie, controlerLaTypographieParEtapes,
   type CatalogueDeReference, type LayerLu, type LiaisonLue, type ReleveDeComposant, type VariantLu,
 } from '../src/controles/index';
+import { phraseDInformation } from '../src/controles/phrasesDesConstats';
+import { aplatirLesMorceaux } from '../src/referentiel/carte';
 import { frequencesDuChamp, valeurUnanimeHorsContribution } from '../src/controles/typographie';
 
 const dims = { x: 0, y: 0, largeur: 20, hauteur: 20 };
@@ -172,6 +174,39 @@ test('C67 : une icône pilotée par une propriété absente est signalée, sinon
   assert.equal(limite[0].type, 'info');
   assert.equal(limite[0].faits.cause, 'icones-permises-non-lues');
   assert.equal(code(releve([variant('a', [icone()])]), 'C67', true)[0].faits.cause, 'icone-non-pilotee');
+});
+
+const instanceDIcone = (faits: { exposee?: boolean; declareUnEchange?: boolean }): LayerLu =>
+  icone({ instanceDe: { cle: 'c', nom: 'Icon', distante: false, pilotee: null, ...faits } });
+
+test('C67 : une icône que l’hôte ne pilote pas mais que son composant échange, exposée sur l’hôte, ne reçoit aucun constat', () => {
+  const rapport = releve([variant('a', [instanceDIcone({ exposee: true, declareUnEchange: true })])]);
+  assert.deepEqual(code(rapport, 'C67'), []);
+  assert.deepEqual(code(rapport, 'C67', true), []);
+});
+
+test('C67 : la même icône non exposée dit comment l’exposer, une seule fois par calque', () => {
+  const rapport = releve([variant('a', [instanceDIcone({ exposee: false, declareUnEchange: true })]), variant('b', [instanceDIcone({ exposee: false, declareUnEchange: true })])]);
+  const limites = code(rapport, 'C67', true);
+  assert.equal(limites.length, 1);
+  assert.equal(limites[0].type, 'info');
+  assert.deepEqual(limites[0].faits, { calque: 'icon', cause: 'exposition-manquante' });
+  assert.equal(limites[0].variants.length, 2);
+  const phrase = aplatirLesMorceaux(phraseDInformation(limites[0], { composant: 'x-alert', variants: [], layers: new Map() }).quoi);
+  assert.equal(phrase, 'Le choix de l’icône du layer icon n’est pas proposé sur les instances du composant. Dans Properties, cliquez sur « + », puis sur « Nested instances », et cochez icon.');
+});
+
+test('C67 : un variant exposé et un autre non gardent chacun leur cause', () => {
+  const rapport = releve([variant('a', [instanceDIcone({ exposee: true, declareUnEchange: true })]), variant('b', [instanceDIcone({ exposee: false, declareUnEchange: true })])]);
+  const limites = code(rapport, 'C67', true);
+  assert.deepEqual(limites.map((c) => [c.faits.cause, c.variants]), [['exposition-manquante', ['b']]]);
+});
+
+test('C67 : sans exposition lue, ou sans propriété d’échange au composant, la cause reste « icone-non-pilotee »', () => {
+  for (const faits of [{}, { declareUnEchange: true }, { exposee: false }, { exposee: true }, { exposee: false, declareUnEchange: false }, { exposee: true, declareUnEchange: false }]) {
+    const limites = code(releve([variant('a', [instanceDIcone(faits)])]), 'C67', true);
+    assert.deepEqual(limites.map((c) => c.faits.cause), ['icone-non-pilotee'], JSON.stringify(faits));
+  }
 });
 
 test("D1, D29 : une instance d'IconButton ou un dessin seul, icônes probables, ne reçoivent ni C66 ni C67 ; Icon les reçoit", () => {

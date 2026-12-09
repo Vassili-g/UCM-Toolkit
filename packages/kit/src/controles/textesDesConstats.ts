@@ -178,6 +178,7 @@ export const TEXTES_DES_CONSTATS = {
     fondDeRepli: 'Fond lu sur la page Figma : `elevation/raised` est introuvable.',
     pairesNonMesurees: (nonMesurees: string, total: string): string => `${nonMesurees} ${nonMesurees === '1' ? 'paire' : 'paires'} de couleurs non mesurée${nonMesurees === '1' ? '' : 's'} sur ${total}.`,
     iconeNonPilotee: (layer: string): string => `L’icône du layer ${layer} n’est pilotée par aucune propriété : ses icônes ne sont pas contrôlées.`,
+    exposerIcone: (layer: string): string => `Le choix de l’icône du layer ${layer} n’est pas proposé sur les instances du composant. Dans Properties, cliquez sur « + », puis sur « Nested instances », et cochez ${layer}.`,
     stylesMixtes: (layer: string): string => `Le layer ${layer} porte plusieurs text styles.`,
     pieceInterne: 'Les couleurs de ce composant interne ne sont pas vérifiées tant que le composant qui l’utilise n’est pas choisi.',
     // Une propriété de variant à une seule valeur, ou au nom par défaut de Figma : le designer la retire, la renomme ou la complète.

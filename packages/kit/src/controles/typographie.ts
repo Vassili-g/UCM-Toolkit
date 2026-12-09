@@ -362,9 +362,12 @@ function* controlerLesReglesIcones(icones: Map<string, Source[]>, releve: Releve
           { calque: nom, motif: 'propriete-absente', propriete }, { code: 'C67', type: 'verifier', famille: 'regles' });
         continue;
       }
-      const faits: Constat['faits'] = propriete === null
-        ? { calque: nom, cause: 'icone-non-pilotee' }
-        : { calque: nom, cause: 'icones-permises-non-lues', propriete };
+      const { exposee, declareUnEchange } = source.layer.instanceDe ?? {};
+      // Sans propriété sur l'hôte, une icône dont le composant a son propre échange se choisit depuis chaque instance de l'hôte, à condition que l'instance soit exposée.
+      if (propriete === null && declareUnEchange === true && exposee === true) continue;
+      const faits: Constat['faits'] = propriete !== null
+        ? { calque: nom, cause: 'icones-permises-non-lues', propriete }
+        : { calque: nom, cause: declareUnEchange === true && exposee === false ? 'exposition-manquante' : 'icone-non-pilotee' };
       ajouter(groupes, `C67:${nom}:limite:${String(faits.cause)}`, source, faits,
         { code: 'C67', type: 'info', famille: 'regles', limite: true });
     }

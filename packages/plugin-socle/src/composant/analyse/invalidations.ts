@@ -11,6 +11,8 @@
  * tout nœud créé dessous touchent le sujet. Les autres maîtres n'ont pas d'événement démontré (matrice de couverture) : ils
  * ne se jugent pas ici et la validation les relit ou refuse la reprise.
  *
+ * Les nœuds que le plugin a écrits hors du sujet (`suivi.horsSujet`, le témoin du sceau) sont hors du sujet, quel que soit leur type.
+ *
  * Une écriture d'origine `configuration` n'invalide rien : le niveau et la library choisie se retrouvent dans les sorties
  * relues et comparées par la validation et les requêtes. Toute autre écriture invalide le sujet entier.
  */
@@ -56,7 +58,7 @@ export function raisonsDInvalidation(suivi: SuiviRetenu, depuis: number, journal
     for (let courant = id; courant !== null && chaine.length < PROFONDEUR_MAX; courant = parentConnu(courant)) chaine.push(courant);
     return chaine.reduceRight<NoeudDEvenement | null>((parent, courant) => ({ id: courant, parent }), null);
   };
-  const suivis = { noeuds: suivi.noeuds, maitres: suivi.maitres ?? new Set<IdDeNoeud>() };
+  const suivis = { noeuds: suivi.noeuds, maitres: suivi.maitres ?? new Set<IdDeNoeud>(), ...(suivi.horsSujet ? { horsSujet: suivi.horsSujet } : {}) };
 
   for (const entree of journal.depuis(depuis)) {
     // Un réglage de configuration (library choisie, niveau) ne touche pas au sujet : ce qui le lit se compare à la validation.

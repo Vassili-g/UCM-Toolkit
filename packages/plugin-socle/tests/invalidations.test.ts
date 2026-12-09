@@ -58,6 +58,13 @@ test('une écriture, une page quittée et un journal débordé invalident, chacu
   assert.deepEqual(raisonsDInvalidation(suivi(), 0, journal), ['journal-deborde', 'page-interrompue', 'ecriture']);
 });
 
+test('un nœud écrit hors du sujet par le plugin n’invalide pas l’entrée, même avec un maître suivi, et un autre nœud inconnu l’invalide', () => {
+  const retenu = { ...suivi(), maitres: new Set(['maitre']), horsSujet: new Set(['temoin', 'temoin/logo']) };
+  assert.deepEqual(raisons([noeud('DELETE', 'temoin', null), noeud('DELETE', 'temoin/logo', null), noeud('CREATE', 'neuf-temoin', 'page')], retenu), []);
+  assert.deepEqual(raisons([noeud('DELETE', 'temoin', null), noeud('DELETE', 'inconnu', null)], retenu), ['portee-inconnue']);
+  assert.deepEqual(raisons([noeud('DELETE', 'temoin', null)], { ...retenu, horsSujet: undefined }), ['portee-inconnue'], 'sans l’ensemble, comme avant');
+});
+
 test('un point d’évaluation plus récent n’examine que ce qui suit', () => {
   const journal = creerLeJournal({ borne: 10 });
   journal.enregistrer([noeud('PROPERTY_CHANGE', 'calque', 'variant')]);

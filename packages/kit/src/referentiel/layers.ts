@@ -23,9 +23,13 @@ export interface LayerPourLesDefinitions {
    * Le composant que l'instance pose, et la propriété d'échange d'instance qui la pilote (`Icon#1:2`).
    * `dessin` : le composant principal n'a pour descendants visibles que des tracés (`VECTOR`, `BOOLEAN_OPERATION`), ou des groupes et des
    * cadres qui n'en contiennent que. `visibilitePar` : le nom brut de la propriété booléenne qui pilote la visibilité de l'instance
-   * (`Icon-Left#1261:147`). Un champ absent ne dit rien.
+   * (`Icon-Left#1261:147`). `exposee` : `isExposedInstance` de l'instance ; `declareUnEchange` : le composant posé déclare une propriété
+   * INSTANCE_SWAP. C67 lit ces deux derniers, aucune définition de layer ne les lit. Un champ absent ne dit rien.
    */
-  readonly instanceDe?: { readonly nom: string; readonly pilotee: string | null; readonly dessin?: boolean; readonly visibilitePar?: string | null };
+  readonly instanceDe?: {
+    readonly nom: string; readonly pilotee: string | null; readonly dessin?: boolean; readonly visibilitePar?: string | null;
+    readonly exposee?: boolean; readonly declareUnEchange?: boolean;
+  };
 }
 
 /**

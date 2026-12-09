@@ -997,6 +997,7 @@ function contenuDInformation(constat: Constat, contexte: Contexte): { readonly p
     return { phrase: TI.proprieteParDefaut(texte(faits.propriete) ?? '', texte(faits.valeur), faits.nomParDefaut !== undefined), lieu: fixe('') };
   }
   if (constat.code === 'C67' && faits.cause === 'icone-non-pilotee') return sansLayer(TI.iconeNonPilotee(calque ?? ''));
+  if (constat.code === 'C67' && faits.cause === 'exposition-manquante') return sansLayer(TI.exposerIcone(calque ?? ''));
   if (constat.code === 'C64' && faits.motif === 'styles-mixtes') return { phrase: TI.stylesMixtes(calque ?? ''), lieu: duConstat() };
   if (constat.code === 'C49' || constat.code === 'C50') {
     if (faits.cause === 'fond-de-repli') return { phrase: TI.fondDeRepli, lieu: duConstat() };
@@ -1032,7 +1033,7 @@ function contenuDInformation(constat: Constat, contexte: Contexte): { readonly p
  * pu ou pas voulu mesurer ; elle n'a ni sévérité, ni statut, ni geste. Le kit rend huit sortes d'information : les variants désactivés
  * exclus du contraste (C53), une limite de lecture du contraste (C49, C50), le fond de repli pris sur la page Figma (C49, C50), la borne
  * des combinaisons de modes (C49), une icône que les règles ne pilotent pas (C67, cause `icone-non-pilotee` ; la cause
- * `icones-permises-non-lues` reste dans le rapport), un texte à plusieurs text styles (C64), une pièce interne analysée seule (C85) et
+ * `icones-permises-non-lues` reste dans le rapport), une icône dont le choix n'est pas exposé sur l'hôte (C67, cause `exposition-manquante`, de la même sorte), un texte à plusieurs text styles (C64), une pièce interne analysée seule (C85) et
  * une propriété de variant à une seule valeur ou au nom par défaut de Figma (C63). Un autre constat `info` garde la phrase qu'il porte,
  * ou une phrase générique.
  */

@@ -645,7 +645,7 @@ test('une péremption pendant le provisoire garde les constats consultables sous
 
 test('une péremption pendant en-cours remplace la progression par l’alerte périmée', () => {
   const banc = monter([], { statut: 'en-cours', progression: { lus: 5, total: 11, phase: 'releve', fraction: 0.14 } });
-  banc.actualiser({ perimee: true, cause: 'selection' });
+  banc.actualiser({ perimee: true, cause: 'document' });
   assert.equal(banc.racine.querySelector('.jauge'), null);
   assert.match(banc.racine.textContent, /Le composant a changé depuis l’analyse\./);
   assert.doesNotMatch(banc.racine.textContent, /Annuler|s’afficheront à la fin/);

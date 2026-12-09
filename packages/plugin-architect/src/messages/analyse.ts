@@ -33,6 +33,21 @@ export type CauseDePartielle =
 /** Ce qui a rendu l'analyse périmée : une écriture du plugin, un changement du document, une autre sélection. */
 export type CauseDePeremption = 'ecriture' | 'document' | 'selection';
 
+/**
+ * Ce qui a périmé l'analyse, pour la cause `document` : le premier changement de nœud ou de style (`type`, `id`, `nom` quand il se lit
+ * sans lever, `proprietes`), la portée qu'on lui a trouvée (`sujet` ou `inconnue`) et la raison d'une portée inconnue ; ou le point du
+ * journal, des hôtes ou des pages que `source` nomme. L'interface le garde sans l'afficher : le rapport d'analyse le porte.
+ */
+export interface DetailDePeremption {
+  readonly source: 'noeud' | 'style' | 'journal' | 'hotes' | 'page';
+  readonly type?: string;
+  readonly id?: string;
+  readonly nom?: string;
+  readonly proprietes?: readonly string[];
+  readonly portee?: 'sujet' | 'inconnue';
+  readonly raison?: string;
+}
+
 export type PhaseDAnalyse = 'sujet' | 'releve' | 'catalogue' | 'imbriques' | 'structure' | 'regles' | 'controles' | 'corrections' | 'projection';
 export type ProgressionDAnalyse = { phase: PhaseDAnalyse; fraction: number; fait?: number; total?: number };
 export type RenduDAnalyse = 'premier-affichage' | 'premiers-constats' | 'resultat-final';
@@ -86,7 +101,7 @@ export type MessageDAnalyse =
       causes?: readonly CauseDePartielle[]; demande?: number; progression?: ProgressionDAnalyse; mesure?: TraceDeMesure;
       /** La recherche d'hôtes d'une pièce interne ; absent d'un composant qui n'est pas une pièce. */
       hotes?: HotesDeLAnalyse }
-  | { type: 'perime'; analyse: IdentiteDAnalyse; cause: CauseDePeremption }
+  | { type: 'perime'; analyse: IdentiteDAnalyse; cause: CauseDePeremption; detail?: DetailDePeremption }
   | { type: 'occupe'; analyse: IdentiteDAnalyse; demande?: number }
   /** Plusieurs libraries portent des variables et aucune n'est choisie : l'analyse demandée ne part pas, l'écran demande le choix. */
   | { type: 'library-a-choisir'; analyse: IdentiteDAnalyse; demande?: number };

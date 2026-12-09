@@ -45,6 +45,8 @@ export interface SuiviRetenu {
    * touche pas le sujet.
    */
   readonly maitres?: ReadonlySet<string>;
+  /** Les nœuds que le plugin a écrits hors du sujet (`SuivisDuSujet.horsSujet`) : la même instance que celle de l'analyse, qui se remplit après la rétention. */
+  readonly horsSujet?: ReadonlySet<string>;
 }
 
 /** Ce que l'appelant range pour un sujet. */
