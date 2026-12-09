@@ -14,7 +14,7 @@
  */
 import { CONVENTIONS, REGISTRE_CASSES, REGISTRE_SEPARATEURS, libelleDuTerme, termeRetenu, type Convention } from '@ucm-kit/core/referentiel';
 import { createButton } from 'ucm-plugin-socle/src/ui/Button';
-import { creerCarteCochable, creerCaseACocher } from 'ucm-plugin-socle/src/ui/CarteCochable';
+import { creerCarteCochable, creerCaseACocher, creerIntertitre } from 'ucm-plugin-socle/src/ui/CarteCochable';
 import { creerChevron } from 'ucm-plugin-socle/src/ui/Chevron';
 import { createFeuille } from 'ucm-plugin-socle/src/ui/Feuille';
 import type { Bilan, BloqueVue, GroupeVue, LigneVue, MessageDeNomenclature, ProtectionVue, ResultatVue } from '../../messages/nomenclature';
@@ -227,15 +227,6 @@ function fabriquerLaLegende(): HTMLElement {
   apres.textContent = TEXTES.legendeApres;
   legende.append(document.createElement('span'), avant, apres);
   return legende;
-}
-
-function fabriquerIntertitre(texte: string): HTMLElement {
-  const intertitre = document.createElement('div');
-  intertitre.className = 'intertitre';
-  const titre = document.createElement('h2');
-  titre.textContent = texte;
-  intertitre.append(titre);
-  return intertitre;
 }
 
 export interface DemandeDeConfirmation {
@@ -463,7 +454,7 @@ export function monterAAppliquer(coquille: Coquille, { appartient }: OptionsDeCo
     for (const { sorte, groupes: dedans } of sectionsDansLOrdre(groupes.map((groupe) => ({ groupe, regle: groupe.regle })))) {
       const gardes = dedans.filter(({ groupe }) => nomsRetenusPar(groupe.cle)?.length !== 0);
       if (gardes.length === 0) continue;
-      elements.push({ cle: `intertitre:${sorte}`, intertitre: true, creer: () => fabriquerIntertitre(TITRES_DES_SECTIONS[sorte]) });
+      elements.push({ cle: `intertitre:${sorte}`, intertitre: true, creer: () => creerIntertitre(TITRES_DES_SECTIONS[sorte]) });
       for (const { groupe } of gardes) elements.push({ cle: groupe.cle, creer: () => obtenirLaCarte(groupe).element });
     }
     const noms = nonRenommes;
