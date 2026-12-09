@@ -323,11 +323,7 @@ Chaque calque se hache sous son chemin : le nom de la variante, puis le rang et 
 
 `skipInvisibleInstanceChildren` reste à `false` pendant le calcul, dans les deux plugins.
 
-### Questions au mainteneur
-
-1. Renommer un calque casse le sceau, car le chemin d'un calque contient son nom. Le nom d'un calque entre aussi dans le contrat (`slotPath`). Je recommande de garder cette règle.
-2. Changer le texte d'exemple d'un libellé casse le sceau, car `characters` est haché. Le contrat publie ce texte dans `samples`. Je recommande de garder cette règle.
-3. La description du composant et ses liens de documentation (`description`, `documentationLinks`) ne sont pas hachés. Le contrat ne les publie pas aujourd'hui. Je recommande de les laisser hors de l'empreinte, pour qu'une retouche de documentation n'oblige pas à revalider.
+La description du composant et ses liens de documentation (`description`, `documentationLinks`) restent hors de l'empreinte (décision 15).
 
 ## Décisions du mainteneur
 
@@ -347,6 +343,7 @@ La décision n répond à la question Qn de la section suivante.
 12. Un composant analysé et refusé porte la marque « Pas encore validé pour l’export ». Un composant jamais analysé n'en porte aucune.
 13. Un calque témoin supprimé par le designer revient à la pose suivante.
 14. Le 09/12/2026, après la recette 5.5, l'empreinte devient celle du composant Figma et remplace la décision 1. Toute retouche du composant depuis la validation refuse l'export, sauf les exclusions de la section « Empreinte du composant ». Le mainteneur accepte des revalidations plus fréquentes, car un composant validé et exporté change rarement. La décision 2 reste vraie pour les valeurs liées, hachées par l'identifiant de leur variable.
+15. Le 09/12/2026, le mainteneur valide la liste des propriétés hachées. Renommer un calque casse le sceau, car le chemin d'un calque contient son nom. Changer le texte d'exemple d'un libellé casse le sceau, car `characters` est haché. La description du composant et ses liens de documentation restent hors de l'empreinte : une retouche de documentation n'oblige pas à revalider.
 
 Les cinq relevés Figma de la section « Survie du sceau dans Figma » ne retiennent aucun lot de code : un sceau perdu demande seulement une nouvelle validation.
 
