@@ -383,20 +383,21 @@ function emplacementDuLieu(index: readonly EmplacementDuReleve[], variant: strin
 
 /**
  * Les liaisons du retour dans le fichier des composants. `publiees` donne les clés des variables de `components` que la library
- * publiée porte, par chemin (une clé seule peut s'écrire comme chaîne) ; la variable se cherche par la forme de son chemin, quelle que soit la casse écrite.
+ * publiée porte, par chemin réel ; la variable se cherche par la forme de son chemin, quelle que soit la casse écrite, et la correction
+ * garde sa clé et son chemin réel (`apres.cle`, `apres.nom`), pas le chemin que la préparation a écrit.
  * Deux clés pour une forme : aucune liaison, une entrée `ambigue` qui les nomme. Un champ déjà lié n'est pas proposé de nouveau.
  */
-export function liaisonsDeLaPreparation(preparation: PreparationRangee, releve: ReleveDeComposant, publiees: ReadonlyMap<string, string | readonly string[]>): LiaisonsDeLaPreparation {
+export function liaisonsDeLaPreparation(preparation: PreparationRangee, releve: ReleveDeComposant, publiees: ReadonlyMap<string, readonly string[]>): LiaisonsDeLaPreparation {
   const corrections: Correction[] = [];
   const enAttente: LiaisonEnAttente[] = [];
   let ecartees = 0;
   // La préparation écrit ses chemins sous leur forme reconnue (`components/text-field/…`) ; la library garde la casse du designer.
-  const parForme = new Map<string, Set<string>>();
-  for (const [chemin, valeur] of publiees) {
+  const parForme = new Map<string, Map<string, string>>();
+  for (const [chemin, cles] of publiees) {
     const forme = formeDuChemin(chemin);
-    const cles = parForme.get(forme) ?? new Set<string>();
-    for (const cle of typeof valeur === 'string' ? [valeur] : valeur) cles.add(cle);
-    parForme.set(forme, cles);
+    const memes = parForme.get(forme) ?? new Map<string, string>();
+    for (const cle of cles) memes.set(cle, chemin);
+    parForme.set(forme, memes);
   }
   // L'index ne lit le maître d'un wrapper que déclaré propre à l'hôte de cette préparation : sans déclaration relue ici, ses lieux sont écartés (P31, 3.22).
   const hote = preparation.source.jeu.cle;
@@ -406,8 +407,10 @@ export function liaisonsDeLaPreparation(preparation: PreparationRangee, releve: 
     const candidates = parForme.get(formeDuChemin(variable.nom));
     // Deux clés pour une même forme : aucune n'est choisie, car la liaison pointerait peut-être la mauvaise variable.
     const ambigue = candidates !== undefined && candidates.size > 1;
-    const cle = candidates !== undefined && !ambigue ? [...candidates][0] : undefined;
-    const cles = ambigue && candidates ? [...candidates].sort() : undefined;
+    const [retenue] = candidates !== undefined && !ambigue ? [...candidates] : [];
+    const cle = retenue?.[0];
+    const nomReel = retenue?.[1] ?? variable.nom;
+    const cles = ambigue && candidates ? [...candidates.keys()].sort() : undefined;
     for (const lieu of variable.layers) {
       if (lieu.instance !== undefined) {
         // Un emplacement d'instance : le calque peint n'est pas un layer du variant, l'index du relevé le porte avec sa destination.
@@ -424,7 +427,7 @@ export function liaisonsDeLaPreparation(preparation: PreparationRangee, releve: 
         corrections.push({
           id: `preparation:${preparation.id}:${destination.layer}:${suite}`, sorte: 'liaison',
           cible: { layer: destination.layer, champ: destination.champ, indice: destination.indice, ...(destination.plage ? { plage: destination.plage } : {}), ...(liaison ? { variable: liaison.variable.cle } : {}) },
-          avant, apres: { cle, nom: variable.nom },
+          avant, apres: { cle, nom: nomReel },
           aRelire: {
             axes: emplacement.variant.valeurs, regle: REGLE_D_EMPLACEMENT, avant, proprietaire: emplacement.variant.id, occurrence: emplacement.occurrence.id,
             ...(emplacement.maitre ? { maitre: { preparation: preparation.id, cle: emplacement.maitre.cle, hote } } : {}),
@@ -473,7 +476,7 @@ export function liaisonsDeLaPreparation(preparation: PreparationRangee, releve: 
         }
         const suite = `${cible.champ}${cible.indice === undefined ? '' : `:${cible.indice}`}${cible.plage ? `:${cible.plage.debut}-${cible.plage.fin}` : ''}`;
         corrections.push({
-          id: `preparation:${preparation.id}:${layer.id}:${suite}`, sorte: 'liaison', cible, avant, apres: { cle, nom: variable.nom },
+          id: `preparation:${preparation.id}:${layer.id}:${suite}`, sorte: 'liaison', cible, avant, apres: { cle, nom: nomReel },
           aRelire: { axes: variant.valeurs, regle: REGLE_DE_LIAISON, avant },
         });
       }

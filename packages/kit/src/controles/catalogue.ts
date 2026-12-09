@@ -1,5 +1,6 @@
 /** Les variables de référence et leur état de lecture, indépendamment de Figma. */
 import { collectionUcmReconnue } from '../referentiel/normalisation.js';
+import { formeDuChemin } from '../referentiel/reconnaissance.js';
 import type { Collection } from '../referentiel/architecture.js';
 import { PROFONDEUR_D_ALIAS } from '../emplois/couleur.js';
 
@@ -157,7 +158,10 @@ export function variablesQuiVisent(catalogue: CatalogueDeReference, cle: string)
     .sort((a, b) => compare(nomDeCollection(a), nomDeCollection(b)) || compare(a.nom, b.nom) || compare(a.cle, b.cle));
 }
 
-/** Une clé désigne toujours une variable ; un nom se cherche dans sa collection si elle est précisée. */
+/**
+ * Une clé désigne toujours une variable ; un nom se cherche dans sa collection si elle est précisée. Un nom que plusieurs clés portent (dans le
+ * catalogue, ou dans la collection précisée) ne désigne aucune variable : `'absente'`, jamais la première lue (P31, 3.32).
+ */
 export function variableDuCatalogue(
   catalogue: CatalogueDeReference,
   cleOuNom: string,
@@ -166,9 +170,9 @@ export function variableDuCatalogue(
   const index = indexDesVariables(catalogue);
   const parCle = index.parCle.get(cleOuNom);
   if (parCle) return parCle;
-  const memes = index.parNom.get(cleOuNom);
-  if (!memes) return 'absente';
-  return (collection === undefined ? memes[0] : memes.find((variable) => variable.collection === collection)) ?? 'absente';
+  const memes = index.parNom.get(cleOuNom) ?? [];
+  const retenues = collection === undefined ? memes : memes.filter((variable) => variable.collection === collection);
+  return retenues.length === 1 ? retenues[0] : 'absente';
 }
 
 /**
@@ -279,7 +283,8 @@ function indexDesChemins(catalogue: CatalogueDeReference): IndexDesChemins {
   for (const variable of variables) {
     const collection = collectionParCle(catalogue, variable.collection);
     if (!collection) continue;
-    const chemin = cheminComplet(variable.nom, collection);
+    // La forme du chemin, pas son écriture : `theme/Primary/Solid` et `theme/primary/solid` sont le même chemin (P31, 3.32).
+    const chemin = formeDuChemin(cheminComplet(variable.nom, collection));
     const memes = parChemin.get(chemin);
     if (memes) memes.push(variable); else parChemin.set(chemin, [variable]);
   }
@@ -290,11 +295,12 @@ function indexDesChemins(catalogue: CatalogueDeReference): IndexDesChemins {
 
 /**
  * Toutes les variables de ce chemin complet, dans l'ordre du catalogue, dans la collection `collection` (une clé) si elle est précisée.
- * Lit les deux écritures du nom. Plusieurs variables sous un chemin sont plusieurs clés candidates : l'appelant les garde toutes et pose une
- * question, il n'en retient pas une par son rang.
+ * Lit les deux écritures du nom et ignore la casse (`formeDuChemin`). Plusieurs variables sous un chemin sont plusieurs clés candidates, même si
+ * seule la casse les distingue : l'appelant les garde toutes et pose une question, il n'en retient pas une par son rang. Le nom réel de chaque
+ * candidate se relit par `cheminComplet`.
  */
 export function variablesParCheminComplet(catalogue: CatalogueDeReference, chemin: string, collection?: string): readonly VariableDuCatalogue[] {
-  const memes = indexDesChemins(catalogue).parChemin.get(chemin) ?? [];
+  const memes = indexDesChemins(catalogue).parChemin.get(formeDuChemin(chemin)) ?? [];
   return collection === undefined ? memes : memes.filter((variable) => variable.collection === collection);
 }
 

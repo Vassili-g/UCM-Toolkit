@@ -822,7 +822,11 @@ tokens : une préparation dont aucune variable n'a quitté `a-creer` ne propose
 rien. Une variable créée mais pas encore publiée laisse sa ligne sans case.
 Quand la library publie deux variables qui ne se distinguent que par la casse du
 chemin, aucune n'est liée : la ligne reste sans case et dit au designer de
-garder la bonne dans Figma. Test : `tests/preparationEtCasse.test.ts`.
+garder la bonne dans Figma. La Préparation cherche de même, sans égard à la
+casse, les variables du thème et celles du composant déjà créées : deux
+variables que seule la casse distingue posent une question qui nomme leur
+collection, jamais un choix par leur rang. Le plan range le nom réel de la
+variable choisie. Test : `tests/preparationEtCasse.test.ts`.
 
 Bornes : un fichier qui ne garde pas le journal ne peut pas annuler ses
 créations. Le plugin ne voit pas les usages d'une variable créée dans

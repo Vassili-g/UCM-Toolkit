@@ -76,7 +76,7 @@ export function banc(monde: ReturnType<typeof fichier>, options: { renommer?: Ac
   const appels: number[] = [];
   const acces: Acces = {
     catalogue: async () => catalogue(),
-    publiees: async () => new Map(PALETTES.map((palette) => [`components/alert/color/badge/${palette}/soft/background`, `cle-${palette}`])),
+    publiees: async () => new Map(PALETTES.map((palette) => [`components/alert/color/badge/${palette}/soft/background`, [`cle-${palette}`]])),
     creer: async () => ({ refus: null, collections: [], etats: {}, echecs: [], divergentes: [], creees: 2, remplacees: 0, gardees: 0, sautees: 0, journal: true }),
     renommer: options.renommer ?? (async (corrections) => { appels.push(corrections.length); return ecrireLeLot(corrections, {}, monde.a.api as never); }),
     fichier: () => ({ nom: 'Composants', cle: 'abc' }),

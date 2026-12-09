@@ -87,17 +87,17 @@ const CHEMINS = [
 for (const { prepare, publie, cle } of CHEMINS) {
   test(`P2 : la liaison de « ${prepare} » trouve la variable publiée « ${publie} »`, () => {
     const collection = catalogue.collections[0];
-    const publiees = new Map([[cheminComplet(publie, collection), cle]]);
+    const publiees = new Map([[cheminComplet(publie, collection), [cle]]]);
     const rendu = liaisonsDeLaPreparation(preparation(prepare), releve, publiees);
     assert.deepEqual(rendu.enAttente, []);
-    assert.deepEqual(rendu.corrections.map((correction) => [correction.sorte, correction.apres]), [['liaison', { cle, nom: prepare }]]);
+    assert.deepEqual(rendu.corrections.map((correction) => [correction.sorte, correction.apres]), [['liaison', { cle, nom: cheminComplet(publie, collection) }]]);
   });
 }
 
 // Deux variables publiées de même forme : aucune n'est liée.
 test('deux chemins publiés de même forme ne donnent aucune liaison et une entrée ambiguë', () => {
   const collection = catalogue.collections[0];
-  const publiees = new Map([[cheminComplet('Button/color/background', collection), 'v-1'], [cheminComplet('button/Color/background', collection), 'v-2']]);
+  const publiees = new Map([[cheminComplet('Button/color/background', collection), ['v-1']], [cheminComplet('button/Color/background', collection), ['v-2']]]);
   const rendu = liaisonsDeLaPreparation(preparation('components/button/color/background'), releve, publiees);
   assert.deepEqual(rendu.corrections, []);
   assert.deepEqual(rendu.enAttente.map(({ variable, layer, ambigue }) => [variable, layer, ambigue]), [['components/button/color/background', 'l1', true]]);
@@ -105,7 +105,7 @@ test('deux chemins publiés de même forme ne donnent aucune liaison et une entr
 
 test('un seul chemin publié de cette forme garde sa liaison, sans entrée ambiguë', () => {
   const collection = catalogue.collections[0];
-  const publiees = new Map([[cheminComplet('Button/color/background', collection), 'v-1'], [cheminComplet('Button/color/border', collection), 'v-2']]);
+  const publiees = new Map([[cheminComplet('Button/color/background', collection), ['v-1']], [cheminComplet('Button/color/border', collection), ['v-2']]]);
   const rendu = liaisonsDeLaPreparation(preparation('components/button/color/background'), releve, publiees);
   assert.deepEqual(rendu.enAttente, []);
   assert.deepEqual(rendu.corrections.map((correction) => correction.apres.cle), ['v-1']);
@@ -218,35 +218,49 @@ test('P31 3.31 (4) : deux variables locales de même chemin font échouer la var
   assert.deepEqual(m.a.journal.filter((ligne) => ligne.startsWith('creer:')), []);
 });
 
-test('P31 3.31 (5) : un choix exact dans un catalogue sans doublon traverse la création, le retour et Appliquer jusqu’à la variable créée', async () => {
+/** Le fichier des tokens et la library lue pour un composant Alert à un seul variant : le thème de la library porte `nomsDuTheme`, le fichier des tokens `locales`. */
+interface MondeDeLEcriture {
+  readonly nomsDuTheme: readonly string[];
+  readonly locales: VariableDEcriture[];
+  readonly reponses?: Readonly<Record<string, string>>;
+}
+
+const NOMS_DU_THEME = ['danger/soft/surface/default', 'danger/soft/surface/foreground', 'danger/soft/surface/border', 'danger/soft/solid/default'];
+
+/** La library lue, dont la variable `t<rang>` porte le nom de même rang. */
+const libraryDuTheme = (noms: readonly string[]): CatalogueDeReference => ({
+  version: 1, library: { nom: 'UCM', cle: 'lib' },
+  collections: [
+    { cle: 'c-theme', nom: 'theme', role: 'theme', modes: [], etat: 'lue' },
+    { cle: 'c-layout', nom: 'layout', role: 'layout', modes: [], etat: 'lue' },
+    { cle: 'c-composants', nom: 'components', role: 'components', modes: [{ id: 'l', nom: 'Light' }, { id: 'd', nom: 'Dark' }], etat: 'lue' },
+  ],
+  variables: noms.map((nom, rang) => ({ cle: `t${rang}`, nom, collection: 'c-theme', type: 'COLOR' as const, etat: 'presente' as const })),
+});
+
+const calqueDeLAlert: LayerLu = {
+  id: 'l1', nom: 'container', type: 'FRAME', parent: null, visible: true, opacite: 1, dimensions: { x: 0, y: 0, largeur: 100, hauteur: 40 },
+  peintures: [{ champ: 'fills', indice: 0, type: 'SOLID', visible: true, opacite: 1, blendMode: 'NORMAL', couleur: { r: 1, g: 0, b: 0, a: 1 } }], liaisons: [], valeursEnDur: [],
+};
+const releveDeLAlert: ReleveDeComposant = {
+  version: 1, jeu: { cle: 'jeu-1', id: 'jeu', nom: 'Alert' },
+  proprietes: [{ nom: 'Palette', type: 'VARIANT', valeurs: ['danger'], defaut: 'danger' }, { nom: 'Style', type: 'VARIANT', valeurs: ['soft'], defaut: 'soft' }],
+  variants: [{ id: 'jeu-v0', nom: 'Palette=danger, Style=soft', valeurs: { Palette: 'danger', Style: 'soft' }, modesEffectifs: {}, layers: [calqueDeLAlert] }],
+  lecture: { layersLus: 0, layersNonLus: 0, variantsNonLus: [], manquees: [] }, espaceDeCouleur: 'srgb',
+};
+
+/**
+ * Préparer, ranger, créer dans le fichier des tokens, relire la préparation dans le fichier des composants, puis appliquer, avec les vraies
+ * fonctions et des ports Figma doublés : le parcours de P31 3.31 (5) et 3.32 (4).
+ */
+async function parcourirLaPreparation({ nomsDuTheme, locales, reponses = {} }: MondeDeLEcriture) {
   reinitialiserLAnalyse();
-  // La library lue : le thème porte deux cibles voisines, seule `surface/default` est celle du fond.
-  const library: CatalogueDeReference = {
-    version: 1, library: { nom: 'UCM', cle: 'lib' },
-    collections: [
-      { cle: 'c-theme', nom: 'theme', role: 'theme', modes: [], etat: 'lue' },
-      { cle: 'c-layout', nom: 'layout', role: 'layout', modes: [], etat: 'lue' },
-      { cle: 'c-composants', nom: 'components', role: 'components', modes: [{ id: 'l', nom: 'Light' }, { id: 'd', nom: 'Dark' }], etat: 'lue' },
-    ],
-    variables: ['surface/default', 'surface/foreground', 'surface/border', 'solid/default'].map((fin, rang) => ({
-      cle: `t${rang}`, nom: `danger/soft/${fin}`, collection: 'c-theme', type: 'COLOR' as const, etat: 'presente' as const,
-    })),
-  };
-  const fond: LayerLu = {
-    id: 'l1', nom: 'container', type: 'FRAME', parent: null, visible: true, opacite: 1, dimensions: { x: 0, y: 0, largeur: 100, hauteur: 40 },
-    peintures: [{ champ: 'fills', indice: 0, type: 'SOLID', visible: true, opacite: 1, blendMode: 'NORMAL', couleur: { r: 1, g: 0, b: 0, a: 1 } }], liaisons: [], valeursEnDur: [],
-  };
-  const composant: ReleveDeComposant = {
-    version: 1, jeu: { cle: 'jeu-1', id: 'jeu', nom: 'Alert' },
-    proprietes: [{ nom: 'Palette', type: 'VARIANT', valeurs: ['danger'], defaut: 'danger' }, { nom: 'Style', type: 'VARIANT', valeurs: ['soft'], defaut: 'soft' }],
-    variants: [{ id: 'jeu-v0', nom: 'Palette=danger, Style=soft', valeurs: { Palette: 'danger', Style: 'soft' }, modesEffectifs: {}, layers: [fond] }],
-    lecture: { layersLus: 0, layersNonLus: 0, variantsNonLus: [], manquees: [] }, espaceDeCouleur: 'srgb',
-  };
-  // Le fichier des tokens : la cible du fond et son voisin, sous des identifiants distincts de ceux de la library.
-  const tokens = mondeDeCreation({ locales: [cibleLocale('V:1', 'danger/soft/surface/default', THEME), cibleLocale('V:2', 'danger/soft/surface/foreground', THEME)] });
+  const library = libraryDuTheme(nomsDuTheme);
+  // Le fichier des tokens : ses identifiants ne sont pas ceux de la library.
+  const tokens = mondeDeCreation({ locales });
   const { contexte, messages } = contexteDeTest();
   let analyse = commencerUneAnalyse('jeu-1', ['jeu'], contexte);
-  retenirLesCorrections(analyse, [], composant);
+  retenirLesCorrections(analyse, [], releveDeLAlert);
   const publieesDuFichier = (): CatalogueDeReference => ({
     ...library,
     variables: [...library.variables, ...tokens.a.locales()
@@ -262,32 +276,108 @@ test('P31 3.31 (5) : un choix exact dans un catalogue sans doublon traverse la c
   const traiter = traiterAvec(acces);
   const dernier = <T extends PluginMessage['type']>(type: T) => messages.filter((message) => message.type === type).at(-1) as Extract<PluginMessage, { type: T }>;
 
-  await traiter({ type: 'preparer', analyse, reponses: { 'dossier:soft': 'surface' }, ranger: true }, contexte);
-  const rangee = dernier('preparations').preparations[0];
-  assert.deepEqual(rangee.variables.map(({ nom, cibles }) => [nom, cibles]), [[FOND, { Light: 'theme/danger/soft/surface/default', Dark: 'theme/danger/soft/surface/default' }]]);
+  await traiter({ type: 'preparer', analyse, reponses: { 'dossier:soft': 'surface', ...reponses }, ranger: true }, contexte);
+  const plan = dernier('plan-de-preparation');
+  const rangee = messages.some((message) => message.type === 'preparations') ? dernier('preparations').preparations[0] : undefined;
+  if (!rangee) return { plan, rangee, tokens, dernier };
 
   await traiter({ type: 'creer-variables', preparation: rangee.id }, contexte);
-  assert.deepEqual([dernier('variables-creees').refus, dernier('variables-creees').creees], [null, 1]);
   const creee = tokens.a.locales().find((locale) => locale.name === 'alert/color/danger/soft/background') as unknown as VariableDEcriture;
-  assert.deepEqual(creee.valuesByMode, { [`${COMPOSANTS}:Light`]: alias('V:1'), [`${COMPOSANTS}:Dark`]: alias('V:1') }, 'la création vise la cible choisie, pas son voisin');
 
   // L'écriture périme l'analyse, et le designer rouvre le fichier des composants : une nouvelle analyse retient le même relevé.
   reinitialiserLAnalyse();
   analyse = commencerUneAnalyse('jeu-1', ['jeu'], contexte);
-  retenirLesCorrections(analyse, [], composant);
+  retenirLesCorrections(analyse, [], releveDeLAlert);
   // Le fichier des composants : le calque du relevé, et la variable créée comme seule variable que la library publie.
   const composants = atelierDEcriture({ importables: [{ id: 'V:publiee', key: creee.key, name: creee.name }] });
   const variant = (composants.jeuDeVariants('jeu', ['Palette=danger, Style=soft']).children as Record<string, unknown>[])[0];
   const calque = composants.layer('l1', 'FRAME', { fills: [{ type: 'SOLID', color: { r: 1, g: 0, b: 0 }, boundVariables: {} }] }, variant);
   await traiter({ type: 'lier-preparation', analyse, preparation: rangee.id }, contexte);
   const liaisons = dernier('liaisons-preparees');
-  assert.equal(liaisons.refus, null);
-  assert.deepEqual(liaisons.corrections.map(({ cible, apres }) => [cible.layer, cible.champ, apres.cle, apres.nom]), [['l1', 'fills', creee.key, FOND]]);
-
   const ecritures = ecrituresDeFigma({ liaisons: composants.api as unknown as ApiDeLiaisons });
   await traiterLesCorrections(ecritures)({ type: 'appliquer-corrections', analyse, ids: liaisons.corrections.map(({ id }) => id) }, contexte);
-  const bilan = dernier('corrections-appliquees');
-  assert.deepEqual([bilan.ecrites, bilan.sautees], [1, []]);
-  assert.deepEqual(composants.journal.filter((ligne) => ligne.startsWith('import:') || ligne.startsWith('peinture:')), [`import:${creee.key}`, `peinture:${creee.key}`]);
-  assert.deepEqual(((calque.fills as Array<{ boundVariables: { color?: unknown } }>)[0]).boundVariables.color, alias('V:publiee'));
+  return { plan, rangee, tokens, dernier, creee, composants, calque, liaisons, bilan: dernier('corrections-appliquees') };
+}
+
+test('P31 3.31 (5) : un choix exact dans un catalogue sans doublon traverse la création, le retour et Appliquer jusqu’à la variable créée', async () => {
+  const locales = [cibleLocale('V:1', 'danger/soft/surface/default', THEME), cibleLocale('V:2', 'danger/soft/surface/foreground', THEME)];
+  const parcours = await parcourirLaPreparation({ nomsDuTheme: NOMS_DU_THEME, locales });
+  const { rangee, tokens, dernier, creee, composants, calque, liaisons, bilan } = parcours;
+  assert.deepEqual(rangee!.variables.map(({ nom, cibles }) => [nom, cibles]), [[FOND, { Light: 'theme/danger/soft/surface/default', Dark: 'theme/danger/soft/surface/default' }]]);
+  assert.deepEqual([dernier('variables-creees').refus, dernier('variables-creees').creees], [null, 1]);
+  assert.deepEqual(creee!.valuesByMode, { [`${COMPOSANTS}:Light`]: alias('V:1'), [`${COMPOSANTS}:Dark`]: alias('V:1') }, 'la création vise la cible choisie, pas son voisin');
+  assert.equal(liaisons!.refus, null);
+  assert.deepEqual(liaisons!.corrections.map(({ cible, apres }) => [cible.layer, cible.champ, apres.cle, apres.nom]), [['l1', 'fills', creee!.key, FOND]]);
+  assert.deepEqual([bilan!.ecrites, bilan!.sautees], [1, []]);
+  assert.deepEqual(composants!.journal.filter((ligne) => ligne.startsWith('import:') || ligne.startsWith('peinture:')), [`import:${creee!.key}`, `peinture:${creee!.key}`]);
+  assert.deepEqual(((calque!.fills as Array<{ boundVariables: { color?: unknown } }>)[0]).boundVariables.color, alias('V:publiee'));
+  assert.equal(tokens.a.locales().length, 3);
+});
+
+// P31, 3.32 (B2) : la recherche se fait sans casse, la clé et le nom réel retenus restent jusqu'à l'écriture.
+const MAJUSCULES = 'danger/soft/surface/default'.split('/').map((segment) => `${segment[0].toUpperCase()}${segment.slice(1)}`).join('/');
+
+test('P31 3.32 (4) : une réponse par clé traverse Créer, le retour et Appliquer sous le nom réel de la variable choisie', async () => {
+  // La library et le fichier des tokens portent deux variables que la casse seule distingue.
+  const locales = () => [cibleLocale('V:1', 'danger/soft/surface/default', THEME), cibleLocale('V:3', MAJUSCULES, THEME)];
+  const nomsDuTheme = [...NOMS_DU_THEME, MAJUSCULES];
+  const sansReponse = await parcourirLaPreparation({ nomsDuTheme, locales: locales() });
+  assert.equal(sansReponse.rangee, undefined, 'deux clés pour une forme : rien n’est rangé tant que le designer n’a pas choisi');
+  assert.deepEqual(sansReponse.plan.plan?.questions.find(({ id }) => id === `cible:${FOND}`)?.candidats,
+    [{ cle: 't4', collection: 'theme', nom: `theme/${MAJUSCULES}` }, { cle: 't0', collection: 'theme', nom: 'theme/danger/soft/surface/default' }]);
+
+  const { rangee, creee, liaisons, bilan, composants, calque, dernier } = await parcourirLaPreparation({ nomsDuTheme, locales: locales(), reponses: { [`cible:${FOND}`]: 't4' } });
+  assert.deepEqual(rangee!.variables.map(({ nom, cibles }) => [nom, cibles]), [[FOND, { Light: `theme/${MAJUSCULES}`, Dark: `theme/${MAJUSCULES}` }]], 'le plan range le nom réel de la variable choisie');
+  assert.deepEqual([dernier('variables-creees').refus, dernier('variables-creees').creees], [null, 1]);
+  assert.deepEqual(creee!.valuesByMode, { [`${COMPOSANTS}:Light`]: alias('V:3'), [`${COMPOSANTS}:Dark`]: alias('V:3') }, 'la création vise la variable écrite en capitales, pas sa jumelle');
+  assert.deepEqual(liaisons!.corrections.map(({ apres }) => [apres.cle, apres.nom]), [[creee!.key, FOND]]);
+  assert.deepEqual([bilan!.ecrites, bilan!.sautees], [1, []]);
+  assert.deepEqual(((calque!.fills as Array<{ boundVariables: { color?: unknown } }>)[0]).boundVariables.color, alias('V:publiee'));
+  assert.deepEqual(composants!.journal.filter((ligne) => ligne.startsWith('import:')), [`import:${creee!.key}`]);
+});
+
+test('P31 3.32 (5) : une cible renommée entre le plan et Créer fait sauter la création, sans variable écrite', async () => {
+  const prep = preparationDuFond();
+  const cibles = { Light: `theme/${MAJUSCULES}`, Dark: `theme/${MAJUSCULES}` };
+  const planifiee: PreparationRangee = { ...prep, variables: [{ ...prep.variables[0], cibles }] };
+  // Le fichier porte encore la variable, sous le nom que le plan a lu : elle est liée.
+  const intacte = mondeDeCreation({ locales: [cibleLocale('V:3', MAJUSCULES, THEME)] });
+  assert.deepEqual([(await intacte.creer(planifiee)).creees, intacte.a.journal.filter((ligne) => ligne.startsWith('creer:')).length], [1, 1]);
+  // Le designer l'a renommée en minuscules depuis : la recherche exacte ne la retrouve plus.
+  const renommee = mondeDeCreation({ locales: [cibleLocale('V:3', 'danger/soft/surface/default', THEME)] });
+  const rendu = await renommee.creer(planifiee);
+  assert.deepEqual(rendu.echecs, [{ nom: FOND, motif: 'cible-introuvable' }]);
+  assert.deepEqual([rendu.creees, renommee.a.journal.filter((ligne) => ligne.startsWith('creer:'))], [0, []]);
+});
+
+test('P31 3.32 (3) : une variable du composant déjà là sous une autre casse est réemployée, deux variables que la casse distingue ne se départagent pas', async () => {
+  const modes = (cible: string) => ({ [`${COMPOSANTS}:Light`]: alias(cible), [`${COMPOSANTS}:Dark`]: alias(cible) });
+  const existante = { ...cibleLocale('V:2', 'Alert/Color/Danger/Soft/Background', COMPOSANTS), valuesByMode: modes('V:1') };
+  const cible = cibleLocale('V:1', 'danger/soft/surface/default', THEME);
+  const seule = mondeDeCreation({ locales: [cible, existante] });
+  const rendu = await seule.creer();
+  assert.deepEqual([rendu.refus, rendu.creees, rendu.gardees, rendu.echecs], [null, 0, 1, []]);
+  assert.equal(rendu.etats[FOND], 'existe-identique');
+  assert.deepEqual(seule.a.journal.filter((ligne) => ligne.startsWith('creer:')), [], 'aucun doublon sous la casse du plan');
+
+  const jumelle = { ...cibleLocale('V:4', 'alert/color/danger/soft/background', COMPOSANTS), valuesByMode: modes('V:1') };
+  const deux = mondeDeCreation({ locales: [cible, existante, jumelle] });
+  const ambigu = await deux.creer();
+  assert.deepEqual([ambigu.echecs, ambigu.creees], [[{ nom: FOND, motif: 'variable-ambigue' }], 0]);
+
+  // Le retour lie la variable publiée sous sa casse, et garde son nom réel.
+  const publiees = variablesPubliees({
+    ...libraryDuTheme(NOMS_DU_THEME),
+    variables: [{ cle: 'k-existante', nom: 'Alert/Color/Danger/Soft/Background', collection: 'c-composants', type: 'COLOR', etat: 'non-chargee' }],
+  });
+  const lie = liaisonsDeLaPreparation(preparationDuFond(), releveDeLAlert, publiees);
+  assert.deepEqual(lie.corrections.map(({ apres }) => [apres.cle, apres.nom]), [['k-existante', 'components/Alert/Color/Danger/Soft/Background']]);
+});
+
+test('P31 3.32 : les chemins publiés se donnent avec une liste de clés, jamais une chaîne', () => {
+  type Publiees = Parameters<typeof liaisonsDeLaPreparation>[2];
+  // @ts-expect-error une clé seule s'écrit comme liste : une chaîne se lirait lettre à lettre.
+  const chaine: Publiees = new Map([['components/button/color/background', 'v-1']]);
+  const liste: Publiees = new Map([['components/button/color/background', ['v-1']]]);
+  assert.equal(liste.size, chaine.size);
 });

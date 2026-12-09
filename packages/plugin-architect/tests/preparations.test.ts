@@ -169,7 +169,7 @@ const releve = (layers: LayerLu[] = [layer('l1')]): ReleveDeComposant => ({
 });
 
 test('une variable publiée donne une liaison ; une variable pas encore publiée laisse sa ligne sans case', () => {
-  const publiee = liaisonsDeLaPreparation(preparation(), releve(), new Map([['components/alert/color/danger/soft/background', 'cle-1']]));
+  const publiee = liaisonsDeLaPreparation(preparation(), releve(), new Map([['components/alert/color/danger/soft/background', ['cle-1']]]));
   assert.deepEqual(publiee.corrections.map(({ sorte, cible, apres }) => [sorte, cible.layer, cible.champ, apres]), [['liaison', 'l1', 'fills', { cle: 'cle-1', nom: 'components/alert/color/danger/soft/background' }]]);
   assert.deepEqual(publiee.enAttente, []);
   const attente = liaisonsDeLaPreparation(preparation(), releve(), new Map());
@@ -180,7 +180,7 @@ test('une variable publiée donne une liaison ; une variable pas encore publiée
 });
 
 test('un layer disparu ou un champ déjà lié est écarté, non proposé de nouveau', () => {
-  const publiees = new Map([['components/alert/color/danger/soft/background', 'cle-1']]);
+  const publiees = new Map([['components/alert/color/danger/soft/background', ['cle-1']]]);
   assert.equal(liaisonsDeLaPreparation(preparation(), releve([layer('autre')]), publiees).ecartees, 1);
   const lie = layer('l1', { liaisons: [{ champ: 'fills', indice: 0, variable: 'cle-1' } as never] });
   const rendu = liaisonsDeLaPreparation(preparation(), releve([lie]), publiees);

@@ -55,8 +55,8 @@ type MessageLiaisons = Extract<MessageDePreparation, { type: 'liaisons-preparees
 export interface Acces {
   /** Le catalogue du plan : theme, layout et components, valeurs chargées pour ce qui sert ; `null` quand rien ne se lit. */
   catalogue(contexte: Contexte, releve: Releve): Promise<CatalogueDeReference | null>;
-  /** Les clés des variables de `components` que la library publiée porte, par chemin complet (`components/Button/…`) ; `null` quand la library ne se lit pas. Une clé seule peut s'écrire comme chaîne. */
-  publiees(contexte: Contexte): Promise<ReadonlyMap<string, string | readonly string[]> | null>;
+  /** Les clés des variables de `components` que la library publiée porte, par chemin complet réel (`components/Button/…`), casse comprise ; `null` quand la library ne se lit pas. */
+  publiees(contexte: Contexte): Promise<ReadonlyMap<string, readonly string[]> | null>;
   creer(preparation: PreparationRangee, options: OptionsDeCreation): Promise<ResultatDeCreation>;
   /** Écrit les renommages de calques que les réponses de nom demandent, en un seul lot et sous un seul point d'annulation. */
   renommer(corrections: readonly Correction[]): Promise<ResultatDUnLot>;
@@ -351,7 +351,7 @@ async function lier(demande: Extract<DemandeDePreparation, { type: 'lier-prepara
   if (!releve) return rendre('analyse-perimee');
   if (preparation.source.jeu.cle !== analyse.sujet) return rendre('autre-composant');
   if (!documentEnUcmComplet(contexte.figma.root)) return rendre('hors-ucm');
-  let publiees: ReadonlyMap<string, string | readonly string[]> | null;
+  let publiees: ReadonlyMap<string, readonly string[]> | null;
   try { publiees = await acces.publiees(contexte); } catch { publiees = null; }
   if (correctionsDeLAnalyse(analyse) === null) return rendre('analyse-perimee');
   if (!publiees) return rendre('library-illisible');

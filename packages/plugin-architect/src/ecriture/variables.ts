@@ -16,15 +16,17 @@
  * reste telle quelle tant que `reponses['existante:<nom>']` ne vaut pas `garder` (elle est comptée gardée) ou `remplacer` (ses alias
  * sont réécrits, état `creee`). Une variable absente est créée, alias compris, puis `creee`. Une création interrompue se reprend
  * donc sans doublon. Une variable dont la cible ou le mode manque, ou dont l'écriture lève, est `echec` ; les autres s'écrivent.
- * Deux variables locales de même chemin complet (cible, ou variable existante) ne se départagent pas : la variable concernée est `echec`
- * (`cible-ambigue`, `variable-ambigue`).
+ * Une cible se retrouve par le chemin réel que le plan a rangé, casse comprise : renommée depuis le plan, elle est introuvable et la variable
+ * est `echec` (`cible-introuvable`). La variable existante se cherche par la forme de son chemin, sans égard à la casse (`formeDuChemin`) : une
+ * variable déjà là sous une autre casse est réemployée, jamais doublée. Deux variables locales de même chemin (cible), ou de même forme de
+ * chemin (variable existante), ne se départagent pas : la variable concernée est `echec` (`cible-ambigue`, `variable-ambigue`).
  *
  * Les variables créées et les alias réécrits entrent ensemble dans le journal de structure (`journal.ts`), après les écritures,
  * puis un seul point d'annulation se pose. `journal: false` dit que le fichier n'a pas pu garder le journal : les écritures
  * existent alors sans annulation possible.
  */
 import { cheminComplet, nomDansFigma } from '@ucm-kit/core/controles';
-import { collectionUcmReconnue, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
+import { collectionUcmReconnue, documentEnUcmComplet, formeDuChemin } from '@ucm-kit/core/referentiel';
 
 import { couleurComposee } from 'ucm-plugin-socle/src/composant/variables';
 
@@ -231,7 +233,8 @@ async function creerLesVariablesDeLaPreparation(preparation: PreparationRangee, 
     if (manquante) { echec(entree.nom, 'cible-introuvable'); continue; }
     if ([...visees.values()].some((cible) => cible.resolvedType !== entree.type)) { echec(entree.nom, 'type-incompatible'); continue; }
 
-    const existantes = locales.filter((variable) => variable.variableCollectionId === destination.id && cheminDe(variable) === entree.nom);
+    const formeDeLEntree = formeDuChemin(entree.nom);
+    const existantes = locales.filter((variable) => variable.variableCollectionId === destination.id && formeDuChemin(cheminDe(variable)) === formeDeLEntree);
     if (existantes.length > 1) { echec(entree.nom, 'variable-ambigue'); continue; }
     const [existante] = existantes;
     if (existante) {

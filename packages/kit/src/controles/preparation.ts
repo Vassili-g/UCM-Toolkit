@@ -7,7 +7,7 @@ import { cranDeLaVariable, DOSSIERS, ETATS, VARIABLES_DU_THEME, type VariableDuT
 import { REGISTRE_PALETTES_COMPOSANT, type Collection } from '../referentiel/architecture.js';
 import { PREFIXES_DE_PIECE_INTERNE } from '../referentiel/composition.js';
 import { citeParUneRegleDIcone, nomParDefautDeFigma, type NomsDesIcones } from '../referentiel/layers.js';
-import { formeReconnue, termeReconnu } from '../referentiel/reconnaissance.js';
+import { formeDuChemin, formeReconnue, termeReconnu } from '../referentiel/reconnaissance.js';
 import { MODES, PROFILS, REGISTRE_ETATS, REGISTRE_ROLES, REGISTRE_STATUTS, REGISTRE_TAILLES } from '../referentiel/vocabulaire.js';
 import { cheminComplet, cheminDansLaCollection, collectionParCle, variableDuCatalogue, variablesParCheminComplet, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
 import { candidatDeLongueur, classerLesCandidats, EGALITE_EN_PIXELS, indexDeLongueurs } from './candidatsDeLongueur.js';
@@ -196,8 +196,11 @@ const FAMILLES_DE_TAILLE = { sizing: 'sizing', radius: 'radius', stroke: 'stroke
 type Role = 'background' | 'foreground' | 'border' | 'icon';
 type Famille = keyof typeof FAMILLES_DE_TAILLE;
 
-/** `cle` : la variable du catalogue que ce choix désigne ; deux choix de même nom et de clés différentes sont deux candidats. */
-interface Choix { nom: string; cle?: string; vise: ViseDePreparation }
+/**
+ * `nom` : le chemin réel de la variable du catalogue, tel que le fichier l'écrit (casse comprise) ; `cle` : la variable que ce choix désigne ;
+ * `collection` : le nom de sa collection. Deux choix de même forme de chemin et de clés différentes sont deux candidats.
+ */
+interface Choix { nom: string; cle?: string; collection?: string; vise: ViseDePreparation }
 /** Ce qu'une entrée a trouvé comme cible : un seul choix exact, plusieurs, ou aucun. */
 interface Brouillon {
   nom: string; type: 'COLOR' | 'FLOAT'; choix: Choix[]; attend: string[]; concerne: LieuDePreparation;
@@ -297,8 +300,9 @@ export function preparerLesTokens(
 
   // Palettes : reconnues par le registre, ou nommées par le designer.
   const palettesDuTheme = (): { nom: string }[] => [...new Set(cheminsDuTheme().filter((chemin) => chemin.length > 1).map((chemin) => chemin[0]))].map((nom) => ({ nom }));
+  // La palette et l'intensité se lisent sans casse, comme le chemin de la variable que `themesAvec` cherche ensuite (P31, 3.32).
   const intensitesDe = (palette: string): string[] => PROFILS.filter((intensite) =>
-    cheminsDuTheme().some((chemin) => chemin.length > 2 && chemin[0] === palette && chemin[1] === intensite));
+    cheminsDuTheme().some((chemin) => chemin.length > 2 && formeReconnue(chemin[0]) === formeReconnue(palette) && formeReconnue(chemin[1]) === formeReconnue(intensite)));
 
   function paletteDe(valeur: string | undefined): { segment?: string; theme?: string; attend?: string } {
     if (valeur === undefined && !axes.palette) {
@@ -618,8 +622,12 @@ export function preparerLesTokens(
     }
   }
 
-  /** Les variables de couleur du thème qui portent ce chemin : une seule clé est une cible exacte, plusieurs sont des candidates. */
+  /** Les variables de couleur du thème qui portent ce chemin, sans égard à la casse : une seule clé est une cible exacte, plusieurs sont des candidates. */
   const themesAvec = (nom: string): VariableDuCatalogue[] => variablesParCheminComplet(catalogue, nom).filter((variable) => clesDuTheme.has(variable.collection) && variable.type === 'COLOR');
+  /** Le nom de la collection d'une variable du catalogue, `undefined` quand le catalogue ne la porte pas. */
+  const nomDeLaCollection = (variable: VariableDuCatalogue): string | undefined => collectionParCle(catalogue, variable.collection)?.nom;
+  /** Le chemin réel d'une variable lue par `variablesParCheminComplet` : sa collection est connue, car l'index ne retient que celles-là. */
+  const cheminReel = (variable: VariableDuCatalogue): string => cheminComplet(variable.nom, collectionParCle(catalogue, variable.collection)!);
 
   for (const { variant, layer, peinture, role, attend, emplacement } of trouvailles) {
     // La cible d'un emplacement d'instance lit les axes de l'occurrence ; les noms d'élément et les lieux gardent le variant de l'hôte.
@@ -658,7 +666,11 @@ export function preparerLesTokens(
     const trouvees = cible !== undefined && VARIABLES_DU_THEME.includes(variable as VariableDuTheme) ? themesAvec(cible) : [];
     const existe = trouvees.length > 0;
     const choix: Choix[] = existe && variable
-      ? trouvees.map((trouvee) => ({ nom: cible!, cle: trouvee.cle, vise: { nom: cible!, crans: { light: cranDeLaVariable(variable, 'light', 'normal'), dark: cranDeLaVariable(variable, 'dark', 'normal') } } }))
+      ? trouvees.map((trouvee) => {
+        // Le plan garde le nom réel de la variable : l'écriture la retrouve par ce nom exact, quelle que soit la casse que les règles écrivent.
+        const reel = cheminReel(trouvee);
+        return { nom: reel, cle: trouvee.cle, collection: nomDeLaCollection(trouvee), vise: { nom: reel, crans: { light: cranDeLaVariable(variable, 'light', 'normal'), dark: cranDeLaVariable(variable, 'dark', 'normal') } } };
+      })
       : [];
     brouillons.push({
       nom, type: 'COLOR', choix, attend: attendus,
@@ -706,7 +718,7 @@ export function preparerLesTokens(
     brouillons.push({
       nom, type: 'FLOAT', choix: candidats.map((variable) => {
         const chemin = cheminComplet(variable.nom, collectionParCle(catalogue, variable.collection) ?? layout!);
-        return { nom: chemin, cle: variable.cle, vise: { nom: chemin, valeur } };
+        return { nom: chemin, cle: variable.cle, collection: nomDeLaCollection(variable), vise: { nom: chemin, valeur } };
       }),
       attend: element.attend ? [element.attend] : [], concerne: lieu,
       ordre: 'taille', taille: { champ: champDuLieu, famille: FAMILLES_DE_TAILLE[famille], valeur },
@@ -749,17 +761,21 @@ export function preparerLesTokens(
       const id = `cible:${nom}`;
       const reponse = reponses[id];
       const choix = [...retenu.values()];
-      // Une réponse est la clé du candidat, ou son nom quand aucun autre candidat ne le porte.
+      // Une réponse est la clé du candidat, ou son nom quand aucun autre candidat ne le porte exactement.
       const memeNom = choix.filter((candidat) => candidat.nom === reponse);
       const choisi = reponse ? retenu.get(reponse) ?? (memeNom.length === 1 ? memeNom[0] : undefined) : undefined;
       if (choisi) {
         vise = choisi.vise;
         cleVisee = choisi.cle;
       } else {
-        const partages = new Set(choix.filter((candidat) => choix.some((autre) => autre !== candidat && autre.nom === candidat.nom)).map((candidat) => candidat.nom));
+        // Deux candidats se partagent un chemin quand seule la casse ou la collection les distingue : ils se répondent par leur clé et se montrent par leur collection.
+        const partages = new Set(choix.filter((candidat) => choix.some((autre) => autre !== candidat && formeDuChemin(autre.nom) === formeDuChemin(candidat.nom))).map((candidat) => formeDuChemin(candidat.nom)));
         const rangees = partages.size === 0 ? choix : [...choix].sort((a, b) => compare(a.nom, b.nom) || compare(a.cle ?? '', b.cle ?? ''));
         ajouterQuestion(questions, {
-          id, candidats: rangees.map((candidat) => ({ ...(candidat.cle !== undefined && partages.has(candidat.nom) ? { cle: candidat.cle } : {}), nom: candidat.nom })), indice: `${nom} : quel token ?`,
+          id, candidats: rangees.map((candidat) => ({
+            ...(candidat.cle !== undefined && partages.has(formeDuChemin(candidat.nom)) ? { cle: candidat.cle, ...(candidat.collection === undefined ? {} : { collection: candidat.collection }) } : {}),
+            nom: candidat.nom,
+          })), indice: `${nom} : quel token ?`,
         });
         attend.push(id);
       }
@@ -772,7 +788,10 @@ export function preparerLesTokens(
       const id = `variable:${nom}`;
       existante = existantes.find((candidate) => candidate.cle === reponses[id]);
       if (!existante) {
-        ajouterQuestion(questions, { id, candidats: [...existantes].sort((a, b) => compare(a.cle, b.cle)).map(({ cle }) => ({ cle, nom })), indice: nom });
+        const candidats = existantes.map((candidate) => ({ cle: candidate.cle, collection: nomDeLaCollection(candidate), nom: cheminReel(candidate) }))
+          .sort((a, b) => compare(a.nom, b.nom) || compare(a.cle, b.cle))
+          .map(({ cle, collection, nom: nomReel }) => ({ cle, ...(collection === undefined ? {} : { collection }), nom: nomReel }));
+        ajouterQuestion(questions, { id, candidats, indice: nom });
         attend.push(id);
       }
     }

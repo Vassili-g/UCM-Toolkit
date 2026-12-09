@@ -316,7 +316,7 @@ test('P31 3.31 (1) : deux collections theme qui portent le même chemin donnent 
   assert.deepEqual(resultat.collectionsEnDouble, [{ role: 'theme', retenue: 'theme', ignoree: 'theme-bis' }]);
   assert.equal(resultat.variables[0].vise, null);
   const question = resultat.questions.find(({ id }) => id === 'cible:components/alert/color/danger/soft/background');
-  assert.deepEqual(question?.candidats, [{ cle: 'v0', nom: 'theme/danger/soft/surface/default' }, { cle: 'z0', nom: 'theme/danger/soft/surface/default' }]);
+  assert.deepEqual(question?.candidats, [{ cle: 'v0', collection: 'theme', nom: 'theme/danger/soft/surface/default' }, { cle: 'z0', collection: 'theme-bis', nom: 'theme/danger/soft/surface/default' }]);
   // Une réponse par clé désigne exactement une variable ; la même réponse vaut dans l'autre ordre du catalogue.
   const base = deuxCollections('theme');
   const inverse = { ...base, variables: [...base.variables].reverse() };
@@ -356,7 +356,7 @@ test('P31 3.31 (1) : deux variables de même chemin dans deux collections compon
     const resultat = preparerLesTokens(alert(), deuxCollectionsDeComposants({ inverse }), reponses);
     const id = 'variable:components/alert/color/danger/soft/background';
     const question = resultat.questions.find((candidate) => candidate.id === id);
-    assert.deepEqual(question?.candidats, [{ cle: 'c0', nom: 'components/alert/color/danger/soft/background' }, { cle: 'c1', nom: 'components/alert/color/danger/soft/background' }]);
+    assert.deepEqual(question?.candidats, [{ cle: 'c0', collection: 'components', nom: 'components/alert/color/danger/soft/background' }, { cle: 'c1', collection: 'components-2', nom: 'components/alert/color/danger/soft/background' }]);
     assert.ok(resultat.variables[0].attend.includes(id), 'la variable attend la réponse');
     // Une réponse par clé retient la variable existante visée : elle ne vise pas le choix, donc la question de remplacement suit.
     const repondu = preparerLesTokens(alert(), deuxCollectionsDeComposants({ inverse }), { ...reponses, [id]: 'c1' });
@@ -368,6 +368,57 @@ test('P31 3.31 (1) : deux variables de même chemin dans deux collections compon
 test('P31 3.31 (2) : deux collections components de la library bloquent la Préparation, celles d’un fichier sans library gardent leur choix de destination', () => {
   assert.deepEqual(preparerLesTokens(alert(), deuxCollectionsDeComposants(), reponses).collectionsEnDouble, [{ role: 'components', retenue: 'components', ignoree: 'components-2' }]);
   assert.deepEqual(preparerLesTokens(alert(), deuxCollectionsDeComposants({ library: false }), reponses).collectionsEnDouble, []);
+});
+
+// P31, 3.32 (B2) : le thème et les variables du composant se cherchent sans casse, et le nom réel du fichier est celui qui reste.
+const FOND_D_ALERT = 'components/alert/color/danger/soft/background';
+const enCapitales = (entree: EntreeDeVariable): EntreeDeVariable => ({
+  ...entree, nom: entree.nom.split('/').map((segment, rang) => (rang === 0 ? segment : `${segment[0].toUpperCase()}${segment.slice(1)}`)).join('/'),
+});
+
+test('P31 3.32 (1) : un thème écrit en capitales vise la même variable qu’un thème en minuscules, sous son nom réel', () => {
+  const minuscules = preparerLesTokens(alert(), catalogue(...complet('soft')), reponses);
+  const capitales = preparerLesTokens(alert(), catalogue(...complet('soft').map(enCapitales)), reponses);
+  const fond = (resultat: typeof minuscules) => resultat.variables.find(({ nom }) => nom === FOND_D_ALERT);
+  assert.equal(fond(minuscules)?.vise?.nom, 'theme/danger/soft/surface/default');
+  assert.equal(fond(capitales)?.vise?.nom, 'theme/Danger/Soft/Surface/Default', 'le nom réel du fichier reste');
+  assert.deepEqual(fond(capitales)?.vise?.crans, fond(minuscules)?.vise?.crans);
+  assert.deepEqual([capitales.questions, capitales.couleursSansCible], [[], []]);
+  assert.deepEqual(capitales.variables.map(({ nom, statut, attend }) => [nom, statut, attend]), minuscules.variables.map(({ nom, statut, attend }) => [nom, statut, attend]));
+  // La même clé : une variable du composant qui vise `v0` (surface/default) est reconnue comme visant ce choix.
+  const existante: EntreeDeVariable = { nom: FOND_D_ALERT, collection: 'components', alias: 'v0' };
+  assert.equal(preparerLesTokens(alert(), catalogue(...complet('soft').map(enCapitales), existante), reponses).variables[0].statut, 'existe');
+});
+
+test('P31 3.32 (2) : deux variables du thème qui ne diffèrent que par la casse donnent une question qui liste leurs deux clés', () => {
+  const base = catalogue(...complet('soft'));
+  const jumelle = { cle: 'j0', nom: 'theme/Danger/Soft/Surface/Default', collection: 'theme', type: 'COLOR' as const, etat: 'presente' as const };
+  for (const variables of [[...base.variables, jumelle], [jumelle, ...base.variables]]) {
+    const resultat = preparerLesTokens(alert(), { ...base, variables }, reponses);
+    const question = resultat.questions.find(({ id }) => id === `cible:${FOND_D_ALERT}`);
+    assert.deepEqual(question?.candidats, [
+      { cle: 'j0', collection: 'theme', nom: 'theme/Danger/Soft/Surface/Default' }, { cle: 'v0', collection: 'theme', nom: 'theme/danger/soft/surface/default' },
+    ], 'les deux clés, rangées par nom puis par clé : l’ordre du catalogue ne change rien');
+    assert.equal(resultat.variables[0].vise, null);
+    // Une réponse par clé retient exactement cette variable, sous son nom réel.
+    for (const [cle, nom] of [['j0', 'theme/Danger/Soft/Surface/Default'], ['v0', 'theme/danger/soft/surface/default']]) {
+      const repondu = preparerLesTokens(alert(), { ...base, variables }, { ...reponses, [`cible:${FOND_D_ALERT}`]: cle });
+      assert.equal(repondu.variables[0].vise?.nom, nom, cle);
+      assert.deepEqual(repondu.questions, []);
+    }
+  }
+});
+
+test('P31 3.32 : une variable du composant déjà là sous une autre casse est la variable existante, sans doublon', () => {
+  const existante: EntreeDeVariable = { nom: 'Alert/Color/Danger/Soft/Background', collection: 'components', alias: 'v0' };
+  const resultat = preparerLesTokens(alert(), catalogue(...complet('soft'), existante), reponses);
+  assert.deepEqual([resultat.variables[0].nom, resultat.variables[0].statut, resultat.questions], [FOND_D_ALERT, 'existe', []]);
+  // Deux variables du composant qui ne diffèrent que par la casse : une question, jamais la première lue.
+  const jumelle: EntreeDeVariable = { nom: 'alert/color/danger/soft/background', collection: 'components', alias: 'v0' };
+  const deux = preparerLesTokens(alert(), catalogue(...complet('soft'), existante, jumelle), reponses);
+  const question = deux.questions.find(({ id }) => id === `variable:${FOND_D_ALERT}`);
+  assert.deepEqual(question?.candidats.map(({ nom }) => nom), ['components/Alert/Color/Danger/Soft/Background', 'components/alert/color/danger/soft/background'], 'chaque candidate porte son nom réel');
+  assert.ok(question?.candidats.every((candidat) => candidat.cle !== undefined && candidat.collection === 'components'));
 });
 
 test('une collection par rôle ne signale rien', () => {
