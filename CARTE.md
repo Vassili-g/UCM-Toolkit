@@ -30,7 +30,7 @@ L'inventaire du dépôt, vue générée sans autorité : chaque section nomme le
 - page.css : feuille de la page
 - page.js : script de la page : panneau des variables, trajet du Button, feuille de route, filtres, destinataires
 - package.json : marque le dossier en ESM, pour que `npm run vues` charge le générateur
-- sources.json : les fichiers dont la page dépend, lus par `npm run agents:diff` (« Vues à régénérer »)
+- sources.json : les fichiers dont la page dépend, par vue et par section du gabarit, lus par `npm run agents:diff` (« Vues à régénérer », « Sections de l'inventaire à relire »)
 
 ## docs/notes/
 - Archives/ : notes archivées

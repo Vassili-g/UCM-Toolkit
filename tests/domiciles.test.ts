@@ -36,6 +36,7 @@ import {
   lignesDuGroupe,
   lire,
   normaliser,
+  verifierSections,
 } from '../scripts/agents-contexte.mjs';
 
 const racine = path.resolve(__dirname, '..');
@@ -388,4 +389,26 @@ test("diff nomme les vues à régénérer dont une source change, et « aucune �
 test("le domaine explorateur demande npm run vues, les codes de constat nourrissant l'inventaire", () => {
   const explorateur = (manifeste.domaines as Domaine[] & { verifications: string[] }[]).find((d) => d.id === 'explorateur') as unknown as { verifications: string[] };
   assert.ok(explorateur.verifications.includes('npm run vues'));
+});
+
+const sourcesInventaire = JSON.parse(fs.readFileSync(path.join(racine, 'docs/inventaire/sources.json'), 'utf8'));
+const gabaritInventaire = fs.readFileSync(path.join(racine, 'docs/inventaire/gabarit.html'), 'utf8');
+const sectionsRelues = (modifies: string[]) =>
+  diff(manifeste, { modifies, supprimes: [] }, contexte, () => [], sourcesInventaire)["Sections de l'inventaire à relire"];
+
+test("diff nomme la section contrat quand un fichier du format change", () => {
+  assert.ok(sectionsRelues(['packages/kit/src/format/types.ts']).includes('contrat (gabarit.html)'));
+  assert.ok(sectionsRelues(['docs/format/FORMAT.md']).includes('contrat (gabarit.html)'));
+});
+
+test("diff ne nomme aucune section pour un fichier hors de tous les motifs", () => {
+  assert.deepEqual(sectionsRelues(['LICENSE-INCONNUE.txt']), []);
+});
+
+test("un identifiant de sections absent du gabarit est refusé et nommé", () => {
+  assert.doesNotThrow(() => verifierSections(sourcesInventaire, gabaritInventaire));
+  assert.throws(
+    () => verifierSections({ sections: { inexistante: ['x'] } }, gabaritInventaire),
+    /inexistante/,
+  );
 });
