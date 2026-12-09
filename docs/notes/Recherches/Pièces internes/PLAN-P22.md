@@ -367,7 +367,7 @@ Les lanceurs de tests des paquets ne découvrent que les fichiers `*.test.ts` et
   - Tests d'abord : une icône dont la liaison a sauté dans une pièce reçoit le constat ; une icône échangée sans repeint n'en reçoit aucun.
   - Commandes : `npm run test --workspace @ucm-kit/core`, `npm run test:paquet -- architect`.
   - Dépend de : 0.11, 8.1. Agent : `implementeur-exigeant`.
-- [ ] 8.4 (attend P31). Les emplacements de pièce entrent dans « Relier le composant », et la liaison s'écrit selon 0.15. Le lot A de P31 (case 3.2a de son plan) livre cette case, qui se coche de son hash.
+- [x] 8.4 Les emplacements de pièce entrent dans « Relier le composant », et la liaison s'écrit selon 0.15. Le lot A1 de P31 (case 3.21 de son plan) livre cette case. (4778b008)
 - [ ] 8.5 (attend P31). Les constats de 8.2 et 8.3 valent dans un fichier libre, avec le dossier que le designer désigne. La case part avec le mode structure libre dans l'étape 5 du plan de P31 (P31b), après la première vague de P30, et se coche du hash de son lot.
 
 ## Étape 9. Documents
