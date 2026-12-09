@@ -134,7 +134,7 @@ Formes d'objets nouvelles, toutes construites comme les mentions de P42 (un sign
 
 ## Étape 8. Page des constats
 
-- [ ] 8.1 Lot 12, page générée. Agent : `implementeur`. Dépend de : 4.4, 5.1, 6.1.
+- [x] 8.1 Lot 12, page générée. (41ba3210) Agent : `implementeur`. Dépend de : 4.4, 5.1, 6.1.
   - Objectif : `npm run vues` génère une page qui montre une carte par code et genre, rendue par le socle sur des composants réalistes (règle D), liée depuis [INVENTAIRE-UCM.html](../../../../INVENTAIRE-UCM.html). Un test de fraîcheur la tient.
   - Fin : `npm test`, `npm run vues`.
 
