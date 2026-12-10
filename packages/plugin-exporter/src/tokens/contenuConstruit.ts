@@ -43,8 +43,8 @@ export function construireLeContenu(lecture: LectureDesVariables, choix: EtatDuC
   }
 }
 
-/** Le refus quand le contenu relu n'est plus celui que le pied annonçait : le fichier ou le choix a changé. Texte provisoire (7.1). */
-export const CONTENU_CHANGE = 'Le fichier ou le choix a changé depuis l’affichage. Actualisez, puis publiez.';
+/** Le refus quand le fichier ou le choix a changé depuis le contenu annoncé par le pied. */
+export const CONTENU_CHANGE = 'Le fichier ou le choix a changé depuis l’affichage. Actualisez dans le plugin avant de publier.';
 
 /**
  * Ce que la vérification rend : le contenu à écrire avec ses avertissements, ou le refus à dire au designer. `points` : les
@@ -77,19 +77,18 @@ function clesNommees(lecture: LectureDesVariables, points: readonly PointACorrig
 function refusDesPoints(points: readonly PointACorriger[]): string {
   const autres = points.length - 1;
   const suite = autres === 0 ? '' : ` ${autres === 1 ? '1 autre point bloquant suit' : `${autres} autres points bloquants suivent`}.`;
-  return `Le fichier de tokens ne part pas. ${phraseDe(points[0])}${suite}`;
+  return `La publication du fichier de tokens est bloquée. ${phraseDe(points[0])}${suite}`;
 }
 
 /**
- * Le refus d'une cible de library que Figma ne rend pas : le premier constat en entier, le nombre des autres. Texte provisoire
- * (7.1, `_local/p23/TEXTES-HORS-CATALOGUE.txt`) ; l'interface porte déjà le constat complet sur sa carte.
+ * Le refus d'une cible de library que Figma ne rend pas : le premier constat en entier, le nombre des autres.
  */
 function refusDesCibles(constats: readonly ConstatDeCollection[]): string {
   const [premier] = constats;
   const { nom, collectionNom } = premier.variables[0];
   const autres = constats.length - 1;
   const suite = autres === 0 ? '' : ` ${autres === 1 ? '1 autre cible illisible suit' : `${autres} autres cibles illisibles suivent`}.`;
-  return `Le fichier de tokens ne part pas. La variable « ${collectionNom} / ${nom} » atteint une variable de library que Figma ne rend pas. Rendez la library accessible, puis actualisez.${suite}`;
+  return `La publication du fichier de tokens est bloquée. La variable « ${collectionNom} / ${nom} » utilise une variable de library que Figma ne peut pas lire. Activez cette library dans ce fichier Figma. Actualisez ensuite dans le plugin.${suite}`;
 }
 
 /**

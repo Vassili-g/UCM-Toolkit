@@ -143,7 +143,7 @@ test('une collection locale et une collection de library publiées au même pré
   assert.deepEqual(conflit.porteurs.map(({ sorte, id }) => [sorte, id]), [['collection', 'layout'], ['library', SOCLE]]);
   const [point, ...reste] = bloquants(lecture, exporter(lecture, [SOCLE]).sortie);
   assert.equal(reste.length, 0);
-  assert.equal(point.titre, 'Des collections publiées donnent le même préfixe « socle-partagé » :');
+  assert.equal(point.titre, 'Des collections donnent le même début de nom « socle-partagé » à leurs variables :');
   assert.deepEqual(point.elements, ['Collection « Socle partagé »', 'Library « Socle partagé »']);
   // Décochée, la library ne publie rien : aucun conflit. Exclue du choix, la locale non plus.
   assert.deepEqual(conflits(lecture, 'prefixe-partage', []), []);
@@ -205,7 +205,7 @@ test('deux versions aux modes différents, dont l’une en a plusieurs : conflit
   assert.equal(conflit.cibleId, 'systeme-key');
   assert.deepEqual(conflit.porteurs, [{ sorte: 'library', id: 'systeme-key', nom: 'Système' }]);
   const [point] = bloquants(lecture, exporter(lecture, ['systeme-key']).sortie);
-  assert.equal(point.titre, 'La library « Système » est lue en plusieurs versions dont les modes diffèrent :');
+  assert.equal(point.titre, 'Les versions de la library « Système » utilisent des modes différents :');
   assert.deepEqual(point.elements, ['« Système » : Clair, Sombre', '« Système » : Clair']);
   // Décochée, la library ne publie rien : aucun conflit de modes.
   assert.deepEqual(conflits(lecture, 'versions-de-library', []), []);

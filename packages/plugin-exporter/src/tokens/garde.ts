@@ -313,12 +313,13 @@ export function garderLExportFiltre(filtre: Arbre, complet: Arbre, options: Opti
 
 /** Un point bloquant par écart, au format des autres constats de l'export de tokens. */
 export function constatsDeLaGarde(ecarts: readonly Ecart[]): PointACorriger[] {
+  const causes = { valeur: 'Valeur différente', type: 'Type différent', 'reference-absente': 'Variable liée absente', 'feuille-absente': 'Variable absente' };
   return ecarts.map((ecart) => ({
     severite: 'danger',
     famille: 'fichier',
-    titre: `La variable « ${ecart.chemin} » diffère de l’export complet (${Object.entries(ecart.contexte).map(([axe, mode]) => `${axe} / ${mode}`).join(', ') || 'mode par défaut'}) :`,
-    elements: [`${ecart.genre}, attendu ${JSON.stringify(ecart.attendu) ?? 'absent'}, obtenu ${JSON.stringify(ecart.obtenu) ?? 'absent'}`],
+    titre: `La variable « ${ecart.chemin} » perd des données dans le fichier de tokens (${Object.entries(ecart.contexte).map(([axe, mode]) => `${axe} / ${mode}`).join(', ') || 'mode par défaut'}) :`,
+    elements: [`${causes[ecart.genre]}, valeur attendue ${JSON.stringify(ecart.attendu) ?? 'absente'}, valeur obtenue ${JSON.stringify(ecart.obtenu) ?? 'absente'}`],
     impact: 'Le fichier de tokens ne conserve pas les données de cette variable.',
-    action: 'Transmettez ce constat au mainteneur du plugin, puis relancez l’export après correction.',
+    action: 'Transmettez ce constat au mainteneur du plugin. Actualisez dans le plugin après correction.',
   }));
 }

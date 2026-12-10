@@ -90,8 +90,8 @@ Deux observations, qu'aucun test de ce dépôt ne couvre : elles ne se constaten
 qu'à l'œil, dans un vrai fichier Figma. Elles se refont à chaque passage de
 cette page.
 
-**Observation A.** Sélectionnez des calques depuis le plugin, par le bouton «
-Sélectionner le calque » ou « Sélectionner les N calques » d'un point à
+**Observation A.** Sélectionnez des layers depuis le plugin, par le bouton «
+Sélectionner le layer » ou « Sélectionner les N layers » d'un point à
 corriger. Regardez ensuite si Figma marque le fichier comme modifié,
 c'est-à-dire s'il propose d'enregistrer une nouvelle version. Attendu : non, et
 tous les calques que le bouton compte sont sélectionnés.
