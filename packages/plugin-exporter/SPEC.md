@@ -32,6 +32,18 @@ lecture de Figma.
   en direct sur la sélection, et dans l'onglet Général de la configuration la version de schéma que le
   bundle chargé produit. Figma peut servir un bundle plus ancien que celui du
   disque, et rien d'autre ne le dirait.
+- Pour la sélection et les libraries, l'Exporter lit les cibles d'alias que les
+  variables locales et leurs surcharges citent, par
+  `figma.variables.getVariableByIdAsync` : une variable de library n'est jamais
+  importée par `importVariableByKeyAsync`, qui ajouterait un élément au fichier.
+  Une cible rendue avec `remote` vrai est une variable de library ; la lecture
+  suit ses propres alias, une fois par identifiant. Sa collection vient de
+  `getVariableCollectionByIdAsync`. Une cible que Figma ne rend pas, ou dont la
+  collection manque, reste illisible, avec sa seule `key`.
+  `figma.teamLibrary.getAvailableLibraryVariableCollectionsAsync` donne le nom de
+  chaque library activée dans le fichier, par `key` de collection (permission
+  `teamlibrary`) ; une erreur de l'API ne bloque rien, et la carte garde le nom
+  de la collection distante.
 
 - **Les deux commandes projettent un nom de la même façon**, et citent un token
   sous la même forme. La règle est celle du format,

@@ -112,6 +112,11 @@ aplatis et le contrat cite des références comme
 `{components.button.colors.primary}`. Cela permet de vérifier les noms et de
 préserver les thèmes et marques.
 
+Une exception : un alias vers une variable que le choix d'export exclut, ou que
+porte une library décochée, cite la première variable publiée de sa chaîne, sinon
+s'écrit en valeur finale. Un `null` ne reste que pour une variable que
+le moteur écarte lui-même.
+
 ### Les noms restent traçables
 
 Le nom Figma lisible reste dans le contrat. Un identifiant de code canonique

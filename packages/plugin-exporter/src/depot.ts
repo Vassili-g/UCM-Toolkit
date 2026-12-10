@@ -649,8 +649,9 @@ export function jugerLeDepot(
   // La collision se cherche après le contrôle d'immobilité : un contenu
   // identique est un réexport par construction. Elle regarde tous les
   // occupants du chemin, pas seulement le dernier, et ne concerne que les
-  // contrats : `tokens.json` est unique par repository et ne porte aucune
-  // identité Figma à comparer.
+  // contrats : `tokens.json` est unique par repository, et son occupant n'a
+  // aucune identité à comparer. `com.ucm.id` et `com.ucm.selection` identifient
+  // des variables et des collections, pas l'auteur du fichier.
   if (artifact.kind === 'component') {
     const occupants = [...(surLaBase ? [{ contenu: surLaBase.contenu, ou: ouLaBase }] : []), ...enVol];
     for (const occupant of occupants) {

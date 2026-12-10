@@ -528,3 +528,15 @@ Le changement d'unité des opacités relève de la classe 10. Les opacités de v
 Les chemins, les alias, les autres valeurs et le champ `opacity` de `com.ucm.aliasOpacity` gardent leur forme. Le kit lit encore les versions 1 et 2 en divisant par 100 la valeur citée par `opacityReference`. Le catalogue conserve la couleur finale. La CLI écrit chaque feuille `number` telle quelle, sans inférer une opacité depuis son nom.
 
 Un lecteur qui divisait les opacités de variables par 100 doit suivre la version du fichier avant de fusionner le premier réexport en version 3. `contractVersion` ne change pas.
+
+### Sélection de l'export (`com.ucm.selection`)
+
+Classe 12. Un export fait avec un choix écrit à la racine, après `com.ucm.axes`, `$extensions["com.ucm.selection"]` : pour chaque collection locale et chaque collection de library citée, son préfixe, ses `key` Figma (`ids`, au plus dix) et si elle est exportée, avec les dossiers, modes et rangées d'extension exclus d'une collection exportée. Un export sans choix ne l'écrit pas. `TOKENS_FORMAT_VERSION` ne monte pas : un lecteur de valeurs ignore `$extensions`, et seul le catalogue du kit lit la clé, pour taire les absences qu'une exclusion explique.
+
+### Identifiant d'une variable (`com.ucm.id`)
+
+Classe 12. Chaque feuille reçoit `$extensions["com.ucm.id"]`, la `key` Figma de sa variable, locale ou de library, en premier dans ses `$extensions`. Un lecteur qui ignore la clé lit la même feuille. `TOKENS_FORMAT_VERSION` ne monte pas. Un fichier sans choix ne diffère plus de l'export précédent qu'à cette clé près.
+
+### Résolution des alias vers une variable exclue (D2)
+
+Classe 12. Un alias vers une variable que le choix exclut, ou que porte une library décochée, cite la première variable publiée de sa chaîne, sinon s'écrit en valeur finale. Ce cas donnait `$value: null` pour une library décochée, y compris dans un export complet. Dans `com.ucm.aliasOpacity`, `reference` et `opacityReference` sont omis quand la chaîne ne rencontre aucune variable publiée, et `opacity` porte alors le produit des opacités traversées. Elles gardent `null` quand la chaîne échoue. Une variable que le moteur écarte lui-même (collision de chemin, `EASING` sans courbe, variable sans collection) garde `$value: null`. `TOKENS_FORMAT_VERSION` ne monte pas : les chemins, les alias publiés et les formes de valeur ne changent pas.
