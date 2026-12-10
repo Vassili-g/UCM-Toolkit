@@ -223,7 +223,7 @@ test('aucun nom normalisé d’un élément exclu n’apparaît dans le fichier,
 });
 
 /** Les éléments du point bloquant des valeurs absentes, ou une liste vide sans ce point. */
-const valeursAbsentes = (sortie: ReturnType<typeof construireLesTokens>): string[] => [...sortie.parties.values()]
+const valeursAbsentes = (sortie: ReturnType<typeof construireLesTokens>): readonly string[] => [...sortie.parties.values()]
   .find((point) => point.severite === 'danger' && point.titre.includes('pas de valeur dans un mode'))?.elements ?? [];
 
 test('les constats ne portent que sur ce qui est exporté', () => {
