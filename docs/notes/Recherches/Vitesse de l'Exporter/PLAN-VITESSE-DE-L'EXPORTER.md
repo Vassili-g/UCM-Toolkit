@@ -12,7 +12,7 @@ Mesurées dans Figma sur le fichier du client, validées par le mainteneur : une
 
 ## Étape 0. Mesurer dans Figma, puis chercher
 
-L'étape remplace l'ancienne case 1.0. Codex mesure, cherche et prototype ; seules les options mesurées dans Figma entrent à l'étape 1, que la conversation principale réécrit en 0.6.
+L'étape remplace l'ancienne case 1.0. Codex mesure, cherche et prototype. Les étapes 1 et 2 partent sans attendre 0.6, sur les mesures de la recherche et sur le Worker qu'Architect a déjà mesuré dans Figma.
 
 - [x] 0.1 (08760ba1) Sonde et banc. La console écrit `[ucm:mesure-tokens]` à chaque construction et à chaque vérification. Une commande de menu « Banc de vitesse » rejoue chaque déclencheur du mode Tokens sur le fichier ouvert, mesure la relecture du composant sélectionné, sur les objets de Figma et sur un instantané en objets simples, et rend un JSON de chiffres sans aucun nom. Un banc local fait les mêmes passages sous Node et sous QuickJS sur `fichierDeTaille`. Test : le contenu construit sur l'instantané égale celui construit sur la lecture.
   - Dépend de : rien. Agent : Codex (`_local/p48/codex/PROMPT-0.1.md`).
@@ -24,32 +24,57 @@ L'étape remplace l'ancienne case 1.0. Codex mesure, cherche et prototype ; seul
   - Dépend de : 0.3. Agent : Codex.
 - [ ] 0.5 (mainteneur). Second passage du banc dans Figma, prototypes compris.
   - Dépend de : 0.4. Agent : le mainteneur.
-- [ ] 0.6 Options retenues d'après 0.5, et réécriture de l'étape 1.
+- [ ] 0.6 Options retenues d'après 0.5, et ajustement des étapes 1 à 3.
   - Dépend de : 0.5. Agent : la conversation principale.
 
-## Étape 1. Mode Tokens
+## Étape 1. Calcul du mode Tokens
 
-Le mode Tokens est le plus lent pour le mainteneur. 1.1 et 1.2 se réécrivent en 0.6.
+Les variantes mesurées par la recherche 0.3a (`_local/p48/recherche/preparer.cjs`) rendent toutes un contenu identique à l'octet sur le relevé réel et sur `fichierDeTaille`. Ensemble, elles divisent par trois le temps d'une case et par deux et demi celui de Publier. Elles servent le Worker comme la voie de repli du sandbox. Chaque lot garde les tests d'équivalence, de garde et de modes perdus sans retouche, et ajoute un test qui compte des constructions ou des lectures, jamais une durée.
 
-- [ ] 1.1 Mémoire par lecture dans `modesPerdus` (D4). Dans `packages/plugin-exporter/src/tokens/exportTokens.ts`, garder dans une `WeakMap` indexée par l'objet `LectureDesVariables` l'export complet que construit `construireSansLesPertes(lecture, undefined, false, true)`, son index `indexerTokensDtcg`, sa table `documents`, sa mémoire `lire`, ses axes, ses contextes et `variablesCompletes`. Dans `lire`, calculer la clé de chaque contexte une fois (table des contextes, pas de `JSON.stringify` par lecture), et suivre les chemins visités sans copier l'ensemble à chaque appel. Écrire `[ucm:mesure-tokens]` et la durée de chaque `construireEtMontrer` dans la console de `code.ts`. Test : une case cochée puis une autre sur la même lecture construisent l'export complet une seule fois ; `verifierLExport` le construit une seule fois ; les tests d'équivalence, de garde et de modes perdus passent sans retouche.
-  - Dépend de : 0.6. Agent : `implementeur`.
-- [ ] 1.2 Mesurer à nouveau avec le banc de la recherche (300 et 1 500 variables) et écrire les chiffres dans la section 2 de la recherche. Objectif : `construireLeContenu` divisé au moins par deux à 1 500 variables.
-  - Dépend de : 1.1. Agent : la conversation principale.
+- [ ] 1.1 Mémoire par lecture (D4). Dans `packages/plugin-exporter/src/tokens/exportTokens.ts`, une `WeakMap` indexée par l'objet `LectureDesVariables` garde l'export complet de `modesPerdus` (`construireSansLesPertes(lecture, undefined, false, true)`), son index `indexerTokensDtcg`, ses contextes, son lecteur `lecteur(complet, indexComplet)` et `variablesCompletes`. Dans le lecteur de `modesPerdus`, la clé d'un contexte ne passe plus par `JSON.stringify`, et les chemins visités se suivent sans copier l'ensemble à chaque appel. Test : deux cases cochées sur la même lecture construisent l'export complet une seule fois.
+  - Dépend de : rien. Agent : `implementeur`.
+- [ ] 1.2 Garde paresseuse. Dans `packages/plugin-exporter/src/tokens/garde.ts`, `tableDeReference` calcule les valeurs d'une feuille seulement quand la garde la compare. Les métadonnées de toutes les feuilles restent présentes, pour voir une feuille absente. Test : la garde d'un export filtré calcule les valeurs des seules feuilles gardées.
+  - Dépend de : rien. Agent : `implementeur`.
+- [ ] 1.3 Contextes utiles par feuille. La boucle de `modesPerdus` ne parcourt que les contextes qui diffèrent sur les axes que la feuille atteint (`contexteDeLaFeuille` de `garde.ts`), et cette liste se garde par lecture et par jeu d'axes. Les premiers contextes complets restent en tête, donc le contexte cité par un constat ne change pas. Test : une feuille qui n'atteint qu'un axe est comparée dans les modes de cet axe seulement.
+  - Dépend de : 1.1. Agent : `implementeur`.
+- [ ] 1.4 Référence de la garde gardée par lecture. Dans `verifierLExport` (`contenuConstruit.ts`), l'export de référence (`choixComplet`) se construit sans les constats des modes perdus, qu'il n'emploie pas, et se garde par lecture. Test : deux vérifications sur la même lecture construisent la référence une fois ; un export altéré glissé par `construire` est encore refusé.
+  - Dépend de : 1.1. Agent : `implementeur`.
+- [ ] 1.5 Sortie et verdict gardés. `construireLesTokens` garde sa sortie par lecture et par choix, et `verifierLExport` son verdict par lecture, choix et empreinte. Le paramètre de test `construire` contourne la mémoire. Test : revenir à un choix déjà construit ne reconstruit rien.
+  - Dépend de : 1.4. Agent : `implementeur`.
 
-## Étape 2. Mode Composant
+## Étape 2. Calcul dans un Worker de l'interface
 
-- [ ] 2.1 Relecture au retour sur le plugin (D1). Retirer le minuteur `RELECTURE_DU_DESSIN_MS` et `programmerLaRelecture` de `packages/plugin-exporter/src/code.ts`. L'interface envoie un message `regard` au `mouseenter` du document et au `focus` de la fenêtre, au plus une fois par seconde ; `messages.ts` le déclare. Sur `regard`, et sur un `selectionchange` qui resélectionne le sujet affiché, le sandbox compare la signature quand aucune opération ne court ; une signature changée relance l'analyse sans le délai de 800 ms. Publier et Télécharger relisent la signature d'abord : changée, ils refusent avec un texte de `ui/textes.ts` (« Le composant a changé depuis l'analyse. L'analyse reprend. Publiez quand elle est finie. ») et relancent l'analyse. Tests : au repos, aucun `exportAsync` pendant 10 s de minuteurs simulés ; un `regard` lit la signature une fois ; une retouche suivie de Publier refuse et relance l'analyse.
-  - Dépend de : 0.3. D1 perd la validité affichée en direct que P34 demande quand le designer reste sur le canevas ; la case se réécrit d'après l'option que retient 0.3. Agent : Codex.
-- [ ] 2.2 Une lecture des règles par analyse (D2). `analyserComposant` crée les `inventaires` de l'analyse (`creerInventairesDeLaDemande`), les passe au moteur, et `afficherLeSujet` lit les règles par `inventaires.reglesDeLaPage`. Test : une analyse appelle `findAllWithCriteria` sur la page une fois pour les textes, au lieu de trois.
-  - Dépend de : 2.1. Agent : `implementeur`.
-- [ ] 2.3 Verdict du sceau repris à Publier (D3). Quand la signature lue par 2.1 égale celle de l'analyse, `refusDuSceau` reprend le jugement gardé dans `AnalyseGardee.sceau` au lieu de projeter le composant. Test : Publier sur un dessin inchangé ne lance aucune projection ; sur un sceau retiré entre-temps, la signature change et Publier refuse.
-  - Dépend de : 2.1. Agent : `implementeur`.
+Le sandbox lit Figma, envoie un instantané, et ne calcule plus le mode Tokens. Le Worker de l'interface construit, juge et vérifie avec le même code. L'écran répond à une case sans attendre ni le Worker ni le sandbox. Le Worker d'Architect (`packages/plugin-architect/src/ui/nomenclature/calculDesNoms.ts`) a ramené un calcul de 13,5 s à 0,4 s dans Figma, transfert compris.
 
-## Étape 3. Fin
+- [ ] 2.1 Un client de Worker dans le socle. Le client générique d'Architect (démarrage depuis un `Blob`, délai de démarrage, requêtes numérotées, réponse périmée ignorée, repli quand le Worker manque ou plante) et son build (`packages/plugin-architect/scripts/build-ui-js.cjs`) montent dans `packages/plugin-socle/`, sans copie. Architect les emploie, et ses tests passent sans retouche.
+  - Dépend de : rien. Agent : `implementeur-exigeant` (deux plugins lisent le même client).
+- [ ] 2.2 Le Worker des tokens. Une entrée `packages/plugin-exporter/src/ui/calculDesTokens*.ts` reçoit l'instantané de 0.1 (`serialiserLInstantane`, réhydraté), le dépôt lu, le dernier envoi et les contrats, puis rend sur demande `vueDuChoix`, `construireLeContenu`, l'aplati et les changements, et `verifierLExport`. `messages.ts` déclare les messages, avec la génération de la lecture. Test : sur `fichierDeTaille` et les fixtures d'équivalence, chaque réponse du Worker égale le calcul du sandbox.
+  - Dépend de : 2.1, 1.5. Agent : `implementeur-exigeant`.
+- [ ] 2.3 Le circuit d'une case. À la lecture, le sandbox envoie l'instantané une fois. Une case cochée met l'écran à jour par les fonctions pures de `tokens/choix.ts`, sans attendre, puis demande le contenu au Worker ; une demande plus récente remplace celle qui attend, et le délai de 400 ms disparaît. Le choix se range dans le poste comme aujourd'hui. Publier reste grisé tant que le contenu du choix affiché n'est pas revenu, avec un texte provisoire de `ui/textes.ts` (« Vérification en cours »). Test : une case cochée ne lance aucun calcul de tokens dans le sandbox ; Publier reste grisé jusqu'à la réponse.
+  - Dépend de : 2.2. Agent : `implementeur-exigeant`.
+- [ ] 2.4 Publier par le Worker. Publier et Télécharger lisent les variables, envoient l'instantané neuf au Worker, qui rend le verdict de `verifierLExport`, et le sandbox écrit le contenu rendu. Un instantané identique au précédent, octet pour octet, reprend le verdict déjà rendu ; une seule différence, même dans une collection exclue, relance la garde entière. Test : Publier sur un fichier inchangé ne relance pas la garde ; une description changée dans une collection exclue la relance.
+  - Dépend de : 2.3. Agent : `implementeur-exigeant`.
+- [ ] 2.5 Repli dans le sandbox. Quand le Worker ne démarre pas, ne répond pas ou plante, le sandbox calcule comme aujourd'hui, et la console le dit (`[ucm:mesure-tokens]`, voie `sandbox`). Test : avec un Worker absent, une case cochée et Publier rendent le même contenu et le même verdict.
+  - Dépend de : 2.3. Agent : `implementeur`.
+- [ ] 2.6 Second passage du banc dans Figma (case 0.5) sur le fichier du client. Si une case fige encore l'interface plus de 500 ms, ou si Publier dépasse une seconde, la garde des modes perdus passe à Publier seulement.
+  - Dépend de : 2.4, 2.5. Agent : le mainteneur, puis la conversation principale.
 
-- [ ] 3.1 Vérification complète (`npm test`, `npm run typecheck`, `npm run build`), puis `npm run build:plugin -- exporter`.
-  - Dépend de : 1.2, 2.2, 2.3. Agent : `verificateur`, puis la conversation principale.
-- [ ] 3.2 (mainteneur). Recette dans Figma : mode Composant sur Button, 30 s au repos sans gel, puis une retouche et un retour sur le plugin qui relance l'analyse ; mode Tokens sur le fichier du client, dix cases cochées, et la durée `[ucm:mesure-tokens]` de la console.
-  - Dépend de : 3.1. Agent : le mainteneur.
-- [ ] 3.3 (mainteneur). Trancher Q1 et Q2 de la recherche d'après la recette.
-  - Dépend de : 3.2. Agent : le mainteneur.
+## Étape 3. Mode Composant
+
+- [ ] 3.1 Relecture au retour sur le plugin (D1). Retirer le minuteur `RELECTURE_DU_DESSIN_MS` et `programmerLaRelecture` de `packages/plugin-exporter/src/code.ts`. L'interface envoie un message `regard` au `mouseenter` du document et au `focus` de la fenêtre, au plus une fois par seconde ; `messages.ts` le déclare. Sur `regard`, et sur un `selectionchange` qui resélectionne le sujet affiché, le sandbox compare la signature quand aucune opération ne court ; une signature changée relance l'analyse sans le délai de 800 ms. Publier et Télécharger relisent la signature d'abord : changée, ils refusent avec un texte de `ui/textes.ts` (« Le composant a changé depuis l'analyse. L'analyse reprend. Publiez quand elle est finie. ») et relancent l'analyse. Tests : au repos, aucun `exportAsync` pendant 10 s de minuteurs simulés ; un `regard` lit la signature une fois ; une retouche suivie de Publier refuse et relance l'analyse.
+  - Dépend de : 0.3. D1 perd la validité affichée en direct que P34 demande quand le designer reste sur le canevas ; la case se réécrit d'après l'option que retient 0.3 et le coût mesuré en 0.2. Agent : Codex.
+- [ ] 3.2 Une lecture des règles par analyse (D2). `analyserComposant` crée les `inventaires` de l'analyse (`creerInventairesDeLaDemande`), les passe au moteur, et `afficherLeSujet` lit les règles par `inventaires.reglesDeLaPage`. Test : une analyse appelle `findAllWithCriteria` sur la page une fois pour les textes, au lieu de trois.
+  - Dépend de : 3.1. Agent : `implementeur`.
+- [ ] 3.3 Verdict du sceau repris à Publier (D3). Quand la signature lue par 3.1 égale celle de l'analyse, `refusDuSceau` reprend le jugement gardé dans `AnalyseGardee.sceau` au lieu de projeter le composant. Test : Publier sur un dessin inchangé ne lance aucune projection ; sur un sceau retiré entre-temps, la signature change et Publier refuse.
+  - Dépend de : 3.1. Agent : `implementeur`.
+
+## Étape 4. Fin
+
+- [ ] 4.1 Retirer le banc de 0.1 (menu, `src/banc/`, `src/entree.ts`, script local) ; la trace `[ucm:mesure-tokens]` reste.
+  - Dépend de : 2.6, 3.3. Agent : `implementeur`.
+- [ ] 4.2 Vérification complète (`npm test`, `npm run typecheck`, `npm run build`), puis `npm run build:plugin -- exporter`.
+  - Dépend de : 4.1. Agent : `verificateur`, puis la conversation principale.
+- [ ] 4.3 (mainteneur). Recette dans Figma : mode Composant sur Button, 30 s au repos sans gel, puis une retouche vue par le plugin ; mode Tokens sur le fichier du client, dix cases cochées sans gel, puis Publier.
+  - Dépend de : 4.2. Agent : le mainteneur.
+- [ ] 4.4 (mainteneur). Trancher Q1 et Q2 de la recherche d'après la recette.
+  - Dépend de : 4.3. Agent : le mainteneur.
