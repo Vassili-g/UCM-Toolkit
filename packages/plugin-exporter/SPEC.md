@@ -84,9 +84,15 @@ structure libre, il ne lit rien et ne refuse rien. Une déclaration illisible
 ou d'une version future refuse, sans parler du sceau. L'Exporter n'écrit jamais
 le sceau. Il relit aussi le composant à l'analyse et au téléchargement de repli.
 À la fin de l'analyse, il transmet à l'interface le jugement qu'il garde
-(message `sceau`), seulement en structure UCM. Quand ce jugement n'est pas valide,
-le pied du mode Composant est désactivé et renvoie vers UCM Architect ; le refus au
-départ de Publier reste la garde.
+(message `sceau`), seulement en structure UCM. Le message conserve chaque cause
+du verdict. Quand ce jugement n'est pas valide, le pied du mode Composant est
+désactivé. `src/ui/textes.ts` porte pour chaque cause une ligne courte pour le
+pied et un texte complet pour la bande de contrôle et le refus au départ de
+Publier ou du téléchargement local. Chaque texte nomme le fait et le geste.
+Une validation issue d'une version future demande de mettre à jour UCM Exporter.
+Les autres causes demandent une validation dans UCM Architect. Seule l'absence
+de validation parle des constats à traiter. Le refus au départ de Publier reste
+la garde.
 
 Le moteur partage son budget coopératif avec la matrice, la recherche des
 combinaisons manquantes, l'index des variables, les liaisons natives et les

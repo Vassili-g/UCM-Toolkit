@@ -75,10 +75,34 @@ export const TEXTES = {
       depotNonLu: 'Le dépôt n’est pas lu. Actualisez.',
       cibleIllisible: 'Le composant sélectionné ne se lit pas.',
       libraryIllisible: 'Une variable de library ne se lit pas. Corrigez-la avant de publier.',
-      /** Provisoire jusqu'à la case 7.1 de P23. */
-      sansSceauValide: 'Pas encore validé pour l’export. Ouvrez ce composant dans UCM Architect.',
       /** Le refus du sandbox dit la même phrase (`DECLARATION_NON_LISIBLE`). */
       declarationIllisible: 'Ce fichier n’est pas lisible par cette version d’UCM Exporter. Ouvrez-le dans UCM Architect.',
+    },
+    sceau: {
+      absent: {
+        court: 'Ce composant n’a jamais été validé. Analysez-le dans UCM Architect.',
+        complet: 'Ce composant n’a jamais été validé. Ouvrez-le dans UCM Architect et lancez son analyse. Il est validé quand aucun constat ne reste ouvert.',
+      },
+      'perime-empreinte': {
+        court: 'Ce composant a changé depuis sa validation. Validez-le de nouveau dans UCM Architect.',
+        complet: 'Ce composant a changé depuis sa validation. Ouvrez-le dans UCM Architect pour le valider de nouveau.',
+      },
+      'perime-ignores': {
+        court: 'La liste des éléments ignorés a changé. Validez ce composant de nouveau dans UCM Architect.',
+        complet: 'La liste des éléments ignorés du fichier a changé depuis la validation. Ouvrez ce composant dans UCM Architect pour le valider de nouveau.',
+      },
+      'perime-version': {
+        court: 'Les règles de validation ont changé. Validez ce composant de nouveau dans UCM Architect.',
+        complet: 'Les règles d’UCM Architect ont changé depuis la validation. Ouvrez ce composant dans UCM Architect pour le valider de nouveau.',
+      },
+      illisible: {
+        court: 'La validation ne se lit pas. Validez ce composant de nouveau dans UCM Architect.',
+        complet: 'La validation enregistrée sur ce composant ne se lit pas. Ouvrez-le dans UCM Architect pour le valider de nouveau.',
+      },
+      futur: {
+        court: 'La validation vient d’une version plus récente. Mettez à jour UCM Exporter.',
+        complet: 'La validation de ce composant vient d’une version plus récente d’UCM Architect. Mettez à jour UCM Exporter.',
+      },
     },
   },
   informations: {

@@ -14,6 +14,7 @@ import * as cible from '../src/cible';
 import * as fenetre from '../src/fenetre';
 import * as prevol from '../src/prevol';
 import * as sceau from '../src/sceau';
+import { TEXTES } from '../src/ui/textes';
 import * as protocoles from '@ucm-kit/core/protocoles';
 import { projeterLeComposant, type PortDeLaProjection } from 'ucm-plugin-socle/src/sceau/projectionDuComposant';
 import { baliseAction } from '../../plugin-socle/tests/generateur/baliseAction';
@@ -705,7 +706,7 @@ test('7.1 une retouche du dessin scellé transmet le nouveau jugement sans geste
   calqueDe(b.document, 'v').props.paddingLeft = 15;
   b.h.retoucher({ id: 'v', parent: b.jeu });
   await b.h.attendreLesRetouches();
-  assert.deepEqual(jugementsEnvoyes(b), ['valide', 'non-valide']);
+  assert.deepEqual(jugementsEnvoyes(b), ['valide', 'perime-empreinte']);
 });
 
 test('7.1 la suppression d’un calque du composant analysé relance l’analyse', async () => {
@@ -2343,7 +2344,7 @@ for (const [nom, depot] of [['la publication vers le dépôt', true], ['le tél�
     await b.analyser(contenu);
     await b.publier();
     assert.deepEqual(depot ? b.publications : b.telechargements(), [contenu]);
-    assert.equal(statuts(b.h).includes(connexion.SCEAU_NON_VALIDE), false);
+    assert.equal(statuts(b.h).some((statut) => Object.values(TEXTES.publication.sceau).some((texte) => texte.complet === statut)), false);
   });
 
   test(`un padding de 0 à 15 sans token refuse ${nom}`, async () => {
@@ -2353,7 +2354,7 @@ for (const [nom, depot] of [['la publication vers le dépôt', true], ['le tél�
     assert.deepEqual(jugementsEnvoyes(b), ['valide']);
     calqueDe(b.document, 'v').props.paddingLeft = 15;
     await b.publier();
-    sansSceauNiTelechargement(b, connexion.SCEAU_NON_VALIDE);
+    sansSceauNiTelechargement(b, TEXTES.publication.sceau['perime-empreinte'].complet);
   });
 
   for (const [cas, retoucher, accepte] of [
@@ -2387,7 +2388,7 @@ for (const [nom, depot] of [['la publication vers le dépôt', true], ['le tél�
       retoucher(b);
       await b.publier();
       if (accepte) assert.deepEqual(depot ? b.publications : b.telechargements(), [contenu]);
-      else sansSceauNiTelechargement(b, connexion.SCEAU_NON_VALIDE);
+      else sansSceauNiTelechargement(b, TEXTES.publication.sceau['perime-empreinte'].complet);
     });
   }
 
@@ -2395,7 +2396,7 @@ for (const [nom, depot] of [['la publication vers le dépôt', true], ['le tél�
     const b = ouvrirUnJeu({ depot });
     await b.analyser(contratSerialise());
     await b.publier();
-    sansSceauNiTelechargement(b, connexion.SCEAU_NON_VALIDE);
+    sansSceauNiTelechargement(b, TEXTES.publication.sceau.absent.complet);
   });
 
   test(`un ignoré retiré après la pose refuse ${nom}`, async () => {
@@ -2405,7 +2406,7 @@ for (const [nom, depot] of [['la publication vers le dépôt', true], ['le tél�
     b.ignores([]);
     await b.analyser(contenu);
     await b.publier();
-    sansSceauNiTelechargement(b, connexion.SCEAU_NON_VALIDE);
+    sansSceauNiTelechargement(b, TEXTES.publication.sceau['perime-ignores'].complet);
   });
 }
 
@@ -2423,7 +2424,7 @@ test('un ignoré conservé depuis la pose laisse publier, un ignoré ajouté ref
   ajoute.ignores(['C30:fond', 'C32:bord']);
   await ajoute.analyser(contenu);
   await ajoute.publier();
-  sansSceauNiTelechargement(ajoute, connexion.SCEAU_NON_VALIDE);
+  sansSceauNiTelechargement(ajoute, TEXTES.publication.sceau['perime-ignores'].complet);
 });
 
 test('un sceau d’une autre version de l’empreinte ou du moteur refuse', async () => {
@@ -2433,7 +2434,7 @@ test('un sceau d’une autre version de l’empreinte ou du moteur refuse', asyn
     b.sceauDuJeu(await sceauPose(b, surcharge));
     await b.analyser(contenu);
     await b.publier();
-    sansSceauNiTelechargement(b, connexion.SCEAU_NON_VALIDE);
+    sansSceauNiTelechargement(b, TEXTES.publication.sceau['perime-version'].complet);
   }
 });
 
@@ -2480,7 +2481,7 @@ test('une retouche entre l’analyse et Publier refuse', async () => {
       if (retouche === 'sceau') b.sceauDuJeu('{illisible');
       else b.ignores(['C30:fond']);
       await b.publier();
-      sansSceauNiTelechargement(b, connexion.SCEAU_NON_VALIDE);
+      sansSceauNiTelechargement(b, TEXTES.publication.sceau[retouche === 'sceau' ? 'illisible' : 'perime-ignores'].complet);
     }
   }
 });
@@ -2520,10 +2521,31 @@ test('l’Exporter n’écrit jamais de donnée partagée, scellé ou refusé', 
 
 const jugementsEnvoyes = (b: ReturnType<typeof ouvrirUnJeu>) => b.h.messages.flatMap((message) => (message.type === 'sceau' ? [message.jugement] : []));
 
+for (const cause of ['absent', 'illisible', 'futur', 'perime-empreinte', 'perime-ignores', 'perime-version'] as const) {
+  for (const depot of [true, false]) {
+    test(`7.2 ${cause} transmet sa cause et refuse ${depot ? 'Publier' : 'le téléchargement local'} avec son texte`, async () => {
+      const b = ouvrirUnJeu({ depot });
+      if (cause === 'illisible') b.sceauDuJeu('{illisible');
+      else if (cause === 'futur') b.sceauDuJeu(JSON.stringify({ version: protocoles.VERSION_DU_SCEAU + 1 }));
+      else if (cause !== 'absent') {
+        b.sceauDuJeu(await sceauPose(b, cause === 'perime-version' ? { moteurVersion: protocoles.VERSION_DU_MOTEUR_DE_VALIDATION + 1 } : {}));
+        if (cause === 'perime-empreinte') calqueDe(b.document, 'v').props.paddingLeft = 15;
+        if (cause === 'perime-ignores') b.ignores(['C30:fond']);
+      }
+      await b.analyser(contratSerialise());
+      assert.deepEqual(jugementsEnvoyes(b), [cause]);
+      const resume = b.h.messages.filter((m) => m.type === 'resume-composant').at(-1);
+      assert.equal(resume?.controles.find((c: { cle: string }) => c.cle === 'sceau')?.texte, TEXTES.publication.sceau[cause].complet);
+      await b.publier();
+      sansSceauNiTelechargement(b, TEXTES.publication.sceau[cause].complet);
+    });
+  }
+}
+
 test('en structure UCM, une analyse sans sceau transmet un jugement non valide', async () => {
   const b = ouvrirUnJeu();
   await b.analyser(contratSerialise());
-  assert.deepEqual(jugementsEnvoyes(b), ['non-valide']);
+  assert.deepEqual(jugementsEnvoyes(b), ['absent']);
 });
 
 test('en structure UCM, un sceau périmé transmet un jugement non valide', async () => {
@@ -2531,7 +2553,7 @@ test('en structure UCM, un sceau périmé transmet un jugement non valide', asyn
   b.sceauDuJeu(await sceauPose(b));
   calqueDe(b.document, 'v').props.paddingLeft = 15;
   await b.analyser(contratSerialise());
-  assert.deepEqual(jugementsEnvoyes(b), ['non-valide']);
+  assert.deepEqual(jugementsEnvoyes(b), ['perime-empreinte']);
 });
 
 test('en structure UCM, un sceau valide transmet un jugement valide', async () => {

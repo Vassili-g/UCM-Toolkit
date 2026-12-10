@@ -58,12 +58,15 @@ test('en cours : le bouton est grisé et dit « Publication… »', async () => 
 });
 
 test('désactivé : chaque raison remplace ce qui part, et le bouton est grisé', async () => {
-  const cles: Record<RaisonDuPied, keyof typeof TEXTES.publication.raisons> = {
+  const cles = {
     'rien-a-publier': 'rienAPublier', 'aucune-collection': 'aucuneCollection', 'choix-non-lu': 'choixNonLu', 'depot-non-lu': 'depotNonLu',
-    'cible-illisible': 'cibleIllisible', 'library-illisible': 'libraryIllisible', 'sans-sceau-valide': 'sansSceauValide', 'declaration-illisible': 'declarationIllisible',
-  };
-  for (const [raison, cle] of Object.entries(cles)) {
-    const texte = TEXTES.publication.raisons[cle];
+    'cible-illisible': 'cibleIllisible', 'library-illisible': 'libraryIllisible', 'declaration-illisible': 'declarationIllisible',
+  } as const;
+  const textes: Record<RaisonDuPied, string> = {
+    ...Object.fromEntries(Object.entries(cles).map(([raison, cle]) => [raison, TEXTES.publication.raisons[cle]])),
+    ...Object.fromEntries(Object.entries(TEXTES.publication.sceau).map(([cause, texte]) => [cause, texte.court])),
+  } as Record<RaisonDuPied, string>;
+  for (const [raison, texte] of Object.entries(textes)) {
     const { pied, racine, actions } = await creer();
     pied.mettreAJour({ sorte: 'desactive', quoi: QUOI, destination: DEPOT, raison: raison as RaisonDuPied });
     assert.equal(racine.querySelector('.pub-quoi')?.textContent, texte, raison);

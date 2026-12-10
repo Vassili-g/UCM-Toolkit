@@ -42,7 +42,7 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 - fenetre.ts : bornes et clé de la fenêtre ; le socle la lit et la range
 - connexion.ts : ce que vaut la connexion au dépôt, et le geste qu'elle demande
 - prevol.ts : ce que l'analyse conclut avant d'écrire, et l'action qu'elle propose
-- sceau.ts : lecture seule du sceau de validation d'Architect : déclaration du fichier, verdict asynchrone de l'empreinte du composant Figma par la projection du socle et le hachage du kit, texte du refus, jugement transmis au pied
+- sceau.ts : lecture seule du sceau de validation d'Architect : déclaration du fichier, verdict asynchrone de l'empreinte du composant Figma par la projection du socle et le hachage du kit, cause transmise au pied et texte du refus lu dans `ui/textes.ts`
 - cible.ts : ce sur quoi l'export porte ; cite variantes et layers par les mentions du kit
 - selection.ts : ce que la vue du composant cite de la sélection : jeu et variants, variante choisie
 - depot.ts : où écrire, lecture du dépôt et jugement du jumeau, collision, refus d'une variable absente (collection non exportée nommée), corps de la demande (collections exclues, premiers `com.ucm.id`) et comparaison de la lecture affichée à celle de Publier (`changementDuDepot`) ; tests/code.test.ts

@@ -6,6 +6,7 @@ import { createButton, type BoutonUi } from 'ucm-plugin-socle/src/ui/Button';
 import { creerAlerte, creerLienExterne, creerIcone } from 'ucm-plugin-socle/src/ui/Alerte';
 import { creerResultat } from 'ucm-plugin-socle/src/ui/Changement';
 import { TEXTES } from '../textes';
+import type { JugementTransmis } from '../../messages';
 
 /** Pourquoi le bouton est grisé, quand l'interface le sait. */
 export type RaisonDuPied =
@@ -15,8 +16,7 @@ export type RaisonDuPied =
   | 'depot-non-lu'
   | 'cible-illisible'
   | 'library-illisible'
-  | 'sans-sceau-valide'
-  | 'declaration-illisible';
+  | Exclude<JugementTransmis, 'valide'>;
 
 const TEXTE_DE_RAISON: Record<RaisonDuPied, string> = {
   'rien-a-publier': TEXTES.publication.raisons.rienAPublier,
@@ -25,7 +25,12 @@ const TEXTE_DE_RAISON: Record<RaisonDuPied, string> = {
   'depot-non-lu': TEXTES.publication.raisons.depotNonLu,
   'cible-illisible': TEXTES.publication.raisons.cibleIllisible,
   'library-illisible': TEXTES.publication.raisons.libraryIllisible,
-  'sans-sceau-valide': TEXTES.publication.raisons.sansSceauValide,
+  absent: TEXTES.publication.sceau.absent.court,
+  'perime-empreinte': TEXTES.publication.sceau['perime-empreinte'].court,
+  'perime-ignores': TEXTES.publication.sceau['perime-ignores'].court,
+  'perime-version': TEXTES.publication.sceau['perime-version'].court,
+  illisible: TEXTES.publication.sceau.illisible.court,
+  futur: TEXTES.publication.sceau.futur.court,
   'declaration-illisible': TEXTES.publication.raisons.declarationIllisible,
 };
 
