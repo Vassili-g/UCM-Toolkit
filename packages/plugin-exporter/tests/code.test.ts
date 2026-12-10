@@ -3124,6 +3124,42 @@ test('5.8 un point bloquant de l’export (modes perdus) refuse la publication',
   assert.equal(points[0].operation, 2);
 });
 
+test('7.3 le contenu construit porte les points bloquants avant tout clic, les mêmes que Publier refuse', async () => {
+  const { h, publications } = ouvrirPourPublier();
+  const [primitives] = (await h.runtime.variables.getLocalVariableCollectionsAsync()).filter(({ name }) => name === 'Primitives');
+  (await h.runtime.variables.getLocalVariablesAsync()).push(variableDeTest(primitives, 'rouge-bis', 'color/red', 'COLOR', [{ r: 0, g: 1, b: 0, a: 1 }]));
+  await h.envoyer({ type: 'ui-ready' });
+  const message = contenusConstruits(h).at(-1);
+  assert.ok(message?.type === 'contenu-construit');
+  assert.equal(message.bloquants.length, 1);
+  assert.equal(message.bloquants[0].severite, 'danger');
+  assert.match(message.bloquants[0].titre, /color\/red|color\.red/);
+  assert.equal(message.warnings.some((phrase) => phrase.includes(message.bloquants[0].titre)), false, 'un point bloquant n’est pas un avertissement');
+  await publierLesTokens(h);
+  assert.deepEqual(publications, []);
+  const refuses = h.messages.flatMap((envoye) => (envoye.type === 'diagnostic' ? [envoye.titre] : []));
+  assert.deepEqual(message.bloquants.map(({ titre }) => titre), refuses);
+});
+
+test('7.3 un fichier sans point bloquant envoie une liste vide', async () => {
+  const { h } = ouvrirPourPublier();
+  await h.envoyer({ type: 'ui-ready' });
+  const message = contenusConstruits(h).at(-1);
+  assert.ok(message?.type === 'contenu-construit');
+  assert.deepEqual(message.bloquants, []);
+});
+
+test('7.3 un point bloquant né du choix (modes perdus) suit le choix, sans Publier', async () => {
+  const { h } = ouvrirPourPublier();
+  await h.envoyer({ type: 'ui-ready' });
+  await h.envoyer({ type: 'choix', choix: choixSansLaCollection(h, 'Brand Tokens').choix });
+  await laisserConstruire(h);
+  const message = contenusConstruits(h).at(-1);
+  assert.ok(message?.type === 'contenu-construit');
+  assert.equal(message.bloquants.length, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(message.bloquants[0].elements)), ['Semantic / spacing/chain', 'Semantic / text/weight']);
+});
+
 test('5.8 un export filtré que la garde de 1.17 trouve altéré refuse la publication', async () => {
   const { h, publications, telechargements } = ouvrirPourPublier();
   await h.envoyer({ type: 'ui-ready' });
