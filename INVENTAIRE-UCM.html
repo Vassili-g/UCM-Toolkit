@@ -783,7 +783,7 @@ a.produit:focus-visible { outline: 2px solid var(--vif); outline-offset: 1px; }
     <div class="tete"><span class="logo" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><mask id="m-outil-exporter-decoupe"><rect width="100" height="100" rx="22.5" fill="#fff"/></mask></defs><g mask="url(#m-outil-exporter-decoupe)"><rect width="100" height="100" fill="#0d1b45"/><path d="M81.86 42L-201.8 139.67L-144.56 238.82Z" fill="#2a62b8"/><path d="M84 50L-210.49 -7.24L-210.49 107.24Z" fill="#2f9fc4"/><path d="M81.86 58L-144.56 -138.82L-201.8 -39.67Z" fill="#1f7fa8"/><path d="M69.39 52.84L74.73 48.2L67.78 46.85L25.73 61.33Z" fill="#8fd8f0"/><path d="M68.67 53.46L72.65 50L68.67 46.54L58.62 50Z" fill="#6f9ff0"/><path d="M67.78 53.15L74.73 51.8L69.39 47.16L25.73 38.67Z" fill="#7fe8dc"/><path d="M67.78 53.15L69.39 52.84L72.65 50L69.39 47.16L67.78 46.85L58.62 50Z" fill="#fffaf0"/></g></svg></span><div class="nom"><b>UCM Contract Exporter</b><span class="etat livre">livré</span><span class="canal">Plugin Figma, Figma Community</span></div></div>
     <p class="role">Publie le contrat d'un composant et <code>tokens.json</code> dans le repository de l'application.</p>
     <dl class="faits">
-      <dt>Lit</dt><dd>Le composant sélectionné. Sans sélection, les variables.</dd>
+      <dt>Lit</dt><dd>Deux modes. Composant : le composant sélectionné, analysé dès la sélection. Tokens : les collections et libraries que le designer coche.</dd>
       <dt>Écrit</dt><dd><code>&lt;Id&gt;.contract.json</code> ou <code>tokens.json</code>, sur une branche avec une pull request par fichier, ou en téléchargement. Dans Figma, l'instance <code>.componentRules</code> seulement.</dd>
       <dt>Réseau</dt><dd><code>api.github.com</code> et <code>gitlab.com</code> seulement</dd>
     </dl>
@@ -791,7 +791,7 @@ a.produit:focus-visible { outline: 2px solid var(--vif); outline-offset: 1px; }
       <ul class="liste">
         <li><b>Créer les règles d'usage</b> : pose une instance <code>.componentRules</code> avec un marqueur <code>[À compléter]</code> par propriété. Crée aussi les règles manquantes des pièces internes.</li>
         <li><b>Sceau</b> : en structure UCM, l'export exige le <a href="#sceau">sceau</a> d'Architect.</li>
-        <li><b>Contrôle avant publication</b>. Si <code>tokens.json</code> n'est pas encore sur la branche principale, l'Exporter demande de faire fusionner les tokens d'abord, car le CI refuserait le composant.</li>
+        <li><b>Contrôle avant publication</b> : l'Exporter montre seulement les constats du dépôt, variables absentes de <code>tokens.json</code> et tokens pas encore fusionnés. Les diagnostics du composant restent dans le contrat ; Architect les juge.</li>
         <li>Un contenu identique n'ouvre pas de seconde demande.</li>
         <li>Le moteur d'extraction vit dans le socle (<code>plugin-socle/src/composant/</code>).</li></ul>
     </details>

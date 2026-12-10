@@ -242,6 +242,19 @@ Deux chasses ont éprouvé le code de P27 et les publications qui ont suivi (`@u
 | Tests d'interface après les changements de P27 | Créer `_local/autorise-test-ui`, puis lancer `npm run test:ui` pour Palettes, Architect et l'Exporter | Les tests passent. Le retrait des thèmes clairs, les minimums de Palettes et les textes « nuance » d'Architect ont modifié ces tests sans qu'ils tournent |
 | Rapport publié sur une vraie pull request | Dans UCM-Playground, ouvrir une pull request qui modifie un contrat, puis pousser un second commit | Le job publie un commentaire qui commence par le marqueur du rapport, puis le remplace au second push sans en créer un autre. La pull request de test #182 n'a prouvé que le cas sans fichier suivi |
 
+### 9. Recette du mode Tokens de l'Exporter (P23)
+
+Le mode Tokens remplace une chaîne d'export payante par un `tokens.json` choisi collection par collection. Ses tests tournent sur des fichiers fabriqués et sur un relevé du fichier réel. La recette dans Figma prouve le parcours entier, vers un dépôt gitlab.com dont le job convertit puis supprime `tokens.json`. Avant chaque recette, lancer `npm run build:plugin -- exporter`.
+
+| Recette | Geste | Passée quand |
+|---|---|---|
+| Choix et publication | Décocher des collections, ouvrir une collection et écarter un dossier, puis publier | La demande de fusion contient seulement les collections et dossiers cochés. Une variable liée à une collection décochée porte la valeur finale ou la première variable publiée de sa chaîne |
+| Fusion puis suppression par le job | Fusionner la demande, laisser le job supprimer `tokens.json`, puis rouvrir le plugin | La bande des changements compare avec la publication fusionnée, retrouvée dans l'historique du dépôt |
+| Modification et renommage | Changer une valeur et renommer une variable dans Figma, puis Actualiser | La bande montre une ligne modifiée et une ligne renommée, sans ligne retirée ni nouvelle pour le renommage |
+| Second poste | Ouvrir le fichier sur un autre poste, ou après avoir vidé le stockage du plugin | Le choix et la liste des changements viennent de la dernière publication du dépôt |
+| Export local | Activer l'export local, télécharger, modifier une variable, puis Actualiser | Le téléchargement contient le choix, et la bande compare avec le dernier téléchargement de ce poste |
+| Durée à l'ouverture | Ouvrir le mode Tokens sur le fichier réel | Noter la durée de lecture des variables et du dépôt |
+
 ## Critères de sortie du MVP
 
 Le MVP est validé lorsque :

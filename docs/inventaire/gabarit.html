@@ -124,7 +124,7 @@
     <div class="tete">{{logo:exporter}}<div class="nom"><b>UCM Contract Exporter</b>{{fiche-etat:exporter}}<span class="canal">Plugin Figma, Figma Community</span></div></div>
     <p class="role">Publie le contrat d'un composant et <code>tokens.json</code> dans le repository de l'application.</p>
     <dl class="faits">
-      <dt>Lit</dt><dd>Le composant sélectionné. Sans sélection, les variables.</dd>
+      <dt>Lit</dt><dd>Deux modes. Composant : le composant sélectionné, analysé dès la sélection. Tokens : les collections et libraries que le designer coche.</dd>
       <dt>Écrit</dt><dd><code>&lt;Id&gt;.contract.json</code> ou <code>tokens.json</code>, sur une branche avec une pull request par fichier, ou en téléchargement. Dans Figma, l'instance <code>.componentRules</code> seulement.</dd>
       <dt>Réseau</dt><dd><code>api.github.com</code> et <code>gitlab.com</code> seulement</dd>
     </dl>
@@ -132,7 +132,7 @@
       <ul class="liste">
         <li><b>Créer les règles d'usage</b> : pose une instance <code>.componentRules</code> avec un marqueur <code>[À compléter]</code> par propriété. Crée aussi les règles manquantes des pièces internes.</li>
         <li><b>Sceau</b> : en structure UCM, l'export exige le <a href="#sceau">sceau</a> d'Architect.</li>
-        <li><b>Contrôle avant publication</b>. Si <code>tokens.json</code> n'est pas encore sur la branche principale, l'Exporter demande de faire fusionner les tokens d'abord, car le CI refuserait le composant.</li>
+        <li><b>Contrôle avant publication</b> : l'Exporter montre seulement les constats du dépôt, variables absentes de <code>tokens.json</code> et tokens pas encore fusionnés. Les diagnostics du composant restent dans le contrat ; Architect les juge.</li>
         <li>Un contenu identique n'ouvre pas de seconde demande.</li>
         <li>Le moteur d'extraction vit dans le socle (<code>plugin-socle/src/composant/</code>).</li></ul>
     </details>
