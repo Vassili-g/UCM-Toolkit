@@ -58,11 +58,13 @@ Le profil CPU de six constructions à 1 500 variables donne 3,26 s, dont 2,70 s 
 - **L'export complet ne dépend que de la lecture des variables.** `modesPerdus` le reconstruit, le relit et le réindexe à chaque case cochée. Gardé par lecture, il sort de chaque clic, avec sa table et la mémoire de ses lectures.
 - `verifierLExport` construit deux exports, et chacun relance `modesPerdus`, donc deux exports complets de plus. Avec la mémoire par lecture, l'export complet ne se construit qu'une fois par vérification.
 - La clé de mémoire `JSON.stringify(contexte)` et la copie `new Set(vus)` à chaque lecture coûtent sur chaque feuille et chaque contexte.
-- Le sandbox de Figma est plus lent que Node : 520 ms ici se lisent comme un gel d'une seconde ou plus sur le fichier du client.
+- Le sandbox de Figma exécute le code dans QuickJS. Architect y a mesuré un calcul environ dix fois plus lent que sous Node ([MESURE-DES-FAILLES.md, G5.2](../UCM%20Architect/8%20Fiabilisation/MESURE-DES-FAILLES.md)). Les 520 ms d'une case cochée valent donc de l'ordre de 5 s dans Figma, et les 1,5 s de Publier de l'ordre de 15 s.
+- Le même relevé d'Architect montre l'effet d'un Worker de l'interface : le calcul des noms passe de 13,5 s à 0,4 s, transfert compris. Le client du Worker est `packages/plugin-architect/src/ui/nomenclature/calculDesNoms.ts`.
+- Le banc de Node lit des objets simples. Dans Figma, chaque lecture de `valuesByMode` ou de `modes` passe par l'hôte ; le banc ne mesure pas ce coût.
 
 ## 3. Décisions
 
-- D1. La relecture du dessin quitte le minuteur. Le sandbox compare la signature quand le designer revient sur le plugin (`mouseenter` ou `focus` de la fenêtre), quand il resélectionne le composant affiché, et avant Publier ou Télécharger. Une signature changée relance l'analyse sans délai ; à Publier, elle refuse l'envoi et relance l'analyse. Au repos, le sandbox n'appelle plus Figma. L'écoute `nodechange` reste.
+- D1. La relecture du dessin quitte le minuteur. Le sandbox compare la signature quand le designer revient sur le plugin (`mouseenter` ou `focus` de la fenêtre), quand il resélectionne le composant affiché, et avant Publier ou Télécharger. Une signature changée relance l'analyse sans délai ; à Publier, elle refuse l'envoi et relance l'analyse. Au repos, le sandbox n'appelle plus Figma. L'écoute `nodechange` reste. D1 est suspendue : P34 a besoin de dire en direct si le composant affiché reste valide, ce que la relecture au retour sur le plugin ne fait pas. La case 0.3 du plan cherche une autre voie.
 - D2. Une analyse lit les règles d'usage une fois : `afficherLeSujet` et le moteur partagent les `inventaires` de l'analyse.
 - D3. Publier et Télécharger reprennent le verdict du sceau de l'analyse quand la signature n'a pas changé.
 - D4. Le mode Tokens garde l'export complet, sa table et la mémoire de ses lectures par objet `LectureDesVariables`. Une lecture neuve (Actualiser, Publier) repart de zéro.
