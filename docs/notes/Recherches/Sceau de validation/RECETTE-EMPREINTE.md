@@ -70,7 +70,7 @@ Chaque ligne se fait seule, puis s'annule par Ctrl+Z.
 | Fait | Geste | Attendu |
 |---|---|---|
 | [ ] | Dans Architect, éteignez « Ce fichier suit l’architecture UCM ». Fermez Architect. Passez un padding de 0 à 15. Analysez dans l'Exporter. | Publie, et le pied ne parle pas de validation. |
-| [ ] | Rallumez l'interrupteur, puis annulez le padding. | Publie. |
+| [ ] | Rallumez l'interrupteur et fermez Architect. Remettez le padding à 0 à la main : un Ctrl+Z annulerait l'interrupteur. Analysez dans l'Exporter. | Publie. |
 
 ## 7. Relevés
 
