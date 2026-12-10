@@ -1696,6 +1696,9 @@ const ecransDesCollections = [
   ['tokens-library-conflit-prefixe', 'Library et collection au même préfixe', choixEnConflit, {}, COLLECTIONS_EN_CONFLIT, [VUE_EN_CONFLIT]],
   ['tokens-contenu-construit', 'Contenu construit, empreinte gardée', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT]],
   ['tokens-changements-demande', 'Bande des changements, repliée, contre la demande ouverte', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: ENTREES_VARIEES })]],
+  ['tokens-changements-contrats-cites', 'Tokens retiré et renommé cités par un contrat, survolez les icônes À vérifier', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: [retireeDeGalerie('theme.espace.ancien', '12'), renommeeDeGalerie('theme.bordure.defaut', 'theme.bordure.base')], contrats: { etat: 'lu', parToken: { 'theme.espace.ancien': ['composants/Cadran.contract.json'], 'theme.bordure.defaut': ['composants/Cadran.contract.json'] } } }), { clic: CLIC_BANDE_DES_CHANGEMENTS }]],
+  ['tokens-changements-contrats-plafond', 'Recherche arrêtée au-delà de 200 contrats', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: ENTREES_VARIEES, contrats: { etat: 'arretee', cause: 'plafond' } }), { clic: CLIC_BANDE_DES_CHANGEMENTS }]],
+  ['tokens-changements-contrats-forge', 'Recherche des contrats arrêtée par la forge', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: ENTREES_VARIEES, contrats: { etat: 'arretee', cause: 'forge' } }), { clic: CLIC_BANDE_DES_CHANGEMENTS }]],
   ['tokens-changements-depliee', 'Bande dépliée, toutes les natures, par collection', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: ENTREES_VARIEES }), { clic: CLIC_BANDE_DES_CHANGEMENTS }]],
   ['tokens-changements-modifiees', 'Filtre Modifiées', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: ENTREES_VARIEES }), { clic: CLIC_BANDE_DES_CHANGEMENTS }, { clic: '.chg-liste .puce-element[data-element="modifiee"]' }]],
   ['tokens-changements-renommees', 'Filtre Renommées', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: ENTREES_VARIEES }), { clic: CLIC_BANDE_DES_CHANGEMENTS }, { clic: '.chg-liste .puce-element[data-element="renommee"]' }]],
@@ -1727,10 +1730,11 @@ const ecransDesCollections = [
   ]],
 ];
 for (const [id, titre, etat, options = {}, releve = COLLECTIONS_PRESENTES, vues = []] of ecransDesCollections) {
+  const avecContrats = id.startsWith('tokens-changements-contrats-');
   const ecran = {
-    id, titre, forge: 'aucune', quand: titre, regarder: 'Les cartes, leurs lignes grises, les alertes et le compte du pied.', existe: true,
+    id, titre, forge: avecContrats ? 'github' : 'aucune', quand: titre, regarder: 'Les cartes, leurs lignes grises, les alertes et le compte du pied.', existe: true,
     atteinte: [
-      ...ouverture('non-configure').filter(etape => !['collections', 'choix'].includes(etape.message?.type)),
+      ...ouverture(avecContrats ? 'connecte' : 'non-configure').filter(etape => !['collections', 'choix'].includes(etape.message?.type)),
       { message: { type: 'collections', releve } },
       { message: { type: 'choix', etat, source: 'poste', nonLu: false, ...options } },
       ...(etat.collections.some(c => c.exportee) ? [contenuSans(id === 'pied-depot-non-lu' ? 'non-lu' : 'local')] : []),

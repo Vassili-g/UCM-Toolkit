@@ -51,6 +51,14 @@ export class NoeudDeTest {
     this.append(enfant);
     return enfant;
   }
+  insertBefore<Type extends NoeudDeTest>(enfant: Type, reference: NoeudDeTest | null): Type {
+    if (reference === null) this.append(enfant);
+    else {
+      if (reference.parent !== this) throw new Error('Le nœud de référence n’est pas un enfant');
+      if (enfant !== reference) reference.before(enfant);
+    }
+    return enfant;
+  }
   replaceChildren(...enfants: Enfant[]): void {
     const nouveaux = this.recevoir(enfants);
     this.childNodes.forEach((ancien) => { ancien.parent = null; });
@@ -147,6 +155,7 @@ export class ElementDeTest extends NoeudDeTest {
   hidden = false;
   disabled = false;
   checked = false;
+  value = '';
   indeterminate = false;
   type = '';
   title = '';

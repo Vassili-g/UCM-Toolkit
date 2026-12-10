@@ -1057,7 +1057,7 @@ contenu identique à l'aplati du poste ou à la dernière version de l'historiqu
 `identique` sans `rienAPublier`, et Publier reste actif (M16).
 
 L'interface dessine `changements` dans la bande de `BandeDesChangements.ts` (6.2), sous les alertes
-du fichier. Elle ne dessine rien pour la source `aucune`. Pour `historique-non-lu` sans aplati,
+du fichier. Elle ne dessine pas de bande pour la source `aucune`. Pour `historique-non-lu` sans aplati,
 elle dit seulement que la dernière publication du dépôt n'a pas pu être lue, avec Actualiser ;
 avec un aplati du poste, cette mention précède la bande. `posteTropGrand` ajoute la mention
 qu'aucune comparaison ne part du dernier envoi du poste. Les lignes se rangent par collection
@@ -1066,6 +1066,22 @@ une valeur simple ou un alias par sa lecture `a` (`@chemin` pour un alias) ; un 
 avant 6.2 n'a pas `a`, et la ligne n'écrit alors que la couleur. Le message `contenu-construit`
 porte aussi `warnings`, les avertissements non bloquants de l'export : la carte des tokens les
 affiche à vérifier. Les points `danger` en sont absents, car ils refusent déjà Publier.
+
+À l'ouverture du mode Tokens et à Actualiser, le sandbox relève les références des
+`*.contract.json` du dossier `layout.components` sur la branche de base. Le lecteur du kit
+exclut `samples` et `meta`. Le poste garde seulement les ensembles de chemins de tokens par
+empreinte de blob et par dépôt, au plus 1 Mo pour tous les dépôts. Une empreinte inchangée
+évite la lecture du contrat. Une empreinte disparue sort du cache. Les entrées les plus
+anciennes sortent quand le plafond est dépassé. Un échec du stockage conserve le résultat
+de la recherche. La recherche part après l'affichage du mode, et sa fin renvoie seulement
+`changements`, sans reconstruire le contenu.
+
+Le message `changements` porte aussi ce relevé. La bande pose l'icône « À vérifier » sur
+les lignes retirées ou renommées qu'un contrat cite. Le survol nomme les chemins des
+contrats concernés et le nouveau chemin du token renommé. Au-delà de 200 contrats, sur
+liste tronquée ou lecture refusée, la recherche s'arrête et la bande le dit. Un résultat
+partiel ne produit aucune icône. Publier reste indépendant de cette recherche. Sans dépôt
+lu, en export local ou sans dossier, la recherche ne produit aucune mention.
 
 Publier renvoie l'empreinte du pied. Le sandbox relit les variables, reconstruit le
 contenu avec le choix affiché et le refuse dans cet ordre : empreinte différente (le

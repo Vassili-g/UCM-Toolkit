@@ -28,6 +28,8 @@ import type { EtatDuChoix } from './tokens/choix';
 import { aplatirLeContenu, cleDuDepot, cleDuFichier, resoudreLeChoix, selectionDeLaDernierePublication } from './tokens/rangement';
 import type { CleDuPoste, EnvoiRange, SourceDuChoix } from './tokens/rangement';
 import { changementsDuContenu } from './tokens/baseDesChangements';
+import { rechercherLesContrats } from './tokens/contratsCitantLesTokens';
+import type { ContratsCitantLesTokens } from './tokens/contratsCitantLesTokens';
 import type { SelectionDeTokens } from '@ucm-kit/core/format';
 import {
   activerDepot,
@@ -626,7 +628,9 @@ versUi({ type: 'mode', mode });
 type ChoixDuMode = { cle: CleDuPoste; etat: EtatDuChoix; source: SourceDuChoix; nonLu: boolean };
 
 /** `destination` : la clé de destination lue avec le dépôt ; Publier refuse quand elle a changé. */
-let lectureDuModeTokens: { depot: EtatDuDepot; lecture: LectureDesVariables; releve: ReleveDesCollections; choix: ChoixDuMode; destination: string; envoi: EnvoiRange | null } | null = null;
+let lectureDuModeTokens: { depot: EtatDuDepot; lecture: LectureDesVariables; releve: ReleveDesCollections; choix: ChoixDuMode; destination: string; envoi: EnvoiRange | null; contrats?: ContratsCitantLesTokens; base?: BaseDesChangements } | null = null;
+/** Le dernier contenu construit, aplati, et son jumeau : la fin de la recherche des contrats redessine les changements sans reconstruire. */
+type BaseDesChangements = { aplati: NonNullable<ReturnType<typeof aplatirLeContenu>>; jumeau: Parameters<typeof changementsDuContenu>[2] };
 let generationDuModeTokens = 0;
 
 /** L'artefact dont la lecture du dépôt a besoin pour les tokens : son genre et son nom. */
@@ -658,13 +662,24 @@ async function lireLeModeTokens(): Promise<void> {
   if (mode !== 'tokens' || generation !== generationDuModeTokens) return;
   const resolu = resoudreLeChoix(poste, depot);
   const choix: ChoixDuMode = { cle, etat: rapprocherLeChoix(releve, resolu.choix), source: resolu.source, nonLu: resolu.nonLu };
-  const lu = { depot, lecture, releve, choix, destination: instantane.destination, envoi };
+  const lu: NonNullable<typeof lectureDuModeTokens> = { depot, lecture, releve, choix, destination: instantane.destination, envoi };
   lectureDuModeTokens = lu;
   versUi({ type: 'collections', releve });
   montrerLeChoix(lu);
   versUi({ type: 'vue-du-choix', vue: vueDuChoix(lecture, choix.etat) });
   // Le pied a une empreinte avant le premier clic, y compris pendant un choix « non lu » : son téléchargement la renvoie.
   construireEtMontrer(lu);
+  // La recherche des contrats suit l'affichage : jusqu'à 200 lectures de la forge ne retiennent ni l'écran ni la file
+  // du stockage, où seuls passent la lecture et l'écriture de son cache (6.6).
+  if (depot.etat !== 'lu') return;
+  const stockage = {
+    getAsync: (c: string) => parLaFile(() => figma.clientStorage.getAsync(c)),
+    setAsync: (c: string, v: unknown) => parLaFile(() => figma.clientStorage.setAsync(c, v)),
+  };
+  const contrats = await rechercherLesContrats(forge, depot.layout.components, cle.cle, stockage).catch(() => undefined);
+  if (contrats === undefined || mode !== 'tokens' || lectureDuModeTokens !== lu) return;
+  lu.contrats = contrats;
+  if (lu.base) montrerLesChangements(lu, lu.base);
 }
 
 /** Le choix affiché, avec la sélection de la dernière publication que le dépôt lu porte (M2). */
@@ -697,10 +712,15 @@ function construireEtMontrer(lu: NonNullable<typeof lectureDuModeTokens>): void 
   const construit = construireLeContenu(lu.lecture, lu.choix.etat, lu.depot);
   versUi({ type: 'contenu-construit', ...construit });
   const aplati = construit.contenu === null ? null : aplatirLeContenu(construit.contenu);
-  versUi({ type: 'changements', changements: aplati === null ? null
-    : changementsDuContenu(aplati, lu.depot, construit.verdict?.jumeau ?? null, lu.envoi) });
+  lu.base = aplati === null ? undefined : { aplati, jumeau: construit.verdict?.jumeau ?? null };
+  if (lu.base) montrerLesChangements(lu, lu.base);
+  else versUi({ type: 'changements', changements: null });
   const annonce = construit.contenu === null ? null : annonceDuFormat(construit.contenu);
   if (annonce) versUi({ type: 'format-tokens', texte: annonce });
+}
+
+function montrerLesChangements(lu: NonNullable<typeof lectureDuModeTokens>, base: BaseDesChangements): void {
+  versUi({ type: 'changements', changements: changementsDuContenu(base.aplati, lu.depot, base.jumeau, lu.envoi, lu.contrats) });
 }
 
 /** Une lecture remplacée ou un autre mode entre-temps annule la construction. */
