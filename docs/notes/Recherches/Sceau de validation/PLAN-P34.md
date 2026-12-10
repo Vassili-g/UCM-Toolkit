@@ -99,6 +99,19 @@ Règles de l'étape :
 - [x] 6.6 (51069c50, 2cdd8c5d, b16f9b5d ; kit 0.20.1, CLI 0.4.99, adaptateur 0.3.101 publiés, run 48508708345) Vérification complète par un `verificateur`, puis publication du kit, de la CLI et de l'adaptateur (skill `publier-paquets`), puis `npm run build:plugin -- architect` et `npm run build:plugin -- exporter`. Dépend de : 6.5.
 - [ ] 6.7 (mainteneur). Recette pas à pas dans Figma, que la conversation principale écrit dans `RECETTE-EMPREINTE.md` de ce dossier : un geste, son résultat attendu, une case par ligne. Le premier geste vérifie l'interrupteur « Ce fichier suit l'architecture UCM » d'Architect. Architect reste fermé pendant chaque retouche. Dépend de : 6.6.
 
+## Étape 7. Retours de la recette 6.7
+
+Le 10/12/2026, le premier passage de la recette 6.7 trouve deux défauts de l'Exporter. Un troisième retour, la carte du composant pendant l'analyse, revient à l'écran Composant de P23 (cases 4.5, 7.2 et 7.3 de son plan).
+
+- [ ] 7.1 L'Exporter suit le composant analysé. Agent : Codex. Constat : sur Alert validé, le designer délie un remplissage en hex, et le pied dit encore « prêt » jusqu'à Actualiser. Le refus au départ de Publier tenait ; l'affichage mentait.
+  - Objectif : `packages/plugin-exporter/src/code.ts` écoute `nodechange` de la page courante. Un changement d'un nœud du composant analysé (le jeu, une variante, un calque) relance son analyse, avec le délai et la garde d'un changement de sélection (`programmerAnalyse`, `SELECTION_DEBOUNCE_MS`). Un changement hors du composant, la pose du calque témoin par Architect et une écriture de l'Exporter lui-même ne relancent rien. Une pièce interne retouchée sur une autre page n'émet aucun `nodechange` sur la page courante : le refus au départ de Publier la couvre, et la spec le dit.
+  - Tests : (1) une retouche d'un calque du composant analysé relance une analyse, une seule pour trois retouches rapprochées ; (2) le jugement transmis passe de valide à non valide ; (3) une retouche d'un autre composant ne relance rien ; (4) une analyse en cours n'est pas doublée.
+  - Fin : `npm run test:paquet -- exporter`, `npm run typecheck`.
+- [ ] 7.2 Le refus nomme sa cause. Agent : Codex, textes selon la skill `rediger-diagnostics-ucm`. Constat : après une retouche de la pièce interne, la bande « Validé par UCM Architect » dit « Ce composant n’est pas validé pour l’export. Ouvrez-le dans UCM Architect, corrigez ou ignorez ses constats… » ; la vraie cause est la retouche faite depuis la validation.
+  - Objectif : le message `sceau` porte la cause, lue dans `VerdictDuSceau` : jamais validé (`absent`), modifié depuis la validation (`perime-empreinte`), constats ignorés changés (`perime-ignores`), règles d'une nouvelle version (`perime-version`), sceau illisible ou d'une version future. Chaque cause a son texte, qui dit ce qui s'est passé et le geste : revalider dans Architect. Le pied, la bande de contrôle et le statut au départ de Publier lisent le même texte, chez un seul propriétaire. Ces textes remplacent, pour le sceau, ceux que la case 7.1 de P23 devait réécrire.
+  - Tests : chaque cause rend son texte, du message `publier` au statut, et dans le message `sceau` ; aucun texte ne parle de constats à corriger pour une retouche.
+  - Fin : `npm run test:paquet -- exporter`, `npm run typecheck`, `node scripts/controle-style.mjs` sur les textes.
+
 ## Ordre et parallélisme
 
 1. 2.1 (kit) et 3.1 (Architect, socle) en parallèle : ils n'écrivent pas dans le même paquet.
@@ -106,3 +119,4 @@ Règles de l'étape :
 3. 4.1 dans la file de l'Exporter de P23, après la case 4.3 de P23.
 4. Étape 5.
 5. Étape 6 : 6.1, puis 6.2, puis 6.3 et 6.4 en parallèle (deux paquets distincts), puis 6.5 à 6.7.
+6. Étape 7 : 7.1 et 7.2 l’une après l’autre, car elles touchent toutes deux `code.ts` ; puis la suite de la recette 6.7.
