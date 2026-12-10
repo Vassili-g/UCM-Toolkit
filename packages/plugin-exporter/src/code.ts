@@ -62,7 +62,7 @@ import { forgeDe } from './forges';
 import { TERMES } from './forges/termes';
 import type { TermesDeForge } from './forges/termes';
 import { verdictDePrevol } from './prevol';
-import { exigenceDeSceau, jugementTransmis, texteDuRefus, verdictDuComposant } from './sceau';
+import { empreinteDuDessin, exigenceDeSceau, jugementTransmis, texteDuRefus, verdictDuComposant } from './sceau';
 import type { JugementDuSceau } from './sceau';
 import { collecterReferences, sansEchantillon } from '@ucm-kit/core/lecteurs/navigateur';
 import type { ControleDuComposant } from './messages';
@@ -591,11 +591,43 @@ function ecouterLesRetouches(): void {
   }
 }
 
+/**
+ * Relecture du composant affiché. Dans la recette 6.7, Figma n'a envoyé aucun `nodechange`, même à une écoute posée
+ * après `loadAsync` : l'empreinte du dessin, relue toutes les 1,5 s au repos, relance l'analyse quand elle change.
+ * Elle couvre aussi le maître d'une pièce interne posé sur une autre page.
+ */
+const RELECTURE_DU_DESSIN_MS = 1500;
+let empreinteAffichee: string | null = null;
+let relectureTimer: number | null = null;
+let relectureEnCours = false;
+
+function programmerLaRelecture(): void {
+  if (relectureTimer !== null || relectureEnCours) return;
+  relectureTimer = setTimeout(() => {
+    relectureTimer = null;
+    void relireLeDessin().catch(signalerEchec).finally(programmerLaRelecture);
+  }, RELECTURE_DU_DESSIN_MS);
+}
+
+async function relireLeDessin(): Promise<void> {
+  if (mode !== 'composant' || operationEnCours !== null || publicationEnCours || selectionEnAttente || !sujetAffiche || empreinteAffichee === null) return;
+  const sujet = sujetAffiche;
+  relectureEnCours = true;
+  try {
+    const empreinte = await empreinteDuDessin(sujet.composant, figma);
+    if (sujet !== sujetAffiche || operationEnCours !== null || publicationEnCours || selectionEnAttente) return;
+    if (empreinte !== null && empreinte !== empreinteAffichee) programmerAnalyse(sujet.composant, true);
+  } finally {
+    relectureEnCours = false;
+  }
+}
+
 ecouterLesRetouches();
 figma.on('currentpagechange', ecouterLesRetouches);
 figma.on('close', () => {
   retirerEcouteDePage?.();
   if (selectionTimer !== null) clearTimeout(selectionTimer);
+  if (relectureTimer !== null) clearTimeout(relectureTimer);
 });
 
 /**
@@ -1029,10 +1061,14 @@ async function analyserComposant(
   if (operationEnCours === null) {
     sujetAffiche = sujet;
     identifiantsDuSujet = new Set();
+    empreinteAffichee = null;
     analyseDuSujet = null;
     selectionEnAttente = null;
   }
+  // L'empreinte se lit avant l'analyse : une retouche faite pendant l'analyse la rend différente à la relecture suivante.
+  let empreinteLue: string | null | undefined;
   await analyser('Analyse du composant…', 'Contrat généré', 'component', operation, async (annoncer, options) => {
+    empreinteLue = await empreinteDuDessin(sujet.composant, figma);
     await afficherLeSujet(sujet.composant);
     verifierAnnulation();
     const refus = refusDePieceSeule(sujet.composant.name);
@@ -1044,7 +1080,12 @@ async function analyserComposant(
     await afficherLeSujet(sujet.composant);
     return analyse.export;
   }, sujet.composant);
-  if (sujetAffiche === sujet) identifiantsDuSujet = releverLesIdentifiantsDuSujet(sujet.composant);
+  if (sujetAffiche !== sujet) return;
+  identifiantsDuSujet = releverLesIdentifiantsDuSujet(sujet.composant);
+  if (empreinteLue !== undefined) {
+    empreinteAffichee = empreinteLue;
+    programmerLaRelecture();
+  }
 }
 
 async function analyser(
