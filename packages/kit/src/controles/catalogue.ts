@@ -104,6 +104,11 @@ export interface CatalogueDeReference {
   /** Présente pour un catalogue de tokens marqués ; absente pour les valeurs Figma en pourcentage. */
   versionDuFormatDeTokens?: number;
   library: { nom: string; cle: string } | null;
+  /**
+   * `libre` : le fichier est hors UCM (sans déclaration, ou déclaré en structure libre). Les tokens du composant se trouvent alors par
+   * son nom et les valeurs de ses variants, jamais par la grammaire UCM (P46). Absent : structure UCM.
+   */
+  architecture?: 'libre';
   collections: CollectionDuCatalogue[];
   variables: VariableDuCatalogue[];
   /** Absent : l'inventaire des libraries n'a pas été lu (permission, refus), et aucun contrôle ne conclut qu'une library n'est plus activée. */

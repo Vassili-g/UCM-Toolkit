@@ -21,6 +21,8 @@ interface EntreeDuCatalogue {
   readonly types: readonly TypeDAlerte[];
   /** Ce que le code contrôle, en une phrase. */
   readonly sens: string;
+  /** Le constat vaut dans un fichier en structure libre : hors UCM, l'analyse d'UCM Architect ne garde que ceux-là (P46). */
+  readonly structureLibre?: true;
 }
 
 export const CODES_DES_CONSTATS = [
@@ -38,9 +40,9 @@ export const CODES_DES_CONSTATS = [
   { code: 'C20', familles: ['liaisons'], types: ['corriger'], sens: 'Un token du composant vise, dans les couches de référence, une couche ou une cible que son rôle n’admet pas.' },
   { code: 'C21', familles: ['liaisons'], types: ['verifier'], sens: 'Un layer est lié à un token que les autres variants ne lient pas.' },
   { code: 'C22', familles: ['liaisons'], types: ['corriger'], sens: 'Le nom du token lié porte une autre valeur d’axe que celle du variant.' },
-  { code: 'C24', familles: ['liaisons'], types: ['corriger'], sens: 'Un layer lie un token d’un autre rôle que celui qu’il attend, ou ne reprend pas la liaison du variant modèle.' },
-  { code: 'C25', familles: ['liaisons'], types: ['corriger'], sens: 'Une peinture unie visible n’est liée à aucun token.' },
-  { code: 'C29', familles: ['tailles'], types: ['corriger'], sens: 'Une longueur écrite en dur n’est liée à aucune variable.' },
+  { code: 'C24', familles: ['liaisons'], types: ['corriger'], sens: 'Un layer lie un token d’un autre rôle que celui qu’il attend, ou ne reprend pas la liaison du variant modèle.', structureLibre: true },
+  { code: 'C25', familles: ['liaisons'], types: ['corriger'], sens: 'Une peinture unie visible n’est liée à aucun token.', structureLibre: true },
+  { code: 'C29', familles: ['tailles'], types: ['corriger'], sens: 'Une longueur écrite en dur n’est liée à aucune variable.', structureLibre: true },
   { code: 'C30', familles: ['liaisons', 'tailles', 'typographie', 'tokens'], types: ['corriger', 'bloquant'], sens: 'Le moteur de l’exporteur relève une valeur ou une liaison de variable à corriger dans Figma.' },
   { code: 'C31', familles: ['variants'], types: ['verifier', 'info'], sens: 'Une combinaison de valeurs d’axes n’existe dans aucun variant.' },
   { code: 'C32', familles: ['tokens'], types: ['verifier'], sens: 'Un token du composant est inutilisé, sans variant, illisible ou écrit avec une forme tolérée à remplacer.' },
@@ -65,7 +67,7 @@ export const CODES_DES_CONSTATS = [
   { code: 'C66', familles: ['typographie'], types: ['verifier'], sens: 'Une icône n’est pas une instance du composant Icon, ou sa couleur diffère de ce que le variant prévoit.' },
   { code: 'C67', familles: ['regles'], types: ['verifier', 'info'], sens: 'La propriété d’échange d’instance qui pilote l’icône manque, le choix de l’icône n’est pas exposé sur l’hôte, ou ses icônes permises ne sont pas lues.' },
   { code: 'C80', familles: ['liaisons', 'tailles'], types: ['corriger'], sens: 'Un layer lie une couleur ou une taille directement à une variable qui n’est pas un token du composant.' },
-  { code: 'C81', familles: ['liaisons', 'tailles'], types: ['corriger'], sens: 'Un variant lie des layers que d’autres variants gardent en dur.' },
+  { code: 'C81', familles: ['liaisons', 'tailles'], types: ['corriger'], sens: 'Un variant lie des layers que d’autres variants gardent en dur.', structureLibre: true },
   { code: 'C82', familles: ['liaisons'], types: ['corriger', 'verifier', 'info'], sens: 'Le thème UCM, ou le lien de `brands` ou de `utility` vers `primitives`, s’écarte de sa définition : variable, cran, palette, couche, scope ou mode absent ou faux.' },
   { code: 'C83', familles: ['variants'], types: ['verifier'], sens: 'Un composant imbriqué porte un axe que l’hôte n’a pas, et son instance n’est exposée dans aucun variant de l’hôte.' },
   { code: 'C84', familles: ['variants'], types: ['verifier'], sens: 'Les tokens de couleur du composant et ses variants ne se correspondent pas.' },
@@ -82,3 +84,6 @@ export const CODES_DES_CONSTATS = [
 ] as const satisfies readonly EntreeDuCatalogue[];
 
 export type CodeDeConstat = (typeof CODES_DES_CONSTATS)[number]['code'];
+
+/** Les codes qu'une analyse garde dans un fichier en structure libre, dans l'ordre du catalogue. */
+export const CONSTATS_DE_LA_STRUCTURE_LIBRE: readonly CodeDeConstat[] = CODES_DES_CONSTATS.filter((entree) => 'structureLibre' in entree).map((entree) => entree.code);

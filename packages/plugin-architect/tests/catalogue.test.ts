@@ -83,6 +83,15 @@ test('les variables locales forment un catalogue sans library, valeurs présente
   assert.equal(catalogue.collections[0].role, 'theme');
   assert.deepEqual(catalogue.variables[0].valeurs, { 'c1:a': { alias: 'VariableID:9' } });
   assert.equal(catalogue.variables[0].etat, 'presente');
+  assert.equal('architecture' in catalogue, false);
+});
+
+test('en structure libre, le catalogue du fichier le dit et ses collections n’ont aucun rôle (P46, 1.1)', () => {
+  const col = collectionFigma('c1', 'theme', ['a'], ['v1']);
+  const v = { ...variableFigma('v1', 'c1', 'carte/fond', 'COLOR', { 'c1:a': { type: 'VARIABLE_ALIAS', id: 'VariableID:9' } }), key: 'k1' };
+  const catalogue = catalogueDuFichier({ collections: [convertirCollection(col)], variables: [convertirVariable(v)!] }, 'libre');
+  assert.equal(catalogue.architecture, 'libre');
+  assert.equal(catalogue.collections[0].role, null);
 });
 
 test('une couleur composée du fichier garde son opacité dans le catalogue, une couleur aliasée simple n’en a pas', () => {
