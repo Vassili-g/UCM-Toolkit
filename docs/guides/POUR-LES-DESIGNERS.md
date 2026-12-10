@@ -90,12 +90,14 @@ couleur change alors dans tous les composants qui l'utilisent.
 Ajoutez-le depuis la Figma Community :
 <https://www.figma.com/community/plugin/1678431364325816914>
 
-Il apparaît ensuite dans votre menu `Plugins`, et propose deux commandes.
+Il apparaît ensuite dans votre menu `Plugins`. Sa barre a deux modes.
 
-| Commande | Ce qu'elle produit |
+| Mode | Ce qu'il publie |
 |---|---|
-| Exporter le composant | Un fichier `<Nom>.contract.json` : variantes, structure, tokens, icônes, règles d'usage |
-| Exporter les tokens | Un fichier `tokens.json` : vos variables locales, avec leurs alias et leurs modes |
+| Composant | Un fichier `<Nom>.contract.json` pour le composant sélectionné dans Figma : variants, structure, tokens, icônes, règles d'usage |
+| Tokens | Un fichier `tokens.json` : les collections que vous cochez, avec leurs alias et leurs modes |
+
+Le pied du plugin dit ce qui partira et où, avec le bouton Publier.
 
 Le fichier est toujours téléchargeable. Si un dépôt a été configuré dans le
 plugin, l'export crée en plus une branche et une demande de fusion contenant ce
@@ -123,6 +125,45 @@ demande d'un composant tant que `tokens.json` n'est pas sur la branche de base.
 L'analyse d'un composant vous le rappelle, sans vous empêcher de publier. Si
 la demande d'un composant est déjà refusée pour cette raison, faites fusionner
 les tokens, puis relancez son contrôle : aucun nouvel export n'est nécessaire.
+
+### Choisir ce que publient les tokens
+
+Le mode Tokens montre une carte par collection locale, puis une carte par
+library dont le fichier utilise les variables. Cochez une carte pour la
+publier. Le chevron ouvre ses dossiers, ses modes et ses collections étendues :
+décochez une rangée pour l'écarter. Un cadenas marque une rangée que le dépôt
+utilise. Son survol dit pourquoi elle reste publiée.
+
+Une library cochée publie les variables que vos collections utilisent. Décochée,
+elle ne publie rien : les variables publiées gardent la valeur de ses variables.
+
+Une variable publiée peut être liée à une variable d'une collection décochée. Le
+fichier de tokens la lie alors à la première variable publiée de la chaîne, ou
+lui donne la valeur finale. Si cette valeur change selon un mode de la
+collection décochée, la publication est bloquée : le développeur n'aurait la
+valeur que d'un seul mode. L'alerte nomme les variables et la collection.
+Cochez la collection, ou liez ces variables à une variable publiée.
+
+Une collection nouvelle arrive cochée. Elle arrive décochée si vous avez déjà
+décoché une collection locale ou écarté une de ses rangées. Une alerte la nomme
+dans les deux cas : vérifiez sa case.
+
+Le plugin garde votre choix sur ce poste et l'écrit dans le fichier publié.
+Un autre designer, ou une copie du fichier, retrouve donc le choix de la
+dernière publication. Si votre choix en diffère, une alerte le dit. En export
+local, le choix se range sous le nom du fichier Figma.
+
+### Relire les changements
+
+La bande « Changements depuis la dernière publication » liste ce que votre
+publication change, collection par collection. Ses filtres trient les variables
+modifiées, renommées, nouvelles et retirées. Une icône « À vérifier » marque une
+variable retirée ou renommée qu'un contrat de composant du dépôt utilise :
+prévenez le développeur. Quand rien n'a changé, la bande le dit en vert, et
+Publier reste possible.
+
+Un point bloquant s'affiche dans les alertes, en haut de la liste. Publier le
+refuse tant qu'il n'est pas corrigé.
 
 ### Configurer le dépôt
 
