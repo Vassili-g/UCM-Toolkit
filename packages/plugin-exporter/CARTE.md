@@ -28,7 +28,8 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 - tests/aides/temoinsDesMutations.ts : dessins inventés et contrats manuscrits depuis les fabriques du kit, pour les dix mutations d'autorité dessin de `constatsDuDessin.test.ts`
 - tests/aides/interfaceMontee.ts : le bundle de l'interface monté sur le DOM de test du socle, avec un pont qui garde les envois au sandbox, que `vuesParMode.test.ts` et `vueComposant.test.ts` pilotent
 - tests/aides/cacheDesForges.ts : relevé des options de cache des demandes ouvertes
-- tests/aides/acceptationDesTokens.ts : la construction par Style Dictionary 5 (`cssDeStyleDictionary`, `defautsDuCss`) et le refus de `ucm tokens css` (`refusDeLaCli`) d'un `tokens.json`, que `styleDictionary.test.ts`, `exportAccepteParLaCli.test.ts` et `aliasAvecOpacite.test.ts` partagent
+- tests/aides/acceptationDesTokens.ts : la construction par Style Dictionary 5 (`cssDeStyleDictionary`, `defautsDuCss`), avec le nom CSS de `FORMAT.md` (`name/ucm`), et le refus de `ucm tokens css` (`refusDeLaCli`, avec la section `modes` de la configuration) d'un `tokens.json`, que `styleDictionary.test.ts`, `exportAccepteParLaCli.test.ts` et `aliasAvecOpacite.test.ts` partagent
+- tests/aides/exportFiltreDeTaille.ts : l'export sans choix et deux exports filtrés de la fixture de `fichierDeTaille` (collection, mode, dossier exclus ; library décochée, puis cochée), que les quatre tests d'acceptation jugent (P23, 1.10)
 - tests/aides/nodesLitteraux.ts : liaisons, résolveur et composants littéraux des tests d'extraction
 - tests/aides/noeudsDeParcours.ts : doubles de Figma et parcours des descendants dans les tests
 - tests/aides/segmentInvente.ts : composant inventé de 90 variantes, 4 axes et 3 booléens, de la forme de `.Segment`

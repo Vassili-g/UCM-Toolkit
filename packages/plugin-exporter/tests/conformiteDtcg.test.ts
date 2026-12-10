@@ -17,6 +17,7 @@ import Ajv from 'ajv';
 import { EXTENSION_AXES_TOKENS, EXTENSION_VERSION_TOKENS, TOKENS_FORMAT_VERSION } from '@ucm-kit/core/format';
 import { indexerTokensDtcg } from '@ucm-kit/core/lecteurs';
 
+import { exportsDeTaille } from './aides/exportFiltreDeTaille';
 import { exporterLeFichier } from './fichierDeVariables';
 import type { ProfilColorimetrique } from './fichierDeVariables';
 
@@ -180,4 +181,50 @@ test('le schéma refuse une composante ou une unité invalide, et tolère un alp
   assert.equal(dimension({ value: 8 }), false);
   // L'alpha est facultatif pour le module : seul le contrôle UCM ci-dessus l'exige.
   assert.equal(couleur({ colorSpace: 'srgb', components: [1, 0, 0] }), true);
+});
+
+/** P23, 1.10 : les exports filtrés de la fixture de 1.2 jugés par le même schéma, au regard de l'export sans choix. */
+test('fixture de taille filtrée : une feuille refusée par le module l’est dans l’export sans choix, pour le même type', () => {
+  const { complet, filtres } = exportsDeTaille();
+  const typesRefuses = new Set(
+    [...(indexerTokensDtcg(complet.tokens) as Map<string, Feuille>)].filter(([, f]) => !validerToken(f)).map(([, f]) => f.$type),
+  );
+  assert.ok(typesRefuses.size > 0, 'la fixture porte des types hors du module');
+  for (const { nom, tokens } of filtres) {
+    const feuilles = indexerTokensDtcg(tokens) as Map<string, Feuille>;
+    const inattendues = [...feuilles].filter(([, f]) => !validerToken(f) && !typesRefuses.has(f.$type)).map(([chemin]) => chemin);
+    assert.deepEqual(inattendues, [], nom);
+  }
+});
+
+test('fixture de taille filtrée : sans ses feuilles de dialecte, le document entier est valide', () => {
+  const { filtres } = exportsDeTaille();
+  for (const { nom, tokens } of filtres) {
+    const feuilles = indexerTokensDtcg(tokens) as Map<string, Feuille>;
+    for (const [chemin, feuille] of feuilles) {
+      if (validerToken(feuille)) continue;
+      const segments = chemin.split('.');
+      const parent = segments.slice(0, -1).reduce((noeud: any, segment) => noeud[segment], tokens);
+      delete parent[segments.at(-1)!];
+    }
+    assert.equal(validerDocument(tokens), true, `${nom} : ${JSON.stringify(validerDocument.errors?.slice(0, 3))}`);
+  }
+});
+
+test('fixture de taille filtrée : la marque puis les axes sont en tête, chaque valeur de mode a la forme de son type, et l’export est stable', () => {
+  const a = exportsDeTaille();
+  const b = exportsDeTaille();
+  a.filtres.forEach(({ nom, content, tokens }, rang) => {
+    assert.deepEqual(Object.keys(tokens.$extensions).slice(0, 2), [EXTENSION_VERSION_TOKENS, EXTENSION_AXES_TOKENS], nom);
+    assert.equal(content, b.filtres[rang].content, `${nom} : deux exports diffèrent`);
+    const refusees: string[] = [];
+    for (const [chemin, feuille] of indexerTokensDtcg(tokens) as Map<string, Feuille>) {
+      if (!validerToken(feuille)) continue;
+      for (const [mode, valeur] of Object.entries(feuille.$extensions?.['com.ucm.modes'] ?? {})) {
+        // Un mode dont la cible manque au fichier vaut `null`, comme dans l'export sans choix.
+        if (valeur !== null && !validerToken({ $type: feuille.$type, $value: valeur })) refusees.push(`${chemin} (${mode})`);
+      }
+    }
+    assert.deepEqual(refusees, [], nom);
+  });
 });
