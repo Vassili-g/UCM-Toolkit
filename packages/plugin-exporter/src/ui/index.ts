@@ -38,12 +38,12 @@ const composant = createVueComposant({
 });
 
 const tokens = createCarteTokens({
-  onAnalyser: () => demanderAnalyse(tokens, 'analyser-tokens'),
   onChoix: (choix) => {
     oublier('tokens');
     tokens.reinitialiser();
+    // Le contenu affiché n'est plus celui du choix : le pied attend l'empreinte du nouveau.
+    contenuDesTokens = null;
     versSandbox({ type: 'choix', choix });
-    if (!tokens.aucuneCollection()) demanderAnalyse(tokens, 'analyser-tokens');
     rafraichirLaBarre();
   },
 });
@@ -104,12 +104,10 @@ function oublier(mode: Mode) {
 }
 const modeDeLaCarte = (carte: VueDeCommande): Mode => (carte === tokens ? 'tokens' : 'composant');
 
-/** Le résumé des collections, `null` quand le fichier n'en a pas. */
-let resumeDesTokens: string | null = null;
 /** Vrai quand le choix de l'export de tokens n'est pas lu : Publier reste grisé jusqu'à un Actualiser réussi. */
 let choixNonLu = false;
-/** L'empreinte du contenu que le choix affiché produit (5.7) : le pied la renvoie à Publier (5.8). `null` avant la première construction. */
-let empreinteDuContenu: string | null = null;
+/** Le contenu que le choix affiché produit (5.7) : le pied en renvoie l'empreinte à Publier (5.8). `null` avant la première construction. */
+let contenuDesTokens: Extract<PluginMessage, { type: 'contenu-construit' }> | null = null;
 /** Le nom du composant sélectionné, `null` sans composant exportable. */
 let nomDuComposant: string | null = null;
 /** Le dernier dépôt visé reçu ; son `repli` dit pourquoi l'export sera téléchargé. */
@@ -119,6 +117,7 @@ let operationEnCours: 'analyse' | 'creation' | 'publication' | null = null;
 
 const pied = createPiedDePublication({
   onPublier: () => demanderPublication(CARTES[modeAffiche()]),
+  onTelecharger: demanderLeTelechargement,
   onDestination: ouvrirLaDestination,
   onOuvrir: (url) => versSandbox({ type: 'open-external', url }),
 });
@@ -144,10 +143,10 @@ function etatDuPied(): EtatDuPied | null {
   if (enConfiguration) return null;
   const mode = modeAffiche();
   const carte = CARTES[mode];
-  if (mode === 'tokens' ? !(tokens.resumeDuChoix() ?? resumeDesTokens) : !nomDuComposant) return null;
+  if (mode === 'tokens' ? tokens.resumeDuChoix() === null : !nomDuComposant) return null;
   const destination = destinationDuPied(mode);
   const ceMode = active === carte;
-  const ici = { quoi: mode === 'tokens' ? tokens.resumeDuChoix() ?? resumeDesTokens! : composant.nomDuFichier() ?? '', destination,
+  const ici = { quoi: mode === 'tokens' ? tokens.resumeDuChoix()! : composant.nomDuFichier() ?? '', destination,
     ...(mode === 'tokens' && tokens.alerteDuChoix() ? { alerte: tokens.alerteDuChoix()! } : {}) };
   const { action, resultat } = suivi[mode];
   if (occupee && ceMode && operationEnCours === 'publication') return { sorte: 'en-cours', ...ici };
@@ -155,18 +154,32 @@ function etatDuPied(): EtatDuPied | null {
     if (mode === 'composant') return { sorte: 'publie', destination };
     return { sorte: 'resultat', texte: resultat.texte, destination, ...(resultat.url ? { ouvrir: { url: resultat.url } } : {}) };
   }
-  if (mode === 'tokens' && choixNonLu) return { sorte: 'desactive', ...ici, raison: 'choix-non-lu' };
-  if (mode === 'tokens' && tokens.aucuneCollection()) return { sorte: 'desactive', ...ici, raison: 'aucune-collection' };
-  if (mode === 'tokens' && tokens.libraryIllisible()) return { sorte: 'desactive', ...ici, raison: 'library-illisible' };
-  if (mode === 'composant' && composant.publicationBloquee()) return { sorte: 'desactive', quoi: 'Un contrôle bloque la publication', destination, raison: null };
+  if (mode === 'tokens') return etatDuPiedDesTokens(ici);
+  if (composant.publicationBloquee()) return { sorte: 'desactive', quoi: 'Un contrôle bloque la publication', destination, raison: null };
   if (occupee || !carte.estAnalysee() || action === undefined) return { sorte: 'desactive', ...ici, raison: null };
   if (action === null) return { sorte: 'desactive', ...ici, raison: 'rien-a-publier' };
   // Le refus reste celui du sandbox au départ de Publier : ici, le pied dit d'avance pourquoi il ne partira pas.
   const { sceau } = suivi[mode];
   if (sceau === 'non-valide') return { sorte: 'desactive', ...ici, raison: 'sans-sceau-valide' };
   if (sceau === 'declaration-illisible') return { sorte: 'desactive', ...ici, raison: 'declaration-illisible' };
-  if (mode === 'tokens' && tokens.alerteDuChoix()) return { sorte: 'alerte', ...ici, alerte: tokens.alerteDuChoix()!, libelle: action };
   return { sorte: 'pret', ...ici, libelle: action };
+}
+
+/**
+ * Le pied du mode Tokens se déduit du contenu construit (5.7), sans analyse : il se grise tant qu'aucun contenu n'attend, quand
+ * le choix ou le dépôt n'est pas lu (le téléchargement reste offert), quand le contenu est identique à la dernière publication.
+ */
+function etatDuPiedDesTokens(ici: { quoi: string; destination: DestinationDuPied; alerte?: string }): EtatDuPied {
+  if (choixNonLu) return { sorte: 'desactive', ...ici, raison: 'choix-non-lu', telecharger: true };
+  if (tokens.aucuneCollection()) return { sorte: 'desactive', ...ici, raison: 'aucune-collection' };
+  if (tokens.libraryIllisible()) return { sorte: 'desactive', ...ici, raison: 'library-illisible' };
+  const construit = contenuDesTokens;
+  if (occupee || construit === null) return { sorte: 'desactive', ...ici, raison: null };
+  if (construit.erreur !== null) return { sorte: 'desactive', ...ici, quoi: construit.erreur, raison: null };
+  if (construit.depot === 'non-lu') return { sorte: 'desactive', ...ici, raison: 'depot-non-lu', telecharger: true };
+  if (construit.verdict?.jumeau) return { sorte: 'desactive', ...ici, raison: 'rien-a-publier' };
+  if (ici.alerte !== undefined) return { sorte: 'alerte', ...ici, alerte: ici.alerte };
+  return { sorte: 'pret', ...ici };
 }
 
 const barre = createBarre({
@@ -176,9 +189,8 @@ const barre = createBarre({
     rafraichirLaBarre();
   },
   onActualiser: () => {
-    const mode = modeAffiche();
-    if (mode === 'tokens') versSandbox({ type: 'actualiser' });
-    demanderAnalyse(CARTES[mode], mode === 'tokens' ? 'analyser-tokens' : 'analyser-composant');
+    if (modeAffiche() === 'tokens') versSandbox({ type: 'actualiser' });
+    else demanderAnalyse(composant);
   },
   onSettings: () => showConfiguration(),
   onBack: showExports,
@@ -242,20 +254,16 @@ function occuper(valeur: boolean) {
   rafraichirLaBarre();
 }
 
-function demanderAnalyse(
-  carte: VueDeCommande,
-  type: 'analyser-composant' | 'analyser-tokens',
-) {
+function demanderAnalyse(carte: VueDeCommande) {
   if (occupee) return;
   active = carte;
   carte.reinitialiser();
-  if (carte === tokens) configurationPage.effacerLeFormat();
   oublier(modeDeLaCarte(carte));
   operationEnCours = 'analyse';
   occuper(true);
   carte.ecrireNote('loading', 'Traitement en cours…');
   operationLancee += 1;
-  versSandbox({ type, operation: operationLancee, ...(type === 'analyser-composant' ? { composantId } : {}) });
+  versSandbox({ type: 'analyser-composant', operation: operationLancee, composantId });
 }
 
 /**
@@ -284,7 +292,20 @@ function demanderPublication(carte: VueDeCommande) {
   if (carte === composant) composant.commencerPublication();
   occuper(true);
   operationLancee += 1;
-  versSandbox({ type: 'publier', genre: carte === composant ? 'component' : 'tokens', operation: operationLancee, ...(carte === composant ? { composantId } : {}) });
+  versSandbox(carte === composant
+    ? { type: 'publier', genre: 'component', operation: operationLancee, composantId }
+    : { type: 'publier', genre: 'tokens', operation: operationLancee, empreinte: contenuDesTokens?.empreinte ?? null });
+}
+
+/** Le téléchargement du contenu affiché, sans lecture du dépôt : un résultat s'affiche comme celui d'une publication. */
+function demanderLeTelechargement() {
+  if (occupee) return;
+  active = tokens;
+  oublier('tokens');
+  operationEnCours = 'publication';
+  occuper(true);
+  operationLancee += 1;
+  versSandbox({ type: 'telecharger-tokens', operation: operationLancee, empreinte: contenuDesTokens?.empreinte ?? null });
 }
 
 travail.append(vueTokens, vueComposant);
@@ -304,17 +325,16 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
   if (message.type === 'collections') {
     oublier('tokens');
     choixNonLu = true;
-    empreinteDuContenu = null;
+    contenuDesTokens = null;
     tokens.recevoirCollections(message.releve);
   }
   if (message.type === 'choix') {
     choixNonLu = message.nonLu;
     tokens.recevoirChoix(message);
-    if (!message.nonLu && !tokens.aucuneCollection() && modeAffiche() === 'tokens') demanderAnalyse(tokens, 'analyser-tokens');
   }
 
   if (message.type === 'vue-du-choix') tokens.recevoirVue(message.vue);
-  if (message.type === 'contenu-construit') empreinteDuContenu = message.empreinte;
+  if (message.type === 'contenu-construit') contenuDesTokens = message;
 
   if (message.type === 'mode') {
     modeCourant = message.mode;
@@ -339,7 +359,7 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
     // Réactivée, la carte revient vide : le sandbox relit les collections. Au
     // premier `settings`, le résumé a pu arriver avant lui et reste.
     if (message.settings.tokens && gestionDesTokens === false) {
-      tokens.attendreLeResume();
+      tokens.attendreLaLecture();
       configurationPage.effacerLeFormat();
     }
     gestionDesTokens = message.settings.tokens;
@@ -352,11 +372,6 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
   }
 
   if (message.type === 'recherche-regles') composant.suivreLaRecherche(message.rang, message.total);
-
-  if (message.type === 'tokens') {
-    resumeDesTokens = message.presents ? message.resume : null;
-    tokens.afficher(message);
-  }
 
   if (message.type === 'format-tokens') configurationPage.annoncerFormat(message.texte);
 

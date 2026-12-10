@@ -109,8 +109,14 @@ export type UiRequest =
   /** Le choix entier après chaque case changée (1.5) ; ignoré tant que le choix est « non lu ». */
   | { type: 'choix'; choix: SelectionDeTokens }
   | { type: 'analyser-composant'; operation: number; composantId?: string }
-  | { type: 'analyser-tokens'; operation: number }
-  | { type: 'publier'; genre: 'component' | 'tokens'; operation: number; composantId?: string }
+  | { type: 'publier'; genre: 'component'; operation: number; composantId?: string }
+  /**
+   * Publier les tokens avec l'empreinte que le pied affiche (`null` avant la première construction) : le sandbox relit Figma,
+   * reconstruit le contenu du choix affiché et refuse quand l'empreinte diffère (5.8).
+   */
+  | { type: 'publier'; genre: 'tokens'; operation: number; empreinte: string | null }
+  /** Télécharger les tokens sans lire le dépôt ni ranger d'aplati : le pied le garde quand le choix ou le dépôt n'est pas lu. Même vérification que Publier. */
+  | { type: 'telecharger-tokens'; operation: number; empreinte: string | null }
   /**
    * Enregistre un dépôt nouveau (`id` nul), ou la branche et le jeton de
    * l'entrée `id`. `requete` et `carte` reviennent dans `depot-enregistre` :
@@ -260,22 +266,21 @@ export type PluginMessage =
    */
   | { type: 'mesure'; trace: TraceDeMesure }
 
-  /** Résumé des variables locales qui détermine si l'analyse est disponible. */
-  | { type: 'tokens'; resume: string; presents: boolean }
   | { type: 'collections'; releve: ReleveDesCollections }
   /** Le choix affiché, après `collections`. `nonLu` : cases en lecture seule, Publier grisé jusqu'à un Actualiser réussi. */
   | { type: 'choix'; etat: EtatDuChoix; source: SourceDuChoix; nonLu: boolean; publication?: SelectionDeTokens | null }
   /** Ce que le choix affiché change sur les cartes (libraries, conflits, cibles illisibles) ; le sandbox le renvoie à chaque choix. */
   | { type: 'vue-du-choix'; vue: VueDuChoix }
   /**
-   * Le contenu que le choix affiché produit, 400 ms après la dernière case changée (5.7). Il porte son empreinte, que le pied garde,
-   * et le verdict de 5.1 rejoué sans réseau (`null` sans dépôt lu). `erreur` : le choix ne se construit pas, sans contenu.
+   * Le contenu que le choix affiché produit : à l'ouverture du mode Tokens, à Actualiser, et 400 ms après la dernière case changée (5.7).
+   * Il porte son empreinte, que le pied renvoie à Publier, et le verdict de 5.1 rejoué sans réseau (`null` sans dépôt lu, `depot` dit
+   * pourquoi). `erreur` : le choix ne se construit pas, sans contenu.
    */
   | ({ type: 'contenu-construit' } & ContenuConstruit)
 
   /**
-   * Le module DTCG et la version du format de tokens que porte le fichier que
-   * l'analyse vient de produire, lus dans ce fichier. Il informe sans rien
+   * Le module DTCG et la version du format de tokens que porte le contenu
+   * que le choix affiché produit, lus dans ce contenu. Il informe sans rien
    * demander : la carte le pose au rang 3, sous le résumé.
    */
   | { type: 'format-tokens'; texte: string }

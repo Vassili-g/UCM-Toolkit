@@ -7,7 +7,6 @@
 import { componentOwner, IndexModifie, oublierLaPage } from 'ucm-plugin-socle/src/composant/contract/composedComponents';
 import { MARQUEUR_A_COMPLETER } from '@ucm-kit/core/referentiel';
 import { extractRules, hasUsableRules } from 'ucm-plugin-socle/src/composant/contract/extractRules';
-import type { PointACorriger } from 'ucm-plugin-socle/src/composant/contract/localisation';
 import type { ExtractedRules, ReleveDeSource } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import { ETAPES_DE_L_ANALYSE, analyserLeComposant, getSelectedComponent } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
 import type { ResultatDAnalyse } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
@@ -18,13 +17,13 @@ import {
 } from 'ucm-plugin-socle/src/composant/contract/mesure';
 import type { EtapePrevue } from 'ucm-plugin-socle/src/composant/contract/mesure';
 import { CONTRACT_VERSION, NOM_CONFIGURATION } from '@ucm-kit/core/format';
-import handleExportTokens, { annonceDuFormat, etatDesTokensDuFichier, lireLesVariables } from './tokens/exportTokens';
+import { annonceDuFormat, lireLesVariables } from './tokens/exportTokens';
 import type { LectureDesVariables } from './tokens/exportTokens';
 import { releverLesCollections } from './tokens/collections';
 import type { ReleveDesCollections } from './tokens/collections';
 import { rangerLeChoix, rapprocherLeChoix } from './tokens/choix';
 import { vueDuChoix } from './tokens/vueDuChoix';
-import { construireLeContenu } from './tokens/contenuConstruit';
+import { construireLeContenu, verifierLExport } from './tokens/contenuConstruit';
 import type { EtatDuChoix } from './tokens/choix';
 import { aplatirLeContenu, cleDuDepot, cleDuFichier, resoudreLeChoix, selectionDeLaDernierePublication } from './tokens/rangement';
 import type { CleDuPoste, SourceDuChoix } from './tokens/rangement';
@@ -51,7 +50,7 @@ import {
   supprimerDepot,
 } from './config';
 import type { ConfigurationDuDepot, Instantane } from './config';
-import { publishArtifact, diagnostiquerConnexion, lireAvantEcriture, lireLeDepot } from './depot';
+import { publishArtifact, diagnostiquerConnexion, lireAvantEcriture, lireLeDepot, changementDuDepot } from './depot';
 import type { ArtifactKind, EtatDuDepot, RepositoryLayout } from './depot';
 import { ErreurDeDescription, ErreurDeForge } from './forges/forge';
 import { forgeDe } from './forges';
@@ -75,6 +74,7 @@ import type { ContratLu } from 'ucm-plugin-socle/src/composant/template/modele';
 import { extractContractPropertyModel } from 'ucm-plugin-socle/src/composant/contract/parsers';
 import { creerLesReglesEnUnGeste } from 'ucm-plugin-socle/src/composant/template/ecriture';
 import type { CibleDeCreation } from 'ucm-plugin-socle/src/composant/template/ecriture';
+import type { PointACorriger } from 'ucm-plugin-socle/src/composant/contract/localisation';
 import type { ConstatDeRefus, Mode, PluginMessage, Provenance, UiRequest } from './messages';
 import { modeDOuverture } from './modeDOuverture';
 import type { Annonce } from 'ucm-plugin-socle/src/composant/annonce';
@@ -224,6 +224,21 @@ async function testerDepot(id: string): Promise<void> {
   if (generationsDesDepots.get(id) !== generation) return;
   const destination = etatDuDepot(diagnostic.layout, depotVise(lu.config), lu.tokens).resume;
   postDepotTeste(id, generation, diagnostic.cause, { statut: diagnostic.statut, detail: diagnostic.detail, termes }, destination);
+}
+
+/** Un point bloquant de l'export, dans la forme que l'interface rend par la carte commune des constats. */
+function diagnosticDuPoint(point: PointACorriger, provenance: Provenance): PluginMessage {
+  return {
+    type: 'diagnostic',
+    ...(point.severite ? { severite: point.severite } : {}),
+    famille: point.famille,
+    ...(point.calque ? { calque: point.calque } : {}),
+    titre: point.titre,
+    ...(point.elements ? { elements: [...point.elements] } : {}),
+    impact: point.impact,
+    action: point.action,
+    ...provenance,
+  };
 }
 
 /** Envoie le fichier généré à l'UI pour déclencher le téléchargement local. */
@@ -382,18 +397,6 @@ function changementDeDestination(avant: string, { validation, destination, expor
   if (memeDepot(avant, destination)) return 'tokens' as const;
   if (exportLocal) return 'local' as const;
   return { nom: validation.config ? nomDuDepot(validation.config.projet) : null };
-}
-
-/**
- * Génération de la lecture du résumé des tokens : un résumé lancé avant un
- * changement du réglage ne s'affiche pas après lui.
- */
-let generationDuResume = 0;
-
-async function resumerLesTokens(): Promise<void> {
-  const generation = (generationDuResume += 1);
-  const resume = await etatDesTokensDuFichier();
-  if (generation === generationDuResume) versUi({ type: 'tokens', ...resume });
 }
 
 /** Jeton anti-course : seule la dernière analyse de sélection met à jour la note. */
@@ -563,8 +566,12 @@ versUi({ type: 'mode', mode });
 /** Le choix de l'export de tokens affiché : sa clé sur le poste, son état, d'où il vient et s'il est « non lu ». */
 type ChoixDuMode = { cle: CleDuPoste; etat: EtatDuChoix; source: SourceDuChoix; nonLu: boolean };
 
-let lectureDuModeTokens: { depot: EtatDuDepot; lecture: LectureDesVariables; releve: ReleveDesCollections; choix: ChoixDuMode } | null = null;
+/** `destination` : la clé de destination lue avec le dépôt ; Publier refuse quand elle a changé. */
+let lectureDuModeTokens: { depot: EtatDuDepot; lecture: LectureDesVariables; releve: ReleveDesCollections; choix: ChoixDuMode; destination: string } | null = null;
 let generationDuModeTokens = 0;
+
+/** L'artefact dont la lecture du dépôt a besoin pour les tokens : son genre et son nom. */
+const ARTEFACT_DES_TOKENS = { kind: 'tokens', filename: 'tokens.json' } as const;
 
 /** « Le choix de la dernière publication n'est pas lu » : le refus du sandbox quand Publier part malgré le pied grisé. */
 const CHOIX_NON_LU = 'Le choix de la dernière publication n’est pas lu. Actualisez, puis publiez.';
@@ -576,7 +583,7 @@ async function lireLeModeTokens(): Promise<void> {
   if (!instantane.tokens || mode !== 'tokens' || generation !== generationDuModeTokens) return;
   const forge = instantane.validation.config ? forgeDe(instantane.validation.config) : null;
   const [depot, lecture] = await Promise.all([
-    lireLeDepot(forge, { kind: 'tokens', filename: 'tokens.json' }),
+    lireLeDepot(forge, ARTEFACT_DES_TOKENS),
     lireLesVariables(),
   ]);
   if (mode !== 'tokens' || generation !== generationDuModeTokens) return;
@@ -589,11 +596,19 @@ async function lireLeModeTokens(): Promise<void> {
   if (mode !== 'tokens' || generation !== generationDuModeTokens) return;
   const resolu = resoudreLeChoix(poste, depot);
   const choix: ChoixDuMode = { cle, etat: rapprocherLeChoix(releve, resolu.choix), source: resolu.source, nonLu: resolu.nonLu };
-  lectureDuModeTokens = { depot, lecture, releve, choix };
+  const lu = { depot, lecture, releve, choix, destination: instantane.destination };
+  lectureDuModeTokens = lu;
   versUi({ type: 'collections', releve });
+  montrerLeChoix(lu);
+  versUi({ type: 'vue-du-choix', vue: vueDuChoix(lecture, choix.etat) });
+  // Le pied a une empreinte avant le premier clic, y compris pendant un choix « non lu » : son téléchargement la renvoie.
+  construireEtMontrer(lu);
+}
+
+/** Le choix affiché, avec la sélection de la dernière publication que le dépôt lu porte (M2). */
+function montrerLeChoix({ depot, choix }: NonNullable<typeof lectureDuModeTokens>): void {
   versUi({ type: 'choix', etat: choix.etat, source: choix.source, nonLu: choix.nonLu,
     publication: depot.etat === 'lu' ? selectionDeLaDernierePublication(depot) : null });
-  versUi({ type: 'vue-du-choix', vue: vueDuChoix(lecture, choix.etat) });
 }
 
 /** Chaque case changée range le choix entier. « Non lu », rien ne se range : un clic lèverait l'état sans la sélection publiée. */
@@ -612,14 +627,24 @@ let constructionTimer: ReturnType<typeof setTimeout> | null = null;
 
 /**
  * Construit le contenu du choix affiché depuis la lecture gardée : ni Figma, ni dépôt, ni opération du routeur.
- * Une lecture remplacée ou un autre mode entre-temps annule la construction.
+ * Le message porte l'empreinte que le pied renvoie à Publier ; le format que le fichier annonce part avec lui.
  */
+function construireEtMontrer(lu: NonNullable<typeof lectureDuModeTokens>): void {
+  if (constructionTimer !== null) clearTimeout(constructionTimer);
+  constructionTimer = null;
+  const construit = construireLeContenu(lu.lecture, lu.choix.etat, lu.depot);
+  versUi({ type: 'contenu-construit', ...construit });
+  const annonce = construit.contenu === null ? null : annonceDuFormat(construit.contenu);
+  if (annonce) versUi({ type: 'format-tokens', texte: annonce });
+}
+
+/** Une lecture remplacée ou un autre mode entre-temps annule la construction. */
 function programmerLaConstruction(lu: NonNullable<typeof lectureDuModeTokens>): void {
   if (constructionTimer !== null) clearTimeout(constructionTimer);
   constructionTimer = setTimeout(() => {
     constructionTimer = null;
-    if (mode !== 'tokens' || lectureDuModeTokens !== lu || lu.choix.nonLu) return;
-    versUi({ type: 'contenu-construit', ...construireLeContenu(lu.lecture, lu.choix.etat, lu.depot) });
+    if (mode !== 'tokens' || lectureDuModeTokens !== lu) return;
+    construireEtMontrer(lu);
   }, DELAI_DE_CONSTRUCTION_MS);
 }
 
@@ -630,9 +655,7 @@ async function changerMode(nouveauMode: Mode): Promise<void> {
     lectureDuModeTokens = null;
     mode = nouveauMode;
     selectionEnAttente = null;
-    if ((operationEnCours === 'component' || operationEnCours === 'tokens') && !publicationEnCours) {
-      annulation ??= 'demandee';
-    }
+    if (operationEnCours === 'component' && !publicationEnCours) annulation ??= 'demandee';
   }
   versUi({ type: 'mode', mode });
   if (mode === 'composant') void reportSelectionState().catch(signalerEchec);
@@ -970,11 +993,6 @@ async function analyser(
   avancementDeLAnalyse = { provenance, envoye: '' };
   try {
     if (depart) suivreLaDestination(depart);
-    // Masquer la carte ne suffit pas : une demande peut précéder le réglage.
-    if (artifactKind === 'tokens' && depart && !depart.tokens) {
-      postStatus('error', TOKENS_DESACTIVES, provenance, { objets: [] });
-      return;
-    }
     versUi({ type: 'status', state: 'loading', text: loadingText, ...provenance, ...(composantId ? { composantId } : {}) });
     const result = await handler((texte) => {
       verifierAnnulation();
@@ -984,35 +1002,13 @@ async function analyser(
     }, { respirer });
     verifierAnnulation();
 
-    const registre = result as {
-      localisations?: ReadonlyMap<string, readonly string[]>;
-      parties?: ReadonlyMap<string, PointACorriger>;
-    };
-    for (const warning of artifactKind === 'tokens' ? result.warnings ?? [] : []) {
-      const point = registre.parties?.get(warning);
-      // Une loi impose les parties ; ce repli garde néanmoins le message lisible.
-      const nodeIds = registre.localisations?.get(warning);
-      versUi({
-        type: 'diagnostic',
-        ...(point?.severite ? { severite: point.severite } : {}),
-        famille: point?.famille ?? 'fichier',
-        ...(point?.calque ? { calque: point.calque } : {}),
-        titre: point?.titre ?? warning,
-        ...(point?.elements ? { elements: [...point.elements] } : {}),
-        impact: point?.impact ?? '',
-        action: point?.action ?? '',
-        ...(nodeIds && nodeIds.length > 0 ? { nodeIds: [...nodeIds] } : {}),
-        ...provenance,
-      });
-    }
-
     const analyse: AnalyseGardee = {
       kind: artifactKind,
       filename: result.filename,
       content: result.content,
       warnings: result.warnings ?? [],
       succes,
-      avertissements: artifactKind === 'tokens' ? result.warningCount : 0,
+      avertissements: 0,
       destination: provenance.destination,
       ...(composantId ? { composantId } : {}),
       ...(composant ? { noeud: composant, sceau: await jugerLeSceau(composant) } : {}),
@@ -1021,11 +1017,6 @@ async function analyser(
     const jugement = analyse.sceau ? jugementTransmis(analyse.sceau) : null;
     if (jugement) versUi({ type: 'sceau', jugement, ...provenance });
     postResumeComposant(analyse, provenance);
-
-    if (artifactKind === 'tokens') {
-      const annonce = annonceDuFormat(result.content);
-      if (annonce) versUi({ type: 'format-tokens', texte: annonce });
-    }
 
     const instantane = await parLaFile(lireInstantane);
     if (instantane.destination !== provenance.destination) annulation ??= 'reglages';
@@ -1139,19 +1130,19 @@ async function annoncerLAnnulation(provenance: Provenance): Promise<void> {
 
 /**
  * Range le choix entier et l'aplati d'un export de tokens envoyé ou téléchargé. Un échec de stockage ne remonte pas :
- * l'envoi est déjà fait, et un secours (échec de publication, configuration invalide) n'appelle pas cette fonction.
+ * l'envoi est déjà fait, et un secours (échec de publication, configuration invalide, choix « non lu ») n'appelle pas cette fonction.
  */
-async function rangerLEnvoi(lu: typeof lectureDuModeTokens, analyse: AnalyseGardee, date: string | null): Promise<void> {
-  if (!lu || lu.choix.nonLu || analyse.kind !== 'tokens') return;
+async function rangerLEnvoi(lu: NonNullable<typeof lectureDuModeTokens>, contenu: string, date: string | null): Promise<void> {
+  if (lu.choix.nonLu) return;
   const { cle, etat } = lu.choix;
   const choix = rangerLeChoix(etat);
   await parLaFile(() => rangerLeChoixDuPoste(cle, choix)).catch(() => undefined);
-  const aplati = aplatirLeContenu(analyse.content);
+  const aplati = aplatirLeContenu(contenu);
   if (aplati) await parLaFile(() => rangerLeDernierEnvoi(cle, aplati, choix, date)).catch(() => undefined);
 }
 
 /**
- * Second temps : publier ce que l'analyse a produit.
+ * Second temps : publier ce que l'analyse a produit (un composant ; les tokens passent par `publierLesTokens`).
  *
  * `publishArtifact` refait la lecture du repository de son côté : l'analyse
  * informe, elle ne fait pas autorité. Entre les deux, quelqu'un a pu fusionner
@@ -1160,23 +1151,17 @@ async function rangerLEnvoi(lu: typeof lectureDuModeTokens, analyse: AnalyseGard
  * La publication garde la destination qu'elle a lue à son départ. Ses
  * résultats la portent : après une bascule, l'interface les écarte et se libère.
  */
-async function publier(genre: ArtifactKind, operation: number, composantId?: string): Promise<void> {
+async function publier(operation: number, composantId?: string): Promise<void> {
   if (operationEnCours !== null) {
     postStatus('error', OPERATION_DEJA_EN_COURS, { operation });
     return;
   }
-  const analyse = analysesGardees.get(genre);
-  if (!analyse || (genre === 'component' && composantId !== undefined && analyse.composantId !== composantId)) {
+  const analyse = analysesGardees.get('component');
+  if (!analyse || (composantId !== undefined && analyse.composantId !== composantId)) {
     postStatus('error', 'Aucune analyse disponible. Relancez l’analyse avant de publier.', { operation });
     return;
   }
-  // Gardé avant toute attente : une bascule de mode vide `lectureDuModeTokens`, la publication range quand même.
-  const tokensLus = genre === 'tokens' ? lectureDuModeTokens : null;
-  if (tokensLus?.choix.nonLu) {
-    postStatus('error', CHOIX_NON_LU, { destination: analyse.destination, operation });
-    return;
-  }
-  operationEnCours = genre;
+  operationEnCours = 'component';
   publicationEnCours = true;
   const provenance: Provenance = { destination: analyse.destination, operation };
   let termes: TermesDeForge | null = null;
@@ -1187,18 +1172,12 @@ async function publier(genre: ArtifactKind, operation: number, composantId?: str
       return;
     }
     const instantane = await parLaFile(lireInstantane);
-    if (analysesGardees.get(genre) !== analyse) {
+    if (analysesGardees.get('component') !== analyse) {
       postStatus('error', 'La sélection a changé. Analysez le composant sélectionné avant de publier.', provenance);
       return;
     }
-    if (genre === 'tokens' && !instantane.tokens) {
-      analysesGardees.delete(genre);
-      suivreLaDestination(instantane);
-      postStatus('error', TOKENS_DESACTIVES, { destination: instantane.destination, operation }, { objets: [] });
-      return;
-    }
     if (instantane.destination !== analyse.destination) {
-      analysesGardees.delete(genre);
+      analysesGardees.delete('component');
       suivreLaDestination(instantane);
       postStatus(
         'error',
@@ -1210,8 +1189,6 @@ async function publier(genre: ArtifactKind, operation: number, composantId?: str
     const { validation } = instantane;
     if (!validation.valid || !validation.config) {
       postDownload(analyse.filename, analyse.content, provenance);
-      // Le téléchargement voulu (export local) range son aplati ; celui d'une configuration invalide est un secours (M3).
-      if (instantane.exportLocal) await rangerLEnvoi(tokensLus, analyse, new Date().toISOString());
       versUi({ type: 'log', text: TEXTES_DE_REPLI[repliDe(instantane)].journal, ...provenance });
       postStatus('success', `${analyse.succes}. Téléchargement terminé.`, provenance);
       figma.notify(`${analyse.succes}. Téléchargement terminé.`);
@@ -1234,7 +1211,6 @@ async function publier(genre: ArtifactKind, operation: number, composantId?: str
       postVerdict(analyse, 'identique', provenance, { ou: publication.ou });
       postStatus('success', `Aucun changement pour ${publication.path} (${publication.ou}).`, provenance);
       figma.notify(textes.aucunChangement);
-      await rangerLEnvoi(tokensLus, analyse, publication.creeeLe);
       return;
     }
 
@@ -1248,49 +1224,201 @@ async function publier(genre: ArtifactKind, operation: number, composantId?: str
     // lecture faisait annoncer en échec une demande de fusion déjà ouverte.
     postStatus('success', textes.creee(analyse.succes), provenance);
     figma.notify(textes.creee(analyse.succes));
-    await rangerLEnvoi(tokensLus, analyse, publication.creeeLe);
     // Après une bascule, la connexion affichée est celle du nouveau dépôt, que
     // son propre test décrit déjà.
     if (destinationAnnoncee === analyse.destination) void refreshConfiguration().catch(notifierEchec);
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Erreur inconnue.';
-    const statut = error instanceof ErreurDeForge ? error.status : null;
-    // La réponse de la forge est un fait de publication ; le verdict dit ce que le
-    // designer a entre les mains. L'analyse est gardée : la publication se
-    // réessaie sans repasser par Figma, vers la même destination seulement. Sans
-    // termes, l'échec précède la lecture de la configuration, et aucune forge
-    // n'a été appelée.
-    const textes = termes ? textesDePublication(termes) : null;
-    // La dernière lecture du sandbox passe avant le statut d'échec : celui-ci
-    // libère l'interface, et une demande envoyée dans cette fenêtre se heurtait
-    // à `operationEnCours` sans recevoir de réponse.
-    // Un stockage illisible ne dit pas que la destination a changé.
-    const destinationActuelle = await parLaFile(lireInstantane).then(
-      ({ destination }) => destination,
-      () => analyse.destination,
+    await signalerEchecDePublication(error, termes, analyse, provenance);
+  } finally {
+    operationEnCours = null;
+    publicationEnCours = false;
+    void analyserLaSelectionEnAttente().catch(signalerEchec);
+  }
+}
+
+/**
+ * Ce que le designer lit quand une publication échoue : le fichier part en téléchargement, le verdict dit le geste. L'analyse est
+ * gardée : la publication se réessaie sans repasser par Figma, vers la même destination seulement. Sans termes, l'échec précède la
+ * lecture de la configuration, et aucune forge n'a été appelée. Sans contenu (`null`), l'échec précède la construction : rien ne part.
+ */
+async function signalerEchecDePublication(
+  error: unknown,
+  termes: TermesDeForge | null,
+  fichier: { filename: string; content: string | null; destination: string },
+  provenance: Provenance,
+): Promise<void> {
+  const message = error instanceof Error ? error.message : 'Erreur inconnue.';
+  const statut = error instanceof ErreurDeForge ? error.status : null;
+  // La réponse de la forge est un fait de publication ; le verdict dit ce que le
+  // designer a entre les mains.
+  const textes = termes ? textesDePublication(termes) : null;
+  // La dernière lecture du sandbox passe avant le statut d'échec : celui-ci
+  // libère l'interface, et une demande envoyée dans cette fenêtre se heurtait
+  // à `operationEnCours` sans recevoir de réponse.
+  // Un stockage illisible ne dit pas que la destination a changé.
+  const destinationActuelle = await parLaFile(lireInstantane).then(
+    ({ destination }) => destination,
+    () => fichier.destination,
+  );
+  versUi({
+    type: 'log',
+    text: textes ? textes.echecDansLeJournal(message) : `Échec de la publication : ${message}`,
+    ...provenance,
+  });
+  if (fichier.content !== null) postDownload(fichier.filename, fichier.content, provenance);
+  const sansFichier = fichier.content === null;
+  postStatus('error', textes?.echec ?? (sansFichier ? ECHEC_GENERIQUE : 'Échec de la publication. Le fichier a été téléchargé sur votre poste.'), provenance);
+  const geste = termes
+    ? gesteApresEchecDePublication(statut, termes, message)
+    : 'La demande n’a pas abouti. Réessayez ; si l’erreur persiste, relancez le plugin.';
+  versUi({ type: 'echec-publication', cause: termes && statut !== null
+    ? etatDeConnexion(causeDepuisStatut(statut), { statut, termes }).pastille : 'La publication n’est pas partie.', geste,
+    reponse: message, forge: termes?.forge ?? '', ...provenance });
+  versUi({
+    type: 'verdict',
+    code: 'a-publier',
+    texte: `Échec de la publication. ${geste}`,
+    action: destinationActuelle === fichier.destination ? 'Réessayer la publication' : null,
+    etat: 'error',
+    ...provenance,
+  });
+  figma.notify(textes?.echecNotifie ?? (sansFichier ? ECHEC_GENERIQUE : 'Échec de la publication : fichier téléchargé localement.'), { error: true });
+}
+
+/** Les refus du sandbox qui précèdent la publication des tokens. Textes provisoires (7.1, `_local/p23/TEXTES-HORS-CATALOGUE.txt`). */
+const TOKENS_NON_LUS = 'Les tokens du fichier ne sont pas lus. Actualisez, puis publiez.';
+const DEPOT_NON_LU = 'Le dépôt n’est pas lu. Actualisez, puis publiez.';
+const REFUS_DU_DEPOT: Record<NonNullable<ReturnType<typeof changementDuDepot>>, string> = {
+  'historique-perdu': 'L’historique du dépôt ne se lit plus : la dernière publication ne peut pas être comparée. Actualisez, puis publiez.',
+  'publication-changee': 'La dernière publication a changé depuis l’affichage, par exemple quand un autre designer a publié. Les changements sont recalculés : relisez-les, puis publiez.',
+};
+const SUCCES_DES_TOKENS = 'Tokens exportés';
+
+/**
+ * Le contenu vérifié d'une publication tombée avant sa vérification (un stockage ou une lecture de Figma qui échoue), pour le
+ * téléchargement de secours. `null` quand la vérification refuse ou ne se relit pas : rien ne se télécharge.
+ */
+async function contenuDeSecours(lu: NonNullable<typeof lectureDuModeTokens>, empreinte: string | null): Promise<string | null> {
+  try {
+    const controle = verifierLExport(await lireLesVariables(), lu.choix.etat, empreinte);
+    return controle.ok ? controle.contenu : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Publie les tokens du choix affiché, ou, avec `telechargement`, les télécharge sans lire le dépôt. Le contenu est celui d'une
+ * lecture neuve de Figma : la vérification le refuse quand son empreinte n'est plus celle du pied, ou quand un point bloquant ou
+ * la garde de l'export filtré le refuse. La relecture du dépôt compare ensuite la dernière publication à celle que le designer voyait.
+ * Un téléchargement voulu (export local) range son aplati ; un secours, ou un téléchargement demandé, n'en range aucun (M3).
+ */
+async function publierLesTokens(operation: number, empreinte: string | null, telechargement: boolean): Promise<void> {
+  if (operationEnCours !== null) {
+    postStatus('error', OPERATION_DEJA_EN_COURS, { operation });
+    return;
+  }
+  // Gardé avant toute attente : une bascule de mode vide `lectureDuModeTokens`, la publication range quand même.
+  const lu = lectureDuModeTokens;
+  if (!lu) {
+    postStatus('error', TOKENS_NON_LUS, { operation });
+    return;
+  }
+  if (lu.choix.nonLu && !telechargement) {
+    postStatus('error', CHOIX_NON_LU, { destination: lu.destination, operation });
+    return;
+  }
+  operationEnCours = 'tokens';
+  publicationEnCours = true;
+  const provenance: Provenance = { destination: lu.destination, operation };
+  let termes: TermesDeForge | null = null;
+  let verifie: string | null = null;
+  try {
+    const instantane = await parLaFile(lireInstantane);
+    if (!instantane.tokens) {
+      suivreLaDestination(instantane);
+      postStatus('error', TOKENS_DESACTIVES, { destination: instantane.destination, operation }, { objets: [] });
+      return;
+    }
+    if (instantane.destination !== lu.destination) {
+      suivreLaDestination(instantane);
+      postStatus(
+        'error',
+        refusDeDestinationChangee(changementDeDestination(lu.destination, instantane), { depuis: 'l’affichage', geste: 'Le choix du nouveau dépôt se charge : relisez-le, puis publiez.' }),
+        { destination: instantane.destination, operation },
+      );
+      // Le choix du nouveau dépôt se charge.
+      await lireLeModeTokens();
+      return;
+    }
+    const { validation } = instantane;
+    const config = telechargement || !validation.valid ? null : validation.config;
+    const affiche = lu.depot;
+    if (config && affiche.etat !== 'lu') {
+      postStatus('error', DEPOT_NON_LU, provenance);
+      return;
+    }
+    const controle = verifierLExport(await lireLesVariables(), lu.choix.etat, empreinte);
+    if (!controle.ok) {
+      for (const point of controle.points) versUi(diagnosticDuPoint(point, provenance));
+      postStatus('error', controle.refus, provenance);
+      return;
+    }
+    verifie = controle.contenu;
+    if (!config || affiche.etat !== 'lu') {
+      postDownload('tokens.json', controle.contenu, provenance);
+      if (!telechargement) {
+        // Le téléchargement voulu (export local) range son aplati ; celui d'une configuration invalide est un secours (M3).
+        if (instantane.exportLocal) await rangerLEnvoi(lu, controle.contenu, new Date().toISOString());
+        versUi({ type: 'log', text: TEXTES_DE_REPLI[repliDe(instantane)].journal, ...provenance });
+      }
+      postStatus('success', `${SUCCES_DES_TOKENS}. Téléchargement terminé.`, provenance);
+      figma.notify(`${SUCCES_DES_TOKENS}. Téléchargement terminé.`);
+      return;
+    }
+    const forge = forgeDe(config);
+    termes = forge.termes;
+    const textes = textesDePublication(termes);
+    postStatus('loading', textes.enCours, provenance);
+    versUi({ type: 'phase', texte: `Lecture du dépôt ${nomDuDepot(config.projet)}`, ...provenance });
+    const relu = await lireLeDepot(forge, ARTEFACT_DES_TOKENS);
+    if (relu.etat !== 'lu') throw new ErreurDeForge(relu.etat === 'non-lu' ? relu.raison : DEPOT_NON_LU);
+    const changement = changementDuDepot(affiche, relu);
+    if (changement) {
+      // Les changements se recalculent sur la lecture neuve : le designer les voit avant de republier.
+      if (lectureDuModeTokens === lu) {
+        lu.depot = relu;
+        montrerLeChoix(lu);
+        construireEtMontrer(lu);
+      }
+      postStatus('error', REFUS_DU_DEPOT[changement], provenance);
+      return;
+    }
+    const publication = await publishArtifact(
+      forge,
+      { kind: 'tokens', filename: 'tokens.json', content: controle.contenu, warnings: controle.warnings },
+      new Date(),
+      (texte) => { versUi({ type: 'phase', texte, ...provenance }); },
+      { depot: relu },
     );
-    versUi({
-      type: 'log',
-      text: textes ? textes.echecDansLeJournal(message) : `Échec de la publication : ${message}`,
-      ...provenance,
-    });
-    postDownload(analyse.filename, analyse.content, provenance);
-    postStatus('error', textes?.echec ?? 'Échec de la publication. Le fichier a été téléchargé sur votre poste.', provenance);
-    const geste = termes
-      ? gesteApresEchecDePublication(statut, termes, message)
-      : 'La demande n’a pas abouti. Réessayez ; si l’erreur persiste, relancez le plugin.';
-    versUi({ type: 'echec-publication', cause: termes && statut !== null
-      ? etatDeConnexion(causeDepuisStatut(statut), { statut, termes }).pastille : 'La publication n’est pas partie.', geste,
-      reponse: message, forge: termes?.forge ?? '', ...provenance });
-    versUi({
-      type: 'verdict',
-      code: 'a-publier',
-      texte: `Échec de la publication. ${geste}`,
-      action: destinationActuelle === analyse.destination ? 'Réessayer la publication' : null,
-      etat: 'error',
-      ...provenance,
-    });
-    figma.notify(textes?.echecNotifie ?? 'Échec de la publication : fichier téléchargé localement.', { error: true });
+    if (publication.status === 'unchanged') {
+      if (publication.pullRequestUrl) {
+        versUi({ type: 'demande', url: publication.pullRequestUrl, libelle: textes.lienVers(publication.path), ...provenance });
+      }
+      postStatus('success', `Aucun changement pour ${publication.path} (${publication.ou}).`, provenance);
+      figma.notify(textes.aucunChangement);
+      await rangerLEnvoi(lu, controle.contenu, publication.creeeLe);
+      return;
+    }
+    versUi({ type: 'demande', url: publication.pullRequestUrl, libelle: textes.lienVers(publication.path), ...provenance });
+    openExternal(publication.pullRequestUrl);
+    postStatus('success', textes.creee(SUCCES_DES_TOKENS), provenance);
+    figma.notify(textes.creee(SUCCES_DES_TOKENS));
+    await rangerLEnvoi(lu, controle.contenu, publication.creeeLe);
+    if (destinationAnnoncee === lu.destination) void refreshConfiguration().catch(notifierEchec);
+  } catch (error) {
+    verifie ??= await contenuDeSecours(lu, empreinte);
+    await signalerEchecDePublication(error, termes, { filename: 'tokens.json', content: verifie, destination: lu.destination }, provenance);
   } finally {
     operationEnCours = null;
     publicationEnCours = false;
@@ -1490,9 +1618,7 @@ async function traiterMessage(message: UiRequest): Promise<void> {
     // elle reste.
     versUi({ type: 'schema-version', version: CONTRACT_VERSION });
     // L'UI est prête : sélection, champs sauvegardés, test de la forge automatique,
-    // et ce que l'export des tokens emporterait. Cette dernière lecture
-    // est celle qui manquait pour qu'une commande de portée fichier annonce sa
-    // taille avant de partir. Le réglage des tokens se lit avant tout : désactivé,
+    // et le mode Tokens. Le réglage des tokens se lit avant tout : désactivé,
     // les collections du fichier ne sont pas lues.
     // Le parcours des sources part avant toute lecture qui peut lever, et n'est
     // pas attendu : la carte s'affiche sur le relevé de la page active, et se
@@ -1506,7 +1632,6 @@ async function traiterMessage(message: UiRequest): Promise<void> {
     await Promise.all([
       reportSelectionState(),
       refreshConfiguration(),
-      gestionDesTokens ? resumerLesTokens() : null,
       gestionDesTokens && mode === 'tokens' ? lireLeModeTokens() : null,
     ]);
     return;
@@ -1514,7 +1639,6 @@ async function traiterMessage(message: UiRequest): Promise<void> {
 
   if (message.type === 'gerer-tokens') {
     generationDeConnexion += 1;
-    generationDuResume += 1;
     try {
       await parLaFile(() => ecrireGestionDesTokens(message.valeur));
     } catch (erreur) {
@@ -1525,7 +1649,6 @@ async function traiterMessage(message: UiRequest): Promise<void> {
     if (!message.valeur) await changerMode('composant');
     // La destination change : `annoncerReglages` annule une analyse en cours.
     await refreshConfiguration();
-    if (message.valeur) await resumerLesTokens();
     return;
   }
 
@@ -1646,7 +1769,13 @@ async function traiterMessage(message: UiRequest): Promise<void> {
   }
 
   if (message.type === 'publier') {
-    await publier(message.genre, message.operation, message.composantId);
+    if (message.genre === 'tokens') await publierLesTokens(message.operation, message.empreinte, false);
+    else await publier(message.operation, message.composantId);
+    return;
+  }
+
+  if (message.type === 'telecharger-tokens') {
+    await publierLesTokens(message.operation, message.empreinte, true);
     return;
   }
 
@@ -1664,10 +1793,6 @@ async function traiterMessage(message: UiRequest): Promise<void> {
       })();
     if (sujet) await analyserComposant(sujet, message.operation);
     return;
-  }
-
-  if (message.type === 'analyser-tokens') {
-    await analyser('Lecture des variables…', 'Tokens exportés', 'tokens', message.operation, handleExportTokens);
   }
 }
 

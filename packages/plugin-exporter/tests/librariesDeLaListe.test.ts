@@ -155,10 +155,9 @@ function releveAvecLibrary(nomDeLibrary?: string): ReleveDesCollections {
 function ouvrir(releve: ReleveDesCollections, etat = rapprocherLeChoix(releve, null)) {
   const t = monter();
   t.recevoir(t.reglages(true));
-  t.recevoir({ type: 'tokens', resume: '3 variables', presents: true });
   t.recevoir({ type: 'collections', releve });
   t.recevoir({ type: 'choix', etat, source: 'poste', nonLu: false });
-  if (t.envois.some(e => e.type === 'analyser-tokens')) t.recevoir({ type: 'verdict', code: 'a-publier', etat: '', texte: 'Prêt', action: 'Publier', operation: 1 });
+  t.recevoir({ type: 'contenu-construit', contenu: '{}', empreinte: 'aaaabbbb', verdict: { jumeau: null, refus: null }, depot: 'lu', erreur: null });
   return t;
 }
 const vue = (partiel: Partial<VueDuChoix>): { type: string; vue: VueDuChoix } => ({
