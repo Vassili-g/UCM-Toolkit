@@ -1,8 +1,6 @@
 
 /** Coquille commune d'une commande : sujet, actions, note et compte rendu. */
 import type { ConstatDeRefus } from '../../messages';
-import type { BoutonUi, VarianteBouton } from 'ucm-plugin-socle/src/ui/Button';
-import { createButton } from 'ucm-plugin-socle/src/ui/Button';
 import type { CompteRenduUi } from './CompteRendu';
 import { createCompteRendu, creerCarteDeRefus } from './CompteRendu';
 
@@ -11,9 +9,6 @@ export type EtatNote = '' | 'loading' | 'warning' | 'error' | 'success';
 
 export interface OptionsCarteCommande {
   surtitre: string;
-  libelleAnalyse: string;
-  varianteAnalyse?: VarianteBouton;
-  onAnalyser: () => void;
   /** Le fichier du dépôt que les points de cette commande concernent. */
   fichier?: string;
 }
@@ -38,18 +33,9 @@ export interface VueDeCommande {
   changerDeSujet(): void;
 }
 
-/** La coquille commune de la carte des tokens : un sujet, un bouton d'analyse et une note. */
+/** La coquille commune de la carte des tokens : un sujet et une note. La publication est celle du pied. */
 export interface CarteCommandeUi extends VueDeCommande {
   sujet: HTMLDivElement;
-  analyser: BoutonUi;
-}
-
-/**
- * Le geste qu'une carte concrète reçoit ; la publication est celle du pied. Son surtitre et son libellé
- * d'analyse sont déclarés par la carte elle-même.
- */
-export interface OptionsCarteConcrete {
-  onAnalyser: () => void;
 }
 
 /**
@@ -69,9 +55,6 @@ export function tempsRestant(ms: number): string {
 /** Construit une carte dont l'appelant fournit le sujet et les opérations. */
 export function createCarteCommande({
   surtitre,
-  libelleAnalyse,
-  varianteAnalyse = 'primary',
-  onAnalyser,
   fichier,
 }: OptionsCarteCommande): CarteCommandeUi {
 
@@ -84,13 +67,6 @@ export function createCarteCommande({
 
   const sujet = document.createElement('div');
   sujet.className = 'carte-sujet';
-
-  const analyser = createButton({
-    label: libelleAnalyse,
-    variant: varianteAnalyse,
-    onClick: () => onAnalyser(),
-  });
-  analyser.hidden = true;
 
   const note = document.createElement('div');
   note.className = 'note';
@@ -127,7 +103,7 @@ export function createCarteCommande({
 
   const compteRendu = createCompteRendu(fichier === undefined ? {} : { fichier });
 
-  section.append(titre, sujet, analyser, note, carteDeNote, compteRendu.element);
+  section.append(titre, sujet, note, carteDeNote, compteRendu.element);
 
   function ecrireNote(etat: EtatNote, texte: string | null, refus?: ConstatDeRefus) {
     note.dataset.state = etat;
@@ -166,14 +142,11 @@ export function createCarteCommande({
   return {
     element: section,
     sujet,
-    analyser,
     compteRendu,
     ecrireNote,
     ecrireAvancement,
 
-    marquerOccupee(occupee: boolean) {
-      analyser.disabled = occupee;
-    },
+    marquerOccupee() {},
 
     marquerAnalysee() {
       analysee = true;

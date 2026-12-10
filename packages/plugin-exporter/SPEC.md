@@ -72,7 +72,7 @@ destination et le bouton principal, ou la raison qui le désactive.
 Le jugement du composant appartient à UCM Architect. Le mode Composant montre une carte résumé (variants, références de tokens distinctes hors échantillons, pièces internes), puis un constat et les contrôles effectivement faits. Le sandbox donne le nom du fichier analysé et son chemin au dépôt. Le sceau ne donne une bande que dans un fichier déclaré UCM. La présence des variables et la fusion des tokens ne donnent une bande que si la lecture du dépôt les a contrôlées. Une bande en échec s'ouvre sur son alerte. Après publication, le corps montre le résultat et le lien de la demande, ou la cause de l'échec, le geste, la réponse repliée de la forge et la reprise du téléchargement de secours. La publication en cours garde les étapes reçues par les messages `phase`. Un contrat identique au dépôt donne une information dans le corps. Les pertes du contrat et les constats sur le dessin restent
 dans `meta.diagnostics` et dans le corps de la demande de fusion.
 Le verdict compte seulement les constats montrés, donc aucun pour un composant.
-Le mode Tokens garde les avertissements de l'export des tokens.
+Le mode Tokens n'analyse rien : il construit le contenu du choix affiché à son ouverture, à Actualiser et à chaque case changée. Les points bloquants de l'export partent un à un (`diagnostic`) quand Publier ou Télécharger les refuse.
 
 Dans un fichier que sa déclaration pose en structure UCM, la publication d'un
 composant et son téléchargement local exigent le sceau de validation
@@ -132,15 +132,16 @@ donne aucun refus. La publication ne refait pas cette lecture.
 
 Gestion des tokens désactivée, le plugin ne lit ni les collections du fichier
 à l'ouverture, ni l'état des tokens du repository : le verdict d'un composant
-ne porte aucune consigne sur les tokens. Le sandbox refuse l'analyse et la
-publication des tokens, même si l'interface les demande. Les lectures de
+ne porte aucune consigne sur les tokens. Le sandbox refuse la
+publication et le téléchargement des tokens, même si l'interface les demande. Les lectures de
 variables qui servent au contrat restent actives. Basculer le réglage annule
 une analyse en cours et laisse finir une publication.
 
 Chaque résultat d'analyse ou de publication porte sa clé de destination : le
 dépôt visé, le téléchargement ou l'export local, et le réglage des tokens. La publication
 refuse une analyse dont la clé diffère de celle qu'elle relit, en nommant le
-changement. L'interface vide ses cartes quand la clé change, et écarte les
+changement. Celle des tokens refuse de même le contenu affiché, et le choix du
+nouveau dépôt se charge. L'interface vide ses cartes quand la clé change, et écarte les
 résultats d'une autre destination.
 
 ## Hypothèses sur le design system
@@ -846,8 +847,9 @@ nom de la collection distante. Une library arrive décochée (M13). Le nombre de
 variables qu'elle affiche, ses conflits de publication et les cibles de library
 illisibles que les valeurs exportées atteignent suivent le choix : le sandbox les
 recalcule dans `vueDuChoix` et les envoie par le message `vue-du-choix`. Une cible
-illisible atteinte depuis une valeur exportée désactive Publier (M15) ; une cible
-que seule une collection exclue atteint ne bloque rien.
+illisible atteinte depuis une valeur exportée désactive Publier (M15) et la publication
+la refuse sur sa lecture neuve ; une cible que seule une collection exclue atteint ne
+bloque rien.
 
 `buildLeaf` écrit `com.ucm.aliasOpacity` (`EXTENSION_ALIAS_OPACITE_TOKENS`) en
 dernier dans `$extensions`, par nom de mode normalisé, et pour les seuls modes
@@ -1017,15 +1019,36 @@ du fichier dans l'historique de la branche de base, même après sa suppression.
 Elle la date par la création de la plus ancienne demande fusionnée vers cette
 base qui a apporté le commit, sinon par la date d'auteur de ce commit.
 Le mode Tokens lit le dépôt et les variables à son ouverture et à chaque
-Actualiser, puis garde ces lectures et transmet le relevé des collections à
-l'interface. En export local, la lecture du dépôt ne fait aucun appel réseau.
-La publication refait sa lecture complète du dépôt.
+Actualiser, garde ces lectures, transmet le relevé des collections à l'interface
+et construit le contenu du choix affiché. En export local, la lecture du dépôt ne
+fait aucun appel réseau.
 Chaque case changée range le choix, renvoie la vue du choix, puis construit le
 contenu 400 ms après le dernier clic (`construireLeContenu`) : `construireLesTokens` sur
 la lecture gardée, jamais une lecture de Figma ni du dépôt, jamais une opération du
-routeur. Le message `contenu-construit` porte le contenu, son empreinte et le verdict de
-`jugerLeDepot` rejoué (`null` sans dépôt lu) ; l'interface garde l'empreinte pour le pied.
-Un choix « non lu », une bascule de mode ou une lecture remplacée annulent la construction.
+routeur. Le message `contenu-construit` porte le contenu, son empreinte, le verdict de
+`jugerLeDepot` rejoué (`null` sans dépôt lu) et l'état du dépôt ; l'interface garde
+l'empreinte pour le pied. Un choix « non lu » se construit une fois à l'ouverture,
+pour l'empreinte de son téléchargement, et une case ne le reconstruit pas. Une bascule
+de mode ou une lecture remplacée annulent la construction.
+
+Publier renvoie l'empreinte du pied. Le sandbox relit les variables, reconstruit le
+contenu avec le choix affiché et le refuse dans cet ordre : empreinte différente (le
+fichier ou le choix a changé), cible de library illisible (M15), point bloquant de
+l'export (modes perdus, collisions de chemin), écart que la garde de l'export filtré
+trouve avec l'export complet du même fichier (`verifierLExport`). Il relit ensuite le
+dépôt et compare à l'affichage la dernière publication retenue (M1), par son contenu et
+son chemin. Il refuse quand l'historique lu à l'affichage ne se lit plus, ou quand la
+dernière publication a changé, par exemple parce qu'un autre designer a publié un autre
+choix : il recalcule alors les changements et les montre. Un fichier fusionné puis
+supprimé par le job, au même contenu, ne refuse pas. Une destination changée refuse
+aussi. La demande de fusion nomme les collections exclues et, quand la publication
+précédente n'avait aucun `com.ucm.id`, dit que chaque feuille change.
+
+Un téléchargement ne relit pas le dépôt et passe par la même vérification que Publier.
+L'export local range son aplati (M3). Le téléchargement de secours (échec de
+publication, configuration invalide) et celui que le pied demande quand le choix ou le
+dépôt est « non lu » (`telecharger-tokens`) ne rangent rien. Le secours applique le choix
+rangé sous la clé du dépôt.
 
 - **GitHub** lit la ref de base, crée la branche, écrit le fichier par l'API
   Contents, puis ouvre la pull request. L'API Contents omet le contenu des

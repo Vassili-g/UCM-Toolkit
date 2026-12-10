@@ -238,7 +238,7 @@ et affiche, sous la branche de base, où l'export ira atterrir. Vérifiez que
 cette phrase nomme bien `components` et `tokens.json` : c'est le même fichier
 que `ucm check` lit pour savoir où chercher.
 
-Revenez à l'écran principal, lancez **Analyser les tokens**, puis publiez.
+Revenez à l'écran principal, ouvrez le mode Tokens, puis publiez.
 
 Attendu :
 

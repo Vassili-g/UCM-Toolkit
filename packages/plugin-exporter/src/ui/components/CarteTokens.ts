@@ -1,7 +1,7 @@
 
 /** Collections locales et libraries cochables, alertes du fichier et compte du choix à publier. */
 import type { PluginMessage } from '../../messages';
-import type { CarteCommandeUi, OptionsCarteConcrete } from './CarteCommande';
+import type { CarteCommandeUi } from './CarteCommande';
 import { createCarteCommande } from './CarteCommande';
 import { normalizeName, type SelectionDeTokens } from '@ucm-kit/core/format';
 import type { ReleveDesCollections } from '../../tokens/collections';
@@ -14,14 +14,10 @@ import { creerCarteDeConstat } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
 import { carteDeConflit, carteDeConstatDeCollection } from '../constats';
 import { TEXTES } from '../textes';
 
-/** Le message de tokens, dépouillé de son enveloppe. */
-type MessageTokens = Extract<PluginMessage, { type: 'tokens' }>;
-
 /** Ce que le routeur UI pilote sur la carte des tokens. */
 export interface CarteTokensUi extends CarteCommandeUi {
-  afficher(message: MessageTokens): void;
-  /** Revient à l'état d'avant le résumé : aucun geste tant que le sandbox n'a pas compté. */
-  attendreLeResume(): void;
+  /** Revient à l'état d'avant la lecture des collections. */
+  attendreLaLecture(): void;
   recevoirCollections(releve: ReleveDesCollections): void;
   recevoirChoix(message: Extract<PluginMessage, { type: 'choix' }>): void;
   recevoirModes(modes: Record<string, string>): void;
@@ -34,16 +30,10 @@ export interface CarteTokensUi extends CarteCommandeUi {
   alerteDuChoix(): string | null;
 }
 
-/** N'autorise l'analyse que lorsque le fichier contient des variables. */
-export function createCarteTokens({
-  onAnalyser,
-  onChoix,
-}: OptionsCarteConcrete & { onChoix?: (choix: SelectionDeTokens) => void }): CarteTokensUi {
+/** La liste des collections et des libraries du fichier, avec les cases du choix. */
+export function createCarteTokens({ onChoix }: { onChoix?: (choix: SelectionDeTokens) => void } = {}): CarteTokensUi {
   const carte = createCarteCommande({
     surtitre: 'Tokens du fichier',
-    libelleAnalyse: 'Analyser les tokens du fichier',
-    varianteAnalyse: 'secondary',
-    onAnalyser,
     fichier: 'tokens.json',
   });
   carte.element.className = 'carte-commande carte-tokens';
@@ -86,7 +76,6 @@ export function createCarteTokens({
     element.className = 'vue-tokens';
     carte.element.className = 'tokens-resultat';
     carte.sujet.hidden = true;
-    carte.analyser.hidden = true;
     const surtitre = carte.element.querySelector('.carte-surtitre');
     if (surtitre) (surtitre as HTMLElement).hidden = true;
     alertes.replaceChildren();
@@ -259,15 +248,9 @@ export function createCarteTokens({
       liste.replaceChildren();
     },
 
-    afficher({ resume: texte, presents }: MessageTokens) {
-      resume.textContent = texte;
-      carte.analyser.hidden = releve !== null || !presents;
-    },
-
-    attendreLeResume() {
+    attendreLaLecture() {
       carte.reinitialiser();
       resume.textContent = EN_LECTURE;
-      carte.analyser.hidden = true;
     },
     recevoirCollections(valeur) {
       releve = valeur;
@@ -278,7 +261,6 @@ export function createCarteTokens({
       vue = null;
       liste.replaceChildren();
       alertes.replaceChildren();
-      carte.analyser.hidden = true;
     },
     recevoirChoix(message) {
       etat = message.etat;

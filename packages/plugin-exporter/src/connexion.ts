@@ -382,7 +382,10 @@ export function etatDuDepot(
  * `local` quand l'export local est activé ; sinon le nom du dépôt, `null` quand
  * aucun dépôt n'est actif.
  */
-export function refusDeDestinationChangee(changement: { nom: string | null } | 'tokens' | 'local'): string {
+export function refusDeDestinationChangee(
+  changement: { nom: string | null } | 'tokens' | 'local',
+  { depuis = 'l’analyse', geste = 'Relancez l’analyse.' } = {},
+): string {
   const destination = changement === 'tokens'
     ? 'la gestion des tokens a changé'
     : changement === 'local'
@@ -390,7 +393,7 @@ export function refusDeDestinationChangee(changement: { nom: string | null } | '
       : changement.nom
       ? `le dépôt actif est maintenant ${changement.nom}`
       : 'aucun dépôt n’est actif';
-  return `La destination a changé depuis l’analyse : ${destination}. Relancez l’analyse.`;
+  return `La destination a changé depuis ${depuis} : ${destination}. ${geste}`;
 }
 
 /**

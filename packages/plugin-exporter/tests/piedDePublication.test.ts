@@ -14,9 +14,10 @@ const QUOI = '3 collections, 128 variables';
 
 async function creer() {
   const { createPiedDePublication } = await import('../src/ui/components/PiedDePublication');
-  const appels = { publier: 0, destination: 0, ouvert: [] as string[] };
+  const appels = { publier: 0, telecharger: 0, destination: 0, ouvert: [] as string[] };
   const pied = createPiedDePublication({
     onPublier: () => { appels.publier += 1; },
+    onTelecharger: () => { appels.telecharger += 1; },
     onDestination: () => { appels.destination += 1; },
     onOuvrir: (url) => { appels.ouvert.push(url); },
   });
@@ -69,6 +70,26 @@ test('désactivé : chaque raison remplace ce qui part, et le bouton est grisé'
     assert.equal(actions().length, 1, raison);
     assert.equal(actions()[0].disabled, true, raison);
   }
+});
+
+test('désactivé avec téléchargement gardé : le bouton principal reste grisé et un bouton secondaire télécharge', async () => {
+  const { pied, appels, actions } = await creer();
+  pied.mettreAJour({ sorte: 'desactive', quoi: QUOI, destination: DEPOT, raison: 'choix-non-lu', telecharger: true });
+  assert.equal(actions().length, 2);
+  const [principal, secondaire] = actions();
+  assert.equal(principal.disabled, true);
+  assert.equal(secondaire.textContent, TEXTES.publication.telecharger);
+  assert.ok(secondaire.classList.contains('btn-secondary'));
+  assert.equal(secondaire.disabled, false);
+  secondaire.clic();
+  assert.equal(appels.telecharger, 1);
+  assert.equal(appels.publier, 0);
+});
+
+test('désactivé sans téléchargement gardé : aucun bouton secondaire', async () => {
+  const { pied, actions } = await creer();
+  pied.mettreAJour({ sorte: 'desactive', quoi: QUOI, destination: DEPOT, raison: 'library-illisible' });
+  assert.equal(actions().length, 1);
 });
 
 test('désactivé sans raison : ce qui part reste affiché, le bouton est grisé', async () => {

@@ -6,8 +6,8 @@
 import { EXTENSION_SELECTION_TOKENS, jsonSansBom } from '@ucm-kit/core/format';
 import type { SelectionDeTokens } from '@ucm-kit/core/format';
 import { utf8ByteLength } from '../base64';
+import { contenuDeLaDernierePublication } from '../depot';
 import type { EtatDuDepot } from '../depot';
-import { dateDeCreation } from '../forges/forge';
 import { aplatirLesTokens } from './changements';
 import type { TokensAplatis } from './changements';
 
@@ -139,16 +139,9 @@ export type SourceDuChoix = 'poste' | 'publication' | 'defaut';
 /** `choix` null : l'état par défaut. `nonLu` : le choix ne se connaît pas encore, il ne se range pas et Publier reste grisé. */
 export type ChoixResolu = { choix: SelectionDeTokens | null; source: SourceDuChoix; nonLu: boolean };
 
-/**
- * Le choix de la dernière publication (M1) : le plus récent de la demande d'export ouverte la plus récente et de la
- * dernière version de l'historique, à égalité la demande ; sans historique lu, la demande, puis le fichier de la base.
- */
+/** Le choix de la dernière publication (M1) : la `com.ucm.selection` de son contenu, que `depot.ts` retient. */
 export function selectionDeLaDernierePublication(depot: Extract<EtatDuDepot, { etat: 'lu' }>): SelectionDeTokens | null {
-  const demande = depot.enVol[0] ?? null;
-  const version = depot.historique?.etat === 'lu' ? depot.historique.derniereVersion : null;
-  let contenu: string | null;
-  if (demande && version) contenu = dateDeCreation(version) > dateDeCreation(demande) ? version.contenu : demande.contenu;
-  else contenu = demande?.contenu ?? version?.contenu ?? depot.surLaBase?.contenu ?? null;
+  const contenu = contenuDeLaDernierePublication(depot);
   return contenu === null ? null : selectionDuContenu(contenu);
 }
 

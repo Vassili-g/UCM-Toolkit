@@ -29,7 +29,7 @@ const {
   cleDeDestination, identiteDuDepot, lireAdresseDuDepot, nomDuDepot, validateSettings, DEPOTS_ILLISIBLES,
 } = chargerSandbox('config');
 const { etatDeCible, detailDeCible } = chargerSandbox('cible');
-const { annonceDuFormat, resumeDesTokens } = chargerSandbox('tokens/exportTokens');
+const { annonceDuFormat } = chargerSandbox('tokens/exportTokens');
 const { releverLesCollections } = chargerSandbox('tokens/collections');
 const { rapprocherLeChoix, rangerLeChoix, cocherUneCollection, cocherUnDossier, cocherUneLibrary } = chargerSandbox('tokens/choix');
 const { verdictDePrevol } = chargerSandbox('prevol');
@@ -102,21 +102,23 @@ const ouverture = (cause, tokens = TOKENS_PRESENTS, termes = TERMES_GITHUB, gest
     sansDepot
       ? DEPOT_ABSENT
       : depot(gitlab ? LAYOUT_GITLAB : LAYOUT_GITHUB, gitlab ? DEPOT_VISE_GITLAB : DEPOT_VISE, gestion),
-    ...(gestion ? [tokens, { message: { type: 'collections', releve: tokens === TOKENS_ABSENTS ? COLLECTIONS_ABSENTES : COLLECTIONS_PRESENTES } },
+    ...(gestion ? [{ message: { type: 'collections', releve: tokens === TOKENS_ABSENTS ? COLLECTIONS_ABSENTES : COLLECTIONS_PRESENTES } },
       { message: { type: 'choix', etat: rapprocherLeChoix(tokens === TOKENS_ABSENTS ? COLLECTIONS_ABSENTES : COLLECTIONS_PRESENTES, null), source: 'defaut', nonLu: false } }] : []),
   ];
 };
 
 /**
- * Ce que le fichier porte en variables, calculé par le sandbox.
- *
- * Les deux cas doivent se regarder côte À côte : c'est leur voisinage qui dit
- * si l'absence de bouton se lit comme une réponse (« ce fichier n'a pas de
- * tokens ») ou comme une commande qui aurait disparu.
+ * Ce que le fichier porte en variables : le sandbox n'envoie plus de résumé, le relevé des collections le dit. Les deux cas se
+ * regardent côte à côte : une liste de collections, ou le relevé vide d'un fichier sans variable.
  */
-const tokensDuFichier = (compte) => ({ message: { type: 'tokens', ...resumeDesTokens(compte) } });
-const TOKENS_PRESENTS = tokensDuFichier({ collections: 3, variables: 128, modes: 2 });
-const TOKENS_ABSENTS = tokensDuFichier({ collections: 0, variables: 0, modes: 0 });
+const TOKENS_PRESENTS = 'presents';
+const TOKENS_ABSENTS = 'absents';
+/**
+ * Le contenu que le choix affiché produit (5.7) : le pied s'ouvre dessus et en renvoie l'empreinte à Publier (5.8). Sans dépôt lu,
+ * `verdict` est nul ; `depot` dit lequel des deux cas, car le pied ne se grise pas pareil.
+ */
+const CONTENU_CONSTRUIT = { message: { type: 'contenu-construit', contenu: '{}', empreinte: '1a2b3c4d', verdict: { jumeau: null, refus: null }, depot: 'lu', erreur: null } };
+const contenuSans = (depot) => ({ message: { ...CONTENU_CONSTRUIT.message, depot, verdict: null } });
 const lectureDeGalerie = (presente) => ({
   collections: presente ? ['primitives', 'brands', 'theme'].map((name, rang) => ({
     id: `c${rang}`, key: `collection-${rang}`, name, defaultModeId: 'clair',
@@ -925,67 +927,43 @@ const ETATS = [
     id: 'export-tokens-reussi',
     titre: 'Export des tokens publié',
     quand:
-      'La seconde commande. Elle ignore la sélection et lit les variables du fichier entier, ce que rien à l’écran ne dit. Après la publication, le sandbox renvoie les réglages avant le statut de succès.',
+      'Le mode Tokens ignore la sélection : le sandbox construit le contenu du choix affiché, et Publier le rejoue sur une lecture neuve de Figma. Après la publication, le sandbox renvoie les réglages avant le statut de succès.',
     regarder:
-      "Une commande de portée FICHIER menée à son terme SANS sélection : la vue du composant reste sur son état vide, et le libellé de publication a nommé les tokens. Le lien de la pull request reste sous le statut : les réglages rechargés gardent la même destination.",
+      "Une publication de portée FICHIER menée à son terme SANS sélection : la vue du composant reste sur son état vide, et le libellé de publication a nommé les tokens. Le lien de la pull request reste sous le statut : les réglages rechargés gardent la même destination.",
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
       SELECTION_VIDE,
-      { message: { type: 'status', state: 'loading', text: 'Lecture des variables…' } },
+      CONTENU_CONSTRUIT,
       FORMAT_TOKENS,
+      { clic: CLIC_PUBLICATION },
       { message: { type: 'demande', url: URL_PR, libelle: PUBLICATION_GITHUB.lienVers(CHEMIN_TOKENS) } },
       { message: { type: 'settings', settings: REGLAGES } },
       { message: { type: 'status', state: 'success', text: PUBLICATION_GITHUB.creee('Tokens exportés') } },
     ],
   },
   {
-    id: 'tokens-sans-profil',
-    titre: 'Tokens d’un fichier sans profil de couleur',
-    quand:
-      "Un fichier Figma créé avant la gestion des couleurs : son profil vaut LEGACY, et l'export publie ses couleurs en sRGB.",
-    regarder:
-      'Un seul avertissement dans le compte rendu des tokens, jamais un par couleur. Le geste nomme le menu File color profile, que le designer cherche tel quel dans Figma.',
-    existe: true,
-    atteinte: [
-      ...ouverture('connecte'),
-      SELECTION_VIDE,
-      { message: { type: 'status', state: 'loading', text: 'Lecture des variables…' } },
-      diagnostic(AVERTISSEMENT_PROFIL),
-      FORMAT_TOKENS,
-      verdict({ code: 'a-publier', genre: 'tokens', chemin: CHEMIN_TOKENS, source: SOURCE_CONFIG, avertissements: 1 }),
-    ],
-  },
-  {
     id: 'tokens-points-a-corriger',
-    titre: 'Tokens avec un point bloquant et des points à vérifier',
+    titre: 'Publication des tokens refusée par des points bloquants',
     quand:
-      "L'analyse des tokens rend un point bloquant, puis des points à vérifier, dont un qui nomme des variables par une liste.",
+      "Le designer publie, le sandbox relit Figma et le contenu porte des points bloquants : il les envoie un à un, puis refuse. Un export complet ne porte pas ces points ; le choix les crée en excluant une collection que d'autres citent.",
     regarder:
-      "Chaque point est la carte commune : la tête dit la gravité, la ligne Où nomme tokens.json, la liste des variables est un encart, puis la conséquence et le geste. Le bloquant se lit en tête, hors de toute section.",
+      "Chaque point est la carte commune : la tête dit la gravité, la ligne Où nomme les variables, la liste est un encart, puis la conséquence et le geste. Le statut d'échec résume le refus et compte les autres points.",
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
       SELECTION_VIDE,
-      { message: { type: 'status', state: 'loading', text: 'Lecture des variables…' } },
-      diagnostic(AVERTISSEMENT_PROFIL),
+      CONTENU_CONSTRUIT,
+      { clic: CLIC_PUBLICATION },
       diagnostic({
         severite: 'danger',
         famille: 'fichier',
-        titre: 'Deux variables donnent le même token **color.fond**.',
-        elements: ['Primitives/color/fond', 'Theme/color/fond'],
-        impact: 'tokens.json ne garde que la première.',
-        action: 'Renommez l’une des deux variables dans Figma, puis réexportez.',
+        titre: 'Des variables exportées citent « Brand Tokens », dont des modes ne sont pas exportés :',
+        elements: ['Semantic / spacing/chain', 'Semantic / text/weight'],
+        impact: 'Leur valeur ne suit plus ces modes : le développeur n’a que celle d’un seul mode.',
+        action: 'Dans Figma, liez ces variables à une variable exportée, ou exportez « Brand Tokens » avec tous ses modes, puis relancez l’export.',
       }),
-      diagnostic({
-        famille: 'fichier',
-        titre: 'La graisse de ces variables ne se lit pas.',
-        elements: ['Typo/weight/medium'],
-        impact: 'Le développeur recevra une graisse par défaut.',
-        action: 'Donnez à la variable une valeur numérique, puis réexportez.',
-      }, ['1:2', '1:3']),
-      FORMAT_TOKENS,
-      verdict({ code: 'a-publier', genre: 'tokens', chemin: CHEMIN_TOKENS, source: SOURCE_CONFIG, avertissements: 2 }),
+      { message: { type: 'status', state: 'error', text: 'Le fichier de tokens ne part pas. Des variables exportées citent « Brand Tokens », dont des modes ne sont pas exportés : Semantic / spacing/chain, Semantic / text/weight. Leur valeur ne suit plus ces modes : le développeur n’a que celle d’un seul mode. Dans Figma, liez ces variables à une variable exportée, ou exportez « Brand Tokens » avec tous ses modes, puis relancez l’export.' } },
     ],
   },
   {
@@ -1032,14 +1010,14 @@ const ETATS = [
   {
     id: 'general-format-tokens',
     titre: 'Configuration, format de tokens lu',
-    quand: "Une analyse des tokens a produit un fichier : le sandbox annonce le format qu'il porte. Le designer ouvre ensuite la configuration.",
+    quand: "Le sandbox a construit le contenu des tokens : il annonce le format qu'il porte. Le designer ouvre ensuite la configuration.",
     regarder:
       "Sous les interrupteurs, la version du schéma puis le format de tokens lu. La carte des tokens ne le répète plus.",
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
       SELECTION_VIDE,
-      { message: { type: 'status', state: 'loading', text: 'Lecture des variables…' } },
+      CONTENU_CONSTRUIT,
       FORMAT_TOKENS,
       { clic: '.icon-button' },
     ],
@@ -1088,7 +1066,6 @@ const ETATS = [
     atteinte: [
       { message: { type: 'schema-version', version: VERSION_CONTRAT } },
       SELECTION_PRETE,
-      TOKENS_PRESENTS,
       { message: { type: 'connection', ...etatDeConnexion('depots-illisibles') } },
       { message: { type: 'depots-illisibles', texte: DEPOTS_ILLISIBLES, geste: GESTE_DEPOTS_ILLISIBLES } },
       ...OUVRIR_DEPOTS,
@@ -1564,22 +1541,6 @@ const ETATS = [
     existe: false,
     attendu: '5.4',
   },
-  {
-    id: 'pied-depot-non-lu',
-    titre: 'Pied de publication, dépôt non lu',
-    quand: "La forge ne répond pas ou refuse la lecture : la dernière publication reste inconnue.",
-    regarder: null,
-    existe: false,
-    attendu: '5.4',
-  },
-  {
-    id: 'pied-cible-illisible',
-    titre: 'Pied de publication, cible illisible',
-    quand: "La cible de la publication ne se lit plus au moment de publier.",
-    regarder: null,
-    existe: false,
-    attendu: '5.8',
-  },
   ...ETATS_DES_MENTIONS,
 ];
 
@@ -1664,7 +1625,6 @@ const choixAvecLibrary = rapprocherLeChoix(COLLECTIONS_AVEC_LIBRARY, null);
 const libraryCochee = cocherUneLibrary(choixAvecLibrary, 'socle-key', true);
 const choixEnConflit = cocherUneLibrary(rapprocherLeChoix(COLLECTIONS_EN_CONFLIT, null), 'socle-key', true);
 const vueDuChoix = (partiel) => ({ message: { type: 'vue-du-choix', vue: { libraries: [{ key: 'socle-key', nombreDeVariables: 62 }], conflits: [], blocages: [], ...partiel } } });
-const CONTENU_CONSTRUIT = { message: { type: 'contenu-construit', contenu: '{}', empreinte: '1a2b3c4d', verdict: { jumeau: null, refus: null }, erreur: null } };
 const VUE_EN_CONFLIT = vueDuChoix({ conflits: [{ genre: 'prefixe-partage', cibleId: 'brands', porteurs: [
   { sorte: 'collection', id: 'c1', nom: 'brands' }, { sorte: 'library', id: 'socle-key', nom: 'brands' },
 ] }] });
@@ -1703,7 +1663,12 @@ const ecransDesCollections = [
   ['tokens-choix-different', 'Choix différent de la publication', collectionEcartee, { publication: rangerLeChoix(choixInitialDesCollections) }],
   ['pied-alerte-choix', 'Choix tout coché à vérifier', choixInitialDesCollections, { publication: rangerLeChoix(dossierEcarte) }],
   ['pied-aucune-collection', 'Aucune collection cochée', aucuneCollection],
-  ['pied-choix-non-lu', 'Choix non lu', choixInitialDesCollections, { nonLu: true }],
+  ['pied-choix-non-lu', 'Choix non lu, téléchargement gardé', choixInitialDesCollections, { nonLu: true }],
+  ['pied-depot-non-lu', 'Dépôt non lu, téléchargement gardé', choixInitialDesCollections],
+  ['pied-cible-illisible', 'Cible illisible refusée au moment de publier', choixInitialDesCollections, {}, COLLECTIONS_PRESENTES, [
+    { clic: CLIC_PUBLICATION },
+    { message: { type: 'status', state: 'error', text: 'Le fichier de tokens ne part pas. La variable « theme / espacement/cran-2 » atteint une variable de library que Figma ne rend pas. Rendez la library accessible, puis actualisez.' } },
+  ]],
 ];
 for (const [id, titre, etat, options = {}, releve = COLLECTIONS_PRESENTES, vues = []] of ecransDesCollections) {
   const ecran = {
@@ -1712,8 +1677,7 @@ for (const [id, titre, etat, options = {}, releve = COLLECTIONS_PRESENTES, vues 
       ...ouverture('non-configure').filter(etape => !['collections', 'choix'].includes(etape.message?.type)),
       { message: { type: 'collections', releve } },
       { message: { type: 'choix', etat, source: 'poste', nonLu: false, ...options } },
-      ...(!options.nonLu && etat.collections.some(c => c.exportee)
-        ? [verdict({ code: 'sans-depot', genre: 'tokens', avertissements: 0, repli: 'aucun-depot' })] : []),
+      ...(etat.collections.some(c => c.exportee) ? [contenuSans(id === 'pied-depot-non-lu' ? 'non-lu' : 'local')] : []),
       ...vues,
       ...(id === 'tokens-axe-declare' ? [{ message: { type: 'depot', resume: null, ligne: null, repli: null, modes: { theme: 'data-theme' } } }] : []),
       ...(['tokens-collection-depliee', 'tokens-dossier-cite', 'tokens-axe-declare'].includes(id)
@@ -1751,7 +1715,7 @@ function avecProvenance(etat) {
  * Composant, celui où le sandbox ouvre le plugin quand un composant est sélectionné, sauf s'il porte sur les tokens ou sur la
  * configuration. Un état sans message `mode` en reçoit un en tête : sans lui, l'interface ne se monte pas.
  */
-const RESTE_EN_MODE_TOKENS = new Set(['bascule-de-mode', 'fichier-sans-tokens', 'export-tokens-reussi', 'tokens-sans-profil', 'tokens-points-a-corriger', 'erreur-ui']);
+const RESTE_EN_MODE_TOKENS = new Set(['bascule-de-mode', 'fichier-sans-tokens', 'export-tokens-reussi', 'tokens-points-a-corriger', 'erreur-ui']);
 const MODE_COMPOSANT = { message: { type: 'mode', mode: 'composant' } };
 const MODE_TOKENS = { message: { type: 'mode', mode: 'tokens' } };
 

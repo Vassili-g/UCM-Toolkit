@@ -25,20 +25,21 @@ import * as mesure from 'ucm-plugin-socle/src/composant/contract/mesure';
 import { componentOwner, IndexModifie } from 'ucm-plugin-socle/src/composant/contract/composedComponents';
 import * as refusDePublication from 'ucm-plugin-socle/src/composant/contract/refusDePublication';
 import * as termes from '../src/forges/termes';
-import { lireLeDepot, lireAvantEcriture, publishArtifact, exportBranchName } from '../src/depot';
+import { lireLeDepot, lireAvantEcriture, publishArtifact, exportBranchName, changementDuDepot } from '../src/depot';
 import { ErreurDeDescription, ErreurDeForge } from '../src/forges/forge';
-import { lireLesVariables } from '../src/tokens/exportTokens';
-import { construireLeContenu } from '../src/tokens/contenuConstruit';
+import type { EcritureDemandee } from '../src/forges/forge';
+import { construireLesTokens, lireLesVariables } from '../src/tokens/exportTokens';
+import * as contenuConstruit from '../src/tokens/contenuConstruit';
 import * as collections from '../src/tokens/collections';
 import * as choix from '../src/tokens/choix';
 import * as rangement from '../src/tokens/rangement';
 import * as vueDuChoix from '../src/tokens/vueDuChoix';
 import { fichierDeTaille } from './aides/fichierDeTaille';
 import { avecDesCles, lectureDuFichier } from './aides/lectureDuFichier';
-import { rapprocherLeChoix } from '../src/tokens/choix';
+import { cocherUneCollection, rangerLeChoix, rapprocherLeChoix } from '../src/tokens/choix';
 import { releverLesCollections } from '../src/tokens/collections';
 import { forgeEnMemoire } from './aides/forgeEnMemoire';
-import { fichierDeVariables } from './fichierDeVariables';
+import { alias, fichierDeVariables, variable as variableDeTest } from './fichierDeVariables';
 import type { ReleveDeSource } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import type { ModeleDeRegles } from 'ucm-plugin-socle/src/composant/template/modele';
 import type { PluginMessage, UiRequest } from '../src/messages';
@@ -80,6 +81,18 @@ const globalFigma = globalThis as unknown as { figma?: unknown };
 const figmaInitial = globalFigma.figma;
 afterEach(() => { globalFigma.figma = figmaInitial; });
 
+/** L'empreinte que le pied renvoie à Publier : celle du dernier contenu construit. */
+const empreinteAffichee = (h: { messages: PluginMessage[] }) => {
+  const message = h.messages.filter(({ type }) => type === 'contenu-construit').at(-1);
+  return message?.type === 'contenu-construit' ? message.empreinte : null;
+};
+/** Le geste de Publier sur le mode Tokens, avec l'empreinte affichée. */
+const publierLesTokens = (h: { messages: PluginMessage[]; envoyer: (message: UiRequest) => Promise<void> }, operation = 2) =>
+  h.envoyer({ type: 'publier', genre: 'tokens', operation, empreinte: empreinteAffichee(h) });
+/** Le geste de télécharger du pied, quand le choix ou le dépôt n'est pas lu. */
+const telechargerLesTokens = (h: { messages: PluginMessage[]; envoyer: (message: UiRequest) => Promise<void> }, operation = 2) =>
+  h.envoyer({ type: 'telecharger-tokens', operation, empreinte: empreinteAffichee(h) });
+
 function ouvrir(selection = [selectionDe('a')], depotReel = false) {
   const messages: PluginMessage[] = [];
   /** Les traces que le routeur imprime dans la console. */
@@ -89,7 +102,7 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false) {
   const delais = new Map<number, number>();
   let prochainTimer = 0;
   const stockage = new Map<string, unknown>();
-  const fichier = fichierDeVariables();
+  const fichier = avecDesCles(fichierDeVariables());
   const lecturesDuMode = { fichiers: [] as string[], demandes: 0, variables: 0 };
   const forge = forgeEnMemoire({ main: {} });
   const lireFichier = forge.lireFichier;
@@ -98,7 +111,13 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false) {
     return lireFichier(chemin, ref);
   };
   forge.demandesOuvertes = async () => { lecturesDuMode.demandes += 1; return []; };
-  const appels = { ecrituresPartagees: 0, verdictsDeSceau: 0, analyses: 0, ecritures: 0, pagesOubliees: [] as unknown[], publications: 0, forges: 0, lectures: 0, connexions: 0, collections: 0, constructions: [] as unknown[], avecTokens: [] as boolean[], jetons: [] as string[], relevesDeProps: [] as string[][], modeles: [] as ModeleDeRegles[], cibles: [] as CibleVue[], cadrages: [] as unknown[][] };
+  const appels = { ecrituresPartagees: 0, verdictsDeSceau: 0, analyses: 0, ecritures: 0, pagesOubliees: [] as unknown[], publications: 0, forges: 0, lectures: 0, connexions: 0, constructions: [] as unknown[], avecTokens: [] as boolean[], jetons: [] as string[], relevesDeProps: [] as string[][], modeles: [] as ModeleDeRegles[], cibles: [] as CibleVue[], cadrages: [] as unknown[][] };
+  /** Une altération de l'export complet que la garde compare au filtré : le moteur seul n'en produit jamais. */
+  const alteration: { complet: ((contenu: string) => string) | null } = { complet: null };
+  const construireAltere: typeof construireLesTokens = (lecture, etat) => {
+    const sortie = construireLesTokens(lecture, etat);
+    return alteration.complet && etat !== undefined && etat.collections.every(({ exportee }) => exportee) ? { ...sortie, content: alteration.complet(sortie.content) } : sortie;
+  };
   /** Le résultat interne de l'analyse : les composants internes que la création doit poser. */
   const interne: { actuel: { props: Record<string, unknown>; pourLaPublication: { pieces: Map<string, unknown> } } } = {
     actuel: { props: {}, pourLaPublication: { pieces: new Map() } },
@@ -113,7 +132,6 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false) {
   const creation = { traiter: async () => ({ conteneur: { id: 'conteneur' }, regles: 2 }) };
   const publication = { traiter: async () => ({ status: 'created', path: 'tokens.json', pullRequestUrl: 'https://github.com/o/r/pull/1' }) };
   const lecture = { traiter: async () => ({ path: 'tokens.json', layout: { source: 'configuration' } }) };
-  const resumeDesTokens = { traiter: async () => ({ presents: true, resume: '1 variable' }) };
   /** Ce que la lecture des règles relève de la page ; le test le choisit. */
   const releve: { actuel: ReleveDeSource } = {
     actuel: {
@@ -206,8 +224,13 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false) {
     },
     // La vraie trace : le banc joue ses étapes depuis `exporte.traiter`.
     'ucm-plugin-socle/src/composant/contract/mesure': mesure,
-    './tokens/exportTokens': { default: handler, lireLesVariables, annonceDuFormat: () => null, etatDesTokensDuFichier: async () => { appels.collections += 1; return resumeDesTokens.traiter(); } },
-    './tokens/contenuConstruit': { construireLeContenu: (...entree: Parameters<typeof construireLeContenu>) => { appels.constructions.push(entree[1]); return construireLeContenu(...entree); } },
+    './tokens/exportTokens': { lireLesVariables, annonceDuFormat: () => null },
+    './tokens/contenuConstruit': {
+      ...contenuConstruit,
+      construireLeContenu: (...entree: Parameters<typeof contenuConstruit.construireLeContenu>) => { appels.constructions.push(entree[1]); return contenuConstruit.construireLeContenu(...entree); },
+      verifierLExport: (lecture: Parameters<typeof contenuConstruit.verifierLExport>[0], etat: Parameters<typeof contenuConstruit.verifierLExport>[1], empreinte: string | null) =>
+        contenuConstruit.verifierLExport(lecture, etat, empreinte, construireAltere),
+    },
     './tokens/collections': collections,
     './tokens/choix': choix,
     './tokens/vueDuChoix': vueDuChoix,
@@ -223,6 +246,7 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false) {
     },
     './depot': {
       lireLeDepot,
+      changementDuDepot,
       diagnostiquerConnexion: async (forge: { configuration: { projet: string; jeton: string } }) => {
         appels.connexions += 1;
         return connexionDe.traiter(forge.configuration);
@@ -245,7 +269,7 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false) {
   });
   return {
     lecturesDuMode, forge, lireModeTokens,
-    messages, traces, appels, racine, delais, interne, exporte, publication, lecture, connexionDe, temporisations, resumeDesTokens, releve, regles, resolution, creation, runtime, stockage,
+    messages, traces, appels, alteration, racine, delais, interne, exporte, publication, lecture, connexionDe, temporisations, releve, regles, resolution, creation, runtime, stockage,
     envoyer: (message: UiRequest) => runtime.ui.onmessage(message),
     selectionnerNoeuds(selection: ReturnType<typeof selectionDe>[]) {
       runtime.currentPage.selection = selection;
@@ -290,20 +314,18 @@ for (const [nom, selection, mode] of [
   });
 }
 
-for (const genre of ['component', 'tokens'] as const) {
-  test(`la bascule de mode annule ${genre === 'component' ? 'l’analyse du composant' : 'la lecture des tokens'}`, async () => {
-    const h = ouvrir(genre === 'tokens' ? [] : undefined);
-    const attente = differe<ReturnType<typeof resultat>>();
-    h.exporte.traiter = () => attente.promesse;
-    const analyse = h.envoyer({ type: genre === 'component' ? 'analyser-composant' : 'analyser-tokens', operation: 1 });
-    await tourner();
-    await h.envoyer({ type: 'mode', mode: genre === 'component' ? 'tokens' : 'composant' });
-    attente.resoudre(resultat('interrompu.json'));
-    await analyse;
-    await h.envoyer({ type: 'publier', genre, operation: 2 });
-    assert.equal(h.messages.some(({ type }) => type === 'verdict' || type === 'download'), false);
-  });
-}
+test('la bascule de mode annule l’analyse du composant', async () => {
+  const h = ouvrir();
+  const attente = differe<ReturnType<typeof resultat>>();
+  h.exporte.traiter = () => attente.promesse;
+  const analyse = h.envoyer({ type: 'analyser-composant', operation: 1 });
+  await tourner();
+  await h.envoyer({ type: 'mode', mode: 'tokens' });
+  attente.resoudre(resultat('interrompu.json'));
+  await analyse;
+  await h.envoyer({ type: 'publier', genre: 'component', operation: 2 });
+  assert.equal(h.messages.some(({ type }) => type === 'verdict' || type === 'download'), false);
+});
 
 test('un message du mode courant conserve l’analyse en cours', async () => {
   const h = ouvrir();
@@ -318,12 +340,11 @@ test('un message du mode courant conserve l’analyse en cours', async () => {
 });
 
 test('la bascule reste possible pendant une publication et la laisse finir', async () => {
-  const h = ouvrir([]);
-  h.connecter();
-  await h.envoyer({ type: 'analyser-tokens', operation: 1 });
+  const h = ouvrirModeTokens();
+  await h.envoyer({ type: 'ui-ready' });
   const attente = differe<Awaited<ReturnType<typeof h.publication.traiter>>>();
   h.publication.traiter = () => attente.promesse;
-  const publication = h.envoyer({ type: 'publier', genre: 'tokens', operation: 2 });
+  const publication = publierLesTokens(h);
   await tourner();
   assert.equal(h.appels.publications, 1);
   await h.envoyer({ type: 'mode', mode: 'composant' });
@@ -433,11 +454,11 @@ test('deux demandes simultanées ne lancent qu’une analyse', async () => {
   const h = ouvrir();
   const attente = differe<ReturnType<typeof resultat>>();
   h.exporte.traiter = () => attente.promesse;
-  const premiere = h.envoyer({ type: 'analyser-tokens', operation: 1 });
+  const premiere = h.envoyer({ type: 'analyser-composant', operation: 1 });
   const seconde = h.envoyer({ type: 'analyser-composant', operation: 2 });
   await tourner();
   assert.equal(h.appels.analyses, 1);
-  attente.resoudre(resultat('tokens.json'));
+  attente.resoudre(resultat('exemple.contract.json'));
   await Promise.all([premiere, seconde]);
 });
 
@@ -555,7 +576,7 @@ test('la trace relève le temps passé à rendre la main et le plus long silence
   assert.equal(typeof msEnRespiration, 'number');
 });
 
-test('une analyse annulée ou en échec ne pose aucune trace, et l’analyse des tokens n’a pas de barre', async () => {
+test('une analyse annulée ou en échec ne pose aucune trace', async () => {
   const h = ouvrir();
   const attente = differe<ReturnType<typeof resultat>>();
   h.exporte.traiter = () => attente.promesse;
@@ -571,27 +592,6 @@ test('une analyse annulée ou en échec ne pose aucune trace, et l’analyse des
   await h.envoyer({ type: 'analyser-composant', operation: 2 });
   assert.equal(h.messages.some(({ type }) => type === 'mesure'), false);
   assert.deepEqual(h.traces, []);
-
-  h.exporte.traiter = async (annoncer) => {
-    mesure.etape('structure');
-    (annoncer as (texte: string) => void)('Lecture des variables…');
-    return resultat('tokens.json');
-  };
-  await h.envoyer({ type: 'analyser-tokens', operation: 3 });
-  assert.equal(h.messages.some(({ type }) => type === 'avancement'), false);
-  assert.equal(h.messages.filter(({ type }) => type === 'mesure').length, 1);
-});
-
-test('chaque commande publie son propre artefact après deux analyses', async () => {
-  const h = ouvrir();
-  h.exporte.traiter = async () => resultat('exemple.contract.json');
-  await h.envoyer({ type: 'analyser-composant', operation: 1 });
-  h.exporte.traiter = async () => resultat('tokens.json');
-  await h.envoyer({ type: 'analyser-tokens', operation: 1 });
-  await h.envoyer({ type: 'publier', genre: 'component', operation: 2 });
-  const telechargement = [...h.messages].reverse().find((message) => message.type === 'download');
-  assert.ok(telechargement?.type === 'download');
-  assert.equal(telechargement.filename, 'exemple.contract.json');
 });
 
 test('une panne du stockage pendant l’enregistrement rend une erreur générale', async () => {
@@ -603,28 +603,28 @@ test('une panne du stockage pendant l’enregistrement rend une erreur général
 });
 
 test('une panne de lecture du stockage pendant la publication conserve le téléchargement', async () => {
-  const h = ouvrir();
-  await h.envoyer({ type: 'analyser-tokens', operation: 1 });
+  const h = ouvrir([]);
+  await h.envoyer({ type: 'ui-ready' });
   h.runtime.clientStorage.getAsync = async () => { throw new Error('stockage indisponible'); };
-  await h.envoyer({ type: 'publier', genre: 'tokens', operation: 2 });
+  await publierLesTokens(h);
   assert.ok(h.messages.some(({ type }) => type === 'download'));
   assert.ok(h.messages.some((message) => message.type === 'status' && message.state === 'error'));
 });
 
-test('publier sans analyse termine la demande par un message', async () => {
+test('publier les tokens hors du mode Tokens termine la demande par un message', async () => {
   const h = ouvrir();
-  await h.envoyer({ type: 'publier', genre: 'tokens', operation: 2 });
+  await h.envoyer({ type: 'publier', genre: 'tokens', operation: 2, empreinte: null });
   assert.ok(h.messages.some((message) => message.type === 'status' && message.state === 'error'));
+  assert.equal(h.messages.some(({ type }) => type === 'download'), false);
 });
 
 test('deux publications simultanées ne créent qu’une pull request', async () => {
-  const h = ouvrir();
-  h.connecter();
-  await h.envoyer({ type: 'analyser-tokens', operation: 1 });
+  const h = ouvrirModeTokens();
+  await h.envoyer({ type: 'ui-ready' });
   const attente = differe<Awaited<ReturnType<typeof h.publication.traiter>>>();
   h.publication.traiter = () => attente.promesse;
-  const premiere = h.envoyer({ type: 'publier', genre: 'tokens', operation: 2 });
-  const seconde = h.envoyer({ type: 'publier', genre: 'tokens', operation: 2 });
+  const premiere = publierLesTokens(h);
+  const seconde = publierLesTokens(h);
   attente.resoudre({ status: 'created', path: 'tokens.json', pullRequestUrl: 'https://github.com/o/r/pull/1' });
   await Promise.all([premiere, seconde]);
   assert.equal(h.appels.publications, 1);
@@ -764,31 +764,27 @@ test('une panne du moteur termine l’analyse et permet de recommencer', async (
   h.exporte.traiter = async () => { throw new Error('lecture impossible'); };
   await h.envoyer({ type: 'analyser-composant', operation: 1 });
   assert.ok(h.messages.some((message) => message.type === 'status' && message.state === 'error'));
-  h.exporte.traiter = async () => resultat('tokens.json');
-  await h.envoyer({ type: 'analyser-tokens', operation: 1 });
+  h.exporte.traiter = async () => resultat('exemple.contract.json');
+  await h.envoyer({ type: 'analyser-composant', operation: 1 });
   assert.ok(h.messages.some(({ type }) => type === 'verdict'));
 });
 
-test('une panne du stockage après l’export conserve le fichier produit', async () => {
-  const h = ouvrir();
-  h.runtime.clientStorage.getAsync = async () => { throw new Error('stockage indisponible'); };
-  await h.envoyer({ type: 'analyser-tokens', operation: 1 });
-  assert.ok(h.messages.some(({ type }) => type === 'download'));
-});
-
-test('une configuration enregistrée rend les analyses précédentes impropres à publier', async () => {
-  const h = ouvrir();
-  await h.envoyer({ type: 'analyser-tokens', operation: 1 });
+test('une configuration enregistrée rend le contenu affiché impropre à publier, et le choix du nouveau dépôt se charge', async () => {
+  const h = ouvrir([]);
+  await h.envoyer({ type: 'ui-ready' });
+  const choix = h.messages.filter(({ type }) => type === 'choix').length;
   await h.envoyer({ type: 'enregistrer-depot', requete: 1, carte: 'c', settings: {
     repoUrl: 'https://github.com/o/r', baseBranch: 'main', jeton: 'secret-test',
   }, id: null });
-  await h.envoyer({ type: 'publier', genre: 'tokens', operation: 2 });
+  await publierLesTokens(h);
 
   assert.equal(h.appels.publications, 0);
+  assert.equal(h.messages.some(({ type }) => type === 'download'), false);
   assert.equal(
     h.messages.filter((message) => message.type === 'status').at(-1)?.text,
-    'La destination a changé depuis l’analyse : le dépôt actif est maintenant r. Relancez l’analyse.',
+    'La destination a changé depuis l’affichage : le dépôt actif est maintenant r. Le choix du nouveau dépôt se charge : relisez-le, puis publiez.',
   );
+  assert.ok(h.messages.filter(({ type }) => type === 'choix').length > choix, 'le choix du nouveau dépôt se charge');
   assert.doesNotMatch(JSON.stringify(h.messages), /secret-test/);
 });
 
@@ -919,26 +915,26 @@ for (const issue of ['réussie', 'échouée'] as const) {
 
 const statuts = (h: ReturnType<typeof ouvrir>) => h.messages.flatMap((message) => (message.type === 'status' ? [message.text] : []));
 
-test('gestion des tokens désactivée : aucune lecture des collections à l’ouverture', async () => {
-  const h = ouvrir();
+test('gestion des tokens désactivée : aucune lecture des variables à l’ouverture', async () => {
+  const h = ouvrir([]);
   h.stockage.set('gestionDesTokens', false);
   await h.envoyer({ type: 'ui-ready' });
 
-  assert.equal(h.appels.collections, 0);
-  assert.equal(h.messages.some(({ type }) => type === 'tokens'), false);
+  assert.equal(h.lecturesDuMode.variables, 0);
+  assert.equal(h.messages.some(({ type }) => type === 'collections' || type === 'contenu-construit'), false);
   const reglages = h.messages.find((message) => message.type === 'settings');
   assert.ok(reglages?.type === 'settings');
   assert.equal(reglages.settings.tokens, false);
 });
 
-test('gestion des tokens désactivée : analyse et publication des tokens refusées', async () => {
-  const h = ouvrir();
-  await h.envoyer({ type: 'analyser-tokens', operation: 1 });
+test('gestion des tokens désactivée : la publication et le téléchargement des tokens sont refusés', async () => {
+  const h = ouvrir([]);
+  await h.envoyer({ type: 'ui-ready' });
   h.stockage.set('gestionDesTokens', false);
-  await h.envoyer({ type: 'publier', genre: 'tokens', operation: 2 });
-  await h.envoyer({ type: 'analyser-tokens', operation: 3 });
+  await publierLesTokens(h, 2);
+  await telechargerLesTokens(h, 3);
 
-  assert.equal(h.appels.analyses, 1);
+  assert.equal(h.appels.publications, 0);
   assert.equal(h.messages.some(({ type }) => type === 'download'), false);
   assert.deepEqual(statuts(h).filter((texte) => /Gérer les tokens/.test(texte)).length, 2);
   const refus = h.messages.flatMap((message) => (message.type === 'status' && /Gérer les tokens/.test(message.text) ? [message.refus] : []));
@@ -957,29 +953,34 @@ test('gestion des tokens désactivée : l’analyse d’un composant ne lit pas 
   assert.deepEqual(h.appels.avecTokens, [false, true]);
 });
 
-test('un résumé des tokens lancé avant la désactivation ne s’affiche pas après elle', async () => {
-  const h = ouvrir();
-  const lent = differe<{ presents: boolean; resume: string }>();
-  h.resumeDesTokens.traiter = () => lent.promesse;
+test('une lecture du mode Tokens lancée avant la désactivation ne s’affiche pas après elle', async () => {
+  const h = ouvrir([]);
+  const lent = differe<void>();
+  const lire = h.runtime.variables.getLocalVariablesAsync;
+  let lancee = false;
+  h.runtime.variables.getLocalVariablesAsync = async () => { lancee = true; await lent.promesse; return lire(); };
   const ouverture = h.envoyer({ type: 'ui-ready' });
   await tourner();
-  assert.equal(h.appels.collections, 1);
+  assert.equal(lancee, true);
   await h.envoyer({ type: 'gerer-tokens', valeur: false });
-  lent.resoudre({ presents: true, resume: '3 variables' });
+  lent.resoudre();
   await ouverture;
 
-  assert.equal(h.messages.some(({ type }) => type === 'tokens'), false);
+  assert.equal(h.messages.some(({ type }) => type === 'collections' || type === 'contenu-construit'), false);
   assert.equal(h.stockage.get('gestionDesTokens'), false);
 });
 
-test('réactiver la gestion des tokens relit les collections du fichier', async () => {
+test('réactiver la gestion des tokens relit les variables du fichier à l’ouverture du mode Tokens', async () => {
   const h = ouvrir();
   h.stockage.set('gestionDesTokens', false);
   await h.envoyer({ type: 'ui-ready' });
   await h.envoyer({ type: 'gerer-tokens', valeur: true });
+  assert.equal(h.lecturesDuMode.variables, 0);
+  await h.envoyer({ type: 'mode', mode: 'tokens' });
 
-  assert.equal(h.appels.collections, 1);
-  assert.ok(h.messages.some(({ type }) => type === 'tokens'));
+  assert.equal(h.lecturesDuMode.variables, 1);
+  assert.ok(h.messages.some(({ type }) => type === 'collections'));
+  assert.ok(h.messages.some(({ type }) => type === 'contenu-construit'));
 });
 
 test('basculer la gestion des tokens annule une analyse en cours et laisse finir une publication', async () => {
@@ -1116,8 +1117,8 @@ const DEUX_DEPOTS = [
   { repoUrl: 'https://gitlab.com/g/p', baseBranch: 'main', jeton: 'glpat-b' },
 ];
 
-function ouvrirModeTokens(selection: ReturnType<typeof selectionDe>[] = []) {
-  const h = ouvrir(selection);
+function ouvrirModeTokens(selection: ReturnType<typeof selectionDe>[] = [], depotReel = false) {
+  const h = ouvrir(selection, depotReel);
   h.stockage.set('depots', DEUX_DEPOTS);
   h.stockage.set('depotActif', 'github:o/r');
   return h;
@@ -1169,14 +1170,14 @@ test('chaque passage de Composant à Tokens relit le dépôt et les variables un
   }
 });
 
-test('Actualiser relit le mode Tokens et laisse la commande Analyser intacte', async () => {
+test('Actualiser relit le mode Tokens, reconstruit le contenu et ne lance aucune analyse', async () => {
   const h = ouvrirModeTokens();
   await h.envoyer({ type: 'ui-ready' });
+  assert.equal(h.messages.filter(({ type }) => type === 'contenu-construit').length, 1);
   await h.envoyer({ type: 'actualiser' });
   verifierLecturesDuMode(h, 2);
-  await h.envoyer({ type: 'analyser-tokens', operation: 1 });
-  verifierLecturesDuMode(h, 2);
-  assert.equal(h.appels.analyses, 1);
+  assert.equal(h.messages.filter(({ type }) => type === 'contenu-construit').length, 2);
+  assert.equal(h.appels.analyses, 0);
 });
 
 test('ouvrir Tokens en export local garde les variables sans appeler la forge', async () => {
@@ -1940,25 +1941,10 @@ test('un ucm.config.json mal formé refuse l’export en nommant ce fichier', as
 
 test('un verdict sans consigne et un statut d’échec ne portent pas de refus', async () => {
   const h = ouvrir();
-  await h.envoyer({ type: 'analyser-tokens', operation: 1 });
+  await h.envoyer({ type: 'analyser-composant', operation: 1 });
   for (const message of h.messages) {
     if (message.type === 'verdict') assert.equal(message.refus, undefined);
   }
-});
-
-test('un avertissement des tokens reste montré et compté dans le verdict', async () => {
-  const h = ouvrir();
-  const warning = 'Deux variables donnent le même token.';
-  h.exporte.traiter = async () => ({ ...resultat('tokens.json'), warnings: [warning], warningCount: 1 });
-
-  await h.envoyer({ type: 'analyser-tokens', operation: 1 });
-
-  assert.equal(points(h).length, 1);
-  assert.equal(points(h)[0].titre, warning);
-  const verdict = h.messages.find((m) => m.type === 'verdict');
-  assert.ok(verdict?.type === 'verdict');
-  assert.match(verdict.texte, /1 point à corriger/);
-  assert.equal(verdict.etat, 'warning');
 });
 
 test('un template qui documente tout ne rend aucun point', async () => {
@@ -2029,7 +2015,7 @@ test('aucune autre demande n’appelle l’écriture', async () => {
   const h = ouvrir();
   await h.envoyer({ type: 'ui-ready' });
   await h.envoyer({ type: 'analyser-composant', operation: 1 });
-  await h.envoyer({ type: 'analyser-tokens', operation: 2 });
+  await h.envoyer({ type: 'actualiser' });
   await h.envoyer({ type: 'publier', genre: 'component', operation: 3 });
   await h.envoyer({ type: 'montrer-les-calques', nodeIds: [] });
 
@@ -2411,9 +2397,8 @@ test('le téléchargement de repli d’une analyse en échec ne contourne pas le
 
 test('un composant ne dépend pas de ce que le sceau dit des tokens', async () => {
   const b = ouvrirUnJeu();
-  b.h.exporte.traiter = async () => ({ ...resultat('tokens.json'), content: '{}' });
-  await b.h.envoyer({ type: 'analyser-tokens', operation: 1 });
-  await b.h.envoyer({ type: 'publier', genre: 'tokens', operation: 2 });
+  await b.h.envoyer({ type: 'mode', mode: 'tokens' });
+  await publierLesTokens(b.h);
   assert.equal(b.publications.length, 1);
   assert.equal(b.h.appels.verdictsDeSceau, 0);
 });
@@ -2541,8 +2526,7 @@ test('un choix non lu refuse la publication et ne range aucun aplati', async () 
   const h = ouvrirModeTokens();
   h.forge.derniereVersion = async () => { throw new ErreurDeForge('Historique refusé'); };
   await h.envoyer({ type: 'ui-ready' });
-  await h.envoyer({ type: 'analyser-tokens', operation: 1 });
-  await h.envoyer({ type: 'publier', genre: 'tokens', operation: 2 });
+  await publierLesTokens(h);
   assert.equal(h.appels.publications, 0);
   assert.ok(h.messages.some((m) => m.type === 'status' && m.state === 'error' && /pas lu/.test(m.text)));
   assert.equal(h.stockage.has('derniersEnvoisDesTokens'), false);
@@ -2603,24 +2587,25 @@ async function laisserConstruire(h: ReturnType<typeof ouvrir>) {
 test('trois cases changées en moins de 400 ms donnent une seule construction, sur le dernier choix', async () => {
   const h = ouvrirModeTokens();
   await h.envoyer({ type: 'ui-ready' });
+  const avant = { constructions: h.appels.constructions.length, messages: contenusConstruits(h).length };
   await h.envoyer({ type: 'choix', choix: choixDeTest('a') });
   await h.envoyer({ type: 'choix', choix: choixDeTest('b') });
   await h.envoyer({ type: 'choix', choix: choixDeTest('c', false) });
-  assert.equal(h.appels.constructions.length, 0);
+  assert.equal(h.appels.constructions.length, avant.constructions);
   assert.equal([...h.temporisations.keys()].filter((id) => h.delais.get(id) === 400).length, 1);
   await laisserConstruire(h);
-  assert.equal(h.appels.constructions.length, 1);
-  assert.deepEqual(h.appels.constructions[0], (h.lireModeTokens() as { choix: { etat: unknown } }).choix.etat);
-  assert.equal(contenusConstruits(h).length, 1);
+  assert.equal(h.appels.constructions.length, avant.constructions + 1);
+  assert.deepEqual(h.appels.constructions.at(-1), (h.lireModeTokens() as { choix: { etat: unknown } }).choix.etat);
+  assert.equal(contenusConstruits(h).length, avant.messages + 1);
 });
 
 test('la construction ne relit ni Figma ni le dépôt', async () => {
   const h = ouvrirModeTokens();
   await h.envoyer({ type: 'ui-ready' });
-  const avant = { variables: h.lecturesDuMode.variables, fichiers: h.lecturesDuMode.fichiers.length, demandes: h.lecturesDuMode.demandes, forges: h.appels.forges, lectures: h.appels.lectures };
+  const avant = { variables: h.lecturesDuMode.variables, fichiers: h.lecturesDuMode.fichiers.length, demandes: h.lecturesDuMode.demandes, forges: h.appels.forges, lectures: h.appels.lectures, messages: contenusConstruits(h).length };
   await h.envoyer({ type: 'choix', choix: choixDeTest('a') });
   await laisserConstruire(h);
-  assert.equal(contenusConstruits(h).length, 1);
+  assert.equal(contenusConstruits(h).length, avant.messages + 1);
   assert.equal(h.lecturesDuMode.variables, avant.variables);
   assert.equal(h.lecturesDuMode.fichiers.length, avant.fichiers);
   assert.equal(h.lecturesDuMode.demandes, avant.demandes);
@@ -2665,23 +2650,26 @@ test('face à une publication identique, le verdict rejoué rend le jumeau', asy
   assert.ok(message?.type === 'contenu-construit' && message.verdict?.jumeau);
 });
 
-test('un choix non lu ne construit rien', async () => {
+test('un choix non lu se construit une fois à l’ouverture, pour l’empreinte du téléchargement, et un clic ne reconstruit rien', async () => {
   const h = ouvrirModeTokens();
   h.forge.lireFichier = async () => { throw new ErreurDeForge('Lecture refusée'); };
   await h.envoyer({ type: 'ui-ready' });
+  assert.equal(contenusConstruits(h).length, 1);
+  assert.match(String(empreinteAffichee(h)), /^[0-9a-f]{8}$/);
   await h.envoyer({ type: 'choix', choix: choixDeTest('a') });
   await laisserConstruire(h);
-  assert.equal(h.appels.constructions.length, 0);
-  assert.equal(contenusConstruits(h).length, 0);
+  assert.equal(h.appels.constructions.length, 1);
+  assert.equal(contenusConstruits(h).length, 1);
 });
 
 test('une bascule de mode avant la fin des 400 ms annule la construction', async () => {
   const h = ouvrirModeTokens();
   await h.envoyer({ type: 'ui-ready' });
+  const avant = h.appels.constructions.length;
   await h.envoyer({ type: 'choix', choix: choixDeTest('a') });
   await h.envoyer({ type: 'mode', mode: 'composant' });
   await laisserConstruire(h);
-  assert.equal(h.appels.constructions.length, 0);
+  assert.equal(h.appels.constructions.length, avant);
 });
 
 test('la construction sur la fixture de taille s’écrit, sans seuil', () => {
@@ -2690,7 +2678,7 @@ test('la construction sur la fixture de taille s’écrit, sans seuil', () => {
   const lecture = lectureDuFichier(f.fichier, f);
   const etat = rapprocherLeChoix(releverLesCollections(lecture), null);
   const debut = performance.now();
-  const construit = construireLeContenu(lecture, etat, { etat: 'local' });
+  const construit = contenuConstruit.construireLeContenu(lecture, etat, { etat: 'local' });
   const duree = Math.round(performance.now() - debut);
   console.log(`[P23 5.7] construction de ${f.fichier.variables.length} variables : ${duree} ms`);
   assert.ok(construit.contenu !== null && construit.empreinte !== null);
@@ -2699,24 +2687,25 @@ test('la construction sur la fixture de taille s’écrit, sans seuil', () => {
 test('une publication range son aplati avec la date de la demande et le choix affiché', async () => {
   const h = ouvrirModeTokens();
   await h.envoyer({ type: 'ui-ready' });
-  await h.envoyer({ type: 'analyser-tokens', operation: 1 });
   h.publication.traiter = async () => ({ status: 'created', path: 'tokens.json', pullRequestUrl: 'https://github.com/o/r/pull/1', creeeLe: '2026-12-03T10:00:00Z' }) as never;
-  await h.envoyer({ type: 'publier', genre: 'tokens', operation: 2 });
+  await publierLesTokens(h);
   const envoi = rangee(h, 'derniersEnvoisDesTokens', 'github:o/r');
   assert.equal(envoi?.date, '2026-12-03T10:00:00Z');
-  assert.deepEqual(envoi?.aplati, { f: [] });
+  const construit = contenusConstruits(h).at(-1);
+  assert.ok(construit?.type === 'contenu-construit' && construit.contenu !== null);
+  assert.deepEqual(envoi?.aplati, rangement.aplatirLeContenu(construit.contenu));
+  assert.ok((envoi?.aplati as { f: unknown[] }).f.length > 0);
   assert.ok(rangee(h, 'choixDesTokens', 'github:o/r'));
 });
 
 test('une publication inchangée prend la date de la source identique, et une réponse sans date range sans date', async () => {
   const h = ouvrirModeTokens();
   await h.envoyer({ type: 'ui-ready' });
-  await h.envoyer({ type: 'analyser-tokens', operation: 1 });
   h.publication.traiter = async () => ({ status: 'unchanged', path: 'tokens.json', ou: 'branche main', pullRequestUrl: null, creeeLe: '2026-12-01T00:00:00Z' }) as never;
-  await h.envoyer({ type: 'publier', genre: 'tokens', operation: 2 });
+  await publierLesTokens(h);
   assert.equal(rangee(h, 'derniersEnvoisDesTokens', 'github:o/r')?.date, '2026-12-01T00:00:00Z');
   h.publication.traiter = async () => ({ status: 'created', path: 'tokens.json', pullRequestUrl: 'https://github.com/o/r/pull/2', creeeLe: null }) as never;
-  await h.envoyer({ type: 'publier', genre: 'tokens', operation: 3 });
+  await publierLesTokens(h, 3);
   assert.equal(rangee(h, 'derniersEnvoisDesTokens', 'github:o/r')?.date, null);
 });
 
@@ -2724,24 +2713,21 @@ test('un téléchargement voulu (export local) range son aplati ; un télécharg
   const local = ouvrirModeTokens();
   local.stockage.set('exportLocal', true);
   await local.envoyer({ type: 'ui-ready' });
-  await local.envoyer({ type: 'analyser-tokens', operation: 1 });
-  await local.envoyer({ type: 'publier', genre: 'tokens', operation: 2 });
+  await publierLesTokens(local);
   assert.ok(local.messages.some(({ type }) => type === 'download'));
   const envoi = rangee(local, 'derniersEnvoisDesTokens', 'local:Fichier inventé');
   assert.match(String(envoi?.date), /^\d{4}-\d{2}-\d{2}T/);
 
   const echec = ouvrirModeTokens();
   await echec.envoyer({ type: 'ui-ready' });
-  await echec.envoyer({ type: 'analyser-tokens', operation: 1 });
   echec.publication.traiter = async () => { throw new ErreurDeForge('Refusé'); };
-  await echec.envoyer({ type: 'publier', genre: 'tokens', operation: 2 });
+  await publierLesTokens(echec);
   assert.ok(echec.messages.some(({ type }) => type === 'download'));
   assert.equal(echec.stockage.has('derniersEnvoisDesTokens'), false);
 
   const invalide = ouvrir([]);
   await invalide.envoyer({ type: 'ui-ready' });
-  await invalide.envoyer({ type: 'analyser-tokens', operation: 1 });
-  await invalide.envoyer({ type: 'publier', genre: 'tokens', operation: 2 });
+  await publierLesTokens(invalide);
   assert.ok(invalide.messages.some(({ type }) => type === 'download'));
   assert.equal(invalide.stockage.has('derniersEnvoisDesTokens'), false);
 });
@@ -2781,3 +2767,231 @@ test('4.6 le résumé transmet le sceau contrôlé et les deux contrôles du dé
   assert.deepEqual(JSON.parse(JSON.stringify(resume.controles.map(({ cle }) => cle))), ['sceau', 'variables', 'tokens']);
   assert.equal(resume.controles[0].etat, 'tenu');
 });
+
+/**
+ * P23, 5.8 : Publier reconstruit le contenu depuis une lecture neuve de Figma, relit le dépôt et refuse sur tout écart avec ce que le
+ * pied affichait. Le banc joue le vrai dépôt (`lireAvantEcriture`, `publishArtifact`) sur une forge en mémoire dont `publier` garde
+ * ce qui part.
+ */
+function ouvrirPourPublier() {
+  const h = ouvrirModeTokens([], true);
+  const publications: EcritureDemandee[] = [];
+  h.forge.publier = async (ecriture) => { publications.push(ecriture); return { url: 'https://github.com/o/r/pull/1', creeeLe: '2026-12-10T09:00:00Z' }; };
+  const telechargements = () => h.messages.flatMap((message) => (message.type === 'download' ? [message.content] : []));
+  return { h, publications, telechargements };
+}
+const dernierStatut = (h: ReturnType<typeof ouvrir>) => statuts(h).at(-1);
+const contenuAffiche = (h: ReturnType<typeof ouvrir>) => {
+  const message = contenusConstruits(h).at(-1);
+  assert.ok(message?.type === 'contenu-construit' && message.contenu !== null);
+  return message.contenu;
+};
+const BRANCHE_EN_VOL = 'ucm-exporter/export-tokens-20261210-100000';
+/** Une demande d'export ouverte qui porte `contenu` : la dernière publication du dépôt (M1). */
+function ouvrirUneDemande(h: ReturnType<typeof ouvrir>, contenu: string) {
+  const lire = h.forge.lireFichier;
+  h.forge.demandesOuvertes = async () => [{ branche: BRANCHE_EN_VOL, url: 'https://github.com/o/r/pull/9', creeeLe: '2026-12-10T08:00:00Z' }];
+  h.forge.lireFichier = async (chemin, ref) => (chemin === 'tokens.json' && ref === BRANCHE_EN_VOL ? { contenu, version: {} } : lire(chemin, ref));
+}
+/** Le choix où la collection `nom` du fichier inventé est décochée. */
+const choixSansLaCollection = (h: ReturnType<typeof ouvrir>, nom: string) => {
+  const { choix: lu } = h.lireModeTokens() as { choix: { etat: Parameters<typeof cocherUneCollection>[0] } };
+  const collection = lu.etat.collections.find((candidate) => candidate.nom === nom)!;
+  return { choix: rangerLeChoix(cocherUneCollection(lu.etat, collection.id, false)), collection };
+};
+
+test('5.8 une case cochée puis Publier avant la fin de la construction refuse, puis publie le contenu du nouveau choix', async () => {
+  const { h, publications, telechargements } = ouvrirPourPublier();
+  await h.envoyer({ type: 'ui-ready' });
+  const ouverture = contenuAffiche(h);
+  await h.envoyer({ type: 'choix', choix: choixDeTest('a') });
+  await publierLesTokens(h);
+  assert.deepEqual(publications, []);
+  assert.deepEqual(telechargements(), []);
+  assert.equal(dernierStatut(h), contenuConstruit.CONTENU_CHANGE);
+
+  await laisserConstruire(h);
+  const construit = contenuAffiche(h);
+  assert.notEqual(construit, ouverture);
+  await publierLesTokens(h, 3);
+  assert.deepEqual(publications.map(({ contenu }) => contenu), [construit]);
+});
+
+test('5.8 une variable modifiée dans Figma après la lecture refuse la publication et le téléchargement', async () => {
+  const { h, publications, telechargements } = ouvrirPourPublier();
+  await h.envoyer({ type: 'ui-ready' });
+  const quatre = (await h.runtime.variables.getLocalVariablesAsync()).find(({ name }) => name === 'dimensions/4')!;
+  (quatre as { valuesByMode: Record<string, number> }).valuesByMode = { [Object.keys(quatre.valuesByMode)[0]]: 5 };
+  await publierLesTokens(h);
+  await telechargerLesTokens(h, 3);
+  assert.deepEqual(publications, []);
+  assert.deepEqual(telechargements(), []);
+  assert.deepEqual(statuts(h).filter((texte) => texte === contenuConstruit.CONTENU_CHANGE).length, 2);
+});
+
+test('5.8 Publier sans empreinte refuse : le pied n’a rien construit', async () => {
+  const { h, publications } = ouvrirPourPublier();
+  await h.envoyer({ type: 'ui-ready' });
+  await h.envoyer({ type: 'publier', genre: 'tokens', operation: 2, empreinte: null });
+  assert.deepEqual(publications, []);
+  assert.equal(dernierStatut(h), contenuConstruit.CONTENU_CHANGE);
+});
+
+test('5.8 une demande d’un autre choix ouverte entre l’affichage et Publier refuse, recalcule les changements, puis laisse publier', async () => {
+  const { h, publications } = ouvrirPourPublier();
+  await h.envoyer({ type: 'ui-ready' });
+  const avant = contenusConstruits(h).length;
+  ouvrirUneDemande(h, publieAvecChoix(choixDeTest('autre')));
+  await publierLesTokens(h);
+  assert.deepEqual(publications, []);
+  assert.match(dernierStatut(h)!, /dernière publication a changé/);
+  assert.deepEqual(choixAffiche(h).publication, choixDeTest('autre'));
+  assert.equal(contenusConstruits(h).length, avant + 1);
+
+  await publierLesTokens(h, 3);
+  assert.equal(publications.length, 1);
+});
+
+test('5.8 une demande fusionnée dont le job a supprimé le fichier, au même contenu, ne refuse pas', async () => {
+  const { h, publications } = ouvrirPourPublier();
+  const contenu = publieAvecChoix(choixDeTest('publie'));
+  ouvrirUneDemande(h, contenu);
+  await h.envoyer({ type: 'ui-ready' });
+  h.forge.demandesOuvertes = async () => [];
+  h.forge.derniereVersion = async () => ({ contenu, version: {}, creeeLe: '2026-12-10T08:30:00Z' });
+  await publierLesTokens(h);
+  assert.equal(publications.length, 1);
+});
+
+test('5.8 un historique lu à l’affichage et refusé à Publier refuse', async () => {
+  const { h, publications } = ouvrirPourPublier();
+  await h.envoyer({ type: 'ui-ready' });
+  h.forge.derniereVersion = async () => { throw new ErreurDeForge('Historique refusé'); };
+  await publierLesTokens(h);
+  assert.deepEqual(publications, []);
+  assert.match(dernierStatut(h)!, /historique du dépôt ne se lit plus/);
+});
+
+test('5.8 un dépôt actif changé entre l’affichage et Publier refuse, et le choix du nouveau dépôt se charge', async () => {
+  const { h, publications } = ouvrirPourPublier();
+  await h.envoyer({ type: 'ui-ready' });
+  const choix = h.messages.filter(({ type }) => type === 'choix').length;
+  h.stockage.set('depotActif', 'gitlab:g/p');
+  await publierLesTokens(h);
+  assert.deepEqual(publications, []);
+  assert.match(dernierStatut(h)!, /La destination a changé depuis l’affichage/);
+  assert.ok(h.messages.filter(({ type }) => type === 'choix').length > choix);
+});
+
+test('5.8 le corps de la demande nomme les collections exclues', async () => {
+  const { h, publications } = ouvrirPourPublier();
+  await h.envoyer({ type: 'ui-ready' });
+  const { choix: exclu, collection } = choixSansLaCollection(h, 'Keys');
+  await h.envoyer({ type: 'choix', choix: exclu });
+  await laisserConstruire(h);
+  await publierLesTokens(h);
+  assert.equal(publications.length, 1);
+  assert.ok(publications[0].corps.includes(`Collection exclue de cet export : \`${collection.prefixe}\`.`), publications[0].corps);
+});
+
+test('5.8 une première publication qui ajoute com.ucm.id le dit dans la demande', async () => {
+  const sans = ouvrirPourPublier();
+  ouvrirUneDemande(sans.h, JSON.stringify({ theme: { rouge: { $type: 'color', $value: '#ff0000' } } }));
+  await sans.h.envoyer({ type: 'ui-ready' });
+  await publierLesTokens(sans.h);
+  assert.equal(sans.publications.length, 1);
+  assert.match(sans.publications[0].corps, /ajoute `com\.ucm\.id` à chaque variable/);
+
+  const avec = ouvrirPourPublier();
+  await avec.h.envoyer({ type: 'ui-ready' });
+  ouvrirUneDemande(avec.h, contenuAffiche(avec.h));
+  await avec.h.envoyer({ type: 'actualiser' });
+  await publierLesTokens(avec.h);
+  assert.equal(avec.publications.length, 0, 'le même contenu n’ouvre aucune demande');
+});
+
+test('5.8 une cible de library illisible refuse la publication', async () => {
+  const { h, publications, telechargements } = ouvrirPourPublier();
+  const [primitives] = (await h.runtime.variables.getLocalVariableCollectionsAsync()).filter(({ name }) => name === 'Primitives');
+  (await h.runtime.variables.getLocalVariablesAsync()).push(variableDeTest(primitives, 'perdue', 'color/perdue', 'COLOR', [alias('VariableID:disparue-key/9')]));
+  await h.envoyer({ type: 'ui-ready' });
+  await publierLesTokens(h);
+  assert.deepEqual(publications, []);
+  assert.deepEqual(telechargements(), []);
+  assert.match(dernierStatut(h)!, /^Le fichier de tokens ne part pas\. La variable « Primitives \/ color\/perdue » atteint une variable de library que Figma ne rend pas/);
+});
+
+test('5.8 un point bloquant de l’export (modes perdus) refuse la publication', async () => {
+  const { h, publications, telechargements } = ouvrirPourPublier();
+  await h.envoyer({ type: 'ui-ready' });
+  // Semantic cite Brand Tokens, qui a deux modes : sans elle, ces variables perdent un mode.
+  await h.envoyer({ type: 'choix', choix: choixSansLaCollection(h, 'Brand Tokens').choix });
+  await laisserConstruire(h);
+  await publierLesTokens(h);
+  assert.deepEqual(publications, []);
+  assert.deepEqual(telechargements(), []);
+  assert.match(dernierStatut(h)!, /^Le fichier de tokens ne part pas\./);
+  const points = h.messages.flatMap((message) => (message.type === 'diagnostic' ? [message] : []));
+  assert.equal(points.length, 1);
+  assert.equal(points[0].severite, 'danger');
+  assert.match(points[0].titre, /« Brand Tokens »/);
+  assert.deepEqual(JSON.parse(JSON.stringify(points[0].elements)), ['Semantic / spacing/chain', 'Semantic / text/weight']);
+  assert.equal(points[0].operation, 2);
+});
+
+test('5.8 un export filtré que la garde de 1.17 trouve altéré refuse la publication', async () => {
+  const { h, publications, telechargements } = ouvrirPourPublier();
+  await h.envoyer({ type: 'ui-ready' });
+  await h.envoyer({ type: 'choix', choix: choixSansLaCollection(h, 'Keys').choix });
+  await laisserConstruire(h);
+  const feuille = (noeud: Record<string, unknown>): Record<string, unknown> | null => {
+    if ('$value' in noeud) return noeud;
+    for (const enfant of Object.values(noeud)) {
+      const trouvee = enfant && typeof enfant === 'object' ? feuille(enfant as Record<string, unknown>) : null;
+      if (trouvee) return trouvee;
+    }
+    return null;
+  };
+  h.alteration.complet = (contenu) => {
+    const arbre = JSON.parse(contenu);
+    feuille(arbre.primitives ?? arbre)!.$value = 'altéré';
+    return JSON.stringify(arbre);
+  };
+  await publierLesTokens(h);
+  assert.deepEqual(publications, []);
+  assert.deepEqual(telechargements(), []);
+  assert.match(dernierStatut(h)!, /^Le fichier de tokens ne part pas\. La variable « primitives\.color\.red » diffère de l’export complet/);
+});
+
+test('5.8 un choix non lu se télécharge par le pied : sans dépôt lu, sans rien ranger', async () => {
+  const { h, publications, telechargements } = ouvrirPourPublier();
+  h.forge.derniereVersion = async () => { throw new ErreurDeForge('Historique refusé'); };
+  await h.envoyer({ type: 'ui-ready' });
+  assert.equal(choixAffiche(h).nonLu, true);
+  const lectures = h.lecturesDuMode.demandes;
+  await telechargerLesTokens(h);
+  assert.deepEqual(publications, []);
+  assert.deepEqual(telechargements(), [contenuAffiche(h)]);
+  assert.equal(h.lecturesDuMode.demandes, lectures, 'le téléchargement ne relit pas le dépôt');
+  assert.equal(h.stockage.has('derniersEnvoisDesTokens'), false);
+  assert.equal(h.stockage.has('choixDesTokens'), false);
+});
+
+test('5.8 un téléchargement de secours applique le choix rangé sous la clé du dépôt, sans rien ranger', async () => {
+  const modele = ouvrirPourPublier();
+  await modele.h.envoyer({ type: 'ui-ready' });
+  const { choix: exclu } = choixSansLaCollection(modele.h, 'Keys');
+  const complet = contenuAffiche(modele.h);
+
+  const { h, publications, telechargements } = ouvrirPourPublier();
+  h.stockage.set('choixDesTokens', { 'github:o/r': [{ collections: null, ecritLe: 1, choix: exclu }] });
+  h.forge.publier = async () => { throw new ErreurDeForge('Refusé'); };
+  await h.envoyer({ type: 'ui-ready' });
+  assert.equal(choixAffiche(h).source, 'poste');
+  await publierLesTokens(h);
+  assert.deepEqual(publications, []);
+  assert.deepEqual(telechargements(), [contenuAffiche(h)]);
+  assert.notEqual(contenuAffiche(h), complet);
+  assert.equal(h.stockage.has('derniersEnvoisDesTokens'), false);
+});
+

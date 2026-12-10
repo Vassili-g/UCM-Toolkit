@@ -7,7 +7,24 @@ import test from 'node:test';
 
 import { comme, textes } from '../../plugin-socle/tests/aides/domDeTest';
 import { TEXTES } from '../src/ui/textes';
+import { rapprocherLeChoix } from '../src/tokens/choix';
+import type { ReleveDesCollections } from '../src/tokens/collections';
 import { cibleComposant, cibleVide, monter, verdict } from './aides/interfaceMontee';
+import type { InterfaceMontee } from './aides/interfaceMontee';
+
+/** Trois collections, 128 variables : ce que le fichier inventé de ces tests porte. */
+const releve: ReleveDesCollections = {
+  collections: [['primitives', 40], ['brands', 48], ['theme', 40]].map(([nom, nombreDeVariables]) => ({
+    id: String(nom), key: String(nom), nom: String(nom), prefixe: String(nom), nombreDeVariables: Number(nombreDeVariables),
+    modes: [{ modeId: 'base', name: 'Light' }], modeParDefaut: 'base', extensions: [], dossiers: [],
+  })), libraries: [], constats: [],
+};
+/** Ce que le sandbox envoie à l'ouverture du mode Tokens : les collections, le choix, puis le contenu que le choix produit. */
+function ouvrirLesTokens(t: InterfaceMontee, contenu: Record<string, unknown> = {}) {
+  t.recevoir({ type: 'collections', releve });
+  t.recevoir({ type: 'choix', etat: rapprocherLeChoix(releve, null), source: 'defaut', nonLu: false });
+  t.recevoir({ type: 'contenu-construit', contenu: '{}', empreinte: 'aaaabbbb', verdict: { jumeau: null, refus: null }, depot: 'lu', erreur: null, ...contenu });
+}
 
 test('la barre montre le mode reçu et la vue qui lui correspond', () => {
   const t = monter('tokens');
@@ -75,31 +92,31 @@ test('Actualiser est absent avant toute analyse et pendant une analyse, présent
   assert.equal(actualiser().hidden, true, 'pendant la nouvelle analyse');
 });
 
-test('Actualiser relance l’analyse du mode courant, pas de l’autre', () => {
+test('Actualiser relit le mode Tokens sans l’analyser, et reste absent du mode Composant tant qu’il n’a rien analysé', () => {
   const t = monter('tokens');
   t.recevoir(t.reglages(true));
-  t.recevoir({ type: 'tokens', resume: '3 collections', presents: true });
-  comme(t.vue('tokens').querySelector('.carte-tokens .btn-secondary')).clic();
-  assert.equal(t.envois.at(-1)?.type, 'analyser-tokens');
-  t.recevoir({ ...verdict, operation: 1 });
+  ouvrirLesTokens(t);
   const actualiser = t.bouton(TEXTES.enTete.actualiser)!;
   assert.equal(actualiser.hidden, false);
+  actualiser.clic();
+  assert.equal(t.envois.at(-1)?.type, 'actualiser');
+  assert.equal(t.envois.some((message) => message.type === 'analyser-tokens'), false);
   t.bouton('Composant')!.clic();
   assert.equal(actualiser.hidden, true, 'le mode Composant n’a pas d’analyse');
   t.bouton('Tokens')!.clic();
-  actualiser.clic();
-  assert.equal(t.envois.at(-1)?.type, 'analyser-tokens');
+  assert.equal(actualiser.hidden, false);
 });
 
-test('la vue Tokens rend la carte des tokens actuelle', () => {
+test('la vue Tokens rend la carte des tokens actuelle, sans bouton d’analyse', () => {
   const t = monter('tokens');
   t.recevoir(t.reglages(true));
-  t.recevoir({ type: 'tokens', resume: '3 collections, 128 variables', presents: true });
+  ouvrirLesTokens(t);
   const vue = t.vue('tokens');
-  assert.ok(vue.querySelector('.carte-tokens'));
+  assert.ok(vue.querySelector('.vue-tokens'));
   assert.equal(vue.querySelector('.vue-composant'), null);
-  assert.ok(textes(vue.querySelectorAll('.tokens-resume')).includes('3 collections, 128 variables'));
-  assert.equal(comme(vue.querySelector('.carte-tokens .btn-secondary')).hidden, false);
+  assert.equal(vue.querySelector('.btn-secondary'), null);
+  assert.equal(textes(vue.querySelectorAll('button')).includes('Analyser les tokens du fichier'), false);
+  assert.equal(vue.querySelectorAll('.carte').length, 3);
   assert.ok(t.vue('composant').classList.contains('vue-composant'));
 });
 
@@ -117,40 +134,39 @@ const boutonsDuPied = (t: ReturnType<typeof monter>) => pied(t).querySelectorAll
 test('sans dépôt, la vue Tokens ne répète pas sous les cartes la phrase que le pied porte', () => {
   const t = monter('tokens');
   t.recevoir(t.reglages(true));
-  t.recevoir({ type: 'tokens', resume: '3 collections, 128 variables', presents: true });
-  comme(t.vue('tokens').querySelector('.carte-tokens .btn-secondary')).clic();
-  const phrase = 'Aucun dépôt enregistré. Les tokens seront téléchargés sur votre poste.';
-  t.recevoir({ type: 'verdict', code: 'sans-depot', etat: '', texte: phrase, action: 'Télécharger les tokens', operation: 1 });
+  t.recevoir({ type: 'depot', resume: null, ligne: 'Aucun dépôt actif. L’export sera téléchargé sur votre poste.', repli: 'aucun-actif' });
+  ouvrirLesTokens(t, { depot: 'local', verdict: null });
+  const phrase = 'Aucun dépôt actif. L’export sera téléchargé sur votre poste.';
   assert.ok(!textes(t.vue('tokens').descendants()).some((texte) => texte === phrase));
-  assert.equal(boutonsDuPied(t)[0].textContent, 'Télécharger les tokens');
+  assert.equal(comme(pied(t).querySelector('.pub-repli')).textContent, phrase);
 });
 
-test('le pied suit l’analyse et la publication du mode Tokens, avec un seul bouton', () => {
+test('le pied suit le contenu construit et la publication du mode Tokens, avec un seul bouton', () => {
   const t = monter('tokens');
   t.recevoir(t.reglages(true));
   t.recevoir({ type: 'connection', state: 'connected', pastille: 'design-system connecté', geste: null });
   assert.equal(pied(t).hidden, true, 'sans collection, aucun pied');
-  t.recevoir({ type: 'tokens', resume: '3 collections, 128 variables', presents: true });
+  t.recevoir({ type: 'collections', releve });
+  t.recevoir({ type: 'choix', etat: rapprocherLeChoix(releve, null), source: 'defaut', nonLu: false });
   assert.equal(pied(t).hidden, false);
-  assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, '3 collections, 128 variables');
+  assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, '128 variables · 3 collections');
   assert.equal(comme(pied(t).querySelector('.pub-depot')).textContent, 'design-system connecté');
   assert.equal(boutonsDuPied(t).length, 1);
-  assert.equal(boutonsDuPied(t)[0].disabled, true, 'avant toute analyse');
+  assert.equal(boutonsDuPied(t)[0].disabled, true, 'avant le contenu construit');
 
-  comme(t.vue('tokens').querySelector('.carte-tokens .btn-secondary')).clic();
-  t.recevoir({ type: 'verdict', code: 'a-publier', etat: '', texte: 'Prêt', action: 'Publier les tokens', operation: 1 });
+  t.recevoir({ type: 'contenu-construit', contenu: '{}', empreinte: 'aaaabbbb', verdict: { jumeau: null, refus: null }, depot: 'lu', erreur: null });
   assert.equal(boutonsDuPied(t).length, 1);
-  assert.equal(boutonsDuPied(t)[0].textContent, 'Publier les tokens');
+  assert.equal(boutonsDuPied(t)[0].textContent, TEXTES.publication.publier);
   assert.equal(boutonsDuPied(t)[0].disabled, false);
   assert.equal(t.vue('tokens').querySelectorAll('.btn-primary').length, 0, 'la carte ne porte plus de bouton de publication');
 
   boutonsDuPied(t)[0].clic();
-  assert.deepEqual(t.envois.at(-1), { type: 'publier', genre: 'tokens', operation: 2 });
+  assert.deepEqual(t.envois.at(-1), { type: 'publier', genre: 'tokens', operation: 1, empreinte: 'aaaabbbb' });
   assert.equal(boutonsDuPied(t)[0].disabled, true);
   assert.equal(boutonsDuPied(t)[0].textContent, TEXTES.publication.enCours);
 
-  t.recevoir({ type: 'demande', url: 'https://forge.exemple/demande/1', libelle: 'Ouvrir la demande', operation: 2 });
-  t.recevoir({ type: 'status', state: 'success', text: 'Demande créée', operation: 2 });
+  t.recevoir({ type: 'demande', url: 'https://forge.exemple/demande/1', libelle: 'Ouvrir la demande', operation: 1 });
+  t.recevoir({ type: 'status', state: 'success', text: 'Demande créée', operation: 1 });
   assert.ok(pied(t).querySelector('.resultat'));
   assert.equal(boutonsDuPied(t).length, 1);
   boutonsDuPied(t)[0].clic();
@@ -195,8 +211,8 @@ test('le lien de la destination ouvre la configuration', () => {
 test('la carte des tokens rend un refus nommant un fichier par la carte commune, sans note de texte', () => {
   const t = monter('tokens');
   t.recevoir(t.reglages(true));
-  t.recevoir({ type: 'tokens', resume: '3 collections', presents: true });
-  comme(t.vue('tokens').querySelector('.carte-tokens .btn-secondary')).clic();
+  ouvrirLesTokens(t);
+  boutonsDuPied(t)[0].clic();
   t.recevoir({ type: 'status', state: 'error', text: 'La gestion des tokens est désactivée.', operation: 1, refus: { objets: [{ sorte: 'fichier', chemin: 'ucm.config.json' }] } });
   const carte = comme(t.vue('tokens').querySelector('.carte-constat'));
   assert.equal(carte.classList.contains('ton-bloquant'), true);

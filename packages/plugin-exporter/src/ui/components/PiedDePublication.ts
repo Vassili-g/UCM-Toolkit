@@ -42,7 +42,8 @@ export type EtatDuPied =
   | { sorte: 'publie'; destination: DestinationDuPied }
   | { sorte: 'pret'; quoi: string; destination: DestinationDuPied; libelle?: string }
   | { sorte: 'en-cours'; quoi: string; destination: DestinationDuPied }
-  | { sorte: 'desactive'; quoi: string; destination: DestinationDuPied; raison: RaisonDuPied | null; alerte?: string }
+  /** `telecharger` : le pied garde un téléchargement du contenu affiché, car le choix ou le dépôt n'est pas lu. */
+  | { sorte: 'desactive'; quoi: string; destination: DestinationDuPied; raison: RaisonDuPied | null; alerte?: string; telecharger?: true }
   | { sorte: 'alerte'; quoi: string; destination: DestinationDuPied; alerte: string; libelle?: string }
   | { sorte: 'resultat'; texte: string; destination: DestinationDuPied; ouvrir?: { url: string } };
 
@@ -56,11 +57,12 @@ export interface PiedDePublicationUi {
 
 export interface OptionsDuPied {
   onPublier: () => void;
+  onTelecharger: () => void;
   onDestination: () => void;
   onOuvrir: (url: string) => void;
 }
 
-export function createPiedDePublication({ onPublier, onDestination, onOuvrir }: OptionsDuPied): PiedDePublicationUi {
+export function createPiedDePublication({ onPublier, onTelecharger, onDestination, onOuvrir }: OptionsDuPied): PiedDePublicationUi {
   const element = document.createElement('div');
   element.className = 'pied-publication';
   element.hidden = true;
@@ -133,7 +135,10 @@ export function createPiedDePublication({ onPublier, onDestination, onOuvrir }: 
         const raison = etat.sorte === 'desactive' && etat.raison ? TEXTE_DE_RAISON[etat.raison] : null;
         enfants.push(quoi(raison ?? etat.quoi), ...destination(etat.destination));
         if (etat.sorte === 'en-cours') enfants.push(action(TEXTES.publication.enCours, false));
-        else if (etat.sorte === 'desactive') enfants.push(action(libelleParDefaut, false));
+        else if (etat.sorte === 'desactive') {
+          enfants.push(action(libelleParDefaut, false));
+          if (etat.telecharger) enfants.push(createButton({ label: TEXTES.publication.telecharger, variant: 'secondary', onClick: () => onTelecharger() }));
+        }
         else enfants.push(action(etat.libelle ?? libelleParDefaut, true));
       }
       element.replaceChildren(...enfants);

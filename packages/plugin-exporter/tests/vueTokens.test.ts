@@ -17,13 +17,14 @@ const releve: ReleveDesCollections = {
   })), libraries: [], constats: [],
 };
 const initial = () => rapprocherLeChoix(releve, null);
+/** Le contenu que le sandbox construit pour le choix affiché (5.7) : le pied s'ouvre dessus. */
+const contenuConstruit = { type: 'contenu-construit', contenu: '{}', empreinte: 'aaaabbbb', verdict: { jumeau: null, refus: null }, depot: 'lu', erreur: null };
 function ouvrir(etat = initial(), options: Record<string, unknown> = {}, lecture = releve) {
   const t = monter();
   t.recevoir(t.reglages(true));
-  t.recevoir({ type: 'tokens', resume: '60 variables', presents: true });
   t.recevoir({ type: 'collections', releve: lecture });
   t.recevoir({ type: 'choix', etat, source: 'poste', nonLu: false, ...options });
-  if (t.envois.some(e => e.type === 'analyser-tokens')) t.recevoir({ type: 'verdict', code: 'a-publier', etat: '', texte: 'Prêt', action: 'Publier', operation: 1 });
+  t.recevoir(contenuConstruit);
   return t;
 }
 const cartes = (t: ReturnType<typeof ouvrir>) => t.vue('tokens').querySelectorAll('.carte');
@@ -34,7 +35,7 @@ test('5.5 trois collections locales donnent trois cartes cochées avec leurs com
   assert.equal(cartes(t).length, 3);
   assert.deepEqual(cartes(t).map(c => comme(c.querySelector('.case')).checked), [true, true, true]);
   for (const n of [10, 20, 30]) assert.ok(cartes(t).some(c => c.textContent.includes(`${n} variables`)));
-  assert.equal(comme(t.vue('tokens').querySelector('.btn-secondary')).hidden, true);
+  assert.equal(t.vue('tokens').querySelector('.btn-secondary'), null);
   assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, '60 variables · 3 collections');
 });
 test('5.5 une collection décochée porte non publiée et l’état écarté', () => {
@@ -72,8 +73,6 @@ test('5.5 tout coché face à une exclusion locale avertit en tête et dans le p
   const publication = rangerLeChoix(cocherUnDossier(initial(), 'theme', 'text', false));
   const t = ouvrir(initial(), { publication });
   assert.ok(comme(t.vue('tokens').querySelector('.tokens-alertes')).textContent.includes('Tout est coché'));
-  t.bouton('Actualiser')!.clic();
-  t.recevoir({ type: 'verdict', code: 'a-publier', etat: '', texte: 'Prêt', action: 'Publier', operation: 2 });
   assert.ok(pied(t).textContent.includes('Tout est coché'));
 });
 test('5.5 une case envoie le choix entier par le geste partagé et actualise le compte', () => {
@@ -90,7 +89,6 @@ test('5.5 aucune collection cochée désactive le pied avec sa raison', () => {
   const t = ouvrir(etat);
   assert.equal(comme(pied(t).querySelector('.btn-primary')).disabled, true);
   assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, TEXTES.publication.raisons.aucuneCollection);
-  assert.equal(t.envois.some(e => e.type === 'analyser-tokens'), false);
   assert.equal(pied(t).dataset.etat, 'desactive');
 });
 test('5.5 un choix non lu verrouille les cases et ignore un changement', () => {
@@ -120,15 +118,18 @@ test('5.5 les exclusions de modes et d’extensions publiées déclenchent tout 
   }
 });
 
-test('5.5 l’ouverture lance l’analyse et une case relance l’analyse du nouveau choix', () => {
+test('5.5 l’ouverture n’envoie aucune analyse, et une case grise le pied jusqu’au contenu construit du nouveau choix', () => {
   const t = ouvrir();
-  assert.equal(t.envois.filter(e => e.type === 'analyser-tokens').length, 1);
+  assert.equal(t.envois.some(e => e.type === 'analyser-tokens'), false);
+  assert.equal(comme(pied(t).querySelector('.btn-primary')).disabled, false);
   const caseACocher = comme(cartes(t)[0].querySelector('.case'));
   caseACocher.checked = false;
   caseACocher.dispatchEvent(new Event('change'));
-  assert.equal(t.envois.at(-1)?.type, 'analyser-tokens');
+  assert.equal(t.envois.at(-1)?.type, 'choix');
+  assert.equal(t.envois.some(e => e.type === 'analyser-tokens'), false);
   assert.equal(comme(pied(t).querySelector('.btn-primary')).disabled, true);
-  assert.ok(cartes(t).every(c => comme(c.querySelector('.case')).disabled));
+  t.recevoir({ ...contenuConstruit, empreinte: 'ccccdddd' });
+  assert.equal(comme(pied(t).querySelector('.btn-primary')).disabled, false);
 });
 
 test('5.5 Actualiser reste accessible quand le choix n’est pas lu', () => {
@@ -164,9 +165,8 @@ function changer(t: ReturnType<typeof ouvrir>, nom: string, coche: boolean) {
   caseACocher.checked = coche;
   caseACocher.dispatchEvent(new Event('change'));
 }
-function finirAnalyse(t: ReturnType<typeof ouvrir>) {
-  const operation = t.envois.filter(e => e.type === 'analyser-tokens').at(-1)?.operation;
-  t.recevoir({ type: 'verdict', code: 'a-publier', etat: '', texte: 'Prêt', action: 'Publier', operation });
+function recevoirLeContenu(t: ReturnType<typeof ouvrir>) {
+  t.recevoir(contenuConstruit);
 }
 
 test('5.6 la tête déplie les dossiers comptés, les modes et les extensions', () => {
@@ -192,7 +192,7 @@ test('5.6 les gestes de dossier et de mode envoient le choix partagé et réduis
   const etat = cocherUnDossier(choixDeplie(), 'theme', 'texte', false);
   assert.deepEqual(t.envois.filter(e => e.type === 'choix').at(-1), { type: 'choix', choix: rangerLeChoix(etat) });
   assert.ok(cartes(t)[0].textContent.includes('8 variables sur 12'));
-  finirAnalyse(t);
+  recevoirLeContenu(t);
   changer(t, 'Dark', false);
   assert.deepEqual(t.envois.filter(e => e.type === 'choix').at(-1), { type: 'choix', choix: rangerLeChoix(cocherUnMode(etat, 'theme', 'Dark', false, releveDeplie)) });
 });
@@ -213,7 +213,7 @@ test('5.6 décocher une extension verrouille sa descendante et la recocher la li
   const t = ouvrirDeplie();
   changer(t, 'Marque', false);
   assert.deepEqual(t.envois.filter(e => e.type === 'choix').at(-1), { type: 'choix', choix: rangerLeChoix(cocherUneExtension(choixDeplie(), 'theme', 'Marque', false, releveDeplie)) });
-  finirAnalyse(t);
+  recevoirLeContenu(t);
   assert.equal(comme(rangee(t, 'Filiale').querySelector('input')).checked, false);
   assert.equal(comme(rangee(t, 'Filiale').querySelector('input')).disabled, true);
   assert.ok(rangee(t, 'Filiale').title);
@@ -221,7 +221,7 @@ test('5.6 décocher une extension verrouille sa descendante et la recocher la li
   changer(t, 'Filiale', true);
   assert.equal(t.envois.length, avant);
   changer(t, 'Marque', true);
-  finirAnalyse(t);
+  recevoirLeContenu(t);
   assert.equal(comme(rangee(t, 'Filiale').querySelector('input')).disabled, false);
   assert.equal(comme(rangee(t, 'Filiale').querySelector('input')).checked, true);
 });
@@ -238,7 +238,7 @@ test('5.6 les axes du dépôt verrouillent la collection, ses modes et son derni
   }
   assert.equal(comme(rangee(t, 'Texte').querySelector('input')).disabled, false);
   changer(t, 'Texte', false);
-  finirAnalyse(t);
+  recevoirLeContenu(t);
   assert.equal(comme(rangee(t, 'Fond').querySelector('input')).disabled, true);
   assert.ok(rangee(t, 'Fond').title);
   const avant = t.envois.length;

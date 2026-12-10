@@ -5,6 +5,8 @@
  */
 import {
   CONFIGURATION_PAR_DEFAUT,
+  EXTENSION_ID_TOKENS,
+  EXTENSION_SELECTION_TOKENS,
   NOM_CONFIGURATION,
   comparerIdentiteDeContrat,
   configurationDepuisJson,
@@ -247,17 +249,47 @@ function lignesDIdentite(artifact: RepositoryArtifact, forge: Forge): string[] {
 }
 
 /**
+ * Ce que la demande de tokens dit en plus de l'identité du fichier : les collections que le choix exclut (`com.ucm.selection`),
+ * et, quand la publication précédente n'avait aucun `com.ucm.id`, que chaque feuille du fichier change.
+ */
+function lignesDesTokens(artifact: RepositoryArtifact, forge: Forge, ajouteLesIdentifiants: boolean): string[] {
+  const lignes: string[] = [];
+  const selection = (lireArtefact(artifact) as { $extensions?: Record<string, unknown> } | null)?.$extensions?.[EXTENSION_SELECTION_TOKENS] as
+    { collections?: Array<{ prefixe?: string; exportee?: boolean }> } | undefined;
+  const exclues = (selection?.collections ?? []).filter(({ exportee }) => exportee === false)
+    .map(({ prefixe }) => `\`${forge.sansLienAutomatique(prefixe ?? '') || 'sans préfixe'}\``);
+  if (exclues.length > 0) {
+    lignes.push(`Collection${exclues.length === 1 ? ' exclue' : 's exclues'} de cet export : ${exclues.join(', ')}.`);
+  }
+  if (ajouteLesIdentifiants) {
+    lignes.push('Cette publication ajoute `com.ucm.id` à chaque variable : chaque feuille du fichier change.');
+  }
+  return lignes;
+}
+
+/** Le texte de `tokens.json` porte-t-il au moins un `com.ucm.id` ? Une publication précédente qui n'en porte aucun date d'avant les identifiants. */
+function contientDesIdentifiants(contenu: string): boolean {
+  try {
+    return [...indexerTokensDtcg(jsonSansBom(contenu)).values()].some((feuille) => (feuille as { $extensions?: Record<string, unknown> }).$extensions?.[EXTENSION_ID_TOKENS] !== undefined);
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Corps de la demande ouverte pour un export.
  * L'en-tête porte l'identité de l'artefact ; la liste ne contient que les
- * diagnostics qui demandent un geste dans Figma.
+ * diagnostics qui demandent un geste dans Figma. Les tokens y nomment aussi les collections exclues.
+ * `ajouteLesIdentifiants` : la publication précédente existe et ne portait aucun `com.ucm.id`.
  */
-export function corpsDeLaDemande(path: string, artifact: RepositoryArtifact, forge: Forge): string {
+export function corpsDeLaDemande(path: string, artifact: RepositoryArtifact, forge: Forge, ajouteLesIdentifiants = false): string {
   const warnings = artifact.warnings;
   const header = [
     'Export automatique depuis Figma.',
     '',
     `Fichier : \`${path}\``,
     ...lignesDIdentite(artifact, forge),
+    ...(artifact.kind === 'tokens' ? lignesDesTokens(artifact, forge, ajouteLesIdentifiants) : []),
   ].join('\n');
   if (warnings.length === 0) {
     return [header, '', `Aucun avertissement d'export.`].join('\n');
@@ -663,17 +695,42 @@ export function jugerLeDepot(
 }
 
 /**
+ * Le contenu de la dernière publication de tokens (M1) : le plus récent de la demande d'export ouverte la plus récente et de la
+ * dernière version de l'historique, à égalité la demande ; sans historique lu, la demande, puis le fichier de la base.
+ */
+export function contenuDeLaDernierePublication(depot: DepotLu): string | null {
+  const demande = depot.enVol[0] ?? null;
+  const version = depot.historique?.etat === 'lu' ? depot.historique.derniereVersion : null;
+  if (demande && version) return dateDeCreation(version) > dateDeCreation(demande) ? version.contenu : demande.contenu;
+  return demande?.contenu ?? version?.contenu ?? depot.surLaBase?.contenu ?? null;
+}
+
+/**
+ * Pourquoi la lecture du dépôt faite à l'affichage ne suffit plus à publier : l'historique qu'elle avait lu ne se lit plus, ou
+ * la dernière publication (M1) n'a plus le même contenu ni le même chemin. Le contenu porte la sélection : deux contenus
+ * identiques n'ont qu'une `com.ucm.selection`. Un fichier fusionné puis supprimé par le job garde le contenu de sa dernière
+ * version, donc ne change rien.
+ */
+export type ChangementDuDepot = 'historique-perdu' | 'publication-changee';
+
+export function changementDuDepot(affiche: DepotLu, relu: DepotLu): ChangementDuDepot | null {
+  if (affiche.historique?.etat === 'lu' && relu.historique?.etat !== 'lu') return 'historique-perdu';
+  const memeFichier = affiche.path === relu.path;
+  return memeFichier && contenuDeLaDernierePublication(affiche) === contenuDeLaDernierePublication(relu) ? null : 'publication-changee';
+}
+
+/**
  * `avecTokens` ajoute la lecture de l’état des tokens pour un composant. L’analyse
  * la demande ; la publication, qui refait cette lecture, ne la demande pas.
  * Lecture et jugement du dépôt sont ceux de `lireLeDepot` et `jugerLeDepot` :
- * le verdict n'a qu'une source.
+ * le verdict n'a qu'une source. `depot` : une lecture déjà faite, que l'appelant a comparée à celle qu'il affichait.
  */
 export async function lireAvantEcriture(
   forge: Forge,
   artifact: RepositoryArtifact,
-  { avecTokens = false }: { avecTokens?: boolean } = {},
+  { avecTokens = false, depot: lu }: { avecTokens?: boolean; depot?: DepotLu } = {},
 ): Promise<LectureDuDepot> {
-  const depot = await lireLeDepotOuLever(forge, artifact);
+  const depot = lu ?? await lireLeDepotOuLever(forge, artifact);
   const { layout, path, surLaBase } = depot;
   const { jumeau, refus } = jugerLeDepot(depot, artifact);
   if (jumeau || refus || !avecTokens || artifact.kind !== 'component') {
@@ -686,6 +743,13 @@ export async function lireAvantEcriture(
     tokens: etat.tokens,
     ...(etat.variablesAbsentes ? { variablesAbsentes: etat.variablesAbsentes.map((reference) => cheminDeReference(reference) ?? reference) } : {}),
   };
+}
+
+/** Un fichier de tokens existe déjà et ne porte aucun `com.ucm.id` : cette publication change chaque feuille. */
+function ajouteLesIdentifiants(depot: DepotLu, artifact: RepositoryArtifact): boolean {
+  if (artifact.kind !== 'tokens') return false;
+  const precedent = contenuDeLaDernierePublication(depot);
+  return precedent !== null && !contientDesIdentifiants(precedent);
 }
 
 /**
@@ -702,6 +766,7 @@ export async function publishArtifact(
   artifact: RepositoryArtifact,
   date = new Date(),
   annoncer?: (texte: string) => void,
+  { depot: lu }: { depot?: DepotLu } = {},
 ): Promise<PublishResult> {
   const { forge: nomDeForge, limiteDeFichier } = forge.termes;
   if (utf8ByteLength(artifact.content) > limiteDeFichier.octets) {
@@ -712,7 +777,9 @@ export async function publishArtifact(
   // La lecture est refaite ici, même quand le pré-vol vient de la faire : entre
   // les deux, le dépôt a pu bouger. Une analyse qui autoriserait une
   // écriture sur la foi d'une lecture périmée serait pire que pas d'analyse.
-  const { layout, path, surLaBase, jumeau, refus } = await lireAvantEcriture(forge, artifact);
+  // Les tokens passent leur lecture : le sandbox vient de la comparer à celle que le designer voyait.
+  const depot = lu ?? await lireLeDepotOuLever(forge, artifact);
+  const { layout, path, surLaBase, jumeau, refus } = await lireAvantEcriture(forge, artifact, { depot });
   if (jumeau) {
     return { status: 'unchanged', path, source: layout.source, ou: jumeau.ou, pullRequestUrl: jumeau.url, creeeLe: jumeau.creeeLe };
   }
@@ -729,7 +796,7 @@ export async function publishArtifact(
     version: surLaBase?.version ?? null,
     message: titre,
     titre,
-    corps: corpsDeLaDemande(path, artifact, forge),
+    corps: corpsDeLaDemande(path, artifact, forge, ajouteLesIdentifiants(depot, artifact)),
   });
 
   return { status: 'created', path, branch, pullRequestUrl: demande.url, source: layout.source, creeeLe: demande.creeeLe };
