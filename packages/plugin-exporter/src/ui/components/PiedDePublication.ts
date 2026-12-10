@@ -128,9 +128,9 @@ export function createPiedDePublication({ onPublier, onTelecharger, onDestinatio
       const enfants: Node[] = [];
 
       if (etat.sorte === 'publie') {
-        const ligne = quoi('Publié');
+        const ligne = quoi(TEXTES.publication.publie);
         ligne.classList.add('tenu');
-        ligne.replaceChildren(creerIcone('tenu'), 'Publié');
+        ligne.replaceChildren(creerIcone('tenu'), TEXTES.publication.publie);
         enfants.push(ligne, ...destination(etat.destination), action(libelleParDefaut, false));
       } else if (etat.sorte === 'resultat') {
         enfants.push(creerResultat(etat.texte), ...destination(etat.destination));

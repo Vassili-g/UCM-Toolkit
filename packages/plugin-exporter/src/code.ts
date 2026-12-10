@@ -17,6 +17,7 @@ import {
 } from 'ucm-plugin-socle/src/composant/contract/mesure';
 import type { EtapePrevue } from 'ucm-plugin-socle/src/composant/contract/mesure';
 import { CONTRACT_VERSION, NOM_CONFIGURATION } from '@ucm-kit/core/format';
+import { TEXTES } from './ui/textes';
 import { annonceDuFormat, lireLesVariables } from './tokens/exportTokens';
 import type { LectureDesVariables } from './tokens/exportTokens';
 import { releverLesCollections } from './tokens/collections';
@@ -636,8 +637,8 @@ let generationDuModeTokens = 0;
 /** L'artefact dont la lecture du dépôt a besoin pour les tokens : son genre et son nom. */
 const ARTEFACT_DES_TOKENS = { kind: 'tokens', filename: 'tokens.json' } as const;
 
-/** « Le choix de la dernière publication n'est pas lu » : le refus du sandbox quand Publier part malgré le pied grisé. */
-const CHOIX_NON_LU = 'Le choix de la dernière publication n’est pas lu. Actualisez, puis publiez.';
+/** Le refus quand Publier part malgré le pied grisé par le choix non lu. */
+const CHOIX_NON_LU = TEXTES.publication.raisons.choixNonLu;
 
 async function lireLeModeTokens(): Promise<void> {
   const generation = ++generationDuModeTokens;
@@ -998,6 +999,7 @@ function postResumeComposant(analyse: AnalyseGardee, provenance: Provenance, che
   const jugement = analyse.sceau ? jugementTransmis(analyse.sceau) : null;
   const sceau: ControleDuComposant[] = jugement ? [{
     cle: 'sceau', etat: jugement === 'valide' ? 'tenu' : 'bloquant',
+    ...(jugement !== 'valide' && jugement !== 'declaration-illisible' ? { cause: jugement } : {}),
     ...(jugement !== 'valide' ? { texte: texteDuRefus(analyse.sceau!) ?? '' } : {}),
   }] : [];
   versUi({
@@ -1129,7 +1131,7 @@ async function analyser(
     postResumeComposant(analyse, provenance, lecture.path, lecture.tokens ? [
       { cle: 'variables', etat: lecture.refus ? 'bloquant' : 'tenu', ...(lecture.refus ? { texte: lecture.refus, chemins: lecture.variablesAbsentes } : {}) },
       { cle: 'tokens', etat: lecture.tokens === 'fusionnes' ? 'tenu' : 'verifier',
-        ...(lecture.tokens !== 'fusionnes' ? { titre: 'Les tokens ne sont pas encore fusionnés dans le dépôt.', texte: 'Demandez à un développeur de fusionner leur demande avant celle du composant.' } : {}) },
+        ...(lecture.tokens !== 'fusionnes' ? { titre: TEXTES.tokens.nonFusionnes, texte: TEXTES.tokens.fusionnerTokens } : {}) },
     ] : [], nomDuDepot(validation.config.projet));
 
     if (lecture.refus) {
@@ -1285,7 +1287,7 @@ async function publier(operation: number, composantId?: string): Promise<void> {
     termes = forge.termes;
     const textes = textesDePublication(termes);
     postStatus('loading', textes.enCours, provenance);
-    versUi({ type: 'phase', texte: `Lecture du dépôt ${nomDuDepot(validation.config.projet)}`, ...provenance });
+    versUi({ type: 'phase', texte: TEXTES.tokens.lectureDepot(nomDuDepot(validation.config.projet)), ...provenance });
     const publication = await publishArtifact(forge, artefactDe(analyse), new Date(), (texte) => {
       versUi({ type: 'phase', texte, ...provenance });
     });
@@ -1359,7 +1361,7 @@ async function signalerEchecDePublication(
     ? gesteApresEchecDePublication(statut, termes, message)
     : 'La demande n’a pas abouti. Réessayez ; si l’erreur persiste, relancez le plugin.';
   versUi({ type: 'echec-publication', cause: termes && statut !== null
-    ? etatDeConnexion(causeDepuisStatut(statut), { statut, termes }).pastille : 'La publication n’est pas partie.', geste,
+    ? etatDeConnexion(causeDepuisStatut(statut), { statut, termes }).pastille : TEXTES.composant.echecPublication, geste,
     reponse: message, forge: termes?.forge ?? '', ...provenance });
   versUi({
     type: 'verdict',
@@ -1372,12 +1374,12 @@ async function signalerEchecDePublication(
   figma.notify(textes?.echecNotifie ?? (sansFichier ? ECHEC_GENERIQUE : 'Échec de la publication : fichier téléchargé localement.'), { error: true });
 }
 
-/** Les refus du sandbox qui précèdent la publication des tokens. Textes provisoires (7.1, `_local/p23/TEXTES-HORS-CATALOGUE.txt`). */
-const TOKENS_NON_LUS = 'Les tokens du fichier ne sont pas lus. Actualisez, puis publiez.';
-const DEPOT_NON_LU = 'Le dépôt n’est pas lu. Actualisez, puis publiez.';
+/** Les refus qui précèdent la publication des tokens. */
+const TOKENS_NON_LUS = TEXTES.tokens.tokensNonLus;
+const DEPOT_NON_LU = TEXTES.publication.raisons.depotNonLu;
 const REFUS_DU_DEPOT: Record<NonNullable<ReturnType<typeof changementDuDepot>>, string> = {
-  'historique-perdu': 'L’historique du dépôt ne se lit plus : la dernière publication ne peut pas être comparée. Actualisez, puis publiez.',
-  'publication-changee': 'La dernière publication a changé depuis l’affichage, par exemple quand un autre designer a publié. Les changements sont recalculés : relisez-les, puis publiez.',
+  'historique-perdu': TEXTES.tokens.historiquePerdu,
+  'publication-changee': TEXTES.tokens.publicationChangee,
 };
 const SUCCES_DES_TOKENS = 'Tokens exportés';
 
@@ -1431,7 +1433,7 @@ async function publierLesTokens(operation: number, empreinte: string | null, tel
       suivreLaDestination(instantane);
       postStatus(
         'error',
-        refusDeDestinationChangee(changementDeDestination(lu.destination, instantane), { depuis: 'l’affichage', geste: 'Le choix du nouveau dépôt se charge : relisez-le, puis publiez.' }),
+        refusDeDestinationChangee(changementDeDestination(lu.destination, instantane), { depuis: 'l’affichage', geste: 'Le plugin charge le choix du nouveau dépôt. Vérifiez les cases dans le plugin avant de publier.' }),
         { destination: instantane.destination, operation },
       );
       // Le choix du nouveau dépôt se charge.
@@ -1467,7 +1469,7 @@ async function publierLesTokens(operation: number, empreinte: string | null, tel
     termes = forge.termes;
     const textes = textesDePublication(termes);
     postStatus('loading', textes.enCours, provenance);
-    versUi({ type: 'phase', texte: `Lecture du dépôt ${nomDuDepot(config.projet)}`, ...provenance });
+    versUi({ type: 'phase', texte: TEXTES.tokens.lectureDepot(nomDuDepot(config.projet)), ...provenance });
     const relu = await lireLeDepot(forge, ARTEFACT_DES_TOKENS);
     if (relu.etat !== 'lu') throw new ErreurDeForge(relu.etat === 'non-lu' ? relu.raison : DEPOT_NON_LU);
     const changement = changementDuDepot(affiche, relu);

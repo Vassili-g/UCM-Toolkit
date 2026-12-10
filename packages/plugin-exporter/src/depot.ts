@@ -27,6 +27,7 @@ import {
   sansEchantillon,
 } from '@ucm-kit/core/lecteurs/navigateur';
 
+import { TEXTES } from './ui/textes';
 import { catalogueDepuisTokens } from '@ucm-kit/core/controles';
 import { texteDuType } from 'ucm-plugin-socle/src/ui/Alerte';
 
@@ -266,7 +267,7 @@ function lignesDesTokens(artifact: RepositoryArtifact, forge: Forge, ajouteLesId
     lignes.push(`Collection${exclues.length === 1 ? ' exclue' : 's exclues'} de cet export : ${exclues.join(', ')}.`);
   }
   if (ajouteLesIdentifiants) {
-    lignes.push('Cette publication ajoute `com.ucm.id` à chaque variable : chaque feuille du fichier change.');
+    lignes.push('Cette publication ajoute `com.ucm.id` à chaque variable. Chaque feuille du fichier change.');
   }
   return lignes;
 }
@@ -831,7 +832,7 @@ export async function publishArtifact(
 
   const branch = exportBranchName(artifact.kind, date);
   const titre = `UCM Contract Exporter: export ${artifact.filename}`;
-  annoncer?.(`Écriture de ${artifact.filename}`);
+  annoncer?.(TEXTES.tokens.ecritureFichier(artifact.filename));
   const demande = await forge.publier({
     branche: branch,
     base: forge.baseBranch,

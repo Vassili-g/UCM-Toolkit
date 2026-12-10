@@ -280,9 +280,9 @@ export function collisionWarnings(index: VariableIndex): PointACorriger[] {
         + `(« ${entry.path} »)`,
       {
         famille: 'fichier',
-        manque: 'le token de l’une sert de groupe au token de l’autre.',
+        manque: 'le nom de l’une est aussi le dossier de l’autre dans le fichier de tokens.',
         impact: `Le développeur n'aura pas « ${entry.name} ».`,
-        action: `Renommez ou déplacez l'une des deux, puis réexportez.`,
+        action: `Dans la fenêtre Variables de Figma, renommez une des deux variables ou déplacez-la dans un autre dossier. Actualisez ensuite dans le plugin.`,
       },
     );
   });
@@ -365,7 +365,7 @@ export class VariableNameResolver {
               + `variable « ${ambiguous.owner} » ne peuvent pas coexister : l'un sert de groupe `
               + `à l'autre.`,
             impact: `Le développeur n'aura pas cette valeur${location}.`,
-            action: `Renommez ou déplacez l'une des deux, puis réexportez.`,
+            action: `Dans la fenêtre Variables de Figma, renommez une des deux variables ou déplacez-la dans un autre dossier. Actualisez ensuite dans le plugin.`,
           });
       }
       return null;

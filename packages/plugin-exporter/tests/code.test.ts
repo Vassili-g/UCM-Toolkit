@@ -187,6 +187,7 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false) {
     return exporte.traiter(annoncer, options);
   };
   const modules: Record<string, unknown> = {
+    './ui/textes': { TEXTES },
     '@ucm-kit/core/format': format, '@ucm-kit/core/referentiel': referentiel, './config': config, './connexion': connexion,
     './cible': cible, './selection': { lireLaSelection: async (selection: { type: string; name: string }[]) => selection.map(({ type, name }) => ({ type, name })) }, './fenetre': fenetre, './prevol': prevol,
     './sceau': { ...sceau, verdictDuComposant: (...entree: Parameters<typeof sceau.verdictDuComposant>) => { appels.verdictsDeSceau += 1; return sceau.verdictDuComposant(...entree); } },
@@ -897,7 +898,7 @@ test('une configuration enregistrée rend le contenu affiché impropre à publie
   assert.equal(h.messages.some(({ type }) => type === 'download'), false);
   assert.equal(
     h.messages.filter((message) => message.type === 'status').at(-1)?.text,
-    'La destination a changé depuis l’affichage : le dépôt actif est maintenant r. Le choix du nouveau dépôt se charge : relisez-le, puis publiez.',
+    'La destination a changé depuis l’affichage : le dépôt actif est maintenant r. Le plugin charge le choix du nouveau dépôt. Vérifiez les cases dans le plugin avant de publier.',
   );
   assert.ok(h.messages.filter(({ type }) => type === 'choix').length > choix, 'le choix du nouveau dépôt se charge');
   assert.doesNotMatch(JSON.stringify(h.messages), /secret-test/);
@@ -2567,6 +2568,8 @@ test('en structure UCM, un sceau périmé transmet un jugement non valide', asyn
   calqueDe(b.document, 'v').props.paddingLeft = 15;
   await b.analyser(contratSerialise());
   assert.deepEqual(jugementsEnvoyes(b), ['perime-empreinte']);
+  const resume = b.h.messages.find((message) => message.type === 'resume-composant');
+  assert.equal(resume?.controles.find((controle) => controle.cle === 'sceau')?.cause, 'perime-empreinte');
 });
 
 test('en structure UCM, un sceau valide transmet un jugement valide', async () => {
@@ -2664,7 +2667,7 @@ test('un choix non lu refuse la publication et ne range aucun aplati', async () 
   await h.envoyer({ type: 'ui-ready' });
   await publierLesTokens(h);
   assert.equal(h.appels.publications, 0);
-  assert.ok(h.messages.some((m) => m.type === 'status' && m.state === 'error' && /pas lu/.test(m.text)));
+  assert.ok(h.messages.some((m) => m.type === 'status' && m.state === 'error' && /pas pu lire le choix/.test(m.text)));
   assert.equal(h.stockage.has('derniersEnvoisDesTokens'), false);
 });
 
@@ -3015,7 +3018,7 @@ test('5.8 un historique lu à l’affichage et refusé à Publier refuse', async
   h.forge.derniereVersion = async () => { throw new ErreurDeForge('Historique refusé'); };
   await publierLesTokens(h);
   assert.deepEqual(publications, []);
-  assert.match(dernierStatut(h)!, /historique du dépôt ne se lit plus/);
+  assert.match(dernierStatut(h)!, /pas pu lire la dernière publication du dépôt/);
 });
 
 test('5.8 un dépôt actif changé entre l’affichage et Publier refuse, et le choix du nouveau dépôt se charge', async () => {
@@ -3064,7 +3067,7 @@ test('5.8 une cible de library illisible refuse la publication', async () => {
   await publierLesTokens(h);
   assert.deepEqual(publications, []);
   assert.deepEqual(telechargements(), []);
-  assert.match(dernierStatut(h)!, /^Le fichier de tokens ne part pas\. La variable « Primitives \/ color\/perdue » atteint une variable de library que Figma ne rend pas/);
+  assert.match(dernierStatut(h)!, /^La publication du fichier de tokens est bloquée\. La variable « Primitives \/ color\/perdue » utilise une variable de library que Figma ne peut pas lire/);
 });
 
 test('5.8 un point bloquant de l’export (modes perdus) refuse la publication', async () => {
@@ -3076,7 +3079,7 @@ test('5.8 un point bloquant de l’export (modes perdus) refuse la publication',
   await publierLesTokens(h);
   assert.deepEqual(publications, []);
   assert.deepEqual(telechargements(), []);
-  assert.match(dernierStatut(h)!, /^Le fichier de tokens ne part pas\./);
+  assert.match(dernierStatut(h)!, /^La publication du fichier de tokens est bloquée\./);
   const points = h.messages.flatMap((message) => (message.type === 'diagnostic' ? [message] : []));
   assert.equal(points.length, 1);
   assert.equal(points[0].severite, 'danger');
@@ -3106,7 +3109,7 @@ test('5.8 un export filtré que la garde de 1.17 trouve altéré refuse la publi
   await publierLesTokens(h);
   assert.deepEqual(publications, []);
   assert.deepEqual(telechargements(), []);
-  assert.match(dernierStatut(h)!, /^Le fichier de tokens ne part pas\. La variable « primitives\.color\.red » diffère de l’export complet/);
+  assert.match(dernierStatut(h)!, /^La publication du fichier de tokens est bloquée\. La variable « primitives\.color\.red » perd des données dans le fichier de tokens/);
 });
 
 test('5.8 un choix non lu se télécharge par le pied : sans dépôt lu, sans rien ranger', async () => {

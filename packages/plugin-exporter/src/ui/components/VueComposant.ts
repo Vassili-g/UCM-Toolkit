@@ -192,30 +192,30 @@ export function createVueComposant({ onCreer, onConfiguration, onTokens, onOuvri
     if (resultat.hidden || !cibleAffichee) { resultat.replaceChildren(); return; }
     const carte = creerCarteResume({ nom: cibleAffichee.nom, genre: cibleAffichee.genre,
       signe: cibleAffichee.genre === 'Component set' ? 'component-set' : 'component', chemin: resume?.chemin,
-      chiffres: resume ? [{ libelle: 'Variants', valeur: resume.variants }, { libelle: 'Tokens', valeur: resume.tokens }, { libelle: 'Pièces internes', valeur: resume.pieces }]
-        : cibleAffichee.variants === undefined ? [] : [{ libelle: 'Variants', valeur: cibleAffichee.variants }] });
+      chiffres: resume ? [{ libelle: TEXTES.composant.variants, valeur: resume.variants }, { libelle: TEXTES.composant.tokens, valeur: resume.tokens }, { libelle: TEXTES.composant.pieces, valeur: resume.pieces }]
+        : cibleAffichee.variants === undefined ? [] : [{ libelle: TEXTES.composant.variants, valeur: cibleAffichee.variants }] });
     const enfants: Node[] = [carte];
     if (publication || progression) {
       const bloc = document.createElement('div');
       bloc.className = 'progression';
-      bloc.append(creerJauge({ valeur: publication ? null : progression!.fraction, nomAccessible: publication ? etapes.at(-1) ?? 'Publication en cours' : ligne.textContent ?? '' }),
+      bloc.append(creerJauge({ valeur: publication ? null : progression!.fraction, nomAccessible: publication ? etapes.at(-1) ?? TEXTES.composant.publicationEnCours : ligne.textContent ?? '' }),
         publication ? creerEtapes(etapes) : ligne);
       enfants.push(bloc);
     } else if (!resume) {
       resultat.replaceChildren(...enfants);
       return;
     } else if (echec) {
-      const alerte = creerAlerte('bloquant', { mot: true, titre: 'La publication n’est pas partie.', texte: echec.cause,
-        actions: [createButton({ label: 'Ouvrir la configuration', variant: 'secondary', onClick: () => onConfiguration?.() })] });
+      const alerte = creerAlerte('bloquant', { mot: true, titre: TEXTES.composant.echecPublication, texte: echec.cause,
+        actions: [createButton({ label: TEXTES.publication.ouvrirConfiguration, variant: 'secondary', onClick: () => onConfiguration?.() })] });
       const geste = document.createElement('p');
       geste.textContent = echec.geste;
       alerte.querySelector('.alerte-actions')!.before(geste);
-      alerte.querySelector('.alerte-corps')!.append(creerDetailReplie(`Réponse de ${echec.forge || 'la forge'}`, echec.reponse));
+      alerte.querySelector('.alerte-corps')!.append(creerDetailReplie(TEXTES.composant.reponseForge(echec.forge), echec.reponse));
       enfants.push(alerte);
-      const reprise = createButton({ label: 'Télécharger de nouveau', variant: 'texte', onClick: () => {
+      const reprise = createButton({ label: TEXTES.composant.telechargerDeNouveau, variant: 'texte', onClick: () => {
           if (telechargement) onTelecharger?.(telechargement.filename, telechargement.content);
         } });
-      if (telechargement) enfants.push(creerAlerte('info', { titre: 'Le contrat est téléchargé sur votre poste.', texte: creerCheminDeFichier(telechargement.filename), actions: [reprise] }));
+      if (telechargement) enfants.push(creerAlerte('info', { titre: TEXTES.composant.contratTelecharge, texte: creerCheminDeFichier(telechargement.filename), actions: [reprise] }));
     } else if (succes) {
       const demande = succes.demande;
       const actions: Node[] = [];
@@ -225,34 +225,35 @@ export function createVueComposant({ onCreer, onConfiguration, onTokens, onOuvri
         if (signe) bouton.append(signe);
         actions.push(bouton);
       }
-      enfants.push(creerAlerte('tenu', { titre: succes.texte, texte: demande ? 'Un développeur la relit, puis la fusionne. Le composant arrive alors dans le code.' : undefined, actions }));
+      enfants.push(creerAlerte('tenu', { titre: succes.texte, texte: demande ? TEXTES.composant.apresFusion : undefined, actions }));
     } else {
       const bloque = resume.controles.some((c) => c.etat === 'bloquant') || note?.etat === 'error';
       const verifier = resume.controles.some((c) => c.etat === 'verifier');
-      enfants.push(identique ? creerAlerte('info', { titre: 'Déjà publié.', texte: identique }) : creerAlerte(bloque ? 'bloquant' : 'tenu', {
-        mot: bloque, titre: bloque ? 'Le composant ne peut pas partir.' : verifier ? 'Le composant peut partir.' : 'Tout est bon. Le composant peut partir.',
-        texte: bloque ? note?.texte || 'Un contrôle a échoué. Corrigez-le dans Figma, puis actualisez.' : verifier ? 'Un point est à vérifier avant la fusion.' : resume.depot ? `Le contrat ira dans ${resume.depot}, en demande de fusion.` : resume.chemin === resume.filename ? 'Le contrat sera téléchargé sur votre poste.' : note?.texte,
+      const sceau = resume.controles.find((c) => c.cle === 'sceau' && c.etat === 'bloquant');
+      enfants.push(identique ? creerAlerte('info', { titre: TEXTES.composant.dejaPublie, texte: identique }) : creerAlerte(bloque ? 'bloquant' : 'tenu', {
+        mot: bloque, titre: bloque ? TEXTES.composant.publicationBloquee : TEXTES.composant.publicationPossible,
+        texte: bloque ? (sceau?.cause ? TEXTES.publication.sceau[sceau.cause].complet : note?.texte || TEXTES.composant.controleEchoue) : verifier ? TEXTES.composant.pointAVerifier : resume.depot ? TEXTES.composant.destinationDepot(resume.depot) : resume.chemin === resume.filename ? TEXTES.composant.destinationLocale : note?.texte,
         meta: note?.refus?.objets.map((objet) => objet.chemin).join(', ') || undefined,
       }));
       if (resume.controles.length) {
         const bandes: HTMLElement[] = [];
-        const titres = { sceau: 'Validé par UCM Architect', variables: 'Variables présentes dans le dépôt', tokens: 'Tokens du dépôt fusionnés' };
+        const titres = TEXTES.composant.titresControles;
         const signes = { sceau: 'component', variables: 'variable', tokens: 'alias' };
         for (const controle of resume.controles) {
           const chemins = creerCheminsDeLAlerte(controle.chemins ?? []);
           const nombre = controle.chemins?.length;
           const alerte = controle.etat === 'tenu' ? undefined : creerAlerte(controle.etat, { mot: true, titre: controle.titre ?? controle.texte, texte: controle.titre ? controle.texte : undefined,
-            actions: controle.cle === 'variables' && onTokens ? [createButton({ label: 'Passer aux tokens', variant: 'secondary', onClick: onTokens })] : [] });
+            actions: controle.cle === 'variables' && onTokens ? [createButton({ label: TEXTES.composant.passerAuxTokens, variant: 'secondary', onClick: onTokens })] : [] });
           if (alerte && nombre) {
             const titre = alerte.querySelector('.alerte-titre')!;
-            titre.textContent = `Le composant utilise ${nombre} variable${nombre > 1 ? 's absentes' : ' absente'} des tokens du dépôt.`;
+            titre.textContent = TEXTES.composant.variablesAbsentes(nombre);
             const geste = document.createElement('p');
-            geste.textContent = 'Si elles sont nouvelles, publiez d’abord les tokens. Sinon, remplacez-les dans Figma par les variables actuelles.';
+            geste.textContent = TEXTES.composant.corrigerVariables;
             titre.after(chemins, geste);
           }
           bandes.push(creerBandeDeControle(creerSigne(signes[controle.cle], { taille: 24 }), titres[controle.cle], controle.etat, alerte, nombre));
         }
-        enfants.push(creerControles('Contrôles', bandes));
+        enfants.push(creerControles(TEXTES.composant.controles, bandes));
       }
     }
     resultat.replaceChildren(...enfants);

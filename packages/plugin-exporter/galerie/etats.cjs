@@ -24,6 +24,7 @@ const {
   etatDeCarte, etatDeConnexion, etatDuDepot, gesteApresEchecDePublication, refusDeDestinationChangee, textesDePublication,
   GESTE_DEPOTS_ILLISIBLES, TEXTES_DE_REPLI,
 } = chargerSandbox('connexion');
+const { TEXTES } = chargerSandbox('ui/textes');
 const { TERMES_GITHUB, TERMES_GITLAB } = chargerSandbox('forges/termes');
 const {
   cleDeDestination, identiteDuDepot, lireAdresseDuDepot, nomDuDepot, validateSettings, DEPOTS_ILLISIBLES,
@@ -418,7 +419,7 @@ const ETATS_DES_MENTIONS = [
 const PIED_ANALYSE = [
   ...ouverture('connecte'),
   SELECTION_PRETE,
-  { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+  { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: TEXTES.composant.analyse } },
 ];
 const PIED_A_PUBLIER = verdict({ code: 'a-publier', genre: 'component', chemin: CHEMIN, source: SOURCE_CONFIG, avertissements: 0 });
 
@@ -587,7 +588,7 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
-      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: TEXTES.composant.analyse } },
       cible([{ type: 'COMPONENT_SET', name: 'Button', jeu: JEU_PASTILLE }]),
     ],
   },
@@ -601,7 +602,7 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
-      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: TEXTES.composant.analyse } },
       SELECTION_PRETE,
       { message: { type: 'phase', texte: 'Lecture des composants imbriqués…' } },
       { message: { type: 'avancement', fraction: 0.2 } },
@@ -617,7 +618,7 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
-      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: TEXTES.composant.analyse } },
       SELECTION_PRETE,
       { message: { type: 'phase', texte: 'Écriture du contrat…' } },
       { message: { type: 'avancement', fraction: 0.62, fait: 12, total: 40 } },
@@ -672,7 +673,7 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
-      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: TEXTES.composant.analyse } },
       SELECTION_PRETE,
       verdict({ code: 'a-publier', genre: 'component', chemin: CHEMIN, source: SOURCE_CONFIG, avertissements: 0 }),
     ],
@@ -694,7 +695,7 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
-      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: TEXTES.composant.analyse } },
       cible([{ type: 'COMPONENT_SET', name: 'Stresstest', variants: 6 }]),
       { message: { type: 'phase', texte: 'Lecture des composants imbriqués…' } },
       verdict({
@@ -716,7 +717,7 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
-      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: TEXTES.composant.analyse } },
       cible([{ type: 'COMPONENT_SET', name: 'Stresstest', variants: 0 }]),
       {
         message: {
@@ -738,7 +739,7 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
-      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: TEXTES.composant.analyse } },
       SELECTION_PRETE,
       { message: { type: 'phase', texte: 'Lecture du dépôt…' } },
       {
@@ -762,7 +763,7 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
-      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: TEXTES.composant.analyse } },
       SELECTION_PRETE,
       verdict({
         code: 'a-publier',
@@ -785,7 +786,7 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
-      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: TEXTES.composant.analyse } },
       SELECTION_PRETE,
       verdict({ code: 'identique', genre: 'component', ou: 'branche main', avertissements: 0 }),
     ],
@@ -800,7 +801,7 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
-      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: TEXTES.composant.analyse } },
       SELECTION_PRETE,
       { message: { type: 'demande', url: URL_PR, libelle: PUBLICATION_GITHUB.lienVers(CHEMIN) } },
       verdict({
@@ -821,7 +822,7 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
-      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: TEXTES.composant.analyse } },
       SELECTION_PRETE,
       { message: { type: 'phase', texte: PUBLICATION_GITHUB.enCours } },
     ],
@@ -836,7 +837,7 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
-      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: TEXTES.composant.analyse } },
       SELECTION_PRETE,
       {
         message: {
@@ -893,7 +894,7 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...ouverture('non-configure'),
-      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: TEXTES.composant.analyse } },
       SELECTION_PRETE,
       verdict({ code: 'sans-depot', genre: 'component', avertissements: 0 }),
     ],
@@ -947,7 +948,7 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
-      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: TEXTES.composant.analyse } },
       SELECTION_PRETE,
       {
         message: {
@@ -1011,7 +1012,7 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
-      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: TEXTES.composant.analyse } },
       SELECTION_PRETE,
       { message: { type: 'phase', texte: 'Lecture des composants imbriqués…' } },
       { message: { type: 'status', state: 'error', text: "Export annulé. Rien n'a été écrit." } },
@@ -1283,7 +1284,7 @@ const ETATS = [
       ...ouverture('connecte'),
       ...exportLocal(['github'], 'github'),
       SELECTION_PRETE,
-      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…', destination: destinationDe('local') } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: TEXTES.composant.analyse, destination: destinationDe('local') } },
       { message: { ...verdict({ code: 'sans-depot', genre: 'component', avertissements: 0, repli: 'debranche' }).message, destination: destinationDe('local') } },
       { clic: CLIC_PUBLICATION },
       { message: { type: 'log', text: TEXTES_DE_REPLI.debranche.journal, destination: destinationDe('local') } },
@@ -1303,7 +1304,7 @@ const ETATS = [
     atteinte: [
       ...ouverture('connecte'),
       SELECTION_PRETE,
-      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…', destination: destinationDe('github') } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: TEXTES.composant.analyse, destination: destinationDe('github') } },
       { message: { ...verdict({ code: 'a-publier', genre: 'component', chemin: CHEMIN, source: SOURCE_CONFIG, avertissements: 0 }).message, destination: destinationDe('github') } },
       { clic: CLIC_PUBLICATION },
       listeDe(['github', 'gitlab'], 'gitlab'),
@@ -1327,7 +1328,7 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...ouverture('connecte', TOKENS_PRESENTS, TERMES_GITLAB),
-      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: TEXTES.composant.analyse } },
       SELECTION_PRETE,
       verdict({ code: 'a-publier', genre: 'component', chemin: 'guidelines/components/Button/Button.contract.json',
         nom: DEPOTS_PUBLICS.gitlab.nom, source: SOURCE_CONFIG, avertissements: 0 }),
@@ -1342,7 +1343,7 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...ouverture('connecte', TOKENS_PRESENTS, TERMES_GITLAB),
-      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: TEXTES.composant.analyse } },
       SELECTION_PRETE,
       verdict({
         code: 'a-publier',
@@ -1366,7 +1367,7 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...ouverture('connecte', null, TERMES_GITLAB, false),
-      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: TEXTES.composant.analyse } },
       SELECTION_PRETE,
       verdict({
         code: 'a-publier',
@@ -1403,7 +1404,7 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...ouverture('connecte', TOKENS_PRESENTS, TERMES_GITLAB),
-      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: TEXTES.composant.analyse } },
       SELECTION_PRETE,
       { message: { type: 'phase', texte: PUBLICATION_GITLAB.enCours } },
       { message: { type: 'demande', url: URL_MR, libelle: PUBLICATION_GITLAB.lienVers('guidelines/components/Button/Button.contract.json') } },
@@ -1420,7 +1421,7 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...ouverture('connecte', TOKENS_PRESENTS, TERMES_GITLAB),
-      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: TEXTES.composant.analyse } },
       SELECTION_PRETE,
       {
         message: {
@@ -1547,7 +1548,7 @@ const ETATS = [
     existe: true,
     atteinte: [
       ...ouverture('non-configure'),
-      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+      { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: TEXTES.composant.analyse } },
       SELECTION_PRETE,
       verdict({ code: 'sans-depot', genre: 'component', avertissements: 0, repli: 'aucun-depot' }),
     ],
@@ -1602,34 +1603,34 @@ ETATS.push(
   ecranComposant('composant-b-pret', 'Composant prêt vers le dépôt', debutComposant(), 'Maquette b-pret. Carte, constat tenu et trois bandes tenues.'),
   ecranComposant('composant-b-local', 'Composant libre en export local', [
     ...ouverture('non-configure'), SELECTION_PRETE,
-    { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+    { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: TEXTES.composant.analyse } },
     resumeComposant([], true), verdict({ code: 'sans-depot', genre: 'component', repli: 'debranche', avertissements: 0 }),
   ], 'Maquette b-local. Carte et constat tenu, aucune bande.'),
   ecranComposant('composant-c-refus', 'Variables absentes du dépôt', [
-    ...debutComposant([CONTROLES_COMPOSANT[0], { cle: 'variables', etat: 'bloquant', chemins: ['color/surface/default', 'spacing/200'], texte: 'Le composant utilise 2 variables absentes des tokens du dépôt : `color/surface/default`, `spacing/200`. Si elles sont nouvelles, publiez d’abord les tokens. Sinon, remplacez-les dans Figma par les variables actuelles.' }, CONTROLES_COMPOSANT[2]]),
+    ...debutComposant([CONTROLES_COMPOSANT[0], { cle: 'variables', etat: 'bloquant', chemins: ['color/surface/default', 'spacing/200'], texte: `${TEXTES.composant.variablesAbsentes(2)} ${TEXTES.composant.corrigerVariables}` }, CONTROLES_COMPOSANT[2]]),
   ], 'Maquette c-refus. Bande bloquante ouverte, deux bandes tenues et pied grisé.'),
   ecranComposant('composant-c-consigne', 'Tokens en attente de fusion', debutComposant([
-    CONTROLES_COMPOSANT[0], CONTROLES_COMPOSANT[1], { cle: 'tokens', etat: 'verifier', titre: 'Les tokens ne sont pas encore fusionnés dans le dépôt.', texte: 'Demandez à un développeur de fusionner leur demande avant celle du composant.' },
+    CONTROLES_COMPOSANT[0], CONTROLES_COMPOSANT[1], { cle: 'tokens', etat: 'verifier', titre: TEXTES.tokens.nonFusionnes, texte: TEXTES.tokens.fusionnerTokens },
   ]), 'Maquette c-consigne. Constat tenu et consigne ouverte.'),
   ecranComposant('composant-s1', 'Merge request ouverte dans le corps', [
     ...ouverture('connecte', TOKENS_PRESENTS, TERMES_GITLAB), SELECTION_PRETE,
-    { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
+    { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: TEXTES.composant.analyse } },
     resumeComposant(), verdict({ code: 'a-publier', genre: 'component', chemin: CHEMIN, source: SOURCE_CONFIG, avertissements: 0, demande: 'merge request' }),
     { clic: CLIC_PUBLICATION },
-    { message: { type: 'demande', url: URL_MR, libelle: 'Ouvrir la merge request' } },
+    { message: { type: 'demande', url: URL_MR, libelle: PUBLICATION_GITLAB.lienVers(CHEMIN) } },
     { message: { type: 'status', state: 'success', text: 'Merge request ouverte.' } },
   ], 'Maquette s1. Carte, résultat avec lien et pied Publié.'),
   ecranComposant('composant-s-echec', 'Publication refusée avec téléchargement de secours', [
     ...debutComposant(), { clic: CLIC_PUBLICATION },
     { message: { type: 'download', filename: 'Button.contract.json', content: '{}' } },
-    { message: { type: 'status', state: 'error', text: 'La publication n’est pas partie.' } },
+    { message: { type: 'status', state: 'error', text: TEXTES.composant.echecPublication } },
     { message: { type: 'echec-publication', cause: 'Le jeton GitHub n’a pas le droit d’écrire dans design-system-v3.', geste: 'Dans GitHub, donnez-lui l’écriture sur Contents et sur Pull requests.', forge: 'GitHub', reponse: '403 : Resource not accessible by personal access token.' } },
     { message: { type: 'verdict', code: 'a-publier', etat: 'error', texte: 'Réessayez après avoir corrigé les droits.', action: 'Réessayer' } },
   ], 'Maquette s-echec. Cause, geste, configuration, réponse repliée et reprise du téléchargement.'),
   ecranComposant('composant-s-cours', 'Publication et étapes reçues', [
     ...debutComposant(), { clic: CLIC_PUBLICATION },
-    { message: { type: 'phase', texte: 'Lecture du dépôt design-system-v3' } },
-    { message: { type: 'phase', texte: 'Écriture de Button.contract.json' } },
+    { message: { type: 'phase', texte: TEXTES.tokens.lectureDepot('design-system-v3') } },
+    { message: { type: 'phase', texte: TEXTES.tokens.ecritureFichier('Button.contract.json') } },
   ], 'Maquette s-cours. Carte, jauge et étapes avec la dernière en cours.'),
   ecranComposant('composant-s-identique', 'Composant déjà publié', [
     ...debutComposant(), verdict({ code: 'identique', genre: 'component', ou: 'la branche main', avertissements: 0 }),

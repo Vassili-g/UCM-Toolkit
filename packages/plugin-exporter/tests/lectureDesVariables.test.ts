@@ -65,12 +65,12 @@ const capturesDuFormat3 = [
   {
     nom: 'fichierDeVariables', creer: () => ({ fichier: fichierDeVariables() }), octets: 6671,
     contenu: '7cdb8e9631cc31637d4d672c18865fe72e60fd07dbb4bede40885f8229ff97f7',
-    bilan: '69e75707329199c9eaaac5030d2bf35241e35bf30c27a0d4dbcbd166aff52293',
+    bilan: '1c5c1771c0399c0ba854c1c77817b401c5db0f8f0aacb83b78b78628c16a6de6',
   },
   {
     nom: '3 000 variables', creer: fichierDeTaille, octets: 579987,
     contenu: 'e749863895dbbfc28ab13558da4dd997945279d40b41e2f2df1b7e1e74f6e994',
-    bilan: '3e77a5bb280af81fac23380ed9900ba356ea1b08aafdcd008256599774efad4f',
+    bilan: '80412ebf29ab4af02a2d36a9a31b3cff3d2ae97f3bd3c81a8dc6edf600b32596',
   },
 ];
 

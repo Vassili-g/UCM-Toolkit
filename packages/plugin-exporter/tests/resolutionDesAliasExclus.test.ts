@@ -433,7 +433,7 @@ test('un cycle qui traverse des variables exclues donne null et se dit', () => {
   assert.equal(arbre.semantic.color.bg.$value, null);
   assert.equal(arbre.semantic.color.veil.$value, null);
   for (const nom of ['color/bg', 'color/veil']) {
-    assert.equal(sortie.warnings.filter((phrase) => phrase.startsWith(`Variable « ${nom} »`) && phrase.includes('revient sur elle-même')).length, 1, nom);
+    assert.equal(sortie.warnings.filter((phrase) => phrase.startsWith(`Variable « ${nom} »`) && phrase.includes('forment une boucle')).length, 1, nom);
   }
 });
 

@@ -48,6 +48,7 @@ export type JugementTransmis = import('@ucm-kit/core/protocoles').VerdictDuSceau
 export interface ControleDuComposant {
   cle: 'sceau' | 'variables' | 'tokens';
   etat: 'tenu' | 'bloquant' | 'verifier';
+  cause?: Exclude<JugementTransmis, 'valide' | 'declaration-illisible'>;
   titre?: string;
   texte?: string;
   chemins?: string[];

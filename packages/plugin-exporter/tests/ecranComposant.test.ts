@@ -4,6 +4,7 @@ import test from 'node:test';
 import { comme } from '../../plugin-socle/tests/aides/domDeTest';
 import { cible, monter } from './aides/interfaceMontee';
 import type { ControleDuComposant } from '../src/messages';
+import { TEXTES } from '../src/ui/textes';
 
 const sujet = cible([{ type: 'COMPONENT_SET', name: 'Button / Primary' }], '2:2');
 const controles: ControleDuComposant[] = [
@@ -23,6 +24,18 @@ function ouvrir(bandes = controles, local = false) {
 }
 const vue = (t: ReturnType<typeof ouvrir>) => t.vue('composant');
 const publier = (t: ReturnType<typeof ouvrir>) => comme(t.app.querySelector('.pied-publication')).querySelectorAll('button').find((b) => b.classList.contains('btn-primary'))!;
+
+test('7.1 le sceau bloquant donne son geste dans l’en-tête', () => {
+  const t = ouvrir([{ cle: 'sceau', etat: 'bloquant', cause: 'perime-empreinte' }]);
+  const alerte = comme(vue(t).querySelector('.ton-bloquant'));
+  assert.ok(alerte.textContent.includes(TEXTES.publication.sceau['perime-empreinte'].complet));
+});
+
+test('7.1 un autre contrôle bloquant garde le geste générique', () => {
+  const t = ouvrir([{ cle: 'variables', etat: 'bloquant' }]);
+  const alerte = comme(vue(t).querySelector('.ton-bloquant'));
+  assert.ok(alerte.textContent.includes('Un contrôle a échoué. Corrigez-le dans Figma, puis actualisez.'));
+});
 
 test('4.6 dépôt, carte et trois contrôles tenus', () => {
   const t = ouvrir();
@@ -118,7 +131,7 @@ test('4.6 relecture, le constat tenu nomme le dépôt configuré sur une seconde
   for (const depot of ['design-system-v3', 'atelier-ui']) {
     t.recevoir({ type: 'resume-composant', filename: 'Button.contract.json', chemin: 'src/components/Button/Button.contract.json', depot, variants: 24, tokens: 12, pieces: 1, controles, operation: 1 });
     const alerte = comme(vue(t).querySelector('.ton-tenu'));
-    assert.ok(alerte.querySelectorAll('p').some((p) => p.textContent === `Le contrat ira dans ${depot}, en demande de fusion.`));
+    assert.ok(alerte.querySelectorAll('p').some((p) => p.textContent === `Le contrat sera publié dans ${depot} en demande de fusion.`));
   }
 });
 

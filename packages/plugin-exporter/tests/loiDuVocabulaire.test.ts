@@ -34,14 +34,15 @@ const FICHIERS = [
   'src/ui/components/ListeDesDepots.ts', // Libellés et messages de l’interface.
   'src/ui/index.ts', // Libellés et messages de l’interface.
   'src/ui/pont.ts', // Libellés et messages de l’interface.
+  'src/ui/textes.ts', // Catalogue des textes de l’interface.
 ];
 
 const EXCEPTIONS: readonly Exception[] = [
   // La maquette du lot 5.5 impose le point médian entre les comptes de la carte et du pied.
   { fichier: 'src/ui/components/CarteTokens.ts', entree: '?', mot: '·' },
-  { fichier: 'src/ui/components/CarteTokens.ts', entree: '?', mot: '·' },
+  { fichier: 'src/ui/textes.ts', entree: 'resumeDuChoix', mot: '·' },
   // La case 4.6 et sa maquette imposent le libellé « Pièces internes » au compteur de la carte.
-  { fichier: 'src/ui/components/VueComposant.ts', entree: 'chiffres', mot: 'pièces' },
+  { fichier: 'src/ui/textes.ts', entree: 'pieces', mot: 'pièces' },
   // Nom interne du message de sélection, transmis entre le sandbox et l’interface.
   {"fichier":"src/code.ts","entree":"?","mot":"calques"},
   // Nom interne du message de sélection, transmis entre le sandbox et l’interface.

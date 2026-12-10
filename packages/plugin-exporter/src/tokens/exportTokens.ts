@@ -9,6 +9,7 @@
  * couleurs et dimensions dans la forme du module DTCG 2025.10, et la marque
  * de version à la racine. docs/format/FORMAT.md en décrit la forme.
  */
+import { TEXTES } from '../ui/textes';
 import {
   EXTENSION_AXE_TOKENS,
   EXTENSION_ALIAS_OPACITE_TOKENS,
@@ -535,9 +536,9 @@ function direLEchec(variable: Variable, echec: EchecDeChaine, warnings: string[]
     case 'cycle':
       pousserSansNode(warnings, sujet, {
         famille: 'fichier',
-        manque: 'sa chaîne de références revient sur elle-même.',
+        manque: 'les liaisons entre ces variables forment une boucle.',
         impact: 'Le développeur n’aura pas sa valeur.',
-        action: 'Défaites la boucle entre ces variables dans Figma, puis réexportez.',
+        action: 'Dans la fenêtre Variables de Figma, remplacez une liaison de la boucle par une valeur. Actualisez ensuite dans le plugin.',
       });
       return;
     case 'vide':
@@ -545,15 +546,15 @@ function direLEchec(variable: Variable, echec: EchecDeChaine, warnings: string[]
         famille: 'fichier',
         manque: `elle cite « ${echec.variable?.name ?? ''} », qui n’a pas de valeur dans ce mode.`,
         impact: 'Le développeur n’aura pas sa valeur.',
-        action: 'Donnez une valeur à ce mode dans Figma, puis réexportez.',
+        action: 'Dans la fenêtre Variables de Figma, donnez une valeur à la variable dans ce mode. Actualisez ensuite dans le plugin.',
       });
       return;
     case 'illisible':
       pousserSansNode(warnings, sujet, {
         famille: 'fichier',
-        manque: 'la valeur où sa chaîne de références aboutit est illisible.',
+        manque: 'la valeur de la variable liée est illisible.',
         impact: 'Le développeur n’aura pas sa valeur.',
-        action: 'Vérifiez dans Figma que les variables qu’elle cite portent une valeur du même type, puis réexportez.',
+        action: 'Dans la fenêtre Variables de Figma, vérifiez le type et la valeur des variables liées. Actualisez ensuite dans le plugin.',
       });
   }
 }
@@ -657,7 +658,7 @@ export function buildLeaf(
           ? `le mode « ${mode.name} » n’a pas de valeur.`
           : 'un de ses modes n’a pas de valeur.',
         impact: 'Le développeur n’aura aucune valeur pour ce mode.',
-        action: 'Donnez une valeur à ce mode dans Figma, puis réexportez.',
+        action: 'Dans la fenêtre Variables de Figma, donnez une valeur à la variable dans ce mode. Actualisez ensuite dans le plugin.',
       });
       return null;
     }
@@ -2070,10 +2071,10 @@ function constaterLesModesPerdus(pertes: ReadonlyMap<string, PerteDeModes>, ctx:
     warnings.push(noterLesParties(warnings, {
       severite: 'danger',
       famille: 'fichier',
-      titre: `Des variables exportées citent « ${collection.name} », dont des modes ne sont pas exportés :`,
+      titre: `Des variables publiées utilisent la collection « ${collection.name} » sans tous ses modes :`,
       elements,
-      impact: 'Leur valeur ne suit plus ces modes : le développeur n’a que celle d’un seul mode.',
-      action: `Dans Figma, liez ces variables à une variable exportée, ou exportez « ${collection.name} » avec tous ses modes, puis relancez l’export.`,
+      impact: 'Le développeur reçoit la valeur d’un seul mode pour ces variables.',
+      action: `Dans la fenêtre Variables de Figma, liez ces variables à une variable publiée. Sinon, cochez « ${collection.name} » et tous ses modes dans le plugin.`,
     }));
   }
 }
@@ -2295,13 +2296,13 @@ function pointsDeCollisionDeChemin(index: VariableIndex, variables: readonly Var
     return [{
       severite: 'danger' as const,
       famille: 'fichier' as const,
-      titre: `Deux variables donnent le même token « ${entree.path} » :`,
+      titre: `Deux variables donnent le même nom « ${entree.path} » dans le fichier de tokens :`,
       elements: [
         `« ${entree.owner} » (collection « ${collectionDe(gagnante)} »)`,
         `« ${entree.name} » (collection « ${collectionDe(parId.get(id))} »)`,
       ],
       impact: `Le développeur n’aura pas « ${entree.name} ».`,
-      action: 'Renommez l’une des deux, puis relancez l’export.',
+      action: 'Renommez une des deux variables dans Figma. Actualisez ensuite dans le plugin.',
     }];
   });
 }
@@ -2314,10 +2315,10 @@ function constaterLesConflits(conflits: readonly ConflitDePublication[], bibliot
       warnings.push(noterLesParties(warnings, {
         severite: 'danger',
         famille: 'fichier',
-        titre: `Des collections publiées donnent le même préfixe « ${conflit.cibleId} » :`,
+        titre: `Des collections donnent le même début de nom « ${conflit.cibleId} » à leurs variables :`,
         elements: conflit.porteurs.map(libelle),
-        impact: 'Leurs variables se mêlent sous le même nom dans le fichier de tokens, et le développeur ne peut pas les distinguer.',
-        action: 'Renommez l’une de ces collections, ou décochez-en une, puis relancez l’export.',
+        impact: TEXTES.constats.conflit['prefixe-partage'].consequence,
+        action: TEXTES.constats.conflit['prefixe-partage'].geste,
       }));
       continue;
     }
@@ -2325,10 +2326,10 @@ function constaterLesConflits(conflits: readonly ConflitDePublication[], bibliot
     warnings.push(noterLesParties(warnings, {
       severite: 'danger',
       famille: 'fichier',
-      titre: `La library « ${conflit.porteurs[0].nom} » est lue en plusieurs versions dont les modes diffèrent :`,
+      titre: `Les versions de la library « ${conflit.porteurs[0].nom} » utilisent des modes différents :`,
       elements: versions.map((version) => `« ${version.name} » : ${version.modes.map(({ name }) => name).join(', ')}`),
-      impact: 'Le fichier ne peut pas dire à quel mode appartient la valeur de chaque version.',
-      action: 'Mettez à jour la library dans ce fichier Figma, pour que ses variables viennent d’une seule version, puis relancez l’export.',
+      impact: TEXTES.constats.conflit['versions-de-library'].consequence,
+      action: TEXTES.constats.conflit['versions-de-library'].geste,
     }));
   }
 }
@@ -2396,9 +2397,9 @@ function constaterLesScopesDOpacite(opacites: ReadonlySet<string>, ctx: ExportCo
     if (!variable || !variable.scopes.some((scope) => scope !== 'ALL_SCOPES' && !estUnScopeDOpacite(scope))) continue;
     warnings.push(noterLesParties(warnings, {
       severite: 'danger', famille: 'fichier',
-      titre: `Variable « ${variable.name} » : ses scopes contredisent son usage comme opacité.`,
+      titre: `Variable « ${variable.name} » : ses scopes ne correspondent pas à son usage comme opacité.`,
       impact: 'Sa valeur ne peut pas représenter à la fois une opacité et une autre mesure dans le fichier de tokens.',
-      action: 'Réservez cette variable à l’opacité, ou liez une autre variable à la couleur composée, puis relancez l’export.',
+      action: 'Dans la fenêtre Variables de Figma, réservez cette variable à l’opacité ou liez une autre variable à la couleur composée. Actualisez ensuite dans le plugin.',
     }));
   }
 }
@@ -2415,7 +2416,7 @@ function construireSansLesPertes(lecture: LectureDesVariables, choix?: EtatDuCho
   }
   const perimetre = perimetreDeLExport(lecture, choix);
   if (perimetre.variables.length === 0) {
-    throw new TokensExportError('Le choix exclut toutes les variables du fichier. Cochez au moins une collection ou un dossier, puis relancez l’export.');
+    throw new TokensExportError('Le choix exclut toutes les variables du fichier. Cochez au moins une collection ou un dossier dans le plugin.');
   }
 
   // Les variables que le fichier publie : les locales du choix, et celles des libraries cochées que leurs valeurs atteignent.

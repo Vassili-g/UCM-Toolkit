@@ -39,14 +39,14 @@ export interface CarteTokensUi extends CarteCommandeUi {
 /** La liste des collections et des libraries du fichier, avec les cases du choix. */
 export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix: SelectionDeTokens) => void; onActualiser?: () => void } = {}): CarteTokensUi {
   const carte = createCarteCommande({
-    surtitre: 'Tokens du fichier',
+    surtitre: TEXTES.tokens.surtitre,
     fichier: 'tokens.json',
   });
   carte.element.className = 'carte-commande carte-tokens';
 
   const resume = document.createElement('p');
   resume.className = 'tokens-resume';
-  const EN_LECTURE = 'Lecture des variables du fichier…';
+  const EN_LECTURE = TEXTES.tokens.lectureDuFichier;
   resume.textContent = EN_LECTURE;
 
   carte.sujet.append(resume);
@@ -72,7 +72,7 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
 
   /** Les deux lignes grises d'une carte, séparées par le point médian de la maquette. */
   const ligneGrise = (gauche: string, droite: string) => `${gauche} · ${droite}`;
-  const nombre = (n: number, mot: string) => `${n} ${mot}${n === 1 ? '' : 's'}`;
+  const nombre = TEXTES.tokens.nombre;
   const restreinte = (c: EtatDuChoix['collections'][number]) => !c.exportee || Boolean(c.dossiers.length || c.modes.length || c.extensions.length);
   function compte(c: EtatDuChoix['collections'][number]): number {
     const collection = releve!.collections.find(({ id }) => id === c.id)!;
@@ -90,36 +90,36 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
     alertes.replaceChildren();
     liste.replaceChildren();
     alerte = null;
-    for (const nom of etat.apparues.collections) alertes.append(creerAlerte('info', { titre: `La collection « ${nom} » vient d’apparaître. Vérifiez sa case.` }));
-    for (const nom of etat.apparues.libraries) alertes.append(creerAlerte('info', { titre: `La library « ${nom} » vient d’apparaître. Vérifiez sa case.` }));
+    for (const nom of etat.apparues.collections) alertes.append(creerAlerte('info', { titre: TEXTES.tokens.collectionApparue(nom) }));
+    for (const nom of etat.apparues.libraries) alertes.append(creerAlerte('info', { titre: TEXTES.tokens.libraryApparue(nom) }));
     (vue?.blocages ?? []).forEach((constat, rang) => alertes.append(creerCarteDeConstat(carteDeConstatDeCollection(constat, `blocage-${rang}`), {}, TEXTES.carteDeConstat)));
     if (!nonLu && publication) {
       const publie = rapprocherLeChoix(releve, publication);
       // Les entrées sans paire ne décrivent aucun élément du fichier ouvert.
       const comparable = (e: EtatDuChoix) => rangerLeChoix({ ...e, sansPaire: { collections: [], libraries: [] } });
       if (JSON.stringify(comparable(etat)) !== JSON.stringify(comparable(publie))) {
-        alertes.append(creerAlerte('info', { titre: `${TEXTES.publication.alerteChoix} Vérifiez les cases.` }));
+        alertes.append(creerAlerte('info', { titre: TEXTES.tokens.choixAVerifier }));
       }
       if (!etat.collections.some(restreinte) && publie.collections.some(c => c.origine !== 'apparue' && restreinte(c))) {
-        alerte = 'Tout est coché. La dernière publication écarte des éléments de ce fichier. Vérifiez les cases.';
+        alerte = TEXTES.tokens.toutCoche;
         alertes.append(creerAlerte('verifier', { titre: alerte }));
       }
     }
     for (const phrase of avertissements) alertes.append(creerAlerte('verifier', { texte: phrase }));
     rendreLaBande();
-    liste.append(creerIntertitre('Collections'));
+    liste.append(creerIntertitre(TEXTES.tokens.collections));
     for (const c of etat.collections) {
       const collection = releve.collections.find(({ id }) => id === c.id)!;
       const declaree = Object.prototype.hasOwnProperty.call(modesDeclares, c.prefixe);
       const variables = c.exportee && c.dossiers.length
-        ? `${nombre(compte(c), 'variable')} sur ${collection.nombreDeVariables}`
+        ? TEXTES.tokens.comptePartiel(nombre(compte(c), 'variable'), collection.nombreDeVariables)
         : nombre(collection.nombreDeVariables, 'variable');
       const modes = collection.modes.filter(m => !c.modes.includes(normalizeName(m.name)));
-      const meta = ligneGrise(variables, !c.exportee ? 'non publiée' : modes.length === 1 ? '1 mode' : modes.map(m => m.name).join(', '));
+      const meta = ligneGrise(variables, !c.exportee ? TEXTES.tokens.nonPubliee : modes.length === 1 ? TEXTES.tokens.unMode : modes.map(m => m.name).join(', '));
       const constats = releve.constats.filter(constat => constat.variables.some(v => v.collectionId === c.id));
       const conflits = conflitsDe('collection', c.id);
       const carteCollection = creerCarteCochable({
-        libelleDeLaCase: `Exporter ${c.nom}`, depliable: true, pile: creerPileDeCarte(c.nom, [meta]),
+        libelleDeLaCase: TEXTES.tokens.exporterCollection(c.nom), depliable: true, pile: creerPileDeCarte(c.nom, [meta]),
         deplie: depliees.has(c.id),
         auDepliage(ouverte) { if (ouverte) depliees.add(c.id); else depliees.delete(c.id); },
         droite: constats.length + conflits.length
@@ -195,15 +195,15 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
       if (!info) continue;
       const nom = info.nomDeLibrary ?? info.nom;
       const nombreDeVariables = vue?.libraries.find(({ key }) => key === l.key)?.nombreDeVariables ?? info.nombreDeVariables;
-      const modes = info.modes.length === 1 ? '1 mode' : info.modes.map(m => m.name).join(', ');
+      const modes = info.modes.length === 1 ? TEXTES.tokens.unMode : info.modes.map(m => m.name).join(', ');
       const conflits = conflitsDe('library', l.key);
-      const pile = creerPileDeCarte(nom, [ligneGrise(TEXTES.tokens.variablesCitees(nombreDeVariables), l.exportee ? modes : 'non publiée')]);
+      const pile = creerPileDeCarte(nom, [ligneGrise(TEXTES.tokens.variablesCitees(nombreDeVariables), l.exportee ? modes : TEXTES.tokens.nonPubliee)]);
       const nature = document.createElement('span');
       nature.className = 'nature';
       nature.textContent = TEXTES.tokens.nature;
       pile[0].append(nature);
       const carteLibrary = creerCarteCochable({
-        libelleDeLaCase: `Exporter ${nom}`, depliable: true, pile,
+        libelleDeLaCase: TEXTES.tokens.exporterLibrary(nom), depliable: true, pile,
         deplie: depliees.has(l.key),
         auDepliage(ouverte) { if (ouverte) depliees.add(l.key); else depliees.delete(l.key); },
         droite: conflits.length ? [creerPastilleDeCompte(conflits.length, 'bloquant')] : [],
@@ -318,7 +318,7 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
     resumeDuChoix() {
       if (!releve || !etat) return null;
       const cochees = etat.collections.filter(c => c.exportee);
-      return `${nombre(cochees.reduce((somme, c) => somme + compte(c), 0), 'variable')} · ${nombre(cochees.length, 'collection')}`;
+      return TEXTES.tokens.resumeDuChoix(nombre(cochees.reduce((somme, c) => somme + compte(c), 0), 'variable'), nombre(cochees.length, 'collection'));
     },
     aucuneCollection: () => etat !== null && !etat.collections.some(c => c.exportee),
     alerteDuChoix: () => alerte,

@@ -160,7 +160,7 @@ function etatDuPied(): EtatDuPied | null {
   // Le refus reste celui du sandbox au départ de Publier : ici, le pied dit d'avance pourquoi il ne partira pas.
   const { sceau } = suivi[mode];
   if (sceau && sceau !== 'valide') return { sorte: 'desactive', ...ici, raison: sceau };
-  if (composant.publicationBloquee()) return { sorte: 'desactive', quoi: 'Un contrôle bloque la publication', destination, raison: null };
+  if (composant.publicationBloquee()) return { sorte: 'desactive', quoi: TEXTES.publication.controleBloquant, destination, raison: null };
   if (occupee || !carte.estAnalysee() || action === undefined) return { sorte: 'desactive', ...ici, raison: null };
   if (action === null) return { sorte: 'desactive', ...ici, raison: 'rien-a-publier' };
   return { sorte: 'pret', ...ici, libelle: action };
@@ -446,7 +446,7 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
       const mode = modeDeLaCarte(active);
       if (mode !== 'composant' || suivi[mode].action !== null) suivi[mode].resultat = { texte: message.text, url: suivi[mode].demande };
       if (active === composant && suivi[mode].action !== null) composant.terminerPublication(message.text,
-        suivi[mode].demande ? { url: suivi[mode].demande!, libelle: suivi[mode].libelleDemande ?? 'Ouvrir la demande de fusion' } : null);
+        suivi[mode].demande ? { url: suivi[mode].demande!, libelle: suivi[mode].libelleDemande ?? TEXTES.composant.ouvrirDemande } : null);
     }
     if (message.state === 'loading') {
       if (actuel) occuper(true);
