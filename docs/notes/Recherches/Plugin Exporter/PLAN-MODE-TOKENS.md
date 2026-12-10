@@ -256,7 +256,7 @@ Chaque lot sort un composant d'Architect vers le socle et le fait employer par A
   - Dépend de : 4.2, 4.4, 5.9, 6.4. Agent : Codex.
 - [x] 7.2 (7fb34444) États de la galerie, un par écran de la maquette. `plugin-exporter/galerie/etats.cjs` couvre : Tokens à l'ouverture, vers un dépôt et en export local ; collection dépliée avec ses verrous ; collection nouvelle ; choix différent du dépôt ; choix « tout coché » face à des exclusions ; aucune collection cochée ; dépôt non lu ; historique non lu ; choix « non lu » ; cible illisible ; changements (tout, retirées, rien à publier, identique au dernier envoi depuis ce poste, identique à la dernière publication fusionnée, comparés à l'historique) ; publication faite ; téléchargement fait ; Composant sans sélection, en cours, analysé, calque sélectionné après une analyse. `galerie.test.ts` passe.
   - Dépend de : 7.1. Agent : `implementeur`.
-- [ ] 7.3 Relecture des écrans contre la maquette. La conversation principale capture la galerie sombre (`npm run galerie:plugin -- exporter`) et compare chaque état à son écran de la maquette, repère par repère. Un écart se corrige dans le lot qui l'a produit.
+- [x] 7.3 (8989a833) Relecture des écrans contre la maquette. La conversation principale capture la galerie sombre (`npm run galerie:plugin -- exporter`) et compare chaque état à son écran de la maquette, repère par repère. Un écart se corrige dans le lot qui l'a produit.
   - Dépend de : 7.2. Agent : la conversation principale.
 
 ## Étape 8. Documents, publication et recette
