@@ -62,7 +62,7 @@ import { forgeDe } from './forges';
 import { TERMES } from './forges/termes';
 import type { TermesDeForge } from './forges/termes';
 import { verdictDePrevol } from './prevol';
-import { exigenceDeSceau, signatureDuDessin, jugementTransmis, texteDuRefus, verdictDuComposant } from './sceau';
+import { exigenceDeSceau, signatureDuDessin, maitresLocauxDe, jugementTransmis, texteDuRefus, verdictDuComposant } from './sceau';
 import type { JugementDuSceau } from './sceau';
 import { collecterReferences, sansEchantillon } from '@ucm-kit/core/lecteurs/navigateur';
 import type { ControleDuComposant } from './messages';
@@ -101,6 +101,8 @@ import { lireLaSelection } from './selection';
 import type { CauseConnexion, CauseDeRepli, PrecisionConnexion } from './connexion';
 
 import { TAILLE_PAR_DEFAUT, creerRedimensionnement, lireTaille } from './fenetre';
+import { ouvrirMesureTokens } from './tokens/mesure';
+import type { Declencheur } from './tokens/mesure';
 
 /*
  * La fenêtre s'ouvre à sa taille par défaut, puis reprend celle que le designer lui
@@ -600,25 +602,6 @@ const RELECTURE_DU_DESSIN_MS = 1500;
 let signatureAffichee: string | null = null;
 let maitresDuSujet: (ComponentNode | ComponentSetNode)[] = [];
 
-/** Les maîtres locaux des pièces du composant, et ceux de leurs propres pièces ; un maître de library ne change pas ici. */
-async function maitresLocauxDe(composant: ComponentNode | ComponentSetNode): Promise<(ComponentNode | ComponentSetNode)[]> {
-  const vus = new Set<string>([composant.id]);
-  const maitres: (ComponentNode | ComponentSetNode)[] = [];
-  const pile: BaseNode[] = [composant];
-  while (pile.length > 0) {
-    const noeud = pile.pop()!;
-    if ('children' in noeud) pile.push(...noeud.children);
-    if (noeud.type !== 'INSTANCE') continue;
-    const principal = await noeud.getMainComponentAsync();
-    const maitre = principal?.parent?.type === 'COMPONENT_SET' ? principal.parent : principal;
-    if (!maitre || maitre.remote || vus.has(maitre.id)) continue;
-    vus.add(maitre.id);
-    maitres.push(maitre);
-    pile.push(maitre);
-  }
-  return maitres;
-}
-
 async function signatureDuSujet(composant: ComponentNode | ComponentSetNode, maitres: readonly (ComponentNode | ComponentSetNode)[]): Promise<string | null> {
   return signatureDuDessin(figma.root, composant, maitres);
 }
@@ -696,7 +679,8 @@ const ARTEFACT_DES_TOKENS = { kind: 'tokens', filename: 'tokens.json' } as const
 /** Le refus quand Publier part malgré le pied grisé par le choix non lu. */
 const CHOIX_NON_LU = TEXTES.publication.raisons.choixNonLu;
 
-async function lireLeModeTokens(): Promise<void> {
+async function lireLeModeTokens(declencheur: Declencheur = 'ouverture'): Promise<void> {
+  const mesure = ouvrirMesureTokens(declencheur);
   const generation = ++generationDuModeTokens;
   if (mode !== 'tokens') return;
   const instantane = await parLaFile(lireInstantane);
@@ -704,7 +688,7 @@ async function lireLeModeTokens(): Promise<void> {
   const forge = instantane.validation.config ? forgeDe(instantane.validation.config) : null;
   const [depot, lecture] = await Promise.all([
     lireLeDepot(forge, ARTEFACT_DES_TOKENS),
-    lireLesVariables(),
+    mesure.attendre('lireLesVariables', lireLesVariables),
   ]);
   if (mode !== 'tokens' || generation !== generationDuModeTokens) return;
   const releve = releverLesCollections(lecture);
@@ -723,9 +707,9 @@ async function lireLeModeTokens(): Promise<void> {
   lectureDuModeTokens = lu;
   versUi({ type: 'collections', releve });
   montrerLeChoix(lu);
-  versUi({ type: 'vue-du-choix', vue: vueDuChoix(lecture, choix.etat) });
+  versUi({ type: 'vue-du-choix', vue: mesure.mesurer('vueDuChoix', () => vueDuChoix(lecture, choix.etat)) });
   // Le pied a une empreinte avant le premier clic, y compris pendant un choix « non lu » : son téléchargement la renvoie.
-  construireEtMontrer(lu);
+  construireEtMontrer(lu, mesure);
   // La recherche des contrats suit l'affichage : jusqu'à 200 lectures de la forge ne retiennent ni l'écran ni la file
   // du stockage, où seuls passent la lecture et l'écriture de son cache (6.6).
   if (depot.etat !== 'lu') return;
@@ -750,8 +734,9 @@ async function changerLeChoix(choix: SelectionDeTokens): Promise<void> {
   const lu = lectureDuModeTokens;
   if (!lu || lu.choix.nonLu) return;
   lu.choix = { ...lu.choix, etat: rapprocherLeChoix(lu.releve, choix) };
-  versUi({ type: 'vue-du-choix', vue: vueDuChoix(lu.lecture, lu.choix.etat) });
-  programmerLaConstruction(lu);
+  const mesure = ouvrirMesureTokens('case');
+  versUi({ type: 'vue-du-choix', vue: mesure.mesurer('vueDuChoix', () => vueDuChoix(lu.lecture, lu.choix.etat)) });
+  programmerLaConstruction(lu, mesure);
   await parLaFile(() => rangerLeChoixDuPoste(lu.choix.cle, choix));
 }
 
@@ -763,10 +748,12 @@ let constructionTimer: ReturnType<typeof setTimeout> | null = null;
  * Construit le contenu du choix affiché depuis la lecture gardée : ni Figma, ni dépôt, ni opération du routeur.
  * Le message porte l'empreinte que le pied renvoie à Publier ; le format que le fichier annonce part avec lui.
  */
-function construireEtMontrer(lu: NonNullable<typeof lectureDuModeTokens>): void {
+function construireEtMontrer(lu: NonNullable<typeof lectureDuModeTokens>, mesure = ouvrirMesureTokens('case')): void {
   if (constructionTimer !== null) clearTimeout(constructionTimer);
   constructionTimer = null;
-  const construit = construireLeContenu(lu.lecture, lu.choix.etat, lu.depot);
+  let construit: ReturnType<typeof construireLeContenu>;
+  try { construit = mesure.mesurer('construireLeContenu', () => construireLeContenu(lu.lecture, lu.choix.etat, lu.depot)); }
+  finally { mesure.fermer(lu.lecture); }
   versUi({ type: 'contenu-construit', ...construit });
   const aplati = construit.contenu === null ? null : aplatirLeContenu(construit.contenu);
   lu.base = aplati === null ? undefined : { aplati, jumeau: construit.verdict?.jumeau ?? null };
@@ -781,12 +768,12 @@ function montrerLesChangements(lu: NonNullable<typeof lectureDuModeTokens>, base
 }
 
 /** Une lecture remplacée ou un autre mode entre-temps annule la construction. */
-function programmerLaConstruction(lu: NonNullable<typeof lectureDuModeTokens>): void {
+function programmerLaConstruction(lu: NonNullable<typeof lectureDuModeTokens>, mesure: ReturnType<typeof ouvrirMesureTokens>): void {
   if (constructionTimer !== null) clearTimeout(constructionTimer);
   constructionTimer = setTimeout(() => {
     constructionTimer = null;
     if (mode !== 'tokens' || lectureDuModeTokens !== lu) return;
-    construireEtMontrer(lu);
+    construireEtMontrer(lu, mesure);
   }, DELAI_DE_CONSTRUCTION_MS);
 }
 
@@ -1456,11 +1443,20 @@ const SUCCES_DES_TOKENS = 'Tokens exportés';
  */
 async function contenuDeSecours(lu: NonNullable<typeof lectureDuModeTokens>, empreinte: string | null): Promise<string | null> {
   try {
-    const controle = verifierLExport(await lireLesVariables(), lu.choix.etat, empreinte);
+    const controle = await lireEtVerifierLesTokens(lu, empreinte, 'telecharger');
     return controle.ok ? controle.contenu : null;
   } catch {
     return null;
   }
+}
+
+async function lireEtVerifierLesTokens(lu: NonNullable<typeof lectureDuModeTokens>, empreinte: string | null, declencheur: 'publier' | 'telecharger') {
+  const mesure = ouvrirMesureTokens(declencheur);
+  let lecture: LectureDesVariables | null = null;
+  try {
+    lecture = await mesure.attendre('lireLesVariables', lireLesVariables);
+    return mesure.mesurer('verifierLExport', () => verifierLExport(lecture!, lu.choix.etat, empreinte));
+  } finally { mesure.fermer(lecture); }
 }
 
 /**
@@ -1514,7 +1510,7 @@ async function publierLesTokens(operation: number, empreinte: string | null, tel
       postStatus('error', DEPOT_NON_LU, provenance);
       return;
     }
-    const controle = verifierLExport(await lireLesVariables(), lu.choix.etat, empreinte);
+    const controle = await lireEtVerifierLesTokens(lu, empreinte, telechargement ? 'telecharger' : 'publier');
     if (!controle.ok) {
       for (const point of controle.points) versUi(diagnosticDuPoint(point, provenance));
       postStatus('error', controle.refus, provenance);
@@ -1757,7 +1753,7 @@ async function traiterMessage(message: UiRequest): Promise<void> {
   }
 
   if (message.type === 'actualiser') {
-    await lireLeModeTokens();
+    await lireLeModeTokens('actualiser');
     return;
   }
 

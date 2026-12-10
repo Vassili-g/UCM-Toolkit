@@ -244,6 +244,7 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false) {
         contenuConstruit.verifierLExport(lecture, etat, empreinte, construireAltere),
     },
     './tokens/collections': collections,
+    './tokens/mesure': require('../src/tokens/mesure'),
     './tokens/choix': choix,
     './tokens/vueDuChoix': vueDuChoix,
     './tokens/rangement': rangement,
