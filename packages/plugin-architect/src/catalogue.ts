@@ -88,7 +88,10 @@ export function catalogueDuFichier(releve: Pick<Releve, 'collections' | 'variabl
     scopes: [...v.portees],
     valeurs: Object.fromEntries(Object.entries(v.valeurs).map(([mode, valeur]) => [mode, valeurDuCatalogue(valeur, false, cles)])),
   }));
-  return { version: 1, library: null, collections: collectionsDeReference(brutes, architecture), variables: [...variables, ...ciblesNonLues(releve.manquees ?? [], releve.variables)] };
+  return {
+    version: 1, library: null, ...(architecture === 'libre' ? { architecture } : {}),
+    collections: collectionsDeReference(brutes, architecture), variables: [...variables, ...ciblesNonLues(releve.manquees ?? [], releve.variables)],
+  };
 }
 
 /** Les cibles d'alias non prouvées absentes, une entrée `inaccessible` par identifiant que le catalogue ne porte pas déjà. */

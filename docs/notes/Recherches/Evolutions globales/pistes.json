@@ -2197,43 +2197,59 @@
     },
     {
       "id": "P46",
-      "titre": "UCM Architect analyse un composant en structure libre, avec les constats qui ne demandent pas l’architecture UCM, d’après les tokens de la library du fichier",
+      "titre": "UCM Architect relie un composant en structure libre aux tokens qui existent déjà, puis ouvre les constats qui ne demandent pas l’architecture UCM",
       "titreCourt": "Architect en structure libre",
       "sujet": "Plugin Architect",
       "recherche": "docs/notes/Recherches/Architect en structure libre/RECHERCHE-ARCHITECT-EN-STRUCTURE-LIBRE.md",
-      "resume": "Ce qu’il fait : dans un fichier sans déclaration ou déclaré en structure libre, l’onglet Composants d’Architect s’ouvre au lieu de l’alerte « Ce fichier n’est pas déclaré UCM. ». L’analyse garde seulement les constats qui valent sans les noms ni les collections d’UCM, par exemple un remplissage sans variable, un alias cassé ou un calque mal nommé (C89). Elle lit l’architecture de tokens de la library que le fichier utilise : collections, alias et modes des variables liées aux composants. Où : `packages/plugin-architect/src/sandbox/` et `src/ui/`, le classement des constats dans `packages/kit/`, la section « Architecture libre » de `packages/plugin-architect/SPEC.md`. Pourquoi : un design system qui ne suit pas UCM n’a aujourd’hui aucun contrôle de ses composants dans Architect.",
+      "plan": "docs/notes/Recherches/Architect en structure libre/PLAN-ARCHITECT-EN-STRUCTURE-LIBRE.md",
+      "resume": "Ce qu’il fait : dans un fichier sans déclaration ou déclaré en structure libre, Analyser propose de relier chaque couleur et chaque taille en dur de toutes les variantes d’un composant aux tokens qui existent déjà, et Appliquer les écrit. Les tokens du composant se trouvent par son nom, les valeurs de variant par les segments du nom, et le token par l’égalité de valeur ; aucun mot du nom n’est interprété, pour que la règle vaille sur tout design system. Le moteur reste celui de la structure UCM (C25, C29, C24) ; seule la recherche du token change. La phase 2 ouvre les autres constats valables hors UCM. Où : la recherche du token dans `packages/kit/src/controles/`, le catalogue, l’analyse et l’écriture dans `packages/plugin-architect/src/`, la section « Structure libre » de `packages/plugin-architect/SPEC.md`. Pourquoi : relier à la main les variantes d’un composant hors UCM prend des heures, et Architect leur est aujourd’hui fermé.",
       "importance": "haute",
-      "raisonImportance": "Les fichiers clients qui ne suivent pas UCM sont le cas courant à l’adoption ; tout l’onglet Composants leur est fermé, même les constats qui valent partout.",
+      "raisonImportance": "Les fichiers clients qui ne suivent pas UCM sont le cas courant à l’adoption ; relier leurs composants à la main prend des heures, et le mode Composant leur est fermé.",
       "prio": 2,
+      "prioDuMainteneur": {
+        "prio": 0,
+        "raison": "Demandé par le mainteneur : un MVP rapide de la liaison en structure libre."
+      },
       "dependances": [],
       "complexite": "l",
-      "raisonComplexite": "Chaque constat d’Architect doit être classé selon qu’il dépend ou non de l’architecture UCM ; la lecture d’une library d’équipe passe par l’API asynchrone des libraries de Figma ; le sceau, exigé seulement en structure UCM, doit recevoir une règle pour ce mode.",
-      "coutHumain": "Valider le classement des constats, puis une recette dans Figma sur un fichier en structure libre relié à une library.",
+      "raisonComplexite": "La recherche du token de C25, C29 et C24 lit aujourd’hui la grammaire UCM ; elle reçoit une branche de structure libre qui ne lit aucun mot du nom, et quatre verrous du plugin se lèvent (mode Composant, catalogue de la library, constats gardés, écriture).",
+      "coutHumain": "Une capture d’un Button du fichier client, puis une recette dans Figma sur un fichier en structure libre relié à sa library.",
       "porteur": "mainteneur",
       "promesse": "R",
       "points": [
         {
-          "chemin": "packages/plugin-architect/SPEC.md",
+          "chemin": "packages/kit/src/controles/",
           "action": "modifier",
-          "quoi": "La section « Architecture libre » ouvre l’analyse d’un composant et liste les constats qui s’y appliquent."
+          "quoi": "Les trois règles de la structure libre, chez un seul propriétaire : tokens du composant par son nom, valeurs de variant par les segments, token par la valeur. C25, C29 et C24 les lisent."
         },
         {
           "chemin": "packages/plugin-architect/src/sandbox/",
           "action": "modifier",
-          "quoi": "L’analyse d’un composant lit la déclaration et ne lance que les constats valables dans l’architecture du fichier."
+          "quoi": "L’analyse s’exécute en structure libre, lit toutes les collections de la library et garde les constats de la structure libre."
+        },
+        {
+          "chemin": "packages/plugin-architect/src/ecriture/liaisons.ts",
+          "action": "modifier",
+          "quoi": "Appliquer écrit les liaisons hors UCM ; les autres corrections gardent leur refus."
         },
         {
           "chemin": "packages/plugin-architect/src/ui/",
           "action": "modifier",
-          "quoi": "L’onglet Composants s’ouvre hors structure UCM et dit quels contrôles ne s’appliquent pas."
+          "quoi": "Le mode Composant s’ouvre en structure libre et dit où les tokens ont été lus."
+        },
+        {
+          "chemin": "packages/plugin-architect/SPEC.md",
+          "action": "modifier",
+          "quoi": "La section « Structure libre » décrit les trois règles et les constats gardés."
         }
       ],
       "criteresDeFin": [
-        "Chaque constat d’Architect porte, chez un seul propriétaire, les architectures où il vaut, et un test le vérifie.",
-        "Dans un fichier en structure libre relié à une library, l’analyse d’un composant rend les constats valables et aucun constat propre à UCM."
+        "Sur trois formes de noms inventées, les tests rendent une correction pour un seul token de même valeur, une question pour deux, et rien pour une valeur différente.",
+        "Dans un fichier en structure libre relié à une library, Analyser puis Appliquer relient les couleurs et les tailles en dur de toutes les variantes d’un composant, sans constat propre à UCM."
       ],
       "risques": [
-        "Un constat classé à tort comme universel bloquerait un design system qui suit d’autres conventions que celles d’UCM."
+        "Une couleur posée à la main qui diffère du token d’un chiffre n’a pas de candidat.",
+        "Des noms de tokens à plat, sans dossier, échappent à la recherche par segment."
       ]
     },
     {

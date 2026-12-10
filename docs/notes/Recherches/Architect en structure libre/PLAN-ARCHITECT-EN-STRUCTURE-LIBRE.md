@@ -1,0 +1,80 @@
+# Plan de P46, phase 1 : relier un composant en structure libre
+
+Dans un fichier sans déclaration UCM ou déclaré en structure libre, Analyser propose de relier chaque couleur et chaque taille en dur de toutes les variantes d'un composant aux tokens qui existent déjà. Appliquer écrit ces liaisons. La recherche [RECHERCHE-ARCHITECT-EN-STRUCTURE-LIBRE.md](./RECHERCHE-ARCHITECT-EN-STRUCTURE-LIBRE.md) donne le constat de départ et les décisions D1 à D6.
+
+## Règle du plan
+
+Chaque case cochée porte le hash de son commit. Le moteur reste celui d'aujourd'hui : C25 et C29 relèvent les valeurs en dur, C24 recopie une variante modèle, Appliquer écrit. Le plan lève des verrous et remplace la recherche du token, sans nouvel écran ni nouveau constat. Aucune règle ne lit un mot du nom d'un token : la structure libre vaut pour tout design system. Aucun nom ni aucune donnée du fichier client n'entre dans un fichier suivi : les relevés restent dans `_local/p46/`, et les tests utilisent des noms inventés. Le kit se publie à la fin du plan.
+
+## Les trois règles de la structure libre
+
+Le kit les porte, chez un seul propriétaire, et chaque lot du plan les lit sans les recopier.
+
+1. Tokens du composant. Une variable est un token du composant quand un segment de son nom (séparateur `/`), ou le nom de sa collection, vaut le nom du jeu de variants. La comparaison passe par `formeReconnue` du kit : casse, espaces, tirets et soulignés ne comptent pas.
+2. Valeurs de variant dans le nom. Un segment qui vaut, par `formeReconnue`, une valeur d'une propriété de variant du jeu désigne cette valeur. Un token convient à une variante quand chacun de ces segments vaut la valeur de la variante pour la même propriété. Un segment qui vaut des valeurs de deux propriétés convient si l'une des deux correspond. Les autres segments ne sont pas lus.
+3. Choix par la valeur. Pour une valeur en dur, les candidats sont les tokens du composant de même type qui conviennent à la variante et dont la valeur égale celle du calque. Une couleur se compare à 8 bits par canal, opacité comprise, dans le mode que le calque affiche : le mode explicite du calque ou de son plus proche ancêtre (`modesExplicites` du relevé), sinon le mode par défaut de la collection du token. Une taille se compare au pixel près. Un seul candidat donne une correction cochable, plusieurs une question qui les liste, aucun ni correction ni question.
+
+## Étape 0. Mesure
+
+- [ ] 0.1 Banc de la structure libre : un script de `_local/p46/` rejoue une capture d'Architect avec la déclaration forcée à `libre` et compte les C25, les C29, les corrections, les questions, les constats sans candidat et les peintures sous instance qu'aucun constat ne juge. Il se lance sur la capture du jeu du fichier client de `_local/recettes/`, avant l'étape 1 puis après chaque lot.
+  - Dépend de : rien. Agent : `implementeur`.
+- [ ] 0.2 (mainteneur). Capturer un Button du fichier client avec le build de capture (`capturer: true`), dans un fichier déclaré en structure libre, et déposer le JSON dans `_local/p46/`. Le jeu déjà capturé n'a qu'une propriété de variant.
+  - Dépend de : rien. Agent : le mainteneur.
+
+## Étape 1. Le kit
+
+- [ ] 1.1 Le catalogue dit sa structure. `CatalogueDeReference` reçoit `architecture?: 'libre'`, absent en structure UCM. `catalogueDuFichier(…, 'libre')` le pose. Le kit exporte `CONSTATS_DE_LA_STRUCTURE_LIBRE` (C24, C25, C29, C81), la liste des constats qu'une analyse garde en structure libre. Un test vérifie les deux.
+  - Fichiers : `packages/kit/src/controles/catalogue.ts`, `packages/plugin-architect/src/catalogue.ts`, un test du kit. Dépend de : rien. Agent : la conversation principale.
+- [ ] 1.2 Tokens du composant en structure libre. `tokensDuComposant` et `tokensDuComposantParEtapes` appliquent les règles 1 et 2 quand le catalogue porte `architecture: 'libre'`. La lecture d'un token liste ses segments de valeur de variant, avec la propriété que chacun désigne. La grammaire UCM n'est pas appelée. La structure UCM ne change pas : ses tests passent sans modification.
+  - Fichiers : `packages/kit/src/controles/nommage.ts`. Dépend de : 1.1. Agent : Codex.
+- [ ] 1.3 C25 en structure libre. `corrigerLiaisonManquante` et `clesDesTokensDeCouleurAttendus` prennent les candidats par la règle 3, sans `rolesAdmisDuLayer` ni le filtre de la famille des couleurs (`estLaFamilleCouleur`). L'égalité de valeur remplace `gardeLeDessin` : la couleur affichée ne change pas. `clesDesTokensDeCouleurAttendus` rend tous les tokens COLOR du composant qui conviennent à une variante, pour que l'analyse charge leurs valeurs.
+  - Fichiers : `packages/kit/src/controles/corrections.ts`. Dépend de : 1.2. Agent : Codex.
+- [ ] 1.4 C29 en structure libre. `tokensDeTailleDuLayer` prend les tokens FLOAT du composant qui conviennent à la variante, sans filtre de propriété. Seuls les candidats exacts comptent : un token proche n'est pas proposé. `clesDesTokensDeTailleAttendus` rend tous les tokens FLOAT du composant.
+  - Fichiers : `packages/kit/src/controles/corrections.ts`. Dépend de : 1.2. Agent : Codex, avec 1.3.
+- [ ] 1.5 C24 et C81 en structure libre. La propagation lit le nom du token par la règle 2. Elle remplace chaque segment de valeur par la valeur de la variante visée, écrite comme les autres tokens du composant l'écrivent.
+  - Fichiers : `packages/kit/src/controles/propagation.ts`. Dépend de : 1.2. Agent : Codex, avec 1.3.
+
+Les tests de 1.2 à 1.5 tournent sur trois formes de noms inventées, rangées dans un seul fichier d'aide des tests du kit :
+
+- dossier puis composant : collection `Couleurs`, `composants/carte/accent/survol/fond` ; collection `Mesures`, `composant/carte/arrondipetit` ;
+- composant en tête : collection `Tokens`, `carte/plein/accent/survol/bg` et `carte/taille/petite/radius` ;
+- composant en collection : collection `Carte`, `Accent/Survol/Fill`.
+
+Chaque forme vérifie une correction exacte, une question à deux candidats de même valeur, l'absence de candidat pour une valeur différente d'un chiffre, et une variante d'un autre composant jamais proposée.
+
+## Étape 2. Le plugin
+
+- [ ] 2.1 Catalogue de la library en structure libre. `lireLeCatalogueDeLibrary` garde toutes les collections de la library et pose `architecture: 'libre'`. Quand les liaisons ne désignent aucune library, la library retenue est celle dont des variables sont des tokens du composant (règle 1). Si plusieurs libraries en portent, l'écran « library à choisir » s'ouvre aussi en structure libre. La lecture anticipée des libraries se lance aussi en structure libre.
+  - Fichiers : `src/catalogue.ts`, `src/sandbox/analyse.ts` (`libraryAChoisir`, `catalogueSansFonds`), `src/sandbox/composant.ts`. Dépend de : 1.1. Agent : `implementeur`.
+- [ ] 2.2 Analyse en structure libre. Analyser s'exécute et garde seulement les constats de `CONSTATS_DE_LA_STRUCTURE_LIBRE`. Ni sceau, ni marque, ni Ignorer. Le message de l'analyse porte les noms des collections où les tokens du composant ont été trouvés.
+  - Fichiers : `src/sandbox/analyse.ts`, `src/sandbox/sceau.ts`, `src/messages/analyse.ts`. Dépend de : 1.1. Agent : `implementeur`, avec 2.1.
+- [ ] 2.3 Écriture des liaisons en structure libre. `ecrireLeLot` écrit les corrections de sorte `liaison` dans un fichier hors UCM. Les autres sortes gardent le refus `non-ucm`. Un test rejoue Appliquer jusqu'à `src/ecriture/` sur un fichier en structure libre.
+  - Fichiers : `src/ecriture/liaisons.ts`, un test. Dépend de : rien. Agent : `implementeur`, avec 2.1.
+- [ ] 2.4 Interface. En structure libre, le mode Composant montre Analyser et le panneau des constats. Le mode Tokens garde l'alerte du fichier non déclaré. Une ligne sous le résumé dit où les tokens ont été lus : « Tokens de Button lus dans Couleurs, Mesures. » Sans aucun token du composant, le panneau le dit à la place des constats. La ligne du sceau, Ignorer et Ne plus proposer sont masqués. La galerie reçoit les états `t-libre` (corrections et questions) et `t-libre-sans-token`.
+  - Fichiers : `src/ui/barre.ts`, `src/ui/index.ts`, `src/ui/analyse/`, `src/ui/vues/horsUcm.ts`, `src/ui/textes/`, `galerie/etats/`. Dépend de : 2.2. Agent : `implementeur`. Textes par la skill `rediger-diagnostics-ucm`.
+
+## Étape 3. Fin de la phase 1
+
+- [ ] 3.1 Banc après les étapes 1 et 2, sur les captures de 0.1 et 0.2 : nombre de corrections, de questions et de valeurs sans candidat. Chaque correction relue vise un token de même valeur et de mêmes valeurs de variant.
+  - Dépend de : 1.5, 2.4. Agent : la conversation principale.
+- [ ] 3.2 Couleurs posées sous les instances (icônes), si 3.1 en compte qu'aucun constat ne juge. C25 en structure libre juge aussi les peintures de `dansInstances` du relevé. La correction vise l'emplacement sous l'instance par le chemin d'écriture de la préparation (`instance`, `proprietaire`, `occurrence`).
+  - Dépend de : 3.1. Agent : Codex.
+- [ ] 3.3 Collections choisies par le designer. La Configuration liste les collections du fichier et de la library retenue, avec une case par collection. Les collections cochées remplacent la détection de la règle 1 et se rangent dans les données partagées du document, comme la library choisie. La ligne de 2.4 reçoit le lien « Changer », qui ouvre la Configuration.
+  - Dépend de : 2.4. Agent : `implementeur`.
+- [ ] 3.4 Vérification complète (`npm test`, `npm run typecheck`, `npm run build`, `npm run build:plugin -- architect`), `npm run agents:diff`, section « Structure libre » de `packages/plugin-architect/SPEC.md`, version du kit et publication.
+  - Dépend de : 3.1, 3.2, 3.3. Agent : la conversation principale, `verificateur` pour les commandes.
+- [ ] 3.5 (mainteneur). Recette dans Figma : sur un fichier déclaré en structure libre et relié à la library du client, analyser Button, appliquer, puis vérifier quelques variantes.
+  - Dépend de : 3.4. Agent : le mainteneur.
+
+Le MVP est prêt pour un premier essai dans Figma après 1.4, 2.4 et un build du plugin, avant 1.5, 3.2 et 3.3.
+
+## Phase 2, à détailler après la recette
+
+Les autres constats d'Architect s'ouvrent en structure libre un par un, chacun avec son test : alias cassé, calque mal nommé (C89), remplissage sans variable sans token du composant. La Configuration demande alors le rôle de chaque collection (primitives, thème, composants, tailles), qu'un constat comme « calque lié directement à une primitive » exige.
+
+## Risques
+
+- Une couleur posée à la main qui diffère du token d'un chiffre n'a pas de candidat. Le panneau compte ces valeurs, et C24 relie les autres variantes dès qu'une est reliée.
+- Un composant dont le nom est un segment des tokens d'un autre composant (`Icon` dans `button/icon/…`) reçoit des candidats de trop. La règle 3 en écarte la plupart par la valeur, et deux candidats restants donnent une question.
+- Des noms à plat (`button-primary-hover-bg`) n'ont qu'un segment : la règle 1 les manque. La phase 1 ne les lit pas ; 3.3 permet au designer de désigner leur collection, mais la règle 2 n'y trouve pas de segment de valeur.
+- Une library de plusieurs centaines de tokens de composant charge leurs valeurs par clé à chaque analyse. 3.1 mesure la durée.
