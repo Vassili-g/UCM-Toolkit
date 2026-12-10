@@ -38,7 +38,7 @@ import { moteurDouble, type MessageFinal } from './scenarioDeBase';
 import type { Plan } from './injecteur';
 import type { Verdict } from '../../../../kit/tests/stress/commun/types';
 import {
-  analyserUneFois, avecLecteurs, chargerLInterface, moteurAvecPoints, Seance, type Adaptateur, type EtatDeLaBarre, type OptionsDeSeance,
+  analyserUneFois, avecLecteurs, chargerLInterface, JUSTIFICATION_DU_BANC, moteurAvecPoints, Seance, type Adaptateur, type EtatDeLaBarre, type OptionsDeSeance,
 } from './seance';
 
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -288,7 +288,7 @@ export async function monterLaChaine(options: OptionsDeChaine = {}): Promise<Cha
     async ignorer(id, portee) {
       const identite = chaine.identite();
       if (!identite) return;
-      await traiterIgnores((contexte) => rangementDeFigma(contexte.figma as never))({ type: 'ignorer', analyse: identite, constat: id, portee }, s.contexte);
+      await traiterIgnores((contexte) => rangementDeFigma(contexte.figma as never))({ type: 'ignorer', analyse: identite, constat: id, portee, ...(portee === 'constat' ? { justification: JUSTIFICATION_DU_BANC } : {}) }, s.contexte);
       await s.attendre();
     },
     async nePlusIgnorer(id) {

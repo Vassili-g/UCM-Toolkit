@@ -4,7 +4,8 @@
  * se fait dans la fenêtre Variables de Figma ; « Ouvrir la fiche » montre la variable dans l'explorateur. Les questions dont la réponse
  * s'écrit (palette, cible de charte, variable gardée d'un rôle en double) ont un bouton Choisir, qui envoie la réponse choisie.
  *
- * Ignorer (Q6) : la carte d'un rôle absent d'une palette offre sous « ⋯ » Ignorer pour cette palette et Ignorer dans tout le fichier.
+ * Ignorer (Q6) : la carte d'un rôle absent d'une palette offre sous « ⋯ » Ignorer pour cette palette et Ignorer dans tout le fichier ;
+ * l'un et l'autre ouvrent le champ Justification d'abord, et le second clic, avec un texte, ignore.
  * Les constats ignorés pour leur palette et les rôles ignorés partout se rangent sous l'intertitre Ignorés, en cartes muettes, chacune
  * avec « Ne plus ignorer ».
  *
@@ -22,17 +23,21 @@ import { creerHoteDeCartes, type CarteDeSection } from '../virtualisation';
 import { ACTIONS_DE_STRUCTURE, carteDeConstatDeStructure, carteDuConstatIgnore, carteDuRoleIgnore, choixDeLaReponse, creerIntertitre, sEcrit } from './carte';
 import { GROUPES, type ConstatAFaire, type GroupeDeConstat } from './lecture';
 
+/** Les actions d'une carte à faire qui ignorent : le champ Justification les précède toutes. */
+const ACTIONS_QUI_IGNORENT: readonly string[] = ['ignorer', ACTIONS_DE_STRUCTURE.ignorerPourLaPalette, ACTIONS_DE_STRUCTURE.ignorerDansLeFichier];
+
 /** Ce que le fichier écarte : les constats ignorés pour leur palette et les rôles ignorés dans tout le fichier. */
 export interface IgnoresLus {
   readonly constats: readonly ConstatAFaire[];
   readonly roles: readonly string[];
   readonly justifications?: JustificationsDesIgnores;
+  readonly justificationsDesRoles?: Readonly<Record<string, string>>;
 }
 
 /** Les gestes d'Ignorer : chacun part au sandbox, qui range la clé puis relit la structure. */
 export interface GestesDIgnorer {
-  readonly ignorerPourLaPalette: (constat: string, justification?: string) => void;
-  readonly ignorerDansLeFichier: (role: string) => void;
+  readonly ignorerPourLaPalette: (constat: string, justification: string) => void;
+  readonly ignorerDansLeFichier: (role: string, justification: string) => void;
   readonly nePlusIgnorerLeConstat: (constat: string) => void;
   readonly nePlusIgnorerLeRole: (role: string) => void;
   /** Répond à une question de palette ou de charte ; absent, ces questions restent sans bouton Choisir. */
@@ -67,6 +72,7 @@ export function monterAFaire(
   rampe?: (palette: string) => readonly string[] | null,
 ): AFaire {
   let justifications: JustificationsDesIgnores = {};
+  let justificationsDesRoles: Readonly<Record<string, string>> = {};
   /** Les réponses choisies par le designer : un nouveau message ne les efface pas. */
   const choisies = new Map<string, string>();
   const lignes = Object.fromEntries(GROUPES.map((groupe) => [groupe, creerHoteDeCartes(hotes[groupe], questionsSeules)])) as Record<GroupeDeConstat, ReturnType<typeof creerHoteDeCartes>>;
@@ -91,8 +97,6 @@ export function monterAFaire(
       },
       action(id) {
         if (id === ACTIONS_DE_STRUCTURE.ouvrirLaFiche && constat.variable) ouvrirLaFiche(constat.variable);
-        else if (id === ACTIONS_DE_STRUCTURE.ignorerPourLaPalette) gestes.ignorerPourLaPalette(constat.id);
-        else if (id === ACTIONS_DE_STRUCTURE.ignorerDansLeFichier && constat.role !== null) gestes.ignorerDansLeFichier(constat.role);
         else if (id === ACTIONS_DE_STRUCTURE.choisir) {
           const choix = choixDeLaReponse(constat, choisies.get(constat.id));
           if (choix?.lien) gestes.repondreAuLien?.(choix.lien.constat, choix.lien.choix);
@@ -100,7 +104,10 @@ export function monterAFaire(
         }
       },
     };
-    const element: HTMLElement = creerCarteAvecJustification(donnees, gestesDeLaCarte, constat.constat ? [constat.constat] : [], (texte) => gestes.ignorerPourLaPalette(constat.id, texte));
+    const element: HTMLElement = creerCarteAvecJustification(donnees, gestesDeLaCarte, (texte, action) => {
+      if (action === ACTIONS_DE_STRUCTURE.ignorerDansLeFichier && constat.role !== null) gestes.ignorerDansLeFichier(constat.role, texte);
+      else gestes.ignorerPourLaPalette(constat.id, texte);
+    }, ACTIONS_QUI_IGNORENT);
     element.dataset.constat = constat.id;
     if (question) element.classList.add('constat-question');
     // Une question dont le designer donne la réponse dans Figma garde ses réponses en aperçu : on ne les choisit pas d'ici.
@@ -118,9 +125,11 @@ export function monterAFaire(
   }
 
   function dessinerLaCarteDuRole(role: string): HTMLElement {
-    return creerCarteDeConstat(carteDuRoleIgnore(role, { inactif: figees }), {
+    const element = creerCarteDeConstat(carteDuRoleIgnore(role, { inactif: figees }), {
       action: (id) => { if (id === ACTIONS_DE_STRUCTURE.nePlusIgnorer) gestes.nePlusIgnorerLeRole(role); },
     }, TEXTES.carteDeConstat);
+    afficherLaJustification(element, justificationsDesRoles[role]);
+    return element;
   }
 
   return {
@@ -135,6 +144,7 @@ export function monterAFaire(
     },
     poser(constats, ignores, questions = new Set()) {
       justifications = ignores?.justifications ?? {};
+      justificationsDesRoles = ignores?.justificationsDesRoles ?? {};
       posees = [];
       for (const groupe of GROUPES) {
         const duGroupe = (constats ?? []).filter((constat) => constat.groupe === groupe);

@@ -22,6 +22,7 @@ Object.defineProperty(globalThis, 'MutationObserver', { configurable: true, valu
 const corps = comme(document.createElement('div'));
 Object.assign(document, { body: corps, addEventListener() {}, removeEventListener() {} });
 
+import { ignorerAvecJustification } from './outils/justifierUnIgnorer';
 import { creerHoteDeCartes, SEUIL_DE_LISTE, type CarteDeSection } from '../src/ui/virtualisation';
 import { monterStructure } from '../src/ui/structure';
 import { monterAAppliquer } from '../src/ui/nomenclature/aAppliquer';
@@ -269,9 +270,9 @@ test('120 constats à régler : Ignorer d’une carte atteinte par défilement e
   comme(carte.querySelector('.carte-constat-plus')).clic();
   const [pourLaPalette] = carte.querySelectorAll('.carte-constat-menu button');
   assert.equal(pourLaPalette.textContent, TEXTES.ignorerPourLaPalette);
-  pourLaPalette.clic();
+  ignorerAvecJustification(carte, pourLaPalette, 'Justification écrite.');
   const envoi = banc.envoyes.find((message) => message.type === 'ignorer-constat-de-structure');
-  assert.deepEqual({ type: envoi?.type, constat: (envoi as { constat?: string } | undefined)?.constat }, { type: 'ignorer-constat-de-structure', constat: 'C82:variable-absente:100' });
+  assert.deepEqual({ type: envoi?.type, constat: (envoi as { constat?: string } | undefined)?.constat, justification: (envoi as { justification?: string } | undefined)?.justification }, { type: 'ignorer-constat-de-structure', constat: 'C82:variable-absente:100', justification: 'Justification écrite.' });
 });
 
 test('une carte de constat dont le menu « ⋯ » est ouvert garde son état quand elle sort de l’écran puis revient', () => {

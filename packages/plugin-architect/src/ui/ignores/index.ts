@@ -2,12 +2,11 @@
  * Les constats à faire dans Figma du panneau des constats : un constat par carte, puis les constats ignorés sous leur intertitre. Chaque
  * carte est la carte commune du socle (`creerCarteDeConstat`) ; `./carte.ts` en donne les données. Rien ne s'écrit d'ici : le geste se
  * fait dans Figma. Sélectionner, dans la rangée d'actions d'une carte qui vise des layers, change la sélection de Figma. Ignorer écarte
- * le constat de la liste, Ne plus ignorer le rend ; une limite de lecture n'a pas de bouton Ignorer. La carte d'un modèle (C81) passe
+ * le constat de la liste après une justification écrite, Ne plus ignorer le rend ; une limite de lecture n'a pas de bouton Ignorer. La carte d'un modèle (C81) passe
  * aussi par ce module : « Proposer les liaisons » prend la place d'Ignorer et l'encart liste les layers du modèle avec leur token. Le
  * panneau choisit les cartes à montrer ; ce module les dessine.
  */
 import { creerCarteDeConstat, type GestesDeCarte } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
-import { justificationDIgnorerRequise } from '@ucm-kit/core/controles';
 import type { CarteDeConstat } from '@ucm-kit/core/referentiel';
 
 import type { Constat } from '../../messages/commun';
@@ -31,21 +30,32 @@ export function afficherLaJustification(element: HTMLElement, justification?: st
   else element.append(texte);
 }
 
+/** L'action d'une carte de composant qui ignore ; la carte de structure en a deux autres, rangées sous « ⋯ ». */
+const ACTIONS_QUI_IGNORENT_PAR_DEFAUT: readonly string[] = ['ignorer'];
+
 /**
- * Les trois gabarits de carte partagent le refus et le champ de justification des recommandations de nommage. Le champ reste caché :
- * un premier clic sur Ignorer l'ouvre, un second, avec un texte, ignore le constat.
+ * Tout geste qui ignore un constat passe par ce gabarit, dans les deux modes : le champ Justification reste caché, un premier clic sur
+ * l'action l'ouvre, un second, avec un texte, ignore. `ignorer` reçoit le texte et l'action cliquée. Une carte sans action qui ignore
+ * (information, limite de lecture, constat déjà ignoré) reste la carte commune.
  */
-export function creerCarteAvecJustification(donnees: CarteDeConstat, gestes: GestesDeCarte, constats: readonly Constat[], ignorer: (texte: string) => void): HTMLElement {
-  const action = donnees.actions?.find(({ id }) => id === 'ignorer');
-  if (!action || !constats.some(justificationDIgnorerRequise)) return creerCarteDeConstat(donnees, gestes, TEXTES.carteDeConstat);
+export function creerCarteAvecJustification(
+  donnees: CarteDeConstat,
+  gestes: GestesDeCarte,
+  ignorer: (texte: string, action: string) => void,
+  actionsQuiIgnorent: readonly string[] = ACTIONS_QUI_IGNORENT_PAR_DEFAUT,
+): HTMLElement {
+  const actionsDeLaCarte = (donnees.actions ?? []).filter(({ id }) => actionsQuiIgnorent.includes(id));
+  if (actionsDeLaCarte.length === 0) return creerCarteDeConstat(donnees, gestes, TEXTES.carteDeConstat);
+  const inactives = actionsDeLaCarte.some(({ inactive }) => inactive === true);
   let texte = '';
   const element = creerCarteDeConstat(donnees, {
     ...gestes,
     action(id) {
-      if (id !== 'ignorer') gestes.action?.(id);
+      const action = actionsDeLaCarte.find((candidate) => candidate.id === id);
+      if (!action) gestes.action?.(id);
       else if (action.inactive) return;
       else if (champ.hidden) ouvrir();
-      else if (texte.trim()) ignorer(texte.trim());
+      else if (texte.trim()) ignorer(texte.trim(), id);
     },
   }, TEXTES.carteDeConstat);
   const champ = document.createElement('label');
@@ -55,7 +65,7 @@ export function creerCarteAvecJustification(donnees: CarteDeConstat, gestes: Ges
   titre.textContent = T.justification;
   const saisie = document.createElement('textarea');
   saisie.required = true;
-  saisie.disabled = action.inactive === true;
+  saisie.disabled = inactives;
   saisie.setAttribute('aria-label', T.justification);
   const aide = document.createElement('p');
   aide.className = 'meta';
@@ -63,10 +73,13 @@ export function creerCarteAvecJustification(donnees: CarteDeConstat, gestes: Ges
   const refus = document.createElement('p');
   refus.className = 'meta';
   refus.setAttribute('aria-live', 'polite');
-  const boutons = Array.from(element.querySelectorAll<HTMLButtonElement>('button')).filter((bouton) =>
-    action.nomAccessible ? bouton.getAttribute('aria-label') === action.nomAccessible : bouton.textContent === action.libelle);
+  const boutons = actionsDeLaCarte.map((action) => ({
+    action,
+    liste: Array.from(element.querySelectorAll<HTMLButtonElement>('button')).filter((bouton) =>
+      action.nomAccessible ? bouton.getAttribute('aria-label') === action.nomAccessible : bouton.textContent === action.libelle),
+  }));
   const actualiser = (): void => {
-    for (const bouton of boutons) bouton.disabled = action.inactive === true || (!champ.hidden && !texte.trim());
+    for (const { action, liste } of boutons) for (const bouton of liste) bouton.disabled = action.inactive === true || (!champ.hidden && !texte.trim());
   };
   const ouvrir = (): void => {
     champ.hidden = false;
@@ -93,7 +106,7 @@ export interface OptionsDeAFaire {
   readonly selectionnes?: () => readonly string[];
   /** Demande les liaisons du variant modèle d'un constat C81 : le sandbox les calcule sans rien écrire. */
   readonly proposer: (constat: Constat, variant: string) => void;
-  readonly ignorer: (constat: Constat, justification?: string) => void;
+  readonly ignorer: (constat: Constat, justification: string) => void;
   readonly nePlusIgnorer: (constat: Constat) => void;
   /** Appelée quand « Proposer les liaisons » est pressé : le panneau se redessine avec le bouton grisé. */
   readonly redessiner: () => void;
@@ -130,7 +143,6 @@ export function monterAFaire(options: OptionsDeAFaire): AFaire {
         options.proposer(carte.constat, carte.modele.variant);
         options.redessiner();
       }
-      else if (id === ACTIONS_DE_CARTE.ignorer) for (const membre of carte.groupe) options.ignorer(membre);
       else if (id === ACTIONS_DE_CARTE.nePlusIgnorer) for (const membre of carte.groupe) options.nePlusIgnorer(membre);
     },
   });
@@ -148,7 +160,7 @@ export function monterAFaire(options: OptionsDeAFaire): AFaire {
       if (!entree) return [];
       const { analyse, contexte } = entree;
       const reglages = { selectionnes: options.selectionnes?.() ?? [], inactif: !analyseApplicable(analyse) };
-      const sortie = cartes.map((carte) => creerCarteAvecJustification(carteDeConstat(carte, contexte, reglages, proposees.has(carte.constat.id)), gestesDe(carte), carte.groupe, (texte) => {
+      const sortie = cartes.map((carte) => creerCarteAvecJustification(carteDeConstat(carte, contexte, reglages, proposees.has(carte.constat.id)), gestesDe(carte), (texte) => {
         for (const membre of carte.groupe) options.ignorer(membre, texte);
       }));
       const mesures = cartes.filter((carte) => carte.section === 'contraste');

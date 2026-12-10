@@ -6,6 +6,7 @@ import type { Constat, ReleveDeComposant } from '@ucm-kit/core/controles';
 
 import { poserLeDom, comme, type ElementDeTest } from '../../plugin-socle/tests/aides/domDeTest';
 import { atelierDEcriture } from './figmaDeTest';
+import { ignorerAvecJustification } from './outils/justifierUnIgnorer';
 
 poserLeDom();
 
@@ -31,10 +32,10 @@ function monter(constats: readonly Constat[]) {
   };
   const etat = { composant: { lecture: alertCorrections }, analyse, architecture: null, reference: null,
     panneau: { ouvert: true, largeurDeLaVue: 400, element: 'tout' } };
-  const demandes: Array<{ portee: string; constats: string[] }> = [];
+  const demandes: Array<{ portee: string; constats: string[]; justification?: string }> = [];
   const app = {
     etat, selectionner() {}, appliquer() {}, repondre() {}, ouvrirLaConfiguration() {}, rendre() {}, annulerLaReponse() {},
-    ignorer: (constat: Constat) => demandes.push({ portee: 'constat', constats: [constat.id] }),
+    ignorer: (constat: Constat, justification: string) => demandes.push({ portee: 'constat', constats: [constat.id], justification }),
     ignorerLaProposition: (cibles: readonly Constat[]) => demandes.push({ portee: 'proposition', constats: cibles.map(({ id }) => id) }),
     nePlusIgnorer: (constat: Constat) => demandes.push({ portee: 'retablir', constats: [constat.id] }),
   };
@@ -76,8 +77,9 @@ for (const constat of constatsDeRegles) {
     const banc = monter([constat]);
     const caseDeRegle = casesDeRegles(banc.racine)[0];
     caseDeRegle.clic();
-    bouton(carteDeRegles(banc.racine), 'Ignorer').clic();
-    assert.deepEqual(banc.demandes, [{ portee: 'constat', constats: [constat.id] }]);
+    const carteDuConstat = carteDeRegles(banc.racine);
+    ignorerAvecJustification(carteDuConstat, bouton(carteDuConstat, 'Ignorer'), 'Justification écrite.');
+    assert.deepEqual(banc.demandes, [{ portee: 'constat', constats: [constat.id], justification: 'Justification écrite.' }]);
     banc.recevoir({ type: 'ignores', analyse: identite, constats: [constat.id] });
     assert.equal(casesDeRegles(banc.racine).length, 0);
     assert.equal(banc.racine.querySelectorAll('.carte-constat-muette').length, 1);
@@ -109,7 +111,9 @@ for (const constat of constatsDeRegles) {
     retenirLesCorrections(analyse, [constat]);
     const traiter = traiterAvec(() => rangementDeFigma(atelier.api as unknown as PortDIgnores));
     await traiter({ type: 'ignorer', analyse, constat: constat.id, portee: 'constat' }, contexte);
-    assert.deepEqual(envoyes.at(-1), { type: 'ignores', analyse, constats: [constat.id] });
+    assert.deepEqual(envoyes.at(-1), { type: 'ignores', analyse, constats: [], refus: 'justification-vide' });
+    await traiter({ type: 'ignorer', analyse, constat: constat.id, portee: 'constat', justification: 'Justification écrite.' }, contexte);
+    assert.deepEqual((envoyes.at(-1) as unknown as { constats: string[] }).constats, [constat.id]);
     assert.equal(correctionsDeLAnalyse(analyse)?.has(constat.correction!.id), false);
     await traiter({ type: 'ne-plus-ignorer', analyse, constat: constat.id }, contexte);
     assert.deepEqual(envoyes.at(-1), { type: 'ignores', analyse, constats: [] });
@@ -186,8 +190,8 @@ test('Ignorer écarte les deux constats C45 d’une même carte de règles', () 
   const banc = monter(constats);
   const carte = carteDeRegles(banc.racine);
   assert.equal(carte.querySelectorAll('.carte-constat-ligne').filter((ligne) => !ligne.classes.has('carte-constat-titres')).length, 2);
-  bouton(carte, 'Ignorer').clic();
-  assert.deepEqual(banc.demandes, constats.map(({ id }) => ({ portee: 'constat', constats: [id] })));
+  ignorerAvecJustification(carte, bouton(carte, 'Ignorer'), 'Justification écrite.');
+  assert.deepEqual(banc.demandes, constats.map(({ id }) => ({ portee: 'constat', constats: [id], justification: 'Justification écrite.' })));
   banc.recevoir({ type: 'ignores', analyse: identite, constats: constats.map(({ id }) => id) });
   assert.equal(banc.racine.querySelectorAll('.carte-constat-muette').length, 2);
 });

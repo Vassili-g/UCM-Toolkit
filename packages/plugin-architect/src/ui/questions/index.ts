@@ -20,7 +20,7 @@ export interface OptionsDesQuestions {
   readonly annuler: (question: string) => void;
   readonly selectionner: (layers: readonly string[]) => void;
   readonly selectionnes?: () => readonly string[];
-  readonly ignorer: (constats: readonly Constat[], justification?: string) => void;
+  readonly ignorer: (constats: readonly Constat[], justification: string) => void;
   readonly nePlusProposer: (constats: readonly Constat[]) => void;
   readonly redessiner: () => void;
 }
@@ -68,7 +68,6 @@ export function monterLesQuestions(options: OptionsDesQuestions): Questions {
           } else for (const demande of reponsesDuGroupe(groupe, choix.get(carte.id) ?? carte.principal.reponse)) options.repondre(demande.question, demande.reponse);
         } else if (id === 'annuler') for (const membre of groupe.cartes) options.annuler(membre.id);
         else if (id === 'selectionner') options.selectionner(layersDuGroupe(groupe));
-        else if (id === 'ignorer') options.ignorer(groupe.cartes.map((membre) => membre.constat));
         else if (id === 'ne-plus-proposer') options.nePlusProposer(groupe.cartes.map((membre) => membre.constat));
         else if (id === 'plus-tard' || id === 'repondre-maintenant') {
           for (const membre of groupe.cartes) {
@@ -78,7 +77,7 @@ export function monterLesQuestions(options: OptionsDesQuestions): Questions {
           options.redessiner();
         }
       },
-    }, groupe.cartes.map((membre) => membre.constat), (texte) => options.ignorer(groupe.cartes.map((membre) => membre.constat), texte));
+    }, (texte) => options.ignorer(groupe.cartes.map((membre) => membre.constat), texte));
     if (reponse === undefined) element.dataset.question = carte.id;
     else element.dataset.reponse = carte.id;
     if (donnees.encart?.forme === 'choix') element.querySelectorAll('input').forEach((radio) => { radio.disabled = inactif; });

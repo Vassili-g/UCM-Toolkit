@@ -599,18 +599,25 @@ test('Ignorer un rôle dans tout le fichier : plus aucune palette ne le cite, et
   await b.traiter({ type: 'lire-structure', demande: 1 }, b.contexte);
   assert.deepEqual(b.subtles(), [ID_SUBTLE, ID_SUBTLE_SECONDARY]);
   await b.traiter({ type: 'ignorer-role', demande: 2, role: 'surface/subtle' }, b.contexte);
+  assert.deepEqual(b.rangees(), [], 'sans justification, rien n’est rangé');
+  assert.deepEqual(b.subtles(), [ID_SUBTLE, ID_SUBTLE_SECONDARY]);
+  await b.traiter({ type: 'ignorer-role', demande: 3, role: 'surface/subtle', justification: 'Justification écrite.' }, b.contexte);
   assert.deepEqual(b.rangees(), ['role-ucm:surface/subtle']);
-  assert.equal(b.derniere().demande, 2);
+  assert.equal(b.derniere().demande, 3);
   assert.deepEqual(b.subtles(), []);
-  assert.deepEqual(b.derniere().ignores, { constats: [], roles: ['surface/subtle'] });
+  assert.equal(b.derniere().ignores.justificationsDesRoles?.['surface/subtle'], 'Justification écrite.');
+  assert.deepEqual(b.derniere().ignores.roles, ['surface/subtle']);
+  assert.deepEqual(b.derniere().ignores.constats, []);
   assert.ok(b.derniere().constats.some(({ id }) => id === ID_DIVIDER), 'les autres rôles restent');
 });
 
 test('Rétablir un rôle le fait revenir à la lecture suivante', async () => {
   const b = bancDIgnorer();
-  await b.traiter({ type: 'ignorer-role', demande: 1, role: 'surface/subtle' }, b.contexte);
+  await b.traiter({ type: 'ignorer-role', demande: 1, role: 'surface/subtle', justification: 'Justification écrite.' }, b.contexte);
+  assert.deepEqual(b.rangees(), ['role-ucm:surface/subtle']);
   await b.traiter({ type: 'retablir-role', demande: 2, role: 'surface/subtle' }, b.contexte);
   assert.deepEqual(b.rangees(), []);
+  assert.equal(b.derniere().ignores.justificationsDesRoles, undefined, 'rétablir retire aussi la justification');
   assert.deepEqual(b.subtles(), [ID_SUBTLE, ID_SUBTLE_SECONDARY]);
   assert.deepEqual(b.derniere().ignores.roles, []);
 });
@@ -619,6 +626,8 @@ test('Ignorer pour une palette laisse les autres palettes, et Rétablir le rend'
   const b = bancDIgnorer();
   await b.traiter({ type: 'lire-structure', demande: 1 }, b.contexte);
   await b.traiter({ type: 'ignorer-constat-de-structure', demande: 2, constat: ID_SUBTLE }, b.contexte);
+  assert.deepEqual(b.rangees(), [], 'sans justification, rien n’est rangé');
+  await b.traiter({ type: 'ignorer-constat-de-structure', demande: 2, constat: ID_SUBTLE, justification: 'Justification écrite.' }, b.contexte);
   assert.deepEqual(b.rangees(), [ID_SUBTLE]);
   assert.deepEqual(b.subtles(), [ID_SUBTLE_SECONDARY]);
   assert.deepEqual(b.derniere().ignores.constats.map(({ id }) => id), [ID_SUBTLE]);
@@ -712,7 +721,7 @@ test('Ignorer un rôle recalcule C82 : plus aucune création de ce rôle n’est
   const b = bancSansRelecture();
   await b.traiter({ type: 'lire-structure', demande: 1 }, b.contexte);
   assert.ok(b.derniere().corrections.some(({ id }) => id === ID_SUBTLE));
-  await b.traiter({ type: 'ignorer-role', demande: 2, role: 'surface/subtle' }, b.contexte);
+  await b.traiter({ type: 'ignorer-role', demande: 2, role: 'surface/subtle', justification: 'Justification écrite.' }, b.contexte);
   assert.ok(!b.derniere().constats.some(({ code, faits }) => code === 'C82' && faits.variable === 'surface/subtle'));
   assert.ok(!b.derniere().corrections.some(({ id }) => id === ID_SUBTLE));
   assert.ok(b.derniere().constats.some(({ id }) => id === ID_DIVIDER));

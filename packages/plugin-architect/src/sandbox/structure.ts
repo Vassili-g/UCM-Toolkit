@@ -47,7 +47,7 @@ import { CLE_ECRITURE, lireEcriture, lireEntree, type EcritureChoisie } from '@u
 import { ESPACE_ARCHITECT, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
 
 import { catalogueDuFichier, fondDeLaPageDuThemeClair } from '../catalogue';
-import { ignorerUnConstat, ignorerUnRole, nePlusIgnorer, retablirUnRole, rolesIgnoresDe, separerLesIgnores, type ResultatDIgnorer } from '../ecriture/ignores';
+import { cleDUnRoleIgnore, ignorerUnConstat, ignorerUnRole, nePlusIgnorer, retablirUnRole, rolesIgnoresDe, separerLesIgnores, type ResultatDIgnorer } from '../ecriture/ignores';
 import { lireLesIgnores, lireLesJustificationsDesIgnores, type PortDIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
 import { ecrireLaStructure, fusionnerLesVariables, type DemandeDeFusion, type ResultatDEcritureDeStructure, type ResultatDeFusion } from '../ecriture/structure';
 import { compterLesAppelsDuPort, idsDesLocales, lireLesVariables, mesurerUnePhaseDeTokens, type AppelsDePhase } from '../lecture';
@@ -69,14 +69,14 @@ export const TYPES: readonly DemandeDeStructure['type'][] = [
 export interface RangementDeStructure {
   ignorerUnConstat(constat: Constat, justification?: string): ResultatDIgnorer;
   nePlusIgnorer(idDuConstat: string): ResultatDIgnorer;
-  ignorerUnRole(role: VariableDuTheme): ResultatDIgnorer;
+  ignorerUnRole(role: VariableDuTheme, justification?: string): ResultatDIgnorer;
   retablirUnRole(role: VariableDuTheme): ResultatDIgnorer;
 }
 
 export const rangementDeFigma = (api: PortDIgnores): RangementDeStructure => ({
   ignorerUnConstat: (constat, justification) => ignorerUnConstat(api, constat, 'constat', justification),
   nePlusIgnorer: (id) => nePlusIgnorer(api, id),
-  ignorerUnRole: (role) => ignorerUnRole(api, role),
+  ignorerUnRole: (role, justification) => ignorerUnRole(api, role, justification),
   retablirUnRole: (role) => retablirUnRole(api, role),
 });
 
@@ -218,10 +218,15 @@ function rendre(numero: number, contexte: Contexte, tous: readonly Constat[], cl
   const separes = separerLesIgnores(tous, cles);
   const constats = separes.visibles;
   const justifications = lireLesJustificationsDesIgnores(contexte.figma);
+  const justificationsDesRoles = Object.fromEntries(roles.flatMap((role) => {
+    const texte = justifications[cleDUnRoleIgnore(role)]?.texte;
+    return texte === undefined ? [] : [[role, texte] as const];
+  }));
   const ignores: IgnoresDeStructure = {
     constats: tous.filter(({ id }) => separes.ignores.includes(id)).map(sansLaProposition),
     roles: [...roles],
     ...(Object.keys(justifications).length ? { justifications } : {}),
+    ...(Object.keys(justificationsDesRoles).length ? { justificationsDesRoles } : {}),
   };
   const corrections = constats.flatMap((constat) => (constat.correction ? [constat.correction] : []));
   retenues = new Map(corrections.map((correction) => [correction.id, correction] as const));
@@ -294,7 +299,7 @@ async function ignorer(demande: DemandeDIgnorerDeStructure, acces: Acces, contex
       const rangement = acces.rangement(contexte);
       const role = 'role' in demande ? VARIABLES_DU_THEME.find((candidat) => candidat === demande.role) : undefined;
       const constat = 'constat' in demande ? envoyes.get(demande.constat) : undefined;
-      if (demande.type === 'ignorer-role' && role) rangement.ignorerUnRole(role);
+      if (demande.type === 'ignorer-role' && role) rangement.ignorerUnRole(role, demande.justification);
       else if (demande.type === 'retablir-role' && role) rangement.retablirUnRole(role);
       else if (demande.type === 'ignorer-constat-de-structure' && constat) rangement.ignorerUnConstat(constat, demande.justification);
       else if (demande.type === 'retablir-constat-de-structure' && constat) rangement.nePlusIgnorer(constat.id);

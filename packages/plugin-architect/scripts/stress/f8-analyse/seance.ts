@@ -690,6 +690,9 @@ export function ajouterUnCasNonConstructible(registre: Registre, operateur: stri
 // ---------------------------------------------------------------------------------------------------------------------------
 // Ce que l'écran doit dire d'une part non jugée, et catalogue du produit
 
+/** Le texte que le banc écrit quand il ignore un constat : tout Ignorer exige une justification. */
+export const JUSTIFICATION_DU_BANC = 'Justification du banc de stress.';
+
 /** Ce qu'une alerte du panneau doit nommer pour dire qu'une part n'a pas été jugée. */
 export const DIT: Readonly<Record<Partie | 'budget' | 'manquees', RegExp>> = {
   releve: /lectures? (ont|a) échoué/i,

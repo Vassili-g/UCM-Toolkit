@@ -11,10 +11,14 @@ import { commencerUneAnalyse, correctionsDeLAnalyse, reinitialiserLAnalyse, rete
 import type { Contexte } from '../src/sandbox/contexte';
 import { rangementDeFigma, traiterAvec } from '../src/sandbox/ignores';
 import { atelierDEcriture } from './figmaDeTest';
-import { poserLeDom, comme } from '../../plugin-socle/tests/aides/domDeTest';
+import { poserLeDom, comme, type ElementDeTest } from '../../plugin-socle/tests/aides/domDeTest';
 import { creerCarteAvecJustification, monterAFaire } from '../src/ui/ignores';
 import { lireLesJustificationsDesIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
+import { cartesDAFaire } from '../src/ui/ignores/modele';
+import { ACTIONS_DE_STRUCTURE, carteDeConstatDeStructure } from '../src/ui/structure/carte';
 import { lireLesConstats, lireLesCorrections } from '../src/ui/structure/lecture';
+import { TEXTES } from '../src/ui/textes';
+import { ignorerAvecJustification } from './outils/justifierUnIgnorer';
 import { monterLesCorrections } from '../src/ui/structure/corrections';
 
 const correction: Correction = { id: 'C22:a', sorte: 'liaison', cible: { layer: '1:1', champ: 'fills', indice: 0 }, avant: 'x', apres: { cle: 'k', nom: 'y' }, aRelire: { regle: 'r', avant: 'x' } };
@@ -51,15 +55,41 @@ test('Ne plus ignorer retire aussi la justification', () => {
   assert.deepEqual(JSON.parse(a.donnees.get(`${ESPACE_ARCHITECT}/justifications-des-ignores`) ?? '{}'), {});
 });
 
-test('un C80 reste ignorable sans justification', () => {
-  const a = atelierDEcriture();
-  assert.equal(ignorerUnConstat(a.api as never, { ...nomIllisible, id: 'C80:libre', code: 'C80' }, 'constat').ecrit, true);
+test('tout constat exige une justification pour s’ignorer, quel que soit son code, et « Ne plus proposer » n’en exige aucune', () => {
+  for (const code of ['C80', 'C42', 'C22', 'C32', 'C94'] as const) {
+    const constat: Constat = { ...avecCorrection, id: `${code}:libre`, code, faits: code === 'C32' ? { motif: 'inutilise' } : {} };
+    const a = atelierDEcriture();
+    assert.equal(ignorerUnConstat(a.api as never, constat, 'constat').ecrit, false, `${code} sans justification`);
+    assert.deepEqual(a.journal, []);
+    assert.equal(ignorerUnConstat(a.api as never, constat, 'constat', 'Justification écrite.').ecrit, true, `${code} justifié`);
+    assert.equal(ignorerUnConstat(atelierDEcriture().api as never, constat, 'proposition').ecrit, true, `${code} ne plus proposer`);
+  }
+});
+
+test('le sandbox refuse un Ignorer sans justification : rien n’est écrit et la réponse dit le refus', async () => {
+  for (const justification of [undefined, '', '   ']) {
+    const b = banc();
+    await b.traiter({ type: 'ignorer', analyse: b.analyse, constat: 'C22:a', portee: 'constat', ...(justification === undefined ? {} : { justification }) }, b.contexte);
+    assert.deepEqual(b.a.journal, []);
+    assert.deepEqual(b.envoyes, [{ type: 'ignores', analyse: b.analyse, constats: [], refus: 'justification-vide' }]);
+    assert.equal(correctionsDeLAnalyse(b.analyse)?.has('C22:a'), true, 'la correction reste dans le lot');
+  }
+});
+
+test('un ignore écrit avant l’exigence, sans justification, reste ignoré et se rétablit', async () => {
+  const b = banc();
+  b.a.api.root.setSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.ignorer, JSON.stringify(['C22:a']));
+  assert.deepEqual(lireLesIgnores(b.a.api as never), ['C22:a']);
+  assert.deepEqual(separerLesIgnores([avecCorrection], lireLesIgnores(b.a.api as never)).ignores, ['C22:a']);
+  assert.deepEqual(lireLesJustificationsDesIgnores(b.a.api as never), {});
+  await b.traiter({ type: 'ne-plus-ignorer', analyse: b.analyse, constat: 'C22:a' }, b.contexte);
+  assert.deepEqual(rangees(b.a), []);
 });
 
 test('Ignorer reste inactif pour une justification vide ou faite d’espaces', () => {
   poserLeDom();
   const demandes: string[] = [];
-  const carte = creerCarteAvecJustification({ id: 'nom', tete: { gravite: 'verifier' }, ou: [], actions: [{ id: 'ignorer', libelle: 'Ignorer' }] }, {}, [nomIllisible], (texte) => demandes.push(texte));
+  const carte = creerCarteAvecJustification({ id: 'nom', tete: { gravite: 'verifier' }, ou: [], actions: [{ id: 'ignorer', libelle: 'Ignorer' }] }, {}, (texte) => demandes.push(texte));
   const bouton = carte.querySelector('button')!;
   const saisie = carte.querySelector('textarea')!;
   const champ = carte.querySelector('.carte-constat-justification') as HTMLElement;
@@ -77,6 +107,46 @@ test('Ignorer reste inactif pour une justification vide ou faite d’espaces', (
     comme(bouton).clic();
   }
   assert.deepEqual(demandes, ['Terme métier.']);
+});
+
+test('une carte C42 n’ignore pas au premier clic : le champ s’ouvre, et le second clic, avec un texte, ignore', () => {
+  poserLeDom();
+  const demandes: Array<[string, string]> = [];
+  const c42: Constat = { id: 'C42:gap', code: 'C42', type: 'corriger', famille: 'liaisons', variants: [], layers: [], faits: { titre: 'Un token vise une primitive.', action: 'Corrigez-le dans Figma.', calque: 'container' } };
+  const contexte = { composant: 'Alert', variants: [], layers: new Map<string, string>() };
+  const panneau = monterAFaire({ selectionner() {}, proposer() {}, ignorer: (constat, texte) => demandes.push([constat.id, texte]), nePlusIgnorer() {}, redessiner() {} });
+  panneau.poser({ analyse: { identite: { sujet: 'Alert', generation: 1 }, statut: 'complete', perimee: false, ecriture: null } as never, contexte });
+  const carte = comme(panneau.cartes(cartesDAFaire([c42], contexte))[0]);
+  const bouton = carte.querySelectorAll('button').find((candidat) => candidat.textContent === TEXTES.aFaireDuComposant.ignorer)!;
+  const champ = carte.querySelector('.carte-constat-justification') as ElementDeTest;
+  assert.equal(champ.hidden, true);
+  bouton.clic();
+  assert.deepEqual(demandes, [], 'le premier clic n’ignore rien');
+  assert.equal(champ.hidden, false, 'le premier clic ouvre le champ');
+  assert.equal(bouton.disabled, true, 'Ignorer reste inactif tant que le champ est vide');
+  const saisie = carte.querySelector('textarea') as unknown as { value: string; dispatchEvent(evenement: Event): boolean };
+  saisie.value = 'Le gap suit la primitive voulue par le produit.';
+  saisie.dispatchEvent(new Event('input'));
+  bouton.clic();
+  assert.deepEqual(demandes, [['C42:gap', 'Le gap suit la primitive voulue par le produit.']]);
+});
+
+test('Ignorer pour cette palette et Ignorer dans tout le fichier suivent la même règle : le champ d’abord, puis le geste avec son texte', () => {
+  poserLeDom();
+  const absent = lireLesConstats([{ id: 'C82:variable-absente:theme|primary/surface/subtle', code: 'C82', type: 'corriger', famille: 'liaisons', variants: [], layers: [], faits: { genre: 'variable-absente', variable: 'surface/subtle', groupe: 'primary' } }], { nom: () => null, cle: () => null })[0];
+  for (const [id, libelle] of [[ACTIONS_DE_STRUCTURE.ignorerPourLaPalette, TEXTES.ignorerPourLaPalette], [ACTIONS_DE_STRUCTURE.ignorerDansLeFichier, TEXTES.ignorerDansLeFichier]]) {
+    const demandes: Array<[string, string]> = [];
+    const carte = comme(creerCarteAvecJustification(carteDeConstatDeStructure(absent, { inactif: false, question: false }), {}, (texte, action) => demandes.push([action, texte]), [ACTIONS_DE_STRUCTURE.ignorerPourLaPalette, ACTIONS_DE_STRUCTURE.ignorerDansLeFichier]));
+    const bouton = carte.querySelectorAll('button').find((candidat) => candidat.textContent === libelle)!;
+    bouton.clic();
+    assert.deepEqual(demandes, [], `${libelle} : le premier clic n’ignore rien`);
+    assert.equal(carte.querySelectorAll('button').filter((candidat) => [TEXTES.ignorerPourLaPalette, TEXTES.ignorerDansLeFichier].includes(candidat.textContent)).every((candidat) => candidat.disabled), true, 'les deux gestes restent inactifs tant que le champ est vide');
+    const saisie = carte.querySelector('textarea') as unknown as { value: string; dispatchEvent(evenement: Event): boolean };
+    saisie.value = 'Justification écrite.';
+    saisie.dispatchEvent(new Event('input'));
+    bouton.clic();
+    assert.deepEqual(demandes, [[id, 'Justification écrite.']]);
+  }
 });
 
 test('un C32 forme à remplacer et le C94 du mode Tokens exigent une justification', () => {
@@ -161,9 +231,12 @@ beforeEach(() => reinitialiserLAnalyse());
 
 test('Ignorer range l’id du constat à la racine, retire sa correction du lot et rend la liste', async () => {
   const b = banc();
-  await b.traiter({ type: 'ignorer', analyse: b.analyse, constat: 'C22:a', portee: 'constat' }, b.contexte);
+  await b.traiter({ type: 'ignorer', analyse: b.analyse, constat: 'C22:a', portee: 'constat', justification: 'Justification écrite.' }, b.contexte);
   assert.deepEqual(rangees(b.a), ['C22:a']);
-  assert.deepEqual(b.envoyes, [{ type: 'ignores', analyse: b.analyse, constats: ['C22:a'] }]);
+  const message = b.envoyes.at(-1);
+  assert.equal(b.envoyes.length, 1);
+  assert.equal(message?.type === 'ignores' ? message.justifications?.['C22:a'].texte : undefined, 'Justification écrite.');
+  assert.deepEqual(message?.type === 'ignores' ? message.constats : null, ['C22:a']);
   assert.equal(correctionsDeLAnalyse(b.analyse)?.has('C22:a'), false);
 });
 
@@ -197,7 +270,7 @@ test('hors UCM, rien ne s’écrit', async () => {
 
 test('Ne plus ignorer retire les clés et remet la correction dans le lot', async () => {
   const b = banc();
-  await b.traiter({ type: 'ignorer', analyse: b.analyse, constat: 'C22:a', portee: 'constat' }, b.contexte);
+  await b.traiter({ type: 'ignorer', analyse: b.analyse, constat: 'C22:a', portee: 'constat', justification: 'Justification écrite.' }, b.contexte);
   await b.traiter({ type: 'ne-plus-ignorer', analyse: b.analyse, constat: 'C22:a' }, b.contexte);
   assert.deepEqual(rangees(b.a), []);
   assert.deepEqual(b.envoyes.at(-1), { type: 'ignores', analyse: b.analyse, constats: [] });
@@ -214,7 +287,7 @@ test('une identité périmée ou un constat inconnu est ignoré sans écriture n
 
 test('QV-2 : sur une analyse périmée, Ignorer et Ne plus ignorer n’écrivent rien et ne répondent pas', async () => {
   const b = banc();
-  await b.traiter({ type: 'ignorer', analyse: b.analyse, constat: 'C22:a', portee: 'constat' }, b.contexte);
+  await b.traiter({ type: 'ignorer', analyse: b.analyse, constat: 'C22:a', portee: 'constat', justification: 'Justification écrite.' }, b.contexte);
   surSelection('Autre', 'figma', b.contexte);
   b.envoyes.length = 0;
   await b.traiter({ type: 'ignorer', analyse: b.analyse, constat: 'C30:b', portee: 'constat' }, b.contexte);
@@ -256,11 +329,21 @@ test('un rôle ignoré a sa clé, que les constats ne comptent pas et que rolesI
 
 test('ignorer puis rétablir un rôle range et retire sa clé, sans doublon', () => {
   const a = atelierDEcriture();
-  assert.equal(ignorerUnRole(a.api as never, 'surface/subtle').ecrit, true);
-  assert.equal(ignorerUnRole(a.api as never, 'surface/subtle').ecrit, true);
+  assert.equal(ignorerUnRole(a.api as never, 'surface/subtle', 'Justification écrite.').ecrit, true);
+  assert.equal(ignorerUnRole(a.api as never, 'surface/subtle', 'Justification écrite.').ecrit, true);
   assert.deepEqual(rangees(a), ['role-ucm:surface/subtle']);
+  assert.equal(lireLesJustificationsDesIgnores(a.api as never)['role-ucm:surface/subtle']?.texte, 'Justification écrite.');
   assert.equal(retablirUnRole(a.api as never, 'surface/subtle').ecrit, true);
   assert.deepEqual(rangees(a), []);
+  assert.deepEqual(lireLesJustificationsDesIgnores(a.api as never), {}, 'rétablir un rôle retire aussi sa justification');
+});
+
+test('ignorer un rôle dans tout le fichier sans justification refuse sans écriture', () => {
+  for (const texte of [undefined, '', '   ']) {
+    const a = atelierDEcriture();
+    assert.deepEqual(ignorerUnRole(a.api as never, 'surface/subtle', texte), { ecrit: false, cles: [], motif: 'justification-vide' });
+    assert.deepEqual(a.journal, []);
+  }
 });
 
 test('hors UCM, ignorer ou rétablir un rôle refuse en non-ucm sans rien écrire', () => {

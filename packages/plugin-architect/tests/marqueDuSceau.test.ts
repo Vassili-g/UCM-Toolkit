@@ -283,7 +283,7 @@ test('Ignorer le dernier constat ouvert met à jour le témoin', async () => {
 
   const contexte: Contexte = { figma: {} as never, envoyer: () => {}, surveillerLeDocument() {} };
   const traiter = traiterLesIgnores(() => rangementDesIgnores(fichier.racineDuFichier.api), fichier.rangement);
-  await traiter({ type: 'ignorer', analyse: analyseCourante()!, constat: dernier.id, portee: 'constat' }, contexte);
+  await traiter({ type: 'ignorer', analyse: analyseCourante()!, constat: dernier.id, portee: 'constat', justification: 'Raison.' }, contexte);
   assert.deepEqual(textesDe(fichier.temoins()[0]), TEMOIN.valide);
   assert.equal(fichier.temoins().length, 1);
 });

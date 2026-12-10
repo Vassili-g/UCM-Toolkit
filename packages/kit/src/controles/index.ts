@@ -23,7 +23,6 @@ export {
 export { PROFONDEUR_D_ALIAS } from '../emplois/couleur.js';
 export { adapterLesExpositionsIcones, controlerLaTypographie, controlerLaTypographieParEtapes } from './typographie.js';
 export { axeDePropriete, estUnInterrupteur, nomDAxeEnAnglais, axesDesProprietes, axesDuReleve, axesDuReleveParEtapes, rolesDesProprietes, tokensDuComposant, tokensDuComposantParEtapes, segmentDAxe, controlerNommage, controlerNommageParEtapes, estDuComposant, estUnTokenDuComposantHote, estUnePieceInterne } from './nommage.js';
-export { justificationDIgnorerRequise, RECOMMANDATIONS_A_JUSTIFIER } from './codes.js';
 export type { AxeDuComposant, TokenDuComposant } from './nommage.js';
 export { controlerLeNommageDesCalques, validerUnNomDeCalque } from './nommageDesCalques.js';
 export type { OptionsDuNommageDesCalques, RefusDeNom, VerdictDeNom } from './nommageDesCalques.js';

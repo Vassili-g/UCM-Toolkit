@@ -57,7 +57,7 @@ async function ignorer(fichier: Fichier, constat: Constat, portee: 'constat' | '
   const envoyes: any[] = [];
   const contexte: Contexte = { figma: {} as never, envoyer: (message) => envoyes.push(message), surveillerLeDocument() {} };
   const traiter = traiterLesIgnores(() => rangementDesIgnores(fichier.api), fichier.rangement);
-  await traiter({ type: 'ignorer', analyse: analyseCourante()!, constat: constat.id, portee }, contexte);
+  await traiter({ type: 'ignorer', analyse: analyseCourante()!, constat: constat.id, portee, ...(portee === 'constat' ? { justification: 'Raison.' } : {}) }, contexte);
   return envoyes;
 }
 

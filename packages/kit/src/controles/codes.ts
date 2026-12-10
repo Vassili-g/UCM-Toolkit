@@ -10,16 +10,6 @@
  * familles quand il juge plusieurs natures de champ (C80 : couleur ou taille). Les codes que le moteur de l'exporteur donne à ses
  * points (C30, C34, C35, C41, C42, C44) prennent aussi `bloquant` quand le point a la sévérité `danger`.
  */
-/** Les recommandations de nommage dont Ignorer exige une justification écrite. */
-export const RECOMMANDATIONS_A_JUSTIFIER: readonly { readonly code: string; readonly motifs?: readonly string[] }[] = [
-  { code: 'C32', motifs: ['nom-illisible', 'forme-a-remplacer'] },
-  { code: 'C94' },
-];
-
-/** Une proposition retirée ne vaut pas une recommandation acceptée avec un autre terme. */
-export function justificationDIgnorerRequise(constat: Pick<Constat, 'code' | 'faits'>): boolean {
-  return RECOMMANDATIONS_A_JUSTIFIER.some(({ code, motifs }) => constat.code === code && (motifs === undefined || motifs.includes(String(constat.faits.motif))));
-}
 import type { TypeDAlerte } from '../referentiel/signaux.js';
 import type { Constat } from './constat.js';
 

@@ -34,7 +34,7 @@ export interface OptionsDesCorrections {
   /** Range le choix de ne plus proposer ces corrections. */
   readonly ignorer: (constats: readonly Constat[]) => void;
   /** Écarte les constats d'une carte de règles. */
-  readonly ignorerLesConstats: (constats: readonly Constat[], justification?: string) => void;
+  readonly ignorerLesConstats: (constats: readonly Constat[], justification: string) => void;
   /** Appelée quand ce qui est coché change, pour que la vue Composant montre les liaisons à venir. */
   readonly auChangement: () => void;
 }
@@ -189,7 +189,6 @@ export function monterLesCorrections(options: OptionsDesCorrections): Correction
       action: (id) => {
         if (id === ACTIONS_DE_CORRECTION.appliquer) ecrire(lignesCochees([carte]));
         else if (id === ACTIONS_DE_CORRECTION.selectionner) options.selectionner(carte.layers);
-        else if (id === ACTIONS_DE_CORRECTION.ignorer) options.ignorerLesConstats(carte.constats);
         else if (id === ACTIONS_DE_CORRECTION.nePlusProposer) options.ignorer(carte.constats);
       },
     };
@@ -203,7 +202,7 @@ export function monterLesCorrections(options: OptionsDesCorrections): Correction
       inactif: !applicable(),
       ...(carte.appliquee === true ? { etat: 'appliquee' as const } : {}),
     });
-    return creerCarteAvecJustification(donnees, gestesDe(carte, idsDeLigne), carte.constats, (texte) => options.ignorerLesConstats(carte.constats, texte));
+    return creerCarteAvecJustification(donnees, gestesDe(carte, idsDeLigne), (texte) => options.ignorerLesConstats(carte.constats, texte));
   }
 
   function creerLaCarte(carte: CarteDeCorrections): HTMLElement {

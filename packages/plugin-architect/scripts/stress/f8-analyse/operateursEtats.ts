@@ -20,7 +20,7 @@ import { lireLaPage } from './pageDeRegles';
 import { composantDeLaForme, DECLARATIONS } from './scenarioDeBase';
 import {
   ajouterUneSeance, avecLecteurs, barreApres, bibliothequesIllisibles, catalogueDuProduit, DECLARATION_FUTURE, DECLARATION_ILLISIBLE, DIT,
-  ecranDe_, etatApres, ignoresDuProduit, jouerSeance, moteurAvecPoints, observationDe, PARTIES, pannesDe, sansConstatsDuKit, statutDesParties, specConforme,
+  ecranDe_, etatApres, ignoresDuProduit, JUSTIFICATION_DU_BANC, jouerSeance, moteurAvecPoints, observationDe, PARTIES, pannesDe, sansConstatsDuKit, statutDesParties, specConforme,
   type Adaptateur, type CasDeSeance, type Ecran, type EtatDeLaBarre, type Partie, type Seance,
 } from './seance';
 
@@ -268,7 +268,7 @@ const POINTS_DISTINCTS = [
 const identiteDe = (s: Seance) => s.identiteCourante()!;
 
 async function ignorerParLeSandbox(s: Seance, id: string, portee: 'constat' | 'proposition' = 'constat'): Promise<void> {
-  await traiterLesIgnores((contexte) => rangementDeFigma(contexte.figma as never))({ type: 'ignorer', analyse: identiteDe(s), constat: id, portee } as never, s.contexte);
+  await traiterLesIgnores((contexte) => rangementDeFigma(contexte.figma as never))({ type: 'ignorer', analyse: identiteDe(s), constat: id, portee, ...(portee === 'constat' ? { justification: JUSTIFICATION_DU_BANC } : {}) } as never, s.contexte);
 }
 async function nePlusIgnorerParLeSandbox(s: Seance, id: string): Promise<void> {
   await traiterLesIgnores((contexte) => rangementDeFigma(contexte.figma as never))({ type: 'ne-plus-ignorer', analyse: identiteDe(s), constat: id } as never, s.contexte);

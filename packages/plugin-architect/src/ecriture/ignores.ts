@@ -7,9 +7,10 @@
  * cet identifiant (« Ne plus proposer » : le constat reste, sa correction ou sa
  * question disparaît), ou `role-ucm:` suivi d'un rôle du thème (« Dans tout le
  * fichier » : C82 n'en cite plus aucune palette). Un fichier qui ne déclare pas UCM ne reçoit rien. Un
- * constat `limite` ne s'ignore pas : une limite de lecture ne se range pas.
+ * constat `limite` ne s'ignore pas : une limite de lecture ne se range pas. Ignorer un constat ou un rôle exige une justification
+ * non vide, rangée sous une clé distincte ; seul « Ne plus proposer » s'en passe.
  */
-import { constatPorteUneProposition, justificationDIgnorerRequise, sansLaProposition, type Constat } from '@ucm-kit/core/controles';
+import { constatPorteUneProposition, sansLaProposition, type Constat } from '@ucm-kit/core/controles';
 import { VARIABLES_DU_THEME, type VariableDuTheme } from '@ucm-kit/core/emplois';
 import { CLES_D_ARCHITECT, ESPACE_ARCHITECT, documentEnUcmComplet } from '@ucm-kit/core/referentiel';
 import { lireLesIgnores, lireLesJustificationsDesIgnores, type JustificationsDesIgnores, type PortDIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
@@ -69,7 +70,7 @@ export function ignorerUnConstat(api: PortDIgnores, constat: Constat, portee: 'c
   if (constat.limite) return refus('limite');
   if (portee === 'proposition' && !constatPorteUneProposition(constat)) return refus('sans-proposition');
   const texte = typeof justification === 'string' ? justification.trim() : '';
-  if (portee === 'constat' && justificationDIgnorerRequise(constat) && !texte) return refus('justification-vide');
+  if (portee === 'constat' && !texte) return refus('justification-vide');
   const cle = portee === 'constat' ? constat.id : cleDeLaProposition(constat.id);
   const justifications = portee === 'constat' && texte ? { ...lireLesJustificationsDesIgnores(api), [cle]: { texte, date: new Date().toISOString() } } : undefined;
   return ranger(api, rangees.includes(cle) ? rangees : [...rangees, cle], justifications);
@@ -85,20 +86,25 @@ export function nePlusIgnorer(api: PortDIgnores, idDuConstat: string): ResultatD
   return ranger(api, rangees.filter((cle) => cle !== idDuConstat && cle !== cleDeLaProposition(idDuConstat)), avaitUneJustification ? justifications : undefined);
 }
 
-/** Range le rôle : C82 ne le cite plus, dans aucune palette. Rien n'est écrit hors UCM. */
-export function ignorerUnRole(api: PortDIgnores, role: VariableDuTheme): ResultatDIgnorer {
+/** Range le rôle avec sa justification : C82 ne le cite plus, dans aucune palette. Rien n'est écrit hors UCM ni sans justification. */
+export function ignorerUnRole(api: PortDIgnores, role: VariableDuTheme, justification?: string): ResultatDIgnorer {
   const rangees = lireLesIgnores(api);
   if (!documentEnUcmComplet(api.root)) return { ecrit: false, cles: rangees, motif: 'non-ucm' };
+  const texte = typeof justification === 'string' ? justification.trim() : '';
+  if (!texte) return { ecrit: false, cles: rangees, motif: 'justification-vide' };
   const cle = cleDUnRoleIgnore(role);
-  return ranger(api, rangees.includes(cle) ? rangees : [...rangees, cle]);
+  return ranger(api, rangees.includes(cle) ? rangees : [...rangees, cle], { ...lireLesJustificationsDesIgnores(api), [cle]: { texte, date: new Date().toISOString() } });
 }
 
-/** Retire le rôle des clés rangées : C82 le cite de nouveau à la prochaine lecture. */
+/** Retire le rôle des clés rangées, avec sa justification : C82 le cite de nouveau à la prochaine lecture. */
 export function retablirUnRole(api: PortDIgnores, role: VariableDuTheme): ResultatDIgnorer {
   const rangees = lireLesIgnores(api);
   if (!documentEnUcmComplet(api.root)) return { ecrit: false, cles: rangees, motif: 'non-ucm' };
   const cle = cleDUnRoleIgnore(role);
-  return ranger(api, rangees.filter((rangee) => rangee !== cle));
+  const justifications = { ...lireLesJustificationsDesIgnores(api) };
+  const avaitUneJustification = Object.prototype.hasOwnProperty.call(justifications, cle);
+  delete justifications[cle];
+  return ranger(api, rangees.filter((rangee) => rangee !== cle), avaitUneJustification ? justifications : undefined);
 }
 
 function ranger(api: PortDIgnores, cles: string[], justifications?: JustificationsDesIgnores): ResultatDIgnorer {
