@@ -567,7 +567,7 @@ function ecouterLesRetouches(): void {
   const page = figma.currentPage;
   if (typeof page.on !== 'function') return;
   const relancer = ({ nodeChanges }: NodeChangeEvent) => {
-    if (mode !== 'composant' || operationEnCours !== null || publicationEnCours || !sujetAffiche || sujetAffiche.page !== page) return;
+    if (mode !== 'composant' || operationEnCours !== null || publicationEnCours || !sujetAffiche || sujetAffiche.page.id !== page.id) return;
     if (selectionEnAttente && selectionEnAttente.composant.id !== sujetAffiche.composant.id) return;
     const toucheLeSujet = nodeChanges.some(({ type, node }) => {
       if (type === 'DELETE') return identifiantsDuSujet.has(node.id);

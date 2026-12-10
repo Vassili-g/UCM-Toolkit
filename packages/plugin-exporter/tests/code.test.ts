@@ -700,6 +700,17 @@ test('7.1 une retouche relance le sujet, trois retouches attendent 800 ms après
   assert.equal(h.appels.analyses, 3);
 });
 
+test('7.1 une retouche relance le sujet même quand Figma rend un nouvel objet de page à chaque lecture', async () => {
+  const composant = selectionDe('a');
+  const h = ouvrir([composant]);
+  const page = Object.assign(h.runtime.currentPage, { id: '0:1' });
+  Object.defineProperty(h.runtime, 'currentPage', { get: () => ({ ...page }), set() {}, configurable: true });
+  await h.envoyer({ type: 'analyser-composant', operation: 1 });
+  h.retoucher({ id: 'fond', parent: { id: 'variant', parent: composant } });
+  await h.attendreLesRetouches();
+  assert.equal(h.appels.analyses, 2);
+});
+
 test('7.1 une retouche du dessin scellé transmet le nouveau jugement sans geste du designer', async () => {
   const b = ouvrirUnJeu();
   b.sceauDuJeu(await sceauPose(b));
