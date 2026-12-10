@@ -129,10 +129,15 @@ après 800 ms sans nouveau `nodechange`. Le jeu, ses variantes et leurs calques
 appartiennent au sujet. Un changement hors du sujet ne relance rien.
 Pendant une analyse, une publication ou une création des règles, les retouches
 ne relancent rien. Dans la recette 6.7, Figma n’a émis aucun `nodechange`, même
-à une écoute posée après `loadAsync`. L’Exporter relit donc l’empreinte du
-composant affiché toutes les 1,5 s quand rien ne court. Elle se lit au début de
-chaque analyse, et une empreinte différente relance l’analyse après 800 ms.
-Cette relecture couvre aussi une pièce interne retouchée sur une autre page.
+à une écoute posée après `loadAsync`. L’Exporter relit donc le composant
+affiché toutes les 1,5 s quand rien ne court. Il compare l’export JSON de Figma
+(`JSON_REST_V1`) du composant et des maîtres locaux de ses pièces, plus le
+sceau et les clés d’Ignorer, que l’export ne porte pas. Un appel par nœud
+remplace les lectures de la projection. La signature se lit au début de chaque
+analyse, et une signature différente relance l’analyse après 800 ms. L’analyse
+relancée recalcule l’empreinte du sceau. Un déplacement du composant relance
+aussi l’analyse. La relecture couvre une pièce interne retouchée sur une autre
+page et un sceau posé par Architect pendant que l’Exporter est ouvert.
 Une panne de configuration laisse téléchargeable le fichier déjà produit.
 
 L'analyse d'un composant compare chaque référence du contrat au `tokens.json`

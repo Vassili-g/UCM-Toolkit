@@ -748,6 +748,15 @@ test('7.1 sans aucun nodechange, la relecture du dessin voit la retouche et tran
   assert.equal([...b.h.temporisations.keys()].filter((id) => b.h.delais.get(id) === 1500).length, 1, 'une seule relecture reste programmée');
 });
 
+test('7.1 un sceau posé par Architect pendant que l’Exporter est ouvert est vu à la relecture', async () => {
+  const b = ouvrirUnJeu();
+  await b.analyser(contratSerialise());
+  assert.deepEqual(jugementsEnvoyes(b), ['absent']);
+  b.sceauDuJeu(await sceauPose(b));
+  await laisserRelire(b.h);
+  assert.deepEqual(jugementsEnvoyes(b), ['absent', 'valide']);
+});
+
 test('7.1 la suppression d’un calque du composant analysé relance l’analyse', async () => {
   const calque = { id: 'fond', type: 'FRAME', children: [] };
   const variante = { id: 'variante', type: 'COMPONENT', children: [calque] };
@@ -2342,6 +2351,8 @@ function jeuDeVariants() {
       if (cle === 'ecritures') return cible.ecritures;
       if (cle === 'getSharedPluginData') return (espace: string, nom: string) => donnees.get(`${espace}|${nom}`) ?? '';
       if (cle === 'setSharedPluginData') return () => { cible.ecritures += 1; };
+      // L'export JSON de Figma : le double rend l'état courant du document fabriqué, que la relecture compare.
+      if (cle === 'exportAsync') return async () => ({ document: JSON.parse(JSON.stringify(document)) });
       return Reflect.get(relire().calque('jeu'), cle);
     },
   });
