@@ -265,6 +265,7 @@ export const REGLES: Regle[] = [
     exceptions: [
       { fichier: 'packages/plugin-architect/src/sandbox/capture.ts', raison: 'inventorie les propriétés Figma lues par la capture, dont les champs de texte, sans décider de leur nature' },
       { fichier: 'packages/plugin-architect/src/composant.ts', raison: 'le noyau n’importe pas le kit ; consommateurs.test.ts compare sa liste à celle du référentiel' },
+      { fichier: 'packages/kit/src/protocoles/empreinteDuComposant.ts', raison: 'liste fermée des champs de `getStyledTextSegments` que l’empreinte hache (`fontName`, `textCase`, `textStyleId`), pas les champs liables du référentiel' },
     ],
   },
   {

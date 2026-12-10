@@ -7,6 +7,7 @@
  * Chaque règle de normalisation s'écrit ici, une fois : nombres à deux décimales, couleurs en entiers de 0 à 255,
  * valeur liée remplacée par l'identifiant de sa variable, suffixe `#…` retiré des noms de propriétés de composant.
  */
+import { versOctet } from '../emplois/couleur.js';
 import { canoniser, sha256 } from './sceau.js';
 
 /** Une valeur de la projection : ce que `JSON.stringify` représente sans perte. */
@@ -209,10 +210,6 @@ export function arrondirLeNombre(nombre: number): number {
   return Object.is(arrondi, -0) ? 0 : arrondi;
 }
 
-/** Un canal de couleur de 0 à 1 en entier de 0 à 255 : l'arrondi à deux décimales laisserait passer un cran de hex brut. */
-function canal(valeur: number): number {
-  return Math.min(255, Math.max(0, Math.round(valeur * 255)));
-}
 
 /** Le nom d'une propriété de composant sans le suffixe `#12:3` que Figma génère. */
 export function sansSuffixeDePropriete(nom: string): string {
@@ -228,8 +225,8 @@ function estUneCouleur(valeur: unknown): valeur is { r: number; g: number; b: nu
 }
 
 function normaliserLaCouleur(couleur: { r: number; g: number; b: number; a?: unknown }): Record<string, number> {
-  const normalisee: Record<string, number> = { r: canal(couleur.r), g: canal(couleur.g), b: canal(couleur.b) };
-  if (typeof couleur.a === 'number') normalisee.a = canal(couleur.a);
+  const normalisee: Record<string, number> = { r: versOctet(couleur.r), g: versOctet(couleur.g), b: versOctet(couleur.b) };
+  if (typeof couleur.a === 'number') normalisee.a = versOctet(couleur.a);
   return normalisee;
 }
 
