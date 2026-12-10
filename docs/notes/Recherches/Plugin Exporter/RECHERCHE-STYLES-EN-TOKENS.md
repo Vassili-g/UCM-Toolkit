@@ -1,0 +1,134 @@
+# Publier les styles Figma en tokens
+
+Recherche de P23. Elle répond à la question du mainteneur : faut-il lire les styles locaux du fichier (texte, ombres, dégradés) et les publier dans `tokens.json`, et comment le designer les choisit dans le mode Tokens.
+
+Sources : deux recherches documentaires (formats DTCG 2025.10, Style Dictionary 5, Tokens Studio, MUI ; API des styles de Figma), puis une analyse profonde de Codex sur le code de l'Exporter, du kit et de la CLI. Ces trois documents restent sur le poste du mainteneur, avec les relevés du fichier client.
+
+## 1. La réponse
+
+Oui, l'Exporter peut publier les styles locaux de texte, d'ombre et de dégradé. Chaque style devient une feuille composée DTCG (`typography`, `shadow`, `gradient`). Un champ lié à une variable cite le token de cette variable, donc la valeur suit ses modes. Un champ en dur s'écrit en valeur.
+
+L'intuition du mainteneur se vérifie sur les styles de texte. Ils sont rangés en dossiers, et la famille de police et le style de police sont liés à des variables. La taille, l'interligne et l'espacement des lettres sont en dur : le relevé d'identité ne trouve aucune liaison pour ces trois champs. Pour les ombres et le dégradé, le relevé actuel ne dit rien. Un nouveau relevé est prêt (section 5).
+
+Le travail est gros, comparable à la moitié de P23. Le kit, la garde de 1.17, la liste des changements, `ucm check` et la génération CSS ne connaissent aujourd'hui que des valeurs simples. Sans eux, un style publié passerait sans contrôle, ou la CLI le refuserait.
+
+## 2. Ce que l'API de Figma permet
+
+- Elle rend les styles locaux de chaque sorte : texte, effet, peinture, grille. Elle ne rend pas la liste des styles d'une library : un style distant se lit seulement par sa clé, déjà connue.
+- Un style n'a pas de modes. Seule une variable liée en a. Un style de texte dont la taille est en dur a donc une seule taille dans tous les modes.
+- Les champs liables d'un style de texte sont la famille de police, le style de police, la graisse, la taille, l'interligne, l'espacement des lettres, l'espacement et le retrait des paragraphes. Une ombre lie sa couleur, son décalage, son flou et son étalement. Un dégradé lie la couleur de chaque arrêt.
+- Les dossiers d'un style viennent de son nom découpé par `/`. Un dossier n'a pas d'identifiant : un dossier renommé apparaît comme un dossier nouveau.
+
+## 3. La forme publiée
+
+Les styles vont sous un groupe réservé `styles`, une branche par sorte. Une collection publiée qui commencerait par `styles` bloque la publication. Exemples, aux valeurs inventées :
+
+```json
+"styles": {
+  "typography": {
+    "desktop": {
+      "body": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{layout.font-family.body}",
+          "fontWeight": 600,
+          "fontSize": { "value": 18, "unit": "px" },
+          "lineHeight": 1.5,
+          "letterSpacing": { "value": 0, "unit": "px" }
+        }
+      }
+    }
+  },
+  "shadow": {
+    "card": {
+      "$type": "shadow",
+      "$value": [{ "color": "{theme.shadow.color}", "offsetX": { "value": 0, "unit": "px" }, "offsetY": { "value": 4, "unit": "px" }, "blur": { "value": 12, "unit": "px" }, "spread": { "value": 0, "unit": "px" }, "inset": false }]
+    }
+  }
+}
+```
+
+Les conversions suivent DTCG 2025.10 :
+
+| Champ Figma | Publié |
+|---|---|
+| Taille | dimension en px, ou référence au token lié |
+| Interligne en px | nombre, hauteur divisée par la taille ; la valeur en px reste dans une extension |
+| Interligne en % | nombre, divisé par 100 |
+| Interligne « Auto » | aucune valeur DTCG ne le représente : le style bloque (question Q4) |
+| Espacement des lettres en % | dimension en px, taille × pourcentage ; le pourcentage reste dans l'extension |
+| Style de police (« Bold ») | graisse numérique par la table du kit (`poidsDeGraisse`) ; un nom inconnu bloque |
+| Ombre portée, ombre interne | `inset` faux, `inset` vrai ; plusieurs ombres gardent leur ordre |
+| Flou de calque ou d'arrière-plan | aucune forme DTCG : le style bloque |
+| Dégradé | tableau d'arrêts (couleur, position) ; le type et la géométrie restent dans l'extension |
+
+DTCG n'a pas de champ pour la casse, la décoration, l'espacement et le retrait des paragraphes, ni pour la géométrie d'un dégradé. Une extension `com.ucm.figmaStyle` les porte, pour ne perdre aucune donnée. Elle n'écrit que les valeurs différentes du défaut de Figma.
+
+Les modes suivent la règle déjà livrée par D2. Un champ lié à une variable d'une collection exclue reçoit la variable publiée la plus proche, ou sa valeur finale. Si cette valeur change d'un mode à l'autre, le style bloque, comme une variable aujourd'hui (règle zéro perte de 1.7).
+
+## 4. L'écran du mode Tokens
+
+Les styles prennent la forme des collections, déjà validée : une carte par sorte, avec sa case, son compte et ses dossiers en rangées cochables. Une section « Styles » se place entre les collections et les libraries.
+
+```text
+┌ UCM Exporter        [Tokens]  Composant      Actualiser ┐
+│ ▸ Changements depuis la dernière publication        3   │
+│                                                          │
+│ Collections                                              │
+│ [x] Layout        80 variables · 4 modes             ▸   │
+│ [ ] Primitives   120 variables                       ▸   │
+│                                                          │
+│ Styles                                                   │
+│ [-] Textes        10 styles sur 12                   ▾   │
+│     [x] Desktop                                     5    │
+│     [x] Mobile                                      5    │
+│     [ ] Print                                       2    │
+│ [x] Ombres        4 styles                           ▸   │
+│ [ ] Dégradés      1 style                            ▸   │
+│                                                          │
+│ Libraries                                                │
+│ [ ] Foundation    3 variables citées                 ▸   │
+├──────────────────────────────────────────────────────────┤
+│ 240 variables et 14 styles → dépôt                       │
+│                                             [Publier]    │
+└──────────────────────────────────────────────────────────┘
+```
+
+- Le dossier est l'unité de choix, comme pour une collection. Un style sans dossier a sa rangée « Sans dossier ».
+- Un style qui bloque (interligne « Auto », flou, police inconnue, valeur perdue entre deux modes) s'affiche dans les alertes du fichier, avec le style, le champ et le geste. Par exemple : « Le style “Desktop / Body” perd sa taille quand la collection “Layout” est exclue. Gardez cette collection ou décochez le dossier “Desktop”. »
+- La bande des changements groupe les styles par sorte, comme les collections. Une ligne modifiée nomme le champ : « Desktop / Body, taille 18 px → 20 px ».
+- Un style de couleur n'a pas de carte : une couleur passe déjà par les variables (question Q2).
+
+## 5. Le relevé à lancer dans Figma
+
+Le plugin de relevé est prêt dans `_local/p23/styles/releve-styles/`. Il lit les styles des quatre sortes, leurs dossiers, leurs liaisons et les valeurs des variables liées dans chaque mode. Il n'écrit rien dans le fichier.
+
+1. Dans Figma, ouvrir le fichier du client.
+2. Menu Plugins, Développement, « Importer un plugin depuis un manifeste », puis choisir `_local/p23/styles/releve-styles/manifest.json`.
+3. Lancer le plugin, puis télécharger le JSON dans `_local/p23/styles/releve-styles/resultats/`.
+
+Le relevé tranche ce que la section 1 laisse ouvert : comptes réels, unités des interlignes, liaisons des ombres et du dégradé, présence d'un interligne « Auto » ou d'un flou.
+
+## 6. Les étapes de réalisation
+
+1. Relevé du fichier et réponses aux questions.
+2. Forme dans `FORMAT.md` et les types du kit, avec une version 4 du format de tokens : une CLI de format 3 refuse les valeurs composées.
+3. Lecture et contrôle des composés dans le kit : références imbriquées, modes, garde.
+4. Lecture des styles par l'Exporter, en une seule passe avec celle qui sert déjà à reconnaître les familles de tokens.
+5. Choix du designer : cartes, dossiers, rangement sur le poste.
+6. Construction des typographies, puis des ombres et dégradés, avec un test de chaque conversion.
+7. Garde de 1.17 étendue aux champs des composés.
+8. CSS et `ucm check` pour les composés.
+9. Bande des changements et textes.
+10. Vérification et publication des trois paquets ensemble.
+
+## 7. Questions au mainteneur
+
+| # | Question | Recommandation |
+|---|---|---|
+| Q1 | Les styles entrent-ils dans P23 avant sa publication, ou dans une suite après 8.3 ? | Après 8.3. Le mode Tokens des variables est presque fini. Le développeur garde sa sortie actuelle pour les styles jusqu'à la suite. |
+| Q2 | Quelles sortes publier ? | Textes, ombres et dégradés. Pas les styles de couleur, déjà couverts par les variables. Pas les grilles. |
+| Q3 | Quand le plugin est mis à jour, les nouvelles cartes de styles arrivent-elles cochées ? | Décochées, avec une alerte « à vérifier ». Une publication ne change pas sans un choix du designer. |
+| Q4 | Un style à l'interligne « Auto » : bloquer, ou écrire `normal` ? | Bloquer avec le geste « donnez un interligne en px ou en % ». Inventer une valeur perd la donnée. |
+| Q5 | Un dossier mêle un style publiable et un style bloquant : faut-il une case par style ? | Non. Le designer corrige le style dans Figma ou décoche le dossier. |
+| Q6 | Le développeur fournit-il la table de ses variantes MUI (styles de texte vers `h1`, `body1`…) et des ombres vers les niveaux du thème ? | Oui, à lui demander. Le plugin publie les noms Figma, la conversion vers MUI reste chez le développeur. |
