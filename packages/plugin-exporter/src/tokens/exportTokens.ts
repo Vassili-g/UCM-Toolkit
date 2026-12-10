@@ -61,6 +61,7 @@ import { serializeJson } from 'ucm-plugin-socle/src/composant/contract/serialize
 import { noterLesParties, partiesDe, pointDe, pousserSansNode } from 'ucm-plugin-socle/src/composant/contract/localisation';
 import type { Constat, PointACorriger } from 'ucm-plugin-socle/src/composant/contract/localisation';
 import type { Annonce } from 'ucm-plugin-socle/src/composant/annonce';
+import { contexteDeLaFeuille, contextesDuFichierComplet } from './garde';
 
 /** Ce que la commande renvoie à l'UI : le fichier à télécharger + un bilan. */
 export type TokensExport = {
@@ -1899,15 +1900,7 @@ function modesPerdus(
   const axesFiltres = axesDe(reduit);
   const indexComplet = indexerTokensDtcg(complet) as Map<string, Feuille>;
   const indexFiltre = indexerTokensDtcg(reduit) as Map<string, Feuille>;
-  const noms = new Set(Object.values(axesComplets).flatMap((axe) => axe.modes));
-  const contextes: Record<string, string>[] = [{}];
-  for (const nom of noms) {
-    const contexte = Object.fromEntries(Object.entries(axesComplets).filter(([, axe]) => axe.modes.includes(nom)).map(([cle]) => [cle, nom]));
-    contextes.push(contexte);
-    for (const [cle, axe] of Object.entries(axesComplets)) {
-      for (const extension of Object.keys(axe.extensions ?? {})) contextes.push({ ...contexte, [axeDesExtensions(cle)]: extension });
-    }
-  }
+  const contextes = contextesDuFichierComplet(complet);
   const contexteFiltre = (contexte: Record<string, string>) => Object.fromEntries(Object.entries(contexte).filter(([cle, valeur]) => {
     for (const [nom, axe] of Object.entries(axesFiltres)) {
       if (cle === nom) return axe.modes.includes(valeur);
@@ -1934,7 +1927,8 @@ function modesPerdus(
       };
       return [chemin, { $extensions: document.$extensions, feuille, composition }] as const;
     }));
-    const lire = (chemin: string, contexte: Record<string, string>, vus = new Set<string>()): Lecture => {
+    const lire = (chemin: string, contexteDemande: Record<string, string>, vus = new Set<string>()): Lecture => {
+      const contexte = contexteDeLaFeuille(document, chemin, contexteDemande);
       const cle = `${chemin}\u0000${JSON.stringify(contexte)}`;
       if (vus.has(chemin)) return { valeur: null, dependances: new Set() };
       const connue = memoire.get(cle);
@@ -2006,7 +2000,12 @@ function modesPerdus(
     const nomAxe = indexComplet.get(chemin)?.$extensions?.[EXTENSION_AXE_TOKENS];
     const axe = typeof nomAxe === 'string' ? axesComplets[nomAxe] : undefined;
     const axeFiltre = typeof nomAxe === 'string' ? axesFiltres[nomAxe] : undefined;
+    // Deux contextes qui ne diffèrent que par des axes que la feuille n'atteint pas rendent la même comparaison.
+    const compares = new Set<string>();
     for (const contexte of contextes) {
+      const cleDuContexte = JSON.stringify(contexteDeLaFeuille(complet, chemin, contexte));
+      if (compares.has(cleDuContexte)) continue;
+      compares.add(cleDuContexte);
       if (axe) {
         const mode = contexte[nomAxe];
         if (mode !== undefined && !(axeFiltre?.modes ?? [axe.default]).includes(mode)) continue;
@@ -2062,6 +2061,43 @@ function modesPerdus(
  * Dit chaque collection dont des modes se perdent, et les variables exportées qui la citent. Un point bloquant :
  * ce qu'il décrit n'est pas dans le fichier, et rien d'autre ne le dit. Une ligne par variable, avec sa collection.
  */
+/**
+ * Dit chaque variable publiée dont la valeur manque dans un mode : un `null` du fichier, valeur par défaut, mode ou surcharge
+ * d'extension. Un point bloquant, décidé par le mainteneur à la recette 8.4 de P23 : aucune valeur absente ne part vers le
+ * développeur. Les constats de la cause (cible introuvable, boucle, mode sans valeur, easing sans courbe, collision) restent.
+ */
+function constaterLesValeursAbsentes(
+  tree: DtcgTree,
+  variableByPath: ReadonlyMap<string, Variable>,
+  collectionById: ReadonlyMap<string, VariableCollection>,
+  warnings: string[],
+): void {
+  const elements: string[] = [];
+  for (const [chemin, feuille] of indexerTokensDtcg(tree) as Map<string, { $value: unknown; $extensions?: Record<string, any> }>) {
+    const variable = variableByPath.get(chemin);
+    const collection = variable ? collectionById.get(variable.variableCollectionId) : undefined;
+    if (!variable || !collection) continue;
+    const nomFigma = (nom: string) => collection.modes.find((mode) => normalizeName(mode.name) === nom)?.name ?? nom;
+    const modes = new Set<string>();
+    const parMode = feuille.$extensions?.[EXTENSION_MODES_TOKENS] as Record<string, unknown> | undefined;
+    if (parMode) Object.entries(parMode).forEach(([nom, valeur]) => { if (valeur === null) modes.add(nomFigma(nom)); });
+    else if (feuille.$value === null) modes.add(collection.modes.find((mode) => mode.modeId === collection.defaultModeId)?.name ?? '');
+    for (const [extension, valeurs] of Object.entries((feuille.$extensions?.[EXTENSION_SURCHARGES_TOKENS] ?? {}) as Record<string, Record<string, unknown>>)) {
+      Object.entries(valeurs).forEach(([nom, valeur]) => { if (valeur === null) modes.add(`${extension}, ${nomFigma(nom)}`); });
+    }
+    if (modes.size > 0) elements.push(`${collection.name} / ${variable.name} (${[...modes].join(', ')})`);
+  }
+  if (elements.length === 0) return;
+  warnings.push(noterLesParties(warnings, {
+    severite: 'danger',
+    famille: 'fichier',
+    titre: elements.length === 1 ? 'Une variable publiée n’a pas de valeur dans un mode :' : 'Des variables publiées n’ont pas de valeur dans un mode :',
+    elements: elements.sort(),
+    impact: 'Le développeur ne recevrait aucune valeur pour ces modes.',
+    action: 'Dans la fenêtre Variables de Figma, liez chaque variable à une variable qui existe ou donnez-lui une valeur. Les alertes du fichier nomment la cause. Actualisez ensuite dans le plugin.',
+  }));
+}
+
 function constaterLesModesPerdus(pertes: ReadonlyMap<string, PerteDeModes>, ctx: ExportContext, warnings: string[]): void {
   const parNom = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
   for (const { collection, variables } of [...pertes.values()].sort((a, b) => parNom(a.collection.name, b.collection.name))) {
@@ -2539,6 +2575,7 @@ function construireSansLesPertes(lecture: LectureDesVariables, choix?: EtatDuCho
   }
   constatsDeTypesParMode(feuillesAModes, typeParChemin, variableByPath, axes, warnings);
   constatsDeNomsCss([...typeParChemin.keys()], variableByPath, warnings);
+  constaterLesValeursAbsentes(tree, variableByPath, collectionById, warnings);
 
   // La marque s'écrit une fois, à la racine et avant les groupes. Une `Map` tient
   // cet ordre même devant une collection au nom entier, qu'un objet rangerait

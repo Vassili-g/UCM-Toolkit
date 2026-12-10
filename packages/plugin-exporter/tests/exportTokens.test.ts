@@ -805,7 +805,11 @@ test('une surcharge d’extension qui vise une variable supprimée est dite comm
   const exporte = await exporterLeFichier({ fichier: { collections: [couleur, marque], variables, textStyles: [] } });
 
   assert.deepEqual(JSON.parse(exporte.content).color.surface.$extensions['com.ucm.extensions'], { 'marque-b': { dark: null } });
-  assert.deepEqual(exporte.warnings, [phraseDeLAliasManquant('surface')]);
+  // La cause, puis le point bloquant de la valeur absente (recette 8.4 de P23), qui nomme la rangée et le mode.
+  assert.equal(exporte.warnings[0], phraseDeLAliasManquant('surface'));
+  assert.equal(exporte.warnings.length, 2);
+  assert.equal(exporte.parties.get(exporte.warnings[1])?.severite, 'danger');
+  assert.deepEqual(exporte.parties.get(exporte.warnings[1])?.elements, ['Color / surface (marque-b, Dark)']);
 });
 
 test('buildLeaf n’avertit plus d’un alias dont la cible manque : l’export le fait une fois par le kit', () => {

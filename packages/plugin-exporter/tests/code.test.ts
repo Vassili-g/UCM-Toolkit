@@ -43,6 +43,9 @@ import { cocherUneCollection, rangerLeChoix, rapprocherLeChoix } from '../src/to
 import { releverLesCollections } from '../src/tokens/collections';
 import { forgeEnMemoire } from './aides/forgeEnMemoire';
 import { alias, fichierDeVariables, variable as variableDeTest } from './fichierDeVariables';
+
+/** Les variables de `fichierDeVariables()` dont un mode n'a pas de valeur, que le banc de publication retire. */
+const SANS_VALEUR_DANS_UN_MODE = new Set(['incomplet', 'couleur-orpheline', 'poids-orphelin', 'easing-orpheline']);
 import type { ReleveDeSource } from 'ucm-plugin-socle/src/composant/contract/extractRules';
 import type { ModeleDeRegles } from 'ucm-plugin-socle/src/composant/template/modele';
 import type { PluginMessage, UiRequest } from '../src/messages';
@@ -106,7 +109,9 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false) {
   const delais = new Map<number, number>();
   let prochainTimer = 0;
   const stockage = new Map<string, unknown>();
-  const fichier = avecDesCles(fichierDeVariables());
+  // Une variable sans valeur dans un mode bloque la publication (recette 8.4 de P23) : le banc publie un fichier sans elles.
+  const fichierComplet = fichierDeVariables();
+  const fichier = avecDesCles({ ...fichierComplet, variables: fichierComplet.variables.filter(({ id }) => !SANS_VALEUR_DANS_UN_MODE.has(id)) });
   const lecturesDuMode = { fichiers: [] as string[], demandes: 0, variables: 0 };
   const forge = forgeEnMemoire({ main: {} });
   const lireFichier = forge.lireFichier;

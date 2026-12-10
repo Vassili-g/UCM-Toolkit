@@ -2045,8 +2045,14 @@ sans la lire : l'export n'a alors que sa `key`, dans un identifiant
 l'export refuse la publication, car aucun fichier juste n'en sort. Le point
 bloquant nomme les variables locales dont la chaîne atteint la cible, et leur
 collection. Une cible illisible que seule une collection exclue atteint ne
-bloque rien. Un alias vers une variable locale supprimée garde son constat, qui
-ne bloque pas.
+bloque rien.
+
+**Une valeur absente.** Une feuille publiée dont `$value`, un mode ou une
+surcharge vaut `null` refuse la publication et le téléchargement. Le point
+bloquant nomme chaque variable et ses modes sans valeur. Le constat de la cause
+reste : alias vers une variable supprimée, boucle, mode sans valeur, easing sans
+courbe, collision. Le format garde `null` pour un fichier construit hors de la
+publication.
 
 `com.ucm.formatVersion` ne monte pas pour `com.ucm.selection`, `com.ucm.id` ni
 pour D2 : le fichier d'un export sans choix ne change qu'à `com.ucm.id` près,

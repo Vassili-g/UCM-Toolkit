@@ -14,7 +14,22 @@ export const cleDuPoint = (point: PointACorriger): string =>
  * Les points bloquants de `sortie` que `reference` (l'export complet du même fichier) ne porte pas : un point déjà présent
  * dans l'export complet n'est pas une perte due au choix.
  */
-export function bloquantsAbsentsDe(sortie: TokensExport, reference: TokensExport): PointACorriger[] {
+export function bloquantsAbsentsDe(
+  sortie: TokensExport,
+  reference: TokensExport,
+  dejaSansValeur: (variable: string) => boolean = () => false,
+): PointACorriger[] {
   const connus = new Set(bloquantsDe(reference).map(cleDuPoint));
-  return bloquantsDe(sortie).filter((point) => !connus.has(cleDuPoint(point)));
+  // Le point des valeurs absentes liste toutes les variables du fichier en un seul point : un choix en garde une partie.
+  // Seules les variables que l'export complet ne nomme pas sont dues au choix. Une feuille qui cite, dans l'export complet,
+  // une feuille sans valeur n'y est pas nommée : `dejaSansValeur` la reconnaît par sa valeur finale (« Collection / variable »).
+  const absentesConnues = new Set(bloquantsDe(reference).filter(estLePointDesValeursAbsentes).flatMap((point) => point.elements ?? []));
+  return bloquantsDe(sortie).flatMap((point) => {
+    if (!estLePointDesValeursAbsentes(point)) return connus.has(cleDuPoint(point)) ? [] : [point];
+    const nouvelles = (point.elements ?? []).filter((element) => !absentesConnues.has(element) && !dejaSansValeur(element.replace(/ \([^()]*\)$/, '')));
+    return nouvelles.length > 0 ? [{ ...point, elements: nouvelles }] : [];
+  });
 }
+
+/** Le point bloquant des feuilles publiées sans valeur dans un mode (recette 8.4 de P23). */
+export const estLePointDesValeursAbsentes = (point: PointACorriger): boolean => point.titre.includes('pas de valeur dans un mode');

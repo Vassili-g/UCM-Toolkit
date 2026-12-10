@@ -222,6 +222,10 @@ test('aucun nom normalisé d’un élément exclu n’apparaît dans le fichier,
   assert.equal(sortie.warnings.some((phrase) => /zebra|quartz|indigo|corail|ocre/i.test(phrase)), false);
 });
 
+/** Les éléments du point bloquant des valeurs absentes, ou une liste vide sans ce point. */
+const valeursAbsentes = (sortie: ReturnType<typeof construireLesTokens>): string[] => [...sortie.parties.values()]
+  .find((point) => point.severite === 'danger' && point.titre.includes('pas de valeur dans un mode'))?.elements ?? [];
+
 test('les constats ne portent que sur ce qui est exporté', () => {
   const brands = collection('brands', 'Brands', ['Clair', 'Sombre'], 'Clair');
   const ecartee = collection('ecartee', 'Ecartee', ['Mode 1']);
@@ -247,7 +251,10 @@ test('les constats ne portent que sur ce qui est exporté', () => {
   const orpheline = variable(gardee, 'g-orphelin', 'couleur/orpheline', 'COLOR', [alias('absente'), rgba(0, 0, 0, 1)]);
   const lecture2 = lectureDuFichier(avecDesCles({ collections: [gardee], variables: [orpheline], textStyles: [] }));
   const { etat: etat2, releve: releve2 } = choixDe(lecture2);
-  assert.equal(construireLesTokens(lecture2, cocherUnMode(etat2, 'gardee', 'Sombre', false, releve2)).warnings.length, 1);
+  // La cause, puis le point bloquant de la valeur absente (recette 8.4 de P23).
+  const sortie2 = construireLesTokens(lecture2, cocherUnMode(etat2, 'gardee', 'Sombre', false, releve2));
+  assert.equal(sortie2.warnings.length, 2, sortie2.warnings.join('\n'));
+  assert.deepEqual(valeursAbsentes(sortie2), ['Gardee / couleur/orpheline (Clair)']);
 });
 
 test('un alias absent d’un mode exclu n’est pas dit, le même alias dans un mode gardé l’est', () => {
@@ -255,7 +262,9 @@ test('un alias absent d’un mode exclu n’est pas dit, le même alias dans un 
   const orpheline = variable(gardee, 'g-orphelin', 'couleur/orpheline', 'COLOR', [rgba(0, 0, 0, 1), alias('absente')]);
   const lecture = lectureDuFichier(avecDesCles({ collections: [gardee], variables: [orpheline], textStyles: [] }));
   const { etat, releve } = choixDe(lecture);
-  assert.equal(construireLesTokens(lecture, etat).warnings.length, 1);
+  const complet = construireLesTokens(lecture, etat);
+  assert.equal(complet.warnings.length, 2, complet.warnings.join('\n'));
+  assert.deepEqual(valeursAbsentes(complet), ['Gardee / couleur/orpheline (Sombre)']);
   assert.deepEqual(construireLesTokens(lecture, cocherUnMode(etat, 'gardee', 'Sombre', false, releve)).warnings, []);
 });
 
