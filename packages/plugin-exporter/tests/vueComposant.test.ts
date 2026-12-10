@@ -33,6 +33,62 @@ function lancer(t: InterfaceMontee, sujet: ReturnType<typeof cible>, operation: 
   t.recevoir({ ...sujet });
 }
 
+const jeuEnAnalyse = cible([{ type: 'COMPONENT_SET', name: 'Card', jeu: {
+  proprietes: [{ nom: 'Size', type: 'VARIANT', valeurs: ['Small', 'Large'], defaut: 'Small' }],
+  variants: [{ valeurs: { Size: 'Small' } }, { valeurs: { Size: 'Large' } }],
+} }], '2:2');
+
+test('pendant l’analyse du jeu, la carte précède la jauge et omet les données inconnues', () => {
+  const t = ouvrir();
+  lancer(t, jeuEnAnalyse, 1);
+  const carte = comme(vue(t).querySelector('.carte-composant'));
+  assert.equal(carte.querySelector('h2')?.textContent, 'Card');
+  assert.equal(carte.querySelector('.cc-sous')?.textContent, 'Component set');
+  assert.deepEqual(carte.querySelectorAll('dt').map((e) => e.textContent), ['Variants']);
+  assert.deepEqual(carte.querySelectorAll('dd').map((e) => e.textContent), ['2']);
+  assert.equal(carte.querySelector('.cc-chemin'), null);
+  const resultat = comme(vue(t).querySelector('.resultat-composant'));
+  assert.equal(resultat.hidden, false);
+  assert.equal(resultat.childNodes[0], carte);
+  assert.equal(comme(resultat.childNodes[1]).classList.contains('progression'), true);
+});
+
+test('pendant l’analyse du composant seul, la carte omet les chiffres et le fichier', () => {
+  const t = ouvrir();
+  lancer(t, cible([{ type: 'COMPONENT', name: 'Badge' }], '3:3'), 1);
+  const carte = comme(vue(t).querySelector('.carte-composant'));
+  assert.equal(carte.querySelector('h2')?.textContent, 'Badge');
+  assert.equal(carte.querySelector('.cc-sous')?.textContent, 'Component');
+  assert.equal(carte.querySelector('.cc-chiffres'), null);
+  assert.equal(carte.querySelector('.cc-chemin'), null);
+});
+
+test('la fin de l’analyse complète la carte au même rang', () => {
+  const t = ouvrir();
+  lancer(t, jeuEnAnalyse, 1);
+  assert.ok(vue(t).querySelector('.carte-composant'));
+  t.recevoir({ type: 'resume-composant', filename: 'Panel.contract.json', chemin: 'components/Panel/Panel.contract.json', variants: 2, tokens: 7, pieces: 3, controles: [], operation: 1 });
+  t.recevoir({ type: 'verdict', code: 'a-publier', etat: '', texte: 'Prêt.', action: 'Publier le composant', operation: 1 });
+  const resultat = comme(vue(t).querySelector('.resultat-composant'));
+  const carte = comme(resultat.querySelector('.carte-composant'));
+  assert.equal(resultat.childNodes[0], carte);
+  assert.deepEqual(carte.querySelectorAll('dd').map((e) => e.textContent), ['2', '7', '3']);
+  assert.equal(carte.querySelector('.cc-chemin')?.textContent, 'components/Panel/Panel.contract.json');
+  assert.equal(comme(resultat.childNodes[1]).classList.contains('alerte'), true);
+});
+
+test('pendant l’analyse, la carte suit la nouvelle sélection', () => {
+  const t = ouvrir();
+  lancer(t, jeuEnAnalyse, 1);
+  lancer(t, cible([{ type: 'COMPONENT', name: 'Badge' }], '3:3'), 2);
+  const carte = comme(vue(t).querySelector('.carte-composant'));
+  assert.equal(carte.querySelector('h2')?.textContent, 'Badge');
+  assert.equal(carte.querySelector('.cc-sous')?.textContent, 'Component');
+  assert.equal(carte.querySelector('.cc-chiffres'), null);
+  assert.equal(carte.querySelector('.cc-chemin'), null);
+  assert.equal(vue(t).querySelectorAll('.carte-composant').length, 1);
+});
+
 test('sans analyse, l’écran dit quoi sélectionner, sans pied ni Actualiser', () => {
   const t = ouvrir();
   t.recevoir(cibleVide);
@@ -259,14 +315,15 @@ function analyse(sceau: string | null) {
   return t;
 }
 
-test('sans sceau valide, le pied est désactivé avec la raison et renvoie vers UCM Architect', () => {
-  const t = analyse('non-valide');
+for (const cause of ['absent', 'illisible', 'futur', 'perime-empreinte', 'perime-ignores', 'perime-version'] as const) {
+test(`7.2 le pied rend la ligne courte de ${cause}`, () => {
+  const t = analyse(cause);
   assert.equal(pied(t).hidden, false);
-  assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, TEXTES.publication.raisons.sansSceauValide);
-  assert.equal(TEXTES.publication.raisons.sansSceauValide, 'Pas encore validé pour l’export. Ouvrez ce composant dans UCM Architect.');
+  assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, TEXTES.publication.sceau[cause].court);
   assert.equal(boutonsDuPied(t).length, 1);
   assert.equal(boutonsDuPied(t)[0]!.disabled, true);
 });
+}
 
 test('un sceau valide laisse le pied prêt', () => {
   const t = analyse('valide');

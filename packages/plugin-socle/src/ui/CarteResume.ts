@@ -6,7 +6,7 @@ export interface DescriptionDeResume {
   genre: string;
   signe: string;
   chiffres: readonly { libelle: string; valeur: number }[];
-  chemin: string;
+  chemin?: string;
 }
 
 /** Le dossier reste gris, le fichier prend le poids du texte. */
@@ -48,6 +48,8 @@ export function creerCarteResume({ nom, genre, signe, chiffres, chemin }: Descri
     bloc.append(etiquette, valeur);
     nombres.append(bloc);
   }
-  carte.append(tete, nombres, creerCheminDeFichier(chemin));
+  carte.append(tete);
+  if (chiffres.length) carte.append(nombres);
+  if (chemin !== undefined) carte.append(creerCheminDeFichier(chemin));
   return carte;
 }

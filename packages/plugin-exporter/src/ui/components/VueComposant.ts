@@ -1,7 +1,7 @@
 /**
  * La vue du mode Composant, sous la barre et au-dessus du pied. Avant l'analyse, elle invite à sélectionner un composant.
- * L'analyse nomme son sujet et avance une jauge. Son résumé remplace le sujet par une carte, puis un constat et les seuls
- * contrôles effectués. La publication montre ses étapes, son résultat ou son échec avec le téléchargement de secours.
+ * L'analyse montre la carte du sujet avec les données de sélection, puis la jauge. Son résumé complète la carte, puis pose un
+ * constat et les seuls contrôles effectués. La publication montre ses étapes, son résultat ou son échec avec le téléchargement de secours.
  *
  * Les offres de création des règles d'usage restent sous le nom. Le sujet affiché est le dernier composant analysé : une
  * sélection hors composant ne l'efface pas.
@@ -188,11 +188,12 @@ export function createVueComposant({ onCreer, onConfiguration, onTokens, onOuvri
   let identique: string | null = null;
 
   function rendreResume() {
-    resultat.hidden = resume === null;
-    if (!resume || !cibleAffichee) { resultat.replaceChildren(); return; }
+    resultat.hidden = !cibleAffichee || (!resume && !progression);
+    if (resultat.hidden || !cibleAffichee) { resultat.replaceChildren(); return; }
     const carte = creerCarteResume({ nom: cibleAffichee.nom, genre: cibleAffichee.genre,
-      signe: cibleAffichee.genre === 'Component set' ? 'component-set' : 'component', chemin: resume.chemin,
-      chiffres: [{ libelle: 'Variants', valeur: resume.variants }, { libelle: 'Tokens', valeur: resume.tokens }, { libelle: 'Pièces internes', valeur: resume.pieces }] });
+      signe: cibleAffichee.genre === 'Component set' ? 'component-set' : 'component', chemin: resume?.chemin,
+      chiffres: resume ? [{ libelle: 'Variants', valeur: resume.variants }, { libelle: 'Tokens', valeur: resume.tokens }, { libelle: 'Pièces internes', valeur: resume.pieces }]
+        : cibleAffichee.variants === undefined ? [] : [{ libelle: 'Variants', valeur: cibleAffichee.variants }] });
     const enfants: Node[] = [carte];
     if (publication || progression) {
       const bloc = document.createElement('div');
@@ -200,6 +201,9 @@ export function createVueComposant({ onCreer, onConfiguration, onTokens, onOuvri
       bloc.append(creerJauge({ valeur: publication ? null : progression!.fraction, nomAccessible: publication ? etapes.at(-1) ?? 'Publication en cours' : ligne.textContent ?? '' }),
         publication ? creerEtapes(etapes) : ligne);
       enfants.push(bloc);
+    } else if (!resume) {
+      resultat.replaceChildren(...enfants);
+      return;
     } else if (echec) {
       const alerte = creerAlerte('bloquant', { mot: true, titre: 'La publication n’est pas partie.', texte: echec.cause,
         actions: [createButton({ label: 'Ouvrir la configuration', variant: 'secondary', onClick: () => onConfiguration?.() })] });
@@ -285,7 +289,7 @@ export function createVueComposant({ onCreer, onConfiguration, onTokens, onOuvri
     } else {
       notes.replaceChildren(creerAlerteDeNote(note.etat === 'error' ? 'bloquant' : 'verifier', note.texte));
     }
-    if (resume) {
+    if (resume || (progression && cibleAffichee)) {
       sujet.hidden = true;
       notes.hidden = true;
       notes.replaceChildren();

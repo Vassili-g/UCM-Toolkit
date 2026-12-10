@@ -107,8 +107,10 @@ test('4.6 le résumé d’une ancienne opération ne remplace pas le nouveau suj
   t.recevoir({ type: 'status', state: 'loading', text: 'Analyse…', composantId: '3:3', operation: 3 });
   t.recevoir(cible([{ type: 'COMPONENT', name: 'Badge' }], '3:3'));
   t.recevoir({ type: 'resume-composant', filename: 'Button.contract.json', chemin: 'Button.contract.json', variants: 24, tokens: 12, pieces: 1, controles, operation: 1 });
-  assert.equal(vue(t).querySelector('.carte-composant'), null);
-  assert.ok(comme(vue(t).querySelector('.cible-nom')).textContent.includes('Badge'));
+  const carte = comme(vue(t).querySelector('.carte-composant'));
+  assert.equal(carte.querySelector('h2')?.textContent, 'Badge');
+  assert.equal(carte.querySelector('.cc-chiffres'), null);
+  assert.equal(carte.querySelector('.cc-chemin'), null);
 });
 
 test('4.6 relecture, le constat tenu nomme le dépôt configuré sur une seconde ligne', () => {
