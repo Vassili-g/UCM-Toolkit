@@ -359,6 +359,7 @@ export const EXCLUSIONS_DE_PISTES: Readonly<Record<string, string>> = {
   P45: 'Précise ce que citent les constats d\'Architect et de Palettes dans la carte commune, sans brique nouvelle.',
   P46: 'à montrer : l\'analyse d\'un composant en structure libre étend le mode Composant de la carte UCM Architect.',
   P47: 'à montrer : les styles de texte, d\'ombre et de dégradé publiés en tokens composés étendent la pièce « Export des tokens » de la carte UCM Exporter.',
+  P48: 'Accélère UCM Exporter sans changer ce qu\'il publie, sans brique nouvelle : la carte UCM Exporter reste la même.',
 };
 
 export const JAUGES: readonly Jauge[] = [
