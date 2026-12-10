@@ -8,13 +8,13 @@ Chaque case cochée porte le hash de son commit. Un lot ne change ni le contrat 
 
 ## Cibles
 
-Mesurées dans Figma sur le fichier du client, validées par le mainteneur : une case cochée répond en moins de 100 ms, le contenu est à jour en moins de 300 ms, Publier dure moins d'une seconde, et au repos le plugin n'appelle pas Figma. Les compromis radicaux sont admis, à une condition : `tokens.json` et le contrat restent identiques à l'octet, et la garde d'exécution de P23 1.17 reste.
+Mesurées dans Figma sur le fichier du client, validées par le mainteneur : une case cochée répond en moins de 100 ms, le contenu est à jour en moins de 300 ms, Publier dure moins d'une seconde, et au repos le plugin n'appelle pas Figma. Une case cochée qui fige l'interface plus de 500 ms est refusée, quel que soit le compromis. Le calcul lourd quitte donc le sandbox pour un Worker de l'interface, sans attendre la fin de la recherche. Si le Worker dépasse encore 500 ms, la garde des modes perdus passe à Publier seulement, avec l'accord du mainteneur. Les compromis radicaux sont admis, à une condition : `tokens.json` et le contrat restent identiques à l'octet, et la garde d'exécution de P23 1.17 reste.
 
 ## Étape 0. Mesurer dans Figma, puis chercher
 
 L'étape remplace l'ancienne case 1.0. Codex mesure, cherche et prototype ; seules les options mesurées dans Figma entrent à l'étape 1, que la conversation principale réécrit en 0.6.
 
-- [ ] 0.1 Sonde et banc. La console écrit `[ucm:mesure-tokens]` à chaque construction et à chaque vérification. Une commande de menu « Banc de vitesse » rejoue chaque déclencheur du mode Tokens sur le fichier ouvert, mesure la relecture du composant sélectionné, sur les objets de Figma et sur un instantané en objets simples, et rend un JSON de chiffres sans aucun nom. Un banc local fait les mêmes passages sous Node et sous QuickJS sur `fichierDeTaille`. Test : le contenu construit sur l'instantané égale celui construit sur la lecture.
+- [x] 0.1 (08760ba1) Sonde et banc. La console écrit `[ucm:mesure-tokens]` à chaque construction et à chaque vérification. Une commande de menu « Banc de vitesse » rejoue chaque déclencheur du mode Tokens sur le fichier ouvert, mesure la relecture du composant sélectionné, sur les objets de Figma et sur un instantané en objets simples, et rend un JSON de chiffres sans aucun nom. Un banc local fait les mêmes passages sous Node et sous QuickJS sur `fichierDeTaille`. Test : le contenu construit sur l'instantané égale celui construit sur la lecture.
   - Dépend de : rien. Agent : Codex (`_local/p48/codex/PROMPT-0.1.md`).
 - [ ] 0.2 (mainteneur). Premier passage du banc dans Figma sur le fichier du client ; le JSON va dans `_local/p48/`.
   - Dépend de : 0.1. Agent : le mainteneur, après `npm run build:plugin -- exporter` par la conversation principale.
