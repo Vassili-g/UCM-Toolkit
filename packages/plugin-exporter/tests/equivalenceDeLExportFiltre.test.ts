@@ -27,7 +27,7 @@ import { mulberry32 as generateur } from '../../kit/tests/stress/commun/prng';
 import { avecDesCles, lectureDuFichier } from './aides/lectureDuFichier';
 import { refusDeLaCli } from './aides/acceptationDesTokens';
 import { cheminDeReference, collecterReferences } from '@ucm-kit/core/lecteurs';
-import { ecartsAvecLaReference, feuillesParCle, referencesAbsentesDuFichier, tableDeReference } from './aides/equivalenceDeLExport';
+import { tiree, ecartsAvecLaReference, feuillesParCle, referencesAbsentesDuFichier, tableDeReference } from './aides/equivalenceDeLExport';
 import type { Ecart, TableDeReference } from './aides/equivalenceDeLExport';
 
 type Arbre = Record<string, any>;
@@ -138,30 +138,6 @@ function enumerees(b: Banc): { nom: string; etat: EtatDuChoix }[] {
   return liste;
 }
 
-/**
- * Une combinaison tirée au sort : chaque famille d'exclusion, des collections aux libraries, ensemble. Une combinaison sur
- * deux est légère : sans elle, presque tous les tirages perdraient un mode et le test n'éprouverait pas les exports sans constat.
- */
-function tiree(b: Banc, hasard: () => number): EtatDuChoix {
-  const { releve } = b;
-  const poids = hasard() < 0.5 ? 0.15 : 1;
-  let etat = b.depart;
-  for (const collection of releve.collections) {
-    if (hasard() < 0.15 * poids) etat = cocherUneCollection(etat, collection.id, false);
-    for (const mode of collection.modes.filter(({ modeId }) => modeId !== collection.modeParDefaut)) {
-      if (hasard() < 0.3 * poids) etat = cocherUnMode(etat, collection.id, mode.name, false, releve);
-    }
-    for (const dossier of collection.dossiers) {
-      if (hasard() < 0.12 * poids) etat = cocherUnDossier(etat, collection.id, dossier.segment, false);
-    }
-    const rangees = (liste: typeof collection.extensions): string[] => liste.flatMap((rangee) => [rangee.nom, ...rangees(rangee.descendantes)]);
-    for (const rangee of rangees(collection.extensions)) {
-      if (hasard() < 0.2 * poids) etat = cocherUneExtension(etat, collection.id, rangee, false, releve);
-    }
-  }
-  for (const { key } of etat.libraries) etat = cocherUneLibrary(etat, key, hasard() < 0.5);
-  return etat;
-}
 
 const petit = () => { const f = fichierDeTaille({ parCollection: 60 }); return banc(f.fichier, f); };
 

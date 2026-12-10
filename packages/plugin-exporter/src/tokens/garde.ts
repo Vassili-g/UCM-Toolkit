@@ -1,0 +1,321 @@
+/** Compare les documents de tokens par les lecteurs du kit, sans lire Figma ni construire un export. */
+import {
+  EXTENSION_ALIAS_OPACITE_TOKENS,
+  EXTENSION_AXE_TOKENS,
+  EXTENSION_AXES_TOKENS,
+  EXTENSION_ID_TOKENS,
+  EXTENSION_MODES_TOKENS,
+  EXTENSION_SELECTION_TOKENS,
+  axeDesExtensions,
+} from '@ucm-kit/core/format';
+import { cheminDeReference, collecterReferences, indexerTokensDtcg, referencesAbsentes, valeurDansLeContexte } from '@ucm-kit/core/lecteurs/navigateur';
+import type { SelectionDeTokens } from '@ucm-kit/core/format';
+import type { PointACorriger } from 'ucm-plugin-socle/src/composant/contract/localisation';
+
+type Arbre = Record<string, any>;
+export type Contexte = Record<string, string>;
+type Declaration = { modes: string[]; default: string; extensions?: Record<string, { parent: string }> };
+
+type Feuille = { $value: unknown; $type: string; $extensions?: Arbre };
+
+/** Les axes que le fichier déclare, par clé. */
+export function axesDuFichier(document: Arbre): Record<string, Declaration> {
+  return (document.$extensions?.[EXTENSION_AXES_TOKENS] ?? {}) as Record<string, Declaration>;
+}
+
+/**
+ * Les contextes du fichier complet : pour chaque nom de mode, tous les axes qui portent ce nom le prennent, les autres
+ * gardent leur défaut ; puis, pour chaque axe qui a des extensions, ce même contexte avec chaque extension tour à tour.
+ */
+export function contextesDuFichierComplet(complet: Arbre): Contexte[] {
+  const axes = axesDuFichier(complet);
+  const noms = [...new Set(Object.values(axes).flatMap((axe) => axe.modes))];
+  const contextes: Contexte[] = [{}];
+  for (const nom of noms) {
+    const base: Contexte = Object.fromEntries(Object.entries(axes).filter(([, axe]) => axe.modes.includes(nom)).map(([cle]) => [cle, nom]));
+    contextes.push(base);
+    for (const [cle, axe] of Object.entries(axes)) {
+      for (const extension of Object.keys(axe.extensions ?? {})) contextes.push({ ...base, [axeDesExtensions(cle)]: extension });
+    }
+  }
+  return contextes;
+}
+
+/** Le même contexte pour le fichier filtré : un axe, un mode ou une extension qu'il ne déclare plus retombe sur le défaut. */
+export function contexteDuFichier(filtre: Arbre, contexte: Contexte): Contexte {
+  const axes = axesDuFichier(filtre);
+  return Object.fromEntries(Object.entries(contexte).filter(([cle, valeur]) => {
+    const axe = Object.entries(axes).find(([nom]) => cle === nom || cle === axeDesExtensions(nom));
+    if (!axe) return false;
+    return cle === axe[0] ? axe[1].modes.includes(valeur) : Object.prototype.hasOwnProperty.call(axe[1].extensions ?? {}, valeur);
+  }));
+}
+
+/** Les feuilles de chaque document restent indexées pendant la comparaison. */
+const index = new WeakMap<object, Map<string, Feuille>>();
+
+function feuilleDe(document: Arbre, chemin: string): Feuille | undefined {
+  if (!index.has(document)) index.set(document, indexerTokensDtcg(document) as Map<string, Feuille>);
+  return index.get(document)?.get(chemin);
+}
+
+/**
+ * L'entrée de `com.ucm.aliasOpacity` que le lecteur applique à une feuille dans un contexte : celle du mode que le contexte
+ * choisit, ou l'entrée unique d'une feuille sans axe.
+ */
+function entreeComposee(document: Arbre, chemin: string, contexte: Contexte): Record<string, any> | undefined {
+  const feuille = feuilleDe(document, chemin);
+  const entrees = feuille?.$extensions?.[EXTENSION_ALIAS_OPACITE_TOKENS] as Record<string, Record<string, any>> | undefined;
+  if (!entrees) return undefined;
+  const cleDAxe = feuille?.$extensions?.[EXTENSION_AXE_TOKENS];
+  if (typeof cleDAxe !== 'string') return Object.keys(entrees).length === 1 ? Object.values(entrees)[0] : undefined;
+  // Le lecteur du kit choisit aussi si une surcharge remplace la valeur composée de base.
+  const extensions = feuille?.$extensions ?? {};
+  const presence = {
+    ...extensions,
+    [EXTENSION_MODES_TOKENS]: Object.fromEntries(Object.keys(extensions[EXTENSION_MODES_TOKENS] ?? {}).map((nom) => [nom, undefined])),
+  };
+  const sansBase = { $extensions: document.$extensions, feuille: { $value: undefined, $extensions: presence } };
+  if (valeurDansLeContexte(sansBase, 'feuille', contexte) !== undefined) return undefined;
+  const mode = contexte[cleDAxe] ?? axesDuFichier(document)[cleDAxe]?.default;
+  return mode !== undefined && Object.prototype.hasOwnProperty.call(entrees, mode) ? entrees[mode] : undefined;
+}
+
+/**
+ * La valeur finale d'un chemin dans un contexte : les références se suivent, dans ce même contexte, jusqu'à un littéral.
+ * Une couleur composée qui cite sa couleur (`reference`) se lit comme le consommateur la lit : la couleur citée, dans ce
+ * contexte, dont l'alpha est multiplié par l'opacité (la fraction, ou la valeur de `opacityReference` ramenée de 0 à 1).
+ * Sans `reference`, `$value` est la couleur finale.
+ */
+export function valeurFinale(document: Arbre, chemin: string, contexte: Contexte, vus: ReadonlySet<string> = new Set()): unknown {
+  if (vus.has(chemin)) return { cycle: chemin };
+  const cle = `${chemin}|${JSON.stringify(contexte)}`;
+  const memoire = memoires.get(document) ?? memoires.set(document, new Map()).get(document) as Map<string, unknown>;
+  if (memoire.has(cle)) return memoire.get(cle);
+  const rendue = calculerLaValeurFinale(document, chemin, contexte, vus);
+  // Un résultat sans cycle ne dépend pas du chemin parcouru pour l'atteindre.
+  if (!(rendue && typeof rendue === 'object' && 'cycle' in rendue)) memoire.set(cle, rendue);
+  return rendue;
+}
+
+/** Les valeurs finales déjà lues, par document : les chaînes d'une même combinaison partagent leurs fins. */
+const memoires = new WeakMap<object, Map<string, unknown>>();
+
+function calculerLaValeurFinale(document: Arbre, chemin: string, contexte: Contexte, vus: ReadonlySet<string>): unknown {
+  const chaine = new Set(vus).add(chemin);
+  const entree = entreeComposee(document, chemin, contexte);
+  if (typeof entree?.reference === 'string') {
+    const cible = cheminDeReference(entree.reference);
+    const base = cible === null ? null : valeurFinale(document, cible, contexte, chaine) as Record<string, any> | null;
+    let fraction: number | null = null;
+    if (typeof entree.opacityReference === 'string') {
+      const cibleOpacite = cheminDeReference(entree.opacityReference);
+      const lue = cibleOpacite === null ? null : valeurFinale(document, cibleOpacite, contexte, chaine);
+      if (typeof lue === 'number' && Number.isFinite(lue)) fraction = Math.min(1, Math.max(0, lue / 100));
+    } else if (entree.opacityReference === undefined && typeof entree.opacity === 'number') {
+      fraction = entree.opacity;
+    }
+    if (!base || typeof base !== 'object' || typeof base.alpha !== 'number' || fraction === null) return { composeeIllisible: chemin };
+    return { ...base, alpha: base.alpha * fraction };
+  }
+  const valeur = valeurLue(document, chemin, contexte);
+  const cible = typeof valeur === 'string' ? cheminDeReference(valeur) : null;
+  if (cible === null) return valeur;
+  return valeurFinale(document, cible, contexte, chaine);
+}
+
+/** Les feuilles d'un fichier, par `com.ucm.id`, avec leur chemin. */
+export function feuillesParCle(document: Arbre): Map<string, { chemin: string; feuille: Feuille }> {
+  const parCle = new Map<string, { chemin: string; feuille: Feuille }>();
+  for (const [chemin, feuille] of indexerTokensDtcg(document) as Map<string, Feuille>) {
+    const cle = feuille.$extensions?.[EXTENSION_ID_TOKENS];
+    parCle.set(typeof cle === 'string' ? cle : chemin, { chemin, feuille });
+  }
+  return parCle;
+}
+
+export type Ecart = {
+  cle: string;
+  chemin: string;
+  contexte: Contexte;
+  attendu: unknown;
+  obtenu: unknown;
+  genre: 'valeur' | 'type' | 'reference-absente' | 'feuille-absente';
+};
+
+export type OptionsDeLaGarde = {
+  /** Clés des variables nommées par le constat existant des modes perdus. Seules leurs pertes de contexte sont couvertes. */
+  modesPerdus?: ReadonlySet<string>;
+  /** Clés attendues connues par l'appelant, notamment pour une library dont seules les variables atteintes publient. */
+  feuillesGardees?: ReadonlySet<string>;
+};
+
+/** Ce que l'export complet rend pour chaque feuille et chaque contexte, calculé une fois. */
+export type TableDeReference = {
+  document: Arbre;
+  contextes: Contexte[];
+  feuilles: Map<string, { chemin: string; feuille: Feuille }>;
+  valeurs: Map<string, unknown[]>;
+};
+
+export function tableDeReference(complet: Arbre): TableDeReference {
+  oublierLesLectures(complet);
+  const contextes = contextesDuFichierComplet(complet);
+  const feuilles = feuillesParCle(complet);
+  const valeurs = new Map<string, unknown[]>();
+  for (const [cle, { chemin }] of feuilles) valeurs.set(cle, contextes.map((contexte) => valeurFinale(complet, chemin, contexte)));
+  return { document: complet, contextes, feuilles, valeurs };
+}
+
+/**
+ * Les écarts d'un fichier filtré à la référence : chaque feuille gardée, dans chaque contexte, rend la même valeur finale
+ * et le même `$type`. Un mode ou une extension que le choix écarte à la feuille elle-même est un choix du designer : ses
+ * contextes ne comptent pas pour elle. Une feuille que la référence rend `null` dit déjà son manque : elle n'est pas comparée,
+ * et `gains` compte celles que le filtre résout (une collision que l'exclusion lève).
+ */
+export function ecartsAvecLaReference(filtre: Arbre, reference: TableDeReference, options: OptionsDeLaGarde = {}): { ecarts: Ecart[]; gains: string[] } {
+  oublierLesLectures(filtre);
+  const axesDuComplet = axesDuFichier(reference.document);
+  const ecarts: Ecart[] = [];
+  const gains: string[] = [];
+  const feuilles = feuillesParCle(filtre);
+  for (const [cle, { chemin, feuille }] of feuilles) {
+    const complete = reference.feuilles.get(cle);
+    if (!complete) continue;
+    if (complete.feuille.$type !== feuille.$type) {
+      ecarts.push({ cle, chemin, contexte: {}, attendu: complete.feuille.$type, obtenu: feuille.$type, genre: 'type' });
+    }
+    const axe = complete.feuille.$extensions?.[EXTENSION_AXE_TOKENS];
+    const declaration = typeof axe === 'string' ? axesDuComplet[axe] : undefined;
+    const attendues = reference.valeurs.get(cle) as unknown[];
+    reference.contextes.forEach((contexte, rang) => {
+      if (typeof axe === 'string' && declaration) {
+        const mode = contexte[axe];
+        const choix = collectionDuChoix(filtre, complete.chemin);
+        if (mode !== undefined && choix?.modes?.includes(mode)) return;
+        const extension = contexte[axeDesExtensions(axe)];
+        if (extension !== undefined && choix?.extensions?.includes(extension)) return;
+      }
+      const attendu = attendues[rang];
+      const obtenu = valeurFinale(filtre, chemin, contexteDuFichier(filtre, contexte));
+      if (attendu === null || attendu === undefined) {
+        if (obtenu !== null && obtenu !== undefined && !gains.includes(cle)) gains.push(cle);
+        return;
+      }
+      if (JSON.stringify(attendu) === JSON.stringify(obtenu)) return;
+      if (perteDejaConstatee(filtre, reference.document, chemin, contexte, options.modesPerdus)) return;
+      ecarts.push({ cle, chemin, contexte, attendu, obtenu, genre: 'valeur' });
+    });
+  }
+  for (const [cle, { chemin, feuille }] of reference.feuilles) {
+    if (feuilles.has(cle)) continue;
+    const choix = collectionDuChoix(filtre, chemin);
+    const selection = filtre.$extensions?.[EXTENSION_SELECTION_TOKENS] as SelectionDeTokens | undefined;
+    const attendue = options.feuillesGardees?.has(cle) ?? (!selection || (choix?.exportee === true
+      && !choix.dossiers?.includes(chemin.slice(choix.prefixe.length + 1).split('.')[0])));
+    if (attendue) ecarts.push({ cle, chemin, contexte: {}, attendu: feuille, obtenu: undefined, genre: 'feuille-absente' });
+  }
+  return { ecarts, gains };
+}
+
+/** Les références du fichier, `com.ucm.aliasOpacity` comprises, qui ne désignent aucune feuille. */
+export function referencesAbsentesDuFichier(document: Arbre): string[] {
+  const racine = { ...document };
+  delete racine.$extensions;
+  const arbre: Arbre = { ...racine };
+  return referencesAbsentes(collecterReferences(arbre), indexerTokensDtcg(document)) as string[];
+}
+
+function oublierLesLectures(document: Arbre): void {
+  index.delete(document);
+  memoires.delete(document);
+}
+
+function valeurLue(document: Arbre, chemin: string, contexte: Contexte): unknown {
+  // Une feuille isolée relit les objets mutables sans reprendre le cache d'un appel précédent du lecteur.
+  return valeurDansLeContexte({ $extensions: document.$extensions, feuille: feuilleDe(document, chemin) }, 'feuille', contexte);
+}
+
+function collectionDuChoix(document: Arbre, chemin: string) {
+  const selection = document.$extensions?.[EXTENSION_SELECTION_TOKENS] as SelectionDeTokens | undefined;
+  return selection?.collections.filter(({ prefixe }) => chemin.startsWith(`${prefixe}.`))
+    .sort((a, b) => b.prefixe.length - a.prefixe.length)[0];
+}
+
+function perteDejaConstatee(document: Arbre, complet: Arbre, chemin: string, contexte: Contexte, pertes?: ReadonlySet<string>): boolean {
+  if (!pertes?.size) return false;
+  const reduit = contexteDuFichier(document, contexte);
+  // Un dossier exclu peut perdre ses autres valeurs sans retirer l'axe du fichier. Le défaut reste toujours comparé.
+  const axes = axesDuFichier(complet);
+  if (Object.entries(contexte).every(([axe, mode]) => mode === axes[axe]?.default)) return false;
+  const vus = new Set<string>();
+  const pile = [chemin];
+  while (pile.length) {
+    const courant = pile.pop()!;
+    if (vus.has(courant)) continue;
+    vus.add(courant);
+    const feuille = feuilleDe(document, courant);
+    if (pertes.has(feuille?.$extensions?.[EXTENSION_ID_TOKENS] ?? courant)) return true;
+    for (const reference of collecterReferences([valeurLue(document, courant, reduit), entreeComposee(document, courant, reduit)])) {
+      const cible = cheminDeReference(reference);
+      if (cible !== null) pile.push(cible);
+    }
+  }
+  return false;
+}
+
+function memeValeur(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+function sansDoublons(ecarts: Ecart[]): Ecart[] {
+  const gardes: Ecart[] = [];
+  for (const ecart of ecarts) {
+    if (gardes.some((ancien) => ancien.cle === ecart.cle && ancien.genre === ecart.genre
+      && memeValeur(ancien.attendu, ecart.attendu) && memeValeur(ancien.obtenu, ecart.obtenu)
+      && Object.entries(ancien.contexte).every(([axe, mode]) => ecart.contexte[axe] === mode))) continue;
+    gardes.push(ecart);
+  }
+  return gardes;
+}
+
+/**
+ * Compare les feuilles gardées au complet avec les libraries cochées. Le choix publié borne les modes et les feuilles
+ * exclus volontairement. Les pertes de modes déjà nommées couvrent aussi leurs relais, seulement dans un contexte perdu.
+ * Une entrée sans identifiant se compare par son chemin. Les documents ne sont pas modifiés et chaque appel les relit.
+ */
+export function garderLExportFiltre(filtre: Arbre, complet: Arbre, options: OptionsDeLaGarde = {}): Ecart[] {
+  const reference = tableDeReference(complet);
+  const { ecarts } = ecartsAvecLaReference(filtre, reference, options);
+  const absentes = referencesAbsentesDuFichier(filtre);
+  if (absentes.length) {
+    for (const [cle, { chemin, feuille }] of feuillesParCle(filtre)) {
+      const manquantes = referencesAbsentes(collecterReferences(feuille), index.get(filtre)!) as string[];
+      const situees = new Set<string>();
+      for (const contexte of reference.contextes) {
+        const local = contexteDuFichier(filtre, contexte);
+        const citees = collecterReferences([valeurLue(filtre, chemin, local), entreeComposee(filtre, chemin, local)]);
+        for (const absente of manquantes.filter((r) => citees.has(r))) {
+          situees.add(absente);
+          ecarts.push({ cle, chemin, contexte, attendu: valeurFinale(complet, reference.feuilles.get(cle)?.chemin ?? chemin, contexte), obtenu: absente, genre: 'reference-absente' });
+        }
+      }
+      for (const absente of manquantes.filter((r) => !situees.has(r))) {
+        ecarts.push({ cle, chemin, contexte: {}, attendu: undefined, obtenu: absente, genre: 'reference-absente' });
+      }
+    }
+  }
+  return sansDoublons(ecarts);
+}
+
+/** Un point bloquant par écart, au format des autres constats de l'export de tokens. */
+export function constatsDeLaGarde(ecarts: readonly Ecart[]): PointACorriger[] {
+  return ecarts.map((ecart) => ({
+    severite: 'danger',
+    famille: 'fichier',
+    titre: `La variable « ${ecart.chemin} » diffère de l’export complet (${Object.entries(ecart.contexte).map(([axe, mode]) => `${axe} / ${mode}`).join(', ') || 'mode par défaut'}) :`,
+    elements: [`${ecart.genre}, attendu ${JSON.stringify(ecart.attendu) ?? 'absent'}, obtenu ${JSON.stringify(ecart.obtenu) ?? 'absent'}`],
+    impact: 'Le fichier de tokens ne conserve pas les données de cette variable.',
+    action: 'Transmettez ce constat au mainteneur du plugin, puis relancez l’export après correction.',
+  }));
+}
