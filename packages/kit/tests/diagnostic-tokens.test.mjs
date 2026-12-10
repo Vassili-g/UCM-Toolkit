@@ -1,12 +1,30 @@
 import { catalogueDepuisTokens } from "@ucm-kit/core/controles";
 import assert from "node:assert/strict";
 import test from "node:test";
+import * as navigateur from "@ucm-kit/core/lecteurs/navigateur";
 import {
   resumeTerminalTokensManquants,
   sectionTokensManquants,
 } from "../src/lecteurs/diagnostic-tokens.mjs";
 
 const sourceTokens = "src/tokens/tokens.json";
+
+test("la porte navigateur rattache une référence à sa seule collection non exportée", () => {
+  const entrees = [{ manquants: ["brand.primary.fond", "brandx.fond"] }];
+  const selection = (collections) => catalogueDepuisTokens({
+    $extensions: { "com.ucm.selection": { collections, libraries: [] } },
+  }, "libre").catalogue.exclusions?.collections ?? [];
+  const exclues = navigateur.referencesNonExportees(entrees, selection([
+    { prefixe: "brand", ids: ["collection-brand"], exportee: false },
+  ]));
+  assert.deepEqual([...exclues], [["brand.primary.fond", "brand"]]);
+  assert.equal(navigateur.causeDeLaCollection(exclues.get("brand.primary.fond")), "collection non exportée « brand »");
+  assert.equal(navigateur.gestesDesCollections(exclues), "Dans le mode Tokens d'UCM Exporter, cochez la collection « brand », puis republiez les tokens.");
+  const dossiers = selection([
+    { prefixe: "brand", ids: ["collection-brand"], exportee: true, dossiers: ["primary"] },
+  ]);
+  assert.deepEqual([...navigateur.referencesNonExportees(entrees, dossiers)], []);
+});
 
 const CONTRAT_AVEC_REFERENCE_ABSENTE = [{
   id: "StressTest",

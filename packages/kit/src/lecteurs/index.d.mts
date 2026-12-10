@@ -1039,6 +1039,15 @@ declare module "@ucm-kit/core/lecteurs" {
   /** Vrai quand `MARQUEUR_SANS_OBJET` figure dans les deux premières lignes du rapport. */
   export function rapportSansObjet(rapport: string): boolean;
 
+  /** Rattache chaque référence absente à une collection exclue, sans confondre deux préfixes voisins. */
+  export function referencesNonExportees(
+    entrees: ReadonlyArray<{ manquants: readonly string[] }>,
+    collections: readonly string[],
+  ): Map<string, string>;
+
+  export function causeDeLaCollection(collection: string): string;
+  export function gestesDesCollections(exclues: ReadonlyMap<string, string>): string;
+
   /** La section des références que la source de tokens ne porte pas. */
   export function sectionTokensManquants(
     entrees: ReadonlyArray<{ id?: string; fichier?: string; manquants: readonly string[] }>,

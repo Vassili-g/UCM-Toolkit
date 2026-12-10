@@ -20,7 +20,7 @@ const ACTION_BLOQUANTE = "Si une demande de tokens est encore ouverte, le design
 const cheminCite = (reference) => cheminDeReference(reference) ?? reference;
 
 /** La projection possède la lecture de la sélection ; un dossier exclu ne désigne pas une collection exclue. */
-function referencesNonExportees(entrees, collections) {
+export function referencesNonExportees(entrees, collections) {
   return new Map(entrees.flatMap(({ manquants }) => manquants.flatMap((reference) => {
     const chemin = cheminCite(reference);
     const collection = collections.find((prefixe) => chemin === prefixe || chemin.startsWith(`${prefixe}.`));
@@ -28,8 +28,8 @@ function referencesNonExportees(entrees, collections) {
   })));
 }
 
-const causeDeLaCollection = (collection) => `collection non exportée « ${collection} »`;
-const gestesDesCollections = (exclues) => [...new Set(exclues.values())]
+export const causeDeLaCollection = (collection) => `collection non exportée « ${collection} »`;
+export const gestesDesCollections = (exclues) => [...new Set(exclues.values())]
   .map((collection) => `Dans le mode Tokens d'UCM Exporter, cochez la collection « ${collection} », puis republiez les tokens.`)
   .join(" ");
 const aUneAutreAbsence = (entrees, exclues) => entrees.some(({ manquants }) => manquants.some((reference) => !exclues.has(reference)));
