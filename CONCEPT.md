@@ -181,8 +181,8 @@ repository consommateur
 
 Dans un fichier en structure UCM, UCM Architect juge le composant et pose un
 sceau de validation quand aucun constat ne reste ouvert. Le sceau porte
-l'empreinte du contrat validé. UCM Exporter publie seulement un composant dont
-le contrat a encore cette empreinte, et ne juge plus le dessin lui-même. En
+l'empreinte du composant Figma. UCM Exporter publie seulement un composant que
+personne n'a retouché depuis la validation. L'Exporter ne juge plus le dessin lui-même. En
 structure libre, le fichier ne porte pas de sceau et l'Exporter publie sans
 lui.
 

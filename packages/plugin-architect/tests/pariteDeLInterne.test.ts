@@ -2,8 +2,7 @@
  * Architect lit le résultat interne du moteur, sans contrat publié : sur les mondes fabriqués, l'analyse complète rend
  * les mêmes messages, constats, corrections, modèles de règles et relevé que l'ancienne voie (contrat publié relu
  * par `JSON.parse`, copie dans `aides/voieAvantLInterne.ts`). Le fichier du contrat n'est plus écrit : la trace ne compte
- * pas la sérialisation. Depuis P34 (3.1), un fichier déclaré `ucm` assemble en plus le contrat 15.0 sur le
- * résultat interne (échantillons et compaction) ; sans déclaration ou libre, la trace n'a aucune étape de publication.
+ * aucune étape de publication, quelle que soit la déclaration d'architecture du fichier.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -78,7 +77,7 @@ for (const [fichier, declaration] of [['sans déclaration', ''], ['libre', texte
   });
 }
 
-test('Architect assemble le contrat d’un fichier ucm sans écrire le fichier : la trace compte échantillons et compaction, aucune sérialisation', async () => {
+test('Architect analyse un fichier ucm sans contrat publié : la trace ne compte aucune étape de publication', async () => {
   const nouveau = await analyser(monterLeMonde, LECTEURS_DE_FIGMA, true, texteDeLArchitectureDuFichier(true));
-  assert.deepEqual(etapes(nouveau).filter((nom) => ETAPES_DE_PUBLICATION.includes(nom)), ['echantillons', 'compaction']);
+  assert.deepEqual(etapes(nouveau).filter((nom) => ETAPES_DE_PUBLICATION.includes(nom)), []);
 });

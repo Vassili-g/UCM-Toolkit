@@ -6,7 +6,7 @@ import {
 } from '@ucm-kit/core/format';
 import { axesDeTokens, cheminDeReference, indexerTokensDtcg, valeurDansLeContexte } from '@ucm-kit/core/lecteurs/navigateur';
 import { hexaDeFigma } from '@ucm-kit/core/emplois';
-import { empreinteDuContrat } from 'ucm-plugin-socle/src/composant/contract/mesure';
+import { empreinteDuTexte } from 'ucm-plugin-socle/src/composant/contract/mesure';
 
 /** Clés rangées sur le poste : chemin, identifiant, type, valeurs, opacité, description, surcharges, hexadécimaux. */
 export interface FeuilleAplatie {
@@ -48,7 +48,7 @@ function formeStable(valeur: unknown): unknown {
 }
 
 function empreinte(valeur: unknown): string {
-  return empreinteDuContrat(JSON.stringify(formeStable(valeur)));
+  return empreinteDuTexte(JSON.stringify(formeStable(valeur)));
 }
 
 function valeursDe(feuille: TokenDeDocument): Record<string, TokenDeDocument['$value']> {

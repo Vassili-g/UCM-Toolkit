@@ -779,7 +779,7 @@ intérieur #3a3a3a de 1 px, avec 6 px de marge à gauche, 14 px à droite et 8 p
 y a un détail, un trait de 1 × 12 px (#4a4a4a) et le détail en Inter Regular 13 px (#a3a3a3). Le titre et le détail sont : « Validé pour
 l’export » et la date du sceau en jj/mm/aaaa à l'heure locale (« 08/12/2026 », sans détail ni trait si la date est illisible) ;
 « Pas encore validé pour l’export » et « 2 constats ouverts » ; « Pas validé pour l’export » et « Relancez l’analyse » (analyse partielle,
-contrat non assemblé, écriture refusée). Un témoin conforme n'écrit rien. Un témoin qui diffère, dont celui d'une pose antérieure, est
+composant illisible, écriture refusée). Un témoin conforme n'écrit rien. Un témoin qui diffère, dont celui d'une pose antérieure, est
 remplacé par un témoin complet à la même place, sous le même nom et avec le même verrou ; un témoin supprimé revient à la pose suivante, un
 témoin déplacé garde sa place. Le témoin n'est ni une instance ni un descendant du composant : `porteeDuChangement` le classe hors du
 sujet, et le contrat de l'Exporter ne change pas. Architect pose aussi `setRelaunchData` sur le composant, avec une phrase qui reprend le

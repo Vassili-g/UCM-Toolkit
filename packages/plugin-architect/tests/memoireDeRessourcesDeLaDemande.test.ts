@@ -45,7 +45,7 @@ const LECTEURS_SANS_MEMOIRE_PARTAGEE: Lecteurs = (() => {
     ...LECTEURS_DE_FIGMA,
     releve: (sujet, jeton, contexte, progresser, cooperation, inventaires) => LECTEURS_DE_FIGMA.releve(sujet, jeton, contexte, progresser, cooperation, sans(inventaires)),
     dependances: (sujet, contexte, inventaires, cooperation) => LECTEURS_DE_FIGMA.dependances!(sujet, contexte, sans(inventaires), cooperation),
-    moteur: (sujet, jeton, contexte, progresser, cooperation, inventaires, avecLeContrat) => LECTEURS_DE_FIGMA.moteur(sujet, jeton, contexte, progresser, cooperation, sans(inventaires), avecLeContrat),
+    moteur: (sujet, jeton, contexte, progresser, cooperation, inventaires) => LECTEURS_DE_FIGMA.moteur(sujet, jeton, contexte, progresser, cooperation, sans(inventaires)),
   };
 })();
 

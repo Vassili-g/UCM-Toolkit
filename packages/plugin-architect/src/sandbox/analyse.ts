@@ -48,7 +48,6 @@ import {
   type CatalogueDeReference, type Constat, type ContexteDHote, type Correction, type CouleurDePieceJugee, type OccurrenceDeContraste, type LiaisonLue, type LibrariesActives, type ReleveDeComposant,
 } from '@ucm-kit/core/controles';
 import type { NomsDesIcones } from '@ucm-kit/core/referentiel';
-import type { Contract } from '@ucm-kit/core/format';
 import { lireLesLibraries, type LectureDesLibraries, type PortDeBibliotheque } from 'ucm-plugin-socle/src/bibliotheque';
 import { acquis, doitEtreRelue, type Couverture, type FaitDeRessource, type MaitreLu } from 'ucm-plugin-socle/src/composant/analyse/faits';
 import { porteeDuChangement, porteeDesChangementsDeStyle, relecturesObligatoires, type AnciensParents, type ChangementDeStyleRecu, type ChangementRecu, type PorteeDuChangement } from 'ucm-plugin-socle/src/composant/analyse/couverture';
@@ -149,8 +148,6 @@ interface AnalyseCourante {
   catalogue: CatalogueDeReference | null;
   /** Les noms de calque que les règles `@icons` citent, ou `'inconnus'` quand elles n'ont pas été lues : la Préparation ne renomme aucun calque cité (`citeParUneRegleDIcone`). */
   nomsDesIcones: NomsDesIcones;
-  /** Le contrat 15.0 que l'analyse a assemblé (P34), `null` quand elle n'en assemble aucun (voir `contratDeLAnalyse`). */
-  contrat: Contract | null;
   /** Où le sceau se pose et sous quel statut final l'analyse a rendu ses constats (`sujetDuSceau`) ; `null` tant que le résultat final manque. */
   sceau: { readonly noeud: string; readonly statut: StatutDAnalyse } | null;
   /** Vrai dès que le résultat final complet ou partiel a retenu ses corrections ; ni le provisoire, ni une fin annulée ou arrêtée n'y suffisent. */
@@ -292,11 +289,6 @@ export interface SortiesDeSession {
   readonly releve: ReleveDeComposant;
   readonly catalogue: CatalogueDeReference;
   readonly moteur: MoteurRetenu;
-  /**
-   * Le contrat 15.0 assemblé avec le moteur (P34) : une entrée reprise le garde, puisque le moteur et lui lisent les mêmes nœuds. Hors de
-   * `ENTREES_DES_REQUETES` : sa date d'export ne rejoue aucune requête. Absent quand l'analyse n'en a pas assemblé.
-   */
-  readonly contrat?: Contract;
   readonly regles: ReleveDesRegles | null;
   /** `null` sans lecteur de dépendances : l'entrée ne se valide alors jamais. */
   readonly dependances: DependancesDuMoteur | null;
@@ -551,7 +543,7 @@ export function etatDeLEntree(sujet: string): EtatDeLEntree {
 
 /** L'issue de la validation. Seul `valide` permet de reprendre le résultat du moteur retenu ; `regles` est la relecture, égale à celle de l'entrée. */
 export type ValidationDeLEntree =
-  | { readonly etat: 'valide'; readonly moteur: MoteurRetenu; readonly contrat: Contract | null; readonly regles: ReleveDesRegles | null }
+  | { readonly etat: 'valide'; readonly moteur: MoteurRetenu; readonly regles: ReleveDesRegles | null }
   | { readonly etat: 'invalide'; readonly raisons: readonly RaisonDeNonReprise[] };
 
 /** Ce que la demande courante a déjà lu avant le moteur : la validation ne relit ni le relevé ni le catalogue. `dependances` vaut `null` quand sa lecture a levé. */
@@ -653,7 +645,7 @@ export async function validerLEntree(sujet: SujetAAnalyser, identite: IdentiteDA
     session.invalider(sujet.cle, raisons);
     return { etat: 'invalide', raisons };
   }
-  return { etat: 'valide', moteur: entree.sorties.moteur, contrat: entree.sorties.contrat ?? null, regles };
+  return { etat: 'valide', moteur: entree.sorties.moteur, regles };
 }
 
 /**
@@ -744,7 +736,7 @@ export function commencerUneAnalyse(sujet: string, noeuds: Iterable<string>, con
   const nonEcoutees = contexte.surveillerLeDocument(page) ?? [];
   const pages = new Set<string>();
   for (const candidate of [page, contexte.figma.currentPage]) if (typeof candidate?.id === 'string') pages.add(candidate.id);
-  courante = { identite, noeuds: tous, admis: admis ? new Set(admis) : tous, couverture: avecLesPagesNonEcoutees(couverture, nonEcoutees), curseur, parents, pages, maitres: new Set(), hotes: new Set(), horsSujet: new Set(), corrections: new Map(), constats: new Map(), releve: null, catalogue: null, nomsDesIcones: [], contrat: null, sceau: null, finalisee: false, perimee: false, silencieuse: false };
+  courante = { identite, noeuds: tous, admis: admis ? new Set(admis) : tous, couverture: avecLesPagesNonEcoutees(couverture, nonEcoutees), curseur, parents, pages, maitres: new Set(), hotes: new Set(), horsSujet: new Set(), corrections: new Map(), constats: new Map(), releve: null, catalogue: null, nomsDesIcones: [], sceau: null, finalisee: false, perimee: false, silencieuse: false };
   return identite;
 }
 
@@ -801,10 +793,9 @@ const correctionsDuConstat = (constat: Constat): Array<readonly [string, Correct
  * une autre analyse courante les ignore. `tous` ajoute les constats écartés
  * (ignorés), `releve` sert à bâtir la correction qu'une réponse tire.
  */
-export function retenirLesCorrections(identite: IdentiteDAnalyse, constats: readonly Constat[], releve: ReleveDeComposant | null = null, tous: readonly Constat[] = constats, catalogue: CatalogueDeReference | null = null, nomsDesIcones: NomsDesIcones = [], contrat: Contract | null = null, sceau: AnalyseCourante['sceau'] = null): void {
+export function retenirLesCorrections(identite: IdentiteDAnalyse, constats: readonly Constat[], releve: ReleveDeComposant | null = null, tous: readonly Constat[] = constats, catalogue: CatalogueDeReference | null = null, nomsDesIcones: NomsDesIcones = [], sceau: AnalyseCourante['sceau'] = null): void {
   if (!courante || !memeIdentite(courante.identite, identite)) return;
   courante.finalisee = true;
-  courante.contrat = contrat;
   courante.sceau = sceau;
   courante.catalogue = catalogue;
   courante.nomsDesIcones = nomsDesIcones;
@@ -816,15 +807,6 @@ export function retenirLesCorrections(identite: IdentiteDAnalyse, constats: read
 /** Le catalogue de l'analyse `identite`, `null` quand elle n'est plus la courante ou n'en a pas lu. */
 export function catalogueDeLAnalyse(identite: IdentiteDAnalyse): CatalogueDeReference | null {
   return courante && courante.finalisee && memeIdentite(courante.identite, identite) ? courante.catalogue : null;
-}
-
-/**
- * Le contrat 15.0 que l'analyse `identite` a assemblé par `assemblerEn15`, le même que l'Exporter publie hors `meta` : la pose du sceau
- * en calcule l'empreinte. `null` quand cette identité n'est plus la courante, que l'analyse est partielle, que le sujet est une pièce
- * interne (le contrat de son hôte la décrit dans `pieces`), que deux noms donnent le même identifiant de code ou que l'assemblage a levé.
- */
-export function contratDeLAnalyse(identite: IdentiteDAnalyse): Contract | null {
-  return courante && courante.finalisee && memeIdentite(courante.identite, identite) ? courante.contrat : null;
 }
 
 /**
@@ -1179,7 +1161,7 @@ export interface Lecteurs {
   bibliotheques?(contexte: Contexte, cooperation?: ContexteCooperatif): Promise<LectureDesLibraries>;
   /** `inventaires` est celui de la demande : les libraries et les variables locales s'y lisent une fois pour tous les lecteurs. */
   catalogue(releve: ReleveDeComposant, jeton: JetonDAnnulation, contexte: Contexte, cooperation?: ContexteCooperatif, libraries?: LibrariesEnAvance, inventaires?: InventairesDeLaDemande, options?: OptionsDeCatalogue): Promise<CatalogueDeReference>;
-  moteur(sujet: SujetAAnalyser, jeton: JetonDAnnulation, contexte: Contexte, progresser?: (phase: PhaseDAnalyse) => void, cooperation?: ContexteCooperatif, inventaires?: InventairesDeLaDemande, avecLeContrat?: boolean): Promise<ResultatSansPublication>;
+  moteur(sujet: SujetAAnalyser, jeton: JetonDAnnulation, contexte: Contexte, progresser?: (phase: PhaseDAnalyse) => void, cooperation?: ContexteCooperatif, inventaires?: InventairesDeLaDemande): Promise<ResultatSansPublication>;
   /** Les règles d'usage du composant, lues avec les props, le modèle d'états et les imbriqués du moteur ; sans lecteur, aucun constat C43 ni C45. */
   regles?(sujet: SujetAAnalyser, interne: SurfaceDuMoteurRetenu, contexte: Contexte, inventaires?: InventairesDeLaDemande): Promise<ReleveDesRegles>;
   /** Ce que le moteur lit hors du relevé et du catalogue, lu avant lui. Sans ce lecteur, aucune demande ne valide ni ne reprend une entrée de session. */
@@ -1804,7 +1786,7 @@ export const LECTEURS_DE_FIGMA: Lecteurs = {
   regles: (sujet, interne, _contexte, inventaires) => lireLesRegles(sujet.noeud as unknown as ComponentSetNode, interne, inventaires),
   dependances: dependancesDeFigma,
   hotes: (sujet, { figma }, jeton) => hotesDeLaPiece(sujet.noeud as unknown as NoeudHote, portDesHotesDeFigma(figma, jeton)),
-  moteur: async (sujet, jeton, { figma }, progresser, cooperation, inventaires, avecLeContrat) => {
+  moteur: async (sujet, jeton, { figma }, progresser, cooperation, inventaires) => {
     const resultat = await analyserLeComposant(async (texte) => {
       progresser?.(texte.includes('variables') ? 'structure' : 'imbriques');
     }, {
@@ -1816,7 +1798,6 @@ export const LECTEURS_DE_FIGMA: Lecteurs = {
       inventaires,
       respirer: () => new Promise((resolve) => setTimeout(resolve, 0)),
       publier: false,
-      contrat: avecLeContrat === true,
     });
     // La phase « structure » finissait avec les annonces de la publication, que ce lecteur n'émet plus.
     if (resultat.etat === 'calculee') progresser?.('structure');
@@ -2218,7 +2199,6 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
   let identite: IdentiteDAnalyse | null = null;
   let revision: RevisionDAnalyse | null = null;
   let catalogueLu: CatalogueDeReference | null = null;
-  let contratAssemble: Contract | null = null;
   let noeudDuSujet: string | null = null;
   let catalogueResolu = false;
   let importsEvites = 0;
@@ -2254,7 +2234,7 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
       compter('tokensDuComposant', nombre);
       return nombre === 0;
     };
-    if (statut === 'complete' || statut === 'partielle') mesurerLeCalcul(() => retenirLesCorrections(identite as IdentiteDAnalyse, constats, releve, tous, catalogueLu, nomsDesIcones, contratAssemble, noeudDuSujet === null ? null : { noeud: noeudDuSujet, statut }), 'projection');
+    if (statut === 'complete' || statut === 'partielle') mesurerLeCalcul(() => retenirLesCorrections(identite as IdentiteDAnalyse, constats, releve, tous, catalogueLu, nomsDesIcones, noeudDuSujet === null ? null : { noeud: noeudDuSujet, statut }), 'projection');
     const sortie = mesurerLeCalcul(() => ({
       constats: tous,
       lecture: releve?.lecture ?? null,
@@ -2423,13 +2403,13 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
       : null;
     // Lue une fois, avant le moteur qui part pendant le catalogue. Une déclaration que Figma refuse de lire, illisible ou d'une version plus
     // récente ne dit pas que le fichier est libre : les familles thème et structure tournent, et l'analyse dit qu'elle n'a pas pu juger si le
-    // fichier suit UCM. Seule la valeur `ucm` fait assembler le contrat : le sceau ne sert que le mode structure UCM (P34).
+    // fichier suit UCM.
     const declaration = (() => {
       try { return lireLaDeclaration(contexte.figma); }
       catch { return 'illisible' as const; }
     })();
     const lancerLeMoteur = (nature: 'attente' | 'parallele') => attendrePourLaMesure(
-      () => lecteurs.moteur(sujet, jeton, contexte, (nom) => { if (annonces.ouvert) courant.progresser?.(nom); else annonces.vues.push(nom); }, cooperation, inventaires, declaration === 'ucm'),
+      () => lecteurs.moteur(sujet, jeton, contexte, (nom) => { if (annonces.ouvert) courant.progresser?.(nom); else annonces.vues.push(nom); }, cooperation, inventaires),
       nature, 'moteur',
     );
     const moteurEnCours = !reutilisationPermise(demande) || !lireLesDependances || etatDeLEntree(sujet.cle).etat !== 'utilisable'
@@ -2542,12 +2522,11 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
     let reglesLues: ReleveDesRegles | null = null;
     if (validation?.etat === 'valide') {
       phase('regles');
-      ({ moteur, regles: reglesLues, contrat: contratAssemble } = validation);
+      ({ moteur, regles: reglesLues } = validation);
     } else {
       const resultat = moteurEnCours ? reprendre(await moteurEnCours) : await lancerLeMoteur('attente');
       if (resultat.etat === 'annulee' || jeton.leve) return rendre('annulee', [], null);
       moteur = sansPublication(resultat.interne);
-      contratAssemble = resultat.contrat ?? null;
       phase('regles');
       if (moteur.couverture.etat === 'complete') {
         const lues = await lireLesReglesDe(resultat.interne);
@@ -2619,7 +2598,7 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
     // La promotion précède l'envoi du résultat : la trace qu'il porte se ferme à l'envoi et doit déjà compter ce que la session retient.
     if (revision) {
       const entreeAvant = session.entree(identite.sujet);
-      promouvoirLaRevision(revision, identite, statutDeLaSession, { releve, catalogue, moteur, ...(contratAssemble ? { contrat: contratAssemble } : {}), regles: reglesLues, dependances: dependances ?? null, niveau, architectureUcm, ignores: rangees, lecturesRefusees, ...(contexteDesFamilles ? { hote: contexteDesFamilles } : {}), ...(couleursJugees ? { couleursDeLaPiece: couleursJugees } : {}), ...(contrasteJuge ? { contrasteDeLaPiece: contrasteJuge } : {}) }, {
+      promouvoirLaRevision(revision, identite, statutDeLaSession, { releve, catalogue, moteur, regles: reglesLues, dependances: dependances ?? null, niveau, architectureUcm, ignores: rangees, lecturesRefusees, ...(contexteDesFamilles ? { hote: contexteDesFamilles } : {}), ...(couleursJugees ? { couleursDeLaPiece: couleursJugees } : {}), ...(contrasteJuge ? { contrasteDeLaPiece: contrasteJuge } : {}) }, {
         ...Object.fromEntries(Object.entries(parFamille).map(([nom, resultat]) => [nom, { resultat, entrees: ENTREES_DES_REQUETES[nom as NomDeFamille] }])) as Record<NomDeFamille, RequeteRetenue<readonly Constat[], NomDEntree>>,
         corrections: { resultat: tous, entrees: ENTREES_DES_REQUETES.corrections },
         projection: { resultat: { visibles, ignores }, entrees: ENTREES_DES_REQUETES.projection },
