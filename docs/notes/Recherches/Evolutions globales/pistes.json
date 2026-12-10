@@ -2282,6 +2282,49 @@
       "risques": [
         "Une parité apparente : un fichier publié et un build réussi peuvent perdre un espacement des lettres, une casse ou la géométrie d’un dégradé."
       ]
+    },
+    {
+      "id": "P48",
+      "titre": "UCM Exporter ne recalcule que ce qu’un geste change : aucun export du composant au repos, l’export complet des tokens construit une fois par lecture, aucune relecture de page en double",
+      "titreCourt": "Vitesse de l’Exporter",
+      "sujet": "Plugin Exporter",
+      "recherche": "docs/notes/Recherches/Vitesse de l'Exporter/RECHERCHE-VITESSE-DE-L'EXPORTER.md",
+      "plan": "docs/notes/Recherches/Vitesse de l'Exporter/PLAN-VITESSE-DE-L'EXPORTER.md",
+      "resume": "Ce qu’il fait : le mode Composant n’exporte plus le composant affiché toutes les 1,5 s ; il compare sa signature quand le designer revient sur le plugin et avant Publier, et il lit les règles d’usage une fois par analyse. Le mode Tokens construit l’export complet une fois par lecture des variables, puis seulement l’export filtré à chaque case cochée. Où : packages/plugin-exporter/src/code.ts, src/tokens/exportTokens.ts et l’interface. Pourquoi : après P23, l’Exporter fige Figma au repos en mode Composant et à chaque case cochée en mode Tokens.",
+      "importance": "haute",
+      "raisonImportance": "Le plugin fige Figma pendant le travail du designer, y compris quand il n’y touche pas.",
+      "prio": 0,
+      "prioDuMainteneur": {
+        "prio": 0,
+        "raison": "Demandé par le mainteneur le 10 décembre : l’Exporter est très lent après P23."
+      },
+      "dependances": [
+        "P23"
+      ],
+      "complexite": "m",
+      "raisonComplexite": "Trois déclencheurs à revoir dans code.ts, une mémoire par lecture dans exportTokens.ts, et des tests qui comptent les appels à Figma plutôt que des durées.",
+      "coutHumain": "Une recette dans Figma : mode Composant au repos sur Button, puis cases cochées en mode Tokens sur le fichier du client.",
+      "porteur": "agent",
+      "promesse": "C",
+      "points": [
+        {
+          "chemin": "packages/plugin-exporter/src/code.ts",
+          "action": "modifier",
+          "quoi": "La relecture du dessin passe du minuteur au retour sur le plugin ; une seule lecture des règles par analyse."
+        },
+        {
+          "chemin": "packages/plugin-exporter/src/tokens/exportTokens.ts",
+          "action": "modifier",
+          "quoi": "L’export complet et sa lecture se gardent par lecture des variables."
+        }
+      ],
+      "criteresDeFin": [
+        "Au repos en mode Composant, le sandbox n’appelle aucune lecture de Figma ; un test le compte.",
+        "Une case cochée en mode Tokens construit un seul export, l’export filtré ; un test le compte, et la mesure à 1 500 variables baisse d’au moins moitié."
+      ],
+      "risques": [
+        "Une retouche faite sans revenir sur le plugin n’est vue qu’au retour du designer ou à Publier."
+      ]
     }
   ]
 }
