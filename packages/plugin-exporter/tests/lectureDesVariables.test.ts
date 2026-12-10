@@ -70,7 +70,7 @@ const capturesDuFormat3 = [
   {
     nom: '3 000 variables', creer: fichierDeTaille, octets: 579987,
     contenu: 'e749863895dbbfc28ab13558da4dd997945279d40b41e2f2df1b7e1e74f6e994',
-    bilan: 'ccedf106daf890fd9200b23f96173c5c4971fbe96f6331f543ec995697b4a011',
+    bilan: '3e77a5bb280af81fac23380ed9900ba356ea1b08aafdcd008256599774efad4f',
   },
 ];
 

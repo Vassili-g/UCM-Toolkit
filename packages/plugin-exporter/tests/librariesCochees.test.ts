@@ -18,6 +18,7 @@ import type { ConflitDePublication, LectureDesVariables, TokensExport } from '..
 import { alias, collection, collectionDistante, extension, rgba, variable, variableDistante } from './fichierDeVariables';
 import { fichierDeTaille } from './aides/fichierDeTaille';
 import { avecDesCles, lectureDuFichier } from './aides/lectureDuFichier';
+import { bloquantsAbsentsDe } from './aides/pointsBloquants';
 import { feuillesParCle, referencesAbsentesDuFichier } from './aides/equivalenceDeLExport';
 
 type Arbre = Record<string, any>;
@@ -127,8 +128,8 @@ const renommer = (collections: VariableCollection[], id: string, nom: string) =>
 const conflits = (lecture: LectureDesVariables, genre: ConflitDePublication['genre'], cochees: string[], exclure?: (etat: EtatDuChoix) => EtatDuChoix) =>
   conflitsDePublication(lecture, choisir(lecture, cochees, exclure)).filter((conflit) => conflit.genre === genre);
 
-/** Les points bloquants du fichier : ce qui refuse la publication. */
-const bloquants = (sortie: TokensExport) => sortie.warnings.map((phrase) => sortie.parties.get(phrase)!).filter((point) => point.severite === 'danger');
+/** Les points bloquants que ce choix ajoute à l'export sans choix de la fixture, dont la collision de chemin (1.18). */
+const bloquants = (lecture: LectureDesVariables, sortie: TokensExport) => bloquantsAbsentsDe(sortie, construireLesTokens(lecture));
 
 const identifiants = (conflit: ConflitDePublication) => conflit.porteurs.map(({ id }) => id).sort();
 
@@ -140,13 +141,13 @@ test('une collection locale et une collection de library publiées au même pré
   assert.equal(conflit.cibleId, 'socle-partagé');
   // La carte d'une collection locale se désigne par son identifiant, celle d'une library par sa key.
   assert.deepEqual(conflit.porteurs.map(({ sorte, id }) => [sorte, id]), [['collection', 'layout'], ['library', SOCLE]]);
-  const [point, ...reste] = bloquants(exporter(lecture, [SOCLE]).sortie);
+  const [point, ...reste] = bloquants(lecture, exporter(lecture, [SOCLE]).sortie);
   assert.equal(reste.length, 0);
   assert.equal(point.titre, 'Des collections publiées donnent le même préfixe « socle-partagé » :');
   assert.deepEqual(point.elements, ['Collection « Socle partagé »', 'Library « Socle partagé »']);
   // Décochée, la library ne publie rien : aucun conflit. Exclue du choix, la locale non plus.
   assert.deepEqual(conflits(lecture, 'prefixe-partage', []), []);
-  assert.deepEqual(bloquants(exporter(lecture, []).sortie), []);
+  assert.deepEqual(bloquants(lecture, exporter(lecture, []).sortie), []);
   assert.deepEqual(conflits(lecture, 'prefixe-partage', [SOCLE], (etat) => cocherUneCollection(etat, 'layout', false)), []);
 });
 
@@ -156,7 +157,7 @@ test('deux libraries publiées au même préfixe : même conflit', () => {
   const [conflit, ...autres] = conflits(lecture, 'prefixe-partage', [SOCLE, SYSTEME]);
   assert.equal(autres.length, 0);
   assert.deepEqual(identifiants(conflit), [SOCLE, SYSTEME].sort());
-  assert.equal(bloquants(exporter(lecture, [SOCLE, SYSTEME]).sortie).length, 1);
+  assert.equal(bloquants(lecture, exporter(lecture, [SOCLE, SYSTEME]).sortie).length, 1);
   // Une seule des deux cochée : pas de collision.
   assert.deepEqual(conflits(lecture, 'prefixe-partage', [SYSTEME]), []);
 });
@@ -165,7 +166,7 @@ test('une library de même préfixe que deux collections locales les nomme toute
   const { f, lecture } = petite();
   renommer(f.fichier.collections, 'layout', 'Components');
   assert.deepEqual(conflits(lecture, 'prefixe-partage', []), []);
-  assert.deepEqual(bloquants(exporter(lecture, []).sortie), []);
+  assert.deepEqual(bloquants(lecture, exporter(lecture, []).sortie), []);
   renommer(f.collectionsDistantes, 'library-socle', 'Components');
   const [conflit] = conflits(lecture, 'prefixe-partage', [SOCLE]);
   assert.deepEqual(identifiants(conflit), ['components', 'layout', SOCLE].sort());
@@ -203,12 +204,12 @@ test('deux versions aux modes différents, dont l’une en a plusieurs : conflit
   assert.equal(autres.length, 0);
   assert.equal(conflit.cibleId, 'systeme-key');
   assert.deepEqual(conflit.porteurs, [{ sorte: 'library', id: 'systeme-key', nom: 'Système' }]);
-  const [point] = bloquants(exporter(lecture, ['systeme-key']).sortie);
+  const [point] = bloquants(lecture, exporter(lecture, ['systeme-key']).sortie);
   assert.equal(point.titre, 'La library « Système » est lue en plusieurs versions dont les modes diffèrent :');
   assert.deepEqual(point.elements, ['« Système » : Clair, Sombre', '« Système » : Clair']);
   // Décochée, la library ne publie rien : aucun conflit de modes.
   assert.deepEqual(conflits(lecture, 'versions-de-library', []), []);
-  assert.deepEqual(bloquants(exporter(lecture, []).sortie), []);
+  assert.deepEqual(bloquants(lecture, exporter(lecture, []).sortie), []);
 });
 
 test('deux versions aux modes différents mais à un seul mode chacune : aucun conflit, un seul préfixe', () => {
@@ -259,5 +260,5 @@ test('une extension locale d’une collection de library cochée s’écrit comm
   const feuille = feuillesParCle(arbre).get('base-key')!.feuille;
   assert.equal((feuille.$extensions?.[EXTENSION_SURCHARGES_TOKENS] as Arbre)['socle-marque'].clair.components[0], 1);
   assert.equal(((feuille.$extensions?.[EXTENSION_SURCHARGES_TOKENS] as Arbre)['socle-marque'].clair.components as number[])[1], 0);
-  assert.deepEqual(bloquants(sortie), []);
+  assert.deepEqual(bloquants(lecture, sortie), []);
 });
