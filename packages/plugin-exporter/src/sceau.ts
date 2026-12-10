@@ -36,13 +36,27 @@ export function exigenceDeSceau(racine: RacineDuDocument): ExigenceDeSceau {
   }
 }
 
+/**
+ * L'empreinte du composant Figma, calculée comme celle du sceau, ou `null` si la projection lève. La relecture régulière
+ * du composant affiché la compare d'une fois à l'autre (case 7.1).
+ */
+export async function empreinteDuDessin(noeud: NoeudDuSceau, port: PortDeLaProjection): Promise<string | null> {
+  try {
+    return empreinteDuComposant(await projeterLeComposant(noeud, port, creerCessionDeLaProjection()));
+  } catch {
+    return null;
+  }
+}
+
 /** Relit le sceau et les clés d'Ignorer, projette le composant Figma et compare son empreinte au sceau. Ne lève jamais. */
 export async function verdictDuComposant(racine: RacineDuDocument, noeud: NoeudDuSceau, port: PortDeLaProjection): Promise<VerdictDuSceau> {
   try {
     const lu = lireLeSceau(noeud.getSharedPluginData(ESPACE_ARCHITECT, CLE_DU_SCEAU));
     if (lu.etat !== 'courant') return lu.etat;
+    const empreinte = await empreinteDuDessin(noeud, port);
+    if (empreinte === null) return 'illisible';
     return verdictDuSceau(lu, {
-      empreinte: empreinteDuComposant(await projeterLeComposant(noeud, port, creerCessionDeLaProjection())),
+      empreinte,
       ignores: lireLesIgnores({ root: racine }, true),
       empreinteVersion: VERSION_DE_L_EMPREINTE,
       moteurVersion: VERSION_DU_MOTEUR_DE_VALIDATION,

@@ -128,8 +128,11 @@ Une retouche du composant analysé sur la page courante relance cette analyse
 après 800 ms sans nouveau `nodechange`. Le jeu, ses variantes et leurs calques
 appartiennent au sujet. Un changement hors du sujet ne relance rien.
 Pendant une analyse, une publication ou une création des règles, les retouches
-ne relancent rien. Une pièce interne retouchée sur une autre page n’émet aucun
-`nodechange` sur la page courante. Le refus au départ de Publier la couvre.
+ne relancent rien. Dans la recette 6.7, Figma n’a émis aucun `nodechange`, même
+à une écoute posée après `loadAsync`. L’Exporter relit donc l’empreinte du
+composant affiché toutes les 1,5 s quand rien ne court. Elle se lit au début de
+chaque analyse, et une empreinte différente relance l’analyse après 800 ms.
+Cette relecture couvre aussi une pièce interne retouchée sur une autre page.
 Une panne de configuration laisse téléchargeable le fichier déjà produit.
 
 L'analyse d'un composant compare chaque référence du contrat au `tokens.json`

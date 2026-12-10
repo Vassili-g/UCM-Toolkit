@@ -723,6 +723,31 @@ test('7.1 une retouche du dessin scellé transmet le nouveau jugement sans geste
   assert.deepEqual(jugementsEnvoyes(b), ['valide', 'perime-empreinte']);
 });
 
+/** Fait partir les relectures du dessin (1,5 s) posées, puis les relances (800 ms) qu'elles ont programmées. */
+async function laisserRelire(h: ReturnType<typeof ouvrir>) {
+  for (const [id, rappel] of [...h.temporisations]) {
+    if (h.delais.get(id) !== 1500) continue;
+    h.temporisations.delete(id);
+    rappel();
+  }
+  // La relecture finie repose son minuteur : son retour dit que la projection est lue.
+  const relectureReposee = () => [...h.temporisations.keys()].some((id) => h.delais.get(id) === 1500);
+  for (let tour = 0; tour < 500 && !relectureReposee(); tour += 1) await tourner();
+  await h.attendreLesRetouches();
+}
+
+test('7.1 sans aucun nodechange, la relecture du dessin voit la retouche et transmet le nouveau jugement', async () => {
+  const b = ouvrirUnJeu();
+  b.sceauDuJeu(await sceauPose(b));
+  await b.analyser(contratSerialise());
+  await laisserRelire(b.h);
+  assert.deepEqual(jugementsEnvoyes(b), ['valide'], 'un dessin inchangé ne relance rien');
+  calqueDe(b.document, 'v').props.paddingLeft = 15;
+  await laisserRelire(b.h);
+  assert.deepEqual(jugementsEnvoyes(b), ['valide', 'perime-empreinte']);
+  assert.equal([...b.h.temporisations.keys()].filter((id) => b.h.delais.get(id) === 1500).length, 1, 'une seule relecture reste programmée');
+});
+
 test('7.1 la suppression d’un calque du composant analysé relance l’analyse', async () => {
   const calque = { id: 'fond', type: 'FRAME', children: [] };
   const variante = { id: 'variante', type: 'COMPONENT', children: [calque] };
