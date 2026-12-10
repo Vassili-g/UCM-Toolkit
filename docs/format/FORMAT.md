@@ -1825,14 +1825,20 @@ la variable Figma :
   pour les modes dont la valeur est une couleur composée,
   `{ "reference": "{chemin.cible}", "opacity": 0.7, "opacityReference": "{chemin.opacite}" }`.
   `reference` n'existe que si la couleur est un alias, et `opacityReference`
-  que si l'opacité en est un ; chacune vaut `null` quand sa cible n'est pas
-  publiée. `opacity` est toujours écrite, en fraction : celle de la couleur
-  composée seule, résolue quand l'opacité est liée, et `null` si sa cible n'est
-  pas publiée. La clé vient après les autres clés de `$extensions`. Chaque
+  que si l'opacité en est un ; chacune vaut `null` quand sa chaîne échoue
+  (cible supprimée ou illisible, cycle, variable que le moteur écarte). Un
+  export filtré les omet à la place quand la chaîne ne rencontre aucune variable
+  publiée (point 2, « Résolution D2 »). `opacity` est toujours écrite, en
+  fraction : celle de la couleur composée seule, résolue quand l'opacité est
+  liée, et `null` si sa chaîne échoue. Sous D2, quand `opacityReference` est
+  omis, `opacity` porte le produit des opacités traversées entre la feuille et
+  la première variable publiée côté couleur, ou de toute la chaîne quand
+  `reference` est omis. La clé vient après les autres clés de `$extensions`. Chaque
   maillon de la chaîne, couleur ou opacité, se lit dans le mode de sa
   collection qui porte le même nom normalisé que le mode décrit, sinon dans son
-  mode par défaut. Une cible non publiée ou un cycle, côté couleur comme côté
-  opacité, donnent `$value: null`, comme un alias vers une variable absente.
+  mode par défaut. Une cible supprimée ou illisible, une variable que le moteur
+  écarte et un cycle, côté couleur comme côté opacité, donnent `$value: null`,
+  comme un alias vers une variable absente.
   Une surcharge d'extension qui est une couleur composée s'écrit en couleur
   finale, sans entrée d'extension.
 - **Dimension.** L'unité est toujours `px`. Zéro, une fraction et une valeur
@@ -1880,8 +1886,35 @@ directe **ou** `{ type: "VARIABLE_ALIAS", id }`. Si alias → écrire une
 **référence DTCG** `"{cible}"`, jamais la valeur finale. Vaut pour COLOR comme
 FLOAT : `sizes.fontsize.base` sort `"{sizes.spacing.8}"`, pas
 `{ "value": 8, "unit": "px" }`. Les feuilles (Primitives, Spacing) portent la
-valeur directe. Seule exception, une couleur composée (un alias avec une
-opacité) s'écrit en couleur finale (point 1, puce Couleur).
+valeur directe. Deux exceptions. Une couleur composée (un alias avec une
+opacité) s'écrit en couleur finale (point 1, puce Couleur). Un alias vers une
+variable que le choix exclut ou qu'une library décochée porte s'écrit en
+référence vers la première variable publiée de sa chaîne, sinon en valeur
+finale (résolution D2, ci-dessous). Cette seconde exception vaut aussi pour un
+export complet : un alias vers une library décochée donnait `null` et donne la
+valeur de la variable de la library.
+
+**Résolution D2.** Elle s'applique aux variables que le choix exclut (collection,
+mode, dossier, rangée d'extension) et aux libraries décochées. Une feuille dont
+l'alias vise l'une d'elles suit la chaîne jusqu'à la première variable publiée
+et la cite. Une chaîne qui n'en rencontre aucune s'écrit en valeur finale, de
+la forme du `$type` de la feuille. La chaîne traverse toute variable lue, locale
+ou de library. Dans une collection exclue à plusieurs modes, elle prend le mode
+de même nom normalisé que celui de la feuille, sinon le mode par défaut, et
+garde le nom du mode de la feuille pour la suite. Quand la variable citée
+appartient à une collection publiée dont le mode de la feuille est écarté, la
+feuille porte la valeur finale de ce mode. Quand un maillon exclu applique une
+opacité, citer la variable publiée qui le suit perdrait ce facteur : la feuille
+devient une couleur composée, avec la couleur finale dans `$value` et
+`com.ucm.aliasOpacity` (point 1). Une collection exclue à plusieurs modes, citée
+depuis une collection qui n'a pas ces modes, perd les valeurs de ses autres
+modes : l'export le dit en point bloquant, qui nomme chaque variable publiée
+touchée et la collection exclue.
+
+**Limite de D2.** Elle ne couvre pas une variable que le moteur écarte lui-même :
+collision de chemin, `EASING` sans courbe cubique, variable sans collection.
+Un alias vers elle garde `$value: null` et son constat, comme dans un export
+complet.
 
 **3. Modes et axes.** Une collection à plusieurs modes, comme **Brand Tokens**
 dont chaque mode est une marque, n'est jamais ignorée. `$value` porte la valeur
@@ -1953,6 +1986,71 @@ Les axes qu'un composant touche comptent ceux de ses dépendances, de façon tra
 valeur ne change, et un lecteur de valeurs ignore `$extensions`. Un fichier dont
 des feuilles portent des modes sans que la racine déclare d'axe vient d'un
 export antérieur, que `ucm tokens css` refuse en demandant un réexport.
+
+**Un export fait avec un choix.** Il écrit la sélection à la racine, après
+`com.ucm.axes` : `$extensions["com.ucm.selection"]`, même quand tout est coché.
+Un export sans choix ne l'écrit pas.
+
+```json
+"com.ucm.selection": {
+  "collections": [
+    { "prefixe": "color", "ids": ["a1b2c3"], "exportee": true,
+      "dossiers": ["internal"], "modes": ["print"], "extensions": ["marque-b"] }
+  ],
+  "libraries": [
+    { "prefixe": "core", "key": "d4e5f6", "exportee": false }
+  ]
+}
+```
+
+- `collections` liste chaque collection locale, exportée ou non, et `libraries`
+  chaque collection de library citée par une valeur lue. `prefixe` est celui que
+  la collection donne aux chemins de ses tokens, sans être la racine d'un chemin
+  quand le nom a plusieurs segments (`Color/Brand` donne `color.brand`).
+- `ids` garde les `key` Figma de la collection, au plus dix, la plus ancienne
+  sortant d'abord. Une copie du fichier garde les `id` de l'original mais pas
+  les `key` du fichier principal : un second poste retrouve donc l'entrée par
+  l'une de ses `key` déjà vues.
+- `dossiers`, `modes` et `extensions` listent les éléments exclus de la
+  collection, absents quand la liste est vide. Un dossier s'écrit en chemin
+  normalisé relatif à la collection, de toute profondeur. Le mode par défaut ne
+  s'exclut jamais. Une rangée d'extension dont la parente est exclue l'est
+  aussi.
+- `exportee: false` sur une collection exclut tout ce qu'elle contient. Sur une
+  library, il n'écrit aucune de ses variables : leurs valeurs servent seulement
+  aux alias qui les visent (D2).
+- Chaque liste est triée par préfixe.
+- Un lecteur de `tokens.json` ignore cette clé. Seul le catalogue du kit la lit,
+  pour taire les absences qu'une exclusion explique.
+
+**Identité d'une variable.** Chaque feuille porte `$extensions["com.ucm.id"]`,
+la `key` Figma de sa variable, locale ou de library, en premier dans ses
+`$extensions`. La `key` est la même dans le fichier d'une library et dans un
+fichier qui la consomme. Une copie du fichier ne reprend pas celle du fichier
+principal. Une variable sans `key` n'écrit pas la clé.
+
+**Une library cochée.** Elle publie, sous le préfixe de sa collection, les
+variables qu'une valeur publiée atteint et toute variable de la library que leurs
+chaînes traversent. Une variable qu'une collection, un dossier ou un mode exclu
+est seul à citer ne sort pas. Une collection de library à plusieurs modes devient
+un axe. Deux collections publiées de même préfixe, locales ou de libraries, sont
+un conflit que l'export dit en point bloquant, hors deux collections locales qui
+gardent leurs constats d'axes et de collision de chemin. Deux versions d'une
+collection de même `key` publient sous un seul préfixe, et un point bloquant dit
+le cas où leurs modes diffèrent et où l'une en a plusieurs.
+
+**Une cible de library illisible.** Figma peut rendre une variable de library
+sans la lire : l'export n'a alors que sa `key`, dans un identifiant
+`VariableID:<key>/<id local>`. Quand une valeur publiée atteint cette cible,
+l'export refuse la publication, car aucun fichier juste n'en sort. Le point
+bloquant nomme les variables locales dont la chaîne atteint la cible, et leur
+collection. Une cible illisible que seule une collection exclue atteint ne
+bloque rien. Un alias vers une variable locale supprimée garde son constat, qui
+ne bloque pas.
+
+`com.ucm.formatVersion` ne monte pas pour `com.ucm.selection`, `com.ucm.id` ni
+pour D2 : le fichier d'un export sans choix ne change qu'à `com.ucm.id` près,
+et un lecteur de valeurs ignore `$extensions`.
 
 **4. DTCG** : chaque variable → `{ $value, $type }`, groupes = objets imbriqués.
 Une description de variable non vide après retrait des espaces de bord est recopiée telle quelle dans `$description`, après `$type` et avant `$extensions` si ces extensions existent.
