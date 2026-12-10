@@ -88,8 +88,8 @@ export function monterStructure(coquille: Coquille, { envoyer, noms, ouvrirLaFic
     const cible = cle ?? noms.cle(nom);
     if (cible !== null) ouvrirLaFiche(cible);
   }, {
-    ignorerPourLaPalette: (constat, justification) => demanderAvec((numero) => ({ type: 'ignorer-constat-de-structure', demande: numero, constat, ...(justification === undefined ? {} : { justification }) })),
-    ignorerDansLeFichier: (role) => demanderAvec((numero) => ({ type: 'ignorer-role', demande: numero, role })),
+    ignorerPourLaPalette: (constat, justification) => demanderAvec((numero) => ({ type: 'ignorer-constat-de-structure', demande: numero, constat, justification })),
+    ignorerDansLeFichier: (role, justification) => demanderAvec((numero) => ({ type: 'ignorer-role', demande: numero, role, justification })),
     nePlusIgnorerLeConstat: (constat) => demanderAvec((numero) => ({ type: 'retablir-constat-de-structure', demande: numero, constat })),
     nePlusIgnorerLeRole: (role) => demanderAvec((numero) => ({ type: 'retablir-role', demande: numero, role })),
     repondreAuLien: (constat, choix) => demanderAvec((numero) => ({ type: 'repondre-au-lien', demande: numero, constat, choix })),

@@ -16,6 +16,7 @@ poserLeDom();
 import { monterLePanneau, type PanneauDesConstats } from '../src/ui/analyse';
 import type { AnalyseRecue } from '../src/ui/composant/analyse';
 import { carteDAFaire, cartesDAFaire, regrouperLesConstats, type ContexteDAFaire } from '../src/ui/ignores/modele';
+import { ignorerAvecJustification } from './outils/justifierUnIgnorer';
 import { statutDe } from './outils/statutDeCarte';
 
 const { alertCorrections } = require('../galerie/etats/corrections.cjs') as { alertCorrections: { sujet: { nom: string; variants: Array<{ id: string; nom: string }> } } };
@@ -128,7 +129,7 @@ function monter(constats: readonly Constat[], ignoresRendus: readonly Constat[] 
   const etat = { composant: { lecture: alertCorrections }, analyse, architecture: null, reference: null, panneau: { ouvert: true, largeurDeLaVue: 400, element: 'tout' } };
   const app = {
     etat, selectionner: (layers: readonly string[]) => selections.push(layers),
-    appliquer() {}, ignorerLaProposition() {}, repondre() {}, ignorer: (constat: Constat) => ignores.push(constat), nePlusIgnorer: (constat: Constat) => nePlusIgnores.push(constat),
+    appliquer() {}, ignorerLaProposition() {}, repondre() {}, ignorer: (constat: Constat, _justification: string) => ignores.push(constat), nePlusIgnorer: (constat: Constat) => nePlusIgnores.push(constat),
     ouvrirLaConfiguration() {}, rendre() {}, annulerLaReponse() {},
   };
   const panneau: PanneauDesConstats = monterLePanneau(app as never, { poserLaSelectionDuPlugin() {}, poserLesCorrections() {} } as never);
@@ -150,7 +151,7 @@ test('le panneau montre une carte par icône, et Sélectionner envoie les calque
 
 test('Ignorer d’une carte de groupe ignore tous ses constats ; la carte d’un seul constat n’en ignore qu’un', () => {
   const banc = monter([gauche1, droite1, gauche2]);
-  comme(cartes(banc)[0].querySelector('.carte-constat-actions .btn-texte')).clic();
+  ignorerAvecJustification(cartes(banc)[0], comme(cartes(banc)[0].querySelector('.carte-constat-actions .btn-texte')));
   assert.deepEqual(banc.ignores.map(({ id }) => id), [gauche1.id, gauche2.id]);
 });
 
@@ -196,7 +197,7 @@ test('Ignorer sur la carte regroupée, justifiée, enregistre quatre identifiant
   assert.equal(cartes(banc).length, 1);
   const bouton = cartes(banc)[0].querySelector('.carte-constat-actions .btn-texte');
   comme(bouton).clic();
-  // C32 nom-illisible est une recommandation de nommage : Ignorer attend une justification écrite.
+  // Tout Ignorer attend une justification écrite.
   assert.deepEqual(banc.ignores, []);
   const saisie = cartes(banc)[0].querySelector('textarea') as unknown as { value: string; dispatchEvent(evenement: Event): boolean };
   saisie.value = 'Noms hérités du fichier source.';
@@ -256,6 +257,6 @@ test('Ignorer sur une carte C80 groupée enregistre chaque identifiant du groupe
   const constats = VARIANTS.flatMap((variant) => COINS.map((champ) => c80(variant, champ, variant.nom)));
   const banc = monter(constats);
   assert.equal(cartes(banc).length, 1);
-  comme(cartes(banc)[0].querySelector('.carte-constat-actions .btn-texte')).clic();
+  ignorerAvecJustification(cartes(banc)[0], comme(cartes(banc)[0].querySelector('.carte-constat-actions .btn-texte')));
   assert.deepEqual(banc.ignores.map(({ id }) => id), constats.map(({ id }) => id));
 });

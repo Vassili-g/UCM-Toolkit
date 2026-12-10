@@ -10,6 +10,9 @@ const ignores = (constats) => ({ message: { type: 'ignores', analyse: IDENTITE, 
 const nomAJustifier = { id: 'C32:nom-metier', code: 'C32', type: 'verifier', famille: 'tokens', variants: [], layers: [], faits: { token: 'alert/colors/signal/standard/background', motif: 'nom-illisible' } };
 const justification = { texte: 'Signal est le terme partagé avec le produit.', date: '2026-01-01T00:00:00.000Z' };
 const rangement = constatsDeQuestions.find((constat) => constat.id === 'C44:rangement');
+const interactions = constatsDeQuestions.find((constat) => constat.id === 'C42:gap');
+/** Tout Ignorer ouvre d'abord le champ Justification : le designer y écrit, puis clique de nouveau. */
+const justifier = { saisie: { dans: '.carte-constat-justification:not([hidden]) textarea', valeur: 'Signal est le terme partagé avec le produit.' } };
 /** Le Bloquant « variable disparue » vise le layer container : sa carte porte un bouton Sélectionner. */
 const analyseAvecLayers = { ...analyseDeQuestions, constats: constatsDeQuestions.map((constat) => (constat.id === 'C41:bordure' ? { ...constat, layers: [CONTAINER] } : constat)) };
 const panneauAvecLayers = [...ouvrirLePanneau.slice(0, 5), { message: analyseAvecLayers }, ...ouvrirLePanneau.slice(6), tout];
@@ -27,11 +30,11 @@ const constatsDeRegles = [
 ];
 const etatsDeRegles = constatsDeRegles.flatMap((constat, rang) => {
   const base = [...ouvrirLePanneau.slice(0, 5), { message: { ...analyseDeQuestions, constats: [constat, rangement] } }, ignores([]), { clic: '.bouton-panneau' }, tout];
-  const ecarter = [...base, { clic: '.constat-actions [data-action="ignorer"]' }, ignores([constat.id])];
+  const ecarter = [...base, { clic: '.constat-actions [data-action="ignorer"]' }, justifier, { clic: '.constat-actions [data-action="ignorer"]' }, ignores([constat.id])];
   return [
     { id: `i-regles-${rang + 1}`, titre: `Règles, ${constat.code} ${constat.faits.ecart ?? 'instance absente'}`, quand: 'La carte de correction des règles est ouverte.',
       regarder: 'Les actions Ignorer et Ne plus proposer figurent sous la correction décochée.', existe: true, atteinte: base },
-    { id: `i-regles-${rang + 1}-ignore`, titre: 'Règles ignorées', quand: 'Le designer clique Ignorer sur la carte de règles.',
+    { id: `i-regles-${rang + 1}-ignore`, titre: 'Règles ignorées', quand: 'Le designer clique Ignorer sur la carte de règles, écrit une justification, puis clique de nouveau.',
       regarder: 'Le constat rejoint les Ignorés et porte Ne plus ignorer.', existe: true, atteinte: ecarter },
     { id: `i-regles-${rang + 1}-rendu`, titre: 'Règles rendues', quand: 'Le designer clique Ne plus ignorer sur la carte de règles ignorée.',
       regarder: 'La correction revient décochée dans Règles ; le constat quitte les Ignorés.', existe: true,
@@ -94,7 +97,12 @@ const ETATS = [
   {
     id: 'i-justification', titre: 'Nommage, justification à saisir', quand: 'Un nom de token demande une vérification.',
     regarder: 'Le champ Justification accompagne la carte. Ignorer reste inactif tant que le champ est vide.',
-    existe: true, atteinte: [...ouvrirLePanneau.slice(0, 5), { message: { ...analyseDeQuestions, constats: [nomAJustifier] } }, ignores([]), { clic: '.bouton-panneau' }, tout],
+    existe: true, atteinte: [...ouvrirLePanneau.slice(0, 5), { message: { ...analyseDeQuestions, constats: [nomAJustifier] } }, ignores([]), { clic: '.bouton-panneau' }, tout, { clic: '.carte-constat-actions .btn-texte' }],
+  },
+  {
+    id: 'i-justification-interactions', titre: 'Interactions, justification à saisir', quand: 'Le designer clique Ignorer sur la carte C42 des interactions.',
+    regarder: 'Le champ Justification s’ouvre sur la carte, avec « Expliquez pourquoi ce constat ne s’applique pas à ce fichier. » ; Ignorer reste inactif tant que le champ est vide. Aucun constat n’est ignoré.',
+    existe: true, atteinte: [...ouvrirLePanneau.slice(0, 5), { message: { ...analyseDeQuestions, constats: [interactions] } }, ignores([]), { clic: '.bouton-panneau' }, tout, { clic: '.carte-constat-actions .btn-texte' }],
   },
   {
     id: 'i-justifie', titre: 'Nommage ignoré avec justification', quand: 'Le designer a justifié le terme du token.',
@@ -159,9 +167,9 @@ const ETATS = [
     existe: true, atteinte: [...panneauAvecLayers, selectionner, { message: { type: 'selection', sujet: { id: alertCorrections.sujet.id, portee: alertCorrections.sujet.id }, ignores: 0, origine: 'figma' } }],
   },
   {
-    id: 'i-ignore', titre: 'Un constat ignoré', quand: 'Le designer clique Ignorer ; le sandbox rend la liste des constats ignorés.',
+    id: 'i-ignore', titre: 'Un constat ignoré', quand: 'Le designer clique Ignorer, écrit une justification, puis clique de nouveau ; le sandbox rend la liste des constats ignorés.',
     regarder: 'Le constat quitte sa section et rejoint Ignorés, en carte muette ; la puce de son élément compte un point de moins.',
-    existe: true, atteinte: [...ouvrirLePanneau, tout, { clic: '.carte-constat-actions .btn-texte' }, ignores([ignore.id, rangement.id])],
+    existe: true, atteinte: [...ouvrirLePanneau, tout, { clic: '.carte-constat-actions .btn-texte' }, justifier, { clic: '.carte-constat-actions .btn-texte' }, ignores([ignore.id, rangement.id])],
   },
   {
     id: 'i-rendu', titre: 'Un constat rendu', quand: 'Le designer clique Ne plus ignorer ; le sandbox rend la liste vidée.',

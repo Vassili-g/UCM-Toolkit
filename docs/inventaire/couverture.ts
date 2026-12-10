@@ -81,7 +81,7 @@ export const EXCLUSIONS: Readonly<Record<string, GroupeExclu[]>> = {
   "export ./controles": [
     {
       motif: "Fonction d'un contrôle d'Architect ; la page montre ses constats par leurs codes de constat.",
-      noms: ["controlerCouches", "controlerLeNommageDesCalques", "controlerCouchesParEtapes", "controlerLesAliasDesComposants", "controlerLAccessibilite", "controlerLAccessibiliteParEtapes", "controlerLeContrasteDeLaPiece", "controlerLeContrasteDeLaPieceParEtapes", "controlerLIntegriteUcm", "corrigerLaQuestionDeLien", "controlerLaStructure", "controlerLaStructureParEtapes", "controlerLaTypographie", "controlerLaTypographieParEtapes", "controlerLeCatalogue", "controlerLeTheme", "controlerLeThemeParEtapes", "controlerLesAliasesManquants", "controlerLesModes", "controlerMapping", "controlerMappingParEtapes", "controlerNommage", "controlerNommageParEtapes", "controlerOublis", "controlerOublisParEtapes", "validerUnNomDeCalque", "adapterLesExpositionsIcones", "corrigerLaQuestionDeNom", "justificationDIgnorerRequise", "sansLesNomsDejaJuges"],
+      noms: ["controlerCouches", "controlerLeNommageDesCalques", "controlerCouchesParEtapes", "controlerLesAliasDesComposants", "controlerLAccessibilite", "controlerLAccessibiliteParEtapes", "controlerLeContrasteDeLaPiece", "controlerLeContrasteDeLaPieceParEtapes", "controlerLIntegriteUcm", "corrigerLaQuestionDeLien", "controlerLaStructure", "controlerLaStructureParEtapes", "controlerLaTypographie", "controlerLaTypographieParEtapes", "controlerLeCatalogue", "controlerLeTheme", "controlerLeThemeParEtapes", "controlerLesAliasesManquants", "controlerLesModes", "controlerMapping", "controlerMappingParEtapes", "controlerNommage", "controlerNommageParEtapes", "controlerOublis", "controlerOublisParEtapes", "validerUnNomDeCalque", "adapterLesExpositionsIcones", "corrigerLaQuestionDeNom", "sansLesNomsDejaJuges"],
     },
     {
       motif: "Aide de lecture du modèle de composant, des variables ou de la complétude du relevé, appelée par les contrôles.",
@@ -113,7 +113,7 @@ export const EXCLUSIONS: Readonly<Record<string, GroupeExclu[]>> = {
     },
     {
       motif: "Borne, seuil ou liste interne d'un contrôle d'Architect, sans intérêt pour le lecteur de la page.",
-      noms: ["BORNE_DE_COMBINAISONS", "INDICE_CRAN_SANS_SENS", "PROFONDEUR_D_ALIAS", "RECOMMANDATIONS_A_JUSTIFIER", "SEUILS_D_ACCESSIBILITE"],
+      noms: ["BORNE_DE_COMBINAISONS", "INDICE_CRAN_SANS_SENS", "PROFONDEUR_D_ALIAS", "SEUILS_D_ACCESSIBILITE"],
     },
     {
       motif: "Phrase d'un constat (quoi, conséquence, geste) et textes dont elle se compose, lus par les plugins ; la page montre les constats par leur code, pas leur rédaction.",

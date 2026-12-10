@@ -3,7 +3,6 @@
  * zones reçoivent l'application entière ; elles lisent l'état et appellent un
  * geste, sans modifier l'état elles-mêmes.
  */
-import { justificationDIgnorerRequise } from '@ucm-kit/core/controles';
 import { clesDesAncetres, segmentsDeGroupe, type NoeudDeGroupe } from '../groupes';
 import { TAILLE_COMPOSANT_PANNEAU_OUVERT, TAILLE_ETROITE, type Disposition } from '../fenetre';
 import type { Preferences } from '../preferences';
@@ -97,7 +96,7 @@ export interface Application {
   /** Ce variant (son identifiant, celui des faits d'un constat C81) sert de modèle : le sandbox propose ses liaisons aux autres variants. Sans effet sur une analyse périmée. */
   servirDeModele(variant: string): void;
   /** Écarte ce constat de À faire dans Figma. Sans effet sur une analyse périmée ou sur une limite de lecture. */
-  ignorer(constat: Constat, justification?: string): void;
+  ignorer(constat: Constat, justification: string): void;
   /** Rend ce constat à À faire dans Figma. */
   nePlusIgnorer(constat: Constat): void;
   /** Demande la description du composant analysé ; `auRetour` reçoit sa capture en JSON, ou `null` quand le sandbox n'a pu la lire. Une demande plus récente remplace celle-ci, dont la réponse est ignorée. Sans réponse au bout de `DELAI_DU_RAPPORT_DU_COMPOSANT_MS`, `auRetour` reçoit `null`. */
@@ -300,8 +299,8 @@ export function creerApplication(etat: Etat, branchements: () => Branchements): 
     },
     ignorer(constat, justification) {
       const { analyse } = etat;
-      if (justificationDIgnorerRequise(constat) && !justification?.trim()) return;
-      if (analyse && analyseApplicable(analyse) && constat.limite !== true) versSandbox({ type: 'ignorer', analyse: analyse.identite, constat: constat.id, portee: 'constat', ...(justification?.trim() ? { justification: justification.trim() } : {}) });
+      if (!justification.trim()) return;
+      if (analyse && analyseApplicable(analyse) && constat.limite !== true) versSandbox({ type: 'ignorer', analyse: analyse.identite, constat: constat.id, portee: 'constat', justification: justification.trim() });
     },
     nePlusIgnorer(constat) {
       const { analyse } = etat;

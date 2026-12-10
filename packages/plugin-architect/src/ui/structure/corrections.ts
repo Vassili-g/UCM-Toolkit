@@ -131,7 +131,7 @@ export function monterLesCorrections({ element, hotes, auChangement, questionsSe
     const dessiner = (): HTMLElement => {
       const carte = donnees();
       const actions = constats.length && ignorer ? [...(carte.actions ?? []), { id: 'ignorer', libelle: TEXTES.aFaireDuComposant.ignorer, inactive: figees }] : carte.actions;
-      return creerCarteAvecJustification({ ...carte, actions }, gestesDeLaCarte, constats, (texte) => ignorer?.(constats, texte));
+      return creerCarteAvecJustification({ ...carte, actions }, gestesDeLaCarte, (texte) => ignorer?.(constats, texte));
     };
     const posee: CartePosee = { element: dessiner(), dessiner };
     posees.push(posee);

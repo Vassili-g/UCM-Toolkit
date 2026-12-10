@@ -374,9 +374,10 @@ test('une lecture refusée ne se garde pas pour Ignorer : la lecture suivante, p
   await relireApresAppliquer(f.m, 1);
   f.m.refusees.clear();
   const lectures = f.m.appels.getLocalVariablesAsync;
-  await traiter(f.m)({ type: 'ignorer-role', demande: 2, role: 'surface/divider' }, f.m.contexte);
+  await traiter(f.m)({ type: 'ignorer-role', demande: 2, role: 'surface/divider', justification: 'Justification écrite.' }, f.m.contexte);
   assert.equal(f.m.appels.getLocalVariablesAsync, lectures + 1, 'Ignorer relit Figma au lieu de refiltrer la lecture refusée');
-  assert.deepEqual(sansNumero(structureEnvoyee(f.m)).ignores, { constats: [], roles: ['surface/divider'] });
+  const { constats: ignores, roles } = sansNumero(structureEnvoyee(f.m)).ignores;
+  assert.deepEqual({ constats: ignores, roles }, { constats: [], roles: ['surface/divider'] });
   assert.ok(!structureEnvoyee(f.m).constats.some(({ code, faits }) => code === 'C63' && faits.genre === 'alias-supprime'), 'la lecture permise ne garde pas les constats du refus');
 });
 

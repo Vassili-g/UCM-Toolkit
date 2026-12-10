@@ -20,7 +20,6 @@ import {
 } from '@ucm-kit/core/referentiel';
 import { cheminMarque } from '../corrections/carte';
 import { sansRepetition } from '../ignores/carte';
-import { justificationDIgnorerRequise } from '@ucm-kit/core/controles';
 import { TEXTES } from '../textes';
 import {
   morceauxCites, segmentsQuiChangent,
@@ -159,7 +158,7 @@ export function carteDeConstatDeStructure(constat: ConstatAFaire, options: Optio
   const { ou, lignes } = lieuEnOuEtLignes(constat.lieu);
   const encart = encartDuConstat(constat, lignes, options);
   const actions: ActionDeCarte[] = [];
-  if (constat.constat && justificationDIgnorerRequise(constat.constat)) actions.push({ id: 'ignorer', libelle: TEXTES.aFaireDuComposant.ignorer, inactive: options.inactif });
+  if (constat.constat) actions.push({ id: 'ignorer', libelle: TEXTES.aFaireDuComposant.ignorer, inactive: options.inactif });
   if (sEcrit(constat)) actions.push({ id: ACTIONS_DE_STRUCTURE.choisir, libelle: TEXTES.choisir, principale: true, inactive: options.inactif || options.choisie === undefined });
   if (constat.variable) {
     actions.push({

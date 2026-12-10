@@ -284,9 +284,9 @@ Une carte de question porte trois gestes. Ignorer écarte son constat pour le fi
 
 ## Analyse et corrections
 
-Ignorer une recommandation de nommage exige une justification écrite. Le kit définit les constats concernés dans `RECOMMANDATIONS_A_JUSTIFIER`. Le champ Justification accompagne leur carte. Ignorer reste inactif quand le champ est vide ou ne contient que des espaces. L'écriture refuse aussi ces saisies. Les autres constats gardent Ignorer sans justification.
+Ignorer un constat exige une justification écrite, quel que soit son code, dans le mode Composant comme dans le mode Tokens (Ignorer, Ignorer pour cette palette, Ignorer dans tout le fichier). Le champ Justification accompagne la carte : le premier clic sur Ignorer l'ouvre, le second ignore. Ignorer reste inactif quand le champ est vide ou ne contient que des espaces. L'écriture refuse aussi ces saisies. Ne plus proposer et Ne plus ignorer ne demandent rien. Un constat ignoré avant cette exigence reste ignoré, sans justification.
 
-La clé partagée `ignorer` conserve sa liste JSON de clés. La clé `justifications-des-ignores` de `CLES_D_ARCHITECT` porte un objet `{ [cle]: { texte, date } }`. La date suit ISO 8601. La carte ignorée affiche le texte sous son titre. Le rapport du composant porte les justifications dans `analyse.justifications`. Le rapport du mode Tokens les joint aux mesures dans `mesures.justifications`. Ne plus ignorer retire la clé et sa justification.
+La clé partagée `ignorer` conserve sa liste JSON de clés. La clé `justifications-des-ignores` de `CLES_D_ARCHITECT` porte un objet `{ [cle]: { texte, date } }`. La date suit ISO 8601. Un rôle ignoré dans tout le fichier range sa justification sous sa clé `role-ucm:<rôle>`. La carte ignorée affiche le texte sous son titre. Le rapport du composant porte les justifications dans `analyse.justifications`. Le rapport du mode Tokens les joint aux mesures dans `mesures.justifications`. Ne plus ignorer retire la clé et sa justification.
 
 Analyser lit le relevé du jeu de variants et le catalogue de référence : la
 library choisie dans la Configuration, sinon les variables du fichier. Le

@@ -8,6 +8,7 @@ import type { ResultatSansPublication } from 'ucm-plugin-socle/src/composant/con
 
 import { poserLeDom, comme, type ElementDeTest } from '../../plugin-socle/tests/aides/domDeTest';
 import { atelierDEcriture } from './figmaDeTest';
+import { ignorerAvecJustification } from './outils/justifierUnIgnorer';
 
 poserLeDom();
 
@@ -53,7 +54,7 @@ function monterLesCartes() {
   let redessins = 0;
   const questions = monterLesQuestions({
     repondre() {}, annuler() {}, selectionner() {}, redessiner: () => { redessins += 1; },
-    ignorer: (constats) => demandes.push(`ignorer:${constats.map(({ id }) => id).join(',')}`),
+    ignorer: (constats, justification) => demandes.push(`ignorer:${constats.map(({ id }) => id).join(',')}:${justification}`),
     nePlusProposer: (constats) => demandes.push(`proposition:${constats.map(({ id }) => id).join(',')}`),
   });
   const cartes = [liaison, nom].map((constat) => carteDeQuestion(constat, contexteDeQuestions)!);
@@ -77,11 +78,11 @@ test('Plus tard reste visible, « Ne plus proposer » et Ignorer sont dans le me
 test('Ignorer vaut pour le fichier, « Ne plus proposer » pour la proposition, « Plus tard » ne demande rien au sandbox', () => {
   const { demandes, dessiner, redessins } = monterLesCartes();
   const [premiere] = dessiner(1);
-  bouton(premiere, 'Ignorer').clic();
+  ignorerAvecJustification(premiere, bouton(premiere, 'Ignorer'), 'Justification écrite.');
   bouton(premiere, 'Ne plus proposer').clic();
-  assert.deepEqual(demandes, ['ignorer:C15:title', 'proposition:C15:title']);
+  assert.deepEqual(demandes, ['ignorer:C15:title:Justification écrite.', 'proposition:C15:title']);
   bouton(premiere, 'Plus tard').clic();
-  assert.deepEqual(demandes, ['ignorer:C15:title', 'proposition:C15:title']);
+  assert.deepEqual(demandes, ['ignorer:C15:title:Justification écrite.', 'proposition:C15:title']);
   assert.equal(redessins(), 1);
 });
 
@@ -104,10 +105,10 @@ test('« Plus tard » ne dure que la session : la carte repart en fin de liste, 
 function monterLePanneauDeQuestions(constats: readonly Constat[]) {
   const analyse = analyseRecue(identite, [...constats, autre]);
   const etat = { composant: { lecture: alertCorrections }, analyse, architecture: null, reference: null, panneau: { ouvert: true, largeurDeLaVue: 400, element: 'tout' } };
-  const demandes: Array<{ portee: string; constats: string[] }> = [];
+  const demandes: Array<{ portee: string; constats: string[]; justification?: string }> = [];
   const app = {
     etat, selectionner() {}, appliquer() {}, repondre() {}, ouvrirLaConfiguration() {}, rendre() {}, annulerLaReponse() {},
-    ignorer: (constat: Constat) => demandes.push({ portee: 'constat', constats: [constat.id] }),
+    ignorer: (constat: Constat, justification: string) => demandes.push({ portee: 'constat', constats: [constat.id], justification }),
     ignorerLaProposition: (cibles: readonly Constat[]) => demandes.push({ portee: 'proposition', constats: cibles.map(({ id }) => id) }),
     nePlusIgnorer: (constat: Constat) => demandes.push({ portee: 'retablir', constats: [constat.id] }),
   };
@@ -126,8 +127,9 @@ const cartesDeQuestions = (racine: ElementDeTest): ElementDeTest[] => racine.que
 test('Ignorer écarte la question dans le fichier : elle rejoint les Ignorés, et Ne plus ignorer la rend', () => {
   const banc = monterLePanneauDeQuestions([liaison, nom]);
   assert.equal(cartesDeQuestions(banc.racine).length, 2);
-  bouton(cartesDeQuestions(banc.racine)[0], 'Ignorer').clic();
-  assert.deepEqual(banc.demandes, [{ portee: 'constat', constats: [liaison.id] }]);
+  const carte = cartesDeQuestions(banc.racine)[0];
+  ignorerAvecJustification(carte, bouton(carte, 'Ignorer'), 'Justification écrite.');
+  assert.deepEqual(banc.demandes, [{ portee: 'constat', constats: [liaison.id], justification: 'Justification écrite.' }]);
   banc.recevoir({ type: 'ignores', analyse: identite, constats: [liaison.id] });
   assert.equal(cartesDeQuestions(banc.racine).length, 1);
   assert.equal(banc.racine.querySelectorAll('.carte-constat-muette').length, 1);
@@ -228,7 +230,7 @@ test('une question ignorée ne revient pas à l’analyse suivante, et Ne plus i
   assert.ok(question?.question, 'le rayon 13 pose une question');
   assert.ok(recevoirLesMessages(premiere.analyse, premiere.ignores).constats.some(({ id }) => id === question.id));
 
-  await b.ignorer({ type: 'ignorer', analyse: premiere.analyse.analyse, constat: question.id, portee: 'constat' }, b.contexte);
+  await b.ignorer({ type: 'ignorer', analyse: premiere.analyse.analyse, constat: question.id, portee: 'constat', justification: 'Justification écrite.' }, b.contexte);
   const seconde = await b.analyser();
   assert.deepEqual(seconde.ignores?.constats, [question.id]);
   const visible = recevoirLesMessages(seconde.analyse, seconde.ignores);

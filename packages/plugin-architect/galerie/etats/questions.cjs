@@ -110,9 +110,9 @@ const ETATS = [
     existe: true, atteinte: [...ouvrirLePanneau, puceCouleurs],
   },
   {
-    id: 'q-ignoree', titre: 'Question ignorée', quand: 'Le designer clique Ignorer sur la question du layer title ; le sandbox rend la liste des constats ignorés.',
+    id: 'q-ignoree', titre: 'Question ignorée', quand: 'Le designer clique Ignorer sur la question du layer title, écrit une justification, puis clique de nouveau ; le sandbox rend la liste des constats ignorés.',
     regarder: 'La carte quitte les questions ; le constat rejoint Ignorés, en carte muette avec Ne plus ignorer et le titre de la question ; la question du nom de valeur reste à trancher.',
-    existe: true, atteinte: [...ouvrirLePanneau, puceCouleurs, { clic: '[data-question] .carte-constat-plus' }, { clic: '[data-question] [role="menuitem"]:last-child' }, { message: { type: 'ignores', analyse: IDENTITE, constats: [ignore.id, questionDeTitre.id] } }],
+    existe: true, atteinte: [...ouvrirLePanneau, puceCouleurs, { clic: '[data-question] .carte-constat-plus' }, { clic: '[data-question] [role="menuitem"]:last-child' }, { saisie: { dans: '.carte-constat-justification:not([hidden]) textarea', valeur: 'Le titre garde la couleur du fond voulue par le produit.' } }, { clic: '[data-question] [role="menuitem"]:last-child' }, { message: { type: 'ignores', analyse: IDENTITE, constats: [ignore.id, questionDeTitre.id] } }],
   },
   {
     id: 'c-tranchee', titre: 'Question répondue', quand: 'Le designer lie title au token proposé ; le sandbox rend la correction exacte.',

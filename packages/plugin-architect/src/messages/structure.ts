@@ -14,7 +14,7 @@ export type DemandeDeStructure =
   | { type: 'fusionner-variables'; demande: number; constat: string; garder: string }
   | { type: 'ignorer-constat-de-structure'; demande: number; constat: string; justification?: string }
   | { type: 'retablir-constat-de-structure'; demande: number; constat: string }
-  | { type: 'ignorer-role'; demande: number; role: string }
+  | { type: 'ignorer-role'; demande: number; role: string; justification?: string }
   | { type: 'retablir-role'; demande: number; role: string };
 
 /** Ce que le fichier écarte : les constats ignorés pour leur palette, sans correction ni question, et les rôles ignorés dans tout le fichier. */
@@ -22,6 +22,8 @@ export interface IgnoresDeStructure {
   readonly constats: readonly Constat[];
   readonly roles: readonly string[];
   readonly justifications?: JustificationsDesIgnores;
+  /** La justification de chaque rôle ignoré dans tout le fichier, par rôle ; un rôle ignoré avant l'exigence n'en a pas. */
+  readonly justificationsDesRoles?: Readonly<Record<string, string>>;
 }
 
 /**

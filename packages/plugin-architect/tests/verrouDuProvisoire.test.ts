@@ -51,7 +51,7 @@ function envoisDe(etat: ReturnType<typeof etatInitial>): PluginMessage[] {
   app.repondre('q', 'r');
   app.annulerLaReponse('q');
   app.servirDeModele('v');
-  app.ignorer(constat);
+  app.ignorer(constat, 'Raison.');
   app.nePlusIgnorer(constat);
   return envois;
 }
@@ -221,4 +221,15 @@ test('une péremption pendant en-cours sort du calcul sans constat et refuse le 
   assert.deepEqual(etat.analyse!.constats, []);
   assert.equal(analyseApplicable(etat.analyse), false);
   assert.deepEqual(envoisDe(etat), []);
+});
+
+test('une analyse complète n’envoie aucun Ignorer sans justification écrite, et l’envoie avec elle, rognée', () => {
+  const envois: PluginMessage[] = [];
+  (globalThis as unknown as { parent: unknown }).parent = { postMessage: (message: { pluginMessage: PluginMessage }) => envois.push(message.pluginMessage) };
+  const app = creerApplication(analyseEn('complete'), () => ({ rendre() {} }) as never);
+  const constat = constatsAlert[0];
+  for (const texte of ['', '   ']) app.ignorer(constat, texte);
+  assert.deepEqual(envois, []);
+  app.ignorer(constat, '  Justification écrite.  ');
+  assert.deepEqual(envois, [{ type: 'ignorer', analyse: IDENTITE, constat: constat.id, portee: 'constat', justification: 'Justification écrite.' }]);
 });

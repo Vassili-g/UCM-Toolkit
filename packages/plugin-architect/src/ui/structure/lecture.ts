@@ -9,7 +9,7 @@
  * retrouve la variable par son nom entier. Un constat C82 n'a pas `cle` : son identifiant la porte (`C82:<genre>:<clé>[:<mode>]`), et
  * le fait `variable` est le nom sans la collection.
  */
-import { grouperLesCouches, justificationDIgnorerRequise, TEXTES_DU_VOCABULAIRE } from '@ucm-kit/core/controles';
+import { grouperLesCouches, TEXTES_DU_VOCABULAIRE } from '@ucm-kit/core/controles';
 import { DESTINATION_DES_PALETTES, MODES, ciblesAdmises, collectionUcmReconnue, modeDuThemeReconnu, variableDuThemeReconnue } from '@ucm-kit/core/referentiel';
 import type { TypeDAlerte } from 'ucm-plugin-socle/src/ui/Alerte';
 import type { Index } from '../../indexation';
@@ -159,6 +159,14 @@ function valeursEnPixels(faits: Constat['faits'] | undefined): { valeurAvant?: n
 
 /** Un texte dont les mots entre accents graves sont des chemins. */
 export const morceauxCites = (texte: string): Morceau[] => texte.split('`').map((partie, rang): Morceau => (rang % 2 === 1 ? { chemin: partie } : partie)).filter((partie) => partie !== '');
+
+/**
+ * Le mode Tokens n'offre Ignorer qu'aux recommandations de nommage C32 (`nom-illisible`, `forme-a-remplacer`) et C94 : c'est là que le
+ * bouton est né, et les autres constats de structure se règlent dans Figma. Étendre Ignorer à d'autres constats ne demande que cette
+ * ligne ; la justification, elle, s'exige de tout Ignorer.
+ */
+const offreIgnorerEnStructure = (constat: Constat): boolean =>
+  constat.code === 'C94' || (constat.code === 'C32' && (constat.faits.motif === 'nom-illisible' || constat.faits.motif === 'forme-a-remplacer'));
 
 /** C82 garde sans correction le scope d'une variable de `primitives`, `brands` ou `utility` que nulle variable d'une autre collection ne vise (fait `viseePar`). */
 const aucuneVariableNeVise = (constat: Constat): boolean => constat.code === 'C82' && typeof constat.faits.viseePar !== 'string';
@@ -549,7 +557,7 @@ export function lireLesConstats(constats: readonly Constat[], noms: Noms): reado
     const lecture: Lecture = { constat, variable, candidats };
     lus.push({
       id: constat.id,
-      ...(justificationDIgnorerRequise(constat) ? { constat } : {}),
+      ...(offreIgnorerEnStructure(constat) ? { constat } : {}),
       type: constat.type,
       groupe: GROUPE_DU_GENRE[genre],
       phrase: phraseDe(genre, lecture),
@@ -742,7 +750,7 @@ export function lireLesCorrections(corrections: readonly Correction[], noms: Nom
       variables.set(regroupe, carte);
     } else if (correction.sorte === 'variable' && correction.cible.variable && !correction.creation) {
       modes.push({ sorte: 'modes', cle: correction.id, mode: '', variable: nom, cran: '', groupe: 'rangement', renommage: true,
-        ...(constat && justificationDIgnorerRequise(constat) ? { constats: [constat] } : {}),
+        ...(constat && offreIgnorerEnStructure(constat) ? { constats: [constat] } : {}),
         cocheeParDefaut: true, lignes: [{ id: correction.id, avant: correction.avant ?? '', apres: correction.apres.nom }] });
     } else if (correction.sorte === 'alias-de-mode' && constat?.faits.genre === 'cran') {
       const nu = String(constat.faits.variable ?? '');

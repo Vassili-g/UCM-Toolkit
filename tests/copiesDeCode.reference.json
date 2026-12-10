@@ -1017,7 +1017,7 @@
     "raison": "Les fixtures de cas distincts gardent leurs valeurs propres."
   },
   {
-    "empreinte": "693d37c4b749",
+    "empreinte": "1db891f76120",
     "fichiers": [
       "packages/plugin-architect/tests/ignoresDesQuestions.test.ts",
       "packages/plugin-architect/tests/ignoresDesRegles.test.ts"
