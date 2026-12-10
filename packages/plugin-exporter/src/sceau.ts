@@ -13,8 +13,9 @@ import {
 import { ESPACE_ARCHITECT, architectureDuDocument, type RacineDuDocument } from '@ucm-kit/core/referentiel';
 import { lireLesIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
 import { creerCessionDeLaProjection, projeterLeComposant, type PortDeLaProjection } from 'ucm-plugin-socle/src/sceau/projectionDuComposant';
-import { DECLARATION_NON_LISIBLE, SCEAU_NON_VALIDE } from './connexion';
+import { DECLARATION_NON_LISIBLE } from './connexion';
 import type { JugementTransmis } from './messages';
+import { TEXTES } from './ui/textes';
 
 /** Le nœud qui porte le sceau : le component set ou le composant autonome, en lecture seule. */
 export interface NoeudDuSceau {
@@ -64,12 +65,12 @@ export type JugementDuSceau =
 export function texteDuRefus(jugement: JugementDuSceau): string | null {
   if (jugement.etat === 'exempte') return null;
   if (jugement.etat === 'declaration-illisible') return DECLARATION_NON_LISIBLE;
-  return jugement.verdict === 'valide' ? null : SCEAU_NON_VALIDE;
+  return jugement.verdict === 'valide' ? null : TEXTES.publication.sceau[jugement.verdict].complet;
 }
 
 /** Ce que l'interface apprend du jugement, ou `null` hors structure UCM : le pied n'a rien à dire du sceau. */
 export function jugementTransmis(jugement: JugementDuSceau): JugementTransmis | null {
   if (jugement.etat === 'exempte') return null;
   if (jugement.etat === 'declaration-illisible') return 'declaration-illisible';
-  return jugement.verdict === 'valide' ? 'valide' : 'non-valide';
+  return jugement.verdict;
 }

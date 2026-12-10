@@ -305,24 +305,24 @@ const verdictAPublier = { type: 'verdict', code: 'a-publier', etat: '', texte: '
 const jugement = (valeur: string, operation = 1) => ({ type: 'sceau', jugement: valeur, destination: 'local', operation });
 
 /** Un composant analysé : le sceau arrive avant le verdict, comme dans le sandbox. */
-function analyse(sceau: string | null) {
+function analyse(sceau: string | null, controles: { cle: string; etat: string }[] = []) {
   const t = ouvrir();
   t.recevoir(cibleVide);
   lancer(t, cibleComposant, 1);
-  t.recevoir({ type: 'resume-composant', filename: 'Button.contract.json', chemin: 'Button.contract.json', variants: 1, tokens: 0, pieces: 0, controles: [], operation: 1 });
+  t.recevoir({ type: 'resume-composant', filename: 'Button.contract.json', chemin: 'Button.contract.json', variants: 1, tokens: 0, pieces: 0, controles, operation: 1 });
   if (sceau !== null) t.recevoir(jugement(sceau));
   t.recevoir({ ...verdictAPublier, destination: 'local', operation: 1 });
   return t;
 }
 
 for (const cause of ['absent', 'illisible', 'futur', 'perime-empreinte', 'perime-ignores', 'perime-version'] as const) {
-test(`7.2 le pied rend la ligne courte de ${cause}`, () => {
-  const t = analyse(cause);
-  assert.equal(pied(t).hidden, false);
-  assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, TEXTES.publication.sceau[cause].court);
-  assert.equal(boutonsDuPied(t).length, 1);
-  assert.equal(boutonsDuPied(t)[0]!.disabled, true);
-});
+  test(`7.2 le pied rend la ligne courte de ${cause}`, () => {
+    const t = analyse(cause, [{ cle: 'sceau', etat: 'bloquant' }]);
+    assert.equal(pied(t).hidden, false);
+    assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, TEXTES.publication.sceau[cause].court);
+    assert.equal(boutonsDuPied(t).length, 1);
+    assert.equal(boutonsDuPied(t)[0]!.disabled, true);
+  });
 }
 
 test('un sceau valide laisse le pied prêt', () => {
@@ -350,11 +350,11 @@ test('un jugement d’une opération plus ancienne est écarté, et une nouvelle
   const t = ouvrir();
   t.recevoir(cibleVide);
   lancer(t, cibleComposant, 2);
-  t.recevoir(jugement('non-valide', 1));
+  t.recevoir(jugement('absent', 1));
   t.recevoir({ ...verdictAPublier, destination: 'local', operation: 2 });
   assert.equal(boutonsDuPied(t)[0]!.disabled, false);
 
-  const u = analyse('non-valide');
+  const u = analyse('absent');
   lancer(u, cibleComposant, 3);
   u.recevoir({ ...verdictAPublier, destination: 'local', operation: 3 });
   assert.equal(boutonsDuPied(u)[0]!.disabled, false, 'le jugement de l’analyse précédente ne survit pas');

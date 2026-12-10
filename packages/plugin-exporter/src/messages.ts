@@ -42,7 +42,7 @@ export interface ConstatDeRefus {
 }
 
 /** Ce que l'analyse d'un composant en structure UCM retient du sceau de validation, pour le pied. Hors structure UCM, aucun message ne part. */
-export type JugementTransmis = 'valide' | 'non-valide' | 'declaration-illisible';
+export type JugementTransmis = import('@ucm-kit/core/protocoles').VerdictDuSceau | 'declaration-illisible';
 
 /** Un contrôle effectivement fait ; son absence ne vaut jamais un succès. */
 export interface ControleDuComposant {

@@ -157,13 +157,12 @@ function etatDuPied(): EtatDuPied | null {
     return { sorte: 'resultat', texte: resultat.texte, destination, ...(resultat.url ? { ouvrir: { url: resultat.url } } : {}) };
   }
   if (mode === 'tokens') return etatDuPiedDesTokens(ici);
+  // Le refus reste celui du sandbox au départ de Publier : ici, le pied dit d'avance pourquoi il ne partira pas.
+  const { sceau } = suivi[mode];
+  if (sceau && sceau !== 'valide') return { sorte: 'desactive', ...ici, raison: sceau };
   if (composant.publicationBloquee()) return { sorte: 'desactive', quoi: 'Un contrôle bloque la publication', destination, raison: null };
   if (occupee || !carte.estAnalysee() || action === undefined) return { sorte: 'desactive', ...ici, raison: null };
   if (action === null) return { sorte: 'desactive', ...ici, raison: 'rien-a-publier' };
-  // Le refus reste celui du sandbox au départ de Publier : ici, le pied dit d'avance pourquoi il ne partira pas.
-  const { sceau } = suivi[mode];
-  if (sceau === 'non-valide') return { sorte: 'desactive', ...ici, raison: 'sans-sceau-valide' };
-  if (sceau === 'declaration-illisible') return { sorte: 'desactive', ...ici, raison: 'declaration-illisible' };
   return { sorte: 'pret', ...ici, libelle: action };
 }
 

@@ -6,8 +6,9 @@ import { ESPACE_ARCHITECT, CLE_ARCHITECTURE_DU_FICHIER, texteDeLArchitectureDuFi
 import { projeterLeComposant } from 'ucm-plugin-socle/src/sceau/projectionDuComposant';
 import { baliseAction } from '../../plugin-socle/tests/generateur/baliseAction';
 import { doubleDuDocument } from '../../plugin-socle/tests/generateur/double';
-import { exigenceDeSceau, texteDuRefus, verdictDuComposant } from '../src/sceau';
-import { DECLARATION_NON_LISIBLE, SCEAU_NON_VALIDE } from '../src/connexion';
+import { exigenceDeSceau, jugementTransmis, texteDuRefus, verdictDuComposant } from '../src/sceau';
+import { DECLARATION_NON_LISIBLE } from '../src/connexion';
+import { TEXTES } from '../src/ui/textes';
 
 const racine = (declaration: string) => ({
   getSharedPluginData: (espace: string, cle: string) => (espace === ESPACE_ARCHITECT && cle === CLE_ARCHITECTURE_DU_FICHIER ? declaration : ''),
@@ -22,13 +23,22 @@ test('seule la déclaration ucm exige le sceau, et une déclaration illisible ou
   assert.equal(exigenceDeSceau({ getSharedPluginData: () => { throw new Error('nœud supprimé'); } }), 'declaration-illisible');
 });
 
-test('le refus dit la même chose pour chaque verdict qui n’est pas valide', () => {
+test('7.2 chaque cause transmet son verdict et son texte de refus', () => {
   assert.equal(texteDuRefus({ etat: 'exempte' }), null);
   assert.equal(texteDuRefus({ etat: 'verdict', verdict: 'valide' }), null);
   for (const verdict of ['absent', 'illisible', 'futur', 'perime-empreinte', 'perime-ignores', 'perime-version'] as const) {
-    assert.equal(texteDuRefus({ etat: 'verdict', verdict }), SCEAU_NON_VALIDE);
+    assert.equal(jugementTransmis({ etat: 'verdict', verdict }), verdict);
+    assert.equal(texteDuRefus({ etat: 'verdict', verdict }), TEXTES.publication.sceau[verdict].complet);
   }
   assert.equal(texteDuRefus({ etat: 'declaration-illisible' }), DECLARATION_NON_LISIBLE);
+});
+
+test('7.2 seule l’absence de validation parle de constats', () => {
+  for (const [cause, textes] of Object.entries(TEXTES.publication.sceau)) {
+    if (cause !== 'absent') assert.doesNotMatch(`${textes.court} ${textes.complet}`, /constat/i);
+    assert.match(textes.court, /Architect|Exporter/);
+    assert.match(textes.complet, /Architect|Exporter/);
+  }
 });
 
 test('un nœud supprimé ou des ignorés illisibles ne se lisent pas comme un sceau valide', async () => {
