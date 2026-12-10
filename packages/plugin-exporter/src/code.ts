@@ -56,7 +56,7 @@ import { forgeDe } from './forges';
 import { TERMES } from './forges/termes';
 import type { TermesDeForge } from './forges/termes';
 import { verdictDePrevol } from './prevol';
-import { exigenceDeSceau, jugementTransmis, texteDuRefus, verdictDuContenu } from './sceau';
+import { exigenceDeSceau, jugementTransmis, texteDuRefus, verdictDuComposant } from './sceau';
 import type { JugementDuSceau } from './sceau';
 import { collecterReferences, sansEchantillon } from '@ucm-kit/core/lecteurs/navigateur';
 import type { ControleDuComposant } from './messages';
@@ -819,23 +819,23 @@ function signalerAvancement(): void {
 }
 
 /**
- * Juge le sceau de validation du contenu qui partirait : en structure UCM, il doit couvrir ce contenu ; hors structure UCM, rien ne se
+ * Juge le sceau de validation du composant Figma : en structure UCM, il doit couvrir le composant ; hors structure UCM, rien ne se
  * lit ni ne se calcule. Lecture seule : l'Exporter n'écrit jamais le sceau.
  */
-function jugerLeSceau(noeud: ComponentNode | ComponentSetNode, contenu: string): JugementDuSceau {
+async function jugerLeSceau(noeud: ComponentNode | ComponentSetNode): Promise<JugementDuSceau> {
   const exigence = exigenceDeSceau(figma.root);
   if (exigence === 'aucune') return { etat: 'exempte' };
   if (exigence === 'declaration-illisible') return { etat: 'declaration-illisible' };
-  return { etat: 'verdict', verdict: verdictDuContenu(figma.root, noeud, contenu) };
+  return { etat: 'verdict', verdict: await verdictDuComposant(figma.root, noeud, figma) };
 }
 
 /**
- * Le refus qui s'applique à la publication et au téléchargement local, relu au moment du départ sur le contenu qui part, ou `null`.
+ * Le refus qui s'applique à la publication et au téléchargement local, relu sur le composant au moment du départ, ou `null`.
  * Les tokens et un composant sans nœud n'ont pas de sceau.
  */
-function refusDuSceau(analyse: AnalyseGardee): string | null {
+async function refusDuSceau(analyse: AnalyseGardee): Promise<string | null> {
   if (analyse.kind !== 'component' || !analyse.noeud) return null;
-  return texteDuRefus(jugerLeSceau(analyse.noeud, analyse.content));
+  return texteDuRefus(await jugerLeSceau(analyse.noeud));
 }
 
 /** L'artefact tel que le repository le reçoit. */
@@ -993,7 +993,7 @@ async function analyser(
       avertissements: artifactKind === 'tokens' ? result.warningCount : 0,
       destination: provenance.destination,
       ...(composantId ? { composantId } : {}),
-      ...(composant ? { noeud: composant, sceau: jugerLeSceau(composant, result.content) } : {}),
+      ...(composant ? { noeud: composant, sceau: await jugerLeSceau(composant) } : {}),
     };
     analyseProduite = analyse;
     const jugement = analyse.sceau ? jugementTransmis(analyse.sceau) : null;
@@ -1073,7 +1073,7 @@ async function analyser(
       return;
     }
     // Le téléchargement de repli suit la règle de la publication : un composant que le sceau ne couvre pas ne part pas.
-    if (analyseProduite && !refusDuSceau(analyseProduite)) postDownload(analyseProduite.filename, analyseProduite.content, provenance);
+    if (analyseProduite && !await refusDuSceau(analyseProduite)) postDownload(analyseProduite.filename, analyseProduite.content, provenance);
     const message = error instanceof Error ? error.message : 'L’export a échoué sans précision. Relancez l’analyse ; si l’erreur persiste, contactez le mainteneur du plugin.';
     // Un `ucm.config.json` du dépôt mal formé refuse l'export : le fichier est l'objet du refus.
     postStatus('error', message, provenance, error instanceof ErreurDeDescription ? { objets: [{ sorte: 'fichier', chemin: NOM_CONFIGURATION }] } : undefined);
@@ -1159,7 +1159,7 @@ async function publier(genre: ArtifactKind, operation: number, composantId?: str
   const provenance: Provenance = { destination: analyse.destination, operation };
   let termes: TermesDeForge | null = null;
   try {
-    const refus = refusDuSceau(analyse);
+    const refus = await refusDuSceau(analyse);
     if (refus) {
       postStatus('error', refus, provenance);
       return;

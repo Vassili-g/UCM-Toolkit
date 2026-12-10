@@ -20,6 +20,7 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 - tests/generateur/regles.ts : blocs d'usage communs au générateur d'Architect et aux familles à pièces
 - tests/generateur/casStressTest.ts : les 25 constructions de la confrontation, avec le refus F29 isolé et l'attente de la construction 13 ouverte jusqu'à 1.6
 - tests/generateur/dessinsLaboratoires.ts : dessins inventés des 45 cas, 30 assemblages et 22 attentes manuscrites, sans contrat en entrée
+- tests/generateur/baliseAction.ts : composant inventé du sceau, deux variantes et la pièce interne `.anneau`, partagé par Architect et l'Exporter
 - tests/generateur/casLaboratoires.ts : registre réutilisable des scénarios, preuves du dessin et attentes de la forme, comptées « attendu en 15.0 » ou refusées ; A05 garde l'impossibilité de dessin d'une boucle dans Figma
 - tests/casDesLaboratoires.test.ts : assertions propres aux 97 scénarios, identifiants des 45 cas comparés au kit, régression de la racine remplacée par `echanger`
 - tests/identitesDuGenerateur.test.ts : unicité des identifiants des deux occurrences d'une pièce exposée
@@ -111,7 +112,7 @@ Ce que les plugins partagent : ucm-plugin-socle, privé, lu en source.
 - ecriture.ts : le seul fichier qui écrive dans le document ; `creerLesReglesEnUnGeste` pose plusieurs blocs d'un coup, avec ou sans celui de l'hôte, `creerLesRegles` en est le cas d'une cible ; un geste interrompu lève `CreationInterrompue`, qui compte les instances créées restées et les instances collées touchées et garde la cause ; `ObjetChange` signale une signature modifiée pendant la préparation
 
 ## src/sceau/
-- projectionDuComposant.ts : `projeterLeComposant`, le parcours de Figma qui construit la projection du component set ou du composant autonome (variantes, calques masqués, instances par clé et overrides directs, pièces internes), dont le kit calcule l'empreinte ; chemin de calque, jamais `node.id` ; `skipInvisibleInstanceChildren` à `false` pendant le calcul
+- projectionDuComposant.ts : `projeterLeComposant`, le parcours de Figma qui construit la projection du component set ou du composant autonome (variantes, calques masqués, instances par clé et overrides directs, pièces internes), dont le kit calcule l'empreinte ; chemin de calque, jamais `node.id` ; `skipInvisibleInstanceChildren` à `false` pendant le calcul ; `creerCessionDeLaProjection`, la cession coopérative commune aux deux plugins
 
 ## src/ui/
 - socle.css : échelle de texte, trame, rôles de couleur et replis sombres, avant la feuille de chaque plugin

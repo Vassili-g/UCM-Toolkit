@@ -1,7 +1,7 @@
 /** `BaliseAction`, composant inventé à deux variantes, qui pose deux fois la pièce `.anneau` (deux variantes aussi). */
-import { calqueDe } from '../../../plugin-socle/tests/generateur/capacites';
-import { dessinerLaboratoire } from '../../../plugin-socle/tests/generateur/dessinsLaboratoires';
-import type { DocumentGenere } from '../../../plugin-socle/tests/generateur/types';
+import { calqueDe } from './capacites';
+import { dessinerLaboratoire } from './dessinsLaboratoires';
+import type { DocumentGenere } from './types';
 
 export function baliseAction(): DocumentGenere {
   const doc = dessinerLaboratoire('boite');

@@ -26,7 +26,7 @@ import { TEXTES_ANALYSE } from '../src/ui/textes/analyse';
 import { calqueDe } from '../../plugin-socle/tests/generateur/capacites';
 import { analyserDocument, type OptionsDAnalyse } from './generateur/analyserDocument';
 import { analyserEtPoser } from './aides/analyserEtPoser';
-import { baliseAction } from './outils/baliseAction';
+import { baliseAction } from '../../plugin-socle/tests/generateur/baliseAction';
 import { figmaDeLaMarque, SVG_DU_LOGO, type FigmaDeLaMarque, type OptionsDeLaMarque } from './outils/marqueDeTest';
 
 const UCM = texteDeLArchitectureDuFichier(true);

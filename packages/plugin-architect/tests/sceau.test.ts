@@ -22,7 +22,7 @@ import type { Contexte } from '../src/sandbox/contexte';
 import { rangementDeFigma as rangementDesIgnores, traiterAvec as traiterLesIgnores } from '../src/sandbox/ignores';
 import { avecLaPoseDuSceau, constatsQuiRetiennentLeSceau, poserLeSceauSousVerrou, TYPES_QUI_RETIENNENT_LE_SCEAU } from '../src/sandbox/sceau';
 import { analyserDocument } from './generateur/analyserDocument';
-import { baliseAction } from './outils/baliseAction';
+import { baliseAction } from '../../plugin-socle/tests/generateur/baliseAction';
 import { analyserEtPoser } from './aides/analyserEtPoser';
 import { fichierDeTest } from './outils/sceauDeTest';
 

@@ -17,7 +17,7 @@ import type { Constat } from '@ucm-kit/core/controles';
 import { separerLesIgnores } from '../ecriture/ignores';
 import { lireLesIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
 import type { Cession } from 'ucm-plugin-socle/src/composant/analyse/acquisition';
-import { creerContexteCooperatif } from 'ucm-plugin-socle/src/composant/contract/porteeDAnalyse';
+import { creerCessionDeLaProjection } from 'ucm-plugin-socle/src/sceau/projectionDuComposant';
 import { peutMarquer, poserLaMarque, type MarqueAPoser, type ResultatDeLaMarque, type SignalerLesNoeuds, type TonDeLaMarque } from '../ecriture/marque-du-sceau';
 import { poserLeSceau, type DecisionDeLaPose, type PortDuSceau, type ResultatDuSceau } from '../ecriture/sceau';
 import type { DemandeDAnalyse } from '../messages/analyse';
@@ -39,14 +39,11 @@ export interface Rangement {
   marquer?(marque: MarqueAPoser, encore: () => boolean, signaler?: SignalerLesNoeuds): Promise<ResultatDeLaMarque>;
 }
 
-/** La cession de la projection : le budget de l'analyse, puis une pause au tour suivant de la boucle d'événements, comme le fait l'analyse. */
-const cessionDeLaPose = (): Cession => creerContexteCooperatif({ respirer: () => new Promise((resolve) => setTimeout(resolve, 0)), budgetDeCalculMs: BUDGET_DE_CALCUL_DE_L_ANALYSE_MS });
-
 /**
  * Le rangement de Figma. Il pose la marque visible quand `api` sait créer des calques (`figma`) ; les doubles du sceau seul, sans
  * `createFrame`, n'en posent aucune.
  */
-export const rangementDuSceauDeFigma = (api: PortDuSceau, maintenant: () => string = () => new Date().toISOString(), cession: () => Cession = cessionDeLaPose): Rangement => ({
+export const rangementDuSceauDeFigma = (api: PortDuSceau, maintenant: () => string = () => new Date().toISOString(), cession: () => Cession = () => creerCessionDeLaProjection(BUDGET_DE_CALCUL_DE_L_ANALYSE_MS)): Rangement => ({
   ignores() {
     try {
       return lireLesIgnores(api, true);

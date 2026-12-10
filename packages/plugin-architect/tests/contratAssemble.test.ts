@@ -13,7 +13,7 @@ import type { Contract } from '@ucm-kit/core/format';
 import { analyserLeDessin } from '../../plugin-socle/tests/generateur/analyse';
 import { analyseCourante, analyseFinalisee, contratDeLAnalyse, sessionDesAnalyses } from '../src/sandbox/analyse';
 import { analyserDocument } from './generateur/analyserDocument';
-import { baliseAction } from './outils/baliseAction';
+import { baliseAction } from '../../plugin-socle/tests/generateur/baliseAction';
 
 /** La déclaration du fichier en structure UCM : seule elle fait assembler le contrat. */
 const UCM = texteDeLArchitectureDuFichier(true);
