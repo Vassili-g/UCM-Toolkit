@@ -17,7 +17,7 @@ Chaque case cochée porte le hash de son commit. Aucune donnée ni aucun nom du 
 
 ## Étape 2. Écran du mode Tokens
 
-- [ ] 2.1 Recherche d'interface : comment les outils du marché (Tokens Studio, Supernova, Specify, plugins d'export de styles) présentent le choix des styles à côté des variables, leurs dossiers, leurs erreurs et leurs changements. Une question par `chercheur`.
+- [x] 2.1 (22ed1509) Recherche d'interface : comment les outils du marché (Tokens Studio, Supernova, Specify, plugins d'export de styles) présentent le choix des styles à côté des variables, leurs dossiers, leurs erreurs et leurs changements. Une question par `chercheur`.
   - Dépend de : rien. Agent : `chercheur`.
 - [ ] 2.2 Maquette sur la galerie réelle du mode Tokens, dans `docs/notes/Recherches/Styles en tokens/Maquettes/`, qui reprend les formes validées de P23 : cartes des styles, dossiers, style qui bloque, mention des valeurs en dur, pied, bande des changements avec un champ modifié. Elle se termine par sa table de questions.
   - Dépend de : 1.3, 2.1. Agent : la conversation principale.
