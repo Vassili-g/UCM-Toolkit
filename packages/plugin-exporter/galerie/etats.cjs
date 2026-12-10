@@ -117,14 +117,42 @@ const TOKENS_ABSENTS = 'absents';
  * Le contenu que le choix affiché produit (5.7) : le pied s'ouvre dessus et en renvoie l'empreinte à Publier (5.8). Sans dépôt lu,
  * `verdict` est nul ; `depot` dit lequel des deux cas, car le pied ne se grise pas pareil.
  */
-const CONTENU_CONSTRUIT = { message: { type: 'contenu-construit', contenu: '{}', empreinte: '1a2b3c4d', verdict: { jumeau: null, refus: null }, depot: 'lu', erreur: null } };
+const CONTENU_CONSTRUIT = { message: { type: 'contenu-construit', contenu: '{}', empreinte: '1a2b3c4d', verdict: { jumeau: null, refus: null }, depot: 'lu', erreur: null, warnings: [] } };
 /**
- * Les changements du contenu construit contre sa base (6.1) : le message est reçu, la bande qui les montre est celle de 6.2. Chaque
- * état de galerie rejoue une source ; les entrées portent des feuilles minimales.
+ * Les changements du contenu construit contre sa base (6.1), que la bande de 6.2 montre. Les feuilles sont celles de `aplatirLesTokens` :
+ * un chemin, une empreinte par mode, l'hexadécimal d'une couleur (`h`) et la lecture des autres valeurs (`a`). Les noms sont inventés.
  */
-const FEUILLE_GALERIE = { p: 'theme.fond', i: 'v1', t: 'color', v: { '': 'aaaa1111' }, h: { '': '#FFFFFFFF' } };
+const feuilleDeGalerie = (p, reste = {}) => ({ p, i: p, t: 'number', v: { '': 'aaaa1111' }, ...reste });
+const couleurDeGalerie = (p, avant, apres, lecture = {}) => ({
+  nature: 'modifiee', modifiee: true,
+  avant: feuilleDeGalerie(p, { t: 'color', h: { '': avant }, ...(lecture.avant ? { a: { '': lecture.avant } } : {}) }),
+  apres: feuilleDeGalerie(p, { t: 'color', v: { '': 'bbbb2222' }, h: { '': apres }, ...(lecture.apres ? { a: { '': lecture.apres } } : {}) }),
+});
+const nombreDeGalerie = (p, avant, apres, mode) => ({
+  nature: 'modifiee', modifiee: true, ...(mode ? { mode } : {}),
+  avant: feuilleDeGalerie(p, { v: { [mode ?? '']: 'aaaa1111' }, a: { [mode ?? '']: avant } }),
+  apres: feuilleDeGalerie(p, { v: { [mode ?? '']: 'bbbb2222' }, a: { [mode ?? '']: apres } }),
+});
+const nouvelleDeGalerie = (p, couleur, lecture) => ({
+  nature: 'nouvelle', apres: feuilleDeGalerie(p, { ...(couleur ? { t: 'color', h: { '': couleur } } : {}), ...(lecture ? { a: { '': lecture } } : {}) }),
+});
+const retireeDeGalerie = (p, lecture) => ({ nature: 'retiree', avant: feuilleDeGalerie(p, { a: { '': lecture } }) });
+const renommeeDeGalerie = (avant, apres) => ({ nature: 'renommee', avant: feuilleDeGalerie(avant), apres: feuilleDeGalerie(apres) });
+/** Des changements dans les trois collections de la galerie : les trois natures, un mode seul, un alias, une collection décochée. */
+const ENTREES_VARIEES = [
+  couleurDeGalerie('theme.fond.page', '#1F2430FF', '#222630FF'),
+  nombreDeGalerie('theme.espace.grand', '24', '32', 'desktop'),
+  couleurDeGalerie('theme.texte.discret', '#6B7280FF', '#64748BFF', { avant: '@gris.500', apres: '@ardoise.500' }),
+  renommeeDeGalerie('theme.bordure.defaut', 'theme.bordure.base'),
+  nouvelleDeGalerie('theme.focus.anneau', '#3B82F6FF', '@bleu.500'),
+  nouvelleDeGalerie('primitives.rayon.moyen', null, '6'),
+  nombreDeGalerie('primitives.espacement.cran-4', '16', '20'),
+  retireeDeGalerie('primitives.espacement.cran-9', '12'),
+  { nature: 'collection-exclue', prefixe: 'brands', nombre: 44 },
+];
+/** Huit lignes dans une seule collection : au-delà de cinq, elle se replie sur un lien. */
+const ENTREES_LONGUES = Array.from({ length: 8 }, (_, rang) => nombreDeGalerie(`theme.espace.cran-${rang + 1}`, String(rang * 4), String(rang * 4 + 2)));
 const changementsDe = (reste) => ({ message: { type: 'changements', changements: { source: 'demande', historiqueNonLu: false, posteTropGrand: false, identique: false, rienAPublier: false, entrees: [], ...reste } } });
-const ENTREE_MODIFIEE = { nature: 'modifiee', avant: FEUILLE_GALERIE, apres: { ...FEUILLE_GALERIE, v: { '': 'bbbb2222' }, h: { '': '#000000FF' } }, modifiee: true };
 const contenuSans = (depot) => ({ message: { ...CONTENU_CONSTRUIT.message, depot, verdict: null } });
 const lectureDeGalerie = (presente) => ({
   collections: presente ? ['primitives', 'brands', 'theme'].map((name, rang) => ({
@@ -1653,6 +1681,7 @@ const collectionsDepliees = {
 };
 const choixDeplie = rapprocherLeChoix(collectionsDepliees, null);
 const dossierCiteEcarte = cocherUnDossier(choixDeplie, 'c2', 'texte', false);
+const CLIC_BANDE_DES_CHANGEMENTS = '.chg-section .bande-element';
 const ecransDesCollections = [
   ['tokens-collection-depliee', 'Collection dépliée', choixDeplie, {}, collectionsDepliees],
   ['tokens-dossier-cite', 'Dossier écarté cité par sept variables', dossierCiteEcarte, {}, collectionsDepliees],
@@ -1666,14 +1695,26 @@ const ecransDesCollections = [
   ['tokens-library-cochee', 'Library cochée', libraryCochee, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({})]],
   ['tokens-library-conflit-prefixe', 'Library et collection au même préfixe', choixEnConflit, {}, COLLECTIONS_EN_CONFLIT, [VUE_EN_CONFLIT]],
   ['tokens-contenu-construit', 'Contenu construit, empreinte gardée', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT]],
-  ['tokens-changements-demande', 'Changements contre la demande ouverte', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: [ENTREE_MODIFIEE] })]],
+  ['tokens-changements-demande', 'Bande des changements, repliée, contre la demande ouverte', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: ENTREES_VARIEES })]],
+  ['tokens-changements-depliee', 'Bande dépliée, toutes les natures, par collection', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: ENTREES_VARIEES }), { clic: CLIC_BANDE_DES_CHANGEMENTS }]],
+  ['tokens-changements-modifiees', 'Filtre Modifiées', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: ENTREES_VARIEES }), { clic: CLIC_BANDE_DES_CHANGEMENTS }, { clic: '.chg-liste .puce-element[data-element="modifiee"]' }]],
+  ['tokens-changements-renommees', 'Filtre Renommées', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: ENTREES_VARIEES }), { clic: CLIC_BANDE_DES_CHANGEMENTS }, { clic: '.chg-liste .puce-element[data-element="renommee"]' }]],
+  ['tokens-changements-nouvelles', 'Filtre Nouvelles', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: ENTREES_VARIEES }), { clic: CLIC_BANDE_DES_CHANGEMENTS }, { clic: '.chg-liste .puce-element[data-element="nouvelle"]' }]],
+  ['tokens-changements-retirees', 'Filtre Retirées, avec la collection décochée', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: ENTREES_VARIEES }), { clic: CLIC_BANDE_DES_CHANGEMENTS }, { clic: '.chg-liste .puce-element[data-element="retiree"]' }]],
+  ['tokens-changements-replie', 'Collection de huit lignes, repliée sur un lien', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: ENTREES_LONGUES }), { clic: CLIC_BANDE_DES_CHANGEMENTS }]],
+  ['tokens-changements-replie-deplie', 'Collection de huit lignes, dépliée', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: ENTREES_LONGUES }), { clic: CLIC_BANDE_DES_CHANGEMENTS }, { clic: '.chg-liste .btn-texte' }]],
   ['tokens-changements-rien-a-publier', 'Rien à publier, identique à la demande ouverte', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ identique: true, rienAPublier: true })]],
   ['tokens-changements-historique', 'Identique à la dernière version de l’historique, Publier actif', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ source: 'historique', identique: true })]],
-  ['tokens-changements-poste', 'Changements contre l’aplati du poste', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ source: 'poste', entrees: [ENTREE_MODIFIEE] })]],
+  ['tokens-changements-historique-liste', 'Changements contre la dernière version de l’historique', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ source: 'historique', entrees: ENTREES_VARIEES }), { clic: CLIC_BANDE_DES_CHANGEMENTS }]],
+  ['tokens-changements-poste', 'Changements contre l’aplati du poste', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ source: 'poste', entrees: ENTREES_VARIEES }), { clic: CLIC_BANDE_DES_CHANGEMENTS }]],
   ['tokens-changements-poste-identique', 'Identique à l’aplati du poste, Publier actif', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ source: 'poste', identique: true })]],
-  ['tokens-changements-historique-non-lu-poste', 'Historique non lu, comparé à l’aplati du poste', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ source: 'poste', historiqueNonLu: true, entrees: [ENTREE_MODIFIEE] })]],
-  ['tokens-changements-historique-non-lu', 'Historique non lu, sans aplati, aucun changement compté', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ source: 'historique-non-lu', historiqueNonLu: true })]],
-  ['tokens-changements-aucune', 'Aucune publication précédente', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ source: 'aucune' })]],
+  ['tokens-changements-historique-non-lu-poste', 'Historique non lu, comparé à l’aplati du poste', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ source: 'poste', historiqueNonLu: true, entrees: ENTREES_VARIEES }), { clic: CLIC_BANDE_DES_CHANGEMENTS }]],
+  ['tokens-changements-historique-non-lu', 'Historique non lu, sans aplati : la mention propose Actualiser', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ source: 'historique-non-lu', historiqueNonLu: true })]],
+  ['tokens-changements-poste-trop-grand', 'Dernier envoi du poste trop gros pour être gardé', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ source: 'aucune', posteTropGrand: true })]],
+  ['tokens-changements-aucune', 'Aucune publication précédente : pas de bande', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ source: 'aucune' })]],
+  ['tokens-avertissements', 'Avertissement non bloquant de l’export, à vérifier', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}),
+    { message: { ...CONTENU_CONSTRUIT.message, warnings: [`${AVERTISSEMENT_PROFIL.titre} ${AVERTISSEMENT_PROFIL.impact} ${AVERTISSEMENT_PROFIL.action}`] } },
+    changementsDe({ entrees: ENTREES_VARIEES })]],
   ['tokens-library-illisible', 'Cible de library illisible, publication refusée', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [VUE_ILLISIBLE]],
   ['tokens-choix-different', 'Choix différent de la publication', collectionEcartee, { publication: rangerLeChoix(choixInitialDesCollections) }],
   ['pied-alerte-choix', 'Choix tout coché à vérifier', choixInitialDesCollections, { publication: rangerLeChoix(dossierEcarte) }],

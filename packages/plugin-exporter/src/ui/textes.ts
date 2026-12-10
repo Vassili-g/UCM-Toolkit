@@ -33,6 +33,34 @@ export const TEXTES = {
     libraryCochee: 'Ses variables citées sont publiées dans tokens.json.',
     libraryDecochee: 'Ses variables ne sont pas publiées. Les tokens qui les citent reçoivent leur valeur.',
   },
+  /** La bande des changements du mode Tokens (6.2). Textes provisoires de la maquette, que 7.1 réécrit. */
+  changements: {
+    titre: 'Changements depuis la dernière publication',
+    aucun: 'Aucun changement depuis la dernière publication',
+    /** Un contenu identique à l'aplati du poste ou à la dernière version de l'historique : la bande nomme sa source (M16). */
+    identique: {
+      poste: 'Identique au dernier envoi depuis ce poste',
+      historique: 'Identique à la dernière publication fusionnée',
+    },
+    /** La base de la comparaison : le survol de la bande, et sous elle quand c'est l'historique ou le poste. */
+    source: {
+      demande: 'Comparé à la demande de fusion ouverte',
+      base: 'Comparé au fichier de la branche de base',
+      historique: 'Comparé à la dernière publication fusionnée',
+      poste: 'Comparé au dernier envoi depuis ce poste',
+    },
+    nomDeLaBande: (nombre: number) => `Changements depuis la dernière publication, ${nombre}`,
+    nomDesPuces: 'Nature des changements',
+    puces: { tout: 'Tout', modifiee: 'Modifiées', renommee: 'Renommées', nouvelle: 'Nouvelles', retiree: 'Retirées' },
+    nomDUnePuce: (libelle: string, nombre: number) => `${libelle}, ${nombre}`,
+    collectionDecochee: (nombre: number) => `${nombre} ${nombre === 1 ? 'variable' : 'variables'}, collection décochée`,
+    autres: (nombre: number) => `${nombre} ${nombre === 1 ? 'autre' : 'autres'}`,
+    replier: 'Replier',
+    historiqueNonLu: 'La dernière publication du dépôt n’a pas pu être lue.',
+    posteTropGrand: 'Le dernier envoi depuis ce poste était trop gros pour être gardé : aucune comparaison n’est possible à partir de lui.',
+    /** Le nom d'un mode que la ligne abrège, au survol. */
+    modeSeulement: (mode: string) => `Seulement dans le mode ${mode}`,
+  },
   publication: {
     publier: 'Publier',
     telecharger: 'Télécharger',

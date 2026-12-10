@@ -1044,6 +1044,17 @@ sinon la source est `historique-non-lu` et aucune entrée ne se compte. « Rien 
 contenu identique à l'aplati du poste ou à la dernière version de l'historique donne
 `identique` sans `rienAPublier`, et Publier reste actif (M16).
 
+L'interface dessine `changements` dans la bande de `BandeDesChangements.ts` (6.2), sous les alertes
+du fichier. Elle ne dessine rien pour la source `aucune`. Pour `historique-non-lu` sans aplati,
+elle dit seulement que la dernière publication du dépôt n'a pas pu être lue, avec Actualiser ;
+avec un aplati du poste, cette mention précède la bande. `posteTropGrand` ajoute la mention
+qu'aucune comparaison ne part du dernier envoi du poste. Les lignes se rangent par collection
+dans l'ordre des cartes, puis par chemin. Une couleur se lit par l'hexadécimal `h` de l'aplati,
+une valeur simple ou un alias par sa lecture `a` (`@chemin` pour un alias) ; un aplati rangé
+avant 6.2 n'a pas `a`, et la ligne n'écrit alors que la couleur. Le message `contenu-construit`
+porte aussi `warnings`, les avertissements non bloquants de l'export : la carte des tokens les
+affiche à vérifier. Les points `danger` en sont absents, car ils refusent déjà Publier.
+
 Publier renvoie l'empreinte du pied. Le sandbox relit les variables, reconstruit le
 contenu avec le choix affiché et le refuse dans cet ordre : empreinte différente (le
 fichier ou le choix a changé), cible de library illisible (M15), point bloquant de

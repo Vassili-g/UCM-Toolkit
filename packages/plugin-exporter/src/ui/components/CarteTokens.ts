@@ -13,6 +13,8 @@ import { creerAlerte, creerPastilleDeCompte } from 'ucm-plugin-socle/src/ui/Aler
 import { creerCarteDeConstat } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
 import { carteDeConflit, carteDeConstatDeCollection } from '../constats';
 import { TEXTES } from '../textes';
+import type { ChangementsDuContenu } from '../../tokens/baseDesChangements';
+import { createBandeDesChangements } from './BandeDesChangements';
 
 /** Ce que le routeur UI pilote sur la carte des tokens. */
 export interface CarteTokensUi extends CarteCommandeUi {
@@ -23,6 +25,10 @@ export interface CarteTokensUi extends CarteCommandeUi {
   recevoirModes(modes: Record<string, string>): void;
   /** Ce que le choix affiché change sur les cartes : nombre de variables des libraries, conflits, cibles illisibles. */
   recevoirVue(vue: VueDuChoix): void;
+  /** Les changements du contenu construit contre sa base (6.1), que la bande sous les alertes montre ; `null` l'efface. */
+  recevoirChangements(changements: ChangementsDuContenu | null): void;
+  /** Les avertissements non bloquants de l'export, rangés « à vérifier » avec les alertes du fichier. */
+  recevoirAvertissements(avertissements: readonly string[]): void;
   /** Vrai quand une valeur exportée atteint une cible de library illisible : la publication est refusée. */
   libraryIllisible(): boolean;
   resumeDuChoix(): string | null;
@@ -31,7 +37,7 @@ export interface CarteTokensUi extends CarteCommandeUi {
 }
 
 /** La liste des collections et des libraries du fichier, avec les cases du choix. */
-export function createCarteTokens({ onChoix }: { onChoix?: (choix: SelectionDeTokens) => void } = {}): CarteTokensUi {
+export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix: SelectionDeTokens) => void; onActualiser?: () => void } = {}): CarteTokensUi {
   const carte = createCarteCommande({
     surtitre: 'Tokens du fichier',
     fichier: 'tokens.json',
@@ -47,10 +53,11 @@ export function createCarteTokens({ onChoix }: { onChoix?: (choix: SelectionDeTo
 
   const alertes = document.createElement('div');
   alertes.className = 'tokens-alertes';
+  const bande = createBandeDesChangements({ onActualiser: () => onActualiser?.() });
   const liste = document.createElement('div');
   liste.className = 'tokens-collections';
   const element = document.createElement('div');
-  element.append(alertes, liste, carte.element);
+  element.append(alertes, bande.element, liste, carte.element);
   let releve: ReleveDesCollections | null = null;
   let etat: EtatDuChoix | null = null;
   let publication: SelectionDeTokens | null = null;
@@ -59,6 +66,8 @@ export function createCarteTokens({ onChoix }: { onChoix?: (choix: SelectionDeTo
   let alerte: string | null = null;
   let modesDeclares: Record<string, string> = {};
   let vue: VueDuChoix | null = null;
+  let changements: ChangementsDuContenu | null = null;
+  let avertissements: readonly string[] = [];
   const depliees = new Set<string>();
 
   /** Les deux lignes grises d'une carte, séparées par le point médian de la maquette. */
@@ -96,6 +105,8 @@ export function createCarteTokens({ onChoix }: { onChoix?: (choix: SelectionDeTo
         alertes.append(creerAlerte('verifier', { titre: alerte }));
       }
     }
+    for (const phrase of avertissements) alertes.append(creerAlerte('verifier', { texte: phrase }));
+    rendreLaBande();
     liste.append(creerIntertitre('Collections'));
     for (const c of etat.collections) {
       const collection = releve.collections.find(({ id }) => id === c.id)!;
@@ -215,6 +226,18 @@ export function createCarteTokens({ onChoix }: { onChoix?: (choix: SelectionDeTo
     }
   }
 
+  /** La bande range ses lignes dans l'ordre des cartes : les collections du choix, puis ses libraries. */
+  function rendreLaBande(): void {
+    const cartes = etat ? [
+      ...etat.collections.map(({ prefixe, nom }) => ({ prefixe, nom })),
+      ...etat.libraries.map(({ key, prefixe, nom }) => {
+        const info = releve?.libraries.find((candidate) => candidate.key === key);
+        return { prefixe, nom: info ? info.nomDeLibrary ?? info.nom : nom };
+      }),
+    ] : [];
+    bande.mettre(changements, cartes);
+  }
+
   /** Les conflits de la vue du choix dont la carte `id` de cette sorte est un porteur. */
   function conflitsDe(sorte: 'collection' | 'library', id: string): ConflitDePublication[] {
     return (vue?.conflits ?? []).filter(({ porteurs }) => porteurs.some(p => p.sorte === sorte && p.id === id));
@@ -244,6 +267,9 @@ export function createCarteTokens({ onChoix }: { onChoix?: (choix: SelectionDeTo
       depliees.clear();
       modesDeclares = {};
       vue = null;
+      changements = null;
+      avertissements = [];
+      bande.reinitialiser();
       alertes.replaceChildren();
       liste.replaceChildren();
     },
@@ -259,8 +285,20 @@ export function createCarteTokens({ onChoix }: { onChoix?: (choix: SelectionDeTo
       alerte = null;
       publication = null;
       vue = null;
+      changements = null;
+      avertissements = [];
+      rendreLaBande();
       liste.replaceChildren();
       alertes.replaceChildren();
+    },
+    recevoirChangements(valeur) {
+      changements = valeur;
+      rendreLaBande();
+    },
+    recevoirAvertissements(valeur) {
+      if (valeur.length === avertissements.length && valeur.every((phrase, rang) => phrase === avertissements[rang])) return;
+      avertissements = valeur;
+      rendre();
     },
     recevoirChoix(message) {
       etat = message.etat;

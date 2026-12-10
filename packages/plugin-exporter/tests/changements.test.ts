@@ -152,3 +152,26 @@ test('l’aplati de la fixture est sérialisable et identique à lui-même', asy
   assert.deepEqual(JSON.parse(serialise), aplati);
   assert.deepEqual(comparerLesTokens(aplati, aplati), []);
 });
+
+test('l’aplati garde la lecture des valeurs simples et des alias pour la liste (6.2), sans valeur composée ni couleur en dur', async () => {
+  const { aplatirLesTokens, comparerLesTokens } = await charger();
+  const tokens = document({
+    nombre: feuille(8),
+    dimension: feuille({ value: 12, unit: 'px' }, undefined, 'dimension'),
+    duree: feuille({ value: 2, unit: 's' }, undefined, 'dimension'),
+    mot: feuille('Police inventée', undefined, 'string'),
+    liee: feuille('{theme.nombre}'),
+    teinte: feuille(couleur(1), undefined, 'color'),
+    teinteLiee: feuille('{theme.teinte}', undefined, 'color'),
+    composee: feuille({ offsetX: 1 } as unknown as TokenDeDocument['$value'], undefined, 'string'),
+  });
+  const lecture = Object.fromEntries(aplatirLesTokens(tokens).f.map(({ p, a }) => [p, a]));
+  assert.deepEqual(lecture, {
+    'theme.nombre': { '': '8' }, 'theme.dimension': { '': '12' }, 'theme.duree': { '': '2s' }, 'theme.mot': { '': 'Police inventée' },
+    'theme.liee': { '': '@theme.nombre' }, 'theme.teinte': undefined, 'theme.teinteLiee': { '': '@theme.teinte' }, 'theme.composee': undefined,
+  });
+  // Aucune comparaison ne lit cette lecture : un aplati rangé avant 6.2 reste égal au même document aplati aujourd'hui.
+  const ancien = aplatirLesTokens(tokens);
+  for (const feuilleAplatie of ancien.f) delete feuilleAplatie.a;
+  assert.deepEqual(comparerLesTokens(ancien, aplatirLesTokens(tokens)), []);
+});

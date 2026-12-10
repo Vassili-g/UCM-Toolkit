@@ -2637,6 +2637,16 @@ test('le message porte le contenu, son empreinte et le verdict de 5.1 rejoué ; 
   assert.notEqual(autre.empreinte, un.empreinte);
 });
 
+test('le message porte les avertissements non bloquants de l’export (6.2), ici le profil de couleur du fichier', async () => {
+  const h = ouvrirModeTokens();
+  await h.envoyer({ type: 'ui-ready' });
+  await h.envoyer({ type: 'choix', choix: choixDeTest('a') });
+  await laisserConstruire(h);
+  const message = contenusConstruits(h).at(-1);
+  assert.ok(message?.type === 'contenu-construit');
+  assert.equal(message.warnings.filter((phrase) => /profil de couleur/.test(phrase)).length, 1);
+});
+
 test('face à une publication identique, le verdict rejoué rend le jumeau', async () => {
   const h = ouvrirModeTokens();
   await h.envoyer({ type: 'ui-ready' });
