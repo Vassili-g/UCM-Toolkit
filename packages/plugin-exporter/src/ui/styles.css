@@ -277,12 +277,13 @@
   margin-top: 8px;
 }
 
-.bande-element.tenue {
+/* La bande des changements seule : la bande tenue du socle garde ailleurs sa coche finale et son titre gris. */
+.chg-section .bande-element.tenue {
   grid-template-columns: 24px minmax(0, 1fr);
   cursor: default;
 }
 
-.bande-element.tenue .titre {
+.chg-section .bande-element.tenue .titre {
   color: var(--texte-succes);
 }
 

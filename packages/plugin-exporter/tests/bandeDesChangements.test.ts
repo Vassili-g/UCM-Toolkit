@@ -440,9 +440,9 @@ const VALEURS_DE_LA_MAQUETTE: readonly { m: Declaration; p: Declaration }[] = [
   meme('.chg-resume', 'color', 'var(--texte-second)'),
   meme('.chg-resume', 'font-size', '11px'),
   meme('.chg-liste > .chg-retire:last-child', 'margin-top', '8px'),
-  meme('.bande-element.tenue', 'cursor', 'default'),
-  meme('.bande-element.tenue', 'grid-template-columns', '24px minmax(0, 1fr)'),
-  meme('.bande-element.tenue .titre', 'color', 'var(--texte-succes)'),
+  { m: ['.bande-element.tenue', 'cursor', 'default'], p: ['.chg-section .bande-element.tenue', 'cursor', 'default'] },
+  { m: ['.bande-element.tenue', 'grid-template-columns', '24px minmax(0, 1fr)'], p: ['.chg-section .bande-element.tenue', 'grid-template-columns', '24px minmax(0, 1fr)'] },
+  { m: ['.bande-element.tenue .titre', 'color', 'var(--texte-succes)'], p: ['.chg-section .bande-element.tenue .titre', 'color', 'var(--texte-succes)'] },
 ];
 
 /** Les déclarations de chaque sélecteur d'une feuille ; une règle à plusieurs sélecteurs les compte chacun. */
