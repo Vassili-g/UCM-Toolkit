@@ -143,3 +143,33 @@ L'interligne « Auto » bloque parce qu'aucune valeur DTCG ne le représente. Le
 Le fichier du client a sa taille, son interligne et son espacement des lettres en dur sur chaque style de texte. Bloquer les valeurs en dur bloquerait donc tous ses styles de texte, alors que Supernova les publie aujourd'hui.
 
 Recommandation : publier les valeurs en dur, et compter dans la carte les styles qui en portent, en mention « à vérifier » non bloquante. La recherche d'écran fixe la forme de cette mention.
+
+## 9. Les interfaces du marché
+
+Deux recherches ont relu Tokens Studio, Supernova, Tokens Brücke, le plugin « Design Tokens » de Lukas Oppermann et l'export natif de Figma. Specify, arrêté fin 2024, n'a pas pu être lu. Aucune page lue n'est datée.
+
+### Le choix
+
+Chaque outil fait choisir les styles par sorte, jamais par dossier ni style par style. Tokens Studio montre les types de variables puis les types de styles, une case par type ([options](https://docs.tokens.studio/figma/export/options)). Tokens Brücke a une bascule par sorte de style, toutes décochées par défaut, et range les styles à part des collections ([réglages](https://tokensbruecke.com/plugin/settings)). Le plugin d'Oppermann coche tous les types par défaut ([README](https://github.com/lukasoppermann/design-tokens)). Supernova importe les styles par un autre chemin que les variables, avec un seul interrupteur ([import](https://learn.supernova.io/latest/design-systems/import-design-system-data/connect-figma/importing-from-figma/import-and-update-content-V9VjOLrL)). L'export natif de Figma ne sort aucun style.
+
+### Les valeurs sans forme DTCG
+
+Aucun outil ne prévient le designer, champ par champ. Tokens Studio et le plugin d'Oppermann écrivent `normal` pour un interligne « Auto » ([line-height](https://docs.tokens.studio/manage-tokens/token-types/typography/line-height)). Tokens Studio saute les dégradés non linéaires sans message d'écran ([dégradés](https://docs.tokens.studio/manage-tokens/token-types/color/gradient)). Tokens Brücke omet les flous d'un style qui commence par une ombre, range la géométrie des dégradés dans `$extensions`, et l'écrit seulement dans la console ([styles](https://tokensbruecke.com/reference/styles)).
+
+### Liée ou en dur
+
+Tokens Brücke et Supernova écrivent un champ lié en référence ([ticket #118](https://github.com/tokens-bruecke/figma-plugin/issues/118), [note de version](https://learn.supernova.io/latest/releases/november-2024/variable-references-in-typography-and-enhanced-tokens-previews-8lECy66C)). Aucun outil ne montre au designer quels champs sont en dur : la différence ne se lit que dans le JSON.
+
+### Les changements
+
+Supernova compte les styles ajoutés, modifiés et retirés. Tokens Studio colore les tokens ajoutés et retirés, et montre l'ancienne et la nouvelle valeur au Pull ([push et pull](https://docs.tokens.studio/token-storage/remote-push-pull-changes)). Aucune source ne nomme le champ modifié d'un token composé.
+
+### Ce que la maquette retient
+
+La case 2.2 en tire cinq points :
+
+- Une carte par sorte suit l'usage du marché. Les rangées de dossiers reprennent la forme validée des collections de P23, qu'aucun outil n'offre pour les styles.
+- Le blocage d'un champ sans forme DTCG, avec le style, le champ et le geste, n'existe chez aucun outil. Il découle de la règle zéro perte d'UCM.
+- Le compte des styles à valeurs en dur (Q4) serait une information qu'aucun outil ne donne.
+- La ligne « taille 18 px → 20 px » de la bande des changements est aussi sans équivalent. Elle demande l'aplati par champ de la section 6, étape 9.
+- Pour Q4, `normal` est l'usage du marché pour l'interligne « Auto ». C'est une valeur CSS valide, mais DTCG refuse une chaîne dans `lineHeight` : la publier en valeur demanderait l'extension `com.ucm.figmaStyle`.
