@@ -120,12 +120,12 @@ test('sans choix, la fixture de 3 000 variables rend des octets écrits ici, au 
   avecDesCles(avec.fichier);
   const brut = construireLesTokens(lectureDuFichier(sans.fichier, sans));
   const cle = construireLesTokens(lectureDuFichier(avec.fichier, avec));
-  assert.equal(octets(brut.content), 579587);
+  assert.equal(octets(brut.content), 579987);
   assert.equal(sansIdentifiantNiSelection(cle.content), brut.content);
   assert.deepEqual({ octets: octets(cle.content), contenu: empreinte(cle.content) }, ATTENDU_FIXTURE_AVEC_CLES);
 });
 
-const ATTENDU_FIXTURE_AVEC_CLES = { octets: 689675, contenu: '1c674a7a7357fda32a9d00554a7af0dcab8af8ee5a09c0da03cf827be8f46a3c' };
+const ATTENDU_FIXTURE_AVEC_CLES = { octets: 690075, contenu: '50690f6010c9c2a0474ba984d0bbe0d30fdef951c9f12a6225956c98efeba04b' };
 
 test('tout coché, le fichier est celui d’un export sans choix, avec la sélection en plus', () => {
   for (const creer of [() => fichierAExclure(), () => fichierDeVariables()]) {

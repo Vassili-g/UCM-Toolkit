@@ -419,13 +419,13 @@ async function documentExporte(options: Parameters<typeof exporterLeFichier>[0] 
   return { exporte, tokens: JSON.parse(exporte.content) };
 }
 
-test('la racine porte la version 2 du format de tokens, écrite une fois et avant les groupes', async () => {
+test('la racine porte la version 3 du format de tokens, écrite une fois et avant les groupes', async () => {
   const { exporte, tokens } = await documentExporte();
 
-  assert.ok(exporte.content.startsWith('{\n  "$extensions":{\n    "com.ucm.formatVersion":2,\n'));
+  assert.ok(exporte.content.startsWith('{\n  "$extensions":{\n    "com.ucm.formatVersion":3,\n'));
   assert.deepEqual(Object.keys(tokens.$extensions), [EXTENSION_VERSION_TOKENS, 'com.ucm.axes']);
   assert.equal(tokens.$extensions[EXTENSION_VERSION_TOKENS], TOKENS_FORMAT_VERSION);
-  assert.deepEqual(etatDuFormatDeTokens(tokens), { etat: 'courante', version: 2 });
+  assert.deepEqual(etatDuFormatDeTokens(tokens), { etat: 'courante', version: 3 });
   assert.equal(exporte.content.split('"$extensions":{\n').length - 1, 1, 'une seule marque, à la racine');
   // La marque n'est ni un token ni un groupe de plus. Six variables `EASING`
   // du fichier simulé n'ont aucune courbe, et l'export les écarte.
@@ -498,7 +498,7 @@ test('une dimension s’écrit { value, unit: "px" }, zéro, fraction et négati
   assert.deepEqual(dimensions['0,5'].$value, { value: 0.5, unit: 'px' });
   assert.deepEqual(dimensions.negative.$value, { value: -2, unit: 'px' });
   // Un nombre sans unité reste un nombre.
-  assert.equal(tokens.primitives.opacity.disabled.$value, 0.4);
+  assert.equal(tokens.primitives.opacity.disabled.$value, 0.004);
   assert.equal(tokens.primitives.graisse.$value, 600);
 });
 
@@ -553,7 +553,7 @@ test('T3 : deux tokens au même nom CSS, un token au nom réservé aux extension
 
 test('le résultat annonce le module et la version lus dans le fichier produit', async () => {
   const { exporte } = await documentExporte();
-  assert.equal(annonceDuFormat(exporte.content), 'DTCG 2025.10, version 2 du format de tokens');
+  assert.equal(annonceDuFormat(exporte.content), 'DTCG 2025.10, version 3 du format de tokens');
   assert.equal(annonceDuFormat('{}'), null);
   assert.equal(annonceDuFormat('pas du JSON'), null);
 });

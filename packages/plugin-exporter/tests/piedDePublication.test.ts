@@ -59,7 +59,7 @@ test('en cours : le bouton est grisé et dit « Publication… »', async () => 
 test('désactivé : chaque raison remplace ce qui part, et le bouton est grisé', async () => {
   const cles: Record<RaisonDuPied, keyof typeof TEXTES.publication.raisons> = {
     'rien-a-publier': 'rienAPublier', 'aucune-collection': 'aucuneCollection', 'choix-non-lu': 'choixNonLu', 'depot-non-lu': 'depotNonLu',
-    'cible-illisible': 'cibleIllisible', 'sans-sceau-valide': 'sansSceauValide', 'declaration-illisible': 'declarationIllisible',
+    'cible-illisible': 'cibleIllisible', 'library-illisible': 'libraryIllisible', 'sans-sceau-valide': 'sansSceauValide', 'declaration-illisible': 'declarationIllisible',
   };
   for (const [raison, cle] of Object.entries(cles)) {
     const texte = TEXTES.publication.raisons[cle];

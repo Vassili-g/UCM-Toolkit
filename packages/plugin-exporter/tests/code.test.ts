@@ -31,6 +31,7 @@ import { lireLesVariables } from '../src/tokens/exportTokens';
 import * as collections from '../src/tokens/collections';
 import * as choix from '../src/tokens/choix';
 import * as rangement from '../src/tokens/rangement';
+import * as vueDuChoix from '../src/tokens/vueDuChoix';
 import { forgeEnMemoire } from './aides/forgeEnMemoire';
 import { fichierDeVariables } from './fichierDeVariables';
 import type { ReleveDeSource } from 'ucm-plugin-socle/src/composant/contract/extractRules';
@@ -203,6 +204,7 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false) {
     './tokens/exportTokens': { default: handler, lireLesVariables, annonceDuFormat: () => null, etatDesTokensDuFichier: async () => { appels.collections += 1; return resumeDesTokens.traiter(); } },
     './tokens/collections': collections,
     './tokens/choix': choix,
+    './tokens/vueDuChoix': vueDuChoix,
     './tokens/rangement': rangement,
     './forges/forge': { ErreurDeForge: Error, ErreurDeDescription },
     './forges/termes': termes,
@@ -2557,6 +2559,27 @@ test('chaque case changée range le choix entier sous la clé du dépôt', async
   await h.envoyer({ type: 'choix', choix: choixDeTest('a') });
   await h.envoyer({ type: 'choix', choix: choixDeTest('b', false) });
   assert.deepEqual(rangee(h, 'choixDesTokens', 'github:o/r')?.choix, choixDeTest('b', false));
+});
+
+/** P23, 5.9 : la vue du choix (variables de library atteintes, conflits, blocages) part à l'ouverture et à chaque case changée. */
+test('le sandbox envoie la vue du choix à l’ouverture du mode Tokens et après chaque case changée', async () => {
+  const h = ouvrirModeTokens();
+  await h.envoyer({ type: 'ui-ready' });
+  const vues = () => h.messages.filter(({ type }) => type === 'vue-du-choix');
+  assert.equal(vues().length, 1);
+  await h.envoyer({ type: 'choix', choix: choixDeTest('a') });
+  assert.equal(vues().length, 2);
+  const derniere = vues().at(-1);
+  assert.ok(derniere?.type === 'vue-du-choix' && Array.isArray(derniere.vue.libraries));
+});
+
+test('un choix non lu n’envoie pas de vue du choix au clic', async () => {
+  const h = ouvrirModeTokens();
+  h.forge.lireFichier = async () => { throw new ErreurDeForge('Lecture refusée'); };
+  await h.envoyer({ type: 'ui-ready' });
+  const avant = h.messages.filter(({ type }) => type === 'vue-du-choix').length;
+  await h.envoyer({ type: 'choix', choix: choixDeTest('a') });
+  assert.equal(h.messages.filter(({ type }) => type === 'vue-du-choix').length, avant);
 });
 
 test('une publication range son aplati avec la date de la demande et le choix affiché', async () => {

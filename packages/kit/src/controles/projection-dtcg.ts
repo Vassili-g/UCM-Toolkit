@@ -15,10 +15,10 @@
  *
  * `com.ucm.selection` à la racine, quand il écarte une collection, une library, un dossier ou un mode, devient `catalogue.exclusions` :
  * le catalogue ne gagne ni collection ni variable, il garde seulement de quoi dire qu'une absence vient de l'export. Les autres clés
- * `com.ucm.*`, connues ou non, ne changent pas le catalogue.
+ * `com.ucm.*`, connues ou non, ne changent pas le catalogue, sauf la version du format qui fixe l'unité des opacités aliasées.
  */
 import { cheminDeReference } from '../format/references.js';
-import { EXTENSION_ALIAS_OPACITE_TOKENS, EXTENSION_AXES_TOKENS, EXTENSION_AXE_TOKENS, EXTENSION_MODES_TOKENS, EXTENSION_SELECTION_TOKENS, MODE_DE_BASE, valeurDuToken } from '../format/tokens.js';
+import { EXTENSION_ALIAS_OPACITE_TOKENS, EXTENSION_AXES_TOKENS, EXTENSION_AXE_TOKENS, EXTENSION_MODES_TOKENS, EXTENSION_SELECTION_TOKENS, MODE_DE_BASE, etatDuFormatDeTokens, valeurDuToken } from '../format/tokens.js';
 import { collectionsDeReference, type CatalogueDeReference, type CollectionDuCatalogue, type ExclusionsDeLExport, type OpaciteDeValeur, type ValeurDeMode, type VariableDuCatalogue } from './catalogue.js';
 
 export interface BilanDeConversion {
@@ -241,5 +241,7 @@ export function catalogueDepuisTokens(tokens: unknown, architecture: 'ucm' | 'li
     architecture,
   );
   const exclusions = exclusionsDe(extensions[EXTENSION_SELECTION_TOKENS]);
-  return { catalogue: { version: 1, library: null, collections, variables, ...(exclusions ? { exclusions } : {}) }, bilan };
+  const format = etatDuFormatDeTokens(tokens);
+  const versionDuFormatDeTokens = format.etat === 'courante' || format.etat === 'ancienne' ? format.version : undefined;
+  return { catalogue: { version: 1, library: null, collections, variables, ...(versionDuFormatDeTokens !== undefined ? { versionDuFormatDeTokens } : {}), ...(exclusions ? { exclusions } : {}) }, bilan };
 }

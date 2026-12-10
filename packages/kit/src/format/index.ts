@@ -49,6 +49,7 @@ export {
   TOKENS_FORMAT_VERSION,
   VERSIONS_DE_TOKENS_LUES,
   etatDuFormatDeTokens,
+  fractionDOpaciteSelonVersion,
   valeurDuToken,
 } from './tokens.js';
 export type {

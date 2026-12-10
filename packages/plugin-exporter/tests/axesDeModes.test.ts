@@ -55,7 +55,7 @@ test('des préfixes imbriqués gardent chacun leur axe : le premier segment ne d
 test('un fichier sans collection à plusieurs modes ne déclare aucun axe', async () => {
   const primitives = collection('primitives', 'Primitives', ['Mode 1']);
   const { tokens } = await exporter([primitives], [variable(primitives, 'blanc', 'color/white', 'COLOR', [blanc])]);
-  assert.deepEqual(tokens.$extensions, { 'com.ucm.formatVersion': 2 });
+  assert.deepEqual(tokens.$extensions, { 'com.ucm.formatVersion': 3 });
 });
 
 test('deux collections au même préfixe perdent leur axe, gardent leurs modes, et un constat nomme les deux', async () => {

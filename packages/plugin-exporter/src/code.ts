@@ -23,6 +23,7 @@ import type { LectureDesVariables } from './tokens/exportTokens';
 import { releverLesCollections } from './tokens/collections';
 import type { ReleveDesCollections } from './tokens/collections';
 import { rangerLeChoix, rapprocherLeChoix } from './tokens/choix';
+import { vueDuChoix } from './tokens/vueDuChoix';
 import type { EtatDuChoix } from './tokens/choix';
 import { aplatirLeContenu, cleDuDepot, cleDuFichier, resoudreLeChoix, selectionDeLaDernierePublication } from './tokens/rangement';
 import type { CleDuPoste, SourceDuChoix } from './tokens/rangement';
@@ -591,6 +592,7 @@ async function lireLeModeTokens(): Promise<void> {
   versUi({ type: 'collections', releve });
   versUi({ type: 'choix', etat: choix.etat, source: choix.source, nonLu: choix.nonLu,
     publication: depot.etat === 'lu' ? selectionDeLaDernierePublication(depot) : null });
+  versUi({ type: 'vue-du-choix', vue: vueDuChoix(lecture, choix.etat) });
 }
 
 /** Chaque case changée range le choix entier. « Non lu », rien ne se range : un clic lèverait l'état sans la sélection publiée. */
@@ -598,6 +600,7 @@ async function changerLeChoix(choix: SelectionDeTokens): Promise<void> {
   const lu = lectureDuModeTokens;
   if (!lu || lu.choix.nonLu) return;
   lu.choix = { ...lu.choix, etat: rapprocherLeChoix(lu.releve, choix) };
+  versUi({ type: 'vue-du-choix', vue: vueDuChoix(lu.lecture, lu.choix.etat) });
   await parLaFile(() => rangerLeChoixDuPoste(lu.choix.cle, choix));
 }
 

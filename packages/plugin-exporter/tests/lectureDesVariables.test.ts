@@ -61,16 +61,16 @@ function empreinte(contenu: string): string {
   return createHash('sha256').update(contenu, 'utf8').digest('hex');
 }
 
-const avantLeLot = [
+const capturesDuFormat3 = [
   {
-    nom: 'fichierDeVariables', creer: () => ({ fichier: fichierDeVariables() }), octets: 6669,
-    contenu: 'e438cb8bcb811b4123e091f031ad1f8d5164686266485126999ba807d7983c73',
-    bilan: '6ce25c492f81234bc36697d4cb38e5e26ce5f2cadf660c495f537789113f6d90',
+    nom: 'fichierDeVariables', creer: () => ({ fichier: fichierDeVariables() }), octets: 6671,
+    contenu: '7cdb8e9631cc31637d4d672c18865fe72e60fd07dbb4bede40885f8229ff97f7',
+    bilan: '69e75707329199c9eaaac5030d2bf35241e35bf30c27a0d4dbcbd166aff52293',
   },
   {
-    nom: '3 000 variables', creer: fichierDeTaille, octets: 579587,
-    contenu: '2b2665b672a47f52908a07dbf2b19e5bcb39fc5a3620af29834f89d3a33a4bd2',
-    bilan: 'f2983e991f9ac72bad259646c55b0f7de4eb0d8b111a7770652aa998da13cdb1',
+    nom: '3 000 variables', creer: fichierDeTaille, octets: 579987,
+    contenu: 'e749863895dbbfc28ab13558da4dd997945279d40b41e2f2df1b7e1e74f6e994',
+    bilan: 'ccedf106daf890fd9200b23f96173c5c4971fbe96f6331f543ec995697b4a011',
   },
 ];
 
@@ -88,8 +88,8 @@ test('la lecture puis le relevé des 3 000 variables prennent moins de 2 s dans 
   }, options);
 });
 
-for (const attendu of avantLeLot) {
-  test(`la sortie de ${attendu.nom} garde les octets capturés avant le lot 1.3`, async () => {
+for (const attendu of capturesDuFormat3) {
+  test(`la sortie de ${attendu.nom} garde les octets du format 3`, async () => {
     const { fichier, ...options } = attendu.creer();
     const sortie = await dansFigma(fichier, () => moteur.handleExportTokens(), options);
     const mesure = {
@@ -150,8 +150,8 @@ test('la lecture distante garde les modes et le défaut sans importer la variabl
     // La library lue donne sa valeur à l'alias (P23, 1.7) ; sans elle, l'alias reste sans valeur.
     const arbre = JSON.parse(moteur.construireLesTokens(lecture).content);
     assert.equal(arbre.theme.dimensions.valeur.$type, 'number');
-    assert.equal(arbre.theme.dimensions.valeur.$value, 0.2);
-    assert.deepEqual(arbre.theme.dimensions.valeur.$extensions['com.ucm.modes'], { clair: 0.2, sombre: 0.8 });
+    assert.equal(arbre.theme.dimensions.valeur.$value, 0.002);
+    assert.deepEqual(arbre.theme.dimensions.valeur.$extensions['com.ucm.modes'], { clair: 0.002, sombre: 0.008 });
     const sansLibrary = JSON.parse(moteur.construireLesTokens(lectureLocale).content);
     assert.equal(sansLibrary.theme.dimensions.valeur.$type, 'dimension');
     assert.equal(sansLibrary.theme.dimensions.valeur.$value, null);

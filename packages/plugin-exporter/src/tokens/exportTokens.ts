@@ -26,6 +26,7 @@ import {
   dureeDeToken,
   espaceDuProfil,
   etatDuFormatDeTokens,
+  fractionDOpaciteSelonVersion,
   normalizeName,
   poidsDeGraisse,
   tokenCssVariable,
@@ -86,6 +87,8 @@ export type LectureDesVariables = {
   collectionsDistantes: VariableCollection[];
   variablesIllisibles: ReadonlySet<string>;
   collectionsDistantesIllisibles: ReadonlySet<string>;
+  /** Le nom de chaque library citée, par `key` de collection, tel que `figma.teamLibrary` le rend. Absent : la library n'est pas activée dans le fichier. */
+  nomsDeLibrary?: Readonly<Record<string, string>>;
 };
 
 /** Erreur « métier » : son message est affiché tel quel à l'utilisateur. */
@@ -126,11 +129,21 @@ const DIMENSION_SCOPES = new Set<VariableScope>([
 
 /** Vrai si le token est un ratio ou nombre CSS sans unité. */
 export function isUnitless(path: string, scopes: readonly VariableScope[] = []): boolean {
-  // Un scope précis fait foi ; `ALL_SCOPES` retombe sur le nom normalisé.
-  if (scopes.some((scope) => DIMENSION_SCOPES.has(scope))) return false;
-  if (scopes.includes('FONT_WEIGHT') || scopes.includes('OPACITY')) return true;
-  return path.split('.').some((segment) => UNITLESS_GROUPS.has(segment.replace(/-/g, '')));
+  return groupeSansUnite(path, scopes) !== undefined;
 }
+
+const estUnScopeDOpacite = (scope: VariableScope): boolean => scope === 'OPACITY' || String(scope) === 'COLOR_OPACITY';
+
+function groupeSansUnite(path: string, scopes: readonly VariableScope[]): string | undefined {
+  // Un scope précis fait foi ; `ALL_SCOPES` retombe sur le nom normalisé.
+  if (scopes.some((scope) => DIMENSION_SCOPES.has(scope))) return undefined;
+  if (scopes.some(estUnScopeDOpacite)) return 'opacity';
+  if (scopes.includes('FONT_WEIGHT')) return 'fontweight';
+  return path.split('.').map((segment) => segment.replace(/-/g, '')).find((segment) => UNITLESS_GROUPS.has(segment));
+}
+
+/** Figma borne l'opacité d'une couleur composée, même si sa variable sort de l'intervalle. */
+const fractionDOpaciteFigma = (valeur: number): number | null => fractionDOpaciteSelonVersion(Math.min(100, Math.max(0, valeur)));
 
 /**
  * Refuse un membre de `VariableResolvedDataType` que ce moteur ne traite pas.
@@ -196,6 +209,7 @@ export function formatValue(
       return couleurDtcg(raw as RGB | RGBA, espace);
     case 'FLOAT': {
       const value = raw as number;
+      if (groupeSansUnite(path, scopes) === 'opacity') return fractionDOpaciteFigma(value);
       const dimension: DimensionDeToken = { value, unit: 'px' };
       return isUnitless(path, scopes) ? value : dimension;
     }
@@ -248,6 +262,8 @@ export type ExportContext = {
   modesEcartes?: ReadonlySet<string>;
   /** Les variables dont `constaterLesAliasesManquants` a déjà dit l'alias introuvable, pour ne pas le redire. */
   dejaDits?: Set<string>;
+  /** Les variables d'opacité, chaînes et références de couleurs composées comprises. */
+  opacites?: ReadonlySet<string>;
 };
 
 /**
@@ -389,7 +405,7 @@ function sourceDOpacite(
     const valeur = valeurDansLeMode(cible, nom, ctx);
     if (typeof valeur === 'number') {
       if (!Number.isFinite(valeur)) return echec('illisible');
-      source.fraction = Math.min(1, Math.max(0, valeur / 100));
+      source.fraction = fractionDOpaciteFigma(valeur);
       return { source, echecs: [] };
     }
     if (valeur === undefined) return echec('vide');
@@ -614,6 +630,7 @@ function typeDeFeuille(
 ): string {
   if (ctx.graisses.has(variable.id)) return 'number';
   if (ctx.familles.has(variable.id)) return 'fontFamily';
+  if (variable.resolvedType === 'FLOAT' && ctx.opacites?.has(variable.id)) return 'number';
   return dtcgType(root.resolvedType, rootPath, root.scopes);
 }
 
@@ -678,7 +695,7 @@ export function buildLeaf(
   const litteral = (brute: VariableValue): unknown => {
     // Une surcharge d'extension n'entre pas dans la décision de graisse : un nom qu'elle seule porte reste la chaîne de Figma.
     if (graisse) return poidsDeGraisse(brute) ?? brute;
-    return formatValue(brute, variable.resolvedType, rootPath, root.scopes, ctx.espace);
+    return formatValue(brute, variable.resolvedType, rootPath, ctx.opacites?.has(variable.id) ? ['OPACITY'] : root.scopes, ctx.espace);
   };
 
   /**
@@ -1418,6 +1435,24 @@ function liaisonsDesTextStyles(styles: TextStyle[]): LiaisonsDeTextStyles {
   return { parFontFamily, parAutreChampDeChaine };
 }
 
+/**
+ * Le nom de chaque library citée (M5) : `teamLibrary` ne rend que les libraries activées dans le fichier. Une collection sans entrée
+ * garde le nom de sa collection distante ; une erreur de l'API ne bloque rien.
+ */
+async function nomsDesLibraries(distantes: readonly VariableCollection[]): Promise<Record<string, string>> {
+  const noms: Record<string, string> = {};
+  if (distantes.length === 0) return noms;
+  const citees = new Set(distantes.map(({ key }) => key));
+  try {
+    for (const { key, libraryName } of await figma.teamLibrary.getAvailableLibraryVariableCollectionsAsync()) {
+      if (citees.has(key) && libraryName) noms[key] = libraryName;
+    }
+  } catch {
+    // Sans permission, ou sans library activée, la carte porte le nom de la collection distante.
+  }
+  return noms;
+}
+
 export async function lireLesVariables(): Promise<LectureDesVariables> {
   const collections = await figma.variables.getLocalVariableCollectionsAsync();
   const variables = await figma.variables.getLocalVariablesAsync();
@@ -1494,6 +1529,7 @@ export async function lireLesVariables(): Promise<LectureDesVariables> {
     liaisonsDesTextStyles: liaisonsDesTextStyles(styles),
     stylesDeTexteIllisibles,
     variablesDistantes, collectionsDistantes, variablesIllisibles, collectionsDistantesIllisibles,
+    nomsDeLibrary: await nomsDesLibraries(collectionsDistantes),
   };
 }
 
@@ -1778,7 +1814,7 @@ function sansLesModesEcartes(collection: VariableCollection, ecartes: ReadonlySe
  * ne cite pas reste exportée. Le mode par défaut ne s'écarte jamais, même si un choix écrit
  * à la main le cite : l'axe n'aurait plus de défaut.
  */
-function perimetreDeLExport(lecture: LectureDesVariables, choix: EtatDuChoix | undefined): PerimetreDeLExport {
+export function perimetreDeLExport(lecture: LectureDesVariables, choix: EtatDuChoix | undefined): PerimetreDeLExport {
   if (!choix) {
     return { collections: lecture.collections, variables: lecture.variables, cheminsEcartes: new Map(), modesEcartes: new Set() };
   }
@@ -1879,6 +1915,7 @@ function modesPerdus(
     return false;
   }));
   const lecteur = (document: Record<string, any>, index: Map<string, Feuille>) => {
+    const format = etatDuFormatDeTokens(document);
     const memoire = new Map<string, Lecture>();
     // Deux feuilles par document de lecture évitent de réindexer tout l'export à chaque référence.
     const documents = new Map([...index].map(([chemin, feuille]) => {
@@ -1924,7 +1961,7 @@ function modesPerdus(
         const couleur = typeof composee.reference === 'string' ? reference(cheminDeReference(composee.reference) ?? '') : brute;
         const taux = typeof composee.opacityReference === 'string' ? reference(cheminDeReference(composee.opacityReference) ?? '') : undefined;
         const fraction = typeof composee.opacityReference === 'string'
-          ? typeof taux === 'number' && Number.isFinite(taux) ? Math.min(1, Math.max(0, taux / 100)) : null
+          ? fractionDOpaciteSelonVersion(taux, 'version' in format ? format.version : undefined)
           : composee.opacityReference === undefined ? composee.opacity : null;
         if (couleur && typeof couleur === 'object' && 'alpha' in couleur && typeof couleur.alpha === 'number' && typeof fraction === 'number') {
           const alpha = composee.reference === undefined && composee.opacity > 0 ? Math.min(1, couleur.alpha / composee.opacity) : couleur.alpha;
@@ -2298,6 +2335,49 @@ export function construireLesTokens(lecture: LectureDesVariables, choix?: EtatDu
   return construireSansLesPertes(lecture, choix, true);
 }
 
+/** Les maillons FLOAT d'une opacité gardent l'unité prouvée par un scope, un chemin ou une couleur composée. */
+function opacitesDuGraphe(graphe: Pick<ExportContext, 'variableById' | 'collectionById' | 'pathById'>): Set<string> {
+  const opacites = new Set<string>();
+  const voisins = new Map<string, Set<string>>();
+  const lire = (variable: Variable, valeur: unknown) => {
+    const composee = couleurComposee(valeur);
+    if (composee && 'alias' in composee.opacite) opacites.add(composee.opacite.alias.id);
+    if (variable.resolvedType !== 'FLOAT') return;
+    const cible = firstVariableAlias(valeur);
+    if (!cible) return;
+    if (!voisins.has(variable.id)) voisins.set(variable.id, new Set());
+    voisins.get(variable.id)!.add(cible.id);
+  };
+  for (const variable of graphe.variableById.values()) {
+    if (variable.resolvedType === 'FLOAT' && groupeSansUnite(graphe.pathById.get(variable.id) ?? '', variable.scopes) === 'opacity') opacites.add(variable.id);
+    for (const valeur of Object.values(variable.valuesByMode)) lire(variable, valeur);
+  }
+  for (const collection of graphe.collectionById.values()) {
+    if (!estUneExtension(collection)) continue;
+    for (const [id, parMode] of Object.entries(commeExtension(collection).variableOverrides)) {
+      const variable = graphe.variableById.get(id);
+      if (variable) for (const valeur of Object.values(parMode)) lire(variable, valeur);
+    }
+  }
+  // Les cibles d'une opacité gardent son unité dans tous ses modes ; un alias entrant reste jugé par son propre type.
+  for (const id of opacites) for (const voisin of voisins.get(id) ?? []) opacites.add(voisin);
+  return opacites;
+}
+
+function constaterLesScopesDOpacite(opacites: ReadonlySet<string>, ctx: ExportContext, warnings: string[]): void {
+  for (const id of opacites) {
+    if (!ctx.pathById.has(id)) continue;
+    const variable = ctx.variableById.get(id);
+    if (!variable || !variable.scopes.some((scope) => scope !== 'ALL_SCOPES' && !estUnScopeDOpacite(scope))) continue;
+    warnings.push(noterLesParties(warnings, {
+      severite: 'danger', famille: 'fichier',
+      titre: `Variable « ${variable.name} » : ses scopes contredisent son usage comme opacité.`,
+      impact: 'Sa valeur ne peut pas représenter à la fois une opacité et une autre mesure dans le fichier de tokens.',
+      action: 'Réservez cette variable à l’opacité, ou liez une autre variable à la couleur composée, puis relancez l’export.',
+    }));
+  }
+}
+
 /**
  * `toutesLesLibraries` : le fichier de référence des pertes, où chaque library lue est cochée. Sans lui, seules les libraries
  * que le choix coche publient leurs variables.
@@ -2397,7 +2477,9 @@ function construireSansLesPertes(lecture: LectureDesVariables, choix?: EtatDuCho
     familles: familles.familles,
     axes,
     modesEcartes: perimetre.modesEcartes,
+    opacites: opacitesDuGraphe(graphe),
   };
+  constaterLesScopesDOpacite(ctx.opacites!, ctx, warnings);
   // Les variables que la chaîne lit sans les publier : écartées par le choix, ou de library lisible.
   const resolubles = [
     ...lecture.variables.filter(({ id }) => perimetre.cheminsEcartes.has(id)),

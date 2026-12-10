@@ -15,6 +15,7 @@ import type { TraceDeMesure } from 'ucm-plugin-socle/src/composant/contract/mesu
 import type { FamilleDePoint } from 'ucm-plugin-socle/src/composant/contract/famillesDePoint';
 import type { DemandeDeTaille } from 'ucm-plugin-socle/src/ui/ResizeGrip';
 import type { ReleveDesCollections } from './tokens/collections';
+import type { VueDuChoix } from './tokens/vueDuChoix';
 import type { EtatDuChoix } from './tokens/choix';
 import type { SourceDuChoix } from './tokens/rangement';
 import type { SelectionDeTokens } from '@ucm-kit/core/format';
@@ -263,6 +264,8 @@ export type PluginMessage =
   | { type: 'collections'; releve: ReleveDesCollections }
   /** Le choix affiché, après `collections`. `nonLu` : cases en lecture seule, Publier grisé jusqu'à un Actualiser réussi. */
   | { type: 'choix'; etat: EtatDuChoix; source: SourceDuChoix; nonLu: boolean; publication?: SelectionDeTokens | null }
+  /** Ce que le choix affiché change sur les cartes (libraries, conflits, cibles illisibles) ; le sandbox le renvoie à chaque choix. */
+  | { type: 'vue-du-choix'; vue: VueDuChoix }
 
   /**
    * Le module DTCG et la version du format de tokens que porte le fichier que

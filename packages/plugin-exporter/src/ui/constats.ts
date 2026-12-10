@@ -13,6 +13,7 @@ import {
 import type { ConstatDeRefus } from '../messages';
 import type { PointACorriger } from './components/CompteRendu';
 import type { ConstatDeCollection } from '../tokens/collections';
+import type { ConflitDePublication } from '../tokens/exportTokens';
 import { TEXTES } from './textes';
 
 /** L'identifiant de l'action qui sélectionne les calques du point. */
@@ -86,5 +87,25 @@ export function carteDeRefus(etat: 'warning' | 'error', texte: string, refus: Co
     tete: { gravite: etat === 'error' ? 'bloquant' : 'verifier' },
     ou: refus.objets.map(({ chemin }) => mentionDeFichier(chemin)),
     quoi: [morceauTexte(texte)],
+  };
+}
+
+/**
+ * La carte d'un conflit de publication sur un de ses porteurs. La ligne Où nomme ce porteur ; pour un préfixe partagé, l'encart
+ * liste les porteurs du conflit, lui compris.
+ */
+export function carteDeConflit(conflit: ConflitDePublication, porteur: ConflitDePublication['porteurs'][number], id: string): CarteDeConstat {
+  const textes = TEXTES.constats.conflit[conflit.genre];
+  return {
+    id,
+    tete: { gravite: 'bloquant' },
+    ou: [mentionDeCollection(porteur.nom)],
+    quoi: [morceauTexte(textes.quoi)],
+    consequence: [morceauTexte(textes.consequence)],
+    ...(conflit.genre === 'prefixe-partage' ? { encart: {
+      forme: 'liste' as const,
+      lignes: conflit.porteurs.map(({ sorte, nom }) => [morceauTexte(TEXTES.constats.conflit['prefixe-partage'][sorte](nom))]),
+    } } : {}),
+    geste: [morceauTexte(textes.geste)],
   };
 }

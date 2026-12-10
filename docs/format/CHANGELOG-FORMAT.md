@@ -520,3 +520,11 @@ Classe 5. Un nom Figma en forme décomposée (`NFD`) publie le même chemin que 
 ### Alias de couleur avec opacité
 
 Classe 12. Une couleur composée que Figma rend dans `valuesByMode` sous la forme `{ color, opacity }` (une couleur liée ou brute, une opacité liée ou en nombre, au moins un alias) publiait `components: [null, null, null]` : l'export ne la reconnaissait pas comme un alias. Il publie désormais la couleur finale en `$value` et dans chaque valeur de `com.ucm.modes`, avec l'alpha multiplié par l'opacité, et la feuille porte `$extensions["com.ucm.aliasOpacity"]`, par nom de mode, avec `reference` (couleur liée), `opacity` (fraction résolue) et `opacityReference` (opacité liée). `TOKENS_FORMAT_VERSION` ne monte pas : un lecteur qui ignore l'extension lit la bonne couleur, et une feuille sans couleur composée ne change pas.
+
+### Version 3
+
+Le changement d'unité des opacités relève de la classe 10. Les opacités de variables deviennent des fractions de 0 à 1. Une valeur Figma de 70 s'écrit `0.7`, dans la base, les modes et les surcharges. La marque de la racine vaut `3`.
+
+Les chemins, les alias, les autres valeurs et le champ `opacity` de `com.ucm.aliasOpacity` gardent leur forme. Le kit lit encore les versions 1 et 2 en divisant par 100 la valeur citée par `opacityReference`. Le catalogue conserve la couleur finale. La CLI écrit chaque feuille `number` telle quelle, sans inférer une opacité depuis son nom.
+
+Un lecteur qui divisait les opacités de variables par 100 doit suivre la version du fichier avant de fusionner le premier réexport en version 3. `contractVersion` ne change pas.

@@ -249,7 +249,7 @@ test("un fichier incohérent est refusé, même avec --sans-modes", () => {
 });
 
 test("une version future du format est refusée", () => {
-  assert.equal(lancer({ tokens: documentAvec(undefined, { a: { b: nombre(1) } }, 3) }).code, 1);
+  assert.equal(lancer({ tokens: documentAvec(undefined, { a: { b: nombre(1) } }, 4) }).code, 1);
 });
 
 /** Une feuille de `color` surchargée par `marque-b` dans le mode `dark`. */
@@ -551,3 +551,11 @@ test("ucm tokens passe par l'aiguillage, et l'aide nomme la commande", () => {
   executer(["--help"], { ecrire: (texte) => lignes.push(texte) });
   assert.match(lignes.join("\n"), /ucm tokens css --out <fichier>/);
 });
+
+for (const [version, opacite] of [[2, 70], [3, 0.7]]) {
+  test(`une opacité en version ${version} garde la valeur du fichier en CSS`, () => {
+    const resultat = lancer({ tokens: documentAvec(undefined, { tokens: { opacity: nombre(opacite) } }, version) });
+    assert.equal(resultat.code, 0, resultat.erreur);
+    assert.match(resultat.css, new RegExp(`--tokens-opacity: ${opacite};`));
+  });
+}

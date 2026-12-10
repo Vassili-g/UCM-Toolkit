@@ -3,6 +3,7 @@ import { collectionUcmReconnue } from '../referentiel/normalisation.js';
 import { formeDuChemin } from '../referentiel/reconnaissance.js';
 import type { Collection } from '../referentiel/architecture.js';
 import { PROFONDEUR_D_ALIAS } from '../emplois/couleur.js';
+import { fractionDOpaciteSelonVersion } from '../format/tokens.js';
 
 export interface CollectionDuCatalogue {
   cle: string;
@@ -32,7 +33,7 @@ export interface VariableDuCatalogue {
 
 /**
  * L'opacité d'une couleur composée de Figma (`{ color, opacity }`) : `fraction` va de 0 à 1 ; `alias` est la clé d'une variable
- * FLOAT du catalogue, dont la valeur va de 0 à 100. Elle s'ajoute à `alias` (couleur aliasée) ou à `valeur` (couleur brute) et
+ * FLOAT du catalogue, en pourcentage pour Figma et les formats 1 et 2, en fraction pour le format 3. Elle s'ajoute à `alias` (couleur aliasée) ou à `valeur` (couleur brute) et
  * se multiplie à l'alpha de la couleur finale.
  */
 export type OpaciteDeValeur = { fraction: number } | { alias: string };
@@ -100,6 +101,8 @@ export interface ExclusionsDeLExport {
 
 export interface CatalogueDeReference {
   version: 1;
+  /** Présente pour un catalogue de tokens marqués ; absente pour les valeurs Figma en pourcentage. */
+  versionDuFormatDeTokens?: number;
   library: { nom: string; cle: string } | null;
   collections: CollectionDuCatalogue[];
   variables: VariableDuCatalogue[];
@@ -224,7 +227,7 @@ export function variableDuCatalogue(
 
 /**
  * La fraction (0 à 1) d'une opacité, ou `null` quand sa cible ne se lit pas : variable absente, non chargée, hors FLOAT, valeur
- * hors de 0 à 100 ou chaîne trop longue. Une opacité aliasée se lit dans le mode que `modeDe` donne à la collection de la
+ * hors de son intervalle ou chaîne trop longue. Une opacité aliasée se lit dans le mode que `modeDe` donne à la collection de la
  * variable, sinon dans le premier mode de cette collection. Seule règle de lecture d'une opacité : chaque résolution de couleur
  * l'appelle.
  */
@@ -241,8 +244,7 @@ export function fractionDeLOpacite(
   const lue = (mode !== undefined ? variable.valeurs[mode] : undefined) ?? (premier !== undefined ? variable.valeurs[premier] : undefined);
   if (!lue) return null;
   if ('alias' in lue) return fractionDeLOpacite(catalogue, { alias: lue.alias }, modeDe, profondeur + 1);
-  const pourcent = lue.valeur;
-  return typeof pourcent === 'number' && Number.isFinite(pourcent) && pourcent >= 0 && pourcent <= 100 ? pourcent / 100 : null;
+  return fractionDOpaciteSelonVersion(lue.valeur, catalogue.versionDuFormatDeTokens);
 }
 
 interface IndexDesCollections {

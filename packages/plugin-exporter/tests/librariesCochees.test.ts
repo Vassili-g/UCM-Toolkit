@@ -229,18 +229,17 @@ test('deux versions de mêmes modes à plusieurs modes donnent un seul axe, et c
 });
 
 /**
- * Les fichiers que 1.7 écrivait pour la petite fixture, library décochée, avant que 1.8 ne publie quoi que ce soit :
- * empreinte du contenu pris au commit 0ee3ed72. Un octet qui change ici change le fichier d'un designer qui ne coche aucune library.
+ * Empreintes du format 3 pour la petite fixture, library décochée. Chaque choix garde un témoin distinct de son contenu.
  */
-const EMPREINTES_DE_1_7: [string, string, (etat: EtatDuChoix, lecture: LectureDesVariables) => EtatDuChoix][] = [
-  ['tout coché', 'dda5e39b1ab17b5a5818534dfdcd549442c387df3e8dca047f3453b1cfec10d9', (etat) => etat],
-  ['collection theme écartée', '04f1a74c5ce242cc40e970dd8ba76c22462a370652e0e2c76440fd2a447f44bc', (etat) => cocherUneCollection(etat, 'theme', false)],
-  ['mode sombre de theme écarté', '103fb63bea831a2cc52a44aabb1ec8ea4669e487578de29276a123a7d259060f',
+const EMPREINTES_DU_FORMAT_3: [string, string, (etat: EtatDuChoix, lecture: LectureDesVariables) => EtatDuChoix][] = [
+  ['tout coché', 'a8cc1a8871127bde538f6490cf2d271deaa7708da7fbc859253504a76a93942c', (etat) => etat],
+  ['collection theme écartée', 'ddc2ada0635d0a6c1260c7fe7b8855a0d5475306a88ce794dd655d889c9a5bec', (etat) => cocherUneCollection(etat, 'theme', false)],
+  ['mode sombre de theme écarté', '55f1f24540cc239856a69f6563d488f8f36a413bb42c31d87a6611a7ca961f0b',
     (etat, lecture) => cocherUnMode(etat, 'theme', 'sombre', false, releverLesCollections(lecture))],
 ];
 
-for (const [nom, attendue, exclure] of EMPREINTES_DE_1_7) {
-  test(`une library décochée : le fichier « ${nom} » est celui de 1.7, octet pour octet`, () => {
+for (const [nom, attendue, exclure] of EMPREINTES_DU_FORMAT_3) {
+  test(`une library décochée : le fichier « ${nom} » garde les octets du format 3`, () => {
     const { lecture } = petite();
     assert.equal(empreinte(construireLesTokens(lecture, exclure(choisir(lecture), lecture)).content), attendue);
   });
