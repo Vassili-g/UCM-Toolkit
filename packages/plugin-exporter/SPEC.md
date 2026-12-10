@@ -1020,6 +1020,12 @@ Le mode Tokens lit le dépôt et les variables à son ouverture et à chaque
 Actualiser, puis garde ces lectures et transmet le relevé des collections à
 l'interface. En export local, la lecture du dépôt ne fait aucun appel réseau.
 La publication refait sa lecture complète du dépôt.
+Chaque case changée range le choix, renvoie la vue du choix, puis construit le
+contenu 400 ms après le dernier clic (`construireLeContenu`) : `construireLesTokens` sur
+la lecture gardée, jamais une lecture de Figma ni du dépôt, jamais une opération du
+routeur. Le message `contenu-construit` porte le contenu, son empreinte et le verdict de
+`jugerLeDepot` rejoué (`null` sans dépôt lu) ; l'interface garde l'empreinte pour le pied.
+Un choix « non lu », une bascule de mode ou une lecture remplacée annulent la construction.
 
 - **GitHub** lit la ref de base, crée la branche, écrit le fichier par l'API
   Contents, puis ouvre la pull request. L'API Contents omet le contenu des

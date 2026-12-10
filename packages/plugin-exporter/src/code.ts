@@ -24,6 +24,7 @@ import { releverLesCollections } from './tokens/collections';
 import type { ReleveDesCollections } from './tokens/collections';
 import { rangerLeChoix, rapprocherLeChoix } from './tokens/choix';
 import { vueDuChoix } from './tokens/vueDuChoix';
+import { construireLeContenu } from './tokens/contenuConstruit';
 import type { EtatDuChoix } from './tokens/choix';
 import { aplatirLeContenu, cleDuDepot, cleDuFichier, resoudreLeChoix, selectionDeLaDernierePublication } from './tokens/rangement';
 import type { CleDuPoste, SourceDuChoix } from './tokens/rangement';
@@ -601,7 +602,25 @@ async function changerLeChoix(choix: SelectionDeTokens): Promise<void> {
   if (!lu || lu.choix.nonLu) return;
   lu.choix = { ...lu.choix, etat: rapprocherLeChoix(lu.releve, choix) };
   versUi({ type: 'vue-du-choix', vue: vueDuChoix(lu.lecture, lu.choix.etat) });
+  programmerLaConstruction(lu);
   await parLaFile(() => rangerLeChoixDuPoste(lu.choix.cle, choix));
+}
+
+/** Le délai après le dernier clic : un clic de plus le repousse. */
+const DELAI_DE_CONSTRUCTION_MS = 400;
+let constructionTimer: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * Construit le contenu du choix affiché depuis la lecture gardée : ni Figma, ni dépôt, ni opération du routeur.
+ * Une lecture remplacée ou un autre mode entre-temps annule la construction.
+ */
+function programmerLaConstruction(lu: NonNullable<typeof lectureDuModeTokens>): void {
+  if (constructionTimer !== null) clearTimeout(constructionTimer);
+  constructionTimer = setTimeout(() => {
+    constructionTimer = null;
+    if (mode !== 'tokens' || lectureDuModeTokens !== lu || lu.choix.nonLu) return;
+    versUi({ type: 'contenu-construit', ...construireLeContenu(lu.lecture, lu.choix.etat, lu.depot) });
+  }, DELAI_DE_CONSTRUCTION_MS);
 }
 
 async function changerMode(nouveauMode: Mode): Promise<void> {
