@@ -1664,6 +1664,7 @@ const choixAvecLibrary = rapprocherLeChoix(COLLECTIONS_AVEC_LIBRARY, null);
 const libraryCochee = cocherUneLibrary(choixAvecLibrary, 'socle-key', true);
 const choixEnConflit = cocherUneLibrary(rapprocherLeChoix(COLLECTIONS_EN_CONFLIT, null), 'socle-key', true);
 const vueDuChoix = (partiel) => ({ message: { type: 'vue-du-choix', vue: { libraries: [{ key: 'socle-key', nombreDeVariables: 62 }], conflits: [], blocages: [], ...partiel } } });
+const CONTENU_CONSTRUIT = { message: { type: 'contenu-construit', contenu: '{}', empreinte: '1a2b3c4d', verdict: { jumeau: null, refus: null }, erreur: null } };
 const VUE_EN_CONFLIT = vueDuChoix({ conflits: [{ genre: 'prefixe-partage', cibleId: 'brands', porteurs: [
   { sorte: 'collection', id: 'c1', nom: 'brands' }, { sorte: 'library', id: 'socle-key', nom: 'brands' },
 ] }] });
@@ -1697,6 +1698,7 @@ const ecransDesCollections = [
   ['tokens-library-decochee', 'Library décochée', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({})]],
   ['tokens-library-cochee', 'Library cochée', libraryCochee, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({})]],
   ['tokens-library-conflit-prefixe', 'Library et collection au même préfixe', choixEnConflit, {}, COLLECTIONS_EN_CONFLIT, [VUE_EN_CONFLIT]],
+  ['tokens-contenu-construit', 'Contenu construit, empreinte gardée', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT]],
   ['tokens-library-illisible', 'Cible de library illisible, publication refusée', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [VUE_ILLISIBLE]],
   ['tokens-choix-different', 'Choix différent de la publication', collectionEcartee, { publication: rangerLeChoix(choixInitialDesCollections) }],
   ['pied-alerte-choix', 'Choix tout coché à vérifier', choixInitialDesCollections, { publication: rangerLeChoix(dossierEcarte) }],

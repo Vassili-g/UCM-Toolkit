@@ -108,6 +108,8 @@ const modeDeLaCarte = (carte: VueDeCommande): Mode => (carte === tokens ? 'token
 let resumeDesTokens: string | null = null;
 /** Vrai quand le choix de l'export de tokens n'est pas lu : Publier reste grisé jusqu'à un Actualiser réussi. */
 let choixNonLu = false;
+/** L'empreinte du contenu que le choix affiché produit (5.7) : le pied la renvoie à Publier (5.8). `null` avant la première construction. */
+let empreinteDuContenu: string | null = null;
 /** Le nom du composant sélectionné, `null` sans composant exportable. */
 let nomDuComposant: string | null = null;
 /** Le dernier dépôt visé reçu ; son `repli` dit pourquoi l'export sera téléchargé. */
@@ -302,6 +304,7 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
   if (message.type === 'collections') {
     oublier('tokens');
     choixNonLu = true;
+    empreinteDuContenu = null;
     tokens.recevoirCollections(message.releve);
   }
   if (message.type === 'choix') {
@@ -311,6 +314,7 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
   }
 
   if (message.type === 'vue-du-choix') tokens.recevoirVue(message.vue);
+  if (message.type === 'contenu-construit') empreinteDuContenu = message.empreinte;
 
   if (message.type === 'mode') {
     modeCourant = message.mode;

@@ -28,10 +28,15 @@ import * as termes from '../src/forges/termes';
 import { lireLeDepot, lireAvantEcriture, publishArtifact, exportBranchName } from '../src/depot';
 import { ErreurDeDescription, ErreurDeForge } from '../src/forges/forge';
 import { lireLesVariables } from '../src/tokens/exportTokens';
+import { construireLeContenu } from '../src/tokens/contenuConstruit';
 import * as collections from '../src/tokens/collections';
 import * as choix from '../src/tokens/choix';
 import * as rangement from '../src/tokens/rangement';
 import * as vueDuChoix from '../src/tokens/vueDuChoix';
+import { fichierDeTaille } from './aides/fichierDeTaille';
+import { avecDesCles, lectureDuFichier } from './aides/lectureDuFichier';
+import { rapprocherLeChoix } from '../src/tokens/choix';
+import { releverLesCollections } from '../src/tokens/collections';
 import { forgeEnMemoire } from './aides/forgeEnMemoire';
 import { fichierDeVariables } from './fichierDeVariables';
 import type { ReleveDeSource } from 'ucm-plugin-socle/src/composant/contract/extractRules';
@@ -93,7 +98,7 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false) {
     return lireFichier(chemin, ref);
   };
   forge.demandesOuvertes = async () => { lecturesDuMode.demandes += 1; return []; };
-  const appels = { ecrituresPartagees: 0, verdictsDeSceau: 0, analyses: 0, ecritures: 0, pagesOubliees: [] as unknown[], publications: 0, forges: 0, lectures: 0, connexions: 0, collections: 0, avecTokens: [] as boolean[], jetons: [] as string[], relevesDeProps: [] as string[][], modeles: [] as ModeleDeRegles[], cibles: [] as CibleVue[], cadrages: [] as unknown[][] };
+  const appels = { ecrituresPartagees: 0, verdictsDeSceau: 0, analyses: 0, ecritures: 0, pagesOubliees: [] as unknown[], publications: 0, forges: 0, lectures: 0, connexions: 0, collections: 0, constructions: [] as unknown[], avecTokens: [] as boolean[], jetons: [] as string[], relevesDeProps: [] as string[][], modeles: [] as ModeleDeRegles[], cibles: [] as CibleVue[], cadrages: [] as unknown[][] };
   /** Le résultat interne de l'analyse : les composants internes que la création doit poser. */
   const interne: { actuel: { props: Record<string, unknown>; pourLaPublication: { pieces: Map<string, unknown> } } } = {
     actuel: { props: {}, pourLaPublication: { pieces: new Map() } },
@@ -202,6 +207,7 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false) {
     // La vraie trace : le banc joue ses étapes depuis `exporte.traiter`.
     'ucm-plugin-socle/src/composant/contract/mesure': mesure,
     './tokens/exportTokens': { default: handler, lireLesVariables, annonceDuFormat: () => null, etatDesTokensDuFichier: async () => { appels.collections += 1; return resumeDesTokens.traiter(); } },
+    './tokens/contenuConstruit': { construireLeContenu: (...entree: Parameters<typeof construireLeContenu>) => { appels.constructions.push(entree[1]); return construireLeContenu(...entree); } },
     './tokens/collections': collections,
     './tokens/choix': choix,
     './tokens/vueDuChoix': vueDuChoix,
@@ -239,7 +245,7 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false) {
   });
   return {
     lecturesDuMode, forge, lireModeTokens,
-    messages, traces, appels, racine, interne, exporte, publication, lecture, connexionDe, temporisations, resumeDesTokens, releve, regles, resolution, creation, runtime, stockage,
+    messages, traces, appels, racine, delais, interne, exporte, publication, lecture, connexionDe, temporisations, resumeDesTokens, releve, regles, resolution, creation, runtime, stockage,
     envoyer: (message: UiRequest) => runtime.ui.onmessage(message),
     selectionnerNoeuds(selection: ReturnType<typeof selectionDe>[]) {
       runtime.currentPage.selection = selection;
@@ -2580,6 +2586,114 @@ test('un choix non lu n’envoie pas de vue du choix au clic', async () => {
   const avant = h.messages.filter(({ type }) => type === 'vue-du-choix').length;
   await h.envoyer({ type: 'choix', choix: choixDeTest('a') });
   assert.equal(h.messages.filter(({ type }) => type === 'vue-du-choix').length, avant);
+});
+
+/** P23, 5.7 : le contenu se construit 400 ms après la dernière case changée, sans relire Figma ni le dépôt. */
+const contenusConstruits = (h: ReturnType<typeof ouvrir>) => h.messages.filter(({ type }) => type === 'contenu-construit');
+/** Fait partir la construction attendue (400 ms) et la laisse finir. */
+async function laisserConstruire(h: ReturnType<typeof ouvrir>) {
+  for (const [id, rappel] of [...h.temporisations]) {
+    if (h.delais.get(id) !== 400) continue;
+    h.temporisations.delete(id);
+    rappel();
+  }
+  await tourner();
+}
+
+test('trois cases changées en moins de 400 ms donnent une seule construction, sur le dernier choix', async () => {
+  const h = ouvrirModeTokens();
+  await h.envoyer({ type: 'ui-ready' });
+  await h.envoyer({ type: 'choix', choix: choixDeTest('a') });
+  await h.envoyer({ type: 'choix', choix: choixDeTest('b') });
+  await h.envoyer({ type: 'choix', choix: choixDeTest('c', false) });
+  assert.equal(h.appels.constructions.length, 0);
+  assert.equal([...h.temporisations.keys()].filter((id) => h.delais.get(id) === 400).length, 1);
+  await laisserConstruire(h);
+  assert.equal(h.appels.constructions.length, 1);
+  assert.deepEqual(h.appels.constructions[0], (h.lireModeTokens() as { choix: { etat: unknown } }).choix.etat);
+  assert.equal(contenusConstruits(h).length, 1);
+});
+
+test('la construction ne relit ni Figma ni le dépôt', async () => {
+  const h = ouvrirModeTokens();
+  await h.envoyer({ type: 'ui-ready' });
+  const avant = { variables: h.lecturesDuMode.variables, fichiers: h.lecturesDuMode.fichiers.length, demandes: h.lecturesDuMode.demandes, forges: h.appels.forges, lectures: h.appels.lectures };
+  await h.envoyer({ type: 'choix', choix: choixDeTest('a') });
+  await laisserConstruire(h);
+  assert.equal(contenusConstruits(h).length, 1);
+  assert.equal(h.lecturesDuMode.variables, avant.variables);
+  assert.equal(h.lecturesDuMode.fichiers.length, avant.fichiers);
+  assert.equal(h.lecturesDuMode.demandes, avant.demandes);
+  assert.equal(h.appels.forges, avant.forges);
+  assert.equal(h.appels.lectures, avant.lectures);
+  assert.equal(h.appels.publications, 0);
+});
+
+test('le message porte le contenu, son empreinte et le verdict de 5.1 rejoué ; l’empreinte suit le choix', async () => {
+  const h = ouvrirModeTokens();
+  await h.envoyer({ type: 'ui-ready' });
+  const construire = async (choix: format.SelectionDeTokens) => {
+    await h.envoyer({ type: 'choix', choix });
+    await laisserConstruire(h);
+    const message = contenusConstruits(h).at(-1);
+    assert.ok(message?.type === 'contenu-construit');
+    return message;
+  };
+  const un = await construire(choixDeTest('a'));
+  assert.equal(typeof un.contenu, 'string');
+  assert.ok(JSON.parse(un.contenu!));
+  assert.match(un.empreinte!, /^[0-9a-f]{8}$/);
+  assert.deepEqual(un.verdict, { jumeau: null, refus: null });
+  const memeChoix = await construire(choixDeTest('a'));
+  assert.equal(memeChoix.empreinte, un.empreinte);
+  const autre = await construire({ collections: [], libraries: [] });
+  assert.notEqual(autre.empreinte, un.empreinte);
+});
+
+test('face à une publication identique, le verdict rejoué rend le jumeau', async () => {
+  const h = ouvrirModeTokens();
+  await h.envoyer({ type: 'ui-ready' });
+  await h.envoyer({ type: 'choix', choix: choixDeTest('a') });
+  await laisserConstruire(h);
+  const contenu = (contenusConstruits(h).at(-1) as { contenu: string }).contenu;
+  const identique = ouvrirModeTokens();
+  identique.forge.lireFichier = async (chemin) => (chemin === 'tokens.json' ? { contenu, version: {} } : null);
+  await identique.envoyer({ type: 'ui-ready' });
+  await identique.envoyer({ type: 'choix', choix: choixDeTest('a') });
+  await laisserConstruire(identique);
+  const message = contenusConstruits(identique).at(-1);
+  assert.ok(message?.type === 'contenu-construit' && message.verdict?.jumeau);
+});
+
+test('un choix non lu ne construit rien', async () => {
+  const h = ouvrirModeTokens();
+  h.forge.lireFichier = async () => { throw new ErreurDeForge('Lecture refusée'); };
+  await h.envoyer({ type: 'ui-ready' });
+  await h.envoyer({ type: 'choix', choix: choixDeTest('a') });
+  await laisserConstruire(h);
+  assert.equal(h.appels.constructions.length, 0);
+  assert.equal(contenusConstruits(h).length, 0);
+});
+
+test('une bascule de mode avant la fin des 400 ms annule la construction', async () => {
+  const h = ouvrirModeTokens();
+  await h.envoyer({ type: 'ui-ready' });
+  await h.envoyer({ type: 'choix', choix: choixDeTest('a') });
+  await h.envoyer({ type: 'mode', mode: 'composant' });
+  await laisserConstruire(h);
+  assert.equal(h.appels.constructions.length, 0);
+});
+
+test('la construction sur la fixture de taille s’écrit, sans seuil', () => {
+  const f = fichierDeTaille();
+  avecDesCles(f.fichier);
+  const lecture = lectureDuFichier(f.fichier, f);
+  const etat = rapprocherLeChoix(releverLesCollections(lecture), null);
+  const debut = performance.now();
+  const construit = construireLeContenu(lecture, etat, { etat: 'local' });
+  const duree = Math.round(performance.now() - debut);
+  console.log(`[P23 5.7] construction de ${f.fichier.variables.length} variables : ${duree} ms`);
+  assert.ok(construit.contenu !== null && construit.empreinte !== null);
 });
 
 test('une publication range son aplati avec la date de la demande et le choix affiché', async () => {
