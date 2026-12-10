@@ -27,6 +27,7 @@ import { componentOwner, IndexModifie } from 'ucm-plugin-socle/src/composant/con
 import * as refusDePublication from 'ucm-plugin-socle/src/composant/contract/refusDePublication';
 import * as termes from '../src/forges/termes';
 import * as baseDesChangements from '../src/tokens/baseDesChangements';
+import * as contratsCitantLesTokens from '../src/tokens/contratsCitantLesTokens';
 import { lireLeDepot, lireAvantEcriture, publishArtifact, exportBranchName, changementDuDepot } from '../src/depot';
 import { ErreurDeDescription, ErreurDeForge } from '../src/forges/forge';
 import type { EcritureDemandee } from '../src/forges/forge';
@@ -241,6 +242,7 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false) {
     './tokens/vueDuChoix': vueDuChoix,
     './tokens/rangement': rangement,
     './tokens/baseDesChangements': baseDesChangements,
+    './tokens/contratsCitantLesTokens': contratsCitantLesTokens,
     './forges/forge': { ErreurDeForge: Error, ErreurDeDescription },
     './forges/termes': termes,
     './forges': {
@@ -3316,4 +3318,63 @@ test('6.1 la base et la comparaison sur la fixture de taille s’écrivent, sans
   const comparaison = Math.round(performance.now() - debutComparaison);
   console.log(`[P23 6.1] ${f.fichier.variables.length} variables : aplatissement ${aplatissement} ms, comparaison ${comparaison} ms`);
   assert.equal(changements.identique, true);
+});
+
+test('6.6 le sandbox joint les contrats aux changements, relit à Actualiser et garde le cache aux clics', async () => {
+  const h = ouvrirModeTokens();
+  let listes = 0;
+  let contrats = 0;
+  const lire = h.forge.lireFichier;
+  h.forge.lireFichier = async (chemin, ref) => {
+    if (chemin.endsWith('.contract.json')) {
+      contrats += 1;
+      return { contenu: JSON.stringify({ paint: '{theme.ancien}' }), version: {} };
+    }
+    return lire(chemin, ref);
+  };
+  h.forge.listerFichiers = async (dossier) => {
+    listes += 1;
+    return { fichiers: [{ chemin: `${dossier}/Cadran.contract.json`, empreinte: 'blob-cadran' }], tronque: false };
+  };
+  await h.envoyer({ type: 'ui-ready' });
+  const citations = changementsAffiches(h).contrats;
+  assert.equal(citations?.etat, 'lu');
+  assert.ok(citations?.etat === 'lu' && citations.parToken['theme.ancien'].length === 1);
+  await h.envoyer({ type: 'choix', choix: choixDeTest('a') });
+  await laisserConstruire(h);
+  assert.equal(listes, 1);
+  assert.equal(contrats, 1);
+  assert.deepEqual(changementsAffiches(h).contrats, citations);
+  await h.envoyer({ type: 'actualiser' });
+  assert.equal(listes, 2);
+  assert.equal(contrats, 1);
+});
+
+test('6.6 l’écran du mode Tokens s’affiche avant la fin de la recherche des contrats', async () => {
+  const h = ouvrirModeTokens();
+  let liberer: () => void = () => undefined;
+  const attente = new Promise<void>((resoudre) => { liberer = resoudre; });
+  h.forge.listerFichiers = async (dossier) => {
+    await attente;
+    return { fichiers: [{ chemin: `${dossier}/Cadran.contract.json`, empreinte: 'blob-cadran' }], tronque: false };
+  };
+  const lire = h.forge.lireFichier;
+  h.forge.lireFichier = async (chemin, ref) => (chemin.endsWith('.contract.json')
+    ? { contenu: JSON.stringify({ paint: '{theme.ancien}' }), version: {} } : lire(chemin, ref));
+  const ouverture = h.envoyer({ type: 'ui-ready' });
+  for (let i = 0; i < 50 && !h.messages.some(({ type }) => type === 'changements'); i += 1) await new Promise((r) => setTimeout(r, 0));
+  assert.equal(h.messages.filter(({ type }) => type === 'contenu-construit').length, 1);
+  assert.equal(changementsAffiches(h).contrats, undefined);
+  liberer();
+  await ouverture;
+  assert.equal(h.messages.filter(({ type }) => type === 'contenu-construit').length, 1);
+  assert.equal(changementsAffiches(h).contrats?.etat, 'lu');
+});
+
+test('6.6 le sandbox local ne cherche aucun contrat', async () => {
+  const h = ouvrirModeTokens();
+  h.stockage.set('exportLocal', true);
+  h.forge.listerFichiers = async () => assert.fail('L’export local ne lit pas la forge');
+  await h.envoyer({ type: 'ui-ready' });
+  assert.equal(changementsAffiches(h).contrats, undefined);
 });

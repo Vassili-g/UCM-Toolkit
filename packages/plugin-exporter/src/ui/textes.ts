@@ -35,6 +35,11 @@ export const TEXTES = {
   },
   /** La bande des changements du mode Tokens (6.2). Textes provisoires de la maquette, que 7.1 réécrit. */
   changements: {
+    contratsCites: (contrats: readonly string[], nouveau?: string) => `À vérifier. ${contrats.join(', ')} ${contrats.length === 1 ? 'cite' : 'citent'} ce token.${nouveau ? ` Le nouveau chemin est ${nouveau}.` : ''} Mettez à jour les contrats concernés.`,
+    rechercheArretee: {
+      plafond: 'Le dossier contient plus de 200 contrats. La recherche des tokens cités est arrêtée. Demandez à un développeur de vérifier les contrats concernés.',
+      forge: 'Les contrats du dépôt n’ont pas pu être lus. La recherche des tokens cités est arrêtée. Actualisez pour réessayer.',
+    },
     titre: 'Changements depuis la dernière publication',
     aucun: 'Aucun changement depuis la dernière publication',
     /** Un contenu identique à l'aplati du poste ou à la dernière version de l'historique : la bande nomme sa source (M16). */

@@ -4,7 +4,7 @@
  * l'ordre des cartes puis par chemin (Q10). Au-delà de cinq lignes, une collection se replie sur un lien. Sans changement, la bande
  * tenue le dit en vert ; sans publication précédente, rien ne se dessine. Pas de date de publication (M9).
  */
-import { creerAlerte, creerIcone } from 'ucm-plugin-socle/src/ui/Alerte';
+import { creerAlerte, creerIcone, libelleDuType } from 'ucm-plugin-socle/src/ui/Alerte';
 import { creerBande, creerBandeTenue, creerGroupeDePuces, creerPuce } from 'ucm-plugin-socle/src/ui/Bande';
 import { createButton } from 'ucm-plugin-socle/src/ui/Button';
 import { creerChemin, creerPastilleDeCouleur, creerSegmentAncien, creerSegmentNouveau } from 'ucm-plugin-socle/src/ui/Chemin';
@@ -165,7 +165,7 @@ function cheminRenomme(ancien: string, nouveau: string): HTMLElement {
 /** Le signe de chaque nature ; « • » pour une valeur modifiée, que le kit n'a pas en glyphe. */
 const SIGNES_DE_NATURE = { modifiee: '•', nouvelle: glypheDe('ajouter'), retiree: glypheDe('retirer'), renommee: glypheDe('avant-apres') } as const;
 
-function ligneDe(entree: ChangementDeToken, prefixe: string): HTMLElement {
+function ligneDe(entree: ChangementDeToken, prefixe: string, contrats: ChangementsDuContenu['contrats']): HTMLElement {
   const nature = natureDeFiltre(entree);
   const ligne = document.createElement('div');
   ligne.className = 'chg-rang';
@@ -186,7 +186,19 @@ function ligneDe(entree: ChangementDeToken, prefixe: string): HTMLElement {
     mode.title = TEXTES.changements.modeSeulement(entree.mode);
     celluleDuMode.append(mode);
   }
-  ligne.append(signe, chemin, celluleDuMode, celluleDesValeurs(entree, modeDeLaLigne(entree)));
+  const valeurs = celluleDesValeurs(entree, modeDeLaLigne(entree));
+  ligne.append(signe, chemin, celluleDuMode, valeurs);
+  const cites = contrats?.etat === 'lu' && (nature === 'retiree' || nature === 'renommee')
+    ? contrats.parToken[entree.avant!.p] : undefined;
+  if (cites?.length) {
+    const icone = creerIcone('verifier');
+    icone.setAttribute('data-contrats', '');
+    icone.setAttribute('aria-hidden', 'false');
+    icone.setAttribute('role', 'img');
+    icone.setAttribute('aria-label', libelleDuType('verifier'));
+    icone.title = TEXTES.changements.contratsCites(cites, nature === 'renommee' ? entree.apres!.p : undefined);
+    valeurs.append(' ', icone);
+  }
   return ligne;
 }
 
@@ -231,6 +243,7 @@ export function createBandeDesChangements({ onActualiser }: { onActualiser: () =
       }));
     }
     if (c.posteTropGrand) liste.push(creerAlerte('info', { titre: TEXTES.changements.posteTropGrand }));
+    if (c.contrats?.etat === 'arretee') liste.push(creerAlerte('info', { titre: TEXTES.changements.rechercheArretee[c.contrats.cause] }));
     return liste;
   }
 
@@ -247,7 +260,7 @@ export function createBandeDesChangements({ onActualiser }: { onActualiser: () =
   function lignesDuGroupe(groupe: GroupeDeChangements, lignes: ChangementDeToken[]): HTMLElement[] {
     const repliable = lignes.length > LIGNES_PAR_COLLECTION;
     const vues = repliable && !depliees.has(groupe.nom) ? lignes.slice(0, LIGNES_PAR_COLLECTION) : lignes;
-    const sortie = vues.map((entree) => ligneDe(entree, groupe.prefixe));
+    const sortie = vues.map((entree) => ligneDe(entree, groupe.prefixe, changements?.contrats));
     if (repliable) {
       const replie = !depliees.has(groupe.nom);
       sortie.push(createButton({

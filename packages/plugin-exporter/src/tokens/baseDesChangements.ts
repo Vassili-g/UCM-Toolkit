@@ -10,6 +10,7 @@ import { comparerLesTokens } from './changements';
 import type { ChangementDeToken, TokensAplatis } from './changements';
 import { aplatirLeContenu } from './rangement';
 import type { EnvoiRange } from './rangement';
+import type { ContratsCitantLesTokens } from './contratsCitantLesTokens';
 
 /**
  * `demande`, `base` et `historique` : la dernière publication retenue par M1. `poste` : l'aplati rangé (M3). `historique-non-lu` : rien
@@ -28,6 +29,7 @@ export type ChangementsDuContenu = {
   /** Le verdict `jumeau` de 5.1 : « rien à publier ». Jamais vrai pour `poste` ni `historique`. */
   rienAPublier: boolean;
   entrees: ChangementDeToken[];
+  contrats?: ContratsCitantLesTokens;
 };
 
 /** Rien ne dit ce qui a été publié : ni fichier sur la base, ni demande ouverte, et l'historique ne se lit pas (ou le dépôt non plus). */
@@ -52,7 +54,9 @@ function posteEstPlusRecent(publication: { source: SourceDesChangements; creeeLe
  */
 export function changementsDuContenu(
   nouveau: TokensAplatis, depot: EtatDuDepot, jumeau: LectureDuDepot['jumeau'], envoi: EnvoiRange | null,
+  contrats?: ContratsCitantLesTokens,
 ): ChangementsDuContenu {
+  const cites = contrats?.etat === 'arretee' || (contrats?.etat === 'lu' && Object.keys(contrats.parToken).length > 0) ? { contrats } : {};
   const historiqueNonLu = historiqueIllisible(depot);
   const posteTropGrand = envoi?.tropGrand === true && envoi.aplati === null;
   const publication = depot.etat === 'lu' ? laDernierePublication(depot) : null;
@@ -60,11 +64,11 @@ export function changementsDuContenu(
   if (publication !== null && aplatiPublie !== null && !posteEstPlusRecent(publication, envoi)) {
     const entrees = comparerLesTokens(aplatiPublie, nouveau);
     // Seule la demande ouverte et le fichier de la base donnent un jumeau (5.1) : une version de l'historique est une base de comparaison, jamais « rien à publier ».
-    return { source: publication.source, historiqueNonLu, posteTropGrand, identique: entrees.length === 0, rienAPublier: jumeau !== null, entrees };
+    return { ...cites, source: publication.source, historiqueNonLu, posteTropGrand, identique: entrees.length === 0, rienAPublier: jumeau !== null, entrees };
   }
   if (envoi?.aplati) {
     const entrees = comparerLesTokens(envoi.aplati, nouveau);
-    return { source: 'poste', historiqueNonLu, posteTropGrand, identique: entrees.length === 0, rienAPublier: false, entrees };
+    return { ...cites, source: 'poste', historiqueNonLu, posteTropGrand, identique: entrees.length === 0, rienAPublier: false, entrees };
   }
-  return { source: historiqueNonLu ? 'historique-non-lu' : 'aucune', historiqueNonLu, posteTropGrand, identique: false, rienAPublier: false, entrees: [] };
+  return { ...cites, source: historiqueNonLu ? 'historique-non-lu' : 'aucune', historiqueNonLu, posteTropGrand, identique: false, rienAPublier: false, entrees: [] };
 }

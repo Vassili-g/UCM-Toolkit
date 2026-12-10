@@ -52,6 +52,36 @@ const changements = (reste: Partial<ChangementsDuContenu>): ChangementsDuContenu
 const envoyer = (t: ReturnType<typeof ouvrir>, reste: Partial<ChangementsDuContenu>) => t.recevoir({ type: 'changements', changements: changements(reste) });
 const deplier = (t: ReturnType<typeof ouvrir>) => bande(t).clic();
 
+for (const nature of ['retiree', 'renommee'] as const) {
+  test(`6.6 un token ${nature} cité porte le contrat et le nouveau chemin au survol`, () => {
+    const t = ouvrir();
+    const entree: ChangementDeToken = nature === 'retiree' ? retiree('theme.ancien')
+      : { nature, avant: feuille('theme.ancien'), apres: feuille('theme.nouveau') };
+    envoyer(t, { entrees: [entree], contrats: { etat: 'lu', parToken: { 'theme.ancien': ['composants/Cadran.contract.json'] } } });
+    deplier(t);
+    const icone = comme(lignes(t)[0].querySelector('[data-contrats]'));
+    assert.equal(icone.getAttribute('aria-label'), 'À vérifier');
+    assert.match(icone.title, /composants\/Cadran.contract.json/);
+    if (nature === 'renommee') assert.match(icone.title, /theme.nouveau/);
+  });
+}
+test('6.6 un token sans contrat cité n’a aucune icône', () => {
+  const t = ouvrir();
+  envoyer(t, { entrees: [retiree('theme.ancien')], contrats: { etat: 'lu', parToken: {} } });
+  deplier(t);
+  assert.equal(lignes(t)[0].querySelector('[data-contrats]'), null);
+});
+for (const cause of ['plafond', 'forge'] as const) {
+  test(`6.6 la recherche arrêtée (${cause}) laisse Publier actif`, () => {
+    const t = ouvrir();
+    envoyer(t, { entrees: [retiree('theme.ancien')], contrats: { etat: 'arretee', cause } });
+    assert.match(section(t).textContent, cause === 'plafond' ? /200/ : /recherche|recherch/i);
+    deplier(t);
+    assert.equal(lignes(t)[0].querySelector('[data-contrats]'), null);
+    assert.equal(comme(t.app.querySelector('.pied-publication .btn-primary')).disabled, false);
+  });
+}
+
 test('sans publication précédente, aucune bande ne se dessine', () => {
   const t = ouvrir();
   envoyer(t, { source: 'aucune' });
@@ -319,6 +349,9 @@ test('un clic sur une case de collection garde la bande affichée jusqu’au mes
   const { ETATS } = createRequire(import.meta.url)('../galerie/etats.cjs') as { ETATS: { id: string; atteinte?: Etape[] }[] };
   const attendus: Record<string, { lignes?: number; bande?: 'repliee' | 'depliee' | 'tenue' | 'aucune'; alertes?: number; liens?: number }> = {
     'tokens-changements-demande': { bande: 'repliee', lignes: 0 },
+    'tokens-changements-contrats-cites': { bande: 'depliee', lignes: 2 },
+    'tokens-changements-contrats-plafond': { bande: 'depliee', lignes: 9, alertes: 1 },
+    'tokens-changements-contrats-forge': { bande: 'depliee', lignes: 9, alertes: 1 },
     'tokens-changements-depliee': { bande: 'depliee', lignes: 5 + 3 + 1 },
     'tokens-changements-modifiees': { bande: 'depliee', lignes: 4 },
     'tokens-changements-renommees': { bande: 'depliee', lignes: 1 },
@@ -355,6 +388,12 @@ test('un clic sur une case de collection garde la bande affichée jusqu’au mes
       const vue = t.vue('tokens');
       assert.equal(vue.querySelectorAll('.chg-section .alerte').length, attendu.alertes ?? 0, 'alertes de la bande');
       if (id === 'tokens-avertissements') assert.equal(vue.querySelectorAll('.tokens-alertes .alerte.ton-verifier').length, 1);
+      if (id === 'tokens-changements-contrats-cites') {
+        const icones = vue.querySelectorAll('[data-contrats]');
+        assert.equal(icones.length, 2);
+        assert.ok(icones.every((icone) => icone.title.includes('composants/Cadran.contract.json')));
+        assert.ok(icones.some((icone) => icone.title.includes('theme.bordure.base')));
+      }
       if (attendu.bande === 'aucune') assert.equal(vue.querySelectorAll('.chg-section .bande-element').length, 0);
       if (attendu.bande === 'tenue') assert.equal(vue.querySelectorAll('.chg-section .bande-element.tenue').length, 1);
       if (attendu.bande === 'repliee' || attendu.bande === 'depliee') {
