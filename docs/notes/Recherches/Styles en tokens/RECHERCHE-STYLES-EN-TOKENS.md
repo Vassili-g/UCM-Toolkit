@@ -1,6 +1,6 @@
 # Publier les styles Figma en tokens
 
-Recherche de P23. Elle répond à la question du mainteneur : faut-il lire les styles locaux du fichier (texte, ombres, dégradés) et les publier dans `tokens.json`, et comment le designer les choisit dans le mode Tokens.
+Recherche de P47, suite de P23. Elle répond à la question du mainteneur : faut-il lire les styles locaux du fichier (texte, ombres, dégradés) et les publier dans `tokens.json`, et comment le designer les choisit dans le mode Tokens.
 
 Sources : deux recherches documentaires (formats DTCG 2025.10, Style Dictionary 5, Tokens Studio, MUI ; API des styles de Figma), puis une analyse profonde de Codex sur le code de l'Exporter, du kit et de la CLI. Ces trois documents restent sur le poste du mainteneur, avec les relevés du fichier client.
 
@@ -122,13 +122,24 @@ Le relevé tranche ce que la section 1 laisse ouvert : comptes réels, unités d
 9. Bande des changements et textes.
 10. Vérification et publication des trois paquets ensemble.
 
-## 7. Questions au mainteneur
+## 7. Décisions du mainteneur
 
-| # | Question | Recommandation |
+| # | Question | Décision |
 |---|---|---|
-| Q1 | Les styles entrent-ils dans P23 avant sa publication, ou dans une suite après 8.3 ? | Après 8.3. Le mode Tokens des variables est presque fini. Le développeur garde sa sortie actuelle pour les styles jusqu'à la suite. |
+| Q1 | Les styles entrent-ils dans P23 ou dans une suite ? | Une piste à part, P47, en prio 0. P23 se publie sans les styles. |
 | Q2 | Quelles sortes publier ? | Textes, ombres et dégradés. Pas les styles de couleur, déjà couverts par les variables. Pas les grilles. |
-| Q3 | Quand le plugin est mis à jour, les nouvelles cartes de styles arrivent-elles cochées ? | Décochées, avec une alerte « à vérifier ». Une publication ne change pas sans un choix du designer. |
-| Q4 | Un style à l'interligne « Auto » : bloquer, ou écrire `normal` ? | Bloquer avec le geste « donnez un interligne en px ou en % ». Inventer une valeur perd la donnée. |
+| Q3 | Quand le plugin est mis à jour, les nouvelles cartes de styles arrivent-elles cochées ? | Cochées. La bande des changements montre les styles en « nouvelles » avant le premier envoi. |
 | Q5 | Un dossier mêle un style publiable et un style bloquant : faut-il une case par style ? | Non. Le designer corrige le style dans Figma ou décoche le dossier. |
-| Q6 | Le développeur fournit-il la table de ses variantes MUI (styles de texte vers `h1`, `body1`…) et des ombres vers les niveaux du thème ? | Oui, à lui demander. Le plugin publie les noms Figma, la conversion vers MUI reste chez le développeur. |
+| Q6 | Qui fournit la correspondance vers les variantes et les ombres de MUI ? | Personne : les dix thèmes MUI du développeur, reçus pendant P23, la montrent déjà. Les typographies y sont rangées par breakpoint, sur trois breakpoints. Deux niveaux d'ombre seulement viennent des tokens, les autres sont le défaut de MUI. Les dégradés y sont recomposés depuis trois variables (deux couleurs et un angle), pas depuis le style de dégradé. |
+
+L'écran de la section 4 est une esquisse. Le mainteneur demande une recherche d'interface et une maquette validée avant tout lot d'écran, car les styles changent l'expérience du mode Tokens.
+
+## 8. Question ouverte
+
+Q4. Le mainteneur demande pourquoi seul l'interligne « Auto » bloquerait, et si toute valeur non liée à une variable doit bloquer aussi.
+
+L'interligne « Auto » bloque parce qu'aucune valeur DTCG ne le représente. Le publier oblige à inventer un nombre, donc à perdre la donnée. Une taille en dur, elle, s'écrit telle quelle : le développeur reçoit exactement la valeur de Figma, sans perte. Bloquer les valeurs en dur relève d'une autre règle, la qualité du design system, que juge UCM Architect et non la publication.
+
+Le fichier du client a sa taille, son interligne et son espacement des lettres en dur sur chaque style de texte. Bloquer les valeurs en dur bloquerait donc tous ses styles de texte, alors que Supernova les publie aujourd'hui.
+
+Recommandation : publier les valeurs en dur, et compter dans la carte les styles qui en portent, en mention « à vérifier » non bloquante. La recherche d'écran fixe la forme de cette mention.

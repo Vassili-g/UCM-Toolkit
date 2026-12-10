@@ -2193,6 +2193,95 @@
       "risques": [
         "Une autre session modifie `packages/plugin-architect/src/ui/structure/` : les cases d’Architect attendent son commit."
       ]
+    },
+    {
+      "id": "P46",
+      "titre": "UCM Architect analyse un composant en structure libre, avec les constats qui ne demandent pas l’architecture UCM, d’après les tokens de la library du fichier",
+      "titreCourt": "Architect en structure libre",
+      "sujet": "Plugin Architect",
+      "recherche": "docs/notes/Recherches/Architect en structure libre/RECHERCHE-ARCHITECT-EN-STRUCTURE-LIBRE.md",
+      "resume": "Ce qu’il fait : dans un fichier sans déclaration ou déclaré en structure libre, l’onglet Composants d’Architect s’ouvre au lieu de l’alerte « Ce fichier n’est pas déclaré UCM. ». L’analyse garde seulement les constats qui valent sans les noms ni les collections d’UCM, par exemple un remplissage sans variable, un alias cassé ou un calque mal nommé (C89). Elle lit l’architecture de tokens de la library que le fichier utilise : collections, alias et modes des variables liées aux composants. Où : `packages/plugin-architect/src/sandbox/` et `src/ui/`, le classement des constats dans `packages/kit/`, la section « Architecture libre » de `packages/plugin-architect/SPEC.md`. Pourquoi : un design system qui ne suit pas UCM n’a aujourd’hui aucun contrôle de ses composants dans Architect.",
+      "importance": "haute",
+      "raisonImportance": "Les fichiers clients qui ne suivent pas UCM sont le cas courant à l’adoption ; tout l’onglet Composants leur est fermé, même les constats qui valent partout.",
+      "prio": 2,
+      "dependances": [],
+      "complexite": "l",
+      "raisonComplexite": "Chaque constat d’Architect doit être classé selon qu’il dépend ou non de l’architecture UCM ; la lecture d’une library d’équipe passe par l’API asynchrone des libraries de Figma ; le sceau, exigé seulement en structure UCM, doit recevoir une règle pour ce mode.",
+      "coutHumain": "Valider le classement des constats, puis une recette dans Figma sur un fichier en structure libre relié à une library.",
+      "porteur": "mainteneur",
+      "promesse": "R",
+      "points": [
+        {
+          "chemin": "packages/plugin-architect/SPEC.md",
+          "action": "modifier",
+          "quoi": "La section « Architecture libre » ouvre l’analyse d’un composant et liste les constats qui s’y appliquent."
+        },
+        {
+          "chemin": "packages/plugin-architect/src/sandbox/",
+          "action": "modifier",
+          "quoi": "L’analyse d’un composant lit la déclaration et ne lance que les constats valables dans l’architecture du fichier."
+        },
+        {
+          "chemin": "packages/plugin-architect/src/ui/",
+          "action": "modifier",
+          "quoi": "L’onglet Composants s’ouvre hors structure UCM et dit quels contrôles ne s’appliquent pas."
+        }
+      ],
+      "criteresDeFin": [
+        "Chaque constat d’Architect porte, chez un seul propriétaire, les architectures où il vaut, et un test le vérifie.",
+        "Dans un fichier en structure libre relié à une library, l’analyse d’un composant rend les constats valables et aucun constat propre à UCM."
+      ],
+      "risques": [
+        "Un constat classé à tort comme universel bloquerait un design system qui suit d’autres conventions que celles d’UCM."
+      ]
+    },
+    {
+      "id": "P47",
+      "titre": "Le mode Tokens d’UCM Exporter publie les styles locaux de texte, d’ombre et de dégradé en tokens composés DTCG",
+      "titreCourt": "Styles en tokens",
+      "sujet": "Plugin Exporter",
+      "recherche": "docs/notes/Recherches/Styles en tokens/RECHERCHE-STYLES-EN-TOKENS.md",
+      "plan": "docs/notes/Recherches/Styles en tokens/PLAN-STYLES-EN-TOKENS.md",
+      "resume": "Ce qu’il fait : le mode Tokens lit les styles locaux de texte, d’ombre et de dégradé du fichier et les publie dans `tokens.json` sous le groupe `styles`, en feuilles `typography`, `shadow` et `gradient`. Un champ lié à une variable cite son token et suit ses modes ; un champ en dur s’écrit en valeur. Le designer choisit les styles par sorte et par dossier. Où : la lecture et la construction dans `packages/plugin-exporter/src/tokens/`, les types et lecteurs composés dans `packages/kit/`, la génération CSS et `ucm check` dans `packages/cli/`. Pourquoi : la chaîne Supernova que P23 remplace publie aussi les typographies, les ombres et le dégradé du fichier ; sans eux, le développeur garde Supernova pour ces valeurs.",
+      "importance": "haute",
+      "raisonImportance": "Le remplacement de Supernova reste incomplet tant que les styles de texte, d’ombre et de dégradé ne sont pas publiés.",
+      "prio": 0,
+      "prioDuMainteneur": {
+        "prio": 0,
+        "raison": "Demandé par le mainteneur le 10 décembre : suite de P23 en prio 0."
+      },
+      "dependances": [
+        "P23"
+      ],
+      "complexite": "l",
+      "raisonComplexite": "Le kit, la garde de publication, la liste des changements, `ucm check` et la génération CSS ne connaissent que des valeurs simples ; le format de tokens passe en version 4, et l’écran du mode Tokens demande une recherche et une maquette validée.",
+      "coutHumain": "Lancer le relevé des styles dans Figma, valider la maquette de l’écran, puis une recette dans Figma sur le fichier du client.",
+      "porteur": "mainteneur",
+      "promesse": "C",
+      "points": [
+        {
+          "chemin": "docs/format/FORMAT.md",
+          "action": "modifier",
+          "quoi": "La partie 2 décrit les feuilles composées des styles et la version 4 du format de tokens."
+        },
+        {
+          "chemin": "packages/plugin-exporter/src/tokens/",
+          "action": "modifier",
+          "quoi": "La lecture des styles, leur choix et leur construction en feuilles composées, garde de publication comprise."
+        },
+        {
+          "chemin": "packages/kit/src/",
+          "action": "modifier",
+          "quoi": "Les types, la résolution et le contrôle des valeurs composées, partagés par l’Exporter, la CLI et l’adaptateur."
+        }
+      ],
+      "criteresDeFin": [
+        "Chaque style choisi sort en feuille composée dont chaque champ rend la valeur de Figma dans chaque mode, ou bloque la publication avec le style, le champ et le geste.",
+        "`ucm check` et la génération CSS servent les trois sortes, et la garde refuse un export filtré qui change la valeur d’un champ."
+      ],
+      "risques": [
+        "Une parité apparente : un fichier publié et un build réussi peuvent perdre un espacement des lettres, une casse ou la géométrie d’un dégradé."
+      ]
     }
   ]
 }

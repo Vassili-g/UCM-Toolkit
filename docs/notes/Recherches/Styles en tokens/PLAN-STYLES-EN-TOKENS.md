@@ -1,0 +1,37 @@
+# Plan de P47, les styles en tokens
+
+Ce plan publie les styles locaux de texte, d'ombre et de dégradé dans `tokens.json`. La recherche [RECHERCHE-STYLES-EN-TOKENS.md](./RECHERCHE-STYLES-EN-TOKENS.md) donne la forme publiée, les conversions et les décisions Q1 à Q6. Les lots de l'étape 3 se détaillent après la maquette validée, chacun avec ses fichiers et ses tests.
+
+## Règle du plan
+
+Chaque case cochée porte le hash de son commit. Aucune donnée ni aucun nom du fichier client n'entre dans un fichier suivi : les relevés restent dans `_local/p23/styles/`. Les paquets se publient ensemble à la fin du plan.
+
+## Étape 1. Relevé et décisions
+
+- [ ] 1.1 (mainteneur). Lancer le plugin de relevé de `_local/p23/styles/releve-styles/` sur le fichier du client et déposer le JSON dans `_local/p23/styles/releve-styles/resultats/`. Mode d'emploi : section 5 de la recherche.
+  - Dépend de : rien. Agent : le mainteneur.
+- [ ] 1.2 (mainteneur). Trancher Q4 : les valeurs en dur sont-elles publiées, avec une mention « à vérifier » ? Section 8 de la recherche.
+  - Dépend de : rien. Agent : le mainteneur.
+- [ ] 1.3 Lire le relevé : comptes des trois sortes, unités des interlignes, liaisons des ombres et du dégradé, interlignes « Auto », flous, polices inconnues. Écrire dans la recherche la règle de conversion ou le refus de chaque cas rencontré.
+  - Dépend de : 1.1. Agent : la conversation principale.
+
+## Étape 2. Écran du mode Tokens
+
+- [ ] 2.1 Recherche d'interface : comment les outils du marché (Tokens Studio, Supernova, Specify, plugins d'export de styles) présentent le choix des styles à côté des variables, leurs dossiers, leurs erreurs et leurs changements. Une question par `chercheur`.
+  - Dépend de : rien. Agent : `chercheur`.
+- [ ] 2.2 Maquette sur la galerie réelle du mode Tokens, dans `docs/notes/Recherches/Styles en tokens/Maquettes/`, qui reprend les formes validées de P23 : cartes des styles, dossiers, style qui bloque, mention des valeurs en dur, pied, bande des changements avec un champ modifié. Elle se termine par sa table de questions.
+  - Dépend de : 1.3, 2.1. Agent : la conversation principale.
+- [ ] 2.3 (mainteneur). Valider la maquette et répondre à ses questions.
+  - Dépend de : 2.2. Agent : le mainteneur.
+
+## Étape 3. Réalisation
+
+- [ ] 3.1 Détailler les lots de réalisation dans ce plan, d'après la section 6 de la recherche, l'analyse de Codex et la maquette validée : forme et version 4 du format, lecture et contrôle des composés dans le kit, lecture des styles par l'Exporter, choix du designer, construction, garde de publication, CSS et `ucm check`, bande des changements, textes. Chaque lot a ses fichiers, ses tests et son agent.
+  - Dépend de : 2.3. Agent : la conversation principale.
+
+## Étape 4. Fin
+
+- [ ] 4.1 Vérification complète et publication des trois paquets ensemble.
+  - Dépend de : 3.1. Agent : la conversation principale.
+- [ ] 4.2 (mainteneur). Recette dans Figma sur le fichier du client, puis comparaison de la sortie des styles avec celle de Supernova.
+  - Dépend de : 4.1. Agent : le mainteneur.

@@ -357,6 +357,8 @@ export const EXCLUSIONS_DE_PISTES: Readonly<Record<string, string>> = {
   P43: 'Donne aux constats des trois plugins une carte commune, portée par le kit et le socle, sans brique nouvelle : les cartes des plugins restent les mêmes.',
   P44: 'Met à jour le texte et le panneau des variables de l\'inventaire, un outil de documentation du dépôt qui n\'est pas une brique de la chaîne.',
   P45: 'Précise ce que citent les constats d\'Architect et de Palettes dans la carte commune, sans brique nouvelle.',
+  P46: 'à montrer : l\'analyse d\'un composant en structure libre étend le mode Composant de la carte UCM Architect.',
+  P47: 'à montrer : les styles de texte, d\'ombre et de dégradé publiés en tokens composés étendent la pièce « Export des tokens » de la carte UCM Exporter.',
 };
 
 export const JAUGES: readonly Jauge[] = [
