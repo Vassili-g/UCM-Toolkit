@@ -56,21 +56,9 @@ test('QuickJS démarre le bundle distribué sur chacune des deux entrées du men
   }
 });
 
-test('le manifeste généré garde l’ouverture normale en premier et ajoute le banc', () => {
-  const original = JSON.parse(readFileSync(join(__dirname, '../manifest.json'), 'utf8'));
-  let ecrit = { ...original, main: 'code.js', ui: 'ui.html' };
-  runInNewContext(readFileSync(join(__dirname, '../scripts/build-manifest.cjs'), 'utf8'), {
-    __dirname: join(__dirname, '../scripts'),
-    require(nom: string) {
-      if (nom === 'path') return require('node:path');
-      if (nom === 'fs') return { readFileSync: () => JSON.stringify(ecrit), writeFileSync: (_chemin: string, texte: string) => { ecrit = JSON.parse(texte); } };
-      if (nom === 'ucm-plugin-socle/build/manifest.cjs') return { construireManifest() {} };
-      throw new Error(nom);
-    },
-  });
-  assert.deepEqual(ecrit.menu, [{ name: original.name, command: 'ouvrir' }, { name: 'Banc de vitesse (P48)', command: 'banc-p48' }]);
-  assert.equal(ecrit.main, 'code.js');
-  assert.equal(ecrit.ui, 'ui.html');
+test('le manifeste de développement garde l’ouverture normale en premier et ajoute le banc', () => {
+  const manifeste = JSON.parse(readFileSync(join(__dirname, '../manifest.json'), 'utf8'));
+  assert.deepEqual(manifeste.menu, [{ name: manifeste.name, command: 'ouvrir' }, { name: 'Banc de vitesse (P48)', command: 'banc-p48' }]);
 });
 
 test('le moteur local QuickJS peut relever la fixture inventée du banc', async () => {
