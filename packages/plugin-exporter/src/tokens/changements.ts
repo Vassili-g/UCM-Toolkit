@@ -8,7 +8,7 @@ import { axesDeTokens, cheminDeReference, indexerTokensDtcg, valeurDansLeContext
 import { hexaDeFigma } from '@ucm-kit/core/emplois';
 import { empreinteDuTexte } from 'ucm-plugin-socle/src/composant/contract/mesure';
 
-/** Clés rangées sur le poste : chemin, identifiant, type, valeurs, opacité, description, surcharges, hexadécimaux. */
+/** Clés rangées sur le poste : chemin, identifiant, type, valeurs, opacité, description, surcharges, hexadécimaux, lecture des valeurs. */
 export interface FeuilleAplatie {
   p: string;
   i?: string;
@@ -18,6 +18,11 @@ export interface FeuilleAplatie {
   d?: string;
   e?: string;
   h?: Record<string, string>;
+  /**
+   * Ce que la liste des changements écrit à la place de la valeur, par mode : `@chemin` pour un alias, le nombre ou le mot pour
+   * une valeur simple. Absent d'un aplati rangé avant 6.2 et pour une valeur composée ; aucune comparaison ne le lit.
+   */
+  a?: Record<string, string>;
 }
 
 /** Les feuilles et la sélection du document ; aucune valeur brute n'est conservée. */
@@ -72,6 +77,22 @@ function hexadecimal(document: DocumentDeTokens, valeur: unknown, contexte: Reco
   return hexa.length === 7 ? `${hexa}FF` : hexa;
 }
 
+const LONGUEUR_MAXIMALE_D_UNE_LECTURE = 24;
+
+/** La valeur d'un token comme la liste la lit : un alias en `@chemin`, un nombre, un mot, une dimension sans `px` ; `undefined` sinon. */
+function lectureDeLaValeur(valeur: unknown): string | undefined {
+  const reference = cheminDeReference(valeur);
+  let lecture: string | undefined;
+  if (reference !== null) lecture = `@${reference}`;
+  else if (typeof valeur === 'number' || typeof valeur === 'boolean' || typeof valeur === 'string') lecture = String(valeur);
+  else if (valeur !== null && typeof valeur === 'object' && 'value' in valeur && 'unit' in valeur) {
+    const { value, unit } = valeur as { value: unknown; unit: unknown };
+    if (typeof value === 'number' && typeof unit === 'string') lecture = unit === 'px' ? String(value) : `${value}${unit}`;
+  }
+  if (lecture === undefined || lecture.length <= LONGUEUR_MAXIMALE_D_UNE_LECTURE) return lecture;
+  return `${lecture.slice(0, LONGUEUR_MAXIMALE_D_UNE_LECTURE - 1)}…`;
+}
+
 /** Aplatit un document publié ; les empreintes lisent les références brutes et les pastilles seules les résolvent. */
 export function aplatirLesTokens(document: DocumentDeTokens): TokensAplatis {
   const axes = axesDeTokens(document).axes;
@@ -81,6 +102,12 @@ export function aplatirLesTokens(document: DocumentDeTokens): TokensAplatis {
     const extensions = feuille.$extensions;
     const valeurs = valeursDe(feuille);
     const h: Record<string, string> = {};
+    const a: Record<string, string> = {};
+    for (const [mode, valeur] of Object.entries(valeurs)) {
+      // Une couleur écrite en dur se lit par sa pastille : seul son alias a un nom à dire.
+      const lecture = feuille.$type === 'color' && cheminDeReference(valeur) === null ? undefined : lectureDeLaValeur(valeur);
+      if (lecture !== undefined) a[mode] = lecture;
+    }
     if (feuille.$type === 'color') {
       for (const [mode, valeur] of Object.entries(valeurs)) {
         const contexte = Object.fromEntries(axes.filter((axe) => axe.modes.includes(mode)).map((axe) => [axe.nom, mode]));
@@ -96,6 +123,7 @@ export function aplatirLesTokens(document: DocumentDeTokens): TokensAplatis {
       ...(feuille.$description === undefined ? {} : { d: empreinte(feuille.$description) }),
       ...(extensions?.[EXTENSION_SURCHARGES_TOKENS] === undefined ? {} : { e: empreinte(extensions[EXTENSION_SURCHARGES_TOKENS]) }),
       ...(Object.keys(h).length === 0 ? {} : { h }),
+      ...(Object.keys(a).length === 0 ? {} : { a }),
     });
   }
   const selection = document.$extensions?.[EXTENSION_SELECTION_TOKENS];

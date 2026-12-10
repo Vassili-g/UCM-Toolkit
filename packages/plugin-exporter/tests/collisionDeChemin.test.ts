@@ -8,7 +8,9 @@ import test from 'node:test';
 import { cocherUneCollection, rapprocherLeChoix } from '../src/tokens/choix';
 import type { EtatDuChoix } from '../src/tokens/choix';
 import { releverLesCollections } from '../src/tokens/collections';
+import { construireLeContenu } from '../src/tokens/contenuConstruit';
 import { construireLesTokens } from '../src/tokens/exportTokens';
+import { phraseDe } from 'ucm-plugin-socle/src/composant/contract/localisation';
 import type { LectureDesVariables, TokensExport } from '../src/tokens/exportTokens';
 import { collection, rgba, variable } from './fichierDeVariables';
 import type { FichierDeVariables } from './fichierDeVariables';
@@ -98,4 +100,21 @@ test('une feuille qui sert de groupe à une autre variable : point bloquant, lev
     ],
     textStyles: [],
   })).length, 1);
+});
+
+test('`warnings` du contenu construit garde les avertissements non bloquants et aucune phrase d’un point danger (6.2)', () => {
+  const lecture: LectureDesVariables = {
+    ...lectureDuFichier(avecDesCles(deuxVariables('couleur/Fond', 'couleur/fond'))),
+    document: { name: 'Fichier inventé', documentColorProfile: 'LEGACY' },
+  };
+  const choix = rapprocherLeChoix(releverLesCollections(lecture), null);
+  const sortie = construireLesTokens(lecture, choix);
+  const phrasesDanger = bloquants(sortie).map((point) => phraseDe(point));
+  assert.equal(phrasesDanger.length, 1, 'la collision de chemin est bien un point danger');
+  assert.ok(sortie.warnings.includes(phrasesDanger[0]), 'le moteur la range avec ses avertissements');
+  const construit = construireLeContenu(lecture, choix, { etat: 'local' });
+  assert.equal(construit.erreur, null);
+  assert.deepEqual(construit.warnings.filter((phrase) => phrasesDanger.includes(phrase)), []);
+  assert.equal(construit.warnings.filter((phrase) => /profil de couleur/.test(phrase)).length, 1, 'l’avertissement non bloquant reste');
+  assert.equal(construit.warnings.length, sortie.warnings.length - phrasesDanger.length);
 });

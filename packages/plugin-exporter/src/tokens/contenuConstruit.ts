@@ -19,24 +19,26 @@ import { vueDuChoix } from './vueDuChoix';
 
 /**
  * `verdict` est `null` sans dépôt lu (export local, dépôt non lu) : il n'y a rien à juger. `depot` dit lequel des deux, car le pied
- * ne se grise pas pareil.
+ * ne se grise pas pareil. `warnings` : les avertissements non bloquants de l'export, que la carte des tokens montre à vérifier ; les
+ * points `danger` en sont absents, car ils refusent déjà Publier (`verifierLExport`).
  */
 export type ContenuConstruit =
-  | { contenu: string; empreinte: string; verdict: { jumeau: LectureDuDepot['jumeau']; refus: string | null } | null; depot: EtatDuDepot['etat']; erreur: null }
-  | { contenu: null; empreinte: null; verdict: null; depot: EtatDuDepot['etat']; erreur: string };
+  | { contenu: string; empreinte: string; verdict: { jumeau: LectureDuDepot['jumeau']; refus: string | null } | null; depot: EtatDuDepot['etat']; erreur: null; warnings: string[] }
+  | { contenu: null; empreinte: null; verdict: null; depot: EtatDuDepot['etat']; erreur: string; warnings: string[] };
 
 export function construireLeContenu(lecture: LectureDesVariables, choix: EtatDuChoix, depot: EtatDuDepot): ContenuConstruit {
   try {
-    const { content, warnings } = construireLesTokens(lecture, choix);
+    const { content, warnings, parties } = construireLesTokens(lecture, choix);
     return {
       contenu: content,
       empreinte: empreinteDuTexte(content),
       verdict: depot.etat === 'lu' ? jugerLeDepot(depot, { kind: 'tokens', filename: 'tokens.json', content, warnings }) : null,
       depot: depot.etat,
       erreur: null,
+      warnings: warnings.filter((phrase) => parties.get(phrase)?.severite !== 'danger'),
     };
   } catch (erreur) {
-    if (erreur instanceof TokensExportError) return { contenu: null, empreinte: null, verdict: null, depot: depot.etat, erreur: erreur.message };
+    if (erreur instanceof TokensExportError) return { contenu: null, empreinte: null, verdict: null, depot: depot.etat, erreur: erreur.message, warnings: [] };
     throw erreur;
   }
 }

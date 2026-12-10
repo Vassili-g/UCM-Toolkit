@@ -18,7 +18,7 @@ const releve: ReleveDesCollections = {
 };
 const initial = () => rapprocherLeChoix(releve, null);
 /** Le contenu que le sandbox construit pour le choix affiché (5.7) : le pied s'ouvre dessus. */
-const contenuConstruit = { type: 'contenu-construit', contenu: '{}', empreinte: 'aaaabbbb', verdict: { jumeau: null, refus: null }, depot: 'lu', erreur: null };
+const contenuConstruit = { type: 'contenu-construit', contenu: '{}', empreinte: 'aaaabbbb', verdict: { jumeau: null, refus: null }, depot: 'lu', erreur: null, warnings: [] };
 function ouvrir(etat = initial(), options: Record<string, unknown> = {}, lecture = releve) {
   const t = monter();
   t.recevoir(t.reglages(true));
