@@ -2302,14 +2302,14 @@
     },
     {
       "id": "P48",
-      "titre": "UCM Exporter ne recalcule que ce qu’un geste change : aucun export du composant au repos, l’export complet des tokens construit une fois par lecture, aucune relecture de page en double",
+      "titre": "UCM Exporter ne fige plus Figma : une case cochée répond en moins de 100 ms, le contenu suit en moins de 300 ms depuis un Worker de l’interface, Publier dure moins d’une seconde, et rien ne tourne au repos",
       "titreCourt": "Vitesse de l’Exporter",
       "sujet": "Plugin Exporter",
       "recherche": "docs/notes/Recherches/Vitesse de l'Exporter/RECHERCHE-VITESSE-DE-L'EXPORTER.md",
       "plan": "docs/notes/Recherches/Vitesse de l'Exporter/PLAN-VITESSE-DE-L'EXPORTER.md",
-      "resume": "Ce qu’il fait : le mode Composant n’exporte plus le composant affiché toutes les 1,5 s ; il compare sa signature quand le designer revient sur le plugin et avant Publier, et il lit les règles d’usage une fois par analyse. Le mode Tokens construit l’export complet une fois par lecture des variables, puis seulement l’export filtré à chaque case cochée. Où : packages/plugin-exporter/src/code.ts, src/tokens/exportTokens.ts et l’interface. Pourquoi : après P23, l’Exporter fige Figma au repos en mode Composant et à chaque case cochée en mode Tokens.",
+      "resume": "Ce qu’il fait : le mode Tokens ne calcule plus dans le sandbox de Figma, environ dix fois plus lent que Node. Le sandbox lit les variables et envoie un instantané à un Worker de l’interface, qui construit, juge et vérifie avec le même code ; le sandbox calcule seulement si le Worker manque. Cinq corrections du calcul, mesurées à contenu identique, divisent son temps par trois. Le mode Composant garde la validité en direct que demande P34, à moindre coût. Où : packages/plugin-exporter/src/tokens/, src/code.ts, l’interface, et le client de Worker d’Architect monté dans le socle. Pourquoi : sur le fichier du client, une case cochée coûte environ 5 à 9 s dans Figma et Publier 16 à 35 s, estimés depuis le banc QuickJS.",
       "importance": "haute",
-      "raisonImportance": "Le plugin fige Figma pendant le travail du designer, y compris quand il n’y touche pas.",
+      "raisonImportance": "Le plugin fige Figma plusieurs secondes à chaque case cochée, et le mainteneur refuse toute case qui fige l’interface plus de 500 ms.",
       "prio": 0,
       "prioDuMainteneur": {
         "prio": 0,
@@ -2318,29 +2318,52 @@
       "dependances": [
         "P23"
       ],
-      "complexite": "m",
-      "raisonComplexite": "Trois déclencheurs à revoir dans code.ts, une mémoire par lecture dans exportTokens.ts, et des tests qui comptent les appels à Figma plutôt que des durées.",
-      "coutHumain": "Une recette dans Figma : mode Composant au repos sur Button, puis cases cochées en mode Tokens sur le fichier du client.",
+      "complexite": "l",
+      "raisonComplexite": "Cinq lots de calcul dans exportTokens.ts, garde.ts et contenuConstruit.ts, puis un Worker de l’interface avec son circuit, son repli et un client partagé avec Architect, enfin le mode Composant d’après le banc dans Figma.",
+      "coutHumain": "Trois passages dans Figma sur le fichier du client : le banc de vitesse (menu « Banc de vitesse (P48) », Button sélectionné, JSON rendu dans _local/p48/), le second banc après le Worker, puis la recette finale ; enfin trancher Q1 et Q2 de la recherche.",
       "porteur": "agent",
       "promesse": "C",
       "points": [
         {
-          "chemin": "packages/plugin-exporter/src/code.ts",
-          "action": "modifier",
-          "quoi": "La relecture du dessin passe du minuteur au retour sur le plugin ; une seule lecture des règles par analyse."
-        },
-        {
           "chemin": "packages/plugin-exporter/src/tokens/exportTokens.ts",
           "action": "modifier",
-          "quoi": "L’export complet et sa lecture se gardent par lecture des variables."
+          "quoi": "Export complet, index, contextes et lecteur de modesPerdus gardés par lecture ; contextes utiles par feuille ; sortie gardée par choix."
+        },
+        {
+          "chemin": "packages/plugin-exporter/src/tokens/garde.ts",
+          "action": "modifier",
+          "quoi": "Valeurs de référence calculées pour les seules feuilles comparées."
+        },
+        {
+          "chemin": "packages/plugin-exporter/src/tokens/contenuConstruit.ts",
+          "action": "modifier",
+          "quoi": "Référence de la garde construite une fois par lecture, verdict repris sur un instantané identique."
+        },
+        {
+          "chemin": "packages/plugin-socle/",
+          "action": "modifier",
+          "quoi": "Client de Worker et build de l’interface montés d’Architect, partagés par les deux plugins."
+        },
+        {
+          "chemin": "packages/plugin-exporter/src/ui/",
+          "action": "modifier",
+          "quoi": "Worker des tokens, état du choix calculé dans l’écran, Publier grisé pendant la vérification."
+        },
+        {
+          "chemin": "packages/plugin-exporter/src/code.ts",
+          "action": "modifier",
+          "quoi": "Instantané envoyé au Worker, repli dans le sandbox, relecture du composant moins chère."
         }
       ],
       "criteresDeFin": [
-        "Au repos en mode Composant, le sandbox n’appelle aucune lecture de Figma ; un test le compte.",
-        "Une case cochée en mode Tokens construit un seul export, l’export filtré ; un test le compte, et la mesure à 1 500 variables baisse d’au moins moitié."
+        "Dans Figma, sur le fichier du client, une case cochée ne fige jamais l’interface plus de 500 ms ; l’écran répond en moins de 100 ms et le contenu suit en moins de 300 ms.",
+        "Publier dure moins d’une seconde quand le fichier n’a pas changé depuis l’affichage.",
+        "tokens.json et le contrat restent identiques à l’octet, et la garde de P23 1.17 refuse toujours un export altéré ; les tests d’équivalence passent sans retouche.",
+        "Au repos en mode Composant, la validité affichée reste à jour sans figer Figma."
       ],
       "risques": [
-        "Une retouche faite sans revenir sur le plugin n’est vue qu’au retour du designer ou à Publier."
+        "Le banc dans Figma peut montrer un coût de lecture des variables ou d’envoi de l’instantané que le banc local ne voit pas.",
+        "Si le Worker dépasse encore 500 ms, la garde des modes perdus passe à Publier seulement, et les points bloquants de modes perdus ne se voient plus avant le clic."
       ]
     }
   ]
