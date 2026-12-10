@@ -9,8 +9,8 @@
 import { natureDuChamp } from '../referentiel/architecture.js';
 import type { CatalogueDeReference, VariableDuCatalogue } from './catalogue.js';
 import type { Constat, Correction } from './constat.js';
-import { axesDuReleve, constatDuComposant, segmentEcritPourLaValeur, tokensDuComposant, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
-import { liaisonARetirer } from './liaisonsSansEffet.js';
+import { axesDuReleve, constatDuComposant, estUnePieceInterne, segmentEcritPourLaValeur, tokensDuComposant, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
+import { champSansEffet, lecturesDesPeintures, liaisonARetirer } from './liaisonsSansEffet.js';
 import { identiteDuCalque, lectureManquee, liaisonsPropres, type LayerLu, type LiaisonLue, type ReleveDeComposant, type VariantLu } from './releve.js';
 
 const cleDuChemin = (layer: LayerLu, variant: VariantLu): string => JSON.stringify(identiteDuCalque(variant, layer).chemin);
@@ -172,6 +172,8 @@ function constatDeLaPropagation(
   const peinture = liaison.champ === 'fills' || liaison.champ === 'strokes';
   // Le variant visé n'a pas cette peinture : elle est propre au modèle (Q-F3-7). Celle d'une plage de texte vit dans la plage.
   if (peinture && !peintureDuLayer(homologue, liaison.champ, liaison.plage !== undefined, liaison.indice)) return undefined;
+  // Une épaisseur ou un rayon qui ne se voit pas dans le variant visé (aucun contour visible) ne reçoit pas la liaison : C93 la retirerait.
+  if (!estUnePieceInterne(releve) && champSansEffet(homologue, liaison.champ, lecturesDesPeintures(releve.lecture.manquees, homologue.id))) return undefined;
   const nom = nomVise(source.nom, token, axes, vise, tokensDuComposant(releve, catalogue));
   const candidats = catalogue.variables.filter((variable) => variable.nom === nom && variable.collection === source.collection && variable.etat === 'presente');
   if (candidats.length !== 1) return question(candidats);

@@ -243,22 +243,41 @@ export function clesDesCandidatsDeRepliDeLAncienneLibrary(releve: ReleveDeCompos
   if (!index.toutesLues) return [];
   const cles = new Set<string>();
   let utilisees: ReadonlySet<string> | undefined;
+  for (const { liaison: { variable, champ } } of liaisonsDistantesQuiDessinent(releve)) {
+    if (index.cles.has(variable.collectionCle!)) continue;
+    const type = typeDuChamp(champ);
+    if (type === null || (index.parNom.get(nomSansCasseNiFamille(variable.nom)) ?? []).some((candidat) => candidat.type === type)) continue;
+    for (const candidat of candidatsAuSuffixe(index, variable.nom, type)) cles.add(candidat.cle);
+    for (const candidat of candidatsDuGroupe(index, utilisees ??= liaisonsDuReleve(releve), variable.nom, type)) cles.add(candidat.cle);
+  }
+  return [...cles];
+}
+
+/** Les liaisons qu'un layer pose lui-même vers une variable distante de collection connue et qui dessinent, une fois par plage entière. */
+function liaisonsDistantesQuiDessinent(releve: ReleveDeComposant): { variant: VariantLu; layer: LayerLu; liaison: LiaisonLue }[] {
+  const liaisons: { variant: VariantLu; layer: LayerLu; liaison: LiaisonLue }[] = [];
   for (const variant of variantsDuReleve(releve)) {
     for (const layer of variant.layers) {
       const plages = layer.texte?.plages ?? [];
       const plageEntiere = plages.length === 1 && plages[0].debut === 0 ? plages[0] : undefined;
       for (const liaison of layer.liaisons) {
         const { variable } = liaison;
-        if (doublonDePlage(layer, liaison, plageEntiere) || !estPoseeParLeLayer(liaison) || !variable.distante || !variable.collectionCle || index.cles.has(variable.collectionCle)) continue;
-        if (liaisonSansEffet(releve, layer, liaison)) continue;
-        const type = typeDuChamp(liaison.champ);
-        if (type === null || (index.parNom.get(nomSansCasseNiFamille(variable.nom)) ?? []).some((candidat) => candidat.type === type)) continue;
-        for (const candidat of candidatsAuSuffixe(index, variable.nom, type)) cles.add(candidat.cle);
-        for (const candidat of candidatsDuGroupe(index, utilisees ??= liaisonsDuReleve(releve), variable.nom, type)) cles.add(candidat.cle);
+        if (doublonDePlage(layer, liaison, plageEntiere) || !estPoseeParLeLayer(liaison) || !variable.distante || !variable.collectionCle) continue;
+        if (!liaisonSansEffet(releve, layer, liaison)) liaisons.push({ variant, layer, liaison });
       }
     }
   }
-  return [...cles];
+  return liaisons;
+}
+
+/**
+ * Les liaisons de peinture que C86 peut reprendre par un token du composant de même valeur : une variable distante dont la collection n'est
+ * pas celle du catalogue lu, et qui peint un calque visible. Un sur-ensemble des C86 sans remplaçant (le catalogue lu ne dit pas les libraries
+ * actives) : `corrigerParUnTokenDuComposant` en cherche les candidats, donc `clesDesTokensDeCouleurAttendus` en charge les valeurs.
+ */
+export function liaisonsDePeintureDUneLibraryAbsente(releve: ReleveDeComposant, catalogue: CatalogueDeReference): { variant: VariantLu; layer: LayerLu; liaison: LiaisonLue }[] {
+  const presentes = new Set(catalogue.collections.map((collection) => collection.cle));
+  return liaisonsDistantesQuiDessinent(releve).filter(({ liaison }) => typeDuChamp(liaison.champ) === 'COLOR' && !presentes.has(liaison.variable.collectionCle!));
 }
 
 /** Ce remplaçant vit-il hors de `components` ? Une collection que le catalogue ne reconnaît pas (fichier libre) ne retient rien. */

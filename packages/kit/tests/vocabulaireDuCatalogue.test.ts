@@ -118,7 +118,7 @@ test('un terme d’un autre registre n’est pas un mot inconnu', () => {
   assert.deepEqual(constats.map(({ faits }) => [faits.segment, faits.admis]), []);
 });
 
-// Lot H (2026-12-09) : `stroke-weight` est le terme validé de l'épaisseur du contour, `border-width` et `stroke-width` ses formes tolérées.
+// Lot H : `stroke-weight` est le terme validé de l'épaisseur du contour, `border-width` et `stroke-width` ses formes tolérées.
 test('lot H : border-width reçoit C94 vers stroke-weight, stroke-weight ne reçoit rien', () => {
   const [constat] = vocabulaire(catalogue('Bouton/Size/border-width', ['STROKE_FLOAT']));
   assert.equal(constat?.code, 'C94');
