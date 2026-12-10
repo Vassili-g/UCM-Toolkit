@@ -94,6 +94,39 @@ test('une référence absente partout, base et demande de tokens, refuse la publ
   assert.match(lecture.refus ?? '', /1 variable absente.*`x\.y`/);
 });
 
+const tokensSansCollection = (exclue: string, ...chemins: string[]) => JSON.stringify({
+  ...JSON.parse(jetons(...chemins)),
+  $extensions: { 'com.ucm.selection': { collections: [{ prefixe: exclue, exportee: false }] } },
+});
+
+test('une référence d\'une collection exclue par la sélection nomme la collection et le geste du mode Tokens', async () => {
+  const lecture = await lireAvantEcriture(
+    forgeEnMemoire({ main: { 'tokens.json': tokensSansCollection('brand', 'layout.radius.md') } }),
+    contratCitant('layout.radius.md', 'brand.color.primary'),
+    { avecTokens: true },
+  );
+  assert.equal(
+    lecture.refus,
+    "Le composant utilise 1 variable absente des tokens du dépôt : `brand.color.primary` (collection non exportée « brand »). Dans le mode Tokens d'UCM Exporter, cochez la collection « brand », puis republiez les tokens.",
+  );
+  assert.deepEqual(lecture.variablesAbsentes, ['brand.color.primary']);
+});
+
+test('une référence absente hors de toute exclusion garde le refus ordinaire, même si une collection est exclue', async () => {
+  const lecture = await lireAvantEcriture(
+    forgeEnMemoire({ main: { 'tokens.json': tokensSansCollection('brand', 'layout.radius.md') } }),
+    contratCitant('layout.radius.md', 'layouts.radius.md', 'brand.color.primary'),
+    { avecTokens: true },
+  );
+  assert.match(lecture.refus ?? '', /^Le composant utilise 2 variables absentes des tokens du dépôt : `brand\.color\.primary` \(collection non exportée « brand »\), `layouts\.radius\.md`\. Dans le mode Tokens d'UCM Exporter, cochez la collection « brand », puis republiez les tokens\. Si elles sont nouvelles/);
+  const ordinaire = await lireAvantEcriture(
+    forgeEnMemoire({ main: { 'tokens.json': tokensSansCollection('brand', 'layout.radius.md') } }),
+    contratCitant('layout.radius.md', 'layouts.radius.md'),
+    { avecTokens: true },
+  );
+  assert.ok(ordinaire.refus?.startsWith('Le composant utilise 1 variable absente des tokens du dépôt : `layouts.radius.md`. Si elle est nouvelle'), ordinaire.refus ?? '');
+});
+
 test('plus de 10 références absentes : pluriel, dix chemins triés, puis « et N autres »', async () => {
   const chemins = Array.from({ length: 14 }, (_, i) => `z.t${String(i).padStart(2, '0')}`);
   const lecture = await lireAvantEcriture(

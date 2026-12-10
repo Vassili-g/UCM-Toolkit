@@ -25,6 +25,7 @@ import * as mesure from 'ucm-plugin-socle/src/composant/contract/mesure';
 import { componentOwner, IndexModifie } from 'ucm-plugin-socle/src/composant/contract/composedComponents';
 import * as refusDePublication from 'ucm-plugin-socle/src/composant/contract/refusDePublication';
 import * as termes from '../src/forges/termes';
+import * as baseDesChangements from '../src/tokens/baseDesChangements';
 import { lireLeDepot, lireAvantEcriture, publishArtifact, exportBranchName, changementDuDepot } from '../src/depot';
 import { ErreurDeDescription, ErreurDeForge } from '../src/forges/forge';
 import type { EcritureDemandee } from '../src/forges/forge';
@@ -235,6 +236,7 @@ function ouvrir(selection = [selectionDe('a')], depotReel = false) {
     './tokens/choix': choix,
     './tokens/vueDuChoix': vueDuChoix,
     './tokens/rangement': rangement,
+    './tokens/baseDesChangements': baseDesChangements,
     './forges/forge': { ErreurDeForge: Error, ErreurDeDescription },
     './forges/termes': termes,
     './forges': {
@@ -2995,3 +2997,192 @@ test('5.8 un téléchargement de secours applique le choix rangé sous la clé d
   assert.equal(h.stockage.has('derniersEnvoisDesTokens'), false);
 });
 
+/** P23, 6.1 : la base de la comparaison des changements, jouée du sandbox au message `changements`. */
+type ChangementsRecus = import('../src/tokens/baseDesChangements').ChangementsDuContenu;
+const changementsAffiches = (h: ReturnType<typeof ouvrir>): ChangementsRecus => {
+  const message = h.messages.filter(({ type }) => type === 'changements').at(-1);
+  assert.ok(message?.type === 'changements' && message.changements !== null);
+  return message.changements;
+};
+/** Le contenu du fichier inventé, dont la première couleur ou valeur change : une base qui diffère d'une feuille. */
+function contenuDeBaseModifie(contenu: string): string {
+  const document = JSON.parse(contenu);
+  const modifier = (noeud: unknown): boolean => {
+    if (noeud === null || typeof noeud !== 'object') return false;
+    const objet = noeud as Record<string, unknown>;
+    if ('$value' in objet) { objet.$value = objet.$type === 'color' ? '#123456' : 12345; return true; }
+    return Object.entries(objet).some(([cle, valeur]) => !cle.startsWith('$') && modifier(valeur));
+  };
+  assert.ok(modifier(document));
+  return JSON.stringify(document);
+}
+/** Le contenu que le fichier inventé construit au choix par défaut, lu sur un autre poste. */
+async function contenuDeReference(): Promise<string> {
+  const h = ouvrirModeTokens();
+  await h.envoyer({ type: 'ui-ready' });
+  return contenuAffiche(h);
+}
+const envoiRange = (contenu: string, cles: string[] | null = null, date: string | null = null) => [{
+  collections: cles, ecritLe: 1, choix: choixDeTest('poste'), date,
+  aplati: rangement.aplatirLeContenu(contenu), tropGrand: false, taille: 10,
+}];
+
+test('6.1 sans publication ni aplati : source aucune, aucun changement', async () => {
+  const h = ouvrirModeTokens();
+  await h.envoyer({ type: 'ui-ready' });
+  assert.deepEqual(changementsAffiches(h), { source: 'aucune', historiqueNonLu: false, posteTropGrand: false, identique: false, rienAPublier: false, entrees: [] });
+});
+
+test('6.1 contre une demande ouverte : source demande, entrées comptées, rien à publier faux ; le message suit chaque construction', async () => {
+  const contenu = await contenuDeReference();
+  const h = ouvrirModeTokens();
+  ouvrirUneDemande(h, contenuDeBaseModifie(contenu));
+  await h.envoyer({ type: 'ui-ready' });
+  const un = changementsAffiches(h);
+  assert.equal(un.source, 'demande');
+  assert.ok(un.entrees.some(({ nature }) => nature === 'modifiee'));
+  assert.equal(un.rienAPublier, false);
+  const avant = h.messages.filter(({ type }) => type === 'changements').length;
+  await h.envoyer({ type: 'choix', choix: choixDeTest('a') });
+  await laisserConstruire(h);
+  assert.equal(h.messages.filter(({ type }) => type === 'changements').length, avant + 1);
+});
+
+test('6.1 contre le fichier de la base : source base ; identique, c’est le verdict jumeau de 5.1 qui dit rien à publier', async () => {
+  const contenu = await contenuDeReference();
+  const modifie = ouvrirModeTokens();
+  modifie.forge.lireFichier = async (chemin) => (chemin === 'tokens.json' ? { contenu: contenuDeBaseModifie(contenu), version: {} } : null);
+  await modifie.envoyer({ type: 'ui-ready' });
+  assert.equal(changementsAffiches(modifie).source, 'base');
+  assert.ok(changementsAffiches(modifie).entrees.length > 0);
+  const h = ouvrirModeTokens();
+  h.forge.lireFichier = async (chemin) => (chemin === 'tokens.json' ? { contenu, version: {} } : null);
+  await h.envoyer({ type: 'ui-ready' });
+  const verdict = (contenusConstruits(h).at(-1) as { verdict: { jumeau: unknown } | null }).verdict;
+  assert.ok(verdict?.jumeau);
+  assert.deepEqual(changementsAffiches(h), { source: 'base', historiqueNonLu: false, posteTropGrand: false, identique: true, rienAPublier: true, entrees: [] });
+});
+
+test('6.1 contre la dernière version de l’historique : source historique ; identique sur un poste sans aplati, rien à publier reste faux', async () => {
+  const contenu = await contenuDeReference();
+  const modifie = ouvrirModeTokens();
+  modifie.forge.derniereVersion = async () => ({ contenu: contenuDeBaseModifie(contenu), version: {}, creeeLe: '2026-12-10T08:30:00Z' });
+  await modifie.envoyer({ type: 'ui-ready' });
+  assert.equal(changementsAffiches(modifie).source, 'historique');
+  assert.ok(changementsAffiches(modifie).entrees.length > 0);
+  const h = ouvrirModeTokens();
+  h.forge.derniereVersion = async () => ({ contenu, version: {}, creeeLe: '2026-12-10T08:30:00Z' });
+  await h.envoyer({ type: 'ui-ready' });
+  assert.equal(h.stockage.has('derniersEnvoisDesTokens'), false);
+  assert.deepEqual(changementsAffiches(h), { source: 'historique', historiqueNonLu: false, posteTropGrand: false, identique: true, rienAPublier: false, entrees: [] });
+  assert.equal((contenusConstruits(h).at(-1) as { verdict: { jumeau: unknown } | null }).verdict?.jumeau, null);
+});
+
+test('6.1 contre l’aplati du poste quand le dépôt ne rend aucune publication : source poste, puis identique', async () => {
+  const contenu = await contenuDeReference();
+  const h = ouvrirModeTokens();
+  h.stockage.set('derniersEnvoisDesTokens', { 'github:o/r': envoiRange(contenuDeBaseModifie(contenu)) });
+  await h.envoyer({ type: 'ui-ready' });
+  assert.equal(changementsAffiches(h).source, 'poste');
+  assert.ok(changementsAffiches(h).entrees.length > 0);
+  const identique = ouvrirModeTokens();
+  identique.stockage.set('derniersEnvoisDesTokens', { 'github:o/r': envoiRange(contenu) });
+  await identique.envoyer({ type: 'ui-ready' });
+  assert.deepEqual(changementsAffiches(identique), { source: 'poste', historiqueNonLu: false, posteTropGrand: false, identique: true, rienAPublier: false, entrees: [] });
+});
+
+test('6.1 historique non lu : avec un aplati du poste, la mention puis la comparaison ; sans aplati, la mention seule et aucun changement', async () => {
+  const contenu = await contenuDeReference();
+  const nonLu = (h: ReturnType<typeof ouvrir>) => { h.forge.derniereVersion = async () => { throw new ErreurDeForge('Historique refusé'); }; };
+  const avecPoste = ouvrirModeTokens();
+  nonLu(avecPoste);
+  avecPoste.stockage.set('derniersEnvoisDesTokens', { 'github:o/r': envoiRange(contenuDeBaseModifie(contenu)) });
+  await avecPoste.envoyer({ type: 'ui-ready' });
+  const compare = changementsAffiches(avecPoste);
+  assert.equal(compare.source, 'poste');
+  assert.equal(compare.historiqueNonLu, true);
+  assert.ok(compare.entrees.length > 0);
+  const identique = ouvrirModeTokens();
+  nonLu(identique);
+  identique.stockage.set('derniersEnvoisDesTokens', { 'github:o/r': envoiRange(contenu) });
+  await identique.envoyer({ type: 'ui-ready' });
+  assert.equal(changementsAffiches(identique).historiqueNonLu, true);
+  assert.equal(changementsAffiches(identique).identique, true);
+  const sansPoste = ouvrirModeTokens();
+  nonLu(sansPoste);
+  await sansPoste.envoyer({ type: 'ui-ready' });
+  assert.deepEqual(changementsAffiches(sansPoste), { source: 'historique-non-lu', historiqueNonLu: true, posteTropGrand: false, identique: false, rienAPublier: false, entrees: [] });
+});
+
+test('6.1 export local : l’aplati rangé du fichier sert de base, sans lecture du dépôt', async () => {
+  const contenu = await contenuDeReference();
+  const h = ouvrirModeTokens();
+  h.stockage.set('exportLocal', true);
+  await h.envoyer({ type: 'ui-ready' });
+  assert.equal(changementsAffiches(h).source, 'aucune');
+  const cles = (h.lireModeTokens() as { releve: { collections: Array<{ key: string }> } }).releve.collections.map(({ key }) => key);
+  h.stockage.set('derniersEnvoisDesTokens', { 'local:Fichier inventé': envoiRange(contenuDeBaseModifie(contenu), cles) });
+  await h.envoyer({ type: 'actualiser' });
+  assert.equal(changementsAffiches(h).source, 'poste');
+  assert.ok(changementsAffiches(h).entrees.length > 0);
+  h.stockage.set('derniersEnvoisDesTokens', { 'local:Fichier inventé': envoiRange(contenu, cles) });
+  await h.envoyer({ type: 'actualiser' });
+  assert.deepEqual(changementsAffiches(h), { source: 'poste', historiqueNonLu: false, posteTropGrand: false, identique: true, rienAPublier: false, entrees: [] });
+});
+
+test('6.1 M1 : un aplati du poste plus récent que la demande ouverte l’emporte, et rien à publier reste faux malgré le jumeau', async () => {
+  const contenu = await contenuDeReference();
+  const h = ouvrirModeTokens();
+  ouvrirUneDemande(h, contenu);
+  h.stockage.set('derniersEnvoisDesTokens', { 'github:o/r': envoiRange(contenuDeBaseModifie(contenu), null, '2026-12-10T09:00:00Z') });
+  await h.envoyer({ type: 'ui-ready' });
+  assert.ok((contenusConstruits(h).at(-1) as { verdict: { jumeau: unknown } | null }).verdict?.jumeau);
+  const changements = changementsAffiches(h);
+  assert.equal(changements.source, 'poste');
+  assert.equal(changements.rienAPublier, false);
+  assert.ok(changements.entrees.length > 0);
+  const plusAncien = ouvrirModeTokens();
+  ouvrirUneDemande(plusAncien, contenu);
+  plusAncien.stockage.set('derniersEnvoisDesTokens', { 'github:o/r': envoiRange(contenuDeBaseModifie(contenu), null, '2026-12-10T07:00:00Z') });
+  await plusAncien.envoyer({ type: 'ui-ready' });
+  assert.equal(changementsAffiches(plusAncien).source, 'demande');
+  assert.equal(changementsAffiches(plusAncien).rienAPublier, true);
+});
+
+test('6.1 M1 : à la même date qu’une version de l’historique, l’historique l’emporte', async () => {
+  const contenu = await contenuDeReference();
+  const h = ouvrirModeTokens();
+  h.forge.derniereVersion = async () => ({ contenu: contenuDeBaseModifie(contenu), version: {}, creeeLe: '2026-12-10T08:30:00Z' });
+  h.stockage.set('derniersEnvoisDesTokens', { 'github:o/r': envoiRange(contenu, null, '2026-12-10T08:30:00Z') });
+  await h.envoyer({ type: 'ui-ready' });
+  assert.equal(changementsAffiches(h).source, 'historique');
+  assert.ok(changementsAffiches(h).entrees.length > 0);
+});
+
+test('6.1 M1 : le fichier de la base, sans date, n’est pas dépassé par un aplati daté', async () => {
+  const contenu = await contenuDeReference();
+  const h = ouvrirModeTokens();
+  h.forge.lireFichier = async (chemin) => (chemin === 'tokens.json' ? { contenu: contenuDeBaseModifie(contenu), version: {} } : null);
+  h.stockage.set('derniersEnvoisDesTokens', { 'github:o/r': envoiRange(contenu, null, '2030-01-01T00:00:00Z') });
+  await h.envoyer({ type: 'ui-ready' });
+  assert.equal(changementsAffiches(h).source, 'base');
+  assert.ok(changementsAffiches(h).entrees.length > 0);
+});
+
+test('6.1 la base et la comparaison sur la fixture de taille s’écrivent, sans seuil', () => {
+  const f = fichierDeTaille();
+  avecDesCles(f.fichier);
+  const lecture = lectureDuFichier(f.fichier, f);
+  const etat = rapprocherLeChoix(releverLesCollections(lecture), null);
+  const construit = contenuConstruit.construireLeContenu(lecture, etat, { etat: 'local' });
+  assert.ok(construit.contenu !== null);
+  const envoi = { choix: { collections: [], libraries: [] }, date: null, aplati: rangement.aplatirLeContenu(construit.contenu), tropGrand: false, taille: 1 };
+  const debut = performance.now();
+  const aplati = rangement.aplatirLeContenu(construit.contenu)!;
+  const aplatissement = Math.round(performance.now() - debut);
+  const debutComparaison = performance.now();
+  const changements = baseDesChangements.changementsDuContenu(aplati, { etat: 'local' }, null, envoi);
+  const comparaison = Math.round(performance.now() - debutComparaison);
+  console.log(`[P23 6.1] ${f.fichier.variables.length} variables : aplatissement ${aplatissement} ms, comparaison ${comparaison} ms`);
+  assert.equal(changements.identique, true);
+});

@@ -17,6 +17,7 @@ import type { DemandeDeTaille } from 'ucm-plugin-socle/src/ui/ResizeGrip';
 import type { ReleveDesCollections } from './tokens/collections';
 import type { VueDuChoix } from './tokens/vueDuChoix';
 import type { ContenuConstruit } from './tokens/contenuConstruit';
+import type { ChangementsDuContenu } from './tokens/baseDesChangements';
 import type { EtatDuChoix } from './tokens/choix';
 import type { SourceDuChoix } from './tokens/rangement';
 import type { SelectionDeTokens } from '@ucm-kit/core/format';
@@ -277,6 +278,11 @@ export type PluginMessage =
    * pourquoi). `erreur` : le choix ne se construit pas, sans contenu.
    */
   | ({ type: 'contenu-construit' } & ContenuConstruit)
+  /**
+   * Les changements de ce contenu contre sa base (6.1), envoyés après chaque `contenu-construit`. `null` : le choix ne se construit
+   * pas, rien à comparer. La bande de 6.2 les montre.
+   */
+  | { type: 'changements'; changements: ChangementsDuContenu | null }
 
   /**
    * Le module DTCG et la version du format de tokens que porte le contenu
