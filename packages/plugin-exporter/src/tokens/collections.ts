@@ -45,7 +45,10 @@ export type ReleveDesCollections = {
   }[];
   libraries: {
     key: string;
+    /** Le nom de la collection distante : il donne le préfixe de la library. */
     nom: string;
+    /** Le nom de la library que `teamLibrary` rend (M5), absent quand elle n'est pas activée dans le fichier. */
+    nomDeLibrary?: string;
     modes: VariableCollection['modes'];
     nombreDeVariables: number;
   }[];
@@ -71,6 +74,7 @@ function librariesParCle(lecture: LectureDesVariables, atteintes: ReadonlySet<st
     const principale = versionPrincipale(versions.map(({ collection, atteintes: nombre }) => ({ collection, nombre })));
     return {
       key, nom: principale.collection.name, modes: principale.collection.modes,
+      ...(lecture.nomsDeLibrary?.[key] ? { nomDeLibrary: lecture.nomsDeLibrary[key] } : {}),
       nombreDeVariables: versions.reduce((somme, version) => somme + version.atteintes, 0),
     };
   });

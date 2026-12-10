@@ -5,10 +5,11 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 ## ./
 - README.md : ouvrir le plugin, ses deux commandes, ses limites
 - SPEC.md : le moteur, ce que le plugin lit, élit et signale
-- manifest.json : chargé dans Figma depuis `dist/`
+- manifest.json : chargé dans Figma depuis `dist/` ; la permission `teamlibrary` donne le nom des libraries
 - invariants/ : les invariants du paquet, un fichier par groupe
 - galerie/ : états de l'UI, atteignables hors de Figma
 - tests/ : tests du paquet
+- tests/opaciteVersionnee.test.ts : fractions du format 3, comparaison des feuilles du format 2, opacités citées et scopes contradictoires
 - redondance.reference.json : familles de chemins admises et raisons fondées sur le format
 - scripts/redondance.ts : rapport des candidats de compacité et des références inutiles, sans refus sur un candidat
 - tests/redondance.test.ts : injections de pertes et de couleurs, ajouts de variante et de pièce, références inutiles
@@ -55,10 +56,11 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 - components/Barre.ts : la barre du haut, bascule de mode, Actualiser et Configuration
 - components/VueComposant.ts : trois états (vide, analyse, composant analysé), carte résumé et contrôles faits, étapes et résultat de publication dans le corps, reprise du téléchargement de secours, offres de création des règles
 - components/PiedDePublication.ts : le pied fixe, ce qui part, la destination (lien vers la configuration) et l'unique bouton d'action, avec ses états (dont « sans sceau valide » et « déclaration illisible »)
-- components/CarteTokens.ts : liste des collections locales par carte cochable dépliable (dossiers, modes, extensions et verrous des axes déclarés), comptes du choix, alertes d'ouverture et comparaison au choix publié ; gestes de `tokens/choix.ts`, sans règle de cochage propre
+- components/CarteTokens.ts : liste des collections locales puis des libraries (nature « library », décochée à l'arrivée) par carte cochable dépliable (dossiers, modes, extensions et verrous des axes déclarés), comptes du choix, alertes d'ouverture, conflits de publication sur la carte de chaque porteur, constats bloquants de library illisible en alerte du fichier et comparaison au choix publié ; gestes de `tokens/choix.ts`, sans règle de cochage propre ; conflits et blocages lus dans le message `vue-du-choix`
 
 ## src/tokens/
-- collections.ts : relevé des collections, dossiers, libraries atteintes et constats bornés aux variables exportées ; réemploie `parcourirLesChaines` et `versionPrincipale` de `exportTokens.ts`
+- collections.ts : relevé des collections, dossiers, libraries atteintes (nom de library par `teamLibrary` quand elle est activée) et constats bornés aux variables exportées ; réemploie `parcourirLesChaines` et `versionPrincipale` de `exportTokens.ts`
+- vueDuChoix.ts : ce que le choix change sur les cartes, recalculé par le sandbox à chaque choix : variables atteintes par library, `conflitsDePublication`, constats bloquants de library illisible ; tests/librariesDeLaListe.test.ts
 - changements.ts : aplati compact des publications de tokens et comparaison par identifiant puis chemin ; tests/changements.test.ts
 - choix.ts : forme du choix de l'export (`com.ucm.selection`) : rapprochement des entrées avec les collections ouvertes (identifiant, puis préfixe), apparues, gestes de cochage, rangement ; fonctions pures
 - exportTokens.ts : export DTCG ; `construireLesTokens(lecture, choix?)` applique le choix (collections, dossiers, modes, rangées d'extension), écrit `com.ucm.id` sur chaque feuille et `com.ucm.selection` à la racine ; résout les alias vers une variable exclue ou de library (D2) et constate en bloquant les modes perdus ; publie les variables des libraries cochées que les valeurs exportées atteignent (`bibliothequesAPublier`, parcours `parcourirLesChaines` partagé avec `collections.ts`) et rend les conflits de publication (`conflitsDePublication`) ; tests/filtreDeLExport.test.ts, tests/resolutionDesAliasExclus.test.ts, tests/equivalenceDeLExportFiltre.test.ts, tests/librariesCochees.test.ts

@@ -27,6 +27,11 @@ export const TEXTES = {
     extensionEcartee: 'Sa collection parente est décochée. Cochez-la d’abord pour publier celle-ci.',
     dossierCite: (nombre: number, nom: string) => `${nombre} ${nombre === 1 ? 'variable emploie' : 'variables emploient'} ${nom}.`,
     valeurConservee: (nombre: number) => nombre === 1 ? 'Elle garde sa valeur.' : 'Elles gardent leur valeur.',
+    libraries: 'Libraries',
+    nature: 'library',
+    variablesCitees: (nombre: number) => `${nombre} ${nombre > 1 ? 'variables citées' : 'variable citée'}`,
+    libraryCochee: 'Ses variables citées sont publiées dans tokens.json.',
+    libraryDecochee: 'Ses variables ne sont pas publiées. Les tokens qui les citent reçoivent leur valeur.',
   },
   publication: {
     publier: 'Publier',
@@ -41,6 +46,7 @@ export const TEXTES = {
       choixNonLu: 'Le choix de la dernière publication n’est pas lu. Actualisez.',
       depotNonLu: 'Le dépôt n’est pas lu. Actualisez.',
       cibleIllisible: 'Le composant sélectionné ne se lit pas.',
+      libraryIllisible: 'Une variable de library ne se lit pas. Corrigez-la avant de publier.',
       /** Provisoire jusqu'à la case 7.1 de P23. */
       sansSceauValide: 'Pas encore validé pour l’export. Ouvrez ce composant dans UCM Architect.',
       /** Le refus du sandbox dit la même phrase (`DECLARATION_NON_LISIBLE`). */
@@ -74,6 +80,21 @@ export const TEXTES = {
   constats: {
     selectionnerLeLayer: 'Sélectionner le layer',
     selectionnerLesLayers: (nombre: number) => `Sélectionner les ${nombre} layers`,
+    /** Ce que le choix publie sous un même nom ou en plusieurs versions : le texte de la carte de chaque porteur. */
+    conflit: {
+      'prefixe-partage': {
+        quoi: 'Ces collections donnent le même début de nom à leurs variables.',
+        consequence: 'Leurs variables se mélangent dans tokens.json, et le développeur ne peut plus les distinguer.',
+        geste: 'Renommez l’une de ces collections, ou décochez-en une.',
+        collection: (nom: string) => `Collection « ${nom} »`,
+        library: (nom: string) => `Library « ${nom} »`,
+      },
+      'versions-de-library': {
+        quoi: 'Cette library est lue en plusieurs versions, aux modes différents.',
+        consequence: 'tokens.json ne peut pas dire à quel mode appartient la valeur de chaque version.',
+        geste: 'Mettez à jour la library dans ce fichier Figma, pour que ses variables viennent d’une seule version.',
+      },
+    },
     collection: {
       'alias-sans-cible': {
         quoi: 'Ces variables sont liées à une variable absente du fichier.',

@@ -120,7 +120,7 @@ test('une collection à un seul mode que des extensions surchargent devient un a
   const ecartee = extension('base', 'Base', seule, seule, { fond2: { 0: bleu } });
   const voisin = await exporter([seule, ecartee], [variable(seule, 'fond2', 'surface', 'COLOR', [blanc])]);
   assert.equal(voisin.warnings.length, 1, 'le constat de l’extension écartée reste');
-  assert.deepEqual(voisin.tokens.$extensions, { 'com.ucm.formatVersion': 2 });
+  assert.deepEqual(voisin.tokens.$extensions, { 'com.ucm.formatVersion': 3 });
   assert.equal(voisin.tokens.theme.surface.$extensions, undefined);
 });
 

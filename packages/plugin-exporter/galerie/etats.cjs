@@ -31,7 +31,7 @@ const {
 const { etatDeCible, detailDeCible } = chargerSandbox('cible');
 const { annonceDuFormat, resumeDesTokens } = chargerSandbox('tokens/exportTokens');
 const { releverLesCollections } = chargerSandbox('tokens/collections');
-const { rapprocherLeChoix, rangerLeChoix, cocherUneCollection, cocherUnDossier } = chargerSandbox('tokens/choix');
+const { rapprocherLeChoix, rangerLeChoix, cocherUneCollection, cocherUnDossier, cocherUneLibrary } = chargerSandbox('tokens/choix');
 const { verdictDePrevol } = chargerSandbox('prevol');
 
 /** Le verdict du pré-vol ; un verdict `a-publier` nomme le repository GitHub, sauf mention contraire. */
@@ -1651,6 +1651,25 @@ const collectionsAvecConstat = { ...COLLECTIONS_PRESENTES, constats: [{
   genre: 'alias-sans-cible', cibleId: 'absent', bloquant: true,
   variables: [{ id: 'v2', nom: 'espacement/cran-2', collectionId: 'c2', collectionNom: 'theme' }],
 }] };
+/** Une library citée par le fichier : 62 variables atteintes, un nom que `teamLibrary` rend (M5). */
+const COLLECTIONS_AVEC_LIBRARY = {
+  ...COLLECTIONS_PRESENTES,
+  libraries: [{ key: 'socle-key', nom: 'Socle', nomDeLibrary: 'Fondations inventées', modes: [{ modeId: 'm', name: 'Mode 1' }], nombreDeVariables: 62 }],
+};
+const COLLECTIONS_EN_CONFLIT = {
+  ...COLLECTIONS_AVEC_LIBRARY,
+  libraries: [{ ...COLLECTIONS_AVEC_LIBRARY.libraries[0], nom: 'brands' }],
+};
+const choixAvecLibrary = rapprocherLeChoix(COLLECTIONS_AVEC_LIBRARY, null);
+const libraryCochee = cocherUneLibrary(choixAvecLibrary, 'socle-key', true);
+const choixEnConflit = cocherUneLibrary(rapprocherLeChoix(COLLECTIONS_EN_CONFLIT, null), 'socle-key', true);
+const vueDuChoix = (partiel) => ({ message: { type: 'vue-du-choix', vue: { libraries: [{ key: 'socle-key', nombreDeVariables: 62 }], conflits: [], blocages: [], ...partiel } } });
+const VUE_EN_CONFLIT = vueDuChoix({ conflits: [{ genre: 'prefixe-partage', cibleId: 'brands', porteurs: [
+  { sorte: 'collection', id: 'c1', nom: 'brands' }, { sorte: 'library', id: 'socle-key', nom: 'brands' },
+] }] });
+const VUE_ILLISIBLE = vueDuChoix({ blocages: [{ genre: 'variable-de-library-illisible', cibleId: 'VariableID:disparue-key/9', bloquant: true, variables: [
+  { id: 'v2', nom: 'espacement/cran-2', collectionId: 'c2', collectionNom: 'theme' },
+] }] });
 const collectionsDepliees = {
   ...COLLECTIONS_PRESENTES,
   collections: COLLECTIONS_PRESENTES.collections.map(c => c.id !== 'c2' ? c : {
@@ -1675,12 +1694,16 @@ const ecransDesCollections = [
   ['tokens-dossier-ecarte', 'Compte réduit par un dossier écarté', dossierEcarte],
   ['tokens-constat-collection', 'Constat compté sur sa collection', choixInitialDesCollections, {}, collectionsAvecConstat],
   ['tokens-collections-apparues', 'Collection et library nouvelles', nouvelleCollection],
+  ['tokens-library-decochee', 'Library décochée', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({})]],
+  ['tokens-library-cochee', 'Library cochée', libraryCochee, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({})]],
+  ['tokens-library-conflit-prefixe', 'Library et collection au même préfixe', choixEnConflit, {}, COLLECTIONS_EN_CONFLIT, [VUE_EN_CONFLIT]],
+  ['tokens-library-illisible', 'Cible de library illisible, publication refusée', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [VUE_ILLISIBLE]],
   ['tokens-choix-different', 'Choix différent de la publication', collectionEcartee, { publication: rangerLeChoix(choixInitialDesCollections) }],
   ['pied-alerte-choix', 'Choix tout coché à vérifier', choixInitialDesCollections, { publication: rangerLeChoix(dossierEcarte) }],
   ['pied-aucune-collection', 'Aucune collection cochée', aucuneCollection],
   ['pied-choix-non-lu', 'Choix non lu', choixInitialDesCollections, { nonLu: true }],
 ];
-for (const [id, titre, etat, options = {}, releve = COLLECTIONS_PRESENTES] of ecransDesCollections) {
+for (const [id, titre, etat, options = {}, releve = COLLECTIONS_PRESENTES, vues = []] of ecransDesCollections) {
   const ecran = {
     id, titre, forge: 'aucune', quand: titre, regarder: 'Les cartes, leurs lignes grises, les alertes et le compte du pied.', existe: true,
     atteinte: [
@@ -1689,9 +1712,11 @@ for (const [id, titre, etat, options = {}, releve = COLLECTIONS_PRESENTES] of ec
       { message: { type: 'choix', etat, source: 'poste', nonLu: false, ...options } },
       ...(!options.nonLu && etat.collections.some(c => c.exportee)
         ? [verdict({ code: 'sans-depot', genre: 'tokens', avertissements: 0, repli: 'aucun-depot' })] : []),
+      ...vues,
       ...(id === 'tokens-axe-declare' ? [{ message: { type: 'depot', resume: null, ligne: null, repli: null, modes: { theme: 'data-theme' } } }] : []),
       ...(['tokens-collection-depliee', 'tokens-dossier-cite', 'tokens-axe-declare'].includes(id)
         ? [{ clic: '.tokens-collections .carte:last-child .tete-bouton' }] : []),
+      ...(id === 'tokens-library-conflit-prefixe' ? [{ clic: '.tokens-collections .carte:last-child .tete-bouton' }] : []),
     ],
   };
   const existant = ETATS.findIndex(candidat => candidat.id === id);

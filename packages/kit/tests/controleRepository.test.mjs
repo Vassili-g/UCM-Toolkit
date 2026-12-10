@@ -1056,7 +1056,7 @@ test("tokens d'une version ancienne : lus comme la version courante, sans mentio
 });
 
 test("tokens d'une version future : refus avant tout token, et le geste revient au développeur", () => {
-  const { bloquant, bilans, rapport, terminal } = verdict({ tokens: marquer(3) });
+  const { bloquant, bilans, rapport, terminal } = verdict({ tokens: marquer(4) });
 
   assert.equal(bloquant, true);
   assert.deepEqual(bilans, [], "aucun contrat n'a été analysé contre ce fichier");
@@ -1064,8 +1064,8 @@ test("tokens d'une version future : refus avant tout token, et le geste revient 
     rapport,
     /^## ❌ `src\/tokens\/tokens\.json` utilise une version du format de tokens que ce repository ne lit pas$/m,
   );
-  assert.match(rapport, /porte la version 3 du format de tokens/);
-  assert.match(rapport, /lisent la version 2/);
+  assert.match(rapport, /porte la version 4 du format de tokens/);
+  assert.match(rapport, /lisent la version 3/);
   assert.match(rapport, /Un développeur doit mettre à jour les paquets UCM du repository/);
   assert.match(rapport, /La fusion reste bloquée\./);
   assert.doesNotMatch(rapport, /Exporter les tokens/, "un réexport ne corrige pas une version future");
@@ -1107,7 +1107,7 @@ test("une marque posée sous un groupe n'est pas lue", () => {
 });
 
 test("tokens d'une version future, aucun contrat encore : le refus précède l'état de démarrage", () => {
-  const racine = preparerRepo({ tokens: marquer(3) });
+  const racine = preparerRepo({ tokens: marquer(4) });
   try {
     const { bloquant, rapport } = controlerRepository(racine, { configuration: CONFIGURATION });
     assert.equal(bloquant, true, "un fichier de tokens illisible ne reçoit pas de bilan vert");

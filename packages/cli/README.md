@@ -16,7 +16,7 @@ matches them.
 Requires Node 22 or later. At the root of the repository:
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.97 init
+npx --yes @ucm-kit/cli@0.4.98 init
 ```
 
 1. Commit and push the files `init` wrote.
@@ -27,7 +27,7 @@ npx --yes @ucm-kit/cli@0.4.97 init
 To run the check locally:
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.97 check --report ci-report.md
+npx --yes @ucm-kit/cli@0.4.98 check --report ci-report.md
 ```
 
 `--yes` skips the npx confirmation prompt. Pin an exact version, without `^`:
@@ -87,7 +87,7 @@ contract would resolve to the same file. A repository that does not write React
 states its own extension:
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.97 init --components Sources/DesignSystem --implementation '{dir}/{id}.swift'
+npx --yes @ucm-kit/cli@0.4.98 init --components Sources/DesignSystem --implementation '{dir}/{id}.swift'
 ```
 
 The three path options act only on a first install. `ucm init` never overwrites
@@ -159,7 +159,7 @@ job runs no code from the repository: it receives the report as an artifact
 and posts it with `ucm rapport-github`, replacing its previous comment:
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.97 rapport-github --depot "$GITHUB_REPOSITORY" --demande "$NUMERO" --fichier ci-report.md
+npx --yes @ucm-kit/cli@0.4.98 rapport-github --depot "$GITHUB_REPOSITORY" --demande "$NUMERO" --fichier ci-report.md
 ```
 
 | Option | Effect |
@@ -222,7 +222,7 @@ directory. It writes a minimal report when the check stopped before writing
 one, then posts the report:
 
 ```sh
-npx --yes @ucm-kit/cli@0.4.97 rapport-gitlab --projet "$CI_PROJECT_ID" --merge-request "$CI_MERGE_REQUEST_IID" --fichier "$CI_PROJECT_DIR/ci-report.md" --api "$CI_API_V4_URL"
+npx --yes @ucm-kit/cli@0.4.98 rapport-gitlab --projet "$CI_PROJECT_ID" --merge-request "$CI_MERGE_REQUEST_IID" --fichier "$CI_PROJECT_DIR/ci-report.md" --api "$CI_API_V4_URL"
 ```
 
 | Option | Effect |
@@ -364,6 +364,8 @@ the command refuses to write there, and `--verifier` exits 0.
 `--verifier` writes nothing and exits with 1 when a reference remains.
 
 ## The token stylesheet
+
+`ucm tokens css` reads token format versions 1, 2 and 3. It writes each `number` value as stored. An opacity exported in version 3 is a fraction (`0.7`); a version 2 value of `70` keeps that CSS value.
 
 `ucm tokens css --out <file>` reads the token file that `ucm.config.json`
 names and writes one custom property per token. Each property is named by

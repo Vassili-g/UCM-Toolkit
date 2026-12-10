@@ -1,6 +1,6 @@
 {
   "$extensions": {
-    "com.ucm.formatVersion": 2,
+    "com.ucm.formatVersion": 3,
     "com.ucm.axes": {
       "brands": {
         "modes": [

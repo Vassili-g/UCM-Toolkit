@@ -39,6 +39,7 @@ function banc(parCollection = 60) {
 test('la fixture de 3 000 variables avec une collection exclue ne présente aucun écart', async () => {
   const { garderLExportFiltre } = await import('../src/tokens/garde');
   const b = banc(600);
+  assert.equal(b.filtre.$extensions['com.ucm.formatVersion'], 3);
   assert.deepEqual(garderLExportFiltre(b.filtre, b.complet), []);
 });
 
@@ -127,6 +128,7 @@ test('une library décochée puis cochée conserve les valeurs', async () => {
 test('les 200 combinaisons de 1.7 passent la garde avec les pertes déjà constatées', async () => {
   const { garderLExportFiltre } = await import('../src/tokens/garde');
   const b = banc();
+  assert.equal(b.complet.$extensions['com.ucm.formatVersion'], 3);
   const hasard = mulberry32(20261209);
   let jugees = 0;
   for (let tentative = 0; tentative < 400 && jugees < 200; tentative++) {

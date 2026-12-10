@@ -108,6 +108,17 @@
   gap: var(--espace-controle);
 }
 
+.tokens-explication {
+  margin: 0;
+  color: var(--texte-second);
+}
+
+.tete-bouton .nature {
+  margin-left: 6px;
+  color: var(--texte-second);
+  font-weight: 400;
+}
+
 .tokens-alertes:empty,
 .tokens-resultat:empty {
   display: none;

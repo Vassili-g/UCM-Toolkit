@@ -5,6 +5,14 @@ Ce journal note chaque changement de `@ucm-kit/core/modules`, la seule porte du 
 Une entrée a un genre (`ajout`, `déprécié` ou `rupture`), nomme les noms touchés entre accents graves, dit le geste à faire dans un module, et se termine par « Décidé par ... ». Les règles sont dans `invariants/versionnage.md`.
 
 
+## 0.20.0
+
+### rupture
+
+- `TOKENS_FORMAT_VERSION` passe à 3. Les opacités sont des fractions. Les versions 1 et 2 restent lues avec leurs pourcentages. Geste dans un module : mettre à jour le lecteur de valeurs avant le réexport. [CHANGELOG-FORMAT.md](../../docs/format/CHANGELOG-FORMAT.md#version-3) décrit le changement.
+
+Décidé par le mainteneur (P23, lot 1.16).
+
 ## 0.19.64
 
 ### ajout

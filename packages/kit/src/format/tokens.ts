@@ -12,7 +12,7 @@
  */
 
 /** La version du format de tokens que le moteur écrit. */
-export const TOKENS_FORMAT_VERSION = 2;
+export const TOKENS_FORMAT_VERSION = 3;
 
 /**
  * Les versions marquées que ce paquet sait lire, la courante comprise.
@@ -21,7 +21,7 @@ export const TOKENS_FORMAT_VERSION = 2;
  * présumée lisible : chaque version décide nommément laquelle elle accueille
  * encore, et laquelle sort de la fenêtre.
  */
-export const VERSIONS_DE_TOKENS_LUES: readonly number[] = [1, 2];
+export const VERSIONS_DE_TOKENS_LUES: readonly number[] = [1, 2, 3];
 
 /** La clé de `$extensions`, à la racine du document, qui porte la version. */
 export const EXTENSION_VERSION_TOKENS = 'com.ucm.formatVersion';
@@ -255,6 +255,13 @@ export function etatDuFormatDeTokens(document: unknown): EtatDuFormatDeTokens {
     if (VERSIONS_DE_TOKENS_LUES.includes(valeur)) return { etat: 'ancienne', version: valeur };
   }
   return { etat: 'invalide', valeur };
+}
+
+/** Une opacité de variable en fraction ; sans version (Figma ou forme d'origine), la valeur est un pourcentage. */
+export function fractionDOpaciteSelonVersion(valeur: unknown, version?: number): number | null {
+  if (typeof valeur !== 'number' || !Number.isFinite(valeur)) return null;
+  const maximum = version === 3 ? 1 : 100;
+  return valeur >= 0 && valeur <= maximum ? valeur / maximum : null;
 }
 
 /** Pourquoi une valeur n'a pas la forme du format, en un code que l'appelant range et une phrase qu'il cite. */

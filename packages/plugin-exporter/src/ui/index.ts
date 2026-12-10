@@ -155,6 +155,7 @@ function etatDuPied(): EtatDuPied | null {
   }
   if (mode === 'tokens' && choixNonLu) return { sorte: 'desactive', ...ici, raison: 'choix-non-lu' };
   if (mode === 'tokens' && tokens.aucuneCollection()) return { sorte: 'desactive', ...ici, raison: 'aucune-collection' };
+  if (mode === 'tokens' && tokens.libraryIllisible()) return { sorte: 'desactive', ...ici, raison: 'library-illisible' };
   if (mode === 'composant' && composant.publicationBloquee()) return { sorte: 'desactive', quoi: 'Un contrôle bloque la publication', destination, raison: null };
   if (occupee || !carte.estAnalysee() || action === undefined) return { sorte: 'desactive', ...ici, raison: null };
   if (action === null) return { sorte: 'desactive', ...ici, raison: 'rien-a-publier' };
@@ -308,6 +309,8 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
     tokens.recevoirChoix(message);
     if (!message.nonLu && !tokens.aucuneCollection() && modeAffiche() === 'tokens') demanderAnalyse(tokens, 'analyser-tokens');
   }
+
+  if (message.type === 'vue-du-choix') tokens.recevoirVue(message.vue);
 
   if (message.type === 'mode') {
     modeCourant = message.mode;

@@ -22,8 +22,8 @@ import * as porte from '@ucm-kit/core/format';
 
 const avecMarque = (valeur: unknown) => ({ $extensions: { [EXTENSION_VERSION_TOKENS]: valeur }, a: {} });
 
-test('la version courante est 2, et sa marque vit sous com.ucm.formatVersion', () => {
-  assert.equal(TOKENS_FORMAT_VERSION, 2);
+test('la version courante est 3, et sa marque vit sous com.ucm.formatVersion', () => {
+  assert.equal(TOKENS_FORMAT_VERSION, 3);
   assert.equal(EXTENSION_VERSION_TOKENS, 'com.ucm.formatVersion');
 });
 
@@ -31,7 +31,7 @@ test('la fenêtre de lecture est explicite, et contient la version courante', ()
   // Une fenêtre qui se déduirait de la version courante accueillerait toute
   // version inférieure, y compris une forme que plus aucun lecteur ne sait
   // lire. La liste dit ce qu'elle accueille, et rien d'autre.
-  assert.deepEqual([...VERSIONS_DE_TOKENS_LUES], [1, 2]);
+  assert.deepEqual([...VERSIONS_DE_TOKENS_LUES], [1, 2, 3]);
   assert.ok(VERSIONS_DE_TOKENS_LUES.includes(TOKENS_FORMAT_VERSION));
 });
 
@@ -46,8 +46,8 @@ test('un fichier sans marque est dans la forme d’origine', () => {
   });
 });
 
-test('la marque 2 est la version courante', () => {
-  assert.deepEqual(etatDuFormatDeTokens(avecMarque(2)), { etat: 'courante', version: 2 });
+test('la marque 3 est la version courante', () => {
+  assert.deepEqual(etatDuFormatDeTokens(avecMarque(3)), { etat: 'courante', version: 3 });
   assert.deepEqual(etatDuFormatDeTokens(avecMarque(TOKENS_FORMAT_VERSION)), {
     etat: 'courante',
     version: TOKENS_FORMAT_VERSION,
@@ -56,10 +56,11 @@ test('la marque 2 est la version courante', () => {
 
 test('la marque 1 est une version ancienne, que la fenêtre accueille encore', () => {
   assert.deepEqual(etatDuFormatDeTokens(avecMarque(1)), { etat: 'ancienne', version: 1 });
+  assert.deepEqual(etatDuFormatDeTokens(avecMarque(2)), { etat: 'ancienne', version: 2 });
 });
 
 test('un entier supérieur est une version future, jamais présumée lisible', () => {
-  assert.deepEqual(etatDuFormatDeTokens(avecMarque(3)), { etat: 'future', version: 3 });
+  assert.deepEqual(etatDuFormatDeTokens(avecMarque(4)), { etat: 'future', version: 4 });
   assert.deepEqual(etatDuFormatDeTokens(avecMarque(40)), { etat: 'future', version: 40 });
 });
 
@@ -94,7 +95,7 @@ test('seule la racine est lue : une marque sous un groupe ne compte pas', () => 
       $extensions: { [EXTENSION_VERSION_TOKENS]: 2 },
       couleurs: { $extensions: { [EXTENSION_VERSION_TOKENS]: 3 } },
     }),
-    { etat: 'courante', version: 2 },
+    { etat: 'ancienne', version: 2 },
   );
 });
 
@@ -131,7 +132,7 @@ test('la porte publique @ucm-kit/core/format expose la lecture de la marque et l
   // lecteurs passent par elle, jamais par le chemin du source.
   assert.equal(porte.TOKENS_FORMAT_VERSION, TOKENS_FORMAT_VERSION);
   assert.equal(porte.EXTENSION_VERSION_TOKENS, EXTENSION_VERSION_TOKENS);
-  assert.deepEqual(porte.etatDuFormatDeTokens(avecMarque(3)), { etat: 'future', version: 3 });
+  assert.deepEqual(porte.etatDuFormatDeTokens(avecMarque(4)), { etat: 'future', version: 4 });
   assert.deepEqual(porte.etatDuFormatDeTokens(avecMarque(1)), { etat: 'ancienne', version: 1 });
   assert.deepEqual(porte.etatDuFormatDeTokens({}), { etat: 'origine' });
 });

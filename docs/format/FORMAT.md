@@ -1774,12 +1774,12 @@ groupes, puis les groupes de tokens :
 
 ```json
 {
-  "$extensions": { "com.ucm.formatVersion": 2 },
+  "$extensions": { "com.ucm.formatVersion": 3 },
   "primitives": { "terracota": { "600": { "$value": { "colorSpace": "srgb", "components": [0.7568627450980392, 0.26666666666666666, 0.054901960784313725], "alpha": 1 }, "$type": "color" } } }
 }
 ```
 
-La valeur est un entier positif, et la version courante est `2`. Un groupe ne
+La valeur est un entier positif, et la version courante est `3`. Un groupe ne
 porte jamais cette marque, et une propriété homonyme sous un groupe ne compte
 pas. Un fichier sans marque est dans la **forme d'origine**, celle que le plugin
 publiait avant la version `1` : couleur en hexadécimal `#rrggbb` ou
@@ -1837,6 +1837,7 @@ la variable Figma :
   finale, sans entrée d'extension.
 - **Dimension.** L'unité est toujours `px`. Zéro, une fraction et une valeur
   négative gardent leur nombre tel quel.
+- **Opacité.** Une variable d'opacité porte `$type: "number"` et une fraction de 0 à 1 en version 3. La valeur Figma de 70 s'écrit `0.7`, dans `$value`, les modes et les surcharges. Les alias gardent leurs références. Dans les versions 1 et 2 et la forme d'origine, la valeur d'une variable citée par `opacityReference` est un pourcentage à diviser par 100. En version 3, elle se lit directement. Le champ `opacity` de `com.ucm.aliasOpacity` reste une fraction dans toutes ces versions. La CLI écrit une feuille `number` telle quelle, car son type ne prouve aucune unité.
 - **Graisse.** Un nom de graisse connu est un nom que la table
   `poidsDeGraisse` de `@ucm-kit/core/format` traduit en poids : `Regular`
   donne `400`, `SemiBold` `600`. Une `STRING` rangée sous un segment
@@ -1897,7 +1898,7 @@ feuille porte `com.ucm.modes` :
 
 ```json
 "$extensions": {
-  "com.ucm.formatVersion": 2,
+  "com.ucm.formatVersion": 3,
   "com.ucm.axes": { "brand-tokens": { "modes": ["marque1", "marque-2"], "default": "marque1" } }
 }
 ```
@@ -1975,7 +1976,7 @@ chaque maillon. Ex. `lineheight` alias `spacing` (des px) → `dimension`, et no
 
 ```json
 {
-  "$extensions": { "com.ucm.formatVersion": 2 },
+  "$extensions": { "com.ucm.formatVersion": 3 },
   "primitives":  { "terracota": { "600": { "$value": { "colorSpace": "srgb", "components": [0.7568627450980392, 0.26666666666666666, 0.054901960784313725], "alpha": 1 }, "$type": "color" } } },
   "brands":      { "marque1": { "primary": { "600": { "$value": "{primitives.terracota.600}", "$type": "color" } } } },
   "brand-tokens":{ "primary": { "default": { "$value": "{brands.marque1.primary.600}", "$type": "color" } } },

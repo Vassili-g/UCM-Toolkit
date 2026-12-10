@@ -14,6 +14,7 @@ export type RaisonDuPied =
   | 'choix-non-lu'
   | 'depot-non-lu'
   | 'cible-illisible'
+  | 'library-illisible'
   | 'sans-sceau-valide'
   | 'declaration-illisible';
 
@@ -23,6 +24,7 @@ const TEXTE_DE_RAISON: Record<RaisonDuPied, string> = {
   'choix-non-lu': TEXTES.publication.raisons.choixNonLu,
   'depot-non-lu': TEXTES.publication.raisons.depotNonLu,
   'cible-illisible': TEXTES.publication.raisons.cibleIllisible,
+  'library-illisible': TEXTES.publication.raisons.libraryIllisible,
   'sans-sceau-valide': TEXTES.publication.raisons.sansSceauValide,
   'declaration-illisible': TEXTES.publication.raisons.declarationIllisible,
 };

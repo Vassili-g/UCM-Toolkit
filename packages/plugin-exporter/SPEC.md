@@ -583,6 +583,8 @@ La forme de `tokens.json` est décrite par [Partie 2 : Export
 tokens](../../docs/format/FORMAT.md#partie-2--export-tokens). Ce document garde la
 lecture des variables Figma, leurs collisions et leurs alias.
 
+L'export reconnaît une opacité par son scope `OPACITY` (ou `COLOR_OPACITY` rendu par l'API), sinon par le repli du segment `opacity` sans scope précis contraire. Une variable citée comme opacité par une couleur composée porte aussi cette unité. Ses maillons d'alias FLOAT gardent cette unité dans chaque mode et surcharge. Un scope précis contraire sur une variable publiée produit un point bloquant qui la nomme. La [forme publiée](../../docs/format/FORMAT.md#partie-2--export-tokens) fixe les fractions et la lecture des fichiers précédents.
+
 La vue Tokens affiche une carte cochable par collection locale dès l'ouverture.
 Chaque carte compte ses variables et ses constats. Une collection écartée porte
 « non publiée ». Un dossier exclu réduit le compte exporté. Les alertes du
@@ -824,6 +826,16 @@ library publiée au même préfixe qu'une autre collection publiée. Le second v
 de versions de library aux modes inconciliables : l'une a plusieurs modes, et
 leurs modes diffèrent. Deux collections locales de même préfixe gardent les
 constats des axes et des collisions de chemin.
+
+**La liste montre une carte par library.** `lireLesVariables` relève le nom de
+chaque library citée par `figma.teamLibrary` (permission `teamlibrary`), rapproché
+par `key` de collection ; sans entrée, ou sur erreur de l'API, la carte porte le
+nom de la collection distante. Une library arrive décochée (M13). Le nombre de
+variables qu'elle affiche, ses conflits de publication et les cibles de library
+illisibles que les valeurs exportées atteignent suivent le choix : le sandbox les
+recalcule dans `vueDuChoix` et les envoie par le message `vue-du-choix`. Une cible
+illisible atteinte depuis une valeur exportée désactive Publier (M15) ; une cible
+que seule une collection exclue atteint ne bloque rien.
 
 `buildLeaf` écrit `com.ucm.aliasOpacity` (`EXTENSION_ALIAS_OPACITE_TOKENS`) en
 dernier dans `$extensions`, par nom de mode normalisé, et pour les seuls modes

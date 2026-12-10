@@ -14,7 +14,7 @@ Sous-chemin sans dépendance Node ni Figma.
 - types.ts : schéma TypeScript du contrat
 - version.ts : `CONTRACT_VERSION`, seul endroit où elle est écrite
 - codes-de-diagnostic.ts : codes des pertes d'état d'une occurrence de pièce (`UCM_PIECE_SELECTION_NON_UNIQUE`, `UCM_PIECE_APPARIEMENT_AMBIGU`), que la validation et le moteur importent
-- tokens.ts : forme de tokens.json, `TOKENS_FORMAT_VERSION`, lecture de sa marque, et `valeurDuToken`, seule lecture d'une valeur `dimension` ou `color`
+- tokens.ts : forme de tokens.json, `TOKENS_FORMAT_VERSION`, lecture de sa marque, `fractionDOpaciteSelonVersion` pour les opacités de variables, et `valeurDuToken`, seule lecture d'une valeur `dimension` ou `color`
 - names.ts : `normalizeName`, `codeIdentifier`, `tokenCssVariable`
 - chemins-de-tokens.ts : chemin publié d’un token, commun aux plugins
 - axes-de-collections.ts : décision des axes de modes et de leurs collisions, que l'exporteur et le socle appellent

@@ -7,6 +7,8 @@ import {
   EXTENSION_MODES_TOKENS,
   EXTENSION_SELECTION_TOKENS,
   axeDesExtensions,
+  etatDuFormatDeTokens,
+  fractionDOpaciteSelonVersion,
 } from '@ucm-kit/core/format';
 import { cheminDeReference, collecterReferences, indexerTokensDtcg, referencesAbsentes, valeurDansLeContexte } from '@ucm-kit/core/lecteurs/navigateur';
 import type { SelectionDeTokens } from '@ucm-kit/core/format';
@@ -111,7 +113,8 @@ function calculerLaValeurFinale(document: Arbre, chemin: string, contexte: Conte
     if (typeof entree.opacityReference === 'string') {
       const cibleOpacite = cheminDeReference(entree.opacityReference);
       const lue = cibleOpacite === null ? null : valeurFinale(document, cibleOpacite, contexte, chaine);
-      if (typeof lue === 'number' && Number.isFinite(lue)) fraction = Math.min(1, Math.max(0, lue / 100));
+      const format = etatDuFormatDeTokens(document);
+      fraction = fractionDOpaciteSelonVersion(lue, 'version' in format ? format.version : undefined);
     } else if (entree.opacityReference === undefined && typeof entree.opacity === 'number') {
       fraction = entree.opacity;
     }

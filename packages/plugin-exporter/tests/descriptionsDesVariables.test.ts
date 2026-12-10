@@ -36,7 +36,7 @@ for (const description of ['', ' \t\n ']) {
   });
 }
 
-test('retirer les descriptions retrouve les octets du fichier avant le lot', () => {
+test('retirer les descriptions retrouve les octets du format 3', () => {
   const fichier = fichierDeVariables();
   for (const variable of fichier.variables) Object.assign(variable, { description: 'Description inventée' });
   const arbre = JSON.parse(construireLesTokens(lectureDuFichier(fichier)).content);
@@ -45,8 +45,8 @@ test('retirer les descriptions retrouve les octets du fichier avant le lot', () 
   assert.ok([...feuilles.values()].every((feuille) => (feuille as TokenDeDocument).$description === 'Description inventée'));
   const sansDescriptions = JSON.parse(JSON.stringify(arbre, (cle, valeur) => cle === '$description' ? undefined : valeur));
   const contenu = serializeJson(new Map(Object.entries(sansDescriptions)));
-  assert.equal(Buffer.byteLength(contenu), 6661);
-  assert.equal(createHash('sha256').update(contenu).digest('hex'), '57931e76c05cf52b2d29e207bbecfdf933f5c32f4c96079be4e905f64be5a0fd');
+  assert.equal(Buffer.byteLength(contenu), 6663);
+  assert.equal(createHash('sha256').update(contenu).digest('hex'), '68c14ba64dd5d692152551207924a03a85de1c8d35fce5c72aa83875ffeba9a3');
 });
 
 test('deux publications dont seule la description change donnent une feuille modifiée', () => {

@@ -121,7 +121,7 @@ lecteur doit pouvoir distinguer les deux sens.
 
 `tokens.json` porte sa version à la racine du document, dans
 `$extensions["com.ucm.formatVersion"]`. C'est un entier positif, et la version
-courante est `2`. Un fichier sans marque est dans la forme d'origine, que le
+courante est `3`. Un fichier sans marque est dans la forme d'origine, que le
 plugin publiait avant la version `1`. [FORMAT.md](./FORMAT.md#partie-2--export-tokens)
 décrit ces formes.
 
@@ -130,9 +130,9 @@ Le kit lit la marque avant tout token, et la classe en cinq états :
 | Valeur observée | État | Effet sur `ucm check` | Qui corrige |
 |---|---|---|---|
 | marque absente | `origine` | lecture du fichier | personne |
-| `2` | `courante` | lecture du fichier | personne |
-| `1` | `ancienne` | lecture du fichier | personne ; le prochain réexport monte la version |
-| entier supérieur à `2` | `future` | refus, avant la lecture des tokens | le mainteneur du repository, en mettant à jour les paquets UCM |
+| `3` | `courante` | lecture du fichier | personne |
+| `1` ou `2` | `ancienne` | lecture du fichier | personne ; le prochain réexport monte la version |
+| entier supérieur à `3` | `future` | refus, avant la lecture des tokens | le mainteneur du repository, en mettant à jour les paquets UCM |
 | toute autre valeur, ou un document ou `$extensions` qui n'est pas un objet | `invalide` | refus, avant la lecture des tokens | le designer, en relançant l'export des tokens |
 
 `VERSIONS_DE_TOKENS_LUES` porte la fenêtre, et elle est énumérée : un entier
@@ -160,6 +160,8 @@ build réussit. Le mainteneur d'un repository met donc à jour son lecteur de
 valeurs avant de fusionner le premier réexport d'une nouvelle version.
 
 ### L'ordre d'une nouvelle version du format de tokens
+
+La version 3 publie les opacités de variables en fractions. Le kit lit encore les versions 1 et 2 en pourcentages lorsqu'une couleur composée cite une variable par `opacityReference`. Le réexport conserve donc la couleur finale. La CLI recopie chaque feuille `number` sans inférence d'unité.
 
 1. Les trois paquets npm sortent ensemble, le kit en premier : un kit qui
    connaît la nouvelle version, et une CLI et un adaptateur qui l'épinglent.
