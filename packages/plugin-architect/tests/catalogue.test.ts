@@ -39,6 +39,23 @@ test('les collections theme, layout et components de la library sont lues par le
   assert.equal(variableDuCatalogue(catalogue, 'v-prim'), 'absente');
 });
 
+test('en structure libre, toutes les collections de la library sont lues, sans rôle, et le catalogue le dit', async () => {
+  const f = { teamLibrary: teamLibrary([
+    { key: 'cc', name: 'Couleurs', libraryName: 'Intencial', variables: [{ key: 'v-accent', name: 'carte/accent/fond', resolvedType: 'COLOR' }] },
+    { key: 'cm', name: 'Mesures', libraryName: 'Intencial', variables: [{ key: 'v-rayon', name: 'carte/rayon', resolvedType: 'FLOAT' }] },
+    { key: 'ca', name: 'Couleurs', libraryName: 'Autre', variables: [{ key: 'v-autre', name: 'x', resolvedType: 'COLOR' }] },
+  ]) };
+  const lecture = await lireLeCatalogueDeLibrary(f, 'Intencial', undefined, 'libre');
+  assert.equal(lecture.etat, 'lu');
+  if (lecture.etat !== 'lu') return;
+  const { catalogue } = lecture;
+  assert.equal(catalogue.architecture, 'libre');
+  assert.deepEqual(catalogue.collections.map((c) => [c.nom, c.role, c.etat]), [['Couleurs', null, 'lue'], ['Mesures', null, 'lue']]);
+  assert.deepEqual(catalogue.variables.map((v) => [v.cle, v.collection, v.etat]), [['v-accent', 'cc', 'non-chargee'], ['v-rayon', 'cm', 'non-chargee']]);
+  const ucm = await lireLeCatalogueDeLibrary(f, 'Intencial');
+  assert.ok(ucm.etat === 'lu' && ucm.catalogue.architecture === undefined && ucm.catalogue.collections.length === 0, 'en structure UCM, une collection au nom quelconque reste hors du catalogue');
+});
+
 test('une collection illisible d’une couche lue est inaccessible', async () => {
   const f = { teamLibrary: teamLibrary([{ key: 'ct', name: 'theme', libraryName: 'L', leve: true }, { key: 'cl', name: 'layout', libraryName: 'L', variables: [] }]) };
   const lecture = await lireLeCatalogueDeLibrary(f, 'L');

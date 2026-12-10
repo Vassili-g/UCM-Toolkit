@@ -378,7 +378,7 @@ test('la sélection d’un composant lance une seule lecture ; une lecture réce
   assert.equal(journal.inventaires, 2);
 });
 
-test('rien ne se lit sans composant ni hors d’un fichier UCM', async () => {
+test('rien ne se lit sans composant', async () => {
   const journal = neuf();
   const figma = figmaDe(journal, bibliothequeDe());
   const racine = (figma as unknown as { root: { getSharedPluginData(): string } }).root;
@@ -390,13 +390,23 @@ test('rien ne se lit sans composant ni hors d’un fichier UCM', async () => {
   await lire(1);
   selection.push({ id: 'cadre', type: 'FRAME', name: 'Cadre', parent: { id: 'page', type: 'PAGE', parent: null } });
   await lire(2);
-  selection[0] = { id: 'jeu', type: 'COMPONENT_SET', name: 'Alert', parent: null, children: [] };
-  racine.getSharedPluginData = () => JSON.stringify({ version: 1, ucm: false });
-  await lire(3);
-  racine.getSharedPluginData = () => '';
-  await lire(4);
   await attendre(30);
   assert.equal(journal.inventaires, 0);
+});
+
+test('hors structure UCM (déclaration libre ou absente), la sélection d’un composant lance aussi la lecture (P46)', async () => {
+  for (const declaration of [JSON.stringify({ version: 1, ucm: false }), '']) {
+    abandonnerLesLibrariesAnticipees();
+    const journal = neuf();
+    const figma = figmaDe(journal, bibliothequeDe());
+    const racine = (figma as unknown as { root: { getSharedPluginData(): string } }).root;
+    racine.getSharedPluginData = () => declaration;
+    const selection: unknown[] = [{ id: 'jeu', type: 'COMPONENT_SET', name: 'Alert', parent: null, children: [] }];
+    Object.assign(figma, { currentPage: { selection }, getNodeByIdAsync: async () => null, getStyleByIdAsync: async () => null });
+    await traiterLeComposant({ type: 'lire-composant', demande: 1, calque: null }, contexteDe(figma).contexte);
+    await attendre(30);
+    assert.equal(journal.inventaires, 1, `déclaration ${JSON.stringify(declaration)}`);
+  }
 });
 
 test('la sortie de l’analyse est celle de l’analyse sans anticipation, que la liste ait changé ou non', async () => {

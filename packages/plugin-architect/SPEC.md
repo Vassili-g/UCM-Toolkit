@@ -63,12 +63,28 @@ La navigation ne réserve aucun nom de collection, de groupe ou de mode. Une
 collection unique, des alias internes, plusieurs axes de modes et des
 valeurs directes sont des cas ordinaires.
 
-Les corrections, l'analyse d'un composant et la préparation suivent
-l'architecture UCM complète, et seulement dans un fichier qui la déclare. La
+Les corrections de structure, la préparation et le sceau suivent l'architecture
+UCM complète, et seulement dans un fichier qui la déclare. L'analyse d'un composant
+a une forme réduite hors UCM (« Structure libre » ci-dessous). La
 déclaration se règle dans la Configuration (« Ce fichier suit l’architecture
 UCM »). Un fichier dont la déclaration est absente ou libre montre une alerte
 à la place des onglets de la barre latérale ; ses noms restent ceux
 d'aujourd'hui.
+
+### Structure libre
+
+Dans un fichier dont `documentEnUcmComplet` est faux, l'analyse du mode Composant
+s'exécute et ne garde que les constats de `CONSTATS_DE_LA_STRUCTURE_LIBRE` du kit
+(C24, C25, C29, C81), à l'écran et dans les corrections retenues pour Appliquer ;
+une correction ou une question suit son constat. Le message `analyse` porte
+`architecture: 'libre'`. Aucune clé d'Ignorer rangée ne s'applique, et aucun sceau
+ni aucune marque ne se pose. Le catalogue de la library garde toutes ses
+collections, sans rôle, et dit `architecture: 'libre'`. La lecture anticipée des
+libraries part comme en structure UCM.
+
+Appliquer écrit les corrections de sorte `liaison`, par le même chemin
+qu'en structure UCM (relecture, import par clé, un point d'annulation). Les sortes
+`delier`, `regles`, `nom-de-valeur` et `exposition-instance` sont sautées `non-ucm`.
 
 L'arbre suit la distinction Figma entre collections et groupes. Un groupe
 vient des segments `/` du nom Figma, et de rien d'autre :
@@ -732,7 +748,7 @@ chemin de calque. Le contrat d'Icon garde sa couleur d'aperçu comme repli réel
 les règles ne sont pas lues (moteur partiel, lecture refusée), l'analyse passe `'inconnus'` : aucun layer qu'une règle peut viser ne
 reçoit de proposition, et le constat le dit (`reglesIconesNonLues`). L'analyse retient ces noms pour la Préparation. Le
 catalogue ne se passe qu'en architecture UCM, où le segment d'élément commun aux tokens liés au layer est proposé comme nom ; en structure
-libre, C89 n'a que des questions. Chaque constat vaut dans les deux architectures. Une correction exacte (`corrections` du
+libre, C89 n'a que des questions. Hors structure UCM, l'écran ne reçoit aucun de ces trois constats, car l'analyse ne garde que ceux de la structure libre (« Structure libre »). Une correction exacte (`corrections` du
 constat, sorte `nom-de-calque`) est retenue dans l'analyse sous son identifiant. Une cible sans nom unique est une question à champ
 libre (`question.saisie`), répondue par cible sous la clé `cleDeCible` : le sandbox valide le nom saisi par `validerUnNomDeCalque`
 avec le type de chaque calque de la cible, rend le refus (`vide`, `barre-oblique`, `nom-par-defaut`) sans rien retenir, ou retient la correction

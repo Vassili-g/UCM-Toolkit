@@ -41,8 +41,8 @@
  * `utilisable` pour le sujet. Un clic Analyser la prend au premier plan (`EtatDeLaPrelecture.adopter`) ; une écriture du plugin ou un
  * événement du document la lève.
  */
-import { adapterLesExpositionsIcones } from '@ucm-kit/core/controles';
-import { documentEnUcmComplet } from '@ucm-kit/core/referentiel';
+import { adapterLesExpositionsIcones, CONSTATS_DE_LA_STRUCTURE_LIBRE } from '@ucm-kit/core/controles';
+import { documentEnUcmComplet, type ArchitectureDuFichier } from '@ucm-kit/core/referentiel';
 import {
   calquesDuReleve, controlerCouchesParEtapes, controlerLAccessibiliteParEtapes, controlerLeContrasteDeLaPieceParEtapes, controlerLeNommageDesCalques, controlerLaStructureParEtapes, controlerLaTypographieParEtapes, controlerLeThemeParEtapes, controlerMappingParEtapes, controlerNommageParEtapes, controlerOublisParEtapes, estUnePieceInterne, sansLaCascadeDesVariants, sansLesConstatsDesIconesCorrigees, clesDesCandidatsDeRepliDeLAncienneLibrary, clesDesTokensDeCouleurAttendus, clesDesVariablesDeLayoutDesAliasDeComposant, clesDesTokensDeTailleAttendus, proposerLesCorrectionsParEtapes, tokensDuComposant,
   type CatalogueDeReference, type Constat, type ContexteDHote, type Correction, type CouleurDePieceJugee, type OccurrenceDeContraste, type LiaisonLue, type LibrariesActives, type ReleveDeComposant,
@@ -1272,6 +1272,12 @@ function librariesActivesDe(lecture: Extract<LectureDesLibraries, { etat: 'lue' 
   };
 }
 
+/** L'architecture du catalogue de la library : une déclaration que Figma refuse de lire ne dit pas que le fichier est libre. */
+function architectureLue(figma: PluginAPI): 'ucm' | 'libre' {
+  try { return documentEnUcmComplet(figma.root) ? 'ucm' : 'libre'; }
+  catch { return 'ucm'; }
+}
+
 async function catalogueSansFonds(releve: ReleveDeComposant, jeton: JetonDAnnulation, contexte: Contexte, cooperation?: ContexteCooperatif, libraries?: LibrariesEnAvance, inventaires?: InventairesDeLaDemande, options: OptionsDeCatalogue = {}, retenues: { actives?: LibrariesActives } = {}): Promise<CatalogueDeReference> {
   const { figma } = contexte;
   const liaisons = liaisonsParCle(releve);
@@ -1293,7 +1299,7 @@ async function catalogueSansFonds(releve: ReleveDeComposant, jeton: JetonDAnnula
       retenues.actives = librariesActivesDe(lecture);
       const choisie = libraryDeReference(lecture.collections, liaisons, lireLaLibraryRangee(figma));
       if (choisie !== null) {
-        const catalogue = await lireLeCatalogueDeLibrary(figma as unknown as PortDeBibliotheque, choisie, lecture);
+        const catalogue = await lireLeCatalogueDeLibrary(figma as unknown as PortDeBibliotheque, choisie, lecture, architectureLue(figma));
         if (catalogue.etat === 'lu') {
           // C29 compare les valeurs en dur aux tokens de taille du composant : on charge celles-là, et chargerLesValeurs suit leurs alias.
           const tailles = mesurerSousCompteur('msTokensDeTailleCatalogue', () => clesDesTokensDeTailleAttendus(releve, catalogue.catalogue));
@@ -1322,8 +1328,7 @@ async function catalogueSansFonds(releve: ReleveDeComposant, jeton: JetonDAnnula
     sansImport: options.sansImport,
     importEvite: () => options.importsEvites?.(1),
   });
-  const architecture = documentEnUcmComplet(figma.root) ? 'ucm' : 'libre';
-  return catalogueDuFichier({ collections: [...(lues?.collections.values() ?? [])], variables: [...(lues?.variables.values() ?? [])], manquees: [...(lues?.manquees.values() ?? [])] }, architecture);
+  return catalogueDuFichier({ collections: [...(lues?.collections.values() ?? [])], variables: [...(lues?.variables.values() ?? [])], manquees: [...(lues?.manquees.values() ?? [])] }, architectureLue(figma));
 }
 
 /**
@@ -2029,6 +2034,18 @@ export function informationDuPremierVariant(releve: Pick<ReleveDeComposant, 'var
   };
 }
 
+/** La déclaration d'architecture du fichier ; `illisible` quand Figma refuse de la lire. */
+function declarationDuFichier(figma: PluginAPI): ArchitectureDuFichier {
+  try { return lireLaDeclaration(figma); }
+  catch { return 'illisible'; }
+}
+
+/**
+ * Hors structure UCM, l'écran ne reçoit que les constats de la structure libre : une correction ou une question suit son constat, et
+ * les autres familles (thème, structure, règles, accessibilité) restent calculées mais jamais montrées (P46, règle du plan).
+ */
+const constatsDeLaStructureLibre = (constats: readonly Constat[]): readonly Constat[] => constats.filter(({ code }) => CONSTATS_DE_LA_STRUCTURE_LIBRE.includes(code));
+
 /** L'unique constat d'une analyse arrêtée : le code C42 sert de réserve à la famille `export`. */
 function bloquant(message: string): Constat {
   return { id: 'export:arret', code: 'C42', type: 'bloquant', famille: 'export', variants: [], layers: [], faits: { message } };
@@ -2197,6 +2214,13 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
     return lancee;
   };
   let identite: IdentiteDAnalyse | null = null;
+  // La déclaration que l'analyse a lue, posée avec les contrôles : avant elle, `horsUcm` relit le fichier.
+  let declarationLue: ArchitectureDuFichier | null = null;
+  // Une déclaration illisible ou d'une version plus récente ne dit pas que le fichier est libre : l'analyse y reste complète (`declarationIncertaine`).
+  const horsUcm = (): boolean => {
+    const declaration = declarationLue ?? declarationDuFichier(contexte.figma);
+    return declaration === 'absente' || declaration === 'libre';
+  };
   let revision: RevisionDAnalyse | null = null;
   let catalogueLu: CatalogueDeReference | null = null;
   let noeudDuSujet: string | null = null;
@@ -2250,7 +2274,7 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
       envoyee.envois['resultat-final'] = Date.now();
       if (tous.length && envoyee.envois['premiers-constats'] === undefined) envoyee.envois['premiers-constats'] = Date.now();
     }
-    emettre({ type: 'analyse', analyse: identite as IdentiteDAnalyse, ...(demande.demande !== undefined ? { demande: demande.demande } : {}), statut, ...sortie, ...(causes.length > 0 ? { causes } : {}), progression: { phase: 'projection', fraction: 1 }, ...(mesure ? { mesure } : {}) });
+    emettre({ type: 'analyse', analyse: identite as IdentiteDAnalyse, ...(demande.demande !== undefined ? { demande: demande.demande } : {}), statut, architecture: horsUcm() ? 'libre' : 'ucm', ...sortie, ...(causes.length > 0 ? { causes } : {}), progression: { phase: 'projection', fraction: 1 }, ...(mesure ? { mesure } : {}) });
     // Les propositions retirées partent avec les ignorés : sans elles, une nouvelle analyse rendrait la correction ou la question.
     if (releve !== null) {
       const justifications = lireLesJustificationsDesIgnores(contexte.figma);
@@ -2404,10 +2428,8 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
     // Lue une fois, avant le moteur qui part pendant le catalogue. Une déclaration que Figma refuse de lire, illisible ou d'une version plus
     // récente ne dit pas que le fichier est libre : les familles thème et structure tournent, et l'analyse dit qu'elle n'a pas pu juger si le
     // fichier suit UCM.
-    const declaration = (() => {
-      try { return lireLaDeclaration(contexte.figma); }
-      catch { return 'illisible' as const; }
-    })();
+    const declaration = declarationDuFichier(contexte.figma);
+    declarationLue = declaration;
     const lancerLeMoteur = (nature: 'attente' | 'parallele') => attendrePourLaMesure(
       () => lecteurs.moteur(sujet, jeton, contexte, (nom) => { if (annonces.ouvert) courant.progresser?.(nom); else annonces.vues.push(nom); }, cooperation, inventaires),
       nature, 'moteur',
@@ -2496,7 +2518,8 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
     // Les ignorés se lisent avant le premier envoi : le provisoire dit déjà lesquels ne comptent pas. Son étape garde leur coût hors du dernier contrôle.
     etape('provisoire');
     const rangees = await attendrePourLaMesure(async (): Promise<readonly string[]> => {
-      if (!lecteurs.ignores) return [];
+      // Hors structure UCM, Ignorer n'existe pas : les clés qu'un fichier d'avant a rangées ne cachent aucun constat.
+      if (!lecteurs.ignores || horsUcm()) return [];
       const lues: unknown = await lecteurs.ignores(contexte).catch((): undefined => undefined);
       if (Array.isArray(lues)) return lues as readonly string[];
       lecturesRefusees.push('ignores');
@@ -2510,7 +2533,7 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
     const provisoires = hotes?.hote ? sansLesCouleursDeLaPieceAJuger(controles) : controles;
     emettre({
       type: 'analyse-provisoire', analyse: identite, ...(demande.demande !== undefined ? { demande: demande.demande } : {}),
-      constats: provisoires, ignores: separerLesIgnores(provisoires, rangees).ignores, lecture: releve.lecture, variants: releve.variants.map(({ id, nom }) => ({ id, nom })),
+      constats: horsUcm() ? constatsDeLaStructureLibre(provisoires) : provisoires, ignores: separerLesIgnores(provisoires, rangees).ignores, lecture: releve.lecture, variants: releve.variants.map(({ id, nom }) => ({ id, nom })),
       ...(hotes ? { hotes: hotes.resume } : {}),
     });
     await cooperation.cederSiBesoin();
@@ -2615,7 +2638,8 @@ async function analyser(contexte: Contexte, lecteurs: Lecteurs, demandeRecue: Ex
       retenirLeMaximum('entreesDuJournal', journal?.depuis(0).length ?? 0);
     }
     if (!discrete) poserLesRetenues();
-    rendre(statutFinal, visibles, releve, ignores, tous, propositionsRetirees(rangees), causes);
+    // Le seul filtre de la structure libre : ce qui part à l'écran, et ce que `retenirLesCorrections` garde pour Appliquer.
+    rendre(statutFinal, horsUcm() ? constatsDeLaStructureLibre(visibles) : visibles, releve, ignores, horsUcm() ? constatsDeLaStructureLibre(tous) : tous, propositionsRetirees(rangees), causes);
     // La capture suit l'envoi de la trace et garde la place d'opération : une écriture demandée pendant ce temps rend `occupe`.
     await capturerSiDemande(demande, contexte, { noeud: sujet.noeud, page: pageDuNoeud(sujet.noeud, contexte.figma.currentPage), imports: importsEnregistres });
   } catch (erreur) {

@@ -57,7 +57,7 @@ function lecteurs(releve: ReleveDeComposant, reglesLues?: Partial<ReleveDesRegle
 
 async function analyser(options: { architecture?: 'ucm' | 'absente'; releve?: ReleveDeComposant; regles?: Partial<ReleveDesRegles> } = {}) {
   const envoyes: PluginMessage[] = [];
-  const declaration = options.architecture === 'ucm' ? JSON.stringify({ version: 1, ucm: true }) : '';
+  const declaration = options.architecture === 'absente' ? '' : JSON.stringify({ version: 1, ucm: true });
   const contexte: Contexte = { figma: { root: { getSharedPluginData: () => declaration } } as unknown as PluginAPI, envoyer: (message) => envoyes.push(message), surveillerLeDocument() {} };
   await traiterAvec(lecteurs(options.releve ?? composantInvente(), options.regles))({ type: 'analyser', demande: 1 }, contexte);
   const final = envoyes.find((message): message is Extract<PluginMessage, { type: 'analyse' }> => message.type === 'analyse');
@@ -72,24 +72,27 @@ async function analyser(options: { architecture?: 'ucm' | 'absente'; releve?: Re
 
 beforeEach(() => reinitialiserLAnalyse());
 
-for (const architecture of ['absente', 'ucm'] as const) {
-  test(`une analyse ${architecture === 'ucm' ? 'en structure UCM' : 'en structure libre'} d’un composant aux noms par défaut rend C89 avec ses lignes, C90 et C91`, async () => {
-    const { constat } = await analyser({ architecture });
-    const c89 = constat('C89');
-    assert.equal(c89.famille, 'export');
-    assert.equal(c89.faits.proprietaire, 'x-badge');
-    assert.equal(c89.faits.calques, 1);
-    assert.equal(c89.faits.calque1, 'Frame 12');
-    assert.equal(c89.faits.type1, 'FRAME');
-    assert.equal(c89.faits.variants1, 'Size=sm, Size=lg');
-    assert.deepEqual([...c89.layers].sort(), ['v1-frame', 'v2-frame']);
-    assert.equal(constat('C90').faits.texte1, 'Click me');
-    assert.equal(constat('C90').faits.reference1, 'Label#234:0');
-    assert.equal(constat('C91').faits.reference1, 'Show icon#9:0');
-  });
-}
+test('une analyse d’un composant aux noms par défaut rend C89 avec ses lignes, C90 et C91', async () => {
+  const { constat } = await analyser();
+  const c89 = constat('C89');
+  assert.equal(c89.famille, 'export');
+  assert.equal(c89.faits.proprietaire, 'x-badge');
+  assert.equal(c89.faits.calques, 1);
+  assert.equal(c89.faits.calque1, 'Frame 12');
+  assert.equal(c89.faits.type1, 'FRAME');
+  assert.equal(c89.faits.variants1, 'Size=sm, Size=lg');
+  assert.deepEqual([...c89.layers].sort(), ['v1-frame', 'v2-frame']);
+  assert.equal(constat('C90').faits.texte1, 'Click me');
+  assert.equal(constat('C90').faits.reference1, 'Label#234:0');
+  assert.equal(constat('C91').faits.reference1, 'Show icon#9:0');
+});
 
-test('en structure libre, C89 garde une question sans candidat d’élément : une cible par frame, rien de proposé d’avance', async () => {
+test('hors structure UCM, l’analyse ne montre aucun constat de nom de layer : seuls ceux de la structure libre partent (P46)', async () => {
+  const { constats } = await analyser({ architecture: 'absente' });
+  assert.deepEqual(constats.filter(({ code }) => code === 'C89' || code === 'C90' || code === 'C91'), []);
+});
+
+test('sans catalogue, C89 garde une question sans candidat d’élément : une cible par frame, rien de proposé d’avance', async () => {
   const { constat } = await analyser();
   const c89 = constat('C89');
   assert.equal(c89.corrections, undefined);

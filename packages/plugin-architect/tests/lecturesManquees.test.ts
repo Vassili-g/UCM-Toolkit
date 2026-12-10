@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test, { beforeEach } from 'node:test';
 
 import type { CatalogueDeReference, ReleveDeComposant } from '@ucm-kit/core/controles';
-import { CLE_ARCHITECTURE_DU_FICHIER, CLES_D_ARCHITECT } from '@ucm-kit/core/referentiel';
+import { CLE_ARCHITECTURE_DU_FICHIER, CLES_D_ARCHITECT, texteDeLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
 import type { ResultatSansPublication } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
 import type { ResultatInterne } from 'ucm-plugin-socle/src/composant/analyse/resultat';
 
@@ -12,6 +12,7 @@ import { lireLeReleve } from '../src/releveDuComposant';
 import { catalogueDeFigma, informationDuPremierVariant, reinitialiserLAnalyse, traiterAvec, type Lecteurs, type SujetAAnalyser } from '../src/sandbox/analyse';
 import type { Contexte } from '../src/sandbox/contexte';
 import { atelierDeCalques, collectionFigma, portDeTest, variableFigma } from './figmaDeTest';
+import { racineEnUcm } from './outils/declarationDuFichier';
 
 const alias = (id: string) => ({ type: 'VARIABLE_ALIAS', id });
 const boite = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
@@ -117,7 +118,7 @@ interface Refus {
 
 async function statutAvec(lecture: Partial<ReleveDeComposant['lecture']>, refus: Refus = {}) {
   const envoyes: PluginMessage[] = [];
-  const contexte: Contexte = { figma: { root: { getSharedPluginData: () => '' } } as unknown as PluginAPI, envoyer: (m) => envoyes.push(m), surveillerLeDocument() {} };
+  const contexte: Contexte = { figma: { root: racineEnUcm } as unknown as PluginAPI, envoyer: (m) => envoyes.push(m), surveillerLeDocument() {} };
   const lecteurs: Lecteurs = {
     async sujet() {
       return { cle: 'Alert', noeud: { id: 'jeu-Alert' } as never, noeuds: ['jeu-Alert', 'v-Alert'] } satisfies SujetAAnalyser;
@@ -216,7 +217,7 @@ async function analyseDuFichier({ declaration, library, lecteurs: remplaces = {}
   const envoyes: PluginMessage[] = [];
   envoyesDeLaDerniereAnalyse = envoyes;
   const donnees = (cle: string): string => {
-    if (cle === CLE_ARCHITECTURE_DU_FICHIER) return typeof declaration === 'function' ? declaration() : declaration ?? '';
+    if (cle === CLE_ARCHITECTURE_DU_FICHIER) return typeof declaration === 'function' ? declaration() : declaration ?? texteDeLArchitectureDuFichier(true);
     return cle === CLES_D_ARCHITECT.libraryChoisie ? library ?? '' : '';
   };
   const contexte: Contexte = { figma: { root: { getSharedPluginData: (_espace: string, cle: string) => donnees(cle) } } as unknown as PluginAPI, envoyer: (m) => envoyes.push(m), surveillerLeDocument() {} };

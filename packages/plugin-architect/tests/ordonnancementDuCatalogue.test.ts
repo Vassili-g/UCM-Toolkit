@@ -17,6 +17,7 @@ import {
 } from '../src/sandbox/analyse';
 import type { Contexte } from '../src/sandbox/contexte';
 import { fabriquerLeMonde } from './outils/mondeFabrique';
+import { racineEnUcm } from './outils/declarationDuFichier';
 
 beforeEach(() => { reinitialiserLAnalyse(); oublierLIndexDuDocument(); });
 
@@ -72,7 +73,7 @@ function monter(options: { fermeture?: Promise<void>; moteur?: (jeton: { readonl
     async ignores() { ordre.push('ignores'); return []; },
   };
   const envoyes: PluginMessage[] = [];
-  const contexte: Contexte = { figma: { root: { getSharedPluginData: () => '' } } as unknown as PluginAPI, envoyer: (m) => envoyes.push(m), surveillerLeDocument() {} };
+  const contexte: Contexte = { figma: { root: racineEnUcm } as unknown as PluginAPI, envoyer: (m) => envoyes.push(m), surveillerLeDocument() {} };
   return { ordre, lectures, envoyes, contexte };
 }
 

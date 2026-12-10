@@ -17,6 +17,7 @@ import {
   type DependancesDuMoteur, type EtatDeLEntree, type Lecteurs,
 } from '../src/sandbox/analyse';
 import type { Contexte } from '../src/sandbox/contexte';
+import { racineEnUcm } from './outils/declarationDuFichier';
 
 /** Le fichier simulé : chaque lecteur en rend une copie, jamais l'objet lui-même, pour que seule une comparaison profonde dise l'égalité. */
 interface Fichier {
@@ -86,7 +87,7 @@ interface Banc {
 
 function banc(): Banc {
   const envoyes: PluginMessage[] = [];
-  return { envoyes, contexte: { figma: { root: { getSharedPluginData: () => '' } } as unknown as PluginAPI, envoyer: (m) => envoyes.push(m), surveillerLeDocument() {} } };
+  return { envoyes, contexte: { figma: { root: racineEnUcm } as unknown as PluginAPI, envoyer: (m) => envoyes.push(m), surveillerLeDocument() {} } };
 }
 
 interface Appels {

@@ -20,6 +20,7 @@ import { traiterAvec as traiterLaPreparation, type Acces } from '../src/sandbox/
 import { traiter as traiterLesQuestions } from '../src/sandbox/questions';
 import { poserLeDom } from '../../plugin-socle/tests/aides/domDeTest';
 import { atelierDEcriture } from './figmaDeTest';
+import { racineEnUcm } from './outils/declarationDuFichier';
 
 poserLeDom();
 
@@ -45,7 +46,7 @@ function lecteursDe(releve: ReleveDeComposant, noeuds: string[], options: { regl
 }
 
 function nouveauContexte(envoyes: PluginMessage[], extras: Record<string, unknown> = {}): Contexte {
-  return { figma: { root: { getSharedPluginData: () => '' }, ...extras } as unknown as PluginAPI, envoyer: (m) => envoyes.push(m), surveillerLeDocument() {} };
+  return { figma: { root: racineEnUcm, ...extras } as unknown as PluginAPI, envoyer: (m) => envoyes.push(m), surveillerLeDocument() {} };
 }
 
 async function analyser(lecteurs: Lecteurs, contexte: Contexte, envoyes: PluginMessage[]): Promise<Extract<PluginMessage, { type: 'analyse' }>> {

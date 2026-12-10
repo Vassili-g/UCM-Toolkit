@@ -243,7 +243,6 @@ const identifiantDeLaLiaison = (alias: unknown): string | null => (estUnObjet(al
  * Rend la cible fraîche, avec le tableau de peintures actuel, ou le motif du saut.
  */
 function relireSansAttendre(api: ApiDeLiaisons, layer: LayerEcrivable, correction: Correction, lue: Cible, liee: VariableLiee | null | undefined): Cible | MotifDeLiaisonSaute {
-  if (!documentEnUcmComplet(api.root)) return 'non-ucm';
   if (layer.removed) return 'objet-change';
   const { axes } = correction.aRelire;
   if (axes && !axesEgaux(axes, valeursDuVariant(layer))) return 'objet-change';
@@ -259,16 +258,14 @@ function relireSansAttendre(api: ApiDeLiaisons, layer: LayerEcrivable, correctio
 
 /**
  * Applique les corrections de sorte `liaison`, une à la fois, sans point
- * d'annulation. Les autres sortes sont ignorées.
+ * d'annulation. Les autres sortes sont ignorées. Aucune garde de déclaration : une liaison s'écrit aussi hors structure UCM
+ * (P46), où la correction vient d'une analyse qui ne garde que les constats de la structure libre.
  */
 export async function ecrireLesLiaisons(corrections: readonly Correction[], api: ApiDeLiaisons = apiDeFigma()): Promise<ResultatDEcritureDesLiaisons> {
   const ecrites: string[] = [];
   const sautees: LiaisonSautee[] = [];
   const aEcrire = corrections.filter((correction) => correction.sorte === 'liaison');
   if (aEcrire.length === 0) return { ecrites, sautees };
-  if (!documentEnUcmComplet(api.root)) {
-    return { ecrites, sautees: aEcrire.map(({ id }) => ({ id, motif: 'non-ucm' })) };
-  }
 
   let locales: Promise<ReadonlyArray<{ readonly key: string }>> | null = null;
   const cibles = new Map<string, Promise<object | null>>();
@@ -395,11 +392,11 @@ export interface OptionsDuLot {
  * valeurs du variant, que le renommage change.
  */
 export async function ecrireLeLot(corrections: readonly Correction[], options: OptionsDuLot = {}, api: ApiDeLiaisons = apiDeFigma()): Promise<ResultatDUnLot> {
-  // Hors UCM, Architect ne fait que naviguer : ni liaison, ni instance de règles, ni nom de valeur. Seul le nom d'un calque s'écrit :
-  // il ne touche aucun token (recherche P37, section 6), et `ecrireLesNomsDeCalques` ne lit pas la déclaration du fichier.
+  // Hors UCM, Architect écrit les liaisons (P46) et le nom d'un calque, qui ne touche aucun token (recherche P37, section 6) : `ecrireLesNomsDeCalques`
+  // ne lit pas la déclaration du fichier. Les instances de règles, les noms de valeur, les liaisons sans effet et les expositions restent refusés `non-ucm`.
   const horsUcm = !documentEnUcmComplet(api.root);
-  const visees = horsUcm ? corrections.filter((correction) => correction.sorte === 'liaison' || correction.sorte === 'delier' || correction.sorte === 'regles' || correction.sorte === 'nom-de-valeur' || correction.sorte === 'exposition-instance') : [];
-  const liaisons = horsUcm ? { ecrites: [] as string[], sautees: [] as LiaisonSautee[] } : await ecrireLesLiaisons(corrections, api);
+  const visees = horsUcm ? corrections.filter((correction) => correction.sorte === 'delier' || correction.sorte === 'regles' || correction.sorte === 'nom-de-valeur' || correction.sorte === 'exposition-instance') : [];
+  const liaisons = await ecrireLesLiaisons(corrections, api);
   const deliees = horsUcm ? { ecrites: [] as string[], sautees: [] as LiaisonSautee[] } : await ecrireLesLiaisonsSansEffet(corrections, api);
   const regles = horsUcm ? { ecrites: [] as string[], sautees: [] as ReglesSautees[], peutAvoirEcrit: undefined } : await ecrireLesRegles(corrections, options.annoncer, options.modeles, options.portDeRegles);
   const noms = horsUcm ? { ecrites: [] as string[], sautees: [] as LiaisonSautee[] } : await ecrireLesNomsDeValeurs(corrections, api as unknown as ApiDeNomsDeValeurs);

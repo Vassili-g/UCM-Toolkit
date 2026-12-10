@@ -11,6 +11,7 @@ import { catalogueDeFigma } from '../src/sandbox/analyse';
 import type { Contexte } from '../src/sandbox/contexte';
 import { carteDAFaire, estAFaire } from '../src/ui/ignores/modele';
 import { collectionFigma, portDeTest, variableFigma } from './figmaDeTest';
+import { racineEnUcm } from './outils/declarationDuFichier';
 import { statutDe } from './outils/statutDeCarte';
 
 const dimensions = { x: 0, y: 0, largeur: 20, hauteur: 20 };
@@ -53,7 +54,7 @@ function contexteDeLibrary(composants: { leve?: boolean; importable?: boolean })
   const rayon = { ...variableFigma('VariableID:v-rayon/1:4', 'comp', 'alert/size/radius', 'FLOAT', { 'comp:Valeur': 4 }, true), key: 'v-rayon' };
   const { port } = portDeTest([], [], [], [collectionFigma('lay', 'layout', ['Valeur'], [], true), collectionFigma('comp', 'components', ['Valeur'], [], true)],
     { importables: composants.importable === false ? [taille, fond, rayon] : [taille, fond, marge, rayon] });
-  const root = { getSharedPluginData: () => '' };
+  const root = racineEnUcm;
   return { figma: { teamLibrary, root, variables: port } as never } as unknown as Contexte;
 }
 
