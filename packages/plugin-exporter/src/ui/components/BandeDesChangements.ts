@@ -87,7 +87,7 @@ function modeDeLaLigne(entree: ChangementDeToken): string {
   return modes[0] ?? '';
 }
 
-/** Un hexadécimal à huit chiffres se lit sans son opacité pleine : « #AABBCCFF » devient « #AABBCC ». */
+/** Un hexadécimal à huit chiffres se lit sans son opacité pleine : « #aabbccff » devient « #aabbcc ». */
 const hexaLisible = (hexa: string): string => (hexa.length === 9 && hexa.toUpperCase().endsWith('FF') ? hexa.slice(0, 7) : hexa);
 
 function pastilleDe(hexa: string): HTMLElement {
