@@ -15,6 +15,19 @@ export const TEXTES = {
     /** L'étape d'une boucle de lecture : « Lecture des variants, 4 sur 12 ». Le point de suspension de l'étape tombe. */
     lecture: (etape: string, fait: number, total: number) => `${etape.replace(/…$/, '')}, ${fait} sur ${total}`,
   },
+  tokens: {
+    dossiers: 'Dossiers',
+    modes: 'Modes',
+    extensions: 'Collections étendues',
+    parDefaut: 'par défaut',
+    modeParDefaut: 'Le mode par défaut est toujours publié.',
+    collectionDeclaree: 'Le dépôt utilise les modes de cette collection. Elle reste donc publiée.',
+    modeDeclare: 'Le dépôt utilise ce mode. Il reste donc publié.',
+    dernierDossier: 'Le dépôt utilise les modes de cette collection. Gardez au moins un dossier coché.',
+    extensionEcartee: 'Sa collection parente est décochée. Cochez-la d’abord pour publier celle-ci.',
+    dossierCite: (nombre: number, nom: string) => `${nombre} ${nombre === 1 ? 'variable emploie' : 'variables emploient'} ${nom}.`,
+    valeurConservee: (nombre: number) => nombre === 1 ? 'Elle garde sa valeur.' : 'Elles gardent leur valeur.',
+  },
   publication: {
     publier: 'Publier',
     telecharger: 'Télécharger',

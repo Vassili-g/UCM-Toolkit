@@ -11,6 +11,14 @@ import { creerChevron } from './Chevron';
 
 export type EtatDeCase = 'coche' | 'vide' | 'partiel';
 
+/** Le titre discret d'un groupe de rangées, dans le corps d'une carte. */
+export function creerTitreDeRangees(texte: string): HTMLParagraphElement {
+  const titre = document.createElement('p');
+  titre.className = 'sous';
+  titre.textContent = texte;
+  return titre;
+}
+
 /** Le nom et les lignes grises de la tête, dans les classes du langage visuel. */
 export function creerPileDeCarte(nom: string, lignes: readonly string[]): HTMLSpanElement[] {
   const titre = document.createElement('span');

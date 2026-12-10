@@ -384,6 +384,7 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
 
   if (message.type === 'depot') {
     depotVise = message;
+    tokens.recevoirModes(message.modes ?? {});
   }
   if (message.type === 'depot-enregistre') configurationPage.recevoirEnregistrement(message);
   if (message.type === 'depot-teste') configurationPage.recevoirTest(message);

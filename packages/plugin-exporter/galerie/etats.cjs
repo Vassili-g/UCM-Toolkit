@@ -1651,7 +1651,25 @@ const collectionsAvecConstat = { ...COLLECTIONS_PRESENTES, constats: [{
   genre: 'alias-sans-cible', cibleId: 'absent', bloquant: true,
   variables: [{ id: 'v2', nom: 'espacement/cran-2', collectionId: 'c2', collectionNom: 'theme' }],
 }] };
+const collectionsDepliees = {
+  ...COLLECTIONS_PRESENTES,
+  collections: COLLECTIONS_PRESENTES.collections.map(c => c.id !== 'c2' ? c : {
+    ...c,
+    dossiers: [
+      { segment: 'texte', nom: 'Texte', nombreDeVariables: 12, nombreDeVariablesQuiCitent: 7 },
+      { segment: 'fond', nom: 'Fond', nombreDeVariables: c.nombreDeVariables - 12, nombreDeVariablesQuiCitent: 0 },
+    ],
+    extensions: [{ id: 'marque', nom: 'Marque', parentId: 'c2', descendantes: [
+      { id: 'filiale', nom: 'Filiale', parentId: 'marque', descendantes: [] },
+    ] }],
+  }),
+};
+const choixDeplie = rapprocherLeChoix(collectionsDepliees, null);
+const dossierCiteEcarte = cocherUnDossier(choixDeplie, 'c2', 'texte', false);
 const ecransDesCollections = [
+  ['tokens-collection-depliee', 'Collection dépliée', choixDeplie, {}, collectionsDepliees],
+  ['tokens-dossier-cite', 'Dossier écarté cité par sept variables', dossierCiteEcarte, {}, collectionsDepliees],
+  ['tokens-axe-declare', 'Collection utilisée par le dépôt, cases verrouillées', dossierCiteEcarte, {}, collectionsDepliees],
   ['tokens-collections', 'Collections locales', choixInitialDesCollections],
   ['tokens-collection-ecartee', 'Collection non publiée', collectionEcartee],
   ['tokens-dossier-ecarte', 'Compte réduit par un dossier écarté', dossierEcarte],
@@ -1671,6 +1689,9 @@ for (const [id, titre, etat, options = {}, releve = COLLECTIONS_PRESENTES] of ec
       { message: { type: 'choix', etat, source: 'poste', nonLu: false, ...options } },
       ...(!options.nonLu && etat.collections.some(c => c.exportee)
         ? [verdict({ code: 'sans-depot', genre: 'tokens', avertissements: 0, repli: 'aucun-depot' })] : []),
+      ...(id === 'tokens-axe-declare' ? [{ message: { type: 'depot', resume: null, ligne: null, repli: null, modes: { theme: 'data-theme' } } }] : []),
+      ...(['tokens-collection-depliee', 'tokens-dossier-cite', 'tokens-axe-declare'].includes(id)
+        ? [{ clic: '.tokens-collections .carte:last-child .tete-bouton' }] : []),
     ],
   };
   const existant = ETATS.findIndex(candidat => candidat.id === id);
