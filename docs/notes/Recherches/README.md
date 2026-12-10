@@ -33,6 +33,8 @@ produit, partir des références de [docs/README.md](../../README.md) et du code
 | [Corpus de composants][corpus-de-composants] | Kits Figma publics capturés et rejoués comme banc de test du moteur. | Recherche en cours. |
 | [Sceau de validation][sceau-de-validation] | Définir l'empreinte et le sceau qu'UCM Architect pose sur un composant validé, et que l'Exporter relit avant de publier. | Recherche en cours. |
 | [Constats plus précis][constats-plus-precis] | Les constats d'Architect et de Palettes nomment les modes, la variable visée, la palette source et la collection ; la carte du socle expose son état. | Recherche en cours. |
+| [Architect en structure libre][architect-en-structure-libre] | Ouvrir l'analyse des composants d'UCM Architect aux fichiers en structure libre, avec les constats qui valent hors UCM | Recherche en cours. |
+| [Styles en tokens][styles-en-tokens] | Publier les styles de texte, d’ombre et de dégradé en tokens composés. | Recherche en cours. |
 
 La [spécification de Palettes][spec-palettes] demeure la référence de son
 comportement, même si elle est encore rangée dans le dossier de recherche.
@@ -166,6 +168,8 @@ Leurs recettes Figma reportées restent dans leurs plans.
 [lisibilite-des-constats]: https://github.com/Vassili-g/UCM-Toolkit/blob/e22893a4/docs/notes/Recherches/Lisibilit%C3%A9%20des%20constats/RECHERCHE-LISIBILITE-DES-CONSTATS.md
 [inventaire-a-jour]: https://github.com/Vassili-g/UCM-Toolkit/blob/e22893a4/docs/notes/Recherches/Inventaire%20%C3%A0%20jour/RECHERCHE-INVENTAIRE-A-JOUR.md
 [constats-plus-precis]: ./Constats%20plus%20pr%C3%A9cis/RECHERCHE-CONSTATS-PLUS-PRECIS.md
+[architect-en-structure-libre]: ./Architect%20en%20structure%20libre/RECHERCHE-ARCHITECT-EN-STRUCTURE-LIBRE.md
+[styles-en-tokens]: ./Styles%20en%20tokens/RECHERCHE-STYLES-EN-TOKENS.md
 [fiabilisation-d'architect]: https://github.com/Vassili-g/UCM-Toolkit/blob/748dd836/docs/notes/Recherches/Fiabilisation%20d'Architect/RECHERCHE-FIABILISATION-D'ARCHITECT.md
 [recette-qualite-archive]: https://github.com/Vassili-g/UCM-Toolkit/blob/202f46e/docs/notes/Recherches/Plugin%20Palettes/Recette%20CRITIQUE%20de%20qualit%C3%A9/PLAN-IMPLEMENTATION.md
 [recette-moteur-archive]: https://github.com/Vassili-g/UCM-Toolkit/blob/202f46e/docs/notes/Recherches/Plugin%20Palettes/Recette%20moteur%20palettes/README.md
