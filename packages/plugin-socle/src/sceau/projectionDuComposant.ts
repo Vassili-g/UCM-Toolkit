@@ -28,6 +28,12 @@ import {
 } from '../composant/analyse/acquisition';
 import type { ChampDeSegment, EtatEcrit, PeintureLue } from '../composant/analyse/faits';
 import { estUnePieceInterne } from '../composant/contract/imbriques';
+import { creerContexteCooperatif } from '../composant/contract/porteeDAnalyse';
+
+/** Le budget de la projection, puis une pause au tour suivant de la boucle du sandbox. */
+export const creerCessionDeLaProjection = (budgetDeCalculMs?: number): Cession => creerContexteCooperatif({
+  respirer: () => new Promise((resolve) => setTimeout(resolve, 0)), budgetDeCalculMs,
+});
 
 type Brut = Record<string, unknown>;
 

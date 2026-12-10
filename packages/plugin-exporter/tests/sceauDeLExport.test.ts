@@ -1,11 +1,12 @@
-/** La lecture du sceau par l'Exporter : la déclaration du fichier, et l'empreinte du contenu sérialisé contre celle du contrat d'Architect. */
+/** La lecture du sceau par l'Exporter sur la projection du composant Figma. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { empreinteDuContrat } from '@ucm-kit/core/protocoles';
-import type { Contract } from '@ucm-kit/core/format';
+import { empreinteDuComposant, ecrireLeSceau, VERSION_DU_SCEAU, VERSION_DE_L_EMPREINTE, VERSION_DU_MOTEUR_DE_VALIDATION } from '@ucm-kit/core/protocoles';
 import { ESPACE_ARCHITECT, CLE_ARCHITECTURE_DU_FICHIER, texteDeLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
-import { serializeJson } from 'ucm-plugin-socle/src/composant/contract/serializeJson';
-import { exigenceDeSceau, texteDuRefus, verdictDuContenu } from '../src/sceau';
+import { projeterLeComposant } from 'ucm-plugin-socle/src/sceau/projectionDuComposant';
+import { baliseAction } from '../../plugin-socle/tests/generateur/baliseAction';
+import { doubleDuDocument } from '../../plugin-socle/tests/generateur/double';
+import { exigenceDeSceau, texteDuRefus, verdictDuComposant } from '../src/sceau';
 import { DECLARATION_NON_LISIBLE, SCEAU_NON_VALIDE } from '../src/connexion';
 
 const racine = (declaration: string) => ({
@@ -30,17 +31,18 @@ test('le refus dit la même chose pour chaque verdict qui n’est pas valide', (
   assert.equal(texteDuRefus({ etat: 'declaration-illisible' }), DECLARATION_NON_LISIBLE);
 });
 
-test('un nœud supprimé ou des ignorés illisibles ne se lisent pas comme un sceau valide', () => {
+test('un nœud supprimé ou des ignorés illisibles ne se lisent pas comme un sceau valide', async () => {
   const noeud = { getSharedPluginData: () => { throw new Error('nœud supprimé'); } };
-  assert.equal(verdictDuContenu(racine(''), noeud, '{}'), 'illisible');
+  assert.equal(await verdictDuComposant(racine(''), noeud, { skipInvisibleInstanceChildren: false }), 'illisible');
 });
 
-test('l’empreinte du contenu sérialisé est celle du contrat que le sceau a couvert', () => {
-  const contrat = {
-    name: 'BaliseAction', tailles: [1, 2.5, { b: null, a: -0 }], profond: { a: { b: { vide: undefined, c: 1 } } },
-    meta: { exportedAt: '2026-12-08T10:00:00.000Z', diagnostics: [{ message: 'à ignorer' }] },
-    texte: 'é\u{1F600}"\\',
-  } as unknown as Contract;
-  const contenu = serializeJson(contrat);
-  assert.equal(empreinteDuContrat(JSON.parse(contenu)), empreinteDuContrat(contrat));
+test('le verdict compare la projection au sceau et refuse une projection qui lève', async () => {
+  const monde = doubleDuDocument(baliseAction());
+  const jeu = monde.calque('jeu');
+  const empreinte = empreinteDuComposant(await projeterLeComposant(jeu, monde.figma, { cederSiBesoin() {} }));
+  const texte = ecrireLeSceau({ version: VERSION_DU_SCEAU, empreinteVersion: VERSION_DE_L_EMPREINTE, moteurVersion: VERSION_DU_MOTEUR_DE_VALIDATION, date: '2026-12-08T10:00:00.000Z', empreinte, ignores: [] });
+  const noeud = new Proxy(jeu, { get: (cible, cle) => cle === 'getSharedPluginData' ? () => texte : Reflect.get(cible, cle) });
+  assert.equal(await verdictDuComposant(racine(''), noeud, monde.figma), 'valide');
+  const portQuiLeve = { get skipInvisibleInstanceChildren(): boolean { throw new Error('lecture refusée'); }, set skipInvisibleInstanceChildren(_valeur: boolean) {} };
+  assert.equal(await verdictDuComposant(racine(''), noeud, portQuiLeve), 'illisible');
 });

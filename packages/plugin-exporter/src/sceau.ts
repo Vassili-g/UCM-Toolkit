@@ -2,16 +2,17 @@
  * Ce que l'Exporter lit du sceau de validation qu'Architect range sur un composant (P34), sans rien écrire dans le document.
  *
  * Seul un fichier déclaré `ucm` exige le sceau : sans déclaration ou déclaré `libre`, rien ne se lit ni ne se calcule. Une déclaration
- * illisible ou d'une version future refuse, car le fichier peut être en structure UCM. Le verdict compare le contenu qui part en publication
- * (son empreinte), les clés d'Ignorer actuelles et les versions de l'empreinte et du moteur de validation à celles du sceau. Une clé
+ * illisible ou d'une version future refuse, car le fichier peut être en structure UCM. Le verdict compare l'empreinte du composant Figma,
+ * les clés d'Ignorer actuelles et les versions de l'empreinte et du moteur de validation à celles du sceau. Une clé
  * d'Ignorer illisible ne se lit pas : le verdict est alors `illisible`.
  */
 import {
   CLE_DU_SCEAU, VERSION_DE_L_EMPREINTE, VERSION_DU_MOTEUR_DE_VALIDATION,
-  empreinteDuContrat, lireLeSceau, verdictDuSceau, type VerdictDuSceau,
+  empreinteDuComposant, lireLeSceau, verdictDuSceau, type VerdictDuSceau,
 } from '@ucm-kit/core/protocoles';
 import { ESPACE_ARCHITECT, architectureDuDocument, type RacineDuDocument } from '@ucm-kit/core/referentiel';
 import { lireLesIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
+import { creerCessionDeLaProjection, projeterLeComposant, type PortDeLaProjection } from 'ucm-plugin-socle/src/sceau/projectionDuComposant';
 import { DECLARATION_NON_LISIBLE, SCEAU_NON_VALIDE } from './connexion';
 import type { JugementTransmis } from './messages';
 
@@ -34,13 +35,13 @@ export function exigenceDeSceau(racine: RacineDuDocument): ExigenceDeSceau {
   }
 }
 
-/** Relit le sceau et les clés d'Ignorer, calcule l'empreinte de `contenu` (le contrat sérialisé, `meta` compris) et rend le verdict. Ne lève jamais. */
-export function verdictDuContenu(racine: RacineDuDocument, noeud: NoeudDuSceau, contenu: string): VerdictDuSceau {
+/** Relit le sceau et les clés d'Ignorer, projette le composant Figma et compare son empreinte au sceau. Ne lève jamais. */
+export async function verdictDuComposant(racine: RacineDuDocument, noeud: NoeudDuSceau, port: PortDeLaProjection): Promise<VerdictDuSceau> {
   try {
     const lu = lireLeSceau(noeud.getSharedPluginData(ESPACE_ARCHITECT, CLE_DU_SCEAU));
     if (lu.etat !== 'courant') return lu.etat;
     return verdictDuSceau(lu, {
-      empreinte: empreinteDuContrat(JSON.parse(contenu)),
+      empreinte: empreinteDuComposant(await projeterLeComposant(noeud, port, creerCessionDeLaProjection())),
       ignores: lireLesIgnores({ root: racine }, true),
       empreinteVersion: VERSION_DE_L_EMPREINTE,
       moteurVersion: VERSION_DU_MOTEUR_DE_VALIDATION,

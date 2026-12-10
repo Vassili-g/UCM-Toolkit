@@ -13,7 +13,7 @@ import type { DocumentGenere } from '../../../plugin-socle/tests/generateur/type
 import type { PortDIgnores } from '../../src/ecriture/ignores';
 import type { NoeudDuSceau, PortDuSceau } from '../../src/ecriture/sceau';
 import { rangementDuSceauDeFigma } from '../../src/sandbox/sceau';
-import { baliseAction } from './baliseAction';
+import { baliseAction } from '../../../plugin-socle/tests/generateur/baliseAction';
 
 export interface OptionsDuFichier {
   /** Le texte de la déclaration d'architecture ; celle d'un fichier UCM par défaut. */

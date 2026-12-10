@@ -5,7 +5,7 @@ import { texteDeLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
 import { analyseCourante } from '../../src/sandbox/analyse';
 import type { Rangement } from '../../src/sandbox/sceau';
 import { analyserDocument, type OptionsDAnalyse } from '../generateur/analyserDocument';
-import { baliseAction } from '../outils/baliseAction';
+import { baliseAction } from '../../../plugin-socle/tests/generateur/baliseAction';
 
 export interface OptionsDeLAnalyse { readonly declaration?: string; readonly ignores?: readonly string[]; readonly doc?: ReturnType<typeof baliseAction>; readonly hotes?: boolean; readonly lecteurs?: OptionsDAnalyse['lecteurs'] }
 
