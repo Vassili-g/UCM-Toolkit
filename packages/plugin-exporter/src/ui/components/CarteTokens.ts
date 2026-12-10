@@ -5,8 +5,8 @@ import type { CarteCommandeUi, OptionsCarteConcrete } from './CarteCommande';
 import { createCarteCommande } from './CarteCommande';
 import { normalizeName, type SelectionDeTokens } from '@ucm-kit/core/format';
 import type { ReleveDesCollections } from '../../tokens/collections';
-import { cocherUneCollection, rapprocherLeChoix, rangerLeChoix, type EtatDuChoix } from '../../tokens/choix';
-import { creerCarteCochable, creerIntertitre, creerPileDeCarte } from 'ucm-plugin-socle/src/ui/CarteCochable';
+import { cocherUneCollection, cocherUnDossier, cocherUnMode, cocherUneExtension, rapprocherLeChoix, rangerLeChoix, type EtatDuChoix } from '../../tokens/choix';
+import { creerCarteCochable, creerIntertitre, creerPileDeCarte, creerRangee, creerTitreDeRangees } from 'ucm-plugin-socle/src/ui/CarteCochable';
 import { creerAlerte, creerPastilleDeCompte } from 'ucm-plugin-socle/src/ui/Alerte';
 import { TEXTES } from '../textes';
 
@@ -20,6 +20,7 @@ export interface CarteTokensUi extends CarteCommandeUi {
   attendreLeResume(): void;
   recevoirCollections(releve: ReleveDesCollections): void;
   recevoirChoix(message: Extract<PluginMessage, { type: 'choix' }>): void;
+  recevoirModes(modes: Record<string, string>): void;
   resumeDuChoix(): string | null;
   aucuneCollection(): boolean;
   alerteDuChoix(): string | null;
@@ -58,6 +59,8 @@ export function createCarteTokens({
   let nonLu = true;
   let occupee = false;
   let alerte: string | null = null;
+  let modesDeclares: Record<string, string> = {};
+  const depliees = new Set<string>();
 
   const nombre = (n: number, mot: string) => `${n} ${mot}${n === 1 ? '' : 's'}`;
   const restreinte = (c: EtatDuChoix['collections'][number]) => !c.exportee || Boolean(c.dossiers.length || c.modes.length || c.extensions.length);
@@ -95,6 +98,7 @@ export function createCarteTokens({
     liste.append(creerIntertitre('Collections'));
     for (const c of etat.collections) {
       const collection = releve.collections.find(({ id }) => id === c.id)!;
+      const declaree = Object.prototype.hasOwnProperty.call(modesDeclares, c.prefixe);
       const variables = c.exportee && c.dossiers.length
         ? `${nombre(compte(c), 'variable')} sur ${collection.nombreDeVariables}`
         : nombre(collection.nombreDeVariables, 'variable');
@@ -102,10 +106,12 @@ export function createCarteTokens({
       const meta = `${variables} · ${!c.exportee ? 'non publiée' : modes.length === 1 ? '1 mode' : modes.map(m => m.name).join(', ')}`;
       const constats = releve.constats.filter(constat => constat.variables.some(v => v.collectionId === c.id));
       const carteCollection = creerCarteCochable({
-        libelleDeLaCase: `Exporter ${c.nom}`, depliable: false, pile: creerPileDeCarte(c.nom, [meta]),
+        libelleDeLaCase: `Exporter ${c.nom}`, depliable: true, pile: creerPileDeCarte(c.nom, [meta]),
+        deplie: depliees.has(c.id),
+        auDepliage(ouverte) { if (ouverte) depliees.add(c.id); else depliees.delete(c.id); },
         droite: constats.length ? [creerPastilleDeCompte(constats.length, constats.some(p => p.bloquant) ? 'bloquant' : 'verifier')] : [],
         auChangement(coche) {
-          if (nonLu || occupee || !etat) return;
+          if (nonLu || occupee || declaree || !etat) return;
           etat = cocherUneCollection(etat, c.id, coche);
           rendre();
           onChoix?.(rangerLeChoix(etat));
@@ -113,7 +119,59 @@ export function createCarteTokens({
       });
       carteCollection.poserLEtat(!c.exportee ? 'vide' : restreinte(c) ? 'partiel' : 'coche');
       carteCollection.poserEcartee(!c.exportee);
-      carteCollection.caseACocher.disabled = nonLu || occupee;
+      carteCollection.caseACocher.disabled = nonLu || occupee || declaree;
+      if (declaree) carteCollection.caseACocher.title = TEXTES.tokens.collectionDeclaree;
+      const ajouterSection = (titre: string) => {
+        carteCollection.corps.append(creerTitreDeRangees(titre));
+      };
+      const ajouterRangee = (libelle: string, coche: boolean, verrouillee: string | undefined, changer: (coche: boolean) => EtatDuChoix, nombre?: string) => {
+        const rangee = creerRangee({ libelle, nombre, coche, verrouillee, auChangement(valeur) {
+          if (nonLu || occupee || verrouillee || !etat) return;
+          etat = changer(valeur);
+          rendre();
+          onChoix?.(rangerLeChoix(etat));
+        } });
+        rangee.caseACocher.disabled = nonLu || occupee || verrouillee !== undefined;
+        carteCollection.corps.append(rangee.element);
+      };
+      if (collection.dossiers.length) {
+        ajouterSection(TEXTES.tokens.dossiers);
+        const coches = collection.dossiers.filter(d => !c.dossiers.includes(d.segment)).length;
+        for (const dossier of collection.dossiers) {
+          const coche = !c.dossiers.includes(dossier.segment);
+          ajouterRangee(dossier.nom, coche, declaree && coche && coches === 1 ? TEXTES.tokens.dernierDossier : undefined,
+            valeur => cocherUnDossier(etat!, c.id, dossier.segment, valeur), String(dossier.nombreDeVariables));
+        }
+      }
+      if (collection.modes.length) {
+        ajouterSection(TEXTES.tokens.modes);
+        for (const mode of collection.modes) {
+          const parDefaut = mode.modeId === collection.modeParDefaut;
+          ajouterRangee(mode.name, !c.modes.includes(normalizeName(mode.name)),
+            declaree ? TEXTES.tokens.modeDeclare : parDefaut ? TEXTES.tokens.modeParDefaut : undefined,
+            valeur => cocherUnMode(etat!, c.id, mode.name, valeur, releve!), parDefaut ? TEXTES.tokens.parDefaut : undefined);
+        }
+      }
+      if (collection.extensions.length) {
+        ajouterSection(TEXTES.tokens.extensions);
+        const ajouterExtensions = (extensions: typeof collection.extensions) => {
+          for (const extension of extensions) {
+            const nom = normalizeName(extension.nom);
+            ajouterRangee(extension.nom, !c.extensions.includes(nom), c.verrouillees.includes(nom) ? TEXTES.tokens.extensionEcartee : undefined,
+              valeur => cocherUneExtension(etat!, c.id, extension.nom, valeur, releve!));
+            ajouterExtensions(extension.descendantes);
+          }
+        };
+        ajouterExtensions(collection.extensions);
+      }
+      for (const dossier of collection.dossiers) {
+        if (c.dossiers.includes(dossier.segment) && dossier.nombreDeVariablesQuiCitent > 0) {
+          carteCollection.corps.append(creerAlerte('info', {
+            titre: TEXTES.tokens.dossierCite(dossier.nombreDeVariablesQuiCitent, dossier.nom),
+            texte: TEXTES.tokens.valeurConservee(dossier.nombreDeVariablesQuiCitent),
+          }));
+        }
+      }
       liste.append(carteCollection.element);
     }
   }
@@ -124,7 +182,7 @@ export function createCarteTokens({
     marquerOccupee(valeur) {
       occupee = valeur;
       carte.marquerOccupee(valeur);
-      for (const caseACocher of Array.from(liste.querySelectorAll<HTMLInputElement>('input'))) caseACocher.disabled = nonLu || valeur;
+      rendre();
     },
     changerDeSujet() {
       carte.changerDeSujet();
@@ -133,6 +191,8 @@ export function createCarteTokens({
       publication = null;
       nonLu = true;
       alerte = null;
+      depliees.clear();
+      modesDeclares = {};
       alertes.replaceChildren();
       liste.replaceChildren();
     },
@@ -161,6 +221,10 @@ export function createCarteTokens({
       etat = message.etat;
       nonLu = message.nonLu;
       publication = message.publication ?? null;
+      rendre();
+    },
+    recevoirModes(modes) {
+      modesDeclares = modes;
       rendre();
     },
     resumeDuChoix() {

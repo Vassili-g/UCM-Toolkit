@@ -6,6 +6,8 @@ import { rapprocherLeChoix, rangerLeChoix, cocherUneCollection, cocherUnDossier 
 import type { ReleveDesCollections } from '../src/tokens/collections';
 import { monter } from './aides/interfaceMontee';
 import { TEXTES } from '../src/ui/textes';
+import { cocherUnMode, cocherUneExtension } from '../src/tokens/choix';
+import { etatDuDepot } from '../src/connexion';
 
 const releve: ReleveDesCollections = {
   collections: ['primitives', 'theme', 'components'].map((nom, i) => ({
@@ -134,5 +136,145 @@ test('5.5 Actualiser reste accessible quand le choix n’est pas lu', () => {
   assert.equal(t.bouton('Actualiser')!.hidden, false);
   t.bouton('Actualiser')!.clic();
   assert.ok(t.envois.some(e => e.type === 'actualiser'));
+});
+
+const releveDeplie: ReleveDesCollections = {
+  collections: [{
+    id: 'theme', key: 'theme', nom: 'theme', prefixe: 'theme', nombreDeVariables: 12,
+    modes: [{ modeId: 'base', name: 'Light' }, { modeId: 'dark', name: 'Dark' }], modeParDefaut: 'base',
+    dossiers: [
+      { segment: 'texte', nom: 'Texte', nombreDeVariables: 4, nombreDeVariablesQuiCitent: 7 },
+      { segment: 'fond', nom: 'Fond', nombreDeVariables: 8, nombreDeVariablesQuiCitent: 0 },
+    ],
+    extensions: [{ id: 'marque', nom: 'Marque', parentId: 'theme', descendantes: [
+      { id: 'filiale', nom: 'Filiale', parentId: 'marque', descendantes: [] },
+    ] }],
+  }], libraries: [], constats: [],
+};
+const choixDeplie = () => rapprocherLeChoix(releveDeplie, null);
+function ouvrirDeplie(options: Record<string, unknown> = {}, etat = choixDeplie()) {
+  const t = ouvrir(etat, options, releveDeplie);
+  comme(cartes(t)[0].querySelector('.tete-bouton')).clic();
+  return t;
+}
+const rangees = (t: ReturnType<typeof ouvrir>) => cartes(t)[0].querySelectorAll('.rang');
+const rangee = (t: ReturnType<typeof ouvrir>, nom: string) => rangees(t).find(r => comme(r.querySelector('input')).getAttribute('aria-label') === nom)!;
+function changer(t: ReturnType<typeof ouvrir>, nom: string, coche: boolean) {
+  const caseACocher = comme(rangee(t, nom).querySelector('input'));
+  caseACocher.checked = coche;
+  caseACocher.dispatchEvent(new Event('change'));
+}
+function finirAnalyse(t: ReturnType<typeof ouvrir>) {
+  const operation = t.envois.filter(e => e.type === 'analyser-tokens').at(-1)?.operation;
+  t.recevoir({ type: 'verdict', code: 'a-publier', etat: '', texte: 'Prêt', action: 'Publier', operation });
+}
+
+test('5.6 la tête déplie les dossiers comptés, les modes et les extensions', () => {
+  const t = ouvrirDeplie();
+  assert.equal(comme(cartes(t)[0].querySelector('.noms-corps')).hidden, false);
+  assert.deepEqual(rangees(t).map(r => r.textContent), ['Texte4', 'Fond8', 'Lightpar défaut', 'Dark', 'Marque', 'Filiale']);
+  assert.deepEqual(cartes(t)[0].querySelectorAll('.sous').map(r => r.textContent), ['Dossiers', 'Modes', 'Collections étendues']);
+});
+
+test('5.6 le mode par défaut est verrouillé avec sa raison et ignore le changement', () => {
+  const t = ouvrirDeplie();
+  const r = rangee(t, 'Light');
+  assert.ok(r.title);
+  assert.equal(comme(r.querySelector('input')).disabled, true);
+  const avant = t.envois.length;
+  changer(t, 'Light', false);
+  assert.equal(t.envois.length, avant);
+});
+
+test('5.6 les gestes de dossier et de mode envoient le choix partagé et réduisent le compte', () => {
+  const t = ouvrirDeplie();
+  changer(t, 'Texte', false);
+  const etat = cocherUnDossier(choixDeplie(), 'theme', 'texte', false);
+  assert.deepEqual(t.envois.filter(e => e.type === 'choix').at(-1), { type: 'choix', choix: rangerLeChoix(etat) });
+  assert.ok(cartes(t)[0].textContent.includes('8 variables sur 12'));
+  finirAnalyse(t);
+  changer(t, 'Dark', false);
+  assert.deepEqual(t.envois.filter(e => e.type === 'choix').at(-1), { type: 'choix', choix: rangerLeChoix(cocherUnMode(etat, 'theme', 'Dark', false, releveDeplie)) });
+});
+
+test('5.6 seul un dossier décoché cité affiche le nombre de variables et la conséquence', () => {
+  const t = ouvrirDeplie({}, cocherUnDossier(choixDeplie(), 'theme', 'texte', false));
+  const alerte = cartes(t)[0].querySelector('.alerte')!;
+  assert.ok(alerte.classList.contains('ton-info'));
+  assert.ok(alerte.textContent.includes('7 variables'));
+  assert.ok(alerte.textContent.includes('Texte'));
+  assert.ok(alerte.textContent.includes('Elles gardent leur valeur.'));
+  const sansCitation = ouvrirDeplie({}, cocherUnDossier(choixDeplie(), 'theme', 'fond', false));
+  assert.equal(cartes(sansCitation)[0].querySelector('.alerte'), null);
+  assert.equal(cartes(ouvrirDeplie())[0].querySelector('.alerte'), null);
+});
+
+test('5.6 décocher une extension verrouille sa descendante et la recocher la libère (M10)', () => {
+  const t = ouvrirDeplie();
+  changer(t, 'Marque', false);
+  assert.deepEqual(t.envois.filter(e => e.type === 'choix').at(-1), { type: 'choix', choix: rangerLeChoix(cocherUneExtension(choixDeplie(), 'theme', 'Marque', false, releveDeplie)) });
+  finirAnalyse(t);
+  assert.equal(comme(rangee(t, 'Filiale').querySelector('input')).checked, false);
+  assert.equal(comme(rangee(t, 'Filiale').querySelector('input')).disabled, true);
+  assert.ok(rangee(t, 'Filiale').title);
+  const avant = t.envois.length;
+  changer(t, 'Filiale', true);
+  assert.equal(t.envois.length, avant);
+  changer(t, 'Marque', true);
+  finirAnalyse(t);
+  assert.equal(comme(rangee(t, 'Filiale').querySelector('input')).disabled, false);
+  assert.equal(comme(rangee(t, 'Filiale').querySelector('input')).checked, true);
+});
+
+test('5.6 les axes du dépôt verrouillent la collection, ses modes et son dernier dossier', () => {
+  const t = ouvrirDeplie();
+  t.recevoir({ type: 'depot', resume: null, ligne: null, repli: null, modes: { theme: 'data-theme' } });
+  const collection = comme(cartes(t)[0].querySelector('input'));
+  assert.equal(collection.disabled, true);
+  assert.ok(collection.title);
+  for (const nom of ['Light', 'Dark']) {
+    assert.equal(comme(rangee(t, nom).querySelector('input')).disabled, true);
+    assert.ok(rangee(t, nom).title);
+  }
+  assert.equal(comme(rangee(t, 'Texte').querySelector('input')).disabled, false);
+  changer(t, 'Texte', false);
+  finirAnalyse(t);
+  assert.equal(comme(rangee(t, 'Fond').querySelector('input')).disabled, true);
+  assert.ok(rangee(t, 'Fond').title);
+  const avant = t.envois.length;
+  changer(t, 'Fond', false);
+  changer(t, 'Dark', false);
+  collection.checked = false;
+  collection.dispatchEvent(new Event('change'));
+  assert.equal(t.envois.length, avant);
+  t.recevoir({ type: 'depot', resume: null, ligne: null, repli: 'aucun-depot' });
+  assert.equal(comme(cartes(t)[0].querySelector('input')).disabled, false);
+  assert.equal(comme(rangee(t, 'Fond').querySelector('input')).disabled, false);
+  assert.equal(comme(rangee(t, 'Dark').querySelector('input')).disabled, false);
+});
+
+test('5.6 le message du dépôt porte les axes déclarés sans requête supplémentaire', () => {
+  const modes = { theme: 'data-theme' };
+  assert.deepEqual(etatDuDepot({ components: 'src/components', tokens: 'tokens.json', source: 'ucm.config.json', modes }).modes, modes);
+});
+
+test('5.6 un choix non lu rend toutes les rangées inactives', () => {
+  const t = ouvrirDeplie({ nonLu: true });
+  assert.equal(rangees(t).length, 6);
+  const avant = t.envois.length;
+  for (const r of rangees(t)) {
+    const caseACocher = comme(r.querySelector('input'));
+    assert.equal(caseACocher.disabled, true);
+    caseACocher.checked = false;
+    caseACocher.dispatchEvent(new Event('change'));
+  }
+  assert.equal(t.envois.length, avant);
+});
+
+test('5.6 le dépliage survit au message choix', () => {
+  const t = ouvrirDeplie();
+  t.recevoir({ type: 'choix', etat: choixDeplie(), source: 'poste', nonLu: false });
+  assert.equal(comme(cartes(t)[0].querySelector('.noms-corps')).hidden, false);
+  assert.equal(comme(cartes(t)[0].querySelector('.tete-bouton')).getAttribute('aria-expanded'), 'true');
 });
 

@@ -499,6 +499,15 @@ button.tete-bouton {
   color: var(--texte-second);
 }
 
+.noms-corps .sous {
+  margin: var(--espace-controle) 0 var(--espace-serre);
+  color: var(--texte-second);
+  font-size: 11px;
+}
+
+.rang .case:disabled { opacity: .55; }
+.noms-corps .alerte { margin-top: var(--espace-controle); }
+
 /* Le sommaire : une puce par élément qui a des points, qui passent à la ligne. */
 .sommaire-elements {
   display: flex;

@@ -587,6 +587,16 @@ Chaque carte compte ses variables et ses constats. Une collection écartée port
 fichier précèdent la liste. Le pied compte les variables et les collections
 cochées. Il refuse un choix non lu ou sans collection cochée.
 
+La tête d'une collection déplie ses dossiers comptés, ses modes et ses
+collections étendues. Le dépliage survit à un nouveau choix. Le mode par défaut
+reste verrouillé. Écarter une collection étendue écarte et verrouille ses
+descendantes. La recocher les libère. Un dossier écarté cité par d'autres
+variables porte une alerte d'information qui les compte.
+
+Le message du dépôt porte ses axes déclarés sous `modes`. La vue verrouille
+la collection correspondante, ses modes et son dernier dossier coché, avec
+leur raison au survol. Un choix non lu rend toutes les rangées inactives.
+
 Le choix publié vient de la lecture de la dernière publication, même quand le
 poste fournit le choix courant. Un écart entre les deux choix s'affiche en tête.
 Un choix local tout coché face à une exclusion locale publiée avertit aussi dans

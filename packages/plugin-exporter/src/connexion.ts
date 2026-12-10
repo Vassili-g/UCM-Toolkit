@@ -258,6 +258,7 @@ export type LayoutConnu = {
   components: string;
   tokens: string;
   source: string;
+  modes?: Record<string, string>;
 };
 
 /** Le dépôt visé, tel que les réglages validés le décrivent. `forge` est le nom affiché. */
@@ -278,6 +279,7 @@ export type ResumeDepot = {
 
 /** Qui décide de l'endroit, et ce que l'interface en dit. */
 export type EtatDuDepot = {
+  modes?: Record<string, string>;
   /** Ce que la configuration affiche sur l'endroit. `null` tant qu'il est inconnu. */
   resume: ResumeDepot | null;
   /** La forge, le dépôt et sa branche, ou la phrase du repli sur l'écran de travail. */
@@ -362,6 +364,7 @@ export function etatDuDepot(
 
   return {
     ...situation,
+    ...(layout.modes ? { modes: layout.modes } : {}),
     resume: {
       ton: 'info',
       titre: tokens
