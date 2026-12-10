@@ -5,7 +5,7 @@ import { estLAxeDEtats, formeReconnue } from '../referentiel/reconnaissance.js';
 import { modeDuThemeReconnu } from '../referentiel/theme.js';
 import { collectionParCle, variableDuCatalogue, variableRetireeDeLibrary, type CatalogueDeReference, type VariableDuCatalogue } from './catalogue.js';
 import { candidatDeLongueur, candidatDeLongueurParEtapes, classerLesCandidatsParEtapes, EGALITE_EN_PIXELS, type CandidatDeLongueur } from './candidatsDeLongueur.js';
-import { longueurDuLayer, verdictDeLaValeur } from './ancienneLibrary.js';
+import { liaisonsDePeintureDUneLibraryAbsente, longueurDuLayer, verdictDeLaValeur } from './ancienneLibrary.js';
 import type { Constat, Correction } from './constat.js';
 import { axesDuReleve, axesDuReleveParEtapes, estLaFamilleCouleur, estUnePieceInterne, etatReconnu, memeValeurDAxe, rangDuSegmentDAxe, roleDuToken, segmentDAxe, segmentEcritPourLaValeur, tokenVautPourLeLayer, tokensDuComposant, tokensDuComposantParEtapes, type AxeDuComposant, type TokenDuComposant } from './nommage.js';
 import { rolesAdmisDuLayer } from './mapping.js';
@@ -597,7 +597,7 @@ export function* candidatsDeCouleur(
 /**
  * Les clés des tokens de couleur de `components` que C25 peut proposer pour ce relevé, chargés ou non. Une analyse qui lit une library
  * en charge les valeurs avec celles des liaisons : sans elles, un token que le relevé ne lie nulle part n'est ni candidat ni gardé
- * (`gardeLeDessin` lit ses alias jusqu'au thème). Ils viennent des seuls constats C25 du relevé, donc ne dépendent pas du catalogue chargé.
+ * (`gardeLeDessin` lit ses alias jusqu'au thème). Ils viennent des constats C25 du relevé et des liaisons de peinture à une library absente du catalogue (C86 sans remplaçant, `liaisonsDePeintureDUneLibraryAbsente`).
  */
 export function clesDesTokensDeCouleurAttendus(releve: ReleveDeComposant, catalogue: CatalogueDeReference): string[] {
   const calcul = clesDesTokensDeCouleurParEtapes(releve, catalogue);
@@ -609,20 +609,26 @@ export function clesDesTokensDeCouleurAttendus(releve: ReleveDeComposant, catalo
 function* clesDesTokensDeCouleurParEtapes(releve: ReleveDeComposant, catalogue: CatalogueDeReference): Generator<void, string[]> {
   // Un sur-ensemble des C25 que l'analyse retient : les clés se chargent avant les verdicts de l'hôte, qui n'en retirent que.
   const constats = yield* constatsManquantsParEtapes(releve, [], undefined);
-  if (constats.length === 0) return [];
+  // C86 sans remplaçant compare la valeur des candidats du composant à celle que le layer rend : ses liaisons de peinture ajoutent leurs cibles.
+  const reprises = liaisonsDePeintureDUneLibraryAbsente(releve, catalogue);
+  if (constats.length === 0 && reprises.length === 0) return [];
   const variants = new Map(releve.variants.map((variant) => [variant.id, variant] as const));
   const layers = new Map(releve.variants.flatMap((variant) => variant.layers).map((layer) => [layer.id, layer] as const));
   const tokens = tokensDuComposant(releve, catalogue, { types: ['COLOR'] });
   const axes = axesDuReleve(releve, catalogue);
   const cles = new Set<string>();
   const vus = new Set<string>();
+  const cibles: { variant: VariantLu; layer: LayerLu; champ: string; plage?: { debut: number; fin: number } }[] = [];
   for (const constat of constats) {
     const variant = variants.get(constat.variants[0]);
     const layer = layers.get(constat.layers[0]);
     const champ = chaine(constat.faits.champ);
-    if (!variant || !layer || (champ !== 'fills' && champ !== 'strokes')) continue;
-    const plage = typeof constat.faits.plageDebut === 'number' && typeof constat.faits.plageFin === 'number'
-      ? { debut: constat.faits.plageDebut, fin: constat.faits.plageFin } : undefined;
+    if (!variant || !layer || !champ) continue;
+    cibles.push({ variant, layer, champ, ...(typeof constat.faits.plageDebut === 'number' && typeof constat.faits.plageFin === 'number' ? { plage: { debut: constat.faits.plageDebut, fin: constat.faits.plageFin } } : {}) });
+  }
+  for (const { variant, layer, liaison } of reprises) cibles.push({ variant, layer, champ: liaison.champ, ...(liaison.plage ? { plage: liaison.plage } : {}) });
+  for (const { variant, layer, champ, plage } of cibles) {
+    if (champ !== 'fills' && champ !== 'strokes') continue;
     const roles = rolesAdmisDuLayer(layer, champ, plage);
     if (!roles) continue;
     const cleDeCache = JSON.stringify([variant.id, roles, formeReconnue(layer.nom)]);
@@ -746,9 +752,9 @@ function* tokenDeTailleDuComposant(
   } };
 }
 
-/** C80 et C86 retirée ou dont le remplaçant sortirait de `components` : la liaison se corrige vers un token du composant. */
+/** C80 et C86 retirée, sans candidat dans les libraries actives, ou dont le remplaçant sortirait de `components` : la liaison se corrige vers un token du composant. */
 export function estUneLiaisonAReprendreParLeComposant(constat: Constat): boolean {
-  return constat.code === 'C80' || (constat.code === 'C86' && (constat.faits.cleCible !== undefined || constat.faits.motif === 'retiree') && constat.correction === undefined);
+  return constat.code === 'C80' || (constat.code === 'C86' && (constat.faits.cleCible !== undefined || constat.faits.motif === 'retiree' || constat.faits.motifRemplacement === 'aucun-candidat') && constat.correction === undefined);
 }
 
 /**
@@ -769,7 +775,8 @@ function* corrigerParUnTokenDuComposant(constat: Constat, catalogue: CatalogueDe
     const roles = rolesAdmisDuLayer(layer, champ, plage);
     if (!roles) return undefined;
     const possibles = yield* candidatsDeCouleurDuLayer(index, variant, layer, roles);
-    const candidats = constat.faits.motif === 'retiree'
+    // Sans remplaçant nommé (variable retirée, aucun candidat), seule l'égalité de valeur prouve le token du composant.
+    const candidats = constat.faits.motif === 'retiree' || constat.faits.motifRemplacement === 'aucun-candidat'
       ? possibles.filter((candidat) => verdictDeLaValeur(catalogue, variant, layer, liaison, candidat) === 'egale') : possibles;
     if (candidats.length === 0) return undefined;
     if (candidats.length === 1 && gardeLeDessin(catalogue, { variant, layer, champ, ...(plage ? { plage } : { indice: liaison.indice ?? 0 }), liaison, candidat: candidats[0] }, index.niveau) === 'garde') {

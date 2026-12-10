@@ -265,3 +265,20 @@ test('C81 : `lignes` liste un layer et son champ une fois, dans l’ordre des la
   const [constat] = controlerCouches(releve([modele, vise]), CATALOGUE).filter(({ code }) => code === 'C81');
   assert.deepEqual(JSON.parse(String(constat.faits.lignes)), candidat.lignes);
 });
+
+test('une épaisseur de contour ne se recopie que dans un variant visé où le contour se voit, dans C24 comme dans C81', () => {
+  const trait = { cle: 'k-trait', nom: 'alert/size/stroke-weight' };
+  const contour = { champ: 'strokes' as const, indice: 0, type: 'SOLID', visible: true, opacite: 1, blendMode: 'NORMAL' };
+  const avecContour = (id: string, lie: boolean): LayerLu => ({
+    ...layer(id, 'container', null), peintures: [contour],
+    liaisons: lie ? [{ champ: 'strokeWeight', porteur: id, variable: { id: trait.cle, cle: trait.cle, nom: trait.nom, collection: 'components', distante: false } }] : [],
+  });
+  const modele = variant('m', { Severity: 'info', Variant: 'outlined' }, [avecContour('m-1', true)]);
+  const sansContour = variant('v', { Severity: 'error', Variant: 'standard' }, [{ ...layer('v-1', 'container', null), peintures: [] }]);
+  const cat = catalogue([{ ...variable(trait.cle, trait.nom), type: 'FLOAT' as const }]);
+  assert.deepEqual(proposerLaPropagation(releve([modele, sansContour]), cat, 'm'), []);
+  assert.deepEqual(candidatsDeModele(releve([modele, sansContour]), cat), []);
+  // Le même variant avec un contour visible reçoit la liaison.
+  const visible = variant('v', { Severity: 'error', Variant: 'outlined' }, [avecContour('v-1', false)]);
+  assert.equal(proposerLaPropagation(releve([modele, visible]), cat, 'm').length, 1);
+});
