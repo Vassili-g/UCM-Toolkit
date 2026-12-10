@@ -265,7 +265,7 @@ Chaque lot sort un composant d'Architect vers le socle et le fait employer par A
   - Dépend de : 7.1. Agent : la conversation principale.
 - [x] 8.2 (e20b086d) Vérification complète. Un `verificateur` lance `npm test`, `npm run typecheck`, `npm run build` et `npm run agents:diff`. La conversation principale relit chaque document listé, puis lance `npm run vues`.
   - Dépend de : 7.3, 8.1. Agent : `verificateur`.
-- [ ] 8.3 Publication des paquets. `@ucm-kit/core`, `@ucm-kit/cli` et `@ucm-kit/adapter-typescript`, skill `publier-paquets`, puis `npm run build:plugin -- exporter` et `npm run build:plugin -- architect`.
+- [x] 8.3 (384f350f ; core 0.20.2, cli 0.4.100, adapter 0.3.102) Publication des paquets. `@ucm-kit/core`, `@ucm-kit/cli` et `@ucm-kit/adapter-typescript`, skill `publier-paquets`, puis `npm run build:plugin -- exporter` et `npm run build:plugin -- architect`.
   - Dépend de : 8.2. Agent : la conversation principale.
 - [ ] 8.4 (mainteneur). Recette du mode Tokens dans Figma sur le fichier du client, sans attendre le mode Composant ni P34. Plugin construit par `npm run build:plugin -- exporter`. Vers le dépôt rebond, ou un dépôt de test sur gitlab.com configuré comme lui : collections décochées, collection dépliée, publication, fusion, suppression de `tokens.json` par le job ; puis une modification et un renommage dans Figma, et la liste des changements ; puis l'ouverture sur un second poste, ou après avoir vidé le stockage du plugin, où le choix et la liste des changements viennent de l'historique. Puis en export local : téléchargement et liste des changements. Relever la durée de lecture à l'ouverture.
   - Dépend de : 5.8, 5.9, 6.2.
