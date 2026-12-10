@@ -16,6 +16,7 @@ import { createPiedDePublication, type DestinationDuPied, type EtatDuPied } from
 import { TEXTES } from './textes';
 import { createResizeGrip } from 'ucm-plugin-socle/src/ui/ResizeGrip';
 import { versSandbox } from './pont';
+import type { ChangementsDuContenu } from '../tokens/baseDesChangements';
 
 /**
  * `index.html` déclare ce conteneur, et ce bundle n'est chargé dans aucun autre
@@ -43,6 +44,7 @@ const tokens = createCarteTokens({
     tokens.reinitialiser();
     // Le contenu affiché n'est plus celui du choix : le pied attend l'empreinte du nouveau.
     contenuDesTokens = null;
+    changementsDesTokens = null;
     versSandbox({ type: 'choix', choix });
     rafraichirLaBarre();
   },
@@ -108,6 +110,8 @@ const modeDeLaCarte = (carte: VueDeCommande): Mode => (carte === tokens ? 'token
 let choixNonLu = false;
 /** Le contenu que le choix affiché produit (5.7) : le pied en renvoie l'empreinte à Publier (5.8). `null` avant la première construction. */
 let contenuDesTokens: Extract<PluginMessage, { type: 'contenu-construit' }> | null = null;
+/** Les changements du contenu construit contre sa base (6.1) ; la bande de 6.2 les montrera. `null` avant le premier message. */
+let changementsDesTokens: ChangementsDuContenu | null = null;
 /** Le nom du composant sélectionné, `null` sans composant exportable. */
 let nomDuComposant: string | null = null;
 /** Le dernier dépôt visé reçu ; son `repli` dit pourquoi l'export sera téléchargé. */
@@ -326,6 +330,7 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
     oublier('tokens');
     choixNonLu = true;
     contenuDesTokens = null;
+    changementsDesTokens = null;
     tokens.recevoirCollections(message.releve);
   }
   if (message.type === 'choix') {
@@ -335,6 +340,7 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
 
   if (message.type === 'vue-du-choix') tokens.recevoirVue(message.vue);
   if (message.type === 'contenu-construit') contenuDesTokens = message;
+  if (message.type === 'changements') changementsDesTokens = message.changements;
 
   if (message.type === 'mode') {
     modeCourant = message.mode;

@@ -118,6 +118,13 @@ const TOKENS_ABSENTS = 'absents';
  * `verdict` est nul ; `depot` dit lequel des deux cas, car le pied ne se grise pas pareil.
  */
 const CONTENU_CONSTRUIT = { message: { type: 'contenu-construit', contenu: '{}', empreinte: '1a2b3c4d', verdict: { jumeau: null, refus: null }, depot: 'lu', erreur: null } };
+/**
+ * Les changements du contenu construit contre sa base (6.1) : le message est reçu, la bande qui les montre est celle de 6.2. Chaque
+ * état de galerie rejoue une source ; les entrées portent des feuilles minimales.
+ */
+const FEUILLE_GALERIE = { p: 'theme.fond', i: 'v1', t: 'color', v: { '': 'aaaa1111' }, h: { '': '#FFFFFFFF' } };
+const changementsDe = (reste) => ({ message: { type: 'changements', changements: { source: 'demande', historiqueNonLu: false, posteTropGrand: false, identique: false, rienAPublier: false, entrees: [], ...reste } } });
+const ENTREE_MODIFIEE = { nature: 'modifiee', avant: FEUILLE_GALERIE, apres: { ...FEUILLE_GALERIE, v: { '': 'bbbb2222' }, h: { '': '#000000FF' } }, modifiee: true };
 const contenuSans = (depot) => ({ message: { ...CONTENU_CONSTRUIT.message, depot, verdict: null } });
 const lectureDeGalerie = (presente) => ({
   collections: presente ? ['primitives', 'brands', 'theme'].map((name, rang) => ({
@@ -1659,6 +1666,14 @@ const ecransDesCollections = [
   ['tokens-library-cochee', 'Library cochée', libraryCochee, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({})]],
   ['tokens-library-conflit-prefixe', 'Library et collection au même préfixe', choixEnConflit, {}, COLLECTIONS_EN_CONFLIT, [VUE_EN_CONFLIT]],
   ['tokens-contenu-construit', 'Contenu construit, empreinte gardée', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT]],
+  ['tokens-changements-demande', 'Changements contre la demande ouverte', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: [ENTREE_MODIFIEE] })]],
+  ['tokens-changements-rien-a-publier', 'Rien à publier, identique à la demande ouverte', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ identique: true, rienAPublier: true })]],
+  ['tokens-changements-historique', 'Identique à la dernière version de l’historique, Publier actif', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ source: 'historique', identique: true })]],
+  ['tokens-changements-poste', 'Changements contre l’aplati du poste', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ source: 'poste', entrees: [ENTREE_MODIFIEE] })]],
+  ['tokens-changements-poste-identique', 'Identique à l’aplati du poste, Publier actif', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ source: 'poste', identique: true })]],
+  ['tokens-changements-historique-non-lu-poste', 'Historique non lu, comparé à l’aplati du poste', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ source: 'poste', historiqueNonLu: true, entrees: [ENTREE_MODIFIEE] })]],
+  ['tokens-changements-historique-non-lu', 'Historique non lu, sans aplati, aucun changement compté', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ source: 'historique-non-lu', historiqueNonLu: true })]],
+  ['tokens-changements-aucune', 'Aucune publication précédente', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ source: 'aucune' })]],
   ['tokens-library-illisible', 'Cible de library illisible, publication refusée', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [VUE_ILLISIBLE]],
   ['tokens-choix-different', 'Choix différent de la publication', collectionEcartee, { publication: rangerLeChoix(choixInitialDesCollections) }],
   ['pied-alerte-choix', 'Choix tout coché à vérifier', choixInitialDesCollections, { publication: rangerLeChoix(dossierEcarte) }],

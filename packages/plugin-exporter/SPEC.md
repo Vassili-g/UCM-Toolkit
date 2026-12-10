@@ -127,7 +127,7 @@ référence manque sur la base mais se trouve dans une demande ouverte, ou quand
 le dépôt n'a aucun `tokens.json`, le verdict garde l'action de publier et
 demande de faire fusionner les tokens d'abord. Une référence absente de la base
 et de toutes les demandes ouvertes devient un refus, qui nomme dix variables au
-plus et retire le bouton Publier. Un fichier illisible ne se compare pas et ne
+plus et retire le bouton Publier. Quand une collection que `com.ucm.selection` exclut porte la variable absente, le refus la nomme (« collection non exportée ») et donne le geste du mode Tokens, comme `ucm check` ; la lecture de la sélection est celle du kit (`catalogueDepuisTokens`), et un dossier exclu ne donne pas cette cause. Un fichier illisible ne se compare pas et ne
 donne aucun refus. La publication ne refait pas cette lecture.
 
 Gestion des tokens désactivée, le plugin ne lit ni les collections du fichier
@@ -1030,6 +1030,19 @@ routeur. Le message `contenu-construit` porte le contenu, son empreinte, le verd
 l'empreinte pour le pied. Un choix « non lu » se construit une fois à l'ouverture,
 pour l'empreinte de son téléchargement, et une case ne le reconstruit pas. Une bascule
 de mode ou une lecture remplacée annulent la construction.
+
+Après chaque `contenu-construit`, le sandbox envoie `changements` (`changementsDuContenu`,
+`src/tokens/baseDesChangements.ts`) : les entrées de `comparerLesTokens` contre la base,
+et sa source. La base est la dernière publication retenue par M1 (`demande`, `historique`
+ou `base`), sinon l'aplati du poste (`poste`, M3), sinon `aucune`. Un aplati daté passe devant la publication
+datée de la forge seulement s'il est strictement plus récent ; le fichier de la base, sans date, n'est pas dépassé.
+Quand l'aplati l'emporte, `rienAPublier` vaut faux même avec un jumeau. Quand ni fichier, ni
+demande, ni historique lu ne disent ce qui a été publié (ou que le dépôt ne se lit pas),
+`historiqueNonLu` vaut vrai : la comparaison se fait à l'aplati du poste s'il existe,
+sinon la source est `historique-non-lu` et aucune entrée ne se compte. « Rien à publier »
+(`rienAPublier`) est le verdict `jumeau` de 5.1, jamais un calcul de ce module ; un
+contenu identique à l'aplati du poste ou à la dernière version de l'historique donne
+`identique` sans `rienAPublier`, et Publier reste actif (M16).
 
 Publier renvoie l'empreinte du pied. Le sandbox relit les variables, reconstruit le
 contenu avec le choix affiché et le refuse dans cet ordre : empreinte différente (le

@@ -24,6 +24,7 @@ import {
   sansEchantillon,
 } from '@ucm-kit/core/lecteurs/navigateur';
 
+import { catalogueDepuisTokens } from '@ucm-kit/core/controles';
 import { texteDuType } from 'ucm-plugin-socle/src/ui/Alerte';
 
 import { utf8ByteLength } from './base64';
@@ -543,15 +544,48 @@ function absentesDeTokens(contrat: string, tokens: string): string[] | null {
   }
 }
 
-function refusDeReferences(absentes: string[]): string {
+/**
+ * Les collections que `com.ucm.selection` exclut de ces `tokens.json`. Le kit
+ * possède la lecture de la sélection (`catalogueDepuisTokens`) ; un fichier
+ * illisible n'en donne aucune.
+ */
+function collectionsExclues(contenus: string[]): string[] {
+  const exclues = new Set<string>();
+  for (const contenu of contenus) {
+    try {
+      for (const collection of catalogueDepuisTokens(jsonSansBom(contenu), 'libre').catalogue.exclusions?.collections ?? []) exclues.add(collection);
+    } catch {
+      // Un fichier illisible ne nomme aucune collection.
+    }
+  }
+  return [...exclues];
+}
+
+/** La collection exclue qui porte cette référence ; un dossier exclu ne compte pas, comme dans `ucm check`. */
+const collectionExclueDe = (chemin: string, exclues: string[]): string | undefined =>
+  exclues.find((prefixe) => chemin === prefixe || chemin.startsWith(`${prefixe}.`));
+
+/** Mêmes termes que la cause de `ucm check` (`diagnostic-tokens.mjs`), que le kit n'exporte pas. */
+const geste = (collection: string): string =>
+  `Dans le mode Tokens d'UCM Exporter, cochez la collection « ${collection} », puis republiez les tokens.`;
+
+function refusDeReferences(absentes: string[], exclues: string[] = []): string {
   const chemins = absentes.map((reference) => cheminDeReference(reference) ?? reference);
-  const listees = chemins.slice(0, MAX_REFERENCES_LISTEES).map((chemin) => `\`${chemin}\``).join(', ');
+  const collections = chemins.map((chemin) => collectionExclueDe(chemin, exclues));
+  const notees = chemins.map((chemin, i) => `\`${chemin}\`${collections[i] ? ` (collection non exportée « ${collections[i]} »)` : ''}`);
+  const listees = notees.slice(0, MAX_REFERENCES_LISTEES).join(', ');
   const reste = chemins.length - MAX_REFERENCES_LISTEES;
   const liste = reste > 0 ? `${listees}, et ${reste} autres` : listees;
-  if (chemins.length === 1) {
-    return `Le composant utilise 1 variable absente des tokens du dépôt : ${liste}. Si elle est nouvelle, publiez d'abord les tokens. Sinon, remplacez-la par une variable actuelle dans Figma, puis relancez l'analyse.`;
-  }
-  return `Le composant utilise ${chemins.length} variables absentes des tokens du dépôt : ${liste}. Si elles sont nouvelles, publiez d'abord les tokens. Sinon, remplacez-les par les variables actuelles dans Figma, puis relancez l'analyse.`;
+  const gestes = [...new Set(collections.filter((collection): collection is string => collection !== undefined))].map(geste).join(' ');
+  const autreAbsence = collections.some((collection) => collection === undefined);
+  const pluriel = chemins.length > 1;
+  const debut = pluriel
+    ? `Le composant utilise ${chemins.length} variables absentes des tokens du dépôt : ${liste}.`
+    : `Le composant utilise 1 variable absente des tokens du dépôt : ${liste}.`;
+  const ancien = pluriel
+    ? "Si elles sont nouvelles, publiez d'abord les tokens. Sinon, remplacez-les par les variables actuelles dans Figma, puis relancez l'analyse."
+    : "Si elle est nouvelle, publiez d'abord les tokens. Sinon, remplacez-la par une variable actuelle dans Figma, puis relancez l'analyse.";
+  return [debut, gestes, autreAbsence || !gestes ? ancien : ''].filter(Boolean).join(' ');
 }
 
 /**
@@ -573,18 +607,19 @@ async function etatDesTokens(
   const enVol = await exportsEnVol(forge, 'tokens', layout.tokens);
   if (enVol.length === 0) {
     if (!base) return { tokens: 'absents', refus: null };
-    return { tokens: 'fusionnes', refus: refusDeReferences(manquantesDeLaBase ?? []), variablesAbsentes: manquantesDeLaBase ?? [] };
+    return { tokens: 'fusionnes', refus: refusDeReferences(manquantesDeLaBase ?? [], collectionsExclues(base ? [base.contenu] : [])), variablesAbsentes: manquantesDeLaBase ?? [] };
   }
 
   // Sans base, tout ce que le contrat cite doit se trouver dans une demande.
   let restantes = manquantesDeLaBase ?? absentesDeTokens(contrat, '{}');
+  const exclues = collectionsExclues([...(base ? [base.contenu] : []), ...enVol.map((demande) => demande.contenu)]);
   for (const demande of enVol) {
     const absentes = absentesDeTokens(contrat, demande.contenu);
     if (!absentes) return { tokens: 'en-attente', refus: null };
     restantes = (restantes ?? []).filter((reference) => absentes.includes(reference));
   }
   if (!restantes || restantes.length === 0) return { tokens: 'en-attente', refus: null };
-  return { tokens: base ? 'fusionnes' : 'en-attente', refus: refusDeReferences(restantes), variablesAbsentes: restantes };
+  return { tokens: base ? 'fusionnes' : 'en-attente', refus: refusDeReferences(restantes, exclues), variablesAbsentes: restantes };
 }
 
 /**
@@ -699,10 +734,24 @@ export function jugerLeDepot(
  * dernière version de l'historique, à égalité la demande ; sans historique lu, la demande, puis le fichier de la base.
  */
 export function contenuDeLaDernierePublication(depot: DepotLu): string | null {
+  return laDernierePublication(depot)?.contenu ?? null;
+}
+
+/**
+ * La dernière publication (M1) avec sa provenance et sa date de création : la demande ouverte, la dernière version de l'historique
+ * ou le fichier de la base, que M1 laisse sans date quand l'historique n'est pas lu.
+ */
+export function laDernierePublication(depot: DepotLu): { contenu: string; source: 'demande' | 'historique' | 'base'; creeeLe: string | null } | null {
   const demande = depot.enVol[0] ?? null;
   const version = depot.historique?.etat === 'lu' ? depot.historique.derniereVersion : null;
-  if (demande && version) return dateDeCreation(version) > dateDeCreation(demande) ? version.contenu : demande.contenu;
-  return demande?.contenu ?? version?.contenu ?? depot.surLaBase?.contenu ?? null;
+  if (demande && version) {
+    return dateDeCreation(version) > dateDeCreation(demande)
+      ? { contenu: version.contenu, source: 'historique', creeeLe: version.creeeLe }
+      : { contenu: demande.contenu, source: 'demande', creeeLe: demande.creeeLe };
+  }
+  if (demande) return { contenu: demande.contenu, source: 'demande', creeeLe: demande.creeeLe };
+  if (version) return { contenu: version.contenu, source: 'historique', creeeLe: version.creeeLe };
+  return depot.surLaBase ? { contenu: depot.surLaBase.contenu, source: 'base', creeeLe: null } : null;
 }
 
 /**

@@ -26,7 +26,8 @@ import { vueDuChoix } from './tokens/vueDuChoix';
 import { construireLeContenu, verifierLExport } from './tokens/contenuConstruit';
 import type { EtatDuChoix } from './tokens/choix';
 import { aplatirLeContenu, cleDuDepot, cleDuFichier, resoudreLeChoix, selectionDeLaDernierePublication } from './tokens/rangement';
-import type { CleDuPoste, SourceDuChoix } from './tokens/rangement';
+import type { CleDuPoste, EnvoiRange, SourceDuChoix } from './tokens/rangement';
+import { changementsDuContenu } from './tokens/baseDesChangements';
 import type { SelectionDeTokens } from '@ucm-kit/core/format';
 import {
   activerDepot,
@@ -44,6 +45,7 @@ import {
   identiteDuDepot,
   lireLeChoixDuPoste,
   rangerLeChoixDuPoste,
+  lireLeDernierEnvoi,
   rangerLeDernierEnvoi,
   reinitialiserDepots,
   reprendreLAncienneConfiguration,
@@ -567,7 +569,7 @@ versUi({ type: 'mode', mode });
 type ChoixDuMode = { cle: CleDuPoste; etat: EtatDuChoix; source: SourceDuChoix; nonLu: boolean };
 
 /** `destination` : la clé de destination lue avec le dépôt ; Publier refuse quand elle a changé. */
-let lectureDuModeTokens: { depot: EtatDuDepot; lecture: LectureDesVariables; releve: ReleveDesCollections; choix: ChoixDuMode; destination: string } | null = null;
+let lectureDuModeTokens: { depot: EtatDuDepot; lecture: LectureDesVariables; releve: ReleveDesCollections; choix: ChoixDuMode; destination: string; envoi: EnvoiRange | null } | null = null;
 let generationDuModeTokens = 0;
 
 /** L'artefact dont la lecture du dépôt a besoin pour les tokens : son genre et son nom. */
@@ -594,9 +596,12 @@ async function lireLeModeTokens(): Promise<void> {
     : cleDuFichier(figma.root.name, releve.collections.map(({ key }) => key));
   const poste = await parLaFile(() => lireLeChoixDuPoste(cle)).catch(() => null);
   if (mode !== 'tokens' || generation !== generationDuModeTokens) return;
+  // Le dernier envoi rangé sert de base à 6.1 quand le dépôt ne rend pas de publication ; un stockage illisible n'en donne aucun.
+  const envoi = await parLaFile(() => lireLeDernierEnvoi(cle)).catch(() => null);
+  if (mode !== 'tokens' || generation !== generationDuModeTokens) return;
   const resolu = resoudreLeChoix(poste, depot);
   const choix: ChoixDuMode = { cle, etat: rapprocherLeChoix(releve, resolu.choix), source: resolu.source, nonLu: resolu.nonLu };
-  const lu = { depot, lecture, releve, choix, destination: instantane.destination };
+  const lu = { depot, lecture, releve, choix, destination: instantane.destination, envoi };
   lectureDuModeTokens = lu;
   versUi({ type: 'collections', releve });
   montrerLeChoix(lu);
@@ -634,6 +639,9 @@ function construireEtMontrer(lu: NonNullable<typeof lectureDuModeTokens>): void 
   constructionTimer = null;
   const construit = construireLeContenu(lu.lecture, lu.choix.etat, lu.depot);
   versUi({ type: 'contenu-construit', ...construit });
+  const aplati = construit.contenu === null ? null : aplatirLeContenu(construit.contenu);
+  versUi({ type: 'changements', changements: aplati === null ? null
+    : changementsDuContenu(aplati, lu.depot, construit.verdict?.jumeau ?? null, lu.envoi) });
   const annonce = construit.contenu === null ? null : annonceDuFormat(construit.contenu);
   if (annonce) versUi({ type: 'format-tokens', texte: annonce });
 }
