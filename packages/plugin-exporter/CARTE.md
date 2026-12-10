@@ -13,7 +13,7 @@ Le plugin : routage, configuration, forges et interface. Le moteur d'extraction 
 - redondance.reference.json : familles de chemins admises et raisons fondées sur le format
 - scripts/redondance.ts : rapport des candidats de compacité et des références inutiles, sans refus sur un candidat
 - scripts/banc-tokens.cjs : banc P48 sous Node et QuickJS, fixtures et module de lecture externe facultatif
-- scripts/build-manifest.cjs : manifeste distribuable et menu du banc P48
+- scripts/build-manifest.cjs : manifeste distribuable
 - tests/instantaneDeLaLecture.test.ts : égalité des contenus et des vérifications, transfert JSON, garde des champs et des ensembles
 - tests/bancTokens.test.ts : statistiques, poursuite après erreur et mesures des exports du composant
 - tests/bancDansFigma.test.ts : routage du menu, transfert et confidentialité du bilan sur un faux Figma
