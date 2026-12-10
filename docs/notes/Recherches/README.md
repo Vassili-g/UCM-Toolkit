@@ -31,7 +31,6 @@ produit, partir des références de [docs/README.md](../../README.md) et du code
 | [Construction des composants][construction-des-composants] | Faire construire par UCM Architect les variants, la collection et les liaisons d'un composant | Recherche en cours. |
 | [Synchronisation des icones][synchronisation-des-icones] | Tenir à jour dans Figma les icônes FontAwesome que le code emploie. | Recherche en cours. |
 | [Corpus de composants][corpus-de-composants] | Kits Figma publics capturés et rejoués comme banc de test du moteur. | Recherche en cours. |
-| [Sceau de validation][sceau-de-validation] | Définir l'empreinte et le sceau qu'UCM Architect pose sur un composant validé, et que l'Exporter relit avant de publier. | Recherche en cours. |
 | [Constats plus précis][constats-plus-precis] | Les constats d'Architect et de Palettes nomment les modes, la variable visée, la palette source et la collection ; la carte du socle expose son état. | Recherche en cours. |
 | [Architect en structure libre][architect-en-structure-libre] | Ouvrir l'analyse des composants d'UCM Architect aux fichiers en structure libre, avec les constats qui valent hors UCM | Recherche en cours. |
 | [Styles en tokens][styles-en-tokens] | Publier les styles de texte, d’ombre et de dégradé en tokens composés. | Recherche en cours. |
@@ -80,6 +79,7 @@ Leurs recettes Figma reportées restent dans leurs plans.
 
 | Sujet | Utilité | Statut |
 |---|---|---|
+| [Sceau de validation][sceau-de-validation] | Empreinte du composant Figma et sceau qu'UCM Architect pose sur un composant validé, que l'Exporter relit avant de publier (P34). | Implémenté et archivé ; la règle vit dans `packages/plugin-architect/SPEC.md`, `packages/plugin-exporter/SPEC.md` et `packages/plugin-socle/src/sceau/`, et la maquette de la marque reste dans [le dossier][sceau-de-validation-dossier]. |
 | [Inventaire à jour][inventaire-a-jour] | Écarts entre l’inventaire et les livraisons, panneau des variables, garde des sections (P44). | Implémenté et archivé ; la table section → sources vit dans `docs/inventaire/sources.json` et la relecture dans la skill `archiver-un-sujet`. |
 | [Lisibilité des constats][lisibilite-des-constats] | Carte de constat commune aux trois plugins, phrases réécrites et page des constats générée (P43). | Implémenté et archivé ; la carte vit dans `packages/kit/src/referentiel/carte.ts` et `packages/kit/invariants/referentiel.md`, son rendu dans le socle. |
 | [Langage visuel des mentions][langage-visuel-des-mentions] | Forme commune, portée par le kit, des mentions de variante, composant, layer et token dans les constats des plugins (P42). | Implémenté et archivé ; le modèle des mentions vit dans `packages/kit/src/referentiel/mentions.ts` et leur rendu dans le socle. |
@@ -165,7 +165,8 @@ Leurs recettes Figma reportées restent dans leurs plans.
 [constats-du-rapport-de-button]: https://github.com/Vassili-g/UCM-Toolkit/blob/2606aab4/docs/notes/Recherches/Constats%20du%20rapport%20de%20Button/RECHERCHE-CONSTATS-DU-RAPPORT-DE-BUTTON.md
 [couleurs-des-pieces-internes]: https://github.com/Vassili-g/UCM-Toolkit/blob/2606aab4/docs/notes/Recherches/Couleurs%20des%20pieces%20internes/RECHERCHE-COULEURS-DES-PIECES-INTERNES.md
 [langage-visuel-des-mentions]: https://github.com/Vassili-g/UCM-Toolkit/blob/2606aab4/docs/notes/Recherches/Langage%20visuel%20des%20mentions/RECHERCHE-LANGAGE-VISUEL-DES-MENTIONS.md
-[sceau-de-validation]: ./Sceau%20de%20validation/RECHERCHE-SCEAU-DE-VALIDATION.md
+[sceau-de-validation]: https://github.com/Vassili-g/UCM-Toolkit/blob/734957f8/docs/notes/Recherches/Sceau%20de%20validation/RECHERCHE-SCEAU-DE-VALIDATION.md
+[sceau-de-validation-dossier]: ./Sceau%20de%20validation/MAQUETTE-DESIGN-DE-LA-MARQUE.html
 [lisibilite-des-constats]: https://github.com/Vassili-g/UCM-Toolkit/blob/e22893a4/docs/notes/Recherches/Lisibilit%C3%A9%20des%20constats/RECHERCHE-LISIBILITE-DES-CONSTATS.md
 [inventaire-a-jour]: https://github.com/Vassili-g/UCM-Toolkit/blob/e22893a4/docs/notes/Recherches/Inventaire%20%C3%A0%20jour/RECHERCHE-INVENTAIRE-A-JOUR.md
 [constats-plus-precis]: ./Constats%20plus%20pr%C3%A9cis/RECHERCHE-CONSTATS-PLUS-PRECIS.md

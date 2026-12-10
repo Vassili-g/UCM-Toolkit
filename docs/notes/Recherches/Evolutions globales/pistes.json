@@ -1632,7 +1632,8 @@
         "prio": 0,
         "raison": "Demandé par le mainteneur le 9 décembre : P34 complète P23 et P33 et suit leur prio 0."
       },
-      "plan": "docs/notes/Recherches/Sceau de validation/PLAN-P34.md"
+      "plan": "docs/notes/Recherches/Sceau de validation/PLAN-P34.md",
+      "archive": "734957f8"
     },
     {
       "id": "P35",
