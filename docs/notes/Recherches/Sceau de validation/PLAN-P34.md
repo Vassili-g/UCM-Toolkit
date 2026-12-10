@@ -103,7 +103,7 @@ Règles de l'étape :
 
 Le 10/12/2026, le premier passage de la recette 6.7 trouve deux défauts de l'Exporter. Un troisième retour, la carte du composant pendant l'analyse, revient à l'écran Composant de P23 (cases 4.5, 7.2 et 7.3 de son plan).
 
-- [ ] 7.1 L'Exporter suit le composant analysé. Agent : Codex. Constat : sur Alert validé, le designer délie un remplissage en hex, et le pied dit encore « prêt » jusqu'à Actualiser. Le refus au départ de Publier tenait ; l'affichage mentait.
+- [ ] 7.1 (en cours : Codex) L’Exporter suit le composant analysé. Agent : Codex. Constat : sur Alert validé, le designer délie un remplissage en hex, et le pied dit encore « prêt » jusqu'à Actualiser. Le refus au départ de Publier tenait ; l'affichage mentait.
   - Objectif : `packages/plugin-exporter/src/code.ts` écoute `nodechange` de la page courante. Un changement d'un nœud du composant analysé (le jeu, une variante, un calque) relance son analyse, avec le délai et la garde d'un changement de sélection (`programmerAnalyse`, `SELECTION_DEBOUNCE_MS`). Un changement hors du composant, la pose du calque témoin par Architect et une écriture de l'Exporter lui-même ne relancent rien. Une pièce interne retouchée sur une autre page n'émet aucun `nodechange` sur la page courante : le refus au départ de Publier la couvre, et la spec le dit.
   - Tests : (1) une retouche d'un calque du composant analysé relance une analyse, une seule pour trois retouches rapprochées ; (2) le jugement transmis passe de valide à non valide ; (3) une retouche d'un autre composant ne relance rien ; (4) une analyse en cours n'est pas doublée.
   - Fin : `npm run test:paquet -- exporter`, `npm run typecheck`.
