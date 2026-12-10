@@ -62,7 +62,7 @@ import { forgeDe } from './forges';
 import { TERMES } from './forges/termes';
 import type { TermesDeForge } from './forges/termes';
 import { verdictDePrevol } from './prevol';
-import { empreinteDuDessin, exigenceDeSceau, jugementTransmis, texteDuRefus, verdictDuComposant } from './sceau';
+import { exigenceDeSceau, signatureDuDessin, jugementTransmis, texteDuRefus, verdictDuComposant } from './sceau';
 import type { JugementDuSceau } from './sceau';
 import { collecterReferences, sansEchantillon } from '@ucm-kit/core/lecteurs/navigateur';
 import type { ControleDuComposant } from './messages';
@@ -593,11 +593,35 @@ function ecouterLesRetouches(): void {
 
 /**
  * Relecture du composant affiché. Dans la recette 6.7, Figma n'a envoyé aucun `nodechange`, même à une écoute posée
- * après `loadAsync` : l'empreinte du dessin, relue toutes les 1,5 s au repos, relance l'analyse quand elle change.
- * Elle couvre aussi le maître d'une pièce interne posé sur une autre page.
+ * après `loadAsync`. La signature du dessin (`signatureDuDessin`), relue toutes les 1,5 s au repos, relance l'analyse
+ * quand elle change. Elle couvre aussi le maître local d'une pièce interne posé sur une autre page.
  */
 const RELECTURE_DU_DESSIN_MS = 1500;
-let empreinteAffichee: string | null = null;
+let signatureAffichee: string | null = null;
+let maitresDuSujet: (ComponentNode | ComponentSetNode)[] = [];
+
+/** Les maîtres locaux des pièces du composant, et ceux de leurs propres pièces ; un maître de library ne change pas ici. */
+async function maitresLocauxDe(composant: ComponentNode | ComponentSetNode): Promise<(ComponentNode | ComponentSetNode)[]> {
+  const vus = new Set<string>([composant.id]);
+  const maitres: (ComponentNode | ComponentSetNode)[] = [];
+  const pile: BaseNode[] = [composant];
+  while (pile.length > 0) {
+    const noeud = pile.pop()!;
+    if ('children' in noeud) pile.push(...noeud.children);
+    if (noeud.type !== 'INSTANCE') continue;
+    const principal = await noeud.getMainComponentAsync();
+    const maitre = principal?.parent?.type === 'COMPONENT_SET' ? principal.parent : principal;
+    if (!maitre || maitre.remote || vus.has(maitre.id)) continue;
+    vus.add(maitre.id);
+    maitres.push(maitre);
+    pile.push(maitre);
+  }
+  return maitres;
+}
+
+async function signatureDuSujet(composant: ComponentNode | ComponentSetNode, maitres: readonly (ComponentNode | ComponentSetNode)[]): Promise<string | null> {
+  return signatureDuDessin(figma.root, composant, maitres);
+}
 let relectureTimer: number | null = null;
 let relectureEnCours = false;
 
@@ -610,13 +634,13 @@ function programmerLaRelecture(): void {
 }
 
 async function relireLeDessin(): Promise<void> {
-  if (mode !== 'composant' || operationEnCours !== null || publicationEnCours || selectionEnAttente || !sujetAffiche || empreinteAffichee === null) return;
+  if (mode !== 'composant' || operationEnCours !== null || publicationEnCours || selectionEnAttente || !sujetAffiche || signatureAffichee === null) return;
   const sujet = sujetAffiche;
   relectureEnCours = true;
   try {
-    const empreinte = await empreinteDuDessin(sujet.composant, figma);
+    const signature = await signatureDuSujet(sujet.composant, maitresDuSujet);
     if (sujet !== sujetAffiche || operationEnCours !== null || publicationEnCours || selectionEnAttente) return;
-    if (empreinte !== null && empreinte !== empreinteAffichee) programmerAnalyse(sujet.composant, true);
+    if (signature !== null && signature !== signatureAffichee) programmerAnalyse(sujet.composant, true);
   } finally {
     relectureEnCours = false;
   }
@@ -1061,14 +1085,15 @@ async function analyserComposant(
   if (operationEnCours === null) {
     sujetAffiche = sujet;
     identifiantsDuSujet = new Set();
-    empreinteAffichee = null;
+    signatureAffichee = null;
     analyseDuSujet = null;
     selectionEnAttente = null;
   }
-  // L'empreinte se lit avant l'analyse : une retouche faite pendant l'analyse la rend différente à la relecture suivante.
-  let empreinteLue: string | null | undefined;
+  // La signature se lit avant l'analyse : une retouche faite pendant l'analyse la rend différente à la relecture suivante.
+  let lue: { signature: string | null; maitres: (ComponentNode | ComponentSetNode)[] } | undefined;
   await analyser('Analyse du composant…', 'Contrat généré', 'component', operation, async (annoncer, options) => {
-    empreinteLue = await empreinteDuDessin(sujet.composant, figma);
+    const maitres = await maitresLocauxDe(sujet.composant).catch(() => []);
+    lue = { signature: await signatureDuSujet(sujet.composant, maitres), maitres };
     await afficherLeSujet(sujet.composant);
     verifierAnnulation();
     const refus = refusDePieceSeule(sujet.composant.name);
@@ -1082,8 +1107,9 @@ async function analyserComposant(
   }, sujet.composant);
   if (sujetAffiche !== sujet) return;
   identifiantsDuSujet = releverLesIdentifiantsDuSujet(sujet.composant);
-  if (empreinteLue !== undefined) {
-    empreinteAffichee = empreinteLue;
+  if (lue !== undefined) {
+    signatureAffichee = lue.signature;
+    maitresDuSujet = lue.maitres;
     programmerLaRelecture();
   }
 }

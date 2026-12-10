@@ -10,7 +10,7 @@ import {
   CLE_DU_SCEAU, VERSION_DE_L_EMPREINTE, VERSION_DU_MOTEUR_DE_VALIDATION,
   empreinteDuComposant, lireLeSceau, verdictDuSceau, type VerdictDuSceau,
 } from '@ucm-kit/core/protocoles';
-import { ESPACE_ARCHITECT, architectureDuDocument, type RacineDuDocument } from '@ucm-kit/core/referentiel';
+import { CLES_D_ARCHITECT, ESPACE_ARCHITECT, architectureDuDocument, type RacineDuDocument } from '@ucm-kit/core/referentiel';
 import { lireLesIgnores } from 'ucm-plugin-socle/src/sceau/ignores';
 import { creerCessionDeLaProjection, projeterLeComposant, type PortDeLaProjection } from 'ucm-plugin-socle/src/sceau/projectionDuComposant';
 import { DECLARATION_NON_LISIBLE } from './connexion';
@@ -36,13 +36,23 @@ export function exigenceDeSceau(racine: RacineDuDocument): ExigenceDeSceau {
   }
 }
 
+/** Un nœud que Figma exporte en JSON : le composant affiché ou le maître local d'une de ses pièces. */
+export interface NoeudExportable {
+  readonly removed?: boolean;
+  exportAsync(reglages: { format: 'JSON_REST_V1' }): Promise<unknown>;
+}
+
 /**
- * L'empreinte du composant Figma, calculée comme celle du sceau, ou `null` si la projection lève. La relecture régulière
- * du composant affiché la compare d'une fois à l'autre (case 7.1).
+ * Ce que la relecture du composant affiché compare d'une fois à l'autre (case 7.1), ou `null` si un export lève : le sceau
+ * et les clés d'Ignorer, que l'export ne porte pas, puis l'export JSON du composant et de chaque maître local de ses pièces.
+ * Un seul appel à Figma par nœud remplace les lectures propriété par propriété de la projection. La signature ne juge rien :
+ * une signature changée relance l'analyse, qui recalcule l'empreinte du sceau.
  */
-export async function empreinteDuDessin(noeud: NoeudDuSceau, port: PortDeLaProjection): Promise<string | null> {
+export async function signatureDuDessin(racine: RacineDuDocument, noeud: NoeudDuSceau & NoeudExportable, maitres: readonly NoeudExportable[]): Promise<string | null> {
   try {
-    return empreinteDuComposant(await projeterLeComposant(noeud, port, creerCessionDeLaProjection()));
+    const parties = [noeud.getSharedPluginData(ESPACE_ARCHITECT, CLE_DU_SCEAU), racine.getSharedPluginData(ESPACE_ARCHITECT, CLES_D_ARCHITECT.ignorer)];
+    for (const exporte of [noeud, ...maitres]) parties.push(exporte.removed ? 'retiré' : JSON.stringify(await exporte.exportAsync({ format: 'JSON_REST_V1' })));
+    return parties.join('\n');
   } catch {
     return null;
   }
@@ -53,10 +63,8 @@ export async function verdictDuComposant(racine: RacineDuDocument, noeud: NoeudD
   try {
     const lu = lireLeSceau(noeud.getSharedPluginData(ESPACE_ARCHITECT, CLE_DU_SCEAU));
     if (lu.etat !== 'courant') return lu.etat;
-    const empreinte = await empreinteDuDessin(noeud, port);
-    if (empreinte === null) return 'illisible';
     return verdictDuSceau(lu, {
-      empreinte,
+      empreinte: empreinteDuComposant(await projeterLeComposant(noeud, port, creerCessionDeLaProjection())),
       ignores: lireLesIgnores({ root: racine }, true),
       empreinteVersion: VERSION_DE_L_EMPREINTE,
       moteurVersion: VERSION_DU_MOTEUR_DE_VALIDATION,
