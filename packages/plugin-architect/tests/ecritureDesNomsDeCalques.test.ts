@@ -242,12 +242,12 @@ test('un renommage que Figma refuse saute la correction, garde ce qui est déjà
   assert.deepEqual(a.journal, ['nom:v1-frame:badge', 'commitUndo']);
 });
 
-test('hors UCM, un renommage coché est écrit et compté, et une liaison du même lot est sautée non-ucm', async () => {
+test('hors UCM, un renommage coché est écrit et compté, et une liaison sans effet du même lot est sautée non-ucm', async () => {
   const a = composant({ declaration: texteDeLArchitectureDuFichier(false) });
-  a.layer('1:1', 'FRAME', { paddingLeft: 8 });
-  const liaison: Correction = { id: 'l1', sorte: 'liaison', cible: { layer: '1:1', champ: 'paddingLeft' }, avant: null, apres: { cle: 'k', nom: 'n' }, aRelire: { regle: 'r', avant: null } };
-  const rendu = await ecrireLeLot([renommage('c', ['v1-frame', 'v2-frame']), liaison], {}, a.api);
-  assert.deepEqual(rendu, { ecrites: ['c'], sautees: [{ id: 'l1', motif: 'non-ucm' }], calques: 2 });
+  a.layer('1:1', 'FRAME', { cornerRadius: 8 });
+  const delier: Correction = { id: 'd1', sorte: 'delier', cible: { layer: '1:1', champ: 'cornerRadius', variable: 'k' }, avant: 'rayon', apres: { nom: '', valeur: 0 }, aRelire: { regle: 'r', avant: 'rayon' } };
+  const rendu = await ecrireLeLot([renommage('c', ['v1-frame', 'v2-frame']), delier], {}, a.api);
+  assert.deepEqual(rendu, { ecrites: ['c'], sautees: [{ id: 'd1', motif: 'non-ucm' }], calques: 2 });
   assert.deepEqual(a.journal, ['nom:v1-frame:badge', 'nom:v2-frame:badge', 'commitUndo']);
   const direct = composant({ declaration: texteDeLArchitectureDuFichier(false) });
   assert.deepEqual(await ecrireLesNomsDeCalques([renommage('c', ['v1-frame'])], direct.noms), { ecrites: ['c'], sautees: [], calques: 1 });

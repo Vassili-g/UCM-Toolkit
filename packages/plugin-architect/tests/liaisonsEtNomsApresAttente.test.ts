@@ -33,10 +33,12 @@ for (const changement of ['aucun', 'nom', 'cle', 'declaration'] as const) {
       },
     } as unknown as ApiDeLiaisons;
     const resultat = await ecrireLesLiaisons([correction], api);
-    assert.deepEqual(resultat, changement === 'aucun'
+    // Une liaison s'écrit aussi hors structure UCM (P46) : une déclaration retirée pendant l'import ne la refuse plus.
+    const ecrite = changement === 'aucun' || changement === 'declaration';
+    assert.deepEqual(resultat, ecrite
       ? { ecrites: ['liaison'], sautees: [] }
-      : { ecrites: [], sautees: [{ id: 'liaison', motif: changement === 'declaration' ? 'non-ucm' : 'fait-faux' }] });
-    assert.deepEqual(layer.boundVariables, { paddingLeft: alias(changement === 'aucun' ? cible.id : ancienne.id) });
+      : { ecrites: [], sautees: [{ id: 'liaison', motif: 'fait-faux' }] });
+    assert.deepEqual(layer.boundVariables, { paddingLeft: alias(ecrite ? cible.id : ancienne.id) });
   });
 }
 

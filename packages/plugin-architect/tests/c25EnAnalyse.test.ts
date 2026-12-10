@@ -11,6 +11,7 @@ import { proposerLesCorrections, type Constat, type ReleveDeComposant } from '@u
 import { catalogueDeFigma } from '../src/sandbox/analyse';
 import type { Contexte } from '../src/sandbox/contexte';
 import { collectionFigma, portDeTest, variableFigma } from './figmaDeTest';
+import { racineEnUcm } from './outils/declarationDuFichier';
 
 const dimensions = { x: 0, y: 0, largeur: 100, hauteur: 40 };
 const NOIR = { r: 0, g: 0, b: 0, a: 1 };
@@ -62,7 +63,7 @@ function contexteDeLibrary(themeNoir = true): Contexte {
   };
   const { port } = portDeTest([], [], [], [collectionFigma('comp', 'components', ['Valeur'], [], true), collectionFigma('th', 'theme', ['Light', 'Dark'], [], true)],
     { importables: [fond, premierPlan, bord, theme] });
-  return { figma: { teamLibrary, root: { getSharedPluginData: () => '' }, variables: port } as never } as unknown as Contexte;
+  return { figma: { teamLibrary, root: racineEnUcm, variables: port } as never } as unknown as Contexte;
 }
 
 const c25 = (catalogue: Awaited<ReturnType<typeof catalogueDeFigma>>): Constat => {

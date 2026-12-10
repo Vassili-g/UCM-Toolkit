@@ -155,13 +155,13 @@ test('une cible qui ne s’importe pas ou sans clé : cible-introuvable ; une é
   assert.deepEqual(rendu, { ecrites: ['bonne'], sautees: [{ id: 'inconnue', motif: 'cible-introuvable' }, { id: 'sans-cle', motif: 'cible-introuvable' }, { id: 'refus', motif: 'erreur' }] });
 });
 
-test('un fichier qui ne déclare plus UCM ne reçoit rien', async () => {
+test('hors structure UCM, la liaison s’écrit comme en structure UCM (P46)', async () => {
   for (const declaration of [texteDeLArchitectureDuFichier(false), '', '{']) {
     const a = atelier({ declaration });
-    a.layer('1:1', 'FRAME', { paddingLeft: 8 });
+    const frame = a.layer('1:1', 'FRAME', { paddingLeft: 8 });
     const rendu = await ecrireLesLiaisons([liaison('c1', { layer: '1:1', champ: 'paddingLeft' })], a.api);
-    assert.deepEqual(rendu, { ecrites: [], sautees: [{ id: 'c1', motif: 'non-ucm' }] }, declaration);
-    assert.deepEqual(a.journal, []);
+    assert.deepEqual(rendu, { ecrites: ['c1'], sautees: [] }, declaration);
+    assert.deepEqual(frame.boundVariables, { paddingLeft: alias('V:1') }, declaration);
   }
 });
 
@@ -213,14 +213,15 @@ test('10.4d : une écriture de règles qui lève sans trace dit que le document 
   assert.equal(a.journal.filter((ligne) => ligne === 'commitUndo').length, 1, 'un bloc a pu être créé avant le refus : le lot ferme sa frontière d’annulation');
 });
 
-test('un lot dans un fichier qui ne déclare plus UCM n’écrit ni liaison ni instance de règles', async () => {
+test('un lot hors structure UCM écrit la liaison, saute les règles non-ucm, et pose un seul point d’annulation', async () => {
   const a = atelier({ declaration: texteDeLArchitectureDuFichier(false) });
   a.layer('1:1', 'FRAME', { paddingLeft: 8 });
   const regles = correctionDeCreation;
   const port = portDeCreation(async () => { a.journal.push('regles'); return { conteneur: {} as InstanceNode, regles: 3 }; });
   const rendu = await ecrireLeLot([liaison('c1', { layer: '1:1', champ: 'paddingLeft' }), regles], { modeles: new Map([[regles.id, modele]]), portDeRegles: port }, a.api);
-  assert.deepEqual(rendu, { ecrites: [], sautees: [{ id: 'c1', motif: 'non-ucm' }, { id: regles.id, motif: 'non-ucm' }] });
-  assert.deepEqual(a.journal, []);
+  assert.deepEqual(rendu, { ecrites: ['c1'], sautees: [{ id: regles.id, motif: 'non-ucm' }] });
+  assert.ok(!a.journal.includes('regles'));
+  assert.equal(a.journal.filter((ligne) => ligne === 'commitUndo').length, 1);
 });
 
 test('un lot sans aucune écriture ne pose pas de point d’annulation', async () => {

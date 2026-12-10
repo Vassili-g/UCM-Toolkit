@@ -23,6 +23,8 @@ export interface Fichier {
   catalogueIncomplet?: boolean;
   /** Les jeux de wrappers de dimensions que le relevé lit en plus des variants de l'hôte. */
   wrappers?: ReleveDeComposant['wrappers'];
+  /** Le texte que la racine range pour la déclaration d'architecture ; absent, le fichier n'en déclare aucune (hors UCM, aucun Ignorer ne s'applique). */
+  declaration?: string;
 }
 
 export const base = (id: string, variable: Fichier['variable'], extra: Partial<LayerLu> = {}): LayerLu => ({

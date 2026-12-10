@@ -15,6 +15,7 @@ import type { Contexte } from '../src/sandbox/contexte';
 import { reinitialiserLAnalyse, traiterAvec, type Lecteurs, type SujetAAnalyser } from '../src/sandbox/analyse';
 import { carteDAFaire, type ContexteDAFaire } from '../src/ui/ignores/modele';
 import { statutDe } from './outils/statutDeCarte';
+import { racineEnUcm } from './outils/declarationDuFichier';
 
 const contexte: ContexteDAFaire = { composant: 'Alert', variants: [], layers: new Map() };
 const constat = (faits: Constat['faits']): Constat => ({ id: 'C84:alert', code: 'C84', type: 'verifier', famille: 'variants', variants: [], layers: [], faits });
@@ -78,7 +79,7 @@ beforeEach(() => reinitialiserLAnalyse());
 
 test('D10 : l’analyse d’Alert rend un C84 et aucun C7, C13, C32 sans-variant ni C33, au provisoire comme au résultat', async () => {
   const envoyes: PluginMessage[] = [];
-  const contexteDeTest: Contexte = { figma: { root: { getSharedPluginData: () => '' } } as unknown as PluginAPI, envoyer: (message) => envoyes.push(message), surveillerLeDocument() {} };
+  const contexteDeTest: Contexte = { figma: { root: racineEnUcm } as unknown as PluginAPI, envoyer: (message) => envoyes.push(message), surveillerLeDocument() {} };
   await traiterAvec(lecteurs())({ type: 'analyser' }, contexteDeTest);
   const analyses = envoyes.filter((message) => message.type === 'analyse' || message.type === 'analyse-provisoire') as Array<Extract<PluginMessage, { type: 'analyse' | 'analyse-provisoire' }>>;
   assert.ok(analyses.length >= 2, 'un provisoire et un résultat');

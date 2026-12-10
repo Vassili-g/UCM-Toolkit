@@ -18,6 +18,7 @@ import { reinitialiserLAnalyse, traiterAvec, type Lecteurs, type SujetAAnalyser 
 import { ligneDInformation } from '../src/ui/panneau/informations';
 import type { ContexteDAFaire } from '../src/ui/ignores/modele';
 import { atelierDeCalques, collectionFigma, portDeTest, variableFigma } from './figmaDeTest';
+import { racineEnUcm } from './outils/declarationDuFichier';
 
 const alias = (id: string) => ({ type: 'VARIABLE_ALIAS', id });
 const noir = { r: 0, g: 0, b: 0 };
@@ -85,7 +86,7 @@ test('D22 : l’analyse de .sizeWrapperButton seul rend un C85, ni C19 ni C43, a
     },
   };
   const envoyes: PluginMessage[] = [];
-  const contexte: Contexte = { figma: { root: { getSharedPluginData: () => '' } } as unknown as PluginAPI, envoyer: (message) => envoyes.push(message), surveillerLeDocument() {} };
+  const contexte: Contexte = { figma: { root: racineEnUcm } as unknown as PluginAPI, envoyer: (message) => envoyes.push(message), surveillerLeDocument() {} };
   await traiterAvec(lecteurs)({ type: 'analyser' }, contexte);
   const analyses = envoyes.filter((message) => message.type === 'analyse' || message.type === 'analyse-provisoire') as Array<Extract<PluginMessage, { type: 'analyse' | 'analyse-provisoire' }>>;
   assert.ok(analyses.length >= 2, 'un provisoire et un résultat');

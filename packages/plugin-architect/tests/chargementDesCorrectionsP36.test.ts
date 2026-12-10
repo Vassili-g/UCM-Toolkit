@@ -5,6 +5,7 @@ import { controlerCouches, controlerLaStructure, type ReleveDeComposant } from '
 import { catalogueDeFigma } from '../src/sandbox/analyse';
 import type { Contexte } from '../src/sandbox/contexte';
 import { collectionFigma, portDeTest, variableFigma } from './figmaDeTest';
+import { racineEnUcm } from './outils/declarationDuFichier';
 
 const ROUGE = { r: 1, g: 0, b: 0, a: 1 };
 
@@ -38,7 +39,7 @@ test('catalogueDeFigma charge Sizing avant C20 pour le gap lié à une primitive
     getAvailableLibraryVariableCollectionsAsync: async () => collections,
     getVariablesInLibraryCollectionAsync: async (cle: string) => collections.find((c) => c.key === cle)!.variables,
   };
-  const catalogue = await catalogueDeFigma(r, { leve: false }, { figma: { root: { getSharedPluginData: () => '' }, teamLibrary, variables: port } } as unknown as Contexte);
+  const catalogue = await catalogueDeFigma(r, { leve: false }, { figma: { root: racineEnUcm, teamLibrary, variables: port } } as unknown as Contexte);
   assert.equal(catalogue.variables.find((v) => v.cle === 's2')?.etat, 'presente');
   assert.equal(catalogue.variables.find((v) => v.cle === 'r2')?.etat, 'non-chargee');
   const [constat] = controlerCouches(r, catalogue).filter((c) => c.code === 'C20');
@@ -54,7 +55,7 @@ test('catalogueDeFigma charge le candidat inutilisé avant la question C86', asy
     getAvailableLibraryVariableCollectionsAsync: async () => [{ key: 'cc', name: 'components', libraryName: 'Atlas' }],
     getVariablesInLibraryCollectionAsync: async () => [{ key: nouvelle.key, name: nouvelle.name, resolvedType: 'COLOR' }],
   };
-  const catalogue = await catalogueDeFigma(r, { leve: false }, { figma: { root: { getSharedPluginData: () => '' }, teamLibrary, variables: port } } as unknown as Contexte);
+  const catalogue = await catalogueDeFigma(r, { leve: false }, { figma: { root: racineEnUcm, teamLibrary, variables: port } } as unknown as Contexte);
   assert.equal(catalogue.variables.find((v) => v.cle === nouvelle.key)?.etat, 'presente');
   const [constat] = controlerLaStructure(r, catalogue).filter((c) => c.code === 'C86');
   assert.equal(constat?.correction, undefined);

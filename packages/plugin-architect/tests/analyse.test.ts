@@ -52,7 +52,7 @@ interface Banc {
   envoyes: PluginMessage[];
 }
 
-function banc(architecture: 'ucm' | 'libre' | 'absente' = 'absente'): Banc {
+function banc(architecture: 'ucm' | 'libre' | 'absente' = 'ucm'): Banc {
   const envoyes: PluginMessage[] = [];
   const declaration = architecture === 'absente' ? '' : JSON.stringify({ version: 1, ucm: architecture === 'ucm' });
   return { envoyes, contexte: { figma: { root: { getSharedPluginData: () => declaration } } as unknown as PluginAPI, envoyer: (m) => envoyes.push(m), surveillerLeDocument() {} } };
@@ -1651,7 +1651,7 @@ function lecteursAvecQuestion(): Lecteurs {
 }
 
 test('la session retient les sorties, les requêtes et le suivi du sujet, sans rien de l’état affiché', async () => {
-  const b = banc();
+  const b = banc('absente');
   await traiterAvec(lecteursAvecQuestion())({ type: 'analyser', demande: 1 }, b.contexte);
   const entree = sessionDesAnalyses().entree('Alert');
   assert.ok(entree, 'une analyse complète retient son sujet');

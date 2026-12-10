@@ -95,6 +95,11 @@ export type MessageDAnalyse =
       /** La recherche d'hôtes d'une pièce interne ; absent d'un composant qui n'est pas une pièce. */
       hotes?: HotesDeLAnalyse }
   | { type: 'analyse'; analyse: IdentiteDAnalyse; statut: StatutDAnalyse; constats: readonly Constat[]; lecture: ReleveDeComposant['lecture'] | null; variants: readonly { id: string; nom: string }[];
+      /**
+       * `libre` : le fichier ne déclare pas la structure UCM, et `constats` se réduit à ceux de `CONSTATS_DE_LA_STRUCTURE_LIBRE`, sans sceau ni Ignorer.
+       * Le sandbox l'envoie toujours ; absent, l'écran lit `ucm`.
+       */
+      architecture?: 'ucm' | 'libre';
       /** Vrai quand le relevé et le catalogue sont lus et que la collection `components` n'a aucune variable du jeu. */
       sansTokens: boolean;
       /** Pourquoi le statut est `partielle`, dans l'ordre où l'interface les dit ; absent ou vide quand l'analyse est complète. */

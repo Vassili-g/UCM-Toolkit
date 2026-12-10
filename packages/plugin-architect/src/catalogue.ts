@@ -43,9 +43,10 @@ function valeurDuCatalogue(source: ValeurSource, deLibrary = false, cles?: Reado
 /**
  * Les collections `theme`, `layout` et `components` de la library, lues par leurs noms : chaque variable est `non-chargee`.
  * Une collection que Figma refuse de lire est `inaccessible`, sans variable. `dejaLue` évite un second inventaire des
- * libraries quand l'appelant vient de le faire.
+ * libraries quand l'appelant vient de le faire. En structure `libre`, aucun nom de collection ne désigne un rôle : toutes les
+ * collections de la library entrent au catalogue, sans rôle, et le catalogue porte `architecture: 'libre'`.
  */
-export async function lireLeCatalogueDeLibrary(figma: PortDeBibliotheque, library: string, dejaLue?: LectureDesLibraries): Promise<LectureDuCatalogue> {
+export async function lireLeCatalogueDeLibrary(figma: PortDeBibliotheque, library: string, dejaLue?: LectureDesLibraries, architecture: 'ucm' | 'libre' = 'ucm'): Promise<LectureDuCatalogue> {
   const lecture = dejaLue ?? await lireLesLibraries(figma);
   if (lecture.etat === 'illisible') return { etat: 'illisible', motif: lecture.motif };
   const lues = lecture.collections.filter((collection) => collection.library === library);
@@ -54,12 +55,12 @@ export async function lireLeCatalogueDeLibrary(figma: PortDeBibliotheque, librar
     ...lues.map((c) => ({ cle: c.cle, nom: c.nom, modes: [], etat: 'lue' as const })),
     ...illisibles.map((c) => ({ cle: c.cle, nom: c.nom, modes: [], etat: 'inaccessible' as const })),
   ];
-  const collections = collectionsDeReference(brutes, 'ucm').filter((c) => c.role !== null && COUCHES_LUES.includes(c.role));
+  const collections = collectionsDeReference(brutes, architecture).filter((c) => architecture === 'libre' || (c.role !== null && COUCHES_LUES.includes(c.role)));
   const gardees = new Set(collections.map((c) => c.cle));
   const variables: VariableDuCatalogue[] = lues
     .filter((c) => gardees.has(c.cle))
     .flatMap((c) => c.variables.map((v) => ({ cle: v.cle, nom: v.nom, collection: c.cle, type: v.type, etat: 'non-chargee' as const })));
-  return { etat: 'lu', catalogue: { version: 1, library: { nom: library, cle: library }, collections, variables } };
+  return { etat: 'lu', catalogue: { version: 1, library: { nom: library, cle: library }, ...(architecture === 'libre' ? { architecture } : {}), collections, variables } };
 }
 
 /**

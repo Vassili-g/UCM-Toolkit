@@ -14,6 +14,8 @@ import type { ChangementRecu, NoeudDEvenement } from 'ucm-plugin-socle/src/compo
 import type { ResultatInterne } from 'ucm-plugin-socle/src/composant/analyse/resultat';
 import { phraseDe, type PointACorriger } from 'ucm-plugin-socle/src/composant/contract/localisation';
 
+import { CLE_ARCHITECTURE_DU_FICHIER, texteDeLArchitectureDuFichier } from '@ucm-kit/core/referentiel';
+
 import type { PluginMessage } from '../src/messages';
 import { modelesDeLAnalyse, type ReleveDesRegles } from '../src/regles';
 import {
@@ -63,7 +65,7 @@ function figmaDe(fichier: Fichier) {
   ];
   const jeu = { id: 'jeu-Alert', type: 'COMPONENT_SET', name: 'Alert', parent: page, componentPropertyDefinitions: {}, findAll: (filtre: (noeud: unknown) => boolean) => calques.filter(filtre) };
   const figma = {
-    root: { getSharedPluginData: () => '' },
+    root: { getSharedPluginData: (_espace: string, cle: string) => (cle === CLE_ARCHITECTURE_DU_FICHIER ? fichier.declaration ?? '' : '') },
     currentPage: page,
     getStyleByIdAsync: async (id: string) => (id === 'S:texte' ? { name: fichier.style.nom, type: 'TEXT', remote: fichier.style.remote, fontSize: fichier.style.taille } : null),
     variables: {
@@ -411,12 +413,13 @@ test('le niveau AA puis AAA rejoue l’accessibilité et les corrections, qui le
 });
 
 test('des ignorés rangés changés rejouent la projection, qui les lit, et pas les familles de contrôles ni les corrections', async () => {
-  const fichier = fichierDeDepart();
+  // Un fichier UCM : hors structure UCM, aucun Ignorer ne s'applique, et deux familles de plus (structure, thème) tournent.
+  const fichier = { ...fichierDeDepart(), declaration: texteDeLArchitectureDuFichier(true) };
   const appels = { moteur: 0 };
   const premiere = await mesuree(fichier, appels, 'analyser');
   assert.ok(premiere.constats.length > 0, 'la fixture produit un constat à ignorer');
   const analysee = await mesuree(fichier, appels, 'analyser', [premiere.constats[0]]);
-  assert.deepEqual(analysee.reprises, { non: 7, rejouees: 1 });
+  assert.deepEqual(analysee.reprises, { non: 9, rejouees: 1 });
   const actualisee = await mesuree(fichier, appels, 'actualiser', [premiere.constats[0]]);
   assert.equal(JSON.stringify(analysee.affiche), JSON.stringify(actualisee.affiche));
 });

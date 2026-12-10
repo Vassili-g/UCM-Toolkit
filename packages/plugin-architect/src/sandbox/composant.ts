@@ -5,7 +5,6 @@ import { lireLeComposant, sujetDe, type PortDuComposant } from '../lectureDuComp
 import type { DemandeDeComposant } from '../messages/composant';
 import { anticiperLesLibraries } from './anticipation';
 import { annulees } from './arbre';
-import { lireLaDeclaration } from './commun';
 import type { Contexte, Traiter } from './contexte';
 import { portDeLecture, selectionLue } from './lectureDeFigma';
 
@@ -22,13 +21,12 @@ function portDuComposant({ figma }: Contexte): PortDuComposant {
 }
 
 /**
- * Lance la lecture des libraries quand le calque est dans un composant et que le fichier n'est pas hors UCM : c'est
- * le fichier où Analyser est offert. Aucune erreur n'atteint la vue.
+ * Lance la lecture des libraries quand le calque est dans un composant, quelle que soit la déclaration du fichier : Analyser est offert
+ * aussi hors structure UCM (P46). Aucune erreur n'atteint la vue.
  */
 function lireLesLibrariesDuFichier(contexte: Contexte, depart: NoeudLu): void {
   try {
-    const architecture = lireLaDeclaration(contexte.figma);
-    if (architecture === 'absente' || architecture === 'libre' || !sujetDe(depart)) return;
+    if (!sujetDe(depart)) return;
     anticiperLesLibraries(contexte.figma);
   } catch {
     // Sans anticipation, Analyser lit les libraries au clic.
