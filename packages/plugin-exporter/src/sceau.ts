@@ -42,6 +42,25 @@ export interface NoeudExportable {
   exportAsync(reglages: { format: 'JSON_REST_V1' }): Promise<unknown>;
 }
 
+/** Les maîtres locaux des pièces et de leurs propres pièces, une fois chacun. Un maître de library ne change pas ici. */
+export async function maitresLocauxDe(composant: ComponentNode | ComponentSetNode): Promise<(ComponentNode | ComponentSetNode)[]> {
+  const vus = new Set<string>([composant.id]);
+  const maitres: (ComponentNode | ComponentSetNode)[] = [];
+  const pile: BaseNode[] = [composant];
+  while (pile.length > 0) {
+    const noeud = pile.pop()!;
+    if ('children' in noeud) pile.push(...noeud.children);
+    if (noeud.type !== 'INSTANCE') continue;
+    const principal = await noeud.getMainComponentAsync();
+    const maitre = principal?.parent?.type === 'COMPONENT_SET' ? principal.parent : principal;
+    if (!maitre || maitre.remote || vus.has(maitre.id)) continue;
+    vus.add(maitre.id);
+    maitres.push(maitre);
+    pile.push(maitre);
+  }
+  return maitres;
+}
+
 /**
  * Ce que la relecture du composant affiché compare d'une fois à l'autre (case 7.1), ou `null` si un export lève : le sceau
  * et les clés d'Ignorer, que l'export ne porte pas, puis l'export JSON du composant et de chaque maître local de ses pièces.

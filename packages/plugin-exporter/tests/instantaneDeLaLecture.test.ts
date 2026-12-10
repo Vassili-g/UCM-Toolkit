@@ -1,0 +1,121 @@
+/** L'instantané du banc conserve les sorties sans relire les objets de Figma. */
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { join } from 'node:path';
+import ts from 'typescript';
+import { construireLeContenu, verifierLExport } from '../src/tokens/contenuConstruit';
+import { cocherUneCollection, cocherUnDossier, rapprocherLeChoix } from '../src/tokens/choix';
+import { releverLesCollections } from '../src/tokens/collections';
+import { fichierDeTaille } from './aides/fichierDeTaille';
+import { avecDesCles, lectureDuFichier } from './aides/lectureDuFichier';
+import { fichierDeVariables } from './fichierDeVariables';
+import { tiree } from './aides/equivalenceDeLExport';
+import { mulberry32 } from '../../kit/tests/stress/commun/prng';
+import type { LectureDesVariables } from '../src/tokens/exportTokens';
+import type { EtatDuChoix } from '../src/tokens/choix';
+
+const depot = { etat: 'non-lu', raison: '' } as const;
+function fixture() {
+  const f = fichierDeTaille({ parCollection: 60 });
+  return lectureDuFichier(avecDesCles(f.fichier), f);
+}
+function choixDe(lecture: LectureDesVariables) {
+  const depart = rapprocherLeChoix(releverLesCollections(lecture), null);
+  return [depart, cocherUneCollection(depart, depart.collections[0].id, false),
+    cocherUnDossier(depart, lecture.variables[0].variableCollectionId, 'color.valeur-0', false)];
+}
+function comparer(lecture: LectureDesVariables, copie: LectureDesVariables, choix: EtatDuChoix) {
+  const avant = construireLeContenu(lecture, choix, depot);
+  assert.deepEqual(construireLeContenu(copie, choix, depot), avant);
+  assert.deepEqual(verifierLExport(copie, choix, avant.empreinte), verifierLExport(lecture, choix, avant.empreinte));
+}
+
+test('les trois choix conservent le contenu et son empreinte sur 300 variables', async () => {
+  const { instantaneDeLaLecture } = await import('../src/tokens/instantane');
+  const lecture = fixture();
+  for (const choix of choixDe(lecture)) {
+    assert.deepEqual(construireLeContenu(instantaneDeLaLecture(lecture), choix, depot), construireLeContenu(lecture, choix, depot));
+  }
+});
+
+test('la vérification rend le même verdict pour les trois choix', async () => {
+  const { instantaneDeLaLecture } = await import('../src/tokens/instantane');
+  const lecture = fixture();
+  for (const choix of choixDe(lecture)) comparer(lecture, instantaneDeLaLecture(lecture), choix);
+});
+
+test('le transfert JSON conserve les données et le contenu', async () => {
+  const { instantaneDeLaLecture, serialiserLInstantane, rehydraterLInstantane, CHAMPS_ENSEMBLES } = await import('../src/tokens/instantane');
+  const lecture = fixture();
+  const instantane = instantaneDeLaLecture(lecture);
+  const copie = rehydraterLInstantane(JSON.parse(JSON.stringify(serialiserLInstantane(instantane))));
+  assert.deepEqual(copie, instantane);
+  const ensembles: string[] = [];
+  const visiter = (objet: unknown, chemin = ''): void => {
+    if (objet instanceof Set) { ensembles.push(chemin); return; }
+    if (objet && typeof objet === 'object') for (const [cle, valeur] of Object.entries(objet)) visiter(valeur, chemin ? `${chemin}.${cle}` : cle);
+  };
+  visiter(lecture);
+  assert.deepEqual(ensembles.sort(), [...CHAMPS_ENSEMBLES].sort());
+  for (const choix of choixDe(lecture)) comparer(lecture, copie, choix);
+});
+
+test('la liste des ensembles suit le type LectureDesVariables, même pour un champ facultatif absent des fixtures', async () => {
+  const { CHAMPS_ENSEMBLES } = await import('../src/tokens/instantane');
+  const chemin = join(__dirname, '../src/tokens/exportTokens.ts');
+  const programme = ts.createProgram([chemin], { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler, skipLibCheck: true, types: [] });
+  const source = programme.getSourceFile(chemin)!;
+  const declaration = source.statements.find((s): s is ts.TypeAliasDeclaration => ts.isTypeAliasDeclaration(s) && s.name.text === 'LectureDesVariables')!;
+  const controleur = programme.getTypeChecker();
+  const ensembles: string[] = [];
+  function visiter(type: ts.Type, prefixe: string, vus = new Set<ts.Type>()): void {
+    type = controleur.getNonNullableType(type);
+    if (['ReadonlySet', 'Set'].includes(type.getSymbol()?.getName() ?? '')) { ensembles.push(prefixe); return; }
+    if (!(type.flags & ts.TypeFlags.Object) || controleur.isArrayType(type) || controleur.isTupleType(type) || vus.has(type)) return;
+    const suite = new Set(vus).add(type);
+    for (const propriete of type.getProperties()) {
+      visiter(controleur.getTypeOfSymbolAtLocation(propriete, propriete.valueDeclaration ?? declaration),
+        prefixe ? `${prefixe}.${propriete.name}` : propriete.name, suite);
+    }
+  }
+  visiter(controleur.getTypeFromTypeNode(declaration.type), '');
+  assert.deepEqual(ensembles.sort(), [...CHAMPS_ENSEMBLES].sort());
+});
+
+test('les combinaisons semées des fixtures de garde et d’équivalence conservent leurs sorties', async () => {
+  const { instantaneDeLaLecture } = await import('../src/tokens/instantane');
+  for (const lecture of [fixture(), lectureDuFichier(avecDesCles(fichierDeVariables()))]) {
+    const releve = releverLesCollections(lecture);
+    const depart = rapprocherLeChoix(releve, null);
+    const hasard = mulberry32(20261209);
+    const copie = instantaneDeLaLecture(lecture);
+    for (let i = 0; i < 200; i++) comparer(lecture, copie, tiree({ releve, depart }, hasard));
+  }
+});
+
+test('chaque champ de l’hôte est lu une fois et le calcul ne revient jamais à l’hôte', async () => {
+  const { instantaneDeLaLecture, CHAMPS_VARIABLE, CHAMPS_COLLECTION, CHAMPS_EXTENSION } = await import('../src/tokens/instantane');
+  const lecture = fixture();
+  const comptes = new Map<string, number>();
+  const espionner = <T extends object>(objets: T[], champs: readonly string[]) => objets.map((objet, rang) => new Proxy(objet, {
+    get(cible, propriete) {
+      assert.ok(champs.includes(String(propriete)), `champ imprévu ${String(propriete)}`);
+      const cle = `${champs === CHAMPS_VARIABLE ? 'v' : 'c'}-${rang}-${String(propriete)}`;
+      comptes.set(cle, (comptes.get(cle) ?? 0) + 1);
+      return Reflect.get(cible, propriete);
+    },
+  }));
+  const observee = { ...lecture, variables: espionner(lecture.variables, CHAMPS_VARIABLE),
+    collections: espionner(lecture.collections, [...CHAMPS_COLLECTION, ...CHAMPS_EXTENSION]) };
+  const copie = instantaneDeLaLecture(observee);
+  assert.ok([...comptes.values()].every((n) => n === 1));
+  const avant = [...comptes];
+  for (const choix of choixDe(lecture)) comparer(lecture, copie, choix);
+  assert.deepEqual([...comptes], avant);
+  // Le chemin hôte du calcul refuse aussi un champ nouveau, même s'il est absent de la fixture.
+  for (const choix of choixDe(lecture)) comparer(observee, copie, choix);
+  assert.deepEqual(CHAMPS_VARIABLE, ['id', 'key', 'name', 'variableCollectionId', 'resolvedType', 'valuesByMode', 'scopes', 'description', 'remote', 'hiddenFromPublishing', 'codeSyntax']);
+  assert.deepEqual(CHAMPS_COLLECTION, ['id', 'key', 'name', 'modes', 'defaultModeId', 'variableIds', 'remote', 'hiddenFromPublishing', 'isExtension']);
+  assert.deepEqual(CHAMPS_EXTENSION, ['parentVariableCollectionId', 'rootVariableCollectionId', 'variableOverrides']);
+});

@@ -187,6 +187,17 @@ Une analyse annulée ou en échec ne laisse aucune trace. Le protocole de mesure
 et les sondes sont dans
 [Performance de l'analyse](https://github.com/Vassili-g/UCM-Toolkit/blob/5d7435d/docs/notes/Recherches/Performance%20de%20l'analyse/PLAN-IMPLEMENTATION-PERFORMANCE-ANALYSE.md).
 
+## Mesurer le mode Tokens
+
+La console du plugin écrit `[ucm:mesure-tokens]` à chaque construction du contenu
+et à chaque vérification de publication ou de téléchargement. La trace porte le
+déclencheur, les durées des étapes et les nombres de variables, collections et modes.
+
+Après un build, le menu « Banc de vitesse (P48) » ouvre un écran de mesure séparé.
+Attendez le JSON, puis cliquez sur « Copier » ou sur `banc-p48.json`.
+Le bilan ne porte aucun nom, identifiant ni valeur du fichier. La procédure locale
+et les bornes de mesure sont dans [scripts/README.md](./scripts/README.md#banc-de-vitesse-p48).
+
 ## Licence
 
 [MIT](../../LICENSE).
