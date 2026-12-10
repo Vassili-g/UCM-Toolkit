@@ -1,6 +1,6 @@
 /**
  * La trace de mesure d'une analyse : durée de chaque étape, compteurs,
- * empreinte du contrat, et l'avancement que la barre de chargement affiche.
+ * empreinte du texte, et l'avancement que la barre de chargement affiche.
  *
  * Elle court à chaque analyse, sans build dédié : une étape coûte un
  * `Date.now()`, un compteur une addition. `code.ts` l'ouvre au clic, la ferme
@@ -265,10 +265,10 @@ export function avancementCourant(maintenant = Date.now()): Avancement | null {
 }
 
 /**
- * FNV-1a 32 bits du contrat sérialisé, `exportedAt` remplacé par une valeur
- * fixe : deux exports du même composant à deux dates ont la même empreinte.
+ * FNV-1a 32 bits du texte, `exportedAt` remplacé par une valeur fixe quand il est présent.
+ * Deux exports du même composant à deux dates ont la même empreinte.
  */
-export function empreinteDuContrat(content: string): string {
+export function empreinteDuTexte(content: string): string {
   const stable = content.replace(/("exportedAt"\s*:\s*)"[^"]*"/, '$1"-"');
   let hash = 0x811c9dc5;
   for (let index = 0; index < stable.length; index += 1) {
@@ -278,7 +278,7 @@ export function empreinteDuContrat(content: string): string {
   return hash.toString(16).padStart(8, '0');
 }
 
-/** Clôt la trace et la rend, avec l'empreinte du contrat produit ; `null` hors trace. */
+/** Clôt la trace et la rend, avec l'empreinte du texte produit ; `null` hors trace. */
 export function fermerLaMesure(content: string): TraceDeMesure | null {
   if (!trace) return null;
   const maintenant = Date.now();
@@ -291,7 +291,7 @@ export function fermerLaMesure(content: string): TraceDeMesure | null {
     totalMs: maintenant - debut,
     etapes,
     compteurs,
-    empreinte: empreinteDuContrat(content),
+    empreinte: empreinteDuTexte(content),
     ...(phases.length ? { phases } : {}),
   };
 }

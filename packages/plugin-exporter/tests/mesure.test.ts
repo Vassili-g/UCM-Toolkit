@@ -12,7 +12,7 @@ import handleExportComponent, {
   ETAPES_SANS_PUBLICATION,
 } from 'ucm-plugin-socle/src/composant/contract/exportComponent';
 import {
-  abandonnerLaMesure, avancementCourant, avancer, compter, empreinteDuContrat, etape, fermerLaMesure,
+  abandonnerLaMesure, avancementCourant, avancer, compter, empreinteDuTexte, etape, fermerLaMesure,
   ouvrirLaMesure, attendrePourLaMesure, mesurerLeCalcul, mesurerSousCompteur,
   retenirLeMaximum,
 } from 'ucm-plugin-socle/src/composant/contract/mesure';
@@ -122,7 +122,7 @@ test('hors d’une trace ouverte, l’analyse ne relève rien et le contrat ne c
     const sans = (await handleExportComponent()).content;
     assert.equal(fermerLaMesure(sans), null);
     assert.equal(avancementCourant(), null);
-    assert.equal(empreinteDuContrat(sans), empreinteDuContrat(mesure));
+    assert.equal(empreinteDuTexte(sans), empreinteDuTexte(mesure));
   } finally {
     restaurer();
   }
@@ -135,7 +135,7 @@ test('une trace ouverte relève chaque étape prévue de l’analyse, ses compte
     const contenu = (await handleExportComponent()).content;
     const trace = fermerLaMesure(contenu);
     assert.ok(trace);
-    assert.equal(trace.empreinte, empreinteDuContrat(contenu));
+    assert.equal(trace.empreinte, empreinteDuTexte(contenu));
     const etapes = trace.etapes.map((entree) => entree.nom);
     assert.deepEqual(etapes, ETAPES_DE_L_ANALYSE.map((prevue) => prevue.nom));
     assert.ok((trace.compteurs.appelsGetAllNodes ?? 0) > 0);
@@ -279,12 +279,12 @@ test('l’empreinte ignore la date d’export et suit le composant', async () =>
   }
   const autreDate = premier.replace(/("exportedAt"\s*:\s*)"[^"]*"/, '$1"2001-01-01T00:00:00.000Z"');
   assert.notEqual(autreDate, premier);
-  assert.equal(empreinteDuContrat(autreDate), empreinteDuContrat(premier));
+  assert.equal(empreinteDuTexte(autreDate), empreinteDuTexte(premier));
 
   const restaurerB = monterUnComposant('Précédent');
   try {
     const second = (await handleExportComponent()).content;
-    assert.notEqual(empreinteDuContrat(second), empreinteDuContrat(premier));
+    assert.notEqual(empreinteDuTexte(second), empreinteDuTexte(premier));
   } finally {
     restaurerB();
   }

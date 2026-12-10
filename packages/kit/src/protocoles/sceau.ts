@@ -1,8 +1,7 @@
 /**
- * L'empreinte du contrat publié et le sceau de sa validation, partagés par Architect et l'Exporter.
+ * Le sceau de validation, le texte canonique et le SHA-256, partagés par Architect et l'Exporter.
  * Le hachage ne dépend d'aucune API de chiffrement ni d'encodage du sandbox Figma.
  */
-import type { Contract } from '../format/types.js';
 import { CLES_D_ARCHITECT, ESPACE_ARCHITECT } from '../referentiel/produits.js';
 import { classerLaDonnee } from './donnee.js';
 
@@ -41,12 +40,6 @@ export function canoniser(valeur: unknown): string | undefined {
     if (contenu !== undefined) champs.push(`${JSON.stringify(cle)}:${contenu}`);
   }
   return `{${champs.join(',')}}`;
-}
-
-/** Retire le seul champ racine `meta`, qui porte aussi tous les diagnostics du contrat. */
-export function projectionCanoniqueDuContrat(contrat: Contract): string {
-  const { meta, ...contenu } = contrat;
-  return canoniser(contenu)!;
 }
 
 function octetsUtf8(texte: string): Uint8Array {
@@ -128,11 +121,6 @@ export function sha256(texte: string): string {
     for (let rang = 0; rang < 8; rang++) etat[rang] += suite[rang];
   }
   return Array.from(etat, mot => mot.toString(16).padStart(8, '0')).join('');
-}
-
-/** Hache le contrat sans les métadonnées d'export ; l'ordre des tableaux reste significatif. */
-export function empreinteDuContrat(contrat: Contract): string {
-  return sha256(projectionCanoniqueDuContrat(contrat));
 }
 
 const LIMITE_DU_SCEAU = 100_000;

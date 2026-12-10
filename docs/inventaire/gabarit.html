@@ -513,7 +513,7 @@
 
   <h3 id="sceau">Le sceau de validation</h3>
   <p class="defini">Défini dans <code>packages/kit/src/protocoles/sceau.ts</code>, écrit par <code>packages/plugin-architect/src/ecriture/sceau.ts</code>, relu par l'Exporter.</p>
-  <p>Le sceau existe seulement en structure UCM. Architect le pose quand son analyse ne laisse aucun constat à corriger ou à vérifier. Il le range dans les données du composant, avec l'empreinte du contrat. L'empreinte est un hash du contrat, sans ses métadonnées. Un calque témoin, au-dessus du composant, affiche « Validé pour l'export » et la date.</p>
+  <p>Le sceau existe seulement en structure UCM. Architect le pose quand son analyse ne laisse aucun constat à corriger ou à vérifier. Il le range dans les données du composant, avec l'empreinte du composant Figma. Un calque témoin, au-dessus du composant, affiche « Validé pour l'export » et la date.</p>
   <p>À l'export, l'Exporter recalcule l'empreinte. Si le composant a changé depuis l'analyse, les deux empreintes diffèrent : le sceau ne vaut plus, et l'Exporter renvoie vers Architect. Ignorer un constat dans Architect compte comme le traiter.</p>
 
   <h3>Dans Figma, avec Architect</h3>
@@ -672,7 +672,7 @@
     <dt id="g-constat">Constat</dt><dd>Une remarque d'Architect ou de l'Exporter sur un composant, avec un code de {{codes:plage}} et un type d'alerte. <a href="#codes-constats">Les {{codes:nombre}} codes</a>.</dd>
     <dt id="g-contrat">Contrat</dt><dd>Le fichier <code>&lt;Id&gt;.contract.json</code> que l'Exporter écrit pour un composant Figma, avec ses props, ses variants, ses pièces internes, leurs variantes et leurs occurrences. Les valeurs publiées en référence citent leur token.</dd>
     <dt id="g-contrat14">Contrat {{contrat}}</dt><dd>Le numéro du format du contrat. <code>ucm check</code> accepte les contrats {{contrats:lus}}.</dd>
-    <dt>Sceau de validation</dt><dd>La marque qu'Architect pose sur un composant sans constat ouvert, en structure UCM. L'Exporter publie seulement un composant dont le sceau correspond encore au contrat. <a href="#sceau">Détail</a>.</dd>
+    <dt>Sceau de validation</dt><dd>La marque qu'Architect pose sur un composant sans constat ouvert, en structure UCM. L'Exporter publie seulement un composant dont le sceau correspond encore au composant Figma. <a href="#sceau">Détail</a>.</dd>
     <dt id="g-recette-contrats">Contrats de recette</dt><dd>Les {{recette-contrats:nombre}} contrats réels Button, Alert, TileLink et StressTest, exportés depuis Figma, que les tests du dépôt font lire par les lecteurs.</dd>
     <dt id="g-cran">Cran</dt><dd>Une des {{crans:nombre}} nuances d'une palette, numérotées de 50, la plus proche du fond, à 950.</dd>
     <dt id="g-depot">Dépôt, repository</dt><dd>Dans cette page, le dépôt désigne UCM-Toolkit et le repository désigne celui de l'application.</dd>

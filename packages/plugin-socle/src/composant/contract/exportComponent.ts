@@ -11,15 +11,13 @@ export { ComponentExportError } from '../analyse/resultat';
 import type { EtapePrevue } from './mesure';
 import { AnalyseAnnulee, dansUnePorteeDAnalyse, verifierLAnnulation } from './porteeDAnalyse';
 import type { ContexteCooperatif, JetonDAnnulation, OptionsDeCooperation } from './porteeDAnalyse';
-import { assemblerEn15 } from './assemblageDesPieces';
-import { buildMeta, publierLeContrat } from './publication';
+import { publierLeContrat } from './publication';
 export { mergeIconRules } from './mergeIconRules';
 export { mergePropDescriptions } from './mergePropDescriptions';
 import type { Annonce } from '../annonce';
 import type { ReleveDesImbriques } from './imbriques';
 import type { PointACorriger } from './localisation';
 import { codeIdentifier } from '@ucm-kit/core/format';
-import type { Contract } from '@ucm-kit/core/format';
 import { componentOwner } from './composedComponents';
 import { refusDIdentifiantsConfondus, refusDePieceSeule } from './refusDePublication';
 
@@ -75,11 +73,9 @@ export class PublicationPartielleRefusee extends Error {
 /**
  * Comment une analyse sans publication a fini : `calculee` rend le résultat
  * interne, sans fichier ni échantillons ; `annulee` comme pour `ResultatDAnalyse`.
- * `contrat` n'existe que si l'appelant l'a demandé (`OptionsDAnalyse.contrat`) : le contrat 15.0 que l'Exporter publierait, `null`
- * quand il n'en publierait aucun.
  */
 export type ResultatSansPublication =
-  | { etat: 'calculee'; interne: ResultatInterne; contrat?: Contract | null }
+  | { etat: 'calculee'; interne: ResultatInterne }
   | { etat: 'annulee' };
 
 /** Les options de `analyserLeComposant`. Sans `budgetDeLayers` : tout se lit. Sans `jeton` : jamais annulée. */
@@ -98,13 +94,6 @@ export type OptionsDAnalyse = OptionsDeCooperation & {
    * annoncer ni tracer les étapes de `ETAPES_DE_PUBLICATION`. Vrai par défaut.
    */
   publier?: boolean;
-  /**
-   * Avec `publier: false`, assemble aussi le contrat 15.0 par `assemblerEn15`, sur le même résultat interne et dans la même portée :
-   * Architect s'en sert pour le sceau (P34). Le contrat est `null` pour une analyse partielle, une pièce interne analysée seule
-   * (son hôte la décrit dans `pieces`), deux noms qui donnent le même identifiant de code (l'Exporter refuserait) et un assemblage
-   * qui lève : l'analyse ne s'arrête pas pour cela.
-   */
-  contrat?: boolean;
 };
 
 /** Message bloquant, formulé comme une action Figma plutôt que comme un concept mathématique. */
@@ -231,7 +220,7 @@ export async function analyserLeComposant(
   const inventaires = options.inventaires ?? creerInventairesDeLaDemande();
   try {
     return await dansUnePorteeDAnalyse({ ...options, inventaires }, () => exporterLeComposant(
-      annoncer, composant, page, options.budgetDeLayers, options.jeton, inventaires, options.publier !== false, options.contrat === true,
+      annoncer, composant, page, options.budgetDeLayers, options.jeton, inventaires, options.publier !== false,
     ));
   } catch (erreur) {
     refusDuComposantSupprime(composant);
@@ -260,14 +249,12 @@ async function exporterLeComposant(
   jeton?: JetonDAnnulation,
   inventaires?: InventairesDeLaDemande,
   publier = true,
-  avecLeContrat = false,
 ): Promise<ResultatDAnalyse | ResultatSansPublication> {
   const verifier = () => verifierLAnnulation(jeton);
   const interne = await calculerLAnalyse(annoncer, componentSet, page, budgetDeLayers, jeton, inventaires);
   if (!publier) {
     verifier();
-    if (!avecLeContrat) return { etat: 'calculee', interne };
-    return { etat: 'calculee', interne, contrat: await contratPubliable(interne, annoncer, verifier) };
+    return { etat: 'calculee', interne };
   }
   if (interne.couverture.etat === 'partielle') throw new PublicationPartielleRefusee(interne.couverture.lus, interne.couverture.nonLus);
   verifierLesIdentifiants(interne);
@@ -284,23 +271,6 @@ function verifierLesIdentifiants(interne: ResultatInterne): void {
     const precedent = noms.get(identifiant);
     if (precedent !== undefined) throw new ComponentExportError(refusDIdentifiantsConfondus(precedent, nom, identifiant));
     noms.set(identifiant, nom);
-  }
-}
-
-/**
- * Le contrat 15.0 que `publierLeContrat` publierait pour cette analyse, sans le sérialiser, ou `null` quand l'Exporter n'en publierait
- * aucun (voir `OptionsDAnalyse.contrat`). Une annulation lève `AnalyseAnnulee`, comme dans la publication.
- */
-async function contratPubliable(interne: ResultatInterne, annoncer: Annonce, verifier: () => void): Promise<Contract | null> {
-  const { componentSet } = interne.pourLaPublication;
-  if (interne.couverture.etat === 'partielle') return null;
-  if (refusDePieceSeule(componentSet.name) ?? refusDePieceSeule(componentOwner(componentSet as ComponentNode)?.name ?? componentSet.name)) return null;
-  try {
-    verifierLesIdentifiants(interne);
-    return await assemblerEn15(interne, buildMeta(componentSet), { annoncer, verifier });
-  } catch (erreur) {
-    if (erreur instanceof AnalyseAnnulee) throw erreur;
-    return null;
   }
 }
 
