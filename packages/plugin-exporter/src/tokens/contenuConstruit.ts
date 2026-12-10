@@ -18,17 +18,25 @@ import { constatsDeLaGarde, garderLExportFiltre } from './garde';
 import { vueDuChoix } from './vueDuChoix';
 
 /**
- * `verdict` est `null` sans dépôt lu (export local, dépôt non lu) : il n'y a rien à juger. `depot` dit lequel des deux, car le pied
- * ne se grise pas pareil. `warnings` : les avertissements non bloquants de l'export, que la carte des tokens montre à vérifier ; les
- * points `danger` en sont absents, car ils refusent déjà Publier (`verifierLExport`).
+ * Un point bloquant de l'export, tel que la carte commune le rend : ce que `verifierLExport` refuse, montré avant le clic. Les `nodeIds` ne
+ * partent pas : un point du fichier ne désigne aucun calque.
+ */
+export type PointBloquant = Pick<PointACorriger, 'famille' | 'titre' | 'impact' | 'action'> & { severite: 'danger'; elements?: string[] };
+
+/**
+ * `verdict` est `null` sans dépôt lu (export local, dépôt non lu) : il n'y a rien à juger. `depot` dit lequel des deux, car le pied ne
+ * se grise pas pareil. `warnings` : les avertissements non bloquants de l'export, que la carte des tokens montre à vérifier ; les points
+ * `danger` en sont absents. `bloquants` : ces points `danger`, que la carte des tokens montre en tête et qui grisent le pied. La garde de
+ * l'export filtré ne tourne qu'au clic (`verifierLExport`) : elle construit l'export complet, trop lent pour chaque case cochée.
  */
 export type ContenuConstruit =
-  | { contenu: string; empreinte: string; verdict: { jumeau: LectureDuDepot['jumeau']; refus: string | null } | null; depot: EtatDuDepot['etat']; erreur: null; warnings: string[] }
-  | { contenu: null; empreinte: null; verdict: null; depot: EtatDuDepot['etat']; erreur: string; warnings: string[] };
+  | { contenu: string; empreinte: string; verdict: { jumeau: LectureDuDepot['jumeau']; refus: string | null } | null; depot: EtatDuDepot['etat']; erreur: null; warnings: string[]; bloquants: PointBloquant[] }
+  | { contenu: null; empreinte: null; verdict: null; depot: EtatDuDepot['etat']; erreur: string; warnings: string[]; bloquants: PointBloquant[] };
 
 export function construireLeContenu(lecture: LectureDesVariables, choix: EtatDuChoix, depot: EtatDuDepot): ContenuConstruit {
   try {
-    const { content, warnings, parties } = construireLesTokens(lecture, choix);
+    const sortie = construireLesTokens(lecture, choix);
+    const { content, warnings, parties } = sortie;
     return {
       contenu: content,
       empreinte: empreinteDuTexte(content),
@@ -36,9 +44,10 @@ export function construireLeContenu(lecture: LectureDesVariables, choix: EtatDuC
       depot: depot.etat,
       erreur: null,
       warnings: warnings.filter((phrase) => parties.get(phrase)?.severite !== 'danger'),
+      bloquants: pointsDanger(sortie).map(pointBloquant),
     };
   } catch (erreur) {
-    if (erreur instanceof TokensExportError) return { contenu: null, empreinte: null, verdict: null, depot: depot.etat, erreur: erreur.message, warnings: [] };
+    if (erreur instanceof TokensExportError) return { contenu: null, empreinte: null, verdict: null, depot: depot.etat, erreur: erreur.message, warnings: [], bloquants: [] };
     throw erreur;
   }
 }
@@ -71,6 +80,22 @@ function clesNommees(lecture: LectureDesVariables, points: readonly PointACorrig
     .map((variable) => [`${collections.get(variable.variableCollectionId) ?? ''} / ${variable.name}`, variable.key]));
   const cles = points.flatMap(({ elements }) => elements ?? []).flatMap((nom) => parNom.get(nom) ?? []);
   return new Set(cles);
+}
+
+/** Les points `danger` de l'export : seul filtre de la sévérité, que le contenu construit montre avant le clic et que Publier refuse. */
+function pointsDanger(sortie: TokensExport): PointACorriger[] {
+  return [...sortie.parties.values()].filter(({ severite }) => severite === 'danger');
+}
+
+/** Les points qui refusent la publication au clic : les points `danger`, puis les écarts de la garde avec l'export complet. */
+function bloquantsDeLExport(lecture: LectureDesVariables, sortie: TokensExport, complet: Record<string, unknown>): PointACorriger[] {
+  const danger = pointsDanger(sortie);
+  const ecarts = garderLExportFiltre(JSON.parse(sortie.content), complet, { modesPerdus: clesNommees(lecture, danger) });
+  return [...danger, ...constatsDeLaGarde(ecarts)];
+}
+
+function pointBloquant({ famille, titre, impact, action, elements }: PointACorriger): PointBloquant {
+  return { severite: 'danger', famille, titre, impact, action, ...(elements ? { elements: [...elements] } : {}) };
 }
 
 /** Un seul texte pour tous les points qui refusent : le premier en entier, le nombre des autres. */
@@ -115,8 +140,6 @@ export function verifierLExport(
   }
   const illisibles = vueDuChoix(lecture, choix).blocages;
   if (illisibles.length > 0) return { ok: false, refus: refusDesCibles(illisibles), points: [] };
-  const bloquants = [...sortie.parties.values()].filter(({ severite }) => severite === 'danger');
-  const ecarts = garderLExportFiltre(JSON.parse(sortie.content), complet, { modesPerdus: clesNommees(lecture, bloquants) });
-  const points = [...bloquants, ...constatsDeLaGarde(ecarts)];
+  const points = bloquantsDeLExport(lecture, sortie, complet);
   return points.length > 0 ? { ok: false, refus: refusDesPoints(points), points } : { ok: true, contenu: sortie.content, warnings: sortie.warnings };
 }

@@ -18,7 +18,7 @@ const releve: ReleveDesCollections = {
 };
 const initial = () => rapprocherLeChoix(releve, null);
 /** Le contenu que le sandbox construit pour le choix affiché (5.7) : le pied s'ouvre dessus. */
-const contenuConstruit = { type: 'contenu-construit', contenu: '{}', empreinte: 'aaaabbbb', verdict: { jumeau: null, refus: null }, depot: 'lu', erreur: null, warnings: [] };
+const contenuConstruit = { type: 'contenu-construit', contenu: '{}', empreinte: 'aaaabbbb', verdict: { jumeau: null, refus: null }, depot: 'lu', erreur: null, warnings: [], bloquants: [] };
 function ouvrir(etat = initial(), options: Record<string, unknown> = {}, lecture = releve) {
   const t = monter();
   t.recevoir(t.reglages(true));
@@ -278,3 +278,42 @@ test('5.6 le dépliage survit au message choix', () => {
   assert.equal(comme(cartes(t)[0].querySelector('.tete-bouton')).getAttribute('aria-expanded'), 'true');
 });
 
+
+const pointBloquant = {
+  severite: 'danger', famille: 'fichier', titre: 'Deux variables partagent le chemin « primitives.color.red » :',
+  elements: ['Primitives / color/red', 'Primitives / color/red'],
+  impact: 'Le développeur ne reçoit que l’une des deux valeurs.',
+  action: 'Dans Figma, renommez l’une des deux variables, puis actualisez.',
+};
+
+test('7.3 un point bloquant de l’export s’affiche en tête des alertes du fichier et grise le pied, sans clic sur Publier', () => {
+  const t = ouvrir();
+  t.recevoir({ ...contenuConstruit, bloquants: [pointBloquant] });
+  const alertes = comme(t.vue('tokens').querySelector('.tokens-alertes'));
+  const carte = comme(alertes.querySelector('.carte-constat'));
+  assert.equal(alertes.firstChild, carte, 'le point bloquant précède les autres alertes');
+  assert.ok(carte.textContent.includes(pointBloquant.titre));
+  assert.ok(carte.textContent.includes(pointBloquant.action));
+  assert.ok(carte.textContent.includes(pointBloquant.impact));
+  assert.ok(pointBloquant.elements.every((ligne) => carte.textContent.includes(ligne)));
+  assert.equal(comme(pied(t).querySelector('.btn-primary')).disabled, true);
+  assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, '1 point à corriger');
+  assert.equal(pied(t).querySelectorAll('.btn-secondary').length, 0, 'le téléchargement suit la règle de Publier');
+});
+
+test('7.3 le pied compte les points bloquants', () => {
+  const t = ouvrir();
+  t.recevoir({ ...contenuConstruit, bloquants: [pointBloquant, { ...pointBloquant, titre: 'Un autre point :' }] });
+  assert.equal(comme(pied(t).querySelector('.pub-quoi')).textContent, TEXTES.publication.pointsACorriger(2));
+  assert.equal(TEXTES.publication.pointsACorriger(2), '2 points à corriger');
+});
+
+test('7.3 sans point bloquant, le pied reste actif ; un contenu neuf sans point efface les cartes', () => {
+  const t = ouvrir();
+  assert.equal(comme(pied(t).querySelector('.btn-primary')).disabled, false);
+  t.recevoir({ ...contenuConstruit, bloquants: [pointBloquant] });
+  assert.equal(t.vue('tokens').querySelectorAll('.tokens-alertes .carte-constat').length, 1);
+  t.recevoir(contenuConstruit);
+  assert.equal(t.vue('tokens').querySelectorAll('.tokens-alertes .carte-constat').length, 0);
+  assert.equal(comme(pied(t).querySelector('.btn-primary')).disabled, false);
+});

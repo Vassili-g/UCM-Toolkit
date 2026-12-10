@@ -1073,7 +1073,11 @@ dans l'ordre des cartes, puis par chemin. Une couleur se lit par l'hexadécimal 
 une valeur simple ou un alias par sa lecture `a` (`@chemin` pour un alias) ; un aplati rangé
 avant 6.2 n'a pas `a`, et la ligne n'écrit alors que la couleur. Le message `contenu-construit`
 porte aussi `warnings`, les avertissements non bloquants de l'export : la carte des tokens les
-affiche à vérifier. Les points `danger` en sont absents, car ils refusent déjà Publier.
+affiche à vérifier. Les points `danger` en sont absents. Ils partent dans `bloquants`, filtrés par la même
+fonction que `verifierLExport`. La garde de l'export filtré ne tourne qu'au clic, car elle
+construit l'export complet : 3,3 s sur 3 000 variables dans Node. La carte des tokens
+les montre en tête des alertes du fichier, par la carte commune des constats, et le pied se grise sur
+« N points à corriger », sans bouton de téléchargement. Le refus au clic reste en place.
 
 À l'ouverture du mode Tokens et à Actualiser, le sandbox relève les références des
 `*.contract.json` du dossier `layout.components` sur la branche de base. Le lecteur du kit

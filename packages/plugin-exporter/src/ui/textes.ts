@@ -116,6 +116,8 @@ export const TEXTES = {
   publication: {
     publie: 'Publié',
     controleBloquant: 'Un contrôle bloque la publication',
+    /** Le pied compte les points bloquants de l'export que les alertes du fichier détaillent. */
+    pointsACorriger: (nombre: number) => (nombre === 1 ? '1 point à corriger' : `${nombre} points à corriger`),
     publier: 'Publier',
     telecharger: 'Télécharger',
     enCours: 'Publication…',

@@ -171,6 +171,8 @@ function etatDuPied(): EtatDuPied | null {
  * le choix ou le dépôt n'est pas lu (le téléchargement reste offert), quand le contenu est identique à la dernière publication.
  */
 function etatDuPiedDesTokens(ici: { quoi: string; destination: DestinationDuPied; alerte?: string }): EtatDuPied {
+  // Un point bloquant refuse aussi le téléchargement : le pied n'offre pas le bouton secondaire.
+  if (!occupee && tokens.pointsBloquants() > 0) return { sorte: 'desactive', ...ici, quoi: TEXTES.publication.pointsACorriger(tokens.pointsBloquants()), raison: null };
   if (choixNonLu) return { sorte: 'desactive', ...ici, raison: 'choix-non-lu', telecharger: true };
   if (tokens.aucuneCollection()) return { sorte: 'desactive', ...ici, raison: 'aucune-collection' };
   if (tokens.libraryIllisible()) return { sorte: 'desactive', ...ici, raison: 'library-illisible' };
@@ -338,6 +340,7 @@ onmessage = (event: MessageEvent<{ pluginMessage?: PluginMessage }>) => {
   if (message.type === 'contenu-construit') {
     contenuDesTokens = message;
     tokens.recevoirAvertissements(message.warnings);
+    tokens.recevoirBloquants(message.bloquants);
   }
   if (message.type === 'changements') tokens.recevoirChangements(message.changements);
 

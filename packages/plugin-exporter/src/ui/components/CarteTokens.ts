@@ -11,9 +11,10 @@ import type { ConflitDePublication } from '../../tokens/exportTokens';
 import { creerCarteCochable, creerIntertitre, creerPileDeCarte, creerRangee, creerTitreDeRangees } from 'ucm-plugin-socle/src/ui/CarteCochable';
 import { creerAlerte, creerPastilleDeCompte } from 'ucm-plugin-socle/src/ui/Alerte';
 import { creerCarteDeConstat } from 'ucm-plugin-socle/src/ui/CarteDeConstat';
-import { carteDeConflit, carteDeConstatDeCollection } from '../constats';
+import { carteDeConflit, carteDeConstatDeCollection, carteDePoint } from '../constats';
 import { TEXTES } from '../textes';
 import type { ChangementsDuContenu } from '../../tokens/baseDesChangements';
+import type { PointBloquant } from '../../tokens/contenuConstruit';
 import { createBandeDesChangements } from './BandeDesChangements';
 
 /** Ce que le routeur UI pilote sur la carte des tokens. */
@@ -29,6 +30,10 @@ export interface CarteTokensUi extends CarteCommandeUi {
   recevoirChangements(changements: ChangementsDuContenu | null): void;
   /** Les avertissements non bloquants de l'export, rangés « à vérifier » avec les alertes du fichier. */
   recevoirAvertissements(avertissements: readonly string[]): void;
+  /** Les points bloquants de l'export, montrés en tête des alertes du fichier avant tout clic sur Publier. */
+  recevoirBloquants(points: readonly PointBloquant[]): void;
+  /** Le nombre de points bloquants du dernier contenu construit : le pied se grise s'il n'est pas nul. */
+  pointsBloquants(): number;
   /** Vrai quand une valeur exportée atteint une cible de library illisible : la publication est refusée. */
   libraryIllisible(): boolean;
   resumeDuChoix(): string | null;
@@ -68,6 +73,7 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
   let vue: VueDuChoix | null = null;
   let changements: ChangementsDuContenu | null = null;
   let avertissements: readonly string[] = [];
+  let bloquants: readonly PointBloquant[] = [];
   const depliees = new Set<string>();
 
   /** Les deux lignes grises d'une carte, séparées par le point médian de la maquette. */
@@ -90,6 +96,7 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
     alertes.replaceChildren();
     liste.replaceChildren();
     alerte = null;
+    bloquants.forEach((point, rang) => alertes.append(creerCarteDeConstat(carteDePoint(point, `bloquant-export-${rang}`), {}, TEXTES.carteDeConstat)));
     for (const nom of etat.apparues.collections) alertes.append(creerAlerte('info', { titre: TEXTES.tokens.collectionApparue(nom) }));
     for (const nom of etat.apparues.libraries) alertes.append(creerAlerte('info', { titre: TEXTES.tokens.libraryApparue(nom) }));
     (vue?.blocages ?? []).forEach((constat, rang) => alertes.append(creerCarteDeConstat(carteDeConstatDeCollection(constat, `blocage-${rang}`), {}, TEXTES.carteDeConstat)));
@@ -269,6 +276,7 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
       vue = null;
       changements = null;
       avertissements = [];
+      bloquants = [];
       bande.reinitialiser();
       alertes.replaceChildren();
       liste.replaceChildren();
@@ -287,6 +295,7 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
       vue = null;
       changements = null;
       avertissements = [];
+      bloquants = [];
       rendreLaBande();
       liste.replaceChildren();
       alertes.replaceChildren();
@@ -300,6 +309,12 @@ export function createCarteTokens({ onChoix, onActualiser }: { onChoix?: (choix:
       avertissements = valeur;
       rendre();
     },
+    recevoirBloquants(valeur) {
+      if (JSON.stringify(valeur) === JSON.stringify(bloquants)) return;
+      bloquants = valeur;
+      rendre();
+    },
+    pointsBloquants: () => bloquants.length,
     recevoirChoix(message) {
       etat = message.etat;
       nonLu = message.nonLu;

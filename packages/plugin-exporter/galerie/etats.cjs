@@ -59,6 +59,16 @@ const AVERTISSEMENT_PROFIL = { // exportTokens.ts, avertissementDeProfil
   action: 'Choisissez sRGB ou Display P3 dans le menu File color profile, puis réexportez.',
 };
 
+/** Un point bloquant de l'export, tel que `contenu-construit` le porte avant tout clic (`contenuConstruit.ts`, `bloquantsDeLExport`). */
+const POINT_BLOQUANT_EXPORT = {
+  severite: 'danger',
+  famille: 'fichier',
+  titre: 'Deux variables partagent le chemin « primitives.color.red » :',
+  elements: ['Primitives / color/red', 'Primitives / color/red'],
+  impact: 'Le développeur ne reçoit que l’une des deux valeurs.',
+  action: 'Dans Figma, renommez l’une des deux variables, puis actualisez dans le plugin.',
+};
+
 /** Le format que porte le fichier produit, annoncé par le sandbox et non recopié. */
 const FORMAT_TOKENS = {
   message: {
@@ -118,7 +128,7 @@ const TOKENS_ABSENTS = 'absents';
  * Le contenu que le choix affiché produit (5.7) : le pied s'ouvre dessus et en renvoie l'empreinte à Publier (5.8). Sans dépôt lu,
  * `verdict` est nul ; `depot` dit lequel des deux cas, car le pied ne se grise pas pareil.
  */
-const CONTENU_CONSTRUIT = { message: { type: 'contenu-construit', contenu: '{}', empreinte: '1a2b3c4d', verdict: { jumeau: null, refus: null }, depot: 'lu', erreur: null, warnings: [] } };
+const CONTENU_CONSTRUIT = { message: { type: 'contenu-construit', contenu: '{}', empreinte: '1a2b3c4d', verdict: { jumeau: null, refus: null }, depot: 'lu', erreur: null, warnings: [], bloquants: [] } };
 /**
  * Les changements du contenu construit contre sa base (6.1), que la bande de 6.2 montre. Les feuilles sont celles de `aplatirLesTokens` :
  * un chemin, une empreinte par mode, l'hexadécimal d'une couleur (`h`) et la lecture des autres valeurs (`a`). Les noms sont inventés.
@@ -1721,6 +1731,9 @@ const ecransDesCollections = [
   ['tokens-changements-aucune', 'Aucune publication précédente : pas de bande', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ source: 'aucune' })]],
   ['tokens-avertissements', 'Avertissement non bloquant de l’export, à vérifier', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}),
     { message: { ...CONTENU_CONSTRUIT.message, warnings: [`${AVERTISSEMENT_PROFIL.titre} ${AVERTISSEMENT_PROFIL.impact} ${AVERTISSEMENT_PROFIL.action}`] } },
+    changementsDe({ entrees: ENTREES_VARIEES })]],
+  ['tokens-points-bloquants', 'Point bloquant de l’export vu avant Publier, pied grisé', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}),
+    { message: { ...CONTENU_CONSTRUIT.message, bloquants: [POINT_BLOQUANT_EXPORT] } },
     changementsDe({ entrees: ENTREES_VARIEES })]],
   ['tokens-ouverture-depot', 'Tokens à l’ouverture, vers le dépôt connecté', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: ENTREES_VARIEES })]],
   ['tokens-publication-faite', 'Tokens publiés, pull request ouverte', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, FORMAT_TOKENS, { clic: CLIC_PUBLICATION },

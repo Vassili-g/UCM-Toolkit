@@ -23,7 +23,7 @@ const releve: ReleveDesCollections = {
     modes: [{ modeId: 'base', name: 'Light' }], modeParDefaut: 'base', extensions: [], dossiers: [],
   })), libraries: [], constats: [],
 };
-const contenuConstruit = { type: 'contenu-construit', contenu: '{}', empreinte: 'aaaabbbb', verdict: { jumeau: null, refus: null }, depot: 'lu', erreur: null, warnings: [] };
+const contenuConstruit = { type: 'contenu-construit', contenu: '{}', empreinte: 'aaaabbbb', verdict: { jumeau: null, refus: null }, depot: 'lu', erreur: null, warnings: [], bloquants: [] };
 
 function ouvrir() {
   const t = monter();
