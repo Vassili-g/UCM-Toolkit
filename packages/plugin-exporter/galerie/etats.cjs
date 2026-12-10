@@ -1638,6 +1638,9 @@ ETATS.push(
 );
 ETATS.find((etat) => etat.id === 'composant-s1').forge = 'gitlab';
 ETATS.find((etat) => etat.id === 'composant-b-local').forge = 'aucune';
+ETATS.push(ecranComposant('composant-calque-apres-analyse', 'Calque sélectionné après une analyse', [
+  ...debutComposant(), cible([{ type: 'FRAME', name: 'Icon slot' }]),
+], 'Maquette du mode Tokens, section 4, repère 4. La carte du composant analysé, ses bandes et le pied restent affichés : un clic sur un calque ne les remplace pas.'));
 
 const choixInitialDesCollections = rapprocherLeChoix(COLLECTIONS_PRESENTES, null);
 const collectionEcartee = cocherUneCollection(choixInitialDesCollections, 'c1', false);
@@ -1719,6 +1722,13 @@ const ecransDesCollections = [
   ['tokens-avertissements', 'Avertissement non bloquant de l’export, à vérifier', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}),
     { message: { ...CONTENU_CONSTRUIT.message, warnings: [`${AVERTISSEMENT_PROFIL.titre} ${AVERTISSEMENT_PROFIL.impact} ${AVERTISSEMENT_PROFIL.action}`] } },
     changementsDe({ entrees: ENTREES_VARIEES })]],
+  ['tokens-ouverture-depot', 'Tokens à l’ouverture, vers le dépôt connecté', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, changementsDe({ entrees: ENTREES_VARIEES })]],
+  ['tokens-publication-faite', 'Tokens publiés, pull request ouverte', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, FORMAT_TOKENS, { clic: CLIC_PUBLICATION },
+    { message: { type: 'demande', url: URL_PR, libelle: PUBLICATION_GITHUB.lienVers(CHEMIN_TOKENS) } },
+    { message: { type: 'status', state: 'success', text: PUBLICATION_GITHUB.creee('Tokens exportés') } }]],
+  ['tokens-telechargement-fait', 'Tokens téléchargés en export local', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [vueDuChoix({}), CONTENU_CONSTRUIT, FORMAT_TOKENS, { clic: CLIC_PUBLICATION },
+    { message: { type: 'download', filename: 'tokens.json', content: '{}', destination: destinationDe('local') } },
+    { message: { type: 'status', state: 'success', text: 'Tokens exportés. Téléchargement terminé.', destination: destinationDe('local') } }]],
   ['tokens-library-illisible', 'Cible de library illisible, publication refusée', choixAvecLibrary, {}, COLLECTIONS_AVEC_LIBRARY, [VUE_ILLISIBLE]],
   ['tokens-choix-different', 'Choix différent de la publication', collectionEcartee, { publication: rangerLeChoix(choixInitialDesCollections) }],
   ['pied-alerte-choix', 'Choix tout coché à vérifier', choixInitialDesCollections, { publication: rangerLeChoix(dossierEcarte) }],
@@ -1732,10 +1742,13 @@ const ecransDesCollections = [
 ];
 for (const [id, titre, etat, options = {}, releve = COLLECTIONS_PRESENTES, vues = []] of ecransDesCollections) {
   const avecContrats = id.startsWith('tokens-changements-contrats-');
+  const surDepot = avecContrats || ['tokens-ouverture-depot', 'tokens-publication-faite'].includes(id);
+  const enLocal = id === 'tokens-telechargement-fait';
   const ecran = {
-    id, titre, forge: avecContrats ? 'github' : 'aucune', quand: titre, regarder: 'Les cartes, leurs lignes grises, les alertes et le compte du pied.', existe: true,
+    id, titre, forge: surDepot ? 'github' : (enLocal ? 'mixte' : 'aucune'), ...(enLocal ? { forgeActive: 'github' } : {}), quand: titre, regarder: 'Les cartes, leurs lignes grises, les alertes et le compte du pied.', existe: true,
     atteinte: [
-      ...ouverture(avecContrats ? 'connecte' : 'non-configure').filter(etape => !['collections', 'choix'].includes(etape.message?.type)),
+      ...ouverture(surDepot || enLocal ? 'connecte' : 'non-configure').filter(etape => !['collections', 'choix'].includes(etape.message?.type)),
+      ...(enLocal ? exportLocal(['github'], 'github') : []),
       { message: { type: 'collections', releve } },
       { message: { type: 'choix', etat, source: 'poste', nonLu: false, ...options } },
       ...(etat.collections.some(c => c.exportee) ? [contenuSans(id === 'pied-depot-non-lu' ? 'non-lu' : 'local')] : []),
