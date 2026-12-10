@@ -27,9 +27,20 @@ StyleDictionary.registerTransform({
   transform: (token) => `${token.$value.value}${token.$value.unit}`,
 });
 
+/**
+ * Le nom CSS de `FORMAT.md` (« Projeter un token en propriété personnalisée CSS ») : accents retirés, comme `tokenCssVariable`.
+ * `name/kebab` du groupe `css` garde l'accent d'un chemin (`socle-partagé`), et sa propriété ne rejoindrait pas celle que
+ * nomment la CLI et les lecteurs du kit.
+ */
+StyleDictionary.registerTransform({
+  name: 'name/ucm',
+  type: 'name',
+  transform: (token) => tokenCssVariable(token.path.join('.')).slice(2),
+});
+
 StyleDictionary.registerTransformGroup({
   name: 'css-duree',
-  transforms: StyleDictionary.hooks.transformGroups.css.concat(['duration/css']),
+  transforms: StyleDictionary.hooks.transformGroups.css.map((nom) => (nom === 'name/kebab' ? 'name/ucm' : nom)).concat(['duration/css']),
 });
 
 /** Le CSS que Style Dictionary écrit pour ce contenu, ou l'erreur qui l'en empêche. */
@@ -95,7 +106,7 @@ export function defautsDuCss(css: string, tokens: unknown): string[] {
 
 
 type FeuilleDesTokens = (document: unknown, options: { axes: unknown[]; attributs: Map<string, string> }) => { refus: string[] };
-type AttributsDesAxes = (axes: unknown[]) => { attributs: Map<string, string>; erreurs: string[] };
+type AttributsDesAxes = (axes: unknown[], modes?: Record<string, string>) => { attributs: Map<string, string>; erreurs: string[] };
 
 const COMMANDE = pathToFileURL(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../cli/src/tokens-css.mjs')).href;
 
@@ -104,9 +115,10 @@ const COMMANDE = pathToFileURL(path.resolve(path.dirname(fileURLToPath(import.me
  * seule une surcharge d’extension peut fermer : le plugin ne le détecte pas, et un
  * fichier Enterprise réel dira si Figma l’accepte. La commande se charge par un
  * import dynamique : la question porte sur le code que le repository consommateur
- * exécute, et le plugin n’a aucune dépendance vers la CLI.
+ * exécute, et le plugin n’a aucune dépendance vers la CLI. `modes` est la section `modes` de la
+ * configuration du repository : un attribut HTML par axe.
  */
-export async function refusDeLaCli(document: unknown): Promise<string[]> {
+export async function refusDeLaCli(document: unknown, modes: Record<string, string> = {}): Promise<string[]> {
   const { attributsDesAxes, feuilleDesTokens } = await import(COMMANDE) as {
     attributsDesAxes: AttributsDesAxes;
     feuilleDesTokens: FeuilleDesTokens;
@@ -115,7 +127,7 @@ export async function refusDeLaCli(document: unknown): Promise<string[]> {
   if (etat !== 'complet' && etat !== 'sans-modes') {
     return [`état ${etat} : ${constats.map(({ message }) => message).join(' ; ')}`];
   }
-  const { attributs, erreurs } = attributsDesAxes(contextesDesAxes(document, axes));
+  const { attributs, erreurs } = attributsDesAxes(contextesDesAxes(document, axes), modes);
   return [...erreurs, ...feuilleDesTokens(document, { axes, attributs }).refus]
     .filter((motif) => !motif.startsWith("Cycle d'alias"));
 }

@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { exportsDeTaille } from './aides/exportFiltreDeTaille';
 import { alias, collection, exporterLeFichier, rgba, variable } from './fichierDeVariables';
 
 /** Exporte un fichier réduit, sans text style, et rend le document relu et les avertissements. */
@@ -128,4 +129,51 @@ test('un mode qui cite une variable d’un autre type garde l’axe et nomme la 
 
   const voisin = await exporter([primitives, theme], variables('huit'));
   assert.deepEqual(voisin.warnings, []);
+});
+
+/** P23, 1.10 : les axes des exports filtrés de la fixture de 1.2. */
+test('fixture de taille filtrée : le mode exclu quitte l’axe et chaque feuille, la collection exclue n’est plus un axe', () => {
+  const { complet, filtres } = exportsDeTaille();
+  for (const { nom, tokens } of filtres) {
+    const axes = tokens.$extensions['com.ucm.axes'];
+    assert.deepEqual(axes.theme.modes, ['clair', 'contraste', 'doux'], nom);
+    assert.equal(axes.theme.default, 'clair', nom);
+    assert.deepEqual(axes.primitives, complet.tokens.$extensions['com.ucm.axes'].primitives, nom);
+    assert.equal(tokens.layout, undefined, nom);
+
+    // Chaque feuille d'un axe nomme un axe déclaré, et ses modes sont des modes de cet axe.
+    const fautes: string[] = [];
+    (function parcourir(noeud: Record<string, any>, chemin: string[]) {
+      if ('$value' in noeud) {
+        const axe = noeud.$extensions?.['com.ucm.axis'];
+        const modes = Object.keys(noeud.$extensions?.['com.ucm.modes'] ?? {});
+        if (axe !== undefined && !axes[axe]) fautes.push(`${chemin.join('.')} : axe ${axe} non déclaré`);
+        for (const mode of modes) {
+          if (axe === undefined || !axes[axe]?.modes.includes(mode)) fautes.push(`${chemin.join('.')} : mode ${mode}`);
+        }
+        return;
+      }
+      for (const [cle, enfant] of Object.entries(noeud)) {
+        if (!cle.startsWith('$') && enfant && typeof enfant === 'object') parcourir(enfant, [...chemin, cle]);
+      }
+    })(tokens, []);
+    assert.deepEqual(fautes, [], nom);
+  }
+});
+
+test('fixture de taille filtrée : la library cochée déclare son axe, décochée elle n’en déclare aucun', () => {
+  const { filtres } = exportsDeTaille();
+  const [decochee, cochee] = filtres.map(({ tokens }) => tokens.$extensions['com.ucm.axes']);
+  assert.equal(decochee['design-system-v3'], undefined);
+  assert.deepEqual(cochee['design-system-v3'], { modes: ['clair', 'sombre'], default: 'clair' });
+});
+
+test('fixture de taille filtrée : le dossier exclu n’a aucune feuille, et les extensions de theme gardent leur parent', () => {
+  const { filtres } = exportsDeTaille();
+  for (const { nom, tokens } of filtres) {
+    assert.equal(tokens.primitives.surface, undefined, nom);
+    assert.deepEqual(tokens.$extensions['com.ucm.axes'].theme.extensions, {
+      'theme-doux': { parent: 'base' }, 'theme-vif': { parent: 'theme-doux' },
+    }, nom);
+  }
 });

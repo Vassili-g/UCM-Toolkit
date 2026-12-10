@@ -15,6 +15,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { refusDeLaCli } from './aides/acceptationDesTokens';
+import { exportsDeTaille } from './aides/exportFiltreDeTaille';
 import { alias, collection, exporterLeFichier, extension, rgba, variable } from './fichierDeVariables';
 
 const NOMS_DE_COLLECTION = ['Color', 'color', 'Color Extensions', 'Color/Brand', 'Theme', 'Marque_B', 'Marque B', 'UCM/X', 'Espace'];
@@ -85,4 +86,33 @@ test('un export de tokens sans constat donne une feuille CSS, sur 600 fichiers t
   }
   assert.ok(silencieux > 80, `${silencieux} exports sans constat sur 600 : le tirage ne couvre plus le cas accepté`);
   assert.deepEqual(refuses, []);
+});
+
+/** P23, 1.10 : `ucm tokens css` accepte les exports filtrés de la fixture de 1.2, avec ou sans axe déclaré dans la configuration. */
+test('fixture de taille : les exports filtrés ne reçoivent aucun refus de la CLI que l’export sans choix ne reçoive déjà', async () => {
+  const { complet, filtres } = exportsDeTaille();
+  const reference = await refusDeLaCli(complet.tokens);
+  for (const filtre of filtres) {
+    const refus = await refusDeLaCli(filtre.tokens);
+    assert.deepEqual(refus.filter((motif) => !reference.includes(motif)), [], filtre.nom);
+  }
+});
+
+test('fixture de taille : une configuration qui déclare un axe est acceptée sur chaque export filtré', async () => {
+  const { complet, filtres } = exportsDeTaille();
+  const modes = { theme: 'data-theme' };
+  const reference = await refusDeLaCli(complet.tokens, modes);
+  assert.equal(reference.some((motif) => motif.includes('modes.theme')), false);
+  for (const filtre of filtres) {
+    const refus = await refusDeLaCli(filtre.tokens, modes);
+    assert.deepEqual(refus.filter((motif) => !reference.includes(motif)), [], filtre.nom);
+  }
+});
+
+test('fixture de taille : la configuration d’un axe que l’export ne porte pas est refusée, celle d’un axe gardé ne l’est pas', async () => {
+  const { filtres } = exportsDeTaille();
+  // `design-system-v3` est une library à deux modes : elle n'est un axe que cochée.
+  const sansLibrary = await refusDeLaCli(filtres[0].tokens, { 'design-system-v3': 'data-ds' });
+  assert.ok(sansLibrary.some((motif) => motif.includes('modes.design-system-v3')), 'la library décochée ne déclare aucun axe');
+  assert.deepEqual(await refusDeLaCli(filtres[1].tokens, { 'design-system-v3': 'data-ds' }), await refusDeLaCli(filtres[1].tokens));
 });

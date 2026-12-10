@@ -11,6 +11,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { cssDeStyleDictionary, declarations, defautsDuCss } from './aides/acceptationDesTokens';
+import { exportsDeTaille } from './aides/exportFiltreDeTaille';
+import { indexerTokensDtcg } from '@ucm-kit/core/lecteurs';
 import { exporterLeFichier, fichierDeVariables } from './fichierDeVariables';
 import type { ProfilColorimetrique } from './fichierDeVariables';
 
@@ -65,3 +67,16 @@ test('Style Dictionary refuse un fichier qui porte une boucle d’alias', async 
 
   assert.match(erreur ?? '', /Reference Errors/);
 });
+
+/** P23, 1.10 : les exports filtrés de la fixture de 1.2 traversent Style Dictionary comme l'export sans choix. */
+for (const nom of ['sans choix', 'filtré, library décochée', 'filtré, library décochée puis cochée']) {
+  test(`fixture de taille, ${nom} : Style Dictionary construit l’export sans défaut, une déclaration par feuille`, async () => {
+    const { complet, filtres } = exportsDeTaille();
+    const export_ = [complet, ...filtres].find((e) => e.nom === nom)!;
+    const { css, erreur } = await cssDeStyleDictionary(export_.content);
+
+    assert.equal(erreur, null);
+    assert.deepEqual(defautsDuCss(css!, export_.tokens), []);
+    assert.equal(declarations(css!).size, indexerTokensDtcg(export_.tokens).size);
+  });
+}
