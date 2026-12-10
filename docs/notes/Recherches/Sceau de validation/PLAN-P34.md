@@ -63,9 +63,9 @@ Ce plan suit la piste P34 de `docs/notes/Recherches/Evolutions globales/pistes.j
 - [x] 5.1 (eae6e3b7) Documents. Conversation principale. Dépend de : 3.3, 4.1. `packages/plugin-architect/SPEC.md` : forme du sceau, condition de pose. `packages/plugin-exporter/SPEC.md` : le refus et l'exemption. `CONCEPT.md` : le sceau entre Architect et l'Exporter. `docs/guides/POUR-LES-DESIGNERS.md` : valider dans Architect avant d'exporter.
 - [x] 5.2 (73a2828a) Vérification complète par un `verificateur` : `npm test`, `npm run typecheck`, `npm run build`, `npm run vues`, puis `npm run build:plugin -- architect` et `npm run build:plugin -- exporter`. Dépend de : 5.1.
 - [x] 5.3 (7f81194e, kit 0.19.52, CLI 0.4.82, adaptateur 0.3.84) Publication de `@ucm-kit/core`, de la CLI et de l'adaptateur, selon la skill `publier-paquets`. Dépend de : 5.2.
-- [ ] 5.4 (mainteneur, après l'étape 6). Relevés Figma de la section « Survie du sceau dans Figma » de la recherche. Aucun lot ne les attend : un sceau perdu demande seulement une nouvelle validation. Leurs résultats complètent la recherche.
-- [ ] 5.5 (mainteneur). Recette dans Figma, remplacée par la case 6.7. Le premier passage du 09/12/2026 a trouvé le défaut qui ouvre l'étape 6 : un padding de 0 passé à 15px sans token, puis une couleur déliée en hex brut, publient malgré le sceau.
-- [ ] 5.6 Archivage du sujet. Skill `archiver-un-sujet`. Dépend de : 6.7.
+- [x] 5.4 (close par le mainteneur le 10/12/2026, sans relevé) (mainteneur, après l'étape 6). Relevés Figma de la section « Survie du sceau dans Figma » de la recherche. Aucun lot ne les attend : un sceau perdu demande seulement une nouvelle validation. Leurs résultats complètent la recherche.
+- [x] 5.5 (close par le mainteneur le 10/12/2026) (mainteneur). Recette dans Figma, remplacée par la case 6.7. Le premier passage du 09/12/2026 a trouvé le défaut qui ouvre l'étape 6 : un padding de 0 passé à 15px sans token, puis une couleur déliée en hex brut, publient malgré le sceau.
+- [x] 5.6 Archivage du sujet. Skill `archiver-un-sujet`. Dépend de : 6.7.
 
 ## Étape 6. Empreinte du composant
 
@@ -97,7 +97,7 @@ Règles de l'étape :
   - Fin : `npm run test:paquet -- exporter`, `npm run typecheck`.
 - [x] 6.5 (78298cd0, Codex puis Claude) Nettoyage et documents. Conversation principale, puis `executant` pour la liste. Dépend de : 6.3, 6.4. Le contrat assemblé d'Architect (`contratAssemble`, `contratDeLAnalyse` de `packages/plugin-architect/src/sandbox/analyse.ts`) sort de l'analyse si la case 6.3 n'en a trouvé aucun autre lecteur que le sceau ; il attend qu'aucune autre session ne modifie ce fichier. `rg "empreinteDuContrat|projectionCanoniqueDuContrat|empreinte du contrat"` ne rend plus rien hors de l'historique : `CHANGELOG.md` du kit, cartes et invariants d'Architect, du socle et de l'Exporter, `packages/plugin-architect/SPEC.md`, `packages/plugin-exporter/SPEC.md`, `CONCEPT.md`. Les plans et recherches archivés ne se réécrivent pas. `npm run agents:diff` ne liste plus aucun document à relire.
 - [x] 6.6 (51069c50, 2cdd8c5d, b16f9b5d ; kit 0.20.1, CLI 0.4.99, adaptateur 0.3.101 publiés, run 48508708345) Vérification complète par un `verificateur`, puis publication du kit, de la CLI et de l'adaptateur (skill `publier-paquets`), puis `npm run build:plugin -- architect` et `npm run build:plugin -- exporter`. Dépend de : 6.5.
-- [ ] 6.7 (mainteneur). Recette pas à pas dans Figma, que la conversation principale écrit dans `RECETTE-EMPREINTE.md` de ce dossier : un geste, son résultat attendu, une case par ligne. Le premier geste vérifie l'interrupteur « Ce fichier suit l'architecture UCM » d'Architect. Architect reste fermé pendant chaque retouche. Dépend de : 6.6.
+- [x] 6.7 (close par le mainteneur le 10/12/2026) (mainteneur). Recette pas à pas dans Figma, que la conversation principale écrit dans `RECETTE-EMPREINTE.md` de ce dossier : un geste, son résultat attendu, une case par ligne. Le premier geste vérifie l'interrupteur « Ce fichier suit l'architecture UCM » d'Architect. Architect reste fermé pendant chaque retouche. Dépend de : 6.6.
 
 ## Étape 7. Retours de la recette 6.7
 
