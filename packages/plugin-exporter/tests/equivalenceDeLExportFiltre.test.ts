@@ -29,6 +29,7 @@ import { refusDeLaCli } from './aides/acceptationDesTokens';
 import { cheminDeReference, collecterReferences } from '@ucm-kit/core/lecteurs';
 import { tiree, ecartsAvecLaReference, feuillesParCle, referencesAbsentesDuFichier, tableDeReference } from './aides/equivalenceDeLExport';
 import type { Ecart, TableDeReference } from './aides/equivalenceDeLExport';
+import { bloquantsAbsentsDe } from './aides/pointsBloquants';
 
 type Arbre = Record<string, any>;
 
@@ -39,6 +40,8 @@ type Banc = {
   reference: TableDeReference;
   /** Le nom que le constat donne à la variable de cette clé : « Collection / variable ». */
   nomParCle: Map<string, string>;
+  /** L'export complet de référence, avec ses points. */
+  complet: TokensExport;
 };
 
 /** Le fichier, sa lecture avec sa library, et l'export complet de référence où la library est une collection locale. */
@@ -53,9 +56,10 @@ function banc(fichier: FichierDeVariables, distant: Partial<LectureDesVariables>
   };
   const releve = releverLesCollections(lecture);
   const noms = new Map(fichier.collections.map((collection) => [collection.id, collection.name]));
+  const complet = construireLesTokens(locale);
   return {
-    lecture, releve, depart: rapprocherLeChoix(releve, null),
-    reference: tableDeReference(JSON.parse(construireLesTokens(locale).content)),
+    lecture, releve, depart: rapprocherLeChoix(releve, null), complet,
+    reference: tableDeReference(JSON.parse(complet.content)),
     nomParCle: new Map(fichier.variables.map((variable) => [`cle-${variable.id}`, `${noms.get(variable.variableCollectionId)} / ${variable.name}`])),
   };
 }
@@ -77,8 +81,9 @@ function juger(b: Banc, etat: EtatDuChoix, nom: string): Verdict | null {
   assert.deepEqual(ecarts.filter(({ genre }) => genre === 'type'), [], `${nom} : un $type change`);
   assert.deepEqual(referencesAbsentesDuFichier(arbre), [], `${nom} : références absentes`);
 
-  const points = sortie.warnings.map((phrase) => sortie.parties.get(phrase)).filter((point) => point?.severite === 'danger');
-  const nommees = new Set(points.flatMap((point) => point?.elements ?? []));
+  // Un point que l'export complet porte déjà n'est pas une perte due au filtre.
+  const points = bloquantsAbsentsDe(sortie, b.complet);
+  const nommees = new Set(points.flatMap((point) => point.elements ?? []));
   const parNom = new Map<string, Ecart[]>();
   for (const ecart of ecarts) {
     const variable = b.nomParCle.get(ecart.cle) ?? ecart.cle;

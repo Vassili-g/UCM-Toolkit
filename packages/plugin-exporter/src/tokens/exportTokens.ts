@@ -2281,6 +2281,31 @@ export function conflitsDePublication(lecture: LectureDesVariables, choix: EtatD
   return conflitsDeLaPublication(localesPubliees(perimetre.collections, perimetre.variables), bibliotheques.parCle);
 }
 
+/**
+ * Deux variables publiées au même chemin de token (1.18) : la perdante manque au fichier, donc le point bloque. Une feuille qui
+ * sert de groupe à une autre bloque aussi, avec le texte du socle. D2 ne s'applique pas à la perdante (M17).
+ */
+function pointsDeCollisionDeChemin(index: VariableIndex, variables: readonly Variable[], collectionById: ReadonlyMap<string, VariableCollection>): PointACorriger[] {
+  const collectionDe = (variable: Variable | undefined) => (variable ? collectionById.get(variable.variableCollectionId)?.name ?? '' : '');
+  const parId = new Map(variables.map((variable) => [variable.id, variable]));
+  return [...index.ambiguous].flatMap(([id, entree]) => {
+    // Le socle détecte et dit la feuille qui sert de groupe ; l'Exporter en fait un point bloquant.
+    if (entree.kind !== 'same-path') return collisionWarnings({ ...index, ambiguous: new Map([[id, entree]]) }).map((point) => ({ ...point, severite: 'danger' as const }));
+    const gagnante = index.variableByPath.get(entree.ownerPath);
+    return [{
+      severite: 'danger' as const,
+      famille: 'fichier' as const,
+      titre: `Deux variables donnent le même token « ${entree.path} » :`,
+      elements: [
+        `« ${entree.owner} » (collection « ${collectionDe(gagnante)} »)`,
+        `« ${entree.name} » (collection « ${collectionDe(parId.get(id))} »)`,
+      ],
+      impact: `Le développeur n’aura pas « ${entree.name} ».`,
+      action: 'Renommez l’une des deux, puis relancez l’export.',
+    }];
+  });
+}
+
 /** Dit chaque conflit de publication en point bloquant : le fichier se lirait sans ambiguïté seulement après la correction du designer. */
 function constaterLesConflits(conflits: readonly ConflitDePublication[], bibliotheques: readonly BibliothequePubliee[], warnings: string[]): void {
   const libelle = ({ sorte, nom }: PorteurDeConflit) => `${sorte === 'library' ? 'Library' : 'Collection'} « ${nom} »`;
@@ -2424,7 +2449,7 @@ function construireSansLesPertes(lecture: LectureDesVariables, choix?: EtatDuCho
   for (const point of [
     ...modeCollisionWarnings(collections),
     ...pointsDesAxes,
-    ...collisionWarnings(index),
+    ...pointsDeCollisionDeChemin(index, variables, collectionById),
   ]) {
     warnings.push(noterLesParties(warnings, point));
   }

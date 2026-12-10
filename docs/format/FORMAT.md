@@ -2085,8 +2085,10 @@ chaque maillon. Ex. `lineheight` alias `spacing` (des px) → `dimension`, et no
 
 `normalizeName()` et `indexVariables()` sont partagés avec l'export de contrat :
 les deux commandes nomment un token de la même façon. Une collision de chemin ou
-feuille/groupe conserve la première variable, écarte l'autre avec un warning, et
-refuse tout alias vers la cible écartée.
+feuille/groupe conserve la première variable, écarte l'autre, et refuse tout
+alias vers la cible écartée. Dans l'export tokens, deux variables au même
+chemin, ou une feuille qui sert de groupe à une autre, sont un point bloquant
+qui les nomme. Une exclusion du choix qui lève la collision lève le point.
 
 ---
 

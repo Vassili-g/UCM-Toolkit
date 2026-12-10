@@ -1,0 +1,101 @@
+/**
+ * Lot 1.18 de P23 : deux variables publiées au même chemin de token, ou une feuille qui sert de groupe à une autre, sont un
+ * point bloquant de la famille `fichier`. Le calcul porte sur ce que le choix exporte (1.6) : une collision qu'une exclusion
+ * lève ne rend rien. Le nom CSS commun de deux tokens distincts n'est pas une collision de chemin et reste hors de ce fichier.
+ */
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { cocherUneCollection, rapprocherLeChoix } from '../src/tokens/choix';
+import type { EtatDuChoix } from '../src/tokens/choix';
+import { releverLesCollections } from '../src/tokens/collections';
+import { construireLesTokens } from '../src/tokens/exportTokens';
+import type { LectureDesVariables, TokensExport } from '../src/tokens/exportTokens';
+import { collection, rgba, variable } from './fichierDeVariables';
+import type { FichierDeVariables } from './fichierDeVariables';
+import { fichierDeTaille } from './aides/fichierDeTaille';
+import { avecDesCles, lectureDuFichier } from './aides/lectureDuFichier';
+import { bloquantsDe as bloquants } from './aides/pointsBloquants';
+
+function exporter(fichier: FichierDeVariables, exclure: (etat: EtatDuChoix) => EtatDuChoix = (etat) => etat): TokensExport {
+  const lecture: LectureDesVariables = lectureDuFichier(avecDesCles(fichier));
+  return construireLesTokens(lecture, exclure(rapprocherLeChoix(releverLesCollections(lecture), null)));
+}
+
+function deuxVariables(premier: string, second: string): FichierDeVariables {
+  const proprietaire = collection('primitives', 'Primitives', ['Mode 1']);
+  return {
+    collections: [proprietaire],
+    variables: [
+      variable(proprietaire, 'v1', premier, 'COLOR', [rgba(1, 0, 0, 1)]),
+      variable(proprietaire, 'v2', second, 'COLOR', [rgba(0, 0, 1, 1)]),
+    ],
+    textStyles: [],
+  };
+}
+
+test('illustration et Illustration d’une même collection : un point bloquant qui nomme les deux variables, la collection et le token', () => {
+  const [point, ...reste] = bloquants(exporter(deuxVariables('illustration', 'Illustration')));
+  assert.equal(reste.length, 0);
+  assert.equal(point.famille, 'fichier');
+  assert.match(point.titre, /« primitives\.illustration »/);
+  assert.deepEqual(point.elements, ['« illustration » (collection « Primitives »)', '« Illustration » (collection « Primitives »)']);
+});
+
+test('Font Size et font-size : même point bloquant', () => {
+  const [point, ...reste] = bloquants(exporter(deuxVariables('Font Size', 'font-size')));
+  assert.equal(reste.length, 0);
+  assert.match(point.titre, /« primitives\.font-size »/);
+  assert.deepEqual(point.elements, ['« Font Size » (collection « Primitives »)', '« font-size » (collection « Primitives »)']);
+});
+
+test('une collision levée par l’exclusion d’une des deux collections ne rend aucun point', () => {
+  const ancienne = collection('ancienne', 'Theme', ['Mode 1']);
+  const recente = collection('recente', 'theme', ['Mode 1']);
+  const fichier: FichierDeVariables = {
+    collections: [ancienne, recente],
+    variables: [
+      variable(ancienne, 'a-fond', 'couleur/fond', 'COLOR', [rgba(1, 0, 0, 1)]),
+      variable(recente, 'r-fond', 'couleur/fond', 'COLOR', [rgba(0, 0, 1, 1)]),
+    ],
+    textStyles: [],
+  };
+  assert.equal(bloquants(exporter(fichier)).length, 1, 'sans exclusion, la collision bloque');
+  const sortie = exporter(fichier, (etat) => cocherUneCollection(etat, 'ancienne', false));
+  assert.deepEqual(sortie.warnings, []);
+});
+
+test('la collision de la fixture de 1.2 est un point bloquant', () => {
+  const { fichier } = fichierDeTaille({ parCollection: 60 });
+  const points = bloquants(exporter(fichier));
+  assert.equal(points.length, 1);
+  assert.match(points[0].titre, /« primitives\.color\.collision »/);
+  assert.equal(points[0].elements?.length, 2);
+});
+
+test('une feuille qui sert de groupe à une autre variable : point bloquant, levé par l’exclusion d’une des deux collections', () => {
+  const premiere = collection('premiere', 'Theme', ['Mode 1']);
+  const seconde = collection('seconde', 'theme', ['Mode 1']);
+  const fichier: FichierDeVariables = {
+    collections: [premiere, seconde],
+    variables: [
+      variable(premiere, 'p1', 'couleur/primaire', 'COLOR', [rgba(1, 0, 0, 1)]),
+      variable(seconde, 'p2', 'couleur/primaire/survol', 'COLOR', [rgba(0, 0, 1, 1)]),
+    ],
+    textStyles: [],
+  };
+  const [point, ...reste] = bloquants(exporter(fichier));
+  assert.equal(reste.length, 0);
+  assert.equal(point.famille, 'fichier');
+  assert.match(point.titre, /couleur\/primaire/);
+  assert.deepEqual(exporter(fichier, (etat) => cocherUneCollection(etat, 'premiere', false)).warnings, []);
+  // Dans une même collection, le même constat bloque.
+  const seule = collection('seule', 'Theme', ['Mode 1']);
+  assert.equal(bloquants(exporter({
+    collections: [seule],
+    variables: [
+      variable(seule, 's1', 'couleur/primaire', 'COLOR', [rgba(1, 0, 0, 1)]),
+      variable(seule, 's2', 'couleur/primaire/survol', 'COLOR', [rgba(0, 0, 1, 1)]),
+    ],
+    textStyles: [],
+  })).length, 1);
+});
