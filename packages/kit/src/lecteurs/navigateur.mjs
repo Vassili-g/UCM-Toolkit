@@ -22,7 +22,7 @@ export { CARACTERISTIQUES, CHAMPS, SANS_AIDE, caracteristiquesDuContrat } from "
 export { avertissementsCorrigeables, TITRE_AVERTISSEMENTS, sectionAvertissementsExport, resumeTerminalAvertissements } from "./avertissements-export.mjs";
 export { libelleNombre, rendreDiagnostic } from "./diagnostic-markdown.mjs";
 export { bilanEstBloquant, enteteDuVerdict, verdictDeLaDemande, ETATS_DE_COMPOSANT, TEXTES_DES_ETATS } from "./verdict-bilan.mjs";
-export { sectionTokensManquants, resumeTerminalTokensManquants } from "./diagnostic-tokens.mjs";
+export { sectionTokensManquants, resumeTerminalTokensManquants, referencesNonExportees, causeDeLaCollection, gestesDesCollections } from "./diagnostic-tokens.mjs";
 export { constatsDesContrastes, sectionContrastes, resumeTerminalContrastes } from "./diagnostic-contrastes.mjs";
 export { pariteEnEcart, ecartsIdentifiesDeParite, aUnEcartDeParite, dependancesAttendues, sectionEcartsDeParite, resumeTerminalEcartsDeParite } from "./diagnostic-parite.mjs";
 export { CHEMIN_DES_DEROGATIONS, lireDerogations, appliquerDerogations, coordonneesDuGenre, commandeDeDerogation, ajouterDerogation } from "./derogations.mjs";

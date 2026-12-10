@@ -5,6 +5,14 @@ Ce journal note chaque changement de `@ucm-kit/core/modules`, la seule porte du 
 Une entrée a un genre (`ajout`, `déprécié` ou `rupture`), nomme les noms touchés entre accents graves, dit le geste à faire dans un module, et se termine par « Décidé par ... ». Les règles sont dans `invariants/versionnage.md`.
 
 
+## 0.20.2
+
+### ajout
+
+- Les portes `lecteurs` et `lecteurs/navigateur` exportent `referencesNonExportees`, `causeDeLaCollection` et `gestesDesCollections`. L'Exporter réutilise la cause et le geste du kit pour une collection non exportée. Geste dans un module : aucun.
+
+Décidé par la conversation principale dans le plan de P23 (lot 6.7).
+
 ## 0.20.0
 
 ### rupture

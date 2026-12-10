@@ -150,6 +150,9 @@ export { perimetreDeLaDemande, genreDeLaDemande } from "./perimetre-rapport.mjs"
 export {
   sectionTokensManquants,
   resumeTerminalTokensManquants,
+  referencesNonExportees,
+  causeDeLaCollection,
+  gestesDesCollections,
 } from "./diagnostic-tokens.mjs";
 
 /** Les couleurs d'un contrat sous leur seuil de contraste contre leur fond. */

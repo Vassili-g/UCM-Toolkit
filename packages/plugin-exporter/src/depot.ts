@@ -18,6 +18,9 @@ import {
 
 import {
   cheminDeReference,
+  causeDeLaCollection,
+  gestesDesCollections,
+  referencesNonExportees,
   collecterReferences,
   indexerTokensDtcg,
   referencesAbsentes,
@@ -561,23 +564,15 @@ function collectionsExclues(contenus: string[]): string[] {
   return [...exclues];
 }
 
-/** La collection exclue qui porte cette référence ; un dossier exclu ne compte pas, comme dans `ucm check`. */
-const collectionExclueDe = (chemin: string, exclues: string[]): string | undefined =>
-  exclues.find((prefixe) => chemin === prefixe || chemin.startsWith(`${prefixe}.`));
-
-/** Mêmes termes que la cause de `ucm check` (`diagnostic-tokens.mjs`), que le kit n'exporte pas. */
-const geste = (collection: string): string =>
-  `Dans le mode Tokens d'UCM Exporter, cochez la collection « ${collection} », puis republiez les tokens.`;
-
 function refusDeReferences(absentes: string[], exclues: string[] = []): string {
   const chemins = absentes.map((reference) => cheminDeReference(reference) ?? reference);
-  const collections = chemins.map((chemin) => collectionExclueDe(chemin, exclues));
-  const notees = chemins.map((chemin, i) => `\`${chemin}\`${collections[i] ? ` (collection non exportée « ${collections[i]} »)` : ''}`);
+  const collections = referencesNonExportees([{ manquants: chemins }], exclues);
+  const notees = chemins.map((chemin) => `\`${chemin}\`${collections.has(chemin) ? ` (${causeDeLaCollection(collections.get(chemin)!)})` : ''}`);
   const listees = notees.slice(0, MAX_REFERENCES_LISTEES).join(', ');
   const reste = chemins.length - MAX_REFERENCES_LISTEES;
   const liste = reste > 0 ? `${listees}, et ${reste} autres` : listees;
-  const gestes = [...new Set(collections.filter((collection): collection is string => collection !== undefined))].map(geste).join(' ');
-  const autreAbsence = collections.some((collection) => collection === undefined);
+  const gestes = gestesDesCollections(collections);
+  const autreAbsence = chemins.some((chemin) => !collections.has(chemin));
   const pluriel = chemins.length > 1;
   const debut = pluriel
     ? `Le composant utilise ${chemins.length} variables absentes des tokens du dépôt : ${liste}.`
