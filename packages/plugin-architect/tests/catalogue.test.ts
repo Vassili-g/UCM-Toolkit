@@ -109,6 +109,8 @@ test('en structure libre, le catalogue du fichier le dit et ses collections n’
   const catalogue = catalogueDuFichier({ collections: [convertirCollection(col)], variables: [convertirVariable(v)!] }, 'libre');
   assert.equal(catalogue.architecture, 'libre');
   assert.equal(catalogue.collections[0].role, null);
+  // Le kit compare la couleur d'un token libre dans le mode par défaut de sa collection (P46, 1.3).
+  assert.equal(catalogue.collections[0].modeParDefaut, convertirCollection(col).modeParDefaut);
 });
 
 test('une couleur composée du fichier garde son opacité dans le catalogue, une couleur aliasée simple n’en a pas', () => {

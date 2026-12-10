@@ -85,11 +85,11 @@ function gardeDansLaCombinaison(catalogue: CatalogueDeReference, proposition: Pr
   return contrasteTenu(catalogue, proposition, combinaison, vue, niveau);
 }
 
-/** Les canaux et l'alpha égaux à 8 bits près. */
-function memeCouleur(a: { r: number; g: number; b: number; a?: number }, b: { r: number; g: number; b: number; a?: number }): boolean {
+/** Les canaux et l'alpha égaux à 8 bits près ; `opaciteDeB` est l'opacité de la peinture `b`, qui multiplie son seul alpha. */
+export function memeCouleur(a: { r: number; g: number; b: number; a?: number }, b: { r: number; g: number; b: number; a?: number }, opaciteDeB = 1): boolean {
   const [ar, ag, ab] = versRgb8(a);
   const [br, bg, bb] = versRgb8(b);
-  return ar === br && ag === bg && ab === bb && versOctet(a.a ?? 1) === versOctet(b.a ?? 1);
+  return ar === br && ag === bg && ab === bb && versOctet(a.a ?? 1) === versOctet((b.a ?? 1) * opaciteDeB);
 }
 
 /**

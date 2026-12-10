@@ -10,6 +10,8 @@ export interface CollectionDuCatalogue {
   nom: string;
   role: Collection | null;
   modes: { id: string; nom: string }[];
+  /** Le mode par défaut lu dans Figma ; absent des anciens catalogues, qui prennent le premier mode. */
+  modeParDefaut?: string;
   etat: 'lue' | 'inaccessible';
   /**
    * Posé par la lecture : un membre de la collection manque aux variables du catalogue (Figma a refusé sa lecture, ou la collection est
