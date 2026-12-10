@@ -33,6 +33,8 @@ export type Cible = {
   nom: string;
   /** Le mot que Figma emploie dans son panneau : « Component », « Component set ». */
   genre: string;
+  /** Nombre déjà lu sur le jeu sélectionné, absent quand sa lecture a échoué. */
+  variants?: number;
   /** Ce que la carte cite à la place du nom : le composant, ses variantes ou une variante. */
   mention: Mention;
 };
@@ -57,7 +59,7 @@ export function etatDeCible(selection: LayerSelectionne[]): EtatDeCible {
 
   const [layer] = selection;
   if (layer.type === 'COMPONENT_SET') {
-    return { cible: { nom: layer.name, genre: 'Component set', mention: mentionDeCible(layer) } };
+    return { cible: { nom: layer.name, genre: 'Component set', mention: mentionDeCible(layer), ...(layer.jeu ? { variants: layer.jeu.variants.length } : {}) } };
   }
   if (layer.type === 'COMPONENT') {
     return { cible: { nom: layer.name, genre: 'Component', mention: mentionDeCible(layer) } };

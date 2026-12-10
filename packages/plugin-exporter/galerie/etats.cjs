@@ -583,12 +583,12 @@ const ETATS = [
     quand:
       "La sélection du composant lance son analyse après 200 ms. Le sandbox écrit « Analyse du composant… » puis nomme le composant.",
     regarder:
-      "Le nom et le détail du composant, la jauge indéterminée et la ligne « Analyse du composant… » dessous. Le pied est grisé et Actualiser est absent de la barre.",
+      "La carte montre le nom, Component set et le nombre de variants. Les tokens, les pièces internes et le fichier sont absents. La jauge indéterminée et la ligne « Analyse du composant… » suivent la carte. Le pied est grisé et Actualiser est absent de la barre.",
     existe: true,
     atteinte: [
       ...ouverture('connecte'),
       { message: { type: 'status', state: 'loading', composantId: COMPOSANT, text: 'Analyse du composant…' } },
-      SELECTION_PRETE,
+      cible([{ type: 'COMPONENT_SET', name: 'Button', jeu: JEU_PASTILLE }]),
     ],
   },
   {
